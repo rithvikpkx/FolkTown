@@ -1,0 +1,198 @@
+{
+ "cor-front": {
+  "h": "cordova",
+  "cam": "-620,1.8,-152,-664,8,-140",
+  "fov": 62,
+  "size": 900
+ },
+ "cor-se": {
+  "h": "cordova",
+  "cam": "-640,1.7,-112,-662,9,-140",
+  "fov": 70,
+  "size": 900
+ },
+ "cor-ne": {
+  "h": "cordova",
+  "cam": "-628,2,-200,-668,8,-150",
+  "fov": 66,
+  "size": 900
+ },
+ "cor-sedist": {
+  "h": "cordova",
+  "cam": "-630,2,-70,-670,8,-120",
+  "fov": 60,
+  "size": 900
+ },
+ "cor-wplaza": {
+  "h": "cordova",
+  "cam": "-805,1.7,-176,-756,6,-160",
+  "fov": 68,
+  "size": 900
+ },
+ "cor-wcanopy": {
+  "h": "cordova",
+  "cam": "-790,1.7,-165,-755,5,-147",
+  "fov": 66,
+  "size": 900
+ },
+ "cor-wnorth": {
+  "h": "cordova",
+  "cam": "-790,2,-215,-750,6,-170",
+  "fov": 66,
+  "size": 900
+ },
+ "cor-south": {
+  "h": "cordova",
+  "cam": "-700,2,10,-705,8,-40",
+  "fov": 66,
+  "size": 900
+ },
+ "cor-aerial": {
+  "h": "cordova",
+  "cam": "-590,170,-20,-720,0,-135",
+  "fov": 55,
+  "size": 900
+ },
+ "cor-aerialw": {
+  "h": "cordova",
+  "cam": "-860,120,-250,-750,0,-150",
+  "fov": 55,
+  "size": 900
+ },
+ "cor-far": {
+  "h": "cordova",
+  "cam": "-330,60,-80,-712,5,-131",
+  "fov": 40,
+  "size": 900,
+  "q": "&far=1"
+ },
+ "cor-inside": {
+  "h": "cordova",
+  "cam": "-648,7,-134,-668,9,-150",
+  "fov": 70,
+  "size": 900
+ },
+ "aq-north": {
+  "h": "aquatic",
+  "cam": "-792,1.7,-170,-770,6,-142",
+  "fov": 66,
+  "size": 900
+ },
+ "aq-nw": {
+  "h": "aquatic",
+  "cam": "-840,2,-170,-790,9,-120",
+  "fov": 64,
+  "size": 900
+ },
+ "aq-west": {
+  "h": "aquatic",
+  "cam": "-850,2,-90,-800,8,-95",
+  "fov": 66,
+  "size": 900
+ },
+ "aq-sw": {
+  "h": "aquatic",
+  "cam": "-835,2,-20,-790,8,-60",
+  "fov": 66,
+  "size": 900
+ },
+ "aq-aerial": {
+  "h": "aquatic",
+  "cam": "-880,110,-20,-780,0,-95",
+  "fov": 55,
+  "size": 900
+ },
+ "aq-far": {
+  "h": "aquatic",
+  "cam": "-1000,60,-300,-780,8,-95",
+  "fov": 40,
+  "size": 900,
+  "q": "&far=1"
+ },
+ "aqm-fl039": {
+  "h": "aquatic,cordova",
+  "cam": "-757,1.6,-166,-773,5.2,-143",
+  "fov": 66,
+  "size": 900
+ },
+ "aqm-nw": {
+  "h": "aquatic,cordova",
+  "cam": "-845,2,-185,-780,9,-120",
+  "fov": 64,
+  "size": 900
+ },
+ "trec-se": {
+  "h": "trec,aquatic",
+  "cam": "-815,2,-205,-855,7,-160",
+  "fov": 62,
+  "size": 900
+ },
+ "trec-sw": {
+  "h": "trec",
+  "cam": "-910,2,-205,-870,7,-160",
+  "fov": 62,
+  "size": 900
+ },
+ "trec-nw": {
+  "h": "trec",
+  "cam": "-915,2,-75,-870,7,-120",
+  "fov": 62,
+  "size": 900
+ },
+ "trec-ne": {
+  "h": "trec,aquatic",
+  "cam": "-830,2,-80,-860,7,-120",
+  "fov": 62,
+  "size": 900
+ },
+ "trec-drone": {
+  "h": "trec,aquatic",
+  "cam": "-905,75,-20,-870,0,-120",
+  "fov": 55,
+  "size": 900
+ },
+ "trec-far": {
+  "h": "trec",
+  "cam": "-1050,60,-320,-864,8,-136",
+  "fov": 40,
+  "size": 900,
+  "q": "&far=1"
+ },
+ "hull-drone": {
+  "h": "hull-band,trec",
+  "cam": "-921,60,5,-918,0,-80",
+  "fov": 60,
+  "size": 900
+ },
+ "hull-west": {
+  "h": "hull-band,trec",
+  "cam": "-885,1.7,-60,-860,5,-86",
+  "fov": 62,
+  "size": 900
+ },
+ "hull-sw": {
+  "h": "hull-band,trec",
+  "cam": "-880,1.7,-50,-860,5,-90",
+  "fov": 62,
+  "size": 900
+ },
+ "hull-field": {
+  "h": "hull-band,trec",
+  "cam": "-921,1.7,-28,-921,0,-70",
+  "fov": 70,
+  "size": 900
+ },
+ "hull-tennis": {
+  "h": "hull-band,trec",
+  "cam": "-960,2,-95,-925,1,-125",
+  "fov": 66,
+  "size": 900
+ },
+ "hull-far": {
+  "h": "hull-band,trec",
+  "cam": "-1050,70,60,-915,5,-90",
+  "fov": 45,
+  "size": 900,
+  "q": "&far=1"
+ }
+}

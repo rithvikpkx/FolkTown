@@ -32,8 +32,11 @@ const AW = 0.55; // half-width of an arm (two slabs of 0.55 m)
 const R_IN = 1.7, R_IN_B = 2.2, R_OPEN0 = 5.2, R_OPEN1 = 10.6, R_OUT = 11.4, Y_BASE = 0.4;
 
 // ---------------- arm profile: monotone cubic through the measured points ----------------
-const PROF = [[1.7, 11.6], [2.5, 11.25], [2.75, 10.3], [3.0, 8.85], [3.3, 7.55], [3.7, 6.5], [4.0, 5.8], [4.6, 4.45], [5.2, 3.45], [5.8, 2.98],
-  [6.4, 2.68], [7.0, 2.38], [7.6, 2.08], [8.4, 1.78], [9.2, 1.57], [10.0, 1.43], [10.7, 1.34], [11.4, 1.3]];
+// Slender blade (polish round, photos): sharp point at the inner edge, top cut at an angle down to r 2.25, then a steep
+// concave flank that only flares out below ~4 m into the long low sweep.
+const R_CUT = 2.25, H_TOP = 11.6, H_CUT = 10.4;
+const PROF = [[R_CUT, H_CUT], [2.4, 9.5], [2.6, 8.2], [2.85, 6.95], [3.15, 5.8], [3.5, 4.8], [3.9, 4.0], [4.4, 3.38], [5.0, 2.98], [5.6, 2.72],
+  [6.4, 2.5], [7.0, 2.32], [7.6, 2.1], [8.4, 1.8], [9.2, 1.58], [10.0, 1.43], [10.7, 1.34], [11.4, 1.3]];
 const monotone = (P) => {
   const n = P.length, dx = [], m = [], t = new Array(n);
   for (let i = 0; i < n - 1; i++) { dx[i] = P[i + 1][0] - P[i][0]; m[i] = (P[i + 1][1] - P[i][1]) / dx[i]; }
@@ -46,10 +49,24 @@ const monotone = (P) => {
     return (2 * s3 - 3 * s2 + 1) * P[i][1] + (s3 - 2 * s2 + s) * h * t[i] + (-2 * s3 + 3 * s2) * P[i + 1][1] + (s3 - s2) * h * t[i + 1];
   };
 };
-const PA = monotone(PROF);
-const PB = (r) => Math.max(PA(r), PA(r - 0.5) - 0.95); // second slab: lower top, stepped 0.5 m outward
-// underside of the solid sweep band over the openwork (wavy edge, photos)
-const YO = (r) => Math.max(Y_BASE + 0.25, Math.min(PA(r) - 0.48 - 0.1 * Math.sin((r - R_OPEN0) * 2.3), 2.0));
+const MONO = monotone(PROF);
+const BASE = (r) => (r <= R_CUT ? H_TOP - ((Math.max(r, R_IN) - R_IN) / (R_CUT - R_IN)) * (H_TOP - H_CUT) : MONO(r));
+// per-arm variation (photos: the four blades differ in height; the two opposite arms at 50.8 / 230.8 deg end in a tower
+// cut off vertically plus a detached low concave wing: left in the tour photo, right in the Herzog photo).
+// k scales the blade above 3 m, d = how much lower the second (outer-stepped) slab's point sits.
+const ARM_CFG = { 50.8: { k: 0.86, d: 1.45, detached: true }, 139.3: { k: 0.8, d: 1.15 }, 230.8: { k: 0.93, d: 1.7, detached: true }, 319.3: { k: 1, d: 1.3 } };
+const R_TCUT = 4.6, R_W0 = 5.7, R_WOPEN = 6.3, H_W0 = 3.7; // detached arm: tower ends at R_TCUT, wing from R_W0
+function armProfiles({ k, d, detached }) {
+  const PA = (r) => { const b = BASE(r); return b > 3 ? 3 + (b - 3) * k : b; };
+  // second slab: same shape stepped 0.5 m outward and d lower at the point, merging into slab A below ~4.6 m
+  const PB = (r) => Math.max(PA(r - 0.5) - d, PA(r) - d * Math.max(0, Math.min(1, (4.6 - r) / 2.0)));
+  // detached wing: concave, rising from the outer end to a vertical cut H_W0 at R_W0
+  const PW = (r) => PA(r) + (H_W0 - PA(R_W0)) * Math.pow(Math.max(0, (R_OUT - r) / (R_OUT - R_W0)), 2.2);
+  const HS = detached ? PW : PA; // sweep height
+  // underside of the solid sweep band over the openwork (wavy edge, photos)
+  const YO = (r) => Math.max(Y_BASE + 0.25, Math.min(HS(r) - 0.48 - 0.1 * Math.sin((r - R_OPEN0) * 2.3), 2.0));
+  return { PA, PB, HS, YO, rTower: detached ? R_TCUT : R_OPEN0, rW0: detached ? R_W0 : R_OPEN0, rO0: detached ? R_WOPEN : R_OPEN0 };
+}
 // r samples: dense over the shoulder
 const samples = (r0, r1) => { const out = []; for (let r = r0; r < r1 - 1e-6;) { out.push(r); r += r < 4.6 ? 0.1 : 0.25; } out.push(r1); return out; };
 
@@ -228,6 +245,7 @@ export async function build(G, zone) {
   // ================= the four arms =================
   for (const deg of ARMS) {
     const f = frame(deg), P = f.P;
+    const cfg = ARM_CFG[deg], { PA, PB, HS, YO, rTower, rW0, rO0 } = armProfiles(cfg);
     const uvS = (r, y) => [r, y];
     // side face piece of a slab at sv between r0..r1 and y-bottoms/tops (per end); material by zone
     const side = (b, sv, ra, rb, ya0, yb0, ya1, yb1, sign) => {
@@ -238,7 +256,7 @@ export async function build(G, zone) {
     // ---- tall part: slabs A (s -AW..0) and B (s 0..AW) ----
     const yRel = (h) => Math.max(0, Math.min(h - 0.7, 3.9));
     for (const [prof, s0, s1, rIn, other] of [[PA, -AW, 0, R_IN, PB], [PB, 0, AW, R_IN_B, PA]]) {
-      const rs = samples(rIn, R_OPEN0);
+      const rs = samples(rIn, rTower);
       for (let i = 0; i + 1 < rs.length; i++) {
         const ra = rs[i], rb = rs[i + 1], ha = prof(ra), hb = prof(rb);
         top(B.conc, s0, s1, ra, rb, ha, hb);
@@ -261,46 +279,56 @@ export async function build(G, zone) {
       const [lx, , lz] = P(rIn - 0.004, sc, 0); obox(B.steel, lx, lz, f.S[0], f.S[2], 0.05, 0.012, 0.75, hIn - 0.95); // light slot
       if (s0 < 0) for (let y = 1.0; y < 7.2; y += 0.34) { const [tx, , tz] = P(rIn - 0.04, s0 + 0.08, 0); obox(B.conc, tx, tz, f.S[0], f.S[2], 0.16, 0.08, y, y + 0.17, { bottom: true }); }
     }
+    if (cfg.detached) // tower cut off vertically above the gap to the wing
+      for (const [prof, s0, s1] of [[PA, -AW, 0], [PB, 0, AW]]) { const h = prof(rTower); Q(B.relief, P(rTower, s0, 0), P(rTower, s1, 0), P(rTower, s1, h), P(rTower, s0, h), [[s0, 0], [s1, 0], [s1, h], [s0, h]], f.R); }
     // ---- sweep part: one slab across the full width, openwork between the base and the band ----
-    const rs = samples(R_OPEN0, R_OUT);
+    const rs = rO0 > rW0 ? [...samples(rW0, rO0).slice(0, -1), ...samples(rO0, R_OUT)] : samples(rW0, R_OUT);
     for (let i = 0; i + 1 < rs.length; i++) {
-      const ra = rs[i], rb = rs[i + 1], ha = PA(ra), hb = PA(rb);
+      const ra = rs[i], rb = rs[i + 1], ha = HS(ra), hb = HS(rb);
       top(B.conc, -AW, AW, ra, rb, ha, hb);
-      const open = ra >= R_OPEN0 - 1e-6 && rb <= R_OPEN1 + 1e-6;
+      const open = ra >= rO0 - 1e-6 && rb <= R_OPEN1 + 1e-6;
       for (const [sv, sg] of [[-AW, -1], [AW, 1]]) {
         if (open) {
           side(B.conc, sv, ra, rb, 0, 0, Y_BASE, Y_BASE, sg);
           side(B.conc, sv, ra, rb, YO(ra), YO(rb), ha, hb, sg);
-        } else side(B.conc, sv, ra, rb, 0, 0, ha, hb, sg);
+        } else side(rb <= rO0 + 1e-6 ? B.relief : B.conc, sv, ra, rb, 0, 0, ha, hb, sg);
       }
       if (open) {
         Q(B.conc, P(ra, -AW, Y_BASE), P(rb, -AW, Y_BASE), P(rb, AW, Y_BASE), P(ra, AW, Y_BASE), [[ra, -AW], [rb, -AW], [rb, AW], [ra, AW]], [0, 1, 0]);
         Q(B.conc, P(ra, -AW, YO(ra)), P(rb, -AW, YO(rb)), P(rb, AW, YO(rb)), P(ra, AW, YO(ra)), [[ra, -AW], [rb, -AW], [rb, AW], [ra, AW]], [0, -1, 0]);
       }
     }
-    // opening end faces + outer end face
-    Q(B.conc, P(R_OPEN0, -AW, Y_BASE), P(R_OPEN0, AW, Y_BASE), P(R_OPEN0, AW, YO(R_OPEN0)), P(R_OPEN0, -AW, YO(R_OPEN0)), null, f.R);
+    // wing inner end (detached arm), opening end faces + outer end face
+    if (cfg.detached) Q(B.conc, P(rW0, -AW, 0), P(rW0, AW, 0), P(rW0, AW, HS(rW0)), P(rW0, -AW, HS(rW0)), [[-AW, 0], [AW, 0], [AW, HS(rW0)], [-AW, HS(rW0)]], neg(f.R));
+    Q(B.conc, P(rO0, -AW, Y_BASE), P(rO0, AW, Y_BASE), P(rO0, AW, YO(rO0)), P(rO0, -AW, YO(rO0)), null, f.R);
     Q(B.conc, P(R_OPEN1, -AW, Y_BASE), P(R_OPEN1, AW, Y_BASE), P(R_OPEN1, AW, YO(R_OPEN1)), P(R_OPEN1, -AW, YO(R_OPEN1)), null, neg(f.R));
-    Q(B.conc, P(R_OUT, -AW, 0), P(R_OUT, AW, 0), P(R_OUT, AW, PA(R_OUT)), P(R_OUT, -AW, PA(R_OUT)), [[-AW, 0], [AW, 0], [AW, 1.3], [-AW, 1.3]], f.R);
+    Q(B.conc, P(R_OUT, -AW, 0), P(R_OUT, AW, 0), P(R_OUT, AW, HS(R_OUT)), P(R_OUT, -AW, HS(R_OUT)), [[-AW, 0], [AW, 0], [AW, 1.3], [-AW, 1.3]], f.R);
     // openwork: vertical bars with alternating cross pieces
     let k = 0;
-    for (let r = R_OPEN0 + 0.22; r < R_OPEN1 - 0.12; r += 0.3, k++) {
+    for (let r = rO0 + 0.22; r < R_OPEN1 - 0.12; r += 0.3, k++) {
       const y1 = Math.min(YO(r - 0.06), YO(r + 0.06)), [bx, , bz] = P(r, 0, 0);
       obox(B.conc, bx, bz, f.R[0], f.R[2], 0.1, 0.34, Y_BASE, y1, { top: false });
       const yc = Y_BASE + (y1 - Y_BASE) * (k % 3 === 0 ? 0.3 : k % 3 === 1 ? 0.62 : 0.45);
       if (y1 - Y_BASE > 0.45) obox(B.conc, bx, bz, f.R[0], f.R[2], 0.26, 0.3, yc, yc + 0.09, { bottom: true });
     }
-    // far LOD: closed prism with the max profile
-    const fr = [R_IN, 2.5, 2.75, 3.0, 3.4, 4.0, 4.8, 5.8, 7.0, 8.4, 10.0, R_OUT], fh = (r) => Math.max(PA(r), r >= R_IN_B ? PB(r) : 0);
-    for (let i = 0; i + 1 < fr.length; i++) {
-      const ra = fr[i], rb = fr[i + 1];
-      Q(F.conc, P(ra, -AW, fh(ra)), P(rb, -AW, fh(rb)), P(rb, AW, fh(rb)), P(ra, AW, fh(ra)), null, [0, 1, 0]);
-      for (const [sv, sg] of [[-AW, -1], [AW, 1]]) Q(F.conc, P(ra, sv, 0), P(rb, sv, 0), P(rb, sv, fh(rb)), P(ra, sv, fh(ra)), [[ra, 0], [rb, 0], [rb, fh(rb)], [ra, fh(ra)]], sg > 0 ? f.S : neg(f.S));
-    }
-    Q(F.conc, P(R_IN, -AW, 0), P(R_IN, AW, 0), P(R_IN, AW, PA(R_IN)), P(R_IN, -AW, PA(R_IN)), null, neg(f.R));
-    Q(F.conc, P(R_OUT, -AW, 0), P(R_OUT, AW, 0), P(R_OUT, AW, PA(R_OUT)), P(R_OUT, -AW, PA(R_OUT)), null, f.R);
-    // collision footprint
-    solids.push([[R_IN, -AW], [R_OUT, -AW], [R_OUT, AW], [R_IN, AW]].map(([r, s]) => { const p = P(r, s, 0); return [p[0], p[2]]; }));
+    // far LOD: closed prisms with the max profile (same split as the near arm)
+    const prism = (fr, fh) => {
+      for (let i = 0; i + 1 < fr.length; i++) {
+        const ra = fr[i], rb = fr[i + 1];
+        Q(F.conc, P(ra, -AW, fh(ra)), P(rb, -AW, fh(rb)), P(rb, AW, fh(rb)), P(ra, AW, fh(ra)), null, [0, 1, 0]);
+        for (const [sv, sg] of [[-AW, -1], [AW, 1]]) Q(F.conc, P(ra, sv, 0), P(rb, sv, 0), P(rb, sv, fh(rb)), P(ra, sv, fh(ra)), [[ra, 0], [rb, 0], [rb, fh(rb)], [ra, fh(ra)]], sg > 0 ? f.S : neg(f.S));
+      }
+      const r0 = fr[0], r1 = fr[fr.length - 1];
+      Q(F.conc, P(r0, -AW, 0), P(r0, AW, 0), P(r0, AW, fh(r0)), P(r0, -AW, fh(r0)), null, neg(f.R));
+      Q(F.conc, P(r1, -AW, 0), P(r1, AW, 0), P(r1, AW, fh(r1)), P(r1, -AW, fh(r1)), null, f.R);
+    };
+    const fhT = (r) => Math.max(PA(r), r >= R_IN_B ? PB(r) : 0);
+    const towerR = [R_IN, R_CUT, 2.45, 2.75, 3.15, 3.6, 4.1, rTower];
+    if (cfg.detached) { prism(towerR, fhT); prism([rW0, 6.6, 7.6, 8.8, 10.0, R_OUT], HS); }
+    else prism([...towerR, 5.8, 7.0, 8.4, 10.0, R_OUT], (r) => (r <= rTower ? fhT(r) : PA(r)));
+    // collision footprint(s)
+    const foot = (r0, r1) => solids.push([[r0, -AW], [r1, -AW], [r1, AW], [r0, AW]].map(([r, s]) => { const p = P(r, s, 0); return [p[0], p[2]]; }));
+    if (cfg.detached) { foot(R_IN, rTower); foot(rW0, R_OUT); } else foot(R_IN, R_OUT);
   }
 
   // ================= bench ring =================

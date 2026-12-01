@@ -11,7 +11,7 @@
 // Gameplay: physics prisms for massing + hotspot solids + trees; nav grid from the same; hifi/arena.js picks where bots fight;
 // hifi/viewpoints.js gives fast travel (T menu, [ ] cycle, ?at=<id>).
 // URL: ?massing=0 (hide massing), ?far=<m> (near/far facade distance), ?hide=<m> (hotspot proxy distance), ?hot=, ?stubs=1,
-//      ?arena=<id>|free, ?at=<id>.
+//      ?arena=<id>|free, ?at=<id>, ?prewarm=0 (skip the texture/shader prewarm, hifi/prewarm.js).
 import { Group, TextureLoader, SRGBColorSpace, Vector3 } from 'three';
 import { Kn } from '../../game/common.js';
 import { buildGround } from '../ground.js';
@@ -28,6 +28,7 @@ import { loadAllHotspots, installHotspots, navFootprints, hotspotCovers, bbox2 }
 import { buildStreet } from './street.js';
 import { installViewpoints } from './viewpoints.js';
 import { createArenas } from './arena.js';
+import { installPrewarm } from './prewarm.js';
 
 const BASE = import.meta.env.BASE_URL + 'campus/';
 const param = (k) => new URLSearchParams(location.search).get(k);
@@ -160,9 +161,11 @@ export async function buildHifi(G, zone, { walk = false } = {}) {
   if (vp.start && arena) arena.moveTo(start.x, start.z);
   G.walkStart = start;
 
+  // prewarm: upload textures + compile materials of the whole level (hidden LODs and culled hotspots too) behind the loading screen
+  const warm = param('prewarm') === '0' ? null : installPrewarm(G, root);
   const follow = makeSunFollow(G, 21);
   const level = {
-    root, campus: data, hifi: { hot, old, nav, arena, viewpoints: vp, street, far: farL, massing: massRoot, ms },
+    root, campus: data, hifi: { hot, old, nav, arena, viewpoints: vp, street, far: farL, massing: massRoot, ms, warm },
     playerStart: { pos: new Vector3(start.x, 0, start.z), yaw: start.yaw },
     spawns: zone.spawns, objectives: [], extraction: null, enemySpawns, zones: [], interiorBoxes: [],
     cinematicPath: TOUR, coverPoints: [], skylights: [], shedLights: [], placed: [], explosives: [],

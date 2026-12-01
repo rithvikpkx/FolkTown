@@ -24,13 +24,13 @@
  "engineering-fountain": {
   "label": "Engineering Fountain",
   "c": [
-   24,
-   -151
+   23.83,
+   -150.88
   ],
-  "x": 24.0,
-  "z": -125.0,
-  "yaw": -0.0,
-  "d": 26
+  "x": 23.0,
+  "z": -136.0,
+  "yaw": -0.054,
+  "d": 14.9
  },
  "memorial-mall": {
   "label": "Memorial Mall",
@@ -38,21 +38,21 @@
    -22,
    250
   ],
-  "x": -20,
-  "z": 172,
-  "yaw": 3.116,
-  "d": 78
+  "x": -53,
+  "z": 251.9,
+  "yaw": -1.571,
+  "d": 31.1
  },
  "union": {
   "label": "Purdue Memorial Union",
   "c": [
-   243,
-   268
+   248,
+   250
   ],
-  "x": 264.0,
-  "z": 318.8,
-  "yaw": 0.393,
-  "d": 55
+  "x": 250.9,
+  "z": 330,
+  "yaw": -0.0,
+  "d": 80.1
  },
  "stewart": {
   "label": "Stewart Center",
@@ -60,21 +60,21 @@
    117,
    245
   ],
-  "x": 138.0,
-  "z": 295.8,
-  "yaw": 0.393,
-  "d": 55
+  "x": 36,
+  "z": 262,
+  "yaw": -1.086,
+  "d": 82.8
  },
  "hicks": {
   "label": "Hicks Undergraduate Library",
   "c": [
    119,
-   307
+   312
   ],
-  "x": 149.6,
-  "z": 352.7,
-  "yaw": 0.589,
-  "d": 55
+  "x": 119,
+  "z": 322,
+  "yaw": 0.0,
+  "d": 10.0
  },
  "loeb-fountain": {
   "label": "Loeb Fountain (Founders Park)",
@@ -83,9 +83,9 @@
    252.7
   ],
   "x": -150.3,
-  "z": 278.7,
+  "z": 266,
   "yaw": -0.0,
-  "d": 26
+  "d": 13.3
  },
  "math": {
   "label": "Mathematical Sciences",
@@ -145,57 +145,57 @@
  "honors": {
   "label": "Honors College and Residences",
   "c": [
-   -465,
+   -470,
    110
   ],
-  "x": -473.8,
-  "z": 154.1,
-  "yaw": -0.196,
-  "d": 45
+  "x": -461,
+  "z": -9,
+  "yaw": 3.142,
+  "d": 119.3
  },
  "hagle": {
   "label": "Hagle Hall",
   "c": [
-   -411,
-   19
+   -402,
+   25
   ],
-  "x": -421.7,
-  "z": 72.9,
-  "yaw": -0.196,
-  "d": 55
+  "x": -440,
+  "z": -9,
+  "yaw": -2.304,
+  "d": 51.0
  },
  "bechtel": {
   "label": "Bechtel Innovation Design Center",
   "c": [
-   -404,
-   -23
+   -400,
+   -26
   ],
-  "x": -442.9,
-  "z": 15.9,
-  "yaw": -0.785,
-  "d": 55
+  "x": -427,
+  "z": 3,
+  "yaw": -1.093,
+  "d": 39.6
  },
  "bcc": {
   "label": "Black Cultural Center",
   "c": [
-   -459,
-   -25
+   -461,
+   -26
   ],
-  "x": -484.0,
-  "z": -62.4,
-  "yaw": -2.553,
-  "d": 45
+  "x": -437.5,
+  "z": -3.5,
+  "yaw": 0.785,
+  "d": 32.5
  },
  "krach": {
   "label": "Krach Leadership Center",
   "c": [
-   -617,
-   -34
+   -607,
+   -30
   ],
-  "x": -575.4,
-  "z": -16.8,
-  "yaw": 1.178,
-  "d": 45
+  "x": -668,
+  "z": 8,
+  "yaw": -0.974,
+  "d": 71.9
  },
  "windsor": {
   "label": "Windsor Halls",
@@ -302,21 +302,21 @@
    -402,
    5
   ],
-  "x": -390.9,
-  "z": 9.6,
-  "yaw": 1.178,
-  "d": 12
+  "x": -403,
+  "z": -3,
+  "yaw": -3.017,
+  "d": 8.1
  },
  "props-diversity-tree": {
   "label": "Diversity tree",
   "c": [
-   -59.8,
-   104.2
+   -70.9,
+   138.4
   ],
-  "x": -57.5,
-  "z": 116.0,
-  "yaw": 0.196,
-  "d": 12
+  "x": -64,
+  "z": 136,
+  "yaw": 1.906,
+  "d": 7.3
  },
  "props-statue": {
   "label": "The Boilermaker statue",
@@ -333,23 +333,23 @@
   "label": "Purdue police car",
   "c": [
    -71.8,
-   255
+   254.6
   ],
-  "x": -78.5,
-  "z": 265.0,
-  "yaw": -0.589,
-  "d": 12
+  "x": -80,
+  "z": 258,
+  "yaw": -1.571,
+  "d": 8.9
  },
  "props-citybus": {
   "label": "CityBus (Beering stop)",
   "c": [
-   -217.85,
-   179.05
+   -217.65,
+   182.0
   ],
-  "x": -213.3,
-  "z": 190.1,
-  "yaw": 0.393,
-  "d": 12
+  "x": -213.5,
+  "z": 168,
+  "yaw": 2.857,
+  "d": 14.6
  },
  "elliott": {
   "label": "Elliott Hall of Music",

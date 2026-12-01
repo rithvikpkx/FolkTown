@@ -28,26 +28,42 @@ export async function build(G = {}, zone = {}) {
     lime: new MeshStandardMaterial({ side: DoubleSide, map: ashlarTex({ base: [206, 200, 186], tile: 4, bw: 1.33, bh: 1.0, seed: 17, vary: 12 }), roughness: 0.85 }),
     tri: new MeshStandardMaterial({ side: DoubleSide, map: triTex(), roughness: 0.95, ...POFF }),
     canopy: new MeshStandardMaterial({ side: DoubleSide, color: 0x34383d, metalness: 0.5, roughness: 0.45 }),
-    soffit: new MeshStandardMaterial({ side: DoubleSide, color: 0xd4d7da, metalness: 0.2, roughness: 0.55 }),
+    soffit: new MeshStandardMaterial({ side: DoubleSide, color: 0x8e9398, metalness: 0.2, roughness: 0.55 }),
     mull: new MeshStandardMaterial({ side: DoubleSide, color: 0x7d8186, metalness: 0.5, roughness: 0.4 }),
+    base: new MeshStandardMaterial({ side: DoubleSide, color: 0x6f6b66, roughness: 0.8 }),
   });
+  M.brickBrown = M.brickBrown.clone(); M.brickBrown.color.setHex(0xb88478); // photo: redder, less orange than the shared tint
   const k = new Kit(M), A = 0.25;
 
   // ---------- brick block faces: limestone ground storey, belts, cornice, grouped windows ----------
   // groups: [centre s, count, width] ; ground storefronts: [s0, s1]
+  const WR = [[5.55, 8.45], [9.55, 12.35], [13.75, 16.3]]; // upper window rows (2nd, 3rd, 4th floors)
   const brickFace = (f, groups, store = [], doors = []) => {
-    const holes = [], wins = [];
-    for (const [c, n, w = 0.95] of groups) { const gap = 0.32, tw = n * w + (n - 1) * gap; for (let i = 0; i < n; i++) { const s0 = c - tw / 2 + i * (w + gap); for (const [y0, y1] of [[5.7, 8.3], [9.6, 12.2], [13.7, 16.1]]) { holes.push([s0, y0, s0 + w, y1]); wins.push([s0, y0, s0 + w, y1, 1, 2]); } } }
-    for (const [s0, s1] of store) { holes.push([s0, 0.6, s1, 4.1]); wins.push([s0, 0.6, s1, 4.1, Math.max(2, Math.round((s1 - s0) / 1.2)), 1, true]); }
-    for (const [s0, s1] of doors) { holes.push([s0, 0, s1, 3.0]); wins.push([s0, 0, s1, 3.0, 2, 1, true]); }
+    const holes = [], wins = [], piers = [];
+    for (const [c, n, w = 0.95] of groups) { const gap = 0.36, tw = n * w + (n - 1) * gap; for (let i = 0; i < n; i++) { const s0 = c - tw / 2 + i * (w + gap); for (const [y0, y1] of WR) { holes.push([s0, y0, s0 + w, y1]); wins.push([s0, y0, s0 + w, y1, w > 1.1 ? 2 : 1, 0]); } } }
+    for (const [s0, s1] of store) { holes.push([s0, 0.9, s1, 4.1]); wins.push([s0, 0.9, s1, 4.1, Math.max(2, Math.round((s1 - s0) / 1.2)), 1, true]); piers.push(s0, s1); }
+    for (const [s0, s1] of doors) { holes.push([s0, 0, s1, 3.0]); wins.push([s0, 0, s1, 3.0, 2, 1, true]); piers.push(s0, s1); }
     k.wall('lime', f, 0, 4.8, A, holes);
     k.wall('brickBrown', f, 4.8, TOP - 1.0, BK, holes);
-    for (const w of wins) k.win(f, w[0], w[1], w[2], w[3], { dep: 0.22, cols: w[4], rows: w[5], frame: 'mull', sill: w[6] ? null : 'lime', rev: w[6] ? 'lime' : 'lime', interior: 0.4, glass: 'glass' });
-    k.slab('lime', f, -0.04, 4.8, f.L + 0.04, 5.25, 0, 0.12, A); // belt over the ground storey
-    k.slab('lime', f, -0.04, 12.75, f.L + 0.04, 13.35, 0, 0.1, A); // band under the 4th floor
-    k.slab('lime', f, -0.06, TOP - 1.0, f.L + 0.06, TOP, -0.3, 0.32, A); // cornice
-    k.slab('lime', f, -0.04, TOP - 1.25, f.L + 0.04, TOP - 1.0, 0, 0.16, A);
-    k.slab('lime', f, -0.02, 0, f.L + 0.02, 0.6, 0, 0.05, A); // water table
+    for (const w of wins) {
+      if (w[6]) k.win(f, w[0], w[1], w[2], w[3], { dep: 0.3, cols: w[4], rows: 1, rowsAt: [w[3] - 0.75], frame: 'mull', sill: null, rev: 'lime', interior: 0.5, glass: 'glass' });
+      else k.win(f, w[0], w[1], w[2], w[3], { dep: 0.28, cols: w[4], rows: 1, rowsAt: [w[1] + 0.55, w[3] - 0.6], frame: 'mull', sill: 'lime', sillH: 0.16, sillO: 0.1, lintel: 'brickBrown', lintH: 0.24, rev: 'lime', interior: 0.4, glass: 'glass' });
+    }
+    // limestone base: dark granite plinth, deep water table, rusticated joints, piers flanking the storefronts, heavy belt with drip
+    k.slab('base', f, -0.03, 0, f.L + 0.03, 0.25, 0, 0.12, 1);
+    k.slab('lime', f, -0.03, 0.25, f.L + 0.03, 0.9, 0, 0.1, A);
+    k.slab('lime', f, -0.03, 0.88, f.L + 0.03, 0.98, 0, 0.14, A);
+    for (const y of [1.9, 2.95]) { let a = -0.02; for (const h of [...holes.filter((h) => h[1] < 4.2)].sort((p, q) => p[0] - q[0])) { if (h[0] > a + 0.05) k.slab('lime', f, a, y, h[0], y + 0.04, -0.02, 0.0, A); a = Math.max(a, h[2]); } if (f.L > a + 0.05) k.slab('lime', f, a, y, f.L + 0.02, y + 0.04, -0.02, 0.0, A); }
+    for (const s of piers) k.slab('lime', f, s - 0.32, 0.98, s + 0.32, 4.45, 0, 0.1, A);
+    k.slab('lime', f, -0.05, 4.45, f.L + 0.05, 4.8, 0, 0.12, A); // frieze over the storefronts
+    k.slab('lime', f, -0.06, 4.8, f.L + 0.06, 5.3, 0, 0.2, A); // belt over the ground storey
+    k.slab('lime', f, -0.04, 5.3, f.L + 0.04, 5.4, 0, 0.1, A);
+    k.slab('lime', f, -0.04, 12.75, f.L + 0.04, 13.4, 0, 0.12, A); // band under the 4th floor
+    k.slab('lime', f, -0.04, 13.4, f.L + 0.04, 13.5, 0, 0.05, A);
+    k.slab('lime', f, -0.06, TOP - 1.0, f.L + 0.06, TOP - 0.25, -0.3, 0.36, A); // cornice
+    k.slab('lime', f, -0.08, TOP - 0.25, f.L + 0.08, TOP, -0.3, 0.42, A); // coping
+    k.slab('lime', f, -0.04, TOP - 1.3, f.L + 0.04, TOP - 1.0, 0, 0.18, A);
+    k.slab('lime', f, -0.04, TOP - 1.5, f.L + 0.04, TOP - 1.42, 0, 0.08, A);
   };
   // north (3rd St) brick wing: s from the west end of the wing (x -405.9) eastward
   const NW = k.face([-405.9, 12.86], [-384.6, 13.2], RING);
@@ -111,8 +127,8 @@ export async function build(G = {}, zone = {}) {
   k.box('glassDark', -419.0, DT, 14.9, -414.4, 20.4, 21.5);
 
   // ---------- dark canopy roof rising toward the corner ----------
-  { const yAt = (x, z) => 19.35 + 3.4 * (0.55 * Math.min(1, Math.max(0, (-403.8 - x) / 18.5)) + 0.45 * Math.min(1, Math.max(0, (23.5 - z) / 15.5)));
-    const C4 = [[-422.3, 8.0], [-403.8, 8.0], [-403.8, 23.5], [-422.3, 23.5]].map(([x, z]) => [x, yAt(x, z), z]);
+  { const yAt = (x, z) => 19.35 + 3.4 * (0.55 * Math.min(1, Math.max(0, (-403.8 - x) / 17.4)) + 0.45 * Math.min(1, Math.max(0, (23.5 - z) / 14.3)));
+    const C4 = [[-421.2, 9.2], [-403.8, 9.2], [-403.8, 23.5], [-421.2, 23.5]].map(([x, z]) => [x, yAt(x, z), z]);
     const top = k.b('canopy'), bot = k.b('soffit'), th = 0.85;
     top.q(C4[3], C4[2], C4[1], C4[0]); bot.q(C4[0].map((v, i) => (i === 1 ? v - th : v)), C4[1].map((v, i) => (i === 1 ? v - th : v)), C4[2].map((v, i) => (i === 1 ? v - th : v)), C4[3].map((v, i) => (i === 1 ? v - th : v)));
     for (let i = 0; i < 4; i++) { const a = C4[i], b = C4[(i + 1) % 4]; top.q(a, b, [b[0], b[1] - th, b[2]], [a[0], a[1] - th, a[2]]); }

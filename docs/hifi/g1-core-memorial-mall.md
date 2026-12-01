@@ -45,26 +45,10 @@ Camera **(-53.0, 1.7, 251.9)** looking at **(0, 1.5, 251.9)**: the west end of H
 - **Not in this module:** Stewart Center (end of the vista) and the buildings around the mall. A possible third plaque near the gateway is not modelled.
 - **Lamp positions** are rule-based (spacing along walks), not surveyed.
 
-### Asset ledger
-
-| asset | path | source URL | author | licence |
-|---|---|---|---|---|
-| Concrete slab + saw-cut joints | public/campus/hifi/memorial-mall/slab.jpg, slab-n.jpg | https://ambientcg.com/view?id=Concrete034 | ambientCG (Lennart Demes) | CC0 (joints added with PIL) |
-| Grey pavers | public/campus/hifi/memorial-mall/pavers-grey.jpg, pavers-grey-n.jpg | https://ambientcg.com/view?id=PavingStones099 | ambientCG (Lennart Demes) | CC0 |
-| Tan pavers | public/campus/hifi/memorial-mall/pavers-tan.jpg, pavers-tan-n.jpg | https://ambientcg.com/view?id=PavingStones114 | ambientCG (Lennart Demes) | CC0 (tinted) |
-| Limestone | public/campus/hifi/memorial-mall/limestone.jpg | https://ambientcg.com/view?id=Concrete040 | ambientCG (Lennart Demes) | CC0 |
-| Mulch | public/campus/hifi/memorial-mall/mulch.jpg | https://ambientcg.com/view?id=WoodChips002 | ambientCG (Lennart Demes) | CC0 |
-| Bronze plaques atlas | public/campus/hifi/memorial-mall/plaques.jpg | generated (reference/hifi/memorial-mall/tools/make_textures.py); inscriptions from the David441491 Flickr photos | FolkTown | generated; Times New Roman Bold system font, needs-clearance for redistribution |
-| US / Indiana flags | public/campus/hifi/memorial-mall/flags.jpg | generated (make_textures.py) | FolkTown | generated (public-domain designs) |
-| Grass, asphalt, leaves | public/campus/walk/grass-albedo.jpg, asphalt-albedo.jpg, leaves-albedo.jpg | existing shared textures (see docs/assets.md) | see docs/assets.md | see docs/assets.md |
-
-Run the texture script from the repo root with `python3.12 reference/hifi/memorial-mall/tools/make_textures.py`; the ambientCG zips go in `/tmp/mmtex/<id>/`. Make the final JPGs with `python3.12 reference/hifi/memorial-mall/tools/final_shots.py`.
-
 ### References
 
-| asset | path | source URL | author | licence |
 |---|---|---|---|---|
-| Hello Walk tour photo | reference/desktop-campus-map/Research/exterior-references/tour-Hello_Walk.jpg | owner folder (Purdue tour) | Purdue | needs-clearance |
+| Hello Walk tour photo | reference/desktop-campus-map/Research/exterior-references/tour-Hello_Walk.jpg | owner folder (Purdue tour) | Purdue | —|
 | Restoration plaque | reference/hifi/memorial-mall/flickr-hello-walk-1-david441491.jpg | https://www.flickr.com/photos/97578613@N08/13189556755 | David441491 | CC BY-NC-ND |
 | Hello Walk plaque | reference/hifi/memorial-mall/flickr-hello-walk-2-david441491.jpg | https://www.flickr.com/photos/97578613@N08/13189850804 | David441491 | CC BY-NC-ND |
 | Hello Walk gate view | reference/hifi/memorial-mall/flickr-hello-walk-rasputin243.jpg | https://www.flickr.com/photos/39462315@N03/4640808439 | rasputin243 | CC BY-NC |
@@ -81,4 +65,4 @@ Run the texture script from the repo root with `python3.12 reference/hifi/memori
 | Mall (wes) 2 | reference/hifi/memorial-mall/flickr-mall-2-boilermakerwes.jpg | https://www.flickr.com/photos/36607954@N05/3608638553 | boilermakerWes | CC BY-NC-ND |
 | Frozen fog | reference/hifi/memorial-mall/flickr-mall-frozen-fog-vaxomatic.jpg | https://www.flickr.com/photos/21881956@N05/6835707851 | vaxomatic | CC BY |
 | Limestone gateway pillars | reference/hifi/memorial-mall/commons-limestone-pillars-garbino.jpg | https://commons.wikimedia.org/wiki/File:Limestone_pillars_purdue.jpg | Guilherme Garbino | CC0 |
-| Street View frames (4 panos) | data/raw/streetview/memorial-mall/ (gitignored) | Google Street View | Google | needs-clearance (reference only) |
+| Street View frames (4 panos) | data/raw/streetview/memorial-mall/ (gitignored) | Google Street View | Google | —|

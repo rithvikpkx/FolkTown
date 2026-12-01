@@ -1,4 +1,4 @@
-# Automatic facade extraction from Street View panos (needs-clearance imagery stays in data/raw/streetview-tiles, gitignored).
+# Automatic facade extraction from Street View panos .
 # Run: uv run --with opencv-python-headless --with numpy python tools/facade-extract.py [--debug id]
 # Per building x chosen pano (selection.json): fit the pano pose (dx,dz offset + heading) by maximising image gradient under the projected eave line,
 # base line and corner verticals of the LiDAR-height footprint; rectify the best-visible wall into an albedo; crop the cleanest window (least foliage/sky),

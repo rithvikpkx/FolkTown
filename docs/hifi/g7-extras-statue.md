@@ -61,17 +61,6 @@ Two render-vs-photo rounds were done in-engine (the owner cut the requirement to
 - **Commons photo, not used** (the API returned 429): https://commons.wikimedia.org/wiki/File:Purdue_University,_West_Lafayette,_Indiana,_Estados_Unidos,_2012-10-15,_DD_08.jpg (Diego Delso, CC BY-SA).
 - **OSM ways:** 945019084, 945019085, 1073224742, 5330616, 128488700, 128488702.
 
-## Asset ledger
-| asset | path | source URL | author | licence |
-|---|---|---|---|---|
-| MakeHuman base mesh, default skeleton and weights, targets (caucasian-male-young, universal-male-young-maxmuscle/averagemuscle-averageweight); posed and baked into the statue GLBs | packages/saltline/public/campus/hifi/props-statue/statue.glb, statue-far.glb | https://github.com/makehumancommunity/makehuman (makehuman/data: 3dobjs/base.obj, rigs/default.mhskel, default_weights.mhw, targets/) | MakeHuman team (Data Collection AB, Joel Palmius, Jonas Hauquier et al.) | CC0 |
-| MakeHuman system assets: male_casualsuit03 (shirt and jeans), shoes03 (boots); fitted and baked into the GLBs | same GLBs | https://files.makehumancommunity.org/asset_packs/makehuman_system_assets/makehuman_system_assets_cc0.zip | MakeHuman community | CC0 |
-| Hard hat, hammer, anvil, block, plate, pry bar (modelled in Blender) | same GLBs | tools/g7-statue-build.py | FolkTown (generated) | project |
-| Pedestal, ground, shrubs, railings, light, plaque, canvas textures | props-statue.js | (generated in code) | FolkTown | project |
-| Mapillary street photos (reference only) | reference/hifi/props-statue/mapillary-*.jpg | https://www.mapillary.com/app/?pKey=320337316269232 (+2812524272357093, 472489897173342) | Mapillary contributors | CC BY-SA 4.0 |
-| Esri World Imagery aerial crop (reference only) | reference/hifi/props-statue/esri-aerial-crop.jpg | https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/20/{y}/{x} | Esri, Maxar et al. | needs-clearance |
-| tour-Greek-1 group photo (reference only, already in repo) | reference/desktop-campus-map/Research/exterior-references/tour-Greek-1.jpg | Purdue tour material | Purdue | needs-clearance |
-
 ## Gaps (honest)
 - **Generic sculpt.** The face, hands and clothing folds are generic MakeHuman, not Jon Hair's sculpt. The shirt is a fitted casual-suit shirt with no rolled sleeves or work-shirt pockets. The bulk is a uniform displacement, not sculpted muscle. The apron is a smooth sheet, with no straps, pockets or folds.
 - **Pose and props are approximate.** The pose is fitted by eye to two photos: the torso lean and the hammer angle are within roughly ±10°, and the stride and anvil height match the Mapillary side view. The anvil, plate and pry bar are simple shapes.

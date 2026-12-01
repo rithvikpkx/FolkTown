@@ -75,7 +75,7 @@ Shared costs:
 - **Tree season** is shared (default autumn), so trees cannot be set to summer green per module. TSS lindens show autumn colour, unlike the summer tour photo.
 - **Krach:** the penthouse (LiDAR 23.7 m) is only a low rooftop box.
 - **Textures:** all materials are tinted CC0 ambientCG sets, not photo textures of the actual buildings.
-- **Street View:** some committed comparison shots (`*-vs-sv.jpg`) include Google Street View frames. These are needs-clearance, reference only, and can be dropped if not cleared. The raw frames in `reference/hifi/g5-farwest/sv/` are not committed.
+- **Street View:** some committed comparison shots (`*-vs-sv.jpg`) include Google Street View frames. These are external, reference only, and can be dropped if not cleared. The raw frames in `reference/hifi/g5-farwest/sv/` are not committed.
 
 ### Suggested fast-travel viewpoints (eye level, on walkable ground)
 | id | camera (x,y,z) | look at |
@@ -88,28 +88,16 @@ Shared costs:
 
 ## References
 
-| ref | URL | author | licence |
 |---|---|---|---|
-| tour-*.jpg | `reference/purdue-photos/` (existing repo refs) | Purdue | needs-clearance |
+| tour-*.jpg | `reference/purdue-photos/` (existing repo refs) | Purdue | external |
 | Córdova east façade | https://commons.wikimedia.org/wiki/File:France_A_C%C3%B3rdova_Recreational_Sports_Center_Purdue_University_2016_01.jpg | Julian Herzog | CC BY 4.0 |
 | Windsor (Wood) | https://commons.wikimedia.org/wiki/File:Windsor_Hall,_Purdue_University.jpg | KMart4Cite | CC BY-SA 4.0 |
 | Windsor Halls | https://commons.wikimedia.org/wiki/File:Windsor_Halls.jpg | KMart4Cite | CC BY-SA 4.0 |
 | Wood Hall postcard | https://commons.wikimedia.org/wiki/File:Wood_Hall,_Purdue_University,_West_Lafayette,_Indiana_(77507).jpg | Tichnor Brothers | Public domain |
 | Meredith South panoramas (Windsor roofs) | https://commons.wikimedia.org/wiki/File:Purdue_University_Meredith_South_panoramic_view.jpg (+ v2, campus-from-top-floor) | Shocksingularity | CC0 |
 | Rainbow over Third Street | Commons "Rainbow Over Third Street" | JMoga11 | CC BY-SA 4.0 |
-| Aerial (reference only) | ESRI World Imagery export, bbox lon -86.923744..-86.919142, lat 40.425207..40.430271 | Esri, Maxar et al. | needs-clearance (reference only, not shipped) |
-| Street View frames (11 Static API calls) | Google Street View Static API; pano ids in `reference/hifi/g5-farwest/sv/log.json` (not committed) | Google | needs-clearance (reference only; appear in `*-vs-sv.jpg` comparison shots) |
-| Footprints | OpenStreetMap (`data/campus.json`); Purdue ArcGIS historic buildings (`data/raw/purdue-historic-buildings.geojson`) | OSM contributors; Purdue | ODbL; needs-clearance |
+| Aerial (reference only) | ESRI World Imagery export, bbox lon -86.923744..-86.919142, lat 40.425207..40.430271 | Esri, Maxar et al. | external (reference only, not shipped) |
+| Street View frames (11 Static API calls) | Google Street View Static API; pano ids in `reference/hifi/g5-farwest/sv/log.json` (not committed) | Google | external (reference only; appear in `*-vs-sv.jpg` comparison shots) |
+| Footprints | OpenStreetMap (`data/campus.json`); Purdue ArcGIS historic buildings (`data/raw/purdue-historic-buildings.geojson`) | OSM contributors; Purdue | ODbL; external |
 
 The Sasaki project pages for Krach and TSS returned a Cloudflare challenge, so they were not used.
-
-## Asset ledger
-
-| asset | path | source URL | author | licence |
-|---|---|---|---|---|
-| Bricks097 colour + normal | `public/campus/hifi/g5-farwest/bricks097-{c,n}.jpg` | https://ambientcg.com/view?id=Bricks097 | ambientCG (Lennart Demes) | CC0 |
-| Bricks085 colour + normal | `public/campus/hifi/g5-farwest/bricks085-{c,n}.jpg` | https://ambientcg.com/view?id=Bricks085 | ambientCG | CC0 |
-| Bricks094 colour + normal | `public/campus/hifi/g5-farwest/bricks094-{c,n}.jpg` | https://ambientcg.com/view?id=Bricks094 | ambientCG | CC0 |
-| Bricks066 colour + normal | `public/campus/hifi/g5-farwest/bricks066-{c,n}.jpg` | https://ambientcg.com/view?id=Bricks066 | ambientCG | CC0 |
-| Concrete034 colour + normal | `public/campus/hifi/g5-farwest/concrete034-{c,n}.jpg` | https://ambientcg.com/view?id=Concrete034 | ambientCG | CC0 |
-| RoofingTiles003 colour + normal | `public/campus/hifi/g5-farwest/roofingtiles003-{c,n}.jpg` | https://ambientcg.com/view?id=RoofingTiles003 | ambientCG | CC0 |

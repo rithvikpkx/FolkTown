@@ -34,7 +34,6 @@ The team's own textures total about 2.2 MB. Canvas textures are generated in cod
 None. Mackey and stadium-mall load the team's own `hifi/cary-quad/` brick and stone; stadium-mall and cary-quad load existing repo textures from `public/campus/walk/` and use `env/trees.js` read-only.
 
 ## References
-| building | file | source URL | author | licence |
 |---|---|---|---|---|
 | cary-quad | Cary_Quad_Purdue_University_2016_01/02/03.jpg | https://commons.wikimedia.org/wiki/File:Cary_Quad_Purdue_University_2016_01.jpg (and _02, _03) | Julian Herzog | CC BY 4.0 |
 | cary-quad | Cary_Quad_and_Spitzer_Court_Purdue_University.jpg | https://commons.wikimedia.org/wiki/File:Cary_Quad_and_Spitzer_Court,_Purdue_University.png | Huw Williams | Public domain |
@@ -48,17 +47,4 @@ None. Mackey and stadium-mall load the team's own `hifi/cary-quad/` brick and st
 | stadium-mall | Gateway_to_the_Future_Arch_Purdue_University_2016_01..04.jpg | https://commons.wikimedia.org/wiki/File:Gateway_to_the_Future_Arch_Purdue_University_2016_01.jpg (and _02.._04) | Julian Herzog | CC BY 4.0 |
 | stadium-mall | Purdue_University_Arch_in_Winter.jpg, Neil_Armstrong_Hall_Between_the_Purdue_Arch.jpg | https://commons.wikimedia.org/wiki/File:Purdue_University_Arch_in_Winter.jpg | JMoga11 | CC BY-SA 4.0 |
 | stadium-mall | Purdue fieldhouse postcard (77515) | https://commons.wikimedia.org/wiki/File:Purdue_fieldhouse_and_gymnasium,_Purdue_University,_West_Lafayette,_Indiana_(77515).jpg | Tichnor Brothers | Public domain |
-| all | Esri World Imagery ortho (scratch only, not committed) | https://services.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer | Esri, Maxar et al. | needs-clearance (reference only) |
-
-## Asset ledger
-| asset | path | source URL | author | licence |
-|---|---|---|---|---|
-| red brick (diffuse, normal) | public/campus/hifi/cary-quad/brick.jpg, brick_n.jpg | https://polyhaven.com/a/red_brick | Rob Tuytel | CC0 |
-| slate roof (diffuse, normal) | public/campus/hifi/cary-quad/roof.jpg, roof_n.jpg | https://polyhaven.com/a/roof_slates_02 | Rob Tuytel | CC0 |
-| limestone / concrete | public/campus/hifi/cary-quad/stone.jpg | https://polyhaven.com/a/concrete_wall_008 | Dario Barresi, Charlotte Baglioni | CC0 |
-| fieldstone (diffuse, normal) | public/campus/hifi/slayter/fieldstone.jpg, fieldstone_n.jpg | https://polyhaven.com/a/stone_wall_04 | Amal Kumar | CC0 |
-| herringbone brick pavers (diffuse, normal) | public/campus/hifi/stadium-mall/pavers.jpg, pavers_n.jpg | https://polyhaven.com/a/herringbone_brick | Rob Tuytel | CC0 |
-
-Total assets so far: about 2.2 MB.
-
-Generated in code (no file): window glass, curtain wall, far-wall grid, standing seam, arch letters, plaques, Mackey sign and pylon, "Spitzer Court" plaque. Reused repo textures (already ledgered by the repo): `public/campus/walk/grass-albedo.jpg`, `concrete-albedo.jpg`, `pavers-albedo.jpg`.
+| all | Esri World Imagery ortho (scratch only, not committed) | https://services.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer | Esri, Maxar et al. | —|

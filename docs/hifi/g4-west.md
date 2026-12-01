@@ -117,26 +117,16 @@ The textures sit in one group folder, `public/campus/hifi/g4-west/` (1.1 MB in t
 - **Far LOD** is deliberately minimal: coloured prisms plus the key glass and drum shapes.
 
 ## References (saved in `reference/hifi/<id>/`)
-| file | source URL | author | licence |
 |---|---|---|---|
-| hagle/bd-Exterior-Day-1.jpg | https://browningday.com/wp-content/uploads/2023/03/Purdue-University-Hagle-Hall-Exterior-Day-1-scaled.jpg | Browning Day | needs-clearance |
-| hagle/bd-Exterior-Evening-1.jpg | https://browningday.com/wp-content/uploads/2023/03/Purdue-University-Hagle-Hall-Exterior-Evening-1-scaled.jpg | Browning Day | needs-clearance |
-| hagle/bd-Exterior-Evening-4.jpg | https://browningday.com/wp-content/uploads/2023/03/Purdue-University-Hagle-Hall-Exterior-Evening-4-scaled.jpg | Browning Day | needs-clearance |
+| hagle/bd-Exterior-Day-1.jpg | https://browningday.com/wp-content/uploads/2023/03/Purdue-University-Hagle-Hall-Exterior-Day-1-scaled.jpg | Browning Day | external |
+| hagle/bd-Exterior-Evening-1.jpg | https://browningday.com/wp-content/uploads/2023/03/Purdue-University-Hagle-Hall-Exterior-Evening-1-scaled.jpg | Browning Day | external |
+| hagle/bd-Exterior-Evening-4.jpg | https://browningday.com/wp-content/uploads/2023/03/Purdue-University-Hagle-Hall-Exterior-Evening-4-scaled.jpg | Browning Day | external |
 | hagle/mly-a1.jpg, mly-a2.jpg | https://www.mapillary.com/app/?pKey=847980792797006 , ?pKey=1485892135084352 (Hagle site under construction, 2021-07) | lectrician1 (Mapillary) | CC-BY-SA 4.0 |
 | honors/mly-b3.jpg, mly-b5.jpg | Mapillary pKey 3955190771183606, 4259217774130159 | kennystier (Mapillary) | CC-BY-SA 4.0 |
 | honors/mly-c2/c3/c4.jpg | Mapillary pKey 508170657285841, 133982232111607, 1188238048292530 | Mapillary contributor (see pKey) | CC-BY-SA 4.0 |
 | honors/mly-d2/d3.jpg | Mapillary pKey 946676429439748, 496734284971617 | Mapillary contributor (see pKey) | CC-BY-SA 4.0 |
 | bcc/ and bechtel/ mly-c6/c7/c8.jpg | Mapillary pKey 3764767140317313, 853561688589899, 481173293101180 | Mapillary contributor (see pKey) | CC-BY-SA 4.0 |
 | honors/ortho-indianamap-2023.jpg | https://di-ingov.img.arcgis.com/arcgis/rest/services/DynamicWebMercator/Indiana_Current_Imagery/ImageServer (exportImage, bbox lon -86.92026..-86.91843, lat 40.42519..40.42774, imageSR 4326) | IndianaMap / State of Indiana | public (verify) |
-| owner folder | reference/desktop-campus-map/Research/exterior-references/tour-Honors.jpg, honors-news-pt-honors-collegeLO.jpg, tour-hagle-hall.jpeg, tour-Bechtel.jpg, tour-BCC.jpg | Purdue | needs-clearance |
+| owner folder | reference/desktop-campus-map/Research/exterior-references/tour-Honors.jpg, honors-news-pt-honors-collegeLO.jpg, tour-hagle-hall.jpeg, tour-Bechtel.jpg, tour-BCC.jpg | Purdue | external |
 
 Reading the orthophoto: the server squares the degrees, so x = -525 + 0.15·px and z = 91 + 0.196·(py - 940), using full-image pixels.
-
-
-## Asset ledger (repo assets)
-| asset | path | source URL | author | licence |
-|---|---|---|---|---|
-| Bricks101 colour + normal (1024 px) | packages/saltline/public/campus/hifi/g4-west/brick-red.jpg, brick-red-n.jpg | https://ambientcg.com/view?id=Bricks101 | ambientCG (Lennart Demes) | CC0 |
-| Bricks092 colour + normal (1024 px) | packages/saltline/public/campus/hifi/g4-west/brick-orange.jpg, brick-orange-n.jpg | https://ambientcg.com/view?id=Bricks092 | ambientCG (Lennart Demes) | CC0 |
-| canvas textures (ashlar, panels, shingle, sidewalk, triangle paving, grass, sky env, lettering) | generated in `lib/g4-west-kit.js`, `hagle.js` | n/a | generated in code | n/a |
-| reference photos (not shipped in the game) | reference/hifi/{bcc,bechtel,hagle,honors}/ | see References above | see above | CC-BY-SA 4.0 (Mapillary) / needs-clearance (Browning Day, Purdue) |

@@ -14,12 +14,12 @@ import roofs from '../../../../data/pilot/roofs.json';
 import { applyEarly, installSky } from './env/sky.js';
 import { S as SEASON } from './env/season.js';
 import { buildPlaza, inPlaza, plazaFloor, plazaTrees } from './env/plaza.js';
-import { loadBellTowerScan, SCAN_CREDIT } from './env/belltower-scan.js';
+import { loadBellTowerScan } from './env/belltower-scan.js';
 import { addRoofs } from './env/roofs.js';
 import { loadFacadePhotos } from './facades.js';
 import { fetchRegion, loadHotspots, massingOpts, addHips, regionSolids } from './region.js';
 
-const TOWER = (typeof location !== 'undefined' && /[?&]tower=(scan|code)/.exec(location.search)?.[1]) || 'code'; // ?tower=scan|code; code wins the comparison (docs/assets.md)
+const TOWER = (typeof location !== 'undefined' && /[?&]tower=(scan|code)/.exec(location.search)?.[1]) || 'code';
 
 // sun/fog constants are cloned by render init, so they must change at import time, and only in walk mode
 if (typeof location !== 'undefined' && (import.meta.env.VITE_WALK ? !/[?&]walk=0/.test(location.search) : /[?&]walk=(?!0)/.test(location.search))) applyEarly();
@@ -165,7 +165,7 @@ export function walkInput() {
   addEventListener('keyup', (e) => keys.delete(e.code));
   addEventListener('blur', () => keys.clear());
   addEventListener('mousemove', (e) => { if (document.pointerLockElement === el()) { look.dx += e.movementX; look.dy += e.movementY; } });
-  const hint = Object.assign(document.createElement('div'), { textContent: 'Click to look around  ·  WASD walk  ·  Shift run  ·  Space jump  ·  Esc releases the mouse' + (TOWER === 'scan' ? '  ·  ' + SCAN_CREDIT : '') });
+  const hint = Object.assign(document.createElement('div'), { textContent: 'Click to look around  ·  WASD walk  ·  Shift run  ·  Space jump  ·  Esc releases the mouse' });
   hint.style.cssText = 'position:absolute;left:50%;bottom:6%;transform:translateX(-50%);z-index:60;padding:8px 16px;border-radius:4px;background:rgba(0,0,0,.55);color:#eee;font:13px system-ui,sans-serif;pointer-events:none;transition:opacity 1.5s;white-space:nowrap';
   document.getElementById('app').appendChild(hint);
   const fade = () => (hint.style.opacity = 0);

@@ -49,21 +49,6 @@ Three render-vs-photo rounds per building (round 1 → brick/limestone brightnes
 - Searched Wikimedia Commons, Purdue pages, Flickr and Mapillary for exterior photos: none usable without an API key or login (Commons has no exterior photo of either building). `tour-STEW.jpg` / `tour-HIKS.jpg` are interiors.
 - Working references saved in `reference/hifi/stewart/` (sv-w1-e, sv-w1-ne, sv-w1-se, sv-w2-e, sv-w2-ne, sv-s1-n, sv-s1-zoom, topdown, topdown-height) and `reference/hifi/hicks/` (pano-south-entrance, sv-s1-n-lightwell, sv-s1-ne, topdown, topdown-wide).
 
-## Assets
-| asset | path | source URL | author | licence |
-|---|---|---|---|---|
-| brick (Stewart), tinted to mean (138,78,64) | public/campus/hifi/stewart/brick.jpg | https://polyhaven.com/a/red_brick | Poly Haven | CC0 |
-| clay roof tiles | public/campus/hifi/stewart/tile.jpg | https://polyhaven.com/a/clay_roof_tiles_02 | Poly Haven | CC0 |
-| limestone (brightened) | public/campus/hifi/stewart/stone.jpg | https://polyhaven.com/a/beige_wall_001 | Poly Haven | CC0 |
-| concrete paving | public/campus/hifi/stewart/conc.jpg, hicks/conc.jpg | https://polyhaven.com/a/concrete_pavement | Poly Haven | CC0 |
-| brick pavers (tinted) | public/campus/hifi/stewart/pavers.jpg | https://polyhaven.com/a/herringbone_pavement_03 | Poly Haven | CC0 |
-| brick (Hicks), tinted/low contrast | public/campus/hifi/hicks/brick.jpg | https://polyhaven.com/a/red_bricks_04 | Poly Haven | CC0 |
-| grey pavers (cycleway) | public/campus/hifi/hicks/pavers.jpg | https://polyhaven.com/a/brick_pavement_02 | Poly Haven | CC0 |
-| grass | public/campus/hifi/hicks/grass.jpg | https://ambientcg.com/view?id=Grass004 | ambientCG (Lennart Demes) | CC0 |
-| Street View crops / pano / top-downs (reference only, not shipped) | reference/hifi/stewart/*, reference/hifi/hicks/* | Google Maps / Street View | Google; Kaho Sakaue (user pano) | needs-clearance |
-
-All downloads: Poly Haven `https://dl.polyhaven.org/file/ph-assets/Textures/jpg/1k/<id>/<id>_diff_1k.jpg`, ambientCG `https://ambientcg.com/get?file=Grass004_1K-JPG.zip`; resized/tinted with PIL to ≤1024 px JPG.
-
 ## Honest gaps
 - **Stewart east and north faces were never photographed** (no Street View there): their window rows reuse the NW-block rhythm (office rows of 1.3 m windows at 3 m pitch). The south low-window row is a guess through trees.
 - Light-well interior is invisible in-game until the terrain is cut (`groundHoles` exported); lawns/walks are raised 3.5–6 cm over the game ground to avoid z-fighting and may duplicate the game's own OSM ground paint.

@@ -1,9 +1,7 @@
-// Scanned/modelled Bell Tower (?tower=scan): "Purdue University Bell Tower" by Olivia Bultinck, CC BY 4.0,
-// https://sketchfab.com/3d-models/purdue-university-bell-tower-37db7dfc51c347849b8e5975d8a89812 (converted by tools/glb-to-web.mjs).
+// Scanned/modelled Bell Tower (?tower=scan, converted by tools/glb-to-web.mjs).
 // loadBellTowerScan(G, at, opts) -> { group, colliders, tris, trisFar, height, half } like buildBellTower, but async. Origin = tower centre, y = 0.
 import { BufferAttribute, BufferGeometry, Color, Group, LOD, Mesh, MeshStandardMaterial, SRGBColorSpace, TextureLoader } from 'three';
 
-export const SCAN_CREDIT = 'Bell Tower model: "Purdue University Bell Tower" by Olivia Bultinck, CC BY 4.0 (sketchfab.com)';
 const BASE = import.meta.env.BASE_URL + 'campus/walk/';
 const u8 = (s) => { const b = atob(s), a = new Uint8Array(b.length); for (let i = 0; i < b.length; i++) a[i] = b.charCodeAt(i); return a.buffer; };
 // model material -> Saltline material (G.mats key + colour; triplanar so it needs no UVs) or null = keep the model's own texture

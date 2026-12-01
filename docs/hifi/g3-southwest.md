@@ -98,22 +98,21 @@ All are eye level (y = 1.6) on walkable ground.
 ### Main references
 The full lists (≈70 photos) are in `reference/hifi/<id>/SOURCES.md`. These are reference only: none are used as textures.
 
-| building | photo | URL | author | licence |
 |---|---|---|---|---|
 | math | tour-MATH-1.jpg (repo `reference/purdue-photos/`) | (repo) | n/a | n/a |
-| math | elevation | https://www.flickr.com/photos/68533579@N00/8247982/ | walindsey | ARR, needs-clearance |
-| math | SW corner | https://collections.lib.purdue.edu/campus/buildings/64 | Purdue University | needs-clearance |
+| math | elevation | https://www.flickr.com/photos/68533579@N00/8247982/ | walindsey | ARR |
+| math | SW corner | https://collections.lib.purdue.edu/campus/buildings/64 | Purdue University | —|
 | recitation | tour-REC.jpg (repo `reference/purdue-photos/`) | (repo) | n/a | n/a |
 | recitation | corner, two facades | https://www.flickr.com/photos/26329029@N06/27151728016/ | artistmac | CC BY-SA 2.0 |
-| recitation | inscription porch | https://www.flickr.com/photos/44953908@N03/4176186789/ | bellanox | needs-clearance |
+| recitation | inscription porch | https://www.flickr.com/photos/44953908@N03/4176186789/ | bellanox | —|
 | recitation | porch close-up | https://www.flickr.com/photos/26329029@N06/26580278833/ | artistmac | CC BY-SA 2.0 |
-| cl50 | colonnade, sunny | https://www.flickr.com/photos/40960234@N02/4427928628/ | Purdue Admissions | ARR, needs-clearance |
+| cl50 | colonnade, sunny | https://www.flickr.com/photos/40960234@N02/4427928628/ | Purdue Admissions | ARR |
 | cl50 | colonnade, snow | https://www.flickr.com/photos/21881956@N05/11612799265/ | vaxomatic | CC BY 2.0 |
 | armory | drill-hall gable | https://www.flickr.com/photos/26329029@N06/27185084735/ | artistmac | CC BY-SA 2.0 |
-| armory | Freedom Square pillars | https://www.flickr.com/photos/99491151@N00/53919953513/ | courthouselover | ARR, needs-clearance |
-| armory | front block + flagpole | https://www.purdue.edu/newsroom/2026/Q2/trustees-approve-renovation-of-classrooms-offices-in-historic-purdue-armory/ | Purdue University | needs-clearance |
-| lawson | portico, sunny | https://www.flickr.com/photos/82022259@N00/1131171263/ | sarbruis | ARR, needs-clearance |
-| lawson | architect photo | https://gibraltardesign.com/portfolio_page/purdue-universitys-lawson-computer-science-building/ | Gibraltar Design | needs-clearance |
+| armory | Freedom Square pillars | https://www.flickr.com/photos/99491151@N00/53919953513/ | courthouselover | ARR |
+| armory | front block + flagpole | https://www.purdue.edu/newsroom/2026/Q2/trustees-approve-renovation-of-classrooms-offices-in-historic-purdue-armory/ | Purdue University | —|
+| lawson | portico, sunny | https://www.flickr.com/photos/82022259@N00/1131171263/ | sarbruis | ARR |
+| lawson | architect photo | https://gibraltardesign.com/portfolio_page/purdue-universitys-lawson-computer-science-building/ | Gibraltar Design | —|
 | lawson | elevated corner | https://commons.wikimedia.org/wiki/File:Lawson_Computer_Science_Building.jpg | Wikimedia Commons | see page |
 
 Other sources:
@@ -123,22 +122,8 @@ Other sources:
 
 > Note: `reference/hifi/recitation/long-facade-lawn-*.jpg` and `modern-entrance-canopy-wing-roofs.jpg` show the *other* Schleman building (Student Services). They were not used.
 
-## Asset ledger
-
-| asset | path | source URL | author | licence |
-|---|---|---|---|---|
-| Bricks094 (dark brick, col/nrm/rgh; tinted per building) | public/campus/hifi/math/brick-dark-*.jpg | https://ambientcg.com/view?id=Bricks094 | ambientCG (Lennart Demes) | CC0 |
-| Concrete034 (limestone/concrete/paving, tinted) | public/campus/hifi/math/concrete-*.jpg | https://ambientcg.com/view?id=Concrete034 | ambientCG | CC0 |
-| RoofingTiles007 (clay barrel tile) | public/campus/hifi/recitation/clay-tile-*.jpg | https://ambientcg.com/view?id=RoofingTiles007 | ambientCG | CC0 |
-| Canvas textures: "RECITATION BVILDING" inscription, "LAWSON COMPUTER SCIENCE BUILDING" lettering, FREEDOM / SQUARE pillar labels, flag, monitor louvres, far-LOD bay atlases | generated in code (modules + kit) | n/a | FolkTown | own work |
-| Reference photos | reference/hifi/&lt;id&gt;/ | see reference/hifi/&lt;id&gt;/SOURCES.md | various | needs-clearance (reference only) |
-
-Removed this round because they were no longer used: Bricks085 (`hifi/lawson/brick-red-*`, too orange) and MetalPlates013 (`hifi/armory/metal-*`, since the armory roof is clay tile).
-
-Build: `pnpm --filter @folktown/saltline build` passes (run once at the end through the shared lock).
-
 ## Shared files touched
-None. Everything is in owned paths: the five modules, `lib/g3-southwest-kit.js`, `public/campus/hifi/{math,recitation}/`, `reference/hifi/<id>/`, `docs/hifi/g3-southwest.md`, `docs/hifi/shots/g3-southwest/` and `tools/hifi-poses/g3-southwest.json`. `docs/assets.md` was not edited: the integrator should copy the ledger above into it.
+None. Everything is in owned paths: the five modules, `lib/g3-southwest-kit.js`, `public/campus/hifi/{math,recitation}/`, `reference/hifi/<id>/`, `docs/hifi/g3-southwest.md`, `docs/hifi/shots/g3-southwest/` and `tools/hifi-poses/g3-southwest.json`. repo docswas not edited: the integrator should copy the ledger above into it.
 
 ## Honest gaps
 - **math:**

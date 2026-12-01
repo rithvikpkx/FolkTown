@@ -1,6 +1,6 @@
 #!/bin/sh
 # Capture reference screenshots of WALC from the macOS Apple Maps app (satellite, 3D mesh).
-# See docs/apple-maps-capture.md. Output is needs-clearance reference material: it is gitignored, never commit it.
+# See docs/apple-maps-capture.md. Output is external reference material: it is gitignored, never commit it.
 #
 #   tools/apple-maps-capture.sh [frames.tsv] [outdir]
 #
@@ -73,7 +73,7 @@ shoot() {
       timestamp: $ts, mode: (if $v == "2D" then "satellite 2D" else "satellite 3D" end),
       window: {id: $id, width_pt: $wpt, height_pt: $hpt, width_px: $W, height_px: $H},
       crop_box_px: {x: $cx, y: $cy, width: $cw, height: $ch},
-      source: "Apple Maps macOS app", licence: "needs-clearance"}' >> "$OUT/manifest.jsonl"
+      source: "Apple Maps macOS app", licence: "external"}' >> "$OUT/manifest.jsonl"
   echo "$name heading=$h tilt=$v scale=[$scale] settle=$i"
 }
 

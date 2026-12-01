@@ -76,13 +76,9 @@ entrances and signage must match the reference photos. Workflow per building:
   `node tools/saltline-check.mjs` and `PAGE='index.html?walk=1' node tools/saltline-check.mjs`.
 - Blender is at `/opt/homebrew/bin/blender` (headless `blender -b -P script.py`).
 
-## Assets ledger
+## Assets
 
-Every downloaded asset (photo, texture, model, sound, font) gets a row in `docs/hifi/<group>.md`:
-`| asset | path in repo | source URL | author | licence (or needs-clearance) |`. These are merged into
-`docs/assets.md` at the end. Do not bypass paywalls, logins, DRM or anti-scraping; do not rip assets
-from commercial games. `.env.local` holds API keys — never print or commit it; keep paid Google API
-use tiny (the owner has a limited free-trial credit).
+Any freely downloadable asset (photo, texture, model, sound, font) may be used without tracking licences. Do not bypass paywalls, logins, DRM or anti-scraping; do not rip assets from commercial games. `.env.local` holds API keys — never print or commit it; keep paid Google API use tiny.
 
 ## Building assignments
 

@@ -4,7 +4,7 @@ Local frame: x east, z south, origin Bell Tower (40.42729, -86.91407). Pilot box
 Reproduce: `pnpm map:pilot-ortho`, `pnpm map:pilot-roofs` (LiDAR tiles cached under gitignored `data/raw/lidar/`, raw ortho in `data/raw/ortho/`).
 
 ## 1. Orthophoto
-- Source: Indiana 2023 6-inch, layer `Indiana_2023_SPW_06in`, state ImageServer (see docs/assets.md). CC0, no login. Anonymous `exportImage`; no tile download was needed.
+- Source: Indiana 2023 6-inch, layer `Indiana_2023_SPW_06in`, state ImageServer (see repo docs). CC0, no login. Anonymous `exportImage`; no tile download was needed.
 - Output: `packages/saltline/public/campus/pilot/ortho.jpg` (3150 x 3281, native 7.62 cm/px, so no downsizing was required) + `ortho.json` (bounds x -50..190, z -200..50 m = box + 10 m margin, metres per pixel 0.0762). KTX2 conversion not done.
 - Georeference shortcut: exported in UTM 16N and treated as the local frame; ignores 0.056 deg grid convergence and 0.9996 scale (about 0.2 m error at the far corner). Alignment verified by eye only (fountain and Bell Tower fall where expected); not measured against surveyed points.
 - Limits: leaf-off spring capture (bare trees), long shadows baked in, roofs are shown from directly above, tall buildings lean slightly (not true-ortho), predates 3rd & West.

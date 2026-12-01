@@ -1,7 +1,7 @@
 /**
  * Weapon model manifest: public/models/weapons.json maps each weapon id to a chosen variant and the
- * variants' data (model file, transform, sight and flash points, animated part names, source and
- * licence). To swap a gun, add a variant and point `variant` at it; no code changes. Gun space is
+ * variants' data (model file, transform, sight and flash points, animated part names). To swap a gun,
+ * add a variant and point `variant` at it; no code changes. Gun space is
  * the view-model group: origin on the bore, +x right, +y up, the muzzle toward -z, metres.
  */
 export type Vec3 = [number, number, number];
@@ -36,7 +36,6 @@ export interface WeaponVariant {
   maps?: Record<string, { map: string; normal: string; orm: string }>;
   /** Variant to load instead if this one's model or maps fail. */
   fallback?: string;
-  'assets-notes': string;
 }
 
 export interface WeaponEntry {
@@ -71,8 +70,6 @@ export function validateManifest(m: unknown, ids: readonly string[]): string[] {
         if (!isVec3(v[f])) errs.push(`${at}: ${f} must be 3 numbers`);
       if (typeof v.adsFov !== 'number' || !(v.adsFov > 0 && v.adsFov < 120))
         errs.push(`${at}: adsFov`);
-      if (typeof v['assets-notes'] !== 'string' || v['assets-notes'].length < 10)
-        errs.push(`${at}: assets-notes (source and licence) missing`);
       if (v.fallback !== undefined && !e.variants[v.fallback])
         errs.push(`${at}: fallback "${v.fallback}" not in variants`);
       for (const [mn, t] of Object.entries(v.maps ?? {}))

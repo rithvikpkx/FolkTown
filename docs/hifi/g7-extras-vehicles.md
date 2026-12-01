@@ -126,21 +126,6 @@ Poses are in `tools/hifi-poses/g7-extras-vehicles.json` (`police-*`, `bus-*`).
   - Lafayette City Bus on Main St.
 - Road data: `data/campus.json` (Oval Drive way/5334872, N University St way/895395206, Mc Cutcheon Drive way/5332202). Half-widths are from `ground.js` WIDTH.
 
-## Asset ledger
-
-| asset | path | source URL | author | licence |
-|---|---|---|---|---|
-| CityBus 6002 photo (reference only) | reference/hifi/props-citybus/commons-citybus-6002-happy-hollow.jpg | https://commons.wikimedia.org/wiki/File:6002_-_Happy_Hollow_-_10-18-18_-1.jpg | Balong48 | CC BY-SA 4.0 |
-| CityBus 5009 photo (reference only) | reference/hifi/props-citybus/commons-citybus-5009-center.jpg | https://commons.wikimedia.org/wiki/File:CityBus-5009.jpg | Balong48 | CC BY-SA 4.0 |
-| CityBus 5009 photo b (reference only) | reference/hifi/props-citybus/commons-citybus-5009-b.jpg | https://commons.wikimedia.org/wiki/File:CityBus_-5009.jpg | Balong48 | CC BY-SA 4.0 |
-| Lafayette CityBus 2006 (reference only) | reference/hifi/props-citybus/commons-lafayette-citybus-2006.jpg | https://commons.wikimedia.org/wiki/File:Lafayette_CityBus.jpg | Marduk | Public domain |
-| Lafayette City Bus, Main St (reference only) | reference/hifi/props-citybus/commons-lafayette-city-bus-main-st.jpg | https://commons.wikimedia.org/wiki/File:Lafayette_City_Bus.jpg | John Schanlaub | CC BY-SA 4.0 |
-| PUPD Tahoe website image (reference only) | reference/hifi/props-police/pupd-site-tahoe-2023.jpg | https://www.purdue.edu/ehps/police/images/765x300-car.png | Purdue University | needs-clearance (all rights reserved, reference use) |
-| owner photos (reference only) | reference/desktop-campus-map/Research/exterior-references/tour-Police.jpg, tour-CityBus-1.jpg | owner folder | unknown | needs-clearance |
-| all geometry, livery textures, logos, lettering | generated in code (props-police.js, props-citybus.js, lib/g7-vehicles.js) | — | FolkTown | project |
-
-No downloaded asset is baked into the game. The PUPD badge, CityBus icon and wordmarks are hand-drawn approximations in canvas code (trademark of Purdue / GLPTC: owner to clear).
-
 ## Gaps (honest)
 
 - The FPIU livery is inferred from the 2023 Tahoe on the PUPD site; no FPIU photo was found. The Reddit API returned 403, and Commons has no PUPD cars. Unit numbers 14 and the plates are invented.
@@ -156,4 +141,3 @@ No downloaded asset is baked into the game. The PUPD badge, CityBus icon and wor
 - Bus glass: the windscreen is now a light reflective grey gradient. Behind it, a painted interior card shows the dash, driver seat, steering wheel, yellow stanchions, farebox and a reflection streak. The side windows have a sky-reflection gradient with seat backs.
 - Charger: fixed the white sliver on the C-pillar. The plan-view white roof-rail strip started at x 1.55 m, on the steep, top-projected part of the C-pillar; it now starts at 1.72 m.
 - Charger wheels: a black steel wheel with a silver rim lip and a large silver hubcap with a chrome centre and lugs. The far-LOD wheel face is now grey instead of black.
-

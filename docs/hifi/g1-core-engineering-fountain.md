@@ -42,9 +42,8 @@ Module id `engineering-fountain`, world centre **(23.83, -150.88)**, all geometr
 
 ## References
 
-| file | source URL | author | licence |
 |---|---|---|---|
-| reference/desktop-campus-map/Research/exterior-references/tour-Engi_Fountain.jpg | owner folder (Purdue tour) | Purdue | needs-clearance |
+| reference/desktop-campus-map/Research/exterior-references/tour-Engi_Fountain.jpg | owner folder (Purdue tour) | Purdue | external |
 | commons-engineering-fountain-purdue-university-2016-01.jpg | https://commons.wikimedia.org/wiki/File:Engineering_Fountain_Purdue_University_2016_01.jpg | Julian Herzog | CC BY 4.0 |
 | commons-engineering-fountain-purdue-university-2016-02.jpg | https://commons.wikimedia.org/wiki/File:Engineering_Fountain_Purdue_University_2016_02.jpg | Julian Herzog | CC BY 4.0 |
 | commons-engineering-fountain-purdue-university-2016-03.jpg | https://commons.wikimedia.org/wiki/File:Engineering_Fountain_Purdue_University_2016_03.jpg | Julian Herzog | CC BY 4.0 |
@@ -58,12 +57,3 @@ Module id `engineering-fountain`, world centre **(23.83, -150.88)**, all geometr
 | commons-purduecampus-2.jpg | https://commons.wikimedia.org/wiki/File:PurdueCampus_2.JPG | Hmcheng | Public domain |
 
 Facts: Wikipedia "Purdue University" / Purdue Alumnus (Class of 1939 Water Sculpture, Robert Youngman, 1989, 38 ft).
-
-## Assets
-
-| asset | path | source URL | author | licence |
-|---|---|---|---|---|
-| concrete.jpg, concrete-n.jpg (Concrete034 1K, normal downsized to 512×256) | packages/saltline/public/campus/hifi/engineering-fountain/ | https://ambientcg.com/view?id=Concrete034 | ambientCG (Lennart Demes) | CC0 |
-| pavers.jpg (PavingStones081 1K, brightened/warmed to the photo buff), pavers-n.jpg (512) | packages/saltline/public/campus/hifi/engineering-fountain/ | https://ambientcg.com/view?id=PavingStones081 | ambientCG (Lennart Demes) | CC0 |
-| grass albedo (reused, not new) | packages/saltline/public/campus/walk/grass-albedo.jpg | (existing repo asset) | — | see docs/assets.md |
-| relief, bench tiles, grating, water streaks, begonias, leaves, lattice | generated in code (canvas) | — | FolkTown | n/a |

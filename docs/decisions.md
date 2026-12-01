@@ -29,9 +29,9 @@ Current decisions only. Where a later choice replaced an earlier one, only the l
 |---|---|
 | Baseline machine | MacBook Air M1, 16 GB. 45 fps floor |
 | Resolution | A pixel budget of about 1.2 million pixels by default (1× on the baseline machine). The render scale drops automatically when frames run long |
-| Assets | **Changed 12 Nov 2026 (owner), twice:** assets first, code second. Any freely downloadable asset may be used whatever its licence; the owner clears licences and credits afterwards. Source, author and licence status go in `docs/assets.md` (`needs-clearance` where unknown or restrictive). No bypassing paywalls, logins, DRM or scraping protection, and no ripping from commercial games or purchases. Many real photographs per building for reference and textures. Paid AI 3D generation banked for later. Tools (Blender, `ktx`...) may be installed. Frame floor: Medium 45 fps, High and Ultra 30 fps |
+| Assets | Assets first, code second. Any freely downloadable asset may be used without tracking licences in the repo. No bypassing paywalls, logins, DRM or scraping protection, and no ripping from commercial games or purchases. Many real photographs per building for reference and textures. Tools (Blender, `ktx`...) may be installed. Frame floor: Medium 45 fps, High and Ultra 30 fps |
 | Fidelity target | Textured surfaces with depth, real-time shadows, ambient occlusion, bloom, film tone mapping; proven by the prototype in `reference/` |
-| Visual reference | Saltline, a browser shooter built all in code. FolkTown should feel like it graphically. Its owner has given permission to reuse its code and shaders (as stated by Rithvik, 12 November 2026); the parts in use are in `reference/saltline/`. See `docs/saltline-findings.md` |
+| Visual reference | Saltline, a browser shooter built all in code. FolkTown should feel like it graphically. The parts in use are in `reference/saltline/`. See `docs/saltline-findings.md` |
 | Rendering pipeline | Saltline's: eye adaptation, wide bloom, ambient-only occlusion, contact-hardening shadows, ray-marched haze with light shafts, GPU-generated textures, and a start-up self test with fallbacks |
 | Time of day | Late afternoon, about 5 pm: a low, warm sun with long soft shadows and a soft haze, leaning toward Saltline's mood. Light shafts and a mild lens flare are back, from Saltline's chain |
 | Weather | Seasonal sky only. No rain |
@@ -60,7 +60,6 @@ Current decisions only. Where a later choice replaced an earlier one, only the l
 | Site | Vercel, at `folktown.rithvik.si`. Game server at `play.folktown.rithvik.si` |
 | Player data | SQLite and avatar images on a volume attached to the game server. No Supabase |
 | Identity | A typed name plus a device token kept in the browser. No login provider |
-| Licence | Source visible, all rights reserved; reuse by permission only (`LICENSE`). Map data derived from OpenStreetMap is under the Open Database License |
 | Deferred problems | Moderation, privacy, likeness and capacity are tracked in `docs/refinements-backlog.md` and handled after the main implementation |
 | Cost | $0 until multiplayer, then about $2 to $4 a month. Small paid services are fine when they can be reused for other personal projects |
 

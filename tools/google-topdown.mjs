@@ -3,7 +3,7 @@
 //   <out>/c_<col>_<row>.png  colour;  <out>/h_<col>_<row>.png  height (y metres, 16 bit: R high byte, G low byte, (y+20)/140*65535)
 //   <out>/meta.json  region + pixel size. Image x = east, image y = south (row 0 = minZ). tools/google-roofs.py builds mosaic, canopy mask, roofs, ground.
 // Usage: GLB=path/to/mall-area.glb node tools/google-topdown.mjs [outDir]   (region/res: REGION=-200,-350,320,365 MPP=0.0873)
-// Rights: Google imagery, owner states usage rights; logged needs-clearance in docs/assets.md.
+// Rights: Google imagery, owner states usage rights; logged external in repo docs.
 import { createServer } from 'node:http';
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';

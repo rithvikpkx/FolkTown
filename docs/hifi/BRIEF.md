@@ -4,8 +4,7 @@ Repo: FolkTown (Saltline browser FPS, three.js r180, Vite), Purdue campus map. Y
 working copy of the repo (a shared-repo checkout). Main checkout (read-only reference for gitignored
 data) is `/Users/rithvikpraveenkumar/Codebox/Repos/FolkTown`.
 
-**Read first:** `AGENTS.md` (asset rules — any freely downloadable asset may be used; ledger every
-asset with source URL/author/licence, `needs-clearance` if unknown; no paywall/login/DRM/anti-bot
+**Read first:** `AGENTS.md` (asset rules — any freely downloadable asset may be used; no paywall/login/DRM/anti-bot
 bypass; no ripping from commercial games), `docs/hifi-map.md` (THE CONTRACT: hotspot module API,
 budgets, tools, fidelity bar), and the existing hotspots `packages/saltline/src/campus/hotspots/union.js`,
 `elliott.js`, `memorial-mall.js`, `lib/common.js` for style and helpers. Also skim
@@ -46,8 +45,7 @@ rounds per building, more for hero buildings. Also check an aerial shot and a fa
 if you implement that query flag, or a camera 400 m away). No console errors.
 
 **Finish:**
-- Ledger + report in `docs/hifi/<GROUP>.md` (what was built per building, references with URLs,
-  asset table `| asset | path | source URL | author | licence |`, tris/draws/MB, known gaps).
+- Report in `docs/hifi/<GROUP>.md` (what was built per building, references, tris/draws/MB, known gaps).
 - Keep final comparison screenshots for each building in `docs/hifi/shots/<GROUP>/` (JPG, ≤300 KB each,
   ≤ 6 per building) — the owner reviews these.
 - Run `npx -y pnpm@12.18.0 --filter @folktown/saltline build` once at the end to make sure it builds.

@@ -1,6 +1,6 @@
 # Apple Maps reference capture (WALC)
 
-Screenshots of the macOS Apple Maps app (satellite, 3D mesh) used as reference for the WALC model. The images are needs-clearance, live in `data/raw/apple-maps-walc/` (gitignored, this Mac only) and are never committed. Capture stopped early on the owner's call (12 November 2026): 16 of the 59 planned frames exist.
+Screenshots of the macOS Apple Maps app (satellite, 3D mesh) used as reference for the WALC model. The images are external, live in `data/raw/apple-maps-walc/` (gitignored, this Mac only) and are never committed. Capture stopped early on the owner's call (12 November 2026): 16 of the 59 planned frames exist.
 
 ## How to run
 

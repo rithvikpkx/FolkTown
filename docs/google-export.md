@@ -1,6 +1,6 @@
 # Google data export (owner-run)
 
-Local tools that pull data around the MVP area (Purdue Mall, 500 x 500 m: x -200..300, z -350..150 from the Bell Tower, see `MVP_BBOX` in `packages/map-tools/src/tiles/math.ts`) through Google's official APIs, using the owner's own key. Nothing here runs in CI and nothing is committed: all output is gitignored. Status of the data: `needs-clearance` (`docs/assets.md`).
+Local tools that pull data around the MVP area (Purdue Mall, 500 x 500 m: x -200..300, z -350..150 from the Bell Tower, see `MVP_BBOX` in `packages/map-tools/src/tiles/math.ts`) through Google's official APIs, using the owner's own key. Nothing here runs in CI and nothing is committed: all output is gitignored. Status of the data: `external` (repo docs).
 
 ## One-time setup
 

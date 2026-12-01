@@ -2,7 +2,7 @@
 Run: uv run --with opencv-python --with numpy python tools/make-facade-textures.py <srcdir>
 srcdir holds: bt01.jpg (Wikimedia Purdue_Bell_Tower_Purdue_University_2016_01.jpg original),
 mapi_elliott.jpg (Mapillary 750908235597635 thumb_2048), walc.jpg (reference/purdue-photos/walc-news-plant-wilmeth-now2LO.jpg).
-Quad corners were picked by eye on gridded crops (see docs/assets.md)."""
+Quad corners were picked by eye on gridded crops (see repo docs)."""
 import cv2, json, sys, os
 import numpy as np
 
@@ -91,7 +91,7 @@ sheet.append(("limestone-cream tile (Bell Tower)", crop, t))
 
 # ---------- Elliott Hall (Mapillary 2020-10-31) : materials only, NOT WALC/Bell Tower ----------
 MP = dict(source="https://www.mapillary.com/app/?pKey=750908235597635", sourceId="mapillary:750908235597635", captured="2020-10-31")
-ML = dict(licence="CC BY-SA 4.0 (Mapillary)", attribution="Image by kennystier, CC BY-SA 4.0, via Mapillary. Share-alike: needs-clearance")
+ML = dict(licence="CC BY-SA 4.0 (Mapillary)", attribution="Image by kennystier, CC BY-SA 4.0, via Mapillary. Share-alike: external")
 crop = el[1180:1740, 1030:1590] if False else el[150:450, 1040:1340]
 t = patch("mat-brick-dark.jpg", crop, 512, "brick_dark", MP, 0, 0.5,
           "Dark purple-brown brick of Elliott Hall of Music (a different building; Purdue standard dark brick). tile_m set below from course pitch.", ML)
@@ -105,7 +105,7 @@ t = patch("mat-limestone-ashlar.jpg", el[720:930, 1800:2010], 256, "limestone_as
           "Grey-buff ashlar limestone base of Elliott Hall (different building; oblique view, sunlit part). tile_m is a guess (course height ~0.4 m).", ML)
 sheet.append(("limestone-ashlar tile (Elliott, Mapillary)", overlay(el, [(1800, 720), (2010, 720), (2010, 930), (1800, 930)]), t))
 
-# ---------- WALC (Purdue news photo, 2018, in reference/; needs-clearance) ----------
+# ---------- WALC (Purdue news photo, 2018, in reference/; external) ----------
 f, cx, cy = 674.0, 400.0, 729.0  # from two horizontal vanishing points (~(1074,731) and (-274..-438,729)): corner bisected at 45 deg
 K = np.array([[f, 0, cx], [0, f, cy], [0, 0, 1.0]])
 def metric_aspect(quad, dirx):
@@ -120,7 +120,7 @@ def metric_aspect(quad, dirx):
     hgt = np.linalg.norm(P[3] - P[0])
     return wdt / hgt
 WC = dict(source="https://www.purdue.edu/uns/images/2018/plant-wilmeth-now2LO.jpg", sourceId="reference/purdue-photos/walc-news-plant-wilmeth-now2LO.jpg (page https://www.purdue.edu/newsroom/archive/purduetoday/releases/2018/Q4/then-and-now-wilmeth.html)",
-          captured="2018 (Purdue news, then-and-now)", licence="needs-clearance (Purdue University photo, rights unknown)", attribution="Purdue University / Purdue Today")
+          captured="2018 (Purdue news, then-and-now)", licence="external (Purdue University photo, rights unknown)", attribution="Purdue University / Purdue Today")
 H_M = 10.2  # two upper storeys + frieze, from LiDAR eave 17.2 m and 3-storey proportions
 faces = []
 for name, quad, dx, desc in [

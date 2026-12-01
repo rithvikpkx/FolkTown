@@ -89,18 +89,6 @@ Ground floors are storefront (lit interior backdrop), brick base, or lobby.
 - Folder photo: `reference/desktop-campus-map/Research/exterior-references/third-west-news-3rd-west-exterior.png`.
 - Facts: by SCB with ACC and the Purdue Research Foundation; opened August 2025; 984 beds, 401 units, about 325,000 sq ft. Norman brick and cream panel; two courtyards joined by a glazed amenity bar.
 
-## Asset ledger (3rd & West and shared)
-| asset | path | source URL | author | licence |
-|---|---|---|---|---|
-| 3rd & West reference photos (6) | `reference/hifi/third-west/scb-*.jpg` | https://scb.com/project/3rd-and-west/ | SCB (photographer uncredited) | needs-clearance (reference only) |
-| 3rd & West reference photos (4) | `reference/hifi/third-west/es-*.jpg` | https://educationsnapshots.com/projects/387577/3rd-west-at-purdue-university/ | Education Snapshots / SCB | needs-clearance (reference only) |
-| All 3rd & West textures | runtime canvases | generated in code | — | n/a |
-
-The vehicle, drum, tree and statue ledgers are in the three linked docs:
-- vehicles: canvases only, plus reference photos marked needs-clearance;
-- drum and tree: baked head JPGs plus an ambientCG CC0 bark normal map;
-- statue: MakeHuman CC0 and Mapillary CC BY-SA references.
-
 ## Shared-file changes
 None. Every file touched is G7-owned:
 - `hotspots/third-west.js`, `props-*.js`, `lib/g7-*.js`

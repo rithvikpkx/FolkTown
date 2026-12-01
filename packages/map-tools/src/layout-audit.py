@@ -2,7 +2,7 @@
 Writes packages/map-tools/data/footprint-fixes.json (applied by bake-region.py), docs/layout-report.md tables and docs/img/v6-layout-overlay.jpg.
 Run: uv run --with numpy --with scipy --with pillow --with shapely --with trimesh python packages/map-tools/src/layout-audit.py [path/to/mall-area.glb]
 Inputs: data/campus.json, data/google/mall-area.glb (gitignored, see docs/google-export.md), data/raw/streetview/manifest.json (gitignored),
-CampusMapper SVG + JSON (downloaded to data/raw/campusmapper/; outlines are a cross-check only, never copied as artwork: needs-clearance in docs/assets.md)."""
+CampusMapper SVG + JSON (downloaded to data/raw/campusmapper/; outlines are a cross-check only, never copied as artwork: external in repo docs)."""
 import json, math, re, sys, urllib.request
 from pathlib import Path
 import numpy as np

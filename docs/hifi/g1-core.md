@@ -75,24 +75,10 @@ See the helper files linked above (built sections, numbers, gaps, ledgers).
   37.55–41.3, arches to 42.0, entablature 42.0–43.2, apex 47.15.
 
 ## References
-| what | URL / path | author | licence |
 |---|---|---|---|
 | Bell Tower photos (12) | listed with URLs in `reference/hifi/belltower/sources.json` (Commons) | Julian Herzog (CC BY 4.0) ×2, Shocksingularity (CC0), Tstuddud (PD), netbymatt (CC BY-SA 3.0), Two Hearted River (CC BY-SA 3.0), Bohao Zhao (CC BY 3.0), Abhijitsathe (CC BY 3.0), Diego Delso (CC BY-SA 3.0), Huw Williams (PD), time-capsule (PD), Arejay (CC BY-SA 3.0) | as listed |
-| Street View under/around the tower and WALC | `data/raw/streetview/{bell-tower,walc}/` (gitignored, main checkout) | Google / contributors | reference only, needs-clearance |
-| Google 3D tiles mesh + top-down rasters | `data/google/` (gitignored) | Google | reference only (measuring), needs-clearance |
-| Apple Maps WALC frames | `data/raw/apple-maps-walc/`, `data/raw/apple-maps-walkthrough/walc/` (not shipped, not committed) | Apple and imagery providers | needs-clearance (reference only) |
-| WALC north-west photo | `reference/purdue-photos/walc-news-plant-wilmeth-now2LO.jpg` (also in `walc-nw-vs-photo.jpg`) | Purdue Today 2018 | needs-clearance |
-| tour photos | `reference/purdue-photos/tour-Bell_Tower.jpg`, `tour-WALC.jpg` | Purdue | needs-clearance (reference) |
-
-## Asset ledger
-| asset | path | source URL | author | licence |
-|---|---|---|---|---|
-| brick + normal | `public/campus/hifi/belltower/brick*.jpg` | generated; palette sampled from `public/campus/walk/tex/bell-shaft.jpg` (https://commons.wikimedia.org/wiki/Category:Purdue_Bell_Tower) | FolkTown (code) / Julian Herzog photo | CC BY 4.0 (derived) |
-| limestone ashlar / rusticated ashlar + normal / stone | `public/campus/hifi/belltower/ashlar*.jpg`, `stone.jpg` | generated in code (`reference/hifi/belltower/make-textures.py`) | FolkTown | own |
-| pavers + normal | `public/campus/hifi/belltower/pavers*.jpg` | generated in code | FolkTown | own |
-| time-capsule plaque | `public/campus/hifi/belltower/plaque.jpg` | https://commons.wikimedia.org/wiki/File:Purdue_BellTowerTimeCapsule.jpg | see sources.json | Public domain |
-| clock dial | canvas texture in `belltower.js` | generated in code | FolkTown | own |
-| WALC plaza pavers + normal, concrete, mulch | `public/campus/hifi/walc/*.jpg` | generated in code (`reference/hifi/walc/make-textures.py`); colours read off the Google top-down / Apple aerials (numbers only) | FolkTown | own |
-| WALC building textures (reused) | `public/campus/walk/walc/*` | already logged in `docs/assets.md` § walc-hifi | — | as logged |
-| lamps, racks, bikes, grasses, trees (reused) | `env/furniture.js`, `env/trees.js` (code) | — | FolkTown | own |
-| Fountain / Hello Walk assets | see helper files | | | |
+| Street View under/around the tower and WALC | `data/raw/streetview/{bell-tower,walc}/` (gitignored, main checkout) | Google / contributors | reference only |
+| Google 3D tiles mesh + top-down rasters | `data/google/` (gitignored) | Google | reference only (measuring) |
+| Apple Maps WALC frames | `data/raw/apple-maps-walc/`, `data/raw/apple-maps-walkthrough/walc/` (not shipped, not committed) | Apple and imagery providers | external (reference only) |
+| WALC north-west photo | `reference/purdue-photos/walc-news-plant-wilmeth-now2LO.jpg` (also in `walc-nw-vs-photo.jpg`) | Purdue Today 2018 | external |
+| tour photos | `reference/purdue-photos/tour-Bell_Tower.jpg`, `tour-WALC.jpg` | Purdue | external (reference) |

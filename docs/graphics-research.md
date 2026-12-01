@@ -75,14 +75,6 @@ Concrete candidates on Sketchfab, all listed as CC-BY 4.0 (face counts from Sket
 | Soldier | [S.W.A.T. Operator, SpatialNeglect](https://sketchfab.com/3d-models/none-9e82fabf26194896b5ad4a364d864eab), rig not confirmed | 106,714 |
 | Soldier | [Soldier Full Tactical Gear, DanlyVostok](https://sketchfab.com/3d-models/none-850593a8c7114c188395ba1849a66eb9), rig not confirmed | 84,158 |
 
-Licence traps:
-
-- **Game rips.** Many realistic guns on Sketchfab are extracted from commercial games and re-uploaded under a Creative Commons tag. Check each author's description for how it was made before shipping.
-- **Titles that say CC0 over a CC-BY tag.** Example: ["Firearms kit #10 CC0"](https://sketchfab.com/3d-models/firearms-kit--10-cc0-386f0582c28d4dff96da967f42ba20f7) is listed CC-BY. The licence line on the page rules.
-- **No-extraction clauses** (BlenderKit Royalty Free, Mixamo, possibly Fab). A browser game hands every file to the player.
-- **CC-BY-NC, Editorial and Sketchfab Standard** are not usable. FolkTown is non-commercial today, but the repo's licence and any later change would break NC assets.
-- **CC-BY needs a credits screen.** `docs/assets.md` already says where the credit line goes.
-
 ## 4. AI 3D generation
 
 All rows reported, not tested. Nothing was generated and no account was made.
@@ -190,18 +182,6 @@ Usage is in Sonnet sessions of roughly 80k to 130k tokens, the size of past work
 
 Steps 1 and 2 are the cheapest large gains and need no decision from the owner.
 
-## 10. Licence status of everything in the lab
-
-| Asset | Source | Licence |
-|---|---|---|
-| M4A1 and pump shotgun | 3dmodelscc0, itch.io (already in `docs/assets.md`) | CC0 |
-| Service pistol, bolt-action rifle | Poly Haven | CC0 |
-| Studio HDRI `studio_small_08` | Poly Haven | CC0 |
-| `herringbone_pavement`, `clay_roof_tiles_02` | Poly Haven | CC0 |
-| Bricks101, Concrete012, Grass004 | ambientCG | CC0 |
-| Footprints of WALC, Potter, Mechanical Engineering, American Railway Building | OpenStreetMap | ODbL, credit shown on the page |
-| Three.js r170 | jsDelivr | MIT |
-| WALC reference photographs | BSA LifeStructures, FRP | Looked at only. Not embedded, traced or redistributed |
 
 ## 11. Decisions for the owner
 

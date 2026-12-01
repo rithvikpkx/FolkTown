@@ -2,7 +2,7 @@
 
 **Status: complete, deployed and waiting for the owner's approval.** Start every new session by
 reading this file. Then read `docs/build-status.md`, section "High-fidelity campus", for technical
-detail, and `docs/assets.md`, section "High-fidelity campus", for credits and licences.
+detail.
 
 ## 1. Where things stand
 
@@ -76,7 +76,7 @@ Per-team reports, with stats, ledgers and gaps: `docs/hifi/<team>*.md`. Render-v
 - Buildings with only interior photos (Armory, Lawson, Hicks, Mackey, Stewart, CL50, WALC) get exteriors from web references.
 - The CityBus Center (downtown) is excluded; bus props sit at the campus stops (Beering, McCutcheon).
 - The statue stays at its real site; the zone was extended to z -860.
-- Asset rules are in `AGENTS.md`: any freely downloadable asset is allowed. Ledger everything in `docs/assets.md` and mark unknown licences `needs-clearance`.
+- Asset rules are in `AGENTS.md`: any freely downloadable asset is allowed.
 - Speed settings used: 2 render-vs-photo rounds for normal buildings, 3 or more for heroes. Merge and push after each accepted building so the preview keeps improving. Allow up to about 90% RAM use (ft-lock: 6 slots, at least 12% free).
 
 ## 6. Known gaps / possible next work
@@ -92,15 +92,6 @@ Per-team reports, with stats, ledgers and gaps: `docs/hifi/<team>*.md`. Render-v
 - Further dist trimming:
   - old-walk textures (`ground-far`, plaza brick) once `mall-union` is retired;
   - `belltower-scan*` (0.8 MB, opt-in `?tower=scan` only).
-- `needs-clearance` items that ship in the game, listed in `docs/assets.md`:
-  - the Union north-wing Street View tile;
-  - the drum Purdue logo and lettering;
-  - the Mackey sign and arch lettering;
-  - the Memorial Mall plaque text;
-  - the PUPD and CityBus marks;
-  - the diversity-tree lettering.
-
-  Repo-only items: the G5 `*-vs-sv.jpg` comparison shots, which contain Google frames.
 
 ## 7. Tooling and workflow (for any follow-up work)
 

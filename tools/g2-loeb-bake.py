@@ -44,17 +44,26 @@ for k in range(12):
 floor *= (0.82 + 0.1 * np.clip(r / 5.0, 0, 1))[..., None]
 save(floor, 'basin-floor.jpg')
 
-# ---- bollard: wavy banded mahogany granite (u around, v up) ----
+# ---- bollard: migmatite-like "mahogany" granite as in the tour photo: charcoal ground with rusty-red and pink folded bands (u around, v up; seamless in u) ----
 W, H = 1024, 320
+def pnoise(gh, gw, seed):  # value noise, periodic in u (wrap-padded before the bicubic upsample)
+    g = np.random.default_rng(seed).random((gh, gw)).astype(np.float32)
+    g = np.concatenate([g[:, -2:], g, g[:, :2]], 1)
+    big = np.asarray(Image.fromarray((g * 255).astype(np.uint8)).resize((W * (gw + 4) // gw, H), Image.BICUBIC), dtype=np.float32) / 255.0
+    o = W * 2 // gw
+    return big[:, o:o + W]
 v = np.mgrid[0:H, 0:W][0].astype(np.float32) / H; u = np.mgrid[0:H, 0:W][1].astype(np.float32) / W
-band = np.sin((v * 7.0 + 0.35 * np.sin(u * 2 * math.pi * 2 + 1.3) + 0.15 * np.sin(u * 2 * math.pi * 5)) * math.pi)
-band2 = np.sin((v * 17.0 + 0.6 * np.sin(u * 2 * math.pi * 3 + 0.4)) * math.pi)
-tile = lambda a: np.tile(a, (1, 1, 1))[:H, :W]
-base = np.asarray(Image.fromarray((red * 255).astype(np.uint8)).resize((W, H)), dtype=np.float32) / 255.0
-dark = np.asarray(Image.fromarray((brown * 255).astype(np.uint8)).resize((W, H)), dtype=np.float32) / 255.0
-mix = np.clip(0.5 + 0.5 * band, 0, 1)[..., None] ** 1.6
-bol = base * np.array([0.72, 0.5, 0.42]) * (1 - mix) + dark * np.array([0.42, 0.33, 0.3]) * mix
-bol = bol * (0.92 + 0.12 * band2[..., None])
+w1, w2, w3 = pnoise(4, 6, 11), pnoise(10, 16, 12), pnoise(40, 64, 13)
+t = v * 3.4 + 0.45 * np.sin(u * 2 * math.pi * 2 + 1.3) + 1.3 * (w1 - 0.5) + 0.35 * (w2 - 0.5)
+band = 0.5 + 0.5 * np.sin(t * 2 * math.pi)
+fine = 0.5 + 0.5 * np.sin((t * 4.0 + 0.6 * (w2 - 0.5)) * 2 * math.pi)
+rs = lambda a: np.asarray(Image.fromarray((a * 255).astype(np.uint8)).resize((W, H)), dtype=np.float32) / 255.0
+charcoal = rs(grey) * np.array([0.4, 0.34, 0.34]); rust = rs(red) * np.array([0.6, 0.4, 0.36]); rose = rs(pink) * np.array([0.8, 0.64, 0.62])
+m1 = 0.85 * np.clip((band - 0.4) * 1.6, 0, 1)[..., None]
+m2 = np.clip((fine - 0.7) * 3.0, 0, 1)[..., None] * m1 * np.clip((w3 - 0.35) * 2, 0, 1)[..., None]
+bol = charcoal * (1 - m1) + rust * m1
+bol = bol * (1 - m2) + rose * m2
+bol = bol * (0.9 + 0.2 * w3[..., None])
 save(bol, 'bollard.jpg')
 
 # ---- ring pavers (pink-grey granite, slightly darkened, as round the bollards in the photo) ----

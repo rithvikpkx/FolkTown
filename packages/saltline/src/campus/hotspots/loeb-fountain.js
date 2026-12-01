@@ -11,7 +11,7 @@
 // LOD: near (water, bollards, furniture, trees) is hidden beyond NEAR m; the ground layers and hedges stay (few hundred tris).
 import {
   AdditiveBlending, BufferGeometry, CanvasTexture, CircleGeometry, Color, CylinderGeometry, Float32BufferAttribute, Group, InstancedMesh, LatheGeometry,
-  Matrix4, Mesh, MeshBasicMaterial, MeshStandardMaterial, NormalBlending, Points, RepeatWrapping, ShaderMaterial, SphereGeometry, UniformsLib, UniformsUtils,
+  Matrix4, Mesh, MeshBasicMaterial, MeshStandardMaterial, NormalBlending, Points, RepeatWrapping, ShaderMaterial, Sphere, SphereGeometry, UniformsLib, UniformsUtils,
   Vector2, Vector3, Quaternion,
 } from 'three';
 import { buildWalkTrees } from '../env/trees.js';
@@ -19,7 +19,7 @@ import { Buf, fillPoly, std, tex, rng } from './lib/common.js';
 
 const CX = -150.3, CZ = 252.7, NEAR = 190;
 const R_BASIN = 5.4, R_BOL = 7.4, R_GRAN = 8.4, R_LIGHT = 12.0, R_BRICK = 13.1, R_MULCH = 14.6, SQ = 17.2, PATH = 1.95, DIAG = 1.75 * Math.SQRT2;
-const N_BOL = 24, BOL_R = 0.42, BOL_H = 0.74, Y_FLOOR = 0.07, Y_WATER = 0.105, G = 9.81;
+const N_BOL = 24, BOL_R = 0.37, BOL_H = 0.8, Y_FLOOR = 0.07, Y_WATER = 0.105, G = 9.81;
 const W = (x, z) => [CX + x, CZ + z];
 const P3 = (x, y, z) => [CX + x, y, CZ + z];
 
@@ -219,16 +219,16 @@ export async function build(G0, zone) {
     const a = bolAng(k), c = Math.cos(a), s = Math.sin(a), r0 = R_BOL - BOL_R + 0.02, o = P3(c * r0, y0, s * r0), pts = [];
     for (let i = 0; i <= 22; i++) { const t = (i / 22) * Tf; pts.push([o[0] - c * vh * t, o[1] + vy * t - 0.5 * G * t * t, o[2] - s * vh * t]); }
     jetPaths.push(pts);
-    for (let i = 0; i < 46; i++) { const j = 1 + (pr() - 0.5) * 0.09, side = (pr() - 0.5) * 0.35; add(o, [-c * vh * j - s * side, vy * (1 + (pr() - 0.5) * 0.06), -s * vh * j + c * side], Tf * (0.97 + pr() * 0.06), pr(), 0.05 + pr() * 0.05, 0.42); }
+    for (let i = 0; i < 64; i++) { const j = 1 + (pr() - 0.5) * 0.09, side = (pr() - 0.5) * 0.35; add(o, [-c * vh * j - s * side, vy * (1 + (pr() - 0.5) * 0.06), -s * vh * j + c * side], Tf * (0.97 + pr() * 0.06), pr(), 0.03 + pr() * 0.035, 0.45); }
     const land = [o[0] - c * D, yLand, o[2] - s * D];
-    for (let i = 0; i < 14; i++) { const aa = pr() * 6.28, sp = 0.4 + pr() * 0.9; add(land, [Math.cos(aa) * sp, 1.2 + pr() * 1.6, Math.sin(aa) * sp], 0.45 + pr() * 0.25, pr(), 0.09 + pr() * 0.08, 0.4); }
+    for (let i = 0; i < 14; i++) { const aa = pr() * 6.28, sp = 0.4 + pr() * 0.9; add(land, [Math.cos(aa) * sp, 1.2 + pr() * 1.6, Math.sin(aa) * sp], 0.45 + pr() * 0.25, pr(), 0.05 + pr() * 0.05, 0.4); }
   }
   // central jet: column to ~5.5 m with a falling crown
   const vC = Math.sqrt(2 * G * 5.4), TC = (2 * vC) / G;
-  for (let i = 0; i < 1500; i++) { const aa = pr() * 6.28, sp = Math.pow(pr(), 1.5) * 0.75, f = 0.9 + pr() * 0.12; add(P3((pr() - 0.5) * 0.12, 0.25, (pr() - 0.5) * 0.12), [Math.cos(aa) * sp, vC * f, Math.sin(aa) * sp], TC * f, pr(), 0.08 + pr() * 0.12, 0.33); }
-  for (let i = 0; i < 260; i++) { const aa = pr() * 6.28, rr = 0.6 + pr() * 1.4, sp = 0.3 + pr() * 0.6; add(P3(Math.cos(aa) * rr, yLand, Math.sin(aa) * rr), [Math.cos(aa) * sp, 1.5 + pr() * 2.2, Math.sin(aa) * sp], 0.5 + pr() * 0.4, pr(), 0.12 + pr() * 0.1, 0.38); }
+  for (let i = 0; i < 2800; i++) { const aa = pr() * 6.28, sp = Math.pow(pr(), 1.5) * 0.75, f = 0.9 + pr() * 0.12; add(P3((pr() - 0.5) * 0.12, 0.25, (pr() - 0.5) * 0.12), [Math.cos(aa) * sp, vC * f, Math.sin(aa) * sp], TC * f, pr(), 0.04 + pr() * 0.06, 0.3); }
+  for (let i = 0; i < 420; i++) { const aa = pr() * 6.28, rr = 0.6 + pr() * 1.4, sp = 0.3 + pr() * 0.6; add(P3(Math.cos(aa) * rr, yLand, Math.sin(aa) * rr), [Math.cos(aa) * sp, 1.5 + pr() * 2.2, Math.sin(aa) * sp], 0.5 + pr() * 0.4, pr(), 0.06 + pr() * 0.06, 0.38); }
   const pg = new BufferGeometry(); pg.setAttribute('position', new Float32BufferAttribute(pO, 3)); pg.setAttribute('aV', new Float32BufferAttribute(pV, 3)); pg.setAttribute('aT', new Float32BufferAttribute(pT, 2)); pg.setAttribute('aS', new Float32BufferAttribute(pS, 2));
-  pg.boundingSphere = new (await import('three')).Sphere(new Vector3(CX, 3, CZ), 12);
+  pg.boundingSphere = new Sphere(new Vector3(CX, 3, CZ), 12);
   const pm = particleMaterial(); mats.push(pm); const spray = new Points(pg, pm); spray.renderOrder = 3; near.add(spray);
   const jm = streamMaterial({ speed: 2.2, scale: 9, opacity: 0.62, fadeEnd: 0.9 }); mats.push(jm);
   const jets = new Mesh(tubeGeometry(jetPaths, (s) => 0.03 + 0.07 * s * s, 6), jm); jets.renderOrder = 2; near.add(jets);
@@ -241,7 +241,7 @@ export async function build(G0, zone) {
   const foamG = new SphereGeometry(1, 20, 10, 0, Math.PI * 2, 0, Math.PI / 2); { const uvA = foamG.attributes.uv; for (let i = 0; i < uvA.count; i++) uvA.setXY(i, 1 - uvA.getY(i), uvA.getX(i)); }
   for (const [rx, ry] of [[1.35, 1.35], [0.85, 2.1], [1.9, 0.55]]) { const f = new Mesh(foamG, fm); f.scale.set(rx, ry, rx); f.position.set(CX, Y_WATER - 0.02, CZ); f.renderOrder = 1; near.add(f); }
   // water film over the basin floor
-  const nmap = rippleNormalMap(), waterM = new MeshStandardMaterial({ color: 0x9fbac4, transparent: true, opacity: 0.42, roughness: 0.04, metalness: 0.15, normalMap: nmap, normalScale: new Vector2(0.55, 0.55), depthWrite: false, ...POFF(6) });
+  const nmap = rippleNormalMap(), waterM = new MeshStandardMaterial({ color: 0xd8e8ec, transparent: true, opacity: 0.2, roughness: 0.04, metalness: 0.15, normalMap: nmap, normalScale: new Vector2(0.55, 0.55), depthWrite: false, ...POFF(6) });
   const film = new Mesh(new CircleGeometry(R_BASIN, 64).rotateX(-Math.PI / 2).translate(CX, Y_WATER, CZ), waterM); film.renderOrder = 0; film.receiveShadow = true; near.add(film);
   // wet darkening of the pavers where the spray lands round the bollards: a dark translucent ring
   const wetM = new MeshBasicMaterial({ color: 0x000000, transparent: true, opacity: 0.14, depthWrite: false, ...POFF(6) }), wet = new Buf(wetM); annulus(wet, R_BASIN + 0.25, R_BOL + 0.2, Y_FLOOR + 0.006, 96);

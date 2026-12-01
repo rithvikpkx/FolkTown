@@ -24,7 +24,7 @@ function signTex(text, w = 1024, h = 64, fg = '#3b3f44', bg = '#e9e9e4') {
 
 export async function build(G, zone) {
   const K = kit('krach', {
-    brick: pbr('bricks085', { color: 0xecc2b2, ns: 0.9 }),
+    brick: pbr('bricks085', { color: 0xffbfa2, ns: 0.9 }), // coordinator review: a shade lighter and redder
     farW: std({ map: farTex({ wall: '#7f4636', win: '#33404c', frame: '#c9c9c4', bay: 3.05, storey: 4.3, ww: 1.4, wh: 2.8, sill: 0.75 }), roughness: 0.9 }),
     sign: std({ map: signTex('KRACH LEADERSHIP CENTER'), roughness: 0.6 }),
     red: std({ color: 0x9e1b1b, roughness: 0.45, metalness: 0.3 }),
@@ -96,7 +96,7 @@ export async function build(G, zone) {
 
   // canopy wrapping the SW corner over the storefront (m: tour photo / SV 2026; thin white slab, ~1.9 m deep, sign on the south fascia; hanger rods)
   { const y = 4.45;
-    K.blk(B.white, F_SW, -1.9, y, 18.8, y + 0.28, 0, 1.9); K.quad(B.sign, F_SW, 11.5, y + 0.02, 17.5, y + 0.26, 1.91, 1, 1);
+    K.blk(B.white, F_SW, -1.9, y, 18.8, y + 0.28, 0, 1.9); B.sign.q(F_SW.P(11.5, y + 0.02, 1.91), F_SW.P(17.5, y + 0.02, 1.91), F_SW.P(17.5, y + 0.26, 1.91), F_SW.P(11.5, y + 0.26, 1.91), 1, 1, [[0, 0], [1, 0], [1, 1], [0, 1]]);
     K.blk(B.white, F_W, 3.4, y, F_W.L, y + 0.28, 0, 1.9);
     K.blk(B.frame, F_SW, -1.9, y - 0.06, 18.8, y, 0.1, 1.85); K.blk(B.frame, F_W, 3.4, y - 0.06, F_W.L - 0.1, y, 0.1, 1.85); // soffit
     for (const [f, s] of [[F_SW, 3], [F_SW, 9], [F_SW, 15], [F_W, 5.5]]) { const a = f.P(s, y + 0.28, 1.6), b = f.P(s, 7.2, 0); K.cyl(B.iron, (a[0] + b[0]) / 2, (a[2] + b[2]) / 2, 0.03, y + 0.28, 7.0, 4); }

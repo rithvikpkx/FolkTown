@@ -35,7 +35,7 @@ function clipZ(r, z0, z1) {
 }
 function signTex() {
   const c = cv(2048, 96), g = c.getContext('2d');
-  g.fillStyle = '#dde1e3'; g.fillRect(0, 0, 2048, 96); g.fillStyle = '#2d3a46'; g.font = '700 54px "Helvetica Neue", Helvetica, Arial, sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle';
+  g.fillStyle = '#4f78a3'; g.fillRect(0, 0, 2048, 96); g.fillStyle = '#f4f6f8'; g.font = '700 60px "Helvetica Neue", Helvetica, Arial, sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle';
   g.fillText('FRANCE A. CÓRDOVA RECREATIONAL SPORTS CENTER', 1024, 50);
   const t = new CanvasTexture(c); t.colorSpace = SRGBColorSpace; t.anisotropy = 8; return t;
 }
@@ -58,6 +58,7 @@ export async function build(G, zone) {
     beige: std({ color: 0xcfc5ae, roughness: 0.95 }),
     fbrick: std({ color: 0x9a5444, roughness: 0.9 }),
     fglaz: std({ color: 0x5f7a92, roughness: 0.25, metalness: 0.5 }),
+    lit: std({ color: 0xf2eee4, emissive: 0x9a907a, roughness: 0.9 }), // bright interior seen through the box glass (photo)
   });
   const { B, F } = K;
   const near = (p, q, t = 0.3) => Math.hypot(p[0] - q[0], p[1] - q[1]) < t;
@@ -81,13 +82,13 @@ export async function build(G, zone) {
     K.quad(F.precast, f, 0, 0, f.L, h, 0, 0.4, 0.4);
   };
   const glazedWing = (f, h) => { // m: tour photo left: piers ~6.2 m, glass to the fascia, blue spandrel at the 2nd floor line, cream fascia ~1.7 m
-    const n = Math.max(1, Math.round(f.L / 6.2)), ps = f.L / n, ft = h - 1.7;
+    const n = Math.max(1, Math.round(f.L / 6.2)), ps = f.L / n, ft = h - 1.0; // coordinator review: taller glazing, thinner fascia
     for (let i = 0; i <= n; i++) { const s = i * ps; K.blk(B.precast, f, Math.max(0, s - 0.4), 0, Math.min(f.L, s + 0.4), ft, -0.2, 0.3, 0.5, 0.5); }
     for (let i = 0; i < n; i++) {
       const a = i * ps + 0.4, b = (i + 1) * ps - 0.4; if (b - a < 0.8) continue;
-      K.curtain(f, a, 0.15, b, ft, { dep: 0.15, bay: 1.45, rows: [3.4, 4.55, 5.35, 8.4].filter((y) => y < ft - 0.4), spandrel: [2], sbuf: B.blue, mw: 0.06, md: 0.1, mbuf: B.white, reveal: false, blinds: 0.08, tint: gtint });
+      K.curtain(f, a, 0.15, b, ft, { dep: 0.15, bay: 1.45, rows: [3.4, 4.55, 5.35, 8.4].filter((y) => y < ft - 0.4), spandrel: [2], sbuf: B.blue, mw: 0.06, md: 0.1, mbuf: B.white, reveal: false, blinds: 0.08, tint: [0.42, 0.5, 0.56] });
     }
-    K.blk(B.precast, f, 0, ft, f.L, h, -0.2, 0.32, 0.5, 0.5);
+    K.blk(B.precast, f, 0, ft, f.L, h, -0.2, 1.6, 0.5, 0.5); // deep flat roof overhang (photo)
     K.blk(B.precast, f, 0, 0, f.L, 0.15, -0.2, 0.05);
     K.quad(F.fglaz, f, 0, 0, f.L, ft); K.quad(F.precast, f, 0, ft, f.L, h, 0, 0.5, 0.5);
   };
@@ -125,12 +126,13 @@ export async function build(G, zone) {
   const Q = isect([fE.P(0, 0, -REC)[0], fE.P(0, 0, -REC)[2]], fE.e, [fS.P(0, 0, -REC)[0], fS.P(0, 0, -REC)[2]], fS.e), sEq = fE.at(...Q), sSq = fS.at(...Q);
   const xsE = Array.from({ length: 21 }, (_, i) => (i * (LE - PIER)) / 20), ROCK = [9, 14]; // 20 bays of ~1.74 m; rock wall behind bays 9..13 (tour photo)
   const xsS = Array.from({ length: 7 }, (_, i) => (i * LS) / 6);
-  const upperRows = [8.9, 12.25], ugo = { dep: 0, mw: 0.09, md: 0.16, mbuf: B.white, reveal: false, blinds: 0.05, tint: [0.36, 0.47, 0.57], var: 0.05, rows: upperRows };
+  const upperRows = [8.9, 12.25], ugo = { dep: 0, mw: 0.09, md: 0.16, mbuf: B.white, reveal: false, blinds: 0.05, tint: [0.36, 0.47, 0.57], var: 0.05, rows: upperRows, spandrel: [0, 1, 2], sbuf: B.clear }; // see-through: clear panes over a lit interior
   // upper glass (GF+0.9 .. GLASS_TOP) on both faces, blue frit band below it, clear panes in front of the rock wall
   const rs0 = xsE[ROCK[0]], rs1 = xsE[ROCK[1]];
   K.curtain(fE, 0, GF + 0.9, rs0, GLASS_TOP, { ...ugo, xs: xsE.slice(0, ROCK[0] + 1) });
   K.curtain(fE, rs1, GF + 0.9, LE - PIER, GLASS_TOP, { ...ugo, xs: xsE.slice(ROCK[1]) });
   K.curtain(fS, 0, GF + 0.9, LS, GLASS_TOP, { ...ugo, xs: xsS });
+  for (const f of [fE, fS]) { const L1 = f === fE ? LE - PIER : LS; K.quad(B.lit, f, 0, GF + 0.9, L1, GLASS_TOP, -9); K.blk(B.white, f, 0, 9.45, L1, 9.75, -9, -0.6); K.blk(B.white, f, 0, 12.85, L1, 13.1, -9, -0.6); for (let s = 1.5; s < L1 - 1; s += 3) K.blk(B.lit, f, s, GLASS_TOP - 0.25, s + 1.6, GLASS_TOP - 0.15, -8, -1); }
   for (const f of [fE, fS]) { K.blk(B.blue, f, 0, GF, f === fE ? LE - PIER : LS, GF + 0.9, -0.3, 0.02); K.blk(B.white, f, 0, GF - 0.25, f === fE ? LE - PIER : LS, GF, -REC, 0.05); }
   { const P = fE.P, d = 3.6;
     K.quad(B.clear, fE, rs0, 0, rs1, GLASS_TOP, 0.01); K.quad(B.rock, fE, rs0, 0, rs1, GLASS_TOP, -d, 1 / (rs1 - rs0), 1 / GLASS_TOP);
@@ -156,7 +158,7 @@ export async function build(G, zone) {
   K.blk(B.white, fE, LE - PIER, 0, LE + 0.25, SOFFIT_OUT, -REC - 0.5, 0.35); // north pier (tour photo right)
   { const P = fS.P; B.white.q(P(0, 0, -REC), P(0, 0, 0), P(0, GF, 0), P(0, GF, -REC), 1, 1); }
   // sign band (m: SV E, starts just S of the box corner and runs ~17 m north), under the box
-  K.blk(B.white, fE, -1.6, 4.15, 16.5, 5.05, -0.25, 0.12); K.quad(B.sign, fE, -1.4, 4.25, 16.3, 4.95, 0.125, 1 / 17.7, 1 / 0.7);
+  K.blk(B.blue, fE, -1.6, 4.1, 16.5, 5.1, -0.25, 0.12); { const P = fE.P; B.sign.q(P(-1.5, 4.15, 0.125), P(16.4, 4.15, 0.125), P(16.4, 5.05, 0.125), P(-1.5, 5.05, 0.125), 1, 1, [[0, 0], [1, 0], [1, 1], [0, 1]]); } // lettering on the blue band (photo)
   for (const [f, s] of [[fE, 0.8], [fE, 9.4], [fE, 18.6], [fE, 27.6], [fS, LS - 5.5]]) { const p = f.P(s, 0, -0.9); K.cyl(B.white, p[0], p[2], 0.28, 0, GF - 0.25, 10); }
   // wedge roof: top 17.8, white fascia, soffit rising from the glass head (15.6) to 17.2 at the outer edge; projects 2.8 m E and 3.2 m S (prow)
   { const oE = 2.8, oS = 3.2, pE = fE.P(0, 0, oE), pS = fS.P(0, 0, oS), prow = isect([pE[0], pE[2]], fE.e, [pS[0], pS[2]], fS.e);

@@ -107,11 +107,11 @@ export function kit(id, mats = {}, { FAR = 170 } = {}) {
     const xs = Array.from({ length: cols + 1 }, (_, i) => s0 + ((s1 - s0) * i) / cols), ys = [y0, ...rows, y1];
     for (let i = 0; i < cols; i++) for (let j = 0; j + 1 < ys.length; j++) pane(f, xs[i], ys[j], xs[i + 1], ys[j + 1], -dep, o);
     if (fw > 0) { // frame: perimeter + mullions + transoms, proud of the glass
-      const fd = o.fd ?? 0.05;
-      blk(fr, f, s0, y0, s1, y0 + fw, gz - 0.02, gz + fd); blk(fr, f, s0, y1 - fw, s1, y1, gz - 0.02, gz + fd);
-      blk(fr, f, s0, y0, s0 + fw, y1, gz - 0.02, gz + fd); blk(fr, f, s1 - fw, y0, s1, y1, gz - 0.02, gz + fd);
-      for (let i = 1; i < cols; i++) blk(fr, f, xs[i] - fw / 2, y0, xs[i] + fw / 2, y1, gz - 0.02, gz + fd);
-      for (const y of rows) blk(fr, f, s0, y - fw / 2, s1, y + fw / 2, gz - 0.02, gz + fd);
+      const fd = o.fd ?? 0.05, fb = o.flatFrame ? (bf, ff, a0, b0, a1, b1) => quad(bf, ff, a0, b0, a1, b1, gz + fd) : (bf, ff, a0, b0, a1, b1) => blk(bf, ff, a0, b0, a1, b1, gz - 0.02, gz + fd); /* flatFrame: front faces only (far fewer tris) */
+      fb(fr, f, s0, y0, s1, y0 + fw); fb(fr, f, s0, y1 - fw, s1, y1);
+      fb(fr, f, s0, y0, s0 + fw, y1); fb(fr, f, s1 - fw, y0, s1, y1);
+      if (o.frameMullions !== false) for (let i = 1; i < cols; i++) fb(fr, f, xs[i] - fw / 2, y0, xs[i] + fw / 2, y1);
+      for (const y of rows) fb(fr, f, s0, y - fw / 2, s1, y + fw / 2);
     }
     if (o.sill) { const s = o.sill; blk(s.buf ?? B.precast, f, s0 - (s.ext ?? 0.05), y0 - (s.h ?? 0.1), s1 + (s.ext ?? 0.05), y0, -0.02, s.o ?? 0.05); }
     if (o.lintel) { const s = o.lintel; blk(s.buf ?? B.precast, f, s0 - (s.ext ?? 0.1), y1, s1 + (s.ext ?? 0.1), y1 + (s.h ?? 0.2), -0.01, s.o ?? 0.02); }

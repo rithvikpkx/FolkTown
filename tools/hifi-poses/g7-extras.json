@@ -1,0 +1,10 @@
+{
+  "tw-folder": {"h":"third-west","cam":"-1262,1.6,20,-1330,10,32","fov":75,"size":900},
+  "tw-scb06": {"h":"third-west","cam":"-1262,1.7,30,-1320,9,40","fov":55,"size":900},
+  "tw-scb05": {"h":"third-west","cam":"-1255,1.7,-15,-1300,8,30","fov":55,"size":900},
+  "tw-court": {"h":"third-west","cam":"-1300,1.7,70,-1350,8,62","fov":65,"size":900},
+  "tw-south": {"h":"third-west","cam":"-1300,1.7,110,-1335,9,80","fov":60,"size":900},
+  "tw-north": {"h":"third-west","cam":"-1330,1.7,-25,-1330,9,20","fov":60,"size":900},
+  "tw-air": {"h":"third-west","cam":"-1250,120,150,-1329,0,46","fov":50,"size":900},
+  "tw-far": {"h":"third-west","cam":"-1050,40,250,-1329,8,46","fov":40,"size":900,"q":"&far=1"}
+}

@@ -35,8 +35,8 @@ const RING = LRING.map(([a, b]) => fr.P(a, b));
 const C = fr.P(28, 49), FAR = 260;
 const KB = 1 / 1.22, KS = 1 / 1.5; // brick / stone uv scales
 // facade specs (heights above the mall grade, m): rows = [y0, y1, cols, rows, width]
-const MAIN = { base: 0.3, wt: [2.72, 3.05], pz: 3.05, cap: [11.7, 12.0], fr: [12.0, 13.4], mo: [13.4, 13.56], top: 15.3, cor: 15.62, eave: 15.95,
-  rows: [[0.55, 2.35, 2, 2, 1.72], [4.25, 7.0, 3, 4, 1.72], [8.7, 11.4, 3, 4, 1.72], [13.78, 15.05, 3, 2, 1.72]], fullFrieze: false };
+const MAIN = { base: 0.3, wt: [2.72, 3.05], pz: 3.05, cap: [11.7, 12.0], fr: [12.0, 13.4], mo: [13.4, 13.56], top: 15.45, cor: 15.85, eave: 16.15,
+  rows: [[0.55, 2.35, 2, 2, 1.72], [4.25, 7.0, 3, 4, 1.72], [8.7, 11.4, 3, 4, 1.72], [13.75, 15.3, 3, 2, 1.72]], fullFrieze: false };
 const W4S = { base: 0.3, wt: [2.72, 3.05], pz: 3.05, cap: [8.6, 8.9], fr: [8.9, 9.9], mo: [9.9, 10.05], top: 11.9, cor: 12.22, eave: 12.55,
   rows: [[0.55, 2.35, 2, 2, 1.72], [4.2, 7.9, 3, 4, 1.72], [10.3, 11.6, 3, 2, 1.72]], fullFrieze: true };
 
@@ -60,7 +60,7 @@ export async function build(G, zone) {
     flat: std({ color: 0x3c3e41, roughness: 0.95 }), light: std({ color: 0xb9bbb9, roughness: 0.9 }), white: std({ color: 0xe9e9e4, roughness: 0.6 }),
     copper: std({ map: copperTex({ seed: 11 }), roughness: 0.6, metalness: 0.3 }), dentil: std({ map: copperTex({ seed: 12, dentil: true }), roughness: 0.6, metalness: 0.3 }),
     frame: std({ color: 0x1f2123, roughness: 0.5, metalness: 0.5 }),
-    glass: parallaxGlassMaterial({ room: [3.45, 4.4, 6], lit: 0.28, seed: 19, strength: 0.55, color: 0x4f5a62 }),
+    glass: parallaxGlassMaterial({ room: [3.45, 4.4, 6], lit: 0.22, seed: 19, strength: 0.4, color: 0x2e363c, envMapIntensity: 0.8 }),
     glassP: parallaxGlassMaterial({ room: [3.2, 4.6, 9], lit: 0.85, seed: 3, strength: 0.9 }),
     glassD: std({ color: 0x232a30, roughness: 0.1, metalness: 0.6 }),
     louvre: std({ map: louvreTex(), roughness: 0.6 }), door: std({ color: 0x3a3f44, roughness: 0.45, metalness: 0.55 }),
@@ -161,7 +161,7 @@ export async function build(G, zone) {
     if (entr) {
       const ca = cen(entr[0]), cb = cen(entr[entr.length - 1]);
       steps(f, ca - 1.7, cb + 1.7, 3, 1.5, 0.35, [ca - 1.45, ...entr.slice(1).map((i) => edge(i)), cb + 1.45]);
-      if (sign) textQuad(B.sign, f, (ca + cb) / 2, 8.6, 5.08, 5.56, 0.025);
+      if (sign) textQuad(B.sign, f, (ca + cb) / 2, 8.6, 5.08, 5.56, 0.13);
     }
     return { cen, edge, bw };
   }
@@ -182,7 +182,7 @@ export async function build(G, zone) {
   // NE front (Northwestern Ave): 19 bays, entrance bays 8-10, 26 m incised frieze panel, sign letters
   { const f = face(57, 69.4, 57, 0, W2), c = (69.4) / 2; classical(f, MAIN, { n: 19, entr: [8, 9, 10], panel: [c - 13, c + 13], inc: true, sign: true, ci: 0 }); }
   // NW face on the mall: 15 bays, side door in bay 1, no windows behind the MSEE skywalk (a 37.5..40.7, y 4.6..14.6)
-  classical(face(0, 0, 57, 0, W1), MAIN, { n: 15, door: 1, blank: [[36.9, 4.4, 41.3, 14.8]], ci: 1 });
+  classical(face(0, 0, 57, 0, W1), MAIN, { n: 15, door: 2, blank: [[36.9, 4.4, 41.3, 14.8]], ci: 1 });
   // SW end of the NW wing: 3 bays
   classical(face(0, 16.5, 0, 0, W1), MAIN, { n: 3, cp: 2.3, ci: 2 });
   // SE face of the SE wing: 15 bays, the link (8.4 m) and pavilion cover a 0..28.3 below 8.45
@@ -195,7 +195,7 @@ export async function build(G, zone) {
   secondary(face(41, 16.5, 41, 44, W2), 0, 27.5, 7, MAIN.top, { rows: yard, eave: MAIN.eave });
   secondary(face(41, 44, 0, 44, W3), 0, 41, 7, MAIN.top, { rows: yard, eave: MAIN.eave });
   // U roof: one hip-on-flat over the whole U eave polygon (valleys at the inner corners)
-  const UE = [[-0.75, -0.75], [57.75, -0.75], [57.75, 70.15], [-0.75, 70.15], [-0.75, 43.25], [40.25, 43.25], [40.25, 17.25], [-0.75, 17.25]];
+  const UE = [[-0.8, -0.8], [57.8, -0.8], [57.8, 70.2], [-0.8, 70.2], [-0.8, 43.2], [40.2, 43.2], [40.2, 17.3], [-0.8, 17.3]];
   const uRoof = hipPoly(B.tile, B.flat, fr, UE, MAIN.eave, 18.6, { pitch: 0.46 });
   // rooftop mechanical (ortho): small boxes and vents on the flat tops
   for (const [a, b, wa, wb, h] of [[33, 7.5, 2.4, 1.8, 1.2], [52, 9, 1.4, 1.4, 0.8], [8, 8.5, 1.2, 1.2, 0.7], [48.5, 30, 2.2, 1.6, 1.1], [49, 52, 1.6, 1.6, 0.9], [20, 57, 2.6, 2, 1.3], [33, 60, 1.2, 1.2, 0.7], [46, 58, 1.2, 1.2, 0.7]])
@@ -284,8 +284,8 @@ export async function build(G, zone) {
   };
   fenceLine(59.95, -0.8, 27.0); fenceLine(59.95, 42.4, 69.8);
   // NW (mall) side: beds along the wall, walk from the side door to the mall walk
-  for (const [a0, a1] of [[0, 6.0], [9.6, 57]]) { bedR(a0, a1, -2.4, 0); site(a0, a1, -2.5, 0); for (let a = a0 + 0.8; a < a1; a += 1.2 + R() * 0.5) shrubs.push([a, -1.2 + (R() - 0.5) * 0.5, R() < 0.5 ? B.shrub : B.shrub2]); }
-  pad(B.conc, [[5.6, 0], [10.0, 0], [10.0, -2.2], [9.0, -9], [6.6, -9], [5.6, -2.2]], 0.03); site(5.5, 10.1, -9, 0);
+  for (const [a0, a1] of [[0, 9.4], [13.1, 57]]) { bedR(a0, a1, -2.4, 0); site(a0, a1, -2.5, 0); for (let a = a0 + 0.8; a < a1; a += 1.2 + R() * 0.5) shrubs.push([a, -1.2 + (R() - 0.5) * 0.5, R() < 0.5 ? B.shrub : B.shrub2]); }
+  pad(B.conc, [[9.0, 0], [13.4, 0], [13.4, -2.2], [12.4, -9], [10.0, -9], [9.0, -2.2]], 0.03); site(8.9, 13.5, -9, 0);
   // SW: bed along the NW wing end; plaza in front of the glazed entry pavilion
   bedR(-2.2, 0, 0, 16.5); site(-2.3, 0, 0, 16.5); for (let b = 0.8; b < 16; b += 1.2) shrubs.push([-1.1, b, B.shrub]);
   const PLZ = [[-14, 64], [-3.8, 64], [-3.8, 69.7], [-6.2, 72.8], [-3.1, 75.2], [3, 80], [6.2, 80], [6.2, 92], [-14, 92]];
@@ -300,7 +300,7 @@ export async function build(G, zone) {
   const L = (a, b, extra = {}) => { const p = fr.P(a, b); return { x: p[0], z: p[1], ...extra }; };
   lamps.push(L(59.9, 26.6), L(59.9, 42.8), L(64.5, 6), L(64.5, 63.5), L(-4.5, 4), L(-4.5, 30), L(8, -4.5), L(30, -4.5), L(50, -4.5), L(-10, 70), L(-10, 86), L(4, 92), L(25, 104));
   for (const [a, b] of [[-12.5, 72], [-12.5, 78], [-12.5, 84]]) benches.push(L(a, b, { yaw: yawAlongB }));
-  for (const [a, b] of [[12.5, -4.2], [3.5, -4.2]]) benches.push(L(a, b, { yaw: yawAlongB + Math.PI / 2 }));
+  for (const [a, b] of [[16.5, -4.2], [6, -4.2]]) benches.push(L(a, b, { yaw: yawAlongB + Math.PI / 2 }));
   for (let b = 44.5; b < 51; b += 0.9) { racks.push(L(62.6, b, { yaw: yawAlongB + Math.PI / 2 })); if (R() < 0.6) bikes.push(L(62.6, b + 0.05, { yaw: yawAlongB + Math.PI / 2 })); }
   for (let a = -2; a < 5; a += 0.9) { racks.push(L(a, 90.6, { yaw: yawAlongB })); if (R() < 0.55) bikes.push(L(a + 0.05, 90.6, { yaw: yawAlongB })); }
   pad(B.conc, [[61.4, 43.8], [64, 43.8], [64, 51.4], [61.4, 51.4]], 0.035); site(61.4, 64, 43.8, 51.4);

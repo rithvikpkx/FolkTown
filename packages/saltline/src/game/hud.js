@@ -3,6 +3,7 @@ import { el } from './weapon.js';
 import { zi, jr } from './common.js';
 import { __late as __late_weapon } from './weapon.js';
 import { __late as __late_enemies } from './enemies.js';
+import { createMinimap } from './minimap.js';
 __late_weapon.si(si);
 
 export var sb = 4,
@@ -41,7 +42,7 @@ __late_weapon.rb(rb);
     let c = si(
         "div",
         "h-obj",
-        '<div class="h-k">Objective</div><div class="h-obj-t"></div><div class="h-relays"><span>Beacons</span><i></i><i></i><i></i><b>0/3</b></div>',
+        '<div class="h-k">Objective</div><div class="h-obj-t"></div><div class="h-relays none"><span>Beacons</span><i></i><i></i><i></i><b>0/3</b></div>',
       ),
       u = c.querySelector(".h-obj-t"),
       f = c.querySelector(".h-relays"),
@@ -94,7 +95,15 @@ __late_weapon.rb(rb);
       H = L.querySelector(".h-alt"),
       N = si("div", "h-marks");
     (t.append(N, i, c, m, b, x, y, E, w, S, R, L), e.appendChild(t));
-    let Z = si("div", "comms", '<span class="comms-who">Dispatch</span><span class="comms-t"></span>');
+    // live rotating / zoomable minimap (top-left); [M] cycles 140 m -> 340 m -> expanded tactical map
+    let mm = createMinimap(n, { root: t });
+    addEventListener("keydown", (he) => {
+      if (he.code !== "KeyM" || he.repeat || !W || he.ctrlKey || he.metaKey || he.altKey) return;
+      let V = document.activeElement;
+      if (V && (V.tagName === "INPUT" || V.tagName === "TEXTAREA" || V.tagName === "SELECT" || V.isContentEditable)) return;
+      (mm.cycle(), he.preventDefault());
+    });
+    let Z = si("div", "comms", '<span class="comms-who">Comms</span><span class="comms-t"></span>');
     (Z.setAttribute("role", "status"), Z.setAttribute("aria-live", "polite"));
     let Q = Z.querySelector(".comms-t");
     e.appendChild(Z);
@@ -139,7 +148,20 @@ __late_weapon.rb(rb);
       ge = [],
       ce = new K(),
       P = null,
-      D = -1;
+      D = -1,
+      hx = null;
+    // kill feed names: modes bots by callsign, otherwise by body type (HOUND / DRONE only for the machines)
+    const kn = (he, V) =>
+      he && he.bot && he.bot.name
+        ? String(he.bot.name).toUpperCase()
+        : V === "hound"
+          ? "HOUND"
+          : V === "gull"
+            ? "DRONE"
+            : V === "bot"
+              ? "BOT"
+              : String(V || "target").toUpperCase();
+    const wn = () => String((n.weapon && (n.weapon.name || (n.weapon.def && n.weapon.def.name))) || "M4A1").toUpperCase();
     function B() {
       ((G = innerWidth), (te = innerHeight), (J = i.clientWidth || Math.min(420, G * 0.6)), (oe.tapeX = 1e9), (oe.gap = -1));
       for (let he of ge) ((he.lastC = 1e9), (he.lastW = ""));
@@ -147,11 +169,25 @@ __late_weapon.rb(rb);
     (addEventListener("resize", B),
       n.events.on("player:hitEnemy", (he) => {
         (X.hitmarker(he && he.killed ? "kill" : he && (he.weak || he.part === "weak") ? "weak" : "hit"),
-          he && he.killed && he.weak && P && D === n.time.frame && !P.weak && ((P.weak = !0), (P.el.innerHTML += "<em>Weak point</em>")));
+          he && (hx = { frame: n.time.frame, weak: !!(he.weak || he.part === "weak" || he.part === "head"), enemy: he.enemy }),
+          he && he.killed && hx.weak && P && D === n.time.frame && !P.weak && ((P.weak = !0), (P.el.innerHTML += '<em class="k-hs">HEADSHOT</em>')));
       }),
       n.events.on("enemy:killed", (he) => {
-        let V = String((he && (he.type || (he.enemy && he.enemy.type))) || "machine").toUpperCase();
-        ((P = X.feed(`<b>${V}</b> destroyed`)), (D = n.time.frame));
+        let V = (he && he.enemy) || null,
+          ne = String((he && (he.type || (V && V.type))) || "bot"),
+          ye = kn(V, ne),
+          Te = hx && hx.frame === n.time.frame && (!hx.enemy || !V || hx.enemy === V) && hx.weak;
+        ((P = X.feed(`<span class="k-me">YOU</span><i>\u00b7</i><span class="k-w">${wn()}</span><i>\u00b7</i><b>${ye}</b>${Te ? '<em class="k-hs">HEADSHOT</em>' : ""}`)),
+          (P.weak = !!Te),
+          (D = n.time.frame));
+      }),
+      n.events.on("match:kill", (he) => {
+        if (!he || !he.killer || he.killer === "You" || he.killer === he.victim) return;
+        let V = String(he.victim === "You" ? "YOU" : he.victim || "").toUpperCase(),
+          ne = he.victim === "You";
+        X.feed(
+          `<span class="k-o">${String(he.killer).toUpperCase()}</span><i>\u00b7</i><span class="k-w">${he.weapon || "M4A1"}</span><i>\u00b7</i><b${ne ? ' class="k-me"' : ""}>${V}</b>${he.headshot ? '<em class="k-hs">HEADSHOT</em>' : ""}`,
+        );
       }),
       n.events.on("player:hit", (he) => {
         if (!he || !he.fromPos) return;
@@ -167,8 +203,9 @@ __late_weapon.rb(rb);
       }));
     let X = {
       root: t,
+      minimap: mm,
       show(he) {
-        ((he = !!he), he !== W && ((W = he), t.classList.toggle("on", he), he && B()));
+        ((he = !!he), he !== W && ((W = he), t.classList.toggle("on", he), mm.setVisible(he), he && B()));
       },
       setObjective(he) {
         ((he = he || ""),
@@ -184,7 +221,7 @@ __late_weapon.rb(rb);
       },
       setTally(he) {
         let V = he != null;
-        (f.classList.toggle("tally", V), (p.textContent = V ? he : "Relays"));
+        (f.classList.toggle("tally", V), (p.textContent = V ? he : "Relays"), f.classList.toggle("none", !V && !(oe.total > 0)));
       },
       setRelays(he, V) {
         if (!(he === oe.done && V === oe.total)) {
@@ -199,6 +236,7 @@ __late_weapon.rb(rb);
             (oe.total = V),
             d.forEach((ne, ye) => ne.classList.toggle("cut", ye < he)),
             (h.textContent = `${he}/${V}`),
+            f.classList.toggle("none", !(V > 0) && !f.classList.contains("tally")),
             f.classList.toggle("all", he >= V && V > 0));
         }
       },
@@ -280,6 +318,11 @@ __late_weapon.rb(rb);
     };
     function re(he) {
       if ((Y(he), !W)) return;
+      try {
+        mm.update(he);
+      } catch (mmErr) {
+        console.warn("[hud] minimap", mmErr);
+      }
       let V = n.player,
         ne = n.weapon || {},
         ye = n.camera,
@@ -400,10 +443,10 @@ __late_weapon.rb(rb);
         if ($e !== oe.hpSeg) {
           oe.hpSeg = $e;
           for (let Ke = 0; Ke < I.length; Ke++) I[Ke].className = Ke < $e ? "" : "off";
-          R.classList.toggle("crit", $e <= 3);
         }
+        R.classList.toggle("crit", Oe < 30);
       }
-      mt !== oe.hurt && ((oe.hurt = mt), R.classList.toggle("on", mt));
+      mt !== oe.hurt && ((oe.hurt = mt), R.classList.toggle("hurt", mt));
       for (let $e of g) {
         if ($e.life <= 0) {
           $e.op !== 0 && (($e.op = 0), ($e.el.style.opacity = "0"));
@@ -448,34 +491,14 @@ __late_weapon.rb(rb);
     }
     return (B(), X);
   }
-  export var oT = "legacy-v8";
-  export function rT() {
-    return !!document.getElementById(oT);
-  }
-  export function aT(n) {
-    let e = document.getElementById(oT);
-    if (!e) return !1;
-    let t = atob(e.textContent.replace(/\s+/g, "")),
-      i = new Uint8Array(t.length);
-    for (let o = 0; o < t.length; o++) i[o] = t.charCodeAt(o);
-    let s = new TextDecoder("utf-8").decode(i);
-    n.dead = !0;
-    try {
-      n.renderer.setAnimationLoop(null);
-    } catch {}
-    try {
-      n.audio && n.audio.ctx && n.audio.ctx.close && n.audio.ctx.close();
-    } catch {}
-    try {
-      document.pointerLockElement && document.exitPointerLock();
-    } catch {}
-    try {
-      n.renderer.forceContextLoss();
-    } catch {}
-    return (document.open(), document.write(s), document.close(), !0);
-  }
   export var lT = "folktown.settings.v1",
-    tL = { quality: "auto", sens: 1, invertY: !1, volume: 0.8, fov: zi.fov, difficulty: "hard", mode: "ffa", bots: 8, view: 1, xhSize: 6, xhOpacity: 0.9 },
+    tL = { quality: "auto", sens: 1, invertY: !1, volume: 0.8, fov: zi.fov, difficulty: "hard", mode: "ffa", bots: 8, enemies: "bots", view: 1, xhSize: 6, xhOpacity: 0.9 },
+    // who you fight: humanoid tactical bots (default), Saltline's machines (hounds + drones), or nobody (free roam / weapon test)
+    eOpts = [
+      ["bots", "Bots"],
+      ["machines", "Machines"],
+      ["off", "Off"],
+    ],
     cT = [
       [1, "Close"],
       [2, "Three-quarter"],
@@ -515,6 +538,7 @@ __late_weapon.ab(ab);
         ab.some((t) => t[0] === e.difficulty) && (n.difficulty = e.difficulty),
         uT.some((t) => t[0] === e.mode) && (n.mode = e.mode),
         botOpts.includes(e.bots) && (n.bots = e.bots),
+        eOpts.some((t) => t[0] === e.enemies) && (n.enemies = e.enemies),
         cT.some((t) => t[0] === e.view) && (n.view = e.view));
     } catch {}
     return n;
@@ -585,24 +609,16 @@ __late_enemies.sL(sL);
           <label id="l-tm">Mode</label><div class="seg" role="group" aria-labelledby="l-tm">${uT.map((W) => `<button data-m="${W[0]}" aria-pressed="false">${W[1]}</button>`).join("")}</div>
           <label id="l-td">Difficulty</label><div class="seg" role="group" aria-labelledby="l-td">${ab.map((W) => `<button data-d="${W[0]}" aria-pressed="false">${W[1]}</button>`).join("")}</div>
           <label id="l-tb">Bots</label><div class="seg" role="group" aria-labelledby="l-tb">${botOpts.map((W) => `<button data-b="${W}" aria-pressed="false">${W}</button>`).join("")}</div>
+          <label id="l-te">Enemies</label><div class="seg" role="group" aria-labelledby="l-te">${eOpts.map((W) => `<button data-e="${W[0]}" aria-pressed="false">${W[1]}</button>`).join("")}</div>
           <div class="m-pick-note" data-f="modenote"></div>
         </div>
-        <p class="m-note">Early build. The Mall is a stand-in until the real campus map lands.</p>
+        <p class="m-note">Purdue West Lafayette \xB7 33 Campus Landmarks \xB7 Press [T] to Fast Travel \xB7 [M] Map</p>
       </div>
       <aside class="m-legend" aria-label="Controls at a glance">
         <div><span><kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd> Move</span><span><kbd>Mouse</kbd> Look</span><span><kbd>LMB</kbd> Fire</span><span><kbd>RMB</kbd> Aim</span><span><kbd>R</kbd> Reload</span></div>
-        <div><span><kbd>Q</kbd> Sidearm</span><span><kbd>Tab</kbd> Scores</span><span><kbd>Space</kbd> Jump</span><span><kbd>Shift</kbd> Sprint</span><span><kbd>C</kbd> Crouch</span><span><kbd>Esc</kbd> Pause</span></div>
+        <div><span><kbd>Q</kbd> Sidearm</span><span><kbd>Tab</kbd> Scores</span><span><kbd>Space</kbd> Jump</span><span><kbd>Shift</kbd> Sprint</span><span><kbd>C</kbd> Crouch</span><span><kbd>M</kbd> Map</span><span><kbd>Esc</kbd> Pause</span></div>
         <div class="lg-pad"><em>Controller</em><span>Sticks move and look</span><span><kbd>RT</kbd> Fire</span><span><kbd>LT</kbd> Aim</span><span><kbd>X</kbd> Reload / use</span><span><kbd>Y</kbd> Sidearm</span><span><kbd>A</kbd> Play</span></div>
         <div class="lg-touch"><em>Touch</em><span>Left thumb moves</span><span>Right thumb looks</span><span>Fire \xB7 Aim \xB7 Reload \xB7 Jump on screen</span></div>
-      </aside>
-      <aside class="m-callout" aria-label="About this build" hidden>
-        <button class="m-callout-tab" data-act="note" aria-expanded="false">About this build</button>
-        <div class="m-callout-body">
-          <button class="m-callout-x" data-act="note" aria-label="Dismiss this note">&times;</button>
-          <p>FolkTown is an early build of a Purdue-campus shooter.</p>
-          
-          <a class="btn small" href="https://claude.ai/artifact/2UXyB49DrVHFfhTMdNDFTA" style="display:flex;align-items:center;justify-content:center;text-align:center;padding-left:18px;padding-right:18px;text-decoration:none">See the one-shotted version</a>
-        </div>
       </aside>
     </section>
 
@@ -649,6 +665,8 @@ __late_enemies.sL(sL);
       <div class="panel-b" data-pane="settings">
         <div class="row"><label id="l-d">Difficulty</label>
           <div class="seg" role="group" aria-labelledby="l-d">${ab.map((W) => `<button data-d="${W[0]}" aria-pressed="false">${W[1]}</button>`).join("")}</div></div>
+        <div class="row"><label id="l-e">Enemies</label>
+          <div class="seg" role="group" aria-labelledby="l-e">${eOpts.map((W) => `<button data-e="${W[0]}" aria-pressed="false">${W[1]}</button>`).join("")}</div></div>
         <div class="row"><label id="l-v">Weapon position</label>
           <div class="seg" role="group" aria-labelledby="l-v">${cT.map((W) => `<button data-v="${W[0]}" aria-pressed="false">${W[1]}</button>`).join("")}</div></div>
         <div class="row"><label id="l-q">Graphics quality</label>
@@ -723,7 +741,9 @@ __late_enemies.sL(sL);
       for (let G of r(".seg button[data-v]")) G.setAttribute("aria-pressed", String(+G.dataset.v === i.view));
       for (let G of r(".seg button[data-m]")) G.setAttribute("aria-pressed", String(G.dataset.m === i.mode));
       for (let G of r(".seg button[data-b]")) G.setAttribute("aria-pressed", String(+G.dataset.b === i.bots));
+      for (let G of r(".seg button[data-e]")) G.setAttribute("aria-pressed", String(G.dataset.e === i.enemies));
       ((s.dataset.mode = i.mode),
+        (s.dataset.enemies = i.enemies),
         (c("modenote").textContent = nL[i.mode] || ""),
         (u.value = i.sens),
         (f.value = Math.round(i.volume * 100)),
@@ -809,23 +829,6 @@ __late_enemies.sL(sL);
           W.focus({ preventScroll: !0 });
         } catch {}
     }
-    let I = s.querySelector(".m-callout"),
-      L = I.querySelector(".m-callout-tab"),
-      U = "saltline.note";
-    function k(W, J) {
-      if ((I.classList.toggle("open", W), L.setAttribute("aria-expanded", String(W)), J))
-        try {
-          localStorage.setItem(U, W ? "1" : "0");
-        } catch {}
-    }
-    {
-      let W = null;
-      try {
-        W = localStorage.getItem(U);
-      } catch {}
-      (k(W ? W === "1" : typeof matchMedia == "function" && matchMedia("(min-width: 1100px) and (min-height: 600px)").matches, !1),
-        (I.hidden = !rT()));
-    }
     (s.addEventListener("click", (W) => {
       let J = W.target.closest("button");
       if (!J || !s.contains(J)) return;
@@ -843,6 +846,10 @@ __late_enemies.sL(sL);
       }
       if (J.dataset.b) {
         ((i.bots = +J.dataset.b), x(), cc(i));
+        return;
+      }
+      if (J.dataset.e) {
+        ((i.enemies = J.dataset.e), x(), cc(i));
         return;
       }
       if (J.dataset.d) {
@@ -864,11 +871,7 @@ __late_enemies.sL(sL);
               ? ((i.invertY = !i.invertY), m("invertY"), x(), cc(i))
               : G === "fullscreen"
                 ? _()
-                : G === "note"
-                  ? (k(!I.classList.contains("open"), !0), (I.classList.contains("open") ? I.querySelector(".m-callout-x") : L).focus())
-                  : G === "legacy"
-                    ? ((J.disabled = !0), (J.textContent = "Loading version 8"), requestAnimationFrame(() => setTimeout(() => aT(n), 30)))
-                    : G && e[G] && e[G](W);
+                : G && e[G] && e[G](W);
     }),
       s.addEventListener("mouseover", (W) => {
         let J = W.target.closest("button");
@@ -1010,6 +1013,7 @@ __late_enemies.sL(sL);
           lungeDamage: 22,
           runSpeed: 5,
         },
+        bot: { hp: 115, shotDamage: 8, cooldown: [0.8, 1.6], spreadFar: 0.06, spreadNear: 0.024, reaction: 0.38 },
         ai: { maxTokens: 3, maxTokensCrowd: 4, tokenGap: 0.85, exposureUp: 0.14 },
         player: { regenDelay: 5.5, regenRate: 16 },
         flow: {
@@ -1037,6 +1041,7 @@ __late_enemies.sL(sL);
           lungeDamage: 30,
           runSpeed: 5.4,
         },
+        bot: { hp: 130, shotDamage: 10, cooldown: [0.7, 1.4], spreadFar: 0.05, spreadNear: 0.02, reaction: 0.3 },
         ai: { maxTokens: 4, maxTokensCrowd: 5, tokenGap: 0.6, exposureUp: 0.18 },
         player: { regenDelay: 7, regenRate: 10 },
         flow: {
@@ -1065,16 +1070,8 @@ __late_enemies.sL(sL);
       resupply: 90,
       reserveCap: 240,
       heal: 35,
-      killScore: { gull: 100, hound: 250 },
+      killScore: { gull: 100, hound: 250, bot: 200 },
       waveBonus: 500,
       bestKey: "folktown.holdout.best",
     },
-    dT = ["NORTH", "NORTH-EAST", "EAST", "SOUTH-EAST", "SOUTH", "SOUTH-WEST", "WEST", "NORTH-WEST"],
-    Vu = {
-      intro: "Dispatch to you. The Overseer is running the Mall. Cut its three beacons \u2014 north, centre, south.",
-      contact: "It has seen you. Drones fly, walkers walk. Put them down.",
-      cut: ["One beacon dark. It felt that \u2014 bots inbound.", "Two dark. It is throwing everything it has left at you."],
-      all: "All three beacons dark. The shuttle is holding at the south end. Run.",
-      low: "You are hit hard. Get behind steel and breathe.",
-      done: "You are aboard. The Mall is quiet. Good work.",
-    };
+    dT = ["NORTH", "NORTH-EAST", "EAST", "SOUTH-EAST", "SOUTH", "SOUTH-WEST", "WEST", "NORTH-WEST"];

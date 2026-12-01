@@ -1412,8 +1412,9 @@ __late_fx.sr(sr); __late_audio.sr(sr); __late_weapon.bs(bs);
     r.name = "viewmodel-pac9";
     let a = TE();
     r.add(i(a.ano, t.ano), i(a.gun, t.steel), i(a.poly, t.poly), i(a.plain, t.plain));
-    let l = i(a.bolt, t.steel);
-    r.add(l);
+    // bolt group: parts() slides it along z; GLB guns re-parent their Bolt / ChargingHandle into it (weapons/models.js)
+    let l = new At();
+    (l.add(i(a.bolt, t.steel)), r.add(l));
     let c = new At(),
       u = new Pn().fromArray(wn.magPos);
     c.position.copy(u);
@@ -1547,15 +1548,49 @@ __late_fx.sr(sr); __late_audio.sr(sr); __late_weapon.bs(bs);
     r.traverse((B) => {
       B.isMesh && P++;
     });
+    // GLB rebinding: offsets already applied to the hand targets (so applyWeaponMeta is idempotent)
+    let Ae = { grip: new Pn(), fore: new Pn(), bolt: new Pn() },
+      Se = (B, X, re, Y) => {
+        if (!B) return;
+        let he = new Pn().fromArray(B.toArray ? B.toArray() : B).sub(new Pn().fromArray(X));
+        if (he.length() > 0.05) {
+          console.warn(`[weapon] rifle ${re} locator ${he.length().toFixed(3)} m from the rig hold, ignored`);
+          return;
+        }
+        let V = he.clone().sub(Ae[re]);
+        for (let ne of new Set(Y)) ne.add(V);
+        Ae[re].copy(he);
+      };
     let D = {
       id: "rifle",
       name: wn.name,
       root: r,
       magGroup: c,
+      boltGroup: l,
       flash: d,
       muzzle: wn.muzzle,
       eject: wn.eject,
       sight: [0, wn.sightY, -wn.lensF],
+      ref: { mag: wn.magPos, grip: wn.grip, fore: wn.handguard, bolt: wn.handlePos },
+      /** Move the magazine's rest pivot (rig gun space) and every mag-relative hand target with it. */
+      setMagRest(B) {
+        let X = new Pn().fromArray(B.toArray ? B.toArray() : B).sub(u);
+        if (X.lengthSq() === 0) return;
+        u.add(X);
+        for (let re of [M.p, _.p, T.p, S.p]) re.add(X);
+        (g(m.carry, u.clone().add(R.p), R.q, U.p, U.q), g(m.carry, u, b, k.p, k.q), ge());
+      },
+      /** Re-target sight/muzzle/eject and the grip, fore-grip and charging-handle holds from GLB locators (rig gun space). */
+      applyWeaponMeta(B = {}) {
+        let X = (re) => (re && re.toArray ? re.toArray() : re);
+        (B.sight && (D.sight = X(B.sight)),
+          B.muzzle && ((D.muzzle = X(B.muzzle)), d.position.fromArray(D.muzzle)),
+          B.eject && (D.eject = X(B.eject)),
+          Se(B.gripPos, wn.grip, "grip", [m.grip.p, m.trigger.p]),
+          Se(B.forePos, wn.handguard, "fore", [m.fore.p]),
+          Se(B.boltPos, wn.handlePos, "bolt", [m.handle.p]),
+          ge());
+      },
       info: { tris: Math.round(ce), meshes: P },
       slot: { id: "rifle", name: wn.name, ammo: 30, magSize: 30, reserve: 150 },
       def: {
@@ -2789,14 +2824,49 @@ __late_props.sl(sl);
     o.traverse((ge) => {
       ge.isMesh && fe++;
     });
+    // GLB rebinding: offsets already applied to the hand targets (so applyWeaponMeta is idempotent)
+    let pRef = { mag: G0.magPos, grip: [0, -0.07, 0.07], support: [0, -0.075, 0.062] },
+      pApplied = { grip: new ii(), support: new ii() },
+      pArr = (ge) => (ge && ge.toArray ? ge.toArray() : ge),
+      pShift = (ge, ce, P, D) => {
+        if (!ge) return;
+        let B = new ii().fromArray(pArr(ge)).sub(new ii().fromArray(ce));
+        if (B.length() > 0.05) {
+          console.warn(`[weapon] pistol ${P} locator ${B.length().toFixed(3)} m from the rig hold, ignored`);
+          return;
+        }
+        let X = B.clone().sub(pApplied[P]);
+        for (let re of new Set(D)) re && re.add(X);
+        pApplied[P].copy(B);
+      },
+      pRecalc = () => U.copy(I.p).lerp(M.p, 0.5).add(new ii(0.035, -0.07, 0.045));
     let me = {
       id: "pistol",
       name: G0.name,
       root: o,
       flash: v,
+      magGroup: u,
+      slideGroup: l,
       muzzle: G0.muzzle,
       eject: G0.eject,
       sight: [0, G0.sightY, -G0.rearF],
+      ref: pRef,
+      /** Move the magazine's rest pivot (rig gun space) and every mag-relative hand target with it. */
+      setMagRest(ge) {
+        let ce = new ii().fromArray(pArr(ge)).sub(f);
+        if (ce.lengthSq() === 0) return;
+        (f.add(ce), z.p.add(ce), I.p.add(ce), pRecalc(), de());
+      },
+      /** Re-target sight/muzzle/eject and the grip + support holds from GLB locators (rig gun space). */
+      applyWeaponMeta(ge = {}) {
+        (ge.sight && (me.sight = pArr(ge.sight)),
+          ge.muzzle && ((me.muzzle = pArr(ge.muzzle)), v.position.fromArray(me.muzzle)),
+          ge.eject && (me.eject = pArr(ge.eject)),
+          pShift(ge.gripPos, pRef.grip, "grip", [y.grip && y.grip.p, y.trigger && y.trigger.p, y.stop && y.stop.p]),
+          pShift(ge.supportPos || ge.forePos, pRef.support, "support", [M.p]),
+          pRecalc(),
+          de());
+      },
       info: { tris: Math.round(se), meshes: fe },
       slot: { id: "pistol", name: G0.name, ammo: 15, magSize: 15, reserve: 1 / 0 },
       def: {

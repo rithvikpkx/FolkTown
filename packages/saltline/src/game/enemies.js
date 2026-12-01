@@ -1796,9 +1796,609 @@ __late_weapon.tb(tb);
       h = f > 1e-8 ? (c - l * u) / f : 0;
     return ((h = h < 0 ? 0 : h > 1 ? 1 : h), $S.copy(t).addScaledVector(qh, h), KS(n, e, $S, s, o, r));
   }
+  // ---- 'bot': humanoid tactical operator (FolkTown default enemy) ----------------------------------------------------------
+  // Procedural rigid-skinned SkinnedMesh on the same Oh/z5 rig path as the hound and gull, ~1.78 m tall: ops-core helmet with
+  // goggles and headset, plate carrier with pouches, olive jacket, coyote pants, knee pads, boots and an M4 carried across the
+  // chest. Same entity API as the hound (damage/_activate/_deactivate/_raycast/_update, enemy:* events), so modes, HUD, audio and
+  // combat treat it like any other enemy. Forward is +z; the bot's left is +x.
+  export var BotTune = {
+      hp: 100,
+      shotDamage: 7,
+      burst: 3,
+      burstGap: 0.092,
+      raise: 0.3,
+      cooldown: [0.9, 1.9],
+      runSpeed: 4.4,
+      walkSpeed: 1.45,
+      strafeSpeed: 2.1,
+      turnRate: 7,
+      rangeMin: 7,
+      rangeMax: 26,
+      spreadFar: 0.07,
+      spreadNear: 0.028,
+      replan: 0.6,
+      reaction: 0.45,
+    },
+    BotDims = { hip: 0.98, thigh: 0.42, shin: 0.43, hipX: 0.1, aim: [-0.15, 1.42, 0.04], muzzle: [-0.08, 1.375, 0.905] },
+    Bv = new K(),
+    Bv2 = new K(),
+    Bv3 = new K(),
+    BvD = new K();
+  export function buildBotRig() {
+    let D = BotDims,
+      e = new Oh();
+    (e.bone("root", null, 0, 0, 0),
+      e.bone("hips", "root", 0, D.hip, 0),
+      e.bone("spine", "hips", 0, 0.12, 0),
+      e.bone("chest", "spine", 0, 0.2, 0),
+      e.bone("neck", "chest", 0, 0.2, 0),
+      e.bone("head", "neck", 0, 0.08, 0),
+      e.bone("headC", "head", 0, 0.1, 0.015),
+      e.bone("aim", "chest", D.aim[0], D.aim[1] - 1.3, D.aim[2]),
+      e.bone("muzzle", "aim", D.muzzle[0] - D.aim[0], D.muzzle[1] - D.aim[1], D.muzzle[2] - D.aim[2]));
+    for (let [s, x] of [
+      ["L", 1],
+      ["R", -1],
+    ])
+      (e.bone("thigh" + s, "hips", x * D.hipX, -0.04, 0), e.bone("shin" + s, "thigh" + s, 0, -D.thigh, 0), e.bone("foot" + s, "shin" + s, 0, -D.shin, 0));
+    // colours multiply the material albedo: cloth = dark fabric, gear = light armour shell, metal = gunmetal
+    let jacket = [4.4, 4.1, 2],
+      pants = [8.6, 6.2, 3],
+      dark = [1.25, 1.2, 1.05],
+      carrier = [0.15, 0.165, 0.09],
+      pouch = [0.13, 0.15, 0.08],
+      tan = [0.45, 0.34, 0.19],
+      pad = [0.05, 0.05, 0.052],
+      blk = [1, 1, 1.05],
+      t = (slot, bone, g, c, ao) => e.add(slot, bone, g, c, ao),
+      // aim-bone geometry is authored in world (bind) coordinates
+      A = (x, y, z) => [x - D.aim[0], y - D.aim[1], z - D.aim[2]],
+      Ax = (g, x, y, z, rx = 0, ry = 0, rz = 0) => Xe(g, x - D.aim[0], y - D.aim[1], z - D.aim[2], rx, ry, rz);
+    // pelvis, belt, abdomen, chest
+    (t("cloth", "hips", Xe(Tt(0.34, 0.2, 0.22, 0.05), 0, -0.03, 0), pants),
+      t("cloth", "hips", Xe(Tt(0.36, 0.05, 0.24, 0.015), 0, 0.075, 0), dark),
+      t("metal", "hips", Xe(Tt(0.05, 0.035, 0.02, 0.005), 0, 0.075, 0.122), blk),
+      t("cloth", "spine", Xe(Tt(0.31, 0.24, 0.2, 0.06), 0, 0.08, 0), jacket),
+      t("cloth", "chest", Xe(Tt(0.39, 0.27, 0.23, 0.07), 0, 0.05, 0), jacket));
+    for (let x of [1, -1]) t("cloth", "chest", Xe(ua(0.078, 12, 8), x * 0.195, 0.125, 0), jacket);
+    // plate carrier: front/back plates, cummerbund, shoulder straps, mag + admin pouches, hydration pack, radio
+    (t("gear", "chest", Xe(Tt(0.32, 0.33, 0.06, 0.02), 0, 0.005, 0.135), carrier),
+      t("gear", "chest", Xe(Tt(0.32, 0.35, 0.06, 0.02), 0, 0.0, -0.135), carrier),
+      t("gear", "chest", Xe(Tt(0.06, 0.18, 0.24, 0.015), 0.185, -0.06, 0), carrier),
+      t("gear", "chest", Xe(Tt(0.06, 0.18, 0.24, 0.015), -0.185, -0.06, 0), carrier),
+      t("gear", "chest", Xe(Tt(0.18, 0.08, 0.04, 0.012), 0, 0.105, 0.183), pouch),
+      t("gear", "chest", Xe(Tt(0.22, 0.3, 0.07, 0.025), 0, 0.0, -0.198), pouch),
+      t("gear", "chest", Xe(Tt(0.07, 0.15, 0.05, 0.012), 0.12, 0.06, -0.252), pouch),
+      t("metal", "chest", Xe(Ms(0.005, 0.005, 0.2, 6), 0.135, 0.22, -0.252), blk));
+    for (let x of [1, -1]) t("gear", "chest", Xe(Tt(0.075, 0.035, 0.29, 0.01), x * 0.11, 0.18, 0), carrier);
+    for (let x of [-0.09, 0, 0.09])
+      (t("gear", "chest", Xe(Tt(0.078, 0.12, 0.05, 0.012), x, -0.075, 0.186), pouch),
+        t("gear", "chest", Xe(Tt(0.072, 0.02, 0.054, 0.006), x, -0.01, 0.188), carrier));
+    // neck + head: balaclava, ops-core style helmet, headset, NVG shroud, goggles, IR strobe
+    (t("cloth", "neck", Xe(Ms(0.056, 0.064, 0.11, 12), 0, 0.03, 0.005), dark),
+      t("cloth", "head", Xe(ua(0.104, 16, 12, 0.92, 1.08, 1), 0, 0.1, 0.012), dark),
+      t("gear", "head", Xe(new Gi(0.126, 18, 10, 0, Math.PI * 2, 0, Math.PI * 0.52), 0, 0.118, -0.004, 0, 0, 0, [1, 0.94, 1.08]), tan),
+      t("gear", "head", Xe(Tt(0.2, 0.022, 0.03, 0.008), 0, 0.12, 0.118), tan),
+      t("metal", "head", Xe(Tt(0.05, 0.042, 0.026, 0.008), 0, 0.19, 0.125), blk),
+      t("glow", "head", Xe(Tt(0.014, 0.014, 0.014, 0.004), 0, 0.22, -0.13), [0.05, 0.4, 0.12], !1));
+    for (let x of [1, -1])
+      (t("gear", "head", Xe(Tt(0.014, 0.026, 0.13, 0.005), x * 0.122, 0.135, -0.005), tan),
+        t("metal", "head", Xe(Uo(0.046, 0.046, 0.034, 14), x * 0.115, 0.088, 0.0), blk),
+        t("metal", "head", Xe(Ms(0.004, 0.004, 0.09, 5), x * 0.12, 0.05, 0.05, -0.9, 0, 0), blk));
+    (t("cloth", "head", Xe(Tt(0.172, 0.058, 0.045, 0.016), 0, 0.106, 0.088), dark),
+      t("glow", "head", Xe(Tt(0.152, 0.042, 0.012, 0.01), 0, 0.106, 0.11), [0.035, 0.05, 0.07], !1),
+      t("cloth", "head", Xe(Tt(0.2, 0.012, 0.012, 0.004), 0, 0.106, 0.085), dark));
+    // legs: pants, knee pads, thigh holster, boots
+    for (let [s, x] of [
+      ["L", 1],
+      ["R", -1],
+    ]) {
+      (t("cloth", "thigh" + s, Vh([0, 0.02, 0], [0, -D.thigh, 0], 0.086, 0.066, 12), pants),
+        t("cloth", "shin" + s, Xe(ua(0.064, 10, 8), 0, 0, 0), pants),
+        t("gear", "shin" + s, Xe(Tt(0.1, 0.12, 0.045, 0.02), 0, -0.02, 0.058), pad),
+        t("cloth", "shin" + s, Vh([0, 0, 0], [0, -D.shin + 0.06, 0], 0.064, 0.05, 12), pants),
+        t("cloth", "foot" + s, Xe(Tt(0.1, 0.13, 0.12, 0.03), 0, 0.0, -0.005), dark),
+        t("cloth", "foot" + s, Xe(Tt(0.105, 0.085, 0.25, 0.03), 0, -0.04, 0.045), dark),
+        t("metal", "foot" + s, Xe(Tt(0.11, 0.022, 0.265, 0.008), 0, -0.084, 0.045), blk));
+      for (let y of [0.06, -0.12]) t("gear", "thigh" + s, Xe(Tt(0.15, 0.025, 0.15, 0.008), x * 0.01, y, 0), pad);
+    }
+    t("gear", "thighR", Xe(Tt(0.055, 0.17, 0.11, 0.015), -0.1, -0.15, 0.02), pouch);
+    // arms (authored in the carry pose, skinned to the aim bone so the rifle and both hands stay locked together)
+    let arm = (sh, el, ha, r1, r2) => {
+      (t("cloth", "aim", Vh(A(...sh), A(...el), r1, r2, 12), jacket),
+        t("cloth", "aim", Xe(ua(r2 * 1.05, 10, 8), ...A(...el)), jacket),
+        t("cloth", "aim", Vh(A(...el), A(...ha), r2, 0.042, 12), jacket),
+        t("cloth", "aim", Xe(ua(0.046, 10, 8, 0.9, 1.1, 1.2), ...A(...ha)), dark));
+    };
+    (arm([0.195, 1.43, 0.02], [0.12, 1.2, 0.27], [-0.05, 1.335, 0.55], 0.058, 0.05), arm([-0.195, 1.43, 0.02], [-0.3, 1.235, 0.1], [-0.085, 1.29, 0.27], 0.058, 0.05));
+    t("gear", "aim", Ax(Tt(0.06, 0.08, 0.1, 0.015), -0.195, 1.43, 0.02), carrier);
+    // M4: stock, buffer tube, receiver, magazine, grip, handguard, barrel, flash hider, optic
+    let R = [-0.08, 1.375];
+    (t("metal", "aim", Ax(Tt(0.04, 0.09, 0.17, 0.012), R[0], R[1] - 0.025, 0.07), blk),
+      t("metal", "aim", Ax(ki(0.016, 0.016, 0.14, 10), R[0], R[1], 0.2), blk),
+      t("metal", "aim", Ax(Tt(0.046, 0.07, 0.24, 0.008), R[0], R[1] - 0.005, 0.37), blk),
+      t("metal", "aim", Ax(Tt(0.028, 0.15, 0.066, 0.008), R[0], R[1] - 0.1, 0.355, 0.22, 0, 0), [3.2, 2.6, 1.7]),
+      t("metal", "aim", Ax(Tt(0.03, 0.095, 0.04, 0.008), R[0], R[1] - 0.075, 0.272, -0.38, 0, 0), blk),
+      t("metal", "aim", Ax(Tt(0.052, 0.056, 0.3, 0.012), R[0], R[1], 0.635), blk),
+      t("metal", "aim", Ax(Tt(0.012, 0.012, 0.3, 0.003), R[0], R[1] + 0.033, 0.635), [1.6, 1.6, 1.7]),
+      t("metal", "aim", Ax(ki(0.0095, 0.0095, 0.12, 8), R[0], R[1], 0.835), blk),
+      t("metal", "aim", Ax(ki(0.014, 0.014, 0.045, 8), R[0], R[1], 0.88), blk),
+      t("metal", "aim", Ax(Tt(0.012, 0.045, 0.012, 0.003), R[0], R[1] + 0.03, 0.765), blk),
+      t("metal", "aim", Ax(Tt(0.034, 0.042, 0.075, 0.01), R[0], R[1] + 0.06, 0.4), blk),
+      t("metal", "aim", Ax(Tt(0.02, 0.012, 0.05, 0.003), R[0], R[1] + 0.036, 0.4), blk),
+      t("glow", "aim", Ax(Tt(0.024, 0.024, 0.004, 0.002), R[0], R[1] + 0.064, 0.4385), [1.4, 0.08, 0.05], !1));
+    return e.build(["cloth", "gear", "metal", "glow"]);
+  }
+  export function createBot(n, e, t, i) {
+    let s = n.G,
+      o = n.rng,
+      c0 = BotTune,
+      a = z5(e, { cloth: t.cloth, gear: t.shell, metal: t.metal, glow: t.glow }, { radius: 1.25, center: [0, 0.9, 0] }),
+      l = a.bones;
+    ((a.group.visible = !1), (a.group.rotation.order = "YXZ"), (a.group.name = "bot" + i));
+    let ease = (x0, x1, v) => {
+        let H = bo((v - x0) / (x1 - x0), 0, 1);
+        return H * H * (3 - 2 * H);
+      },
+      g = {
+        id: 0,
+        type: "bot",
+        pos: a.group.position,
+        alive: !1,
+        hp: c0.hp,
+        active: !1,
+        rig: a,
+        yaw: 0,
+        speed: 0,
+        yawRate: 0,
+        vel: new K(),
+        home: new K(),
+        lastKnown: new K(),
+        goal: new K(),
+        firePos: new K(),
+        firePlayer: new K(),
+        sensor: new K(),
+        fwd: new K(0, 0, 1),
+        muzzle: new K(),
+        headPos: new K(),
+        push: new K(),
+        mode: "patrol",
+        los: !1,
+        seeT: 0,
+        noSeeT: 0,
+        senseT: 0,
+        exposure: 0,
+        modeT: 0,
+        passive: !1,
+        hasToken: !1,
+        es: "move",
+        esT: 0,
+        cool: 1,
+        shots: 0,
+        bursts: 0,
+        path: null,
+        wp: 0,
+        planT: 0,
+        hasGoal: !1,
+        waitT: 0,
+        moveT: 0,
+        stuckT: 0,
+        wantYaw: 0,
+        moveYaw: 0,
+        maxSpeed: 0,
+        gait: 0,
+        gaitAmt: 0,
+        crouch: 0,
+        wantCrouch: 0,
+        strafeDir: 0,
+        strafeT: 0,
+        relYaw: 0,
+        aimPitch: 0,
+        ready: 0,
+        recoil: 0,
+        flinch: 0,
+        tilt: 0,
+        roll: 0,
+        drop: 0,
+        scan: 0,
+        dieT: 0,
+        dieDir: 1,
+        dieSide: 0,
+        wreck: !1,
+        sink: 0,
+        feelT: 0,
+        blocked: !1,
+        phase: 0,
+        damage(k, C, A, F) {
+          if (!g.alive) return !1;
+          ((g.hp -= k), s.events.emit("enemy:hit", { enemy: g, point: C, part: F || "body" }), (g.flinch = Math.min(1.2, g.flinch + k / 30)));
+          return (n.provoke(g), g.hp <= 0 ? (L(A), !0) : !1);
+        },
+        _activate(k, C = {}) {
+          ((g.active = !0),
+            (g.alive = !0),
+            (g.wreck = !1),
+            (g.hp = c0.hp),
+            (g.passive = !!C.passive),
+            (g.sink = 0),
+            g.pos.copy(k),
+            (g.pos.y = s.physics.groundHeight(k.x, k.z, k.y + 1)),
+            g.home.copy(g.pos),
+            (g.yaw = C.yaw ?? o() * 6.283),
+            (g.speed = 0),
+            (g.yawRate = 0),
+            g.vel.set(0, 0, 0),
+            g.push.set(0, 0, 0),
+            (g.mode = C.state === "alert" ? "investigate" : "patrol"),
+            (g.modeT = 10),
+            (g.modeSeen = g.mode),
+            g.lastKnown.copy(C.target || (s.player ? s.player.pos : k)),
+            (g.los = !1),
+            (g.seeT = g.noSeeT = 0),
+            (g.exposure = 0),
+            (g.senseT = o() * 0.2),
+            (g.hasToken = !1),
+            (g.patrolR = C.patrolRadius ?? 9),
+            (g.patrolLine = C.patrolLine || null),
+            (g.patrolI = 0),
+            (g.es = "move"),
+            (g.cool = 0.5 + o()),
+            (g.path = null),
+            (g.hasGoal = !1),
+            (g.waitT = o() * 1.5),
+            (g.planT = 0),
+            (g.crouch = g.wantCrouch = 0),
+            (g.strafeDir = 0),
+            (g.ready = 0),
+            (g.recoil = g.flinch = 0),
+            (g.tilt = g.roll = g.drop = 0),
+            (g.dieT = 0),
+            (g.phase = o() * 6.283),
+            (g.gait = o() * 6.283),
+            (a.group.visible = !0),
+            I(0.016));
+        },
+        _deactivate() {
+          ((g.active = !1), (g.alive = !1), (g.wreck = !1), (a.group.visible = !1), n.releaseToken(g));
+        },
+        _raycast(k, C, A, F) {
+          let H = !1;
+          KS(k, C, g.headPos, 0.135, A, F) && ((F.part = "weak"), (F.enemy = g), (H = !0));
+          let N = g.pos.y + 1.28 - g.crouch * 0.38;
+          return (
+            Bv.set(g.pos.x, g.pos.y + 0.24, g.pos.z),
+            Bv2.set(g.pos.x + g.fwd.x * 0.04, N, g.pos.z + g.fwd.z * 0.04),
+            ZS(k, C, Bv, Bv2, 0.24, A, F) && ((F.part = "body"), (F.enemy = g), (H = !0)),
+            H
+          );
+        },
+        _update(k) {
+          g.alive ? S(k) : U(k);
+        },
+      };
+    function setGoal(k, C) {
+      (!C && g.hasGoal && g.goal.distanceToSquared(k) < 0.25) || (g.goal.copy(k), (g.hasGoal = !0), (g.planT = 0), (g.stuckT = 0));
+    }
+    function plan() {
+      g.planT = c0.replan + o() * 0.15;
+      let k = null;
+      try {
+        k = s.physics.nav.findPath(g.pos, g.goal);
+      } catch {
+        k = null;
+      }
+      ((g.path = k && k.length ? k : null), (g.wp = 0), g.path && g.path.length > 1 && g.path[0].distanceToSquared(g.pos) < 0.36 && (g.wp = 1));
+    }
+    // steer toward the goal along the nav path: sets moveYaw + maxSpeed, true once arrived
+    function follow(k, C) {
+      if (!g.hasGoal) return ((g.maxSpeed = 0), !0);
+      ((g.planT -= k), g.planT <= 0 && plan());
+      let A = g.goal;
+      if (g.path) {
+        for (; g.wp < g.path.length - 1 && Math.hypot(g.path[g.wp].x - g.pos.x, g.path[g.wp].z - g.pos.z) < 0.55; ) g.wp++;
+        A = g.path[Math.min(g.wp, g.path.length - 1)];
+      }
+      let N = Math.hypot(g.goal.x - g.pos.x, g.goal.z - g.pos.z);
+      return N < 0.45
+        ? ((g.hasGoal = !1), (g.maxSpeed = 0), !0)
+        : ((g.moveYaw = Math.atan2(A.x - g.pos.x, A.z - g.pos.z)), (g.maxSpeed = Math.min(C, 0.5 + N * 2.2)), !1);
+    }
+    // choose a firing position: in range, line of sight to the player, not stacked on another bot (cover points preferred)
+    function pickFire() {
+      let k = s.player;
+      if (!k) return;
+      let C = 1 / 0,
+        A = k.eye || k.pos,
+        F = (Z, Q) => {
+          let W = Math.hypot(Z.x - k.pos.x, Z.z - k.pos.z);
+          if (W < c0.rangeMin || W > c0.rangeMax || (s.physics.nav.isWalkable && !s.physics.nav.isWalkable(Z.x, Z.z))) return;
+          let J = Math.hypot(Z.x - g.pos.x, Z.z - g.pos.z) * 0.8 + Q + o() * 3;
+          for (let oe of n.list) {
+            if (oe === g || !oe.alive || oe.type !== "bot") continue;
+            let ee = oe.es === "move" ? oe.firePos : oe.pos;
+            Math.hypot(Z.x - ee.x, Z.z - ee.z) < 3 && (J += 14);
+          }
+          J >= C || (Bv3.set(Z.x, Z.y + 1.45, Z.z), s.physics.lineOfSight(Bv3, A) || (J += 22), J < C && ((C = J), g.firePos.set(Z.x, Z.y, Z.z)));
+        },
+        H = s.level && s.level.coverPoints;
+      if (H) for (let Z = 0; Z < H.length; Z++) F(H[Z], -2);
+      for (let Z = 0; Z < 6; Z++) {
+        let Q = s.physics.nav.randomPoint(k.pos, c0.rangeMax);
+        Q && F(Q, 0);
+      }
+      let N = Math.atan2(g.pos.z - k.pos.z, g.pos.x - k.pos.x);
+      for (let Z = 0; Z < 5; Z++) {
+        let Q = N + (o() - 0.5) * 2.4,
+          W = c0.rangeMin + 1 + o() * (c0.rangeMax - c0.rangeMin - 2);
+        (BvD.set(k.pos.x + Math.cos(Q) * W, k.pos.y, k.pos.z + Math.sin(Q) * W), (BvD.y = s.physics.groundHeight(BvD.x, BvD.z, k.pos.y + 1)), F(BvD, 1));
+      }
+      (C === 1 / 0 && g.firePos.copy(g.pos),
+        g.firePlayer.copy(k.pos),
+        setGoal(g.firePos, !0),
+        (g.es = "move"),
+        (g.esT = 0),
+        (g.moveT = 0),
+        (g.bursts = 0),
+        (g.wantCrouch = 0));
+    }
+    function S(k) {
+      let C = s.player;
+      (g.fwd.set(Math.sin(g.yaw), 0, Math.cos(g.yaw)),
+        g.sensor.copy(g.headPos),
+        n.think(g, k, c0.reaction),
+        g.mode !== g.modeSeen &&
+          ((g.modeSeen = g.mode),
+          (g.hasGoal = !1),
+          (g.path = null),
+          (g.waitT = 0),
+          g.mode === "engage" ? pickFire() : (g.es === "raise" || g.es === "burst") && (n.releaseToken(g), (g.es = "move"))),
+        (g.maxSpeed = 0),
+        (g.cool -= k));
+      let face = null,
+        aimAt = null,
+        crouchWant = 0,
+        ready = 0,
+        strafing = !1,
+        Q = C ? Math.hypot(C.pos.x - g.pos.x, C.pos.z - g.pos.z) : 1e9;
+      if (g.mode === "patrol") {
+        if (g.hasGoal) follow(k, c0.walkSpeed) && (g.waitT = 1.5 + o() * 3);
+        else if (((g.waitT -= k), g.waitT <= 0))
+          if (g.patrolLine) ((g.patrolI = (g.patrolI + 1) % g.patrolLine.length), setGoal(g.patrolLine[g.patrolI], !0));
+          else {
+            let D = s.physics.nav.randomPoint(g.home, g.patrolR);
+            D ? setGoal(D, !0) : (g.waitT = 1);
+          }
+      } else if (g.mode === "investigate" || g.mode === "search") {
+        ready = 0.55;
+        aimAt = g.lastKnown;
+        let D = Math.hypot(g.lastKnown.x - g.pos.x, g.lastKnown.z - g.pos.z);
+        D > 2.2
+          ? (setGoal(g.lastKnown), follow(k, D < 10 ? c0.walkSpeed * 1.5 : c0.runSpeed))
+          : ((g.hasGoal = !1), (g.scan += k), (g.wantYaw = g.yaw + Math.sin(g.scan * 0.8) * 0.9), (face = !1));
+      } else if (C) {
+        aimAt = C.pos;
+        let D = Math.atan2(C.pos.x - g.pos.x, C.pos.z - g.pos.z);
+        switch (g.es) {
+          case "move": {
+            ready = 0.6;
+            g.moveT += k;
+            let B = follow(k, c0.runSpeed),
+              X = Q > c0.rangeMin - 1 && Q < c0.rangeMax + 4;
+            (B || (g.moveT > 1.2 && g.los && X && o() < k * 0.8) || g.moveT > 7
+              ? ((g.es = "aim"), (g.esT = 0), (g.hasGoal = !1), (g.strafeT = 0), (g.wantCrouch = o() < 0.35 ? 1 : 0))
+              : C.pos.distanceToSquared(g.firePlayer) > 49 && pickFire(),
+              // close in: keep the rifle on the player while advancing
+              Q < 14 && g.los && (face = C.pos));
+            break;
+          }
+          case "aim":
+          case "cool": {
+            ((ready = 1), (face = C.pos), (crouchWant = g.wantCrouch), (g.esT += k));
+            // strafe between bursts when standing
+            ((g.strafeT -= k),
+              g.strafeT <= 0 && ((g.strafeT = 0.6 + o() * 1.1), (g.strafeDir = g.wantCrouch ? 0 : [-1, 0, 1][(o() * 3) | 0])),
+              g.strafeDir && ((g.moveYaw = g.yaw + (g.strafeDir * Math.PI) / 2), (g.maxSpeed = c0.strafeSpeed), (strafing = !0)));
+            g.los
+              ? Q < c0.rangeMin - 3 && g.esT > 0.8
+                ? pickFire()
+                : g.cool <= 0 &&
+                  C.alive !== !1 &&
+                  Math.abs(O5(D, g.yaw)) < 0.3 &&
+                  n.requestToken(g) &&
+                  ((g.es = "raise"), (g.esT = c0.raise), s.events.emit("enemy:telegraph", { enemy: g, type: "bot", time: c0.raise, pos: g.pos }))
+              : (g.noSeeT > 1.1 || g.esT > 3.5) && pickFire();
+            break;
+          }
+          case "raise": {
+            ((ready = 1), (face = C.pos), (crouchWant = g.wantCrouch), (g.esT -= k));
+            g.esT <= 0 && ((g.es = "burst"), (g.shots = Math.round(c0.burst) + (o() < 0.5 ? 1 : 0)), (g.esT = 0));
+            break;
+          }
+          case "burst": {
+            ((ready = 1), (face = C.pos), (crouchWant = g.wantCrouch), (g.esT -= k));
+            (g.esT <= 0 && ((g.esT = c0.burstGap), g.shots--, fire(C)),
+              g.shots <= 0 &&
+                (n.releaseToken(g),
+                (g.cool = c0.cooldown[0] + o() * (c0.cooldown[1] - c0.cooldown[0])),
+                g.bursts++,
+                g.bursts >= 2 + (o() < 0.4 ? 1 : 0) ? pickFire() : ((g.es = "cool"), (g.esT = 0))));
+            break;
+          }
+        }
+      }
+      // facing: the target when engaging, otherwise the direction of travel
+      face ? (g.wantYaw = Math.atan2(face.x - g.pos.x, face.z - g.pos.z)) : face !== !1 && g.maxSpeed > 0 && (g.wantYaw = g.moveYaw);
+      let W = O5(g.wantYaw, g.yaw),
+        J = bo(W * 8, -c0.turnRate, c0.turnRate);
+      ((g.yawRate += (J - g.yawRate) * (1 - Math.exp(-12 * k))), (g.yaw += g.yawRate * k));
+      // velocity: run forward, slower backpedal / strafe
+      let te = Math.sin(g.moveYaw),
+        oe = Math.cos(g.moveYaw),
+        back = te * Math.sin(g.yaw) + oe * Math.cos(g.yaw),
+        vmax = g.maxSpeed * (strafing ? 1 : back < -0.2 ? 0.55 : back < 0.5 ? 0.75 : 1) * (1 - g.crouch * 0.6);
+      ((g.vel.x += (te * vmax - g.vel.x) * (1 - Math.exp(-7 * k))), (g.vel.z += (oe * vmax - g.vel.z) * (1 - Math.exp(-7 * k))));
+      for (let D of n.list) {
+        if (D === g || D.type !== "bot" || !D.active) continue;
+        let B = g.pos.x - D.pos.x,
+          X = g.pos.z - D.pos.z,
+          re = Math.hypot(B, X);
+        if (re < 1.1 && re > 0.001) {
+          let Y = ((1.1 - re) * 2.2) / re;
+          ((g.push.x += B * Y * k * 6), (g.push.z += X * Y * k * 6));
+        }
+      }
+      if (C && Q < 1 && Q > 0.001) {
+        let D = ((1 - Q) * 3) / Q;
+        ((g.push.x += (g.pos.x - C.pos.x) * D * k * 6), (g.push.z += (g.pos.z - C.pos.z) * D * k * 6));
+      }
+      g.push.multiplyScalar(Math.exp(-5 * k));
+      g.speed = Math.hypot(g.vel.x, g.vel.z);
+      let ee = g.pos.x + (g.vel.x + g.push.x) * k,
+        le = g.pos.z + (g.vel.z + g.push.z) * k,
+        xe = s.physics.nav;
+      if (((g.feelT -= k), g.feelT <= 0 && g.speed > 0.3)) {
+        ((g.feelT = 0.12), BvD.set(g.pos.x, g.pos.y + 0.6, g.pos.z), Bv3.set(g.vel.x / g.speed, 0, g.vel.z / g.speed));
+        let D = s.physics.raycast(BvD, Bv3, 0.45 + g.speed * 0.12);
+        g.blocked = !!D;
+      } else g.speed <= 0.3 && (g.blocked = !1);
+      (((xe.isWalkable && !xe.isWalkable(ee, le)) || g.blocked) &&
+        (g.blocked
+          ? ((ee = g.pos.x + g.push.x * k), (le = g.pos.z + g.push.z * k), strafing && (g.strafeDir = -g.strafeDir))
+          : xe.isWalkable(ee, g.pos.z)
+            ? (le = g.pos.z)
+            : xe.isWalkable(g.pos.x, le)
+              ? (ee = g.pos.x)
+              : ((ee = g.pos.x), (le = g.pos.z)),
+        g.vel.multiplyScalar(0.6),
+        (g.stuckT += k),
+        g.stuckT > 0.5 && ((g.stuckT = 0), (g.planT = 0), g.mode === "engage" && g.es === "move" ? pickFire() : g.mode === "patrol" && (g.hasGoal = !1))),
+        (g.pos.x = ee),
+        (g.pos.z = le),
+        (g.pos.y += (s.physics.groundHeight(ee, le, g.pos.y + 0.6) - g.pos.y) * (1 - Math.exp(-12 * k))));
+      // aim: torso twist + rifle pitch toward the target
+      if (aimAt) {
+        let D = aimAt.x - g.pos.x,
+          B = aimAt.z - g.pos.z,
+          X = aimAt.y + 1.15 - (g.pos.y + 1.4 - g.crouch * 0.38);
+        ((g.relYaw += (bo(O5(Math.atan2(D, B), g.yaw), -1.1, 1.1) - g.relYaw) * (1 - Math.exp(-10 * k))),
+          (g.aimPitch += (bo(Math.atan2(X, Math.hypot(D, B)), -0.7, 0.6) - g.aimPitch) * (1 - Math.exp(-10 * k))));
+      } else ((g.relYaw *= Math.exp(-4 * k)), (g.aimPitch *= Math.exp(-4 * k)));
+      ((g.ready += (ready - g.ready) * (1 - Math.exp(-(ready > g.ready ? 9 : 3) * k))),
+        (g.crouch += (crouchWant - g.crouch) * (1 - Math.exp(-8 * k))),
+        I(k));
+    }
+    function fire(k) {
+      (a.group.updateMatrixWorld(!0),
+        Bv.setFromMatrixPosition(l.muzzle.matrixWorld),
+        (!Number.isFinite(Bv.x) || Math.abs(Bv.x - g.pos.x) > 3) && Bv.set(g.pos.x, g.pos.y + 1.38, g.pos.z),
+        g.muzzle.copy(Bv),
+        Bv3.set(k.pos.x, k.pos.y + (k.crouching ? 0.85 : 1.15), k.pos.z),
+        BvD.copy(Bv3).sub(g.muzzle).normalize());
+      let F = (c0.spreadFar + (c0.spreadNear - c0.spreadFar) * g.exposure) * (1 + n.playerSpeed * 0.3) * (g.crouch > 0.5 ? 0.8 : 1);
+      ((BvD.x += (o() - 0.5) * 2 * F), (BvD.y += (o() - 0.5) * 2 * F), (BvD.z += (o() - 0.5) * 2 * F), BvD.normalize());
+      let H = s.physics.raycast(g.muzzle, BvD, 200),
+        Z = s.combat.enemyShot(g.muzzle, BvD, { damage: c0.shotDamage, range: 200 }) ? g.muzzle.distanceTo(Bv3) : H ? H.dist : 90;
+      (Bv2.copy(g.muzzle).addScaledVector(BvD, Z),
+        s.fx.tracer(g.muzzle, Bv2, { color: 16760944, speed: 300, width: 0.028 }),
+        s.fx.muzzleFlash(g.muzzle, BvD, { scale: 0.75 }),
+        s.render && s.render.lightPool && s.render.lightPool.flash(g.muzzle, 16756832, 18, 6, 0.04),
+        s.events.emit("enemy:fire", { enemy: g, pos: g.muzzle, dir: BvD, type: "bot" }),
+        (g.recoil = Math.min(1.5, g.recoil + 0.6)));
+    }
+    // pose: gait cycle (walk/jog/strafe), crouch, torso twist, rifle raise, recoil/flinch, death tilt
+    function I(k) {
+      let D = BotDims,
+        c = Math.cos(g.yaw),
+        sn = Math.sin(g.yaw),
+        sp = g.alive ? Math.hypot(g.vel.x, g.vel.z) : 0,
+        fv = g.vel.x * sn + g.vel.z * c,
+        sv = g.vel.x * c - g.vel.z * sn,
+        amt = bo(sp / 1.6, 0, 1),
+        run = bo((sp - 2) / 2.2, 0, 1),
+        e = 1 - Math.exp(-8 * k);
+      g.gaitAmt += (amt - g.gaitAmt) * e;
+      let prev = Math.sin(g.gait);
+      g.gait += k * (sp / (1.15 + run * 0.55)) * Math.PI;
+      let sA = Math.sin(g.gait),
+        cA = Math.cos(g.gait),
+        G = g.gaitAmt,
+        fN = sp > 0.05 ? fv / sp : 1,
+        sN = sp > 0.05 ? sv / sp : 0,
+        swing = (0.4 + run * 0.28) * G,
+        cr = g.crouch;
+      g.alive && G > 0.25 && prev * sA <= 0 && prev !== sA && s.events.emit("enemy:step", { pos: g.pos, type: "bot", enemy: g, speed: sp });
+      for (let [s0, sg] of [
+        ["L", 1],
+        ["R", -1],
+      ]) {
+        let w = sA * sg,
+          th = -w * swing * fN - cr * 1.0,
+          kn = G * (0.1 + (0.7 + run * 0.6) * Math.max(0, cA * sg)) + cr * 1.9;
+        (l["thigh" + s0].rotation.set(th, 0, w * swing * sN * 0.7 + sg * 0.035),
+          (l["shin" + s0].rotation.x = kn),
+          (l["foot" + s0].rotation.x = -(th + kn) * 0.75));
+      }
+      g.recoil *= Math.exp(-9 * k);
+      g.flinch *= Math.exp(-6 * k);
+      let bob = -Math.abs(cA) * (0.025 + run * 0.025) * G,
+        lean = 0.05 + run * 0.16 * Math.max(0, fN) + cr * 0.22 - g.flinch * 0.12,
+        rd = g.ready,
+        twist = g.relYaw * (0.35 + rd * 0.35),
+        hipTwist = sA * 0.07 * G * fN;
+      (l.hips.position.set(0, D.hip - cr * 0.38 + bob - g.drop, 0),
+        l.hips.rotation.set(0, hipTwist, -sA * 0.03 * G),
+        l.spine.rotation.set(lean, twist * 0.4 - hipTwist, 0),
+        l.chest.rotation.set(-g.recoil * 0.04, twist * 0.6, g.flinch * 0.1));
+      // rifle: low ready (muzzle down, angled across the body) -> shouldered on the target
+      let worldPitch = lean - g.recoil * 0.04,
+        aimX = -g.aimPitch - worldPitch - g.recoil * 0.06,
+        rest = 0.55 + (g.alive ? Math.sin(n.t * 1.3 + g.phase) * 0.02 : 0.4);
+      (l.aim.rotation.set(rest + (aimX - rest) * rd, (1 - rd) * 0.42 + (g.relYaw - twist) * rd, (1 - rd) * 0.25),
+        l.head.rotation.set(-g.aimPitch * 0.6 - worldPitch * 0.8 + (g.alive ? 0 : 0.5), bo(g.relYaw - twist, -0.8, 0.8), g.alive ? 0 : g.dieSide * 0.4),
+        l.neck.rotation.set(0, 0, 0),
+        a.group.rotation.set(g.tilt, g.yaw, g.roll),
+        a.group.updateMatrixWorld(!0),
+        g.headPos.setFromMatrixPosition(l.headC.matrixWorld));
+    }
+    function L(k) {
+      ((g.alive = !1), n.releaseToken(g), (g.dieT = 0), (g.es = "move"), (g.dieSide = (o() - 0.5) * 0.8));
+      let C = k ? k.x * Math.sin(g.yaw) + k.z * Math.cos(g.yaw) : -1;
+      ((g.dieDir = C >= 0 ? 1 : -1),
+        (g.ready = Math.min(g.ready, 0.4)),
+        s.events.emit("enemy:killed", { enemy: g, pos: g.pos, type: "bot" }),
+        n.addWreck(g));
+    }
+    // collapse: knees buckle, then the body tips over in the direction of the killing shot
+    function U(k) {
+      if (g.sink > 0) {
+        ((g.sink += k), (g.pos.y -= 0.22 * k), g.sink > 3.2 && n.retire(g));
+        return;
+      }
+      g.dieT += k;
+      let C = g.dieT;
+      if (C < 2.5) {
+        let buckle = ease(0, 0.35, C),
+          fall = ease(0.12, 0.8, C),
+          bounce = C > 0.8 ? Math.sin((C - 0.8) * 14) * Math.exp(-(C - 0.8) * 6) * 0.06 : 0;
+        ((g.crouch = buckle * (1 - fall * 0.6)),
+          (g.tilt = g.dieDir * (1.42 * fall + bounce)),
+          (g.roll = g.dieSide * fall),
+          (g.drop = fall * 0.32),
+          (g.aimPitch += (-0.6 - g.aimPitch) * (1 - Math.exp(-4 * k))),
+          (g.ready *= Math.exp(-3 * k)),
+          (g.pos.x += g.vel.x * k),
+          (g.pos.z += g.vel.z * k),
+          g.vel.multiplyScalar(Math.exp(-6 * k)),
+          C > 0.8 && C - k <= 0.8 && s.events.emit("enemy:step", { pos: g.pos, type: "bot", enemy: g, speed: 5, crash: !0 }),
+          I(k));
+      } else C > 8 && !g.wreck && ((g.wreck = !0), (g.sink = 0.001));
+    }
+    return g;
+  }
   export var Bi = {
       gull: Jy,
       hound: tb,
+      bot: BotTune,
       sightRange: 45,
       sightCone: 200,
       loseSight: 4,
@@ -1811,6 +2411,7 @@ __late_weapon.tb(tb);
       exposureDown: 0.45,
       poolGulls: 10,
       poolHounds: 8,
+      poolBots: 10,
       maxWrecks: 5,
       maxBolts: 32,
     },
@@ -1840,6 +2441,7 @@ __late_weapon.tb(tb);
       u = {
         shell: n.mats.get("armor_white", { triplanar: !0, vertexColors: !0 }),
         metal: n.mats.get("gunmetal", { triplanar: !0, vertexColors: !0 }),
+        cloth: n.mats.get("glove_fabric", { triplanar: !0, vertexColors: !0 }),
         glow: r,
         lensBase: l,
         disc: new An({ color: 789775, transparent: !0, opacity: 0.42, depthWrite: !1, side: ln, toneMapped: c }),
@@ -1885,7 +2487,7 @@ __late_weapon.tb(tb);
         tokens: 0,
         tokenT: -9,
         lastType: "",
-        wantT: { gull: -9, hound: -9 },
+        wantT: { gull: -9, hound: -9, bot: -9 },
         mergeSimple: (k) => Tr(k, !1),
         requestToken(k) {
           if (k.hasToken) return !0;
@@ -1976,7 +2578,13 @@ __late_weapon.tb(tb);
       h = WS(),
       p = VS(),
       d = [],
-      m = [];
+      m = [],
+      botDef = buildBotRig(),
+      bots = [];
+    for (let k = 0; k < Bi.poolBots; k++) {
+      let C = createBot(f, botDef, u, k);
+      (bots.push(C), s.add(C.rig.group));
+    }
     for (let k = 0; k < Bi.poolGulls; k++) {
       let C = XS(f, h, u, k);
       (d.push(C), s.add(C.rig.group));
@@ -2084,7 +2692,7 @@ __late_weapon.tb(tb);
         list: t,
         TUNE: Bi,
         spawn(k, C, A = {}) {
-          let F = k === "gull" ? d : k === "hound" ? m : null;
+          let F = k === "gull" ? d : k === "hound" ? m : k === "bot" ? bots : null;
           if (!F) return null;
           let H = null;
           for (let N of F)
@@ -2092,9 +2700,9 @@ __late_weapon.tb(tb);
               H = N;
               break;
             }
-          if (!H && k === "hound" && i.length) {
-            let N = i[0];
-            (f.retire(N), (H = N));
+          if (!H && (k === "hound" || k === "bot") && i.length) {
+            let N = i.find((w) => w.type === k);
+            N && (f.retire(N), (H = N));
           }
           return H ? ((H.id = I++), t.push(H), H._activate(C, A), n.events.emit("enemy:spawn", { enemy: H }), H) : null;
         },
@@ -2104,7 +2712,7 @@ __late_weapon.tb(tb);
             let N = t[H];
             if (!N.alive) continue;
             let Z = N.pos.x - k.x,
-              Q = N.pos.y + (N.type === "hound" ? 0.6 : 0) - k.y,
+              Q = N.pos.y + (N.type === "hound" ? 0.6 : N.type === "bot" ? 0.9 : 0) - k.y,
               W = N.pos.z - k.z,
               J = Z * C.x + Q * C.y + W * C.z;
             J < -1.5 ||
@@ -2122,6 +2730,7 @@ __late_weapon.tb(tb);
         clear() {
           for (let k of d) k.active && k._deactivate();
           for (let k of m) k.active && k._deactivate();
+          for (let k of bots) k.active && k._deactivate();
           ((t.length = 0), (i.length = 0), (f.tokens = 0));
           for (let k of x) k.on = !1;
           ((g.count = 0), _ && _.light && (_.light.intensity = 0));
@@ -2149,7 +2758,7 @@ __late_weapon.tb(tb);
           for (let A = t.length - 1; A >= 0; A--) t[A]._update(k);
           (M(k), z(k));
         },
-        debug: { ctx: f, gulls: d, hounds: m, wrecks: i, bolts: x, mats: u, tris: { gull: h.tris + h.extra.tris, hound: p.tris } },
+        debug: { ctx: f, gulls: d, hounds: m, bots, wrecks: i, bolts: x, mats: u, tris: { gull: h.tris + h.extra.tris, hound: p.tris, bot: botDef.tris } },
       };
     return (
       n.events.on("weapon:fire", (k) => {
@@ -2208,6 +2817,11 @@ __late_weapon.tb(tb);
         (s = [1.25, 1.95, 1.45]),
         (o = [0, 1.52, 0]),
         (r = 1.2));
+    else if (i === "bot")
+      (e.spawn("bot", t(0, 0, 0), { passive: !0, yaw: 0.9, patrolLine: [t(1.8, 0, 1.4), t(-1.8, 0, -1.4)] }),
+        (s = [2.3, 1.55, 2.7]),
+        (o = [0, 1.05, 0]),
+        (r = 1.25));
     else if (i === "hound")
       (e.spawn("hound", t(0, 0, 0), { passive: !0, yaw: 0.9, patrolLine: [t(1.6, 0, 1.3), t(-1.6, 0, -1.3)] }),
         (s = [2.1, 1, 2.3]),

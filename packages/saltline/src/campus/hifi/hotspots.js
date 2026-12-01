@@ -191,7 +191,9 @@ function postProcess(G, name, h) {
   const c = isFinite(box.min.x) ? box.getCenter(new Vector3()) : new Vector3();
   const radius = isFinite(box.min.x) ? Math.hypot(box.max.x - box.min.x, box.max.z - box.min.z) / 2 : 50;
   return {
-    name, id: h.id || name, group: h.group, solids, clear: (h.clear || []).map((p) => ({ poly: p, bb: bbox2(p) })), view: h.view,
+    name, id: h.id || name, replaces: Array.isArray(h.replaces) ? h.replaces : [],
+    footprints: (h.footprints || []).filter((p) => Array.isArray(p) && p.length > 2).map((p) => ({ poly: p, bb: bbox2(p) })),
+    group: h.group, solids, clear: (h.clear || []).map((p) => ({ poly: p, bb: bbox2(p) })), view: h.view,
     floor, centre: { x: c.x, z: c.z }, radius, top: gTop0 + lift.baseY, base: lift.baseY, stats: h.stats, update: h.update,
     terrainAware: aware, boxes, interiorBoxes, lights, navOpen,
   };
@@ -291,9 +293,10 @@ export async function loadAllHotspots(G, zone, { protect = [], filter = param('h
       out.solids.push(...out.list[out.list.length - 1].solids.map((s) => s.poly));
     } catch (e) { console.warn('[hotspots]', name, 'post-processing failed, keeping massing:', e); out.failed.push(name); }
   }
-  // massing replacement
-  const all = out.list.flatMap((l) => l.solids);
-  const ids = new Set(out.list.map((l) => l.id));
+  // massing replacement (solids + enterable interiorBoxes + explicit footprints/replaces so hollow enterable shells still drop OSM massing)
+  const ibPolys = out.list.flatMap((l) => (l.interiorBoxes || []).map((b) => { const poly = rectPoly([b.min.x, b.min.z, b.max.x, b.max.z]); return { poly, bb: [b.min.x, b.min.z, b.max.x, b.max.z] }; }));
+  const all = out.list.flatMap((l) => [...l.solids, ...(l.footprints || [])]).concat(ibPolys);
+  const ids = new Set(out.list.flatMap((l) => [l.id, ...(l.replaces || [])]));
   for (const c of zone.colliders) {
     if (protect.includes(c.id) || !c.poly || c.poly.length < 3) continue;
     if (ids.has(c.id) || coverage(c.poly, all) > 0.3) out.replaced.add(c.id);

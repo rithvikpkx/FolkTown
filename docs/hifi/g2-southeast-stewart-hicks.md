@@ -4,7 +4,7 @@ Status: **done** (2026-12-01). Two hotspot modules, exterior only, at their true
 
 | id | module | OSM | world centre | near tris / draws | far tris / draws (> 250 m) | textures |
 |---|---|---|---|---|---|---|
-| `stewart` | [stewart.js](../../packages/saltline/src/campus/hotspots/stewart.js) | way/117146484 | (117, 245) | 13.7k / 22 | 0.98k / 11 | 0.97 MB (5 JPG, 1K) |
+| `stewart` | [stewart.js](../../packages/saltline/src/campus/hotspots/stewart.js) | way/117146484 | (117, 245) | 14.1k / 25 | 0.98k / 12 | 0.97 MB (5 JPG, 1K) |
 | `hicks` | [hicks.js](../../packages/saltline/src/campus/hotspots/hicks.js) | way/158307900 | (119, 312) | 3.3k / 18 | 0.38k / 10 | 1.08 MB (4 JPG, 1K/512) |
 
 Geometry is non-indexed merged buffers (one mesh per material per LOD), about 96 B/tri: ≈1.3 MB GPU for Stewart near, ≈0.3 MB for Hicks. Both build in < 30 ms. Shared helpers live in [lib/g2-southeast-sh-kit.js](../../packages/saltline/src/campus/hotspots/lib/g2-southeast-sh-kit.js) (materials with colour fallback, wall frames with framed openings, belt/coping bands, tile hip skirts round flat roofs, hipped roofs, railings, campus lamps, and the near/far pump: a 1 cm invisible mesh whose `onBeforeRender` swaps the groups by camera distance, `?far=1` forces far). Roofs and ground pieces are in an always-drawn root group so the far LOD only replaces walls/detail. `group.userData.stats` and the returned `stats` are `{ tris, trisFar, drawsNear, drawsFar }`.

@@ -23,11 +23,11 @@ export async function build(G = {}, zone = {}) {
   // skip: [[s0, s1]] stations left blank (bays); pairs: windows in pairs with brick pier strips (wings)
   function facade(f, o, { skip = [], pairs = false, y0 = 0, step = 3.3, ground = true, doors = [] } = {}) {
     const E = eaveOf(o), holes = [], wins = [], free = (s0, s1) => !skip.some(([a, b]) => s1 > a - 0.3 && s0 < b + 0.3);
-    if (f.L < 1.2) { k.wall('brickRed', f, y0, E, BK); return; }
+    if (f.L < 1.2) { k.wall('brickDeep', f, y0, E, BK); return; }
     if (pairs) {
       const n = Math.max(1, Math.floor(f.L / 4.6)), bw = f.L / n;
       for (let i = 0; i < n; i++) { const c = bw * (i + 0.5);
-        if (i > 0) k.slab('brickRed', f, bw * i - 0.32, 0.6, bw * i + 0.32, E - 0.3, 0, 0.14, BK);
+        if (i > 0) k.slab('brickDeep', f, bw * i - 0.32, 0.6, bw * i + 0.32, E - 0.3, 0, 0.14, BK);
         for (const d of [-0.67, 0.67]) { const s0 = c + d - 0.47, s1 = c + d + 0.47; if (!free(s0, s1)) continue;
           for (let fl = 0; fl <= o.nf; fl++) { const yb = fl ? o.gf + o.fh * (fl - 1) + 0.85 : 0.9, yt = fl ? yb + 1.75 : 3.1; holes.push([s0, yb, s1, yt]); wins.push([s0, yb, s1, yt]); } } }
     } else {
@@ -38,7 +38,7 @@ export async function build(G = {}, zone = {}) {
         if (ground) { const gw = Math.min(sp - 0.9, 2.3); if (free(c - gw / 2, c + gw / 2)) { holes.push([c - gw / 2, 0.75, c + gw / 2, 3.55]); wins.push([c - gw / 2, 0.75, c + gw / 2, 3.55, 2]); } } }
     }
     for (const [s0, s1] of doors) { holes.push([s0, 0, s1, 3.0]); wins.push([s0, 0, s1, 3.0, 2, true]); }
-    k.wall('brickRed', f, y0, E, BK, holes);
+    k.wall('brickDeep', f, y0, E, BK, holes);
     for (const w of wins) k.win(f, w[0], w[1], w[2], w[3], { dep: 0.17, cols: w[4] || 1, rows: w[5] ? 1 : 2, rowsAt: w[4] && !w[5] ? [w[3] - 0.7] : null, sill: w[5] ? null : 'trim', lintel: 'trim', lintH: 0.22, interior: 0.35 });
     k.slab('trim', f, -0.03, Math.max(y0, 0), f.L + 0.03, Math.max(y0, 0) + 0.55, 0, 0.05, A); // water table
     k.slab('trim', f, -0.03, o.gf - 0.05, f.L + 0.03, o.gf + 0.3, 0, 0.09, A); // belt over the ground storey
@@ -62,7 +62,7 @@ export async function build(G = {}, zone = {}) {
     const gT = yTop - 0.9;
     k.quad(k.b('glass'), sub, fr, yB, W - fr, gT, -0.12);
     k.quad(k.b('interior'), sub, fr, yB, W - fr, gT, -2.2);
-    for (let i = Math.max(base, 1); i <= o.nf + 1; i++) { const y = fl(i); if (y >= gT) break; k.slab('alum', sub, fr, y - 0.35, W - fr, y + 0.35, -0.12, 0.04, A); }
+    for (let i = Math.max(base, 1); i <= o.nf + 1; i++) { const y = fl(i); if (y >= gT) break; k.slab('white', sub, fr, y - 0.35, W - fr, y + 0.35, -0.12, 0.04, A); }
     const nc = Math.max(2, Math.round((W - 2 * fr) / 1.5)); for (let i = 1; i < nc; i++) { const s = fr + ((W - 2 * fr) * i) / nc; k.slab('frame', sub, s - 0.04, yB, s + 0.04, gT, -0.12, 0.0); }
     k.slab('stone', sub, 0, gT, W, yTop, -0.05, 0.08, A); // stone head
     // sides (glass between stone strips) and top
@@ -78,9 +78,9 @@ export async function build(G = {}, zone = {}) {
   function section(r, o, { ends = ['gable', 'gable'], sides = [{}, {}, {}, {}], dormers = null, top = Infinity }) {
     const E = eaveOf(o), ring = k.rring(r);
     for (let i = 0; i < 4; i++) { if (!sides[i]) continue; const f = k.face(ring[i], ring[(i + 1) % 4], ring); facade(f, o, sides[i]); }
-    const rf = k.roof(r, { eave: E, pitch: o.pitch, ends, top, ov: 0.5, gov: 0.3, wall: 'brickRed', wallK: BK, fascia: 'dark', mat: 'shingle' });
+    const rf = k.roof(r, { eave: E, pitch: o.pitch, ends, top, ov: 0.5, gov: 0.3, wall: 'brickDeep', wallK: BK, fascia: 'dark', mat: 'shingle' });
     if (dormers) for (const sb of [-1, 1]) { const ds = dormers[sb < 0 ? 0 : 1]; if (!ds) continue; for (const a of ds) k.dormer(r, rf, sb, a, dormers.w || 2.4, { eave: E, wh: 1.45, set: 0.9, clad: 'dark', cap: 'shingle', win: { frame: 'white' } }); }
-    k.prism('brickRed', ring, 0, E, BK, { far: true, top: false });
+    k.prism('brickDeep', ring, 0, E, BK, { far: true, top: false });
     return { E, rf, ring };
   }
   const along = (L, step, skip = []) => { const out = []; for (let a = -L / 2 + step / 2 + 1; a < L / 2 - 1; a += step) if (!skip.some(([p, q]) => a > p - 1.6 && a < q + 1.6)) out.push(a); return out; };
@@ -99,13 +99,13 @@ export async function build(G = {}, zone = {}) {
     facade(east, BAR, { skip: sk(east, bayZ) });
     facade(west, BAR, { skip: sk(west, [[19.0, 34.5], [75.5, 91.0]]) });
     // west wall behind the wings above the wing roofs
-    for (const [z0, z1] of [[19.0, 34.5], [75.5, 91.0]]) { const f = k.sub(west, ...[k.sAt(west, west.a[0], z0), k.sAt(west, west.a[0], z1)].sort((a, b) => a - b)); k.wall('brickRed', f, 0, EB, BK); }
+    for (const [z0, z1] of [[19.0, 34.5], [75.5, 91.0]]) { const f = k.sub(west, ...[k.sAt(west, west.a[0], z0), k.sAt(west, west.a[0], z1)].sort((a, b) => a - b)); k.wall('brickDeep', f, 0, EB, BK); }
     const nS = [k.sAt(nF, -464.3, nF.a[1]), k.sAt(nF, -457.2, nF.a[1])].sort((a, b) => a - b);
     facade(nF, BAR, { skip: [[nS[0] - 2.2, nS[1] + 0.3]], step: 3.6 });
     const sS = [k.sAt(sF, -466.4, sF.a[1]), k.sAt(sF, -453.8, sF.a[1])].sort((a, b) => a - b);
     facade(sF, BAR, { skip: [sS], step: 3.6 });
-    const rf = k.roof(r, { eave: EB, pitch: BAR.pitch, ends: ['gable', 'gable'], ov: 0.5, gov: 0.35, wall: 'brickRed', wallK: BK, fascia: 'trim', mat: 'shingle' });
-    k.prism('brickRed', ring, 0, EB, BK, { far: true, top: false });
+    const rf = k.roof(r, { eave: EB, pitch: BAR.pitch, ends: ['gable', 'gable'], ov: 0.5, gov: 0.35, wall: 'brickDeep', wallK: BK, fascia: 'trim', mat: 'shingle' });
+    k.prism('brickDeep', ring, 0, EB, BK, { far: true, top: false });
     // dormers: east side between bays, west side (courtyard) between wings
     const aZ = (z) => z - r.c[1];
     const eastSb = east === fE ? 1 : -1;
@@ -140,8 +140,8 @@ export async function build(G = {}, zone = {}) {
     if (!hide.includes('w')) facade(west, BAR, { skip: zs(west, wBays) });
     if (!hide.includes('n')) facade(nF, BAR, { skip: nBay ? [xs(nF, nBay[0] - 2, nBay[1])] : [], step: 3.6 });
     if (!hide.includes('s')) facade(sF, BAR, { skip: sBay ? [xs(sF, sBay[0], sBay[1])] : [], step: 3.6 });
-    const rf = k.roof(r, { eave: EB, pitch: BAR.pitch, ends, ov: 0.5, gov: 0.35, wall: 'brickRed', wallK: BK, fascia: 'trim', mat: 'shingle' });
-    k.prism('brickRed', ring, 0, EB, BK, { far: true, top: false });
+    const rf = k.roof(r, { eave: EB, pitch: BAR.pitch, ends, ov: 0.5, gov: 0.35, wall: 'brickDeep', wallK: BK, fascia: 'trim', mat: 'shingle' });
+    k.prism('brickDeep', ring, 0, EB, BK, { far: true, top: false });
     const eastSb = east === fs[2] ? 1 : -1;
     for (const sb of [-1, 1]) { const sk2 = (sb === eastSb ? eBays : wBays).map(([a, b]) => [a - r.c[1], b - r.c[1]]); for (const a of along(L, 5.6, sk2)) k.dormer(r, rf, sb, a, 2.5, { eave: EB, wh: 1.45, set: 0.9, clad: 'dark', cap: 'shingle', win: { frame: 'white' } }); }
     for (const [z0, z1] of eBays) { const s = zs(east, [[z0, z1]])[0]; glassBay(east, s[0], s[1], 0.8, BAR, EB + 2.6); }
@@ -151,7 +151,7 @@ export async function build(G = {}, zone = {}) {
     for (const e of [-1, 1]) { if (ends[e < 0 ? 0 : 1] !== 'gable') continue; const W2 = r.W / 2; for (const sb of [-1, 1]) { const p0 = k.rpt(r, e * (L / 2 + 0.2), sb * (W2 + 0.35)), p1 = k.rpt(r, e * (L / 2 + 0.2), 0); const y0 = EB - 0.2, y1 = EB + W2 * rf.tn + 0.25; k.b('trim').q([p0[0], y0, p0[1]], [p1[0], y1, p1[1]], [p1[0], y1 + 0.45, p1[1]], [p0[0], y0 + 0.45, p0[1]]); } }
   };
   gableBar(R(-470.8, -449.7, 127.2, 158.5), { nBay: [-466.4, -454.2, 6.4], eBays: [[135.5, 142.0]], wBays: [] });
-  k.prism('brickRed', [[-472.8, 133.5], [-470.75, 133.5], [-470.75, 150.2], [-472.8, 150.2]], 0, EB - 0.4, BK, { far: false }); // west projection
+  k.prism('brickDeep', [[-472.8, 133.5], [-470.75, 133.5], [-470.75, 150.2], [-472.8, 150.2]], 0, EB - 0.4, BK, { far: false }); // west projection
   { const f = k.face([-472.8, 133.5], [-472.8, 150.2]); const o = f.n[0] < 0 ? f : k.face([-472.8, 150.2], [-472.8, 133.5]); facade(o, BAR, {}); k.flat('roofFlat', [[-472.8, 133.5], [-470.75, 133.5], [-470.75, 150.2], [-472.8, 150.2]], EB - 0.4, 0.3); }
   gableBar(R(-466.0, -444.9, 158.5, 204.2), { eBays: [[181.2, 185.8]], wBays: [[166.8, 173.1], [193.8, 200.5]], ends: ['gable', 'gable'] });
   gableBar(R(-470.6, -448.9, 204.0, 214.3), { ends: ['gable', 'gable'], hide: ['n'] });
@@ -159,7 +159,7 @@ export async function build(G = {}, zone = {}) {
   // ======================= site =======================
   // sign wall at 3rd / Russell (faces north-east)
   { const a = [-453.5, 8.9], b = [-444.6, 8.9]; const f = k.face(b, a); const o = f.n[1] < 0 ? f : k.face(a, b);
-    k.prism('brickRed', [[a[0], a[1] - 0.25], [b[0], b[1] - 0.25], [b[0], b[1] + 0.25], [a[0], a[1] + 0.25]], 0, 1.05, BK);
+    k.prism('brickDeep', [[a[0], a[1] - 0.25], [b[0], b[1] - 0.25], [b[0], b[1] + 0.25], [a[0], a[1] + 0.25]], 0, 1.05, BK);
     k.prism('trim', [[a[0] - 0.08, a[1] - 0.33], [b[0] + 0.08, b[1] - 0.33], [b[0] + 0.08, b[1] + 0.33], [a[0] - 0.08, a[1] + 0.33]], 1.05, 1.22, A, { bottom: true });
     const p = o.P(o.L / 2, 0.66, 0.26); k.sign('Honors College & Residences', { x: p[0], y: p[1], z: p[2], n: o.n, w: 6.8, opts: { font: '600 110px "Times New Roman", Georgia, serif', color: '#ece6d8', spacing: 4, h: 150 } }); }
   // walks: HCRN entrance from 3rd St, HCRS north entrance, courtyard semicircle + round plaza

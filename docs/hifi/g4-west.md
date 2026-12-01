@@ -1,87 +1,112 @@
 # G4 west: Honors College & Residences, Hagle Hall, Bechtel IDC, Black Cultural Center
 
-## Status (paused)
+## Report (finished 1 Dec 2026)
 
-Paused at about 00:12 on 1 Dec 2026, roughly 15 minutes into the build. Research and references are done. **No hotspot module code has been written yet.**
+Four hotspot modules live in `packages/saltline/src/campus/hotspots/` and share one kit, `lib/g4-west-kit.js`. Every module exports `build(G, zone)` and returns `{ id, group, solids, update, stats }`. Geometry is in world coordinates and sits on y = 0. Each module has a near and a far LOD, switching at 250 m (260 m for honors); add `?far=1` to force the far LOD. All shots rendered with no console errors.
 
-### Done
-- Branch `hifi/g4-west` off `high-fidelity-maps` (d976982), with `pnpm install` run.
-- Footprints pulled from `data/campus.json` and cross-checked against the ArcGIS historic buildings layer:
-  - `docs/hifi/g4-west-footprints.json`: OSM rings in local metres.
-  - `docs/hifi/g4-west-arcgis.json`: ArcGIS rings and attributes.
-  - `docs/hifi/g4-west-siteplan.png`: 10 m grid site plan of the area.
-  - Matches:
-    - HCRN = OSM way/470285119 (ArcGIS #760, 2014-16, 207,112 sf), LiDAR 26.5 m.
-    - HCRS = way/518434567 (#761, 324,800 sf), 27.2 m.
-    - Hagle = way/960201468, 14 m, 4 levels. Not in the ArcGIS layer.
-    - BIDC = way/693623661 (#767, 2016-17, 34,465 sf), 10.9 m.
-    - BCC = way/158620074 (#279, 1997-99, 18,500 sf), 10.1 m.
-- References saved in `reference/hifi/<id>/`: Mapillary frames, Browning Day photos of Hagle, and a 2023 IndianaMap orthophoto. Sources are listed below.
-- Downloaded ambientCG CC0 2K sets to `/tmp/g4dl/acg/` (Bricks101, Bricks086, Bricks092, Concrete034, PavingStones126A). These are **not yet copied into the repo**. Re-download with `https://ambientcg.com/get?file=<ID>_2K-JPG.zip`.
-- `docs/hifi/g4-west-mly.mjs`: Mapillary list/download helper. It reads `MAPILLARY_TOKEN` from the main checkout's `.env.local`, so no token is stored in the file.
-  - `node g4-west-mly.mjs list <bbox>`
-  - `node g4-west-mly.mjs get <id> <out>`
+Coordinates: x is east and z is south, with the origin at the Bell Tower. Russell St runs along x ≈ -430, 3rd St along z ≈ 0.
 
-### Half-done (file by file)
-- `packages/saltline/src/campus/hotspots/honors.js`, `hagle.js`, `bechtel.js`, `bcc.js`: **not started**.
-- `packages/saltline/src/campus/hotspots/lib/g4-west-kit.js`: **not started**. Planned contents:
-  - Canvas textures: ashlar limestone, metal panel, shingle and sidewalk scoring.
-  - Materials: glass with a custom sky equirect envMap.
-  - Geometry helpers:
-    - `face(a, b)`: auto-oriented using an `inPoly` test, so the outward normal is `(-dz, dx)` for `Buf.q` order `P(u0,y0), P(u1,y0), P(u1,y1), P(u0,y1)`.
-    - `wall(...)` with rectangular holes, using a grid of cells merged per row.
-    - Window: reveal, glass, mullions, limestone sill and lintel.
-    - Box, gable roof, hip roof and dormer.
-  - Near/far LOD pump, following the elliott.js pattern, with a `?far=1` override read from `location.search`.
-- `tools/hifi-poses/g4-west.json`, shots and the final report: not started.
+| id | world centre | near tris | far tris | draws near / far | textures (MB, shared folder) | solids |
+|---|---|---|---|---|---|---|
+| `bcc` | (-461, -26) | 6,026 | 196 | 23 / 3 | 0.54 (brick-orange + normal) | OSM way/158620074 ring |
+| `bechtel` | (-400, -26) | 3,432 | 50 | 24 / 3 | 0.63 (brick-red + normal) | OSM way/693623661 ring |
+| `hagle` | (-402, 25) | 14,448 | 74 | 19 / 5 | 0.54 (brick-orange + normal) | OSM way/960201468 ring |
+| `honors` | (-470, 110); HCRN about (-472, 55), HCRS about (-458, 167) | 96,550 | 208 | 17 / 3 | 0.63 (brick-red + normal) | HCRN way/470285119 + HCRS way/518434567 rings |
 
-### Exact next steps
-1. Copy and convert the textures to `packages/saltline/public/campus/hifi/<id>/` at ≤2048 px JPG:
-   - Bricks101 or Bricks086 colour and normal maps (red brick for Honors, Hagle and BCC).
-   - Concrete034 for sidewalks and limestone.
-2. Write `lib/g4-west-kit.js`, then the modules in this order: `bcc.js` → `bechtel.js` → `hagle.js` → `honors.js`. Each module needs:
-   - Near detail plus a far LOD under 5k tris, switching at about 250 m.
-   - `solids` set to the OSM ring.
-   - `stats {tris, trisFar}`.
-3. Write the poses file (Mapillary viewpoints below, plus aerial and far shots). Render with `node tools/saltline-hotspot-shots.mjs <names>` (needs BypassSandbox), and do at least 3 compare rounds per building.
-4. Save shots to `docs/hifi/shots/g4-west/`, finish this report, run `npx -y pnpm@12.18.0 --filter @folktown/saltline build`, then commit.
+The textures sit in one group folder, `public/campus/hifi/g4-west/` (1.1 MB in total), which the four ids share. There are no per-id folders. Every other surface uses a canvas texture generated in code: ashlar limestone and cast stone, metal panel, ribbed panel, shingle, sidewalk scoring, the Hagle triangle paving, the grass tufts and the sign lettering.
 
-### Design notes from the references
-Coordinates: x is east and z is south, with the origin at the Bell Tower. Russell St runs along x ≈ -438, 3rd St along z ≈ 0, 2nd St along z ≈ 114 and 1st St along z ≈ 228.
+### What was built
+- **BCC (Black Cultural Center)**
+  - Footprint follows the OSM ring.
+  - **Octagonal cream cast-stone rotunda** facing 3rd/Russell:
+    - two tiers of tall windows
+    - plinth, string course, cornice and coping
+    - wide pilasters that step up above the parapet
+    - Black Cultural Center banners on brackets
+  - Red brick two-storey block, parapet at 9.4 m, with cast-stone water table, belt and coping. The taller NE block on Russell St rises to 11 m.
+  - South face: punched windows and an **arched brick portal** with archivolt, keystone and circular medallion.
+  - Entrance notch with a canopy. Blind east face with recessed panels and slit windows.
+  - White octagonal roof lantern.
+  - Site: entrance walk, mulch beds with ornamental-grass tufts, lamps.
+- **Bechtel Innovation Design Center**
+  - **Upper curtain wall** on the south face (5.5–10 m): transparent glass, aluminium mullions and transoms, timber fins and a lit interior with ceiling and floor.
+  - Dark band carrying **"BECHTEL INNOVATION DESIGN CENTER"**.
+  - Ground floor: recessed glazing between dark grey piers, and the SW entrance.
+  - Thick light-silver canted fascia.
+  - **Horizontal sunshade louvres** wrapping the SW corner.
+  - Russell St face: silver panels with a dark ribbed upper band, brick toward the north.
+  - Brick rear with loading doors.
+  - Roof: clipped-hexagon roof monitor and mechanical units.
+  - Site: planting bed, lamps, bins.
+- **Hagle Hall**
+  - **Limestone drum** at the NW corner with curved three-tier glazing, plus strip windows on its flanks.
+  - Clerestory glass ring under a **dark canopy roof that rises toward the corner**, with a light soffit and downlights.
+  - Glass curtain strip on 3rd St with the entrance canopy and the **"HAGLE HALL"** letters.
+  - Red-brown brick block with limestone ground storey, belts, cornice and grouped tall windows.
+  - Flat roof with mechanical units.
+  - Site:
+    - **triangle-patterned 3rd/Russell intersection**
+    - scored walks, planting beds, white round planters, Purdue lamps
+  - The sidewalk around (-402, 5) is kept clear for G7's World's Largest Drum prop.
+- **Honors College & Residences (HCRN + HCRS)**
+  - Six-storey red-brown brick bars:
+    - limestone water table and belt over the ground storey, plus a frieze band
+    - punched windows with limestone sills and lintels
+    - large ground-storey windows
+  - **Steep dark shingle roofs** with boxy dark dormers and stone-coped gable ends.
+  - **HCRN north gable on 3rd St:**
+    - stacked limestone-framed glass box over a 2-storey limestone entrance portal
+    - limestone pier beside it
+  - South gable bay.
+  - Three east glass bays rising into the roof.
+  - Two 4-storey hip-roofed wings to the west, straight plus 45° diagonal, with pier strips and paired windows. They enclose the courtyard, which has a semicircular path and a round plaza.
+  - **HCRS:**
+    - three cross-gabled sections, with a north entrance bay, east/west glass bays and a west projection
+  - Site:
+    - brick "Honors College & Residences" sign wall at 3rd/Russell
+    - entrance walks and lamps
 
-- **BCC** (x -479..-443, z -41..-12)
-  - Red-orange brick wings with an arched brick portal at the east end, and a circular cast-stone medallion on the brick.
-  - **Cream cast-stone rotunda at the SE corner** (bulge x -456..-446, z -21..-12) facing the 3rd/Russell intersection:
-    - Faceted (octagonal) drum with pilasters that step up above the parapet.
-    - Tall window bays and banners on brackets.
-  - Flat white roof with an **octagonal lantern/skylight at the roof centre**, at about (-459, -27).
-  - Parapet height about 10 m.
-- **Bechtel** (x -419..-382, z -43..-9)
-  - Two-storey box with a full-height aluminium curtain wall on the south (3rd St) face, with internal timber fins.
-  - Horizontal sunshade louvres at the SW corner.
-  - Dark band with "BECHTEL INNOVATION DESIGN CENTER" letters.
-  - Silver metal-panel ends and a thick silver fascia.
-  - Raised **roof monitor** (clipped-hexagon plan) at about x -408..-385, z -34..-23, and mechanical units at the west part of the roof.
-  - Rear is brick with loading doors.
-- **Hagle** (x -420..-385, z 10..39), from the Browning Day photos:
-  - Limestone drum (R ≈ 4.4 m, centre about (-414.5, 12.7)) at the NW corner, with curved glass.
-  - Glass curtain-wall strip on the north face.
-  - Red brick wing with a limestone base storey, belt courses and cornice, and tall paired/triple windows.
-  - 4 storeys with an upper clerestory.
-  - Dark overhanging canopy carrying "HAGLE HALL" letters.
-  - Flat white roof (ortho) with mechanical boxes.
-  - Patterned crosswalk paving at 3rd/Russell, Purdue lamp posts and planters.
-- **Honors North** (main bar x -473..-450, z 8..100)
-  - Two diagonal wings to the NW (toward 3rd St) and SW, enclosing a courtyard with a semicircular lawn and a circular plaza or fountain at about (-482, 54).
-- **Honors South** (bar x -472..-445, z 116..214)
-  - Several cross-gabled sections, narrower at the north.
-- **Both Honors buildings**
-  - 6 brick storeys in running bond with light mortar, plus a **steep dark asphalt-shingle roof**. The ortho shows ridges running N–S along the bars.
-  - Many dormers, and white flat tops on the projecting glass bays.
-  - Steep front gables with tall **stacked glass-box bays framed in limestone**, and a limestone ground storey at the bays.
-  - 4-storey hip-roof sections with dormers at the wing ends.
-  - Punched paired windows with limestone sills.
-  - Brick sign wall with a stone cap reading "Honors College & Residences" at the 3rd/Russell corner.
+### Render-vs-photo rounds (shots in `docs/hifi/shots/g4-west/`, poses in `tools/hifi-poses/g4-west.json`)
+- **Round 1:** first renders of every module.
+  - Fixed facet orientation, wall holes and the portal walls.
+- **Round 2:**
+  - BCC: wider pilasters, back-to-back banners, alpha grass tufts.
+  - Hagle: steeper canopy, light soffit, thicker fascia, taller clerestory, bigger sign, calmer paving.
+  - Bechtel: light fascia, louvres wrapping onto the south face.
+  - Honors: first render; no errors.
+- **Round 3:**
+  - Brick retinted to Purdue's deeper red-brown on every building. The raw ambientCG scans read orange or salmon in sun.
+  - Honors glass-box spandrels changed to white.
+  - Hagle paving changed to rows of single triangles.
+  - Aerial and far shots checked for every id.
+- Side-by-sides: `*-vs-photo-*.jpg`, reference photo left, render right.
+
+### Suggested fast-travel viewpoints (eye level, on the street or sidewalk)
+| id | camera x, y, z | look at |
+|---|---|---|
+| bcc | -437.5, 1.7, -3.5 | -452, 6, -18 |
+| bechtel | -427, 1.7, 3 | -398, 5, -12 |
+| hagle | -440, 1.7, -9 | -410, 9, 18 |
+| honors | -461, 1.7, -9 | -461, 12, 30 (HCRS: -436, 1.7, 118 → -458, 12, 165) |
+
+### Known gaps
+- **No trees or vegetation** apart from shrubs and grass tufts; the integrator handles trees.
+- **Interiors:** only flat lit planes behind the glass.
+- **Hagle:**
+  - no World's Largest Drum (G7 owns it), and no "THANK YOU!" banner
+  - drum glazing is simplified to horizontal tiers
+- **Bechtel:**
+  - the sunshade louvres read as fairly solid screens at grazing angles
+  - the north and east faces are approximations, with no close photos
+- **BCC:**
+  - cast-stone colour comes from evening and car photos
+  - roof lantern and rear faces are approximate
+- **Honors:**
+  - window rhythm is regularised rather than matched window by window
+  - the wings' courtyard faces and the HCRS west side are not checked against photos (no references)
+  - dormer count is approximate
+  - HCRS roof intersections between sections are simple abutting gables
+- **Far LOD** is deliberately minimal: coloured prisms plus the key glass and drum shapes.
 
 ## References (saved in `reference/hifi/<id>/`)
 | file | source URL | author | licence |
@@ -99,7 +124,11 @@ Coordinates: x is east and z is south, with the origin at the Bell Tower. Russel
 
 Reading the orthophoto: the server squares the degrees, so x = -525 + 0.15·px and z = 91 + 0.196·(py - 940), using full-image pixels.
 
-## Asset ledger (repo assets so far)
+
+## Asset ledger (repo assets)
 | asset | path | source URL | author | licence |
 |---|---|---|---|---|
-| (none committed yet: planned ambientCG Bricks101/Bricks086/Concrete034, CC0) | | https://ambientcg.com/ | ambientCG (Lennart Demes) | CC0 |
+| Bricks101 colour + normal (1024 px) | packages/saltline/public/campus/hifi/g4-west/brick-red.jpg, brick-red-n.jpg | https://ambientcg.com/view?id=Bricks101 | ambientCG (Lennart Demes) | CC0 |
+| Bricks092 colour + normal (1024 px) | packages/saltline/public/campus/hifi/g4-west/brick-orange.jpg, brick-orange-n.jpg | https://ambientcg.com/view?id=Bricks092 | ambientCG (Lennart Demes) | CC0 |
+| canvas textures (ashlar, panels, shingle, sidewalk, triangle paving, grass, sky env, lettering) | generated in `lib/g4-west-kit.js`, `hagle.js` | n/a | generated in code | n/a |
+| reference photos (not shipped in the game) | reference/hifi/{bcc,bechtel,hagle,honors}/ | see References above | see above | CC-BY-SA 4.0 (Mapillary) / needs-clearance (Browning Day, Purdue) |

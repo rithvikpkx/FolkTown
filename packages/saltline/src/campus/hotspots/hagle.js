@@ -17,7 +17,7 @@ function triTex() { // 3rd/Russell intersection: light concrete with rows of cha
   g.fillStyle = '#d2cdc2'; g.fillRect(0, 0, 512, 512);
   const im = g.getImageData(0, 0, 512, 512), d = im.data; for (let i = 0; i < d.length; i += 4) { const n = (R() - 0.5) * 18; d[i] += n; d[i + 1] += n; d[i + 2] += n; } g.putImageData(im, 0, 0);
   g.fillStyle = '#55534f'; const n = 8, w = 512 / n;
-  for (let r = 0; r < n; r++) for (let i = 0; i < n * 2; i++) { const x = (i * w) / 2, y = r * w, up = (i + r) % 2 === 0, m = 6; g.beginPath(); if (up) { g.moveTo(x + m, y + w - m); g.lineTo(x + w - m, y + w - m); g.lineTo(x + w / 2, y + m); } else { g.moveTo(x + m, y + m); g.lineTo(x + w - m, y + m); g.lineTo(x + w / 2, y + w - m); } if ((i + r * 3) % 3 !== 0) g.fill(); }
+  for (let r = 0; r < n; r++) for (let i = 0; i < n * 2; i++) { const x = (i * w) / 2, y = r * w, up = (i + r) % 2 === 0, m = 6; g.beginPath(); if (up) { g.moveTo(x + m, y + w - m); g.lineTo(x + w - m, y + w - m); g.lineTo(x + w / 2, y + m); } else { g.moveTo(x + m, y + m); g.lineTo(x + w - m, y + m); g.lineTo(x + w / 2, y + w - m); } if (up) g.fill(); }
   g.strokeStyle = 'rgba(60,58,54,.5)'; g.lineWidth = 2; g.strokeRect(0, 0, 512, 512);
   const t = new CanvasTexture(c); t.wrapS = t.wrapT = RepeatWrapping; t.colorSpace = SRGBColorSpace; t.anisotropy = 8; return t;
 }

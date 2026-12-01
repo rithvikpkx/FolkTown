@@ -1,0 +1,91 @@
+{
+  "g2-union-photo": {
+    "h": "union",
+    "cam": "250.9,1.7,345,250.9,12,295",
+    "fov": 50,
+    "size": 900
+  },
+  "g2-union-air": {
+    "h": "union",
+    "cam": "330,110,390,250,0,250",
+    "fov": 50,
+    "size": 900
+  },
+  "g2-union-nw": {
+    "h": "union",
+    "cam": "170,25,160,240,5,250",
+    "fov": 55,
+    "size": 900
+  },
+  "g2-union-far": {
+    "h": "union",
+    "cam": "560,140,620,250,0,250",
+    "fov": 40,
+    "size": 900
+  },
+  "g2-union-tower": {
+    "h": "union",
+    "cam": "250.9,1.7,322,250.9,10,300",
+    "fov": 60,
+    "size": 900,
+    "q": "&season=summer"
+  },
+  "g2-union-club": {
+    "h": "union",
+    "cam": "325,1.7,257.5,300,4,257.5",
+    "fov": 55,
+    "size": 900,
+    "q": "&season=summer"
+  },
+  "g2-union-clubair": {
+    "h": "union",
+    "cam": "345,70,205,285,10,210",
+    "fov": 55,
+    "size": 900
+  },
+  "g2-union-se": {
+    "h": "union",
+    "cam": "300,12,345,250,12,290",
+    "fov": 55,
+    "size": 900,
+    "q": "&season=summer"
+  },
+  "g2-union-court": {
+    "h": "union",
+    "cam": "205,45,330,232,8,250",
+    "fov": 55,
+    "size": 900
+  },
+  "g2-loeb-photo": {
+    "h": "loeb-fountain",
+    "cam": "-150.3,1.6,264.5,-150.3,2.6,252.7",
+    "fov": 60,
+    "size": 900,
+    "q": "&season=summer"
+  },
+  "g2-loeb-close": {
+    "h": "loeb-fountain",
+    "cam": "-142,1.7,262,-150.3,1.2,252.7",
+    "fov": 60,
+    "size": 900,
+    "q": "&season=summer"
+  },
+  "g2-loeb-air": {
+    "h": "loeb-fountain",
+    "cam": "-110,60,300,-150.3,0,252.7",
+    "fov": 50,
+    "size": 900
+  },
+  "g2-loeb-top": {
+    "h": "loeb-fountain",
+    "cam": "-150.3,70,252.8,-150.3,0,252.7",
+    "fov": 45,
+    "size": 900
+  },
+  "g2-loeb-far": {
+    "h": "loeb-fountain",
+    "cam": "100,150,450,-150.3,0,252.7",
+    "fov": 40,
+    "size": 900
+  }
+}

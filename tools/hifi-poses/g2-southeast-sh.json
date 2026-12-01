@@ -1,0 +1,18 @@
+{
+  "g2-stew-west": { "h": "stewart", "cam": "33,1.7,267,60,6,258", "fov": 60, "size": 900 },
+  "g2-stew-wportal": { "h": "stewart", "cam": "38,1.7,262,52,5,249", "fov": 60, "size": 900 },
+  "g2-stew-nw": { "h": "stewart", "cam": "33,1.7,217,50,7,219", "fov": 60, "size": 900 },
+  "g2-stew-wne": { "h": "stewart", "cam": "36,1.7,278,60,6,240", "fov": 70, "size": 900 },
+  "g2-stew-south": { "h": "stewart", "cam": "105,1.7,330,110,8,288", "fov": 60, "size": 900 },
+  "g2-stew-ne": { "h": "stewart", "cam": "205,1.7,195,160,8,240", "fov": 60, "size": 900 },
+  "g2-stew-air": { "h": "stewart", "cam": "10,110,360,115,0,245", "fov": 55, "size": 900 },
+  "g2-stew-airne": { "h": "stewart", "cam": "240,90,140,115,0,250", "fov": 55, "size": 900 },
+  "g2-stew-far": { "h": "stewart", "cam": "-180,140,560,115,5,245", "fov": 40, "size": 900 },
+  "g2-hicks-s": { "h": "hicks", "cam": "119.3,1.3,317.4,119.3,2.3,311", "fov": 100, "size": 900 },
+  "g2-hicks-sw": { "h": "hicks", "cam": "96,1.7,324,118,2,306", "fov": 60, "size": 900 },
+  "g2-hicks-state": { "h": "hicks", "cam": "100,1.7,346,112,1,330", "fov": 70, "size": 900 },
+  "g2-hicks-ne": { "h": "hicks", "cam": "150,1.7,292,120,2,306", "fov": 60, "size": 900 },
+  "g2-hicks-air": { "h": "hicks", "cam": "160,55,370,112,0,315", "fov": 55, "size": 900 },
+  "g2-hicks-top": { "h": "hicks", "cam": "112,120,322,112,0,321", "fov": 60, "size": 900 },
+  "g2-hicks-far": { "h": "hicks", "cam": "-160,120,640,119,2,310", "fov": 35, "size": 900 }
+}

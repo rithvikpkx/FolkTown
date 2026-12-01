@@ -84,7 +84,7 @@ export function buildStreet(G, zone, covers = () => false, opts = {}) {
       out.add(im); tris += (g.attributes.position.count / 3) * list.length;
     }
   }
-  const mk = buildMarkings(zone, near, covers, TR);
+  const mk = buildMarkings(zone, near, covers, TR, opts.noRoads);
   out.add(mk); tris += mk.tris;
   out.counts = { ...counts, markings: mk.counts };
   out.tris = Math.round(tris);
@@ -92,7 +92,7 @@ export function buildStreet(G, zone, covers = () => false, opts = {}) {
 }
 
 // ---------- markings (one vertex-coloured mesh) + pitch surfaces + water ----------
-function buildMarkings(zone, near, covers, TR = null) {
+function buildMarkings(zone, near, covers, TR = null, noRoads = false) {
   const pos = [], col = [], nrm = [], Y = TR ? 0.025 : 0.03, N = new Vector3();
   const hy = TR ? (x, z) => TR.heightAt(x, z) : () => 0;
   const vtx = (x, z, y, cl) => {
@@ -118,7 +118,7 @@ function buildMarkings(zone, near, covers, TR = null) {
   const white = new Color(0.86, 0.86, 0.82), yellow = new Color(0.86, 0.66, 0.16);
   const counts = { centre: 0, edge: 0, crosswalks: 0, fields: 0, water: 0 };
   // road lines
-  for (const p of zone.paths || []) {
+  for (const p of noRoads ? [] : zone.paths || []) {
     if (!(p.hw in HALF)) continue;
     const H = HALF[p.hw], centre = CENTRE.has(p.hw), edge = H >= 4;
     let acc = 0;
@@ -135,7 +135,7 @@ function buildMarkings(zone, near, covers, TR = null) {
     }
   }
   // crosswalks: continental bars across the nearest road at each OSM crossing node
-  for (const s of zone.street || []) {
+  for (const s of noRoads ? [] : zone.street || []) {
     if (s.k !== 'crossing' || covers(s.x, s.z)) continue;
     const r = near(s.x, s.z, (p) => p.hw in HALF && p.hw !== 'service');
     if (!r || r.d > 5) continue;
@@ -176,9 +176,23 @@ function buildMarkings(zone, near, covers, TR = null) {
   for (const a of zone.areas || []) {
     if (a.kind !== 'water' || !a.poly || a.poly.length < 3) continue;
     try {
-      const tri = ShapeUtils.triangulateShape(a.poly.map(([x, z]) => new Vector2(x, z)), []), wp = [];
-      const wy = (TR ? TR.footprintBaseY(a.poly) : 0) + 0.06; // water is level: one surface height per pond
-      for (const t of tri) for (const k of t) wp.push(a.poly[k][0], wy, a.poly[k][1]);
+      const holes = (a.holes || []).filter((h) => h.length > 2), all = [a.poly, ...holes].flat();
+      const tri = ShapeUtils.triangulateShape(a.poly.map(([x, z]) => new Vector2(x, z)), holes.map((h) => h.map(([x, z]) => new Vector2(x, z)))), wp = [];
+      let ar = 0; for (let i = 0, j = a.poly.length - 1; i < a.poly.length; j = i++) ar += (a.poly[j][0] - a.poly[i][0]) * (a.poly[j][1] + a.poly[i][1]);
+      if (TR && Math.abs(ar) / 2 > 40000) {
+        // rivers / big lakes: the 3DEP bare earth is hydro-flattened, so the surface follows the terrain (split to <= 12 m)
+        const put = (p) => wp.push(p[0], TR.heightAt(p[0], p[1]) + 0.12, p[1]);
+        const sub = (p, q, r, d = 0) => {
+          const e = Math.max(Math.hypot(q[0] - p[0], q[1] - p[1]), Math.hypot(r[0] - q[0], r[1] - q[1]), Math.hypot(p[0] - r[0], p[1] - r[1]));
+          if (e < 12 || d > 8) { put(p); put(q); put(r); return; }
+          const m = (s, t) => [(s[0] + t[0]) / 2, (s[1] + t[1]) / 2], pq = m(p, q), qr = m(q, r), rp = m(r, p);
+          sub(p, pq, rp, d + 1); sub(pq, q, qr, d + 1); sub(rp, qr, r, d + 1); sub(pq, qr, rp, d + 1);
+        };
+        for (const t of tri) sub(all[t[0]], all[t[1]], all[t[2]]);
+      } else {
+        const wy = (TR ? TR.footprintBaseY(a.poly) : 0) + 0.06; // ponds are level: one surface height per pond
+        for (const t of tri) for (const k of t) wp.push(all[k][0], wy, all[k][1]);
+      }
       const wg = new BufferGeometry(); wg.setAttribute('position', new Float32BufferAttribute(wp, 3)); wg.computeVertexNormals();
       if (wg.attributes.normal.array[1] < 0) for (let i = 1; i < wg.attributes.normal.array.length; i += 3) wg.attributes.normal.array[i] = Math.abs(wg.attributes.normal.array[i]);
       const wmesh = new Mesh(wg, wm); wmesh.material.side = 2; wmesh.name = 'hifi_water'; wmesh.receiveShadow = true; grp.add(wmesh); counts.water++;

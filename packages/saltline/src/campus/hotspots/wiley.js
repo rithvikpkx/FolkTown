@@ -22,17 +22,27 @@ const CUTS = [-593.85, -581.75, -544.45, -532.45];
 function clipX(r, x0, x1) {
   const clip = (pts, inside, x) => { const out = []; for (let i = 0; i < pts.length; i++) { const a = pts[i], b = pts[(i + 1) % pts.length], ia = inside(a), ib = inside(b); if (ia) out.push(a); if (ia !== ib) { const t = (x - a[0]) / (b[0] - a[0]); out.push([x, a[1] + (b[1] - a[1]) * t]); } } return out; };
   const o = clip(clip(r, (p) => p[0] >= x0, x0), (p) => p[0] <= x1, x1);
-  return o.filter((p, i) => { const q = o[(i + 1) % o.length]; return Math.hypot(p[0] - q[0], p[1] - q[1]) > 0.05; });
+  let r2 = o.filter((p, i) => { const q = o[(i + 1) % o.length]; return Math.hypot(p[0] - q[0], p[1] - q[1]) > 0.05; });
+  /* drop collinear points and zero-width spikes that the clip leaves along the cut line (they made the inset roof overhang the court) */
+  for (let changed = true; changed && r2.length > 3;) {
+    changed = false;
+    for (let i = 0; i < r2.length; i++) {
+      const a = r2[(i + r2.length - 1) % r2.length], p = r2[i], b = r2[(i + 1) % r2.length];
+      const cr = (p[0] - a[0]) * (b[1] - p[1]) - (p[1] - a[1]) * (b[0] - p[0]);
+      if (Math.abs(cr) < 0.02) { r2.splice(i, 1); changed = true; break; }
+    }
+  }
+  return r2;
 }
 
 export async function build(G, zone) {
   const K = kit('wiley', {
     brick: pbr('bricks085', { color: 0xe2b5a6, ns: 0.9 }),
     dbrick: pbr('bricks094', { color: 0xd8b0a0, ns: 0.9 }),
-    cream: pbr('concrete034', { color: 0xe6dcc4, rough: 0.85, ns: 0.5 }),
+    cream: pbr('concrete034', { color: 0xffe6da, rough: 0.85, ns: 0.5 }), // photo: warm pinkish-tan / salmon limestone
     roof: pbr('roofingtiles003', { color: 0x8a8580, ns: 0.8 }),
     farW: std({ map: farTex({ wall: '#86483a', win: '#3a4652', frame: '#d8d4c8', bay: 3.2, storey: 3.0, ww: 1.2, wh: 1.6, sill: 0.9 }), roughness: 0.9 }),
-    farC: std({ map: farTex({ wall: '#cfc5ad', win: '#3d4752', frame: '#cfc5ad', bay: 4, storey: 5.8, ww: 0.9, wh: 4.4, sill: 0.8, speckle: false }), roughness: 0.9 }),
+    farC: std({ map: farTex({ wall: '#d8ae94', win: '#3d4752', frame: '#d8ae94', bay: 4, storey: 5.8, ww: 0.9, wh: 4.4, sill: 0.8, speckle: false }), roughness: 0.9 }),
     farD: std({ map: farTex({ wall: '#8a4c3c', win: '#3a4652', frame: '#d8d4c8', bay: 4, storey: 5.5, ww: 2.4, wh: 3.2, sill: 0.8 }), roughness: 0.9 }),
   });
   const { B, F } = K;
@@ -71,15 +81,17 @@ export async function build(G, zone) {
   const lobby = (f, h) => {
     const s0 = 1.0, s1 = f.L - 1.0, y0 = 0.9, y1 = h - 1.6;
     K.wall(B.cream, f, 0, 0, f.L, h, [[s0, y0, s1, y1]], 0.35, 0.35);
-    K.curtain(f, s0, y0, s1, y1, { dep: 0.35, xs: [s0, s0 + (s1 - s0) / 3, s0 + (2 * (s1 - s0)) / 3, s1], rows: [y0 + 2.4, y0 + 2.9, y0 + 5.0], spandrel: [1], sbuf: B.cream, mw: 0.12, md: 0.12, mbuf: B.frame, reveal: B.cream, blinds: 0.05, tint: [0.16, 0.2, 0.24] });
-    for (const sd of [-1, 1]) { const c = (s0 + s1) / 2 + sd * 1.2; K.blk(B.frame, f, c - 1.0, y0, c + 1.0, y0 + 2.3, -0.35, -0.25); }
+    K.curtain(f, s0, y0, s1, y1, { dep: 0.35, xs: [s0, s0 + (s1 - s0) / 3, s0 + (2 * (s1 - s0)) / 3, s1], rows: [y0 + 2.4, y0 + 2.9, y0 + 5.0], spandrel: [1], sbuf: B.cream, mw: 0.1, md: 0.12, mbuf: B.white, reveal: B.cream, blinds: 0.05, tint: [0.5, 0.57, 0.62] }); // photo: light glass, white/aluminium frames
+    for (const sd of [-1, 1]) { const c = (s0 + s1) / 2 + sd * 1.2; K.blk(B.white, f, c - 1.0, y0, c + 1.0, y0 + 2.3, -0.35, -0.25); }
     K.blk(B.cream, f, s0 - 0.3, y1, s1 + 0.3, y1 + 0.5, 0, 0.25); // head band
     // steps: 6 risers to a 0.9 m landing, the full width of the notch, cheek walls
-    const P = f.P; for (let i = 0; i < 6; i++) { const y = 0.9 - i * 0.15, d = 1.6 + i * 0.35; K.blk(B.precast, f, 0.2, 0, f.L - 0.2, y, 0, d); }
-    for (const s of [0.2, f.L - 0.2]) K.blk(B.cream, f, s - 0.2, 0, s + 0.2, 1.4, 0, 3.6);
+    const P = f.P; for (let i = 0; i < 6; i++) { const y = 0.9 - i * 0.15, d = 1.6 + i * 0.5; /* photo: wide shallow treads */ K.blk(B.precast, f, 0.2, 0, f.L - 0.2, y, 0, d); }
+    for (const s of [0.2, f.L - 0.2]) K.blk(B.cream, f, s - 0.2, 0, s + 0.2, 1.4, 0, 4.2);
     K.quad(F.farC, f, 0, 0, f.L, h, 0, 1 / 4, 1 / 5.8);
   };
-  const bands = XB.map((b) => ({ ...b, poly: clipX(HALL, b.x0, b.x1) }));
+  /* connectors cW/cE are plain rectangles: the clip left a 0.1 m sliver of the jagged wing face along the cut, which the roof inset blew up into a roof over the court */
+  const rect = (p, x0, x1) => { const zs = p.flatMap((a, i) => { const b = p[(i + 1) % p.length]; return Math.abs(b[0] - a[0]) > 5 ? [a[1], b[1]] : []; }), z0 = Math.min(...zs), z1 = Math.max(...zs); return [[x0, z0], [x1, z0], [x1, z1], [x0, z1]]; };
+  const bands = XB.map((b) => { const p = clipX(HALL, b.x0, b.x1); return { ...b, poly: b.k === 'cW' || b.k === 'cE' ? rect(p, b.x0, b.x1) : p }; });
   const hAt = (x) => bands.find((b) => x >= b.x0 && x <= b.x1)?.h ?? 0;
   for (const b of bands) {
     for (const f of K.ringFaces(b.poly, 0.05)) {
@@ -133,6 +145,6 @@ export async function build(G, zone) {
   for (const [x, z] of [[-594.8, -267], [-580.6, -267]]) K.lamp(x, z);
   const spruce = new Set(['-586,-192', '-583,-185', '-574,-201', '-574,-211', '-546,-176', '-541,-193', '-543,-212', '-542,-207']);
   const trees = data.trees.filter(([x, z]) => Math.hypot(x - C[0], z - C[1]) < 120 && !K.inPoly(x, z, HALL) && !K.inPoly(x, z, DINE) && !(x > -594 && x < -581 && z < -257 && z > -292)).map(([x, z]) => (spruce.has(`${Math.round(x)},${Math.round(z)}`) ? [x, z, 'spruce'] : [x, z]));
-  trees.push([-578.5, -270, 'spruce', 1.15], [-591, -276, 'spruce', 1.2]); // m: photo: big spruces either side of the NW entrance walk
+  trees.push([-578.5, -270, 'spruce', 1.15], [-591, -276, 'spruce', 1.2], [-600, -268, 'spruce', 1.1], [-573, -279, 'spruce', 1.05], [-548, -270, 'spruce', 1.1], [-528, -272, 'spruce', 1.0]); // m: photo: big spruces either side of the NW entrance walk
   return K.finish({ solids: [HALL, DINE], centre: C, trees, stats: {} });
 }

@@ -1,16 +1,14 @@
-// CL50 / Class of 1950 Lecture Hall (OSM ring below), generated in code at its true position (centre ~(-84, 104)).
-// build(G, zone) -> { id: 'cl50', group, solids, stats }.
-// Facts used (docs/hifi/g3-southwest.md; photos reference/hifi/cl50; Apple flyover views (reference only); Google 3D-tiles heights):
-//  - Flat-roofed block ~10.3 m high (parapet ~10.75) whose south front, facing the Recitation Building across a plaza, is a shallow
-//    arc (radius ~47 m, OSM chord x -105..-62, bulging to z 123.5).
-//  - Along the arc a giant colonnade of 10 round orange-red brick piers on tall limestone drums, with square limestone capitals
-//    carrying a limestone architrave band and a deep brick frieze studded with limestone roundels under a limestone coping.
-//  - Behind the piers: the upper floor is a continuous wall of dark tinted glass in bronze frames over a dark spandrel and a light
-//    slab-edge band; the ground floor is recessed a further ~3 m, in dark brick, with glass entrance doors, under a light soffit.
-//  - Sides and back: plain brick with the limestone band and coping; a 10.3 m rear block and two 5.4 m wings at the north corners.
-// LOD: near (< FAR m) full detail; far = textured prisms (< 1k tris).
+// Class of 1950 Lecture Hall (CL50, OSM way/309492283), centre (-84, 104).
+// v2 upgrades:
+//  - Walkable South 10-pier curved colonnade arcade (individual pier solids + open 3.3 m walkway + carved navOpen);
+//  - Mirror-blue sky-reflecting 2nd-floor curtain glazing via parallaxGlassMaterial() over smooth dark-bronze spandrel;
+//  - Bright off-white plastered arcade soffit with recessed round downlight ring;
+//  - 1.20 m smooth buff-limestone ground-floor wainscot matching pier drums + twin recessed warm-lit glass vestibules +
+//    gold signage bars + dark steel undercroft benches;
+//  - 3D projecting beveled circular Indiana limestone parapet medallions + real recessed East/West brick wing entrances;
+//  - Hardscape curved concrete & red-brick border plaza (clear polygon eliminates grass bleed).
 import { Group } from 'three';
-import { Kit, pbr, flat, glassMat, lodRoot } from './lib/g3-southwest-kit.js';
+import { Kit, pbr, flat, parallaxGlass, lodRoot, cv, ctex, hasDOM } from './lib/g3-southwest-kit.js';
 
 const ID = 'cl50', C = [-84, 104], FAR = 250;
 const O = [-83.6, 76.6], R = 46.9, XW = -105.3, XE = -62.2, ZB = 95.5;
@@ -21,107 +19,227 @@ const ap = (th, r = R) => [O[0] + r * Math.sin(th), O[1] + r * Math.cos(th)];
 const thL = (r) => Math.asin((XW - O[0]) / r), thR = (r) => Math.asin((XE - O[0]) / r);
 const arcPts = (r, n = NSEG) => Array.from({ length: n + 1 }, (_, i) => ap(thL(r) + ((thR(r) - thL(r)) * i) / n, r));
 const MAIN = [...arcPts(R), [XE, ZB], [XW, ZB]];
-const REAR = [[-97, 86.0], [-76, 86.0], [-76, ZB], [-97, ZB]], WING_W = [[-105.1, 86.3], [-97, 86.3], [-97, ZB], [-105.1, ZB]], WING_E = [[-76, 85.7], [-63.3, 85.7], [-63.3, ZB], [-76, ZB]];
+const REAR = [[-97, 86.0], [-76, 86.0], [-76, ZB], [-97, ZB]];
+const WING_W = [[-105.1, 86.3], [-97, 86.3], [-97, ZB], [-105.1, ZB]];
+const WING_E = [[-76, 85.7], [-63.3, 85.7], [-63.3, ZB], [-76, ZB]];
 const Y_WING = 5.4;
-const DOORS = [[-0.31, -0.19], [0.13, 0.25]]; // ground-floor entrance groups (theta ranges)
+const DOORS = [[-0.31, -0.19], [0.13, 0.25]]; // twin symmetrical recessed entrance vestibules
+
+function brickBorderTex() {
+  if (!hasDOM) return null;
+  const c = cv(128, 128), g = c.getContext('2d');
+  g.fillStyle = '#5c3c33'; g.fillRect(0, 0, 128, 128);
+  const cols = ['#9f5e4b', '#ab6854', '#8e5140', '#a46350'];
+  for (let r = 0; r < 8; r++) {
+    const off = (r % 2) * 16;
+    for (let k = -1; k < 5; k++) {
+      g.fillStyle = cols[(r * 5 + k + 7) % cols.length];
+      g.fillRect(k * 32 + off + 1, r * 16 + 1, 30, 14);
+    }
+  }
+  return ctex(c);
+}
 
 function mats() {
+  const brick = pbr('hifi/math/brick-dark', { color: 0xb2624c, ns: 0.9 });
+  const Std = brick.constructor;
   return {
-    brick: pbr('hifi/math/brick-dark', { color: 0xb0604c, ns: 0.9 }),
-    brickD: pbr('hifi/math/brick-dark', { color: 0x6e4a40, ns: 0.9 }),
-    stone: pbr('hifi/math/concrete', { color: 0xefe6d3, ns: 0.3 }),
-    glass: glassMat({ color: 0x141c24, roughness: 0.03, metalness: 0.92 }),
-    bronze: flat(0x3d3128, { roughness: 0.45, metalness: 0.45 }),
-    soffit: flat(0x6b6158, { roughness: 0.9 }), roof: flat(0xb3b4b0, { roughness: 0.95 }),
-    door: glassMat({ color: 0x1f262c, roughness: 0.1, metalness: 0.5 }), pave: flat(0xc9c2b6, { roughness: 0.95 }),
-    farBrick: flat(0x8e4c3a, { roughness: 0.9 }), farStone: flat(0xdcd4c3), farGlass: flat(0x26323b, { roughness: 0.3 }), farDark: flat(0x4a3631), farDeck: flat(0xa9aaa6, { roughness: 0.95 }),
+    brick,
+    brickD: pbr('hifi/math/brick-dark', { color: 0x8f4e3d, ns: 0.9 }), // warm red-brown brick under arcade (photo 02)
+    stone: pbr('hifi/math/concrete', { color: 0xefe6d3, ns: 0.28 }),
+    stoneCarved: pbr('hifi/math/concrete', { color: 0xf4ecdc, ns: 0.35 }),
+    // Mirror-blue sky-reflecting 2nd-floor architectural curtain glass (photo 02!)
+    glass: parallaxGlass({
+      color: 0x3b8ec4, roughness: 0.025, metalness: 0.26, envMapIntensity: 2.0,
+      room: [3.2, 3.6, 6.0], lit: 0.48,
+      warm: [0.95, 0.85, 0.72], cool: [0.52, 0.84, 1.0],
+      wall: [0.68, 0.74, 0.80], floor: [0.22, 0.24, 0.28],
+      strength: 0.90, blinds: 0.20, fresnel: 2.05, seed: 41, name: 'cl50_curtain_glass',
+    }),
+    // Warmly lit recessed ground-floor entrance lobby vestibules (photo 02!)
+    door: parallaxGlass({
+      color: 0x2f3b44, roughness: 0.05, metalness: 0.18,
+      room: [3.2, 3.4, 7.0], lit: 0.90,
+      warm: [1.0, 0.88, 0.68], cool: [0.85, 0.92, 1.0],
+      wall: [0.76, 0.72, 0.64], floor: [0.40, 0.38, 0.34],
+      strength: 1.40, blinds: 0.0, fresnel: 1.3, seed: 42, name: 'cl50_door_glass',
+    }),
+    bronze: flat(0x3a2e25, { roughness: 0.38, metalness: 0.58 }), // dark anodized bronze spandrel & frames
+    gold: flat(0xd4b258, { roughness: 0.35, metalness: 0.72 }),   // gold glass door lettering accent
+    bench: flat(0x232528, { roughness: 0.45, metalness: 0.65 }), // dark steel undercroft benches
+    soffit: flat(0xedeae2, { roughness: 0.80 }),                 // BRIGHT off-white plastered arcade soffit!
+    downlight: flat(0xffffff, { extra: { emissive: 0xfff3d8, emissiveIntensity: 2.2 } }),
+    roof: flat(0xb3b4b0, { roughness: 0.95 }),
+    pave: flat(0xd2cbc0, { roughness: 0.92 }),
+    brickBorder: hasDOM ? new Std({ map: brickBorderTex(), roughness: 0.88, side: 2 }) : flat(0x9b5a48, { roughness: 0.92 }),
+    farBrick: flat(0x8e4c3a, { roughness: 0.9 }), farStone: flat(0xdcd4c3),
+    farGlass: flat(0x2e6488, { roughness: 0.2 }), farDark: flat(0x4a3631), farDeck: flat(0xa9aaa6, { roughness: 0.95 }),
   };
 }
 
-// quad on a vertical segment a->b (xz) from y0 to y1, uv in metres
 function vq(K, mat, a, b, y0, y1, acc = 0, su = 1, sv = 1) {
   const L = Math.hypot(b[0] - a[0], b[1] - a[1]);
   K.b(mat).q([a[0], y0, a[1]], [b[0], y0, b[1]], [b[0], y1, b[1]], [a[0], y1, a[1]], 1, 1, [[acc * su, y0 * sv], [(acc + L) * su, y0 * sv], [(acc + L) * su, y1 * sv], [acc * su, y1 * sv]]);
   return L;
 }
-// horizontal strip between two polylines at height y
 function hstrip(K, mat, A, B, y, s = 1) {
   const M = K.b(mat);
-  for (let i = 0; i + 1 < A.length; i++) M.q([A[i][0], y, A[i][1]], [A[i + 1][0], y, A[i + 1][1]], [B[i + 1][0], y, B[i + 1][1]], [B[i][0], y, B[i][1]], 1, 1, [[A[i][0] * s, A[i][1] * s], [A[i + 1][0] * s, A[i + 1][1] * s], [B[i + 1][0] * s, B[i + 1][1] * s], [B[i][0] * s, B[i][1] * s]]);
+  for (let i = 0; i + 1 < A.length; i++) {
+    M.q([A[i][0], y, A[i][1]], [A[i + 1][0], y, A[i + 1][1]], [B[i + 1][0], y, B[i + 1][1]], [B[i][0], y, B[i][1]], 1, 1, [[A[i][0] * s, A[i][1] * s], [A[i + 1][0] * s, A[i + 1][1] * s], [B[i + 1][0] * s, B[i + 1][1] * s], [B[i][0] * s, B[i][1] * s]]);
+  }
 }
-// run a set of vertical faces along an arc polyline
-function arcFace(K, mat, pts, y0, y1, su = 1, sv = 1) { let acc = 0; for (let i = 0; i + 1 < pts.length; i++) acc += vq(K, mat, pts[i], pts[i + 1], y0, y1, acc, su, sv); }
+function arcFace(K, mat, pts, y0, y1, su = 1, sv = 1) {
+  let acc = 0;
+  for (let i = 0; i + 1 < pts.length; i++) acc += vq(K, mat, pts[i], pts[i + 1], y0, y1, acc, su, sv);
+}
 
 function nearKit(M) {
   const K = new Kit(M);
-  // ---------------- colonnade front ----------------
+  // ---------------- South Curved 10-Pier Colonnade Front ----------------
   const outer = arcPts(R), gl = arcPts(R - D_GLASS), gf = arcPts(R - D_GF);
-  // entablature: brick frieze on the arc face, limestone architrave + coping, soffit back to the glass line
+  // Curved brick frieze + limestone architrave + soffit return to curtain glass
   arcFace(K, 'brick', outer, Y_ARC1, Y_COP0, SB, SVB);
   arcFace(K, 'brick', gl, Y_ARC0, Y_ROOF);
-  hstrip(K, 'stone', outer, gl, Y_ARC0, 0.5);
-  // upper floor: slab-edge band, dark spandrel, glass wall with bronze mullions (glass line), soffit under the colonnade ceiling
-  arcFace(K, 'bronze', gl, Y_SOFF, 5.15); arcFace(K, 'glass', gl, 5.15, Y_ARC0);
+  hstrip(K, 'soffit', outer, gl, Y_ARC0, 0.5);
+
+  // Upper 2nd-floor curtain wall: smooth dark anodized bronze spandrel (y 4.0..4.82) + mirror-blue parallax glass (4.82..8.0)!
+  arcFace(K, 'bronze', gl, Y_SOFF, 4.82);
+  arcFace(K, 'glass', gl, 4.82, Y_ARC0);
+  // Bright off-white smooth plastered arcade soffit + glowing recessed round downlights!
   hstrip(K, 'soffit', gl, gf, Y_SOFF, 0.5);
   {
-    const a0 = thL(R - D_GLASS), a1 = thR(R - D_GLASS), n = Math.round(((a1 - a0) * (R - D_GLASS)) / 1.3);
-    for (let i = 0; i <= n; i++) { const th = a0 + ((a1 - a0) * i) / n, p = ap(th, R - D_GLASS + 0.02), t = [Math.cos(th), -Math.sin(th)]; K.obox('bronze', [p[0] - t[0] * 0.05, p[1] - t[1] * 0.05], [p[0] + t[0] * 0.05, p[1] + t[1] * 0.05], 0.14, 4.45, Y_ARC0, { off: 0 }); }
-    for (const y of [5.15, 7.2]) { const P = arcPts(R - D_GLASS + 0.05); for (let i = 0; i + 1 < P.length; i++) K.obox('bronze', P[i], P[i + 1], 0.08, y - 0.04, y + 0.04); }
-  }
-  // ground floor: recessed dark brick with glass entrance doors
-  {
-    const r = R - D_GF, a0 = thL(r), a1 = thR(r), n = 28;
-    for (let i = 0; i < n; i++) {
-      const ta = a0 + ((a1 - a0) * i) / n, tb = a0 + ((a1 - a0) * (i + 1)) / n, tm = (ta + tb) / 2, a = ap(ta, r), b = ap(tb, r);
-      const isDoor = DOORS.some(([d0, d1]) => tm > d0 && tm < d1), L = Math.hypot(b[0] - a[0], b[1] - a[1]);
-      const ops = isDoor ? [{ u0: 0.08, u1: L - 0.08, v0: 0.05, v1: 2.75, depth: 0.15, glass: 'door', frame: 'bronze', fw: 0.07, mull: [0.5], tran: [0.8], recessMat: 'bronze' }] : [];
-      K.wall(a, b, { y0: 0, y1: Y_SOFF, ops, mat: 'brickD', su: SB, sv: SVB, normal: [Math.sin(tm), Math.cos(tm)] });
+    const a0 = thL(R - D_GLASS), a1 = thR(R - D_GLASS);
+    const n = Math.round(((a1 - a0) * (R - D_GLASS)) / 1.35);
+    for (let i = 0; i <= n; i++) {
+      const th = a0 + ((a1 - a0) * i) / n, p = ap(th, R - D_GLASS + 0.025), t = [Math.cos(th), -Math.sin(th)];
+      K.obox('bronze', [p[0] - t[0] * 0.04, p[1] - t[1] * 0.04], [p[0] + t[0] * 0.04, p[1] + t[1] * 0.04], 0.12, Y_SOFF, Y_ARC0, { off: 0 });
     }
-    arcFace(K, 'stone', arcPts(r + 0.06), 0, 0.35, 0.5, 0.5);
+    // Crisp dark-bronze horizontal spandrel cap & upper transom bar
+    for (const y of [4.82, 7.25]) {
+      const P = arcPts(R - D_GLASS + 0.04);
+      for (let i = 0; i + 1 < P.length; i++) K.obox('bronze', P[i], P[i + 1], 0.07, y - 0.035, y + 0.035);
+    }
+    // Curved arc of recessed round downlights in the bright white arcade soffit (photo 02!)
+    const nL = 18;
+    for (let i = 0; i <= nL; i++) {
+      const th = a0 + 0.03 + ((a1 - a0 - 0.06) * i) / nL;
+      const [lx, lz] = ap(th, R - 3.05);
+      K.cyl('downlight', lx, lz, 0.14, Y_SOFF - 0.03, Y_SOFF, 10);
+    }
   }
-  // piers: limestone drum, round brick shaft, square limestone capital
+
+  // Ground-floor recessed curved wall (r = R - D_GF): 1.20 m SMOOTH LIMESTONE WAINSCOT + warm brick + twin glazed vestibules!
+  {
+    const r = R - D_GF, a0 = thL(r), a1 = thR(r), n = 30;
+    for (let i = 0; i < n; i++) {
+      const ta = a0 + ((a1 - a0) * i) / n, tb = a0 + ((a1 - a0) * (i + 1)) / n, tm = (ta + tb) / 2;
+      const a = ap(ta, r), b = ap(tb, r), L = Math.hypot(b[0] - a[0], b[1] - a[1]);
+      const isDoor = DOORS.some(([d0, d1]) => tm > d0 && tm < d1);
+      if (isDoor) {
+        // Recessed multi-leaf dark-bronze glazed vestibule doors + transom + push bars + gold lettering accent
+        const ops = [{
+          u0: 0.05, u1: L - 0.05, v0: 0.03, v1: 3.45, depth: 0.32,
+          glass: 'door', frame: 'bronze', fw: 0.065, mull: [0.5], tran: [0.74],
+          overlay: [{ mat: 'bronze', v0: 1.05, v1: 1.13, d: 0.03 }, { mat: 'gold', v0: 1.65, v1: 1.72, d: 0.02 }],
+          recessMat: 'bronze',
+        }];
+        K.wall(a, b, { y0: 0, y1: Y_SOFF, ops, mat: 'brickD', su: SB, sv: SVB, normal: [Math.sin(tm), Math.cos(tm)] });
+      } else {
+        // 1.20 m smooth buff-limestone wainscot base + warm red-brown brick above (photo 02!)
+        K.wall(a, b, { y0: 0, y1: 1.20, ops: [], mat: 'stone', su: 0.5, sv: 0.5, normal: [Math.sin(tm), Math.cos(tm)] });
+        K.wall(a, b, { y0: 1.20, y1: Y_SOFF, ops: [], mat: 'brickD', su: SB, sv: SVB, normal: [Math.sin(tm), Math.cos(tm)] });
+        // subtle wainscot bevel cap
+        K.obox('stoneCarved', a, b, 0.09, 1.16, 1.24, { off: 0.025 });
+      }
+    }
+    // Dark steel park benches tucked neatly along the curved brick wall between the entrance doors (photo 02!)
+    for (const th of [-0.07, 0.03]) {
+      const [bx, bz] = ap(th, r + 0.52), t = [Math.cos(th), -Math.sin(th)];
+      K.obox('bench', [bx - t[0] * 0.95, bz - t[1] * 0.95], [bx + t[0] * 0.95, bz + t[1] * 0.95], 0.50, 0.42, 0.48);
+      for (const s of [-0.75, 0.75]) K.box('bench', bx + t[0] * s - 0.05, 0.03, bz + t[1] * s - 0.05, bx + t[0] * s + 0.05, 0.42, bz + t[1] * s + 0.05);
+    }
+  }
+
+  // 10 Smooth Cylindrical Brick Piers on 1.20 m Buff-Limestone Drums + Square Capitals + 3D Parapet Medallions
   {
     const a0 = thL(R) + D_PIER / R + 0.004, a1 = thR(R) - D_PIER / R - 0.004;
     for (let k = 0; k < N_PIER; k++) {
       const th = a0 + ((a1 - a0) * k) / (N_PIER - 1), [x, z] = ap(th, R - D_PIER), t = [Math.cos(th), -Math.sin(th)];
-      K.cyl('stone', x, z, 0.6, 0, 1.15, 18);
-      K.cyl('stone', x, z, 0.56, 1.15, 1.25, 18, { r1: 0.5 });
-      K.cyl('brick', x, z, 0.5, 1.25, 7.25, 18, { caps: false });
-      const hw = 0.66; K.obox('stone', [x - t[0] * hw, z - t[1] * hw], [x + t[0] * hw, z + t[1] * hw], 1.32, 7.25, Y_ARC0);
-      K.obox('stone', [x - t[0] * 0.58, z - t[1] * 0.58], [x + t[0] * 0.58, z + t[1] * 0.58], 1.16, 7.12, 7.25);
+      K.cyl('stone', x, z, 0.60, 0, 1.16, 24);
+      K.cyl('stoneCarved', x, z, 0.59, 1.16, 1.26, 24, { r1: 0.51 });
+      K.cyl('brick', x, z, 0.51, 1.26, 7.22, 24, { caps: false });
+      const hw = 0.68;
+      K.obox('stone', [x - t[0] * hw, z - t[1] * hw], [x + t[0] * hw, z + t[1] * hw], 1.36, 7.30, Y_ARC0);
+      K.obox('stoneCarved', [x - t[0] * 0.60, z - t[1] * 0.60], [x + t[0] * 0.60, z + t[1] * 0.60], 1.20, 7.16, 7.30);
     }
-    // limestone roundels on the frieze (over each pier and mid-bay)
-    const S = K.b('stone'), rr = 0.24, yc = 9.45;
+    // 19 3D sculpted beveled circular Indiana limestone medallions/roundels on the curved attic frieze (photo 06!)
+    const S = K.b('stoneCarved'), S2 = K.b('stone'), rOut = 0.28, rIn = 0.21, yc = 9.46, depth = 0.10, seg = 14;
     for (let k = 0; k < 2 * N_PIER - 1; k++) {
-      const th = a0 + ((a1 - a0) * k) / (2 * N_PIER - 2), c = ap(th, R + 0.035), t = [Math.cos(th), -Math.sin(th)];
-      const P = (a) => [c[0] + t[0] * rr * Math.cos(a), yc + rr * Math.sin(a), c[1] + t[1] * rr * Math.cos(a)];
-      for (let i = 0; i < 10; i++) S.tri([c[0], yc, c[1]], P((i * Math.PI) / 5), P(((i + 1) * Math.PI) / 5), [0, 0], [0.1, 0], [0, 0.1]);
+      const th = a0 + ((a1 - a0) * k) / (2 * N_PIER - 2);
+      const nHat = [Math.sin(th), Math.cos(th)], tHat = [Math.cos(th), -Math.sin(th)];
+      const base = ap(th, R + 0.01), front = ap(th, R + depth);
+      const P = (c, rad, a) => [c[0] + tHat[0] * rad * Math.cos(a), yc + rad * Math.sin(a), c[1] + tHat[1] * rad * Math.cos(a)];
+      for (let i = 0; i < seg; i++) {
+        const aa = (i * Math.PI * 2) / seg, ab = ((i + 1) * Math.PI * 2) / seg;
+        const b0 = P(base, rOut, aa), b1 = P(base, rOut, ab), f0 = P(front, rIn, aa), f1 = P(front, rIn, ab);
+        S.tri([front[0] + nHat[0] * 0.01, yc, front[1] + nHat[1] * 0.01], f0, f1, [0.5, 0.5], [1, 0.5], [0.5, 1]);
+        S2.q(b0, b1, f1, f0); // chamfered 3D bevel rim
+      }
     }
   }
-  // ---------------- block walls (sides and back), bands, roof ----------------
+
+  // ---------------- Side & Rear Brick Walls, Bands, Roof, & Recessed East/West Side Entrances ----------------
   const zL = ap(thL(R))[1], zR = ap(thR(R))[1];
   for (const [a, b] of [[[XW, ZB], [XW, zL]], [[XE, zR], [XE, ZB]], [[XE, ZB], [XW, ZB]]]) vq(K, 'brick', a, b, 0, Y_COP0, 0, SB, SVB);
-  // side walls under the colonnade ends (pier line to the GF line) stay brick
-  K.band('stone', MAIN, Y_ARC0, Y_ARC1, 0.06, { s: 0.5 });
-  K.band('stone', MAIN, Y_COP0, Y_COP1, 0.1, { s: 0.5 });
+  K.band('stone', MAIN, Y_ARC0, Y_ARC1, 0.07, { s: 0.5 });
+  K.band('stone', MAIN, Y_COP0, Y_COP1, 0.11, { s: 0.5 });
   K.band('brick', MAIN, Y_ROOF, Y_COP1, -0.3, { top: true, bottom: false });
   K.cap('roof', MAIN, Y_ROOF, 0.5);
-  for (const [a, b] of [[[XW, ZB], [XW, zL]], [[XE, zR], [XE, ZB]]]) { const dx = 0.06 * Math.sign(a[0] - O[0]); K.box('stone', Math.min(a[0], a[0] + dx), 0, Math.min(a[1], b[1]), Math.max(a[0], a[0] + dx), 0.6, Math.max(a[1], b[1])); }
-  // rear block + low wings
-  K.ringWalls('brick', REAR, 0, Y_COP0, SB); K.band('stone', REAR, Y_ARC0, Y_ARC1, 0.06, { s: 0.5 }); K.band('stone', REAR, Y_COP0, Y_COP1, 0.1, { s: 0.5 }); K.cap('roof', REAR, Y_ROOF, 0.5);
-  for (const W of [WING_W, WING_E]) { K.ringWalls('brick', W, 0, Y_WING, SB); K.band('stone', W, Y_WING - 0.1, Y_WING + 0.25, 0.1, { s: 0.5 }); K.band('stone', W, 3.4, 3.7, 0.05, { s: 0.5 }); K.cap('roof', W, Y_WING - 0.2, 0.5); K.band('stone', W, 0, 0.5, 0.05, { s: 0.5, top: true, bottom: false }); }
-  // wing entrances (west face of the west wing, east face of the east wing): recessed glass doors between brick piers
-  for (const [x, s] of [[-105.1, -1], [-63.3, 1]]) {
-    K.box('door', Math.min(x, x - s * 0.02) - 0.01, 0.05, 88.6, Math.max(x, x - s * 0.02) + 0.01, 2.7, 92.6);
-    K.box('stone', Math.min(x, x + s * 0.15), 2.7, 88.3, Math.max(x, x + s * 0.15), 3.05, 92.9);
-    for (const z of [88.4, 92.8]) { K.box('brick', Math.min(x, x + s * 0.3) , 0.5, z - 0.3, Math.max(x, x + s * 0.3), 2.7, z + 0.3, { s: SB }); K.box('stone', Math.min(x, x + s * 0.35), 0, z - 0.35, Math.max(x, x + s * 0.35), 0.5, z + 0.35); }
+  // 1.20 m limestone base continuing cleanly along East & West flank walls (photo 05!)
+  for (const [a, b] of [[[XW, ZB], [XW, zL]], [[XE, zR], [XE, ZB]]]) {
+    const dx = 0.07 * Math.sign(a[0] - O[0]);
+    K.box('stone', Math.min(a[0], a[0] + dx), 0, Math.min(a[1], b[1]), Math.max(a[0], a[0] + dx), 1.20, Math.max(a[1], b[1]), { s: 0.5 });
   }
-  // rooftop units
-  for (const [x, z] of [[-90, 104], [-78, 108], [-96, 112]]) K.box('soffit', x - 1.2, Y_ROOF, z - 0.8, x + 1.2, Y_ROOF + 1.1, z + 0.8, { skip: ['bottom'] });
-  // paving under the colonnade
-  hstrip(K, 'pave', arcPts(R + 0.8), gf, 0.03, 0.5);
-  // light paved plaza across the curved front (out to ~11 m, short of the Recitation Building)
-  hstrip(K, 'pave', arcPts(R + 11), arcPts(R + 0.8), 0.03, 0.5);
+  // Rear lecture-hall block
+  K.ringWalls('brick', REAR, 0, Y_COP0, SB);
+  K.band('stone', REAR, Y_ARC0, Y_ARC1, 0.06, { s: 0.5 });
+  K.band('stone', REAR, Y_COP0, Y_COP1, 0.10, { s: 0.5 });
+  K.cap('roof', REAR, Y_ROOF, 0.5);
+  // East & West low brick side wings WITH real recessed dark-bronze double-door side entrances (photo 05!)
+  for (const [W, xSide, nx] of [[WING_W, -105.1, -1], [WING_E, -63.3, 1]]) {
+    for (let i = 0; i < W.length; i++) {
+      const a = W[i], b = W[(i + 1) % W.length];
+      const isEntranceFace = Math.abs(a[0] - xSide) < 0.05 && Math.abs(b[0] - xSide) < 0.05;
+      if (isEntranceFace) {
+        const L = Math.hypot(b[0] - a[0], b[1] - a[1]);
+        const ops = [{
+          u0: L / 2 - 1.85, u1: L / 2 + 1.85, v0: 0.04, v1: 2.95, depth: 0.45,
+          glass: 'door', frame: 'bronze', fw: 0.07, mull: [0.25, 0.5, 0.75], tran: [0.76],
+          overlay: [{ mat: 'bronze', v0: 1.05, v1: 1.13, d: 0.03 }],
+          recessMat: 'brick',
+        }];
+        K.wall(a, b, { y0: 0, y1: Y_WING, ops, mat: 'brick', su: SB, sv: SVB, normal: [nx, 0] });
+        // Limestone header lintel, flanking brick pilasters, & exterior downlight sconce
+        K.box('stone', Math.min(xSide, xSide + nx * 0.16), 2.95, 88.2, Math.max(xSide, xSide + nx * 0.16), 3.35, 93.0, { s: 0.5 });
+        for (const z of [88.3, 92.9]) {
+          K.box('brick', Math.min(xSide, xSide + nx * 0.28), 1.20, z - 0.30, Math.max(xSide, xSide + nx * 0.28), 2.95, z + 0.30, { s: SB });
+          K.box('stone', Math.min(xSide, xSide + nx * 0.34), 0, z - 0.34, Math.max(xSide, xSide + nx * 0.34), 1.20, z + 0.34, { s: 0.5 });
+        }
+        K.box('downlight', Math.min(xSide, xSide + nx * 0.08), 3.05, 90.4, Math.max(xSide, xSide + nx * 0.08), 3.22, 90.8);
+      } else {
+        vq(K, 'brick', a, b, 0, Y_WING, 0, SB, SVB);
+      }
+    }
+    K.band('stone', W, Y_WING - 0.12, Y_WING + 0.26, 0.10, { s: 0.5 });
+    K.band('stone', W, 3.45, 3.78, 0.05, { s: 0.5 });
+    K.cap('roof', W, Y_WING - 0.2, 0.5);
+  }
+  // Rooftop mechanical units
+  for (const [x, z] of [[-90, 104], [-78, 108], [-96, 112]]) K.box('roof', x - 1.2, Y_ROOF, z - 0.8, x + 1.2, Y_ROOF + 1.1, z + 0.8, { skip: ['bottom'] });
+  // Hardscape curved concrete plaza & red-brick walkway border bands (photo 02!)
+  hstrip(K, 'pave', arcPts(R + 0.9), gf, 0.03, 0.4);
+  hstrip(K, 'pave', arcPts(R + 9.2), arcPts(R + 0.9), 0.03, 0.35);
+  hstrip(K, 'brickBorder', arcPts(R + 11.4), arcPts(R + 9.2), 0.035, 0.65);
   return K;
 }
 
@@ -129,7 +247,8 @@ function farKit(M) {
   const K = new Kit(M);
   const outer = arcPts(R, 12), gl = arcPts(R - D_GLASS, 12), gf = arcPts(R - D_GF, 12), zL = ap(thL(R))[1], zR = ap(thR(R))[1];
   arcFace(K, 'farBrick', outer, Y_ARC1, Y_COP1); arcFace(K, 'farStone', outer, Y_ARC0, Y_ARC1);
-  arcFace(K, 'farGlass', gl, 4.4, Y_ARC0); arcFace(K, 'farDark', gf, 0, Y_SOFF); hstrip(K, 'farStone', gl, gf, Y_SOFF); hstrip(K, 'farStone', outer, gl, Y_ARC0);
+  arcFace(K, 'farGlass', gl, 4.4, Y_ARC0); arcFace(K, 'farDark', gf, 0, Y_SOFF);
+  hstrip(K, 'farStone', gl, gf, Y_SOFF); hstrip(K, 'farStone', outer, gl, Y_ARC0);
   for (const [a, b] of [[[XW, ZB], [XW, zL]], [[XE, zR], [XE, ZB]], [[XE, ZB], [XW, ZB]]]) vq(K, 'farBrick', a, b, 0, Y_COP1);
   K.cap('farDeck', MAIN, Y_ROOF);
   const a0 = thL(R) + D_PIER / R, a1 = thR(R) - D_PIER / R;
@@ -139,14 +258,23 @@ function farKit(M) {
   return K;
 }
 
+// Walkable curved colonnade collision: recessed building mass + 10 individual pier solids (arcade 3.3 m wide is 100% walkable!)
 function solids() {
   const S = [[...arcPts(R - D_GF, 16), [XE, ZB], [XE, 85.7], [XW, 86.3]].map((p) => [...p])];
-  const sq = (x, z, h) => [[x - h, z - h], [x + h, z - h], [x + h, z + h], [x - h, z + h]];
+  const sq = (x, z, h) => ({ poly: [[x - h, z - h], [x + h, z - h], [x + h, z + h], [x - h, z + h]], baseY: 0, topY: Y_ARC0, surface: 'concrete' });
   const a0 = thL(R) + D_PIER / R + 0.004, a1 = thR(R) - D_PIER / R - 0.004;
-  for (let k = 0; k < N_PIER; k++) { const [x, z] = ap(a0 + ((a1 - a0) * k) / (N_PIER - 1), R - D_PIER); S.push(sq(x, z, 0.6)); }
-  // side walls between the GF line and the arc corners
+  for (let k = 0; k < N_PIER; k++) {
+    const [x, z] = ap(a0 + ((a1 - a0) * k) / (N_PIER - 1), R - D_PIER);
+    S.push(sq(x, z, 0.60));
+  }
+  // Side return walls closing only the extreme east/west edges of the arcade
   const zLg = ap(thL(R - D_GF))[1], zL = ap(thL(R))[1], zRg = ap(thR(R - D_GF))[1], zR = ap(thR(R))[1];
-  S.push([[XW, zLg], [XW + 0.3, zLg], [XW + 0.3, zL], [XW, zL]], [[XE - 0.3, zRg], [XE, zRg], [XE, zR], [XE - 0.3, zR]]);
+  S.push(
+    { poly: [[XW, zLg], [XW + 0.3, zLg], [XW + 0.3, zL], [XW, zL]], baseY: 0, topY: Y_COP0, surface: 'concrete' },
+    { poly: [[XE - 0.3, zRg], [XE, zRg], [XE, zR], [XE - 0.3, zR]], baseY: 0, topY: Y_COP0, surface: 'concrete' },
+  );
+  // Overhead colonnade roof/2nd-floor slab above the walkable arcade (y = Y_SOFF..Y_COP0, noNav: true -> leaves ground 0..4 m wide open!)
+  S.push({ poly: [...arcPts(R, 14), ...arcPts(R - D_GF, 14).reverse()], baseY: Y_SOFF, topY: Y_COP0, surface: 'concrete', noNav: true, noProxy: true });
   return S;
 }
 
@@ -158,5 +286,19 @@ export async function build(G = {}, zone) {
   const group = new Group(); group.name = ID; group.add(root);
   const stats = { tris: near.userData.tris, draws: near.userData.draws, trisFar: far.userData.tris, drawsFar: far.userData.draws };
   group.userData.stats = stats;
-  return { id: ID, group, solids: solids(), stats, update() {} };
+  // Carve walkable curved arcade path underneath the 10-pier colonnade
+  const walkArc = arcPts(R - 2.6, 12);
+  const navOpen = [];
+  for (let i = 0; i + 1 < walkArc.length; i++) navOpen.push([walkArc[i][0], walkArc[i][1], walkArc[i + 1][0], walkArc[i + 1][1], 2.8]);
+  return {
+    id: ID,
+    replaces: ['way/309492283'],
+    footprints: [[...arcPts(R, 14), [XE, 85.7], [XW, 86.3]]],
+    clear: [[...arcPts(R + 11.4, 14), ...arcPts(R - D_GF, 14).reverse()]],
+    group,
+    solids: solids(),
+    navOpen,
+    stats,
+    update() {},
+  };
 }

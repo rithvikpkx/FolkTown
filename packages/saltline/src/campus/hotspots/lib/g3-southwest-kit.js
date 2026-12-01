@@ -4,6 +4,10 @@
 // optional mullion/transom bars, stone sills and lintels. Every helper is double-sided-safe (materials are DoubleSide, normals follow winding).
 import { BoxGeometry, CanvasTexture, Group, Mesh, MeshBasicMaterial, MeshStandardMaterial, DoubleSide, RepeatWrapping, SRGBColorSpace, TextureLoader, Color } from 'three';
 import { Buf, fillPoly, inPoly } from './common.js';
+import { parallaxGlassMaterial, clearArchGlassMaterial } from './glass.js';
+
+export const parallaxGlass = (opts = {}) => parallaxGlassMaterial({ ...opts, params: { side: DoubleSide, ...(opts.params || {}) } });
+export const clearGlass = (opts = {}) => clearArchGlassMaterial(opts);
 
 export const BASE = (import.meta.env?.BASE_URL ?? '/') + 'campus/';
 const loader = new TextureLoader();
@@ -46,7 +50,12 @@ export class Kit {
   b(name) { if (!this.B[name]) { if (!this.M[name]) throw new Error('kit: no material ' + name); this.B[name] = new Buf(this.M[name]); } return this.B[name]; }
   group(name) {
     const g = new Group(); g.name = name; let tris = 0, draws = 0;
-    for (const [k, buf] of Object.entries(this.B)) { if (!buf.tris) continue; const m = buf.mesh(); m.name = name + ':' + k; g.add(m); tris += buf.tris; draws++; }
+    for (const [k, buf] of Object.entries(this.B)) {
+      if (!buf.tris) continue;
+      const m = buf.mesh(); m.name = name + ':' + k;
+      if (buf.mat.transparent) { m.castShadow = false; m.renderOrder = 2; }
+      g.add(m); tris += buf.tris; draws++;
+    }
     g.userData.tris = tris; g.userData.draws = draws; return g;
   }
   // ---- primitives ----
@@ -327,3 +336,95 @@ export function lodRoot(id, near, far, c, FAR = 250, always = null) {
   return { root, check };
 }
 export { Buf, fillPoly, inPoly };
+
+// Radial fanlight muntins inside an arched window opening cut by Kit.wall() (matches archHead geometry)
+export function fanMuntins(K, W, { u0, u1, vs, rise, d = -0.18, mat = 'frame', fw = 0.036, rays = 4 }) {
+  const w = u1 - u0, uc = (u0 + u1) / 2, h = Math.min(rise, w / 2), R = (w * w / 4 + h * h) / (2 * h), vc = vs + h - R;
+  const a0 = Math.asin(Math.min(1, w / 2 / R)), B = K.b(mat), P = W.P;
+  // horizontal springing transom bar
+  const barSeg = (ua, va, ub, vb) => {
+    const du = ub - ua, dv = vb - va, L = Math.hypot(du, dv); if (L < 1e-4) return;
+    const pu = (-dv / L) * (fw / 2), pv = (du / L) * (fw / 2);
+    const q0 = P(ua + pu, va + pv, d), q1 = P(ub + pu, vb + pv, d), q2 = P(ub - pu, vb - pv, d), q3 = P(ua - pu, va - pv, d);
+    B.q(q0, q1, q2, q3);
+  };
+  barSeg(u0, vs, u1, vs);
+  // radial spokes from (uc, vs) to the arch rim
+  for (let i = 1; i < rays; i++) {
+    const a = -a0 + (2 * a0 * i) / rays;
+    barSeg(uc, vs, uc + R * Math.sin(a), vc + R * Math.cos(a));
+  }
+  // inner concentric semicircular muntin ring
+  const rIn = h * 0.48, n = 8;
+  for (let i = 0; i < n; i++) {
+    const t0 = (Math.PI * i) / n, t1 = (Math.PI * (i + 1)) / n;
+    barSeg(uc - Math.cos(t0) * rIn, vs + Math.sin(t0) * rIn, uc - Math.cos(t1) * rIn, vs + Math.sin(t1) * rIn);
+  }
+}
+
+// Organic multi-lobe low deciduous/evergreen shrub cluster (replaces identical geometric cones)
+export function shrubCluster(K, mat, cx, cz, y0, rx = 0.65, h = 0.72, seed = 1) {
+  let s = (Math.round(seed * 9973) ^ 0x5f3759df) >>> 0;
+  const rnd = () => ((s = (Math.imul(s, 1664525) + 1013904223) >>> 0) / 4294967296);
+  const lobes = 4;
+  for (let i = 0; i < lobes; i++) {
+    const ang = (i / lobes) * Math.PI * 2 + rnd() * 0.8;
+    const dist = i === 0 ? 0 : rx * (0.28 + rnd() * 0.34);
+    const rr = rx * (i === 0 ? 0.72 : 0.45 + rnd() * 0.28);
+    const hh = h * (i === 0 ? 0.92 + rnd() * 0.16 : 0.55 + rnd() * 0.38);
+    const ox = cx + Math.cos(ang) * dist, oz = cz + Math.sin(ang) * dist;
+    K.cyl(mat, ox, oz, rr, y0, y0 + hh * 0.62, 7, { caps: false, r1: rr * 0.92 });
+    K.cyl(mat, ox, oz, rr * 0.92, y0 + hh * 0.62, y0 + hh, 7, { caps: true, r1: rr * 0.32 });
+  }
+}
+
+// Clean uppercase vector stroke font (unit box [0..1] x [0..1]) for raised 3D architectural signage
+const GLYPHS = {
+  A: [[0, 0, 0.5, 1], [0.5, 1, 1, 0], [0.22, 0.36, 0.78, 0.36]],
+  B: [[0, 0, 0, 1], [0, 1, 0.72, 1], [0.72, 1, 0.92, 0.82], [0.92, 0.82, 0.92, 0.65], [0.92, 0.65, 0.7, 0.52], [0, 0.52, 0.75, 0.52], [0.75, 0.52, 0.96, 0.38], [0.96, 0.38, 0.96, 0.16], [0.96, 0.16, 0.72, 0], [0.72, 0, 0, 0]],
+  C: [[1, 0.84, 0.72, 1], [0.72, 1, 0.28, 1], [0.28, 1, 0, 0.76], [0, 0.76, 0, 0.24], [0, 0.24, 0.28, 0], [0.28, 0, 0.72, 0], [0.72, 0, 1, 0.16]],
+  D: [[0, 0, 0, 1], [0, 1, 0.62, 1], [0.62, 1, 0.98, 0.72], [0.98, 0.72, 0.98, 0.28], [0.98, 0.28, 0.62, 0], [0.62, 0, 0, 0]],
+  E: [[0, 0, 0, 1], [0, 1, 0.92, 1], [0, 0.52, 0.78, 0.52], [0, 0, 0.95, 0]],
+  F: [[0, 0, 0, 1], [0, 1, 0.92, 1], [0, 0.52, 0.75, 0.52]],
+  G: [[1, 0.84, 0.72, 1], [0.72, 1, 0.28, 1], [0.28, 1, 0, 0.76], [0, 0.76, 0, 0.24], [0, 0.24, 0.28, 0], [0.28, 0, 0.76, 0], [0.76, 0, 1, 0.2], [1, 0.2, 1, 0.48], [1, 0.48, 0.55, 0.48]],
+  H: [[0, 0, 0, 1], [1, 0, 1, 1], [0, 0.52, 1, 0.52]],
+  I: [[0.5, 0, 0.5, 1], [0.18, 1, 0.82, 1], [0.18, 0, 0.82, 0]],
+  L: [[0, 1, 0, 0], [0, 0, 0.92, 0]],
+  M: [[0, 0, 0, 1], [0, 1, 0.5, 0.32], [0.5, 0.32, 1, 1], [1, 1, 1, 0]],
+  N: [[0, 0, 0, 1], [0, 1, 1, 0], [1, 0, 1, 1]],
+  O: [[0.28, 1, 0.72, 1], [0.72, 1, 1, 0.76], [1, 0.76, 1, 0.24], [1, 0.24, 0.72, 0], [0.72, 0, 0.28, 0], [0.28, 0, 0, 0.24], [0, 0.24, 0, 0.76], [0, 0.76, 0.28, 1]],
+  P: [[0, 0, 0, 1], [0, 1, 0.74, 1], [0.74, 1, 0.98, 0.8], [0.98, 0.8, 0.98, 0.62], [0.98, 0.62, 0.74, 0.46], [0.74, 0.46, 0, 0.46]],
+  R: [[0, 0, 0, 1], [0, 1, 0.72, 1], [0.72, 1, 0.96, 0.8], [0.96, 0.8, 0.96, 0.62], [0.96, 0.62, 0.72, 0.48], [0.72, 0.48, 0, 0.48], [0.56, 0.48, 1, 0]],
+  S: [[0.96, 0.84, 0.72, 1], [0.72, 1, 0.26, 1], [0.26, 1, 0.04, 0.82], [0.04, 0.82, 0.04, 0.64], [0.04, 0.64, 0.94, 0.4], [0.94, 0.4, 0.96, 0.18], [0.96, 0.18, 0.72, 0], [0.72, 0, 0.24, 0], [0.24, 0, 0.02, 0.18]],
+  T: [[0, 1, 1, 1], [0.5, 0, 0.5, 1]],
+  U: [[0, 1, 0, 0.26], [0, 0.26, 0.26, 0], [0.26, 0, 0.74, 0], [0.74, 0, 1, 0.26], [1, 0.26, 1, 1]],
+  V: [[0, 1, 0.5, 0], [0.5, 0, 1, 1]],
+  W: [[0, 1, 0.22, 0], [0.22, 0, 0.5, 0.68], [0.5, 0.68, 0.78, 0], [0.78, 0, 1, 1]],
+};
+
+// Extruded 3D brushed-metal capital letters placed along an arbitrary horizontal curve `place(s) -> { p:[x,y,z], t:[tx,tz], n:[nx,nz] }`.
+export function strokeText3D(K, mat, text, place, { h = 0.28, w = 0.19, gap = 0.075, space = 0.22, thick = 0.038, depth = 0.055 } = {}) {
+  const B = K.b(mat), chars = [...text.toUpperCase()];
+  const widths = chars.map((ch) => (ch === ' ' ? space : ch === 'I' ? w * 0.55 : ch === 'M' || ch === 'W' ? w * 1.18 : w));
+  const total = widths.reduce((a, b) => a + b, 0) + gap * Math.max(0, chars.length - 1);
+  let cur = -total / 2;
+  for (let i = 0; i < chars.length; i++) {
+    const ch = chars[i], cw = widths[i], segs = GLYPHS[ch];
+    if (segs) {
+      const mid = cur + cw / 2, { p, t, n } = place(mid);
+      const P3 = (lu, lv, ld) => [p[0] + t[0] * lu + n[0] * ld, p[1] + lv, p[2] + t[1] * lu + n[1] * ld];
+      for (const [x0, y0, x1, y1] of segs) {
+        const u0 = (x0 - 0.5) * cw, v0 = (y0 - 0.5) * h, u1 = (x1 - 0.5) * cw, v1 = (y1 - 0.5) * h;
+        const du = u1 - u0, dv = v1 - v0, L = Math.hypot(du, dv); if (L < 1e-4) continue;
+        const eu = (du / L) * (thick * 0.45), ev = (dv / L) * (thick * 0.45);
+        const pu = (-dv / L) * (thick / 2), pv = (du / L) * (thick / 2);
+        const a0 = u0 - eu, b0 = v0 - ev, a1 = u1 + eu, b1 = v1 + ev;
+        const f0 = P3(a0 + pu, b0 + pv, depth), f1 = P3(a1 + pu, b1 + pv, depth), f2 = P3(a1 - pu, b1 - pv, depth), f3 = P3(a0 - pu, b0 - pv, depth);
+        const k0 = P3(a0 + pu, b0 + pv, 0), k1 = P3(a1 + pu, b1 + pv, 0), k2 = P3(a1 - pu, b1 - pv, 0), k3 = P3(a0 - pu, b0 - pv, 0);
+        B.q(f0, f1, f2, f3); // front face
+        B.q(k0, k1, f1, f0); B.q(k1, k2, f2, f1); B.q(k2, k3, f3, f2); B.q(k3, k0, f0, f3); // extruded sides
+      }
+    }
+    cur += cw + gap;
+  }
+}

@@ -201,13 +201,14 @@ function stopSign(A, R) { // CityBus stop plate: blue, white wordmark + red icon
   P.rect('wht', -0.18, 0.06, 0.18, 0.18); P.text('ad', `${ROUTE[0]}  ${ROUTE[1]}`, 0, 0.12, 0.045, { font: 'Arial, sans-serif', weight: 900, w: 0.32 });
 }
 
+// 1536x1024 atlas (~8 MB with mips): side bands 1536 x 300 (126 px/m along, 100 px/m up), plan band, then front | rear | wheel | stop plate | swatches
 function makeAtlas(V) {
-  const A = new Atlas(2048, 2048, MATS), sh = 576;
-  const reg = { right: A.region(0, 0, 2048, sh), left: A.region(0, sh, 2048, sh), top: A.region(0, 2 * sh, 2048, 200) };
-  const y4 = 2 * sh + 200;
-  reg.front = A.region(0, y4, 600, 2048 - y4); reg.rear = A.region(600, y4, 600, 2048 - y4); reg.wheel = A.region(1210, y4 + 8, 256, 256); reg.sign = A.region(1220, y4 + 290, 200, 287);
-  A.rect('wht', 0, 0, 2048, 2048);
-  A.swatches(SW, 1480, y4 + 8, 48);
+  const A = new Atlas(1536, 1024, MATS), sh = 300;
+  const reg = { right: A.region(0, 0, 1536, sh), left: A.region(0, sh, 1536, sh), top: A.region(0, 2 * sh, 1536, 110) };
+  const y4 = 2 * sh + 110;
+  reg.front = A.region(0, y4, 300, 1024 - y4); reg.rear = A.region(300, y4, 300, 1024 - y4); reg.wheel = A.region(608, y4 + 8, 150, 150); reg.sign = A.region(768, y4 + 8, 140, 200);
+  A.rect('wht', 0, 0, 1536, 1024);
+  A.swatches(SW, 920, y4 + 8, 32);
   paintSides(A, V, reg); paintEnds(A, V, reg); wheelFace(A, reg.wheel); stopSign(A, reg.sign);
   return { A, reg };
 }

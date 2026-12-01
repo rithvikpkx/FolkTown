@@ -21,7 +21,7 @@ export const pl = (tab) => (x) => {
 export class Atlas {
   constructor(W, H, mats) {
     this.W = W; this.H = H; this.mats = mats;
-    this.L = [{ c: cv(W, H), k: 1, kind: 'map' }, { c: cv(W / 2, H / 2), k: 0.5, kind: 'orm' }, { c: cv(W / 8, H / 8), k: 0.125, kind: 'em' }]; // em 1/8: lamps + LED glow only, albedo carries the detail
+    this.L = [{ c: cv(W, H), k: 1, kind: 'map' }, { c: cv(W / 4, H / 4), k: 0.25, kind: 'orm' }, { c: cv(W / 8, H / 8), k: 0.125, kind: 'em' }]; // em 1/8: lamps + LED glow only, albedo carries the detail
     for (const l of this.L) { l.g = l.c.getContext('2d'); }
     this.sw = {}; this.swNext = null;
   }
@@ -57,7 +57,8 @@ export class Atlas {
   // region helper: rect in full-res px; uv(a, b) with a = 0..1 left->right, b = 0..1 bottom->top as seen in the image
   region(x, y, w, h) { const A = this; return { x, y, w, h, uv: (a, b) => [(x + a * w) / A.W, 1 - (y + (1 - b) * h) / A.H] }; }
   textures(aniso = 8) {
-    const mk = (c, srgb) => { const t = new CanvasTexture(c); t.anisotropy = aniso; t.colorSpace = srgb ? SRGBColorSpace : NoColorSpace; return t; };
+    // after the one GPU upload the source canvas is shrunk to 0x0 so its (possibly GPU-backed) backing store is freed; needsUpdate is never set again
+    const mk = (c, srgb) => { const t = new CanvasTexture(c); t.anisotropy = aniso; t.colorSpace = srgb ? SRGBColorSpace : NoColorSpace; t.onUpdate = () => { c.width = 0; c.height = 0; t.onUpdate = null; }; return t; };
     return { map: mk(this.L[0].c, true), orm: mk(this.L[1].c, false), em: mk(this.L[2].c, true) };
   }
   material(extra = {}) {

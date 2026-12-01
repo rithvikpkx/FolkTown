@@ -79,16 +79,18 @@ function usFlag(A, S, x, y, w, h, flip) { // canton towards the rear on both sid
   S.rect('navy', x - w / 2, y + h / 2 - (7 * h) / 13, x - w / 2 + w * 0.4, y + h / 2);
   for (let r = 0; r < 4; r++) for (let c = 0; c < 5; c++) S.circle('wht', x - w / 2 + w * 0.04 + c * w * 0.08, y + h / 2 - h * 0.06 - r * h * 0.12, h * 0.018);
 }
-function wheelFace(A, R) { // black steel wheel, 5 oval slots, 5 lugs, chrome centre cap (region square, wheel rim radius = R.w/2)
+function wheelFace(A, R) { // PUPD Charger: black steel wheel, 5 oval slots, silver rim lip, large chrome/silver hubcap with 5 lugs (photo)
   const cx = R.x + R.w / 2, cy = R.y + R.h / 2, r = R.w / 2;
   A.fill('steelw', (g) => g.rect(R.x, R.y, R.w, R.h));
-  A.stroke('grey', r * 0.05, (g) => g.arc(cx, cy, r * 0.95, 0, Math.PI * 2));
-  A.stroke('dark', r * 0.03, (g) => g.arc(cx, cy, r * 0.82, 0, Math.PI * 2));
-  for (let i = 0; i < 5; i++) { const a = (i / 5) * Math.PI * 2 - Math.PI / 2; A.fill('dark', (g) => g.ellipse(cx + Math.cos(a) * r * 0.63, cy + Math.sin(a) * r * 0.63, r * 0.16, r * 0.09, a + Math.PI / 2, 0, Math.PI * 2)); }
+  A.stroke('silver', r * 0.07, (g) => g.arc(cx, cy, r * 0.94, 0, Math.PI * 2)); // bright rim lip
+  A.stroke('grey', r * 0.03, (g) => g.arc(cx, cy, r * 0.86, 0, Math.PI * 2));
+  A.stroke('dark', r * 0.02, (g) => g.arc(cx, cy, r * 0.8, 0, Math.PI * 2));
+  for (let i = 0; i < 5; i++) { const a = (i / 5) * Math.PI * 2 - Math.PI / 2; A.fill('dark', (g) => g.ellipse(cx + Math.cos(a) * r * 0.66, cy + Math.sin(a) * r * 0.66, r * 0.13, r * 0.075, a + Math.PI / 2, 0, Math.PI * 2)); }
+  A.fill('silver', (g) => g.arc(cx, cy, r * 0.5, 0, Math.PI * 2)); // hubcap
+  A.stroke('grey', r * 0.03, (g) => g.arc(cx, cy, r * 0.5, 0, Math.PI * 2));
   A.fill('chrome', (g) => g.arc(cx, cy, r * 0.36, 0, Math.PI * 2));
-  A.stroke('grey', r * 0.025, (g) => g.arc(cx, cy, r * 0.36, 0, Math.PI * 2));
-  A.fill('silver', (g) => g.arc(cx, cy, r * 0.16, 0, Math.PI * 2));
-  for (let i = 0; i < 5; i++) { const a = (i / 5) * Math.PI * 2 + 0.6; A.fill('dark', (g) => g.arc(cx + Math.cos(a) * r * 0.27, cy + Math.sin(a) * r * 0.27, r * 0.035, 0, Math.PI * 2)); }
+  A.fill('silver', (g) => g.arc(cx, cy, r * 0.14, 0, Math.PI * 2));
+  for (let i = 0; i < 5; i++) { const a = (i / 5) * Math.PI * 2 + 0.6; A.fill('grey', (g) => g.arc(cx + Math.cos(a) * r * 0.25, cy + Math.sin(a) * r * 0.25, r * 0.04, 0, Math.PI * 2)); }
 }
 
 function paintCharger(A, V, reg) {
@@ -130,7 +132,7 @@ function paintCharger(A, V, reg) {
   T.rect('blk', 0, -1, L, 1);
   T.poly('glass', [[2.98, -0.6], [3.47, -0.79], [3.47, 0.79], [2.98, 0.6]]);
   T.poly('glass', [[0.82, -0.73], [1.5, -0.63], [1.5, 0.63], [0.82, 0.73]]);
-  for (const s of [-1, 1]) T.poly('wht', [[1.55, s * 0.6], [2.95, s * 0.6], [2.95, s], [1.55, s]]); // white upper door frames curve over the roof rail
+  for (const s of [-1, 1]) T.poly('wht', [[1.72, s * 0.6], [2.92, s * 0.6], [2.92, s], [1.72, s]]); // white upper door frames curve over the roof rail (starts aft of the C-pillar's steep part, else a white sliver shows there)
   // front (a = -z, b = y)
   const F = planePainter(A, reg.front, -1, 1, 0, V.Hfr);
   F.rect('blk', -1, 0, 1, V.Hfr);
@@ -225,16 +227,22 @@ function alloyFace(A, R) {
   for (let i = 0; i < 5; i++) { const a = (i / 5) * Math.PI * 2 + 0.3; A.fill('grey', (g) => g.arc(cx + Math.cos(a) * r * 0.25, cy + Math.sin(a) * r * 0.25, r * 0.03, 0, 7)); }
 }
 
-// atlas layout: two 2048-wide side bands at the side scale, a plan band, then front | rear | wheel | swatches
-function makeAtlas(V, paint, face = wheelFace) {
-  const A = new Atlas(2048, 2048, MATS), s = 2048 / V.L, sh = Math.round(V.H * s);
-  const reg = { right: A.region(0, 0, 2048, sh), left: A.region(0, sh, 2048, sh), top: A.region(0, 2 * sh, 1400, 220) };
-  const y4 = 2 * sh + 220, h4 = 2048 - y4;
-  reg.front = A.region(0, y4, 680, h4); reg.rear = A.region(680, y4, 680, h4); reg.wheel = A.region(1360, y4, 300, 300);
-  A.rect('blk', 0, 0, 2048, 2048);
-  A.swatches(SW, 1700, y4 - 220, 58);
-  paint(A, V, reg); face(A, reg.wheel);
-  return { A, reg };
+// ONE shared 1536x1024 atlas for both cars (one material): each car owns a 768-px column = right + left side bands at ~151 px/m,
+// a plan band, then front | rear; the Charger column's spare strip holds both wheel faces and the shared solid swatches.
+function makeAtlas(units) {
+  const A = new Atlas(1536, 1024, MATS);
+  A.rect('blk', 0, 0, 1536, 1024);
+  const regs = units.map((u, i) => {
+    const V = u.V, x0 = i * 768, sh = Math.round(V.H * 768 / V.L), fh = i === 0 ? 300 : 1024 - (2 * sh + 110);
+    const reg = { right: A.region(x0, 0, 768, sh), left: A.region(x0, sh, 768, sh), top: A.region(x0, 2 * sh, 768, 110) };
+    reg.front = A.region(x0, 2 * sh + 110, 384, fh); reg.rear = A.region(x0 + 384, 2 * sh + 110, 384, fh);
+    return reg;
+  });
+  const ys = 2 * regs[0].right.h + 110 + 300 + 8; // strip under the Charger front/rear
+  units.forEach((u, i) => { regs[i].wheel = A.region(i * 144, ys, 136, 136); });
+  A.swatches(SW, 300, ys, 22);
+  units.forEach((u, i) => { u.paint(A, u.V, regs[i]); (u.face ?? wheelFace)(A, regs[i].wheel); });
+  return { A, regs };
 }
 
 function buildVehicle(V, A, reg, P, lod) {
@@ -248,7 +256,7 @@ function buildVehicle(V, A, reg, P, lod) {
   // wheels + arch liners
   for (const ax of [V.ra, V.fa]) for (const s of [1, -1]) {
     wheel(E, ax, V.wr0, s * V.track, s, { R: V.wr0, rim: V.rim, width: V.tyreW, seg: 30, face: reg.wheel, Rface: V.rim, rubber: sw.rubber, dark: sw.dark });
-    wheelFar(EF, ax, V.wr0, s * V.track, s, V.wr0, V.tyreW, V.name === 'fpiu' ? sw.silver : sw.steelw, sw.rubber);
+    wheelFar(EF, ax, V.wr0, s * V.track, s, V.wr0, V.tyreW, V.name === 'fpiu' ? sw.silver : sw.grey, sw.rubber);
     const n = 14, r = V.ar - 0.004;
     for (let i = 0; i < n; i++) {
       const a0 = -0.15 + ((Math.PI + 0.3) * i) / n, a1 = -0.15 + ((Math.PI + 0.3) * (i + 1)) / n, p = (a, z) => [ax + Math.cos(a) * r, V.wr0 + Math.sin(a) * r, z];
@@ -269,8 +277,9 @@ export async function build(G, zone) {
     { V: CHARGER, paint: paintCharger, c: [-71.78, 258.0] },
     { V: FPIU, paint: paintFPIU, face: alloyFace, body: 'wht', c: [-71.8, 251.3] },
   ];
-  for (const u of units) {
-    const { A, reg } = makeAtlas(u.V, u.paint, u.face), mat = A.material(), V = u.V, sw = A.sw;
+  const { A, regs } = makeAtlas(units), mat = A.material(), sw = A.sw;
+  for (const [ui, u] of units.entries()) {
+    const reg = regs[ui], V = u.V;
     const P = pose(u.c[0], u.c[1], f[0], f[1], V.L);
     const { near, far, E, EF } = buildVehicle(V, A, reg, P, { mat });
     const roof = V.roofY + 0.025;
@@ -320,5 +329,5 @@ export async function build(G, zone) {
     solids.push(P.foot(-0.02, V.L + 0.18, V.W + 0.02));
   }
   lodSwitch(group, items, 200);
-  return { id: 'props-police', group, solids, stats: { tris, trisFar, vehicles: units.length, draws: units.length }, update() {} };
+  return { id: 'props-police', group, solids, stats: { tris, trisFar, vehicles: units.length, draws: units.length, atlas: '1536x1024 shared' }, update() {} };
 }

@@ -18,6 +18,10 @@ The handoff file. Update it at the end of every work package, so a session that 
 
 **What to do next** (ranked): the open items in the HANDOFF list below (fallback facades on 31 buildings, plaza paving colour, low-poly trees, Union/Elliott guessed faces, courtyard holes not rendered, then merge into `mvp`). All data is needs-clearance: the owner handles licences.
 
+## High-fidelity map wiring (hifi/integrator, 1 December 2026)
+
+The default `/` is now the shooter with bots on the `hifi-campus` zone (about 1.8 × 1.25 km, from 3rd & West to the Union and the Boilermaker statue), and `?walk=1` walks the same map. `?zone=purdue-mall` and `?walk=1&zone=mall-union` keep the old maps. Building modules in `packages/saltline/src/campus/hotspots/*.js` load automatically; a failing module keeps its OSM massing. Fast travel: `T` menu, `[`/`]`, `?at=<id>`. Details, URL flags and how to add a module: `docs/hifi/integrator.md`.
+
 ## HANDOFF, end of session 12 November 2026 (read this first)
 
 **Pivot done.** The game base is now **Saltline** (`packages/saltline`, owner-approved; the old `packages/client` stays untouched). On `mvp`: Saltline base, Mall level, landmarks, ground/veg, lab weapons (M4A1, pistol), FFA/TDM modes with bots, FolkTown UI wipe, Vercel serves Saltline (https://folktown.vercel.app, default build `pnpm --filter @folktown/saltline build`). Enterable buildings, vehicles, multiplayer, shotgun and the bolt rifle are cut or pushed later; Google 3D tiles export is no longer tabled (see below).

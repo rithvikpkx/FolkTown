@@ -3,7 +3,7 @@ colliders = every OSM footprint touching the region (LiDAR height, name, wall/ro
 Roof colour comes from the 2023 ortho where it covers the building (x -50..190, z -200..50), else a palette by id hash.
 Corrections from the layout audit (duplicates removed, heights, courtyard holes, outlines, official names and codes, missing buildings) come from packages/map-tools/data/footprint-fixes.json (made by layout-audit.py), so they survive re-bakes.
 Run: pnpm map:bake-region   (needs data/campus.json, data/pilot/roofs.json, packages/saltline/public/campus/pilot/ortho.*)
-     pnpm map:bake-region hifi-campus   -> data/zones/hifi-campus.json: the whole high-fidelity map (x -1400..370, z -750..390), plus
+     pnpm map:bake-region hifi-campus   -> data/zones/hifi-campus.json: the whole high-fidelity map (x -1400..370, z -860..390; z -860 takes in the Boilermaker statue site), plus
      `areas` (parking lots, pedestrian plazas, water), `street` (OSM benches, lamps, bins, bike racks, hydrants, bus stops, signals) and
      `fields` (pitches) from packages/map-tools/data/hifi-osm-extra.json (an Overpass extract, ODbL)."""
 import json, math, hashlib, sys
@@ -14,7 +14,7 @@ ROOT = Path(__file__).resolve().parents[3]
 ZONE = sys.argv[1] if len(sys.argv) > 1 else 'mall-union'
 ZONES = {
     'mall-union': dict(name='Mall + Union', B=dict(minX=-200, maxX=320, minZ=-350, maxZ=365)),  # ZONE_BBOX['mall-union']
-    'hifi-campus': dict(name='Purdue (high-fidelity map)', B=dict(minX=-1400, maxX=370, minZ=-750, maxZ=390)),  # docs/hifi-map.md: every photo building + margin
+    'hifi-campus': dict(name='Purdue (high-fidelity map)', B=dict(minX=-1400, maxX=370, minZ=-860, maxZ=390)),  # docs/hifi-map.md: every photo building + margin
 }
 B = ZONES[ZONE]['B']
 WIDTH = {'footway', 'path', 'pedestrian', 'cycleway', 'track', 'corridor', 'service', 'residential', 'unclassified', 'tertiary', 'secondary', 'primary', 'primary_link', 'secondary_link', 'tertiary_link'}

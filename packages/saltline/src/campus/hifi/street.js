@@ -1,0 +1,165 @@
+// Street layer for the high-fidelity map: OSM street furniture (zone.street: lamps, benches, bins, bike racks, signals,
+// stop signs, picnic tables, bus shelters, blue-light phones, hydrants, flagpoles, drinking fountains) as instanced code
+// geometry, plus ground markings (road centre/edge lines, crosswalk bars at OSM crossing nodes, sports pitch surfaces and
+// lines from zone.fields) and water surfaces from zone.areas. Anything inside a hotspot (hotspotCovers) is left to the module.
+// Positions are real OSM nodes; orientation is derived from the nearest path/road segment.
+import { BoxGeometry, BufferGeometry, Color, CylinderGeometry, Float32BufferAttribute, Group, InstancedMesh, Matrix4, Mesh, MeshStandardMaterial, Quaternion, ShapeUtils, Vector2, Vector3 } from 'three';
+import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
+import { PROTO, MATS } from '../env/furniture.js';
+
+const WALKS = new Set(['footway', 'pedestrian', 'path', 'cycleway']);
+const HALF = { service: 2.4, residential: 3.6, unclassified: 3.2, tertiary: 4, secondary: 4.5, primary: 5, primary_link: 3, secondary_link: 3, tertiary_link: 3 };
+const CENTRE = new Set(['residential', 'unclassified', 'tertiary', 'secondary', 'primary']);
+const G16 = 16;
+const T = (g, x, y, z) => g.translate(x, y, z);
+
+// prototypes not in env/furniture.js
+const EXTRA = {
+  signal: { dark: [T(new CylinderGeometry(0.09, 0.11, 4.6, 8), 0, 2.3, 0), T(new BoxGeometry(0.36, 1.0, 0.3), 0, 3.9, 0.22), T(new BoxGeometry(0.3, 0.4, 0.25), 0, 2.6, 0.2)], yellow: [T(new BoxGeometry(0.4, 1.06, 0.06), 0, 3.9, 0.06)] },
+  stop: { steel: [T(new CylinderGeometry(0.035, 0.035, 2.4, 6), 0, 1.2, 0)], red: [T(new CylinderGeometry(0.38, 0.38, 0.03, 8).rotateX(Math.PI / 2).rotateZ(Math.PI / 8), 0, 2.25, 0.03)] },
+  picnic: { wood: [T(new BoxGeometry(1.9, 0.05, 0.8), 0, 0.74, 0), T(new BoxGeometry(1.9, 0.05, 0.28), 0, 0.45, 0.62), T(new BoxGeometry(1.9, 0.05, 0.28), 0, 0.45, -0.62)], dark: [-0.75, 0.75].flatMap((x) => [T(new BoxGeometry(0.06, 0.06, 1.5), x, 0.42, 0), T(new BoxGeometry(0.06, 0.74, 0.06), x, 0.37, 0)]) },
+  busstop: { steel: [...[[-1.6, -0.7], [1.6, -0.7], [-1.6, 0.6], [1.6, 0.6]].map(([x, z]) => T(new CylinderGeometry(0.04, 0.04, 2.5, 6), x, 1.25, z)), T(new BoxGeometry(3.4, 0.08, 1.6), 0, 2.52, 0)], glass: [T(new BoxGeometry(3.2, 1.8, 0.03), 0, 1.3, -0.7)], wood: [T(new BoxGeometry(2.4, 0.05, 0.35), 0, 0.46, -0.45)] },
+  phone: { dark: [T(new CylinderGeometry(0.11, 0.13, 2.7, 8), 0, 1.35, 0)], yellow: [T(new BoxGeometry(0.28, 0.4, 0.06), 0, 1.4, 0.12)], blue: [T(new CylinderGeometry(0.13, 0.13, 0.28, 10), 0, 2.85, 0)] },
+};
+const KIND = { lamp: ['lamp'], bench: ['bench'], bin: ['bin'], bikes: ['rack'], hydrant: ['hydrant'], flagpole: ['flagpole'], fountain: ['fountain'], signal: ['signal'], stop: ['stop'], picnic: ['picnic'], busstop: ['busstop'], phone: ['phone'] };
+
+function segGrid(paths) {
+  const g = new Map();
+  for (const p of paths) for (let i = 0; i + 1 < p.points.length; i++) {
+    const a = p.points[i], b = p.points[i + 1], s = { a, b, p };
+    const x0 = Math.floor(Math.min(a[0], b[0]) / G16), x1 = Math.floor(Math.max(a[0], b[0]) / G16), z0 = Math.floor(Math.min(a[1], b[1]) / G16), z1 = Math.floor(Math.max(a[1], b[1]) / G16);
+    for (let x = x0; x <= x1; x++) for (let z = z0; z <= z1; z++) { const k = x * 4096 + z; (g.get(k) || g.set(k, []).get(k)).push(s); }
+  }
+  return (x, z, pick = () => true, R = 1) => { // nearest segment within R cells: {d, px, pz, dx, dz, p}
+    let best = null;
+    const cx = Math.floor(x / G16), cz = Math.floor(z / G16);
+    for (let i = -R; i <= R; i++) for (let j = -R; j <= R; j++) for (const s of g.get((cx + i) * 4096 + cz + j) || []) {
+      if (!pick(s.p)) continue;
+      const [ax, az] = s.a, [bx, bz] = s.b, dx = bx - ax, dz = bz - az, L = dx * dx + dz * dz || 1, t = Math.max(0, Math.min(1, ((x - ax) * dx + (z - az) * dz) / L));
+      const px = ax + dx * t, pz = az + dz * t, d = Math.hypot(x - px, z - pz);
+      if (!best || d < best.d) { const l = Math.sqrt(L); best = { d, px, pz, dx: dx / l, dz: dz / l, p: s.p }; }
+    }
+    return best;
+  };
+}
+
+/** @returns Group with .counts, .tris */
+export function buildStreet(G, zone, covers = () => false) {
+  const out = new Group(); out.name = 'hifi_street';
+  const near = segGrid(zone.paths || []);
+  const isWalk = (p) => WALKS.has(p.hw), isRoad = (p) => p.hw in HALF;
+  const mats = {}, matOf = (k) => (mats[k] = mats[k] || (MATS[k] ? MATS[k]() : new MeshStandardMaterial({ color: 0x777777 })));
+  mats.blue = new MeshStandardMaterial({ color: 0x3a6cff, emissive: 0x2a5cff, emissiveIntensity: 1.2, roughness: 0.4 });
+  const place = {}, on = (name, x, z, yaw = 0) => (place[name] = place[name] || []).push({ x, z, yaw });
+  const counts = {};
+  for (const s of zone.street || []) {
+    if (s.k === 'crossing' || !KIND[s.k] || covers(s.x, s.z)) continue;
+    counts[s.k] = (counts[s.k] || 0) + 1;
+    const w = near(s.x, s.z, isWalk), r = near(s.x, s.z, isRoad);
+    const ref = s.k === 'signal' || s.k === 'stop' || s.k === 'hydrant' || s.k === 'busstop' ? r || w : w || r;
+    let yaw = 0;
+    if (ref && ref.d > 0.05) yaw = Math.atan2(ref.px - s.x, ref.pz - s.z); // local +z faces the path/road
+    else if (ref) yaw = Math.atan2(ref.dz, -ref.dx);
+    if (s.k === 'bikes') { // a short row of racks along the walk
+      const ax = ref ? ref.dx : 1, az = ref ? ref.dz : 0;
+      for (let i = -2; i <= 2; i++) on('rack', s.x + ax * i * 0.9, s.z + az * i * 0.9, yaw);
+    } else on(KIND[s.k][0], s.x, s.z, yaw);
+  }
+  // instancing: one InstancedMesh per prototype material
+  const M = new Matrix4(), Q = new Quaternion(), P = new Vector3(), S1 = new Vector3(1, 1, 1), up = new Vector3(0, 1, 0);
+  let tris = 0;
+  for (const [name, list] of Object.entries(place)) {
+    const proto = PROTO[name] || EXTRA[name];
+    if (!proto) continue;
+    for (const [mk, geos] of Object.entries(proto)) {
+      const g = mergeGeometries(geos.map((q) => { const c = q.index ? q.toNonIndexed() : q.clone(); for (const a of Object.keys(c.attributes)) if (!['position', 'normal'].includes(a)) c.deleteAttribute(a); return c; }));
+      if (!g) continue;
+      const im = new InstancedMesh(g, matOf(mk), list.length);
+      list.forEach((it, i) => { im.setMatrixAt(i, M.compose(P.set(it.x, 0, it.z), Q.setFromAxisAngle(up, it.yaw), S1)); });
+      im.instanceMatrix.needsUpdate = true; im.computeBoundingSphere?.();
+      im.castShadow = name !== 'hydrant'; im.receiveShadow = true; im.name = 'street_' + name;
+      out.add(im); tris += (g.attributes.position.count / 3) * list.length;
+    }
+  }
+  const mk = buildMarkings(zone, near, covers);
+  out.add(mk); tris += mk.tris;
+  out.counts = { ...counts, markings: mk.counts };
+  out.tris = Math.round(tris);
+  return out;
+}
+
+// ---------- markings (one vertex-coloured mesh) + pitch surfaces + water ----------
+function buildMarkings(zone, near, covers) {
+  const pos = [], col = [], Y = 0.03;
+  const quad = (a, b, c, d, cl, y = Y) => { for (const p of [a, b, c, a, c, d]) { pos.push(p[0], y, p[1]); col.push(cl.r, cl.g, cl.b); } };
+  const strip = (ax, az, bx, bz, w, cl, y) => { const L = Math.hypot(bx - ax, bz - az) || 1, nx = (-(bz - az) / L) * w / 2, nz = ((bx - ax) / L) * w / 2; quad([ax + nx, az + nz], [bx + nx, bz + nz], [bx - nx, bz - nz], [ax - nx, az - nz], cl, y); };
+  const white = new Color(0.86, 0.86, 0.82), yellow = new Color(0.86, 0.66, 0.16);
+  const counts = { centre: 0, edge: 0, crosswalks: 0, fields: 0, water: 0 };
+  // road lines
+  for (const p of zone.paths || []) {
+    if (!(p.hw in HALF)) continue;
+    const H = HALF[p.hw], centre = CENTRE.has(p.hw), edge = H >= 4;
+    let acc = 0;
+    for (let i = 0; i + 1 < p.points.length; i++) {
+      const [ax, az] = p.points[i], [bx, bz] = p.points[i + 1], L = Math.hypot(bx - ax, bz - az);
+      if (L < 0.5 || covers((ax + bx) / 2, (az + bz) / 2)) { acc += L; continue; }
+      const ux = (bx - ax) / L, uz = (bz - az) / L, nx = -uz, nz = ux;
+      if (centre) {
+        if (p.hw === 'primary' || p.hw === 'secondary') { for (const o of [-0.12, 0.12]) strip(ax + nx * o, az + nz * o, bx + nx * o, bz + nz * o, 0.1, yellow); counts.centre++; }
+        else for (let s = (3 - (acc % 12) + 12) % 12; s < L; s += 12) { const e = Math.min(L, s + 3); strip(ax + ux * s, az + uz * s, ax + ux * e, az + uz * e, 0.12, yellow); counts.centre++; } // 3 m dash, 9 m gap
+      }
+      if (edge) for (const sd of [-1, 1]) { const o = sd * (H - 0.35); strip(ax + nx * o, az + nz * o, bx + nx * o, bz + nz * o, 0.12, white); counts.edge++; }
+      acc += L;
+    }
+  }
+  // crosswalks: continental bars across the nearest road at each OSM crossing node
+  for (const s of zone.street || []) {
+    if (s.k !== 'crossing' || covers(s.x, s.z)) continue;
+    const r = near(s.x, s.z, (p) => p.hw in HALF && p.hw !== 'service');
+    if (!r || r.d > 5) continue;
+    const H = HALF[r.p.hw], ux = r.dx, uz = r.dz, nx = -uz, nz = ux;
+    for (let o = -H + 0.4; o <= H - 0.3; o += 1.1) { const cx = r.px + nx * o, cz = r.pz + nz * o; strip(cx - ux * 1.5, cz - uz * 1.5, cx + ux * 1.5, cz + uz * 1.5, 0.5, white); }
+    counts.crosswalks++;
+  }
+  // sports pitches: surface fill + outline (+ yard lines on football fields)
+  const SURF = { tennis: new Color(0.24, 0.42, 0.33), basketball: new Color(0.42, 0.36, 0.3), beachvolleyball: new Color(0.78, 0.7, 0.52), volleyball: new Color(0.42, 0.36, 0.3) };
+  for (const f of zone.fields || []) {
+    const poly = f.poly; if (!poly || poly.length < 3) continue;
+    const cx = poly.reduce((a, p) => a + p[0], 0) / poly.length, cz = poly.reduce((a, p) => a + p[1], 0) / poly.length;
+    if (covers(cx, cz)) continue;
+    if (SURF[f.sport]) {
+      try { const pts = poly.map(([x, z]) => new Vector2(x, z)), tri = ShapeUtils.triangulateShape(pts, []); for (const [a, b, c] of tri) { for (const k of [a, b, c]) { pos.push(poly[k][0], Y - 0.008, poly[k][1]); col.push(SURF[f.sport].r, SURF[f.sport].g, SURF[f.sport].b); } } } catch { /* bad ring */ }
+    }
+    for (let i = 0; i < poly.length; i++) { const a = poly[i], b = poly[(i + 1) % poly.length]; strip(a[0], a[1], b[0], b[1], 0.1, white); }
+    if (f.sport === 'american_football' || f.sport === 'tennis' || f.sport === 'basketball') { // lines across the long axis
+      let L = 0, ea = 0; for (let i = 0; i < poly.length; i++) { const a = poly[i], b = poly[(i + 1) % poly.length], l = Math.hypot(b[0] - a[0], b[1] - a[1]); if (l > L) { L = l; ea = i; } }
+      const a = poly[ea], b = poly[(ea + 1) % poly.length], ux = (b[0] - a[0]) / L, uz = (b[1] - a[1]) / L;
+      const proj = poly.map((p) => (p[0] - a[0]) * -uz + (p[1] - a[1]) * ux), w0 = Math.min(...proj), w1 = Math.max(...proj);
+      const n = f.sport === 'american_football' ? 12 : 2;
+      for (let k = 1; k < n; k++) { const s = (k / n) * L, px = a[0] + ux * s, pz = a[1] + uz * s; strip(px - uz * w0, pz + ux * w0, px - uz * w1, pz + ux * w1, 0.1, white); }
+    }
+    counts.fields++;
+  }
+  const g = new BufferGeometry();
+  g.setAttribute('position', new Float32BufferAttribute(pos, 3));
+  g.setAttribute('normal', new Float32BufferAttribute(new Array(pos.length).fill(0).map((_, i) => (i % 3 === 1 ? 1 : 0)), 3));
+  g.setAttribute('color', new Float32BufferAttribute(col, 3));
+  g.computeBoundingSphere();
+  const m = new MeshStandardMaterial({ vertexColors: true, roughness: 0.75, metalness: 0, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -4 });
+  const mesh = new Mesh(g, m); mesh.receiveShadow = true; mesh.name = 'hifi_markings';
+  const grp = new Group(); grp.add(mesh);
+  // water
+  const wm = new MeshStandardMaterial({ color: 0x2c4350, roughness: 0.08, metalness: 0.6, envMapIntensity: 1.2, polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -2 });
+  for (const a of zone.areas || []) {
+    if (a.kind !== 'water' || !a.poly || a.poly.length < 3) continue;
+    try {
+      const tri = ShapeUtils.triangulateShape(a.poly.map(([x, z]) => new Vector2(x, z)), []), wp = [];
+      for (const t of tri) for (const k of t) wp.push(a.poly[k][0], 0.06, a.poly[k][1]);
+      const wg = new BufferGeometry(); wg.setAttribute('position', new Float32BufferAttribute(wp, 3)); wg.computeVertexNormals();
+      if (wg.attributes.normal.array[1] < 0) for (let i = 1; i < wg.attributes.normal.array.length; i += 3) wg.attributes.normal.array[i] = Math.abs(wg.attributes.normal.array[i]);
+      const wmesh = new Mesh(wg, wm); wmesh.material.side = 2; wmesh.name = 'hifi_water'; wmesh.receiveShadow = true; grp.add(wmesh); counts.water++;
+    } catch { /* bad ring */ }
+  }
+  grp.tris = pos.length / 9; grp.counts = counts;
+  return grp;
+}

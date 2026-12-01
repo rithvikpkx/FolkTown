@@ -26,6 +26,7 @@ if (typeof location !== 'undefined' && (import.meta.env.VITE_WALK ? !/[?&]walk=0
 
 export const BOX = { minX: -50, maxX: 160, minZ: -70, maxZ: 50 }; // the detailed WALC/plaza box (furniture), inside the ortho (x -50..190, z -200..50)
 export const REGION = { minX: -200, maxX: 320, minZ: -350, maxZ: 365 }; // walkable 'mall-union' zone (ZONE_BBOX in map-tools)
+const REGION0 = REGION;
 const EDGE = 14; // soft boundary: walking slows to a crawl over the last EDGE metres
 const KEEP = ['way/301837711', 'way/508846031']; // Bell Tower, WALC: every other building is clipped
 const BASE = import.meta.env.BASE_URL + 'campus/';
@@ -63,7 +64,7 @@ function furniture(G, boxPaths) {
   const seat = new BoxGeometry(1.8, 0.07, 0.5).translate(0, 0.46, 0), back = new BoxGeometry(1.8, 0.5, 0.06).translate(0, 0.8, -0.24);
   const leg = new BoxGeometry(0.08, 0.46, 0.45);
   let n = 0;
-  for (const p of paths) {
+  for (const p of boxPaths) {
     if (!['footway', 'pedestrian', 'path', 'cycleway'].includes(p.hw)) continue;
     let acc = 0, side = 1;
     for (let i = 0; i + 1 < p.points.length; i++) {
@@ -90,6 +91,7 @@ function furniture(G, boxPaths) {
 }
 
 export async function buildWalk(G) {
+  if (G.params.zone !== 'mall-union') return (await import('./hifi/index.js')).buildHifi(G, await fetchZone(G.params.zone || 'hifi-campus'), { walk: true }); // ?zone=mall-union: the old walk region below
   const zone = await fetchRegion();
   const hot = await loadHotspots(G, zone, KEEP);
   const paths = zone.paths, boxPaths = paths.filter((p) => p.points.some(([x, z]) => inBox(x, z)));
@@ -140,6 +142,8 @@ export async function buildWalk(G) {
 
 // push a circle out of a polygon (inside or within R of an edge)
 function pushOut(pos, poly) {
+  const bb = poly.bb; // [minX, minZ, maxX, maxZ] (hifi solids): skip far polygons
+  if (bb && (pos.x < bb[0] - R || pos.x > bb[2] + R || pos.z < bb[1] - R || pos.z > bb[3] + R)) return;
   let inside = false, best = Infinity, bx = 0, bz = 0;
   for (let i = 0, j = poly.length - 1; i < poly.length; j = i++) {
     const [ax, az] = poly[j], [cx, cz] = poly[i];
@@ -172,9 +176,11 @@ export function walkInput() {
 }
 
 export function walkPlayer(G) {
+  const S0 = G.walkStart || { x: 8, z: 0, yaw: -Math.PI / 2 }; // hifi: spawn or ?at=<id> viewpoint
+  const REGION = G.walkRegion || REGION0;
   const p = {
-    pos: new Vector3(8, 0, 0), vel: new Vector3(), yaw: -Math.PI / 2, pitch: 0, health: 100, maxHealth: 100, alive: true, onGround: true,
-    sprinting: false, crouching: false, ads: 0, speed: 0, eye: new Vector3(8, EYE, 0), forward: new Vector3(1, 0, 0), enabled: true,
+    pos: new Vector3(S0.x, 0, S0.z), vel: new Vector3(), yaw: S0.yaw, pitch: 0, health: 100, maxHealth: 100, alive: true, onGround: true,
+    sprinting: false, crouching: false, ads: 0, speed: 0, eye: new Vector3(S0.x, EYE, S0.z), forward: new Vector3(1, 0, 0), enabled: true,
     reset() {}, damage() {}, heal() {}, addRecoil() {}, addShake() {}, update() {},
   };
   const cam = G.camera;

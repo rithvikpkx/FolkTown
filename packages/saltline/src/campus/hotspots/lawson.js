@@ -29,7 +29,7 @@ function lettering() {
   if (!hasDOM) return null;
   const c = cv(1024, 96), g = c.getContext('2d');
   g.fillStyle = '#ddd6c6'; g.fillRect(0, 0, 1024, 96);
-  g.fillStyle = '#77736c'; g.font = '600 30px "Trajan Pro", Georgia, "Times New Roman", serif'; g.textAlign = 'center'; g.textBaseline = 'middle';
+  g.fillStyle = '#4a4741'; g.font = 'bold 34px "Trajan Pro", Georgia, "Times New Roman", serif'; g.textAlign = 'center'; g.textBaseline = 'middle';
   g.fillText('LAWSON  COMPUTER  SCIENCE  BUILDING', 512, 40);
   return ctex(c);
 }
@@ -37,7 +37,7 @@ function lettering() {
 function mats() {
   const stone = pbr('hifi/math/concrete', { color: 0xf0e8d6, ns: 0.25 });
   const M = {
-    brick: pbr('hifi/lawson/brick-red', { color: 0xcc7a70, ns: 0.9 }),
+    brick: pbr('hifi/math/brick-dark', { color: 0x94473d, ns: 0.9 }),
     stone,
     glass: glassMat({ color: 0x3f5868, roughness: 0.06, metalness: 0.7 }),
     tglass: glassMat({ color: 0x10161c, roughness: 0.04, metalness: 0.85 }),
@@ -48,7 +48,7 @@ function mats() {
   };
   const Std = stone.constructor;
   M.canopy = hasDOM ? new Std({ map: lettering(), roughness: 0.85 }) : stone;
-  M.far = hasDOM ? new Std({ map: bayTexture({ wall: '#7a3a32', win: '#33404a', frame: '#d8d2c4', wx: [0.38, 0.62], wy: [0.28, 0.78], band: { color: '#d8d0bf', y0: 0, y1: 0.08 } }), roughness: 0.9 }) : flat(0x7a3a32);
+  M.far = hasDOM ? new Std({ map: bayTexture({ wall: '#6a3229', win: '#33404a', frame: '#d8d2c4', wx: [0.38, 0.62], wy: [0.28, 0.78], band: { color: '#d8d0bf', y0: 0, y1: 0.08 } }), roughness: 0.9 }) : flat(0x7a3a32);
   return M;
 }
 
@@ -192,7 +192,7 @@ function nearKit(M) {
 function farKit(M) {
   const K = new Kit(M);
   K.ringWalls('far', FP, 0, Y_PAR, 1 / 3.4);
-  K.cap('farStone', FP, Y_ROOF);
+  K.cap('roof', FP, Y_ROOF);
   K.obox('farStone', Lp(-6.2, -2.6), Lp(6.2, -2.6), 6.8, 0, 11.9);
   K.obox('farStone', Lp(-5, -2.6), Lp(5, -2.6), 6.8, 11.9, 15.3);
   K.obox('farStone', Lp(-3.1, -4.5), Lp(3.1, -4.5), 6, 15.3, 19.2);

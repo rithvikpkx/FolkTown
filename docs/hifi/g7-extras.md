@@ -13,7 +13,7 @@ This file covers 3rd & West and the summary.
 
 | id | world centre | tris near / far | draws near | downloaded assets | solids | viewpoint: eye → look |
 |---|---|---|---|---|---|---|
-| `third-west` | (-1329, 46), footprint ring | 75,546 / 170 | 27 | 0 MB (canvases) | 1 (footprint ring; courtyards walkable) | (-1262, 1.6, 20) → (-1330, 10, 32) |
+| `third-west` | (-1329, 46), footprint ring | 104,588 / 170 | 27 | 0 MB (canvases) | 1 (footprint ring; courtyards walkable) | (-1262, 1.6, 20) → (-1330, 10, 32) |
 | `props-drum` | (-402, 5) | 12.5k / 392 | — | 0.37 MB | carriage | (-403, 1.6, -3) → (-402, 1.9, 5) |
 | `props-diversity-tree` | (-70.9, 138.4) | 10.6k / 286 | — | 1.3 MB | 9 (trunk + café furniture) | (-64, 1.6, 136) → (-70.9, 2, 138.4) |
 | `props-statue` | (-256.8, -818) | 68.7k / 2.8k | 11 | 0.43 MB | 2 (pedestal octagon, light pole) | (-250, 1.7, -804.5) → (-256.8, 4, -818) |
@@ -57,12 +57,13 @@ Ground floors are storefront (lit interior backdrop), brick base, or lobby.
 
 ### Far LOD and rounds
 - **Far LOD:** prism walls plus roof, 170 tris, swapped at about 260 m.
-- **Render-vs-photo rounds:** 4. They fixed:
+- **Render-vs-photo rounds:** 5. They fixed:
   - the sign UVs, which hid the "3";
   - black vertical strips (the spandrel backing was in front of the glass);
   - the U zones on the plaza wing;
   - brick and panel tones, glass and interior tones;
-  - sapling-scale trees and smaller shrubs.
+  - sapling-scale trees and smaller shrubs;
+  - after coordinator review: muted brown-taupe brick, lighter full-height storefront glazing, and lush curving planting beds with curving walks in the north courtyard.
 
 ### Shots
 | file | shows |

@@ -9,7 +9,7 @@ Coordinates: x is east and z is south, with the origin at the Bell Tower. Russel
 | id | world centre | near tris | far tris | draws near / far | textures (MB, shared folder) | solids |
 |---|---|---|---|---|---|---|
 | `bcc` | (-461, -26) | 6,026 | 196 | 23 / 3 | 0.54 (brick-orange + normal) | OSM way/158620074 ring |
-| `bechtel` | (-400, -26) | 3,432 | 50 | 24 / 3 | 0.63 (brick-red + normal) | OSM way/693623661 ring |
+| `bechtel` | (-400, -26) | 3,680 | 50 | 25 / 3 | 0.63 (brick-red + normal) | OSM way/693623661 ring |
 | `hagle` | (-402, 25) | 14,448 | 74 | 19 / 5 | 0.54 (brick-orange + normal) | OSM way/960201468 ring |
 | `honors` | (-470, 110); HCRN about (-472, 55), HCRS about (-458, 167) | 96,550 | 208 | 17 / 3 | 0.63 (brick-red + normal) | HCRN way/470285119 + HCRS way/518434567 rings |
 
@@ -29,11 +29,12 @@ The textures sit in one group folder, `public/campus/hifi/g4-west/` (1.1 MB in t
   - White octagonal roof lantern.
   - Site: entrance walk, mulch beds with ornamental-grass tufts, lamps.
 - **Bechtel Innovation Design Center**
-  - **Upper curtain wall** on the south face (5.5–10 m): transparent glass, aluminium mullions and transoms, timber fins and a lit interior with ceiling and floor.
-  - Dark band carrying **"BECHTEL INNOVATION DESIGN CENTER"**.
+  - **Three levels** (ground storefront plus two glazed floors, parapet 12.5 m). The brief's 34,465 sf over a ~1,090 m² footprint gives 3 floors, and the photo proportions give a ~4 m ground floor under a ~6.5 m curtain wall. LiDAR reads 10.9 m, but that may predate completion; the taller reading follows the photo.
+  - **Full-height curtain wall** on the south face and the Russell St return (4.8–11.4 m): reflective semi-transparent glass, a 1.5 m mullion grid with heavier mullions every third bay, transoms, a heavy transom at the level-3 floor line (8.1 m), timber fins, slab edge, ceilings, ducts and a guard rail behind the glass.
+  - Dark ground-floor storefront base with a projecting silver soffit, and a dark band carrying **"BECHTEL INNOVATION DESIGN CENTER"**.
   - Ground floor: recessed glazing between dark grey piers, and the SW entrance.
-  - Thick light-silver canted fascia.
-  - **Horizontal sunshade louvres** wrapping the SW corner.
+  - **Deep light-silver canted aluminium cornice band.**
+  - **Sunshade louvres** at the SW corner: open horizontal blades hung on 0.12 m vertical fins.
   - Russell St face: silver panels with a dark ribbed upper band, brick toward the north.
   - Brick rear with loading doors.
   - Roof: clipped-hexagon roof monitor and mechanical units.
@@ -79,13 +80,15 @@ The textures sit in one group folder, `public/campus/hifi/g4-west/` (1.1 MB in t
   - Honors glass-box spandrels changed to white.
   - Hagle paving changed to rows of single triangles.
   - Aerial and far shots checked for every id.
+- **Round 4 (coordinator review, 1 Dec):**
+  - Bechtel: rebuilt as 3 levels (12.5 m) with the full curtain wall, mullion grid, deep cornice band, dark storefront base and soffit, and vertical fins on the louvres. Two render-vs-photo rounds.
 - Side-by-sides: `*-vs-photo-*.jpg`, reference photo left, render right.
 
 ### Suggested fast-travel viewpoints (eye level, on the street or sidewalk)
 | id | camera x, y, z | look at |
 |---|---|---|
 | bcc | -437.5, 1.7, -3.5 | -452, 6, -18 |
-| bechtel | -427, 1.7, 3 | -398, 5, -12 |
+| bechtel | -425, 1.7, 11 | -400, 6.5, -14 |
 | hagle | -440, 1.7, -9 | -410, 9, 18 |
 | honors | -461, 1.7, -9 | -461, 12, 30 (HCRS: -436, 1.7, 118 → -458, 12, 165) |
 
@@ -96,7 +99,7 @@ The textures sit in one group folder, `public/campus/hifi/g4-west/` (1.1 MB in t
   - no World's Largest Drum (G7 owns it), and no "THANK YOU!" banner
   - drum glazing is simplified to horizontal tiers
 - **Bechtel:**
-  - the sunshade louvres read as fairly solid screens at grazing angles
+  - the 12.5 m height is a judgement call: it follows the floor area and the photo, not the 10.9 m LiDAR
   - the north and east faces are approximations, with no close photos
 - **BCC:**
   - cast-stone colour comes from evening and car photos

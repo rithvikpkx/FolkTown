@@ -32,7 +32,10 @@ export async function build(G = {}, zone = {}) {
     mull: new MeshStandardMaterial({ side: DoubleSide, color: 0x7d8186, metalness: 0.5, roughness: 0.4 }),
     base: new MeshStandardMaterial({ side: DoubleSide, color: 0x6f6b66, roughness: 0.8 }),
   });
-  M.brickBrown = M.brickBrown.clone(); M.brickBrown.color.setHex(0xb88478); // photo: redder, less orange than the shared tint
+  M.brickBrown = M.brickBrown.clone(); M.brickBrown.color.setHex(0xc4d0f4); // photo: lighter orange-tan than the shared tint
+  M.glassH = new MeshStandardMaterial({ side: DoubleSide, color: 0xb8d6f0, emissive: 0x1c3450, metalness: 0.3, roughness: 0.05, transparent: true, opacity: 0.45, depthWrite: false }); // drum + strip: light blue, see-through
+  M.interiorH = new MeshStandardMaterial({ side: DoubleSide, color: 0xf0e2c4, emissive: 0x7a6440, roughness: 0.9 });
+  M.glass = M.glass.clone(); M.glass.color.setHex(0x7fa2c2); M.glass.metalness = 0.6; // punched windows: lighter, bluer
   const k = new Kit(M), A = 0.25;
 
   // ---------- brick block faces: limestone ground storey, belts, cornice, grouped windows ----------
@@ -83,8 +86,9 @@ export async function build(G = {}, zone = {}) {
 
   // ---------- glass curtain strip and entrance on 3rd St (x -410.1..-405.9) ----------
   const CS = k.face([-410.1, 12.8], [-405.9, 12.86], RING);
-  { const yT = 19.9; k.quad(k.b('glassDark'), CS, 0, 0, CS.L, yT, -0.3);
-    k.quad(k.b('interior'), CS, 0, 0, CS.L, yT, -5);
+  { const yT = 19.9; k.quad(k.b('glassH'), CS, 0, 0, CS.L, yT, -0.3);
+    k.quad(k.b('interiorH'), CS, 0, 0, CS.L, yT, -5);
+    for (const y of [4.8, 8.8, 12.8, 16.8]) { const P = CS.P; k.b('white').q(P(0, y - 0.35, -0.4), P(CS.L, y - 0.35, -0.4), P(CS.L, y - 0.35, -5), P(0, y - 0.35, -5)); k.slab('dark', CS, 0, y - 0.35, CS.L, y, -0.7, -0.4, 1); }
     for (let i = 0; i <= 4; i++) { const s = (CS.L * i) / 4; k.slab('canopy', CS, s - 0.06, 0, s + 0.06, yT, -0.35, -0.05); }
     for (const y of [3.0, 4.8, 6.8, 8.8, 10.8, 12.8, 14.8, 16.8, yT - 0.1]) k.slab('canopy', CS, 0, y - 0.06, CS.L, y + 0.06, -0.35, -0.08);
     for (const s of [0, CS.L]) k.slab('lime', CS, s - 0.25, 0, s + 0.25, 0.6, -0.3, 0.02, A);
@@ -102,14 +106,15 @@ export async function build(G = {}, zone = {}) {
     const g = glazed(deg), L = f.L;
     if (g === 'big') {
       k.wall('lime', f, 0, DT, A, [[0, 0.55, L, 13.6]]);
-      k.quad(k.b('glass'), f, 0, 0.55, L, 13.6, -0.15);
-      k.quad(k.b('interior'), f, 0, 0.55, L, 13.6, -3.5);
+      k.quad(k.b('glassH'), f, 0, 0.55, L, 13.6, -0.15);
+      k.quad(k.b('interiorH'), f, 0, 0.55, L, 13.6, -3.5);
+      for (const y of [4.8, 8.8, 12.8]) { const P = f.P; k.b('white').q(P(0, y - 0.35, -0.3), P(L, y - 0.35, -0.3), P(L, y - 0.35, -3.5), P(0, y - 0.35, -3.5)); k.slab('dark', f, 0, y - 0.35, L, y, -0.6, -0.3, 1); }
       if (i % 2 === 0) k.slab('mull', f, -0.04, 0.55, 0.04, 13.6, -0.18, 0.02);
       for (const y of [0.55, 3.6, 4.8, 6.9, 8.8, 10.9, 12.8, 13.55]) k.slab('mull', f, 0, y - 0.05, L, y + 0.05, -0.18, 0.0);
     } else if (g === 'strip') {
       const hs = [[0, 0.6, L, 4.2], [0, 5.6, L, 8.4], [0, 9.6, L, 12.4]];
       k.wall('lime', f, 0, DT, A, hs);
-      for (const h of hs) { k.quad(k.b('glass'), f, 0, h[1], L, h[3], -0.15); k.quad(k.b('interior'), f, 0, h[1], L, h[3], -3); k.slab('mull', f, 0, h[1], L, h[1] + 0.08, -0.18, 0); k.slab('mull', f, 0, h[3] - 0.08, L, h[3], -0.18, 0); k.slab('mull', f, 0, (h[1] + h[3]) / 2 + 0.6, L, (h[1] + h[3]) / 2 + 0.68, -0.18, 0); }
+      for (const h of hs) { k.quad(k.b('glassH'), f, 0, h[1], L, h[3], -0.15); k.quad(k.b('interiorH'), f, 0, h[1], L, h[3], -3); k.slab('mull', f, 0, h[1], L, h[1] + 0.08, -0.18, 0); k.slab('mull', f, 0, h[3] - 0.08, L, h[3], -0.18, 0); k.slab('mull', f, 0, (h[1] + h[3]) / 2 + 0.6, L, (h[1] + h[3]) / 2 + 0.68, -0.18, 0); }
       if (i % 2 === 0) k.slab('mull', f, -0.04, 0.6, 0.04, 12.4, -0.18, 0.02);
     } else {
       k.wall('lime', f, 0, DT, A);
@@ -141,7 +146,7 @@ export async function build(G = {}, zone = {}) {
   k.box('alum', -400, TOP - 0.6, 22, -392, TOP + 1.8, 30); k.box('alum', -412, TOP - 0.6, 27, -406, TOP + 1.2, 34); k.box('dark', -390, TOP - 0.6, 32, -387, TOP + 2.4, 35);
 
   // ---------- site ----------
-  k.flat('tri', [[-437.2, -6.2], [-423.8, -6.2], [-423.8, 6.4], [-437.2, 6.4]], 0.05, 0.25);
+  k.flat('tri', [[-437.2, -6.2], [-423.8, -6.2], [-423.8, 8.6], [-437.2, 8.6]], 0.05, 0.25); // reaches the corner walk
   k.flat('walk', [[-424.0, 8.6], [-384.0, 8.6], [-384.0, 12.9], [-410.1, 12.8], [-414.5, 10.1], [-419.2, 12.7], [-419.2, 38.4], [-424.0, 38.4]], 0.035, 0.25);
   // planting beds in front of the brick wing (leave the sidewalk around (-402, 5) clear for G7's drum prop)
   k.flat('mulch', [[-399.6, 11.0], [-386.0, 11.2], [-386.0, 13.1], [-399.6, 12.95]], 0.045, 0.3);

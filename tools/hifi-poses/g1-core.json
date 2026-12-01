@@ -1,0 +1,104 @@
+{
+ "bt-tour": {
+  "h": "belltower",
+  "cam": "-60,60,40,0,28,0",
+  "fov": 40,
+  "size": 900
+ },
+ "bt-eye": {
+  "h": "belltower",
+  "cam": "-14,1.7,12,0,14,0.7",
+  "fov": 70,
+  "size": 900
+ },
+ "bt-tele": {
+  "h": "belltower",
+  "cam": "-35,20,30,0,40,0.7",
+  "fov": 25,
+  "size": 900
+ },
+ "bt-arcade": {
+  "h": "belltower",
+  "cam": "-3.5,1.7,3.5,1.5,4.5,-1.5",
+  "fov": 75,
+  "size": 900
+ },
+ "bt-aerial": {
+  "h": "belltower",
+  "cam": "30,70,60,0,20,0.7",
+  "fov": 45,
+  "size": 900
+ },
+ "bt-far": {
+  "h": "belltower",
+  "cam": "-400,60,0,0,25,0.7",
+  "fov": 12,
+  "size": 900
+ },
+ "bt-herzog": {
+  "h": "belltower",
+  "cam": "-118,1.7,-7.5,0,40,0.7",
+  "fov": 11,
+  "size": 900
+ },
+ "bt-sw": {
+  "h": "belltower",
+  "cam": "-22,1.7,-20,0,22,0.7",
+  "fov": 65,
+  "size": 900
+ },
+ "walc-nw": {
+  "h": "walc",
+  "cam": "-12,1.6,-78,55,9,-22",
+  "fov": 50,
+  "size": 900
+ },
+ "walc-colonnade": {
+  "h": "walc",
+  "cam": "30,1.7,-10,48,8,-10",
+  "fov": 70,
+  "size": 900
+ },
+ "walc-plaza": {
+  "h": "walc",
+  "cam": "25,1.7,-45,40,3,0",
+  "fov": 65,
+  "size": 900
+ },
+ "walc-aerial": {
+  "h": "walc",
+  "cam": "-30,75,-10,70,5,-10",
+  "fov": 45,
+  "size": 900
+ },
+ "walc-east": {
+  "h": "walc",
+  "cam": "130,1.7,-12,90,8,-12",
+  "fov": 65,
+  "size": 900
+ },
+ "walc-south": {
+  "h": "walc",
+  "cam": "60,1.7,70,65,8,20",
+  "fov": 65,
+  "size": 900
+ },
+ "walc-far": {
+  "h": "walc",
+  "cam": "-250,60,-10,71,10,-11.5",
+  "fov": 12,
+  "size": 900
+ },
+ "bt-fast": {
+  "h": "belltower",
+  "cam": "14,1.7,22,0,24,0.7",
+  "fov": 70,
+  "size": 900
+ },
+ "walc-fast": {
+  "h": "walc",
+  "cam": "27,1.7,-5,48,8,-8",
+  "fov": 70,
+  "size": 900
+ }
+}

@@ -39,6 +39,43 @@ facades for A/B).
 * **Hips/roof caps**: `region.js` `addHips` and `env/roofs.js` `addRoofs` skip buildings
   the context massing has already roofed (`ctxRoofed`).
 
+## Building features (READY 2)
+
+* Churches: square brick tower with limestone belt at a gable end, crowned with a slate
+  spire (55%) or a low pyramid. Greek houses: two storey porticos with posts and a
+  pediment (50%). Academic, residence and apartment buildings over 900 m²: precast entrance
+  canopies on two columns over doors (65%). Retail: sloped coloured awnings over each door.
+
+## Vegetation (READY 2)
+
+* `tools/alt-context/build-ctx-veg.mjs` bakes `public/campus/ctx/veg.bin` (338 KB, 8 bytes
+  a tree) for the full extent: 43,288 trees. OSM trees 5,488 (species from
+  `genus`/`species`/`leaf_type`), woods 27,900 (jittered 7 m grid inside the 29 OSM woods,
+  McCormick and Stewart Woods included), scrub 376, street trees 6,174 (11 m spacing in the
+  tree lawn just beyond each residential/tertiary road's half width), yard trees 3,350
+  (front and back yards of houses). Buildings, roads, water, parking, pitches, golf
+  playing surfaces, aeroways and farmland are excluded.
+* `vegetation.js` `loadContextTrees` streams veg.bin after the zone trees, keeps those in
+  the zone bounds, drops duplicates within 2.5 m of zone trees, anything inside hero
+  `covers`, colliders, fields and hard areas (parking, plaza, road, water, golf surfaces,
+  pitch, track, aeroways). Extra trees are left out of collision (agreed with world).
+* `env/trees.js` `buildWalkTrees`: 32 m cell grid with per tree LOD radii (street trees 3D
+  to 60 m, billboard cards to 150 m; woods 24/72 m), instanced per species (oak, maple,
+  honey locust, linden, ornamental pear, spruce; autumn colours, some bare), capped
+  instance counts. Beyond that a GPU impostor layer: static merged quads per 256 m chunk
+  with a 7 column atlas (6 species plus bare twigs) that the vertex shader collapses inside
+  the near radius, so the whole extent's trees draw in a handful of calls. API unchanged
+  for the hotspots that call it.
+
+## Look rounds
+
+* Round 1: grey boxes replaced; palette too uniform. Round 2: NE houses read well, hip
+  roofs too dark (zone hip colour), trees near spawn only. Round 3: trees bucketed around
+  spawn in shots (fixed in the shot tool), too few street/yard trees in the NE (veg bake
+  respaced), bare trees invisible from the air (twig stipple in the impostor atlas).
+  Round 4 (`r4-*.jpg`): church spires, NE street and yard trees dense, impostor forest at
+  range, all poses error free.
+
 ## Stats (today's zone, 466 colliders)
 
 * 466 zone colliders, all non-hero ones rebuilt: 37 merged meshes (one draw each, one
@@ -63,10 +100,11 @@ facades for A/B).
   and the other way round.
 * Colours are per type palette plus hash, not yet sampled per building from aerial or
   Street View photos.
-* Churches have no towers or steeples yet; frat porches have posts but no columns or
-  pediments; retail has storefront glazing but no awnings or signs.
-* Vegetation, landscape (golf, woods, fields, farmland) and the full extent are not done yet
-  (they wait on world's extended zone for placement; work in progress).
+* Retail has storefronts and awnings but no signs. Today's zone has little State St
+  retail; the extended zone brings it.
+* Landscape modules (golf flags and bunker lips, cart paths, fields furniture, farmland
+  rows, Horticulture and Pickett Park detail, hedges, fences) are next, on world's extended
+  zone.
 
 ## Assets
 
@@ -80,4 +118,4 @@ facades for A/B).
 | CorrugatedSteel007A | https://ambientcg.com/view?id=CorrugatedSteel007A | ambientCG (Lennart Demes) | CC0 |
 | RoofingTiles003 | https://ambientcg.com/view?id=RoofingTiles003 | ambientCG (Lennart Demes) | CC0 |
 | Concrete031 | https://ambientcg.com/view?id=Concrete031 | ambientCG (Lennart Demes) | CC0 |
-| Building footprints and tags | https://overpass-api.de (OpenStreetMap) | OSM contributors | ODbL |
+| Building footprints and tags, trees, woods, roads (veg bake) | https://overpass-api.de (OpenStreetMap) | OSM contributors | ODbL |

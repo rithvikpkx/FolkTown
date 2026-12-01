@@ -93,7 +93,8 @@ const MEMBRANE = ['#8f8b85', '#a19d96', '#7d7a76', '#b5b2aa', '#9a958c'];
 const BARN = ['#8a2f22', '#9a3a2a', '#7c2a20', '#d8d4cc', '#b0aca2'];
 const METAL_ROOF = ['#6d7276', '#8a8f92', '#5a5f5c', '#7a3b2e', '#3f4a52'];
 const SLATE = ['#4b4a4e', '#56535a', '#3e3f44'];
-const TERRA = ['#a3553c', '#9a4e38', '#b0624a'];
+const TERRA = ['#b65e40', '#ad573c', '#bf6a4a'];
+const AWNING = ['#2f4a3a', '#5a2a2a', '#1f2a3a', '#2a2a2a', '#7a5a2a', '#3a3a46', '#6a1f24', '#c9a14a'];
 
 // facade programs: style, wall height params (fh = floor height, gf = ground floor), bay, window, sill, base band
 const PROG = {
@@ -193,6 +194,11 @@ function design(f, c, tags, ctx) {
   D.porch = (type === 'house' && r() < 0.62) || (type === 'greek' && r() < 0.85);
   D.chimney = (type === 'house' && r() < 0.55) || type === 'greek';
   D.levels = +(tags.l || tags['building:levels']) || 0;
+  // extra features (drawn after everything above so the earlier random picks stay stable)
+  D.tower = type === 'church' && area > 120 && r() < 0.8 ? { spire: r() < 0.55, h: 4 + r() * 9, end: r() < 0.5 ? -1 : 1 } : null;
+  D.canopy = (type === 'academic' || type === 'residence' || type === 'apartments' && area > 900) && r() < 0.65;
+  D.awning = type === 'retail' && r() < 0.75 ? srgb(pickOf(r, AWNING)) : null;
+  D.portico = type === 'greek' && r() < 0.5;
   return D;
 }
 
@@ -495,11 +501,26 @@ function building(g, f, c, D) {
       g.set({ ...plainWall, layer: LY.brickA, tint: srgb(pickOf(r, BRICK_HOUSE)) });
       g.box(x, z, 0.45, 0.35, Math.atan2(first.dirA[2], first.dirA[0]), E, roofTop + 0.9);
     }
+    if (first && D.tower) { // church tower at one gable end, with a spire or a low pyramid cap
+      const T = D.tower, tw = clamp(first.hb * 0.85, 2.6, 6.5), sg = T.end, ang = Math.atan2(first.dirA[2], first.dirA[0]);
+      const ctr = first.W(sg * Math.max(0, first.ha - tw / 2), 0, 0), top = roofTop + T.h;
+      g.set({ ...plainWall, layer: D.wall, tint: D.tint });
+      g.box(ctr[0], ctr[2], tw / 2, tw / 2, ang, base - plinth, top);
+      g.set({ ...plainWall, layer: D.trim, tint: srgb('#d8ccb0') });
+      g.box(ctr[0], ctr[2], tw / 2 + 0.12, tw / 2 + 0.12, ang, top - 0.35, top + 0.05); // limestone belt at the top
+      g.set({ ...roofSet, style: 0 });
+      const ph = T.spire ? tw * 2.6 : tw * 0.55, c0 = Math.cos(ang), s0 = Math.sin(ang), hw = tw / 2 + 0.15;
+      const k = [[-hw, -hw], [hw, -hw], [hw, hw], [-hw, hw]].map(([u, w]) => [ctr[0] + u * c0 - w * s0, top + 0.05, ctr[2] + u * s0 + w * c0]);
+      const apex = [ctr[0], top + 0.05 + ph, ctr[2]];
+      for (let i = 0; i < 4; i++) { const a = k[i], b = k[(i + 1) % 4]; g.poly([a, b, apex], [(a[0] + b[0]) / 2 - ctr[0], 0.3, (a[2] + b[2]) / 2 - ctr[2]]); }
+      roofTop = Math.max(roofTop, apex[1]);
+    }
   }
   // ---- porch on the door edge (houses, fraternities)
   if (D.porch && byL[0] && byL[0].L > 6) {
     const e = byL[0], a = ring[e.i], b = ring[(e.i + 1) % ring.length], ux = (b[0] - a[0]) / e.L, uz = (b[1] - a[1]) / e.L, nx = e.nx / e.L, nz = e.nz / e.L;
-    const w = Math.min(e.L * (D.type === 'greek' ? 0.55 : 0.5 + 0.4 * r()), 14), dep = D.type === 'greek' ? 2.8 : 2.2, ph = Math.min(gf, 3.1) + 0.1;
+    const w = Math.min(e.L * (D.type === 'greek' ? 0.55 : 0.5 + 0.4 * r()), 14), dep = D.type === 'greek' ? 2.8 : 2.2;
+    const ph = D.portico ? Math.min(E - base - 0.3, gf + fh) : Math.min(gf, 3.1) + 0.1;
     const du = doors.get(e.i) ?? e.L / 2, cU = clamp(e.L - du, w / 2 + 0.3, e.L - w / 2 - 0.3); // door u is measured from b
     const cx = a[0] + ux * cU + nx * dep / 2, cz = a[1] + uz * cU + nz * dep / 2, ang = Math.atan2(uz, ux);
     g.set({ ...plainWall, layer: LY.precast, tint: srgb('#e9e6de') });
@@ -509,6 +530,34 @@ function building(g, f, c, D) {
     for (let k = 0; k < posts; k++) {
       const t = -w / 2 + 0.2 + (k * (w - 0.4)) / (posts - 1);
       g.box(cx + ux * t + nx * (dep / 2 - 0.2), cz + uz * t + nz * (dep / 2 - 0.2), D.type === 'greek' ? 0.22 : 0.1, D.type === 'greek' ? 0.22 : 0.1, ang, base + 0.35, base + ph);
+    }
+    if (D.portico) { // triangular pediment over the portico front
+      const fx = cx + nx * dep / 2, fz = cz + nz * dep / 2, y0 = base + ph + 0.22, pk = Math.min(w * 0.2, 2.2);
+      const L0 = [fx - ux * w / 2, y0, fz - uz * w / 2], R0 = [fx + ux * w / 2, y0, fz + uz * w / 2], A0 = [fx, y0 + pk, fz];
+      const back = (p) => [p[0] - nx * dep, p[1], p[2] - nz * dep];
+      g.poly([L0, R0, A0], [nx, 0, nz]);
+      g.set({ ...roofSet, style: 0 });
+      g.poly([L0, A0, back(A0), back(L0)], [-ux + nx * 0.01, 1, -uz]);
+      g.poly([R0, back(R0), back(A0), A0], [ux, 1, uz]);
+    }
+  }
+  // ---- entrance canopies (academic / residence) and storefront awnings (retail) over each door
+  if (D.canopy || D.awning) for (const [i, du] of doors) {
+    const a = ring[i], b = ring[(i + 1) % ring.length], L = Math.hypot(b[0] - a[0], b[1] - a[1]); if (L < 6) continue;
+    const ux = (a[0] - b[0]) / L, uz = (a[1] - b[1]) / L, nx = (b[1] - a[1]) / L, nz = -(b[0] - a[0]) / L, ang = Math.atan2(uz, ux);
+    if (D.awning) { // sloped fabric awning across most of the storefront
+      const w = Math.min(L - 1, Math.max(6, L * 0.85)), u = clamp(du, w / 2 + 0.3, L - w / 2 - 0.3), y1 = base + Math.min(gf, 4.5) - 0.35, y0 = y1 - 0.75, dp = 1.4;
+      const p = (t, o, y) => [b[0] + ux * (u + t) + nx * o, y, b[1] + uz * (u + t) + nz * o];
+      g.set({ ...plainWall, layer: LY.siding, tint: D.awning });
+      g.poly([p(-w / 2, 0.05, y1), p(w / 2, 0.05, y1), p(w / 2, dp, y0), p(-w / 2, dp, y0)], [nx, 1, nz]);
+      g.poly([p(-w / 2, dp, y0), p(w / 2, dp, y0), p(w / 2, dp, y0 - 0.3), p(-w / 2, dp, y0 - 0.3)], [nx, 0, nz]);
+      for (const sg of [-1, 1]) g.poly([p(sg * w / 2, 0.05, y1), p(sg * w / 2, dp, y0), p(sg * w / 2, dp, y0 - 0.3), p(sg * w / 2, 0.05, y0 - 0.3)], [ux * sg, 0, uz * sg]);
+    } else { // flat precast canopy on two columns
+      const w = Math.min(L - 1, 5.5), dp = 2.6, y = base + Math.min(gf, 4.2) - 0.25, u = clamp(du, w / 2 + 0.3, L - w / 2 - 0.3);
+      const cx = b[0] + ux * u + nx * dp / 2, cz = b[1] + uz * u + nz * dp / 2;
+      g.set({ ...plainWall, layer: D.trim, tint: srgb('#d6cfbf') });
+      g.box(cx, cz, w / 2, dp / 2, ang, y, y + 0.45, true);
+      for (const sg of [-1, 1]) g.box(cx + ux * sg * (w / 2 - 0.3) + nx * (dp / 2 - 0.3), cz + uz * sg * (w / 2 - 0.3) + nz * (dp / 2 - 0.3), 0.18, 0.18, ang, base, y);
     }
   }
   return { E, roofTop };

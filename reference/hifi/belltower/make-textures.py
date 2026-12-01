@@ -38,7 +38,8 @@ def fam(a, n):
     m = np.median(a, 0); lum = a.mean(1); k = np.clip(lum / lum.mean(), 0.7, 1.35)
     return np.clip(m[None] * k[R.integers(0, len(k), n), None] + R.standard_normal((n, 3)) * 5, 0, 255)
 rm, dm = np.median(red, 0), np.median(dark, 0)
-pal = np.concatenate([fam(red, 580), fam(dark, 340), np.clip((rm * 0.55 + dm * 0.45) + R.standard_normal((80, 3)) * 8, 0, 255)])
+# round 2: the photos read as a fairly uniform red-brown wall; the dark bricks are a minority (~10 %)
+pal = np.concatenate([fam(red, 800), fam(dark, 100), np.clip((rm * 0.7 + dm * 0.3) + R.standard_normal((100, 3)) * 8, 0, 255)])
 print('brick families red', rm.astype(int), 'dark', dm.astype(int))
 
 def brick():
@@ -91,10 +92,39 @@ def limestone(joints):
         img = img * (1 - 0.35 * m)
     Image.fromarray(np.clip(img, 0, 255).astype(np.uint8)).save(os.path.join(OUT, 'ashlar.jpg' if joints else 'stone.jpg'), quality=85)
 
+def rusticated():
+    # base piers: horizontal V-channel rustication every 0.6 m (deep shadow under each course, light lip above), faint
+    # vertical joints every 1.2 m staggered; 2.4 m tile.  + normal map from the channel profile.
+    N = 1024; px = N / 2.4
+    base = np.array([222, 216, 200], np.float32)
+    n1, n2 = noise(N, 6, 31), noise(N, 8, 32)
+    img = base * (0.9 + 0.14 * n1[..., None]) * (0.96 + 0.06 * n2[..., None])
+    fl = R.random((N, N)) > 0.996; img[fl] *= 0.86
+    yy = (np.arange(N) / px) % 0.6  # metres into the course (0 = top joint)
+    cw = 0.045  # half-width of the channel (m)
+    dist = np.minimum(yy, 0.6 - yy)  # distance to the nearest joint
+    prof = np.clip(1 - dist / cw, 0, 1)  # 1 at the joint, 0 outside the channel
+    hgt = np.tile((1 - prof)[:, None], (1, N)).astype(np.float32)
+    shade = np.ones(N, np.float32)
+    shade[(yy < cw)] = 0.62  # upper face of the channel (looks down, in shadow)
+    shade[(yy > 0.6 - cw)] = 1.08  # lower lip (catches light)
+    shade[(dist < 0.008)] = 0.45
+    img *= shade[:, None, None]
+    d = ImageDraw.Draw(m := Image.new('L', (N, N), 0))
+    for r in range(4):
+        y = int(r * 0.6 * px); off = (r % 2) * 0.6
+        for k in range(3):
+            x = int(((k * 1.2 + off) % 2.4) * px); d.line([(x, y), (x, int(y + 0.6 * px))], fill=255, width=3)
+    m = np.asarray(m.filter(ImageFilter.GaussianBlur(1.2)), np.float32)[..., None] / 255
+    img = img * (1 - 0.3 * m)
+    Image.fromarray(np.clip(img, 0, 255).astype(np.uint8)).save(os.path.join(OUT, 'ashlar-rust.jpg'), quality=85)
+    normal_from(hgt, 'ashlar-rust-n.jpg', 4)
+
 def pavers():
     N = 1024; px = N / 2.4; s = 0.2
     img = np.zeros((N, N, 3), np.float32) + np.array([70, 66, 60], np.float32); hgt = np.zeros((N, N), np.float32)
-    cols = np.array([[112, 98, 90], [96, 84, 78], [128, 92, 76], [86, 80, 76], [120, 108, 98], [104, 72, 62]], np.float32)
+    # round 2: grey / tan tumbled concrete cobbles (Street View under the tower), no red
+    cols = np.array([[138, 134, 126], [122, 118, 112], [150, 140, 124], [112, 110, 106], [160, 152, 138], [128, 120, 108]], np.float32)
     n1 = noise(N, 6, 21)
     yy, xx = np.mgrid[0:int(s * px), 0:int(s * px)].astype(np.float32); c0 = s * px / 2
     # rounded-square stone mask
@@ -124,5 +154,5 @@ def plaque():
     edge = np.array([150, 112, 60], np.float32); a[r > 0.985] = edge
     Image.fromarray(np.clip(a, 0, 255).astype(np.uint8)).save(os.path.join(OUT, 'plaque.jpg'), quality=85)
 
-brick(); limestone(True); limestone(False); pavers(); plaque()
+brick(); limestone(True); limestone(False); rusticated(); pavers(); plaque()
 print(sorted(os.listdir(OUT)))

@@ -25,6 +25,7 @@ The hotspot loader finds building modules on its own. Fast travel, arenas, stree
 | `?hide=<m>` | Distance where a hotspot switches to its far proxy (default 650 m) |
 | `?facades=0` | Walk mode: no photo facades |
 | `?bench=1` | Camera tour along the mall to the Union (`TOUR` in `hifi/index.js`) |
+| `?prewarm=0` | Skip the texture and shader prewarm (`hifi/prewarm.js`), for comparison |
 
 ### Keys
 
@@ -42,6 +43,7 @@ The hotspot loader finds building modules on its own. Fast travel, arenas, stree
 | `street.js` | OSM street furniture as instanced meshes, oriented to the nearest path or road. One vertex-coloured markings mesh: road centre and edge lines, continental crosswalks, pitch surfaces and lines. Water surfaces |
 | `viewpoints.js` + `viewpoints.json` | Fast travel (see below) |
 | `arena.js` | Rotating fight areas for the shooter (see below) |
+| `prewarm.js` | Uploads textures and compiles materials behind the loading screen (see "Prewarm" below) |
 | `stubs/stub-box.js`, `stubs/stub-throw.js` | Test modules, loaded only with `?stubs=1`. One replaces a massing building with an orange box; the other throws, to exercise the fallback |
 
 ### How the loader works
@@ -102,6 +104,35 @@ The hotspot loader finds building modules on its own. Fast travel, arenas, stree
 - The arena rotates every 180 s, taking effect at the next player respawn.
 - Hooks in `modes/index.js`: `G.level.botSpawn`, `G.level.playerRespawn` and `G.level.botLeash`. Each is used only when the level provides it, so old maps behave exactly as before.
 
+### Prewarm (load-time texture upload and shader compile)
+
+- **Problem:** a hotspot's 1–2K textures (Memorial Mall, Loeb, BCC, Bechtel, CL50, Math, Bell Tower…) uploaded to the GPU the first time the hotspot came into view. Each upload stalled that frame by 80–700 ms. This was found by sampling which textures became resident on each long frame. Pathfinding, campus ticks and hotspot `update()` calls each cost under 0.2 ms per frame and are not the cause.
+- **Fix:** `installPrewarm(G, root)` wraps `G.render.onLevelReady` once:
+  - before it runs, every hidden object under the level root is made visible (culled hotspots, far proxies, module LOD levels), and every texture whose image is ready is uploaded with `renderer.initTexture`;
+  - then the normal `onLevelReady` does its `compileAsync(scene, camera)`, so the programs match the real render target, lights and fog;
+  - then visibility is restored.
+- Textures whose images were still loading are uploaded afterwards, at most one per frame. The level root is rescanned every 120 frames to catch textures that modules create lazily.
+- Stats are in `__hifi.warm`: `{textures, shown, ms, pending, late}`.
+- No shared file changed.
+- Checks with prewarm, after merging `high-fidelity-maps` 954de84:
+  - `node tools/saltline-check.mjs`: exit 0, 0 console errors. The first attempt failed with "chrome did not start" while the machine was loaded; the rerun passed.
+  - `PAGE='index.html?walk=1' node tools/saltline-check.mjs`: exit 0, 0 console errors.
+- **Cost:** about 4 s more under "Waiting for golden hour" on the loading screen; 272 textures are uploaded up front.
+- **Result, all modules, `q=medium`, uncapped, same machine load:**
+
+  | Run | p99 | Frames > 60 ms | Frames > 150 ms | Max |
+  |---|---|---|---|---|
+  | Shooter bench, prewarm off | 57.5 ms | 21 | 6 | 429 ms |
+  | Shooter bench, prewarm on | 47.3 ms | 11 | 2 | 313 ms |
+  | Walk at the Union (16 s), prewarm off | 75 ms | 26 | | |
+  | Walk at the Union (16 s), prewarm on | 46 ms | 1 | | 62 ms |
+
+  - With prewarm on, no long frame in the shooter bench uploads a hifi texture.
+  - The remaining shooter hitches are the first gunfight's effects (`fx_lit`, `fx_add`, `post-depthcopy` programs, decal textures), enemy textures and a few frames with no GPU work. Those belong to the shooter's own effects and enemies, not the map.
+- **The Union "38 fps":** this was measured in the first seconds after load, while textures were still uploading on first sight.
+  - Steady-state frame medians at the Union in walk mode are 11–17 ms (60–90 fps uncapped).
+  - Nothing at the Union is pathological. The cost is spread across hotspots, massing and street, and the CPU time per frame roughly equals the frame time.
+
 ### South extension (statue)
 
 - `hifi-campus` now reaches z -860. `bake-region.py` sets `minZ=-860`.
@@ -146,7 +177,9 @@ See "Checks and measurements" at the end.
 - The shooter's player start is the zone spawn next to the Bell Tower. `?at=` overrides it.
 - Grass can show through at the edges of some paved OSM areas, because the ground mask resolution is about 0.43 m/px.
 - `windsor` and `cary-quad` have no module yet; fast travel lists them as massing, and `[`/`]` skip them.
-- Performance with every module loaded is about the 45 fps target on a shared M1: 46–52 fps live at most spots, 38 in walk mode at the Union. The bench p99 is high (100–200 ms) because textures upload and facade chunks build lazily as the camera moves. Prewarming textures behind the loading screen would be the next step.
+- Performance with every module loaded meets the 45 fps target on a shared M1 at most spots. Prewarm removed the map's texture-upload hitches (see "Prewarm"). What remains:
+  - first-use shader and texture hitches in the shooter's own effects and enemies;
+  - lazy facade chunk builds (rare, under 100 ms).
 - `props-statue` takes about 0.9 s to build, about 9× the slowest other module. It is G7's to optimise.
 - Merge note: G2 changed `hotspots/union.js` and G1 changed `hotspots/memorial-mall.js`. Each file was changed by only one team, so git merges them cleanly, but the merged tree must keep those versions.
 

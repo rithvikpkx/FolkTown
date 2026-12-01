@@ -41,7 +41,14 @@ facades for A/B).
 
 ## Stats (today's zone, 466 colliders)
 
-STATS
+* 466 zone colliders, all non-hero ones rebuilt: 37 merged meshes (one draw each, one
+  material), 43,670 triangles in total for the medium tier (walls are one quad per edge; all
+  window, door and reveal detail is in the shader). Whole frame at the aerial poses: 1.38 M
+  triangles, 207 draw calls (all teams' content).
+* Textures: `facade-albedo.jpg` 1.3 MB + `facade-nrm.jpg` 2.3 MB (8 layers of 1024 squared).
+* `ctx-buildings.json` 180 KB (5,434 buildings, full extent).
+* No separate far LOD yet: at about 90 triangles a building the near mesh is already
+  cheaper than the 5k far budget; the shader drops reveal ray marching with distance.
 
 ## How to check
 
@@ -51,7 +58,15 @@ STATS
 
 ## Gaps (honest)
 
-GAPS
+* Roof forms come from OSM `roof:shape` (2 buildings), `roofs.json` classes (60) and type
+  defaults. A LiDAR roof shape bake is next; until then some flat roofed halls may be hipped
+  and the other way round.
+* Colours are per type palette plus hash, not yet sampled per building from aerial or
+  Street View photos.
+* Churches have no towers or steeples yet; frat porches have posts but no columns or
+  pediments; retail has storefront glazing but no awnings or signs.
+* Vegetation, landscape (golf, woods, fields, farmland) and the full extent are not done yet
+  (they wait on world's extended zone for placement; work in progress).
 
 ## Assets
 

@@ -43,6 +43,13 @@
     "fov": 55,
     "size": 900
   },
+  "g2-union-se": {
+    "h": "union",
+    "cam": "300,12,345,250,12,290",
+    "fov": 55,
+    "size": 900,
+    "q": "&season=summer"
+  },
   "g2-union-court": {
     "h": "union",
     "cam": "205,45,330,232,8,250",

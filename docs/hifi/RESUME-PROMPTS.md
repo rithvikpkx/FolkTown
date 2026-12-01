@@ -1,3 +1,5 @@
+> **Historical (finished 2026-12-01 02:22).** All teams completed and were merged. See `docs/hifi/HANDOFF.md` for the current state.
+
 # Resume prompts for the high-fidelity map teams
 
 Coordinator: each `hifi/<group>` branch is still checked out in an old agent worktree (see

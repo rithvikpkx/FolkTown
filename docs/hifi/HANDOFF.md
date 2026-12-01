@@ -1,79 +1,127 @@
-# HANDOFF — high-fidelity Purdue map (paused 2026-12-01 ~00:15)
+# HANDOFF: high-fidelity Purdue map (updated 2026-12-01 02:30)
 
-Read this first in a new session. Then read `docs/hifi-map.md` (contract), `docs/hifi/BRIEF.md`
-(team brief) and each team's `docs/hifi/<group>.md` → "## Status (paused)" on its branch.
+**Status: complete, deployed and waiting for the owner's approval.** Start every new session by
+reading this file. Then read `docs/build-status.md`, section "High-fidelity campus", for technical
+detail, and `docs/assets.md`, section "High-fidelity campus", for credits and licences.
 
-## The owner's request (verbatim intent)
+## 1. Where things stand
 
-- Use the photos in `/Users/rithvikpraveenkumar/Desktop/Purdue Campus map` (copied to
-  `reference/desktop-campus-map/`) to build a **fully high-quality, high-fidelity, super-detailed 3D
-  campus map** — **only the buildings that have pictures in that folder** for now; whole campus later.
-- Branch **`high-fidelity-maps`** holds this version of FolkTown. End product: **a playable game**
-  with the new map fully built.
-- Use **subagents (Claude Opus, `Model: inherit`) for everything** to go fast.
-- Get a **Vercel preview link** for `high-fidelity-maps` so the owner can play and approve it
-  **before merging into `mvp`**. Never merge to `mvp`/`main` without approval.
+| Item | Value |
+|---|---|
+| Branch | `high-fidelity-maps`, pushed. HEAD is `c29e432` plus this docs commit |
+| Preview (auto-deploys on push) | https://folktown-git-high-fidelity-maps-rithvikpkx-7614s-projects.vercel.app/ |
+| Vercel status for a commit | `/opt/homebrew/bin/gh api repos/rithvikpkx/FolkTown/commits/<sha>/statuses --jq '.[0].state'` |
+| `mvp` / `main` | **Not merged.** Merge only after the owner approves the preview |
+| Team branches `hifi/g1-core … hifi/g7-extras`, `hifi/integrator` | Local only, never pushed, all fully merged into `high-fidelity-maps` |
+| Team worktrees | Removed, except `../FolkTown-wt/g5-farwest`, which holds 832 KB of uncommitted raw Street View frames (`reference/hifi/g5-farwest/sv/`). It can be deleted with `git worktree remove --force` |
+| Never commit | `data/raw/apple-maps-walkthrough/` (untracked, 1.4 GB) and `.env.local` |
 
-## State of git
+## 2. How to play / URLs
 
-| Branch | SHA | Content |
-|---|---|---|
-| `high-fidelity-maps` (pushed) | d976982 | `mvp` + merged `origin/v2-walk` (WALC, Bell Tower, Union, Elliott, Memorial Mall hotspots, `?walk=1`), photo folder, `docs/campus-sim-references.md`, contract, brief, auto-registering `demo-hotspot.html`, `tools/hifi-poses/*.json` support in `tools/saltline-hotspot-shots.mjs` |
-| `hifi/g1-core` | 34aba9d | Bell Tower module written (never run); fountain + mall research/measurements; WALC not started |
-| `hifi/g2-southeast` | 130a924 | `loeb-fountain.js` written (never run) at Founders Park; union unchanged; Stewart/Hicks researched, not written |
-| `hifi/g3-southwest` | 1ef3d88 | kit + `math.js` draft (never run); footprints for all 5; refs for math/armory |
-| `hifi/g4-west` | dbd4097 | research, footprints, site plan, refs; no module code |
-| `hifi/g5-farwest` | f0bc12f | footprint data for all 5, CC0 kit textures, refs; no module code |
-| `hifi/g6-north` | 166792d | research, refs, CC0 textures, kit (untested); no module code |
-| `hifi/g7-extras` | fe2500b | 3rd & West refs, kit `lib/g7-extras-kit.js`; partial `props-police.js` + `lib/g7-vehicles.js`; third-west/drum/tree/statue/bus designed in docs but not written |
-| `hifi/integrator` | bdc203f | `hifi-campus` zone baked (`data/zones/hifi-campus.json`), OSM extra extract, bake takes zone arg, `facades.js` lazy/noFar, `ground.js` areas; `hifi/hotspots.js` loader + `hifi/farlayer.js` written but not run; **nothing wired into the game yet** |
+- `/` is the shooter on the `hifi-campus` zone. Bots spawn near the player and the fight arenas rotate.
+- `?walk=1` is walk mode: no bots, best for looking around.
+- `?zone=purdue-mall` is the old map. `?walk=1&zone=mall-union` is the old walk.
+- Fast travel:
+  - `T` opens the menu (arrows or W/S, Enter to travel, Esc to close);
+  - `[` / `]` cycle through the buildings;
+  - `?at=<id>` starts at a building, e.g. `?walk=1&at=mackey`.
+- Debug flags:
+  - `?massing=0` hides the grey placeholder massing;
+  - `?prewarm=0` disables texture prewarm;
+  - `?bench=1` runs the benchmark tour;
+  - `window.__travel(id)`, `window.__viewpoints` and `__hifi.warm` are available in the console.
 
-All `hifi/*` branches are local (not pushed, to avoid 8 Vercel preview builds) and are backed up as
-pushed tags `hifi-wip/<group>` on origin. Each branch is still checked out in the paused agent's
-worktree at `~/.gemini/antigravity/worktrees/9e1b1782-afb1-490b-bdf3-f08c47cf8cc0/subagent-<Role>-self-<hash>/`
-(`git worktree list`). Either reuse those paths, or free them first with
-`git worktree remove --force <path>` and then `git worktree add <new path> hifi/<group>`. If a branch is
-missing, restore it from the tag: `git branch hifi/<group> hifi-wip/<group>`. Never commit the
-untracked `data/raw/apple-maps-walkthrough/` (1.4 GB).
+## 3. What was built (33 viewpoint ids, all `built`)
 
-**Vercel preview** (auto on push; Git-connected project `folktown`):
-https://folktown-git-high-fidelity-maps-rithvikpkx-7614s-projects.vercel.app/ — currently shows the
-base (no new buildings). Per-commit status: `gh api repos/rithvikpkx/FolkTown/commits/<sha>/statuses`.
+Modules are in `packages/saltline/src/campus/hotspots/<id>.js` (auto-discovered), with team kits in
+`hotspots/lib/`.
 
-## Corrections discovered (supersede `docs/hifi-map.md` where they differ)
+| Team | ids |
+|---|---|
+| G1 core | `belltower`, `walc`, `memorial-mall`, `engineering-fountain` |
+| G2 southeast | `loeb-fountain` (at Founders Park), `union` (full rebuild), `stewart`, `hicks` |
+| G3 southwest | `math`, `recitation` (Schleman Hall), `lawson`, `cl50`, `armory` |
+| G4 west | `bcc`, `bechtel`, `hagle`, `honors` |
+| G5 far west | `krach`, `cordova`, `tss` (Winifred Parker Hall), `wiley`, `windsor` |
+| G6 north | `slayter`, `stadium-mall`, `mackey`, `cary-quad` |
+| G7 extras | `third-west`, `props-statue` (Boilermaker statue at its real site, -257,-818), `props-drum`, `props-diversity-tree`, `props-police`, `props-citybus` |
+| Pre-existing | `elliott` |
 
-- **Loeb Fountain** moved in 1993 to **Founders Park**: centre ≈ (-150.3, 252.7), plaza x -173..-133,
-  z 236..270. Not at Hovde.
-- **Recitation Building = today's Schleman Hall** (way/117147167, ≈ (-97, 165)); the photo showing it
-  is **`tour-REC.jpg`** (University Hall + Recitation) — *not* Córdova. (-95, 224) is University Hall.
-- **Third Street Suites = Winifred Parker Hall** (way/327303065). Wiley Hall from GIS 290.
-- **Armory** is not castle-like: 2-storey brick front block with arched upper windows + drill hall with
-  clay-tile gable roof, ridge monitor and a huge semicircular gable window.
-- **Bell Tower**: rotated 48.9°, centre (0, 0.7), heights from Google mesh.
-- **Stadium Mall** park centroid ≈ (-125, -334); Lambert does not frame the photo (skipped).
-- **Slayter**: audience faces NW; the solid is the raised fieldstone platform (flat ground).
-- **G7 placements**: drum rolled out at Hagle ≈ (-402, 5); diversity tree by CL50 ≈ (-59.8, 104.2);
-  the statue's real site ≈ (-257, -818) is **outside** the baked region (z ≥ -750) → the integrator
-  must extend `hifi-campus` south to about z -850 (or the statue moves; decide when resuming).
+Integrator work (`campus/hifi/`):
+- `index.js` wiring. Old built-in tower, fountain, WALC and plaza are suppressed when modules exist.
+- `hotspots.js` loader. `groupBox()` ignores meshes under 5 cm, which fixed bounds stretching to the origin; distance culling at 650 m now works.
+- `farlayer.js`.
+- `viewpoints.js` and `viewpoints.json`: fast travel.
+- `prewarm.js`: uploads every texture and compiles shaders behind the loading screen, which removed the texture-upload hitches.
+- The zone `data/zones/hifi-campus.json` extends south to z ≈ -860 for the statue.
 
-## Decisions taken (report to owner)
+Per-team reports, with stats, ledgers and gaps: `docs/hifi/<team>*.md`. Render-vs-photo shots:
+`docs/hifi/shots/<team>/`. Final verification shots for every id: `docs/hifi/shots/final/<id>.jpg`.
 
-- Non-photo buildings stay as cheap massing for context/cover; `?massing=0` hides them.
-- CityBus Center (downtown, off campus) excluded; a CityBus bus prop goes at a campus stop instead.
-- Interior-only photos (Armory, Lawson, Hicks, Mackey, Stewart, CL50, WALC tour) → exteriors modelled
-  from web references.
-- Integrator plan: default `/` becomes the shooter on `hifi-campus` with rotating fight arenas and
-  bots spawned near the player; `?zone=purdue-mall` keeps the old map; fast travel on `T`,
-  `[`/`]`, `?at=<id>`.
+## 4. Verification results (final pass, 2026-12-01)
 
-## How to resume
+- `node tools/saltline-check.mjs`, plus `PAGE='index.html?walk=1'`, `?zone=purdue-mall` and
+  `?walk=1&zone=mall-union`: all ready, with 0 console errors.
+- `node tools/hotspot-holes.mjs`: union 0/0/0 and elliott 0/0/0 (union config updated to the G2 rebuild).
+- All 33 viewpoints are at eye level on the ground, with nothing inside geometry.
+- Bots spawn and path. No fall-through at the 6 sampled sites.
+- Frame times at q=medium on the M1:
+  - gameplay median 11 ms (about 91 fps), p99 24 ms;
+  - bench tour median 15.8 ms, p99 46.6 ms, with occasional first-gunfight fx hitches, which are game code, not the map.
+- dist is 68 MB, after removing about 8.8 MB of unused textures. campus/walk is still about 30 MB of old-walk and fallback textures, kept while `mall-union` exists.
 
-1. `cd /Users/rithvikpraveenkumar/Codebox/Repos/FolkTown && git checkout high-fidelity-maps`.
-2. For each team, create a worktree on its branch and launch one subagent (`Model: inherit`) with
-   the team prompt from `docs/hifi/RESUME-PROMPTS.md`. Cap ~8 concurrent agents (16 GB M1).
-   Git writes, network, headless Chrome/Vite need BypassSandbox.
-3. When teams report, merge `hifi/*` into `high-fidelity-maps` (integrator first), fill viewpoints,
-   build (`npx -y pnpm@12.18.0 --filter @folktown/saltline build`), run `node tools/saltline-check.mjs`
-   and `PAGE='index.html?walk=1' node tools/saltline-check.mjs`, screenshot every building, playtest,
-   consolidate ledgers into `docs/assets.md`, update `docs/build-status.md`, push, give the owner the
-   preview link above. Do not merge to `mvp` until the owner approves.
+## 5. Owner decisions (keep honouring)
+
+- Model only buildings that have photos in `reference/desktop-campus-map/`. Others stay as massing.
+- Buildings with only interior photos (Armory, Lawson, Hicks, Mackey, Stewart, CL50, WALC) get exteriors from web references.
+- The CityBus Center (downtown) is excluded; bus props sit at the campus stops (Beering, McCutcheon).
+- The statue stays at its real site; the zone was extended to z -860.
+- Asset rules are in `AGENTS.md`: any freely downloadable asset is allowed. Ledger everything in `docs/assets.md` and mark unknown licences `needs-clearance`.
+- Speed settings used: 2 render-vs-photo rounds for normal buildings, 3 or more for heroes. Merge and push after each accepted building so the preview keeps improving. Allow up to about 90% RAM use (ft-lock: 6 slots, at least 12% free).
+
+## 6. Known gaps / possible next work
+
+- Simplified rear and side faces where no photos exist: Wiley Dining Court, the Third & West west and south faces, the Córdova bay count, and the north and west faces of Bechtel and Lawson.
+- No interiors; glass shows lit stand-in planes.
+- Flat ground: no Slayter hill, no slope or stairs at the statue.
+- Trees use one shared autumn mix (TSS should be summer green; species aren't real).
+- Mackey: the SW entrance lacks the deep recess, flat canopy and dark door bank, and the dome ribs are texture only.
+- Windsor: all 5 halls share one template, and dining-block heights are guesses.
+- Statue: a generic MakeHuman figure, not the actual sculpt; the plaque is blank.
+- Remaining shooter hitches come from the first fx, decal and enemy shader compiles (prewarming those needs game/fx code).
+- Further dist trimming:
+  - old-walk textures (`ground-far`, plaza brick) once `mall-union` is retired;
+  - `belltower-scan*` (0.8 MB, opt-in `?tower=scan` only).
+- `needs-clearance` items that ship in the game, listed in `docs/assets.md`:
+  - the Union north-wing Street View tile;
+  - the drum Purdue logo and lettering;
+  - the Mackey sign and arch lettering;
+  - the Memorial Mall plaque text;
+  - the PUPD and CityBus marks;
+  - the diversity-tree lettering.
+
+  Repo-only items: the G5 `*-vs-sv.jpg` comparison shots, which contain Google frames.
+
+## 7. Tooling and workflow (for any follow-up work)
+
+- pnpm: `npx -y pnpm@12.18.0` (install with `--frozen-lockfile`). Build: `npx -y pnpm@12.18.0 --filter @folktown/saltline build`.
+- `tools/saltline-check.mjs` runs the build itself. **Never run two checks in parallel**: they race on `dist/`.
+- `tools/hifi/ft-lock.sh <cmd>`: a shared heavy-job lock for Chrome, Vite and builds (6 slots, waits while free memory is under 12%).
+- `tools/hifi/set-views.py <viewpoints.json>`: the source of truth for fast-travel eyes, entered as `id: (eyeX, eyeZ, lookX, lookZ, centre)`, which it converts to yaw and distance. Edit the VIEWS dict rather than the JSON.
+- `tools/hifi/batch.sh <team...>`: merges the `hifi/<team>` tips, applies the viewpoints, runs both checks one after the other, and pushes only if both pass.
+- Shots and poses: `tools/saltline-hotspot-shots.mjs` with `tools/hifi-poses/<team>.json`; `tools/hotspot-sidebyside.py`.
+- Other tools: Blender at `/opt/homebrew/bin/blender`; gh at `/opt/homebrew/bin/gh`.
+- Coordinate system: origin at the Bell Tower centroid; x east, z south, metres (`docs/hifi-map.md`). Hotspot contract: `docs/hifi-map.md`.
+- Antigravity permissions: this is an enterprise account and the admin has disabled Turbo mode. Allow rules are in `~/.gemini/config/config.json` (backups `.bak-20261201` and `.bak2-20261201`). Do not try to bypass the policy. Avoid `regex:` file-glob grants, which cause a "globs not supported" sandbox error.
+
+## 8. Next steps when resuming
+
+1. Ask the owner whether the preview is approved, or what to change.
+2. If approved, merge `high-fidelity-maps` into `mvp`, only with explicit approval. Check the Vercel production deploy.
+3. Otherwise, pick items from §6. For multi-building work, use one subagent per area on `hifi/<team>`
+   worktrees (`git worktree add ../FolkTown-wt/<team> hifi/<team>`). Review each render-vs-photo
+   side-by-side, then integrate with `tools/hifi/batch.sh`.
+4. Optional cleanup, if the owner wants it: `git branch -d` each `hifi/*` branch (all are merged).
+
+`docs/hifi/RESUME-PROMPTS.md` is historical: those team prompts were for resuming after the
+00:15 pause and are finished.

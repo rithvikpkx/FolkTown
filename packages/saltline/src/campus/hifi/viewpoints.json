@@ -101,13 +101,13 @@
  "cl50": {
   "label": "CL50 (Class of 1950)",
   "c": [
-   -87,
-   103
+   -84,
+   104
   ],
-  "x": -66.0,
-  "z": 153.8,
-  "yaw": 0.393,
-  "d": 55
+  "x": -84,
+  "z": 135.5,
+  "yaw": 0.0,
+  "d": 31.5
  },
  "recitation": {
   "label": "Recitation (Schleman Hall)",
@@ -134,13 +134,13 @@
  "armory": {
   "label": "Armory",
   "c": [
-   -177,
-   -80
+   -187,
+   -81
   ],
-  "x": -187.7,
-  "z": -26.1,
-  "yaw": -0.196,
-  "d": 55
+  "x": -187,
+  "z": -6,
+  "yaw": 0.0,
+  "d": 75.0
  },
  "honors": {
   "label": "Honors College and Residences",

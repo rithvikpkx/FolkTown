@@ -34,10 +34,10 @@ const PAL = {
   lawn: '#7cc95a', lawn2: '#6dbb4c', field: '#5fc04a', fieldStripe: '#6fd055', plaza: '#ece4d2', plazaEdge: '#d5cab2',
   parking: '#a7adb5', parkingLine: '#d8dce0', foot: '#f6f0e2', footEdge: '#d9cfb8', cycle: '#e7c9a8',
   asphalt: '#59606b', asphaltMajor: '#4f5661', kerb: '#d9d6cf', lane: '#ffffff', centre: '#ffcf3d',
-  water: '#3fa2e8', waterEdge: '#2a7fc4', out: '#a9cf8f',
+  water: '#3fa2e8', waterEdge: '#2a7fc4', out: '#b4c3a5', edgeLine: 'rgba(255,255,255,.55)',
   hero: '#ffcb57', heroEdge: '#e2a72c', edge: '#2d2a33',
 };
-const BRICK = '#c98a70', CONCRETE = '#e4ded2', LIMESTONE = '#eadfc4';
+const BRICK = '#c0644c', CONCRETE = '#e4ded2', LIMESTONE = '#eadfc4';
 
 const param = (k) => { try { return new URLSearchParams(location.search).get(k); } catch { return null; } };
 const clamp = (v, a, b) => (v < a ? a : v > b ? b : v);
@@ -67,6 +67,15 @@ function roofColour(c) {
   return mat === 'brick' ? '#d7cfc6' : '#cfd3d8';
 }
 
+/** hero (hotspot) roofs: the measured colour pulled a little towards old gold so they stand out */
+function heroRoof(hex) { col.set(hex).lerp(col2.set('#f2c14e'), 0.32); return '#' + col.getHexString(); }
+/** short label for the small radar: no "Purdue" prefix / parentheses, long names cut to their last two words */
+function shortName(t) {
+  t = String(t).replace(/\s*\([^)]*\)\s*/g, ' ').replace(/^Purdue\s+/i, '').trim();
+  if (t.length <= 20) return t;
+  const w = t.split(/\s+/);
+  return /^(of|the|and|&|for)$/i.test(w[1] || '') || /\.$/.test(w[1] || '') ? w[0] : w.slice(0, 2).join(' ');
+}
 function bboxOf(poly) { let a = Infinity, b = Infinity, c = -Infinity, d = -Infinity; for (const [x, z] of poly) { if (x < a) a = x; if (z < b) b = z; if (x > c) c = x; if (z > d) d = z; } return [a, b, c, d]; }
 function inPoly(poly, x, z) { let r = false; for (let i = 0, j = poly.length - 1; i < poly.length; j = i++) { const [ax, az] = poly[j], [bx, bz] = poly[i]; if ((az > z) !== (bz > z) && x < ((bx - ax) * (z - az)) / (bz - az) + ax) r = !r; } return r; }
 function area(poly) { let a = 0; for (let i = 0, j = poly.length - 1; i < poly.length; j = i++) a += poly[j][0] * poly[i][1] - poly[i][0] * poly[j][1]; return a / 2; }
@@ -148,16 +157,42 @@ function buildWorld(G, renderer) {
     if (a.kind !== 'water' || !a.poly || a.poly.length < 3) continue;
     polyPath(a.poly); g.fillStyle = PAL.water; g.fill(); g.strokeStyle = PAL.waterEdge; g.lineWidth = Math.max(1, 1.2 * ppm); g.stroke();
   }
+  // the pad outside the playable zone fades to the muted "off map" colour
+  {
+    const pw = PAD * ppm;
+    const fade = (x0, y0, x1, y1, rx, ry, rw, rh) => { const gr = g.createLinearGradient(x0, y0, x1, y1); gr.addColorStop(0, PAL.out); gr.addColorStop(1, 'rgba(180,195,165,0)'); g.fillStyle = gr; g.fillRect(rx, ry, rw, rh); };
+    fade(0, 0, pw, 0, 0, 0, pw, TH); fade(TW, 0, TW - pw, 0, TW - pw, 0, pw, TH);
+    fade(0, 0, 0, pw, 0, 0, TW, pw); fade(0, TH, 0, TH - pw, 0, TH - pw, TW, pw);
+  }
 
   // ---------------- buildings ----------------
   const hot = (level.hifi && level.hifi.hot) || null;
   const replaced = hot && hot.replaced ? new Set(hot.replaced) : new Set();
   const blds = []; // { id, name, poly, base, top, wall, roof, hero, c }
+  const vpl = (level.hifi && level.hifi.viewpoints && level.hifi.viewpoints.list) || [];
+  const vpLabel = (id) => { const v = vpl.find((q) => q.id === id); return (v && v.label) || String(id).replace(/(^|-)([a-z])/g, (m, a, c) => (a ? ' ' : '') + c.toUpperCase()); };
   for (const c of zone.colliders || []) {
     if (!c.poly || c.poly.length < 3 || replaced.has(c.id)) continue;
     const base = T ? (T.baseFor ? T.baseFor(c.id, c.poly) : T.footprintBaseY(c.poly)) : 0;
     const h = Math.max(2.5, (+c.topY || 8) - (+c.baseY || 0));
     blds.push({ id: c.id, name: c.name || '', code: c.code || '', poly: c.poly, holes: c.holes || [], base, top: base + h, wall: wallColour(c), roof: roofColour(c), hero: false, c: centroid(c.poly) });
+  }
+  let bestOverlap = () => null;
+  if (hot && Array.isArray(hot.list)) {
+    // the replaced collider a hero solid stands on (for its name and colours): contains the solid's centre, else the one
+    // whose bounding box overlaps the solid's most (U-shaped halls have their centre in the courtyard)
+    const reps = (zone.colliders || []).filter((c) => replaced.has(c.id) && c.poly && c.poly.length > 2).map((c) => ({ c, bb: bboxOf(c.poly) }));
+    bestOverlap = (poly, cx, cz) => {
+      const sb = bboxOf(poly);
+      let best = null, bo = 0;
+      for (const r of reps) {
+        const ox = Math.min(sb[2], r.bb[2]) - Math.max(sb[0], r.bb[0]), oz = Math.min(sb[3], r.bb[3]) - Math.max(sb[1], r.bb[1]);
+        if (ox <= 0 || oz <= 0) continue;
+        if (inPoly(r.c.poly, cx, cz)) return r.c;
+        if (ox * oz > bo) { bo = ox * oz; best = r.c; }
+      }
+      return best;
+    };
   }
   if (hot && Array.isArray(hot.list))
     for (const l of hot.list) {
@@ -166,8 +201,8 @@ function buildWorld(G, renderer) {
         if (!s.poly || s.poly.length < 3 || !isFinite(s.top) || s.top - s.base < 2.5 || Math.abs(area(s.poly)) < 12) continue;
         // colours from the collider it replaced, if any overlaps
         const [cx, cz] = centroid(s.poly);
-        const src = (zone.colliders || []).find((c) => replaced.has(c.id) && c.poly && inPoly(c.poly, cx, cz));
-        blds.push({ id: l.name, name: (src && src.name) || l.name, code: (src && src.code) || '', poly: s.poly, holes: [], base: s.base, top: s.top, wall: src ? wallColour(src) : LIMESTONE, roof: src ? roofColour(src) : '#e9dcc0', hero: true, hot: l.name, c: [cx, cz] });
+        const src = bestOverlap(s.poly, cx, cz);
+        blds.push({ id: l.name, name: (src && src.name) || vpLabel(l.name), code: (src && src.code) || '', poly: s.poly, holes: [], base: s.base, top: s.top, wall: src ? wallColour(src) : vivid(BRICK, 0.02, 0.05), roof: heroRoof(src ? roofColour(src) : '#8d929c'), hero: true, hot: l.name, c: [cx, cz] });
       }
     }
   // contact shadow (AO) under every building, blurred once
@@ -347,7 +382,10 @@ export function createMinimap3D(G, opts = {}) {
 .ft-mm.big{position:fixed;left:50%;top:50%;transform:translate(-50%,-50%);z-index:60}
 .ft-mm.big .ft-mm-w{width:min(92vw,1180px);height:min(84vh,780px);border-radius:14px;box-shadow:0 0 0 2px rgba(207,185,145,.95),0 0 0 4px rgba(10,9,8,.85),0 18px 60px rgba(0,0,0,.6)}
 .ft-mm.big .ft-mm-k{font-size:10px;margin-top:8px}
-.is-touch .ft-mm:not(.big){transform:scale(.72);transform-origin:0 0}`;
+.is-touch .ft-mm:not(.big){transform:scale(.72);transform-origin:0 0}
+:root:has(.ft-mm) .h-obj{top:calc(240px + var(--sat,0px))}
+:root:has(.ft-mm) .is-touch .h-obj,.is-touch:has(.ft-mm) .h-obj{top:calc(178px + var(--sat,0px))}
+@media (max-width:760px){.ft-mm:not(.big){transform:scale(.72);transform-origin:0 0}:root:has(.ft-mm) .h-obj{top:calc(178px + var(--sat,0px))}}`;
     document.head.appendChild(st);
   }
   if (opts.root) opts.root.appendChild(el); else document.body.appendChild(el);
@@ -532,7 +570,7 @@ export function createMinimap3D(G, opts = {}) {
       if (big && !l.vp && view.R > 700) continue;
       toScreen(l.x, l.y, l.z, S1);
       if (S1.z > 1 || S1.x < 10 || S1.y < 10 || S1.x > cssW - 10 || S1.y > cssH - 10) continue;
-      const t = big ? l.text : l.text.length > 16 ? (l.text.split(/\s+/)[0]) : l.text;
+      const t = big ? l.text : shortName(l.text);
       ctx.font = `700 ${px}px "Saira Condensed","Arial Narrow",system-ui,sans-serif`;
       const w = ctx.measureText(t).width + 6;
       if (!free(S1.x - w / 2, S1.y - px / 2 - 2, w, px + 4)) continue;
@@ -561,6 +599,8 @@ export function createMinimap3D(G, opts = {}) {
     toScreen(pos.x, groundAt(pos.x, pos.z), pos.z, S1);
     const ppx = S1.x, ppy = S1.y;
     boxes.push([ppx - 14, ppy - 14, 28, 28]);
+    if (big) boxes.push([0, cssH - 26, cssW, 26], [cssW / 2 - 70, 4, 140, 28]); // help line, title
+    else boxes.push([0, cssH - 20, 48, 20]); // scale readout
     // arena ring
     const a = arena();
     if (a) {
@@ -610,13 +650,13 @@ export function createMinimap3D(G, opts = {}) {
       const dx = Math.cos(north), dy = Math.sin(north);
       const k = Math.min(Math.abs(dx) > 1e-6 ? rx / Math.abs(dx) : 1e9, Math.abs(dy) > 1e-6 ? ry / Math.abs(dy) : 1e9);
       const nx = cx + dx * k, ny = cy + dy * k;
-      ctx.beginPath(); ctx.arc(nx, ny, big ? 11 : 9, 0, Math.PI * 2); ctx.fillStyle = 'rgba(16,18,22,.86)'; ctx.fill();
-      ctx.lineWidth = 1.5; ctx.strokeStyle = '#cfb991'; ctx.stroke();
-      text('N', nx, ny + 0.5, big ? 13 : 11, '#ffffff', 'rgba(0,0,0,0)', 800);
+      ctx.beginPath(); ctx.arc(nx, ny, big ? 12 : 9.5, 0, Math.PI * 2); ctx.fillStyle = '#e9c46a'; ctx.fill();
+      ctx.lineWidth = 1.6; ctx.strokeStyle = 'rgba(25,20,10,.9)'; ctx.stroke();
+      text('N', nx, ny + 0.5, big ? 14 : 12, '#1d1a14', 'rgba(0,0,0,0)', 800);
     }
     // zoom / scale readout
     const scale = big ? Math.round(bigView.half * 2) : RANGES[zi];
-    text(big ? `${scale} m · ${bigView.tilt ? 'tilted' : 'top-down'}` : `${scale} m`, big ? 70 : cssW - 26, cssH - 11, big ? 11 : 9, '#ffffff', 'rgba(20,24,28,.75)', 600);
+    text(big ? `${scale} m · ${bigView.tilt ? 'tilted' : 'top-down'}` : `${scale} m`, big ? 70 : 24, cssH - 11, big ? 11 : 9, '#ffffff', 'rgba(20,24,28,.75)', 600);
     if (big) drawBigUi();
   }
 
@@ -689,6 +729,7 @@ export function createMinimap3D(G, opts = {}) {
       bigView.cursor = { x: 0, y: 0 }; // centred after resize
       pxW = pxH = 0; resize();
       bigView.cursor.x = cssW / 2; bigView.cursor.y = cssH / 2;
+      clampView();
     } else { pxW = pxH = 0; resize(); }
     applyTag(); acc = 1;
   }
@@ -698,10 +739,18 @@ export function createMinimap3D(G, opts = {}) {
     // screen right = (cos rot, sin rot) in x/z, screen down = (-sin rot, cos rot)
     bigView.x -= (dxPx * c - dyPx * s) * mpp;
     bigView.z -= (dxPx * s + dyPx * c) * mpp;
-    const b = world && world.bounds;
-    if (b) { bigView.x = clamp(bigView.x, b.minX, b.maxX); bigView.z = clamp(bigView.z, b.minZ, b.maxZ); }
+    clampView();
   }
-  const zoomBig = (k) => { bigView.half = clamp(bigView.half * k, BIG_MIN, BIG_MAX); };
+  /** keep the map filling the big view where it can (north-up; rotated views only clamp the centre to the map) */
+  function clampView() {
+    const b = world && world.zoneBounds;
+    if (!b) return;
+    const v = bigView, hz = v.half, hx = v.half * (cssW / Math.max(1, cssH));
+    const rotated = Math.abs(Math.sin(v.rot)) > 0.02 || v.tilt;
+    const cl = (c, lo, hi, h) => (rotated ? clamp(c, lo, hi) : hi - lo <= 2 * h ? (lo + hi) / 2 : clamp(c, lo + h, hi - h));
+    v.x = cl(v.x, b.minX, b.maxX, hx); v.z = cl(v.z, b.minZ, b.maxZ, hz);
+  }
+  const zoomBig = (k) => { bigView.half = clamp(bigView.half * k, BIG_MIN, BIG_MAX); clampView(); };
   const zoomRadar = (d) => { zi = clamp(zi + d, 0, RANGES.length - 1); applyTag(); acc = 1; };
 
   const localXY = (e) => { const r = wrap.getBoundingClientRect(); return { x: e.clientX - r.left, y: e.clientY - r.top }; };

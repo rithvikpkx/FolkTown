@@ -111,6 +111,27 @@ await withPage([], { uncapped: true }, async ({ send, ev, logs }) => {
   await tap('KeyY'); await sleep(300);
   t0 = Date.now();
   while ((await st()).landing && Date.now() - t0 < 20000) await sleep(200);
+  // land from above the biggest building: must end on its roof (shooter, if the roof is a solid top) or beside it
+  const big = await ev(`(() => {
+    const z = window.__G.level.campus.zone, A = (p) => { let a = 0; for (let i = 0, j = p.length - 1; i < p.length; j = i++) a += p[j][0] * p[i][1] - p[i][0] * p[j][1]; return Math.abs(a / 2); };
+    let best = null; for (const c of z.colliders || []) if (c.poly && c.poly.length > 2 && (!best || A(c.poly) > A(best.poly))) best = c;
+    let x = 0, zz = 0; for (const p of best.poly) { x += p[0]; zz += p[1]; } x /= best.poly.length; zz /= best.poly.length;
+    const f = window.__fly; f.set(true); const p = window.__G.player; p.pos.set(x, window.__G.terrain.heightAt(x, zz) + 90, zz); f.set(false);
+    return { id: best.id, name: best.name, x, z: zz };
+  })()`);
+  t0 = Date.now();
+  while ((await st()).landing && Date.now() - t0 < 30000) await sleep(200);
+  await sleep(800);
+  const res2 = await ev(`(() => {
+    const G = window.__G, p = G.player, x = p.pos.x, y = p.pos.y, z = p.pos.z;
+    const floor = G.walkFloor ? G.walkFloor(x, z, y + 0.2) : G.physics.groundHeight(x, z, y + 0.2);
+    const inside = ${walk} ? (G.walkSolids || []).some((poly) => { let r = false; for (let i = 0, j = poly.length - 1; i < poly.length; j = i++) { const [ax, az] = poly[j], [bx, bz] = poly[i]; if ((az > z) !== (bz > z) && x < ((bx - ax) * (z - az)) / (bz - az) + ax) r = !r; } return r; })
+      : G.physics.boxes.some((b) => !b.bulletOnly && x > b.min.x && x < b.max.x && z > b.min.z && z < b.max.z && b.min.y < y + 1.7 && b.max.y > y + 0.3 && (!b.poly || (() => { const f = b.poly; let r = false; for (let i = 0, j = f.length - 2; i < f.length; j = i, i += 2) { const ax = f[j], az = f[j + 1], bx = f[i], bz = f[i + 1]; if ((az > z) !== (bz > z) && x < ((bx - ax) * (z - az)) / (bz - az) + ax) r = !r; } return r; })()));
+    return { x, y, z, floor, terrain: G.terrain.heightAt(x, z), inside };
+  })()`);
+  console.log('building landing', JSON.stringify(big), JSON.stringify(res2));
+  check(!res2.inside && Math.abs(res2.y - res2.floor) < 0.35, `landing over ${big.name || big.id}: on a floor (y ${res2.y.toFixed(2)}, floor ${res2.floor.toFixed(2)}), not inside`);
+  await shot('5-building-landing');
   console.log('game states', await ev('JSON.stringify(window.__stateLog)'));
   const errs = JSON.parse(await ev('JSON.stringify(window.__errors || [])'));
   check(!errs.length && !logs.length, `no console errors (${JSON.stringify(errs.concat(logs)).slice(0, 600)})`);

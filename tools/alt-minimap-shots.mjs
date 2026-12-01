@@ -53,6 +53,26 @@ await withPage([], { uncapped: true }, async ({ send, ev, logs }) => {
     await ev('window.__minimap.big.tilt = false; window.__minimap.openBig(false)');
     await sleep(200);
   }
+  // big map: centre on a named building, pick it at the view centre, travel there
+  const tr = await ev(`(() => {
+    const mm = window.__minimap, w = mm.baked, G = window.__G;
+    const out = [];
+    for (const name of ['Hillenbrand Hall', 'Lawson Computer Science', 'Elliott Hall of Music']) {
+      const bi = w.blds.findIndex((b) => b.name === name);
+      if (bi < 0) { out.push({ name, missing: true }); continue; }
+      const b = w.blds[bi];
+      mm.openBig(true); mm.big.x = b.c[0]; mm.big.z = b.c[1]; mm.big.half = 200; mm.update(0, true);
+      const r = mm.canvas.getBoundingClientRect(), h = mm.pick(r.width / 2, r.height / 2);
+      const ok = h && h.bi === bi && mm.travelTo(h.bi);
+      mm.openBig(false);
+      const p = G.player.pos;
+      out.push({ name, picked: h && h.bi === bi, travelled: !!ok, dist: +Math.hypot(p.x - b.c[0], p.z - b.c[1]).toFixed(1), y: +p.y.toFixed(2) });
+    }
+    return out;
+  })()`);
+  console.log('big-map travel', JSON.stringify(tr));
+  await sleep(1500);
+  await save('after-travel');
   // timing: CPU time of a forced render, and with a readPixels sync (upper bound incl. GPU)
   const t = await ev(`(() => {
     const mm = window.__minimap, gl = mm.renderer.getContext(), px = new Uint8Array(4);

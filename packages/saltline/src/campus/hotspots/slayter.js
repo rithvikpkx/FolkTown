@@ -17,7 +17,7 @@ const dirW = (da, db) => { const x = da * S[0] + db * F[0], z = da * S[2] + db *
 const QUAD = [[-747, -507.4], [-706.3, -534.2], [-696.2, -501.4], [-722.9, -486.2]]; // OSM platform W, N, E, S
 const loc = ([x, z]) => { const dx = x - C[0], dz = z - C[1]; return [dx * S[0] + dz * S[2], dx * F[0] + dz * F[2]]; };
 const QL = QUAD.map(loc); // local (a, b)
-const PLAT = 1.0, DECK = 1.25; // platform top, stage deck top
+const PLAT = 1.0, DECK = 1.5; // platform top, stage deck top
 // front edge (W -> N) height-free param: b on the front edge at a
 const bF = (a) => QL[0][1] + ((a - QL[0][0]) / (QL[1][0] - QL[0][0])) * (QL[1][1] - QL[0][1]);
 const NA = 11.5; // apron notch half width; notch runs from the front edge back to the deck step
@@ -37,13 +37,14 @@ export async function build(G = {}, zone = {}) {
   const POFF = { polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 };
   const fs = tex('hifi/slayter/fieldstone.jpg'), fsn = tex('hifi/slayter/fieldstone_n.jpg', { srgb: false });
   const M = {
-    stone: std({ map: fs, normalMap: fsn, color: 0xd4dce4, roughness: 0.95 }),
-    cap: std({ color: 0xb9b5ab, roughness: 0.85 }),
+    stone: std({ map: fs, normalMap: fsn, color: 0xffffff, emissive: 0x2a2a2a, roughness: 0.95 }),
+    cap: std({ color: 0xdcd8ce, roughness: 0.85 }),
     grass: std({ map: tex('walk/grass-albedo.jpg'), color: 0xe4f0b0, roughness: 1, ...POFF }),
     conc: std({ color: 0xa9a7a0, roughness: 0.9 }),
     deck: std({ color: 0x8c8780, roughness: 0.85 }),
-    dark: std({ color: 0x1d1d1f, roughness: 0.7 }),
-    bronze: std({ color: 0x3a2f2a, roughness: 0.45, metalness: 0.55 }),
+    dark: std({ color: 0x3a3a3d, roughness: 0.8 }),
+    bronze: std({ color: 0x6e4a32, roughness: 0.75, metalness: 0.25 }), // weathered brown rust steel
+    fascia: std({ color: 0xe2e1dc, roughness: 0.6, emissive: 0x24241f }),
     roofTop: std({ color: 0x77736c, roughness: 0.8 }),
     dish: std({ color: 0xebe8e0, roughness: 0.75, emissive: 0x6a6760 }),
     light: std({ color: 0xfff4dc, emissive: 0xfff0c8, emissiveIntensity: 0.9 }),
@@ -77,7 +78,7 @@ export async function build(G = {}, zone = {}) {
   // apron (concrete, just above the lawn) and the low step to the deck
   const apron = [[-NA, DF + STEP], [NA, DF + STEP], nr, nl].map(([a, b]) => W(a, b));
   prism(B.conc, apron, 0, 0.15, 0.5);
-  prism(B.deck, [[-NA, DF], [NA, DF], [NA, DF + STEP], [-NA, DF + STEP]].map(([a, b]) => W(a, b)), 0, 0.62, 0.5);
+  prism(B.deck, [[-NA, DF], [NA, DF], [NA, DF + STEP], [-NA, DF + STEP]].map(([a, b]) => W(a, b)), 0, 0.8, 0.5);
   // ---------- stage deck: straight front, curved back following the stelae; dark fascia ----------
   const SC = [0, 4], SR = 14, TH = (60 * Math.PI) / 180; // stelae arc centre (a,b), radius, half angle
   const deckL = [[-13.6, DF]]; for (let i = 0; i <= 16; i++) { const t = -TH - 0.05 + ((2 * TH + 0.1) * i) / 16; deckL.push([SC[0] + (SR + 1.3) * Math.sin(t), SC[1] - (SR + 1.3) * Math.cos(t)]); } deckL.push([13.6, DF]);
@@ -85,13 +86,13 @@ export async function build(G = {}, zone = {}) {
   const deckW = deckL.map(([a, b]) => W(a, b));
   fillPoly(B.deck, deckW, DECK, 0.5);
   for (let i = 0; i < deckW.length; i++) { const p = deckW[i], q = deckW[(i + 1) % deckW.length]; B.dark.q([p[0], 0.6, p[1]], [q[0], 0.6, q[1]], [q[0], DECK, q[1]], [p[0], DECK, p[1]], 1, 1); }
-  B.dark.q(P(-NA, DF + STEP, 0.15), P(NA, DF + STEP, 0.15), P(NA, DF + STEP, 0.62), P(-NA, DF + STEP, 0.62), 1, 1);
+  B.dark.q(P(-NA, DF + STEP + 0.02, 0.15), P(NA, DF + STEP + 0.02, 0.15), P(NA, DF + STEP + 0.02, 0.8), P(-NA, DF + STEP + 0.02, 0.8), 1, 1);
   // ---------- stelae: white tapered blades with rounded tops on the arc, wide face to the audience ----------
-  const NST = 20, R = rng(11), HV = [0.1, -0.45, 0.2, 0.35, -0.2, 0.3, -0.1, 0.25, -0.3, 0.1, 0.4, -0.25, 0.15, 0.3, -0.35, 0.2, 0.05, 0.3, -0.4, 0.15];
+  const NST = 14, R = rng(11), HV = [0.35, -0.3, 0.5, -0.1, 0.25, -0.45, 0.15, -0.35, 0.3, -0.2, 0.45, -0.4, 0.1, 0.55];
   for (let i = 0; i < NST; i++) {
     const t = -TH + (2 * TH * i) / (NST - 1), a = SC[0] + SR * Math.sin(t), b = SC[1] - SR * Math.cos(t), w = W(a, b);
-    const h = 6.5 + 1.3 * Math.pow(Math.abs(t) / TH, 1.6) + HV[i] * 1.3 + (R() - 0.5) * 0.1, ang = dirW(Math.cos(t), Math.sin(t));
-    lathe(B.stele, w[0], w[1], [[1, DECK], [0.95, DECK + h * 0.35], [0.84, DECK + h - 1.3], [0.76, DECK + h - 0.8], [0.6, DECK + h - 0.38], [0.36, DECK + h - 0.1], [0, DECK + h]], 14, { sx: 0.7, sz: 0.2, ang });
+    const h = 7.4 + 1.8 * Math.pow(Math.abs(t) / TH, 1.4) + HV[i] * 1.4 + (R() - 0.5) * 0.1, ang = dirW(Math.cos(t), Math.sin(t));
+    lathe(B.stele, w[0], w[1], [[1, DECK], [0.9, DECK + h * 0.35], [0.72, DECK + h - 1.5], [0.64, DECK + h - 0.95], [0.5, DECK + h - 0.45], [0.3, DECK + h - 0.12], [0, DECK + h]], 14, { sx: 0.92, sz: 0.24, ang });
   }
   // screens between and behind the stelae
   for (let i = 0; i < 24; i++) {
@@ -116,11 +117,11 @@ export async function build(G = {}, zone = {}) {
   lathe(B.cap, ap[0], ap[2], [[0.32, COL - 0.6], [0.62, COL - 0.15], [0.62, COL + 0.15], [0.3, COL + 0.5]], 14);
   // ---------- roof: hexagonal saucer, flat top, bronze fascia, white dish underside with downlights ----------
   // outline from OSM roof way/1193671969 shifted back ~7.5 m for the ortho lean and mirrored symmetric: a fan, 25 m wide at the front, 13 m at the back, 21 m deep
-  const RC = [0, 0.3], TOP = 12.6, FB = 12.0, LOW = 10.9; // dish centre (a,b), top, fascia bottom, dish lowest
+  const RC = [0, 0.3], TOP = 12.6, FB = 11.35, LOW = 10.45; // dish centre (a,b), top, fascia bottom, dish lowest
   const hexL = [[12.7, 8.5], [11.5, 9.9], [-11.5, 9.9], [-12.7, 8.5], [-6.6, -10.9], [6.6, -10.9]];
   const hexW = hexL.map(([a, b]) => W(a, b));
   prism(B.roofTop, hexW, TOP - 0.05, TOP, 0.25); // top deck (sides hidden by the fascia)
-  for (let i = 0; i < 6; i++) { const p = hexW[i], q = hexW[(i + 1) % 6]; B.bronze.q([p[0], FB, p[1]], [q[0], FB, q[1]], [q[0], TOP + 0.08, q[1]], [p[0], TOP + 0.08, p[1]], 1, 1); }
+  for (let i = 0; i < 6; i++) { const p = hexW[i], q = hexW[(i + 1) % 6]; B.fascia.q([p[0], FB, p[1]], [q[0], FB, q[1]], [q[0], TOP + 0.08, q[1]], [p[0], TOP + 0.08, p[1]], 1, 1); }
   // dish: rings t = 1 -> 0 (perimeter -> centre), y = FB - (FB - LOW) * (1 - t^2)
   const SUB = 5, perim = []; for (let i = 0; i < 6; i++) for (let j = 0; j < SUB; j++) { const p = hexL[i], q = hexL[(i + 1) % 6], s = j / SUB; perim.push([p[0] + (q[0] - p[0]) * s, p[1] + (q[1] - p[1]) * s]); }
   const TS = [1, 0.85, 0.68, 0.5, 0.32, 0.15, 0], yOf = (t) => FB - 0.02 - (FB - LOW) * (1 - t * t);
@@ -157,15 +158,15 @@ export async function build(G = {}, zone = {}) {
   tris += shrubs.length * shG.index.count / 3;
 
   // ---------- far LOD (< 400 tris): platform prism, three legs, stelae band, roof prism ----------
-  const FM = { stone: std({ color: 0x8e8a80, roughness: 1 }), white: std({ color: 0xe8e6e0, roughness: 0.7 }), bronze: std({ color: 0x3a2f2a, roughness: 0.6 }), roof: std({ color: 0xd8d5ce, roughness: 0.8 }) };
+  const FM = { stone: std({ color: 0x8e8a80, roughness: 1 }), white: std({ color: 0xe8e6e0, roughness: 0.7 }), bronze: std({ color: 0x6e4a32, roughness: 0.8 }), roof: std({ color: 0xd8d5ce, roughness: 0.8 }) };
   const FB_ = Object.fromEntries(Object.entries(FM).map(([k, m]) => [k, new Buf(m)]));
   prism(FB_.stone, QUAD, 0, PLAT, 1);
   for (const [fa, fb] of feet) { const L = Math.hypot(fa, fb); beam(FB_.bronze, P(fa - (fa / L) * 0.2, fb - (fb / L) * 0.2, PLAT + 1.4), [ap[0], APEX, ap[2]], 0.6, 0.8); }
   for (let i = 0; i < 10; i++) {
     const t0 = -TH + (2 * TH * i) / 10, t1 = -TH + (2 * TH * (i + 1)) / 10, p0 = [SC[0] + SR * Math.sin(t0), SC[1] - SR * Math.cos(t0)], p1 = [SC[0] + SR * Math.sin(t1), SC[1] - SR * Math.cos(t1)];
-    FB_.white.q(P(...p0, DECK), P(...p1, DECK), P(...p1, DECK + 7), P(...p0, DECK + 7), 1, 1);
+    FB_.white.q(P(...p0, DECK), P(...p1, DECK), P(...p1, DECK + 8), P(...p0, DECK + 8), 1, 1);
   }
-  prism(FB_.roof, hexW, 11.4, TOP, 1, true, true);
+  prism(FB_.roof, hexW, FB, TOP, 1, true, true);
   let farTris = 0; for (const b of Object.values(FB_)) if (b.tris) { far.add(b.mesh()); farTris += b.tris; }
   far.visible = false;
 

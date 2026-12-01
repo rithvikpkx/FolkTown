@@ -45,7 +45,8 @@ export async function build(G = {}, zone = {}) {
     mulch: std({ color: 0x4a3626, roughness: 1, ...PO(-4) }),
     pavers: std({ map: tex('hifi/stadium-mall/pavers.jpg'), normalMap: tex('hifi/stadium-mall/pavers_n.jpg', { srgb: false }), color: 0xffc4ac, roughness: 0.9, ...PO(-5) }),
     joint: std({ color: 0x8f8b80, roughness: 1, ...PO(-6) }),
-    stone: std({ map: stoneMap, color: 0xfff9ee, emissive: 0x2c2a25, roughness: 0.85 }), // slight lift: the limestone reads pale even on its shaded face
+    stone: std({ map: stoneMap, color: 0xfff3dc, emissive: 0x5c564a, roughness: 0.85 }), // light grey-buff Indiana limestone: lifted so it reads pale even on its shaded face
+    groove: std({ map: stoneMap, color: 0x9c9384, emissive: 0x1c1a16, roughness: 0.9 }),
     niche: std({ color: 0x5a554e, roughness: 0.9 }),
     iron: std({ color: 0x141517, roughness: 0.45, metalness: 0.6 }),
     glass: std({ color: 0xfff2d0, emissive: 0xffe6b0, emissiveIntensity: 0.55, roughness: 0.3 }),
@@ -90,7 +91,14 @@ export async function build(G = {}, zone = {}) {
     const s0 = oct(0.74, 0.22), s1 = oct(0.62, 0.18);
     for (let i = 0; i < 8; i++) { const a = s0[i], b = s0[(i + 1) % 8], c = s1[(i + 1) % 8], d = s1[i]; B.stone.q([a[0], 1.5, a[1]], [b[0], 1.5, b[1]], [c[0], PH, c[1]], [d[0], PH, d[1]], 0.6, 0.6); }
     // recessed vertical panel on the two faces along the mall (front/back) and a band near the top
-    for (const fs of [-1, 1]) { const f = (t, y, o) => { const w = L(fs * (0.74 - (y - 1.5) / (PH - 1.5) * 0.12 + o), PT * sd + t); return [w[0], y, w[1]]; }; B.stone.q(f(-0.25, 2.0, 0.015), f(0.25, 2.0, 0.015), f(0.25, 3.9, 0.015), f(-0.25, 3.9, 0.015), 0.6, 0.6); }
+    // carved panels on all four shaft faces: a sunk border (dark groove), an inner frame and three carved fillets under the niche (photos: framed panels)
+    for (const [fs, ax] of [[1, 0], [-1, 0], [1, 1], [-1, 1]]) {
+      const f = (u, y) => { const o = fs * (0.74 - (y - 1.5) / (PH - 1.5) * 0.12 + 0.016); const w = ax ? L(u, PT * sd + o) : L(o, PT * sd + u); return [w[0], y, w[1]]; };
+      const flip = (fs > 0) !== !!ax, g = (u) => (flip ? -u : u), rq = (u0, u1, y0, y1) => B.groove.q(f(g(u0), y0), f(g(u1), y0), f(g(u1), y1), f(g(u0), y1), 0.6, 0.6);
+      const frame = (u0, u1, y0, y1, w) => { rq(u0, u1, y0, y0 + w); rq(u0, u1, y1 - w, y1); rq(u0, u0 + w, y0, y1); rq(u1 - w, u1, y0, y1); };
+      frame(-0.42, 0.42, 1.72, 3.9, 0.055); frame(-0.33, 0.33, 1.82, 3.8, 0.025);
+      for (const y of [3.42, 3.54, 3.66]) rq(-0.22, 0.22, y, y + 0.03);
+    }
     for (const [fs, ax] of [[1, 0], [-1, 0], [1, 1], [-1, 1]]) { // pointed (gothic) niche high on each shaft face (photos: dark lancet recess)
       const f = (u, y) => { const o = fs * (0.74 - (y - 1.5) / (PH - 1.5) * 0.12 + 0.015); const w = ax ? L(u, PT * sd + o) : L(o, PT * sd + u); return [w[0], y, w[1]]; };
       const y0 = PH - 1.0, y1 = PH - 0.45, y2 = PH - 0.2, hw = 0.16, flip = (fs > 0) !== !!ax;
@@ -103,7 +111,7 @@ export async function build(G = {}, zone = {}) {
     for (const [s, t] of [[-0.29, -0.29], [0.29, -0.29], [0.29, 0.29], [-0.29, 0.29]]) { const w = L(s, PT * sd + t); beam(B.iron, [w[0], PH + 0.75, w[1]], [w[0], PH + 1.5, w[1]], 0.05); }
     box8(B.iron, q(0.38).map(([x, z]) => [x, PH + 1.5, z]), q(0.08).map(([x, z]) => [x, PH + 1.82, z]), 1); cylY(B.iron, pc[0], pc[1], 0.03, PH + 1.82, PH + 2.02, 6);
     // plaques on the NW faces (towards the street): CLASS OF 1959 cut into both piers, plus a dark bronze tablet beside it on the NE pier (photos 2016_01, 2016_03, Armstrong)
-    const ps = (t, y) => { const w = L(-(0.74 - (y - 1.5) / (PH - 1.5) * 0.12 + 0.012), PT * sd + t); return [w[0], y, w[1]]; };
+    const ps = (t, y) => { const w = L(-(0.74 - (y - 1.5) / (PH - 1.5) * 0.12 + 0.022), PT * sd + t); return [w[0], y, w[1]]; };
     const pl = (m, t0, t1, y0, y1) => m.q(ps(t1, y0), ps(t0, y0), ps(t0, y1), ps(t1, y1), 1, 1, [[0, 0], [1, 0], [1, 1], [0, 1]]);
     if (sd > 0) { pl(B.plaqueA, -0.42, -0.06, 2.2, 2.75); pl(B.plaqueB, 0.04, 0.4, 2.15, 2.65); } else pl(B.plaqueA, -0.18, 0.18, 2.2, 2.75);
     solids.push(q(1.02));

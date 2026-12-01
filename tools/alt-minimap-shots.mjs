@@ -12,7 +12,8 @@ const dir = new URL('shots/', import.meta.url);
 mkdirSync(dir, { recursive: true });
 const round = process.env.ROUND || '1';
 const PLACES = (process.env.PLACES || 'union,mackey,rossade,windsor,third-west').split(',');
-const AT = { rossade: [-390, -870, 2.6], union: null, mackey: null, windsor: null, 'third-west': null };
+const AT = { rossade: [-390, -870, 2.6], airport: [-1480, 1300, 2.2], nehouses: [250, -1000, 0], farwest: [-2900, 200, 1.6], union: null, mackey: null, windsor: null, 'third-west': null };
+const BIGHALF = +(process.env.BIGHALF || 0); // >0: big map opened at this half-size (metres) instead of the default
 
 await withPage([], { uncapped: true }, async ({ send, ev, logs }) => {
   for (let i = 0; i < 240 && !(await ev('window.__ready === true')); i++) await sleep(500);
@@ -44,9 +45,16 @@ await withPage([], { uncapped: true }, async ({ send, ev, logs }) => {
     await ev('window.__minimap.setZoom(3); window.__minimap.update(0, true)');
     await sleep(300);
     await save(`${place}-radar-wide`, await rect());
-    await ev('window.__minimap.setZoom(1); window.__minimap.openBig(true); window.__minimap.update(0, true)');
+    await ev(`window.__minimap.setZoom(1); window.__minimap.openBig(true); ${BIGHALF ? `window.__minimap.big.half = ${BIGHALF};` : ''} ${process.env.STYLE ? `window.__minimap.setStyle && window.__minimap.setStyle(${JSON.stringify(process.env.STYLE)});` : ''} window.__minimap.update(0, true)`);
     await sleep(500);
     await save(`${place}-big`);
+    if (place === PLACES[0]) {
+      await ev('window.__minimap.big.x = -1275; window.__minimap.big.z = 500; window.__minimap.big.half = 2300; window.__minimap.update(0, true)');
+      await sleep(600);
+      await save('whole-big');
+      await ev(`window.__minimap.big.half = ${BIGHALF || 400}; window.__minimap.openBig(false); window.__minimap.openBig(true); window.__minimap.update(0, true)`);
+      await sleep(300);
+    }
     await ev('window.__minimap.big.tilt = true; window.__minimap.update(0, true)');
     await sleep(300);
     await save(`${place}-big-tilt`);

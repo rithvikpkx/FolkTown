@@ -26,6 +26,7 @@ import {
 } from 'three';
 import ROOFS from '../campus/roofs.json';
 import STREETS from '../campus/alt/streets.json';
+import { areasByClass, namedStreets } from './map-data.js';
 
 const RANGES = [55, 95, 160, 280, 480]; // radar zoom levels: metres from the player to the bottom/top edge region
 const BIG_MIN = 60, BIG_MAX = 2600;
@@ -37,6 +38,13 @@ const PAL = {
   water: '#3fa2e8', waterEdge: '#2a7fc4', out: '#b4c3a5', edgeLine: 'rgba(255,255,255,.55)',
   hero: '#ffcb57', heroEdge: '#e2a72c', edge: '#2d2a33',
 };
+const AREA_FILL = {
+  residential: '#8fcb66', commercial: '#d9d3c5', farmland: '#c3d67c', construction: '#d8c8a2', cemetery: '#8cc878', golf: '#8ed46a',
+  park: '#6cc451', meadow: '#93cf62', scrub: '#69b04c', woods: '#3f9640', lawn: '#7fcc5c', golf_rough: '#7fc95c', fairway: '#9ade74',
+  tee: '#a8e480', golf_green: '#b2ea8a', bunker: '#efe2b4', dirt: '#cdb48c', track: '#d0674c', pitch: PAL.field, apron: '#c9cac6',
+  parking: PAL.parking, plaza: PAL.plaza, road: PAL.asphalt, pool: '#5cc8f2', water: PAL.water,
+};
+const AREA_EDGE = { parking: PAL.parkingLine, plaza: PAL.plazaEdge, apron: '#b4b5b0', water: PAL.waterEdge, pool: '#e8f6ff', pitch: 'rgba(255,255,255,.7)', bunker: '#d9c890', golf_green: '#c8f0a4' };
 const BRICK = '#c0644c', CONCRETE = '#e4ded2', LIMESTONE = '#eadfc4';
 
 const param = (k) => { try { return new URLSearchParams(location.search).get(k); } catch { return null; } };
@@ -107,6 +115,36 @@ function buildWorld(G, renderer) {
   g.globalAlpha = 0.18;
   for (let i = 0; i < (TW * TH) / 900; i++) { g.fillStyle = rnd() < 0.5 ? PAL.lawn2 : '#8fd66a'; g.beginPath(); g.arc(rnd() * TW, rnd() * TH, (4 + rnd() * 14) * ppm, 0, 6.283); g.fill(); }
   g.globalAlpha = 1;
+  // land use and surface areas by class (map-data.js), big land use first, then golf/sport/paved detail, water last
+  const inB = (poly) => { const bb = bboxOf(poly); return bb[2] > b.minX && bb[0] < b.maxX && bb[3] > b.minZ && bb[1] < b.maxZ; };
+  for (const [cls, list] of areasByClass(zone)) {
+    for (const a of list) {
+      if (!inB(a.poly)) continue;
+      g.save();
+      g.beginPath();
+      for (const ring of [a.poly, ...(a.holes || [])]) { ring.forEach((p, i) => (i ? g.lineTo(X(p[0]), Z(p[1])) : g.moveTo(X(p[0]), Z(p[1])))); g.closePath(); }
+      g.fillStyle = AREA_FILL[cls] || PAL.plaza; g.fill('evenodd');
+      if (cls === 'woods' || cls === 'scrub' || cls === 'fairway' || cls === 'track' || cls === 'water') {
+        g.clip('evenodd');
+        const bb = bboxOf(a.poly);
+        if (cls === 'woods' || cls === 'scrub') { // canopy blotches
+          const n = Math.min(2500, (bb[2] - bb[0]) * (bb[3] - bb[1]) / (cls === 'woods' ? 110 : 280));
+          for (let i = 0; i < n; i++) { g.fillStyle = rnd() < 0.5 ? '#2f7f33' : '#55a948'; g.globalAlpha = 0.55; g.beginPath(); g.arc(X(bb[0] + rnd() * (bb[2] - bb[0])), Z(bb[1] + rnd() * (bb[3] - bb[1])), (2.2 + rnd() * 3.5) * ppm, 0, 6.283); g.fill(); }
+          g.globalAlpha = 1;
+        } else if (cls === 'fairway') { // mowing stripes
+          g.strokeStyle = 'rgba(255,255,255,.13)'; g.lineWidth = 6 * ppm;
+          for (let x = bb[0] - 300; x < bb[2] + 300; x += 14) { g.beginPath(); g.moveTo(X(x), Z(bb[1] - 300)); g.lineTo(X(x + 300), Z(bb[3] + 300)); g.stroke(); }
+        } else if (cls === 'track') { // lane lines
+          g.lineWidth = Math.max(0.6, 0.25 * ppm); g.strokeStyle = 'rgba(255,255,255,.55)'; g.stroke();
+        } else if (cls === 'water') { // inner shading towards the shore
+          g.lineWidth = 7 * ppm; g.strokeStyle = 'rgba(120,200,255,.35)'; g.stroke();
+        }
+      }
+      g.restore();
+      const edge = AREA_EDGE[cls];
+      if (edge) { polyPath(a.poly); g.strokeStyle = edge; g.lineWidth = Math.max(1, (cls === 'water' ? 1.2 : 0.5) * ppm); g.stroke(); }
+    }
+  }
   // sports fields with mowing stripes
   for (const f of zone.fields || []) {
     if (!f.poly || f.poly.length < 3) continue;
@@ -116,14 +154,24 @@ function buildWorld(G, renderer) {
     g.restore();
     polyPath(f.poly); g.strokeStyle = 'rgba(255,255,255,.75)'; g.lineWidth = Math.max(1, 0.6 * ppm); g.stroke();
   }
-  // plazas + parking
-  for (const a of zone.areas || []) {
-    if (!a.poly || a.poly.length < 3 || a.kind === 'water') continue;
-    polyPath(a.poly);
-    g.fillStyle = a.kind === 'parking' ? PAL.parking : PAL.plaza; g.fill();
-    g.strokeStyle = a.kind === 'parking' ? PAL.parkingLine : PAL.plazaEdge; g.lineWidth = Math.max(1, 0.5 * ppm); g.stroke();
-  }
   g.lineCap = 'round'; g.lineJoin = 'round';
+  // rivers and streams (lines with a width)
+  for (const w of zone.waterways || []) {
+    if (!w.points || w.points.length < 2) continue;
+    path(w.points); g.strokeStyle = PAL.waterEdge; g.lineWidth = ((+w.width || 3) + 1.5) * ppm; g.stroke();
+    path(w.points); g.strokeStyle = PAL.water; g.lineWidth = (+w.width || 3) * ppm; g.stroke();
+  }
+  // airfield: runways and taxiways (concrete, edge lines, centre dashes / yellow taxi lines)
+  for (const a of zone.aeroways || []) {
+    if (!a.points || a.points.length < 2) continue;
+    const rwY = a.kind === 'runway', w = +a.width || (rwY ? 30 : 15);
+    path(a.points); g.strokeStyle = '#7d828b'; g.lineWidth = (w + 2) * ppm; g.lineCap = 'butt'; g.stroke();
+    path(a.points); g.strokeStyle = rwY ? '#8f949c' : '#a1a5ab'; g.lineWidth = w * ppm; g.stroke();
+    path(a.points);
+    if (rwY) { g.setLineDash([18 * ppm, 14 * ppm]); g.strokeStyle = '#ffffff'; g.lineWidth = Math.max(0.8, 0.9 * ppm); }
+    else { g.setLineDash([]); g.strokeStyle = '#ffd23f'; g.lineWidth = Math.max(0.7, 0.4 * ppm); }
+    g.stroke(); g.setLineDash([]); g.lineCap = 'round';
+  }
   const paths = zone.paths || [];
   const isRoad = (p) => p.kind === 'road' || p.kind === 'other';
   // footways / cycleways / paths
@@ -152,10 +200,11 @@ function buildWorld(G, renderer) {
     else { g.setLineDash([3 * ppm, 4 * ppm]); g.strokeStyle = 'rgba(255,255,255,.8)'; g.lineWidth = Math.max(0.7, 0.25 * ppm); g.stroke(); }
     g.setLineDash([]);
   }
-  // water
-  for (const a of zone.areas || []) {
-    if (a.kind !== 'water' || !a.poly || a.poly.length < 3) continue;
-    polyPath(a.poly); g.fillStyle = PAL.water; g.fill(); g.strokeStyle = PAL.waterEdge; g.lineWidth = Math.max(1, 1.2 * ppm); g.stroke();
+  // railways: dark bed with light ties
+  for (const r of zone.rails || []) {
+    if (!r.points || r.points.length < 2) continue;
+    path(r.points); g.strokeStyle = '#6b6158'; g.lineWidth = Math.max(1.2, 3 * ppm); g.stroke();
+    path(r.points); g.setLineDash([1 * ppm, 2 * ppm]); g.strokeStyle = '#cfc6b8'; g.lineWidth = Math.max(0.8, 2 * ppm); g.lineCap = 'butt'; g.stroke(); g.setLineDash([]); g.lineCap = 'round';
   }
   // the pad outside the playable zone fades to the muted "off map" colour
   {
@@ -343,10 +392,19 @@ function buildWorld(G, renderer) {
     const c = Array.isArray(v.c) ? v.c : [v.x, v.z];
     if (isFinite(c[0])) labels.push({ id: v.id, text: v.label || v.id, x: +c[0], z: +c[1], vp: true, y: hgt(+c[0], +c[1]) + 12 });
   }
+  // unnamed footprints that hold a fast-travel place (e.g. Ross-Ade's stands) take the place's name
+  const vplaces = (level.hifi && level.hifi.viewpoints && level.hifi.viewpoints.places) || [];
+  for (const pl of vplaces) {
+    if (!pl || !Array.isArray(pl.c)) continue;
+    let hit = null, ha = 0;
+    for (const bl of blds) { if (bl.name) continue; const bb = bboxOf(bl.poly); if (pl.c[0] < bb[0] - 60 || pl.c[0] > bb[2] + 60 || pl.c[1] < bb[1] - 60 || pl.c[1] > bb[3] + 60) continue; const A = Math.abs(area(bl.poly)); if (A > ha && (inPoly(bl.poly, pl.c[0], pl.c[1]) || Math.hypot(bl.c[0] - pl.c[0], bl.c[1] - pl.c[1]) < 70)) { hit = bl; ha = A; } }
+    if (hit && ha > 800) hit.name = pl.label;
+  }
   for (const bl of blds) if (bl.name && !bl.hero && Math.abs(area(bl.poly)) > 500) labels.push({ id: bl.id, text: bl.name.replace(/\s*\([^)]*\)\s*/g, ' ').trim(), x: bl.c[0], z: bl.c[1], vp: false, y: bl.top });
 
   // streets (named OSM roads) within the map
-  const streets = (STREETS.roads || []).filter((r) => r.p.some(([x, z]) => x > b.minX && x < b.maxX && z > b.minZ && z < b.maxZ))
+  const zs = namedStreets(zone);
+  const streets = (zs.length ? zs : STREETS.roads || []).filter((r) => r.p.some(([x, z]) => x > b.minX && x < b.maxX && z > b.minZ && z < b.maxZ))
     .map((r) => ({ ...r, y: r.p.map(([x, z]) => hgt(x, z)) }));
 
   return { group, bounds: b, zoneBounds: zb, blds, owner, bmesh, labels, streets, tex, hgt, ppm };
@@ -466,7 +524,7 @@ export function createMinimap3D(G, opts = {}) {
       cam.up.set(fx, 0, fz);
       cam.lookAt(tx, gy, tz);
       cam.up.set(0, 1, 0);
-      cam.far = D * 3 + 600; cam.near = Math.max(1, D * 0.05);
+      cam.far = D * 3 + 600; cam.near = Math.max(1, D * 0.05); cam.updateProjectionMatrix();
       scene.fog.near = D * 1.6; scene.fog.far = D * 3.2;
       return { tx, tz, gy, R };
     }
@@ -481,7 +539,7 @@ export function createMinimap3D(G, opts = {}) {
       cam.position.set(v.x, gy + D, v.z + 0.001);
       cam.up.set(fx, 0, fz); cam.lookAt(v.x, gy, v.z);
     }
-    cam.far = D * 3 + 1000; cam.near = Math.max(1, D * 0.03);
+    cam.far = D * 3 + 1000; cam.near = Math.max(1, D * 0.03); cam.updateProjectionMatrix();
     scene.fog.near = D * 2.5; scene.fog.far = D * 5;
     return { tx: v.x, tz: v.z, gy, R: v.half };
   }

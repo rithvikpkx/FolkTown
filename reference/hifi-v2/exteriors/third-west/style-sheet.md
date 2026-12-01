@@ -1,0 +1,55 @@
+# 3rd & West Apartments (`third-west`) — Exterior v2 Style Sheet
+
+- **World Position & Orientation:** Plan centre `(-1329, 46)`, OSM `way/1324500897` (`x ≈ -1378..-1275`, `z ≈ 6..88`), G-shaped 5-storey student apartment complex wrapping a public **North/East Plaza Courtyard** and a connected **South Courtyard** in the Discovery Park District. Bounded by **3rd St** on the **North** (`z ≈ 6`), **McCutcheon Dr** on the **East** (`x ≈ -1275`), **S. Ahlers / Mitch Daniels side** on the **South** (`z ≈ 88`), and **McCormick Rd** on the **West** (`x ≈ -1378`).
+- **Architect:** Solomon Cordwell Buenz (`SCB`, with American Campus Communities & PRF; opened August 2025; 984 beds, 5 storeys, parapet `~17.7 m`, sign tower `~18.6 m`).
+- **Reference vs v1 Shot:** Compared against `docs/hifi/shots/final/third-west.jpg`.
+
+## Saved Reference Files & Compass Faces Shown
+
+| File | View / Compass Face | Key Details Captured |
+|---|---|---|
+| `01-east-plaza-sign-tower-scb03.jpg` | East Plaza hero view from McCutcheon Dr (SCB) | 5-storey brown Norman-brick `3rd & West` sign tower over `1401` lobby entrance on left, curving rain-garden courtyard with cobble dry-creek & wood/steel bridge, 5-storey NE wing on right |
+| `02-ne-corner-glass-stack-scb05.jpg` | Wide NE / East view across McCutcheon × 3rd St (SCB) | Full East & North massing: **4-storey NE glass corner study stack** + 5th-floor glazed lounge on right, North wing along 3rd St stretching right, South-East wing along McCutcheon on left |
+| `03-storefront-lobby-scb13.jpg` | Ground-level `0–6 m` lobby & fitness storefront at dusk (SCB) | **Full-height clear anodized dark-grey ground-floor glazing** (`0–4.4 m`) revealing warm brightly lit fitness center & student lounge, cobble dry-creek bioswale & dark steel footbridge |
+| `04-sw-south-elevation-mccormick-2026.jpg` | **SW & South elevation (`2026-04` — NEW in v2!)** | **Solves v1's missing South face:** Alternating 5-storey dark-taupe Norman brick bays (with **corrugated/ribbed horizontal relief brick spandrels** & charcoal metal 5th-floor cap!) and cream panel bays over **light-buff ground-floor brick**! |
+| `05-se-south-elevation-mccutcheon-2026.jpg` | **SE & South-East elevation (`2026-04` — NEW in v2!)** | **Exact SE/South detail:** Projecting 5-storey dark-taupe brick wing with **raised horizontal ribbed brick bands** between window columns, recessed full-height dark-framed glass hyphen slot, and cream-panel upper floors over red-brown brick base! |
+| `06-scb-07-exterior.jpg` | High-res `1600 px` South/Inner Courtyard & Glazed Amenity Bar (SCB) | **1-storey cantilevered glass amenity connector** (`left`), 5-storey courtyard elevations (`cream panel vertical frames over brown brick ground floor`), cobble dry creek, angular dark-steel bridges & lush perennial beds |
+| `07-west-mccormick-elevation.jpg` | **Straight-on West elevation on McCormick Rd (`2026-04` — NEW in v2!)** | **Solves v1's missing West face:** Full-height 5-storey **charcoal-framed glass stair/entrance bay** (`double glass doors + concrete bench block` at grade!), **light-buff/cream brick ground floor**, cream panel Levels 2–4, **charcoal metal panel Level 5**! |
+| `08-north-3rd-st-elevation.jpg` | **North elevation along 3rd Street (`2026-04` — NEW in v2!)** | **Exact North face:** Vertical charcoal metal window-and-spandrel stacks inside cream composite piers on Levels 2–5, **dark brown Norman brick ground floor with horizontal ribbed brick bands**, recessed full-height glass hyphen between stepped bays! |
+
+## 360° N / S / E / W Elevation & Prop Breakdown
+
+- **East Public Plaza & McCutcheon Dr Facade (`x ≈ -1284..-1275`, `01`, `02`, `03`):**
+  - **SE Sign Tower (`x ≈ -1275.5, z ≈ 36.9`, `01`, `02`):** 5.5-storey dark taupe-brown Norman-brick tower (`h ≈ 18.6 m`) facing North onto the brick-paver plaza, carrying the large illuminated **Old-Gold & White graphic logo `3rd & West`** (`stylized yellow '3' outline + white 'rd' / 'West' + gold '&'`) high on its north face above the recessed **`1401`** glass main lobby doors; narrow full-height corner curtain wall wraps its NE edge (`01`, `02`).
+  - **Public Plaza Wing (`South side of North Court`, `01`, `03`):** Continuous **transparent dark-charcoal ground-floor storefront (`y ≈ 0–4.4 m`)** exposing the brightly lit lobby, study pods, and fitness room (`03`), topped by a dark charcoal metal fascia (`4.4–4.9 m`) and 4 floors (`Levels 2–5`) of **cream/off-white fiber-cement panels (`#E5E3DC`)** with horizontal ribbon bands of dark-charcoal windows & spandrels.
+  - **NE Corner Study Stack (`3rd St × McCutcheon Dr`, `02`):** Full-height **5-storey charcoal-mullioned glass corner cube** (`Levels 1–5`) adjacent to a 4-storey taupe Norman-brick end wall crowned by a **glazed 5th-floor sky lounge** (`02`).
+- **West Elevation along McCormick Rd (`x ≈ -1378`, `04`, `07` — Newly Documented!):**
+  - **Distinctive Three-Tier Material Stack (`07-west-mccormick-elevation.jpg`):**
+    1. **Ground Floor (`y ≈ 0–4.4 m`):** Laid in **pale buff / cream-grey textured Norman brick (`#BFB9AC`)** (lighter than the dark-taupe brick piers!) with dark-framed punched apartment windows over a `0.45 m` precast plinth.
+    2. **Levels 2–4 (`y ≈ 4.4–14.0 m`):** Off-white/cream composite rainscreen panels (`horizontal joint lines at slab levels`) with dark-framed 2- and 3-lite casement windows.
+    3. **Level 5 Top Band (`y ≈ 14.0–17.6 m`):** Continuous **dark charcoal-grey composite panel attic storey (`#43484E`)**!
+  - **Vertical Accents on West (`04`, `07`):** Punctuated by **(a) full-height 5-storey dark-taupe brick bays** topped with vertically-seamed charcoal metal at Level 5 (`04`, `07`), and **(b) two full-height 5-storey charcoal-framed glazed stair/entrance towers** (`07`) where West-side resident entry doors open onto McCormick Rd!
+- **South Elevation (`z ≈ 88`, `04`, `05` — Newly Documented!):**
+  - Alternates **5-storey dark taupe-brown Norman brick pavilions** (`#6E584F`) — featuring **signature horizontal ribbed/corrugated projecting brick courses** (`rusticated relief bands`, clearly visible between windows in `05`!) — with **recessed cream-panel + charcoal-5th-floor bays** (`04`, `05`), separated at wing step-backs by narrow **full-height recessed dark-glass hyphen slots** (`05`). Ground floor transitions from pale-buff brick on the SW (`04`) to darker brown-red Norman brick on the SE (`05`).
+- **North Elevation along 3rd Street (`z ≈ 6..16`, `02`, `08` — Newly Documented!):**
+  - Stepped saw-tooth bays (`02`, `08`): Ground floor (`0–4.4 m`) in **dark taupe-brown Norman brick with horizontal ribbed relief panels** between punched windows; Levels 2–4 in cream composite piers framing **vertical dark-charcoal window-and-metal-spandrel stacks**; Level 5 in dark charcoal metal panels (`02`, `08`); green electrical transformer pad screened by shrubs near NE corner (`02`).
+- **Courtyard Landscape (`01`, `03`, `06`):**
+  - Reddish-tan clay-brick entry apron (`01`), curving white concrete walks, **river-cobble dry-creek bioswale** crossed by **2–3 low angular dark-charcoal steel footbridges** (`01`, `03`, `06`), precast concrete bench blocks, lush ornamental grasses/echinacea/perennials, and airy multi-stem river birches & honey locusts (`06`).
+
+## Ground-Level (0–6 m) Doorway & Entrance Spec
+
+- **Primary Main Leasing / Resident Lobby Entrance (`Door 1401`, base of Sign Tower at `x ≈ -1278`, `z ≈ 36.9`, facing `-Z` North onto East Plaza, `01`, `02`):**
+  - Recessed `~1.2 m` under the dark charcoal ground-floor metal soffit (`y ≈ 3.8 m`) at the base of the `3rd & West` brick sign tower: **clear dark-charcoal aluminum double glazed doors (`width ≈ 1.95 m × height ≈ 2.3 m`)** with white address numerals **`1401`** centered on the glass transom directly above the doors (`01`), stainless card-reader bollard in front, and black dual trash/recycling bins to the right (`01`). Flush red-brick paver threshold (`y = 0.05 m`).
+- **Courtyard Glazed Amenity Connector Doors (`between North & South Courtyards`, `06`):**
+  - Dark-charcoal aluminum storefront double doors on both sides of the 1-storey cantilevered-roof glass amenity bar (`h ≈ 4.6 m`, deep `1.5 m` tapered dark metal overhang with recessed soffit lights, `06`).
+- **West Resident Entrances on McCormick Rd (`x ≈ -1378`, `z ≈ 35` & `z ≈ 65`, facing `-X` West, `07`):**
+  - Flush at the base of the 5-storey charcoal-framed glass stair towers (`07`): **single/asymmetrical-double dark-grey aluminum glass entry door** (`left side of the 3-lite ground storefront`) with card reader on the left mullion, opening onto a **wide white concrete entry walk furnished with a rectangular buff precast concrete bench block** (`07`).
+
+## Top 6 Concrete v2 Upgrades vs `docs/hifi/shots/final/third-west.jpg`
+
+1. **Upgrade the West (`McCormick Rd`) & South elevations from v1 guesses to 2026 ground truth (`04`, `05`, `07`):** Build the West face (`07`) with its **pale-buff Norman brick ground floor**, **cream-panel Levels 2–4**, **dark-charcoal Level 5 attic band**, and **full-height charcoal-framed glass stair/entrance towers + concrete entry pads & bench blocks**; and build the South face (`04`, `05`) with **horizontal ribbed/corrugated relief brick bands** and recessed glass hyphen slots!
+2. **Brighten & illuminate the `3rd & West` Sign Logo & `1401` Ground-Floor Storefront (`01`, `03` vs `third-west.jpg`):** In `third-west.jpg`, the `3rd & West` sign on the brick tower is dark and barely readable, and the ground-floor lobby/fitness windows are flat opaque grey panels! Make the **Old-Gold `'3'` & `'&'` + crisp white `'rd'` / `'West'`** sign high-contrast and emissive-lit (`01`), add **`1401`** over the double glass lobby doors, and make the full-height ground-floor storefront (`0–4.4 m`) **clear glass** revealing warm lit lounge/fitness interiors (`03`).
+3. **Add the NE Ground-Floor Lobby Door & Transformer Screen (`02` vs `third-west.jpg`):** Look at the right side of `third-west.jpg` vs `02-ne-corner-glass-stack-scb05.jpg`: in `02`, the base of the 5-storey NE glass corner cube is **full-height transparent glass with an entry door** (not solid grey concrete panels!), and the adjacent brick end wall has **4 aligned vertical slot windows** (`Levels 1–4` in a continuous recessed grey metal channel, `01`, `02`), NOT two random staggered columns of square holes as in `third-west.jpg`!
+4. **Add the River-Cobble Dry-Creek Bioswale & Dark Steel Footbridges in the Courtyard (`01`, `03`, `06`):** Carve the winding white-cobble bioswale channel through the plaza planting beds and span it with the **low angular dark-charcoal steel pedestrian footbridges** (`01`, `03`, `06`).
+5. **Refine North 3rd St saw-tooth bays & horizontal ribbed brick texture (`05`, `08`):** Add normal/bump or procedural relief for the **horizontal ribbed brick spandrel panels** on the North and South ground/brick zones (`05`, `08`).
+6. **Eliminate grass blades clipping through the McCutcheon Dr sidewalk (`third-west.jpg`):** Cleanly mask grass out of the concrete sidewalk and brick-paver plaza apron in the foreground of `third-west.jpg`.

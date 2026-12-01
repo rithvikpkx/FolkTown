@@ -33,7 +33,7 @@ export async function build(G = {}, zone = {}) {
     tile: { map: 'tile.jpg', fb: 0x9a4a30, rough: 0.8, name: 'tile' }, // 'tile' = roof material tools/hotspot-holes.mjs looks for from below
     flat: { color: 0x55534f, rough: 0.95 },
     white: { color: 0xd9d8d2, rough: 0.8 },
-    glass: { color: 0x1c262e, rough: 0.12, metal: 0.6 },
+    glass: { color: 0x6d8293, rough: 0.12, metal: 0.15, emissive: 0x1b252d, ei: 0.6 }, // light sky-reflection tint (no env map in game)
     frame: { color: 0x2d2a27, rough: 0.6, metal: 0.3 },
     grille: { color: 0xe6e4dc, rough: 0.6 },
     door: { color: 0x2c3c58, rough: 0.5, metal: 0.2 },
@@ -44,6 +44,9 @@ export async function build(G = {}, zone = {}) {
     iron: { color: 0x151515, rough: 0.5, metal: 0.5 },
     lampglass: { color: 0xfff4dc, emissive: 0xffe6b0, ei: 0.6, rough: 0.3 },
     rail: { color: 0x9a9a96, rough: 0.4, metal: 0.7 },
+    pglass: { color: 0xa9bccb, rough: 0.05, metal: 0.2, emissive: 0x18222a, ei: 0.5, opacity: 0.55 }, lobby: { color: 0xb8a68c, emissive: 0x5a4a36, ei: 0.7, rough: 0.9 }, lobbyfl: { color: 0x9a948a, rough: 0.6 }, // lobby glazing: bright, reflective, lit lobby behind
+    leaf: { color: 0x4f7330, rough: 1 },
+    bark: { color: 0x4a3a2c, rough: 1 },
     roofL: { color: 0xa8a7a1, rough: 0.95 },
     banner: { color: 0x17181b, rough: 0.8 },
     gold: { color: 0xc5a052, rough: 0.6 },
@@ -100,6 +103,8 @@ export async function build(G = {}, zone = {}) {
     else if (kind === 'south') holes = groups(W.L);
     else if (kind === 'east') holes = office(W.L);
     else if (kind === 'north') holes = [...row(W.L, 3.0, 1.25, 10.0, 11.25)];
+    if (kind === 'nwW' || kind === 'nwN' || kind === 'north') N.wbox('stone', W, 0, W.L, 3.5, 3.78, 0, 0.06, 'in'); // stone string course over the ground floor
+    if (kind === 'nwN' || kind === 'north') N.wq('stone', W, 0, W.L, 0.5, 1.0, 0.03); // taller stone base on the north block
     N.fac('brick', W, 0.5, 11.9, holes.map((h) => ({ ...h, rev: h.grp ? 'stone' : undefined })), { dep: 0.22 });
     for (const g of new Set(holes.filter((h) => h.grp).map((h) => h.grp))) { stoneFrame(N, W, g - 2.0, g + 2.0, 9.95, 11.45, 0.22); for (let k = 1; k < 4; k++) N.wbox('stone', W, g - 2.0 + k * 1.05 - 0.2, g - 2.0 + k * 1.05, 9.95, 11.45, -0.2, 0.02, 'in'); }
     N.wq('stone', W, 0, W.L, 11.9, EAVE); // frieze
@@ -129,7 +134,7 @@ export async function build(G = {}, zone = {}) {
       if (W.nx > 0.9 && mx > 65) continue; // inner faces against the upper mass
       if (!west) { N.wq('brick', W, 0, W.L, 0, H); F.wq('brick', W, 0, W.L, 0, H); continue; }
       const z2u = (z) => z - 234.4, holes = [];
-      for (const zc of PORTALS) holes.push({ u0: z2u(zc) - 1.8, u1: z2u(zc) + 1.8, y0: 0.95, y1: 6.8, dep: 0.65, rev: 'stone', mull: [4, 1], mk: 'frame' });
+      for (const zc of PORTALS) holes.push({ u0: z2u(zc) - 1.8, u1: z2u(zc) + 1.8, y0: 0.95, y1: 6.8, dep: 0.65, rev: 'stone', mull: [4, 1], mk: 'frame', gk: 'pglass' });
       for (const zc of [236.1, 237.75, 239.4, 261.7, 263.35, 265.0]) holes.push(win(z2u(zc) - 0.5, z2u(zc) + 0.5, 1.35, 2.75, { fw: 0.2, fp: 0.08, mull: [1, 2] }));
       N.fac('brick', W, 0, H, holes, { dep: 0.22 });
       for (const zc of PORTALS) {
@@ -138,11 +143,11 @@ export async function build(G = {}, zone = {}) {
         N.wbox('stone', W, u - 1.8, u + 1.8, 6.8, 7.7, 0, 0.35, 'in'); N.wbox('stone', W, u - 2.75, u + 2.75, 7.7, 7.85, 0, 0.42, 'in');
         N.wbox('stone', W, u - 2.6, u - 2.45, 0.9, 7.55, 0.35, 0.45, 'in'); N.wbox('stone', W, u + 2.45, u + 2.6, 0.9, 7.55, 0.35, 0.45, 'in'); // fluted edge
         N.wbox('grille', W, u - 1.8, u + 1.8, 3.15, 3.75, -0.6, -0.5, 'in'); for (let k = 0; k < 18; k++) N.wbox('frame', W, u - 1.75 + k * 0.2, u - 1.72 + k * 0.2, 3.2, 3.7, -0.5, -0.47, 'in');
-        N.wbox('frame', W, u - 1.8, u + 1.8, 3.08, 3.16, -0.65, -0.52, 'in'); N.wbox('frame', W, u - 1.8, u + 1.8, 5.25, 5.33, -0.65, -0.55, 'in');
+        N.room('lobby', W, u - 1.8, u + 1.8, 0.95, 6.8, -4.2, -0.66, 'lobbyfl'); N.wbox('frame', W, u - 1.8, u + 1.8, 3.08, 3.16, -0.65, -0.52, 'in'); for (const y of [4.77, 5.78]) N.wbox('frame', W, u - 1.8, u + 1.8, y - 0.04, y + 0.04, -0.65, -0.55, 'in'); // 3 x 4 lights over the door transom
         for (let d = 0; d < 4; d++) N.wbox('frame', W, u - 1.8 + d * 0.9 + 0.38, u - 1.8 + d * 0.9 + 0.52, 1.8, 1.86, -0.65, -0.57, 'in'); // push bars
-        F.wq('stone', W, u - 2.6, u + 2.6, 0, 7.7, 0.1); F.wq('glass', W, u - 1.8, u + 1.8, 0.95, 6.8, 0.14);
+        F.wq('stone', W, u - 2.6, u + 2.6, 0, 7.7, 0.1); F.wq('pglass', W, u - 1.8, u + 1.8, 0.95, 6.8, 0.14);
       }
-      for (const zc of [247.25, 253.95]) { const u = z2u(zc); N.wbox('banner', W, u - 0.45, u + 0.45, 2.3, 6.4, 0.3, 0.33, 'in'); N.wbox('gold', W, u - 0.45, u + 0.45, 2.3, 2.9, 0.33, 0.335, 'in'); N.wbox('gold', W, u - 0.4, u + 0.4, 5.75, 5.9, 0.33, 0.335, 'in'); N.bar('iron', [[W.ax + W.nx * 0.32 + W.dx * (u - 0.5), 6.45, W.az + W.nz * 0.32 + W.dz * (u - 0.5)], [W.ax + W.nx * 0.32 + W.dx * (u + 0.5), 6.45, W.az + W.nz * 0.32 + W.dz * (u + 0.5)]], 0.02); } // black-and-gold banners between the portals
+      for (const zc of [247.25, 253.95]) { const u = z2u(zc); N.wbox('banner', W, u - 0.5, u + 0.5, 2.1, 6.4, 0.3, 0.33, 'in'); N.wbox('gold', W, u - 0.5, u + 0.5, 2.1, 2.75, 0.33, 0.335, 'in'); N.wbox('gold', W, u - 0.42, u + 0.42, 5.7, 5.86, 0.33, 0.335, 'in'); for (let k = 0; k < 5; k++) N.wbox('gold', W, u - 0.12, u + 0.12, 3.2 + k * 0.45, 3.5 + k * 0.45, 0.33, 0.335, 'in'); for (const e of [-0.5, 0.5]) N.wbox('iron', W, u + e - 0.02, u + e + 0.02, 6.4, 6.5, 0, 0.33, 'in'); N.bar('iron', [[W.ax + W.nx * 0.32 + W.dx * (u - 0.5), 6.45, W.az + W.nz * 0.32 + W.dz * (u - 0.5)], [W.ax + W.nx * 0.32 + W.dx * (u + 0.5), 6.45, W.az + W.nz * 0.32 + W.dz * (u + 0.5)]], 0.02); } // black-and-gold banners between the portals
       N.wbox('stone', W, z2u(288.5), z2u(289.7), 0, H, 0, 0.18, 'in'); // SW corner pilaster
       N.wbox('stone', W, z2u(234.4), z2u(235.3), 0, H, 0, 0.12, 'in');
       N.wbox('stone', W, z2u(281.9), z2u(284.6), 3.6, 6.9, 0, 0.1, 'in'); N.wbox('stone', W, z2u(282.2), z2u(284.3), 3.9, 6.6, 0.1, 0.16, 'in'); // carved relief panel
@@ -182,6 +187,7 @@ export async function build(G = {}, zone = {}) {
       if (k === 'skip') continue;
       const holes = k === 'office2' ? [...row(W.L, 3.0, 1.3, 1.1, 3.1), ...row(W.L, 3.0, 1.3, 4.6, 6.9)] : row(W.L, 3.0, 1.4, 1.2, 3.4);
       N.fac('brick', W, 0.5, H, holes); N.wq('stone', W, 0, W.L, 0, 0.5, 0.04); farWall(W, 0, H, holes);
+      if (k === 'office2') { N.wbox('stone', W, 0, W.L, 3.5, 3.78, 0, 0.06, 'in'); N.wq('stone', W, 0, W.L, 0.5, 1.0, 0.03); }
     }
     N.band('stone', ring, H, H + 0.6, 0.12); F.band('stone', ring, H, H + 0.6, 0.12, false, false);
     fillPoly(R.b('flat'), ring, H + 0.55, 0.1);
@@ -195,6 +201,7 @@ export async function build(G = {}, zone = {}) {
     const link = W.nz < -0.9 && mx > 148.6 && mx < 159.1 && Math.abs(mz - 211.3) < 0.3, H = link ? 11 : EAVE;
     const holes = W.L > 4 ? (link ? [...row(W.L, 3.0, 1.3, 1.1, 3.1), ...row(W.L, 3.0, 1.3, 5.0, 7.3)] : office(W.L)) : [];
     N.fac('brick', W, 0.5, link ? H : 11.9, holes); N.wq('stone', W, 0, W.L, 0, 0.5, 0.04);
+    if (W.L > 4) N.wbox('stone', W, 0, W.L, 3.6, 3.88, 0, 0.06, 'in'); // ground-floor string course
     if (!link) N.wq('stone', W, 0, W.L, 11.9, EAVE);
     farWall(W, 0, H, holes.filter((h) => h.y0 > 0.9));
   }
@@ -216,6 +223,13 @@ export async function build(G = {}, zone = {}) {
   fillPoly(R.b('pavers'), [[44.2, 240], [48.45, 240], [48.45, 259.5], [44.2, 259.5]], 0.045, 0.5);
   fillPoly(R.b('pavers'), [[43.6, 262.5], [48.45, 262.5], [48.45, 269.5], [43.6, 269.5]], 0.045, 0.5);
   for (const [x, z] of [[42.6, 206], [42.6, 222], [42.6, 240.5], [42.6, 262], [42.6, 280]]) N.lamp(x, z);
+  // street trees on the west plaza (Street View w1: a young tree in a grate by the portals, two larger ones in the mulch bed)
+  for (const [x, z, s] of [[45.0, 263.6, 0.6], [47.6, 275.5, 1.0], [47.2, 285.6, 1.15]]) {
+    N.cyl('bark', x, z, 0.12 * s + 0.05, 0.08 * s + 0.03, 0, 2.4 * s + 0.6, 6);
+    const y0 = 1.9 * s + 0.4;
+    N.cyl('leaf', x, z, 0.4 * s, 2.3 * s, y0, y0 + 1.4 * s, 9); N.cyl('leaf', x, z, 2.3 * s, 1.5 * s, y0 + 1.4 * s, y0 + 2.6 * s, 9); N.cyl('leaf', x, z, 1.5 * s, 0.2 * s, y0 + 2.6 * s, y0 + 3.4 * s, 9, true);
+    if (s < 0.8) N.box('iron', x - 0.6, 0.04, z - 0.6, x + 0.6, 0.07, z + 0.6); // tree grate
+  }
   void P; void top;
 
   const { group, stats } = assemble('stewart', R, N, F, C, FAR);

@@ -57,7 +57,7 @@ function mats() {
   const M = {
     brick: pbr('hifi/math/brick-dark', { color: 0x9a5243, ns: 0.9 }),
     stone,
-    tile: pbr('hifi/recitation/clay-tile', { color: 0xd68e78, ns: 0.9 }),
+    tile: pbr('hifi/recitation/clay-tile', { color: 0xffb08c, ns: 0.9 }), // paler orange-red
     glass: glassMat({ color: 0x46535c, roughness: 0.08, metalness: 0.6 }),
     frame: flat(0xe9e7e0, { roughness: 0.6 }),
     door: flat(0x3b2f27, { roughness: 0.6 }), iron: flat(0x1b1c1e, { roughness: 0.5, metalness: 0.5 }),
@@ -155,6 +155,9 @@ function gableCoping(K, z0, z1) {
   const t = 0.12, th = 0.3;
   for (const s of [-1, 1]) slantBar(K, 'stone', z0, z1, [XM + s * (KX + 0.05), Y_KN1 + t], [XM + s * 0.75, Y_PTOP + t], th);
   K.box('stone', XM - 0.75, Y_PTOP + t - th, z0, XM + 0.75, Y_PTOP + t, z1);
+  // stepped crown: a raised apex block and a shoulder step part-way down each slope (brick with stone caps)
+  K.box('brick', XM - 1.1, Y_PTOP - 0.9, z0 + 0.04, XM + 1.1, Y_PTOP + 0.55, z1 - 0.04, { s: 1 / 1.74 }); K.box('stone', XM - 1.25, Y_PTOP + 0.55, z0 - 0.04, XM + 1.25, Y_PTOP + 0.8, z1 + 0.04, { s: 0.5 });
+  for (const s of [-1, 1]) { const f = 0.5, x = XM + s * (0.75 + (KX - 0.75) * f), y = Y_PTOP - (Y_PTOP - Y_KN1) * f; K.box('brick', x - 0.8, y - 0.9, z0 + 0.04, x + 0.8, y + 0.65, z1 - 0.04, { s: 1 / 1.74 }); K.box('stone', x - 0.92, y + 0.65, z0 - 0.04, x + 0.92, y + 0.88, z1 + 0.04, { s: 0.5 }); }
   for (const s of [-1, 1]) { const xa = XM + s * KX; K.box('stone', Math.min(xa - s * 0.35, xa + s * 0.75), Y_KN0 - 0.25, z0 - 0.05, Math.max(xa - s * 0.35, xa + s * 0.75), Y_KN1 + 0.2, z1 + 0.05); }
 }
 
@@ -252,7 +255,7 @@ function nearKit(M) {
   }
   K.box('ridge', XM - 0.2, Y_RIDGE - 0.12, ZN, XM + 0.2, Y_RIDGE + 0.1, ZF);
   // ridge monitor: louvred white walls, posts, low metal gable roof
-  const MZ0 = -116, MZ1 = -60, MX = 4.0, MY0 = 16.1, MY1 = 18.6, MYR = 19.1, L = K.b('louvre');
+  const MZ0 = -122.5, MZ1 = -55.5, MX = 4.0, MY0 = 16.1, MY1 = 18.6, MYR = 19.1, L = K.b('louvre');
   for (const s of [-1, 1]) { const x = XM + s * MX; L.q([x, MY0, MZ0], [x, MY0, MZ1], [x, MY1, MZ1], [x, MY1, MZ0], 1, 1, [[MZ0, MY0 / 1.0], [MZ1, MY0], [MZ1, MY1], [MZ0, MY1]]); for (let z = MZ0; z <= MZ1 + 0.01; z += 3.5) K.box('mwhite', x - 0.1, MY0, z - 0.1, x + 0.1, MY1, z + 0.1); }
   const MW = K.b('mwhite');
   for (const z of [MZ0, MZ1]) { MW.q([XM - MX, MY0, z], [XM + MX, MY0, z], [XM + MX, MY1, z], [XM - MX, MY1, z]); MW.tri([XM - MX, MY1, z], [XM + MX, MY1, z], [XM, MYR, z], [0, 0], [1, 0], [0.5, 1]); }

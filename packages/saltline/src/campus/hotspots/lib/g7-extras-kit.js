@@ -1,6 +1,16 @@
-// G7 extras shared helpers (third-west, props-drum, props-diversity-tree). Lives in lib/ so the hotspot glob skips it.
+// G7 extras shared helpers (third-west, props-statue, props-drum, props-diversity-tree). Lives in lib/ so the hotspot glob skips it.
 import { BoxGeometry, CanvasTexture, LinearMipmapLinearFilter, Mesh, MeshBasicMaterial, RepeatWrapping, SRGBColorSpace } from 'three';
 import { inPoly } from './common.js';
+import { clearArchGlassMaterial, parallaxGlassMaterial } from './glass.js';
+
+export { clearArchGlassMaterial, parallaxGlassMaterial };
+
+// Register a paved plaza / road / gravel pad polygon on zone.areas so ground.js / vegetation.js mask out 3D grass tufts there
+export function markPlaza(zone, tag, poly, kind = 'plaza') {
+  if (Array.isArray(zone?.areas) && Array.isArray(poly) && poly.length > 2 && !zone.areas.some((a) => a.id === tag)) {
+    zone.areas.push({ id: tag, kind, poly });
+  }
+}
 
 // canvas texture: draw(ctx, w, h) paints it
 export function canvasTex(w, h, draw, { repeat = true, srgb = true, aniso = 8 } = {}) {
@@ -16,7 +26,7 @@ export function canvasTex(w, h, draw, { repeat = true, srgb = true, aniso = 8 } 
 // a wall face along A->B ([x,z]) with its outward normal chosen so it points out of `ring` (any winding).
 // P(s, y, o) = world point s m along, y up, o m outward.
 export function makeFace(A, B, ring) {
-  const dx = B[0] - A[0], dz = B[1] - A[1], L = Math.hypot(dx, dz), u = [dx / L, dz / L];
+  const dx = B[0] - A[0], dz = B[1] - A[1], L = Math.hypot(dx, dz) || 1e-4, u = [dx / L, dz / L];
   let n = [u[1], -u[0]];
   const mx = (A[0] + B[0]) / 2, mz = (A[1] + B[1]) / 2;
   if (ring && inPoly(mx + n[0] * 0.3, mz + n[1] * 0.3, ring)) n = [-n[0], -n[1]];
@@ -39,8 +49,13 @@ export function fBox(buf, f, s0, s1, o0, o1, y0, y1, k = 1, col) {
 }
 // closed prism over a 4-corner footprint c ([x,z] CCW or CW), y0..y1
 export function xBox(buf, c, y0, y1, k = 1, col) {
-  for (let i = 0; i < 4; i++) { const a = c[i], b = c[(i + 1) % 4], L = Math.hypot(b[0] - a[0], b[1] - a[1]); buf.q([a[0], y0, a[1]], [b[0], y0, b[1]], [b[0], y1, b[1]], [a[0], y1, a[1]], 1, 1, [[0, y0 * k], [L * k, y0 * k], [L * k, y1 * k], [0, y1 * k]], col); }
-  for (const y of [y0, y1]) buf.q([c[0][0], y, c[0][1]], [c[1][0], y, c[1][1]], [c[2][0], y, c[2][1]], [c[3][0], y, c[3][1]], k, k, [[c[0][0] * k, c[0][1] * k], [c[1][0] * k, c[1][1] * k], [c[2][0] * k, c[2][1] * k], [c[3][0] * k, c[3][1] * k]], col);
+  for (let i = 0; i < 4; i++) {
+    const a = c[i], b = c[(i + 1) % 4], L = Math.hypot(b[0] - a[0], b[1] - a[1]);
+    buf.q([a[0], y0, a[1]], [b[0], y0, b[1]], [b[0], y1, b[1]], [a[0], y1, a[1]], 1, 1, [[0, y0 * k], [L * k, y0 * k], [L * k, y1 * k], [0, y1 * k]], col);
+  }
+  for (const y of [y0, y1]) {
+    buf.q([c[0][0], y, c[0][1]], [c[1][0], y, c[1][1]], [c[2][0], y, c[2][1]], [c[3][0], y, c[3][1]], k, k, [[c[0][0] * k, c[0][1] * k], [c[1][0] * k, c[1][1] * k], [c[2][0] * k, c[2][1] * k], [c[3][0] * k, c[3][1] * k]], col);
+  }
 }
 // axis-aligned closed box
 export function aBox(buf, x0, y0, z0, x1, y1, z1, k = 1, col) { xBox(buf, [[x0, z0], [x1, z0], [x1, z1], [x0, z1]], y0, y1, k, col); }
@@ -85,10 +100,10 @@ export function blob(buf, p, rx, ry, rz, R, col) {
   }
 }
 
-// near/far swap driven by the render camera: a tiny invisible mesh whose onBeforeRender flips visibility (hysteresis 10 m)
+// near/far swap driven by the render camera
 export function lodPump(near, far, C, FAR, extra) {
   const pump = new Mesh(new BoxGeometry(0.01, 0.01, 0.01), new MeshBasicMaterial({ colorWrite: false, depthWrite: false }));
-  pump.frustumCulled = false; pump.position.set(C[0], 0.5, C[1]);
+  pump.frustumCulled = false; pump.name = 'lod-pump'; pump.position.set(C[0], 0.5, C[1]);
   pump.onBeforeRender = (r, sc, camera) => {
     const d = Math.hypot(camera.position.x - C[0], camera.position.z - C[1]), f = d > FAR + (far.visible ? -10 : 0);
     far.visible = f; near.visible = !f; if (extra) extra(camera, f);

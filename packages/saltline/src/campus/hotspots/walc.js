@@ -16,7 +16,7 @@ import {
   MeshStandardMaterial, Quaternion, Vector2, Vector3,
 } from 'three';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
-import { buildWalc, WALC_SOLIDS, walcFloor } from './lib/g1-core-walc.js';
+import { buildWalc, WALC_SOLIDS, WALC_OUTER_RING, buildWalcInterior, rc } from './lib/g1-core-walc.js';
 import { Buf, tex, std, rng } from './lib/common.js';
 import { MATS, PROTO, buildUnderstory } from '../env/furniture.js';
 import { buildWalkTrees } from '../env/trees.js';
@@ -102,8 +102,24 @@ export async function build(G, zone) {
   for (const [x, z] of [[27.5, -66.5], [34.5, -66.0], [41.0, -65.0]]) rectBed(x - 0.8, z - 0.8, x + 0.8, z + 0.8, 0.75, x !== 34.5);
   // ================= limestone bench blocks on the band ends =================
   const benchZ = [...BANDS_N, ...PIERS.slice(1, 6), ...BANDS_S];
-  for (const z of benchZ) for (const x of [24.4, 37.6]) { abox(B.lime, x - 1.0, 0, z - 0.25, x + 1.0, 0.45, z + 0.25, 0.6); siteSolids.push([[x - 1, z - 0.25], [x + 1, z - 0.25], [x + 1, z + 0.25], [x - 1, z + 0.25]]); }
-  for (const z of PIERS.slice(1, 6)) if (Math.abs(z + 11.2) > 2.5) { abox(B.lime, 31.2, 0, z - 0.25, 33.2, 0.45, z + 0.25, 0.6); siteSolids.push([[31.2, z - 0.25], [33.2, z - 0.25], [33.2, z + 0.25], [31.2, z + 0.25]]); }
+  // rock-faced (split-face) Indiana limestone block 1.9 x 0.42 x 0.38 m: each long / end face is a jittered grid (borders kept
+  // straight so the faces close), with a honed 2.0 x 0.5 m cap slab 0.38..0.45 on top (Apple Maps / campus photos)
+  const rockFace = (b, P, nu, nv) => { // P(u, v, out) -> point on a face, u/v in 0..1, out = outward offset
+    const g = [];
+    for (let j = 0; j <= nv; j++) { g.push([]); for (let i = 0; i <= nu; i++) { const edge = i === 0 || j === 0 || i === nu || j === nv; g[j].push(P(i / nu, j / nv, edge ? 0 : 0.012 + R() * 0.03)); } }
+    for (let j = 0; j < nv; j++) for (let i = 0; i < nu; i++) b.q(g[j][i], g[j][i + 1], g[j + 1][i + 1], g[j + 1][i], 0.6, 0.6);
+  };
+  const bench = (cx, cz) => {
+    const x0 = cx - 0.95, x1 = cx + 0.95, z0 = cz - 0.21, z1 = cz + 0.21, H0 = 0.38;
+    rockFace(B.lime, (u, v, o) => [x0 + (x1 - x0) * u, H0 * v, z1 + o], 6, 2);
+    rockFace(B.lime, (u, v, o) => [x1 - (x1 - x0) * u, H0 * v, z0 - o], 6, 2);
+    rockFace(B.lime, (u, v, o) => [x1 + o, H0 * v, z1 - (z1 - z0) * u], 2, 2);
+    rockFace(B.lime, (u, v, o) => [x0 - o, H0 * v, z0 + (z1 - z0) * u], 2, 2);
+    abox(B.lime, cx - 1.0, H0, cz - 0.25, cx + 1.0, 0.45, cz + 0.25, 0.6);
+    siteSolids.push([[cx - 1, cz - 0.25], [cx + 1, cz - 0.25], [cx + 1, cz + 0.25], [cx - 1, cz + 0.25]]);
+  };
+  for (const z of benchZ) for (const x of [24.4, 37.6]) bench(x, z);
+  for (const z of PIERS.slice(1, 6)) if (Math.abs(z + 11.2) > 2.5) bench(32.2, z);
 
   const ground = new Group(); ground.name = 'walc_site_ground';
   for (const k of ['pave', 'conc']) { const m = B[k].mesh(); m.castShadow = false; ground.add(m); }
@@ -170,13 +186,15 @@ export async function build(G, zone) {
   for (const m of farG.children) m.material.side = 2; // DoubleSide: the massing is viewed only from outside but the winding above is not audited
 
   // ================= assemble + LOD pump =================
+  const int = buildWalcInterior(); // walk-in interior (terrazzo concourse, cafe, Room 1055, atrium stairs, Reading Room 2001)
   const group = new Group(); group.name = 'walc';
-  group.add(walc, ground, props, farG); farG.visible = false;
+  group.add(walc, ground, props, farG, int.group); farG.visible = false;
   const forceFar = typeof location !== 'undefined' && new URLSearchParams(location.search).get('far') === '1';
   let level = -1;
   const setLevel = (l) => {
     if (l === level) return; level = l;
     walc.visible = l < 2; oldNear.visible = l === 0; oldFar.visible = l === 1; props.visible = l === 0; ground.visible = l < 2; farG.visible = l === 2;
+    int.group.visible = l === 0;
     for (const m of roofMeshes) m.visible = l < 2;
   };
   setLevel(forceFar ? 2 : 0);
@@ -194,11 +212,17 @@ export async function build(G, zone) {
   const triCount = (o) => { let t = 0; o.traverse((m) => { if (!m.isMesh || !m.geometry) return; const g = m.geometry, n = g.index ? g.index.count / 3 : g.attributes.position.count / 3; t += m.isInstancedMesh ? n * m.count : n; }); return t; };
   const draws = (o) => { let n = 0; o.traverse((m) => { if (m.isMesh && m !== pump && !(m.isInstancedMesh && m.count === 0)) n++; }); return n; }; // empty instanced meshes are skipped by three
   const stats = {
-    tris: Math.round(triCount(walc) - triCount(oldFar) - triCount(oldProps) + triCount(ground) + triCount(props)),
+    tris: Math.round(triCount(walc) - triCount(oldFar) - triCount(oldProps) + triCount(ground) + triCount(props) + triCount(int.group)),
     trisMid: Math.round(roofMeshes.reduce((s, m) => s + triCount(m), 0) + triCount(oldFar) + triCount(ground)),
     trisFar: Math.round(triCount(farG)),
-    drawsNear: roofMeshes.length + draws(oldNear) + draws(ground) + draws(props), drawsFar: farG.children.length,
-    split: { building: Math.round(triCount(oldNear) + roofMeshes.reduce((s, m) => s + triCount(m), 0)), ground: Math.round(triCount(ground)), trees: Math.round(triCount(trees)), under: Math.round(triCount(under)) },
+    drawsNear: roofMeshes.length + draws(oldNear) + draws(ground) + draws(props) + draws(int.group), drawsFar: farG.children.length,
+    split: { building: Math.round(triCount(oldNear) + roofMeshes.reduce((s, m) => s + triCount(m), 0)), ground: Math.round(triCount(ground)), trees: Math.round(triCount(trees)), under: Math.round(triCount(under)), interior: Math.round(triCount(int.group)) },
   };
-  return { id: 'walc', group, solids: [...WALC_SOLIDS, ...siteSolids], floor: walcFloor, update: undefined, stats };
+  // hollow enterable shell: footprints keeps the OSM massing (way/508846031) replaced; clear pads keep campus grass out of the
+  // plaza (from the bike-path planting strip east) and the building footprint. No floor hook: the deck / slabs are boxes.
+  return {
+    id: 'walc', group, footprints: [WALC_OUTER_RING],
+    solids: [...WALC_SOLIDS, ...siteSolids, ...int.solids], boxes: int.boxes, interiorBoxes: int.interiorBoxes, lights: int.lights, navOpen: int.navOpen,
+    clear: [rc(19.7, -67, 45.5, 37), rc(40.5, -58, 102.9, 36.3)], update: undefined, stats,
+  };
 }

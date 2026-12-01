@@ -12,8 +12,14 @@
 //   plaza r 15.8, 8 walks 5.6 m wide at 12, 51, 90, 141, 192, 231, 270, 321 deg; lawn sectors r 15.8 -> 27.5 with
 //   rounded inner corners; yellow-green hedge r 27.5; mulch bed with begonias + small trees r 27.8 -> 31.2;
 //   ring walk to r 32.8; stone plinths with bronze lattice domes at the walk mouths.
+// v2 (reference/hifi-v2/exteriors/engineering-fountain): the low wing walls are SOLID — the v1 openwork is now a recessed
+//   cast panel (3.5 cm) with raised geometric reliefs (trusses, gear segments, circuit traces, stepped strata, ladders);
+//   lower fin flanks carry raised diagonal-lattice / rectilinear relief; recessed stainless nozzle channels on the spire
+//   inner edges; brushed stainless jet sleeve (0.75 x 2.6 m) on a wet concrete splash apron with concentric ring grates;
+//   curved bench arcs on dark recessed plinth blocks (12 cm toe-kick) with recessed square plaques on the outer faces;
+//   `clear` + zone 'plaza' areas over the paved plaza / walks / beds so no region trees or terrain grass bleed inside.
 import {
-  AdditiveBlending, BoxGeometry, BufferGeometry, CanvasTexture, Color, CylinderGeometry, DoubleSide, Float32BufferAttribute, Group,
+  AdditiveBlending, BoxGeometry, BufferGeometry, CanvasTexture, ClampToEdgeWrapping, Color, CylinderGeometry, DoubleSide, Float32BufferAttribute, Group,
   IcosahedronGeometry, InstancedMesh, LatheGeometry, Matrix4, Mesh, MeshBasicMaterial, MeshStandardMaterial, NormalBlending, Object3D,
   Points, RepeatWrapping, ShaderMaterial, SphereGeometry, SRGBColorSpace, Vector2, Vector3,
 } from 'three';
@@ -54,7 +60,9 @@ const BASE = (r) => (r <= R_CUT ? H_TOP - ((Math.max(r, R_IN) - R_IN) / (R_CUT -
 // per-arm variation (photos: the four blades differ in height; the two opposite arms at 50.8 / 230.8 deg end in a tower
 // cut off vertically plus a detached low concave wing: left in the tour photo, right in the Herzog photo).
 // k scales the blade above 3 m, d = how much lower the second (outer-stepped) slab's point sits.
-const ARM_CFG = { 50.8: { k: 0.86, d: 1.45, detached: true }, 139.3: { k: 0.8, d: 1.15 }, 230.8: { k: 0.93, d: 1.7, detached: true }, 319.3: { k: 1, d: 1.3 } };
+// style = lower-flank relief: 'lattice' (diagonal grid of raised diamonds, photo 04 right fin) or 'grid' (ladders + blocks).
+const ARM_CFG = { 50.8: { k: 0.86, d: 1.45, detached: true, style: 'lattice' }, 139.3: { k: 0.8, d: 1.15, style: 'grid' }, 230.8: { k: 0.93, d: 1.7, detached: true, style: 'grid' }, 319.3: { k: 1, d: 1.3, style: 'lattice' } };
+const REC = 0.035; // wing-wall relief panel recess depth
 const R_TCUT = 4.6, R_W0 = 5.7, R_WOPEN = 6.3, H_W0 = 3.7; // detached arm: tower ends at R_TCUT, wing from R_W0
 function armProfiles({ k, d, detached }) {
   const PA = (r) => { const b = BASE(r); return b > 3 ? 3 + (b - 3) * k : b; };
@@ -81,6 +89,13 @@ function Q(b, a, bb, c, d, uvs, want) {
   }
   b.q(a, bb, c, d, 1, 1, uvs);
 }
+// triangle with the same orientation fix
+function T(b, a, bb, c, uvs, want) {
+  const e1 = [bb[0] - a[0], bb[1] - a[1], bb[2] - a[2]], e2 = [c[0] - a[0], c[1] - a[1], c[2] - a[2]];
+  const n = [e1[1] * e2[2] - e1[2] * e2[1], e1[2] * e2[0] - e1[0] * e2[2], e1[0] * e2[1] - e1[1] * e2[0]];
+  if (n[0] * want[0] + n[1] * want[1] + n[2] * want[2] < 0) { [bb, c] = [c, bb]; uvs = [uvs[0], uvs[2], uvs[1]]; }
+  b.tri(a, bb, c, uvs[0], uvs[1], uvs[2]);
+}
 // oriented box: centre (x, z), unit axis (ux, uz) for length L, depth D across, y0..y1; uv = metres
 function obox(b, x, z, ux, uz, L, D, y0, y1, { bottom = false, top = true } = {}) {
   const vx = -uz, vz = ux, hl = L / 2, hd = D / 2;
@@ -104,34 +119,24 @@ function canvas(w, h, draw, { srgb = true, rep = true } = {}) {
   const cv = document.createElement('canvas'); cv.width = w; cv.height = h; draw(cv.getContext('2d'), w, h);
   const t = new CanvasTexture(cv); if (srgb) t.colorSpace = SRGBColorSpace; if (rep) t.wrapS = t.wrapT = RepeatWrapping; t.anisotropy = 8; return t;
 }
-// incised lattice relief of the lower blade faces (white = proud, dark = groove); used as aoMap + bumpMap. 1024 px = 3 m.
-function reliefTexture() {
-  return canvas(1024, 1024, (g, S) => {
-    const R = rng(1939); g.fillStyle = '#fff'; g.fillRect(0, 0, S, S);
-    const px = S / 3; // px per metre
-    g.lineCap = 'square';
-    // diagonal lattice (two directions), 0.3 m pitch, grooves 2 cm
-    g.strokeStyle = '#5a5a5a'; g.lineWidth = 0.022 * px;
-    for (let k = -12; k <= 24; k++) {
-      const o = k * 0.3 * px;
-      g.beginPath(); g.moveTo(o, 0); g.lineTo(o + S, S); g.stroke();
-      g.beginPath(); g.moveTo(o, S); g.lineTo(o + S, 0); g.stroke();
+// water/mineral staining of the lower precast faces (aoMap; canvas bottom = ground, 1 tile = 3 m wide x 4 m tall, clamped above)
+function stainTexture() {
+  return canvas(256, 256, (g, W, H) => {
+    const R = rng(1939); g.fillStyle = '#fff'; g.fillRect(0, 0, W, H);
+    const base = g.createLinearGradient(0, H, 0, H * 0.62); base.addColorStop(0, 'rgba(96,90,82,0.42)'); base.addColorStop(1, 'rgba(96,90,82,0)');
+    g.fillStyle = base; g.fillRect(0, 0, W, H);
+    for (let i = 0; i < 90; i++) {
+      const x = R() * W, w = 1 + R() * 4, h = H * (0.08 + R() * 0.42), a = 0.12 + R() * 0.3;
+      const gr = g.createLinearGradient(0, H, 0, H - h); gr.addColorStop(0, `rgba(88,82,74,${a})`); gr.addColorStop(1, 'rgba(88,82,74,0)');
+      g.fillStyle = gr; g.fillRect(x, H - h, w, h);
     }
-    // raised square bosses at some lattice nodes (outlined)
-    for (let i = 0; i < 70; i++) {
-      const cx = Math.round(R() * 20) * 0.15 * px, cy = Math.round(R() * 20) * 0.15 * px, h = (0.05 + R() * 0.07) * px;
-      g.fillStyle = '#fff'; g.fillRect(cx - h, cy - h, 2 * h, 2 * h); g.strokeStyle = '#444'; g.lineWidth = 0.015 * px; g.strokeRect(cx - h, cy - h, 2 * h, 2 * h);
-      g.fillStyle = '#9a9a9a'; g.fillRect(cx - h * 0.35, cy - h * 0.35, h * 0.7, h * 0.7);
-    }
-    // vertical "ladder" bands (engineering motifs: bars with rungs)
-    for (const x0 of [0.35, 1.55, 2.4]) {
-      const x = x0 * px, w = 0.16 * px; g.fillStyle = '#fff'; g.fillRect(x, 0, w, S);
-      g.strokeStyle = '#3e3e3e'; g.lineWidth = 0.02 * px; g.beginPath(); g.moveTo(x, 0); g.lineTo(x, S); g.moveTo(x + w, 0); g.lineTo(x + w, S); g.stroke();
-      for (let y = 0; y < S; y += 0.22 * px) { g.fillStyle = '#6a6a6a'; g.fillRect(x + w * 0.2, y, w * 0.6, 0.05 * px); }
-    }
-    // a few meandering circuit lines
-    g.strokeStyle = '#505050'; g.lineWidth = 0.018 * px;
-    for (let i = 0; i < 5; i++) { let x = R() * S, y = R() * S; g.beginPath(); g.moveTo(x, y); for (let j = 0; j < 8; j++) { if (j % 2) x += (R() - 0.5) * 0.8 * px; else y += (R() - 0.3) * 0.6 * px; g.lineTo(x, y); } g.stroke(); }
+  }, { srgb: false });
+}
+// brushed stainless (circumferential brushing on the jet sleeve): fine horizontal lines; map + roughnessMap
+function brushedTexture() {
+  return canvas(64, 512, (g, W, H) => {
+    const R = rng(77); g.fillStyle = '#d8d8d8'; g.fillRect(0, 0, W, H);
+    for (let i = 0; i < 900; i++) { const v = 170 + R() * 85 | 0; g.fillStyle = `rgba(${v},${v},${v},0.55)`; g.fillRect(0, R() * H, W, 0.6 + R() * 1.4); }
   }, { srgb: false });
 }
 // bench tiles atlas: 4 square relief tiles (0.13 m) side by side
@@ -215,17 +220,26 @@ export async function build(G, zone) {
   pavT.repeat.set(1 / 1.1, 1 / 1.1); pavN.repeat.set(1 / 1.1, 1 / 1.1);
   const grassT = tex('walk/grass-albedo.jpg'); grassT.repeat.set(0.22, 0.22);
   const hedgeT = tex('walk/grass-albedo.jpg'); hedgeT.repeat.set(1.1, 1.1);
-  const relT = reliefTexture(); if (relT) relT.repeat.set(1 / 3, 1 / 3);
-  const tileT = tileTexture(), grT = gratingTexture(); if (grT) grT.repeat.set(0.45, 0.45);
+  const stT = stainTexture(); if (stT) { stT.repeat.set(1 / 3, 1 / 4); stT.wrapT = ClampToEdgeWrapping; }
+  const brT = brushedTexture();
+  const tileT = tileTexture(), grT = gratingTexture(); if (grT) grT.repeat.set(2.5, 2.5);
   const begT = begoniaTexture(); if (begT) begT.repeat.set(0.8, 1.4);
   const latT = latticeTexture();
   const POFF = { polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 };
-  const CONC = 0xf2eadc;
+  const CONC = 0xf2eadc, NS2 = new Vector2(0.6, 0.6), STAIN = stT ? { aoMap: stT, aoMapIntensity: 0.75 } : {};
   const M = {
-    conc: std({ map: concT, normalMap: concN, normalScale: new Vector2(0.6, 0.6), color: CONC, roughness: 0.88 }),
-    relief: std({ map: concT, normalMap: concN, color: CONC, roughness: 0.9, ...(relT ? { aoMap: relT, aoMapIntensity: 0.55, bumpMap: relT, bumpScale: 1.6 } : {}) }),
+    conc: std({ map: concT, normalMap: concN, normalScale: NS2, color: CONC, roughness: 0.88 }),
+    // lower flank faces behind the raised reliefs (a touch darker = cavity occlusion) + base staining
+    relief: std({ map: concT, normalMap: concN, normalScale: NS2, color: 0xe4dbcb, roughness: 0.9, ...STAIN }),
+    // recessed wing-wall panel floor (deeper shadow)
+    recess: std({ map: concT, normalMap: concN, normalScale: NS2, color: 0xcdc4b4, roughness: 0.92, ...STAIN }),
     steel: std({ color: 0xc9ced3, roughness: 0.22, metalness: 1.0 }),
-    tile: std({ map: tileT, color: 0xf4ecdf, roughness: 0.9, ...POFF }),
+    brushed: std({ color: 0xd2d6da, roughness: 0.3, metalness: 1.0, ...(brT ? { map: brT, roughnessMap: brT } : {}) }),
+    nozzle: std({ color: 0x2a2c2e, roughness: 0.5, metalness: 0.6 }),
+    tile: std({ map: tileT, color: 0xdcd3c4, roughness: 0.9 }),
+    plinth: std({ color: 0x5e5953, roughness: 0.95 }),
+    apron: std({ map: concT, normalMap: concN, normalScale: new Vector2(0.35, 0.35), color: 0xb3aca1, roughness: 0.34, metalness: 0.04, ...POFF }),
+    band: std({ map: concT, color: 0xe9e2d5, roughness: 0.85, ...POFF }),
     grate: std({ map: grT, color: 0xe2e4e4, roughness: 0.4, metalness: 0.35, ...POFF }),
     pavers: std({ map: pavT, normalMap: pavN, roughness: 0.92 }),
     curb: std({ color: 0xcfc9bc, roughness: 0.9, ...POFF }),
@@ -237,7 +251,7 @@ export async function build(G, zone) {
     dome: std({ color: 0x4a3e2c, roughness: 0.45, metalness: 0.7, ...(latT ? { alphaMap: latT, alphaTest: 0.5 } : {}) }),
   };
   const nb = (k) => new Buf(M[k]);
-  const B = { conc: nb('conc'), relief: nb('relief'), steel: nb('steel'), tile: nb('tile'), grate: nb('grate'), curb: nb('curb'), hedge: nb('hedge'), begonia: nb('begonia') };
+  const B = { conc: nb('conc'), relief: nb('relief'), recess: nb('recess'), steel: nb('steel'), nozzle: nb('nozzle'), tile: nb('tile'), plinth: nb('plinth'), apron: nb('apron'), band: nb('band'), grate: nb('grate'), curb: nb('curb'), hedge: nb('hedge'), begonia: nb('begonia') };
   const GND = { pavers: nb('pavers'), lawn: nb('lawn'), mulch: nb('mulch') }; // shared by both LODs
   const F = { conc: nb('conc'), steel: nb('steel') };
   const solids = [];
@@ -253,15 +267,100 @@ export async function build(G, zone) {
       Q(b, P(ra, sv, ya0), P(rb, sv, yb0), P(rb, sv, yb1), P(ra, sv, ya1), [uvS(ra, ya0), uvS(rb, yb0), uvS(rb, yb1), uvS(ra, ya1)], sign > 0 ? f.S : neg(f.S));
     };
     const top = (b, s0, s1, ra, rb, ha, hb) => Q(b, P(ra, s0, ha), P(rb, s0, hb), P(rb, s1, hb), P(ra, s1, ha), [[ra, s0], [rb, s0], [rb, s1], [ra, s1]], [0, 1, 0]);
+    // ---- cast relief primitives: a convex (r, y) polygon raised `dep` off the side plane sv (outward = sg * S); closed
+    // front + edge walls, the back sits on the solid wall (no holes possible) ----
+    const plate = (b, sv, sg, pts, dep) => {
+      let A = 0; for (let i = 0; i < pts.length; i++) { const p = pts[i], q = pts[(i + 1) % pts.length]; A += p[0] * q[1] - q[0] * p[1]; }
+      const sf = sv + sg * dep, want = sg > 0 ? f.S : neg(f.S), o = pts[0];
+      for (let i = 1; i + 1 < pts.length; i++) T(b, P(o[0], sf, o[1]), P(pts[i][0], sf, pts[i][1]), P(pts[i + 1][0], sf, pts[i + 1][1]), [o, pts[i], pts[i + 1]], want);
+      for (let i = 0; i < pts.length; i++) {
+        const [ra, ya] = pts[i], [rb, yb] = pts[(i + 1) % pts.length], L = Math.hypot(rb - ra, yb - ya); if (L < 1e-4) continue;
+        let nr = yb - ya, ny = -(rb - ra); if (A < 0) { nr = -nr; ny = -ny; }
+        Q(b, P(ra, sv, ya), P(rb, sv, yb), P(rb, sf, yb), P(ra, sf, ya), [[0, 0], [L, 0], [L, dep], [0, dep]], [f.R[0] * nr, ny, f.R[2] * nr]);
+      }
+    };
+    const rect = (b, sv, sg, r0, y0, r1, y1, dep) => { if (r1 - r0 > 0.005 && y1 - y0 > 0.005) plate(b, sv, sg, [[r0, y0], [r1, y0], [r1, y1], [r0, y1]], dep); };
+    const bar = (b, sv, sg, ra, ya, rb, yb, w, dep) => {
+      const dr = rb - ra, dy = yb - ya, L = Math.hypot(dr, dy); if (L < 1e-3) return;
+      const nr = (-dy / L) * w / 2, ny = (dr / L) * w / 2;
+      plate(b, sv, sg, [[ra + nr, ya + ny], [ra - nr, ya - ny], [rb - nr, yb - ny], [rb + nr, yb + ny]], dep);
+    };
+    // lower fin flank relief on a side plane, inside r rA..rB, y yMin..lim(r)
+    const flank = (sv, sg, rA, rB, yMin, lim, seed) => {
+      const Rf = rng(seed), b = B.conc;
+      if (cfg.style === 'lattice') {
+        const q = 0.42, hd = q / 2 - 0.04 / Math.SQRT2;
+        rect(b, sv, sg, rA, yMin, rA + 0.07, Math.min(lim(rA), lim(rA + 0.07)), 0.03); // vertical spine along the inner edge
+        for (let j = 0; ; j++) {
+          const y = yMin + hd + (j * q) / 2; if (y - hd > 4.2) break;
+          for (let i = 0; ; i++) {
+            const r = rA + 0.12 + hd + (i + (j % 2) * 0.5) * q; if (r + hd > rB) break;
+            if (y + hd > Math.min(lim(r - hd), lim(r), lim(r + hd))) continue;
+            plate(b, sv, sg, [[r - hd, y], [r, y - hd], [r + hd, y], [r, y + hd]], 0.022);
+            if (Rf() < 0.2) { const h2 = hd * 0.42; plate(b, sv, sg, [[r - h2, y], [r, y - h2], [r + h2, y], [r, y + h2]], 0.04); }
+          }
+        }
+      } else {
+        for (let r = rA; r < rB - 0.12;) {
+          const r1 = Math.min(rB, r + 0.16 + Rf() * 0.24), tp = Math.min(lim(r), lim((r + r1) / 2), lim(r1));
+          if (tp - yMin > 0.25) {
+            if (Rf() < 0.32) { // ladder: rails + rungs
+              rect(b, sv, sg, r, yMin, r + 0.04, tp, 0.03); rect(b, sv, sg, r1 - 0.04, yMin, r1, tp, 0.03);
+              for (let y = yMin + 0.08; y + 0.04 < tp - 0.04; y += 0.17) rect(b, sv, sg, r + 0.04, y, r1 - 0.04, y + 0.045, 0.02);
+            } else for (let y = yMin; y < tp - 0.1;) { const y1 = Math.min(tp, y + 0.12 + Rf() * 0.45); rect(b, sv, sg, r, y, r1, y1, 0.012 + Rf() * 0.026); y = y1 + 0.04; }
+          }
+          r = r1 + 0.045;
+        }
+      }
+    };
+    // wing-wall panel motifs on the recessed panel floor (sv), r rA..rB, y yMin..lim(r); depth <= REC
+    const panel = (sv, sg, rA, rB, yMin, lim, seed) => {
+      const Rp = rng(seed), b = B.conc;
+      rect(b, sv, sg, rA - 0.05, yMin - 0.06, rB + 0.05, yMin - 0.02, REC * 0.7); // base rail (1 cm above the ledge)
+      for (let r = rA; r < rB - 0.12;) {
+        const r1 = Math.min(rB, r + 0.22 + Rp() * 0.24), tp = Math.min(lim(r), lim((r + r1) / 2), lim(r1)), H = tp - yMin, w = r1 - r, rc = (r + r1) / 2;
+        const kind = H < 0.16 ? 'low' : ['strata', 'ladder', 'gear', 'truss', 'circuit'][Math.floor(Rp() * 5)];
+        if (kind === 'low') rect(b, sv, sg, r, yMin, r1, Math.max(yMin + 0.04, tp), 0.018);
+        else if (kind === 'strata') { // stepped strata (ziggurat)
+          const n = Math.max(2, Math.min(6, Math.round(H / 0.14))), hl = H / n;
+          for (let k = 0; k < n; k++) { const ins = Math.min(w * 0.42, k * w * 0.08); rect(b, sv, sg, r + ins, yMin + k * hl, r1 - ins, yMin + (k + 1) * hl - 0.025, 0.012 + (k % 2) * 0.012 + 0.004 * k); }
+        } else if (kind === 'ladder') {
+          rect(b, sv, sg, r, yMin, r + 0.035, tp, 0.03); rect(b, sv, sg, r1 - 0.035, yMin, r1, tp, 0.03);
+          for (let y = yMin + 0.06; y + 0.035 < tp - 0.03; y += 0.13) rect(b, sv, sg, r + 0.035, y, r1 - 0.035, y + 0.035, 0.018);
+        } else if (kind === 'gear') { // half gear on the base rail + hub boss, blocks above
+          const Rg = Math.min(w / 2 - 0.05, H - 0.07);
+          if (Rg < 0.06) rect(b, sv, sg, r, yMin, r1, tp, 0.02);
+          else {
+            const semi = (rad, n = 9) => Array.from({ length: n }, (_, k) => [rc + rad * Math.cos((Math.PI * k) / (n - 1)), yMin + rad * Math.sin((Math.PI * k) / (n - 1))]).reverse();
+            plate(b, sv, sg, semi(Rg), 0.02);
+            for (let k = 0; k < 7; k++) { const a = (Math.PI * (k + 0.5)) / 7; bar(b, sv, sg, rc + Rg * Math.cos(a), yMin + Rg * Math.sin(a), rc + (Rg + 0.045) * Math.cos(a), yMin + (Rg + 0.045) * Math.sin(a), 0.035, 0.02); }
+            plate(b, sv, sg, semi(Rg * 0.4, 7), 0.032);
+            for (let y = yMin + Rg + 0.09; y < tp - 0.08;) { const y1 = Math.min(tp, y + 0.1 + Rp() * 0.25); rect(b, sv, sg, r, y, r1, y1, 0.016); y = y1 + 0.035; }
+          }
+        } else if (kind === 'truss') { // vertical truss: two chords + zigzag diagonals
+          rect(b, sv, sg, r, yMin, r + 0.035, tp, 0.026); rect(b, sv, sg, r1 - 0.035, yMin, r1, tp, 0.026);
+          const n = Math.max(1, Math.round(H / Math.max(0.12, w * 0.9))), st = H / n;
+          for (let k = 0; k < n; k++) { const ya = yMin + k * st, yb = ya + st, flip = k % 2; bar(b, sv, sg, flip ? r1 - 0.035 : r + 0.035, ya + 0.02, flip ? r + 0.035 : r1 - 0.035, yb - 0.02, 0.03, 0.02); }
+        } else { // circuit: traces with square pads and L branches
+          for (let t = 0; t < 2; t++) {
+            const x = r + 0.05 + Rp() * (w - 0.1), yT = yMin + 0.06 + Rp() * Math.max(0.05, H - 0.14), x2 = Math.max(r + 0.04, Math.min(r1 - 0.04, x + (Rp() - 0.5) * w));
+            rect(b, sv, sg, x - 0.013, yMin, x + 0.013, yT + 0.013, 0.014);
+            rect(b, sv, sg, Math.min(x, x2) - 0.013, yT - 0.013, Math.max(x, x2) + 0.013, yT + 0.013, 0.014);
+            rect(b, sv, sg, x2 - 0.035, yT - 0.035, x2 + 0.035, yT + 0.035, 0.026);
+          }
+        }
+        r = r1 + 0.05;
+      }
+    };
     // ---- tall part: slabs A (s -AW..0) and B (s 0..AW) ----
     const yRel = (h) => Math.max(0, Math.min(h - 0.7, 3.9));
     for (const [prof, s0, s1, rIn, other] of [[PA, -AW, 0, R_IN, PB], [PB, 0, AW, R_IN_B, PA]]) {
       const rs = samples(rIn, rTower);
+      const so = s0 < 0 ? s0 : s1, sg = s0 < 0 ? -1 : 1;
       for (let i = 0; i + 1 < rs.length; i++) {
         const ra = rs[i], rb = rs[i + 1], ha = prof(ra), hb = prof(rb);
         top(B.conc, s0, s1, ra, rb, ha, hb);
-        // outer side (the slab's own exposed side)
-        const so = s0 < 0 ? s0 : s1, sg = s0 < 0 ? -1 : 1;
+        // outer side (the slab's own exposed side): relief backdrop below yRel, plain above
         side(B.relief, so, ra, rb, 0, 0, yRel(ha), yRel(hb), sg); side(B.conc, so, ra, rb, yRel(ha), yRel(hb), ha, hb, sg);
         // shared side at s=0: only where this slab stands above the other one (or the other is absent)
         const absent = (ra + rb) / 2 < (s0 < 0 ? R_IN_B : R_IN), oa = absent ? 0 : other(ra), ob = absent ? 0 : other(rb);
@@ -271,46 +370,50 @@ export async function build(G, zone) {
           side(B.conc, 0, ra, rb, Math.max(la, yRel(ha)), Math.max(lb, yRel(hb)), ha, hb, -sg);
         }
       }
-      // inner vertical face + stainless channel + notched edge
-      const hIn = prof(rIn);
-      Q(B.conc, P(rIn, s0, 0), P(rIn, s1, 0), P(rIn, s1, hIn), P(rIn, s0, hIn), [[s0, 0], [s1, 0], [s1, hIn], [s0, hIn]], neg(f.R));
-      const sc = (s0 + s1) / 2, [cx, , cz] = P(rIn - 0.015, sc, 0);
-      obox(B.steel, cx, cz, f.S[0], f.S[2], 0.13, 0.03, 0.7, hIn - 0.9);
-      const [lx, , lz] = P(rIn - 0.004, sc, 0); obox(B.steel, lx, lz, f.S[0], f.S[2], 0.05, 0.012, 0.75, hIn - 0.95); // light slot
+      // raised cast relief on the lower outer flank (closed geometry on the solid side face)
+      flank(so, sg, rIn + 0.14, rTower - 0.12, 0.45, (r) => yRel(prof(Math.min(r, rTower))) - 0.1, Math.round(deg * 10) + (sg > 0 ? 1 : 0));
+      // inner vertical face with a recessed stainless nozzle channel (6 cm deep, 13 cm wide) + nozzle studs; notched edge
+      const hIn = prof(rIn), sc = (s0 + s1) / 2, hw = 0.065, ya = 0.7, yb = hIn - 0.9, DR = 0.06;
+      const inQ = (b, sa, sb, y0, y1, r = rIn) => Q(b, P(r, sa, y0), P(r, sb, y0), P(r, sb, y1), P(r, sa, y1), [[sa, y0], [sb, y0], [sb, y1], [sa, y1]], neg(f.R));
+      inQ(B.conc, s0, sc - hw, 0, hIn); inQ(B.conc, sc + hw, s1, 0, hIn); inQ(B.conc, sc - hw, sc + hw, 0, ya); inQ(B.conc, sc - hw, sc + hw, yb, hIn);
+      inQ(B.steel, sc - hw, sc + hw, ya, yb, rIn + DR);
+      Q(B.steel, P(rIn, sc - hw, ya), P(rIn + DR, sc - hw, ya), P(rIn + DR, sc - hw, yb), P(rIn, sc - hw, yb), null, f.S);
+      Q(B.steel, P(rIn, sc + hw, ya), P(rIn + DR, sc + hw, ya), P(rIn + DR, sc + hw, yb), P(rIn, sc + hw, yb), null, neg(f.S));
+      Q(B.steel, P(rIn, sc - hw, ya), P(rIn + DR, sc - hw, ya), P(rIn + DR, sc + hw, ya), P(rIn, sc + hw, ya), null, [0, 1, 0]);
+      Q(B.steel, P(rIn, sc - hw, yb), P(rIn + DR, sc - hw, yb), P(rIn + DR, sc + hw, yb), P(rIn, sc + hw, yb), null, [0, -1, 0]);
+      for (let y = ya + 0.3; y < yb - 0.12; y += 0.45) { const [nx, , nz] = P(rIn + DR - 0.018, sc, 0); obox(B.nozzle, nx, nz, f.S[0], f.S[2], 0.05, 0.036, y, y + 0.05, { bottom: true }); }
       if (s0 < 0) for (let y = 1.0; y < 7.2; y += 0.34) { const [tx, , tz] = P(rIn - 0.04, s0 + 0.08, 0); obox(B.conc, tx, tz, f.S[0], f.S[2], 0.16, 0.08, y, y + 0.17, { bottom: true }); }
     }
     if (cfg.detached) // tower cut off vertically above the gap to the wing
       for (const [prof, s0, s1] of [[PA, -AW, 0], [PB, 0, AW]]) { const h = prof(rTower); Q(B.relief, P(rTower, s0, 0), P(rTower, s1, 0), P(rTower, s1, h), P(rTower, s0, h), [[s0, 0], [s1, 0], [s1, h], [s0, h]], f.R); }
-    // ---- sweep part: one slab across the full width, openwork between the base and the band ----
-    const rs = rO0 > rW0 ? [...samples(rW0, rO0).slice(0, -1), ...samples(rO0, R_OUT)] : samples(rW0, R_OUT);
+    // ---- sweep part: one SOLID slab across the full width; the v1 openwork is now a recessed cast relief panel
+    // (rO0..R_OPEN1, Y_BASE..YO) on both faces, closed by ledges and end returns ----
+    const rs = [...samples(rW0, R_OUT), rO0, R_OPEN1].sort((a, b) => a - b).filter((r, i, a) => !i || r - a[i - 1] > 0.02);
     for (let i = 0; i + 1 < rs.length; i++) {
       const ra = rs[i], rb = rs[i + 1], ha = HS(ra), hb = HS(rb);
       top(B.conc, -AW, AW, ra, rb, ha, hb);
-      const open = ra >= rO0 - 1e-6 && rb <= R_OPEN1 + 1e-6;
+      const inPanel = ra >= rO0 - 1e-6 && rb <= R_OPEN1 + 1e-6;
       for (const [sv, sg] of [[-AW, -1], [AW, 1]]) {
-        if (open) {
-          side(B.conc, sv, ra, rb, 0, 0, Y_BASE, Y_BASE, sg);
+        if (inPanel) {
+          const sr = sg * (AW - REC);
+          side(B.relief, sv, ra, rb, 0, 0, Y_BASE, Y_BASE, sg);
+          side(B.recess, sr, ra, rb, Y_BASE, Y_BASE, YO(ra), YO(rb), sg);
           side(B.conc, sv, ra, rb, YO(ra), YO(rb), ha, hb, sg);
+          Q(B.recess, P(ra, sr, Y_BASE), P(rb, sr, Y_BASE), P(rb, sv, Y_BASE), P(ra, sv, Y_BASE), [[ra, 0], [rb, 0], [rb, REC], [ra, REC]], [0, 1, 0]);
+          Q(B.recess, P(ra, sr, YO(ra)), P(rb, sr, YO(rb)), P(rb, sv, YO(rb)), P(ra, sv, YO(ra)), [[ra, 0], [rb, 0], [rb, REC], [ra, REC]], [0, -1, 0]);
         } else side(rb <= rO0 + 1e-6 ? B.relief : B.conc, sv, ra, rb, 0, 0, ha, hb, sg);
       }
-      if (open) {
-        Q(B.conc, P(ra, -AW, Y_BASE), P(rb, -AW, Y_BASE), P(rb, AW, Y_BASE), P(ra, AW, Y_BASE), [[ra, -AW], [rb, -AW], [rb, AW], [ra, AW]], [0, 1, 0]);
-        Q(B.conc, P(ra, -AW, YO(ra)), P(rb, -AW, YO(rb)), P(rb, AW, YO(rb)), P(ra, AW, YO(ra)), [[ra, -AW], [rb, -AW], [rb, AW], [ra, AW]], [0, -1, 0]);
-      }
     }
-    // wing inner end (detached arm), opening end faces + outer end face
+    for (const [sv, sg] of [[-AW, -1], [AW, 1]]) {
+      const sr = sg * (AW - REC);
+      Q(B.recess, P(rO0, sr, Y_BASE), P(rO0, sv, Y_BASE), P(rO0, sv, YO(rO0)), P(rO0, sr, YO(rO0)), null, f.R); // panel end returns
+      Q(B.recess, P(R_OPEN1, sr, Y_BASE), P(R_OPEN1, sv, Y_BASE), P(R_OPEN1, sv, YO(R_OPEN1)), P(R_OPEN1, sr, YO(R_OPEN1)), null, neg(f.R));
+      // same pattern on both faces of a wing (seeded per arm)
+      panel(sr, sg, rO0 + 0.1, R_OPEN1 - 0.1, Y_BASE + 0.07, (r) => YO(r) - 0.06, 7000 + Math.round(deg * 10));
+    }
+    // wing inner end (detached arm) + outer end face
     if (cfg.detached) Q(B.conc, P(rW0, -AW, 0), P(rW0, AW, 0), P(rW0, AW, HS(rW0)), P(rW0, -AW, HS(rW0)), [[-AW, 0], [AW, 0], [AW, HS(rW0)], [-AW, HS(rW0)]], neg(f.R));
-    Q(B.conc, P(rO0, -AW, Y_BASE), P(rO0, AW, Y_BASE), P(rO0, AW, YO(rO0)), P(rO0, -AW, YO(rO0)), null, f.R);
-    Q(B.conc, P(R_OPEN1, -AW, Y_BASE), P(R_OPEN1, AW, Y_BASE), P(R_OPEN1, AW, YO(R_OPEN1)), P(R_OPEN1, -AW, YO(R_OPEN1)), null, neg(f.R));
     Q(B.conc, P(R_OUT, -AW, 0), P(R_OUT, AW, 0), P(R_OUT, AW, HS(R_OUT)), P(R_OUT, -AW, HS(R_OUT)), [[-AW, 0], [AW, 0], [AW, 1.3], [-AW, 1.3]], f.R);
-    // openwork: vertical bars with alternating cross pieces
-    let k = 0;
-    for (let r = rO0 + 0.22; r < R_OPEN1 - 0.12; r += 0.3, k++) {
-      const y1 = Math.min(YO(r - 0.06), YO(r + 0.06)), [bx, , bz] = P(r, 0, 0);
-      obox(B.conc, bx, bz, f.R[0], f.R[2], 0.1, 0.34, Y_BASE, y1, { top: false });
-      const yc = Y_BASE + (y1 - Y_BASE) * (k % 3 === 0 ? 0.3 : k % 3 === 1 ? 0.62 : 0.45);
-      if (y1 - Y_BASE > 0.45) obox(B.conc, bx, bz, f.R[0], f.R[2], 0.26, 0.3, yc, yc + 0.09, { bottom: true });
-    }
     // far LOD: closed prisms with the max profile (same split as the near arm)
     const prism = (fr, fh) => {
       for (let i = 0; i + 1 < fr.length; i++) {
@@ -331,50 +434,111 @@ export async function build(G, zone) {
     if (cfg.detached) { foot(R_IN, rTower); foot(rW0, R_OUT); } else foot(R_IN, R_OUT);
   }
 
-  // ================= bench ring =================
+  // ================= bench ring: curved precast arcs on dark recessed plinth blocks =================
+  // one arc per span between an arm and a walk gap; beam 0.6 deep, YL..Y1, lifted on plinth blocks inset 12 cm (toe-kick
+  // shadow reveal); recessed square relief plaques (0.14 m, 2.5 cm deep) along the outer face: 8 per arc, more on the long arcs.
   {
-    const RB = 9.15, DEP = 0.6, Y1 = 0.77, YL = 0.13, armClear = 5.6, gapClear = 6.6;
+    const RB = 9.15, DEP = 0.6, Y1 = 0.77, YL = 0.12, armClear = 5.6, gapClear = 6.6, Ri = RB - DEP / 2, Ro = RB + DEP / 2;
+    const PQ = 0.07, PD = 0.025, yc = 0.46, KICK = 0.12;
     const spans = [];
     const marks = [...ARMS.map((a) => [a, 'arm']), ...GAPS.map((a) => [a, 'gap'])].sort((a, b) => a[0] - b[0]);
     for (let i = 0; i < marks.length; i++) {
       const [a0, t0] = marks[i], [a1r, t1] = marks[(i + 1) % marks.length], a1 = a1r < a0 ? a1r + 360 : a1r;
-      const s0 = a0 + (t0 === 'arm' ? armClear : gapClear), s1 = a1 - (t1 === 'arm' ? armClear : gapClear);
-      const n = s1 - s0 > 30 ? 2 : 1;
-      for (let j = 0; j < n; j++) spans.push([s0 + ((s1 - s0) * j) / n + (j ? 0.5 : 0), s0 + ((s1 - s0) * (j + 1)) / n - (j + 1 < n ? 0.5 : 0)]);
+      spans.push([a0 + (t0 === 'arm' ? armClear : gapClear), a1 - (t1 === 'arm' ? armClear : gapClear)]);
     }
+    const A = (th, r, y) => [C[0] + r * Math.cos(th * D2R), y, C[1] + r * Math.sin(th * D2R)];
+    const RAD = (th) => [Math.cos(th * D2R), 0, Math.sin(th * D2R)], TAN = (th) => [-Math.sin(th * D2R), 0, Math.cos(th * D2R)];
     let ti = 0;
     for (const [s0, s1] of spans) {
-      const p0 = polar(RB, s0), p1 = polar(RB, s1), mx = (p0[0] + p1[0]) / 2, mz = (p0[1] + p1[1]) / 2, L = Math.hypot(p1[0] - p0[0], p1[1] - p0[1]);
-      const ux = (p1[0] - p0[0]) / L, uz = (p1[1] - p0[1]) / L, vx = -uz, vz = ux; // v points ... check outward
-      const out = (mx - C[0]) * vx + (mz - C[1]) * vz > 0 ? 1 : -1;
-      obox(B.conc, mx, mz, ux, uz, L, DEP, YL, Y1, { bottom: true });
-      F.conc && obox(F.conc, mx, mz, ux, uz, L, DEP, 0, Y1);
-      for (const l of [-L / 2 + 0.75, L / 2 - 0.75]) obox(B.conc, mx + ux * l, mz + uz * l, ux, uz, 0.32, DEP * 0.6, 0, YL, { top: false });
-      // square relief tiles on both long faces
-      const nT = Math.max(3, Math.round((L - 0.6) / 0.42)), step = (L - 0.6) / (nT - 1), hs = 0.065, yc = 0.47;
-      for (const side of [1, -1]) for (let t = 0; t < nT; t++, ti++) {
-        const l = -L / 2 + 0.3 + t * step, d = (DEP / 2 + 0.003) * side, cx = mx + ux * l + vx * d, cz = mz + uz * l + vz * d, k4 = (ti * 7 + (ti >> 2)) % 4;
-        const a = [cx - ux * hs, yc - hs, cz - uz * hs], b = [cx + ux * hs, yc - hs, cz + uz * hs], c = [cx + ux * hs, yc + hs, cz + uz * hs], dd = [cx - ux * hs, yc + hs, cz - uz * hs];
-        Q(B.tile, a, b, c, dd, [[k4 / 4, 0], [(k4 + 1) / 4, 0], [(k4 + 1) / 4, 1], [k4 / 4, 1]], [vx * side, 0, vz * side]);
+      const L = (s1 - s0) * D2R * Ro, nP = Math.max(8, Math.round(L / 0.52)), hP = (PQ / Ro) / D2R; // plaque half-width in degrees
+      const pc = Array.from({ length: nP }, (_, k) => s0 + ((s1 - s0) * (k + 0.5)) / nP);
+      // angle breakpoints: plaque edges + fillers <= 1.2 deg
+      const brk = [s0];
+      const push = (t) => { const last = brk[brk.length - 1], n = Math.ceil((t - last) / 1.2 - 1e-6); for (let k = 1; k <= n; k++) brk.push(last + ((t - last) * k) / n); };
+      for (const c of pc) { push(c - hP); brk.push(c + hP); }
+      push(s1);
+      const isPlaque = (a, b) => pc.some((c) => Math.abs((a + b) / 2 - c) < 1e-6 && b - a < 2 * hP + 1e-6);
+      for (let i = 0; i + 1 < brk.length; i++) {
+        const a = brk[i], b = brk[i + 1], m = (a + b) / 2, ua = a * D2R * Ro, ub = b * D2R * Ro;
+        Q(B.conc, A(a, Ri, Y1), A(b, Ri, Y1), A(b, Ro, Y1), A(a, Ro, Y1), [[ua, 0], [ub, 0], [ub, DEP], [ua, DEP]], [0, 1, 0]);
+        Q(B.conc, A(a, Ri, YL), A(b, Ri, YL), A(b, Ro, YL), A(a, Ro, YL), [[ua, 0], [ub, 0], [ub, DEP], [ua, DEP]], [0, -1, 0]);
+        Q(B.conc, A(a, Ri, YL), A(b, Ri, YL), A(b, Ri, Y1), A(a, Ri, Y1), [[ua, YL], [ub, YL], [ub, Y1], [ua, Y1]], neg(RAD(m)));
+        if (!isPlaque(a, b)) { Q(B.conc, A(a, Ro, YL), A(b, Ro, YL), A(b, Ro, Y1), A(a, Ro, Y1), [[ua, YL], [ub, YL], [ub, Y1], [ua, Y1]], RAD(m)); continue; }
+        // plaque: face above/below, recessed tile, four reveal walls
+        const y0 = yc - PQ, y1 = yc + PQ, rr = Ro - PD, k4 = (ti++ * 7 + (ti >> 2)) % 4;
+        Q(B.conc, A(a, Ro, YL), A(b, Ro, YL), A(b, Ro, y0), A(a, Ro, y0), [[ua, YL], [ub, YL], [ub, y0], [ua, y0]], RAD(m));
+        Q(B.conc, A(a, Ro, y1), A(b, Ro, y1), A(b, Ro, Y1), A(a, Ro, Y1), [[ua, y1], [ub, y1], [ub, Y1], [ua, Y1]], RAD(m));
+        Q(B.tile, A(a, rr, y0), A(b, rr, y0), A(b, rr, y1), A(a, rr, y1), [[k4 / 4, 0], [(k4 + 1) / 4, 0], [(k4 + 1) / 4, 1], [k4 / 4, 1]], RAD(m));
+        Q(B.conc, A(a, rr, y0), A(b, rr, y0), A(b, Ro, y0), A(a, Ro, y0), null, [0, 1, 0]);
+        Q(B.conc, A(a, rr, y1), A(b, rr, y1), A(b, Ro, y1), A(a, Ro, y1), null, [0, -1, 0]);
+        Q(B.conc, A(a, rr, y0), A(a, Ro, y0), A(a, Ro, y1), A(a, rr, y1), null, TAN(a));
+        Q(B.conc, A(b, rr, y0), A(b, Ro, y0), A(b, Ro, y1), A(b, rr, y1), null, neg(TAN(b)));
       }
-      void out;
-      solids.push([[-L / 2, -DEP / 2], [L / 2, -DEP / 2], [L / 2, DEP / 2], [-L / 2, DEP / 2]].map(([l, d]) => [mx + ux * l + vx * d, mz + uz * l + vz * d]));
+      // end faces
+      Q(B.conc, A(s0, Ri, YL), A(s0, Ro, YL), A(s0, Ro, Y1), A(s0, Ri, Y1), [[0, YL], [DEP, YL], [DEP, Y1], [0, Y1]], neg(TAN(s0)));
+      Q(B.conc, A(s1, Ri, YL), A(s1, Ro, YL), A(s1, Ro, Y1), A(s1, Ri, Y1), [[0, YL], [DEP, YL], [DEP, Y1], [0, Y1]], TAN(s1));
+      // dark plinth blocks, inset KICK from both faces and the ends
+      const nb2 = L > 5 ? 4 : 3, eIn = (0.35 / RB) / D2R;
+      for (let k = 0; k < nb2; k++) {
+        const th = s0 + eIn + ((s1 - s0 - 2 * eIn) * k) / (nb2 - 1), [px, , pz] = A(th, RB, 0), t = TAN(th);
+        obox(B.plinth, px, pz, t[0], t[2], 0.5, DEP - 2 * KICK, 0, YL, { top: false });
+      }
+      // far LOD: 6-segment closed arc prism
+      const fs = Array.from({ length: 7 }, (_, k) => s0 + ((s1 - s0) * k) / 6);
+      for (let k = 0; k < 6; k++) {
+        const a = fs[k], b = fs[k + 1], m = (a + b) / 2;
+        Q(F.conc, A(a, Ri, Y1), A(b, Ri, Y1), A(b, Ro, Y1), A(a, Ro, Y1), null, [0, 1, 0]);
+        Q(F.conc, A(a, Ri, 0), A(b, Ri, 0), A(b, Ri, Y1), A(a, Ri, Y1), null, neg(RAD(m)));
+        Q(F.conc, A(a, Ro, 0), A(b, Ro, 0), A(b, Ro, Y1), A(a, Ro, Y1), null, RAD(m));
+      }
+      // collision: convex chunks (<= 7 deg) of the arc band, explicit top
+      const nc = Math.ceil((s1 - s0) / 7);
+      for (let k = 0; k < nc; k++) {
+        const a = s0 + ((s1 - s0) * k) / nc, b = s0 + ((s1 - s0) * (k + 1)) / nc;
+        solids.push({ poly: [A(a, Ri, 0), A(b, Ri, 0), A(b, Ro, 0), A(a, Ro, 0)].map((p) => [p[0], p[2]]), topY: Y1 });
+      }
     }
   }
 
-  // ================= centre: grating, stainless rim + cylinder =================
+  // ================= centre: brushed stainless jet sleeve on a wet concrete splash apron with ring grates =================
   {
-    const n = 64;
-    for (let i = 0; i < n; i++) {
-      const a0 = (i / n) * Math.PI * 2, a1 = ((i + 1) / n) * Math.PI * 2, p = (a, r, y) => [C[0] + Math.cos(a) * r, y, C[1] + Math.sin(a) * r];
-      Q(B.grate, p(a0, 0.45, 0.04), p(a1, 0.45, 0.04), p(a1, 3.6, 0.04), p(a0, 3.6, 0.04), [[Math.cos(a0) * 0.45, Math.sin(a0) * 0.45], [Math.cos(a1) * 0.45, Math.sin(a1) * 0.45], [Math.cos(a1) * 3.6, Math.sin(a1) * 3.6], [Math.cos(a0) * 3.6, Math.sin(a0) * 3.6]].map(([x, z]) => [x, z]), [0, 1, 0]);
-      Q(B.steel, p(a0, 3.6, 0.046), p(a1, 3.6, 0.046), p(a1, 3.75, 0.046), p(a0, 3.75, 0.046), null, [0, 1, 0]);
-    }
+    const n = 96, Y = 0.04;
+    const ring = (b, r0, r1, y, mode) => {
+      for (let i = 0; i < n; i++) {
+        const a0 = (i / n) * Math.PI * 2, a1 = ((i + 1) / n) * Math.PI * 2, p = (a, r) => [C[0] + Math.cos(a) * r, y, C[1] + Math.sin(a) * r], rm = (r0 + r1) / 2;
+        const uv = mode === 'arc' ? [[a0 * rm, 0], [a1 * rm, 0], [a1 * rm, r1 - r0], [a0 * rm, r1 - r0]] : [[a0, r0], [a1, r0], [a1, r1], [a0, r1]].map(([a, r]) => [Math.cos(a) * r, Math.sin(a) * r]);
+        Q(b, p(a0, r0), p(a1, r0), p(a1, r1), p(a0, r1), uv, [0, 1, 0]);
+      }
+    };
+    // grates: inner basin grate around the sleeve + 3 concentric drain rings; apron annuli between; edge band
+    const G0 = [[0.52, 0.98], [2.3, 2.44], [3.95, 4.09], [5.75, 5.89]];
+    ring(B.steel, 0.375, 0.52, Y, 'arc'); // stainless collar
+    for (const [r0, r1] of G0) ring(B.grate, r0, r1, Y, 'arc');
+    for (let i = 0; i < G0.length; i++) ring(B.apron, G0[i][1], i + 1 < G0.length ? G0[i + 1][0] : 6.5, Y, 'planar');
+    for (const [r0, r1] of G0.slice(1)) { ring(B.steel, r0 - 0.025, r0, Y + 0.002, 'arc'); ring(B.steel, r1, r1 + 0.025, Y + 0.002, 'arc'); } // grate frames
+    ring(B.band, 6.5, 6.8, Y, 'planar');
   }
-  const cylG = new CylinderGeometry(0.45, 0.45, 2.4, 40, 1, false); cylG.translate(C[0], 1.2, C[1]);
-  const cylMesh = new Mesh(cylG, M.steel); cylMesh.castShadow = true;
-  const cylF = new Mesh(new CylinderGeometry(0.45, 0.45, 2.4, 10).translate(C[0], 1.2, C[1]), M.steel);
-  solids.push(circle(1.15, 12));
+  const brushedG = mergeGeometries([
+    new CylinderGeometry(0.375, 0.375, 2.6, 48, 1, false).translate(0, 1.3, 0),
+    new CylinderGeometry(0.392, 0.392, 0.05, 48, 1, false).translate(0, 2.575, 0), // top lip
+    new CylinderGeometry(0.39, 0.39, 0.06, 48, 1, false).translate(0, 0.07, 0), // base ring
+  ]).translate(C[0], 0, C[1]);
+  const cylMesh = new Mesh(brushedG, M.brushed); cylMesh.castShadow = cylMesh.receiveShadow = true;
+  const nozG = new CylinderGeometry(0.24, 0.24, 0.01, 32).translate(C[0], 2.604, C[1]);
+  const nozMesh = new Mesh(nozG, M.nozzle);
+  const cylF = new Mesh(new CylinderGeometry(0.375, 0.375, 2.6, 10).translate(C[0], 1.3, C[1]), M.brushed);
+  solids.push({ poly: circle(0.65, 12), topY: 2.6 });
+
+  // ================= paved-area masks: `clear` (no region trees / furniture) + zone 'plaza' areas (no terrain grass) ===========
+  // Everything the module paves or plants (plaza r 15.8, the 8 walks, hedge/bed/ring walk r 27.3..33) is masked; only the
+  // lawn sectors keep the campus grass. zone.areas is read by ground.getMask() after the hotspots are built.
+  const walkRect = (w, r0, r1, hw) => { const u = [Math.cos(w * D2R), Math.sin(w * D2R)], v = [-u[1], u[0]]; return [[r0, -hw], [r1, -hw], [r1, hw], [r0, hw]].map(([t, d]) => [C[0] + u[0] * t + v[0] * d, C[1] + u[1] * t + v[1] * d]); };
+  const annulus = (r0, r1, n = 96) => { const o = circle(r1, n), ip = circle(r0, n); return [...o, o[0], ip[0], ...ip.slice(1).reverse(), ip[0]]; };
+  const clear = [circle(R_PLAZA + 1.2, 72), ...WALKS.map((w) => walkRect(w, R_PLAZA - 1, R_RING + 0.5, WALK_HW + 0.4)), annulus(R_LAWN - 0.2, R_RING + 0.5)];
+  if (zone && Array.isArray(zone.areas) && !zone.areas.some((a) => a && a.src === ID)) {
+    const pave = [circle(R_PLAZA + 0.4, 72), ...WALKS.map((w) => walkRect(w, R_PLAZA - 1, R_RING + 0.2, WALK_HW)), annulus(R_LAWN - 0.05, R_RING + 0.2)];
+    pave.forEach((poly, i) => zone.areas.push({ kind: 'plaza', id: `${ID}/pave-${i}`, src: ID, poly }));
+  }
 
   // ================= ground: pavers, lawns, curbs, hedge, bed, begonias =================
   fillPoly(GND.pavers, circle(R_RING, 96), 0.03, 1);
@@ -440,7 +604,7 @@ export async function build(G, zone) {
   const water = (alphaMap, opacity, col) => { const m = new MeshBasicMaterial({ color: new Color(col), transparent: true, depthWrite: false, side: DoubleSide, opacity }); if (alphaMap) m.alphaMap = alphaMap; return m; };
   const lathe = (pts, seg = 32) => { const g = new LatheGeometry(pts.map(([r, y]) => new Vector2(r, y)), seg); g.translate(C[0], 0, C[1]); return g; };
   const coreM = water(sA, 0.95, 0xffffff), sheathM = water(sB, 0.5, 0xf2f6ff);
-  const core = new Mesh(lathe([[0.4, 2.4], [0.44, 3.6], [0.43, 5.4], [0.36, 7.0], [0.24, 8.2], [0.1, 8.9], [0.0, 9.2]]), coreM);
+  const core = new Mesh(lathe([[0.33, 2.62], [0.42, 3.6], [0.43, 5.4], [0.36, 7.0], [0.24, 8.2], [0.1, 8.9], [0.0, 9.2]]), coreM);
   const sheath = new Mesh(lathe([[0.02, 9.25], [0.28, 8.85], [0.52, 7.9], [0.66, 6.4], [0.74, 4.8], [0.8, 3.2], [0.86, 2.0], [0.95, 0.9], [1.05, 0.06]]), sheathM);
   core.renderOrder = 2; sheath.renderOrder = 3;
   // GPU spray: ballistic droplets from the nozzle + splashes on the grating
@@ -458,8 +622,8 @@ export async function build(G, zone) {
         float life = fract(uTime / T * (0.92 + 0.16 * seed.w) + seed.x), t = life * T;
         float v0 = splash ? 1.2 + 2.2 * seed.w : 11.75 * (0.84 + 0.16 * seed.z / 0.84);
         float vh = splash ? 0.4 + 1.1 * seed.w : 0.08 + 0.5 * seed.w * seed.w;
-        float r0 = splash ? 0.55 + 0.6 * fract(seed.x * 7.13) : 0.36 * fract(seed.x * 3.7);
-        float y0 = splash ? 0.06 : 2.4;
+        float r0 = splash ? 0.55 + 0.6 * fract(seed.x * 7.13) : 0.3 * fract(seed.x * 3.7);
+        float y0 = splash ? 0.06 : 2.62;
         vec2 d = vec2(cos(seed.y), sin(seed.y));
         vec3 p = vec3(d.x * (r0 + vh * t), y0 + v0 * t - 4.905 * t * t, d.y * (r0 + vh * t));
         vA = smoothstep(0.0, 0.06, life) * step(0.04, p.y) * (splash ? 0.45 : 0.22 + 0.3 * seed.w);
@@ -474,8 +638,8 @@ export async function build(G, zone) {
   const spray = new Points(sprayG, sprayM); spray.frustumCulled = false; spray.renderOrder = 4;
   // wet sheen on the grating where the water lands
   const wetM = new MeshStandardMaterial({ color: 0x9fb4c4, roughness: 0.08, metalness: 0.1, transparent: true, opacity: 0.32, depthWrite: false, ...POFF });
-  const wet = new Mesh(lathe([[0.45, 0.047], [1.9, 0.047]], 40), wetM); wet.renderOrder = 1;
-  const farJet = new Mesh(lathe([[0.4, 2.4], [0.5, 5.0], [0.32, 7.6], [0.0, 9.2]], 10), water(null, 0.7, 0xeef4ff));
+  const wet = new Mesh(lathe([[0.52, 0.047], [2.2, 0.047]], 40), wetM); wet.renderOrder = 1;
+  const farJet = new Mesh(lathe([[0.33, 2.62], [0.5, 5.0], [0.32, 7.6], [0.0, 9.2]], 10), water(null, 0.7, 0xeef4ff));
   const tick = (sec) => {
     const t = sec - t0;
     if (sA) { sA.offset.y = -t * 1.25; sB.offset.y = t * 0.9; sB.offset.x = Math.sin(t * 0.7) * 0.02; }
@@ -487,7 +651,7 @@ export async function build(G, zone) {
   for (const b of Object.values(B)) if (b.p.length) near3.add(b.mesh());
   for (const b of Object.values(F)) if (b.p.length) far3.add(b.mesh());
   for (const b of Object.values(GND)) if (b.p.length) { const m = b.mesh(); m.castShadow = false; both.add(m); }
-  near3.add(cylMesh, leafMesh, domeMesh, wet, core, sheath, spray);
+  near3.add(cylMesh, nozMesh, leafMesh, domeMesh, wet, core, sheath, spray);
   far3.add(cylF, farJet);
   const group = new Group(); group.name = ID; group.add(both, near3, far3); far3.visible = false;
   const forceFar = typeof location !== 'undefined' && new URLSearchParams(location.search).get('far') === '1';
@@ -504,5 +668,5 @@ export async function build(G, zone) {
   const groundTris = triCount(both);
   const stats = { tris: Math.round(triCount(near3) + groundTris), trisFar: Math.round(triCount(far3) + groundTris), drawsNear: near3.children.length + both.children.length, drawsFar: far3.children.length + both.children.length, sprayPoints: NS };
   void G; void zone; void AdditiveBlending;
-  return { id: ID, group, solids, stats, update(t) { tick(performance.now() / 1000); void t; } };
+  return { id: ID, group, solids, clear, stats, update(t) { tick(performance.now() / 1000); void t; } };
 }

@@ -21,14 +21,36 @@
 //             round arches per face, a mid-height rail, terracotta-painted soffits — with the four 1890s Heavilon Hall bells
 //             in a steel frame; architrave/frieze/cornice; maroon standing-seam metal pyramid with silver seams and hips;
 //             silver finial.
-import { CanvasTexture, CircleGeometry, Color, CylinderGeometry, Group, LatheGeometry, Matrix4, Mesh, MeshBasicMaterial, MeshStandardMaterial, BoxGeometry, SRGBColorSpace, Vector2 } from 'three';
+import { CanvasTexture, CircleGeometry, Color, CylinderGeometry, Group, LatheGeometry, Matrix4, Mesh, MeshBasicMaterial, MeshStandardMaterial, BoxGeometry, PointLight, SRGBColorSpace, Vector2 } from 'three';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { Buf, fillPoly, std, tex } from './lib/common.js';
 
-const C = [0.0, 0.7], ANG = (48.9 * Math.PI) / 180, CA = Math.cos(ANG), SA = Math.sin(ANG);
+// ---- plan: OSM way/301837711 (data/zones/hifi-campus.json, campus frame x east / z south, m) ----
+// The ring is a 5.4 m square whose edges run at 48.9 deg / -41.1 deg to campus +x, centred on (0.0, 0.7). The tower frame
+// below: +u = (cos 48.9, sin 48.9) points SE, +v = (-sin, cos) points SW, so the four faces k = 0..3 (+u, +v, -u, -v) face
+// SE, SW, NW and NE — never the cardinal axes. checkPlan() re-derives all of this from the OSM ring and throws if the
+// constants drift (the loader then reports the module failed and keeps the OSM massing).
+const OSM_RING = [[0.2, -3], [-3.9, 0.5], [-0.3, 4.6], [3.8, 1]];
+const PLAN = { centre: [0.0, 0.7], angleDeg: 48.9, side: 5.4 };
+const C = PLAN.centre, ANG = (PLAN.angleDeg * Math.PI) / 180, CA = Math.cos(ANG), SA = Math.sin(ANG);
 const FAR = 250;
 // local (u, y, v) -> world [x, y, z]; u, v along the tower's faces
 const W = (u, y, v) => [C[0] + u * CA - v * SA, y, C[1] + u * SA + v * CA];
+const Wd = (u, y, v) => [u * CA - v * SA, y, u * SA + v * CA]; // directions (no translation)
+function checkPlan() {
+  const n = OSM_RING.length, cx = OSM_RING.reduce((s, p) => s + p[0], 0) / n, cz = OSM_RING.reduce((s, p) => s + p[1], 0) / n;
+  let ang = 0, side = 0;
+  for (let i = 0; i < n; i++) {
+    const [x0, z0] = OSM_RING[i], [x1, z1] = OSM_RING[(i + 1) % n];
+    ang += ((((Math.atan2(z1 - z0, x1 - x0) * 180) / Math.PI) % 90) + 90) % 90; side += Math.hypot(x1 - x0, z1 - z0);
+  }
+  ang /= n; side /= n;
+  const ne = Wd(0, 0, -1), se = Wd(1, 0, 0); // face 3 / face 0 outward normals
+  const ok = Math.abs(cx - C[0]) < 0.25 && Math.abs(cz - C[1]) < 0.25 && Math.abs(ang - PLAN.angleDeg) < 1.5 && Math.abs(side - PLAN.side) < 0.15 &&
+    ne[0] > 0.5 && ne[2] < -0.5 && se[0] > 0.5 && se[2] > 0.5;
+  if (!ok) throw new Error(`belltower plan check failed: OSM centre (${cx.toFixed(2)}, ${cz.toFixed(2)}), edges ${ang.toFixed(1)} deg, side ${side.toFixed(2)} m vs ${JSON.stringify(PLAN)}`);
+  return { cx, cz, ang, side };
+}
 const NRM = [[1, 0], [0, 1], [-1, 0], [0, -1]];
 // point on face k: s along the face (left -> right seen from outside), y up, d = distance out from the centre
 const fp = (k, s, y, d) => { const [nu, nv] = NRM[k]; return [nu * d + nv * s, y, nv * d - nu * s]; };
@@ -37,14 +59,17 @@ const nrm = (k) => { const [nu, nv] = NRM[k]; return [nu, 0, nv]; };
 
 // ---- heights (m) ----
 const Y = {
-  plinth: 1.35, spring: 4.55, baseTop: 8.7, baseCor: 9.2, bands: [14.9, 21.0, 27.1], bandH: 0.4, shaftTop: 33.0, corTop: 33.6,
+  // v2 base (style sheet + 07-base-arcade-night-piers): granite plinths 0-1.1, arch springing 4.6 / crown 5.8 (2.4 m wide),
+  // rusticated limestone to 8.45, stepped cornice to 9.1
+  plinth: 1.1, spring: 4.6, baseTop: 8.45, baseCor: 9.1, bands: [14.9, 21.0, 27.1], bandH: 0.4, shaftTop: 33.0, corTop: 33.6,
   clockTop: 37.3, sill: 37.55, bSpring: 41.3, frieze: 42.0, archTop: 42.2, friezeTop: 42.75, eave: 43.2, apex: 47.15, tip: 48.8, dial: 36.25,
 };
 // ---- half-widths (m) ----
 // round 3: re-measured. The Google top-down height raster puts the cap eave / cornice at +-2.38 m and the band ledges at
 // +-2.3 m in the tower frame, so the shaft is ~4.4 m wide (OSM's 5.4 m square is too big); the photos (Herzog, dd16) give
 // clock stage ~0.91 x shaft, belfry posts flush with it, dial ~1.75 m across, belfry posts 3.0 m tall + 1.3 m arch zone.
-const H = { plinth: 2.36, base: 2.3, baseCor: 2.42, shaft: 2.2, band: 2.28, slotIn: 1.47, slotOut: 1.57, slotD: 0.13, cor: 2.5, clock: 2.0, sill: 2.14, bel: 1.95, belIn: 1.57, arch: 2.06, frieze: 2.01, cornice: 2.4, eave: 2.38 };
+// The limestone base is 4.6 m across (+-2.3) on the raster; OSM's 5.4 m ring is kept as the massing footprint only.
+const H = { plinth: 2.38, base: 2.3, baseCor: 2.49, shaft: 2.2, band: 2.28, slotIn: 1.47, slotOut: 1.57, slotD: 0.13, cor: 2.5, clock: 2.0, sill: 2.14, bel: 1.95, belIn: 1.57, arch: 2.06, frieze: 2.01, cornice: 2.4, eave: 2.38 };
 
 // quad from 4 local points (CCW seen from the visible side); optional wanted normal (local) flips the winding if needed
 function Q(b, a, bb, c, d, uvs, want) {
@@ -88,6 +113,45 @@ function arch(b, intr, k, c, r, y0, yt, d0, d1, sc, inner = true, N = 12) {
     const L0 = i * 0.25, L1 = (i + 1) * 0.25;
     Q(intr, fp(k, s0, h0, d0), fp(k, s1, h1, d0), fp(k, s1, h1, d1), fp(k, s0, h0, d1), [[L0, d0 * sc], [L1, d0 * sc], [L1, d1 * sc], [L0, d1 * sc]], want);
   }
+}
+
+// walls of the local rectangle r = [u0, u1, v0, v1] swept up a profile [[y, e], ...] (e = outward offset, m). Every profile
+// segment becomes 4 quads mitred at the corners, so plinth chamfers, ledges, impost mouldings and V-groove rustication
+// joints all close on their own. Normal = outward normal of the profile segment. su: texture u per metre, vy(y) -> v.
+const SIDE = [[1, 0], [0, 1], [-1, 0], [0, -1]];
+function sweep(b, r, prof, { su = 1 / 2.4, vy = (y) => y / 2.4 } = {}) {
+  const [u0, u1, v0, v1] = r;
+  const cor = (e) => [[u1 + e, v0 - e], [u1 + e, v1 + e], [u0 - e, v1 + e], [u0 - e, v0 - e]];
+  for (let i = 0; i + 1 < prof.length; i++) {
+    const [ya, ea] = prof[i], [yb, eb] = prof[i + 1], dy = yb - ya, de = eb - ea;
+    if (Math.abs(dy) < 1e-6 && Math.abs(de) < 1e-6) continue;
+    const A = cor(ea), Bq = cor(eb), flat = Math.abs(dy) < 1e-6;
+    for (let s = 0; s < 4; s++) {
+      const [nu, nv] = SIDE[s], a0 = A[s], a1 = A[(s + 1) % 4], b0 = Bq[s], b1 = Bq[(s + 1) % 4];
+      const t = (p) => -p[0] * nv + p[1] * nu; // metres along the side
+      const uv = flat ? [a0, a1, b1, b0].map((p) => [p[0] * su, p[1] * su]) : [[t(a0) * su, vy(ya)], [t(a1) * su, vy(ya)], [t(b1) * su, vy(yb)], [t(b0) * su, vy(yb)]];
+      Q(b, [a0[0], ya, a0[1]], [a1[0], ya, a1[1]], [b1[0], yb, b1[1]], [b0[0], yb, b0[1]], uv, [nu * dy, -de, nv * dy]);
+    }
+  }
+}
+// quad with per-vertex (smooth) normals, local points P[4] / normals N[4] / uvs U[4]; winding follows N[0]
+function quadN(b, P, N, U) {
+  const e1 = [P[1][0] - P[0][0], P[1][1] - P[0][1], P[1][2] - P[0][2]], e2 = [P[3][0] - P[0][0], P[3][1] - P[0][1], P[3][2] - P[0][2]];
+  const n = [e1[1] * e2[2] - e1[2] * e2[1], e1[2] * e2[0] - e1[0] * e2[2], e1[0] * e2[1] - e1[1] * e2[0]];
+  const idx = n[0] * N[0][0] + n[1] * N[0][1] + n[2] * N[0][2] < 0 ? [0, 3, 2, 1] : [0, 1, 2, 3];
+  for (const tri of [[idx[0], idx[1], idx[2]], [idx[0], idx[2], idx[3]]]) {
+    for (const i of tri) { const w = W(...P[i]), d = Wd(...N[i]), l = Math.hypot(...d) || 1; b.p.push(w[0], w[1], w[2]); b.n.push(d[0] / l, d[1] / l, d[2] / l); b.uv.push(U[i][0], U[i][1]); }
+    b.tris++;
+  }
+}
+
+function graniteTexture() { // honed charcoal granite (pier plinths): dark ground, grey/black/white flecks, 1 m tile
+  if (typeof document === 'undefined') return null;
+  const S = 512, cv = document.createElement('canvas'); cv.width = cv.height = S; const g = cv.getContext('2d');
+  g.fillStyle = '#3a3c3c'; g.fillRect(0, 0, S, S);
+  let sd = 11; const r = () => (sd = (sd * 16807) % 2147483647) / 2147483647;
+  for (let i = 0; i < 9000; i++) { const l = r(); g.fillStyle = l < 0.5 ? `rgba(18,19,20,${0.5 + r() * 0.5})` : l < 0.9 ? `rgba(${95 + r() * 40},${97 + r() * 40},${100 + r() * 40},0.7)` : 'rgba(220,218,212,0.8)'; g.fillRect(r() * S, r() * S, 1 + r() * 4, 1 + r() * 3); }
+  const t = new CanvasTexture(cv); t.wrapS = t.wrapT = 1000; t.colorSpace = SRGBColorSpace; t.anisotropy = 8; return t;
 }
 
 // ---------------- textures drawn in code: the clock dial ----------------
@@ -136,14 +200,16 @@ function bedTexture() { // begonias: dark leaves with pink / red / white flowers
 const BELL = [[0.0, 1.0], [0.18, 1.0], [0.27, 0.97], [0.31, 0.9], [0.32, 0.78], [0.33, 0.62], [0.36, 0.45], [0.41, 0.3], [0.47, 0.16], [0.52, 0.06], [0.54, 0.0], [0.5, 0.0], [0.47, 0.06], [0.42, 0.15]].map(([r, h]) => new Vector2(r, h));
 
 export async function build(G, zone) {
+  checkPlan();
   const brickT = tex('hifi/belltower/brick.jpg'), brickN = tex('hifi/belltower/brick-n.jpg', { srgb: false });
   const M = {
     brick: std({ map: brickT, normalMap: brickN, normalScale: new Vector2(0.9, 0.9), roughness: 0.92 }),
     ashlar: std({ map: tex('hifi/belltower/ashlar.jpg'), color: new Color(1.16, 1.14, 1.08), // >1: the Herzog photos show near-white Indiana limestone
     roughness: 0.85 }),
-    rust: std({ map: tex('hifi/belltower/ashlar-rust.jpg'), normalMap: tex('hifi/belltower/ashlar-rust-n.jpg', { srgb: false }), normalScale: new Vector2(1.2, 1.2), roughness: 0.85 }),
+    // rusticated base: the joints are real V-grooves now, so each course samples the inside of one texture course
+    rust: std({ map: tex('hifi/belltower/ashlar-rust.jpg'), normalMap: tex('hifi/belltower/ashlar-rust-n.jpg', { srgb: false }), normalScale: new Vector2(0.6, 0.6), color: new Color(1.1, 1.08, 1.03), roughness: 0.85 }),
     stone: std({ map: tex('hifi/belltower/stone.jpg'), color: new Color(1.16, 1.14, 1.08), roughness: 0.85 }),
-    granite: std({ color: 0x4a4e4c, roughness: 0.45, metalness: 0.05 }),
+    granite: std({ map: graniteTexture(), color: new Color(0.95, 0.95, 0.95), roughness: 0.38, metalness: 0.05 }),
     soffit: std({ color: 0x7a4030, roughness: 0.95 }),
     dial: std({ map: dialTexture(), roughness: 0.6 }),
     black: std({ color: 0x141414, roughness: 0.45, metalness: 0.4 }),
@@ -152,44 +218,141 @@ export async function build(G, zone) {
     cap: std({ color: 0x3c0a16, roughness: 0.32, metalness: 0.4, envMapIntensity: 0.7 }),
     silver: std({ color: 0xd8dadc, roughness: 0.35, metalness: 0.6 }),
     pavers: std({ map: tex('hifi/belltower/pavers.jpg'), normalMap: tex('hifi/belltower/pavers-n.jpg', { srgb: false }), roughness: 0.95 }),
-    plaque: std({ map: tex('hifi/belltower/plaque.jpg'), roughness: 0.4, metalness: 0.6 }),
+    plaque: std({ map: tex('hifi/belltower/plaque.jpg'), color: new Color(0.95, 0.88, 0.78), roughness: 0.42, metalness: 0.75 }), // cast bronze
+    bronzeHi: std({ color: 0xb48a52, roughness: 0.3, metalness: 0.95 }), // polished bronze rim + relief crest
+    lampE: std({ color: 0xfff4e0, emissive: 0xffcf8a, emissiveIntensity: 1.6, roughness: 0.4 }), // vault downlight lens
     glass: std({ color: 0xf2ecd8, roughness: 0.2, emissive: 0x2a2416 }),
   };
   const B = Object.fromEntries(Object.keys(M).filter((k) => k !== 'bronze').map((k) => [k, new Buf(M[k])]));
   const F = Object.fromEntries(['brick', 'ashlar', 'stone', 'dial', 'cap', 'silver', 'soffit', 'granite'].map((k) => [k, new Buf(M[k])]));
   const sb = 1 / 1.6, sa = 1 / 2.4, ss = 1 / 2.4;
 
-  // ================= base: open arcade on four corner piers =================
-  const AO = 0.9; // half-width of each arch opening
+  // ================= base (0-9.1 m): open 4-way arcade on four rusticated corner piers (v2) =================
+  // 07-base-arcade-night-piers + style sheet: charcoal granite plinths with chamfered caps (0-1.1 m) under each pier; banded
+  // Indiana-limestone rustication with deep V-groove horizontal joints (~0.45 m courses, real geometry); a moulded impost
+  // band at the springing (4.3-4.6 m); one open semicircular arch per face, 2.4 m wide, crown 5.8 m, with radiating
+  // voussoirs and a projecting keystone; a ribbed groin vault over the walk-through; a stepped cornice to 9.1 m.
+  const AO = 1.2, R = AO, SP = Y.spring; // arch half-width = vault radius; springing
+  const G0 = 0.035; // V-groove depth (= bevel height: a 45 deg V)
+  const PJ = H.plinth - H.base; // granite plinth projection beyond the ashlar face
+  const courses = (y0, y1) => { const n = Math.max(1, Math.round((y1 - y0) / 0.45)), h = (y1 - y0) / n; return Array.from({ length: n }, (_, i) => [y0 + i * h, y0 + (i + 1) * h]); };
+  const IMP0 = SP - 0.3; // impost band 4.30-4.60
+  const lowC = courses(Y.plinth, IMP0), upC = courses(SP, Y.baseTop);
+  // course ci samples the inside of texture course (ci % 4) of ashlar-rust.jpg (4 courses per tile, baked joints skipped)
+  const rowMap = (ci, ya, yb) => { const r = ci % 4, v0 = 1 - (r + 1) / 4 + 0.024, v1 = 1 - r / 4 - 0.024; return (y) => v0 + ((y - ya) / (yb - ya)) * (v1 - v0); };
+  const vgroove = (ya, yb) => [[ya, -G0], [ya + G0, 0], [yb - G0, 0], [yb, -G0]];
+  const piers = [[1, 1], [-1, 1], [-1, -1], [1, -1]].map(([su, sv]) => {
+    const u = [su * AO, su * H.base].sort((a, b) => a - b), v = [sv * AO, sv * H.base].sort((a, b) => a - b);
+    return [u[0], u[1], v[0], v[1]];
+  });
+  for (const r of piers) {
+    // granite plinth: base fillet, honed shaft, chamfered cap
+    sweep(B.granite, r, [[0, PJ + 0.025], [0.07, PJ + 0.025], [0.07, PJ], [Y.plinth - 0.14, PJ], [Y.plinth, 0.004], [Y.plinth, -G0]], { su: 1, vy: (y) => y });
+    lowC.forEach(([ya, yb], ci) => sweep(B.rust, r, vgroove(ya, yb), { su: sa, vy: rowMap(ci, ya, yb) }));
+    // moulded impost band: bevelled bed, face, fillet, drip
+    sweep(B.stone, r, [[IMP0, -G0], [IMP0, 0.01], [IMP0 + 0.07, 0.06], [IMP0 + 0.19, 0.06], [IMP0 + 0.19, 0.09], [SP - 0.025, 0.09], [SP, 0.065], [SP, 0]], { su: ss, vy: (y) => y * ss });
+  }
+  // rusticated wall over the arches (outer faces): each groove-profile strip runs from the voussoir ring (s = +-sc(y),
+  // tucked 2 cm under it) out to the mitred tower corner
+  const VW = 0.48, VP = 0.025, RE = R + VW, RT = RE - 0.02; // voussoir ring width / projection; ashlar tuck radius
+  const NV = 13, SUB = 2, NA = NV * SUB; // voussoirs (odd: the middle one is the keystone), arc samples
+  const scl = (y) => (y - SP < RT ? Math.sqrt(Math.max(0, RT * RT - (y - SP) ** 2)) : 0);
+  upC.forEach(([ya, yb], i) => {
+    const vy = rowMap(lowC.length + 1 + i, ya, yb), prof = vgroove(ya, yb);
+    for (let j = 0; j < 3; j++) {
+      const [y0, e0] = prof[j], [y1, e1] = prof[j + 1], n = y0 < SP + RT ? Math.max(1, Math.ceil((y1 - y0) / 0.09)) : 1;
+      for (let m = 0; m < n; m++) {
+        const yA = y0 + ((y1 - y0) * m) / n, yB = y0 + ((y1 - y0) * (m + 1)) / n, eA = e0 + ((e1 - e0) * m) / n, eB = e0 + ((e1 - e0) * (m + 1)) / n;
+        const cA = scl(yA), cB = scl(yB), dA = H.base + eA, dB = H.base + eB;
+        for (let k = 0; k < 4; k++) {
+          const want = [nrm(k)[0] * (yB - yA), -(eB - eA), nrm(k)[2] * (yB - yA)];
+          for (const sg of [-1, 1]) Q(B.rust, fp(k, sg * cA, yA, dA), fp(k, sg * dA, yA, dA), fp(k, sg * dB, yB, dB), fp(k, sg * cB, yB, dB), [[sg * cA * sa, vy(yA)], [sg * dA * sa, vy(yA)], [sg * dB * sa, vy(yB)], [sg * cB * sa, vy(yB)]], want);
+        }
+      }
+    }
+  });
+  // voussoirs + keystone, then the barrel / groin-vault intrados, ribs, boss and downlight
+  const ang = (i) => Math.PI - (Math.PI * i) / NA; // arc sample i = 0..NA (left springing -> right springing)
+  const arcP = (k, t, r, d) => fp(k, r * Math.cos(t), SP + r * Math.sin(t), d);
+  const yK = SP + RE + 0.22; // keystone top
   for (let k = 0; k < 4; k++) {
-    for (const [s0, s1] of [[-H.base, -AO], [AO, H.base]]) {
-      rect(B.granite, k, s0 * (H.plinth / H.base), s1 === -AO ? -AO : s1 * (H.plinth / H.base), 0, Y.plinth, H.plinth);
-      rect(B.rust, k, s0, s1, Y.plinth, Y.baseTop, H.base, sa);
+    const n = nrm(k), tg = tng(k);
+    const rad = (t) => [tg[0] * Math.cos(t), Math.sin(t), tg[2] * Math.cos(t)]; // in-plane direction away from the arch axis
+    const tan = (t) => [-tg[0] * Math.sin(t), Math.cos(t), -tg[2] * Math.sin(t)]; // direction of increasing t
+    const mix = (a, b) => [a[0] + b[0], a[1] + b[1], a[2] + b[2]];
+    const neg = (a) => a.map((x) => -x);
+    for (let iv = 0; iv < NV; iv++) {
+      const key = iv === (NV - 1) / 2, dF = H.base + (key ? 0.075 : VP), dJ = H.base - 0.012, JA = 0.009;
+      const ta = ang(iv * SUB), tb = ang((iv + 1) * SUB), t0 = iv === 0 || key ? ta : ta - JA, t1 = iv === NV - 1 || key ? tb : tb + JA;
+      const rTop = (t) => (key ? (yK - SP) / Math.sin(t) : RE);
+      for (let m = 0; m < SUB; m++) {
+        const s0 = t0 + ((t1 - t0) * m) / SUB, s1 = t0 + ((t1 - t0) * (m + 1)) / SUB;
+        const U = (t, r) => [(r * Math.cos(t)) * ss, (SP + r * Math.sin(t)) * ss];
+        Q(B.stone, arcP(k, s0, R, dF), arcP(k, s1, R, dF), arcP(k, s1, rTop(s1), dF), arcP(k, s0, rTop(s0), dF), [U(s0, R), U(s1, R), U(s1, rTop(s1)), U(s0, rTop(s0))], n);
+        if (!key) Q(B.stone, arcP(k, s0, RE, dF), arcP(k, s1, RE, dF), arcP(k, s1, RE, H.base - G0), arcP(k, s0, RE, H.base - G0), null, rad((s0 + s1) / 2)); // extrados return
+        else Q(B.stone, arcP(k, s0, R, H.base + VP), arcP(k, s1, R, H.base + VP), arcP(k, s1, R, dF), arcP(k, s0, R, dF), null, neg(rad((s0 + s1) / 2))); // keystone soffit
+      }
+      // V-joints between voussoirs (front edge -> joint line behind the face), or the keystone's flanks
+      if (key) {
+        Q(B.stone, arcP(k, t0, R, dF), arcP(k, t0, rTop(t0), dF), arcP(k, t0, rTop(t0), dJ), arcP(k, t0, R, dJ), null, tan(t0));
+        Q(B.stone, arcP(k, t1, R, dF), arcP(k, t1, rTop(t1), dF), arcP(k, t1, rTop(t1), dJ), arcP(k, t1, R, dJ), null, neg(tan(t1)));
+        Q(B.stone, arcP(k, t0, rTop(t0), dF), arcP(k, t1, rTop(t1), dF), arcP(k, t1, rTop(t1), dJ), arcP(k, t0, rTop(t0), dJ), null, [0, 1, 0]);
+      } else {
+        if (iv > 0) Q(B.stone, arcP(k, t0, R, dF), arcP(k, t0, RE, dF), arcP(k, ta, RE, dJ), arcP(k, ta, R, dJ), null, mix(tan(ta), n));
+        if (iv < NV - 1) Q(B.stone, arcP(k, t1, R, dF), arcP(k, t1, RE, dF), arcP(k, tb, RE, dJ), arcP(k, tb, R, dJ), null, mix(neg(tan(tb)), n));
+      }
     }
-    arch(B.rust, B.stone, k, 0, AO, Y.spring, Y.baseTop, H.base, AO, sa, false, 16);
-    // pier sides inside the passage (granite at the foot)
-    side(B.granite, k, -AO, 0, Y.plinth, H.plinth, AO, 1); side(B.granite, k, AO, 0, Y.plinth, H.plinth, AO, -1);
-    side(B.rust, k, -AO, Y.plinth, Y.spring, H.base, AO, 1, sa); side(B.rust, k, AO, Y.plinth, Y.spring, H.base, AO, -1, sa);
-    // plinth tops (granite projects 6 cm)
-    for (const [s0, s1] of [[-H.plinth, -AO], [AO, H.plinth]]) Q(B.granite, fp(k, s0, Y.plinth, H.plinth), fp(k, s1, Y.plinth, H.plinth), fp(k, s1, Y.plinth, H.base), fp(k, s0, Y.plinth, H.base), null, [0, 1, 0]);
-    // keystone
-    const ky = Y.spring + AO;
-    rect(B.stone, k, -0.18, 0.18, ky - 0.25, ky + 0.35, H.base + 0.05, ss); side(B.stone, k, -0.18, ky - 0.25, ky + 0.35, H.base + 0.05, H.base, -1); side(B.stone, k, 0.18, ky - 0.25, ky + 0.35, H.base + 0.05, H.base, 1);
-    Q(B.stone, fp(k, -0.18, ky - 0.25, H.base + 0.05), fp(k, 0.18, ky - 0.25, H.base + 0.05), fp(k, 0.18, ky - 0.25, H.base), fp(k, -0.18, ky - 0.25, H.base), null, [0, -1, 0]);
-    // impost band at the spring line
-    for (const [s0, s1] of [[-H.base, -AO], [AO, H.base]]) { rect(B.stone, k, s0, s1, Y.spring - 0.22, Y.spring, H.base + 0.04, ss); Q(B.stone, fp(k, s0, Y.spring, H.base + 0.04), fp(k, s1, Y.spring, H.base + 0.04), fp(k, s1, Y.spring, H.base), fp(k, s0, Y.spring, H.base), null, [0, 1, 0]); }
+    // intrados: the arm's barrel runs from the face (d = H + VP) into the crossing and stops on the groin diagonals
+    // (d = |s|), where it meets the neighbouring arm's barrel — i.e. the groin vault is the union of the two barrels
+    for (let i = 0; i < NA; i++) {
+      const t0 = ang(i), t1 = ang(i + 1), s0 = R * Math.cos(t0), s1 = R * Math.cos(t1), y0 = SP + R * Math.sin(t0), y1 = SP + R * Math.sin(t1), dE = H.base + VP;
+      const N0 = neg(rad(t0)), N1 = neg(rad(t1)), L0 = (Math.PI - t0) * R * ss, L1 = (Math.PI - t1) * R * ss;
+      quadN(B.stone, [fp(k, s0, y0, Math.abs(s0)), fp(k, s1, y1, Math.abs(s1)), fp(k, s1, y1, dE), fp(k, s0, y0, dE)], [N0, N1, N1, N0],
+        [[L0, Math.abs(s0) * ss], [L1, Math.abs(s1) * ss], [L1, dE * ss], [L0, dE * ss]]);
+      // transverse rib (arch band) where the arm meets the crossing: d = R .. R + 0.2, 6 cm deep
+      const rb = R - 0.06, rt = R + 0.03, dA = R, dB = R + 0.2;
+      quadN(B.stone, [arcP(k, t0, rb, dA), arcP(k, t1, rb, dA), arcP(k, t1, rb, dB), arcP(k, t0, rb, dB)], [N0, N1, N1, N0], [[L0, 0], [L1, 0], [L1, 0.08], [L0, 0.08]]);
+      Q(B.stone, arcP(k, t0, rb, dA), arcP(k, t1, rb, dA), arcP(k, t1, rt, dA), arcP(k, t0, rt, dA), null, neg(n));
+      Q(B.stone, arcP(k, t0, rb, dB), arcP(k, t1, rb, dB), arcP(k, t1, rt, dB), arcP(k, t0, rt, dB), null, n);
+    }
   }
-  // groin vault over the crossing
+  // diagonal ribs under the groins: centre line (R cos t, SP + R sin t, +-R cos t), an ellipse in the diagonal plane
   {
-    const n = 14, hy = (u, v) => Y.spring + Math.max(Math.sqrt(Math.max(0, AO * AO - v * v)), Math.sqrt(Math.max(0, AO * AO - u * u)));
-    for (let i = 0; i < n; i++) for (let j = 0; j < n; j++) {
-      const u0 = -AO + (2 * AO * i) / n, u1 = -AO + (2 * AO * (i + 1)) / n, v0 = -AO + (2 * AO * j) / n, v1 = -AO + (2 * AO * (j + 1)) / n;
-      Q(B.stone, [u0, hy(u0, v0), v0], [u1, hy(u1, v0), v0], [u1, hy(u1, v1), v1], [u0, hy(u0, v1), v1], [[u0, v0], [u1, v0], [u1, v1], [u0, v1]], [0, -1, 0]);
+    const RW = 0.085, RD = 0.075, EMB = 0.13, sq2 = Math.SQRT2;
+    for (const sd of [1, -1]) {
+      const lat = [1 / sq2, 0, -sd / sq2];
+      const at = (t) => {
+        const c = [R * Math.cos(t), SP + R * Math.sin(t), sd * R * Math.cos(t)];
+        let nn = [-Math.cos(t) / sq2, -sq2 * Math.sin(t), (-sd * Math.cos(t)) / sq2]; const l = Math.hypot(...nn); nn = nn.map((x) => x / l);
+        const off = (a, b) => [c[0] + nn[0] * a + lat[0] * b, c[1] + nn[1] * a, c[2] + nn[2] * a + lat[2] * b];
+        return { nn, bl: off(RD, -RW), br: off(RD, RW), tl: off(-EMB, -RW), tr: off(-EMB, RW) };
+      };
+      for (let i = 0; i < NA; i++) {
+        const a = at(ang(i)), b = at(ang(i + 1)), L0 = (i / NA) * 2.4, L1 = ((i + 1) / NA) * 2.4;
+        quadN(B.stone, [a.bl, b.bl, b.br, a.br], [a.nn, b.nn, b.nn, a.nn], [[L0, 0], [L1, 0], [L1, 0.07], [L0, 0.07]]);
+        Q(B.stone, a.tl, b.tl, b.bl, a.bl, null, lat.map((x) => -x));
+        Q(B.stone, a.br, b.br, b.tr, a.tr, null, lat);
+      }
     }
   }
-  // base cornice
-  band(B.stone, H.baseCor, Y.baseTop, Y.baseCor, H.base - 0.3, ss);
-  ring(B.stone, H.base + 0.03, Y.baseTop - 0.18, Y.baseTop, ss);
+  // crown boss with the recessed warm downlight
+  {
+    const yc = SP + R, rB = 0.2, rL = 0.11, yb = yc - 0.12, yl = yc - 0.04, n8 = 12;
+    for (let i = 0; i < n8; i++) {
+      const a0 = (i / n8) * Math.PI * 2, a1 = ((i + 1) / n8) * Math.PI * 2, p = (a, r, y) => [Math.cos(a) * r, y, Math.sin(a) * r], am = (a0 + a1) / 2;
+      Q(B.stone, p(a0, rB, yb), p(a1, rB, yb), p(a1, rB, yc + 0.03), p(a0, rB, yc + 0.03), null, [Math.cos(am), 0, Math.sin(am)]);
+      Q(B.stone, p(a0, rL, yb), p(a1, rL, yb), p(a1, rB, yb), p(a0, rB, yb), null, [0, -1, 0]);
+      Q(B.stone, p(a0, rL, yb), p(a1, rL, yb), p(a1, rL, yl), p(a0, rL, yl), null, [-Math.cos(am), 0, -Math.sin(am)]);
+      T(B.lampE, [0, yl, 0], p(a0, rL, yl), p(a1, rL, yl), [0.5, 0.5], [0.5, 0.5], [0.5, 0.5]);
+    }
+  }
+  const downlight = new PointLight(0xffc98a, 6, 10, 1.6); downlight.position.set(...W(0, SP + R - 0.3, 0)); downlight.castShadow = false; downlight.name = 'belltower-vault-downlight';
+  // stepped base cornice: fillet, two fasciae, cyma (chamfer), corona, then the ledge back to the brick shaft
+  {
+    const b0 = Y.baseTop;
+    sweep(B.stone, [-H.base, H.base, -H.base, H.base], [[b0, -G0], [b0, 0.03], [b0 + 0.13, 0.03], [b0 + 0.13, 0.065], [b0 + 0.25, 0.065], [b0 + 0.4, H.baseCor - H.base - 0.02],
+      [Y.baseCor - 0.08, H.baseCor - H.base - 0.02], [Y.baseCor - 0.08, H.baseCor - H.base], [Y.baseCor, H.baseCor - H.base], [Y.baseCor, H.shaft - H.base]], { su: ss, vy: (y) => y * ss });
+  }
 
   // ================= brick shaft with corner slots and limestone bands =================
   const segs = [[-H.shaft, -H.slotOut, 0], [-H.slotOut, -H.slotIn, H.slotD], [-H.slotIn, H.slotIn, 0], [H.slotIn, H.slotOut, H.slotD], [H.slotOut, H.shaft, 0]];
@@ -377,12 +540,42 @@ export async function build(G, zone) {
   { const [px, , pz] = W(-3.4, 0, 3.4); wbox(B.black, px - 0.15, pz - 0.15, px + 0.15, pz + 0.15, 0, 4.2); wbox(B.black, px - 0.22, pz - 0.3, px + 0.22, pz + 0.3, 3.7, 4.4);
     site.push([[px - 0.2, pz - 0.2], [px + 0.2, pz - 0.2], [px + 0.2, pz + 0.2], [px - 0.2, pz + 0.2]]); }
   // bronze time-capsule plaque in the paving under the tower (dedicated 14 Oct 1995; "time capsule below to be opened in 2095")
-  { const n = 40, r = 0.78, y = 0.045; for (let i = 0; i < n; i++) {
-    const a0 = (i / n) * Math.PI * 2, a1 = ((i + 1) / n) * Math.PI * 2;
-    // texture "up" (top of the text) faces the tower's -v side
-    const P = (a) => { const lu = Math.cos(a) * r, lv = Math.sin(a) * r; return W(lu, y, lv); }, U = (a) => [0.5 + Math.cos(a) * 0.5, 0.5 + Math.sin(a) * 0.5];
-    B.plaque.tri(W(0, y, 0), P(a1), P(a0), [0.5, 0.5], U(a1), U(a0));
-  } }
+  // v2 (06-base-timecapsule-plaque): a 1.1 m cast-bronze medallion inlaid flush in the pavers at the exact centre of the
+  // walk-through, C = (0.0, 0.7). Pavers sit at y 0.03; the lettered disc is 2.5 mm proud, the polished rim 4 mm, the
+  // relief crest (tower between two trees on a ground line) and a fillet ring 4.5 mm — never more than 5 mm.
+  {
+    const y0 = 0.03, RM = 0.55, RD = 0.52, yD = y0 + 0.0025, yR = y0 + 0.004, yX = y0 + 0.0045, n = 64, KT = 0.49 / RM;
+    const cs = (i) => [Math.cos((i / n) * Math.PI * 2), Math.sin((i / n) * Math.PI * 2)];
+    const up = [0, 1, 0];
+    for (let i = 0; i < n; i++) {
+      const [c0, s0] = cs(i), [c1, s1] = cs(i + 1);
+      // lettered disc (plaque.jpg; texture "up" = the tower's -v side), CCW from above
+      T(B.plaque, [0, yD, 0], [c1 * RD, yD, s1 * RD], [c0 * RD, yD, s0 * RD], [0.5, 0.5], [0.5 + c1 * RD * KT, 0.5 + s1 * RD * KT], [0.5 + c0 * RD * KT, 0.5 + s0 * RD * KT]);
+      // polished rim: top annulus + outer wall down to the pavers + inner wall down to the disc
+      Q(B.bronzeHi, [c0 * RD, yR, s0 * RD], [c1 * RD, yR, s1 * RD], [c1 * RM, yR, s1 * RM], [c0 * RM, yR, s0 * RM], null, up);
+      Q(B.bronzeHi, [c0 * RM, y0 - 0.002, s0 * RM], [c1 * RM, y0 - 0.002, s1 * RM], [c1 * RM, yR, s1 * RM], [c0 * RM, yR, s0 * RM], null, [(c0 + c1) / 2, 0, (s0 + s1) / 2]);
+      Q(B.bronzeHi, [c0 * RD, yD, s0 * RD], [c1 * RD, yD, s1 * RD], [c1 * RD, yR, s1 * RD], [c0 * RD, yR, s0 * RD], null, [-(c0 + c1) / 2, 0, -(s0 + s1) / 2]);
+      // raised fillet ring inside the lettering band
+      Q(B.bronzeHi, [c0 * 0.432, yX, s0 * 0.432], [c1 * 0.432, yX, s1 * 0.432], [c1 * 0.442, yX, s1 * 0.442], [c0 * 0.442, yX, s0 * 0.442], null, up);
+    }
+    // relief crest (lu, lv local to the medallion): raised plates, top + walls
+    const plate = (pts) => {
+      const P = pts.map(([u, v]) => [u, yX, v]), m = pts.length;
+      for (let i = 1; i + 1 < m; i++) { // fan, wound to face up
+        const a = P[0], b = P[i], c = P[i + 1], ny = (b[2] - a[2]) * (c[0] - a[0]) - (b[0] - a[0]) * (c[2] - a[2]);
+        if (ny > 0) T(B.bronzeHi, a, b, c, [0, 0], [0, 0], [0, 0]); else T(B.bronzeHi, a, c, b, [0, 0], [0, 0], [0, 0]);
+      }
+      for (let i = 0; i < m; i++) { const [ua, va] = pts[i], [ub, vb] = pts[(i + 1) % m], cu = pts.reduce((s, p) => s + p[0], 0) / m, cv = pts.reduce((s, p) => s + p[1], 0) / m;
+        const nu = vb - va, nv = -(ub - ua), sgn = nu * ((ua + ub) / 2 - cu) + nv * ((va + vb) / 2 - cv) > 0 ? 1 : -1;
+        Q(B.bronzeHi, [ua, yD, va], [ub, yD, vb], [ub, yX, vb], [ua, yX, va], null, [nu * sgn, 0, nv * sgn]); }
+    };
+    const box = (u0, u1, v0, v1) => plate([[u0, v0], [u1, v0], [u1, v1], [u0, v1]]);
+    const ell = (cu, cv, ru, rv, k = 10) => plate(Array.from({ length: k }, (_, i) => [cu + Math.cos((i / k) * Math.PI * 2) * ru, cv + Math.sin((i / k) * Math.PI * 2) * rv]));
+    box(-0.232, 0.184, 0.318, 0.326); // ground line (towards +v = bottom of the lettering; the crest stands "up" towards -v)
+    box(-0.045, -0.003, 0.2, 0.318); box(-0.051, 0.003, 0.262, 0.27); // brick shaft + stone band
+    box(-0.05, 0.002, 0.15, 0.2); plate([[-0.056, 0.15], [0.008, 0.15], [-0.024, 0.11]]); // clock / belfry stage + pyramid roof
+    ell(-0.14, 0.255, 0.05, 0.045); ell(0.10, 0.258, 0.048, 0.042); box(-0.146, -0.134, 0.29, 0.318); box(0.094, 0.106, 0.29, 0.318); // two trees
+  }
   // Purdue black cast-iron lamp posts with lantern heads (four, on the diagonals) and limestone block benches
   const solids = [...site];
   const lampG = [];
@@ -465,16 +658,25 @@ export async function build(G, zone) {
   pump.onBeforeRender = (r, sc, camera) => { const d = Math.hypot(camera.position.x - C[0], camera.position.z - C[1]), f = forceFar || d > FAR + (far3.visible ? -15 : 0); far3.visible = f; near3.visible = !f; };
   group.add(pump);
   near3.updateMatrixWorld(true);
-  // solids: the four corner piers (the arcade under the tower is walkable), lamps, benches
-  for (const [su, sv] of [[1, 1], [-1, 1], [-1, -1], [1, -1]]) {
-    const u0 = Math.min(su * AO, su * H.plinth), u1 = Math.max(su * AO, su * H.plinth), v0 = Math.min(sv * AO, sv * H.plinth), v1 = Math.max(sv * AO, sv * H.plinth);
-    solids.push([[u0, v0], [u1, v0], [u1, v1], [u0, v1]].map(([u, v]) => { const w = W(u, 0, v); return [w[0], w[2]]; }));
+  // solids: ONLY the four corner piers at street level (granite plinth footprint, so the capsule never clips the plinth),
+  // run up to the roof apex so the far proxy still reads as a tower; the shaft above is one elevated block whose underside
+  // (5.85 m) clears the arch crowns (5.8 m) — the walk-through is open NE-SW and NW-SE. Lamps, benches, strip, post as before.
+  const toXZ = ([u, v]) => { const w = W(u, 0, v); return [w[0], w[2]]; };
+  for (const [u0, u1, v0, v1] of piers) {
+    const e = PJ + 0.025;
+    solids.push({ poly: [[u0 - e, v0 - e], [u1 + e, v0 - e], [u1 + e, v1 + e], [u0 - e, v1 + e]].map(toXZ), baseY: 0, topY: Y.apex });
   }
+  const sq = (h) => [[-h, -h], [h, -h], [h, h], [-h, h]].map(toXZ);
+  solids.push({ poly: sq(H.baseCor), baseY: SP + AO + 0.05, topY: Y.tip });
+  // the OSM ring (5.4 m square) — the loader drops the OSM massing block it covers
+  const footprint = sq(PLAN.side / 2);
+  // keep the generated nav open through both diagonals of the arcade
+  const navOpen = [Wd(0, 0, -1), Wd(-1, 0, 0)].map(([dx, , dz]) => [C[0] - dx * 5, C[1] - dz * 5, C[0] + dx * 5, C[1] + dz * 5, 1.4]);
   const tris = Object.values(B).reduce((s, b) => s + b.tris, 0) + bellMesh.geometry.attributes.position.count / 3 + finMesh.geometry.index.count / 3 + lampMesh.geometry.attributes.position.count / 3 + glassMesh.geometry.attributes.position.count / 3 + hands.geometry.attributes.position.count / 3;
   const trisFar = Object.values(F).reduce((s, b) => s + b.tris, 0);
   near3.add(hands);
   return {
-    id: 'belltower', group, solids,
+    id: 'belltower', group, solids, footprints: [footprint], replaces: ['way/301837711'], lights: [downlight], navOpen,
     stats: { tris: Math.round(tris), trisFar, drawsNear: near3.children.length, drawsFar: far3.children.length },
     update() { updateHands(); },
   };

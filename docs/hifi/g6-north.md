@@ -1,66 +1,37 @@
 # G6 north — Cary Quad, Mackey Arena, Stadium Mall, Slayter Center
 
-## Status (paused)
+## Report (finished 1 Dec 2026)
 
-Paused 1 Dec 2026 ~00:13 local, about 15 minutes into the build phase. **No hotspot module exists yet**, so no render rounds have been done.
+Four modules in `packages/saltline/src/campus/hotspots/`. They share one kit (`lib/g6-north-kit.js`), the textures listed in the ledger below, and the poses in `tools/hifi-poses/g6-north.json`. Every module builds with `G = {}`, places its group in world coordinates with ground at y = 0, returns solids, and swaps to a far LOD by camera distance (`?far=1` forces the far LOD). No console errors in any render. Final shots are in `docs/hifi/shots/g6-north/`: 6 per building, with a side-by-side against the reference photo on the left wherever a photo exists.
 
-### Done
-- Branch `hifi/g6-north` off `high-fidelity-maps` (d976982). `pnpm install` done.
-- Research and measurements (all four sites), summarised below.
-- Reference photos: small copies (≤1280 px) in `reference/hifi/{cary-quad,mackey,slayter,stadium-mall}/`, each with a `sources.json` (page URL, author, licence).
-- Footprints extract (OSM ways and ArcGIS outlines for every target): `reference/hifi/cary-quad/footprints-g6-north.json`.
-- Textures (Poly Haven, CC0, resized to 1024² JPG) in `packages/saltline/public/campus/hifi/`:
-  - `cary-quad/`: `brick.jpg`, `brick_n.jpg`, `roof.jpg`, `roof_n.jpg`, `stone.jpg` (mackey.js should load the brick from here as well)
-  - `slayter/`: `fieldstone.jpg`, `fieldstone_n.jpg`
-  - `stadium-mall/`: `pavers.jpg`, `pavers_n.jpg`
-- Shared helper written but **untested**: `packages/saltline/src/campus/hotspots/lib/g6-north-kit.js`. It provides canvas textures (glass, far-wall, standing seam), `face`/`fq`/`fband` wall helpers, `wallHoles` (a wall with recessed window or pointed-arch openings, stone surrounds and sills), `bar`/`barFrom` frames, `gableRoof` (parapet gables with coping and kneelers), `crossGable`, `dormer`, `prism`/`ngon`/`crenels`, `lodSwitch` (camera-distance near/far swap, `?far=1` forces far) and `meshes`.
+| id | world centre | near tris | far tris | draws near / far | textures (unique) | render rounds | suggested viewpoint (eye cam → look) |
+|---|---|---|---|---|---|---|---|
+| `slayter` | (-721, -510) | 5.7k | 86 | 17 / 4 | fieldstone 0.6 MB + canvas | 3 + review polish | (-745.4, 1.7, -541.6) → (-721, 7, -510) (lawn, ~40 m) |
+| `stadium-mall` | park (-125, -334); arch (-199.6, -424.8) | 47.5k (41k shrubs and flowers, instanced) | 470 | 17 / 7 (+ trees) | pavers 0.4 MB, stone (shared), walk/ (repo) | 2 + review polish | (-213.5, 1.6, -441.9) → (-193.3, 3, -417.1) |
+| `mackey` | (-178.1, -671.3) | 18.3k | 733 | 19 / 5 | cary-quad brick and stone (shared) + canvas | 2 after review (4 total) | (-86, 1.6, -598) → (-135, 7, -640) (street corner, as photo 2016_01) |
+| `cary-quad` | (-330, -562) | 68.5k (+208 ground) | 454 | 16 / 7 (+ trees) | brick, roof, stone 1.2 MB | 2 + review polish | (-330, 1.7, -578) → (-330, 11, -533) (Spitzer Court); also (-330, 1.7, -496) → (-330, 11, -521) (forecourt) |
 
-### Half-done / not started (file by file)
-- `hotspots/cary-quad.js`: not started (design below)
-- `hotspots/mackey.js`: not started
-- `hotspots/stadium-mall.js`: not started
-- `hotspots/slayter.js`: not started
-- `tools/hifi-poses/g6-north.json`: not created
-- Comparison shots `docs/hifi/shots/g6-north/`: none yet
+The team's own textures total about 2.2 MB. Canvas textures are generated in code: glass, curtain wall, far-wall grid, standing seam, the arch letters, the plaques, the "MACKEY ARENA / SOUTHWEST ENTRANCE" sign, the MACKEY pylon and the "Spitzer Court" pier plaque.
 
-### Exact next steps
-1. Write `cary-quad.js` using the kit. Use these bars (world x,z; ArcGIS footprints; ridge along the long axis; eave about 12.5 m; 45° pitch; ridge about 19 m; LiDAR roof median 16–16.4 m):
-   - CQNE x -325.8..-262.6, z -607.3..-593 (rotated about 1.4°; use `barFrom` with the OSM corners)
-   - CQNW x -400.7..-333.3, z -609.4..-595
-   - CQW x -422..-408.8, z -608.7..-524.6
-   - CQE x -253..-239.6, z -602.6..-521
-   - CQS main bar x -373.8..-286.2, z -535..-520.3
-   - CQS west arm x -373.6..-359.5, z -520.3..-506; west wing x -416..-359.5, z -506..-492.3
-   - CQS east arm x -301.2..-286.2, z -520.3..-504; east wing x -301.5..-246.1, z -504.5..-488.7
-   - CQS tower: four octagonal turrets about 4.4 m across at x ≈ -334.8 / -324.6 and z ≈ -533.5 / -523, rising to about 23 m with crenellations and limestone bands. Between them is a central body with a stepped stone parapet at about 19.5 m. The south face has a limestone oriel (2 storeys) over a large gothic tracery window, plus flanking arched doorways reached by steps. The north (courtyard) face has a vertical bay of windows. On each side of the tower is a crenellated 4-storey bay with a gothic arched gateway at ground level (see `tour-Cary_Quad.jpg` and Commons 2016_03).
-   - Facades: 4 storeys of 3.0 m above a 1.0 m raised basement, with paired limestone-framed casements about every 3.4 m. Projecting (0.4 m) cross-gabled bays about 7.6 m wide sit about every 16 m on both long sides; each has stone quoin strips and an attic window. Add small gabled dormers between the bays, and chimneys with terracotta pots on the gable ends. The roof is mottled brown-red slate.
-   - Grounds: Spitzer Court has two oval lawns (x -390..-255, z -625..-545) with a central N–S walk between CQNE and CQNW. The south forecourt (x -360..-301, z -520..-490) has an X-shaped path, limestone "Spitzer Court" gate piers with lanterns, a paved plaza with brick planters and iron railings north of the tower, and lamps.
-   - Solids: the 5 ArcGIS outlines (simplified).
-   - Far LOD: prisms using `farWallTex` plus roof planes.
-2. `mackey.js`:
-   - Dome ring: OSM radius about 47 m, centre about (-178,-671). The drum is brick with limestone pilasters and vertical slot-window panels, with a tan/copper fascia band at about 15 m. The low standing-seam dome rises to 23.6 m and has an oculus.
-   - Base ring: 1 storey with limestone bands, plus the "MACKEY ARENA SOUTHWEST ENTRANCE" canopy and bollards.
-   - 2011 expansion (OSM way/195521218, 12.6 m): an east wing x -160..-114, z -616..-822 with a rounded north end. It is 2-storey brick with limestone bands, tall slot windows, glass clerestory boxes and a vertical "MACKEY" sign. There is also a SW concourse segment and a west block x -241..-226, z -709..-668.
-   - Note: the ortho is offset about 12 m north of the footprints, so trust the footprints.
-3. `stadium-mall.js` (park way/301604963):
-   - The mall runs on a diagonal from (-1,-197) to a rounded NW end at about (-200,-430).
-   - Arch at about (-195,-420): two limestone piers with lanterns and a black steel letter arch reading "PURDUE UNIVERSITY", over a band of red-brick pavers.
-   - Also: central concrete walk, lawns, shrub beds, lamps, benches, trees.
-   - The tour photo looks SE from the NW end. Lambert does **not** frame the view; Neil Armstrong Hall and the Student Health Center do. Skip Lambert.
-4. `slayter.js`:
-   - Platform: the quad (-706.3,-534.2), (-747,-507.4), (-722.9,-486.2), (-696.2,-501.4), raised about 1 m with fieldstone retaining walls and steps. Solid = this quad. The engine ground is flat, so the hill itself is not walkable. Plan: no tall mound; at most a gentle visual swell NW of the stage.
-   - Tripod feet: about (-742,-507) (W), (-709,-523) (NE) and (-712,-500) (SE, the back leg). Apex about 24 m above the feet centroid (-721,-510), with a spire.
-   - Roof: a saucer about 26 m across (OSM roof way/1193671969 polygon). Flat top at about 11.6 m, curved white underside with downlights, hung by a fan of stainless cables from the apex.
-   - About 22 white tapered stelae (about 6 m) stand in an arc on the SE side behind the stage, with rust-coloured panels between them.
-   - The audience faces NW (up the hill).
-5. Write the poses file, then do 3 or more render rounds per building with `node tools/saltline-hotspot-shots.mjs` (BypassSandbox).
-6. Write this report, save the shots, build once, commit, and report back.
+### What is built
+- **slayter**: the OSM platform quad as a raised fieldstone plinth (retaining wall) with iron railings, plus a concrete apron notch in front of the stage platform. The stage deck has a curved back, 14 tall white tapering fins of varying height on the arc with a rust-brown screen band behind them. The tripod has three weathered rust-brown steel legs to footings, a mast, and a thick, light, slightly dished canopy disc with recessed lights, hung on cables. Also a flagpole and shrubs. The audience faces NW. Solid = the platform minus the walkable apron notch. Far LOD = plinth, canopy, legs, fins.
+- **stadium-mall**: the OSM park strip: lawns, the four curved roundel beds and the corner beds (shrubs plus marigold borders), footways and the main walk. The Gateway to the Future arch has stepped light buff limestone piers with carved recessed panels (double frame, fillets) on all four faces, lanterns, CLASS OF 1959 plaques, and a black steel segmental arch with cut-out PURDUE UNIVERSITY letters. Also a red-paver cross band, lamps, benches, and trees on the OSM tree nodes (shared `env/trees.js`). Solids = piers, lamps, benches, trees.
+- **mackey**: a least-squares drum (r 45.4) with 24 bays of limestone pilasters, alternating 8-slot and 5-slot window groups, a tan fascia with soffit, and a copper ribbed shallow dome that springs steeply just inside the fascia so it shows above it from the street, with a lantern. The south and west brick base has deep limestone bands and the SOUTHWEST ENTRANCE portico (sign, recessed glass doors, bollards). The two-storey east wing on the street has deep limestone banding (water table, broad mid band, double band, heavy cornice), tall windows, a ground-floor colonnade (deep dark bays between brick piers) either side of a curved two-storey glass pavilion, the tall white vertical MACKEY blade sign at the pavilion's north corner, a north glass rotunda, three rooftop clerestories and rooftop units. A black two-rail iron fence and lantern posts run along the street. Solids = drum polygon + base + wing (OSM). Far LOD = cylinder, fascia ring, dome, prisms, glass.
+- **cary-quad**: nine bars from the ArcGIS footprints (NW, NE, W, E, the two halves of CQ South, and the four arms and wings around the forecourt). The brick is a light pinkish red with a lot of white limestone: each wing has 4 storeys of paired limestone-framed leaded casements on a 3.4 m bay, a stone water table, a proud string course, an eave cornice, and limestone quoins on every cross-gable bay and gable end. Roofs are 45° slate with parapeted gable ends (coping, kneelers), projecting cross-gable bays with attic windows, dormers, and chimneys with terracotta pots. The gate tower has four chamfered crenellated turrets to 22.4 m. On the court side, the central body carries a Tudor tracery window under a corbelled three-storey white limestone oriel; on the forecourt side, a stacked 3-light window panel. Both faces have a stepped gable and shield. The flanking crenellated blocks have arched gateways. Grounds: the two lawns ringed by stadium-shaped paths, the central N–S walk with its tree avenue, the E–W walk, the north terrace, the forecourt plaza with X paths, brick planters and iron railings, the "Spitzer Court" lantern piers, and lamp posts. Solids = wing bars, turrets, tower block, planters, piers, trees. Far LOD = window-grid boxes, roof planes, tower prisms.
 
-### Scratch (not committed)
-`~/.gemini/antigravity/brain/330d5ade-44af-4856-8e5c-bcb38c7aeb38/scratch/` contains:
-- Esri World Imagery orthos: `ortho-cary.jpg` (x -440..-230, z -625..-485, 0.1 m/px), `ortho-mackey.jpg`, `ortho-slayter.jpg`, `ortho-mall.jpg`
-- Scripts: `ortho.py`, `commons.py`, `map.py`, `overlay.py`
-- `fp.json`
+### Holes check
+`tools/hotspot-holes.mjs` (shared, not modified) only carries configs for union and elliott, so a scratch copy with volume configs for `mackey` (drum, base, wing) and `cary-quad` (wing bars, tower block) was run against the built modules. cary-quad: A escapes 3 / 269,200 rays (one hairline seam at a west-wing gable), B 1 / 156,540, C 0. mackey: A 41 / 488,000 (it was 97 before this round), B 16 / 144,117, C 0. 40 of the 41 A escapes come from two probe cells, one in the portico and one in the colonnade; the last one is a single stray ray. Most of the B rays look from the street into those same open bays. The portico and colonnade are open-air loggias by design, so those escapes are expected. The drum / base / wing transitions were closed this round with exact-angle roof annuli and radial end walls. Slayter (a platform) and stadium-mall (piers and props) have no enclosed volume to check.
+
+### Honest gaps
+- Ground is flat (y = 0). There is no hill or slope at Slayter, which in reality sits on a grassy rise.
+- Trees come from the shared `env/trees.js` species and season mix (autumn colours), not the actual species.
+- Window counts, cross-gable and dormer positions, door positions and chimneys at Cary are approximated from photos. The interior courtyards of the forecourt arms are simplified. Only one roof texture is used (no colour variation between slates).
+- Mackey's rotunda glazing, wing window rhythm, colonnade bay count, pavilion glazing pattern, sign size, rooftop units and clerestory heights are guessed. The dome profile is shaped for the photo look, not measured. No interiors. The dome ribs are a texture, not geometry. The fence and lamp posts have no solids.
+- Mall shrubs and flowers are stylised instanced blobs. Lamp and bench positions are guessed.
+- The Esri ortho was used only as a measuring reference and is not committed.
+
+### Shared files touched
+None. Mackey and stadium-mall load the team's own `hifi/cary-quad/` brick and stone; stadium-mall and cary-quad load existing repo textures from `public/campus/walk/` and use `env/trees.js` read-only.
 
 ## References
 | building | file | source URL | author | licence |
@@ -89,3 +60,5 @@ Paused 1 Dec 2026 ~00:13 local, about 15 minutes into the build phase. **No hots
 | herringbone brick pavers (diffuse, normal) | public/campus/hifi/stadium-mall/pavers.jpg, pavers_n.jpg | https://polyhaven.com/a/herringbone_brick | Rob Tuytel | CC0 |
 
 Total assets so far: about 2.2 MB.
+
+Generated in code (no file): window glass, curtain wall, far-wall grid, standing seam, arch letters, plaques, Mackey sign and pylon, "Spitzer Court" plaque. Reused repo textures (already ledgered by the repo): `public/campus/walk/grass-albedo.jpg`, `concrete-albedo.jpg`, `pavers-albedo.jpg`.

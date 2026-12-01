@@ -52,8 +52,8 @@ export async function build(G = {}, zone = {}) {
   void G; void zone;
   const PO = (f) => ({ polygonOffset: true, polygonOffsetFactor: f, polygonOffsetUnits: f });
   const M = {
-    brick: std({ map: tex('hifi/cary-quad/brick.jpg'), normalMap: tex('hifi/cary-quad/brick_n.jpg', { srgb: false }), color: 0xf2b49c, roughness: 0.92 }),
-    stone: std({ map: tex('hifi/cary-quad/stone.jpg'), color: 0xfffaf0, emissive: 0x3a372f, roughness: 0.85 }),
+    brick: std({ map: tex('hifi/cary-quad/brick.jpg'), normalMap: tex('hifi/cary-quad/brick_n.jpg', { srgb: false }), color: 0xffc2c2, emissive: 0x3e1f1b, roughness: 0.92 }),
+    stone: std({ map: tex('hifi/cary-quad/stone.jpg'), color: 0xffffff, emissive: 0x6c685e, roughness: 0.85 }),
     roof: std({ map: tex('hifi/cary-quad/roof.jpg'), normalMap: tex('hifi/cary-quad/roof_n.jpg', { srgb: false }), color: 0xb9a596, roughness: 0.8 }),
     reveal: std({ color: 0xcfc6b4, roughness: 0.9 }),
     win: std({ map: glassTex({ n: 2, tr: 0.7, mullion: 0.09, lead: true, frame: '#ece6d8', seed: 21 }), roughness: 0.25, metalness: 0.3 }),
@@ -75,7 +75,9 @@ export async function build(G = {}, zone = {}) {
   const BG = Object.fromEntries(Object.entries(MG).map(([k, m]) => [k, new Buf(m)]));
   const near = new Group(), far = new Group(), base = new Group(); near.name = 'cary-near'; far.name = 'cary-far'; base.name = 'cary-ground';
   const WB = (glass = B.win, wall = B.brick) => ({ wall, reveal: B.reveal, glass, stone: B.stone, void: B.door });
-  const winH = (c, f, w = 1.45) => ({ s0: c - w / 2, s1: c + w / 2, h0: f + 0.75, h1: f + 2.45, d: 0.2, frame: 0.13 });
+  const winH = (c, f, w = 1.45) => ({ s0: c - w / 2, s1: c + w / 2, h0: f + 0.75, h1: f + 2.45, d: 0.2, frame: 0.19 });
+  // limestone quoins: alternating long and short blocks up a corner at s (dir +1 = block runs towards +s)
+  const quoins = (F, s, dir, y0, y1, o = 0) => { for (let y = y0, m = 0; y + 0.5 < y1; y += 0.62, m++) { const w = m % 2 ? 0.48 : 0.82, a = dir > 0 ? s : s - w, b = dir > 0 ? s + w : s; fband(B.stone, F, a, b, y, y + 0.55, o, o + 0.04, KS); } };
   const doorH = (c) => ({ s0: c - 1.0, s1: c + 1.0, h0: 0, h1: 3.1, arch: 0.75, d: 0.5, glass: false, frame: 0.24, sill: false });
   // limestone water table, string course over the ground floor, eave cornice (gaps = door spans the water table must skip)
   const trims = (F, s0, s1, o = 0, gaps = [], cornice = true) => {
@@ -83,7 +85,7 @@ export async function build(G = {}, zone = {}) {
       let a = s0; for (const [g0, g1] of [...gaps].sort((p, q) => p[0] - q[0])) { if (g0 > a) fband(B.stone, F, a, Math.min(g0, s1), y0, y1, o, o + d, KS); a = Math.max(a, g1); }
       if (s1 > a) fband(B.stone, F, a, s1, y0, y1, o, o + d, KS);
     };
-    split(0, 1.0, 0.08); split(3.6, 3.8, 0.06);
+    split(0, 1.0, 0.08); split(3.55, 3.85, 0.08);
     if (cornice) fband(B.stone, F, s0, s1, E - 0.45, E, o, o + 0.16, KS);
   };
   // window overlay (glass + limestone surround) for walls drawn as a single polygon (gable triangles)
@@ -125,7 +127,7 @@ export async function build(G = {}, zone = {}) {
         if (door) holes.push(doorH(c));
         wallHoles(WB(), F, s0, s1, 0, E, holes, { o: CGP, k: KB });
         for (const s of [s0, s1]) B.brick.q(F.P(s, 0, 0), F.P(s, 0, CGP), F.P(s, E, CGP), F.P(s, E, 0), KB, KB);
-        fq(B.stone, F, s0, s0 + 0.45, 1.0, E - 0.45, CGP + 0.03, KS); fq(B.stone, F, s1 - 0.45, s1, 1.0, E - 0.45, CGP + 0.03, KS);
+        quoins(F, s0, 1, 1.0, E - 0.45, CGP); quoins(F, s1, -1, 1.0, E - 0.45, CGP);
         trims(F, s0, s1, CGP, door ? [[c - 1.3, c + 1.3]] : []);
         crossGable(B.roof, B.brick, B.stone, b, c, CGW, side, { E, t, p: CGP, parapet: 0.4, kw: KB });
         ovWin(F, c - 0.75, c + 0.75, E + 0.55, E + 2.35, CGP);
@@ -138,7 +140,7 @@ export async function build(G = {}, zone = {}) {
       for (const f of FL) for (const d of [-2.6, 2.6]) holes.push(winH(L / 2 + d, f));
       wallHoles(WB(), F, 0, L, 0, E, holes, { k: KB });
       trims(F, 0, L, 0, [], true);
-      fq(B.stone, F, 0, 0.45, 1.0, E - 0.45, 0.03, KS); fq(B.stone, F, L - 0.45, L, 1.0, E - 0.45, 0.03, KS);
+      quoins(F, 0, 1, 1.0, E - 0.45); quoins(F, L, -1, 1.0, E - 0.45);
       ovWin(F, L / 2 - 0.8, L / 2 + 0.8, E + 0.7, E + 2.7, 0); ovWin(F, L / 2 - 0.4, L / 2 + 0.4, E + 3.6, E + 4.6, 0);
     }
     for (const [u0, u1, g0, g1] of wg.roofs) gableRoof(B.roof, B.brick, B.stone, wg.b, { E, t, ov: 0.35, endOv: 0.25, parapet: 0.45, ends: [!!g0, !!g1], u0: g0 ? u0 : u0 + 0.25, u1: g1 ? u1 : u1 - 0.25, k: 1 / 3, kw: KB });
@@ -282,7 +284,7 @@ export async function build(G = {}, zone = {}) {
   let gtris = 0; for (const b of Object.values(BG)) if (b.tris) { const m = b.mesh(); m.castShadow = false; base.add(m); gtris += b.tris; }
 
   // ---------- far LOD: wing boxes with a window-grid texture, gable roofs, tower prisms ----------
-  const FM = { wall: std({ map: farWallTex({ brick: '#9a4c38', stone: '#d8cfbc' }), roughness: 1 }), roof: std({ color: 0x6f625a, roughness: 0.9 }), stone: std({ color: 0xd9d0bd, roughness: 0.9 }), brick: std({ color: 0x9a4c38, roughness: 1 }) };
+  const FM = { wall: std({ map: farWallTex({ brick: '#b8684f', stone: '#ece6d8' }), roughness: 1 }), roof: std({ color: 0x6f625a, roughness: 0.9 }), stone: std({ color: 0xd9d0bd, roughness: 0.9 }), brick: std({ color: 0xb8684f, roughness: 1 }) };
   const FB = Object.fromEntries(Object.entries(FM).map(([k, m]) => [k, new Buf(m)]));
   const farWall = (a, c, inside, y1, bay = BAY) => { const F = face(a, c, inside); FB.wall.q(F.P(0, 0), F.P(F.L, 0), F.P(F.L, y1), F.P(0, y1), 1, 1, [[0, -1 / 3], [F.L / bay, -1 / 3], [F.L / bay, (y1 - 1) / 3], [0, (y1 - 1) / 3]]); };
   for (const wg of WINGS) {

@@ -188,7 +188,7 @@ export function buildWalkTrees(zone) {
   const g = new Group(); g.name = 'campus_trees';
   const set = {};
   for (const [i, k] of NAMES.entries()) {
-    const sp = SPECIES[k], wm = woodM.clone(); wm.userData.uTime = time; wm.color = col(sp.bark).multiplyScalar(4); patch(wm, false); wm.customProgramCacheKey = () => 'walk_tree_wood';
+    const sp = zone.species?.[k] ? { ...SPECIES[k], ...zone.species[k] } : SPECIES[k], wm = woodM.clone(); wm.userData.uTime = time; wm.color = col(sp.bark).multiplyScalar(4); patch(wm, false); wm.customProgramCacheKey = () => 'walk_tree_wood'; // zone.species: optional per-call overrides (e.g. a lighter spruce palette)
     const bm = new MeshStandardMaterial({ map: billboard(sp, 30 + i), alphaTest: 0.5, side: DoubleSide, roughness: 0.9 });
     set[k] = {
       nearW: inst(trunkGeometry(sp, 5 + i, 8), wm, true, true), nearL: inst(crownGeometry(sp, 7 + i, 1), leafM, true, true),

@@ -17,7 +17,7 @@
 // URL: ?massing=0 (hide massing), ?far=<m> (near/far facade distance), ?hide=<m> (hotspot proxy distance), ?hot=, ?stubs=1,
 //      ?arena=<id>|free, ?at=<id>, ?prewarm=0 (skip the texture/shader prewarm, hifi/prewarm.js), ?flat=1 (flat terrain),
 //      ?probes=0 (no reflection probes), ?tod= (sky preset).
-import { Group, TextureLoader, SRGBColorSpace, Vector3 } from 'three';
+import { BufferGeometry, Group, Mesh, MeshBasicMaterial, TextureLoader, SRGBColorSpace, Vector3 } from 'three';
 import { Kn, Z0 } from '../../game/common.js';
 import { loadTerrain } from '../terrain.js';
 import { buildGround } from '../ground.js';
@@ -196,7 +196,7 @@ export async function buildHifi(G, zone, { walk = false } = {}) {
   // roads.js (streamed street geometry + markings) replaces street.js road lines and crosswalks; ?roads=0 for the old ones
   let roads = null;
   if (param('roads') !== '0') {
-    try { roads = buildRoads(G, zone, { terrain, covers: streetCovers, base: BASE + 'hifi/streets/' }); root.add(roads); G.campusTick.push(() => roads.update(G.camera)); } catch (e) { console.error('[hifi] roads failed', e); roads = null; }
+    try { roads = buildRoads(G, zone, { terrain, covers: streetCovers, base: BASE + 'hifi/streets/' }); root.add(roads); } catch (e) { console.error('[hifi] roads failed', e); roads = null; }
   }
   lap('roads', t); t = performance.now();
   try { street = buildStreet(G, zone, streetCovers, { terrain, noRoads: !!roads }); root.add(street); } catch (e) { console.error('[hifi] street failed', e); }
@@ -224,6 +224,14 @@ export async function buildHifi(G, zone, { walk = false } = {}) {
   if (vp.start && arena) arena.moveTo(start.x, start.z);
   G.walkStart = start;
   if (roads) { t = performance.now(); roads.update({ position: new Vector3(start.x, terrain.heightAt(start.x, start.z) + 1.7, start.z) }, 1e9); lap('roadTiles', t); }
+  // the camera as last rendered (shot / fly overrides move it after level.update): an empty mesh records it
+  const camSeen = { position: new Vector3(start.x, terrain.heightAt(start.x, start.z) + 1.7, start.z) };
+  {
+    const eye = new Mesh(new BufferGeometry(), new MeshBasicMaterial()); eye.frustumCulled = false; eye.name = 'hifi_cam_probe';
+    eye.geometry.setDrawRange(0, 0);
+    eye.onBeforeRender = (r, sc, cam) => { if (cam === G.camera) camSeen.position.copy(cam.position); };
+    root.add(eye);
+  }
 
   // prewarm: upload textures + compile materials of the whole level (hidden LODs and culled hotspots too) behind the loading screen
   const warm = param('prewarm') === '0' ? null : installPrewarm(G, root);
@@ -257,6 +265,7 @@ export async function buildHifi(G, zone, { walk = false } = {}) {
     update() {
       follow();
       pickInterior();
+      if (roads) roads.update(camSeen); // streamed road tiles (not in G.campusTick: other modules reset that list)
       if (G.campusTick) { const tt = performance.now() / 1000; for (const f of G.campusTick) f(tt); }
     },
   };

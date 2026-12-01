@@ -138,7 +138,8 @@ export function makeSunFollow(G, centerY) {
 }
 
 export async function buildCampus(G, zone) {
-  zone = zone || (await fetchZone(G.params.zone || 'purdue-mall'));
+  zone = zone || (await fetchZone(G.params.zone || 'hifi-campus'));
+  if (zone.street && zone.areas) return (await import('./hifi/index.js')).buildHifi(G, zone, {}); // high-fidelity map (hifi-campus)
   const data = loadCampus(zone);
   const { bounds: b, size, center } = data;
   const root = new Group();

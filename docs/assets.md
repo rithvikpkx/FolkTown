@@ -266,3 +266,13 @@ Photographic facade tiles for the 52 non-hotspot massing buildings, rectified fr
 | reference/purdue-photos/walc-news-plant-wilmeth-now2LO.jpg | North face layout | Purdue Today, 2018 (already logged) | As logged | As logged |
 
 Removed from the bundle: the v4 Street View tiles public/campus/walk/walc/{west-pavilion,colonnade,south-bulge,brick-tile,limestone-tile}.jpg and colours.json (no longer mapped; `tools/walc-rectify.py` can rebuild them).
+
+## hifi-campus zone (hifi/integrator)
+
+| File / data | Use | Source | Licence | Needs clearance |
+|---|---|---|---|---|
+| packages/map-tools/data/hifi-osm-extra.json | Parking, plazas, `area:highway`, water, pitches and street furniture nodes (benches, bins, lamps, crossings, stops, signals, bus stops, hydrants, flagpoles, picnic tables, emergency phones) for `data/zones/hifi-campus.json`; Overpass `out geom`, bbox 40.4232,-86.9312 → 40.4360,-86.9090 | OpenStreetMap contributors via https://overpass-api.de | ODbL 1.0 | No (attribution: © OpenStreetMap contributors) |
+| data/zones/hifi-campus.json | Baked zone (footprints, paths, trees, areas, street, fields) | Derived from OSM (`data/campus.json`, the extract above) by `packages/map-tools/src/bake-region.py hifi-campus` | ODbL 1.0 (derived database) | No (attribution: © OpenStreetMap contributors) |
+
+All street furniture, road markings and far shells are generated in code (no new image or model assets).
+

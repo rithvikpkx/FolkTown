@@ -1,0 +1,365 @@
+{
+ "belltower": {
+  "label": "Bell Tower",
+  "c": [
+   0,
+   1
+  ],
+  "x": 21.0,
+  "z": 51.8,
+  "yaw": 0.393,
+  "d": 55
+ },
+ "walc": {
+  "label": "WALC",
+  "c": [
+   70,
+   -2
+  ],
+  "x": 70.0,
+  "z": 53.0,
+  "yaw": -0.0,
+  "d": 55
+ },
+ "engineering-fountain": {
+  "label": "Engineering Fountain",
+  "c": [
+   24,
+   -151
+  ],
+  "x": 24.0,
+  "z": -125.0,
+  "yaw": -0.0,
+  "d": 26
+ },
+ "memorial-mall": {
+  "label": "Memorial Mall",
+  "c": [
+   -22,
+   250
+  ],
+  "x": -20,
+  "z": 172,
+  "yaw": 3.116,
+  "d": 78
+ },
+ "union": {
+  "label": "Purdue Memorial Union",
+  "c": [
+   243,
+   268
+  ],
+  "x": 264.0,
+  "z": 318.8,
+  "yaw": 0.393,
+  "d": 55
+ },
+ "stewart": {
+  "label": "Stewart Center",
+  "c": [
+   117,
+   245
+  ],
+  "x": 138.0,
+  "z": 295.8,
+  "yaw": 0.393,
+  "d": 55
+ },
+ "hicks": {
+  "label": "Hicks Undergraduate Library",
+  "c": [
+   119,
+   307
+  ],
+  "x": 149.6,
+  "z": 352.7,
+  "yaw": 0.589,
+  "d": 55
+ },
+ "loeb-fountain": {
+  "label": "Loeb Fountain (Founders Park)",
+  "c": [
+   -150.3,
+   252.7
+  ],
+  "x": -150.3,
+  "z": 278.7,
+  "yaw": -0.0,
+  "d": 26
+ },
+ "math": {
+  "label": "Mathematical Sciences",
+  "c": [
+   -146,
+   119
+  ],
+  "x": -115.4,
+  "z": 164.7,
+  "yaw": 0.589,
+  "d": 55
+ },
+ "cl50": {
+  "label": "CL50 (Class of 1950)",
+  "c": [
+   -87,
+   103
+  ],
+  "x": -66.0,
+  "z": 153.8,
+  "yaw": 0.393,
+  "d": 55
+ },
+ "recitation": {
+  "label": "Recitation (Schleman Hall)",
+  "c": [
+   -97,
+   165
+  ],
+  "x": -76.0,
+  "z": 215.8,
+  "yaw": 0.393,
+  "d": 55
+ },
+ "lawson": {
+  "label": "Lawson Computer Science",
+  "c": [
+   -243,
+   -41
+  ],
+  "x": -201.4,
+  "z": -23.8,
+  "yaw": 1.178,
+  "d": 45
+ },
+ "armory": {
+  "label": "Armory",
+  "c": [
+   -177,
+   -80
+  ],
+  "x": -187.7,
+  "z": -26.1,
+  "yaw": -0.196,
+  "d": 55
+ },
+ "honors": {
+  "label": "Honors College and Residences",
+  "c": [
+   -465,
+   110
+  ],
+  "x": -473.8,
+  "z": 154.1,
+  "yaw": -0.196,
+  "d": 45
+ },
+ "hagle": {
+  "label": "Hagle Hall",
+  "c": [
+   -411,
+   19
+  ],
+  "x": -421.7,
+  "z": 72.9,
+  "yaw": -0.196,
+  "d": 55
+ },
+ "bechtel": {
+  "label": "Bechtel Innovation Design Center",
+  "c": [
+   -404,
+   -23
+  ],
+  "x": -442.9,
+  "z": 15.9,
+  "yaw": -0.785,
+  "d": 55
+ },
+ "bcc": {
+  "label": "Black Cultural Center",
+  "c": [
+   -459,
+   -25
+  ],
+  "x": -484.0,
+  "z": -62.4,
+  "yaw": -2.553,
+  "d": 45
+ },
+ "krach": {
+  "label": "Krach Leadership Center",
+  "c": [
+   -617,
+   -34
+  ],
+  "x": -575.4,
+  "z": -16.8,
+  "yaw": 1.178,
+  "d": 45
+ },
+ "windsor": {
+  "label": "Windsor Halls",
+  "c": [
+   -581,
+   74
+  ],
+  "x": -591.7,
+  "z": 20.1,
+  "yaw": -2.945,
+  "d": 55
+ },
+ "wiley": {
+  "label": "Wiley Hall",
+  "c": [
+   -579,
+   -138
+  ],
+  "x": -616.4,
+  "z": -113.0,
+  "yaw": -0.982,
+  "d": 45
+ },
+ "tss": {
+  "label": "Third Street Suites (Winifred Parker Hall)",
+  "c": [
+   -524,
+   -52
+  ],
+  "x": -524.0,
+  "z": 3.0,
+  "yaw": -0.0,
+  "d": 55
+ },
+ "cordova": {
+  "label": "Cordova Recreational Sports Center",
+  "c": [
+   -712,
+   -131
+  ],
+  "x": -658.1,
+  "z": -120.3,
+  "yaw": 1.374,
+  "d": 55
+ },
+ "cary-quad": {
+  "label": "Cary Quadrangle",
+  "c": [
+   -330,
+   -570
+  ],
+  "x": -284.3,
+  "z": -539.4,
+  "yaw": 0.982,
+  "d": 55
+ },
+ "mackey": {
+  "label": "Mackey Arena",
+  "c": [
+   -174,
+   -671
+  ],
+  "x": -204.6,
+  "z": -716.7,
+  "yaw": -2.553,
+  "d": 55
+ },
+ "stadium-mall": {
+  "label": "Stadium Mall",
+  "c": [
+   -125,
+   -334
+  ],
+  "x": -100.0,
+  "z": -296.6,
+  "yaw": 0.589,
+  "d": 45
+ },
+ "slayter": {
+  "label": "Slayter Center",
+  "c": [
+   -718,
+   -507
+  ],
+  "x": -718.0,
+  "z": -475.0,
+  "yaw": -0.0,
+  "d": 32
+ },
+ "third-west": {
+  "label": "3rd and West",
+  "c": [
+   -1322,
+   47
+  ],
+  "x": -1301.0,
+  "z": 97.8,
+  "yaw": 0.393,
+  "d": 55
+ },
+ "props-drum": {
+  "label": "World's Largest Drum",
+  "c": [
+   -402,
+   5
+  ],
+  "x": -390.9,
+  "z": 9.6,
+  "yaw": 1.178,
+  "d": 12
+ },
+ "props-diversity-tree": {
+  "label": "Diversity tree",
+  "c": [
+   -59.8,
+   104.2
+  ],
+  "x": -57.5,
+  "z": 116.0,
+  "yaw": 0.196,
+  "d": 12
+ },
+ "props-statue": {
+  "label": "The Boilermaker statue",
+  "c": [
+   -257,
+   -818
+  ],
+  "x": -257,
+  "z": -838,
+  "yaw": 3.142,
+  "d": 20
+ },
+ "props-police": {
+  "label": "Purdue police car",
+  "c": [
+   -71.8,
+   255
+  ],
+  "x": -78.5,
+  "z": 265.0,
+  "yaw": -0.589,
+  "d": 12
+ },
+ "props-citybus": {
+  "label": "CityBus (Beering stop)",
+  "c": [
+   -217.85,
+   179.05
+  ],
+  "x": -213.3,
+  "z": 190.1,
+  "yaw": 0.393,
+  "d": 12
+ },
+ "elliott": {
+  "label": "Elliott Hall of Music",
+  "c": [
+   -78,
+   -64
+  ],
+  "x": -78.0,
+  "z": -9.0,
+  "yaw": -0.0,
+  "d": 55
+ }
+}

@@ -34,9 +34,10 @@ export function createModes(G) {
 
   function spawnBot(b) {
     const list = (G.level && G.level.enemySpawns) || [];
-    if (!list.length || !G.enemies.spawn) return;
-    const s = pickSpawn(G.player.pos, list);
-    const e = G.enemies.spawn('hound', s.pos.clone(), { state: 'alert', target: G.player.pos });
+    const own = G.level && G.level.botSpawn && G.level.botSpawn(G.player.pos); // hifi map: arena-aware spawn (campus/hifi/arena.js)
+    if ((!own && !list.length) || !G.enemies.spawn) return;
+    const pos = own || pickSpawn(G.player.pos, list).pos.clone();
+    const e = G.enemies.spawn('hound', pos, { state: 'alert', target: G.player.pos });
     if (!e) { b.respawnAt = m.t + 1.5; return; }
     e.bot = b; b.enemy = e; b.respawnAt = Infinity;
   }
@@ -104,6 +105,8 @@ export function createModes(G) {
   function respawnPlayer() {
     const p = m.player, sp = (G.level.spawns || []).filter((s) => s.team === p.team);
     const bots = m.ents.filter((e) => e.enemy && e.enemy.alive).map((e) => e.enemy.pos);
+    const own = G.level.playerRespawn && G.level.playerRespawn(p.team, bots); // hifi map: near the current arena
+    if (own) { G.player.reset(own); if (G.weapon && G.weapon.reset) G.weapon.reset(); G.player.invulnerable = true; p.protectUntil = m.t + PROTECT; p.respawnAt = Infinity; return; }
     let best = null, bs = -1;
     for (const s of sp.length ? sp : G.level.spawns || []) {
       const d = bots.reduce((a, q) => Math.min(a, Math.hypot(q.x - s.x, q.z - s.z)), 1e9);
@@ -146,6 +149,11 @@ export function createModes(G) {
     for (const b of m.ents) {
       if (b.isPlayer || !b.physical) continue;
       if (b.enemy && (b.enemy.bot !== b || !b.enemy.active)) { b.enemy = null; b.respawnAt = m.t + 1; }
+      const leash = G.level && G.level.botLeash; // hifi map: bots left far behind (fast travel, arena change) are retired and respawn nearby
+      if (b.enemy && leash < Infinity && Math.hypot(b.enemy.pos.x - G.player.pos.x, b.enemy.pos.z - G.player.pos.z) > leash) {
+        try { G.enemies.debug.ctx.retire(b.enemy); } catch { /* no retire hook */ }
+        b.enemy = null; b.respawnAt = m.t + 1;
+      }
       if (!b.enemy && b.respawnAt <= m.t && G.player.alive) spawnBot(b);
     }
     // keep the machines converging on the player (the Mall is big)

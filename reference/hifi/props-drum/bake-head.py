@@ -92,6 +92,37 @@ for c, col in ((1, GOLD), (2, BLK)):
     a = ndimage.gaussian_filter((fix == c).astype(np.float32), 1.6)[..., None]
     shade = col + (noise[..., None] * (0.5 if c == 1 else 0.15))
     img = img * (1 - a) + shade * a
+# ---- current repaint (tour photo, 2020s): the "P" bowl becomes a full spade (gold band, thick black outline, white inside,
+# a gold P stroke inside), drawn as a vector over the erased 2017 bowl; "urdue" is re-laid on top of the spade's right lobe ----
+K = N / 800.0  # design coords below are on an 800 px head
+letters = img.copy()
+base_w = np.ones((N, N, 3), np.float32) * WHITE + noise[..., None] * 0.35
+bowl = ((xs < 345 * K) & (ys < 405 * K) & (ys > 100 * K)) | ((xs < 165 * K) & (ys < 475 * K) & (ys > 100 * K))  # 2017 bowl + its left crossbar serif
+img[bowl] = base_w[bowl]
+SC, SX, SY, ROT = 10.2 * K, 222 * K, 300 * K, math.radians(-12)
+def spade(f):
+    pts = []
+    for i in range(240):
+        t = i / 240 * 2 * math.pi
+        hx = 16 * math.sin(t) ** 3; hy = 13 * math.cos(t) - 5 * math.cos(2 * t) - 2 * math.cos(3 * t) - math.cos(4 * t)
+        x, y = hx * f * 1.12, (hy + 2.5) * f  # point up (image y = +hy), centred on the lobe/point midline
+        pts.append((SX + (x * math.cos(ROT) - y * math.sin(ROT)) * SC, SY + (x * math.sin(ROT) + y * math.cos(ROT)) * SC))
+    return pts
+BLKt, GOLDt, WHt = tuple(int(c) for c in BLK), tuple(int(c) for c in GOLD), tuple(int(c) for c in WHITE)
+sp = Image.fromarray(np.clip(img, 0, 255).astype(np.uint8)); dsp = ImageDraw.Draw(sp)
+dsp.polygon(spade(1.0), fill=BLKt)
+dsp.polygon(spade(0.86), fill=GOLDt)
+dsp.polygon(spade(0.58), fill=BLKt)
+dsp.polygon(spade(0.5), fill=WHt)
+# P stroke inside the spade: from under the inner point down to the notch, joining the kept 2017 stem below
+def rot(x, y): x -= SX; y -= SY; return (SX + x * math.cos(ROT) - y * math.sin(ROT), SY + x * math.sin(ROT) + y * math.cos(ROT))
+dsp.line([rot(268 * K, 212 * K), rot(196 * K, 425 * K)], fill=BLKt, width=int(62 * K))
+dsp.ellipse([rot(268 * K, 212 * K)[0] - 31 * K, rot(268 * K, 212 * K)[1] - 31 * K, rot(268 * K, 212 * K)[0] + 31 * K, rot(268 * K, 212 * K)[1] + 31 * K], fill=BLKt)
+dsp.line([rot(266 * K, 222 * K), rot(196 * K, 425 * K)], fill=GOLDt, width=int(36 * K))
+dsp.ellipse([rot(266 * K, 222 * K)[0] - 18 * K, rot(266 * K, 222 * K)[1] - 18 * K, rot(266 * K, 222 * K)[0] + 18 * K, rot(266 * K, 222 * K)[1] + 18 * K], fill=GOLDt)
+img = np.asarray(sp.filter(ImageFilter.GaussianBlur(1.1))).astype(np.float32) + noise[..., None] * 0.25
+over = ndimage.gaussian_filter(((fix > 0) & (xs > 335 * K) & (ys > 300 * K)).astype(np.float32), 1.6)[..., None]
+img = img * (1 - over) + letters * over
 im_o = Image.fromarray(np.clip(img, 0, 255).astype(np.uint8))
 d = ImageDraw.Draw(im_o)
 # arched "WORLD'S LARGEST DRUM": letters stand on an arc (baseline r = 0.82), centred on the top, ~112 deg span

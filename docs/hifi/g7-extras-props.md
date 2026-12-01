@@ -14,7 +14,7 @@ Two `hotspots` modules, made by the small-props helper of g7-extras. Both follow
   - **Wheels:** Ø 0.94 m, ~40% of the head, as in the tour photo. A stock Model-A 19" wire wheel is ~0.73 m, so these may run oversized tyres.
 - **Built:**
   - **Gold shell:** 16 panels with the white and black diamond pattern (3 diamonds per panel, alternating white and black panels as in the photos).
-  - **Head art:** keyed from a CC-BY Flickr close-up. Includes the gold "Purdue" script with black drop shadow, the Optima-set arched "WORLD'S LARGEST DRUM", and the REMO label.
+  - **Head art:** keyed from a CC-BY Flickr close-up, with the current repaint's big spade-P drawn as a vector. Includes the gold "Purdue" script with black drop shadow, the Optima-set arched "WORLD'S LARGEST DRUM", and the REMO label.
   - **Hardware:** black counter-hoops, chrome flesh hoops, 16 chrome tension rods with lugs.
   - **Carriage:** black tubular frame with a Model-A axle under the drum, **2 wire-spoke wheels** (Ø 0.94 m) with gold rims and spokes, black tyres and gold hubs.
   - **Bars and legs:** push bars at both ends with chrome grips, and parking legs.
@@ -39,7 +39,7 @@ Total group assets: **0.37 MB**.
 - The head is lit by an emissive lift (map × 0.69), because the Mylar reads bright in photos even when shaded.
 - The parking legs and the exact frame tube layout are approximations from the parade photos.
 - There is no drum mallet, crew or bass-drum cover.
-- **Spade-P:** the head art is keyed from the 2017 head (pab49), whose "P" bowl is a pointed, spade-like loop. The newer head in the tour photo has a bolder, full spade (two lower lobes, thick black outline, white inside) behind the script. That repaint is **not** reproduced yet; it needs a hand-drawn vector spade in `bake-head.py` (~30 min).
+- **Spade-P:** the head follows the current repaint seen in the tour photo: a full spade (two lower lobes, thick black outline, gold band, white inside, gold P stroke) drawn as a vector in `bake-head.py` over the erased 2017 bowl. "urdue" and the P stem are still keyed from the 2017 photo, so letter shapes differ slightly from the repaint, and the spade is a parametric heart curve rather than a traced outline.
 
 ## 2. `props-diversity-tree`: the Diversity Tree (painted sycamore by CL50)
 

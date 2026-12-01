@@ -8,8 +8,8 @@ Branch `hifi/g2-southeast`. One team lead plus one subagent, who built Stewart a
 |---|---|---|---|---|---|---|---|
 | `loeb-fountain` | `campus/hotspots/loeb-fountain.js` | (-150.3, 252.7) | 24.7k + 6.0k instanced spray particles | 2.4k tris | 0.64 MB (4 baked granite / brick JPGs) | 4 | (-150.3, 1.7, 266) → (-150.3, 2, 252.7) |
 | `union` | `campus/hotspots/union.js` | PMU (248, 250); Union Club (285, 210) | ~55.8k / ~27 | 5.5k tris (roof, tower and porte-cochère masses + one photo quad per wall) beyond 140 m | 0.35 MB of JPGs + canvas textures | 5 (hero) | south lawn (250.9, 1.7, 330) → (250.9, 10, 300); Union Club at (322, 1.7, 257.5) → (304, 4, 257.5) |
-| `stewart` | `campus/hotspots/stewart.js` | (117, 245) | 13.7k / 22 | 0.98k / 11 at 250 m | 0.97 MB | 3 | (36, 1.7, 262) → (55, 6, 252) |
-| `hicks` | `campus/hotspots/hicks.js` | (119, 312) | 3.3k / 18 | 0.38k / 10 at 250 m | 1.08 MB (CC0) | 3 | (119, 1.7, 322) → (119, 2.5, 306) |
+| `stewart` | `campus/hotspots/stewart.js` | (117, 245) | 14.3k / 27 | 0.98k / 12 at 250 m | 0.97 MB | 3 | (36, 1.7, 262) → (55, 6, 252) |
+| `hicks` | `campus/hotspots/hicks.js` | (119, 312) | 3.3k / 21 | 0.38k / 10 at 250 m | 1.08 MB (CC0) | 3 | (119, 1.7, 322) → (119, 2.5, 306) |
 
 Every module returns `{ id, group, solids, update?, stats }` in world coordinates. `union` keeps the walk-mode shape `{ id:'union', group, solids, update, setRoofAlbedo }`. The shot tool showed no console errors on any module.
 

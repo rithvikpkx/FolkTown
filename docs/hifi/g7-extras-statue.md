@@ -1,69 +1,80 @@
 # G7 extras: "The Boilermaker" statue (`props-statue`)
 
-## Status (paused)
+**Module:** `packages/saltline/src/campus/hotspots/props-statue.js`. The statue is "The Boilermaker" by Jon Hair, dedicated 4 November 2005: an 18 ft, 5,400 lb bronze of a blacksmith in a hard hat hammering a plate on an anvil. It stands on John R. Wooden Dr, between Ross-Ade Stadium and Mollenkopf / the Football Performance Complex.
 
-Paused 2026-12-01 ~00:13 by the owner. No Blender, Vite or Chrome processes are running. `/tmp/g7-shot.lock` was never acquired.
+## What was built
+- **Site.** The pedestal centre is at **(−256.8, −818)** in campus.json coordinates (x east, z south). This comes from the Esri z20 aerial plus Mapillary; the campus frame ≈ raw lat/lon-local + (0.2, −4.3). The figure faces **ESE** (world direction (0.914, 0, 0.406), bearing ≈114°), toward the lower plaza. His right leg trails back toward the road, and the hammer arm is on the SSW side. The site is flat at y = 0, as the contract requires.
+- **Figure.** A posed human mesh about 5.45 m tall (hammer included):
+  - Built from the MakeHuman CC0 base mesh with the young muscular male targets, its default skeleton and weights, the CC0 casual suit 03 (shirt with sleeves cut short, plus jeans) and boots 03.
+  - Posed headless in Blender by `tools/g7-statue-build.py`, using FK for the spine, neck and head and two-bone IK for the legs and arms. Pose overrides are in `tools/g7-statue-pose.json`.
+  - Added in code in the same script: a full-brim hard hat, a short-handled hammer in the raised right fist, a London-pattern anvil with horn on a tapered block, a curved plate under the left hand, and a pry bar leaning on the block.
+  - Exported as near and far GLBs (the far one is decimated to 2,600 tris), then packed with `tools/g7-statue-pack.mjs` (gltf-transform: dedup, flatten, join, weld, quantize, meshopt).
+  - In the module the figure uses one shared bronze `MeshStandardMaterial` (dark brown, metalness 0.66, roughness 0.42).
+- **Pedestal and site, built in code:**
+  - Black polished granite pedestal: a low chamfered plinth, a flared truncated-pyramid body, a vertical band and an overhanging polished cap slab, 2.0 m tall with a 4.7 × 3.9 m plinth footprint.
+  - A bronze plaque on the front face.
+  - A round gravel pad (r ≈ 5 m) and a crescent mulch band running N → E → S, lined with rows of round clipped shrubs on both edges (taken from the aerial).
+  - Concrete sidewalks: the east sidewalk of John R. Wooden Dr (OSM 1073224742), the footway east to the plaza stairs (945019084) and the curved path (945019085).
+  - Black railings where the footway meets the plaza stairs.
+  - A twin-shoebox street light (8.6 m) WSW of the pedestal at the sidewalk edge.
+- **LOD.** A camera pump swaps near and far at 200 m, with 10 m hysteresis; `?far=1` forces the far LOD. The far LOD is the 2.6k-tri GLB plus a one-loft pedestal and the pole. Ground planes (pad, bed, walks) stay visible at all ranges.
+- **Robustness.** The GLB load (GLTFLoader + MeshoptDecoder, dynamic import) is wrapped in try/catch. On failure the module logs one `console.warn` and builds a procedural bronze stand-in figure, so `build` never throws.
+- **Solids.** The pedestal plinth octagon and a 0.36 m square for the light pole.
 
-### Done (research only)
-- **Exact site.** From an Esri z20 aerial plus Mapillary photos, the pedestal centre is at raw lat/lon-local ≈ (−257.0, −813.7). In the **campus.json frame that is ≈ (−256.8, −818)**. The campus.json frame ≈ raw + (+0.2, −4.3); for example, the Brees NW corner is raw (−245.3, −784.9) and campus (−245.0, −789.3). Wikipedia's coordinates (≈ (−243, −791)) are only accurate to about ±15 m.
-- **What surrounds it:**
-  - About 2.5 m east of the east sidewalk of John R. Wooden Drive (campus footway (−255,−783) → (−260,−804) → (−271,−851)).
-  - North of the footway that branches east at raw z ≈ −800 (OSM way 945019084). Stairs with black railings go down east from there.
-  - South of the Mollenkopf / Football Performance Complex (way 128488700; south face at raw z ≈ −821..−823).
-  - Ross-Ade Stadium is to the west, across the road.
-- **Facing.** The figure faces ≈ **ESE (bearing 110–120°)**, i.e. world direction ≈ (+0.9, 0, +0.4), toward the lower plaza. The right leg trails back toward the road. The raised right arm with the hammer is on the road/SW side. Evidence:
-  - Mapillary face blur is on the east side of the head.
-  - In tour-Greek-1, the photographer stands SE looking NW, with Ross-Ade on the left and the white Mollenkopf on the right.
-- **Pedestal.** Black polished granite: a tapered truncated pyramid with chamfered vertical corners, a thin overhanging cap slab and a low plinth/ledge. About 1.8–2.2 m tall, and in plan about 3.6–4.0 m (along the facing direction) × 2.8–3.2 m.
-- **Grounds.** A light-grey gravel/stone pad, then a crescent-shaped bed of tan mulch edged by round shrubs curving around the east and south (≈ 8–10 m across). A tall twin-shoebox street light (~8–9 m) stands WSW of the pedestal. OSM trees are at raw (−237.7, −802.9) and (−233.4, −802.6).
-- **Figure and props.** Brimmed hard hat, short-sleeved shirt, belted trousers, boots. The right arm swings a sledge hammer overhead. He bends over an anvil on a ~1 m block; the anvil top is at about crotch height. The left hand holds a curved plate, and a pry bar leans against the block. The figure is ≈ 2.5× human size; the bronze is ≈ 5.5 m tall above the pedestal top.
-- **Candidate mesh.** `readyplayer.me.glb` from the three.js examples: a realistic man with Mixamo-style bones, ~15.9k tris. The plan is to drop Outfit_Top (frock coat), Headwear (fedora), Eyes and Teeth. Still unchecked: whether Wolf3D_Body covers the torso under the coat. Soldier.glb and Xbot.glb were rejected.
+## Numbers
+Measured in-engine (`window.__stats`), with no console errors:
 
-### Half-done, file by file
-- No repo files exist yet except this doc. No module, GLB, reference copies or shots.
-- Research material is only in `/tmp/g7s/` (it can be lost and can be re-fetched):
-  - `mly/*.jpg`, `mly.json` (Mapillary)
-  - `aerial-z20.jpg`, `aerial-crop.png`
-  - `overpass.json`
-  - `Soldier.glb`, `Xbot.glb`, `readyplayer.me.glb`
-- Scratch scripts are in `~/.gemini/antigravity/brain/3a8af4a2-f9ac-4dae-8232-1e87d6c757b1/scratch/`:
-  - `mly.py`: Mapillary query; reads the token from `.env.local` and never prints it.
-  - `tiles.mjs`: Esri tile mosaic, `node tiles.mjs 20 [ax,az,bx,bz]`.
-  - `overpass.py`
-  - `inspect2.py`: Blender render.
+| | tris | draw calls | files |
+|---|---|---|---|
+| near (≤200 m) | 68,654 (figure 63,540 + pedestal, shrubs, light, railings, ground) | 11 | `statue.glb` 408 KB |
+| far (>200 m) | 2,782 (figure 2,600 + pedestal loft + pole + ground) | 6 | `statue-far.glb` 25 KB |
 
-### Exact next steps
-1. Copy working references (~1000 px JPGs, using sharp from `tools/`) and a `sources.md` into `reference/hifi/props-statue/`: the tour-Greek crop, Mapillary 320337316269232 / 2812524272357093 / 472489897173342, and the aerial crop.
-2. Write `tools/g7-statue-build.py` (Blender headless):
-   - Import RPM, remove the coat and hat, and check the torso.
-   - Pose: right arm overhead holding the hammer, torso bent forward, left arm forward/down onto the plate, wide stance with the left foot forward.
-   - Apply the armature and join the meshes.
-   - Add the hard hat, hammer, anvil, block, plate and pry bar.
-   - Scale to 5.5 m, face +X, origin at the feet.
-   - Export the near GLB, plus a far GLB under 3k tris.
-3. Compress with gltf-transform (weld → simplify for the far LOD → meshopt). Output `packages/saltline/public/campus/hifi/props-statue/statue.glb` and `statue-far.glb`, ≤ 4 MB in total.
-4. Write `packages/saltline/src/campus/hotspots/props-statue.js`:
-   - Centre at (−256.8, −818), facing ESE.
-   - Procedural pedestal, pad, mulch bed, shrubs, sidewalk and footway with stairs and railings, street light and plaque.
-   - Load with GLTFLoader + MeshoptDecoder (`three/examples/jsm/libs/meshopt_decoder.module.js`) and apply the bronze material (#4a3424, metalness 0.8, roughness 0.45).
-   - Wrap the load in try/catch that logs once.
-   - Swap near/far with a pump mesh at 200 m.
-   - `solids` = pedestal footprint; check it against the building outers.
-5. Take screenshots in at least 3 rounds while holding the G7 lock: the reference angle (low, SE), the Mapillary road view (from campus ≈ (−263, −797.7) looking N), an aerial and a far view.
-6. Write JPGs to `docs/hifi/shots/g7-extras/statue-*`, finish this doc, and report the poses to the lead.
+**Rebuilding the GLBs.** The Blender script reads the MakeHuman files from `/tmp/g7s/mh/`, which is not in the repo. Re-download them first (URLs in the ledger), then run:
 
-### References
-- Reference photo: `reference/desktop-campus-map/Research/exterior-references/tour-Greek-1.jpg`
-- Wikipedia: https://en.wikipedia.org/wiki/The_Boilermaker
-- Purdue news, 2005 dedication: https://www.purdue.edu/uns/html3month/2005/051103.Burke.statded.html
-- Commons photo (not yet fetched; the API returned 429): https://commons.wikimedia.org/wiki/File:Purdue_University,_West_Lafayette,_Indiana,_Estados_Unidos,_2012-10-15,_DD_08.jpg (Diego Delso, CC BY-SA)
-- Mapillary (2021-03-03), https://www.mapillary.com/app/?pKey= followed by one of these IDs: 320337316269232, 2812524272357093, 472489897173342, 316244899888842, 811622133073450, 3592596417512394, 3022681094674540
-- Esri World Imagery z20 tiles: https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/20/{y}/{x} (origin tile 271122, 395310); used for reference only
-- OSM / Overpass ways 945019084, 128488700, 128488702, 5330616, 1073224742
+```sh
+blender -b --factory-startup -P tools/g7-statue-build.py -- --render --export
+node tools/g7-statue-pack.mjs
+```
 
-### Asset ledger (planned)
+Total assets: **0.43 MB**, in `packages/saltline/public/campus/hifi/props-statue/`. All textures are 256² canvas textures (gravel, mulch, concrete speckle).
+
+## Shots (`docs/hifi/shots/g7-extras/`)
+Poses are in `tools/hifi-poses/g7-extras-statue.json`.
+- `statue-vs-ref.jpg`: tour-Greek-1 and Mapillary 320337316269232 beside the same views in-engine.
+- `statue-ref.jpg`: front 3/4 view from the ESE, low.
+- `statue-road.jpg`: from John R. Wooden Dr, looking N.
+- `statue-side.jpg`: from the SSW.
+- `statue-air.jpg`: aerial view.
+- `statue-far.jpg`: forced far LOD.
+
+Two render-vs-photo rounds were done in-engine (the owner cut the requirement to 2 for props), after two Blender pose rounds (IK fixes, lean, hammer length).
+
+**Fast-travel viewpoint:** eye (−250.0, 1.7, −804.5), on the footway SE of the statue; look at (−256.8, 4.0, −818).
+
+## References
+- **Reference photo:** `reference/desktop-campus-map/Research/exterior-references/tour-Greek-1.jpg`.
+- **Working references:** `reference/hifi/props-statue/` (see its `sources.md`). They are Mapillary 320337316269232 (side view, the main reference for the pose), 2812524272357093 and 472489897173342, plus the Esri aerial crop.
+- **Facts:**
+  - https://www.purdue.edu/uns/html3month/2005/051103.Burke.statded.html
+  - https://en.wikipedia.org/wiki/The_Boilermaker
+- **Commons photo, not used** (the API returned 429): https://commons.wikimedia.org/wiki/File:Purdue_University,_West_Lafayette,_Indiana,_Estados_Unidos,_2012-10-15,_DD_08.jpg (Diego Delso, CC BY-SA).
+- **OSM ways:** 945019084, 945019085, 1073224742, 5330616, 128488700, 128488702.
+
+## Asset ledger
 | asset | path | source URL | author | licence |
 |---|---|---|---|---|
-| Base human mesh (readyplayer.me.glb) | packages/saltline/public/campus/hifi/props-statue/ (planned, posed/derived) | https://raw.githubusercontent.com/mrdoob/three.js/dev/examples/models/gltf/readyplayer.me.glb | Ready Player Me / three.js examples | needs-clearance |
-| Mapillary street photos (reference) | reference/hifi/props-statue/ (planned) | https://www.mapillary.com/app/?pKey=320337316269232 (+ IDs above) | Mapillary contributors | CC BY-SA 4.0 |
-| Esri World Imagery aerial crop (reference) | reference/hifi/props-statue/ (planned) | see tile URL above | Esri, Maxar et al. | needs-clearance (reference only) |
+| MakeHuman base mesh, default skeleton and weights, targets (caucasian-male-young, universal-male-young-maxmuscle/averagemuscle-averageweight); posed and baked into the statue GLBs | packages/saltline/public/campus/hifi/props-statue/statue.glb, statue-far.glb | https://github.com/makehumancommunity/makehuman (makehuman/data: 3dobjs/base.obj, rigs/default.mhskel, default_weights.mhw, targets/) | MakeHuman team (Data Collection AB, Joel Palmius, Jonas Hauquier et al.) | CC0 |
+| MakeHuman system assets: male_casualsuit03 (shirt and jeans), shoes03 (boots); fitted and baked into the GLBs | same GLBs | https://files.makehumancommunity.org/asset_packs/makehuman_system_assets/makehuman_system_assets_cc0.zip | MakeHuman community | CC0 |
+| Hard hat, hammer, anvil, block, plate, pry bar (modelled in Blender) | same GLBs | tools/g7-statue-build.py | FolkTown (generated) | project |
+| Pedestal, ground, shrubs, railings, light, plaque, canvas textures | props-statue.js | (generated in code) | FolkTown | project |
+| Mapillary street photos (reference only) | reference/hifi/props-statue/mapillary-*.jpg | https://www.mapillary.com/app/?pKey=320337316269232 (+2812524272357093, 472489897173342) | Mapillary contributors | CC BY-SA 4.0 |
+| Esri World Imagery aerial crop (reference only) | reference/hifi/props-statue/esri-aerial-crop.jpg | https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/20/{y}/{x} | Esri, Maxar et al. | needs-clearance |
+| tour-Greek-1 group photo (reference only, already in repo) | reference/desktop-campus-map/Research/exterior-references/tour-Greek-1.jpg | Purdue tour material | Purdue | needs-clearance |
+
+## Gaps (honest)
+- **Generic sculpt.** The face, hands and clothing folds are generic MakeHuman, not Jon Hair's sculpt. The shirt is a fitted casual-suit shirt with no rolled sleeves or work-shirt pockets. The anatomy is less heroic than the bronze, which is broader, with bigger forearms and hands.
+- **Pose and props are approximate.** The pose is fitted by eye to two photos: the torso lean and the hammer angle are within roughly ±10°, and the stride and anvil height match the Mapillary side view. The anvil, plate and pry bar are simple shapes.
+- **Flat site.** The real site slopes: the road climbs to the south and the plaza east of it is lower, with stairs. The module keeps everything flat at y = 0, so the stairs are only suggested by the railings, and the plinth is not stepped into the slope.
+- **Missing surroundings.** No road, curb or trees are drawn; the base map and the tree layer are left to supply them. The Football Performance Complex north of the statue and Ross-Ade across the road are not part of this module.
+- **No real plaque inscription.** The plaque is a blank bronze plate.
+- **Far-shot framing.** The far shot uses the `?far=1` flag at the reference viewpoint; the distance swap works the same way (camera pump, 200 m).

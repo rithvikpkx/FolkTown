@@ -271,7 +271,7 @@ Removed from the bundle: the v4 Street View tiles public/campus/walk/walc/{west-
 
 This section gathers the asset ledgers from every hifi team doc into one place: `docs/hifi/g1-core*.md`, `g2-southeast*.md`, `g3-southwest.md`, `g4-west.md`, `g5-farwest.md`, `g6-north.md`, `g7-extras*.md` and `integrator.md`. The team docs keep their ledgers, but this table is the one the owner clears from. The textures and models that ship are under `packages/saltline/public/campus/hifi/<id>/` and `packages/saltline/public/campus/hotspots/union/`. The modules are in `packages/saltline/src/campus/hotspots/*.js`. Reference photos live under `reference/` and are **not shipped in the game**. The ambientCG and Poly Haven textures were downloaded as 1K JPG (ambientCG `https://ambientcg.com/get?file=<id>_1K-JPG.zip`, Poly Haven `https://dl.polyhaven.org/file/ph-assets/Textures/jpg/1k/<id>/<id>_diff_1k.jpg`). They were resized or tinted with PIL to 1024 px or less.
 
-> TODO (integrator, to fold in later): the G6 north final report has not landed yet. Its doc still says "Status (paused)", but its modules (cary-quad, mackey, stadium-mall, slayter) and texture kit are already on `high-fidelity-maps`. The G6 rows below come from its interim ledger. When the final merges, re-read `docs/hifi/g6-north.md` § Asset ledger and § References, plus `reference/hifi/{cary-quad,mackey,slayter,stadium-mall}/sources.json`, and fold in any new rows. The G3 (cf99eb7) and G5 (034fb79) finals are folded in.
+> All eight hifi team ledgers are folded in, including the G1–G7 finals (G6 north final d7b81e7, 1 Dec). The team docs keep their own copies.
 
 ### Shipped textures and models
 
@@ -362,7 +362,19 @@ These were used only for measuring, colour-matching and checking. None of them i
 | G5 tour photos | reference/purdue-photos/tour-*.jpg | owner folder | Purdue University | **needs-clearance** |
 | Esri World Imagery aerial crops / orthos (G5 far west, G6 north, statue) | reference/hifi/props-statue/esri-aerial-crop.jpg; G5/G6 scratch (not committed); reference/hifi/{windsor,cordova}/aerial-*-overlay.jpg | https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer | Esri, Maxar et al. | **needs-clearance** |
 | Purdue ArcGIS historic-building footprints | data/raw/purdue-historic-buildings.geojson; hotspots/data/*.json (G5 rings) | Purdue ArcGIS | Purdue University | **needs-clearance** |
-| G6 photos (cary-quad, mackey, slayter, stadium-mall) | reference/hifi/{cary-quad,mackey,slayter,stadium-mall}/ | per file in each `sources.json` | various | per file (TODO: confirm with the G6 final) |
+| G6 Cary Quad photos (3) | reference/hifi/cary-quad/Cary_Quad_Purdue_University_2016_01/02/03.jpg | https://commons.wikimedia.org/wiki/File:Cary_Quad_Purdue_University_2016_01.jpg (and _02, _03) | Julian Herzog | CC BY 4.0 |
+| G6 Cary Quad and Spitzer Court | reference/hifi/cary-quad/Cary_Quad_and_Spitzer_Court_Purdue_University.jpg | https://commons.wikimedia.org/wiki/File:Cary_Quad_and_Spitzer_Court,_Purdue_University.png | Huw Williams (Huwmanbeing) | Public domain |
+| G6 Cary Quadrangle (old) | reference/hifi/cary-quad/Purdue_CaryQuadrangle.jpg | https://commons.wikimedia.org/wiki/File:Purdue_CaryQuadrangle.jpg | unknown | Public domain (author unknown: **needs-clearance** to confirm) |
+| G6 Mackey Arena photos (2) | reference/hifi/mackey/Mackey_Arena_Purdue_University_2016_01/02.jpg | https://commons.wikimedia.org/wiki/File:Mackey_Arena_Purdue_University_2016_01.jpg (and _02) | Julian Herzog | CC BY 4.0 |
+| G6 Mackey Arena | reference/hifi/mackey/Mackey_Arena.jpg | https://commons.wikimedia.org/wiki/File:Mackey_Arena.JPG | Netbymatt (en.wikipedia) | CC BY-SA 3.0 |
+| G6 Mackey Arena (MackeyA) | reference/hifi/mackey/MackeyA.jpg | https://commons.wikimedia.org/wiki/File:MackeyA.jpg | Family guy85 (en.wikipedia) | Public domain |
+| G6 Mackey Arena (old) | reference/hifi/mackey/Purdue_MackeyArena.jpg | https://commons.wikimedia.org/wiki/File:Purdue_MackeyArena.jpg | unknown | CC BY-SA 3.0 (author unknown: **needs-clearance** to confirm) |
+| G6 Slayter Center | reference/hifi/slayter/Slayter_center.jpg | https://commons.wikimedia.org/wiki/File:Slayter_center.jpg | unknown | CC BY-SA 3.0 (author unknown: **needs-clearance** to confirm) |
+| G6 Slayter Center 2016 | reference/hifi/slayter/Slayter_Center_for_the_Performing_Arts_Purdue_University_2016_01.jpg | https://commons.wikimedia.org/wiki/File:Slayter_Center_for_the_Performing_Arts_Purdue_University_2016_01.jpg | Julian Herzog | CC BY 4.0 |
+| G6 Gateway to the Future arch (4) | reference/hifi/stadium-mall/Gateway_to_the_Future_Arch_Purdue_University_2016_01..04.jpg | https://commons.wikimedia.org/wiki/File:Gateway_to_the_Future_Arch_Purdue_University_2016_01.jpg (and _02.._04) | Julian Herzog | CC BY 4.0 |
+| G6 Purdue arch in winter; Armstrong Hall through the arch | reference/hifi/stadium-mall/Purdue_University_Arch_in_Winter.jpg, Neil_Armstrong_Hall_Between_the_Purdue_Arch.jpg | https://commons.wikimedia.org/wiki/File:Purdue_University_Arch_in_Winter.jpg, https://commons.wikimedia.org/wiki/File:Neil_Armstrong_Hall_Between_the_Purdue_Arch.jpg | JMoga11 | CC BY-SA 4.0 |
+| G6 Purdue fieldhouse postcard (77515) | reference/hifi/stadium-mall/Purdue_fieldhouse_and_gymnasium_Purdue_University_West_Lafayette_Indiana_77515_.jpg | https://commons.wikimedia.org/wiki/File:Purdue_fieldhouse_and_gymnasium,_Purdue_University,_West_Lafayette,_Indiana_(77515).jpg | Tichnor Brothers, Publisher | Public domain |
+| G6 generated in code (no file) | hotspots/cary-quad.js, mackey.js, slayter.js, stadium-mall.js, lib/g6-north-kit.js | — | FolkTown | own work. Window glass, curtain wall, far-wall grid, standing seam, arch letters, plaques, the Mackey sign and pylon, and the "Spitzer Court" plaque. The Mackey sign and arch lettering reproduce Purdue names: **needs-clearance** (trademark) |
 | Boilermaker statue Mapillary photos | reference/hifi/props-statue/mapillary-*.jpg | https://www.mapillary.com/app/?pKey=320337316269232 (+2812524272357093, 472489897173342) | Mapillary contributors | CC BY-SA 4.0 |
 | CityBus photos (4) | reference/hifi/props-citybus/commons-*.jpg | https://commons.wikimedia.org/wiki/File:6002_-_Happy_Hollow_-_10-18-18_-1.jpg, File:CityBus-5009.jpg, File:CityBus_-5009.jpg, File:Lafayette_City_Bus.jpg | Balong48 (3); John Schanlaub | CC BY-SA 4.0 |
 | Lafayette CityBus 2006 | reference/hifi/props-citybus/commons-lafayette-citybus-2006.jpg | https://commons.wikimedia.org/wiki/File:Lafayette_CityBus.jpg | Marduk | Public domain |
@@ -378,5 +390,6 @@ Shipped in the game:
 - Memorial Mall plaques: system-font raster, plus inscription text from NC-ND photos.
 - PUPD and CityBus marks drawn in code.
 - Diversity-tree lettering copied from a Purdue tour photo.
+- Purdue names drawn in code on G6 models: the Mackey Arena sign and the Gateway arch lettering (trademark).
 
 Reference only (not in the game bundle): Google Street View and Map Tiles, including the G5 `*-vs-sv.jpg` comparison shots in docs/hifi/shots/g5-farwest/; Apple Maps, Esri aerials, Purdue tour photos, architects' photos (Browning Day, SCB, Gibraltar), all-rights-reserved Flickr photos, Purdue ArcGIS footprints, the IndianaMap ortho (until verified) and the PUPD site image.

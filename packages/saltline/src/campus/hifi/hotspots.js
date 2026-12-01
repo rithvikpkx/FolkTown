@@ -57,6 +57,20 @@ function heightField(group) {
   return H;
 }
 const m4 = new Matrix4();
+// group bounds for culling / viewpoints: like Box3.setFromObject, but skips degenerate helper meshes (the kits' 1 cm
+// 'lod-pump' boxes and empty LOD placeholders sit at the world origin and would stretch the box to (0,0))
+function groupBox(group) {
+  const box = new Box3(), b = new Box3(), s = new Vector3();
+  group.updateMatrixWorld(true);
+  group.traverse((o) => {
+    if (!o.geometry?.attributes?.position) return;
+    if (o.isInstancedMesh) { if (!o.count) return; b.makeEmpty().expandByObject(o); }
+    else { if (!o.geometry.boundingBox) o.geometry.computeBoundingBox(); b.copy(o.geometry.boundingBox).applyMatrix4(o.matrixWorld); }
+    if (b.isEmpty() || b.getSize(s).length() < 0.05) return;
+    box.union(b);
+  });
+  return box.isEmpty() ? new Box3().setFromObject(group) : box;
+}
 
 function solidTop(H, poly, fallback) {
   const [x0, z0, x1, z1] = bbox2(poly);
@@ -104,7 +118,7 @@ export async function loadAllHotspots(G, zone, { protect = [], filter = param('h
     if (!r) continue;
     const { name, h } = r;
     try {
-      const H = heightField(h.group), box = new Box3().setFromObject(h.group);
+      const H = heightField(h.group), box = groupBox(h.group);
       const gTop = isFinite(box.max.y) ? box.max.y : 10;
       const solids = (h.solids || []).filter((p) => Array.isArray(p) && p.length > 2).map((p) => {
         const poly = p.map((q) => [+q[0], +q[1]]);

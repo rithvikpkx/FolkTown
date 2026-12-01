@@ -1,56 +1,60 @@
 # G1 core: Memorial Mall / Hello Walk (`memorial-mall`)
 
-## Status (paused)
+## Built (2026-12-01)
 
-Paused at 2026-12-01 05:14Z, about 15 minutes in. Research and measurement are done. **No code changes yet**: `memorial-mall.js` is untouched. No textures downloaded, no screenshots taken. No Vite/Chrome running, shot lock not held.
+`packages/saltline/src/campus/hotspots/memorial-mall.js` (id `memorial-mall`, BOX x -110..70, z 120..400) was rewritten; the API is unchanged: `build(G, zone) -> { id, group, solids, update, stats }`, the trees still go through `buildWalkTrees` with a camera pump. The geometry helpers are in `hotspots/lib/g1-core-mm-geo.js` (a per-material merge bin, mitred offset lines, arc bands, oriented boxes, instancing). Measurements are in `hotspots/data/memorial-mall-measure.json` and the OSM data in `data/mall.json` (unchanged).
 
-### Done
-- **References gathered** (saved as ≤900 px copies in `reference/hifi/memorial-mall/`, table below). Key findings:
-  - The **Hello Walk plaques** are bronze diamonds set in a concrete diamond frame, with saw-cuts running to the corners and cross-head screw bosses at the corners:
-    - (1) "Hello Walk / Smile And Say Hello To Everyone You Meet"
-    - (2) "Memorial Mall and Hello Walk Restoration / With Fond Memories / The Class of 1951 / On Their 50th Anniversary"
-  - The tour photo looks **east**: the building at the end is Stewart Center (G2), across Memorial Mall Drive.
-  - Near the east end are the **four limestone gateway pillars** (Commons, CC0, "once the gateway to Purdue"). Low limestone walls with iron fence run between them, with pink/red begonia beds and grey tumbled-paver plazas.
-  - Near University Hall are the **Class of 1894 fountain** (two-tier basin on a pedestal in a round pool), **John Purdue's grave** (iron railing) and a **flagpole** (US + Indiana flags).
-  - Lamps are black fluted post lamps with lantern heads. Benches are black metal. The drive has yellow-painted curbs, chain bollards, and medians planted with ornamental grass and juniper.
-- **Measured** from the Google top-down rasters (scripts in `reference/hifi/memorial-mall/tools/measure.py` and `rays.py`; output in `hotspots/data/memorial-mall-measure.json`):
-  - Hello Walk is **3.1 m wide**, centre line z ≈ 251.7.
-  - Slabs have a centre joint plus transverse joints about every 1.55 m (square slabs, from the photo).
-  - **West plaza** is a semicircle centred (-59.9, 251.7). Paved r ≈ 9.5 m: an inner tan paver disc r ≈ 7.9 plus a concrete ring. Red flower-bed crescents at r 9.5–11.25. Clipped hedge arcs flank the walk at about x -50.5..-46.6, z 243.3–250.3 and 252.9–257.7.
-  - **East circle** is centred (17.75, 251.3), paved r ≈ 10.5. Red crescents at r 10.5–13 in four quadrants. The bike path (asphalt, yellow centre line, x 19.5–22.6) crosses it. Memorial Mall Drive asphalt is at x 29–36.
-  - **Plaque positions:** the Restoration plaque is at (-48.6, 251.6), at the west plaza edge between the hedges. The Hello Walk plaque is at (-22.0, 251.6), inside a round widening of the walk (r ≈ 2.1 m).
-  - **Fountain** loop is centred (-53.5, 223.7) with r ≈ 4.7; pool r ≈ 2.5. The grave loop is centred (-42.4, 223.6) with r ≈ 3.7.
-  - **Walk widths** for 46 OSM ways are in the JSON. Examples: west edge walk 3.8 m, east edge walk 3.4 m, diagonals 2.1–3.0 m, south walk 6 m, bike path 3.0 m.
-  - **Trees:** 64 canopy peaks with height and radius. The pears beside Hello Walk match the OSM nodes:
-    - near pair (-43, 245.4) and (-41.8, 257.7): h 8–9 m, r 3 m
-    - far pair (0.6, 245.7) and (0.5, 257.9): h 12–13 m, r 7–8 m
+### What is modelled
+- **Walks:** concrete bands at the measured widths and offsets (46 OSM ways), UV-mapped so the saw-cut joints fall on 2 × 2 square slabs. Hello Walk is 3.1 m wide with 1.55 m slabs. Walks sit in four height tiers so crossings do not z-fight. The bike path is asphalt with a yellow dashed centre line.
+- **West plaza:** tan paver half-disc (r 7.9) with a concrete ring (to r 9.5). Flower crescents (r 9.5–11.25) are gapped automatically where walks cross. Two clipped hedge masses flank Hello Walk on mulch.
+- **East circle:** grey paver disc, concrete ring and concrete cross, with bike-path dashes across it. Begonia crescents with cannas. The OSM pedestrian ring way is replaced by the modelled ring.
+- **Gateway:** four limestone pillars on the circle's west arc. Each has a plinth, rough shaft, mouldings, cornice, a low hipped cap, a carved tablet and a small bronze plate. Between the pillars run concentric low limestone walls (0.85 m, with coping) and an iron picket fence with spear tips, 1.86 m tall.
+- **Plaques:** two bronze diamond plaques in darker concrete diamond frames, on the walk's centre joint: Restoration / Class of 1951 at x -48.6, and Hello Walk "Smile And Say Hello To Everyone You Meet" at x -22.0, inside the r 2.1 round widening. The text reads walking east.
+- **Furniture:** Purdue black post lanterns (50, instanced, warm emissive glass) every ~26 m along walks ≥ 3.3 m wide and around both plazas. Black metal slat benches (29, instanced) on the plaza crescents, the fountain loop and along the walks.
+- **Class of 1894 fountain:** round limestone pool with water, and a lathe-turned two-tier cast basin on a pedestal, on a paved loop.
+- **John Purdue's grave:** iron picket railing with gilt finials, headstone and ledger, on a paved loop.
+- **Flagpole:** 19.5 m, gilt ball, US and Indiana flags.
+- **Memorial Mall Drive:** yellow-painted curbs, chain bollards (3.2 m spacing, sagging chains), and a median with ornamental grass clumps and junipers.
+- **Lawn:** mown-tone patches.
+- **Trees:** 147. OSM tree nodes are merged with the 64 measured canopy peaks: species comes from height/radius (Callery pears beside the hedges), and scale = measured height / species height.
+- **Far LOD:** beyond 250 m from (-20, 258), with 15 m hysteresis, via an `onBeforeRender` pump; `?far=1` forces it. It draws lawn, walk/road ribbons, plazas and bed arcs in flat colours.
 
-### Half-done
-- Choosing textures. I had just fetched the ambientCG preview list (Concrete0xx, PavingStones0xx, Bark0xx, Ground037/054). Nothing is downloaded yet.
+### Numbers
+- **Triangles:** about 76k near (shared trees excluded; this includes about 1.45k instanced bedding plants), 679 far.
+- **Draw calls:** 30 near, 4 far (+ trees).
+- **Solids:** 255 (pillars, walls, hedges, fountain pool, grave railing, flagpole, lamps, benches, tree trunks).
+- **Assets:** 1.1 MB (10 JPGs, 512 px–1K).
+- **Page errors:** none.
 
-### Next steps (plan)
-1. Write `hotspots/data/memorial-mall-hifi.json`: OSM trees merged with canopy peaks (species pear, oak, maple or linden; scale from measured height), measured widths and offsets, plaza, pillar, plaque, fountain and grave geometry.
-2. Textures, each ≤1–2K JPG under `public/campus/hifi/memorial-mall/`:
-   - concrete slab tile with saw-cut joints (from ambientCG concrete)
-   - grey tumbled pavers
-   - mulch
-   - bronze plaque atlas generated with PIL (both inscriptions, Times/Georgia)
-3. Rewrite `memorial-mall.js`, keeping the API, BOX, solids and the `buildWalkTrees` pump:
-   - concrete walks UV-mapped to slabs
-   - plazas with paver disc and ring
-   - flower crescents and clipped hedge arcs
-   - diamond plaques
-   - limestone pillars, walls and iron fence
-   - instanced Purdue lantern lamps and benches
-   - fountain (lathe), grave railing, flagpole and flags
-   - yellow curbs, chain bollards, median grasses
-   - `THREE.LOD` far version (<5k tris: lawn, walk and road polygons)
-4. At least 3 shot rounds under `/tmp/g1-core-shot.lock`, using `mm-` poses:
-   - Hello Walk photo pose: about (-52, 1.6, 251.7) looking east
-   - Street View poses
-   - aerial
-   - far (~400 m)
-5. Final JPGs and report.
+### Suggested fast-travel viewpoint
+Camera **(-53.0, 1.7, 251.9)** looking at **(0, 1.5, 251.9)**: the west end of Hello Walk, on the walk just west of the Restoration plaque, looking east down Hello Walk toward the gateway pillars and Stewart Center. This is the tour-photo view.
+
+### Shots
+`docs/hifi/shots/g1-core/`: `mm-hello.jpg`, `mm-hello-vs-photo.jpg` (render | tour photo), `mm-gate.jpg`, `mm-fountain.jpg`, `mm-aerial.jpg`. Poses are in `tools/hifi-poses/g1-core-mm.json`.
+
+### Known gaps
+- **Flagpole position** is a guess (between the fountain and the grave, from the snow photos); it cannot be resolved on the rasters.
+- **Fountain and grave** details are approximate: no carved basin ornament, no inscription on the headstone. The fountain is at the far west end, inside the box.
+- The **pillar carvings** (class years, relief) are reduced to a flat tablet and plate. The walls are smooth limestone, not rough ashlar.
+- **Season:** the shared tree system is autumn. The tour photo is spring, with flowering Callery pears and bare oaks, so the foliage colour differs.
+- **Bedding plants** are low-poly blobs. The hedges are smooth rounded boxes with a leaf texture.
+- **Not in this module:** Stewart Center (end of the vista) and the buildings around the mall. A possible third plaque near the gateway is not modelled.
+- **Lamp positions** are rule-based (spacing along walks), not surveyed.
+
+### Asset ledger
+
+| asset | path | source URL | author | licence |
+|---|---|---|---|---|
+| Concrete slab + saw-cut joints | public/campus/hifi/memorial-mall/slab.jpg, slab-n.jpg | https://ambientcg.com/view?id=Concrete034 | ambientCG (Lennart Demes) | CC0 (joints added with PIL) |
+| Grey pavers | public/campus/hifi/memorial-mall/pavers-grey.jpg, pavers-grey-n.jpg | https://ambientcg.com/view?id=PavingStones099 | ambientCG (Lennart Demes) | CC0 |
+| Tan pavers | public/campus/hifi/memorial-mall/pavers-tan.jpg, pavers-tan-n.jpg | https://ambientcg.com/view?id=PavingStones114 | ambientCG (Lennart Demes) | CC0 (tinted) |
+| Limestone | public/campus/hifi/memorial-mall/limestone.jpg | https://ambientcg.com/view?id=Concrete040 | ambientCG (Lennart Demes) | CC0 |
+| Mulch | public/campus/hifi/memorial-mall/mulch.jpg | https://ambientcg.com/view?id=WoodChips002 | ambientCG (Lennart Demes) | CC0 |
+| Bronze plaques atlas | public/campus/hifi/memorial-mall/plaques.jpg | generated (reference/hifi/memorial-mall/tools/make_textures.py); inscriptions from the David441491 Flickr photos | FolkTown | generated; Times New Roman Bold system font, needs-clearance for redistribution |
+| US / Indiana flags | public/campus/hifi/memorial-mall/flags.jpg | generated (make_textures.py) | FolkTown | generated (public-domain designs) |
+| Grass, asphalt, leaves | public/campus/walk/grass-albedo.jpg, asphalt-albedo.jpg, leaves-albedo.jpg | existing shared textures (see docs/assets.md) | see docs/assets.md | see docs/assets.md |
+
+Run the texture script from the repo root with `python3.12 reference/hifi/memorial-mall/tools/make_textures.py`; the ambientCG zips go in `/tmp/mmtex/<id>/`. Make the final JPGs with `python3.12 reference/hifi/memorial-mall/tools/final_shots.py`.
 
 ### References
 

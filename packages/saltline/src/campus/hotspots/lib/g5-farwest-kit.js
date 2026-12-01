@@ -240,14 +240,14 @@ export function kit(id, mats = {}, { FAR = 170 } = {}) {
   const shrubs = (pts, r = 0.6, h = 0.8) => { for (const [x, z] of pts) { const g = 0.75 + R() * 0.3, c = [0.22 * g, 0.36 * g, 0.16 * g]; for (const [y0, y1, rr] of [[0, h * 0.55, r], [h * 0.55, h, r * 0.7]]) { for (let i = 0; i < 6; i++) { const a0 = (i / 6) * 6.283, a1 = ((i + 1) / 6) * 6.283, k0 = y0 ? r : r * 0.8; B.shrub.q([x + Math.cos(a1) * k0, y0, z + Math.sin(a1) * k0], [x + Math.cos(a0) * k0, y0, z + Math.sin(a0) * k0], [x + Math.cos(a0) * rr, y1, z + Math.sin(a0) * rr], [x + Math.cos(a1) * rr, y1, z + Math.sin(a1) * rr], 1, 1, undefined, c); } } B.shrub.col = c; fillPoly(B.shrub, Array.from({ length: 6 }, (_, i) => [x + Math.cos((i / 6) * 6.283) * r * 0.7, z + Math.sin((i / 6) * 6.283) * r * 0.7]), h, 1); B.shrub.col = null; } };
 
   // ---------- assemble ----------
-  const finish = ({ solids, centre, trees = [], stats = {}, FARD = FAR }) => {
+  const finish = ({ solids, centre, trees = [], stats = {}, FARD = FAR, species }) => {
     const near = new Group(), far = new Group();
     for (const b of Object.values(B_all())) if (b.p.length) near.add(b.mesh());
     for (const b of Object.values(Fb)) if (b.p.length) { const m = b.mesh(); m.castShadow = true; far.add(m); }
     near.add(extraNear); far.add(extraFar);
     const group = new Group(); group.name = id; group.add(near, far); near.name = id + '-near'; far.name = id + '-far';
     far.visible = FORCE_FAR; near.visible = !FORCE_FAR;
-    const tg = trees.length ? buildWalkTrees({ trees: trees.map(([x, z, sp, scale]) => ({ x, z, ...(sp ? { sp } : {}), ...(scale ? { scale } : {}) })) }) : null; if (tg) { tg.name = 'props'; group.add(tg); }
+    const tg = trees.length ? buildWalkTrees({ species, trees: trees.map(([x, z, sp, scale]) => ({ x, z, ...(sp ? { sp } : {}), ...(scale ? { scale } : {}) })) }) : null; if (tg) { tg.name = 'props'; group.add(tg); }
     const pump = new Mesh(new BoxGeometry(0.01, 0.01, 0.01), new MeshBasicMaterial({ colorWrite: false, depthWrite: false })); pump.frustumCulled = false;
     pump.onBeforeRender = (r, sc, camera) => {
       if (!FORCE_FAR) { const d = Math.hypot(camera.position.x - centre[0], camera.position.z - centre[1]), f = d > FARD + (far.visible ? -12 : 0); far.visible = f; near.visible = !f; }

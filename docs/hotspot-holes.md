@@ -5,6 +5,6 @@ A: Fibonacci-sphere rays from probe points inside every enclosed volume must hit
 Re-run: `node tools/hotspot-holes.mjs union elliott --write` (exit code 1 while any hole remains).
 
 ```
-union: tris 18876, probes 1595; A escapes 0/319000; B see-through 0/70797; C tile-from-below 0/35520
+union: tris 55836, probes 1135; A escapes 0/227000; B see-through 0/50655; C tile-from-below 0/35712
 elliott: tris 27771, probes 1488; A escapes 0/297600; B see-through 0/50055; C tile-from-below 0/26880
 ```

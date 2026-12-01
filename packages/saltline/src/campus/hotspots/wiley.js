@@ -146,5 +146,9 @@ export async function build(G, zone) {
   const spruce = new Set(['-586,-192', '-583,-185', '-574,-201', '-574,-211', '-546,-176', '-541,-193', '-543,-212', '-542,-207']);
   const trees = data.trees.filter(([x, z]) => Math.hypot(x - C[0], z - C[1]) < 120 && !K.inPoly(x, z, HALL) && !K.inPoly(x, z, DINE) && !(x > -594 && x < -581 && z < -257 && z > -292)).map(([x, z]) => (spruce.has(`${Math.round(x)},${Math.round(z)}`) ? [x, z, 'spruce'] : [x, z]));
   trees.push([-578.5, -270, 'spruce', 1.15], [-591, -276, 'spruce', 1.2], [-600, -268, 'spruce', 1.1], [-573, -279, 'spruce', 1.05], [-548, -270, 'spruce', 1.1], [-528, -272, 'spruce', 1.0]); // m: photo: big spruces either side of the NW entrance walk
-  return K.finish({ solids: [HALL, DINE], centre: C, trees, stats: {} });
+  // the shared spruce palette (#1f3d2c) renders near-black at the entrance walk, where the viewpoint looks south into the sun
+  // under the lower crowns: lift it for Wiley's spruces only
+  const SPRUCE = ['#3a6448', '#447054'];
+  const species = { spruce: { pal: { autumn: SPRUCE, summer: SPRUCE, spring: SPRUCE, winter: SPRUCE } } };
+  return K.finish({ solids: [HALL, DINE], centre: C, trees, species, stats: {} });
 }

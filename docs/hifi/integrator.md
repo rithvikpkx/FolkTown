@@ -352,3 +352,53 @@ What remains large is real geometry:
   - `campus/landmarks` 4.3 MB;
   - JS `assets` 4.1 MB;
   - `models` 2.7 MB.
+
+## Follow-ups after the final pass
+
+### Wiley spruces rendered near-black
+- **Cause:** the shared spruce crown palette in `env/trees.js` is very dark (`#1f3d2c` / `#27493a`, about 0.03–0.05 linear). The Wiley viewpoint looks south into the sun, under the low crowns of the big entrance-walk spruces that `wiley.js` adds. Backlit, they read as black. Front-lit elsewhere, the same palette reads as dark green.
+- **Fix:**
+  - `buildWalkTrees(zone)` takes an optional `zone.species` override per call: a one-line change that is a no-op when absent.
+  - The G5 kit's `finish({ species })` passes it through.
+  - Only `wiley.js` sets it, lifting its spruces to `#3a6448` / `#447054`.
+  - Other modules and the random campus trees are unchanged.
+  - Shot: `shots/final/wiley.jpg` (re-taken).
+
+### Union hole check
+- `tools/hotspot-holes.mjs` now uses G2's current Union volumes from 62c4ff2:
+  - the east service court is stepped in under a 3.4 m roof;
+  - the main body is split around the open courtyard.
+- The earlier v5 hits were false positives. The one real gap, the porte-cochère eave soffits, is fixed in 62c4ff2.
+- Re-run with `node tools/hotspot-holes.mjs union elliott --write`:
+  - union 0/227000 escapes, 0/50655 see-through, 0/35712 tile-from-below;
+  - elliott 0/0/0.
+
+### Dist trim: `public/campus/walk` (report only, nothing deleted)
+Checked against every load path: hifi `/`, `?walk=1` (hifi with walk:true), the legacy `?walk=1&zone=mall-union` (walk.js) and the old `?zone=purdue-mall` (buildCampus, `campus/` top-level textures). `ground.js` `loadSet` only loads grass/pave `[albedo, normal]` and asphalt `[albedo]`; roughness maps were dropped for the sampler limit. Hifi and walk always use `paveName: 'concrete'`.
+
+**Not referenced by any code (safe to delete), 7.69 MB:**
+
+| file | bytes |
+|---|---|
+| asphalt-normal.jpg | 2,560,772 |
+| asphalt-roughness.jpg | 932,726 |
+| grass-roughness.jpg | 753,338 |
+| pavers-normal.jpg | 2,641,841 |
+| pavers-roughness.jpg | 438,265 |
+| facades.json (bell-shaft metadata, comments only) | 7,758 |
+| tex/bell-clock-stage.jpg | 84,490 |
+| tex/mat-brick-dark.jpg | 80,312 |
+| tex/mat-brick-red.jpg | 67,399 |
+| tex/mat-glass-window.jpg | 5,852 |
+| tex/mat-limestone-ashlar.jpg | 7,383 |
+| tex/mat-limestone-cream.jpg | 1,188 |
+| tex/walc-wall-paired-windows.jpg | 42,421 |
+| tex/walc-wall-tall-slits.jpg | 69,702 |
+
+Also unreferenced, at the top level of `public/campus/` (old map): asphalt-normal, asphalt-roughness, grass-roughness and pavers-roughness, 1.12 MB. Note that `walk/pavers-albedo.jpg` IS used, by loeb-fountain, cary-quad and third-west.
+
+**Opt-in only, 0.80 MB:** `belltower-scan.json` + `belltower-scan-0/1.webp`. Loaded only with `?walk=1&zone=mall-union&tower=scan` (the scan-vs-code comparison).
+
+**Legacy and fallback only, 9.72 MB; keep while `zone=mall-union` and the hifi fallbacks exist:**
+- `ground-far.jpg/.json` (walk.js far field).
+- `brick-albedo/normal/rough.jpg` and `concrete-normal.jpg` (`env/plaza.js`). Plaza is used by the legacy walk and by the hifi fallback when both the walc and belltower hotspots are missing.

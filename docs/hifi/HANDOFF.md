@@ -29,10 +29,12 @@ Read this first in a new session. Then read `docs/hifi-map.md` (contract), `docs
 | `hifi/integrator` | bdc203f | `hifi-campus` zone baked (`data/zones/hifi-campus.json`), OSM extra extract, bake takes zone arg, `facades.js` lazy/noFar, `ground.js` areas; `hifi/hotspots.js` loader + `hifi/farlayer.js` written but not run; **nothing wired into the game yet** |
 
 All `hifi/*` branches are local (not pushed, to avoid 8 Vercel preview builds) and are backed up as
-pushed tags `hifi-wip/<group>`. The agents' worktrees under
-`~/.gemini/antigravity/worktrees/9e1b1782-…/` were removed when the session was paused; recreate a
-worktree per branch with `git worktree add <path> hifi/<group>`. Untracked
-`data/raw/apple-maps-walkthrough/` (1.4 GB) must never be committed.
+pushed tags `hifi-wip/<group>` on origin. Each branch is still checked out in the paused agent's
+worktree at `~/.gemini/antigravity/worktrees/9e1b1782-afb1-490b-bdf3-f08c47cf8cc0/subagent-<Role>-self-<hash>/`
+(`git worktree list`). Either reuse those paths, or free them first with
+`git worktree remove --force <path>` and then `git worktree add <new path> hifi/<group>`. If a branch is
+missing, restore it from the tag: `git branch hifi/<group> hifi-wip/<group>`. Never commit the
+untracked `data/raw/apple-maps-walkthrough/` (1.4 GB).
 
 **Vercel preview** (auto on push; Git-connected project `folktown`):
 https://folktown-git-high-fidelity-maps-rithvikpkx-7614s-projects.vercel.app/ — currently shows the

@@ -1,7 +1,9 @@
 # Resume prompts for the high-fidelity map teams
 
-Coordinator: for each row, run `git worktree add ../FolkTown-wt/<group> hifi/<group>` (BypassSandbox),
-then `invoke_subagent` (TypeName `self`, `Model: inherit`) with the prompt below. Copy `.env.local`
+Coordinator: each `hifi/<group>` branch is still checked out in an old agent worktree (see
+`git worktree list`). For each row, either point the agent at that existing path, or run
+`git worktree remove --force <old path> && git worktree add ../FolkTown-wt/<group> hifi/<group>`
+(BypassSandbox). Then `invoke_subagent` (TypeName `self`, `Model: inherit`) with the prompt below. Copy `.env.local`
 into a worktree only if a team needs API keys (never commit it). Cap ~8 concurrent agents.
 
 ## Shared prefix (prepend to every team prompt)

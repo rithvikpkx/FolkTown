@@ -14,7 +14,7 @@ import { Group } from 'three';
 import { Kit, pbr, flat, glassMat, wallEdges, lodRoot, cv, ctex, hasDOM, bayTexture } from './lib/g3-southwest-kit.js';
 
 const ID = 'recitation', C = [-97, 165], FAR = 250;
-const FP = [[-108.6, 192.1], [-91.6, 191.8], [-83.2, 191.6], [-83.5, 178.4], [-86.2, 178.5], [-86.8, 150.4], [-84.0, 150.4], [-84.2, 137.0], [-109.9, 137.6], [-109.6, 151.0], [-108.2, 151.0], [-108.0, 157.7], [-106.3, 157.6], [-106.0, 172.4], [-107.4, 172.4], [-107.3, 177.9], [-107.3, 179.1], [-108.9, 179.1]];
+const FP = [[-108.6, 192.1], [-83.2, 191.6], [-83.5, 178.4], [-86.2, 178.5], [-86.8, 150.4], [-84.0, 150.4], [-84.2, 137.0], [-109.9, 137.6], [-109.6, 151.0], [-108.2, 151.0], [-108.0, 157.7], [-106.3, 157.6], [-106.0, 172.4], [-107.4, 172.4], [-107.3, 177.9], [-107.3, 179.1], [-108.9, 179.1]];
 const PAV_N = [-109.8, 137.3, -84.1, 150.9], PAV_S = [-108.8, 178.6, -83.4, 191.9], CEN = [-107.6, 150.4, -86.8, 178.5];
 const XE = -86.8; // centre east wall
 // vertical scheme (m)
@@ -42,13 +42,13 @@ function mats() {
     glass: glassMat({ color: 0x55636d, roughness: 0.08, metalness: 0.6 }),
     frame: flat(0x5c5444, { roughness: 0.55, metalness: 0.2 }),
     soffit: flat(0x2f2925, { roughness: 0.9 }),
-    copper: flat(0x5f8f7f, { roughness: 0.6, metalness: 0.35 }),
+    copper: flat(0x463a32, { roughness: 0.55, metalness: 0.3 }),
     deck: flat(0xa9aaa6, { roughness: 0.95 }), sky: flat(0xd4d6d3, { roughness: 0.6, metalness: 0.2 }),
     door: flat(0x8d8268, { roughness: 0.5, metalness: 0.3 }), dark: flat(0x1d2024, { roughness: 0.7 }),
     shrub: flat(0x37502a, { roughness: 1 }), mulch: flat(0x4a3428, { roughness: 1 }),
     inscr: hasDOM ? new (stone.constructor)({ map: inscription(), roughness: 0.9 }) : stone,
     far: hasDOM ? new (stone.constructor)({ map: bayTexture({ wall: '#6a3a30', win: '#3a4048', frame: '#7a705c', wx: [0.22, 0.78], wy: [0.2, 0.82], mull: 2, band: { color: '#d8d0bf', y0: 0.0, y1: 0.06 } }), roughness: 0.9 }) : flat(0x6a3a30),
-    farRoof: flat(0xa8553c, { roughness: 0.9 }), farStone: flat(0xd8d0bf),
+    farRoof: flat(0x70362a, { roughness: 0.9 }), farStone: flat(0xd8d0bf),
   };
 }
 

@@ -75,11 +75,14 @@ Mouse input is swallowed while the big map is open (virtual cursor when the poin
 moved down to clear the larger minimap.
 
 Performance (headless M-series, `tools/alt-minimap-shots.mjs`): build ~30 ms; a 200×200 radar render takes ~0.1 ms CPU,
-~0.6–0.7 ms including a GPU sync (readPixels), and it renders at 30 Hz, so ≈0.3 ms per 60 Hz frame. 6 draw calls.
+~0.6–0.7 ms including a GPU sync (readPixels), and it renders at 30 Hz, so ≈0.3 ms per 60 Hz frame. 6 draw calls, ~415k triangles (terrain grid at 6 m cells).
+Rebuild: the world is rebuilt automatically when the zone signature (bounds, collider/path/prop/hotspot counts, terrain)
+changes; the shots script widens the zone bounds and checks that a rebuild happens (~20 ms).
 
 Visual rounds (shots `tools/shots/alt-mm-<round>-*.png`): 1 first look; 2 off-map area muted + big map clamped to fill
 the view, richer brick, gold compass, readable hover names, scale readout moved; 3 hero roofs tinted gold, shorter radar
-labels; 4 label/HUD collision fixes.
+labels; 4 label/HUD collision fixes; 5 hero fallback colours (brick/slate) and hero solids matched to the colliders they
+replace; 6 coarser terrain grid (586k → 415k tris, no visible change), rebuild-on-growth check.
 
 ## Assets
 

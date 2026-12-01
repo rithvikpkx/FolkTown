@@ -217,7 +217,8 @@ function buildWorld(G, renderer) {
   tex.minFilter = LinearMipmapLinearFilter; tex.magFilter = LinearFilter; tex.generateMipmaps = true;
 
   // ---------------- terrain mesh (true heights, exaggerated normals = hill shading) ----------------
-  const cell = Math.max(4, Math.max(W, H) / 560);
+  // ~6 m cells: the ground texture carries the detail, the mesh only the hill shape (keeps tris ~200k)
+  const cell = Math.max(6, Math.max(W, H) / 400);
   const nx = Math.ceil(W / cell) + 1, nz = Math.ceil(H / cell) + 1;
   const pos = new Float32Array(nx * nz * 3), nor = new Float32Array(nx * nz * 3), uv = new Float32Array(nx * nz * 2);
   const hs = new Float32Array(nx * nz);

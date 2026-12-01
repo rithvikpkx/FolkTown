@@ -1,0 +1,15 @@
+{
+ "drum-front": { "h": "props-drum", "cam": "-402.3,1.6,-2.6,-402,1.85,5", "fov": 50, "size": 900 },
+ "drum-34": { "h": "props-drum", "cam": "-397.6,1.3,-1.8,-402.2,1.45,5", "fov": 50, "size": 900 },
+ "drum-side": { "h": "props-drum", "cam": "-395.8,1.4,5,-402,1.5,5", "fov": 50, "size": 900 },
+ "drum-wheel": { "h": "props-drum", "cam": "-400.2,0.7,2.6,-402,0.55,4.4", "fov": 50, "size": 900 },
+ "drum-aerial": { "h": "props-drum", "cam": "-393,11,-6,-402,0.8,5", "fov": 45, "size": 900 },
+ "drum-tour": { "h": "props-drum", "cam": "-405.4,1.15,-2.4,-402,1.75,5", "fov": 50, "size": 900 },
+ "drum-far": { "h": "props-drum", "cam": "-560,25,-140,-402,1.5,5", "fov": 5, "size": 900 },
+ "tree-photo": { "h": "props-diversity-tree", "cam": "-66.6,1.35,138.6,-70.9,1.7,138.4", "fov": 50, "size": 900 },
+ "tree-plot": { "h": "props-diversity-tree", "cam": "-65.5,2.2,134.5,-70.9,0.5,138.4", "fov": 55, "size": 900 },
+ "tree-wide": { "h": "props-diversity-tree", "cam": "-52,2,131,-70.9,6.5,138.4", "fov": 60, "size": 900 },
+ "tree-canopy": { "h": "props-diversity-tree", "cam": "-67,1.6,141,-71,9,138", "fov": 75, "size": 900 },
+ "tree-aerial": { "h": "props-diversity-tree", "cam": "-52,30,162,-70.9,4,138.4", "fov": 45, "size": 900 },
+ "tree-far": { "h": "props-diversity-tree", "cam": "119,30,268,-70.9,8,138.4", "fov": 7, "size": 900 }
+}

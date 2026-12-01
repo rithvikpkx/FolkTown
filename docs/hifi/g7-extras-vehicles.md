@@ -6,10 +6,11 @@ Status: **done** (2026-12-01). Both modules render in `demo-hotspot.html` (G = {
 
 ### Shared kit: `packages/saltline/src/campus/hotspots/lib/g7-vehicles.js`
 
-**`Atlas`** (one material per vehicle type):
-- a painted 2048² colour CanvasTexture;
-- a half-res ORM canvas (G = roughness, B = metalness);
-- a quarter-res emissive canvas.
+**`Atlas`** (one material per module):
+- a painted 1536×1024 colour CanvasTexture (both police cars share one atlas, one per bus module);
+- a quarter-res ORM canvas (G = roughness, B = metalness);
+- an eighth-res emissive canvas (lamps and LED glow only; the albedo carries the detail).
+- After the single GPU upload, each source canvas is shrunk to 0×0 (`texture.onUpdate`), so its CPU/GPU backing store is freed.
 
 All three share the same UVs, so glass, chrome, rubber, paint and lamps differ per texel, not per material.
 
@@ -88,8 +89,8 @@ All meshes sit on y = 0.
 
 | module | tris near | tris far | draws | LOD swap | textures (runtime canvases, 0 MB download) |
 |---|---|---|---|---|---|
-| props-police (2 cars) | 26,220 | 3,652 | 2 | 200 m | 2 atlases × (2048² colour + 1024² ORM + 512² emissive) ≈ 2 × 28 MB GPU with mips |
-| props-citybus (2 buses + 2 posts) | 30,040 | 2,688 | 2 | 220 m | 1 atlas (same layout) ≈ 28 MB GPU |
+| props-police (2 cars) | 26,220 | 3,652 | 2 (one shared material) | 200 m | 1 shared atlas: 1536×1024 colour + 384×256 ORM + 192×128 emissive ≈ 8.6 MB GPU with mips |
+| props-citybus (2 buses + 2 posts) | 30,040 | 2,688 | 2 | 220 m | 1 atlas, same sizes ≈ 8.6 MB GPU |
 
 Geometry is non-indexed position + normal + uv (32 B/vertex): about 2.5 MB police and 2.9 MB bus near, and under 0.4 MB far. There are no files in `public/campus/hifi/props-*` because everything is generated in code.
 
@@ -146,5 +147,13 @@ No downloaded asset is baked into the game. The PUPD badge, CityBus icon and wor
 - The Charger push bar and mirror are simplified boxes and tubes. There is no interior: glass is opaque tinted, with no seats or partition visible.
 - The bus route text "13 SILVER LOOP" is plausible but not verified for these stops. Whether Beering and McCutcheon have a shelter or bench is unverified, so only a sign post was placed. The stop plate design is approximate.
 - The bus front cap is a rounded loft, not the exact Gillig BRT/Low Floor windscreen curvature. The roof pod is a smooth fairing without the A/C and battery detail. There are no door-step interiors.
-- Textures are runtime canvases: about 84 MB GPU in total for 3 atlases with mips. This could be halved (1024² colour) if memory is tight, at some lettering sharpness.
+- Textures are runtime canvases: about 17 MB GPU in total (2 atlases with mips; down from 84 MB). Texel density is now ~151 px/m on the police sides and ~126 px/m along the bus, so the small print (CAUTION K-9, the GLPTC line, the plate) is soft up close.
 - The vehicles are static. There is no driving or opening logic; they are solids only.
+
+## Polish round (1 Dec)
+
+- Memory: 3 × 2048² atlases (~84 MB) became 2 × 1536×1024 (~17 MB). Both police cars now share one atlas and one material. ORM is at 1/4 resolution, emissive at 1/8, and the source canvases are freed after upload.
+- Bus glass: the windscreen is now a light reflective grey gradient. Behind it, a painted interior card shows the dash, driver seat, steering wheel, yellow stanchions, farebox and a reflection streak. The side windows have a sky-reflection gradient with seat backs.
+- Charger: fixed the white sliver on the C-pillar. The plan-view white roof-rail strip started at x 1.55 m, on the steep, top-projected part of the C-pillar; it now starts at 1.72 m.
+- Charger wheels: a black steel wheel with a silver rim lip and a large silver hubcap with a chrome centre and lugs. The far-LOD wheel face is now grey instead of black.
+

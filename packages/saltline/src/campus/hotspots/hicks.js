@@ -42,7 +42,7 @@ export async function build(G = {}, zone = {}) {
     brick: { map: 'brick.jpg', fb: 0x5e3a2e, rough: 0.92 },
     coping: { color: 0x3a2e28, rough: 0.5, metal: 0.4 },
     white: { color: 0xdcdcd6, rough: 0.85 },
-    glass: { color: 0x1a2228, rough: 0.1, metal: 0.6 },
+    glass: { color: 0x6f8494, rough: 0.1, metal: 0.15, emissive: 0x2a2620, ei: 0.6 }, // light reflective tint, warm lit interior
     frame: { color: 0x2a2522, rough: 0.5, metal: 0.4 },
     conc: { map: 'conc.jpg', fb: 0xa8a49c, rough: 0.95 },
     pavers: { map: 'pavers.jpg', fb: 0x8c8882, rough: 0.95 },
@@ -54,6 +54,9 @@ export async function build(G = {}, zone = {}) {
     iron: { color: 0x151515, rough: 0.5, metal: 0.5 },
     lampglass: { color: 0xfff4dc, emissive: 0xffe6b0, ei: 0.6, rough: 0.3 },
     dark: { color: 0x2a2724, rough: 1 },
+    sglass: { color: 0xa3b5c2, rough: 0.05, metal: 0.2, emissive: 0x18222a, ei: 0.5, opacity: 0.55 },
+    lobby: { color: 0xc2b6a2, emissive: 0x5e5240, ei: 0.7, rough: 0.9 },
+    lobbyfl: { color: 0x8a8f94, rough: 0.7 },
   });
   const S = { brick: 0.35, conc: 0.25, pavers: 0.45, grass: 0.2, white: 0.1 };
   const N = new Kit(M, S), F = new Kit(M, S), R = new Kit(M, S);
@@ -87,7 +90,8 @@ export async function build(G = {}, zone = {}) {
     }
     if (sp.entrance) { // recessed storefront: 6 glass leaves with dark frames, brick cheeks, lintel band, door pulls
       const W2 = { ...W, ax: W.ax - W.nx * 0.6, az: W.az - W.nz * 0.6 };
-      N.fac('brick', W2, 0, 3.0, [{ u0: 9.35, u1: 16.05, y0: 0, y1: 2.6, dep: 0.5, mull: [6, 1], mt: 0.05 }], { u0: 9.1, u1: 16.3 });
+      N.fac('brick', W2, 0, 3.0, [{ u0: 9.35, u1: 16.05, y0: 0, y1: 2.6, dep: 0.5, mull: [6, 1], mt: 0.05, gk: 'sglass' }], { u0: 9.1, u1: 16.3 });
+      N.room('lobby', W2, 9.35, 16.05, 0, 2.6, -4.0, -0.51, 'lobbyfl'); // lit entrance hall behind the storefront
       N.wbox('frame', W2, 9.35, 16.05, 2.12, 2.2, -0.5, -0.44, 'in'); N.wbox('frame', W2, 9.35, 16.05, 2.58, 2.66, -0.5, -0.4, 'in');
       for (let k = 0; k < 6; k++) { const u = 9.35 + (k + 0.5) * (6.7 / 6); N.wbox('frame', W2, u + (k % 2 ? -0.32 : 0.28), u + (k % 2 ? -0.28 : 0.32), 0.9, 1.5, -0.45, -0.4, 'in'); }
       N.wbox('brick', W, 8.9, 16.5, 3.0, 3.38, 0, 0.04, 'in');

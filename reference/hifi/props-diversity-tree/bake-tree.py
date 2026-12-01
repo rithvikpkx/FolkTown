@@ -37,8 +37,8 @@ def theta(cx, cy, rx, ry, w=20):
     d.ellipse([cx - rx * 0.55, cy - ry * 0.62, cx + rx * 0.55, cy + ry * 0.62], outline=W_, width=max(8, w // 2))
     L([(cx - rx * 0.32, cy), (cx + rx * 0.32, cy)], max(8, w // 2))  # the H-like bar in the painted theta
 # front (u = 0.5, faces east, toward the walk): stacked "Δ Σ Θ" in the red, top to bottom; "1913" running down to the right
-cx = TW * 0.5; cw = 0.36 * ppm  # glyph width ~0.36 m (trunk Ø ~0.75 m -> circumference ~2.35 m -> 1024 px)
-s = TW / 2.35  # px per metre around
+cx = TW * 0.5; cw = 0.36 * ppm  # glyph width ~0.36 m (around the ~2.83 m circumference -> 1024 px)
+s = TW / 2.83  # px per metre around (trunk Ø ~0.9 m -> circumference ~2.83 m)
 def gx(m): return cx + m * s
 a = Y(3.22); b = Y(2.62)
 L([(gx(-0.19), b), (gx(0), a), (gx(0.19), b), (gx(-0.19), b)], 26)  # Δ
@@ -71,9 +71,9 @@ for x0 in (-0.75, 0.95):  # red zone, back: a second Δ Σ Θ stack (it is a sor
     a = Y(3.2); b = Y(2.7); L([(gx(x0 - 0.15), b), (gx(x0), a), (gx(x0 + 0.15), b), (gx(x0 - 0.15), b)], 20)
 pa = np.asarray(paint).astype(np.float32)
 # paint on rough bark: modulate by the bark relief, a few chips where bark shows through
-mod = 1 + rough[..., None] * 0.16
+mod = 1 + rough[..., None] * 0.28
 pa = pa * mod
-chips = np.asarray(Image.fromarray((rough > 2.1).astype(np.uint8) * 255).filter(ImageFilter.MaxFilter(3))).astype(bool)
+chips = np.asarray(Image.fromarray((rough > 1.8).astype(np.uint8) * 255).filter(ImageFilter.MaxFilter(3))).astype(bool)
 bk = np.asarray(Image.open(f'{src}/Bark004/Bark004_1K-JPG_Color.jpg').convert('RGB').resize((TW, TW))).astype(np.float32)
 bk = np.vstack([bk, bk[: TH - TW]]) * 0.7
 pa[chips] = pa[chips] * 0.55 + bk[chips] * 0.15
@@ -81,7 +81,7 @@ pa[chips] = pa[chips] * 0.55 + bk[chips] * 0.15
 syc = np.asarray(bark.resize((TW, TW))).astype(np.float32); syc = np.vstack([syc, syc[: TH - TW]])
 mask = Image.new('L', (TW, TH), 0); ImageDraw.Draw(mask).polygon([(0, 0)] + top + [(TW, 0)], fill=255)
 m = np.asarray(mask.filter(ImageFilter.GaussianBlur(2))).astype(np.float32)[..., None] / 255
-pa = pa * (1 - m) + syc * 0.85 * m
+pa = pa * (1 - m) + syc * 0.66 * m
 # base: soil splash / darker at the root flare
 yy = np.arange(TH)[:, None, None]
 pa *= np.clip(0.75 + (TH - yy) / (0.25 * ppm) * 0.25, 0.75, 1.0)
@@ -112,3 +112,7 @@ for i in range(150):
     card.paste(tint, (int(px), int(py)), o2)
 card.save(f'{out}/leaves.png', optimize=True)
 print('baked', out)
+
+# ---- bark relief normal map (Bark004 NormalGL, CC0): same tiling as the relief modulating the paint (1 x TH/TW tiles over the trunk) ----
+Image.open(f'{src}/Bark004/Bark004_1K-JPG_NormalGL.jpg').convert('RGB').resize((512, 512), Image.LANCZOS).save(f'{out}/bark-normal.jpg', quality=88)
+print('bark-normal ok')

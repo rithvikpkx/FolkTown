@@ -13,6 +13,7 @@ export function mats(dir, spec) {
   for (const [k, o] of Object.entries(spec)) {
     const m = new MeshStandardMaterial({ color: o.color ?? 0xffffff, roughness: o.rough ?? 0.9, metalness: o.metal ?? 0, side: DoubleSide });
     if (o.emissive) { m.emissive = new Color(o.emissive); m.emissiveIntensity = o.ei ?? 1; }
+    if (o.opacity != null) { m.transparent = true; m.opacity = o.opacity; m.depthWrite = false; }
     if (o.map) {
       const t = loader.load(base + o.map, undefined, undefined, () => { m.map = null; m.color.set(o.fb ?? 0x888888); m.needsUpdate = true; });
       t.wrapS = t.wrapT = RepeatWrapping; t.colorSpace = SRGBColorSpace; t.anisotropy = 8; m.map = t;
@@ -62,6 +63,13 @@ export class Kit {
     if (!skip.includes('b')) q(c(u0, y0, w0), c(u1, y0, w0), c(u1, y0, w1), c(u0, y0, w1));
   }
   box(k, x0, y0, z0, x1, y1, z1, skip = '') { this.wbox(k, frame([x0, z1], [x1, z1]), 0, x1 - x0, y0, y1, -(z1 - z0), 0, skip); }
+  // open-fronted "room" behind a glazed opening (back, sides, floor, ceiling; w0 = back < w1 = glass plane) so see-through glass reads as glass
+  room(k, W, u0, u1, y0, y1, w0, w1, fk = k) {
+    const c = (u, y, w) => P(W, u, y, w), q = (kk, a, b, cc, d) => this.quad(kk, a, b, cc, d);
+    q(k, c(u0, y0, w0), c(u1, y0, w0), c(u1, y1, w0), c(u0, y1, w0));
+    q(k, c(u0, y0, w1), c(u0, y0, w0), c(u0, y1, w0), c(u0, y1, w1)); q(k, c(u1, y0, w0), c(u1, y0, w1), c(u1, y1, w1), c(u1, y1, w0));
+    q(fk, c(u0, y0, w1), c(u1, y0, w1), c(u1, y0, w0), c(u0, y0, w0)); q(k, c(u0, y1, w0), c(u1, y1, w0), c(u1, y1, w1), c(u0, y1, w1));
+  }
   // wall from y0..y1 along frame W with rectangular holes [{u0,u1,y0,y1}] (and a reveal of depth dep, glass at the back)
   fac(k, W, y0, y1, holes = [], o = {}) {
     const ys = [...new Set([y0, y1, ...holes.flatMap((h) => [h.y0, h.y1])])].filter((y) => y >= y0 && y <= y1).sort((a, b) => a - b);

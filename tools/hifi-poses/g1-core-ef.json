@@ -1,0 +1,7 @@
+{
+  "ef-tour": { "h": "engineering-fountain", "cam": "62,1.5,-152.5,23.8,5.0,-151", "fov": 42, "size": 900 },
+  "ef-herzog": { "h": "engineering-fountain", "cam": "30.8,1.2,-190.3,23.8,5,-150.9", "fov": 36, "size": 900 },
+  "ef-eye": { "h": "engineering-fountain", "cam": "22.5,1.7,-138.5,23.8,5.5,-150.9", "fov": 75, "size": 900 },
+  "ef-aerial": { "h": "engineering-fountain", "cam": "60,45,-110,23.8,0,-151", "fov": 50, "size": 900 },
+  "ef-far": { "h": "engineering-fountain", "cam": "400,30,-14,23.8,5,-150.9", "fov": 8, "size": 900 }
+}

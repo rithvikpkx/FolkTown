@@ -5,7 +5,7 @@
 // Location: Purdue Arboretum GIS (CampusLandscapeFeatures_Public, "Diversity Tree", LOCATION CL50) puts it at
 // 40.426047 N, -86.914909 E = local (-71.3, 137.1), 1.4 m from OSM tree node (-70.9, 138.4) in the plaza south of CL50, which we use
 // (Google top-down: a ~17 m crown there). build(G, zone) -> { id, group, solids, update, stats }. World coords, sits on y = 0.
-import { BufferGeometry, CircleGeometry, CylinderGeometry, DoubleSide, Float32BufferAttribute, Group, Mesh, MeshStandardMaterial, RingGeometry, Vector3, BoxGeometry, PlaneGeometry, Color } from 'three';
+import { BufferGeometry, CircleGeometry, CylinderGeometry, DoubleSide, Float32BufferAttribute, Group, Mesh, MeshStandardMaterial, RingGeometry, Vector3, BoxGeometry, PlaneGeometry, Color, Vector2 } from 'three';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { tex, rng } from './lib/common.js';
 import { canvasTex, lodPump } from './lib/g7-extras-kit.js';
@@ -42,10 +42,12 @@ export async function build(G = {}, zone = {}) {
   const barkT = tex('hifi/props-diversity-tree/bark.jpg');
   const paintT = tex('hifi/props-diversity-tree/trunk-paint.jpg'); paintT.wrapT = 1001;
   const leafT = tex('hifi/props-diversity-tree/leaves.png');
+  const nrmT = tex('hifi/props-diversity-tree/bark-normal.jpg', { srgb: false }); nrmT.repeat.set(1, PAINT_H / 2.4); // same tiling as the relief baked under the paint
+  const nrmB = tex('hifi/props-diversity-tree/bark-normal.jpg', { srgb: false });
   const mulchT = tex('walk/dirt-albedo.jpg'); mulchT.repeat.set(2.5, 2.5);
   const M = {
-    paint: new MeshStandardMaterial({ map: paintT, roughness: 0.8 }),
-    bark: new MeshStandardMaterial({ map: barkT, color: 0xb3aea3, roughness: 0.85 }),
+    paint: new MeshStandardMaterial({ map: paintT, normalMap: nrmT, normalScale: new Vector2(1.4, 1.4), roughness: 0.85 }),
+    bark: new MeshStandardMaterial({ map: barkT, normalMap: nrmB, normalScale: new Vector2(1.2, 1.2), color: 0x948e84, roughness: 0.9 }),
     leaf: new MeshStandardMaterial({ map: leafT, alphaTest: 0.45, side: DoubleSide, roughness: 0.75, color: 0xffffff }),
     mulch: new MeshStandardMaterial({ map: mulchT, color: 0x7a5236, roughness: 1 }),
     curb: new MeshStandardMaterial({ color: 0xb9b4aa, roughness: 0.9 }),
@@ -61,7 +63,7 @@ export async function build(G = {}, zone = {}) {
 
   // ---- trunk: root flare + painted lower 4.0 m (trunk-paint.jpg: u = 0.5 faces east, toward the walk), plane-tree bark above ----
   const TS = 28, rings = [0, 0.08, 0.2, 0.4, 0.7, 1.0, 1.4, 1.9, 2.4, 2.9, 3.3, 3.7, 4.0];
-  const rAt = (h, q) => (0.33 - 0.012 * h + 0.24 * Math.exp(-h / 0.28)) * (1 + 0.16 * Math.max(0, Math.cos(5 * q + 0.7)) * Math.exp(-h / 0.35)) * (1 + 0.025 * Math.sin(3 * q + h * 2));
+  const rAt = (h, q) => (0.45 - 0.014 * h + 0.3 * Math.exp(-h / 0.35)) * (1 + 0.2 * Math.max(0, Math.cos(5 * q + 0.7)) * Math.exp(-h / 0.35)) * (1 + 0.025 * Math.sin(3 * q + h * 2));
   {
     const pos = [], uv = [], idx = [];
     for (const h of rings) for (let j = 0; j <= TS; j++) {
@@ -74,7 +76,7 @@ export async function build(G = {}, zone = {}) {
   }
   const top = new Vector3(T[0] + 0.06, 4.0, T[1]);
   // upper trunk to the fork at ~4.8 m
-  P.bark.push(taper([top, new Vector3(T[0] + 0.07, 4.4, T[1] + 0.02), new Vector3(T[0] + 0.08, 4.9, T[1] + 0.03)], [rAt(4.0, 0), 0.28, 0.27], 20, 2));
+  P.bark.push(taper([top, new Vector3(T[0] + 0.07, 4.4, T[1] + 0.02), new Vector3(T[0] + 0.08, 4.9, T[1] + 0.03)], [rAt(4.0, 0), 0.37, 0.34], 20, 2));
 
   // ---- limbs: 3 big leaders + 2 low spreading limbs (sycamore: massive, wide-spreading, pale upper limbs), secondaries off each ----
   const tips = []; const branchPts = [];
@@ -94,8 +96,8 @@ export async function build(G = {}, zone = {}) {
   const fork = new Vector3(T[0] + 0.08, 4.8, T[1] + 0.03);
   // crown ~17 m across, 4.5..16 m high (Google top-down + photo: leaves hang down to ~3.5 m over the benches)
   const leaders = [
-    [0.4, 0.95, 7.5, 0.24], [2.5, 0.9, 7.2, 0.23], [4.3, 1.0, 8, 0.22], [3.4, 1.35, 9, 0.2], // up and out + a central leader
-    [1.5, 0.38, 6, 0.17], [5.4, 0.42, 5.6, 0.16], // low spreading limbs
+    [0.4, 0.95, 7.5, 0.3], [2.5, 0.9, 7.2, 0.29], [4.3, 1.0, 8, 0.28], [3.4, 1.35, 9, 0.25], // up and out + a central leader
+    [1.5, 0.38, 6, 0.21], [5.4, 0.42, 5.6, 0.2], // low spreading limbs
   ];
   const leafPts = []; // [point, weight] foliage anchors: outer half of each limb + twig tips
   for (const [az0, el, L, r0] of leaders) {
@@ -141,7 +143,7 @@ export async function build(G = {}, zone = {}) {
   P.curb.push(new CylinderGeometry(MR + 0.15, MR + 0.15, 0.08, 48, 1, true).translate(T[0], 0.04, T[1]));
   P.curb.push(new CylinderGeometry(MR, MR, 0.06, 48, 1, true).translate(T[0], 0.05, T[1]));
   const solids = [];
-  { const ring = []; for (let i = 0; i < 12; i++) { const q = (i / 12) * Math.PI * 2; ring.push([T[0] + Math.cos(q) * 0.5, T[1] + Math.sin(q) * 0.5]); } solids.push(ring); }
+  { const ring = []; for (let i = 0; i < 12; i++) { const q = (i / 12) * Math.PI * 2; ring.push([T[0] + Math.cos(q) * 0.62, T[1] + Math.sin(q) * 0.62]); } solids.push(ring); }
   const BL = 1.75, AP = 3.05; // bench length, apothem (bench centre-line distance from the trunk)
   for (let k = 0; k < 8; k++) {
     const q = (k / 8) * Math.PI * 2 + Math.PI / 8, cx = T[0] + Math.cos(q) * AP, cz = T[1] + Math.sin(q) * AP;
@@ -183,7 +185,7 @@ export async function build(G = {}, zone = {}) {
     }
   }
   const fLeaf = new BufferGeometry(); fLeaf.setAttribute('position', new Float32BufferAttribute(fp, 3)); fLeaf.setAttribute('normal', new Float32BufferAttribute(fn, 3)); fLeaf.setAttribute('uv', new Float32BufferAttribute(fu, 2));
-  const fTrunk = new CylinderGeometry(0.29, 0.45, 4.9, 8, 1, true).translate(T[0], 2.45, T[1]);
+  const fTrunk = new CylinderGeometry(0.38, 0.6, 4.9, 8, 1, true).translate(T[0], 2.45, T[1]);
   const fBark = merge([new CylinderGeometry(0.08, 0.2, 6, 5, 1, true).rotateZ(0.6).translate(T[0] - 1.6, 6.8, T[1]), new CylinderGeometry(0.08, 0.2, 6, 5, 1, true).rotateZ(-0.6).translate(T[0] + 1.6, 6.8, T[1]), new CylinderGeometry(0.08, 0.2, 6, 5, 1, true).rotateX(0.6).translate(T[0], 6.8, T[1] + 1.6)]);
   const far = new Group(); far.name = 'tree-far'; far.visible = false;
   far.add(new Mesh(fTrunk, M.paint), new Mesh(fBark, M.bark), new Mesh(fLeaf, M.leaf));

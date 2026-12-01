@@ -17,8 +17,10 @@ export async function build(G = {}, zone = {}) {
     panelBig: new MeshStandardMaterial({ side: DoubleSide, map: panelTex({ base: [196, 200, 204], pw: 1.33, ph: 2.0, seed: 6 }), metalness: 0.45, roughness: 0.35 }),
     pier: new MeshStandardMaterial({ side: DoubleSide, map: panelTex({ base: [92, 95, 99], pw: 1.0, ph: 1.0, seed: 9 }), metalness: 0.35, roughness: 0.5 }),
     fasc: new MeshStandardMaterial({ side: DoubleSide, color: 0xd3d7db, metalness: 0.25, roughness: 0.4 }),
-    glassCw: new MeshStandardMaterial({ side: DoubleSide, color: 0x5a7286, metalness: 0.6, roughness: 0.04, transparent: true, opacity: 0.62, depthWrite: false }),
-    interiorB: new MeshStandardMaterial({ side: DoubleSide, color: 0xc9b894, emissive: 0x3a2c18, roughness: 0.9 }),
+    glassCw: new MeshStandardMaterial({ side: DoubleSide, color: 0x6a8296, metalness: 0.45, roughness: 0.04, transparent: true, opacity: 0.42, depthWrite: false }),
+    interiorB: new MeshStandardMaterial({ side: DoubleSide, color: 0xe6cc9c, emissive: 0x7a5428, roughness: 0.9 }),
+    ceilLit: new MeshStandardMaterial({ side: DoubleSide, color: 0xf4f0e6, emissive: 0x9a9080, roughness: 0.8 }),
+    woodLit: new MeshStandardMaterial({ side: DoubleSide, color: 0xc07a3c, emissive: 0x4a2408, roughness: 0.7 }),
     duct: new MeshStandardMaterial({ side: DoubleSide, color: 0xb8bcc0, metalness: 0.5, roughness: 0.4 }),
   });
   void env;
@@ -47,9 +49,9 @@ export async function build(G = {}, zone = {}) {
     for (let i = 0; i <= n; i++) { const s = s0 + ((s1 - s0) * i) / n; const w = i % 3 ? 0.06 : 0.1; fr(s - w, BAND, s + w, H, i % 3 ? 0.2 : 0.34); }
     for (const y of [BAND, 6.45, 9.75, H - 0.12]) fr(s0, y, s1, y + 0.1, 0.2);
     fr(s0, FL2 - 0.16, s1, FL2 + 0.14, 0.3); // heavy transom at the second-floor line
-    if (fins) for (let s = s0 + 2.25; s < s1 - 1; s += 4.5) k.slab('wood', f, s - 0.2, BAND, s + 0.2, H, -0.8, -0.3, 1);
+    if (fins) for (let s = s0 + 2.25; s < s1 - 1; s += 4.5) k.slab('woodLit', f, s - 0.3, BAND, s + 0.3, H, -0.9, -0.3, 1);
     k.quad(k.b('interiorB'), f, s0, BAND, s1, H, -7.0);
-    const P = f.P, W = k.b('white'), D = k.b('dark');
+    const P = f.P, W = k.b('ceilLit'), D = k.b('dark');
     W.q(P(s0, FL2 - 0.45, -0.1), P(s1, FL2 - 0.45, -0.1), P(s1, FL2 - 0.45, -7), P(s0, FL2 - 0.45, -7)); // level-2 ceiling
     D.q(P(s0, FL2 + 0.02, -0.1), P(s1, FL2 + 0.02, -0.1), P(s1, FL2 + 0.02, -7), P(s0, FL2 + 0.02, -7)); // level-3 floor
     k.slab('dark', f, s0, FL2 - 0.45, s1, FL2 + 0.02, -0.5, -0.15, 1); // slab edge behind the glass

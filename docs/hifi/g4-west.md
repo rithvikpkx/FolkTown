@@ -82,7 +82,7 @@ The textures sit in one group folder, `public/campus/hifi/g4-west/` (1.1 MB in t
   - Hagle paving changed to rows of single triangles.
   - Aerial and far shots checked for every id.
 - **Round 4 (coordinator review, 1 Dec):**
-  - Bechtel: rebuilt as 3 levels (12.5 m) with the full curtain wall, mullion grid, deep cornice band, dark storefront base and soffit, and vertical fins on the louvres. Two render-vs-photo rounds.
+  - Bechtel: rebuilt as 3 levels (12.5 m) with the full curtain wall, mullion grid, deep cornice band, dark storefront base and soffit, and vertical fins on the louvres. Two render-vs-photo rounds; then a warmer, brighter interior behind lighter glass (lit ceilings, wider lit timber fins) so the curtain wall doesn't read grey.
   - Hagle: limestone base and much more window and cornice detail; redder brick tint; trimmed canopy overhang with a darker soffit; viewpoint moved to match the photo. The rotunda and triangle plaza are unchanged. Two render-vs-photo rounds (a wider glass strip was tried and reverted because it shortened the wing).
   - BCC: the octagonal front was rebuilt as a curved drum. Pilasters now step back once above the parapet, as in the photo. The drum has much more panel detail and the side block has darker brick. Two render-vs-photo rounds plus a pilaster-top fix.
 - Side-by-sides: `*-vs-photo-*.jpg`, reference photo left, render right.

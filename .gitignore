@@ -15,3 +15,6 @@ data/raw/ortho/
 data/raw/campusmapper/
 data/raw/streetview-tiles/
 data/raw/apple-maps-walc/
+
+# alternate-branch team raw downloads
+data/raw/alt-*/

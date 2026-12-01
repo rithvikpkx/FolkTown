@@ -32,6 +32,7 @@ import { BELLTOWER_HALF } from '../belltower.js';
 import { buildFarLayer } from './farlayer.js';
 import { loadAllHotspots, installHotspots, navFootprints, hotspotCovers, bbox2, carveNav, makeWalkFloor } from './hotspots.js';
 import { buildStreet } from './street.js';
+import { buildRoads } from './roads.js';
 import { installViewpoints } from './viewpoints.js';
 import { createArenas } from './arena.js';
 import { installPrewarm } from './prewarm.js';
@@ -96,6 +97,20 @@ export async function buildHifi(G, zone, { walk = false } = {}) {
   G.physics.bounds.min.copy(Kn.min); G.physics.bounds.max.copy(Kn.max);
   G.physics.resetGrid();
 
+  // view distance: the extended map (zone.ring) is seen out to the horizon apron; render.js far haze fogs it
+  const VIEW = +param('view') || (zone.ring ? 6000 : 0);
+  if (VIEW && G.camera) { G.camera.far = VIEW; G.camera.near = Math.max(G.camera.near, 0.1); G.camera.updateProjectionMatrix(); }
+  // far haze (render.js analytic continuation beyond 170 m): ~55 % at 2 km on the ground so the skyline and the hill toward
+  // Ross-Ade read, thinning with camera height for aerials / fly mode. ?haze=<k> overrides the ground value.
+  const tune = G.render && G.render.tune;
+  if (zone.ring && tune && 'volFarHaze' in tune) {
+    const H0 = +param('haze') || 0.12;
+    (G.campusTick = G.campusTick || []).push(() => {
+      const c = G.camera.position, agl = Math.max(0, c.y - terrain.heightAt(c.x, c.z));
+      tune.volFarHaze = H0 / (1 + agl / 250);
+    });
+  }
+
   vegMode.walk = walk;
   if (walk) G.bellShaftTexture = await new Promise((r) => new TextureLoader().load(BASE + 'walk/tex/bell-shaft.jpg', (t) => { t.colorSpace = SRGBColorSpace; t.anisotropy = 8; r(t); }, undefined, () => r(null)));
 
@@ -121,10 +136,12 @@ export async function buildHifi(G, zone, { walk = false } = {}) {
 
   // ground, grass, trees
   t = performance.now();
-  root.add(buildGround(zone, G.mats, { dir: 'walk/', aniso: walk ? 16 : 8, paveName: 'concrete', paveTile: 2.4, terrain }));
+  const ground = buildGround(zone, G.mats, { dir: 'walk/', aniso: walk ? 16 : 8, paveName: 'concrete', paveTile: 2.4, terrain });
+  root.add(ground);
+  if (ground.update) { ground.update(G.camera, 1e9); (G.campusTick = G.campusTick || []).push(() => ground.update(G.camera)); }
   const trees = zone.props.filter((p) => !covers(p.x, p.z) && !(plaza && plaza.mod.inPlaza(p.x, p.z, 1))).concat(plaza ? plaza.mod.plazaTrees() : [])
     .map((p) => ({ ...p, y: terrain.heightAt(p.x, p.z) }));
-  const grass = buildGrass(zone, { ...(walk ? { step: 0.17, far: 14 } : {}), terrain }), treeG = buildTrees({ ...zone, props: trees }, { terrain });
+  const grass = buildGrass(zone, { ...(walk ? { step: 0.17, far: 14 } : {}), terrain, covers }), treeG = buildTrees({ ...zone, props: trees }, { terrain, covers });
   root.add(grass, treeG);
   (G.campusTick = G.campusTick || []).push((tt) => { grass.update(G.camera, tt); treeG.update(G.camera); });
   lap('ground', t);
@@ -175,7 +192,14 @@ export async function buildHifi(G, zone, { walk = false } = {}) {
   // street layer
   t = performance.now();
   let street = null;
-  try { street = buildStreet(G, zone, (x, z) => covers(x, z) || (plaza && plaza.mod.inPlaza(x, z, 2)) || (walcMod && walcMod.walcFloor(x, z) !== undefined), { terrain }); root.add(street); } catch (e) { console.error('[hifi] street failed', e); }
+  const streetCovers = (x, z) => covers(x, z) || (plaza && plaza.mod.inPlaza(x, z, 2)) || (walcMod && walcMod.walcFloor(x, z) !== undefined);
+  // roads.js (streamed street geometry + markings) replaces street.js road lines and crosswalks; ?roads=0 for the old ones
+  let roads = null;
+  if (param('roads') !== '0') {
+    try { roads = buildRoads(G, zone, { terrain, covers: streetCovers, base: BASE + 'hifi/streets/' }); root.add(roads); G.campusTick.push(() => roads.update(G.camera)); } catch (e) { console.error('[hifi] roads failed', e); roads = null; }
+  }
+  lap('roads', t); t = performance.now();
+  try { street = buildStreet(G, zone, streetCovers, { terrain, noRoads: !!roads }); root.add(street); } catch (e) { console.error('[hifi] street failed', e); }
   lap('street', t);
 
   // walk-mode extras
@@ -199,6 +223,7 @@ export async function buildHifi(G, zone, { walk = false } = {}) {
   const start = vp.start ? { x: vp.start.x, z: vp.start.z, yaw: vp.start.yaw } : { x: s0.x, z: s0.z, yaw: s0.yaw || 0 };
   if (vp.start && arena) arena.moveTo(start.x, start.z);
   G.walkStart = start;
+  if (roads) { t = performance.now(); roads.update({ position: new Vector3(start.x, terrain.heightAt(start.x, start.z) + 1.7, start.z) }, 1e9); lap('roadTiles', t); }
 
   // prewarm: upload textures + compile materials of the whole level (hidden LODs and culled hotspots too) behind the loading screen
   const warm = param('prewarm') === '0' ? null : installPrewarm(G, root);
@@ -220,7 +245,7 @@ export async function buildHifi(G, zone, { walk = false } = {}) {
     for (let i = 0; i < Math.min(4, list.length); i++) ib.push(list[i]);
   };
   const level = {
-    root, campus: data, terrain, hifi: { hot, old, nav, arena, viewpoints: vp, street, far: farL, massing: massRoot, ms, warm, probes, terrain },
+    root, campus: data, terrain, hifi: { hot, old, nav, arena, viewpoints: vp, street, roads, far: farL, massing: massRoot, ms, warm, probes, terrain },
     playerStart: { pos: new Vector3(start.x, terrain.heightAt(start.x, start.z), start.z), yaw: start.yaw },
     spawns: zone.spawns, objectives: [], extraction: null, enemySpawns, zones: [], interiorBoxes: interiors.slice(0, 4),
     cinematicPath: TOUR, coverPoints: [], skylights: [], shedLights: [], placed: [], explosives: [],

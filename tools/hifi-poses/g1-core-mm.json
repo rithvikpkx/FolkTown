@@ -1,0 +1,9 @@
+{
+  "mm-hello": { "h": "memorial-mall", "cam": "-53,1.45,251.75,0,0.3,251.75", "fov": 64, "size": 800 },
+  "mm-plaque": { "h": "memorial-mall", "cam": "-50.6,1.5,251.75,-48.6,0,251.75", "fov": 60, "size": 800 },
+  "mm-gate": { "h": "memorial-mall", "cam": "15.5,1.6,251.6,-20,0.6,251.7", "fov": 66, "size": 800 },
+  "mm-fountain": { "h": "memorial-mall", "cam": "-64,1.7,236,-48,2.5,224", "fov": 62, "size": 800 },
+  "mm-aerial": { "h": "memorial-mall", "cam": "-20,120,330,-20,0,250", "fov": 50, "size": 800 },
+  "mm-far": { "h": "memorial-mall", "cam": "-420,60,260,-20,0,255", "fov": 20, "size": 800 },
+  "mm-farq": { "h": "memorial-mall", "cam": "-20,120,330,-20,0,250", "fov": 50, "size": 800, "q": "&far=1" }
+}

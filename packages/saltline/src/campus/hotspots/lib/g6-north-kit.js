@@ -1,6 +1,6 @@
 // G6-north shared kit (cary-quad, mackey, stadium-mall, slayter): canvas textures, wall-with-openings, gable roofs, LOD switch.
 // Lives in lib/ so import.meta.glob('hotspots/*.js') does not pick it up.
-import { BoxGeometry, CanvasTexture, Mesh, MeshBasicMaterial } from 'three';
+import { BoxGeometry, BufferGeometry, CanvasTexture, Float32BufferAttribute, LineBasicMaterial, LineSegments, Mesh, MeshBasicMaterial } from 'three';
 import { rng } from './common.js';
 
 export const ct = (c, srgb = true) => { const t = new CanvasTexture(c); t.wrapS = t.wrapT = 1000; t.anisotropy = 8; if (srgb) t.colorSpace = 'srgb'; return t; };
@@ -222,3 +222,75 @@ export function lodSwitch(group, near, far, C, FAR, extra) {
   return pump;
 }
 export const meshes = (bufs, group) => { let tris = 0; for (const b of Object.values(bufs)) if (b.tris) { group.add(b.mesh()); tris += b.tris; } return tris; };
+
+// ---------- solids of revolution / beams (added in the build phase) ----------
+const sub3 = (a, b) => [a[0] - b[0], a[1] - b[1], a[2] - b[2]], crs = (a, b) => [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]];
+const nrm = (a) => { const l = Math.hypot(a[0], a[1], a[2]) || 1; return [a[0] / l, a[1] / l, a[2] / l]; };
+export { nrm, crs, sub3 };
+// push one triangle with explicit per-vertex normals (smooth shading) straight into a Buf
+export function triN(buf, a, b, c, na, nb, nc, ua, ub, uc) {
+  // auto-orient: winding follows the supplied normals (DoubleSide materials flip normals on back faces)
+  const fn = crs(sub3(b, a), sub3(c, a)); if (fn[0] * (na[0] + nb[0] + nc[0]) + fn[1] * (na[1] + nb[1] + nc[1]) + fn[2] * (na[2] + nb[2] + nc[2]) < 0) { [b, c] = [c, b]; [nb, nc] = [nc, nb]; [ub, uc] = [uc, ub]; }
+  for (const [v, n, u] of [[a, na, ua], [b, nb, ub], [c, nc, uc]]) { buf.p.push(v[0], v[1], v[2]); buf.n.push(n[0], n[1], n[2]); buf.uv.push(u[0], u[1]); }
+  buf.tris++;
+}
+// axis-aligned box without bottom
+export function box(b, x0, y0, z0, x1, y1, z1, k = 1) { prism(b, [[x0, z0], [x1, z0], [x1, z1], [x0, z1]], y0, y1, k); }
+// oriented box: centre c [x,z], unit direction u [x,z], half sizes hu (along u) and hv (across)
+export function obox(b, c, u, hu, hv, y0, y1, k = 1, bottom = false) {
+  const v = [-u[1], u[0]], P = (s, t) => [c[0] + u[0] * s + v[0] * t, c[1] + u[1] * s + v[1] * t];
+  prism(b, [P(-hu, -hv), P(hu, -hv), P(hu, hv), P(-hu, hv)], y0, y1, k, true, bottom);
+}
+// rectangular beam p0 -> p1 (3D), width w along the horizontal side vector, height h in the plane containing the beam and up; caps on both ends
+export function beam(b, p0, p1, w, h = w, k = 1) {
+  const d = nrm(sub3(p1, p0)); let s = crs(d, [0, 1, 0]); if (Math.hypot(...s) < 1e-4) s = [1, 0, 0]; s = nrm(s); const t = nrm(crs(s, d));
+  const C = (p, i, j) => [p[0] + s[0] * w / 2 * i + t[0] * h / 2 * j, p[1] + s[1] * w / 2 * i + t[1] * h / 2 * j, p[2] + s[2] * w / 2 * i + t[2] * h / 2 * j];
+  const ring = [[-1, -1], [1, -1], [1, 1], [-1, 1]];
+  for (let i = 0; i < 4; i++) { const [a1, b1] = ring[i], [a2, b2] = ring[(i + 1) % 4]; b.q(C(p0, a1, b1), C(p0, a2, b2), C(p1, a2, b2), C(p1, a1, b1), k, k); }
+  b.q(C(p0, -1, -1), C(p0, -1, 1), C(p0, 1, 1), C(p0, 1, -1), k, k); b.q(C(p1, -1, -1), C(p1, 1, -1), C(p1, 1, 1), C(p1, -1, 1), k, k);
+}
+// smooth solid of revolution at (x,z): prof = [[r, y], ...] bottom -> top; elliptic section sx/sz, rotated by ang (radians about y); uv u = around (0..1)*ku, v = y*kv
+export function lathe(b, x, z, prof, seg = 12, { sx = 1, sz = 1, ang = 0, ku = 1, kv = 1, a0 = 0, a1 = Math.PI * 2 } = {}) {
+  const ca = Math.cos(ang), sa = Math.sin(ang), full = a1 - a0 > 6.28;
+  const P = (r, y, th) => { const lx = Math.cos(th) * r * sx, lz = Math.sin(th) * r * sz; return [x + lx * ca - lz * sa, y, z + lx * sa + lz * ca]; };
+  const N = (i, th) => {
+    const i0 = Math.max(0, i - 1), i1 = Math.min(prof.length - 1, i + 1), dr = prof[i1][0] - prof[i0][0], dy = prof[i1][1] - prof[i0][1];
+    const lx = Math.cos(th) / sx, lz = Math.sin(th) / sz, hl = Math.hypot(lx, lz);
+    if (Math.abs(dy) < 1e-4) return [0, dr < 0 ? 1 : -1, 0];
+    return nrm([(lx * ca - lz * sa) / hl, -dr / dy, (lx * sa + lz * ca) / hl]);
+  };
+  for (let j = 0; j < seg; j++) {
+    const t0 = a0 + (a1 - a0) * (j / seg), t1 = a0 + (a1 - a0) * ((j + 1) / seg);
+    for (let i = 0; i + 1 < prof.length; i++) {
+      const [r0, y0] = prof[i], [r1, y1] = prof[i + 1];
+      const A = P(r0, y0, t0), B = P(r0, y0, t1), Cc = P(r1, y1, t1), D = P(r1, y1, t0), nA = N(i, t0), nB = N(i, t1), nC = N(i + 1, t1), nD = N(i + 1, t0);
+      const uA = [(j / seg) * ku, y0 * kv], uB = [((j + 1) / seg) * ku, y0 * kv], uC = [((j + 1) / seg) * ku, y1 * kv], uD = [(j / seg) * ku, y1 * kv];
+      if (r0 > 1e-5) triN(b, A, D, B, nA, nD, nB, uA, uD, uB);
+      if (r1 > 1e-5) triN(b, B, D, Cc, nB, nD, nC, uB, uD, uC);
+    }
+  }
+  void full;
+}
+// simple closed cylinder (flat shaded sides) with top cap
+export function cylY(b, x, z, r, y0, y1, seg = 8, r1 = r, cap = true) {
+  for (let i = 0; i < seg; i++) {
+    const a0 = (i / seg) * Math.PI * 2, a1 = ((i + 1) / seg) * Math.PI * 2;
+    b.q([x + r * Math.cos(a0), y0, z + r * Math.sin(a0)], [x + r * Math.cos(a1), y0, z + r * Math.sin(a1)], [x + r1 * Math.cos(a1), y1, z + r1 * Math.sin(a1)], [x + r1 * Math.cos(a0), y1, z + r1 * Math.sin(a0)], 1, 1);
+    if (cap && r1 > 0) b.tri([x, y1, z], [x + r1 * Math.cos(a1), y1, z + r1 * Math.sin(a1)], [x + r1 * Math.cos(a0), y1, z + r1 * Math.sin(a0)], [0, 0], [1, 0], [0, 1]);
+  }
+}
+// thin line set (cables etc.): pairs of 3D points -> LineSegments
+export function lines(pairs, color = 0xc8ccd0, opacity = 1) {
+  const g = new BufferGeometry(); g.setAttribute('position', new Float32BufferAttribute(pairs.flat(2), 3));
+  return new LineSegments(g, new LineBasicMaterial({ color, transparent: opacity < 1, opacity }));
+}
+
+// hexahedron from 4 bottom + 4 top corners (3D, same order); all 6 faces, wound outward from the centroid
+export function box8(b, B, T, k = 1) {
+  const c = [0, 1, 2].map((i) => (B.reduce((s, p) => s + p[i], 0) + T.reduce((s, p) => s + p[i], 0)) / 8);
+  const quad = (p0, p1, p2, p3) => { const fn = crs(sub3(p1, p0), sub3(p2, p0)), m = [0, 1, 2].map((i) => (p0[i] + p2[i]) / 2); if (fn[0] * (m[0] - c[0]) + fn[1] * (m[1] - c[1]) + fn[2] * (m[2] - c[2]) < 0) b.q(p0, p3, p2, p1, k, k); else b.q(p0, p1, p2, p3, k, k); };
+  for (let i = 0; i < 4; i++) { const j = (i + 1) % 4; quad(B[i], B[j], T[j], T[i]); }
+  quad(B[0], B[1], B[2], B[3]); quad(T[0], T[1], T[2], T[3]);
+}
+// count draw calls (meshes, lines, instanced) in a subtree
+export const drawCount = (o) => { let n = 0; o.traverse((c) => { if (c.isMesh || c.isLine || c.isPoints) n++; }); return n; };

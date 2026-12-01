@@ -1,6 +1,6 @@
 # Integrator: `hifi-campus` region, hotspot loader, shooter + walk on the high-fidelity map
 
-Branch `hifi/integrator` (off `high-fidelity-maps` @ d976982). The brief is in `docs/hifi-map.md` (Integrator row) and the coordinator's message.
+Branch `hifi/integrator` (off `high-fidelity-maps` @ d976982; interim commit b9bca2b, then fast-forwarded to `high-fidelity-maps` c5b787f with the merged building branches). The brief is in `docs/hifi-map.md` (Integrator row) and the coordinator's message.
 
 ## Status (wired, 2026-12-01)
 
@@ -145,6 +145,10 @@ See "Checks and measurements" at the end.
 - Arenas are untuned: centres and radius are first guesses, and there are no cover points or objectives.
 - The shooter's player start is the zone spawn next to the Bell Tower. `?at=` overrides it.
 - Grass can show through at the edges of some paved OSM areas, because the ground mask resolution is about 0.43 m/px.
+- `windsor` and `cary-quad` have no module yet; fast travel lists them as massing, and `[`/`]` skip them.
+- Performance with every module loaded is about the 45 fps target on a shared M1: 46–52 fps live at most spots, 38 in walk mode at the Union. The bench p99 is high (100–200 ms) because textures upload and facade chunks build lazily as the camera moves. Prewarming textures behind the loading screen would be the next step.
+- `props-statue` takes about 0.9 s to build, about 9× the slowest other module. It is G7's to optimise.
+- Merge note: G2 changed `hotspots/union.js` and G1 changed `hotspots/memorial-mall.js`. Each file was changed by only one team, so git merges them cleanly, but the merged tree must keep those versions.
 
 ### Done earlier (WIP commit bdc203f)
 
@@ -204,3 +208,51 @@ See "Checks and measurements" at the end.
 - The OSM nav grid at 2 m cells over 1770×1140 m is about 504k cells, which is fine.
 - `public/campus/walk` is 32 MB. Watch the `dist` size.
 - Overpass: a request without a User-Agent gets 406. overpass-api.de answered; kumi.systems did not.
+
+## Checks and measurements (1 December 2026)
+
+- `node tools/saltline-check.mjs`: exit 0: ready, 361 frames, 0 console errors (shot `tools/shots/saltline.png`)
+- `PAGE='index.html?walk=1' node tools/saltline-check.mjs`: exit 0: ready, 230 frames, 0 console errors
+- `dist` size: 63 MB (`packages/saltline/dist`)
+- Browser probes, headless Chrome with ANGLE Metal on the M1, against a Vite dev server: no console errors on any of these pages:
+  - `/?autostart=1`
+  - `?walk=1`
+  - `?walk=1&stubs=1`
+  - `?zone=purdue-mall`
+  - `?at=props-statue` (shooter and walk)
+  - `?stubs=1` with `__travel('stub-box')`
+  - the `T` menu
+- Load timings: `buildHifi` total 0.35–1.8 s, depending on machine load. Hotspots take 0.2–0.6 s, nav 0.05–0.27 s and street 0.03–0.1 s.
+- Stubs:
+  - `stub-box` replaced its massing building (`replaced` went from 2 to 3) and travel took me to it;
+  - `stub-throw` was listed in `failed` and the game ran on.
+- Bots spawned 30–110 m from the player, inside the arena: 7 at the Bell Tower and 8 at the statue.
+- `?bench=1`, `q=medium`, uncapped, 1440×813, other teams' jobs running at the same time:
+
+  | Page | Median frame | p99 | Bench fps | Draw calls / triangles |
+  |---|---|---|---|---|
+  | hifi shooter (3 base hotspots) | 9.7 ms | 26.5 ms | 92 | 324 / 1.16 M |
+  | old map `?zone=purdue-mall` | 11.3 ms | 22.5 ms | 85 | 201 / 0.74 M |
+  | hifi walk `?walk=1` | 5.3 ms | 75.5 ms | 97 | 437 / 1.65 M |
+
+  The live counter in a gameplay session at the spawn read 48 fps at scale 1.0. Under heavy load from other teams it read 24 fps on hifi against 23 on the old map, with dynamic resolution at 0.6 for both.
+- All-buildings run: every team's module together. This was a local preview built from the integrator commit plus the working copies of all seven teams' `hotspots/` and `public/campus/hifi/`, with G1's `env/trees.js` and G2's `union.js`. Same Chrome setup, other teams' jobs running at the same time.
+  - **All 31 modules loaded and none failed.** 25 massing buildings were replaced. `old` is all false: the old tower, fountain, WALC and plaza are suppressed.
+  - Viewpoints: 31 are `built`. `windsor` and `cary-quad` are `massing`, because they have no module yet.
+  - Total build time 1.7–3.7 s. Hotspots take 1.6–2.8 s; `props-statue` alone takes about 0.9 s, every other module 5–105 ms.
+  - Shooter at spawn: 240 calls, 0.94 M triangles, live counter **46 fps** at scale 0.9.
+  - `?bench=1` shooter: median 10.8 ms, p99 201 ms (load hitches), 43 fps.
+  - `?walk=1&bench=1`: median 13.5 ms, p99 96 ms, 56 fps, 458 calls, 1.5 M triangles.
+  - Live counter at viewpoints, dynamic scale 0.6–0.7:
+
+    | Viewpoint | fps |
+    |---|---|
+    | `?at=belltower` (shooter) | 52 |
+    | `?at=cordova` (shooter) | 49 |
+    | `?walk=1&at=walc` | 48 |
+    | `?walk=1&at=props-statue` | 50 |
+    | `?walk=1&at=union` | 38 (densest spot) |
+
+  - No console errors on any page.
+  - `?hide=` sweep at the Union (walk): 650/350/250 m left 28/13/6 hotspot groups visible, but draw calls only went 329/320/290. Distant hotspots are not the bottleneck, so the default stays at 650 m, which keeps the Bell Tower and Union crisp from across campus.
+  - Shots: `docs/hifi/shots/integrator/merged-*.jpg`.

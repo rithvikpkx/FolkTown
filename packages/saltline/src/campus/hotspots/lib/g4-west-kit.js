@@ -1,0 +1,310 @@
+// G4 west kit (honors.js, hagle.js, bechtel.js, bcc.js): materials, canvas textures, and merged-geometry builders in world coordinates.
+// Conventions: x east, z south, y up, metres. A "face" is a wall line a->b ([x,z]) with an outward normal n; P(s, y, o) = point s m along the wall, y up, o m out.
+// Buf.q(P(s0,y0), P(s1,y0), P(s1,y1), P(s0,y1)) gives normal (-tz, tx) = n, so faces are built with n = (-tz, tx) and flipped by an inPoly test when a ring is given.
+// Every builder writes into a per-material Buf (near) or a far Buf; kit.finish() turns them into one mesh per material and a near/far LOD switch.
+import { BoxGeometry, CanvasTexture, Color, EquirectangularReflectionMapping, Group, Mesh, MeshBasicMaterial, MeshStandardMaterial, DoubleSide, RepeatWrapping, SRGBColorSpace } from 'three';
+import { Buf, fillPoly, inPoly, rng, tex } from './common.js';
+
+export const TEX = 'hifi/g4-west/';
+const cache = new Map();
+const once = (k, f) => { if (!cache.has(k)) cache.set(k, f()); return cache.get(k); };
+const cv = (w, h) => Object.assign(document.createElement('canvas'), { width: w, height: h });
+const ctex = (c, srgb = true) => { const t = new CanvasTexture(c); t.wrapS = t.wrapT = RepeatWrapping; t.anisotropy = 8; if (srgb) t.colorSpace = SRGBColorSpace; return t; };
+const hasDoc = typeof document !== 'undefined';
+export const QS = typeof location !== 'undefined' ? new URLSearchParams(location.search) : new URLSearchParams();
+
+// ---------------- canvas textures ----------------
+// ashlar: blocks bw x bh m on a tile of `tile` m; joints darker; per-block tone variation and fine speckle (limestone / cast stone)
+export function ashlarTex({ base = [216, 208, 192], tile = 4, bw = 1.33, bh = 0.67, joint = 0.012, vary = 10, seed = 3, px = 512, bond = 0.5 } = {}) {
+  return once('ashlar' + base + tile + bw + bh + seed, () => {
+    const R = rng(seed), c = cv(px, px), g = c.getContext('2d'), s = px / tile;
+    g.fillStyle = `rgb(${base.map((v) => v - 40).join(',')})`; g.fillRect(0, 0, px, px);
+    const rows = Math.round(tile / bh), cols = Math.round(tile / bw);
+    for (let r = 0; r < rows; r++) for (let k = -1; k <= cols; k++) {
+      const x = (k + (r % 2 ? bond : 0)) * (px / cols), y = r * (px / rows), q = (R() - 0.5) * vary;
+      g.fillStyle = `rgb(${base.map((v) => Math.round(v + q)).join(',')})`; g.fillRect(x + joint * s, y + joint * s, px / cols - 2 * joint * s, px / rows - 2 * joint * s);
+    }
+    const im = g.getImageData(0, 0, px, px), d = im.data;
+    for (let i = 0; i < d.length; i += 4) { const n = (R() - 0.5) * 14; d[i] += n; d[i + 1] += n; d[i + 2] += n; }
+    g.putImageData(im, 0, 0);
+    for (let i = 0; i < 40; i++) { g.fillStyle = `rgba(${R() < 0.5 ? '90,80,60' : '255,250,240'},0.035)`; g.beginPath(); g.ellipse(R() * px, R() * px, 20 + R() * 60, 10 + R() * 40, R() * 3, 0, 7); g.fill(); }
+    return ctex(c);
+  });
+}
+// asphalt shingles, 2 m tile: 14 courses, staggered tabs, charcoal with blend variation
+export function shingleTex({ base = [62, 60, 60], seed = 7 } = {}) {
+  return once('shingle' + base, () => {
+    const R = rng(seed), c = cv(512, 512), g = c.getContext('2d'), rows = 14, rh = 512 / rows, tw = 512 / 6;
+    g.fillStyle = '#1e1d1d'; g.fillRect(0, 0, 512, 512);
+    for (let r = 0; r < rows; r++) for (let k = -1; k < 7; k++) {
+      const x = k * tw + (r % 2 ? tw / 2 : 0) + (R() - 0.5) * 8, q = (R() - 0.5) * 22;
+      g.fillStyle = `rgb(${base.map((v) => Math.round(v + q)).join(',')})`; g.fillRect(x + 1, r * rh + 1, tw - 2, rh - 2);
+      g.fillStyle = 'rgba(0,0,0,.28)'; g.fillRect(x + 1, r * rh + rh - 4, tw - 2, 3);
+    }
+    const im = g.getImageData(0, 0, 512, 512), d = im.data;
+    for (let i = 0; i < d.length; i += 4) { const n = (R() - 0.5) * 30; d[i] += n; d[i + 1] += n; d[i + 2] += n; }
+    g.putImageData(im, 0, 0); return ctex(c);
+  });
+}
+// metal panels: panel pw x ph m, tile 4 m, light seams; ribs = horizontal corrugation count per panel (0 = flat panels)
+export function panelTex({ base = [186, 190, 194], pw = 1.0, ph = 2.0, ribs = 0, seed = 5 } = {}) {
+  return once('panel' + base + pw + ph + ribs, () => {
+    const R = rng(seed), c = cv(512, 512), g = c.getContext('2d'), s = 512 / 4;
+    g.fillStyle = `rgb(${base.map((v) => v - 50).join(',')})`; g.fillRect(0, 0, 512, 512);
+    for (let y = 0; y < 4; y += ph) for (let x = 0; x < 4; x += pw) {
+      const q = (R() - 0.5) * 10; g.fillStyle = `rgb(${base.map((v) => Math.round(v + q)).join(',')})`; g.fillRect(x * s + 1.5, y * s + 1.5, pw * s - 3, ph * s - 3);
+      if (ribs) for (let k = 0; k < ribs; k++) { g.fillStyle = 'rgba(0,0,0,.16)'; g.fillRect(x * s + 1.5, (y + (k + 0.5) * (ph / ribs)) * s, pw * s - 3, 2); }
+      const gr = g.createLinearGradient(x * s, y * s, x * s, (y + ph) * s); gr.addColorStop(0, 'rgba(255,255,255,.08)'); gr.addColorStop(1, 'rgba(0,0,0,.08)'); g.fillStyle = gr; g.fillRect(x * s, y * s, pw * s, ph * s);
+    }
+    return ctex(c);
+  });
+}
+// scored concrete sidewalk, 4 m tile, 1.5 m squares
+export function sidewalkTex() {
+  return once('sidewalk', () => {
+    const R = rng(9), c = cv(512, 512), g = c.getContext('2d');
+    g.fillStyle = '#b9b6ae'; g.fillRect(0, 0, 512, 512);
+    const im = g.getImageData(0, 0, 512, 512), d = im.data;
+    for (let i = 0; i < d.length; i += 4) { const n = (R() - 0.5) * 22; d[i] += n; d[i + 1] += n; d[i + 2] += n - 2; }
+    g.putImageData(im, 0, 0);
+    for (let i = 0; i < 30; i++) { g.fillStyle = `rgba(${R() < 0.6 ? '80,78,70' : '240,238,230'},0.05)`; g.beginPath(); g.ellipse(R() * 512, R() * 512, 30 + R() * 80, 20 + R() * 50, R() * 3, 0, 7); g.fill(); }
+    g.fillStyle = 'rgba(60,58,54,.55)'; for (let k = 0; k < 4; k++) { g.fillRect(k * 128, 0, 2, 512); g.fillRect(0, k * 128, 512, 2); }
+    return ctex(c);
+  });
+}
+// equirect sky for glass reflections: gradient sky, light clouds, a dark ground band with building silhouettes at the horizon
+export function skyEnv() {
+  return once('sky', () => {
+    if (!hasDoc) return null;
+    const R = rng(21), c = cv(1024, 512), g = c.getContext('2d');
+    const gr = g.createLinearGradient(0, 0, 0, 256); gr.addColorStop(0, '#3f6fb0'); gr.addColorStop(0.75, '#9fbcdc'); gr.addColorStop(1, '#dfe7ee'); g.fillStyle = gr; g.fillRect(0, 0, 1024, 256);
+    for (let i = 0; i < 40; i++) { g.fillStyle = 'rgba(255,255,255,.18)'; g.beginPath(); g.ellipse(R() * 1024, 60 + R() * 150, 40 + R() * 90, 8 + R() * 18, 0, 0, 7); g.fill(); }
+    const gg = g.createLinearGradient(0, 256, 0, 512); gg.addColorStop(0, '#6c6a62'); gg.addColorStop(1, '#3a3a36'); g.fillStyle = gg; g.fillRect(0, 256, 1024, 256);
+    for (let x = 0; x < 1024;) { const w = 20 + R() * 70, h = 6 + R() * 40; g.fillStyle = R() < 0.5 ? '#7a5446' : '#5d6168'; g.fillRect(x, 256 - h, w, h + 2); x += w + R() * 30; }
+    for (let x = 0; x < 1024; x += 6 + R() * 30) { g.fillStyle = 'rgba(40,70,40,.5)'; g.beginPath(); g.arc(x, 250, 6 + R() * 14, 0, 7); g.fill(); }
+    const t = new CanvasTexture(c); t.mapping = EquirectangularReflectionMapping; t.colorSpace = SRGBColorSpace; return t;
+  });
+}
+// ornamental grass tuft (alpha-tested blades), used on crossed quads
+export function grassTex({ col = [176, 152, 102], seed = 13 } = {}) {
+  return once('grass' + col, () => {
+    const R = rng(seed), c = cv(128, 128), g = c.getContext('2d');
+    for (let i = 0; i < 90; i++) { const x0 = 64 + (R() - 0.5) * 30, x1 = 64 + (R() - 0.5) * 130, y1 = 4 + R() * 50, q = (R() - 0.5) * 50; g.strokeStyle = `rgb(${col.map((v) => Math.round(v + q)).join(',')})`; g.lineWidth = 1.5 + R() * 2; g.beginPath(); g.moveTo(x0, 128); g.quadraticCurveTo((x0 + x1) / 2, 60, x1, y1); g.stroke(); }
+    const t = ctex(c); t.wrapS = t.wrapT = 1001; return t;
+  });
+}
+// a text sign on a transparent canvas (letters only); returns a CanvasTexture and its aspect
+export function textTex(text, { font = 'bold 120px "Trajan Pro", Georgia, serif', color = '#e8e2d2', h = 160, pad = 20, stroke = null, bg = null, spacing = 0 } = {}) {
+  return once('text' + text + font + color + bg, () => {
+    const c0 = cv(16, 16).getContext('2d'); c0.font = font; const w = Math.ceil(c0.measureText(text).width + spacing * text.length) + pad * 2;
+    const c = cv(w, h), g = c.getContext('2d'); if (bg) { g.fillStyle = bg; g.fillRect(0, 0, w, h); }
+    g.font = font; g.textBaseline = 'middle'; g.fillStyle = color; if ('letterSpacing' in g) g.letterSpacing = spacing + 'px';
+    if (stroke) { g.strokeStyle = stroke; g.lineWidth = 6; g.strokeText(text, pad, h / 2); } g.fillText(text, pad, h / 2);
+    const t = ctex(c); t.wrapS = t.wrapT = 1001; return { t, aspect: w / h };
+  });
+}
+
+// ---------------- materials ----------------
+export function materials(extra = {}) {
+  const env = skyEnv();
+  const T = (f, o) => once('tex:' + f, () => tex(TEX + f, o));
+  const S = (o) => new MeshStandardMaterial({ side: DoubleSide, ...o });
+  const POFF = { polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 };
+  const M = {
+    brickRed: S({ map: T('brick-red.jpg'), normalMap: T('brick-red-n.jpg', { srgb: false }), roughness: 0.9, color: 0xffffff }),
+    brickOrange: S({ map: T('brick-orange.jpg'), normalMap: T('brick-orange-n.jpg', { srgb: false }), roughness: 0.9 }),
+    // tinted variants: Purdue's west-campus brick is a deeper red-brown than the raw scans
+    brickBrown: S({ map: T('brick-orange.jpg'), normalMap: T('brick-orange-n.jpg', { srgb: false }), roughness: 0.9, color: 0xc88f80 }),
+    brickDeep: S({ map: T('brick-red.jpg'), normalMap: T('brick-red-n.jpg', { srgb: false }), roughness: 0.9, color: 0xb88a80 }),
+    stone: S({ map: ashlarTex(), roughness: 0.85 }),
+    caststone: S({ map: ashlarTex({ base: [222, 206, 166], bw: 1.0, bh: 0.5, seed: 4 }), roughness: 0.85 }),
+    trim: S({ color: 0xd6cfbf, roughness: 0.8 }),
+    glass: S({ color: 0x5d7286, metalness: 0.9, roughness: 0.06, envMap: env, envMapIntensity: 1.0 }),
+    glassDark: S({ color: 0x2e3a46, metalness: 0.85, roughness: 0.1, envMap: env, envMapIntensity: 0.8 }),
+    frame: S({ color: 0x2f3236, metalness: 0.5, roughness: 0.45 }),
+    alum: S({ color: 0xb4b9be, metalness: 0.7, roughness: 0.35, envMap: env, envMapIntensity: 0.6 }),
+    panel: S({ map: panelTex(), metalness: 0.55, roughness: 0.38, envMap: env, envMapIntensity: 0.7 }),
+    dark: S({ color: 0x2a2b2d, metalness: 0.3, roughness: 0.6 }),
+    shingle: S({ map: shingleTex(), roughness: 0.95 }),
+    roofFlat: S({ color: 0xcfcfcb, roughness: 0.95 }),
+    wood: S({ color: 0xa8673a, roughness: 0.7 }),
+    iron: S({ color: 0x1b1c1e, metalness: 0.6, roughness: 0.5 }),
+    lampGlass: S({ color: 0xfff4dc, emissive: 0x5a5040, roughness: 0.3 }),
+    walk: S({ map: sidewalkTex(), roughness: 0.95, ...POFF }),
+    pave: S({ color: 0xa9a49a, roughness: 0.95, ...POFF }),
+    mulch: S({ color: 0x3d2c22, roughness: 1, ...POFF }),
+    shrub: S({ color: 0x3f5a2c, roughness: 1 }),
+    grass: S({ map: grassTex(), alphaTest: 0.45, roughness: 1 }),
+    grassGreen: S({ map: grassTex({ col: [92, 112, 58], seed: 14 }), alphaTest: 0.45, roughness: 1 }),
+    lawn: S({ color: 0x6f8240, roughness: 1, ...POFF }),
+    white: S({ color: 0xe9e7e1, roughness: 0.6 }),
+    interior: S({ color: 0xe8dcc0, emissive: 0x30281c, roughness: 0.9 }),
+    ...extra,
+  };
+  return M;
+}
+
+// ---------------- geometry kit ----------------
+export class Kit {
+  constructor(M) { this.M = M; this.B = {}; this.F = {}; this.extra = []; }
+  b(k) { if (!this.M[k]) throw new Error('no material ' + k); return (this.B[k] ??= new Buf(this.M[k])); }
+  f(k) { return (this.F[k] ??= new Buf(this.M[k])); }
+  // face from wall line a->b; ring (optional) makes n point out of the ring
+  face(a, b, ring) {
+    let L = Math.hypot(b[0] - a[0], b[1] - a[1]), tx = (b[0] - a[0]) / L, tz = (b[1] - a[1]) / L;
+    if (ring) { const mx = (a[0] + b[0]) / 2 - tz * 0.3, mz = (a[1] + b[1]) / 2 + tx * 0.3; if (inPoly(mx, mz, ring)) { [a, b] = [b, a]; tx = -tx; tz = -tz; } }
+    return { a, b, L, t: [tx, tz], n: [-tz, tx], P: (s, y, o = 0) => [a[0] + tx * s - tz * o, y, a[1] + tz * s + tx * o] };
+  }
+  // part of a face from s0 to s1 (same direction / normal), optionally pushed out by o
+  sub(f, s0, s1, o = 0) { const a = f.P(s0, 0, o), b = f.P(s1, 0, o); return this.face([a[0], a[2]], [b[0], b[2]]); }
+  // station of a world point along a face
+  sAt(f, x, z) { return (x - f.a[0]) * f.t[0] + (z - f.a[1]) * f.t[1]; }
+  quad(buf, f, s0, y0, s1, y1, o = 0, k = 1, u0 = 0) { buf.q(f.P(s0, y0, o), f.P(s1, y0, o), f.P(s1, y1, o), f.P(s0, y1, o), k, k, [[(s0 + u0) * k, y0 * k], [(s1 + u0) * k, y0 * k], [(s1 + u0) * k, y1 * k], [(s0 + u0) * k, y1 * k]]); }
+  // wall between y0..y1 with rectangular holes [s0,y0,s1,y1]; cells merged along each row
+  wall(key, f, y0, y1, k = 1, holes = [], o = 0, u0 = 0, far = false) {
+    const buf = far ? this.f(key) : this.b(key);
+    const hs = holes.filter((h) => h[3] > y0 && h[1] < y1 && h[2] > 0 && h[0] < f.L);
+    if (!hs.length) return this.quad(buf, f, 0, y0, f.L, y1, o, k, u0);
+    const xs = [...new Set([0, f.L, ...hs.flatMap((h) => [Math.max(0, h[0]), Math.min(f.L, h[2])])])].sort((a, b) => a - b);
+    const ys = [...new Set([y0, y1, ...hs.flatMap((h) => [Math.max(y0, h[1]), Math.min(y1, h[3])])])].sort((a, b) => a - b);
+    for (let j = 0; j + 1 < ys.length; j++) {
+      const cy = (ys[j] + ys[j + 1]) / 2; let start = null;
+      for (let i = 0; i + 1 <= xs.length; i++) {
+        const open = i + 1 < xs.length && !hs.some((h) => (xs[i] + xs[i + 1]) / 2 > h[0] && (xs[i] + xs[i + 1]) / 2 < h[2] && cy > h[1] && cy < h[3]);
+        if (open && start === null) start = xs[i];
+        if (!open && start !== null) { this.quad(buf, f, start, ys[j], xs[i], ys[j + 1], o, k, u0); start = null; }
+      }
+    }
+  }
+  // closed block proud of a face: from offset o0 to o1 (front), back omitted
+  slab(key, f, s0, y0, s1, y1, o0, o1, k = 1, far = false) {
+    const B = far ? this.f(key) : this.b(key), P = f.P;
+    this.quad(B, f, s0, y0, s1, y1, o1, k);
+    B.q(P(s0, y1, o1), P(s1, y1, o1), P(s1, y1, o0), P(s0, y1, o0), k, k); B.q(P(s0, y0, o0), P(s1, y0, o0), P(s1, y0, o1), P(s0, y0, o1), k, k);
+    B.q(P(s0, y0, o0), P(s0, y0, o1), P(s0, y1, o1), P(s0, y1, o0), k, k); B.q(P(s1, y0, o1), P(s1, y0, o0), P(s1, y1, o0), P(s1, y1, o1), k, k);
+  }
+  // recessed window: glass at -dep, reveals, frame + mullion grid, sill/lintel
+  win(f, s0, y0, s1, y1, o = {}) {
+    const { dep = 0.2, cols = 1, rows = 1, fw = 0.06, frame = 'frame', rev = 'trim', glass = 'glass', sill = 'trim', lintel = null, sillH = 0.12, sillO = 0.07, lintH = 0.3, colsAt = null, rowsAt = null, interior = 0 } = o;
+    const B = this.b(glass), P = f.P;
+    this.quad(B, f, s0, y0, s1, y1, -dep);
+    if (interior) this.quad(this.b('interior'), f, s0 + 0.1, y0, s1 - 0.1, y0 + (y1 - y0) * interior, -dep - 1.2); // lit ceiling/back wall hint
+    if (dep > 0.01) { const R = this.b(rev); R.q(P(s0, y0, 0), P(s0, y0, -dep), P(s0, y1, -dep), P(s0, y1, 0)); R.q(P(s1, y0, -dep), P(s1, y0, 0), P(s1, y1, 0), P(s1, y1, -dep)); R.q(P(s0, y1, 0), P(s0, y1, -dep), P(s1, y1, -dep), P(s1, y1, 0)); R.q(P(s0, y0, -dep), P(s0, y0, 0), P(s1, y0, 0), P(s1, y0, -dep)); }
+    const d = -dep, fo = d + 0.05;
+    const fr = (a0, b0, a1, b1) => this.slab(frame, f, a0, b0, a1, b1, d, fo);
+    fr(s0, y0, s0 + fw, y1); fr(s1 - fw, y0, s1, y1); fr(s0, y0, s1, y0 + fw); fr(s0, y1 - fw, s1, y1);
+    const cs = colsAt || Array.from({ length: cols - 1 }, (_, i) => s0 + ((i + 1) * (s1 - s0)) / cols);
+    const rs = rowsAt || Array.from({ length: rows - 1 }, (_, i) => y0 + ((i + 1) * (y1 - y0)) / rows);
+    for (const c of cs) fr(c - fw / 2, y0, c + fw / 2, y1);
+    for (const r of rs) fr(s0, r - fw / 2, s1, r + fw / 2);
+    if (sill) this.slab(sill, f, s0 - 0.08, y0 - sillH, s1 + 0.08, y0, 0, sillO);
+    if (lintel) this.slab(lintel, f, s0 - 0.1, y1, s1 + 0.1, y1 + lintH, 0, 0.03);
+  }
+  // world-axis or oriented box from a ring of 4 corners (closed prism, top + bottom)
+  prism(key, ring, y0, y1, k = 1, { top = true, bottom = false, far = false, u0 = 0 } = {}) {
+    const B = far ? this.f(key) : this.b(key); let acc = u0;
+    for (let i = 0; i < ring.length; i++) { const a = ring[i], b = ring[(i + 1) % ring.length], L = Math.hypot(b[0] - a[0], b[1] - a[1]); if (L < 1e-4) continue; B.q([a[0], y0, a[1]], [b[0], y0, b[1]], [b[0], y1, b[1]], [a[0], y1, a[1]], k, k, [[acc * k, y0 * k], [(acc + L) * k, y0 * k], [(acc + L) * k, y1 * k], [acc * k, y1 * k]]); acc += L; }
+    if (top) fillPoly(B, ring, y1, k); if (bottom) fillPoly(B, ring, y0, k);
+  }
+  box(key, x0, y0, z0, x1, y1, z1, k = 1, far = false) { this.prism(key, [[x0, z0], [x1, z0], [x1, z1], [x0, z1]], y0, y1, k, { far, bottom: y0 > 0.05 }); }
+  // oriented rectangle helpers: r = {c:[x,z], u:[ux,uz] unit, L, W}; local (a along u, b along v=(-uz,ux))
+  rpt(r, a, b) { return [r.c[0] + r.u[0] * a - r.u[1] * b, r.c[1] + r.u[1] * a + r.u[0] * b]; }
+  rring(r, ea = 0, eb = 0) { const a = r.L / 2 + ea, b = r.W / 2 + eb; return [this.rpt(r, -a, -b), this.rpt(r, a, -b), this.rpt(r, a, b), this.rpt(r, -a, b)]; }
+  obox(key, r, y0, y1, k = 1, far = false) { this.prism(key, this.rring(r), y0, y1, k, { far, bottom: y0 > 0.05 }); }
+  // cylinder / arc wall (segments), optional caps; a0..a1 radians measured from +x toward +z
+  cyl(key, cx, cz, R, y0, y1, n = 16, { a0 = 0, a1 = Math.PI * 2, top = true, k = 1, far = false } = {}) {
+    const B = far ? this.f(key) : this.b(key), pts = [];
+    for (let i = 0; i <= n; i++) { const a = a0 + ((a1 - a0) * i) / n; pts.push([cx + Math.cos(a) * R, cz + Math.sin(a) * R]); }
+    let acc = 0;
+    for (let i = 0; i < n; i++) { const a = pts[i], b = pts[i + 1], L = Math.hypot(b[0] - a[0], b[1] - a[1]); B.q([a[0], y0, a[1]], [b[0], y0, b[1]], [b[0], y1, b[1]], [a[0], y1, a[1]], k, k, [[acc * k, y0 * k], [(acc + L) * k, y0 * k], [(acc + L) * k, y1 * k], [acc * k, y1 * k]]); acc += L; }
+    if (top) fillPoly(B, a1 - a0 >= 6.28 ? pts.slice(0, n) : [[cx, cz], ...pts], y1, k);
+    return pts;
+  }
+  // pitched roof over an oriented rectangle r: ridge along r.u. ends: 'gable' | 'hip' per end [a-, a+]. top caps the height (flat top / mansard).
+  roof(r, { eave, pitch = 45, top = Infinity, ov = 0.45, ends = ['gable', 'gable'], mat = 'shingle', wall = 'brickRed', wallK = 1, fascia = 'dark', far = true, gov = 0.25, soffit = true } = {}) {
+    const tn = Math.tan((pitch * Math.PI) / 180), W2 = r.W / 2, L2 = r.L / 2;
+    const yt = Math.min(top, eave + W2 * tn), d = (yt - eave) / tn, y0 = eave - ov * tn;
+    const ea = ends.map((e) => (e === 'hip' ? L2 + ov : L2 + gov)), ia = ends.map((e) => (e === 'hip' ? Math.max(0, L2 - d) : L2 + gov));
+    const O = (s, a, b, y) => { const p = this.rpt(r, a * s, b); return [p[0], y, p[1]]; };
+    const Bs = [this.b(mat)]; if (far) Bs.push(this.f(mat));
+    const slopeLen = Math.hypot(d + ov, yt - y0);
+    for (const B of Bs) for (const sb of [-1, 1]) { // long sides
+      const a = O(1, -ea[0], sb * (W2 + ov), y0), b = O(1, ea[1], sb * (W2 + ov), y0), c = O(1, ia[1], sb * (W2 - d), yt), dd = O(1, -ia[0], sb * (W2 - d), yt);
+      const wl = ea[0] + ea[1];
+      B.q(a, b, c, dd, 1, 1, [[0, 0], [wl * 0.5, 0], [(ea[0] + ia[1]) * 0.5, slopeLen * 0.5], [(ea[0] - ia[0]) * 0.5, slopeLen * 0.5]]);
+    }
+    for (let e = 0; e < 2; e++) {
+      const s = e ? 1 : -1;
+      if (ends[e] === 'hip') { for (const B of Bs) { const a = O(s, ea[e], -(W2 + ov), y0), b = O(s, ea[e], W2 + ov, y0), c = O(s, ia[e], W2 - d, yt), dd = O(s, ia[e], -(W2 - d), yt); const hl = Math.hypot(ea[e] - ia[e], yt - y0); B.q(a, b, c, dd, 1, 1, [[0, 0], [(W2 + ov) , 0], [(W2 + ov + W2 - d) * 0.5, hl * 0.5], [(W2 + ov - W2 + d) * 0.5, hl * 0.5]]); } }
+      else { // vertical gable wall in the wall plane (a = ±L2), from eave to the ridge / flat top
+        const WB = [this.b(wall)]; if (far) WB.push(this.f(wall));
+        for (const B of WB) {
+          const a = O(s, L2, -W2, eave), b = O(s, L2, W2, eave), c = O(s, L2, W2 - d, yt), dd = O(s, L2, -(W2 - d), yt), k = wallK;
+          B.q(a, b, c, dd, k, k, [[0, eave * k], [r.W * k, eave * k], [(r.W - d) * k, yt * k], [d * k, yt * k]]);
+        }
+        // rake trim (barge board) along both slopes of the gable
+        const tb = this.b(fascia);
+        for (const sb of [-1, 1]) { const p0 = O(s, L2 + gov, sb * (W2 + ov), y0), p1 = O(s, L2 + gov, sb * (W2 - d), yt); tb.q(p0, p1, [p1[0], p1[1] - 0.3, p1[2]], [p0[0], p0[1] - 0.3, p0[2]]); }
+      }
+    }
+    if (W2 - d > 0.02) { // flat top (membrane)
+      const ring = [O(1, -ia[0], -(W2 - d), yt), O(1, ia[1], -(W2 - d), yt), O(1, ia[1], W2 - d, yt), O(1, -ia[0], W2 - d, yt)].map((p) => [p[0], p[2]]);
+      fillPoly(this.b('roofFlat'), ring, yt, 0.3); if (far) fillPoly(this.f('roofFlat'), ring, yt, 0.3);
+    }
+    if (soffit) { // soffit + fascia along the long sides (and hip ends)
+      const fb = this.b(fascia);
+      for (const sb of [-1, 1]) {
+        const a = O(1, -ea[0], sb * (W2 + ov), y0), b = O(1, ea[1], sb * (W2 + ov), y0), aw = O(1, -ea[0], sb * W2, y0), bw = O(1, ea[1], sb * W2, y0);
+        fb.q(aw, bw, b, a); fb.q(a, b, [b[0], y0 - 0.28, b[2]], [a[0], y0 - 0.28, a[2]]);
+      }
+      for (let e = 0; e < 2; e++) if (ends[e] === 'hip') { const s = e ? 1 : -1, a = O(s, ea[e], -(W2 + ov), y0), b = O(s, ea[e], W2 + ov, y0), aw = O(s, L2, -(W2 + ov), y0), bw = O(s, L2, W2 + ov, y0); fb.q(aw, bw, b, a); fb.q(a, b, [b[0], y0 - 0.28, b[2]], [a[0], y0 - 0.28, a[2]]); }
+    }
+    return { yt, d, y0, tn };
+  }
+  // dormer on the long side sb (±1) of roof rect r at position a (centre along u), width w, window height wh
+  dormer(r, rf, sb, a, w, { eave, wh = 1.5, set = 0.6, clad = 'dark', cap = 'shingle', win = {} } = {}) {
+    const tn = rf.tn, bF = sb * (r.W / 2 - set), yb = eave + set * tn - 0.05, yT = yb + wh + 0.5, bIn = sb * (r.W / 2 - (yT - eave) / tn - 0.1);
+    const p = (aa, bb) => this.rpt(r, aa, bb);
+    const fF = this.face(p(a - w / 2, bF), p(a + w / 2, bF)); const out = fF.n[0] * (p(a, bF + sb)[0] - p(a, bF)[0]) + fF.n[1] * (p(a, bF + sb)[1] - p(a, bF)[1]) > 0 ? fF : this.face(p(a + w / 2, bF), p(a - w / 2, bF));
+    const ws = 0.35, we = w - 0.35, wy0 = yb + 0.3, wy1 = wy0 + wh;
+    this.wall(clad, out, yb, yT, 1, [[ws, wy0, we, wy1]]);
+    this.win(out, ws, wy0, we, wy1, { dep: 0.08, cols: 2, sill: null, rev: clad, ...win });
+    for (const s of [-1, 1]) { const f = this.face(p(a + (s * w) / 2, bF), p(a + (s * w) / 2, bIn)); this.quad(this.b(clad), f, 0, yb, f.L, yT); }
+    // low hip cap
+    this.roof({ c: p(a, (bF + bIn) / 2), u: r.u, L: w, W: Math.abs(bF - bIn) }, { eave: yT, pitch: 25, ov: 0.15, ends: ['hip', 'hip'], mat: cap, fascia: clad, far: false, top: yT + 0.5 });
+  }
+  // ornamental grass tuft: three crossed alpha quads
+  tuft(x, z, r = 0.45, h = 0.9, key = 'grass') { const B = this.b(key); for (let j = 0; j < 3; j++) { const a = (j / 3) * Math.PI + x * 1.7, c = Math.cos(a) * r, s = Math.sin(a) * r; B.q([x - c, 0, z - s], [x + c, 0, z + s], [x + c, h, z + s], [x - c, h, z - s], 1, 1, [[0, 0], [1, 0], [1, 1], [0, 1]]); } }
+  // Purdue-style lamp post (black fluted post, lantern head)
+  lamp(x, z, h = 4.2) {
+    this.cyl('iron', x, z, 0.16, 0, 0.6, 8); this.cyl('iron', x, z, 0.07, 0.6, h - 0.5, 6, { top: false });
+    this.box('iron', x - 0.2, h - 0.55, z - 0.2, x + 0.2, h - 0.45, z + 0.2);
+    this.box('lampGlass', x - 0.16, h - 0.45, z - 0.16, x + 0.16, h + 0.05, z + 0.16);
+    this.box('iron', x - 0.22, h + 0.05, z - 0.22, x + 0.22, h + 0.15, z + 0.22); this.cyl('iron', x, z, 0.06, h + 0.15, h + 0.35, 6);
+  }
+  // planar text sign facing along normal n at centre (x,y,z), width w; returns mesh (added to near group)
+  sign(text, { x, y, z, n, w, opts = {}, mat = {} }) {
+    const { t, aspect } = textTex(text, opts), h = w / aspect;
+    const g = new BoxGeometry(w, h, 0.001); const m = new Mesh(g, new MeshStandardMaterial({ map: t, transparent: true, alphaTest: 0.3, roughness: 0.5, metalness: 0.2, ...mat }));
+    m.position.set(x, y, z); m.rotation.y = Math.atan2(n[0], n[1]); this.extra.push(m); return m;
+  }
+  ribbonQ(key, pts, w, y = 0.04, k = 0.25) { const B = this.b(key); let acc = 0; for (let i = 0; i + 1 < pts.length; i++) { const [x0, z0] = pts[i], [x1, z1] = pts[i + 1], L = Math.hypot(x1 - x0, z1 - z0); if (L < 1e-3) continue; const nx = (-(z1 - z0) / L) * (w / 2), nz = ((x1 - x0) / L) * (w / 2); B.tri([x0 + nx, y, z0 + nz], [x1 + nx, y, z1 + nz], [x1 - nx, y, z1 - nz], [x0 * k, z0 * k], [x1 * k, z1 * k], [(x1 - nx * 2) * k, (z1 - nz * 2) * k]); B.tri([x0 + nx, y, z0 + nz], [x1 - nx, y, z1 - nz], [x0 - nx, y, z0 - nz], [x0 * k, z0 * k], [(x1 - nx * 2) * k, (z1 - nz * 2) * k], [(x0 - nx * 2) * k, (z0 - nz * 2) * k]); acc += L; } }
+  flat(key, ring, y = 0.03, k = 0.25) { fillPoly(this.b(key), ring, y, k); }
+  // build meshes and the near/far switch; C = [x,z] centre for the distance test
+  finish(id, C, FAR = 250) {
+    const near = new Group(), far = new Group(); near.name = id + '-near'; far.name = id + '-far';
+    for (const b of Object.values(this.B)) if (b.p.length) near.add(b.mesh());
+    for (const b of Object.values(this.F)) if (b.p.length) far.add(b.mesh());
+    for (const m of this.extra) near.add(m);
+    const group = new Group(); group.name = id; group.add(near, far);
+    const force = QS.get('far') === '1' ? 1 : QS.get('near') === '1' ? 0 : -1;
+    far.visible = force === 1; near.visible = !far.visible;
+    const pump = new Mesh(new BoxGeometry(0.01, 0.01, 0.01), new MeshBasicMaterial({ colorWrite: false, depthWrite: false })); pump.frustumCulled = false; pump.name = id + '-lod';
+    pump.onBeforeRender = (r, sc, cam) => { if (force >= 0) return; const dd = Math.hypot(cam.position.x - C[0], cam.position.z - C[1]), f = dd > FAR + (far.visible ? -15 : 0); far.visible = f; near.visible = !f; };
+    group.add(pump);
+    const tris = Object.values(this.B).reduce((s, b) => s + b.tris, 0) + this.extra.length * 12, trisFar = Object.values(this.F).reduce((s, b) => s + b.tris, 0);
+    return { group, tris, trisFar, draws: near.children.length, drawsFar: far.children.length };
+  }
+}
+export const lerp2 = (a, b, t) => [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t];
+export { Color };

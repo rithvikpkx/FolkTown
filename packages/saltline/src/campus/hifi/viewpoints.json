@@ -123,13 +123,13 @@
  "lawson": {
   "label": "Lawson Computer Science",
   "c": [
-   -243,
-   -41
+   -248,
+   -55
   ],
-  "x": -201.4,
-  "z": -23.8,
-  "yaw": 1.178,
-  "d": 45
+  "x": -212,
+  "z": 4,
+  "yaw": 0.807,
+  "d": 69.1
  },
  "armory": {
   "label": "Armory",

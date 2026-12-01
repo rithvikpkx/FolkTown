@@ -55,7 +55,7 @@ function brickTex() { // Norman brick 0.305 x 0.068 m courses (tile 2.44 x 1.63 
     const bw = w / 8, bh = h / 24;
     for (let r = 0; r < 24; r++) for (let k = -1; k < 9; k++) {
       const x = k * bw + (r % 2 ? bw / 2 : 0), q = R(), f = R(), dk = f < 0.16 ? 0.72 : f > 0.9 ? 1.16 : 1;
-      g.fillStyle = `rgb(${(104 + q * 26) * dk | 0},${(66 + q * 14) * dk | 0},${(54 + q * 12) * dk | 0})`; g.fillRect(x + 2, r * bh + 2, bw - 4, bh - 4);
+      g.fillStyle = `rgb(${(112 + q * 20) * dk | 0},${(93 + q * 15) * dk | 0},${(74 + q * 11) * dk | 0})`; g.fillRect(x + 2, r * bh + 2, bw - 4, bh - 4);
       g.fillStyle = 'rgba(0,0,0,.08)'; g.fillRect(x + 2, r * bh + bh - 5, bw - 4, 3);
     }
   });
@@ -79,7 +79,7 @@ function interiorTex() { // storefront back wall: lounge/amenity scene (yellow b
     const R = rng(13); g.fillStyle = '#6a6660'; g.fillRect(0, 0, w, h);
     g.fillStyle = '#2b2b2e'; g.fillRect(380, 90, 300, 330); // bookshelf wallpaper room
     for (let r = 0; r < 6; r++) for (let k = 0; k < 9; k++) { g.fillStyle = R() < 0.5 ? '#f0efe9' : '#9a978f'; g.fillRect(392 + k * 32, 100 + r * 52, 26, 40); }
-    g.fillStyle = '#b8902a'; g.fillRect(40, 330, 260, 60); g.fillRect(720, 330, 220, 60); // yellow booths
+    g.fillStyle = '#9a7a46'; g.fillRect(40, 330, 260, 60); g.fillRect(720, 330, 220, 60); // yellow booths
     g.fillStyle = '#b3884f'; g.fillRect(60, 280, 260, 18); g.fillRect(740, 280, 220, 18);
     g.fillStyle = '#7a7a7e'; g.fillRect(345, 0, 26, h); g.fillRect(690, 0, 26, h); // concrete columns
     for (const x of [150, 560, 860]) { g.fillStyle = '#2a2a2c'; g.beginPath(); g.moveTo(x - 60, 120); g.lineTo(x + 60, 120); g.lineTo(x + 34, 60); g.lineTo(x - 34, 60); g.fill(); g.fillStyle = '#fff3d6'; g.fillRect(x - 50, 118, 100, 6); }
@@ -112,9 +112,9 @@ function stoneTex() { return canvasTex(256, 256, (g) => { const R = rng(9); g.fi
 function farTex(brick) { // far LOD facade: one 8.3 m bay x 17.75 m
   return canvasTex(256, 512, (g) => {
     const y = (m) => 512 - (m / COPE) * 512;
-    g.fillStyle = brick ? '#7a4a3a' : '#d9d2c4'; g.fillRect(0, 0, 256, 512);
+    g.fillStyle = brick ? '#76635a' : '#d9d2c4'; g.fillRect(0, 0, 256, 512);
     g.fillStyle = '#3b3e43'; g.fillRect(0, y(BAND), 256, y(GF) - y(BAND)); g.fillRect(0, 0, 256, y(ROOF));
-    g.fillStyle = brick ? '#6a3c30' : '#2a3038'; g.fillRect(0, y(3.6), 256, y(0.6) - y(3.6));
+    g.fillStyle = brick ? '#62524b' : '#2a3038'; g.fillRect(0, y(3.6), 256, y(0.6) - y(3.6));
     for (let k = 0; k < NF; k++) { g.fillStyle = '#2b3138'; g.fillRect(brick ? 70 : 14, y(fy(k) + 2.55), brick ? 60 : 200, y(fy(k) + 0.8) - y(fy(k) + 2.55)); }
     if (!brick) for (let k = 0; k < NF; k++) { g.fillStyle = '#6d7176'; g.fillRect(14 + 2 * 40, y(fy(k) + 2.55), 40, y(fy(k) + 0.8) - y(fy(k) + 2.55)); }
   });
@@ -143,7 +143,7 @@ export async function build(G, zone) {
     louvre: std({ color: 0xb7b9b7, roughness: 0.6, metalness: 0.2 }),
     glass: std({ map: glassAtlas(), roughness: 0.06, metalness: 0.25, envMapIntensity: 1.4 }),
     glassT: std({ color: 0x3a4650, roughness: 0.04, metalness: 0.7, transparent: true, opacity: 0.6, depthWrite: false, envMapIntensity: 1.8 }),
-    inter: std({ map: interiorTex(), color: 0x9a968e, emissive: 0xffffff, emissiveIntensity: 0.08, roughness: 0.9 }),
+    inter: std({ map: interiorTex(), color: 0xa8a49c, emissive: 0xffffff, emissiveIntensity: 0.2, roughness: 0.9 }),
     ceil: std({ map: ceilTex(), emissive: 0xffffff, emissiveIntensity: 0.35, roughness: 0.9 }),
     study: std({ map: studyTex(), emissive: 0xffffff, emissiveIntensity: 0.3, roughness: 0.9 }),
     ifloor: std({ color: 0xbfae94, roughness: 0.6 }),
@@ -324,16 +324,15 @@ export async function build(G, zone) {
   fillPoly(B.pav, [[-1284, 16.6], [-1271, 16.6], [-1271, 36.7], [-1284, 37.1]], Y, 0.5);
   fillPoly(B.pav, [[-1284, 37.1], [-1305.7, 37.9], [-1333, 41.7], [-1334, 34.6], [-1306, 30.8], [-1284, 30.2]], Y, 0.5);
   // walks: plaza -> west through the courtyard -> gap -> south courtyard spine (folder photo, es-0)
-  ribbon(B.conc, [[-1284, 24.5], [-1310, 25.2], [-1334, 27.6], [-1350, 32], [-1357, 41], [-1357, 58], [-1351, 66], [-1296, 66.3]], 2.8, Y + 0.005, 0.4);
-  ribbon(B.conc, [[-1310, 25.2], [-1312, 19.6]], 2.2, Y + 0.004, 0.4);
-  ribbon(B.conc, [[-1340, 29.5], [-1345, 19.8]], 2.2, Y + 0.004, 0.4);
+  const walks = [[[[-1284, 24.5], [-1293, 23.4], [-1302, 24.0], [-1310, 25.6], [-1318, 26.4], [-1326, 25.8], [-1334, 27.6], [-1350, 32], [-1357, 41], [-1357, 58], [-1351, 66], [-1296, 66.3]], 2.8], [[[-1310, 25.6], [-1309, 22.5], [-1312, 19.6]], 2.2], [[[-1340, 29.5], [-1341, 25], [-1345, 19.8]], 2.2]];
+  for (const [pts, w] of walks) ribbon(B.conc, pts, w, Y + 0.005, 0.4);
   // perimeter walks out to the street sidewalks at the entrances
   ribbon(B.conc, [[-1330, 1.0], [-1330, -6]], 2.4, Y, 0.4);
   ribbon(B.conc, [[-1383, 47], [-1390, 47]], 2.4, Y, 0.4);
   // planting beds (mulch) with shrubs, and white-stone dry creeks with stepping slabs
   const beds = [
-    [[[-1287, 19.1], [-1308, 19.4]], 3.2], [[[-1316, 19.6], [-1340, 20.0]], 3.2], [[[-1348, 20.2], [-1364, 20.5]], 3.2],
-    [[[-1300, 28.0], [-1331, 31.7]], 2.6], [[[-1336, 37], [-1352, 46], [-1352, 55]], 3.0],
+    [[[-1285, 19.6], [-1292, 19.2], [-1299, 20.2], [-1306, 19.6]], 4.4], [[[-1314, 20.6], [-1321, 19.8], [-1328, 21.0], [-1336, 20.2]], 4.4], [[[-1348, 20.8], [-1356, 21.6], [-1364, 21.0]], 4.4],
+    [[[-1286, 28.6], [-1294, 28.2], [-1302, 28.9], [-1310, 29.3], [-1320, 30.2], [-1331, 31.8]], 2.6], [[[-1336, 37], [-1352, 46], [-1352, 55]], 3.0],
     [[[-1296, 60.5], [-1345, 61.3]], 5.0], [[[-1296, 72.2], [-1364, 72.8]], 5.4], [[[-1361, 50], [-1362, 30]], 4.0],
   ];
   for (const [pts, w] of beds) ribbon(B.mulch, pts, w, Y + 0.002, 0.3);
@@ -344,10 +343,13 @@ export async function build(G, zone) {
   for (const c of creeks) ribbon(B.stone, c, 1.3, Y + 0.006, 0.4);
   for (const [x, z, yaw] of [[-1320, 24.8, 0.1], [-1321.5, 26.4, 0.1], [-1312, 64.0, 0], [-1314, 64.2, 0]]) rBox(B.bench, x, z, 0.9, 0.35, yaw, 0, 0.12, 1);
   // shrubs and perennials in every bed
+  const segD = (x, z, [ax, az], [bx, bz]) => { const dx = bx - ax, dz = bz - az, t = Math.max(0, Math.min(1, ((x - ax) * dx + (z - az) * dz) / (dx * dx + dz * dz))); return Math.hypot(x - ax - dx * t, z - az - dz * t); };
+  const offWalk = (x, z) => { let d = 1e9; for (const [pts] of walks) for (let i = 0; i + 1 < pts.length; i++) d = Math.min(d, segD(x, z, pts[i], pts[i + 1])); return d; };
   const shrubIn = (pts, w, dens) => { for (let i = 0; i + 1 < pts.length; i++) { const [x0, z0] = pts[i], [x1, z1] = pts[i + 1], Ls = Math.hypot(x1 - x0, z1 - z0), nx = -(z1 - z0) / Ls, nz = (x1 - x0) / Ls;
-    for (let t = 0.4; t < Ls; t += dens * (0.7 + R() * 0.6)) { const off = (R() - 0.5) * (w - 0.6), x = x0 + ((x1 - x0) * t) / Ls + nx * off, z = z0 + ((z1 - z0) * t) / Ls + nz * off, r = 0.16 + R() * 0.22, k = R();
+    for (let t = 0.4; t < Ls; t += dens * (0.7 + R() * 0.6)) { const off = (R() - 0.5) * (w - 0.6), x = x0 + ((x1 - x0) * t) / Ls + nx * off, z = z0 + ((z1 - z0) * t) / Ls + nz * off, r = 0.18 + R() * (w > 4 ? 0.34 : 0.24), k = R();
+      if (offWalk(x, z) < 1.6 + r) continue;
       blob(k < 0.45 ? B.shrub : k < 0.8 ? B.shrub2 : B.grass, [x, r * 0.55, z], r, r * (k < 0.8 ? 0.8 : 1.5), r, R); } } };
-  for (const [pts, w] of beds) shrubIn(pts, w, 0.45);
+  for (const [pts, w] of beds) { shrubIn(pts, w, w > 4 ? 0.2 : 0.32); if (w > 4) shrubIn(pts, w, 0.5); }
   for (const [pts, w] of outerBeds) shrubIn(pts, w, 0.8);
   // bistro tables + yellow chairs on the patio (scb-13), concrete bench blocks
   for (let i = 0; i < 9; i++) {

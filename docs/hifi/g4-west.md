@@ -8,9 +8,9 @@ Coordinates: x is east and z is south, with the origin at the Bell Tower. Russel
 
 | id | world centre | near tris | far tris | draws near / far | textures (MB, shared folder) | solids |
 |---|---|---|---|---|---|---|
-| `bcc` | (-461, -26) | 7,318 | 208 | 24 / 3 | 0.54 (brick-orange + normal) | OSM way/158620074 ring |
+| `bcc` | (-461, -26) | 7,412 | 208 | 27 / 3 | 0.54 (brick-orange + normal) | OSM way/158620074 ring |
 | `bechtel` | (-400, -26) | 3,680 | 50 | 25 / 3 | 0.63 (brick-red + normal) | OSM way/693623661 ring |
-| `hagle` | (-402, 25) | 17,768 | 74 | 20 / 5 | 0.54 (brick-orange + normal) | OSM way/960201468 ring |
+| `hagle` | (-402, 25) | 18,428 | 74 | 22 / 5 | 0.54 (brick-orange + normal) | OSM way/960201468 ring |
 | `honors` | (-470, 110); HCRN about (-472, 55), HCRS about (-458, 167) | 96,550 | 208 | 17 / 3 | 0.63 (brick-red + normal) | HCRN way/470285119 + HCRS way/518434567 rings |
 
 The textures sit in one group folder, `public/campus/hifi/g4-west/` (1.1 MB in total), which the four ids share. There are no per-id folders. Every other surface uses a canvas texture generated in code: ashlar limestone and cast stone, metal panel, ribbed panel, shingle, sidewalk scoring, the Hagle triangle paving, the grass tufts and the sign lettering.
@@ -22,8 +22,9 @@ The textures sit in one group folder, `public/campus/hifi/g4-west/` (1.1 MB in t
     - each bay is curved wall with a flat window panel carrying two tiers of tall paired windows (2×3 below, 2×2 above), with aprons, panel margins, a moulding over the upper window and a band between the tiers
     - plinth, string course, cornice and coping carried round the curve
     - buttress pilasters with rusticated joints, bands carried across, a single setback above the parapet and a cap, and ground uplights
-    - Black Cultural Center banners (1.0 × 3.3 m) on iron brackets
-  - Red brick two-storey block, parapet at 9.4 m, with cast-stone water table, belt and coping. The taller NE side block rises to 11 m in **darker brown brick with brick piers** and no belt course.
+    - five colourful Black Cultural Center artwork banners (1.0 × 3.3 m) on iron brackets
+    - warm, see-through windows with lit rooms behind
+  - Red brick two-storey block, parapet at 9.4 m, with cast-stone water table, belt and coping. The taller NE side block rises to 11 m in **darker brown brick with brick piers** and a raised diamond lattice, with no belt course.
   - South face: punched windows and an **arched brick portal** with archivolt, keystone and circular medallion.
   - Entrance notch with a canopy. Blind east face with recessed panels and slit windows.
   - White octagonal roof lantern.
@@ -83,8 +84,8 @@ The textures sit in one group folder, `public/campus/hifi/g4-west/` (1.1 MB in t
   - Aerial and far shots checked for every id.
 - **Round 4 (coordinator review, 1 Dec):**
   - Bechtel: rebuilt as 3 levels (12.5 m) with the full curtain wall, mullion grid, deep cornice band, dark storefront base and soffit, and vertical fins on the louvres. Two render-vs-photo rounds; then a warmer, brighter interior behind lighter glass (lit ceilings, wider lit timber fins) so the curtain wall doesn't read grey.
-  - Hagle: limestone base and much more window and cornice detail; redder brick tint; trimmed canopy overhang with a darker soffit; viewpoint moved to match the photo. The rotunda and triangle plaza are unchanged. Two render-vs-photo rounds (a wider glass strip was tried and reverted because it shortened the wing).
-  - BCC: the octagonal front was rebuilt as a curved drum. Pilasters now step back once above the parapet, as in the photo. The drum has much more panel detail and the side block has darker brick. Two render-vs-photo rounds plus a pilaster-top fix.
+  - Hagle: limestone base and much more window and cornice detail; redder brick tint; trimmed canopy overhang with a darker soffit; viewpoint moved to match the photo. The rotunda and triangle plaza are unchanged. Two render-vs-photo rounds (a wider glass strip was tried and reverted because it shortened the wing). Polish pass: lighter orange-tan brick, light-blue see-through drum and strip glazing with lit floor plates and slab edges behind it, bluer punched windows, the triangle plaza extended to the corner walk, and the viewpoint moved to the plaza's NW corner so the paving fills the foreground as in the photo.
+  - BCC: the octagonal front was rebuilt as a curved drum. Pilasters now step back once above the parapet, as in the photo. The drum has much more panel detail and the side block has darker brick. Two render-vs-photo rounds plus a pilaster-top fix. Polish pass: colourful artwork banners (title, drummer or dancer figure, kente band) on five drum pilasters; warm, see-through windows with lit rooms behind; raised diamond (diaper) brick lattice on the dark NE block, the slit windows opened up; and the main wall opened behind the portal arch so its glazing shows (it previously showed brick).
 - Side-by-sides: `*-vs-photo-*.jpg`, reference photo left, render right.
 
 ### Suggested fast-travel viewpoints (eye level, on the street or sidewalk)
@@ -92,7 +93,7 @@ The textures sit in one group folder, `public/campus/hifi/g4-west/` (1.1 MB in t
 |---|---|---|
 | bcc | -435, 1.7, 0 | -452, 6.5, -18 |
 | bechtel | -425, 1.7, 11 | -400, 6.5, -14 |
-| hagle | -423, 1.7, -13 | -405, 9, 16 |
+| hagle | -439, 1.7, -11 (NW corner of the 3rd/Russell plaza) | -408, 8, 14 |
 | honors | -461, 1.7, -9 | -461, 12, 30 (HCRS: -436, 1.7, 118 → -458, 12, 165) |
 
 ### Known gaps

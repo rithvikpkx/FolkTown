@@ -44,6 +44,7 @@ export function kit(id, mats = {}, { FAR = 170 } = {}) {
     coping: std({ color: 0x8e9297, roughness: 0.5, metalness: 0.5 }),
     dark: std({ color: 0x26282a, roughness: 0.8 }),
     iron: std({ color: 0x18191b, roughness: 0.5, metalness: 0.6 }),
+    steel: std({ color: 0xa4a8ac, roughness: 0.4, metalness: 0.8 }), wood: std({ color: 0x8a6646, roughness: 0.8 }),
     conc: std({ map: tex('walk/concrete-albedo.jpg'), roughness: 0.95, ...POFF }),
     asph: std({ map: tex('walk/asphalt-albedo.jpg'), roughness: 0.95, ...POFF }),
     yel: std({ color: 0xd9b432, roughness: 0.85, ...POFF }), mark: std({ color: 0xe6e4da, roughness: 0.9, ...POFF }),
@@ -257,8 +258,18 @@ export function kit(id, mats = {}, { FAR = 170 } = {}) {
     const draws = near.children.length, drawsFar = far.children.length;
     return { id, group, solids, stats: { tris, trisFar, draws, drawsFar, trees: trees.length, ...stats }, update() {} };
   };
+  // oriented box (centre x,z, yaw a radians, half-sizes hw along a, hd across)
+  const obox = (buf, x, z, a, hw, hd, y0, y1) => { const c = Math.cos(a), s = Math.sin(a), p = (u, v) => [x + c * u - s * v, z + s * u + c * v]; prism(buf, [p(-hw, -hd), p(hw, -hd), p(hw, hd), p(-hw, hd)], y0, y1, 1, 1, { bottom: y0 > 0.01 }); };
+  // campus bench: slatted seat + back on two dark cast legs, facing +v (yaw a)
+  const bench = (x, z, a, len = 1.8) => { const c = Math.cos(a), s = Math.sin(a), at = (u, v) => [x + c * u - s * v, z + s * u + c * v];
+    for (const u of [-len / 2 + 0.15, len / 2 - 0.15]) { const p = at(u, 0); obox(B.iron, p[0], p[1], a, 0.04, 0.28, 0, 0.45); const q = at(u, -0.25); obox(B.iron, q[0], q[1], a, 0.04, 0.04, 0.45, 0.85); }
+    for (let i = 0; i < 4; i++) { const p = at(0, -0.2 + i * 0.13); obox(B.wood, p[0], p[1], a, len / 2, 0.05, 0.43, 0.47); }
+    for (let i = 0; i < 2; i++) { const p = at(0, -0.27); obox(B.wood, p[0], p[1], a, len / 2, 0.025, 0.58 + i * 0.15, 0.68 + i * 0.15); } };
+  // inverted-U bike staple (galvanised), yaw a
+  const rack = (x, z, a) => { const c = Math.cos(a), s = Math.sin(a); for (const u of [-0.35, 0.35]) cyl(B.steel, x + c * u, z + s * u, 0.025, 0, 0.82, 6); obox(B.steel, x, z, a, 0.375, 0.025, 0.8, 0.85); };
+  const bollard = (x, z, h = 0.95) => { cyl(B.iron, x, z, 0.1, 0, h, 8); cyl(B.iron, x, z, 0.1, h, h + 0.06, 8, 0.05); };
   const B_all = () => Ball;
-  return { M, B, F, R, face, ringFaces, area, quad, wall, blk, win, curtain, pane, gcol, prism, box, cyl, wallQ, offsetRing, flatRoof, bar, paths, lamp, shrubs, finish, extraNear, extraFar, fillPoly, ribbon, inPoly, distPath, FORCE_FAR };
+  return { M, B, F, R, face, ringFaces, area, quad, wall, blk, win, curtain, pane, gcol, prism, box, cyl, wallQ, offsetRing, flatRoof, bar, paths, lamp, shrubs, obox, bench, rack, bollard, finish, extraNear, extraFar, fillPoly, ribbon, inPoly, distPath, FORCE_FAR };
 }
 export const upN = (a, b, c) => (c[0] - a[0]) * (b[2] - a[2]) - (c[2] - a[2]) * (b[0] - a[0]); // y of (b-a)x(c-a)
 export const norm = (v) => { const l = Math.hypot(v[0], v[1]) || 1; return [v[0] / l, v[1] / l]; };

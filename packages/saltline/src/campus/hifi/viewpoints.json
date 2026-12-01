@@ -170,10 +170,10 @@
    -400,
    -26
   ],
-  "x": -427,
-  "z": 3,
-  "yaw": -1.093,
-  "d": 39.6
+  "x": -425,
+  "z": 11,
+  "yaw": -0.785,
+  "d": 44.7
  },
  "bcc": {
   "label": "Black Cultural Center",
@@ -192,10 +192,10 @@
    -607,
    -30
   ],
-  "x": -668,
-  "z": 8,
-  "yaw": -0.974,
-  "d": 71.9
+  "x": -680,
+  "z": -5,
+  "yaw": -1.459,
+  "d": 77.2
  },
  "windsor": {
   "label": "Windsor Halls",
@@ -211,24 +211,24 @@
  "wiley": {
   "label": "Wiley Hall",
   "c": [
-   -579,
-   -138
+   -563,
+   -240
   ],
-  "x": -616.4,
-  "z": -113.0,
-  "yaw": -0.982,
-  "d": 45
+  "x": -586,
+  "z": -279,
+  "yaw": 3.051,
+  "d": 45.3
  },
  "tss": {
   "label": "Third Street Suites (Winifred Parker Hall)",
   "c": [
-   -524,
-   -52
+   -525,
+   -50
   ],
-  "x": -524.0,
-  "z": 3.0,
-  "yaw": -0.0,
-  "d": 55
+  "x": -497,
+  "z": -8,
+  "yaw": 0.841,
+  "d": 50.5
  },
  "cordova": {
   "label": "Cordova Recreational Sports Center",
@@ -236,10 +236,10 @@
    -712,
    -131
   ],
-  "x": -658.1,
-  "z": -120.3,
-  "yaw": 1.374,
-  "d": 55
+  "x": -620,
+  "z": -152,
+  "yaw": 1.837,
+  "d": 94.4
  },
  "cary-quad": {
   "label": "Cary Quadrangle",
@@ -321,13 +321,13 @@
  "props-statue": {
   "label": "The Boilermaker statue",
   "c": [
-   -257,
+   -256.8,
    -818
   ],
-  "x": -257,
-  "z": -838,
-  "yaw": 3.142,
-  "d": 20
+  "x": -250.0,
+  "z": -804.5,
+  "yaw": 0.467,
+  "d": 15.1
  },
  "props-police": {
   "label": "Purdue police car",

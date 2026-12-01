@@ -4,6 +4,7 @@
 // Every builder writes into a per-material Buf (near) or a far Buf; kit.finish() turns them into one mesh per material and a near/far LOD switch.
 import { BoxGeometry, CanvasTexture, Color, EquirectangularReflectionMapping, Group, Mesh, MeshBasicMaterial, MeshStandardMaterial, DoubleSide, RepeatWrapping, SRGBColorSpace } from 'three';
 import { Buf, fillPoly, inPoly, rng, tex } from './common.js';
+import { parallaxGlassMaterial, clearArchGlassMaterial } from './glass.js';
 
 export const TEX = 'hifi/g4-west/';
 const cache = new Map();
@@ -106,10 +107,13 @@ export function textTex(text, { font = 'bold 120px "Trajan Pro", Georgia, serif'
 
 // ---------------- materials ----------------
 export function materials(extra = {}) {
-  const env = skyEnv();
   const T = (f, o) => once('tex:' + f, () => tex(TEX + f, o));
   const S = (o) => new MeshStandardMaterial({ side: DoubleSide, ...o });
   const POFF = { polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 };
+  const alum = S({ color: 0xbec3c8, metalness: 0.68, roughness: 0.30, envMapIntensity: 1.0 });
+  alum.userData.campusProbe = true;
+  const panel = S({ map: panelTex(), metalness: 0.55, roughness: 0.34, envMapIntensity: 1.0 });
+  panel.userData.campusProbe = true;
   const M = {
     brickRed: S({ map: T('brick-red.jpg'), normalMap: T('brick-red-n.jpg', { srgb: false }), roughness: 0.9, color: 0xffffff }),
     brickOrange: S({ map: T('brick-orange.jpg'), normalMap: T('brick-orange-n.jpg', { srgb: false }), roughness: 0.9 }),
@@ -117,19 +121,23 @@ export function materials(extra = {}) {
     brickBrown: S({ map: T('brick-orange.jpg'), normalMap: T('brick-orange-n.jpg', { srgb: false }), roughness: 0.9, color: 0xc88f80 }),
     brickDeep: S({ map: T('brick-red.jpg'), normalMap: T('brick-red-n.jpg', { srgb: false }), roughness: 0.9, color: 0xb88a80 }),
     stone: S({ map: ashlarTex(), roughness: 0.85 }),
-    caststone: S({ map: ashlarTex({ base: [222, 206, 166], bw: 1.0, bh: 0.5, seed: 4 }), roughness: 0.85 }),
+    caststone: S({ map: ashlarTex({ base: [206, 185, 146], bw: 1.0, bh: 0.5, seed: 4 }), roughness: 0.85 }),
     trim: S({ color: 0xd6cfbf, roughness: 0.8 }),
-    glass: S({ color: 0x5d7286, metalness: 0.9, roughness: 0.06, envMap: env, envMapIntensity: 1.0 }),
-    glassDark: S({ color: 0x2e3a46, metalness: 0.85, roughness: 0.1, envMap: env, envMapIntensity: 0.8 }),
+    glass: parallaxGlassMaterial({ color: 0x7b92a6, room: [3.4, 3.6, 5.2], lit: 0.58, strength: 1.05, fresnel: 1.1, seed: 11, name: 'g4_parallax_glass' }),
+    glassDark: parallaxGlassMaterial({ color: 0x425260, room: [3.2, 3.6, 5.0], lit: 0.42, strength: 0.85, fresnel: 1.25, seed: 23, name: 'g4_parallax_glass_dark' }),
+    glassWarm: parallaxGlassMaterial({ color: 0x9aa8b4, room: [3.6, 4.0, 5.5], lit: 0.72, warm: [1.0, 0.82, 0.52], cool: [0.95, 0.86, 0.68], wall: [0.68, 0.62, 0.52], strength: 1.2, fresnel: 1.0, seed: 37, name: 'g4_parallax_glass_warm' }),
+    glassClear: clearArchGlassMaterial({ tint: 0xc8dcd6, minAlpha: 0.10, maxAlpha: 0.78, envMapIntensity: 1.5, name: 'g4_clear_glass' }),
     frame: S({ color: 0x2f3236, metalness: 0.5, roughness: 0.45 }),
-    alum: S({ color: 0xb4b9be, metalness: 0.7, roughness: 0.35, envMap: env, envMapIntensity: 0.6 }),
-    panel: S({ map: panelTex(), metalness: 0.55, roughness: 0.38, envMap: env, envMapIntensity: 0.7 }),
+    alum,
+    panel,
     dark: S({ color: 0x2a2b2d, metalness: 0.3, roughness: 0.6 }),
     shingle: S({ map: shingleTex(), roughness: 0.95 }),
     roofFlat: S({ color: 0xcfcfcb, roughness: 0.95 }),
     wood: S({ color: 0xa8673a, roughness: 0.7 }),
     iron: S({ color: 0x1b1c1e, metalness: 0.6, roughness: 0.5 }),
     lampGlass: S({ color: 0xfff4dc, emissive: 0x5a5040, roughness: 0.3 }),
+    blueLight: S({ color: 0x44aaff, emissive: 0x1f88ff, emissiveIntensity: 2.0, roughness: 0.25 }),
+    hydrant: S({ color: 0xdcb422, metalness: 0.3, roughness: 0.45 }),
     walk: S({ map: sidewalkTex(), roughness: 0.95, ...POFF }),
     pave: S({ color: 0xa9a49a, roughness: 0.95, ...POFF }),
     mulch: S({ color: 0x3d2c22, roughness: 1, ...POFF }),
@@ -188,7 +196,7 @@ export class Kit {
     const { dep = 0.2, cols = 1, rows = 1, fw = 0.06, frame = 'frame', rev = 'trim', glass = 'glass', sill = 'trim', lintel = null, sillH = 0.12, sillO = 0.07, lintH = 0.3, colsAt = null, rowsAt = null, interior = 0 } = o;
     const B = this.b(glass), P = f.P;
     this.quad(B, f, s0, y0, s1, y1, -dep);
-    if (interior) this.quad(this.b('interior'), f, s0 + 0.1, y0, s1 - 0.1, y0 + (y1 - y0) * interior, -dep - 1.2); // lit ceiling/back wall hint
+    if (interior && this.M[glass]?.transparent) this.quad(this.b('interior'), f, s0 + 0.1, y0, s1 - 0.1, y0 + (y1 - y0) * interior, -dep - 1.2); // lit ceiling/back wall hint (only when glass is transparent)
     if (dep > 0.01) { const R = this.b(rev); R.q(P(s0, y0, 0), P(s0, y0, -dep), P(s0, y1, -dep), P(s0, y1, 0)); R.q(P(s1, y0, -dep), P(s1, y0, 0), P(s1, y1, 0), P(s1, y1, -dep)); R.q(P(s0, y1, 0), P(s0, y1, -dep), P(s1, y1, -dep), P(s1, y1, 0)); R.q(P(s0, y0, -dep), P(s0, y0, 0), P(s1, y0, 0), P(s1, y0, -dep)); }
     const d = -dep, fo = d + 0.05;
     const fr = (a0, b0, a1, b1) => this.slab(frame, f, a0, b0, a1, b1, d, fo);
@@ -282,6 +290,36 @@ export class Kit {
     this.box('lampGlass', x - 0.16, h - 0.45, z - 0.16, x + 0.16, h + 0.05, z + 0.16);
     this.box('iron', x - 0.22, h + 0.05, z - 0.22, x + 0.22, h + 0.15, z + 0.22); this.cyl('iron', x, z, 0.06, h + 0.15, h + 0.35, 6);
   }
+  // black steel security bollard
+  bollard(x, z, h = 0.92, r = 0.09) {
+    this.cyl('iron', x, z, r * 1.15, 0, 0.06, 8);
+    this.cyl('iron', x, z, r, 0.06, h - 0.04, 10);
+    this.cyl('iron', x, z, r * 0.85, h - 0.04, h, 10);
+  }
+  // Purdue campus blue-light emergency phone column
+  blueLightPhone(x, z) {
+    this.box('iron', x - 0.14, 0, z - 0.14, x + 0.14, 2.15, z + 0.14);
+    this.box('alum', x - 0.1, 1.1, z - 0.155, x + 0.1, 1.45, z + 0.155);
+    this.cyl('blueLight', x, z, 0.11, 2.15, 2.42, 10);
+    this.cyl('iron', x, z, 0.12, 2.42, 2.48, 10);
+  }
+  // yellow Purdue fire hydrant
+  hydrant(x, z) {
+    this.cyl('hydrant', x, z, 0.13, 0, 0.68, 10);
+    this.cyl('hydrant', x, z, 0.16, 0.56, 0.64, 10);
+    this.cyl('hydrant', x, z, 0.09, 0.68, 0.78, 8);
+    this.box('hydrant', x - 0.18, 0.36, z - 0.06, x + 0.18, 0.48, z + 0.06);
+  }
+  // row of black U-loop bike racks along direction [dx, dz]
+  bikeRack(x, z, dx = 1, dz = 0, count = 4, spacing = 0.85) {
+    const l = Math.hypot(dx, dz) || 1, ux = dx / l, uz = dz / l, nx = -uz, nz = ux;
+    for (let i = 0; i < count; i++) {
+      const cx = x + ux * (i - (count - 1) / 2) * spacing, cz = z + uz * (i - (count - 1) / 2) * spacing;
+      for (const s of [-0.32, 0.32]) this.cyl('iron', cx + nx * s, cz + nz * s, 0.025, 0, 0.76, 6, { top: false });
+      const p0 = [cx - nx * 0.34, cz - nz * 0.34], p1 = [cx + nx * 0.34, cz + nz * 0.34];
+      this.prism('iron', [[p0[0] - ux * 0.025, p0[1] - uz * 0.025], [p1[0] - ux * 0.025, p1[1] - uz * 0.025], [p1[0] + ux * 0.025, p1[1] + uz * 0.025], [p0[0] + ux * 0.025, p0[1] + uz * 0.025]], 0.74, 0.80, 1, { bottom: true });
+    }
+  }
   // planar text sign facing along normal n at centre (x,y,z), width w; returns mesh (added to near group)
   sign(text, { x, y, z, n, w, opts = {}, mat = {} }) {
     const { t, aspect } = textTex(text, opts), h = w / aspect;
@@ -293,8 +331,8 @@ export class Kit {
   // build meshes and the near/far switch; C = [x,z] centre for the distance test
   finish(id, C, FAR = 250) {
     const near = new Group(), far = new Group(); near.name = id + '-near'; far.name = id + '-far';
-    for (const b of Object.values(this.B)) if (b.p.length) near.add(b.mesh());
-    for (const b of Object.values(this.F)) if (b.p.length) far.add(b.mesh());
+    for (const b of Object.values(this.B)) if (b.p.length) { const m = b.mesh(); if (b.mat.transparent) { m.castShadow = false; m.renderOrder = 2; } near.add(m); }
+    for (const b of Object.values(this.F)) if (b.p.length) { const m = b.mesh(); if (b.mat.transparent) { m.castShadow = false; m.renderOrder = 2; } far.add(m); }
     for (const m of this.extra) near.add(m);
     const group = new Group(); group.name = id; group.add(near, far);
     const force = QS.get('far') === '1' ? 1 : QS.get('near') === '1' ? 0 : -1;
@@ -303,7 +341,7 @@ export class Kit {
     pump.onBeforeRender = (r, sc, cam) => { if (force >= 0) return; const dd = Math.hypot(cam.position.x - C[0], cam.position.z - C[1]), f = dd > FAR + (far.visible ? -15 : 0); far.visible = f; near.visible = !f; };
     group.add(pump);
     const tris = Object.values(this.B).reduce((s, b) => s + b.tris, 0) + this.extra.length * 12, trisFar = Object.values(this.F).reduce((s, b) => s + b.tris, 0);
-    return { group, tris, trisFar, draws: near.children.length, drawsFar: far.children.length };
+    return { group, near, far, tris, trisFar, draws: near.children.length, drawsFar: far.children.length };
   }
 }
 export const lerp2 = (a, b, t) => [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t];

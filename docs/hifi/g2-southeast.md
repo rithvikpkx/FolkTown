@@ -6,18 +6,18 @@ Branch `hifi/g2-southeast`. One team lead plus one subagent, who built Stewart a
 
 | id | module | world centre | near tris / draws | far | assets | render rounds | viewpoint (eye → look) |
 |---|---|---|---|---|---|---|---|
-| `loeb-fountain` | `campus/hotspots/loeb-fountain.js` | (-150.3, 252.7) | 24.4k + 5.1k instanced spray particles | 2.4k tris | 0.57 MB (4 baked granite JPGs) | 3 | (-150.3, 1.7, 266) → (-150.3, 2, 252.7) |
+| `loeb-fountain` | `campus/hotspots/loeb-fountain.js` | (-150.3, 252.7) | 24.7k + 6.0k instanced spray particles | 2.4k tris | 0.64 MB (4 baked granite / brick JPGs) | 4 | (-150.3, 1.7, 266) → (-150.3, 2, 252.7) |
 | `union` | `campus/hotspots/union.js` | PMU (248, 250); Union Club (285, 210) | ~54k / ~27 | 4.5k tris (roof, tower and porte-cochère masses + one photo quad per wall) beyond 140 m | 0.2 MB of JPGs + canvas textures | 4 (hero) | south lawn (250.9, 1.7, 330) → (250.9, 10, 300); Union Club at (322, 1.7, 257.5) → (304, 4, 257.5) |
 | `stewart` | `campus/hotspots/stewart.js` | (117, 245) | 13.7k / 22 | 0.98k / 11 at 250 m | 0.97 MB | 3 | (36, 1.7, 262) → (55, 6, 252) |
-| `hicks` | `campus/hotspots/hicks.js` | (119, 307) | see subagent report | | | | see subagent report |
+| `hicks` | `campus/hotspots/hicks.js` | (119, 312) | 3.3k / 18 | 0.38k / 10 at 250 m | 1.08 MB (CC0) | 3 | (119, 1.7, 322) → (119, 2.5, 306) |
 
 Every module returns `{ id, group, solids, update?, stats }` in world coordinates. `union` keeps the walk-mode shape `{ id:'union', group, solids, update, setRoofAlbedo }`. The shot tool showed no console errors on any module.
 
 ## Loeb Fountain (Founders Park)
 - **Location.** It is **not** in front of Hovde Hall. It stood there from 1959 to 1988 and was re-erected in Founders Park in 1993–94. The centre was measured on the Google top-down at (-150.3, 252.7).
 - **Plan, measured from the top-down at 0.0873 m/px:**
-  - basin floor r 5.4
-  - 24 mahogany-granite bollards on a ring at r 7.4, each with a buff limestone cap and a bronze nozzle
+  - basin floor r 5.4: warm red brick in concentric courses with radial joints, 8 tan dividers, tan border band
+  - 24 light grey-pink banded granite bollards on a ring at r 7.4, each with a buff limestone cap and a bronze nozzle
   - granite pavers to r 8.4, a light radial-jointed ring to r 12, a brick band to r 13.1, a mulch bed to r 14.6
   - 8 paths through a hedged garden square 34.4 m across, plus planters, café tables, lamps and trees
 - **Water:**
@@ -27,7 +27,7 @@ Every module returns `{ id, group, solids, update?, stats }` in world coordinate
   - Round 1: first run; fixed a dynamic `import('three')`.
   - Round 2: bollards resized to 0.37 m radius × 0.8 m; finer, denser spray; fainter water film.
   - Round 3: the bollard texture was re-baked (`tools/g2-loeb-bake.py`) as a domain-warped banded granite instead of the wood-ring look.
-- **Coordinator polish notes, still open:** the bollards should be lighter grey-pink; the inner ring paving should be a warm red-brick radial pattern; the plume should be denser.
+  - Round 4 (coordinator polish): bollards re-baked as light grey-pink banded granite with thin dark seams; basin floor re-baked as warm red brick in radial courses; lighter pavers and caps; the central plume is now a dense white column (opaque core, veil and a frothy skirt to 2.6 m plus 900 skirt particles).
 
 ## Purdue Memorial Union + Union Club Hotel (`union.js`, hero)
 **Sources:**
@@ -103,7 +103,7 @@ These were built by the subagent; see [g2-southeast-stewart-hicks.md](g2-southea
   - The Union Club roof tops are flat dark membrane, a DSM-based guess, and its windows are generic 2×2.
   - No interior.
   - The far LOD uses the north-wing photo on every wall.
-- **Loeb:** the coordinator's polish notes above are still open.
+- **Loeb:** the water is stylised (particles and noise tubes), with no wet-surface reflections; the hedged garden and planters follow the top-down, not photos.
 - **Stewart and Hicks:** see the subagent report.
 
 ## Asset ledger

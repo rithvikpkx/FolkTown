@@ -4,8 +4,8 @@
 //   (data/google/topdown, 0.0873 m/px): basin floor r 5.4, bollard ring r 7.4 (24 bollards), granite paving to r 8.4, light radial-jointed ring to r 12,
 //   brick band to r 13.1, mulch bed to r 14.6, 8 paths (4 cardinal 3.9 m, 4 diagonal 3.5 m) through a 34.4 m hedged garden square, a row of 6 tree planters
 //   on the west walk, a 2 x 6 grid of tree planters with cafe tables on the east side, lamps at the four diagonal-path ends.
-// Look (reference/hifi/loeb-fountain/tour-Loeb.jpg): mahogany granite bollards with buff limestone caps, each throwing a jet inward to a white foam mound
-//   with a tall central jet (~5.5 m); red granite sunburst floor with tan inlay lines; pink-grey granite pavers round the bollards.
+// Look (reference/desktop-campus-map/.../tour-Loeb.jpg): light grey-pink banded granite bollards with buff limestone caps, each throwing a jet inward to a white foam mound
+//   with a dense white central plume (~5.5 m) over a frothy skirt; warm red brick basin floor in radial courses with tan dividers; pink-grey granite pavers round the bollards.
 // Water is animated in update(t): ballistic GPU particles (jets, crown, splashes), scrolling-noise tubes along the same trajectories, a foam mound and a
 //   rippling water film. Textures: public/campus/hifi/loeb-fountain/ (baked by tools/g2-loeb-bake.py from ambientCG CC0 granites) + campus/walk/ CC0 sets.
 // LOD: near (water, bollards, furniture, trees) is hidden beyond NEAR m; the ground layers and hedges stay (few hundred tris).
@@ -225,7 +225,8 @@ export async function build(G0, zone) {
   }
   // central jet: column to ~5.5 m with a falling crown
   const vC = Math.sqrt(2 * G * 5.4), TC = (2 * vC) / G;
-  for (let i = 0; i < 2800; i++) { const aa = pr() * 6.28, sp = Math.pow(pr(), 1.5) * 0.75, f = 0.9 + pr() * 0.12; add(P3((pr() - 0.5) * 0.12, 0.25, (pr() - 0.5) * 0.12), [Math.cos(aa) * sp, vC * f, Math.sin(aa) * sp], TC * f, pr(), 0.04 + pr() * 0.06, 0.3); }
+  for (let i = 0; i < 2800; i++) { const aa = pr() * 6.28, sp = Math.pow(pr(), 2.2) * 0.4, f = 0.9 + pr() * 0.12; add(P3((pr() - 0.5) * 0.16, 0.25, (pr() - 0.5) * 0.16), [Math.cos(aa) * sp, vC * f, Math.sin(aa) * sp], TC * f, pr(), 0.06 + pr() * 0.07, 0.42); }
+  for (let i = 0; i < 900; i++) { const aa = pr() * 6.28, sp = 0.25 + pr() * 0.6, v = 3.5 + pr() * 3.2; add(P3(Math.cos(aa) * 0.3, 0.2, Math.sin(aa) * 0.3), [Math.cos(aa) * sp, v, Math.sin(aa) * sp], (2 * v) / G, pr(), 0.09 + pr() * 0.08, 0.45); } // frothy skirt at the foot of the plume
   for (let i = 0; i < 420; i++) { const aa = pr() * 6.28, rr = 0.6 + pr() * 1.4, sp = 0.3 + pr() * 0.6; add(P3(Math.cos(aa) * rr, yLand, Math.sin(aa) * rr), [Math.cos(aa) * sp, 1.5 + pr() * 2.2, Math.sin(aa) * sp], 0.5 + pr() * 0.4, pr(), 0.06 + pr() * 0.06, 0.38); }
   const pg = new BufferGeometry(); pg.setAttribute('position', new Float32BufferAttribute(pO, 3)); pg.setAttribute('aV', new Float32BufferAttribute(pV, 3)); pg.setAttribute('aT', new Float32BufferAttribute(pT, 2)); pg.setAttribute('aS', new Float32BufferAttribute(pS, 2));
   pg.boundingSphere = new Sphere(new Vector3(CX, 3, CZ), 12);
@@ -234,8 +235,10 @@ export async function build(G0, zone) {
   const jets = new Mesh(tubeGeometry(jetPaths, (s) => 0.03 + 0.07 * s * s, 6), jm); jets.renderOrder = 2; near.add(jets);
   // central column: two nested tapering tubes (inner dense, outer veil) to 5.5 m, and the crown cap
   const colPts = Array.from({ length: 16 }, (_, i) => P3(0, 0.2 + (i / 15) * 5.35, 0));
-  const cm1 = streamMaterial({ speed: 3.4, scale: 7, opacity: 0.75, fadeEnd: 0.8, wrap: 5 }), cm2 = streamMaterial({ speed: 2.6, scale: 5, opacity: 0.4, fadeEnd: 0.72, wrap: 6 }); mats.push(cm1, cm2);
-  const col1 = new Mesh(tubeGeometry([colPts], (s) => 0.1 + 0.12 * s, 10), cm1), col2 = new Mesh(tubeGeometry([colPts], (s) => 0.22 + 0.35 * s * s, 12), cm2); col1.renderOrder = col2.renderOrder = 2; near.add(col1, col2);
+  const cm1 = streamMaterial({ speed: 3.4, scale: 7, opacity: 0.97, fadeEnd: 0.82, wrap: 5, color: 0xffffff }), cm2 = streamMaterial({ speed: 2.6, scale: 5, opacity: 0.55, fadeEnd: 0.74, wrap: 6, color: 0xffffff }), cm3 = streamMaterial({ speed: 1.8, scale: 4, opacity: 0.8, fadeEnd: 0.7, wrap: 7, color: 0xffffff }); mats.push(cm1, cm2, cm3);
+  const col1 = new Mesh(tubeGeometry([colPts], (s) => 0.17 + 0.1 * s, 10), cm1), col2 = new Mesh(tubeGeometry([colPts], (s) => 0.3 + 0.3 * s * s, 12), cm2); col1.renderOrder = col2.renderOrder = 2; near.add(col1, col2);
+  // dense white skirt round the column foot (to ~2.6 m), as in the photo
+  const skirtPts = Array.from({ length: 10 }, (_, i) => P3(0, 0.12 + (i / 9) * 2.5, 0)), col3 = new Mesh(tubeGeometry([skirtPts], (s) => 0.25 + 0.95 * (1 - s) * (1 - s), 14), cm3); col3.renderOrder = 2; near.add(col3);
   // foam mound at the foot of the column (white, scrolling downwards)
   const fm = streamMaterial({ speed: -0.9, scale: 4, opacity: 0.85, fadeEnd: 0.995, wrap: 9, color: 0xffffff }); mats.push(fm);
   const foamG = new SphereGeometry(1, 20, 10, 0, Math.PI * 2, 0, Math.PI / 2); { const uvA = foamG.attributes.uv; for (let i = 0; i < uvA.count; i++) uvA.setXY(i, 1 - uvA.getY(i), uvA.getX(i)); }
@@ -254,7 +257,7 @@ export async function build(G0, zone) {
   let tris = 0, trisFar = 0;
   for (const b of [CON, LAWN, MUL, LIGHT, BRK, GRAN, BAS, JNT, HED, LIP]) { const m = b.mesh(); m.castShadow = b === HED || b === LIP; ground.add(m); trisFar += b.tris; }
   for (const b of [PLA, SOIL, IRON, ALU, LAMP, BRZ, wet]) { if (!b.tris) continue; const m = b.mesh(); if (b === wet) { m.castShadow = m.receiveShadow = false; m.renderOrder = 1; } near.add(m); tris += b.tris; }
-  tris += N_BOL * (bodyG.index.count / 3 + capG.index.count / 3) + jets.geometry.index.count / 3 + (col1.geometry.index.count + col2.geometry.index.count) / 3 + 3 * foamG.index.count / 3 + 64;
+  tris += N_BOL * (bodyG.index.count / 3 + capG.index.count / 3) + jets.geometry.index.count / 3 + (col1.geometry.index.count + col2.geometry.index.count + col3.geometry.index.count) / 3 + 3 * foamG.index.count / 3 + 64;
   const pump = new Mesh(new SphereGeometry(0.01), new MeshBasicMaterial({ colorWrite: false, depthWrite: false })); pump.frustumCulled = false;
   pump.onBeforeRender = (rd, sc, camera) => { const d = Math.hypot(camera.position.x - CX, camera.position.z - CZ); near.visible = d < NEAR + (near.visible ? 10 : 0); if (near.visible) trees.update?.(camera); };
   group.add(ground, near, pump);

@@ -241,14 +241,57 @@ function leafMaterial(map) {
 
 const LOD_NEAR = 55, LOD_MID = 140, LOD_FAR = 650;
 
+/* ------------------------------------------------------------------ context trees (woods, scrub, street, yard; team context) */
+const CTX_SP = ['oak', 'maple', 'locust', 'linden', 'pear', 'spruce'];
+/** Trees from public/campus/ctx/veg.bin (tools/alt-context/build-ctx-veg.mjs) inside the zone bounds, minus any within 2.5 m of a
+ *  zone tree, inside a building, parking lot, plaza, water, sports field, or a hero hotspot (opts.covers). */
+export async function loadContextTrees(zone, have, opts = {}) {
+  const r = await fetch(import.meta.env.BASE_URL + 'campus/ctx/veg.bin');
+  if (!r.ok) throw new Error('veg.bin ' + r.status);
+  const dv = new DataView(await r.arrayBuffer()), n = dv.byteLength / 8, B = zone.bounds || { minX: -1e9, maxX: 1e9, minZ: -1e9, maxZ: 1e9 };
+  const C = 16, key = (x, z) => Math.floor(x / C) * 65536 + Math.floor(z / C);
+  const near = new Map();
+  for (const t of have) { const k = key(t.x, t.z); let l = near.get(k); if (!l) near.set(k, (l = [])); l.push(t); }
+  const tooClose = (x, z) => {
+    for (let i = -1; i <= 1; i++) for (let j = -1; j <= 1; j++) { const l = near.get(key(x + i * C, z + j * C)); if (l) for (const t of l) if ((t.x - x) ** 2 + (t.z - z) ** 2 < 6.25) return true; }
+    return false;
+  };
+  // blockers: building colliders, parking/plaza/water areas, fields
+  const polys = [];
+  for (const c of zone.colliders || []) if (c.poly?.length > 2) polys.push(c.poly);
+  const BLOCK = new Set(['parking', 'plaza', 'road', 'water', 'pool', 'golf_fairway', 'golf_green', 'golf_tee', 'bunker', 'sand', 'pitch', 'track', 'apron', 'runway', 'taxiway']);
+  for (const a of zone.areas || []) if (a.poly?.length > 2 && BLOCK.has(a.kind)) polys.push(a.poly);
+  for (const f of zone.fields || []) if (f.poly?.length > 2) polys.push(f.poly);
+  const PC = 64, pk = (i, j) => i * 65536 + j, pidx = new Map();
+  for (const p of polys) {
+    let x0 = 1e9, x1 = -1e9, z0 = 1e9, z1 = -1e9;
+    for (const [x, z] of p) { x0 = Math.min(x0, x); x1 = Math.max(x1, x); z0 = Math.min(z0, z); z1 = Math.max(z1, z); }
+    const e = { p, x0, x1, z0, z1 };
+    for (let i = Math.floor(x0 / PC); i <= Math.floor(x1 / PC); i++) for (let j = Math.floor(z0 / PC); j <= Math.floor(z1 / PC); j++) { const k = pk(i, j); let l = pidx.get(k); if (!l) pidx.set(k, (l = [])); l.push(e); }
+  }
+  const pip = (x, z, r) => { let c = false; for (let i = 0, j = r.length - 1; i < r.length; j = i++) { const a = r[i], b = r[j]; if ((a[1] > z) !== (b[1] > z) && x < ((b[0] - a[0]) * (z - a[1])) / (b[1] - a[1]) + a[0]) c = !c; } return c; };
+  const blocked = (x, z) => { const l = pidx.get(pk(Math.floor(x / PC), Math.floor(z / PC))); if (l) for (const e of l) if (x > e.x0 - 1 && x < e.x1 + 1 && z > e.z0 - 1 && z < e.z1 + 1 && pip(x, z, e.p)) return true; return false; };
+  const out = [];
+  for (let i = 0; i < n; i++) {
+    const o = i * 8, x = dv.getInt16(o, true) / 4, z = dv.getInt16(o + 2, true) / 4;
+    if (x < B.minX || x > B.maxX || z < B.minZ || z > B.maxZ) continue;
+    const sp = dv.getUint8(o + 4), s = dv.getUint8(o + 5) / 100, cls = dv.getUint8(o + 6);
+    if (tooClose(x, z) || (opts.covers && opts.covers(x, z)) || blocked(x, z)) continue;
+    out.push({ x, z, scale: s, wood: cls === 1 || cls === 2, ...(CTX_SP[sp] ? { kind: CTX_SP[sp] } : {}) });
+  }
+  return out;
+}
+
 /** Returns a Group with update(camera). Trees come from zone.trees, else zone.props (trunk cylinders in purdue-mall.json).
  *  opts.terrain plants each tree at terrain.heightAt(x, z) unless the tree already carries a world y. */
 export function buildTrees(zone, opts = {}) {
   const TR = opts.terrain, y0 = zone.ground?.heights?.[0] ?? 0;
   const yAt = (t) => t.y ?? (TR ? TR.heightAt(t.x, t.z) + y0 : y0);
-  if (vegMode.walk) {
+  if (vegMode.walk || TR) {
     const src = zone.trees?.length ? 'trees' : 'props';
-    return buildWalkTrees(TR ? { ...zone, [src]: (zone[src] ?? []).map((t) => ({ ...t, y: yAt(t) })) } : zone);
+    const g = buildWalkTrees(TR ? { ...zone, [src]: (zone[src] ?? []).map((t) => ({ ...t, y: yAt(t) })) } : zone);
+    if (TR && opts.context !== false) loadContextTrees(zone, zone[src] ?? [], opts).then((list) => { g.addTrees(list.map((t) => ({ ...t, y: yAt(t) }))); }).catch((e) => console.warn('[veg] context trees', e));
+    return g;
   }
   const src = zone.trees?.length ? zone.trees : zone.props ?? [];
   const trees = src.map((t) => {

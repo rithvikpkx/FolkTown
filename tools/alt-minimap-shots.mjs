@@ -80,6 +80,13 @@ await withPage([], { uncapped: true }, async ({ send, ev, logs }) => {
     return JSON.stringify({ cpu: time(false), sync: time(true), stats: mm.stats, build: window.__minimapBuild, info: mm.renderer.info.render });
   })()`);
   console.log('timing (median ms per minimap render; rendered at 30 Hz)', t);
+  // map growth: widen the zone bounds (as the world team will) and check the minimap rebuilds itself
+  const before = await ev('JSON.stringify(window.__minimapBuild)');
+  await ev(`(() => { const c = window.__G.level.campus, z = c.zone || c; z.bounds = Object.assign({}, z.bounds, { minZ: z.bounds.minZ - 300 }); window.__minimapBuild = null; })()`);
+  await sleep(3000);
+  const after = await ev('JSON.stringify(window.__minimapBuild)');
+  console.log('rebuild on map growth', after && after !== 'null' ? 'OK' : 'FAIL', before, '->', after);
+  await save('grown');
   const errs = JSON.parse(await ev('JSON.stringify(window.__errors || [])'));
   console.log(errs.length || logs.length ? 'ERRORS ' + JSON.stringify(errs.concat(logs)).slice(0, 1500) : 'no console errors');
 });

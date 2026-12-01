@@ -41,6 +41,7 @@ export var hn = 44100,
     wu = 22050,
     Ir = {
       rifle_shot: { gen: a6, n: 5, sr: hn, peak: 0.97, bus: "gun", max: 9, pri: 9, boot: 1 },
+      rifle_npc: { gen: a6, n: 3, sr: hn, peak: 0.85, bus: "world", max: 6, pri: 7, ref: 9, roll: 0.5 },
       pistol_shot: { gen: l6, n: 4, sr: hn, peak: 0.97, bus: "gun", max: 6, pri: 9 },
       rifle_tail_out: { gen: h6, n: 2, sr: _n, peak: 0.8, fixed: 1, bus: "tail", max: 4, pri: 8, soft: 1 },
       rifle_tail_in: { gen: d6, n: 2, sr: _n, peak: 0.75, fixed: 1, bus: "tail", max: 4, pri: 8, soft: 1 },
@@ -1188,6 +1189,7 @@ export var hn = 44100,
     let Sn = new Map(),
       bi = 0;
     function oi(ie) {
+      if (ie && ie.type === "bot") return;
       !ie ||
         mt ||
         Sn.has(ie) ||
@@ -1458,14 +1460,25 @@ export var hn = 44100,
         if (ae - Te < 0.12) return;
         Te = ae;
         let pe = ie.enemy || {};
+        if (pe.type === "bot" || ie.type === "bot") return;
         ke("alert", { pos: Kt(pe.pos) || Kt(ie.pos), variant: pe.type === "hound" ? 1 : 0, gain: 0.9 });
       }),
       Fe("enemy:fire", (ie) => {
         let ae = ie.type || (ie.enemy && ie.enemy.type),
           pe = Kt(ie.pos) || (ie.enemy && Kt(ie.enemy.pos));
+        if (ae === "bot") {
+          (ke("rifle_npc", { pos: pe, gain: 0.95, jitter: 0.05 }), (me = Math.min(1, Math.max(me, 0.6) + 0.05)));
+          return;
+        }
         (ke(ae === "hound" ? "hound_fire" : "gull_fire", { pos: pe, gain: 1, jitter: 0.04 }), (me = Math.min(1, Math.max(me, 0.6) + 0.05)));
       }),
       Fe("enemy:step", (ie) => {
+        if (ie.type === "bot") {
+          ie.crash
+            ? ke("impact_concrete", { pos: Kt(ie.pos), gain: 0.7, pitch: 0.6 })
+            : ke("step_concrete", { pos: Kt(ie.pos), gain: ti(0.35 + (+ie.speed || 2) * 0.06, 0.35, 0.7), jitter: 0.08 });
+          return;
+        }
         if (ie.crash) {
           (ke("hound_step", { pos: Kt(ie.pos), gain: 1, pitch: 0.72 }), ke("impact_metal", { pos: Kt(ie.pos), gain: 0.8, pitch: 0.55 }));
           return;
@@ -1476,6 +1489,10 @@ export var hn = 44100,
         let ae = ie.enemy || {},
           pe = ie.type || ae.type,
           Ee = ti(+ie.time || 0.55, 0.15, 1.5);
+        if (pe === "bot") {
+          me = Math.max(me, 0.6);
+          return;
+        }
         (ke("telegraph", {
           pos: Kt(ie.pos) || Kt(ae.pos),
           variant: pe === "hound" ? 1 : 0,
@@ -1495,6 +1512,10 @@ export var hn = 44100,
         let ae = ie.enemy,
           pe = ie.type || (ae && ae.type),
           Ee = Kt(ie.pos) || (ae && Kt(ae.pos));
+        if (pe === "bot") {
+          (ae && xn(ae), ke("impact_enemy", { pos: Ee, gain: 0.8, pitch: 0.7, jitter: 0.05 }), ke("land", { pos: Ee, gain: 0.6, pitch: 0.8 }));
+          return;
+        }
         (ae && xn(ae), ke(pe === "hound" ? "hound_die" : "gull_die", { pos: Ee, gain: 1, jitter: 0.05 }));
       }),
       Fe("explosion", (ie) => {

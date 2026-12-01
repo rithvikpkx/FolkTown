@@ -1,5 +1,5 @@
 import { Vector3 as K } from 'three';
-import { hT, xi, lb, cs, dT, Vu } from './hud.js';
+import { hT, xi, lb, cs, dT } from './hud.js';
 import { at } from './fx.js';
 import { Hn, ou, Is, j0 } from './common.js';
 import { __late as __late_audio } from './audio.js';
@@ -56,15 +56,22 @@ export function pT(n) {
           for (let Ue in Re || {}) ye[Ue] = Array.isArray(Re[Ue]) ? Re[Ue].slice() : Re[Ue];
         }
       };
-      (V && (ne(V, f.enemies, he.ai), ne(V.gull, f.enemies.gull, he.gull), ne(V.hound, f.enemies.hound, he.hound)),
+      (V && (ne(V, f.enemies, he.ai), ne(V.gull, f.enemies.gull, he.gull), ne(V.hound, f.enemies.hound, he.hound), V.bot && f.enemies.bot && ne(V.bot, f.enemies.bot, he.bot)),
         ne(i.tuning, f.player, he.player),
         Object.assign(xi, c(f.flow), c(he.flow || {})),
         (C.difficulty = lb[Y] ? Y : "hard"));
     }
     let p = () => g.mode === "holdout",
-      d = (Y) => Math.round(Y).toLocaleString("en-US");
+      d = (Y) => Math.round(Y).toLocaleString("en-US"),
+      // who fights the player: "bots" (humanoid tactical operators, default) | "machines" (hounds + drones) | "off" (free roam)
+      en = () => {
+        let Y = String(n.params.enemies || (l.settings && l.settings.enemies) || "bots").toLowerCase();
+        return Y === "machines" || Y === "off" ? Y : "bots";
+      },
+      // map a Saltline machine type onto the chosen roster (null = spawn nothing)
+      et = (Y) => (en() === "off" ? null : en() === "bots" ? "bot" : Y);
     function m() {
-      p() && o.setTally && o.setTally(g.wave > 0 ? `Wave ${g.wave} \xB7 ${d(g.score)}` : "Stand by");
+      p() && o.setTally && o.setTally(en() === "off" ? "Free roam" : g.wave > 0 ? `Wave ${g.wave} \xB7 ${d(g.score)}` : "Stand by");
     }
     function x() {
       let Y = ++g.wave,
@@ -79,7 +86,8 @@ export function pT(n) {
           (he.hound.shotDamage *= Ge),
           (he.hound.lungeDamage *= Ge),
           (he.gull.cooldown = he.gull.cooldown.map((Ne) => Ne * _e)),
-          (he.hound.cooldown = he.hound.cooldown.map((Ne) => Ne * _e)));
+          (he.hound.cooldown = he.hound.cooldown.map((Ne) => Ne * _e)),
+          he.bot && ((he.bot.hp = Math.round(he.bot.hp * ze)), (he.bot.shotDamage *= Ge), (he.bot.cooldown = he.bot.cooldown.map((Ne) => Ne * _e))));
       }
       xi.maxAlive += cs.extraAlive(Y);
       let V = cs.count(Y),
@@ -87,6 +95,7 @@ export function pT(n) {
         ye = [];
       for (let ze = 0; ze < V; ze++) ye.push("gull");
       for (let ze = 0; ze < ne; ze++) ye[Math.min(V - 1, 1 + Math.floor((ze * V) / Math.max(1, ne)))] = "hound";
+      en() === "bots" && (ye = ye.map(() => "bot"));
       let Te = 0,
         Re = 0,
         Ue = cs.stagger(Y);
@@ -98,7 +107,7 @@ export function pT(n) {
         (g.waveHot = 30));
       let Ve = ((Math.atan2(Te, -Re) * 180) / Math.PI + 360) % 360;
       (o.warn && o.warn(`Wave ${Y} \u2014 ${dT[Math.round(Ve / 45) % 8]}`, 3.6),
-        o.setObjective("Hold the Mall"),
+        o.setObjective("Hold the line"),
         m(),
         n.events.emit("holdout:wave", { wave: Y, count: V }));
     }
@@ -110,12 +119,13 @@ export function pT(n) {
       } catch {}
       (i.heal(cs.heal),
         g.wave % 2 === 0 && a(n.explosives, "reset"),
-        o.radio && o.radio(`Wave ${g.wave} down. Resupply dropped \u2014 ${cs.breather} seconds.`, 3.4),
+        o.message && o.message(`Wave ${g.wave} cleared \u2014 resupply`, 2.4),
         o.setObjective("Catch your breath"),
         m(),
         n.events.emit("objective:done", { id: "wave", index: g.wave, total: g.wave }));
     }
     function y(Y) {
+      if (en() === "off") return;
       g.waveOn
         ? !g.queue.length && se() === 0 && v()
         : ((g.breakT -= Y),
@@ -292,7 +302,7 @@ export function pT(n) {
         for (let Y of g.relays) W(Y.o, "cut");
         g.relays = [];
       }
-      (J(), o.setRelays && o.setRelays(0, g.relays.length), o.setTally && o.setTally(p() ? "Stand by" : null), p() || (MODES[g.mode] ? modes.start(g.mode, { bots: n.params.bots ?? l.settings.bots, time: n.params.time, killLimit: n.params.killlimit }) : modes.stop(), MODES[g.mode] || ue()));
+      (J(), o.setRelays && o.setRelays(0, g.relays.length), o.setTally && o.setTally(p() ? (en() === "off" ? "Free roam" : "Stand by") : null), p() || (MODES[g.mode] ? modes.start(g.mode, { bots: n.params.bots ?? l.settings.bots, time: n.params.time, killLimit: n.params.killlimit, enemies: en() }) : modes.stop(), MODES[g.mode] || ue()));
     }
     function W(Y, he) {
       try {
@@ -307,7 +317,7 @@ export function pT(n) {
       let Y = g.relays
         .filter((he) => !he.cut)
         .map((he) => ({ id: he.id, short: he.short, label: he.o.label || "Beacon " + he.short, pos: he.o.pos, kind: "relay" }));
-      (g.allCut && s.extraction && Y.push({ id: "extract", short: "EX", label: "Boat", pos: s.extraction.pos, kind: "extract" }),
+      (g.allCut && s.extraction && Y.push({ id: "extract", short: "EX", label: "Extraction", pos: s.extraction.pos, kind: "extract" }),
         o.setMarkers(Y));
     }
     function G({ skipIntro: Y = !1, quick: he = !1, keepRetries: V = !1, mode: ne = null } = {}) {
@@ -342,8 +352,8 @@ export function pT(n) {
     }
     function oe() {
       if (modes.active) return modes.objective();
-      if (p()) return g.waveOn ? "Hold the Mall" : g.wave ? "Catch your breath" : "Bots inbound";
-      if (g.allCut) return "Get to the boat";
+      if (p()) return en() === "off" ? "Free roam \u2014 no enemies" : g.waveOn ? "Hold the line" : g.wave ? "Catch your breath" : "Hostiles inbound";
+      if (g.allCut) return "Get to the extraction point";
       let Y = g.relays.length - g.cut;
       return g.cut === 0 ? "Cut the three beacons" : Y === 1 ? "Cut the last beacon" : `Cut the remaining ${Y} beacons`;
     }
@@ -453,14 +463,17 @@ export function pT(n) {
     }
     function ue() {
       let Y = (s.playerStart && s.playerStart.pos) || i.pos;
-      for (let he of ["gull", "hound"])
-        for (let V = 0; V < xi.patrol[he]; V++) q(he, O(he, { minDist: 32, from: Y, preferHidden: !0 }), { state: "patrol" });
+      for (let he of ["gull", "hound"]) {
+        let ne = et(he);
+        if (ne) for (let V = 0; V < xi.patrol[he]; V++) q(ne, O(ne, { minDist: 32, from: Y, preferHidden: !0 }), { state: "patrol" });
+      }
     }
     function de(Y) {
       let he = xi.waves[Math.min(Y, xi.waves.length - 1)],
         V = [];
       for (let Re = 0; Re < he.gull; Re++) V.push("gull");
       for (let Re = 0; Re < he.hound; Re++) V.splice(Math.min(V.length, 1 + Re * 2), 0, "hound");
+      if (((V = V.map(et).filter(Boolean)), !V.length)) return;
       let ne = 0,
         ye = 0;
       (V.forEach((Re, Ue) => {
@@ -490,8 +503,8 @@ export function pT(n) {
       if (g.allCut) {
         if (((g.pursuitT -= Y), g.pursuitT <= 0 && g.pursuitLeft > 0 && !g.queue.length && he < xi.pursuitMinAlive)) {
           ((g.pursuitT = xi.pursuitEvery), g.pursuitLeft--);
-          let V = n.rng() < 0.6 ? "gull" : "hound";
-          g.queue.push({ type: V, pos: O(V), at: g.time + 0.5 });
+          let V = et(n.rng() < 0.6 ? "gull" : "hound");
+          V && g.queue.push({ type: V, pos: O(V), at: g.time + 0.5 });
         }
         g.pursuitT <= 0 && ((g.pursuitT = 4), a(n.enemies, "alert", i.pos, 90));
       }
@@ -512,14 +525,12 @@ export function pT(n) {
       return !1;
     }
     (n.events.on("enemy:alert", () => {
-      ((g.alertT = 10), C.state === "playing" && !g.contactSaid && ((g.contactSaid = !0), o.radio && o.radio(Vu.contact, 3.2)));
+      ((g.alertT = 10), C.state === "playing" && !g.contactSaid && (g.contactSaid = !0));
     }),
       n.events.on("player:hit", () => {
         g.alertT = Math.max(g.alertT, 8);
       }),
-      n.events.on("player:rescued", () => {
-        C.state === "playing" && o.message("Hauled out of the water", 2.5);
-      }));
+      n.events.on("player:rescued", () => {}));
     function me() {
       let Y = null,
         he = xi.interactRange;
@@ -559,7 +570,7 @@ export function pT(n) {
             !g.allCut &&
             !p() &&
             g.extractHint <= 0 &&
-            ((g.extractHint = 8), o.message("Beacons still live \u2014 the shuttle will not wait under fire", 3.5)),
+            ((g.extractHint = 8), o.message("Beacons still live \u2014 cut them first", 3.5)),
           (g.extractHint = Math.max(0, g.extractHint - Y)));
       }
     }
@@ -575,9 +586,8 @@ export function pT(n) {
           ? ((g.allCut = !0),
             (g.pursuitLeft = xi.pursuitExtra),
             (g.pursuitT = 12),
-            n.events.emit("objective:all", {}),
-            o.radio && o.radio(Vu.all, 4.5))
-          : o.radio && o.radio(Vu.cut[Math.min(g.cut - 1, Vu.cut.length - 1)], 3.6),
+            n.events.emit("objective:all", {}))
+          : 0,
         o.setObjective(oe()),
         J());
     }
@@ -603,8 +613,7 @@ export function pT(n) {
         o.setPrompt && o.setPrompt(null),
         o.show(!1),
         n.events.emit("extraction:reached", {}),
-        o.clearRadio && o.clearRadio(),
-        o.radio && o.radio(Vu.done, 2.2));
+        o.clearRadio && o.clearRadio());
       let Y = (n.combat && n.combat.stats) || { shots: 0, hits: 0, kills: 0 },
         he = Y.shots > 0 ? Hn(Y.hits / Y.shots, 0, 1) : null,
         V = (g.time < 270 ? 2 : g.time < 400 ? 1 : 0) + (he >= 0.5 ? 2 : he >= 0.3 ? 1 : 0) + (g.retries === 0 ? 1 : 0),
@@ -662,7 +671,7 @@ export function pT(n) {
           return (
             (e.fade = 1 - ou(0.05, Math.min(M, 1.3), E)),
             !_ && E > 0.25 && ((_ = !0), l.locationCard(!0)),
-            !T && E > 0.9 && ((T = !0), o.radio && o.radio(Vu.intro, 4.2)),
+            !T && E > 0.9 && (T = !0),
             r.pressed("pause") ? (le(), !1) : (E >= M && (l.locationCard(!1), (e.fade = 0), te()), !0)
           );
         case "playing": {
@@ -678,7 +687,7 @@ export function pT(n) {
               ? ((I -= Y), I <= 0 && ((I = 6), o.message(r.describeMode(), 2.6)))
               : (I = 1.5),
             B(Y),
-            !g.lowSaid && i.alive && i.health < 30 && ((g.lowSaid = !0), o.radio && o.radio(Vu.low, 3)),
+            !g.lowSaid && i.alive && i.health < 30 && (g.lowSaid = !0),
             !0
           );
         }

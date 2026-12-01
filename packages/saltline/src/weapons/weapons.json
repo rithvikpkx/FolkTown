@@ -1,5 +1,36 @@
 {
   "rifle": {
+    "name": "M4A1",
+    "url": "models/weapons/m4a1_tactical.glb",
+    "native": true,
+    "alignNode": "loc_sight",
+    "magazine": "Magazine",
+    "bolt": ["Bolt", "ChargingHandle"],
+    "maps": {
+      "m4_receiver": { "map": "models/weapons/m4a1_tactical_albedo.webp", "normal": "models/weapons/m4a1_tactical_normal.webp", "orm": "models/weapons/m4a1_tactical_orm.webp" },
+      "m4_polymer": { "map": "models/weapons/m4a1_tactical_albedo.webp", "normal": "models/weapons/m4a1_tactical_normal.webp", "orm": "models/weapons/m4a1_tactical_orm.webp" },
+      "m4_steel": { "map": "models/weapons/m4a1_tactical_albedo.webp", "normal": "models/weapons/m4a1_tactical_normal.webp", "orm": "models/weapons/m4a1_tactical_orm.webp" },
+      "m4_bolt": { "map": "models/weapons/m4a1_tactical_albedo.webp", "normal": "models/weapons/m4a1_tactical_normal.webp", "orm": "models/weapons/m4a1_tactical_orm.webp" },
+      "m4_mag": { "map": "models/weapons/m4a1_tactical_albedo.webp", "normal": "models/weapons/m4a1_tactical_normal.webp", "orm": "models/weapons/m4a1_tactical_orm.webp" },
+      "m4_optic": { "map": "models/weapons/m4a1_tactical_albedo.webp", "normal": "models/weapons/m4a1_tactical_normal.webp", "orm": "models/weapons/m4a1_tactical_orm.webp" }
+    }
+  },
+  "pistol": {
+    "name": "M17",
+    "url": "models/weapons/pistol_tactical.glb",
+    "native": true,
+    "alignNode": "loc_sight",
+    "magazine": "Magazine",
+    "slide": "Slide",
+    "maps": {
+      "p_slide": { "map": "models/weapons/pistol_tactical_albedo.webp", "normal": "models/weapons/pistol_tactical_normal.webp", "orm": "models/weapons/pistol_tactical_orm.webp" },
+      "p_frame": { "map": "models/weapons/pistol_tactical_albedo.webp", "normal": "models/weapons/pistol_tactical_normal.webp", "orm": "models/weapons/pistol_tactical_orm.webp" },
+      "p_steel": { "map": "models/weapons/pistol_tactical_albedo.webp", "normal": "models/weapons/pistol_tactical_normal.webp", "orm": "models/weapons/pistol_tactical_orm.webp" },
+      "p_barrel": { "map": "models/weapons/pistol_tactical_albedo.webp", "normal": "models/weapons/pistol_tactical_normal.webp", "orm": "models/weapons/pistol_tactical_orm.webp" },
+      "p_mag": { "map": "models/weapons/pistol_tactical_albedo.webp", "normal": "models/weapons/pistol_tactical_normal.webp", "orm": "models/weapons/pistol_tactical_orm.webp" }
+    }
+  },
+  "rifle_lab": {
     "url": "models/lab/m4a1.glb",
     "length": 0.72,
     "alignNode": "Sight",
@@ -13,7 +44,7 @@
       "DefaultMaterial": { "map": "models/lab/m4a1_0.webp", "normal": "models/lab/m4a1_1.webp", "orm": "models/lab/m4a1_2.webp" }
     }
   },
-  "pistol": {
+  "pistol_lab": {
     "url": "models/lab/pistol.glb",
     "length": 0.185,
     "frontZ": -0.1075,
@@ -24,5 +55,5 @@
       "service_pistol": { "map": "models/lab/pistol_1.webp", "normal": "models/lab/pistol_0.webp", "orm": "models/lab/pistol_2.webp" }
     }
   },
-  "_notes": "Models swap by editing this file. length/frontZ/topY fit the glb into the rig's gun space (metres, -z forward, y up)."
+  "_notes": "Models swap by editing this file. native models are authored in the rig's gun space (metres, -z forward, y up) and carry loc_* locators; legacy entries (length/frontZ/topY) are fitted by bounds. Rebuild the native guns with: nice -n 15 node tools/build-tactical-weapons.mjs"
 }

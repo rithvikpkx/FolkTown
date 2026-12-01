@@ -92,7 +92,7 @@ __late_level.y1(y1);
     (t("model", "PAC-9", `700 104px ${o}`, r),
       t("maker", "FOLKTOWN ARMS  \xB7  WEST LAFAYETTE", `600 44px ${i}`, r),
       t("cal", "CAL 5.8\xD740   SN PA-004217", `500 38px ${s}`, r),
-      t("prop", "PROPERTY OF PORT AUTHORITY \u2014 BERTH 4 ARMOURY", `600 40px ${i}`, r),
+      t("prop", "PROPERTY OF FOLKTOWN ARMS \u00B7 WEST LAFAYETTE", `600 40px ${i}`, r),
       t("sn", "PA-004217", `500 40px ${s}`, r, "center"),
       t("nm", "BARREL NUT 54 N\xB7m  \xB7  DO NOT OIL THREADS", `600 34px ${i}`, r),
       t("safe", "S", `700 46px ${i}`, r, "center"),
@@ -108,7 +108,7 @@ __late_level.y1(y1);
       t("p_sn", "SN PB-011902", `500 38px ${s}`, r),
       t("p_rack", "B4-11", `800 112px ${o}`, a, "center"),
       t("p_maker", "FOLKTOWN ARMS  \xB7  WEST LAFAYETTE", `600 44px ${i}`, r),
-      t("p_prop", "PROPERTY OF PORT AUTHORITY \u2014 BERTH 4", `600 40px ${i}`, r));
+      t("p_prop", "FOLKTOWN ARMS \u00B7 WEST LAFAYETTE", `600 40px ${i}`, r));
     {
       let [h, p] = Qo.warn;
       ((e.fillStyle = r),
@@ -207,7 +207,7 @@ __late_level.y1(y1);
         (e.fillStyle = "rgba(24,24,26,0.96)"),
         (e.textAlign = "left"),
         (e.font = `700 40px ${i}`),
-        e.fillText("PORT AUTHORITY  \xB7  BERTH 4", h + 22, p + 38, d - 44),
+        e.fillText("PURDUE CAMPUS DEFENCE", h + 22, p + 38, d - 44),
         (e.font = `500 30px ${s}`),
         e.fillText("ASSET 0407-A   INSP 11/26", h + 22, p + 172, d - 44));
       let x = h + 22;

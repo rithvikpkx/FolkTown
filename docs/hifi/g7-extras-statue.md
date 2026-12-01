@@ -4,14 +4,15 @@
 
 ## What was built
 - **Site.** The pedestal centre is at **(−256.8, −818)** in campus.json coordinates (x east, z south). This comes from the Esri z20 aerial plus Mapillary; the campus frame ≈ raw lat/lon-local + (0.2, −4.3). The figure faces **ESE** (world direction (0.914, 0, 0.406), bearing ≈114°), toward the lower plaza. His right leg trails back toward the road, and the hammer arm is on the SSW side. The site is flat at y = 0, as the contract requires.
-- **Figure.** A posed human mesh about 5.45 m tall (hammer included):
+- **Figure.** A posed human mesh about 7.1 m tall (hammer included; scaled up ×1.3 after the polish round so it dominates the pedestal as in the photos):
   - Built from the MakeHuman CC0 base mesh with the young muscular male targets, its default skeleton and weights, the CC0 casual suit 03 (shirt with sleeves cut short, plus jeans) and boots 03.
+  - Heroic bulk: before posing, the rest mesh gets a skin-weight-blended displacement field (`"bulk": 1.4` in the pose JSON) that widens the chest and shoulders ×1.4, thickens the arms radially, enlarges the hands and makes the legs a little heavier. The skeleton and the fitted clothes follow, because MakeHuman joints are vertex groups.
   - Posed headless in Blender by `tools/g7-statue-build.py`, using FK for the spine, neck and head and two-bone IK for the legs and arms. Pose overrides are in `tools/g7-statue-pose.json`.
-  - Added in code in the same script: a full-brim hard hat, a short-handled hammer in the raised right fist, a London-pattern anvil with horn on a tapered block, a curved plate under the left hand, and a pry bar leaning on the block.
+  - Added in code in the same script: a full-brim hard hat, a short-handled hammer in the raised right fist, a long leather apron (a grid laid over the body's front envelope from the chest to below the knees, skinned with averaged nearby body weights; the trailing right leg's weight is handed to the hips so the skirt hangs instead of following it), a big blocky London-pattern anvil (×1.55) with horn on a wide tapered block close in front of him, a curved plate under the left hand, and a pry bar leaning on the block.
   - Exported as near and far GLBs (the far one is decimated to 2,600 tris), then packed with `tools/g7-statue-pack.mjs` (gltf-transform: dedup, flatten, join, weld, quantize, meshopt).
-  - In the module the figure uses one shared bronze `MeshStandardMaterial` (dark brown, metalness 0.66, roughness 0.42).
+  - In the module the figure uses one shared bronze `MeshStandardMaterial` (dark brown-black patina 0x1d1510, metalness 0.5, roughness 0.4: a slight sheen, no copper).
 - **Pedestal and site, built in code:**
-  - Black polished granite pedestal: a low chamfered plinth, a flared truncated-pyramid body, a vertical band and an overhanging polished cap slab, 2.0 m tall with a 4.7 × 3.9 m plinth footprint.
+  - Black polished granite pedestal: a low chamfered plinth, a flared truncated-pyramid body, a vertical band and an overhanging polished cap slab, 2.0 m tall with a 5.3 × 4.4 m plinth footprint (plan scaled ×1.12 in the polish round to carry the bigger figure and anvil; `solids` derive from the same plinth octagon).
   - A bronze plaque on the front face.
   - A round gravel pad (r ≈ 5 m) and a crescent mulch band running N → E → S, lined with rows of round clipped shrubs on both edges (taken from the aerial).
   - Concrete sidewalks: the east sidewalk of John R. Wooden Dr (OSM 1073224742), the footway east to the plaza stairs (945019084) and the curved path (945019085).
@@ -26,8 +27,8 @@ Measured in-engine (`window.__stats`), with no console errors:
 
 | | tris | draw calls | files |
 |---|---|---|---|
-| near (≤200 m) | 68,654 (figure 63,540 + pedestal, shrubs, light, railings, ground) | 11 | `statue.glb` 408 KB |
-| far (>200 m) | 2,782 (figure 2,600 + pedestal loft + pole + ground) | 6 | `statue-far.glb` 25 KB |
+| near (≤200 m) | 74,878 (figure 69,764 + pedestal, shrubs, light, railings, ground) | 11 | `statue.glb` 433 KB |
+| far (>200 m) | 2,782 (figure 2,600 + pedestal loft + pole + ground) | 6 | `statue-far.glb` 24 KB |
 
 **Rebuilding the GLBs.** The Blender script reads the MakeHuman files from `/tmp/g7s/mh/`, which is not in the repo. Re-download them first (URLs in the ledger), then run:
 
@@ -72,9 +73,10 @@ Two render-vs-photo rounds were done in-engine (the owner cut the requirement to
 | tour-Greek-1 group photo (reference only, already in repo) | reference/desktop-campus-map/Research/exterior-references/tour-Greek-1.jpg | Purdue tour material | Purdue | needs-clearance |
 
 ## Gaps (honest)
-- **Generic sculpt.** The face, hands and clothing folds are generic MakeHuman, not Jon Hair's sculpt. The shirt is a fitted casual-suit shirt with no rolled sleeves or work-shirt pockets. The anatomy is less heroic than the bronze, which is broader, with bigger forearms and hands.
+- **Generic sculpt.** The face, hands and clothing folds are generic MakeHuman, not Jon Hair's sculpt. The shirt is a fitted casual-suit shirt with no rolled sleeves or work-shirt pockets. The bulk is a uniform displacement, not sculpted muscle. The apron is a smooth sheet, with no straps, pockets or folds.
 - **Pose and props are approximate.** The pose is fitted by eye to two photos: the torso lean and the hammer angle are within roughly ±10°, and the stride and anvil height match the Mapillary side view. The anvil, plate and pry bar are simple shapes.
 - **Flat site.** The real site slopes: the road climbs to the south and the plaza east of it is lower, with stairs. The module keeps everything flat at y = 0, so the stairs are only suggested by the railings, and the plinth is not stepped into the slope.
 - **Missing surroundings.** No road, curb or trees are drawn; the base map and the tree layer are left to supply them. The Football Performance Complex north of the statue and Ross-Ade across the road are not part of this module.
 - **No real plaque inscription.** The plaque is a blank bronze plate.
 - **Far-shot framing.** The far shot uses the `?far=1` flag at the reference viewpoint; the distance swap works the same way (camera pump, 200 m).
+- **Polish-round shots.** All six statue shots show the polished figure; `statue-road` and `statue-far` were re-rendered by the team lead.

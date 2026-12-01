@@ -16,7 +16,7 @@ This file covers 3rd & West and the summary.
 | `third-west` | (-1329, 46), footprint ring | 104,588 / 170 | 27 | 0 MB (canvases) | 1 (footprint ring; courtyards walkable) | (-1262, 1.6, 20) → (-1330, 10, 32) |
 | `props-drum` | (-402, 5) | 12.5k / 392 | — | 0.37 MB | carriage | (-403, 1.6, -3) → (-402, 1.9, 5) |
 | `props-diversity-tree` | (-70.9, 138.4) | 10.6k / 286 | — | 1.3 MB | 9 (trunk + café furniture) | (-64, 1.6, 136) → (-70.9, 2, 138.4) |
-| `props-statue` | (-256.8, -818) | 68.7k / 2.8k | 11 | 0.43 MB | 2 (pedestal octagon, light pole) | (-250, 1.7, -804.5) → (-256.8, 4, -818) |
+| `props-statue` | (-256.8, -818) | 74.9k / 2.8k | 11 | 0.46 MB | 2 (pedestal octagon, light pole) | (-250, 1.7, -804.5) → (-256.8, 4, -818) |
 | `props-police` | Charger (-71.78, 258.0), FPIU (-71.80, 251.3) | 26.2k / 3.65k | 2 | 0 MB (~8.6 MB GPU atlas) | per car | (-80, 1.7, 258) → (-71.8, 0.8, 258) |
 | `props-citybus` | Beering stop (-217.65, 182.0); McCutcheon stop (-1262.55, 214.0) | 30.0k / 2.7k | 2 | 0 MB (~8.6 MB GPU atlas) | 4 (2 buses, 2 posts) | (-213.5, 1.7, 168) → (-217.6, 1.5, 182) |
 

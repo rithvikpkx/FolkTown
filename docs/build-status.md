@@ -28,9 +28,9 @@ The handoff file. Update it at the end of every work package, so a session that 
 |---|---|---|
 | G1 core | belltower, walc, engineering-fountain, memorial-mall | final, merged |
 | G2 south-east | union, stewart, hicks, loeb-fountain | final, merged |
-| G3 south-west | math, cl50, lawson, armory, recitation | merged; final report pending |
+| G3 south-west | math, cl50, lawson, armory, recitation | final, merged |
 | G4 west | honors, hagle, bechtel, bcc | final, merged |
-| G5 far west | krach, windsor, wiley, tss, cordova | merged; final report pending |
+| G5 far west | krach, windsor, wiley, tss, cordova | final, merged |
 | G6 north | cary-quad, mackey, stadium-mall, slayter | merged; final report pending |
 | G7 extras | third-west, props-drum, props-diversity-tree, props-statue, props-police, props-citybus | final, merged |
 | (pre-hifi) | elliott | existing v5/v6 hotspot |
@@ -64,7 +64,7 @@ The handoff file. Update it at the end of every work package, so a session that 
 - Hifi walk mode has no ortho or far-photo ground and no ground decals. Grass shows at some paved-area edges (mask about 0.43 m/px).
 - Remaining shooter hitches come from game code (first use of effect shaders and enemy textures), not the map.
 - `props-statue` takes about 0.9 s to build.
-- G3, G5 and G6 final reports and asset ledgers still need folding into `docs/assets.md` § High-fidelity campus (TODO list there).
+- The G6 final report and asset ledger still need folding into `docs/assets.md` § High-fidelity campus (TODO there). The G3 and G5 finals are folded in.
 
 **Assets:** every hifi asset and reference is in `docs/assets.md` § High-fidelity campus (hifi-campus), with needs-clearance marked.
 

@@ -156,7 +156,7 @@ Google Street View Static API frames bought/downloaded by the owner with their o
 | File | Use | Source | Credit | needs-clearance |
 |---|---|---|---|---|
 | public/campus/hotspots/union/north-wing.jpg | Rectified north-wing wall (37 x 9 m), measuring reference for window size/pitch/dormers; not mapped on the model | Street View pano -6pw5fD2pW12NluOYWf8SQ, 2009-06, heading 180 | (c) 2026 Google | Yes |
-| public/campus/hotspots/union/east-gable.jpg, brick-tile.jpg, limestone-tile.jpg | Rectified SE-wing east gable (13 x 10 m, measuring reference); seamless brick tile (patch of that wall, colour-gained); limestone grain tile (sill band, mean forced to cream) | Street View pano 11UvcOX8EMp8eaLSIDAdCA, 2017-07, heading 270 | (c) 2026 Google | Yes |
+| (deleted from the bundle 1 Dec 2026, unused; see § High-fidelity campus) public/campus/hotspots/union/east-gable.jpg, brick-tile.jpg, limestone-tile.jpg | Rectified SE-wing east gable (13 x 10 m, measuring reference); seamless brick tile (patch of that wall, colour-gained); limestone grain tile (sill band, mean forced to cream) | Street View pano 11UvcOX8EMp8eaLSIDAdCA, 2017-07, heading 270 | (c) 2026 Google | Yes |
 | slate colour (procedural, no file) | Slate mean colour 97,88,95 sampled from the 2009 frame's roof | pano -6pw5fD2pW12NluOYWf8SQ | (c) 2026 Google | Yes |
 | (looked at, not used) panos CAoSFkNJSE0wb2dLRUlDQWdJQ2MyWjJrVEE. (2020-03, (c) Purdue Agriculture) and CAoSF0NJSE0wb2dLRUlDQWdJRDZfSVRPZ2dF (2021-09, (c) Kaho Sakaue) | All eight frames are INTERIOR (lobby, stair, west door with leaded arched glass): confirm the west arched lobby door and portal door only; no exterior coverage | Google Street View | as stated | Yes |
 - reference/purdue-photos/memorial-union-3d-model-screenshot.png (SketchUp 3D Warehouse, see above): plan, roof forms, entrance, courtyard; reference only, no geometry or texture taken.
@@ -188,7 +188,7 @@ All Street View sources below are Google frames (c) 2026 Google, downloaded by t
 
 | File / data | Use | Source | Needs clearance |
 |---|---|---|---|
-| public/campus/hotspots/union/brick-tile-large.jpg (tools/union-brick-mosaic.py) | 9.2 x 7.0 m brick tile built from the rectified east-gable brick patch (8 x 8 flipped/jittered copies); replaces the 1.15 m repeating tile | Street View pano 11UvcOX8EMp8eaLSIDAdCA (2017-07, heading 270) | Yes |
+| (deleted from the bundle 1 Dec 2026, unused; see § High-fidelity campus) public/campus/hotspots/union/brick-tile-large.jpg (tools/union-brick-mosaic.py) | 9.2 x 7.0 m brick tile built from the rectified east-gable brick patch (8 x 8 flipped/jittered copies); replaces the 1.15 m repeating tile | Street View pano 11UvcOX8EMp8eaLSIDAdCA (2017-07, heading 270) | Yes |
 | public/campus/hotspots/union/north-wing.jpg | now also the far-LOD (> 140 m) wall texture on every Union face | Street View pano -6pw5fD2pW12NluOYWf8SQ (2009-06, heading 180) | Yes |
 | Union face layouts (3-light hall windows; arched triple + window pairs) | measured layout duplicated onto every main wall and bay | same two panos | Yes |
 | Elliott brick/stone colours (photo-sampled mean (96,80,73) with mortar, std 25) and the stepped cornice, quoin, pilaster-strip, lot-marking and tree observations | colour tuning and detail placement, no photo is mapped | Street View panos gd8RfryM02nVN5eF4Kj7Sg (2019-08) and HwF9pEOA_GGsn7OmyaXn2A (2007-09) | Yes |
@@ -271,10 +271,7 @@ Removed from the bundle: the v4 Street View tiles public/campus/walk/walc/{west-
 
 This section gathers the asset ledgers from every hifi team doc into one place: `docs/hifi/g1-core*.md`, `g2-southeast*.md`, `g3-southwest.md`, `g4-west.md`, `g5-farwest.md`, `g6-north.md`, `g7-extras*.md` and `integrator.md`. The team docs keep their ledgers, but this table is the one the owner clears from. The textures and models that ship are under `packages/saltline/public/campus/hifi/<id>/` and `packages/saltline/public/campus/hotspots/union/`. The modules are in `packages/saltline/src/campus/hotspots/*.js`. Reference photos live under `reference/` and are **not shipped in the game**. The ambientCG and Poly Haven textures were downloaded as 1K JPG (ambientCG `https://ambientcg.com/get?file=<id>_1K-JPG.zip`, Poly Haven `https://dl.polyhaven.org/file/ph-assets/Textures/jpg/1k/<id>/<id>_diff_1k.jpg`). They were resized or tinted with PIL to 1024 px or less.
 
-> TODO (integrator, to fold in later): the G3 south-west, G5 far-west and G6 north final reports have not landed yet. Their docs still say "Status (paused)", but their modules (math, cl50, lawson, armory, recitation; krach, windsor, wiley, tss, cordova; cary-quad, mackey, stadium-mall, slayter) and texture kits are already on `high-fidelity-maps`. The rows below come from their interim ledgers. When the finals merge, re-read these sections and fold in any new rows:
-> - `docs/hifi/g3-southwest.md` § Asset ledger (so far), plus `reference/hifi/{math,cl50,lawson,armory,recitation}/SOURCES.md`;
-> - `docs/hifi/g5-farwest.md` § Asset ledger and § References, plus `reference/hifi/g5-farwest/commons-sources.json`;
-> - `docs/hifi/g6-north.md` § Asset ledger and § References, plus `reference/hifi/{cary-quad,mackey,slayter,stadium-mall}/sources.json`.
+> TODO (integrator, to fold in later): the G6 north final report has not landed yet. Its doc still says "Status (paused)", but its modules (cary-quad, mackey, stadium-mall, slayter) and texture kit are already on `high-fidelity-maps`. The G6 rows below come from its interim ledger. When the final merges, re-read `docs/hifi/g6-north.md` § Asset ledger and § References, plus `reference/hifi/{cary-quad,mackey,slayter,stadium-mall}/sources.json`, and fold in any new rows. The G3 (cf99eb7) and G5 (034fb79) finals are folded in.
 
 ### Shipped textures and models
 
@@ -296,8 +293,7 @@ This section gathers the asset ledgers from every hifi team doc into one place: 
 | US / Indiana flags | hifi/memorial-mall/flags.jpg | memorial-mall (G1) | generated, `make_textures.py` | FolkTown | own work (public-domain designs) |
 | Granite 006A / 007A / 001A / 004A / 002A, baked | hifi/loeb-fountain/{basin-floor,bollard,ring-granite,cap}.jpg | loeb-fountain (G2) | https://ambientcg.com/view?id=Granite006A (and 007A, 001A, 004A, 002A) | ambientCG (Lennart Demes) | CC0 |
 | PMU brick and buff limestone (baked) | hotspots/union/brick-pmu.jpg, limestone-buff.jpg | union (G2) | procedural, `tools/g2-union-bake.py` | FolkTown | own work |
-| PMU north-wing rectified tile (far LOD on every Union face) | hotspots/union/north-wing.jpg | union (G2) | Google Street View pano -6pw5fD2pW12NluOYWf8SQ (2009-06), rectified by `tools/union-rectify.py` | Google | **needs-clearance** (Street View imagery) |
-| PMU rectified tiles, no longer used by the module but still in the folder | hotspots/union/brick-tile-large.jpg, brick-tile.jpg, limestone-tile.jpg, east-gable.jpg, colours.json | (unused since G2) | Google Street View (see § v5-union, § v6-heroes) | Google | **needs-clearance**: could be deleted from the bundle |
+| PMU north-wing rectified tile (far LOD on every Union face). The unused Street View tiles brick-tile-large.jpg, brick-tile.jpg, limestone-tile.jpg and east-gable.jpg, and colours.json, were deleted from the bundle on 1 Dec (integrator; no code referenced them; `tools/union-rectify.py` and `tools/union-brick-mosaic.py` can rebuild them) | hotspots/union/north-wing.jpg | union (G2) | Google Street View pano -6pw5fD2pW12NluOYWf8SQ (2009-06), rectified by `tools/union-rectify.py` | Google | **needs-clearance** (Street View imagery) |
 | Brick (Stewart, tinted) | hifi/stewart/brick.jpg | stewart (G2) | https://polyhaven.com/a/red_brick | Poly Haven (Rob Tuytel) | CC0 |
 | Clay roof tiles | hifi/stewart/tile.jpg | stewart (G2) | https://polyhaven.com/a/clay_roof_tiles_02 | Poly Haven | CC0 |
 | Limestone (brightened) | hifi/stewart/stone.jpg | stewart (G2) | https://polyhaven.com/a/beige_wall_001 | Poly Haven | CC0 |
@@ -306,14 +302,13 @@ This section gathers the asset ledgers from every hifi team doc into one place: 
 | Brick (Hicks, low contrast) | hifi/hicks/brick.jpg | hicks (G2) | https://polyhaven.com/a/red_bricks_04 | Poly Haven | CC0 |
 | Grey pavers (cycleway) | hifi/hicks/pavers.jpg | hicks (G2) | https://polyhaven.com/a/brick_pavement_02 | Poly Haven | CC0 |
 | Grass | hifi/hicks/grass.jpg | hicks (G2) | https://ambientcg.com/view?id=Grass004 | ambientCG (Lennart Demes) | CC0 |
-| Bricks094 dark brick (col/nrm/rgh) | hifi/math/brick-dark-*.jpg | math (G3) | https://ambientcg.com/view?id=Bricks094 | ambientCG (Lennart Demes) | CC0 |
-| Concrete034 (col/nrm/rgh) | hifi/math/concrete-*.jpg | math (G3) | https://ambientcg.com/view?id=Concrete034 | ambientCG (Lennart Demes) | CC0 |
-| RoofingTiles007 clay barrel tile (col/nrm/rgh) | hifi/recitation/clay-tile-*.jpg | recitation (G3) | https://ambientcg.com/view?id=RoofingTiles007 | ambientCG (Lennart Demes) | CC0 |
-| Bricks085 red brick, MetalPlates013 (interim ledger; no files on disk yet) | hifi/lawson/, hifi/armory/ | lawson, armory (G3) | https://ambientcg.com/view?id=Bricks085, https://ambientcg.com/view?id=MetalPlates013 | ambientCG (Lennart Demes) | CC0 (TODO: confirm with the G3 final) |
+| Bricks094 dark brick (col/nrm/rgh; tinted per building) | hifi/math/brick-dark-*.jpg | math, cl50, lawson, armory (G3 shared kit) | https://ambientcg.com/view?id=Bricks094 | ambientCG (Lennart Demes) | CC0 |
+| Concrete034 (col/nrm/rgh; limestone, concrete and paving, tinted) | hifi/math/concrete-*.jpg | G3 modules (shared kit) | https://ambientcg.com/view?id=Concrete034 | ambientCG (Lennart Demes) | CC0 |
+| RoofingTiles007 clay barrel tile (col/nrm/rgh) | hifi/recitation/clay-tile-*.jpg | recitation, armory (G3) | https://ambientcg.com/view?id=RoofingTiles007 | ambientCG (Lennart Demes) | CC0 |
 | Bricks101 colour + normal | hifi/g4-west/brick-red*.jpg | honors, hagle, bechtel, bcc (G4) | https://ambientcg.com/view?id=Bricks101 | ambientCG (Lennart Demes) | CC0 |
 | Bricks092 colour + normal | hifi/g4-west/brick-orange*.jpg | honors, hagle, bechtel, bcc (G4) | https://ambientcg.com/view?id=Bricks092 | ambientCG (Lennart Demes) | CC0 |
 | Bricks097 / Bricks085 / Bricks094 / Bricks066 colour + normal | hifi/g5-farwest/bricks0{97,85,94,66}-{c,n}.jpg | windsor, krach, tss, wiley, cordova (G5) | https://ambientcg.com/view?id=Bricks097 (and Bricks085, Bricks094, Bricks066) | ambientCG (Lennart Demes) | CC0 |
-| Concrete034, RoofingTiles003 colour + normal | hifi/g5-farwest/concrete034-*.jpg, roofingtiles003-*.jpg | G5 modules | https://ambientcg.com/view?id=Concrete034, https://ambientcg.com/view?id=RoofingTiles003 | ambientCG (Lennart Demes) | CC0 |
+| Concrete034, RoofingTiles003 colour + normal | hifi/g5-farwest/concrete034-*.jpg, roofingtiles003-*.jpg | windsor, krach, tss, wiley, cordova (G5) | https://ambientcg.com/view?id=Concrete034, https://ambientcg.com/view?id=RoofingTiles003 | ambientCG (Lennart Demes) | CC0 |
 | Red brick + normal | hifi/cary-quad/brick.jpg, brick_n.jpg | cary-quad, mackey (G6) | https://polyhaven.com/a/red_brick | Rob Tuytel (Poly Haven) | CC0 |
 | Slate roof + normal | hifi/cary-quad/roof.jpg, roof_n.jpg | cary-quad (G6) | https://polyhaven.com/a/roof_slates_02 | Rob Tuytel (Poly Haven) | CC0 |
 | Limestone / concrete | hifi/cary-quad/stone.jpg | cary-quad (G6) | https://polyhaven.com/a/concrete_wall_008 | Dario Barresi, Charlotte Baglioni (Poly Haven) | CC0 |
@@ -336,7 +331,9 @@ This section gathers the asset ledgers from every hifi team doc into one place: 
 
 - **G1:** fountain relief, bench tiles, grating, water streaks, begonias, leaves and lattice (engineering-fountain); clock dial (belltower); lamps, racks, bikes, grasses and trees (`env/furniture.js`, `env/trees.js`).
 - **G2:** Union slate and membranes; the "THE UNION CLUB" lettering; the Union flag atlas.
+- **G3:** the "RECITATION BVILDING" inscription, the "LAWSON COMPUTER SCIENCE BUILDING" lettering, the FREEDOM / SQUARE pillar labels, the flag, monitor louvres and far-LOD bay atlases. Lawson and the Armory now use canvas textures plus the shared math/recitation kits. Their earlier Bricks085 (`hifi/lawson/`) and MetalPlates013 (`hifi/armory/`) folders were removed by G3.
 - **G4:** ashlar, panels, shingle, sidewalk, triangle paving, grass, sky env and lettering canvases (`lib/g4-west-kit.js`, `hagle.js`).
+- **G5:** far-LOD canvas window-grid texture on simple prisms (swaps at about 170 m).
 - **G7:** all 3rd & West textures (runtime canvases); bench perforated steel; statue pedestal, ground, shrubs, railings, light and plaque (`props-statue.js`); all police and CityBus geometry, liveries and lettering (`props-police.js`, `props-citybus.js`, `lib/g7-vehicles.js`).
   - The PUPD badge, CityBus icon and wordmarks are hand-drawn approximations of Purdue / GLPTC trademarks: **needs-clearance**.
 - **Integrator:** street furniture, road markings, arena markers and the far-LOD shells.
@@ -355,12 +352,14 @@ These were used only for measuring, colour-matching and checking. None of them i
 | Union photos and postcards | reference/hifi/union/ | see `reference/hifi/union/sources.json`; Commons: Purdue_Memorial_Union_Purdue_University_2016_01.jpg, Purdue_Student_Union.JPG, the 2012-10-15 DD 02 and DD 33 photos, postcards 77506 and 77509, PurdueCampus_4.JPG | Julian Herzog; Amerique; Diego Delso (Poco a poco); Junkyardsparkle; Sekidoki | CC BY 4.0; CC BY 3.0; CC BY-SA 3.0; PD; PD |
 | Purdue tour photos (PMU, Loeb, Honors, Hagle, Bechtel, BCC, Greek, Police, CityBus) | reference/desktop-campus-map/Research/exterior-references/tour-*.jpg, reference/purdue-photos/ | owner folder / Purdue campus tour site | Purdue University | **needs-clearance** |
 | Stewart / Hicks Street View crops, pano, top-downs | reference/hifi/stewart/, reference/hifi/hicks/ | Google Maps / Street View | Google; Kaho Sakaue (user pano) | **needs-clearance** |
-| G3 building photos (math, cl50, lawson, armory, recitation) | reference/hifi/<id>/ | per file in `reference/hifi/<id>/SOURCES.md` (Purdue Libraries, Flickr, Commons, architects' sites) | various | mixed: CC BY / CC BY-SA files are fine with credit; ARR Flickr, Purdue and architect photos are **needs-clearance** |
+| G3 building photos (about 70; math, cl50, lawson, armory, recitation) | reference/hifi/<id>/ | full lists in `reference/hifi/<id>/SOURCES.md`. Main ones: flickr.com/photos/68533579@N00/8247982 (walindsey, math); collections.lib.purdue.edu/campus/buildings/64 (Purdue, math); flickr /26329029@N06/27151728016, /26580278833, /27185084735 (artistmac, recitation and armory); flickr /44953908@N03/4176186789 (bellanox, recitation); flickr /40960234@N02/4427928628 (Purdue Admissions, cl50); flickr /21881956@N05/11612799265 (vaxomatic, cl50); flickr /99491151@N00/53919953513 (courthouselover, armory); purdue.edu newsroom 2026/Q2 armory renovation (Purdue, armory); flickr /82022259@N00/1131171263 (sarbruis, lawson); gibraltardesign.com Lawson portfolio page (Gibraltar Design); commons File:Lawson_Computer_Science_Building.jpg (Moon motif) | various | CC BY-SA 2.0 (artistmac), CC BY 2.0 (vaxomatic), CC BY-SA 4.0 (Moon motif); all-rights-reserved Flickr (walindsey, bellanox, Purdue Admissions, courthouselover, sarbruis), Purdue and Gibraltar photos are **needs-clearance** |
 | G3 Google top-down heights, Apple flyover, Street View panos | agent scratch (not committed) | Google Map Tiles / Apple Maps / Street View | Google; Apple | **needs-clearance** |
 | Hagle Hall architect photos (3) | reference/hifi/hagle/bd-*.jpg | https://browningday.com/wp-content/uploads/2023/03/Purdue-University-Hagle-Hall-Exterior-{Day-1,Evening-1,Evening-4}-scaled.jpg | Browning Day | **needs-clearance** |
 | G4 Mapillary street photos (hagle, honors, bcc, bechtel) | reference/hifi/{hagle,honors,bcc,bechtel}/mly-*.jpg | Mapillary pKeys listed in `docs/hifi/g4-west.md` § References | lectrician1, kennystier, other Mapillary contributors | CC BY-SA 4.0 |
 | IndianaMap 2023 orthophoto (Honors) | reference/hifi/honors/ortho-indianamap-2023.jpg | https://di-ingov.img.arcgis.com/arcgis/rest/services/DynamicWebMercator/Indiana_Current_Imagery/ImageServer | IndianaMap / State of Indiana | public (verify): **needs-clearance** until verified |
 | G5 Commons photos (Córdova, Windsor, Wood Hall postcard, Meredith South panoramas, Third Street) | reference/hifi/{windsor,cordova}/ | see `reference/hifi/g5-farwest/commons-sources.json` and `docs/hifi/g5-farwest.md` | Julian Herzog; KMart4Cite; Tichnor Brothers; Shocksingularity; JMoga11 | CC BY 4.0; CC BY-SA 4.0; PD; CC0; CC BY-SA 4.0 |
+| G5 Street View frames (11 Static API calls) and the `*-vs-sv.jpg` comparison shots | pano ids in `reference/hifi/g5-farwest/sv/log.json` (not committed); docs/hifi/shots/g5-farwest/*-vs-sv.jpg (9 files, committed: Google frames side by side with renders) | Google Street View Static API | Google | **needs-clearance** (the comparison shots are in the repo but not in the game bundle) |
+| G5 tour photos | reference/purdue-photos/tour-*.jpg | owner folder | Purdue University | **needs-clearance** |
 | Esri World Imagery aerial crops / orthos (G5 far west, G6 north, statue) | reference/hifi/props-statue/esri-aerial-crop.jpg; G5/G6 scratch (not committed); reference/hifi/{windsor,cordova}/aerial-*-overlay.jpg | https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer | Esri, Maxar et al. | **needs-clearance** |
 | Purdue ArcGIS historic-building footprints | data/raw/purdue-historic-buildings.geojson; hotspots/data/*.json (G5 rings) | Purdue ArcGIS | Purdue University | **needs-clearance** |
 | G6 photos (cary-quad, mackey, slayter, stadium-mall) | reference/hifi/{cary-quad,mackey,slayter,stadium-mall}/ | per file in each `sources.json` | various | per file (TODO: confirm with the G6 final) |
@@ -374,10 +373,10 @@ These were used only for measuring, colour-matching and checking. None of them i
 ### needs-clearance summary (hifi-campus)
 
 Shipped in the game:
-- Union north-wing Street View tile (far LOD). The unused Union Street View tiles are also still in the folder.
+- Union north-wing Street View tile (far LOD). The four unused Union tiles and colours.json were deleted on 1 Dec.
 - Drum head: Purdue logo and Optima lettering.
 - Memorial Mall plaques: system-font raster, plus inscription text from NC-ND photos.
 - PUPD and CityBus marks drawn in code.
 - Diversity-tree lettering copied from a Purdue tour photo.
 
-Reference only: Google Street View and Map Tiles, Apple Maps, Esri aerials, Purdue tour photos, architects' photos (Browning Day, SCB, Gibraltar), all-rights-reserved Flickr photos, Purdue ArcGIS footprints, the IndianaMap ortho (until verified) and the PUPD site image.
+Reference only (not in the game bundle): Google Street View and Map Tiles, including the G5 `*-vs-sv.jpg` comparison shots in docs/hifi/shots/g5-farwest/; Apple Maps, Esri aerials, Purdue tour photos, architects' photos (Browning Day, SCB, Gibraltar), all-rights-reserved Flickr photos, Purdue ArcGIS footprints, the IndianaMap ortho (until verified) and the PUPD site image.

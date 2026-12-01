@@ -45,7 +45,7 @@ Every module returns `{ id, group, solids, update?, stats }` in world coordinate
   - The east service roofs sit at 8.4 m and 3.4 m, and the main body steps in to meet them.
 - **Entrance tower,** 14.2 × 15.5 m with its parapet at 21.5 m above grade (DSM: roof about 19.8 m, parapet about 21 m):
   - a plain brick shaft
-  - in the top third, four strong horizontal limestone bands alternating with brick courses, short pendant drops under the lowest band, small carved plaques, stepped corner buttresses with stone caps and pyramid pinnacles, a crenellated parapet with pinnacle bumps on each merlon, a central gablet with finial, and coping
+  - in the top third, four strong horizontal limestone bands alternating with brick courses, short pendant drops under the lowest band, small carved plaques, stepped corner buttresses with stone caps and small finials, a nearly flat parapet with low crenels and small finial bumps, a central gablet with finial, and coping
 - **Limestone frontispiece** (x 247.3..254.6), measured from the photos at about 47 px/m:
   - statue piers up to 11.4 m with relief figures
   - a pointed Tudor-arch recessed doorway with a stone hood mould and label stops, four dark oak leaves, and a lancet-tracery fanlight

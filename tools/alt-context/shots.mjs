@@ -19,8 +19,8 @@ await withPage([], { uncapped: false }, async ({ send, ev, logs }) => {
   for (const n of names) {
     const p = split(poses[n]);
     await ev(`window.__setShot && window.__setShot({ cam: '${p.cam}', fov: ${p.fov} })`);
-    // move the walk player under the camera too, so distance LODs (trees, grass, streaming) bucket around the shot, not the spawn
-    await ev(`(() => { const c = '${p.cam}'.split(',').map(Number), pl = window.__G && window.__G.player; if (pl && pl.pos) { pl.pos.set(c[0], pl.pos.y, c[2]); if (pl.vel) pl.vel.set(0, 0, 0); } })()`);
+    // street poses: move the walk player under the camera too, so distance LODs (trees, grass, streaming) bucket around the shot, not the spawn
+    await ev(`(() => { const c = '${p.cam}'.split(',').map(Number), pl = window.__G && window.__G.player; if (pl && pl.pos && c[1] < 12) { pl.pos.set(c[0], pl.pos.y, c[2]); if (pl.vel) pl.vel.set(0, 0, 0); } })()`);
     await sleep(+(process.env.WAIT || 2500));
     const shot = await send('Page.captureScreenshot', { format: 'jpeg', quality: 74, clip: { x: 0, y: 0, width: 1440, height: vh, scale } });
     writeFileSync(`${out}${process.env.PREFIX || ''}${n}.jpg`, Buffer.from(shot.data, 'base64'));

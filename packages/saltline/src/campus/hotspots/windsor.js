@@ -47,7 +47,7 @@ function cannaTex() { // canna clump: broad green leaves + orange/yellow flower 
 
 export async function build(G, zone) {
   const K = kit('windsor', {
-    brick: pbr('bricks097', { color: 0xf0c8b8, ns: 0.9 }),
+    brick: pbr('bricks097', { color: 0xe8b2a0, ns: 0.9 }),
     roof: pbr('roofingtiles003', { color: 0x6a6a6e, rough: 0.8, ns: 0.7 }), // grey slate
     farW: std({ map: farTex({ wall: '#8b4636', win: '#3a4450', frame: '#d9d2bf', bay: PITCH, storey: 3.4, ww: WW, wh: WH, sill: 1.2 }), roughness: 0.9 }),
     bronze: std({ color: 0x4d3b27, roughness: 0.45, metalness: 0.8 }),
@@ -62,8 +62,8 @@ export async function build(G, zone) {
     const win = (c, y0, w = WW, h = WH, cols = 2) => {
       const s0 = c - w / 2, s1 = c + w / 2; holes.push([s0, y0, s1, y0 + h]);
       items.push(() => {
-        K.win(f, s0, y0, s1, y0 + h, { dep: 0.16, reveal: B.stone, frame: B.white, fw: 0.045, fd: 0.04, cols, rows: [y0 + h * 0.7], sill: { buf: B.stone, h: 0.16, o: 0.07, ext: 0.1 }, lintel: { buf: B.stone, h: 0.22, o: 0.03, ext: 0.1 }, tint: TINT, blinds: 0.4 });
-        for (let i = 1; i < cols; i++) { const s = s0 + (w * i) / cols; K.blk(B.stone, f, s - 0.07, y0, s + 0.07, y0 + h, -0.16, 0); } // stone mullion (photo)
+        K.win(f, s0, y0, s1, y0 + h, { dep: 0.16, reveal: B.stone, frame: B.white, fw: 0.045, fd: 0.04, cols, rows: [y0 + h * 0.7], flatFrame: true, frameMullions: false, sill: { buf: B.stone, h: 0.16, o: 0.07, ext: 0.1 }, lintel: { buf: B.stone, h: 0.22, o: 0.03, ext: 0.1 }, tint: TINT, blinds: 0.4 });
+        for (let i = 1; i < cols; i++) { const s = s0 + (w * i) / cols; { const P = f.P, m0 = s - 0.07, m1 = s + 0.07; K.quad(B.stone, f, m0, y0, m1, y0 + h, -0.01); B.stone.q(P(m0, y0, -0.16), P(m0, y0, -0.01), P(m0, y0 + h, -0.01), P(m0, y0 + h, -0.16), 1, 1); B.stone.q(P(m1, y0, -0.01), P(m1, y0, -0.16), P(m1, y0 + h, -0.16), P(m1, y0 + h, -0.01), 1, 1); } } // stone mullion (photo): front + sides only (photo)
       });
     };
     const done = (y1, s0 = 0, s1 = f.L) => { K.wall(B.stone, f, s0, 0, s1, PL, holes, 0.5, 0.5); K.wall(B.brick, f, s0, PL, s1, y1, holes, SB[0], SB[1]); K.blk(B.stone, f, s0, PL - 0.12, s1, PL, 0, 0.05); for (const it of items) it(); };
@@ -116,7 +116,7 @@ export async function build(G, zone) {
     K.bar([[a[0], a[2]], [b[0], b[2]]], 3.2, 12.4, 13.6, {
       ends: ['gable', 'none'], gableBuf: 'stone', gov: 0.15, ov: 0.2,
       wallFn: (g, y0, y1, inf) => {
-        if (inf.end === 0) { K.wall(B.stone, g, 0, EAVE - 0.3, g.L, 12.4, [[0.75, 10.9, 2.45, 12.1]], 0.5, 0.5); K.win(g, 0.75, 10.9, 2.45, 12.1, { dep: 0.12, reveal: B.stone, frame: B.white, fw: 0.045, cols: 2, tint: TINT, blinds: 0.3 }); }
+        if (inf.end === 0) { K.wall(B.stone, g, 0, EAVE - 0.3, g.L, 12.4, [[0.75, 10.9, 2.45, 12.1]], 0.5, 0.5); K.win(g, 0.75, 10.9, 2.45, 12.1, { dep: 0.12, reveal: B.stone, frame: B.white, fw: 0.045, flatFrame: true, cols: 2, tint: TINT, blinds: 0.3 }); }
         else if (inf.side !== undefined) K.wall(B.stone, g, 0, EAVE - 0.3, g.L, 12.4, [], 0.5, 0.5);
       },
     });
@@ -147,7 +147,7 @@ export async function build(G, zone) {
       const a = pts[i], b = pts[i + 1], mid = [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2], of2 = K.face(a, b, [mid[0] - O[0], mid[1] - O[1]]), w = of2.L, m = 0.22;
       const hs = [[m, FLY[1], w - m, FLY[1] + WH], [m, FLY[2], w - m, FLY[2] + WH]];
       K.wall(B.stone, of2, 0, oy0, w, oy1, hs, 0.5, 0.5);
-      for (const h of hs) K.win(of2, h[0], h[1], h[2], h[3], { dep: 0.12, reveal: B.stone, frame: B.white, fw: 0.045, cols: i === 1 ? 2 : 1, rows: [h[1] + WH * 0.7], tint: TINT, blinds: 0.3 });
+      for (const h of hs) K.win(of2, h[0], h[1], h[2], h[3], { dep: 0.12, reveal: B.stone, frame: B.white, fw: 0.045, flatFrame: true, cols: i === 1 ? 2 : 1, rows: [h[1] + WH * 0.7], tint: TINT, blinds: 0.3 });
       for (const y of [FLY[1] - 0.25, FLY[2] - 0.25, oy1 - 0.3]) K.blk(B.stone, of2, -0.02, y, w + 0.02, y + 0.18, 0, 0.06); // string courses
       if (i === 1) for (let j = 0; j < 3; j++) { const s = 0.1 + j * (w - 0.45) / 2; K.blk(B.stone, of2, s, oy1 + 0.6, s + 0.25, oy1 + 1.05, -0.3, 0); }
     }

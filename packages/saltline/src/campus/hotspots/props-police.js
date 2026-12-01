@@ -4,19 +4,19 @@
 // (black/white "panda": black nose, fenders, rear quarters, roof, trunk; white doors; black "POLICE" with gold outline, "PURDUE UNIVERSITY",
 // silver/gold PUPD patrol badge, "8" + US flag on the front fender, "POLICE K-9" on the rear quarter, "CAUTION K-9" above the doors, K-9 screen in
 // the rear-door glass, black steel wheels with chrome caps, push bar, red/blue lightbar); (2) 2016-19 Ford Police Interceptor Utility, unit "14",
-// same livery. Measured from the photo with the 3.05 m Charger wheelbase as scale (411 px/m); FPIU from Ford published dimensions.
+// in the current white PUPD scheme (reference/hifi/props-police/pupd-site-tahoe-2023.jpg). Measured from the photo with the 3.05 m Charger wheelbase as scale (411 px/m); FPIU from Ford published dimensions.
 // One draw call per vehicle type (body + wheels + parts sample one painted atlas, see lib/g7-vehicles.js). Near/far swap at 200 m.
 import { Group } from 'three';
 import { Buf } from './lib/common.js';
 import { Atlas, archLine, archStations, box, emitter, loft, lodSwitch, pl, planePainter, pose, sidePainter, stations, tube, wheel, wheelFar } from './lib/g7-vehicles.js';
 
 const MATS = {
-  blk: { c: '#0b0c0f', r: 0.26, m: 0 }, wht: { c: '#ededea', r: 0.3, m: 0 }, glass: { c: '#0a0f14', r: 0.05, m: 0.55 }, chrome: { c: '#d6d8da', r: 0.1, m: 1 },
+  blk: { c: '#0b0c0f', r: 0.26, m: 0 }, wht: { c: '#ededea', r: 0.3, m: 0 }, glass: { c: '#1b2229', r: 0.06, m: 0.3 }, chrome: { c: '#d6d8da', r: 0.1, m: 1 },
   rubber: { c: '#1a1a1b', r: 0.92, m: 0 }, plastic: { c: '#151617', r: 0.62, m: 0 }, steelw: { c: '#131416', r: 0.38, m: 0.35 }, gold: { c: '#c9a457', r: 0.35, m: 0.45 },
   silver: { c: '#c3c6ca', r: 0.3, m: 0.85 }, lensR: { c: '#a3101a', r: 0.12, m: 0, e: '#5a0006' }, lensB: { c: '#1236b8', r: 0.12, m: 0, e: '#00104a' },
   lensC: { c: '#d9dee3', r: 0.08, m: 0.3 }, amber: { c: '#e08a12', r: 0.2, m: 0, e: '#2c1600' }, tail: { c: '#9e0d16', r: 0.15, m: 0, e: '#300004' },
   tailLed: { c: '#d0303a', r: 0.15, m: 0, e: '#4a0008' }, head: { c: '#c7ced6', r: 0.06, m: 0.7 }, dark: { c: '#050506', r: 0.8, m: 0 }, grey: { c: '#55595e', r: 0.5, m: 0.2 },
-  shut: { c: '#3d3f42', r: 0.5, m: 0 }, mesh: { c: '#232528', r: 0.5, m: 0.3 }, plate: { c: '#f1f1ee', r: 0.5, m: 0 }, navy: { c: '#1d2a5a', r: 0.5, m: 0 }, flagR: { c: '#b3263a', r: 0.5, m: 0 },
+  shut: { c: '#3d3f42', r: 0.5, m: 0 }, mesh: { c: '#5c6066', r: 0.5, m: 0.4 }, plate: { c: '#f1f1ee', r: 0.5, m: 0 }, navy: { c: '#1d2a5a', r: 0.5, m: 0 }, flagR: { c: '#b3263a', r: 0.5, m: 0 },
   seal: { c: '#3c7a4a', r: 0.5, m: 0.1 }, sealB: { c: '#3b6ea8', r: 0.5, m: 0.1 },
 };
 const SW = ['blk', 'wht', 'glass', 'chrome', 'rubber', 'plastic', 'steelw', 'gold', 'silver', 'lensR', 'lensB', 'lensC', 'amber', 'tail', 'head', 'dark', 'grey', 'mesh'];
@@ -97,7 +97,7 @@ function paintCharger(A, V, reg) {
     const S = sidePainter(A, flip ? reg.left : reg.right, L, H, flip);
     S.rect('blk', 0, 0, L, H);
     // white doors + window surround (photo: rear door edge x 1.18, front door edge 3.50, roof rail white up to the roof)
-    S.poly('wht', [[1.18, 0.275], [3.5, 0.275], [3.5, 0.97], [3.44, 1.04], [3.3, 1.12], [3.0, 1.4], [2.9, 1.46], [1.6, 1.47], [1.42, 1.36], [1.27, 1.2], [1.18, 1.06]]);
+    S.poly('wht', [[1.18, 0.275], [3.5, 0.275], [3.5, 0.97], [3.44, 1.04], [3.3, 1.12], [3.0, 1.4], [2.9, 1.46], [1.66, 1.46], [1.64, 1.42], [1.43, 1.29], [1.33, 1.13], [1.33, 1.035], [1.18, 1.035]]); // white follows the window trim (no strip on the C-pillar: it straddles the side/top projection seam)
     // glass
     const rw = [[1.36, 1.055], [2.165, 1.055], [2.165, 1.4], [1.66, 1.395], [1.46, 1.27], [1.36, 1.12]], fw = [[2.245, 1.055], [3.28, 1.055], [3.2, 1.13], [2.97, 1.385], [2.245, 1.41]];
     S.poly('blk', [[1.33, 1.035], [3.32, 1.035], [3.22, 1.15], [2.99, 1.41], [1.64, 1.42], [1.43, 1.29], [1.33, 1.13]]); // window trim
@@ -108,8 +108,8 @@ function paintCharger(A, V, reg) {
     S.line('shut', 0.005, [[1.2, 0.3], [3.48, 0.3]]);
     for (const hx of [1.37, 2.47]) { S.rrect('shut', hx - 0.085, 0.89, hx + 0.085, 0.94, 0.02); S.rrect('wht', hx - 0.075, 0.895, hx + 0.075, 0.935, 0.016); S.line('shut', 0.004, [[hx - 0.06, 0.906], [hx + 0.06, 0.906]]); }
     // lettering
-    S.text('blk', 'CAUTION K-9', 1.9, 1.0, 0.04, { w: 0.6, ls: 0.004 });
-    S.text('blk', 'POLICE', 2.36, 0.705, 0.18, { w: 1.66, stroke: { key: 'gold', w: 0.022 } });
+    S.text('blk', 'CAUTION K-9', 1.9, 0.965, 0.038, { w: 0.6, ls: 0.004 });
+    S.text('blk', 'POLICE', 2.38, 0.705, 0.185, { w: 1.56, stroke: { key: 'gold', w: 0.022 } });
     S.text('blk', 'PURDUE UNIVERSITY', 2.4, 0.505, 0.064, { w: 1.48, ls: 0.035, font: 'Arial, "Helvetica Neue", sans-serif', weight: 700 });
     { const [X, Y] = S.P(3.335, 0.645); badge(A, X, Y, 0.42 * S.sy); }
     S.text('wht', '8', 3.62, 0.72, 0.1, { font: 'Arial, sans-serif', weight: 900 });
@@ -130,6 +130,7 @@ function paintCharger(A, V, reg) {
   T.rect('blk', 0, -1, L, 1);
   T.poly('glass', [[2.98, -0.6], [3.47, -0.79], [3.47, 0.79], [2.98, 0.6]]);
   T.poly('glass', [[0.82, -0.73], [1.5, -0.63], [1.5, 0.63], [0.82, 0.73]]);
+  for (const s of [-1, 1]) T.poly('wht', [[1.55, s * 0.6], [2.95, s * 0.6], [2.95, s], [1.55, s]]); // white upper door frames curve over the roof rail
   // front (a = -z, b = y)
   const F = planePainter(A, reg.front, -1, 1, 0, V.Hfr);
   F.rect('blk', -1, 0, 1, V.Hfr);
@@ -156,61 +157,83 @@ function paintCharger(A, V, reg) {
 }
 
 function paintFPIU(A, V, reg) {
+  // current PUPD scheme (reference/hifi/props-police/pupd-site-tahoe-2023.jpg, purdue.edu/ehps/police): white body, black window surround and lower
+  // cladding, gold-outlined black POLICE over PURDUE UNIVERSITY on the front door behind a gold badge, black/gold sweep on the rear door + quarter,
+  // unit number by the B-pillar, red LED running-board strip
   const { L, H } = V;
   for (const flip of [false, true]) {
     const S = sidePainter(A, flip ? reg.left : reg.right, L, H, flip);
-    S.rect('blk', 0, 0, L, H);
-    S.poly('wht', [[1.66, 0.34], [3.42, 0.34], [3.42, 1.1], [3.36, 1.16], [3.2, 1.33], [2.98, 1.62], [2.86, 1.74], [1.38, 1.75], [1.33, 1.2], [1.32, 0.88], [1.45, 0.83], [1.58, 0.73], [1.66, 0.6]]);
+    S.rect('wht', 0, 0, L, H);
     const qw = [[0.42, 1.21], [1.22, 1.21], [1.22, 1.68], [0.62, 1.68], [0.47, 1.5]], rw = [[1.42, 1.21], [2.27, 1.21], [2.27, 1.7], [1.42, 1.7]], fw = [[2.35, 1.21], [3.28, 1.21], [3.18, 1.32], [2.92, 1.67], [2.35, 1.7]];
     S.poly('blk', [[0.38, 1.19], [3.32, 1.19], [3.2, 1.34], [2.94, 1.7], [0.6, 1.71], [0.43, 1.5]]);
     S.poly('glass', qw); S.poly('glass', rw); S.poly('glass', fw);
-    for (const [x0, y0, y1] of [[1.33, 0.86, 1.19], [2.31, 0.34, 1.19], [3.415, 0.34, 1.1]]) S.line('shut', 0.006, [[x0, y0], [x0, y1]]);
-    S.line('shut', 0.005, [[1.66, 0.36], [3.4, 0.36]]);
-    for (const hx of [1.56, 2.55]) { S.rrect('shut', hx - 0.085, 1.07, hx + 0.085, 1.12, 0.02); S.rrect('wht', hx - 0.075, 1.075, hx + 0.075, 1.115, 0.016); }
-    S.text('blk', 'POLICE', 2.3, 0.82, 0.19, { w: 1.56, stroke: { key: 'gold', w: 0.022 } });
-    S.text('blk', 'PURDUE UNIVERSITY', 2.34, 0.585, 0.066, { w: 1.5, ls: 0.035, font: 'Arial, "Helvetica Neue", sans-serif', weight: 700 });
-    { const [X, Y] = S.P(3.22, 0.8); badge(A, X, Y, 0.38 * S.sy); }
-    S.text('wht', '14', 3.68, 0.86, 0.1, { font: 'Arial, sans-serif', weight: 900 });
-    usFlag(A, S, 3.68, 0.72, 0.14, 0.085, flip);
-    S.text('wht', 'POLICE', 0.62, 1.0, 0.07, { w: 0.44 });
-    S.text('wht', 'DIAL 911', 0.62, 0.9, 0.04, { w: 0.3, font: 'Arial', weight: 700 });
+    // lower cladding between the arches + bumper corners, red LED running-board strip
+    S.rect('blk', 0, 0, L, 0.42); S.rect('blk', 1.6, 0.42, 3.5, 0.46);
+    S.rect('tail', 1.75, 0.405, 3.4, 0.418);
+    for (const [x0, y0, y1] of [[1.33, 0.46, 1.19], [2.31, 0.46, 1.19], [3.415, 0.46, 1.1]]) S.line('shut', 0.006, [[x0, y0], [x0, y1]]);
+    for (const hx of [1.56, 2.55]) { S.rrect('shut', hx - 0.085, 1.07, hx + 0.085, 1.12, 0.02); S.rrect('blk', hx - 0.075, 1.075, hx + 0.075, 1.115, 0.016); }
+    // black/gold sweep: from the B-pillar back over the rear door and quarter, rising slightly, tapering to the tail lamp
+    const sweep = [[2.3, 0.62], [2.3, 1.04], [1.2, 1.08], [0.18, 1.13], [0.18, 1.02], [1.2, 0.93], [1.9, 0.78]];
+    S.poly('gold', sweep.map(([x, y], k) => [x + (k < 2 ? 0.02 : 0), y + (k === 1 || k === 2 || k === 3 ? 0.02 : -0.02)]));
+    S.poly('blk', sweep);
+    S.text('wht', 'POLICE', 0.95, 1.035, 0.05, { w: 0.42 });
+    // front door: badge, POLICE / PURDUE UNIVERSITY, unit number
+    { const [X, Y] = S.P(3.17, 0.8); badge(A, X, Y, 0.34 * S.sy); }
+    S.text('blk', 'POLICE', 2.66, 0.84, 0.15, { w: 0.92, stroke: { key: 'gold', w: 0.02 } });
+    S.text('blk', 'PURDUE UNIVERSITY', 2.7, 0.665, 0.045, { w: 0.84, ls: 0.02, font: 'Arial, "Helvetica Neue", sans-serif', weight: 700 });
+    S.text('blk', '14', 2.47, 1.1, 0.055, { font: 'Arial, sans-serif', weight: 900 });
     S.poly('tail', [[0, 1.0], [0.16, 1.02], [0.14, 1.32], [0, 1.33]]);
     S.poly('amber', [[4.86, 0.83], [5.03, 0.84], [5.03, 0.93], [4.88, 0.93]]);
     S.poly('head', [[4.62, 0.98], [4.95, 0.96], [5.03, 0.88], [4.8, 0.9]]);
     S.line('shut', 0.004, [[3.5, 1.11], [4.7, 1.04]]);
   }
   const T = planePainter(A, reg.top, 0, L, -1, 1);
-  T.rect('blk', 0, -1, L, 1);
+  T.rect('wht', 0, -1, L, 1);
   T.poly('glass', [[2.88, -0.74], [3.4, -0.86], [3.4, 0.86], [2.88, 0.74]]);
+  T.rect('glass', 0.05, -0.7, 0.4, 0.7);
+  for (const s of [-1, 1]) T.poly('blk', [[0.3, s * 0.86], [2.88, s * 0.82], [2.88, s], [0.3, s]]); // black roof rails over the door tops
   const F = planePainter(A, reg.front, -1, 1, 0, V.Hfr);
-  F.rect('blk', -1, 0, 1, V.Hfr);
+  F.rect('wht', -1, 0, 1, V.Hfr);
+  F.rect('blk', -1, 0, 1, 0.42);
   for (const s of [-1, 1]) {
+    F.poly('blk', [[s * 0.46, 0.99], [s * 0.9, 0.98], [s * 0.95, 0.85], [s * 0.52, 0.82]]);
     F.poly('head', [[s * 0.48, 0.97], [s * 0.88, 0.96], [s * 0.93, 0.87], [s * 0.55, 0.84]]);
-    F.circle('lensC', s * 0.62, 0.9, 0.035); F.circle('lensC', s * 0.76, 0.91, 0.032);
+    F.circle('lensC', s * 0.62, 0.9, 0.035); F.circle('lensB', s * 0.76, 0.91, 0.03);
     F.circle('lensC', s * 0.72, 0.5, 0.04);
   }
   F.poly('plastic', [[-0.47, 0.96], [0.47, 0.96], [0.42, 0.66], [-0.42, 0.66]]);
   F.clipDraw([[-0.46, 0.95], [0.46, 0.95], [0.41, 0.67], [-0.41, 0.67]], () => { for (let b = 0.66; b < 0.97; b += 0.035) for (let a = -0.5 + ((b * 100) % 2 ? 0.02 : 0); a < 0.5; a += 0.04) F.rrect('mesh', a, b, a + 0.03, b + 0.024, 0.006); });
-  F.rect('chrome', -0.47, 0.955, 0.47, 0.97);
+  F.rect('chrome', -0.47, 0.955, 0.47, 0.97); F.rect('chrome', -0.45, 0.8, 0.45, 0.815);
   F.rrect('plastic', -0.6, 0.38, 0.6, 0.56, 0.04); F.rect('grey', -0.4, 0.33, 0.4, 0.38);
   const R = planePainter(A, reg.rear, -1, 1, 0, V.Hfr);
-  R.rect('blk', -1, 0, 1, V.Hfr);
+  R.rect('wht', -1, 0, 1, V.Hfr);
+  R.poly('blk', [[-0.78, 1.18], [0.78, 1.18], [0.7, 1.7], [-0.7, 1.7]]);
   R.poly('glass', [[-0.74, 1.22], [0.74, 1.22], [0.66, 1.66], [-0.66, 1.66]]);
   for (const s of [-1, 1]) R.poly('tail', [[s * 0.78, 1.0], [s * 0.94, 1.0], [s * 0.92, 1.34], [s * 0.76, 1.3]]);
+  R.text('blk', 'POLICE', 0, 1.08, 0.075, { w: 0.6, stroke: { key: 'gold', w: 0.012 } });
   R.rect('plate', -0.155, 0.84, 0.155, 0.995); R.text('navy', 'INDIANA', 0, 0.975, 0.016, { font: 'Arial', weight: 700 }); R.text('navy', 'PD 14', 0, 0.905, 0.06, { font: 'Arial', weight: 700 });
-  R.text('silver', 'POLICE INTERCEPTOR', 0, 1.1, 0.025, { font: 'Arial', weight: 700, ls: 0.004 });
-  R.rect('plastic', -0.95, 0.4, 0.95, 0.66); R.line('shut', 0.004, [[-0.8, 0.7], [0.8, 0.7]]);
+  R.rect('blk', -1, 0, 1, 0.66); R.line('shut', 0.004, [[-0.8, 0.7], [0.8, 0.7]]);
+  R.text('silver', 'POLICE INTERCEPTOR', 0, 0.75, 0.025, { font: 'Arial', weight: 700, ls: 0.004 });
+}
+// silver alloy (current PUPD units): 5 split spokes over a dark well, chrome cap
+function alloyFace(A, R) {
+  const cx = R.x + R.w / 2, cy = R.y + R.h / 2, r = R.w / 2;
+  A.fill('dark', (g) => g.rect(R.x, R.y, R.w, R.h));
+  A.stroke('silver', r * 0.08, (g) => g.arc(cx, cy, r * 0.93, 0, 7));
+  for (let i = 0; i < 10; i++) { const a = (i / 10) * Math.PI * 2 + (i % 2 ? 0.08 : -0.08); A.fill('silver', (g) => { g.moveTo(cx + Math.cos(a - 0.09) * r * 0.3, cy + Math.sin(a - 0.09) * r * 0.3); g.lineTo(cx + Math.cos(a - 0.05) * r * 0.9, cy + Math.sin(a - 0.05) * r * 0.9); g.lineTo(cx + Math.cos(a + 0.05) * r * 0.9, cy + Math.sin(a + 0.05) * r * 0.9); g.lineTo(cx + Math.cos(a + 0.09) * r * 0.3, cy + Math.sin(a + 0.09) * r * 0.3); g.closePath(); }); }
+  A.fill('silver', (g) => g.arc(cx, cy, r * 0.34, 0, 7)); A.fill('chrome', (g) => g.arc(cx, cy, r * 0.17, 0, 7));
+  for (let i = 0; i < 5; i++) { const a = (i / 5) * Math.PI * 2 + 0.3; A.fill('grey', (g) => g.arc(cx + Math.cos(a) * r * 0.25, cy + Math.sin(a) * r * 0.25, r * 0.03, 0, 7)); }
 }
 
 // atlas layout: two 2048-wide side bands at the side scale, a plan band, then front | rear | wheel | swatches
-function makeAtlas(V, paint) {
+function makeAtlas(V, paint, face = wheelFace) {
   const A = new Atlas(2048, 2048, MATS), s = 2048 / V.L, sh = Math.round(V.H * s);
   const reg = { right: A.region(0, 0, 2048, sh), left: A.region(0, sh, 2048, sh), top: A.region(0, 2 * sh, 1400, 220) };
   const y4 = 2 * sh + 220, h4 = 2048 - y4;
   reg.front = A.region(0, y4, 680, h4); reg.rear = A.region(680, y4, 680, h4); reg.wheel = A.region(1360, y4, 300, 300);
   A.rect('blk', 0, 0, 2048, 2048);
   A.swatches(SW, 1700, y4 - 220, 58);
-  paint(A, V, reg); wheelFace(A, reg.wheel);
+  paint(A, V, reg); face(A, reg.wheel);
   return { A, reg };
 }
 
@@ -225,7 +248,7 @@ function buildVehicle(V, A, reg, P, lod) {
   // wheels + arch liners
   for (const ax of [V.ra, V.fa]) for (const s of [1, -1]) {
     wheel(E, ax, V.wr0, s * V.track, s, { R: V.wr0, rim: V.rim, width: V.tyreW, seg: 30, face: reg.wheel, Rface: V.rim, rubber: sw.rubber, dark: sw.dark });
-    wheelFar(EF, ax, V.wr0, s * V.track, s, V.wr0, V.tyreW, sw.steelw, sw.rubber);
+    wheelFar(EF, ax, V.wr0, s * V.track, s, V.wr0, V.tyreW, V.name === 'fpiu' ? sw.silver : sw.steelw, sw.rubber);
     const n = 14, r = V.ar - 0.004;
     for (let i = 0; i < n; i++) {
       const a0 = -0.15 + ((Math.PI + 0.3) * i) / n, a1 = -0.15 + ((Math.PI + 0.3) * (i + 1)) / n, p = (a, z) => [ax + Math.cos(a) * r, V.wr0 + Math.sin(a) * r, z];
@@ -244,10 +267,10 @@ export async function build(G, zone) {
   const f = [0.2, 58.5]; // segment (-69.4,251.8) -> (-69.2,310.3)
   const units = [
     { V: CHARGER, paint: paintCharger, c: [-71.78, 258.0] },
-    { V: FPIU, paint: paintFPIU, c: [-71.8, 251.3] },
+    { V: FPIU, paint: paintFPIU, face: alloyFace, body: 'wht', c: [-71.8, 251.3] },
   ];
   for (const u of units) {
-    const { A, reg } = makeAtlas(u.V, u.paint), mat = A.material(), V = u.V, sw = A.sw;
+    const { A, reg } = makeAtlas(u.V, u.paint, u.face), mat = A.material(), V = u.V, sw = A.sw;
     const P = pose(u.c[0], u.c[1], f[0], f[1], V.L);
     const { near, far, E, EF } = buildVehicle(V, A, reg, P, { mat });
     const roof = V.roofY + 0.025;
@@ -263,7 +286,7 @@ export async function build(G, zone) {
     const mx = V.name === 'charger' ? 3.28 : 3.22, my = V.name === 'charger' ? 1.03 : 1.15;
     for (const s of [-1, 1]) {
       box(E, mx - 0.05, my, s * (V.W - 0.08), mx + 0.04, my + 0.04, s * (V.W + 0.04), sw.blk);
-      box(E, mx - 0.07, my + 0.02, s * (V.W + 0.02), mx + 0.07, my + 0.15, s * (V.W + 0.2), (k) => (k === 'b' ? sw.glass : sw.blk));
+      box(E, mx - 0.07, my + 0.02, s * (V.W + 0.02), mx + 0.07, my + 0.15, s * (V.W + 0.2), (k) => (k === 'b' ? sw.glass : sw[u.body ?? 'blk']));
     }
     // push bar: two uprights + two cross tubes + rubber pads, mounted under the bumper
     const px = V.L + 0.12, top = V.name === 'charger' ? 0.9 : 1.02, bot = V.name === 'charger' ? 0.28 : 0.36;

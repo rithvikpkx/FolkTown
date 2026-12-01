@@ -1,0 +1,100 @@
+{
+ "police-side": {
+  "h": "props-police",
+  "cam": "-80,0.9,258,-71.8,0.8,258",
+  "fov": 50,
+  "size": 900
+ },
+ "police-34f": {
+  "h": "props-police",
+  "cam": "-77,1.5,264,-71.8,0.8,257.5",
+  "fov": 55,
+  "size": 900
+ },
+ "police-34r": {
+  "h": "props-police",
+  "cam": "-66,1.6,246,-71.8,0.8,253",
+  "fov": 55,
+  "size": 900
+ },
+ "police-aerial": {
+  "h": "props-police",
+  "cam": "-60,18,270,-71.8,0,255",
+  "fov": 45,
+  "size": 900
+ },
+ "police-far": {
+  "h": "props-police",
+  "cam": "-300,40,420,-71.8,0,255",
+  "fov": 8,
+  "size": 900
+ },
+ "bus-34": {
+  "h": "props-citybus",
+  "cam": "-223.5,1.55,166.0,-217.4,1.6,180.5",
+  "fov": 55,
+  "size": 900
+ },
+ "bus-curb": {
+  "h": "props-citybus",
+  "cam": "-206,1.6,182,-217.6,1.5,182",
+  "fov": 60,
+  "size": 900
+ },
+ "bus-34r": {
+  "h": "props-citybus",
+  "cam": "-209,1.8,195,-217.6,1.5,184",
+  "fov": 55,
+  "size": 900
+ },
+ "bus-front": {
+  "h": "props-citybus",
+  "cam": "-217.6,1.6,166,-217.6,1.5,176",
+  "fov": 50,
+  "size": 900
+ },
+ "bus-aerial": {
+  "h": "props-citybus",
+  "cam": "-238,24,160,-217.6,0,182",
+  "fov": 45,
+  "size": 900
+ },
+ "bus-far": {
+  "h": "props-citybus",
+  "cam": "-470,60,20,-217.6,1,182",
+  "fov": 6,
+  "size": 900
+ },
+ "bus-mcc": {
+  "h": "props-citybus",
+  "cam": "-1252,1.7,228,-1262.5,1.6,215",
+  "fov": 55,
+  "size": 900
+ },
+ "police-rear-f": {
+  "h": "props-police",
+  "cam": "-69.5,1.5,243,-71.8,0.8,249",
+  "fov": 50,
+  "size": 700
+ },
+ "police-rear-c": {
+  "h": "props-police",
+  "cam": "-65,1.3,254.4,-71.8,0.8,256",
+  "fov": 50,
+  "size": 700
+ },
+ "bus-far1": {
+  "h": "props-citybus",
+  "cam": "-470,60,20,-217.6,1,182",
+  "fov": 6,
+  "size": 900,
+  "q": "&far=1"
+ },
+ "police-far1": {
+  "h": "props-police",
+  "cam": "-300,40,420,-71.8,0,255",
+  "fov": 8,
+  "size": 900,
+  "q": "&far=1"
+ }
+}

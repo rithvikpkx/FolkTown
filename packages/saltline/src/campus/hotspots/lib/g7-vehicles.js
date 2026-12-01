@@ -21,7 +21,7 @@ export const pl = (tab) => (x) => {
 export class Atlas {
   constructor(W, H, mats) {
     this.W = W; this.H = H; this.mats = mats;
-    this.L = [{ c: cv(W, H), k: 1, kind: 'map' }, { c: cv(W / 2, H / 2), k: 0.5, kind: 'orm' }, { c: cv(W / 4, H / 4), k: 0.25, kind: 'em' }];
+    this.L = [{ c: cv(W, H), k: 1, kind: 'map' }, { c: cv(W / 2, H / 2), k: 0.5, kind: 'orm' }, { c: cv(W / 8, H / 8), k: 0.125, kind: 'em' }]; // em 1/8: lamps + LED glow only, albedo carries the detail
     for (const l of this.L) { l.g = l.c.getContext('2d'); }
     this.sw = {}; this.swNext = null;
   }
@@ -78,8 +78,7 @@ export function sidePainter(A, R, L, H, flip) {
     rect: (key, x0, y0, x1, y1) => A.fill(key, poly([[x0, y0], [x1, y0], [x1, y1], [x0, y1]])),
     rrect: (key, x0, y0, x1, y1, r) => { const [a, b] = P(Math.min(x0, x1), y1), [c, d] = P(Math.max(x0, x1), y0); A.fill(key, (g) => g.roundRect(Math.min(a, c), b, Math.abs(c - a), d - b, r * sy)); },
     circle: (key, x, y, r) => { const [X, Y] = P(x, y); A.fill(key, (g) => g.arc(X, Y, r * sy, 0, Math.PI * 2)); },
-    text: (key, str, x, y, cap, o = {}) => { const [X, Y] = P(x, y); A.text(key, str, X, Y, cap * sy, { ...o, w: o.w ? o.w * sx : undefined, ls: (o.ls ?? 0) * sx, stroke: o.stroke ? { key: o.stroke.key, w: o.stroke.w * sy } : undefined }); },
-    clip: (pts, fn) => A.each((g) => { g.beginPath(); poly(pts)(g); g.clip(); }) || fn(), // (not used: clipping is per-layer; see clipDraw)
+    text: (key, str, x, y, cap, o = {}) => { const [X, Y] = P(x, y); A.text(key, str, X, Y, cap * sy, { ...o, w: o.w ? o.w * sx : undefined, sx: o.w ? undefined : sx / sy, ls: (o.ls ?? 0) * sx, stroke: o.stroke ? { key: o.stroke.key, w: o.stroke.w * sy } : undefined }); },
     clipDraw: (pts, fn) => { for (const l of A.L) { l.g.save(); l.g.setTransform(l.k, 0, 0, l.k, 0, 0); l.g.beginPath(); poly(pts)(l.g); l.g.clip(); } fn(); for (const l of A.L) l.g.restore(); },
   };
 }
@@ -95,7 +94,7 @@ export function planePainter(A, R, a0, a1, b0, b1) {
     rect: (key, x0, y0, x1, y1) => A.fill(key, poly([[x0, y0], [x1, y0], [x1, y1], [x0, y1]])),
     rrect: (key, x0, y0, x1, y1, r) => { const [a, b] = P(x0, y1), [c, d] = P(x1, y0); A.fill(key, (g) => g.roundRect(a, b, c - a, d - b, r * sy)); },
     circle: (key, x, y, r) => { const [X, Y] = P(x, y); A.fill(key, (g) => g.arc(X, Y, r * sy, 0, Math.PI * 2)); },
-    text: (key, str, x, y, cap, o = {}) => { const [X, Y] = P(x, y); A.text(key, str, X, Y, cap * sy, { ...o, w: o.w ? o.w * sx : undefined, ls: (o.ls ?? 0) * sx, stroke: o.stroke ? { key: o.stroke.key, w: o.stroke.w * sy } : undefined }); },
+    text: (key, str, x, y, cap, o = {}) => { const [X, Y] = P(x, y); A.text(key, str, X, Y, cap * sy, { ...o, w: o.w ? o.w * sx : undefined, sx: o.w ? undefined : sx / sy, ls: (o.ls ?? 0) * sx, stroke: o.stroke ? { key: o.stroke.key, w: o.stroke.w * sy } : undefined }); },
     clipDraw: (pts, fn) => { for (const l of A.L) { l.g.save(); l.g.setTransform(l.k, 0, 0, l.k, 0, 0); l.g.beginPath(); poly(pts)(l.g); l.g.clip(); } fn(); for (const l of A.L) l.g.restore(); },
   };
 }
@@ -150,10 +149,14 @@ export function loft(E, spec) {
       T3(a, b, c); T3(a, c, d);
     }
   }
-  // end caps (fan from the section centre)
+  // end caps (fan from the section centre), wound so the normal points out of the body (-x at the rear, +x at the front)
   for (const [R, sgn] of [[rings[0], -1], [rings[rings.length - 1], 1]]) {
     let cy = 0; R.forEach((p) => (cy += p[1])); cy /= R.length; const C = [R[0][0], cy, 0];
-    for (let j = 0; j < K; j++) { const a = R[j], b = R[(j + 1) % K]; sgn > 0 ? T3(C, a, b) : T3(C, b, a); }
+    for (let j = 0; j < K; j++) {
+      const a = R[j], b = R[(j + 1) % K], n = nrm(C, a, b); if (!isFinite(n[0]) || Math.abs(n[0]) < 1e-6) continue;
+      const nn = [sgn, 0, 0];
+      n[0] * sgn > 0 ? E.tri(C, a, b, uvOf(C, nn), uvOf(a, nn), uvOf(b, nn)) : E.tri(C, b, a, uvOf(C, nn), uvOf(b, nn), uvOf(a, nn));
+    }
   }
 }
 // station list: uniform step + dense near the ends + listed breakpoints
@@ -216,7 +219,11 @@ export function wheel(E, x, y, cz, side, o) {
 export function wheelFar(E, x, y, cz, side, R, width, uvFace, uvTyre) {
   const n = 8, P = (k, z) => [x + Math.cos((k / n) * Math.PI * 2) * R, y + Math.sin((k / n) * Math.PI * 2) * R, z];
   const z0 = cz, z1 = cz - side * width, C = [x, y, z0];
-  for (let k = 0; k < n; k++) { const a = P(k, z0), b = P(k + 1, z0), c = P(k + 1, z1), d = P(k, z1); E.tri(a, b, c, uvTyre, uvTyre, uvTyre); E.tri(a, c, d, uvTyre, uvTyre, uvTyre); E.tri(C, a, b, uvFace, uvFace, uvFace); }
+  for (let k = 0; k < n; k++) { // outward winding on both sides: tread radial-out, face towards +side z
+    const a = P(k, z0), b = P(k + 1, z0), c = P(k + 1, z1), d = P(k, z1);
+    if (side > 0) { E.tri(a, c, b, uvTyre, uvTyre, uvTyre); E.tri(a, d, c, uvTyre, uvTyre, uvTyre); E.tri(C, a, b, uvFace, uvFace, uvFace); }
+    else { E.tri(a, b, c, uvTyre, uvTyre, uvTyre); E.tri(a, c, d, uvTyre, uvTyre, uvTyre); E.tri(C, b, a, uvFace, uvFace, uvFace); }
+  }
 }
 
 // ---------------------------------------------------------------- near/far switch driven by the render camera (as elliott.js)

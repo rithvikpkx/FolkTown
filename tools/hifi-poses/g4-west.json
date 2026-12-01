@@ -8,7 +8,7 @@
   "g4-bechtel-e1": { "h": "bechtel", "cam": "-430,1.6,-2,-418,5,-30", "fov": 66, "size": 800 },
   "g4-bechtel-air": { "h": "bechtel", "cam": "-360,45,20,-400,5,-26", "fov": 50, "size": 800 },
   "g4-bechtel-far": { "h": "bechtel", "cam": "-360,45,20,-400,5,-26", "fov": 50, "size": 800, "q": "&far=1" },
-  "g4-hagle-day1": { "h": "hagle", "cam": "-423,1.6,-13,-405,9,16", "fov": 76, "size": 800 },
+  "g4-hagle-day1": { "h": "hagle", "cam": "-439,1.6,-11,-408,8,14", "fov": 72, "size": 800 },
   "g4-hagle-eve4": { "h": "hagle", "cam": "-425,1.6,4,-408,5,16", "fov": 75, "size": 800 },
   "g4-hagle-air": { "h": "hagle", "cam": "-450,45,-30,-402,5,25", "fov": 50, "size": 800 },
   "g4-hagle-far": { "h": "hagle", "cam": "-450,45,-30,-402,5,25", "fov": 50, "size": 800, "q": "&far=1" },

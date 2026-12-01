@@ -239,6 +239,62 @@ export function edges(ringPts) {
   return out;
 }
 
+// edges oriented the way Kit.wall() expects (so it never swaps a/b internally): op u-coordinates then run from e.a
+export function wallEdges(ring) {
+  return edges(ring).map((e) => { const tx = (e.b[0] - e.a[0]) / e.L, tz = (e.b[1] - e.a[1]) / e.L; return tx * e.n[1] - tz * e.n[0] < 0 ? { ...e, a: e.b, b: e.a } : e; });
+}
+
+// arched head for a rectangular opening cut by Kit.wall(): fills the spandrels between the arc and the flat head (vs + rise) with wall
+// material at the face plane, adds the intrados reveal, and an optional stone arch ring (width tw, proud by tout) with a keystone.
+// W = return value of wall(); u0..u1 = opening; vs = springing height; rise <= half width (semicircle when rise = w/2).
+export function archHead(K, W, { u0, u1, vs, rise, mat, trim = null, tw = 0.22, tout = 0.04, key = 0, depth = 0.2, su = 1, sv = 1, n = 12 }) {
+  const w = u1 - u0, uc = (u0 + u1) / 2, h = Math.min(rise, w / 2), R = (w * w / 4 + h * h) / (2 * h), vc = vs + h - R, vTop = vs + h, P = W.P;
+  const a0 = Math.asin(Math.min(1, w / 2 / R)), pts = [];
+  for (let i = 0; i <= n; i++) { const a = -a0 + (2 * a0 * i) / n; pts.push([uc + R * Math.sin(a), vc + R * Math.cos(a)]); }
+  const B = K.b(mat), uv = (u, v) => [u * su, v * sv];
+  for (let i = 0; i < n; i++) {
+    const [ua, va] = pts[i], [ub, vb] = pts[i + 1];
+    B.q(P(ua, va, 0), P(ub, vb, 0), P(ub, vTop, 0), P(ua, vTop, 0), 1, 1, [uv(ua, va), uv(ub, vb), uv(ub, vTop), uv(ua, vTop)]);
+    if (depth > 0) B.q(P(ub, vb, 0), P(ua, va, 0), P(ua, va, -depth), P(ub, vb, -depth));
+  }
+  if (trim) {
+    const T = K.b(trim), o = (u, v) => { const dx = u - uc, dy = v - vc, l = Math.hypot(dx, dy) || 1; return [uc + (dx / l) * (R + tw), vc + (dy / l) * (R + tw)]; };
+    for (let i = 0; i < n; i++) {
+      const [ua, va] = pts[i], [ub, vb] = pts[i + 1], [uA, vA] = o(ua, va), [uB, vB] = o(ub, vb);
+      T.q(P(ua, va, tout), P(ub, vb, tout), P(uB, vB, tout), P(uA, vA, tout)); T.q(P(uA, vA, 0), P(uB, vB, 0), P(uB, vB, tout), P(uA, vA, tout));
+      T.q(P(ub, vb, 0), P(ua, va, 0), P(ua, va, tout), P(ub, vb, tout));
+    }
+    if (key) { const kt = tout + 0.04; T.q(P(uc - key / 2, vTop - 0.08, kt), P(uc + key / 2, vTop - 0.08, kt), P(uc + key * 0.65, vTop + tw + 0.12, kt), P(uc - key * 0.65, vTop + tw + 0.12, kt)); }
+  }
+  return { R, vc, vTop };
+}
+
+// vertical planar face in the plane z = zf facing nz (+1/-1): between outline xl(y)..xr(y), minus an optional hole hole(y) -> [xa, xb] | null.
+// ys = sorted y breakpoints (include outline kinks and fine steps through any arched hole); uv in metres * (su, sv).
+export function faceZ(K, mat, zf, nz, ys, xl, xr, hole = () => null, su = 1, sv = 1) {
+  const B = K.b(mat), P = (x, y) => [x, y, zf], uv = (x, y) => [x * su * nz, y * sv];
+  const q = (xa0, xb0, ya, xa1, xb1, yb) => {
+    if (Math.max(xb0 - xa0, xb1 - xa1) < 1e-4) return;
+    if (nz > 0) B.q(P(xa0, ya), P(xb0, ya), P(xb1, yb), P(xa1, yb), 1, 1, [uv(xa0, ya), uv(xb0, ya), uv(xb1, yb), uv(xa1, yb)]);
+    else B.q(P(xb0, ya), P(xa0, ya), P(xa1, yb), P(xb1, yb), 1, 1, [uv(xb0, ya), uv(xa0, ya), uv(xa1, yb), uv(xb1, yb)]);
+  };
+  for (let i = 0; i + 1 < ys.length; i++) {
+    const ya = ys[i], yb = ys[i + 1]; if (yb - ya < 1e-5) continue;
+    const h = hole((ya + yb) / 2);
+    if (!h) { q(xl(ya), xr(ya), ya, xl(yb), xr(yb), yb); continue; }
+    const mid = (h[0] + h[1]) / 2, ha = hole(ya) || [mid, mid], hb = hole(yb) || [mid, mid];
+    q(xl(ya), ha[0], ya, xl(yb), hb[0], yb); q(ha[1], xr(ya), ya, hb[1], xr(yb), yb);
+  }
+}
+
+// bar of vertical thickness th hanging below the sloped line a-b ([x, y] points) and spanning z0..z1 (gable copings, rakes)
+export function slantBar(K, mat, z0, z1, a, b, th) {
+  const B = K.b(mat), A0 = [a[0], a[1] - th], B0 = [b[0], b[1] - th], P = (p, z) => [p[0], p[1], z];
+  B.q(P(a, z1), P(b, z1), P(b, z0), P(a, z0)); B.q(P(A0, z0), P(B0, z0), P(B0, z1), P(A0, z1));
+  B.q(P(A0, z1), P(B0, z1), P(b, z1), P(a, z1)); B.q(P(B0, z0), P(A0, z0), P(a, z0), P(b, z0));
+  B.q(P(a, z0), P(a, z1), P(A0, z1), P(A0, z0)); B.q(P(b, z1), P(b, z0), P(B0, z0), P(B0, z1));
+}
+
 // offset a polygon ring by d (positive = outward). Works on simple polygons via miter joins; open polylines when closed=false (normal = left of travel... uses area sign of the whole ring)
 export function offsetRing(pts, d, closed = true) {
   const n = pts.length; let A = 0; for (let i = 0; i < n; i++) { const [x0, z0] = pts[i], [x1, z1] = pts[(i + 1) % n]; A += x0 * z1 - x1 * z0; }

@@ -480,6 +480,7 @@ function featureBuilders(K) {
       for (const x of [xa, x1]) { tri(CW, [x, yA, z0], [x, yA, z1], [x, yP, zc], tint()); for (const s of [-1, 1]) { const ze = s < 0 ? z0 - 0.15 : z1 + 0.15; CS.q([x + (x === x1 ? 0.12 : -0.12), yA, ze], [x + (x === x1 ? 0.12 : -0.12), yP + 0.12, zc], [x + (x === x1 ? -0.3 : 0.3), yP + 0.12, zc], [x + (x === x1 ? -0.3 : 0.3), yA, ze]); } }
       for (const s of [-1, 1]) { const ze = s < 0 ? z0 - 0.35 : z1 + 0.35; SL.q([xa - 0.1, yA - 0.05, ze], [x1 + 0.1, yA - 0.05, ze], [x1 + 0.1, yP, zc], [xa - 0.1, yP, zc], null, [[0, 0], [11.7, 0], [11.7, 4.4], [0, 4.4]]); }
       box(CS, x1 + 0.02, 7.1, zc - 0.45, x1 + 0.14, 7.25, zc + 0.45); // little stone band in the gable
+      for (const [za, zb] of [[z0 - 0.37, z0 - 0.1], [z1 + 0.1, z1 + 0.37]]) box(CS, xa - 0.12, yA - 0.11, za, x1 + 0.12, yA - 0.05, zb); // eave soffits under the slate overhang
       // link canopy to the club doors and glass entrance on the low east block
       box(CS, 296.3, 3.4, 254.3, x0, 3.85, 261.2); for (const z of [254.6, 260.9]) box(ST, 299.6, 0, z - 0.08, 299.75, 3.4, z + 0.08);
       PL.q([296.34, 0, 260.7], [296.34, 0, 254.3], [296.34, 3.06, 254.3], [296.34, 3.06, 260.7]); for (let i = 0; i < 4; i++) GL.q([296.38, 0.05, 259.5 - i * 1.02], [296.38, 0.05, 258.56 - i * 1.02], [296.38, 2.8, 258.56 - i * 1.02], [296.38, 2.8, 259.5 - i * 1.02], [0.16, 0.2, 0.22]); // dark recessed entry, glass doors

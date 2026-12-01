@@ -63,7 +63,7 @@ export function fband(buf, F, s0, s1, y0, y1, o0, o1, k = 1) {
 }
 
 // pointed/round arch curve points (s, y) left->apex->right; rise = h1 - spring
-function archPts(s0, s1, hs, rise, n = 6) {
+export function archPts(s0, s1, hs, rise, n = 6) {
   const hw = (s1 - s0) / 2, sm = s0 + hw, r = (hw * hw + rise * rise) / (2 * hw), cl = s0 + r, cr = s1 - r;
   const ta = Math.atan2(rise, sm - cl), L = [], Rr = [];
   for (let i = 0; i <= n; i++) { const t = Math.PI + (ta - Math.PI) * (i / n); L.push([cl + r * Math.cos(t), hs + r * Math.sin(t)]); }
@@ -71,8 +71,56 @@ function archPts(s0, s1, hs, rise, n = 6) {
   return { L, R: Rr };
 }
 
+// vaulted pointed/round arch tunnel along a face F from offset o0 to o1 (open walkable sally-port)
+export function archVault(buf, F, s0, s1, y0, spring, rise, o0, o1, { n = 6, k = 1 / 2.7, walls = true } = {}) {
+  const { L, R } = archPts(s0, s1, spring, rise, n), pts = [...L, ...R.slice(1)];
+  if (walls) {
+    buf.q(F.P(s0, y0, o0), F.P(s0, y0, o1), F.P(s0, spring, o1), F.P(s0, spring, o0), k, k);
+    buf.q(F.P(s1, y0, o1), F.P(s1, y0, o0), F.P(s1, spring, o0), F.P(s1, spring, o1), k, k);
+  }
+  for (let j = 0; j + 1 < pts.length; j++) {
+    buf.q(F.P(pts[j][0], pts[j][1], o0), F.P(pts[j + 1][0], pts[j + 1][1], o0), F.P(pts[j + 1][0], pts[j + 1][1], o1), F.P(pts[j][0], pts[j][1], o1), k, k);
+  }
+}
+
+// Purdue Motion-P vector canvas texture (gold fill, bold black outline, italic slant) on custom background
+export function motionPTex({ bg = '#8a9298', louvers = true, gold = '#cfb991', stroke = '#111214', w = 512, h = 256 } = {}) {
+  const [c, g] = cnv(w, h);
+  if (bg === 'transparent') g.clearRect(0, 0, w, h);
+  else { g.fillStyle = bg; g.fillRect(0, 0, w, h); }
+  if (louvers) {
+    for (let y = 0; y < h; y += 16) {
+      g.fillStyle = '#c4cacf'; g.fillRect(0, y, w, 6);
+      g.fillStyle = '#363c42'; g.fillRect(0, y + 6, w, 5);
+      g.fillStyle = '#687078'; g.fillRect(0, y + 11, w, 5);
+    }
+  }
+  g.save();
+  g.translate(w * 0.5, h * 0.52);
+  const sc = Math.min(w / 320, h / 220);
+  g.scale(sc, sc);
+  g.transform(1, 0, -0.26, 1, 0, 0); // Motion-P italic lean
+  const drawP = () => {
+    g.beginPath();
+    // outer Motion-P silhouette
+    g.moveTo(-98, 76); g.lineTo(-10, 76); g.lineTo(-10, 44); g.lineTo(-32, 44);
+    g.lineTo(-32, 18); g.lineTo(34, 18); g.quadraticCurveTo(96, 18, 96, -34);
+    g.quadraticCurveTo(96, -84, 34, -84); g.lineTo(-82, -84); g.lineTo(-82, -52);
+    g.lineTo(-62, -52); g.lineTo(-62, 44); g.lineTo(-98, 44); g.closePath();
+    // counter hole
+    g.moveTo(-26, -50); g.lineTo(24, -50); g.quadraticCurveTo(52, -50, 52, -32);
+    g.quadraticCurveTo(52, -14, 24, -14); g.lineTo(-26, -14); g.closePath();
+  };
+  drawP();
+  g.fillStyle = stroke; g.lineWidth = 24; g.lineJoin = 'miter'; g.stroke();
+  g.fillStyle = '#ffffff'; g.lineWidth = 10; g.stroke();
+  g.fillStyle = gold; g.fill('evenodd');
+  g.restore();
+  return ct(c);
+}
+
 // wall piece [S0,S1] x [y0,y1] on face F at offset o with openings. B = { wall, reveal, glass, stone, void } Bufs, k = wall uv scale.
-// hole: { s0, s1, h0, h1, d = 0.22, arch = 0 (rise), frame = 0.14 (0 = none), sill = true, glass = true, uv = [u0, v0, u1, v1] }
+// hole: { s0, s1, h0, h1, d = 0.22, arch = 0 (rise), frame = 0.14 (0 = none), sill = true, glass = true, open = false, uv = [u0, v0, u1, v1] }
 export function wallHoles(B, F, S0, S1, y0, y1, holes, { o = 0, k = 1 / 1.4, frameO = 0.035 } = {}) {
   const hs = holes.filter((h) => h.s1 > S0 && h.s0 < S1 && h.h1 > y0 && h.h0 < y1);
   const xs = [...new Set([S0, S1, ...hs.flatMap((h) => [Math.max(S0, h.s0), Math.min(S1, h.s1)])])].sort((a, b) => a - b);
@@ -89,7 +137,7 @@ export function wallHoles(B, F, S0, S1, y0, y1, holes, { o = 0, k = 1 / 1.4, fra
     // reveals
     rv.q(F.P(h.s0, h.h0, o), F.P(h.s0, h.h0, o - d), F.P(h.s0, spring, o - d), F.P(h.s0, spring, o), 4, 4);
     rv.q(F.P(h.s1, h.h0, o - d), F.P(h.s1, h.h0, o), F.P(h.s1, spring, o), F.P(h.s1, spring, o - d), 4, 4);
-    rv.q(F.P(h.s0, h.h0, o), F.P(h.s1, h.h0, o), F.P(h.s1, h.h0, o - d), F.P(h.s0, h.h0, o - d), 4, 4);
+    if (!h.open) rv.q(F.P(h.s0, h.h0, o), F.P(h.s1, h.h0, o), F.P(h.s1, h.h0, o - d), F.P(h.s0, h.h0, o - d), 4, 4);
     if (h.arch) {
       const { L, R } = archPts(h.s0, h.s1, spring, h.arch), pts = [...L, ...R.slice(1)];
       for (let j = 0; j + 1 < pts.length; j++) rv.q(F.P(pts[j][0], pts[j][1], o), F.P(pts[j + 1][0], pts[j + 1][1], o), F.P(pts[j + 1][0], pts[j + 1][1], o - d), F.P(pts[j][0], pts[j][1], o - d), 4, 4);
@@ -97,8 +145,10 @@ export function wallHoles(B, F, S0, S1, y0, y1, holes, { o = 0, k = 1 / 1.4, fra
       for (let j = 0; j + 1 < L.length; j++) sb.tri(F.P(h.s0, h.h1, o + 0.002), F.P(L[j][0], L[j][1], o + 0.002), F.P(L[j + 1][0], L[j + 1][1], o + 0.002), [0, 0], [0, 1], [1, 1]);
       for (let j = 0; j + 1 < R.length; j++) sb.tri(F.P(h.s1, h.h1, o + 0.002), F.P(R[j][0], R[j][1], o + 0.002), F.P(R[j + 1][0], R[j + 1][1], o + 0.002), [0, 0], [0, 1], [1, 1]);
     } else rv.q(F.P(h.s1, h.h1, o), F.P(h.s0, h.h1, o), F.P(h.s0, h.h1, o - d), F.P(h.s1, h.h1, o - d), 4, 4);
-    const u = h.uv || [0, 0, 1, 1];
-    gb.q(F.P(h.s0, h.h0, o - d), F.P(h.s1, h.h0, o - d), F.P(h.s1, h.h1, o - d), F.P(h.s0, h.h1, o - d), 1, 1, [[u[0], u[1]], [u[2], u[1]], [u[2], u[3]], [u[0], u[3]]]);
+    if (!h.open) {
+      const u = h.uv || [0, 0, 1, 1];
+      gb.q(F.P(h.s0, h.h0, o - d), F.P(h.s1, h.h0, o - d), F.P(h.s1, h.h1, o - d), F.P(h.s0, h.h1, o - d), 1, 1, [[u[0], u[1]], [u[2], u[1]], [u[2], u[3]], [u[0], u[3]]]);
+    }
     if (fw > 0) {
       const S = B.stone, ks = 1 / 2.7, fo = o + frameO;
       fq(S, F, h.s0 - fw, h.s0, h.h0, h.h1 + fw, fo, ks); fq(S, F, h.s1, h.s1 + fw, h.h0, h.h1 + fw, fo, ks); fq(S, F, h.s0, h.s1, h.h1, h.h1 + fw, fo, ks);

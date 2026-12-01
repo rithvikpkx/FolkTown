@@ -37,13 +37,15 @@ export function getMask(zone) {
   const x0 = b.minX - MARGIN, z0 = b.minZ - MARGIN;
   const size = new Vector2(b.maxX - b.minX + 2 * MARGIN, b.maxZ - b.minZ + 2 * MARGIN);
   const cv = document.createElement('canvas');
-  cv.width = cv.height = MASK_PX;
+  // zone.maskPx (big zones, e.g. hifi-campus): longest side in pixels, aspect-correct; default: the old 2048 square
+  if (zone.maskPx) { const k = zone.maskPx / Math.max(size.x, size.y); cv.width = Math.round(size.x * k); cv.height = Math.round(size.y * k); }
+  else cv.width = cv.height = MASK_PX;
   const c = cv.getContext('2d');
   c.fillStyle = '#000';
-  c.fillRect(0, 0, MASK_PX, MASK_PX);
+  c.fillRect(0, 0, cv.width, cv.height);
   c.globalCompositeOperation = 'lighter';
   c.lineCap = c.lineJoin = 'round';
-  const sx = MASK_PX / size.x, sy = MASK_PX / size.y;
+  const sx = cv.width / size.x, sy = cv.height / size.y;
   const P = ([x, z]) => [(x - x0) * sx, (z - z0) * sy];
   const trace = (pts, close) => {
     c.beginPath();
@@ -58,6 +60,12 @@ export function getMask(zone) {
     c.lineWidth = WIDTH[hw] * 2 * sx;
     trace(p.points);
     c.stroke();
+  }
+  // zone.areas (hifi bake): parking lots and paved road areas as asphalt, pedestrian plazas as pavers
+  for (const a of zone.areas ?? []) {
+    if (a.kind !== 'parking' && a.kind !== 'plaza' && a.kind !== 'road') continue;
+    c.fillStyle = a.kind === 'plaza' ? '#f00' : '#0f0';
+    trace(a.poly, true); c.fill();
   }
   c.fillStyle = '#00f';
   for (const k of zone.colliders ?? []) if (k.poly.length > 2 && k.topY > 3) (trace(k.poly, true), c.fill());

@@ -2,13 +2,21 @@
 colliders = every OSM footprint touching the region (LiDAR height, name, wall/roof colour, roof type), props = trees, paths = highways clipped to the region.
 Roof colour comes from the 2023 ortho where it covers the building (x -50..190, z -200..50), else a palette by id hash.
 Corrections from the layout audit (duplicates removed, heights, courtyard holes, outlines, official names and codes, missing buildings) come from packages/map-tools/data/footprint-fixes.json (made by layout-audit.py), so they survive re-bakes.
-Run: pnpm map:bake-region   (needs data/campus.json, data/pilot/roofs.json, packages/saltline/public/campus/pilot/ortho.*)"""
-import json, math, hashlib
+Run: pnpm map:bake-region   (needs data/campus.json, data/pilot/roofs.json, packages/saltline/public/campus/pilot/ortho.*)
+     pnpm map:bake-region hifi-campus   -> data/zones/hifi-campus.json: the whole high-fidelity map (x -1400..370, z -750..390), plus
+     `areas` (parking lots, pedestrian plazas, water), `street` (OSM benches, lamps, bins, bike racks, hydrants, bus stops, signals) and
+     `fields` (pitches) from packages/map-tools/data/hifi-osm-extra.json (an Overpass extract, ODbL)."""
+import json, math, hashlib, sys
 from pathlib import Path
 from PIL import Image, ImageDraw
 
 ROOT = Path(__file__).resolve().parents[3]
-B = dict(minX=-200, maxX=320, minZ=-350, maxZ=365)  # ZONE_BBOX['mall-union']
+ZONE = sys.argv[1] if len(sys.argv) > 1 else 'mall-union'
+ZONES = {
+    'mall-union': dict(name='Mall + Union', B=dict(minX=-200, maxX=320, minZ=-350, maxZ=365)),  # ZONE_BBOX['mall-union']
+    'hifi-campus': dict(name='Purdue (high-fidelity map)', B=dict(minX=-1400, maxX=370, minZ=-750, maxZ=390)),  # docs/hifi-map.md: every photo building + margin
+}
+B = ZONES[ZONE]['B']
 WIDTH = {'footway', 'path', 'pedestrian', 'cycleway', 'track', 'corridor', 'service', 'residential', 'unclassified', 'tertiary', 'secondary', 'primary', 'primary_link', 'secondary_link', 'tertiary_link'}
 HALLS = {'way/75498146', 'way/117146492', 'way/158307860', 'way/117147171', 'way/117147168', 'relation/3759822'}  # brick halls with terracotta hips (env/context.js)
 RED = ['#8a3a30', '#a8532f']
@@ -140,10 +148,58 @@ for p in campus['paths']:
 
 trees = [{'x': r1(t['x']), 'z': r1(t['z']), 'radius': 0.35, 'baseY': 0, 'topY': 6} for t in campus['trees'] if B['minX'] <= t['x'] <= B['maxX'] and B['minZ'] <= t['z'] <= B['maxZ']]
 zone = {
-    'name': 'Mall + Union', 'bounds': B, 'ground': {'x0': B['minX'], 'z0': B['minZ'], 'cell': 715, 'cols': 2, 'rows': 2, 'heights': [0, 0, 0, 0]},
+    'name': ZONES[ZONE]['name'], 'bounds': B, 'ground': {'x0': B['minX'], 'z0': B['minZ'], 'cell': 715, 'cols': 2, 'rows': 2, 'heights': [0, 0, 0, 0]},
     'colliders': cols, 'props': trees, 'paths': paths, 'spawns': [{'x': 8, 'z': 0, 'yaw': -math.pi / 2, 'team': 0}], 'nav': {'nodes': [], 'edges': []},
     'landmarks': {'bellTower': {'x': 0, 'z': 0, 'id': 'way/301837711'}, 'fountain': {'x': 23.73, 'z': -151.06}, 'walc': {'id': 'way/508846031', 'x': 70.08, 'z': -2.21}},
 }
-out = ROOT / 'data/zones/mall-union.json'
+
+
+# ---------- hifi extras: areas, street furniture, pitches ----------
+LAT0, LON0 = campus['origin']['lat'], campus['origin']['lon']
+KX, KZ = 111320 * math.cos(math.radians(LAT0)), 110574
+loc = lambda la, lo: [r1((lo - LON0) * KX), r1(-(la - LAT0) * KZ)]
+inB = lambda x, z, m=0: B['minX'] - m <= x <= B['maxX'] + m and B['minZ'] - m <= z <= B['maxZ'] + m
+
+
+def ring_in(poly):
+    return any(inB(x, z, 20) for x, z in poly)
+
+
+if ZONE == 'hifi-campus':
+    ex = json.load(open(ROOT / 'packages/map-tools/data/hifi-osm-extra.json'))
+    areas, street, seen = [], [], set()
+    for e in ex['elements']:
+        t = e.get('tags', {})
+        if e['type'] == 'way' and e.get('geometry'):
+            poly = [loc(g['lat'], g['lon']) for g in e['geometry']]
+            if poly[0] == poly[-1]: poly.pop()
+            if len(poly) < 3 or not ring_in(poly): continue
+            if t.get('amenity') == 'parking' and t.get('parking') not in ('multi-storey', 'underground'): kind = 'parking'
+            elif t.get('amenity') == 'bicycle_parking': kind = 'plaza'
+            elif t.get('highway') == 'pedestrian' or t.get('place') == 'square' or t.get('area:highway') in ('footway', 'pedestrian', 'cycleway'): kind = 'plaza'
+            elif t.get('area:highway'): kind = 'road'
+            else: continue
+            areas.append({'kind': kind, 'id': 'way/%d' % e['id'], 'poly': poly})
+        elif e['type'] == 'node':
+            x, z = loc(e['lat'], e['lon'])
+            if not inB(x, z): continue
+            a, hw, em = t.get('amenity'), t.get('highway'), t.get('emergency')
+            k = {'bench': 'bench', 'waste_basket': 'bin', 'recycling': 'bin', 'bicycle_parking': 'bikes', 'drinking_water': 'fountain', 'post_box': 'postbox', 'vending_machine': 'vending', 'emergency_phone': 'phone'}.get(a) \
+                or {'street_lamp': 'lamp', 'bus_stop': 'busstop', 'traffic_signals': 'signal', 'crossing': 'crossing', 'stop': 'stop'}.get(hw) \
+                or {'fire_hydrant': 'hydrant', 'phone': 'phone'}.get(em) or ('flagpole' if t.get('man_made') == 'flagpole' else None) or ('picnic' if t.get('leisure') == 'picnic_table' else None)
+            if not k or (k, x, z) in seen: continue
+            seen.add((k, x, z))
+            d = {'k': k, 'x': x, 'z': z}
+            if t.get('direction', '').lstrip('-').replace('.', '').isdigit(): d['dir'] = float(t['direction'])
+            street.append(d)
+    for w in campus['water']:
+        if ring_in(w['outer']): areas.append({'kind': 'water', 'id': w['id'], 'poly': [[r1(x), r1(z)] for x, z in w['outer']]})
+    fields = [{'id': g['id'], 'sport': g['tags'].get('sport', ''), 'poly': [[r1(x), r1(z)] for x, z in g['outer']]} for g in campus['grass'] if g.get('tags', {}).get('leisure') == 'pitch' and ring_in(g['outer'])]
+    zone.update(areas=areas, street=street, fields=fields)
+    zone['spawns'] = [{'x': 8, 'z': 0, 'yaw': -math.pi / 2, 'team': 0}]
+    from collections import Counter
+    print('areas', Counter(a['kind'] for a in areas), 'street', Counter(s['k'] for s in street), 'fields', len(fields))
+
+out = ROOT / ('data/zones/%s.json' % ZONE)
 out.write_text(json.dumps(zone, separators=(',', ':')))
 print(out, out.stat().st_size, 'bytes;', len(cols), 'buildings,', sum(1 for c in cols if 'roof' in c['style']), 'ortho roofs,', len(paths), 'paths,', len(trees), 'trees')

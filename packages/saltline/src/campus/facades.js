@@ -230,18 +230,11 @@ export function buildFacades(G, data, root, opts = {}) {
     get.S = S;
     return get;
   };
+  // opts.noFar: no per-chunk far groups (the caller draws its own far layer, e.g. hifi/farlayer.js); opts.lazy: near geometry is
+  // built per chunk on first approach (one chunk per frame inside far + PREFETCH, synchronously inside far) instead of up front.
+  const PREFETCH = 70;
   let tris = 0, maxB = 0;
-  for (const f of data.footprints) {
-    if (opts.skip && opts.skip.includes(f.id)) continue; // built elsewhere (walc.js)
-    const S = styleFor(f.id, styles);
-    S.gc = new Color(S.glass);
-    const P = opts.photos && opts.photos[f.id]; // from public/campus/facades/manifest.json (tools/facade-extract.py)
-    if (P && P.map) S.photo = { id: f.id, map: P.map, w: P.w, h: P.h, y0: P.y0, color: P.color };
-    else if (P && P.fallback) S.wall = { ...S.wall, mat: P.mat, color: '#' + new Color(P.color).multiplyScalar(1.45).getHexString() }; // x1.45: the colour tints a mid-albedo brick/concrete texture // no usable photo: class + colour from the nearest photographed buildings
-    const key = `${Math.floor((f.minX + f.maxX) / 2 / CHUNK)},${Math.floor((f.minZ + f.maxZ) / 2 / CHUNK)}`;
-    const ch = chunks.get(key) || { near: new Map(), far: new Map(), pts: [] };
-    chunks.set(key, ch);
-    ch.pts.push([f.minX, f.minZ], [f.maxX, f.maxZ]);
+  const nearOf = (f, S, ch) => {
     let level = 3; // richest level that fits the budget
     for (let tries = 0; ; tries++) {
       for (level = 3; level >= 1; level--) if (building(f, S, level, getter(S, new Map())) <= BUDGET) break;
@@ -250,22 +243,46 @@ export function buildFacades(G, data, root, opts = {}) {
     }
     const t = building(f, S, level, getter(S, ch.near));
     tris += t; maxB = Math.max(maxB, t);
-    farBuilding(f, getter(S, ch.far));
+  };
+  for (const f of data.footprints) {
+    if (opts.skip && opts.skip.includes(f.id)) continue; // built elsewhere (walc.js)
+    const S = styleFor(f.id, styles);
+    S.gc = new Color(S.glass);
+    const P = opts.photos && opts.photos[f.id]; // from public/campus/facades/manifest.json (tools/facade-extract.py)
+    if (P && P.map) S.photo = { id: f.id, map: P.map, w: P.w, h: P.h, y0: P.y0, color: P.color };
+    else if (P && P.fallback) S.wall = { ...S.wall, mat: P.mat, color: '#' + new Color(P.color).multiplyScalar(1.45).getHexString() }; // x1.45: the colour tints a mid-albedo brick/concrete texture // no usable photo: class + colour from the nearest photographed buildings
+    const key = `${Math.floor((f.minX + f.maxX) / 2 / CHUNK)},${Math.floor((f.minZ + f.maxZ) / 2 / CHUNK)}`;
+    const ch = chunks.get(key) || { near: new Map(), far: new Map(), pts: [], fps: [], styles: [] };
+    chunks.set(key, ch);
+    ch.pts.push([f.minX, f.minZ], [f.maxX, f.maxZ]);
+    ch.fps.push(f); ch.styles.push(S);
+    if (!opts.lazy) nearOf(f, S, ch);
+    if (!opts.noFar) farBuilding(f, getter(S, ch.far));
   }
   let trisFar = 0;
   const lod = [];
   for (const ch of chunks.values()) {
     const g = { near: new Group(), far: new Group() };
-    for (const b of ch.near.values()) g.near.add(b.mesh());
+    g.near.name = 'facades_near'; g.far.name = 'facades_far';
+    const fill = () => { for (const b of ch.near.values()) g.near.add(b.mesh()); ch.near.clear(); g.built = true; };
+    if (!opts.lazy) fill();
+    else g.build = () => { if (g.built) return; ch.fps.forEach((f, i) => nearOf(f, ch.styles[i], ch)); fill(); };
     for (const b of ch.far.values()) { g.far.add(b.mesh()); trisFar += b.p.length / 9; }
     let x0 = Infinity, x1 = -Infinity, z0 = Infinity, z1 = -Infinity;
     for (const [x, z] of ch.pts) { x0 = Math.min(x0, x); x1 = Math.max(x1, x); z0 = Math.min(z0, z); z1 = Math.max(z1, z); }
-    root.add(g.near, g.far);
-    lod.push({ ...g, cx: (x0 + x1) / 2, cz: (z0 + z1) / 2, r: Math.hypot(x1 - x0, z1 - z0) / 2 });
+    root.add(g.near); if (!opts.noFar) root.add(g.far);
+    lod.push({ ...g, cx: (x0 + x1) / 2, cz: (z0 + z1) / 2, r: Math.hypot(x1 - x0, z1 - z0) / 2, fps: ch.fps, styles: ch.styles });
   }
   const update = (p, far = FAR) => {
-    for (const c of lod) { const nearIt = Math.hypot(p.x - c.cx, p.z - c.cz) - c.r < far; c.near.visible = nearIt; c.far.visible = !nearIt; }
+    let budget = 1;
+    for (const c of lod) {
+      const d = Math.hypot(p.x - c.cx, p.z - c.cz) - c.r, nearIt = d < far;
+      if (c.build && !c.built && (nearIt || (d < far + PREFETCH && budget-- > 0))) c.build();
+      c.near.visible = nearIt; c.far.visible = !nearIt;
+    }
   };
   if (G.camera) (G.campusTick = G.campusTick || []).push(() => update(G.camera.position, opts.far));
-  return { chunks: chunks.size, tris: Math.round(tris), trisFar: Math.round(trisFar), maxBuilding: Math.round(maxB), update };
+  const out = { chunks: chunks.size, get tris() { return Math.round(tris); }, trisFar: Math.round(trisFar), get maxBuilding() { return Math.round(maxB); }, update };
+  Object.defineProperty(out, 'lod', { value: lod }); // non-enumerable: stats get logged with JSON.stringify
+  return out;
 }

@@ -23,7 +23,7 @@ const Y_KN0 = roofY(XM + KX), Y_KN1 = Y_KN0 + PAR, Y_PTOP = Y_RIDGE + PAR - SL *
 const halfC = (y) => (y <= Y_KN1 ? KX : Math.max(0.75, (Y_RIDGE + PAR - y) / SL)); // parapet outline half-width
 const SB = 1 / 1.74, SVB = 1 / 0.87; // brick texture scale
 // big north window
-const WR = 3.8, WY0 = 7.0, WYS = 10.2;
+const WR = 5.0, WY0 = 6.8, WYS = 9.6;
 // front-block bays: offsets from XM
 const FB_BAYS = [5.2, 9.3, 13.4, 17.5], FB_END = 22.0;
 const POLE = [-189.5, -31], PILLAR_Z = -22.5, PILLAR_DX = 2.4;
@@ -65,7 +65,7 @@ function mats() {
     metal: flat(0x8d9192, { roughness: 0.5, metalness: 0.5 }), mwhite: flat(0xe6e5df, { roughness: 0.7 }),
     deck: flat(0x8f8f8b, { roughness: 0.95 }), walk: flat(0xbcb7ac, { roughness: 0.95 }), bronze: flat(0x5a4a32, { roughness: 0.45, metalness: 0.6 }),
     shrub: flat(0x34502a, { roughness: 1 }), pole: flat(0xd8d9d8, { roughness: 0.3, metalness: 0.7 }),
-    farRoof: flat(0xa45a46, { roughness: 0.9 }), farBrick: flat(0x6e3a30, { roughness: 0.9 }), farStone: flat(0xd8d0bf), farGlass: flat(0x3a454f, { roughness: 0.3 }),
+    farDeck: flat(0x9c9d9a, { roughness: 0.95 }), farRoof: flat(0x8f4a3a, { roughness: 0.9 }), farBrick: flat(0x6e3a30, { roughness: 0.9 }), farStone: flat(0xd8d0bf), farGlass: flat(0x3a454f, { roughness: 0.3 }),
   };
   const Std = stone.constructor;
   M.louvre = hasDOM ? new Std({ map: louvreTex(), roughness: 0.7 }) : M.mwhite;
@@ -145,7 +145,7 @@ function bigWindow(K) {
   K.box('stone', xl - 0.35, WY0 - 0.28, zf - 0.18, xr + 0.35, WY0, zf + 0.1); // sill
   // mullions (every ~0.63 m) and transoms (~1.05 m)
   const zb0 = zi - 0.07, zb1 = zi, fw = 0.08;
-  for (let k = 0; k <= 12; k++) { const x = xl + (2 * WR * k) / 12, dx = Math.abs(x - XM), top = dx >= WR ? WYS : WYS + Math.sqrt(WR * WR - dx * dx); K.box('frame', x - fw / 2, WY0, zb0, x + fw / 2, top, zb1); }
+  for (let k = 0; k <= 14; k++) { const x = xl + (2 * WR * k) / 14, dx = Math.abs(x - XM), top = dx >= WR ? WYS : WYS + Math.sqrt(WR * WR - dx * dx); K.box('frame', x - fw / 2, WY0, zb0, x + fw / 2, top, zb1); }
   for (let y = WY0 + 1.05; y < WYS + WR - 0.3; y += 1.05) { const hw = y <= WYS ? WR : Math.sqrt(WR * WR - (y - WYS) ** 2); K.box('frame', XM - hw, y - fw / 2, zb0, XM + hw, y + fw / 2, zb1); }
   K.box('frame', xl, WYS - fw / 2, zb0, xr, WYS + fw / 2, zb1);
 }
@@ -290,7 +290,7 @@ function farKit(M) {
   const K = new Kit(M), FB = [[X0, ZF], [X1, ZF], [X1, ZS], [X0, ZS]];
   K.ringWalls('far', FB, 0, Y_FB, 1 / 4.3);
   K.band('farStone', FB, Y_FB, Y_FB + 0.3, 0.12, { bottom: false });
-  K.cap('farRoof', FB, Y_DECK, 1);
+  K.cap('farDeck', FB, Y_DECK);
   const A = K.b('farAisle'), s = 1 / BW, ye = roofY(X0);
   A.q([X1, 0, ZF], [X1, 0, ZN], [X1, ye, ZN], [X1, ye, ZF], 1, 1, [[0, 0], [(ZF - ZN) * s, 0], [(ZF - ZN) * s, ye * s], [0, ye * s]]);
   A.q([X0, 0, ZN], [X0, 0, ZF], [X0, ye, ZF], [X0, ye, ZN], 1, 1, [[0, 0], [(ZF - ZN) * s, 0], [(ZF - ZN) * s, ye * s], [0, ye * s]]);
@@ -302,7 +302,7 @@ function farKit(M) {
   for (let i = 0; i < n; i++) { const a0 = (Math.PI * i) / n, a1 = (Math.PI * (i + 1)) / n; G.tri([XM, WYS, z], [XM + WR * Math.cos(a0), WYS + WR * Math.sin(a0), z], [XM + WR * Math.cos(a1), WYS + WR * Math.sin(a1), z], [0, 0], [0, 0], [0, 0]); }
   const R = K.b('farRoof');
   for (const sg of [-1, 1]) { const xe = sg < 0 ? X0 - OHR : X1 + OHR; R.q([xe, roofY(xe), ZN - 0.3], [xe, roofY(xe), ZF], [XM, Y_RIDGE, ZF], [XM, Y_RIDGE, ZN - 0.3]); }
-  K.box('farStone', XM - 4, 16.1, -116, XM + 4, 18.6, -60, { skip: ['bottom'] });
+  K.box('farDeck', XM - 4, 16.1, -116, XM + 4, 18.6, -60, { skip: ['bottom'] });
   return K;
 }
 

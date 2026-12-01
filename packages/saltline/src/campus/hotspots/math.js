@@ -44,6 +44,7 @@ function mats() {
     conc: pbr('hifi/math/concrete', { color: 0xe2ded5, ns: 0.4 }),
     stone: pbr('hifi/math/concrete', { color: 0xe8e1d0, ns: 0.3 }),
     concDark: pbr('hifi/math/concrete', { color: 0xa8a59f, ns: 0.4 }),
+    lobby: pbr('hifi/math/concrete', { color: 0x6c6964, ns: 0.3 }),
     soffit: pbr('hifi/math/concrete', { color: 0xbab6ad, ns: 0.3 }),
     glass: glassMat({ color: 0x5f7486, roughness: 0.08, metalness: 0.55 }), gglass: glassMat({ color: 0x1d262e, roughness: 0.08 }),
     spandrel: flat(0x2c3036, { roughness: 0.5, metalness: 0.35 }), frame: flat(0xd6d8d6, { roughness: 0.45, metalness: 0.3 }), dframe: flat(0x3b3d40, { roughness: 0.5, metalness: 0.4 }),
@@ -155,7 +156,8 @@ function nearKit(M) {
   for (let x = -153.5; x <= -134; x += 4.2) for (let z = 105; z <= 140; z += 3.6) { if (z > LOBBY_N[1] && z < LOBBY_N[3]) continue; if (z > LOBBY_S[1] && z < LOBBY_S[3]) continue; K.cyl('light', x, z, 0.16, Y_SOF - 0.03, Y_SOF - 0.01, 8); }
   // paving under the canopy: red brick pavers with a light border
   K.box('paver', -157.0, 0, 102.0, -129.9, 0.03, 143.2, { skip: ['bottom'], s: 0.5 });
-  for (const [x0, z0, x1, z1] of [LOBBY_S, LOBBY_N]) {
+  for (const [X0, z0, X1, z1] of [LOBBY_S, LOBBY_N]) {
+    const x0 = X0 + 1.4, x1 = X1 - 1.4; // lobbies sit well back under the canopy (dark undercroft)
     const R = [[x0, z0], [x1, z0], [x1, z1], [x0, z1]];
     for (const e of edges(R)) {
       const ops = [], L = e.L, isE = e.n[0] > 0.9, isW = e.n[0] < -0.9, facesPassage = (z0 === LOBBY_S[1] && e.n[1] < -0.9) || (z0 === LOBBY_N[1] && e.n[1] > 0.9);
@@ -163,11 +165,11 @@ function nearKit(M) {
         ops.push({ u0: L / 2 - 2.0, u1: L / 2 + 2.0, v0: 0.03, v1: 3.2, depth: 0.25, glass: 'gglass', frame: 'dframe', fw: 0.07, mull: [0.25, 0.5, 0.75], tran: [0.72] });
         ops.push({ u0: 1.2, u1: 2.0, v0: 1.0, v1: 2.8, depth: 0.15, glass: 'gglass', frame: 'dframe' });
       } else if (facesPassage) { const n = Math.floor(L / 2.4); for (let k = 0; k < n; k++) { const u = (L - n * 2.4) / 2 + k * 2.4; ops.push({ u0: u + 0.1, u1: u + 2.3, v0: 0.03, v1: 3.1, depth: 0.12, glass: 'gglass', frame: 'dframe', fw: 0.05, tran: [0.75] }); } }
-      K.wall(e.a, e.b, { y0: 0, y1: Y_SOF, ops, mat: 'stone', su: 0.5, sv: 0.5, normal: e.n });
+      K.wall(e.a, e.b, { y0: 0, y1: Y_SOF, ops, mat: 'lobby', su: 0.5, sv: 0.5, normal: e.n });
     }
     for (let u = x0 + 1.2; u < x1; u += 1.2) for (const z of [z0, z1]) K.box('concDark', u - 0.01, 0.4, z - 0.01, u + 0.01, Y_SOF, z + 0.01); // stone panel joints
   }
-  for (const [x, z] of COLS) K.box('conc', x - 0.4, 0, z - 0.4, x + 0.4, Y_SOF, z + 0.4, { skip: ['top', 'bottom'], s: 0.5 });
+  for (const [x, z] of COLS) K.box('conc', x - 0.3, 0, z - 0.3, x + 0.3, Y_SOF, z + 0.3, { skip: ['top', 'bottom'], s: 0.5 });
   // ---------------- north wing (brick, dark low hip roof) ----------------
   for (const e of edges(NWING)) {
     const ops = []; const n = Math.floor((e.L - 1.5) / 3.2);

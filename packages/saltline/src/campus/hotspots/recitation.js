@@ -36,7 +36,9 @@ function inscription() {
 function mats() {
   const stone = pbr('hifi/math/concrete', { color: 0xeee5d2, ns: 0.35 });
   return {
-    brick: pbr('hifi/math/brick-dark', { color: 0x8f4f44, ns: 0.9 }),
+    brick: pbr('hifi/math/brick-dark', { color: 0x7a4038, ns: 0.9 }),
+    rough: pbr('hifi/math/concrete', { color: 0xd6ccb8, ns: 0.75 }), // rough-cut limestone base course
+    walk: pbr('hifi/math/concrete', { color: 0xc4c1ba, ns: 0.25 }), rack: flat(0x2b2d30, { roughness: 0.45, metalness: 0.6 }),
     stone,
     tile: pbr('hifi/recitation/clay-tile', { color: 0xf2a184, ns: 0.9 }),
     glass: glassMat({ color: 0x55636d, roughness: 0.08, metalness: 0.6 }),
@@ -145,14 +147,17 @@ function nearKit(M) {
   for (const e of E) {
     const f = facade(e);
     K.wall(e.a, e.b, { y0: 0, y1: Y_CR1, ops: f.ops, mat: 'brick', su: SB, sv: SVB, normal: e.n });
+    // 2-storey limestone pilasters at the pavilion corners (belt course to frieze), wrapping the corner
+    const [nx, nz] = e.n, ax = (e.a[0] + e.b[0]) / 2;
+    if ((nx > 0.9 && ax > -85) || (Math.abs(nz) > 0.9 && e.L > 20)) for (const u of [0.4, e.L - 0.4]) along(K, e, 'stone', u, 1.0, Y_BELT1, Y_FR0, 0, 0.12);
     // corbels (stone brackets under the frieze) on the piers between windows, dentils all along
     const cs = [...f.cs].sort((a, b) => a - b);
     for (let i = 0; i + 1 < cs.length; i++) { const u = (cs[i] + cs[i + 1]) / 2; along(K, e, 'stone', u, 0.5, Y_FR0 - 0.45, Y_FR0 + 0.3, 0, 0.16); }
     if (e.L > 1.2) for (let u = 0.25; u < e.L - 0.15; u += 0.32) along(K, e, 'stone', u, 0.13, Y_DEN0, Y_DEN1, 0.05, 0.17);
   }
   // limestone base, belt course, frieze, crown moulding
-  K.band('stone', FP, 0, Y_BASE, 0.06, { s: 0.5, bottom: false });
-  K.band('stone', FP, Y_BASE - 0.12, Y_BASE + 0.02, 0.1, { s: 0.5 });
+  K.band('rough', FP, 0, Y_BASE, 0.09, { s: 0.6, bottom: false });
+  K.band('stone', FP, Y_BASE - 0.12, Y_BASE + 0.02, 0.13, { s: 0.5 });
   K.band('stone', FP, Y_BELT0, Y_BELT1, 0.1, { s: 0.5 });
   K.band('stone', FP, Y_FR0, Y_DEN0, 0.05, { s: 0.5 });
   K.band('stone', FP, Y_DEN1, Y_DEN1 + 0.14, 0.22, { s: 0.5 });
@@ -175,6 +180,13 @@ function nearKit(M) {
   // foundation planting along the east side (mulch bed + low shrubs), as in the photos
   for (const [z0, z1] of [[155.0, 173.9]]) { K.box('mulch', XE, 0, z0, XE + 1.6, 0.06, z1, { skip: ['bottom'] }); for (let z = z0 + 0.6; z < z1; z += 1.25) K.cyl('shrub', XE + 0.8, z, 0.55, 0.05, 0.95, 8, { r1: 0.3 }); }
   for (const [x0, z0, x1, z1] of [[-83.5, 179.5, -81.9, 190.8], [-84.1, 138.0, -82.5, 149.6]]) { K.box('mulch', x0, 0, z0, x1, 0.06, z1, { skip: ['bottom'] }); for (let z = z0 + 0.6; z < z1; z += 1.3) K.cyl('shrub', (x0 + x1) / 2, z, 0.5, 0.05, 0.85, 8, { r1: 0.28 }); }
+  // street-front sidewalk (east) and paving across the centre recess, with a row of inverted-U bike racks
+  K.box('walk', -81.9, 0, 135.0, -78.6, 0.07, 194.0, { skip: ['bottom'], s: 0.4 });
+  K.box('walk', XE + 1.6, 0, 150.9, -81.9, 0.07, 178.4, { skip: ['bottom'], s: 0.4 });
+  for (let z = 158.0; z <= 171.0; z += 1.0) {
+    for (const x of [-83.45, -82.55]) K.cyl('rack', x, z, 0.03, 0.07, 0.84, 6, { caps: false });
+    K.box('rack', -83.48, 0.82, z - 0.03, -82.52, 0.88, z + 0.03);
+  }
   return K;
 }
 

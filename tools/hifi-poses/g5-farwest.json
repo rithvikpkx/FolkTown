@@ -128,5 +128,42 @@
   "fov": 30,
   "size": 640,
   "q": "&far=1"
+ },
+ "windsor-tour": {
+  "h": "windsor",
+  "cam": "-575,1.4,109.5,-627,9,108",
+  "fov": 55,
+  "size": 900
+ },
+ "windsor-circle": {
+  "h": "windsor",
+  "cam": "-591.4,2.5,104.8,-641.4,6.87,104.8",
+  "fov": 90,
+  "size": 640
+ },
+ "windsor-3rd": {
+  "h": "windsor",
+  "cam": "-564.9,2.5,-4.5,-564.9,6.87,45.5",
+  "fov": 90,
+  "size": 640
+ },
+ "windsor-east": {
+  "h": "windsor",
+  "cam": "-548,1.6,111,-630,9,108",
+  "fov": 60,
+  "size": 900
+ },
+ "windsor-air": {
+  "h": "windsor",
+  "cam": "-480,130,190,-585,0,100",
+  "fov": 55,
+  "size": 900
+ },
+ "windsor-far": {
+  "h": "windsor",
+  "cam": "-330,80,320,-585,10,100",
+  "fov": 30,
+  "size": 640,
+  "q": "&far=1"
  }
 }

@@ -267,12 +267,117 @@ Photographic facade tiles for the 52 non-hotspot massing buildings, rectified fr
 
 Removed from the bundle: the v4 Street View tiles public/campus/walk/walc/{west-pavilion,colonnade,south-bulge,brick-tile,limestone-tile}.jpg and colours.json (no longer mapped; `tools/walc-rectify.py` can rebuild them).
 
-## hifi-campus zone (hifi/integrator)
+## High-fidelity campus (hifi-campus)
 
-| File / data | Use | Source | Licence | Needs clearance |
+This section gathers the asset ledgers from every hifi team doc into one place: `docs/hifi/g1-core*.md`, `g2-southeast*.md`, `g3-southwest.md`, `g4-west.md`, `g5-farwest.md`, `g6-north.md`, `g7-extras*.md` and `integrator.md`. The team docs keep their ledgers, but this table is the one the owner clears from. The textures and models that ship are under `packages/saltline/public/campus/hifi/<id>/` and `packages/saltline/public/campus/hotspots/union/`. The modules are in `packages/saltline/src/campus/hotspots/*.js`. Reference photos live under `reference/` and are **not shipped in the game**. The ambientCG and Poly Haven textures were downloaded as 1K JPG (ambientCG `https://ambientcg.com/get?file=<id>_1K-JPG.zip`, Poly Haven `https://dl.polyhaven.org/file/ph-assets/Textures/jpg/1k/<id>/<id>_diff_1k.jpg`). They were resized or tinted with PIL to 1024 px or less.
+
+> TODO (integrator, to fold in later): the G3 south-west, G5 far-west and G6 north final reports have not landed yet. Their docs still say "Status (paused)", but their modules (math, cl50, lawson, armory, recitation; krach, windsor, wiley, tss, cordova; cary-quad, mackey, stadium-mall, slayter) and texture kits are already on `high-fidelity-maps`. The rows below come from their interim ledgers. When the finals merge, re-read these sections and fold in any new rows:
+> - `docs/hifi/g3-southwest.md` § Asset ledger (so far), plus `reference/hifi/{math,cl50,lawson,armory,recitation}/SOURCES.md`;
+> - `docs/hifi/g5-farwest.md` § Asset ledger and § References, plus `reference/hifi/g5-farwest/commons-sources.json`;
+> - `docs/hifi/g6-north.md` § Asset ledger and § References, plus `reference/hifi/{cary-quad,mackey,slayter,stadium-mall}/sources.json`.
+
+### Shipped textures and models
+
+| Asset | Path | Used by | Source URL | Author | Licence |
+|---|---|---|---|---|---|
+| Brick + normal (generated; palette sampled from the Bell Tower photo `walk/tex/bell-shaft.jpg`) | hifi/belltower/brick.jpg, brick-n.jpg | belltower (G1) | https://commons.wikimedia.org/wiki/Category:Purdue_Bell_Tower | FolkTown (code) / Julian Herzog (photo) | CC BY 4.0 (derived): credit Julian Herzog |
+| Limestone ashlar, rusticated ashlar + normal, stone, pavers + normal | hifi/belltower/ashlar*.jpg, stone.jpg, pavers*.jpg | belltower (G1) | generated, `reference/hifi/belltower/make-textures.py` | FolkTown | own work |
+| Time-capsule plaque | hifi/belltower/plaque.jpg | belltower (G1) | https://commons.wikimedia.org/wiki/File:Purdue_BellTowerTimeCapsule.jpg | see `reference/hifi/belltower/sources.json` | Public domain |
+| WALC plaza pavers + normal, concrete, mulch | hifi/walc/*.jpg | walc (G1) | generated, `reference/hifi/walc/make-textures.py`; colours read off Google/Apple aerials (numbers only) | FolkTown | own work |
+| WALC building textures (reused) | walk/walc/* | walc (G1) | see § walc-hifi above | — | as logged there |
+| Concrete + normal (Concrete034) | hifi/engineering-fountain/concrete*.jpg | engineering-fountain (G1) | https://ambientcg.com/view?id=Concrete034 | ambientCG (Lennart Demes) | CC0 |
+| Pavers + normal (PavingStones081, brightened) | hifi/engineering-fountain/pavers*.jpg | engineering-fountain (G1) | https://ambientcg.com/view?id=PavingStones081 | ambientCG (Lennart Demes) | CC0 |
+| Concrete slab + saw-cut joints (joints added with PIL) | hifi/memorial-mall/slab.jpg, slab-n.jpg | memorial-mall (G1) | https://ambientcg.com/view?id=Concrete034 | ambientCG (Lennart Demes) | CC0 |
+| Grey pavers + normal | hifi/memorial-mall/pavers-grey*.jpg | memorial-mall (G1) | https://ambientcg.com/view?id=PavingStones099 | ambientCG (Lennart Demes) | CC0 |
+| Tan pavers + normal (tinted) | hifi/memorial-mall/pavers-tan*.jpg | memorial-mall (G1) | https://ambientcg.com/view?id=PavingStones114 | ambientCG (Lennart Demes) | CC0 |
+| Limestone | hifi/memorial-mall/limestone.jpg | memorial-mall (G1) | https://ambientcg.com/view?id=Concrete040 | ambientCG (Lennart Demes) | CC0 |
+| Mulch | hifi/memorial-mall/mulch.jpg | memorial-mall (G1) | https://ambientcg.com/view?id=WoodChips002 | ambientCG (Lennart Demes) | CC0 |
+| Bronze plaques atlas (generated; inscriptions transcribed from the David441491 Flickr photos; set in Times New Roman Bold) | hifi/memorial-mall/plaques.jpg | memorial-mall (G1) | generated, `reference/hifi/memorial-mall/tools/make_textures.py` | FolkTown | **needs-clearance**: raster of a system font (Times New Roman); inscription text from CC BY-NC-ND photos |
+| US / Indiana flags | hifi/memorial-mall/flags.jpg | memorial-mall (G1) | generated, `make_textures.py` | FolkTown | own work (public-domain designs) |
+| Granite 006A / 007A / 001A / 004A / 002A, baked | hifi/loeb-fountain/{basin-floor,bollard,ring-granite,cap}.jpg | loeb-fountain (G2) | https://ambientcg.com/view?id=Granite006A (and 007A, 001A, 004A, 002A) | ambientCG (Lennart Demes) | CC0 |
+| PMU brick and buff limestone (baked) | hotspots/union/brick-pmu.jpg, limestone-buff.jpg | union (G2) | procedural, `tools/g2-union-bake.py` | FolkTown | own work |
+| PMU north-wing rectified tile (far LOD on every Union face) | hotspots/union/north-wing.jpg | union (G2) | Google Street View pano -6pw5fD2pW12NluOYWf8SQ (2009-06), rectified by `tools/union-rectify.py` | Google | **needs-clearance** (Street View imagery) |
+| PMU rectified tiles, no longer used by the module but still in the folder | hotspots/union/brick-tile-large.jpg, brick-tile.jpg, limestone-tile.jpg, east-gable.jpg, colours.json | (unused since G2) | Google Street View (see § v5-union, § v6-heroes) | Google | **needs-clearance**: could be deleted from the bundle |
+| Brick (Stewart, tinted) | hifi/stewart/brick.jpg | stewart (G2) | https://polyhaven.com/a/red_brick | Poly Haven (Rob Tuytel) | CC0 |
+| Clay roof tiles | hifi/stewart/tile.jpg | stewart (G2) | https://polyhaven.com/a/clay_roof_tiles_02 | Poly Haven | CC0 |
+| Limestone (brightened) | hifi/stewart/stone.jpg | stewart (G2) | https://polyhaven.com/a/beige_wall_001 | Poly Haven | CC0 |
+| Concrete paving | hifi/stewart/conc.jpg, hifi/hicks/conc.jpg | stewart, hicks (G2) | https://polyhaven.com/a/concrete_pavement | Poly Haven | CC0 |
+| Brick pavers (tinted) | hifi/stewart/pavers.jpg | stewart (G2) | https://polyhaven.com/a/herringbone_pavement_03 | Poly Haven | CC0 |
+| Brick (Hicks, low contrast) | hifi/hicks/brick.jpg | hicks (G2) | https://polyhaven.com/a/red_bricks_04 | Poly Haven | CC0 |
+| Grey pavers (cycleway) | hifi/hicks/pavers.jpg | hicks (G2) | https://polyhaven.com/a/brick_pavement_02 | Poly Haven | CC0 |
+| Grass | hifi/hicks/grass.jpg | hicks (G2) | https://ambientcg.com/view?id=Grass004 | ambientCG (Lennart Demes) | CC0 |
+| Bricks094 dark brick (col/nrm/rgh) | hifi/math/brick-dark-*.jpg | math (G3) | https://ambientcg.com/view?id=Bricks094 | ambientCG (Lennart Demes) | CC0 |
+| Concrete034 (col/nrm/rgh) | hifi/math/concrete-*.jpg | math (G3) | https://ambientcg.com/view?id=Concrete034 | ambientCG (Lennart Demes) | CC0 |
+| RoofingTiles007 clay barrel tile (col/nrm/rgh) | hifi/recitation/clay-tile-*.jpg | recitation (G3) | https://ambientcg.com/view?id=RoofingTiles007 | ambientCG (Lennart Demes) | CC0 |
+| Bricks085 red brick, MetalPlates013 (interim ledger; no files on disk yet) | hifi/lawson/, hifi/armory/ | lawson, armory (G3) | https://ambientcg.com/view?id=Bricks085, https://ambientcg.com/view?id=MetalPlates013 | ambientCG (Lennart Demes) | CC0 (TODO: confirm with the G3 final) |
+| Bricks101 colour + normal | hifi/g4-west/brick-red*.jpg | honors, hagle, bechtel, bcc (G4) | https://ambientcg.com/view?id=Bricks101 | ambientCG (Lennart Demes) | CC0 |
+| Bricks092 colour + normal | hifi/g4-west/brick-orange*.jpg | honors, hagle, bechtel, bcc (G4) | https://ambientcg.com/view?id=Bricks092 | ambientCG (Lennart Demes) | CC0 |
+| Bricks097 / Bricks085 / Bricks094 / Bricks066 colour + normal | hifi/g5-farwest/bricks0{97,85,94,66}-{c,n}.jpg | windsor, krach, tss, wiley, cordova (G5) | https://ambientcg.com/view?id=Bricks097 (and Bricks085, Bricks094, Bricks066) | ambientCG (Lennart Demes) | CC0 |
+| Concrete034, RoofingTiles003 colour + normal | hifi/g5-farwest/concrete034-*.jpg, roofingtiles003-*.jpg | G5 modules | https://ambientcg.com/view?id=Concrete034, https://ambientcg.com/view?id=RoofingTiles003 | ambientCG (Lennart Demes) | CC0 |
+| Red brick + normal | hifi/cary-quad/brick.jpg, brick_n.jpg | cary-quad, mackey (G6) | https://polyhaven.com/a/red_brick | Rob Tuytel (Poly Haven) | CC0 |
+| Slate roof + normal | hifi/cary-quad/roof.jpg, roof_n.jpg | cary-quad (G6) | https://polyhaven.com/a/roof_slates_02 | Rob Tuytel (Poly Haven) | CC0 |
+| Limestone / concrete | hifi/cary-quad/stone.jpg | cary-quad (G6) | https://polyhaven.com/a/concrete_wall_008 | Dario Barresi, Charlotte Baglioni (Poly Haven) | CC0 |
+| Fieldstone + normal | hifi/slayter/fieldstone.jpg, fieldstone_n.jpg | slayter (G6) | https://polyhaven.com/a/stone_wall_04 | Amal Kumar (Poly Haven) | CC0 |
+| Herringbone brick pavers + normal | hifi/stadium-mall/pavers.jpg, pavers_n.jpg | stadium-mall (G6) | https://polyhaven.com/a/herringbone_brick | Rob Tuytel (Poly Haven) | CC0 |
+| Drum head art (keyed Purdue logo + set type), near and far | hifi/props-drum/head.jpg, head-far.jpg | props-drum (G7) | https://www.flickr.com/photos/53276480@N07/37311067421 (baked by `reference/hifi/props-drum/bake-head.py`) | Maize & Blue Nation (photo); Purdue University (logo) | Photo CC BY 2.0 (credit); **needs-clearance**: Purdue trademark; Optima Bold lettering (Linotype system font raster) |
+| Drum shell panel (gold + diamonds) | hifi/props-drum/shell.jpg | props-drum (G7) | procedural, `bake-head.py` | FolkTown | own work |
+| Plane-tree bark | hifi/props-diversity-tree/bark.jpg | props-diversity-tree (G7) | https://ambientcg.com/view?id=Bark009 | ambientCG (Lennart Demes) | CC0 |
+| Painted trunk (letters drawn by `bake-tree.py` from the tour photo) | hifi/props-diversity-tree/trunk-paint.jpg | props-diversity-tree (G7) | https://ambientcg.com/view?id=Bark004 + https://ambientcg.com/view?id=Bark009 | ambientCG (Lennart Demes) / FolkTown | CC0 + own work (letter layout copied from a Purdue tour photo, which is needs-clearance) |
+| Bark relief normal map | hifi/props-diversity-tree/bark-normal.jpg | props-diversity-tree (G7) | https://ambientcg.com/view?id=Bark004 | ambientCG (Lennart Demes) | CC0 |
+| Leaf cluster card | hifi/props-diversity-tree/leaves.png | props-diversity-tree (G7) | https://ambientcg.com/view?id=LeafSet010 | ambientCG (Lennart Demes) | CC0 |
+| Boilermaker statue figure: MakeHuman base mesh, skeleton, weights, targets; posed and baked | hifi/props-statue/statue.glb, statue-far.glb | props-statue (G7) | https://github.com/makehumancommunity/makehuman | MakeHuman team (Data Collection AB, Joel Palmius, Jonas Hauquier et al.) | CC0 |
+| MakeHuman system assets male_casualsuit03, shoes03 (fitted, baked) | same GLBs | props-statue (G7) | https://files.makehumancommunity.org/asset_packs/makehuman_system_assets/makehuman_system_assets_cc0.zip | MakeHuman community | CC0 |
+| Hard hat, hammer, anvil, block, plate, pry bar (modelled in Blender) | same GLBs | props-statue (G7) | `tools/g7-statue-build.py` | FolkTown | own work |
+| Shared walk textures reused (grass, asphalt, leaves, dirt, concrete, pavers) | public/campus/walk/*.jpg | many modules | see § v2-environment above | — | as logged there |
+| OSM street-furniture extract | packages/map-tools/data/hifi-osm-extra.json | hifi zone bake (integrator) | OpenStreetMap contributors via https://overpass-api.de | OpenStreetMap contributors | ODbL 1.0 (attribution: © OpenStreetMap contributors) |
+| Baked zone | data/zones/hifi-campus.json | hifi-campus zone (integrator) | derived from OSM by `packages/map-tools/src/bake-region.py hifi-campus` | OpenStreetMap contributors | ODbL 1.0 (derived database; same attribution) |
+
+### Generated in code (no external asset)
+
+- **G1:** fountain relief, bench tiles, grating, water streaks, begonias, leaves and lattice (engineering-fountain); clock dial (belltower); lamps, racks, bikes, grasses and trees (`env/furniture.js`, `env/trees.js`).
+- **G2:** Union slate and membranes; the "THE UNION CLUB" lettering; the Union flag atlas.
+- **G4:** ashlar, panels, shingle, sidewalk, triangle paving, grass, sky env and lettering canvases (`lib/g4-west-kit.js`, `hagle.js`).
+- **G7:** all 3rd & West textures (runtime canvases); bench perforated steel; statue pedestal, ground, shrubs, railings, light and plaque (`props-statue.js`); all police and CityBus geometry, liveries and lettering (`props-police.js`, `props-citybus.js`, `lib/g7-vehicles.js`).
+  - The PUPD badge, CityBus icon and wordmarks are hand-drawn approximations of Purdue / GLPTC trademarks: **needs-clearance**.
+- **Integrator:** street furniture, road markings, arena markers and the far-LOD shells.
+
+### Reference material (not shipped)
+
+These were used only for measuring, colour-matching and checking. None of them is in the game bundle.
+
+| Reference | Path | Source URL | Author | Licence |
 |---|---|---|---|---|
-| packages/map-tools/data/hifi-osm-extra.json | Parking, plazas, `area:highway`, water, pitches and street furniture nodes (benches, bins, lamps, crossings, stops, signals, bus stops, hydrants, flagpoles, picnic tables, emergency phones) for `data/zones/hifi-campus.json`; Overpass `out geom`, bbox 40.4232,-86.9312 → 40.4360,-86.9090 | OpenStreetMap contributors via https://overpass-api.de | ODbL 1.0 | No (attribution: © OpenStreetMap contributors) |
-| data/zones/hifi-campus.json | Baked zone (footprints, paths, trees, areas, street, fields) | Derived from OSM (`data/campus.json`, the extract above) by `packages/map-tools/src/bake-region.py hifi-campus` | ODbL 1.0 (derived database) | No (attribution: © OpenStreetMap contributors) |
+| Bell Tower photos | reference/hifi/belltower/ | see `reference/hifi/belltower/sources.json` (Commons) | Abhijitsathe, Shocksingularity, Two Hearted River, Julian Herzog, Tstuddud et al. | CC BY 3.0 / CC0 / CC BY-SA 3.0 / CC BY 4.0 / PD, per file |
+| Hello Walk tour photo | reference/desktop-campus-map/Research/exterior-references/tour-Hello_Walk.jpg | owner folder (Purdue tour) | Purdue University | **needs-clearance** |
+| Memorial Mall / Hello Walk Flickr photos (14) | reference/hifi/memorial-mall/flickr-*.jpg | flickr.com/photos/97578613@N08 (13189556755, 13189850804, 39815986822, 49601919582); /39462315@N03/4640808439; /24075890@N00/74651143; /79578372@N00/1224514803; /21881956@N05 (11613208184, 11612881575, 11612908485, 11613609676, 6835707851); /36607954@N05 (3608678119, 3609466092, 3608638553) | David441491, rasputin243, agius, thoth188, vaxomatic, boilermakerWes | CC BY (agius, vaxomatic); CC BY-NC (rasputin243); CC BY-NC-SA (thoth188); CC BY-NC-ND (David441491, boilermakerWes) |
+| Limestone gateway pillars | reference/hifi/memorial-mall/commons-limestone-pillars-garbino.jpg | https://commons.wikimedia.org/wiki/File:Limestone_pillars_purdue.jpg | Guilherme Garbino | CC0 |
+| Memorial Mall Street View frames (4 panos) | data/raw/streetview/memorial-mall/ (gitignored) | Google Street View | Google | **needs-clearance** |
+| Union photos and postcards | reference/hifi/union/ | see `reference/hifi/union/sources.json`; Commons: Purdue_Memorial_Union_Purdue_University_2016_01.jpg, Purdue_Student_Union.JPG, the 2012-10-15 DD 02 and DD 33 photos, postcards 77506 and 77509, PurdueCampus_4.JPG | Julian Herzog; Amerique; Diego Delso (Poco a poco); Junkyardsparkle; Sekidoki | CC BY 4.0; CC BY 3.0; CC BY-SA 3.0; PD; PD |
+| Purdue tour photos (PMU, Loeb, Honors, Hagle, Bechtel, BCC, Greek, Police, CityBus) | reference/desktop-campus-map/Research/exterior-references/tour-*.jpg, reference/purdue-photos/ | owner folder / Purdue campus tour site | Purdue University | **needs-clearance** |
+| Stewart / Hicks Street View crops, pano, top-downs | reference/hifi/stewart/, reference/hifi/hicks/ | Google Maps / Street View | Google; Kaho Sakaue (user pano) | **needs-clearance** |
+| G3 building photos (math, cl50, lawson, armory, recitation) | reference/hifi/<id>/ | per file in `reference/hifi/<id>/SOURCES.md` (Purdue Libraries, Flickr, Commons, architects' sites) | various | mixed: CC BY / CC BY-SA files are fine with credit; ARR Flickr, Purdue and architect photos are **needs-clearance** |
+| G3 Google top-down heights, Apple flyover, Street View panos | agent scratch (not committed) | Google Map Tiles / Apple Maps / Street View | Google; Apple | **needs-clearance** |
+| Hagle Hall architect photos (3) | reference/hifi/hagle/bd-*.jpg | https://browningday.com/wp-content/uploads/2023/03/Purdue-University-Hagle-Hall-Exterior-{Day-1,Evening-1,Evening-4}-scaled.jpg | Browning Day | **needs-clearance** |
+| G4 Mapillary street photos (hagle, honors, bcc, bechtel) | reference/hifi/{hagle,honors,bcc,bechtel}/mly-*.jpg | Mapillary pKeys listed in `docs/hifi/g4-west.md` § References | lectrician1, kennystier, other Mapillary contributors | CC BY-SA 4.0 |
+| IndianaMap 2023 orthophoto (Honors) | reference/hifi/honors/ortho-indianamap-2023.jpg | https://di-ingov.img.arcgis.com/arcgis/rest/services/DynamicWebMercator/Indiana_Current_Imagery/ImageServer | IndianaMap / State of Indiana | public (verify): **needs-clearance** until verified |
+| G5 Commons photos (Córdova, Windsor, Wood Hall postcard, Meredith South panoramas, Third Street) | reference/hifi/{windsor,cordova}/ | see `reference/hifi/g5-farwest/commons-sources.json` and `docs/hifi/g5-farwest.md` | Julian Herzog; KMart4Cite; Tichnor Brothers; Shocksingularity; JMoga11 | CC BY 4.0; CC BY-SA 4.0; PD; CC0; CC BY-SA 4.0 |
+| Esri World Imagery aerial crops / orthos (G5 far west, G6 north, statue) | reference/hifi/props-statue/esri-aerial-crop.jpg; G5/G6 scratch (not committed); reference/hifi/{windsor,cordova}/aerial-*-overlay.jpg | https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer | Esri, Maxar et al. | **needs-clearance** |
+| Purdue ArcGIS historic-building footprints | data/raw/purdue-historic-buildings.geojson; hotspots/data/*.json (G5 rings) | Purdue ArcGIS | Purdue University | **needs-clearance** |
+| G6 photos (cary-quad, mackey, slayter, stadium-mall) | reference/hifi/{cary-quad,mackey,slayter,stadium-mall}/ | per file in each `sources.json` | various | per file (TODO: confirm with the G6 final) |
+| Boilermaker statue Mapillary photos | reference/hifi/props-statue/mapillary-*.jpg | https://www.mapillary.com/app/?pKey=320337316269232 (+2812524272357093, 472489897173342) | Mapillary contributors | CC BY-SA 4.0 |
+| CityBus photos (4) | reference/hifi/props-citybus/commons-*.jpg | https://commons.wikimedia.org/wiki/File:6002_-_Happy_Hollow_-_10-18-18_-1.jpg, File:CityBus-5009.jpg, File:CityBus_-5009.jpg, File:Lafayette_City_Bus.jpg | Balong48 (3); John Schanlaub | CC BY-SA 4.0 |
+| Lafayette CityBus 2006 | reference/hifi/props-citybus/commons-lafayette-citybus-2006.jpg | https://commons.wikimedia.org/wiki/File:Lafayette_CityBus.jpg | Marduk | Public domain |
+| PUPD Tahoe website image | reference/hifi/props-police/pupd-site-tahoe-2023.jpg | https://www.purdue.edu/ehps/police/images/765x300-car.png | Purdue University | **needs-clearance** (all rights reserved) |
+| 3rd & West photos (10) | reference/hifi/third-west/scb-*.jpg, es-*.jpg | https://scb.com/project/3rd-and-west/, https://educationsnapshots.com/projects/387577/3rd-west-at-purdue-university/ | SCB; Education Snapshots | **needs-clearance** |
+| Drum and diversity-tree references | reference/hifi/props-drum/, reference/hifi/props-diversity-tree/ | see each `SOURCES.md` | various | per file |
 
-All street furniture, road markings and far shells are generated in code (no new image or model assets).
+### needs-clearance summary (hifi-campus)
 
+Shipped in the game:
+- Union north-wing Street View tile (far LOD). The unused Union Street View tiles are also still in the folder.
+- Drum head: Purdue logo and Optima lettering.
+- Memorial Mall plaques: system-font raster, plus inscription text from NC-ND photos.
+- PUPD and CityBus marks drawn in code.
+- Diversity-tree lettering copied from a Purdue tour photo.
+
+Reference only: Google Street View and Map Tiles, Apple Maps, Esri aerials, Purdue tour photos, architects' photos (Browning Day, SCB, Gibraltar), all-rights-reserved Flickr photos, Purdue ArcGIS footprints, the IndianaMap ortho (until verified) and the PUPD site image.

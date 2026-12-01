@@ -18,9 +18,55 @@ The handoff file. Update it at the end of every work package, so a session that 
 
 **What to do next** (ranked): the open items in the HANDOFF list below (fallback facades on 31 buildings, plaza paving colour, low-poly trees, Union/Elliott guessed faces, courtyard holes not rendered, then merge into `mvp`). All data is needs-clearance: the owner handles licences.
 
-## High-fidelity map wiring (hifi/integrator, 1 December 2026)
+## High-fidelity campus (`hifi-campus`, branch `high-fidelity-maps`, 1 December 2026)
 
-The default `/` is now the shooter with bots on the `hifi-campus` zone (about 1.8 × 1.25 km, from 3rd & West to the Union and the Boilermaker statue), and `?walk=1` walks the same map. `?zone=purdue-mall` and `?walk=1&zone=mall-union` keep the old maps. Building modules in `packages/saltline/src/campus/hotspots/*.js` load automatically; a failing module keeps its OSM massing. Fast travel: `T` menu, `[`/`]`, `?at=<id>`. Details, URL flags and how to add a module: `docs/hifi/integrator.md`.
+**What runs:** the default `/` is the shooter with bots on the `hifi-campus` zone. The zone covers about 1.8 × 1.25 km, from 3rd & West in the west to the Union in the east, and south to the Boilermaker statue (z ≈ -850). `?walk=1` walks the same map. `?zone=purdue-mall` and `?walk=1&zone=mall-union` keep the old maps. The coordinator's high-level notes are in `docs/hifi/HANDOFF.md`, which supersedes `docs/hifi-map.md` where they differ. Wiring, URL flags and how to add a module: `docs/hifi/integrator.md`. Per-team reports: `docs/hifi/g1-core*.md` … `g7-extras*.md`.
+
+**Modules** (`packages/saltline/src/campus/hotspots/*.js`). These are auto-discovered by `hifi/hotspots.js` (`import.meta.glob`, excluding `lib/` and `data/`). A module that throws or times out keeps its OSM massing. A hotspot id replaces the massing it covers, and the built-in WALC, Bell Tower and plaza are suppressed when their hotspots exist (in walk mode too).
+
+| Team | Modules | State |
+|---|---|---|
+| G1 core | belltower, walc, engineering-fountain, memorial-mall | final, merged |
+| G2 south-east | union, stewart, hicks, loeb-fountain | final, merged |
+| G3 south-west | math, cl50, lawson, armory, recitation | merged; final report pending |
+| G4 west | honors, hagle, bechtel, bcc | final, merged |
+| G5 far west | krach, windsor, wiley, tss, cordova | merged; final report pending |
+| G6 north | cary-quad, mackey, stadium-mall, slayter | merged; final report pending |
+| G7 extras | third-west, props-drum, props-diversity-tree, props-statue, props-police, props-citybus | final, merged |
+| (pre-hifi) | elliott | existing v5/v6 hotspot |
+
+**Fast travel:**
+- `T` opens the menu; `[` / `]` cycle through the viewpoints; `?at=<id>` starts at a viewpoint.
+- The 33 viewpoints live in `src/campus/hifi/viewpoints.json`, one per id above. The coordinator refines them after each merge.
+- Ids with no loaded module are listed as massing, and `[` / `]` skip them.
+
+**Prewarm** (`hifi/prewarm.js`, off with `?prewarm=0`): behind the loading screen, all hotspot textures are uploaded (272, about 4 s) and every hotspot group's shaders are compiled. With all modules at medium quality:
+
+| Run | p99 before | p99 after | Frames > 60 ms before | Frames > 60 ms after |
+|---|---|---|---|---|
+| Shooter bench | 57.5 ms | 47.3 ms | 21 | 11 |
+| Union walk | 75 ms | 46 ms | 26 | 1 |
+
+**Other parts:**
+- Arenas: `hifi/arena.js`.
+- Street furniture and road markings from OSM: `hifi/street.js`.
+- Far-LOD shells: `hifi/farlayer.js`.
+- Distance culling of hotspot groups beyond 1100 m.
+
+**Performance:** the shared 16 GB M1 meets the 45 fps target at medium at most spots.
+- Shooter at spawn: about 46 fps live (median frame 10.8 ms).
+- Walk bench: 56 fps.
+- Union walk, steady state: 11–17 ms per frame.
+
+**Known gaps:**
+- Viewpoints and arena centres are first guesses. Arenas have no cover points or objectives.
+- Hotspot `floor(x,z)` only applies in walk mode; in the shooter, raised decks are solid prisms.
+- Hifi walk mode has no ortho or far-photo ground and no ground decals. Grass shows at some paved-area edges (mask about 0.43 m/px).
+- Remaining shooter hitches come from game code (first use of effect shaders and enemy textures), not the map.
+- `props-statue` takes about 0.9 s to build.
+- G3, G5 and G6 final reports and asset ledgers still need folding into `docs/assets.md` § High-fidelity campus (TODO list there).
+
+**Assets:** every hifi asset and reference is in `docs/assets.md` § High-fidelity campus (hifi-campus), with needs-clearance marked.
 
 ## HANDOFF, end of session 12 November 2026 (read this first)
 

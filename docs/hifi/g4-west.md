@@ -8,7 +8,7 @@ Coordinates: x is east and z is south, with the origin at the Bell Tower. Russel
 
 | id | world centre | near tris | far tris | draws near / far | textures (MB, shared folder) | solids |
 |---|---|---|---|---|---|---|
-| `bcc` | (-461, -26) | 6,026 | 196 | 23 / 3 | 0.54 (brick-orange + normal) | OSM way/158620074 ring |
+| `bcc` | (-461, -26) | 7,318 | 208 | 24 / 3 | 0.54 (brick-orange + normal) | OSM way/158620074 ring |
 | `bechtel` | (-400, -26) | 3,680 | 50 | 25 / 3 | 0.63 (brick-red + normal) | OSM way/693623661 ring |
 | `hagle` | (-402, 25) | 17,768 | 74 | 20 / 5 | 0.54 (brick-orange + normal) | OSM way/960201468 ring |
 | `honors` | (-470, 110); HCRN about (-472, 55), HCRS about (-458, 167) | 96,550 | 208 | 17 / 3 | 0.63 (brick-red + normal) | HCRN way/470285119 + HCRS way/518434567 rings |
@@ -18,12 +18,12 @@ The textures sit in one group folder, `public/campus/hifi/g4-west/` (1.1 MB in t
 ### What was built
 - **BCC (Black Cultural Center)**
   - Footprint follows the OSM ring.
-  - **Octagonal cream cast-stone rotunda** facing 3rd/Russell:
-    - two tiers of tall windows
-    - plinth, string course, cornice and coping
-    - wide pilasters that step up above the parapet
-    - Black Cultural Center banners on brackets
-  - Red brick two-storey block, parapet at 9.4 m, with cast-stone water table, belt and coping. The taller NE block on Russell St rises to 11 m.
+  - **Curved buff cast-stone drum** facing 3rd/Russell (R 5.4 m, 225° of arc, 32-gon roof), in five bays between buttress pilasters:
+    - each bay is curved wall with a flat window panel carrying two tiers of tall paired windows (2×3 below, 2×2 above), with aprons, panel margins, a moulding over the upper window and a band between the tiers
+    - plinth, string course, cornice and coping carried round the curve
+    - buttress pilasters with rusticated joints, bands carried across, a single setback above the parapet and a cap, and ground uplights
+    - Black Cultural Center banners (1.0 × 3.3 m) on iron brackets
+  - Red brick two-storey block, parapet at 9.4 m, with cast-stone water table, belt and coping. The taller NE side block rises to 11 m in **darker brown brick with brick piers** and no belt course.
   - South face: punched windows and an **arched brick portal** with archivolt, keystone and circular medallion.
   - Entrance notch with a canopy. Blind east face with recessed panels and slit windows.
   - White octagonal roof lantern.
@@ -84,12 +84,13 @@ The textures sit in one group folder, `public/campus/hifi/g4-west/` (1.1 MB in t
 - **Round 4 (coordinator review, 1 Dec):**
   - Bechtel: rebuilt as 3 levels (12.5 m) with the full curtain wall, mullion grid, deep cornice band, dark storefront base and soffit, and vertical fins on the louvres. Two render-vs-photo rounds.
   - Hagle: limestone base and much more window and cornice detail; redder brick tint; trimmed canopy overhang with a darker soffit; viewpoint moved to match the photo. The rotunda and triangle plaza are unchanged. Two render-vs-photo rounds (a wider glass strip was tried and reverted because it shortened the wing).
+  - BCC: the octagonal front was rebuilt as a curved drum. Pilasters now step back once above the parapet, as in the photo. The drum has much more panel detail and the side block has darker brick. Two render-vs-photo rounds plus a pilaster-top fix.
 - Side-by-sides: `*-vs-photo-*.jpg`, reference photo left, render right.
 
 ### Suggested fast-travel viewpoints (eye level, on the street or sidewalk)
 | id | camera x, y, z | look at |
 |---|---|---|
-| bcc | -437.5, 1.7, -3.5 | -452, 6, -18 |
+| bcc | -435, 1.7, 0 | -452, 6.5, -18 |
 | bechtel | -425, 1.7, 11 | -400, 6.5, -14 |
 | hagle | -423, 1.7, -13 | -405, 9, 16 |
 | honors | -461, 1.7, -9 | -461, 12, 30 (HCRS: -436, 1.7, 118 → -458, 12, 165) |

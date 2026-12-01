@@ -369,7 +369,7 @@ function featureBuilders(K) {
         bx(CW, px + sx * 0.3, 12.6, pz + sz * 0.3, px - sx * 1.3, yt + 0.35, pz - sz * 1.3); bx(CS, px + sx * 0.42, 12.3, pz + sz * 0.42, px - sx * 1.42, 12.6, pz - sz * 1.42);
         for (const by of TBELTS) bx(CS, px + sx * 0.4, by - 0.16, pz + sz * 0.4, px - sx * 1.4, by + 0.16, pz - sz * 1.4);
         bx(CS, px + sx * 0.45, yt + 0.35, pz + sz * 0.45, px - sx * 1.45, yt + 0.6, pz - sz * 1.45);
-        const cx = px - sx * 0.5, cz = pz - sz * 0.5; box(CS, cx - 0.45, yt + 0.6, cz - 0.45, cx + 0.45, yt + 1.45, cz + 0.45); box(CS, cx - 0.52, yt + 1.45, cz - 0.52, cx + 0.52, yt + 1.6, cz + 0.52); pyramid(CS, cx, cz, 0.48, yt + 1.6, yt + 2.5); // corner pinnacles
+        const cx = px - sx * 0.5, cz = pz - sz * 0.5; box(CS, cx - 0.4, yt + 0.4, cz - 0.4, cx + 0.4, yt + 0.85, cz + 0.4); box(CS, cx - 0.46, yt + 0.85, cz - 0.46, cx + 0.46, yt + 0.95, cz + 0.46); pyramid(CS, cx, cz, 0.38, yt + 0.95, yt + 1.4); // small corner finials (parapet nearly flat)
       }
       // the four faces as (start, direction, outward normal, length)
       const faces = [[[x0, z1], [1, 0], [0, 1], x1 - x0, true], [[x1, z0], [-1, 0], [0, -1], x1 - x0, true], [[x1, z1], [0, -1], [1, 0], z1 - z0, false], [[x0, z0], [0, 1], [-1, 0], z1 - z0, false]];
@@ -382,7 +382,7 @@ function featureBuilders(K) {
         for (const u of us) { if (front && u > 4.4 && u < 9.9) continue; fb(CS, u - 0.13, u + 0.13, TBELTS[0] - 0.95, TBELTS[0] - 0.27, 0, 0.1); fb(CS, u - 0.07, u + 0.07, TBELTS[0] - 1.2, TBELTS[0] - 0.95, 0, 0.08); }
         for (let u = 2.0; u < L - 1.7; u += 1.6) { if (front && Math.abs(u - L / 2) < 1.2) continue; fb(S, u - 0.3, u + 0.3, TBELTS[3] + 0.45, yt - 0.35, 0, 0.09); fb(CS, u - 0.12, u + 0.12, TBELTS[3] + 0.62, yt - 0.52, 0.09, 0.14); }
         const Pq = (u, o) => [a[0] + d[0] * u + n[0] * o, a[1] + d[1] * u + n[1] * o];
-        for (let u = 1.9; u < L - 1.6; u += 1.55) { if (front && Math.abs(u - L / 2) < 1.4) continue; fb(CS, u - 0.38, u + 0.38, yt + 0.2, yt + 0.78, -0.45, 0.12); const [cx, cz] = Pq(u, -0.16); pyramid(CS, cx, cz, 0.2, yt + 0.78, yt + 1.25); }
+        for (let u = 1.9; u < L - 1.6; u += 1.55) { if (front && Math.abs(u - L / 2) < 1.4) continue; fb(CS, u - 0.38, u + 0.38, yt + 0.2, yt + 0.49, -0.45, 0.12); const [cx, cz] = Pq(u, -0.16); pyramid(CS, cx, cz, 0.16, yt + 0.49, yt + 0.73); }
         if (front) { // central gablet on the coping (front and back): stone triangle with a finial
           const c = L / 2, P = (u, y, o) => [a[0] + d[0] * u + n[0] * o, y, a[1] + d[1] * u + n[1] * o];
           for (const o of [0.16, -0.18]) tri(CS, P(c - 1.0, yt - 0.3, o), P(c + 1.0, yt - 0.3, o), P(c, yt + 0.85, o));

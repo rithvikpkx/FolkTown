@@ -23,7 +23,7 @@ const PL = Math.hypot(PB[0] - PA[0], PB[1] - PA[1]), T = [(PB[0] - PA[0]) / PL, 
 const Lp = (t, d) => [PC[0] + T[0] * t + N[0] * d, PC[1] + T[1] * t + N[1] * d];
 // glass tower arc (east bulge) and south glass bay
 const TW = { c: [-256.4, -47.2], r: 24.7, z0: -37.7, z1: -56.7, top: 16.0 };
-const BAY = { x0: -260.0, x1: -249.4, z: -15.0, bulge: 1.5, y0: 9.4, y1: 13.4 };
+const BAY = { x0: -260.0, x1: -249.4, z: -15.0, bulge: 2.4, y0: 9.4, y1: 13.4 };
 
 function lettering() {
   if (!hasDOM) return null;
@@ -37,18 +37,18 @@ function lettering() {
 function mats() {
   const stone = pbr('hifi/math/concrete', { color: 0xf0e8d6, ns: 0.25 });
   const M = {
-    brick: pbr('hifi/math/brick-dark', { color: 0x94473d, ns: 0.9 }),
+    brick: pbr('hifi/math/brick-dark', { color: 0x5f3537, ns: 0.9 }),
     stone,
     glass: glassMat({ color: 0x3f5868, roughness: 0.06, metalness: 0.7 }),
     tglass: glassMat({ color: 0x10161c, roughness: 0.04, metalness: 0.85 }),
     frame: flat(0xe9e9e6, { roughness: 0.5, metalness: 0.2 }), silver: flat(0xb9bdc1, { roughness: 0.35, metalness: 0.7 }),
     door: glassMat({ color: 0x2b3640, roughness: 0.06, metalness: 0.6 }), roof: flat(0x9a9b98, { roughness: 0.95 }),
-    rail: flat(0xc8cacc, { roughness: 0.3, metalness: 0.8 }), pave: flat(0xa7695a, { roughness: 0.95 }), shrub: flat(0x3a5a2c, { roughness: 1 }),
+    rail: flat(0xc8cacc, { roughness: 0.3, metalness: 0.8 }), pave: flat(0xa7695a, { roughness: 0.95 }), shrub: flat(0x3a5a2c, { roughness: 1 }), mulch: flat(0x4a3428, { roughness: 1 }), walk: flat(0xbdbab2, { roughness: 0.95 }),
     farStone: flat(0xe2dbcb), farGlass: flat(0x1c242c, { roughness: 0.3 }),
   };
   const Std = stone.constructor;
   M.canopy = hasDOM ? new Std({ map: lettering(), roughness: 0.85 }) : stone;
-  M.far = hasDOM ? new Std({ map: bayTexture({ wall: '#6a3229', win: '#33404a', frame: '#d8d2c4', wx: [0.38, 0.62], wy: [0.28, 0.78], band: { color: '#d8d0bf', y0: 0, y1: 0.08 } }), roughness: 0.9 }) : flat(0x7a3a32);
+  M.far = hasDOM ? new Std({ map: bayTexture({ wall: '#553034', win: '#33404a', frame: '#d8d2c4', wx: [0.38, 0.62], wy: [0.28, 0.78], band: { color: '#d8d0bf', y0: 0, y1: 0.08 } }), roughness: 0.9 }) : flat(0x7a3a32);
   return M;
 }
 
@@ -106,6 +106,8 @@ function nearKit(M) {
     }
     K.obox('frame', [pts[n][0] - 0.03, pts[n][1]], [pts[n][0] + 0.03, pts[n][1]], 0.12, g0, g1);
     for (let i = 0; i < n; i++) K.obox('frame', pts[i], pts[i + 1], 0.08, 11.85, 11.92);
+    for (let i = 0; i < n; i++) K.obox('stone', [pts[i][0], pts[i][1] + 0.08], [pts[i + 1][0], pts[i + 1][1] + 0.08], 0.16, y0 - 0.3, y0, { s: 0.5 }); // soffit edge
+    { const B = K.b('stone'); for (let i = 0; i < n; i++) { const a = pts[i], b = pts[i + 1]; B.q([a[0], y0 - 0.3, a[1] + 0.16], [a[0], y0 - 0.3, BAY.z], [b[0], y0 - 0.3, BAY.z], [b[0], y0 - 0.3, b[1] + 0.16]); } }
   }
 
   // ---------------- east glass tower (curved dark curtain wall) ----------------
@@ -145,9 +147,9 @@ function nearKit(M) {
   }
   // curved canopy band (lettered)
   {
-    const n = 20, tc = 7.0, dmax = 2.0, pts = [];
-    for (let i = 0; i <= n; i++) { const t = -tc + (2 * tc * i) / n; pts.push(Lp(t, DF + dmax * (1 - (t / tc) ** 2))); }
-    const CB = K.b('canopy'), S = K.b('stone'), y0 = 4.6, y1 = 5.95;
+    const n = 24, tc = 6.9, dmax = 3.1, pts = [];
+    for (let i = 0; i <= n; i++) { const t = -tc + (2 * tc * i) / n; pts.push(Lp(t, DF + dmax * Math.sqrt(Math.max(0, 1 - (t / tc) ** 2)))); }
+    const CB = K.b('canopy'), S = K.b('stone'), y0 = 4.5, y1 = 6.1;
     for (let i = 0; i < n; i++) {
       const a = pts[i], b = pts[i + 1], ia = Lp(-tc + (2 * tc * i) / n, DF - 0.2), ib = Lp(-tc + (2 * tc * (i + 1)) / n, DF - 0.2);
       CB.q([a[0], y0, a[1]], [b[0], y0, b[1]], [b[0], y1, b[1]], [a[0], y1, a[1]], 1, 1, [[i / n, 0], [(i + 1) / n, 0], [(i + 1) / n, 1], [i / n, 1]]);
@@ -182,9 +184,19 @@ function nearKit(M) {
   }
   // paving in front + planting
   {
-    const B = K.b('pave'), p0 = Lp(-11, 4.1), p1 = Lp(11, 4.1), p2 = Lp(11, 9), p3 = Lp(-11, 9);
-    B.q([p0[0], 0.03, p0[1]], [p1[0], 0.03, p1[1]], [p2[0], 0.03, p2[1]], [p3[0], 0.03, p3[1]]);
-    for (const s of [-1, 1]) for (let t = 6.8; t < 10.5; t += 1.3) { const p = Lp(s * t, 2.2); K.cyl('shrub', p[0], p[1], 0.5, 0, 0.8, 8, { r1: 0.25 }); }
+    // plaza across the full front: red pavers framed by a concrete walk, raised terraces with rails either side of the
+    // entrance stair, and planters with shrubs in front of them
+    const quad = (mat, t0, d0, t1, d1, y) => { const B = K.b(mat), p0 = Lp(t0, d0), p1 = Lp(t1, d0), p2 = Lp(t1, d1), p3 = Lp(t0, d1); B.q([p0[0], y, p0[1]], [p1[0], y, p1[1]], [p2[0], y, p2[1]], [p3[0], y, p3[1]]); };
+    quad('walk', -15, -6, 15, 11.5, 0.03); quad('pave', -10.5, 4.0, 10.5, 9.8, 0.045);
+    for (const s of [-1, 1]) {
+      const ta = s < 0 ? -14 : 6.65, tb = s < 0 ? -6.65 : 14;
+      pbox('stone', ta, tb, -11, 3.6, 0, 0.9); // terrace (retaining wall face at d 3.6)
+      for (let t = ta + 0.2; t <= tb - 0.1; t += 1.6) { const p = Lp(t, 3.4); K.box('rail', p[0] - 0.03, 0.9, p[1] - 0.03, p[0] + 0.03, 1.95, p[1] + 0.03); }
+      K.obox('rail', Lp(ta + 0.2, 3.4), Lp(tb - 0.1, 3.4), 0.06, 1.89, 1.95); K.obox('rail', Lp(ta + 0.2, 3.4), Lp(tb - 0.1, 3.4), 0.04, 1.4, 1.44);
+      const pa = s < 0 ? -13 : 7.2, pb = s < 0 ? -7.2 : 13;
+      pbox('stone', pa, pb, 4.1, 6.3, 0, 0.55); pbox('mulch', pa + 0.2, pb - 0.2, 4.3, 6.1, 0.55, 0.57);
+      for (let t = pa + 0.8; t < pb - 0.3; t += 1.2) { const p = Lp(t, 5.2); K.cyl('shrub', p[0], p[1], 0.48, 0.57, 1.3, 8, { r1: 0.24 }); }
+    }
   }
   return K;
 }
@@ -208,6 +220,8 @@ function solids() {
   S.push(arc);
   // pavilion cheek walls and storefront piers
   for (const s of [-1, 1]) S.push([Lp(s * 6.2 - 0.45, -0.6), Lp(s * 6.2 + 0.45, -0.6), Lp(s * 6.2 + 0.45, 4.2), Lp(s * 6.2 - 0.45, 4.2)]);
+  // terraces (0.9 m, railed) and planters
+  for (const s of [-1, 1]) { const ta = s < 0 ? -14 : 6.65, tb = s < 0 ? -6.65 : 14, pa = s < 0 ? -13 : 7.2, pb = s < 0 ? -7.2 : 13; S.push([Lp(ta, -3), Lp(tb, -3), Lp(tb, 3.6), Lp(ta, 3.6)], [Lp(pa, 4.1), Lp(pb, 4.1), Lp(pb, 6.3), Lp(pa, 6.3)]); }
   return S;
 }
 

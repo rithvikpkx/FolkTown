@@ -30,7 +30,7 @@ function mats() {
     brick: pbr('hifi/math/brick-dark', { color: 0xb0604c, ns: 0.9 }),
     brickD: pbr('hifi/math/brick-dark', { color: 0x6e4a40, ns: 0.9 }),
     stone: pbr('hifi/math/concrete', { color: 0xefe6d3, ns: 0.3 }),
-    glass: glassMat({ color: 0x23323d, roughness: 0.05, metalness: 0.75 }),
+    glass: glassMat({ color: 0x141c24, roughness: 0.03, metalness: 0.92 }),
     bronze: flat(0x3d3128, { roughness: 0.45, metalness: 0.45 }),
     soffit: flat(0x6b6158, { roughness: 0.9 }), roof: flat(0xb3b4b0, { roughness: 0.95 }),
     door: glassMat({ color: 0x1f262c, roughness: 0.1, metalness: 0.5 }), pave: flat(0xc9c2b6, { roughness: 0.95 }),
@@ -120,6 +120,8 @@ function nearKit(M) {
   for (const [x, z] of [[-90, 104], [-78, 108], [-96, 112]]) K.box('soffit', x - 1.2, Y_ROOF, z - 0.8, x + 1.2, Y_ROOF + 1.1, z + 0.8, { skip: ['bottom'] });
   // paving under the colonnade
   hstrip(K, 'pave', arcPts(R + 0.8), gf, 0.03, 0.5);
+  // light paved plaza across the curved front (out to ~11 m, short of the Recitation Building)
+  hstrip(K, 'pave', arcPts(R + 11), arcPts(R + 0.8), 0.03, 0.5);
   return K;
 }
 

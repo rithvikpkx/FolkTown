@@ -311,7 +311,7 @@ What remains large is real geometry:
   - upward rays from (217,4.5,226) and around x≈254, z 262–272, y 8–12 (possible missing roof);
   - see-through cells around x 256–268, z 236–276.
 
-**2. Screenshot tour.** Shots are in `docs/hifi/shots/final/<id>.jpg`, 33 files of 58–116 KB, taken with `?walk=1` and `__travel(id)` plus 3.5 s for textures.
+**2. Screenshot tour.** Shots are in `docs/hifi/shots/final/<id>.jpg`, 33 files of 64–116 KB, taken with `?walk=1` and `__travel(id)` plus 3.5 s for textures.
 - All 33 viewpoints are `built`, with 0 console errors.
 - Every eye is at 1.7 m with ground below, nothing overhead and no wall within 1 m. No id lands inside geometry or below ground, and none shows massing instead of its module.
 - Good framing: armory, bcc, bechtel, belltower, cary-quad, cl50, cordova, elliott, engineering-fountain, hagle, hicks, honors, lawson, loeb-fountain, mackey (street view of the arena, as in the 2016 photo), props-*, recitation, slayter, stadium-mall, stewart, third-west, union, walc, windsor.

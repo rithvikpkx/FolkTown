@@ -1,0 +1,45 @@
+{
+ "statue-ref": {
+  "h": "props-statue",
+  "cam": "-249.4,1.4,-812.0,-256.8,4.6,-818",
+  "fov": 62,
+  "size": 900
+ },
+ "statue-road": {
+  "h": "props-statue",
+  "cam": "-263.6,1.4,-799.0,-262.0,3.5,-835",
+  "fov": 60,
+  "size": 900
+ },
+ "statue-side": {
+  "h": "props-statue",
+  "cam": "-259.5,1.7,-805.5,-256.8,4.2,-818",
+  "fov": 55,
+  "size": 900
+ },
+ "statue-left": {
+  "h": "props-statue",
+  "cam": "-250.5,1.7,-831.0,-256.8,4.0,-818",
+  "fov": 55,
+  "size": 900
+ },
+ "statue-air": {
+  "h": "props-statue",
+  "cam": "-236,26,-797,-256.8,1,-818",
+  "fov": 50,
+  "size": 900
+ },
+ "statue-far": {
+  "h": "props-statue",
+  "cam": "60,25,-680,-256.8,4,-818",
+  "fov": 6,
+  "size": 900
+ },
+ "statue-farq": {
+  "h": "props-statue",
+  "cam": "-249.4,1.4,-812.0,-256.8,4.6,-818",
+  "fov": 55,
+  "size": 900,
+  "q": "&far=1"
+ }
+}

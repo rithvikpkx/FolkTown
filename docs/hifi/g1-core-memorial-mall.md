@@ -16,7 +16,11 @@
 - **Flagpole:** 19.5 m, gilt ball, US and Indiana flags.
 - **Memorial Mall Drive:** yellow-painted curbs, chain bollards (3.2 m spacing, sagging chains), and a median with ornamental grass clumps and junipers.
 - **Lawn:** mown-tone patches.
-- **Trees:** 147. OSM tree nodes are merged with the 64 measured canopy peaks: species comes from height/radius (Callery pears beside the hedges), and scale = measured height / species height.
+- **Trees:** 147. OSM tree nodes are merged with the 64 measured canopy peaks: species comes from height/radius, and scale = measured height / species height.
+  - **Hello Walk pears:** Hello Walk itself is lined by small upright Callery pears: a near pair at x ≈ -42.4 (beside the hedges) and a far pair at x ≈ 0.5 (before the gateway).
+  - They are placed symmetrically at ±6.1 m off the walk centre, about 6.9 m tall (shared `pear`, scale 0.78), and keep the shared seasonal palette.
+  - Between the two pairs the walk is open lawn, as the tour photo and the Google top-down raster both show. The large trees stay farther out.
+  - Each pear also passes `sx: 0.62` for a narrow oval crown. The shared tree system currently ignores it, because `env/trees.js` computes `sx` from a hash; honouring `t.sx` there is a one-line change for its owner.
 - **Far LOD:** beyond 250 m from (-20, 258), with 15 m hysteresis, via an `onBeforeRender` pump; `?far=1` forces it. It draws lawn, walk/road ribbons, plazas and bed arcs in flat colours.
 
 ### Numbers

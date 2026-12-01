@@ -336,8 +336,10 @@ export async function build(G, zone) {
   peaks.forEach((p, i) => { if (!used.has(i) && !nearWalk(p.x, p.z, 0.8) && !nearRoad(p.x, p.z, 1) && !osm.some((t) => Math.hypot(t.x - p.x, t.z - p.z) < 5)) osm.push({ x: p.x, z: p.z, h: p.h, r: p.r }); });
   const hash = (x, z) => { const s = Math.sin(x * 12.9898 + z * 78.233) * 43758.5453; return s - Math.floor(s); };
   const treePts = osm.filter((t) => !nearWalk(t.x, t.z, 0.4) && Math.hypot(t.x - FOUNTAIN.x, t.z - FOUNTAIN.z) > FOUNTAIN.pool + 0.8 && Math.hypot(t.x - FLAG.x, t.z - FLAG.z) > 1.5).map((t) => {
-    const nearHW = Math.abs(t.z - HW_Z) < 9 && t.x > -50 && t.x < -38; // Hello Walk Callery pears beside the west plaza hedges (m: tour photo, canopy r ~3 m)
-    const sp = nearHW || (t.r && t.r < 3.6 && t.h < 10.5) ? 'pear' : t.r > 7 ? 'oak' : hash(t.x, t.z) < 0.5 ? 'maple' : hash(t.z, t.x) < 0.6 ? 'linden' : 'oak';
+    // Hello Walk is lined by small upright Callery pears (m: tour photo + OSM/canopy pairs at x -42.4 and x 0.5): snap them symmetric at
+    // +-6.1 m off the walk centre, ~6.9 m tall; sx asks the shared tree system for a narrow oval crown (ignored if unsupported)
+    if (Math.abs(t.z - HW_Z) < 9 && t.x > -50 && t.x < 3) return { x: t.x, z: HW_Z + Math.sign(t.z - HW_Z) * 6.1, sp: 'pear', scale: 0.78, sx: 0.62 };
+    const sp = t.r && t.r < 3.6 && t.h < 10.5 ? 'pear' : t.r > 7 ? 'oak' : hash(t.x, t.z) < 0.5 ? 'maple' : hash(t.z, t.x) < 0.6 ? 'linden' : 'oak';
     return { x: t.x, z: t.z, sp, scale: t.h ? Math.max(0.6, Math.min(1.5, t.h / TOP[sp])) : undefined };
   });
   const trees = buildWalkTrees({ trees: treePts });

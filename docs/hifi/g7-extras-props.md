@@ -36,10 +36,46 @@ Total group assets: **0.37 MB**.
 - The head is lit by an emissive lift, because the Mylar reads bright in photos even when shaded.
 - The parking legs and the exact frame tube layout are approximations from the parade photos.
 - There is no drum mallet, crew or bass-drum cover.
+- The black spade outline around the "P" (the Purdue spade-P mark, see the tour photo) is not drawn yet. The keyed logo carries only the gold P with its drop shadow.
 
 ## 2. `props-diversity-tree`: the Diversity Tree (painted sycamore by CL50)
 
-TREE_SECTION
+- **File:** `packages/saltline/src/campus/hotspots/props-diversity-tree.js`
+- **Placement:** trunk at **(-70.9, 138.4)**, in the brick plaza south of CL50 (footprint x -106..-62, z 86–123) and east of Schleman Hall (x ≥ -83 clear). It is **not** at the brief's (-59.8, 104.2), which lies inside CL50's north lawn area. Two sources set the position:
+  - Purdue's own ArcGIS landscape-features layer: feature 1978 "Diversity Tree", LOCATION CL50, 40.4260469 N, -86.9149094 E, which is local (-71.3, 137.1);
+  - the nearest OSM tree node, (-70.9, 138.4). The ~17 m crown shows there in the Google top-down tile.
+- **Species:** American planetree (sycamore), from the Purdue Arboretum page.
+- **Built:**
+  - **Trunk:** a custom flared trunk ring mesh with root buttresses and slight lean. The painted lower 4 m (baked `trunk-paint.jpg`) has:
+    - a black band 0–0.95 m with "ZΘ" in front and Ζ Φ Β / Σ Γ Ρ letters around the back;
+    - a white stripe;
+    - red to a ragged edge at ~3.5 m, with a vertical "Δ Σ Θ" stack and a vertical "1913" on the east face, toward the walk, as in the photo;
+    - mottled pale sycamore bark above.
+  - **Crown:** fork at 4.8 m, 6 leaders (4 rising, 2 low spreading) with secondaries, all tapered bark tubes. 962 crossed leaf-cluster cards (CC0 palmate leaves) are clumped on the outer limbs, giving a crown ~17 m across from 4.5 to ~16 m high.
+  - **Plot:** mulch disc R 3.55 m with a concrete curb. **8 black perforated-steel benches** stand in an octagon, facing **outward**: in the photo people sit with their backs to the tree.
+- **Solids:** the trunk 12-gon (r 0.5) plus 8 bench rectangles.
+- **Far LOD:** painted trunk cylinder, 3 limb stubs and 60 crossed leaf-card pairs. No benches, which are invisible at 200 m.
+- **Fast travel:** eye (-64, 1.6, 136), looking at (-70.9, 2.0, 138.4). This stands on the plaza east of the plot, and the painted letters face this way.
+
+| | tris | draws | textures |
+|---|---|---|---|
+| near | 10,618 | 7 (paint, bark, leaf, mulch, curb, steel, mesh) | trunk-paint.jpg 1024×1707 (448 KB), bark.jpg 1024² (256 KB), leaves.png 512² RGBA (324 KB), reused walk/dirt-albedo.jpg |
+| far (>200 m) | 286 | 3 | same textures |
+
+Total new group assets: **1.0 MB**.
+
+**Shots:**
+- `tree-sidebyside.jpg`: reference photo next to the render.
+- `tree-photo.jpg`, `tree-plot.jpg`, `tree-wide.jpg`, `tree-aerial.jpg`, `tree-far.jpg`.
+
+**Gaps (tree):**
+- Only one photo of the tree exists in the repo, and no freely licensed extra photo was found (the Arboretum page's images sit behind a WAF and were not fetched).
+- Hence the letters on the back and sides, and the paint above the photo frame, are plausible inventions. The paint changes every year anyway.
+- The bench count and layout are inferred from one photo plus the top-down tile.
+- The trunk is a little slimmer than in the photo (Ø ≈ 0.66 m above the flare).
+- The foliage is a card cloud: dense from below, with no seasonal colour or animation.
+- The far-LOD cards show a few bright vertical streaks from the side.
+- The placement differs from the brief (see above).
 
 ## References
 

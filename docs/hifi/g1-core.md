@@ -10,7 +10,7 @@ Poses: `tools/hifi-poses/g1-core.json` (bt-*, walc-*), `g1-core-ef.json`, `g1-co
 | id | world centre (x, z) | near tris / draws | far tris / draws | solids | own assets | fast-travel view (eye, look-at) |
 |---|---|---|---|---|---|---|
 | `belltower` | (0.0, 0.7), faces at 48.9° | ~8.0k / 20 | 216 / 8 (>250 m, `?far=1`) | 15 | 0.95 MB (`public/campus/hifi/belltower/`) | (14, 1.7, 22) → (0, 24, 0.7) |
-| `walc` | (71.0, -11.5) plan centre (contract table: 70, -2) | ~169k / 38 (building 48k, grasses 106k) + walk trees | 104 / 4 (>250 m, `?far=1`); mid 140–250 m: 8.2k | 59 | 0.41 MB (`public/campus/hifi/walc/`) + 1.2 MB reused `public/campus/walk/walc/` | (27, 1.7, -5) → (48, 8, -8) |
+| `walc` | (71.0, -11.5) plan centre (contract table: 70, -2) | ~130k / 38 (building 48k, grasses 67k) + walk trees | 104 / 4 (>250 m, `?far=1`); mid 140–250 m: 8.2k | 59 | 0.41 MB (`public/campus/hifi/walc/`) + 1.2 MB reused `public/campus/walk/walc/` | (27, 1.7, -5) → (48, 8, -8) |
 | `engineering-fountain` | (23.83, -150.88) | 32.7k (+6k spray points) / 18 | 1,394 / 6 | 25 | 0.45 MB | (23.0, 1.7, -136.0) → (23.8, 5.0, -150.9) |
 | `memorial-mall` | ≈(-20, 258), BOX [-110,70,120,400] | ~76k / 30 (+147 shared trees) | 679 / 4 | 255 | 1.1 MB | (-53.0, 1.7, 251.9) → (0, 1.5, 251.9) |
 
@@ -44,7 +44,8 @@ already measured from the Google mesh plan, Apple Maps rectified facades and the
   `?far=1`) a 104-tri massing. Returns `floor: walcFloor` (colonnade deck at 0.24 m) besides the contract fields.
 - Rounds: r1 first run (no errors; 68 draws, 194k tris) → r2 pavers lightened/desaturated to the Apple aerial colour,
   trees enlarged to the ~8 m crowns of the aerials, NW photo pose matched, draw count fixed (empty instanced meshes
-  skipped) → r3 grasses thinned (194k → 169k tris). Shots: `walc-nw-vs-photo.jpg` (render | 2018 Purdue photo),
+  skipped) → r3 grasses thinned (194k → 169k tris) → r4 grasses thinned again per coordinator (169k → 130k;
+  planter/bed spacing ~doubled, middle NW planter left bare). Shots: `walc-nw-vs-photo.jpg` (render | 2018 Purdue photo),
   `walc-colonnade.jpg`, `walc-plaza.jpg`, `walc-aerial.jpg`, `walc-south.jpg`, `walc-far.jpg`.
 
 ### `engineering-fountain`, `memorial-mall`
@@ -53,7 +54,7 @@ See the helper files linked above (built sections, numbers, gaps, ledgers).
 ## Integration notes
 - `walk.js` (`?walk=1`) still builds `buildWalc` + `buildPlaza` (incl. `belltower_base_surround`) + plaza trees itself;
   when the `walc` / `belltower` hotspots are loaded those must be skipped (double geometry otherwise).
-- `walc` near budget: classed complex (≤ 250k); most triangles are shared-builder grass clumps (`env/furniture.js`
+- `walc` near budget: ~130k (≤ 150k); about half the triangles are shared-builder grass clumps (`env/furniture.js`
   `buildUnderstory`).
 - Shared file touched: `packages/saltline/src/campus/env/trees.js` line 177, `sx: t.sx ?? (old hash)` — additive, lets
   memorial-mall pass narrow pear crowns (coordinator-approved). Nothing else shared was edited; hotspots import

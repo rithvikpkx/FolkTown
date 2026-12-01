@@ -65,7 +65,7 @@ export async function build(G, zone) {
     abox(B.conc, SX0, 0, z0, SX0 + 0.15, 0.15, z1, 1 / 3); abox(B.conc, SX1 - 0.15, 0, z0, SX1, 0.15, z1, 1 / 3);
     abox(B.conc, SX0 + 0.15, 0, z0, SX1 - 0.15, 0.15, z0 + 0.15, 1 / 3); abox(B.conc, SX0 + 0.15, 0, z1 - 0.15, SX1 - 0.15, 0.15, z1, 1 / 3);
     hq(B.mulch, SX0 + 0.15, z0 + 0.15, SX1 - 0.15, z1 - 0.15, 0.1, 1 / 2);
-    const n = Math.max(1, Math.round((z1 - z0) / 5.0)); // grass clumps are ~2k tris per planter: keep the count down
+    const n = Math.max(1, Math.round((z1 - z0) / 9.0)); // grass clumps are ~2k tris per planter: keep the count down
     for (let i = 0; i < n; i++) beds.push({ x: (SX0 + SX1) / 2, z: z0 + ((i + 0.5) * (z1 - z0)) / n, yaw: Math.PI / 2, y: -0.47 });
     siteSolids.push([[SX0, z0], [SX1, z0], [SX1, z1], [SX0, z1]]);
   }
@@ -83,12 +83,12 @@ export async function build(G, zone) {
     }
     // north / south return walls
     for (const [z, d] of [[z0, 1], [z1, -1]]) { const x0 = 40.6; abox(B.lime, x0, 0, d > 0 ? z : z - T, XB1, H, d > 0 ? z + T : z, 0.6); }
-    for (let z = z0 + 1.4; z < z1 - 1.0; z += 2.7) beds.push({ x: 41.9, z, yaw: Math.PI / 2, y: -0.22 });
+    for (let z = z0 + 2.0; z < z1 - 1.0; z += 4.6) beds.push({ x: 41.9, z, yaw: Math.PI / 2, y: -0.22 });
     siteSolids.push([[39.0, z0], [XB1, z0], [XB1, z1], [39.0, z1]]);
   }
   // ================= tree beds (x ~31) and the two long beds south of the colonnade =================
   const TREES = [[31.3, -57.0, 0.82], [31.5, -46.6, 0.8], [31.2, -34.9, 0.82], [31.0, -11.2, 0.55], [31.1, 9.9, 0.58], [31.3, 33.4, 0.8]]; // round 2: Apple aerials show full ~8 m crowns
-  const rectBed = (x0, z0, x1, z1, h = 0.4, plants = true, step = 2.8) => {
+  const rectBed = (x0, z0, x1, z1, h = 0.4, plants = true, step = 5.0) => {
     abox(B.lime, x0, 0, z0, x0 + 0.25, h, z1, 0.6); abox(B.lime, x1 - 0.25, 0, z0, x1, h, z1, 0.6);
     abox(B.lime, x0 + 0.25, 0, z0, x1 - 0.25, h, z0 + 0.25, 0.6); abox(B.lime, x0 + 0.25, 0, z1 - 0.25, x1 - 0.25, h, z1, 0.6);
     hq(B.mulch, x0 + 0.25, z0 + 0.25, x1 - 0.25, z1 - 0.25, h - 0.08, 0.5);
@@ -98,8 +98,8 @@ export async function build(G, zone) {
   for (const [x, z] of TREES) rectBed(x - 1.4, z - 1.4, x + 1.4, z + 1.4, 0.35, false);
   rectBed(30.4, 12.6, 33.2, 16.6); rectBed(30.4, 19.4, 33.2, 28.4);
   // north side (2018 photo): grass bed along the north wall + limestone block planters at the NW corner
-  rectBed(46.0, -60.4, 98.0, -58.2, 0.3, true, 8.5);
-  for (const [x, z] of [[27.5, -66.5], [34.5, -66.0], [41.0, -65.0]]) rectBed(x - 0.8, z - 0.8, x + 0.8, z + 0.8, 0.75);
+  rectBed(46.0, -60.4, 98.0, -58.2, 0.3, true, 13.0);
+  for (const [x, z] of [[27.5, -66.5], [34.5, -66.0], [41.0, -65.0]]) rectBed(x - 0.8, z - 0.8, x + 0.8, z + 0.8, 0.75, x !== 34.5);
   // ================= limestone bench blocks on the band ends =================
   const benchZ = [...BANDS_N, ...PIERS.slice(1, 6), ...BANDS_S];
   for (const z of benchZ) for (const x of [24.4, 37.6]) { abox(B.lime, x - 1.0, 0, z - 0.25, x + 1.0, 0.45, z + 0.25, 0.6); siteSolids.push([[x - 1, z - 0.25], [x + 1, z - 0.25], [x + 1, z + 0.25], [x - 1, z + 0.25]]); }

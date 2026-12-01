@@ -1,86 +1,72 @@
-# G2 south-east — Stewart Center & Hicks Undergraduate Library
+# G2 south-east — Stewart Center & Hicks Undergraduate Library (final report)
 
-## Status (paused)
+Status: **done** (2026-12-01). Two hotspot modules, exterior only, at their true Bell-Tower-local positions (x east, z south, metres, ground y = 0).
 
-Paused 2026-12-01 ~00:12 local, about 10 minutes into the task. **No module code has been written yet.** I have done research only.
+| id | module | OSM | world centre | near tris / draws | far tris / draws (> 250 m) | textures |
+|---|---|---|---|---|---|---|
+| `stewart` | [stewart.js](../../packages/saltline/src/campus/hotspots/stewart.js) | way/117146484 | (117, 245) | 13.7k / 22 | 0.98k / 11 | 0.97 MB (5 JPG, 1K) |
+| `hicks` | [hicks.js](../../packages/saltline/src/campus/hotspots/hicks.js) | way/158307900 | (119, 312) | 3.3k / 18 | 0.38k / 10 | 1.08 MB (4 JPG, 1K/512) |
 
-### Done
-- Read the brief, the contract, union.js, common.js and elliott.js.
-- Measured Stewart massing and heights from the Google top-down and height tiles (`hgt.py` sampler). The polygons and heights are below.
-- Used Street View panos from the main checkout to read the Stewart west facade and NW block: 1oCxnoDPRMA9xs5nUJzouw at (33,267), wAIHN7NdJxoKqHXyH8FSMw at (33,217), vZePHDNffddr4Fnn5KufgQ at (105,360) and kRBatQLIgnOBB2a7PBHZVA at (136,361). The perspective crops are in my scratch folder: `/Users/rithvikpraveenkumar/.gemini/antigravity/brain/e7075b05-567e-4bcf-8a44-914b7fde42e2/scratch/`.
-- Fetched 18 Street View tiles (zoom 3) of the user pano `CAoSFkNJSE0wb2dLRUlDQWdJQzZoLWVqSGc.` by Kaho Sakaue, taken just south of the Hicks pavilion at about (122,313). They are in scratch `sv/CAoSFkNJSE0wb2dLRUlDQWdJQzZoLWVqSGc_/` and are **not stitched yet**. The paid-tile counter is in workspace `data/raw/streetview-tiles/usage.json` (18 tiles).
+Geometry is non-indexed merged buffers (one mesh per material per LOD), about 96 B/tri: ≈1.3 MB GPU for Stewart near, ≈0.3 MB for Hicks. Both build in < 30 ms. Shared helpers live in [lib/g2-southeast-sh-kit.js](../../packages/saltline/src/campus/hotspots/lib/g2-southeast-sh-kit.js) (materials with colour fallback, wall frames with framed openings, belt/coping bands, tile hip skirts round flat roofs, hipped roofs, railings, campus lamps, and the near/far pump: a 1 cm invisible mesh whose `onBeforeRender` swaps the groups by camera distance, `?far=1` forces far). Roofs and ground pieces are in an always-drawn root group so the far LOD only replaces walls/detail. `group.userData.stats` and the returned `stats` are `{ tris, trisFar, drawsNear, drawsFar }`.
 
-### File by file
-- `hotspots/stewart.js`: not started.
-- `hotspots/hicks.js`: not started.
-- `tools/hifi-poses/g2-southeast.json` (g2-stew-*/g2-hicks-* keys): not added.
-- No public assets downloaded and no shots taken.
+## What was built
 
-### Measured facts (for whoever resumes)
-Heights are above ground. Ground is about 1.0 on the west side and 1.7 on the south side.
+### Stewart Center
+- **Upper mass** (OSM-derived ring, eave 12.6): red-brown brick, limestone plinth (0–0.5), belt course (8.8–9.45), frieze (11.9–12.6) and cornice lip, and a **4.8 m red clay-tile hip skirt (32°) round a flat roof** — light grey membrane, with the darker stained patch over the NW block as on the aerial.
+- **NW block west face** (Street View w2): two stone-framed blue doors on concrete landings with 3-step stairs and rails, banded limestone panel and planter with hedge between them, 5 square stone-framed windows between belt and frieze; 5 squares on the north face.
+- **South face**: groups of 4 tall lights in one stone surround just under the frieze at 7 m pitch, plus low windows (photo s1 shows the groups; low row is a guess through trees).
+- **West lobby** (L, 8.3 m brick + 0.7 m limestone coping, flat roof): **3 tall limestone-framed portals** (piers, lintel, cornice, fluted edges, 4-leaf glazing, white grille band at 3.15–3.75, transoms, push bars), **black-and-gold banners** between the portals, 3 small stone-framed windows each side, SW corner pilaster, relief panel, **broad 5-tread stair with 4 rails**, limestone planters with hedges, mulch bed, concrete plaza with brick-paver panels, 5 black campus lamps.
+- **Fly tower** 23 m (brick, limestone coping, white roof, 5 skylights, loading door on the north).
+- **North wing** (8.4 m) and **connector** (5 m) with window rows and flat roofs; **NE block**: two hipped tile wings (eave 12.7, ridge 15.4), flat link (11 m), south hip-ring block with tile skirt and roof plant; **raised auditorium box** to 20.2 m; rooftop units.
+- Far LOD: one quad per wall, dark window strips, stone bands, portal frames; roofs shared.
 
-**Materials and west facade (from Street View):** red-brown brick in running bond, with limestone trim and copings. The flat roofs are ringed by red clay-tile hip "skirts" about 4.8 m wide at roughly 32°.
+### Hicks Undergraduate Library
+- **Pavilion** (26 × 13 m, 4.65 m brick + dark metal coping, white roof with plant boxes): **L-shaped sloped brick "ramps" wrapping all four corners with diagonal hips** (top 1.75 at the wall, toe 0.12, 2.8 m deep, brick cheeks at free ends), clerestory slots with soldier-course lintels above each ramp arm, side doors W and E, and the **recessed south entrance** (outer brick recess 7.2 m × 3 m, inner storefront of 6 glass leaves with dark frames, transom, pulls, brick lintel band).
+- **Ground**: OSM lawns (5 rings), OSM footways as concrete ribbons, entrance apron, east concrete patio (from the aerial), State St brick cycleway (grey pavers), garden oval with curb, mulch, ornamental-grass clumps and boulder, two flanking mulch beds with grasses and boulders (pano), 6 lamps.
+- **Sunken light well** along State St (x 73–143, z 326.6–330, floor y −4.2): brick walls, glazed north wall (the library's lower floor), floor planters, low brick parapets with concrete caps and **3-rail brown pipe railings** (Street View s1).
+- **Round court** south of the well: paved disc with a curved brick seat wall.
 
-**Stewart blocks:**
-- **Upper mass:** eave 12.6, flat top about 16. The ring is (47.6,203.8),(83,203.8),(83,234.4),(107.4,234.4),(107.4,226.6),(134.9,226.6),(134.9,258.4),(173.3,258.4),(173.3,260.6),(182,260.6),(182,287.3),(162,287.4),(162,290.8),(146.6,290.9),(146.6,287.5),(93.2,287.7),(93.2,291.1),(79,291.1),(79,268),(66,268),(66,234.4),(47.6,234.4).
-- **Fly tower:** x 83..97.4, z 198.8..234.4, height about 23, white roof with 5 skylights.
-- **West lobby (L-shaped):** height about 9 with a limestone coping. Polygon (50.9,234.4),(66,234.4),(66,268),(79,268),(79,289.6),(51.1,289.7).
-  - The north end has 3 tall limestone-framed entrance portals (about 5×7 m), each with mullioned glass, plus steps and handrails.
-  - There is a planter, black lamp posts and a brick-paver plaza.
-- **NW block, west face:** a belt course at 9.5 m with 5 small square windows above it, a plinth, and 2 doors with steps.
-- **North wing:** x 97.4..107.4, z 203.8..234.4, height 9.
-- **Connector:** x 107.4..129.2, z 220.5..226.6, height 5.
-- **NE block:**
-  - Two N–S hipped tile wings at x 135..149 and x 158.6..173, z 209.7..236. Eave 12.7, ridge 15.4.
-  - A flat link between them at x 149..158.6, height 11.
-  - A south hip-ring block at x 135..173, z 231..258.4. Eave 12.4, flat top 14.4.
-- **Raised auditorium box:** x 99..128, z 260.6..268, top 20.2.
-- **Solids:** use the OSM ring way/117146484 in data/campus.json.
+## Solids
+- `stewart`: the OSM ring of way/117146484 (51 points).
+- `hicks`: the OSM ring of way/158307900 (28 points) **plus the light-well rectangle** (x 72.65–143.35, z 326.25–330.35) so players cannot walk into the trench. Hicks also returns `groundHoles: [[x0,z0]…]` (the well opening) in case the integrator can cut the terrain; until then the game ground at y≈0 covers the sunken floor (the well reads as a railed, brick-parapeted band from eye level, and its interior is hidden).
 
-**Hicks pavilion and surroundings:**
-- **Pavilion:** x 106.8..133, z 298.2..312.3, top about 4.3, white roof with a brick-red rim.
-- **Corner skylight hips:** four low terracotta pieces, each 0.7–1 m high:
-  - SW: x 103.8..116.2, z 307.2..314.8
-  - SE: x 123.5..135.1, z 307.2..314.8
-  - NW: x 103.8..111.1, z 296.3..300.6
-  - NE: x 127.8..135.1, z 296.3..300.3
-- **Planter:** x 115.8..123.5, z 317..320.
-- **Lawns:** D-shaped lawns at x 95..114 and x 125..144, z 307..320.
-- **Walks:** an E–W walk at z about 322 (x 93..143) and a N–S walk at x 142..147 (z 299..347).
-- **Curved walk:** runs from (53,293) to (93,322).
-- **Sunken areas:**
-  - A sunken light-well band at x 73..143, z 326.6..330, with brick walls and brown pipe railings.
-  - A round sunken court at x 110..121, z 335..343.
-- **Edges and street:**
-  - A tree row along Stewart's south face at z 291..297.
-  - The State St walk at z 341..346, then a brick bike path at z 347..353.
-- **Solids:** use the OSM ring way/158307900.
+## Fast-travel viewpoints (eye level, walkable, outside solids)
+- **stewart**: camera (36, 1.7, 262) → look at (55, 6, 252). West plaza in front of the 3 portals.
+- **hicks**: camera (119, 1.7, 322) → look at (119, 2.5, 306). On the E–W walk south of the pavilion, looking at the entrance and corner ramps.
 
-### Exact next steps
-1. Stitch the Hicks pano tiles with PIL into a 2944×1472 image (pano heading 18.57), then use `persp.py` to make views.
-2. Write `stewart.js` in the union.js style:
-   - Materials: one Bucket per material, `ring`/`offset` for the partial tile skirts.
-   - Blocks: the fly tower, the lobby with its 3 portals, the NE hipped wings and window rows.
-   - Far LOD under 5k tris, switched at about 250 m by a pump mesh; stats; OSM solids.
-3. Write `hicks.js`:
-   - The pavilion and its 4 skylight hips.
-   - The sunken band and round court, with walls and floors below y=0 and railings.
-   - Lawns, walks, planter and lamps; a far LOD; solids.
-4. Add the poses:
-   - g2-stew-west, cam 33,1.7,267 looking east
-   - g2-stew-nw, from 33,1.7,217
-   - g2-stew-south, from 105,1.7,360
-   - g2-hicks-s, from 122,1.7,313
-   - an aerial and a far shot for each building
-5. Run at least 3 render rounds under the shots lock, then save the final JPGs and finish this report.
+## Shots (docs/hifi/shots/g2-southeast/)
+Three render-vs-photo rounds per building (round 1 → brick/limestone brightness, light main roof membrane, banners, Hicks ramp cheeks and planting; round 2 → banner depth, Hicks brick contrast, entrance storefront width and camera).
+- Stewart: `stewart-west-vs-photo.jpg` (render | Street View w1), `stewart-nw-vs-photo.jpg` (render | Street View w2), `stewart-air-vs-topdown.jpg` (render | Google top-down), `stewart-portals.jpg`, `stewart-ne.jpg`, `stewart-far.jpg` (far LOD at ~430 m).
+- Hicks: `hicks-entrance-vs-pano.jpg` (render | user pano), `hicks-top-vs-topdown.jpg` (render | Google top-down), `hicks-lightwell-vs-photo.jpg` (render | Street View s1), `hicks-sw.jpg`, `hicks-air.jpg`, `hicks-far.jpg` (far LOD).
+- Poses: [tools/hifi-poses/g2-southeast-sh.json](../../tools/hifi-poses/g2-southeast-sh.json) (`g2-stew-*`, `g2-hicks-*`).
 
-### References
+## References
+- Google Street View (2023) panos from the main checkout `data/raw/streetview*`: `1oCxnoDPRMA9xs5nUJzouw` at (33,267) — west lobby; `wAIHN7NdJxoKqHXyH8FSMw` at (33,217) — NW block; `vZePHDNffddr4Fnn5KufgQ` at (105,360) — south face / light well; `kRBatQLIgnOBB2a7PBHZVA` at (136,361).
+- User-contributed Street View pano `CAoSFkNJSE0wb2dLRUlDQWdJQzZoLWVqSGc.` (Kaho Sakaue) just south of the Hicks entrance (18 paid tiles, stitched).
+- Google top-down / height tiles (Stewart roof layout, skirt widths, fly-tower skylights; Hicks ramps, patio, garden, light well).
+- OpenStreetMap ways 117146484 (Stewart), 158307900 (Hicks), and the landuse=grass / footway / cycleway ways round Hicks (`data/campus.json`).
+- Searched Wikimedia Commons, Purdue pages, Flickr and Mapillary for exterior photos: none usable without an API key or login (Commons has no exterior photo of either building). `tour-STEW.jpg` / `tour-HIKS.jpg` are interiors.
+- Working references saved in `reference/hifi/stewart/` (sv-w1-e, sv-w1-ne, sv-w1-se, sv-w2-e, sv-w2-ne, sv-s1-n, sv-s1-zoom, topdown, topdown-height) and `reference/hifi/hicks/` (pano-south-entrance, sv-s1-n-lightwell, sv-s1-ne, topdown, topdown-wide).
+
+## Assets
 | asset | path | source URL | author | licence |
 |---|---|---|---|---|
-| Street View pano 1oCxnoDPRMA9xs5nUJzouw (scratch only, not in repo) | main checkout data/raw/streetview | Google Street View | Google | needs-clearance |
-| Street View pano wAIHN7NdJxoKqHXyH8FSMw (scratch only) | main checkout data/raw/streetview | Google Street View | Google | needs-clearance |
-| Street View pano vZePHDNffddr4Fnn5KufgQ (scratch only) | main checkout data/raw/streetview | Google Street View | Google | needs-clearance |
-| Street View pano kRBatQLIgnOBB2a7PBHZVA (scratch only) | main checkout data/raw/streetview | Google Street View | Google | needs-clearance |
-| User pano CAoSFkNJSE0wb2dLRUlDQWdJQzZoLWVqSGc. (18 tiles, scratch only) | scratch sv/ | Google Street View (user contribution) | Kaho Sakaue | needs-clearance |
+| brick (Stewart), tinted to mean (138,78,64) | public/campus/hifi/stewart/brick.jpg | https://polyhaven.com/a/red_brick | Poly Haven | CC0 |
+| clay roof tiles | public/campus/hifi/stewart/tile.jpg | https://polyhaven.com/a/clay_roof_tiles_02 | Poly Haven | CC0 |
+| limestone (brightened) | public/campus/hifi/stewart/stone.jpg | https://polyhaven.com/a/beige_wall_001 | Poly Haven | CC0 |
+| concrete paving | public/campus/hifi/stewart/conc.jpg, hicks/conc.jpg | https://polyhaven.com/a/concrete_pavement | Poly Haven | CC0 |
+| brick pavers (tinted) | public/campus/hifi/stewart/pavers.jpg | https://polyhaven.com/a/herringbone_pavement_03 | Poly Haven | CC0 |
+| brick (Hicks), tinted/low contrast | public/campus/hifi/hicks/brick.jpg | https://polyhaven.com/a/red_bricks_04 | Poly Haven | CC0 |
+| grey pavers (cycleway) | public/campus/hifi/hicks/pavers.jpg | https://polyhaven.com/a/brick_pavement_02 | Poly Haven | CC0 |
+| grass | public/campus/hifi/hicks/grass.jpg | https://ambientcg.com/view?id=Grass004 | ambientCG (Lennart Demes) | CC0 |
+| Street View crops / pano / top-downs (reference only, not shipped) | reference/hifi/stewart/*, reference/hifi/hicks/* | Google Maps / Street View | Google; Kaho Sakaue (user pano) | needs-clearance |
 
-I found no usable online exterior photos of Stewart or Hicks. Wikimedia Commons and web searches returned only history: Stewart opened in 1958 as the Memorial Center, architect Walter Scholer.
+All downloads: Poly Haven `https://dl.polyhaven.org/file/ph-assets/Textures/jpg/1k/<id>/<id>_diff_1k.jpg`, ambientCG `https://ambientcg.com/get?file=Grass004_1K-JPG.zip`; resized/tinted with PIL to ≤1024 px JPG.
+
+## Honest gaps
+- **Stewart east and north faces were never photographed** (no Street View there): their window rows reuse the NW-block rhythm (office rows of 1.3 m windows at 3 m pitch). The south low-window row is a guess through trees.
+- Light-well interior is invisible in-game until the terrain is cut (`groundHoles` exported); lawns/walks are raised 3.5–6 cm over the game ground to avoid z-fighting and may duplicate the game's own OSM ground paint.
+- The lobby relief panel is a plain raised limestone block (no carving); portal glazing is simplified (4 leaves + 2 transoms); no lettering/signage ("Stewart Center" letters, Hicks door decals), no bike racks, benches, bins or trees (the game plants trees).
+- Brick is a single tinted Poly Haven texture per building, not photo-sampled; the Stewart west face reads darker than the photo when in shade.
+- Fly-tower faces other than the north loading door, and the NE wings' courtyard faces, are plain brick.
+- Exterior only; doors are not enterable.

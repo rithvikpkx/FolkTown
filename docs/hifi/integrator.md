@@ -289,3 +289,66 @@ See "Checks and measurements" at the end.
   - No console errors on any page.
   - `?hide=` sweep at the Union (walk): 650/350/250 m left 28/13/6 hotspot groups visible, but draw calls only went 329/320/290. Distant hotspots are not the bottleneck, so the default stays at 650 m, which keeps the Bell Tower and Union crisp from across campus.
   - Shots: `docs/hifi/shots/integrator/merged-*.jpg`.
+
+## Final verification pass (1 December 2026, high-fidelity-maps 72f4b02 with all seven teams' finals)
+
+Run on the shared M1 with other teams' jobs running, at `q=medium`, 1280×720 headless Chrome. Each heavy job went through the slot lock, one at a time.
+
+**Fix made during the pass (`hifi/hotspots.js`).** Group bounds now skip degenerate helper meshes. The kits' 1 cm `lod-pump` boxes and empty `<id>-lod` placeholders sit at the world origin, and `Box3.setFromObject` stretched 20 of 33 hotspot boxes to (0,0). Two examples:
+- mackey: centre (-121,-411), radius 429 → (-173,-712), radius 131.
+- bcc: radius 241 → 25.
+
+This mattered for two things. Distance culling (`HIDE` 650 m) never hid those groups. The automatic viewpoint fallback also used the bad centre: that is why `mackey` had landed at Elliott before G6's table spot.
+
+What remains large is real geometry:
+- elliott (383, pre-hifi);
+- the G5 kit's `*-near` meshes, 300–520 m across (cordova, krach, tss, wiley, windsor);
+- props-citybus, whose two buses are 1 km apart.
+
+**1. Hole check** (`node tools/hotspot-holes.mjs`, exit 1):
+- elliott: clean, 0 escapes, 0 see-through, 0 seen from below.
+- union: 3523/319000 escapes, 41 see-through, 7 seen from below. The tool's union volumes (MAIN polygon and BAYS) are still hardcoded for the v5 Union. G2 rebuilt `union.js`, so most of these are probably a config mismatch. For example, the bay-3 probes at (200.5,16,238) exit at once. Two clusters are worth a G2 look:
+  - upward rays from (217,4.5,226) and around x≈254, z 262–272, y 8–12 (possible missing roof);
+  - see-through cells around x 256–268, z 236–276.
+
+**2. Screenshot tour.** Shots are in `docs/hifi/shots/final/<id>.jpg`, 33 files of 64–116 KB, taken with `?walk=1` and `__travel(id)` plus 3.5 s for textures.
+- All 33 viewpoints are `built`, with 0 console errors.
+- Every eye is at 1.7 m with ground below, nothing overhead and no wall within 1 m. No id lands inside geometry or below ground, and none shows massing instead of its module.
+- Good framing: armory, bcc, bechtel, belltower, cary-quad, cl50, cordova, elliott, engineering-fountain, hagle, hicks, honors, lawson, loeb-fountain, mackey (street view of the arena, as in the 2016 photo), props-*, recitation, slayter, stadium-mall, stewart, third-west, union, walc, windsor.
+- Weak framing. These are suggestions only; the coordinator owns `viewpoints.json`. Each candidate was tested in-game. Yaw 0 looks north (-z) and yaw π/2 looks west.
+
+  | id | now (x, z, yaw) | problem | suggested (x, z, yaw) |
+  |---|---|---|---|
+  | math | -112, 162, 0.61 | tree trunk and a utility box in front | -185, 135, -1.264 (from the west: tower and low wing) |
+  | tss | -497, -8, 0.84 | Krach and trees block the view | -560, -5, -0.661 (THIRD STREET SUITES sign and the building) |
+  | krach | -680, -5, -1.46 | Córdova in front, Krach small | -607, 15, 0.0 (south front with the glass entrance) |
+  | memorial-mall | -53, 251.9, -1.57 | path and trees only | 15, 250, 1.571 (from the east: gate piers and flower beds) |
+  | wiley | -586, -279, 3.05 | very dark canopies in front | keep; the G5 module's tree canopies render almost black (look at the material) |
+
+**3. Shooter playtest** (`/`, `q=medium`, uncapped):
+- **Bots:** 8 bots spawn 30–80 m from the player in the `belltower` arena. Over 6 s they closed in on the player (paths change every sample), and after 30 s they had converged on the player.
+- **Ground:** after `__travel` to union, walc, cl50, windsor, cary-quad and props-statue, the player's y stayed 0.00 for 5 s at each spot and bot y stayed 0. Nobody fell through.
+- **Arena:** the arena switched with the spot (union, founders, honors, cary, statue).
+- **`T`:** opens the menu (33 rows). Arrow keys plus Enter travel and close it; `T` opens it again and Esc closes it.
+- **`[` / `]`:** move the player and show the toast.
+- **`?at=union`:** starts exactly on the viewpoint (250.9, 330), in the union arena, with bots around the Union.
+- **Frame times:**
+
+  | Run | Median frame | p99 | Frames > 60 ms | Live fps |
+  |---|---|---|---|---|
+  | Gameplay at spawn, 15 s | 11.0 ms (91 fps) | 24 ms | 3 of 1273 | 85–100 |
+  | `?bench=1` camera tour, 22 s | 15.8 ms (63 fps) | 46.6 ms | 7 of 1268 (max 622 ms, one hitch) | 61 |
+
+  The previous all-modules p99 was 201 ms without prewarm and 47.3 ms with it.
+- Live fps at the six spots was 65–124. Walk-mode live fps at the end of the tour was 37 at scale 0.6, under load.
+
+**4. Build and size:**
+- `pnpm --filter @folktown/saltline build` passes.
+- Both `saltline-check` runs (`/` and `?walk=1`) exit 0 with 0 console errors.
+- `du -sh packages/saltline/dist` = **78 MB**. Of that:
+  - `campus/walk` 39 MB: the v2–v6 walk textures, about 3 MB each for the normals and ground-far;
+  - `campus/hifi` 14 MB;
+  - `campus/facades` 7.4 MB;
+  - `campus/landmarks` 4.3 MB;
+  - JS `assets` 4.1 MB;
+  - `models` 2.7 MB.

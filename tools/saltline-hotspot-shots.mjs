@@ -2,7 +2,7 @@
 // Poses are Street View frames: lat/lon from data/raw/streetview manifest -> local metres, plus a fitted offset (dx, dz, dh), because the pano positions sit several metres off.
 // Usage: node tools/saltline-hotspot-shots.mjs [name ...]      (no names = all poses; extra poses: tools/hotspot-poses.json)
 import { spawn } from 'node:child_process';
-import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 process.env.DIST ??= 'packages/saltline/dist';
 const { sleep, withPage } = await import('./chrome.mjs');
@@ -10,6 +10,8 @@ const root = fileURLToPath(new URL('..', import.meta.url));
 const LAT0 = 40.42728706, LON0 = -86.91406754;
 const local = (lat, lon) => [(lon - LON0) * 111320 * Math.cos((LAT0 * Math.PI) / 180), -(lat - LAT0) * 110574];
 const poses = existsSync(root + 'tools/hotspot-poses.json') ? JSON.parse(readFileSync(root + 'tools/hotspot-poses.json', 'utf8')) : {};
+// per-group pose files (high-fidelity-maps): tools/hifi-poses/*.json, merged over the shared file
+if (existsSync(root + 'tools/hifi-poses')) for (const f of readdirSync(root + 'tools/hifi-poses')) if (f.endsWith('.json')) Object.assign(poses, JSON.parse(readFileSync(root + 'tools/hifi-poses/' + f, 'utf8')));
 // pose: { h, lat, lon, heading, dx, dz, eye, pitch, fov } ; or { h, cam:"x,y,z,tx,ty,tz" }
 const want = process.argv.slice(2).map((a) => { const i = a.indexOf(':{'); if (i > 0) { poses[a.slice(0, i)] = JSON.parse(a.slice(i + 1)); return a.slice(0, i); } return a; }), names = want.length ? want : Object.keys(poses);
 const port = 5300 + Math.floor(Math.random() * 500);

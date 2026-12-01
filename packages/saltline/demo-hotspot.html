@@ -8,7 +8,8 @@ import { Z0 } from './src/game/common.js';
 import { RoomEnvironment } from 'three/examples/jsm/environments/RoomEnvironment.js';
 // ?h=elliott|memorial-mall  &cam=x,y,z,tx,ty,tz (local metres)  &fov=60  &w=640&hh=640 (viewport)  &far=1 (force the far LOD)
 const q = new URLSearchParams(location.search), which = q.get('h') || 'elliott';
-const mods = { elliott: () => import('./src/campus/hotspots/elliott.js'), 'memorial-mall': () => import('./src/campus/hotspots/memorial-mall.js'), union: () => import('./src/campus/hotspots/union.js') };
+// every module in src/campus/hotspots/*.js is auto-registered by file name (?h=<file name without .js>)
+const mods = Object.fromEntries(Object.entries(import.meta.glob('./src/campus/hotspots/*.js')).map(([p, f]) => [p.split('/').pop().slice(0, -3), f]));
 const cam6 = (q.get('cam') || '-40,40,-20,-80,10,-70').split(',').map(Number), VW = +(q.get('w') || innerWidth), VH = +(q.get('hh') || innerHeight);
 const r = new THREE.WebGLRenderer({ antialias: true, preserveDrawingBuffer: true });
 r.setSize(VW, VH); r.setPixelRatio(1); r.toneMapping = THREE.NeutralToneMapping; r.toneMappingExposure = 0.75; r.shadowMap.enabled = true; r.shadowMap.type = THREE.PCFSoftShadowMap;

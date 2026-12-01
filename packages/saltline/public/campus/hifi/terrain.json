@@ -1,12 +1,38 @@
 {
- "x0": -1520.0,
- "z0": -980.0,
- "dx": 3.0,
- "dz": 3.0,
- "nx": 671,
- "nz": 498,
- "minY": -9,
- "maxY": 26,
- "source": "USGS 3DEP IN_Statewide_Opt2_B2_2017 class 2, EPT depth<=10",
- "datum": "metres relative to Bell Tower plaza (0,1)"
+ "x0": -3410.0,
+ "z0": -1520.0,
+ "dx": 2.0,
+ "dz": 2.0,
+ "nx": 2136,
+ "nz": 2016,
+ "minY": -39,
+ "maxY": 33,
+ "levels": [
+  {
+   "x0": -3410.0,
+   "z0": -1520.0,
+   "dx": 2.0,
+   "dz": 2.0,
+   "nx": 2136,
+   "nz": 2016,
+   "minY": -39,
+   "maxY": 33,
+   "file": "terrain-rg16.png"
+  },
+  {
+   "x0": -4410.0,
+   "z0": -2520.0,
+   "dx": 12.0,
+   "dz": 12.0,
+   "nx": 523,
+   "nz": 503,
+   "minY": -39,
+   "maxY": 33,
+   "file": "terrain-ring-rg16.png"
+  }
+ ],
+ "blend": 60,
+ "datum": "metres relative to Bell Tower plaza (0,1)",
+ "datumNAVD88": 189.95,
+ "source": "USGS 3DEP bare-earth DEM (3DEPElevation ImageServer, 1 m) 2026-12-01; roads + building pads conditioned (alt-bake-terrain.py)"
 }

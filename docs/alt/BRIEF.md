@@ -37,8 +37,8 @@ result you can**, even if it means rewriting existing modules or systems you own
   JS (as the existing modules do) or with Python (numpy, trimesh, pillow via `uv run --with ...`).
   GLB models downloaded from the web are fine; convert/compress them with `tools/glb-to-web.mjs`
   or gltf-transform (`npx @gltf-transform/cli`).
-- Large raw downloads go in `data/raw/alt-<team>/` (gitignored? check `.gitignore`; if not, keep them
-  out of commits). Commit only what the game needs plus small reference JPGs.
+- Large raw downloads go in `data/raw/alt-<team>/` (gitignored). Commit only what the game needs plus
+  small reference JPGs.
 
 ## Assets (owner rules, override anything in the repo docs)
 - Any freely downloadable asset may be used whatever the licence (models, textures, photos, sounds).

@@ -3,6 +3,8 @@
 // geometry, plus ground markings (road centre/edge lines, crosswalk bars at OSM crossing nodes, sports pitch surfaces and
 // lines from zone.fields) and water surfaces from zone.areas. Anything inside a hotspot (hotspotCovers) is left to the module.
 // Positions are real OSM nodes; orientation is derived from the nearest path/road segment.
+// opts.terrain (campus/terrain.js): furniture stands on terrain.heightAt; markings are subdivided (<= 3 m pieces, pitch fills
+// < 4 m edges) and draped 0.025 m above the terrain with terrain normals; water sits flat at its footprint's terrain base.
 import { BoxGeometry, BufferGeometry, Color, CylinderGeometry, Float32BufferAttribute, Group, InstancedMesh, Matrix4, Mesh, MeshStandardMaterial, Quaternion, ShapeUtils, Vector2, Vector3 } from 'three';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { PROTO, MATS } from '../env/furniture.js';
@@ -44,7 +46,8 @@ function segGrid(paths) {
 }
 
 /** @returns Group with .counts, .tris */
-export function buildStreet(G, zone, covers = () => false) {
+export function buildStreet(G, zone, covers = () => false, opts = {}) {
+  const TR = opts.terrain || null, hy = TR ? (x, z) => TR.heightAt(x, z) : () => 0;
   const out = new Group(); out.name = 'hifi_street';
   const near = segGrid(zone.paths || []);
   const isWalk = (p) => WALKS.has(p.hw), isRoad = (p) => p.hw in HALF;
@@ -75,13 +78,13 @@ export function buildStreet(G, zone, covers = () => false) {
       const g = mergeGeometries(geos.map((q) => { const c = q.index ? q.toNonIndexed() : q.clone(); for (const a of Object.keys(c.attributes)) if (!['position', 'normal'].includes(a)) c.deleteAttribute(a); return c; }));
       if (!g) continue;
       const im = new InstancedMesh(g, matOf(mk), list.length);
-      list.forEach((it, i) => { im.setMatrixAt(i, M.compose(P.set(it.x, 0, it.z), Q.setFromAxisAngle(up, it.yaw), S1)); });
+      list.forEach((it, i) => { im.setMatrixAt(i, M.compose(P.set(it.x, hy(it.x, it.z), it.z), Q.setFromAxisAngle(up, it.yaw), S1)); });
       im.instanceMatrix.needsUpdate = true; im.computeBoundingSphere?.();
       im.castShadow = name !== 'hydrant'; im.receiveShadow = true; im.name = 'street_' + name;
       out.add(im); tris += (g.attributes.position.count / 3) * list.length;
     }
   }
-  const mk = buildMarkings(zone, near, covers);
+  const mk = buildMarkings(zone, near, covers, TR);
   out.add(mk); tris += mk.tris;
   out.counts = { ...counts, markings: mk.counts };
   out.tris = Math.round(tris);
@@ -89,10 +92,29 @@ export function buildStreet(G, zone, covers = () => false) {
 }
 
 // ---------- markings (one vertex-coloured mesh) + pitch surfaces + water ----------
-function buildMarkings(zone, near, covers) {
-  const pos = [], col = [], Y = 0.03;
-  const quad = (a, b, c, d, cl, y = Y) => { for (const p of [a, b, c, a, c, d]) { pos.push(p[0], y, p[1]); col.push(cl.r, cl.g, cl.b); } };
-  const strip = (ax, az, bx, bz, w, cl, y) => { const L = Math.hypot(bx - ax, bz - az) || 1, nx = (-(bz - az) / L) * w / 2, nz = ((bx - ax) / L) * w / 2; quad([ax + nx, az + nz], [bx + nx, bz + nz], [bx - nx, bz - nz], [ax - nx, az - nz], cl, y); };
+function buildMarkings(zone, near, covers, TR = null) {
+  const pos = [], col = [], nrm = [], Y = TR ? 0.025 : 0.03, N = new Vector3();
+  const hy = TR ? (x, z) => TR.heightAt(x, z) : () => 0;
+  const vtx = (x, z, y, cl) => {
+    pos.push(x, hy(x, z) + y, z); col.push(cl.r, cl.g, cl.b);
+    if (TR) { TR.normalAt(x, z, N); nrm.push(N.x, N.y, N.z); } else nrm.push(0, 1, 0);
+  };
+  const quad = (a, b, c, d, cl, y = Y) => { for (const p of [a, b, c, a, c, d]) vtx(p[0], p[1], y, cl); };
+  // long strips are cut into <= 3 m pieces so they follow the terrain instead of bridging it
+  const strip = (ax, az, bx, bz, w, cl, y) => {
+    const L = Math.hypot(bx - ax, bz - az) || 1, nx = (-(bz - az) / L) * w / 2, nz = ((bx - ax) / L) * w / 2, n = TR ? Math.max(1, Math.ceil(L / 3)) : 1;
+    for (let k = 0; k < n; k++) {
+      const t0 = k / n, t1 = (k + 1) / n, px = ax + (bx - ax) * t0, pz = az + (bz - az) * t0, qx = ax + (bx - ax) * t1, qz = az + (bz - az) * t1;
+      quad([px + nx, pz + nz], [qx + nx, qz + nz], [qx - nx, qz - nz], [px - nx, pz - nz], cl, y);
+    }
+  };
+  // filled triangle, split at edge midpoints until every edge is < 4 m (terrain only), winding preserved
+  const tri = (a, b, c, cl, y, depth = 0) => {
+    const e = Math.max(Math.hypot(b[0] - a[0], b[1] - a[1]), Math.hypot(c[0] - b[0], c[1] - b[1]), Math.hypot(a[0] - c[0], a[1] - c[1]));
+    if (!TR || e < 4 || depth > 7) { for (const p of [a, b, c]) vtx(p[0], p[1], y, cl); return; }
+    const m = (p, q) => [(p[0] + q[0]) / 2, (p[1] + q[1]) / 2], ab = m(a, b), bc = m(b, c), ca = m(c, a);
+    tri(a, ab, ca, cl, y, depth + 1); tri(ab, b, bc, cl, y, depth + 1); tri(ca, bc, c, cl, y, depth + 1); tri(ab, bc, ca, cl, y, depth + 1);
+  };
   const white = new Color(0.86, 0.86, 0.82), yellow = new Color(0.86, 0.66, 0.16);
   const counts = { centre: 0, edge: 0, crosswalks: 0, fields: 0, water: 0 };
   // road lines
@@ -123,12 +145,13 @@ function buildMarkings(zone, near, covers) {
   }
   // sports pitches: surface fill + outline (+ yard lines on football fields)
   const SURF = { tennis: new Color(0.24, 0.42, 0.33), basketball: new Color(0.42, 0.36, 0.3), beachvolleyball: new Color(0.78, 0.7, 0.52), volleyball: new Color(0.42, 0.36, 0.3) };
+  const triFill = tri;
   for (const f of zone.fields || []) {
     const poly = f.poly; if (!poly || poly.length < 3) continue;
     const cx = poly.reduce((a, p) => a + p[0], 0) / poly.length, cz = poly.reduce((a, p) => a + p[1], 0) / poly.length;
     if (covers(cx, cz)) continue;
     if (SURF[f.sport]) {
-      try { const pts = poly.map(([x, z]) => new Vector2(x, z)), tri = ShapeUtils.triangulateShape(pts, []); for (const [a, b, c] of tri) { for (const k of [a, b, c]) { pos.push(poly[k][0], Y - 0.008, poly[k][1]); col.push(SURF[f.sport].r, SURF[f.sport].g, SURF[f.sport].b); } } } catch { /* bad ring */ }
+      try { const pts = poly.map(([x, z]) => new Vector2(x, z)), tri = ShapeUtils.triangulateShape(pts, []); for (const [a, b, c] of tri) triFill(poly[a], poly[b], poly[c], SURF[f.sport], Y - 0.008); } catch { /* bad ring */ }
     }
     for (let i = 0; i < poly.length; i++) { const a = poly[i], b = poly[(i + 1) % poly.length]; strip(a[0], a[1], b[0], b[1], 0.1, white); }
     if (f.sport === 'american_football' || f.sport === 'tennis' || f.sport === 'basketball') { // lines across the long axis
@@ -142,7 +165,7 @@ function buildMarkings(zone, near, covers) {
   }
   const g = new BufferGeometry();
   g.setAttribute('position', new Float32BufferAttribute(pos, 3));
-  g.setAttribute('normal', new Float32BufferAttribute(new Array(pos.length).fill(0).map((_, i) => (i % 3 === 1 ? 1 : 0)), 3));
+  g.setAttribute('normal', new Float32BufferAttribute(nrm, 3));
   g.setAttribute('color', new Float32BufferAttribute(col, 3));
   g.computeBoundingSphere();
   const m = new MeshStandardMaterial({ vertexColors: true, roughness: 0.75, metalness: 0, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -4 });
@@ -154,7 +177,8 @@ function buildMarkings(zone, near, covers) {
     if (a.kind !== 'water' || !a.poly || a.poly.length < 3) continue;
     try {
       const tri = ShapeUtils.triangulateShape(a.poly.map(([x, z]) => new Vector2(x, z)), []), wp = [];
-      for (const t of tri) for (const k of t) wp.push(a.poly[k][0], 0.06, a.poly[k][1]);
+      const wy = (TR ? TR.footprintBaseY(a.poly) : 0) + 0.06; // water is level: one surface height per pond
+      for (const t of tri) for (const k of t) wp.push(a.poly[k][0], wy, a.poly[k][1]);
       const wg = new BufferGeometry(); wg.setAttribute('position', new Float32BufferAttribute(wp, 3)); wg.computeVertexNormals();
       if (wg.attributes.normal.array[1] < 0) for (let i = 1; i < wg.attributes.normal.array.length; i += 3) wg.attributes.normal.array[i] = Math.abs(wg.attributes.normal.array[i]);
       const wmesh = new Mesh(wg, wm); wmesh.material.side = 2; wmesh.name = 'hifi_water'; wmesh.receiveShadow = true; grp.add(wmesh); counts.water++;

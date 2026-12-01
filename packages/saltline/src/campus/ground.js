@@ -1,6 +1,8 @@
 // Campus ground: one big PBR plane (CC0 grass, pavers, asphalt) blended by a path/road mask rasterised from zone.paths.
 // Standalone: only imports three. Lit by Saltline's rig because it is a MeshStandardMaterial (shadow/fog chunks are global).
 import {
+  BufferAttribute,
+  BufferGeometry,
   CanvasTexture,
   ClampToEdgeWrapping,
   Group,
@@ -198,7 +200,45 @@ mat2 rot(float a){ float c = cos(a), s = sin(a); return mat2(c, -s, s, c); }
 vec4 tex2(sampler2D t, vec2 p, float w){ return mix(texture2D(t, p), texture2D(t, rot(0.9) * p * 0.43 + vec2(0.37, 0.71)), w); }
 `;
 
-/** Returns a Group (mesh = group.children[0]) with .mask, heightAt(x,z). */
+const TERRAIN_STEP = 3.5; // m, terrain-following ground grid
+const TERRAIN_MARGIN = 120; // m of terrain grid past the zone bounds (the bake covers bounds + 120 m)
+
+/**
+ * Terrain-following ground: a ~3.5 m grid over bounds + margin with y = terrain.heightAt(x, z), plus one outer ring of
+ * vertices at the FAR plane edge (heights clamp to the terrain border) so the skirt meets the horizon cleanly.
+ */
+export function terrainGroundGeometry(b, terrain, step = TERRAIN_STEP, margin = TERRAIN_MARGIN, far = FAR) {
+  const axis = (lo, hi) => {
+    const a = lo - margin, c = hi + margin, n = Math.max(2, Math.round((c - a) / step));
+    const out = [lo - far];
+    for (let i = 0; i <= n; i++) out.push(a + ((c - a) * i) / n);
+    out.push(hi + far);
+    return out;
+  };
+  const xs = axis(b.minX, b.maxX), zs = axis(b.minZ, b.maxZ), nx = xs.length, nz = zs.length;
+  const pos = new Float32Array(nx * nz * 3), uv = new Float32Array(nx * nz * 2);
+  for (let j = 0; j < nz; j++) for (let i = 0; i < nx; i++) {
+    const k = j * nx + i, x = xs[i], z = zs[j];
+    pos[k * 3] = x; pos[k * 3 + 1] = terrain.heightAt(x, z); pos[k * 3 + 2] = z;
+    uv[k * 2] = i / (nx - 1); uv[k * 2 + 1] = 1 - j / (nz - 1);
+  }
+  const idx = new Uint32Array((nx - 1) * (nz - 1) * 6);
+  let q = 0;
+  for (let j = 0; j < nz - 1; j++) for (let i = 0; i < nx - 1; i++) {
+    const a = j * nx + i, c = a + 1, d = a + nx, e = d + 1;
+    idx[q++] = a; idx[q++] = d; idx[q++] = c; // counter-clockwise seen from above (+y normal)
+    idx[q++] = c; idx[q++] = d; idx[q++] = e;
+  }
+  const geo = new BufferGeometry();
+  geo.setAttribute('position', new BufferAttribute(pos, 3));
+  geo.setAttribute('uv', new BufferAttribute(uv, 2));
+  geo.setIndex(new BufferAttribute(idx, 1));
+  geo.computeVertexNormals();
+  geo.computeBoundingBox(); geo.computeBoundingSphere();
+  return geo;
+}
+
+/** Returns a Group (mesh = group.children[0]) with .mask, heightAt(x,z). opts.terrain: campus/terrain.js sampler. */
 export function buildGround(zone, mats, opts = {}) {
   const b = zone.bounds;
   const mask = getMask(zone);
@@ -224,15 +264,16 @@ export function buildGround(zone, mats, opts = {}) {
   }
   if (F) Object.assign(u, { uFar: { value: F.texture }, uFB: { value: new Vector4(F.xMin, F.zMin, F.w, F.h) } }); // far-field photo albedo (walk): canopy-free mosaic of the whole region
   if (o) { u.uOrtho = { value: o.texture }; u.uOB = { value: new Vector4(o.xMin, o.zMin, o.w, o.h) }; u.uONear = { value: o.near ?? 7 }; }
+  const T = opts.terrain, TR = !!(T && !T.flat); // terrain-following grid + slope-aware detail normals
   const mat = new MeshStandardMaterial({ color: 0xffffff, roughness: 1, metalness: 0 });
   mat.name = 'campus_ground';
   mat.onBeforeCompile = (s) => {
     Object.assign(s.uniforms, u);
     s.vertexShader = s.vertexShader
-      .replace('#include <common>', '#include <common>\nvarying vec3 vWP;')
-      .replace('#include <begin_vertex>', '#include <begin_vertex>\nvWP = (modelMatrix * vec4(transformed, 1.0)).xyz;');
+      .replace('#include <common>', '#include <common>\nvarying vec3 vWP;' + (TR ? '\nvarying vec3 vWN;' : ''))
+      .replace('#include <begin_vertex>', '#include <begin_vertex>\nvWP = (modelMatrix * vec4(transformed, 1.0)).xyz;' + (TR ? '\nvWN = normalize(mat3(modelMatrix) * objectNormal);' : ''));
     s.fragmentShader = s.fragmentShader
-      .replace('#include <common>', `#include <common>\nvarying vec3 vWP;\nuniform sampler2D uMask,gA,gN,pA,pN,aA; uniform vec2 uOrg,uSize;\n${F ? 'uniform sampler2D uFar; uniform vec4 uFB;' : ''}${o ? 'uniform sampler2D uOrtho; uniform vec4 uOB; uniform float uONear;' : ''}${o && o.fit ? 'uniform mat3 uOM; uniform vec2 uOC, uOD;' : ''}${X ? 'uniform sampler2D uDecal,dA,lA; uniform vec2 uDO,uDS; uniform float uLeaf,uDry;' : ''}\n${GLSL_NOISE}`)
+      .replace('#include <common>', `#include <common>\nvarying vec3 vWP;${TR ? '\nvarying vec3 vWN;' : ''}\nuniform sampler2D uMask,gA,gN,pA,pN,aA; uniform vec2 uOrg,uSize;\n${F ? 'uniform sampler2D uFar; uniform vec4 uFB;' : ''}${o ? 'uniform sampler2D uOrtho; uniform vec4 uOB; uniform float uONear;' : ''}${o && o.fit ? 'uniform mat3 uOM; uniform vec2 uOC, uOD;' : ''}${X ? 'uniform sampler2D uDecal,dA,lA; uniform vec2 uDO,uDS; uniform float uLeaf,uDry;' : ''}\n${GLSL_NOISE}`)
       .replace('#include <map_fragment>', /* glsl */ `
         vec2 wp = vWP.xz;
         vec4 mk = texture2D(uMask, (wp - uOrg) / uSize);
@@ -302,26 +343,32 @@ export function buildGround(zone, mats, opts = {}) {
           float ow = inb * smoothstep(uONear, uONear * 4.0, length(vWP - cameraPosition)) * ${X ? '0.8' : '0.85'};
           alb = mix(alb, oc * 0.95, ow); }` : ''}
         gRough = clamp(rgh, 0.35, 1.0);
-        gWN = normalize(vec3(nn.x * 0.9, 1.0, -nn.y * 0.9));
+        ${TR ? `{ // tilt the detail normal onto the terrain slope (tangent frame from the geometric world normal)
+          vec3 up = normalize(vWN); vec3 tx = normalize(vec3(up.y, -up.x, 0.0)); vec3 bz = normalize(cross(tx, up));
+          gWN = normalize(tx * nn.x * 0.9 + up + bz * (-nn.y * 0.9)); }` : 'gWN = normalize(vec3(nn.x * 0.9, 1.0, -nn.y * 0.9));'}
         diffuseColor.rgb *= alb;
       `)
       .replace('void main() {', 'float gRough; vec3 gWN;\nvoid main() {')
       .replace('#include <roughnessmap_fragment>', 'float roughnessFactor = gRough;')
       .replace('#include <normal_fragment_maps>', '#include <normal_fragment_maps>\n  normal = normalize((viewMatrix * vec4(gWN, 0.0)).xyz);');
   };
-  mat.customProgramCacheKey = () => 'campus_ground_v2' + (o ? 'o' : '') + (F ? 'f' : '') + (X ? 'x' : '') + (opts.paveName ?? '');
+  mat.customProgramCacheKey = () => 'campus_ground_v2' + (o ? 'o' : '') + (F ? 'f' : '') + (X ? 'x' : '') + (TR ? 't' : '') + (opts.paveName ?? '');
 
-  const w = b.maxX - b.minX + 2 * FAR, h = b.maxZ - b.minZ + 2 * FAR;
-  const geo = new PlaneGeometry(w, h, 1, 1).rotateX(-Math.PI / 2);
-  geo.translate((b.minX + b.maxX) / 2, zone.ground?.heights?.[0] ?? 0, (b.minZ + b.maxZ) / 2);
+  let geo;
+  if (TR) geo = terrainGroundGeometry(b, T);
+  else {
+    const w = b.maxX - b.minX + 2 * FAR, h = b.maxZ - b.minZ + 2 * FAR;
+    geo = new PlaneGeometry(w, h, 1, 1).rotateX(-Math.PI / 2);
+    geo.translate((b.minX + b.maxX) / 2, zone.ground?.heights?.[0] ?? 0, (b.minZ + b.maxZ) / 2);
+  }
   const mesh = new Mesh(geo, mat);
   mesh.name = 'campus_ground_mesh';
   mesh.receiveShadow = true;
   const g = new Group();
   g.name = 'campus_ground';
   g.add(mesh);
-  // shortcut: flat plane at heights[0] (purdue-mall's grid is 2x2 equal); upgrade by sampling zone.ground for sloped zones
-  g.userData.heightAt = () => zone.ground?.heights?.[0] ?? 0;
+  // flat plane at heights[0] (purdue-mall's grid is 2x2 equal), or the terrain heightfield when opts.terrain is given
+  g.userData.heightAt = TR ? (x, z) => T.heightAt(x, z) : () => zone.ground?.heights?.[0] ?? 0;
   g.heightAt = g.userData.heightAt;
   g.mask = mask;
   g.material = mat;

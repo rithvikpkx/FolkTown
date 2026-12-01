@@ -1,0 +1,233 @@
+// Campus glass library (lives in lib/ so import.meta.glob('hotspots/*.js') does not pick it up).
+//
+//  parallaxGlassMaterial(opts)  - opaque curtain-wall / window glass with a fake interior behind it: every pane is a window
+//    onto a ray-cast 3D room (back wall, side walls, carpet floor, ceiling with light troffers, a cubicle/desk partition at
+//    mid-depth, optional blinds), lit warm or cool or dark per room. Rooms are hashed from WORLD pane coordinates (no uvs,
+//    no vertex colours needed), so it works on merged Buf geometry, InstancedMesh and plain meshes alike. On top: Schlick
+//    Fresnel boost of the sky / reflection-probe specular so facades read as crisp mirrors at grazing angles.
+//  clearArchGlassMaterial(opts) - real see-through architectural glazing for enterable flagship interiors: double-sided,
+//    transparent, no depth write, angle-dependent opacity (~0.10 head-on -> ~0.82 grazing) with a green-blue edge tint.
+//
+// Both are MeshStandardMaterial (PBR, envMap / scene.environment / hifi/probes.js aware). userData.campusProbe = true asks
+// hifi/probes.js for the nearest campus reflection probe (roughness <= 0.35 is already the default rule).
+import { Color, DoubleSide, MeshStandardMaterial, Vector3 } from 'three';
+
+const v3 = (v, d) => (v == null ? d.clone() : v.isVector3 ? v.clone() : Array.isArray(v) ? new Vector3(...v) : (() => { const c = new Color(v); return new Vector3(c.r, c.g, c.b); })());
+
+const PG_VERT_HEAD = /* glsl */ `
+varying vec3 vPgW;
+varying vec3 vPgN;`;
+
+const PG_VERT_BODY = /* glsl */ `
+{
+  vec4 pgP = vec4(transformed, 1.0);
+  vec3 pgN = objectNormal;
+  #ifdef USE_INSTANCING
+    pgP = instanceMatrix * pgP;
+    pgN = mat3(instanceMatrix) * pgN;
+  #endif
+  pgP = modelMatrix * pgP;
+  vPgW = pgP.xyz;
+  vPgN = normalize(mat3(modelMatrix) * pgN);
+}`;
+
+const PG_FRAG_HEAD = /* glsl */ `
+varying vec3 vPgW;
+varying vec3 vPgN;
+uniform vec3 uPgRoom;      // room width (along the facade), storey height, room depth (m)
+uniform vec3 uPgWarm, uPgCool, uPgWall, uPgFloor;
+uniform float uPgLit, uPgSeed, uPgStrength, uPgBlinds, uPgFres, uPgDay;
+float pgH(vec3 p){ p = fract(p * vec3(0.1031, 0.1030, 0.0973)); p += dot(p, p.yxz + 33.33); return fract((p.x + p.y) * p.z); }
+// returns interior radiance seen through the pane at world point W, looking along V (camera -> W), outward normal N
+vec3 pgInterior(vec3 W, vec3 V, vec3 N){
+  vec3 T = abs(N.y) > 0.92 ? vec3(1.0, 0.0, 0.0) : normalize(cross(vec3(0.0, 1.0, 0.0), N));
+  vec3 B = abs(N.y) > 0.92 ? normalize(cross(N, T)) : vec3(0.0, 1.0, 0.0);
+  vec3 d = vec3(dot(V, T), dot(V, B), dot(V, -N));
+  d.z = max(d.z, 0.02);
+  vec2 uv = vec2(dot(W, T), dot(W, B)) / uPgRoom.xy;
+  vec2 cell = floor(uv);
+  vec3 id = vec3(cell, floor(dot(W, N) * 0.5 + 0.25) + uPgSeed);
+  float h1 = pgH(id + 0.17), h2 = pgH(id * 1.31 + 4.7), h3 = pgH(id * 0.77 + 9.1), h4 = pgH(id * 2.13 + 1.9);
+  vec3 p = vec3(fract(uv) * uPgRoom.xy, 0.0);
+  vec3 R = uPgRoom;
+  // ray vs room box [0,R.x] x [0,R.y] x [0,R.z]
+  vec3 tq = vec3(
+    d.x > 0.0 ? (R.x - p.x) / d.x : (d.x < 0.0 ? -p.x / d.x : 1e5),
+    d.y > 0.0 ? (R.y - p.y) / d.y : (d.y < 0.0 ? -p.y / d.y : 1e5),
+    (R.z - p.z) / d.z);
+  float t = min(tq.x, min(tq.y, tq.z));
+  vec3 hp = p + d * t;
+  bool lit = h1 < uPgLit;
+  vec3 lc = mix(uPgWarm, uPgCool, step(0.62, h2));
+  vec3 wall = uPgWall * (0.75 + 0.5 * h3);
+  vec3 c;
+  if (t == tq.z) { // back wall: a band of darker furniture at desk height
+    c = wall * (0.92 + 0.08 * h4);
+    c *= mix(0.55, 1.0, step(0.78, hp.y));
+  } else if (t == tq.y && d.y > 0.0) { // ceiling with 0.6 x 1.2 m troffers
+    c = wall * 1.05;
+    vec2 g = vec2(hp.x / 1.2, hp.z / 1.5);
+    vec2 f = abs(fract(g) - 0.5);
+    float troffer = step(f.x, 0.22) * step(f.y, 0.14);
+    c = mix(c, lit ? lc * 4.0 : vec3(0.35), troffer);
+  } else if (t == tq.y) { // carpet
+    c = uPgFloor * (0.8 + 0.4 * pgH(floor(vec3(hp.xz * 2.0, 0.0)) + id));
+  } else { // side walls (party walls between rooms)
+    c = wall * 0.82;
+  }
+  // mid-depth partition / desk run: 1.15 m high, 70 % of the room width
+  float zp = R.z * (0.42 + 0.2 * h4);
+  float tp = (zp - p.z) / d.z;
+  vec3 pp = p + d * tp;
+  if (tp > 0.0 && tp < t && pp.y < 1.15 && abs(pp.x - R.x * 0.5) < R.x * 0.35) {
+    c = mix(uPgFloor * 1.6, wall * 0.6, step(1.07, pp.y)); // fabric panel + worktop edge
+    hp = pp;
+  }
+  // depth falloff + light pool from the ceiling
+  float depth = hp.z / R.z;
+  vec3 amb = mix(vec3(0.20), vec3(0.06), uPgDay); // dark rooms read darker in daylight (exterior is brighter)
+  vec3 light = lit ? lc * (0.55 + 0.45 * smoothstep(0.0, R.y, hp.y)) : amb;
+  c *= light * mix(1.0, 0.6, depth);
+  // blinds: hashed per room, slats drawn on the glass plane from the top of the storey down
+  float bl = uPgBlinds * step(0.55, h3) * (0.25 + 0.6 * h4);
+  if (p.y > R.y * (1.0 - bl) - 0.02) {
+    float slat = 0.75 + 0.25 * step(0.5, fract(p.y * 14.0));
+    c = vec3(0.78, 0.76, 0.70) * slat * (lit ? 0.55 + 0.45 * lc : vec3(0.45));
+  }
+  // slab edge / ceiling plenum between storeys (opaque band at the glass plane)
+  c *= step(0.18, p.y) * step(p.y, R.y - 0.05) * 0.85 + 0.15;
+  return c * uPgStrength;
+}`;
+
+const PG_FRAG_EMISSIVE = /* glsl */ `
+#include <emissivemap_fragment>
+{
+  vec3 pgV = normalize(vPgW - cameraPosition);
+  vec3 pgN = normalize(vPgN);
+  if (dot(pgV, pgN) > 0.0) pgN = -pgN; // seen from inside: the room is on the other side
+  float pgC = clamp(dot(-pgV, pgN), 0.0, 1.0);
+  float pgF = 0.04 + 0.96 * pow(1.0 - pgC, 5.0);
+  totalEmissiveRadiance += pgInterior(vPgW, pgV, pgN) * (1.0 - pgF);
+  diffuseColor.rgb *= 0.12; // glass: almost no diffuse, the room + reflection carry the look
+  #ifndef USE_ENVMAP
+    // no env / probe yet: a cheap analytic sky reflection so the pane still reads as glass
+    vec3 pgR = reflect(pgV, pgN);
+    vec3 pgSky = mix(vec3(0.62, 0.68, 0.74), vec3(0.22, 0.40, 0.70), clamp(pgR.y * 1.6, 0.0, 1.0));
+    pgSky = mix(vec3(0.20, 0.19, 0.17), pgSky, smoothstep(-0.12, 0.04, pgR.y));
+    totalEmissiveRadiance += pgSky * pgF * uPgFres * 0.8;
+  #endif
+}`;
+
+const PG_FRAG_FRESNEL = /* glsl */ `
+#include <lights_fragment_end>
+{
+  vec3 pgV = normalize(vPgW - cameraPosition);
+  float pgC = abs(dot(pgV, normalize(vPgN)));
+  reflectedLight.indirectSpecular *= 1.0 + uPgFres * pow(1.0 - pgC, 5.0) * 2.5 + 0.35 * uPgFres;
+}`;
+
+/**
+ * Opaque glass with a parallax interior (see header).
+ * @param {object} opts
+ *   room      [width, storey, depth] metres (default [3.6, 3.9, 5.5]) - match the facade's bay and floor height
+ *   lit       fraction of lit rooms (0..1, default 0.55)
+ *   warm/cool interior light colours (Color | hex | [r,g,b])
+ *   wall/floor interior albedo
+ *   strength  interior brightness multiplier (default 1)
+ *   blinds    0..1 how many rooms may have blinds (default 1)
+ *   fresnel   reflection boost (default 1)
+ *   day       1 = daylight (unlit rooms darker), 0 = night
+ *   seed      varies the room hash between buildings sharing a grid
+ *   color, envMapIntensity, name, any other MeshStandardMaterial params via opts.params
+ */
+export function parallaxGlassMaterial(opts = {}) {
+  const m = new MeshStandardMaterial({
+    color: opts.color ?? 0x8fa3b2, roughness: opts.roughness ?? 0.05, metalness: opts.metalness ?? 0.12,
+    envMapIntensity: opts.envMapIntensity ?? 1.4, ...(opts.params || {}),
+  });
+  m.name = opts.name ?? 'campus_parallax_glass';
+  const room = opts.room ?? [3.6, 3.9, 5.5];
+  const U = {
+    uPgRoom: { value: new Vector3(...room) },
+    uPgWarm: { value: v3(opts.warm, new Vector3(1.0, 0.80, 0.56)) },
+    uPgCool: { value: v3(opts.cool, new Vector3(0.80, 0.90, 1.0)) },
+    uPgWall: { value: v3(opts.wall, new Vector3(0.62, 0.60, 0.56)) },
+    uPgFloor: { value: v3(opts.floor, new Vector3(0.16, 0.16, 0.17)) },
+    uPgLit: { value: opts.lit ?? 0.55 },
+    uPgSeed: { value: opts.seed ?? 0 },
+    uPgStrength: { value: opts.strength ?? 1 },
+    uPgBlinds: { value: opts.blinds ?? 1 },
+    uPgFres: { value: opts.fresnel ?? 1 },
+    uPgDay: { value: opts.day ?? 1 },
+  };
+  m.userData.campusProbe = opts.probe ?? true;
+  m.userData.parallaxGlass = U; // live-tweakable uniforms (e.g. night: uPgDay 0, uPgLit 0.7)
+  m.onBeforeCompile = (s) => {
+    Object.assign(s.uniforms, U);
+    s.vertexShader = s.vertexShader
+      .replace('#include <common>', '#include <common>' + PG_VERT_HEAD)
+      .replace('#include <project_vertex>', '#include <project_vertex>' + PG_VERT_BODY);
+    s.fragmentShader = s.fragmentShader
+      .replace('#include <common>', '#include <common>' + PG_FRAG_HEAD)
+      .replace('#include <emissivemap_fragment>', PG_FRAG_EMISSIVE)
+      .replace('#include <lights_fragment_end>', PG_FRAG_FRESNEL);
+  };
+  m.customProgramCacheKey = () => 'campus_parallax_glass_v1';
+  return m;
+}
+
+/**
+ * See-through architectural glazing for enterable interiors (see header).
+ * @param {object} opts
+ *   tint      glass body colour (default pale green-grey)
+ *   edge      edge tint at grazing angles (default green-blue)
+ *   minAlpha  head-on opacity (default 0.10), maxAlpha grazing opacity (default 0.82), power Schlick exponent (default 5)
+ *   envMapIntensity, name, params (extra MeshStandardMaterial params)
+ */
+export function clearArchGlassMaterial(opts = {}) {
+  const m = new MeshStandardMaterial({
+    color: opts.tint ?? 0xc8dcd6, roughness: opts.roughness ?? 0.04, metalness: opts.metalness ?? 0.0,
+    envMapIntensity: opts.envMapIntensity ?? 1.6, transparent: true, depthWrite: false, side: DoubleSide, opacity: 1,
+    ...(opts.params || {}),
+  });
+  m.name = opts.name ?? 'campus_clear_glass';
+  const U = {
+    uCgMin: { value: opts.minAlpha ?? 0.10 },
+    uCgMax: { value: opts.maxAlpha ?? 0.82 },
+    uCgPow: { value: opts.power ?? 5.0 },
+    uCgEdge: { value: v3(opts.edge, new Vector3(0.52, 0.76, 0.72)) },
+  };
+  m.userData.campusProbe = opts.probe ?? true;
+  m.userData.clearGlass = U;
+  m.onBeforeCompile = (s) => {
+    Object.assign(s.uniforms, U);
+    s.fragmentShader = s.fragmentShader
+      .replace('#include <common>', '#include <common>\nuniform float uCgMin, uCgMax, uCgPow; uniform vec3 uCgEdge;')
+      .replace('#include <opaque_fragment>', `{
+        float cgC = clamp(abs(dot(normalize(normal), normalize(vViewPosition))), 0.0, 1.0);
+        float cgF = pow(1.0 - cgC, uCgPow);
+        diffuseColor.a = mix(uCgMin, uCgMax, cgF) * opacity;
+        outgoingLight = mix(outgoingLight, outgoingLight * uCgEdge * 1.25, clamp(cgF * 1.4, 0.0, 1.0));
+      }
+      #include <opaque_fragment>`);
+  };
+  m.customProgramCacheKey = () => 'campus_clear_glass_v1';
+  return m;
+}
+
+/** Convenience: swap every glass-like material in a group (name/userData match or a predicate) for one of the above. */
+export function upgradeGlass(group, make = () => parallaxGlassMaterial(), test = (mat) => /glass/i.test(mat.name || '')) {
+  const cache = new Map();
+  let n = 0;
+  group.traverse((o) => {
+    if (!o.isMesh) return;
+    const swap = (mat) => {
+      if (!mat || !test(mat)) return mat;
+      if (!cache.has(mat)) cache.set(mat, make(mat));
+      n++;
+      return cache.get(mat);
+    };
+    o.material = Array.isArray(o.material) ? o.material.map(swap) : swap(o.material);
+  });
+  return n;
+}

@@ -10,6 +10,20 @@
 //  - a module that throws, times out or returns no group is reported in `failed` and its footprints keep their massing.
 // Old special modules: when hotspots/belltower.js (or walc.js) is absent or fails, the caller falls back to landmarks.js / walc.js.
 // `floor(x, z)` (optional extension, walk mode): walkable height of raised decks/terraces, undefined elsewhere (G1's walc.js).
+//
+// Terrain + enterable-interior contract (Wave 1D; all optional, old modules are unchanged):
+//  - `terrainAware: true` — the module already placed its geometry on G.terrain (world y). Otherwise the loader lifts the module
+//    onto the terrain: compact modules (bbox diagonal <= 160 m) get one baseY = terrain.footprintBaseY(solids hull, else bbox)
+//    added to group.position.y; sprawling modules (vehicles, scattered props) get one baseY per direct child. The terrain is
+//    flattened under every lifted footprint (blended over 5 m) so its ground meets the module flush.
+//  - `solids`: legacy [[x,z]...][] or { poly: [[x,z]...], baseY?, topY?, surface? } (y relative to the module's base unless
+//    terrainAware). Legacy prisms span [baseY - 2, baseY + top] (2 m plinth skirt below the slope).
+//  - `boxes`: [{ min: [x,y,z], max: [x,y,z], surface?, noNav? }] -> G.physics.addBox (slabs, mezzanines, lintels, stair steps
+//    <= 0.24 m, counters). Ground-level boxes 0.9 m+ tall without noNav also block the nav grid.
+//  - `interiorBoxes`: [{ min, max }] -> hifi/index.js puts the one containing the camera into level.interiorBoxes[0].
+//  - `lights`: PointLight[] (added to the group when parentless), visible only within 55 m of the camera.
+//  - `navOpen`: [[x, z, r] | [x0, z0, x1, z1, width]] -> carved walkable on the nav grid (doorways, lobbies).
+//  - walk mode floor: `floor(x, z)` (+ baseY) and every box top within a step of the feet, else terrain.heightAt(x, z).
 // URL: ?hot=a,b (only these), ?hot=0 (none), ?stubs=1 (also load the integrator's test stubs from src/campus/hifi/stubs/).
 import { Box3, ExtrudeGeometry, Frustum, Matrix4, Mesh, MeshStandardMaterial, Shape, Sphere, Vector2, Vector3 } from 'three';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
@@ -85,6 +99,160 @@ function solidTop(H, poly, fallback) {
   return Math.min(90, Math.max(1.2, t));
 }
 
+const SPRAWL = 160, PLINTH = 2, FLAT_BLEND = 5;
+const polyOf = (p) => (Array.isArray(p) ? p : p && Array.isArray(p.poly) ? p.poly : null);
+const v3 = (a) => (Array.isArray(a) ? new Vector3(+a[0], +a[1], +a[2]) : new Vector3(+a.x, +a.y, +a.z));
+const rectPoly = (b, pad = 0) => [[b[0] - pad, b[1] - pad], [b[2] + pad, b[1] - pad], [b[2] + pad, b[3] + pad], [b[0] - pad, b[3] + pad]];
+function hull(pts) { // monotone chain, [[x,z]...]
+  const p = pts.slice().sort((a, b) => a[0] - b[0] || a[1] - b[1]);
+  if (p.length < 3) return p;
+  const cr = (o, a, b) => (a[0] - o[0]) * (b[1] - o[1]) - (a[1] - o[1]) * (b[0] - o[0]);
+  const lo = [], up = [];
+  for (const q of p) { while (lo.length >= 2 && cr(lo[lo.length - 2], lo[lo.length - 1], q) <= 0) lo.pop(); lo.push(q); }
+  for (let i = p.length - 1; i >= 0; i--) { const q = p[i]; while (up.length >= 2 && cr(up[up.length - 2], up[up.length - 1], q) <= 0) up.pop(); up.push(q); }
+  return lo.slice(0, -1).concat(up.slice(0, -1));
+}
+
+/**
+ * Lift a non-terrainAware module onto the terrain. Returns { baseY, baseAt(x, z) } where baseAt gives the lift applied at
+ * a point (per-child for sprawling modules). Flattens the terrain under the lifted footprints.
+ */
+function liftModule(T, h, box, solidPolys) {
+  const none = { baseY: 0, baseAt: () => 0, parts: [] };
+  if (!T || T.flat || !isFinite(box.min.x)) return none;
+  const diag = Math.hypot(box.max.x - box.min.x, box.max.z - box.min.z);
+  const clears = (h.clear || []).filter((p) => Array.isArray(p) && p.length > 2);
+  if (diag <= SPRAWL) {
+    const pts = solidPolys.flat().concat(clears.flat());
+    const ring = pts.length >= 3 ? hull(pts) : rectPoly([box.min.x, box.min.z, box.max.x, box.max.z]);
+    const baseY = T.footprintBaseY(ring);
+    h.group.position.y += baseY;
+    if (T.flattenPoly) T.flattenPoly(rectPoly(bbox2(ring.concat(rectPoly([box.min.x, box.min.z, box.max.x, box.max.z], -Math.min(4, diag * 0.1)))), 0.5), baseY, FLAT_BLEND);
+    return { baseY, baseAt: () => baseY, parts: [] };
+  }
+  // sprawling: one lift per direct child (scattered vehicles/props), the module median for children spanning everything
+  const parts = [], b = new Box3(), all = [];
+  h.group.updateMatrixWorld(true);
+  for (const ch of h.group.children) {
+    b.makeEmpty();
+    ch.traverse((o) => { if (o.geometry?.attributes?.position && !(o.isInstancedMesh && !o.count)) { const bb = new Box3().setFromObject(o); if (!bb.isEmpty() && bb.getSize(new Vector3()).length() > 0.05) b.union(bb); } });
+    if (b.isEmpty()) continue;
+    const r = [b.min.x, b.min.z, b.max.x, b.max.z];
+    all.push({ ch, r, d: Math.hypot(r[2] - r[0], r[3] - r[1]) });
+  }
+  const med = T.footprintBaseY(rectPoly([box.min.x, box.min.z, box.max.x, box.max.z]));
+  for (const a of all) {
+    const y = a.d <= SPRAWL ? T.footprintBaseY(rectPoly(a.r)) : med;
+    a.ch.position.y += y;
+    if (a.d <= SPRAWL) { parts.push({ bb: a.r, y }); if (T.flattenPoly) T.flattenPoly(rectPoly(a.r, 0.5), y, FLAT_BLEND); }
+  }
+  const baseAt = (x, z) => { for (const q of parts) if (x >= q.bb[0] - 0.5 && x <= q.bb[2] + 0.5 && z >= q.bb[1] - 0.5 && z <= q.bb[3] + 0.5) return q.y; return med; };
+  return { baseY: med, baseAt, parts };
+}
+
+/** one built module -> loader record (solids with world base/top, boxes, interiors, lights, nav carve, floor) */
+function postProcess(G, name, h) {
+  const T = G.terrain || null;
+  const aware = !!h.terrainAware;
+  const H = heightField(h.group), box = groupBox(h.group);
+  const gTop0 = isFinite(box.max.y) ? box.max.y : 10;
+  const raw = (h.solids || []).map((p) => ({ src: p, poly: polyOf(p) })).filter((q) => q.poly && q.poly.length > 2);
+  raw.forEach((q) => { q.poly = q.poly.map((r) => [+r[0], +r[1]]); });
+  const lift = aware ? { baseY: 0, baseAt: () => 0, parts: [] } : liftModule(T, h, box, raw.map((q) => q.poly));
+  const solids = raw.map(({ src, poly }) => {
+    const area = Math.abs(poly.reduce((a, q, i) => { const n = poly[(i + 1) % poly.length]; return a + q[0] * n[1] - n[0] * q[1]; }, 0)) / 2;
+    const bb = bbox2(poly), cx = (bb[0] + bb[2]) / 2, cz = (bb[1] + bb[3]) / 2;
+    const o = Array.isArray(src) ? {} : src;
+    const shift = lift.baseAt(cx, cz);
+    // heightField is in the module's own frame (measured before the lift)
+    let top = o.topY !== undefined ? +o.topY : solidTop(H, poly, area > 150 ? gTop0 : 3);
+    let base;
+    if (o.baseY !== undefined) base = +o.baseY + shift;
+    else base = (aware ? (T ? T.footprintBaseY(poly) : 0) : shift) - PLINTH;
+    if (aware && o.topY === undefined && T) top = Math.max(top, T.footprintBaseY(poly) + 1.2); // world tops already
+    const elevated = o.baseY !== undefined && (aware ? +o.baseY - (T ? T.footprintBaseY(poly) : 0) : +o.baseY) > 0.3;
+    return { poly, bb, base, top: top + (aware ? 0 : shift), relTop: aware ? top - base - PLINTH : top, surface: o.surface || 'concrete', elevated, noNav: !!o.noNav, noProxy: !!o.noProxy };
+  });
+  const boxes = (h.boxes || []).filter((q) => q && q.min && q.max).map((q) => {
+    const min = v3(q.min), max = v3(q.max), cx = (min.x + max.x) / 2, cz = (min.z + max.z) / 2, sh = lift.baseAt(cx, cz);
+    min.y += sh; max.y += sh;
+    return { min, max, surface: q.surface || 'concrete', noNav: !!q.noNav, ground: sh };
+  });
+  const interiorBoxes = (h.interiorBoxes || []).filter((q) => q && q.min && q.max).map((q) => {
+    const min = v3(q.min), max = v3(q.max), sh = lift.baseAt((min.x + max.x) / 2, (min.z + max.z) / 2);
+    min.y += sh; max.y += sh;
+    return { min, max };
+  });
+  const lights = (h.lights || []).filter((q) => q && q.isLight);
+  for (const lt of lights) if (!lt.parent) h.group.add(lt);
+  const navOpen = (h.navOpen || []).filter((q) => Array.isArray(q) && (q.length === 3 || q.length === 5));
+  const floor0 = typeof h.floor === 'function' ? h.floor : null;
+  const floor = floor0 && !aware ? (x, z) => { const y = floor0(x, z); return y === undefined || y === null ? y : y + lift.baseAt(x, z); } : floor0;
+  const c = isFinite(box.min.x) ? box.getCenter(new Vector3()) : new Vector3();
+  const radius = isFinite(box.min.x) ? Math.hypot(box.max.x - box.min.x, box.max.z - box.min.z) / 2 : 50;
+  return {
+    name, id: h.id || name, group: h.group, solids, clear: (h.clear || []).map((p) => ({ poly: p, bb: bbox2(p) })), view: h.view,
+    floor, centre: { x: c.x, z: c.z }, radius, top: gTop0 + lift.baseY, base: lift.baseY, stats: h.stats, update: h.update,
+    terrainAware: aware, boxes, interiorBoxes, lights, navOpen,
+  };
+}
+
+/** Carve hotspot navOpen corridors/discs into a buildNav() grid (needs nav._grid()). */
+export function carveNav(nav, hot) {
+  const g = nav && nav._grid ? nav._grid() : null;
+  if (!g) return 0;
+  const { blocked, w, h, minX, minZ, cell } = g;
+  let n = 0;
+  const open = (x0, z0, x1, z1, test) => {
+    for (let cz = Math.max(1, Math.floor((z0 - minZ) / cell)); cz <= Math.min(h - 2, Math.floor((z1 - minZ) / cell)); cz++)
+      for (let cx = Math.max(1, Math.floor((x0 - minX) / cell)); cx <= Math.min(w - 2, Math.floor((x1 - minX) / cell)); cx++) {
+        const px = minX + (cx + 0.5) * cell, pz = minZ + (cz + 0.5) * cell;
+        if (test(px, pz) && blocked[cz * w + cx]) { blocked[cz * w + cx] = 0; n++; }
+      }
+  };
+  for (const l of hot.list) for (const q of l.navOpen || []) {
+    if (q.length === 3) { const [x, z, r] = q; open(x - r, z - r, x + r, z + r, (px, pz) => (px - x) ** 2 + (pz - z) ** 2 <= r * r); }
+    else {
+      const [ax, az, bx, bz, wd] = q, r = wd / 2;
+      open(Math.min(ax, bx) - r, Math.min(az, bz) - r, Math.max(ax, bx) + r, Math.max(az, bz) + r, (px, pz) => {
+        const dx = bx - ax, dz = bz - az, L = dx * dx + dz * dz, t = L ? Math.max(0, Math.min(1, ((px - ax) * dx + (pz - az) * dz) / L)) : 0;
+        return (ax + dx * t - px) ** 2 + (az + dz * t - pz) ** 2 <= r * r;
+      });
+    }
+  }
+  return n;
+}
+
+/**
+ * Walk-mode floor: hotspot floor(x, z) hooks, then any hotspot box / elevated-solid top within a step (0.45 m) of the feet
+ * (slabs, stair treads, mezzanines from hotspots/lib/interior-kit.js), else the terrain.
+ * extra: more legacy floor(x, z) functions (old WALC / plaza; flat y relative to the terrain under them).
+ */
+export function makeWalkFloor(hot, terrain, extra = []) {
+  const ground = (x, z) => (terrain ? terrain.heightAt(x, z) : 0);
+  const mods = hot.list.map((l) => {
+    const polys = (l.solids || []).filter((s) => s.elevated);
+    if (!(l.boxes && l.boxes.length) && !polys.length) return null;
+    const bb = [Infinity, Infinity, -Infinity, -Infinity];
+    for (const b of l.boxes || []) { bb[0] = Math.min(bb[0], b.min.x); bb[1] = Math.min(bb[1], b.min.z); bb[2] = Math.max(bb[2], b.max.x); bb[3] = Math.max(bb[3], b.max.z); }
+    for (const s of polys) { bb[0] = Math.min(bb[0], s.bb[0]); bb[1] = Math.min(bb[1], s.bb[1]); bb[2] = Math.max(bb[2], s.bb[2]); bb[3] = Math.max(bb[3], s.bb[3]); }
+    return { bb, boxes: l.boxes || [], polys };
+  }).filter(Boolean);
+  const hooks = hot.list.map((l) => l.floor).filter(Boolean);
+  return (x, z, feetY = Infinity) => {
+    for (const f of hooks) { let y; try { y = f(x, z); } catch { y = undefined; } if (y !== undefined && y !== null) return y; }
+    let best = -Infinity;
+    const lim = feetY + 0.45;
+    for (const m of mods) {
+      if (x < m.bb[0] || x > m.bb[2] || z < m.bb[1] || z > m.bb[3]) continue;
+      for (const b of m.boxes) if (x >= b.min.x && x <= b.max.x && z >= b.min.z && z <= b.max.z && b.max.y <= lim && b.max.y > best) best = b.max.y;
+      for (const p of m.polys) if (p.top <= lim && p.top > best && x >= p.bb[0] && x <= p.bb[2] && z >= p.bb[1] && z <= p.bb[3] && inPoly(x, z, p.poly)) best = p.top;
+    }
+    for (const f of extra) { let y; try { y = f(x, z); } catch { y = undefined; } if (y !== undefined && y !== null) { const g = y + ground(x, z); if (g > best && g <= lim) best = g; } }
+    return Math.max(best, ground(x, z));
+  };
+}
+
 const withTimeout = (p, ms, name) => Promise.race([p, new Promise((_, no) => setTimeout(() => no(new Error(`${name}: build timed out after ${ms / 1000}s`)), ms))]);
 
 /**
@@ -118,18 +286,9 @@ export async function loadAllHotspots(G, zone, { protect = [], filter = param('h
     if (!r) continue;
     const { name, h } = r;
     try {
-      const H = heightField(h.group), box = groupBox(h.group);
-      const gTop = isFinite(box.max.y) ? box.max.y : 10;
-      const solids = (h.solids || []).filter((p) => Array.isArray(p) && p.length > 2).map((p) => {
-        const poly = p.map((q) => [+q[0], +q[1]]);
-        const area = Math.abs(poly.reduce((a, q, i) => { const n = poly[(i + 1) % poly.length]; return a + q[0] * n[1] - n[0] * q[1]; }, 0)) / 2;
-        return { poly, bb: bbox2(poly), top: solidTop(H, poly, area > 150 ? gTop : 3) };
-      });
-      const c = isFinite(box.min.x) ? box.getCenter(new Vector3()) : new Vector3();
-      const radius = isFinite(box.min.x) ? Math.hypot(box.max.x - box.min.x, box.max.z - box.min.z) / 2 : 50;
-      out.list.push({ name, id: h.id || name, group: h.group, solids, clear: (h.clear || []).map((p) => ({ poly: p, bb: bbox2(p) })), view: h.view, floor: typeof h.floor === 'function' ? h.floor : null, centre: { x: c.x, z: c.z }, radius, top: gTop, stats: h.stats, update: h.update });
+      out.list.push(postProcess(G, name, h));
       out.names.push(name);
-      out.solids.push(...solids.map((s) => s.poly));
+      out.solids.push(...out.list[out.list.length - 1].solids.map((s) => s.poly));
     } catch (e) { console.warn('[hotspots]', name, 'post-processing failed, keeping massing:', e); out.failed.push(name); }
   }
   // massing replacement
@@ -153,16 +312,21 @@ export function installHotspots(G, root, hot, { physics = true, hide = HIDE } = 
   const proxyMat = new MeshStandardMaterial({ color: 0xa08672, roughness: 0.9, metalness: 0 });
   for (const l of hot.list) {
     root.add(l.group);
-    if (physics && G.physics) for (const s of l.solids) {
-      const flat = s.poly.flatMap((p) => p);
-      try { G.physics.addPrism(flat, 0, s.top, { surface: 'concrete', noNav: true }); } catch (e) { console.warn('[hotspots] bad solid in', l.name, e); }
+    if (physics && G.physics) {
+      for (const s of l.solids) {
+        const flat = s.poly.flatMap((p) => p);
+        try { G.physics.addPrism(flat, s.base ?? 0, s.top, { surface: s.surface || 'concrete', noNav: true }); } catch (e) { console.warn('[hotspots] bad solid in', l.name, e); }
+      }
+      for (const b of l.boxes || []) {
+        try { G.physics.addBox([b.min.x, b.min.y, b.min.z], [b.max.x, b.max.y, b.max.z], { surface: b.surface, noNav: true }); } catch (e) { console.warn('[hotspots] bad box in', l.name, e); }
+      }
     }
     try { // far proxy: only solids taller than 2.5 m (piers, walls, buildings), not benches
-      const geos = l.solids.filter((s) => s.top > 2.5).map((s) => { const sh = new Shape(s.poly.map(([x, z]) => new Vector2(x, -z))); return new ExtrudeGeometry(sh, { depth: s.top, bevelEnabled: false }).rotateX(-Math.PI / 2); });
+      const geos = l.solids.filter((s) => !s.elevated && !s.noProxy && (s.relTop ?? s.top) > 2.5).map((s) => { const b0 = s.base ?? 0; const sh = new Shape(s.poly.map(([x, z]) => new Vector2(x, -z))); return new ExtrudeGeometry(sh, { depth: Math.max(0.5, s.top - b0), bevelEnabled: false }).rotateX(-Math.PI / 2).translate(0, b0, 0); });
       if (geos.length) { const g = mergeGeometries(geos.map((q) => q.toNonIndexed())); l.proxy = new Mesh(g, proxyMat); l.proxy.name = 'hotspot_proxy_' + l.name; l.proxy.visible = false; l.proxy.castShadow = false; root.add(l.proxy); geos.forEach((q) => q.dispose()); }
     } catch (e) { console.warn('[hotspots] proxy failed for', l.name, e); }
   }
-  const fr = new Frustum(), pm = new Matrix4(), sph = new Sphere(), cv = new Vector3();
+  const fr = new Frustum(), pm = new Matrix4(), sph = new Sphere(), cv = new Vector3(), lp = new Vector3(), LIGHT_D2 = 55 * 55;
   (G.campusTick = G.campusTick || []).push((t) => {
     const cam = G.camera;
     if (cam) {
@@ -170,10 +334,12 @@ export function installHotspots(G, root, hot, { physics = true, hide = HIDE } = 
       const p = cam.getWorldPosition(cv);
       for (const l of hot.list) {
         const d = Math.hypot(p.x - l.centre.x, p.z - l.centre.z) - l.radius;
-        sph.center.set(l.centre.x, l.top / 2, l.centre.z); sph.radius = Math.hypot(l.radius, l.top / 2) + 60;
+        const hb = (l.base || 0), ht = Math.max(1, l.top - hb);
+        sph.center.set(l.centre.x, hb + ht / 2, l.centre.z); sph.radius = Math.hypot(l.radius, ht / 2) + 60;
         const inView = fr.intersectsSphere(sph);
         l.group.visible = inView && d < hide;
         if (l.proxy) l.proxy.visible = inView && d >= hide;
+        if (l.lights && l.lights.length) for (const lt of l.lights) { lt.getWorldPosition(lp); lt.visible = l.group.visible && lp.distanceToSquared(p) < LIGHT_D2; }
       }
     }
     for (const l of hot.list) if (l.update && l.group.visible) { try { l.update(t); } catch (e) { if (!l.err) { l.err = 1; console.warn('[hotspots]', l.name, 'update threw', e); } } }
@@ -181,7 +347,10 @@ export function installHotspots(G, root, hot, { physics = true, hide = HIDE } = 
 }
 
 /** nav-grid footprints for the solids (loadCampus-shaped) */
-export const navFootprints = (hot) => hot.list.flatMap((l) => l.solids.map((s) => ({ id: l.id, poly: s.poly.flatMap((p) => p), base: 0, top: s.top, minX: s.bb[0], minZ: s.bb[1], maxX: s.bb[2], maxZ: s.bb[3] })));
+export const navFootprints = (hot) => hot.list.flatMap((l) => [
+  ...l.solids.filter((s) => !s.elevated && !s.noNav).map((s) => ({ id: l.id, poly: s.poly.flatMap((p) => p), base: s.base ?? 0, top: s.top, minX: s.bb[0], minZ: s.bb[1], maxX: s.bb[2], maxZ: s.bb[3] })),
+  ...(l.boxes || []).filter((b) => !b.noNav && b.min.y <= b.ground + 0.3 && b.max.y >= b.ground + 0.9).map((b) => ({ id: l.id, poly: [b.min.x, b.min.z, b.max.x, b.min.z, b.max.x, b.max.z, b.min.x, b.max.z], base: b.min.y, top: b.max.y, minX: b.min.x, minZ: b.min.z, maxX: b.max.x, maxZ: b.max.z })),
+]);
 
 /** true when (x,z) is inside a hotspot `clear` polygon or within `pad` m of a hotspot solid's box */
 export function hotspotCovers(hot, pad = 0.8) {

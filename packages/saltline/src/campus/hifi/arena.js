@@ -29,6 +29,7 @@ export function createArenas(G, nav, { now = () => performance.now() / 1000 } = 
   const usable = ARENAS.filter((a) => { let n = 0; for (let k = 0; k < 24; k++) { const r = 10 + (k % 4) * 25, t = k * 2.4; if (walk(a.x + Math.cos(t) * r, a.z + Math.sin(t) * r)) n++; } return n >= 6; });
   let cur = usable.find((a) => a.id === pin) || usable[0] || ARENAS[0], since = now(), pending = null;
   const los = (a, b) => { try { return G.physics.lineOfSight(a, b); } catch { return false; } };
+  const gy = (x, z) => (G.terrain ? G.terrain.heightAt(x, z) : 0); // feet on the campus terrain
   const nearest = (x, z) => usable.reduce((b, a) => (Math.hypot(a.x - x, a.z - z) < Math.hypot(b.x - x, b.z - z) ? a : b), usable[0] || cur);
 
   const api = {
@@ -38,7 +39,7 @@ export function createArenas(G, nav, { now = () => performance.now() / 1000 } = 
     /** position for a new bot: 40-120 m from the player, inside the arena, walkable, preferring no line of sight */
     botSpawn(pp) {
       let best = null, bs = -1e9;
-      const eye = new Vector3(pp.x, 1.6, pp.z), q = new Vector3();
+      const eye = new Vector3(pp.x, gy(pp.x, pp.z) + 1.6, pp.z), q = new Vector3();
       for (let k = 0; k < 24; k++) {
         const a = G.rng ? G.rng() * 6.2832 : Math.random() * 6.2832, d = 40 + (G.rng ? G.rng() : Math.random()) * 80;
         let x = pp.x + Math.cos(a) * d, z = pp.z + Math.sin(a) * d;
@@ -48,8 +49,8 @@ export function createArenas(G, nav, { now = () => performance.now() / 1000 } = 
         const dp = Math.hypot(x - pp.x, z - pp.z);
         if (dp < 25) continue;
         let s = -Math.abs(dp - 70) * 0.3 + Math.random() * 8;
-        if (!los(q.set(x, 1, z), eye)) s += 20;
-        if (s > bs) { bs = s; best = new Vector3(x, 0, z); }
+        if (!los(q.set(x, gy(x, z) + 1, z), eye)) s += 20;
+        if (s > bs) { bs = s; best = new Vector3(x, gy(x, z), z); }
       }
       return best;
     },
@@ -65,7 +66,7 @@ export function createArenas(G, nav, { now = () => performance.now() / 1000 } = 
         if (d > bs) { bs = d; best = { x, z }; }
       }
       if (!best) { const p = nav.randomPoint({ x: cur.x, z: cur.z }, RADIUS); best = { x: p.x, z: p.z }; }
-      return { pos: new Vector3(best.x, 0, best.z), yaw: Math.atan2(-(cur.x - best.x), -(cur.z - best.z)) };
+      return { pos: new Vector3(best.x, gy(best.x, best.z), best.z), yaw: Math.atan2(-(cur.x - best.x), -(cur.z - best.z)) };
     },
     /** fast travel: the arena follows the player (immediately; bots are retired by the caller) */
     moveTo(x, z) { const a = nearest(x, z); if (a) { cur = a; since = now(); pending = null; } return cur; },

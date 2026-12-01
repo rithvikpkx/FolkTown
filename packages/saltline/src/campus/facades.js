@@ -180,6 +180,7 @@ function building(f, S, level, get) {
     }
   }
   if (S.base.h > 0) { strip(T, 0.06, y0, 0.06, y0 + S.base.h); strip(T, 0.06, y0 + S.base.h, 0, y0 + S.base.h); } // water table
+  if (f.plinth > 0) strip(T, S.base.h > 0 ? 0.06 : 0, y0 - f.plinth, S.base.h > 0 ? 0.06 : 0, y0); // terrain plinth skirt: hides the slope gap below base
   if (S.roof.type === 'eave') {
     const e = S.roof.eave, ins = S.roof.inset;
     strip(T, 0, top - zone, 0, top);
@@ -198,10 +199,10 @@ function building(f, S, level, get) {
 }
 
 function farBuilding(f, get) {
-  const R = ring(f.poly), n = R.length, S = get.S, top = f.top, y0 = f.base, W = get('farwall');
+  const R = ring(f.poly), n = R.length, S = get.S, top = f.top, y0 = f.base, yb = y0 - (f.plinth || 0), W = get('farwall');
   for (let i = 0; i < n; i++) {
-    const a = R[i], b = R[(i + 1) % n], L = Math.hypot(b[0] - a[0], b[1] - a[1]), nb = Math.max(1, Math.round(L / S.bay)), v1 = (top - y0) / S.floorH;
-    W.q([a[0], y0, a[1]], [a[0], top, a[1]], [b[0], top, b[1]], [b[0], y0, b[1]], null, [[0, 0], [0, v1], [nb, v1], [nb, 0]]);
+    const a = R[i], b = R[(i + 1) % n], L = Math.hypot(b[0] - a[0], b[1] - a[1]), nb = Math.max(1, Math.round(L / S.bay)), v1 = (top - y0) / S.floorH, v0 = (yb - y0) / S.floorH;
+    W.q([a[0], yb, a[1]], [a[0], top, a[1]], [b[0], top, b[1]], [b[0], yb, b[1]], null, [[0, v0], [0, v1], [nb, v1], [nb, v0]]);
   }
   cap(get('roof'), R, top);
 }
@@ -249,7 +250,7 @@ export function buildFacades(G, data, root, opts = {}) {
     const S = styleFor(f.id, styles);
     S.gc = new Color(S.glass);
     const P = opts.photos && opts.photos[f.id]; // from public/campus/facades/manifest.json (tools/facade-extract.py)
-    if (P && P.map) S.photo = { id: f.id, map: P.map, w: P.w, h: P.h, y0: P.y0, color: P.color };
+    if (P && P.map) S.photo = { id: f.id, map: P.map, w: P.w, h: P.h, y0: (P.y0 ?? 0) + (f.lifted || 0), color: P.color }; // f.lifted: terrain base offset (terrain.liftFootprint)
     else if (P && P.fallback) S.wall = { ...S.wall, mat: P.mat, color: '#' + new Color(P.color).multiplyScalar(1.45).getHexString() }; // x1.45: the colour tints a mid-albedo brick/concrete texture // no usable photo: class + colour from the nearest photographed buildings
     const key = `${Math.floor((f.minX + f.maxX) / 2 / CHUNK)},${Math.floor((f.minZ + f.maxZ) / 2 / CHUNK)}`;
     const ch = chunks.get(key) || { near: new Map(), far: new Map(), pts: [], fps: [], styles: [] };

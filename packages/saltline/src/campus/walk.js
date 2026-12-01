@@ -178,9 +178,12 @@ export function walkInput() {
 export function walkPlayer(G) {
   const S0 = G.walkStart || { x: 8, z: 0, yaw: -Math.PI / 2 }; // hifi: spawn or ?at=<id> viewpoint
   const REGION = G.walkRegion || REGION0;
+  // ground: G.walkFloor(x, z, feetY) (hifi: hotspot floors/boxes + terrain), else the terrain heightfield, else flat 0
+  const ground = (x, z, feet) => (G.walkFloor ? G.walkFloor(x, z, feet) : G.terrain ? G.terrain.heightAt(x, z) : 0) ?? 0;
+  const y0 = ground(S0.x, S0.z, Infinity);
   const p = {
-    pos: new Vector3(S0.x, 0, S0.z), vel: new Vector3(), yaw: S0.yaw, pitch: 0, health: 100, maxHealth: 100, alive: true, onGround: true,
-    sprinting: false, crouching: false, ads: 0, speed: 0, eye: new Vector3(S0.x, EYE, S0.z), forward: new Vector3(1, 0, 0), enabled: true,
+    pos: new Vector3(S0.x, y0, S0.z), vel: new Vector3(), yaw: S0.yaw, pitch: 0, health: 100, maxHealth: 100, alive: true, onGround: true,
+    sprinting: false, crouching: false, ads: 0, speed: 0, eye: new Vector3(S0.x, y0 + EYE, S0.z), forward: new Vector3(1, 0, 0), enabled: true,
     reset() {}, damage() {}, heal() {}, addRecoil() {}, addShake() {}, update() {},
   };
   const cam = G.camera;
@@ -199,9 +202,12 @@ export function walkPlayer(G) {
       p.pos.x += (-s * f + c * r) * sp * soft * dt; p.pos.z += (-c * f - s * r) * sp * soft * dt;
       p.speed = f || r ? sp / 1 : 0;
       if (p.onGround && keys.has('Space')) { p.vel.y = 5; p.onGround = false; }
+      const feet = p.pos.y;
       p.vel.y -= 14 * dt; p.pos.y += p.vel.y * dt;
-      const fl = G.walkFloor ? G.walkFloor(p.pos.x, p.pos.z) : 0;
+      const fl = ground(p.pos.x, p.pos.z, feet);
       if (p.pos.y <= fl) { p.pos.y = fl; p.vel.y = 0; p.onGround = true; }
+      else if (p.onGround && p.vel.y <= 0 && p.pos.y - fl < 0.45) { p.pos.y = fl; p.vel.y = 0; } // follow slopes / steps down
+      else p.onGround = false;
       for (let k = 0; k < 2; k++) {
         for (const poly of G.walkSolids || []) pushOut(p.pos, poly);
         for (const t of G.walkTrees || []) {

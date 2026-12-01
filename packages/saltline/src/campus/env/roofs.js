@@ -3,15 +3,19 @@
 import { BufferGeometry, Float32BufferAttribute, Group, Mesh, MeshStandardMaterial, SRGBColorSpace, ShapeUtils, TextureLoader, Vector2 } from 'three';
 import ROOFS from '../roofs.json';
 
-/** Adds one mesh per atlas page to `root`; skip = building ids built elsewhere (hotspots, WALC). Returns triangle count. */
-export function addRoofs(zone, root, skip = [], base = import.meta.env.BASE_URL + 'campus/walk/') {
+/** Adds one mesh per atlas page to `root`; skip = building ids built elsewhere (hotspots, WALC). Returns triangle count.
+ *  4th argument: atlas URL prefix (string) or campus/terrain.js terrain (object with liftBase) — then each cap is raised by the
+ *  building's terrain base (same cached value terrain.liftFootprint gave the walls). */
+export function addRoofs(zone, root, skip = [], base = import.meta.env.BASE_URL + 'campus/walk/', terrain = null) {
+  if (base && typeof base === 'object') { terrain = base; base = import.meta.env.BASE_URL + 'campus/walk/'; }
   const pages = ROOFS.pages.map(() => ({ p: [], uv: [] }));
   for (const c of zone.colliders) {
     const r = ROOFS.buildings[c.id];
     if (!r || skip.includes(c.id) || c.poly.length < 3) continue;
     const poly = c.poly.slice(), f = poly[0], l = poly[poly.length - 1];
     if (f[0] === l[0] && f[1] === l[1]) poly.pop();
-    const y = Math.max(c.topY, c.baseY + 0.5) + 0.035, [bx0, bz0, bx1, bz1] = r.box, [u0, v0, u1, v1] = r.uv;
+    const lift = terrain ? terrain.liftBase(c.id, poly) : 0;
+    const y = Math.max(c.topY, c.baseY + 0.5) + 0.035 + lift, [bx0, bz0, bx1, bz1] = r.box, [u0, v0, u1, v1] = r.uv;
     const pts = poly.map(([x, z]) => new Vector2(x, z));
     let tri;
     try { tri = ShapeUtils.triangulateShape(pts, []); } catch { continue; }

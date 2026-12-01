@@ -6,6 +6,12 @@ import {
   CanvasTexture,
   Color,
   CylinderGeometry,
+  DataTexture,
+  DataUtils,
+  HalfFloatType,
+  LinearFilter,
+  RedFormat,
+  ClampToEdgeWrapping,
   DoubleSide,
   Float32BufferAttribute,
   Group,
@@ -57,13 +63,33 @@ function tuftGeometry() {
   return g;
 }
 
-/** Returns a Mesh with update(camera, time). Call update every frame. */
+/** Half-float R texture of the terrain heightfield (texel centre i = node x0 + i*dx), cached per terrain. */
+const hTexCache = new WeakMap();
+export function terrainHeightTexture(terrain) {
+  if (!terrain?.heights || terrain.flat) return null;
+  let t = hTexCache.get(terrain);
+  if (t) return t;
+  const { nx, nz, heights } = terrain, h = new Uint16Array(nx * nz);
+  for (let k = 0; k < h.length; k++) h[k] = DataUtils.toHalfFloat(heights[k]);
+  t = new DataTexture(h, nx, nz, RedFormat, HalfFloatType);
+  t.magFilter = t.minFilter = LinearFilter;
+  t.wrapS = t.wrapT = ClampToEdgeWrapping;
+  t.generateMipmaps = false;
+  t.needsUpdate = true;
+  hTexCache.set(terrain, t);
+  return t;
+}
+
+/** Returns a Mesh with update(camera, time). Call update every frame. opts.terrain lifts every blade root onto the heightfield. */
 export function buildGrass(zone, opts = {}) {
   const mask = getMask(zone);
+  const TR = opts.terrain, hTex = terrainHeightTexture(TR);
   const u = {
     uCam: { value: new Vector3() }, uTime: { value: 0 },
     uMask: { value: mask.texture }, uOrg: { value: mask.origin }, uSize: { value: mask.size },
     uFar: { value: opts.far ?? 22 }, uY: { value: zone.ground?.heights?.[0] ?? 0 },
+    uHgt: { value: hTex }, uHOrg: { value: new Vector2(TR?.x0 ?? 0, TR?.z0 ?? 0) },
+    uHCell: { value: new Vector2(TR?.dx ?? 1, TR?.dz ?? 1) }, uHN: { value: new Vector2(TR?.nx ?? 1, TR?.nz ?? 1) },
   };
   const mat = new MeshStandardMaterial({ roughness: 0.85, metalness: 0, side: DoubleSide });
   mat.name = 'campus_grass';
@@ -73,6 +99,7 @@ export function buildGrass(zone, opts = {}) {
       .replace('#include <common>', `#include <common>
         uniform vec3 uCam; uniform float uTime, uFar, uY; uniform sampler2D uMask; uniform vec2 uOrg, uSize;
         attribute vec2 aCell; varying float vT; varying vec3 vTint;
+        ${hTex ? 'uniform sampler2D uHgt; uniform vec2 uHOrg, uHCell, uHN;\n        float terrainY(vec2 p){ return texture2D(uHgt, ((p - uHOrg) / uHCell + 0.5) / uHN).r; }' : 'float terrainY(vec2 p){ return 0.0; }'}
         vec3 h3(vec2 p){ vec3 q = fract(vec3(p.xyx) * vec3(0.1031, 0.1030, 0.0973)); q += dot(q, q.yzx + 33.33); return fract((q.xxy + q.yzz) * q.zyx); }
         float vnz(vec2 p){ vec2 i = floor(p), f = fract(p); f = f*f*(3.0-2.0*f);
           return mix(mix(h3(i).x, h3(i+vec2(1,0)).x, f.x), mix(h3(i+vec2(0,1)).x, h3(i+vec2(1,1)).x, f.x), f.y); }`)
@@ -99,7 +126,7 @@ export function buildGrass(zone, opts = {}) {
         float sway = sin(uTime * 1.7 + wpos.x * 0.45 + wpos.y * 0.3) * 0.045 + sin(uTime * 3.1 + wpos.x * 1.3) * 0.012;
         float lean = (0.10 + 0.22 * r2.z) * t * t * hgt;
         vec2 xz = wpos + rootOff + face * position.x * 0.019 * fade + vec2(face.y, -face.x) * (lean + sway * t * t * hgt * 4.0);
-        vec3 transformed = vec3(xz.x, uY + t * hgt, xz.y);
+        vec3 transformed = vec3(xz.x, uY + terrainY(wpos) + t * hgt, xz.y);
         vT = t;
         vTint = mix(vec3(0.9, 1.0, 0.8), vec3(1.15, 1.0, 0.55), vnz(wpos * 0.04)) * (0.8 + 0.4 * r2.z);`);
     s.fragmentShader = s.fragmentShader
@@ -109,7 +136,7 @@ export function buildGrass(zone, opts = {}) {
         vec3 gBase = mix(vec3(0.030, 0.095, 0.014), vec3(0.09, 0.07, 0.02), ${(opts.dry ?? 0).toFixed(2)}), gTip = mix(vec3(0.19, 0.40, 0.075), vec3(0.42, 0.34, 0.14), ${(opts.dry ?? 0).toFixed(2)});
         diffuseColor.rgb = mix(gBase, gTip, vT) * vTint * (0.65 + 0.35 * vT);`);
   };
-  mat.customProgramCacheKey = () => 'campus_grass_v1' + (opts.dry ?? 0);
+  mat.customProgramCacheKey = () => 'campus_grass_v2' + (opts.dry ?? 0) + (hTex ? 't' : '');
   const mesh = new Mesh(tuftGeometry(), mat);
   mesh.name = 'campus_grass';
   mesh.frustumCulled = false;
@@ -214,13 +241,19 @@ function leafMaterial(map) {
 
 const LOD_NEAR = 55, LOD_MID = 140, LOD_FAR = 650;
 
-/** Returns a Group with update(camera). Trees come from zone.trees, else zone.props (trunk cylinders in purdue-mall.json). */
-export function buildTrees(zone) {
-  if (vegMode.walk) return buildWalkTrees(zone);
+/** Returns a Group with update(camera). Trees come from zone.trees, else zone.props (trunk cylinders in purdue-mall.json).
+ *  opts.terrain plants each tree at terrain.heightAt(x, z) unless the tree already carries a world y. */
+export function buildTrees(zone, opts = {}) {
+  const TR = opts.terrain, y0 = zone.ground?.heights?.[0] ?? 0;
+  const yAt = (t) => t.y ?? (TR ? TR.heightAt(t.x, t.z) + y0 : y0);
+  if (vegMode.walk) {
+    const src = zone.trees?.length ? 'trees' : 'props';
+    return buildWalkTrees(TR ? { ...zone, [src]: (zone[src] ?? []).map((t) => ({ ...t, y: yAt(t) })) } : zone);
+  }
   const src = zone.trees?.length ? zone.trees : zone.props ?? [];
   const trees = src.map((t) => {
     const h = hash2(t.x, t.z);
-    return { x: t.x, z: t.z, y: zone.ground?.heights?.[0] ?? 0, s: 0.7 + h * 0.65, yaw: h * 25.13 % 6.2832, tint: new Color().setHSL(0.22 + hash2(t.z, t.x) * 0.07, 0.4, 0.78 + h * 0.3) };
+    return { x: t.x, z: t.z, y: yAt(t), s: 0.7 + h * 0.65, yaw: h * 25.13 % 6.2832, tint: new Color().setHSL(0.22 + hash2(t.z, t.x) * 0.07, 0.4, 0.78 + h * 0.3) };
   });
   const N = trees.length, leafTex = leafTexture(), billTex = billboardTexture();
   const lm = leafMaterial(leafTex);

@@ -51,13 +51,14 @@ export function buildFarLayer(lod, far) {
     if (!sc) supers.set(key, (sc = { W: new Bucket(wallM, true), R: new Bucket(roofM, true), aW: [], aR: [] }));
     c.fps.forEach((f, i) => {
       const S = c.styles[i], R = ring(f.poly), n = R.length, y0 = f.base, top = f.top, v1 = (top - y0) / FLOOR;
+      const yb = y0 - (f.plinth || 0), v0 = (yb - y0) / FLOOR; // terrain plinth: walls run 2 m below the lifted base
       tint.set(S.photo ? S.photo.color : S.wall.color);
       const col = [tint.r * 0.78, tint.g * 0.62, tint.b * 0.58];
       if (S.photo) col.splice(0, 3, tint.r * 0.9, tint.g * 0.9, tint.b * 0.9);
       const before = sc.W.p.length;
       for (let k = 0; k < n; k++) {
         const a = R[k], b = R[(k + 1) % n], L = Math.hypot(b[0] - a[0], b[1] - a[1]), nb = Math.max(1, Math.round(L / BAY));
-        sc.W.q([a[0], y0, a[1]], [a[0], top, a[1]], [b[0], top, b[1]], [b[0], y0, b[1]], col, [[0, 0], [0, v1], [nb, v1], [nb, 0]]);
+        sc.W.q([a[0], yb, a[1]], [a[0], top, a[1]], [b[0], top, b[1]], [b[0], yb, b[1]], col, [[0, v0], [0, v1], [nb, v1], [nb, v0]]);
       }
       for (let k = before; k < sc.W.p.length; k += 3) sc.aW.push(c.cx, c.cz, c.r);
       const rb = sc.R.p.length;

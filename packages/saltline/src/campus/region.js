@@ -53,12 +53,14 @@ export function massingOpts(zone, skip, far = 95) {
   return { skip, far, styles: { ...STYLES, buildings } };
 }
 
-/** hip roofs of the brick halls (the baked colliders carry `hip`); returns triangle count */
-export function addHips(zone, root, skip) {
+/** hip roofs of the brick halls (the baked colliders carry `hip`); returns triangle count.
+ *  terrain (campus/terrain.js, optional): each footprint is lifted onto its terrain base so the hip sits on the lifted wall top. */
+export function addHips(zone, root, skip, terrain = null) {
   const g = new Group(); g.name = 'region_hips';
   const wanted = new Map(zone.colliders.filter((c) => c.hip && !skip.includes(c.id)).map((c) => [c.id, c.hip]));
   let tris = 0;
   for (const f of loadCampus({ ...zone, colliders: zone.colliders.filter((c) => wanted.has(c.id)), landmarks: {} }).footprints) {
+    if (terrain) terrain.liftFootprint(f);
     const h = wanted.get(f.id), B = hip(f, h.rise, parseInt((roofOf(f.id)?.color ?? h.color).slice(1), 16)), m = B.mesh();
     m.castShadow = true; g.add(m); tris += B.p.length / 9;
   }

@@ -1,0 +1,12 @@
+{
+ "x0": -1520.0,
+ "z0": -980.0,
+ "dx": 3.0,
+ "dz": 3.0,
+ "nx": 671,
+ "nz": 498,
+ "minY": -9,
+ "maxY": 26,
+ "source": "USGS 3DEP IN_Statewide_Opt2_B2_2017 class 2, EPT depth<=10",
+ "datum": "metres relative to Bell Tower plaza (0,1)"
+}

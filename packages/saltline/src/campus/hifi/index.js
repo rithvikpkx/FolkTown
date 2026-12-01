@@ -10,25 +10,32 @@
 //   street: hifi/street.js (OSM furniture, road/crosswalk/pitch markings, water)
 // Gameplay: physics prisms for massing + hotspot solids + trees; nav grid from the same; hifi/arena.js picks where bots fight;
 // hifi/viewpoints.js gives fast travel (T menu, [ ] cycle, ?at=<id>).
+// Terrain: USGS 3DEP bare-earth heightfield (campus/terrain.js, baked by map-tools/src/bake-terrain.py) under everything —
+// ground mesh, grass/trees, street layer, massing (base = footprint median, 2 m plinth), hotspots (hifi/hotspots.js lift),
+// physics (Kn.terrain heightfield in mats.js: groundHeight, moveCapsule, raycast), spawns, viewpoints and walk mode.
+// Sky: env/sky.js daylight on both `/` and ?walk=1; hifi/probes.js reflection probes after level-ready.
 // URL: ?massing=0 (hide massing), ?far=<m> (near/far facade distance), ?hide=<m> (hotspot proxy distance), ?hot=, ?stubs=1,
-//      ?arena=<id>|free, ?at=<id>, ?prewarm=0 (skip the texture/shader prewarm, hifi/prewarm.js).
+//      ?arena=<id>|free, ?at=<id>, ?prewarm=0 (skip the texture/shader prewarm, hifi/prewarm.js), ?flat=1 (flat terrain),
+//      ?probes=0 (no reflection probes), ?tod= (sky preset).
 import { Group, TextureLoader, SRGBColorSpace, Vector3 } from 'three';
-import { Kn } from '../../game/common.js';
+import { Kn, Z0 } from '../../game/common.js';
+import { loadTerrain } from '../terrain.js';
 import { buildGround } from '../ground.js';
 import { buildGrass, buildTrees, vegMode } from '../vegetation.js';
 import { buildNav } from '../../modes/nav.js';
 import { buildFacades, loadFacadePhotos } from '../facades.js';
-import { loadCampus, addCollision, makeSunFollow } from '../index.js';
+import { loadCampus, addCollision } from '../index.js';
 import { massingOpts, addHips } from '../region.js';
 import { addRoofs } from '../env/roofs.js';
 import { build as buildLandmarks } from '../landmarks.js';
 import { BELLTOWER_HALF } from '../belltower.js';
 import { buildFarLayer } from './farlayer.js';
-import { loadAllHotspots, installHotspots, navFootprints, hotspotCovers, bbox2 } from './hotspots.js';
+import { loadAllHotspots, installHotspots, navFootprints, hotspotCovers, bbox2, carveNav, makeWalkFloor } from './hotspots.js';
 import { buildStreet } from './street.js';
 import { installViewpoints } from './viewpoints.js';
 import { createArenas } from './arena.js';
 import { installPrewarm } from './prewarm.js';
+import { installProbes } from './probes.js';
 
 const BASE = import.meta.env.BASE_URL + 'campus/';
 const param = (k) => new URLSearchParams(location.search).get(k);
@@ -48,6 +55,25 @@ const TOUR = [
   { pos: [150, 1.7, 330], look: [243, 12, 268] },
 ];
 
+// Sun shadow frustum follows the player (as campus/index.js makeSunFollow) but also in y, so slopes keep their shadows.
+function sunFollow(G, up = 21) {
+  const sun = G.render && G.render.sun;
+  if (!sun) return () => {};
+  const d = new Vector3(), right = new Vector3(), upv = new Vector3(), c = new Vector3(), Y = new Vector3(0, 1, 0);
+  return () => {
+    const cam = sun.shadow.camera, p = G.player && G.player.pos;
+    if (!p) return;
+    d.copy(Z0.dir).normalize(); // re-read: env/sky.js may change the sun after the level is built
+    right.crossVectors(d.clone().negate(), Y).normalize(); upv.crossVectors(right, d.clone().negate()).normalize();
+    const texel = (cam.right - cam.left) / (sun.shadow.mapSize.x || 2048);
+    c.set(p.x, (G.terrain ? G.terrain.heightAt(p.x, p.z) : 0) + up, p.z);
+    const sr = Math.round(c.dot(right) / texel) * texel - c.dot(right), su = Math.round(c.dot(upv) / texel) * texel - c.dot(upv);
+    c.addScaledVector(right, sr).addScaledVector(upv, su);
+    sun.target.position.copy(c); sun.position.copy(c).addScaledVector(d, 200);
+    sun.target.updateMatrixWorld(true); sun.updateMatrixWorld(true);
+  };
+}
+
 export async function buildHifi(G, zone, { walk = false } = {}) {
   const T0 = performance.now(), ms = {};
   const lap = (k, t) => (ms[k] = Math.round(performance.now() - t));
@@ -56,17 +82,25 @@ export async function buildHifi(G, zone, { walk = false } = {}) {
   const root = new Group(); root.name = 'level';
   G.scene.add(root);
 
-  // physics world: flat ground, zone-sized bounds (as buildCampus)
-  Object.assign(Kn, { groundY: 0, seaY: -300, quayX: 1e9 });
-  Kn.min.set(b.minX, 0, b.minZ); Kn.max.set(b.maxX, 120, b.maxZ);
+  // terrain first: hotspots (terrainAware ones read G.terrain), physics and every layer below sample it
+  let t = performance.now();
+  const terrain = await loadTerrain(BASE + 'hifi/');
+  G.terrain = terrain;
+  lap('terrain', t);
+  // sky + sun for both the shooter and walk mode (loads its HDRI in parallel with the hotspots)
+  const skyP = import('../env/sky.js').then((m) => m.installSky(G)).catch((e) => console.error('[hifi] sky failed', e));
+
+  // physics world: terrain heightfield (flat 0 with ?flat=1), zone-sized bounds (as buildCampus)
+  Object.assign(Kn, { groundY: 0, seaY: -300, quayX: 1e9, terrain: terrain.flat ? null : (x, z) => terrain.heightAt(x, z), terrainMinY: terrain.minY, terrainMaxY: terrain.maxY });
+  Kn.min.set(b.minX, Math.min(0, terrain.minY - 10), b.minZ); Kn.max.set(b.maxX, 120 + terrain.maxY, b.maxZ);
   G.physics.bounds.min.copy(Kn.min); G.physics.bounds.max.copy(Kn.max);
   G.physics.resetGrid();
 
   vegMode.walk = walk;
   if (walk) G.bellShaftTexture = await new Promise((r) => new TextureLoader().load(BASE + 'walk/tex/bell-shaft.jpg', (t) => { t.colorSpace = SRGBColorSpace; t.anisotropy = 8; r(t); }, undefined, () => r(null)));
 
-  // hotspots (parallel lazy chunks)
-  let t = performance.now();
+  // hotspots (parallel lazy chunks); non-terrainAware ones are lifted onto the terrain and flatten it under their pads
+  t = performance.now();
   const hot = await loadAllHotspots(G, zone);
   lap('hotspots', t);
   const has = (n) => hot.list.some((l) => l.name === n || l.id === n);
@@ -87,9 +121,10 @@ export async function buildHifi(G, zone, { walk = false } = {}) {
 
   // ground, grass, trees
   t = performance.now();
-  root.add(buildGround(zone, G.mats, { dir: 'walk/', aniso: walk ? 16 : 8, paveName: 'concrete', paveTile: 2.4 }));
-  const trees = zone.props.filter((p) => !covers(p.x, p.z) && !(plaza && plaza.mod.inPlaza(p.x, p.z, 1))).concat(plaza ? plaza.mod.plazaTrees() : []);
-  const grass = buildGrass(zone, walk ? { step: 0.17, far: 14 } : undefined), treeG = buildTrees({ ...zone, props: trees });
+  root.add(buildGround(zone, G.mats, { dir: 'walk/', aniso: walk ? 16 : 8, paveName: 'concrete', paveTile: 2.4, terrain }));
+  const trees = zone.props.filter((p) => !covers(p.x, p.z) && !(plaza && plaza.mod.inPlaza(p.x, p.z, 1))).concat(plaza ? plaza.mod.plazaTrees() : [])
+    .map((p) => ({ ...p, y: terrain.heightAt(p.x, p.z) }));
+  const grass = buildGrass(zone, { ...(walk ? { step: 0.17, far: 14 } : {}), terrain }), treeG = buildTrees({ ...zone, props: trees }, { terrain });
   root.add(grass, treeG);
   (G.campusTick = G.campusTick || []).push((tt) => { grass.update(G.camera, tt); treeG.update(G.camera); });
   lap('ground', t);
@@ -100,6 +135,7 @@ export async function buildHifi(G, zone, { walk = false } = {}) {
   const FAR = +param('far') || (walk ? 140 : 110);
   const mz = { ...zone, colliders: zone.colliders.filter((c) => !skipSet.has(c.id)) };
   const data = loadCampus(mz); // skips the Bell Tower footprint (zone.landmarks.bellTower) — drawn by landmarks.js or the hotspot
+  for (const f of data.footprints) terrain.liftFootprint(f); // base = footprint median terrain, top = base + height, 2 m plinth
   const massRoot = new Group(); massRoot.name = 'hifi_massing'; massRoot.visible = massing;
   root.add(massRoot);
   let stats = { chunks: 0, tris: 0 }, farL = null;
@@ -108,16 +144,19 @@ export async function buildHifi(G, zone, { walk = false } = {}) {
     stats = buildFacades(G, data, massRoot, { ...massingOpts(zone, skip, FAR), lazy: true, noFar: true, photos });
     farL = buildFarLayer(stats.lod, FAR); massRoot.add(farL);
     const hipIds = zone.colliders.filter((c) => c.hip).map((c) => c.id);
-    stats.hipTris = addHips(zone, massRoot, skip);
-    try { addRoofs(zone, massRoot, [...skip, ...hipIds]); } catch (e) { console.warn('[hifi] roofs', e); }
+    stats.hipTris = addHips(zone, massRoot, skip, terrain);
+    try { addRoofs(zone, massRoot, [...skip, ...hipIds], terrain); } catch (e) { console.warn('[hifi] roofs', e); }
   }
   lap('massing', t);
 
   // collision: massing prisms + trees; old landmarks; hotspot solids
-  addCollision(G.physics, { footprints: massing ? data.footprints : [], trees });
+  addCollision(G.physics, {
+    footprints: massing ? data.footprints.map((f) => ({ ...f, base: f.base - (f.plinth || 0) })) : [],
+    trees: trees.map((p) => ({ ...p, baseY: (p.baseY || 0) + p.y, topY: (p.topY || 0) + p.y })),
+  });
   buildLandmarks(G, { landmarks: { bellTower: old.tower ? L.bellTower : undefined, fountain: old.fountain ? L.fountain : undefined } }, root);
-  if (walcMod) for (const s of walcMod.WALC_SOLIDS) G.physics.addPrism(flat(s), 0, 12, { surface: 'concrete', noNav: true });
-  if (plaza) for (const s of plaza.group.solids) G.physics.addPrism(flat(s), 0, 0.8, { surface: 'concrete', noNav: true });
+  if (walcMod) for (const s of walcMod.WALC_SOLIDS) { const y = terrain.footprintBaseY(s); G.physics.addPrism(flat(s), y - 2, y + 12, { surface: 'concrete', noNav: true }); }
+  if (plaza) for (const s of plaza.group.solids) { const y = terrain.footprintBaseY(s); G.physics.addPrism(flat(s), y - 2, y + 0.8, { surface: 'concrete', noNav: true }); }
   const HIDE = +param('hide') || 650;
   installHotspots(G, root, hot, { hide: HIDE });
 
@@ -127,28 +166,28 @@ export async function buildHifi(G, zone, { walk = false } = {}) {
   const towerSq = (h) => [[L.bellTower.x - h, L.bellTower.z - h], [L.bellTower.x + h, L.bellTower.z - h], [L.bellTower.x + h, L.bellTower.z + h], [L.bellTower.x - h, L.bellTower.z + h]];
   const extra = [...(walcMod ? walcMod.WALC_SOLIDS : []), ...(old.tower ? [towerSq(BELLTOWER_HALF)] : []), ...(plaza ? plaza.group.solids : []), ...(old.fountain ? [circle(L.fountain.x, L.fountain.z, 7.5)] : []), ...water];
   const nav = buildNav({ bounds: b, footprints: [...(massing ? data.footprints : []), ...navFootprints(hot), ...extra.map((p) => navFp(p))], trees });
+  carveNav(nav, hot); // hotspot navOpen doorways / lobbies
   G.physics.nav = nav;
   lap('nav', t);
-  const spawnPos = (p) => ({ pos: new Vector3(p.x, 0, p.z), type: 'ground' });
+  const spawnPos = (p) => ({ pos: new Vector3(p.x, terrain.heightAt(p.x, p.z), p.z), type: 'ground' });
   const enemySpawns = [...zone.spawns.filter((s) => nav.isWalkable(s.x, s.z)).map(spawnPos), ...nav.lattice(40).map(spawnPos)];
 
   // street layer
   t = performance.now();
   let street = null;
-  try { street = buildStreet(G, zone, (x, z) => covers(x, z) || (plaza && plaza.mod.inPlaza(x, z, 2)) || (walcMod && walcMod.walcFloor(x, z) !== undefined)); root.add(street); } catch (e) { console.error('[hifi] street failed', e); }
+  try { street = buildStreet(G, zone, (x, z) => covers(x, z) || (plaza && plaza.mod.inPlaza(x, z, 2)) || (walcMod && walcMod.walcFloor(x, z) !== undefined), { terrain }); root.add(street); } catch (e) { console.error('[hifi] street failed', e); }
   lap('street', t);
 
   // walk-mode extras
   if (walk) {
-    try { await import('../env/sky.js').then((m) => m.installSky(G)); } catch (e) { console.error('[hifi] sky failed', e); }
     G.walkSolids = [
       ...(massing ? mz.colliders.filter((c) => c.poly.length > 2 && !(L.bellTower && c.id === L.bellTower.id)).map((c) => c.poly) : []),
       ...hot.solids, ...extra,
     ].map(withBB);
     G.walkTrees = trees;
-    // raised floors: hotspot floor(x, z) hooks (e.g. G1's walc.js terraces), then the old WALC / plaza floors
-    const floors = [...hot.list.map((l) => l.floor).filter(Boolean), walcMod && walcMod.walcFloor, plaza && plaza.mod.plazaFloor].filter(Boolean);
-    G.walkFloor = floors.length ? (x, z) => { for (const f of floors) { let y; try { y = f(x, z); } catch { y = undefined; } if (y !== undefined && y !== null) return y; } return 0; } : null;
+    // floors: hotspot floor(x, z) hooks (e.g. G1's walc.js terraces), hotspot boxes (stairs, slabs) within a step of the feet,
+    // the old WALC / plaza floors, else the terrain — walkPlayer calls G.walkFloor(x, z, feetY)
+    G.walkFloor = makeWalkFloor(hot, terrain, [walcMod && walcMod.walcFloor, plaza && plaza.mod.plazaFloor].filter(Boolean));
     G.plazaExclude = plaza ? (x, z) => plaza.mod.inPlaza(x, z, 1.5) : null;
     G.walkRegion = { minX: b.minX, maxX: b.maxX, minZ: b.minZ, maxZ: b.maxZ };
   }
@@ -163,11 +202,27 @@ export async function buildHifi(G, zone, { walk = false } = {}) {
 
   // prewarm: upload textures + compile materials of the whole level (hidden LODs and culled hotspots too) behind the loading screen
   const warm = param('prewarm') === '0' ? null : installPrewarm(G, root);
-  const follow = makeSunFollow(G, 21);
+  const probes = installProbes(G, () => hot.list.map((l) => l.group), { terrain });
+  await skyP;
+  const follow = sunFollow(G, 21);
+  // enterable interiors: the box containing the camera (else the nearest) goes first for render.js / rain masks
+  const interiors = hot.list.flatMap((l) => l.interiorBoxes || []);
+  const camP = new Vector3();
+  const pickInterior = () => {
+    if (!interiors.length || !G.camera) return;
+    G.camera.getWorldPosition(camP);
+    const inside = (q) => camP.x > q.min.x && camP.x < q.max.x && camP.z > q.min.z && camP.z < q.max.z && camP.y > q.min.y - 0.5 && camP.y < q.max.y;
+    const d2 = (q) => (inside(q) ? -1 : Math.max(q.min.x - camP.x, 0, camP.x - q.max.x) ** 2 + Math.max(q.min.z - camP.z, 0, camP.z - q.max.z) ** 2);
+    const list = interiors.slice();
+    list.sort((a, c) => d2(a) - d2(c));
+    const ib = level.interiorBoxes;
+    ib.length = 0;
+    for (let i = 0; i < Math.min(4, list.length); i++) ib.push(list[i]);
+  };
   const level = {
-    root, campus: data, hifi: { hot, old, nav, arena, viewpoints: vp, street, far: farL, massing: massRoot, ms, warm },
-    playerStart: { pos: new Vector3(start.x, 0, start.z), yaw: start.yaw },
-    spawns: zone.spawns, objectives: [], extraction: null, enemySpawns, zones: [], interiorBoxes: [],
+    root, campus: data, terrain, hifi: { hot, old, nav, arena, viewpoints: vp, street, far: farL, massing: massRoot, ms, warm, probes, terrain },
+    playerStart: { pos: new Vector3(start.x, terrain.heightAt(start.x, start.z), start.z), yaw: start.yaw },
+    spawns: zone.spawns, objectives: [], extraction: null, enemySpawns, zones: [], interiorBoxes: interiors.slice(0, 4),
     cinematicPath: TOUR, coverPoints: [], skylights: [], shedLights: [], placed: [], explosives: [],
     stats: { ...stats, buildings: data.footprints.length, props: trees.length, hotspots: hot.names.length, failed: hot.failed.length, farTris: farL ? farL.tris : 0, street: street ? street.tris : 0 },
     groundSurfaceAt: () => 'concrete',
@@ -176,6 +231,7 @@ export async function buildHifi(G, zone, { walk = false } = {}) {
     botLeash: arena ? arena.botLeash : Infinity,
     update() {
       follow();
+      pickInterior();
       if (G.campusTick) { const tt = performance.now() / 1000; for (const f of G.campusTick) f(tt); }
     },
   };

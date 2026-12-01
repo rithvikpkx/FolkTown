@@ -1,0 +1,569 @@
+// Modular enterable-interior kit for hotspot modules (lives in lib/ so import.meta.glob('hotspots/*.js') does not pick it up).
+//
+//   const K = createInterior({ baseY, origin: [x, z], yaw, materials });
+//   K.slab({ x0, z0, x1, z1 }, 0, { mat: 'floor' });                       // ground floor
+//   K.wallWithOpenings([0, 0], [30, 0], { y1: 8.4, doors: [{ u: 15, width: 2.4, y1: 2.7 }], windows: [...] });
+//   K.stairs({ x: 2, z: 4, dir: 0, width: 1.8, rise: 4.2 });
+//   K.slab({ x0, z0, x1, z1 }, 4.2, { holes: [{ x0: 1, z0: 3, x1: 3.2, z1: 11 }] });   // second floor with the stair hole
+//   ...
+//   return { id, group: K.group, ...K.finish() };                    // -> { solids, boxes, interiorBoxes, lights, navOpen }
+//
+// Coordinates: every kit call takes LOCAL metres (x, z in the interior frame, y above the interior's floor 0). The frame is
+// `origin` + rotation `yaw` (three.js rotation.y convention) in the xz plane and `baseY` vertically: K.group carries that
+// transform, so the merged geometry stays local. Collision is emitted in WORLD x/z with y = baseY + local y, following the
+// hifi/hotspots.js contract:
+//   - axis-aligned pieces (yaw a multiple of 90 deg) become `boxes` ({ min: [x,y,z], max: [x,y,z], surface, noNav });
+//   - rotated pieces become `solids` ({ poly: [[x,z]..], baseY, topY, surface, noNav }) i.e. vertical prisms with a y range.
+// Modules that place the interior on G.terrain themselves pass baseY = G.terrain.footprintBaseY(...) and return
+// terrainAware: true; others pass baseY 0 and the loader lifts group + collision together.
+//
+// Physics guarantees (checked by tools/cpu-check.mjs with game/mats.js moveCapsule):
+//   - wallWithOpenings splits the wall collider either side of every doorway (door.y0..y1 is open) and adds a lintel
+//     collider from door.y1 to the wall top, so a 1.8 m capsule walks through a 2.1 m+ door;
+//   - stairs emit one collider per step with stepH <= 0.22 m (< the 0.42 m step-up of moveCapsule) plus treads, risers,
+//     stringers and handrails; the last tread is flush with `y0 + rise` so it meets the upper slab.
+import { Color, Group, MeshStandardMaterial, PointLight } from 'three';
+import { Buf, std } from './common.js';
+import { clearArchGlassMaterial } from './glass.js';
+
+const DEF = {
+  wall: () => std({ color: 0xe9e4da, roughness: 0.92 }),
+  trim: () => std({ color: 0xbfb7a8, roughness: 0.8 }),
+  floor: () => std({ color: 0x8d8780, roughness: 0.55 }),
+  carpet: () => std({ color: 0x46525e, roughness: 0.98 }),
+  ceiling: () => std({ color: 0xf3f1eb, roughness: 0.95 }),
+  wood: () => std({ color: 0x9a6b40, roughness: 0.6 }),
+  metal: () => std({ color: 0x8a9096, roughness: 0.35, metalness: 0.65 }),
+  steel: () => std({ color: 0x5c6670, roughness: 0.45, metalness: 0.7 }),
+  dark: () => std({ color: 0x2a2c30, roughness: 0.7 }),
+  fabric: () => std({ color: 0x3d5a80, roughness: 0.95 }),
+  court: () => std({ color: 0xc99d63, roughness: 0.42 }),
+  paint: () => std({ color: 0xf2f2ee, roughness: 0.6 }),
+  gold: () => std({ color: 0xcfb991, roughness: 0.55 }), // Purdue Boilermaker Gold
+  rubber: () => std({ color: 0x303236, roughness: 0.9 }),
+  books: () => std({ vertexColors: true, roughness: 0.85 }),
+  light: () => new MeshStandardMaterial({ color: 0xffffff, emissive: 0xfff4e2, emissiveIntensity: 2.2, roughness: 0.4 }),
+  glass: () => clearArchGlassMaterial(),
+};
+
+const sub = (a, b) => [a[0] - b[0], a[1] - b[1], a[2] - b[2]];
+const crs = (a, b) => [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]];
+const dot = (a, b) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2];
+
+/**
+ * @param {object} o
+ *   baseY      world y of the local floor 0 (default 0)
+ *   origin     [x, z] world position of the local origin (default [0, 0])
+ *   yaw        rotation of the local frame about +y, radians (three.js convention, default 0)
+ *   materials  { key: Material } overrides for the default palette keys (wall, trim, floor, carpet, ceiling, wood, metal,
+ *              steel, dark, fabric, court, paint, gold, rubber, books, light, glass)
+ *   surface    default physics surface ('concrete')
+ *   name       group name
+ */
+export function createInterior(o = {}) {
+  const baseY = o.baseY ?? 0, origin = o.origin ?? [0, 0], yaw = o.yaw ?? 0;
+  const cy = Math.cos(yaw), sy = Math.sin(yaw);
+  const aligned = Math.abs(Math.sin(2 * yaw)) < 1e-6;
+  const group = new Group();
+  group.name = o.name ?? 'interior';
+  group.position.set(origin[0], baseY, origin[1]);
+  group.rotation.y = yaw;
+  const mats = new Map(), bufs = new Map();
+  const solids = [], boxes = [], interiorBoxes = [], lights = [], navOpen = [];
+  const SURF = o.surface ?? 'concrete';
+
+  /** local (x, z) -> world [x, z] (three.js Ry: x' = x cos + z sin, z' = -x sin + z cos) */
+  const toW = (x, z) => [origin[0] + x * cy + z * sy, origin[1] - x * sy + z * cy];
+  const mat = (k) => {
+    if (k && typeof k === 'object') return k;
+    if (!mats.has(k)) mats.set(k, o.materials?.[k] ?? (DEF[k] ? DEF[k]() : DEF.wall()));
+    return mats.get(k);
+  };
+  /** merged-geometry bucket for a material key or Material (colored: per-vertex colours) */
+  const buf = (k = 'wall', colored = false) => {
+    const m = mat(k), key = m.uuid + (colored ? 'c' : '');
+    if (!bufs.has(key)) bufs.set(key, new Buf(m, colored));
+    return bufs.get(key);
+  };
+  /** quad with explicit outward normal: flips the winding when needed (Buf normals come from the winding) */
+  const qn = (B, a, b, c, d, n, uvs, col) => {
+    const f = dot(crs(sub(b, a), sub(c, a)), n) >= 0;
+    if (f) B.q(a, b, c, d, 1, 1, uvs, col);
+    else B.q(a, d, c, b, 1, 1, uvs && [uvs[0], uvs[3], uvs[2], uvs[1]], col);
+  };
+  /** oriented box (centre cx,cy,cz; size sx,sy,sz; local rotation ry about y) into bucket B */
+  const box = (B, cx, cyy, cz, sx, syy, sz, ry = 0, col) => {
+    const c = Math.cos(ry), s = Math.sin(ry), hx = sx / 2, hy = syy / 2, hz = sz / 2;
+    const P = (x, y, z) => [cx + x * c + z * s, cyy + y, cz - x * s + z * c];
+    const N = (x, y, z) => [x * c + z * s, y, -x * s + z * c];
+    const v = [P(-hx, -hy, -hz), P(hx, -hy, -hz), P(hx, -hy, hz), P(-hx, -hy, hz), P(-hx, hy, -hz), P(hx, hy, -hz), P(hx, hy, hz), P(-hx, hy, hz)];
+    const uv = (w, h) => [[0, 0], [w, 0], [w, h], [0, h]];
+    qn(B, v[4], v[5], v[6], v[7], N(0, 1, 0), uv(sx, sz), col);
+    qn(B, v[0], v[3], v[2], v[1], N(0, -1, 0), uv(sz, sx), col);
+    qn(B, v[3], v[7], v[6], v[2], N(0, 0, 1), uv(sx, syy), col);
+    qn(B, v[1], v[5], v[4], v[0], N(0, 0, -1), uv(sx, syy), col);
+    qn(B, v[2], v[6], v[5], v[1], N(1, 0, 0), uv(sz, syy), col);
+    qn(B, v[0], v[4], v[7], v[3], N(-1, 0, 0), uv(sz, syy), col);
+  };
+  /** square-section beam between two local 3D points */
+  const beam = (B, p, q, w = 0.08, col) => {
+    const d = sub(q, p), L = Math.hypot(...d);
+    if (L < 1e-4) return;
+    const u = [d[0] / L, d[1] / L, d[2] / L];
+    let r = crs(u, [0, 1, 0]);
+    if (Math.hypot(...r) < 1e-3) r = [1, 0, 0];
+    const rl = Math.hypot(...r); r = [r[0] / rl, r[1] / rl, r[2] / rl];
+    const t = crs(r, u), h = w / 2;
+    const C = (sr, st, e) => [p[0] + d[0] * e + (r[0] * sr + t[0] * st) * h, p[1] + d[1] * e + (r[1] * sr + t[1] * st) * h, p[2] + d[2] * e + (r[2] * sr + t[2] * st) * h];
+    const corners = [[-1, -1], [1, -1], [1, 1], [-1, 1]];
+    for (let i = 0; i < 4; i++) {
+      const [a1, b1] = corners[i], [a2, b2] = corners[(i + 1) % 4];
+      const n = [r[0] * (a1 + a2) + t[0] * (b1 + b2), r[1] * (a1 + a2) + t[1] * (b1 + b2), r[2] * (a1 + a2) + t[2] * (b1 + b2)];
+      qn(B, C(a1, b1, 0), C(a2, b2, 0), C(a2, b2, 1), C(a1, b1, 1), n, [[0, 0], [w, 0], [w, L], [0, L]], col);
+    }
+  };
+  /**
+   * collider over a LOCAL polygon [[x,z]..] spanning local y0..y1. Axis-aligned rectangles (in world) -> boxes, else solids.
+   * opts: surface, noNav, noProxy
+   */
+  const collide = (poly, y0, y1, opts = {}) => {
+    if (!(y1 > y0) || poly.length < 3) return;
+    const W = poly.map(([x, z]) => toW(x, z));
+    const isRect = W.length === 4 && W.every((p, i) => { const q = W[(i + 1) % 4]; return Math.abs(p[0] - q[0]) < 1e-6 || Math.abs(p[1] - q[1]) < 1e-6; });
+    const surface = opts.surface ?? SURF, noNav = !!opts.noNav;
+    if (aligned && isRect) {
+      const xs = W.map((p) => p[0]), zs = W.map((p) => p[1]);
+      boxes.push({ min: [Math.min(...xs), baseY + y0, Math.min(...zs)], max: [Math.max(...xs), baseY + y1, Math.max(...zs)], surface, noNav });
+    } else {
+      solids.push({ poly: W, baseY: baseY + y0, topY: baseY + y1, surface, noNav, noProxy: !!opts.noProxy });
+    }
+  };
+  const rectPoly = (r) => [[r.x0, r.z0], [r.x1, r.z0], [r.x1, r.z1], [r.x0, r.z1]];
+  const normRect = (r) => ({ x0: Math.min(r.x0, r.x1), z0: Math.min(r.z0, r.z1), x1: Math.max(r.x0, r.x1), z1: Math.max(r.z0, r.z1) });
+  const navW = (ax, az, bx, bz, w) => { const a = toW(ax, az), b = toW(bx, bz); navOpen.push([a[0], a[1], b[0], b[1], w]); };
+
+  const K = {
+    group, baseY, origin, yaw, toW, mat, buf, box, beam, collide, solids, boxes, interiorBoxes, lights, navOpen,
+
+    /**
+     * Straight wall from local a [x,z] to b [x,z] with doors and windows.
+     * opts: y0 (0), y1/top (3.9), thick (0.25), mat ('wall'), revealMat ('trim'), surface, caps (true)
+     *   doors:   [{ u (centre metres from a) | u0,u1, width (1.8), y0 (wall y0), y1 (2.4), glass?: true -> doubleGlassDoors }]
+     *   windows: [{ u | u0,u1, width (1.6), y0 (y0+0.9), y1 (y1-0.6), glass (Material|key, default 'glass') }]
+     * Collision: full-height colliders between doors (windows stay solid), a lintel collider door.y1..top above each door,
+     * nothing in the door opening; a navOpen corridor through every door.
+     * @returns {{ length, doors: Array<{u0,u1,y0,y1,centre:[x,z]}> }}
+     */
+    wallWithOpenings(a, b, w = {}) {
+      const y0 = w.y0 ?? 0, y1 = w.y1 ?? w.top ?? 3.9, th = w.thick ?? 0.25, h2 = th / 2;
+      const L = Math.hypot(b[0] - a[0], b[1] - a[1]);
+      if (L < 1e-3) return { length: 0, doors: [] };
+      const ux = (b[0] - a[0]) / L, uz = (b[1] - a[1]) / L, nx = -uz, nz = ux;
+      const P = (u, v, side) => [a[0] + ux * u + nx * side * h2, v, a[1] + uz * u + nz * side * h2];
+      const span = (q, defW) => { const wd = q.width ?? defW, u0 = q.u0 ?? (q.u ?? L / 2) - wd / 2, u1 = q.u1 ?? (q.u ?? L / 2) + wd / 2; return [Math.max(0.05, u0), Math.min(L - 0.05, u1)]; };
+      const ops = [
+        ...(w.doors || []).map((d) => { const [u0, u1] = span(d, 1.8); return { kind: 'door', u0, u1, v0: d.y0 ?? y0, v1: Math.min(y1, d.y1 ?? y0 + 2.4), src: d }; }),
+        ...(w.windows || []).map((d) => { const [u0, u1] = span(d, 1.6); return { kind: 'window', u0, u1, v0: d.y0 ?? y0 + 0.9, v1: Math.min(y1, d.y1 ?? y1 - 0.6), src: d }; }),
+      ].filter((q) => q.u1 - q.u0 > 0.05 && q.v1 > q.v0).sort((p, q) => p.u0 - q.u0);
+      const W = buf(w.mat ?? 'wall'), RV = buf(w.revealMat ?? 'trim');
+      const n = [nx, 0, nz], m = [-nx, 0, -nz];
+      const rect = (u0, u1, v0, v1) => {
+        if (u1 - u0 < 1e-4 || v1 - v0 < 1e-4) return;
+        qn(W, P(u0, v0, 1), P(u1, v0, 1), P(u1, v1, 1), P(u0, v1, 1), n, [[u0, v0], [u1, v0], [u1, v1], [u0, v1]]);
+        qn(W, P(u1, v0, -1), P(u0, v0, -1), P(u0, v1, -1), P(u1, v1, -1), m, [[-u1, v0], [-u0, v0], [-u0, v1], [-u1, v1]]);
+      };
+      const us = [...new Set([0, L, ...ops.flatMap((q) => [q.u0, q.u1])])].sort((p, q) => p - q);
+      for (let i = 0; i + 1 < us.length; i++) {
+        const ua = us[i], ub = us[i + 1], mid = (ua + ub) / 2, op = ops.find((q) => mid > q.u0 && mid < q.u1);
+        if (!op) rect(ua, ub, y0, y1);
+        else { if (op.v0 > y0) rect(ua, ub, y0, op.v0); if (op.v1 < y1) rect(ua, ub, op.v1, y1); }
+      }
+      const out = { length: L, doors: [] };
+      for (const q of ops) {
+        const U = [ux, 0, uz];
+        qn(RV, P(q.u0, q.v0, -1), P(q.u0, q.v0, 1), P(q.u0, q.v1, 1), P(q.u0, q.v1, -1), U); // jamb facing +u
+        qn(RV, P(q.u1, q.v0, 1), P(q.u1, q.v0, -1), P(q.u1, q.v1, -1), P(q.u1, q.v1, 1), [-ux, 0, -uz]);
+        qn(RV, P(q.u0, q.v1, -1), P(q.u1, q.v1, -1), P(q.u1, q.v1, 1), P(q.u0, q.v1, 1), [0, -1, 0]); // head
+        if (q.v0 > y0 + 0.01) qn(RV, P(q.u0, q.v0, -1), P(q.u0, q.v0, 1), P(q.u1, q.v0, 1), P(q.u1, q.v0, -1), [0, 1, 0]); // sill
+        if (q.kind === 'window') {
+          const G = buf(q.src.glass ?? 'glass'), F = buf(w.frameMat ?? 'dark');
+          qn(G, P(q.u0, q.v0, 0), P(q.u1, q.v0, 0), P(q.u1, q.v1, 0), P(q.u0, q.v1, 0), n);
+          const fr = 0.05, cU = (q.u0 + q.u1) / 2, cV = (q.v0 + q.v1) / 2, ry = Math.atan2(ux, uz) - Math.PI / 2;
+          const at = (u, v) => P(u, v, 0);
+          for (const [u, v, su, sv] of [[cU, q.v0 + fr / 2, q.u1 - q.u0, fr], [cU, q.v1 - fr / 2, q.u1 - q.u0, fr], [q.u0 + fr / 2, cV, fr, q.v1 - q.v0], [q.u1 - fr / 2, cV, fr, q.v1 - q.v0], [cU, cV, fr * 0.8, q.v1 - q.v0]]) {
+            const c = at(u, v); box(F, c[0], c[1], c[2], su, sv, th * 0.35, ry);
+          }
+        } else {
+          const ca = P((q.u0 + q.u1) / 2, q.v0, 0);
+          out.doors.push({ u0: q.u0, u1: q.u1, y0: q.v0, y1: q.v1, centre: [ca[0], ca[2]] });
+          const reach = h2 + 1.2, cx = ca[0], cz = ca[2];
+          navW(cx - nx * reach, cz - nz * reach, cx + nx * reach, cz + nz * reach, Math.max(1.2, q.u1 - q.u0));
+          if (q.src.glass) K.doubleGlassDoors(P(q.u0, 0, 0).filter((_, i) => i !== 1), P(q.u1, 0, 0).filter((_, i) => i !== 1), { y0: q.v0, y1: q.v1, thick: th });
+        }
+      }
+      if (w.caps !== false) {
+        qn(W, P(0, y0, -1), P(0, y0, 1), P(0, y1, 1), P(0, y1, -1), [-ux, 0, -uz]);
+        qn(W, P(L, y0, 1), P(L, y0, -1), P(L, y1, -1), P(L, y1, 1), [ux, 0, uz]);
+        qn(W, P(0, y1, -1), P(L, y1, -1), P(L, y1, 1), P(0, y1, 1), [0, 1, 0]);
+      }
+      // collision: split either side of every doorway + lintels
+      const cpoly = (u0, u1) => [P(u0, 0, -1), P(u1, 0, -1), P(u1, 0, 1), P(u0, 0, 1)].map((p) => [p[0], p[2]]);
+      let cur = 0;
+      for (const q of ops.filter((p) => p.kind === 'door')) {
+        if (q.u0 > cur + 1e-3) collide(cpoly(cur, q.u0), y0, y1, { surface: w.surface });
+        if (q.v1 < y1 - 1e-3) collide(cpoly(q.u0, q.u1), q.v1, y1, { surface: w.surface, noNav: true });
+        if (q.v0 > y0 + 1e-3) collide(cpoly(q.u0, q.u1), y0, q.v0, { surface: w.surface });
+        cur = Math.max(cur, q.u1);
+      }
+      if (L > cur + 1e-3) collide(cpoly(cur, L), y0, y1, { surface: w.surface });
+      return out;
+    },
+
+    /**
+     * Floor/ceiling slab: top face at local y, soffit at y - thick, with rectangular holes (stair wells, atria).
+     * area: { x0, z0, x1, z1 } (local). opts: thick (0.3), holes: [rect], mat ('floor'), soffit ('ceiling'), edge ('trim'), surface
+     */
+    slab(area, y, s = {}) {
+      const r = normRect(area), th = s.thick ?? 0.3, holes = (s.holes || []).map(normRect);
+      const T = buf(s.mat ?? 'floor'), C = buf(s.soffit ?? 'ceiling'), E = buf(s.edge ?? 'trim');
+      const xs = [...new Set([r.x0, r.x1, ...holes.flatMap((h) => [h.x0, h.x1]).filter((v) => v > r.x0 && v < r.x1)])].sort((a, b) => a - b);
+      const zs = [...new Set([r.z0, r.z1, ...holes.flatMap((h) => [h.z0, h.z1]).filter((v) => v > r.z0 && v < r.z1)])].sort((a, b) => a - b);
+      const open = (x, z) => holes.some((h) => x > h.x0 && x < h.x1 && z > h.z0 && z < h.z1);
+      for (let j = 0; j + 1 < zs.length; j++) {
+        // merge consecutive solid cells of the row into one strip
+        let i = 0;
+        while (i + 1 < xs.length) {
+          const zc = (zs[j] + zs[j + 1]) / 2;
+          if (open((xs[i] + xs[i + 1]) / 2, zc)) { i++; continue; }
+          let k = i + 1;
+          while (k + 1 < xs.length && !open((xs[k] + xs[k + 1]) / 2, zc)) k++;
+          const c = { x0: xs[i], x1: xs[k], z0: zs[j], z1: zs[j + 1] };
+          qn(T, [c.x0, y, c.z0], [c.x0, y, c.z1], [c.x1, y, c.z1], [c.x1, y, c.z0], [0, 1, 0], [[c.x0, c.z0], [c.x0, c.z1], [c.x1, c.z1], [c.x1, c.z0]]);
+          if (th > 0.02) qn(C, [c.x0, y - th, c.z0], [c.x1, y - th, c.z0], [c.x1, y - th, c.z1], [c.x0, y - th, c.z1], [0, -1, 0], [[c.x0, c.z0], [c.x1, c.z0], [c.x1, c.z1], [c.x0, c.z1]]);
+          collide(rectPoly(c), y - Math.max(th, 0.12), y, { surface: s.surface ?? 'concrete', noNav: true, noProxy: true });
+          i = k;
+        }
+      }
+      if (th > 0.02) {
+        const edge = (ax, az, bx, bz, n) => qn(E, [ax, y - th, az], [bx, y - th, bz], [bx, y, bz], [ax, y, az], n);
+        edge(r.x0, r.z0, r.x1, r.z0, [0, 0, -1]); edge(r.x1, r.z1, r.x0, r.z1, [0, 0, 1]);
+        edge(r.x0, r.z1, r.x0, r.z0, [-1, 0, 0]); edge(r.x1, r.z0, r.x1, r.z1, [1, 0, 0]);
+        for (const h of holes) { // well edges face into the hole
+          edge(h.x0, h.z0, h.x1, h.z0, [0, 0, 1]); edge(h.x1, h.z1, h.x0, h.z1, [0, 0, -1]);
+          edge(h.x0, h.z1, h.x0, h.z0, [1, 0, 0]); edge(h.x1, h.z0, h.x1, h.z1, [-1, 0, 0]);
+        }
+      }
+      return r;
+    },
+
+    /**
+     * Straight flight. x, z: local centre of the bottom edge of the first step; dir: heading (radians, 0 = local +z) or [dx,dz];
+     * width (1.6), y0 (0), rise (or y1), tread (0.3), maxStep (0.2, hard cap 0.22), rails (true), solidUnder (true),
+     * mat ('wood' treads), riserMat ('trim'), stringerMat ('wall'), railMat ('metal'), surface ('wood').
+     * @returns {{ steps, stepH, top, length, end: [x,z], rect: {x0,z0,x1,z1} (axis-aligned local bbox of the run) }}
+     */
+    stairs(s = {}) {
+      const x = s.x ?? 0, z = s.z ?? 0, width = s.width ?? 1.6, y0 = s.y0 ?? 0, rise = s.rise ?? ((s.y1 ?? y0 + 3.9) - y0);
+      const tread = s.tread ?? 0.3, maxH = Math.min(0.22, s.maxStep ?? 0.2);
+      const n = Math.max(1, Math.ceil(rise / maxH - 1e-9)), h = rise / n;
+      const f = Array.isArray(s.dir) ? (() => { const l = Math.hypot(s.dir[0], s.dir[1]) || 1; return [s.dir[0] / l, s.dir[1] / l]; })() : [Math.sin(s.dir ?? 0), Math.cos(s.dir ?? 0)];
+      const r = [f[1], -f[0]], hw = width / 2;
+      const Lc = (u, sd) => [x + f[0] * u + r[0] * sd, z + f[1] * u + r[1] * sd];
+      const V = (u, sd, y) => { const p = Lc(u, sd); return [p[0], y, p[1]]; };
+      const TR = buf(s.mat ?? 'wood'), RS = buf(s.riserMat ?? 'trim'), ST = buf(s.stringerMat ?? 'wall'), RL = buf(s.railMat ?? 'metal');
+      const F3 = [f[0], 0, f[1]], R3 = [r[0], 0, r[1]];
+      for (let i = 0; i < n; i++) {
+        const u0 = i * tread, u1 = (i + 1) * tread, top = y0 + (i + 1) * h, bot = s.solidUnder === false ? top - Math.min(0.3, h + 0.1) : y0;
+        qn(TR, V(u0 - 0.03, -hw, top), V(u1, -hw, top), V(u1, hw, top), V(u0 - 0.03, hw, top), [0, 1, 0]); // tread (3 cm nosing)
+        qn(RS, V(u0, -hw, top - h), V(u0, hw, top - h), V(u0, hw, top), V(u0, -hw, top), [-F3[0], 0, -F3[2]]); // riser
+        for (const sd of [-1, 1]) qn(ST, V(u0, sd * hw, bot), V(u1, sd * hw, bot), V(u1, sd * hw, top), V(u0, sd * hw, top), [R3[0] * sd, 0, R3[2] * sd]); // stringer
+        collide([Lc(u0, -hw), Lc(u1, -hw), Lc(u1, hw), Lc(u0, hw)], bot, top, { surface: s.surface ?? 'wood', noNav: true });
+      }
+      const len = n * tread;
+      if (s.solidUnder !== false) qn(RS, V(len, -hw, y0), V(len, hw, y0), V(len, hw, y0 + rise), V(len, -hw, y0 + rise), F3); // back face under the top
+      if (s.rails !== false) {
+        for (const sd of [-1, 1]) {
+          const so = sd * (hw - 0.05), posts = [];
+          for (let i = 0; i < n; i += 3) posts.push(i);
+          if (posts[posts.length - 1] !== n - 1) posts.push(n - 1);
+          for (const i of posts) { const u = (i + 0.5) * tread, ty = y0 + (i + 1) * h; beam(RL, V(u, so, ty), V(u, so, ty + 0.9), 0.04); }
+          beam(RL, V(0.5 * tread, so, y0 + h + 0.9), V((n - 0.5) * tread, so, y0 + rise + 0.9), 0.05);
+        }
+      }
+      const c = [Lc(0, -hw), Lc(0, hw), Lc(len, -hw), Lc(len, hw)];
+      return { steps: n, stepH: h, top: y0 + rise, length: len, end: Lc(len, 0), rect: { x0: Math.min(...c.map((p) => p[0])), z0: Math.min(...c.map((p) => p[1])), x1: Math.max(...c.map((p) => p[0])), z1: Math.max(...c.map((p) => p[1])) } };
+    },
+
+    /**
+     * Suspended ceiling with lay-in troffers + (optional) point lights.
+     * opts: tile (0.6), troffer every (2.4) metres, lights (true): at most maxLights (6) PointLights, intensity (12), distance (14), color
+     */
+    ceilingGrid(area, y, c = {}) {
+      const r = normRect(area), tile = c.tile ?? 0.6, every = c.every ?? 2.4;
+      const C = buf(c.mat ?? 'ceiling'), Lm = buf(c.lightMat ?? 'light'), Gd = buf(c.gridMat ?? 'trim');
+      qn(C, [r.x0, y, r.z0], [r.x1, y, r.z0], [r.x1, y, r.z1], [r.x0, y, r.z1], [0, -1, 0], [[r.x0, r.z0], [r.x1, r.z0], [r.x1, r.z1], [r.x0, r.z1]]);
+      for (let gx = r.x0 + tile; gx < r.x1 - 1e-3; gx += tile) box(Gd, gx, y - 0.01, (r.z0 + r.z1) / 2, 0.025, 0.02, r.z1 - r.z0);
+      for (let gz = r.z0 + tile; gz < r.z1 - 1e-3; gz += tile) box(Gd, (r.x0 + r.x1) / 2, y - 0.01, gz, r.x1 - r.x0, 0.02, 0.025);
+      const spots = [];
+      for (let lx = r.x0 + every / 2; lx < r.x1; lx += every) for (let lz = r.z0 + every / 2; lz < r.z1; lz += every) {
+        qn(Lm, [lx - 0.29, y - 0.015, lz - 0.59], [lx + 0.29, y - 0.015, lz - 0.59], [lx + 0.29, y - 0.015, lz + 0.59], [lx - 0.29, y - 0.015, lz + 0.59], [0, -1, 0]);
+        spots.push([lx, lz]);
+      }
+      if (c.lights !== false && spots.length) {
+        const maxL = c.maxLights ?? 6, step = Math.max(1, Math.ceil(spots.length / maxL));
+        for (let i = Math.floor(step / 2); i < spots.length && lights.length < 64; i += step) K.light(spots[i][0], y - 0.3, spots[i][1], { intensity: c.intensity ?? 12, distance: c.distance ?? 14, color: c.color ?? 0xfff1dc });
+      }
+      return r;
+    },
+
+    /** point light at local x,y,z (child of the group; hifi/hotspots.js shows it within 55 m) */
+    light(x, y, z, l = {}) {
+      const pl = new PointLight(new Color(l.color ?? 0xfff1dc), l.intensity ?? 10, l.distance ?? 12, l.decay ?? 1.6);
+      pl.position.set(x, y, z); pl.castShadow = false; pl.name = 'interior_light';
+      group.add(pl); lights.push(pl);
+      return pl;
+    },
+
+    /** structural column: round (r) or square (size), y0..y1; collider square of side 2r */
+    column(x, z, c = {}) {
+      const rr = c.r ?? 0.3, y0 = c.y0 ?? 0, y1 = c.y1 ?? 3.9, B = buf(c.mat ?? 'trim');
+      if (c.square || c.size) { const s2 = c.size ?? rr * 2; box(B, x, (y0 + y1) / 2, z, s2, y1 - y0, s2); }
+      else {
+        const seg = c.seg ?? 12;
+        for (let i = 0; i < seg; i++) {
+          const a0 = (i / seg) * Math.PI * 2, a1 = ((i + 1) / seg) * Math.PI * 2;
+          const p0 = [x + Math.sin(a0) * rr, z + Math.cos(a0) * rr], p1 = [x + Math.sin(a1) * rr, z + Math.cos(a1) * rr], am = (a0 + a1) / 2;
+          qn(B, [p0[0], y0, p0[1]], [p1[0], y0, p1[1]], [p1[0], y1, p1[1]], [p0[0], y1, p0[1]], [Math.sin(am), 0, Math.cos(am)], [[a0 * rr, y0], [a1 * rr, y0], [a1 * rr, y1], [a0 * rr, y1]]);
+        }
+      }
+      const hs = c.size ? c.size / 2 : rr;
+      collide([[x - hs, z - hs], [x + hs, z - hs], [x + hs, z + hs], [x - hs, z + hs]], y0, y1, { surface: c.surface });
+    },
+
+    /** pair of frameless glass leaves standing open against the jambs of opening a..b (local [x,z]); frame + push bars; no collider */
+    doubleGlassDoors(a, b, d = {}) {
+      const y0 = d.y0 ?? 0, y1 = d.y1 ?? 2.4, th = d.thick ?? 0.25;
+      const L = Math.hypot(b[0] - a[0], b[1] - a[1]); if (L < 0.4) return;
+      const ux = (b[0] - a[0]) / L, uz = (b[1] - a[1]) / L, nx = -uz, nz = ux;
+      const G = buf(d.glass ?? 'glass'), F = buf(d.frameMat ?? 'steel'), leaf = L / 2 - 0.04, ry = Math.atan2(ux, uz) - Math.PI / 2;
+      // frame: head + two jambs
+      const mid = [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2];
+      box(F, mid[0], y1 - 0.04, mid[1], L, 0.08, th * 0.6, ry);
+      for (const [p, sg] of [[a, 1], [b, -1]]) {
+        box(F, p[0] + ux * sg * 0.03, (y0 + y1) / 2, p[1] + uz * sg * 0.03, 0.06, y1 - y0, th * 0.6, ry);
+        // leaf swung 80 deg inward (-n side), hinged at the jamb
+        const sw = (80 * Math.PI) / 180, dx = ux * sg * Math.cos(sw) - nx * Math.sin(sw), dz = uz * sg * Math.cos(sw) - nz * Math.sin(sw);
+        const h0 = [p[0] + ux * sg * 0.06, p[1] + uz * sg * 0.06], h1 = [h0[0] + dx * leaf, h0[1] + dz * leaf];
+        const ln = [-dz, 0, dx];
+        qn(G, [h0[0], y0 + 0.02, h0[1]], [h1[0], y0 + 0.02, h1[1]], [h1[0], y1 - 0.1, h1[1]], [h0[0], y1 - 0.1, h0[1]], ln);
+        beam(F, [h0[0], y0 + 0.02, h0[1]], [h1[0], y0 + 0.02, h1[1]], 0.05);
+        beam(F, [h0[0], y1 - 0.1, h0[1]], [h1[0], y1 - 0.1, h1[1]], 0.05);
+        const bx = h0[0] + dx * leaf * 0.85, bz = h0[1] + dz * leaf * 0.85;
+        beam(F, [bx, y0 + 0.75, bz], [bx, y0 + 1.6, bz], 0.035); // vertical pull bar
+      }
+    },
+
+    /** grid of study tables (+ chairs) filling a local rect; table colliders 0..0.75 */
+    studyTables(area, t = {}) {
+      const r = normRect(area), tw = t.tableW ?? 1.6, td = t.tableD ?? 0.8, gapX = t.gapX ?? 1.4, gapZ = t.gapZ ?? 1.8;
+      const cols = t.cols ?? Math.max(1, Math.floor((r.x1 - r.x0 + gapX) / (tw + gapX))), rows = t.rows ?? Math.max(1, Math.floor((r.z1 - r.z0 + gapZ) / (td + gapZ)));
+      const top = buf(t.mat ?? 'wood'), leg = buf(t.legMat ?? 'steel'), seat = buf(t.chairMat ?? 'fabric');
+      const ox = (r.x0 + r.x1) / 2 - (cols * tw + (cols - 1) * gapX) / 2 + tw / 2, oz = (r.z0 + r.z1) / 2 - (rows * td + (rows - 1) * gapZ) / 2 + td / 2;
+      let n = 0;
+      for (let i = 0; i < cols; i++) for (let j = 0; j < rows; j++) {
+        const x = ox + i * (tw + gapX), z = oz + j * (td + gapZ);
+        box(top, x, 0.74, z, tw, 0.04, td);
+        for (const [sx, sz] of [[-1, -1], [1, -1], [1, 1], [-1, 1]]) box(leg, x + sx * (tw / 2 - 0.06), 0.36, z + sz * (td / 2 - 0.06), 0.04, 0.72, 0.04);
+        if (t.chairs !== false) for (const sz of [-1, 1]) for (const sx of [-0.4, 0.4]) {
+          const cx = x + sx * tw / 1.6 * (tw > 1.2 ? 1 : 0.6), cz = z + sz * (td / 2 + 0.38);
+          box(seat, cx, 0.45, cz, 0.44, 0.06, 0.42); box(seat, cx, 0.75, cz + sz * 0.2, 0.44, 0.55, 0.05);
+          for (const [lx, lz] of [[-0.19, -0.18], [0.19, -0.18], [0.19, 0.18], [-0.19, 0.18]]) box(leg, cx + lx, 0.21, cz + lz, 0.025, 0.42, 0.025);
+        }
+        collide([[x - tw / 2, z - td / 2], [x + tw / 2, z - td / 2], [x + tw / 2, z + td / 2], [x - tw / 2, z + td / 2]], 0, 0.76, { surface: 'wood' });
+        n++;
+      }
+      return n;
+    },
+
+    /** bookshelf run from local a to b: case + shelves + coloured book spines; full-height collider */
+    bookshelves(a, b, s = {}) {
+      const h = s.h ?? 2.1, dep = s.depth ?? 0.35, nS = s.shelves ?? 5, y0 = s.y0 ?? 0;
+      const L = Math.hypot(b[0] - a[0], b[1] - a[1]); if (L < 0.3) return;
+      const ux = (b[0] - a[0]) / L, uz = (b[1] - a[1]) / L, nx = -uz, nz = ux, ry = Math.atan2(ux, uz) - Math.PI / 2;
+      const C = buf(s.mat ?? 'wood'), BK = buf('books', true);
+      const at = (u, o) => [a[0] + ux * u + nx * o, a[1] + uz * u + nz * o];
+      const ctr = at(L / 2, 0);
+      box(C, ctr[0], y0 + h / 2, ctr[1], L, h, 0.02, ry); // back panel
+      for (const u of [0.01, L - 0.01]) { const p = at(u, dep / 2); box(C, p[0], y0 + h / 2, p[1], 0.02, h, dep, ry); }
+      const sh = (h - 0.1) / nS, pal = [[0.55, 0.12, 0.1], [0.12, 0.25, 0.45], [0.18, 0.36, 0.2], [0.75, 0.62, 0.3], [0.3, 0.2, 0.15], [0.62, 0.58, 0.52], [0.1, 0.1, 0.12]];
+      let seed = Math.round((a[0] * 73 + a[1] * 37 + b[0] * 11) * 100) | 0;
+      const rnd = () => ((seed = (seed * 1103515245 + 12345) & 0x7fffffff) / 0x7fffffff);
+      for (let k = 0; k <= nS; k++) {
+        const y = y0 + 0.05 + k * sh, p = at(L / 2, dep / 2);
+        box(C, p[0], y, p[1], L, 0.025, dep, ry);
+        if (k === nS) break;
+        for (let u = 0.04; u < L - 0.06;) {
+          const bw = 0.025 + rnd() * 0.04, bh = sh * (0.62 + rnd() * 0.3), bd = dep * (0.7 + rnd() * 0.25);
+          if (rnd() < 0.06) { u += bw * 3; continue; }
+          const q = at(u + bw / 2, bd / 2 + 0.02), col = pal[Math.floor(rnd() * pal.length)].map((c) => c * (0.75 + rnd() * 0.5));
+          box(BK, q[0], y + 0.0125 + bh / 2, q[1], bw, bh, bd, ry, col);
+          u += bw + 0.003;
+        }
+      }
+      const a0 = at(0, 0), a1 = at(L, 0), b1 = at(L, dep), b0 = at(0, dep);
+      collide([a0, a1, b1, b0], y0, y0 + h, { surface: 'wood' });
+    },
+
+    /** L/U lounge: sofas around a coffee table centred at local x,z, rotated yaw; low colliders */
+    loungeSeating(x, z, l = {}) {
+      const ry = l.yaw ?? 0, F = buf(l.mat ?? 'fabric'), D = buf(l.tableMat ?? 'wood'), c = Math.cos(ry), s = Math.sin(ry);
+      const P = (lx, lz) => [x + lx * c + lz * s, z - lx * s + lz * c];
+      const sofa = (lx, lz, len, rot) => {
+        const p = P(lx, lz), rr = ry + rot;
+        const back = P(lx + Math.sin(rot) * -0.35, lz + Math.cos(rot) * -0.35);
+        box(F, p[0], 0.22, p[1], len, 0.44, 0.85, rr);
+        box(F, back[0], 0.6, back[1], len, 0.5, 0.18, rr);
+        const cs = Math.cos(rr), sn = Math.sin(rr), hl = len / 2;
+        collide([[-hl, -0.45], [hl, -0.45], [hl, 0.45], [-hl, 0.45]].map(([u, v]) => [p[0] + u * cs + v * sn, p[1] - u * sn + v * cs]), 0, 0.85, { surface: 'wood' });
+      };
+      sofa(0, -1.3, 2.2, 0);
+      if ((l.n ?? 3) > 1) sofa(-1.5, 0, 1.8, Math.PI / 2);
+      if ((l.n ?? 3) > 2) sofa(1.5, 0, 1.8, -Math.PI / 2);
+      const t = P(0, 0);
+      box(D, t[0], 0.4, t[1], 1.2, 0.05, 0.7, ry);
+      box(D, t[0], 0.19, t[1], 1.0, 0.38, 0.5, ry);
+    },
+
+    /** makerspace workbench with pegboard, tools, vise; collider 0..0.95 */
+    makerspaceBench(x, z, m = {}) {
+      const ry = m.yaw ?? 0, len = m.len ?? 2.4, dep = 0.8, c = Math.cos(ry), s = Math.sin(ry);
+      const P = (lx, lz) => [x + lx * c + lz * s, z - lx * s + lz * c];
+      const W = buf(m.mat ?? 'wood'), S = buf('steel'), Dk = buf('dark'), Gd = buf('gold');
+      let p = P(0, 0); box(W, p[0], 0.92, p[1], len, 0.06, dep, ry);
+      p = P(0, 0.1); box(S, p[0], 0.25, p[1], len - 0.1, 0.03, dep - 0.15, ry); // lower shelf
+      for (const [lx, lz] of [[-1, -1], [1, -1], [1, 1], [-1, 1]]) { const q = P(lx * (len / 2 - 0.05), lz * (dep / 2 - 0.05)); box(S, q[0], 0.45, q[1], 0.05, 0.9, 0.05, ry); }
+      p = P(0, -dep / 2 + 0.02); box(Dk, p[0], 1.55, p[1], len, 1.1, 0.02, ry); // pegboard
+      for (let i = 0; i < 9; i++) { const q = P(-len / 2 + 0.25 + i * (len - 0.5) / 8, -dep / 2 + 0.06); box(i % 3 ? S : Gd, q[0], 1.3 + (i % 4) * 0.18, q[1], 0.04, 0.22 + (i % 3) * 0.08, 0.03, ry); }
+      p = P(len / 2 - 0.25, dep / 2 - 0.12); box(Dk, p[0], 1.02, p[1], 0.2, 0.14, 0.18, ry); // vise
+      const hl = len / 2, hd = dep / 2;
+      collide([[-hl, -hd], [hl, -hd], [hl, hd], [-hl, hd]].map(([u, v]) => P(u, v)), 0, 0.95, { surface: 'wood' });
+    },
+
+    /**
+     * Bleacher tier block: rows stepping up away from the court. area: local rect; dir: '+z' | '-z' | '+x' | '-x' (rising
+     * direction); rows (from depth / tread), rise (0.4), tread (0.8), y0 (0), aisle width (1.2, centred) with half-height
+     * steps (<= 0.2 m) so players can climb; seat planks on every row.
+     */
+    bleacherTier(area, b = {}) {
+      const r = normRect(area), dir = b.dir ?? '+z', rise = b.rise ?? 0.4, tread = b.tread ?? 0.8, y0 = b.y0 ?? 0, aw = b.aisle ?? 1.2;
+      const alongX = dir === '+z' || dir === '-z', depth = alongX ? r.z1 - r.z0 : r.x1 - r.x0, span = alongX ? r.x1 - r.x0 : r.z1 - r.z0;
+      const rows = b.rows ?? Math.max(1, Math.floor(depth / tread)), sgn = dir[0] === '+' ? 1 : -1;
+      const C = buf(b.mat ?? 'trim'), Sp = buf(b.seatMat ?? 'gold'), Al = buf(b.aisleMat ?? 'trim');
+      const R = (s0, s1, d0, d1) => { // span s, depth d (from the low edge) -> local rect
+        const D0 = sgn > 0 ? (alongX ? r.z0 : r.x0) + d0 : (alongX ? r.z1 : r.x1) - d1, D1 = sgn > 0 ? (alongX ? r.z0 : r.x0) + d1 : (alongX ? r.z1 : r.x1) - d0;
+        const S0 = (alongX ? r.x0 : r.z0) + s0, S1 = (alongX ? r.x0 : r.z0) + s1;
+        return alongX ? { x0: S0, x1: S1, z0: D0, z1: D1 } : { x0: D0, x1: D1, z0: S0, z1: S1 };
+      };
+      const blk = (B, q, ya, yb) => box(B, (q.x0 + q.x1) / 2, (ya + yb) / 2, (q.z0 + q.z1) / 2, q.x1 - q.x0, yb - ya, q.z1 - q.z0);
+      const a0 = span / 2 - aw / 2, a1 = span / 2 + aw / 2;
+      for (let i = 0; i < rows; i++) {
+        const top = y0 + (i + 1) * rise, d0 = i * tread, d1 = (i + 1) * tread;
+        for (const [s0, s1] of [[0, a0], [a1, span]]) {
+          if (s1 - s0 < 0.1) continue;
+          const q = R(s0, s1, d0, d1);
+          blk(C, q, y0, top); collide(rectPoly(q), y0, top, { surface: 'concrete', noNav: i > 0 });
+          const sq = R(s0 + 0.02, s1 - 0.02, d0 + tread * 0.55, d0 + tread * 0.9);
+          blk(Sp, sq, top, top + 0.06);
+        }
+        for (let k = 0; k < 2; k++) { // aisle: two half steps per row
+          const q = R(a0, a1, d0 + k * tread / 2, d0 + (k + 1) * tread / 2), ty = y0 + i * rise + (k + 1) * rise / 2;
+          blk(Al, q, y0, ty); collide(rectPoly(q), y0, ty, { surface: 'concrete', noNav: true });
+        }
+      }
+      return { rows, top: y0 + rows * rise };
+    },
+
+    /** painted court on a local rect: maple floor + lines (basketball | volleyball | tennis | none) at local y (0.005) */
+    courtMarkings(area, c = {}) {
+      const r = normRect(area), y = c.y ?? 0.005, sport = c.sport ?? 'basketball', Fl = buf(c.floorMat ?? 'court'), Pn = buf(c.lineMat ?? 'paint'), Ac = buf(c.accentMat ?? 'gold');
+      if (c.floor !== false) qn(Fl, [r.x0, y, r.z0], [r.x0, y, r.z1], [r.x1, y, r.z1], [r.x1, y, r.z0], [0, 1, 0], [[r.x0 / 2, r.z0 / 8], [r.x0 / 2, r.z1 / 8], [r.x1 / 2, r.z1 / 8], [r.x1 / 2, r.z0 / 8]]);
+      const ly = y + 0.004, lw = 0.05;
+      const line = (B, ax, az, bx, bz, w = lw) => { const L = Math.hypot(bx - ax, bz - az) || 1, nx = (-(bz - az) / L) * w / 2, nz = ((bx - ax) / L) * w / 2; qn(B, [ax + nx, ly, az + nz], [bx + nx, ly, bz + nz], [bx - nx, ly, bz - nz], [ax - nx, ly, az - nz], [0, 1, 0]); };
+      const arc = (B, cx, cz, rad, a0, a1, seg = 24) => { for (let i = 0; i < seg; i++) { const t0 = a0 + (a1 - a0) * i / seg, t1 = a0 + (a1 - a0) * (i + 1) / seg; line(B, cx + Math.sin(t0) * rad, cz + Math.cos(t0) * rad, cx + Math.sin(t1) * rad, cz + Math.cos(t1) * rad); } };
+      const long = r.x1 - r.x0 >= r.z1 - r.z0; // court length along x?
+      const L = long ? r.x1 - r.x0 : r.z1 - r.z0, Wd = long ? r.z1 - r.z0 : r.x1 - r.x0, cx = (r.x0 + r.x1) / 2, cz = (r.z0 + r.z1) / 2;
+      const P = (u, v) => (long ? [cx + u, cz + v] : [cx + v, cz + u]); // u along length from centre, v across
+      const seg = (B, u0, v0, u1, v1) => { const a = P(u0, v0), b = P(u1, v1); line(B, a[0], a[1], b[0], b[1]); };
+      if (sport === 'none') return;
+      const hl = L / 2 - 0.3, hw = Wd / 2 - 0.3;
+      seg(Pn, -hl, -hw, hl, -hw); seg(Pn, -hl, hw, hl, hw); seg(Pn, -hl, -hw, -hl, hw); seg(Pn, hl, -hw, hl, hw); seg(Pn, 0, -hw, 0, hw);
+      if (sport === 'basketball') {
+        const cc = P(0, 0); arc(Pn, cc[0], cc[1], 1.8, 0, Math.PI * 2, 32); arc(Ac, cc[0], cc[1], 0.6, 0, Math.PI * 2, 20);
+        for (const sg of [-1, 1]) {
+          const bu = sg * hl, ku = bu - sg * 5.8;
+          seg(Pn, bu, -2.45, ku, -2.45); seg(Pn, bu, 2.45, ku, 2.45); seg(Pn, ku, -2.45, ku, 2.45);
+          const fc = P(ku, 0); arc(Pn, fc[0], fc[1], 1.8, 0, Math.PI * 2, 28);
+          const hoop = bu - sg * 1.575, R3 = 6.75, cut = Math.min(hw - 0.6, R3 - 0.01);
+          seg(Pn, bu, -cut, hoop, -cut); seg(Pn, bu, cut, hoop, cut);
+          const am = Math.asin(cut / R3), hp = P(hoop, 0);
+          // arc away from the baseline, in court (u, v) space
+          for (let i = 0; i < 28; i++) {
+            const t0 = -am + (2 * am * i) / 28, t1 = -am + (2 * am * (i + 1)) / 28;
+            seg(Pn, hoop - sg * Math.cos(t0) * R3, Math.sin(t0) * R3, hoop - sg * Math.cos(t1) * R3, Math.sin(t1) * R3);
+          }
+          void hp;
+        }
+      } else if (sport === 'volleyball') {
+        for (const sg of [-1, 1]) seg(Pn, sg * 3, -hw, sg * 3, hw);
+      } else if (sport === 'tennis') {
+        for (const sg of [-1, 1]) { seg(Pn, sg * 6.4, -hw * 0.75, sg * 6.4, hw * 0.75); }
+        seg(Pn, -6.4, 0, 6.4, 0); seg(Pn, -hl, -hw * 0.75, hl, -hw * 0.75); seg(Pn, -hl, hw * 0.75, hl, hw * 0.75);
+      }
+    },
+
+    /** roof truss bay: Warren trusses spanning the short side of a local rect at bottom-chord height y; depth (1.2), spacing (6) */
+    trussBay(area, y, t = {}) {
+      const r = normRect(area), dep = t.depth ?? 1.2, sp = t.spacing ?? 6, S = buf(t.mat ?? 'steel'), w = t.member ?? 0.12;
+      const spanX = r.x1 - r.x0 <= r.z1 - r.z0; // trusses span along x when x is the short side
+      const len = spanX ? r.z1 - r.z0 : r.x1 - r.x0, sl = spanX ? r.x1 - r.x0 : r.z1 - r.z0;
+      const P = (s, l, yy) => (spanX ? [r.x0 + s, yy, r.z0 + l] : [r.x0 + l, yy, r.z0 + s]);
+      const n = Math.max(1, Math.floor(len / sp));
+      for (let i = 0; i <= n; i++) {
+        const l = (i * len) / n, panels = Math.max(2, Math.round(sl / 2));
+        beam(S, P(0, l, y), P(sl, l, y), w); beam(S, P(0, l, y + dep), P(sl, l, y + dep), w);
+        for (let k = 0; k < panels; k++) {
+          const s0 = (k * sl) / panels, s1 = ((k + 1) * sl) / panels;
+          beam(S, k % 2 ? P(s0, l, y + dep) : P(s0, l, y), k % 2 ? P(s1, l, y) : P(s1, l, y + dep), w * 0.7);
+          beam(S, P(s0, l, y), P(s0, l, y + dep), w * 0.5);
+        }
+      }
+      for (const s of [0, sl / 2, sl]) beam(S, P(s, 0, y + dep), P(s, len, y + dep), w * 0.8); // purlins
+      return n + 1;
+    },
+
+    /** register a camera-containment box (local rect, y0..y1) for render.js interior env / rain masking */
+    interior(area, y0 = 0, y1 = 4) {
+      const r = normRect(area), c = rectPoly(r).map(([x, z]) => toW(x, z)), xs = c.map((p) => p[0]), zs = c.map((p) => p[1]);
+      interiorBoxes.push({ min: [Math.min(...xs), baseY + y0, Math.min(...zs)], max: [Math.max(...xs), baseY + y1, Math.max(...zs)] });
+    },
+
+    /** extra navOpen disc at local x,z */
+    navDisc(x, z, rad) { const p = toW(x, z); navOpen.push([p[0], p[1], rad]); },
+
+    /** build the merged meshes into the group; returns the hotspot contract fields */
+    finish() {
+      let tris = 0;
+      for (const B of bufs.values()) {
+        if (!B.p.length) continue;
+        const m = B.mesh(); m.name = 'interior_' + (B.mat.name || 'mat');
+        m.castShadow = !B.mat.transparent; m.receiveShadow = true;
+        if (B.mat.transparent) m.renderOrder = 2;
+        group.add(m); tris += B.tris;
+      }
+      bufs.clear();
+      group.userData.tris = tris;
+      return { solids, boxes, interiorBoxes, lights, navOpen, tris };
+    },
+  };
+  return K;
+}

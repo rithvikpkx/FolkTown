@@ -7,7 +7,7 @@ export const __late = {
   },
 };
 
-export var Kn = { min: new K(-40, 0, -30), max: new K(40, 30, 30), groundY: 0, seaY: -1.6, quayX: 30 },
+export var Kn = { min: new K(-40, 0, -30), max: new K(40, 30, 30), groundY: 0, seaY: -1.6, quayX: 30, terrain: null, terrainMinY: -40, terrainMaxY: 40 },
     Z0 = { dir: new K(0.916, 0.225, 0.331).normalize(), color: new Qe(1, 0.72, 0.42), intensity: 9 },
     T0 = {
       zenith: new Qe(0.055, 0.085, 0.13),

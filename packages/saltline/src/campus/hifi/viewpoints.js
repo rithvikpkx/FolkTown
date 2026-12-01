@@ -17,7 +17,8 @@ export const VIEW_IDS = Object.keys(TABLE);
 /** resolve every viewpoint: [{ id, label, x, z, yaw, status: 'built'|'massing'|'failed', c }] */
 export function resolveViewpoints(G, hot, nav) {
   const walkable = (x, z) => !nav || nav.isWalkable(x, z);
-  const los = (x, z, cx, cz) => { try { return !G.physics?.lineOfSight || G.physics.lineOfSight(new Vector3(x, 1.7, z), new Vector3(cx, 4, cz)); } catch { return true; } };
+  const gy = (x, z) => (G.terrain ? G.terrain.heightAt(x, z) : 0);
+  const los = (x, z, cx, cz) => { try { return !G.physics?.lineOfSight || G.physics.lineOfSight(new Vector3(x, gy(x, z) + 1.7, z), new Vector3(cx, gy(cx, cz) + 4, cz)); } catch { return true; } };
   const byName = new Map(hot.list.map((l) => [l.name, l]));
   const ids = [...VIEW_IDS, ...hot.list.map((l) => l.name).filter((n) => !TABLE[n])]; // unknown new modules get an entry too
   return ids.map((id) => {
@@ -71,10 +72,10 @@ export function installViewpoints(G, hot, nav, { walk = false, onTravel } = {}) 
     const p = G.player;
     if (p) {
       if (walk || !p.reset) {
-        p.pos.set(v.x, 0, v.z); p.yaw = v.yaw; p.pitch = 0; p.vel && p.vel.set(0, 0, 0);
+        p.pos.set(v.x, G.terrain ? G.terrain.heightAt(v.x, v.z) : 0, v.z); p.yaw = v.yaw; p.pitch = 0; p.vel && p.vel.set(0, 0, 0);
       } else {
         const h = p.health, alive = p.alive;
-        p.reset({ pos: p.pos.clone().set(v.x, 0, v.z), yaw: v.yaw });
+        p.reset({ pos: p.pos.clone().set(v.x, G.terrain ? G.terrain.heightAt(v.x, v.z) : 0, v.z), yaw: v.yaw });
         if (alive && isFinite(h)) p.health = h;
       }
     }

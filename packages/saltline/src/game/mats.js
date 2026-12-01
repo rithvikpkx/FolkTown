@@ -2213,8 +2213,42 @@ float metalnessFactor = metalness * slORM.b;
             k = M.z,
             C = _.x,
             A = _.y,
-            F = _.z;
-          if (A < -1e-6) {
+            F = _.z,
+            tn = null;
+          if (Kn.terrain) {
+            // Heightfield: march the part of the ray inside [terrainMinY-1, terrainMaxY+1] in 2 m steps,
+            // then bisect the first above->below crossing 4 times.
+            let ht = Kn.terrain,
+              lo = Kn.terrainMinY - 1,
+              hi = Kn.terrainMaxY + 1,
+              t0 = 0,
+              t1 = w;
+            if (Math.abs(A) > 1e-9) {
+              let ta = (lo - U) / A,
+                tb = (hi - U) / A;
+              ta > tb && ((t0 = ta), (ta = tb), (tb = t0));
+              ((t0 = Math.max(0, ta)), (t1 = Math.min(w, tb)));
+            } else if (U < lo || U > hi) t1 = -1;
+            if (t1 > t0) {
+              let pt = t0,
+                pf = U + A * pt - ht(L + C * pt, k + F * pt);
+              for (let st = Math.max(1, Math.ceil((t1 - t0) / 2)), si = 1; si <= st; si++) {
+                let ct = t0 + ((t1 - t0) * si) / st,
+                  cf2 = U + A * ct - ht(L + C * ct, k + F * ct);
+                if (cf2 <= 0 && pf > 0) {
+                  let a0 = pt,
+                    a1 = ct;
+                  for (let bi = 0; bi < 4; bi++) {
+                    let mt = 0.5 * (a0 + a1);
+                    U + A * mt - ht(L + C * mt, k + F * mt) > 0 ? (a0 = mt) : (a1 = mt);
+                  }
+                  ((w = a1), (I = 1), (tn = 1));
+                  break;
+                }
+                ((pt = ct), (pf = cf2));
+              }
+            }
+          } else if (A < -1e-6) {
             let J = (Kn.groundY - U) / A;
             if (J > 0 && J < w)
               if (L + C * J <= Kn.quayX) ((w = J), (I = 1));
@@ -2273,6 +2307,20 @@ float metalnessFactor = metalness * slORM.b;
           }
           if (!S && !I) return null;
           let Q = new K(L + C * w, U + A * w, k + F * w);
+          if (I && tn) {
+            let ht = Kn.terrain,
+              e = 1.5,
+              gx = ht(Q.x + e, Q.z) - ht(Q.x - e, Q.z),
+              gz = ht(Q.x, Q.z + e) - ht(Q.x, Q.z - e);
+            Q.y = ht(Q.x, Q.z);
+            return {
+              dist: w,
+              point: Q,
+              normal: new K(-gx, 2 * e, -gz).normalize(),
+              surface: n.level && n.level.groundSurfaceAt ? n.level.groundSurfaceAt(Q.x, Q.z) : "grass",
+              box: null,
+            };
+          }
           if (I)
             return {
               dist: w,
@@ -2290,7 +2338,7 @@ float metalnessFactor = metalness * slORM.b;
           return T < 1e-4 ? !0 : (s.multiplyScalar(1 / T), !o.raycast(M, s, T - 0.05));
         },
         groundHeight(M, _, T = 50) {
-          let w = M <= Kn.quayX ? Kn.groundY : Kn.seaY;
+          let w = Kn.terrain ? Kn.terrain(M, _) : M <= Kn.quayX ? Kn.groundY : Kn.seaY;
           let cd = gPt(M, _);
           for (let S = 0; S < cd.length; S++) {
             let R = cd[S];
@@ -2354,7 +2402,7 @@ float metalnessFactor = metalness * slORM.b;
           }
           let C = M.y + _.y * T,
             A = w * 0.7,
-            F = M.x <= Kn.quayX + A ? Kn.groundY : -50,
+            F = Kn.terrain ? Kn.terrain(M.x, M.z) : M.x <= Kn.quayX + A ? Kn.groundY : -50,
             H = null,
             N = 1 / 0,
             Z = k + (R ? hg : 0.08) + 1e-4;

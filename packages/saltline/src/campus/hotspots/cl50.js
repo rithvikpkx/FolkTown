@@ -27,14 +27,14 @@ const DOORS = [[-0.31, -0.19], [0.13, 0.25]]; // ground-floor entrance groups (t
 
 function mats() {
   return {
-    brick: pbr('hifi/lawson/brick-red', { color: 0xffa892, ns: 0.9 }),
+    brick: pbr('hifi/math/brick-dark', { color: 0xb0604c, ns: 0.9 }),
     brickD: pbr('hifi/math/brick-dark', { color: 0x6e4a40, ns: 0.9 }),
     stone: pbr('hifi/math/concrete', { color: 0xefe6d3, ns: 0.3 }),
     glass: glassMat({ color: 0x23323d, roughness: 0.05, metalness: 0.75 }),
     bronze: flat(0x3d3128, { roughness: 0.45, metalness: 0.45 }),
-    soffit: flat(0xd9d4c8, { roughness: 0.9 }), roof: flat(0xb3b4b0, { roughness: 0.95 }),
+    soffit: flat(0x6b6158, { roughness: 0.9 }), roof: flat(0xb3b4b0, { roughness: 0.95 }),
     door: glassMat({ color: 0x1f262c, roughness: 0.1, metalness: 0.5 }), pave: flat(0xc9c2b6, { roughness: 0.95 }),
-    farBrick: flat(0xa5604a, { roughness: 0.9 }), farStone: flat(0xdcd4c3), farGlass: flat(0x26323b, { roughness: 0.3 }), farDark: flat(0x4a3631),
+    farBrick: flat(0x8e4c3a, { roughness: 0.9 }), farStone: flat(0xdcd4c3), farGlass: flat(0x26323b, { roughness: 0.3 }), farDark: flat(0x4a3631), farDeck: flat(0xa9aaa6, { roughness: 0.95 }),
   };
 }
 
@@ -61,7 +61,7 @@ function nearKit(M) {
   arcFace(K, 'brick', gl, Y_ARC0, Y_ROOF);
   hstrip(K, 'stone', outer, gl, Y_ARC0, 0.5);
   // upper floor: slab-edge band, dark spandrel, glass wall with bronze mullions (glass line), soffit under the colonnade ceiling
-  arcFace(K, 'soffit', gl, Y_SOFF, 4.45); arcFace(K, 'bronze', gl, 4.45, 5.15); arcFace(K, 'glass', gl, 5.15, Y_ARC0);
+  arcFace(K, 'bronze', gl, Y_SOFF, 5.15); arcFace(K, 'glass', gl, 5.15, Y_ARC0);
   hstrip(K, 'soffit', gl, gf, Y_SOFF, 0.5);
   {
     const a0 = thL(R - D_GLASS), a1 = thR(R - D_GLASS), n = Math.round(((a1 - a0) * (R - D_GLASS)) / 1.3);
@@ -129,11 +129,11 @@ function farKit(M) {
   arcFace(K, 'farBrick', outer, Y_ARC1, Y_COP1); arcFace(K, 'farStone', outer, Y_ARC0, Y_ARC1);
   arcFace(K, 'farGlass', gl, 4.4, Y_ARC0); arcFace(K, 'farDark', gf, 0, Y_SOFF); hstrip(K, 'farStone', gl, gf, Y_SOFF); hstrip(K, 'farStone', outer, gl, Y_ARC0);
   for (const [a, b] of [[[XW, ZB], [XW, zL]], [[XE, zR], [XE, ZB]], [[XE, ZB], [XW, ZB]]]) vq(K, 'farBrick', a, b, 0, Y_COP1);
-  K.cap('farStone', MAIN, Y_ROOF);
+  K.cap('farDeck', MAIN, Y_ROOF);
   const a0 = thL(R) + D_PIER / R, a1 = thR(R) - D_PIER / R;
   for (let k = 0; k < N_PIER; k++) { const [x, z] = ap(a0 + ((a1 - a0) * k) / (N_PIER - 1), R - D_PIER); K.cyl('farBrick', x, z, 0.52, 0, Y_ARC0, 6, { caps: false }); }
-  K.prism('farBrick', REAR, 0, Y_COP0, { top: 'farStone' });
-  for (const W of [WING_W, WING_E]) K.prism('farBrick', W, 0, Y_WING, { top: 'farStone' });
+  K.prism('farBrick', REAR, 0, Y_COP0, { top: 'farDeck' });
+  for (const W of [WING_W, WING_E]) K.prism('farBrick', W, 0, Y_WING, { top: 'farDeck' });
   return K;
 }
 

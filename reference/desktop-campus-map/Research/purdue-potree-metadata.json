@@ -1,0 +1,26 @@
+{
+    "version": "1.8",
+    "octreeDir": "data",
+    "projection": "",
+    "points": 187087953,
+    "boundingBox": {
+        "lx": 2985000.0,
+        "ly": 1875000.0,
+        "lz": 406.7,
+        "ux": 3004999.99,
+        "uy": 1894999.9900000003,
+        "uz": 20406.690000000224
+    },
+    "tightBoundingBox": {
+        "lx": 2985000.0,
+        "ly": 1875000.0,
+        "lz": 406.7,
+        "ux": 3004999.99,
+        "uy": 1894999.99,
+        "uz": 975.54
+    },
+    "pointAttributes": "LAZ",
+    "spacing": 173.20498657226563,
+    "scale": 0.001,
+    "hierarchyStepSize": 5
+}

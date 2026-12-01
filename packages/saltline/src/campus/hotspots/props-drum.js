@@ -1,7 +1,7 @@
 // Purdue "World's Largest Drum" (Purdue All-American Marching Band big bass drum), rolled out on the plaza north of Hagle Hall.
 // build(G, zone) -> { id, group, solids, update, stats }. World coords, sits on y = 0.
 // Real dimensions (Wikipedia "Purdue Big Bass Drum"; Purdue Bands): built 1921 at 7 ft 3 in x 3 ft 9 in, enlarged "several inches" in 1937
-// -> head Ø ≈ 2.30 m, shell 1.14 m wide; "over 10 ft tall" on its carriage (head top ≈ 3.1 m); drum 315 lb + carriage 250 lb.
+// -> head Ø 2.38 m, shell 1.14 m wide; "over 10 ft tall" on its carriage (head top 3.17 m); wheels Ø 0.94 m (~40% of the head, as in the tour photo); drum 315 lb + carriage 250 lb.
 // Carriage: Ford Model A back axle with steel wire-spoke rims (2 wheels, one outboard of each head), black tubular frame with a push bar
 // at hand height fore and aft (photos pab51/pab52 in reference/hifi/props-drum/). Heads face north/south; the cart rolls east-west.
 // Head art: textures baked by reference/hifi/props-drum/bake-head.py from a frontal 2017 photo (logo colour-keyed + Optima lettering).
@@ -11,8 +11,8 @@ import { tex } from './lib/common.js';
 import { lodPump } from './lib/g7-extras-kit.js';
 
 const C = [-402, 5]; // drum centre on the ground (plaza north of Hagle Hall, between the 3rd St bike path and the Hagle footway)
-const R = 1.15, Y = 1.95, HW = 0.57; // head radius, axle height of the drum, half shell width
-const RODS = 16, WR = 0.42, WZ = 0.75, AY = 0.42; // tension rods; wheel radius, wheel z offset, axle height
+const R = 1.19, Y = 1.98, HW = 0.57; // head radius (Ø 2.38 m ≈ 7 ft 10 in: 7 ft 3 in + the 1937 enlargement; published estimates 7.5–8 ft), drum axis height, half shell width
+const RODS = 16, WR = 0.47, WZ = 0.76, AY = 0.47; // tension rods; wheel radius, wheel z offset, axle height
 const FAR = 200;
 
 const up = new Vector3(0, 1, 0);
@@ -32,7 +32,7 @@ export async function build(G = {}, zone = {}) {
   const headFarT = tex('hifi/props-drum/head-far.jpg'); headFarT.wrapS = headFarT.wrapT = 1001;
   const M = {
     shell: new MeshStandardMaterial({ map: shellT, color: 0xd6cfba, metalness: 0.15, roughness: 0.42, side: DoubleSide }),
-    head: new MeshStandardMaterial({ map: headT, emissiveMap: headT, emissive: 0x6e6e6e, roughness: 0.55, side: FrontSide }), // emissive lift: the Mylar head reads bright white in every photo, even shaded
+    head: new MeshStandardMaterial({ map: headT, color: 0xcccccc, emissiveMap: headT, emissive: 0xb0b0b0, roughness: 0.55, side: FrontSide }), // emissive lift: the Mylar head reads bright white in every photo, even shaded
     black: new MeshStandardMaterial({ color: 0x141414, roughness: 0.42, metalness: 0.2 }),
     chrome: new MeshStandardMaterial({ color: 0xe4e6ea, roughness: 0.18, metalness: 0.75 }),
     gold: new MeshStandardMaterial({ color: 0xc89a3c, roughness: 0.38, metalness: 0.55 }),
@@ -116,7 +116,7 @@ export async function build(G = {}, zone = {}) {
   }
 
   // ---- far LOD: low-seg shell + heads (256 px art), wheel discs, push bars: 3 draws, ~600 tris ----
-  const FM = { shell: M.shell, head: new MeshStandardMaterial({ map: headFarT, roughness: 0.62 }), black: M.black };
+  const FM = { shell: M.shell, head: new MeshStandardMaterial({ map: headFarT, color: 0xcccccc, emissiveMap: headFarT, emissive: 0xb0b0b0, roughness: 0.62 }), black: M.black };
   const FP = { shell: [at(new CylinderGeometry(R, R, 2 * HW, 24, 1, true), 0, Y, 0, Math.PI / 2, 0, Math.PI / 2)], head: [], black: [] };
   for (const s of [-1, 1]) {
     FP.head.push(at(new CircleGeometry(R, 24), 0, Y, s * (HW + 0.02), 0, s < 0 ? Math.PI : 0, 0));

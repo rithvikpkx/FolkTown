@@ -16,6 +16,8 @@ import { BM, su, UM, Sr, ns, zi } from './common.js';
 import { gE, ey, cE, xE, yE } from './audio.js';
 import { sT } from './hud.js';
 import { pT } from './loop.js';
+import { installFly } from '../campus/alt/fly.js';
+import { createMinimap } from './minimap.js';
 import { __late as __late_audio } from './audio.js';
 
 export var mT = { mats: cv, level: Av, backdrop: zv, ground: Lv, fx: Wv, weapon: Zy, hands: zy, enemies: ib, props: hv, render: rv };
@@ -177,6 +179,28 @@ __late_audio.vT(vT); __late_audio.gT(gT);
         await r("enemies", "enemies", () => (n.walk ? Sr.enemies() : W5(t))),
         await r("hud", "hud", () => (n.walk ? Sr.hud() : sT(t))),
         (t.game = n.walk ? t.game : pT(t)));
+      try {
+        installFly(t); // Y fly mode (campus/alt/fly.js)
+      } catch (p) {
+        console.error("[boot] fly failed: " + ((p && p.stack) || p));
+      }
+      if (n.walk)
+        try {
+          // walk mode has a stub HUD: give it the (3D) minimap too, driven from the stub's update
+          const mm = createMinimap(t, { root: document.getElementById("app") || document.body }),
+            hu = t.hud.update;
+          ((t.hud.minimap = mm),
+            (t.hud.update = (d) => {
+              (hu && hu.call(t.hud, d), mm.update(d));
+            }),
+            addEventListener("keydown", (e) => {
+              if (e.code !== "KeyM" || e.repeat || e.ctrlKey || e.metaKey || e.altKey) return;
+              let V = document.activeElement;
+              (V && (V.tagName === "INPUT" || V.tagName === "TEXTAREA" || V.isContentEditable)) || (mm.cycle(), e.preventDefault());
+            }));
+        } catch (p) {
+          console.error("[boot] walk minimap failed: " + ((p && p.stack) || p));
+        }
     }
     await fa("Waiting for golden hour", 0.92);
     try {

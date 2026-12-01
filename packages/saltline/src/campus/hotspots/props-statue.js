@@ -19,9 +19,11 @@ const FAR = 200;
 const W = (u, v) => [C[0] + F[0] * u + Lf[0] * v, C[1] + F[1] * u + Lf[1] * v];   // pedestal frame -> world xz
 
 // pedestal profile (m): [y, half-length along F, half-width, corner chamfer]; flared truncated pyramid + vertical band + cap slab
-const PLINTH = [[0, 2.35, 1.95, 0.4], [0.16, 2.35, 1.95, 0.4]];
-const BODY = [[0.16, 2.12, 1.72, 0.36], [1.42, 1.84, 1.44, 0.3], [1.86, 1.84, 1.44, 0.3]];
-const CAP = [[1.86, 1.94, 1.54, 0.32], [2.0, 1.94, 1.54, 0.32]];
+const PS = 1.12;   // plan scale: the pedestal top has to carry the heroic (7.1 m) figure and the big anvil with room to stand around it
+const ps = (rows) => rows.map(([y, u, v, c]) => [y, u * PS, v * PS, c * PS]);
+const PLINTH = ps([[0, 2.35, 1.95, 0.4], [0.16, 2.35, 1.95, 0.4]]);
+const BODY = ps([[0.16, 2.12, 1.72, 0.36], [1.42, 1.84, 1.44, 0.3], [1.86, 1.84, 1.44, 0.3]]);
+const CAP = ps([[1.86, 1.94, 1.54, 0.32], [2.0, 1.94, 1.54, 0.32]]);
 const TOP = 2.0;
 
 const oct = (hu, hv, ch) => [[hu, -hv + ch], [hu, hv - ch], [hu - ch, hv], [-hu + ch, hv], [-hu, hv - ch], [-hu, -hv + ch], [-hu + ch, -hv], [hu - ch, -hv]].map(([u, v]) => W(u, v));
@@ -65,7 +67,7 @@ function bush(buf, p, r, ry, col, ph) {
   for (const [a, b, c] of tris) buf.tri(out(a), out(b), out(c), z, z, z, col);
 }
 
-function bronzeMat() { return new MeshStandardMaterial({ color: 0x3b2a1e, metalness: 0.66, roughness: 0.42, envMapIntensity: 0.9 }); }
+function bronzeMat() { return new MeshStandardMaterial({ color: 0x1d1510, metalness: 0.5, roughness: 0.4, envMapIntensity: 0.75 }); }
 
 async function loadGlb(url) {
   const [{ GLTFLoader }, { MeshoptDecoder }] = await Promise.all([import('three/examples/jsm/loaders/GLTFLoader.js'), import('three/examples/jsm/libs/meshopt_decoder.module.js')]);
@@ -166,7 +168,7 @@ export async function build(G = {}, zone) {
   }
 
   // --- far pedestal: one octagonal loft
-  const fb = new Buf(granite); loft(fb, [PLINTH[0], [0.16, 2.12, 1.72, 0.36], [1.42, 1.84, 1.44, 0.3], [2.0, 1.9, 1.5, 0.3]], true);
+  const fb = new Buf(granite); loft(fb, [PLINTH[0], BODY[0], BODY[1], ps([[2.0, 1.9, 1.5, 0.3]])[0]], true);
   far.add(fb.mesh()); trisFar += fb.tris;
   const fp = new Buf(B.pole.mat); vCyl(fp, LP[0], LP[1], 0.12, 0, 8.6, 6); far.add(fp.mesh()); trisFar += fp.tris;
 

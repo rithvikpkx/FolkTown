@@ -13,7 +13,7 @@ MH = '/tmp/g7s/mh'
 OUT = '/tmp/g7s/out'
 os.makedirs(OUT, exist_ok=True)
 ARGS = sys.argv[sys.argv.index('--') + 1:] if '--' in sys.argv else []
-FIG_H = 5.45          # bronze figure height (feet to top of hammer), m: "an 18-foot, 5,400-pound bronze statue" (Purdue News 2005)
+FIG_H = 7.1          # bronze figure height (feet to top of hammer), m: "an 18-foot, 5,400-pound bronze statue" (Purdue News 2005)
 # ----------------------------------------------------------------------------- MakeHuman loading
 def read_obj(path):
     V, F, G, g = [], [], [], None
@@ -63,6 +63,41 @@ BI = {b: k for k, b in enumerate(BONES)}
 W = np.zeros((NV, len(BONES)), np.float32)
 for b, lst in WJ.items():
     for vi, w in lst: W[vi, BI[b]] = w
+
+# heroic bulk (coordinator: chest/shoulders/arms ~1.4x): per-bone displacement fields blended by the skin weights, applied to the
+# rest mesh before the joints are computed (joints are vertex groups, so the skeleton and the fitted clothes follow).
+_P0 = json.load(open(os.path.join(os.path.dirname(__file__), 'g7-statue-pose.json'))) if os.path.exists(os.path.join(os.path.dirname(__file__), 'g7-statue-pose.json')) else {}
+BULK = _P0.get('bulk', 1.0)
+if BULK != 1.0:
+    _J = lambda n: V[SK['joints'][n]].mean(0)
+    H0 = {b: _J(SK['bones'][b]['head']) for b in BONES}; T0 = {b: _J(SK['bones'][b]['tail']) for b in BONES}
+    D = np.zeros_like(V); g = BULK - 1.0
+    tors = {'spine01': 1.0, 'spine02': 0.95, 'spine03': 0.8, 'spine04': 0.45, 'spine05': 0.2, 'breast.L': 1.0, 'breast.R': 1.0,
+            'clavicle.L': 1.0, 'clavicle.R': 1.0, 'shoulder01.L': 1.0, 'shoulder01.R': 1.0, 'neck01': 0.35}
+    for b, f in tors.items():
+        if b not in BI: continue
+        w = W[:, BI[b]][:, None]; c = H0[b]
+        d = np.zeros_like(V); d[:, 0] = V[:, 0] * g * f; d[:, 2] = (V[:, 2] - c[2]) * g * f * 0.45
+        D += w * d
+    for side in 'LR':
+        sx = H0[f'upperarm01.{side}'][0]
+        for b in BONES:
+            if not b.endswith('.' + side): continue
+            arm = b.startswith(('upperarm', 'lowerarm')); hand = b.startswith(('wrist', 'finger', 'metacarpal'))
+            if not (arm or hand): continue
+            w = W[:, BI[b]][:, None]
+            d = np.zeros_like(V); d[:, 0] = sx * g
+            if arm:
+                a, e = H0[b], T0[b]; u = (e - a) / np.linalg.norm(e - a)
+                r = (V - a) - np.outer((V - a) @ u, u); d += r * (g * 0.9)
+            else:
+                d += (V - H0[f'wrist.{side}']) * (g * 0.45)
+            D += w * d
+    for b in BONES:   # legs a little heavier too
+        if b.startswith(('upperleg', 'lowerleg')):
+            a, e = H0[b], T0[b]; u = (e - a) / np.linalg.norm(e - a); w = W[:, BI[b]][:, None]
+            D += w * ((V - a) - np.outer((V - a) @ u, u)) * (g * 0.4)
+    V = V + D
 J = lambda n: V[SK['joints'][n]].mean(0)
 HEAD = {b: J(SK['bones'][b]['head']) for b in BONES}
 TAIL = {b: J(SK['bones'][b]['tail']) for b in BONES}
@@ -213,6 +248,45 @@ for ob, lv, th in [(ob_shirt, 1, 0.06), (ob_boot, 1, 0)]:
         m = ob.modifiers.new('sol', 'SOLIDIFY'); m.thickness = th; m.offset = 1
     m = ob.modifiers.new('sub', 'SUBSURF'); m.levels = lv; m.render_levels = lv
 
+# long leather apron (tour-Greek-1: bib from the chest, skirt to below the knees): a grid laid over the rest-pose front envelope of the
+# body + shirt, skinned with weights averaged from nearby body vertices so it bends with the torso and drapes over the striding thighs.
+AP = P.get('apron', {})
+if AP.get('on', 1):
+    armS = shirt_W[:, cut_arm + [BI['upperarm01.L'], BI['upperarm01.R']]].sum(1) / np.maximum(shirt_W.sum(1), 1e-6)
+    ENV = np.r_[V[keep_body & ~forearm & ~upper2], shirt_P[armS < 0.2]]
+    ys = np.linspace(AP.get('top', 4.6), AP.get('bot', -5.2), 26); nx = 15
+    def half_w(y):  # bib narrow, widening below the waist
+        t = np.clip((AP.get('top', 4.6) - y) / 3.2, 0, 1); return AP.get('bibW', 1.15) + (AP.get('skirtW', 1.85) - AP.get('bibW', 1.15)) * t ** 0.7
+    G = []
+    for y in ys:
+        hw = half_w(y); row = []
+        for x in np.linspace(-hw, hw, nx):
+            sel = ENV[(np.abs(ENV[:, 1] - y) < 0.3) & (np.abs(ENV[:, 0] - x) < 0.9) & (ENV[:, 2] > -0.5)]
+            z = sel[:, 2].max() if len(sel) else 0.0
+            row.append([x, y, z])
+        G.append(row)
+    G = np.array(G)
+    for k_ in range(len(ys)):   # skirt: monotone non-decreasing z going down from the belly (hangs, doesn't tuck between legs)
+        if ys[k_] < AP.get('waist', 1.4) and k_ > 0: G[k_, :, 2] = np.maximum(G[k_, :, 2], G[k_ - 1, :, 2] - 0.05)
+    for _ in range(4):          # smooth across the row so the apron spans the gap between the thighs
+        G[:, 1:-1, 2] = np.maximum(G[:, 1:-1, 2], (G[:, :-2, 2] + G[:, 2:, 2]) / 2)
+    G[:, :, 2] += AP.get('off', 0.3) * np.clip(np.arange(len(ys)) / 4.0, 0.35, 1.0)[:, None]   # bib top hugs the chest
+    AV = G.reshape(-1, 3)
+    AF = [[r * nx + c, r * nx + c + 1, (r + 1) * nx + c + 1, (r + 1) * nx + c] for r in range(len(ys) - 1) for c in range(nx - 1)]
+    AW = np.zeros((len(AV), len(BONES)), np.float32)
+    Vb = V[keep_body]; Wb = W[keep_body]
+    for i, p in enumerate(AV):
+        d2 = ((Vb - p) ** 2).sum(1); nn = np.argpartition(d2, 60)[:60]
+        ww = 1 / (np.sqrt(d2[nn]) + 0.3); AW[i] = (Wb[nn] * ww[:, None]).sum(0) / ww.sum()
+        # the trailing right leg must not drag the skirt back: hand its weight to the hips; keep only part of the forward left thigh
+        for b in BONES:
+            if b.startswith(('upperleg', 'lowerleg', 'foot')):
+                keep = AP.get('legL', 0.5) if b.endswith('.L') else 0.0
+                AW[i, BI['root']] += AW[i, BI[b]] * (1 - keep); AW[i, BI[b]] *= keep
+    ob_ap = new_obj('apron', skin(AV, AW), AF)
+    m = ob_ap.modifiers.new('sol', 'SOLIDIFY'); m.thickness = AP.get('th', 0.12); m.offset = 0
+    m = ob_ap.modifiers.new('sub', 'SUBSURF'); m.levels = 1; m.render_levels = 1
+
 # rigid props carried by bones: build in the rest frame (dm units) and transform with the bone matrix
 def upd(): bpy.context.view_layer.update()
 def xf(ob, bone):
@@ -344,11 +418,12 @@ if '--render' in ARGS:
     # glTF/three: x right, y up, z toward the viewer; Blender: z up. Blender objects are in y-up numbers -> rotate for Blender views.
     for o in bpy.data.objects: o.matrix_world = Matrix.Rotation(math.radians(90), 4, 'X') @ o.matrix_world
     B = lambda x, y, z: (x, -z, y)   # three (x,y,z) -> blender
-    render('front', B(0, 2.8, 9), B(0, 2.8, 0), 40); render('side', B(-9, 2.8, 0), B(0, 2.8, 0), 40); render('left', B(9, 2.8, 0), B(0, 2.8, 0), 40)
-    render('back', B(0, 2.8, -9), B(0, 2.8, 0), 40)
+    KC = FIG_H / 5.45; cy = 2.8 * KC; cd_ = 9 * KC
+    render('front', B(0, cy, cd_), B(0, cy, 0), 40); render('side', B(-cd_, cy, 0), B(0, cy, 0), 40); render('left', B(cd_, cy, 0), B(0, cy, 0), 40)
+    render('back', B(0, cy, -cd_), B(0, cy, 0), 40)
     import math as _m
     # the tour-Greek-1 viewpoint, in the figure frame: he faces ~ESE (bearing 115); the photographer stood ~S of the pedestal looking N
-    a = math.radians(P.get('refAz', 65)); render('ref', B(math.sin(a) * 9, -0.2, math.cos(a) * 9), B(0, 3.0, 0), lens=24)
+    a = math.radians(P.get('refAz', 65)); render('ref', B(math.sin(a) * cd_, -0.2, math.cos(a) * cd_), B(0, 3.0 * KC, 0), lens=24)
     for o in bpy.data.objects: o.matrix_world = Matrix.Rotation(math.radians(-90), 4, 'X') @ o.matrix_world
 
 # ----------------------------------------------------------------------------- export

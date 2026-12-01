@@ -30,6 +30,12 @@ if __name__ == '__main__':
             print('==', q)
             for s in r['query']['search']: print('  ', s['title'])
             time.sleep(3)
+    elif cmd == 'geo':
+        # geo X Z R : Commons files geotagged within R m (<=10000) of world point (X, Z)
+        X, Z, R = map(float, sys.argv[2:5])
+        lat = -Z / 111195.1 + 40.42728706; lon = X / 84666.5 - 86.91406754
+        r = api(action='query', list='geosearch', gsnamespace=6, gslimit=500, gsradius=int(R), gscoord=f'{lat}|{lon}')
+        for s in r['query']['geosearch']: print(f"{s['dist']:7.0f} m  {s['title']}")
     elif cmd == 'cat':
         for c in sys.argv[2:]:
             r = api(action='query', list='categorymembers', cmtitle=c, cmlimit=200)

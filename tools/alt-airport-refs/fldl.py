@@ -2,7 +2,7 @@
 """Download Flickr static images listed in /tmp/klaf/flickr.txt by photo id.
 usage: fldl.py OUTDIR id [id...]
 Tries _b (1024) size first, falls back to the listed URL."""
-import sys, os, re, time, urllib.request
+import sys, os, re, time, subprocess
 
 UA = "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) FolkTownRefBot/1.0"
 rows = {}
@@ -22,8 +22,7 @@ with open(os.path.join(out, 'meta.txt'), 'a') as meta:
         ok = False
         for u in cands:
             try:
-                req = urllib.request.Request(u, headers={'User-Agent': UA})
-                data = urllib.request.urlopen(req, timeout=30).read()
+                data = subprocess.run(['curl', '-sf', '--max-time', '30', u], capture_output=True).stdout
                 if len(data) < 2000:
                     continue
                 fn = os.path.join(out, pid + '.jpg')

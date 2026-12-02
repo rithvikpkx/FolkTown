@@ -105,6 +105,8 @@ const centre = (poly) => { let x = 0, z = 0; for (const p of poly) { x += p[0]; 
 const radius = (poly, c) => { let r = 0; for (const p of poly) r = Math.max(r, Math.hypot(p[0] - c[0], p[1] - c[1])); return r; };
 const inPoly = (poly, x, z) => { let c = false; for (let i = 0, j = poly.length - 1; i < poly.length; j = i++) if ((poly[i][1] > z) !== (poly[j][1] > z) && x < ((poly[j][0] - poly[i][0]) * (z - poly[i][1])) / (poly[j][1] - poly[i][1]) + poly[i][0]) c = !c; return c; };
 const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]);
+/** comparable name: lower case, no parenthetical, no "the" / "hall" noise */
+const norm = (s) => String(s).toLowerCase().replace(/\([^)]*\)/g, ' ').replace(/\b(the|hall|building|center|centre)\b/g, ' ').replace(/[^a-z0-9]+/g, ' ').trim();
 const pretty = (id) => String(id).replace(/^props-/, '').replace(/(^|-)([a-z])/g, (m, a, c) => (a ? ' ' : '') + c.toUpperCase());
 
 /** resolve the context places against the zone: [{ id, label, cat, status:'context', c, x, z, yaw }] */
@@ -121,8 +123,9 @@ export function resolvePlaces(G, zone, nav, list) {
     const hit = named.find((a) => P.name.test(a.name));
     const c = hit ? centre(hit.poly) : P.at, r = hit ? radius(hit.poly, c) : 30;
     if (!inMap(c[0], c[1])) continue;
-    // a hero module for the same spot supersedes the place
-    if (list.some((v) => v.c && Math.hypot(v.c[0] - c[0], v.c[1] - c[1]) < Math.max(35, r * 0.6) && categoryOf(v) === P.cat)) continue;
+    // a hero module for the same place (same id, same name, or same spot and category) supersedes it: each place once
+    const key = norm(P.label);
+    if (list.some((v) => v.id === P.id || (v.label && norm(v.label) === key) || (v.c && Math.hypot(v.c[0] - c[0], v.c[1] - c[1]) < Math.max(35, r * 0.6) && categoryOf(v) === P.cat))) continue;
     let spot = null;
     if (P.inside && hit && walkable(c[0], c[1])) spot = { x: c[0] + 0.01, z: c[1] + Math.min(25, r * 0.3), yaw: yawTo(c[0], c[1] + Math.min(25, r * 0.3), c[0], c[1] - 50) };
     if (!spot) {

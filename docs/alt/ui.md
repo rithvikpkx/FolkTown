@@ -99,30 +99,37 @@ calls, ≈849k triangles incl. shadow pass. Rebuild on map growth ≈100 ms.
 
 ## Atlas style for the big map
 
-`B` (or the 3D | ATLAS switch, top right of the M view) toggles a flat dark street atlas after the owner's Apple Maps
-reference (`docs/alt/img/extent.jpg`). The 3D map stays the default; the choice is remembered (`localStorage
-ft-mm-style`, `?mmstyle=atlas`). Code: `packages/saltline/src/game/minimap-atlas.js` (drawing) and `map-data.js`
-(street, area and POI extraction from the zone).
+`B` (or the 3D | LIGHT | DARK switch, top right of the M view) cycles the 3D map and two flat street atlases after the
+owner's Apple Maps reference (`docs/alt/img/extent.jpg`). LIGHT (Apple day mode) is the default atlas, DARK is the
+option; the 3D map stays the default view; the choice is remembered (`localStorage ft-mm-style`, `?mmstyle=atlas|dark`).
+Code: `packages/saltline/src/game/minimap-atlas.js` (drawing) and `map-data.js` (street, area and POI extraction).
 
-- Land bitmap (≈1 px/m, 4k max): teal base, slate built-up buffers around buildings and roads, greens for parks / golf /
-  woods / pitches, a blue-violet airfield, deep blue water. Built once per minimap world (≈190 ms), lazily on first use.
-- Vector layers per 500 m cell (Path2D): buildings (hero halls lighter), footpaths when close, rails, roads with lighter
-  casings (major / mid / minor / service by width), runway centre lines.
-- Labels: white upper-case street names along the road (W STADIUM AVE, N RIVER RD), IN/US route shields, round POI
-  icons (brown university / dorm / library / landmark, orange food, red shops, gold books, green parks and sports, blue
-  airport), building names below 330 m half-size. 124 POIs: every fast-travel spot, named parks, golf, pitches and
-  water, tagged food / shops / sports buildings, the airport.
-- Click a POI icon or a building to travel; hover shows the name. Whole-map redraw ≈0.7 ms; only redrawn when the view
-  changes.
+- Land bitmap (≈1 px/m, 4k max): cream built-up buffers around buildings and roads, pastel greens for parks / golf /
+  woods / pitches, a lavender airfield, soft sky-blue water (`#9fd3f5`). Built once per palette (≈190–240 ms), lazily.
+- Water is also kept as world-space paths and drawn under the bitmap, so the Wabash shows as a proper river band along
+  its real course past the map's east edge; the atlas view may pan out to it (`ctxBounds`: zone bounds widened to the
+  river, ≤ 800 m). Its label is anchored on the river's centreline nearest campus (the area centroid fell on land).
+- Buildings: light warm grey footprints with a subtle edge from mid zoom. Buildings that are travel places are tinted by
+  category, Apple style (academic tan, libraries gold, residence halls rose, dining peach, athletics & rec green,
+  airport periwinkle, landmarks lilac), hero halls with a heavier category edge. The far-zoom bitmap uses the same tints.
+- Vector layers per 500 m cell (Path2D): buildings, footpaths when close, rails, roads with casings (yellow arterials,
+  white streets), runway centre lines.
+- Labels: upper-case street names along the road, IN/US route shields, round POI icons with coloured labels, building
+  names below 330 m half-size. Placed in priority order with collision culling (built hotspots, then other travel
+  places, then parks / water / tagged buildings); a label that does not fit is dropped, never overlapped.
+- Click a POI icon or a building to travel; hover shows the name in a dark pill tooltip. Whole-map redraw ≈1.2 ms;
+  only redrawn when the view changes.
 
 ## T fast travel
 
 `src/campus/alt/travel-menu.js` (hook in `hifi/viewpoints.js`). Groups: Aerial overviews, Academic, Libraries,
 Residence halls, Dining, Athletics & Rec, Airport, Landmarks; type-to-search, arrows/Enter, Esc / T close. Every loaded
-hotspot module with a `view` is listed automatically (BUILT); context places without a hero module are matched to zone
-names (CONTEXT, now ≈50 incl. TREC, Schwartz Tennis, Alexander Field, intramural fields, Kampen golf, Birck, Discovery
-Park, Krannert, gardens, Pickett Park, McCormick Woods, Happy Hollow, Celery Bog, the airport buildings). Eight aerial
-overviews start in fly mode (Y lands). Test: `tools/alt-travel-test.mjs` (also `MODE=walk`).
+hotspot module with a `view` is listed automatically (BUILT) under its full human name (`LABEL_OF`, else the nearest
+named footprint, never a raw id); new modules from other teams appear without edits. Context places without a hero
+module are matched to zone names (CONTEXT, ≈50). Each place is listed once (same id or same normalised name as a
+listed entry is skipped). While flying, T offers aerial views of every place (Enter) or street level (Shift+Enter);
+eight aerial overviews start in fly mode (Y lands). Test: `tools/alt-travel-test.mjs` (also `MODE=walk`): every entry
+walkable, proper names, no duplicates.
 
 ## Assets
 

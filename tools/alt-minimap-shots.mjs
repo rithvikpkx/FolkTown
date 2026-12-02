@@ -59,6 +59,13 @@ await withPage([], { uncapped: true }, async ({ send, ev, logs }) => {
       await ev('window.__minimap.big.x = -420; window.__minimap.big.z = 180; window.__minimap.big.half = 900; window.__minimap.update(0, true)');
       await sleep(500);
       await save('campus-big');
+      // the Wabash along campus, past the map's east edge (atlas context water)
+      await ev('window.__minimap.big.x = 900; window.__minimap.big.z = 300; window.__minimap.big.half = 900; window.__minimap.update(0, true)');
+      await sleep(500);
+      await save('river-big');
+      await ev('window.__minimap.big.x = -150; window.__minimap.big.z = 0; window.__minimap.big.half = 330; window.__minimap.update(0, true)');
+      await sleep(500);
+      await save('core-big');
       await ev(`window.__minimap.big.half = ${BIGHALF || 400}; window.__minimap.openBig(false); window.__minimap.openBig(true); window.__minimap.update(0, true)`);
       await sleep(300);
     }

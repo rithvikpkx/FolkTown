@@ -438,6 +438,23 @@ Per-team asset lists, copied from each team report in `docs/alt/`. Anything mark
 | Concrete031 | https://ambientcg.com/view?id=Concrete031 | ambientCG (Lennart Demes) | CC0 |
 | Building footprints and tags, trees, woods, roads, barriers, golf, playgrounds, towers (veg and land bakes) | https://overpass-api.de (OpenStreetMap) | OSM contributors | ODbL |
 
+### fields-corec (from `docs/alt/fields-corec.md`)
+
+| asset | used for | source | author | licence |
+|---|---|---|---|---|
+| OpenStreetMap footprints, pitches, tracks, fences, trees | all modules (`hotspots/data/corec-west.json`, `data/raw/alt-fields-corec/osm-north.json`) | https://www.openstreetmap.org (Overpass) | OSM contributors | ODbL 1.0 |
+| ESRI World Imagery | reference only (measuring), not shipped | https://services.arcgisonline.com/arcgis/rest/services/World_Imagery/MapServer | Esri, Maxar and others | reference only, needs-clearance |
+| PavingStones136 | CoRec plazas (`public/campus/hifi/cordova/plaza-*.jpg`) | https://ambientcg.com/view?id=PavingStones136 | ambientCG (Lennart Demes) | CC0 |
+| Concrete044A | CoRec walks (`public/campus/hifi/cordova/walk-*.jpg`) | https://ambientcg.com/view?id=Concrete044A | ambientCG (Lennart Demes) | CC0 |
+| bricks085, concrete034 | brick and concrete (shared `pbr()` textures already in the repo) | see `docs/assets.md` | | as recorded there |
+| ribbed metal panels | TREC and Hull cladding (`lib/alt-fields-corec-metal.js`) | generated in code | | n/a |
+| Hull Field graphics (numbers, P, B1G, AAMB emblem) | `hull-band` | drawn in code from the drone photo | | n/a. The marks belong to Purdue and the Big Ten, so needs-clearance |
+| CoRec photos (93) | reference | Flickr, per photo in `reference/alt/cordova/sources.txt` and `data/raw/alt-fields-corec/web/flickr-corec/sources.txt` (e.g. https://www.flickr.com/photos/127125088@N05/15589975381/ aia.columbus, https://www.flickr.com/photos/40960234@N02/8683960758/ Purdue Admissions, PurdueRecWell) | various | all rights reserved, needs-clearance |
+| Aquatic Center photos (16) | reference | Flickr, per photo in `reference/alt/aquatic/sources.txt` | various | all rights reserved, needs-clearance |
+| TREC photos (19, interior) | reference | Flickr, per photo in `reference/alt/trec/sources.txt` | various | all rights reserved, needs-clearance |
+| Hull drone and band building photos | reference | https://www.purdue.edu/bands/facilities/ (https://www.purdue.edu/bands/wp-content/uploads/2023/07/Band-Camp-Hull-scaled.jpg, https://www.purdue.edu/bands/wp-content/uploads/2023/09/DSC_0055-scaled-e1709239222287.jpg) | Purdue Bands & Orchestras | needs-clearance |
+| Rankin photos | reference | Flickr `Rankin Track Purdue` (Purdue University account), per photo in `reference/alt/rankin/sources.txt` | Purdue University | all rights reserved, needs-clearance |
+
 ### ui (from `docs/alt/ui.md`)
 
 No external assets used so far.
@@ -454,6 +471,38 @@ No external assets used so far.
 ## high-fidelity-alternate reference photos
 
 Working copies in `reference/alt/<id>/` (used for measuring and, where noted in the team report, for facade textures). One line per file: file, source URL, author, licence.
+
+### alexander-field (18 files, 18 needs-clearance)
+
+```text
+01-grandstand-pressbox-from-1b-concourse.jpg | https://cdfl.com/purdue-university-alexander-field (image: https://images.squarespace-cdn.com/content/v1/5e5d7e27c9d384390620df61/135bd0a5-8de2-42fc-bbd8-54b7591b3407/Alexander+Resized+3.jpg?format=1500w) | Jeffrey Jacobs Photography for CDFL Architects | unknown needs-clearance
+02-pressbox-canopy-from-3b-concourse.jpg | https://www.stadiumjourney.com/stadiums/alexander-field-s1650 (image: https://static.wixstatic.com/media/669cfa_b6b0975517bd47758c60edb3cb28183f~mv2.jpg/v1/fit/w_1280,h_1280,q_85/669cfa_b6b0975517bd47758c60edb3cb28183f~mv2.jpg) | Marc Viquez, Stadium Journey | unknown needs-clearance
+03-pressbox-facade-concourse-plaza.jpg | https://www.stadiumjourney.com/stadiums/alexander-field-s1650 (image: https://static.wixstatic.com/media/669cfa_2af3a2a9943d471ab85bc85792a4a63e~mv2.jpg/v1/fit/w_1280,h_1280,q_85/669cfa_2af3a2a9943d471ab85bc85792a4a63e~mv2.jpg) | Marc Viquez, Stadium Journey | unknown needs-clearance
+04-clocktower-rotunda-entrance-dusk.jpg | https://cdfl.com/purdue-university-alexander-field (image: https://images.squarespace-cdn.com/content/v1/5e5d7e27c9d384390620df61/7e022a9e-7fe5-49f1-b8f1-f3fc83b32642/Alexander+Resized+1.jpg?format=1500w) | Jeffrey Jacobs Photography for CDFL Architects | unknown needs-clearance
+05-clocktower-rotunda-entrance-day.jpg | https://www.stadiumjourney.com/stadiums/alexander-field-s1650 (image: https://static.wixstatic.com/media/669cfa_191e6ebed03e49c584e0f6104fa36ced~mv2.jpg/v1/fit/w_1280,h_1280,q_85/669cfa_191e6ebed03e49c584e0f6104fa36ced~mv2.jpg) | Marc Viquez, Stadium Journey | unknown needs-clearance
+06-field-from-behind-home-plate-seats.jpg | https://cdfl.com/purdue-university-alexander-field (image: https://images.squarespace-cdn.com/content/v1/5e5d7e27c9d384390620df61/48be4de5-6da3-48aa-8cb0-106e36b89834/Alexander+Resized+4.jpg?format=1500w) | Jeffrey Jacobs Photography for CDFL Architects | unknown needs-clearance
+07-field-from-3b-upper-seats-scoreboard.jpg | https://www.stadiumjourney.com/stadiums/alexander-field-s1650 (image: https://static.wixstatic.com/media/669cfa_f3cb89ec3e134adba909c483c0c278ed~mv2.jpg/v1/fit/w_1280,h_1280,q_85/669cfa_f3cb89ec3e134adba909c483c0c278ed~mv2.jpg) | Marc Viquez, Stadium Journey | unknown needs-clearance
+08-concession-front-under-pressbox.jpg | https://www.stadiumjourney.com/stadiums/alexander-field-s1650 (image: https://static.wixstatic.com/media/669cfa_81324ccff3664649834576658c98f7ab~mv2.jpg/v1/fit/w_1280,h_1280,q_85/669cfa_81324ccff3664649834576658c98f7ab~mv2.jpg) | Marc Viquez, Stadium Journey | unknown needs-clearance
+09-seating-wall-graphic-1b-line.jpg | https://www.stadiumjourney.com/stadiums/alexander-field-s1650 (image: https://static.wixstatic.com/media/669cfa_23749f88ce4640d9a39ce07623a4b0ac~mv2.jpg/v1/fit/w_1280,h_1280,q_85/669cfa_23749f88ce4640d9a39ce07623a4b0ac~mv2.jpg) | Marc Viquez, Stadium Journey | unknown needs-clearance
+10-dugout-3b-with-lf-wall-340.jpg | https://www.stadiumjourney.com/stadiums/alexander-field-s1650 (image: https://static.wixstatic.com/media/669cfa_31af0cdbe6c54ffd96ebe7b3eb1a5198~mv2.jpg/v1/fit/w_1280,h_1280,q_85/669cfa_31af0cdbe6c54ffd96ebe7b3eb1a5198~mv2.jpg) | Marc Viquez, Stadium Journey | unknown needs-clearance
+11-videoboard-lcf-wall-368.jpg | https://www.stadiumjourney.com/stadiums/alexander-field-s1650 (image: https://static.wixstatic.com/media/669cfa_dbd69dead9204eaea228902d6486c39f~mv2.jpg/v1/fit/w_1280,h_1280,q_85/669cfa_dbd69dead9204eaea228902d6486c39f~mv2.jpg) | Marc Viquez, Stadium Journey | unknown needs-clearance
+12-grandstand-from-1b-on-field.jpg | https://www.stadiumjourney.com/stadiums/alexander-field-s1650 (image: https://static.wixstatic.com/media/669cfa_efe18e236c8043f89e417e07f6a62e25~mv2.jpg/v1/fit/w_1280,h_1280,q_85/669cfa_efe18e236c8043f89e417e07f6a62e25~mv2.jpg) | Marc Viquez, Stadium Journey | unknown needs-clearance
+13-lf-berm-looking-at-grandstand.jpg | https://www.stadiumjourney.com/stadiums/alexander-field-s1650 (image: https://static.wixstatic.com/media/669cfa_e185e402a0f142e2b2451c82a7f0b9e8~mv2.jpg/v1/fit/w_1280,h_1280,q_85/669cfa_e185e402a0f142e2b2451c82a7f0b9e8~mv2.jpg) | Marc Viquez, Stadium Journey | unknown needs-clearance
+14-grandstand-and-clubhouse-from-outfield.jpg | https://cdfl.com/purdue-university-alexander-field (image: https://images.squarespace-cdn.com/content/v1/5e5d7e27c9d384390620df61/e572e056-506c-470c-8567-6d3c9cf882fa/Alexander+Resized+9.jpg?format=1500w) | Jeffrey Jacobs Photography for CDFL Architects | unknown needs-clearance
+15-aerialish-clocktower-clubhouse-lights-night.jpg | https://cdfl.com/purdue-university-alexander-field (image: https://images.squarespace-cdn.com/content/v1/5e5d7e27c9d384390620df61/b2547660-d06e-462b-abd6-25be4b211cbc/Alexander+Resized+7.jpg?format=1500w) | Jeffrey Jacobs Photography for CDFL Architects | unknown needs-clearance
+16-pressbox-suite-interior-view.jpg | https://cdfl.com/purdue-university-alexander-field (image: https://images.squarespace-cdn.com/content/v1/5e5d7e27c9d384390620df61/f2c3d234-9358-4577-90d0-859cb1ab8966/Alexander+Resized+5.jpg?format=1500w) | Jeffrey Jacobs Photography for CDFL Architects | unknown needs-clearance
+17-pressbox-interior-view-to-field.jpg | https://cdfl.com/purdue-university-alexander-field (image: https://images.squarespace-cdn.com/content/v1/5e5d7e27c9d384390620df61/ae19047c-a835-49a3-9ec2-ec563cd09e82/Alexander+Resized+8.jpg?format=1500w) | Jeffrey Jacobs Photography for CDFL Architects | unknown needs-clearance
+18-indoor-batting-cages-clubhouse.jpg | https://cdfl.com/purdue-university-alexander-field (image: https://images.squarespace-cdn.com/content/v1/5e5d7e27c9d384390620df61/59391566-829c-4f2e-aff5-69859a18a514/Alexander+Resized+10.jpg?format=1500w) | Jeffrey Jacobs Photography for CDFL Architects | unknown needs-clearance
+```
+
+### aquatic (4 files, 4 needs-clearance)
+
+```text
+fl-000-8682844277.jpg	https://www.flickr.com/photos/94911327@N07/8682844277/	Andrew_Silas_Tracy_Mark	all rights reserved (needs-clearance)
+fl-001-23292345350.jpg	https://www.flickr.com/photos/75594234@N08/23292345350/	PurdueRecWell	all rights reserved (needs-clearance)	aquatics-20151203-2.jpg
+fl-007-3852517788.jpg	https://www.flickr.com/photos/40960234@N02/3852517788/	Purdue Admissions	all rights reserved (needs-clearance)	Water Polo
+fl-039-8738798330.jpg	https://www.flickr.com/photos/75594234@N08/8738798330/	PurdueRecWell	all rights reserved (needs-clearance)	CoRec-Spring 2013 40
+```
 
 ### beering (37 files, 37 needs-clearance)
 
@@ -495,6 +544,27 @@ w39.jpg	https://bloximages.newyork1.vip.townnews.com/purdueexponent.org/content/
 w40.jpg	https://bloximages.newyork1.vip.townnews.com/purdueexponent.org/content/tncms/assets/v3/editorial/8/6a/86aa4050-1c2e-11e8-9722-7b33790bc520/5a9612e6d1341.image.jpg?resize=750%2C500	purdueexponent	unknown (needs-clearance)	750x500
 w41.jpg	https://bloximages.newyork1.vip.townnews.com/purdueexponent.org/content/tncms/assets/v3/editorial/2/25/2258c9c2-b8cb-11eb-b102-aba74fa50136/60a5509fe4e38.image.jpg	purdueexponent	unknown (needs-clearance)	1176x1762
 w42.jpg	https://localist-images.azureedge.net/photos/40217728193395/card@2x/46173948443d1a464d09536ff4cdde3b5fdb5a5d.jpg	https://events.purdue.edu/steven_c_beering_hall_of_lib_arts_ed	unknown (needs-clearance)	956x620
+```
+
+### bittinger (16 files, 16 needs-clearance)
+
+```text
+01-grandstand-pressbox-from-cf.jpg | https://cdfl.com/purdue-university-bittinger-stadium (image: https://images.squarespace-cdn.com/content/v1/5e5d7e27c9d384390620df61/e48b246f-2fbc-4a8e-922b-ae3447e653b2/Bittinger+Resized+1.jpg?format=1500w) | Jeffrey Jacobs Photography for CDFL Architects | unknown needs-clearance
+02-grandstand-pressbox-dusk-from-cf.jpg | https://cdfl.com/purdue-university-bittinger-stadium (image: https://images.squarespace-cdn.com/content/v1/5e5d7e27c9d384390620df61/7101b9de-b239-49ba-be0f-66ac44e5adee/Bittinger+Resized+5.jpg?format=1500w) | Jeffrey Jacobs Photography for CDFL Architects | unknown needs-clearance
+03-grandstand-wide-dusk-from-outfield.jpg | https://cdfl.com/purdue-university-bittinger-stadium (image: https://images.squarespace-cdn.com/content/v1/5e5d7e27c9d384390620df61/04207cd6-2f5e-47d3-bf83-6e9e5083b43a/Bittinger+Resized+4.jpg?format=1500w) | Jeffrey Jacobs Photography for CDFL Architects | unknown needs-clearance
+04-grandstand-1b-angle-sunset.jpg | https://cdfl.com/purdue-university-bittinger-stadium (image: https://images.squarespace-cdn.com/content/v1/5e5d7e27c9d384390620df61/b3eb2db1-45af-4c47-bfbc-f4ccdabf65b9/Bittinger+Resized+3.jpg?format=1500w) | Jeffrey Jacobs Photography for CDFL Architects | unknown needs-clearance
+05-grandstand-from-rf-grass.jpg | https://www.stadiumjourney.com/stadiums/bittinger-stadium-purdue-boilermakers (image: https://static.wixstatic.com/media/ca8cc2_4fe3ff0db59e4049b85f0aa6d0c12e49~mv2.jpg/v1/fit/w_1280,h_1280,q_85/ca8cc2_4fe3ff0db59e4049b85f0aa6d0c12e49~mv2.jpg) | Marc Viquez (or Stadium Journey staff), Stadium Journey | unknown needs-clearance
+06-pressbox-canopy-from-3b-concourse.jpg | https://www.stadiumjourney.com/stadiums/bittinger-stadium-purdue-boilermakers (image: https://static.wixstatic.com/media/ca8cc2_0d5b85eb95a645dd8434844735fcfb06~mv2.jpg/v1/fit/w_1280,h_1280,q_85/ca8cc2_0d5b85eb95a645dd8434844735fcfb06~mv2.jpg) | Marc Viquez (or Stadium Journey staff), Stadium Journey | unknown needs-clearance
+07-exterior-entrance-facade-towers.jpg | https://www.stadiumjourney.com/stadiums/bittinger-stadium-purdue-boilermakers (image: https://static.wixstatic.com/media/ca8cc2_f377846c44b74c01bb34176ca62f33d8~mv2.jpeg/v1/fit/w_1280,h_1280,q_85/ca8cc2_f377846c44b74c01bb34176ca62f33d8~mv2.jpeg) | Marc Viquez (or Stadium Journey staff), Stadium Journey | unknown needs-clearance
+08-field-from-3b-seats-scoreboard-lf.jpg | https://www.stadiumjourney.com/stadiums/bittinger-stadium-purdue-boilermakers (image: https://static.wixstatic.com/media/ca8cc2_90e4480c0c40447aa9664996a3786b01~mv2.jpg/v1/fit/w_1280,h_1280,q_85/ca8cc2_90e4480c0c40447aa9664996a3786b01~mv2.jpg) | Marc Viquez (or Stadium Journey staff), Stadium Journey | unknown needs-clearance
+09-infield-from-behind-home-cf-wall-220.jpg | https://www.stadiumjourney.com/stadiums/bittinger-stadium-purdue-boilermakers (image: https://static.wixstatic.com/media/ca8cc2_921cf5de71564ed8b40403f4b1009eaa~mv2.jpg/v1/fit/w_1280,h_1280,q_85/ca8cc2_921cf5de71564ed8b40403f4b1009eaa~mv2.jpg) | Marc Viquez (or Stadium Journey staff), Stadium Journey | unknown needs-clearance
+10-scoreboard-closeup-rear-legs.jpg | https://www.stadiumjourney.com/stadiums/bittinger-stadium-purdue-boilermakers (image: https://static.wixstatic.com/media/ca8cc2_8dbd9a68b5d844738fe53f22a00ab3f9~mv2.jpeg/v1/fit/w_1280,h_1280,q_85/ca8cc2_8dbd9a68b5d844738fe53f22a00ab3f9~mv2.jpeg) | Marc Viquez (or Stadium Journey staff), Stadium Journey | unknown needs-clearance
+11-scoreboard-lf-wall-210-camera-well.jpg | https://www.stadiumjourney.com/stadiums/bittinger-stadium-purdue-boilermakers (image: https://static.wixstatic.com/media/ca8cc2_a682bd6d520c47bb89598d15260eb938~mv2.jpeg/v1/fit/w_1280,h_1280,q_85/ca8cc2_a682bd6d520c47bb89598d15260eb938~mv2.jpeg) | Marc Viquez (or Stadium Journey staff), Stadium Journey | unknown needs-clearance
+12-seats-chairback-bench-1b-side.jpg | https://www.stadiumjourney.com/stadiums/bittinger-stadium-purdue-boilermakers (image: https://static.wixstatic.com/media/ca8cc2_6f185ca0f3c442f1abc7696f210b43ff~mv2.jpg/v1/fit/w_1280,h_1280,q_85/ca8cc2_6f185ca0f3c442f1abc7696f210b43ff~mv2.jpg) | Marc Viquez (or Stadium Journey staff), Stadium Journey | unknown needs-clearance
+13-seats-3b-side-pressbox-wall.jpg | https://www.stadiumjourney.com/stadiums/bittinger-stadium-purdue-boilermakers (image: https://static.wixstatic.com/media/ca8cc2_fab810dba0ba472690d6bf0afb57fbc2~mv2.jpg/v1/fit/w_1280,h_1280,q_85/ca8cc2_fab810dba0ba472690d6bf0afb57fbc2~mv2.jpg) | Marc Viquez (or Stadium Journey staff), Stadium Journey | unknown needs-clearance
+14-dugout-interior-rail.jpg | https://www.stadiumjourney.com/stadiums/bittinger-stadium-purdue-boilermakers (image: https://static.wixstatic.com/media/ca8cc2_c602a36406f94b158fb46d37eddab43b~mv2.jpg/v1/fit/w_1280,h_1280,q_85/ca8cc2_c602a36406f94b158fb46d37eddab43b~mv2.jpg) | Marc Viquez (or Stadium Journey staff), Stadium Journey | unknown needs-clearance
+15-concourse-train-car-scoreboard.jpg | https://www.stadiumjourney.com/stadiums/bittinger-stadium-purdue-boilermakers (image: https://static.wixstatic.com/media/ca8cc2_e4941d52ee114c129c96136544c34d01~mv2.jpg/v1/fit/w_1280,h_1280,q_85/ca8cc2_e4941d52ee114c129c96136544c34d01~mv2.jpg) | Marc Viquez (or Stadium Journey staff), Stadium Journey | unknown needs-clearance
+16-indoor-batting-cages.jpg | https://cdfl.com/purdue-university-bittinger-stadium (image: https://images.squarespace-cdn.com/content/v1/5e5d7e27c9d384390620df61/0caa3ed5-2666-45ef-9d33-5bccfb9dc7a6/Bittinger+Resized+6.jpg?format=1500w) | Jeffrey Jacobs Photography for CDFL Architects | unknown needs-clearance
 ```
 
 ### campus (30 files, 0 needs-clearance)
@@ -539,6 +609,24 @@ cary-cqs-south-gate-tower-from-stadium-ave-housing-01.jpg | https://www.housing.
 cary-cqs-south-gate-tower-forecourt-housing-02.jpg | https://www.housing.purdue.edu/my-housing/options/residence-halls/index.html | https://www.housing.purdue.edu/images/_hero/caryquad.jpg | Purdue University Housing | unknown, needs-clearance
 ```
 
+### cordova (4 files, 4 needs-clearance)
+
+```text
+fl-000-15589975381.jpg	https://www.flickr.com/photos/127125088@N05/15589975381/	aia.columbus	all rights reserved (needs-clearance)	Purdue University France A. Cordova Recreational Sports Center
+fl-001-8683960758.jpg	https://www.flickr.com/photos/40960234@N02/8683960758/	Purdue Admissions	all rights reserved (needs-clearance)	France A Cordova Recreational Sports Center (CoRec)
+fl-029-29756365323.jpg	https://www.flickr.com/photos/127125088@N05/29756365323/	aia.columbus	all rights reserved (needs-clearance)	Purdue University France A. Cordova Recreational Sports Center Expansion & Renovation
+fl-039-8738798330.jpg	https://www.flickr.com/photos/75594234@N08/8738798330/	PurdueRecWell	all rights reserved (needs-clearance)	CoRec-Spring 2013 40
+```
+
+### folk-field (4 files, 4 needs-clearance)
+
+```text
+01-grandstand-pressbox-from-field-dusk.jpg | https://cdfl.com/purdue-university-folk-field (image: https://images.squarespace-cdn.com/content/v1/5e5d7e27c9d384390620df61/16bf21d6-c5c1-492c-bb73-b8cc144d2edf/Folk+Resized+3.jpg?format=1500w) | Jeffrey Jacobs Photography for CDFL Architects | unknown needs-clearance
+02-team-building-pressbox-from-field-night.jpg | https://cdfl.com/purdue-university-folk-field (image: https://images.squarespace-cdn.com/content/v1/5e5d7e27c9d384390620df61/b0992828-81d8-4545-a7e8-b6d4c017dcf0/Folk+Resized+1.jpg?format=1500w) | Jeffrey Jacobs Photography for CDFL Architects | unknown needs-clearance
+03-team-building-exterior-corner-pressbox-roof.jpg | https://cdfl.com/purdue-university-folk-field (image: https://images.squarespace-cdn.com/content/v1/5e5d7e27c9d384390620df61/19a15592-a7b0-47fb-ba76-3abf0e1b9e71/Folk+Resized+4.jpg?format=1500w) | Jeffrey Jacobs Photography for CDFL Architects | unknown needs-clearance
+04-team-building-rear-entrance-towers.jpg | https://cdfl.com/purdue-university-folk-field (image: https://images.squarespace-cdn.com/content/v1/5e5d7e27c9d384390620df61/cd82232b-2ad6-4945-9314-9c70a0fbacb8/Folk+Resized+5.jpg?format=1500w) | Jeffrey Jacobs Photography for CDFL Architects | unknown needs-clearance
+```
+
 ### ford (1 files, 1 needs-clearance)
 
 ```text
@@ -571,6 +659,18 @@ w09 https://engineering.purdue.edu/ECN/WebCam/cam91/2025_09_16_08_30.jpg | needs
 22.jpg	https://commons.wikimedia.org/wiki/File:Purdue_Egrfountain_jc.jpg	Geek404	CC BY-SA 3.0	2722x1814
 ```
 
+### krach (7 files, 6 needs-clearance)
+
+```text
+# Krach Leadership Center (OSM way/327303064). Reference only. Photos (c) Scott Pease / Sasaki — needs-clearance.
+# page: https://www.sasaki.com/projects/purdue-university-krach-leadership-center/
+sasaki-krach-corner.jpg	https://www.sasaki.com/wp-content/uploads/2019/10/01-Krach_CornerView_2014_8789-1800x1200.jpg	Sasaki (photo Scott Pease)	needs-clearance
+sasaki-krach-stair.jpg	https://www.sasaki.com/wp-content/uploads/2019/10/02-HR_FrontStair2014_8935-1800x1200.jpg	Sasaki (photo Scott Pease)	needs-clearance
+sasaki-3rd-street.jpg	https://www.sasaki.com/wp-content/uploads/2019/10/01-3rdStreetBand_2014_8833-1800x1200.jpg	Sasaki (photo Scott Pease)	needs-clearance
+sasaki-krach-windsor-view.jpg	https://www.sasaki.com/wp-content/uploads/2019/10/11-Krach_WindsorView_2014_8709-1800x1200.jpg	Sasaki (photo Scott Pease)	needs-clearance
+sasaki-krach-lobby.jpg	https://www.sasaki.com/wp-content/uploads/2019/10/03-HR_Krach_1stFloorMainLobby_9411-1800x1200.jpg	Sasaki (photo Scott Pease)	needs-clearance
+```
+
 ### krannert (2 files, 0 needs-clearance)
 
 ```text
@@ -588,6 +688,12 @@ owen-wing-courtyard-entrance-housing-01.jpg | https://www.housing.purdue.edu/my-
 
 ```text
 01.jpg	https://commons.wikimedia.org/wiki/File:Rawls_Hall,_Purdue_University.png	Huw Williams (Huwmanbeing)	Public domain	2500x1500
+```
+
+### schwartz-tennis (1 files, 1 needs-clearance)
+
+```text
+01-architect-rendering-2005.jpg | https://www.purdue.edu/uns/x/2007a/070510BurkeTennis.html (image: https://www.purdue.edu/uns/images/+2005/schwartz-tennisrenderLO.jpg) | Purdue University News Service (rendering) | unknown needs-clearance
 ```
 
 ### stanley-coulter (9 files, 9 needs-clearance)

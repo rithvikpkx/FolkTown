@@ -317,7 +317,7 @@ export async function build(G = {}) {
   const res = K.finish({ solids, centre: [-2205, -992], trees: [], stats: { chairs: chairTris } });
   res.stats.tris += chairTris;
   res.group.position.y = baseY;
-  const view = { x: -2186, z: -961 };
+  const view = { x: -2185.5, z: -957.5 }; // (-2186,-961) was a blocked nav cell
   view.yaw = Math.atan2(-(-2240 - view.x), -(-1020 - view.z));
   return { ...res, terrainAware: true, replaces: ['way/823935272', 'way/1072159884', 'way/1072159892'], clear: [SITE], view };
 }

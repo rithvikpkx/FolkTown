@@ -13,8 +13,23 @@ Stats come from the demo-page renderer (`tools/alt-fields-corec-shots.mjs`). Nea
 | `trec` (Turf Recreation Exercise Center) | (−864, −136) | round 1 | 3 722 / 30 | 22 / 6 | 2 |
 | `hull-band` (Hull Marching Band Complex + Hull Field) | (−915, −95) | building | | | |
 | `rankin` (Rankin Track and Field) | (−730, −346) | building | | | |
-| NW venues (Alexander, Bittinger, Folk, Schwartz) | see `fields-corec-nw.md` | helper | | | |
-| halls (krach, tss, honors, frieda-parker) | see `fields-corec-halls.md` | helper | | | |
+| `trec` | (−864, −136) | round 1 | 7 367 / 228 | | |
+| `hull-band` | (−915, −95) | round 1 | 6 313 / 135 | | |
+| `rankin` | (−730, −346) | round 1 | 11 563 / 261 | | |
+| `alexander-field` (Alexander Field) | (−2308, −1155) | round 2 (coordinator critique fixed) | 32 565 / 614 | 43 / 13 | 50 |
+| `bittinger` (Bittinger Stadium, softball) | (−2205, −992) | round 1 | 16 674 / 281 | | |
+| `folk-field` (Folk Field, soccer) | (−2120, −1170) | round 1 | 11 688 / 220 | | |
+| halls (krach, tss, honors, frieda-parker) | | predecessor rounds | | | |
+
+## Alexander Field (`hotspots/alexander-field.js`)
+
+What was built: the brick grandstand with its clock tower rotunda and the wide twin entrance stairs. The stairs have a landing, cheek walls and handrails. The ribbon windows have four lights per façade bay. The canopy over the press box is deep: a 1.5 m fascia box, a soffit and purlins on tapered steel cantilever girders with struts. Also built: chairback seating (13 160 chairs, instanced), dugouts, the outfield wall with its 340 and 368 marks, the videoboard, light towers and bullpens. The turf is mowed in contrasting stripes, with a black "Purdue" script behind home plate and gold P panels on the wall. The 87 trees are summer green (oak, maple and linden set explicitly, so the late season does not turn them orange). The travel view is on the entrance plaza at (−2370.5, −1077.5), facing the clock tower, and the travel test confirms it is walkable. The far LOD is 614 tris.
+
+Reference: 18 photos in `reference/alt/alexander-field/` (see `sources.txt` and `facts.md`).
+
+Shots: `alexander-field-compare-entrance` (eye level, photo 05), `-compare-canopy` (photo 02), `-compare-home`, `-air`, `-under`.
+
+Gaps: the clock tower's metal spire cap and the P clock face are simplified. The chairs are one colour, and the berm has no people or blankets.
 
 ## CoRec (`hotspots/cordova.js`)
 

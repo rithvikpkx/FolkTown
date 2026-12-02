@@ -113,6 +113,6 @@ export async function build() {
   const solids = [{ poly: ring, topY: (EAVE + RIDGE) / 2 }, { poly: VR, topY: VH }];
   const out = K.finish({ solids, centre: [-864, -136], trees: [], stats: {} });
   out.replaces = ['way/283275002'];
-  out.view = { x: -905, z: -200, yaw: Math.atan2(-(-864 + 905), -(-136 + 200)) };
+  out.view = { x: -905, z: -188, yaw: Math.atan2(-(-864 + 905), -(-136 + 188)) }; // (-905,-200) sat in a blocked nav cell
   return out;
 }

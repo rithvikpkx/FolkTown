@@ -68,8 +68,8 @@ export async function build(G = {}) {
     ...site,
     brick: std({ map: brickTex({ seed: 40, base: [98, 40, 34], jit: 28, dark: 0.38, light: 0.05, mortar: "#9a9389" }), roughness: 0.85 }),
     stone: pbr('concrete034', { color: 0xece4d2, rough: 0.8, ns: 0.45 }),
-    roof: mixTileMat(),
-    champ: std({ color: 0x77705f, roughness: 0.4, metalness: 0.55 }), // champagne anodised mullions (photos)
+    roof: mixTileMat({ pal: 'ford' }),
+    champ: std({ color: 0x463e33, roughness: 0.42, metalness: 0.5 }), // dark bronze anodised mullions (photos)
     ohd: std({ color: 0xc9c4b8, roughness: 0.6, metalness: 0.3 }),
     ridge: std({ color: 0x5a3a30, roughness: 0.8 }),
     navy: std({ color: 0x1b2846, roughness: 0.5, metalness: 0.2 }),
@@ -375,8 +375,8 @@ export async function build(G = {}) {
   // ---------- trees: campus trees inside the pad that are not under the building, young trees on the Stadium lawn ----------
   const solidsRings = [NBLK, rectRing(HX0, -562.76, -451.5, -501), GW];
   const inBld = (x, z) => solidsRings.some((r) => inPoly(x, z, r)) || K.distPath(x, z, A) < 3;
-  const trees = data.trees.filter(([x, z]) => x > PAD[0][0] && x < PAD[1][0] && z > PAD[0][1] && z < PAD[2][1] && !inBld(x, z) && !inPoly(x, z, PLAZA) && !nearWalk(x, z, 0.8));
-  for (const [x, z, sp, s] of [[-466, -477.6, 'locust', 0.45], [-456, -478.4, 'maple', 0.42], [-444.5, -540, 'oak', 0.6]]) if (!inBld(x, z) && !nearWalk(x, z, 0.3)) trees.push([x, z, sp, s]);
+  const trees = data.trees.filter(([x, z]) => x > PAD[0][0] && x < PAD[1][0] && z > PAD[0][1] && z < PAD[2][1] && !inBld(x, z) && !inPoly(x, z, PLAZA) && !nearWalk(x, z, 0.8) && Math.hypot(x + 458.2, z + 478.9) > 1); // drop the plaza-corner conifer (reads as a dark blob beside the bench)
+  for (const [x, z, sp, s] of [[-466, -477.6, 'locust', 0.45], [-444.5, -540, 'oak', 0.6]]) if (!inBld(x, z) && !nearWalk(x, z, 0.3)) trees.push([x, z, sp, s]);
 
   // ---------- assemble ----------
   const res = K.finish({ solids: [], centre: [-468, -535], trees: [], stats: {} });

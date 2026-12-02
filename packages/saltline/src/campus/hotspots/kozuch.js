@@ -9,7 +9,7 @@
 import { DoubleSide, Group, MeshStandardMaterial } from 'three';
 import { Buf, std } from './lib/common.js';
 import { canvasTex, lodPump, sumTris } from './lib/g7-extras-kit.js';
-import { blockText, boxL, brickTex, concreteTex, fillRing, frame, hex, panelTex, qn, ringArea, tn, wall } from './lib/alt-athletics-kit.js';
+import { blockText, boxL, brickTex, concreteTex, drapeRect, fillRing, frame, hex, panelTex, qn, ringArea, tn, wall } from './lib/alt-athletics-kit.js';
 import data from './data/athletics-bldgs.json';
 
 const ID = 'kozuch';
@@ -23,6 +23,19 @@ const PAV = { x0: -17.2, x1: 26.1, z0: 93.5, z1: 101.8, h: 6.8 }; // entrance pa
 const BARN = { x0: -34, x1: 90.1, z0: -92.6, z1: -37.2, eave: 15, ridge: 26 }; // indoor practice field
 const ANX = { x0: -84.5, x1: -34, z0: -92.9, z1: -59.5, h: 9.6 }; // west annex
 
+function ribTex(base, ribs = 13) { // ribbed metal cladding, 4 m tile: lit crest, shadowed flank, flat pan
+  return canvasTex(256, 256, (g, w, h) => {
+    g.fillStyle = base; g.fillRect(0, 0, w, h);
+    const p = w / ribs;
+    for (let i = 0; i < ribs; i++) {
+      const x = i * p;
+      g.fillStyle = "rgba(255,255,255,.22)"; g.fillRect(x, 0, p * 0.12, h);
+      g.fillStyle = "rgba(0,0,0,.20)"; g.fillRect(x + p * 0.12, 0, p * 0.14, h);
+      g.fillStyle = "rgba(0,0,0,.06)"; g.fillRect(x + p * 0.26, 0, p * 0.5, h);
+    }
+    g.fillStyle = "rgba(0,0,0,.25)"; g.fillRect(0, 0, w, 1);
+  });
+}
 function ribbonTex() { // dark ribbon glazing, 1.5 m mullion bay, one band high
   return canvasTex(128, 128, (g, w, h) => {
     const gr = g.createLinearGradient(0, 0, 0, h); gr.addColorStop(0, '#2a3440'); gr.addColorStop(1, '#151b22');
@@ -58,8 +71,8 @@ export async function build(G = {}) {
   if (T && T.flattenPoly) T.flattenPoly(COURT.map(W), Y0, 6);
 
   const M = {
-    panel: std({ map: panelTex('#c6ccd1', 0.6), vertexColors: true, roughness: 0.55, metalness: 0.15 }),
-    char: std({ map: panelTex('#45484c', 0.45), vertexColors: true, roughness: 0.6, metalness: 0.2 }),
+    panel: std({ map: ribTex('#c3c9ce'),  vertexColors: true, roughness: 0.55, metalness: 0.15 }),
+    char: std({ map: ribTex('#3e4145', 16),  vertexColors: true, roughness: 0.6, metalness: 0.2 }),
     brick: std({ map: brickTex(31, [118, 44, 36]), vertexColors: true, roughness: 0.9 }),
     conc: std({ map: concreteTex(9, '#c9c6bf'), vertexColors: true, roughness: 0.9 }),
     ribbon: std({ map: ribbonTex(), roughness: 0.15, metalness: 0.5 }),
@@ -67,6 +80,8 @@ export async function build(G = {}) {
     roof: std({ map: panelTex('#bfc4c7', 0.5), vertexColors: true, roughness: 0.5, metalness: 0.2, side: DoubleSide }),
     flat: std({ map: concreteTex(4, '#a7a9aa'), vertexColors: true, roughness: 0.95 }),
     glass: std({ color: 0x1a2027, roughness: 0.1, metalness: 0.6 }),
+    plant: std({ vertexColors: true, roughness: 0.9, side: DoubleSide }),
+    mulch: std({ map: concreteTex(17, '#4a3a2c'), vertexColors: true, roughness: 1 }),
     sign: new MeshStandardMaterial({ map: signTex(), transparent: true, alphaTest: 0.4, roughness: 0.5, side: DoubleSide, emissive: 0x222222, emissiveIntensity: 0.5 }),
   };
   const NB = {}, FB = {};
@@ -138,29 +153,54 @@ export async function build(G = {}) {
     boxL(NB.char, x0, x1, 4.6, h, z0, z1, c.w, 0.25, { sides: 'swe' });
     boxL(FB.char, x0, x1, yLow, h, z0, z1, c.w, 0.25, { sides: 'swe' });
     boxL(NB.char, x0 - 0.1, x1 + 0.1, h, h + 0.2, z0, z1 + 0.1, c.cap, 0.25);
-    // piers (x ranges) and bays between them on the south face
-    const piers = [[x0, x0 + 2.4], [8.5, 13.0], [x1 - 3.6, x1]];
-    for (const [pa, pb] of piers) boxL(NB.brick, pa, pb, yLow, h - 0.3, z1 - 0.2, z1 + 0.35, c.w, 0.5);
-    const bays = [[x0 + 2.4, 8.5], [13.0, x1 - 3.6]];
-    for (const [ba, bb] of bays) {
-      boxL(NB.brick, ba, bb, yLow, 0.75, z1 - 0.2, z1 + 0.15, c.w, 0.5); // brick sill wall
-      Q(NB.glass, [ba, z1 - 0.1], [bb, z1 - 0.1], 0.75, 4.6, [0, 1]);
-      const nm = Math.max(2, Math.round((bb - ba) / 3));
-      for (let k = 0; k <= nm; k++) { const x = ba + ((bb - ba) * k) / nm; boxL(NB.char, x - 0.06, x + 0.06, 0.75, 4.6, z1 - 0.12, z1 - 0.02, c.cap, 0.25); }
-      boxL(NB.char, ba, bb, 2.45, 2.55, z1 - 0.12, z1 - 0.02, c.cap, 0.25);
-    }
+    // south face as ps-mollenkopf-p00: a charcoal metal box; one brick pier by the doors, the big glazed front on a brick
+    // sill wall, and a wide brick pier at the east corner under the projecting charcoal fascia. West of the doors the
+    // face is plain charcoal (the Boilermaker statue plaza hill rises against it).
+    const xd0 = -1.0, xd1 = 1.4, xg0 = 5.4, xc = x1 - 4.6;
+    boxL(NB.char, x0, xd0, yLow, 4.6, z1 - 0.1, z1, c.w, 0.25, { sides: "s" });
+    for (const [pa, pb, top] of [[xd0, xd1, 4.6], [xc, x1 + 0.05, 5.4]]) boxL(NB.brick, pa, pb, yLow, top, z1 - 0.2, z1 + 0.35, c.w, 0.5);
+    // doors: recessed glass pair under a dark soffit
+    boxL(NB.char, xd1, xg0, 3.0, 4.6, z1 - 0.15, z1 - 0.05, c.cap, 0.25, { sides: "s" });
+    boxL(NB.glass, xd1, xg0, 0, 3.0, z1 - 0.9, z1 - 0.8, c.w, 0.5, { top: false });
+    qn(NB.char, [xd1, 3.0, z1 - 0.9], [xg0, 3.0, z1 - 0.9], [xg0, 3.0, z1], [xd1, 3.0, z1], [0, -1, 0], undefined, c.soff);
+    boxL(NB.char, xg0 - 0.12, xg0, 0, 3.0, z1 - 0.9, z1, c.cap, 0.25);
+    for (const x of [xd1 + 1.0, (xd1 + xg0) / 2, xg0 - 1.0]) boxL(NB.char, x - 0.05, x + 0.05, 0, 3.0, z1 - 0.8, z1 - 0.7, c.cap, 0.25);
+    // big glazing on the brick sill wall, wide mullion bays and one transom
+    boxL(NB.brick, xg0, xc, yLow, 0.75, z1 - 0.2, z1 + 0.15, c.w, 0.5);
+    Q(NB.glass, [xg0, z1 - 0.1], [xc, z1 - 0.1], 0.75, 4.6, [0, 1]);
+    const nm = Math.max(2, Math.round((xc - xg0) / 3.4));
+    for (let k = 0; k <= nm; k++) { const x = xg0 + ((xc - xg0) * k) / nm; boxL(NB.char, x - 0.07, x + 0.07, 0.75, 4.6, z1 - 0.12, z1 - 0.0, c.cap, 0.25); }
+    boxL(NB.char, xg0, xc, 3.15, 3.27, z1 - 0.12, z1, c.cap, 0.25);
+    // projecting charcoal fascia across the whole front, wrapping the east end
+    boxL(NB.char, x0, x1 + 0.4, 4.6, h, z1, z1 + 0.4, c.w, 0.25, { sides: "swe" });
+    qn(NB.char, [x0, 4.6, z1], [x1 + 0.4, 4.6, z1], [x1 + 0.4, 4.6, z1 + 0.4], [x0, 4.6, z1 + 0.4], [0, -1, 0], undefined, c.soff);
     fillRing(NB.conc, COURT, 0.03, c.w, false, 0.25); // forecourt paving
-    // recessed doors in the west bay
-    boxL(NB.glass, x0 + 2.6, x0 + 6.4, 0, 3.0, z1 - 0.3, z1 - 0.16, c.w, 0.5, { top: false });
     // west and east ends: brick lower, charcoal above
     for (const [x, nx] of [[x0, -1], [x1, 1]]) {
-      wall(NB.brick, [x, z1], [x, z0], yLow, 4.6, [nx, 0], 0.5, c.w);
+      wall(NB.brick, [x, z1], [x, z0], yLow, nx > 0 ? 5.4 : 4.6, [nx, 0], 0.5, c.w);
       if (nx < 0) Q(NB.glass, [x - 0.03, z1 - 1.5], [x - 0.03, z0 + 1.2], 0.75, 4.2, [-1, 0]);
     }
     fillRing(NB.flat, [[x0, z0], [x1, z0], [x1, z1], [x0, z1]], h + 0.18, c.flat, false, 0.25);
-    // sign over the west bay (as the photo)
-    const sx = (x0 + 2.4 + 8.5) / 2, sw = 10.5;
-    qn(NB.sign, [sx - sw / 2, 4.75, z1 + 0.06], [sx + sw / 2, 4.75, z1 + 0.06], [sx + sw / 2, 6.55, z1 + 0.06], [sx - sw / 2, 6.55, z1 + 0.06], [0, 0, 1], [[0, 0], [1, 0], [1, 1], [0, 1]]);
+    // white caps on the fascia above the doors and the west end of the glazing (as the photo)
+    const sx = 6.5, sw = 10.5, zs = z1 + 0.46;
+    qn(NB.sign, [sx - sw / 2, 4.75, zs], [sx + sw / 2, 4.75, zs], [sx + sw / 2, 6.55, zs], [sx - sw / 2, 6.55, zs], [0, 0, 1], [[0, 0], [1, 0], [1, 1], [0, 1]]);
+    // landscaped bed with ornamental grasses west of the doors, rising toward the statue plaza (photo left)
+    {
+      const bx0 = -13, bx1 = -1.6, bz0 = z1 + 0.5, bz1 = z1 + 6.5;
+      drapeRect(NB.mulch, F, T, bx0, bx1, bz0, bz1, 1.0, 0.06 - Y0, c.w, 0.5);
+      boxL(NB.conc, bx1, bx1 + 0.25, Math.min(0, ter(bx1, bz0)) - 0.3, Math.max(0.35, ter(bx1, bz0) + 0.2), bz0, bz1, c.d, 0.5);
+      let sd = 7; const R = () => ((sd = (sd * 16807) % 2147483647) / 2147483647);
+      const tan = [0.72, 0.64, 0.42], grn = [0.45, 0.5, 0.28];
+      for (let x = bx0 + 0.6; x < bx1 - 0.4; x += 1.05) for (let z = bz0 + 0.5; z < bz1 - 0.3; z += 1.1) {
+        const cx = x + (R() - 0.5) * 0.5, cz = z + (R() - 0.5) * 0.5, gy = ter(cx, cz) + 0.05, H = 0.9 + R() * 0.5;
+        for (let b = 0; b < 8; b++) {
+          const a = (b / 8) * Math.PI * 2 + R() * 0.6, lean = 0.2 + R() * 0.25, t = R();
+          const col = tan.map((v, i) => Math.pow(v * t + grn[i] * (1 - t), 2.2));
+          const ca = Math.cos(a), sa = Math.sin(a), px = -sa * 0.07, pz = ca * 0.07;
+          tn(NB.plant, [cx + px, gy, cz + pz], [cx - px, gy, cz - pz], [cx + ca * lean, gy + H * (0.85 + R() * 0.3), cz + sa * lean], [0, 0, 1], col);
+        }
+      }
+    }
     // entrance plaza slab
     fillRing(NB.conc, [[x0 - 6, z1 + 0.3], [x1 + 2, z1 + 0.3], [x1 + 2, z1 + 9], [x0 - 6, z1 + 9]], Math.max(0.02, ter(4, z1 + 4) + 0.02), c.d, false, 0.5);
     solids.push({ poly: [[x0, z0], [x1, z0], [x1, z1], [x0, z1]].map(W), topY: Y0 + h });

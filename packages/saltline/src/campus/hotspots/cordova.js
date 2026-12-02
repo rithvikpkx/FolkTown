@@ -95,6 +95,7 @@ export async function build(G, zone) {
     glass: parallaxGlassMaterial({ room: [3.6, 4.4, 8], lit: 0.8, wall: [0.86, 0.85, 0.82], floor: [0.42, 0.33, 0.22], warm: [1, 0.92, 0.78], strength: 1.05, blinds: 0.15, color: 0x88a2ba, seed: 3 }),
     bglass: clearArchGlassMaterial({ tint: 0x4f80b8, edge: [0.36, 0.56, 0.88], minAlpha: 0.58, maxAlpha: 0.94, power: 3.0, metalness: 0.15, envMapIntensity: 2.2, name: 'cordova_box_glass' }), // photos: deep sky-blue reflective glass, interior only faint
     soffit: std({ color: 0xf2f0ea, emissive: 0x5e5d58, roughness: 0.6 }), // white metal soffit panels catch bounce light (fl-001)
+    pwhite: std({ color: 0xf6f6f2, roughness: 0.55, metalness: 0.05 }), // painted white prow frame + W1 fascia (fl-029 reads bright white)
     cglass: clearArchGlassMaterial({ tint: 0xb6c8d2, minAlpha: 0.12, maxAlpha: 0.8, name: 'cordova_clear_glass' }),
     frit: std({ color: 0x9cc4e6, roughness: 0.3, metalness: 0.25 }),
     blue: std({ color: 0x3d6894, roughness: 0.35, metalness: 0.4 }),
@@ -175,11 +176,24 @@ export async function build(G, zone) {
     K.blk(B.precast, f, 0, 0, f.L, 0.15, -0.2, 0.05);
     K.quad(F.fglaz, f, 0, 0, f.L, ft); K.quad(F.precast, f, 0, ft, f.L, h, 0, 0.5, 0.5);
   };
-  const w1Wall = (f, h) => { // west addition: dark-grey mullion curtain wall, spandrels at the floor lines, grey metal coping band (west plaza photos)
-    if (f.L < 1.2) { K.quad(B.frame, f, 0, 0, f.L, h); return; }
-    K.curtain(f, 0, 0.2, f.L, h - 1.1, { dep: 0.12, bay: 1.55, rows: [3.9, 4.7, 8.2, 9.0].filter((y) => y < h - 1.5), spandrel: [1, 3], sbuf: B.frame, mbuf: B.frame, mw: 0.07, md: 0.16, reveal: B.coping, blinds: 0.06 });
-    K.blk(B.coping, f, -0.05, h - 1.1, f.L + 0.05, h, 0, 0.14); K.blk(B.precast, f, 0, 0, f.L, 0.2, 0, 0.05);
-    K.quad(F.fglaz, f, 0, 0, f.L, h - 1.1); K.quad(F.white, f, 0, h - 1.1, f.L, h);
+  const w1Wall = (f, h) => { // west addition (fl-029): tall clear panes on slim silver-white mullions, thin white slab bands, a deep white fascia crown
+    if (f.L < 1.2) { K.quad(B.white, f, 0, 0, f.L, h); return; }
+    const ft = h - 1.5;
+    K.curtain(f, 0, 0.2, f.L, ft, { dep: 0.1, bay: 1.5, rows: [4.3, 4.6, 8.6, 8.9].filter((y) => y < ft - 0.5), spandrel: [1, 3], sbuf: B.white, mbuf: B.white, mw: 0.055, md: 0.14, reveal: false, blinds: 0.04, tint: [0.4, 0.5, 0.58] });
+    K.blk(B.pwhite, f, -0.1, ft, f.L + 0.1, h, -0.2, 0.9); K.blk(B.coping, f, -0.1, h, f.L + 0.1, h + 0.06, -0.2, 0.92); // deep white fascia
+    K.blk(B.precast, f, 0, 0, f.L, 0.2, 0, 0.05);
+    K.quad(F.fglaz, f, 0, 0, f.L, ft); K.quad(F.white, f, 0, ft, f.L, h);
+  };
+  const clereWall = (f, h) => { // old Co-Rec brick facing the west plaza (fl-029): storefront at grade, plain brick, a high ribbon of square clerestory windows, white coping
+    const yc0 = h - 3.0, yc1 = h - 1.7, n = Math.max(1, Math.floor((f.L - 1) / 1.9));
+    K.wall(B.precast, f, 0, 0, f.L, 0.6, [], 0.5, 0.5);
+    const sf = f.L > 8 ? [[1.0, Math.min(f.L - 1.0, 22)]] : [];
+    K.wall(B.brick, f, 0, 0.6, f.L, h, [...sf.map(([a, b]) => [a, 0.6, b, 3.1]), [0.5, yc0, f.L - 0.5, yc1]], SB[0], SB[1]);
+    for (const [a, b] of sf) K.curtain(f, a, 0.6, b, 3.1, { dep: 0.15, bay: 1.8, rows: [2.4], mbuf: B.frame, mw: 0.07, md: 0.1, reveal: B.precast, blinds: 0.1 });
+    K.curtain(f, 0.5, yc0, f.L - 0.5, yc1, { dep: 0.2, bay: (f.L - 1) / n, mbuf: B.white, mw: 0.12, md: 0.1, reveal: B.precast, blinds: 0.15, tint: [0.3, 0.36, 0.42] });
+    K.blk(B.precast, f, 0.4, yc0 - 0.18, f.L - 0.4, yc0, 0, 0.08);
+    K.blk(B.white, f, -0.05, h - 0.6, f.L + 0.05, h, 0, 0.12);
+    K.quad(F.fbrick, f, 0, 0, f.L, h);
   };
   const linkWall = (f, h) => { // brick link: storefront at grade, brick above, precast coping
     if (f.L > 3) { K.wall(B.brick, f, 0, 3.4, f.L, h, [], SB[0], SB[1]); K.curtain(f, 0.3, 0.1, f.L - 0.3, 3.4, { dep: 0.15, bay: 1.6, rows: [2.5], mbuf: B.frame, mw: 0.07, md: 0.1, reveal: B.precast, blinds: 0 }); K.wall(B.precast, f, 0, 0, 0.3, 3.4, []); K.wall(B.precast, f, f.L - 0.3, 0, f.L, 3.4, []); }
@@ -188,27 +202,42 @@ export async function build(G, zone) {
   };
   const stepWall = (zn, f, hn) => { const brick = zn.k === 'N' || zn.k === 'L'; K.wall(brick ? B.brick : B.precast, f, 0, hn - 0.2, f.L, zn.h, [], brick ? SB[0] : 0.4, brick ? SB[1] : 0.4); K.quad(brick ? F.fbrick : F.precast, f, 0, hn, f.L, zn.h, 0, 0.4, 0.4); };
 
-  // ---------- west lobby glass box (W2): white frame, see-through glass, wedge roof rising to the west (architect photos) ----------
+  // ---------- west lobby glass box (W2): a cantilevered "picture frame" prow (fl-029, architect "west entrance"): thick white frame whose
+  // outer edge leans out with height (2.4 m out at the bottom slab, 4.6 m at the roof), blue glass set inside it, roof rising to the west;
+  // recessed storefront + doors at grade under the bottom slab. ----------
   const LOB_TOP = 13.4;
+  const prism = (buf, f, sa, sb, pts) => { // extrude a convex (o,y) polygon along s
+    const P = (s, [o, y]) => f.P(s, y, o), n = pts.length;
+    for (let i = 0; i < n; i++) { const a = pts[i], b = pts[(i + 1) % n]; buf.q(P(sa, a), P(sb, a), P(sb, b), P(sa, b), 1, 1); }
+    for (const s of [sa, sb]) for (let i = 1; i + 1 < n; i++) buf.tri(P(s, pts[0]), P(s, pts[i]), P(s, pts[i + 1]), [0, 0], [1, 0], [1, 1]);
+  };
   const lobbyBox = (f, h) => {
-    const xs = Array.from({ length: Math.max(2, Math.round(f.L / 1.75)) + 1 }, (_, i) => 0.5 + (i * (f.L - 1.0)) / Math.max(2, Math.round(f.L / 1.75)));
-    for (let i = 0; i + 1 < xs.length; i++) K.quad(B.bglass, f, xs[i], 0.1, xs[i + 1], LOB_TOP, 0);
-    for (const x of xs) K.blk(B.white, f, x - 0.05, 0.1, x + 0.05, LOB_TOP, -0.05, 0.16);
-    for (const y of [2.9, 4.6, 6.3, 8.0, 9.7, 11.5]) K.blk(B.white, f, 0.5, y - 0.035, f.L - 0.5, y + 0.035, -0.05, 0.1);
-    for (const [a, b] of [[0, 0.5], [f.L - 0.5, f.L]]) K.blk(B.white, f, a, 0, b, h, -0.3, 0.6); // thick white frame jambs
-    for (const s0 of [f.L / 2 - 2.3, f.L / 2 + 0.1]) { K.blk(B.frame, f, s0, 0, s0 + 2.2, 2.5, 0, 0.18); K.quad(B.cglass, f, s0 + 0.08, 0.05, s0 + 2.12, 2.4, 0.19); }
-    // interior: lit back wall, mezzanine + track slabs, stair
-    K.quad(B.lit, f, 0, 0, f.L, LOB_TOP, -8);
-    for (const [y, d] of [[5.0, 3.0], [10.0, 2.0]]) { K.blk(B.white, f, 0.5, y - 0.45, f.L - 0.5, y, -8, -d); K.quad(B.cglass, f, 0.5, y, f.L - 0.5, y + 1.07, -d); }
-    { const pts = [P2(f, 0.5, -0.4), P2(f, f.L - 0.5, -0.4), P2(f, f.L - 0.5, -8), P2(f, 0.5, -8)]; K.fillPoly(B.lobby, pts, 0.03, 0.5); K.fillPoly(B.ceil, pts, LOB_TOP - 0.05, 0.5); }
-    for (let i = 0; i < 14; i++) K.blk(B.white, f, f.L * 0.25, 0.36 * i, f.L * 0.25 + 1.8, 0.36 * (i + 1), -4.0 - i * 0.28, -3.7 - i * 0.28);
-    // wedge roof: soffit from the glass head up to the outer edge 2.6 m out, white fascia, top at h
-    const o = 2.6, ySO = h - 0.6, g0 = P2(f, -0.2), g1 = P2(f, f.L + 0.2), o0 = P2(f, -0.2, o), o1 = P2(f, f.L + 0.2, o), i0 = P2(f, -0.2, -3), i1 = P2(f, f.L + 0.2, -3);
-    for (const bf of [B.white, F.white]) { K.fillPoly(bf, [o0, o1, i1, i0], h, 0.5); (bf === B.white ? B.soffit : bf).q(v3(g0, LOB_TOP), v3(g1, LOB_TOP), v3(o1, ySO), v3(o0, ySO), 1, 1); K.wallQ(bf, o0, o1, ySO, h); }
-    for (const [g, oo, ii] of [[g0, o0, i0], [g1, o1, i1]]) { B.white.q(v3(g, LOB_TOP), v3(oo, ySO), v3(oo, h), v3(g, h), 1, 1); K.wallQ(B.white, ii, g, LOB_TOP, h); }
-    K.wallQ(B.coping, o0, o1, h, h + 0.08);
-    K.wall(B.white, f, 0.5, LOB_TOP, f.L - 0.5, h, []);
-    K.quad(F.fbox, f, 0, 0, f.L, LOB_TOP);
+    const L = f.L, FW = 0.75, yB = 5.5, yS = yB - 0.65, oB = 2.4, H = h + 1.2, oT = 4.6, oG = 1.9; // g: frame proportions from fl-029 (doors 2.1 m)
+    const k = (oT - oB) / (H - yS), oAt = (y) => oB + (y - yS) * k; // outer frame edge leans out with height
+    // frame: two jambs, bottom slab, top wedge (soffit from the glass head up to the outer edge, top rising to the west)
+    for (const [sa, sb] of [[-0.1, FW], [L - FW, L + 0.1]]) prism(B.pwhite, f, sa, sb, [[-0.4, yS], [oB, yS], [oT, H], [-0.4, h]]);
+    prism(B.pwhite, f, FW, L - FW, [[-0.4, yS], [oB, yS], [oAt(yB), yB], [-0.4, yB]]);
+    prism(B.pwhite, f, FW, L - FW, [[-3, LOB_TOP], [oG, LOB_TOP], [oAt(H - 1.0), H - 1.0], [oT, H], [-3, h]]);
+    { const P = f.P; B.soffit.q(P(FW, LOB_TOP - 0.01, oG), P(L - FW, LOB_TOP - 0.01, oG), P(L - FW, H - 1.01, oAt(H - 1.0) - 0.02), P(FW, H - 1.01, oAt(H - 1.0) - 0.02), 1, 1); }
+    for (const [sa, sb] of [[-0.1, FW], [L - FW, L + 0.1], [FW, L - FW]]) { const P = f.P, o1 = oT + 0.02; B.coping.q(P(sa, H - 0.08, o1 - 0.03), P(sb, H - 0.08, o1 - 0.03), P(sb, H + 0.02, o1), P(sa, H + 0.02, o1), 1, 1); }
+    prism(F.pwhite, f, -0.1, L + 0.1, [[-0.4, yS], [oB, yS], [oT, H], [-3, h]]);
+    // glass inside the frame: landscape panes, slim white mullions
+    const n = Math.max(3, Math.round((L - 2 * FW) / 1.6)), xs = Array.from({ length: n + 1 }, (_, i) => FW + (i * (L - 2 * FW)) / n);
+    for (let i = 0; i < n; i++) K.quad(B.bglass, f, xs[i], yB, xs[i + 1], LOB_TOP, oG);
+    for (const x of xs.slice(1, -1)) K.blk(B.white, f, x - 0.045, yB, x + 0.045, LOB_TOP, oG - 0.05, oG + 0.12);
+    for (const y of [7.1, 8.7, 10.3, 11.9]) K.blk(B.white, f, FW, y - 0.03, L - FW, y + 0.03, oG - 0.05, oG + 0.08);
+    // grade: recessed storefront + two door pairs, downlights in the slab soffit
+    K.curtain(f, 0.2, 0.1, L - 0.2, yS - 0.05, { dep: 0.1, bay: 1.6, rows: [2.6], mbuf: B.frame, mw: 0.07, md: 0.1, reveal: false, blinds: 0, tint: [0.2, 0.24, 0.28] });
+    for (const s0 of [L / 2 - 2.3, L / 2 + 0.1]) { K.blk(B.frame, f, s0, 0, s0 + 2.2, 2.5, 0, 0.18); K.quad(B.cglass, f, s0 + 0.08, 0.05, s0 + 2.12, 2.4, 0.19); }
+    for (let s = 1.6; s < L - 1; s += 2.2) for (const o of [0.7, 1.7]) { const P = f.P; B.strip.q(P(s - 0.12, yS - 0.005, o - 0.12), P(s + 0.12, yS - 0.005, o - 0.12), P(s + 0.12, yS - 0.005, o + 0.12), P(s - 0.12, yS - 0.005, o + 0.12), 1, 1); }
+    // interior: lit back wall, upper floor on the cantilever slab, track slab with glass rail, stair
+    K.quad(B.lit, f, 0, 0, L, LOB_TOP, -8);
+    { const pts = [P2(f, FW, oG - 0.2), P2(f, L - FW, oG - 0.2), P2(f, L - FW, -8), P2(f, FW, -8)]; K.fillPoly(B.floorI, pts, yB + 0.02, 0.5); K.fillPoly(B.ceil, pts, LOB_TOP - 0.05, 0.5); }
+    { const pts = [P2(f, 0.5, -0.4), P2(f, L - 0.5, -0.4), P2(f, L - 0.5, -8), P2(f, 0.5, -8)]; K.fillPoly(B.lobby, pts, 0.03, 0.5); }
+    K.blk(B.white, f, 0.5, 9.55, L - 0.5, 10.0, -8, -1.0); K.quad(B.cglass, f, 0.5, 10.0, L - 0.5, 11.07, -1.0); K.blk(B.steel, f, 0.5, 11.03, L - 0.5, 11.1, -1.04, -0.96);
+    for (let i = 0; i < 14; i++) K.blk(B.white, f, L * 0.25, 0.36 * i, L * 0.25 + 1.8, 0.36 * (i + 1), -4.0 - i * 0.28, -3.7 - i * 0.28);
+    K.wall(B.white, f, 0.5, LOB_TOP, L - 0.5, h, []);
+    K.quad(F.fbox, f, FW, yB, L - FW, LOB_TOP, oG); K.quad(F.fglaz, f, 0, 0, L, yS);
   };
 
   // ---------- zone shells ----------
@@ -227,6 +256,7 @@ export async function build(G, zone) {
       else if (zn.k === 'L') linkWall(f, zn.h);
       else if (zn.k === 'M') whiteWall(f, zn.h);
       else if ((east && mid[2] < -88) || (south && mid[0] > -724) || (mid[0] > -687 && mid[2] > -47 && !(east && mid[0] < -675))) glazedWing(f, zn.h);
+      else if (west && mid[2] < -40 && f.L > 4) clereWall(f, zn.h);
       else brickWall(f, zn.h, north || east || west);
     }
     K.flatRoof(zn.poly, zn.h - 0.9, { ph: 0.9, t: 0.3 });
@@ -414,7 +444,8 @@ export async function build(G, zone) {
   const bbs = zones.map((z) => z.poly.reduce((b, [x, zz]) => [Math.min(b[0], x), Math.min(b[1], zz), Math.max(b[2], x), Math.max(b[3], zz)], [1e9, 1e9, -1e9, -1e9]));
   const clear = [W_PLAZA, E_PLAZA];
   const ours = (x, z) => bbs.some((b) => x > b[0] - 0.8 && x < b[2] + 0.8 && z > b[1] - 0.8 && z < b[3] + 0.8) || clear.some((c) => K.inPoly(x, z, c));
-  const trees = data.trees.filter(([x, z]) => ours(x, z) && !K.inPoly(x, z, RING) && !K.inPoly(x, z, AQ) && !(x > -668 && z > -172 && z < -86) && !(Math.hypot(x - RB[0], z - RB[1]) > RB_IN - 1 && Math.hypot(x - RB[0], z - RB[1]) < RB_OUT + 1) && !(z > -235 && z < -223 && x > -805 && x < -745));
+  const TSP = ['oak', 'maple', 'linden', 'oak', 'linden', 'maple'];
+  const trees = data.trees.filter(([x, z]) => ours(x, z) && !K.inPoly(x, z, RING) && !K.inPoly(x, z, AQ) && !(x > -668 && z > -172 && z < -86) && !(Math.hypot(x - RB[0], z - RB[1]) > RB_IN - 1 && Math.hypot(x - RB[0], z - RB[1]) < RB_OUT + 1) && !(z > -235 && z < -223 && x > -805 && x < -745)).map(([x, z, sp], i) => [x, z, sp || TSP[i % TSP.length]]); // explicit species: summer green, no early-turning accents
   const out = K.finish({ solids, centre: C, trees, stats: {} });
   out.clear = clear;
   out.replaces = ['way/128488703', 'way/936947563'];

@@ -1,0 +1,6 @@
+fst-c-mers-sbs | reference/alt/fst/flickr-studentlife-48712066906-from-meredith-s.jpg | tools/shots/hs-dw-fst-c-mers.png
+fst-c-portal-sbs | reference/alt/fst/exponent-stock3.jpg | tools/shots/hs-dw-fst-c-portal.png
+fst-e-commons-sbs | reference/alt/fst/commons-meredith-s-view-fste-east.jpg | tools/shots/hs-dw-fst-e-commons.png
+fst-c-south-sbs | reference/alt/fst/exponent-stock2.jpg | tools/shots/hs-dw-fst-c-south.png
+fst-c-aerial | - | tools/shots/hs-dw-fst-c-aerial.png
+hanley-entrance-sbs | reference/alt/hanley/arch163-hanley-entrance.jpg | tools/shots/hs-dw-hanley-a.png

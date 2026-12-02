@@ -24,7 +24,8 @@ export const BAKE_VERSION = 1;
 export const BAKE_HEADER_BYTES = 264;
 
 export const BOX_NO_NAV = 1;
-export const BOX_BULLET_ONLY = 2;
+/** BakeBox `hitOnly` (the original's `bulletOnly`). */
+export const BOX_HIT_ONLY = 2;
 export const BOX_PLAYER_ONLY = 4;
 export const BOX_PRISM = 8;
 
@@ -50,14 +51,18 @@ const HAS_LEVEL = 2;
 const HAS_NAV = 4;
 const HAS_GROUND_SURFACE = 8;
 
-/** A box as both the live world and the port hold it (three's Vector3 fits `Vec3`). */
+/**
+ * A box as the port holds it (world.ts `Box`; three's Vector3 fits `Vec3`). bake-export.js maps the
+ * live world's boxes onto it: their `bulletOnly` is `hitOnly` here.
+ */
 export interface BakeBox {
   min: Vec3;
   max: Vec3;
   surface: string;
   tag: string;
   noNav: boolean;
-  bulletOnly: boolean;
+  /** Stops rays but not movement (the original's `bulletOnly`). */
+  hitOnly: boolean;
   playerOnly: boolean;
   /** Flat [x0, z0, x1, z1, …] prism footprint; absent or null for a plain box. */
   poly?: ArrayLike<number> | null;
@@ -484,7 +489,7 @@ export function encodeBake(data: BakeData, opts: EncodeOptions = {}): Uint8Array
     const b = boxes[i] as BakeBox;
     out[o++] =
       (b.noNav ? BOX_NO_NAV : 0) |
-      (b.bulletOnly ? BOX_BULLET_ONLY : 0) |
+      (b.hitOnly ? BOX_HIT_ONLY : 0) |
       (b.playerOnly ? BOX_PLAYER_ONLY : 0) |
       (b.poly ? BOX_PRISM : 0);
   }
@@ -632,7 +637,7 @@ export function decodeBake(bytes: Uint8Array): BakeData {
       surface: str(dv.getUint16(surfaceAt + i * 2, true)),
       tag: str(dv.getUint16(tagAt + i * 2, true)),
       noNav: (f & BOX_NO_NAV) !== 0,
-      bulletOnly: (f & BOX_BULLET_ONLY) !== 0,
+      hitOnly: (f & BOX_HIT_ONLY) !== 0,
       playerOnly: (f & BOX_PLAYER_ONLY) !== 0,
       poly,
     });

@@ -87,6 +87,18 @@ function checkBox(b, i) {
   }
 }
 
+/** A live box as a BakeBox (bake.ts): the original's `bulletOnly` is the port's `hitOnly`. */
+const bakeBox = (b) => ({
+  min: b.min,
+  max: b.max,
+  surface: b.surface,
+  tag: b.tag,
+  noNav: b.noNav,
+  hitOnly: b.bulletOnly,
+  playerOnly: b.playerOnly,
+  poly: b.poly,
+});
+
 /** The BakeData (bake.ts) for the live world; rebuilds its grid so the live world matches the bake. */
 export function bakeData(G, { Kn, ARENAS }) {
   const P = G.physics;
@@ -177,7 +189,7 @@ export function bakeData(G, { Kn, ARENAS }) {
     terrainMaxY: Kn.terrainMaxY,
     groundSurface,
     grid: gridGeometryFor(bounds, boxes),
-    boxes,
+    boxes: boxes.map(bakeBox),
     terrain,
     level: { nav, spawns, arenas },
   };

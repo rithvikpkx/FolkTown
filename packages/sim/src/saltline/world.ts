@@ -31,7 +31,8 @@ export interface BoxOptions {
   surface?: string;
   tag?: string;
   noNav?: boolean;
-  bulletOnly?: boolean;
+  /** Stops rays (hitscan, line of sight), not movement: the original's `bulletOnly` (mats.js). */
+  hitOnly?: boolean;
   playerOnly?: boolean;
 }
 
@@ -41,7 +42,8 @@ export interface Box {
   surface: string;
   tag: string;
   noNav: boolean;
-  bulletOnly: boolean;
+  /** Stops rays (hitscan, line of sight), not movement: the original's `bulletOnly` (mats.js). */
+  hitOnly: boolean;
   playerOnly: boolean;
   /** Flat [x0, z0, x1, z1, …] footprint of a vertical prism; null for a plain box. */
   poly: ArrayLike<number> | null;
@@ -274,7 +276,7 @@ export class World {
       surface: opts.surface || 'concrete',
       tag: opts.tag || '',
       noNav: !!opts.noNav,
-      bulletOnly: !!opts.bulletOnly,
+      hitOnly: !!opts.hitOnly,
       playerOnly: !!opts.playerOnly,
       poly: null,
       stamp: 0,
@@ -572,7 +574,7 @@ export class World {
     for (let i = 0; i < cell.length; i++) {
       const R = cell[i] as Box;
       if (
-        !R.bulletOnly &&
+        !R.hitOnly &&
         x >= R.min.x &&
         x <= R.max.x &&
         z >= R.min.z &&
@@ -628,7 +630,7 @@ export class World {
         let pushed = false;
         for (let ci = 0; ci < n; ci++) {
           const te = cand[ci] as Box;
-          if (te.bulletOnly || te.max.y <= pos.y + lift || te.min.y >= pos.y + S) continue;
+          if (te.hitOnly || te.max.y <= pos.y + lift || te.min.y >= pos.y + S) continue;
           if (te.poly !== null) {
             if (!this.polyPush(te, pos.x, pos.z, w)) continue;
             pos.x += pp.nx * pp.q;
@@ -701,7 +703,7 @@ export class World {
     for (let ci = 0; ci < n; ci++) {
       const W = cand[ci] as Box;
       if (
-        W.bulletOnly ||
+        W.hitOnly ||
         pos.x + A < W.min.x ||
         pos.x - A > W.max.x ||
         pos.z + A < W.min.z ||
@@ -755,7 +757,7 @@ export class World {
     for (let i = 0; i < n; i++) {
       const le = list[i] as Box;
       if (
-        !le.bulletOnly &&
+        !le.hitOnly &&
         !(
           pos.x + G < le.min.x ||
           pos.x - G > le.max.x ||
@@ -1068,7 +1070,7 @@ export function worldFromBake(bake: BakeData): World {
       surface: b.surface,
       tag: b.tag,
       noNav: b.noNav,
-      bulletOnly: b.bulletOnly,
+      hitOnly: b.hitOnly,
       playerOnly: b.playerOnly,
       poly: b.poly ?? null,
       stamp: 0,

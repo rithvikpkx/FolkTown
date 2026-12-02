@@ -96,7 +96,7 @@ export interface SyntheticLevel {
 
 /**
  * A level over a port world: nav.js grid over the world's xz bounds (footprints = every box that
- * isn't bullet-only, prisms as their polygons; plus random trees), spawns (every third without a
+ * isn't hit-only, prisms as their polygons; plus random trees), spawns (every third without a
  * heading) and arenas with UTF-8 labels.
  */
 export function syntheticLevel(world: World, seed = 11): SyntheticLevel {
@@ -105,7 +105,7 @@ export function syntheticLevel(world: World, seed = 11): SyntheticLevel {
   const zone: BakeZone = { minX: b.min.x, minZ: b.min.z, maxX: b.max.x, maxZ: b.max.z };
   const footprints: NavFootprint[] = [];
   for (const box of world.boxes) {
-    if (box.bulletOnly) continue;
+    if (box.hitOnly) continue;
     const { min, max } = box;
     const poly = box.poly ?? [min.x, min.z, max.x, min.z, max.x, max.z, min.x, max.z];
     footprints.push({ poly, minX: min.x, maxX: max.x, minZ: min.z, maxZ: max.z });

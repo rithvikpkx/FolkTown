@@ -28,7 +28,7 @@ function box(x0: number, z0: number, x1: number, z1: number, h = 3): BakeBox {
     surface: 'concrete',
     tag: 'wall',
     noNav: false,
-    bulletOnly: false,
+    hitOnly: false,
     playerOnly: false,
   };
 }

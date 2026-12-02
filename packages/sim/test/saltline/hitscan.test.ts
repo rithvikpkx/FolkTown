@@ -50,7 +50,7 @@ function openWorld(): World {
 }
 
 /** A wall 1 m thick across the line of fire, its near face 5 m ahead of the origin. */
-function walledWorld(opts: { surface?: string; playerOnly?: boolean; bulletOnly?: boolean } = {}) {
+function walledWorld(opts: { surface?: string; playerOnly?: boolean; hitOnly?: boolean } = {}) {
   const world = openWorld();
   world.addBox([-2, 0, -6], [2, 3, -5], { surface: 'brick', ...opts });
   return world;
@@ -235,7 +235,7 @@ describe('hitscan', () => {
     const target = [pose(1, 0, -10)];
     hitscan(walledWorld({ playerOnly: true }), EYE, FWD, 300, target, SHOOTER, FFA, out);
     expect(out.kind).toBe(HitscanKind.PLAYER);
-    hitscan(walledWorld({ bulletOnly: true }), EYE, FWD, 300, target, SHOOTER, FFA, out);
+    hitscan(walledWorld({ hitOnly: true }), EYE, FWD, 300, target, SHOOTER, FFA, out);
     expect(out.kind).toBe(HitscanKind.WORLD);
   });
 

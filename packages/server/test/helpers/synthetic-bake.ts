@@ -58,7 +58,7 @@ function box(
     surface: 'concrete',
     tag,
     noNav: false,
-    bulletOnly: false,
+    hitOnly: false,
     playerOnly: false,
   };
 }

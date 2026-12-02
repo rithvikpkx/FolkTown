@@ -103,7 +103,7 @@ describe('loadCollisionWorld', () => {
           surface: 'wood',
           tag: 'crate',
           noNav: false,
-          bulletOnly: false,
+          hitOnly: false,
           playerOnly: false,
         },
       ],

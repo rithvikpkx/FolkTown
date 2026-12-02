@@ -365,7 +365,7 @@ const boxKey = (b) =>
     b.surface,
     b.tag,
     b.noNav,
-    b.bulletOnly,
+    b.hitOnly,
     b.playerOnly,
     b.poly ? Array.from(b.poly) : null,
   ]);

@@ -55,7 +55,7 @@ export function polygon(cx: number, cz: number, r: number, n: number, star = 0, 
 
 /**
  * The harbour-style world: flat ground to quayX, sea beyond, Kn's default bounds, plus hand-made
- * cases: steps around the step height, ceilings, corners, thin walls, bullet-only and player-only
+ * cases: steps around the step height, ceilings, corners, thin walls, hit-only and player-only
  * boxes, convex and concave prisms, boxes on grid-cell boundaries and boxes outside the bounds.
  */
 export function harbourWorld(): World {
@@ -82,7 +82,7 @@ export function harbourWorld(): World {
   w.addBox([12, 0, 0], [12.1, 0.1, 0.1]);
   w.addBox([14, 0, 2], [14.6, 6, 2.6], { surface: 'metal' });
   // flags
-  w.addBox([16, 0, -8], [18, 2, -6], { bulletOnly: true, surface: 'glass' });
+  w.addBox([16, 0, -8], [18, 2, -6], { hitOnly: true, surface: 'glass' });
   w.addBox([16, 0, -4], [18, 2, -2], { playerOnly: true });
   w.addBox([16, 0, 0], [18, 2, 2], { noNav: true, tag: 'crate' });
   // stacked boxes (a floor above a floor) and a raised platform with a gap
@@ -101,7 +101,7 @@ export function harbourWorld(): World {
   w.addPrism(polygon(-4, 12, 3, 10, 0.45), 0, 3);
   w.addPrism([4, 16, 9, 16, 9, 18, 6, 18, 6, 21, 4, 21], 0, 2.2, { surface: 'wood' });
   w.addPrism(polygon(-25, 20, 1.5, 6), 0.3, 0.7);
-  w.addPrism(polygon(-25, 20, 1, 6), 1.8, 2.4, { bulletOnly: true });
+  w.addPrism(polygon(-25, 20, 1, 6), 1.8, 2.4, { hitOnly: true });
   // past the quay and outside the bounds (both grow the grid)
   w.addBox([31, -1, -5], [36, 0.5, -1]);
   w.addBox([-52, 0, -40], [-45, 4, -33]);
@@ -181,7 +181,7 @@ export function terrainWorld(setup: TerrainSetup = terrainSetup()): World {
     } else
       w.addBox([x, base, z], [x + sx, base + h, z + sz], {
         surface: rng.pick(SURFACES),
-        bulletOnly: rng.chance(0.05),
+        hitOnly: rng.chance(0.05),
         playerOnly: rng.chance(0.05),
       });
   }
@@ -205,7 +205,7 @@ export function randomWorld(seed: number, count = 160): World {
     const h = rng.chance(0.3) ? rng.pick([0.08, 0.2, 0.42, 0.43, 0.6]) : rng.range(0.1, 8);
     const opts = {
       surface: rng.pick(SURFACES),
-      bulletOnly: rng.chance(0.06),
+      hitOnly: rng.chance(0.06),
       playerOnly: rng.chance(0.06),
       noNav: rng.chance(0.1),
     };

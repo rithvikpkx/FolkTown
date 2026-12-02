@@ -13,13 +13,7 @@ import { Kn as KnRaw, zi as ziRaw } from '../../../../saltline/src/game/common.j
 // @ts-expect-error: untyped game module
 import { hg as hgRaw, v_ as vRaw } from '../../../../saltline/src/game/mats.js';
 import type { Vec3 } from '../../../src/saltline/types.ts';
-import type {
-  Box,
-  BoxOptions,
-  TerrainSampler,
-  World,
-  WorldConfig,
-} from '../../../src/saltline/world.ts';
+import type { Box, TerrainSampler, World, WorldConfig } from '../../../src/saltline/world.ts';
 
 export interface OriginalBox {
   min: Vec3;
@@ -27,9 +21,19 @@ export interface OriginalBox {
   surface: string;
   tag: string;
   noNav: boolean;
+  /** The port's `hitOnly`. */
   bulletOnly: boolean;
   playerOnly: boolean;
   poly?: ArrayLike<number>;
+}
+
+/** The original's addBox/addPrism options (mats.js): `bulletOnly` is the port's `hitOnly`. */
+export interface OriginalBoxOptions {
+  surface?: string;
+  tag?: string;
+  noNav?: boolean;
+  bulletOnly?: boolean;
+  playerOnly?: boolean;
 }
 
 export interface OriginalRayHit {
@@ -54,8 +58,13 @@ export interface RawOriginalWorld {
     min: Vec3 & { set(x: number, y: number, z: number): unknown };
     max: Vec3 & { set(x: number, y: number, z: number): unknown };
   };
-  addBox(min: ArrayLike<number>, max: ArrayLike<number>, opts?: BoxOptions): OriginalBox;
-  addPrism(poly: ArrayLike<number>, minY: number, maxY: number, opts?: BoxOptions): OriginalBox;
+  addBox(min: ArrayLike<number>, max: ArrayLike<number>, opts?: OriginalBoxOptions): OriginalBox;
+  addPrism(
+    poly: ArrayLike<number>,
+    minY: number,
+    maxY: number,
+    opts?: OriginalBoxOptions,
+  ): OriginalBox;
   removeBox(box: OriginalBox): void;
   resetGrid(): void;
   raycast(origin: Vec3, dir: Vec3, maxDist?: number): OriginalRayHit | null;
@@ -154,7 +163,7 @@ export class OriginalWorld {
   addBox(
     min: Vec3 | ArrayLike<number>,
     max: Vec3 | ArrayLike<number>,
-    opts: BoxOptions = {},
+    opts: OriginalBoxOptions = {},
   ): OriginalBox {
     return this.raw.addBox(toArray(min), toArray(max), opts);
   }
@@ -163,7 +172,7 @@ export class OriginalWorld {
     poly: ArrayLike<number>,
     minY: number,
     maxY: number,
-    opts: BoxOptions = {},
+    opts: OriginalBoxOptions = {},
   ): OriginalBox {
     return this.raw.addPrism(poly, minY, maxY, opts);
   }
@@ -177,7 +186,7 @@ export class OriginalWorld {
         surface: box.surface,
         tag: box.tag,
         noNav: box.noNav,
-        bulletOnly: box.bulletOnly,
+        bulletOnly: box.hitOnly,
         playerOnly: box.playerOnly,
       },
     );

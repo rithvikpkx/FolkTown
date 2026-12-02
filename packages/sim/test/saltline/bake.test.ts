@@ -167,7 +167,7 @@ function box(
     surface,
     tag,
     noNav: false,
-    bulletOnly: false,
+    hitOnly: false,
     playerOnly: false,
   };
 }
@@ -197,7 +197,7 @@ function tinyBake(): BakeData {
       playerOnly: true,
       poly: null,
     },
-    { ...box([0, 0, -2], [2, 3, 0], 'glass', '東'), bulletOnly: true, poly: [0, -2, 2, -2, 1, 0] },
+    { ...box([0, 0, -2], [2, 3, 0], 'glass', '東'), hitOnly: true, poly: [0, -2, 2, -2, 1, 0] },
     {
       ...box([4, 1, -1], [7, 1.5, 2], 'brick', 'crate'),
       poly: Float64Array.of(4, -1, 7, -1, 7, 2, 4, 2),
@@ -277,7 +277,7 @@ function oddBake(): BakeData {
       surface: str(i),
       tag: str(i * 5 + 2),
       noNav: i % 2 === 0,
-      bulletOnly: i % 3 === 0,
+      hitOnly: i % 3 === 0,
       playerOnly: i % 5 === 0,
       poly: i % 4 === 1 ? ODD.slice(i % 3) : null,
     });
@@ -382,7 +382,7 @@ function boxPlain(b: BakeBox): unknown {
     surface: b.surface,
     tag: b.tag,
     noNav: b.noNav,
-    bulletOnly: b.bulletOnly,
+    hitOnly: b.hitOnly,
     playerOnly: b.playerOnly,
     poly: b.poly ? Array.from(b.poly) : null,
   };

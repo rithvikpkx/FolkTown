@@ -44,6 +44,10 @@ A main-thread hitch, such as a shader compile, holds up the messages that arrive
 
 When a tab comes back after being hidden or frozen, it doesn't play every hit and Elimination it missed in one frame: a Snapshot event more than 1 s behind the server's clock is dropped, and at most 256 events wait to be handled. The `welcome`, `match` and `roster` messages always get through.
 
+### Nameplates
+
+Other players in play carry their name over their head: a teammate's within 120 m, and an opponent's within 40 m while in sight (each opponent's line of sight is tested every 16th frame). Where plates would overlap or come within 3 px of each other on screen, only the nearest player's shows; a plate hidden that way comes back only once it is 10 px clear of every nearer plate that shows, so plates at the edge don't flicker. Plates hide while the player waits to respawn and while the scoreboard is up. They draw over the game view but under the HUD, the menus, the match screens, the F3 overlay and the connection screens.
+
 ### Hits and lag compensation
 
 An attack is a hitscan ray. The server tests the world first, then the other players' hit volumes up to the first wall. The hit volumes are a body capsule and a head sphere (`packages/sim/src/saltline/hitbox.ts`); player models must line up with them (`docs/avatar-contract.md`). Each attack is tested against the other players rewound to what the attacker saw, using the view tick of its Command. The rewind is capped at 350 ms (21 Ticks), and older view ticks count as 350 ms old. At a 150 ms round trip a rewind is about 285 ms, because the interpolation delay and the input queue are part of it. Head hits do 2.2 times the damage. Teammates take no damage and don't block. All attacks in a Tick resolve against the same rewound positions, so two players can eliminate each other in the same Tick.

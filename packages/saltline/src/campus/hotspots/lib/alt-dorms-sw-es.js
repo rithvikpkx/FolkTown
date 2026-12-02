@@ -4,7 +4,7 @@
 // canopy, ribbon windows, cream fascia), a tall centre hall with a glazed monitor, 1-storey side blocks and a north/south dock.
 // Shared by earhart.js and shreve.js (alt/dorms-sw). Heights from USGS 3DEP LiDAR: towers 20.8, penthouses 25.8, front 7.0,
 // hall 8.8, side blocks 4.6, monitor 10.5 (Earhart) / 11.4 (Shreve).
-import { makeFace, fq, fBox, fRevS, fRevY, rBox, vCyl, tube, blob, fillPoly, ribbon, inPoly, inset } from './alt-dorms-sw-kit.js';
+import { makeFace, fq, fBox, fRevS, fRevY, rBox, vCyl, tube, blob, fillPoly, ribbon, inPoly, inset, clipRect } from './alt-dorms-sw-kit.js';
 
 export const ES = { TOWER: 20.5, TPH: 0.3, PENT: 25.8, FRONT: 7.0, HALL: 8.8, LOW: 4.6, GF: 3.0, FL: 2.45 };
 export const SHARED_ES = [[-981.5, 0], [-864.5, 0], [-864.5, 208.6], [-981.5, 208.6]];
@@ -32,7 +32,7 @@ export function stairs(K, f, s0, s1, land, nR, { rise = 0.16, run = 0.32, rails 
 }
 
 // glazed entrance wall (light aluminium) on a raised floor yb: glass, mullions, door pairs, a shallow lobby box behind
-function glazed(K, f, s0, s1, yb, yt, { doors = [], dep = 0.3, dI = 5, inter = K.B.lobby, mw = 1.4 } = {}) {
+export function glazed(K, f, s0, s1, yb, yt, { doors = [], dep = 0.3, dI = 5, inter = K.B.lobby, mw = 1.4 } = {}) {
   const B = K.B, o = -dep;
   fq(B.glassT, f, s0, yb + 0.12, s1, yt, o);
   fq(B.alum, f, s0, yb, s1, yb + 0.12, o + 0.02);
@@ -132,17 +132,19 @@ export function buildTwin(K, cfg) {
   };
 
   // ------------------------------------------------------------------ front wing
-  const FASC = (f, s0, s1) => { tint(B.cream, [1, 0.97, 0.93], () => fBox(B.cream, f, s0, s1, -0.05, 0.28, 6.3, ES.FRONT, 1 / 3)); fRevY(B.dark, f, s0, s1, 6.3, 0.27, 0.0, 1); };
+  // cfg.wing: { tint (panels/canopy), pier (pier tint), win: [y0, y1] upper ribbon, nm } (Shreve: grey metal panel, taller ribbon glazing)
+  const WG = cfg.wing || {}, PK = WG.tint || PINK, PT = WG.pier || [1, 0.97, 0.93], WY = WG.win || [4.4, 6.0], WNM = WG.nm ?? 2;
+  const FASC = (f, s0, s1) => { tint(B.cream, PT, () => fBox(B.cream, f, s0, s1, -0.05, 0.28, 6.3, ES.FRONT, 1 / 3)); fRevY(B.dark, f, s0, s1, 6.3, 0.27, 0.0, 1); };
   const canopy = (f, s0, s1, y, dep, th = 0.55, posts = []) => {
-    tint(B.cream, PINK, () => K.canopy(f, s0, s1, y, dep, { th, mat: B.cream, lights: true }));
+    tint(B.cream, PK, () => K.canopy(f, s0, s1, y, dep, { th, mat: B.cream, lights: true }));
     fBox(B.dark, f, s0, s1, dep - 0.02, dep + 0.02, y + th, y + th + 0.05, 1); // metal flashing
-    for (const s of posts) tint(B.cream, PINK, () => fBox(B.cream, f, s - 0.22, s + 0.22, dep - 0.62, dep - 0.18, 0, y, 1 / 3));
+    for (const s of posts) tint(B.cream, PK, () => fBox(B.cream, f, s - 0.22, s + 0.22, dep - 0.62, dep - 0.18, 0, y, 1 / 3));
   };
   const store = (f, s0, s1, o) => {
     const n = Math.max(1, Math.round((s1 - s0) / 4.3)), w = (s1 - s0) / n, piers = Array.from({ length: n + 1 }, (_, i) => s0 + i * w);
-    const wins = []; for (let i = 0; i < n; i++) wins.push([piers[i] + 0.3, 4.4, piers[i + 1] - 0.3, 6.0]);
-    tint(B.cream, PINK, () => K.wall(B.cream, f, s0, s1, 3.2, 6.3, wins, { k: [1 / 3, 1 / 1.5] }));
-    for (const q of wins) K.window(f, q[0], q[1], q[2], q[3], { dep: 0.14, rev: B.cream, fr: B.frame, nm: 2, sill: null, v: [5, 7, 1, 5][(R() * 4) | 0] });
+    const wins = []; for (let i = 0; i < n; i++) wins.push([piers[i] + 0.3, WY[0], piers[i + 1] - 0.3, WY[1]]);
+    tint(B.cream, PK, () => K.wall(B.cream, f, s0, s1, 3.2, 6.3, wins, { k: [1 / 3, 1 / 1.5] }));
+    for (const q of wins) K.window(f, q[0], q[1], q[2], q[3], { dep: 0.14, rev: B.cream, fr: B.frame, nm: WNM, sill: null, v: [5, 7, 1, 5][(R() * 4) | 0] });
     for (let i = 0; i < n; i++) {
       const a = piers[i] + 0.3, b = piers[i + 1] - 0.3;
       if (o.vest && b > o.vest[0] && a < o.vest[1]) {
@@ -153,8 +155,8 @@ export function buildTwin(K, cfg) {
       const ds = (o.doors || []).filter((d) => d > a + 1 && d < b - 1);
       K.store(f, a, b, 3.2, { doors: ds, dep: 0.35, dI: 6, inter: cfg.inter, fr: B.alum, mw: 1.4, tr: 2.5, soffit: B.cream, jamb: B.cream });
     }
-    for (const s of piers) tint(B.cream, [1, 0.97, 0.93], () => fBox(B.cream, f, s - 0.3, s + 0.3, -0.05, 0.32, 0, 6.3, 1 / 3));
-    K.farFace('es-front', { wall: '#d2c4b6', wins: [[0.07, 0.86, 0.63, 0.86, '#3a434c'], [0.07, 0.86, 0.02, 0.44, '#4a5560']] }, f, s0, s1, 0, ES.FRONT, w, ES.FRONT, 0.33);
+    for (const s of piers) tint(B.cream, PT, () => fBox(B.cream, f, s - 0.3, s + 0.3, -0.05, 0.32, 0, 6.3, 1 / 3));
+    K.farFace('es-front' + (cfg.wing ? 'g' : ''), { wall: WG.far || '#d2c4b6', wins: [[0.07, 0.86, 0.63, 0.86, '#3a434c'], [0.07, 0.86, 0.02, 0.44, '#4a5560']] }, f, s0, s1, 0, ES.FRONT, w, ES.FRONT, 0.33);
   };
   const frontFace = (f, r) => {
     const segs = cfg.front.segs.map(([x0, x1, kind, o = {}]) => { const a = sOn(f, [x0, f.A[1]]), b = sOn(f, [x1, f.A[1]]); return { s0: Math.min(a, b), s1: Math.max(a, b), kind, o }; });
@@ -165,7 +167,7 @@ export function buildTwin(K, cfg) {
         K.wall(B.brick, f, s0, s1, 0, 6.3, [], { bands: [[0, 0.45, B.lime]] });
         K.farFace('es-fbrick', { wall: FAR_BR, wins: [] }, f, s0, s1, 0, ES.FRONT, 4, ES.FRONT, 0.02);
       } else if (g.kind === 'pier') {
-        tint(B.cream, [1, 0.97, 0.93], () => fBox(B.cream, f, s0, s1, -0.05, 0.3, 0, ES.FRONT - 0.7, 1 / 3));
+        tint(B.cream, PT, () => fBox(B.cream, f, s0, s1, -0.05, 0.3, 0, ES.FRONT - 0.7, 1 / 3));
         K.wall(B.brick, f, s0, s1, 0, 6.3, []);
         K.farFace('es-fpier', { wall: '#d8cfc2', wins: [] }, f, s0, s1, 0, ES.FRONT, 2, ES.FRONT, 0.32);
       } else if (g.kind === 'hall' || g.kind === 'gdoor') {
@@ -184,15 +186,15 @@ export function buildTwin(K, cfg) {
         // small glass vestibule pushed out of the front (Shreve east door)
         const d = o.dep ?? 2.7, dS = S(o.door);
         K.wall(B.brick, f, s0, s1, 0, 6.3, [[s0 + 0.2, 0, s1 - 0.2, 3.2]]);
-        tint(B.cream, PINK, () => K.wall(B.cream, f, s0, s1, 3.2, 6.3, [[s0 + 0.4, 4.4, s1 - 0.4, 6.0]], { k: [1 / 3, 1 / 1.5] }));
-        K.window(f, s0 + 0.4, 4.4, s1 - 0.4, 6.0, { dep: 0.14, rev: B.cream, fr: B.frame, nm: 1, sill: null, v: 5 });
+        tint(B.cream, PK, () => K.wall(B.cream, f, s0, s1, 3.2, 6.3, [[s0 + 0.4, WY[0], s1 - 0.4, WY[1]]], { k: [1 / 3, 1 / 1.5] }));
+        K.window(f, s0 + 0.4, WY[0], s1 - 0.4, WY[1], { dep: 0.14, rev: B.cream, fr: B.frame, nm: 1, sill: null, v: 5 });
         const P = (s, oo) => { const q = f.P(s, 0, oo); return [q[0], q[2]]; };
         const ring = [P(s0, 0), P(s1, 0), P(s1, d), P(s0, d)];
         for (let i = 1; i < 4; i++) {
           const g2 = makeFace(ring[i], ring[(i + 1) % 4], ring), front = i === 2;
           if (front) glazed(K, g2, 0.1, g2.L - 0.1, 0.02, 2.9, { doors: [g2.L / 2], dep: 0.1, dI: d - 0.2, inter: B.lobby, mw: 1.2 });
           else { fq(B.glassT, g2, 0.1, 0.12, g2.L - 0.1, 2.9, -0.05); for (const s of K.bays(0, g2.L, 1.2, 0, Math.round).concat([0.05, g2.L - 0.05])) fBox(B.alum, g2, s - 0.04, s + 0.04, -0.08, 0, 0, 2.9, 1); }
-          tint(B.cream, PINK, () => fBox(B.cream, g2, -0.1, g2.L + 0.1, -0.1, 0.12, 2.9, 3.5, 1 / 3));
+          tint(B.cream, PK, () => fBox(B.cream, g2, -0.1, g2.L + 0.1, -0.1, 0.12, 2.9, 3.5, 1 / 3));
         }
         fillPoly(B.roof, ring, 3.48, 0.3);
         K.farFace('es-fbrick', { wall: FAR_BR, wins: [] }, f, s0, s1, 0, ES.FRONT, 4, ES.FRONT, 0.02);
@@ -317,7 +319,8 @@ export function siteKit(K, { PAD, SITE, rings }) {
     for (const [x, z] of out) K.lamp(x, z);
     return out;
   };
-  const trees = (keep = () => true) => K.trees(SITE.trees.filter(([x, z]) => inPad(x, z) && !inBldg(x, z, 3) && keep(x, z)).map(([x, z]) => [x, z]));
+  // keep(x, z): false drops a tree; an array [species, scale] overrides it (e.g. young street trees)
+  const trees = (keep = () => true) => K.trees(SITE.trees.filter(([x, z]) => inPad(x, z) && !inBldg(x, z, 3) && keep(x, z)).map(([x, z]) => { const k = keep(x, z); return Array.isArray(k) ? [x, z, ...k] : [x, z]; }));
   // clipped foundation hedge along an exposed face, skipping door zones
   const hedgeAlong = (a, b, off, skipPts = [], h = 0.9) => {
     const f = makeFace(a, b), segs = []; let cur = null;
@@ -328,5 +331,10 @@ export function siteKit(K, { PAD, SITE, rings }) {
     if (cur && cur[1]) segs.push(cur);
     for (const s of segs) { K.bed(s, 1.6, 0.06); K.hedge(s, 0.9, h); }
   };
-  return { inPad, inBldg, walks, lamps, trees, hedgeAlong, clip, R, B };
+  // textured, mottled lawns on the OSM grass areas (bounded by walks and buildings), clipped to the pad box; call after trees()
+  const lawns = (extra = [], keep = () => true) => {
+    const xs = PAD.map((p) => p[0]), zs = PAD.map((p) => p[1]);
+    for (const g of [...SITE.grass.filter(keep), ...extra]) { const r = clipRect(g, Math.min(...xs), Math.min(...zs), Math.max(...xs), Math.max(...zs)); if (r.length >= 3) K.lawnPoly(r); }
+  };
+  return { inPad, inBldg, walks, lamps, trees, hedgeAlong, clip, lawns, R, B };
 }

@@ -71,13 +71,17 @@ export async function build(G, zone) {
     span: std({ map: spandrelTex(1.75, 1.4), roughness: 0.9, ...POFF }),
     span2: std({ map: spandrelTex(1.9, 1.4, 9), color: 0xcfb8b0, roughness: 0.9, ...POFF }),
     name: std({ map: namePanelTex('CHEMICAL ENGINEERING', 2.6, 0.6, { med: false, size: 0.165 }), roughness: 0.85, ...POFF }),
-    cone: std({ map: coneTex(), roughness: 0.85 }),
+    cone: std({ map: coneTex(), color: 0xf2e4c8, roughness: 0.85 }),
     metal: std({ color: 0xa3a6a8, roughness: 0.5, metalness: 0.5 }),
     mpan: std({ color: 0x6d7074, roughness: 0.55, metalness: 0.4 }),
     dark: std({ color: 0x1c1d1f, roughness: 0.5, metalness: 0.45 }),
+    plaq: std({ color: 0x5a4a36, roughness: 0.45, metalness: 0.6 }),
     lampG: std({ color: 0xfff6e0, emissive: 0xfff0c8, emissiveIntensity: 0.5, roughness: 0.2 }),
     glassD: std({ color: 0x1e262d, roughness: 0.05, metalness: 0.6, envMapIntensity: 1.4 }),
-    conc: std({ map: tex('walk/concrete-albedo.jpg'), roughness: 0.95, ...POFF }),
+    conc: std({ map: tex('walk/concrete-albedo.jpg'), color: 0xf2efe8, roughness: 0.95, ...POFF }),
+    pav: std({ map: tex('walk/pavers-albedo.jpg'), color: 0xd8b8a8, roughness: 0.95, ...POFF }),
+    limeW: std({ map: tex('walk/walc/limestone-hifi.jpg'), color: 0xeedfc4, roughness: 0.88 }),
+    limeG: std({ map: tex('walk/walc/limestone-hifi.jpg'), color: 0xc9bfae, roughness: 0.92 }),
     lawn: std({ map: tex('walk/grass-albedo.jpg'), color: 0xb8cc98, roughness: 1 }),
     mulch: std({ map: mulchTex(), roughness: 1, ...POFF }),
     shrub: std({ color: 0x3f5a2a, roughness: 0.9 }),
@@ -396,17 +400,29 @@ export async function build(G, zone) {
   trees.name = 'frny_trees';
   void coneTex;
   // walk from the Engineering Mall to the SE door; limestone pedestals with lattice-carved domes at its mouth and low walls (Commons photo)
+  // (photo scale: wall knee-to-thigh ~0.6 m with its cap, pedestals ~1.15 m to the cone tip, warm limestone; light concrete
+  // walk with a soldier-course brick edge and a brick-paver apron on the mall; flowering crabapples either side)
   const MW = [100.5, 147.9];
-  stFill(B.conc, rr(MW[0], MW[1], 160.95, 164.55), Y + 0.004, 0.4);
+  stFill(B.conc, rr(MW[0] + 1.6, MW[1], 161.25, 164.25), Y + 0.004, 0.4);
+  for (const [t0, t1] of [[160.95, 161.25], [164.25, 164.55]]) stFill(B.pav, rr(MW[0] + 1.6, MW[1], t0, t1), Y + 0.004, 1.1); // soldier course
+  stFill(B.pav, rr(MW[0] - 0.5, MW[0] + 1.6, 159.4, 166.1), Y + 0.006, 1.1); // brick apron at the mouth
   const pedestal = (s, t) => {
-    stBox(B.lime, s - 0.55, s + 0.55, t - 0.55, t + 0.55, -0.3, 0.14, KL); stBox(B.lime, s - 0.47, s + 0.47, t - 0.47, t + 0.47, 0.14, 0.86, KL);
-    stBox(B.dark, s - 0.18, s + 0.18, t - 0.48, t + 0.48, 0.42, 0.56, 1); stBox(B.dark, s - 0.48, s + 0.48, t - 0.18, t + 0.18, 0.42, 0.56, 1);
-    stBox(B.lime, s - 0.53, s + 0.53, t - 0.53, t + 0.53, 0.86, 0.98, KL);
-    const p = W(s, t); lathe(B.cone, p[0], p[1], [[0.45, 0.98], [0.45, 1.06], [0.43, 1.2], [0.37, 1.36], [0.26, 1.5], [0.12, 1.58], [0, 1.6]], 16, 8, 5);
+    stBox(B.limeW, s - 0.4, s + 0.4, t - 0.4, t + 0.4, -0.3, 0.1, KL); stBox(B.limeW, s - 0.34, s + 0.34, t - 0.34, t + 0.34, 0.1, 0.6, KL);
+    stBox(B.plaq, s - 0.08, s + 0.08, t - 0.345, t + 0.345, 0.36, 0.43, 1); stBox(B.plaq, s - 0.345, s + 0.345, t - 0.08, t + 0.08, 0.36, 0.43, 1);
+    stBox(B.limeW, s - 0.39, s + 0.39, t - 0.39, t + 0.39, 0.6, 0.68, KL);
+    const p = W(s, t); lathe(B.cone, p[0], p[1], [[0.3, 0.68], [0.3, 0.73], [0.285, 0.83], [0.245, 0.94], [0.17, 1.04], [0.08, 1.1], [0, 1.12]], 16, 8, 5);
   };
-  for (const s of [MW[0] + 0.6, MW[0] + 8]) for (const t of [160.3, 165.2]) pedestal(s, t);
-  for (const t of [160.3, 165.2]) stBox(B.lime, MW[0] + 1.15, MW[0] + 7.45, t - 0.22, t + 0.22, -0.3, 0.62, KL); // walls between the pairs
-  for (const [t0, t1] of [[153.5, 159.75], [165.75, 172]]) stBox(B.lime, MW[0] + 0.38, MW[0] + 0.82, t0, t1, -0.3, 0.62, KL); // along the mall edge
+  for (const s of [MW[0] + 0.5, MW[0] + 6.5]) for (const t of [160.6, 164.9]) pedestal(s, t);
+  for (const t of [160.6, 164.9]) { stBox(B.limeG, MW[0] + 0.9, MW[0] + 6.1, t - 0.17, t + 0.17, -0.3, 0.5, KL); stBox(B.limeW, MW[0] + 0.9, MW[0] + 6.1, t - 0.21, t + 0.21, 0.5, 0.58, KL); } // walls between the pairs
+  for (const [t0, t1] of [[153.5, 160.2], [165.3, 172]]) { stBox(B.limeG, MW[0] + 0.33, MW[0] + 0.67, t0, t1, -0.3, 0.5, KL); stBox(B.limeW, MW[0] + 0.29, MW[0] + 0.71, t0, t1, 0.5, 0.58, KL); } // along the mall edge
+  // flowering crabapples / pears along the mall walk (white and pink blossom variant of the shared pear)
+  const BL = [[110.5, 156.8, 0.55], [123.5, 157.2, 0.5], [136.5, 157.0, 0.52], [112.5, 168.6, 0.56], [127.0, 168.9, 0.5]];
+  const bloom = ['#f4f1ec', '#efe7e6', '#ead2d8', '#f7f5f1', '#e4c4cf'];
+  const blossom = buildWalkTrees({
+    trees: BL.map(([s, t, sc]) => { const p = W(s, t); return { x: p[0], z: p[1], sp: 'pear', scale: sc + R() * 0.06 }; }),
+    species: { pear: { crown: [3.0, 3.4, 3.0], pal: { late: bloom, summer: bloom, spring: bloom, autumn: ['#8a2a26', '#a63a2a', '#6a2a30'], winter: ['#6a5a50'] } } },
+  });
+  blossom.name = 'frny_blossom';
 
   // ---------------------------------------------------------------- far LOD
   const L0 = '#cfc4ad';
@@ -438,15 +454,15 @@ export async function build(G, zone) {
   far.visible = false;
   const q = typeof location !== 'undefined' ? new URLSearchParams(location.search) : null, forceFar = q?.get('far') === '1';
   const group = new Group(); group.name = ID;
-  const pump = lodPump(near, far, C, forceFar ? -1e9 : FAR, (camera) => { trees.update?.(camera); });
-  group.add(near, far, pump, trees);
+  const pump = lodPump(near, far, C, forceFar ? -1e9 : FAR, (camera) => { trees.update?.(camera); blossom.update?.(camera); });
+  group.add(near, far, pump, trees, blossom);
   const tris = sumTris(B), trisFar = sumTris(F);
   const solids = [OLD, INF, A, BB, CC, ENT, BASE, BUMP].map(WR);
   const clear = [WR(rr(147.9, 226, 127.8, 197.2)), WR(rr(MW[0] - 0.5, MW[1], 152.5, 173))];
   const vp = W(200, 122), tg = W(189.5, 133.8);
   return {
     id: ID, group, solids, clear, update() {},
-    stats: { tris, trisFar, draws: near.children.length, drawsFar: far.children.length, trees: T.length },
+    stats: { tris, trisFar, draws: near.children.length, drawsFar: far.children.length, trees: T.length + BL.length },
     view: { x: vp[0], z: vp[1], yaw: Math.atan2(-(tg[0] - vp[0]), -(tg[1] - vp[1])) },
   };
 }

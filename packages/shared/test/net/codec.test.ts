@@ -57,7 +57,7 @@ import {
   Writer,
 } from '../../src/net/index.ts';
 
-/** The sim's PlayerState block size (`PLAYER_STATE_BYTES` in packages/sim/src/saltline/state.ts). */
+/** The sim's PlayerState size (`PLAYER_STATE_BYTES`, packages/sim/src/saltline/state.ts). */
 const OWN_STATE_BYTES = 144;
 const COMMAND_KEYS = ['seq', 'moveX', 'moveZ', 'yaw', 'pitch', 'buttons', 'viewTick'] as const;
 

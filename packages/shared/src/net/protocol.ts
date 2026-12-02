@@ -164,7 +164,7 @@ export const NO_WEAPON = 255;
 /** The server sends each client a snapshot every 2 ticks: 30 a second at 60 Hz. */
 export const SNAPSHOT_INTERVAL_TICKS = 2;
 
-/** The first frame must be a `hello`, within 5 s of the socket opening, or the server sends 4000. */
+/** The `hello` must arrive within this long of the socket opening; else the server sends 4000. */
 export const HELLO_TIMEOUT_MS = 5000;
 /** A resume token holds a dropped player's seat this long. */
 export const SEAT_HOLD_MS = 30_000;

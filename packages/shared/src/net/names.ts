@@ -77,12 +77,18 @@ function removeFillers(s: string): string {
   return out;
 }
 
-/** `raw` cleaned as described above. The result may still be too short, too long or blocked. */
+/**
+ * `raw` cleaned as described above. The result may still be too short, too long or blocked.
+ * Cleaning it again changes nothing (for results up to 256 units, which every valid name is), so
+ * the lobby may send the raw name or the cleaned one.
+ */
 export function cleanName(raw: string): string {
   const visible = removeFillers(
     raw.slice(0, MAX_INPUT_LENGTH).normalize('NFKC').replace(WHITESPACE, ' ').replace(CONTROL, ''),
   );
-  return visible.replace(ORPHAN_MARKS, '$1').replace(MARK_RUNS, '$1').replace(SPACES, ' ').trim();
+  const tidy = visible.replace(ORPHAN_MARKS, '$1').replace(MARK_RUNS, '$1').replace(SPACES, ' ');
+  // Removing a character can leave a letter beside its accent: compose them, as NFKC would.
+  return tidy.trim().normalize('NFC');
 }
 
 /** Cleans `raw` and checks the result's length and the word filter. */
@@ -215,12 +221,17 @@ function plural(word: string): string {
   return /(?:[sxz]|[cs]h)$/.test(word) ? `${word}(?:es)?` : `${word}s?`;
 }
 
+/** Whether one word, or the word without x padding (`xXwordXx`), is a blocked word. */
+function blockedWord(word: string): boolean {
+  if (STRONG.test(word) || WEAK.test(word)) return true;
+  const bare = word.replace(X_AT_EDGES, '');
+  // The padding may have taken the word's own last x.
+  return WEAK.test(bare) || (word.endsWith('x') && WEAK.test(`${bare}x`));
+}
+
 function blockedWords(list: readonly string[]): boolean {
   for (let i = 0; i < list.length; i++) {
-    const word = list[i] as string;
-    if (STRONG.test(word) || WEAK.test(word) || WEAK.test(word.replace(X_AT_EDGES, ''))) {
-      return true;
-    }
+    if (blockedWord(list[i] as string)) return true;
     if (i + 1 < list.length && STRONG_START.test(list.slice(i).join(''))) return true;
   }
   return false;
@@ -256,9 +267,9 @@ function truncate(s: string, length: number): string {
 /**
  * `name` (cleaned and checked) made unique among `taken` (the other players' names in the room):
  * unchanged if no taken name has its `nameKey`, otherwise the first free `name (2)`, `name (3)`,
- * …, replacing any such suffix `name` already has and shortening it to fit 16 characters. A
- * candidate the word filter blocks is skipped: shortening can spell a word (`Johnnyy Analyst`
- * → `Johnnyy Anal (2)`), so that name becomes `Johnnyy Ana (10)`.
+ * …, replacing any such suffix `name` already has and shortening it to fit 16 characters.
+ * Shortening can cut a word down to a blocked one, so candidates the word filter blocks are
+ * skipped; later ones have longer suffixes and shorter stems.
  */
 export function dedupeName(name: string, taken: Iterable<string>): string {
   const keys = new Set<string>();

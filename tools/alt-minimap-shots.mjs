@@ -12,7 +12,8 @@ const dir = new URL('shots/', import.meta.url);
 mkdirSync(dir, { recursive: true });
 const round = process.env.ROUND || '1';
 const PLACES = (process.env.PLACES || 'union,mackey,rossade,windsor,third-west').split(',');
-const AT = { rossade: [-390, -870, 2.6], union: null, mackey: null, windsor: null, 'third-west': null };
+const AT = { rossade: [-390, -870, 2.6], airport: [-1480, 1300, 2.2], nehouses: [250, -1000, 0], farwest: [-2900, 200, 1.6], union: null, mackey: null, windsor: null, 'third-west': null };
+const BIGHALF = +(process.env.BIGHALF || 0); // >0: big map opened at this half-size (metres) instead of the default
 
 await withPage([], { uncapped: true }, async ({ send, ev, logs }) => {
   for (let i = 0; i < 240 && !(await ev('window.__ready === true')); i++) await sleep(500);
@@ -44,9 +45,30 @@ await withPage([], { uncapped: true }, async ({ send, ev, logs }) => {
     await ev('window.__minimap.setZoom(3); window.__minimap.update(0, true)');
     await sleep(300);
     await save(`${place}-radar-wide`, await rect());
-    await ev('window.__minimap.setZoom(1); window.__minimap.openBig(true); window.__minimap.update(0, true)');
+    await ev(`window.__minimap.setZoom(1); window.__minimap.openBig(true); ${BIGHALF ? `window.__minimap.big.half = ${BIGHALF};` : ''} ${process.env.STYLE ? `window.__minimap.setStyle && window.__minimap.setStyle(${JSON.stringify(process.env.STYLE)});` : ''} window.__minimap.update(0, true)`);
     await sleep(500);
     await save(`${place}-big`);
+    if (place === PLACES[0]) {
+      await ev('window.__minimap.big.x = -1275; window.__minimap.big.z = 500; window.__minimap.big.half = 2300; window.__minimap.update(0, true)');
+      await sleep(600);
+      await save('whole-big');
+      if (process.env.STYLE) {
+        const t = await ev('(() => { const r = []; for (let i = 0; i < 6; i++) { window.__minimap.big.x += 3; const t0 = performance.now(); window.__minimap.update(0, true); r.push(performance.now() - t0); } r.sort((a, b) => a - b); return JSON.stringify({ atlas: window.__minimapAtlas, wholeDrawMs: +r[3].toFixed(1) }); })()');
+        console.log('atlas', t);
+      }
+      await ev('window.__minimap.big.x = -420; window.__minimap.big.z = 180; window.__minimap.big.half = 900; window.__minimap.update(0, true)');
+      await sleep(500);
+      await save('campus-big');
+      // the Wabash along campus, past the map's east edge (atlas context water)
+      await ev('window.__minimap.big.x = 900; window.__minimap.big.z = 300; window.__minimap.big.half = 900; window.__minimap.update(0, true)');
+      await sleep(500);
+      await save('river-big');
+      await ev('window.__minimap.big.x = -150; window.__minimap.big.z = 0; window.__minimap.big.half = 330; window.__minimap.update(0, true)');
+      await sleep(500);
+      await save('core-big');
+      await ev(`window.__minimap.big.half = ${BIGHALF || 400}; window.__minimap.openBig(false); window.__minimap.openBig(true); window.__minimap.update(0, true)`);
+      await sleep(300);
+    }
     await ev('window.__minimap.big.tilt = true; window.__minimap.update(0, true)');
     await sleep(300);
     await save(`${place}-big-tilt`);
@@ -61,12 +83,22 @@ await withPage([], { uncapped: true }, async ({ send, ev, logs }) => {
       const bi = w.blds.findIndex((b) => b.name === name);
       if (bi < 0) { out.push({ name, missing: true }); continue; }
       const b = w.blds[bi];
-      mm.openBig(true); mm.big.x = b.c[0]; mm.big.z = b.c[1]; mm.big.half = 200; mm.update(0, true);
-      const r = mm.canvas.getBoundingClientRect(), h = mm.pick(r.width / 2, r.height / 2);
-      const ok = h && h.bi === bi && mm.travelTo(h.bi);
+      // the centroid of a winged / U-shaped hall can fall in its courtyard: also try points between ring vertices
+      const tries = [b.c], P = b.poly || [];
+      for (let k = 2; k < P.length; k++) tries.push([(P[0][0] + P[k][0] + P[k - 1][0]) / 3, (P[0][1] + P[k][1] + P[k - 1][1]) / 3]);
+      let h = null;
+      mm.openBig(true);
+      for (const [tx, tz] of tries.slice(0, 40)) {
+        mm.big.x = tx; mm.big.z = tz; mm.big.half = 200; mm.update(0, true);
+        const r = mm.canvas.getBoundingClientRect();
+        h = mm.pick(r.width / 2, r.height / 2);
+        if (h && w.blds[h.bi] && w.blds[h.bi].name === name) break;
+      }
+      const hit = !!(h && w.blds[h.bi] && w.blds[h.bi].name === name);
+      const ok = hit && mm.travelTo(h.bi);
       mm.openBig(false);
       const p = G.player.pos;
-      out.push({ name, picked: h && h.bi === bi, travelled: !!ok, dist: +Math.hypot(p.x - b.c[0], p.z - b.c[1]).toFixed(1), y: +p.y.toFixed(2) });
+      out.push({ name, picked: hit, travelled: !!ok, dist: +Math.hypot(p.x - b.c[0], p.z - b.c[1]).toFixed(1), y: +p.y.toFixed(2) });
     }
     return out;
   })()`);
@@ -80,6 +112,28 @@ await withPage([], { uncapped: true }, async ({ send, ev, logs }) => {
     return JSON.stringify({ cpu: time(false), sync: time(true), stats: mm.stats, build: window.__minimapBuild, info: mm.renderer.info.render });
   })()`);
   console.log('timing (median ms per minimap render; rendered at 30 Hz)', t);
+  // whole-frame A/B: mean frame time (uncapped rAF) with the minimap shown vs hidden, alternated to cancel drift
+  const evp = async (e) => (await send('Runtime.evaluate', { expression: e, returnByValue: true, awaitPromise: true })).result.value;
+  const ab = await evp(`new Promise((done) => {
+    const mm = window.__minimap, res = { on: [], off: [] }, seq = ['on', 'off', 'on', 'off', 'on', 'off'];
+    let k = 0;
+    const run = () => {
+      if (k >= seq.length) { mm.setVisible(true); const avg = (a) => +(a.reduce((x, y) => x + y, 0) / a.length).toFixed(2); return done(JSON.stringify({ onMs: avg(res.on), offMs: avg(res.off), samples: res })); }
+      const m = seq[k++]; mm.setVisible(m === 'on');
+      let n = 0, t0 = 0;
+      const tick = (t) => { n++; if (n === 30) t0 = t; if (n === 150) { res[m].push(+((t - t0) / 120).toFixed(2)); return run(); } requestAnimationFrame(tick); };
+      requestAnimationFrame(tick);
+    };
+    run();
+  })`);
+  console.log('frame A/B (mean ms per frame, minimap on vs off)', ab);
+  // map growth: widen the zone bounds (as the world team will) and check the minimap rebuilds itself
+  const before = await ev('JSON.stringify(window.__minimapBuild)');
+  await ev(`(() => { const c = window.__G.level.campus, z = c.zone || c; z.bounds = Object.assign({}, z.bounds, { minZ: z.bounds.minZ - 300 }); window.__minimapBuild = null; })()`);
+  await sleep(3000);
+  const after = await ev('JSON.stringify(window.__minimapBuild)');
+  console.log('rebuild on map growth', after && after !== 'null' ? 'OK' : 'FAIL', before, '->', after);
+  await save('grown');
   const errs = JSON.parse(await ev('JSON.stringify(window.__errors || [])'));
   console.log(errs.length || logs.length ? 'ERRORS ' + JSON.stringify(errs.concat(logs)).slice(0, 1500) : 'no console errors');
 });

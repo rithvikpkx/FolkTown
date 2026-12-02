@@ -1,0 +1,9 @@
+01.jpg	https://commons.wikimedia.org/wiki/File:2816_px_-_University_Hall_Purdue_University_Fall_2006.JPG	Abhijitsathe	CC BY 3.0	2816x2112
+02.jpg	https://commons.wikimedia.org/wiki/File:Purdue_University_Hall_-_panoramio.jpg	Bohao Zhao	CC BY 3.0	4000x3000
+03.jpg	https://commons.wikimedia.org/wiki/File:Purdue_University,_West_Lafayette,_Indiana,_Estados_Unidos,_2012-10-15,_DD_08.jpg	Diego Delso	CC BY-SA 3.0	3198x3549
+04.jpg	https://commons.wikimedia.org/wiki/File:Purdue_University,_West_Lafayette,_Indiana,_Estados_Unidos,_2012-10-15,_DD_09.jpg	Diego Delso	CC BY-SA 3.0	4009x3376
+05.jpg	https://commons.wikimedia.org/wiki/File:Purdue_UniversityHall.jpg	unknown	Public domain	800x600
+06.jpg	https://commons.wikimedia.org/wiki/File:University_Hall_Purdue_University_2016_01.jpg	Julian Herzog (Website)	CC BY 4.0	5450x3738
+07.jpg	https://commons.wikimedia.org/wiki/File:University_Hall_Purdue_University_2016_02.jpg	Julian Herzog (Website)	CC BY 4.0	4731x3827
+08.jpg	https://commons.wikimedia.org/wiki/File:University_Hall_Purdue_University_2016_03.jpg	Julian Herzog (Website)	CC BY 4.0	4608x3570
+09.jpg	https://commons.wikimedia.org/wiki/File:UniversityHall.JPG	unknown	Public domain	2560x1920

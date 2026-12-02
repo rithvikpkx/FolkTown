@@ -5,7 +5,7 @@
 // nearest free spot outside a building if they are inside one), never inside geometry.
 // While airborne the camera far plane grows with height above the terrain (and the near plane with it, for depth
 // precision), so the whole map stays visible from ~400 m. Both are restored on landing.
-// Console: __fly.toggle(), __fly.state(), __fly.set(on).
+// Console: __fly.toggle(), __fly.state(), __fly.set(on), __fly.flyTo(x, y, z, yaw, pitch), __fly.cancel().
 import { Euler, Vector3 } from 'three';
 
 const SPEEDS = [3, 5, 8, 12, 18, 26, 38, 55, 80, 120, 180]; // base speeds (m/s) the wheel steps through
@@ -275,6 +275,24 @@ export function installFly(G) {
     toggle, set(on) { (on ? start : stop)(); },
     state: () => ({ on: S.on, landing: S.landing && { ...S.landing }, speed: base(), pos: p.pos.toArray().map((v) => +v.toFixed(2)), ground: +groundY(p.pos.x, p.pos.z).toFixed(2), far: cam.far, near: cam.near, keys: [...keys], frames: S.frames, vel: vel.toArray().map((v) => +v.toFixed(2)) }),
     findLanding: (x, y, z) => landing(x, y, z),
+    /** start flying at (x, y feet, z) facing yaw/pitch, at a brisk base speed (aerial viewpoints in the T menu) */
+    flyTo(x, y, z, yaw = p.yaw, pitch = p.pitch) {
+      start();
+      p.pos.set(x, y, z); vel.set(0, 0, 0); if (p.vel) p.vel.set(0, 0, 0);
+      p.yaw = yaw; p.pitch = Math.max(-1.55, Math.min(1.55, pitch));
+      S.si = Math.max(S.si, 8); S.show = 1.6;
+      view(0);
+    },
+    /** end a flight on the spot without the landing glide (the caller places the player, e.g. ground fast travel) */
+    cancel() {
+      if (!S.on && !S.landing) return;
+      S.on = false; S.landing = null; S.wBoost = false; vel.set(0, 0, 0);
+      p.flying = false; p.onGround = true;
+      cam.far = S.far0; cam.near = S.near0; cam.updateProjectionMatrix();
+      S.protect = 1.0;
+      G.events && G.events.emit && G.events.emit('player:fly', { on: false });
+      drawBadge(0);
+    },
   };
   G.fly = api;
   if (typeof window !== 'undefined') window.__fly = api;

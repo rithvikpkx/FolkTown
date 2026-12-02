@@ -1,6 +1,6 @@
 # alt/ui report
 
-Team `ui` on `high-fidelity-alternate`: fly mode and the 3D minimap.
+Team `ui` on `high-fidelity-alternate`: fly mode, the 3D minimap, the atlas big map and T fast travel.
 
 ## Y fly mode
 
@@ -75,11 +75,78 @@ Mouse input is swallowed while the big map is open (virtual cursor when the poin
 moved down to clear the larger minimap.
 
 Performance (headless M-series, `tools/alt-minimap-shots.mjs`): build ~30 ms; a 200×200 radar render takes ~0.1 ms CPU,
-~0.6–0.7 ms including a GPU sync (readPixels), and it renders at 30 Hz, so ≈0.3 ms per 60 Hz frame. 6 draw calls.
+~0.6–0.7 ms including a GPU sync (readPixels), and it renders at 30 Hz, so ≈0.3 ms per 60 Hz frame. 6 draw calls, ~415k triangles (terrain grid at 6 m cells).
+Rebuild: the world is rebuilt automatically when the zone signature (bounds, collider/path/prop/hotspot counts, terrain)
+changes; the shots script widens the zone bounds and checks that a rebuild happens (~20 ms).
 
 Visual rounds (shots `tools/shots/alt-mm-<round>-*.png`): 1 first look; 2 off-map area muted + big map clamped to fill
 the view, richer brick, gold compass, readable hover names, scale readout moved; 3 hero roofs tinted gold, shorter radar
-labels; 4 label/HUD collision fixes.
+labels; 4 label/HUD collision fixes; 5 hero fallback colours (brick/slate) and hero solids matched to the colliders they
+replace; 6 coarser terrain grid (586k → 415k tris, no visible change), rebuild-on-growth check.
+
+## Full-extent minimap (x −3350…+800, z −1460…+2450)
+
+Checked after the airport-field / context merges (shots `alt-mm-r8*`). The ground bake now paints every zone area by
+class (`map-data.js` `areasByClass`): grass, park, golf (fairway stripes), woods/scrub canopy blotches, meadow,
+farmland, residential/commercial, pitches and tracks (lane lines), aprons, parking, plazas, water with shore shading,
+with holes (evenodd). Aeroways (runway centre dashes, yellow taxiway lines), waterways and rails are drawn. Street
+labels come from the zone's own named OSM paths (`namedStreets`, 385 names incl. the airport area) instead of the old
+`streets.json`. Unnamed footprints at a fast-travel place take the place's name (Ross-Ade no longer shows "Building").
+Fixed the empty whole-map view (`cam.updateProjectionMatrix()` was never called in the big-map camera).
+
+Cost at full extent: build 190–300 ms (5485 buildings), radar render 0.2–0.3 ms CPU (≈1 ms with GPU sync), 6 draw
+calls, ≈849k triangles incl. shadow pass. Rebuild on map growth ≈100 ms.
+
+Re-checked on 1 December (shots `alt-mm-r11l*`, `r12*`, `r13*`: radar, wide radar and big map at the airport, Ross-Ade,
+the far west fields, the NE houses, the Union and Windsor; whole-map and campus views; the Wabash corner) in 3D, LIGHT
+and DARK. One gap found and fixed: hotspots whose solids are only thin wall pieces (Mackey's dome, also the Armory
+and Bechtel) left a hole in the map where the building is; their declared `footprints` are now drawn as hero buildings
+wherever the solids cover under 35 % of them (5517 buildings).
+
+Frame cost, measured in the game (uncapped rAF, minimap shown vs hidden, alternated three times each, in
+`tools/alt-minimap-shots.mjs`): 6.27 vs 6.29 ms, 7.82 vs 8.08 ms, 9.19 vs 9.25 ms per frame in three runs, i.e. no
+measurable cost (the radar renders at 30 Hz, 0.1–0.3 ms CPU per render; the noise between runs is the shared machine).
+Atlas: build 180–240 ms per palette (lazily, first time it is shown), whole-map redraw 0.6–1.2 ms, only when the view
+changes.
+
+## Atlas style for the big map
+
+`B` (or the 3D | LIGHT | DARK switch, top right of the M view) cycles the 3D map and two flat street atlases after the
+owner's Apple Maps reference (`docs/alt/img/extent.jpg`). LIGHT (Apple day mode) is the default atlas, DARK is the
+option; the 3D map stays the default view; the choice is remembered (`localStorage ft-mm-style`, `?mmstyle=atlas|dark`).
+Code: `packages/saltline/src/game/minimap-atlas.js` (drawing) and `map-data.js` (street, area and POI extraction).
+
+- Land bitmap (≈1 px/m, 4k max): cream built-up buffers around buildings and roads, pastel greens for parks / golf /
+  woods / pitches, a lavender airfield, soft sky-blue water (`#9fd3f5`). Built once per palette (≈190–240 ms), lazily.
+- Water is also kept as world-space paths and drawn under the bitmap, so the Wabash shows as a proper river band along
+  its real course past the map's east edge; the atlas view may pan out to it (`ctxBounds`: zone bounds widened to the
+  river, ≤ 800 m). Its label is anchored on the river's centreline nearest campus (the area centroid fell on land).
+- Buildings: light warm grey footprints with a subtle edge from mid zoom. Buildings that are travel places are tinted by
+  category, Apple style (academic tan, libraries gold, residence halls rose, dining peach, athletics & rec green,
+  airport periwinkle, landmarks lilac), hero halls with a heavier category edge. The far-zoom bitmap uses the same tints.
+- Vector layers per 500 m cell (Path2D): buildings, footpaths when close, rails, roads with casings (yellow arterials,
+  white streets), runway centre lines.
+- Labels: upper-case street names along the road, IN/US route shields, round POI icons with coloured labels, building
+  names below 330 m half-size. Placed in priority order with collision culling (built hotspots, then other travel
+  places, then parks / water / tagged buildings); a label that does not fit is dropped, never overlapped.
+- Click a POI icon or a building to travel; hover shows the name in a dark pill tooltip. Whole-map redraw ≈1.2 ms;
+  only redrawn when the view changes.
+
+## T fast travel
+
+`src/campus/alt/travel-menu.js` (hook in `hifi/viewpoints.js`). Groups: Aerial overviews, Academic, Libraries,
+Residence halls, Dining, Athletics & Rec, Airport, Landmarks; type-to-search, arrows/Enter, Esc / T close. Every loaded
+hotspot module with a `view` is listed automatically (BUILT) under its full human name (`LABEL_OF`, else the nearest
+named footprint, never a raw id); new modules from other teams appear without edits. Context places without a hero
+module are matched to zone names (CONTEXT, ≈50). Each place is listed once (same id or same normalised name as a
+listed entry is skipped). While flying, T offers aerial views of every place (Enter) or street level (Shift+Enter);
+eight aerial overviews start in fly mode (Y lands). Test: `tools/alt-travel-test.mjs` (also `MODE=walk`): every entry
+walkable, proper names, no duplicates.
+
+Name resolution for a module: its `view.label`, else the viewpoints.json TABLE, else `LABEL_OF`, else the PLACES entry with
+the same id (so a hero module that replaces a context place, e.g. `ross-ade`, `hillenbrand`, `wiley-dining`, keeps the
+place's full name and category), else the named zone footprint under or nearest its centre, else the id (2–4 letter
+ids read as building codes, e.g. `MSEE`). Teams can skip all of this by giving their `view` a `label`.
 
 ## Assets
 

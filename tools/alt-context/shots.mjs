@@ -18,9 +18,12 @@ await withPage([], { uncapped: false }, async ({ send, ev, logs }) => {
   const scale = +(process.env.SCALE || 0.75), vh = await ev('innerHeight');
   for (const n of names) {
     const p = split(poses[n]);
+    // "g+N" for y or ty: N metres above the terrain at that point (G.terrain.heightAt); such poses also move the player (LODs)
+    if (p.cam.includes('g')) p.cam = await ev(`(() => { const a = '${p.cam}'.split(','), T = window.__G && window.__G.terrain, h = (x, z) => T ? T.heightAt(+x, +z) : 0;
+      const r = (v, x, z) => v.startsWith('g') ? (h(x, z) + +v.slice(1)).toFixed(2) : v; a[1] = r(a[1], a[0], a[2]); a[4] = r(a[4], a[3], a[5]); return a.join(','); })()`), p.rel = true;
     await ev(`window.__setShot && window.__setShot({ cam: '${p.cam}', fov: ${p.fov} })`);
-    // move the walk player under the camera too, so distance LODs (trees, grass, streaming) bucket around the shot, not the spawn
-    await ev(`(() => { const c = '${p.cam}'.split(',').map(Number), pl = window.__G && window.__G.player; if (pl && pl.pos) { pl.pos.set(c[0], pl.pos.y, c[2]); if (pl.vel) pl.vel.set(0, 0, 0); } })()`);
+    // street poses: move the walk player under the camera too, so distance LODs (trees, grass, streaming) bucket around the shot, not the spawn
+    await ev(`(() => { const c = '${p.cam}'.split(',').map(Number), pl = window.__G && window.__G.player; if (pl && pl.pos && (c[1] < 12 || ${!!p.rel})) { pl.pos.set(c[0], pl.pos.y, c[2]); if (pl.vel) pl.vel.set(0, 0, 0); } })()`);
     await sleep(+(process.env.WAIT || 2500));
     const shot = await send('Page.captureScreenshot', { format: 'jpeg', quality: 74, clip: { x: 0, y: 0, width: 1440, height: vh, scale } });
     writeFileSync(`${out}${process.env.PREFIX || ''}${n}.jpg`, Buffer.from(shot.data, 'base64'));

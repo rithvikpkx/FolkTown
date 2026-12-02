@@ -1,12 +1,46 @@
 // alt/dorms-sw shared kit: residence halls + dining courts (hillenbrand, earhart, shreve, harrison, mccutcheon).
 // Lives in lib/ so the hotspot glob skips it. Geometry is merged per material (one draw each); every buffer carries vertex
 // colours (default white) so brick bands / tints share one textured material.
-import { Group } from 'three';
+import { Group, ShapeUtils, Vector2 } from 'three';
 import { buildWalkTrees } from '../../env/trees.js';
 import { Buf, fillPoly, ribbon, std, tex, rng, inPoly } from './common.js';
 import { canvasTex, makeFace, fq, fRevS, fRevY, fBox, xBox, aBox, rBox, tube, vCyl, blob, lodPump, sumTris } from './g7-extras-kit.js';
 
 export { makeFace, fq, fRevS, fRevY, fBox, xBox, aBox, rBox, tube, vCyl, blob, fillPoly, ribbon, rng, inPoly, canvasTex };
+
+// per-call species overrides for the shared tree builder: mature campus shade trees (photo lawns: tall clear trunks,
+// grey bark, crowns broader than tall with more forks) instead of the default ball-on-a-stick near look
+const TREE_SP = {
+  oak: { trunkH: 4.6, trunkR: 0.27, forks: 6, crown: [6.2, 4.4, 6.2], cy: 8.8, clusters: 52, bark: '#3d3b38' },
+  maple: { trunkH: 3.8, trunkR: 0.25, forks: 6, crown: [5.4, 4.8, 5.4], cy: 7.8, clusters: 54, bark: '#4b4845' },
+  mapleA: { trunkH: 3.8, trunkR: 0.25, forks: 6, crown: [5.4, 4.8, 5.4], cy: 7.8, clusters: 54, bark: '#4b4845' },
+  locust: { trunkH: 4.8, trunkR: 0.21, forks: 6, crown: [5.8, 3.3, 5.8], cy: 8.8, clusters: 42, bark: '#35322f' },
+  locustA: { trunkH: 4.8, trunkR: 0.21, forks: 6, crown: [5.8, 3.3, 5.8], cy: 8.8, clusters: 42, bark: '#35322f' },
+  linden: { trunkR: 0.24, forks: 4, bark: '#46433f' },
+};
+// smooth value noise in [0,1]
+const vhash = (i, j) => { let n = Math.imul(i, 374761393) + Math.imul(j, 668265263); n = Math.imul(n ^ (n >>> 13), 1274126177); return ((n ^ (n >>> 16)) >>> 0) / 4294967296; };
+export const vnoise = (x, z) => {
+  const xi = Math.floor(x), zi = Math.floor(z), fx = x - xi, fz = z - zi, sx = fx * fx * (3 - 2 * fx), sz = fz * fz * (3 - 2 * fz);
+  const a = vhash(xi, zi), b = vhash(xi + 1, zi), c = vhash(xi, zi + 1), d = vhash(xi + 1, zi + 1);
+  return a + (b - a) * sx + (c - a) * sz + (a - b - c + d) * sx * sz;
+};
+const smooth = (e0, e1, x) => { const t = Math.min(1, Math.max(0, (x - e0) / (e1 - e0))); return t * t * (3 - 2 * t); };
+// clip a (possibly concave) ring to an axis-aligned rectangle (Sutherland-Hodgman, convex clipper)
+export function clipRect(ring, x0, z0, x1, z1) {
+  let out = ring;
+  for (const [ax, lim, keepLess] of [[0, x0, false], [0, x1, true], [1, z0, false], [1, z1, true]]) {
+    const src = out; out = [];
+    for (let i = 0; i < src.length; i++) {
+      const a = src[i], b = src[(i + 1) % src.length], ia = keepLess ? a[ax] <= lim : a[ax] >= lim, ib = keepLess ? b[ax] <= lim : b[ax] >= lim;
+      if (ia) out.push(a);
+      if (ia !== ib) { const t = (lim - a[ax]) / (b[ax] - a[ax]); out.push([a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t]); }
+    }
+    if (out.length < 3) return [];
+  }
+  // drop near-duplicate points (earcut dislikes them)
+  return out.filter((p, i) => { const q = out[(i + 1) % out.length]; return Math.hypot(p[0] - q[0], p[1] - q[1]) > 1e-4; });
+}
 
 const TD = 'hifi/alt-dorms-sw/';
 const TCACHE = {};
@@ -141,7 +175,7 @@ export function makeKit(seed = 1) {
     metal: std({ map: seamTex(), color: 0xd0d2d0, roughness: 0.5, metalness: 0.4, ...vc }), // light metal siding
     roof: std({ color: 0xb8b8b2, roughness: 0.95, ...vc }), // membrane
     gravel: std({ color: 0x8a8580, roughness: 1, ...vc }),
-    lawn: std({ map: tex('walk/grass-albedo.jpg'), color: 0xc8d8a8, roughness: 1, ...vc }),
+    lawn: std({ map: tex('walk/grass-albedo.jpg'), color: 0xc6e09c, roughness: 1, ...vc, polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -1 }),
     mulch: std({ map: mulchTex(), roughness: 1, ...vc, ...POFF }),
     sand: std({ map: sandTex(), roughness: 1, ...vc, ...POFF }),
     pav: std({ map: T('pavers-c.jpg'), normalMap: T('pavers-n.jpg', { srgb: false }), roughness: 0.9, ...vc, ...POFF }), // PavingStones123, 2.4 m tile
@@ -445,7 +479,37 @@ export function makeKit(seed = 1) {
     fBox(B.pre, f, s0 - 1, s0 + n * (dw + gap), 0, 1.0, -0.2, deck, 1 / 2); // dock deck edge
   };
   K.dumpster = (x, z, yaw, col = [0.2, 0.32, 0.22]) => { rBox(B.car, x, z, 1.0, 0.85, yaw, 0.15, 1.3, 1, col); rBox(B.dark, x, z, 1.02, 0.88, yaw, 1.3, 1.38, 1); for (const k of [-0.8, 0.8]) { const c = Math.cos(yaw), s = Math.sin(yaw); vCyl(B.rubber, x + c * k, z - s * k, 0.08, 0, 0.15, 6); } };
-  K.trees = (list, scale = [0.75, 0.3]) => buildWalkTrees({ trees: list.map(([x, z, sp, sc]) => ({ x, z, sp, scale: sc ?? scale[0] + R() * scale[1] })) });
+  // shared walk-mode trees with dorm-lawn overrides (mature shade trees: clear grey trunks, broad branchy crowns); the
+  // positions are kept so lawns can darken a soft shade patch under each crown
+  K._treePts = [];
+  K.trees = (list, scale = [0.75, 0.3]) => {
+    const tl = list.map(([x, z, sp, sc]) => ({ x, z, sp, scale: sc ?? scale[0] + R() * scale[1] }));
+    for (const t of tl) K._treePts.push([t.x, t.z, 6.2 * t.scale]);
+    return buildWalkTrees({ species: TREE_SP, trees: tl });
+  };
+  // lawn with per-vertex colour (two octaves of mottling, a few drier straw patches) and soft shade under the tree crowns,
+  // clipped per grid cell so the colour varies inside the polygon; bounded by the OSM grass areas (walk edges), so no seams
+  K.lawnPoly = (ring, { y = 0.015, cell = 2.5, shade = K._treePts } = {}) => {
+    const b = B.lawn, xs = ring.map((p) => p[0]), zs = ring.map((p) => p[1]);
+    const sh = shade.filter(([x, z, r]) => x > Math.min(...xs) - r * 1.5 && x < Math.max(...xs) + r * 1.5 && z > Math.min(...zs) - r * 1.5 && z < Math.max(...zs) + r * 1.5);
+    const col = (x, z) => {
+      const n1 = vnoise(x / 11, z / 11), n2 = vnoise(x / 3.7 + 50, z / 3.7 - 20), dry = Math.max(0, vnoise(x / 19 + 9, z / 19 + 3) - 0.62) * 2.4;
+      let v = 0.8 + 0.3 * n1 + 0.13 * n2;
+      for (const [tx, tz, r] of sh) { const d = Math.hypot(x - tx - r * 0.18, z - tz - r * 0.12); if (d < r) v *= 1 - 0.34 * (1 - smooth(r * 0.3, r, d)); }
+      return [v * (1 + 0.28 * dry), v * (1 + 0.05 * dry), v * (1 - 0.35 * dry)];
+    };
+    const x0 = Math.floor(Math.min(...xs) / cell) * cell, z0 = Math.floor(Math.min(...zs) / cell) * cell;
+    for (let cx = x0; cx < Math.max(...xs); cx += cell) for (let cz = z0; cz < Math.max(...zs); cz += cell) {
+      const poly = clipRect(ring, cx, cz, cx + cell, cz + cell); if (poly.length < 3) continue;
+      const ix = ShapeUtils.triangulateShape(poly.map(([x, z]) => new Vector2(x, z)), []);
+      for (const [i, j, k] of ix) {
+        let A = poly[i], Bv = poly[j], Cv = poly[k];
+        if ((Bv[1] - A[1]) * (Cv[0] - A[0]) - (Bv[0] - A[0]) * (Cv[1] - A[1]) <= 0) [Bv, Cv] = [Cv, Bv];
+        for (const [x, z] of [A, Bv, Cv]) { b.p.push(x, y, z); b.n.push(0, 1, 0); b.uv.push(x * 0.25, z * 0.25); b.c.push(...col(x, z)); }
+        b.tris++;
+      }
+    }
+  };
 
   // ---------------------------------------------------------------- far LOD helpers
   // far skin quad on a face: tile spec -> canvas material; one tile = bay x floor

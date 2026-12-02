@@ -2,10 +2,11 @@
  * Pure helpers for tools/net/soak.mjs: the server's tick phases, its CPU per tick and its runtime
  * figures (event-loop delay, GC pauses, event-loop busy time, the main thread's scheduling, the
  * cgroup's CPU time and throttling, CPU pressure, the machine's steal, interrupt and idle shares)
- * from its /metrics readings, summed up over a run and put into words, and the rate limits' drops
- * over a run with what they point to. No I/O. A server older than a figure leaves it out of
- * /metrics, and one that can't read it (macOS has no cgroup, schedstat, pressure or /proc/stat
- * files) reports it as null; then its summary is null and its text empty.
+ * from its /metrics readings, summed up over a run and put into words, the rate limits' drops
+ * over a run with what they point to, and the bots' mean interpolation delay and snapshot jitter.
+ * No I/O. A server older than a figure leaves it out of /metrics, and one that can't read it
+ * (macOS has no cgroup, schedstat, pressure or /proc/stat files) reports it as null; then its
+ * summary is null and its text empty.
  */
 
 /** The tick phases /metrics reports, in its order. Any other phase it reports comes after. */
@@ -464,5 +465,35 @@ export function dropsWarning(dropped, drops) {
   return (
     `${what} items, ${after}: probably abuse or a client bug (a client sending faster than ` +
     'the limits allow), not a network stall'
+  );
+}
+
+/**
+ * Adds one sample of a bot's NetStats to its tally `{ n, delayMs, jitterMs }`: the interpolation
+ * delay (how far behind the newest snapshot other players are drawn) and the snapshot arrival
+ * jitter, ms. A sample with either figure unknown (NaN) is left out.
+ */
+export function addInterpSample(tally, stats) {
+  if (!Number.isFinite(stats.interpDelayMs) || !Number.isFinite(stats.jitterMs)) return;
+  tally.n++;
+  tally.delayMs += stats.interpDelayMs;
+  tally.jitterMs += stats.jitterMs;
+}
+
+/**
+ * The bots' mean interpolation delay and snapshot jitter, ms, over all their samples; NaN when
+ * there are none.
+ */
+export function interpMeans(tallies) {
+  const n = tallies.reduce((a, t) => a + t.n, 0);
+  const mean = (key) => (n === 0 ? Number.NaN : tallies.reduce((a, t) => a + t[key], 0) / n);
+  return { interpDelayMs: mean('delayMs'), snapshotJitterMs: mean('jitterMs') };
+}
+
+/** The means from `interpMeans` in words, '?' for an unknown one. */
+export function interpText(m) {
+  return (
+    `interpolation delay ${fixed(m.interpDelayMs, 1)} ms and snapshot jitter ` +
+    `${fixed(m.snapshotJitterMs, 1)} ms on average`
   );
 }

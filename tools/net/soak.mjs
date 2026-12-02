@@ -25,8 +25,10 @@
  *
  * Running server:
  *   --server URL        its ws:// or wss:// URL (alias --url)
- *   --metrics-token T   its METRICS_TOKEN. Without it /metrics can't be read, and the budgets only
- *                       the server can measure (tick, late ticks, memory) are "not checked".
+ *   --metrics-token T   its METRICS_TOKEN, by default the METRICS_TOKEN environment variable,
+ *                       which keeps the token out of ps. Without either, /metrics can't be read,
+ *                       and the budgets only the server can measure (tick, late ticks, memory) are
+ *                       "not checked".
  *   --xff               gives each bot its own made-up address (X-Forwarded-For). This works only
  *                       when the server trusts this machine as a proxy (TRUSTED_PROXIES).
  *   --sockets-per-ip N  the server's MAX_SOCKETS_PER_IP, default 32
@@ -84,10 +86,16 @@
  * Traffic is counted by each bot: the WebSocket messages it sent and received over the measured
  * time (payload bytes, without framing), averaged over the bots; the busiest bot and the server's
  * own count are reported alongside. The prediction errors are every bot's error at each snapshot
- * over the measured time, pooled. Also checked: every bot is seated within 30 s of connecting; no
+ * over the measured time, pooled. The interpolation delay (how far behind the newest snapshot a
+ * bot draws the others) and the snapshot jitter are the bots' NetStats, sampled every 10th frame
+ * and averaged over the samples. Also checked: every bot is seated within 30 s of connecting; no
  * socket closes unless its bot leaves; no NetClient throws; every bot sees every other bot of its
  * room at some point; roomErrors stays put; and, for the local server, no ERROR in its log, every
- * seat freed within 5 s of the bots leaving, and exit 0 after SIGTERM.
+ * seat freed within 5 s of the bots leaving, and exit 0 after SIGTERM. The server's rate-limit
+ * drops are information: by limit, and how many came in a burst after a silence on their
+ * connection, as the backlog a network stall releases does. When that is at least 90 % of them,
+ * the warning names a probable network stall on the soak machine's side; otherwise abuse or a
+ * client bug.
  *
  * Exit codes: 0 every check passed; 1 a check failed, the bots couldn't be seated, or the tool
  * failed; 2 bad arguments, or a run that can't fit the server's per-address limits.
@@ -112,7 +120,13 @@ import { loadCollisionWorld } from '../../packages/server/src/world.ts';
 import { MAX_PLAYERS } from '../../packages/shared/src/net/index.ts';
 import { Btn } from '../../packages/sim/src/saltline/index.ts';
 import {
+  addInterpSample,
   cpuText,
+  droppedText,
+  dropsBetween,
+  dropsWarning,
+  interpMeans,
+  interpText,
   phaseSummary,
   phasesText,
   runtimeSummary,
@@ -136,7 +150,7 @@ const SEAT_TIMEOUT_MS = 30_000;
 const SAMPLE_MS = 10_000;
 /** Readings per minute: the server's tick statistics cover its last 3600 ticks. */
 const WINDOW_SAMPLES = 6;
-/** Frames between samples of which players each bot sees. */
+/** Frames between samples of which players each bot sees, and of its interpolation figures. */
 const SEEN_EVERY = 10;
 const LOCAL_METRICS_TOKEN = 'soak-local';
 /** The event-loop delay monitor's period, ms. Its readings include it; the tool reports beyond. */
@@ -169,6 +183,7 @@ const USAGE =
   '  load options: [--rooms N] [--clients N] [--minutes M] [--warmup S] [--mode tdm|ffa]\n' +
   '              [--lag MS] [--jitter MS] [--fps N] [--no-fight] [--seed N] [--build ID]\n' +
   '              [--origin O] [--json] [-v]\n' +
+  '  --metrics-token defaults to the METRICS_TOKEN environment variable\n' +
   '  (every option is described in the header of tools/net/soak.mjs)';
 
 function usageError(msg) {
@@ -259,8 +274,15 @@ function parseOptions() {
   }
   const mode = v.mode ?? 'tdm';
   if (mode !== 'tdm' && mode !== 'ffa') usageError('--mode must be tdm or ffa');
-  const token = v['metrics-token'];
-  if (token !== undefined && token.trim() === '') usageError('--metrics-token is empty');
+  // Without the flag, a running server's token comes from the environment, which keeps it out of
+  // ps. The local server gets its own.
+  let token = v['metrics-token'];
+  let tokenFrom = '--metrics-token';
+  if (token === undefined && server !== null) {
+    token = process.env.METRICS_TOKEN;
+    tokenFrom = 'METRICS_TOKEN';
+  }
+  if (token !== undefined && token.trim() === '') usageError(`${tokenFrom} is empty`);
   return {
     server,
     url,
@@ -268,6 +290,7 @@ function parseOptions() {
     port,
     botFill: num('bot-fill', 0, 0, MAX_PLAYERS),
     metricsToken: token?.trim() ?? null,
+    metricsTokenFrom: token === undefined ? null : tokenFrom,
     xff: v.xff === true,
     socketsPerIp: num('sockets-per-ip', 32, 1, 10_000),
     joinsPerIp: num('joins-per-ip', 10, 1, 10_000),
@@ -523,6 +546,8 @@ for (let r = 0; r < opt.rooms; r++) {
       bytesIn: 0,
       bytesOut: 0,
       base: null,
+      /** Interpolation samples over the measured time: { n, delayMs, jitterMs }. */
+      interp: null,
       end: null,
       teams: new Array(MAX_PLAYERS).fill(null),
       seen: 0,
@@ -765,10 +790,11 @@ function brain(bot) {
 
 const loop = { timer: null, running: false, frames: 0, busyMs: 0 };
 
-function sampleSeen() {
+function sampleBots() {
   for (const bot of bots) {
     if (bot.done || !bot.seated) continue;
     for (const v of bot.client.remotes) if (v.visible) bot.seen |= 1 << v.slot;
+    addInterpSample(bot.interp, bot.client.stats);
   }
 }
 
@@ -799,7 +825,7 @@ function startLoop() {
       if (bot.closed !== null) bot.done = true;
     }
     loop.frames++;
-    if (measuring && loop.frames % SEEN_EVERY === 0) sampleSeen();
+    if (measuring && loop.frames % SEEN_EVERY === 0) sampleBots();
     const t1 = now();
     loop.busyMs += t1 - t0;
     next += period;
@@ -960,7 +986,8 @@ function evaluate(run) {
   const withM = samples.filter((s) => s.m !== null);
   const mEnd = withM.at(-1)?.m ?? null;
   const serverSide = m0 !== null && mEnd !== null;
-  const noMetrics = remote && metricsToken === null ? 'no --metrics-token' : '/metrics unreadable';
+  const noMetrics =
+    remote && metricsToken === null ? 'no --metrics-token or METRICS_TOKEN' : '/metrics unreadable';
 
   // Seats and links.
   const seated = bots.filter((b) => b.seated);
@@ -1222,6 +1249,7 @@ function evaluate(run) {
     underruns: delta('underruns'),
     skippedTicks: Math.round(delta('skippedTicks')),
     rttMs: mean(liveStats.map((s) => s.rttMs).filter(Number.isFinite)),
+    ...interpMeans(seated.map((b) => b.interp)),
     netcodeMsPerFrame: mean(liveStats.map((s) => s.netcodeMsPerFrame)),
     netcodeMsPerFrameMax: Math.max(0, ...liveStats.map((s) => s.netcodeMsPerFrame)),
     loopFps: run.frames / secs,
@@ -1232,12 +1260,12 @@ function evaluate(run) {
   };
   if (serverSide) {
     info.serverDropped = mEnd.traffic.dropped - m0.traffic.dropped;
+    info.serverDrops = dropsBetween(m0.traffic.drops, mEnd.traffic.drops);
     info.serverClosed = diffCounts(m0.connections.closed, mEnd.connections.closed);
     info.serverRejected = diffCounts(m0.connections.rejected, mEnd.connections.rejected);
     info.server = { version: mEnd.version, node: mEnd.node };
-    if (info.serverDropped > 0) {
-      warnings.push(`the server's rate limits dropped ${info.serverDropped} frames or commands`);
-    }
+    const dropWarning = dropsWarning(info.serverDropped, info.serverDrops);
+    if (dropWarning !== null) warnings.push(dropWarning);
   }
   if (local) {
     info.serverWarnLines = local.warns.length;
@@ -1329,15 +1357,19 @@ async function main() {
   let m0 = await readMetrics();
   if (m0 === null && metricsReadable) {
     if (!remote) fatal('/metrics did not answer with the token the tool gave the server');
-    out('  warning: /metrics refused the token; the server-side budgets will not be checked');
+    out(
+      `  warning: /metrics refused the token from ${opt.metricsTokenFrom}; the server-side ` +
+        'budgets will not be checked',
+    );
     metricsReadable = false;
   }
   const where = remote
     ? opt.url.href
     : `local ${relative(ROOT, opt.bundle)} on ${opt.url.href}, bot fill ${opt.botFill}`;
+  const hint = metricsToken === null ? ' (pass --metrics-token or set METRICS_TOKEN)' : '';
   out(
     `  server: ${where} (${h.version}, Node ${h.node}, world ${loaded.hash.slice(0, 8)})` +
-      (metricsReadable ? '' : '; /metrics not readable (pass --metrics-token)'),
+      (metricsReadable ? '' : `; /metrics not readable${hint}`),
   );
 
   const eld = monitorEventLoopDelay({ resolution: ELD_RESOLUTION_MS });
@@ -1389,6 +1421,7 @@ async function main() {
       skippedTicks: st.skippedTicks,
     };
     b.seen = 0;
+    b.interp = { n: 0, delayMs: 0, jitterMs: 0 };
   }
   eld.reset();
   const framesStart = loop.frames;
@@ -1594,6 +1627,7 @@ async function main() {
         `${(i.loopBusy * 100).toFixed(0)} %; event-loop lag p99 ` +
         `${i.eventLoopLagP99Ms.toFixed(1)} ms, max ${i.eventLoopLagMaxMs.toFixed(0)} ms`,
     );
+    out(`  ${interpText(i)}`);
     if (res.phases !== null) {
       out(
         `  server tick phases, avg/p99/slow ms over ${res.tick.minutes} min: ` +
@@ -1619,8 +1653,8 @@ async function main() {
     }
     if (i.serverDropped !== undefined) {
       out(
-        `  server: dropped ${i.serverDropped}; closed ${fmtCounts(i.serverClosed)}; refused ` +
-          `${fmtCounts(i.serverRejected)}`,
+        `  server: ${droppedText(i.serverDropped, i.serverDrops)}; closed ` +
+          `${fmtCounts(i.serverClosed)}; refused ${fmtCounts(i.serverRejected)}`,
       );
     }
     if (i.serverWarnLines !== undefined) {

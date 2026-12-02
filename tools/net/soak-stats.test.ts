@@ -1,13 +1,16 @@
 /**
- * Tests for tools/net/soak-stats.mjs, the tick-phase, tick-CPU, runtime and CPU summaries and the
- * rate-limit drop texts behind soak.mjs.
+ * Tests for tools/net/soak-stats.mjs, the tick-phase, tick-CPU, runtime and CPU summaries, the
+ * rate-limit drop texts and the interpolation means behind soak.mjs.
  */
 import { describe, expect, it } from 'vitest';
 import {
+  addInterpSample,
   cpuText,
   droppedText,
   dropsBetween,
   dropsWarning,
+  interpMeans,
+  interpText,
   isRuntime,
   phaseSummary,
   phasesText,
@@ -529,5 +532,35 @@ describe('drops', () => {
         'limits allow), not a network stall',
     );
     expect(dropsWarning(40, run(40, 0))).toContain('dropped 40 items, none of them in a burst');
+  });
+});
+
+describe('interpolation means', () => {
+  const tally = () => ({ n: 0, delayMs: 0, jitterMs: 0 });
+
+  it("pool every bot's samples, leaving out those with an unknown figure", () => {
+    const a = tally();
+    const b = tally();
+    addInterpSample(a, { interpDelayMs: 60, jitterMs: 2 });
+    addInterpSample(a, { interpDelayMs: 80, jitterMs: 4 });
+    addInterpSample(b, { interpDelayMs: 200, jitterMs: 30 });
+    addInterpSample(b, { interpDelayMs: Number.NaN, jitterMs: 1 });
+    addInterpSample(b, { interpDelayMs: 50, jitterMs: Number.NaN });
+    expect(a).toEqual({ n: 2, delayMs: 140, jitterMs: 6 });
+    expect(b).toEqual({ n: 1, delayMs: 200, jitterMs: 30 });
+    const m = interpMeans([a, b, tally()]);
+    expect(m.interpDelayMs).toBeCloseTo(340 / 3, 9);
+    expect(m.snapshotJitterMs).toBeCloseTo(12, 9);
+    expect(interpText(m)).toBe(
+      'interpolation delay 113.3 ms and snapshot jitter 12.0 ms on average',
+    );
+  });
+
+  it('are unknown without samples', () => {
+    const m = interpMeans([tally()]);
+    expect(m.interpDelayMs).toBeNaN();
+    expect(m.snapshotJitterMs).toBeNaN();
+    expect(interpMeans([]).interpDelayMs).toBeNaN();
+    expect(interpText(m)).toBe('interpolation delay ? ms and snapshot jitter ? ms on average');
   });
 });

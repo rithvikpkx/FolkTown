@@ -36,9 +36,10 @@
  *   --json            prints only the JSON (progress still goes to stderr)
  *   --headful         shows the window
  *
- * Method. The game server runs in a child process (this file with --serve-game: the server's own
- * modules wired as main.ts wires them, with a 3 s warm-up, no score limit and a 15-minute clock,
- * so the match stays live). The tool serves the build, opens headless Chrome (ANGLE on Metal,
+ * Method. The game server runs in a child process (browser-kit.mjs, which holds the plumbing this
+ * tool shares with browser-checks.mjs: the server's own modules wired as main.ts wires them, with
+ * a 3 s warm-up, no score limit and a 15-minute clock, so the match stays live). The tool serves
+ * the build, opens headless Chrome (ANGLE on Metal,
  * 1280 × 720), takes Quick Play and waits for the live match with every seat taken. Then it
  * wraps, on their instances, the calls that make up the net path, and times every call:
  * - netcode: NetClient.update (interpolation, prediction and reconciliation, the event callbacks)
@@ -72,45 +73,31 @@
  * Exit: 0 when the gate pass meets every budget, 1 when it misses one or the run goes wrong, 2 for
  * bad arguments or a missing build.
  */
-import { spawn } from 'node:child_process';
-import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
-import { createServer } from 'node:http';
+import { existsSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
-import { extname, join, normalize, resolve } from 'node:path';
-import { createInterface } from 'node:readline';
-import { fileURLToPath, pathToFileURL } from 'node:url';
+import { join, resolve } from 'node:path';
 import { parseArgs } from 'node:util';
+import {
+  HEIGHT,
+  launchChrome,
+  note,
+  ROOT,
+  servePage,
+  shot,
+  sleep,
+  startGame,
+  until,
+  WIDTH,
+} from './browser-kit.mjs';
 import { rounded, summarize, verdict } from './perf-stats.mjs';
 
-const ROOT = fileURLToPath(new URL('../..', import.meta.url));
-const SELF = fileURLToPath(import.meta.url);
-const CHROME = '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome';
-const WIDTH = 1280;
-const HEIGHT = 720;
-const WARMUP_S = 3; // the server's warm-up phase
 const SETTLE_MS = 2000; // after each throttle change
 const HITCH_MS = 100; // an animation-frame callback longer than this is logged as a hitch
-const TYPES = {
-  '.html': 'text/html',
-  '.js': 'text/javascript',
-  '.css': 'text/css',
-  '.json': 'application/json',
-  '.wasm': 'application/wasm',
-  '.svg': 'image/svg+xml',
-  '.png': 'image/png',
-  '.jpg': 'image/jpeg',
-  '.webp': 'image/webp',
-  '.ktx2': 'image/ktx2',
-  '.glb': 'model/gltf-binary',
-};
 const USAGE =
   'usage: node tools/net/client-perf.mjs [--dist DIR] [--seconds S] [--ab-seconds S] [--rates 1,4]\n' +
   '       [--gate-rate R] [--fps N] [--fps-p5 N] [--rigs-ms N] [--netcode-ms N] [--mode tdm|ffa]\n' +
   '       [--arena ID] [--players N] [--pan R] [--uncapped] [--no-isolate] [--game-port N]\n' +
   '       [--web-port N] [--shots DIR] [--shot-prefix P] [--out FILE] [--json] [--headful]';
-
-const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
-const note = (s) => process.stderr.write(`${s}\n`);
 
 // ---------------------------------------------------------------------------------------------
 // Options
@@ -148,7 +135,6 @@ function readOptions() {
         out: { type: 'string' },
         json: { type: 'boolean', default: false },
         headful: { type: 'boolean', default: false },
-        'serve-game': { type: 'boolean', default: false },
       },
     }));
   } catch (e) {
@@ -197,259 +183,6 @@ function readOptions() {
     out: values.out ? resolve(values.out) : null,
     json: values.json,
     headful: values.headful,
-    serveGame: values['serve-game'],
-  };
-}
-
-// ---------------------------------------------------------------------------------------------
-// The game server (child process): main.ts's wiring with rules that keep one match live
-
-async function serveGame() {
-  const at = (p) => import(pathToFileURL(join(ROOT, p)).href);
-  const { fillBots } = await at('packages/server/src/bots.ts');
-  const { loadConfig } = await at('packages/server/src/config.ts');
-  const { createLogger } = await at('packages/server/src/log.ts');
-  const { createRoomFactory } = await at('packages/server/src/room.ts');
-  const { startServer } = await at('packages/server/src/server.ts');
-  const { loadCollisionWorld } = await at('packages/server/src/world.ts');
-  const { createMatchRules } = await at('packages/sim/src/saltline/index.ts');
-
-  const log = createLogger();
-  const config = loadConfig(process.env, join(ROOT, 'packages/server'));
-  const world = loadCollisionWorld(config.collisionDir);
-  const pin = process.env.PERF_ARENA ?? '';
-  if (pin) {
-    const arenas = world.level.arenas;
-    if (!arenas.some((a) => a.usable && a.id === pin)) {
-      const ids = arenas.filter((a) => a.usable).map((a) => a.id);
-      throw new Error(`arena "${pin}" is not a usable arena; usable: ${ids.join(', ')}`);
-    }
-    for (const a of arenas) a.usable = a.id === pin;
-  }
-  const rules = Object.freeze({
-    ...createMatchRules(),
-    warmup: Number(process.env.PERF_WARMUP_S ?? WARMUP_S),
-    timeLimit: 900,
-    ffaScoreLimit: 65_535,
-    tdmScoreLimit: 65_535,
-  });
-  const server = await startServer(config, log, {
-    roomFactory: createRoomFactory({ world, fillBots, rules }),
-    worldHash: world.hash,
-  });
-  log.info(
-    `client-perf game server on ${config.host}:${config.port}: ${config.defaultMode}, ` +
-      `bot fill ${config.botFill}, arena ${pin || 'any'}, warm-up ${rules.warmup} s`,
-  );
-  let stopping = false;
-  const stop = async () => {
-    if (stopping) return;
-    stopping = true;
-    setTimeout(() => process.exit(0), 5000).unref();
-    try {
-      await server.drain();
-    } catch {}
-    process.exit(0);
-  };
-  process.on('SIGTERM', stop);
-  process.on('SIGINT', stop);
-  createInterface({ input: process.stdin, terminal: false }).on('line', (l) => {
-    if (l.trim() === 'drain') stop();
-  });
-}
-
-function startGame(o, kids) {
-  const child = spawn(process.execPath, [SELF, '--serve-game'], {
-    cwd: ROOT,
-    env: {
-      ...process.env,
-      SERVER_PORT: String(o.gamePort),
-      HOST: '127.0.0.1',
-      BOT_FILL: String(o.players),
-      ALLOWED_ORIGINS: `http://127.0.0.1:${o.webPort}`,
-      DEFAULT_MODE: o.mode,
-      PERF_ARENA: o.arena,
-      PERF_WARMUP_S: String(WARMUP_S),
-    },
-    stdio: ['pipe', 'pipe', 'pipe'],
-  });
-  kids.push(child);
-  const log = [];
-  for (const s of [child.stdout, child.stderr]) {
-    s.on('data', (b) => {
-      for (const l of String(b).split('\n')) if (l.trim()) log.push(l);
-      if (log.length > 300) log.splice(0, log.length - 300);
-    });
-  }
-  let exited = null;
-  child.on('exit', (code, signal) => {
-    exited = { code, signal };
-  });
-  return {
-    log,
-    exited: () => exited,
-    async stop() {
-      if (exited) return;
-      try {
-        child.stdin.write('drain\n');
-      } catch {}
-      for (let i = 0; i < 30 && !exited; i++) await sleep(200);
-      if (!exited) child.kill('SIGKILL');
-    },
-  };
-}
-
-// ---------------------------------------------------------------------------------------------
-// The page server and Chrome
-
-function servePage(dist, port, isolate) {
-  // Cross-origin isolation gives performance.now() 5 µs steps instead of 100 µs.
-  const extra = isolate
-    ? {
-        'cross-origin-opener-policy': 'same-origin',
-        'cross-origin-embedder-policy': 'credentialless',
-      }
-    : {};
-  const server = createServer((req, res) => {
-    const raw = normalize(new URL(req.url, 'http://x').pathname).replace(/^(\.\.[/\\])+/, '');
-    const p = raw === '/' ? '/index.html' : raw;
-    try {
-      const body = readFileSync(join(dist, p));
-      res.writeHead(200, {
-        'content-type': TYPES[extname(p)] ?? 'application/octet-stream',
-        ...extra,
-      });
-      res.end(body);
-    } catch {
-      res.writeHead(404).end();
-    }
-  });
-  return new Promise((ok, fail) => {
-    server.once('error', fail);
-    server.listen(port, '127.0.0.1', () => ok(server));
-  });
-}
-
-async function cdp(url) {
-  const ws = new WebSocket(url);
-  await new Promise((ok, fail) => {
-    ws.onopen = ok;
-    ws.onerror = fail;
-  });
-  let id = 0;
-  const pending = new Map();
-  const logs = [];
-  ws.onmessage = (m) => {
-    const d = JSON.parse(m.data);
-    if (d.id && pending.has(d.id)) {
-      pending.get(d.id)(d);
-      pending.delete(d.id);
-    }
-    if (d.method === 'Runtime.exceptionThrown') {
-      const x = d.params.exceptionDetails;
-      logs.push(x.exception?.description ?? x.text);
-    }
-    if (d.method === 'Runtime.consoleAPICalled' && d.params.type === 'error') {
-      logs.push(d.params.args.map((a) => a.value ?? a.description).join(' '));
-    }
-  };
-  const send = (method, params = {}) =>
-    new Promise((ok, fail) => {
-      const n = ++id;
-      const timer = setTimeout(() => {
-        pending.delete(n);
-        fail(new Error(`CDP ${method} timed out`));
-      }, 60_000);
-      pending.set(n, (d) => {
-        clearTimeout(timer);
-        if (d.error) fail(new Error(`${method}: ${d.error.message}`));
-        else ok(d.result);
-      });
-      ws.send(JSON.stringify({ id: n, method, params }));
-    });
-  const ev = async (expression) => {
-    const r = await send('Runtime.evaluate', { expression, returnByValue: true });
-    if (r.exceptionDetails) {
-      const x = r.exceptionDetails;
-      throw new Error(x.exception?.description ?? x.text);
-    }
-    return r.result.value;
-  };
-  return { send, ev, logs, close: () => ws.close() };
-}
-
-async function until(tab, expression, ms) {
-  const end = Date.now() + ms;
-  while (Date.now() < end) {
-    try {
-      const v = await tab.ev(expression);
-      if (v) return v;
-    } catch {}
-    await sleep(250);
-  }
-  return null;
-}
-
-async function launchChrome(o, prof, kids) {
-  const chrome = spawn(
-    CHROME,
-    [
-      ...(o.headful ? [] : ['--headless=new']),
-      '--use-angle=metal',
-      '--enable-webgl',
-      '--ignore-gpu-blocklist',
-      '--enable-precise-memory-info',
-      ...(o.uncapped ? ['--disable-gpu-vsync', '--disable-frame-rate-limit'] : []),
-      '--hide-scrollbars',
-      '--autoplay-policy=no-user-gesture-required',
-      '--disable-background-timer-throttling',
-      '--disable-backgrounding-occluded-windows',
-      '--disable-renderer-backgrounding',
-      `--window-size=${WIDTH},${HEIGHT}`,
-      '--force-device-scale-factor=1',
-      '--remote-debugging-port=0',
-      `--user-data-dir=${prof}`,
-      '--no-first-run',
-      'about:blank',
-    ],
-    { stdio: 'ignore' },
-  );
-  kids.push(chrome);
-  let port = 0;
-  for (let i = 0; i < 80 && !port; i++) {
-    await sleep(250);
-    try {
-      port = Number(readFileSync(join(prof, 'DevToolsActivePort'), 'utf8').split('\n')[0]);
-    } catch {}
-  }
-  if (!port) throw new Error('chrome did not start');
-  let version;
-  for (let i = 0; i < 40 && !version; i++) {
-    try {
-      version = await (await fetch(`http://127.0.0.1:${port}/json/version`)).json();
-    } catch {
-      await sleep(250);
-    }
-  }
-  if (!version) throw new Error('chrome did not open DevTools');
-  const browser = await cdp(version.webSocketDebuggerUrl);
-  return {
-    chrome,
-    browser,
-    async open(url) {
-      const { targetId } = await browser.send('Target.createTarget', {
-        url: 'about:blank',
-        newWindow: true,
-        width: WIDTH,
-        height: HEIGHT,
-      });
-      const tab = await cdp(`ws://127.0.0.1:${port}/devtools/page/${targetId}`);
-      await tab.send('Runtime.enable');
-      await tab.send('Page.enable');
-      await tab.send('Emulation.setFocusEmulationEnabled', { enabled: true });
-      await tab.send('Page.navigate', { url });
-      return tab;
-    },
   };
 }
 
@@ -757,14 +490,6 @@ const STATE = `JSON.stringify({
 // ---------------------------------------------------------------------------------------------
 // The run
 
-async function shot(tab, dir, name) {
-  mkdirSync(dir, { recursive: true });
-  const png = await tab.send('Page.captureScreenshot', { format: 'png' });
-  const file = join(dir, name);
-  writeFileSync(file, Buffer.from(png.data, 'base64'));
-  return file;
-}
-
 async function pass(o, tab, rate) {
   await tab.send('Emulation.setCPUThrottlingRate', { rate });
   await sleep(SETTLE_MS);
@@ -1008,14 +733,9 @@ async function main(o) {
   const data = { tab: null, passes: [], room: null, sampler: null };
   let failed = null;
   try {
-    let healthy = false;
-    for (let i = 0; i < 120 && !healthy && !game.exited(); i++) {
-      await sleep(250);
-      try {
-        healthy = (await fetch(`http://127.0.0.1:${o.gamePort}/healthz`)).ok;
-      } catch {}
+    if (!(await game.healthy())) {
+      throw new Error(`the game server did not start on :${o.gamePort}`);
     }
-    if (!healthy) throw new Error(`the game server did not start on :${o.gamePort}`);
     note(
       `game server up on :${o.gamePort} (${o.mode}, ${o.players} seats, arena ${o.arena || 'any'})`,
     );
@@ -1049,6 +769,4 @@ async function main(o) {
   setTimeout(() => process.exit(process.exitCode), 3000).unref();
 }
 
-const opts = readOptions();
-if (opts.serveGame) await serveGame();
-else await main(opts);
+await main(readOptions());

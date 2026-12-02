@@ -29,7 +29,7 @@ const P = {
 };
 // roof frame: heights of the parallelogram corners (top of the slab) and slab thickness
 // the bands run flat just above the parapet and kick up over the last ~RK m to each tip (photos: steep red soffit triangle over the atrium)
-const HM = 34.0, HG = 29.0, HB = 19.2, RK = 28, SLAB = 0.6, BANDW = 4.5, CUT_M = 13, CUT_G = 5, ATR_TOP = 21.0; // atrium glass stops at ATR_TOP: the "A" hole opens above it
+const HM = 34.0, HG = 29.0, HB = 19.2, RK = 28, SLAB = 0.6, BANDW = 4.5, CUT_M = 10, CUT_G = 5, ATR_TOP = 16.6; // atrium glass stops at ATR_TOP (photos: level with the wing cornice) under a light cap band to the bar top; the "A" hole opens above it
 const STATUE_AT = { x: -150.1, z: -429.4, yaw: -1.92 };
 
 const sub = (a, b) => [a[0] - b[0], a[1] - b[1]];
@@ -306,9 +306,10 @@ export async function build(G, zone) {
     coping(f, s0, s1, BAR_TOP);
   };
   const atrium = (f, s0, s1, o = {}) => { // full-height glass, 1.5 m mullions
-    grid(f, s0, s1, 0.15, BAR_TOP, { buf: B.atr, mw: 1.5, rows: [3.3, 3.95, 6.6, 9.2, 11.8, 14.4, 16.2], dep: 0.2, fin: 0.32, mt: 0.055 });
+    grid(f, s0, s1, 0.15, ATR_TOP, { buf: B.atr, mw: 1.5, rows: [3.3, 3.95, 6.6, 9.2, 11.8, 14.4], dep: 0.2, fin: 0.32, mt: 0.055 });
     fBox(B.stone, f, s0, s1, -0.2, 0.06, 0, 0.15, 0.5);
-    fBox(B.champ, f, s0, s1, -0.5, 0.16, BAR_TOP, BAR_TOP + 0.4, 1);
+    fBox(B.champ, f, s0, s1, -0.3, 0.2, ATR_TOP, BAR_TOP + 0.4, 1); // light metal cap band over the glass (photos)
+    fBox(B.alum, f, s0, s1, -0.3, 0.24, ATR_TOP + 0.12, ATR_TOP + 0.2, 1);
     for (const c of o.doors || []) leaves(f, c, -0.17, 2.5);
     if (o.canopy) fBox(B.dark, f, o.canopy[0], o.canopy[1], -0.1, 1.7, 3.3, 3.8, 1);
   };
@@ -456,8 +457,11 @@ export async function build(G, zone) {
     const kick = (p, t, ax) => Math.max(0, 1 - ((p[0] - t[0]) * ax[0] + (p[1] - t[1]) * ax[1]) / RK);
     const Hh = (p) => HB + (HM - HB) * kick(p, out[0], axM) + (HG - HB) * kick(p, out[2], axG);
     const [iM, iI, iG, iZ] = inn;
-    const aI = at(iM, iI, CUT_M), aZ = at(iM, iZ, CUT_M), gI = at(iG, iI, CUT_G), gZ = at(iG, iZ, CUT_G); // solid soffit triangle at each tip, the A hole opens behind it
-    const hex = [aI, iI, gI, gZ, iZ, aZ];
+    // NW tip: solid soffit triangle down to the "A" hole, a triangle whose apex sits CUT_M m in from the inner corner (along
+    // the bisector) and whose legs meet the band's inner edges 22 m from the corner (photos); SE tip: a short flat cut
+    const apM = [iM[0] + axM[0] * CUT_M, iM[1] + axM[1] * CUT_M];
+    const hI = at(iM, iI, 22), hZ = at(iM, iZ, 22), gI = at(iG, iI, CUT_G), gZ = at(iG, iZ, CUT_G);
+    const hex = [hI, iI, gI, gZ, iZ, hZ, apM];
     const oD = dens(out, step), hD = dens(hex, step), all = [...oD, ...hD];
     const tris = ShapeUtils.triangulateShape(oD.map((p) => new Vector2(p[0], p[1])), [hD.map((p) => new Vector2(p[0], p[1]))]);
     for (const [ia, ib, ic] of tris) {
@@ -471,7 +475,7 @@ export async function build(G, zone) {
     const edge = (buf, ring) => ring.forEach((p, i) => { const q = ring[(i + 1) % ring.length]; buf.q([p[0], Hh(p) - SLAB, p[1]], [q[0], Hh(q) - SLAB, q[1]], [q[0], Hh(q), q[1]], [p[0], Hh(p), p[1]]); });
     edge(bf, oD); edge(br, hD);
     // red-orange planes falling from the band undersides into each "A" hole, with a raking strut from the hole apex
-    for (const [tip, e1, e2, yb, CUT, b, c] of [[iM, iI, iZ, ATR_TOP, CUT_M, 5, 12], [iG, iI, iZ, 18.6, CUT_G, 6, 14]]) {
+    for (const [tip, e1, e2, yb, CUT, b, c] of [[apM, hI, hZ, BAR_TOP + 0.4, 0, 4.5, 11], [iG, iI, iZ, 18.6, CUT_G, 6, 14]]) {
       const b1 = at(tip, e1, CUT + b), b2 = at(tip, e2, CUT + b), c1 = at(tip, e1, CUT + c), c2 = at(tip, e2, CUT + c);
       br.q([b1[0], Hh(b1) - SLAB, b1[1]], [b2[0], Hh(b2) - SLAB, b2[1]], [c2[0], yb, c2[1]], [c1[0], yb, c1[1]]);
       if (step < 6) {

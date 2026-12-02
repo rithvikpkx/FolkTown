@@ -175,19 +175,19 @@ export function fenceRun(F, V, S, pts, h = 1.8, post = col(0x121314)) {
     const yb = S.at(B[0], B[1]); V.box(B[0], B[1], 0.05, 0.05, 0, yb, yb + h + 0.08, post);
   }
 }
-/** a few round shrubs / grass clumps (low poly octahedra) */
+/** a round clipped shrub (boxwood / yew): a lumpy sphere sunk a little into the ground, ~100 tris */
 export function shrub(V, x, y, z, r, c, seed = 1, hs = 1) {
-  // rounded bush: base, two jittered rings and a top, 7 segments (~42 tris)
-  const R = rng(seed), k = 7, rings = [[0.15, 0.85], [0.55, 1.0], [0.9, 0.62]].map(([h, f]) => {
-    const out = [], a0 = R() * 6.28;
-    for (let i = 0; i < k; i++) { const a = a0 + (i / k) * Math.PI * 2, rr = r * f * (0.85 + R() * 0.3); out.push([x + Math.cos(a) * rr, y + r * hs * (h + (R() - 0.5) * 0.12), z + Math.sin(a) * rr]); }
-    return out;
-  });
-  const top = [x, y + r * hs * (1.12 + R() * 0.1), z], cs = [c.map((v) => v * 0.62), c.map((v) => v * 0.82), c, c.map((v) => Math.min(1, v * 1.12))];
+  // radius jitter is a smooth function of direction (low-order lobes), so the outline is soft rather than spiky; faces are
+  // shaded darker underneath and lighter on top, with a per-face speckle so the flat facets read as foliage clumps
+  const R = rng(seed), k = 10, lats = [-0.42, -0.05, 0.38, 0.8, 1.2], ph = [R() * 6.28, R() * 6.28, R() * 6.28], cy = y + r * hs * 0.82;
+  const lump = (a, t) => 1 + 0.09 * Math.sin(3 * a + ph[0]) * Math.cos(2 * t) + 0.07 * Math.sin(5 * a + ph[1] + 2 * t) + 0.05 * Math.cos(2 * a + ph[2] - 3 * t);
+  const rings = lats.map((t) => { const out = []; for (let i = 0; i < k; i++) { const a = (i / k) * Math.PI * 2 + t * 0.35, rr = r * lump(a, t); out.push([x + Math.cos(a) * Math.cos(t) * rr, cy + Math.sin(t) * rr * hs, z + Math.sin(a) * Math.cos(t) * rr]); } return out; });
+  const bot = [x, y - 0.02, z], top = [x, cy + r * hs * lump(0, 1.57), z];
+  const shade = (f) => { const s = (0.58 + 0.55 * f) * (0.88 + R() * 0.24); return c.map((v) => Math.min(1, v * s)); };
   for (let i = 0; i < k; i++) {
     const n = (i + 1) % k;
-    V.tri([x, y, z], rings[0][i], rings[0][n], cs[0]);
-    for (let L = 0; L < 2; L++) { const a = rings[L], b = rings[L + 1]; V.tri(a[i], b[n], a[n], cs[L + 1]); V.tri(a[i], b[i], b[n], cs[L + 1]); }
-    V.tri(top, rings[2][n], rings[2][i], cs[3]);
+    V.tri(bot, rings[0][i], rings[0][n], shade(0));
+    for (let L = 0; L < rings.length - 1; L++) { const a = rings[L], b = rings[L + 1], f = (L + 1) / rings.length; V.tri(a[i], b[n], a[n], shade(f)); V.tri(a[i], b[i], b[n], shade(f)); }
+    V.tri(top, rings[rings.length - 1][n], rings[rings.length - 1][i], shade(1));
   }
 }

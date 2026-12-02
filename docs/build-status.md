@@ -48,6 +48,11 @@ The handoff file. Update it at the end of every work package, so a session that 
   - Failed, the server's Tick budgets only: an average of 1.345 ms against 1 ms (the median minute's p50 was 1.01 ms); a worst one-minute p99 of 21.6 ms against 4 ms, in the first minute with the warm-up (minutes 3–15 ran 7.3–10.7 ms); the longest Tick took 98 ms in the first minute and 22–51 ms after it; and 1.43% of Ticks were late or skipped (744 late and 28 skipped of 53,978) against under 0.1%.
   - What it means: per player, a Tick on DanBot's shared CPU costs about 13 times what it does on the Apple M5 Pro, from a slower and busier host plus TLS on every send. The load is still light, about 8% of one core for 15 players. This is logged in `docs/known-gaps.md` (row 103).
   - Also counted: 88 Eliminations and 335 hits; 586 corrections, 118 of them snaps; 6,436 underruns, about one every 2 s per bot against none locally, because internet jitter and late Ticks let the render clock run past the newest Snapshot, and up to 100 ms of extrapolation covers the gap; and 0.028 ms of netcode a frame.
+- `pnpm net:soak` against the live server again (version 70b0fcd), on 2 December from 16:12 to 16:17 EST, now with the server's per-phase Tick timing: 1 TDM Room of 15 bot clients, measured for 5 minutes after a 65 s warm-up.
+  - Passed, everything players notice: all 15 seated in 10.8 s; no unexpected closes; 10.5 KB/s down and 1.1 KB/s up per bot; memory peaked at 111 MB; and the p99 prediction error was 0.000 m.
+  - Failed, the Tick budgets: an average of 1.158 ms against 1 ms (1.345 ms before); a p99 of 8.113 ms against 4 ms, with the longest Tick at 40.67 ms; and 0.722% of Ticks late (130 of 18,018) against under 0.1% (1.43% before).
+  - Where the time goes, as average, p99 and slow-Tick mean in ms: `sends` 0.795, 6.529 and 9.454; `sim` 0.248, 1.916 and 1.225; `snapshots` 0.087, 0.628 and 0.842; `other` 0.024, 0.126 and 0.279; `bots` about 0. The event loop's delay had a p99 of 8.02 ms, and garbage collection paused 258 times, for 277 ms in all.
+  - What it means: sending to the sockets (TLS writes) is about 69% of the average Tick and most of each slow Tick, while the simulation is close to the local figures (`docs/known-gaps.md`, row 103).
 - `pnpm net:perf`: one browser tab and 15 remote players, headless at 1280 × 720 on an Apple M5 Pro, in milliseconds per frame. The throttle slows only the CPU: 2× is about an M1 MacBook Air, and 4× is pessimistic.
 
   | Run | fps (average) | Netcode | Remote figures | Whole net path |
@@ -63,7 +68,7 @@ The handoff file. Update it at the end of every work package, so a session that 
 - FolkTown's own domain: the owner buys it, with its DNS on Cloudflare, and `pnpm net:setup` then moves the server to `wss://play.<domain>` on port 443 (see "Moving to FolkTown's own domain" in `docs/multiplayer.md`).
 - Until then, renew the DuckDNS certificate by hand between 30 January and 1 February 2027.
 - A 16-person playtest.
-- Using the per-phase Tick timing in `/metrics` on DanBot to find where the Tick time goes (`docs/known-gaps.md`, row 103).
+- Cutting the cost of the sends on DanBot, about 69% of the Tick there, or moving to a dedicated host (`docs/known-gaps.md`, row 103).
 - A measurement on a real M1 MacBook Air.
 - A 16-tab run of `pnpm net:tabs`, locally and against the live server.
 - A GLB player model that meets `docs/avatar-contract.md`. Until then, everyone is the built-in stand-in figure.

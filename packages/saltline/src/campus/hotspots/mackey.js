@@ -249,8 +249,8 @@ export async function build(G = {}, zone = {}) {
     reveal: std({ color: 0xbdb3a0, roughness: 0.9 }),
     fascia: std({ color: 0xb8976f, emissive: 0x16110b, roughness: 0.65 }),
     soffit: std({ color: 0xd8d0c2, roughness: 0.82 }),
-    dome: std({ map: seamTex({ base: '#cf9760', seam: '#8f6239', ribs: 12, seed: 7 }), color: 0xffffff, emissive: 0x26170c, roughness: 0.42, metalness: 0.32 }),
-    domeRib: std({ color: 0xbd8d5b, roughness: 0.38, metalness: 0.42 }),
+    dome: std({ map: seamTex({ base: '#c8a27c', seam: '#93734f', ribs: 12, seed: 7 }), color: 0xffffff, emissive: 0x1e160e, roughness: 0.46, metalness: 0.28 }),
+    domeRib: std({ color: 0xc09c78, roughness: 0.38, metalness: 0.42 }),
     arc: std({ color: 0x4a4641, roughness: 0.95 }),
     lamp: new MeshStandardMaterial({ color: 0xffffff, emissive: 0xfff5dc, emissiveIntensity: 2.0, roughness: 0.3, side: DoubleSide }),
     slot: std({ map: louverSlotTex(), roughness: 0.55, metalness: 0.2 }),
@@ -661,7 +661,7 @@ export async function build(G = {}, zone = {}) {
   // ---------- Far LOD ----------
   const FM = {
     brick: std({ color: 0x7e4636, roughness: 1 }), fascia: std({ color: 0xc8a57a, roughness: 0.8 }),
-    dome: std({ color: 0xd69a62, roughness: 0.6 }), roof: std({ color: 0xcac8c2, roughness: 1 }),
+    dome: std({ color: 0xc6a07a, roughness: 0.6 }), roof: std({ color: 0xcac8c2, roughness: 1 }),
     glass: std({ color: 0x5f7684, roughness: 0.3 }),
   };
   const FB = Object.fromEntries(Object.entries(FM).map(([k, m]) => [k, new Buf(m)]));
@@ -1037,6 +1037,8 @@ export async function build(G = {}, zone = {}) {
     lights: fin.lights,
     navOpen: fin.navOpen,
     update() {},
+    // fast travel: the SW plaza on John R. Wooden Dr, facing the Burke Southwest Entrance
+    view: { x: -226, z: -590, yaw: Math.atan2(-(-200 + 226), -(-624 + 590)) },
     stats: {
       tris: extTris + fin.tris,
       extTris,

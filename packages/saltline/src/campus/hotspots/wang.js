@@ -295,6 +295,15 @@ export async function build(G, zone) {
     [152, 303.85, 'locust', 0.42], [165, 303.85, 'locust', 0.42], [209.5, 303.85, 'locust', 0.4], [221.8, 303.85, 'locust', 0.42], [237, 303.85, 'locust', 0.42],
     [129.5, 324, 'pear', 0.42],
   ];
+  // CSO photo: a continuous row of young street trees in iron grates along the whole Northwestern Ave curb
+  for (let s = 153.5; s < 245; s += 7.4) {
+    if ([150, 192, 236].some((l) => Math.abs(l - s) < 2.4)) continue;
+    T.push([s, 299.4, s % 2 < 1 ? 'linden' : 'locust', 0.5]);
+  }
+  for (const [s, t] of T.filter(([, t]) => t === 299.4)) {
+    stFill(B.dark, rr(s - 0.62, s + 0.62, t - 0.62, t + 0.62), Yg + 0.004, 0.3);
+    stFill(B.mulch, rr(s - 0.28, s + 0.28, t - 0.28, t + 0.28), Yg + 0.006, 0.3);
+  }
   const trees = buildWalkTrees({ trees: T.map(([s, t, sp, sc]) => { const p = W(s, t); return { x: p[0], z: p[1], sp, scale: sc + R() * 0.06 }; }) });
   trees.name = 'wang_trees';
 

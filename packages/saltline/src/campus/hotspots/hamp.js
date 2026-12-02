@@ -53,7 +53,7 @@ export async function build(G, zone) {
     panel: std({ map: ribPanelTex(), normalMap: ribPanelNormal(), normalScale: { x: 1.4, y: 1.4 }, roughness: 0.5, metalness: 0.15 }),
     letters: std({ map: letterTex(['DELON AND ELIZABETH', 'HAMPTON HALL'], 3.2, 0.62), alphaTest: 0.5, roughness: 0.4, metalness: 0.4, ...POFF }),
     door: std({ map: doorTex('#eef0ec'), roughness: 0.15, metalness: 0.3 }),
-    glass: std({ map: glassReflTex(), roughness: 0.06, metalness: 0.1, envMapIntensity: 0.6 }), // clear glass reflecting the sky and trees
+    glass: std({ map: glassReflTex(), color: 0x8a949c, roughness: 0.05, metalness: 0.3, envMapIntensity: 1.6 }), // dark storefront glass: low albedo, strong sky reflection (coordinator r6)
     alu: std({ color: 0xffffff, roughness: 0.55, metalness: 0.0 }), // white / clear anodised aluminium
     metal: std({ color: 0xa3a6a8, roughness: 0.5, metalness: 0.5 }),
     mpan: std({ color: 0x8e9194, roughness: 0.55, metalness: 0.4 }),

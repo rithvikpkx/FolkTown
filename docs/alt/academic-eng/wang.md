@@ -40,6 +40,7 @@ Near about 20.4k tris, 30 draws. Far 178 tris, 8 draws. Canvas textures only (bu
 4. The walc brick texture could not be tinted to the real buff/grey-brown brick (it stays maroon), so the brick is now a canvas texture (`buffBrickTex`: mixed tan, grey-brown and a few dark units in running bond, light mortar, 2.4384 m tile). Glass tinted teal as in cso-02; the silver tower panels are a darker, more matte grey.
 
 5. Coordinator critique: cso1 reshot in game from the Northwestern Ave photo spot with street, lamps, the new median fence and street trees (`wang-cso1-sbs.jpg`). Brick darkened to the photos' mid grey/red-brown, limestone greyed, a darker soffit and fascia material in the ground-floor arcade so the storefronts read recessed behind the piers.
+6. Coordinator critique: a continuous row of young street trees (linden/locust, 7.4 m spacing, skipping the street lights) in square iron grates along the whole Northwestern Ave curb strip, as in the CSO photo. cso1 reshot at `&tod=noon`.
 
 ## Gaps
 - The fence uses chains; the photos might show rigid rails between some posts.

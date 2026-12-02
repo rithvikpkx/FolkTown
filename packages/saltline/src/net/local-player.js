@@ -361,7 +361,9 @@ export function createLocalPlayer(G, { client, world = null, now = () => perform
   const view = A.viewTuning ?? null;
   const viewDefaults = view ? VIEW_RECOIL.map(([k]) => view[k]) : [];
   let viewFrom = null;
-  /** Points the view's recoil constants at the room tuning (again after a resume brings a new one). */
+  /**
+   * Points the view's recoil constants at the room tuning (again after a resume brings a new one).
+   */
   const syncView = () => {
     const wt = client.tuning?.weapons;
     if (!view || !wt || wt === viewFrom) return;
@@ -444,8 +446,8 @@ export function createLocalPlayer(G, { client, world = null, now = () => perform
     /** NetClient `predicted`: a new tick. Kicks the view once and re-emits `net:predicted`. */
     onPredicted(ev, state, cmd) {
       if (ev.kickPitch || ev.kickYaw) {
-        // The kick is the share of the raw kick the view keeps (× the room's recoilKeep). The view's
-        // spring keeps the same share (syncView): it keeps the kick and springs the rest.
+        // The kick is the share of the raw kick the view keeps (× the room's recoilKeep). The
+        // view's spring keeps the same share (syncView): it keeps the kick and springs the rest.
         const keep = client.tuning?.weapons?.recoilKeep;
         if (keep > 0) {
           syncView();

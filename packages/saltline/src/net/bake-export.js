@@ -1,13 +1,15 @@
 // net: the collision bake exporter, loaded by boot.js under ?bake=1 (no bots, barrels or audio).
-// window.__bake() serialises the live physics world (G.physics, mats.js v_) into FTCB bytes with the
-// shared encoder (packages/sim/src/saltline/bake.ts) and returns them base64-encoded with counts.
-// window.__bake.probe(b64) runs probe records against the live world, so tools/net/collision-bake.mjs
-// can check the bake against it. runProbes and the base64 helpers are pure: the tool imports them
-// to run the same records on the port (world.ts).
+// window.__bake() serialises the live physics world (G.physics, mats.js v_) into FTCB bytes with
+// the shared encoder (packages/sim/src/saltline/bake.ts) and returns them base64-encoded with
+// counts. window.__bake.probe(b64) runs probe records against the live world, so
+// tools/net/collision-bake.mjs can check the bake against it. runProbes and the base64 helpers are
+// pure: the tool imports them to run the same records on the port (world.ts).
 import { bakeCounts, encodeBake, gridGeometryFor } from '@folktown/sim/saltline';
 import { headroomClear } from './headroom.js';
 
-/** Box tags that never go into a bake: barrels (audio.js) and the harbour backdrop (backdrop.js). */
+/**
+ * Box tags that never go into a bake: barrels (audio.js) and the harbour backdrop (backdrop.js).
+ */
 export const DROPPED_TAGS = ['explosive', 'backdrop'];
 /** arena.js `RADIUS` (not exported there). */
 export const ARENA_RADIUS = 110;
@@ -100,7 +102,9 @@ const bakeBox = (b) => ({
   poly: b.poly,
 });
 
-/** The BakeData (bake.ts) for the live world; rebuilds its grid so the live world matches the bake. */
+/**
+ * The BakeData (bake.ts) for the live world; rebuilds its grid so the live world matches the bake.
+ */
 export function bakeData(G, { Kn, ARENAS }) {
   const P = G.physics;
   const L = G.level;
@@ -196,7 +200,9 @@ export function bakeData(G, { Kn, ARENAS }) {
   };
 }
 
-/** window.__bake(): refuses unless this is the full hifi campus; drops barrels and backdrop boxes. */
+/**
+ * window.__bake(): refuses unless this is the full hifi campus; drops barrels and backdrop boxes.
+ */
 export function exportBake(G, env) {
   const refused = bakeRefusals(G, env);
   if (refused.length) throw new Error(`bake: refusing to bake this page: ${refused.join('; ')}`);

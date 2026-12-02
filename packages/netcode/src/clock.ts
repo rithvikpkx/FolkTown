@@ -6,10 +6,15 @@
  * minus the local time at the ping's midpoint; the server time estimate uses the offset of the
  * lowest-RTT sample among the last eight, whose one-way asymmetry is smallest.
  *
+ * The smoothed RTT is the lowest round trip among the quick pings' pongs until they are all back,
+ * then moves 0.2 of the way to each later one. Delays only ever lengthen a round trip, and a cold
+ * tab's first frames can hold pongs up for seconds in gaps too close together to count as
+ * hitches: smoothed in, one such pong would take many seconds to fade.
+ *
  * Frames handled late (after a main-thread hitch; the caller says which) arrived earlier than
- * their timestamps, by an unknown amount. A late pong joins the kept samples, where it can be the
- * lowest only if they all are late, but does not move the smoothed RTT; a late snapshot does not
- * feed the jitter.
+ * their timestamps, by an unknown amount. A late pong joins the kept samples (where it can be the
+ * lowest only if they all are late) and counts among the quick pings, but past them it does not
+ * move the smoothed RTT; a late snapshot does not feed the jitter.
  *
  * Steering: the server applies one command per tick from a per-client queue and reports its depth
  * in every snapshot. Commands are produced at `1/tickMs × dilation`, where dilation stays within
@@ -106,6 +111,9 @@ export class ServerClock {
   private lastSnapTick = Number.NaN;
   /** `rttMs` holds the lowest late sample, as no on-time one has come since the reset. */
   private rttSeedLate = false;
+  /** Pongs to the quick pings still to come since the last start, and their lowest RTT so far. */
+  private joinPongsLeft = 0;
+  private joinRttMs = Number.POSITIVE_INFINITY;
 
   constructor(options: ServerClockOptions = {}) {
     this.opts = {
@@ -153,16 +161,21 @@ export class ServerClock {
     this.lastSnapArrival = Number.NaN;
     this.lastSnapTick = Number.NaN;
     this.rttSeedLate = false;
+    this.joinPongsLeft = 0;
+    this.joinRttMs = Number.POSITIVE_INFINITY;
   }
 
   /**
    * Starts (or restarts, after a resume) from a welcome received at `nowMs`: a first estimate from
-   * its tick until pongs refine it, then the quick pings.
+   * its tick until pongs refine it, then the quick pings, whose lowest round trip (on this link)
+   * becomes the smoothed RTT.
    */
   start(nowMs: number, welcomeTick: number): void {
     if (!this.synced) this.offsetTicks = welcomeTick - nowMs / this.tickMs;
     this.started = true;
     this.joinPingsLeft = this.opts.joinPings;
+    this.joinPongsLeft = this.opts.joinPings;
+    this.joinRttMs = Number.POSITIVE_INFINITY;
     this.nextPingAt = nowMs;
     this.lastSnapArrival = Number.NaN;
     this.lastSnapTick = Number.NaN;
@@ -181,7 +194,8 @@ export class ServerClock {
   /**
    * A pong for the ping sent at `clientTime`, reporting server time `serverTicks` (tick + phase).
    * `late`: it was handled late. Until an on-time pong comes, the smoothed RTT is the lowest late
-   * sample.
+   * sample; after that a late pong does not move it. The quick pings' pongs, late or not, set it to
+   * their lowest.
    */
   onPong(clientTime: number, serverTicks: number, nowMs: number, late = false): void {
     const rtt = nowMs - clientTime;
@@ -197,7 +211,14 @@ export class ServerClock {
     }
     this.minRttMs = this.rtts[best] as number;
     this.offsetTicks = this.offsets[best] as number;
-    if (late) {
+    if (this.joinPongsLeft > 0) {
+      const first = this.joinPongsLeft === this.opts.joinPings;
+      this.joinPongsLeft--;
+      this.joinRttMs = Math.min(this.joinRttMs, rtt);
+      this.rttMs = this.joinRttMs;
+      this.rttJitterMs = 0;
+      this.rttSeedLate = late && (first || this.rttSeedLate);
+    } else if (late) {
       if (Number.isNaN(this.rttMs) || this.rttSeedLate) {
         this.rttMs = this.minRttMs;
         this.rttJitterMs = 0;

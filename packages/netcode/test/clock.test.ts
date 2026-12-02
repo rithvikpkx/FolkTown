@@ -89,7 +89,7 @@ describe('server time', () => {
 
   it('uses the lowest-RTT sample of the last eight', () => {
     const truth = (t: number) => t / T + 100;
-    const sc = new ServerClock();
+    const sc = new ServerClock({ joinPings: 1 }); // the first pong alone sets the smoothed RTT
     expect(Number.isNaN(sc.serverTick(0))).toBe(true);
     sc.start(0, 0);
     expect(sc.running).toBe(true);
@@ -135,7 +135,7 @@ describe('server time', () => {
 
   it('keeps late pongs out of the smoothed RTT but among the kept samples', () => {
     const truth = (t: number) => t / T + 100;
-    const sc = new ServerClock();
+    const sc = new ServerClock({ joinPings: 1 }); // the first pong alone sets the smoothed RTT
     sc.start(0, 0);
     // Handled late from the start: the smoothed RTT is the lowest late sample so far,
     sc.onPong(1000, truth(1040), 1580, true);
@@ -158,6 +158,71 @@ describe('server time', () => {
     sc.onPong(4000, truth(4040), 4100);
     expect(sc.rttMs).toBeCloseTo(84, 9);
     expect(sc.rttJitterMs).toBeCloseTo(4, 9);
+  });
+
+  it('starts the smoothed RTT at the lowest of the quick pongs, late or not', () => {
+    // The second tab of a two-tab browser check, just after its cold join: the first pong was
+    // handled late, after a hitch, and the second slow but on time, its gap too soon after the
+    // hitch to count as one. Smoothed from that second pong, the RTT read 39 ms two pongs past the
+    // quick ones, against a lowest sample of 4.3.
+    const truth = (t: number) => t / T + 100;
+    const sc = new ServerClock();
+    sc.start(0, 0);
+    const pongs = [
+      // [sent at, round trip, handled late, smoothed RTT after]
+      [0, 487.2, true, 487.2],
+      [400, 106.3, false, 106.3],
+      [520, 10.6, false, 10.6],
+      [620, 12.5, false, 10.6],
+      [720, 4.9, false, 4.9],
+      [1720, 4.6, false, 4.84],
+      [2720, 4.3, false, 4.732],
+    ] as const;
+    for (const [c, rtt, late, smoothed] of pongs) {
+      sc.onPong(c, truth(c + rtt / 2), c + rtt, late);
+      expect(sc.rttMs, `after the pong to ${c}`).toBeCloseTo(smoothed, 9);
+    }
+  });
+
+  it('keeps a held-up quick pong out of the smoothed RTT, and starts again on each link', () => {
+    const truth = (t: number) => t / T + 100;
+    const sc = new ServerClock();
+    const pong = (c: number, rtt: number) => sc.onPong(c, truth(c + rtt / 2), c + rtt);
+    sc.start(0, 0);
+    // The second pong is held up 5 s by a frozen tab, the quick pings after it going out once the
+    // tab runs again.
+    const seen: number[] = [];
+    for (const [c, rtt] of [
+      [0, 40],
+      [100, 5000],
+      [5100, 40],
+      [5200, 41],
+      [5300, 40],
+    ] as const) {
+      pong(c, rtt);
+      seen.push(sc.rttMs);
+    }
+    expect(seen).toEqual([40, 40, 40, 40, 40]);
+    expect(sc.rttJitterMs).toBe(0);
+    // Past the quick pings, each pong moves it 0.2 of the way.
+    pong(6300, 140);
+    expect(sc.rttMs).toBeCloseTo(60, 9);
+
+    // A resume's quick pongs start it again: the new link's first replaces it, then the lowest.
+    sc.start(7000, 0);
+    pong(7000, 200);
+    expect(sc.rttMs).toBe(200);
+    pong(7100, 180);
+    pong(7200, 190);
+    expect(sc.rttMs).toBe(180);
+
+    // Held up, the first pong shows until the next one, a round trip after the tab runs again.
+    sc.reset();
+    sc.start(0, 0);
+    pong(0, 5000);
+    expect(sc.rttMs).toBe(5000);
+    pong(5000, 40);
+    expect(sc.rttMs).toBe(40);
   });
 
   it('pings five times, 100 ms apart, after each start, then once a second', () => {

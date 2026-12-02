@@ -904,6 +904,36 @@ describe('NetClient against a fake server', () => {
     expect(maxTarget).toBeGreaterThan(2.5);
   });
 
+  it('shows a sane round trip within a second of a cold join that held a quick pong 5 s', () => {
+    // A cold tab's first frames: a hitch, then a 5 s gap too soon after it to count as one, which
+    // holds up the pong to the second quick ping so that it comes as on time. The quick pings
+    // after it go out once the tab runs again, and come back fast.
+    const rig = new Rig({ lag: rttLag(40, 0, 31), mode: 'still' });
+    const { client, server } = rig;
+    const clock = client.clock;
+    const handled: { rtt: number; late: boolean }[] = [];
+    const onPong = clock.onPong.bind(clock);
+    clock.onPong = (clientTime, serverTicks, nowMs, late = false) => {
+      handled.push({ rtt: nowMs - clientTime, late });
+      onPong(clientTime, serverTicks, nowMs, late);
+    };
+    while (!clock.synced) rig.frame();
+    rig.link.stall(150);
+    rig.clock.advanceTo(rig.clock.now() + 150);
+    const pongs = server.pongs;
+    while (server.pongs === pongs) rig.frame(); // the second pong is on its way back
+    rig.link.stall(5000);
+    rig.clock.advanceTo(rig.clock.now() + 5000);
+    let worst = 0;
+    rig.run(1000, () => {
+      worst = Math.max(worst, client.stats.rttMs);
+    });
+    expect(handled.filter((p) => p.rtt > 5000 && !p.late)).toHaveLength(1);
+    expect(handled.length).toBeGreaterThanOrEqual(5);
+    // Smoothed from the first pong, the RTT would read about 1 s at once and 0.5 s a second on.
+    expect(worst).toBeLessThan(50);
+  });
+
   it('reports a refused join with its close info', () => {
     const rig = new Rig({ lag: rttLag(40, 0, 22) });
     rig.server.refuse = CloseCode.ROOM_FULL;

@@ -279,8 +279,8 @@ function chunkGeometry(terrain, x0, z0, step) {
 }
 
 /** Horizon apron: 512 m cells out to `far` m past the chunk grid (hole over the grid), heights clamp to the terrain edge. */
-function horizonGeometry(terrain, gx0, gz0, gx1, gz1, far = 9000) {
-  const S = 512, xs = [], zs = [];
+function horizonGeometry(terrain, gx0, gz0, gx1, gz1, far = 26000) {
+  const S = 640, xs = [], zs = [];
   for (let x = gx0 - Math.ceil(far / S) * S; x <= gx1 + far; x += S) xs.push(x);
   for (let z = gz0 - Math.ceil(far / S) * S; z <= gz1 + far; z += S) zs.push(z);
   const nx = xs.length, nz = zs.length, pos = new Float32Array(nx * nz * 3), uv = new Float32Array(nx * nz * 2);
@@ -312,7 +312,7 @@ function horizonGeometry(terrain, gx0, gz0, gx1, gz1, far = 9000) {
 
 /**
  * Terrain ground for zones with a `ring`: chunk meshes (shared material) whose grid step follows the camera distance,
- * built lazily (a few per frame) and cached; coarse chunks everywhere at load; horizon apron to ~9 km.
+ * built lazily (a few per frame) and cached; coarse chunks everywhere at load; horizon apron to ~26 km (the far plane grows with camera height).
  * group.update(camera) each frame.
  */
 export function chunkedTerrainGround(terrain, ring, mat) {

@@ -13,6 +13,8 @@
   "hull-bb": {"x": -884, "eye": 1.7, "z": -58, "tx": -861, "ty": 5, "tz": -82, "fov": 66, "wait": 6000},
   "hull-nw": {"x": -976, "eye": 1.7, "z": -100.5, "tx": -930, "ty": 2, "tz": -60, "fov": 70, "wait": 6000},
   "hull-emb": {"x": -882, "eye": 24, "z": -56, "tx": -861, "ty": 3, "tz": -80, "fov": 50, "wait": 6000, "js": "const S=window.__G.scene; let n=0; S&&S.traverse(o=>{if(o.name==='campus_grass'){o.visible=false;n++}}); return 'grass hidden '+n+(S?'':' (no scene)')"},
+  "hull-emb-eye": {"x": -872, "eye": 1.7, "z": -56, "tx": -863.8, "ty": 4, "tz": -77.5, "fov": 60, "wait": 6000},
+  "trec-south-air": {"x": -866, "eye": 40, "z": -30, "tx": -866, "ty": 2, "tz": -95, "fov": 55, "wait": 6000, "js": "const S=window.__G.scene; let n=0; S&&S.traverse(o=>{if(o.name==='campus_grass'){o.visible=false;n++}}); return 'grass hidden '+n+(S?'':' (no scene)')"},
   "rankin-air": {"x": -650, "eye": 95, "z": -230, "tx": -735, "ty": 0, "tz": -350, "fov": 60, "wait": 6000, "js": "const S=window.__G.scene; let n=0; S&&S.traverse(o=>{if(o.name==='campus_grass'){o.visible=false;n++}}); return 'grass hidden '+n+(S?'':' (no scene)')"},
   "rankin-ps": {"x": -748, "eye": 1.7, "z": -266, "tx": -779, "ty": 4, "tz": -290, "fov": 62, "wait": 6000},
   "rankin-wst": {"x": -735, "eye": 1.7, "z": -360, "tx": -778, "ty": 3, "tz": -330, "fov": 66, "wait": 6000}

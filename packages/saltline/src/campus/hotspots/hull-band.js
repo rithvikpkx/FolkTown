@@ -23,7 +23,8 @@ const PO = (n) => ({ polygonOffset: true, polygonOffsetFactor: -n, polygonOffset
 const PS = [1 / 1.2, 1 / 1.2];
 const YD = 0.9144;
 const C = [-921.2, -67.3]; // m: field centre (ESRI ortho: 50-yard line, hash rows and sidelines), long axis E-W
-const HULL_H = 12.0; // g: between the photo (light band at 4.5 m on a much taller wall) and LiDAR (14.5 incl. roof units)
+const HULL_H = 7.4; // m: drone photo, the light band (4.3..5.05 in photo 003) sits ~65% up the south and west faces; OSM levels 2.
+// (LiDAR's 14.5 predates the 2023 building and was round 1-2's reason for 12 m: the drone photo shows the roof just above TREC's wainscot.)
 
 const canvasTex = (w, h, draw) => { const c = cv(w, h), g = c.getContext('2d'); draw(g, w, h); const t = new CanvasTexture(c); t.colorSpace = SRGBColorSpace; t.anisotropy = 8; return t; };
 // field numbers atlas: "10" "20" "30" "40" "50" in five cells, digits spread apart so the yard line runs between them
@@ -43,17 +44,27 @@ const b1gTex = () => canvasTex(1024, 360, (g) => {
 });
 // All-American Marching Band emblem (drone photo crop, south face): white PURDUE over a flag shield (stars on blue, red and white
 // stripes), a gold elliptical swoosh round the shield, gold "All-American" script across it, small white MARCHING BAND below.
-// Drawn, not the official artwork. 1024 x 592 = 6.4 x 3.7 m; the wall's light band passes behind rows ~248..368.
-const embTex = () => canvasTex(1024, 592, (g) => {
-  g.clearRect(0, 0, 1024, 592); g.textAlign = 'center'; g.textBaseline = 'middle';
-  g.strokeStyle = '#d6b052'; g.lineWidth = 24; g.beginPath(); g.ellipse(470, 330, 410, 92, -0.06, 0.2 * Math.PI, 1.93 * Math.PI); g.stroke();
-  g.fillStyle = '#f6f6f2'; g.font = '900 128px "Arial Black", "Helvetica Neue", Arial, sans-serif'; g.fillText('PURDUE', 560, 112, 520);
-  const sx = 455, sy = 186, sw = 210, sh = 270, path = () => { g.beginPath(); g.moveTo(sx, sy); g.lineTo(sx + sw, sy); g.lineTo(sx + sw, sy + sh * 0.5); g.quadraticCurveTo(sx + sw, sy + sh * 0.88, sx + sw / 2, sy + sh); g.quadraticCurveTo(sx, sy + sh * 0.88, sx, sy + sh * 0.5); g.closePath(); };
-  g.save(); path(); g.fillStyle = '#f4f4f2'; g.fill(); g.clip(); for (let k = 0; k < 7; k++) { g.fillStyle = '#c4262e'; g.fillRect(sx + 4 + k * 30, sy + 78, 16, sh); }
-  g.fillStyle = '#26408a'; g.fillRect(sx, sy, sw, 78); g.fillStyle = '#ffffff'; for (let k = 0; k < 11; k++) { g.beginPath(); g.arc(sx + 18 + (k % 6) * 35 + (k > 5 ? 17 : 0), sy + 20 + (k > 5 ? 34 : 0), 7, 0, Math.PI * 2); g.fill(); }
-  g.restore(); g.strokeStyle = '#f4f4f2'; g.lineWidth = 8; path(); g.stroke();
-  g.fillStyle = '#d6b052'; g.font = 'italic 700 92px "Snell Roundhand", "Brush Script MT", "Apple Chancery", Georgia, serif'; g.fillText('All-American', 540, 345, 600);
-  g.fillStyle = '#f0f0ec'; g.font = '800 46px "Helvetica Neue", Arial, sans-serif'; g.fillText('MARCHING BAND', 560, 520, 420);
+// Drawn, not the official artwork. Round 3 layout measured off the 2560 px drone photo (emblem spans px 375..640 x 653..765,
+// south face 14.2 m = 710 px, wall 7.4 m): 5.4 x 3.4 m, wall y 2.65..6.05, PURDUE just above the light band (4.3..5.05),
+// the shield's top at the band's top. PURDUE is the big white italic wordmark over the shield (the read from the field).
+const EMB = { w: 5.4, h: 3.4, y0: 2.65, cx: -863.8 }; // cx: world x of the emblem centre (4.3 m in from the SW corner)
+const embTex = () => canvasTex(1024, 645, (g) => {
+  g.clearRect(0, 0, 1024, 645); g.scale(1, 645 / 834); g.textAlign = 'center'; g.textBaseline = 'middle'; // laid out on a 1024 x 834 grid, squeezed to the 5.4 x 3.4 m panel
+  // gold swoosh: a crescent opening right, thick on the left, tapering at the top (by the P) and the bottom
+  g.fillStyle = '#e0b440'; g.beginPath(); g.ellipse(624, 410, 612, 300, 0, 1.43 * Math.PI, 0.6 * Math.PI, true); g.ellipse(668, 404, 600, 284, 0, 0.6 * Math.PI, 1.43 * Math.PI, false); g.closePath(); g.fill();
+  // tail: a thin gold underline running right from the crescent's foot under the script
+  g.strokeStyle = '#e0b440'; g.lineWidth = 14; g.lineCap = 'round'; g.beginPath(); g.moveTo(330, 700); g.quadraticCurveTo(640, 640, 1004, 560); g.stroke();
+  // shield: blue chief with white stars, vertical red and white stripes, white border
+  const sx = 444, sy = 226, sw = 386, sh = 490, path = () => { g.beginPath(); g.moveTo(sx, sy); g.quadraticCurveTo(sx + sw / 2, sy + 22, sx + sw, sy); g.lineTo(sx + sw, sy + sh * 0.45); g.quadraticCurveTo(sx + sw, sy + sh * 0.84, sx + sw / 2, sy + sh); g.quadraticCurveTo(sx, sy + sh * 0.84, sx, sy + sh * 0.45); g.closePath(); };
+  g.save(); path(); g.fillStyle = '#f6f6f2'; g.fill(); g.clip(); for (let k = 0; k < 7; k++) { g.fillStyle = '#cc2630'; g.fillRect(sx + 14 + k * 54, sy + 130, 28, sh); }
+  g.fillStyle = '#21408f'; g.fillRect(sx, sy, sw, 130); g.fillStyle = '#ffffff'; for (let k = 0; k < 13; k++) { const r = k > 6 ? 1 : 0, i = r ? k - 7 : k; g.beginPath(); g.arc(sx + 34 + i * 53 + r * 26, sy + 40 + r * 52, 12, 0, Math.PI * 2); g.fill(); }
+  g.restore(); g.strokeStyle = '#f6f6f2'; g.lineWidth = 14; path(); g.stroke();
+  // PURDUE: heavy italic white caps, px 490..625 x 655..680 in the photo
+  g.save(); g.translate(705, 108); g.transform(1, 0, -0.2, 1, 0, 0); g.fillStyle = '#ffffff'; g.font = '900 236px "Arial Black", "Helvetica Neue", Arial, sans-serif'; g.fillText('PURDUE', 0, 0, 540); g.restore();
+  // gold "All-American" script across the shield, dark keyline so it reads over the stripes
+  g.font = 'italic 700 150px "Snell Roundhand", "Brush Script MT", "Apple Chancery", Georgia, serif'; g.lineJoin = 'round';
+  g.strokeStyle = '#2a2a2c'; g.lineWidth = 14; g.strokeText('All-American', 590, 500, 860); g.fillStyle = '#efc24a'; g.fillText('All-American', 590, 500, 860);
+  g.fillStyle = '#f2f2ee'; g.font = '800 60px "Helvetica Neue", Arial, sans-serif'; g.fillText('MARCHING BAND', 492, 792, 460);
 });
 
 // site: Hull Field + band building + courts (L-shaped, keeps clear of TREC to the NE); terrain there varies ~1 m, flattened to one base
@@ -159,8 +170,8 @@ export async function build(G = {}) {
     for (const s of doors) holes.push([s, 0, s + 1.8, 2.15]);
     for (const [a, b, h] of rolls) holes.push([a, 0, b, h]);
     K.wall(B.hpanel, f, 0, 0, Lf, 4.3, holes, PS[0], PS[1]);
-    // emblem span on the south face (drone photo crop: centred ~1/3 along from the west corner); the light band stops at it
-    const eW = 6.4, eWest = f.P(0, 0, 0)[0] < f.P(Lf, 0, 0)[0], eC = eWest ? Lf * 0.33 : Lf * 0.67, e0 = eC - eW / 2, e1 = eC + eW / 2;
+    // emblem span on the south face (drone photo crop: centred 4.3 m in from the SW corner); the light band stops at it
+    const p0x = f.P(0, 0, 0)[0], eWest = p0x < f.P(Lf, 0, 0)[0], eC = Math.min(Lf - EMB.w / 2 - 0.3, Math.max(EMB.w / 2 + 0.3, eWest ? EMB.cx - p0x : p0x - EMB.cx)), e0 = eC - EMB.w / 2, e1 = eC + EMB.w / 2;
     if (south && Lf > 8) { K.wall(B.hband, f, 0, 4.3, e0, 5.05, [], PS[0], PS[1]); K.wall(B.hpanel, f, e0, 4.3, e1, 5.05, [], PS[0], PS[1]); K.wall(B.hband, f, e1, 4.3, Lf, 5.05, [], PS[0], PS[1]); }
     else K.wall(B.hband, f, 0, 4.3, Lf, 5.05, [], PS[0], PS[1]);
     K.wall(B.hpanel, f, 0, 5.05, Lf, HULL_H, [], PS[0], PS[1]);
@@ -168,13 +179,13 @@ export async function build(G = {}) {
     K.blk(B.conc, f, 0, -0.1, Lf, 0.15, -0.02, 0.06);
     for (const s of doors) { K.blk(B.trim, f, s - 0.1, 0, s + 1.9, 2.25, -0.1, 0.04); K.blk(B.trim, f, s, 0, s + 1.8, 2.15, -0.12, -0.09); K.quad(B.glass, f, s + 0.2, 0.95, s + 0.75, 2.0, -0.085); K.quad(B.glass, f, s + 1.05, 0.95, s + 1.6, 2.0, -0.085); K.blk(B.odoor, f, s + 1.9, 2.35, s + 2.2, 2.6, 0, 0.12); }
     for (const [a, b, h] of rolls) { K.quad(B.odoor, f, a, 0, b, h, -0.15); for (let yy = 0.25; yy < h; yy += 0.25) K.blk(B.odoor, f, a, yy, b, yy + 0.03, -0.15, -0.12); K.blk(B.hpanel, f, a - 0.1, h, b + 0.1, h + 0.12, 0, 0.05); for (const s of [a - 0.35, b + 0.25]) { const p = f.P(s + 0.05, 0, 0.35); K.cyl(B.ytop, p[0], p[2], 0.11, 0, 1.15, 8); } }
-    if (south && Lf > 8) B.emb.q(f.P(e0, 2.9, 0.06), f.P(e1, 2.9, 0.06), f.P(e1, 6.6, 0.06), f.P(e0, 6.6, 0.06), 1, 1, [[0, 0], [1, 0], [1, 1], [0, 1]]);
+    if (south && Lf > 8) B.emb.q(f.P(e0, EMB.y0, 0.06), f.P(e1, EMB.y0, 0.06), f.P(e1, EMB.y0 + EMB.h, 0.06), f.P(e0, EMB.y0 + EMB.h, 0.06), 1, 1, [[0, 0], [1, 0], [1, 1], [0, 1]]);
     // wall packs
     if (Lf > 8 && !south) for (const s of [Lf * 0.25, Lf * 0.75]) K.blk(B.odoor, f, s - 0.2, 3.3, s + 0.2, 3.6, 0, 0.18);
     K.quad(F.hpanel, f, 0, 0, Lf, HULL_H, 0, PS[0], PS[1]);
   }
   K.flatRoof(hb, HULL_H - 0.7, { ph: 0.7, t: 0.25, roof: 'hroof' }); K.fillPoly(F.hroof, hb, HULL_H, 0.5);
-  for (const [x, z] of [[-862, -90], [-859, -84]]) { K.box(B.steel, x - 1.6, HULL_H - 0.7, z - 1.1, x + 1.6, HULL_H + 0.9, z + 1.1, 0.5); }
+  // (no rooftop units: the drone photo shows a clean pale membrane roof)
   solids.push({ poly: hb, topY: HULL_H });
   // concrete apron + parking pad east of the field (drone photo)
   SP.fill(B.conc, [[-868.1, -77.4], [-853.9, -77.4], [-853.9, -72.0], [-868.1, -72.0]], 0.03);

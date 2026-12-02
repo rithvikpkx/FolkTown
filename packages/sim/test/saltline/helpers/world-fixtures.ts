@@ -66,7 +66,8 @@ export function harbourWorld(): World {
     w.addBox([-30 + i * 2.5, 0, -25], [-28.5 + i * 2.5, h, -22], { surface: 'wood' });
   });
   // stair flight
-  for (let i = 0; i < 8; i++) w.addBox([-30, 0, -18 + i * 0.3], [-26, 0.18 * (i + 1), -17.7 + i * 0.3]);
+  for (let i = 0; i < 8; i++)
+    w.addBox([-30, 0, -18 + i * 0.3], [-26, 0.18 * (i + 1), -17.7 + i * 0.3]);
   // ceilings: low overhangs around head height
   w.addBox([-20, 1.7, -10], [-14, 2.0, -4], { surface: 'metal' });
   w.addBox([-12, 2.2, -10], [-8, 2.5, -4], { surface: 'metal' });
@@ -146,7 +147,11 @@ export function terrainWorld(setup: TerrainSetup = terrainSetup()): World {
   const w = createWorld({
     bounds: {
       min: { x: meta.x0, y: Math.min(0, meta.minY - 10), z: meta.z0 },
-      max: { x: meta.x0 + (meta.nx - 1) * meta.dx, y: 120 + meta.maxY, z: meta.z0 + (meta.nz - 1) * meta.dz },
+      max: {
+        x: meta.x0 + (meta.nx - 1) * meta.dx,
+        y: 120 + meta.maxY,
+        z: meta.z0 + (meta.nz - 1) * meta.dz,
+      },
     },
     groundY: 0,
     seaY: -300,
@@ -165,9 +170,14 @@ export function terrainWorld(setup: TerrainSetup = terrainSetup()): World {
     const sz = rng.range(0.2, 9);
     const h = rng.chance(0.3) ? rng.range(0.05, 0.6) : rng.range(1, 12);
     if (rng.chance(0.25)) {
-      w.addPrism(polygon(x, z, Math.max(sx, sz) / 2, 3 + rng.int(6), rng.chance(0.4) ? 0.5 : 0, rng.next()), base, base + h, {
-        surface: rng.pick(SURFACES),
-      });
+      w.addPrism(
+        polygon(x, z, Math.max(sx, sz) / 2, 3 + rng.int(6), rng.chance(0.4) ? 0.5 : 0, rng.next()),
+        base,
+        base + h,
+        {
+          surface: rng.pick(SURFACES),
+        },
+      );
     } else
       w.addBox([x, base, z], [x + sx, base + h, z + sz], {
         surface: rng.pick(SURFACES),
@@ -200,7 +210,19 @@ export function randomWorld(seed: number, count = 160): World {
       noNav: rng.chance(0.1),
     };
     if (rng.chance(0.3))
-      w.addPrism(polygon(x, z, rng.range(0.5, 6), 3 + rng.int(7), rng.chance(0.5) ? rng.range(0.3, 0.8) : 0, rng.next() * 6), y, y + h, opts);
+      w.addPrism(
+        polygon(
+          x,
+          z,
+          rng.range(0.5, 6),
+          3 + rng.int(7),
+          rng.chance(0.5) ? rng.range(0.3, 0.8) : 0,
+          rng.next() * 6,
+        ),
+        y,
+        y + h,
+        opts,
+      );
     else w.addBox([x, y, z], [x + sx, y + h, z + sz], opts);
   }
   return w;
@@ -258,7 +280,11 @@ export class Mismatches {
 }
 
 function fmt(k: unknown[]): string {
-  return JSON.stringify(k.map((v) => (typeof v === 'number' && (Object.is(v, -0) || !Number.isFinite(v)) ? String(v) : v)));
+  return JSON.stringify(
+    k.map((v) =>
+      typeof v === 'number' && (Object.is(v, -0) || !Number.isFinite(v)) ? String(v) : v,
+    ),
+  );
 }
 
 // ---- probe generators ----
@@ -273,7 +299,11 @@ export interface MoveProbe {
 }
 
 /** A capsule move near a random box (often touching or inside it) or anywhere in `area`. */
-export function moveProbe(rng: Rng, world: World, area: { x0: number; z0: number; x1: number; z1: number }): MoveProbe {
+export function moveProbe(
+  rng: Rng,
+  world: World,
+  area: { x0: number; z0: number; x1: number; z1: number },
+): MoveProbe {
   let x: number;
   let z: number;
   let y: number;
@@ -281,9 +311,20 @@ export function moveProbe(rng: Rng, world: World, area: { x0: number; z0: number
   if (boxes.length && rng.chance(0.75)) {
     const b = rng.pick(boxes);
     const m = rng.range(-0.1, 0.9);
-    x = rng.chance(0.5) ? rng.range(b.min.x - m, b.max.x + m) : rng.pick([b.min.x - m, b.max.x + m, b.min.x, b.max.x]);
-    z = rng.chance(0.5) ? rng.range(b.min.z - m, b.max.z + m) : rng.pick([b.min.z - m, b.max.z + m, b.min.z, b.max.z]);
-    y = rng.pick([b.min.y, b.max.y, b.min.y - 1.8, b.max.y - 0.42, b.max.y - 0.2, rng.range(b.min.y - 2, b.max.y + 0.5)]);
+    x = rng.chance(0.5)
+      ? rng.range(b.min.x - m, b.max.x + m)
+      : rng.pick([b.min.x - m, b.max.x + m, b.min.x, b.max.x]);
+    z = rng.chance(0.5)
+      ? rng.range(b.min.z - m, b.max.z + m)
+      : rng.pick([b.min.z - m, b.max.z + m, b.min.z, b.max.z]);
+    y = rng.pick([
+      b.min.y,
+      b.max.y,
+      b.min.y - 1.8,
+      b.max.y - 0.42,
+      b.max.y - 0.2,
+      rng.range(b.min.y - 2, b.max.y + 0.5),
+    ]);
   } else {
     x = rng.range(area.x0, area.x1);
     z = rng.range(area.z0, area.z1);
@@ -318,7 +359,11 @@ function unit(x: number, y: number, z: number): Vec3 {
 }
 
 /** A ray from near a box face/edge (often grazing), from anywhere, or axis-aligned. */
-export function rayProbe(rng: Rng, world: World, area: { x0: number; z0: number; x1: number; z1: number }): RayProbe {
+export function rayProbe(
+  rng: Rng,
+  world: World,
+  area: { x0: number; z0: number; x1: number; z1: number },
+): RayProbe {
   const boxes = world.boxes;
   let origin: Vec3;
   if (boxes.length && rng.chance(0.6)) {
@@ -343,7 +388,12 @@ export function rayProbe(rng: Rng, world: World, area: { x0: number; z0: number;
     dir = { x: axis === 0 ? s : 0, y: axis === 1 ? s : 0, z: axis === 2 ? s : 0 };
   } else if (kind === 1) dir = unit(rng.range(-1, 1), 0, rng.range(-1, 1));
   else if (kind === 2) dir = unit(rng.range(-1, 1), rng.range(-1, -0.02), rng.range(-1, 1));
-  else if (kind === 3) dir = unit(rng.chance(0.5) ? 0 : rng.range(-1, 1), rng.range(-1, 1), rng.chance(0.5) ? 0 : rng.range(-1, 1));
+  else if (kind === 3)
+    dir = unit(
+      rng.chance(0.5) ? 0 : rng.range(-1, 1),
+      rng.range(-1, 1),
+      rng.chance(0.5) ? 0 : rng.range(-1, 1),
+    );
   else dir = unit(rng.range(-1, 1), rng.range(-1, 1), rng.range(-1, 1));
   return { origin, dir, maxDist: rng.chance(0.4) ? undefined : rng.pick([0.5, 3, 25, 120, 600]) };
 }

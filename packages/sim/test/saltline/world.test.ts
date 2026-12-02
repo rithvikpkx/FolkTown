@@ -39,8 +39,24 @@ import {
 describe('helpers', () => {
   it('hypot2 equals V8 Math.hypot for two arguments', () => {
     const rng = makeRng(1);
-    const specials = [0, -0, 1, -1, 1e-320, 5e-324, 1e300, -1e300, Infinity, -Infinity, NaN, 0.1, 3, 4];
-    for (const a of specials) for (const b of specials) expect(Object.is(hypot2(a, b), Math.hypot(a, b))).toBe(true);
+    const specials = [
+      0,
+      -0,
+      1,
+      -1,
+      1e-320,
+      5e-324,
+      1e300,
+      -1e300,
+      Infinity,
+      -Infinity,
+      NaN,
+      0.1,
+      3,
+      4,
+    ];
+    for (const a of specials)
+      for (const b of specials) expect(Object.is(hypot2(a, b), Math.hypot(a, b))).toBe(true);
     for (let i = 0; i < 200_000; i++) {
       const a = (rng.next() - 0.5) * 10 ** rng.range(-8, 8);
       const b = (rng.next() - 0.5) * 10 ** rng.range(-8, 8);
@@ -56,7 +72,8 @@ describe('helpers', () => {
     for (let i = 0; i < 50_000; i++) {
       const x = rng.chance(0.1) ? meta.x0 + rng.int(meta.nx + 2) * meta.dx : rng.range(-120, 120);
       const z = rng.chance(0.1) ? meta.z0 + rng.int(meta.nz + 2) * meta.dz : rng.range(-90, 90);
-      if (!Object.is(port.heightAt(x, z), orig.heightAt(x, z))) throw new Error(`heightAt(${x}, ${z})`);
+      if (!Object.is(port.heightAt(x, z), orig.heightAt(x, z)))
+        throw new Error(`heightAt(${x}, ${z})`);
     }
     for (const [x, z] of [
       [NaN, 0],
@@ -83,8 +100,18 @@ describe('world port vs original', () => {
     const world = harbourWorld();
     const cov = newCoverage();
     expectClean(probe(world, mirrorWorld(world), 11, 20_000, HARBOUR, cov), 100_000);
-    console.info('harbour coverage', cov);
-    for (const k of ['wall', 'ceil', 'ground', 'boxHit', 'prismHit', 'groundHit', 'seaHit', 'miss', 'blocked', 'cramped'] as const)
+    for (const k of [
+      'wall',
+      'ceil',
+      'ground',
+      'boxHit',
+      'prismHit',
+      'groundHit',
+      'seaHit',
+      'miss',
+      'blocked',
+      'cramped',
+    ] as const)
       expect(cov[k], k).toBeGreaterThan(100);
   });
 
@@ -92,8 +119,17 @@ describe('world port vs original', () => {
     const world = terrainWorld();
     const cov = newCoverage();
     expectClean(probe(world, mirrorWorld(world), 12, 15_000, TERRAIN, cov), 75_000);
-    console.info('terrain coverage', cov);
-    for (const k of ['wall', 'ceil', 'ground', 'boxHit', 'prismHit', 'groundHit', 'miss', 'blocked', 'cramped'] as const)
+    for (const k of [
+      'wall',
+      'ceil',
+      'ground',
+      'boxHit',
+      'prismHit',
+      'groundHit',
+      'miss',
+      'blocked',
+      'cramped',
+    ] as const)
       expect(cov[k], k).toBeGreaterThan(100);
   });
 
@@ -103,8 +139,18 @@ describe('world port vs original', () => {
       const world = randomWorld(seed);
       expectClean(probe(world, mirrorWorld(world), seed * 7, 6_000, RANDOM, cov), 30_000);
     }
-    console.info('random coverage', cov);
-    for (const k of ['wall', 'ceil', 'ground', 'boxHit', 'prismHit', 'groundHit', 'seaHit', 'miss', 'blocked', 'cramped'] as const)
+    for (const k of [
+      'wall',
+      'ceil',
+      'ground',
+      'boxHit',
+      'prismHit',
+      'groundHit',
+      'seaHit',
+      'miss',
+      'blocked',
+      'cramped',
+    ] as const)
       expect(cov[k], k).toBeGreaterThan(100);
   });
 
@@ -196,7 +242,9 @@ describe('world port', () => {
     const out = createRayHit();
     expect(world.raycast({ x: 5, y: 1, z: 5 }, { x: 0, y: -1, z: 0 }, 500, out)).toBe(out);
     const res = createMoveResult();
-    expect(world.moveCapsule({ x: 5, y: 0, z: 5 }, { x: 1, y: 0, z: 0 }, 1 / 60, 0.32, 1.8, true, res)).toBe(res);
+    expect(
+      world.moveCapsule({ x: 5, y: 0, z: 5 }, { x: 1, y: 0, z: 0 }, 1 / 60, 0.32, 1.8, true, res),
+    ).toBe(res);
     expect(world.moveCapsule({ x: 5, y: 0, z: 5 }, { x: 1, y: 0, z: 0 }, 1 / 60)).toBe(
       world.moveCapsule({ x: 5, y: 0, z: 5 }, { x: 1, y: 0, z: 0 }, 1 / 60),
     );

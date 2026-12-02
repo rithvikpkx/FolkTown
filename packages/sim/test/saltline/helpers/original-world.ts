@@ -7,12 +7,19 @@
 //   const orig = mirrorWorld(world)          // same config, same boxes in the same order
 //   orig.moveCapsule(pos, vel, dt)           // mutates pos/vel like the port
 //   orig.raycast(origin, dir)                // the original's own result object, or null
-import type { Vec3 } from '../../../src/saltline/types.ts';
-import type { Box, BoxOptions, TerrainSampler, World, WorldConfig } from '../../../src/saltline/world.ts';
+
 // @ts-expect-error: untyped game module
 import { Kn as KnRaw, zi as ziRaw } from '../../../../saltline/src/game/common.js';
 // @ts-expect-error: untyped game module
 import { hg as hgRaw, v_ as vRaw } from '../../../../saltline/src/game/mats.js';
+import type { Vec3 } from '../../../src/saltline/types.ts';
+import type {
+  Box,
+  BoxOptions,
+  TerrainSampler,
+  World,
+  WorldConfig,
+} from '../../../src/saltline/world.ts';
 
 export interface OriginalBox {
   min: Vec3;
@@ -43,7 +50,10 @@ export interface OriginalMoveResult {
 /** The object `v_(G)` returns (only what the port mirrors). */
 export interface RawOriginalWorld {
   boxes: OriginalBox[];
-  bounds: { min: Vec3 & { set(x: number, y: number, z: number): unknown }; max: Vec3 & { set(x: number, y: number, z: number): unknown } };
+  bounds: {
+    min: Vec3 & { set(x: number, y: number, z: number): unknown };
+    max: Vec3 & { set(x: number, y: number, z: number): unknown };
+  };
   addBox(min: ArrayLike<number>, max: ArrayLike<number>, opts?: BoxOptions): OriginalBox;
   addPrism(poly: ArrayLike<number>, minY: number, maxY: number, opts?: BoxOptions): OriginalBox;
   removeBox(box: OriginalBox): void;
@@ -79,7 +89,9 @@ export const zi = ziRaw as { eye: number; crouchEye: number; radius: number; hei
 /** Step-up height (mats.js `hg`). */
 export const hg = hgRaw as number;
 /** The original world factory (mats.js `v_`); reads Kn.min/max when called. */
-export const v_ = vRaw as (game: { level?: { groundSurfaceAt?: (x: number, z: number) => string } }) => RawOriginalWorld;
+export const v_ = vRaw as (game: {
+  level?: { groundSurfaceAt?: (x: number, z: number) => string };
+}) => RawOriginalWorld;
 
 interface Resolved {
   min: Vec3;
@@ -92,7 +104,9 @@ interface Resolved {
   terrainMaxY: number;
 }
 
-function samplerFn(t: TerrainSampler | null | undefined): ((x: number, z: number) => number) | null {
+function samplerFn(
+  t: TerrainSampler | null | undefined,
+): ((x: number, z: number) => number) | null {
   if (!t) return null;
   // hifi's Kn.terrain is `(x, z) => terrain.heightAt(x, z)` (campus/hifi/index.js)
   return (x, z) => t.heightAt(x, z);
@@ -137,11 +151,20 @@ export class OriginalWorld {
     return this.raw.boxes;
   }
 
-  addBox(min: Vec3 | ArrayLike<number>, max: Vec3 | ArrayLike<number>, opts: BoxOptions = {}): OriginalBox {
+  addBox(
+    min: Vec3 | ArrayLike<number>,
+    max: Vec3 | ArrayLike<number>,
+    opts: BoxOptions = {},
+  ): OriginalBox {
     return this.raw.addBox(toArray(min), toArray(max), opts);
   }
 
-  addPrism(poly: ArrayLike<number>, minY: number, maxY: number, opts: BoxOptions = {}): OriginalBox {
+  addPrism(
+    poly: ArrayLike<number>,
+    minY: number,
+    maxY: number,
+    opts: BoxOptions = {},
+  ): OriginalBox {
     return this.raw.addPrism(poly, minY, maxY, opts);
   }
 
@@ -211,7 +234,12 @@ export class OriginalWorld {
       const le = J[ee] as OriginalBox;
       if (
         !le.bulletOnly &&
-        !(pos.x + G < le.min.x || pos.x - G > le.max.x || pos.z + G < le.min.z || pos.z - G > le.max.z) &&
+        !(
+          pos.x + G < le.min.x ||
+          pos.x - G > le.max.x ||
+          pos.z + G < le.min.z ||
+          pos.z - G > le.max.z
+        ) &&
         le.min.y < oe &&
         le.max.y > te
       )
@@ -223,7 +251,9 @@ export class OriginalWorld {
 
 function toArray(v: Vec3 | ArrayLike<number>): ArrayLike<number> {
   // mats.js `x_` only reads [0], [1], [2] of anything that isn't a three.js Vector3
-  return typeof (v as Vec3).x === 'number' ? [(v as Vec3).x, (v as Vec3).y, (v as Vec3).z] : (v as ArrayLike<number>);
+  return typeof (v as Vec3).x === 'number'
+    ? [(v as Vec3).x, (v as Vec3).y, (v as Vec3).z]
+    : (v as ArrayLike<number>);
 }
 
 /** The original world for a port world: same configuration, same boxes in the same order. */

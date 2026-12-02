@@ -441,7 +441,8 @@ export function stepMatch(
     }
     if (s.state === MatchSeatState.IN_PLAY) {
       if (!p.alive) {
-        const cause = ev !== null && ev.damaged > 0 ? EliminationCause.FALL : EliminationCause.OTHER;
+        const cause =
+          ev !== null && ev.damaged > 0 ? EliminationCause.FALL : EliminationCause.OTHER;
         eliminate(m, i, s.lastDamager, NONE, false, cause);
       } else {
         if (s.lastDamager >= 0 && p.health >= p.maxHealth) clearCredit(s);
@@ -546,7 +547,9 @@ function eliminate(
 ): void {
   const s = m.seats[id] as MatchSeat;
   const a = actor >= 0 && actor !== id ? m.seats[actor] : undefined;
-  const credit = a !== undefined && a.state !== MatchSeatState.EMPTY ? actor : NONE;
+  // Credit lapses if the damager left or (TDM) has since switched to this seat's team.
+  const teammate = a !== undefined && m.mode === 'tdm' && a.team === s.team;
+  const credit = a !== undefined && a.state !== MatchSeatState.EMPTY && !teammate ? actor : NONE;
   s.state = MatchSeatState.OUT;
   s.respawnTick = NONE;
   s.protectionEndTick = NONE;
@@ -607,7 +610,11 @@ function startLive(
   respawnAll(m, tick, world, players, t);
 }
 
-function startScoreboard(m: MatchState, tick: number, players: ArrayLike<PlayerState | null>): void {
+function startScoreboard(
+  m: MatchState,
+  tick: number,
+  players: ArrayLike<PlayerState | null>,
+): void {
   if (m.winner < 0) m.winner = decideWinner(m);
   m.phase = 'scoreboard';
   m.phaseEndTick = tick + ticksOf(m.rules.scoreboard);
@@ -773,14 +780,17 @@ function chooseSpawn(
   let bestD2 = -1;
   let found = false;
   for (let k = 0; k < rules.spawnCandidates && !found; k++) {
-    // Uniform in the unit disc by rejection: plain arithmetic, so every engine agrees.
+    // Uniform in the unit disc by rejection: plain arithmetic, so every engine agrees. A
+    // candidate whose 8 tries all miss the disc (p ≈ 5e-6) is skipped.
     let u = 0;
     let v = 0;
-    for (let tries = 0; tries < 8; tries++) {
+    let inDisc = false;
+    for (let tries = 0; tries < 8 && !inDisc; tries++) {
       u = spawnRng.float() * 2 - 1;
       v = spawnRng.float() * 2 - 1;
-      if (u * u + v * v <= 1) break;
+      inDisc = u * u + v * v <= 1;
     }
+    if (!inDisc) continue;
     const x = m.arenaX + u * reach;
     const z = m.arenaZ + v * reach;
     if (!spawnWalkable(world, nav, x, z)) continue;

@@ -2,6 +2,9 @@
 // bounds, constants and Heightfield terrain), plus a level whose nav grid the game's own
 // modes/nav.js builds from the world's boxes and some trees, spawn points with and without a
 // heading, and arenas with non-ASCII labels.
+
+// @ts-expect-error: untyped game module
+import { buildNav as buildNavRaw } from '../../../../saltline/src/modes/nav.js';
 import type {
   BakeArena,
   BakeData,
@@ -12,8 +15,6 @@ import type {
   BakeZone,
 } from '../../../src/saltline/bake.ts';
 import { gridGeometryFor, Heightfield, type World } from '../../../src/saltline/world.ts';
-// @ts-expect-error: untyped game module
-import { buildNav as buildNavRaw } from '../../../../saltline/src/modes/nav.js';
 import { makeRng } from './world-fixtures.ts';
 
 /** What modes/nav.js `buildNav` returns (only what the bake tests use). */
@@ -62,12 +63,18 @@ export function bakeDataFrom(world: World, opts: BakeDataOptions = {}): BakeData
     const at = world.groundSurfaceAt;
     groundSurface = at ? at(0, 0) : null;
     const b = world.bounds;
-    if (at && [at(b.min.x, b.min.z), at(b.max.x, b.max.z), at(-7.5, 3.25)].some((s) => s !== groundSurface))
+    if (
+      at &&
+      [at(b.min.x, b.min.z), at(b.max.x, b.max.z), at(-7.5, 3.25)].some((s) => s !== groundSurface)
+    )
       throw new Error('bakeDataFrom: groundSurfaceAt is not constant; pass groundSurface');
   }
   const b = world.bounds;
   return {
-    bounds: { min: { x: b.min.x, y: b.min.y, z: b.min.z }, max: { x: b.max.x, y: b.max.y, z: b.max.z } },
+    bounds: {
+      min: { x: b.min.x, y: b.min.y, z: b.min.z },
+      max: { x: b.max.x, y: b.max.y, z: b.max.z },
+    },
     groundY: world.groundY,
     seaY: world.seaY,
     quayX: world.quayX,
@@ -132,8 +139,22 @@ export function syntheticLevel(world: World, seed = 11): SyntheticLevel {
   const cz = (zone.minZ + zone.maxZ) / 2;
   const arenas: BakeArena[] = [
     { id: 'mall', label: 'Purdue Mall', x: cx, z: cz, radius: 110, usable: true },
-    { id: 'kwc', label: 'Krach, Windsor & Córdova', x: cx - 20.5, z: cz + 3.25, radius: 110, usable: false },
-    { id: 'east-🏟', label: '東キャンパス 🏟️', x: cx + 17.125, z: cz - 9, radius: 60.5, usable: true },
+    {
+      id: 'kwc',
+      label: 'Krach, Windsor & Córdova',
+      x: cx - 20.5,
+      z: cz + 3.25,
+      radius: 110,
+      usable: false,
+    },
+    {
+      id: 'east-🏟',
+      label: '東キャンパス 🏟️',
+      x: cx + 17.125,
+      z: cz - 9,
+      radius: 60.5,
+      usable: true,
+    },
   ];
   return { level: { nav: bakeNav, spawns, arenas }, nav };
 }

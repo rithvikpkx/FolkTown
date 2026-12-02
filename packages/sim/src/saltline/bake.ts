@@ -232,12 +232,7 @@ function utf8Encode(s: string): number[] {
     else if (c < 0x800) out.push(0xc0 | (c >> 6), 0x80 | (c & 63));
     else if (c < 0x10000) out.push(0xe0 | (c >> 12), 0x80 | ((c >> 6) & 63), 0x80 | (c & 63));
     else
-      out.push(
-        0xf0 | (c >> 18),
-        0x80 | ((c >> 12) & 63),
-        0x80 | ((c >> 6) & 63),
-        0x80 | (c & 63),
-      );
+      out.push(0xf0 | (c >> 18), 0x80 | ((c >> 12) & 63), 0x80 | ((c >> 6) & 63), 0x80 | (c & 63));
   }
   return out;
 }
@@ -365,8 +360,7 @@ function decodeQ16(
 
 /** Serialises a world description to FTCB bytes (deterministic: same data, same bytes). */
 export function encodeBake(data: BakeData, opts: EncodeOptions = {}): Uint8Array {
-  const terrainEncoding =
-    opts.terrainEncoding ?? (data.terrain?.q16 ? TERRAIN_Q16 : TERRAIN_DELTA);
+  const terrainEncoding = opts.terrainEncoding ?? (data.terrain?.q16 ? TERRAIN_Q16 : TERRAIN_DELTA);
   if (
     terrainEncoding !== TERRAIN_SHUFFLE &&
     terrainEncoding !== TERRAIN_DELTA &&
@@ -567,7 +561,8 @@ export function decodeBake(bytes: Uint8Array): BakeData {
   const f64 = (o: number): number => dv.getFloat64(o, true);
   if (u32(0) !== BAKE_MAGIC) throw new Error('bake: not an FTCB file');
   const version = u32(4);
-  if (version !== BAKE_VERSION) throw new Error(`bake: version ${version}, expected ${BAKE_VERSION}`);
+  if (version !== BAKE_VERSION)
+    throw new Error(`bake: version ${version}, expected ${BAKE_VERSION}`);
   const flags = u32(8);
   const nBox = u32(12);
   const nPrism = u32(16);
@@ -719,7 +714,8 @@ export function decodeBake(bytes: Uint8Array): BakeData {
       });
     o += nArena * 29;
     level = { nav, spawns, arenas };
-  } else if (nSpawn || nArena || flags & HAS_NAV) throw new Error('bake: level data without level flag');
+  } else if (nSpawn || nArena || flags & HAS_NAV)
+    throw new Error('bake: level data without level flag');
   if (o !== bytes.length) throw new Error(`bake: ${bytes.length - o} trailing bytes`);
 
   return {

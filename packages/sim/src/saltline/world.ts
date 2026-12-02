@@ -87,7 +87,13 @@ export interface WorldConfig {
 }
 
 export function createRayHit(): RayHit {
-  return { dist: 0, point: { x: 0, y: 0, z: 0 }, normal: { x: 0, y: 0, z: 0 }, surface: '', box: null };
+  return {
+    dist: 0,
+    point: { x: 0, y: 0, z: 0 },
+    normal: { x: 0, y: 0, z: 0 },
+    surface: '',
+    box: null,
+  };
 }
 
 export function createMoveResult(): MoveResult {
@@ -119,7 +125,8 @@ export class Heightfield implements TerrainSampler {
   private readonly idz: number;
 
   constructor(meta: HeightfieldMeta, heights: Float32Array) {
-    if (heights.length !== meta.nx * meta.nz) throw new Error('heightfield: heights length mismatch');
+    if (heights.length !== meta.nx * meta.nz)
+      throw new Error('heightfield: heights length mismatch');
     this.x0 = meta.x0;
     this.z0 = meta.z0;
     this.dx = meta.dx;
@@ -723,8 +730,7 @@ export class World {
     } else pos.y = C;
     if (out.onGround)
       out.surface =
-        floorSurface ||
-        (this.groundSurfaceAt ? this.groundSurfaceAt(pos.x, pos.z) : 'concrete');
+        floorSurface || (this.groundSurfaceAt ? this.groundSurfaceAt(pos.x, pos.z) : 'concrete');
     return out;
   }
 
@@ -743,12 +749,7 @@ export class World {
     const z1 = pos.z + G;
     // The grid returns every box whose AABB touches the square; NaN extents have no cells, so
     // they fall back to the original's scan over all boxes.
-    const gridOk = !(
-      Number.isNaN(x0) ||
-      Number.isNaN(x1) ||
-      Number.isNaN(z0) ||
-      Number.isNaN(z1)
-    );
+    const gridOk = !(Number.isNaN(x0) || Number.isNaN(x1) || Number.isNaN(z0) || Number.isNaN(z1));
     const list = gridOk ? this.gcand : this.boxes;
     const n = gridOk ? this.gRect(x0, z0, x1, z1) : this.boxes.length;
     for (let i = 0; i < n; i++) {
@@ -888,7 +889,8 @@ export class World {
 
   /** Circle (x, z, r) vs prism footprint: writes the outward push direction and depth into `pp`. */
   private polyPush(box: Box, x: number, z: number, r: number): boolean {
-    if (x + r < box.min.x || x - r > box.max.x || z + r < box.min.z || z - r > box.max.z) return false;
+    if (x + r < box.min.x || x - r > box.max.x || z + r < box.min.z || z - r > box.max.z)
+      return false;
     const S = box.poly as ArrayLike<number>;
     let best = Infinity;
     let bx = 0;

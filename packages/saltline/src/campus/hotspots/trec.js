@@ -6,11 +6,16 @@
 // a bright roll-up door in an end wall), CoRec site plan, LiDAR (eave 10.5, ridge 14.3).
 //   * a pre-engineered metal building: low-pitch white standing-seam gable roof, cream/beige ribbed wall panels over a red brick
 //     wainscot with a cast-stone cap (m: about a third of the eave height on the drone photo), white downspouts at the frame lines;
-//   * small high windows: three in the south gable wall (m), a row along the long sides (interior photos);
-//   * a glazed vestibule at the SE corner facing the CoRec (OSM jog), roll-up door + man doors in the north end (g);
+//   * small high windows: three in the south gable wall and no door there (m: drone photo), a row along the long sides (interior photos);
+//   * a glazed vestibule at the NE corner facing the CoRec (OSM jog), roll-up door + man doors in the north end (g);
+//   * south end (m: drone photo): the band building against its east half; a gravel strip at the wall base with a row of
+//     bikes, a black dumpster and an orange scissor lift at the west corner; a tall lot light at the band building corner;
+//   * site (ESRI ortho): walks down both long sides, a gravel strip along the west wall, trees between the hall and the courts;
 //   * the two sand volleyball courts east of it (OSM way/1034030171, /172).
-// m: measured (OSM ring, LiDAR, drone photo ratios); g: guessed (east/west elevations: no close photos).
-import { kit, pbr } from './lib/g5-farwest-kit.js';
+// m: measured (OSM ring, LiDAR, drone photo ratios); g: guessed (east elevation and north end: no close photos).
+// World axes: +x east, +z south (the OSM ring runs N -> S in PTS).
+import { pbr } from './lib/g5-farwest-kit.js';
+import { hallKit } from './lib/alt-fields-corec-halls.js';
 import { std } from './lib/common.js';
 import { ribMat } from './lib/alt-fields-corec-metal.js';
 import * as SP from './lib/alt-fields-corec-sports.js';
@@ -19,10 +24,13 @@ import data from './data/corec-west.json';
 const SB = [1 / 1.9, 1 / 0.95]; // bricks085 tile (same brick as the CoRec / Aquatic Center)
 const PS = [1 / 1.2, 1 / 1.2]; // rib panel: 4 ribs per 1.2 m tile
 const EAVE = 10.5, RIDGE = 14.3, W = 43.0, WAIN = 3.4;
-const PTS = [[-864.0, -172.75], [-865.35, -98.7]]; // m: centre line from the OSM ring (S -> N)
+const PTS = [[-864.0, -172.75], [-865.35, -98.7]]; // m: centre line from the OSM ring (N -> S)
+const PO = { polygonOffset: true, polygonOffsetFactor: -3, polygonOffsetUnits: -3 };
 
 export async function build() {
-  const K = kit('trec', {
+  const K = hallKit('trec', {
+    gravel: std({ color: 0x8d8a85, roughness: 1, ...PO }),
+    orange: std({ color: 0xe0701e, roughness: 0.6, metalness: 0.2 }),
     ...SP.sportsMats(),
     brick: pbr('bricks085', { color: 0xd9a898, ns: 0.9 }),
     panel: ribMat(0xe2d8c0, { rough: 0.55, metal: 0.25 }), // m: cream/beige wall panels (drone photo, interior liner)
@@ -36,7 +44,7 @@ export async function build() {
   const gt = [0.22, 0.28, 0.33];
 
   const wallFn = (f, y0, y1, info) => {
-    const L = f.L, side = info.side !== undefined, south = info.end === 0, north = info.end === 1, east = side && f.n[0] > 0.5;
+    const L = f.L, side = info.side !== undefined, south = info.end === 1, north = info.end === 0, east = side && f.n[0] > 0.5;
     const hb = [], hp = []; // holes in the brick wainscot / in the panel field
     const doors = [], rolls = [], wins = [];
     if (side) {
@@ -45,9 +53,8 @@ export async function build() {
       if (east) { doors.push(L * 0.5 - 0.95); doors.push(L * 0.83 - 0.95); }
       else { doors.push(L * 0.25 - 0.95); doors.push(L * 0.72 - 0.95); }
       for (let i = 0; i <= n; i += 2) { const s = Math.min(L - 0.3, Math.max(0.3, i * bay)); K.blk(B.trim, f, s - 0.08, 0.1, s + 0.08, y1 - 0.12, 0.05, 0.19); }
-    } else if (south) { // m: drone photo: three small windows high in the end wall; g: pair of man doors
+    } else if (south) { // m: drone photo: three small windows high in the end wall, plain brick below (no door)
       for (const c of [L * 0.22, L * 0.5, L * 0.78]) wins.push([c - 1.2, 8.1, c + 1.2, 8.9]);
-      doors.push(L * 0.3 - 0.95);
     } else if (north) { // g: roll-up door (interior photo: bright opening in an end wall) + man doors
       rolls.push([L * 0.5 - 2.5, L * 0.5 + 2.5, 4.9]); doors.push(L * 0.5 - 5.2, L * 0.5 + 3.3);
       for (const c of [L * 0.22, L * 0.78]) wins.push([c - 1.2, 8.1, c + 1.2, 8.9]);
@@ -82,7 +89,7 @@ export async function build() {
   for (let i = 1; i <= 4; i++) { const t = i / 5, x = PTS[0][0] + (PTS[1][0] - PTS[0][0]) * t, z = PTS[0][1] + (PTS[1][1] - PTS[0][1]) * t;
     for (const dx of [-6, 6]) { const y = RIDGE - (Math.abs(dx) * (RIDGE - EAVE)) / (W / 2); K.cyl(B.steel, x + dx, z, 0.55, y - 0.3, y + 0.6, 10); K.cyl(B.dark, x + dx, z, 0.62, y + 0.6, y + 0.75, 10); } }
 
-  // ---- SE vestibule (OSM jog x -845.8..-840.8, z -173.1..-167.2): glazed entry facing the CoRec plaza walk (g: no close photo) ----
+  // ---- NE vestibule (OSM jog x -845.8..-840.8, z -173.1..-167.2): glazed entry facing the CoRec plaza walk (g: no close photo) ----
   const VR = [[-845.8, -173.1], [-840.8, -172.9], [-840.9, -166.6], [-845.8, -166.6]], VH = 4.6;
   for (const f of K.ringFaces(VR, 0.5)) {
     const L = f.L, e = f.n[0] > 0.5, s = f.n[1] > 0.5;
@@ -95,9 +102,30 @@ export async function build() {
   }
   K.flatRoof(VR, VH - 0.6, { ph: 0.6, t: 0.25, roof: 'membrane' }); K.fillPoly(F.membrane, VR, VH, 0.5);
 
-  // ---- site: concrete apron at the roll-up door, sand volleyball courts (OSM way/1034030171, /172) ----
-  { const f = res.ends.find((e) => e.k === 1).f, a = f.P(f.L / 2 - 4, 0), b = f.P(f.L / 2 + 4, 0), c = f.P(f.L / 2 + 4, 0, 8), d = f.P(f.L / 2 - 4, 0, 8);
+  // ---- site: concrete apron at the north roll-up door, sand volleyball courts (OSM way/1034030171, /172) ----
+  { const f = res.ends.find((e) => e.k === 0).f, a = f.P(f.L / 2 - 4, 0), b = f.P(f.L / 2 + 4, 0), c = f.P(f.L / 2 + 4, 0, 8), d = f.P(f.L / 2 - 4, 0, 8);
     SP.fill(B.conc, [[a[0], a[2]], [b[0], b[2]], [c[0], c[2]], [d[0], d[2]]], 0.03); }
+  // gravel strips at the wall base (drone photo: grey stone along the west wall and the south end, either side of the band building)
+  for (const r of [[[-885.5, -173.1], [-886.85, -99.1], [-888.05, -99.12], [-886.7, -173.12]],
+    [[-888.05, -99.12], [-868.1, -98.75], [-868.1, -97.6], [-888.05, -97.6]],
+    [[-853.5, -98.5], [-846.2, -98.4], [-846.2, -97.3], [-853.5, -97.3]]]) SP.fill(B.gravel, r, 0.04, 0.5);
+  // walks (ESRI ortho): west walk behind a grass strip, east walk from the vestibule door down to the band building corner
+  SP.line(B.conc, [[-892.6, -173.6], [-893.95, -99.4], [-894.0, -95]], 2.0, 0.035);
+  SP.line(B.conc, [[-840.6, -169.9], [-837.6, -169.9], [-837.6, -97.4]], 2.0, 0.035);
+  SP.fill(B.conc, [[-846.2, -97.3], [-836.6, -97.3], [-836.6, -95.2], [-846.2, -95.2]], 0.035);
+  // south end, west of the band building (m: drone photo): row of ~14 bikes at the wall, black dumpster, orange scissor lift
+  K.bikeRow(-882.3, -97.1, -875.2, -97.1, 0.92, 0.5);
+  { const x = -884.5, z = -97.0; K.obox(B.dark, x, z, 0, 0.95, 0.62, 0.12, 1.25); K.obox(B.iron, x, z, 0, 1.0, 0.68, 1.25, 1.33); K.obox(B.iron, x, z - 0.45, 0, 0.98, 0.04, 0.95, 1.05);
+    for (const dx of [-0.75, 0.75]) for (const dz of [-0.45, 0.45]) K.vCyl(B.tire, x + dx, z + dz, 0.07, 0, 0.12, 6); }
+  { const x = -887.6, z = -96.7, hw = 1.2, hd = 0.58; K.obox(B.orange, x, z, 0, hw, hd, 0.22, 0.95); K.obox(B.dark, x, z, 0, hw - 0.05, hd - 0.05, 0.95, 1.05);
+    for (const dx of [-0.85, 0.85]) for (const dz of [-0.5, 0.5]) K.vCyl(B.tire, x + dx, z + dz, 0.2, 0.02, 0.2, 8);
+    for (let i = 0; i < 3; i++) for (const dz of [-0.4, 0.4]) { const y0 = 1.05 + i * 0.22; K.tube(B.dark, [x - 0.9, y0, z + dz], [x + 0.9, y0 + 0.22, z + dz], 0.035, 4); K.tube(B.dark, [x + 0.9, y0, z + dz], [x - 0.9, y0 + 0.22, z + dz], 0.035, 4); }
+    K.obox(B.orange, x, z, 0, hw, hd, 1.71, 1.8);
+    for (const [px, pz] of [[-1.15, -0.53], [1.15, -0.53], [1.15, 0.53], [-1.15, 0.53], [0, -0.53], [0, 0.53]]) K.vCyl(B.orange, x + px, z + pz, 0.025, 1.8, 2.85, 4);
+    for (const y of [2.3, 2.85]) { K.obox(B.orange, x, z - 0.53, 0, hw, 0.025, y - 0.04, y); K.obox(B.orange, x, z + 0.53, 0, hw, 0.025, y - 0.04, y); K.obox(B.orange, x - 1.15, z, 0, 0.025, hd, y - 0.04, y); K.obox(B.orange, x + 1.15, z, 0, 0.025, hd, y - 0.04, y); } }
+  // tall lot light at the band building's NW corner (drone photo), a shorter one at the east walk
+  for (const [x, z, h] of [[-868.9, -97.3, 9.0], [-836.2, -132, 6.5]]) { K.vCyl(B.steel, x, z, 0.12, 0, h, 8); K.vCyl(B.steel, x, z, 0.2, 0, 0.6, 8);
+    K.obox(B.steel, x, z + 0.45, 0, 0.04, 0.5, h - 0.1, h - 0.02); K.obox(B.dark, x, z + 0.95, 0, 0.28, 0.4, h - 0.22, h - 0.04); K.obox(B.lampglass, x, z + 0.95, 0, 0.24, 0.34, h - 0.24, h - 0.22); }
   for (const id of ['way/1034030171', 'way/1034030172']) {
     const r = data.osm[id].ring.slice(0, -1), xs = r.map((p) => p[0]), zs = r.map((p) => p[1]), x0 = Math.min(...xs), x1 = Math.max(...xs), z0 = Math.min(...zs), z1 = Math.max(...zs), cx = (x0 + x1) / 2, cz = (z0 + z1) / 2;
     K.prism(B.wood, [[x0 - 0.15, z0 - 0.15], [x1 + 0.15, z0 - 0.15], [x1 + 0.15, z1 + 0.15], [x0 - 0.15, z1 + 0.15]], 0, 0.12, 1, 1, { top: false }); // timber edging
@@ -111,7 +139,9 @@ export async function build() {
 
   const ring = [res.off(0, 1, W / 2), res.off(1, 1, W / 2), res.off(1, -1, W / 2), res.off(0, -1, W / 2)];
   const solids = [{ poly: ring, topY: (EAVE + RIDGE) / 2 }, { poly: VR, topY: VH }];
-  const out = K.finish({ solids, centre: [-864, -136], trees: [], stats: {} });
+  // trees between the east walk and the volleyball courts (ESRI ortho: three crowns), mixed summer species
+  const trees = [[-831.6, -105.5, 'linden', 0.9], [-831.2, -113.5, 'maple', 1.0], [-831.8, -121.5, 'oak', 0.85]];
+  const out = K.finish({ solids, centre: [-864, -136], trees, stats: {} });
   out.replaces = ['way/283275002'];
   out.view = { x: -905, z: -188, yaw: Math.atan2(-(-864 + 905), -(-136 + 188)) }; // (-905,-200) sat in a blocked nav cell
   return out;

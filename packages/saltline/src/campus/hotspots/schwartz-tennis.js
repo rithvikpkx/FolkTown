@@ -203,10 +203,15 @@ export async function build(G = {}) {
   // trees: the row north of the hall + the clump at the SE (aerial)
   const trees = [];
   for (const [x, z] of [[-2084, -1076], [-2077, -1074], [-2069, -1077], [-2061, -1075], [-2054, -1073.5], [-2047, -1076], [-2039, -1074], [-2032, -1076.5], [-2002.5, -995.5], [-1996.5, -989.5], [-2004, -985], [-1990, -1062], [-1990.5, -1046]]) trees.push([x, z, TREE_SP[trees.length % TREE_SP.length], 0.8]);
+  // near tree belt round the outdoor courts (aerial: dense deciduous line west + south of the courts, a looser one east); context owns the far fields
+  { let s = 17; const R = () => ((s = (s * 16807) % 2147483647) / 2147483647), sc = () => 0.78 + R() * 0.3, j = () => (R() - 0.5) * 2.2;
+    for (let z = -1084; z <= -930; z += 6.2) trees.push([-2109.3 + j() * 0.5, z + j(), TREE_SP[trees.length % TREE_SP.length], sc()]);
+    for (let x = -2102; x <= -1990; x += 6.8) trees.push([x + j(), -928.6 + j() * 0.4, TREE_SP[trees.length % TREE_SP.length], sc()]);
+    for (let z = -976; z <= -936; z += 8) trees.push([-1989.2 + j() * 0.6, z + j(), TREE_SP[trees.length % TREE_SP.length], sc()]); }
 
   const res = K.finish({ solids, centre: [-2045, -1000], trees });
   res.group.position.y = baseY;
-  const view = { x: -1995.0, z: -1006.0 };
+  const view = { x: -1995.0, z: -1006.0, label: 'Schwartz Tennis Center', category: 'Athletics & Rec' };
   view.yaw = Math.atan2(-(-2015 - view.x), -(-1032 - view.z));
   return { ...res, terrainAware: true, replaces: ['way/283069991', 'way/283069988', 'way/283069989', ...Array.from({ length: 11 }, (_, i) => 'way/' + (917105374 + i))], clear: [SITE], view };
 }

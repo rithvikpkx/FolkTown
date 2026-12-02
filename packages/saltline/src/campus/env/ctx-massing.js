@@ -3,7 +3,7 @@
 // greenhouse, barn, utility plant, shed, hangar) from its OSM tags + name + size, gets a real roof form (flat with parapet,
 // coping and rooftop units; hip; gable with overhangs, soffits and gable walls) and a facade program for ctx-material.js
 // (floor heights, bays, windows, doors, limestone bands). Walls are one quad per footprint edge; the shader draws the detail.
-// Geometry is merged per 256 m super-chunk: ~1 draw call per chunk, frustum culled, no near/far swap.
+// Geometry is merged per 512 m super-chunk: ~1 draw call per chunk, frustum culled, no near/far swap.
 //
 // Inputs per footprint f (campus/index.js loadCampus + terrain.liftFootprint): id, poly, base, top, plinth.
 // Per collider c (zone): tags? (extended zone), hip? {rise,color} (topY = eave), hsrc?, holes?, name?; else ctx-buildings.json tags.
@@ -14,7 +14,7 @@ import OSM_TAGS from './ctx-buildings.json';
 import ROOFS from '../roofs.json';
 import BSTY from '../building-styles.json';
 
-const SUPER = 256;
+const SUPER = 512; // draw calls: 256 m was ~90 draws in a campus view
 /** ids whose roof (pitched or flat) is drawn here; env/roofs.js addRoofs skips the pitched ones, region.js addHips skips all */
 export const ctxRoofed = new Map(); // id -> 'flat' | 'hip' | 'gable'
 

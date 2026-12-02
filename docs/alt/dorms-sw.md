@@ -7,9 +7,10 @@ Branch `alt/dorms-sw`. The modules live in `packages/saltline/src/campus/hotspot
 | `hillenbrand` | Hillenbrand Hall + Hillenbrand Dining Court | [-1066, 66] | (-1050.3, 4), looking north up the entrance walk | 74.6k / 681 | 33 / 10 | shipped |
 | `south-hall` | South Hall (2026) | [-1068, 150] | courtyard | 53.1k / 93 | 32 / 6 | shipped |
 | `earhart` | Earhart Hall + Earhart Dining Court | [-922, 162] | (-937, 211), looking north at the statue plaza | 43.1k / 176 | 32 / 16 | shipped |
-| `shreve` | Shreve Hall | [-922, 55] | (-925, 2), looking south across the front lawn | 38.3k / 184 | 30 / 15 | shipped |
-| `harrison` | Harrison Hall | about [-1075, 248] | | | | to do |
-| `mccutcheon` | McCutcheon Hall | about [-1185, 249] | | | | to do |
+| `shreve` | Shreve Hall | [-922, 55] | (-925, 2), looking south across the front lawn | 44.6k / 184 | 31 / 15 | shipped |
+| `harrison` | Harrison Hall | [-1075, 248] | (-1012, 248), looking west at the commons screen | 53.6k / 210 | 33 / 16 | shipped |
+| `mccutcheon` | McCutcheon Hall | [-1185, 249] | (-1250, 249), looking east at the commons screen | 60.3k / 210 | 33 / 16 | shipped |
+| `belltower` | Purdue Bell Tower (map origin) | [0, 0.7] | existing hotspot view | 12.0k / 216 | 25 / 8 | hero pass |
 
 The team's texture folder `public/campus/hifi/alt-dorms-sw/` holds 2.6 MB in total. Every other texture is drawn on a canvas at load time.
 
@@ -18,7 +19,8 @@ The team's texture folder `public/campus/hifi/alt-dorms-sw/` holds 2.6 MB in tot
 - `hotspots/lib/alt-dorms-sw-kit.js` is the kit. It builds walls with real window holes and reveals, a glass atlas with interior variety, storefronts, roofs with parapets and rooftop units, stalls, cars, lamps, bike racks, hedges, beds, `ringPlaza` paver annuli, far-LOD materials and `finish()`.
 - `hotspots/lib/alt-dorms-sw-site-hill.js` and `-site-es.js` hold the OSM and ortho site data: walks, parking, trees, bikes and misc.
 - `hotspots/lib/alt-dorms-sw-es.js` holds `buildTwin()`, the builder shared by the 1950s twins Earhart and Shreve.
-- No module lays its own lawn plane or far ground: the shared terrain grass shows through the flattened pad, so each site blends into the world grass with no hard square edge (coordinator critique, 2 Dec). Walks, plazas, lots and beds sit on top.
+- No module lays a lawn plane over its whole pad: the shared terrain grass shows through the flattened pad, so each site blends into the world grass with no hard square edge (coordinator critique, 2 Dec). Walks, plazas, lots and beds sit on top. Shreve onwards add `siteKit().lawns()`: textured, mottled lawns only on the OSM grass areas between walks (`K.lawnPoly`), coloured to sit on the world grass.
+- `tools/alt-dorms-sw/world-shots.mjs` (team copy of `tools/alt-world-shots.mjs`, poses in `world-poses.json`) takes walk-mode shots; a pose's `at` fast-travels there first, because hotspots far from the spawn are hidden.
 - `tools/alt-dorms-sw/` holds the data scripts. They handle the OSM parse, ring heights from LiDAR, ortho crops, site export, reference sheets and photo|render pairs (`pair.py`).
 - `tools/hifi-poses/alt-dorms-sw.json` holds the shot poses.
 
@@ -96,6 +98,63 @@ The team's texture folder `public/campus/hifi/alt-dorms-sw/` holds 2.6 MB in tot
 - The front wing face is simplified to one plane at z 28.8 (OSM has the ends 1 m back), and its height is a uniform 7.0 m where LiDAR shows 5.0 to 7.0.
 - The tall precast-clad pier beside the entry (photos 02, 06) is omitted.
 - The dock and rear are generic (no photos); tower side-door positions are from OSM entrance nodes.
+- The `clear` pad removes the walk-mode grass blades inside the site, so the textured lawns are flat close up; far tree impostors use the global species sizes, not the per-tree scale.
+
+**Polish (coordinator critique, 2 Dec):**
+- The front wing is grey metal panel with tall upper ribbon glazing (photo 09), via a new `wing` option on `buildTwin()`; Earhart keeps its pink-beige cast stone.
+- The X of wide lawn walks is Chaikin-smoothed into curves (2.9 m wide).
+- Mottled textured lawns on the OSM grass areas (`K.lawnPoly`: grass-albedo map, per-cell vertex colour noise, dry patches, shade under each crown), clipped to the pad; they blend with the world grass in the walk-mode aerial.
+- Mature trees with dark branching trunks (per-site species tuning `TREE_SP` over the shared `buildWalkTrees`); the row in front of the connector is young ornamental pears, so the glazed connector shows between the towers as in photo 01.
+- Dense mixed shrub and grass beds against the wing, and the store-door terrace: a concrete platform with guard rails, a galvanised steel stair parallel to the front, and a 10 m concrete ramp with a steel rail along the glazing.
+- Now 44.6k tris near, 184 far, 31 draws. `sr-1-front` and `sr-6-eye` are walk-mode shots (`tools/alt-dorms-sw/world-shots.mjs`, which fast-travels first so the hotspot is in range).
+
+**Critique fixes (coordinator, 01:35):**
+- The two locusts nearest the axis are crown-lifted and thinned, so both 8-storey towers read top to bottom from the front walk.
+- The connector is dark grey precast (`wing.tint`, `pier`, a darker flat fascia `fas`) with dark recessed ribbon glazing (`dk`), dark bronze storefront frames, and a limestone strip at each end.
+- The lawn walks are S-curves (`sBend`) rather than the straight X.
+- `w-sr-front` stands back on the front road at the photo's position (z -18, fov 55).
+
+## Harrison Hall (`harrison`) and McCutcheon Hall (`mccutcheon`)
+
+Both buildings come from one builder, `lib/alt-dorms-sw-hm.js` (`buildHM`). The geometry is authored in the Harrison frame on OSM way/508846928 and mirrored for McCutcheon (x' = -2260.5 - x, z' = z + 0.6), which matches way/508846929 to about 0.5 m. McCutcheon's wings are 3 to 4 m shorter at the court end (`cfg.wingW`). Site data is in `lib/alt-dorms-sw-site-hm.js`; the two pads share the service court and parking between them (`SHARED_HM`, split at x -1130.5).
+
+**What was built**
+- An H plan: two 8-storey brick slab wings (20.4 m to the coping) joined by one-storey limestone links round two glazed light courts, and a 6.1 m commons with a taller box behind.
+- Wings: a buff limestone base storey with a projecting band, then brick (stretcher bond texture, tinted to the photo red) with evenly spaced single full-height window strips (white frames over sky-blue spandrels). The blank end walls have one strip about a third of the way in from the outer corner, and the aluminium capitals HARRISON HALL / McCUTCHEON HALL in the larger brick field.
+- The commons front, the signature: nine precast breeze-block screen panels, each a 4 x 7 grid of alternating hooked units standing proud of dark glazing. Harrison's panels sit between brick piers under a deep white fascia (photo 02). McCutcheon's are separated by recessed dark glazing strips with precast reveals under a grey metal fascia (photos 01, 04, 17 to 19).
+- Raised main entrances in the link bays: a limestone panel wall, a recessed aluminium storefront with transom and doors, six concrete risers with stainless rails, and raised limestone planters with shrubs and a young pear either side. Harrison's south entrance has the flat white canopy with soffit lights (photo 05). McCutcheon's are taupe limestone under a grey metal fascia with no canopy (photo 05 of that set).
+- Corrugated grey penthouses on the wing roofs, one with the open steel frame (photo 03), plus rooftop units and coping.
+- Rear service court: dock with doors, dumpsters, stalls with cars, light poles.
+
+**Grounds:** OSM walks with concrete bollards near the entrances, clipped hedges and benches along the screen lawn, bike racks, lantern lamps and the OSM/ortho trees.
+
+**References:** `reference/alt/harrison/` (16 photos) and `reference/alt/mccutcheon/` (19 photos), each with `notes.md` and `sources.txt`. Pairs are in `docs/alt/shots/dorms-sw/ha-*.jpg` and `mc-*.jpg`.
+
+**Gaps**
+- Orientation follows the ortho and OSM (Harrison's screen front faces the east lawn, McCutcheon's the west, with the shared service court between). This overrides the notes' claim that the entrances face each other across a shared lawn.
+- The screen block is a simplified hooked unit (4 x 7 per panel, not the real 8 x 6 interlock), and the panels show no exposed-aggregate detail close up.
+- The brick has no scattered dark flashed headers.
+- A faint upside-down copy of the lobby texture's WELCOME sign shows through the entrance glazing at some angles.
+- The dock and rear court are generic (only photos 11 to 13 of Harrison's dock).
+- The wing heights use 2.45 m floors to match LiDAR (20.4 m), lower than the notes' 25 m estimate.
+
+## Purdue Bell Tower (`belltower`), hero pass
+
+The module already existed. This pass brings it to the WALC bar using the two full-resolution Julian Herzog 2016 photos (3740 x 5603 and 3111 x 4617, both shot from the west at the W corner), which show detail the earlier 1200 px copies hid.
+
+- **Brick:** a new 3.2 m `brick-diaper.jpg` tile (2048 px, plus a 1024 px normal map), generated by `reference/hifi/belltower/make-brick-diaper.py`. It reproduces the photo's orange-red stretchers with blue-black headers laid in a diamond (diaper) lattice about 1.45 x 1.15 m, with buff mortar.
+- **Shaft, as measured on the photos:** each face has one deep slot (0.12 m wide, 0.15 m deep) 35 % in from the N or S corner, and a flush pale control joint 35 % in from the E or W corner. Each brick run also has a faint horizontal joint just above mid-height. The strip between the slot and the joint is capped top and bottom by slightly proud limestone blocks, 0.33 m tall, under every band and under the cornice. This replaces the earlier two shallow slots per face.
+- **Clock stage:** a bronze louvre grille (1.24 x 0.5 m) in a thin limestone frame 0.4 m under each dial. Below it, the big projecting hood box (1.9 m wide, 0.47 m front, 0.55 m out) with a near-flat top and an underside sloping back to the wall. The dials have a thicker dark bezel, and the hands are now silver-grey, as in the photo.
+- **Roof:** glossy maroon with 5 silver standing seams per face, not 7. The top turns into a steeper white/silver needle pyramid carrying a stacked-ring finial and the needle to the OSM tip at 48.8 m.
+- **Materials:** limestone and rustication are whiter, the cap is glossier, and the belfry soffit is terracotta.
+- **Plaza:** the west planting strip's continuous 0.8 m hedge wall is now separate clipped boxwood mounds with stepped tops.
+- **Budget:** 12.0k tris near, 216 far, 25 / 8 draws.
+- **Pairs:** `bt-1-top`, `bt-2-clock` (Herzog crops), `bt-3-full` (dd16), `bt-4-plaza` (panoramio), `bt-5-walc` (fallday), `bt-6-arch` (time-capsule plaque). All are in game at `tod=noon`.
+
+**Gaps**
+- There is no night lighting, because the game has no night time-of-day yet. The belfry and clock uplighting in `commons-night` is not modelled.
+- The belfry arches and posts are unchanged from the previous round. In the photos the arches read a little larger and the posts a little chunkier.
+- The diaper lattice is a texture, not geometry, so it reads faint at long range under flat noon light.
 
 ## Assets
 
@@ -111,6 +170,8 @@ The team's texture folder `public/campus/hifi/alt-dorms-sw/` holds 2.6 MB in tot
 | Concrete015 | https://ambientcg.com/view?id=Concrete015 | `walk` |
 | Asphalt025A | https://ambientcg.com/view?id=Asphalt025A | `asphalt` |
 | PavingStones123 | https://ambientcg.com/view?id=PavingStones123 | `pavers` |
+
+**Bell Tower:** `public/campus/hifi/belltower/brick-diaper.jpg` and `brick-diaper-n.jpg` are generated by `reference/hifi/belltower/make-brick-diaper.py` (procedural, own work, colours sampled from the Herzog photos). Reference: full-resolution copies of Julian Herzog, *Purdue Bell Tower Purdue University 2016 01/02*, Wikimedia Commons, CC BY 4.0 (https://commons.wikimedia.org/wiki/File:Purdue_Bell_Tower_Purdue_University_2016_01.jpg, https://commons.wikimedia.org/wiki/File:Purdue_Bell_Tower_Purdue_University_2016_02.jpg), measured at full resolution and stored downscaled to 2400 px as `reference/hifi/belltower/commons-herzog-2016-0{1,2}-2400.jpg` and listed in `sources.json`. The other comparison photos are listed in the same `sources.json`, under CC0, PD, CC BY and CC BY-SA licences.
 
 **Procedural textures (no attribution needed):** glass atlas, dining and lobby interiors, ceiling, seams, mulch, sand, lattice, diaper brick and concrete pavers.
 

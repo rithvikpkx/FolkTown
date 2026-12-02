@@ -82,12 +82,18 @@ Frame: the same st frame as phys (`lib/alt-academic-eng-phys-kit.js`). s runs NW
 - Far LOD: farTex tiles on boxes plus hips. `view` for fast travel.
 
 ## Stats
-Near 27,480 tris, 32 draws. Far 246 tris, 8 draws. Textures are canvas-generated (no files).
+Near 27,534 tris, 36 draws (incl. the mall walk, 5 blossom trees as a separate instanced group). Far 246 tris, 8 draws. Textures are canvas-generated (no files).
 
 ## Rounds
 1. Initial build vs fl-65309192 (arch), fl-6060254074 (addition), Commons (mall).
 2. Voussoirs reworked (17 pieces, keystone), tower glass darkened, Engineering Mall walk and pedestals added.
 3. Walk start moved to s 100.5 so the low walls meet the world paving; door panel text checked (not mirrored).
+4. Coordinator mall critique against the Commons photo:
+   - Pedestals cut to about 1.15 m to the cone tip, walls to 0.58 m with a cap.
+   - Warm limestone (pedestals, caps, cone) over greyer wall stone. Smaller bronze plaques.
+   - Light concrete walk with a soldier-course brick edge and a brick-paver apron at the mall.
+   - Five flowering crabapples/pears along the walk: a white and pink blossom variant of the shared pear, through the `species` override of `buildWalkTrees`.
+5. The walk still read dark grey (shared concrete texture under the tint): all FRNY walks now use the light broom-finished canvas concrete `lightConcTex` (phys kit) with 2 m score joints.
 
 Shots: `docs/alt/shots/academic-eng/frny-*.jpg` (arch, ne, mall side-by-sides; door; aerial; far).
 

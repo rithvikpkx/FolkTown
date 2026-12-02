@@ -92,6 +92,13 @@ function farFTex() { // far LOD fin facade: 2 modules (3.04 m) x (-1 .. TOP)
     g.fillStyle = '#2b3036'; g.fillRect(40, y(GB - 0.12), 150, y(FFL + 0.55) - y(GB - 0.12));
   });
 }
+function signTex() { // Purdue-style building name sign: dark panel, white caps (assumed)
+  return canvasTex(1024, 256, (g, w, h) => {
+    g.fillStyle = '#222326'; g.fillRect(0, 0, w, h); g.fillStyle = '#b1946c'; g.fillRect(0, h - 14, w, 6);
+    g.fillStyle = '#f2f0ea'; g.textAlign = 'center'; g.font = 'bold 60px Helvetica, Arial, sans-serif'; g.fillText('POTTER ENGINEERING CENTER', w / 2, 110);
+    g.font = '44px Helvetica, Arial, sans-serif'; g.fillText('Siegesmund Engineering Library', w / 2, 190);
+  }, { repeat: false });
+}
 function farBTex() { return canvasTex(128, 128, (g) => { const R = rng(8); g.fillStyle = '#8c4a37'; g.fillRect(0, 0, 128, 128); for (let i = 0; i < 300; i++) { g.fillStyle = `rgba(${R() < 0.5 ? '60,25,18' : '190,120,90'},.15)`; g.fillRect(R() * 128, R() * 128, 6, 2); } }); }
 
 // offset a closed ring inward by d (mitred)
@@ -135,6 +142,7 @@ export async function build(G, zone) {
     black: std({ color: 0x1d1e20, roughness: 0.5, metalness: 0.5 }),
     white: std({ color: 0xeeeeea, roughness: 0.6 }),
     lime: std({ color: 0xd8d0bc, roughness: 0.85 }),
+    sign: std({ map: signTex(), roughness: 0.5 }),
   };
   const B = Object.fromEntries(Object.entries(M).map(([k, m]) => [k, new Buf(m)]));
   const FM = { farF: std({ map: farFTex(), roughness: 0.85 }), farB: std({ map: farBTex(), roughness: 0.9 }), farR: std({ color: 0xc4c4bf, roughness: 0.95 }), farG: std({ color: 0x55626c, roughness: 0.2, metalness: 0.5 }) };
@@ -422,6 +430,11 @@ export async function build(G, zone) {
   // dumpster + service door canopy on the north
   aBox(B.dmetal, 112.6, 0, -59.2, 114.6, 1.4, -57.6, 0.5); aBox(B.metal, 115.2, 0, -59.2, 117.2, 1.3, -57.6, 0.5);
   aBox(B.dmetal, 165.2, 3.0, -57.6, 168.4, 3.25, -54.0, 1); for (const z of [-57.4, -54.2]) vCyl(B.dmetal, 168.2, z, 0.08, 0, 3.0, 8);
+  // building name sign on a limestone base at the plaza's south-west edge (assumed position)
+  { const x0 = 147.4, x1 = 151.2, z = 4.0; aBox(B.lime, x0 - 0.15, 0, z - 0.25, x1 + 0.15, 0.4, z + 0.25, 1); aBox(B.dmetal, x0, 0.4, z - 0.1, x1, 1.3, z + 0.1, 1); aBox(B.lime, x0 - 0.08, 1.3, z - 0.16, x1 + 0.08, 1.38, z + 0.16, 1);
+    B.sign.q([x0 + 0.05, 0.45, z + 0.105], [x1 - 0.05, 0.45, z + 0.105], [x1 - 0.05, 1.25, z + 0.105], [x0 + 0.05, 1.25, z + 0.105], 1, 1, [[0, 0], [1, 0], [1, 1], [0, 1]]);
+    B.sign.q([x1 - 0.05, 0.45, z - 0.105], [x0 + 0.05, 0.45, z - 0.105], [x0 + 0.05, 1.25, z - 0.105], [x1 - 0.05, 1.25, z - 0.105], 1, 1, [[0, 0], [1, 0], [1, 1], [0, 1]]);
+    boxes.push({ min: [x0 - 0.15, 0, z - 0.25], max: [x1 + 0.15, 1.38, z + 0.25] }); }
   // small white regulatory signs by the plaza, bollards
   for (const [x, z] of [[156.2, 7.6], [164.0, 7.9]]) { vCyl(B.black, x, z, 0.04, 0, 2.1, 6); rBox(B.white, x, z + 0.05, 0.22, 0.015, 0, 1.6, 2.1, 1); }
 
@@ -437,7 +450,7 @@ export async function build(G, zone) {
     }
     return out;
   };
-  const lamps = [[120, 10.6], [135, 10.6], [150, 10.6], [171, 11.2], [177.5, -8], [177.5, -24], [177.5, -40], [177.5, -56], [105.5, -40], [105.5, -20], [105.5, 0], [140, -64], [158, -64]].map(([x, z]) => ({ x, z }));
+  const lamps = [[120, 10.6], [135, 10.6], [150, 10.6], [178.5, 8.5], [177.5, -8], [177.5, -24], [177.5, -40], [177.5, -56], [105.5, -40], [105.5, -20], [105.5, 0], [140, -64], [158, -64]].map(([x, z]) => ({ x, z }));
   const benches = [[124, 9.3, Math.PI], [129, 9.3, Math.PI], [140, 9.4, Math.PI], [150, 9.4, Math.PI], [155, 9.6, Math.PI], [162, 9.8, Math.PI]].map(([x, z, yaw]) => ({ x, z, yaw }));
   const bolls = [[153.3, 5.2], [164.4, 5.1], [166.6, 5.3], [161.6, -1.2]].map(([x, z]) => ({ x, z, y: z < 0 ? UP : 0 }));
   const racks = [], bikes = [];

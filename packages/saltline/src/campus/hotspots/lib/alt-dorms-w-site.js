@@ -47,35 +47,29 @@ export function windsorSite(K, T, o) {
 const ringDist = (x, z, rg) => { let m = 1e9; for (let i = 0; i < rg.length; i++) { const a = rg[i], b = rg[(i + 1) % rg.length], dx = b[0] - a[0], dz = b[1] - a[1], t = Math.max(0, Math.min(1, ((x - a[0]) * dx + (z - a[1]) * dz) / (dx * dx + dz * dz || 1))); m = Math.min(m, Math.hypot(x - a[0] - dx * t, z - a[1] - dz * t)); } return m; };
 
 // ---------------------------------------------------------------- Windsor Circle and the "Tired Boy" bronze
-function cannaTex() { // canna clump: broad green leaves + orange/yellow flower heads on a transparent canvas
-  const c = Object.assign(document.createElement('canvas'), { width: 128, height: 256 }), g = c.getContext('2d');
-  let s = 7; const R = () => ((s = (s * 16807) % 2147483647) / 2147483647);
-  for (let i = 0; i < 9; i++) {
-    const a = (i / 8 - 0.5) * 1.1 + (R() - 0.5) * 0.2, len = 120 + R() * 70;
-    g.save(); g.translate(64, 256); g.rotate(a);
-    g.fillStyle = ['#4a5e34', '#56683a', '#40542e'][i % 3]; g.beginPath(); g.ellipse(0, -len / 2, 9 + R() * 4, len / 2, 0, 0, Math.PI * 2); g.fill();
-    g.strokeStyle = 'rgba(170,190,130,.35)'; g.lineWidth = 2; g.beginPath(); g.moveTo(0, 0); g.lineTo(0, -len); g.stroke(); g.restore();
-  }
-  for (let i = 0; i < 2; i++) {
-    const x = 34 + R() * 60, y = 14 + R() * 40;
-    g.strokeStyle = '#4c7d31'; g.lineWidth = 3; g.beginPath(); g.moveTo(x, y); g.lineTo(64 + (x - 64) * 0.3, 200); g.stroke();
-    for (let j = 0; j < 3; j++) { g.fillStyle = ['#d98a2a', '#e0a83e', '#c8702a'][j % 3]; g.beginPath(); g.ellipse(x + (R() - 0.5) * 10, y + (R() - 0.5) * 10, 4.5, 6.5, R() * 3, 0, Math.PI * 2); g.fill(); }
-  }
-  const t = new CanvasTexture(c); t.colorSpace = SRGBColorSpace; t.anisotropy = 8; return t;
+function petuniaTex() { // petunia mass seen from above: overlapping 5-lobed magenta/pink trumpets over dark leaves, tiles ~1 m
+  const c = Object.assign(document.createElement('canvas'), { width: 256, height: 256 }), g = c.getContext('2d');
+  let s = 21; const R = () => ((s = (s * 16807) % 2147483647) / 2147483647);
+  g.fillStyle = '#2f4a22'; g.fillRect(0, 0, 256, 256);
+  for (let i = 0; i < 260; i++) { g.fillStyle = ['#3d5e2a', '#2a4320', '#4a6b31'][i % 3]; g.beginPath(); g.ellipse(R() * 256, R() * 256, 5 + R() * 5, 3 + R() * 3, R() * 3, 0, 6.283); g.fill(); }
+  const bloom = (x, y, r, col) => { for (const dx of [-256, 0, 256]) for (const dy of [-256, 0, 256]) { g.fillStyle = col; g.beginPath(); for (let k = 0; k < 5; k++) { const a = (k / 5) * 6.283; g.ellipse(x + dx + Math.cos(a) * r * 0.45, y + dy + Math.sin(a) * r * 0.45, r * 0.55, r * 0.5, a, 0, 6.283); } g.fill(); g.fillStyle = 'rgba(80,0,40,.55)'; g.beginPath(); g.arc(x + dx, y + dy, r * 0.22, 0, 6.283); g.fill(); } };
+  for (let i = 0; i < 150; i++) bloom(R() * 256, R() * 256, 8 + R() * 6, ['#d4247c', '#e23a8e', '#c41a6c', '#ee5aa2', '#b8186a'][i % 5]);
+  const t = new CanvasTexture(c); t.colorSpace = SRGBColorSpace; t.anisotropy = 8; t.wrapS = t.wrapT = 1000; return t;
 }
-function grassTex() { // ornamental grass tuft
-  const c = Object.assign(document.createElement('canvas'), { width: 128, height: 128 }), g = c.getContext('2d');
-  let s = 11; const R = () => ((s = (s * 16807) % 2147483647) / 2147483647);
-  for (let i = 0; i < 70; i++) { const x0 = 50 + R() * 28, a = (R() - 0.5) * 1.3; g.strokeStyle = ['#7d8a52', '#9aa266', '#6b7a45', '#b4ad78'][i % 4]; g.lineWidth = 1.5 + R(); g.beginPath(); g.moveTo(x0, 128); g.quadraticCurveTo(x0 + a * 30, 70, x0 + a * 70, 8 + R() * 30); g.stroke(); }
+function sprigTex() { // a petunia sprig: a few blooms on leafy stems, transparent
+  const c = Object.assign(document.createElement('canvas'), { width: 128, height: 64 }), g = c.getContext('2d');
+  let s = 5; const R = () => ((s = (s * 16807) % 2147483647) / 2147483647);
+  for (let i = 0; i < 26; i++) { g.fillStyle = ['#3d5e2a', '#2f4a22', '#4a6b31'][i % 3]; g.beginPath(); g.ellipse(10 + R() * 108, 30 + R() * 34, 6, 4, R() * 3, 0, 6.283); g.fill(); }
+  for (let i = 0; i < 16; i++) { const x = 10 + R() * 108, y = 8 + R() * 40, r = 6 + R() * 3; g.fillStyle = ['#d4247c', '#e23a8e', '#c41a6c', '#ee5aa2'][i % 4]; g.beginPath(); g.arc(x, y, r, 0, 6.283); g.fill(); g.fillStyle = 'rgba(80,0,40,.5)'; g.beginPath(); g.arc(x, y, r * 0.25, 0, 6.283); g.fill(); }
   const t = new CanvasTexture(c); t.colorSpace = SRGBColorSpace; t.anisotropy = 8; return t;
 }
 export const siteMats = () => ({
-  canna: std({ map: cannaTex(), alphaTest: 0.5, side: DoubleSide, roughness: 0.85 }),
-  grass: std({ map: grassTex(), alphaTest: 0.45, side: DoubleSide, roughness: 0.9 }),
-  bronze: std({ color: 0x4d3b27, roughness: 0.45, metalness: 0.8 }),
+  petunia: std({ map: petuniaTex(), roughness: 0.8 }),
+  sprig: std({ map: sprigTex(), alphaTest: 0.5, side: DoubleSide, roughness: 0.8 }),
+  bronze: std({ color: 0x5a4632, roughness: 0.5, metalness: 0.65 }), // dark brown statuary bronze (statue photos)
 });
 export const CIRCLE = [-585.9, 109.4]; // OSM loop way/1038256420 (Windsor Circle)
-// Raised round limestone-capped planter of cannas and grasses, the bronze "Tired Boy" (a girl seated on a slab, a sleeping child in her lap,
+// Island bed of pink wave petunias round a two-tier cast-stone drum carrying the bronze "Tired Boy" (a girl seated on a slab, a sleeping child in her lap,
 // her head on her hand) on a round limestone plinth with a bronze plaque, four Purdue lanterns around the drive (windsor-circle-*.jpg).
 export function windsorCircle(K, T) {
   const { B } = K, [cx, cz] = CIRCLE, RI = 5.0, RO = 12.6, NC = 40, ang = (i) => (i / NC) * Math.PI * 2, at = (r, a, y) => [cx + Math.cos(a) * r, y, cz + Math.sin(a) * r];
@@ -90,27 +84,43 @@ export function windsorCircle(K, T) {
     const f = [at(r, a0, 0.0), at(r, a1, 0.0), at(r, a1, 0.15), at(r, a0, 0.15)]; if (sd < 0) B.yel.q(...f, 1, 1); else B.yel.q(f[1], f[0], f[3], f[2], 1, 1);
   }
   K.fillPoly(B.mulch, Array.from({ length: NC }, (_, i) => [cx + Math.cos(ang(i)) * (RI - 0.15), cz + Math.sin(ang(i)) * (RI - 0.15)]), 0.12, 0.5);
-  // plinth: low round limestone base and drum with a moulded cap, bronze plaque on the east face (wood-concave-facade-circle-statue)
-  K.cyl(B.stone, cx, cz, 1.45, 0.0, 0.22, 24); K.fillPoly(B.stone, Array.from({ length: 24 }, (_, i) => [cx + Math.cos((i / 24) * 6.283) * 1.45, cz + Math.sin((i / 24) * 6.283) * 1.45]), 0.22, 0.5);
-  K.cyl(B.stone, cx, cz, 1.05, 0.22, 0.62, 20); K.cyl(B.stone, cx, cz, 1.05, 0.62, 0.7, 20, 1.13); K.fillPoly(B.stone, Array.from({ length: 20 }, (_, i) => [cx + Math.cos((i / 20) * 6.283) * 1.13, cz + Math.sin((i / 20) * 6.283) * 1.13]), 0.7, 0.5);
-  K.obox(B.bronze, cx + 1.06, cz, 0, 0.03, 0.26, 0.3, 0.52);
-  { // the figure faces east, out along the drive to the street; local u = east, v = south
-    const y = -0.1, ob = (u, v, a, hw, hd, y0, y1) => K.obox(B.bronze, cx + u, cz + v, a, hw, hd, y0 + y, y1 + y), cy = (u, v, r, y0, y1, n, r1) => K.cyl(B.bronze, cx + u, cz + v, r, y0 + y, y1 + y, n, r1);
-    ob(0, 0, 0, 0.6, 0.42, 0.8, 0.88); // bronze slab
-    ob(-0.25, 0, 0, 0.3, 0.32, 0.88, 1.18); // seat block (draped slab)
-    ob(0.08, -0.13, 0.05, 0.3, 0.1, 1.08, 1.24); ob(0.08, 0.13, -0.05, 0.3, 0.1, 1.08, 1.24); // thighs
-    ob(0.4, -0.15, 0, 0.08, 0.09, 0.88, 1.2); ob(0.4, 0.15, 0, 0.08, 0.09, 0.88, 1.2); ob(0.46, -0.15, 0, 0.13, 0.07, 0.88, 0.93); ob(0.46, 0.15, 0, 0.13, 0.07, 0.88, 0.93); // shins, feet
-    ob(0.15, 0, 0, 0.36, 0.3, 0.95, 1.12); // skirt over the knees
-    cy(-0.22, 0, 0.21, 1.18, 1.62, 10, 0.16); cy(-0.17, 0, 0.17, 1.55, 1.72, 10, 0.2); cy(-0.08, -0.06, 0.06, 1.72, 1.78, 6); // torso, shoulders, neck
-    { const hx = cx - 0.02, hz = cz - 0.1; K.cyl(B.bronze, hx, hz, 0.1, 1.76 + y, 1.86 + y, 8, 0.12); K.cyl(B.bronze, hx, hz, 0.12, 1.86 + y, 1.95 + y, 8, 0.1); K.cyl(B.bronze, hx, hz, 0.1, 1.95 + y, 2.0 + y, 8, 0.03); } // head on her hand
-    ob(0.08, -0.2, 0.9, 0.05, 0.05, 1.3, 1.84); ob(0.12, 0.17, -0.5, 0.24, 0.05, 1.28, 1.36); // arms
-    ob(0.16, 0.02, 0.7, 0.28, 0.1, 1.24, 1.38); cy(0.3, 0.2, 0.09, 1.26, 1.44, 8, 0.08); ob(0.02, -0.2, 0.7, 0.05, 0.05, 1.0, 1.28); // the sleeping child
+  // plinth: two-tier cast-stone drum (lower ~1.3 m radius x 0.6 m, upper ~0.9 x 0.3) with a bronze plaque on the east face (wood-circle-tired-boy-statue-hdr)
+  const disc = (r, y, n) => K.fillPoly(B.stone, Array.from({ length: n }, (_, i) => [cx + Math.cos((i / n) * 6.283) * r, cz + Math.sin((i / n) * 6.283) * r]), y, 0.5);
+  K.cyl(B.stone, cx, cz, 1.32, 0.0, 0.56, 28); K.cyl(B.stone, cx, cz, 1.32, 0.56, 0.62, 28, 1.26); disc(1.26, 0.62, 28);
+  K.cyl(B.stone, cx, cz, 0.9, 0.62, 0.9, 24); K.cyl(B.stone, cx, cz, 0.9, 0.9, 0.94, 24, 0.86); disc(0.86, 0.94, 24);
+  { // the figure faces east, out along the drive to the street; local u = east, v = south, h = up from the slab top (windsor-circle-tired-boy-statue-close):
+    // a girl sits on the slab, right leg stretched forward, left knee drawn up (north side) with her elbow on it and her cheek on her left hand;
+    // a sleeping boy lies across her lap, head on her chest, his legs curled toward her raised knee. Smooth-shaded tapered capsules + ellipsoids.
+    const Y = 1.04, P = (u, h, v) => [cx + u, Y + h, cz + v], bz = B.bronze;
+    K.obox(bz, cx - 0.02, cz, 0, 0.55, 0.34, 0.94, Y); // bronze slab
+    const L = (a, b, r0, r1, n) => limb(bz, P(...a), P(...b), r0, r1, n), E = (c, r, n) => blob(bz, P(...c), r, n);
+    // girl
+    E([-0.03, 0.13, 0], [0.3, 0.12, 0.24], 14); L([-0.1, 0.12, -0.1], [0.11, 0.3, -0.2], 0.11, 0.085); // dress over the lap
+    L([-0.2, 0.12, 0], [-0.16, 0.46, -0.03], 0.155, 0.13); // torso, leaning a little to the north
+    E([-0.15, 0.47, -0.03], [0.09, 0.07, 0.17]); // shoulders
+    L([-0.14, 0.52, -0.05], [-0.12, 0.6, -0.07], 0.045, 0.04, 8); // neck
+    E([-0.08, 0.71, -0.1], [0.105, 0.12, 0.095], 12); E([-0.115, 0.745, -0.1], [0.1, 0.1, 0.098]); // head tipped onto her hand, hair cap
+    L([-0.12, 0.08, 0.1], [0.16, 0.12, 0.13], 0.08, 0.06); L([0.16, 0.12, 0.13], [0.39, 0.03, 0.17], 0.058, 0.045); E([0.44, 0.03, 0.18], [0.07, 0.03, 0.04], 8); // right leg out, foot over the edge
+    L([-0.12, 0.08, -0.11], [0.12, 0.32, -0.22], 0.08, 0.06); L([0.12, 0.32, -0.22], [0.22, 0.03, -0.27], 0.058, 0.045); E([0.28, 0.03, -0.27], [0.07, 0.03, 0.04], 8); // left knee drawn up
+    L([-0.15, 0.47, -0.18], [0.07, 0.36, -0.22], 0.05, 0.042); L([0.07, 0.36, -0.22], [-0.03, 0.64, -0.15], 0.04, 0.035); E([-0.02, 0.66, -0.14], [0.05, 0.06, 0.035], 8); // left arm: elbow on the knee, hand at the cheek
+    L([-0.15, 0.47, 0.16], [-0.08, 0.26, 0.21], 0.05, 0.042); L([-0.08, 0.26, 0.21], [0.14, 0.18, 0.08], 0.04, 0.035); // right arm round the boy
+    // boy
+    E([0.02, 0.42, 0.02], [0.085, 0.09, 0.08], 12); // head on her chest
+    L([0.06, 0.32, -0.02], [0.13, 0.2, -0.17], 0.1, 0.085); // body across her lap
+    L([0.13, 0.19, -0.18], [0.24, 0.24, -0.3], 0.06, 0.05); L([0.24, 0.24, -0.3], [0.2, 0.06, -0.4], 0.045, 0.035); // curled legs
+    L([0.07, 0.34, 0.04], [0.15, 0.28, -0.08], 0.035, 0.03, 8); // arm over her
+    K.obox(bz, cx + 1.33, cz, 0, 0.02, 0.32, 0.2, 0.42); // plaque
   }
-  // sparse planting in the mulch: a ring of cannas and low grasses (seasonal; photos range from bare mulch to a canna ring)
+  // bedding ring: a dense mass of pink/magenta wave petunias filling the island round the plinth (wood-circle-tired-boy-statue-hdr, summer 2022;
+  // wood-concave-facade-circle-wide2 shows red with a purple rim). A domed annulus carries the flower texture, crossed sprigs break the silhouette.
   let s = 3; const R = () => ((s = (s * 16807) % 2147483647) / 2147483647);
+  { const r0 = 1.42, r1 = RI - 0.2, NR = 4, ht = (t) => 0.14 + Math.sin(Math.PI * Math.min(1, t * 1.15)) * 0.24 + (1 - t) * 0.06;
+    for (let j = 0; j < NR; j++) for (let i = 0; i < NC; i++) {
+      const ra = r0 + (r1 - r0) * j / NR, rb = r0 + (r1 - r0) * (j + 1) / NR, ya = ht(j / NR), yb = ht((j + 1) / NR), a0 = ang(i), a1 = ang(i + 1);
+      const P = [at(ra, a0, ya), at(rb, a0, yb), at(rb, a1, yb), at(ra, a1, ya)]; T.qUp(B.petunia, ...P);
+    } }
   const tuft = (buf, x, z, h, w, y0) => { const y1 = R() * 3.14; for (const yy of [y1, y1 + 1.57]) { const dx = Math.cos(yy) * w / 2, dz = Math.sin(yy) * w / 2; buf.q([x - dx, y0, z - dz], [x + dx, y0, z + dz], [x + dx, y0 + h, z + dz], [x - dx, y0 + h, z - dz], 1, 1, [[0, 0], [1, 0], [1, 1], [0, 1]]); } };
-  for (let i = 0; i < 14; i++) { const a = (i / 14) * 6.283 + R() * 0.15, r = 2.6 + R() * 0.6, h = 0.8 + R() * 0.4; tuft(B.canna, cx + Math.cos(a) * r, cz + Math.sin(a) * r, h, h * 0.45, 0.12); }
-  for (let i = 0; i < 22; i++) { const a = (i / 22) * 6.283 + R() * 0.1, r = 4.1 + R() * 0.3, h = 0.35 + R() * 0.2; tuft(B.grass, cx + Math.cos(a) * r, cz + Math.sin(a) * r, h, h * 1.2, 0.12); }
+  for (let i = 0; i < 46; i++) { const a = (i / 46) * 6.283 + R() * 0.12, r = 1.7 + R() * 2.9, h = 0.25 + R() * 0.15; tuft(B.sprig, cx + Math.cos(a) * r, cz + Math.sin(a) * r, h, h * 1.8, 0.2); }
   for (let i = 0; i < 4; i++) { const a = Math.PI / 4 + (i * Math.PI) / 2; K.lamp(cx + Math.cos(a) * (RO + 1.4), cz + Math.sin(a) * (RO + 1.4)); }
 }
 
@@ -133,4 +143,29 @@ export function raisedTerrace(K, T, ring, h) {
   K.fillPoly(B.conc, ring, h + 0.02, 0.3);
   T.steps(fs, fs.L / 2, h, sw, nst, 0.3);
   for (const s of [fs.L / 2 - sw / 2 - 0.15, fs.L / 2 + sw / 2 + 0.15]) { const p = fs.P(s, 0, 0), q = fs.P(s, 0, 0.3 * nst); T.handrail([[p[0], h, p[2]], [q[0], 0, q[2]]], 0.9); }
+}
+
+// smooth-shaded primitives for sculpture (Buf.tri gives flat normals, so push vertices with analytic normals directly)
+const sub = (a, b) => [a[0] - b[0], a[1] - b[1], a[2] - b[2]], crs = (a, b) => [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]], nrm = (a) => { const l = Math.hypot(...a) || 1; return [a[0] / l, a[1] / l, a[2] / l]; };
+function stri(buf, a, b, c, na, nb, nc) {
+  const f = crs(sub(b, a), sub(c, a)); if (f[0] * (na[0] + nb[0] + nc[0]) + f[1] * (na[1] + nb[1] + nc[1]) + f[2] * (na[2] + nb[2] + nc[2]) < 0) { [b, c] = [c, b]; [nb, nc] = [nc, nb]; }
+  for (const [p, n] of [[a, na], [b, nb], [c, nc]]) { buf.p.push(...p); buf.n.push(...n); buf.uv.push(p[0], p[1]); if (buf.c) buf.c.push(1, 1, 1); }
+  buf.tris++;
+}
+function grid(buf, rows) { for (let i = 0; i + 1 < rows.length; i++) for (let j = 0; j + 1 < rows[i].length; j++) { const A = rows[i][j], Bq = rows[i][j + 1], C = rows[i + 1][j + 1], D = rows[i + 1][j]; stri(buf, A[0], Bq[0], C[0], A[1], Bq[1], C[1]); stri(buf, A[0], C[0], D[0], A[1], C[1], D[1]); } }
+// tapered capsule from a (radius r0) to b (radius r1)
+export function limb(buf, a, b, r0, r1, n = 10) {
+  const d = nrm(sub(b, a)), t = Math.abs(d[1]) < 0.9 ? [0, 1, 0] : [1, 0, 0], e1 = nrm(crs(d, t)), e2 = crs(d, e1), rows = [];
+  for (const [th, c, r] of [[-90, a, r0], [-55, a, r0], [-25, a, r0], [0, a, r0], [0, b, r1], [25, b, r1], [55, b, r1], [90, b, r1]]) {
+    const T = (th * Math.PI) / 180, row = [];
+    for (let j = 0; j <= n; j++) { const f = (j / n) * Math.PI * 2, nv = [0, 1, 2].map((k) => Math.cos(T) * (Math.cos(f) * e1[k] + Math.sin(f) * e2[k]) + Math.sin(T) * d[k]); row.push([[c[0] + nv[0] * r, c[1] + nv[1] * r, c[2] + nv[2] * r], nv]); }
+    rows.push(row);
+  }
+  grid(buf, rows);
+}
+// axis-aligned ellipsoid at c with radii r = [rx, ry, rz]
+export function blob(buf, c, r, n = 10) {
+  const rows = [], m = Math.max(4, Math.round(n / 2));
+  for (let i = 0; i <= m; i++) { const T = -Math.PI / 2 + (i / m) * Math.PI, row = []; for (let j = 0; j <= n; j++) { const f = (j / n) * Math.PI * 2, s = [Math.cos(T) * Math.cos(f), Math.sin(T), Math.cos(T) * Math.sin(f)]; row.push([[c[0] + s[0] * r[0], c[1] + s[1] * r[1], c[2] + s[2] * r[2]], nrm([s[0] / r[0], s[1] / r[1], s[2] / r[2]])]); } rows.push(row); }
+  grid(buf, rows);
 }

@@ -19,7 +19,7 @@ import { DoubleSide } from 'three';
 import { std } from './lib/common.js';
 import { canvasTex } from './lib/g7-extras-kit.js';
 import { kit, pbr } from './lib/g5-farwest-kit.js';
-import { tudor, tudorMats, brickTex } from './lib/alt-dorms-w-tudor.js';
+import { tudor, tudorMats, brickTex, slate } from './lib/alt-dorms-w-tudor.js';
 import { windsorSite, siteMats } from './lib/alt-dorms-w-site.js';
 import data from './data/alt-dorms-w.json';
 
@@ -40,7 +40,7 @@ const DROP = new Set([PAV[1].join(','), PAV[2].join(',')]);
 export async function build() {
   const K = kit('windsor', tudorMats({
     ...siteMats(),
-    roof: pbr('roofingtiles003', { color: 0x8a8c90, rough: 0.85, ns: 0.7 }), // 1951 halls: dark asphalt shingle (photos)
+    roof: slate({ color: 0xc6baa8, rough: 0.88, ns: 0.7 }), // 1951 halls: darker grey (street-pavilion, warren-south-apex photos)
     shingle: pbr('roofingtiles003', { color: 0xb4a898, rough: 0.9, ns: 0.6 }), // weathered cedar-look shingles on the entry pavilion
     brick2: std({ map: brickTex(61, [148, 86, 56]), roughness: 0.92 }), // 2005 dining court: lighter, more orange variegated brick
     copper: std({ color: 0x6f8f72, roughness: 0.6, metalness: 0.35 }),

@@ -73,15 +73,31 @@ const GROUP = { meredith: [-783, 108], 'meredith-south': [-773, 190], 'fst-west'
 const own = (x, z) => { let b = null, bd = 1e9; for (const [k, c] of Object.entries(GROUP)) { const d = Math.hypot(x - c[0], z - c[1]); if (d < bd) { bd = d; b = k; } } return b; };
 const ringDist = (x, z, rg) => { let m = 1e9; for (let i = 0; i < rg.length; i++) { const a = rg[i], b = rg[(i + 1) % rg.length], dx = b[0] - a[0], dz = b[1] - a[1], t = Math.max(0, Math.min(1, ((x - a[0]) * dx + (z - a[1]) * dz) / (dx * dx + dz * dz || 1))); m = Math.min(m, Math.hypot(x - a[0] - dx * t, z - a[1] - dz * t)); } return m; };
 export { ringDist };
+// o.rect [x0, z0, x1, z1]: walks are cut to this rectangle and trees kept inside it, so the module's bounding box stays under the
+// loader's 160 m diagonal and the whole module is lifted onto the terrain as one compact piece (hifi/hotspots.js liftModule).
 export function westSite(K, o) {
-  const C = o.centre, r = o.r ?? 60, inZone = (x, z) => Math.hypot(x - C[0], z - C[1]) < r && own(x, z) === o.id && !(o.clip && !o.clip(x, z));
+  const C = o.centre, r = o.r ?? 60, R = o.rect, inR = (x, z, m = 0) => !R || (x >= R[0] + m && x <= R[2] - m && z >= R[1] + m && z <= R[3] - m);
+  const inZone = (x, z) => Math.hypot(x - C[0], z - C[1]) < r && own(x, z) === o.id && !(o.clip && !o.clip(x, z)) && inR(x, z);
+  const cut = (a, b) => { // Liang-Barsky clip of segment ab to the rect
+    if (!R) return [a, b];
+    let t0 = 0, t1 = 1; const dx = b[0] - a[0], dz = b[1] - a[1];
+    for (const [p, q] of [[-dx, a[0] - R[0]], [dx, R[2] - a[0]], [-dz, a[1] - R[1]], [dz, R[3] - a[1]]]) {
+      if (p === 0) { if (q < 0) return null; continue; }
+      const t = q / p; if (p < 0) { if (t > t1) return null; if (t > t0) t0 = t; } else { if (t < t0) return null; if (t < t1) t1 = t; }
+    }
+    return t0 === 0 && t1 === 1 ? [a, b] : [[a[0] + dx * t0, a[1] + dz * t0], [a[0] + dx * t1, a[1] + dz * t1]];
+  };
   const runs = [];
   for (const p of data.paths) {
     if (o.skipPath?.(p)) continue;
     let cur = null;
     for (let i = 0; i + 1 < p.points.length; i++) {
-      const a = p.points[i], b = p.points[i + 1];
-      if (inZone((a[0] + b[0]) / 2, (a[1] + b[1]) / 2)) { if (!cur) { cur = { ...p, points: [a] }; runs.push(cur); } cur.points.push(b); } else cur = null;
+      const s = cut(p.points[i], p.points[i + 1]); if (!s) { cur = null; continue; }
+      const [a, b] = s, mx = (a[0] + b[0]) / 2, mz = (a[1] + b[1]) / 2;
+      if (Math.hypot(mx - C[0], mz - C[1]) < r && own(mx, mz) === o.id && !(o.clip && !o.clip(mx, mz))) {
+        if (!cur || a !== p.points[i]) { cur = { ...p, points: [a] }; runs.push(cur); }
+        cur.points.push(b); if (b !== p.points[i + 1]) cur = null;
+      } else cur = null;
     }
   }
   K.paths({ paths: runs }, C, r + 40);
@@ -89,7 +105,7 @@ export function westSite(K, o) {
   for (const [x, z, a, n] of o.racks || []) for (let i = 0; i < (n ?? 4); i++) { const d = (i - ((n ?? 4) - 1) / 2) * 0.9; K.rack(x + Math.cos(a) * d, z + Math.sin(a) * d, a + Math.PI / 2); }
   for (const [x, z, a, l] of o.benches || []) K.bench(x, z, a, l ?? 1.8);
   const rings = o.avoid || [];
-  const trees = data.trees.filter(([x, z]) => inZone(x, z) && !rings.some((rg) => K.inPoly(x, z, rg) || ringDist(x, z, rg) < (o.treeGap ?? 3.0)) && !(o.noTree || []).some(([a, b, rr]) => Math.hypot(x - a, z - b) < rr));
+  const trees = data.trees.filter(([x, z]) => inZone(x, z) && inR(x, z, o.treeInset ?? 4) && !rings.some((rg) => K.inPoly(x, z, rg) || ringDist(x, z, rg) < (o.treeGap ?? 3.0)) && !(o.noTree || []).some(([a, b, rr]) => Math.hypot(x - a, z - b) < rr));
   return { trees };
 }
 

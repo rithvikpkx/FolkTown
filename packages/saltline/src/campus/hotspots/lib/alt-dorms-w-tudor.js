@@ -13,7 +13,7 @@
 // Heights per hall come from LiDAR (spec.eave / spec.ridge above local ground). GIS rings give the exact plan, walls follow them edge by edge.
 import { DoubleSide } from 'three';
 import { canvasTex } from './g7-extras-kit.js';
-import { rng, std } from './common.js';
+import { rng, std, tex } from './common.js';
 import { farTex, pbr, upN } from './g5-farwest-kit.js';
 
 // ---------------------------------------------------------------- materials
@@ -44,10 +44,17 @@ function leadTex() { // leaded quarries, 1 m tile = 5 x 4 lights; white so the v
 function louvreTex() { // timber louvre vent in the Duhme gable
   return canvasTex(128, 128, (g, w, h) => { g.fillStyle = '#1d1c1a'; g.fillRect(0, 0, w, h); for (let j = 0; j < 12; j++) { g.fillStyle = '#5a5249'; g.fillRect(0, j * h / 12, w, h / 24); g.fillStyle = '#3a352f'; g.fillRect(0, j * h / 12 + h / 24, w, 2); } });
 }
+// Welsh-style grey slate (Poly Haven roof_slates_03, CC0, shared with academic-core's University Hall). Bar roofs carry uv = metres * 0.5,
+// so rep 0.45 gives a ~4.4 m tile = ~0.16 m slate courses (photos: shealy-roof-replacement, duhme-courtyard). colour tints it per hall.
+export function slate({ color = 0xffffff, rough = 0.8, ns = 0.9, rep = 0.45 } = {}) {
+  const map = tex('hifi/academic-core/univ-slate-col.jpg'), nm = tex('hifi/academic-core/univ-slate-nrm.jpg', { srgb: false });
+  for (const t of [map, nm]) t.repeat.set(rep, rep);
+  const m = std({ map, normalMap: nm, color, roughness: rough }); m.normalScale.set(ns, -ns); return m;
+}
 export function tudorMats(extra = {}, o = {}) { // o.brick: base rgb of the brick (halls differ: Duhme browner, Wood redder)
   return {
     brick: std({ map: brickTex(o.seed ?? 5, o.brick), roughness: 0.92 }),
-    roof: pbr('roofingtiles003', { color: 0xe4e6ea, rough: 0.8, ns: 0.8 }), // grey slate (Duhme, Shealy); asphalt halls pass their own
+    roof: slate({ color: 0xece6dc }), // grey slate (Duhme, Shealy re-roofed 2024, Wood); the 1951 halls pass a darker tint
     glass: std({ map: leadTex(), vertexColors: true, roughness: 0.12, metalness: 0.55, envMapIntensity: 1.1 }),
     farW: std({ map: farTex({ wall: '#8a3f2e', win: '#2e3640', frame: '#cfc6ae', bay: 3.3, storey: 3.4, ww: 1.6, wh: 1.9, sill: 1.1 }), roughness: 0.9 }),
     frame: std({ color: 0x2c2a27, roughness: 0.5, metalness: 0.4 }), // dark bronze casements

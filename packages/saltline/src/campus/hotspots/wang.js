@@ -20,7 +20,7 @@ import { fq, fRevY, fBox, tube, vCyl, rBox, lodPump, sumTris } from './lib/g7-ex
 import { W, WR, stFace, stBox, stFill, holey, reveals, atlasQ, texQ, sweep, doorTex, farTex, mulchTex, membraneTex, lightConcTex, lantern, bench, bin, bikeRack, shrubs } from './lib/alt-academic-eng-phys-kit.js';
 import { textQuad } from './lib/alt-academic-eng-bhee-kit.js';
 import { letterTex } from './lib/alt-academic-eng-hamp-kit.js';
-import { winAtlasW, cwTex, panelTex, seamTex, screenTex, signTex, numTex, barrel, sphere } from './lib/alt-academic-eng-wang-kit.js';
+import { winAtlasW, cwTex, buffBrickTex, panelTex, seamTex, screenTex, signTex, numTex, barrel, sphere } from './lib/alt-academic-eng-wang-kit.js';
 
 const ID = 'wang', FAR = 250;
 const rr = (s0, s1, t0, t1) => [[s0, t0], [s1, t0], [s1, t1], [s0, t1]];
@@ -39,9 +39,8 @@ const CLEAR = rr(124, 246, 298.6, 343.3);
 export async function build(G, zone) {
   const R = rng(2014);
   const POFF = { polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 };
-  const brickMap = tex('walk/walc/brick-hifi.jpg'), brickN = tex('walk/walc/brick-n.jpg', { srgb: false });
   const M = {
-    brick: std({ map: brickMap, normalMap: brickN, color: 0x86716a, roughness: 0.92 }),
+    brick: std({ map: buffBrickTex(), color: 0xe4ddd6, roughness: 0.92 }),
     lime: std({ map: tex('walk/walc/limestone-hifi.jpg'), color: 0xe8dfcc, roughness: 0.85 }),
     memb: std({ map: membraneTex(), color: 0xe6e6e2, roughness: 0.95 }),
     win: std({ map: winAtlasW(), roughness: 0.06, metalness: 0.35, envMapIntensity: 1.4 }),
@@ -50,7 +49,7 @@ export async function build(G, zone) {
     store: std({ color: 0x323b44, roughness: 0.08, metalness: 0.55, envMapIntensity: 1.3 }),
     soff: std({ color: 0xd9d6cf, roughness: 0.9 }),
     door: std({ map: doorTex('#a9aeb1'), roughness: 0.15, metalness: 0.45 }),
-    panel: std({ map: panelTex(), color: 0xc4c8cc, roughness: 0.32, metalness: 0.55, envMapIntensity: 1.2 }),
+    panel: std({ map: panelTex(), color: 0xa9adb2, roughness: 0.45, metalness: 0.45, envMapIntensity: 1.0 }),
     seam: std({ map: seamTex(), roughness: 0.35, metalness: 0.5 }),
     screen: std({ map: screenTex(), roughness: 0.5, metalness: 0.4 }),
     phw: std({ color: 0xd8dadb, roughness: 0.5, metalness: 0.2 }),
@@ -300,7 +299,7 @@ export async function build(G, zone) {
 
   // ---------------------------------------------------------------- far LOD
   const L0 = '#d8cfbd', G0 = '#24344a', D0 = '#202428';
-  const farA = farTex(6.4, Y.top, '#84503f', [[0, Y.b1, L0], [Y.gs, Y.g0, L0], [Y.g1, Y.gh, L0], [Y.f1, Y.fl, L0], [Y.c0, Y.top, L0]],
+  const farA = farTex(6.4, Y.top, '#a8968a', [[0, Y.b1, L0], [Y.gs, Y.g0, L0], [Y.g1, Y.gh, L0], [Y.f1, Y.fl, L0], [Y.c0, Y.top, L0]],
     [[0.65, 5.75, 0, 3.6, D0], [0.65, 2.9, Y.g0, Y.g1, G0], [3.5, 5.75, Y.g0, Y.g1, G0], [0.65, 2.9, Y.f0, Y.f1, G0], [3.5, 5.75, Y.f0, Y.f1, G0]]);
   const FM = {
     farA: std({ map: farA, roughness: 0.9 }), farB: std({ color: 0x84503f, roughness: 0.9 }), farL: std({ color: 0xd8cfbd, roughness: 0.9 }),

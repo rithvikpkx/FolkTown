@@ -21,7 +21,7 @@ import {
   W, WR, stFace, stBox, stFill, holey, atlasQ, texQ, sweep, hipRoof, hipCaps, doorTex, farTex, mulchTex, membraneTex,
   lantern, bench, bin, bikeRack, shrubs, lightConcTex,
 } from './lib/alt-academic-eng-phys-kit.js';
-import { alWinAtlas, ribPanelTex, ribPanelNormal, letterTex, ribBrickTex } from './lib/alt-academic-eng-hamp-kit.js';
+import { alWinAtlas, ribPanelTex, ribPanelNormal, letterTex, ribBrickTex, glassReflTex } from './lib/alt-academic-eng-hamp-kit.js';
 
 const ID = 'hamp', FAR = 250;
 const rr = (s0, s1, t0, t1) => [[s0, t0], [s1, t0], [s1, t1], [s0, t1]];
@@ -53,8 +53,8 @@ export async function build(G, zone) {
     panel: std({ map: ribPanelTex(), normalMap: ribPanelNormal(), normalScale: { x: 1.4, y: 1.4 }, roughness: 0.5, metalness: 0.15 }),
     letters: std({ map: letterTex(['DELON AND ELIZABETH', 'HAMPTON HALL'], 3.2, 0.62), alphaTest: 0.5, roughness: 0.4, metalness: 0.4, ...POFF }),
     door: std({ map: doorTex('#eef0ec'), roughness: 0.15, metalness: 0.3 }),
-    glass: std({ color: 0x8a989c, roughness: 0.04, metalness: 0.7, envMapIntensity: 1.7 }), // clear glass reflecting the sky and trees
-    alu: std({ color: 0xf0f1ee, roughness: 0.35, metalness: 0.2 }), // white / clear anodised aluminium
+    glass: std({ map: glassReflTex(), roughness: 0.06, metalness: 0.1, envMapIntensity: 0.6 }), // clear glass reflecting the sky and trees
+    alu: std({ color: 0xffffff, roughness: 0.55, metalness: 0.0 }), // white / clear anodised aluminium
     metal: std({ color: 0xa3a6a8, roughness: 0.5, metalness: 0.5 }),
     mpan: std({ color: 0x8e9194, roughness: 0.55, metalness: 0.4 }),
     dark: std({ color: 0x1c1d1f, roughness: 0.5, metalness: 0.45 }),
@@ -104,7 +104,7 @@ export async function build(G, zone) {
     box(B.lime, f, c - 0.18, c + 0.18, -0.32, 0.04, 0.8, 10.85);
     for (const [s0, s1] of [[c - 1.9, c - 0.18], [c + 0.18, c + 1.9]]) {
       texQ(B.door, f, s0, 0.8, s1, 3.4, -0.3);
-      fq(B.glass, f, s0, 3.4, s1, 10.85, -0.3);
+      fq(B.glass, f, s0, 3.4, s1, 10.85, -0.3, 1 / 8, 1 / 11);
       for (const y of [3.4, 5.4, 7.4, 9.3]) box(B.alu, f, s0, s1, -0.3, -0.25, y - 0.045, y + 0.045, 1);
       const m = (s0 + s1) / 2; box(B.alu, f, m - 0.04, m + 0.04, -0.3, -0.25, 3.4, 10.85, 1);
       for (const s of [s0, s1]) box(B.alu, f, s - 0.05, s + 0.05, -0.3, -0.24, 0.8, 10.85, 1);
@@ -164,8 +164,8 @@ export async function build(G, zone) {
     const o = -0.3, H = top - 0.5;
     bays.forEach((s0, i) => {
       const s1 = s0 + bw, m = (s0 + s1) / 2, door = i === 0 || i === 4;
-      if (door) texQ(B.door, f, s0, LAND, s1, 3.55, o); else fq(B.glass, f, s0, LAND, s1, 3.55, o);
-      fq(B.glass, f, s0, 3.55, s1, 6.55, o);
+      if (door) texQ(B.door, f, s0, LAND, s1, 3.55, o); else fq(B.glass, f, s0, LAND, s1, 3.55, o, 1 / 8, 1 / 8);
+      fq(B.glass, f, s0, 3.55, s1, 6.55, o, 1 / 8, 1 / 8);
       for (const y of [3.55, 4.2, 6.1, 6.55]) box(B.alu, f, s0, s1, o, o + 0.08, y - 0.07, y + 0.07, 1);
       box(B.alu, f, m - 0.06, m + 0.06, o, o + 0.08, door ? 3.55 : LAND, 6.55, 1);
       if (!door) box(B.alu, f, s0, s1, o, o + 0.07, LAND, LAND + 0.12, 1);

@@ -31,11 +31,18 @@ OSM way/301932787, 516 Northwestern Ave. CSO Architects, 2014. DSM max 23.9 m (t
 - All of the above. Far LOD (beyond 250 m): farTex walls, tower boxes, radome (178 tris, 8 draws). `view` from the Northwestern Ave sidewalk NW of the entrance, facing the tower.
 
 ## Stats
-Near about 20.4k tris, 30 draws. Far 178 tris, 8 draws. Canvas textures only (windows, curtain wall, metal panels, standing seam, screens, signs), plus the shared walc brick and limestone.
+Near about 20.4k tris, 30 draws. Far 178 tris, 8 draws. Canvas textures only (buff brick, windows, curtain wall, metal panels, standing seam, screens, signs), plus the shared walc limestone.
 
 ## Rounds
 1. First build vs cso-01, cso-02 and ded-s. Massing, tower, slot, silver tower and radome matched. Brick too orange, pier heads should be brick, frames too dark, silver panels too white, canopy too dark.
 2. Browner brick, brick pier heads over limestone, light silver frames, grey canopy fascia, greyer metal panels, poses matched to ded-s and cso-01.
+3. One opening per window pair with a wide metal mullion, lighter storefront glass, poses moved across the street.
+4. The walc brick texture could not be tinted to the real buff/grey-brown brick (it stays maroon), so the brick is now a canvas texture (`buffBrickTex`: mixed tan, grey-brown and a few dark units in running bond, light mortar, 2.4384 m tile). Glass tinted teal as in cso-02; the silver tower panels are a darker, more matte grey.
+
+## Gaps
+- The bollard-and-chain fence along Northwestern Ave is world's.
+- The SW face corner glazing on the silver tower is a guess (no photo of that face).
+- Exterior only; no lobby.
 
 ## References
 `reference/alt/wang/` (cso-01, cso-02, ded-s, rib-s, with `sources.txt`); the rest in `data/raw/alt-academic-eng/wang/` (not committed). Not shipped, all needs-clearance:

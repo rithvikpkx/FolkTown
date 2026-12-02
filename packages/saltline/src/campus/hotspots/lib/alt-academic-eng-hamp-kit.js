@@ -87,6 +87,24 @@ function panelArt(g, h) {
     }
   }
 }
+// clear storefront glass seen from the walk: a baked reflection (pale sky at the top, a band of dark summer tree crowns,
+// a lighter plaza/lobby band at the bottom). Map with fq(..., ku = 1/8, kv = 1/8): 8 m x 8 m tile, y = 0 at the bottom.
+export function glassReflTex(seed = 7) {
+  return canvasTex(512, 512, (g, w, h) => {
+    const R = rng(seed);
+    const gr = g.createLinearGradient(0, 0, 0, h);
+    gr.addColorStop(0, '#c9d6dc'); gr.addColorStop(0.18, '#a9bcc6'); gr.addColorStop(0.42, '#7f939c'); gr.addColorStop(0.6, '#4a5a5c');
+    gr.addColorStop(0.8, '#55646a'); gr.addColorStop(1, '#6d7a7e');
+    g.fillStyle = gr; g.fillRect(0, 0, w, h);
+    for (let i = 0; i < 260; i++) { // tree crowns reflected across the middle of the glass
+      const x = R() * w, y = h * (0.36 + R() * 0.3), r = 14 + R() * 34, v = R();
+      g.fillStyle = `rgba(${44 + v * 30 | 0},${62 + v * 34 | 0},${50 + v * 22 | 0},.22)`; g.beginPath(); g.arc(x, y, r, 0, 6.283); g.fill();
+      g.beginPath(); g.arc(x - w, y, r, 0, 6.283); g.fill(); g.beginPath(); g.arc(x + w, y, r, 0, 6.283); g.fill();
+    }
+    for (let i = 0; i < 18; i++) { const x = R() * w, sw = 20 + R() * 60; g.fillStyle = 'rgba(255,255,255,.07)'; g.beginPath(); g.moveTo(x, 0); g.lineTo(x + sw, 0); g.lineTo(x + sw - 90, h); g.lineTo(x - 90, h); g.fill(); }
+  });
+}
+
 export function ribPanelTex() { return canvasTex(1280, 256, (g) => panelArt(g, false), { repeat: false }); }
 // normal map of the same panels: Sobel over the panelArt height field (raised plaque, ribs, sculpted figures)
 export function ribPanelNormal(k = 3.0) {

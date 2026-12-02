@@ -36,6 +36,7 @@ Near about 44.4k tris, 26 draws. Far 133 tris, 6 draws. Textures are canvas-gene
 1. First build vs fl-4176168821 (main entrance), fl-64942125 (NW 2-bay entrance plus NW end block) and fl-8508207963 (whole SW face). The 2-bay entrances, window system and seat wall matched. The main frame was too tall: it ran to 14.85 with the panels at 8.7-12.
 2. Following the night photo, the main frame head was lowered to the floor-3 sill (11.25) and floor-3 window pairs were added above it. The panel/top-window proportions were re-cut from the CC BY-SA photo (fl-27151693336). Panels became square cells with bigger, lighter plaques. Aluminium was lightened. The letters moved to about 5.3 m.
 3. A short transom row was added under the panels, panel metalness was cut, and the in-game shots were checked: lifted onto the terrain, the trees are env summer greens, and the walks meet the Stadium Mall.
+4. Coordinator critique: white/clear aluminium frames and white doors (were dark blue-teal); clear storefront glass with a baked sky/tree reflection (`glassReflTex`); the relief panels got a Sobel normal map from a height-field version of the art (`ribPanelNormal`) with raised plaque, ribs and sculpted figures plus a cast-shadow pass, so the reliefs read as raised; stone cheek walls stepping down with the risers and tall square aluminium bollard lamps at the main stair; light broom-finished concrete walks (`lightConcTex`).
 
 Shots: `docs/alt/shots/academic-eng/hamp-*.jpg`.
 

@@ -14,7 +14,7 @@ const noise = (g, w, h, R, n, col, a = 0.2, s0 = 1, s1 = 3) => { for (let i = 0;
 
 function glassGrad(g, x, y, w, h, R) {
   const gr = g.createLinearGradient(0, y, 0, y + h);
-  gr.addColorStop(0, '#5d7896'); gr.addColorStop(0.35, '#2b4566'); gr.addColorStop(0.75, '#1b2d47'); gr.addColorStop(1, '#30455e');
+  gr.addColorStop(0, '#6a8c90'); gr.addColorStop(0.35, '#2f5258'); gr.addColorStop(0.75, '#1a3236'); gr.addColorStop(1, '#2c4549'); // teal-tinted (cso-02)
   g.fillStyle = gr; g.fillRect(x, y, w, h);
   g.fillStyle = 'rgba(190,215,240,.10)'; g.beginPath(); g.moveTo(x, y + h); g.lineTo(x + w, y + h * 0.25); g.lineTo(x + w, y + h * 0.45); g.lineTo(x + w * 0.25, y + h); g.fill();
   noise(g, w, h, R, 0, () => '0,0,0', 0);
@@ -48,6 +48,22 @@ export function cwTex(fr = '#8a9094') {
     g.fillStyle = 'rgba(12,18,28,.75)'; g.fillRect(0, h - 70, w, 70); // spandrel at the slab
     g.fillStyle = fr; g.fillRect(0, 0, 8, h); g.fillRect(w - 8, 0, 8, h); g.fillRect(0, h - 74, w, 8); g.fillRect(0, h - 8, w, 8); g.fillRect(0, 150, w, 6);
     g.fillStyle = 'rgba(255,255,255,.2)'; g.fillRect(8, 0, 2, h);
+  });
+}
+
+// mixed buff / grey-brown modular brick in running bond (cso-01, cso-02: light tan-grey with darker brown units), light
+// grey mortar. Tile = 2.4384 m (KB): 36 courses x 12 bricks.
+export function buffBrickTex(seed = 77) {
+  return canvasTex(1024, 1024, (g, w, h) => {
+    const R = rng(seed), C = 36, N = 12, ch = h / C, bw = w / N, mj = 3;
+    g.fillStyle = '#bdb6ac'; g.fillRect(0, 0, w, h);
+    const pal = [[176, 156, 140], [160, 138, 122], [188, 172, 158], [146, 124, 108], [170, 152, 140], [154, 140, 130], [128, 106, 92], [196, 182, 168]];
+    for (let r = 0; r < C; r++) for (let i = -1; i < N; i++) {
+      const x = (i + (r % 2) * 0.5) * bw, y = r * ch, c = pal[R() < 0.08 ? 6 : Math.floor(R() * pal.length)], j = (R() - 0.5) * 14;
+      g.fillStyle = `rgb(${c[0] + j | 0},${c[1] + j | 0},${c[2] + j | 0})`; g.fillRect(x + mj / 2, y + mj / 2, bw - mj, ch - mj);
+      for (let k = 0; k < 6; k++) { g.fillStyle = R() < 0.5 ? 'rgba(255,255,255,.06)' : 'rgba(40,30,20,.07)'; g.fillRect(x + mj / 2 + R() * (bw - 8), y + mj / 2 + R() * (ch - 6), 3 + R() * 6, 2); }
+      g.fillStyle = 'rgba(0,0,0,.10)'; g.fillRect(x + mj / 2, y + ch - mj / 2 - 2, bw - mj, 2);
+    }
   });
 }
 

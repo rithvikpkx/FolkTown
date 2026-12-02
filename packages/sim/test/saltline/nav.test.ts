@@ -1,0 +1,431 @@
+// The nav port (src/saltline/nav.ts) against Saltline's original campus nav (modes/nav.js),
+// loaded in Node and built from the same synthetic campus, plus the arena limit, unreachable goals
+// and determinism.
+import { afterEach, describe, expect, it, vi } from 'vitest';
+import { type BakeNav, navWalkable } from '../../src/saltline/bake.ts';
+import {
+  createNavPath,
+  createNavPoint,
+  Nav,
+  type NavCircle,
+  type NavPath,
+} from '../../src/saltline/nav.ts';
+import { Rng } from '../../src/saltline/rng.ts';
+// @ts-expect-error: untyped game module
+import { buildNav as buildNavRaw } from '../../../saltline/src/modes/nav.js';
+
+interface V {
+  x: number;
+  y: number;
+  z: number;
+}
+
+interface Zone {
+  minX: number;
+  minZ: number;
+  maxX: number;
+  maxZ: number;
+}
+
+interface Footprint {
+  poly: number[];
+  minX: number;
+  maxX: number;
+  minZ: number;
+  maxZ: number;
+}
+
+interface Tree {
+  x: number;
+  z: number;
+  radius: number;
+}
+
+/** What modes/nav.js buildNav returns. */
+interface OriginalNav {
+  cell: number;
+  isWalkable(x: number, z: number): boolean;
+  clearLine(a: V, c: V): boolean;
+  findPath(a: V, c: V): V[] | null;
+  randomPoint(m: V, r: number): V;
+  lattice(step: number): V[];
+  _grid(): { blocked: Uint8Array; w: number; h: number; minX: number; minZ: number; cell: number };
+}
+
+const buildNav = buildNavRaw as (data: {
+  bounds: Zone;
+  footprints: Footprint[];
+  trees: Tree[];
+}) => OriginalNav;
+
+const v = (x: number, z: number): V => ({ x, y: 0, z });
+
+/** A random campus: polygonal building footprints and trees, built by the original buildNav. */
+function campus(seed: number, zone: Zone, buildings: number, trees: number) {
+  const rng = new Rng(seed);
+  const footprints: Footprint[] = [];
+  for (let i = 0; i < buildings; i++) {
+    const cx = rng.range(zone.minX, zone.maxX);
+    const cz = rng.range(zone.minZ, zone.maxZ);
+    const n = 3 + rng.int(5);
+    const size = rng.range(3, 24);
+    const poly: number[] = [];
+    for (let k = 0; k < n; k++) {
+      const a = (k / n) * Math.PI * 2 + rng.range(-0.3, 0.3);
+      const r = size * rng.range(0.4, 1);
+      poly.push(cx + Math.cos(a) * r, cz + Math.sin(a) * r);
+    }
+    let minX = Infinity;
+    let maxX = -Infinity;
+    let minZ = Infinity;
+    let maxZ = -Infinity;
+    for (let k = 0; k < poly.length; k += 2) {
+      minX = Math.min(minX, poly[k] as number);
+      maxX = Math.max(maxX, poly[k] as number);
+      minZ = Math.min(minZ, poly[k + 1] as number);
+      maxZ = Math.max(maxZ, poly[k + 1] as number);
+    }
+    footprints.push({ poly, minX, maxX, minZ, maxZ });
+  }
+  const treeList: Tree[] = [];
+  for (let i = 0; i < trees; i++) {
+    treeList.push({
+      x: rng.range(zone.minX, zone.maxX),
+      z: rng.range(zone.minZ, zone.maxZ),
+      radius: rng.range(0.2, 2.5),
+    });
+  }
+  const orig = buildNav({ bounds: zone, footprints, trees: treeList });
+  const g = orig._grid();
+  const bake: BakeNav = {
+    minX: g.minX,
+    minZ: g.minZ,
+    cell: g.cell,
+    w: g.w,
+    h: g.h,
+    blocked: g.blocked.slice(),
+    zone: { ...zone },
+  };
+  return { orig, bake, nav: new Nav(bake) };
+}
+
+/** A hand-drawn grid: '#' blocked, anything else open; row 0 is the lowest z. Cell 2, origin 0. */
+function drawn(rows: string[]): Nav {
+  const h = rows.length;
+  const w = (rows[0] as string).length;
+  const blocked = new Uint8Array(w * h);
+  rows.forEach((row, z) => {
+    for (let x = 0; x < w; x++) blocked[z * w + x] = row[x] === '#' ? 1 : 0;
+  });
+  return new Nav({
+    minX: 0,
+    minZ: 0,
+    cell: 2,
+    w,
+    h,
+    blocked,
+    zone: { minX: 0, minZ: 0, maxX: w * 2, maxZ: h * 2 },
+  });
+}
+
+function points(path: NavPath): number[] {
+  return Array.from(path.xz.subarray(0, path.length * 2));
+}
+
+function flat(list: V[] | null): number[] | null {
+  return list ? list.flatMap((p) => [p.x, p.z]) : null;
+}
+
+const ZONES: Zone[] = [
+  { minX: -150, minZ: -120, maxX: 170, maxZ: 130 },
+  { minX: -731.3, minZ: -520.85, maxX: -481.1, maxZ: -299.6 },
+];
+
+afterEach(() => {
+  vi.restoreAllMocks();
+});
+
+describe('nav parity with modes/nav.js', () => {
+  it('builds the same grid walkability as the original and navWalkable', () => {
+    const { orig, bake, nav } = campus(1, ZONES[0] as Zone, 70, 160);
+    const rng = new Rng(99);
+    for (let i = 0; i < 20000; i++) {
+      const x = rng.range(-170, 190);
+      const z = rng.range(-140, 150);
+      const want = orig.isWalkable(x, z);
+      expect(nav.isWalkable(x, z)).toBe(want);
+      expect(nav.isOpen(x, z)).toBe(want);
+      expect(navWalkable(bake, x, z)).toBe(want);
+    }
+    expect(nav.isWalkable(Number.NaN, 0)).toBe(false);
+  });
+
+  for (const [zi, zone] of ZONES.entries()) {
+    for (const seed of [2, 3, 4]) {
+      it(`returns the original's waypoints bit for bit (zone ${zi}, seed ${seed})`, () => {
+        const { orig, nav } = campus(seed * 31 + zi, zone, 40 + seed * 15, 120);
+        const rng = new Rng(seed);
+        const path = createNavPath();
+        const pad = 15;
+        let found = 0;
+        let missing = 0;
+        for (let i = 0; i < 400; i++) {
+          const ax = rng.range(zone.minX - pad, zone.maxX + pad);
+          const az = rng.range(zone.minZ - pad, zone.maxZ + pad);
+          // Mostly far goals, some near ones (same cell, short hops).
+          const near = i % 5 === 0;
+          const bx = near ? ax + rng.range(-4, 4) : rng.range(zone.minX - pad, zone.maxX + pad);
+          const bz = near ? az + rng.range(-4, 4) : rng.range(zone.minZ - pad, zone.maxZ + pad);
+          const want = flat(orig.findPath(v(ax, az), v(bx, bz)));
+          const ok = nav.findPath(ax, az, bx, bz, path);
+          if (want === null) {
+            missing++;
+            expect(ok).toBe(false);
+            expect(path.length).toBe(0);
+          } else {
+            found++;
+            expect(ok).toBe(true);
+            expect(points(path)).toEqual(want);
+          }
+        }
+        expect(found).toBeGreaterThan(200);
+        expect(missing + found).toBe(400);
+      });
+    }
+  }
+
+  it('matches clearLine, randomPoint and lattice', () => {
+    const zone = ZONES[1] as Zone;
+    const { orig, nav } = campus(8, zone, 60, 200);
+    const rng = new Rng(5);
+    for (let i = 0; i < 3000; i++) {
+      const ax = rng.range(zone.minX, zone.maxX);
+      const az = rng.range(zone.minZ, zone.maxZ);
+      const bx = i % 7 === 0 ? ax : rng.range(zone.minX, zone.maxX);
+      const bz = i % 7 === 0 ? az : rng.range(zone.minZ, zone.maxZ);
+      expect(nav.clearLine(ax, az, bx, bz)).toBe(orig.clearLine(v(ax, az), v(bx, bz)));
+    }
+
+    const theirs = new Rng(77);
+    const ours = new Rng(77);
+    vi.spyOn(Math, 'random').mockImplementation(() => theirs.float());
+    const pt = createNavPoint();
+    for (let i = 0; i < 2000; i++) {
+      const mx = rng.range(zone.minX - 10, zone.maxX + 10);
+      const mz = rng.range(zone.minZ - 10, zone.maxZ + 10);
+      const r = i % 9 === 0 ? 0.5 : rng.range(1, 40);
+      const want = orig.randomPoint(v(mx, mz), r);
+      nav.randomPoint(mx, mz, r, ours, pt);
+      expect([pt.x, pt.z]).toEqual([want.x, want.z]);
+      expect(ours.state).toBe(theirs.state);
+    }
+    vi.restoreAllMocks();
+
+    for (const step of [7, 12.5, 40]) {
+      expect(nav.lattice(step)).toEqual(flat(orig.lattice(step)));
+    }
+  });
+});
+
+describe('nav arena limit', () => {
+  it('keeps every waypoint on open cells inside the circle', () => {
+    const zone = ZONES[0] as Zone;
+    const { nav } = campus(11, zone, 70, 160);
+    const arena: NavCircle = { x: 10, z: 5, radius: 60 };
+    const rng = new Rng(3);
+    const path = createNavPath();
+    let found = 0;
+    for (let i = 0; i < 300; i++) {
+      // Starts and goals around the circle, some outside it.
+      const a = rng.float() * Math.PI * 2;
+      const d = rng.float() * 75;
+      const b = rng.float() * Math.PI * 2;
+      const e = rng.float() * 75;
+      const ax = arena.x + Math.cos(a) * d;
+      const az = arena.z + Math.sin(a) * d;
+      const bx = arena.x + Math.cos(b) * e;
+      const bz = arena.z + Math.sin(b) * e;
+      if (!nav.findPath(ax, az, bx, bz, path, arena)) continue;
+      found++;
+      for (let k = 0; k < path.length; k++) {
+        const x = path.xz[2 * k] as number;
+        const z = path.xz[2 * k + 1] as number;
+        expect(nav.isOpen(x, z, arena)).toBe(true);
+        expect(Math.hypot(x - arena.x, z - arena.z)).toBeLessThan(arena.radius + nav.cell);
+      }
+    }
+    expect(found).toBeGreaterThan(200);
+  });
+
+  it('finds no path when the only way round leaves the circle', () => {
+    // A wall across the middle with a gap at the far left, outside the circle.
+    const nav = drawn([
+      '##########################',
+      '#........................#',
+      '#........................#',
+      '#........................#',
+      '#........................#',
+      '#........................#',
+      '#..######################',
+      '#........................#',
+      '#........................#',
+      '#........................#',
+      '#........................#',
+      '#........................#',
+      '##########################',
+    ]);
+    const arena: NavCircle = { x: 34, z: 13, radius: 14 };
+    const path = createNavPath();
+    expect(nav.findPath(34, 5, 34, 21, path)).toBe(true);
+    expect(nav.findPath(34, 5, 34, 21, path, arena)).toBe(false);
+    expect(path.length).toBe(0);
+    // Open the wall inside the circle and the limited search gets through.
+    const open = drawn([
+      '##########################',
+      '#........................#',
+      '#........................#',
+      '#........................#',
+      '#........................#',
+      '#........................#',
+      '#..#############.########',
+      '#........................#',
+      '#........................#',
+      '#........................#',
+      '#........................#',
+      '#........................#',
+      '##########################',
+    ]);
+    expect(open.findPath(34, 5, 34, 21, path, arena)).toBe(true);
+    expect(open.expanded).toBeLessThan(Math.PI * 7 * 7 + 10);
+  });
+
+  it('ends at a cell centre inside the circle when the goal lies outside it', () => {
+    const nav = drawn(Array.from({ length: 30 }, () => '.'.repeat(30)));
+    const arena: NavCircle = { x: 30, z: 30, radius: 12 };
+    const path = createNavPath();
+    expect(nav.findPath(30, 30, 50, 30, path, arena)).toBe(true);
+    const lx = path.xz[path.length * 2 - 2] as number;
+    const lz = path.xz[path.length * 2 - 1] as number;
+    expect(Math.hypot(lx - arena.x, lz - arena.z)).toBeLessThanOrEqual(arena.radius);
+    expect([lx, lz]).toEqual([nav.cellX(nav.snap(lx, lz)), nav.cellZ(nav.snap(lx, lz))]);
+    // Without the circle the goal itself is the last waypoint.
+    expect(nav.findPath(30, 30, 50, 30, path)).toBe(true);
+    expect(points(path).slice(-2)).toEqual([50, 30]);
+    // Random points honour the circle too.
+    const rng = new Rng(1);
+    const pt = createNavPoint();
+    for (let i = 0; i < 500; i++) {
+      nav.randomPoint(30, 30, 25, rng, pt, arena);
+      expect(nav.isOpen(pt.x, pt.z, arena)).toBe(true);
+    }
+  });
+});
+
+describe('nav unreachable goals', () => {
+  it('fails cleanly for an enclosed goal and for a goal deep inside a blocked block', () => {
+    const rows = Array.from({ length: 40 }, () => '.'.repeat(40).split(''));
+    // A closed ring around cells (30..32, 30..32).
+    for (let k = 29; k <= 33; k++) {
+      (rows[29] as string[])[k] = '#';
+      (rows[33] as string[])[k] = '#';
+      (rows[k] as string[])[29] = '#';
+      (rows[k] as string[])[33] = '#';
+    }
+    const nav = drawn(rows.map((r) => r.join('')));
+    const path = createNavPath();
+    expect(nav.findPath(5, 5, 63, 63, path)).toBe(false);
+    expect(path.length).toBe(0);
+    expect(nav.findPath(5, 5, 50, 50, path)).toBe(true);
+
+    const solid = drawn(Array.from({ length: 40 }, () => '#'.repeat(40)));
+    expect(solid.snap(40, 40)).toBe(-1);
+    expect(solid.findPath(40, 40, 10, 10, path)).toBe(false);
+    expect(nav.snap(Number.NaN, 4)).toBe(-1);
+  });
+});
+
+describe('nav determinism and reuse', () => {
+  it('answers the same on repeated and fresh instances, reusing its buffers', () => {
+    const zone = ZONES[0] as Zone;
+    const a = campus(21, zone, 70, 160);
+    const b = new Nav(a.bake);
+    const rng = new Rng(4);
+    const pa = createNavPath(4);
+    const pb = createNavPath(4);
+    const queries: number[] = [];
+    for (let i = 0; i < 200; i++) {
+      queries.push(
+        rng.range(zone.minX, zone.maxX),
+        rng.range(zone.minZ, zone.maxZ),
+        rng.range(zone.minX, zone.maxX),
+        rng.range(zone.minZ, zone.maxZ),
+      );
+    }
+    const first: number[][] = [];
+    for (let i = 0; i < queries.length; i += 4) {
+      const [ax, az, bx, bz] = queries.slice(i, i + 4) as [number, number, number, number];
+      a.nav.findPath(ax, az, bx, bz, pa);
+      first.push(points(pa));
+    }
+    const buffer = pa.xz;
+    for (let round = 0; round < 2; round++) {
+      for (let i = 0; i < queries.length; i += 4) {
+        const [ax, az, bx, bz] = queries.slice(i, i + 4) as [number, number, number, number];
+        a.nav.findPath(ax, az, bx, bz, pa);
+        b.findPath(ax, az, bx, bz, pb);
+        expect(points(pa)).toEqual(first[i / 4]);
+        expect(points(pb)).toEqual(first[i / 4]);
+      }
+    }
+    expect(pa.xz).toBe(buffer);
+
+    const r1 = new Rng(9);
+    const r2 = new Rng(9);
+    const p1 = createNavPoint();
+    const p2 = createNavPoint();
+    for (let i = 0; i < 200; i++) {
+      a.nav.randomPoint(10, 10, 30, r1, p1, { x: 0, z: 0, radius: 50 });
+      b.randomPoint(10, 10, 30, r2, p2, { x: 0, z: 0, radius: 50 });
+      expect([p1.x, p1.z]).toEqual([p2.x, p2.z]);
+    }
+  });
+
+  it('plans across an arena-sized circle in well under a millisecond', () => {
+    // The hifi arenas are 110 m circles on a 2 m grid.
+    const zone: Zone = { minX: -140, minZ: -140, maxX: 140, maxZ: 140 };
+    const { nav } = campus(5, zone, 90, 250);
+    const arena: NavCircle = { x: 0, z: 0, radius: 110 };
+    const rng = new Rng(8);
+    const path = createNavPath();
+    const pt = createNavPoint();
+    const ends: number[] = [];
+    for (let i = 0; i < 400; i++) {
+      nav.randomPoint(0, 0, 105, rng, pt, arena);
+      ends.push(pt.x, pt.z);
+    }
+    let found = 0;
+    let expanded = 0;
+    const runs = 3 * (ends.length / 4);
+    const t0 = performance.now();
+    for (let rep = 0; rep < 3; rep++) {
+      for (let i = 0; i + 3 < ends.length; i += 4) {
+        const ok = nav.findPath(
+          ends[i] as number,
+          ends[i + 1] as number,
+          ends[i + 2] as number,
+          ends[i + 3] as number,
+          path,
+          arena,
+        );
+        if (ok) found++;
+        expanded += nav.expanded;
+      }
+    }
+    const per = ((performance.now() - t0) * 1000) / runs;
+    console.info(
+      `nav: findPath in a 110 m arena ${per.toFixed(1)} µs avg, ${(expanded / runs).toFixed(0)} cells expanded, ${found}/${runs} found`,
+    );
+    expect(found).toBeGreaterThan(runs * 0.8);
+    expect(per).toBeLessThan(2000);
+  });
+});

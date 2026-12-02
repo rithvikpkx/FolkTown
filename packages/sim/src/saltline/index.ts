@@ -5,9 +5,18 @@
  * - no browser, three.js, Node or clock APIs (`Math.random`, `Date.now`, `performance.now`);
  * - no allocation in the per-tick hot path;
  * - erasable TypeScript only, so Node can run it without a build step.
+ *
+ * Coordinator-owned barrel: modules are re-exported here as they land.
  */
 
-/** Simulation and command rate. */
-export const TICK_RATE = 60;
-/** Seconds per tick. */
-export const TICK_DT = 1 / TICK_RATE;
+export * from './bake.ts';
+export * from './hitbox.ts';
+export * from './nav.ts';
+export * from './player.ts';
+export * from './rng.ts';
+export * from './state.ts';
+export * from './tuning.ts';
+export * from './types.ts';
+export * from './vec.ts';
+export * from './weapons.ts';
+export * from './world.ts';

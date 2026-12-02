@@ -49,8 +49,11 @@ await withPage([], { uncapped: true }, async ({ send, ev, logs }) => {
   const bad = ents.filter((e) => !e.ok), unwalk = ents.filter((e) => !e.walk);
   check(!bad.length, `all ${ents.length} entries have a spot${bad.length ? ' (bad: ' + bad.map((e) => e.id).join(',') + ')' : ''}`);
   console.log('not walkable:', unwalk.map((e) => `${e.id}(${e.status})`).join(', ') || 'none');
-  const unlabeled = ents.filter((e) => e.label === e.id);
-  console.log('labels = id:', unlabeled.map((e) => e.id).join(', ') || 'none');
+  const unlabeled = ents.filter((e) => e.label === e.id || /^[a-z0-9-]+$/.test(e.label));
+  check(!unlabeled.length, `every entry has a human name${unlabeled.length ? ' (raw: ' + unlabeled.map((e) => e.id).join(',') + ')' : ''}`);
+  const seen = new Map(), dup = [];
+  for (const e of ents) { if (e.status === 'aerial') continue; const k = e.label.toLowerCase().replace(/\([^)]*\)/g, '').trim(); const ids = seen.get(k) || []; if (ids.length || ents.some((o) => o !== e && o.status !== 'aerial' && o.id === e.id)) dup.push(e.id); seen.set(k, [...ids, e.id]); }
+  check(!dup.length, `each place listed once${dup.length ? ' (dup: ' + [...new Set(dup)].join(',') + ')' : ''}`);
   // search
   await type('ross');
   await sleep(200);

@@ -1,24 +1,26 @@
-// Atlas style for the big map (M view, toggle with B or the 3D/Atlas switch): a flat, crisp 2D vector map in the style
-// of Apple Maps' dark mode (the owner's reference screenshot): dark slate built-up land, teal-green open land and
-// brighter parks / golf / pitches, deep blue water, a blue-violet airfield, dark slate streets with lighter casings and
-// white street names, round coloured POI icons with coloured labels (green parks and sport, orange food, brown university,
-// red shops, blue airport, yellow books).
+// Atlas style for the big map (M view, B cycles 3D / LIGHT / DARK): a flat, crisp 2D vector map in the style of Apple
+// Maps (the owner's reference screenshot). LIGHT (default, Apple day mode): cream built-up land, pastel greens, sky-blue
+// water, warm grey buildings with travel places tinted by category, white streets with yellow arterials, dark labels on
+// white halos. DARK: the same in Apple's dark mode.
 // Data: the loaded zone (areas, paths, aeroways, waterways, rails), the minimap's building list (colliders + hero solids,
-// so the footprints match the 3D map and picking) and the fast-travel list (POIs). Nothing hard-coded.
+// so the footprints match the 3D map and picking) and the fast-travel list (POIs, building tints). Nothing hard-coded.
 // Drawing: land is baked once into a ~1 px/m bitmap (drawImage under the view transform); buildings, roads, paths and
-// rails are Path2D batches in world metres per 500 m grid cell (only visible cells are stroked), labels and icons are
-// drawn per frame in screen space with collision boxes. Re-drawn only when the view changes.
+// rails are Path2D batches in world metres per 500 m grid cell (only visible cells are stroked); water is also kept as
+// world-space paths and drawn under the bitmap, so the Wabash shows along its real course past the map's east edge
+// (the view may pan there: ctxBounds). Labels and icons are drawn per frame in screen space with collision boxes,
+// placed in priority order. Re-drawn only when the view changes.
 import { AREA_ORDER, LANDUSE, POI_STYLE, areasByClass, namedStreets, pois as collectPois } from './map-data.js';
 
-// Two palettes: 'dark' (the owner's Apple Maps dark-mode reference, default atlas) and 'light' (Apple Maps day mode:
-// cream land, pastel greens, sky-blue water, white streets with yellow arterials, dark labels on white halos).
+// Two palettes: 'light' (Apple Maps day mode, the default) and 'dark' (Apple Maps dark mode). cat: [fill, edge] per travel
+// category, for the buildings that are travel places (Apple's POI colouring of footprints).
 const DARK = {
   natural: '#1f6a59', slate: '#3e3d4b', slateHi: '#45445a', lawn: '#21705a', park: '#277b55', woods: '#22704d', golf: '#2b8152',
   fairway: '#33895a', green: '#3b9562', pitch: '#2f8a5a', pitchEdge: '#47a473', track: '#2f7d6c', meadow: '#24715a', farmland: '#2a7458', bunker: '#6f7a63',
-  water: '#2a3d9e', waterEdge: '#3a51b8', airport: '#3b4986', apron: '#465590', runway: '#62709f', taxiway: '#56659a',
+  water: '#34548f', waterEdge: '#4a6aa6', airport: '#3b4986', apron: '#465590', runway: '#62709f', taxiway: '#56659a',
   bld: '#4d4c5c', bldEdge: '#5e5d70', hero: '#5a5570', heroEdge: '#8a7fa6', parking: '#47465a', plaza: '#4a495c',
-  foot: '#575a6e', rail: '#6c6e80', streetText: '#e8ebf2', streetHalo: 'rgba(52,54,68,.95)', halo: 'rgba(30,29,40,.92)', hover: '#ffd36b', out: '#1f6a59',
-  pad: 'rgba(28,27,36,.55)', runLine: 'rgba(240,244,255,.85)', bldText: '#b9b7c9', bldHalo: 'rgba(36,35,46,.9)', waterText: '#8fa6ff', waterHalo: 'rgba(20,28,80,.85)',
+  foot: '#575a6e', rail: '#6c6e80', streetText: '#e8ebf2', streetHalo: 'rgba(52,54,68,.95)', halo: 'rgba(30,29,40,.92)', hover: '#ffd36b', out: '#1d3f3c',
+  pad: 'rgba(28,27,36,.55)', runLine: 'rgba(240,244,255,.85)', bldText: '#b9b7c9', bldHalo: 'rgba(36,35,46,.9)', waterText: '#a9c2ff', waterHalo: 'rgba(20,32,70,.85)',
+  cat: { Academic: ['#625a72', '#9a8cb8'], Libraries: ['#6b6250', '#c2a35e'], 'Residence halls': ['#6a5560', '#b58a9b'], Dining: ['#6e5a4c', '#c58f62'], 'Athletics & Rec': ['#4e6a5c', '#7fb596'], Airport: ['#4c5683', '#8a98d8'], Landmarks: ['#5f5470', '#a491c4'] },
   shield: ['#f4f4f4', '#2b2b33', '#1f1f26'], poiText: null, poiRim: 'rgba(255,255,255,.85)',
   road: {
     major: { fill: '#5f667b', edge: '#a6adbf', min: 3.4, w: 14 },
@@ -30,10 +32,11 @@ const DARK = {
 const LIGHT = {
   natural: '#e7edd8', slate: '#f3f0ea', slateHi: '#ece8e1', lawn: '#d9eac3', park: '#c2e2a9', woods: '#b3d89a', golf: '#c5e5ae',
   fairway: '#b2dc96', green: '#a3d585', pitch: '#acd995', pitchEdge: '#ffffff', track: '#e4cdbd', meadow: '#dbeac4', farmland: '#ebe9d1', bunker: '#f0e4c0',
-  water: '#a3d2f4', waterEdge: '#86bfe9', airport: '#e5e2f0', apron: '#d8d4e6', runway: '#c3bed4', taxiway: '#cfcadf',
+  water: '#9fd3f5', waterEdge: '#7fbfe8', airport: '#e5e2f0', apron: '#d8d4e6', runway: '#c3bed4', taxiway: '#cfcadf',
   bld: '#e3ddd4', bldEdge: '#cbc3b7', hero: '#f0dcbc', heroEdge: '#c9a560', parking: '#e5e3ea', plaza: '#ebe7df',
-  foot: '#cfc8bc', rail: '#b4afa8', streetText: '#4d5058', streetHalo: 'rgba(255,255,255,.96)', halo: 'rgba(255,255,255,.94)', hover: '#e09a00', out: '#e7edd8',
+  foot: '#cfc8bc', rail: '#b4afa8', streetText: '#4d5058', streetHalo: 'rgba(255,255,255,.96)', halo: 'rgba(255,255,255,.94)', hover: '#e09a00', out: '#dde3cc',
   pad: 'rgba(110,112,100,.16)', runLine: 'rgba(255,255,255,.95)', bldText: '#7b756b', bldHalo: 'rgba(255,255,255,.92)', waterText: '#3a7fc2', waterHalo: 'rgba(240,248,255,.92)',
+  cat: { Academic: ['#eedcbf', '#c9a56a'], Libraries: ['#f1dfa8', '#c9a03a'], 'Residence halls': ['#f3d7cc', '#cf9a88'], Dining: ['#f8dcc0', '#d9955a'], 'Athletics & Rec': ['#cfe5c6', '#86b878'], Airport: ['#d9ddf3', '#8c98d6'], Landmarks: ['#e9dcef', '#b39ac4'] },
   shield: ['#ffffff', '#6b6b73', '#2a2a30'], poiRim: 'rgba(255,255,255,.95)',
   poiText: { university: '#875634', library: '#875634', dorm: '#875634', landmark: '#875634', food: '#c25a14', shop: '#c42b3e', park: '#2d8443', sport: '#2d8443', golf: '#2d8443', airport: '#2a62c8', books: '#9c720a' },
   road: {
@@ -44,9 +47,9 @@ const LIGHT = {
   },
 };
 export const PALETTES = { dark: DARK, light: LIGHT };
-export let AT = DARK;
-let ROAD = DARK.road;
-const usePalette = (name) => { AT = PALETTES[name] || DARK; ROAD = AT.road; return AT; };
+export let AT = LIGHT;
+let ROAD = LIGHT.road;
+const usePalette = (name) => { AT = PALETTES[name] || LIGHT; ROAD = AT.road; return AT; };
 const roadClass = (hw) => (/^(motorway|trunk|primary)/.test(hw || '') ? 'major' : /^(secondary|tertiary)/.test(hw || '') ? 'mid' : /^(service|track|pedestrian)$/.test(hw || '') ? 'service' : 'minor');
 const landFill = () => ({
   residential: AT.slate, commercial: AT.slate, construction: AT.slateHi, cemetery: AT.park, farmland: AT.farmland, golf: AT.golf, park: AT.park,
@@ -70,7 +73,7 @@ export function streetLabel(n) {
  * Build the atlas from the zone and the minimap's baked world ({ bounds, blds }).
  * opts.vps: fast-travel entries (for POIs), opts.categoryOf(v).
  */
-export function buildAtlas(zone, world, { vps = [], categoryOf = null, palette = 'dark' } = {}) {
+export function buildAtlas(zone, world, { vps = [], categoryOf = null, palette = 'light' } = {}) {
   const t0 = performance.now();
   usePalette(palette);
   const LAND_FILL = landFill();
@@ -117,8 +120,14 @@ export function buildAtlas(zone, world, { vps = [], categoryOf = null, palette =
     if (cls !== 'water' && cls !== 'pool') continue;
     for (const a of list) { g.beginPath(); trace(a.poly, true); for (const h of a.holes || []) trace(h, true); g.fillStyle = AT.water; g.fill('evenodd'); g.strokeStyle = AT.waterEdge; g.lineWidth = Math.max(1, 1.5 * ppm); g.stroke(); }
   }
-  // 6. buildings (the far-zoom layer; nearer views draw them as vectors on top)
+  // 6. buildings (the far-zoom layer; nearer views draw them as vectors on top); travel places tinted by category
+  const bcat = buildingCategories(world.blds, vps, categoryOf);
   g.fillStyle = AT.bld; g.beginPath(); for (const bl of world.blds) trace(bl.poly, true); g.fill();
+  for (const key of Object.keys(AT.cat)) {
+    g.beginPath(); let any = false;
+    world.blds.forEach((bl, i) => { if (bcat[i] === key) { trace(bl.poly, true); any = true; } });
+    if (any) { g.fillStyle = AT.cat[key][0]; g.fill(); }
+  }
   // the 40 m pad outside the zone: darker, "off map"
   {
     const zb = world.zoneBounds; g.fillStyle = AT.pad;
@@ -131,13 +140,16 @@ export function buildAtlas(zone, world, { vps = [], categoryOf = null, palette =
   const cellAt = (x, z) => {
     const i = Math.max(0, Math.min(nx - 1, Math.floor((x - b.minX) / CELL))), j = Math.max(0, Math.min(nz - 1, Math.floor((z - b.minZ) / CELL)));
     const k = j * nx + i;
-    return cells[k] || (cells[k] = { bb: [Infinity, Infinity, -Infinity, -Infinity], bld: new Path2D(), hero: new Path2D(), foot: new Path2D(), rail: new Path2D(), roads: { major: [], mid: [], minor: [], service: [] }, bi: [] });
+    return cells[k] || (cells[k] = { bb: [Infinity, Infinity, -Infinity, -Infinity], bld: new Path2D(), hero: new Path2D(), cat: {}, foot: new Path2D(), rail: new Path2D(), roads: { major: [], mid: [], minor: [], service: [] }, bi: [] });
   };
   const grow = (c, bb) => { c.bb[0] = Math.min(c.bb[0], bb[0]); c.bb[1] = Math.min(c.bb[1], bb[1]); c.bb[2] = Math.max(c.bb[2], bb[2]); c.bb[3] = Math.max(c.bb[3], bb[3]); };
   const addPath = (P, pts, close) => { pts.forEach((p, i) => (i ? P.lineTo(p[0], p[1]) : P.moveTo(p[0], p[1]))); if (close) P.closePath(); };
   world.blds.forEach((bl, i) => {
     const bb = bbox(bl.poly), c = cellAt((bb[0] + bb[2]) / 2, (bb[1] + bb[3]) / 2);
-    grow(c, bb); addPath(bl.hero ? c.hero : c.bld, bl.poly, true); c.bi.push(i);
+    grow(c, bb); c.bi.push(i);
+    const key = bcat[i];
+    if (key) { const e = c.cat[key] || (c.cat[key] = { P: new Path2D(), H: new Path2D() }); addPath(e.P, bl.poly, true); if (bl.hero) addPath(e.H, bl.poly, true); }
+    else addPath(bl.hero ? c.hero : c.bld, bl.poly, true);
   });
   // roads grouped by width so one stroke per (class, width) per cell
   for (const p of roads) {
@@ -158,11 +170,51 @@ export function buildAtlas(zone, world, { vps = [], categoryOf = null, palette =
   }
   const list = cells.filter(Boolean);
 
+  // vector water in world metres, drawn under the land bitmap so rivers and lakes carry on past the map's edge
+  // (the Wabash runs along campus ~300-800 m east of the zone); the bitmap's own water covers it inside
+  const zb = world.zoneBounds;
+  const ctxBounds = { minX: zb.minX, minZ: zb.minZ, maxX: zb.maxX, maxZ: zb.maxZ };
+  const CTX = 800, inCtx = (x, z) => x > zb.minX - CTX && x < zb.maxX + CTX && z > zb.minZ - 200 && z < zb.maxZ + 200;
+  const water = { area: new Path2D(), rivers: [] };
+  for (const [cls, list2] of classes) {
+    if (cls !== 'water' && cls !== 'pool') continue;
+    for (const a of list2) { addPath(water.area, a.poly, true); for (const h of a.holes || []) addPath(water.area, h, true); }
+  }
+  for (const w of (zone && zone.waterways) || []) {
+    if (!w.points || w.points.length < 2) continue;
+    const wd = +w.width || 3;
+    if (wd < 8 && w.kind !== 'river') continue;
+    const P = new Path2D(); addPath(P, w.points); water.rivers.push({ P, w: wd });
+    for (const [x, z] of w.points) if (inCtx(x, z)) { ctxBounds.minX = Math.min(ctxBounds.minX, x - 150); ctxBounds.maxX = Math.max(ctxBounds.maxX, x + 150); }
+  }
+  ctxBounds.minX = Math.max(ctxBounds.minX, zb.minX - CTX); ctxBounds.maxX = Math.min(ctxBounds.maxX, zb.maxX + CTX);
+
   // labels
   const streets = namedStreets(zone);
   const ps = collectPois(zone, { vps, categoryOf });
   const blabels = world.blds.map((bl, i) => ({ i, bl })).filter(({ bl }) => bl.name && !bl.hero && Math.abs(polyArea2(bl.poly)) > 700);
-  return { palette: PALETTES[palette] ? palette : 'dark', land, ppm, runways: aero.filter((a) => a.kind === 'runway').map((a) => ({ p: a.points, w: +a.width || 30 })), bounds: b, zoneBounds: world.zoneBounds, cells: list, blds: world.blds, streets, pois: ps, blabels, ms: Math.round(performance.now() - t0) };
+  return { palette: PALETTES[palette] ? palette : 'light', land, water, ctxBounds, ppm, runways: aero.filter((a) => a.kind === 'runway').map((a) => ({ p: a.points, w: +a.width || 30 })), bounds: b, zoneBounds: world.zoneBounds, cells: list, blds: world.blds, streets, pois: ps, blabels, ms: Math.round(performance.now() - t0) };
+}
+/** travel category (palette cat key) of each building: the hotspot it is, else a travel spot standing inside it */
+function buildingCategories(blds, vps, categoryOf) {
+  const out = new Array(blds.length).fill(null);
+  const pts = [];
+  const byId = new Map();
+  for (const v of vps) {
+    if (!v || v.aerial || /^props-/.test(v.id || '')) continue;
+    const cat = v.catName || v.cat || (categoryOf ? categoryOf(v) : null);
+    if (!cat) continue;
+    if (v.id && !byId.has(v.id)) byId.set(v.id, cat);
+    const c = Array.isArray(v.c) ? v.c : [v.x, v.z];
+    if (isFinite(+c[0]) && isFinite(+c[1])) pts.push([+c[0], +c[1], cat]);
+  }
+  blds.forEach((bl, i) => {
+    if (bl.hot && byId.has(bl.hot)) { out[i] = byId.get(bl.hot); return; }
+    const bb = bl._bb || (bl._bb = bbox(bl.poly));
+    if ((bb[2] - bb[0]) * (bb[3] - bb[1]) < 300) return;
+    for (const [x, z, cat] of pts) if (x >= bb[0] && x <= bb[2] && z >= bb[1] && z <= bb[3] && inPoly(bl.poly, x, z)) { out[i] = cat; return; }
+  });
+  return out;
 }
 function polyArea2(poly) { let a = 0; for (let i = 0, j = poly.length - 1; i < poly.length; j = i++) a += poly[j][0] * poly[i][1] - poly[i][0] * poly[j][1]; return a / 2; }
 
@@ -188,6 +240,16 @@ export function drawAtlas(ctx, A, V, dpr, hover = -1) {
   ctx.setTransform(T.a * dpr, T.b * dpr, T.c * dpr, T.d * dpr, T.e * dpr, T.f * dpr);
   ctx.imageSmoothingEnabled = true; ctx.imageSmoothingQuality = 'high';
   const b = A.bounds;
+  // context water outside the map (only worth it when the view reaches past the land bitmap)
+  if (A.water) {
+    const R0 = (Math.hypot(V.w, V.h) / 2) / s;
+    if (V.cx - R0 < b.minX || V.cx + R0 > b.maxX || V.cz - R0 < b.minZ || V.cz + R0 > b.maxZ) {
+      ctx.lineCap = 'round'; ctx.lineJoin = 'round';
+      ctx.fillStyle = AT.water; ctx.fill(A.water.area, 'evenodd');
+      ctx.strokeStyle = AT.water; for (const r of A.water.rivers) { ctx.lineWidth = Math.max(r.w, 2 / s); ctx.stroke(r.P); }
+      ctx.strokeStyle = AT.waterEdge; ctx.lineWidth = 1.2 / s; ctx.stroke(A.water.area);
+    }
+  }
   ctx.drawImage(A.land, b.minX, b.minZ, b.maxX - b.minX, b.maxZ - b.minZ);
   // visible world rectangle (rotation-safe: radius around the centre)
   const R = (Math.hypot(V.w, V.h) / 2) / s;
@@ -199,9 +261,18 @@ export function drawAtlas(ctx, A, V, dpr, hover = -1) {
     // buildings
     ctx.fillStyle = AT.bld; for (const c of vis) ctx.fill(c.bld);
     ctx.fillStyle = AT.hero; for (const c of vis) ctx.fill(c.hero);
-    if (close) {
-      ctx.lineWidth = px(0.8); ctx.strokeStyle = AT.bldEdge; for (const c of vis) ctx.stroke(c.bld);
+    for (const key in AT.cat) { ctx.fillStyle = AT.cat[key][0]; for (const c of vis) if (c.cat[key]) ctx.fill(c.cat[key].P); }
+    // subtle edges from mid zoom; tinted travel places get their category's darker edge, heroes a heavier one
+    if (V.half < 800) {
+      ctx.lineWidth = px(close ? 0.8 : 0.6); ctx.strokeStyle = AT.bldEdge; for (const c of vis) ctx.stroke(c.bld);
       ctx.lineWidth = px(1); ctx.strokeStyle = AT.heroEdge; for (const c of vis) ctx.stroke(c.hero);
+      for (const key in AT.cat) {
+        ctx.strokeStyle = AT.cat[key][1];
+        ctx.lineWidth = px(0.9); for (const c of vis) if (c.cat[key]) ctx.stroke(c.cat[key].P);
+        ctx.lineWidth = px(1.6); for (const c of vis) if (c.cat[key]) ctx.stroke(c.cat[key].H);
+      }
+    }
+    if (close) {
       ctx.lineWidth = px(1); ctx.strokeStyle = AT.foot; ctx.setLineDash([px(2.5), px(2.5)]);
       for (const c of vis) ctx.stroke(c.foot);
       ctx.setLineDash([]);
@@ -312,7 +383,9 @@ export function drawAtlasLabels(ctx, A, V, T, free) {
   // --- POIs (drawn first: they own their spots) ---
   const priMax = half < 300 ? 3 : half < 700 ? 2 : half < 2700 ? 1 : 0;
   const R = 9.5;
-  const pois = A.pois.filter((p) => p.pri <= priMax).sort((a, b) => a.pri - b.pri);
+  // priority order: lower pri first; within a pri, travel places (built hotspots first) before plain map features
+  const rank = (p) => p.pri * 4 + (p.travel ? (p.built ? 0 : 1) : 2);
+  const pois = A.pois.filter((p) => p.pri <= priMax).sort((a, b) => rank(a) - rank(b));
   for (const p of pois) {
     atlasToScreen(T, p.x, p.z, S);
     if (!onScreen(S.x, S.y, 20)) continue;

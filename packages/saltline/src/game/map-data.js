@@ -148,7 +148,7 @@ export function pois(zone, { vps = [], categoryOf = null } = {}) {
     if (!v || v.aerial || /^props-/.test(v.id || '')) continue;
     const cat = v.catName || v.cat || (categoryOf ? categoryOf(v) : 'Academic');
     const c = Array.isArray(v.c) ? v.c : [v.x, v.z];
-    add({ id: v.id, name: v.label || v.id, cls: CAT[cat] || 'university', x: +c[0], z: +c[1], pri: v.status === 'built' ? 0 : 1, travel: v.id });
+    add({ id: v.id, name: v.label || v.id, cls: CAT[cat] || 'university', x: +c[0], z: +c[1], pri: v.status === 'built' ? 0 : 1, travel: v.id, built: v.status === 'built' });
   }
   // 2. named areas: parks, golf, sports grounds, water
   for (const a of (zone && zone.areas) || []) {
@@ -158,7 +158,16 @@ export function pois(zone, { vps = [], categoryOf = null } = {}) {
     if (k === 'park' || k === 'woods' || k === 'garden') add({ name: a.name, cls: 'park', x, z, pri: A > 40000 ? 1 : 2 });
     else if (k === 'golf_course') add({ name: a.name, cls: 'golf', x, z, pri: 1 });
     else if (k === 'pitch' || k === 'track') add({ name: a.name, cls: 'sport', x, z, pri: A > 20000 ? 1 : 2 });
-    else if (k === 'water' && A > 15000) add({ name: a.name, cls: 'water', x, z, pri: 1 });
+    else if (k === 'water' && A > 15000) {
+      // a river's area centroid usually falls on land: anchor the label on its own centreline instead, at the point
+      // nearest the campus (Bell Tower origin); drop it when the centroid is outside and no centreline matches
+      if (inside(a, x, z)) add({ name: a.name, cls: 'water', x, z, pri: 1 });
+      else {
+        let best = null, bd = Infinity;
+        for (const w of (zone && zone.waterways) || []) if (w.name === a.name) for (const [px, pz] of w.points || []) { const d = Math.hypot(px, pz); if (d < bd) { bd = d; best = [px, pz]; } }
+        if (best) add({ name: a.name, cls: 'water', x: best[0], z: best[1], pri: 1 });
+      }
+    }
   }
   for (const f of (zone && zone.fields) || []) if (f.name && f.poly && f.poly.length > 2) { const [x, z] = polyCentre(f.poly); add({ name: f.name, cls: 'sport', x, z, pri: 2 }); }
   // 3. tagged buildings: food, shops, sports, libraries, stadiums
@@ -183,3 +192,5 @@ export function pois(zone, { vps = [], categoryOf = null } = {}) {
   }
   return out;
 }
+function inRing(poly, x, z) { let r = false; for (let i = 0, j = poly.length - 1; i < poly.length; j = i++) { const [ax, az] = poly[j], [bx, bz] = poly[i]; if ((az > z) !== (bz > z) && x < ((bx - ax) * (z - az)) / (bz - az) + ax) r = !r; } return r; }
+const inside = (a, x, z) => inRing(a.poly, x, z) && !(a.holes || []).some((h) => inRing(h, x, z));

@@ -442,8 +442,8 @@ export function createMinimap3D(G, opts = {}) {
 .ft-mm-a{display:none}
 .ft-mm.big.atlas .ft-mm-a{display:block}
 .ft-mm.big.atlas .ft-mm-c{visibility:hidden}
-.ft-mm.big.atlas .ft-mm-w{background:#1f6a59}
-.ft-mm.big.atlas.light .ft-mm-w{background:#e7edd8}
+.ft-mm.big.atlas .ft-mm-w{background:#dde3cc}
+.ft-mm.big.atlas.dark .ft-mm-w{background:#1d3f3c}
 .ft-mm-k{margin-top:6px;text-align:center;font:600 9px/1 ui-monospace,Menlo,monospace;letter-spacing:.16em;text-transform:uppercase;color:rgba(232,220,190,.9);text-shadow:0 1px 2px rgba(0,0,0,.8)}
 .ft-mm-k kbd{font:inherit;font-size:8px;padding:1px 3px;border:1px solid rgba(207,185,145,.6);border-radius:3px;color:#ffe2a6}
 .ft-mm.big{position:fixed;left:50%;top:50%;transform:translate(-50%,-50%);z-index:60}
@@ -479,21 +479,23 @@ export function createMinimap3D(G, opts = {}) {
   let world = null, sig = '', visible = true, big = false, zi = 1, acc = 1, lastBuildTry = -1e9, frame = 0;
   const bigView = { x: 0, z: 0, half: 500, rot: 0, tilt: false, cursor: null, drag: null, moved: 0, hover: null };
   let cssW = 200, cssH = 200, pxW = 0, pxH = 0, stats = { ms: 0, n: 0, last: 0 };
-  // big-map style: '3d' (default, the vibrant baked model), 'atlas' (flat dark street atlas, the owner's Apple Maps
-  // dark-mode reference) or 'light' (the same atlas in Apple Maps day colours). B cycles; the switch picks.
-  const STYLES = ['3d', 'atlas', 'light'], STYLE_NAMES = { '3d': '3D', atlas: 'DARK', light: 'LIGHT' };
+  // big-map style: '3d' (default, the vibrant baked model), 'atlas' (flat Apple Maps style street atlas in day colours:
+  // pastel land use, white streets, category-tinted buildings) or 'dark' (the same atlas in Apple Maps dark mode, the
+  // owner's screenshot). B cycles; the switch picks.
+  const STYLES = ['3d', 'atlas', 'dark'], STYLE_NAMES = { '3d': '3D', atlas: 'LIGHT', dark: 'DARK' };
   const lsGet = (k) => { try { return localStorage.getItem(k); } catch { return null; } };
-  let style = STYLES.find((s) => s === (param('mmstyle') || lsGet('ft-mm-style'))) || '3d';
+  const styleAlias = (s) => (s === 'light' ? 'atlas' : s);
+  let style = STYLES.find((s) => s === styleAlias(param('mmstyle') || lsGet('ft-mm-style'))) || '3d';
   let atlas = null, AT = null, atlasKey = '', poiHits = [], switchBox = null;
   const atlasCache = {}; // palette -> { world, A }
   const flat = () => style !== '3d';
   const isAtlas = () => big && flat() && !!atlas;
   const nextStyle = () => STYLES[(STYLES.indexOf(style) + 1) % STYLES.length];
-  const applyClasses = () => { el.classList.toggle('atlas', flat()); el.classList.toggle('light', style === 'light'); };
+  const applyClasses = () => { el.classList.toggle('atlas', flat()); el.classList.toggle('dark', style === 'dark'); };
   applyClasses();
   function ensureAtlas() {
     if (!world || !flat()) return null;
-    const pal = style === 'light' ? 'light' : 'dark', c = atlasCache[pal];
+    const pal = style === 'dark' ? 'dark' : 'light', c = atlasCache[pal];
     if (c && c.world === world && c.A) { if (atlas !== c.A) { atlas = c.A; atlasKey = ''; } return atlas; }
     atlas = null; atlasKey = '';
     try {
@@ -506,7 +508,7 @@ export function createMinimap3D(G, opts = {}) {
     return atlas;
   }
   function setStyle(s) {
-    style = STYLES.includes(s) ? s : '3d';
+    s = styleAlias(s); style = STYLES.includes(s) ? s : '3d';
     try { localStorage.setItem('ft-mm-style', style); } catch { /* */ }
     applyClasses();
     if (flat()) ensureAtlas(); else atlas = null;
@@ -615,6 +617,18 @@ export function createMinimap3D(G, opts = {}) {
     ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
     ctx.lineJoin = 'round'; ctx.lineWidth = Math.max(2.5, px * 0.28); ctx.strokeStyle = halo; ctx.strokeText(t, 0, 0);
     ctx.fillStyle = fill; ctx.fillText(t, 0, 0);
+    ctx.restore();
+  }
+  /** hover tooltip: a dark rounded pill above the cursor, so it reads over the map labels */
+  function tip(t, x, y) {
+    ctx.save();
+    ctx.font = `700 13px "Saira Condensed","Arial Narrow",system-ui,sans-serif`;
+    const w = ctx.measureText(t).width + 18, h = 22, cx = clamp(x, w / 2 + 6, cssW - w / 2 - 6), cy = clamp(y, h / 2 + 40, cssH - h / 2 - 30);
+    ctx.shadowColor = 'rgba(0,0,0,.35)'; ctx.shadowBlur = 6; ctx.shadowOffsetY = 1;
+    ctx.beginPath(); ctx.roundRect ? ctx.roundRect(cx - w / 2, cy - h / 2, w, h, h / 2) : ctx.rect(cx - w / 2, cy - h / 2, w, h);
+    ctx.fillStyle = 'rgba(18,20,26,.92)'; ctx.fill(); ctx.shadowColor = 'transparent';
+    ctx.lineWidth = 1; ctx.strokeStyle = 'rgba(207,185,145,.8)'; ctx.stroke();
+    ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillStyle = '#ffffff'; ctx.fillText(t, cx, cy + 0.5);
     ctx.restore();
   }
   function sideOf(e) {
@@ -772,12 +786,12 @@ export function createMinimap3D(G, opts = {}) {
     if (v.hoverPoi) {
       const p = v.hoverPoi.poi;
       const t = p.name + (p.travel && canTravel() ? '  ·  click to travel' : '');
-      text(t, clamp(v.hoverPoi.x + 10, 120, cssW - 120), v.hoverPoi.y - 18, 13, '#ffffff', 'rgba(10,10,14,.9)', 700);
+      tip(t, v.hoverPoi.x + 10, v.hoverPoi.y - 24);
     } else if (v.hover) {
       const b = world && world.blds[v.hover.bi];
       if (b) {
         const t = (b.name || b.code || 'Building') + (canTravel() ? '  ·  click to travel' : '');
-        text(t, clamp(v.hover.x, 120, cssW - 120), v.hover.y - 18, 13, '#ffffff', 'rgba(10,10,14,.9)', 700);
+        tip(t, v.hover.x, v.hover.y - 24);
       }
     }
     if (v.cursor && document.pointerLockElement) {
@@ -793,7 +807,7 @@ export function createMinimap3D(G, opts = {}) {
     ctx.save();
     const rr = (x0, y0, w0, h0, r) => { ctx.beginPath(); ctx.roundRect ? ctx.roundRect(x0, y0, w0, h0, r) : ctx.rect(x0, y0, w0, h0); };
     rr(x, y, w, h, h / 2); ctx.fillStyle = 'rgba(16,20,26,.78)'; ctx.fill(); ctx.lineWidth = 1; ctx.strokeStyle = 'rgba(207,185,145,.75)'; ctx.stroke();
-    const on = STYLES.indexOf(style), ON = ['#e9c46a', '#3d7bea', '#f2efe6'], ONT = ['#1d1a14', '#ffffff', '#23262d'];
+    const on = STYLES.indexOf(style), ON = ['#e9c46a', '#f2efe6', '#3d7bea'], ONT = ['#1d1a14', '#23262d', '#ffffff'];
     rr(x + 2 + on * seg, y + 2, seg, h - 4, (h - 4) / 2); ctx.fillStyle = ON[on]; ctx.fill();
     ctx.font = `700 11px "Saira Condensed","Arial Narrow",system-ui,sans-serif`; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
     STYLES.forEach((s, i) => { ctx.fillStyle = i === on ? ONT[i] : 'rgba(255,255,255,.75)'; ctx.fillText(STYLE_NAMES[s], x + 2 + seg * (i + 0.5), y + h / 2 + 0.5); });
@@ -876,7 +890,8 @@ export function createMinimap3D(G, opts = {}) {
   }
   /** keep the map filling the big view where it can (north-up; rotated views only clamp the centre to the map) */
   function clampView() {
-    const b = world && world.zoneBounds;
+    // the atlas also shows the context just outside the map (the Wabash along its real course): let it pan there
+    const b = (isAtlas() && atlas.ctxBounds) || (world && world.zoneBounds);
     if (!b) return;
     const v = bigView, hz = v.half, hx = v.half * (cssW / Math.max(1, cssH));
     const rotated = Math.abs(Math.sin(v.rot)) > 0.02 || v.tilt;

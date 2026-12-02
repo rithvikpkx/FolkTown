@@ -813,12 +813,16 @@ function buildTower(NB, FB, c, ter, TER) {
   // charcoal wall carrying the silver ROSS-ADE STADIUM wordmark over the Motion P (purduesports p15)
   // the whole street face is charcoal standing-seam metal down to a low brick plinth (purduesports p15); the suite
   // levels show as narrow recessed glass slots in the metal, not as pale bands
-  const gB = Math.min(TER - 0.2, gW + 3.6);
+  // the plinth top follows the planar west apron (it climbs north along the street; steeper with vertical exaggeration)
+  // so the brick always shows about 3 m above the paving instead of a fixed level buried at the high end
+  const gN = ter(xb - 4, z0), gS = ter(xb - 4, z1);
+  const gB = (z) => Math.min(TER - 0.2, Math.max(gW + 1.2, gN + ((z - z0) / (z1 - z0)) * (gS - gN) + 3.0));
   const wf = (x, za_, zb_, glass = true) => {
-    qn(NB.brick, [x, gW, za_], [x, gW, zb_], [x, gB, zb_], [x, gB, za_], [-1, 0, 0], undefined, c.brick);
-    qn(NB.brick, [x - 0.1, gB, za_], [x - 0.1, gB, zb_], [x - 0.1, gB + 0.3, zb_], [x - 0.1, gB + 0.3, za_], [-1, 0, 0], undefined, c.conc2); // cap
-    qn(NB.panel, [x, gB, za_], [x, gB, zb_], [x, par, zb_], [x, par, za_], [-1, 0, 0], undefined, c.metalD);
-    for (let z = za_ + 0.3; z < zb_ - 0.1; z += 0.9) beam(NB.panel, [x - 0.04, gB + 0.3, z], [x - 0.04, par - 0.1, z], 0.07, 0.08, shade(c.metalD, 0.8)); // standing-seam ribs
+    const ba = gB(za_), bb = gB(zb_);
+    qn(NB.brick, [x, gW, za_], [x, gW, zb_], [x, bb, zb_], [x, ba, za_], [-1, 0, 0], undefined, c.brick);
+    qn(NB.brick, [x - 0.1, ba, za_], [x - 0.1, bb, zb_], [x - 0.1, bb + 0.3, zb_], [x - 0.1, ba + 0.3, za_], [-1, 0, 0], undefined, c.conc2); // cap
+    qn(NB.panel, [x, ba, za_], [x, bb, zb_], [x, par, zb_], [x, par, za_], [-1, 0, 0], undefined, c.metalD);
+    for (let z = za_ + 0.3; z < zb_ - 0.1; z += 0.9) beam(NB.panel, [x - 0.04, gB(z) + 0.3, z], [x - 0.04, par - 0.1, z], 0.07, 0.08, shade(c.metalD, 0.8)); // standing-seam ribs
     if (glass) for (const L of LV) {
       gq(NB.glass, x - 0.09, TER + L.y0 + 1.4, TER + L.y1 - 0.9, za_ + 3.0, zb_ - 3.0, -1, 1.6);
     }
@@ -832,15 +836,15 @@ function buildTower(NB, FB, c, ter, TER) {
   sign(NB.sign, XT, 22, [1, 0], 19, TER + 20.55, TER + 22.45, SG.puTower, 0.1);
   sign(NB.sign, XT, -26, [1, 0], 19, TER + 20.55, TER + 22.45, SG.raTower, 0.1);
   for (const [za_, nz] of [[-13.2, -1], [6.9, 1]]) {
-    qn(NB.brick, [xb, gW, za_], [-105, gW, za_], [-105, gB, za_], [xb, gB, za_], [0, 0, nz], undefined, c.brick);
-    qn(NB.panel, [xb, gB, za_], [-105, gB, za_], [-105, par, za_], [xb, par, za_], [0, 0, nz], undefined, c.metalD);
+    qn(NB.brick, [xb, gW, za_], [-105, gW, za_], [-105, gB(za_), za_], [xb, gB(za_), za_], [0, 0, nz], undefined, c.brick);
+    qn(NB.panel, [xb, gB(za_), za_], [-105, gB(za_), za_], [-105, par, za_], [xb, par, za_], [0, 0, nz], undefined, c.metalD);
   }
   fillRing(NB.panel, [[xb, -13.2], [xb, 6.9], [-105, 6.9], [-105, -13.2]], par, c.roof);
   // far LOD tower
   boxL(FB.panel, xb, XT, gW, par, z0, z1, c.white2, 0.5, { top: false });
   fillRing(FB.panel, [[XT, z0], [XT, z1], [xb, z1], [xb, z0]], par, c.steelL, false, 0.25);
-  qn(FB.panel, [xb - 0.05, gW, z1], [xb - 0.05, gW, z0], [xb - 0.05, gB, z0], [xb - 0.05, gB, z1], [-1, 0, 0], undefined, c.brick2);
-  qn(FB.panel, [xb - 0.05, gB, z1], [xb - 0.05, gB, z0], [xb - 0.05, par, z0], [xb - 0.05, par, z1], [-1, 0, 0], undefined, c.metalD);
+  qn(FB.panel, [xb - 0.05, gW, z1], [xb - 0.05, gW, z0], [xb - 0.05, gB(z0), z0], [xb - 0.05, gB(z1), z1], [-1, 0, 0], undefined, c.brick2);
+  qn(FB.panel, [xb - 0.05, gB(z1), z1], [xb - 0.05, gB(z0), z0], [xb - 0.05, par, z0], [xb - 0.05, par, z1], [-1, 0, 0], undefined, c.metalD);
   boxL(FB.panel, -105, xb, gW, par, -13.2, 6.9, c.metalD, 0.5, { top: false });
   for (const [zf, nz] of [[z0, -1], [z1, 1]]) qn(FB.panel, [XT - 7, gW, zf + nz * 0.05], [xb, gW, zf + nz * 0.05], [xb, par, zf + nz * 0.05], [XT - 7, par, zf + nz * 0.05], [0, 0, nz], undefined, c.metalD);
   for (const L of LV) {

@@ -45,8 +45,9 @@ What the load does now:
 - **Deferred hotspots** (`lod.defer`, contract at the top of `campus/hifi/hotspots.js`): modules far from the core (the airport field) are built after `__ready`, one at a time, when the rendered camera comes within `buildAt`. Each gets the same post-processing as an eager module.
 - **Texture prewarm** (`hifi/prewarm.js`): every texture is ranked by distance from the spawn camera. Image textures are decoded off the main thread (`fetch` → `createImageBitmap(blob)`) for at most 800 ms, then the nearest are uploaded for 900 ms. The rest trickle in after ready, nearest to the current camera first, 3 ms a frame. Was about 3 s of synchronous decoding inside `texSubImage2D`.
 - **Shaders:** `compileAsync` with the main render target's state starts first, so programs link in parallel while textures decode. three's per-program `checkShaderErrors` (three synchronous GPU round trips per program, about 0.9 s) is off during the load. After ready, programs are checked a dozen at a time once they report completion, and link failures are still logged as console errors. `?glcheck=1` keeps three's check.
-- **Reflection probes** (`hifi/probes.js`): captured after ready, starting 120 frames in. One cube face every other frame, far plane 400 m. About 0.4 s of work in total, 60 ms worst step. The load used to spend 0.6 to 1.1 s on them.
-- **Interior cube probe** (`game/render.js`, team world comment): when the camera opens more than 30 m outside the interior box, the capture runs 2.5 s after ready and its programs compile in parallel. `?interior=sync` restores the old order.
+- **Reflection probes** (`hifi/probes.js`): captured after ready, starting 120 frames in. One cube face every other frame, far plane 400 m. About 0.4 s of work in total, 60 ms worst step. The load used to spend 0.6 to 1.1 s on them. Probes are 256 px so their cube-UV size matches the sky PMREM: the program key is unchanged when a probe is assigned to the ~200 glossy materials, so assigning them no longer recompiles anything.
+- **Interior cube probe** (`game/render.js`, team world comment): when the camera opens more than 30 m outside the interior box, the capture runs 2.5 s after ready, one cube face per frame, then PMREM in its own frame, then `compileAsync` against the new environment; only after that are `interiorEnv` and the interior envMaps swapped. Worst step 27–90 ms (was one 220–250 ms frame). `?interior=sync` restores the old order.
+- **Texture trickle after ready** rescans the scene for new textures every 300 frames, incrementally at 2 ms a frame (was a full traverse with a forced `updateMatrixWorld` every 120 frames, about 100 ms each).
 - **Trees** (`env/trees.js`): crown and trunk geometries and the bark texture are built once per page and shared by the ~26 `buildWalkTrees` callers. Was 1.3 s of the load and 30 duplicate textures.
 - **Enemies:** only spawn points within 260 m of the player are scored.
 - **Fonts:** the Google Fonts CSS no longer blocks DOMContentLoaded.
@@ -59,7 +60,11 @@ What the load does now:
 | heap | 1.45–1.8 GB | 2.5 GB | 1.65 GB |
 | hitches in the 4 s after ready | | | walk worst 245 ms (2 frames over 100 ms), shooter worst 94 ms |
 
-The map grew by about 15 hotspots between the baseline and ec15096, and the machine load varies ±30%. Shooter mode still spends about 2.3 s between `levelReady` and the first frame (first-frame shadow and viewmodel programs); that is the next target.
+On 3704ad9 (stepped interior probe, incremental rescan, 256 px probes), same loaded machine: walk worst frame 368 → 162 ms (two frames over 100 ms), shooter 250 → 100–158 ms; ready 6.5–10 s depending on load (the coordinator's check on 50d1baa: default 6.5 s, walk 5.9 s).
+
+The shooter's `levelReady` → first frame gap (about 1 s) is GPU-bound: a CPU profile of it (`FROM=levelReady tools/alt-world-cpu.mjs`) shows the main thread mostly idle while the GPU process works through texture uploads, mip generation and first draws. Moving texture budget between before and after `levelReady` (`?warmtex=0…900`) does not change the total. The real fix is compressed (KTX2) or smaller far textures.
+
+The map grew by about 15 hotspots between the baseline and ec15096, and the machine load varies ±30%. Shooter mode spent about 2.3 s between `levelReady` and the first frame at 0e16df2; it is about 1 s now (see below).
 
 fps (M5 Pro, uncapped, 1280×720): union about 120–250, mall 68–105, aerial 110–140, with 500–1,300 draw calls and 2.9–4.3 M triangles.
 
@@ -69,6 +74,8 @@ Rules for other teams:
 - Distance tests must use the rendered camera. Shot tools and fly mode move the camera after `level.update`; `hifi/index.js` keeps it in `camSeen`.
 - Keep far meshes merged (one draw per material) and textures at 1K or less beyond 150 m.
 - Use `buildWalkTrees` rather than private tree geometry, so the geometry is shared.
+- Grass tufts stay off every hotspot solid. For paving that is not a solid, return `noGrass: [[x,z]...][]` from `build()`, or flatten the pad with `G.terrain.flattenPoly(poly, y, blend, { paved: true })`. Mackey's SW plaza and the Kozuch/FPC forecourt use `noGrass`.
+- props-statue is now `terrainAware`: it flattens a 10 m disc under the pedestal, gravel and bed, and drapes its walks and railings on the terrain, instead of the loader flattening its whole 30 m bbox to the pedestal height (which buried the west half of the FPC pavilion front).
 
 Tools:
 

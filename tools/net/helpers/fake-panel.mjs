@@ -693,8 +693,9 @@ export async function startFakePanel(opts = {}) {
  * Source for a stub game-server bundle that behaves like packages/server where the deploy can
  * see it: it reads `.env` beside itself (real environment variables win), needs the collision
  * files, listens on SERVER_PORT (TLS when TLS_CERT_FILE and TLS_KEY_FILE are set), answers
- * /healthz with `{ ok, version, node, startedAt, … }`, and drains on `drain`, `stop`, SIGINT or
- * SIGTERM (503, then exit 0).
+ * /healthz with `{ ok, version, node, startedAt, … }`, accepts WebSocket upgrades from origins in
+ * ALLOWED_ORIGINS (403 otherwise) and closes them on the first frame, and drains on `drain`,
+ * `stop`, SIGINT or SIGTERM (503, then exit 0).
  *
  * @param {{ version: string, ignoreDrain?: boolean, crash?: boolean, reportNode?: string }} opts
  *   `ignoreDrain` keeps it running until killed; `crash` exits 1 at startup; `reportNode`
@@ -707,6 +708,7 @@ export function stubServerSource(opts) {
     reportNode: opts.reportNode ?? null,
   });
   return `// Stub game server for tools/net/deploy-danbot.test.ts.
+import { createHash } from 'node:crypto';
 import { existsSync, readFileSync } from 'node:fs';
 import http from 'node:http';
 import https from 'node:https';
@@ -767,6 +769,28 @@ const server = cert
   ? https.createServer({ cert: readFileSync(resolve(here, cert)), key: readFileSync(resolve(here, key)) }, handler)
   : http.createServer(handler);
 server.listen(port, '127.0.0.1', () => console.log('stub ' + VERSION + ' listening on ' + port));
+// WebSocket handshakes, checked against ALLOWED_ORIGINS the way packages/server does (* is one
+// label); the socket closes on the first frame, which is all ws-check needs.
+const allowedOrigins = (setting('ALLOWED_ORIGINS') || '').split(',').filter(Boolean);
+const originAllowed = (origin) =>
+  origin === undefined ||
+  allowedOrigins.length === 0 ||
+  allowedOrigins.some((p) =>
+    new RegExp('^' + p.split('*').map((s) => s.replace(/[.?+^$()[\\]{}|\\\\/]/g, '\\\\$&')).join('[a-z0-9-]*') + '$').test(origin));
+server.on('upgrade', (req, socket) => {
+  socket.on('error', () => {});
+  if (draining || !originAllowed(req.headers.origin)) {
+    const status = draining ? '503 Service Unavailable' : '403 Forbidden';
+    socket.end('HTTP/1.1 ' + status + '\\r\\nConnection: close\\r\\nContent-Length: 0\\r\\n\\r\\n');
+    return;
+  }
+  const accept = createHash('sha1')
+    .update(req.headers['sec-websocket-key'] + '258EAFA5-E914-47DA-95CA-C5AB0DC85B11')
+    .digest('base64');
+  socket.write('HTTP/1.1 101 Switching Protocols\\r\\nUpgrade: websocket\\r\\nConnection: Upgrade\\r\\n' +
+    'Sec-WebSocket-Accept: ' + accept + '\\r\\n\\r\\n');
+  socket.on('data', () => socket.end());
+});
 function drain(why) {
   if (OPTS.ignoreDrain) {
     console.log('ignoring ' + why);

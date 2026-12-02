@@ -95,6 +95,7 @@ export const CLOUDFLARE_FALLBACK = [
 /** Mirrors DEFAULT_ORIGINS in packages/server/src/config.ts, which ALLOWED_ORIGINS replaces. */
 export const SERVER_DEFAULT_ORIGINS = [
   'https://folktown.rithvik.si',
+  'https://folktown.vercel.app',
   'http://localhost:5173',
   'http://127.0.0.1:5173',
   'http://localhost:4173',
@@ -1824,20 +1825,26 @@ async function resolveA(host) {
 }
 
 /**
- * Diagnoses `https://<host>/healthz` through Cloudflare and returns one keyword (see --help).
+ * Diagnoses `https://<host>/healthz` through Cloudflare and returns one keyword (see --help). With
+ * `dnsOnly` it stops after the DNS checks and returns `dns-ok` for a proxied record.
  *
+ * @param {string} host
+ * @param {string[]} ranges Cloudflare's address ranges.
+ * @param {number} [timeoutMs]
+ * @param {{ dnsOnly?: boolean, resolve4?: (host: string) => Promise<string[]> }} [opts]
  * @returns {Promise<{ result: string, ips?: string[], status?: number, error?: string }>}
  */
-export async function probeHost(host, ranges, timeoutMs = 15_000) {
+export async function probeHost(host, ranges, timeoutMs = 15_000, opts = {}) {
   let ips;
   try {
-    ips = await resolveA(host);
+    ips = await (opts.resolve4 ?? resolveA)(host);
   } catch {
     return { result: 'dns-missing' };
   }
   if (ips.length === 0) return { result: 'dns-missing' };
   const cloudflare = cloudflareBlockList(ranges);
   if (!ips.every((ip) => cloudflare.check(ip, 'ipv4'))) return { result: 'dns-not-proxied', ips };
+  if (opts.dnsOnly) return { result: 'dns-ok', ips };
   const ip = ips[0];
   const lookup = (_name, options, callback) =>
     options?.all ? callback(null, [{ address: ip, family: 4 }]) : callback(null, ip, 4);
@@ -1859,6 +1866,67 @@ export async function probeHost(host, ranges, timeoutMs = 15_000) {
     530: 'origin-dns-error',
   };
   return { result: byStatus[h.status] ?? `other-${h.status}`, ips, status: h.status };
+}
+
+const NO_SUCH_NAME = new Set(['ENOTFOUND', 'ENODATA']);
+const CLOUDFLARE_NS_RE = /\.ns\.cloudflare\.com$/;
+
+async function resolveNs(name) {
+  const resolver = new dns.promises.Resolver({ timeout: 4000, tries: 2 });
+  resolver.setServers(['1.1.1.1', '1.0.0.1']);
+  try {
+    return await resolver.resolveNs(name);
+  } catch (e) {
+    if (NO_SUCH_NAME.has(e.code)) throw e;
+    return dns.promises.resolveNs(name);
+  }
+}
+
+/**
+ * Finds the DNS zone holding `host` (the nearest of the host and its parents with NS records) and
+ * whether Cloudflare's name servers serve it.
+ *
+ * @param {string} host
+ * @param {{ resolveNs?: (name: string) => Promise<string[]> }} [opts]
+ * @returns {Promise<{ result: 'ok' | 'not-cloudflare' | 'missing' | 'no-answer', zone?: string,
+ *   ns?: string[], error?: string }>}
+ */
+export async function nsCheck(host, opts = {}) {
+  const lookup = opts.resolveNs ?? resolveNs;
+  const labels = host.toLowerCase().split('.');
+  for (let i = 0; i + 2 <= labels.length; i++) {
+    const zone = labels.slice(i).join('.');
+    let found;
+    try {
+      found = await lookup(zone);
+    } catch (e) {
+      if (NO_SUCH_NAME.has(e?.code)) continue;
+      return { result: 'no-answer', zone, error: e?.code ?? e?.message ?? String(e) };
+    }
+    if (found.length === 0) continue;
+    const ns = found.map((n) => n.toLowerCase().replace(/\.$/, '')).sort();
+    const onCloudflare = ns.every((n) => CLOUDFLARE_NS_RE.test(n));
+    return { result: onCloudflare ? 'ok' : 'not-cloudflare', zone, ns };
+  }
+  return { result: 'missing' };
+}
+
+async function cmdNsCheck(config, values, io) {
+  const host = values.host ?? config.GAME_SERVER_HOST;
+  if (!host) throw new UsageError('ns-check needs --host, or GAME_SERVER_HOST in .env.deploy.');
+  const r = await nsCheck(host);
+  if (r.result === 'ok') {
+    io.out(`ok: ${r.zone} is on Cloudflare (${r.ns.join(', ')})`);
+    return 0;
+  }
+  if (r.result === 'not-cloudflare') {
+    io.out(`fail: ${r.zone} uses ${r.ns.join(', ')}, not Cloudflare's name servers`);
+  } else if (r.result === 'missing') {
+    io.out(`fail: ${siteDomain(host.toLowerCase())} isn't in DNS yet`);
+  } else {
+    io.out(`fail: no answer about ${r.zone}'s name servers (${r.error})`);
+  }
+  return 1;
 }
 
 function median(values) {
@@ -2043,10 +2111,12 @@ Commands (the setup script uses these; each prints a short answer):
   get FIELD                    Print one of: ${GET_FIELDS.join(', ')}.
   parse-id URL|ID              Print the server ID in a panel URL.
   health [--direct|--url U]    Print what /healthz answers.
-  probe [--host H]             Check https://H/healthz through Cloudflare and print one word: ok,
-                               dns-missing, dns-not-proxied, edge-tls-pending, edge-unreachable,
+  probe [--host H] [--dns-only]   Check https://H/healthz through Cloudflare and print one word:
+                               ok, dns-missing, dns-not-proxied, edge-tls-pending, edge-unreachable,
                                draining, origin-unreachable, origin-tls-failed, origin-cert-invalid,
-                               origin-error, origin-dns-error or other-<status>.
+                               origin-error, origin-dns-error or other-<status>. --dns-only stops
+                               after the DNS checks and prints dns-ok for a proxied record.
+  ns-check [--host H]          Check that Cloudflare's name servers serve the domain.
   cert-check [--cert F --key F --host H]   Check an origin certificate and its key.
   rtt (--url U | --host H --port P) [--count N]   Median round trip in ms.
   ws-check [--url U] [--origin O|none]     Open a WebSocket the way the game does.
@@ -2072,6 +2142,7 @@ const OPTIONS = {
   key: { type: 'string' },
   origin: { type: 'string' },
   count: { type: 'string' },
+  'dns-only': { type: 'boolean' },
   help: { type: 'boolean', short: 'h' },
 };
 
@@ -2084,6 +2155,7 @@ const ARITY = {
   'parse-id': 1,
   health: 0,
   probe: 0,
+  'ns-check': 0,
   'cert-check': 0,
   rtt: 0,
   'ws-check': 0,
@@ -2133,9 +2205,14 @@ async function runCommand(command, rest, values, io) {
     const host = values.host ?? config.GAME_SERVER_HOST;
     if (!host) throw new UsageError('probe needs --host, or GAME_SERVER_HOST in .env.deploy.');
     const cf = await fetchCloudflareRanges({ url: config.CLOUDFLARE_IPS_URL, fetch: io.fetch });
-    io.out((await probeHost(host, cf.ranges)).result);
+    const r = await probeHost(host, cf.ranges, 15_000, { dnsOnly: values['dns-only'] === true });
+    if (r.result === 'dns-not-proxied') {
+      io.err(`note: ${host} points at ${r.ips.join(', ')}, which isn't Cloudflare's proxy`);
+    }
+    io.out(r.result);
     return 0;
   }
+  if (command === 'ns-check') return cmdNsCheck(config, values, io);
   if (command === 'cert-check') return cmdCertCheck(config, values, io, envFile);
   if (command === 'rtt') return cmdRtt(values, io);
   return cmdWsCheck(config, values, io);

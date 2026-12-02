@@ -50,6 +50,7 @@ export const DEFAULT_PORT = 8787;
 
 export const DEFAULT_ORIGINS: readonly string[] = [
   'https://folktown.rithvik.si',
+  'https://folktown.vercel.app',
   'http://localhost:5173',
   'http://127.0.0.1:5173',
   'http://localhost:4173',

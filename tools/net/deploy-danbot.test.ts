@@ -21,17 +21,22 @@ import { join } from 'node:path';
 import { parseEnv } from 'node:util';
 import { gzipSync } from 'node:zlib';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { DEFAULT_ORIGINS } from '../../packages/server/src/config.ts';
 import {
   allowedOrigins,
   buildServerEnv,
+  CLOUDFLARE_FALLBACK,
   checkCertPair,
   checkCollisionFiles,
   compareVersions,
   DeployError,
   main,
+  nsCheck,
   parseEnvText,
   planLayout,
+  probeHost,
   runDeploy,
+  SERVER_DEFAULT_ORIGINS,
   upsertEnvFile,
   versionFromBundle,
 } from './deploy-danbot.mjs';
@@ -573,6 +578,7 @@ describe('helpers', () => {
     });
     expect(list.slice(0, 2)).toEqual(['https://example.test', 'https://www.example.test']);
     expect(list).toContain('https://folktown.rithvik.si');
+    expect(list).toContain('https://folktown.vercel.app');
     expect(list.at(-1)).toBe('https://folktown-*-team.vercel.app');
     expect(allowedOrigins({ ALLOWED_ORIGINS: 'https://only.example/' })).toEqual([
       'https://only.example',
@@ -680,6 +686,70 @@ describe('helpers', () => {
     expect(compareVersions('v20.11.1', '20.12.0')).toBe(-1);
     expect(compareVersions('v24.1.0', '20.12.0')).toBe(1);
     expect(compareVersions('20.12.0', 'v20.12.0')).toBe(0);
+  });
+
+  it('keeps the default origins in step with the server, including the live site', () => {
+    expect(SERVER_DEFAULT_ORIGINS).toEqual(DEFAULT_ORIGINS);
+    expect(SERVER_DEFAULT_ORIGINS).toContain('https://folktown.vercel.app');
+  });
+
+  it('probe --dns-only stops after the DNS checks', async () => {
+    const probe = (ips: string[] | Error) =>
+      probeHost('play.example.test', CLOUDFLARE_FALLBACK, 1000, {
+        dnsOnly: true,
+        resolve4: async () => {
+          if (ips instanceof Error) throw ips;
+          return ips;
+        },
+      });
+    expect((await probe(['104.16.1.2', '172.64.3.4'])).result).toBe('dns-ok');
+    expect(await probe(['203.0.113.5'])).toEqual({
+      result: 'dns-not-proxied',
+      ips: ['203.0.113.5'],
+    });
+    expect((await probe([])).result).toBe('dns-missing');
+    expect((await probe(Object.assign(new Error('nx'), { code: 'ENOTFOUND' }))).result).toBe(
+      'dns-missing',
+    );
+  });
+
+  it('ns-check finds the zone and whether Cloudflare serves it', async () => {
+    const dnsError = (code: string) => Object.assign(new Error(code), { code });
+    const zones: Record<string, string[] | Error> = {
+      'example.test': ['bob.ns.cloudflare.com.', 'ADA.NS.CLOUDFLARE.COM'],
+      'other.test': ['ns1.registrar.example', 'ns2.registrar.example'],
+      'rithvik.test': ['kim.ns.cloudflare.com', 'lee.ns.cloudflare.com'],
+      'folktown.rithvik.test': dnsError('ENODATA'),
+      'broken.test': dnsError('ESERVFAIL'),
+    };
+    const asked: string[] = [];
+    const resolveNs = async (name: string) => {
+      asked.push(name);
+      const answer = zones[name] ?? dnsError('ENOTFOUND');
+      if (answer instanceof Error) throw answer;
+      return answer;
+    };
+    expect(await nsCheck('play.example.test', { resolveNs })).toEqual({
+      result: 'ok',
+      zone: 'example.test',
+      ns: ['ada.ns.cloudflare.com', 'bob.ns.cloudflare.com'],
+    });
+    expect(asked).toEqual(['play.example.test', 'example.test']);
+    expect(await nsCheck('play.other.test', { resolveNs })).toMatchObject({
+      result: 'not-cloudflare',
+      zone: 'other.test',
+    });
+    expect(await nsCheck('play.folktown.rithvik.test', { resolveNs })).toMatchObject({
+      result: 'ok',
+      zone: 'rithvik.test',
+    });
+    expect(await nsCheck('play.unbought.test', { resolveNs })).toEqual({ result: 'missing' });
+    expect(asked.at(-1)).toBe('unbought.test'); // never the bare TLD
+    expect(await nsCheck('play.broken.test', { resolveNs })).toEqual({
+      result: 'no-answer',
+      zone: 'broken.test',
+      error: 'ESERVFAIL',
+    });
   });
 
   it('checks an origin certificate and its key', (ctx) => {

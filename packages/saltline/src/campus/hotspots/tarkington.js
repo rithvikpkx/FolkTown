@@ -57,11 +57,11 @@ export async function build(G = {}) {
   H.walk([[-538.5, -389.4], [-538.5, -440]], 2.4);
   H.walk([[-589, -417], [-581, -426.5], [-571, -430.5], [-556, -430.5], [-546, -426], [-538.5, -417]], 2.4);
   H.walk([[-571, -430.5], [-576, -440]], 2.2); H.walk([[-556, -430.5], [-551, -440]], 2.2);
-  for (const [x, z, a] of [[-563.5, -429, 0], [-586.8, -405, Math.PI / 2], [-540.7, -405, Math.PI / 2]]) H.bench(x, z, a, 1.8);
+  for (const [x, z, a] of [[-568.2, -429.2, -0.2], [-586.8, -405, Math.PI / 2], [-540.7, -405, Math.PI / 2]]) H.bench(x, z, a, 1.8);
   for (const [x, z] of [[-590.8, -398], [-590.8, -425], [-536.7, -398], [-536.7, -425], [-563.5, -432.4]]) H.lamp(x, z);
   H.picnic(-575, -409, 0.4); H.picnic(-555, -412, -0.3);
   H.callBox(-541, -392.5);
-  H.shrubs([[-578, -397.2], [-574, -397.4], [-553, -397.4], [-549, -397.2], [-546, -397.2]], 0.7, 0.9);
+  for (const E of SITE.courtFeet) { const a = E.f.P(E.c, 0, E.out); H.walk([[a[0], a[2]], [a[0], -430.0]], 2.4); } // court entrance walk to the arc
 
   // ---------- trees: replant the campus trees the loader hides, plus the aerial's north-court and lot-island canopy ----------
   const [x0, z0, x1, z1] = H.bboxOf(H.ring);

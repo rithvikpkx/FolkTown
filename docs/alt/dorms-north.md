@@ -15,11 +15,17 @@ Each building has these LOD levels:
 
 ## Buildings
 
+All three halls (generator) share the court-side details added after the coordinator's review of the eye-level court:
+- A recessed centre entrance on the court face of the centre block, under a precast canopy with downlights, steel posts and a landing slab, and a concrete walk out to the court walks.
+- Mulch beds with concrete mowing strips, foundation shrubs and yews either side of the entrance, two benches, a bike-rack pad and a trash can.
+- A precast water table at grade along every block, link and annex face, broken at ground-level openings.
+- Roof membrane (all team buildings) is light grey with darker lap seams and stains, instead of white.
+
 | id | building | world centre | view (fast travel) | near tris | far tris |
 |---|---|---|---|---|---|
-| `owen` | Owen Hall | (-562, -552) | (-560, -470) | see stats | < 500 |
-| `tarkington` | Tarkington Hall | (-562, -366) | (-563, -455) | see stats | < 500 |
-| `wiley` | Wiley Hall | (-562, -262) | (-563, -177) | 43.4k | 381 |
+| `owen` | Owen Hall | (-562, -552) | (-560, -470) | 42.3k | 262 |
+| `tarkington` | Tarkington Hall | (-562, -366) | (-563, -455) | 41.7k | 386 |
+| `wiley` | Wiley Hall | (-562, -262) | (-563, -177) | 46.3k | 381 |
 | `wiley-dining` | Wiley Dining Court | (-571, -137.5) | (-637, -137.5), yaw -π/2 (from the plaza) | 15.6k | 252 |
 
 ### Wiley Hall (`wiley`)
@@ -30,7 +36,7 @@ Each building has these LOD levels:
   - Lobby walks with chain posts, a pole light, a trash can and 0.85-scale spruces either side (photo: center entrance).
   - South court walks: the arc and the X crossing toward the dining court, with benches, lamps, picnic tables and a call box.
   - Bike racks on Jischke Drive and the east lawn.
-- **Comparison rounds:** lobby (`dn-wiley-photo`), wing stair tower (`dn-wiley-wing`), centre block lounge (`dn-wiley-court`), aerial, 400 m, far LOD.
+- **Comparison rounds:** lobby (`dn-wiley-photo`), wing stair tower (`dn-wiley-wing`), centre block court face (`dn-wiley-court`, `dn-wiley-entry`), aerial, 400 m, far LOD.
 - **Gaps:**
   - The centre-block interior is not modelled, so its doors are solid.
   - The spruces are generic.

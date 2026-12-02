@@ -62,17 +62,17 @@ export async function build(G = {}) {
   H.walk([[-588.5, -208], [-581, -197.5], [-571, -191.5], [-563, -190], [-555, -191.5], [-545, -197.5], [-538.5, -207]], 2.4);
   H.walk([[-600, -177], [-563, -190], [-526, -177]], 2.4); // the X: two diagonals crossing at the bottom of the arc
   H.walk([[-588.5, -184.5], [-563, -190], [-538, -184.5]], 2.0);
-  for (const [x, z, a] of [[-563.5, -193.2, 0], [-586.3, -212, Math.PI / 2], [-540.7, -212, Math.PI / 2]]) H.bench(x, z, a, 1.8);
+  for (const [x, z, a] of [[-568.2, -193.0, 0.2], [-586.3, -212, Math.PI / 2], [-540.7, -212, Math.PI / 2]]) H.bench(x, z, a, 1.8);
   for (const [x, z] of [[-590.8, -214], [-590.8, -190], [-536.3, -214], [-536.3, -192], [-563.5, -187.4]]) H.lamp(x, z);
   H.picnic(-575, mz(-409), 0.4); H.picnic(-552, -201, -0.3);
   H.callBox(-541, -220.6);
-  H.shrubs([[-578, -216.1], [-574, -215.9], [-553, -215.9], [-549, -216.1], [-546, -216.1]], 0.7, 0.9);
+  for (const E of SITE.courtFeet) { const a = E.f.P(E.c, 0, E.out); H.walk([[a[0], a[2]], [a[0], -190.6]], 2.4); } // court entrance walk to the arc
   H.shrubs([[-592.3, -262.6], [-591.0, -263.6], [-534.0, -262.6], [-535.4, -263.5]], 0.7, 0.85);
 
   // ---------- trees: replant the campus trees the loader hides, plus the aerial's lot-strip and south-court canopy ----------
   const [x0, z0, x1, z1] = H.bboxOf(H.ring);
   const trees = data.trees.filter(([x, z]) => x > x0 - 1.5 && x < x1 + 1.5 && z > z0 - 1.5 && z < z1 + 1.5 && !H.inVol(x, z, 1.8) && !(x > -581 && x < -548 && z > -307 && z < -266));
-  for (const [x, z, sp, s] of [[-575, -207, 'oak', 1.05], [-567, -213, 'maple', 1.0], [-553, -208, 'oak', 1.0], [-583, -201, 'maple', 0.9], [-546, -213, 'oak', 0.95],
+  for (const [x, z, sp, s] of [[-575, -207, 'oak', 1.05], [-571.5, -211, 'maple', 1.0], [-553, -208, 'oak', 1.0], [-583, -201, 'maple', 0.9], [-546, -213, 'oak', 0.95],
     [-569, -200, 'locust', 0.85], [-586, -241, 'locust', 0.7], [-540, -241, 'locust', 0.7], [-586.5, -294, 'oak', 1.0], [-587, -279, 'maple', 0.95], [-542, -296, 'oak', 1.0],
     [-541, -281, 'maple', 0.9], [-598.6, -214, 'maple', 0.85], [-524.5, -262, 'oak', 0.9], [-524.5, -222, 'maple', 0.85], [-600, -182, 'oak', 1.0], [-528, -182, 'maple', 0.95]]) {
     if (!H.inVol(x, z, 1.2)) trees.push([x, z, sp, s]);

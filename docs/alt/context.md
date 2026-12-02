@@ -1,0 +1,173 @@
+# Team `context`: medium and low detail tiers
+
+Branch `alt/context`. Owner of `campus/facades.js`, `campus/env/*`, `campus/vegetation.js`,
+`campus/building-styles.json`, `campus/roofs.json`, `hotspots/ctx-*.js`.
+
+## What is built (READY 1)
+
+Every non-hero building the zone lists is rebuilt by `campus/env/ctx-massing.js`
+(`facades.js` `buildFacades` delegates to it on the hifi path; `?ctx=0` restores the old
+facades for A/B).
+
+* **Typing** (`classify`): OSM `building=*`, `amenity`, name and footprint area pick one of
+  academic, residence hall, apartment, house, fraternity/sorority, church, retail, parking
+  garage, utility/plant, greenhouse, barn/farm, shed, garage (car), stadium/gym. Tags come
+  from the zone collider (`c.tags`) when world provides them, else from
+  `campus/env/ctx-buildings.json` (5,434 OSM buildings across the full extent, built by
+  `tools/alt-context/build-ctx-buildings.mjs`).
+* **Height**: zone `topY` (LiDAR). Houses whose LiDAR top is tree contaminated (>10.5 m)
+  are clamped to 8.2 to 10.2 m.
+* **Roof form**: `roof:shape` from OSM, then `roofs.json` class (slate and terracotta =>
+  pitched), then type default (houses, frats, churches, barns pitched; everything else
+  flat). Pitched roofs are fitted on the dominant edge angle with a maximal rectangle
+  decomposition of the footprint (hip or gable per rectangle, overhangs, soffits, fascia,
+  gable end walls); footprints that rectangles cover poorly fall back to flat. Flat roofs
+  get a parapet with limestone coping, membrane cap (colour from `roofs.json` where known),
+  rooftop units and penthouses; garages get stair towers.
+* **Facades**: one packed, merged mesh per 256 m super chunk, single shader material
+  (`ctx-material.js`, a patched `MeshStandardMaterial`). The shader draws per building
+  programmes: floor heights per type, window grids with real reveals (ray traced inset,
+  sills and lintels shaded as surfaces, interior mapped rooms with lit ceilings and blinds
+  behind the glass), spandrels, limestone plinth and string courses,
+  ground floor storefronts on retail, doors on the street edge, garage open decks with dark
+  interiors and ceiling lights, greenhouse glazing, barn siding, house siding and shutters.
+  PBR from an 8 layer texture array (brick x2, limestone, precast, siding, metal, shingle,
+  membrane; ambientCG CC0) packed to `public/campus/ctx/facade-{albedo,nrm}.jpg`.
+* **Palette**: several real Purdue brick tones (red orange to brown), buff limestone,
+  precast, glass for modern halls; house siding in varied colours; chosen per building from
+  a hash so neighbours differ.
+* **Hips/roof caps**: `region.js` `addHips` and `env/roofs.js` `addRoofs` skip buildings
+  the context massing has already roofed (`ctxRoofed`).
+
+## Building features (READY 2)
+
+* Churches: square brick tower with limestone belt at a gable end, crowned with a slate
+  spire (55%) or a low pyramid. Greek houses: two storey porticos with posts and a
+  pediment (50%). Academic, residence and apartment buildings over 900 m²: precast entrance
+  canopies on two columns over doors (65%). Retail: sloped coloured awnings over each door.
+
+## Vegetation (READY 2)
+
+* `tools/alt-context/build-ctx-veg.mjs` bakes `public/campus/ctx/veg.bin` (338 KB, 8 bytes
+  a tree) for the full extent: 43,288 trees. OSM trees 5,488 (species from
+  `genus`/`species`/`leaf_type`), woods 27,900 (jittered 7 m grid inside the 29 OSM woods,
+  McCormick and Stewart Woods included), scrub 376, street trees 6,174 (11 m spacing in the
+  tree lawn just beyond each residential/tertiary road's half width), yard trees 3,350
+  (front and back yards of houses). Buildings, roads, water, parking, pitches, golf
+  playing surfaces, aeroways and farmland are excluded.
+* `vegetation.js` `loadContextTrees` streams veg.bin after the zone trees, keeps those in
+  the zone bounds, drops duplicates within 2.5 m of zone trees, anything inside hero
+  `covers`, colliders, fields and hard areas (parking, plaza, road, water, golf surfaces,
+  pitch, track, aeroways). Extra trees are left out of collision (agreed with world).
+* `env/trees.js` `buildWalkTrees`: 32 m cell grid with per tree LOD radii (street trees 3D
+  to 60 m, billboard cards to 150 m; woods 24/72 m), instanced per species (oak, maple,
+  honey locust, linden, ornamental pear, spruce; autumn colours, some bare), capped
+  instance counts. Beyond that a GPU impostor layer: static merged quads per 256 m chunk
+  with a 7 column atlas (6 species plus bare twigs) that the vertex shader collapses inside
+  the near radius, so the whole extent's trees draw in a handful of calls. API unchanged
+  for the hotspots that call it.
+
+## Coordinator feedback round (READY 3)
+
+* Season: new default `late` (summer green, leaf 0.06, dry 0.12) in `env/season.js`.
+  Every species has a green `late` palette; autumn accents are rare (20% of maples and
+  15% of honey locusts carry orange/red/yellow), bare trees about 1.5%.
+* Impostors: the atlas is now drawn in code as shaded canopies (dark silhouette mass plus
+  46 radial-gradient lobes lit from the upper left, ragged rim clumps, speckle; spruces as
+  10 drooping tiers), plus a ground-shade column. Each leafed impostor also emits a flat
+  ground-shade quad offset along the sun direction (found from the scene's shadow casting
+  light), so trees read as volumes with shadows from the air. Shader `ctx_tree_impostor_v3`
+  collapses impostors around the CPU LOD centre (`uLod`) rather than the render camera, so
+  aerial shots no longer leave holes.
+* Brick: the medium tier palette is darker red-brown with variation (11 tones), terra
+  cotta muted, the aerial photo colour blend reduced. Flat-roofed brick buildings over
+  5.5 m (collegiate, punched, residence, retail, utility) get a projecting limestone
+  cornice band (outer face, soffit and top), on top of the existing window rows and
+  limestone base.
+
+## Landscape (READY 3)
+
+* `tools/alt-context/build-ctx-land.mjs` bakes `public/campus/ctx/land.json` from the
+  cached OSM extent: 92 fences (77 chain link, 2 metal, 13 rail), 17 hedges, 19 walls
+  (12 limestone garden walls, 7 concrete retaining), 35 golf holes, 13 playgrounds, 7
+  towers.
+* `env/ctx-landscape.js` (loaded by `vegetation.js` after the trees; `?land=0` skips it)
+  builds per 256 m chunk and material merged meshes with distance culling (solid 700 m,
+  chain link 260 m, pickets 200 m, nets 220 m, hedges 800 m, paint 450 m):
+  * fences: chain link 1.9 m with posts every 3 m and top rail (dithered alpha mesh), black
+    metal pickets, post-and-rail; hedges swept 0.9 x 1.25 m with a leaf texture; walls.
+  * golf: flags on every pin (and green centroids with no pin), tee markers, ball washer,
+    hole sign.
+  * fields from the zone's `fields` by sport: soccer goals with nets (oversize or
+    untagged big pitches are tiled into marked 100 x 64 m pitches with goals), football
+    goalposts, baseball/softball backstop arcs and dugouts at the home corner, tennis nets
+    per court plus a 3 m perimeter fence on small court groups, basketball hoops,
+    volleyball nets.
+  * playgrounds (deck tower with pyramid roof, slide, swings), water towers (42 m), lattice
+    masts (45 m), brick chimneys (55 m).
+  * Probe at spawn: 117 meshes, 63k triangles total, all culled by chunk distance.
+
+## Look rounds
+
+* Round 1: grey boxes replaced; palette too uniform. Round 2: NE houses read well, hip
+  roofs too dark (zone hip colour), trees near spawn only. Round 3: trees bucketed around
+  spawn in shots (fixed in the shot tool), too few street/yard trees in the NE (veg bake
+  respaced), bare trees invisible from the air (twig stipple in the impostor atlas).
+  Round 4 (`r4-*.jpg`): church spires, NE street and yard trees dense, impostor forest at
+  range, all poses error free.
+  Round 5 (`r5-*`, `r5b-*`, full extent after world's zone): aerial trees green with few
+  accents, shaded impostors, darker brick. Round 6 (`r6-*`): tennis fences, IM soccer goals,
+  golf flags, baseball backstops/dugouts, water tower all render at the right places;
+  street trees in leaf.
+
+## Stats (full extent, after world's zone, 5.4k buildings)
+
+* Context meshes 325, 548k triangles (massing + trees + landscape); whole frame at the
+  aerial poses 3.1 to 3.7 M triangles, 600 to 800 draw calls (all teams). Landscape 63k
+  triangles in 117 chunk meshes. Trees: 20,947 in the zone after filtering.
+
+## Stats (READY 1, original zone, 466 colliders)
+
+* 466 zone colliders, all non-hero ones rebuilt: 37 merged meshes (one draw each, one
+  material), 43,670 triangles in total for the medium tier (walls are one quad per edge; all
+  window, door and reveal detail is in the shader). Whole frame at the aerial poses: 1.38 M
+  triangles, 207 draw calls (all teams' content).
+* Textures: `facade-albedo.jpg` 1.3 MB + `facade-nrm.jpg` 2.3 MB (8 layers of 1024 squared).
+* `ctx-buildings.json` 180 KB (5,434 buildings, full extent).
+* No separate far LOD yet: at about 90 triangles a building the near mesh is already
+  cheaper than the 5k far budget; the shader drops reveal ray marching with distance.
+
+## How to check
+
+* `index.html?walk=1&cam=x,y,z,tx,ty,tz&fov=f`; add `&ctx=0` for the old facades.
+* `node tools/alt-context/shots.mjs` (poses in `tools/alt-context/poses.json`) writes
+  `docs/alt/shots/context/`.
+
+## Gaps (honest)
+
+* Roof forms come from OSM `roof:shape` (2 buildings), `roofs.json` classes (60) and type
+  defaults. A LiDAR roof shape bake is next; until then some flat roofed halls may be hipped
+  and the other way round.
+* Colours are per type palette plus hash, not yet sampled per building from aerial or
+  Street View photos.
+* Retail has storefronts and awnings but no signs. Today's zone has little State St
+  retail; the extended zone brings it.
+* Landscape still to do: baseball infield skins/mounds/bases (world draws outlines only),
+  farmland rows and windbreaks in the SW, Horticulture and Pickett Park detail, golf bunker
+  lips (OSM has no cart paths), foundation shrubs. Landscape furniture has no collision.
+* Whole-map triangle count (3.7 M at aerial) needs a far LOD / culling pass on the context
+  massing to be safe for M1 45 fps.
+
+## Assets
+
+| Asset | Source | Author | Licence |
+|---|---|---|---|
+| Bricks086 | https://ambientcg.com/view?id=Bricks086 | ambientCG (Lennart Demes) | CC0 |
+| Bricks101 | https://ambientcg.com/view?id=Bricks101 | ambientCG (Lennart Demes) | CC0 |
+| Bricks008 (limestone ashlar) | https://ambientcg.com/view?id=Bricks008 | ambientCG (Lennart Demes) | CC0 |
+| Concrete034 | https://ambientcg.com/view?id=Concrete034 | ambientCG (Lennart Demes) | CC0 |
+| WoodSiding009 | https://ambientcg.com/view?id=WoodSiding009 | ambientCG (Lennart Demes) | CC0 |
+| CorrugatedSteel007A | https://ambientcg.com/view?id=CorrugatedSteel007A | ambientCG (Lennart Demes) | CC0 |
+| RoofingTiles003 | https://ambientcg.com/view?id=RoofingTiles003 | ambientCG (Lennart Demes) | CC0 |
+| Concrete031 | https://ambientcg.com/view?id=Concrete031 | ambientCG (Lennart Demes) | CC0 |
+| Building footprints and tags, trees, woods, roads, barriers, golf, playgrounds, towers (veg and land bakes) | https://overpass-api.de (OpenStreetMap) | OSM contributors | ODbL |

@@ -569,6 +569,9 @@ Reference photographs, which are not shipped in the build, are listed with URL, 
 | Aquatic Center photos (16) | reference | Flickr, per photo in `reference/alt/aquatic/sources.txt` | various | all rights reserved, needs-clearance |
 | TREC photos (19, interior) | reference | Flickr, per photo in `reference/alt/trec/sources.txt` | various | all rights reserved, needs-clearance |
 | Hull drone and band building photos | reference | https://www.purdue.edu/bands/facilities/ (https://www.purdue.edu/bands/wp-content/uploads/2023/07/Band-Camp-Hull-scaled.jpg, https://www.purdue.edu/bands/wp-content/uploads/2023/09/DSC_0055-scaled-e1709239222287.jpg) | Purdue Bands & Orchestras | needs-clearance |
+| Schwartz Tennis Center photo 02 | reference | https://purduesports.com/facilities/schwartz-tennis-center (image https://storage.googleapis.com/purduesports-com-prod/2025/07/03/ZUcg3RNiNpb7NCo7EntHcCnpTGCElMF3BQImH8OO.jpg) | Purdue Athletics | all rights reserved, needs-clearance |
+| Schwartz Tennis Center 2005 rendering | reference | https://www.purdue.edu/uns/x/2007a/070510BurkeTennis.html | Purdue University News Service | needs-clearance |
+| Schwartz windscreen P logos, BOILERMAKERS, PURDUE TENNIS letters, US flag | `schwartz-tennis` | drawn in code (canvas) | | n/a. Purdue marks, so needs-clearance |
 | Rankin photos | reference | Flickr `Rankin Track Purdue` (Purdue University account), per photo in `reference/alt/rankin/sources.txt` | Purdue University | all rights reserved, needs-clearance |
 
 ### ui (from `docs/alt/ui.md`)
@@ -1275,10 +1278,11 @@ ps-ross-p15.jpg | https://purduesports.com/facilities/ross-ade-stadium | Purdue 
 ps-ross-p17.jpg | https://purduesports.com/facilities/ross-ade-stadium | Purdue Athletics | needs-clearance
 ```
 
-### schwartz-tennis (1 files, 1 needs-clearance)
+### schwartz-tennis (2 files, 2 needs-clearance)
 
 ```text
 01-architect-rendering-2005.jpg | https://www.purdue.edu/uns/x/2007a/070510BurkeTennis.html (image: https://www.purdue.edu/uns/images/+2005/schwartz-tennisrenderLO.jpg) | Purdue University News Service (rendering) | unknown needs-clearance
+02-outdoor-courts-from-bleachers.jpg | https://purduesports.com/facilities/schwartz-tennis-center (image: https://storage.googleapis.com/purduesports-com-prod/2025/07/03/ZUcg3RNiNpb7NCo7EntHcCnpTGCElMF3BQImH8OO.jpg) | Purdue Athletics | all rights reserved, needs-clearance
 ```
 
 ### shreve (10 files, 9 needs-clearance)

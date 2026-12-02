@@ -1,0 +1,10 @@
+# Wetherill reference photos (reduced copies, <=640 px). file | source URL | author | licence | title
+fl-47537137301.jpg | https://www.flickr.com/photos/33988281@N00/47537137301 | Brandon Bartoszek | all rights reserved (needs-clearance) | Wetherill Hall of Chemistry
+fl-49472148173.jpg | https://www.flickr.com/photos/21820430@N02/49472148173 | tim_1522 | all rights reserved (needs-clearance) | Purdue University
+fl-49472635906.jpg | https://www.flickr.com/photos/21820430@N02/49472635906 | tim_1522 | all rights reserved (needs-clearance) | Purdue University
+fl-49472636006.jpg | https://www.flickr.com/photos/21820430@N02/49472636006 | tim_1522 | all rights reserved (needs-clearance) | Purdue University
+fl-4427166189.jpg | https://www.flickr.com/photos/40960234@N02/4427166189 | Purdue University Admissions | all rights reserved (needs-clearance) | Wetherill Hall
+fl-2384044263.jpg | https://www.flickr.com/photos/25266116@N07/2384044263 | ChicagoAtNight | CC BY-ND 2.0 | Wetherill Hall of Chemistry
+fl-64938757.jpg | https://www.flickr.com/photos/46322885@N00/64938757 | BoilerMap | all rights reserved (needs-clearance) | Wetherill-Brown Connection
+fl-46269178.jpg | https://www.flickr.com/photos/12738795@N00/46269178 | Traci Lawson | all rights reserved (needs-clearance) | The Chemistry Building
+esri-ortho (not stored): Esri World Imagery tiles via data/raw/alt-academic-core/aerial.py | Esri, Maxar, Earthstar Geographics | reference only (needs-clearance)

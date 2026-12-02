@@ -7,7 +7,7 @@
 // IGIO 2023 ortho (cab, roof plan, lot), OSM way/301915047 (base building footprint).
 import { Group, MeshStandardMaterial } from 'three';
 import { rng } from './lib/common.js';
-import { GB, Surf, col, cTex, footing, instances, pump, terrainOf } from './lib/alt-airport-kit.js';
+import { GB, Surf, col, cTex, footing, instances, maskPaved, pump, terrainOf } from './lib/alt-airport-kit.js';
 import { frame, polyFrames, qn, sash, wallHoles, wbox } from './lib/alt-airport-arch.js';
 import { CAR_COLOURS, carGeometry, lotLight, materials, stallRow, stripe, yielder } from './lib/alt-airport-site.js';
 
@@ -54,8 +54,9 @@ function shingleTex() {
   }, { repeat: true });
 }
 
-export async function build(G) {
+export async function build(G, zone) {
   const { T, h } = terrainOf(G), y = yielder();
+  maskPaved(zone, CLEAR, 0); // no grass blades through the tower base and lot
   const group = new Group(); group.name = ID;
   const S = new Surf(h, -1690, 1340, 80, 80, 3);
   const M = materials({ glass: { color: 0x4b5860, lit: 0.25, seed: 9 } });

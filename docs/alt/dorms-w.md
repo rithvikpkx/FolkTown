@@ -38,7 +38,7 @@ Every module has a far LOD (FAR 250 m, under 600 tris), solids, a `view` for fas
 
 | id | world centre | view | near tris | far tris | draws (far) | replaces |
 |---|---|---|---|---|---|---|
-| `meredith` | (-783, 108) | (-700, 108) | 25.2k | 119 | 21 (4) | way/128488696 |
+| `meredith` | (-783, 108) | (-700, 108) | 27.7k | 119 | 21 (4) | way/128488696 |
 
 **What was built.**
 - **Plan.** The X plan follows the GIS ring: a hub C of three-storey bars around the one-storey dining block (1Bowl / Sushi Boss), plus four 13 m diagonal wings.
@@ -53,9 +53,148 @@ Every module has a far LOD (FAR 250 m, under 600 tris), solids, a `view` for fas
 - The west face of the hub, the dining block's west storefront and the NW and SW wing faces are known only from 1950s aerials, so they are built to the same rhythm.
 - Window counts per wing face are estimated.
 
-## Meredith South, First Street Towers, Fowler, Hanley
+## Meredith South (2020)
 
-These are in progress. Notes will be added as each lands. The FST and Fowler/Hanley builders keep working notes in `docs/alt/dorms-w-fst.md` and `docs/alt/dorms-w-fh.md`.
+| id | world centre | view | near tris | far tris | draws (far) | replaces |
+|---|---|---|---|---|---|---|
+| `meredith-south` | (-773, 190) | (-773, 236) | 33k | 155 | 23 (5) | way/859157050 |
+
+**What was built.**
+- **Massing.** A 148 m bar along First St in three height blocks: west G+7, middle G+6, east G+5. Ground floor 4.8 m, upper floors 3.05 m. The east block's north face angles to follow the OSM ring. A 7 m breezeway is open at grade under a seven-storey glass bridge, with a precast-framed glass stair/lounge tower east of it.
+- **Facades.** Dark red-brown running-bond brick with paired casements on 3.1 m centres, precast sills and corbelled darker brick heads. A precast cap band runs over a ground floor of banded brick and green-tinted storefronts. Silver metal coping.
+- **Strip windows.** Wide two-light strip windows run up the south faces either side of the breezeway (ms-12), with a narrow strip on the west end (ms-04).
+- **Glass bays.** Stacked glass lounge bays with white floor bands: SW corner, the east block's SW corner (a storey above it) and the SE end over the colonnade.
+- **SE corner.** The ground floor is recessed behind round white columns. A café plaza in front has tables, chairs, planters and benches.
+- **Roof.** White membrane with ribbed light-grey mechanical screens around rooftop units on each block (positions from the 2023 ortho), brick penthouses and vents.
+- **Grounds.** Two "MEREDITH RESIDENCE HALL SOUTH" monument signs, shrub beds, bike racks (SW cluster and breezeway) and lamps. Walks and trees are clipped to a rectangle so the module's bounding box stays under the loader's 160 m diagonal.
+
+**References.** `reference/alt/meredith-south/` holds 25 images (sources.txt, notes.md): the SE corner, the west end, the breezeway, sign, brick and window detail, north faces under construction and roof panoramas, plus the 2023 IndianaMap ortho in `data/raw/alt-dorms-w/`. The comparison rounds are `msouth-*.jpg`.
+
+**Gaps.**
+- The north face is known only from construction photos, so the finished doors and landscaping are assumed.
+- The middle block's storey count (G+6) and the east end above the colonnade are estimated.
+- The lounges seen through the glass have no interiors.
+
+## First Street Towers
+
+In progress. Working notes are in `docs/alt/dorms-w-fst.md` until it lands.
+
+## Fowler and Hanley: shared notes
+
+Fowler and Hanley are flat `build()` hotspot modules on the g5 far-west kit (`lib/g5-farwest-kit.js`). They share a helper library, `lib/alt-dorms-w-fh.js`, which provides:
+
+- `clayTile`: clay-tile material
+- `hipRoof`: boxed-eave hip roof with an optional flat top
+- `archDormer`, `chimney`, `railing` (picket rails), `sconce`
+- `carvedTex`: carved limestone lettering
+- `panelTex`, `paverTex`, `picketMat`
+- `cafeSet`, `shadeSail`, `vq`
+
+Walks, lamps, racks, benches and trees come from `westSite` in `lib/alt-dorms-w-modern.js`. The far LOD switches at FAR 250 m. Poses are in `tools/hifi-poses/alt-dorms-w-fh.json` and use the names `dw-fowler-*` and `dw-hanley-*`. Shots are in `docs/alt/shots/dorms-w/fowler-*.jpg` and `hanley-*.jpg`, with the photo on the left and the render on the right. Both modules accept `?notrees=1` in the URL, which hides their trees. This is a debug toggle for comparing against the tree-less 1924 archive photos.
+
+## Fowler Memorial House (1924 Poultry Building, 1927 addition, 1956 Student Union B, north wing)
+
+| id | world centre | view | near tris | far tris | draws (far) | replaces |
+|---|---|---|---|---|---|---|
+| `fowler` | (-694, 266) | (-694, 322) looking N | 17.8k | 139 | 28 (5) | way/283275001, way/1095783106 |
+
+**What was built.** The walls follow the Purdue GIS footprint `fwlr`. Heights come from USGS 3DEP LiDAR (`lidar-fowler.npz`, ground 191.34 m). Elevations are read from arch128 at about 60 px/m.
+
+- **1924 block.** Two storeys over a raised basement, not the 3 the brief assumed; LiDAR and both the 1924 and present-day photos agree.
+  - 13 bays on State Street with the door in the centre bay, and 5 bays on each end.
+  - Red brick with a limestone water table and a belt course at the 2nd-floor sills.
+  - Raised brick spandrel panels at three levels.
+  - Dark bronze windows, fixed lights over operable ones, with limestone sills. Basement lights sit behind black mesh grilles.
+  - The roof is a 22° clay-tile hip with a 0.9 m boxed eave at 10.0 to 10.3 m and the ridge at 13.0 m. It has three arched dormers on each long slope and two brick chimneys on the north wall, rising to 14.3 m.
+- **End projections.** A west stair block, plus an east entrance block with a door to the east walk.
+- **Entrance (arch128).**
+  - Limestone surround, 3.3 m wide, with rope-moulded jambs, a lintel, the "FOWLER HOUSE" carved frieze and a cornice tied into the belt course.
+  - Bronze double doors with stiles and panels, and a transom row.
+  - Two black lanterns.
+  - Nine concrete steps with black picket rails.
+  - A waste bin and a foundation shrub row.
+- **North parts.** These are massed from GIS and LiDAR.
+  - The 1-storey 1927 flanks, roof at 3.9 m.
+  - The 2-storey 1956 hall, roof at 7.8 m and parapet at 8.3 m, with gridded steel windows modelled on earch1055.
+  - A stair and lift penthouse at 10.5 m.
+  - The white 1-storey north wing, parapet at 4.9 m, with finned window groups.
+  - The service strip with a loading door, and the outbuilding (way/1095783106).
+- **Site.**
+  - Walks via `westSite`.
+  - 5 lamps, 2 racks and 3 benches.
+  - 31 trees from the Purdue inventory.
+- **Solids:** the GIS ring and the outbuilding.
+
+**References.** `reference/alt/fowler/` holds 10 archive photos (see sources.txt), plus the LiDAR, the ortho and the GIS footprint. There were three comparison rounds:
+- arch128, the present-day entrance, against the `dw-fowler-a` pose
+- earch1056, the 1924 front, against the `dw-fowler-b` pose
+- a check of the 1924 dormers and chimney layout against earch1619
+
+Saved shots:
+- `fowler-entrance-sbs.jpg` and `fowler-1924-sbs.jpg`: side-by-side comparisons
+- `fowler-aerial.jpg` (from the SE) and `fowler-aerial-se.jpg` (from the NE)
+- `fowler-nw.jpg`: ground level, NW
+- `fowler-far.jpg`: about 400 m away, far LOD
+
+**Gaps.**
+- No modern photos exist of the north and west parts (the 1927 flanks, the 1956 hall and the north wing). Their facades are designed from the GIS and LiDAR massing and earch1055.
+- The roof hue is approximate. The tile is the Poly Haven texture, tinted to read brown like the ortho.
+- The lantern and door hardware are simplified.
+- No interiors.
+- The photo set is thin. The web search turned up nothing new, and purdue.edu pages are blocked by a firewall from this machine.
+
+## Hanley Hall (2011, VOA Associates)
+
+| id | world centre | view | near tris | far tris | draws (far) | replaces |
+|---|---|---|---|---|---|---|
+| `hanley` | (-746, 287) | (-705, 312) toward (-728, 290) | 13.0k | 77 | 36 (8) | way/283275000, way/1072474689 (Fowler link), way/988509816/17/18 (playground sheds) |
+
+**What was built.** The walls follow the GIS footprint `hnly`, simplified to its pier lines. The State Street face kinks with the street.
+
+- **Walls.**
+  - 3 storeys of dark red-brown brick, with piers every 8.9 m carrying buff precast dots.
+  - Each bay stacks a tall ground storefront, a beige metal spandrel and a 2nd-floor window in one recessed strip.
+  - A buff band runs at the 3rd-floor sill. The 3rd floor is a continuous ribbon of windows and white panels.
+  - The north 2nd-floor glass has a green tint, as in the commons photo.
+- **Roof.**
+  - One low clay-tile hip with a 2.5 m boxed overhang: light grey soffit at 12.3 m and a thin dark fascia.
+  - The flat top at 15.4 m is a dark membrane, matching the ortho, with three rooftop units.
+- **Entrance (arch163).**
+  - On the east face near the SE corner, in the GIS recess.
+  - Glazed double door between two storefronts, under a 7.7 × 3.3 m box canopy in champagne metal panels.
+  - The grey metal-panel block next to it.
+  - A name plaque on the corner pier.
+  - A red paver patio with concrete bands, 4 black mesh cafe sets and a stainless bollard.
+  - A bioswale with small trees along State Street.
+- **North and site.**
+  - The 1-storey white-panel lab-school wing.
+  - The 2-storey link to Fowler.
+  - The Miller Child Development Laboratory School playground, laid out on the OSM shed footprints:
+    - a brown gabled shed, a red playhouse and a storage box
+    - a shade sail, a sand pit, a slide tower and a picnic table
+    - a black picket fence with two gates
+  - 7 lamps, 2 racks and 1 bench.
+  - 33 trees.
+- **Solids:** the GIS ring and the link.
+
+**References.** `reference/alt/hanley/` holds 5 photos (see sources.txt), plus the LiDAR, the ortho and the GIS footprint. There were three comparison rounds:
+- arch163, the entrance corner, against the `dw-hanley-a` pose
+- the CC0 Wikimedia Commons photo from Meredith South, showing the north side, playground and roof, against the `dw-hanley-b` pose
+
+Saved shots:
+- `hanley-entrance-sbs.jpg` and `hanley-north-sbs.jpg`: side-by-side comparisons
+- `hanley-aerial.jpg`
+- `hanley-south.jpg`: State Street
+- `hanley-far.jpg`: far LOD
+
+**Gaps.**
+- The west and north elevations and the white wing's detailing are designed from the photographed rhythm, because no close photos of them exist.
+- The plaque text and position are unverified.
+- No downpipes were modelled, since none show in the photos (they are probably internal).
+- The bioswale birches are stand-ins from the generic tree set.
+- The playground equipment layout is approximate, read from the commons photo and the ortho.
+- The entrance comparison camera is a little off the photo's viewpoint, so the canopy proportions are only checked roughly.
+- No interiors.
 
 ## Assets
 
@@ -64,6 +203,8 @@ No new binary assets. Every texture is generated on canvas in code or is a share
 | asset | used for | source | author | licence |
 |---|---|---|---|---|
 | `public/campus/hifi/academic-core/univ-slate-col.jpg`, `-nrm.jpg` (shared, academic-core team) | Windsor slate roofs | https://polyhaven.com/a/roof_slates_03 | Poly Haven | CC0 |
+| `public/campus/hifi/academic-core/tile-*.jpg` (shared, academic-core team) | Fowler and Hanley clay-tile roofs | https://polyhaven.com/a/clay_roof_tiles_02 | Poly Haven | CC0 |
+| kit `pbr('concrete034')` (existing) | Hanley buff precast | ambientCG concrete034 | ambientCG | CC0 |
 | brick, limestone, membrane, sign, glass and window textures | all modules | generated in code (`canvasTex`) | dorms-w | n/a |
 
-Reference photographs, which are not shipped in the build, are listed with URL, author and licence in each `reference/alt/<building>/sources.txt`. Files marked `needs-clearance` there are reference only and appear in the build only as side-by-side comparison shots in `docs/alt/shots/dorms-w/`.
+Reference photographs, which are not shipped in the build, are listed with URL, author and licence in each `reference/alt/<building>/sources.txt` (fowler and hanley: mostly `needs-clearance`, the Hanley commons photo is CC0). Files marked `needs-clearance` there are reference only and appear in the build only as side-by-side comparison shots in `docs/alt/shots/dorms-w/`.

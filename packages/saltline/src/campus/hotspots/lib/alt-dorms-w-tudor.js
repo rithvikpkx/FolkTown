@@ -97,8 +97,8 @@ export function tudor(K) {
         K.blk(B.stone, f, s0 - sw, y0 - 0.02, s0, y1, -0.01, 0.06); K.blk(B.stone, f, s1, y0 - 0.02, s1 + sw, y1, -0.01, 0.06);
         K.blk(B.stone, f, s0 - sw - 0.04, y1, s1 + sw + 0.04, y1 + 0.24, -0.01, 0.08);
         K.blk(B.stone, f, s0 - sw - 0.02, y0 - 0.16, s1 + sw + 0.02, y0, -0.01, 0.1);
-        for (let i = 1; i < cols; i++) { const s = s0 + (w * i) / cols; K.blk(B.stone, f, s - 0.07, y0, s + 0.07, y1, -0.2, 0.02); }
-        if (rows.length) K.blk(B.stone, f, s0, rows[0] - 0.05, s1, rows[0] + 0.05, -0.2, -0.02);
+        for (let i = 1; i < cols; i++) { const s = s0 + (w * i) / cols; K.blk(B.stone, f, s - 0.09, y0, s + 0.09, y1, -0.2, 0.04); } // limestone mullions
+        if (rows.length) K.blk(B.stone, f, s0, rows[0] - 0.07, s1, rows[0] + 0.07, -0.2, 0.03); // and transom
       });
     };
     const done = (y0, y1, s0 = 0, s1 = f.L) => { K.wall(B.brick, f, s0, y0, s1, y1, holes, SU, SV); for (const it of items) it(); };

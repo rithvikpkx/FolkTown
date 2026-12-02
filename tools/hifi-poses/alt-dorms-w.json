@@ -139,5 +139,109 @@
   "cam": "-563,40,-420,-570,8,50",
   "fov": 30,
   "size": 900
+ },
+ "dw-wood-statue": {
+  "h": "wood",
+  "cam": "-581.8,1.6,109.4,-620,9,109.4",
+  "fov": 78,
+  "size": 900
+ },
+ "dw-wood-statue-close": {
+  "h": "wood",
+  "cam": "-583.4,2.1,109.0,-585.9,1.45,109.4",
+  "fov": 50,
+  "size": 900
+ },
+ "dw-meredith-east": {
+  "h": "meredith",
+  "cam": "-712,1.7,108.5,-770,7,108.5",
+  "fov": 55,
+  "size": 900
+ },
+ "dw-meredith-porch": {
+  "h": "meredith",
+  "cam": "-748,1.7,124,-760,4.5,103",
+  "fov": 65,
+  "size": 900
+ },
+ "dw-meredith-wing": {
+  "h": "meredith",
+  "cam": "-722,1.7,148,-760,5,118",
+  "fov": 62,
+  "size": 900
+ },
+ "dw-meredith-nw": {
+  "h": "meredith",
+  "cam": "-860,1.8,40,-800,6,95",
+  "fov": 60,
+  "size": 900
+ },
+ "dw-meredith-sw": {
+  "h": "meredith",
+  "cam": "-850,2,190,-800,6,125",
+  "fov": 60,
+  "size": 900
+ },
+ "dw-meredith-air": {
+  "h": "meredith",
+  "cam": "-700,80,190,-783,4,108",
+  "fov": 55,
+  "size": 900
+ },
+ "dw-meredith-roof": {
+  "h": "meredith",
+  "cam": "-775,27,215,-783,8,110",
+  "fov": 60,
+  "size": 900
+ },
+ "dw-meredith-far": {
+  "h": "meredith",
+  "cam": "-783,45,-292,-783,8,108",
+  "fov": 30,
+  "q": "&far=1",
+  "size": 900
+ },
+ "dw-msouth-se": {
+  "h": "meredith-south",
+  "cam": "-672,1.7,238,-738,12,194",
+  "fov": 52,
+  "size": 900
+ },
+ "dw-msouth-sw": {
+  "h": "meredith-south",
+  "cam": "-884,1.7,232,-812,13,190",
+  "fov": 52,
+  "size": 900
+ },
+ "dw-msouth-breeze": {
+  "h": "meredith-south",
+  "cam": "-794,1.6,211,-794,13,186",
+  "fov": 70,
+  "size": 900
+ },
+ "dw-msouth-north": {
+  "h": "meredith-south",
+  "cam": "-800,1.7,160,-730,10,182",
+  "fov": 60,
+  "size": 900
+ },
+ "dw-msouth-air": {
+  "h": "meredith-south",
+  "cam": "-700,90,290,-773,10,190",
+  "fov": 55,
+  "size": 900
+ },
+ "dw-msouth-far": {
+  "h": "meredith-south",
+  "cam": "-773,45,610,-773,10,190",
+  "fov": 30,
+  "q": "&far=1",
+  "size": 900
+ },
+ "dw-msouth-street": {
+  "h": "meredith-south",
+  "cam": "-794,1.7,236,-794,12,192",
+  "fov": 60,
+  "size": 900
  }
 }

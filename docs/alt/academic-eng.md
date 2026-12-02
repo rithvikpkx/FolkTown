@@ -6,7 +6,7 @@ Branch `alt/academic-eng`. The previous session stopped on 1 December 2026 when 
 
 | id | way | state | near tris / draws | far tris / draws | notes |
 |---|---|---|---|---|---|
-| arms | 117146481 | at bar (7 demo rounds + walk-scene check) | 61.6k / 29 (statue incl.) | 2.4k / 10 | frame, atrium "A", wings, Kirk Plaza, statue (`lib/alt-academic-eng-arms-statue.js`, GLBs 0.24 MB) |
+| arms | 117146481 | at bar (8 demo rounds + walk-scene check; round 8 lowered the atrium to 16.6 m and made the NW "A" hole triangular, `arms-prow.jpg`) | 61.2k / 29 (statue incl.) | 2.4k / 10 | frame, atrium "A", wings, Kirk Plaza, statue (`lib/alt-academic-eng-arms-statue.js`, GLBs 0.24 MB) |
 | potr | 117147170 | at bar (3 rounds) | 19.5k / 34 | 314 / 3 | `academic-eng/potr.md` |
 | phys | 74340895 | at bar (3 rounds) | 41.5k / 24 | 206 / 5 | `academic-eng/phys.md`; SE bay 5 left for the skywalk |
 | bhee | 158307860 | round 3 | 41.2k / 32 | 146 / 7 | notes file not yet written |
@@ -31,5 +31,30 @@ Branch `alt/academic-eng`. The previous session stopped on 1 December 2026 when 
    - sign brightness on the shaded face
    - the statue's bronze is slightly orange
 3. Check the Engineering Mall tie-in (`engineering-fountain` paths) for POTR, BHEE, MSEE, ME and PHYS.
-4. Add an Assets section to this report by merging each `reference/alt/*/sources.txt`. Mark NC/ND Flickr and MSKTD images `needs-clearance`. Brick reuses `hifi/g5-farwest/bricks085` (ambientCG CC0). Statue assets are listed in `academic-eng/arms-statue.md`.
-5. Send READY to the coordinator. ARMS, POTR and PHYS were at the bar but READY was not yet sent.
+
+## Assets
+
+Nothing new is downloaded into the game for these buildings except the statue GLBs. Every other surface reuses textures already in the repo and already recorded by their owners.
+
+| shipped asset | used by | source | author | licence |
+|---|---|---|---|---|
+| `public/campus/hifi/arms/statue.glb`, `statue-far.glb` (0.24 MB) | arms | built by `tools/alt-academic-eng/armstrong-statue.py` from the MakeHuman base mesh, skeleton, targets (https://github.com/makehumancommunity/makehuman/tree/master/makehuman/data) and system assets `male_casualsuit05`, `shoes04`, `short02` (https://files.makehumancommunity.org/asset_packs/makehuman_system_assets/makehuman_system_assets_cc0.zip) | MakeHuman team | CC0 |
+| `hifi/g5-farwest/bricks085` PBR set | arms | https://ambientcg.com/view?id=Bricks085 | ambientCG | CC0 |
+| `walk/walc/limestone-hifi.jpg`, `brick-hifi.jpg`, `brick-n.jpg`, `roof-tile*.jpg`, `hifi/walc/pavers.jpg` | arms, phys, dsai | reused from the WALC module, recorded in its notes | see WALC | see WALC |
+| `walk/concrete-albedo.jpg`, `pavers-albedo.jpg`, `grass-albedo.jpg` | all | reused from the base walk scene, recorded in `docs/assets.md` | see there | see there |
+| procedural canvas textures (far-LOD bay atlases, signs, glass, soffit panels) | all | generated in code | n/a | n/a |
+
+Reference photographs are not shipped. They are only used for modelling and the side-by-side shots in `docs/alt/shots/academic-eng/`. Each file's URL, author, licence and size is listed in `reference/alt/<id>/sources.txt`:
+
+| id | photos | licences (summary) | `needs-clearance` |
+|---|---|---|---|
+| arms | 23 | Commons: Julian Herzog CC BY 4.0, Diego Delso CC BY-SA 3.0, JMoga11 CC BY-SA 4.0, Alexeenko CC0. Flickr: rogersmj BY-NC, thoth188 BY-NC-SA, David441491 BY-NC-ND, boilermakerWes BY-NC-ND, English106 BY 2.0 | the 10 NC/ND Flickr images |
+| potr | 5 + ortho note | Purdue CoE page, Flickr jkozik and BoilerMap (all rights reserved), BSA LifeStructures photo. Aerial crops (Esri, IndianaMap CC0) scratch only | 5 |
+| phys | 8 | Julian Herzog CC BY 4.0, Tichnor Brothers public domain, Boston Public Library BY 2.0; Flickr davydeagle, BoilerMap, laurenkdavis (all rights reserved), thoth188 BY-NC-SA | 5 |
+| bhee | 2 | Purdue ECE news (photographer not credited) | both |
+| msee | 3 | Purdue ECE pages (unknown), Jainrajat11 CC BY-SA 3.0 | 2 |
+| dsai | 3 | JMoga11 CC BY-SA 4.0, MSKTD & Associates architect photo (all rights reserved) | 1 |
+| me | 19 | Commons: Alh225 CC BY-SA 4.0, Diego Delso CC BY-SA 3.0, Chris Light CC BY-SA 3.0, Jasari and Tichnor Brothers public domain, Amerique, Geek404 | 0 |
+| frny | 10 | Commons: Okla201919 CC BY-SA 4.0; Flickr all rights reserved (BoilerMap, Schmidt Associates, bellanox, Aim's Knitting) | 9 |
+| hamp | 11 | Flickr: artistmac BY-SA 2.0; the rest all rights reserved (BoilerMap, bellanox, JFeister, janedsh) | 10 |
+| arms statue | 2 | Flickr David441491 BY-NC-ND 2.0 (see `academic-eng/arms-statue.md`) | both |

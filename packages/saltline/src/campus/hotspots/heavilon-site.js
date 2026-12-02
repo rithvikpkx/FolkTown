@@ -7,6 +7,7 @@
 // Seam with Brown Lab (helper ed8c7c22): this module draws everything south of z 99.0, including the walk along Brown's south face.
 import { Group, Mesh, BoxGeometry, MeshBasicMaterial } from 'three';
 import { Kit, pbr, flat, lodRoot, inPoly, cv, ctex, hasDOM } from './lib/g3-southwest-kit.js';
+import { leafMat, hedge } from './lib/alt-academic-core-brown-plants.js';
 import { buildWalkTrees } from '../env/trees.js';
 
 const ID = 'heavilon-site', C = [185, 117], FAR = 230;
@@ -118,6 +119,7 @@ function mats() {
     shrub2: flat(0x4a6a34, { roughness: 0.96 }),
     plants: hasDOM ? new Std({ map: plantAtlas(), alphaTest: 0.45, side: 2, roughness: 0.92 }) : flat(0x4f7a31),
     farConc: flat(0xd8d1c4, { roughness: 0.95 }),
+    yew: leafMat(0xffffff, { base: [38, 60, 34], seed: 9, span: 0.9 }),
   };
 }
 
@@ -162,24 +164,38 @@ function site(K) {
   }
   pave(disc(185.4, 136.4, 4.5), 0.062, 'concB');                                   // round landing where the axis meets the Academy Park walk
   // perennial beds: mulch + clumps of shrubs, yellow coneflower / black-eyed susan, purple salvia, ornamental grass
+  // the two beds nearest Brown's door (entrance axis, BEDS[0..1]) get a low clipped-yew edge on their walk sides, as in the
+  // Brown photos, and sparser, lower perennials inside so the foreground reads as clipped yew rather than spiky grass
+  const YEW = [
+    [181.45, 107.3, 189.0, 107.95], [181.45, 107.95, 182.1, 115.6], [188.35, 107.95, 189.0, 118.0], // BEDS[1]: north, west, east
+    [178.3, 108.4, 178.95, 114.7],                                                                     // BEDS[0]: east (walk x 180.3)
+  ];
+  for (const [x0, z0, x1, z1] of YEW) hedge(K, 'yew', x0, z0, x1, z1, 0.03, 0.72, 0.14);
   let s = 11; const r = () => ((s = (Math.imul(s, 1664525) + 1013904223) >>> 0) / 4294967296);
-  for (const bed of BEDS) {
+  BEDS.forEach((bed, bi) => {
+    const near = bi < 2, m = near ? 0.95 : 0.35;
     K.cap('mulch', bed, 0.04, 0.5);
     let x0 = Infinity, x1 = -Infinity, z0 = Infinity, z1 = -Infinity;
     for (const [x, z] of bed) { x0 = Math.min(x0, x); x1 = Math.max(x1, x); z0 = Math.min(z0, z); z1 = Math.max(z1, z); }
     for (let z = z0 + 0.5; z < z1 - 0.3; z += 0.95) for (let x = x0 + 0.5; x < x1 - 0.3; x += 0.95) {
       const jx = x + (r() - 0.5) * 0.5, jz = z + (r() - 0.5) * 0.5;
       if (!inPoly(jx, jz, bed)) continue;
-      // keep 0.35 m clear of the bed edge; young 2025 planting: ~20% of spots still bare mulch
-      if (!inPoly(jx + 0.35, jz, bed) || !inPoly(jx - 0.35, jz, bed) || !inPoly(jx, jz + 0.35, bed) || !inPoly(jx, jz - 0.35, bed)) continue;
-      if (r() < 0.3) continue;
+      // keep clear of the bed edge (and of the yew edge on the near beds); young 2025 planting: ~20% of spots still bare mulch
+      if (!inPoly(jx + m, jz, bed) || !inPoly(jx - m, jz, bed) || !inPoly(jx, jz + m, bed) || !inPoly(jx, jz - m, bed)) continue;
+      if (r() < (near ? 0.55 : 0.3)) continue;
       const k = r(), rot = r() * Math.PI;
+      if (near) { // no fountain grass here: low shrub / groundcover with a few rudbeckia and salvia
+        if (k < 0.2) plant(K, 0, jx, jz, 0.5 + r() * 0.15, 0.4 + r() * 0.15, rot);
+        else if (k < 0.3) plant(K, 2, jx, jz, 0.45 + r() * 0.1, 0.4 + r() * 0.1, rot);
+        else plant(K, 3, jx, jz, 0.7 + r() * 0.3, 0.4 + r() * 0.15, rot);
+        continue;
+      }
       if (k < 0.22) plant(K, 0, jx, jz, 0.55 + r() * 0.2, 0.45 + r() * 0.2, rot);
       else if (k < 0.32) plant(K, 2, jx, jz, 0.45 + r() * 0.15, 0.45 + r() * 0.15, rot);
       else if (k < 0.65) plant(K, 1, jx, jz, 0.65 + r() * 0.3, 0.55 + r() * 0.3, rot);
       else plant(K, 3, jx, jz, 0.7 + r() * 0.3, 0.45 + r() * 0.2, rot);
     }
-  }
+  });
   for (const [x, z] of LAMPS) lamp(K, x, z);
   for (const [x] of BENCHES) bench(K, x, 103.35);
   // black steel litter receptacles beside two benches

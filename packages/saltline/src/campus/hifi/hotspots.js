@@ -25,6 +25,9 @@
 //  - `navOpen`: [[x, z, r] | [x0, z0, x1, z1, width]] -> carved walkable on the nav grid (doorways, lobbies).
 //  - walk mode floor: `floor(x, z)` (+ baseY) and every box top within a step of the feet, else terrain.heightAt(x, z).
 // URL: ?hot=a,b (only these), ?hot=0 (none), ?stubs=1 (also load the integrator's test stubs from src/campus/hifi/stubs/).
+//  - `noGrass`: [[x,z]...][] world polygons where the module draws paving/decks over the terrain: the near-camera grass tufts
+//    stay off them (they also stay off every solid). Or flatten a plaza pad with G.terrain.flattenPoly(poly, y, blend,
+//    { paved: true }), which levels it and records it the same way.
 //
 // LOD / streaming contract (world team, perf lead; all optional). A module may export a static, cheap-to-evaluate
 //   export const lod = { defer, centre: [x, z], radius, buildAt, hide, clear, replaces }
@@ -211,6 +214,7 @@ function postProcess(G, name, h) {
     name, id: h.id || name, replaces: Array.isArray(h.replaces) ? h.replaces : [],
     footprints: (h.footprints || []).filter((p) => Array.isArray(p) && p.length > 2).map((p) => ({ poly: p, bb: bbox2(p) })),
     group: h.group, solids, clear: (h.clear || []).map((p) => ({ poly: p, bb: bbox2(p) })), view: h.view,
+    noGrass: (h.noGrass || []).filter((p) => Array.isArray(p) && p.length > 2),
     floor, centre: { x: c.x, z: c.z }, radius, top: gTop0 + lift.baseY, base: lift.baseY, stats: h.stats, update: h.update,
     terrainAware: aware, boxes, interiorBoxes, lights, navOpen,
   };
@@ -316,9 +320,12 @@ export async function loadAllHotspots(G, zone, { protect = [], filter = param('h
         return null;
       }
       const ts = performance.now();
-      const h = await withTimeout(Promise.resolve(mod.build(G, zone)), TIMEOUT, name);
+      const p = Promise.resolve(mod.build(G, zone));
+      const tSync = performance.now();
+      const h = await withTimeout(p, TIMEOUT, name);
       if (!h || !h.group || !h.group.isObject3D) throw new Error('build returned no group');
       out.ms[name] = Math.round(performance.now() - ts);
+      (out.span = out.span || {})[name] = [Math.round(ts - t0), Math.round(tSync - ts), Math.round(performance.now() - t0)]; // [start, sync ms, end] since stage start
       return { name, h };
     } catch (e) {
       console.warn('[hotspots]', name, 'failed, keeping massing:', (e && e.message) || e);
@@ -452,6 +459,19 @@ export const navFootprints = (hot) => hot.list.flatMap((l) => [
 ]);
 
 /** true when (x,z) is inside a hotspot `clear` polygon or within `pad` m of a hotspot solid's box */
+/**
+ * Polygons the grass tufts stay off (buildGrass opts.noGrass): every module's `noGrass`, its solids, and the terrain pads
+ * flattened with `{ paved: true }`. Returns a cheap getter; the list is rebuilt only when modules or pads are added.
+ */
+export function hotspotNoGrass(hot, T) {
+  let key = '', out = [];
+  return () => {
+    const k = hot.list.length + ':' + (T?.flats?.length || 0);
+    if (k !== key) { key = k; out = (T?.flats || []).concat(...hot.list.map((l) => l.noGrass || []), ...hot.list.map((l) => l.solids.map((s) => s.poly))); }
+    return out;
+  };
+}
+
 export function hotspotCovers(hot, pad = 0.8) {
   // 32 m cell grid over the padded solid boxes and clear-polygon boxes (called per vertex by the street/road layers)
   const CS = 32, grid = new Map();

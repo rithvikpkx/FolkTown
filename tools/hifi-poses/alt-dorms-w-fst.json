@@ -1,0 +1,119 @@
+{
+ "dw-fst-c-north": {
+  "h": "fst-central",
+  "cam": "-888.6,1.7,224,-888.6,9.5,257",
+  "fov": 60,
+  "size": 900
+ },
+ "dw-fst-c-court": {
+  "h": "fst-central",
+  "cam": "-888.6,1.2,236.5,-888.6,11,257",
+  "fov": 92,
+  "size": 900
+ },
+ "dw-fst-c-portal": {
+  "h": "fst-central",
+  "cam": "-888.6,2.6,235.0,-888.6,5.6,252.6",
+  "fov": 50,
+  "size": 900
+ },
+ "dw-fst-c-south": {
+  "h": "fst-central",
+  "cam": "-888.6,1.6,338,-888.6,12,272",
+  "fov": 46,
+  "size": 900
+ },
+ "dw-fst-c-aerial": {
+  "h": "fst-central",
+  "cam": "-835,85,195,-888,8,262",
+  "fov": 55,
+  "size": 900
+ },
+ "dw-fst-c-aerial2": {
+  "h": "fst-central",
+  "cam": "-930,70,330,-888,8,262",
+  "fov": 55,
+  "size": 900
+ },
+ "dw-fst-c-far": {
+  "h": "fst-central",
+  "cam": "-650,110,-55,-888,10,258",
+  "fov": 22,
+  "size": 900,
+  "q": "&far=1"
+ },
+ "dw-fst-e-east": {
+  "h": "fst-east",
+  "cam": "-786,1.7,300,-812,9,268",
+  "fov": 62,
+  "size": 900
+ },
+ "dw-fst-e-court": {
+  "h": "fst-east",
+  "cam": "-843,1.7,284,-826,9,268",
+  "fov": 66,
+  "size": 900
+ },
+ "dw-fst-e-mers": {
+  "h": "fst-east",
+  "cam": "-826,24,186,-850,9,262",
+  "fov": 62,
+  "size": 900
+ },
+ "dw-fst-e-aerial": {
+  "h": "fst-east",
+  "cam": "-768,85,205,-824,8,268",
+  "fov": 55,
+  "size": 900
+ },
+ "dw-fst-e-aerial2": {
+  "h": "fst-east",
+  "cam": "-875,70,330,-824,8,268",
+  "fov": 55,
+  "size": 900
+ },
+ "dw-fst-e-far": {
+  "h": "fst-east",
+  "cam": "-580,110,-45,-824,10,268",
+  "fov": 22,
+  "size": 900,
+  "q": "&far=1"
+ },
+ "dw-fst-w-court": {
+  "h": "fst-west",
+  "cam": "-930.4,1.7,268,-951.4,9,268",
+  "fov": 72,
+  "size": 900
+ },
+ "dw-fst-w-nw": {
+  "h": "fst-west",
+  "cam": "-992,30,214,-955,8,262",
+  "fov": 55,
+  "size": 900
+ },
+ "dw-fst-w-aerial": {
+  "h": "fst-west",
+  "cam": "-1009,85,205,-954,8,268",
+  "fov": 55,
+  "size": 900
+ },
+ "dw-fst-w-far": {
+  "h": "fst-west",
+  "cam": "-1200,110,-45,-954,10,268",
+  "fov": 22,
+  "size": 900,
+  "q": "&far=1"
+ },
+ "dw-fst-e-commons": {
+  "h": "fst-east",
+  "cam": "-796,24,220,-797,2,300",
+  "fov": 60,
+  "size": 900
+ },
+ "dw-fst-c-mers": {
+  "h": "fst-central",
+  "cam": "-826,24,196,-868,8,254",
+  "fov": 46,
+  "size": 900
+ }
+}

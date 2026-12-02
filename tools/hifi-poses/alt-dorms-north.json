@@ -1,221 +1,372 @@
 {
- "dn-owen-bay": {
-  "h": "owen",
-  "cam": "-622,1.6,-528,-604,5,-556",
-  "fov": 62,
-  "size": 900
- },
- "dn-owen-lobby": {
-  "h": "owen",
-  "cam": "-575,1.7,-600,-586,3.5,-570",
-  "fov": 62,
-  "size": 900
- },
- "dn-owen-south": {
-  "h": "owen",
-  "cam": "-575,1.7,-500,-560,5,-535",
-  "fov": 64,
-  "size": 900
- },
- "dn-owen-aerial": {
-  "h": "owen",
-  "cam": "-640,110,-470,-562,0,-552",
-  "fov": 50,
-  "size": 900
- },
- "dn-owen-far": {
-  "h": "owen",
-  "cam": "-830,60,-340,-562,5,-552",
-  "fov": 22,
-  "size": 900
- },
- "dn-owen-photo": {
-  "h": "owen",
-  "cam": "-623,1.5,-491,-604,5.5,-516",
-  "fov": 60,
-  "size": 900
- },
- "dn-owen-stair": {
-  "h": "owen",
-  "cam": "-614,1.7,-548,-606,1.2,-553.5",
-  "fov": 60,
-  "size": 900
- },
- "dn-tark-photo": {
-  "h": "tarkington",
-  "cam": "-527,1.6,-440,-554,5,-395",
-  "fov": 60,
-  "size": 900
- },
- "dn-tark-lot": {
-  "h": "tarkington",
-  "cam": "-565,1.7,-312,-575,3,-350",
-  "fov": 64,
-  "size": 900
- },
- "dn-tark-aerial": {
-  "h": "tarkington",
-  "cam": "-660,110,-300,-562,0,-366",
-  "fov": 50,
-  "size": 900
- },
- "dn-tark-joint": {
-  "h": "tarkington",
-  "cam": "-625,1.7,-292,-604,4,-318",
-  "fov": 62,
-  "size": 900
- },
- "dn-wiley-photo": {
-  "h": "wiley",
-  "cam": "-588,1.7,-289,-588,3.5,-258",
-  "fov": 55,
-  "size": 900
- },
- "dn-wiley-court": {
-  "h": "wiley",
-  "cam": "-563,1.7,-196,-563,6,-232",
-  "fov": 64,
-  "size": 900
- },
- "dn-wiley-wing": {
-  "h": "wiley",
-  "cam": "-612,1.7,-235,-590,6,-262",
-  "fov": 62,
-  "size": 900
- },
- "dn-wiley-aerial": {
-  "h": "wiley",
-  "cam": "-650,120,-160,-562,0,-262",
-  "fov": 50,
-  "size": 900
- },
- "dn-wiley-far": {
-  "h": "wiley",
-  "cam": "-920,70,-100,-562,5,-262",
-  "fov": 22,
-  "size": 900
- },
- "dn-wiley-farlod": {
-  "h": "wiley",
-  "cam": "-920,70,-100,-562,5,-262",
-  "fov": 22,
-  "size": 900,
-  "q": "&far=1"
- },
- "dn-wdc-west": {
-  "h": "wiley-dining",
-  "cam": "-640,1.7,-137.5,-604,6,-137.5",
-  "fov": 62,
-  "size": 900
- },
- "dn-wdc-south": {
-  "h": "wiley-dining",
-  "cam": "-592,1.7,-96,-576,6,-121",
-  "fov": 64,
-  "size": 900
- },
- "dn-wdc-winter": {
-  "h": "wiley-dining",
-  "cam": "-642,1.7,-178,-598,6,-140",
-  "fov": 60,
-  "size": 900
- },
- "dn-wdc-east": {
-  "h": "wiley-dining",
-  "cam": "-490,1.7,-120,-530,5,-140",
-  "fov": 62,
-  "size": 900
- },
- "dn-wdc-aerial": {
-  "h": "wiley-dining",
-  "cam": "-660,110,-60,-571,0,-137",
-  "fov": 50,
-  "size": 900
- },
- "dn-wdc-far": {
-  "h": "wiley-dining",
-  "cam": "-900,70,60,-571,5,-137",
-  "fov": 22,
-  "size": 900
- },
- "dn-wdc-farlod": {
-  "h": "wiley-dining",
-  "cam": "-900,70,60,-571,5,-137",
-  "fov": 22,
-  "size": 900,
-  "q": "&far=1"
- },
- "dn-wiley-lobby": {
-  "h": "wiley",
-  "cam": "-575,1.7,-282,-588,3,-258",
-  "fov": 60,
-  "size": 900
- },
- "dn-wiley-entry": {
-  "h": "wiley",
-  "cam": "-555,1.7,-206,-563,2.6,-218",
-  "fov": 60,
-  "size": 900
- },
- "dn-owen-court": {
-  "h": "owen",
-  "cam": "-551,1.7,-514,-561,2.6,-529",
-  "fov": 60,
-  "size": 900
- },
- "dn-tark-court": {
-  "h": "tarkington",
-  "cam": "-555,1.7,-407,-562,2.6,-395",
-  "fov": 60,
-  "size": 900
- },
- "dn-ford-plaza": {
-  "h": "ford-dining",
-  "cam": "-452,1.6,-478,-468,6,-496",
-  "fov": 62,
-  "size": 900
- },
- "dn-ford-street": {
-  "h": "ford-dining",
-  "cam": "-478,1.7,-455,-466,7,-510",
-  "fov": 55,
-  "size": 900
- },
- "dn-ford-se": {
-  "h": "ford-dining",
-  "cam": "-446,1.5,-484,-458,6,-502",
-  "fov": 62,
-  "size": 900
- },
- "dn-ford-north": {
-  "h": "ford-dining",
-  "cam": "-470,1.7,-590,-462,5,-560",
-  "fov": 62,
-  "size": 900
- },
- "dn-ford-aerial": {
-  "h": "ford-dining",
-  "cam": "-540,110,-440,-468,0,-535",
-  "fov": 50,
-  "size": 900
- },
- "dn-ford-far": {
-  "h": "ford-dining",
-  "cam": "-800,70,-300,-468,5,-535",
-  "fov": 22,
-  "size": 900
- },
- "dn-ford-farlod": {
-  "h": "ford-dining",
-  "cam": "-800,70,-300,-468,5,-535",
-  "fov": 22,
-  "size": 900,
-  "q": "&far=1"
- },
- "dn-ford-scholer": {
-  "h": "ford-dining",
-  "cam": "-487,1.3,-475,-466,7.5,-497",
-  "fov": 62,
-  "size": 900
- }
+  "dn-owen-bay": {
+    "h": "owen",
+    "cam": "-622,1.6,-528,-604,5,-556",
+    "fov": 62,
+    "size": 900
+  },
+  "dn-owen-lobby": {
+    "h": "owen",
+    "cam": "-575,1.7,-600,-586,3.5,-570",
+    "fov": 62,
+    "size": 900
+  },
+  "dn-owen-south": {
+    "h": "owen",
+    "cam": "-575,1.7,-500,-560,5,-535",
+    "fov": 64,
+    "size": 900
+  },
+  "dn-owen-aerial": {
+    "h": "owen",
+    "cam": "-640,110,-470,-562,0,-552",
+    "fov": 50,
+    "size": 900
+  },
+  "dn-owen-far": {
+    "h": "owen",
+    "cam": "-830,60,-340,-562,5,-552",
+    "fov": 22,
+    "size": 900
+  },
+  "dn-owen-photo": {
+    "h": "owen",
+    "cam": "-623,1.5,-491,-604,5.5,-516",
+    "fov": 60,
+    "size": 900
+  },
+  "dn-owen-stair": {
+    "h": "owen",
+    "cam": "-614,1.7,-548,-606,1.2,-553.5",
+    "fov": 60,
+    "size": 900
+  },
+  "dn-tark-photo": {
+    "h": "tarkington",
+    "cam": "-527,1.6,-440,-554,5,-395",
+    "fov": 60,
+    "size": 900
+  },
+  "dn-tark-lot": {
+    "h": "tarkington",
+    "cam": "-565,1.7,-312,-575,3,-350",
+    "fov": 64,
+    "size": 900
+  },
+  "dn-tark-aerial": {
+    "h": "tarkington",
+    "cam": "-660,110,-300,-562,0,-366",
+    "fov": 50,
+    "size": 900
+  },
+  "dn-tark-joint": {
+    "h": "tarkington",
+    "cam": "-625,1.7,-292,-604,4,-318",
+    "fov": 62,
+    "size": 900
+  },
+  "dn-wiley-photo": {
+    "h": "wiley",
+    "cam": "-588,1.7,-289,-588,3.5,-258",
+    "fov": 55,
+    "size": 900
+  },
+  "dn-wiley-court": {
+    "h": "wiley",
+    "cam": "-563,1.7,-196,-563,6,-232",
+    "fov": 64,
+    "size": 900
+  },
+  "dn-wiley-wing": {
+    "h": "wiley",
+    "cam": "-612,1.7,-235,-590,6,-262",
+    "fov": 62,
+    "size": 900
+  },
+  "dn-wiley-aerial": {
+    "h": "wiley",
+    "cam": "-650,120,-160,-562,0,-262",
+    "fov": 50,
+    "size": 900
+  },
+  "dn-wiley-far": {
+    "h": "wiley",
+    "cam": "-920,70,-100,-562,5,-262",
+    "fov": 22,
+    "size": 900
+  },
+  "dn-wiley-farlod": {
+    "h": "wiley",
+    "cam": "-920,70,-100,-562,5,-262",
+    "fov": 22,
+    "size": 900,
+    "q": "&far=1"
+  },
+  "dn-wdc-west": {
+    "h": "wiley-dining",
+    "cam": "-640,1.7,-137.5,-604,6,-137.5",
+    "fov": 62,
+    "size": 900
+  },
+  "dn-wdc-south": {
+    "h": "wiley-dining",
+    "cam": "-592,1.7,-96,-576,6,-121",
+    "fov": 64,
+    "size": 900
+  },
+  "dn-wdc-winter": {
+    "h": "wiley-dining",
+    "cam": "-642,1.7,-178,-598,6,-140",
+    "fov": 60,
+    "size": 900
+  },
+  "dn-wdc-east": {
+    "h": "wiley-dining",
+    "cam": "-490,1.7,-120,-530,5,-140",
+    "fov": 62,
+    "size": 900
+  },
+  "dn-wdc-aerial": {
+    "h": "wiley-dining",
+    "cam": "-660,110,-60,-571,0,-137",
+    "fov": 50,
+    "size": 900
+  },
+  "dn-wdc-far": {
+    "h": "wiley-dining",
+    "cam": "-900,70,60,-571,5,-137",
+    "fov": 22,
+    "size": 900
+  },
+  "dn-wdc-farlod": {
+    "h": "wiley-dining",
+    "cam": "-900,70,60,-571,5,-137",
+    "fov": 22,
+    "size": 900,
+    "q": "&far=1"
+  },
+  "dn-wiley-lobby": {
+    "h": "wiley",
+    "cam": "-575,1.7,-282,-588,3,-258",
+    "fov": 60,
+    "size": 900
+  },
+  "dn-wiley-entry": {
+    "h": "wiley",
+    "cam": "-555,1.7,-206,-563,2.6,-218",
+    "fov": 60,
+    "size": 900
+  },
+  "dn-owen-court": {
+    "h": "owen",
+    "cam": "-551,1.7,-514,-561,2.6,-529",
+    "fov": 60,
+    "size": 900
+  },
+  "dn-tark-court": {
+    "h": "tarkington",
+    "cam": "-555,1.7,-407,-562,2.6,-395",
+    "fov": 60,
+    "size": 900
+  },
+  "dn-ford-plaza": {
+    "h": "ford-dining",
+    "cam": "-452,1.6,-478,-468,6,-496",
+    "fov": 62,
+    "size": 900
+  },
+  "dn-ford-street": {
+    "h": "ford-dining",
+    "cam": "-478,1.7,-455,-466,7,-510",
+    "fov": 55,
+    "size": 900
+  },
+  "dn-ford-se": {
+    "h": "ford-dining",
+    "cam": "-446,1.5,-484,-458,6,-502",
+    "fov": 62,
+    "size": 900
+  },
+  "dn-ford-north": {
+    "h": "ford-dining",
+    "cam": "-470,1.7,-590,-462,5,-560",
+    "fov": 62,
+    "size": 900
+  },
+  "dn-ford-aerial": {
+    "h": "ford-dining",
+    "cam": "-540,110,-440,-468,0,-535",
+    "fov": 50,
+    "size": 900
+  },
+  "dn-ford-far": {
+    "h": "ford-dining",
+    "cam": "-800,70,-300,-468,5,-535",
+    "fov": 22,
+    "size": 900
+  },
+  "dn-ford-farlod": {
+    "h": "ford-dining",
+    "cam": "-800,70,-300,-468,5,-535",
+    "fov": 22,
+    "size": 900,
+    "q": "&far=1"
+  },
+  "dn-ford-scholer": {
+    "h": "ford-dining",
+    "cam": "-487,1.3,-475,-466,7.5,-497",
+    "fov": 62,
+    "size": 900
+  },
+  "dn-cary-tower": {
+    "h": "cary-quad",
+    "cam": "-329.9,1.7,-489,-329.9,11.5,-521",
+    "fov": 60,
+    "size": 900
+  },
+  "dn-cary-fore": {
+    "h": "cary-quad",
+    "cam": "-352,1.7,-468,-326,10,-524",
+    "fov": 58,
+    "size": 900
+  },
+  "dn-cary-passage": {
+    "h": "cary-quad",
+    "cam": "-329.6,1.7,-613,-329.6,4,-560",
+    "fov": 62,
+    "size": 900
+  },
+  "dn-cary-wing": {
+    "h": "cary-quad",
+    "cam": "-397,1.6,-544,-409,6,-588",
+    "fov": 60,
+    "size": 900
+  },
+  "dn-cary-court": {
+    "h": "cary-quad",
+    "cam": "-330,1.7,-578,-330,11,-533",
+    "fov": 62,
+    "size": 900
+  },
+  "dn-cary-aerial": {
+    "h": "cary-quad",
+    "cam": "-330,240,-430,-330,0,-560",
+    "fov": 50,
+    "size": 900
+  },
+  "dn-cary-far": {
+    "h": "cary-quad",
+    "cam": "-330,30,-160,-330,8,-560",
+    "fov": 22,
+    "size": 900
+  },
+  "dn-cary-farlod": {
+    "h": "cary-quad",
+    "cam": "-330,30,-160,-330,8,-560",
+    "fov": 22,
+    "size": 900,
+    "q": "&far=1"
+  },
+  "dn-cary-north": {
+    "h": "cary-quad",
+    "cam": "-330,1.7,-648,-330,9,-612",
+    "fov": 60,
+    "size": 900
+  },
+  "dn-hawkins-photo": {
+    "h": "hawkins",
+    "cam": "192,1.6,548,212,24,505",
+    "fov": 68,
+    "size": 900
+  },
+  "dn-hawkins-canopy": {
+    "h": "hawkins",
+    "cam": "184,1.7,532,203,3.5,505",
+    "fov": 62,
+    "size": 900
+  },
+  "dn-hawkins-west": {
+    "h": "hawkins",
+    "cam": "156,1.7,470,190,14,482",
+    "fov": 62,
+    "size": 900
+  },
+  "dn-hawkins-lot": {
+    "h": "hawkins",
+    "cam": "246,1.7,562,222,15,512",
+    "fov": 62,
+    "size": 900
+  },
+  "dn-hawkins-aerial": {
+    "h": "hawkins",
+    "cam": "110,140,640,205,0,500",
+    "fov": 45,
+    "size": 900
+  },
+  "dn-hawkins-far": {
+    "h": "hawkins",
+    "cam": "-90,70,780,205,15,500",
+    "fov": 20,
+    "size": 900
+  },
+  "dn-hawkins-farlod": {
+    "h": "hawkins",
+    "cam": "-90,70,780,205,15,500",
+    "fov": 20,
+    "size": 900,
+    "q": "&far=1"
+  },
+  "dn-union-photo": {
+    "h": "union",
+    "cam": "250.9,1.7,352,250.9,12,295",
+    "fov": 50,
+    "size": 900
+  },
+  "dn-union-door": {
+    "h": "union",
+    "cam": "250.9,1.7,318,250.9,5,300",
+    "fov": 60,
+    "size": 900,
+    "q": "&season=summer"
+  },
+  "dn-union-west": {
+    "h": "union",
+    "cam": "178,2.5,312,222,8,262",
+    "fov": 62,
+    "size": 900,
+    "q": "&season=summer"
+  },
+  "dn-union-club": {
+    "h": "union",
+    "cam": "325,1.7,257.5,300,4,257.5",
+    "fov": 55,
+    "size": 900,
+    "q": "&season=summer"
+  },
+  "dn-union-north": {
+    "h": "union",
+    "cam": "232,1.7,170,240,7,205",
+    "fov": 60,
+    "size": 900,
+    "q": "&season=summer"
+  },
+  "dn-union-aerial": {
+    "h": "union",
+    "cam": "330,110,390,250,0,250",
+    "fov": 50,
+    "size": 900
+  },
+  "dn-union-far": {
+    "h": "union",
+    "cam": "560,140,620,250,0,250",
+    "fov": 40,
+    "size": 900
+  },
+  "dn-union-farlod": {
+    "h": "union",
+    "cam": "250,60,340,250,8,250",
+    "fov": 55,
+    "size": 900,
+    "q": "&far=1"
+  }
 }

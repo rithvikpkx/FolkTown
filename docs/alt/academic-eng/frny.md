@@ -1,4 +1,4 @@
-# frny: Forney Hall of Chemical Engineering (WIP, research only, no module yet)
+# frny: Forney Hall of Chemical Engineering
 
 OSM way/117146497, LiDAR 22.9. Two parts: the 1939 Chemical and Metallurgical Engineering building by Walter Scholer (an old L with red tile hips and a copper cornice, the same system as PHYS) and the 2004 Forney addition by Schmidt Associates (Henson Atrium, glass stair tower).
 
@@ -73,17 +73,33 @@ Frame: the same st frame as phys (`lib/alt-academic-eng-phys-kit.js`). s runs NW
 - OSM trees: (154,131.5) (154.1,170.9) (154.2,178.9) (152,190.7) (219.9,128.8), plus flowering crabs/pears.
 - Boundaries: `stadium-mall.js` owns t 105..126. The MSEE helper owns nothing here.
 
-## Still to build
-1. `lib/alt-academic-eng-frny-kit.js` with these textures and props:
-   - seal (alpha-tested ring text "SCHOOL OF CHEMICAL ENGINEERING · PURDUE UNIVERSITY", plus a relief)
-   - rough ashlar
-   - louvre
-   - curtain wall
-   - modern window atlas
-   - pine-cone dome
-   - an arc-wall helper (fills a rectangle outside a semicircle) for the arch
-2. `hotspots/frny.js`: copy the `phys.js` structure, with a plinth from -1 to 0.
-3. Poses and at least 3 photo side-by-side rounds, plus aerial and far views.
+## Built (`hotspots/frny.js`)
+- 1939 L: recessed window strips with the 2x3/2x4 sash atlas, basket-weave spandrels, limestone water table and bands, brick corbel, verdigris copper cornice with modillions, red tile hips, brick penthouse.
+- SW arched entrance at s 189.5: pilasters, moulding ring, 17-piece Gibbs voussoir ring with keystone, fanlight, "CHEMICAL ENGINEERING" panel, bronze doors, steps with cheek walls and lanterns, ChE seal medallion, framed flanking windows.
+- SE limestone doorway with hood, glass-block stair bay, steps and rails.
+- 2004 addition A/B/C: darker brick, pier/band system, bronze windows with transoms, louvre bays, dark reflective glass stair tower, entrance block with limestone canopy, curved rough-ashlar base with grille door, NW bump, penthouses P1-P3 and mechanical box.
+- Site: lawn, hedges, OSM trees, walks, benches, lanterns, bike hoops; Engineering Mall walk (s 100.5..147.9, t 160.95..164.55) to the SE door with 4 limestone pedestals carrying lattice domes and low walls along the mall edge.
+- Far LOD: farTex tiles on boxes plus hips. `view` for fast travel.
+
+## Stats
+Near 27,534 tris, 36 draws (incl. the mall walk, 5 blossom trees as a separate instanced group). Far 246 tris, 8 draws. Textures are canvas-generated (no files).
+
+## Rounds
+1. Initial build vs fl-65309192 (arch), fl-6060254074 (addition), Commons (mall).
+2. Voussoirs reworked (17 pieces, keystone), tower glass darkened, Engineering Mall walk and pedestals added.
+3. Walk start moved to s 100.5 so the low walls meet the world paving; door panel text checked (not mirrored).
+4. Coordinator mall critique against the Commons photo:
+   - Pedestals cut to about 1.15 m to the cone tip, walls to 0.58 m with a cap.
+   - Warm limestone (pedestals, caps, cone) over greyer wall stone. Smaller bronze plaques.
+   - Light concrete walk with a soldier-course brick edge and a brick-paver apron at the mall.
+   - Five flowering crabapples/pears along the walk: a white and pink blossom variant of the shared pear, through the `species` override of `buildWalkTrees`.
+5. The walk still read dark grey (shared concrete texture under the tint): all FRNY walks now use the light broom-finished canvas concrete `lightConcTex` (phys kit) with 2 m score joints.
+
+Shots: `docs/alt/shots/academic-eng/frny-*.jpg` (arch, ne, mall side-by-sides; door; aerial; far).
+
+## Gaps
+- No interior. Pedestal plaques blank. Ashlar base sits on flat grade (the real street drops toward the NE).
+- World street trees (env, not ours) block the arch view from the Stadium Mall.
 
 ## Reference photos
 `reference/alt/frny/` holds 10 photos, with licences in `sources.txt`. The Commons photo is CC BY-SA 4.0. The rest are all-rights-reserved Flickr (BoilerMap, Schmidt Associates) and marked **needs-clearance**. Raw extras are in `data/raw/alt-academic-eng/frny/` (gitignored); fl-9403228467 shows the arched entrance.

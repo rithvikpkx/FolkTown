@@ -9,9 +9,10 @@ import { kit } from './lib/g5-farwest-kit.js';
 import { tudor, tudorMats } from './lib/alt-dorms-w-tudor.js';
 import data from './data/alt-dorms-w.json';
 import { windsorSite, windsorCircle, raisedTerrace, siteMats } from './lib/alt-dorms-w-site.js';
+import { leafyShrubs } from './lib/alt-dorms-w-fh.js';
 
 export async function build() {
-  const K = kit('wood', tudorMats(siteMats(), { brick: [126, 58, 42] }), { FAR: 250 });
+  const K = kit('wood', tudorMats(siteMats(), { brick: [126, 58, 42] }), { FAR: 250 }); leafyShrubs(K);
   const T = tudor(K);
   const full = data.gis.wood.ring;
   // the hall ring without the SW terrace (GIS vertices 15..21), and the terrace ring itself

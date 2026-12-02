@@ -29,11 +29,12 @@ await withPage([], { uncapped: true }, async ({ send, ev, logs }) => {
   res.readyMs = readyAt && Math.round(readyAt);
   await sleep(4000);
   // hitches in the first 4 s after ready (rAF gaps; the page runs uncapped): max gap, gaps over 50 / 100 ms
-  res.hitch = JSON.parse(await ev(`JSON.stringify((() => { const a = window.__ftT || [], r = ${readyAt || 0}; let max = 0, n50 = 0, n100 = 0, sum = 0;
-    for (let i = 1; i < a.length; i++) { if (a[i] < r || a[i] > r + 4000) continue; const d = a[i] - a[i - 1]; max = Math.max(max, d); if (d > 50) { n50++; sum += d; } if (d > 100) n100++; }
-    return { max: Math.round(max), n50, n100, ms50: Math.round(sum) }; })())`));
+  res.hitch = JSON.parse(await ev(`JSON.stringify((() => { const a = window.__ftT || [], r = ${readyAt || 0}; let max = 0, n50 = 0, n100 = 0, sum = 0; const top = [];
+    for (let i = 1; i < a.length; i++) { if (a[i] < r || a[i] > r + 4000) continue; const d = a[i] - a[i - 1]; max = Math.max(max, d); if (d > 50) { n50++; sum += d; } if (d > 100) n100++; if (d > 70) top.push([Math.round(a[i - 1] - r), Math.round(d)]); }
+    return { max: Math.round(max), n50, n100, ms50: Math.round(sum), top: top.slice(0, 12) }; })())`));
   const info = JSON.parse(await ev(`JSON.stringify((() => { const h = window.__hifi || {}, hot = h.hot || {}; const m = hot.ms || {};
     return { ms: h.ms, deferred: h.deferred && h.deferred.ms, hotTotal: hot.totalMs, hotSlow: Object.entries(m).sort((a, b) => b[1] - a[1]).slice(0, 12),
+      hotEnd: Object.entries(hot.span || {}).sort((a, b) => b[1][2] - a[1][2]).slice(0, 8), hotSync: Object.values(hot.span || {}).reduce((s, v) => s + v[1], 0), hotSyncTop: Object.entries(hot.span || {}).sort((a, b) => b[1][1] - a[1][1]).slice(0, 8).map(([k, v]) => [k, v[1]]),
       boot: window.__bootT, warm: h.warm, probes: h.probes, stream: h.stream && h.stream.stats, late: hot.late,
       nav: (() => { const e = performance.getEntriesByType('navigation')[0]; return e && { resp: Math.round(e.responseEnd), dcl: Math.round(e.domContentLoadedEventEnd), load: Math.round(e.loadEventEnd) }; })(),
       res: performance.getEntriesByType('resource').sort((a, b) => b.duration - a.duration).slice(0, 8).map((e) => [e.name.replace(/^.*\\//, '').slice(0, 40), Math.round(e.startTime), Math.round(e.duration), Math.round((e.encodedBodySize || 0) / 1024)]),

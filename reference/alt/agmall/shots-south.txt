@@ -1,0 +1,10 @@
+# south group (Horticulture, Nelson, Horticulture greenhouses) comparison shots: out-name | photo | render
+horticulture-front | reference/alt/horticulture/hort-north-front.jpg | tools/shots/hs-dw-ag-horticulture-front.png
+horticulture-garden | reference/alt/horticulture/hort-east-wing-garden.jpg | tools/shots/hs-dw-ag-horticulture-garden.png
+horticulture-court | reference/alt/horticulture/hort-courtyard-face.jpg | tools/shots/hs-dw-ag-horticulture-court.png
+horticulture-aerial | - | tools/shots/hs-dw-ag-horticulture-air.png
+horticulture-far | - | tools/shots/hs-dw-ag-horticulture-far.png
+nelson-entry | reference/alt/nelson/nelson-north-entry-flipped.jpg | tools/shots/hs-dw-ag-nelson-entry.png
+nelson-ne | - | tools/shots/hs-dw-ag-nelson-ne.png
+nelson-aerial | - | tools/shots/hs-dw-ag-nelson-air.png
+nelson-far | - | tools/shots/hs-dw-ag-nelson-far.png

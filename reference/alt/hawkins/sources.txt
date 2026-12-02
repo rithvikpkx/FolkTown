@@ -1,0 +1,7 @@
+hawkins-exterior-housing.jpg
+  https://www.housing.purdue.edu/images/_hero/hawkins-exterior.jpg
+  page: https://www.housing.purdue.edu/my-housing/options/residence-halls/hawkins.html
+  author: Purdue University Housing; licence: needs-clearance (reference only)
+hawkins-aerial-esri-grid.jpg
+  Esri World Imagery tiles (server.arcgisonline.com World_Imagery), world box x140-280 z420-580, 5 px/m, 20 m grid
+  made with reference/alt/tools/aerial.py; licence: needs-clearance (reference only)

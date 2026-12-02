@@ -22,6 +22,7 @@ import { canvasTex } from './lib/g7-extras-kit.js';
 import { kit } from './lib/g5-farwest-kit.js';
 import { brickTex } from './lib/alt-dorms-w-tudor.js';
 import { modernMats, facade, westSite, SU, SV } from './lib/alt-dorms-w-modern.js';
+import { leafyShrubs } from './lib/alt-dorms-w-fh.js';
 
 const CEN = [-773, 190];
 const G0 = 4.8, ST = 3.05, PAR = 0.9;
@@ -69,7 +70,7 @@ export async function build() {
     rtu: std({ color: 0xbfc1bf, roughness: 0.6, metalness: 0.35 }),
     glassF: std({ color: 0x5d717c, roughness: 0.25, metalness: 0.5 }),
     tinted: std({ color: 0x2f3c3a, roughness: 0.15, metalness: 0.6 }),
-  }), { FAR: 250 });
+  }), { FAR: 250 }); leafyShrubs(K);
   const { B, F } = K;
   const seg = (a, b, n) => K.face(a, b, n);
   const WIN = { w: 1.15, h: 1.75, sill: 0.75, cols: 2, rows: [], tint: [0.22, 0.27, 0.3], blinds: 0.45 }; // paired casements (ms-08, ms-17)

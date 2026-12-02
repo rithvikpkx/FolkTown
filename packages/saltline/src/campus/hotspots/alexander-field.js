@@ -47,22 +47,33 @@ const cT = (th) => Math.max(0, (th - CT0) / (CT1 - CT0)); // 0 at the 1B end, 1 
 const cYb = (th) => 13.8 + 4.6 * cT(th) ** 2, cYf = (th) => 14.1 + 8.2 * cT(th) ** 2.4;
 const cRb = (th) => RB(th) + 0.5 - (th > T3 ? 1.5 : 0);
 
+const FDP = 1.5; // canopy fascia depth (photo 02: deep grey metal fascia band)
+const PBG = [0.4, 0.47, 0.53]; // press-box glass: pale sky-reflecting blue-grey with light blinds (photos 02/13 read bright, not dark)
+
 export async function build(G = {}) {
   const { baseY, low } = SP.site(G, SITE, 10);
   const FL = Math.min(-0.3, low - 0.2); // footing depth
+  const SM = SP.sportsMats();
+  // stronger mowing contrast than the shared turf pair (photo 07: broad light/dark bands read from the stands)
+  const gA = SM.grassA.clone(), gB = SM.grassB.clone(); gA.color.setHex(0xd2e6a8); gB.color.setHex(0x9fb57f);
+  const lawn = SM.turfA.clone(); lawn.color.setHex(0x9db27a); // unmown berm / surround lawn, close to the terrain grass
   const K = kit(ID, {
-    ...SP.sportsMats(),
+    ...SM,
+    grassA: gA, grassB: gB, lawn,
+    fascia: std({ color: 0xa8afb5, metalness: 0.55, roughness: 0.38 }),
+    steel: std({ color: 0x80878e, metalness: 0.6, roughness: 0.5 }),
+    pLogo: SP.textMat(256, 256, 'P', { color: '#c9a54c', stroke: '#f1eee4', lw: 6, font: 'bold 210px Georgia' }),
     brick: pbr('bricks085', { color: 0xe0a58f, ns: 0.9 }),
     pad: std({ color: 0x1b2029, roughness: 0.85 }),
     roofB: SP.corrMat(0x9ba7b4),
-    under: SP.corrMat(0xd9dcdf, { rough: 0.6, metal: 0.2 }),
+    under: (() => { const m = SP.corrMat(0xe6e8ea, { rough: 0.55, metal: 0.1 }); if (m.emissive) m.emissive.setHex(0x5a5d61); return m; })(), // pale soffit: bounce light keeps it light grey from below (photos 02/13)
     roofTop: std({ color: 0xbfc3c6, metalness: 0.5, roughness: 0.45 }),
     pyr: SP.corrMat(0x3e4449, { rough: 0.45, metal: 0.6 }),
     pole: std({ color: 0xe8c22a, roughness: 0.6 }),
     gold: std({ color: 0xc8a45a, metalness: 0.5, roughness: 0.4 }),
     dugTxt: SP.textMat(1024, 300, 'BOILERMAKERS', { bg: '#1d2027', color: '#f4f4f0', font: 'bold 128px Arial' }),
-    letters: SP.textMat(2048, 180, 'ALEXANDER FIELD', { color: '#fff9ea', stroke: '#6b5a3a', lw: 3, font: 'bold 156px Georgia' }),
-    script: SP.textMat(1024, 300, 'Purdue', { color: '#141416', stroke: '#c9a54c', lw: 10, font: 'italic bold 230px "Brush Script MT", "Snell Roundhand", Georgia, cursive', mat: { polygonOffset: true, polygonOffsetFactor: -5, polygonOffsetUnits: -5 } }),
+    letters: SP.textMat(2048, 180, 'ALEXANDER FIELD', { color: '#ffffff', font: 'bold 150px "Helvetica Neue", Arial, sans-serif' }),
+    script: SP.textMat(1024, 300, 'Purdue', { color: '#111113', stroke: '#ece6d2', lw: 16, font: 'italic bold 236px "Brush Script MT", "Snell Roundhand", Georgia, cursive', mat: { polygonOffset: true, polygonOffsetFactor: -5, polygonOffsetUnits: -5 } }),
     nums: SP.canvasMat(1536, 256, (c) => { c.font = 'bold 190px Arial Black, Arial'; c.textAlign = 'center'; c.textBaseline = 'middle'; c.fillStyle = '#f1f1ee'; ['340', '368', '408', '369', '330', 'B1G'].forEach((n, i) => c.fillText(n, 128 + i * 256, 132, 240)); }, { mat: { transparent: true, alphaTest: 0.4 } }),
     board: SP.emissiveMat(1024, 720, drawBoard, { glow: 0.6 }),
     clock: SP.canvasMat(256, 256, drawClock, { mat: { transparent: true, alphaTest: 0.4 } }),
@@ -79,7 +90,7 @@ export async function build(G = {}) {
   SP.band(B.track, [...PITCH, PITCH[0]], [...INNER, INNER[0]], 0.02);
   SP.stripes(B.grassA, B.grassB, INNER, [U1[0] - U3[0], U1[1] - U3[1]], 5.2, 0.02, { phase: HOME[0] * 0.7071 + HOME[1] * 0.7071 + 2.6 });
   // black "Purdue" script in the grass behind home (reads from the press box)
-  { const d = [Math.cos(315 * D2R), Math.sin(315 * D2R)], rt = [-d[1], d[0]], c = P(10.0, 135), hw = 7.6, hh = 2.1, y = 0.05;
+  { const d = [Math.cos(315 * D2R), Math.sin(315 * D2R)], rt = [-d[1], d[0]], c = P(10.4, 135), hw = 8.6, hh = 2.45, y = 0.05;
     const at = (a, b) => [c[0] + rt[0] * a + d[0] * b, y, c[1] + rt[1] * a + d[1] * b];
     B.script.q(at(-hw, -hh), at(hw, -hh), at(hw, hh), at(-hw, hh), 1, 1, [[0, 0], [1, 0], [1, 1], [0, 1]]); }
   SP.fill(B.clay, SKIN, 0.03);
@@ -103,12 +114,14 @@ export async function build(G = {}) {
     const a = [p[0] - r[0] * hw, p[1] - r[1] * hw], b = [p[0] + r[0] * hw, p[1] + r[1] * hw];
     B.nums.q(P3(a, 1.0), P3(b, 1.0), P3(b, 2.05), P3(a, 2.05), 1, 1, [[i / 6, 0], [(i + 1) / 6, 0], [(i + 1) / 6, 1], [i / 6, 1]]);
   });
-  // B1G panels between the distance markers
+  // B1G panels at the corners, gold block P logos flanking CF (photo 07: 340 B1G 368 .. P 408 P .. 369 B1G 330)
   [11.25, 33.75, 56.25, 78.75].forEach((deg) => {
     const bb = deg * D2R, d = [U3[0] * Math.cos(bb) + U1[0] * Math.sin(bb), U3[1] * Math.cos(bb) + U1[1] * Math.sin(bb)];
     const hit = rayHitLine(HOME, d, WALL); if (!hit) return;
-    const r = [-d[1], d[0]], p = [hit[0] - d[0] * 0.04, hit[1] - d[1] * 0.04], hw = 1.25;
-    B.nums.q(P3([p[0] - r[0] * hw, p[1] - r[1] * hw], 1.05), P3([p[0] + r[0] * hw, p[1] + r[1] * hw], 1.05), P3([p[0] + r[0] * hw, p[1] + r[1] * hw], 2.0), P3([p[0] - r[0] * hw, p[1] - r[1] * hw], 2.0), 1, 1, [[5 / 6, 0], [1, 0], [1, 1], [5 / 6, 1]]);
+    const r = [-d[1], d[0]], p = [hit[0] - d[0] * 0.04, hit[1] - d[1] * 0.04], logo = deg > 20 && deg < 70, hw = logo ? 0.95 : 1.25, y0 = logo ? 0.45 : 1.05, y1 = logo ? 2.35 : 2.0;
+    const a = [p[0] - r[0] * hw, p[1] - r[1] * hw], b = [p[0] + r[0] * hw, p[1] + r[1] * hw];
+    if (logo) B.pLogo.q(P3(a, y0), P3(b, y0), P3(b, y1), P3(a, y1), 1, 1, [[0, 0], [1, 0], [1, 1], [0, 1]]);
+    else B.nums.q(P3(a, y0), P3(b, y0), P3(b, y1), P3(a, y1), 1, 1, [[5 / 6, 0], [1, 0], [1, 1], [5 / 6, 1]]);
   });
   for (const [x, z, sx, sz] of [[-2341.2, -1224.0, 1, 0], [-2240.6, -1120.4, 0, -1]]) {
     K.cyl(B.precast, x, z, 0.5, FL, 0.3, 8); K.cyl(B.pole, x, z, 0.2, 0.3, 18, 8, 0.15);
@@ -147,8 +160,10 @@ export async function build(G = {}) {
     const j1 = K.face(P(RB(T1) - 1.5, T1), rayHit(T1, OUTER), [-Math.sin(T1 * D2R), Math.cos(T1 * D2R)]); K.wall(B.brick, j1, 0, 3.9, j1.L, 13.5, [], BSU, BSV);
     const j3 = K.face(P(RB(T3) - 1.5, T3), rayHit(T3, OUTER), [Math.sin(T3 * D2R), -Math.cos(T3 * D2R)]); K.wall(B.brick, j3, 0, 3.9, 3.0, 18.0, [], BSU, BSV); K.wall(B.brick, j3, 1.5, 12.6, j3.L, 18.0, [], BSU, BSV);
   }
-  // "ALEXANDER FIELD" letters on the main block above the press box
-  SP.decal(B.letters, arcPts(114, 161, (th) => RB(th), 1.5), 10.62, 12.5, 0.05);
+  // "ALEXANDER FIELD": white bold sans capitals on the brick band between the press-box glazing and the canopy (photos 02/13),
+  // centred on the main block, ~1.2 m caps; canvas aspect 2048:180 kept over a 1.5 m band -> ~17 m of arc
+  { const L = 17.1, rm = RB((T1 + T3) / 2), half = (L / 2 / rm) / D2R, tc = (T1 + T3) / 2;
+    SP.decal(B.letters, arcPts(tc - half, tc + half, (th) => RB(th), 1.0), 10.85, 12.35, 0.05); }
 
   function innerFace(a, b, bl) {
     const f = K.face(a, b, sub(HOME, lerp2(a, b, 0.5))), L = f.L, top = bl.h + 0.6;
@@ -162,25 +177,25 @@ export async function build(G = {}) {
     B.brick.q(f.P(arc0, arcY, 0), f.P(arc1, arcY, 0), f.P(arc1, arcY, -1.4), f.P(arc0, arcY, -1.4), BSU, BSV);
     K.blk(B.stone, f, 0, 7.35, L, 7.8, 0, 0.1);
     K.blk(B.stone, f, 0, 3.9, L, 4.1, 0, 0.05);
-    K.curtain(f, 0, gl0, L, gl1, { bay: L / Math.max(1, Math.round(L / 1.6)), dep: 0.12, mbuf: B.white, rows: [9.6], tint: [0.16, 0.2, 0.24] });
+    K.curtain(f, 0, gl0, L, gl1, { bay: L / Math.max(1, Math.round(L / 1.6)), dep: 0.12, mbuf: B.white, rows: [9.6], tint: PBG, blinds: 0.45 });
     K.blk(B.stone, f, 0, gl1, L, gl1 + 0.18, 0, 0.08);
-    if (bl.h > 15) K.curtain(f, 0.5, 11.6, L - 0.5, 14.4, { bay: (L - 1) / Math.max(1, Math.round((L - 1) / 1.6)), dep: 0.15, mbuf: B.white, tint: [0.16, 0.2, 0.24] });
+    if (bl.h > 15) K.curtain(f, 0.5, 11.6, L - 0.5, 14.4, { bay: (L - 1) / Math.max(1, Math.round((L - 1) / 1.6)), dep: 0.15, mbuf: B.white, tint: PBG, blinds: 0.45 });
   }
   function outerFace(a, b, h) {
     const f = K.face(a, b, sub(lerp2(a, b, 0.5), HOME)), L = f.L, top = h + 0.6;
     if (L < 0.4) return;
     const holes = [], wins = [], nb = Math.max(1, Math.floor(L / 6.2)), bw = L / nb;
-    for (let i = 0; i < nb; i++) {
-      const c = bw * (i + 0.5);
-      for (let k = -1; k <= 1; k++) { const s0 = c + k * 1.15 - 0.45; holes.push([s0, 6.2, s0 + 0.9, 7.8]); wins.push([s0, 6.2, s0 + 0.9, 7.8]); }
-      if (h > 13) for (let k = -1; k <= 1; k++) { const s0 = c + k * 1.15 - 0.45; holes.push([s0, 11.4, s0 + 0.9, 13.4]); wins.push([s0, 11.4, s0 + 0.9, 13.4]); }
+    for (let i = 0; i < nb; i++) { // ribbon windows, 4 lights each (photo 05), plaza-level openings below the concourse
+      const c = bw * (i + 0.5), hw = Math.min(2.3, bw / 2 - 0.7);
+      holes.push([c - hw, 6.0, c + hw, 7.45]); wins.push([c - hw, 6.0, c + hw, 7.45]);
+      if (h > 13) { holes.push([c - hw, 11.4, c + hw, 13.2]); wins.push([c - hw, 11.4, c + hw, 13.2]); }
       if (bw > 4) { holes.push([c - 0.8, 1.6, c + 0.8, 3.2]); wins.push([c - 0.8, 1.6, c + 0.8, 3.2]); }
     }
     K.wall(B.brick, f, 0, 1, L, top, holes, BSU, BSV);
     K.blk(B.stone, f, 0, FL, L, 1, 0, 0.08);
     for (const y of [3.75, 9.35]) K.blk(B.stone, f, 0, y, L, y + 0.3, 0, 0.06);
     K.blk(B.stone, f, 0, top - 0.25, L, top, 0, 0.05);
-    for (const [s0, y0, s1, y1] of wins) K.win(f, s0, y0, s1, y1, { dep: 0.2, reveal: B.brick, frame: B.white, fw: 0.05, flatFrame: true, rows: y1 - y0 > 1.7 ? [y0 + (y1 - y0) * 0.62] : [], sill: { buf: B.stone }, tint: [0.18, 0.21, 0.25] });
+    for (const [s0, y0, s1, y1] of wins) K.win(f, s0, y0, s1, y1, { dep: 0.2, reveal: B.brick, frame: B.white, fw: 0.05, flatFrame: true, cols: s1 - s0 > 2.5 ? 4 : 1, rows: y1 - y0 < 1.7 && s1 - s0 < 2.5 ? [] : [y0 + (y1 - y0) * 0.7], sill: { buf: B.stone }, tint: [0.18, 0.21, 0.25] });
   }
 
   // ================= seat bowl =================
@@ -199,30 +214,49 @@ export async function build(G = {}) {
   S(conRing, 0, 3.9);
 
   // ================= canopy =================
+  // silver deck on tapered steel cantilever girders + purlins, deep grey fascia box with soffit return (photos 01/02/13)
   {
     const ths = []; for (let th = CT0; th <= CT1 + 1e-6; th += 3.05) ths.push(Math.min(th, CT1));
     if (ths[ths.length - 1] < CT1) ths.push(CT1);
-    const NR = 3, pt = (th, k) => { const f = k / NR, r = cRb(th) + (CRF - cRb(th)) * f; return P3(P(r, th), cYb(th) + (cYf(th) - cYb(th)) * f); };
+    const NR = 3, DK = 0.3, FR = 0.75;
+    const pt = (th, f) => { const r = cRb(th) + (CRF - cRb(th)) * f; return P3(P(r, th), cYb(th) + (cYf(th) - cYb(th)) * f); };
+    const dn = (p, d) => [p[0], p[1] - d, p[2]];
+    const fIn = (th) => 1 - FR / Math.abs(CRF - cRb(th));
     for (let i = 0; i + 1 < ths.length; i++) for (let k = 0; k < NR; k++) {
-      const a = pt(ths[i], k), b = pt(ths[i + 1], k), c = pt(ths[i + 1], k + 1), d = pt(ths[i], k + 1);
+      const a = pt(ths[i], k / NR), b = pt(ths[i + 1], k / NR), c = pt(ths[i + 1], (k + 1) / NR), d = pt(ths[i], (k + 1) / NR);
       B.roofTop.q(a, d, c, b, 0.5, 0.5);
-      const dn = (p) => [p[0], p[1] - 0.35, p[2]];
-      B.under.q(dn(a), dn(b), dn(c), dn(d), 0.4, 0.4);
+      B.under.q(dn(a, DK), dn(b, DK), dn(c, DK), dn(d, DK), 0.4, 0.4);
     }
-    for (let i = 0; i + 1 < ths.length; i += 3) { const j = Math.min(ths.length - 1, i + 3); F.roofTop.q(pt(ths[i], 0), pt(ths[i], NR), pt(ths[j], NR), pt(ths[j], 0), 1, 1); }
-    // front fascia, back skirt down to the roof, ends
+    for (let i = 0; i + 1 < ths.length; i += 3) { const j = Math.min(ths.length - 1, i + 3); F.roofTop.q(pt(ths[i], 0), pt(ths[i], 1), pt(ths[j], 1), pt(ths[j], 0), 1, 1); F.fascia.q(dn(pt(ths[i], 1), FDP), dn(pt(ths[j], 1), FDP), pt(ths[j], 1), pt(ths[i], 1), 1, 1); }
+    // fascia box: outer face, soffit return, inner face, top cap; white drip trim at the bottom edge; back skirt down to the roof
     for (let i = 0; i + 1 < ths.length; i++) {
-      const a = pt(ths[i], NR), b = pt(ths[i + 1], NR); B.white.q([a[0], a[1] - 0.75, a[2]], [b[0], b[1] - 0.75, b[2]], [b[0], b[1] + 0.05, b[2]], [a[0], a[1] + 0.05, a[2]], 1, 1);
-      const c = pt(ths[i], 0), d = pt(ths[i + 1], 0), hy = (th) => (th > T3 ? 17.4 : 12.6);
-      B.roofTop.q([c[0], hy(ths[i]), c[2]], [d[0], hy(ths[i + 1]), d[2]], [d[0], d[1], d[2]], [c[0], c[1], c[2]], 1, 1);
+      const t0 = ths[i], t1 = ths[i + 1], a = pt(t0, 1), b = pt(t1, 1), ai = pt(t0, fIn(t0)), bi = pt(t1, fIn(t1));
+      const up = (p, y) => [p[0], y, p[2]], A0 = a[1] - FDP, B0 = b[1] - FDP, A1 = a[1] + 0.12, B1 = b[1] + 0.12;
+      B.fascia.q(up(a, A0), up(b, B0), up(b, B1), up(a, A1), 1, 1);
+      B.fascia.q(up(ai, A0), up(bi, B0), up(b, B0), up(a, A0), 1, 1);
+      B.fascia.q(up(bi, B0), up(ai, A0), up(ai, A1), up(bi, B1), 1, 1);
+      B.fascia.q(up(a, A1), up(b, B1), up(bi, B1), up(ai, A1), 1, 1);
+      const o0 = [Math.cos(t0 * D2R) * 0.03, Math.sin(t0 * D2R) * 0.03], o1 = [Math.cos(t1 * D2R) * 0.03, Math.sin(t1 * D2R) * 0.03];
+      const tr = (p, o, y) => [p[0] - o[0], y, p[2] - o[1]];
+      B.white.q(tr(a, o0, A0), tr(b, o1, B0), tr(b, o1, B0 + 0.2), tr(a, o0, A0 + 0.2), 1, 1);
+      const c = pt(t0, 0), d = pt(t1, 0), hy = (th) => (th > T3 ? 17.4 : 12.6);
+      B.roofTop.q([c[0], hy(t0), c[2]], [d[0], hy(t1), d[2]], [d[0], d[1], d[2]], [c[0], c[1], c[2]], 1, 1);
+      // purlins under the deck
+      for (const f of [0.22, 0.45, 0.68]) SP.bar3(B.steel, dn(pt(t0, f), DK + 0.12), dn(pt(t1, f), DK + 0.12), 0.08, 4);
     }
-    for (const th of [CT0, CT1]) { const a = pt(th, 0), b = pt(th, NR); B.white.q([a[0], a[1] - 0.35, a[2]], [b[0], b[1] - 0.75, b[2]], [b[0], b[1] + 0.05, b[2]], [a[0], a[1] + 0.05, a[2]], 1, 1); }
-    // ribs + struts every ~6 degrees
+    // closed ends: full-depth fascia panels
+    for (const th of [CT0, CT1]) { const a = pt(th, 0), b = pt(th, 1); B.fascia.q(dn(a, 1.0), dn(b, FDP), [b[0], b[1] + 0.12, b[2]], [a[0], a[1] + 0.12, a[2]], 1, 1); }
+    // tapered cantilever girders (deep at the building, shallow at the fascia) + raking struts down to the façade
     for (let th = CT0 + 1.5; th < CT1; th += 6.1) {
-      const a = pt(th, 0), b = pt(th, NR), drop = (p, d) => [p[0], p[1] - 0.35 - d, p[2]];
-      SP.bar3(B.white, drop(a, 0.2), drop(b, 0.25), 0.13);
-      const m = pt(th, 1.6), base = P(RB(th) - (th > T3 ? 1.5 : 0), th);
-      SP.bar3(B.white, [base[0], 10.6, base[1]], drop(m, 0.25), 0.1);
+      const tg = [-Math.sin(th * D2R) * 0.17, Math.cos(th * D2R) * 0.17], fe = fIn(th);
+      const A = dn(pt(th, 0), DK), Bf = dn(pt(th, fe), DK), Ab = dn(A, 1.35), Bb = dn(Bf, 0.5);
+      const sd = (p, s) => [p[0] + tg[0] * s, p[1], p[2] + tg[1] * s];
+      B.steel.q(sd(A, -1), sd(Bf, -1), sd(Bb, -1), sd(Ab, -1), 1, 1);
+      B.steel.q(sd(Bf, 1), sd(A, 1), sd(Ab, 1), sd(Bb, 1), 1, 1);
+      B.steel.q(sd(Ab, -1), sd(Bb, -1), sd(Bb, 1), sd(Ab, 1), 1, 1);
+      B.steel.q(sd(A, 1), sd(A, -1), sd(Ab, -1), sd(Ab, 1), 1, 1);
+      const fm = 0.45, m = dn(pt(th, fm), DK + 1.35 + (0.5 - 1.35) * (fm / fe)), base = P(RB(th) - (th < T1 || th > T3 ? 1.5 : 0), th);
+      SP.bar3(B.steel, [base[0], 10.6, base[1]], m, 0.14);
     }
   }
 
@@ -230,15 +264,15 @@ export async function build(G = {}) {
   const netStrip = (bot, top) => { let acc = 0; const s = 1 / 0.35; for (let i = 0; i + 1 < bot.length; i++) { const L = Math.hypot(bot[i + 1][0] - bot[i][0], bot[i + 1][2] - bot[i][2]); B.net.q(bot[i], bot[i + 1], top[i + 1], top[i], 1, 1, [[acc * s, bot[i][1] * s], [(acc + L) * s, bot[i + 1][1] * s], [(acc + L) * s, top[i + 1][1] * s], [acc * s, top[i][1] * s]]); acc += L; } for (let i = 0; i + 1 < top.length; i++) SP.bar3(B.iron, top[i], top[i + 1], 0.02, 3); };
   {
     const ths = arcPts(T1, 182.6, 1, 2.0).map(thOf); // angles
-    netStrip(ths.map((th) => P3(P(17.45, th), 1.05)), ths.map((th) => P3(P(CRF - 0.05, th), cYf(th) - 0.7)));
+    netStrip(ths.map((th) => P3(P(17.45, th), 1.05)), ths.map((th) => P3(P(CRF - 0.05, th), cYf(th) - FDP)));
     // 1B side: arc 102.6 -> 87.4 then along the fence over the dugout to the pole at x -2311
     const side1 = [...arcPts(T1, 87.4, 17.45, 2.5), [-2331, fz1(-2331) - 0.1], [-2311, fz1(-2311) - 0.1]];
     const L1 = SP.plen(side1); let acc = 0; const top1 = [], bot1 = [];
-    side1.forEach((p, i) => { if (i) acc += Math.hypot(p[0] - side1[i - 1][0], p[1] - side1[i - 1][1]); const t = acc / L1; top1.push(P3(p, cYf(T1) - 0.7 + (11 - cYf(T1) + 0.7) * t)); bot1.push(P3(p, i >= side1.length - 2 ? 2.8 : 1.05)); });
+    side1.forEach((p, i) => { if (i) acc += Math.hypot(p[0] - side1[i - 1][0], p[1] - side1[i - 1][1]); const t = acc / L1; top1.push(P3(p, cYf(T1) - FDP + (11 - cYf(T1) + FDP) * t)); bot1.push(P3(p, i >= side1.length - 2 ? 2.8 : 1.05)); });
     netStrip(bot1, top1);
     const side3 = [P(17.45, 182.6), [fx3(-1127) + 0.1, -1127], [fx3(-1127.6) + 0.1, -1127.6], [fx3(-1151) + 0.1, -1151]];
     const L3 = SP.plen(side3); acc = 0; const top3 = [], bot3 = [];
-    side3.forEach((p, i) => { if (i) acc += Math.hypot(p[0] - side3[i - 1][0], p[1] - side3[i - 1][1]); const t = acc / L3; top3.push(P3(p, cYf(182.6) - 0.7 + (11 - cYf(182.6) + 0.7) * t)); bot3.push(P3(p, i >= 2 ? 2.8 : 1.05)); });
+    side3.forEach((p, i) => { if (i) acc += Math.hypot(p[0] - side3[i - 1][0], p[1] - side3[i - 1][1]); const t = acc / L3; top3.push(P3(p, cYf(182.6) - FDP + (11 - cYf(182.6) + FDP) * t)); bot3.push(P3(p, i >= 2 ? 2.8 : 1.05)); });
     netStrip(bot3, top3);
     for (const p of [side1[side1.length - 1], side1[side1.length - 2], side3[side3.length - 1], side3[2], P(17.45, 87.4)]) { K.cyl(B.iron, p[0], p[1], 0.18, FL, 11.4, 8, 0.12); F.dark.q([p[0] - 0.15, 0, p[1]], [p[0] + 0.15, 0, p[1]], [p[0] + 0.1, 11, p[1]], [p[0] - 0.1, 11, p[1]], 1, 1); S(circle(p, 0.25, 6), 0, 11, { noProxy: true }); }
   }
@@ -290,12 +324,17 @@ export async function build(G = {}) {
   deck([E3[1], E3[0], ...[...B3n.backPts].reverse(), ...B3d.backPts, TB.backPts[TB.backPts.length - 1]], [E3[1], E3[0], B3n.backPts[1]]);
 
   // ================= low foul walls (brick + black chain link) =================
-  const foul3 = [[fx3(-1151), -1151], [-2345.2, -1203.3]], foul1 = [[-2311.7, fz1(-2311.7)], [-2259.7, -1115.2]];
+  // 3B side: brick + rail only along the bleachers; along the LF berm (photo 13) a knee-high pale concrete wall, no fence
+  const f3a = [fx3(-1151), -1151], f3b = [-2345.2, -1203.3], f3m = [f3a[0] + (f3b[0] - f3a[0]) * ((-1173 - f3a[1]) / (f3b[1] - f3a[1])), -1173];
+  const foul3 = [f3a, f3m], berm3 = [f3m, f3b], foul1 = [[-2311.7, fz1(-2311.7)], [-2259.7, -1115.2]];
+  const wsolid = (fw, h) => { const t = nrm(sub(fw[1], fw[0])), o = [-t[1] * 0.15, t[0] * 0.15]; S([[fw[0][0] + o[0], fw[0][1] + o[1]], [fw[1][0] + o[0], fw[1][1] + o[1]], [fw[1][0] - o[0], fw[1][1] - o[1]], [fw[0][0] - o[0], fw[0][1] - o[1]]], 0, h); };
   for (const fw of [foul3, foul1]) {
     SP.wallLine(K, B.brick, fw, FL, 1.0, { t: 0.3, cap: B.stone, su: BSU, sv: BSV, far: F.brick });
     SP.chainLink(K, fw, 1.25, { y0: 1.0, black: true, post: 3 });
-    const t = nrm(sub(fw[1], fw[0])), o = [-t[1] * 0.15, t[0] * 0.15]; S([[fw[0][0] + o[0], fw[0][1] + o[1]], [fw[1][0] + o[0], fw[1][1] + o[1]], [fw[1][0] - o[0], fw[1][1] - o[1]], [fw[0][0] - o[0], fw[0][1] - o[1]]], 0, 2.25);
+    wsolid(fw, 2.25);
   }
+  SP.wallLine(K, B.precast, berm3, FL, 0.78, { t: 0.32, cap: B.coping, far: F.precast });
+  wsolid(berm3, 0.95);
   // camera well / gaps between dugout and bowl are closed by the bowl wall; fence gate posts at the dugout ends
   // ================= bullpens =================
   const pen = (ring, homes, side) => {
@@ -353,6 +392,21 @@ export async function build(G = {}) {
   B.flag.q([-2250.4, 15.6, -1215.5], [-2247.7, 15.6, -1215.0], [-2247.7, 17.6, -1215.0], [-2250.4, 17.6, -1215.5], 1, 1, [[0, 0], [1, 0], [1, 1], [0, 1]]);
   F.dark.q([-2250.6, 0, -1215.5], [-2250.4, 0, -1215.5], [-2250.4, 18, -1215.5], [-2250.6, 18, -1215.5], 1, 1);
   S(circle([-2250.5, -1215.5], 0.2, 6), 0, 18, { noProxy: true });
+  // batter's eye: black screen ~28 x 10 m on steel posts behind CF (aerial: dark slab with long braces at z -1223; photo 07)
+  {
+    const x0 = -2261, x1 = -2233, zf = -1223.0, zb = -1223.45, eye = [[x0, zf], [x1, zf], [x1, zb], [x0, zb]];
+    K.prism(B.pad, eye, 0.7, 10.6, 1, 1, { top: true, bottom: true });
+    K.prism(B.coping, [[x0 - 0.1, zf + 0.1], [x1 + 0.1, zf + 0.1], [x1 + 0.1, zb - 0.1], [x0 - 0.1, zb - 0.1]], 10.6, 10.75, 1, 1, { bottom: true });
+    K.prism(B.precast, [[x0, zf + 0.15], [x1, zf + 0.15], [x1, zb - 0.15], [x0, zb - 0.15]], FL, 0.7, 1, 1);
+    for (let x = x0 + 0.6; x <= x1 - 0.5; x += (x1 - x0 - 1.2) / 6) {
+      K.cyl(B.steel, x, zb - 0.25, 0.17, FL, 10.5, 8);
+      SP.bar3(B.steel, [x, 8.6, zb - 0.3], [x, 0.05, zb - 5.6], 0.11, 6);
+      SP.bar3(B.steel, [x, 4.3, zb - 0.3], [x, 2.2, zb - 3.5], 0.08, 6);
+      K.cyl(B.precast, x, zb - 5.6, 0.35, FL, 0.25, 8);
+    }
+    K.prism(F.dark, eye, 0, 10.6, 1, 1);
+    S([[x0, zf + 0.15], [x1, zf + 0.15], [x1, zb - 0.6], [x0, zb - 0.6]], 0, 10.6);
+  }
 
   // ================= SW clock tower + drum stair (main entrance) =================
   {
@@ -376,37 +430,94 @@ export async function build(G = {}) {
     K.cyl(B.iron, apex[0], apex[1], 0.1, 27.5, 29.2, 6, 0.02); K.cyl(B.coping, apex[0], apex[1], 0.16, 27.4, 27.75, 6, 0.12);
     K.prism(F.brick, shaft, 0, 19, 1, 1, { top: false }); K.prism(F.membrane, stage, 19, 22.5, 1, 1);
     S(shaft, 0, 27.5);
-    // landing + drum + twin stairs
-    const land = sq(2.4, 1.5, 4.4); K.prism(B.brick, land, FL, 3.9, BSU, BSV, { top: false }); SP.fill(B.conc, land, 3.9, 0.3);
+    // landing + drum + twin wide stairs flanking the drum (photos 04/05)
+    const land = sq(3.9, 1.5, 7.6); K.prism(B.brick, land, FL, 3.9, BSU, BSV, { top: false }); SP.fill(B.conc, land, 3.9, 0.3);
     const dc = L(0, 7.4);
-    K.cyl(B.brick, dc[0], dc[1], 3.6, FL, 3.9, 28); K.cyl(B.stone, dc[0], dc[1], 3.72, 3.9, 4.15, 28); K.cyl(B.stone, dc[0], dc[1], 3.72, FL, 0.9, 28);
+    K.cyl(B.brick, dc[0], dc[1], 3.6, FL, 3.9, 28); K.cyl(B.stone, dc[0], dc[1], 3.72, 3.9, 4.15, 28); K.cyl(B.stone, dc[0], dc[1], 3.68, FL, 0.45, 28);
     SP.fill(B.conc, circle(dc, 3.72, 28), 4.15, 0.3); SP.fill(B.stone, circle(dc, 3.72, 28), 4.15, 0.3);
     const rr = circle(dc, 3.55, 24); for (let i = 0; i < rr.length; i++) { const a = rr[i], b = rr[(i + 1) % rr.length]; SP.bar3(B.iron, P3(a, 5.15), P3(b, 5.15), 0.03); if (i % 2 === 0) K.cyl(B.iron, a[0], a[1], 0.025, 4.15, 5.15, 4); }
     K.cyl(F.brick, dc[0], dc[1], 3.6, 0, 4.15, 10);
     S(circle(dc, 3.7, 12), 0, 4.15); S(land, 0, 3.9);
+    const SA = 3.9, SO0 = 1.6, SO1 = 7.6, TR = 0.32;
     for (const sd of [-1, 1]) for (let k = 0; k < 12; k++) {
-      const a0 = sd * (2.4 + 0.32 * k), a1 = sd * (2.4 + 0.32 * (k + 1)), top = 3.9 - 0.3 * (k + 1);
-      K.prism(B.precast, [L(a0, 1.6), L(a1, 1.6), L(a1, 4.4), L(a0, 4.4)], 0, top + 0.001, 1, 1);
-      if (k === 0) { K.prism(B.brick, [L(sd * 2.4, 4.4), L(sd * 6.3, 4.4), L(sd * 6.3, 4.7), L(sd * 2.4, 4.7)], FL, 1.1, BSU, BSV); }
+      const a0 = sd * (SA + TR * k), a1 = sd * (SA + TR * (k + 1)), top = 3.9 - 0.3 * (k + 1);
+      K.prism(B.precast, [L(a0, SO0), L(a1, SO0), L(a1, SO1), L(a0, SO1)], 0, top + 0.001, 1, 1);
     }
-    for (const sd of [-1, 1]) SP.bar3(B.iron, P3(L(sd * 2.4, 4.3), 4.9), P3(L(sd * 6.2, 4.3), 1.2), 0.03);
+    for (const sd of [-1, 1]) {
+      const aE = sd * (SA + TR * 12);
+      K.prism(B.brick, sd < 0 ? [L(aE, SO1), L(sd * SA, SO1), L(sd * SA, SO1 + 0.3), L(aE, SO1 + 0.3)] : [L(sd * SA, SO1), L(aE, SO1), L(aE, SO1 + 0.3), L(sd * SA, SO1 + 0.3)], FL, 1.1, BSU, BSV);
+      for (const o of [SO1 - 0.1, (SO0 + SO1) / 2, SO0 + 0.2]) {
+        SP.bar3(B.iron, P3(L(sd * SA, o), 4.85), P3(L(aE, o), 1.25), 0.03);
+        for (const t of [0, 0.5, 1]) { const a = sd * SA + (aE - sd * SA) * t, y = 3.9 - 3.6 * t; K.cyl(B.iron, L(a, o)[0], L(a, o)[1], 0.025, y, y + 0.95, 4); }
+      }
+    }
     // entrance plaza
     SP.fill(B.conc, [...SP.offset(OUTER, 0.05), ...SP.offset(OUTER, 9).reverse()], 0.035, 0.3);
   }
 
+  // ================= LF berm (photo 13): lawn slope between the LF foul wall and the clubhouse walk =================
+  // inner edge 0.8 m off the foul wall / LF corner wall, outer edge 2.5 m off the clubhouse east faces; walk-mode floor below
+  // round 5: people sit at the foot of the wall with ~0.5 m of its back still showing (photo 13), then the lawn climbs steeply
+  // to ~1.9 m at the crest, so berm sitters look down over the wall onto the field; short steep back slope to the clubhouse walk
+  const BZ0 = -1223.4, BZ1 = -1173, BS = [0, 0.1, 0.55, 0.72, 1], BH = [0.25, 0.4, 1.7, 1.9, 0.08];
+  const bermIn = (z) => (z <= -1203.3 ? -2345.25 : -2345.25 - 0.1608 * (z + 1203.3));
+  const bermOut = (z) => (z <= -1201.2 ? -2354.0 - 0.1630 * (z + 1230.85) : -2359.33 - 0.1693 * (z + 1200.15)) + 2.5;
+  const bermH = (s) => { for (let i = 0; i + 1 < BS.length; i++) if (s <= BS[i + 1]) { const t = (s - BS[i]) / (BS[i + 1] - BS[i]); return BH[i] + (BH[i + 1] - BH[i]) * t; } return BH[BH.length - 1]; };
+  {
+    const nz = Math.ceil((BZ1 - BZ0) / 2), pt = (z, k) => { const xi = bermIn(z), xo = bermOut(z), x = xi + (xo - xi) * BS[k]; return [x, BH[k], z]; };
+    const uv = (p) => [p[0] * 0.3, p[2] * 0.3];
+    for (let j = 0; j < nz; j++) {
+      const za = BZ0 + ((BZ1 - BZ0) * j) / nz, zb = BZ0 + ((BZ1 - BZ0) * (j + 1)) / nz;
+      for (let k = 0; k + 1 < BS.length; k++) { const a = pt(za, k), b = pt(za, k + 1), c = pt(zb, k + 1), d = pt(zb, k); B.lawn.q(a, b, c, d, 1, 1, [uv(a), uv(b), uv(c), uv(d)]); }
+    }
+    // end caps (north + south) down to the ground
+    for (const z of [BZ0, BZ1]) for (let k = 0; k + 1 < BS.length; k++) { const a = pt(z, k), b = pt(z, k + 1); B.lawn.q([a[0], 0, z], [b[0], 0, z], b, a, 1, 1, [[a[0] * 0.3, 0], [b[0] * 0.3, 0], [b[0] * 0.3, b[1] * 0.3], [a[0] * 0.3, a[1] * 0.3]]); }
+    SP.line(B.conc, [[bermOut(BZ0) - 1.2, BZ0 - 1.5], [bermOut(-1202) - 1.2, -1202], [bermOut(BZ1) - 1.2, BZ1 + 1]], 2.0, 0.035); // clubhouse walk
+  }
+  const bermFloor = (x, z) => { if (z < BZ0 || z > BZ1) return undefined; const xi = bermIn(z), xo = bermOut(z), s = (xi - x) / (xi - xo); return s >= 0 && s <= 1 ? baseY + bermH(s) : undefined; };
+
+  // ================= service apron behind CF/RF (aerial: light concrete from the scoreboard to the RF concourse) =================
+  SP.fill(B.conc, [[-2282, -1246], [-2226, -1246], [-2226, -1104], [-2240.4, -1108], [-2240.4, -1122.5], [-2230.5, -1122.5], [-2230.5, -1148.5], [-2240.5, -1148.5], [-2240.5, -1152.3], [-2237.5, -1163.9], [-2245.6, -1200.3], [-2261.8, -1216.0], [-2282, -1220.6]], 0.03, 0.3);
+  // LF bullpen bench shelter tucked behind the LF corner (aerial: dark roof at the west end of the pen)
+  {
+    const r = [[-2345.0, -1224.4], [-2338.2, -1224.4], [-2338.2, -1227.4], [-2345.0, -1227.4]];
+    K.prism(B.pad, [[-2345.3, -1224.2], [-2337.9, -1224.2], [-2337.9, -1227.7], [-2345.3, -1227.7]], 2.6, 2.78, 1, 1, { bottom: true });
+    K.prism(B.brick, [[-2345.0, -1227.15], [-2338.2, -1227.15], [-2338.2, -1227.4], [-2345.0, -1227.4]], FL, 2.6, BSU, BSV);
+    K.prism(B.brick, [[-2345.0, -1224.4], [-2344.75, -1224.4], [-2344.75, -1227.15], [-2345.0, -1227.15]], FL, 2.6, BSU, BSV);
+    for (const x of [-2341.6, -2338.4]) K.cyl(B.iron, x, -1224.6, 0.06, 0, 2.6, 6);
+    K.prism(B.alu, [[-2344.6, -1226.3], [-2338.6, -1226.3], [-2338.6, -1226.9], [-2344.6, -1226.9]], 0.42, 0.47, 1, 1, { bottom: true });
+    SP.fill(B.conc, r, 0.04, 0.3);
+    K.prism(F.dark, r, 0, 2.78, 1, 1);
+    S(r, 0, 2.78, { noProxy: true });
+  }
+
   // ================= paths around the venue (concourse walks, service drive) =================
-  SP.line(B.conc, [[-2338, -1076], [-2300, -1084], [-2262, -1094], [-2236, -1100]], 4.0, 0.035);
+  SP.line(B.conc, [[-2338, -1076], [-2300, -1084], [-2262, -1094], [-2236, -1100], [-2226, -1102.5]], 4.0, 0.035);
   SP.line(B.conc, [[-2383, -1129], [-2378, -1170], [-2378, -1238]], 3.0, 0.035);
 
   // tree belt north of the road beyond the outfield (aerial: z -1312..-1284), deterministic jitter
   const trees = []; { let sd = 7; const rnd = () => ((sd = (sd * 16807) % 2147483647) / 2147483647);
-    for (let x = -2418; x < -2205; x += 7.5) for (const z0 of [-1288, -1297, -1306]) trees.push([x + (rnd() - 0.5) * 5, z0 + (rnd() - 0.5) * 5, undefined, 0.9 + rnd() * 0.5]); }
+    // mixed woodland edge: irregular spacing, spruce clumps, big oaks over small pears/lindens, scales 0.6..1.55 (no lollipop rows);
+    // round 5: five staggered rows 3.5..8 m apart so the belt reads as a solid wood behind the outfield
+    for (const [k, z0] of [-1284, -1290.5, -1297, -1303.5, -1310].entries()) for (let x = -2420 + k * 1.7; x < -2203; x += 3.6 + rnd() * 4.2) {
+      if (rnd() < 0.05) continue; const r = rnd(), clump = Math.sin(x * 0.045 + k * 0.4) > 0.55;
+      const sp = clump && r < 0.7 ? 'spruce' : r < 0.3 ? 'oak' : r < 0.5 ? 'maple' : r < 0.66 ? 'linden' : r < 0.8 ? 'locust' : r < 0.9 ? 'pear' : 'spruce';
+      const sc = sp === 'pear' ? 0.6 + rnd() * 0.3 : sp === 'oak' ? 0.95 + rnd() * 0.6 : 0.7 + rnd() * 0.65;
+      trees.push([x + (rnd() - 0.5) * 3.5, z0 + (rnd() - 0.5) * 4.5, sp, sc]);
+    }
+    // beyond the LF/LCF wall (clear of the bullpen, light tower and videoboard) and along the SE walk (photo 07, aerial)
+    const NEAR_SP = ['oak', 'maple', 'linden', 'spruce', 'locust', 'oak', 'pear', 'maple', 'spruce'];
+    for (const [x, z] of [[-2353, -1240.5], [-2344, -1242.5], [-2334.5, -1241], [-2325.5, -1243], [-2317, -1241], [-2298.5, -1242.5], [-2391, -1241], [-2382, -1243.5], [-2372.5, -1240.5], [-2250, -1090], [-2242, -1093], [-2234, -1095.5], [-2227, -1098]]) {
+      const sp = NEAR_SP[Math.floor(rnd() * NEAR_SP.length)];
+      trees.push([x + (rnd() - 0.5) * 1.5, z + (rnd() - 0.5) * 1.5, sp, sp === 'pear' ? 0.65 + rnd() * 0.25 : 0.7 + rnd() * 0.6]);
+    } }
   const res = K.finish({ solids, centre: [-2308, -1155], trees, stats: { chairs: chairTris } });
   res.stats.tris += chairTris;
   res.group.position.y = baseY;
-  const view = { x: -2362, z: -1100 };
-  view.yaw = Math.atan2(-(-2290 - view.x), -(-1190 - view.z));
-  return { ...res, terrainAware: true, replaces: ['way/283069985', 'relation/17718226', 'way/1072159891', 'way/874229042', 'way/1251768058'], clear: [SITE], view };
+  // travel view: on the SW entrance plaza in front of the clock tower + drum stair (old pose sat inside the grandstand solid)
+  const view = { x: -2366.85 + 0.718 * 7 - 0.696 * 12.5, z: -1091.3 + 0.696 * 7 + 0.718 * 12.5 };
+  view.yaw = Math.atan2(-(-2366.85 - view.x), -(-1091.3 - view.z));
+  return { ...res, terrainAware: true, replaces: ['way/283069985', 'relation/17718226', 'way/1072159891', 'way/874229042', 'way/1251768058'], clear: [SITE], view, floor: bermFloor };
 }
 
 function rayHitLine(o, d, poly) {

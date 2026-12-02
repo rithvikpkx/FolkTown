@@ -249,6 +249,15 @@ export function farTex(bw, hTot, base, bands, wins) {
   });
 }
 export function mulchTex() { return canvasTex(256, 256, (g) => { const R = rng(5); g.fillStyle = '#4a3326'; g.fillRect(0, 0, 256, 256); for (let i = 0; i < 1600; i++) { const v = R(); g.fillStyle = `rgb(${60 + v * 50 | 0},${40 + v * 30 | 0},${28 + v * 20 | 0})`; g.fillRect(R() * 256, R() * 256, 2 + R() * 6, 1 + R() * 2); } }); }
+// light broom-finished site concrete, 2 m score joints, tile 4 m (fillPoly uv 0.25)
+export function lightConcTex() {
+  return canvasTex(512, 512, (g, w, h) => {
+    const R = rng(9); g.fillStyle = '#d3d0c8'; g.fillRect(0, 0, w, h);
+    for (let i = 0; i < 9000; i++) { const v = 170 + R() * 70 | 0; g.fillStyle = `rgba(${v},${v - 2},${v - 6},.18)`; g.fillRect(R() * w, R() * h, 1 + R() * 3, 1); }
+    for (let i = 0; i < 30; i++) { g.fillStyle = 'rgba(120,115,105,.06)'; g.beginPath(); g.arc(R() * w, R() * h, 10 + R() * 40, 0, 6.283); g.fill(); }
+    g.fillStyle = 'rgba(95,92,86,.75)'; for (let k = 0; k < 2; k++) { const p = k * w / 2; g.fillRect(p, 0, 2, h); g.fillRect(0, p, w, 2); }
+  });
+}
 export function membraneTex() { return canvasTex(256, 256, (g) => { const R = rng(12); g.fillStyle = '#9b9994'; g.fillRect(0, 0, 256, 256); noise(g, 256, 256, R, 2500, (v) => `${130 + v * 50 | 0},${128 + v * 50 | 0},${124 + v * 50 | 0}`, 0.3, 1, 3); g.fillStyle = 'rgba(60,60,60,.25)'; for (let k = 0; k < 256; k += 64) g.fillRect(0, k, 256, 2); }); }
 
 // ------------------------------------------------------------------ props (world x, z)

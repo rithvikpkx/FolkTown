@@ -548,9 +548,11 @@ No new binary assets. Every texture is generated on canvas in code or is a share
 | `public/campus/hifi/academic-core/univ-slate-col.jpg`, `-nrm.jpg` (shared, academic-core team) | Windsor slate roofs | https://polyhaven.com/a/roof_slates_03 | Poly Haven | CC0 |
 | `public/campus/hifi/academic-core/tile-*.jpg` (shared, academic-core team) | Fowler and Hanley clay-tile roofs | https://polyhaven.com/a/clay_roof_tiles_02 | Poly Haven | CC0 |
 | kit `pbr('concrete034')` (existing) | Hanley buff precast | ambientCG concrete034 | ambientCG | CC0 |
+| `public/campus/hifi/academic-core/univ-slate-col.jpg`, `-nrm.jpg` (shared) | First Street Towers slate-look roofs (tinted lighter) | https://polyhaven.com/a/roof_slates_03 | Poly Haven | CC0 |
+| kit `pbr('concrete034')` (existing) | First Street Towers limestone bays and trim | ambientCG concrete034 | ambientCG | CC0 |
 | brick, limestone, membrane, sign, glass and window textures | all modules | generated in code (`canvasTex`) | dorms-w | n/a |
 
-Reference photographs, which are not shipped in the build, are listed with URL, author and licence in each `reference/alt/<building>/sources.txt` (fowler and hanley: mostly `needs-clearance`, the Hanley commons photo is CC0). Files marked `needs-clearance` there are reference only and appear in the build only as side-by-side comparison shots in `docs/alt/shots/dorms-w/`.
+Reference photographs, which are not shipped in the build, are listed with URL, author and licence in each `reference/alt/<building>/sources.txt` (fowler and hanley: mostly `needs-clearance`, the Hanley commons photo is CC0; fst: 29 files, only `commons-meredith-s-view-fste-east.jpg` by Shocksingularity is CC0, the rest are `needs-clearance`). Files marked `needs-clearance` there are reference only and appear in the build only as side-by-side comparison shots in `docs/alt/shots/dorms-w/`.
 
 ### fields-corec (from `docs/alt/fields-corec.md`)
 

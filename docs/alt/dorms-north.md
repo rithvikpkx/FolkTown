@@ -27,6 +27,7 @@ All three halls (generator) share the court-side details added after the coordin
 | `tarkington` | Tarkington Hall | (-562, -366) | (-563, -455) | 41.7k | 386 |
 | `wiley` | Wiley Hall | (-562, -262) | (-563, -177) | 46.3k | 381 |
 | `wiley-dining` | Wiley Dining Court | (-571, -137.5) | (-637, -137.5), yaw -π/2 (from the plaza) | 15.6k | 252 |
+| `ford-dining` | Ford Dining Court | (-468, -535) | (-468, -456.5), yaw 0 (from Stadium Avenue) | 15.4k | 604 |
 
 ### Wiley Hall (`wiley`)
 - **Generator:** the hall generator, as the z-mirror of Tarkington. Footprint: GIS 290, snapped to the shared joint at z -306.66.
@@ -63,6 +64,22 @@ All three halls (generator) share the court-side details added after the coordin
   - The east block's two heights are inferred from one photo.
   - The roof shingle is a reused CC0 wood-shingle texture tinted dark grey.
   - The cars are low-poly stand-ins.
+
+### Ford Dining Court (`ford-dining`, new)
+- **Footprint:** GIS 40 for the east façade and the kitchen block; the hall, crossings, glass wing and sail are laid out from the Esri aerial (0.227 m/px).
+- **Hall:** a long gabled dining hall (eave 10 m, ridge 16 m) in a multicolour blend tile (red, green, brown, charcoal; `mixTileMat`), four gablet vents a side, a ridge cap, a hipped north crossing and a hipped south crossing whose valley meets the hall's east slope; a flat strip between them on the east.
+- **South gable** (woody86, Scholer): brick parapet gable with a stone T vent, a 2x2 centre window with stone surround, two side windows, stone rake coping, kneelers and a finial; a downspout to the wing roof.
+- **Glass wing:** full-height curtain wall on the SE plaza face in dark champagne mullions, two door pairs near the east end, navy planters with palms (Student Life photo), a stone drip, a brick band and coping; the band's fin climbs to the prow; a clerestory monitor over the servery.
+- **Sail:** curved brick wall on the west (Catmull-Rom through the aerial edge), limestone base and water table, a limestone band that follows the rising top, a cap, and at the south end a canopy over the recessed glass entrance with downlights; a limestone pier at the prow.
+- **East (Beering Drive):** limestone base and cornice, tall slot windows in the GIS pilaster bays; the "FRED AND MARY FORD / DINING COURT" letters on the brick wall at the SE corner.
+- **North:** flat kitchen block with a belt course at the wing drip line, the glazed V-notch entrance, tall west windows, a loading dock with two overhead doors, rooftop units and stacks, a brick dumpster enclosure.
+- **Site:** brick-paver plaza crossed by concrete bands, the wide walk (OSM cycleway) and the walk hugging the sail, the Stadium Avenue and Beering walks, juniper beds, Purdue lamps, benches, cans, bike racks, the emergency-vehicles sign, campus trees and young trees.
+- **Comparison rounds:** SE entrance and letters (`dn-ford-se` vs Student Life), sail and prow (`dn-ford-scholer` vs Scholer), Stadium Avenue (`dn-ford-street` vs woody86), plaza (`dn-ford-plaza`), north entrance (`dn-ford-north`), aerial vs Esri, 400 m, far LOD. Fixes per round: brick darkened twice toward the photos' red-brown, mullions darkened to bronze, glass darkened, blinds off the SE curtain, letters white and legible, sail tip raised to 12.8 m with a steeper rise, juniper mounds softened, a young tree removed from the Scholer bed, wide walk widened.
+- **Gaps:**
+  - No interior; the glass is opaque tinted.
+  - The north block's elevations are inferred (no photos of the dock side); its rooftop penthouse is not modelled.
+  - The west light wells seen in the aerial are not modelled.
+  - The sail's top profile is fitted to two photos, not measured.
 
 ## Assets
 

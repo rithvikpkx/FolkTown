@@ -43,6 +43,7 @@ const ENTR = [
 const DOORS = [[-1126.7, 42.2], [-1088.8, 55.1], [-1012.5, 83.0], [-1045.8, 123.5], [-1086.5, 8.5]];
 // dining frontage: the SE diagonal face beside the dining octagon (2024 photo: sign right of the octagon, paver plaza in front)
 const DINING_FACE = [[-1062.2, 85.5], [-1082.3, 105.1]];
+const GV = [0, 0, 3, 3, 3, 7];
 const PLAZA = [[-1063.2, 87.4], [-1080.9, 106.1], [-1080.1, 114.2], [-1083.4, 117.4], [-1061.3, 104.4], [-1057.4, 104.2], [-1057.4, 88.6]];
 const DOCK_FACE = [[-1119.1, 106.3], [-1109.6, 115.8]];
 
@@ -55,10 +56,10 @@ const distOut = (f, p) => (p[0] - f.A[0]) * f.n[0] + (p[1] - f.A[1]) * f.n[1];
 export async function build(G = {}, zone = {}) {
   void zone;
   const K = makeKit(1301), { B, R } = K;
-  K.M.brick.color.setRGB(0.8, 0.6, 0.53); K.M.brickD.color.setRGB(0.62, 0.48, 0.44); // red-brown brick of the photos (texture reads pink raw)
+  K.M.brick.color.setRGB(0.63, 0.45, 0.39); K.M.brickD.color.setRGB(0.46, 0.35, 0.32); // red-brown brick of the photos (texture reads pink raw)
   const baseY = K.base(G, SHARED_HILL);
   const others = PARTS.map((p) => ({ ring: p.ring, top: EXPO[p.t] }));
-  const BAND = B.brickD, BANDC = [0.86, 0.8, 0.77]; // dark striped courses (base blocks) and faint soldier courses (slabs)
+  const BAND = B.brickD, BANDC = [0.66, 0.6, 0.58]; // dark striped courses (base blocks) and faint soldier courses (slabs)
   const stripes = (y0, y1, step = 0.62, th = 0.16) => { const b = []; for (let y = y0 + step - th; y + th < y1; y += step) b.push([y, y + th, BAND]); return b; };
 
   // ---- leaded lattice window (base blocks): recessed, lites ~1.2 m, bronze frame, precast sill
@@ -107,8 +108,8 @@ export async function build(G = {}, zone = {}) {
           bands.push([sill - 0.1, sill, BANDC], [head + 0.25, head + 0.35, BANDC]);
           for (const c of cs) {
             if (k === 0 && doorS.some((s) => Math.abs(s - c) < 2.4)) continue;
-            const v = (R() * 8) | 0;
-            if (pair) { wins.push([c - 1.6, sill, c - 0.7, head, { v }], [c + 0.7, sill, c + 1.6, head, { v: (v + 3) % 8 }]); }
+            const v = GV[(R() * GV.length) | 0]; // photos: uniform grey-blue glass, mostly blinds half down
+            if (pair) { wins.push([c - 1.6, sill, c - 0.7, head, { v }], [c + 0.7, sill, c + 1.6, head, { v: GV[(R() * GV.length) | 0] }]); }
             else if (p.t === 'tower' && L > 3) wins.push([c - 0.8, sill, c + 0.8, head, { v, nm: 1 }]);
             else wins.push([c - 0.45, sill, c + 0.45, head, { v }]);
           }
@@ -145,7 +146,7 @@ export async function build(G = {}, zone = {}) {
           holes.push([a, 0, b, 2.95]);
           K.wall(B.brick, f, r.s0, r.s1, 0, LOW, holes, { bands: [[2.95, 3.08, BAND], [4.12, 4.3, BAND]] });
           K.store(f, a, b, 2.95, { doors: [(a + b) / 2], dep: 2.2, dI: 7, inter: B.lobby, fr: B.frame, soffit: B.pre, jamb: B.brick, mw: 1.6 });
-          if (ent.text) K.sign(f, (r.s0 + r.s1) / 2, ent.flat ? 3.62 : 3.38, ent.text, 0.36, { color: '#d9d6cf', font: 'Georgia, "Times New Roman", serif', spacing: 0.22 });
+          if (ent.text) K.sign(f, (r.s0 + r.s1) / 2, ent.flat ? 3.6 : 3.36, ent.text, 0.42, { color: '#f1efe9', font: 'Georgia, "Times New Roman", serif', spacing: 0.22 });
           fBox(B.pre, f, a - 0.1, b + 0.1, -0.05, 0.25, -0.05, 0.12, 1 / 2); // threshold
         } else if (isDock) {
           K.wall(B.brick, f, r.s0, r.s1, 0, LOW, [[1.2, 1.2, 1.2 + 2 * 3.0 + 1.2, 4.2 + 0.1], [L - 2.2, 0, L - 1.2, 2.3]], { bands: stripes(0, LOW) });
@@ -275,7 +276,11 @@ export async function build(G = {}, zone = {}) {
   for (const ring of [
     disc(-1050.2, 21.0, 7.2), [[-1057.5, 21], [-1042.9, 21], [-1043.6, 29.8], [-1056.8, 29.8]], // main (north) entrance
     disc(-1024.4, 46.8, 6.8), [[-1024.4, 40.6], [-1033.6, 41.0], [-1033.6, 52.6], [-1024.4, 53.0]], // east entrance
-  ]) fillPoly(B.conc, ring, 0.06, 0.33);
+  ]) fillPoly(B.cpav, ring, 0.06, 1.25);
+  // photos 01/07: the plazas are laid in concentric rings of light concrete pavers round the brick planters
+  K.ringPlaza(-1050.2, 21.0, 2.9, 7.2, 0.068); K.ringPlaza(-1024.4, 46.8, 2.9, 6.8, 0.068);
+  // photo 04: two square limestone bollards flank the main doors
+  for (const x of [-1054.4, -1046.1]) { rBox(B.lime, x, 28.0, 0.24, 0.24, 0, 0, 1.05, 1); rBox(B.lime, x, 28.0, 0.28, 0.28, 0, 1.05, 1.15, 1); }
   // service yard + dock apron (asphalt), service drives
   const YARD = [[-1141.5, 96], [-1136, 98], [-1124, 104.5], [-1119.5, 106.6], [-1110.5, 116.5], [-1104, 122], [-1098, 128], [-1141.5, 128]];
   fillPoly(B.asph, YARD, 0.04, 0.25);
@@ -326,7 +331,7 @@ export async function build(G = {}, zone = {}) {
   K.pole(-1139.5, 101, 9, 0); K.pole(-1128, 127, 9, Math.PI / 2);
   K.bollard(-1133.8, 64.9); K.bollard(-1132.4, 64.9); K.bollard(-1135.2, 64.9);
   // dining plaza (photos): paver plaza in front of the storefront, round raised planter, concrete picnic tables, bollards
-  fillPoly(B.pav, PLAZA, 0.065, 1 / 2.4);
+  fillPoly(B.cpav, PLAZA, 0.065, 1 / 1.0); // photo 10: grey concrete pavers
   K.lowWall(K.arc(-1068.2, 100.2, 2.6, 0, Math.PI * 2, 18), 0.5, 0.32); fillPoly(B.mulch, K.arc(-1068.2, 100.2, 2.45, 0, Math.PI * 2, 18), 0.48, 0.3);
   for (let i = 0; i < 9; i++) { const a = i * 0.7, r = 0.6 + (i % 3) * 0.5; blob(i % 2 ? B.shrub : B.shrub2, [-1068.2 + Math.cos(a) * r, 0.8, 100.2 + Math.sin(a) * r], 0.55, 0.45, 0.55, R); }
   const picnic = (x, z, yaw) => { const c = Math.cos(yaw), s = Math.sin(yaw); rBox(B.pre, x, z, 1.0, 0.45, yaw, 0.72, 0.78, 1); rBox(B.pre, x, z, 0.15, 0.3, yaw, 0, 0.72, 1); for (const d of [-0.75, 0.75]) rBox(B.pre, x + s * d, z + c * d, 1.0, 0.15, yaw, 0.42, 0.47, 1); };

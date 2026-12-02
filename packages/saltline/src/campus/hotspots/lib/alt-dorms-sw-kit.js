@@ -74,6 +74,14 @@ export const pavTex = () => C('pav', () => canvasTex(512, 512, (g) => { // 4 x 4
   const bw = 25.6, bh = 12.8;
   for (let r = 0; r < 40; r++) for (let k = -1; k < 21; k++) { const x = k * bw + (r % 2 ? bw / 2 : 0), q = R(); g.fillStyle = `rgb(${150 + q * 40 | 0},${84 + q * 26 | 0},${70 + q * 20 | 0})`; g.fillRect(x + 1, r * bh + 1, bw - 2, bh - 2); }
 }));
+// light warm-grey concrete pavers (Hillenbrand / Earhart plazas): u runs across 4 courses (0.8 m), v along 1.2 m of staggered
+// 0.2 x 0.3 m units. Planar use reads as running rows; K.ringPlaza maps u radially so the courses run in concentric rings.
+export const cpavTex = () => C('cpav', () => canvasTex(256, 384, (g) => {
+  const R = rng(31); g.fillStyle = '#6f685f'; g.fillRect(0, 0, 256, 384);
+  const cw = 64, pl = 96;
+  for (let c = 0; c < 4; c++) for (let k = -1; k < 5; k++) { const y = k * pl + (c % 2 ? pl / 2 : 0), q = R(); g.fillStyle = `rgb(${168 + q * 40 | 0},${160 + q * 38 | 0},${148 + q * 34 | 0})`; g.fillRect(c * cw + 3, y + 3, cw - 6, pl - 6); }
+  for (let i = 0; i < 900; i++) { g.fillStyle = `rgba(${R() < 0.5 ? '90,84,76' : '230,226,218'},.18)`; g.fillRect(R() * 256, R() * 384, 2, 2); }
+}));
 // one floor of far facade: wall colour, windows (x0,w as fraction of bay; y0,y1 as fraction of floor), optional spandrel colour
 export function farTile(key, { wall, win = '#2a3036', wins = [[0.35, 0.3, 0.3, 0.8]], span, band } = {}) {
   return C('far-' + key, () => canvasTex(128, 128, (g) => {
@@ -154,6 +162,8 @@ export function makeKit(seed = 1) {
     cream: std({ map: T('cream-c.jpg'), roughness: 0.8, ...vc }), // Concrete034 relevelled to cast-stone cream (South Hall)
     wfr: std({ color: 0xd9dad6, roughness: 0.45, metalness: 0.2, ...vc }), // white / light-grey window frames
     straw: std({ color: 0xc8b07a, roughness: 0.9, ...vc }), // dry ornamental grass / mulch straw
+    cpav: std({ map: cpavTex(), roughness: 0.92, ...vc, polygonOffset: true, polygonOffsetFactor: -3, polygonOffsetUnits: -3 }), // uv: planar 1/0.8, 1/1.2
+    bronze: std({ color: 0x5c4434, roughness: 0.42, metalness: 0.7, ...vc }), // statuary bronze
   };
   const B = Object.fromEntries(Object.entries(M).map(([k, m]) => [k, new CBuf(m)]));
   const FM = {}; const F = {};
@@ -412,6 +422,17 @@ export function makeKit(seed = 1) {
   K.curb = (pts, h = 0.15) => { for (let i = 0; i + 1 < pts.length; i++) { const [x0, z0] = pts[i], [x1, z1] = pts[i + 1], L = Math.hypot(x1 - x0, z1 - z0); rBox(B.pre, (x0 + x1) / 2, (z0 + z1) / 2, L / 2, 0.08, -Math.atan2(z1 - z0, x1 - x0), 0, h, 1); } };
   // low wall (brick body + concrete cap) along a polyline, e.g. curved planter walls
   K.lowWall = (pts, h = 0.75, t = 0.35, body = B.brick, cap = B.pre) => { for (let i = 0; i + 1 < pts.length; i++) { const [x0, z0] = pts[i], [x1, z1] = pts[i + 1], L = Math.hypot(x1 - x0, z1 - z0), yaw = -Math.atan2(z1 - z0, x1 - x0); rBox(body, (x0 + x1) / 2, (z0 + z1) / 2, L / 2 + 0.02, t / 2, yaw, 0, h, kOf(body)[0]); rBox(cap, (x0 + x1) / 2, (z0 + z1) / 2, L / 2 + 0.05, t / 2 + 0.05, yaw, h, h + 0.1, 1); } };
+  // annulus of concentric paver courses round (cx, cz) from r0 to r1 at height y (uv: radial courses, arc-length units)
+  K.ringPlaza = (cx, cz, r0, r1, y, n = 48, buf = B.cpav) => {
+    const P = (r, a) => [cx + Math.cos(a) * r, y, cz + Math.sin(a) * r];
+    for (let r = r0; r < r1 - 1e-3; r += 0.8) {
+      const ra = r, rb = Math.min(r1, r + 0.8), ub = (rb - ra) / 0.8;
+      for (let i = 0; i < n; i++) {
+        const a = (i / n) * Math.PI * 2, b = ((i + 1) / n) * Math.PI * 2, va = (a * ra) / 1.2, vb = (b * ra) / 1.2, wa = (a * rb) / 1.2, wb = (b * rb) / 1.2;
+        buf.q(P(ra, a), P(ra, b), P(rb, b), P(rb, a), 1, 1, [[0, va], [0, vb], [ub, wb], [ub, wa]]);
+      }
+    }
+  };
   K.arc = (cx, cz, r, a0, a1, n = 16) => Array.from({ length: n + 1 }, (_, k) => { const a = a0 + ((a1 - a0) * k) / n; return [cx + Math.cos(a) * r, cz + Math.sin(a) * r]; });
   // loading dock on a face: apron, n overhead doors (3 m wide x 3.2 m) with bumpers, one man door, dock lights
   K.dock = (f, s0, n, { dw = 3.0, gap = 1.2, deck = 1.2, wallBuf = B.brick } = {}) => {

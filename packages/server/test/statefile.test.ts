@@ -7,6 +7,7 @@ import {
   readFileSync,
   rmSync,
   statSync,
+  symlinkSync,
   writeFileSync,
 } from 'node:fs';
 import { tmpdir } from 'node:os';
@@ -446,5 +447,48 @@ describe('the state file on disk', () => {
     expect(taken.kind).toBe('refused');
     expect(taken.kind === 'refused' && taken.reason).toMatch(/^it can't be moved aside: EACCES/);
     expect(existsSync(file)).toBe(true);
+  });
+
+  it('refuses a folder or a link in its place, and leaves it as it is', () => {
+    // STATE_FILE=. names the server's own folder.
+    expect(takeStateFile(dir, CHECK)).toEqual({
+      kind: 'refused',
+      reason: 'it is a folder, so it was left as it is',
+    });
+    expect(existsSync(dir)).toBe(true);
+    expect(existsSync(`${dir}.used`)).toBe(false);
+
+    mkdirSync(file);
+    expect(takeStateFile(file, CHECK).kind).toBe('refused');
+    expect(readdirSync(dir)).toEqual(['rooms-state.json']);
+    rmSync(file, { recursive: true });
+
+    // A link isn't followed, even to a good file.
+    const real = join(dir, 'real.json');
+    writeStateFile(real, state());
+    symlinkSync(real, file);
+    expect(takeStateFile(file, CHECK)).toEqual({
+      kind: 'refused',
+      reason: 'it is not a regular file, so it was left as it is',
+    });
+    expect(readdirSync(dir).sort()).toEqual(['real.json', 'rooms-state.json']);
+  });
+
+  it('deletes the temporary files of killed writes at startup, and only those', () => {
+    for (const name of ['rooms-state.json.4242.tmp', 'rooms-state.json.17.tmp']) {
+      writeFileSync(join(dir, name), 'half a file');
+    }
+    // Not a temporary file of this state file, or not a file.
+    writeFileSync(join(dir, 'rooms-state.json.x.tmp'), 'other');
+    writeFileSync(join(dir, 'other.json.17.tmp'), 'other');
+    mkdirSync(join(dir, 'rooms-state.json.99.tmp'));
+    const kept = ['other.json.17.tmp', 'rooms-state.json.99.tmp', 'rooms-state.json.x.tmp'];
+    expect(takeStateFile(file, CHECK)).toEqual({ kind: 'none' });
+    expect(readdirSync(dir).sort()).toEqual(kept);
+
+    writeStateFile(file, state());
+    writeFileSync(join(dir, 'rooms-state.json.4242.tmp'), 'half a file');
+    expect(takeStateFile(file, CHECK)).toEqual({ kind: 'ok', state: state() });
+    expect(readdirSync(dir).sort()).toEqual([...kept, 'rooms-state.json.used'].sort());
   });
 });

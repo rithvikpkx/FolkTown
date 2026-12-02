@@ -551,7 +551,8 @@ const ticker = new Ticker({
 });
 
 if (!opt.json) {
-  const config = `${ROOMS} rooms × ${SEATS} seats (${PEOPLE} people + ${SEATS - PEOPLE} bots each)`;
+  const bots = SEATS - PEOPLE;
+  const config = `${ROOMS} rooms × ${SEATS} seats (${PEOPLE} people + ${bots} bots each)`;
   console.log(`bench-server: ${config}, ${MODE}, ${opt.rules} rules, running…`);
 }
 const runStarted = performance.now();
@@ -709,23 +710,78 @@ if (opt.json) {
   console.log(JSON.stringify(result, null, 2));
 } else {
   const ms = (v) => v.toFixed(3);
+  const whole = (v) => v.toFixed(0);
   const mark = (pass) => (pass ? 'ok' : 'OVER');
+  /** A results row: its label in a column 25 wide, then its parts run together. */
+  const row = (label, ...parts) => label.padEnd(25) + parts.join('');
+  const spread = (s) =>
+    `avg ${ms(s.avg)}  p50 ${ms(s.p50)}  p99 ${ms(s.p99)}  ` +
+    `p99.9 ${ms(s.p999)}  max ${ms(s.max)} ms`;
+  const afterGc = memory.afterGc
+    ? `; after a full GC at the end RSS ${whole(memory.afterGc.rssMb)} MB, ` +
+      `heap ${whole(memory.afterGc.heapUsedMb)} MB`
+    : '';
+  const allLogged = [...logged.error, ...logged.warn];
   const lines = [
-    `world ${world.hash.slice(0, 12)}…, ${world.counts?.boxes ?? '?'} boxes; node ${process.version}, ${cpu}`,
-    `${REALTIME ? 'real-time' : 'skip-idle'} clock; measured ${MINUTES} min (${MEASURE_TICKS} ticks) after ${WARMUP_S} s of warm-up; took ${(runMs / 1000).toFixed(1)} s`,
+    `world ${world.hash.slice(0, 12)}…, ${world.counts?.boxes ?? '?'} boxes; ` +
+      `node ${process.version}, ${cpu}`,
+    `${REALTIME ? 'real-time' : 'skip-idle'} clock; ` +
+      `measured ${MINUTES} min (${MEASURE_TICKS} ticks) after ${WARMUP_S} s of warm-up; ` +
+      `took ${(runMs / 1000).toFixed(1)} s`,
     `seats at the end: ${seats.people} people, ${seats.bots} bots in ${roomsOpen} rooms`,
     '',
-    `server tick (all rooms)  avg ${ms(tick.avg)}  p50 ${ms(tick.p50)}  p99 ${ms(tick.p99)}  p99.9 ${ms(tick.p999)}  max ${ms(tick.max)} ms   budget avg ≤ ${BUDGET.tickAvgMs}, p99 ≤ ${BUDGET.tickP99Ms}: ${mark(budgets.tickAvg && budgets.tickP99)}`,
-    `room step (each)         avg ${ms(room.avg)}  p50 ${ms(room.p50)}  p99 ${ms(room.p99)}  p99.9 ${ms(room.p999)}  max ${ms(room.max)} ms`,
-    `late ticks               ${late} of ${MEASURE_TICKS} (${latePct.toFixed(3)} %), ${ticker.skippedTicks} skipped; ${warmLate} late in the warm-up   budget < ${BUDGET.latePct} %: ${mark(budgets.late)}`,
-    `snapshots                mean ${snapshots.meanBytes.toFixed(0)} B, max ${snapMax} B, ${snapshots.perSecondPerPerson.toFixed(1)}/s per person`,
-    `down per person          ${down.totalKBps.toFixed(2)} KB/s (snapshots ${down.snapshotKBps.toFixed(2)}, JSON ${down.jsonKBps.toFixed(2)}; no ws framing)   budget ≤ ${BUDGET.downKBps}: ${mark(budgets.down)}`,
-    `memory at the end        RSS ${memory.end.rssMb.toFixed(0)} MB, heap ${memory.end.heapUsedMb.toFixed(0)} of ${memory.end.heapTotalMb.toFixed(0)} MB, external ${memory.end.externalMb.toFixed(0)} MB   budget RSS < ${BUDGET.rssMb}: ${mark(budgets.rss)}`,
-    `  start RSS ${memory.start.rssMb.toFixed(0)} MB; world loaded RSS ${memory.loaded.rssMb.toFixed(0)} MB, heap ${memory.loaded.heapUsedMb.toFixed(0)} MB${memory.afterGc ? `; after a full GC at the end RSS ${memory.afterGc.rssMb.toFixed(0)} MB, heap ${memory.afterGc.heapUsedMb.toFixed(0)} MB` : ''}`,
-    `GC while measured        ${gc.count} pauses (${gc.major} major), ${gc.totalMs.toFixed(1)} ms total, max ${gc.maxMs.toFixed(2)} ms`,
-    `play                     attacks ${perSecond(attacks.people, personCount)}/s per person, ${perSecond(attacks.bots, botSeats)}/s per bot; out of play: ${outs.people} people, ${outs.bots} bots`,
-    `room stats               commands dropped ${roomStats.commandsDropped}, events dropped ${roomStats.eventsDropped}, snapshots skipped ${roomStats.snapshotsSkipped}, bot errors ${roomStats.botErrors}`,
-    `log                      ${logged.error.length} errors, ${logged.warn.length} warnings${logged.error.length + logged.warn.length > 0 ? `; first: ${[...logged.error, ...logged.warn][0]}` : ''}`,
+    row(
+      'server tick (all rooms)',
+      spread(tick),
+      `   budget avg ≤ ${BUDGET.tickAvgMs}, p99 ≤ ${BUDGET.tickP99Ms}: `,
+      mark(budgets.tickAvg && budgets.tickP99),
+    ),
+    row('room step (each)', spread(room)),
+    row(
+      'late ticks',
+      `${late} of ${MEASURE_TICKS} (${latePct.toFixed(3)} %), ${ticker.skippedTicks} skipped; `,
+      `${warmLate} late in the warm-up   budget < ${BUDGET.latePct} %: ${mark(budgets.late)}`,
+    ),
+    row(
+      'snapshots',
+      `mean ${whole(snapshots.meanBytes)} B, max ${snapMax} B, `,
+      `${snapshots.perSecondPerPerson.toFixed(1)}/s per person`,
+    ),
+    row(
+      'down per person',
+      `${down.totalKBps.toFixed(2)} KB/s (snapshots ${down.snapshotKBps.toFixed(2)}, `,
+      `JSON ${down.jsonKBps.toFixed(2)}; no ws framing)   `,
+      `budget ≤ ${BUDGET.downKBps}: ${mark(budgets.down)}`,
+    ),
+    row(
+      'memory at the end',
+      `RSS ${whole(memory.end.rssMb)} MB, heap ${whole(memory.end.heapUsedMb)} `,
+      `of ${whole(memory.end.heapTotalMb)} MB, external ${whole(memory.end.externalMb)} MB`,
+      `   budget RSS < ${BUDGET.rssMb}: ${mark(budgets.rss)}`,
+    ),
+    `  start RSS ${whole(memory.start.rssMb)} MB; world loaded RSS ` +
+      `${whole(memory.loaded.rssMb)} MB, heap ${whole(memory.loaded.heapUsedMb)} MB${afterGc}`,
+    row(
+      'GC while measured',
+      `${gc.count} pauses (${gc.major} major), ${gc.totalMs.toFixed(1)} ms total, `,
+      `max ${gc.maxMs.toFixed(2)} ms`,
+    ),
+    row(
+      'play',
+      `attacks ${perSecond(attacks.people, personCount)}/s per person, `,
+      `${perSecond(attacks.bots, botSeats)}/s per bot; `,
+      `out of play: ${outs.people} people, ${outs.bots} bots`,
+    ),
+    row(
+      'room stats',
+      `commands dropped ${roomStats.commandsDropped}, events dropped ${roomStats.eventsDropped}, `,
+      `snapshots skipped ${roomStats.snapshotsSkipped}, bot errors ${roomStats.botErrors}`,
+    ),
+    row(
+      'log',
+      `${logged.error.length} errors, ${logged.warn.length} warnings`,
+      allLogged.length > 0 ? `; first: ${allLogged[0]}` : '',
+    ),
     '',
     ok ? 'every budget met' : healthy ? 'over budget' : 'a room failed or logged an error',
   ];

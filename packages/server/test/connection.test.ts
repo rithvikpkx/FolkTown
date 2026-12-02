@@ -368,7 +368,7 @@ describe('frames after the hello', () => {
     const { conn, session, metrics, clock } = joined();
     const seqs = (from: number, to: number) =>
       Array.from({ length: Math.max(0, to - from + 1) }, (_, i) => from + i);
-    // Frames of 8 until the bucket has run dry with a frame to spare: 40 commands for a burst of 30.
+    // Frames of 8 until the bucket runs dry, with a frame to spare: 40 commands for a burst of 30.
     const sent = (Math.ceil(COMMAND_BURST / 8) + 1) * 8;
     for (let seq = 1; seq <= sent; seq += 8) binary(conn, cmdFrame(seq, 8));
     // Whole frames while the tokens last, then the newest of the frame that runs out.

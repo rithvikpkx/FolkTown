@@ -24,6 +24,10 @@
  * - Every seat has a resume token, rotated on each welcome. A valid token always wins over the
  *   hello's `join`: it takes the seat back, and if another socket still holds the seat, that
  *   socket is closed with 4001 (takeover).
+ * - A seat keeps its last 8 retired tokens until it is freed, so a tab that comes back with a
+ *   token from before the seat's last welcome can't open a second seat. If a socket holds the
+ *   seat and has spoken since its welcome (a tab playing there), the newcomer is refused with
+ *   4001; otherwise the newcomer takes the seat back, as after a lost welcome.
  * - A dropped seat is held for 30 s, then freed.
  * - A connected seat that is away, or sends no commands, for the away timeout is closed with 4006
  *   and freed.
@@ -75,6 +79,11 @@ export const RESTORE_HOLD_MS = 60_000;
  * room needs its slot.
  */
 export const LONELY_ROOM_MS = 5 * 60_000;
+/**
+ * Retired resume tokens a seat keeps, the newest. A tab's token is at most a few welcomes old:
+ * each welcome rotates it, and a tab that has lost its link stops retrying after about 90 s.
+ */
+export const RETIRED_TOKENS_PER_SEAT = 8;
 /** Default `RoomsOptions.maxRoomsPerIp` (env `MAX_ROOMS_PER_IP`). */
 export const DEFAULT_MAX_ROOMS_PER_IP = 4;
 /** Default `RoomsOptions.maxPrivateRoomsPerIp` (env `MAX_PRIVATE_ROOMS_PER_IP`). */
@@ -195,8 +204,12 @@ interface SeatRecord {
   readonly entry: RoomEntry;
   readonly slot: number;
   token: string;
+  /** Tokens from before the last welcomes, oldest first, until the seat is freed. */
+  readonly retired: string[];
   /** Null while the seat is held after a drop. */
   link: ClientLink | null;
+  /** The link has sent commands, `away` or `back` since its welcome. */
+  heard: boolean;
   session: SeatSession | null;
   heldUntil: number;
   away: boolean;
@@ -237,19 +250,24 @@ class SeatSession implements Session {
 
   commands(cmds: readonly WireCommand[], count: number): void {
     if (!this.current || count <= 0) return;
+    this.rec.heard = true;
     this.rec.lastActive = this.rooms.now();
     this.room.commands(this.rec.slot, cmds, count);
   }
 
   away(): void {
-    if (!this.current || this.rec.away) return;
+    if (!this.current) return;
+    this.rec.heard = true;
+    if (this.rec.away) return;
     this.rec.away = true;
     this.rec.awaySince = this.rooms.now();
     this.room.setAway(this.rec.slot, true);
   }
 
   back(): void {
-    if (!this.current || !this.rec.away) return;
+    if (!this.current) return;
+    this.rec.heard = true;
+    if (!this.rec.away) return;
     this.rec.away = false;
     this.rec.lastActive = this.rooms.now();
     this.room.setAway(this.rec.slot, false);
@@ -287,6 +305,8 @@ export class Rooms implements Lobby {
   /** By code, oldest first. */
   private readonly rooms = new Map<string, RoomEntry>();
   private readonly tokens = new Map<string, SeatRecord>();
+  /** The retired tokens (`SeatRecord.retired`) of every seat in a room. */
+  private readonly retired = new Map<string, SeatRecord>();
   private isDraining = false;
   /** Where the last `step`'s room steps spent their time, summed over the rooms. */
   readonly stepTimes: StepTimes = { bots: 0, sim: 0, snapshots: 0, sends: 0 };
@@ -318,8 +338,20 @@ export class Rooms implements Lobby {
   /** Seats a hello: resumes its token's seat, or joins as `params.join` asks. */
   join(link: ClientLink, params: JoinParams): JoinResult {
     if (this.isDraining) return fail(CloseCode.SERVER_RESTART, 'server restarting', 'draining');
-    const held = params.resume === null ? undefined : this.tokens.get(params.resume);
-    if (held) return this.resume(held, link);
+    if (params.resume !== null) {
+      const held = this.tokens.get(params.resume);
+      if (held) return this.resume(held, link);
+      const old = this.retired.get(params.resume);
+      if (old) {
+        // A token from before the seat's last welcome: another tab has taken the seat over, or
+        // this tab's welcome was lost. A socket that has spoken since its welcome is a tab
+        // playing in the seat, and keeps it.
+        if (old.link !== null && old.heard) {
+          return fail(CloseCode.TAKEOVER, 'taken over', 'retired-token');
+        }
+        return this.resume(old, link);
+      }
+    }
     const join = params.join;
     if (join.kind === 'room') {
       const code = normalizeRoomCode(join.code);
@@ -448,7 +480,8 @@ export class Rooms implements Lobby {
    * carries on from its saved tick plus the ticks in `elapsedMs` (wall-clock time since the save,
    * at most `STATE_FILE_MAX_AGE_MS`), so to the clients it looks as if it had kept stepping. A
    * saved room is left out, with a log line, when no room slot is free, its code or a token is
-   * already in use, or the factory throws or doesn't seat everyone. Call it before listening.
+   * already in use, or the factory throws or doesn't seat everyone. Call it before handling any
+   * connection.
    */
   restore(saved: readonly SavedRoom[], elapsedMs: number): RestoreSummary {
     const elapsed = Math.min(Math.max(elapsedMs, 0), STATE_FILE_MAX_AGE_MS);
@@ -550,8 +583,13 @@ export class Rooms implements Lobby {
   private newToken(): string {
     for (;;) {
       const token = this.randomToken();
-      if (!this.tokens.has(token)) return token;
+      if (!this.tokenInUse(token)) return token;
     }
+  }
+
+  /** A seat's token now, or one of its retired tokens. */
+  private tokenInUse(token: string): boolean {
+    return this.tokens.has(token) || this.retired.has(token);
   }
 
   /**
@@ -624,7 +662,7 @@ export class Rooms implements Lobby {
   private restoreRoom(s: SavedRoom, ticks: number): string | null {
     if (this.rooms.size >= this.maxRooms) return 'every room slot is taken';
     if (this.rooms.has(s.code)) return 'its code is in use';
-    if (s.seats.some((seat) => this.tokens.has(seat.token))) return 'a token is in use';
+    if (s.seats.some((seat) => this.tokenInUse(seat.token))) return 'a token is in use';
     let room: RoomHandle;
     try {
       room = this.factory({
@@ -640,13 +678,15 @@ export class Rooms implements Lobby {
     } catch (err) {
       return err instanceof Error ? err.message : String(err);
     }
-    if (room.humanCount() !== s.seats.length) {
+    // Counted before `dispose`, which empties every seat.
+    const seated = room.humanCount();
+    if (seated !== s.seats.length) {
       try {
         room.dispose();
       } catch (err) {
         this.log.error(`room ${s.code}: dispose failed: ${errorText(err)}`);
       }
-      return `the room seated ${room.humanCount()} of ${s.seats.length} people`;
+      return `the room seated ${seated} of ${s.seats.length} people`;
     }
     const now = this.now();
     const entry: RoomEntry = {
@@ -664,7 +704,9 @@ export class Rooms implements Lobby {
         entry,
         slot: seat.slot,
         token: seat.token,
+        retired: [],
         link: null,
+        heard: false,
         session: null,
         heldUntil: now + this.restoreHoldMs,
         away: false,
@@ -698,7 +740,9 @@ export class Rooms implements Lobby {
       entry,
       slot,
       token,
+      retired: [],
       link,
+      heard: false,
       session: null,
       heldUntil: 0,
       away: false,
@@ -723,9 +767,11 @@ export class Rooms implements Lobby {
       entry.room.detach(rec.slot);
     }
     this.tokens.delete(rec.token);
+    this.retire(rec);
     rec.token = this.newToken();
     this.tokens.set(rec.token, rec);
     rec.link = link;
+    rec.heard = false;
     rec.away = false;
     rec.lastActive = this.now();
     const session = new SeatSession(this, rec);
@@ -740,11 +786,23 @@ export class Rooms implements Lobby {
     return { ok: true, session };
   }
 
-  /** Drops the session and token; the room keeps the seat until `leaveRoom`. */
+  /** Moves the seat's token to its retired ones, keeping the newest `RETIRED_TOKENS_PER_SEAT`. */
+  private retire(rec: SeatRecord): void {
+    rec.retired.push(rec.token);
+    this.retired.set(rec.token, rec);
+    if (rec.retired.length > RETIRED_TOKENS_PER_SEAT) {
+      const oldest = rec.retired.shift();
+      if (oldest !== undefined) this.retired.delete(oldest);
+    }
+  }
+
+  /** Drops the session and tokens; the room keeps the seat until `leaveRoom`. */
   private forget(rec: SeatRecord): void {
     rec.session = null;
     rec.link = null;
     this.tokens.delete(rec.token);
+    for (const token of rec.retired) this.retired.delete(token);
+    rec.retired.length = 0;
     rec.entry.seats.delete(rec.slot);
     this.occupancy(rec.entry, this.now());
   }

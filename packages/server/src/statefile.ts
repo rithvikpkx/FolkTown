@@ -3,9 +3,10 @@
  *
  * On drain the server writes every room with people in it (`SavedRooms`, contracts.ts) to the
  * file `STATE_FILE` names, before any socket closes with 1012. The next process takes the file
- * once at startup, before it listens. It first moves the file aside to `<file>.used`, so a
- * restore that crashes the server can't happen again on the next start, and only then checks it
- * and opens the rooms again.
+ * once at startup, before it handles any connection. It first moves the file aside to
+ * `<file>.used`, so a restore that crashes the server can't happen again on the next start, and
+ * only then checks it and opens the rooms again. Anything there but a regular file (a folder, a
+ * link) is refused and left as it is.
  *
  * The check is strict and all or nothing. The whole file is left unused if it is:
  * - older than `STATE_FILE_MAX_AGE_MS`;
@@ -17,14 +18,17 @@
 import {
   closeSync,
   fsyncSync,
+  lstatSync,
   openSync,
+  readdirSync,
   readFileSync,
   renameSync,
   rmSync,
-  statSync,
+  type Stats,
   unlinkSync,
   writeFileSync,
 } from 'node:fs';
+import { basename, dirname, join } from 'node:path';
 import { type MatchMode, type Team, TICK_RATE } from '@folktown/shared';
 import {
   isArenaId,
@@ -62,6 +66,8 @@ const MAX_TICKS_LEFT = 24 * 60 * 60 * TICK_RATE;
 const MAX_U16 = 0xffff;
 const MAX_U32 = 0xffff_ffff;
 const PHASES: readonly unknown[] = ['warmup', 'live', 'scoreboard'] satisfies MatchPhase[];
+/** What follows `<file>.` in a temporary file's name (`tempFile`). */
+const TEMP_SUFFIX = /^\d+\.tmp$/;
 
 const FILE_KEYS = ['format', 'version', 'world', 'savedAt', 'rooms'] as const;
 const ROOM_KEYS = ['code', 'isPrivate', 'mode', 'seed', 'tick', 'match', 'seats'] as const;
@@ -264,22 +270,82 @@ function moveAside(file: string): string | null {
   }
 }
 
+/** Where `writeStateFile` writes before the rename. */
+function tempFile(file: string, pid: number): string {
+  return `${file}.${pid}.tmp`;
+}
+
+/**
+ * Deletes the temporary files of writes that never finished (the server was killed midway). Only
+ * one server uses a state file and a write takes milliseconds, so at startup any is left over.
+ */
+function removeLeftovers(file: string): void {
+  const dir = dirname(file);
+  const prefix = `${basename(file)}.`;
+  let names: string[];
+  try {
+    names = readdirSync(dir);
+  } catch {
+    return;
+  }
+  for (const name of names) {
+    if (!name.startsWith(prefix) || !TEMP_SUFFIX.test(name.slice(prefix.length))) continue;
+    const path = join(dir, name);
+    try {
+      if (lstatSync(path).isFile()) unlinkSync(path);
+    } catch {
+      // Left for the next start.
+    }
+  }
+}
+
+/** Flushes a folder's entries to disk, so a rename in it outlasts a host crash. */
+function syncFolder(dir: string): void {
+  try {
+    const fd = openSync(dir, 'r');
+    try {
+      fsyncSync(fd);
+    } finally {
+      closeSync(fd);
+    }
+  } catch {
+    // Not every platform can open or flush a folder (Windows can't); the rename stands anyway.
+  }
+}
+
 /**
  * Takes the state file for a restore: reads it, moves it aside to `<file>.used` (deletes it if it
  * can't be renamed), and only then checks it. 'none' when there is no file. 'refused', with a
  * reason for the log, when it can't be used, including when it can't be moved aside: a crash
- * during the restore would then restore it again on every start.
+ * during the restore would then restore it again on every start. Anything but a regular file is
+ * refused untouched. Temporary files that killed writes left beside it are deleted.
  */
 export function takeStateFile(file: string, check: StateCheck): TakenState {
+  let info: Stats | undefined;
+  try {
+    info = lstatSync(file);
+  } catch (err) {
+    if (errorCode(err) !== 'ENOENT') {
+      return { kind: 'refused', reason: `it can't be checked: ${message(err)}` };
+    }
+  }
+  // Only a regular file is read or moved aside: `STATE_FILE=.` names the server's own folder.
+  if (info !== undefined && !info.isFile()) {
+    const what = info.isDirectory() ? 'a folder' : 'not a regular file';
+    return { kind: 'refused', reason: `it is ${what}, so it was left as it is` };
+  }
+  removeLeftovers(file);
+  if (info === undefined) return { kind: 'none' };
   let text: string | null = null;
   let unreadable: string | null = null;
-  try {
-    const size = statSync(file).size;
-    if (size > MAX_FILE_BYTES) unreadable = `it is larger than ${MAX_FILE_BYTES} bytes`;
-    else text = readFileSync(file, 'utf8');
-  } catch (err) {
-    if (errorCode(err) === 'ENOENT') return { kind: 'none' };
-    unreadable = `it can't be read: ${message(err)}`;
+  if (info.size > MAX_FILE_BYTES) {
+    unreadable = `it is larger than ${MAX_FILE_BYTES} bytes`;
+  } else {
+    try {
+      text = readFileSync(file, 'utf8');
+    } catch (err) {
+      unreadable = `it can't be read: ${message(err)}`;
+    }
   }
   const stuck = moveAside(file);
   if (stuck !== null) return { kind: 'refused', reason: `it can't be moved aside: ${stuck}` };
@@ -292,10 +358,11 @@ export function takeStateFile(file: string, check: StateCheck): TakenState {
 
 /**
  * Writes `state` to `file` atomically: to `<file>.<pid>.tmp` with mode 600, flushed to disk, then
- * renamed over `file`. Throws on failure and leaves no temporary file behind.
+ * renamed over `file`, and the folder flushed so the rename outlasts a host crash. Throws on
+ * failure and leaves no temporary file behind.
  */
 export function writeStateFile(file: string, state: SavedRooms): void {
-  const tmp = `${file}.${process.pid}.tmp`;
+  const tmp = tempFile(file, process.pid);
   try {
     rmSync(tmp, { force: true });
     const fd = openSync(tmp, 'wx', 0o600);
@@ -314,4 +381,5 @@ export function writeStateFile(file: string, state: SavedRooms): void {
     }
     throw err;
   }
+  syncFolder(dirname(file));
 }

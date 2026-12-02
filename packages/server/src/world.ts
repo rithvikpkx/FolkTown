@@ -120,8 +120,8 @@ export function buildCollisionWorld(
   const hash = createHash('sha256').update(raw).digest('hex');
   if (hash !== meta.sha256) {
     throw new CollisionWorldError(
-      `${COLLISION_BAKE_FILE} has SHA-256 ${hash} but ${COLLISION_META_FILE} says ${meta.sha256}; ` +
-        'the two files are from different bakes or one is damaged',
+      `${COLLISION_BAKE_FILE} has SHA-256 ${hash} but ${COLLISION_META_FILE} says ` +
+        `${meta.sha256}; the two files are from different bakes or one is damaged`,
     );
   }
   let data: BakeData;

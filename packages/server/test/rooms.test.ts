@@ -26,6 +26,7 @@ import {
   type JoinResult,
   LONELY_ROOM_MS,
   RESTORE_HOLD_MS,
+  RETIRED_TOKENS_PER_SEAT,
   Rooms,
   type RoomsOptions,
   type Session,
@@ -137,6 +138,8 @@ class FakeRoom implements RoomHandle {
 
   dispose(): void {
     this.disposed = true;
+    // As the real room does: every seat is emptied.
+    this.seated.clear();
   }
 
   describe(): RoomInfo {
@@ -434,6 +437,102 @@ describe('seats', () => {
     expect(rooms.playerCount()).toBe(1);
   });
 
+  it('refuses an older token with 4001 while another tab plays in the seat', () => {
+    const { rooms, join, seat } = setup();
+    const a = seat();
+    a.session.dropped(); // tab A's link is down
+    const b = seat(byCode(a.session), a.session.token); // tab B takes the seat with the token
+    b.session.commands(BATCH, 1);
+    // A comes back with the token it had: no second seat, and B keeps this one.
+    expect(join(byCode(a.session), a.session.token).result).toEqual({
+      ok: false,
+      code: CloseCode.TAKEOVER,
+      reason: 'taken over',
+      metric: 'retired-token',
+    });
+    expect(b.link.closed).toBeNull();
+    expect(b.session.current).toBe(true);
+    expect(rooms.playerCount()).toBe(1);
+    expect(room(b.session).seated.size).toBe(1);
+  });
+
+  it('counts away and back, as well as commands, as a tab playing in the seat', () => {
+    const { join, seat } = setup();
+    for (const signal of ['away', 'back'] as const) {
+      const a = seat();
+      a.session.dropped();
+      const b = seat(byCode(a.session), a.session.token);
+      b.session[signal]();
+      const again = join(byCode(a.session), a.session.token).result;
+      expect(failure(again).metric).toBe('retired-token');
+    }
+  });
+
+  it('gives the seat back to an older token after a lost welcome, not a second seat', () => {
+    const { rooms, seat } = setup();
+    const a = seat();
+    a.session.dropped();
+    // A resume rotates the token, but its welcome is lost with the link.
+    const lost = seat(byCode(a.session), a.session.token);
+    lost.session.dropped();
+    // The tab comes back with the token it still has: the same seat, so the same score.
+    const back = seat(byCode(a.session), a.session.token).session;
+    expect(back.slot).toBe(0);
+    expect(back.current).toBe(true);
+    expect(room(back).calls).toEqual([
+      'join 0 Boiler',
+      'detach 0',
+      'reattach 0',
+      'detach 0',
+      'reattach 0',
+    ]);
+    expect(rooms.playerCount()).toBe(1);
+  });
+
+  it('lets an older token take the seat from a socket that never spoke after its welcome', () => {
+    // A lost welcome whose socket the server still counts as open (keepalive takes up to 45 s).
+    const { rooms, seat } = setup();
+    const a = seat();
+    a.session.dropped();
+    const lost = seat(byCode(a.session), a.session.token);
+    const back = seat(byCode(a.session), a.session.token).session;
+    expect(lost.link.closed).toEqual({ code: CloseCode.TAKEOVER, reason: 'taken over' });
+    expect(lost.session.current).toBe(false);
+    expect(back.current).toBe(true);
+    expect(back.slot).toBe(0);
+    expect(rooms.playerCount()).toBe(1);
+  });
+
+  it("forgets a seat's tokens, old and new, once the seat is freed", () => {
+    const { rooms, seat, advance } = setup();
+    const a = seat();
+    a.session.dropped();
+    const b = seat(byCode(a.session), a.session.token);
+    b.session.dropped();
+    advance(SEAT_HOLD_MS);
+    expect(rooms.playerCount()).toBe(0);
+    for (const token of [a.session.token, b.session.token]) {
+      const fresh = seat(byCode(a.session), token).session;
+      expect(room(fresh).calls.at(-1)).toBe('join 0 Boiler');
+      fresh.leave();
+    }
+  });
+
+  it(`keeps a seat's newest ${RETIRED_TOKENS_PER_SEAT} older tokens`, () => {
+    const { seat } = setup();
+    let s = seat().session;
+    const tokens = [s.token];
+    for (let i = 0; i <= RETIRED_TOKENS_PER_SEAT; i++) {
+      s.dropped();
+      s = seat(byCode(s), s.token).session;
+      tokens.push(s.token);
+    }
+    s.dropped();
+    // The oldest is forgotten, so its hello's join seats it anew; the next still resumes.
+    expect(seat(byCode(s), tokens[0] as string).session.slot).toBe(1);
+    expect(seat(byCode(s), tokens[1] as string).session.slot).toBe(0);
+  });
+
   it('closes a seat away for 120 s with 4006', () => {
     const { rooms, seat, advance } = setup();
     const { session, link } = seat();
@@ -557,7 +656,8 @@ describe('rooms', () => {
       },
     ]);
     expect(rooms.describeLines()).toEqual([
-      `${a.session.room.code} public tdm warmup stub tick 0: 3 people (1 playing, 1 away, 1 held), 0 bots`,
+      `${a.session.room.code} public tdm warmup stub tick 0: ` +
+        '3 people (1 playing, 1 away, 1 held), 0 bots',
     ]);
   });
 });
@@ -653,7 +753,7 @@ function savedRoom(code: string, tokens: readonly string[], extra: Partial<Saved
 }
 
 describe('restarts', () => {
-  it('saves every room with people: its settings, tick, match and seats with current tokens', () => {
+  it('saves every room with people: settings, tick, match and seats with current tokens', () => {
     const { rooms, made, seat, advance } = setup();
     const a = seat(PRIVATE);
     const b = seat(byCode(a.session));
@@ -735,9 +835,14 @@ describe('restarts', () => {
     expect(back.session.slot).toBe(1);
     expect(back.session.token).not.toBe(b.session.token);
     expect(restored.calls).toEqual(['reattach 1']);
-    // The old token is spent; a stranger with the code gets a new seat.
-    const other = after.seat({ kind: 'room', code: a.session.room.code }, b.session.token);
-    expect(other.session.slot).toBe(2);
+    // The saved token is retired: while Boris plays it gets 4001, and never a seat of its own.
+    back.session.commands(BATCH, 1);
+    expect(failure(after.join(byCode(a.session), b.session.token).result)).toEqual({
+      code: CloseCode.TAKEOVER,
+      metric: 'retired-token',
+    });
+    // A stranger with the code gets a new seat.
+    expect(after.seat(byCode(a.session)).session.slot).toBe(2);
   });
 
   it('frees an unclaimed seat after 60 s, and then closes the empty room as usual', () => {
@@ -788,7 +893,9 @@ describe('restarts', () => {
 
   it('leaves out a room the factory refuses or that seats too few people', () => {
     const made: FakeRoom[] = [];
+    const warnings: string[] = [];
     const { rooms } = setup({
+      log: { ...silentLogger, warn: (msg) => warnings.push(msg) },
       factory: (options) => {
         if (options.code === 'AAAAAA') throw new RangeError('no such arena');
         const room = new FakeRoom(options);
@@ -811,6 +918,11 @@ describe('restarts', () => {
       ['CCCCCC', false],
     ]);
     expect(rooms.playerCount()).toBe(1);
+    // The count is taken before the room is disposed, which empties its seats.
+    expect(warnings).toEqual([
+      'room AAAAAA not restored: no such arena',
+      'room BBBBBB not restored: the room seated 1 of 2 people',
+    ]);
   });
 
   it("doesn't count restored rooms against any address", () => {

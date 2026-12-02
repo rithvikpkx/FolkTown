@@ -69,7 +69,7 @@ describe('loadConfig', () => {
     expect(loadConfig({ COLLISION_DIR: 'bake' }, '/srv').collisionDir).toBe('/srv/bake');
   });
 
-  it('keeps the state file next to the bundle, and none from source unless STATE_FILE is set', () => {
+  it('keeps the state file next to the bundle; none from source unless STATE_FILE is set', () => {
     expect(loadConfig({}, '/srv').stateFile).toBe('/srv/rooms-state.json');
     expect(loadConfig({}, '/srv', { fromSource: true }).stateFile).toBeNull();
     expect(loadConfig({ STATE_FILE: '' }, '/srv').stateFile).toBeNull();

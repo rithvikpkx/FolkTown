@@ -271,7 +271,9 @@ export interface SavedMatch {
   readonly winner: number;
 }
 
-/** A room's own part of the state file: `RoomHandle.save` gives it, `RoomOptions.restore` takes it. */
+/**
+ * A room's own part of the state file: `RoomHandle.save` gives it, `RoomOptions.restore` takes it.
+ */
 export interface SavedRoomState {
   /**
    * From `save`: the last tick stepped. In `restore`: the tick to carry on from, which is the

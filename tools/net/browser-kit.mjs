@@ -269,8 +269,12 @@ export async function until(tab, expression, ms) {
 
 /**
  * Starts Chrome (headless unless `o.headful`; ANGLE on Metal; 1280 × 720) with the profile `prof`.
- * `open(url)` opens a tab in a window of its own (so each tab keeps drawing) in the default
- * browser context (tabs share local storage); the tab's `target` is its target id.
+ * `open(url)` opens a tab in a window of its own (so each tab keeps drawing) and in a browser
+ * context of its own, as a player on another machine: tabs of one context share local storage,
+ * where the game files each room's resume token, so a second tab of a context that joins the
+ * room by its code takes the first one's seat over. `open(url, { context: tab.context })` opens
+ * one beside `tab` (a second tab of the same browser). The tab's `target` is its target id and
+ * `context` its browser context id.
  *
  * @param {{ headful?: boolean, uncapped?: boolean }} o
  */
@@ -320,15 +324,23 @@ export async function launchChrome(o, prof, kids) {
   return {
     chrome,
     browser,
-    async open(url) {
+    /**
+     * @param {string} url
+     * @param {{ context?: string }} [options]
+     */
+    async open(url, options = {}) {
+      const browserContextId =
+        options.context ?? (await browser.send('Target.createBrowserContext')).browserContextId;
       const { targetId } = await browser.send('Target.createTarget', {
         url: 'about:blank',
         newWindow: true,
         width: WIDTH,
         height: HEIGHT,
+        browserContextId,
       });
       const tab = await cdp(`ws://127.0.0.1:${port}/devtools/page/${targetId}`);
       tab.target = targetId;
+      tab.context = browserContextId;
       await tab.send('Runtime.enable');
       await tab.send('Page.enable');
       await tab.send('Emulation.setFocusEmulationEnabled', { enabled: true });

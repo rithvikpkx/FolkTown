@@ -6,7 +6,8 @@
  *   pnpm net:checks -- --only drop,names
  *
  * It starts a game server (bots fill every room to --players seats, one arena, a 3 s warm-up, no
- * score limit), serves the build and runs each case in its own tabs and room:
+ * score limit), serves the build and runs each case in its own room and tabs, each tab a browser
+ * context of its own (its own local storage, as a player on another machine) unless it says so:
  *
  * - lag (manual 2): a tab at ?lag=150&jitter=40 joins by Quick Play, opens the net panel (F3) and
  *   moves for 20 s (forward, strafes, back, sprint, jumps, turning all along) while every
@@ -22,11 +23,12 @@
  *   side stays open and silent, as on a dead network). Passes when the reconnect banner shows,
  *   the tab comes back to the same seat and score (a resumed welcome) and the watcher's roster
  *   never holds a second copy of the player.
- * - takeover (manual 6): a second tab of the same browser (same local storage) opens the room.
- *   As built, the resume token lives only in memory, so that tab can't present the session and
- *   gets a seat of its own; this check fails until the token is stored. The protocol path is
- *   checked too: a third tab sends the first tab's resume token. It must get the seat, and the
- *   first tab must show the takeover card (4001) and stay closed, with no reconnect war for 10 s.
+ * - takeover (manual 6): a second tab of the same browser (the first tab's browser context, so the
+ *   same local storage, where the game files each room's newest resume token) opens the room's
+ *   link and joins. It must present the stored token and take the seat. If it doesn't, the
+ *   protocol path is checked as well: a third tab sends the first tab's resume token. The tab
+ *   with the token must get the seat, and the first tab must show the takeover card (4001) and
+ *   stay closed, with no reconnect war for 10 s.
  * - names (manual 7): the long hostile name (markup with an attack handler, a right-to-left
  *   override, zero-width characters, a 40-character run) must be refused by the lobby and, sent
  *   raw, by the server (4000), as must one that fits the hello but not the name rules. Then two
@@ -326,6 +328,15 @@ function pageSeat() {
   return { id, name, eliminations, timesEliminated, room: cl.room };
 }
 
+/** The resume tokens filed in this tab's local storage (resume-store.js's keys). */
+function pageResumeKeys() {
+  try {
+    return Object.keys(localStorage).filter((k) => k.startsWith('folktown.net.resume:'));
+  } catch {
+    return [];
+  }
+}
+
 /** The lag case's sampler: every reconciliation's error while alive, path walked, a slow turn. */
 function pageLagSampler() {
   const G = window.__G;
@@ -560,9 +571,13 @@ const mouse = (tab, type) =>
 
 const serverQuery = (port) => `server=${encodeURIComponent(`ws://127.0.0.1:${port}`)}`;
 
-/** Opens the game in a new tab (dialogs logged and dismissed), waits until ready, hooks it. */
-async function openGame(ctx, c, label, query) {
-  const tab = await ctx.launch.open(`http://127.0.0.1:${ctx.o.webPort}/index.html?${query}`);
+/**
+ * Opens the game in a new tab (dialogs logged and dismissed), waits until ready, hooks it. The tab
+ * gets a browser context of its own unless `context` names an open tab's.
+ */
+async function openGame(ctx, c, label, query, context) {
+  const url = `http://127.0.0.1:${ctx.o.webPort}/index.html?${query}`;
+  const tab = await ctx.launch.open(url, { context });
   tab.label = label;
   c.tabs.push(tab);
   tab.on('Page.javascriptDialogOpening', (p) => {
@@ -1066,9 +1081,11 @@ async function takeoverCase(ctx, c) {
   const seat = await call(first, pageSeat);
   c.data.seat = seat;
 
-  // As built: a second tab of the same browser (same local storage) opens the room's link.
-  const second = await openGame(ctx, c, 'second', `${q}&room=${j.room}`);
+  // A second tab of the same browser (the first tab's context, so the same local storage, where
+  // the first tab filed the room's resume token) opens the room's link and joins.
+  const second = await openGame(ctx, c, 'second', `${q}&room=${j.room}`, first.context);
   const stored = await second.ev(`document.getElementById('net-name').value`);
+  const filed = await call(second, pageResumeKeys);
   const before = { first: (await call(first, pageNet)).sockets, next: 0 };
   const j2 = await joinRoom(second, stored || 'Seat', { kind: 'room', code: j.room });
   await sleep(1500);
@@ -1076,12 +1093,13 @@ async function takeoverCase(ctx, c) {
   const s2 = await call(second, pageSeat);
   const sent = await call(second, () => window.__chk.hellos.at(-1) ?? null);
   const tookOver = j2.id === seat.id && f2.closeCode === 4001;
+  c.data.stored = filed;
   c.check(
-    'as built: a second tab takes the seat',
+    'a second tab of the browser takes the seat',
     tookOver,
-    `the second tab (stored name "${stored}") got seat ${j2.id} as "${s2?.name ?? '—'}" ` +
-      `(first: seat ${seat.id} "${seat.name}"); first tab ${f2.phase}` +
-      `${f2.closeCode ? `, closed ${f2.closeCode}` : ''}; its hello carried ` +
+    `the second tab (stored name "${stored}", stored resume tokens ${filed.length}) got seat ` +
+      `${j2.id} as "${s2?.name ?? '—'}" (first: seat ${seat.id} "${seat.name}"); first tab ` +
+      `${f2.phase}${f2.closeCode ? `, closed ${f2.closeCode}` : ''}; its hello carried ` +
       `${sent?.resume ? 'a' : 'no'} resume token`,
   );
   if (tookOver) {
@@ -1092,9 +1110,9 @@ async function takeoverCase(ctx, c) {
   await closeTab(ctx, c, second);
   await sleep(1000);
 
-  // The protocol path: a tab that presents the first tab's resume token.
+  // The protocol path: a tab of another browser that presents the first tab's resume token.
   const token = await first.ev('window.__net?.session?.client?.resumeToken ?? null');
-  c.check('first tab holds a resume token', Boolean(token), token ? 'yes (memory only)' : 'none');
+  c.check('first tab holds a resume token', Boolean(token), token ? 'yes' : 'none');
   if (!token) return;
   const third = await openGame(ctx, c, 'third', `${q}&room=${j.room}`);
   await third.ev(`window.__chk.rewrite = { resume: ${JSON.stringify(token)} }, 1`);

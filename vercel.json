@@ -1,5 +1,5 @@
 {
   "installCommand": "pnpm install --frozen-lockfile",
-  "buildCommand": "pnpm --filter @folktown/saltline build",
+  "buildCommand": "VITE_GAME_SERVER_URL=wss://folktown.duckdns.org:8624 pnpm --filter @folktown/saltline build",
   "outputDirectory": "packages/saltline/dist"
 }

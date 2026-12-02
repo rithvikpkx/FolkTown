@@ -467,6 +467,13 @@ export async function build(G = {}, zone = {}) {
     const gm = ter(0, zc + 2.2);
     for (let i = 0; i < 4; i++) { const x0 = -13.5 + i * 6.75, x1 = x0 + 6.75; beam(NB.steel, [x0, gm + 1, zc + 2.2], [x1, y0 - 0.6, zc + 2.2], 0.25, 0.25, c.steel); beam(NB.steel, [x1, gm + 1, zc + 2.2], [x0, y0 - 0.6, zc + 2.2], 0.25, 0.25, c.steel); }
     beam(NB.steel, [-13.5, y0 - 0.6, zc + 2.2], [13.5, y0 - 0.6, zc + 2.2], 0.4, 0.4, c.steel);
+    // board back: panel ribs and three service catwalks with rails
+    for (let x = -w / 2 + 1.15; x < w / 2; x += 2.3) beam(NB.steel, [x, y0 - 0.3, zb + 0.06], [x, y1 + 0.3, zb + 0.06], 0.12, 0.12, shade(c.steel, 0.8));
+    for (const yc of [y0 + 3.6, y0 + 8.6, y0 + 13.6]) {
+      boxL(NB.steel, -w / 2, w / 2, yc - 0.12, yc, zb, zb + 1.0, shade(c.steel, 0.7));
+      beam(NB.steel, [-w / 2, yc + 1.05, zb + 0.95], [w / 2, yc + 1.05, zb + 0.95], 0.05, 0.05, c.steel);
+      for (let x = -w / 2; x <= w / 2 + 0.01; x += w / 12) beam(NB.steel, [x, yc, zb + 0.95], [x, yc + 1.05, zb + 0.95], 0.04, 0.04, c.steel);
+    }
     boxL(FB.conc, -w / 2, w / 2, y0, y1, zf, zb, c.steel);
   }
 
@@ -475,26 +482,25 @@ export async function build(G = {}, zone = {}) {
     const xb = 88.6, xt = 86.6, yt = 48;
     for (let i = 0; i < 8; i++) {
       const z = -56 + 16 * i, g = ter(xb, z);
-      taper(NB.steel, [xb, g - 0.5, z], [xt, yt, z], 1.0, 1.6, 0.8, 1.0, c.steel);
-      taper(FB.conc, [xb, g - 0.5, z], [xt, yt, z], 1.0, 1.6, 0.8, 1.0, c.steel);
-      solids.push({ poly: wpoly([[xb - 0.6, z - 0.9], [xb + 0.6, z - 0.9], [xb + 0.6, z + 0.9], [xb - 0.6, z + 0.9]]), topY: Y0 + yt, noProxy: false });
+      taper(NB.steel, [xb, g - 0.5, z], [xt, yt, z], 0.7, 1.0, 0.5, 0.6, c.steel);
+      taper(FB.conc, [xb, g - 0.5, z], [xt, yt, z], 0.7, 1.0, 0.5, 0.6, c.steel);
+      solids.push({ poly: wpoly([[xb - 0.5, z - 0.6], [xb + 0.5, z - 0.6], [xb + 0.5, z + 0.6], [xb - 0.5, z + 0.6]]), topY: Y0 + yt, noProxy: false });
     }
-    boxL(NB.steel, xt - 0.6, xt + 0.6, yt - 2.2, yt + 0.2, -60, 60, c.steel, 0.5, { bottom: true });
-    // lattice: horizontal ties at mid height and under the light bar, X bracing in the top bay (fpc photo, p01)
+    boxL(NB.steel, xt - 0.45, xt + 0.45, yt - 2.2, yt + 0.2, -60, 60, c.steel, 0.5, { bottom: true });
+    // light lattice: a slim chord under the light bar and X bracing in the top bay only (fpc photo, p01)
     {
       const xa = (y) => xb + (xt - xb) * (y / yt);
       for (let i = 0; i < 7; i++) {
         const za_ = -56 + 16 * i, zb_ = za_ + 16;
-        for (const yy of [yt * 0.5, yt - 9]) beam(NB.steel, [xa(yy), yy, za_], [xa(yy), yy, zb_], 0.4, 0.4, c.steel);
+        beam(NB.steel, [xa(yt - 9), yt - 9, za_], [xa(yt - 9), yt - 9, zb_], 0.24, 0.24, c.steel);
         const ya = yt - 9, yb = yt - 2.2;
-        beam(NB.steel, [xa(ya), ya, za_], [xa(yb), yb, zb_], 0.25, 0.25, c.steel);
-        beam(NB.steel, [xa(yb), yb, za_], [xa(ya), ya, zb_], 0.25, 0.25, c.steel);
-        beam(NB.steel, [xa(yt * 0.5), yt * 0.5, za_], [xa(ya), ya, zb_], 0.22, 0.22, c.steel);
+        beam(NB.steel, [xa(ya), ya, za_], [xa(yb), yb, zb_], 0.15, 0.15, c.steel);
+        beam(NB.steel, [xa(yb), yb, za_], [xa(ya), ya, zb_], 0.15, 0.15, c.steel);
       }
     }
-    boxL(FB.conc, xt - 0.6, xt + 0.6, yt - 2.2, yt + 0.2, -60, 60, c.steel);
+    boxL(FB.conc, xt - 0.45, xt + 0.45, yt - 2.2, yt + 0.2, -60, 60, c.steel);
     const r = SC.ledW, uv = uvR(r);
-    for (let z = -59; z < 59; z += 4) qn(NB.screen, [xt - 0.62, yt - 2.0, z], [xt - 0.62, yt - 2.0, z + 3.4], [xt - 0.62, yt - 0.4, z + 3.4], [xt - 0.62, yt - 0.4, z], [-1, 0, 0], uv);
+    for (let z = -59; z < 59; z += 4) qn(NB.screen, [xt - 0.47, yt - 2.0, z], [xt - 0.47, yt - 2.0, z + 3.4], [xt - 0.47, yt - 0.4, z + 3.4], [xt - 0.47, yt - 0.4, z], [-1, 0, 0], uv);
     for (const [x, z] of [[73, -104], [-73, -104], [57, 95], [-57, 95]]) {
       const g = ter(x, z), yt2 = 45, to = [-x, -z], l = Math.hypot(...to), n = [to[0] / l, to[1] / l];
       taper(NB.steel, [x, g - 0.5, z], [x, yt2, z], 0.9, 0.9, 0.55, 0.55, c.steel);
@@ -685,7 +691,10 @@ function buildTower(NB, FB, c, ter, TER) {
   for (const [ca, cb, nz] of [[z0, za, -1], [zb, z1, 1]]) {
     boxL(NB.panel, XT - 0.0, XT + 0.6, TER - 0.2, par + 0.6, ca, cb, c.white, 0.5, { sides: 'nsew' });
     const zf = nz < 0 ? ca : cb, xs = XT - 4.5;
-    qn(NB.panel, [XT, gW, zf], [xb, gW, zf], [xb, par, zf], [XT, par, zf], [0, 0, nz], undefined, c.white);
+    // end faces: white stair core on the field side, the rest wraps the charcoal standing-seam metal of the street face
+    qn(NB.panel, [XT, gW, zf], [xs - 2.5, gW, zf], [xs - 2.5, par, zf], [XT, par, zf], [0, 0, nz], undefined, c.white);
+    qn(NB.panel, [xs - 2.5, gW, zf], [xb, gW, zf], [xb, par, zf], [xs - 2.5, par, zf], [0, 0, nz], undefined, c.metalD);
+    for (let x = xs - 3.0; x > xb + 0.2; x -= 0.9) beam(NB.panel, [x, TER - 0.2, zf + nz * 0.04], [x, par - 0.1, zf + nz * 0.04], 0.08, 0.07, shade(c.metalD, 0.8));
     qn(NB.conc, [xs - 1.6, TER - 2, zf + nz * 0.04], [xs, TER - 2, zf + nz * 0.04], [xs, par - 0.6, zf + nz * 0.04], [xs - 1.6, par - 0.6, zf + nz * 0.04], [0, 0, nz], undefined, c.dark);
     // ribbon glass on the end faces
     for (const L of LV) { const ya = TER + L.y0 + 1.2, yb = TER + L.y1 - 0.5, zz = zf + nz * 0.05; qn(NB.glass, [xs - 2.5, ya, zz], [xb + 2, ya, zz], [xb + 2, yb, zz], [xs - 2.5, yb, zz], [0, 0, nz], [[0, 0], [5, 0], [5, 1], [0, 1]]); }
@@ -726,6 +735,7 @@ function buildTower(NB, FB, c, ter, TER) {
   qn(FB.panel, [xb - 0.05, gW, z1], [xb - 0.05, gW, z0], [xb - 0.05, gB, z0], [xb - 0.05, gB, z1], [-1, 0, 0], undefined, c.brick2);
   qn(FB.panel, [xb - 0.05, gB, z1], [xb - 0.05, gB, z0], [xb - 0.05, par, z0], [xb - 0.05, par, z1], [-1, 0, 0], undefined, c.metalD);
   boxL(FB.panel, -105, xb, gW, par, -13.2, 6.9, c.metalD, 0.5, { top: false });
+  for (const [zf, nz] of [[z0, -1], [z1, 1]]) qn(FB.panel, [XT - 7, gW, zf + nz * 0.05], [xb, gW, zf + nz * 0.05], [xb, par, zf + nz * 0.05], [XT - 7, par, zf + nz * 0.05], [0, 0, nz], undefined, c.metalD);
   for (const L of LV) {
     gq(FB.glass, xb - 0.08, TER + L.y0 + 1.1, TER + L.y1 - 0.6, z0 + 2, z1 - 2, -1, 1.6);
     for (const [zf, nz] of [[z0, -1], [z1, 1]]) qn(FB.glass, [XT - 7, TER + L.y0 + 1.2, zf + nz * 0.08], [xb + 2, TER + L.y0 + 1.2, zf + nz * 0.08], [xb + 2, TER + L.y1 - 0.5, zf + nz * 0.08], [XT - 7, TER + L.y1 - 0.5, zf + nz * 0.08], [0, 0, nz], [[0, 0], [5, 0], [5, 1], [0, 1]]);

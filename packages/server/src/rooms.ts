@@ -19,7 +19,8 @@
  *     slots. Empty rooms count as free, since one is closed whenever its slot is needed.
  *   - A public room that finds every slot taken closes an empty room, or else reclaims the private
  *     room that has had at most one person in it for longest, once that has lasted
- *     `lonelyRoomMs` (5 minutes); that person gets 1000. Private rooms never reclaim.
+ *     `lonelyRoomMs` (5 minutes); that person gets 4005, so the client offers Quick Play. Private
+ *     rooms never reclaim.
  * - Every seat has a resume token, rotated on each welcome. A valid token always wins over the
  *   hello's `join`: it takes the seat back, and if another socket still holds the seat, that
  *   socket is closed with 4001 (takeover).
@@ -55,6 +56,7 @@ import type {
   RoomInfo,
   SavedRoom,
   SavedSeat,
+  StepTimes,
 } from './contracts.ts';
 import { ipKey } from './ip.ts';
 import { type Logger, plural } from './log.ts';
@@ -286,6 +288,8 @@ export class Rooms implements Lobby {
   private readonly rooms = new Map<string, RoomEntry>();
   private readonly tokens = new Map<string, SeatRecord>();
   private isDraining = false;
+  /** Where the last `step`'s room steps spent their time, summed over the rooms. */
+  readonly stepTimes: StepTimes = { bots: 0, sim: 0, snapshots: 0, sends: 0 };
 
   constructor(options: RoomsOptions) {
     this.factory = options.factory;
@@ -344,9 +348,14 @@ export class Rooms implements Lobby {
 
   /** Steps every room, then applies the hold, away and empty-room timers. */
   step(): void {
+    const times = this.stepTimes;
+    times.bots = 0;
+    times.sim = 0;
+    times.snapshots = 0;
+    times.sends = 0;
     for (const entry of [...this.rooms.values()]) {
       try {
-        entry.room.step();
+        entry.room.step(times);
       } catch (err) {
         this.log.error(`room ${entry.code} failed and was closed: ${errorText(err)}`);
         this.metrics?.roomError();
@@ -606,7 +615,8 @@ export class Rooms implements Lobby {
     }
     if (!oldest) return false;
     this.metrics?.roomReclaimed();
-    this.close(oldest, CloseCode.NORMAL, 'room reclaimed');
+    // 4005, as for a room that has gone: the client offers Quick Play.
+    this.close(oldest, CloseCode.ROOM_NOT_FOUND, 'room reclaimed');
     return true;
   }
 

@@ -225,7 +225,21 @@ describe('http endpoints', () => {
       version: 'dev',
       world: WORLD,
       rssBytes: expect.any(Number),
-      ticks: { count: expect.any(Number), p50Ms: expect.any(Number), p99Ms: expect.any(Number) },
+      ticks: {
+        count: expect.any(Number),
+        p50Ms: expect.any(Number),
+        p99Ms: expect.any(Number),
+        phases: {
+          sim: { avgMs: expect.any(Number), slowMs: expect.any(Number) },
+          other: { p99Ms: expect.any(Number), maxMs: expect.any(Number) },
+        },
+      },
+      runtime: {
+        windowS: expect.any(Number),
+        eventLoop: { p99Ms: expect.any(Number) },
+        gc: { count: expect.any(Number), totalMs: expect.any(Number) },
+        gcSinceStart: { count: expect.any(Number) },
+      },
       traffic: { bytesIn: 0 },
       connections: { accepted: 0, rejected: {}, closed: {} },
       players: 0,

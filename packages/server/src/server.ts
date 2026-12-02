@@ -38,6 +38,7 @@ import { clientIp, ipKey, parseAddressList } from './ip.ts';
 import { type Logger, plural } from './log.ts';
 import { type Gauges, Metrics, type MetricsSnapshot } from './metrics.ts';
 import { type RestoreSummary, type RoomSummary, Rooms } from './rooms.ts';
+import { type RuntimeSource, startRuntimeSampler } from './runtime.ts';
 import { takeStateFile, writeStateFile } from './statefile.ts';
 import { every, systemClock, Ticker, type TickerClock } from './ticker.ts';
 import { VERSION } from './version.ts';
@@ -82,6 +83,11 @@ export interface ServerOptions {
    * from it. Default null: neither. main.ts passes `config.stateFile` (env `STATE_FILE`).
    */
   stateFile?: string | null;
+  /**
+   * The event-loop delay and GC sampler behind `/metrics` and the metrics log. Default: runtime.ts's
+   * `startRuntimeSampler`. null: none. The server stops it on drain.
+   */
+  runtime?: RuntimeSource | null;
 }
 
 /** The `/healthz` body. Public: anyone may read it. */
@@ -259,7 +265,8 @@ export async function startServer(
   const stateFile = options.stateFile ?? null;
   const trusted = parseAddressList(config.trustedProxies);
 
-  const metrics = new Metrics(now);
+  const runtime = options.runtime === undefined ? startRuntimeSampler(now) : options.runtime;
+  const metrics = new Metrics(now, runtime);
   const rooms = new Rooms({
     factory: options.roomFactory,
     log,
@@ -280,7 +287,7 @@ export async function startServer(
   const ticker = new Ticker({
     step: () => rooms.step(),
     clock,
-    onTick: (ms, late) => metrics.recordTick(ms, late),
+    onTick: (ms, late) => metrics.recordTick(ms, late, rooms.stepTimes),
     onSkip: (ticks) => metrics.recordSkip(ticks),
     onError: (err) => log.error(`tick failed: ${errorText(err)}`),
   });
@@ -502,16 +509,21 @@ export async function startServer(
     }
   }
 
-  await new Promise<void>((resolve, reject) => {
-    http.once('error', reject);
-    http.listen(config.port, config.host, () => {
-      http.off('error', reject);
-      // Restore here, in the listen callback, so no connection is handled before the rooms are
-      // back; a failed listen leaves the state file for the next start.
-      if (stateFile !== null) restored = restoreRooms(stateFile);
-      resolve();
+  try {
+    await new Promise<void>((resolve, reject) => {
+      http.once('error', reject);
+      http.listen(config.port, config.host, () => {
+        http.off('error', reject);
+        // Restore here, in the listen callback, so no connection is handled before the rooms are
+        // back; a failed listen leaves the state file for the next start.
+        if (stateFile !== null) restored = restoreRooms(stateFile);
+        resolve();
+      });
     });
-  });
+  } catch (err) {
+    runtime?.stop();
+    throw err;
+  }
   http.on('error', (err) => log.error(`http server: ${err.message}`));
   startedAt = Date.now();
   const port = (http.address() as AddressInfo).port;
@@ -531,6 +543,7 @@ export async function startServer(
     ticker.stop();
     stopKeepalive();
     stopLogging?.();
+    runtime?.stop();
     // Save after the last step and before the first 1012, so every seat's token is the one its
     // client will resume with.
     if (stateFile !== null) saveRooms(stateFile);

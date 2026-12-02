@@ -1,23 +1,54 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import type { Logger } from '../src/log.ts';
-import { Metrics, TICK_WINDOW } from '../src/metrics.ts';
+import { Metrics, TICK_PHASES, TICK_WINDOW } from '../src/metrics.ts';
+import type { RuntimeSource, RuntimeStats } from '../src/runtime.ts';
 import type { TickerClock } from '../src/ticker.ts';
 
 afterEach(() => {
   vi.useRealTimers();
 });
 
+const ZERO_PHASES = Object.fromEntries(
+  TICK_PHASES.map((k) => [k, { avgMs: 0, p99Ms: 0, maxMs: 0, slowMs: 0 }]),
+);
+
+/** A runtime source whose window number goes up on each rotate. */
+function fakeRuntime(): RuntimeSource & { rotations: number; stopped: boolean } {
+  const source = {
+    rotations: 0,
+    stopped: false,
+    rotate() {
+      source.rotations++;
+    },
+    stats(): RuntimeStats {
+      const n = source.rotations;
+      return {
+        windowS: 60,
+        eventLoop: { meanMs: 0.5, p50Ms: 0.25, p99Ms: 1.5 + n, maxMs: 12 },
+        gc: { count: 3, totalMs: 4.5, maxMs: 2 },
+        gcSinceStart: { count: 3 * (n + 1), totalMs: 4.5 * (n + 1) },
+      };
+    },
+    stop() {
+      source.stopped = true;
+    },
+  };
+  return source;
+}
+
 describe('Metrics', () => {
   it('reports zeros before any tick', () => {
     const m = new Metrics(() => 0);
     expect(m.tickStats()).toEqual({ samples: 0, avgMs: 0, p50Ms: 0, p99Ms: 0, maxMs: 0 });
+    expect(m.phaseStats()).toEqual(ZERO_PHASES);
     expect(m.snapshot()).toMatchObject({
       uptimeS: 0,
-      ticks: { count: 0, late: 0, skipped: 0 },
+      ticks: { count: 0, late: 0, skipped: 0, phases: ZERO_PHASES },
       traffic: { bytesIn: 0, bytesOut: 0, framesIn: 0, framesOut: 0 },
       connections: { accepted: 0, rejected: {}, closed: {} },
       roomErrors: 0,
       roomsReclaimed: 0,
+      runtime: null,
     });
   });
 
@@ -50,6 +81,38 @@ describe('Metrics', () => {
     expect(s.maxMs).toBe(1);
     expect(s.avgMs).toBe(1);
     expect(m.ticks).toBe(2 * TICK_WINDOW);
+    expect(m.phaseStats().other).toEqual({ avgMs: 1, p99Ms: 1, maxMs: 1, slowMs: 1 });
+  });
+
+  it('splits tick times into phases, with the rest as other', () => {
+    const m = new Metrics(() => 0);
+    // 49 quick ticks of 1 ms, then one slow tick of 10 ms that spent 5.5 ms in the sim. With 50
+    // ticks the nearest-rank p99 is the slowest, so the slow tick alone is \"slow\".
+    for (let i = 0; i < 49; i++) {
+      m.recordTick(1, false, { sim: 0.5, bots: 0.25, snapshots: 0.125, sends: 0.0625 });
+    }
+    m.recordTick(10, true, { sim: 5.5, bots: 1.25, snapshots: 2.125, sends: 0.6875 });
+    const p = m.phaseStats();
+    expect(p.sim).toEqual({ avgMs: 0.6, p99Ms: 5.5, maxMs: 5.5, slowMs: 5.5 });
+    expect(p.bots).toEqual({ avgMs: 0.27, p99Ms: 1.25, maxMs: 1.25, slowMs: 1.25 });
+    expect(p.snapshots).toEqual({ avgMs: 0.165, p99Ms: 2.125, maxMs: 2.125, slowMs: 2.125 });
+    expect(p.sends).toEqual({ avgMs: 0.075, p99Ms: 0.688, maxMs: 0.688, slowMs: 0.688 });
+    // other = tick − phases: 0.0625 ms in each quick tick, 0.4375 ms in the slow one.
+    expect(p.other).toEqual({ avgMs: 0.07, p99Ms: 0.438, maxMs: 0.438, slowMs: 0.438 });
+    expect(m.snapshot().ticks.phases).toEqual(p);
+    // A second 10 ms tick: both are at or above the tick p99 now, so slow is their mean.
+    m.recordTick(10, false, { sim: 2, bots: 0, snapshots: 0, sends: 0 });
+    expect(m.phaseStats().sim.slowMs).toBe(3.75);
+  });
+
+  it('counts a tick without phase times as other, and never less than zero', () => {
+    const m = new Metrics(() => 0);
+    m.recordTick(2, false);
+    // Phases measured on another clock can add up to more than the tick.
+    m.recordTick(1, false, { sim: 1, bots: 1, snapshots: 0, sends: 0 });
+    const p = m.phaseStats();
+    expect(p.other).toEqual({ avgMs: 1, p99Ms: 2, maxMs: 2, slowMs: 2 });
+    expect(p.sim).toEqual({ avgMs: 0.5, p99Ms: 1, maxMs: 1, slowMs: 0 });
   });
 
   it('counts traffic, refusals, closes, room errors and reclaimed rooms', () => {
@@ -84,6 +147,7 @@ describe('Metrics', () => {
         p50Ms: 0,
         p99Ms: 0,
         maxMs: 0,
+        phases: ZERO_PHASES,
       },
       traffic: { bytesIn: 30, bytesOut: 100, framesIn: 2, framesOut: 1, dropped: 4 },
       connections: {
@@ -93,6 +157,7 @@ describe('Metrics', () => {
       },
       roomErrors: 1,
       roomsReclaimed: 2,
+      runtime: null,
     });
   });
 
@@ -106,11 +171,52 @@ describe('Metrics', () => {
     const line = m.logLine({ rooms: 2, players: 5, connections: 6 });
     expect(line).toContain('tick avg 0.50 ms');
     expect(line).toContain('60.0/s');
+    expect(line).toContain(
+      'phases avg/slow ms: sim 0.00/0.00, bots 0.00/0.00, snapshots 0.00/0.00, ' +
+        'sends 0.00/0.00, other 0.50/0.50;',
+    );
     expect(line).toContain('rooms 2, players 5, connections 6');
     expect(line).toContain('in 10.0 KiB/s (10 frames/s)');
     expect(line).toContain('rejected origin 1');
+    expect(line).not.toContain('loop delay');
     t = 20_000;
     expect(m.logLine({ rooms: 0, players: 0, connections: 0 })).toContain('0.0/s');
+  });
+
+  it('reports the runtime source in /metrics and the log, rotating it once a line', () => {
+    let t = 0;
+    const timer = { fn: null as (() => void) | null };
+    const clock: TickerClock = {
+      now: () => t,
+      setTimeout: (fn) => {
+        timer.fn = fn;
+        return 1;
+      },
+      clearTimeout: () => {
+        timer.fn = null;
+      },
+    };
+    const runtime = fakeRuntime();
+    const m = new Metrics(() => t, runtime);
+    m.recordTick(2, false, { sim: 1, bots: 0.5, snapshots: 0.25, sends: 0.125 });
+    expect(m.snapshot().runtime?.eventLoop.p99Ms).toBe(1.5);
+    const lines: string[] = [];
+    const log: Logger = { info: (s) => lines.push(s), warn() {}, error() {} };
+    const stop = m.startLogging(
+      log,
+      60_000,
+      () => ({ rooms: 1, players: 1, connections: 1 }),
+      clock,
+    );
+    t = 60_000;
+    timer.fn?.();
+    expect(runtime.rotations).toBe(1);
+    expect(lines[0]).toContain('sim 1.00/1.00, bots 0.50/0.50, snapshots 0.25/0.25');
+    expect(lines[0]).toMatch(
+      /; loop delay p99 2\.50 ms \(max 12\.00\); gc 3 pauses 4\.5 ms \(max 2\.0\) in 60 s$/,
+    );
+    expect(m.snapshot().runtime).toEqual(runtime.stats());
+    stop();
   });
 
   it('logs on an interval until stopped', () => {

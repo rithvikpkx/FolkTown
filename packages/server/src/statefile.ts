@@ -136,8 +136,8 @@ function seat(
   const token = o.token;
   if (!isResumeToken(token) || tokens.has(token)) bad(`${path}.token`, 'a resume token used once');
   tokens.add(token);
-  // Only the name's shape here: the room checks it again as a hello's name and leaves out just
-  // that room if it fails, so a newer name cleaner or word filter can't end every match.
+  // Only the name's shape here: the room checks it again with checkName and seats a stand-in name
+  // if it now fails, so a newer name cleaner or word filter can't end a match.
   const name = o.name;
   const length = typeof name === 'string' ? Array.from(name).length : 0;
   if (typeof name !== 'string' || length < NAME_MIN_LENGTH || length > NAME_MAX_LENGTH) {

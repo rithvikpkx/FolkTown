@@ -38,6 +38,7 @@ import {
   type SavedRoomState,
   type SavedSeat,
   SNAPSHOT_SKIP_BYTES,
+  type StepTimes,
 } from '../src/contracts.ts';
 import { silentLogger } from '../src/log.ts';
 import {
@@ -646,6 +647,79 @@ describe('Room: bots', () => {
     steps(room, 3);
     expect(room.tick).toBe(3);
     expect(room.stats.botErrors).toBe(1);
+  });
+});
+
+// ---------------------------------------------------------------------------------------------
+// Step times
+
+describe('Room: step times', () => {
+  it('adds each phase of the step to its own time', () => {
+    // A fake clock that only moves in bot brains, the bot fill and the link's sends, each by its
+    // own amount, so every phase's total says exactly what it counted.
+    let clock = 0;
+    const now = vi.spyOn(performance, 'now').mockImplementation(() => clock);
+    try {
+      let thinks = 0;
+      let fills = 0;
+      const brain: BotBrain = {
+        think() {
+          thinks++;
+          clock += 1;
+        },
+      };
+      const fillBots = (r: Room, target: number) => {
+        fills++;
+        clock += 100;
+        while (r.humanCount() + r.botCount() < target && r.addBot('Robo', brain) >= 0);
+      };
+      const room = makeRoom({ botFill: 3, deps: { fillBots } });
+      const { link } = join(room, 'Anna');
+      const sendBinary = link.sendBinary.bind(link);
+      const sendText = link.sendText.bind(link);
+      link.sendBinary = (bytes) => {
+        clock += 10_000;
+        sendBinary(bytes);
+      };
+      link.sendText = (text) => {
+        clock += 1_000_000;
+        sendText(text);
+      };
+      const before = link.frames.length;
+      const times: StepTimes = { bots: 0, sim: 0, snapshots: 0, sends: 0 };
+      for (let i = 0; i < 20; i++) room.step(times);
+
+      const frames = link.frames.slice(before);
+      const snapshots = frames.filter((f) => f.kind === 'snapshot').length;
+      const texts = frames.length - snapshots;
+      expect([fills, room.botCount(), snapshots]).toEqual([1, 2, 10]);
+      expect(thinks).toBeGreaterThan(0);
+      expect(texts).toBeGreaterThan(0);
+      expect(times).toEqual({
+        bots: 100 * fills + thinks,
+        sim: 0,
+        snapshots: 0,
+        sends: 10_000 * snapshots + 1_000_000 * texts,
+      });
+      expect(times.bots + times.sends).toBe(clock);
+    } finally {
+      now.mockRestore();
+    }
+  });
+
+  it('counts a real step in every phase', () => {
+    const room = makeRoom({ botFill: 4, deps: { fillBots: idleFill } });
+    join(room, 'Anna');
+    const times: StepTimes = { bots: 0, sim: 0, snapshots: 0, sends: 0 };
+    for (let i = 0; i < 30; i++) room.step(times);
+    expect(times.bots).toBeGreaterThan(0);
+    expect(times.sim).toBeGreaterThan(0);
+    expect(times.snapshots).toBeGreaterThan(0);
+    expect(times.sends).toBeGreaterThan(0);
+    room.dispose();
+    const total = times.bots + times.sim + times.snapshots + times.sends;
+    room.step(times);
+    expect(times.bots + times.sim + times.snapshots + times.sends).toBe(total);
   });
 });
 

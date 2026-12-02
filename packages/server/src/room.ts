@@ -16,6 +16,7 @@
  * 7. When people joined or left, `fillBots` tops the room up.
  *
  * Nothing is allocated per tick, except the JSON messages when the match or roster changes.
+ * Each step adds its phases' milliseconds to the caller's `StepTimes` (contracts.ts).
  *
  * Restarts: `save` gives the room's part of the state file when the server drains, and
  * `RoomOptions.restore` makes a room in the next process carry on from it. The restored room keeps
@@ -85,6 +86,7 @@ import {
   type MatchState,
   matchDamage,
   matchTeamSize,
+  navFor,
   type PlayerState,
   Rng,
   resetPlayer,
@@ -109,6 +111,7 @@ import {
   type SavedSeat,
   type SeatRequest,
   SNAPSHOT_SKIP_BYTES,
+  type StepTimes,
 } from './contracts.ts';
 import { createPoseBuffer, LagComp } from './lagcomp.ts';
 import type { Logger } from './log.ts';
@@ -135,6 +138,9 @@ export const FALLBACK_BOT_NAME = 'Bot';
 
 /** The name a restored person gets when their saved name now fails `checkName`. */
 export const FALLBACK_PERSON_NAME = 'Player';
+
+/** Where `step` adds its phase times when the caller passes none (tests). */
+const SCRATCH_TIMES: StepTimes = { bots: 0, sim: 0, snapshots: 0, sends: 0 };
 
 const MAX_U16 = 0xffff;
 
@@ -209,8 +215,13 @@ export interface RoomFactoryDeps {
   readonly fillBots?: (room: Room, target: number) => void;
 }
 
-/** Room.ts's `RoomFactory`, for `startServer`. */
+/**
+ * Room.ts's `RoomFactory`, for `startServer`. Builds the world's bridged nav for the rooms'
+ * capsule (sim nav.ts `navFor`: 40–70 ms on the campus) now, so no room pays for it in its
+ * first spawn or bot think. Every room made here shares it.
+ */
 export function createRoomFactory(deps: RoomFactoryDeps): RoomFactory {
+  navFor(deps.world.world, (deps.tuning ?? DEFAULT_TUNING).move);
   return (options) => new Room(options, deps);
 }
 
@@ -678,8 +689,15 @@ export class Room implements RoomHandle, RoomView {
   // -------------------------------------------------------------------------------------------
   // The step
 
-  step(): void {
+  /**
+   * One tick (see the file header). Adds each phase's milliseconds to `times`: bots (thinking,
+   * and the bot fill), sim (players, attacks, the match, events and poses), snapshots (building
+   * and encoding them and the match and roster messages) and sends (handing frames to links).
+   * Without `times` (tests), they go to a scratch object.
+   */
+  step(times: StepTimes = SCRATCH_TIMES): void {
     if (this.disposed) return;
+    const t0 = performance.now();
     const tick = (this.currentTick + 1) >>> 0;
     this.currentTick = tick;
     const m = this.match;
@@ -693,6 +711,8 @@ export class Room implements RoomHandle, RoomView {
         this.think(seat, tick);
       }
     }
+    const t1 = performance.now();
+    times.bots += t1 - t0;
 
     for (let i = 0; i < MAX_PLAYERS; i++) {
       const seat = seats[i] as Seat;
@@ -741,13 +761,19 @@ export class Room implements RoomHandle, RoomView {
     this.syncTeams();
     this.routeEvents();
     this.lagComp.record(tick, seats);
+    const t2 = performance.now();
+    times.sim += t2 - t1;
 
-    this.flushMessages();
-    if (tick % SNAPSHOT_INTERVAL_TICKS === 0) this.sendSnapshots(tick);
+    let sent = this.flushMessages();
+    if (tick % SNAPSHOT_INTERVAL_TICKS === 0) sent += this.sendSnapshots(tick);
+    const t3 = performance.now();
+    times.snapshots += t3 - t2 - sent;
+    times.sends += sent;
 
     if (this.seatsChanged) {
       this.seatsChanged = false;
       this.topUpBots();
+      times.bots += performance.now() - t3;
     }
   }
 
@@ -889,27 +915,35 @@ export class Room implements RoomHandle, RoomView {
     d.ticks = e.ticks;
   }
 
-  private flushMessages(): void {
+  /** Sends the match and roster messages that changed; returns the milliseconds spent sending. */
+  private flushMessages(): number {
+    let sent = 0;
     if (this.matchDirty) {
       this.matchDirty = false;
-      this.broadcast(encodeServerMessage({ t: 'match', match: this.matchInfo() }));
+      sent += this.broadcast(encodeServerMessage({ t: 'match', match: this.matchInfo() }));
     }
     if (this.rosterDirty) {
       this.rosterDirty = false;
-      this.broadcast(encodeServerMessage({ t: 'roster', roster: this.rosterEntries() }));
+      sent += this.broadcast(encodeServerMessage({ t: 'roster', roster: this.rosterEntries() }));
     }
+    return sent;
   }
 
-  private broadcast(text: string): void {
+  /** Sends `text` to every linked person; returns the milliseconds spent sending. */
+  private broadcast(text: string): number {
+    const start = performance.now();
     for (let i = 0; i < MAX_PLAYERS; i++) {
       const link = (this.seats[i] as Seat).link;
       if (link !== null) link.sendText(text);
     }
+    return performance.now() - start;
   }
 
-  private sendSnapshots(tick: number): void {
+  /** Sends every linked person their snapshot; returns the milliseconds spent sending. */
+  private sendSnapshots(tick: number): number {
     const seats = this.seats;
     const remotes = this.remotes;
+    let sent = 0;
     let count = 0;
     for (let i = 0; i < MAX_PLAYERS; i++) {
       const seat = seats[i] as Seat;
@@ -947,11 +981,15 @@ export class Room implements RoomHandle, RoomView {
         seat.evLen--;
       }
       s.eventCount = e;
-      link.sendBinary(encodeSnapshot(this.writer, s));
+      const bytes = encodeSnapshot(this.writer, s);
+      const start = performance.now();
+      link.sendBinary(bytes);
+      sent += performance.now() - start;
       seat.teleport = false;
       seat.starved = false;
     }
     for (let i = 0; i < MAX_PLAYERS; i++) (seats[i] as Seat).attacks = 0;
+    return sent;
   }
 
   private topUpBots(): void {

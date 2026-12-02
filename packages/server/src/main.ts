@@ -18,7 +18,7 @@ import { existsSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { createInterface } from 'node:readline';
 import { fileURLToPath } from 'node:url';
-import { fillBots, navFor } from './bots.ts';
+import { fillBots } from './bots.ts';
 import { type Config, ConfigError, loadConfig, loadDotEnv } from './config.ts';
 import { createLogger } from './log.ts';
 import { createRoomFactory } from './room.ts';
@@ -70,11 +70,9 @@ log.info(
     `${world.counts.boxes} boxes, ${world.counts.prisms} prisms, ${world.counts.arenas} arenas) ` +
     `from ${world.dir}`,
 );
-// Build the bots' nav now (40–70 ms with bridging) rather than in the first bot think of the first
-// room; every room on this world shares it.
-navFor(world.world);
 
-// Rooms top themselves up with bots to BOT_FILL players while anyone holds a seat.
+// Rooms top themselves up with bots to BOT_FILL players while anyone holds a seat. Making the
+// factory builds the bots' nav (40–70 ms) now, before listening, not in a room's first tick.
 const roomFactory = createRoomFactory({ world, fillBots });
 
 let server: RunningServer;

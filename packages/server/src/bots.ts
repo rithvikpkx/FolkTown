@@ -32,10 +32,6 @@ import {
 } from '@folktown/sim/saltline';
 import type { BotBrain, Room, RoomView } from './room.ts';
 
-// The bridged nav of a world, built once per grid and capsule and shared by every room with both
-// (main.ts builds the default capsule's at startup).
-export { navFor };
-
 /** Bot names, from Purdue's halls. A room's first bot takes `BOT_NAMES[seed % 16]`. */
 export const BOT_NAMES: readonly string[] = Object.freeze([
   'Hovde',

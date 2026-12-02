@@ -13,17 +13,19 @@ import {
   type MatchRules,
   type MatchSeat,
   Nav,
+  navFor,
   PLAYER_STATE_BYTES,
   type PlayerState,
+  type World,
   writePlayerState,
 } from '@folktown/sim/saltline';
 import { describe, expect, it } from 'vitest';
-import { BOT_NAMES, botsOf, fillBots, navFor } from '../src/bots.ts';
+import { BOT_NAMES, botsOf, fillBots } from '../src/bots.ts';
 import { silentLogger } from '../src/log.ts';
-import { Room, type RoomFactoryDeps } from '../src/room.ts';
+import { createRoomFactory, Room, type RoomFactoryDeps } from '../src/room.ts';
 import { buildCollisionWorld, type LoadedWorld, loadCollisionWorld } from '../src/world.ts';
 import { FakeLink } from './helpers/fake-link.ts';
-import { makeSyntheticBake } from './helpers/synthetic-bake.ts';
+import { makeSyntheticBake, packBake, syntheticBakeData } from './helpers/synthetic-bake.ts';
 
 function box(x0: number, z0: number, x1: number, z1: number, h = 3): BakeBox {
   return {
@@ -233,6 +235,35 @@ describe('server bots: filling seats', () => {
     expect(navFor(loaded.world)).toBe(nav);
     expect(nav?.grid).toBe(loaded.level.nav);
     expect(navFor(createWorld())).toBeNull(); // no level, so no grid
+  });
+
+  it("is built when the room factory is made, not in a room's first tick", () => {
+    // A fresh grid with an island at (105, 105): a ring of blocked cells round 3 x 3 open ones,
+    // with nothing in the world there, so bridging walks the standing capsule through the ring.
+    const data = syntheticBakeData();
+    const grid = data.level?.nav as BakeNav;
+    for (let j = 150; j <= 154; j++) {
+      for (let i = 150; i <= 154; i++) {
+        if (i === 150 || i === 154 || j === 150 || j === 154) grid.blocked[j * grid.w + i] = 1;
+      }
+    }
+    const bake = packBake(data);
+    const island = buildCollisionWorld(bake.gz, bake.metaText);
+    expect(new Nav(island.level.nav as BakeNav).spawnable(105, 105)).toBe(false);
+    const moveCapsule = island.world.moveCapsule.bind(island.world);
+    let walked = 0;
+    island.world.moveCapsule = (...args: Parameters<World['moveCapsule']>) => {
+      walked++;
+      return moveCapsule(...args);
+    };
+    createRoomFactory({ world: island, fillBots });
+    expect(walked).toBeGreaterThan(0);
+    const built = walked;
+    // The rooms' capsule is the default tuning's, so later callers get this nav back unbuilt.
+    const nav = navFor(island.world);
+    expect(nav?.bridges).toBeGreaterThan(0);
+    expect(nav?.spawnable(105, 105)).toBe(true);
+    expect(walked).toBe(built);
   });
 });
 

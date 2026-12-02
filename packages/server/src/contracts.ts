@@ -115,6 +115,23 @@ export interface RoomInfo {
 }
 
 /**
+ * Where one tick's room steps spent their time, in milliseconds. rooms.ts zeroes it before each
+ * tick and passes it to every room's `step`, which adds its own time to each phase; metrics.ts
+ * keeps a minute of them. The rest of the tick (rooms.ts's own work, the timing itself) the
+ * metrics show as `other`.
+ */
+export interface StepTimes {
+  /** Bot brains (`think`) and topping the room up with bots (`fillBots`). */
+  bots: number;
+  /** The sim: players, weapons, attacks with lag compensation, and the match. */
+  sim: number;
+  /** Building and encoding the snapshots, and the match and roster messages. */
+  snapshots: number;
+  /** Handing frames to the links (`sendBinary`, `sendText`, `sendJson`). */
+  sends: number;
+}
+
+/**
  * A room, as rooms.ts drives it. Implemented by room.ts. Slots are seat ids, 0..15.
  *
  * Links: the room keeps the link it gets from `join` or `reattach` and sends welcome, roster,
@@ -168,8 +185,12 @@ export interface RoomHandle {
    * and handled like a detached one; commands that arrive while away may be dropped.
    */
   setAway(slot: number, away: boolean): void;
-  /** Advances one tick (60 Hz); sends snapshots on its own schedule. */
-  step(): void;
+  /**
+   * Advances one tick (60 Hz); sends snapshots on its own schedule. Adds the time each phase of
+   * the step took to `times` (milliseconds from `performance.now()`), so the server can show where
+   * its tick time goes. A room that doesn't measure leaves `times` alone.
+   */
+  step(times: StepTimes): void;
   /** Frees everything. rooms.ts has closed every link and calls nothing after this. */
   dispose(): void;
   describe(): RoomInfo;
@@ -202,9 +223,10 @@ export interface RoomOptions {
    * Carry on from the state file after a restart. `code`, `isPrivate`, `mode` and `seed` are the
    * saved ones. The room starts at `restore.tick`, puts the match back as saved, and seats every
    * saved person in their saved slot, detached (held for a resume and shown as away), with the
-   * saved token, name, team and stats. They spawn as a joining seat would, and bots come back
-   * through the bot fill at once, before anyone spawns. Throws if the room can't carry on (an
-   * arena the world lacks, say): rooms.ts then leaves the room out.
+   * saved token, name (a stand-in name if checkName now refuses it), team and stats. They spawn as
+   * a joining seat would, and bots come back through the bot fill at once, before anyone spawns.
+   * Throws if the room can't carry on (an arena the world lacks, say): rooms.ts then leaves the
+   * room out.
    */
   readonly restore?: SavedRoomState;
 }

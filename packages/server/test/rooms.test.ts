@@ -17,6 +17,7 @@ import type {
   SavedRoom,
   SavedRoomState,
   SeatRequest,
+  StepTimes,
 } from '../src/contracts.ts';
 import { silentLogger } from '../src/log.ts';
 import { Metrics } from '../src/metrics.ts';
@@ -123,9 +124,15 @@ class FakeRoom implements RoomHandle {
     this.calls.push(`away ${slot} ${away}`);
   }
 
-  step(): void {
+  step(times?: StepTimes): void {
     if (this.failStep) throw new Error('room broke');
     this.tick++;
+    if (times) {
+      times.sim += 1;
+      times.bots += 0.5;
+      times.snapshots += 0.25;
+      times.sends += 0.125;
+    }
   }
 
   dispose(): void {
@@ -470,6 +477,15 @@ describe('rooms', () => {
     advance(16);
     advance(16);
     expect(made.map((r) => r.tick)).toEqual([2, 2]);
+  });
+
+  it("adds up every room's step times, from zero each tick", () => {
+    const { rooms, seat } = setup();
+    seat(PUBLIC);
+    seat(PRIVATE);
+    rooms.step();
+    rooms.step();
+    expect(rooms.stepTimes).toEqual({ sim: 2, bots: 1, snapshots: 0.5, sends: 0.25 });
   });
 
   it('closes a room 60 s after the last person leaves, unless someone joins', () => {
@@ -995,7 +1011,10 @@ describe('reclaiming lonely private rooms', () => {
     });
     advance(1);
     const { session } = seat(PUBLIC);
-    expect(lonely.link.closed).toEqual({ code: CloseCode.NORMAL, reason: 'room reclaimed' });
+    expect(lonely.link.closed).toEqual({
+      code: CloseCode.ROOM_NOT_FOUND,
+      reason: 'room reclaimed',
+    });
     expect(made[0]?.disposed).toBe(true);
     expect(session.room).toBe(made[2]);
     expect(rooms.roomCount()).toBe(2);
@@ -1013,10 +1032,10 @@ describe('reclaiming lonely private rooms', () => {
     friend.session.leave(); // a lonely from 2 s
     advance(LONELY_ROOM_MS);
     seat(PUBLIC);
-    expect(b.link.closed?.reason).toBe('room reclaimed');
+    expect(b.link.closed).toEqual({ code: CloseCode.ROOM_NOT_FOUND, reason: 'room reclaimed' });
     expect(a.link.closed).toBeNull();
     seat(PUBLIC);
-    expect(a.link.closed?.reason).toBe('room reclaimed');
+    expect(a.link.closed).toEqual({ code: CloseCode.ROOM_NOT_FOUND, reason: 'room reclaimed' });
   });
 
   it('keeps a room with two people, and starts its time again when one leaves', () => {

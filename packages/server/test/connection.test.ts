@@ -383,8 +383,9 @@ describe('frames after the hello', () => {
 
   it('answers pings with the room tick and phase, two a second in bursts of 8', () => {
     const { conn, socket, session, metrics } = joined();
-    session.room.step();
-    session.room.step();
+    const times = { bots: 0, sim: 0, snapshots: 0, sends: 0 };
+    session.room.step(times);
+    session.room.step(times);
     socket.sent.length = 0;
     for (let i = 0; i < 10; i++) binary(conn, encodePing(writer, 1000 + i));
     const pongs = socket.binaries();

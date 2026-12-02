@@ -5,15 +5,20 @@ import { BufferGeometry, Float32BufferAttribute, Mesh, MeshStandardMaterial } fr
 
 const SRC = 'world-fix';
 
-// SW of Mackey (reference/alt/mackey/commons-mackey-02.jpg, from (-216, -594)): the apron between the Wooden Dr east
-// sidewalk (x -215.6) and the Lambert lot is asphalt, flush with the service road (z -602.8), not lawn
+// SW of Mackey (reference/alt/mackey/commons-mackey-02.jpg, taken from about (-219, -594) on the corner of Wooden Dr and the
+// arena service road): the apron between the Wooden Dr east sidewalk (x -215.6) and the Lambert lot is asphalt, flush with
+// the service road (z -602.8), and the zebra runs across it; the photographer's corner west of the sidewalk is one broad
+// concrete pad (not lawn), edged on its road sides by a yellow-painted curb that runs east along the service road's south
+// edge and turns south (r ~3 m) down the sidewalk's east edge, where the asphalt apron meets it
+const CORNER = arcLine([[-214.75, -594.0], [-214.75, -597.3]], [-217.75, -597.3], 3, 0, Math.PI / 2, 8);
 const AREAS = [
-  { kind: 'road', id: SRC + '/mackey-sw-apron', poly: [[-214.7, -595.9], [-211.5, -595.9], [-208.8, -594.7], [-204.2, -594.7], [-201.0, -602.5], [-212.0, -602.8], [-212.0, -600.4], [-213.4, -599.8], [-214.4, -598.9], [-214.7, -598.0]] },
+  { kind: 'road', id: SRC + '/mackey-sw-apron', poly: [[-214.7, -595.9], [-211.5, -595.9], [-208.8, -594.7], [-204.2, -594.7], [-201.0, -602.5], [-212.0, -602.8], [-217.75, -602.8], [-217.75, -600.25], [-216.6, -600.0], [-215.6, -599.35], [-214.95, -598.4], [-214.7, -597.3]] },
+  { kind: 'plaza', id: SRC + '/mackey-sw-corner', poly: [...CORNER, [-219.3, -600.3], [-219.3, -594.0]] },
 ];
 
-// yellow-painted curb along the sidewalk's east edge, turning (r ~3 m) into the service road's south edge
+// yellow-painted curb: north up the sidewalk's east edge, round the corner, west along the service road's south edge
 const CURBS = [
-  { color: 0xc9a227, pts: arcLine([[-214.75, -596.0], [-214.75, -597.3]], [-211.75, -597.3], 3, Math.PI, Math.PI / 2 + 0.05, 8) },
+  { color: 0xc9a227, pts: [[-214.75, -595.9], ...CORNER.slice(1), [-220.4, -600.3]] },
 ];
 
 function arcLine(head, c, r, a0, a1, n) {

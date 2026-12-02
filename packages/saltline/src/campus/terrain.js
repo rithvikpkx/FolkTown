@@ -208,16 +208,31 @@ export function createTerrain(meta, heights, opts = {}) {
 
   /**
    * Idempotently lift a campus footprint ({ poly (flat [x,z...]), base, top }) onto the terrain:
-   * base/top shift by the footprint's terrain base, plinth = 2 m skirt below base.
+   * base/top shift by the footprint's terrain base, plinth = skirt below base down to the lowest terrain on the outline
+   * (at least 2 m, at most 14 m), so the downhill side of a building on a slope never floats.
    */
   function liftFootprint(f) {
     if (!f || f.lifted !== undefined) return f
     const b = liftBase(f.id ?? null, f.poly)
     f.base = (f.base || 0) + b
     f.top = (f.top || 0) + b
-    f.plinth = flat ? 0 : 2
+    f.plinth = flat ? 0 : Math.min(14, Math.max(2, b - footprintMinY(f.poly) + 0.4))
     f.lifted = b
     return f
+  }
+
+  /** Lowest terrain height on a polygon outline (same sampling as footprintBaseY). */
+  function footprintMinY(poly) {
+    if (flat || !poly || !poly.length) return 0
+    const flatPts = !Array.isArray(poly[0]), n = flatPts ? poly.length >> 1 : poly.length
+    const P = (i) => (flatPts ? [poly[2 * i], poly[2 * i + 1]] : poly[i])
+    let m = Infinity
+    for (let i = 0; i < n; i++) {
+      const a = P(i), b = P((i + 1) % n), L = Math.hypot(b[0] - a[0], b[1] - a[1])
+      const k = Math.max(1, Math.min(64, Math.floor(L / 2)))
+      for (let s = 0; s < k; s++) { const t = s / k, y = heightAt(a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t); if (y < m) m = y }
+    }
+    return m
   }
 
   /**
@@ -236,10 +251,12 @@ export function createTerrain(meta, heights, opts = {}) {
 
   return {
     meta, heights: H, flat, levels: lv.map((l) => l.meta),
+    grids: lv.map((l) => ({ meta: l.meta, H: l.H })), // writable height grids, finest first (road grading); call invalidate() after
+    invalidate() { footCache.clear() },
     minY: flat ? 0 : meta.minY,
     maxY: flat ? 0 : meta.maxY,
     x0, z0, dx, dz, nx, nz, flats,
-    heightAt, normalAt, footprintBaseY, baseFor, liftBase, liftFootprint, flattenPoly,
+    heightAt, normalAt, footprintBaseY, footprintMinY, baseFor, liftBase, liftFootprint, flattenPoly,
   }
 }
 

@@ -28,6 +28,8 @@ await withPage([], { uncapped: false }, async ({ send, ev, logs }) => {
     const cam = await ev(`(() => { const T = window.__G.terrain, h = (x, z) => (T ? T.heightAt(x, z) : 0);
       const c = [${p.x}, h(${p.x}, ${p.z}) + ${p.eye ?? 1.7}, ${p.z}, ${p.tx}, h(${p.tx}, ${p.tz}) + ${p.ty ?? 2}, ${p.tz}];
       if (${!!p.level}) c[4] = c[1]; // level: look horizontally, as a player walking up the street does
+      const P = window.__G.player; // the minimap follows the player: stand it under the shot camera, facing the target
+      if (P && P.pos) { P.pos.set(c[0], c[1] - ${p.eye ?? 1.7}, c[2]); if (P.vel && P.vel.set) P.vel.set(0, 0, 0); P.yaw = Math.atan2(-(c[3] - c[0]), -(c[5] - c[2])); }
       window.__setShot({ cam: c.join(','), fov: ${p.fov ?? 70} }); return c.map((v) => v.toFixed(1)).join(','); })()`);
     await sleep(p.wait ?? 6000); // lazy chunks, facades, hotspots, textures
     if (process.env.JS || p.js) { console.log('js', await ev(`(() => { try { return String((() => { ${process.env.JS || p.js} })()); } catch (e) { return 'ERR ' + e.message; } })()`)); await sleep(1500); }

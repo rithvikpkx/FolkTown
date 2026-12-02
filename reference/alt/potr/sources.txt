@@ -1,0 +1,6 @@
+coe-potter-se.jpg | https://engineering.purdue.edu/Engr/AboutUs/Facilities/PotterEngineeringCenter/POTR-DSCF1157.jpg | Purdue College of Engineering | unknown (needs-clearance) | SE corner, stair tower + entrance canopy
+flickr-jkozik-potter-se-2013.jpg | https://www.flickr.com/photos/8405842@N02/8641259310/ | jkozik | all rights reserved (needs-clearance) | "Potter Building", SE corner
+flickr-jkozik-potter-se-2009.jpg | https://www.flickr.com/photos/8405842@N02/3965837629/ | jkozik | all rights reserved (needs-clearance) | SE corner 2009
+flickr-boilermap-potter-se.jpg | https://www.flickr.com/photos/46322885@N00/64971232/ | BoilerMap | all rights reserved (needs-clearance) | SE corner, fall
+walc-ref-potter-sw-corner.jpg | copy of reference/hifi-v2/exteriors/walc/05-south-wing-elevation.jpg (see that folder's sources) | BSA LifeStructures / photographer | needs-clearance | Potter SW wing at right edge
+(scratch only, not committed) Esri World Imagery crops via tools/alt-academic-eng/ortho.py; IndianaMap 2023 ortho (CC0); USGS 3DEP LiDAR roof raster data/pilot/roofs.json

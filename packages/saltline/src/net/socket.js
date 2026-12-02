@@ -6,15 +6,27 @@
  *   whenever NetClient reports a close, follows protocol.ts `closeInfo`: reconnect with backoff
  *   (NetClient resumes the seat with its token over the new socket), reload the page, or stop.
  *   A watchdog drops a socket that has gone silent, so a dead network reconnects too.
+ * - After a restart (1012) the server is coming back, so the link keeps trying for longer. If the
+ *   restart kept no rooms, the resume finds its room gone (4005): a Quick Play visit asks for
+ *   Quick Play again, once per drop; other visits show the close card, as does a 4005 that
+ *   closes a connected socket (the server closed the room).
+ * - A version or world mismatch (4002, 4003) reloads the page, once per guard window; inside the
+ *   window the player gets a card with Reload instead.
  *
  * NetClient sends `hello` and handles `welcome` itself; the link only moves sockets.
+ * `afterClose` and `attemptsFor` are the link's decisions as pure functions.
  * Browser globals (WebSocket, timers, clocks, location, sessionStorage) are injectable, so tests
  * drive the link with fakes.
  */
-import { closeInfo } from '@folktown/shared/net';
+import { CloseCode, closeInfo } from '@folktown/shared/net';
 
 /** Reconnect tries after a drop, before "Server unavailable". */
 export const RECONNECT_ATTEMPTS = 10;
+/**
+ * Tries once the server has said it is restarting (1012): it is coming back, so keep at it for
+ * about 90 s, long enough for a redeploy (26 tries at most 5 s apart: 88 s on average).
+ */
+export const RESTART_ATTEMPTS = 26;
 /** First reconnect delay; it doubles per try, up to `RECONNECT_MAX_MS`, with jitter. */
 export const RECONNECT_BASE_MS = 500;
 export const RECONNECT_MAX_MS = 5000;
@@ -186,11 +198,52 @@ export function closePolicy(code) {
 }
 
 /**
- * @typedef {object} StatusUi  G3's status-ui.js (the part the link drives).
+ * What the link does about a close, from what it knows:
+ * - `'reload'`: 4002 or 4003, when the reload guard allows one;
+ * - `'stop'`: any other close before the first welcome (the caller reports the failed join);
+ * - `'reconnect'`: a reconnect-class close (1006, 1012, …) after a welcome;
+ * - `'requeue'`: 4005 during a reconnect, for a Quick Play visit that hasn't re-queued in this
+ *   drop. The resume found its room gone (a restart that kept no rooms), so Quick Play again;
+ * - `'end'`: anything else after a welcome (the close card), including a 4005 that closes a
+ *   connected socket (the server closed the room) and a 4002/4003 the guard declined (the card
+ *   with Reload).
+ *
+ * @param {{ code: number, welcomed: boolean, reconnecting: boolean, quick: boolean,
+ *   requeued: boolean, canReload: boolean }} s  `reconnecting`: the close came during a reconnect
+ *   (after a drop, before the next welcome); `quick`: the visit joined by Quick Play; `requeued`:
+ *   this drop has re-queued already.
+ * @returns {'reload' | 'stop' | 'reconnect' | 'requeue' | 'end'}
+ */
+export function afterClose({ code, welcomed, reconnecting, quick, requeued, canReload }) {
+  const policy = closePolicy(code);
+  if (policy === 'reload' && canReload) return 'reload';
+  if (!welcomed) return 'stop';
+  if (policy === 'reconnect') return 'reconnect';
+  if (code === CloseCode.ROOM_NOT_FOUND && reconnecting && quick && !requeued) return 'requeue';
+  return 'end';
+}
+
+/**
+ * Reconnect tries for a drop: at least `RESTART_ATTEMPTS` once a close in it was a restart (1012),
+ * else `max`.
+ *
+ * @param {boolean} restarting
+ * @param {number} [max]
+ */
+export function attemptsFor(restarting, max = RECONNECT_ATTEMPTS) {
+  return restarting ? Math.max(max, RESTART_ATTEMPTS) : max;
+}
+
+/**
+ * @typedef {object} StatusUi  status-ui.js (the part the link drives).
  * @property {() => void} showConnecting
- * @property {(attempt: number, max: number) => void} showReconnecting
+ * @property {(attempt: number, max: number, restarting: boolean) => void} showReconnecting
+ *   `restarting`: the server said it is restarting (1012).
+ * @property {() => void} showRequeue  The room is gone; Quick Play is finding another.
  * @property {() => void} showUnavailable
  * @property {(code: number) => unknown} showClosed
+ * @property {(code: number) => void} showReloadNeeded  4002/4003 when the reload guard declines
+ *   (the page reloaded for one a moment ago): a card with Reload and Back to title.
  * @property {() => void} hideStatus
  */
 
@@ -203,13 +256,20 @@ export function closePolicy(code) {
  *   After a welcome has been seen, a reconnect-class close opens a new socket after a backoff and
  *   passes it to `onTransport` (call `client.resume(transport)` there). Before the first welcome,
  *   a close only ends the link: the caller reports the failure.
+ * - A drop gets `RECONNECT_ATTEMPTS` tries, or `RESTART_ATTEMPTS` once a close in it was 1012.
+ * - 4005 during a reconnect, with `requeue` given: the link calls it and opens a new socket after
+ *   a short pause (0.5–1 s, jittered), once per drop. The next 4005 in the same drop ends the
+ *   link, as does a 4005 on a connected socket.
  * - 4002/4003 reload the page, at most once per `RELOAD_GUARD_MS` (a stale build or bake would
- *   otherwise reload forever). Other closes show `ui.showClosed(code)` and end the link.
+ *   otherwise reload forever). After a welcome, when the guard declines, the link shows
+ *   `ui.showReloadNeeded(code)` and ends. Other closes show `ui.showClosed(code)` and end the link.
  *
  * @param {object} o
  * @param {string} o.url
  * @param {StatusUi} o.ui
  * @param {(transport: Transport) => void} o.onTransport  A reconnect socket is open.
+ * @param {(() => void) | null} [o.requeue]  For a Quick Play visit: makes the next hello ask for
+ *   Quick Play again. Without it, 4005 after a welcome shows its card.
  * @param {(end: { code: number, message: string, unavailable: boolean }) => void} [o.onEnd]
  *   The link stopped for good after a welcome: closed by the server, or out of tries.
  * @param {(transport: Transport) => Transport} [o.wrap]  Wraps each socket (lagsim).
@@ -228,6 +288,7 @@ export function createLink(o) {
     url,
     ui,
     onTransport,
+    requeue = null,
     onEnd = () => {},
     wrap = null,
     maxAttempts = RECONNECT_ATTEMPTS,
@@ -244,6 +305,9 @@ export function createLink(o) {
   let generation = 0; // Bumped per socket; a stale open finding a newer one gives up quietly.
   let attempt = 0;
   let welcomedOnce = false;
+  let dropped = false; // A drop is on: a reconnect-class close since the last welcome.
+  let restarting = false; // This drop saw a 1012.
+  let requeued = false; // This drop has re-queued.
   let stopped = false;
   let paused = false;
   let retryTimer = null;
@@ -263,12 +327,9 @@ export function createLink(o) {
     onEnd({ code, message: closeInfo(code).message, unavailable });
   }
 
-  function reloadOnce() {
+  function reloadAllowed() {
     const last = Number(storage?.getItem(RELOAD_KEY)) || 0;
-    if (Math.abs(wallNow() - last) < RELOAD_GUARD_MS) return false;
-    storage?.setItem(RELOAD_KEY, String(wallNow()));
-    reload();
-    return true;
+    return Math.abs(wallNow() - last) >= RELOAD_GUARD_MS;
   }
 
   // Watches arrivals on the raw socket; `drop()` closes it and reports 1006 upstream, so a
@@ -325,56 +386,85 @@ export function createLink(o) {
     return wrap ? wrap(current) : current;
   }
 
+  /** Opens a new socket after `delay` ms and hands it to `onTransport`. */
+  function reopen(delay) {
+    retryTimer = setTimer(async () => {
+      retryTimer = null;
+      let transport;
+      try {
+        transport = await socket();
+      } catch (err) {
+        if (!stopped) closed(err?.code ?? 1006);
+        return;
+      }
+      if (transport) onTransport(transport);
+    }, delay);
+  }
+
+  /** Schedules the next try. False when the drop is out of tries: "Server unavailable", ended. */
   function retry(code) {
     attempt += 1;
-    if (attempt > maxAttempts) {
+    const max = attemptsFor(restarting, maxAttempts);
+    if (attempt > max) {
       ui.showUnavailable();
       end(code, true);
-      return;
+      return false;
     }
-    ui.showReconnecting(attempt, maxAttempts);
-    retryTimer = setTimer(
-      async () => {
-        retryTimer = null;
-        let transport;
-        try {
-          transport = await socket();
-        } catch (err) {
-          if (!stopped) closed(err?.code ?? 1006);
-          return;
-        }
-        if (transport) onTransport(transport);
-      },
-      reconnectDelay(attempt, random),
-    );
+    ui.showReconnecting(attempt, max, restarting);
+    reopen(reconnectDelay(attempt, random));
+    return true;
   }
 
   /**
    * NetClient reported a close (or the open of a reconnect socket failed).
    *
    * @param {number} code
-   * @returns {'reconnect' | 'reload' | 'stop' | 'ignored'}  What the link does about it.
+   * @returns {'reconnect' | 'requeue' | 'reload' | 'stop' | 'ignored'}  What the link does about
+   *   it. `'requeue'`: it called `requeue` and is opening a new socket. `'stop'`: the link has
+   *   ended (closed for good, out of tries, or before the first welcome).
    */
   function closed(code) {
     current = null;
     if (stopped) return 'ignored';
-    const policy = closePolicy(code);
-    if (policy === 'reload' && reloadOnce()) {
+    if (welcomedOnce && code === CloseCode.SERVER_RESTART) restarting = true;
+    const next = afterClose({
+      code,
+      welcomed: welcomedOnce,
+      reconnecting: dropped,
+      quick: requeue !== null,
+      requeued,
+      canReload: closePolicy(code) === 'reload' && reloadAllowed(),
+    });
+    if (next === 'reload') {
       stopped = true;
       clearTimers();
+      storage?.setItem(RELOAD_KEY, String(wallNow()));
+      reload();
       return 'reload';
     }
-    if (!welcomedOnce) {
+    if (next === 'stop') {
       stopped = true;
       clearTimers();
       ui.hideStatus();
       return 'stop';
     }
-    if (policy === 'reconnect') {
-      retry(code);
-      return 'reconnect';
+    if (next === 'reconnect') {
+      dropped = true;
+      return retry(code) ? 'reconnect' : 'stop';
     }
-    ui.showClosed(code);
+    if (next === 'requeue') {
+      // The server answered, so it is up: a fresh count, and a pause long enough to read the toast.
+      requeued = true;
+      restarting = false;
+      attempt = 0;
+      requeue?.();
+      ui.showRequeue();
+      reopen(reconnectDelay(2, random));
+      return 'requeue';
+    }
+    // A mismatch the guard won't reload for (the page reloaded for one a moment ago): ask.
+    if (closePolicy(code) === 'reload') ui.showReloadNeeded(code);
+    else ui.showClosed(code);
     end(code);
     return 'stop';
   }
@@ -400,6 +490,9 @@ export function createLink(o) {
     welcomed() {
       welcomedOnce = true;
       attempt = 0;
+      dropped = false;
+      restarting = false;
+      requeued = false;
       lastHeard = now();
       ui.hideStatus();
     },

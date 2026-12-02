@@ -1,8 +1,12 @@
 import { describe, expect, it } from 'vitest';
 import {
+  afterClose,
+  attemptsFor,
   closePolicy,
   createLink,
   openSocket,
+  RECONNECT_ATTEMPTS,
+  RESTART_ATTEMPTS,
   reconnectDelay,
   SILENCE_MS,
   // @ts-expect-error: plain JS module without types.
@@ -81,8 +85,10 @@ function fakeUi() {
   for (const k of [
     'showConnecting',
     'showReconnecting',
+    'showRequeue',
     'showUnavailable',
     'showClosed',
+    'showReloadNeeded',
     'hideStatus',
   ]) {
     ui[k] = (...args) => calls.push([k, ...args]);
@@ -160,6 +166,67 @@ describe('reconnect policy', () => {
   });
 });
 
+describe('afterClose', () => {
+  const seated = {
+    welcomed: true,
+    reconnecting: true,
+    quick: true,
+    requeued: false,
+    canReload: true,
+  };
+
+  it('reloads on a version or world mismatch while the guard allows one', () => {
+    expect(afterClose({ ...seated, code: 4002 })).toBe('reload');
+    expect(afterClose({ ...seated, code: 4003, welcomed: false })).toBe('reload');
+    expect(afterClose({ ...seated, code: 4003, canReload: false })).toBe('end');
+    expect(afterClose({ ...seated, code: 4003, canReload: false, welcomed: false })).toBe('stop');
+  });
+
+  it('stops on any other close before the first welcome', () => {
+    for (const code of [1006, 1012, 4004, 4005, 4008]) {
+      expect(afterClose({ ...seated, code, welcomed: false })).toBe('stop');
+    }
+  });
+
+  it('reconnects on reconnect-class closes after a welcome', () => {
+    for (const code of [1001, 1006, 1011, 1012])
+      expect(afterClose({ ...seated, code })).toBe('reconnect');
+  });
+
+  it('re-queues a Quick Play visit whose room is gone, once per drop', () => {
+    expect(afterClose({ ...seated, code: 4005 })).toBe('requeue');
+    expect(afterClose({ ...seated, code: 4005, requeued: true })).toBe('end');
+    expect(afterClose({ ...seated, code: 4005, quick: false })).toBe('end');
+    // A 4005 on a connected socket: the server closed the room, so the card.
+    expect(afterClose({ ...seated, code: 4005, reconnecting: false })).toBe('end');
+    for (const code of [1000, 4001, 4004, 4006, 4007, 4008]) {
+      expect(afterClose({ ...seated, code })).toBe('end');
+    }
+  });
+});
+
+describe('attemptsFor', () => {
+  it('gives a restart about 90 s of tries, at most 5 s apart', () => {
+    expect(attemptsFor(false)).toBe(RECONNECT_ATTEMPTS);
+    expect(attemptsFor(true)).toBe(RESTART_ATTEMPTS);
+    expect(attemptsFor(false, 3)).toBe(3);
+    expect(attemptsFor(true, 3)).toBe(RESTART_ATTEMPTS);
+    expect(attemptsFor(true, 40)).toBe(40);
+    let mean = 0;
+    let longest = 0;
+    for (let n = 1; n <= RESTART_ATTEMPTS; n++) {
+      mean += reconnectDelay(n, () => 0.5);
+      longest = Math.max(
+        longest,
+        reconnectDelay(n, () => 1),
+      );
+    }
+    expect(mean).toBeGreaterThan(85_000);
+    expect(mean).toBeLessThan(95_000);
+    expect(longest).toBe(5000);
+  });
+});
+
 describe('createLink', () => {
   it('opens, then reconnects after a drop and resets the count on welcome', async () => {
     const s = setup();
@@ -167,7 +234,7 @@ describe('createLink', () => {
     expect(s.calls[0]).toEqual(['showConnecting']);
     s.link.welcomed();
     expect(s.link.closed(1006)).toBe('reconnect');
-    expect(s.calls.at(-1)).toEqual(['showReconnecting', 1, 10]);
+    expect(s.calls.at(-1)).toEqual(['showReconnecting', 1, 10, false]);
     expect(s.transports).toHaveLength(0);
     await s.c.advance(375); // attempt 1: 250..500 ms, 375 at random 0.5
     expect(s.transports).toHaveLength(1);
@@ -182,12 +249,141 @@ describe('createLink', () => {
     await s.link.connect();
     s.link.welcomed();
     s.failNext(100);
-    s.link.closed(1012);
+    s.link.closed(1006);
     await s.c.advance(120_000);
     const tries = s.calls.filter((c) => c[0] === 'showReconnecting');
     expect(tries.map((c) => c[1])).toEqual([1, 2, 3, 4, 5, 6, 7, 8, 9, 10]);
     expect(s.calls.at(-1)).toEqual(['showUnavailable']);
     expect(s.ends).toEqual([{ code: 1006, message: 'Connection lost', unavailable: true }]);
+  });
+
+  it('keeps trying for about 90 s after a restart, as "Server restarting"', async () => {
+    const s = setup();
+    await s.link.connect();
+    s.link.welcomed();
+    s.failNext(1000); // The server is down: every open fails (1006).
+    expect(s.link.closed(1012)).toBe('reconnect');
+    expect(s.calls.at(-1)).toEqual(['showReconnecting', 1, RESTART_ATTEMPTS, true]);
+    await s.c.advance(85_000);
+    expect(s.ends).toHaveLength(0);
+    await s.c.advance(10_000); // the last try at 88.1 s (jitter at its middle)
+    const tries = s.calls.filter((c) => c[0] === 'showReconnecting');
+    expect(tries.map((c) => c[1])).toEqual(
+      Array.from({ length: RESTART_ATTEMPTS }, (_, i) => i + 1),
+    );
+    expect(tries.every((c) => c[2] === RESTART_ATTEMPTS && c[3] === true)).toBe(true);
+    expect(s.calls.at(-1)).toEqual(['showUnavailable']);
+    expect(s.ends).toEqual([{ code: 1006, message: 'Connection lost', unavailable: true }]);
+  });
+
+  it('a restart seen during a drop gives it the longer count; a welcome ends it', async () => {
+    const s = setup();
+    await s.link.connect();
+    s.link.welcomed();
+    s.link.closed(1006);
+    expect(s.calls.at(-1)).toEqual(['showReconnecting', 1, 10, false]);
+    await s.c.advance(375);
+    s.link.closed(1012); // The new socket opened, then the server began to drain.
+    expect(s.calls.at(-1)).toEqual(['showReconnecting', 2, RESTART_ATTEMPTS, true]);
+    await s.c.advance(750);
+    s.link.welcomed();
+    s.link.closed(1006);
+    expect(s.calls.at(-1)).toEqual(['showReconnecting', 1, 10, false]);
+  });
+
+  it('a restart that kept no rooms re-queues a Quick Play visit, once per drop', async () => {
+    let requeues = 0;
+    const s = setup({
+      requeue: () => {
+        requeues += 1;
+      },
+    });
+    await s.link.connect();
+    s.link.welcomed();
+    s.link.closed(1012);
+    await s.c.advance(375);
+    expect(s.transports).toHaveLength(1); // The resume goes out on it; the room is gone:
+    expect(s.link.closed(4005)).toBe('requeue');
+    expect(requeues).toBe(1);
+    expect(s.calls.at(-1)).toEqual(['showRequeue']);
+    expect(s.link.attempt).toBe(0);
+    await s.c.advance(749); // reconnectDelay(2): 500..1000 ms, 750 at random 0.5
+    expect(s.transports).toHaveLength(1);
+    await s.c.advance(1);
+    expect(s.transports).toHaveLength(2);
+    // Another 4005 in the same drop shows the card: no loop.
+    expect(s.link.closed(4005)).toBe('stop');
+    expect(requeues).toBe(1);
+    expect(s.calls.at(-1)).toEqual(['showClosed', 4005]);
+    expect(s.ends).toEqual([{ code: 4005, message: 'Room not found', unavailable: false }]);
+    await s.c.advance(60_000);
+    expect(s.transports).toHaveLength(2);
+  });
+
+  it('a re-queue that cannot open counts ten tries; the next room may re-queue again', async () => {
+    let requeues = 0;
+    const s = setup({
+      requeue: () => {
+        requeues += 1;
+      },
+    });
+    await s.link.connect();
+    s.link.welcomed();
+    s.link.closed(1012);
+    await s.c.advance(375);
+    s.link.closed(4005);
+    s.failNext(1);
+    await s.c.advance(750);
+    expect(s.calls.at(-1)).toEqual(['showReconnecting', 1, 10, false]);
+    await s.c.advance(375);
+    expect(s.transports).toHaveLength(2);
+    s.link.welcomed(); // Seated in another room.
+    expect(s.calls.at(-1)).toEqual(['hideStatus']);
+    s.link.closed(1012);
+    await s.c.advance(375);
+    expect(s.link.closed(4005)).toBe('requeue');
+    expect(requeues).toBe(2);
+  });
+
+  it('room-code and create visits keep the Room-not-found card', async () => {
+    const s = setup();
+    await s.link.connect();
+    s.link.welcomed();
+    s.link.closed(1012);
+    await s.c.advance(375);
+    expect(s.link.closed(4005)).toBe('stop');
+    expect(s.calls.at(-1)).toEqual(['showClosed', 4005]);
+    await s.c.advance(60_000);
+    expect(s.transports).toHaveLength(1);
+  });
+
+  it('a 4005 on a connected socket shows the card, even for Quick Play', async () => {
+    let requeues = 0;
+    const s = setup({
+      requeue: () => {
+        requeues += 1;
+      },
+    });
+    await s.link.connect();
+    s.link.welcomed();
+    expect(s.link.closed(4005)).toBe('stop'); // The server closed the room while seated.
+    expect(requeues).toBe(0);
+    expect(s.calls.at(-1)).toEqual(['showClosed', 4005]);
+    expect(s.ends).toEqual([{ code: 4005, message: 'Room not found', unavailable: false }]);
+
+    // Also after a drop that ended in a welcome: the drop is over.
+    const t = setup({
+      requeue: () => {
+        requeues += 1;
+      },
+    });
+    await t.link.connect();
+    t.link.welcomed();
+    t.link.closed(1006);
+    await t.c.advance(375);
+    t.link.welcomed();
+    expect(t.link.closed(4005)).toBe('stop');
+    expect(requeues).toBe(0);
   });
 
   it('stops on takeover, away, rate and server-full closes', async () => {
@@ -209,13 +405,38 @@ describe('createLink', () => {
     s.link.welcomed();
     expect(s.link.closed(4003)).toBe('reload');
     expect(s.reloads).toBe(1);
-    // The reloaded page meets the same mismatch: no second reload, show the message instead.
-    const again = setup({ storage: { getItem: () => String(1_000_000), setItem() {} } });
-    await again.link.connect();
-    again.link.welcomed();
-    expect(again.link.closed(4002)).toBe('stop');
-    expect(again.reloads).toBe(0);
-    expect(again.calls.at(-1)).toEqual(['showClosed', 4002]);
+    // The reloaded page meets the same mismatch: no second reload; a card with Reload instead.
+    for (const [code, message] of [
+      [4002, 'A new version is available'],
+      [4003, 'The map has been updated'],
+    ]) {
+      const again = setup({ storage: { getItem: () => String(1_000_000), setItem() {} } });
+      await again.link.connect();
+      again.link.welcomed();
+      expect(again.link.closed(code)).toBe('stop');
+      expect(again.reloads).toBe(0);
+      expect(again.calls.at(-1)).toEqual(['showReloadNeeded', code]);
+      expect(again.ends).toEqual([{ code, message, unavailable: false }]);
+      expect(again.link.stopped).toBe(true);
+    }
+  });
+
+  it('reports stop, not reconnect, when a close uses up the last try', async () => {
+    const s = setup({ maxAttempts: 2 });
+    await s.link.connect();
+    s.link.welcomed();
+    expect(s.link.closed(1006)).toBe('reconnect');
+    await s.c.advance(500); // try 1 opens (375 ms at random 0.5), then NetClient reports a close
+    expect(s.transports).toHaveLength(1);
+    expect(s.link.closed(1006)).toBe('reconnect');
+    await s.c.advance(1000); // try 2 (750 ms)
+    expect(s.transports).toHaveLength(2);
+    expect(s.link.closed(1006)).toBe('stop');
+    expect(s.calls.at(-1)).toEqual(['showUnavailable']);
+    expect(s.ends).toEqual([{ code: 1006, message: 'Connection lost', unavailable: true }]);
+    expect(s.link.stopped).toBe(true);
+    await s.c.advance(60_000);
+    expect(s.transports).toHaveLength(2);
   });
 
   it('a close before the first welcome ends the link without reconnecting', async () => {

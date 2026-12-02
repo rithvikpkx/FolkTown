@@ -503,6 +503,15 @@ export function createLocalPlayer(G, { client, world = null, now = () => perform
       jumped = false;
       rescued = false;
     },
+    /**
+     * A welcome seated this player afresh (another room after a re-queue): like a new seat, wait
+     * for the server's first spawn, then a fresh view there facing the arena.
+     */
+    newSeat() {
+      spawned = false;
+      pendingDamage = 0;
+      pendingFrom = null;
+    },
     dispose() {
       if (disposed) return;
       disposed = true;

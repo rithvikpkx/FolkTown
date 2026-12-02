@@ -1,20 +1,26 @@
 import { readFileSync } from 'node:fs';
 import { gunzipSync, gzipSync } from 'node:zlib';
+import { NetClient } from '@folktown/netcode';
 import { closeInfo } from '@folktown/shared/net';
+import { createWorld } from '@folktown/sim/saltline';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import {
   avatarUrl,
   buildId,
   closeError,
   fetchCampus,
+  forgetRoom,
   gunzip,
   isGzip,
+  isLoopback,
   lagOptions,
   REFUSED_FLAGS,
   refusedFlag,
+  serverParam,
   serverUrl,
   sha256Hex,
   toJoinError,
+  worldRefusal,
 } from '../../src/net/online.js';
 
 const HIFI = new URL('../../public/campus/hifi/', import.meta.url);
@@ -39,11 +45,19 @@ afterEach(() => {
 });
 
 describe('refusedFlag', () => {
-  it('refuses flags that change the rules, the world or the clock', () => {
-    expect(refusedFlag('?walk=1')).toBe('walk');
-    expect(refusedFlag('?room=ABCD12&difficulty=easy')).toBe('difficulty');
-    expect(refusedFlag('?show')).toBe('show');
+  it('refuses flags that change the rules, the world or the clock, as written', () => {
+    expect(refusedFlag('?walk=1')).toBe('?walk');
+    expect(refusedFlag('?room=ABCD12&difficulty=easy')).toBe('?difficulty');
+    expect(refusedFlag('?show')).toBe('?show');
+    expect(refusedFlag('?level=harbour')).toBe('?level');
     expect(REFUSED_FLAGS).toContain('bake');
+  });
+
+  it('refuses the bench, from the query or the hash', () => {
+    expect(refusedFlag('?bench=1')).toBe('?bench');
+    expect(refusedFlag('', '#bench')).toBe('#bench');
+    expect(refusedFlag('?room=ABCD12', '#bench')).toBe('#bench');
+    expect(refusedFlag('?room=ABCD12', '#other')).toBeNull();
   });
 
   it('allows the online and debug flags', () => {
@@ -52,12 +66,101 @@ describe('refusedFlag', () => {
   });
 });
 
+describe('worldRefusal', () => {
+  const campus = (params = {}, extra = {}) => ({ params, level: { hifi: {} }, ...extra });
+
+  it('passes the full hifi campus', () => {
+    expect(worldRefusal(campus())).toBeNull();
+    expect(worldRefusal(campus({ zone: 'hifi-campus', seed: '7', core: 'shared' }))).toBeNull();
+  });
+
+  it('refuses walk mode, including a walk-only build that sets it without the address', () => {
+    expect(worldRefusal(campus({ walk: '1' }))).toBe('Online play is off in walk mode.');
+  });
+
+  it('refuses any other world: what the collision bake would refuse', () => {
+    const refused = [
+      campus({ level: 'harbour' }),
+      { params: { level: 'harbour' }, level: { name: 'harbour' } },
+      campus({ zone: 'lawson' }),
+      campus({ massing: '0' }),
+      campus({ hot: 'pmu' }),
+      campus({ stubs: '1' }),
+      campus({ arena: 'free' }),
+      campus({}, { showcase: 'armory' }),
+      { params: {}, level: { stub: true, hifi: {} } },
+      { params: {}, level: {} },
+      { params: {} },
+      {},
+      undefined,
+    ];
+    for (const G of refused) expect(worldRefusal(G)).toMatch(/only on the full campus/);
+  });
+});
+
+describe('isLoopback', () => {
+  it('knows this machine by name, IPv4 and IPv6', () => {
+    for (const host of ['localhost', 'LOCALHOST', '127.0.0.1', '[::1]', '::1']) {
+      expect(isLoopback(host)).toBe(true);
+    }
+    for (const host of ['', 'folktown.vercel.app', '127.0.0.2', '0.0.0.0', 'localhost.evil.test']) {
+      expect(isLoopback(host)).toBe(false);
+    }
+  });
+});
+
+describe('serverParam', () => {
+  const SITE = { host: 'folktown-git-multiplayer.vercel.app' };
+
+  it('ignores ?server= for another machine on the site itself', () => {
+    expect(serverParam('?server=wss://elsewhere.example/', SITE)).toBeNull();
+    for (const raw of [
+      'ws://127.0.0.1.elsewhere.example/',
+      'ws://localhost.elsewhere.example/',
+      'ws://127.0.0.1@elsewhere.example/',
+      'ws://elsewhere.example/?h=127.0.0.1',
+      'not a url',
+    ]) {
+      expect(serverParam(`?server=${encodeURIComponent(raw)}`, SITE)).toBeNull();
+    }
+  });
+
+  it('honours ?server= for a server on this machine', () => {
+    for (const raw of ['ws://127.0.0.1:9141', 'ws://localhost:9141', 'ws://[::1]:9141']) {
+      expect(serverParam(`?server=${encodeURIComponent(raw)}`, SITE)).toBe(raw);
+    }
+  });
+
+  it('honours any ?server= on a page served from this machine, or in a dev build', () => {
+    const live = 'wss://folktown.duckdns.org:8624';
+    for (const host of ['127.0.0.1', 'localhost', '[::1]']) {
+      expect(serverParam(`?server=${live}`, { host })).toBe(live);
+    }
+    expect(serverParam(`?server=${live}`, { ...SITE, dev: true })).toBe(live);
+    expect(serverParam('', { host: '127.0.0.1' })).toBeNull();
+    expect(serverParam('?server=', { host: '127.0.0.1' })).toBeNull();
+  });
+});
+
 describe('serverUrl', () => {
-  it('takes ?server= over the build setting', () => {
+  it('takes an allowed ?server= over the build setting', () => {
     expect(serverUrl('?server=ws://127.0.0.1:9141', 'wss://play.example/')).toBe(
       'ws://127.0.0.1:9141/',
     );
     expect(serverUrl('', 'wss://play.example/ws')).toBe('wss://play.example/ws');
+    expect(
+      serverUrl('?server=wss://folktown.duckdns.org:8624', 'wss://play.example/ws', {
+        host: '127.0.0.1',
+      }),
+    ).toBe('wss://folktown.duckdns.org:8624/');
+  });
+
+  it("uses the build's server when ?server= isn't allowed here", () => {
+    const site = { host: 'folktown-git-multiplayer.vercel.app' };
+    expect(serverUrl('?server=wss://elsewhere.example/', 'wss://play.example/ws', site)).toBe(
+      'wss://play.example/ws',
+    );
+    expect(serverUrl('?server=wss://elsewhere.example/', undefined, site)).toBeNull();
   });
 
   it('accepts only ws: and wss: addresses', () => {
@@ -65,6 +168,9 @@ describe('serverUrl', () => {
     expect(serverUrl('?server=not a url', undefined)).toBeNull();
     expect(serverUrl('', undefined)).toBeNull();
     expect(serverUrl('', '')).toBeNull();
+    expect(
+      serverUrl('?server=http://example.test/', 'wss://play.example/', { dev: true }),
+    ).toBeNull();
   });
 });
 
@@ -206,5 +312,52 @@ describe('join errors', () => {
     const log = vi.spyOn(console, 'error').mockImplementation(() => {});
     expect(toJoinError(new Error('boom'))).toMatchObject({ code: 0, reason: '' });
     expect(log).toHaveBeenCalledTimes(1);
+  });
+});
+
+describe('forgetRoom', () => {
+  it('makes the next resume ask for the join the visit started with, without a token', () => {
+    const sent = [];
+    const transport = () => ({
+      send: (data) => sent.push(String(data)),
+      onMessage() {},
+      onClose() {},
+      close() {},
+      bufferedAmount: 0,
+    });
+    const client = new NetClient({
+      transport: transport(),
+      hello: {
+        name: 'Tester',
+        join: { kind: 'quick', mode: 'tdm' },
+        build: 'dev',
+        world: 'ebf3533d',
+      },
+      world: createWorld(),
+      input: () => {},
+      now: () => 0,
+    });
+    const hello = () => JSON.parse(sent.at(-1));
+    expect(hello()).toMatchObject({
+      t: 'hello',
+      join: { kind: 'quick', mode: 'tdm' },
+      resume: null,
+    });
+
+    // After a welcome the client knows its room and holds a token: a resume asks for that seat.
+    client.room = 'ABC234';
+    client.resumeToken = 'tokentokentoken1';
+    client.resume(transport());
+    expect(hello()).toMatchObject({
+      join: { kind: 'room', code: 'ABC234' },
+      resume: 'tokentokentoken1',
+    });
+
+    // The room is gone: Quick Play again, with the same mode.
+    forgetRoom(client);
+    client.resume(transport());
+    expect(hello()).toMatchObject({ join: { kind: 'quick', mode: 'tdm' }, resume: null });
+    expect(client.room).toBe('');
+    expect(sent).toHaveLength(3);
   });
 });

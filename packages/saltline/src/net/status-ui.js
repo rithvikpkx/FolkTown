@@ -1,15 +1,18 @@
 /**
  * Connection status screens for online play:
- * - a banner while connecting or reconnecting, with the attempt count;
+ * - a banner while connecting or reconnecting, with the attempt count ("Server restarting" after
+ *   the server said so), or while Quick Play finds a new room because the old one closed;
  * - the away notice, counting down to removal for inactivity;
- * - a card for close codes that end the session, with Quick Play, Try again and Back to title.
+ * - a card for close codes that end the session, with Quick Play, Try again and Back to title;
+ * - a card with Reload for a version or world mismatch the page won't reload for by itself.
  *
  * online.js calls these; lobby.js supplies the default card actions with setStatusActions().
  * Nothing runs at import time: the DOM is built inside #app on the first call. Text reaches the
- * DOM only through textContent. The styles live in index.html (the "online" section).
+ * DOM only through textContent. The styles live in index.html (the "online" section); the banner
+ * and the away notice move below the match bar while it shows.
  */
 
-import { closeInfo } from '@folktown/shared/net';
+import { CloseCode, closeInfo } from '@folktown/shared/net';
 
 /** @typedef {import('@folktown/shared/net').CloseInfo} CloseInfo */
 /** @typedef {{ retry?: () => void, quickPlay?: () => void, exit?: () => void }} StatusActions */
@@ -27,6 +30,14 @@ const DETAIL = {
   4007: 'The server closed the connection.',
   4008: 'The server is at capacity. Try again in a moment.',
 };
+
+/** The line under the reload card's headline (4002, 4003). */
+const RELOAD_NOTE = 'Reload the page to get it. If this card comes back, wait a minute and reload.';
+
+/** match-ui.js's match bar and warm-up line, where the toasts would sit: they go below. */
+const ABOVE = ['net-score', 'net-warmup'];
+/** Space between the match bar and the toasts, px. */
+const BELOW_GAP = 10;
 
 /** @type {StatusActions} */
 let defaults = {};
@@ -169,6 +180,22 @@ function run(action) {
 }
 
 /**
+ * Moves the toasts below the match bar and warm-up line while they show, and back to the place
+ * index.html gives them when they don't.
+ */
+function place() {
+  if (!toasts) return;
+  let bottom = 0;
+  for (const id of ABOVE) {
+    const r = document.getElementById(id)?.getBoundingClientRect();
+    if (r && r.height > 0) bottom = Math.max(bottom, r.bottom);
+  }
+  const host = toasts.parentElement?.getBoundingClientRect().top ?? 0;
+  const top = bottom > 0 ? `${Math.round(bottom - host + BELOW_GAP)}px` : '';
+  if (toasts.style.top !== top) toasts.style.top = top;
+}
+
+/**
  * @param {string} title
  * @param {string} note
  * @param {boolean} spin
@@ -179,6 +206,7 @@ function showBanner(title, note, spin) {
   bannerNote.textContent = note;
   bannerNote.hidden = !note;
   bannerSpin.hidden = !spin;
+  place();
   if (banner.hidden) banner.hidden = false;
 }
 
@@ -227,11 +255,19 @@ export function showConnecting() {
  * Shows the reconnect banner with the attempt count.
  * @param {number} attempt 1-based attempt number
  * @param {number} [max] attempts before "Server unavailable"
+ * @param {boolean} [restarting] the server said it is restarting (close 1012)
  */
-export function showReconnecting(attempt, max = 10) {
+export function showReconnecting(attempt, max = 10, restarting = false) {
   lastMax = max;
   hideCard();
-  showBanner('Reconnecting', `Attempt ${attempt} of ${max}`, true);
+  const title = restarting ? closeInfo(CloseCode.SERVER_RESTART).message : 'Reconnecting';
+  showBanner(title, `Attempt ${attempt} of ${max}`, true);
+}
+
+/** Shows "That room closed · Finding another…" while Quick Play looks for a room. */
+export function showRequeue() {
+  hideCard();
+  showBanner('That room closed', 'Finding another\u2026', true);
 }
 
 /** Shows the "Server unavailable" card, with Try again and Back to title. */
@@ -257,6 +293,7 @@ export function showAway(secondsLeft) {
     const ss = s % 60;
     awayNote.textContent = `Removed for inactivity in ${Math.floor(s / 60)}:${ss < 10 ? '0' : ''}${ss}`;
     away.classList.toggle('warn', s <= 30);
+    place();
   }
   if (away.hidden) away.hidden = false;
 }
@@ -295,6 +332,22 @@ export function showClosed(code, actions) {
     });
   }
   return info;
+}
+
+/**
+ * Shows the card for a version or world mismatch (4002, 4003) when the page won't reload by
+ * itself (it reloaded for one a moment ago): Reload and Back to title.
+ * @param {number} code WebSocket close code
+ */
+export function showReloadNeeded(code) {
+  showCard({
+    title: closeInfo(code).message,
+    note: RELOAD_NOTE,
+    primary: 'retry',
+    quick: false,
+    retry: 'Reload',
+    actions: { retry: () => location.reload() },
+  });
 }
 
 /** Hides the banner and the card (not the away notice). */

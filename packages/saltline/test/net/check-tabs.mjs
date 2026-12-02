@@ -14,7 +14,28 @@
 // tab C creates a public free-for-all room through the lobby. Both tabs' round trips are sampled
 // 2.5 s after B's join and at the end: the lowest kept pong must be fast, and every pong over
 // 100 ms must sit behind a main-thread stall as long, as a pong is timed only once the main thread
-// handles it. Exits 1 when a check fails.
+// handles it. Once a tab has gone 2 s without a long task after B's join, its smoothed round trip
+// must be fast too, as pongs handled late behind a stall stay out of it. Exits 1 when a check
+// fails.
+//
+// With URL=<page>, for example a deployed preview, the tabs open that page instead of serving
+// DIST, and without ?server=, so they reach the game server the build was made for; the nav grid
+// comes from the page's own collision files. A live server tops rooms up with bots, so there the
+// tabs look for each other by seat and name, a walk that a bot interrupts runs once more, A runs
+// to B again if a respawn left them apart, and the round trip allows for the internet (the lowest
+// pong under 150 ms; a pong is slow 100 ms past the lowest). The report adds each tab's load and
+// join times, its sockets' addresses and its client's net stats. SHOT_A names A's screenshot
+// (default: SHOT with -a before .png).
+//
+// With WATCH=<minutes> one tab takes quick play and stays in its room that long, for example while
+// the game server restarts under it. Every 250 ms it reads the link's phase, the status banner and
+// card, the close code and reason, and the room and seat, and logs each change with its time: on
+// stderr as it happens (the first line, `watching room <code> seat <id>`, comes once the tab is
+// in) and in the report. The start and each phase change get a screenshot, SHOT with -1, -2, …
+// before .png. A watch that ends with the link down goes on until it is back, three minutes at
+// most. It passes when the link dropped and came back by itself after every drop; the report gives
+// each drop's close code (1012 for a drain, 1006 for a cut), what the tab showed, how long the
+// rejoin took and whether it kept its room and seat.
 import { spawn } from 'node:child_process';
 import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { createServer } from 'node:http';
@@ -28,6 +49,15 @@ const SERVER = process.env.SERVER ?? 'ws://127.0.0.1:9141';
 const WEB_PORT = Number(process.env.WEB_PORT ?? 9142);
 const MODE = process.env.MODE ?? 'tabs';
 const SHOT = process.env.SHOT ?? '';
+const SHOT_A = process.env.SHOT_A ?? (SHOT ? SHOT.replace(/\.png$/, '-a.png') : '');
+/** A deployed page to open instead of serving DIST. */
+const REMOTE = process.env.URL ?? '';
+/** The lowest pong must come back within this, ms: a local server's bound, or the internet's. */
+const RTT_FAST_MS = REMOTE ? 150 : 50;
+/** How long a tab may take to load to the lobby, ms. */
+const READY_MS = REMOTE ? 180_000 : 60_000;
+/** With WATCH, how many minutes one tab stays in its room while its link is logged. */
+const WATCH_MIN = Number(process.env.WATCH ?? 0);
 const HOLD_MS = 2500;
 const WIDTH = 1280;
 const HEIGHT = 720;
@@ -44,9 +74,22 @@ const types = {
 };
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 
-const report = { mode: MODE, server: SERVER, checks: {}, errors: {} };
+const report = {
+  mode: WATCH_MIN > 0 ? 'watch' : MODE,
+  ...(REMOTE ? { page: REMOTE } : {}),
+  server: REMOTE ? '(the page default)' : SERVER,
+  checks: {},
+  errors: {},
+};
 const check = (name, ok, detail) => {
   report.checks[name] = { ok: Boolean(ok), ...(detail === undefined ? {} : { detail }) };
+};
+
+/** A tab's page with `query` and `netdebug`: the deployed one as built, or DIST's on SERVER. */
+const pageUrl = (base, query = '') => {
+  const q = query ? `${query}&` : '';
+  if (REMOTE) return `${REMOTE}${REMOTE.includes('?') ? '&' : '?'}${q}netdebug`;
+  return `${base}index.html?${q}server=${encodeURIComponent(SERVER)}&netdebug`;
 };
 
 function serve() {
@@ -76,6 +119,7 @@ async function cdp(url) {
   let id = 0;
   const pending = new Map();
   const logs = [];
+  const sockets = [];
   ws.onmessage = (m) => {
     const d = JSON.parse(m.data);
     if (d.id && pending.has(d.id)) {
@@ -88,6 +132,7 @@ async function cdp(url) {
     }
     if (d.method === 'Runtime.consoleAPICalled' && d.params.type === 'error')
       logs.push(d.params.args.map((a) => a.value ?? a.description).join(' '));
+    if (d.method === 'Network.webSocketCreated') sockets.push(d.params.url);
   };
   const send = (method, params = {}) =>
     new Promise((resolve, reject) => {
@@ -111,7 +156,7 @@ async function cdp(url) {
     }
     return r.result.value;
   };
-  return { send, ev, logs, close: () => ws.close() };
+  return { send, ev, logs, sockets, close: () => ws.close() };
 }
 
 async function until(tab, expression, ms) {
@@ -143,10 +188,21 @@ const faceSlot = (slot) => `(() => {
   return Math.hypot(q.x - me.x, q.z - me.z);
 })()`;
 
-/** The bake's nav grid, which the server's bots walk, read from the build's collision files. */
+/**
+ * The bake's nav grid, which the server's bots walk, read from the build's collision files: with
+ * URL, the deployed page's own (gzipped, unless its host unpacked them on the way).
+ */
 async function loadNav() {
   const sim = await import('@folktown/sim/saltline');
-  const raw = gunzipSync(readFileSync(join(dist, 'campus/hifi/collision.bin.gz')));
+  let raw;
+  if (REMOTE) {
+    const res = await fetch(new URL('campus/hifi/collision.bin.gz', REMOTE));
+    if (!res.ok) throw new Error(`collision.bin.gz: HTTP ${res.status}`);
+    const bytes = Buffer.from(await res.arrayBuffer());
+    raw = bytes[0] === 0x1f && bytes[1] === 0x8b ? gunzipSync(bytes) : bytes;
+  } else {
+    raw = gunzipSync(readFileSync(join(dist, 'campus/hifi/collision.bin.gz')));
+  }
   return { nav: sim.navFor(sim.loadBake(raw)), path: sim.createNavPath(64) };
 }
 
@@ -169,17 +225,22 @@ const faceTo = (x, z) => `(() => {
  * Runs the tab's player along the nav path to `slot`'s puppet, which stands still, until it is on
  * the path's last leg within 8 m of it. A player that moves under 1 m in 90 frames is stuck (a
  * stalled tab draws none, so stalls don't count): the path is planned again from where it
- * stands, four plans at most.
+ * stands, four plans at most. With URL a bot can send either player to a spawn point, so the
+ * path is also planned again when the puppet moves 3 m from where it stood or the player jumps
+ * 5 m in a step, eight plans at most, and a missing puppet is waited for.
  */
 async function walkTo(tab, slot, { nav, path }, ms) {
   let at = JSON.parse(await tab.ev(whereAre(slot)));
   if (!at) return null;
   const out = { from: +Math.hypot(at.tx - at.x, at.tz - at.z).toFixed(1), plans: [] };
+  const most = REMOTE ? 8 : 4;
   let pts = [];
   let next = 0;
+  let goal = [at.tx, at.tz];
   const plan = () => {
     pts = [];
     next = 0;
+    goal = [at.tx, at.tz];
     if (nav.findPath(at.x, at.z, at.tx, at.tz, path)) {
       for (let i = 0; i < path.length; i++) pts.push([path.xz[2 * i], path.xz[2 * i + 1]]);
     }
@@ -200,12 +261,23 @@ async function walkTo(tab, slot, { nav, path }, ms) {
     await tab.ev(faceTo(pts[next][0], pts[next][1]));
     await sleep(100);
     const now = JSON.parse(await tab.ev(whereAre(slot)));
-    if (!now) break;
+    if (!now) {
+      if (!REMOTE) break;
+      await sleep(250);
+      continue;
+    }
+    const moved =
+      REMOTE &&
+      (Math.hypot(now.tx - goal[0], now.tz - goal[1]) > 3 ||
+        Math.hypot(now.x - at.x, now.z - at.z) > 5);
     at = now;
     d = Math.hypot(at.tx - at.x, at.tz - at.z);
-    if (Math.hypot(at.x - mark.x, at.z - mark.z) >= 1) mark = at;
+    if (moved) {
+      if (out.plans.length >= most || !plan()) break;
+      mark = at;
+    } else if (Math.hypot(at.x - mark.x, at.z - mark.z) >= 1) mark = at;
     else if (at.f - mark.f > 90) {
-      if (out.plans.length >= 4 || !plan()) break;
+      if (out.plans.length >= most || !plan()) break;
       mark = at;
     }
   }
@@ -220,6 +292,15 @@ const NET_STATE = `JSON.stringify({
   id: window.__net?.id ?? -1,
   players: window.__net?.players ?? 0,
   remotes: window.__net?.remotes ?? 0,
+  humans: (window.__net?.session?.client?.roster ?? []).filter((e) => !e.bot).length,
+  bots: (window.__net?.session?.client?.roster ?? []).filter((e) => e.bot).length,
+  me: (() => {
+    const c = window.__net?.session?.client;
+    const e = c?.roster?.find((r) => r.id === c.id);
+    return e
+      ? { team: e.team, eliminations: e.eliminations, timesEliminated: e.timesEliminated }
+      : null;
+  })(),
   rtt: Number.isFinite(window.__net?.rtt) ? +window.__net.rtt.toFixed(1) : null,
   mode: window.__net?.session?.client?.match?.mode ?? null,
   match: window.__net?.session?.client?.match?.phase ?? null,
@@ -248,6 +329,70 @@ const RTT_STATE = `JSON.stringify((() => {
   return { rtt: r(window.__net?.rtt), minRtt: r(c?.minRttMs), samples: kept.map(r) };
 })())`;
 const rttState = async (tab) => JSON.parse(await tab.ev(RTT_STATE));
+
+/** JS: has the tab gone 2 s without a main-thread task of 50 ms or more since its join? */
+const QUIET = `(() => {
+  const t = (window.__long ?? []).at(-1);
+  return performance.now() - (t ? t[0] + t[1] : window.__joinAt) >= 2000;
+})()`;
+
+/**
+ * Waits (up to `ms`) until the tab has gone 2 s without a long task, then gives its round trip. A
+ * pong handled late behind a main-thread stall stays out of the smoothed one, so it then shows the
+ * link's own.
+ */
+async function quietRtt(tab, ms) {
+  const quiet = Boolean(await until(tab, QUIET, ms));
+  return { quiet, ...(await rttState(tab)) };
+}
+
+/** JS giving the tab client's net stats, rounded. */
+const NET_STATS = `JSON.stringify((() => {
+  const s = window.__net?.session?.client?.stats;
+  if (!s) return null;
+  const out = {};
+  for (const [k, v] of Object.entries(s)) out[k] = typeof v === 'number' ? +v.toFixed(2) : v;
+  return out;
+})())`;
+const netStats = async (tab) => JSON.parse(await tab.ev(NET_STATS));
+
+/**
+ * Run in each new document (URL only): keeps every resource's timing and stamps `__readyAt` at
+ * the first frame the game is ready, when the lobby can be used.
+ */
+const LOAD_PROBE = `(() => {
+  if (window.top !== window) return;
+  performance.setResourceTimingBufferSize(10000);
+  const poll = () => {
+    if (window.__ready === true) window.__readyAt = performance.now();
+    else requestAnimationFrame(poll);
+  };
+  requestAnimationFrame(poll);
+})();`;
+
+/** JS giving how the tab loaded, ms from navigation, and the bytes it fetched (0 from cache). */
+const LOAD_STATE = `JSON.stringify((() => {
+  const nav = performance.getEntriesByType('navigation')[0];
+  const res = performance.getEntriesByType('resource');
+  const mb = (v) => +(v / 1048576).toFixed(1);
+  const ms = (v) => (Number.isFinite(v) ? Math.round(v) : null);
+  return {
+    readyMs: ms(window.__readyAt),
+    domContentLoadedMs: ms(nav?.domContentLoadedEventEnd),
+    loadEventMs: ms(nav?.loadEventEnd),
+    resources: res.length,
+    fromCache: res.filter((e) => e.transferSize === 0 && e.decodedBodySize > 0).length,
+    transferMB: mb(res.reduce((s, e) => s + e.transferSize, nav?.transferSize ?? 0)),
+    decodedMB: mb(res.reduce((s, e) => s + e.decodedBodySize, nav?.decodedBodySize ?? 0)),
+  };
+})())`;
+
+/** Records how a tab loaded (URL only). */
+async function loadTimes(tab) {
+  if (!REMOTE) return;
+  report.load ??= {};
+  report.load[tab.name] = JSON.parse(await tab.ev(LOAD_STATE));
+}
 
 /** JS giving the tab's main-thread tasks of 50 ms or more since its join: [ms after, length]. */
 const LONG_TASKS = `JSON.stringify((window.__long ?? [])
@@ -278,11 +423,21 @@ async function steady(tab, ms) {
   return null;
 }
 
+/** JS: is `slot` in this tab's roster as the person `name` (not a bot), with a puppet? */
+const seesPerson = (slot, name) => `(() => {
+  const s = window.__net?.session;
+  const e = s?.client?.roster?.find((r) => r.id === ${slot});
+  return Boolean(e && !e.bot && e.name === ${JSON.stringify(name)} && s.remote?.puppet(${slot}));
+})()`;
+
+/** JS: is `slot` in play in this tab's latest snapshots? */
+const inPlay = (slot) => `Boolean(window.__net?.session?.client?.remotes?.[${slot}]?.inPlay)`;
+
 /**
  * JS giving `slot`'s nameplate in this tab (`anchor`: the bottom centre of its box), where it
  * belongs (`head`: the puppet's head on screen) and whether it should show, by the rules the
- * remote players use: in play and in view, and within 120 m of a teammate or 40 m of an opponent
- * in clear line of sight.
+ * remote players use: both players in play and the head in view, and within 120 m of a teammate
+ * or 40 m of an opponent in clear line of sight.
  */
 const plateState = (slot, name) => `JSON.stringify((() => {
   const G = window.__G;
@@ -315,18 +470,28 @@ const plateState = (slot, name) => `JSON.stringify((() => {
   const v = p.headPos.clone().project(cam);
   const inView = v.z > -1 && v.z < 1 && Math.abs(v.x) < 1.1 && Math.abs(v.y) < 1.1;
   out.head = [+((v.x * 0.5 + 0.5) * innerWidth).toFixed(1), +((0.5 - v.y * 0.5) * innerHeight).toFixed(1)];
-  Object.assign(out, { mate, range: +range.toFixed(1), los, inView, inPlay: r.inPlay });
-  out.expect = Boolean(r.inPlay && inView && (mate ? range <= 120 : range <= 40 && los));
+  const selfInPlay = client.state?.alive !== false;
+  Object.assign(out, { mate, range: +range.toFixed(1), los, inView, inPlay: r.inPlay, selfInPlay });
+  const near = mate ? range <= 120 : range <= 40 && los;
+  out.expect = Boolean(selfInPlay && r.inPlay && inView && near);
   return out;
 })())`;
 
 async function joinRoom(tab, name, request) {
+  // With URL the join's socket address is recorded, then the network events stop again.
+  if (REMOTE) await tab.send('Network.enable');
   await tab.ev(`(() => {
     window.__joinAt = performance.now();
+    window.__joinedAt = null;
     window.__long = [];
     new PerformanceObserver((list) => {
       for (const e of list.getEntries()) window.__long.push([e.startTime, e.duration]);
     }).observe({ type: 'longtask' });
+    const watch = setInterval(() => {
+      if (window.__net?.phase === 'joined') window.__joinedAt = performance.now();
+      const failed = document.getElementById('net-lobby')?.dataset.state === 'error';
+      if (window.__joinedAt !== null || failed) clearInterval(watch);
+    }, 20);
     const input = document.getElementById('net-name');
     input.value = ${JSON.stringify(name)};
     input.dispatchEvent(new Event('input', { bubbles: true }));
@@ -338,7 +503,11 @@ async function joinRoom(tab, name, request) {
     `window.__net?.phase === 'joined' || document.getElementById('net-lobby')?.dataset.state === 'error'`,
     90_000,
   );
-  return netState(tab);
+  if (REMOTE) await tab.send('Network.disable');
+  const ms = await tab.ev(
+    'window.__joinedAt === null ? null : window.__joinedAt - window.__joinAt',
+  );
+  return { ...(await netState(tab)), joinMs: ms === null ? null : Math.round(ms) };
 }
 
 /** Per-frame steps of a recorded puppet: does it move every frame, without jumps or stalls? */
@@ -384,16 +553,17 @@ async function shoot(tab, file) {
 }
 
 async function runTabs(openTab, closeTab, base) {
-  const q = `server=${encodeURIComponent(SERVER)}&netdebug`;
-  const a = await openTab(`${base}index.html?${q}`, 'a');
-  check('a ready', await until(a, 'window.__ready === true', 60_000));
+  const a = await openTab(pageUrl(base), 'a');
+  check('a ready', await until(a, 'window.__ready === true', READY_MS));
+  await loadTimes(a);
   const ja = await joinRoom(a, 'Alpha', { kind: 'quick' });
   report.a = ja;
   check('a joined', ja.phase === 'joined' && ja.room, ja);
   if (ja.phase !== 'joined') return;
 
-  const b = await openTab(`${base}index.html?room=${ja.room}&${q}`, 'b');
-  check('b ready', await until(b, 'window.__ready === true', 60_000));
+  const b = await openTab(pageUrl(base, `room=${ja.room}`), 'b');
+  check('b ready', await until(b, 'window.__ready === true', READY_MS));
+  await loadTimes(b);
   const jb = await joinRoom(b, 'Bravo', { kind: 'room', code: ja.room });
   report.b = jb;
   check('b joined same room', jb.phase === 'joined' && jb.room === ja.room, jb);
@@ -402,50 +572,87 @@ async function runTabs(openTab, closeTab, base) {
   await sleep(2500);
   const sa = await netState(a);
   const sb = await netState(b);
-  check('a sees b', sa.players === 2 && sa.remotes === 1, sa);
-  check('b sees a', sb.players === 2 && sb.remotes === 1, sb);
+  if (REMOTE) {
+    // A live room is topped up with bots: each tab looks for the other person by seat and name.
+    check('a sees b', await a.ev(seesPerson(jb.id, 'Bravo')), sa);
+    check('b sees a', await b.ev(seesPerson(ja.id, 'Alpha')), sb);
+  } else {
+    check('a sees b', sa.players === 2 && sa.remotes === 1, sa);
+    check('b sees a', sb.players === 2 && sb.remotes === 1, sb);
+  }
   report.rtt = { a: { settled: await rttState(a) }, b: { settled: await rttState(b) } };
+  // The join's stalls must not raise the smoothed round trip (`__net.rtt`) once they are over.
+  const quiet = await Promise.all([quietRtt(a, 15_000), quietRtt(b, 15_000)]);
+  for (const [i, t] of ['a', 'b'].entries()) {
+    const q = quiet[i];
+    report.rtt[t].quiet = q;
+    check(
+      `${t} smoothed round trip under ${RTT_FAST_MS} ms 2 s after its last long task`,
+      q.quiet && Number.isFinite(q.rtt) && q.rtt < RTT_FAST_MS,
+      q,
+    );
+  }
 
   // The warm-up's end respawns everyone, and a first view of new ground can stall a tab for
   // seconds (headless shader compiles): walk only from the live spawns, once both draw steadily.
-  const live = await until(a, `window.__net.session?.client?.match?.phase === 'live'`, 30_000);
+  // A live server's room may be between matches, so it gets longer.
+  const live = await until(
+    a,
+    `window.__net.session?.client?.match?.phase === 'live'`,
+    REMOTE ? 90_000 : 30_000,
+  );
   check('room goes live after the warm-up', live, await netState(a));
   await sleep(1000);
   report.steady = { a: await steady(a, 30_000), b: await steady(b, 30_000) };
 
-  // B records A's puppet every frame while A walks.
-  await b.ev(`(() => {
-    window.__samples = [];
-    window.__sampling = true;
-    const step = () => {
-      const p = window.__net.session?.remote?.puppet(${ja.id});
-      const r = window.__net.session?.client?.remotes?.[${ja.id}];
-      window.__samples.push([
-        performance.now(),
-        p ? p.root.position.x : NaN,
-        p ? p.root.position.z : NaN,
-        r ? r.x : NaN,
-        r ? r.z : NaN,
-      ]);
-      if (window.__sampling) requestAnimationFrame(step);
+  // B records A's puppet every frame while A walks, and whether A is in play: with URL, a walk
+  // that a bot interrupts runs once more.
+  const walk = async () => {
+    await b.ev(`(() => {
+      window.__samples = [];
+      window.__sampling = true;
+      const step = () => {
+        const p = window.__net.session?.remote?.puppet(${ja.id});
+        const r = window.__net.session?.client?.remotes?.[${ja.id}];
+        window.__samples.push([
+          performance.now(),
+          p ? p.root.position.x : NaN,
+          p ? p.root.position.z : NaN,
+          r ? r.x : NaN,
+          r ? r.z : NaN,
+          r ? (r.inPlay ? 1 : 0) : -1,
+        ]);
+        if (window.__sampling) requestAnimationFrame(step);
+      };
+      requestAnimationFrame(step);
+      return 1;
+    })()`);
+    const pos = 'JSON.stringify(window.__G.player.pos)';
+    const a0 = JSON.parse(await a.ev(pos));
+    await key(a, 'keyDown');
+    await sleep(HOLD_MS);
+    await key(a, 'keyUp');
+    await sleep(1000);
+    const a1 = JSON.parse(await a.ev(pos));
+    await b.ev('(window.__sampling = false), 1');
+    const samples = await b.ev('window.__samples');
+    const end = samples.at(-1);
+    return {
+      walked: Math.hypot(a1.x - a0.x, a1.z - a0.z),
+      s: smoothness(samples),
+      gap: end ? Math.hypot(end[1] - a1.x, end[2] - a1.z) : Number.NaN,
+      outOfPlay: samples.filter((x) => x[5] !== 1).length,
     };
-    requestAnimationFrame(step);
-    return 1;
-  })()`);
-  const pos = 'JSON.stringify(window.__G.player.pos)';
-  const a0 = JSON.parse(await a.ev(pos));
-  await key(a, 'keyDown');
-  await sleep(HOLD_MS);
-  await key(a, 'keyUp');
-  await sleep(1000);
-  const a1 = JSON.parse(await a.ev(pos));
-  await b.ev('(window.__sampling = false), 1');
-  const samples = await b.ev('window.__samples');
-  const walked = Math.hypot(a1.x - a0.x, a1.z - a0.z);
-  const s = smoothness(samples);
-  const end = samples.at(-1);
-  const gap = end ? Math.hypot(end[1] - a1.x, end[2] - a1.z) : Number.NaN;
+  };
+  if (REMOTE) await until(b, inPlay(ja.id), 10_000);
+  let w = await walk();
+  if (REMOTE && w.outOfPlay > 0) {
+    await until(b, inPlay(ja.id), 10_000);
+    w = { ...(await walk()), retried: true };
+  }
+  const { walked, s, gap } = w;
   report.walk = { walked: +walked.toFixed(2), puppet: s, endGap: +gap.toFixed(3) };
+  if (REMOTE) Object.assign(report.walk, { outOfPlayFrames: w.outOfPlay, retried: !!w.retried });
   check('a walked', walked > 3, walked);
   check('b saw a move as far', Math.abs((s.moved ?? 0) - walked) < 0.5, s.moved);
   check('b puppet ends where a stands', gap < 0.3, gap);
@@ -456,9 +663,20 @@ async function runTabs(openTab, closeTab, base) {
   );
 
   // A runs to B along the nav grid while B stands, then both turn face to face for the nameplate
-  // and the screenshots.
-  report.approach = await walkTo(a, jb.id, await loadNav(), 60_000);
+  // and the screenshots. With URL a bot may have sent either one to a spawn point: wait until both
+  // are in play, and run to B once more if they ended up apart.
+  const nav = await loadNav();
+  report.approach = await walkTo(a, jb.id, nav, REMOTE ? 90_000 : 60_000);
   await sleep(1500);
+  if (REMOTE) {
+    const both = `window.__net.session?.client?.state?.alive !== false && ${inPlay(ja.id)}`;
+    await until(b, both, 10_000);
+    if ((await b.ev(faceSlot(ja.id))) > 10) {
+      report.approachAgain = await walkTo(a, jb.id, nav, 45_000);
+      await sleep(1500);
+      await until(b, both, 10_000);
+    }
+  }
   await b.ev(faceSlot(ja.id));
   await a.ev(faceSlot(jb.id));
   await sleep(1200);
@@ -491,29 +709,55 @@ async function runTabs(openTab, closeTab, base) {
     const stalls = stallsOf(JSON.parse(await tab.ev(LONG_TASKS)));
     report.mainThreadStalls[t] = stalls.filter((x) => x[1] >= 100);
     const r = report.rtt[t];
-    const slow = [...new Set([...r.settled.samples, ...r.end.samples])].filter((x) => x > 100);
-    r.unmatched = slow.filter((x) => !stalls.some(([, len]) => len >= x - 100));
-    check(
-      `${t} round trip fast, slow pongs only behind main-thread stalls`,
-      r.settled.minRtt < 50 && r.end.minRtt < 50 && r.unmatched.length === 0,
-      r,
-    );
+    // Over the internet a pong is slow 100 ms past the lowest one rather than past 0.
+    const low = REMOTE ? Math.min(r.settled.minRtt ?? 1e9, r.end.minRtt ?? 1e9) : 0;
+    const kept = [...new Set([...r.settled.samples, ...r.end.samples])];
+    const slow = kept.filter((x) => x > low + 100);
+    r.unmatched = slow.filter((x) => !stalls.some(([, len]) => len >= x - low - 100));
+    if (REMOTE) {
+      const lows = [r.settled.minRtt, r.end.minRtt];
+      check(
+        `${t} round trip under ${RTT_FAST_MS} ms, at most two slow pongs not behind a stall`,
+        lows.every((v) => Number.isFinite(v) && v < RTT_FAST_MS) && r.unmatched.length <= 2,
+        r,
+      );
+      report.longTasks ??= {};
+      report.longTasks[t] = {
+        stalls: stalls.length,
+        totalMs: stalls.reduce((sum, x) => sum + x[1], 0),
+        first: stalls[0] ?? null,
+      };
+    } else {
+      check(
+        `${t} round trip fast, slow pongs only behind main-thread stalls`,
+        r.settled.minRtt < 50 && r.end.minRtt < 50 && r.unmatched.length === 0,
+        r,
+      );
+    }
+  }
+  if (REMOTE) {
+    report.stats = { a: await netStats(a), b: await netStats(b) };
+    report.a.end = await netState(a);
+    report.b.end = await netState(b);
   }
   await shoot(b, SHOT);
-  await shoot(a, SHOT ? SHOT.replace(/\.png$/, '-a.png') : '');
+  await shoot(a, SHOT_A);
 
-  // Closing A's tab (pagehide) must take A out of B's room.
+  // Closing A's tab (pagehide) must take A out of B's room (with URL a bot may take the seat).
   await closeTab(a);
   const left = await until(
     b,
-    `window.__net.players === 1 && !window.__net.session?.remote?.puppet(${ja.id})`,
+    REMOTE
+      ? `!window.__net.session?.client?.roster?.some((e) => e.id === ${ja.id} && !e.bot)`
+      : `window.__net.players === 1 && !window.__net.session?.remote?.puppet(${ja.id})`,
     8000,
   );
   check('a leaving frees its seat in b', left, await netState(b));
 
-  // A new public free-for-all room through the lobby.
-  const c = await openTab(`${base}index.html?${q}`, 'c');
-  check('c ready', await until(c, 'window.__ready === true', 60_000));
+  // A new public free-for-all room through the lobby (with URL, bots join it too).
+  const c = await openTab(pageUrl(base), 'c');
+  check('c ready', await until(c, 'window.__ready === true', READY_MS));
+  await loadTimes(c);
   const jc = await joinRoom(c, 'Charlie', { kind: 'create', private: false, mode: 'ffa' });
   report.c = jc;
   check(
@@ -523,14 +767,23 @@ async function runTabs(openTab, closeTab, base) {
       jc.room !== ja.room &&
       jc.mode === 'ffa' &&
       jc.private === false &&
-      jc.players === 1,
+      (REMOTE ? jc.humans === 1 : jc.players === 1),
     jc,
   );
+  if (REMOTE) {
+    // Leave both rooms the way a player closing the tab does, not by the browser's exit.
+    await sleep(3000);
+    report.c.after = await netState(c);
+    report.stats.b = await netStats(b);
+    report.stats.c = await netStats(c);
+    await closeTab(b);
+    await closeTab(c);
+  }
 }
 
 async function runPerf(openTab, base) {
-  const a = await openTab(`${base}index.html?server=${encodeURIComponent(SERVER)}&netdebug`, 'a');
-  check('ready', await until(a, 'window.__ready === true', 60_000));
+  const a = await openTab(pageUrl(base), 'a');
+  check('ready', await until(a, 'window.__ready === true', READY_MS));
   const ja = await joinRoom(a, 'Alpha', { kind: 'quick' });
   report.a = ja;
   check('joined', ja.phase === 'joined', ja);
@@ -559,8 +812,179 @@ async function runPerf(openTab, base) {
   await shoot(a, SHOT);
 }
 
-const web = await serve();
-const base = `http://127.0.0.1:${WEB_PORT}/`;
+/**
+ * JS giving what the tab shows of its link: the phase, the status banner's and the card's text
+ * (null while hidden), whether the away notice shows, the close code and reason, the room and
+ * seat, the lobby's state and whether the page has reloaded since the watch began.
+ */
+const LINK_STATE = `JSON.stringify((() => {
+  const shown = (id) => {
+    const e = document.getElementById(id);
+    return e && !e.hidden ? e : null;
+  };
+  const say = (list) =>
+    list
+      .filter((e) => e && !e.hidden)
+      .map((e) => e.textContent.trim())
+      .filter(Boolean)
+      .join(' · ');
+  const banner = shown('net-status');
+  const card = shown('net-card');
+  return {
+    phase: window.__net?.phase ?? null,
+    banner: banner ? say([...banner.children]) : null,
+    card: card
+      ? say([document.getElementById('net-card-h'), document.getElementById('net-card-p')])
+      : null,
+    away: Boolean(shown('net-away')),
+    closeCode: window.__net?.closeCode ?? null,
+    closeReason: window.__net?.closeReason ?? null,
+    room: window.__net?.room ?? null,
+    seat: window.__net?.id ?? null,
+    lobby: document.getElementById('net-lobby')?.dataset.state ?? null,
+    reloaded: window.__watchMark !== 1,
+  };
+})())`;
+
+/**
+ * The drops in a watch log, each from a change out of `joined` to the next change back into it:
+ * the close code and reason, every close code seen meanwhile, the texts shown, the highest
+ * reconnect attempt, whether Quick Play re-queued (the room was gone), and once back, how long
+ * that took and the room and seat it landed in.
+ */
+function dropsOf(log) {
+  const drops = [];
+  let cur = null;
+  let prev = null;
+  for (const e of log) {
+    if (!cur && prev?.phase === 'joined' && e.phase !== 'joined') {
+      cur = {
+        at: e.t,
+        s: e.s,
+        from: { room: prev.room, seat: prev.seat },
+        closeCode: e.closeCode,
+        closeReason: e.closeReason,
+        codes: [],
+        shown: [],
+        attempts: 0,
+        requeued: false,
+      };
+      drops.push(cur);
+    }
+    if (cur) {
+      if (e.closeCode && !cur.codes.includes(e.closeCode)) cur.codes.push(e.closeCode);
+      for (const text of [e.banner, e.card]) {
+        if (text && !cur.shown.includes(text)) cur.shown.push(text);
+        const n = Number(/Attempt (\d+) of/.exec(text ?? '')?.[1] ?? 0);
+        cur.attempts = Math.max(cur.attempts, n);
+        if (/^That room closed/.test(text ?? '')) cur.requeued = true;
+      }
+      if (e.reloaded) cur.reloaded = true;
+      if (e.phase === 'joined') {
+        Object.assign(cur, {
+          rejoinMs: Math.round((e.s - cur.s) * 1000),
+          room: e.room,
+          seat: e.seat,
+          sameRoom: e.room === cur.from.room,
+          sameSeat: e.seat === cur.from.seat,
+        });
+        cur = null;
+      }
+    }
+    prev = e;
+  }
+  return drops;
+}
+
+/** One tab in a quick-play room for WATCH_MIN minutes, logging each change in its link. */
+async function runWatch(openTab, closeTab, base) {
+  const a = await openTab(pageUrl(base), 'a');
+  check('ready', await until(a, 'window.__ready === true', READY_MS));
+  await loadTimes(a);
+  const ja = await joinRoom(a, 'Watcher', { kind: 'quick' });
+  report.a = ja;
+  check('joined', ja.phase === 'joined' && ja.room, ja);
+  if (ja.phase !== 'joined') return;
+  await a.ev('(window.__watchMark = 1), 1');
+  process.stderr.write(`watching room ${ja.room} seat ${ja.id}\n`);
+  const log = [];
+  report.watch = { minutes: WATCH_MIN, log };
+  const t0 = Date.now();
+  const end = t0 + WATCH_MIN * 60_000;
+  const down = ['connecting', 'reconnecting', 'unreadable'];
+  let last = '';
+  let phase = '';
+  let shots = 0;
+  let turned = t0;
+  let sign = 1;
+  for (;;) {
+    const now = Date.now();
+    let s;
+    try {
+      s = JSON.parse(await a.ev(LINK_STATE));
+    } catch (err) {
+      s = { phase: 'unreadable', error: String(err?.message ?? err) };
+    }
+    const text = JSON.stringify(s);
+    if (text !== last) {
+      last = text;
+      const entry = { t: new Date(now).toISOString(), s: +((now - t0) / 1000).toFixed(2), ...s };
+      log.push(entry);
+      process.stderr.write(`${JSON.stringify(entry)}\n`);
+      if (s.phase !== phase) {
+        phase = s.phase;
+        entry.shot = ++shots;
+        try {
+          await shoot(a, SHOT.replace(/\.png$/, `-${shots}.png`));
+          if (phase === 'joined') entry.net = await netState(a);
+        } catch (err) {
+          entry.shotError = String(err?.message ?? err);
+        }
+      }
+    }
+    // Past the end with the link down, the watch goes on until it is back, three minutes at most.
+    if (now >= end && (!down.includes(phase) || now >= end + 180_000)) break;
+    if (phase === 'joined' && now - turned >= 20_000) {
+      // A small turn now and then, so the seat never looks idle.
+      turned = now;
+      sign = -sign;
+      await a.ev(`(window.__G.player.yaw += ${0.02 * sign}), 1`).catch(() => {});
+    }
+    await sleep(250);
+  }
+  const drops = dropsOf(log);
+  report.watch.drops = drops;
+  check('the link dropped', drops.length > 0, drops.length);
+  check(
+    'each drop closed with 1012 (drain) or 1006 (cut)',
+    drops.length > 0 && drops.every((d) => d.closeCode === 1012 || d.closeCode === 1006),
+    drops.map((d) => d.closeCode),
+  );
+  check(
+    'the tab rejoined by itself after each drop',
+    drops.length > 0 && drops.every((d) => d.rejoinMs !== undefined && !d.reloaded),
+    drops.map(({ closeCode, codes, attempts, requeued, rejoinMs, sameRoom, sameSeat }) => ({
+      closeCode,
+      codes,
+      attempts,
+      requeued,
+      rejoinMs,
+      sameRoom,
+      sameSeat,
+    })),
+  );
+  try {
+    report.watch.end = await netState(a);
+    report.watch.stats = await netStats(a);
+  } catch (err) {
+    report.watch.endError = String(err?.message ?? err);
+  }
+  // Leave the room the way a player closing the tab does.
+  await closeTab(a);
+}
+
+const web = REMOTE ? null : await serve();
+const base = REMOTE || `http://127.0.0.1:${WEB_PORT}/`;
 mkdirSync(join(root, 'dist'), { recursive: true });
 const prof = mkdtempSync(join(root, 'dist', '.check-tabs-chrome-'));
 const port = 9300 + Math.floor(Math.random() * 600);
@@ -607,10 +1031,15 @@ try {
     tab.targetId = targetId;
     tab.name = name;
     report.errors[name] = tab.logs;
+    if (REMOTE) {
+      report.sockets ??= {};
+      report.sockets[name] = tab.sockets;
+    }
     tabs.push(tab);
     await tab.send('Runtime.enable');
     await tab.send('Page.enable');
     await tab.send('Emulation.setFocusEmulationEnabled', { enabled: true });
+    if (REMOTE) await tab.send('Page.addScriptToEvaluateOnNewDocument', { source: LOAD_PROBE });
     await tab.send('Page.navigate', { url });
     return tab;
   };
@@ -618,13 +1047,14 @@ try {
     await browser.send('Target.closeTarget', { targetId: tab.targetId });
     tab.close();
   };
-  if (MODE === 'perf') await runPerf(openTab, base);
+  if (WATCH_MIN > 0) await runWatch(openTab, closeTab, base);
+  else if (MODE === 'perf') await runPerf(openTab, base);
   else await runTabs(openTab, closeTab, base);
 } catch (err) {
   check('ran to the end', false, String(err?.stack ?? err));
 } finally {
   chrome.kill();
-  web.close();
+  web?.close();
   await sleep(500);
   rmSync(prof, { recursive: true, force: true, maxRetries: 5, retryDelay: 200 });
 }

@@ -47,6 +47,7 @@ export const REFUSED_FLAGS = Object.freeze([
   'stubs',
   'flat',
   'zone',
+  'level',
   'difficulty',
   'dt',
   'step',
@@ -66,6 +67,11 @@ const CAMPUS_DIR = 'campus/hifi/';
 const CAMPUS_BAD = 'The campus data failed its check. Reload the page and try again.';
 const START_FAILED = 'Online play failed to start. Reload and try again.';
 const NOT_SET_UP = 'Online play is not set up on this site.';
+const WALK_MODE = 'Online play is off in walk mode.';
+const NOT_CAMPUS =
+  "Online play runs only on the full campus, and this page didn't load it. Reload and try again.";
+/** Hosts on this machine: `?server=` is honoured for them (see `serverParam`). */
+const LOOPBACK = new Set(['localhost', '127.0.0.1', '[::1]', '::1']);
 /** How long after a failed join a late pointer-lock grant is still given back, ms. */
 const LATE_LOCK_MS = 2000;
 const BUILD = buildId(import.meta.env.VITE_BUILD_ID);
@@ -74,26 +80,85 @@ const BUILD = buildId(import.meta.env.VITE_BUILD_ID);
 // Pure helpers (exported for tests)
 
 /**
- * The first flag in the address that online play refuses, or null.
+ * The first flag in the address that online play refuses, as written there (`?walk`, `#bench`),
+ * or null.
  *
  * @param {string} search  `location.search`
+ * @param {string} [hash]  `location.hash` (boot.js opens the bench for `#bench` too)
  * @returns {string | null}
  */
-export function refusedFlag(search) {
+export function refusedFlag(search, hash = '') {
   const params = new URLSearchParams(search);
-  return REFUSED_FLAGS.find((flag) => params.has(flag)) ?? null;
+  const flag = REFUSED_FLAGS.find((f) => params.has(f));
+  if (flag) return `?${flag}`;
+  return hash === '#bench' ? '#bench' : null;
 }
 
 /**
- * The game server's address: `?server=`, else the build's `VITE_GAME_SERVER_URL`. Null unless it
- * is a ws:// or wss:// URL.
+ * Why the loaded game can't play online, or null. The server and prediction use the collision
+ * bake of the full hifi campus, so the page must be running that world: the checks bake-export.js
+ * makes before a bake (`bakeRefusals`, without its asset checks). This also catches what the
+ * address doesn't show, such as a walk-only build (`VITE_WALK`).
+ *
+ * @param {any} G  the game object (`window.__G`), loaded
+ * @returns {string | null}  the message for the player
+ */
+export function worldRefusal(G) {
+  const p = G?.params ?? {};
+  const L = G?.level;
+  if (p.walk) return WALK_MODE;
+  const other =
+    G?.showcase ||
+    p.level === 'harbour' ||
+    (p.zone && p.zone !== 'hifi-campus') ||
+    p.massing === '0' ||
+    p.hot ||
+    p.stubs === '1' ||
+    p.arena === 'free';
+  if (other || !L || L.stub || !L.hifi) return NOT_CAMPUS;
+  return null;
+}
+
+/**
+ * Whether a host name is this machine: `localhost`, `127.0.0.1` or `[::1]`.
+ *
+ * @param {string} host  a URL's `hostname`
+ */
+export function isLoopback(host) {
+  return LOOPBACK.has(String(host ?? '').toLowerCase());
+}
+
+/**
+ * `?server=` when online play may use it, else null. Only in a dev build, on a page served from
+ * this machine (a local build, `vite preview`), or for a server on this machine: on the site
+ * itself a shared link could otherwise send players to a server of the link's choosing.
+ *
+ * @param {string} search  `location.search`
+ * @param {{ dev?: boolean, host?: string }} [where]  `import.meta.env.DEV` and `location.hostname`
+ * @returns {string | null}
+ */
+export function serverParam(search, { dev = false, host = '' } = {}) {
+  const raw = new URLSearchParams(search).get('server');
+  if (!raw) return null;
+  if (dev || isLoopback(host)) return raw;
+  try {
+    return isLoopback(new URL(raw).hostname) ? raw : null;
+  } catch {
+    return null;
+  }
+}
+
+/**
+ * The game server's address: `?server=` where `serverParam` allows it, else the build's
+ * `VITE_GAME_SERVER_URL`. Null unless it is a ws:// or wss:// URL.
  *
  * @param {string} search  `location.search`
  * @param {string | undefined} envUrl
+ * @param {{ dev?: boolean, host?: string }} [where]  `import.meta.env.DEV` and `location.hostname`
  * @returns {string | null}
  */
-export function serverUrl(search, envUrl) {
-  const raw = new URLSearchParams(search).get('server') || envUrl || '';
+export function serverUrl(search, envUrl, where = {}) {
+  const raw = serverParam(search, where) ?? envUrl ?? '';
   try {
     const url = new URL(raw);
     return url.protocol === 'ws:' || url.protocol === 'wss:' ? url.href : null;
@@ -254,6 +319,18 @@ export function closeError(code, reason) {
 }
 
 /**
+ * Forgets the client's room and seat, so its next resume asks for the join it started with (for a
+ * Quick Play visit, Quick Play again with the same mode): NetClient's resume sends that join when
+ * it has no room, and the server seats a hello without a valid token by its join.
+ *
+ * @param {{ room: string, resumeToken: string | null }} c  a NetClient
+ */
+export function forgetRoom(c) {
+  c.room = '';
+  c.resumeToken = null;
+}
+
+/**
  * What `startOnline` rejects with: a JoinError's fields, or a generic failure for anything else.
  *
  * @param {unknown} err
@@ -303,6 +380,7 @@ let closeReason = '';
 let awayTimer = null;
 let awaySince = 0;
 let reloadOnRestore = false;
+let toldServerIgnored = false;
 /** @type {Promise<{ world: ReturnType<typeof loadBake>, hash: string }> | null} */
 let campus = null;
 const logged = new Set();
@@ -397,17 +475,23 @@ const hook = {
  */
 export function startOnline(options) {
   if (phase !== 'idle') return Promise.reject(joinError(0, 'Already joining a room.'));
-  const flag = refusedFlag(location.search);
+  const flag = refusedFlag(location.search, location.hash);
   if (flag) {
     return Promise.reject(
-      joinError(0, `Online play is off with ?${flag} in the address. Remove it and reload.`),
+      joinError(0, `Online play is off with ${flag} in the address. Remove it and reload.`),
     );
   }
-  // Refused before the pointer is taken, so the lobby keeps it for the message.
-  if (!serverUrl(location.search, import.meta.env.VITE_GAME_SERVER_URL)) {
-    return Promise.reject(joinError(0, NOT_SET_UP));
-  }
+  // Refused before the pointer is taken, so the lobby keeps it for the message. A game still
+  // loading is checked once it has loaded (`join`).
   const g = /** @type {any} */ (window).__G;
+  const refusal = g && /** @type {any} */ (window).__ready ? worldRefusal(g) : null;
+  if (refusal) return Promise.reject(joinError(0, refusal));
+  const server = gameServer();
+  if (server.ignored && !toldServerIgnored) {
+    toldServerIgnored = true;
+    console.info("[online] ?server= is ignored on this site: online play uses the site's server.");
+  }
+  if (!server.url) return Promise.reject(joinError(0, NOT_SET_UP));
   try {
     g?.input?.requestLock?.();
   } catch {}
@@ -451,7 +535,9 @@ export function onlineSession() {
  */
 async function join(options, id) {
   G = await waitForGame(id);
-  const url = serverUrl(location.search, import.meta.env.VITE_GAME_SERVER_URL);
+  const refusal = worldRefusal(G);
+  if (refusal) throw joinError(0, refusal);
+  const url = gameServer().url;
   if (!url) throw joinError(0, NOT_SET_UP);
   campus ??= fetchCampus(`${import.meta.env.BASE_URL}${CAMPUS_DIR}`).catch((err) => {
     campus = null;
@@ -465,6 +551,14 @@ async function join(options, id) {
     url,
     ui: status,
     wrap: lag ? (t) => lagsim(t, rttLag(lag.rttMs, lag.jitterMs), scheduler) : null,
+    // A Quick Play visit whose room is gone after a drop (a restart that kept no rooms) plays on
+    // in another room.
+    requeue:
+      options?.join?.kind === 'quick'
+        ? () => {
+            if (id === run && client) forgetRoom(client);
+          }
+        : null,
     onTransport: (t) => {
       if (id === run) client?.resume(t);
     },
@@ -515,6 +609,20 @@ async function waitForGame(id) {
 /** @param {number} id */
 function check(id) {
   if (id !== run) throw joinError(0, 'Online play was stopped.');
+}
+
+/**
+ * The game server this page connects to (`serverUrl`), and whether the address asks for another
+ * one that isn't honoured here.
+ */
+function gameServer() {
+  const where = { dev: !!import.meta.env.DEV, host: location.hostname };
+  return {
+    url: serverUrl(location.search, import.meta.env.VITE_GAME_SERVER_URL, where),
+    ignored:
+      !!new URLSearchParams(location.search).get('server') &&
+      serverParam(location.search, where) === null,
+  };
 }
 
 /**
@@ -597,6 +705,8 @@ function welcome(resumed, world) {
   } else {
     try {
       link.welcomed();
+      // A new room or seat (after a re-queue): wait for its first spawn, as at the start.
+      if (!resumed) lp?.newSeat();
       remote?.setSelf(client.id);
       remote?.setRoster(client.roster);
       remote?.setTuning(client.tuning);
@@ -680,7 +790,7 @@ function closed(code, reason) {
   c.action = action;
   emit('net:close', c);
   if (action === 'reload') return;
-  if (action === 'reconnect') {
+  if (action === 'reconnect' || action === 'requeue') {
     phase = 'reconnecting';
     return;
   }
@@ -845,6 +955,10 @@ if (typeof window !== 'undefined') {
     },
     get closeReason() {
       return closeReason;
+    },
+    /** The game server a join from this page uses (or is using), or null if there is none. */
+    get serverUrl() {
+      return gameServer().url;
     },
     get session() {
       return onlineSession();

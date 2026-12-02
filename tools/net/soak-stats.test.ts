@@ -59,10 +59,19 @@ const W0 = minute([5, 2.5, 0.7], [10, 5], [1, 2]);
 const W1 = minute([4, 2, 0.8], [14, 7], [1.5, 3]);
 const W2 = minute([3, 1.5, 1.2], [17, 8.5], [2.5, 2.8]);
 
+/** The machine's CPU shares: stolen, serving interrupts (hard, soft) and idle. */
+const host = (steal: number, irq: number, softirq: number, idle: number) => ({
+  steal,
+  irq,
+  softirq,
+  idle,
+});
+
 /**
  * Server minute `w` as a Linux server reports it, with the CPU figures: event-loop busy share,
  * the main thread's [run, wait, slices], the cgroup's [usage, periods, throttled, throttled ms]
- * (2-CPU quota) and the time [container, machine] tasks waited for a CPU.
+ * (2-CPU quota), the time [container, machine] tasks waited for a CPU and the machine's
+ * [steal, irq, softirq, idle] shares.
  */
 function linux(
   w: typeof W0,
@@ -70,6 +79,7 @@ function linux(
   sched: [number, number, number],
   cg: [number, number, number, number],
   some: [number, number],
+  shares: [number, number, number, number],
 ) {
   return {
     ...w,
@@ -85,14 +95,36 @@ function linux(
     },
     pressure: { someAvg10: 9, someAvg60: 8, someMs: some[0], fullAvg10: 4, fullMs: some[0] / 2 },
     hostPressure: { someAvg10: 20, someAvg60: 25, someMs: some[1], fullAvg10: null, fullMs: null },
+    hostCpu: host(...shares),
   };
 }
 
-const L0 = linux(W0, 0.3, [18000, 6000, 9000], [19500, 600, 0, 0], [6000, 15000]);
-const L1 = linux(W1, 0.32, [18600, 7200, 9100], [20000, 600, 3, 12], [7200, 16000]);
-const L2 = linux(W2, 0.28, [16800, 4800, 8800], [18000, 600, 1, 4.5], [4800, 14000]);
+const L0 = linux(
+  W0,
+  0.3,
+  [18000, 6000, 9000],
+  [19500, 600, 0, 0],
+  [6000, 15000],
+  [0.01, 0.001, 0.004, 0.6],
+);
+const L1 = linux(
+  W1,
+  0.32,
+  [18600, 7200, 9100],
+  [20000, 600, 3, 12],
+  [7200, 16000],
+  [0.02, 0.002, 0.006, 0.62],
+);
+const L2 = linux(
+  W2,
+  0.28,
+  [16800, 4800, 8800],
+  [18000, 600, 1, 4.5],
+  [4800, 14000],
+  [0.006, 0.002, 0.002, 0.7],
+);
 
-/** Server minute `w` as a Mac server reports it: no cgroup, schedstat or pressure files. */
+/** Server minute `w` as a Mac server reports it: no cgroup, schedstat, pressure or /proc/stat. */
 const mac = (w: typeof W0, elu: number) => ({
   ...w,
   elu,
@@ -100,6 +132,7 @@ const mac = (w: typeof W0, elu: number) => ({
   cgroup: null,
   pressure: null,
   hostPressure: null,
+  hostCpu: null,
 });
 
 describe('phaseSummary', () => {
@@ -200,7 +233,7 @@ describe('runtimeSummary', () => {
 });
 
 describe('tickCpuSummary', () => {
-  /** One reading's `ticks` with the thread's CPU per tick. */
+  /** One reading's `ticks` with the CPU per tick. */
   const withCpu = (cpu: unknown, offCpu: unknown) => ({ ...ticks(MINUTE_1), cpu, offCpu });
 
   it('is null when no reading has the CPU per tick', () => {
@@ -254,6 +287,7 @@ describe('serverCpuSummary', () => {
       },
       pressure: { seconds: 120, someMs: 12000, fullMs: 6000 },
       hostPressure: { seconds: 120, someMs: 30000, fullMs: null },
+      hostCpu: { seconds: 120, steal: 0.013, irq: 0.002, softirq: 0.004, idle: 0.66 },
     });
   });
 
@@ -272,8 +306,57 @@ describe('serverCpuSummary', () => {
       cgroup: null,
       pressure: null,
       hostPressure: null,
+      hostCpu: null,
     });
     expect(serverCpuSummaryText(s)).toBe('loop busy 2.0 % on average (busiest minute 2.5 %)');
+  });
+
+  it("weights the machine's CPU shares by each minute's length", () => {
+    const first = { ...L1, windowS: 20, hostCpu: host(0.04, 0.004, 0.008, 0.2) };
+    const s = serverCpuSummary(null, [first, { ...L2, hostCpu: host(0, 0, 0.004, 0.6) }]);
+    expect(s?.hostCpu).toEqual({ seconds: 80, steal: 0.01, irq: 0.001, softirq: 0.005, idle: 0.5 });
+  });
+
+  it("takes the machine's CPU shares from the minutes that have them", () => {
+    const s = serverCpuSummary(L0, [{ ...L1, hostCpu: null }, L2]);
+    expect(s?.hostCpu).toEqual({
+      seconds: 60,
+      steal: 0.006,
+      irq: 0.002,
+      softirq: 0.002,
+      idle: 0.7,
+    });
+    const gap = serverCpuSummary(null, [{ ...L1, hostCpu: { ...L1.hostCpu, irq: null } }]);
+    expect(gap?.hostCpu).toEqual({
+      seconds: 60,
+      steal: 0.02,
+      irq: null,
+      softirq: 0.006,
+      idle: 0.62,
+    });
+  });
+
+  it("has no machine CPU shares from a server that doesn't report them", () => {
+    const strip = ({ hostCpu: _, ...rest }: typeof L1) => rest;
+    const s = serverCpuSummary(strip(L0), [strip(L1), strip(L2)]);
+    expect(s?.hostCpu).toBeNull();
+    expect(s?.sched).toEqual({ seconds: 120, runMs: 35400, waitMs: 12000, slices: 17900 });
+    expect(serverCpuSummaryText(s)).not.toContain('host cpu');
+    expect(cpuText(strip(L1))).not.toContain('host cpu');
+  });
+
+  it("is not null when a minute has only the machine's CPU shares", () => {
+    const s = serverCpuSummary(null, [{ ...W1, hostCpu: host(0.02, 0.002, 0.006, 0.62) }]);
+    expect(s?.hostCpu).toEqual({
+      seconds: 60,
+      steal: 0.02,
+      irq: 0.002,
+      softirq: 0.006,
+      idle: 0.62,
+    });
+    expect(serverCpuSummaryText(s)).toBe(
+      'host cpu: steal 2.0 %, irq 0.2 %, softirq 0.6 %, idle 62.0 %',
+    );
   });
 
   it('leaves out a cgroup line the server could not read', () => {
@@ -314,6 +397,8 @@ describe('texts', () => {
     expect(cpuText(null)).toBe('');
     expect(cpuText(W1)).toBe('');
     expect(cpuText(mac(W1, null as unknown as number))).toBe('');
+    expect(cpuText({ ...W1, hostCpu: null })).toBe('');
+    expect(cpuText({ ...W1, hostCpu: { steal: null } })).toBe('');
     expect(serverCpuSummaryText(null)).toBe('');
   });
 
@@ -347,9 +432,12 @@ describe('texts', () => {
     expect(cpuText(L1)).toBe(
       'loop busy 32.0 %; main thread on CPU 31.0 %, waiting 12.0 %; ' +
         'cgroup v2: used 0.33 CPUs, quota 2 CPUs, throttled 3 of 600 periods (12.0 ms); ' +
-        'cpu pressure: container 12.0 %, machine 26.7 %',
+        'cpu pressure: container 12.0 %, machine 26.7 %; ' +
+        'host cpu: steal 2.0 %, irq 0.2 %, softirq 0.6 %, idle 62.0 %',
     );
     expect(cpuText(mac(W1, 0.015))).toBe('loop busy 1.5 %');
+    const partial = { ...L1, hostCpu: { ...L1.hostCpu, irq: null } };
+    expect(cpuText(partial)).toContain('; host cpu: steal 2.0 %, softirq 0.6 %, idle 62.0 %');
     const unlimited = { ...L1.cgroup, periods: 0, throttled: 0, throttledMs: 0, limitCpus: null };
     expect(cpuText({ ...L1, cgroup: unlimited })).toContain('; cgroup v2: used 0.33 CPUs; cpu');
     const half = { ...L1.cgroup, limitCpus: 0.5 };
@@ -363,7 +451,8 @@ describe('texts', () => {
       'loop busy 30.0 % on average (busiest minute 32.0 %); ' +
         'main thread on CPU 29.5 %, waiting 10.0 %; ' +
         'cgroup v2: used 0.32 CPUs, quota 2 CPUs, throttled 4 of 1200 periods (16.5 ms); ' +
-        'cpu pressure: container 10.0 %, machine 25.0 %',
+        'cpu pressure: container 10.0 %, machine 25.0 %; ' +
+        'host cpu: steal 1.3 %, irq 0.2 %, softirq 0.4 %, idle 66.0 %',
     );
   });
 });

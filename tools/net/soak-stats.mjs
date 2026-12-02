@@ -1,23 +1,28 @@
 /**
  * Pure helpers for tools/net/soak.mjs: the server's tick phases, its CPU per tick and its runtime
  * figures (event-loop delay, GC pauses, event-loop busy time, the main thread's scheduling, the
- * cgroup's CPU time and throttling, CPU pressure) from its /metrics readings, summed up over a run
- * and put into words. No I/O. A server older than a figure leaves it out of /metrics, and one that
- * can't read it (macOS has no cgroup, schedstat or pressure files) reports it as null; then its
- * summary is null and its text empty.
+ * cgroup's CPU time and throttling, CPU pressure, the machine's steal, interrupt and idle shares)
+ * from its /metrics readings, summed up over a run and put into words. No I/O. A server older than
+ * a figure leaves it out of /metrics, and one that can't read it (macOS has no cgroup, schedstat,
+ * pressure or /proc/stat files) reports it as null; then its summary is null and its text empty.
  */
 
 /** The tick phases /metrics reports, in its order. Any other phase it reports comes after. */
 export const TICK_PHASES = ['sim', 'bots', 'snapshots', 'sends', 'other'];
 
 /**
- * The thread's CPU per tick, which /metrics reports in `ticks` beside the phases rather than among
- * them (the phases add up to the tick; these split the same tick another way), with their labels.
+ * The CPU per tick, which /metrics reports in `ticks` beside the phases rather than among them (the
+ * phases add up to the tick; these split the same tick another way), with their labels: `cpu`, the
+ * process's CPU time during the tick (every thread's, so GC and helper threads count too), and
+ * `offCpu`, the rest of the tick's wall time, so a lower bound on its time off a CPU.
  */
 const TICK_CPU = [
   ['cpu', 'on-CPU'],
   ['offCpu', 'off-CPU'],
 ];
+
+/** The machine's CPU shares (0 to 1) that /metrics reports in `runtime.hostCpu`, in its order. */
+const HOST_CPU = ['steal', 'irq', 'softirq', 'idle'];
 
 const isObject = (v) => v !== null && typeof v === 'object';
 const finite = (xs) => xs.filter(Number.isFinite);
@@ -87,9 +92,10 @@ export function phaseSummary(minutes) {
 }
 
 /**
- * The thread's CPU per tick over a run, from the same `ticks` objects as `phaseSummary` and summed
- * up the same way: `cpu`, its CPU time (user and system) in each tick, and `offCpu`, the rest of
- * each tick's wall time, while it wasn't running. Null when no reading has them.
+ * The CPU per tick over a run, from the same `ticks` objects as `phaseSummary` and summed up the
+ * same way: `cpu`, the process's CPU time (user and system, every thread) during each tick, and
+ * `offCpu`, the rest of each tick's wall time, a lower bound on its time off a CPU. Null when no
+ * reading has them.
  */
 export function tickCpuSummary(minutes) {
   const out = {};
@@ -193,6 +199,29 @@ function minuteSums(windows, key, fields) {
 }
 
 /**
+ * The shares `fields` (0 to 1) of the objects at `key` over the minutes that have such an object,
+ * each the mean over the minutes that have it weighted by their length (a plain mean when none of
+ * them has a length), with the seconds those minutes cover (`seconds`). A field none of them has
+ * is null. Null when no minute has the object.
+ */
+function minuteShares(windows, key, fields) {
+  const have = windows.filter((w) => isObject(w[key]));
+  if (have.length === 0) return null;
+  const weight = (w) => (Number.isFinite(w.windowS) && w.windowS > 0 ? w.windowS : 0);
+  const out = { seconds: sumOf(have.map((w) => w.windowS)) };
+  for (const field of fields) {
+    const xs = have.filter((w) => Number.isFinite(w[key][field]));
+    const total = xs.reduce((a, w) => a + weight(w), 0);
+    if (total > 0) {
+      out[field] = round(xs.reduce((a, w) => a + w[key][field] * weight(w), 0) / total);
+    } else {
+      out[field] = meanOf(xs.map((w) => w[key][field]));
+    }
+  }
+  return out;
+}
+
+/**
  * The server's CPU figures over a run, over the same minutes as `runtimeSummary`:
  * - `elu`: the share of the time the event loop was busy (0 to 1), as the mean over the minutes
  *   weighted by their length, and the busiest minute's;
@@ -202,7 +231,10 @@ function minuteSums(windows, key, fields) {
  *   it and for how long, with `version` and the quota in CPUs (`limitCpus`, null when there's no
  *   limit) as the last minute reported them;
  * - `pressure` and `hostPressure`: how long some (`someMs`) or all (`fullMs`) of the container's
- *   runnable tasks, or the whole machine's, waited for a CPU.
+ *   runnable tasks, or the whole machine's, waited for a CPU;
+ * - `hostCpu`: the shares of the whole machine's CPU time (on a VM, the VM's) that the hypervisor
+ *   took for other guests (`steal`), that went to interrupts (`irq`, `softirq`) and that were idle
+ *   (`idle`), each the mean over the minutes weighted by their length.
  * The times are sums over the minutes, each object with the seconds its minutes cover. An object
  * no minute has is null. Null when no minute has any of them (an older server, or no whole minute
  * ended during the run).
@@ -235,8 +267,9 @@ export function serverCpuSummary(start, readings) {
     cgroup,
     pressure: minuteSums(windows, 'pressure', ['someMs', 'fullMs']),
     hostPressure: minuteSums(windows, 'hostPressure', ['someMs', 'fullMs']),
+    hostCpu: minuteShares(windows, 'hostCpu', HOST_CPU),
   };
-  const figures = [out.elu, out.sched, out.cgroup, out.pressure, out.hostPressure];
+  const figures = [out.elu, out.sched, out.cgroup, out.pressure, out.hostPressure, out.hostCpu];
   return figures.some((f) => f !== null) ? out : null;
 }
 
@@ -253,8 +286,9 @@ export function phasesText(phases) {
 }
 
 /**
- * The thread's CPU per tick as 'on-CPU 0.950/6.100/7.800, off-CPU 0.200/2.900/4.100' (average, p99
- * and slow-tick mean in ms), from one reading's `ticks` or from `tickCpuSummary`. '' without them.
+ * The CPU per tick as 'on-CPU 0.950/6.100/7.800, off-CPU 0.200/2.900/4.100' (average, p99 and
+ * slow-tick mean in ms; on-CPU is the process's CPU time in the tick, every thread's), from one
+ * reading's `ticks` or from `tickCpuSummary`. '' without them.
  */
 export function tickCpuText(t) {
   if (!isObject(t)) return '';
@@ -299,8 +333,8 @@ function cpus(ms, seconds) {
 }
 
 /**
- * The scheduler, cgroup and CPU-pressure parts of a CPU text, from one server minute or from a
- * `serverCpuSummary`. `secondsOf(o)` is the time object `o`'s figures cover.
+ * The scheduler, cgroup, CPU-pressure and machine-CPU parts of a CPU text, from one server minute
+ * or from a `serverCpuSummary`. `secondsOf(o)` is the time object `o`'s figures cover.
  */
 function cpuParts(r, secondsOf) {
   const parts = [];
@@ -333,14 +367,22 @@ function cpuParts(r, secondsOf) {
     .filter(([, p]) => isObject(p) && Number.isFinite(p.someMs))
     .map(([label, p]) => `${label} ${share(p.someMs, secondsOf(p))}`);
   if (pressure.length > 0) parts.push(`cpu pressure: ${pressure.join(', ')}`);
+  const host = r.hostCpu;
+  if (isObject(host)) {
+    const bits = HOST_CPU.filter((key) => Number.isFinite(host[key])).map(
+      (key) => `${key} ${fixed(host[key] * 100, 1)} %`,
+    );
+    if (bits.length > 0) parts.push(`host cpu: ${bits.join(', ')}`);
+  }
   return parts;
 }
 
 /**
  * One reading's CPU figures (the server's last whole minute) in words: event-loop busy time, the
  * main thread on a CPU and waiting for one, the cgroup's CPU use (in CPUs, against its quota) and
- * throttling, and CPU pressure in the container and on the machine, the other times as shares of
- * the minute. '' without them.
+ * throttling, CPU pressure in the container and on the machine, the other times as shares of the
+ * minute, and the machine's CPU time stolen by the hypervisor, serving interrupts and idle. ''
+ * without them.
  */
 export function cpuText(r) {
   if (!isObject(r)) return '';

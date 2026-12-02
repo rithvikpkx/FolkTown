@@ -72,13 +72,15 @@
  * added as one more minute; in a run under a minute it includes the end of the warm-up. Late ticks
  * are (late + skipped) / (ticks + skipped) over the measured time. Memory is the peak rssBytes.
  * Where the server reports them, the tick's phases (sim, bots, snapshots, sends, other), its CPU
- * per tick (on-CPU, and off-CPU: the rest of the tick's wall time) and its runtime figures are
- * information, not checks: a phase's average is the mean of the minutes' averages, its p99 the
- * worst minute's, and its slow figure (its mean over the ticks at or above the tick p99) the mean
- * of the minutes', and the CPU per tick is summed up the same way. Event-loop delay is the worst
- * server minute's. GC pauses, event-loop busy time, the main thread's time on a CPU and waiting
- * for one, the cgroup's CPU time and throttling, and CPU pressure are taken over the server
- * minutes that ended during the run, the times as shares of those minutes.
+ * per tick (on-CPU: the process's CPU time in the tick, every thread's; off-CPU: the rest of the
+ * tick's wall time, a lower bound on its time off a CPU) and its runtime figures are information,
+ * not checks: a phase's average is the mean of the minutes' averages, its p99 the worst minute's,
+ * and its slow figure (its mean over the ticks at or above the tick p99) the mean of the minutes',
+ * and the CPU per tick is summed up the same way. Event-loop delay is the worst server minute's.
+ * GC pauses, event-loop busy time, the main thread's time on a CPU and waiting for one, the
+ * cgroup's CPU time and throttling, CPU pressure, and the machine's steal, interrupt and idle
+ * shares are taken over the server minutes that ended during the run, the times as shares of
+ * those minutes (the machine's shares weighted by their length).
  * Traffic is counted by each bot: the WebSocket messages it sent and received over the measured
  * time (payload bytes, without framing), averaged over the bots; the busiest bot and the server's
  * own count are reported alongside. The prediction errors are every bot's error at each snapshot

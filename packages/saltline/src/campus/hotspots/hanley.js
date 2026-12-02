@@ -15,7 +15,7 @@ import { kit, farTex, pbr } from './lib/g5-farwest-kit.js';
 import { std } from './lib/common.js';
 import { brickTex } from './lib/alt-dorms-w-tudor.js';
 import { westSite, picnic, signTex, SU, SV } from './lib/alt-dorms-w-modern.js';
-import { clayTile, hipRoof, panelTex, picketMat, paverTex, cafeSet, shadeSail, vq } from './lib/alt-dorms-w-fh.js';
+import { clayTile, hipRoof, panelTex, picketMat, paverTex, cafeSet, shadeSail, vq, fernMat, ferns } from './lib/alt-dorms-w-fh.js';
 import { upN } from './lib/g5-farwest-kit.js';
 import data from './data/alt-dorms-w.json';
 
@@ -31,13 +31,13 @@ const TOPW = 12.32, WWT = 5.1;
 
 export async function build() {
   const K = kit('hanley', {
-    brick: std({ map: brickTex(81, [112, 50, 38]), roughness: 0.9 }), // dark red-brown blend (arch163)
+    brick: std({ map: brickTex(81, [100, 56, 42]), roughness: 0.9 }), // dark red-brown blend (arch163; sampled pier ~124,87,66 in sun)
     buff: pbr('concrete034', { color: 0xdccfae, rough: 0.85, ns: 0.4 }),
     farW: std({ map: farTex({ wall: '#6e3428', win: '#39444c', frame: '#c9c1aa', bay: 2.35, storey: 4.1, ww: 1.4, wh: 2.6, sill: 0.6 }), roughness: 0.9 }),
     farWW: std({ map: farTex({ wall: '#dcdad4', win: '#3c4650', frame: '#b9bdc0', bay: 2.4, storey: 5.1, ww: 1.6, wh: 2.2, sill: 0.7, speckle: false }), roughness: 0.8 }),
     farG: std({ map: farTex({ wall: '#9aa0a4', win: '#3c4650', frame: '#80868a', bay: 4.3, storey: 4.6, ww: 2.6, wh: 2.6, sill: 1.0, speckle: false }), roughness: 0.6 }),
     roof: clayTile(0x9c9ca2), // red-brown tile-look roof (commons photo, ortho)
-    soffit: std({ color: 0xd8dad8, roughness: 0.6, metalness: 0.05, emissive: 0x6a6c6a }), // light metal soffit, lit by bounce light (arch163) fascia: std({ color: 0x3a3734, roughness: 0.45, metalness: 0.5 }),
+    soffit: std({ color: 0xe4e2dc, roughness: 0.6, metalness: 0.05, emissive: 0xaaa8a2 }), fascia: std({ color: 0x3a3734, roughness: 0.45, metalness: 0.5 }), // light metal soffit, lit by bounce light (arch163)
     alum: std({ color: 0xb9bdc0, roughness: 0.35, metalness: 0.7 }), // clear anodised frames
     beige: std({ color: 0xcdc3ab, roughness: 0.55, metalness: 0.2 }), wpan: std({ color: 0xe7e7e3, roughness: 0.5, metalness: 0.15 }),
     wpanel: std({ map: panelTex({ bg: '#e4e4e0', joint: '#b4b7b6', n: 2 }), roughness: 0.5, metalness: 0.15 }),
@@ -47,6 +47,7 @@ export async function build() {
     plaque: std({ map: signTex('HANLEY HALL', { w: 1024, h: 320, bg: '#2a2725', fg: '#d8cfb8', border: '#d8cfb8', font: 'bold 120px Georgia, "Times New Roman", serif' }), roughness: 0.5, metalness: 0.4 }),
     sail: std({ color: 0xe2d6b6, roughness: 0.9 }), slide: std({ color: 0x3f8f3a, roughness: 0.45 }), sand: std({ color: 0xd6c69e, roughness: 1 }),
     fence: picketMat(), redw: std({ color: 0xa8392c, roughness: 0.8 }), shedw: std({ color: 0x6b4a33, roughness: 0.85 }), seam: std({ color: 0x4c3b30, roughness: 0.5, metalness: 0.4 }),
+    fern: fernMat({ base: [66, 104, 46], seed: 5 }), fern2: fernMat({ base: [92, 112, 52], seed: 9 }), // ostrich fern / sedge-type native planting (arch163)
     pavers: std({ map: paverTex(), roughness: 0.9, polygonOffset: true, polygonOffsetFactor: -3, polygonOffsetUnits: -3 }),
   }, { FAR: 250 });
   const { B, F } = K;
@@ -215,14 +216,17 @@ export async function build() {
     K.fillPoly(B.conc, [P(26, 0), P(f.L, 0), P(f.L, 2.2), P(26, 2.2)], 0.05, 0.3);
     K.fillPoly(B.mulch, [P(1.0, 0.3), P(26, 0.3), P(26, 2.2), P(f.L - 1.5, 2.4), P(f.L - 1.5, 7.0), P(18, 7.0), P(14, 9.5), P(1.0, 9.5)], 0.045, 0.5);
     const pts = []; for (let s = 2.2; s < f.L - 2; s += 1.25) for (const o of [1.0, 2.6, 4.2, 5.8, 7.3, 8.7]) if (!(s > 26 && o < 2.4) && (o < 6.5 || s < 14)) pts.push(P(s + (o % 2.5) * 0.3, o + (Math.sin(s * 3.1 + o) * 0.25)));
-    K.shrubs(pts, 0.58, 0.75); // lush native bed (arch163): dense mounds plus taller clumps between
-    const tall = []; for (let s = 2.8; s < f.L - 2; s += 2.1) for (const o of [1.8, 4.9]) if (!(s > 26 && o < 2.4)) tall.push(P(s + Math.sin(s) * 0.4, o + 0.4)); K.shrubs(tall, 0.5, 1.15);
+    // lush native bed (arch163): a carpet of fern rosettes in two greens, low mounds, and taller clumps between
+    ferns(B.fern, pts.filter((_, i) => i % 3 !== 2), { r: 0.75, h: 0.6 }); ferns(B.fern2, pts.filter((_, i) => i % 3 === 2), { r: 0.6, h: 0.45, n: 9, w: 0.22 });
+    K.shrubs(pts.filter((_, i) => i % 5 === 0), 0.45, 0.55);
+    const tall = []; for (let s = 2.8; s < f.L - 2; s += 2.1) for (const o of [1.8, 4.9]) if (!(s > 26 && o < 2.4)) tall.push(P(s + Math.sin(s) * 0.4, o + 0.4)); K.shrubs(tall.filter((_, i) => i % 2 === 0), 0.5, 1.15);
   }
   { // corner planting by the entrance walk (arch163: lush native bed SW of the door)
     const bed = [[-734.5, 297.4], [-724.1, 297.2], [-724.1, 299.6], [-729.0, 299.7], [-734.5, 300.6]];
     K.fillPoly(B.mulch, bed, 0.045, 0.5);
     const pts = []; for (let x = -733.9; x < -724.6; x += 0.95) for (const z of [297.95, 298.95, 299.85]) if (z < 299.4 || x < -729.4) pts.push([x + Math.sin(x * 2.3 + z) * 0.2, z]);
-    K.shrubs(pts, 0.55, 0.8); K.shrubs([[-732.6, 298.7], [-730.1, 298.4], [-727.4, 298.6], [-725.2, 298.3]], 0.6, 1.25);
+    ferns(B.fern, pts, { r: 0.75, h: 0.62 }); ferns(B.fern2, pts.map(([x, z]) => [x + 0.48, z + 0.3]).filter(([x, z]) => z < 299.6 || x < -729.4), { r: 0.55, h: 0.45, n: 9, w: 0.22 });
+    K.shrubs([[-732.6, 298.7], [-727.4, 298.6]], 0.6, 1.2);
   }
   const birch = [[-765, 309.2], [-757.3, 307.3], [-749.5, 305.5], [-741.6, 303.4], [-736.5, 302.1], [-761.5, 308.3]].map(([x, z]) => [x, z, 'pear', 0.62]);
   { // playground: shade sail, sand pit, slide tower, shed, playhouse, picnic table, picket fence

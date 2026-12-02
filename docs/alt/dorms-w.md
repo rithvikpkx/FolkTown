@@ -95,9 +95,9 @@ Three hero hotspot modules for First Street Towers (2009–10, RATIO Architects)
 
 | id | centre | replaces | near tris | far tris | draws (near/far) | trees | view |
 |---|---|---|---|---|---|---|---|
-| `fst-central` | (−888, 258) | `way/283274998` | 44,537 | 239 | 22 / 6 | 18 | (−888.6, 216), yaw π (looks S at the portal) |
-| `fst-east` | (−824, 268) | `way/283274999` | 36,917 | 225 | 18 / 6 | 20 | (−858, 268), yaw −π/2 (looks E across the court) |
-| `fst-west` | (−954, 268) | `way/283274997` | 36,909 | 225 | 19 / 6 | 18 | (−919.4, 268), yaw π/2 (looks W across the court) |
+| `fst-central` | (−888, 258) | `way/283274998` | 42,877 | 239 | 28 / 6 | 18 | (−888.6, 216), yaw π (looks S at the portal) |
+| `fst-east` | (−824, 268) | `way/283274999` | 34,873 | 225 | 19 / 6 | 20 | (−858, 268), yaw −π/2 (looks E across the court) |
+| `fst-west` | (−954, 268) | `way/283274997` | ~34,870 | 225 | 19 / 6 | 18 | (−919.4, 268), yaw π/2 (looks W across the court) |
 
 The far LOD switches at 250 m (kit `FAR: 250`). New asset files: **0 MB** (only reused repo textures and canvas textures).
 
@@ -140,7 +140,7 @@ The far LOD switches at 250 m (kit `FAR: 250`). New asset files: **0 MB** (only 
 - `EAST_SPEC` mirrored about x = −888.7. The solid is the FSTW GIS ring (68 points). The brick uses a different seed so the two towers do not tile identically.
 - The site is the mirrored `towerSite` rect.
 
-### Photo comparisons (4 rounds)
+### Photo comparisons (6 rounds)
 1. **Round 1**: massing, gables, court and portal against arch142, stock2 and tower-review.
 2. **Round 2**:
    - Sign letters changed from grey metal to white (metalness 0.7 → 0.15, slight emissive), to match stock3.
@@ -152,6 +152,13 @@ The far LOD switches at 250 m (kit `FAR: 250`). New asset files: **0 MB** (only 
    - Downspouts added on Central.
 4. **Round 4**: the roof was still near-black against the photos' mid-grey slate, so it was lightened (slate tint 0xf0ece6). Brick desaturated to (130, 68, 58) to match the brown-red in flickr-48712066906.
 5. **Round 5** (lead review): the brick still read orange-red. Pixel sampling of the brick in the portal and flickr photos against the renders showed the real brick is lighter and much less saturated (mauve brown-red), so `BRICK` went to (124, 82, 74) and the far colours followed. The limestone bay glazing was enlarged (taller lights, slimmer stone bands and mullion) to match the near-continuous glass of the portal bay.
+6. **Round 6** (coordinator critique of `fst-c-portal-sbs`):
+   - **Bay**: projects 1.0 m (was 0.8) with angled cheeks; glazing in 0.32 m deep reveals; limestone spandrel at each floor (sill drip 0.16 proud plus a head band). The limestone carries a small emissive floor so the shaded north bay still reads near-white.
+   - **Punched windows**: 0.22 m reveals in a darker limestone (`stoneR`, for the occlusion), 6-light white sash, proud jambs, a 0.26 m limestone lintel and a 0.11 m projecting sill.
+   - **Portal**: the lobby behind the vestibule glass is lit warm (bright transoms, dimmer below), sconces either side, and the beds before the piers carry plum-leaved shrubs (two layers of arching plum fronds) instead of green blobs.
+   - **Base brick**: the 1-storey community base, the portal face and returns use a darker red-brown brick (128, 64, 54) than the mauve upper brick.
+   - **Downspouts**: dark bronze, one window out from each bay corner, as in the photo. The bollards moved to the walk edge.
+   - The comparison camera was moved to the photo's viewpoint (eye height 2.6 m, 17.6 m out, fov 50).
 
 ### Shots
 Saved in `docs/alt/shots/dorms-w/`:
@@ -241,7 +248,7 @@ Saved shots:
 
 | id | world centre | view | near tris | far tris | draws (far) | replaces |
 |---|---|---|---|---|---|---|
-| `hanley` | (-746, 287) | (-705, 312) toward (-728, 290) | 15.2k | 77 | 36 (8) | way/283275000, way/1072474689 (Fowler link), way/988509816/17/18 (playground sheds) |
+| `hanley` | (-746, 287) | (-705, 312) toward (-728, 290) | 16.6k | 77 | 38 (8) | way/283275000, way/1072474689 (Fowler link), way/988509816/17/18 (playground sheds) |
 
 **What was built.** The walls follow the GIS footprint `hnly`, simplified to its pier lines. The State Street face kinks with the street.
 
@@ -259,7 +266,9 @@ Saved shots:
   - The grey metal-panel block next to it.
   - A name plaque on the corner pier.
   - A red paver patio with concrete bands, 4 black mesh cafe sets and a stainless bollard.
-  - A bioswale with small trees along State Street, and a lush corner bed of mounded and taller planting SW of the door (arch163). The glass is lighter and more reflective.
+  - A bioswale with small trees along State Street, and a lush corner bed SW of the door (arch163): fern rosettes in two greens (canvas alpha fronds, `ferns()`) with a few shrubs. The glass is lighter and more reflective.
+  - Patio pavers (canvas): a light buff-pink field, 0.3 m concrete bands and darker red accent fields with a soldier outline, as in arch163.
+  - Brick darkened toward the photo's sunlit pier (sampled about 124, 87, 66), and the soffit brightened to a cream-white bounce-lit metal. The fascia material was accidentally commented out and is restored.
 - **North and site.**
   - The 1-storey white-panel lab-school wing.
   - The 2-storey link to Fowler.
@@ -287,7 +296,7 @@ Saved shots:
 - No downpipes were modelled, since none show in the photos (they are probably internal).
 - The bioswale birches are stand-ins from the generic tree set.
 - The playground equipment layout is approximate, read from the commons photo and the ortho.
-- The entrance comparison camera is a little off the photo's viewpoint, so the canopy proportions are only checked roughly.
+- The entrance comparison camera now sits on the photo's SE diagonal (fov 75), but the photo's lens is wider still, so the canopy proportions are only checked roughly. The soffit still renders a shade greyer than the sunlit cream in the photo.
 - No interiors.
 
 ## Assets

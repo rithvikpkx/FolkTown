@@ -412,8 +412,37 @@ Per-team asset lists, copied from each team report in `docs/alt/`. Anything mark
 | `engineering-fountain/pavers*` (reused) | see the engineering-fountain team report | as that report | as that report / needs-clearance if unknown |
 | `walk/grass-albedo.jpg` (reused for hedges) | existing repo asset | see `docs/assets.md` | as recorded there |
 | canvas begonia, lattice, far facades | generated in code | FolkTown | n/a |
+| canvas Spanish tile (`spanishTileTexture`, Hovde roofs) | generated in code | FolkTown | n/a |
+| Esri World Imagery ortho tiles (roof-plan reference only, not shipped; `data/raw/alt-academic-core/hovde/ortho20.jpg`) | https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer | Esri, Maxar, Earthstar Geographics | needs-clearance (reference use only) |
 | Beering assets | see `docs/alt/academic-core/beering.md` | | |
 | Reference photos (not shipped) | `reference/alt/*/sources.txt` | various (listed above) | CC BY / CC BY-SA / PD; others needs-clearance |
+
+### academic-eng (from `docs/alt/academic-eng.md`)
+
+Nothing new is downloaded into the game for these buildings except the statue GLBs. Every other surface reuses textures already in the repo and already recorded by their owners.
+
+| shipped asset | used by | source | author | licence |
+|---|---|---|---|---|
+| `public/campus/hifi/arms/statue.glb`, `statue-far.glb` (0.24 MB) | arms | built by `tools/alt-academic-eng/armstrong-statue.py` from the MakeHuman base mesh, skeleton, targets (https://github.com/makehumancommunity/makehuman/tree/master/makehuman/data) and system assets `male_casualsuit05`, `shoes04`, `short02` (https://files.makehumancommunity.org/asset_packs/makehuman_system_assets/makehuman_system_assets_cc0.zip) | MakeHuman team | CC0 |
+| `hifi/g5-farwest/bricks085` PBR set | arms | https://ambientcg.com/view?id=Bricks085 | ambientCG | CC0 |
+| `walk/walc/limestone-hifi.jpg`, `brick-hifi.jpg`, `brick-n.jpg`, `roof-tile*.jpg`, `hifi/walc/pavers.jpg` | arms, phys, dsai | reused from the WALC module, recorded in its notes | see WALC | see WALC |
+| `walk/concrete-albedo.jpg`, `pavers-albedo.jpg`, `grass-albedo.jpg` | all | reused from the base walk scene, recorded in `docs/assets.md` | see there | see there |
+| procedural canvas textures (far-LOD bay atlases, signs, glass, soffit panels) | all | generated in code | n/a | n/a |
+
+Reference photographs are not shipped. They are only used for modelling and the side-by-side shots in `docs/alt/shots/academic-eng/`. Each file's URL, author, licence and size is listed in `reference/alt/<id>/sources.txt`:
+
+| id | photos | licences (summary) | `needs-clearance` |
+|---|---|---|---|
+| arms | 23 | Commons: Julian Herzog CC BY 4.0, Diego Delso CC BY-SA 3.0, JMoga11 CC BY-SA 4.0, Alexeenko CC0. Flickr: rogersmj BY-NC, thoth188 BY-NC-SA, David441491 BY-NC-ND, boilermakerWes BY-NC-ND, English106 BY 2.0 | the 10 NC/ND Flickr images |
+| potr | 5 + ortho note | Purdue CoE page, Flickr jkozik and BoilerMap (all rights reserved), BSA LifeStructures photo. Aerial crops (Esri, IndianaMap CC0) scratch only | 5 |
+| phys | 8 | Julian Herzog CC BY 4.0, Tichnor Brothers public domain, Boston Public Library BY 2.0; Flickr davydeagle, BoilerMap, laurenkdavis (all rights reserved), thoth188 BY-NC-SA | 5 |
+| bhee | 2 | Purdue ECE news (photographer not credited) | both |
+| msee | 3 | Purdue ECE pages (unknown), Jainrajat11 CC BY-SA 3.0 | 2 |
+| dsai | 3 | JMoga11 CC BY-SA 4.0, MSKTD & Associates architect photo (all rights reserved) | 1 |
+| me | 19 | Commons: Alh225 CC BY-SA 4.0, Diego Delso CC BY-SA 3.0, Chris Light CC BY-SA 3.0, Jasari and Tichnor Brothers public domain, Amerique, Geek404 | 0 |
+| frny | 10 | Commons: Okla201919 CC BY-SA 4.0; Flickr all rights reserved (BoilerMap, Schmidt Associates, bellanox, Aim's Knitting) | 9 |
+| hamp | 11 | Flickr: artistmac BY-SA 2.0; the rest all rights reserved (BoilerMap, bellanox, JFeister, janedsh) | 10 |
+| arms statue | 2 | Flickr David441491 BY-NC-ND 2.0 (see `academic-eng/arms-statue.md`) | both |
 
 ### airport (from `docs/alt/airport.md`)
 
@@ -423,6 +452,27 @@ Per-team asset lists, copied from each team report in `docs/alt/`. Anything mark
 | Ortho imagery (measurement, field mask) | IGIO / IndianaMap 2023 statewide orthoimagery | State of Indiana | public domain / CC0 |
 | `det-concrete.jpg` | https://ambientcg.com/view?id=Concrete042A | ambientCG (Lennart Demes) | CC0 |
 | `det-asphalt.jpg` | https://ambientcg.com/view?id=Asphalt026C | ambientCG (Lennart Demes) | CC0 |
+
+### athletics (from `docs/alt/athletics.md`)
+
+All references are photographs used for modelling reference only (not shipped as textures unless noted).
+
+| File | Source | Author | Licence |
+|---|---|---|---|
+| ross-ade/commons-c034.jpg | https://commons.wikimedia.org/wiki/File:NightBlockP.JPG | Ezipper | Public domain |
+| ross-ade/commons-c036.jpg | https://commons.wikimedia.org/wiki/File:Ross-Ade_Stadium.jpg | Lectrician2 | CC BY-SA 4.0 |
+| ross-ade/commons-c038.jpg | https://commons.wikimedia.org/wiki/File:RossAde.JPG | Tstuddud at English Wikipedia | Public domain |
+| ross-ade/commons-ross-01.jpg | https://commons.wikimedia.org/wiki/File:Ross-Ade_stadium.jpg | Qsthomson | CC BY-SA 3.0 |
+| ross-ade/ps-ross-p01…p17.jpg | https://purduesports.com/facilities/ross-ade-stadium | Purdue Athletics | needs-clearance |
+| mackey/commons-mackey-01.jpg, 02.jpg | https://commons.wikimedia.org/wiki/File:Mackey_Arena_Purdue_University_2016_01.jpg (and _02) | Julian Herzog | CC BY 4.0 |
+| mackey/commons-mackey-04.jpg | https://commons.wikimedia.org/wiki/File:MackeyA.jpg | Family guy85 at English Wikipedia | Public domain |
+| mackey/ps-mackey-p00…p24.jpg | https://purduesports.com/facilities/mackey-arena | Purdue Athletics | needs-clearance |
+| mackey/ps-holloway-p00.jpg | https://purduesports.com/facilities/holloway-gymnasium | Purdue Athletics | needs-clearance |
+| kozuch/ps-mollenkopf-p00.jpg | https://purduesports.com/facilities/mollenkopf-athletic-center | Purdue Athletics | needs-clearance |
+| lambert/commons-lambert-01.jpg | https://commons.wikimedia.org/wiki/File:Purdue_fieldhouse_and_gymnasium,_Purdue_University,_West_Lafayette,_Indiana_(77515).jpg | Tichnor Brothers | Public domain |
+| lambert/ps-lambert-p00.jpg, p01.jpg | https://purduesports.com/facilities/lambert-fieldhouse | Purdue Athletics | needs-clearance |
+
+Geometry and textures for the modules are generated in code (canvas textures); no external models or texture files are shipped yet.
 
 ### context (from `docs/alt/context.md`)
 
@@ -437,6 +487,34 @@ Per-team asset lists, copied from each team report in `docs/alt/`. Anything mark
 | RoofingTiles003 | https://ambientcg.com/view?id=RoofingTiles003 | ambientCG (Lennart Demes) | CC0 |
 | Concrete031 | https://ambientcg.com/view?id=Concrete031 | ambientCG (Lennart Demes) | CC0 |
 | Building footprints and tags, trees, woods, roads, barriers, golf, playgrounds, towers (veg and land bakes) | https://overpass-api.de (OpenStreetMap) | OSM contributors | ODbL |
+
+### dorms-north (from `docs/alt/dorms-north.md`)
+
+No new external files were added by this team so far. All textures are already in the repo and recorded in `docs/assets.md`:
+- `hifi/g5-farwest/bricks085`, `concrete034`: ambientCG, CC0.
+- `hifi/cary-quad/roof.jpg` and `roof_n.jpg`: Poly Haven `roof_slates_02`, Rob Tuytel, CC0.
+- `walk/pavers`, `concrete`, `asphalt` and `grass` albedos: see `docs/assets.md`.
+- Mulch and far-LOD facade textures are drawn on a canvas in code.
+
+Reference photographs are used for comparison only and are not shipped. The source URL, author and licence of each are listed per building in:
+- `reference/alt/owen/sources.txt`: Purdue Housing, Purdue Exponent, Esri aerial. All needs-clearance.
+- `reference/alt/tarkington/sources.txt`: Purdue Housing, Purdue Exponent, Esri aerial. All needs-clearance.
+- `reference/alt/wiley/sources.txt`:
+  - Purdue Housing, Scholer Corporation, Purdue News Service, Purdue Exponent, Flickr (sajidmc) and Esri: needs-clearance.
+  - Flickr agius: CC BY 2.0.
+- `reference/alt/ford/sources.txt`: Scholer Corporation, Flickr (woody86, studentlifeatpurdue), Purdue Exponent, Esri. All needs-clearance.
+- `reference/alt/cary-quad/sources.txt`: Purdue Exponent, Flickr, Purdue Housing, Esri. Needs-clearance unless marked otherwise there.
+
+### dorms-w (from `docs/alt/dorms-w.md`)
+
+No new binary assets. Every texture is generated on canvas in code or is a shared CC0 texture already in the repo.
+
+| asset | used for | source | author | licence |
+|---|---|---|---|---|
+| `public/campus/hifi/academic-core/univ-slate-col.jpg`, `-nrm.jpg` (shared, academic-core team) | Windsor slate roofs | https://polyhaven.com/a/roof_slates_03 | Poly Haven | CC0 |
+| brick, limestone, membrane, sign, glass and window textures | all modules | generated in code (`canvasTex`) | dorms-w | n/a |
+
+Reference photographs, which are not shipped in the build, are listed with URL, author and licence in each `reference/alt/<building>/sources.txt`. Files marked `needs-clearance` there are reference only and appear in the build only as side-by-side comparison shots in `docs/alt/shots/dorms-w/`.
 
 ### fields-corec (from `docs/alt/fields-corec.md`)
 
@@ -504,6 +582,34 @@ fl-007-3852517788.jpg	https://www.flickr.com/photos/40960234@N02/3852517788/	Pur
 fl-039-8738798330.jpg	https://www.flickr.com/photos/75594234@N08/8738798330/	PurdueRecWell	all rights reserved (needs-clearance)	CoRec-Spring 2013 40
 ```
 
+### arms (23 files, 0 needs-clearance)
+
+```text
+commons-Gateway-to-the-Future-Arch-Purdue-University-2016-01.jpg | https://commons.wikimedia.org/wiki/File:Gateway_to_the_Future_Arch_Purdue_University_2016_01.jpg | Julian Herzog (Website) | CC BY 4.0 | 2016-12-19 09:01:14 | 5624x3374
+commons-Neil-Armstrong-Hall-Between-the-Purdue-Arch.jpg | https://commons.wikimedia.org/wiki/File:Neil_Armstrong_Hall_Between_the_Purdue_Arch.jpg | JMoga11 | CC BY-SA 4.0 | 11/09/2018 (accordin | 4160x3120
+commons-Neil-Armstrong-Hall-of-Engineering-Purdue-University-2016-01.jpg | https://commons.wikimedia.org/wiki/File:Neil_Armstrong_Hall_of_Engineering_Purdue_University_2016_01.jpg | Julian Herzog (Website) | CC BY 4.0 | 2016-08-11 19:48:36 | 5433x6992
+commons-Neil-Armstrong-Hall-of-Engineering-Purdue-University-2016-02.jpg | https://commons.wikimedia.org/wiki/File:Neil_Armstrong_Hall_of_Engineering_Purdue_University_2016_02.jpg | Julian Herzog (Website) | CC BY 4.0 | 2016-09-18 10:21:14 | 5207x3476
+commons-Neil-Armstrong-Hall-of-Engineering-Purdue-University-2016-03.jpg | https://commons.wikimedia.org/wiki/File:Neil_Armstrong_Hall_of_Engineering_Purdue_University_2016_03.jpg | Julian Herzog (Website) | CC BY 4.0 | 2016-08-11 19:47:24 | 5607x3761
+commons-Neil-Armstrong-Hall-of-Engineering-Purdue-University-2016-04.jpg | https://commons.wikimedia.org/wiki/File:Neil_Armstrong_Hall_of_Engineering_Purdue_University_2016_04.jpg | Julian Herzog (Website) | CC BY 4.0 | 2016-08-11 19:51:41 | 3896x3118
+commons-Neil-Armstrong-Hall-of-Engineering-Purdue-University-2016-05.jpg | https://commons.wikimedia.org/wiki/File:Neil_Armstrong_Hall_of_Engineering_Purdue_University_2016_05.jpg | Julian Herzog (Website) | CC BY 4.0 | 2016-08-11 20:46:25 | 5981x3993
+commons-Neil-Armstrong-Hall-of-Engineering-StadiumAveEntrance.jpg | https://commons.wikimedia.org/wiki/File:Neil_Armstrong_Hall_of_Engineering_StadiumAveEntrance.png | Alexeenko | CC0 | 2018-09-13 | 1786x1426
+commons-Purdue-University-West-Lafayette-Indiana-Estados-Unidos-2012-10-15-DD-22.jpg | https://commons.wikimedia.org/wiki/File:Purdue_University,_West_Lafayette,_Indiana,_Estados_Unidos,_2012-10-15,_DD_22.jpg | Diego Delso | CC BY-SA 3.0 | 2012-10-15 18:38:31 | 4594x2980
+commons-Purdue-University-West-Lafayette-Indiana-Estados-Unidos-2012-10-15-DD-24.jpg | https://commons.wikimedia.org/wiki/File:Purdue_University,_West_Lafayette,_Indiana,_Estados_Unidos,_2012-10-15,_DD_24.jpg | Diego Delso | CC BY-SA 3.0 | 2012-10-15 18:40:35 | 4894x3504
+ov-Armstrong-dadc9b.jpg | https://www.flickr.com/photos/75138551@N00/3276031612 | rogersmj | by-nc 2.0 | Armstrong | 1024x721
+ov-Neil-Armstrong-Hall-of-Engineering-Purdue-Universi-c08684.jpg | https://www.flickr.com/photos/79578372@N00/3147539074 | thoth188 | by-nc-sa 2.0 | Neil Armstrong Hall of Engineering, Purdue University | 1024x687
+ov-Neil-Armstrong-Hall-of-Engineering-Purdue-Universi-b3be56.jpg | https://www.flickr.com/photos/79578372@N00/3146706855 | thoth188 | by-nc-sa 2.0 | Neil Armstrong Hall of Engineering, Purdue University | 1024x687
+ov-Purdue-University-08-04-2013-Neil-Armstrong-Statue-098417.jpg | https://www.flickr.com/photos/97578613@N08/13188964845 | David441491 | by-nc-nd 2.0 | Purdue University 08-04-2013 - Neil Armstrong Statue 1 | 1024x876
+ov-Purdue-University-08-04-2013-Neil-Armstrong-Statue-764715.jpg | https://www.flickr.com/photos/97578613@N08/13188976695 | David441491 | by-nc-nd 2.0 | Purdue University 08-04-2013 - Neil Armstrong Statue 2 | 840x1024
+ov-Neil-Armstrong-Hall-of-Engineering-Purdue-Universi-1e7690.jpg | https://www.flickr.com/photos/79578372@N00/3147539134 | thoth188 | by-nc-sa 2.0 | Neil Armstrong Hall of Engineering, Purdue University | 1024x687
+ov-IMG-0123-2-9793a8.jpg | https://www.flickr.com/photos/47381479@N04/4358011938 | English106 | by 2.0 | IMG_0123.2 | 1024x674
+ov-Purdue-University-08-04-2013-Neil-Armstrong-Hall-O-71d5dd.jpg | https://www.flickr.com/photos/97578613@N08/13189263004 | David441491 | by-nc-nd 2.0 | Purdue University 08-04-2013 - Neil Armstrong Hall Of Engineering Sign | 1024x734
+ov-IMG-0123-222-0aa7c9.jpg | https://www.flickr.com/photos/47381479@N04/4358012140 | English106 | by 2.0 | IMG_0123.222 | 1024x719
+ov-Purdue-University-08-04-2013-Armstrong-Hall-of-Eng-7e04e5.jpg | https://www.flickr.com/photos/97578613@N08/13188960265 | David441491 | by-nc-nd 2.0 | Purdue University 08-04-2013 - Armstrong Hall of Engineering 2 | 809x1024
+ov-Neil-Armstrong-Hall-of-Engineering-Purdue-Universi-7029a4.jpg | https://commons.wikimedia.org/w/index.php?curid=151494104 | Julian Herzog (Website) | by 4.0 | Neil Armstrong Hall of Engineering Purdue University 2016 04 | 3896x3118
+ov-Neil-Armstrong-Hall-of-Engineering-bbbeb9.jpg | https://www.flickr.com/photos/36607954@N05/3609484780 | boilermakerWes | by-nc-nd 2.0 | Neil Armstrong Hall of Engineering | 768x1024
+ov-Purdue-University-08-04-2013-Armstrong-Hall-of-Eng-add7fe.jpg | https://www.flickr.com/photos/97578613@N08/13189247324 | David441491 | by-nc-nd 2.0 | Purdue University 08-04-2013 - Armstrong Hall of Engineering 1 | 1024x676
+```
+
 ### beering (37 files, 37 needs-clearance)
 
 ```text
@@ -544,6 +650,13 @@ w39.jpg	https://bloximages.newyork1.vip.townnews.com/purdueexponent.org/content/
 w40.jpg	https://bloximages.newyork1.vip.townnews.com/purdueexponent.org/content/tncms/assets/v3/editorial/8/6a/86aa4050-1c2e-11e8-9722-7b33790bc520/5a9612e6d1341.image.jpg?resize=750%2C500	purdueexponent	unknown (needs-clearance)	750x500
 w41.jpg	https://bloximages.newyork1.vip.townnews.com/purdueexponent.org/content/tncms/assets/v3/editorial/2/25/2258c9c2-b8cb-11eb-b102-aba74fa50136/60a5509fe4e38.image.jpg	purdueexponent	unknown (needs-clearance)	1176x1762
 w42.jpg	https://localist-images.azureedge.net/photos/40217728193395/card@2x/46173948443d1a464d09536ff4cdde3b5fdb5a5d.jpg	https://events.purdue.edu/steven_c_beering_hall_of_lib_arts_ed	unknown (needs-clearance)	956x620
+```
+
+### bhee (2 files, 2 needs-clearance)
+
+```text
+century-bhee.jpg | https://engineering.purdue.edu/ECE/News/2025/a-century-of-circuits-and-community-purdues-electrical-engineering-building-turns-100 | Purdue ECE (photographer not credited) | unknown, needs-clearance
+century-ee-web.jpg | https://engineering.purdue.edu/ECE/News/2025/a-century-of-circuits-and-community-purdues-electrical-engineering-building-turns-100 | Purdue ECE / Purdue archives (historic photo) | unknown, needs-clearance
 ```
 
 ### bittinger (16 files, 16 needs-clearance)
@@ -602,11 +715,43 @@ w42.jpg	https://localist-images.azureedge.net/photos/40217728193395/card@2x/4617
 30.jpg	https://commons.wikimedia.org/wiki/File:Hall_of_Music_and_administration_building,_Purdue_University,_West_Lafayette,_Indiana_(77510).jpg	Tichnor Brothers, Publisher	Public domain	3353x2175
 ```
 
-### cary-quad (2 files, 2 needs-clearance)
+### cary-quad (34 files, 32 needs-clearance)
 
 ```text
 cary-cqs-south-gate-tower-from-stadium-ave-housing-01.jpg | https://www.housing.purdue.edu/my-housing/options/residence-halls/cary-quad.html | https://www.housing.purdue.edu/images/_hero/ur-caryquad3.jpg | Purdue University Housing | unknown, needs-clearance
 cary-cqs-south-gate-tower-forecourt-housing-02.jpg | https://www.housing.purdue.edu/my-housing/options/residence-halls/index.html | https://www.housing.purdue.edu/images/_hero/caryquad.jpg | Purdue University Housing | unknown, needs-clearance
+cary-north-side-cqnw-cqne-cqe-from-rossade-pressbox-flickr.jpg | https://www.flickr.com/photos/caryclub/4532085594 | https://live.staticflickr.com/2729/4532085594_c83963ee84_z.jpg | Cary Club (caryclub) | All rights reserved (Flickr), needs-clearance
+cary-north-passage-cqnw-cqne-gables-rossade-flickr.jpg | https://www.flickr.com/photos/english106/4357265015 | https://live.staticflickr.com/4054/4357265015_cbc08c7bcc_b.jpg | English106 | CC BY 2.0
+cary-cqe-courtyard-west-face-flickr.jpg | https://www.flickr.com/photos/david44149/9090330918 | https://live.staticflickr.com/2826/9090330918_df01706de2_b.jpg | David441491 | CC BY-NC-ND 2.0, needs-clearance
+cary-cqs-gate-tower-north-face-courtyard-winter-flickr.jpg | https://www.flickr.com/photos/english106/4357264779 | https://live.staticflickr.com/4025/4357264779_f6afd613be_b.jpg | English106 | CC BY 2.0
+cary-cqs-south-forecourt-tower-and-west-arm-flickr.jpg | https://www.flickr.com/photos/ataindy/8139482275 | https://live.staticflickr.com/8056/8139482275_bc73ed8af8_b.jpg | JFeister (ataindy) | All rights reserved (Flickr), needs-clearance
+cary-cqs-gate-tower-south-face-oblique-flickr.jpg | https://www.flickr.com/photos/caffino54/5039394549 | https://live.staticflickr.com/4138/5039394549_2a445c3064_b.jpg | Sinhahaha (caffino54) | All rights reserved (Flickr), needs-clearance
+cary-cqs-gate-tower-south-face-closeup-flickr.jpg | https://www.flickr.com/photos/david44149/13189539474 | https://live.staticflickr.com/7031/13189539474_9fe3f0304d_b.jpg | David441491 | CC BY-NC-ND 2.0, needs-clearance
+cary-cqs-gate-tower-south-face-flickr-boilermap.jpg | https://www.flickr.com/photos/46322885@N00/63097291 | https://live.staticflickr.com/24/63097291_4f219defb7_b.jpg | BoilerMap | All rights reserved (Flickr), needs-clearance
+cary-wing-entrance-door-detail-flickr.jpg | https://www.flickr.com/photos/david44149/13189498934 | https://live.staticflickr.com/7276/13189498934_4d7b742c52_b.jpg | David441491 | CC BY-NC-ND 2.0, needs-clearance
+cary-wing-quoins-and-bays-detail-flickr.jpg | https://www.flickr.com/photos/-zcox-/5497664501 | https://live.staticflickr.com/5171/5497664501_d624e69668_b.jpg | Zach Cox (-zcox-) | All rights reserved (Flickr), needs-clearance
+cary-main-courtyard-walk-along-wing-flickr.jpg | https://www.flickr.com/photos/sarbruis/1131255959 | https://live.staticflickr.com/1043/1131255959_6a4a51ff51_b.jpg | sarbruis | All rights reserved (Flickr), needs-clearance
+cary-south-lawn-snow-panorama-upper-window-flickr.jpg | https://www.flickr.com/photos/ataindy/5435284904 | https://live.staticflickr.com/5059/5435284904_f882a38f17_b.jpg | JFeister (ataindy) | All rights reserved (Flickr), needs-clearance
+cary-main-courtyard-historic-ww2-flickr.jpg | https://www.flickr.com/photos/caryclub/4531451549 | https://live.staticflickr.com/2495/4531451549_d91d31f05b_b.jpg | Boscher via Cary Club | All rights reserved (Flickr), needs-clearance
+cary-street-sign-cary-quadrangle-flickr.jpg | https://www.flickr.com/photos/axle81401/8917816943 | https://live.staticflickr.com/7312/8917816943_7860929a6a_b.jpg | Alex Luyckx (axle81401) | All rights reserved (Flickr), needs-clearance
+cary-cqs-south-lawn-sign-wall-and-tower-flickr-courthouselover-01.jpg | https://www.flickr.com/photos/courthouselover/53919697466 | https://live.staticflickr.com/65535/53919697466_cf1e450572_b.jpg | courthouselover | All rights reserved (Flickr), needs-clearance
+cary-cqs-south-forecourt-oblique-flickr-courthouselover-02.jpg | https://www.flickr.com/photos/courthouselover/53920053994 | https://live.staticflickr.com/65535/53920053994_e68ba3c388_b.jpg | courthouselover | All rights reserved (Flickr), needs-clearance
+cary-cqs-gate-tower-south-face-wide-flickr-courthouselover-03.jpg | https://www.flickr.com/photos/courthouselover/53920054054 | https://live.staticflickr.com/65535/53920054054_cd64ed30cf_b.jpg | courthouselover | All rights reserved (Flickr), needs-clearance
+cary-south-lawn-sign-wall-cary-quadrangle-flickr-studentlife.jpg | https://www.flickr.com/photos/studentlifeatpurdue/54499550775 | https://live.staticflickr.com/65535/54499550775_2d246b1f2f_b.jpg | Purdue University (studentlifeatpurdue), photographer AN | All rights reserved (Flickr), needs-clearance
+cary-passage-between-wings-bike-racks-flickr-boilermap.jpg | https://www.flickr.com/photos/46322885@N00/64940719 | https://live.staticflickr.com/27/64940719_d938bf901c_b.jpg | BoilerMap | All rights reserved (Flickr), needs-clearance
+cary-cqs-gate-tower-and-west-arm-south-lawn-exponent-2016.jpg | https://www.purdueexponent.org/campus/2-22-16-cary/image_dc2aca44-3375-5cff-83f1-25641281400e.html | https://bloximages.newyork1.vip.townnews.com/purdueexponent.org/content/tncms/assets/v3/editorial/d/c2/dc2aca44-3375-5cff-83f1-25641281400e/56ca5a2ccadf0.image.jpg | Purdue Exponent (staff photographer) | unknown, needs-clearance ("2/22/16 Cary")
+cary-cqs-gate-tower-and-east-arm-oblique-exponent.jpg | https://www.purdueexponent.org/campus/dormitory-stock-photos-cary-quad-4/image_175a10fc-1830-11ec-8bbd-0bd8483cf4b4.html | https://bloximages.newyork1.vip.townnews.com/purdueexponent.org/content/tncms/assets/v3/editorial/1/75/175a10fc-1830-11ec-8bbd-0bd8483cf4b4/61455c3121501.image.jpg | Purdue Exponent (staff photographer) | unknown, needs-clearance ("Dormitory Stock Photos, Cary Quad 4")
+cary-cqs-gate-tower-south-face-frontal-exponent-2020.jpg | https://www.purdueexponent.org/campus/9-9-20-cary-quad/image_53eb9ba8-f2ed-11ea-b66f-dba42777d4b5.html | https://bloximages.newyork1.vip.townnews.com/purdueexponent.org/content/tncms/assets/v3/editorial/5/3e/53eb9ba8-f2ed-11ea-b66f-dba42777d4b5/5f5959c119382.image.jpg | Purdue Exponent (staff photographer) | unknown, needs-clearance ("9/9/20 Cary Quad")
+cary-cqs-south-forecourt-wide-exponent-2020.jpg | https://www.purdueexponent.org/campus/9-9-20-cary-quad/image_4037ec4c-f2ed-11ea-ae91-8bfe8c1245e2.html | https://bloximages.newyork1.vip.townnews.com/purdueexponent.org/content/tncms/assets/v3/editorial/4/03/4037ec4c-f2ed-11ea-ae91-8bfe8c1245e2/5f59599fbb140.image.jpg | Purdue Exponent (staff photographer) | unknown, needs-clearance ("9/9/20 Cary Quad")
+cary-cqs-sign-wall-and-arm-door-exponent.jpg | https://www.purdueexponent.org/campus-building-stock-photos-cary-quad-front-1/image_6e6ac7ec-ed74-11eb-bee4-d7d6c57b97e5.html | https://bloximages.newyork1.vip.townnews.com/purdueexponent.org/content/tncms/assets/v3/editorial/6/e6/6e6ac7ec-ed74-11eb-bee4-d7d6c57b97e5/60fdaa7ce9b20.image.jpg | Purdue Exponent (staff photographer) | unknown, needs-clearance ("Campus Building Stock Photos, Cary Quad Front 1")
+cary-cqs-gate-tower-and-sign-wall-portrait-exponent.jpg | https://www.purdueexponent.org/campus-building-stock-photos-cary-quad-front-2/image_7a0c41de-ed74-11eb-8c06-872fa04ee4bb.html | https://bloximages.newyork1.vip.townnews.com/purdueexponent.org/content/tncms/assets/v3/editorial/7/a0/7a0c41de-ed74-11eb-8c06-872fa04ee4bb/60fdaa90731b5.image.jpg | Purdue Exponent (staff photographer) | unknown, needs-clearance ("Campus Building Stock Photos, Cary Quad Front 2")
+cary-cqs-gate-tower-night-axis-exponent-2024.jpg | https://www.purdueexponent.org/multimedia/purdue-university-west-lafayette-indiana-nighttime/image_cd5e9d60-75d8-11ef-aca3-a708c22db410.html | https://bloximages.newyork1.vip.townnews.com/purdueexponent.org/content/tncms/assets/v3/editorial/c/d5/cd5e9d60-75d8-11ef-aca3-a708c22db410/66eafbed177c2.image.jpg | Purdue Exponent (staff photographer) | unknown, needs-clearance ("9/18/24 Cary Quadrangle")
+cary-north-gables-rossade-scoreboard-exponent.jpg | https://www.purdueexponent.org/campus-building-stock-photos-ross-ade-from-cary/image_54635206-ed74-11eb-87b0-37d202c456cc.html | https://bloximages.newyork1.vip.townnews.com/purdueexponent.org/content/tncms/assets/v3/editorial/5/46/54635206-ed74-11eb-87b0-37d202c456cc/60fdaa5146777.image.jpg | Purdue Exponent (staff photographer) | unknown, needs-clearance ("Campus Building Stock Photos, Ross-Ade from Cary")
+cary-north-parking-drive-toward-rossade-exponent.jpg | https://www.purdueexponent.org/cary-quad/image_1d14f8d8-c468-4153-be17-c41442153323.html | https://bloximages.newyork1.vip.townnews.com/purdueexponent.org/content/tncms/assets/v3/editorial/1/d1/1d14f8d8-c468-4153-be17-c41442153323/68e2d6e509ceb.image.jpg | Purdue Exponent (staff photographer) | unknown, needs-clearance ("Cary Quad")
+cary-courtyard-snow-exponent-2025.jpg | https://www.purdueexponent.org/multimedia/cary-quad-courtyard/image_9f2b4a15-27a1-421d-9087-d5d6b6327b61.html | https://bloximages.newyork1.vip.townnews.com/purdueexponent.org/content/tncms/assets/v3/editorial/9/f2/9f2b4a15-27a1-421d-9087-d5d6b6327b61/6930d2988518a.image.jpg | Purdue Exponent (staff photographer) | unknown, needs-clearance ("Cary Quad courtyard")
+cary-wing-exterior-snow-exponent-2025.jpg | https://www.purdueexponent.org/multimedia/cary-quad-exterior/image_81b55831-425f-4fed-ab61-6b2f47612fb9.html | https://bloximages.newyork1.vip.townnews.com/purdueexponent.org/content/tncms/assets/v3/editorial/8/1b/81b55831-425f-4fed-ab61-6b2f47612fb9/6930cdb158153.image.jpg | Purdue Exponent (staff photographer) | unknown, needs-clearance ("Cary Quad exterior")
+cary-quad-aerial-esri.jpg | https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer | https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/19/{y}/{x} (z19 tiles stitched, cropped; bounds N 40.4332146 S 40.4314058 W -86.9193810 E -86.9165486; ~0.227 m/px, north up) | Esri, Maxar, Earthstar Geographics, GIS User Community | Esri World Imagery terms, needs-clearance
+cary-quad-aerial-esri-grid.jpg | (derived from cary-quad-aerial-esri.jpg) | same tiles with 10 m world grid overlay drawn using the OLD projection (x=(lon+86.91407)*111320*cos(40.42729deg), z=-(lat-40.42729)*110574); prefer recomputing from the lat/lon bounds | Esri, Maxar, Earthstar Geographics | Esri World Imagery terms, needs-clearance
 ```
 
 ### cordova (4 files, 4 needs-clearance)
@@ -618,6 +763,31 @@ fl-029-29756365323.jpg	https://www.flickr.com/photos/127125088@N05/29756365323/	
 fl-039-8738798330.jpg	https://www.flickr.com/photos/75594234@N08/8738798330/	PurdueRecWell	all rights reserved (needs-clearance)	CoRec-Spring 2013 40
 ```
 
+### dsai (3 files, 1 needs-clearance)
+
+```text
+ov-Purdue-s-Schleman-Hall-Green-Roof-North-Section-5254a8.jpg | https://commons.wikimedia.org/w/index.php?curid=82282350 | JMoga11 | by-sa 4.0 | Purdue's Schleman Hall Green Roof North Section | 4160x3120
+ov-Purdue-s-Schleman-Hall-Green-Roof-North-Section-2-17437e.jpg | https://commons.wikimedia.org/w/index.php?curid=82282351 | JMoga11 | by-sa 4.0 | Purdue's Schleman Hall Green Roof North Section 2 | 4160x3120
+msktd-dsai-exterior-v16.jpg | https://www.msktd.com/portfolio/purdue-university-hall-of-data-science-and-ai/ | MSKTD & Associates (architect photo) | all rights reserved, needs-clearance | DSAI SE entrance after renovation
+```
+
+### earhart (12 files, 11 needs-clearance)
+
+```text
+01-tower-dining-wing.jpg | https://www.flickr.com/photos/studentlifeatpurdue/34625614030/ | https://live.staticflickr.com/4245/34625614030_7ba4e0d080_b.jpg | Flickr studentlifeatpurdue Purdue Student Life | All rights reserved (Flickr) [needs-clearance] | Main tower (8 floors over a limestone base storey) with vertical window strips and mauve spandrel panels, louvre panels in some strips, grey metal penthouse; entrance with flat canopy on square precast piers; 'EARHART DINING COURT' low wing at right with statue; lamp post (1024x683)
+02-dining-entrance-wide.jpg | https://www.flickr.com/photos/studentlifeatpurdue/35068704221/ | https://live.staticflickr.com/4240/35068704221_7f4fa75d0c_b.jpg | Flickr studentlifeatpurdue Purdue Student Life | All rights reserved (Flickr) [needs-clearance] | Dining court entrance: flat pinkish-beige canopy fascia with 'EARHART DINING COURT' letters, glass doors, Amelia Earhart statue on round limestone plinth, circular paver plaza, tower behind (1024x680)
+03-dining-entrance-statue.jpg | https://www.housing.purdue.edu/my-housing/options/residence-halls/earhart.html | https://www.housing.purdue.edu/images/_hero/earhart-exterior-statue.jpg | Purdue University Residences | unknown [needs-clearance] | Purdue Housing hero: dining court entrance and statue, canopy letters (1600x900)
+04-dining-entrance-front-sunset.jpg | https://www.purdueexponent.org/campus/general_news/purdue-amelia-earhart-taraia-postponement-conference/article_7fe6b5b8-9238-470a-b88e-43706f91a34f.html | https://bloximages.newyork1.vip.townnews.com/purdueexponent.org/content/tncms/assets/v3/editorial/7/fe/7fe6b5b8-9238-470a-b88e-43706f91a34f/68ffd69b33738.preview.jpg | Alex Osburn / Purdue Exponent | unknown (Purdue Exponent, all rights reserved presumed) [needs-clearance] | Front-on view of dining entrance at golden hour: canopy, second-floor ribbon windows with precast piers, statue on plinth, concrete planters, lamp post (1600x1068)
+05-dining-entrance-oblique.jpg | https://www.purdueexponent.org/campus/dining-halls-shift-to-takeout-model-leaving-students-with-questions/article_b9431a9a-c2d1-11ea-bebb-3f76a799f978.html | https://bloximages.newyork1.vip.townnews.com/purdueexponent.org/content/tncms/assets/v3/editorial/b/90/b90b71a8-c2d1-11ea-9d1d-8f6dc0526c49/5f08a37ba59af.image.jpg | Purdue Exponent | unknown (Purdue Exponent, all rights reserved presumed) [needs-clearance] | Dining entrance oblique with statue and plinth, concrete planter walls, 2020 sign (1600x1200)
+06-dining-entrance-statue-close.jpg | https://www.flickr.com/photos/boilermakerwes/3609478746/ | https://live.staticflickr.com/3337/3609478746_b44ef17acd_b.jpg | Flickr boilermakerWes Wes Jackson | CC BY-NC-ND 2.0 [needs-clearance] | Statue close with dining entrance and canopy letters behind; brick tower edge (768x1024)
+07-dining-wing-snow.jpg | https://www.flickr.com/photos/boilermakerwes/3609459032/ | https://live.staticflickr.com/2482/3609459032_5d1491c510_b.jpg | Flickr boilermakerWes Wes Jackson | CC BY-NC-ND 2.0 [needs-clearance] | Dining wing in snow: long two-storey glazed wing with precast piers, canopy, plaza, handrail, lamp (1024x768)
+08-statue-tower.jpg | https://www.flickr.com/photos/photoaxis/3532115667/ | https://live.staticflickr.com/2380/3532115667_9c66c8c03e_b.jpg | Flickr Lake Effect Kathy Nobles | All rights reserved (Flickr) [needs-clearance] | Statue with tower spandrel strips and canopy behind (685x1023)
+09-statue-tower-snow.jpg | https://www.flickr.com/photos/english106/4357529345/ | https://live.staticflickr.com/2771/4357529345_31daca803a_b.jpg | Flickr English106 English106 | CC BY 2.0 | Statue in snow with tower brick and window strips behind (561x920)
+10-statue-detail-2009.jpg | https://www.purdue.edu/uns/x/2009a/090415BlackwelderEarhart.html | https://www.purdue.edu/uns/images/+2009/earhart-statue-detail.jpg | Purdue News Service | unknown [needs-clearance] | 2009 statue unveiling, tower brick and spandrel strip detail (1069x1600)
+11-statue-unveiling-2009.jpg | https://www.purdue.edu/uns/x/2009a/090415BlackwelderEarhart.html | https://www.purdue.edu/uns/images/+2009/earhart-statue-unveiling.jpg | Purdue News Service | unknown [needs-clearance] | 2009 unveiling ceremony at the dining entrance; tower facade and canopy (1600x1071)
+12-context-dusk-aerial.jpg | https://www.flickr.com/photos/ataindy/4062110968/ | https://live.staticflickr.com/2687/4062110968_640358c17d_b.jpg | Flickr JFeister John Feister | All rights reserved (Flickr) [needs-clearance] | Elevated dusk view (caption: 'From left to right: Earhart Hall, First Street Towers, and Harrison Hall'): Earhart at left, lawn walks and lamps between halls (1024x683)
+```
+
 ### folk-field (4 files, 4 needs-clearance)
 
 ```text
@@ -627,10 +797,126 @@ fl-039-8738798330.jpg	https://www.flickr.com/photos/75594234@N08/8738798330/	Pur
 04-team-building-rear-entrance-towers.jpg | https://cdfl.com/purdue-university-folk-field (image: https://images.squarespace-cdn.com/content/v1/5e5d7e27c9d384390620df61/cd82232b-2ad6-4945-9314-9c70a0fbacb8/Folk+Resized+5.jpg?format=1500w) | Jeffrey Jacobs Photography for CDFL Architects | unknown needs-clearance
 ```
 
-### ford (1 files, 1 needs-clearance)
+### ford (6 files, 6 needs-clearance)
 
 ```text
 ford-south-plaza-glass-wall-curved-prow-scholer-01.jpg | http://www.scholer.com/portfolio/education/colleges_universities/pu_wl/ford_dining.html | http://www.scholer.com/images/portfolio/education/colleges_universities/pu_wl/ford_dining/0201-17.jpg | Scholer Corporation (architect) | unknown, needs-clearance
+ford-south-face-from-stadium-ave-flickr-woody86.jpg | https://www.flickr.com/photos/woody86/1227486836 | https://live.staticflickr.com/1289/1227486836_778fb1b97a_b.jpg | woody86 | All rights reserved (Flickr), needs-clearance
+ford-se-corner-entrance-sign-flickr-studentlife.jpg | https://www.flickr.com/photos/studentlifeatpurdue/35365955156 | https://live.staticflickr.com/4245/35365955156_c8d9d4fb3b_b.jpg | Purdue University (studentlifeatpurdue) | All rights reserved (Flickr), needs-clearance
+ford-sign-wall-canopy-with-cary-behind-exponent.jpg | https://www.purdueexponent.org/campus-building-stock-photos-ford-dining-court/image_01f3a092-ed75-11eb-8e45-5734e3917aca.html | https://bloximages.newyork1.vip.townnews.com/purdueexponent.org/content/tncms/assets/v3/editorial/0/1f/01f3a092-ed75-11eb-8e45-5734e3917aca/60fdab7475164.image.jpg | Purdue Exponent (staff photographer) | unknown, needs-clearance ("Campus Building Stock Photos, Ford Dining Court")
+ford-aerial-esri.jpg | https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer | https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/19/{y}/{x} (z19 tiles stitched, cropped; bounds N 40.4329880 S 40.4314691 W -86.9204432 E -86.9191450; ~0.227 m/px, north up) | Esri, Maxar, Earthstar Geographics, GIS User Community | Esri World Imagery terms, needs-clearance
+ford-aerial-esri-grid.jpg | (derived from ford-aerial-esri.jpg) | same tiles with 10 m world grid overlay drawn using the OLD projection (x=(lon+86.91407)*111320*cos(40.42729deg), z=-(lat-40.42729)*110574); prefer recomputing from the lat/lon bounds | Esri, Maxar, Earthstar Geographics | Esri World Imagery terms, needs-clearance
+```
+
+### fowler (10 files, 10 needs-clearance)
+
+```text
+arch128-fowler-house-entrance.jpg | https://collections.lib.purdue.edu/campus/buildings/128 | Purdue University (Campus Buildings DB) | unknown (needs-clearance) | present-day main entrance of the 1924 block: limestone surround with "FOWLER HOUSE" lintel, steps, rails, sconces; camera looks N (entrance faces State St, assumed)
+earch1056-poultry-bldg-1924.jpg | https://earchives.lib.purdue.edu/digital/collection/pbuildings/id/1056 | Purdue University (archives, "Exterior photograph of Poultry", undated, c.1924) | unknown (needs-clearance; credit "Courtesy Purdue University Libraries, Archives and Special Collections") | 1924 Poultry Building (= today's Fowler House south block) newly built: long front with off-centre entrance + one end face, hip tile roof with 3 dormers, chimney; camera looks roughly N/NE at the SW corner (assumed)
+earch1057-poultry-bldg-1924b.jpg | https://earchives.lib.purdue.edu/digital/collection/pbuildings/id/1057 | Purdue University archives, undated c.1924 | unknown (needs-clearance) | same building from the other corner, frame house to the left; camera looks roughly N/NW (assumed)
+earch-psd1743-dedication-1924.jpg | https://earchives.lib.purdue.edu/digital/collection/psd/id/1743 | Purdue University archives, 1924-10-15 | unknown (needs-clearance) | dedication crowd; corner of the Poultry Building (hip tile roof, dormer, chimney, brick, limestone sills) at right; direction unknown
+earch1619-roof-dormers-1927.jpg | https://earchives.lib.purdue.edu/digital/collection/pbuildings/id/1619 | Purdue University archives, 1927-11-06 | unknown (needs-clearance) | from the flat roof of the 1927 addition: hipped skylight, rear wall and tile roof of the 1924 block with two dormers and a chimney
+earch1620-roof-skylight-1927.jpg | https://earchives.lib.purdue.edu/digital/collection/pbuildings/id/1620 | Purdue University archives, 1927-11-06 | unknown (needs-clearance) | 1927 addition flat roof with hipped skylight frame under construction
+earch1707-1927-addition-construction.jpg | https://earchives.lib.purdue.edu/digital/collection/pbuildings/id/1707 | Purdue University archives, 1927-09-04 | unknown (needs-clearance) | end wall of the 1927 addition under construction: brick, pilasters, big multi-pane window over a large door opening
+earch1898-1927-addition.jpg | https://earchives.lib.purdue.edu/digital/collection/pbuildings/id/1898 | Purdue University archives, 1927-09-04 | unknown (needs-clearance) | 1927 addition side wall (2 storeys?, flat roof, big multi-pane windows) meeting the 1924 block at left
+earch1899-1927-addition-b.jpg | https://earchives.lib.purdue.edu/digital/collection/pbuildings/id/1899 | Purdue University archives, 1927-09-04 | unknown (needs-clearance) | 1927 addition, other side, with stair/pier at right
+earch1055-fowler-1950s-wing.jpg | https://earchives.lib.purdue.edu/digital/collection/pbuildings/id/1055 | Purdue University archives, undated (1950s) | unknown (needs-clearance) | catalogued as "Poultry"; modernist brick block with a big gridded glass wall and white panel end, flat roof: most likely the 1954-56 Fowler Memorial House (student union B) addition; direction unknown
+```
+
+### frny (10 files, 9 needs-clearance)
+
+```text
+commons-ForneyHall-April2021.jpg | https://commons.wikimedia.org/wiki/File:ForneyHall-April2021.jpg | Okla201919 | CC BY-SA 4.0 | 2021-04-21 13:35:45 | 2016x1512
+fl-64950441.jpg | https://www.flickr.com/photos/46322885@N00/64950441 | BoilerMap | all-rights-reserved (needs-clearance) | Forney Hall of Chemical Engineering | 800x600
+fl-65309192.jpg | https://www.flickr.com/photos/46322885@N00/65309192 | BoilerMap | all-rights-reserved (needs-clearance) | Forney Hall of Chemical Engineering | 800x600
+fl-65308175.jpg | https://www.flickr.com/photos/46322885@N00/65308175 | BoilerMap | all-rights-reserved (needs-clearance) | Forney Hall of Chemical Engineering | 800x600
+fl-65305378.jpg | https://www.flickr.com/photos/46322885@N00/65305378 | BoilerMap | all-rights-reserved (needs-clearance) | Forney Hall of Chemical Engineering | 800x600
+fl-6060254074.jpg | https://www.flickr.com/photos/52939586@N06/6060254074 | Schmidt Associates Photos | all-rights-reserved (needs-clearance) | Forney Addition | 900x727
+fl-6059704417.jpg | https://www.flickr.com/photos/52939586@N06/6059704417 | Schmidt Associates Photos | all-rights-reserved (needs-clearance) | Forney Exterior Existing | 900x717
+fl-6059704259.jpg | https://www.flickr.com/photos/52939586@N06/6059704259 | Schmidt Associates Photos | all-rights-reserved (needs-clearance) | Exterior Entrance | 717x900
+fl-3354488625.jpg | https://www.flickr.com/photos/8299367@N05/3354488625 | Aim's Knitting | all-rights-reserved (needs-clearance) | Chemical Engineering seal | 1024x768
+fl-4176165699.jpg | https://www.flickr.com/photos/44953908@N03/4176165699 | bellanox | all-rights-reserved (needs-clearance) | Chemical engineering building | 768x1024
+```
+
+### fst (29 files, 28 needs-clearance)
+
+```text
+arch142-fstc-north-court-2009.jpg | https://collections.lib.purdue.edu/campus/buildings/142 | Purdue University (Campus Buildings DB) | unknown (needs-clearance) | Central (FSTC) main entrance courtyard just after completion, wide angle: U-shaped north face, limestone centre bay + gable, 1-storey base arcade, arched portal; camera looks S
+earch2935-fstc-north-entrance-2009.jpg | https://earchives.lib.purdue.edu/digital/collection/pbuildings/id/2935 | Purdue University News Service (PPBUC03026), 2009-07-30 | unknown (needs-clearance; archive credit "Courtesy Purdue University Libraries, Archives and Special Collections") | same view as above, "Exterior view of the main entrance to First Street Towers"; camera looks S
+housing-fstc-north-entrance.jpg | https://www.housing.purdue.edu/my-housing/options/residence-halls/first-street.html | Purdue University Residences | unknown (needs-clearance) | Central north face from the circular entrance lawn, wide angle, pole lamps and bollards; camera looks S
+exponent-151110.jpg | https://www.purdueexponent.org/campus/11-10-15-first-street-towers/ (image "11/10/15 First Street Towers") | Purdue Exponent staff | unknown (needs-clearance) | Central north face, ultra wide from First Street (road in foreground) showing both U arms; camera looks S
+exponent-130925.jpg | https://www.purdueexponent.org/campus/9-25-13-first-street-towers/image_0868cef7-49db-540a-9580-5ab359eb0591.html | Purdue Exponent staff | unknown (needs-clearance) | Central north face, limestone bay, entrance sign, lamp posts; camera looks S/SW
+exponent-250914.jpg | https://www.purdueexponent.org/search/?q=first+street+towers&t=image (image "9/14/2025 First Street Towers wide angle") | Purdue Exponent staff | unknown (needs-clearance) | Central north entrance with curving drive, planting beds; camera looks S
+exponent-stock3.jpg | https://www.purdueexponent.org/search/?q=first+street+towers&t=image ("Dormitory Stock Photos, First Street Towers 3") | Purdue Exponent staff | unknown (needs-clearance) | close-up of main entrance: "First Street Towers" letters on brick parapet, limestone arched portal, limestone bay above; camera looks S
+exponent-stock4.jpg | same search ("Dormitory Stock Photos, First Street Towers 4") | Purdue Exponent staff | unknown (needs-clearance) | portrait of entrance bay up to the gable; camera looks S, tilted up
+exponent-stock1.jpg | same search ("Dormitory Stock Photos, First Street Towers 1") | Purdue Exponent staff | unknown (needs-clearance) | Central rear (south) face across the big south lawn, oblique; camera looks N/NE
+exponent-stock2.jpg | same search ("Dormitory Stock Photos, First Street Towers 2") | Purdue Exponent staff | unknown (needs-clearance) | Central south face square on: 3 gables, limestone centre bay, 7-bay 1-storey base (community centre); camera looks N
+flickr-studentlife-34626119490-fstc-entrance.jpg | https://www.flickr.com/photos/149333630@N07/34626119490 | studentlifeatpurdue (Purdue Student Life) | All Rights Reserved (needs-clearance) | Central north entrance with sign, lawn; camera looks S
+flickr-studentlife-48712066906-from-meredith-s.jpg | https://www.flickr.com/photos/149333630@N07/48712066906 | studentlifeatpurdue, Aug 2019 | All Rights Reserved (needs-clearance) | elevated view from Meredith South: FST East north gable end (left foreground), Central east arm gable end, courtyard and 1-storey entrance link with sign, curved paths; camera looks SW
+flickr-studentlife-52534724275-entrance-doors.jpg | https://www.flickr.com/photos/149333630@N07/52534724275 | studentlifeatpurdue | All Rights Reserved (needs-clearance) | interior of Central's glazed entrance vestibule (aluminium storefront doors, sidelights); camera looks out N
+flickr-dheath-2358865139-construction-2008.jpg | https://www.flickr.com/photos/14635125@N06/2358865139 | Denny Heath (dcheath8), 2008-03-24 | All Rights Reserved (needs-clearance) | "New residence hall": FST (East/Central) framed and in yellow sheathing, gables visible, from street with stop sign; camera looks S (approx.)
+flickr-jfeister-4062110968-halls-evening.jpg | https://www.flickr.com/photos/9280188@N04/4062110968 | JFeister | All Rights Reserved (needs-clearance) | "Residence Halls - Purdue University": evening distant view with FST in the middle distance among Earhart/Harrison; direction uncertain
+commons-meredith-s-view-fste-east.jpg | https://commons.wikimedia.org/wiki/File:Purdue_University_campus_from_top_floor_of_Meredith_South_residence_hall.jpg | Shocksingularity | CC0 | from Meredith South top floor: FST East's east face and NE corner gables at right, service drive with turnaround, Hanley at left, State St beyond; camera looks S
+exponent-paley2.jpg | https://www.purdueexponent.org/campus/9-20-23-purdue-unveils-brand-new-sculpture-at-first-street-towers-albert-paley/ | Purdue Exponent staff, 2023-09-20 | unknown (needs-clearance) | Albert Paley sculpture "Envious Composure" in front of a tower limestone bay and gables; direction unverified
+exponent-paley3.jpg | same as above | Purdue Exponent staff | unknown (needs-clearance) | sculpture full height with tower behind; direction unverified
+exponent-paley4.jpg | same as above | Purdue Exponent staff | unknown (needs-clearance) | ribbon cutting at sculpture, tower gables and limestone bay behind; direction unverified
+exponent-delays.jpg | https://www.purdueexponent.org/campus/despite-delays-building-remains-on-schedule/article_376d170c-bc6f-5f30-8cf7-c82d5e49c5b8.html | Amanda Spearing / Purdue Exponent | unknown (needs-clearance) | a tower nearly complete, seen from a street across a parking lot (likely West tower 2009-10); direction unverified
+exponent-fst_social.jpg | https://www.purdueexponent.org/campus/students-social-lives-and-wallets-differ-at-first-street-towers/article_543d6be8-2ce3-5c35-ba33-1449e99dbec8.html | Purdue Exponent | unknown (needs-clearance) | detail: limestone bay with tall mullioned windows rising into a brick gable with limestone bands; camera looks up
+yt-OEPbsImJV9I-fstc-dusk.jpg | https://www.youtube.com/watch?v=OEPbsImJV9I (thumbnail i.ytimg.com) | YouTube uploader ("First St Towers Story" news piece) | unknown (needs-clearance) | Central north face at dusk with lit windows; camera looks S
+yt-OEPbsImJV9I-fstc-arcade.jpg | https://www.youtube.com/watch?v=OEPbsImJV9I | YouTube uploader | unknown (needs-clearance) | Central base: brick piers with limestone surrounds, square openings, arched portal, curving walk; camera looks S/SE
+yt-kA_Kg6XFMW8-tower-review.jpg | https://www.youtube.com/watch?v=kA_Kg6XFMW8 | YouTube uploader ("Purdue University First Street Towers Review"; image looks like an architect's photo) | unknown (needs-clearance) | courtyard face of a side tower (gables, limestone bay, stair glazing strip) with a second tower beyond; direction unverified
+yt-oObMxUOxhfo-ratio-portal.jpg | https://www.youtube.com/watch?v=oObMxUOxhfo | RATIO Architects ("Sneak peek" video) | unknown (needs-clearance) | Central arched entrance portal, flat base canopies either side; camera looks S
+yt-oObMxUOxhfo-ratio-portal2.jpg | https://www.youtube.com/watch?v=oObMxUOxhfo | RATIO Architects | unknown (needs-clearance) | same portal, slightly different frame; camera looks S
+yt-uYk-SKck2n0-timelapse1.jpg | https://www.youtube.com/watch?v=uYk-SKck2n0 | YouTube uploader ("Purdue First Street Towers Construction" time-lapse) | unknown (needs-clearance) | aerial time-lapse frame, towers in white wrap with crane; direction unverified
+yt-uYk-SKck2n0-timelapse2.jpg | https://www.youtube.com/watch?v=uYk-SKck2n0 | YouTube uploader | unknown (needs-clearance) | as above, later frame
+yt-uYk-SKck2n0-timelapse3.jpg | https://www.youtube.com/watch?v=uYk-SKck2n0 | YouTube uploader | unknown (needs-clearance) | as above, brick complete, gabled roofs in dark shingle
+```
+
+### hamp (11 files, 10 needs-clearance)
+
+```text
+fl-4176168821.jpg | https://www.flickr.com/photos/44953908@N03/4176168821 | bellanox | all-rights-reserved (needs-clearance) | Civil engineering building | 1024x768
+fl-64942125.jpg | https://www.flickr.com/photos/46322885@N00/64942125 | BoilerMap | all-rights-reserved (needs-clearance) | Civil Engineering | 800x600
+fl-64942333.jpg | https://www.flickr.com/photos/46322885@N00/64942333 | BoilerMap | all-rights-reserved (needs-clearance) | Civil Engineering | 800x600
+fl-64943424.jpg | https://www.flickr.com/photos/46322885@N00/64943424 | BoilerMap | all-rights-reserved (needs-clearance) | Civil Engineering | 800x600
+fl-64941089.jpg | https://www.flickr.com/photos/46322885@N00/64941089 | BoilerMap | all-rights-reserved (needs-clearance) | Civil Engineering | 800x600
+fl-8508207963.jpg | https://www.flickr.com/photos/9280188@N04/8508207963 | JFeister | all-rights-reserved (needs-clearance) | Civil Engineering Building - Purdue University | 1024x576
+fl-4176169445.jpg | https://www.flickr.com/photos/44953908@N03/4176169445 | bellanox | all-rights-reserved (needs-clearance) | Civil engineering building | 1024x768
+fl-4176170847.jpg | https://www.flickr.com/photos/44953908@N03/4176170847 | bellanox | all-rights-reserved (needs-clearance) | Civil engineering building | 1024x768
+fl-4176929118.jpg | https://www.flickr.com/photos/44953908@N03/4176929118 | bellanox | all-rights-reserved (needs-clearance) | Civil engineering building | 1024x768
+fl-27151693336.jpg | https://www.flickr.com/photos/26329029@N06/27151693336 | artistmac | by-sa 2.0 | Purdue University #59 | 1024x768
+fl-52862246508.jpg | https://www.flickr.com/photos/17346825@N00/52862246508 | janedsh | all-rights-reserved (needs-clearance) | Brian Marches Past the Civil Engineering Building | 1024x768
+```
+
+### hanley (5 files, 4 needs-clearance)
+
+```text
+arch163-hanley-entrance.jpg | https://collections.lib.purdue.edu/campus/buildings/163 | Purdue University (Campus Buildings DB) | unknown (needs-clearance) | State Street (south) entrance corner: 3-storey brick, deep roof overhang, metal-panel canopy box over glazed doors, grey metal-panel volume, paver patio, bioswale with birches, black playground fence; camera looks N/NE
+commons-meredith-s-view-hanley-north.jpg | https://commons.wikimedia.org/wiki/File:Purdue_University_campus_from_top_floor_of_Meredith_South_residence_hall.jpg | Shocksingularity | CC0 | from Meredith South top floor: Hanley north side and hip roof (left), 1-storey white flat-roof lab-school wing, lab-school playground, service drive and parking, FST East (right), State St + Aspire apartments beyond; camera looks S. Green rectangles on Hanley are partly window reflections from the camera's glass.
+flickr-mat231-4410566695-construction-2010.jpg | https://www.flickr.com/photos/25238129@N05/4410566695 | mat231, 2010-03-05 | All Rights Reserved (needs-clearance) | "Construction Site, W State Street", B&W: Hanley steel frame with the big roof overhang outriggers, from State St; camera looks N (approx.)
+yt-y4eUptrav3Q-playground-facade.jpg | https://www.youtube.com/watch?v=y4eUptrav3Q (thumbnail) | YouTube uploader (Miller Child Development Laboratory School video) | unknown (needs-clearance) | Hanley facade with eave seen over the lab-school playground fence; camera looks S (approx.)
+yt-y4eUptrav3Q-fence-banner.jpg | https://www.youtube.com/watch?v=y4eUptrav3Q (thumbnail) | YouTube uploader | unknown (needs-clearance) | "Celebrating 100 years" MCDLS banner on the black playground fence; direction unverified
+```
+
+### harrison (16 files, 16 needs-clearance)
+
+```text
+01-overview-entrance-screenwall.jpg | https://www.housing.purdue.edu/my-housing/options/residence-halls/harrison.html | https://www.housing.purdue.edu/images/_hero/harrison-exterior.jpg | Purdue University Residences | unknown (needs-clearance) | Main entrance side, spring: 1-storey commons with 9 precast breeze-block screen panels between brick piers, glass entrance with steps at right, 8-storey wing corner (brick, limestone base, vertical blue window strip) at right, second wing behind; lawns, curved concrete walks, bike racks
+02-commons-screen-facade-full.jpg | https://www.purdueexponent.org/campus/10-24-20-tailgating-wide-angle/image_53771ad8-1635-11eb-a0fa-6bcb97fb0475.html | https://bloximages.newyork1.vip.townnews.com/purdueexponent.org/content/tncms/assets/v3/editorial/5/37/53771ad8-1635-11eb-a0fa-6bcb97fb0475/5f948ad16d869.image.jpg | Purdue Exponent staff (10/24/2020) | unknown (needs-clearance) | Full length of the commons/connector facade, frontal: 9 screen panels separated by brick piers, white metal fascia, entrance + wing at left with vertical strips, raised mechanical box behind; lawn, walk, hedge
+03-sign-screenwing-penthouse.jpg | https://www.purdueexponent.org/campus/general_news/purdue-bat-rabies-harrison-hall-2026/article_34fcc5d6-a316-4faf-9d76-30aec59ba39f.html | https://bloximages.newyork1.vip.townnews.com/purdueexponent.org/content/tncms/assets/v3/editorial/4/9b/49be51e4-8c82-4a99-b578-e01cf487abe2/6922469eacc07.image.jpg | Purdue Exponent staff (11/22/2025) | unknown (needs-clearance) | Wing end wall with HARRISON HALL letters, screen-wall commons, rooftop mechanical penthouse with exposed steel frame, mass bike parking, autumn tree
+04-wing-end-sign-2018.jpg | https://www.purdueexponent.org/campus/2-28-18-harrison-hall/image_fe8db9b4-1cd6-11e8-a644-dfa47387936d.html | https://bloximages.newyork1.vip.townnews.com/purdueexponent.org/content/tncms/assets/v3/editorial/f/e8/fe8db9b4-1cd6-11e8-a644-dfa47387936d/5a972d8b65f59.image.jpg | Purdue Exponent staff (2/28/2018) | unknown (needs-clearance) | Wing end wall with sign and single vertical window strip near corner, screen-wall connector, second wing beyond, bikes
+05-sign-entrance-2014.jpg | https://www.flickr.com/photos/126326820@N05/14809648838/ | https://live.staticflickr.com/3873/14809648838_27bf347e08_k.jpg | Charlie Su (TheCharlieSu), 2014-08-19 | All Rights Reserved (needs-clearance) | HARRISON HALL letters on brick end wall, entrance at left, limestone base band, vertical glazing strip, bikes
+06-sign-letters-closeup.jpg | https://www.purdueexponent.org/campus/8-10-18-harrison-hall/image_90de5a54-9cd3-11e8-ac58-4fa84e989f4d.html | https://bloximages.newyork1.vip.townnews.com/purdueexponent.org/content/tncms/assets/v3/editorial/9/0d/90de5a54-9cd3-11e8-ac58-4fa84e989f4d/5b6de75fb4d6f.image.jpg | Purdue Exponent staff (8/10/2018) | unknown (needs-clearance) | Close-up looking up: individual metal HARRISON HALL letters on running-bond red brick, corner window strip; good brick/mortar texture reference
+07-tower-through-trees-2023.jpg | https://www.flickr.com/photos/149333630@N07/54499382159/ | https://live.staticflickr.com/65535/54499382159_07f18f15d6_k.jpg | Purdue Student Life (photographer AN), 2023-06-09 | All Rights Reserved (needs-clearance) | Portrait view under a tree: wing with vertical blue window strips, screen commons, Adirondack chairs on lawn
+08-elevated-wing-longside-2016.jpg | https://www.purdueexponent.org/7-22-16-harrison-residence-hall/image_a5b1ee8e-526e-11e6-b534-77e4cd2e1a7b.html | https://bloximages.newyork1.vip.townnews.com/purdueexponent.org/content/tncms/assets/v3/editorial/a/5b/a5b1ee8e-526e-11e6-b534-77e4cd2e1a7b/579618fa1f664.image.jpg | Purdue Exponent staff (7/22/2016) | unknown (needs-clearance) | Elevated view (from a neighbouring tall building): wing long side with paired vertical window strips, plain brick end wall, flat roof with metal coping, steel-framed penthouse on roof, mature trees and walks; gabled First Street-area halls in background
+09-wing-longside-from-lawn-2021.jpg | https://www.purdueexponent.org/campus/1-15-21-purdue-empty-campus-harrison-hall/image_feb73890-5773-11eb-b090-0fe301348472.html | https://bloximages.newyork1.vip.townnews.com/purdueexponent.org/content/tncms/assets/v3/editorial/f/eb/feb73890-5773-11eb-b090-0fe301348472/6002013f2682c.image.jpg | Purdue Exponent staff (1/15/2021) | unknown (needs-clearance) | Winter: wing long side with vertical strips seen across the lawn between Harrison and Hillenbrand; lamp posts, bike racks, curved walks, bare trees
+10-screen-panels-wing-closer.jpg | https://www.purdueexponent.org/campus/10-24-20-tailgating-meghan-gron-bryn-yader-annabelle-hock/image_4b2cbcde-1635-11eb-be9d-d3306526a3bb.html | https://bloximages.newyork1.vip.townnews.com/purdueexponent.org/content/tncms/assets/v3/editorial/4/b2/4b2cbcde-1635-11eb-be9d-d3306526a3bb/5f948ac383e60.image.jpg | Purdue Exponent staff (10/24/2020) | unknown (needs-clearance) | Closer oblique of screen panels and white fascia with the wing behind (people in foreground)
+11-rear-dock-door-brick.jpg | https://www.purdueexponent.org/overcrowded-housing-spaces-9-25-23-back-dock-door/image_bfe02a8e-6dee-11ee-bd66-b3eaaf51ce77.html | https://bloximages.newyork1.vip.townnews.com/purdueexponent.org/content/tncms/assets/v3/editorial/b/fe/bfe02a8e-6dee-11ee-bd66-b3eaaf51ce77/65303690e1ea6.image.jpg | Purdue Exponent staff (9/25/2023) | unknown (needs-clearance) | Back loading dock: white steel door ('The Outback Room'), steel handrail, red running-bond brick with light grey mortar, concrete dock slab
+12-rear-loading-dock-2019.jpg | https://www.purdueexponent.org/campus/students-react-to-temporary-housing/article_341cc466-b1ed-5eb7-a316-bf2c0e1eb611.html | https://bloximages.newyork1.vip.townnews.com/purdueexponent.org/content/tncms/assets/v3/editorial/2/b8/2b816d57-e097-5f3c-9da9-e71638ed4569/610af5859f92d.image.jpg | Purdue Exponent staff (8/19/2019) | unknown (needs-clearance) | Backside near the loading dock: brick wall, white door, yellow-striped pavement
+13-loading-dock-movein-2019.jpg | https://www.purdueexponent.org/8-13-19-temp-housing-move-in/image_2ccda86a-bf6b-11e9-861a-b3c57b4110bc.html | https://bloximages.newyork1.vip.townnews.com/purdueexponent.org/content/tncms/assets/v3/editorial/2/cc/2ccda86a-bf6b-11e9-861a-b3c57b4110bc/5d556fc889c3f.image.jpg | Purdue Exponent staff (8/13/2019) | unknown (needs-clearance) | Move-in at the loading dock: dock edge with yellow paint, brick wall, door to temporary unit, carts
+14-walk-bollards-lamp-2021.jpg | https://www.purdueexponent.org/campus/4-20-21-snow-photos-harrison-hall/image_7cb56f2a-a213-11eb-9f07-973272453757.html | https://bloximages.newyork1.vip.townnews.com/purdueexponent.org/content/tncms/assets/v3/editorial/7/cb/7cb56f2a-a213-11eb-9f07-973272453757/607f33968842d.image.jpg | Purdue Exponent staff (4/20/2021) | unknown (needs-clearance) | Site furniture outside Harrison: wide concrete walk lined with cylindrical concrete bollards, black steel benches, pole lamp with saucer head, hedges; tower faint at left
+15-elevated-dusk-context-2009.jpg | https://www.flickr.com/photos/9280188@N04/4062110968/ | https://live.staticflickr.com/2687/4062110968_7f466f4129_k.jpg | JFeister, 2009-09-03 | All Rights Reserved (needs-clearance) | Elevated dusk view: Earhart, First Street Towers and Harrison (far right edge); context of the SW residence cluster
+16-archival-2004-sign-entrance.jpg | https://earchives.lib.purdue.edu/digital/collection/pbuildings/id/1117 | https://earchives.lib.purdue.edu/iiif/2/pbuildings:1117/full/!1600,1600/0/default.jpg | Purdue University Libraries, Archives and Special Collections / University News Service, 06/24/2004 | Purdue archives, rights unknown (needs-clearance) | 2004: wing end wall with HARRISON HALL letters and corner window strip, entrance steps and glazed commons at right, hedges, brick-paver landing (same image as e-Archives id 2734)
 ```
 
 ### heavilon-site (7 files, 7 needs-clearance)
@@ -645,6 +931,25 @@ w06 https://engineering.purdue.edu/ECN/WebCam/cam91/2024_12_15_13_00.jpg | https
 w09 https://engineering.purdue.edu/ECN/WebCam/cam91/2025_09_16_08_30.jpg | needs-clearance
 ```
 
+### hillenbrand (14 files, 14 needs-clearance)
+
+```text
+01-entrance-octagons-front.jpg | https://www.flickr.com/photos/studentlifeatpurdue/34973795056/ | https://live.staticflickr.com/4222/34973795056_2333b7cb92_b.jpg | Flickr studentlifeatpurdue Purdue Student Life | All rights reserved (Flickr) [needs-clearance] | Main 'HILLENBRAND HALL' entrance seen square-on across the lawn: two octagonal pavilions with green standing-seam hipped roofs and glazed clerestory lanterns flank a low brick entry block; recessed glass doors with two square stone bollards; round raised brick planter in a circular paver plaza; 8-9 storey L wing behind showing dark floor string courses and the taller blank stair/elevator bay at right (1024x683)
+02-entrance-diamond-glazing.jpg | https://www.housing.purdue.edu/my-housing/options/residence-halls/hillenbrand.html | https://www.housing.purdue.edu/images/_hero/hillenbrand-exterior.jpg | Purdue University Residences | unknown [needs-clearance] | Oblique view of the entrance block: banded red brick with charcoal brick bands and diamond (diaper) pattern, green standing-seam metal fascia, 'HILLENBRAND HALL' raised letters on brick over a cantilevered entry soffit, leaded diamond-pattern window glazing, octagon with lantern, curved brick planters with concrete caps, tower behind (1600x900)
+03-entrance-tower-oblique.jpg | https://www.purdue.edu/newsroom/2023/Q3/purdue-trustees-approve-new-residence-hall-with-nearly-900-beds-hillenbrand-hall-south-to-address-increased-demand-for-on-campus-housing-provide-more-space-for-the-data-mine/ | https://www.purdue.edu/newsroom/wp-content/uploads/2024/07/hillenbrand-hallLO.jpg | Purdue University | unknown [needs-clearance] | Entrance block and octagon in front of the tower, from the lawn side; shows tower window rhythm and string courses (800x533)
+04-entrance-close.jpg | https://www.purdueexponent.org/campus/purdue-unveils-multi-year-multi-departmental-learning-community/article_d1958008-6fe8-11e8-aea5-676dae5b8724.html | https://bloximages.newyork1.vip.townnews.com/purdueexponent.org/content/tncms/assets/v3/editorial/d/10/d10e76c6-6fe8-11e8-a6bc-63d696788ffb/5b228bac82ba7.image.jpg | Purdue Exponent file photo | unknown (Purdue Exponent, all rights reserved presumed) [needs-clearance] | Close oblique of entrance: 'HILLENBRAND HALL' letters on brick band, glass doors, bollards, planters, octagon, tower above (1600x1199)
+05-entrance-autumn.jpg | https://www.purdueexponent.org/campus/crime/purdue-hillenbrand-nine-irish-alexander-orange/article_fd21b88e-ab6b-11ef-adf6-1381a0c92343.html | https://bloximages.newyork1.vip.townnews.com/purdueexponent.org/content/tncms/assets/v3/editorial/9/47/947a8e54-1830-11ec-8050-7ba971b681bc/61455d030f914.image.jpg | Purdue Exponent file photo | unknown (Purdue Exponent, all rights reserved presumed) [needs-clearance] | Entrance block and octagon from the other side in autumn; light pole; curved planters; tower with stair bay (1600x1280)
+06-entrance-under-trees.jpg | https://www.housing.purdue.edu/get-reconnected/2023/12/special-feature.html | https://www.housing.purdue.edu/images/get-reconnected/2023/12/campus-photos-summer2023-an-9.jpg | Purdue University Residences | unknown [needs-clearance] | Entrance seen from under trees on the lawn; octagon roof, letters, lamp post (800x534)
+07-octagons-planter-close.jpg | https://www.purdueexponent.org/campus/hillenbrand-resident-reports-two-knives-left-on-bed/article_af41b4f0-abad-11eb-af24-93ce48eb71dc.html | https://bloximages.newyork1.vip.townnews.com/purdueexponent.org/content/tncms/assets/v3/editorial/1/32/132a56fe-b586-580d-ae06-cd416addbd23/608f1cb0d6274.image.jpg | Purdue Exponent file photo | unknown (Purdue Exponent, all rights reserved presumed) [needs-clearance] | Close front view of the two octagons, lantern windows lit, entry block and round brick planter; both tower wings in background (1600x1199)
+08-octagons-wings-lowangle.jpg | https://www.purdueexponent.org/campus/no-foul-play-suspected-in-hillenbrand-student-death/article_d8543e12-d8e9-11e6-9a65-e34c5e241c74.html | https://bloximages.newyork1.vip.townnews.com/purdueexponent.org/content/tncms/assets/v3/editorial/7/8f/78fe6afc-d833-11e6-bbe1-93b0014ee0dc/587686826f608.image.png | Jordan Louie / Purdue Exponent | unknown (Purdue Exponent, all rights reserved presumed) [needs-clearance] | Low-angle view: entrance block with octagon between the two tower wings (NW and SE) whose end bays step up; second octagon roof at right edge (1012x759)
+09-dining-court-sign.jpg | https://www.flickr.com/photos/studentlifeatpurdue/26671956928/ | https://live.staticflickr.com/4746/26671956928_3a598bcfab_b.jpg | Flickr studentlifeatpurdue Purdue Student Life | All rights reserved (Flickr) [needs-clearance] | 'HILLENBRAND DINING COURT' raised white letters on the brick band of the low dining block below green standing-seam fascia; large dining windows; tower wing with paired windows at right; picnic table on paver patio (1024x680)
+10-dining-frontage-plaza.jpg | https://www.purdueexponent.org/campus/hillenbrand-dining-court-closing-for-renovations/article_bdd5df86-d4f5-11ee-8917-9316fa8ef2b3.html | https://bloximages.newyork1.vip.townnews.com/purdueexponent.org/content/tncms/assets/v3/editorial/a/57/a5740f46-d4df-11ee-8196-634ff386d5ee/65dceaaef0071.image.jpg | Madeline Misterka / Purdue Exponent | unknown (Purdue Exponent, all rights reserved presumed) [needs-clearance] | Wide view across a large herringbone/paver plaza to the dining court frontage: low brick block with green fascia, octagon, dining court letters, tower stepping up behind; 2024 (before expansion) (1600x1200)
+11-dining-octagon-tree-move.jpg | https://www.purdue.edu/newsroom/purduetoday/2024/Q1/purdue-grounds-department-relocates-28-trees-ahead-of-residence-hall-construction/ | https://www.purdue.edu/newsroom/wp-content/uploads/2024/06/pt-grounds-trees2-800x533-1.jpg | Purdue University | unknown [needs-clearance] | 2024 tree spade relocating trees next to the dining court octagon with 'HILLENBRAND DINING COURT' letters (site being cleared for South Hall connector) (800x533)
+12-towers-from-street.jpg | https://www.flickr.com/photos/pokuanglin/5186399986/ | https://live.staticflickr.com/4131/5186399986_b8d1e3beff_b.jpg | Flickr albert810 Po-Kuang Lin | All rights reserved (Flickr) [needs-clearance] | Both L-shaped tower wings seen from the street over trees: brown-red brick, punched windows, taller stair/elevator end bays, flat parapets, parked cars along street (1024x768)
+13-construction-1992-plan.jpg | https://www.flickr.com/photos/45009507@N04/5504272581/ | https://live.staticflickr.com/5099/5504272581_54cc1bab68_b.jpg | Flickr Dominic Morrone | All rights reserved (Flickr) [needs-clearance] | May 1992 construction view from McCutcheon (8th floor): octagon roof frames and the diagonal low block under construction, one tower in concrete frame; confirms plan geometry; water tower behind (1024x675)
+14-construction-1991-excavation.jpg | https://www.flickr.com/photos/45009507@N04/5504864612/ | https://live.staticflickr.com/5012/5504864612_4c0e0aab62_b.jpg | Flickr Dominic Morrone | All rights reserved (Flickr) [needs-clearance] | 28 Aug 1991 excavation for the hall, from McCutcheon 8th floor; water tower and campus behind (1024x700)
+```
+
 ### hovde (9 files, 1 needs-clearance)
 
 ```text
@@ -657,6 +962,12 @@ w09 https://engineering.purdue.edu/ECN/WebCam/cam91/2025_09_16_08_30.jpg | needs
 07.jpg	https://commons.wikimedia.org/wiki/File:Purdue_HovdeHall.jpg	unknown	Public domain	800x600
 21.jpg	https://commons.wikimedia.org/wiki/File:EngineeringMall.jpg	Tstuddud at English Wikipedia	Public domain	2560x1920
 22.jpg	https://commons.wikimedia.org/wiki/File:Purdue_Egrfountain_jc.jpg	Geek404	CC BY-SA 3.0	2722x1814
+```
+
+### kozuch (1 files, 1 needs-clearance)
+
+```text
+ps-mollenkopf-p00.jpg | https://purduesports.com/facilities/mollenkopf-athletic-center | Purdue Athletics | needs-clearance
 ```
 
 ### krach (7 files, 6 needs-clearance)
@@ -678,10 +989,197 @@ sasaki-krach-lobby.jpg	https://www.sasaki.com/wp-content/uploads/2019/10/03-HR_K
 02.jpg	https://commons.wikimedia.org/wiki/File:Purdue_5.JPG	User:Deepak	CC BY-SA 3.0	640x480
 ```
 
-### owen (1 files, 1 needs-clearance)
+### lambert (3 files, 2 needs-clearance)
+
+```text
+commons-lambert-01.jpg | https://commons.wikimedia.org/wiki/File:Purdue_fieldhouse_and_gymnasium,_Purdue_University,_West_Lafayette,_Indiana_(77515).jpg | Tichnor Brothers, Publisher | Public domain
+ps-lambert-p00.jpg | https://purduesports.com/facilities/lambert-fieldhouse | Purdue Athletics | needs-clearance
+ps-lambert-p01.jpg | https://purduesports.com/facilities/lambert-fieldhouse | Purdue Athletics | needs-clearance
+```
+
+### mackey (29 files, 26 needs-clearance)
+
+```text
+commons-mackey-01.jpg | https://commons.wikimedia.org/wiki/File:Mackey_Arena_Purdue_University_2016_01.jpg | Julian Herzog (Website) | CC BY 4.0
+commons-mackey-02.jpg | https://commons.wikimedia.org/wiki/File:Mackey_Arena_Purdue_University_2016_02.jpg | Julian Herzog (Website) | CC BY 4.0
+commons-mackey-04.jpg | https://commons.wikimedia.org/wiki/File:MackeyA.jpg | Family guy85 at English Wikipedia | Public domain
+ps-holloway-p00.jpg | https://purduesports.com/facilities/holloway-gymnasium | Purdue Athletics | needs-clearance
+ps-mackey-p00.jpg | https://purduesports.com/facilities/mackey-arena | Purdue Athletics | needs-clearance
+ps-mackey-p01.jpg | https://purduesports.com/facilities/mackey-arena | Purdue Athletics | needs-clearance
+ps-mackey-p02.jpg | https://purduesports.com/facilities/mackey-arena | Purdue Athletics | needs-clearance
+ps-mackey-p03.jpg | https://purduesports.com/facilities/mackey-arena | Purdue Athletics | needs-clearance
+ps-mackey-p04.jpg | https://purduesports.com/facilities/mackey-arena | Purdue Athletics | needs-clearance
+ps-mackey-p05.jpg | https://purduesports.com/facilities/mackey-arena | Purdue Athletics | needs-clearance
+ps-mackey-p06.jpg | https://purduesports.com/facilities/mackey-arena | Purdue Athletics | needs-clearance
+ps-mackey-p07.jpg | https://purduesports.com/facilities/mackey-arena | Purdue Athletics | needs-clearance
+ps-mackey-p08.jpg | https://purduesports.com/facilities/mackey-arena | Purdue Athletics | needs-clearance
+ps-mackey-p09.jpg | https://purduesports.com/facilities/mackey-arena | Purdue Athletics | needs-clearance
+ps-mackey-p10.jpg | https://purduesports.com/facilities/mackey-arena | Purdue Athletics | needs-clearance
+ps-mackey-p11.jpg | https://purduesports.com/facilities/mackey-arena | Purdue Athletics | needs-clearance
+ps-mackey-p12.jpg | https://purduesports.com/facilities/mackey-arena | Purdue Athletics | needs-clearance
+ps-mackey-p13.jpg | https://purduesports.com/facilities/mackey-arena | Purdue Athletics | needs-clearance
+ps-mackey-p14.jpg | https://purduesports.com/facilities/mackey-arena | Purdue Athletics | needs-clearance
+ps-mackey-p15.jpg | https://purduesports.com/facilities/mackey-arena | Purdue Athletics | needs-clearance
+ps-mackey-p16.jpg | https://purduesports.com/facilities/mackey-arena | Purdue Athletics | needs-clearance
+ps-mackey-p17.jpg | https://purduesports.com/facilities/mackey-arena | Purdue Athletics | needs-clearance
+ps-mackey-p18.jpg | https://purduesports.com/facilities/mackey-arena | Purdue Athletics | needs-clearance
+ps-mackey-p19.jpg | https://purduesports.com/facilities/mackey-arena | Purdue Athletics | needs-clearance
+ps-mackey-p20.jpg | https://purduesports.com/facilities/mackey-arena | Purdue Athletics | needs-clearance
+ps-mackey-p21.jpg | https://purduesports.com/facilities/mackey-arena | Purdue Athletics | needs-clearance
+ps-mackey-p22.jpg | https://purduesports.com/facilities/mackey-arena | Purdue Athletics | needs-clearance
+ps-mackey-p23.jpg | https://purduesports.com/facilities/mackey-arena | Purdue Athletics | needs-clearance
+ps-mackey-p24.jpg | https://purduesports.com/facilities/mackey-arena | Purdue Athletics | needs-clearance
+```
+
+### mccutcheon (19 files, 18 needs-clearance)
+
+```text
+01-overview-sign-screenwall.jpg | https://www.housing.purdue.edu/my-housing/options/residence-halls/mccutcheon.html | https://www.housing.purdue.edu/images/_hero/mccutcheon-exterior.jpg | Purdue University Residences | unknown (needs-clearance) | McCUTCHEON HALL letters (superscript c) on brick above limestone-clad base, screen-wall commons running left, steel-framed rooftop penthouse, second wing with side door at left, crabapple blossom
+02-wing-full-longside-2018.jpg | https://www.purdueexponent.org/campus/2-28-18-mccutcheon-hall/image_0125d490-1cd7-11e8-b77e-f3d11cee3b34.html | https://bloximages.newyork1.vip.townnews.com/purdueexponent.org/content/tncms/assets/v3/editorial/0/12/0125d490-1cd7-11e8-b77e-f3d11cee3b34/5a972d8fbb846.image.jpg | Purdue Exponent staff (2/28/2018) | unknown (needs-clearance) | Best massing shot: whole 8-storey wing, end wall with sign + one corner strip, long side with ~13 continuous vertical blue window/spandrel strips, stone base band, flat roof with thin metal coping
+03-corner-sign-2009.jpg | https://www.flickr.com/photos/36607954@N05/3608663073/ | https://live.staticflickr.com/3299/3608663073_708c72d356_k.jpg | Wes Jackson (boilermakerWes), 2009-05-09 | CC BY-NC-ND 2.0 | Corner of 8-storey wing with sign, vertical window strips, limestone base; geotag 40.425466,-86.927642
+04-sign-screenwall-penthouse-2015.jpg | https://www.flickr.com/photos/149333630@N07/34850404282/ | https://live.staticflickr.com/4247/34850404282_09bc97dc1f_k.jpg | Purdue Student Life, 2015-05-13 | All Rights Reserved (needs-clearance) | Wing end with McCUTCHEON HALL letters, tall blue window strip, stone base, screen-block commons and steel-frame penthouse behind, red fire hydrant, shrubs
+05-main-entrance-steps-2015.jpg | https://www.flickr.com/photos/149333630@N07/34881272631/ | https://live.staticflickr.com/4249/34881272631_2972cb7a10_k.jpg | Purdue Student Life, 2015-05-13 | All Rights Reserved (needs-clearance) | Recessed main entrance: wide concrete steps with 2 stainless handrails, glass storefront doors, smooth limestone panel walls, screen-block wall at left, flat fascia, raised planters, brick wing corner with stone base at right. Probably McCutcheon (shot 11 min after DSC_0056 sign photo; Harrison's entrance is identical)
+06-entrance-wing-end-2022.jpg | https://www.purdueexponent.org/campus/police-chief-wiete-talks-to-media-5/image_d73deefc-44c1-11ed-9b10-ef3af722d9a9.html | https://bloximages.newyork1.vip.townnews.com/purdueexponent.org/content/tncms/assets/v3/editorial/d/73/d73deefc-44c1-11ed-9b10-ef3af722d9a9/633da1bcda2d6.image.jpg | Purdue Exponent staff (10/5/2022) | unknown (needs-clearance) | Entrance plaza + glazed entrance pavilion at left, wing end wall with sign and corner strips, Purdue West apartments in background (people in foreground)
+07-wing-service-building-2022.jpg | https://www.purdueexponent.org/campus/10-5-22-mccutcheon-purdue-police/image_d5153644-44a8-11ed-85f1-17cd373c1eff.html | https://bloximages.newyork1.vip.townnews.com/purdueexponent.org/content/tncms/assets/v3/editorial/d/51/d5153644-44a8-11ed-85f1-17cd373c1eff/633d781e40f7b.image.jpg | Purdue Exponent staff (10/5/2022) | unknown (needs-clearance) | Wing in warm light with vertical strips, rooftop penthouse frame, adjacent low 1-storey brick block with precast coping and square windows, parking lot (police car foreground)
+08-sign-autumn-2021.jpg | https://www.flickr.com/photos/149333630@N07/51931451502/ | https://live.staticflickr.com/65535/51931451502_138969cafb_k.jpg | Purdue Student Life, 2021-11-03 | All Rights Reserved (needs-clearance) | Wing end wall with McCUTCHEON HALL letters, window strip, stone base, hedge, autumn tree (student foreground)
+09-silhouette-two-wings-2020.jpg | https://www.purdueexponent.org/campus/11-7-20-daily-photo-sunset-at-mccutcheon/image_05fe319c-220b-11eb-b1b3-f3fc13f41cb2.html | https://bloximages.newyork1.vip.townnews.com/purdueexponent.org/content/tncms/assets/v3/editorial/0/5f/05fe319c-220b-11eb-b1b3-f3fc13f41cb2/5fa865ce89d34.image.jpg | Purdue Exponent staff (11/7/2020) | unknown (needs-clearance) | Sunset silhouette: the two 8-storey wings left and right with the low commons between; profile of roof penthouses
+10-archival-2004-welcome-sign.jpg | https://earchives.lib.purdue.edu/digital/collection/pbuildings/id/2768 | https://earchives.lib.purdue.edu/iiif/2/pbuildings:2768/full/!1600,1600/0/default.jpg | Purdue University Libraries, Archives and Special Collections / University News Service, 2004-07-06 | Purdue archives, rights unknown (needs-clearance) | 2004: blue 'WELCOME TO McCUTCHEON HALL' post sign, wing long side with vertical strips, screen-wall commons at right, walks and lawn (e-Archives 1134 is the same image)
+11-archival-aerial-front-1960s.jpg | https://earchives.lib.purdue.edu/digital/collection/pbuildings/id/831 | https://earchives.lib.purdue.edu/iiif/2/pbuildings:831/full/!1600,1600/0/default.jpg | Purdue University Libraries, Archives and Special Collections, undated (c.1963) | Copyright Purdue University Libraries, all rights reserved (needs-clearance) | Aerial: H plan - two 8-storey wings end-on at left/right, long low commons between with glazed front and canopy, ramps/steps, rooftop penthouses on wings, parking along road, tennis courts behind
+12-archival-aerial-oblique-1960s.jpg | https://earchives.lib.purdue.edu/digital/collection/pbuildings/id/830 | https://earchives.lib.purdue.edu/iiif/2/pbuildings:830/full/!1600,1600/0/default.jpg | Purdue University Libraries, Archives and Special Collections, undated (c.1963) | Copyright Purdue University Libraries, all rights reserved (needs-clearance) | Oblique aerial: both wings and commons, flat roofs, courtyards, surrounding streets and lots; other residence halls behind
+13-archival-wing-end-street-1960s.jpg | https://earchives.lib.purdue.edu/digital/collection/pbuildings/id/832 | https://earchives.lib.purdue.edu/iiif/2/pbuildings:832/full/!1600,1600/0/default.jpg | Purdue University Libraries, Archives and Special Collections, undated (c.1963-65) | Copyright Purdue University Libraries, all rights reserved (needs-clearance) | Street-level: wing end with a single vertical strip, long side with original punched windows, low commons with thin piers/fins, 1960s cars
+14-archival-wings-commons-1960s.jpg | https://earchives.lib.purdue.edu/digital/collection/pbuildings/id/834 | https://earchives.lib.purdue.edu/iiif/2/pbuildings:834/full/!1600,1600/0/default.jpg | Purdue University Libraries, Archives and Special Collections, undated (c.1963-65) | Copyright Purdue University Libraries, all rights reserved (needs-clearance) | Both wings with commons between from across a lawn; shows original window pattern and rooftop boxes
+15-archival-wide-1960s.jpg | https://earchives.lib.purdue.edu/digital/collection/pbuildings/id/828 | https://earchives.lib.purdue.edu/iiif/2/pbuildings:828/full/!1600,1600/0/default.jpg | Purdue University Libraries, Archives and Special Collections, undated (c.1963) | Copyright Purdue University Libraries, all rights reserved (needs-clearance) | Wide view of the long composition: wing, commons with colonnade-like front, second wing
+16-archival-construction-1962.jpg | https://earchives.lib.purdue.edu/digital/collection/pbuildings/id/15 | https://earchives.lib.purdue.edu/iiif/2/pbuildings:15/full/!1600,1600/0/default.jpg | Purdue University Libraries, Archives and Special Collections, undated (construction c.1962) | Copyright Purdue University Libraries, all rights reserved (needs-clearance) | Under construction: both wings topped out, commons being built, open lawn
+17-screen-block-detail-a.jpg | https://www.flickr.com/photos/18756314@N00/2486289323/ | https://live.staticflickr.com/3256/2486289323_dbf070b8d3_k.jpg | Casey A. Dexter (dexterca), 2007-11-13 | All Rights Reserved (needs-clearance) | Close-up of precast screen blocks (interlocking hooked/stepped units), brick wing edge and metal fascia at right. Found via 'McCutcheon Purdue' search but untagged: Harrison/McCutcheon-type screen
+18-screen-block-detail-b.jpg | https://www.flickr.com/photos/18756314@N00/2486293161/ | https://live.staticflickr.com/3237/2486293161_4e66b44338_k.jpg | Casey A. Dexter (dexterca), 2007-11-13 | All Rights Reserved (needs-clearance) | Screen pattern head-on-ish with top fascia and brick pier; glazing visible behind (same series, building unverified)
+19-screen-block-detail-c.jpg | https://www.flickr.com/photos/18756314@N00/2487108240/ | https://live.staticflickr.com/3110/2487108240_5e283a36b0_k.jpg | Casey A. Dexter (dexterca), 2007-11-13 | All Rights Reserved (needs-clearance) | Extreme close-up of screen block depth and profile; sandy buff precast with exposed fine aggregate (same series, building unverified)
+```
+
+### me (19 files, 0 needs-clearance)
+
+```text
+commons-EngineeringMall.jpg | https://commons.wikimedia.org/wiki/File:EngineeringMall.jpg | Tstuddud at English Wikipedia | Public domain | 16 September 2006 (o | 2560x1920
+commons-Engineering-Fountain-Purdue-University-2016-01.jpg | https://commons.wikimedia.org/wiki/File:Engineering_Fountain_Purdue_University_2016_01.jpg | Julian Herzog (Website) | CC BY 4.0 | 2016-09-18 09:29:21 | 8816x4487
+commons-Engineering-Fountain-Purdue-University-2016-02.jpg | https://commons.wikimedia.org/wiki/File:Engineering_Fountain_Purdue_University_2016_02.jpg | Julian Herzog (Website) | CC BY 4.0 | 2016-09-18 09:40:58 | 5374x3322
+commons-Engineering-Fountain-Purdue-University-2016-03.jpg | https://commons.wikimedia.org/wiki/File:Engineering_Fountain_Purdue_University_2016_03.jpg | Julian Herzog (Website) | CC BY 4.0 | 2016-09-18 10:16:54 | 5968x3638
+commons-Engineeringmallentrance.jpg | https://commons.wikimedia.org/wiki/File:Engineeringmallentrance.jpg | English106 | CC BY 2.0 | 2010-02-14 | 1024x515
+commons-Mechanical-Engineering-Building-Purdue-University-West-Lafayette-Indiana-77514-.jpg | https://commons.wikimedia.org/wiki/File:Mechanical_Engineering_Building,_Purdue_University,_West_Lafayette,_Indiana_(77514).jpg | Tichnor Brothers, Publisher | Public domain | between circa 1930 a | 3365x2183
+commons-PurdueCampus-2.jpg | https://commons.wikimedia.org/wiki/File:PurdueCampus_2.JPG | Hmcheng at Chinese Wikipedia | Public domain | 2003-08-02 | 640x480
+commons-Purdue-Egrfountain-jc.jpg | https://commons.wikimedia.org/wiki/File:Purdue_Egrfountain_jc.jpg | Geek404 | CC BY-SA 3.0 | 2008-05-22 | 2722x1814
+commons-Purdue-EngineeringFountain.jpg | https://commons.wikimedia.org/wiki/File:Purdue_EngineeringFountain.jpg |  | Public domain |  | 800x600
+commons-Purdue-EngineeringMall.jpg | https://commons.wikimedia.org/wiki/File:Purdue_EngineeringMall.jpg |  | Public domain |  | 800x600
+commons-Purdue-Engineering-Fountain-angle.jpg | https://commons.wikimedia.org/wiki/File:Purdue_Engineering_Fountain,_angle.JPG | Amerique | CC BY-SA 3.0 | 2009-07-18 | 2592x1944
+commons-Purdue-Engineering-Fountain.jpg | https://commons.wikimedia.org/wiki/File:Purdue_Engineering_Fountain.JPG | Amerique | CC BY 3.0 | 2009-07-18 | 2484x1931
+commons-Purdue-Engineering-Fountain-at-night.jpg | https://commons.wikimedia.org/wiki/File:Purdue_Engineering_Fountain_at_night.jpg | Jasari | Public domain | 2007-04-15 03:54 | 900x547
+commons-Purdue-HovdeHall.jpg | https://commons.wikimedia.org/wiki/File:Purdue_HovdeHall.jpg |  | Public domain |  | 800x600
+commons-Purdue-Mechanical-Engineering-Building.jpg | https://commons.wikimedia.org/wiki/File:Purdue_Mechanical_Engineering_Building.jpg | Alh225 | CC BY-SA 4.0 | 2024-06-20 | 5456x3632
+commons-Purdue-University-West-Lafayette-Indiana-Estados-Unidos-2012-10-15-DD-19.jpg | https://commons.wikimedia.org/wiki/File:Purdue_University,_West_Lafayette,_Indiana,_Estados_Unidos,_2012-10-15,_DD_19.jpg | Diego Delso | CC BY-SA 3.0 | 2012-10-15 18:27:30 | 4680x2847
+commons-Purdue-University-West-Lafayette-Indiana-Estados-Unidos-2012-10-15-DD-26.jpg | https://commons.wikimedia.org/wiki/File:Purdue_University,_West_Lafayette,_Indiana,_Estados_Unidos,_2012-10-15,_DD_26.jpg | Diego Delso | CC BY-SA 3.0 | 2012-10-15 18:50:31 | 5190x3447
+commons-Purdue-University-West-Lafayette-Indiana-Estados-Unidos-2012-10-15-DD-27.jpg | https://commons.wikimedia.org/wiki/File:Purdue_University,_West_Lafayette,_Indiana,_Estados_Unidos,_2012-10-15,_DD_27.jpg | Diego Delso | CC BY-SA 3.0 | 2012-10-15 18:52:30 | 5116x2779
+commons-Purdue-University-Engineering-Quad-Fountain.jpg | https://commons.wikimedia.org/wiki/File:Purdue_University_Engineering_Quad_Fountain.JPG | Chris Light at English Wikipedia | CC BY-SA 3.0 | 2005-04-01 | 640x480
+```
+
+### meredith (20 files, 17 needs-clearance)
+
+```text
+# Virginia C. Meredith Residence Hall (1952, 201 N Martin Jischke Dr). Working copies: max 1600 px, JPEG.
+# Format: filename | source page URL | author | licence | what it shows + compass direction the camera looks
+# Every file without CC0/CC BY is needs-clearance (owner to follow up, per AGENTS.md).
+m-01-east-porch-court-exponent.jpg | https://www.purdueexponent.org/campus/new-dorms-to-be-influenced-by-existing-residences/article_377967e0-ce30-11e8-b55b-fba3ba11dd1c.html | Purdue Exponent (staff photo) | unknown, needs-clearance | Near-frontal view of the main front: the east face of the central core, with the porch, sign, angled NE wing (right) and SE wing (left), and the stair tower at the NE junction. Camera looks W from the east lawn. The best elevation reference.
+m-02-east-porch-sign-stairtower-exponent.jpg | https://www.purdueexponent.org/campus/housing-purdue-transfer-portal-dorms-switching-mid-semester/article_070f9f6e-b260-11ef-a458-0bedc7149c74.html | Purdue Exponent (staff photo, 2024) | unknown, needs-clearance | Oblique view of the porch north end: "MEREDITH HALL" sign, steps with rails, canopy posts, the stair tower with its tall light precast panel, and the NE wing. Camera looks NW/WNW.
+m-03-east-porch-sign-2004-archives.jpg | https://earchives.lib.purdue.edu/digital/collection/pbuildings/id/1136 | Purdue University News Service (2004), Purdue University Archives and Special Collections | All rights reserved, needs-clearance | 2004. East porch with the sign in the foreground, core east face, a conifer at the right junction. Camera looks W/WNW.
+m-04-sign-closeup-exponent.jpg | https://www.purdueexponent.org/campus/crime/meredith-dorm-intrusion-loaner-key/article_e28c017e-d4ff-11ef-a4bb-d7f471b64972.html | Purdue Exponent (staff photo, 2025) | unknown, needs-clearance | Interior signage ("NORTH EAST / NORTH WEST" arrow, "MAIN OFFICE") on a door. Confirms the wing naming (NE, NW, SE, SW). Not an exterior shot.
+m-05-court-lawn-wing-ur.jpg | https://www.housing.purdue.edu/my-housing/options/residence-halls/meredith.html (image /images/_gallery/meredith-gallery/meredith-exterior.jpg) | Purdue University Residences | unknown, needs-clearance | Spring, east court. Wing face (right) with a raised-basement storey, side door with concrete stoop, and picnic tables on the walk. The core porch is in the background. Camera looks about SW from beside the NE wing (probable).
+m-06-lawn-wing-groundfloor-ur.jpg | https://www.housing.purdue.edu/my-housing/options/residence-halls/meredith.html (meredith-studentoutdoors.jpg) | Purdue University Residences | unknown, needs-clearance | Lawn in front of a wing. Shows ground-floor windows close to grade, a picnic table, and the band courses. Direction uncertain.
+m-07-east-lawn-to-windsor-ur.jpg | https://www.housing.purdue.edu/my-housing/options/residence-halls/meredith.html (looking-at-windsor-hall-from-meredith-lawn.jpg) | Purdue University Residences | unknown, needs-clearance | Context. From Meredith's east lawn across Martin Jischke Dr to Windsor Halls. Camera looks E.
+m-08-east-court-snow-2010-flickr.jpg | https://www.flickr.com/photos/english106/4357754877/ | English106 | CC BY 2.0 (attribution required) | Feb 2010, snow, 600 px. Picnic tables in the east court with the core porch and a wing behind. Camera looks W.
+m-09-roof-from-meredith-south-flickr.jpg | https://www.flickr.com/photos/studentlifeatpurdue/48712067126/ | Purdue Student Life | All rights reserved, needs-clearance | From the top floor of Meredith South looking N/NE down at the old Meredith: white flat membrane roof, brick stair/elevator penthouses with light coping, wing bands and windows.
+m-10-aerial-1950s-a-archives.jpg | https://earchives.lib.purdue.edu/digital/collection/pbuildings/id/983 | Purdue University Archives and Special Collections | All rights reserved, needs-clearance | 1950s oblique aerial from the east. The X plan, with the east court, diagonal walks, curved street (now Martin Jischke Dr) and parking. Camera looks W.
+m-11-aerial-1950s-b-archives.jpg | https://earchives.lib.purdue.edu/digital/collection/pbuildings/id/984 | Purdue University Archives and Special Collections | All rights reserved, needs-clearance | 1950s low aerial: 3 wings and the core roof, stair penthouses, wing ends, service court. Direction uncertain (probably from the S/SW).
+m-12-aerial-1950s-c-archives.jpg | https://earchives.lib.purdue.edu/digital/collection/pbuildings/id/987 | Purdue University Archives and Special Collections | All rights reserved, needs-clearance | 1950s aerial with towers and taller dorms behind; a wing in the foreground. Direction uncertain.
+m-13-aerial-from-east-windsor-archives.jpg | https://earchives.lib.purdue.edu/digital/collection/pbuildings/id/2035 | Purdue University Archives and Special Collections | All rights reserved, needs-clearance | 1950s aerial from the east, with Windsor Halls in the foreground. Shows the full X, the east court with walks, the porch, and temporary barracks to the west (gone now). Camera looks W.
+m-14-east-facade-1950s-archives.jpg | https://earchives.lib.purdue.edu/digital/collection/pbuildings/id/985 | Purdue University Archives and Special Collections | All rights reserved, needs-clearance | 1950s. East front across the street and court: long low facade, porch glazing in the centre, diagonal walks. Camera looks W.
+m-15-wing-end-1950s-archives.jpg | https://earchives.lib.purdue.edu/digital/collection/pbuildings/id/986 | Purdue University Archives and Special Collections | All rights reserved, needs-clearance | 1950s. Head-on wing end: 3 storeys over an exposed light basement plinth, 3 windows per floor, band courses, flat roof. The other wings are behind. Which wing it is is uncertain.
+m-16-east-court-snow-1950s-archives.jpg | https://earchives.lib.purdue.edu/digital/collection/pbuildings/id/988 | Purdue University Archives and Special Collections | All rights reserved, needs-clearance | 1950s, snow. A wing receding at the left into the core with the porch glazing, and a stair penthouse on the roof. Camera looks roughly W/SW into the east court.
+m-17-room-window-interior-ur.jpg | https://www.housing.purdue.edu/my-housing/options/residence-halls/meredith.html (gallery meredith-room-shots, ur-reshallrooms-meredith-summer2021-ks-1) | Purdue University Residences | unknown, needs-clearance | Interior of a 2021 room. Shows the replacement window type (wide white-framed multi-sash unit, about 1.9–2.0 m wide) and the deep sill.
+```
+
+### meredith-south (28 files, 23 needs-clearance)
+
+```text
+# Meredith Residence Hall South (1225 First St, opened fall 2020). Working copies: max 1600 px, JPEG.
+# Format: filename | source page URL | author | licence | what it shows + compass direction the camera looks
+# Every file without CC0/CC BY is needs-clearance (owner to follow up, per AGENTS.md).
+ms-01-se-corner-day-purduenews2020.jpg | https://www.purdue.edu/newsroom/archive/releases/2020/Q3/student-housing-facilities-open-on-purdues-west-lafayette-campus.html | Mark Simons / Purdue University | unknown, needs-clearance | Summer 2020, day. South (First St) face and the east-end glass bay seen from the First St / Martin Jischke Dr corner. Camera looks NW. Shows the east part (G+5), the tall west part beyond, the monument sign, round columns under the glass bay, and the old Meredith SE wing at the right edge.
+ms-02-se-corner-dusk-ur.jpg | https://www.housing.purdue.edu/my-housing/options/residence-halls/meredith-south.html (image /images/_gallery/meredith-south-gallery/ur-website-meredith-south-resize-1-2.jpg) | Purdue University Residences | unknown, needs-clearance | Dusk. Same corner as ms-01, from across the intersection. Camera looks NW. Lit glass-bay lounges, ground-floor storefront, lamp posts, crosswalks.
+ms-03-west-end-south-face-day-ur.jpg | https://www.housing.purdue.edu/my-housing/options/residence-halls/meredith-south.html (image ur-website-meredith-south-resize-2-2.jpg) | Purdue University Residences | unknown, needs-clearance | Day, autumn. West end and south face of the tall west part from the SW, on First St. Camera looks NE/ENE. West-end strip windows, SW glass bay, bike racks, sign.
+ms-04-west-end-south-face-msktd.jpg | https://msktd.com/project/purdue-university-meredith-south-residence-hall/ (PurdueCampus-Meredith-South-3009-Edit) | MSKTD & Associates (photographer not credited) | unknown, needs-clearance | Same view as ms-03, wider and sharper. Camera looks ENE along First St. Good for counting storeys on the west part: 7 glass floors over the ground floor.
+ms-05-se-corner-dusk-wide-msktd.jpg | https://msktd.com/project/purdue-university-meredith-south-residence-hall/ (3689) | MSKTD & Associates | unknown, needs-clearance | Dusk, wide. East part's south face, east glass bay, and the west block beyond. Camera looks NW from the First/Jischke intersection.
+ms-06-east-glassbay-entrance-dusk-msktd.jpg | https://msktd.com/project/purdue-university-meredith-south-residence-hall/ (PurdueCampus-Meredith-South-1500-x-1000) | MSKTD & Associates | unknown, needs-clearance | Dusk, close. East glass bay over the recessed ground-floor entrance and plaza, with round columns, storefront doors, the monument sign, a lamp post and bikes. Camera looks N/NW. The old Meredith SE wing is at the right.
+ms-07-east-glassbay-closeup-dusk-msktd.jpg | https://msktd.com/project/purdue-university-meredith-south-residence-hall/ (3728 close-up) | MSKTD & Associates | unknown, needs-clearance | Dusk. Close-up of the curtain-wall glass bay lounges (3 floors visible) between brick piers. Camera looks N.
+ms-08-brick-window-detail-msktd.jpg | https://msktd.com/project/purdue-university-meredith-south-residence-hall/ (2278-Edit) | MSKTD & Associates | unknown, needs-clearance | Upward detail of the brick blend, the soldier-course heads, precast sills and two-pane punched windows. Camera looks up, roughly N, at the south face.
+ms-09-brick-glassbay-detail-msktd.jpg | https://msktd.com/project/purdue-university-meredith-south-residence-hall/ (3278) | MSKTD & Associates | unknown, needs-clearance | Detail where the brick wall with tall narrow windows meets the glass bay. Shows the mullion pattern. Camera looks N.
+ms-10-monument-sign-south-msktd.jpg | https://msktd.com/project/purdue-university-meredith-south-residence-hall/ (3307) | MSKTD & Associates | unknown, needs-clearance | Monument sign "PURDUE UNIVERSITY / MEREDITH RESIDENCE HALL / SOUTH" on a brick base, with the ground-floor base, bike racks, walk and crosswalk. Camera looks NE along the south face, with a glass bay in the distance.
+ms-11-monument-sign-firstst-flickr.jpg | https://www.flickr.com/photos/studentlifeatpurdue/50213791248/ | Purdue Student Life (studentlifeatpurdue) | All rights reserved, needs-clearance | Close-up of the monument sign along First St: black panel, gold top band, cast-stone cap and base, red brick plinth. Also a black campus lamp post and a curved black metal bench. Direction uncertain; a crosswalk and a 1950s brick hall are in the background.
+ms-12-breezeway-from-south-mma.jpg | https://www.mackeymitchell.com/projects/meredith-residence-hall-south/ (18220_00_N41_cropped) | Mackey Mitchell Architects | unknown, needs-clearance | Ground-level pass-through (breezeway) under the glass connector, with bike hoops. Camera looks N through it to the old Meredith. The connector curtain wall and the vertical strip windows of the flanking blocks are visible.
+ms-13-ground-floor-kitchen-view-north-msktd.jpg | https://msktd.com/project/purdue-university-meredith-south-residence-hall/ (0750) | MSKTD & Associates | unknown, needs-clearance | Interior ground-floor community kitchen. Floor-to-ceiling glazing looks N across the lawn to an old Meredith wing (red brick, light bands, white windows).
+ms-14-ground-floor-lounge-ur.jpg | https://www.housing.purdue.edu/my-housing/options/residence-halls/meredith-south.html (ur-website-meredith-south-resize-12-2.jpg) | Purdue University Residences | unknown, needs-clearance | Interior ground-floor lounge with storefront glazing, giving the ground-floor glass rhythm from inside.
+ms-15-glassbay-lounge-interior-ur.jpg | https://www.housing.purdue.edu/my-housing/options/residence-halls/meredith-south.html (ur-website-meredith-south-resize-5-2.jpg) | Purdue University Residences | unknown, needs-clearance | Interior of an upper-floor glass-bay study lounge, with views out through the curtain wall.
+ms-16-north-face-west-part-construction-flickr.jpg | https://www.flickr.com/photos/studentlifeatpurdue/49159282616/ | Purdue Student Life | All rights reserved, needs-clearance | Late 2019, construction. North (courtyard) face of the tall west part, with orange sheathing still on the ground floor. Shows 7 punched-window floors over a tall ground floor. Camera looks S/SSE from the parking area. The old Meredith SW wing end is at the left.
+ms-17-north-face-east-part-construction-flickr.jpg | https://www.flickr.com/photos/studentlifeatpurdue/49898356453/ | Purdue Student Life | All rights reserved, needs-clearance | May 2020. North face of the east part (G+5) behind construction fence. The banded-brick ground floor with large openings is still unglazed. Windsor Halls (Tudor) are at the far right. Camera looks E/ENE along the north face.
+ms-18-north-face-bridge-construction-flickr.jpg | https://www.flickr.com/photos/studentlifeatpurdue/49898869441/ | Purdue Student Life | All rights reserved, needs-clearance | May 2020. North side. A glass bay is at the right, the glass connector ("bridge") is still in scaffold mid-frame, and the tall west part is at the left. Camera looks W/SW along the north face.
+ms-19-east-end-construction-flickr.jpg | https://www.flickr.com/photos/studentlifeatpurdue/49899178087/ | Purdue Student Life | All rights reserved, needs-clearance | May 2020. East end and glass bay from the First St / Jischke corner, with the ground floor under construction. Camera looks NW.
+ms-20-roof-screen-pano-v2-commons.jpg | https://commons.wikimedia.org/wiki/File:Purdue_University_South_Meredith_panoramic_view_(v2).jpg | Shocksingularity | CC0 | Taken from the top floor of the tall west part (GPS gives about world (-810,188)), over the lower east-part roof: white membrane, a light-grey horizontally ribbed metal mechanical screen, and parapet. Camera looks E/NE toward campus.
+ms-21-roof-screen-pano-commons.jpg | https://commons.wikimedia.org/wiki/File:Purdue_University_Meredith_South_panoramic_view.jpg | Shocksingularity | CC0 | Same position and subject as ms-20, wider sky. Camera looks E/NE.
+ms-22-view-east-from-top-floor-commons.jpg | https://commons.wikimedia.org/wiki/File:Purdue_University_campus_from_top_floor_of_Meredith_South_residence_hall.jpg | Shocksingularity | CC0 | Context view from the top floor, about world (-810,188). Shows a looped access road with parking, Tudor-style halls at the right, and a hall with a lounge-glass ground floor at the left. Direction uncertain, roughly E/SE.
+ms-23-view-east-to-windsor-flickr.jpg | https://www.flickr.com/photos/studentlifeatpurdue/48712230827/ | Purdue Student Life | All rights reserved, needs-clearance | Context. From the east end of Meredith South (upper floor), looking E at Windsor Halls, the access loop and lawns.
+ms-24-view-south-from-top-floor-flickr.jpg | https://www.flickr.com/photos/studentlifeatpurdue/48712066906/ | Purdue Student Life | All rights reserved, needs-clearance | Context. From the south side, upper floor, looking S over First St toward the First Street Towers area. Shows what lies south of the building.
+ms-25-monument-sign-wiep.jpg | http://purduewiep.blogspot.com/2024/03/life-in-meredith-south-women-in.html | Purdue Women in Engineering Program blog | unknown, needs-clearance | Monument sign in front of the building (portrait photo, 2024). Camera looks roughly N.
+```
+
+### msee (3 files, 2 needs-clearance)
+
+```text
+brown-web.jpg | https://engineering.purdue.edu/ECE/Wavelinks/2023/former-electrical-engineering-building-named-max-w-and-maileen-brown-family-hall-renovations-underway | Purdue ECE (photographer not credited) | unknown, needs-clearance
+msee_rear.jpg | https://engineering.purdue.edu/~ips/photos/msee_rear.jpg (from https://engineering.purdue.edu/~ips/visit.html) | Purdue ECE IPS lab page | unknown, needs-clearance
+msee-commons-2007.jpg | https://commons.wikimedia.org/wiki/File:Material_Science_and_Electrical_Engineering_Building,_Purdue_University_(2007).jpg | Jainrajat11 | CC BY-SA 3.0
+```
+
+### owen (8 files, 8 needs-clearance)
 
 ```text
 owen-wing-courtyard-entrance-housing-01.jpg | https://www.housing.purdue.edu/my-housing/options/residence-halls/owen.html | https://www.housing.purdue.edu/images/_hero/owen-exterior.jpg | Purdue University Housing | unknown, needs-clearance
+owen-wing-corner-sign-teal-spandrels-exponent-2018.jpg | https://www.purdueexponent.org/campus/2-28-18-owen-hall/image_063de3d2-1cd7-11e8-a70c-733adc31c129.html | https://bloximages.newyork1.vip.townnews.com/purdueexponent.org/content/tncms/assets/v3/editorial/0/63/063de3d2-1cd7-11e8-a70c-733adc31c129/5a972d984cb40.image.jpg | Purdue Exponent (staff photographer) | unknown, needs-clearance ("2/28/18 Owen Hall")
+owen-wing-long-face-drive-movein-exponent-2016.jpg | https://www.purdueexponent.org/8-15-16-bgr-move-in/image_355a5019-6274-5faa-825b-8fe1a54e21af.html | https://bloximages.newyork1.vip.townnews.com/purdueexponent.org/content/tncms/assets/v3/editorial/3/55/355a5019-6274-5faa-825b-8fe1a54e21af/5cfadf9d73e3e.image.jpg | Purdue Exponent (staff photographer) | unknown, needs-clearance ("8/15/16 BGR Move In")
+owen-wing-face-lawn-exponent-2023.jpg | https://www.purdueexponent.org/campus/4-6-23-scenes-from-campus-spring-has-sprung-football-in-front-of-owen-hall/image_0e5650cc-d2e9-11ed-82b7-176381cce33a.html | https://bloximages.newyork1.vip.townnews.com/purdueexponent.org/content/tncms/assets/v3/editorial/0/e5/0e5650cc-d2e9-11ed-82b7-176381cce33a/642c2010c6ffd.image.jpg | Purdue Exponent (staff photographer) | unknown, needs-clearance ("4/6/23 Scenes from campus: Spring has sprung, football in front of Owen Hall")
+owen-wing-corner-sign-side-face-exponent.jpg | https://www.purdueexponent.org/campus/dormitory-stock-photos-owen/image_ae55f7ae-1831-11ec-a93a-9ffa00296390.html | https://bloximages.newyork1.vip.townnews.com/purdueexponent.org/content/tncms/assets/v3/editorial/a/e5/ae55f7ae-1831-11ec-a93a-9ffa00296390/61455edbe6029.image.jpg | Purdue Exponent (staff photographer) | unknown, needs-clearance ("Dormitory Stock Photos, Owen")
+owen-plaque-home-of-the-hussars-exponent.jpg | https://www.purdueexponent.org/campus-building-stock-photos-owen-hall/image_0de00968-ed75-11eb-b481-d392439775c0.html | https://bloximages.newyork1.vip.townnews.com/purdueexponent.org/content/tncms/assets/v3/editorial/0/de/0de00968-ed75-11eb-b481-d392439775c0/60fdab8876b72.image.jpg | Purdue Exponent (staff photographer) | unknown, needs-clearance ("Campus Building Stock Photos, Owen Hall")
+owen-aerial-esri.jpg | https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer | https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/19/{y}/{x} (z19 tiles stitched, cropped; bounds N 40.4330779 S 40.4314507 W -86.9217414 E -86.9197351; ~0.227 m/px, north up) | Esri, Maxar, Earthstar Geographics, GIS User Community | Esri World Imagery terms, needs-clearance
+owen-aerial-esri-grid.jpg | (derived from owen-aerial-esri.jpg) | same tiles with 10 m world grid overlay drawn using the OLD projection (x=(lon+86.91407)*111320*cos(40.42729deg), z=-(lat-40.42729)*110574); prefer recomputing from the lat/lon bounds | Esri, Maxar, Earthstar Geographics | Esri World Imagery terms, needs-clearance
+```
+
+### phys (8 files, 5 needs-clearance)
+
+```text
+commons-Physics-Building-Purdue-University-2016-01.jpg | https://commons.wikimedia.org/wiki/File:Physics_Building_Purdue_University_2016_01.jpg | Julian Herzog (Website) | CC BY 4.0 | 2016-10-24 09:27:28 | 5510x3702
+commons-Physics-building-Purdue-University-West-Lafayette-Indiana-77516-.jpg | https://commons.wikimedia.org/wiki/File:Physics_building,_Purdue_University,_West_Lafayette,_Indiana_(77516).jpg | Tichnor Brothers, Publisher | Public domain | between circa 1930 a | 3352x2167
+ov-Physics-building-Purdue-University-West-Lafayette-984161.jpg | https://www.flickr.com/photos/24029425@N06/8714001879 | Boston Public Library | by 2.0 | Physics building, Purdue University, West Lafayette, Indiana | 1024x662
+fl-2929269239.jpg | https://www.flickr.com/photos/21481163@N05/2929269239 | davydeagle | all-rights-reserved (needs-clearance) | Physics Building | 1024x682
+fl-64961792.jpg | https://www.flickr.com/photos/46322885@N00/64961792 | BoilerMap | all-rights-reserved (needs-clearance) | Physics Building | 800x600
+fl-39457546.jpg | https://www.flickr.com/photos/18471902@N00/39457546 | laurenkdavis | all-rights-reserved (needs-clearance) | msee and physics | 240x180
+fl-2929269751.jpg | https://www.flickr.com/photos/21481163@N05/2929269751 | davydeagle | all-rights-reserved (needs-clearance) | Sky Bridge | 1024x682
+fl-3146706411.jpg | https://www.flickr.com/photos/79578372@N00/3146706411 | thoth188 | by-nc-sa 2.0 (needs-clearance) | Northwestern Avenue, West Lafayette, Indiana | 1023x687
+```
+
+### potr (6 files, 5 needs-clearance)
+
+```text
+coe-potter-se.jpg | https://engineering.purdue.edu/Engr/AboutUs/Facilities/PotterEngineeringCenter/POTR-DSCF1157.jpg | Purdue College of Engineering | unknown (needs-clearance) | SE corner, stair tower + entrance canopy
+flickr-jkozik-potter-se-2013.jpg | https://www.flickr.com/photos/8405842@N02/8641259310/ | jkozik | all rights reserved (needs-clearance) | "Potter Building", SE corner
+flickr-jkozik-potter-se-2009.jpg | https://www.flickr.com/photos/8405842@N02/3965837629/ | jkozik | all rights reserved (needs-clearance) | SE corner 2009
+flickr-boilermap-potter-se.jpg | https://www.flickr.com/photos/46322885@N00/64971232/ | BoilerMap | all rights reserved (needs-clearance) | SE corner, fall
+walc-ref-potter-sw-corner.jpg | copy of reference/hifi-v2/exteriors/walc/05-south-wing-elevation.jpg (see that folder's sources) | BSA LifeStructures / photographer | needs-clearance | Potter SW wing at right edge
+(scratch only, not committed) Esri World Imagery crops via tools/alt-academic-eng/ortho.py; IndianaMap 2023 ortho (CC0); USGS 3DEP LiDAR roof raster data/pilot/roofs.json
 ```
 
 ### rawls (1 files, 0 needs-clearance)
@@ -690,10 +1188,58 @@ owen-wing-courtyard-entrance-housing-01.jpg | https://www.housing.purdue.edu/my-
 01.jpg	https://commons.wikimedia.org/wiki/File:Rawls_Hall,_Purdue_University.png	Huw Williams (Huwmanbeing)	Public domain	2500x1500
 ```
 
+### ross-ade (15 files, 11 needs-clearance)
+
+```text
+commons-c034.jpg | https://commons.wikimedia.org/wiki/File:NightBlockP.JPG | Ezipper | Public domain
+commons-c036.jpg | https://commons.wikimedia.org/wiki/File:Ross-Ade_Stadium.jpg | Lectrician2 | CC BY-SA 4.0
+commons-c038.jpg | https://commons.wikimedia.org/wiki/File:RossAde.JPG | Tstuddud at English Wi | Public domain
+commons-ross-01.jpg | https://commons.wikimedia.org/wiki/File:Ross-Ade_stadium.jpg | Qsthomson | CC BY-SA 3.0
+ps-ross-p01.jpg | https://purduesports.com/facilities/ross-ade-stadium | Purdue Athletics | needs-clearance
+ps-ross-p03.jpg | https://purduesports.com/facilities/ross-ade-stadium | Purdue Athletics | needs-clearance
+ps-ross-p04.jpg | https://purduesports.com/facilities/ross-ade-stadium | Purdue Athletics | needs-clearance
+ps-ross-p06.jpg | https://purduesports.com/facilities/ross-ade-stadium | Purdue Athletics | needs-clearance
+ps-ross-p09.jpg | https://purduesports.com/facilities/ross-ade-stadium | Purdue Athletics | needs-clearance
+ps-ross-p10.jpg | https://purduesports.com/facilities/ross-ade-stadium | Purdue Athletics | needs-clearance
+ps-ross-p12.jpg | https://purduesports.com/facilities/ross-ade-stadium | Purdue Athletics | needs-clearance
+ps-ross-p13.jpg | https://purduesports.com/facilities/ross-ade-stadium | Purdue Athletics | needs-clearance
+ps-ross-p14.jpg | https://purduesports.com/facilities/ross-ade-stadium | Purdue Athletics | needs-clearance
+ps-ross-p15.jpg | https://purduesports.com/facilities/ross-ade-stadium | Purdue Athletics | needs-clearance
+ps-ross-p17.jpg | https://purduesports.com/facilities/ross-ade-stadium | Purdue Athletics | needs-clearance
+```
+
 ### schwartz-tennis (1 files, 1 needs-clearance)
 
 ```text
 01-architect-rendering-2005.jpg | https://www.purdue.edu/uns/x/2007a/070510BurkeTennis.html (image: https://www.purdue.edu/uns/images/+2005/schwartz-tennisrenderLO.jpg) | Purdue University News Service (rendering) | unknown needs-clearance
+```
+
+### shreve (10 files, 9 needs-clearance)
+
+```text
+01-panorama-two-towers.jpg | https://www.purdueexponent.org/campus/eight-resident-assistants-reportedly-fired-three-weeks-before-finals/article_0aad93bd-7d52-5767-aae5-9329b088c2df.html | https://bloximages.newyork1.vip.townnews.com/purdueexponent.org/content/tncms/assets/v3/editorial/4/96/496512e3-22d1-5c5a-9f46-b499c868a1a5/590a55d2a01e7.image.jpg | Alex Kumar / Purdue Exponent | unknown (Purdue Exponent, all rights reserved presumed) [needs-clearance] | Panorama (caption: Shreve Hall at corner of MacArthur Dr and Third St): two 8-storey brick slab towers with vertical window strips flank a two-storey glazed connector with precast piers across a lawn; wide-angle distortion (1600x643)
+02-tower-entrance.jpg | https://www.purdueexponent.org/campus/electric-skateboard-causes-fire-in-shreve-hall/article_053bafaa-f6c3-11ea-83d9-4b2155dc3745.html | https://bloximages.newyork1.vip.townnews.com/purdueexponent.org/content/tncms/assets/v3/editorial/0/46/0460f798-1cd7-11e8-aaf6-57c62278b2f2/5a972d952e2f0.image.jpg | Purdue Exponent file photo | unknown (Purdue Exponent, all rights reserved presumed) [needs-clearance] | Tower end and long side with vertical window strips, grey metal penthouse, limestone base, entrance with flat canopy, two-storey low wing with tall precast pier (1600x1093)
+03-tower-low-wing-autumn.jpg | https://www.flickr.com/photos/studentlifeatpurdue/52616815572/ | https://live.staticflickr.com/65535/52616815572_b6842a49b8_b.jpg | Flickr studentlifeatpurdue Purdue Student Life | All rights reserved (Flickr) [needs-clearance] | Tower and entrance wing in autumn; walk, lawn, low glazed wing at right (1023x681)
+04-tower-parking-lot.jpg | https://www.flickr.com/photos/studentlifeatpurdue/52617326956/ | https://live.staticflickr.com/65535/52617326956_9aa0896ecb_b.jpg | Flickr studentlifeatpurdue Purdue Student Life | All rights reserved (Flickr) [needs-clearance] | Tower long side seen across a parking lot with bike rack and light pole (1023x681)
+05-tower-end.jpg | https://www.flickr.com/photos/ataindy/4061362341/ | https://live.staticflickr.com/2688/4061362341_0cbf1d555c_b.jpg | Flickr JFeister John Feister | All rights reserved (Flickr) [needs-clearance] | Tall tower corner (caption 'Shreve Hall - Girl's Tower'): blank brick end wall with one vertical window strip, limestone base course (1024x683)
+06-entrance-stairs-canopy.jpg | https://www.flickr.com/photos/studentlifeatpurdue/52617814633/ | https://live.staticflickr.com/65535/52617814633_be6b1f1a38_b.jpg | Flickr studentlifeatpurdue Purdue Student Life | All rights reserved (Flickr) [needs-clearance] | Main entrance: wide concrete stairs with rails, flat canopy on square piers, glass doors, raised concrete planters; precast-faced pier at right (1023x681)
+07-sign-letters-colonnade.jpg | https://www.flickr.com/photos/studentlifeatpurdue/34975994816/ | https://live.staticflickr.com/4199/34975994816_8f894dccf5_b.jpg | Flickr studentlifeatpurdue Purdue Student Life | All rights reserved (Flickr) [needs-clearance] | 'SHREVE HALL' raised letters on brick end wall; low wing with colonnade of slender piers; tower with penthouse behind (1024x683)
+08-courtyard-low-wing.jpg | https://www.housing.purdue.edu/my-housing/options/residence-halls/shreve.html | https://www.housing.purdue.edu/images/_hero/shreve-exterior.jpg | Purdue University Residences | unknown [needs-clearance] | Courtyard side: redbud tree, low wing with precast piers and ribbon windows, tower and penthouse behind, picnic area, steps (1600x900)
+09-glazed-wing-bikes.jpg | https://www.flickr.com/photos/studentlifeatpurdue/52617326591/ | https://live.staticflickr.com/65535/52617326591_0d071f40fd_b.jpg | Flickr studentlifeatpurdue Purdue Student Life | All rights reserved (Flickr) [needs-clearance] | Two-storey glazed wing with bike racks along the walk, tower behind (1023x681)
+10-interior-lobby-sign.jpg | https://commons.wikimedia.org/wiki/File:Shreve_Hall,_Purdue_University.JPG | https://upload.wikimedia.org/wikipedia/commons/5/57/Shreve_Hall%2C_Purdue_University.JPG | Lilfarmgal (English Wikipedia) | Public domain (PD-user) | INTERIOR lobby: 'SHREVE' stainless letters on textured wall; signage reference only (1600x1200)
+```
+
+### south-hall (8 files, 8 needs-clearance)
+
+```text
+01-facade-wide-2026.jpg | https://www.purdue.edu/newsroom/2026/Q3/purdue-dedicates-south-hall-expanding-west-lafayette-on-campus-housing-by-nearly-900-beds/ | https://www.purdue.edu/newsroom/wp-content/uploads/2026/08/southhall-dedication.jpg | Purdue University | unknown [needs-clearance] | Completed hall (Aug 2026), wide view of main facade: 8 storeys red brick with cream precast frame bay, glazed lounge stack, punched windows, black canopy (876x493)
+02-entrance-sign-tall.jpg | https://www.purdueexponent.org/campus/general_news/south-hall-dorm-still-missing-mailroom-residents-redirected/article_c006feff-7711-437d-a94d-a2c56fcc51af.html | https://bloximages.newyork1.vip.townnews.com/purdueexponent.org/content/tncms/assets/v3/editorial/2/65/26567e86-42cb-41e9-adb1-efcd13b6d483/6a8f64307e835.image.jpg | Alex Osburn / Purdue Exponent | unknown (Purdue Exponent, all rights reserved presumed) [needs-clearance] | Tall view of entrance: cream precast bay with glass lounge stack, black metal canopy, 'SOUTH HALL' monument sign, paver plaza (1354x1531)
+03-monument-sign-entrance.jpg | https://www.purdueexponent.org/campus/features/south-hall-opens-doors-to-community/article_58a6b4e0-aceb-4284-9af5-a044789016d3.html | https://bloximages.newyork1.vip.townnews.com/purdueexponent.org/content/tncms/assets/v3/editorial/7/2e/72e69df2-5651-4772-8afd-d17d8922e13f/6a78fbbe0e96b.image.jpg | Claire Austin / Purdue Exponent | unknown (Purdue Exponent, all rights reserved presumed) [needs-clearance] | 'SOUTH HALL' monument sign (brick base, precast cap) on brick paver plaza; black canopy; yellow outdoor furniture; brick wings both sides (1600x1064)
+04-balcony-stack-late-construction.jpg | https://www.housing.purdue.edu/get-reconnected/2026/03/special-feature3.html | https://www.housing.purdue.edu/images/get-reconnected/2026/ur-25-1681900-reconnectednl-feb-web-southhall2.jpg | Purdue University Residences | unknown [needs-clearance] | Near-complete exterior: brick wing end with stacked balconies framed in blue-grey metal; glazed corner stair/lounge at right (799x533)
+05-ribbon-entrance-storefront.jpg | https://www.purdue.edu/newsroom/2026/Q3/purdue-dedicates-south-hall-expanding-west-lafayette-on-campus-housing-by-nearly-900-beds/ | https://www.purdue.edu/newsroom/wp-content/uploads/2026/08/southhall-ribbon.jpg | Purdue University | unknown [needs-clearance] | Ribbon cutting 7 Aug 2026 in front of storefront entrance and black canopy; brick paver plaza (876x493)
+06-rendering-courtyard.jpg | https://www.housing.purdue.edu/my-housing/options/residence-halls/south-hall.html | https://www.housing.purdue.edu/images/_hero/hall-south-of-hillebrand-hero.jpg | Purdue University Residences | unknown [needs-clearance] | MSKTD rendering of courtyard side: brick wings with precast-framed bays and glazed lounge stacks (1600x900)
+07-construction-2024-from-garage.jpg | https://www.purdueexponent.org/campus/campus-development-disruption-capital-fund-purdue-student-governmnet-west-lafayette-lafayette-purdue-board-of-trustees/article_f7ff59b0-6e03-11ef-a796-275d8df70790.html | https://bloximages.newyork1.vip.townnews.com/purdueexponent.org/content/tncms/assets/v3/editorial/5/b8/5b887758-6e10-11ef-8490-27fb45b377f1/66dded289399e.image.jpg | Leah Majeski / Purdue Exponent | unknown (Purdue Exponent, all rights reserved presumed) [needs-clearance] | Sept 2024 foundation/core construction from the top of McCutcheon Parking Garage; cranes; Hillenbrand towers behind (1600x1066)
+08-construction-webcam-north.jpg | https://www.housing.purdue.edu/get-reconnected/2025/01/special-feature.html | https://www.housing.purdue.edu/images/get-reconnected/2025/01/webcam-embedded-in-article.png | Purdue University Residences | unknown [needs-clearance] | Construction webcam looking north: concrete cores and frame, Hillenbrand octagons/green roofs and towers behind (800x452)
 ```
 
 ### stanley-coulter (9 files, 9 needs-clearance)
@@ -710,10 +1256,18 @@ w10.jpg	https://mensetmanus.nfshost.com/inspiration/purdue-interaction-garden/bi
 w15.jpg	https://collections.lib.purdue.edu/timelines/storage/puhistorical/StanleyCoulterHall.jpg	https://collections.lib.purdue.edu/timelines/puhistorical	unknown (needs-clearance)	315x180
 ```
 
-### tarkington (1 files, 1 needs-clearance)
+### tarkington (9 files, 9 needs-clearance)
 
 ```text
 tarkington-wing-corner-and-center-block-housing-01.jpg | https://www.housing.purdue.edu/my-housing/options/residence-halls/tarkington.html | https://www.housing.purdue.edu/images/_hero/tarkington-exterior.jpg | Purdue University Housing | unknown, needs-clearance
+tarkington-wing-corner-sign-courtyard-exponent-2018.jpg | https://www.purdueexponent.org/campus/2-28-18-tarkington-hall/image_0c29d9ae-1cd7-11e8-9bd4-6bbd421165e9.html | https://bloximages.newyork1.vip.townnews.com/purdueexponent.org/content/tncms/assets/v3/editorial/0/c2/0c29d9ae-1cd7-11e8-9bd4-6bbd421165e9/5a972da23dc4f.image.jpg | Purdue Exponent (staff photographer) | unknown, needs-clearance ("2/28/18 Tarkington Hall")
+tarkington-center-block-entrance-sign-exponent-2017.jpg | https://www.purdueexponent.org/campus/9-10-17-tarkington-hall/image_41e9aeee-9680-11e7-b075-e7253595e48c.html | https://bloximages.newyork1.vip.townnews.com/purdueexponent.org/content/tncms/assets/v3/editorial/4/1e/41e9aeee-9680-11e7-b075-e7253595e48c/59b5cb7669241.image.jpg | Purdue Exponent (staff photographer) | unknown, needs-clearance ("9/10/17 Tarkington Hall")
+tarkington-wing-corner-sign-coral-spandrels-exponent.jpg | https://www.purdueexponent.org/campus-building-stock-photos-tarkington-hall/image_250d15c2-ed75-11eb-8ca4-371e54dc60d0.html | https://bloximages.newyork1.vip.townnews.com/purdueexponent.org/content/tncms/assets/v3/editorial/2/50/250d15c2-ed75-11eb-8ca4-371e54dc60d0/60fdabaf5a2ab.image.jpg | Purdue Exponent (staff photographer) | unknown, needs-clearance ("Campus Building Stock Photos, Tarkington Hall")
+tarkington-northwest-stair-tower-entrance-exponent.jpg | https://www.purdueexponent.org/campus-building-stock-photos-tarkington-hall-northwest/image_2fb8ca20-ed75-11eb-bf9a-17e879c71662.html | https://bloximages.newyork1.vip.townnews.com/purdueexponent.org/content/tncms/assets/v3/editorial/2/fb/2fb8ca20-ed75-11eb-bf9a-17e879c71662/60fdabc141646.image.jpg | Purdue Exponent (staff photographer) | unknown, needs-clearance ("Campus Building Stock Photos, Tarkington Hall Northwest")
+tarkington-wing-corner-sign-exponent-2021.jpg | https://www.purdueexponent.org/campus/dormitory-stock-photos-tarkington/image_c3756f0c-1831-11ec-8906-739011e85154.html | https://bloximages.newyork1.vip.townnews.com/purdueexponent.org/content/tncms/assets/v3/editorial/c/37/c3756f0c-1831-11ec-8906-739011e85154/61455eff5ac98.image.jpg | Purdue Exponent (staff photographer) | unknown, needs-clearance ("Dormitory Stock Photos, Tarkington")
+tarkington-wing-outside-exponent-2021.jpg | https://www.purdueexponent.org/tarkington-hall-outside/image_7ddddbb6-e4ea-11eb-8582-574f8e48e1e7.html | https://bloximages.newyork1.vip.townnews.com/purdueexponent.org/content/tncms/assets/v3/editorial/7/dd/7ddddbb6-e4ea-11eb-8582-574f8e48e1e7/60ef571703b68.image.jpg | Purdue Exponent (staff photographer) | unknown, needs-clearance ("Tarkington Hall outside")
+tarkington-aerial-esri.jpg | https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer | https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/19/{y}/{x} (z19 tiles stitched, cropped; bounds N 40.4312690 S 40.4299133 W -86.9217414 E -86.9197351; ~0.227 m/px, north up) | Esri, Maxar, Earthstar Geographics, GIS User Community | Esri World Imagery terms, needs-clearance
+tarkington-aerial-esri-grid.jpg | (derived from tarkington-aerial-esri.jpg) | same tiles with 10 m world grid overlay drawn using the OLD projection (x=(lon+86.91407)*111320*cos(40.42729deg), z=-(lat-40.42729)*110574); prefer recomputing from the lat/lon bounds | Esri, Maxar, Earthstar Geographics | Esri World Imagery terms, needs-clearance
 ```
 
 ### univ (9 files, 2 needs-clearance)
@@ -730,7 +1284,7 @@ tarkington-wing-corner-and-center-block-housing-01.jpg | https://www.housing.pur
 09.jpg	https://commons.wikimedia.org/wiki/File:UniversityHall.JPG	unknown	Public domain	2560x1920
 ```
 
-### wiley (5 files, 5 needs-clearance)
+### wiley (15 files, 14 needs-clearance)
 
 ```text
 wiley-hall-center-entrance-housing-01.jpg | https://www.housing.purdue.edu/my-housing/options/residence-halls/wiley.html | https://www.housing.purdue.edu/images/_hero/20251210_wiley-hall-exterior-hero.jpg | Purdue University Housing | unknown, needs-clearance
@@ -738,6 +1292,82 @@ wiley-hall-center-block-lounge-housing-02.jpg | https://www.housing.purdue.edu/m
 wiley-dining-south-gable-and-east-wing-scholer-01.jpg | http://www.scholer.com/portfolio/education/colleges_universities/pu_wl/wiley_dining.html | http://www.scholer.com/images/portfolio/education/colleges_universities/pu_wl/wiley_dining/0510-07.jpg | Scholer Corporation (architect) | unknown, needs-clearance
 wiley-dining-west-gable-entrance-plaza-uns-2008.jpg | https://web.archive.org/web/2024/https://www.purdue.edu/uns/x/2008b/080731GlebeOpening.html | https://www.purdue.edu/uns/images/+2008/wiley-ext.jpg | Purdue News Service (Jim Schenke?) | unknown, needs-clearance
 wiley-dining-west-gable-detail-ribbon-uns-2008.jpg | https://web.archive.org/web/2024/https://www.purdue.edu/uns/x/2008b/080731GlebeOpening.html | https://www.purdue.edu/uns/images/+2008/dining-court-ribbon.jpg | Purdue News Service | unknown, needs-clearance
+wiley-hall-wing-stair-tower-entrance-flickr.jpg | https://www.flickr.com/photos/agius/74651195 | https://live.staticflickr.com/36/74651195_7a1eae2975_b.jpg | agius | CC BY 2.0
+wiley-dining-west-gable-dusk-context-flickr.jpg | https://www.flickr.com/photos/50626594@N00/48061445073 | https://live.staticflickr.com/65535/48061445073_054b13bc99_b.jpg | sajidmc | All rights reserved (Flickr), needs-clearance
+wiley-hall-wing-long-face-hoppers-open-exponent-2021.jpg | https://www.purdueexponent.org/campus/8-25-21-wiley-hall/image_ee5895d6-05e0-11ec-8fb7-5fb2c6dbaac4.html | https://bloximages.newyork1.vip.townnews.com/purdueexponent.org/content/tncms/assets/v3/editorial/e/e5/ee5895d6-05e0-11ec-8fb7-5fb2c6dbaac4/6126a47122d4a.image.jpg | Purdue Exponent (staff photographer) | unknown, needs-clearance ("8/25/21 Wiley Hall")
+wiley-hall-wing-sign-stair-tower-exponent-01.jpg | https://www.purdueexponent.org/campus/dormitory-stock-photos-wiley-1/image_7cd9f410-1830-11ec-a593-27ae426d3dbf.html | https://bloximages.newyork1.vip.townnews.com/purdueexponent.org/content/tncms/assets/v3/editorial/7/cd/7cd9f410-1830-11ec-a593-27ae426d3dbf/61455cdb66bc3.image.jpg | Purdue Exponent (staff photographer) | unknown, needs-clearance ("Dormitory Stock Photos, Wiley 1")
+wiley-hall-wing-sign-stair-tower-walk-exponent-02.jpg | https://www.purdueexponent.org/campus/dormitory-stock-photos-wiley-2/image_dae57a74-1831-11ec-bad2-f3d796460544.html | https://bloximages.newyork1.vip.townnews.com/purdueexponent.org/content/tncms/assets/v3/editorial/d/ae/dae57a74-1831-11ec-bad2-f3d796460544/61455f26a9423.image.jpg | Purdue Exponent (staff photographer) | unknown, needs-clearance ("Dormitory Stock Photos, Wiley 2")
+wiley-hall-wing-sign-limestone-base-block-exponent.jpg | https://www.purdueexponent.org/campus-building-stock-photos-wiley-hall/image_3a328a0e-ed75-11eb-b326-473929e7bd72.html | https://bloximages.newyork1.vip.townnews.com/purdueexponent.org/content/tncms/assets/v3/editorial/3/a3/3a328a0e-ed75-11eb-b326-473929e7bd72/60fdabd2cdbde.image.jpg | Purdue Exponent (staff photographer) | unknown, needs-clearance ("Campus Building Stock Photos, Wiley Hall")
+wiley-dining-west-face-winter-exponent-2026.jpg | https://www.purdueexponent.org/multimedia/01-31-26-wiley-dining-court/image_2b45047a-b286-4691-b52a-0ab8e9d58262.html | https://bloximages.newyork1.vip.townnews.com/purdueexponent.org/content/tncms/assets/v3/editorial/2/b4/2b45047a-b286-4691-b52a-0ab8e9d58262/697e94940f728.image.jpg | Purdue Exponent (staff photographer) | unknown, needs-clearance ("01/31/26 Wiley Dining Court")
+wiley-dining-west-gable-russell-st-exponent-2020.jpg | https://www.purdueexponent.org/campus/3-24-20-wiley-dining-hall/image_5d6d8c90-6e27-11ea-8bf3-8beb037d9c94.html | https://bloximages.newyork1.vip.townnews.com/purdueexponent.org/content/tncms/assets/v3/editorial/5/d6/5d6d8c90-6e27-11ea-8bf3-8beb037d9c94/5e7a97f1d1fe1.image.jpg | Purdue Exponent (staff photographer) | unknown, needs-clearance ("3/24/20 Wiley Dining Hall")
+wiley-aerial-esri.jpg | https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer | https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/19/{y}/{x} (z19 tiles stitched, cropped; bounds N 40.4301379 S 40.4279675 W -86.9218004 E -86.9197941; ~0.227 m/px, north up) | Esri, Maxar, Earthstar Geographics, GIS User Community | Esri World Imagery terms, needs-clearance
+wiley-aerial-esri-grid.jpg | (derived from wiley-aerial-esri.jpg) | same tiles with 10 m world grid overlay drawn using the OLD projection (x=(lon+86.91407)*111320*cos(40.42729deg), z=-(lat-40.42729)*110574); prefer recomputing from the lat/lon bounds | Esri, Maxar, Earthstar Geographics | Esri World Imagery terms, needs-clearance
+```
+
+### windsor (61 files, 54 needs-clearance)
+
+```text
+# filename | source page URL | author | licence | what it shows (hall, camera direction)
+# Camera directions are inferred from the plan (world x east, z south) and are estimates unless stated.
+wood-concave-east-facade-from-drive-looking-W.jpg | https://commons.wikimedia.org/wiki/File:Windsor_Halls.jpg | KMart4Cite | CC BY-SA 4.0 | Wood Hall concave (east) facade seen across Windsor Circle from the entry drive; Commons caption "View looking toward Wood Hall". Right edge: limestone oriel of the Warren/Shealy apex pavilion. Camera looks W.
+wood-entrance-tower-postcard-1940s-looking-W.jpg | https://commons.wikimedia.org/wiki/File:Wood_Hall,_Purdue_University,_West_Lafayette,_Indiana_(77507).jpg | Tichnor Brothers (publisher), Boston Public Library scan | Public domain | 1930-45 linen postcard of Wood Hall's limestone centre frontispiece (entrance tower) on the concave east facade. Camera looks W.
+wood-concave-facade-circle-wide-looking-W.jpg | https://www.flickr.com/photos/132365164@N05/18314897164/ | Brittany Thomas (brittanyvthomas) | all rights reserved (needs-clearance) | Wood Hall whole concave east facade from the drive, Windsor Circle island with statue in front. Camera looks W.
+wood-concave-facade-circle-statue-looking-W.jpg | https://www.flickr.com/photos/tracilawson/46269419/ | Traci Lawson (tracilawson) | all rights reserved (needs-clearance) | Wood Hall (owner's title) centre tower and concave wings in summer, statue island in front. Camera looks W.
+wood-circle-tired-boy-statue-hdr-looking-W.jpg | https://www.flickr.com/photos/lurie/52213781140/ | Jonathan Lurie | all rights reserved (needs-clearance) | Tired Boy statue on round limestone plinth in Windsor Circle (pink flower bed), Wood Hall concave facade behind (HDR). Camera looks W.
+wood-concave-facade-circle-wide2-looking-W.jpg | https://www.flickr.com/photos/58368925@N07/7370942194/ | Haoan Liu (haoanliu) | all rights reserved (needs-clearance) | Wood Hall whole concave facade across Windsor Circle (flower ring + statue), wide angle, full length incl. both ends. Camera looks W.
+wood-centre-tower-circle-bw-looking-W.jpg | https://www.flickr.com/photos/25953985@N08/36206438333/ | Richard Novak (OldChE) | all rights reserved (needs-clearance) | Wood Hall centre frontispiece, flanking cross gables and chimneys, circle flower bed in front, B&W 8/19/17. Camera looks W.
+wood-centre-tower-close-banner-looking-W.jpg | https://www.flickr.com/photos/28653886@N00/330337675/ | Suan Aik Yeo (Suan Aik) | all rights reserved (needs-clearance) | Wood Hall centre limestone frontispiece close (Tudor-arch door, flat-fronted bay on floors 2-3, carved panels, niche in gable), statue island with yellow curb. Camera looks W.
+wood-centre-walk-flowerbed-dusk-looking-W.jpg | https://www.purdueexponent.org/campus/dormitory-stock-photos-windsor-wood-1/image_30439288-182f-11ec-b8d0-77c45a68b915.html | Purdue Exponent staff photographer | unknown, (c) Purdue Exponent (needs-clearance) | Exponent caption "Wood": centre entrance tower at dusk with a straight walk and flower bed leading to it, lanterns lit. Camera looks W (inferred).
+wood-centre-walk-flowerbed-portrait-looking-W.jpg | https://www.purdueexponent.org/campus/dormitory-stock-photos-windsor-wood-2/image_16826406-1833-11ec-90ea-2310613ab880.html | Purdue Exponent staff photographer | unknown, (c) Purdue Exponent (needs-clearance) | Exponent caption "Wood": same centre entrance tower, portrait framing, walk with central flower strip. Camera looks W (inferred).
+windsor-circle-tired-boy-statue-close.jpg | https://www.flickr.com/photos/25953985@N08/36826503296/ | Richard Novak (OldChE) | all rights reserved (needs-clearance) | Close-up of the bronze "Tired Boy - Faith in a Woman" statue on its round limestone plinth with bronze plaque, Windsor Circle (near Wood entrance). B&W.
+windsor-circle-statue-snow-wood-entrance-looking-W.jpg | https://www.flickr.com/photos/english106/4357754921/ | English106 (English106) | CC BY 2.0 | Tired Boy statue in snow with Wood Hall's Tudor-arch entrance, stone terrace balustrade and post-top lamp behind. Camera looks W.
+windsor-circle-statue-wood-person-looking-W.jpg | https://www.purdueexponent.org/campus/emily-royster-windsor/image_f52a9398-dc2b-517b-a505-82b063e1b3b1.html | Purdue Exponent staff photographer | unknown, (c) Purdue Exponent (needs-clearance) | Windsor Circle (statue, flower ring) with Wood Hall's whole concave facade in evening sun; a person in foreground. Camera looks W.
+wood-bike-rack-bw.jpg | https://www.flickr.com/photos/25953985@N08/36178841384/ | Richard Novak (OldChE) | all rights reserved (needs-clearance) | Bike rack (galvanised wave/loop rack) against Wood Hall brick wall with iron grille, B&W.
+wood-window-iron-grille-wall-lantern-bw.jpg | https://www.flickr.com/photos/25953985@N08/36206435133/ | Richard Novak (OldChE) | all rights reserved (needs-clearance) | Wood Hall detail: wrought-iron grille over narrow window in brick, limestone frontispiece face with bracketed wall lantern, B&W.
+duhme-south-apex-entrance-pavilion-looking-N.jpg | https://www.flickr.com/photos/david44149/25991315458/ | David Ellis (David441491) | CC BY-NC-ND 2.0 | Ophelia Duhme Hall apex (outer, convex) facade: central gabled pavilion with 2-storey limestone oriel over Tudor-arch door, wings receding both sides, curved drive with yellow curb. Camera looks N (Duhme apex faces S).
+duhme-apex-pavilion-dusk.jpg | https://www.flickr.com/photos/zhufenghuang/5573478503/ | Zirui.Huang (Zirui Huang) | all rights reserved (needs-clearance) | Duhme Hall (owner's title) apex pavilion at dusk, wide angle, lit windows, oriel and Tudor door. Camera looks N (inferred).
+duhme-courtyard-garden-planters.jpg | https://www.flickr.com/photos/tracilawson/46269380/ | Traci Lawson (tracilawson) | all rights reserved (needs-clearance) | Duhme Hall (owner's title) inner courtyard garden: paved walk, round concrete planters, hedges, concave wings with cross gable at centre. Direction uncertain.
+duhme-front-door-leaded-glass.jpg | https://www.flickr.com/photos/tracilawson/46269456/ | Traci Lawson (tracilawson) | all rights reserved (needs-clearance) | Duhme front door: dark wood door with leaded/stained glass panel (diamond leading, blue shield/emblem).
+duhme-sign-care-honors-college.jpg | https://www.purdueexponent.org/campus/dormitory-stock-photos-windsor-duhme-sign/image_ab544492-1832-11ec-9cbe-cf952857b30b.html | Purdue Exponent staff photographer | unknown, (c) Purdue Exponent (needs-clearance) | Freestanding post sign: gold header "PURDUE UNIVERSITY", "DUHME HALL", "CARE HONORS COLLEGE" on black panel between black posts.
+duhme-door-bronze-plaque-carved-surround.jpg | https://www.purdueexponent.org/campus/dormitory-stock-photos-windsor-duhme-vintage-sign/image_c1fa24b4-1832-11ec-891f-ffae962a2736.html | Purdue Exponent staff photographer | unknown, (c) Purdue Exponent (needs-clearance) | Duhme entrance: brass plaque "DUHME HALL" on brick beside carved limestone Tudor-arch surround (shield, foliage spandrels), dark door with leaded glass light.
+shealy-north-apex-entrance-pavilion-looking-S.jpg | https://www.flickr.com/photos/92995734@N00/20958835/ | Janine Wright | all rights reserved (needs-clearance) | Shealy Hall apex pavilion close: oriel over Tudor door, carved shield/lion niche in gable, copper-green gutters and downspouts, tall chimney, steps with rails. Camera looks S (Shealy apex faces N).
+shealy-apex-entrance-walk-portrait.jpg | https://www.purdueexponent.org/campus/dormitory-stock-photos-windsor-shealy-1/image_462a9f1a-182f-11ec-9ab2-4b5a9340b1d5.html | Purdue Exponent staff photographer | unknown, (c) Purdue Exponent (needs-clearance) | Exponent caption "Shealy": entrance pavilion with oriel at dusk, long straight walk across lawn to the door. Camera looks S (inferred).
+shealy-apex-pavilion-dusk-oblique.jpg | https://www.purdueexponent.org/campus/dormitory-stock-photos-windsor-shealy-dusk/image_5b6861f0-182f-11ec-b4c1-23e534b65aad.html | Purdue Exponent staff photographer | unknown, (c) Purdue Exponent (needs-clearance) | Exponent caption "Shealy": pavilion and one wing at dusk, oblique view showing the gable, oriel, chimney and wing cross gables.
+shealy-shaded-side-bw.jpg | https://www.flickr.com/photos/25953985@N08/36826507286/ | Richard Novak (OldChE) | all rights reserved (needs-clearance) | Shealy Hall (owner's title), shaded side of a wing behind trees, B&W.
+shealy-door-bronze-plaque.jpg | https://www.purdueexponent.org/campus/dormitory-stock-photos-windsor-shealy-vintage-sign/image_d03c9174-1832-11ec-90ac-2bdcb51cb9c4.html | Purdue Exponent staff photographer | unknown, (c) Purdue Exponent (needs-clearance) | Shealy entrance: verdigris bronze plaque on brick beside carved limestone Tudor-arch door surround; dark door with glazed upper panel.
+shealy-roof-replacement-scaffold-circle-2024.jpg | https://www.purdueexponent.org/9-5-24-shealy-residence-hall-roof/image_7451328e-6e10-11ef-bc68-a75a5bd2641e.html | Purdue Exponent staff photographer | unknown, (c) Purdue Exponent (needs-clearance) | Shealy Hall during roof replacement (Sep 2024): scaffolding round the wing, roof stripped to deck, end and cross gables visible; Windsor Circle statue island in foreground. Camera looks roughly SE (inferred).
+warren-south-apex-pavilion-from-parking-looking-N.jpg | https://www.purdueexponent.org/campus/1-9-2022-warren-outside/image_142d15ee-719c-11ec-95b0-7b55bdc4896a.html | Purdue Exponent staff photographer | unknown, (c) Purdue Exponent (needs-clearance) | Warren Hall apex pavilion (oriel, steps with iron rail) and west wing with cross gables, seen from the parking area; newer tan-brick building at right. Camera looks N (inferred: Warren apex faces S).
+warren-apex-pavilion-and-wing-dormers-looking-NE.jpg | https://www.purdueexponent.org/campus/1-9-2-22-students-moving-into-warren-hall/image_178d3f5c-719c-11ec-b8df-33bdcf3e35d7.html | Purdue Exponent staff photographer | unknown, (c) Purdue Exponent (needs-clearance) | Warren Hall pavilion (oriel, louvred gable) and adjoining wing with three gabled dormers + wall gables, large ground-floor lounge windows, basement window wells. Oblique.
+warren-door-bronze-plaque.jpg | https://www.purdueexponent.org/campus/dormitory-stock-photos-windsor-warren-vintage-sign/image_e35e2c68-1832-11ec-9c30-070b4d787f32.html | Purdue Exponent staff photographer | unknown, (c) Purdue Exponent (needs-clearance) | Warren entrance: verdigris bronze "WARREN" plaque beside carved limestone Tudor-arch surround with shield, dark door with glazed panel.
+warren-door-plaque-closeup.jpg | https://www.purdueexponent.org/campus/1-9-2022-warren-hall-sign/image_1063a022-719c-11ec-8cff-1f2037fc5656.html | Purdue Exponent staff photographer | unknown, (c) Purdue Exponent (needs-clearance) | Warren entrance plaque and carved arch, close.
+street-pavilion-oriel-broad-steps-probably-vawter-N-apex.jpg | https://www.purdueexponent.org/campus-building-stock-photos-windsor-hall/image_4687cd96-ed75-11eb-a3db-8fc309db6fff.html | Purdue Exponent staff photographer | unknown, (c) Purdue Exponent (needs-clearance) | Exponent "Windsor Hall" stock (Jul 2021): apex pavilion with 2-storey oriel, three louvred openings in the gable (single-pair-single), broad frontal steps with limestone cheek blocks straight up from a city-street sidewalk. Hall not captioned; by elimination of gable-top details (Duhme 1 louvre, Warren 2 louvres + niche, Shealy shield) probably Vawter's north apex on Third St. Camera looks S if so.
+windsor-dining-entrance-arch-walk.jpg | https://www.flickr.com/photos/studentlifeatpurdue/40543107311/ | Purdue Student Life (studentlifeatpurdue) | all rights reserved (needs-clearance) | Windsor Dining Court entrance: wrought-iron arch "WINDSOR DINING" on brick piers with limestone caps and lanterns, covered walk with railing leading to a small hipped-roof entry pavilion between hall wings.
+windsor-dining-arch-sign-lantern.jpg | https://www.purdueexponent.org/campus/1-10-22-windsor-dining-hall-sign/image_d4970bb8-7292-11ec-adcf-67c9f72219d3.html | Purdue Exponent staff photographer | unknown, (c) Purdue Exponent (needs-clearance) | Windsor Dining arch close: lit lantern on brick pier, limestone pier cap, entry pavilion and walk behind.
+windsor-dining-arch-entry-pavilion.jpg | https://www.purdueexponent.org/10-26-22-students-thoughts-windsor-entry/image_46fc6486-556f-11ed-ad8c-43a0fb705be6.html | Purdue Exponent staff photographer | unknown, (c) Purdue Exponent (needs-clearance) | Windsor Dining arch with the hipped slate-roof entry pavilion behind, hall facade (paired casements) at left.
+windsor-dining-arch-snow-sunset.jpg | https://www.purdueexponent.org/campus/windsor-dining-court/image_0b37b1ce-2e43-5e1a-96a2-833bf4419c50.html | Purdue Exponent staff photographer | unknown, (c) Purdue Exponent (needs-clearance) | Windsor Dining arch at sunset in snow, looking outward from the walk toward a parking lot / street.
+windsor-lantern-gatepost-fall.jpg | https://www.flickr.com/photos/caseydexter/2487102876/ | Casey A. Dexter (dexterca) | all rights reserved (needs-clearance) | Wrought-iron shepherd-crook lantern on a carved limestone gate post (Gothic gabled cap) with a hall wing behind, fall colour.
+windsor-lantern-gatepost-silhouette.jpg | https://www.purdueexponent.org/campus/3-2-23-scenes-from-campus-windsor-light/image_34356624-b792-11ed-a93e-6786db661e57.html | Purdue Exponent staff photographer | unknown, (c) Purdue Exponent (needs-clearance) | Same type of iron lantern on paired limestone gate posts, silhouetted at dusk with a hall behind.
+windsor-lampposts-night.jpg | https://www.purdueexponent.org/campus/exponent-unsolved-windsor-edition-lampposts/image_2d643440-9524-11ee-9220-c3db1f88919b.html | Purdue Exponent staff photographer | unknown, (c) Purdue Exponent (needs-clearance) | Black post-top lanterns lighting a courtyard walk at night, hall facade behind.
+windsor-drive-snow-toward-wood-looking-W.jpg | https://www.purdueexponent.org/gallery/2-2-23-scenes-from-campus-windsor-snow/image_d7302c04-a1c8-11ed-b012-6348af170b04.html | Purdue Exponent staff photographer | unknown, (c) Purdue Exponent (needs-clearance) | Snow view down the entry drive between two apex pavilions (Warren at right? Shealy at left?) toward Wood's concave facade. Camera looks W (inferred).
+windsor-drive-toward-wood-spring-looking-W.jpg | https://www.flickr.com/photos/kat1980/473632560/ | K P (CatTrees) | all rights reserved (needs-clearance) | Entry drive with Wood's concave facade at the end and an apex pavilion/wing at right; spring. Camera looks W (inferred).
+windsor-garden-lawn-wing-1.jpg | https://www.flickr.com/photos/kat1980/473632572/ | K P (CatTrees) | all rights reserved (needs-clearance) | "Windsor garden": lawn with trees, bollard light, wing facade behind.
+windsor-garden-lawn-wing-2.jpg | https://www.flickr.com/photos/kat1980/473632574/ | K P (CatTrees) | all rights reserved (needs-clearance) | "Windsor garden": wing facade with dormers, flowering trees, bollard lights, steps.
+windsor-oriel-closeup.jpg | https://www.flickr.com/photos/ge1910/2758618434/ | *GE* | all rights reserved (needs-clearance) | Close-up of an apex pavilion limestone oriel (canted bay, carved panels) through trees; hall unknown.
+windsor-reflection-drive.jpg | https://www.flickr.com/photos/149391784@N03/29166630477/ | Edward Tseng (Edwar9487) | all rights reserved (needs-clearance) | Puddle reflection on the drive between halls, Wood facade at the end.
+windsor-gable-oblique-sunglasses.jpg | https://www.flickr.com/photos/chelchica89/2406231970/ | Rachel Paczolt (chelchica89) | all rights reserved (needs-clearance) | Oblique of a pavilion gable and wing (colour shifted, shot through sunglasses).
+windsor-winter-trees.jpg | https://www.flickr.com/photos/acalabrese/257918248/ | Annette Calabrese (anndisaster23) | all rights reserved (needs-clearance) | Winter: hall gables behind a bare tree.
+street-pavilion-oriel-red-tree-fall-probably-vawter.jpg | https://www.purdueexponent.org/campus/scenes-fall-around-campus-windsor-fall/image_0116e096-7363-11ee-9a66-7770e204e3f6.html | Purdue Exponent staff photographer | unknown, (c) Purdue Exponent (needs-clearance) | Same street-facing apex pavilion as street-pavilion-oriel-broad-steps-probably-vawter-N-apex.jpg (oriel, broad steps to the sidewalk, street with bike lane and yellow lines), oblique with one wing receding right; fall. Probably Vawter on Third St, camera looks SE.
+windsor-gable-snow-detail.jpg | https://www.purdueexponent.org/campus/winter-storm-runoff-breaches-windsor-residences-rooms/image_b5e6946f-c539-5279-84cd-548ac5e6c82d.html | Purdue Exponent staff photographer | unknown, (c) Purdue Exponent (needs-clearance) | Detail: wall gable with limestone coping and ball finial, slate/shingle roof with snow, casement window.
+windsor-from-beach-volleyball-far.jpg | https://www.flickr.com/photos/agius/8990405/ | Andrew Evans (agius) | CC BY 2.0 | Windsor long facade seen across the beach volleyball courts and tennis courts (far view). Direction uncertain.
+windsor-tarkington-aerial-low.jpg | https://www.flickr.com/photos/tc1234c/664957062/ | T.C. Chang (tc1234c) | all rights reserved (needs-clearance) | Low-res oblique aerial from a plane: Windsor complex (diamonds of V-wings) with Tarkington nearby, winter.
+windsor-distant-through-trees.jpg | https://www.flickr.com/photos/ge1910/2757743763/ | *GE* | all rights reserved (needs-clearance) | Distant hall facade through trees across a lawn with fencing/construction.
+duhme-db-south-apex-pavilion-curved-drive.jpg | https://collections.lib.purdue.edu/campus/buildings/351 | Purdue University Libraries, Campus Buildings database | unknown (needs-clearance) | Official DB photo of Ophelia Duhme Hall: apex pavilion (single louvre at gable top, oriel floors 2-3, Tudor door, side steps) and both wings receding, yellow-curbed curved drive. Camera looks N.
+vawter-db-entrance-pavilion-no-oriel.jpg | https://collections.lib.purdue.edu/campus/buildings/353 | Purdue University Libraries, Campus Buildings database | unknown (needs-clearance) | Official DB photo of Everett B. Vawter Hall: a 4-bay brick gable pavilion WITHOUT oriel; plain limestone door surround with lantern, stair with iron rails, paired casements, carved stone panel between the two gable-floor windows, flat-roofed dormer at right. Probably the courtyard/lawn-side lobby entrance. Direction unknown.
+warren-db-apex-pavilion-from-drive-looking-NE.jpg | https://collections.lib.purdue.edu/campus/buildings/354 | Purdue University Libraries, Campus Buildings database | unknown (needs-clearance) | Official DB photo of Warren Hall: apex pavilion (oriel, two louvres flanking a carved niche at gable top), east wing with wall gables and chimney, Wood's concave facade across the lawn at far left; drive with double yellow line. Camera looks N-NE.
+probably-vawter-NW-wing-and-dining-service-block.jpg | https://www.purdueexponent.org/multimedia/outdoor-study-spaces-purdue/image_f3bf08dc-fe8b-11ef-99a8-f7e6c992f886.html | Kaylee Klimek (Purdue Exponent) | unknown, (c) Purdue Exponent (needs-clearance) | Lawn with picnic tables; hall pavilion at right (louvred gable top, tall ground-floor lounge windows, double flight of steps with rails down to a lower door), wing with four wall gables receding left; at far left a low flat-roofed brick block and parking with a van (probably the dining-court service side). Hall not captioned; probably Vawter seen from the north-west lawn, camera looks SE/S.
+windsor-dining-court-roof-parapet-night.jpg | https://www.purdueexponent.org/campus/exponent-unsolved-windsor-edition-dining-court-light/image_5c771cdc-954e-11ee-a16a-276e09440475.html | Ella Moss (Purdue Exponent) | unknown, (c) Purdue Exponent (needs-clearance) | Night: Windsor Dining Court roof edge, brick parapet with limestone coping and a brick pier, hall wall gables with casements behind. Shows the dining court is a flat-roofed brick block below the hall eaves.
+windsor-dining-court-foundation-2004.jpg | https://www.purdueexponent.org/campus/residence-halls-receive-face-lift-during-summer/image_3e9cf27b-5e24-505c-98c2-96aa35ecbbfa.html | Molly McClure (Purdue Exponent) | unknown, (c) Purdue Exponent (needs-clearance) | 2004 construction: concrete basement walls of the new Windsor Dining Court in front of a hall wing (low-res, 22 KB).
+windsor-from-tennis-courts.jpg | https://www.purdueexponent.org/campus/tennis-courts-remain-unused-for-better/image_880105c8-e790-11e3-8dbb-0017a43b2370.html | Emily Sterneman (Purdue Exponent) | unknown, (c) Purdue Exponent (needs-clearance) | Disused tennis courts "between Brown Apartments and Windsor Hall"; Brown Apts at left, a Windsor gable end and wings in the distance. Low-res.
 ```
 
 <!-- alt-ledger:end -->

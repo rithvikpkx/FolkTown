@@ -416,6 +416,10 @@ Per-team asset lists, copied from each team report in `docs/alt/`. Anything mark
 | Esri World Imagery ortho tiles (roof-plan reference only, not shipped; `data/raw/alt-academic-core/hovde/ortho20.jpg`) | https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer | Esri, Maxar, Earthstar Geographics | needs-clearance (reference use only) |
 | Beering assets | see `docs/alt/academic-core/beering.md` | | |
 | Krannert assets (recoloured textures, reference photos) | see `docs/alt/academic-core/krannert.md` | | |
+| Wetherill assets | see `docs/alt/academic-core/wetherill.md` | | |
+| Heavilon site assets | see `docs/alt/academic-core/heavilon-site.md` | | |
+| Stanley Coulter textures `hifi/stanley-coulter/stone-*`, `tile-*` (H1) | see H1 notes in `stanley-coulter.js` header; brick now the shared `academic-core/brick` | | as recorded by H1 / needs-clearance if unknown |
+| Stanley Coulter reference photos w01–w15 (not shipped) | `reference/alt/stanley-coulter/sources.txt` | various | needs-clearance |
 | Reference photos (not shipped) | `reference/alt/*/sources.txt` | various (listed above) | CC BY / CC BY-SA / PD; others needs-clearance |
 
 ### academic-eng (from `docs/alt/academic-eng.md`)
@@ -1320,6 +1324,21 @@ tarkington-aerial-esri-grid.jpg | (derived from tarkington-aerial-esri.jpg) | sa
 07.jpg	https://commons.wikimedia.org/wiki/File:University_Hall_Purdue_University_2016_02.jpg	Julian Herzog (Website)	CC BY 4.0	4731x3827
 08.jpg	https://commons.wikimedia.org/wiki/File:University_Hall_Purdue_University_2016_03.jpg	Julian Herzog (Website)	CC BY 4.0	4608x3570
 09.jpg	https://commons.wikimedia.org/wiki/File:UniversityHall.JPG	unknown	Public domain	2560x1920
+```
+
+### wetherill (10 files, 8 needs-clearance)
+
+```text
+# Wetherill reference photos (reduced copies, <=640 px). file | source URL | author | licence | title
+fl-47537137301.jpg | https://www.flickr.com/photos/33988281@N00/47537137301 | Brandon Bartoszek | all rights reserved (needs-clearance) | Wetherill Hall of Chemistry
+fl-49472148173.jpg | https://www.flickr.com/photos/21820430@N02/49472148173 | tim_1522 | all rights reserved (needs-clearance) | Purdue University
+fl-49472635906.jpg | https://www.flickr.com/photos/21820430@N02/49472635906 | tim_1522 | all rights reserved (needs-clearance) | Purdue University
+fl-49472636006.jpg | https://www.flickr.com/photos/21820430@N02/49472636006 | tim_1522 | all rights reserved (needs-clearance) | Purdue University
+fl-4427166189.jpg | https://www.flickr.com/photos/40960234@N02/4427166189 | Purdue University Admissions | all rights reserved (needs-clearance) | Wetherill Hall
+fl-2384044263.jpg | https://www.flickr.com/photos/25266116@N07/2384044263 | ChicagoAtNight | CC BY-ND 2.0 | Wetherill Hall of Chemistry
+fl-64938757.jpg | https://www.flickr.com/photos/46322885@N00/64938757 | BoilerMap | all rights reserved (needs-clearance) | Wetherill-Brown Connection
+fl-46269178.jpg | https://www.flickr.com/photos/12738795@N00/46269178 | Traci Lawson | all rights reserved (needs-clearance) | The Chemistry Building
+esri-ortho (not stored): Esri World Imagery tiles via data/raw/alt-academic-core/aerial.py | Esri, Maxar, Earthstar Geographics | reference only (needs-clearance)
 ```
 
 ### wiley (15 files, 14 needs-clearance)

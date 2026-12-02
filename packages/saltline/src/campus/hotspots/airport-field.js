@@ -18,6 +18,14 @@ const FUEL = { x: -2040, z: 1330 }; // fuel farm (horizontal tanks in a containm
 const COMPASS = { x: -1718, z: 1520, r: 6.1 }; // compass calibration pad painted on the taxiway
 const WINDSOCK = { x: -1560, z: 1586 }; // lighted windsock + segmented circle, infield north of 10/28
 const BEACON = { x: -1700, z: 1396 }; // rotating beacon tower beside the control tower
+// landside strip cut out of the aerodrome (north edge = building fronts / airside fence line)
+const LANDSIDE = [[-1898, 1060], [-1040, 1060], [-1040, 1197], [-1460, 1197], [-1460, 1214], [-1580, 1214], [-1580, 1180], [-1898, 1180]];
+const LAND_EDGE = LANDSIDE.slice(2).reverse(); // west -> east along the cut: (-1898,1180) ... (-1040,1197)
+function airsideClear(aero) {
+  const i0 = aero.findIndex((p) => Math.abs(p[0] + 1898) < 2 && Math.abs(p[1] - 1156) < 2);
+  if (i0 < 2 || Math.abs(aero[0][0] + 1045) > 2) return aero;
+  return [...aero.slice(2, i0 + 1), ...LAND_EDGE];
+}
 
 export async function build(G) {
   const { T, h } = terrainOf(G);
@@ -29,6 +37,9 @@ export async function build(G) {
   // ---------- field raster ----------
   const img = await imageData(BASE + 'hifi/airport-field/field.png');
   const FW = img.w, FH = img.h, px = img.data;
+  // landside strip (Aviation Dr, car parks, terminal curb): no field pavement there, and it stays out of `clear` so the
+  // world's draped roads / parking are drawn (the terminal module draws its own Earhart curb and new car park)
+  for (let j = 0; j < FH; j++) for (let i = 0; i < FW; i++) { const x = FIELD.X0 + i, z = FIELD.Z0 + j; if (z < 1215 && x > -1899 && x < -1040 && inPoly(x, z, LANDSIDE)) px[(j * FW + i) * 4] = 0; }
   const R8 = (x, z) => { const i = Math.round(x - FIELD.X0), j = Math.round(z - FIELD.Z0); return i < 0 || j < 0 || i >= FW || j >= FH ? 0 : px[(j * FW + i) * 4] / 255; };
   const G8 = (x, z) => { const i = Math.round(x - FIELD.X0), j = Math.round(z - FIELD.Z0); return i < 0 || j < 0 || i >= FW || j >= FH ? 0 : px[(j * FW + i) * 4 + 1] / 255; };
 
@@ -567,6 +578,6 @@ export async function build(G) {
   const stats = { tris: [pgeo.attributes.position.count / 3, bold.tris, fine.tris, signs.tris, paint.tris, props.tris, fence.tris].reduce((a, b) => a + b, 0), cells: pos.length / 18, lights: L.length, holds: data.holds.length };
   return {
     id: 'airport-field', group, solids, update, stats, terrainAware: true,
-    clear: [aero], view: { x: -1520, z: 1470, yaw: 2.6 },
+    clear: [airsideClear(aero)], view: { x: -1520, z: 1470, yaw: 2.6 },
   };
 }

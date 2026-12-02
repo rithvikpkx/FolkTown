@@ -52,12 +52,14 @@ function mats() {
     net: ditherMesh(sm({ map: net, color: 0xf2f2f2, roughness: 0.8, alphaTest: 0.01 })),
     hedge: sm({ map: leaf, vertexColors: true, roughness: 0.95 }),
     paint: sm({ color: 0xf4f4ef, roughness: 0.85, polygonOffset: true, polygonOffsetFactor: -4, polygonOffsetUnits: -4 }),
+    dirt: sm({ vertexColors: true, roughness: 1, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 }),
   };
   for (const [k, m] of Object.entries(MATS)) m.customProgramCacheKey = () => 'ctx_land_' + k;
+  MATS.shrub = MATS.hedge; MATS.mulch = MATS.dirt;
   return MATS;
 }
 // how far each material stays visible (m from the camera to the chunk edge)
-const VIS = { solid: 700, chain: 260, picket: 200, net: 220, hedge: 800, paint: 450 };
+const VIS = { solid: 700, chain: 260, picket: 200, net: 220, hedge: 800, paint: 450, dirt: 900, shrub: 260, mulch: 300 };
 
 // ------------------------------------------------------------------ geometry accumulator
 class Acc {
@@ -68,6 +70,9 @@ class Acc {
     const l = Math.hypot(nx, ny, nz) || 1; nx /= l; ny /= l; nz /= l;
     if (ny < -0.2) { nx = -nx; ny = -ny; nz = -nz; } // double-sided: keep the up-facing normal (three flips it on back faces)
     for (const [p, u] of [[a, ua], [b, ub], [c, uc]]) { this.p.push(p[0], p[1], p[2]); this.n.push(nx, ny, nz); this.u.push(u[0], u[1]); this.c.push(col.r, col.g, col.b); }
+  }
+  triN(a, b, c, na, nb, nc, col, ua, ub, uc) { // explicit (smooth) normals
+    for (const [p, n, u] of [[a, na, ua], [b, nb, ub], [c, nc, uc]]) { this.p.push(p[0], p[1], p[2]); this.n.push(n[0], n[1], n[2]); this.u.push(u[0], u[1]); this.c.push(col.r, col.g, col.b); }
   }
   quad(a, b, c, d, col, uv) { const q = uv || [[0, 0], [1, 0], [1, 1], [0, 1]]; this.tri(a, b, c, col, q[0], q[1], q[2]); this.tri(a, c, d, col, q[0], q[2], q[3]); }
   // box centred (cx, cz), half sizes hx (along angle ang) / hz, from y0 to y1; no bottom face
@@ -107,7 +112,7 @@ const C = (h) => new Color(h);
 const COL = {
   galv: C('#9fa3a3'), dark: C('#2a2a2a'), white: C('#ecebe6'), yellow: C('#e3c21c'), wood: C('#7b5d42'), woodL: C('#a68a68'),
   lime: C('#cfc5ab'), conc: C('#b3afa6'), orange: C('#d9631e'), red: C('#b8261e'), blue: C('#2c56a8'), green: C('#2f7a3a'),
-  brick: C('#8a4a36'), tank: C('#d9dfe2'), steel: C('#8d9396'), hedge: C('#6f8a55'), hedgeD: C('#56704a'),
+  brick: C('#8a4a36'), dirt: C('#9a6a48'), dirtL: C('#a8785a'), mulch: C('#4a3426'), yew: C('#7d9c66'), box: C('#a3bf78'), shrubA: C('#94b46c'), shrubB: C('#86a85f'), tank: C('#d9dfe2'), steel: C('#8d9396'), hedge: C('#86a464'), hedgeD: C('#6f8d56'),
 };
 const area = (p) => { let a = 0; for (let i = 0, j = p.length - 1; i < p.length; j = i++) a += (p[j][0] + p[i][0]) * (p[j][1] - p[i][1]); return a / 2; };
 const centroid = (p) => { let x = 0, z = 0; for (const q of p) { x += q[0]; z += q[1]; } return [x / p.length, z / p.length]; };
@@ -328,7 +333,7 @@ export async function buildLandscape(zone, opts = {}) {
         const p = h[(i + h.length - 1) % h.length], q = h[i], n = h[(i + 1) % h.length];
         const a1 = [p[0] - q[0], p[1] - q[1]], a2 = [n[0] - q[0], n[1] - q[1]], l1 = Math.hypot(...a1), l2 = Math.hypot(...a2);
         const cos = (a1[0] * a2[0] + a1[1] * a2[1]) / (l1 * l2 || 1), sc = Math.abs(cos) - Math.min(l1, l2) / 200;
-        if (!best || sc < best.sc) best = { sc, q, bis: [a1[0] / l1 + a2[0] / l2, a1[1] / l1 + a2[1] / l2] };
+        if (!best || sc < best.sc) best = { sc, q, a1, a2, l1, l2, bis: [a1[0] / l1 + a2[0] / l2, a1[1] / l1 + a2[1] / l2] };
       }
       if (!best) continue;
       const bl = Math.hypot(...best.bis) || 1, bx = best.bis[0] / bl, bz = best.bis[1] / bl; // bisector points into the field
@@ -340,6 +345,43 @@ export async function buildLandscape(zone, opts = {}) {
         if (!ok(dx, dz)) continue;
         const y = gy(dx, dz), S = acc(dx, dz, 'solid'), ang = Math.atan2(uz, ux) + Math.PI / 2;
         S.box(dx, dz, 4, 0.9, ang, y, y + 0.45, COL.conc); S.box(dx, dz, 4.2, 1.2, ang, y + 2.2, y + 2.3, COL.green);
+      }
+      // infield skin: dirt fan from home out to the infield arc, minus the grass square (baseball); softball is all dirt
+      const hx = best.q[0], hz = best.q[1], ba = Math.atan2(bz, bx), sq = sp === 'baseball' ? 27.43 : 18.29;
+      const mound = sp === 'baseball' ? 18.44 : 13.1, arcR = sp === 'baseball' ? 28.96 : 18.3, grassIn = sp === 'baseball' ? sq - 1.3 : 0;
+      const P = (r, phi, h = 0.03) => { const x = hx + Math.cos(ba + phi) * r, z = hz + Math.sin(ba + phi) * r; return [x, gy(x, z) + h, z]; };
+      const rayCircle = (phi) => { const c = Math.cos(phi); return mound * c + Math.sqrt(Math.max(0, arcR * arcR - mound * mound * (1 - c * c))); }; // ray from home to the arc around the mound
+      const rIn = (phi) => grassIn ? grassIn * Math.SQRT2 / (Math.cos(phi) + Math.abs(Math.sin(phi))) : 0;
+      if (ok(hx, hz)) {
+        const D = acc(hx, hz, 'dirt'), N = 28, dc = COL.dirt, dl = COL.dirtL;
+        const ph0 = -Math.PI / 4 - 0.06, ph1 = Math.PI / 4 + 0.06;
+        for (let i = 0; i < N; i++) {
+          const a = ph0 + (ph1 - ph0) * i / N, b = ph0 + (ph1 - ph0) * (i + 1) / N;
+          const ia = Math.max(rIn(Math.max(-Math.PI / 4, Math.min(Math.PI / 4, a))), 0), ib = Math.max(rIn(Math.max(-Math.PI / 4, Math.min(Math.PI / 4, b))), 0);
+          D.quad(P(ia, a), P(ib, b), P(rayCircle(b), b), P(rayCircle(a), a), dc);
+        }
+        if (grassIn) {
+          for (const s of [-1, 1]) { // base paths along the foul lines and the home-plate circle
+            const ph = s * Math.PI / 4, ux = Math.cos(ba + ph), uz = Math.sin(ba + ph), nx = -uz * 0.95, nz = ux * 0.95;
+            for (let k = 0; k < 4; k++) {
+              const r0 = sq * k / 4, r1 = sq * (k + 1) / 4, a = [hx + ux * r0, hz + uz * r0], b = [hx + ux * r1, hz + uz * r1];
+              D.quad([a[0] - nx, gy(a[0], a[1]) + 0.03, a[1] - nz], [b[0] - nx, gy(b[0], b[1]) + 0.03, b[1] - nz], [b[0] + nx, gy(b[0], b[1]) + 0.03, b[1] + nz], [a[0] + nx, gy(a[0], a[1]) + 0.03, a[1] + nz], dc);
+            }
+          }
+          const disc = (cx2, cz2, r, col) => { const y = gy(cx2, cz2) + 0.035; for (let i = 0; i < 14; i++) { const a = i / 14 * 6.2832, b = (i + 1) / 14 * 6.2832; D.tri([cx2, y, cz2], [cx2 + Math.cos(b) * r, y, cz2 + Math.sin(b) * r], [cx2 + Math.cos(a) * r, y, cz2 + Math.sin(a) * r], col); } };
+          disc(hx + bx * 0.6, hz + bz * 0.6, 4.0, dl);
+          disc(hx + bx * mound, hz + bz * mound, 2.75, dl);
+          const ms = acc(hx, hz, 'solid'), mx = hx + bx * mound, mz = hz + bz * mound, my = gy(mx, mz);
+          ms.box(mx, mz, 1.6, 1.6, ba + Math.PI / 4, my, my + 0.18, COL.dirtL); ms.box(mx, mz, 0.3, 0.08, ba + Math.PI / 2, my + 0.18, my + 0.21, COL.white);
+        }
+        const S2 = acc(hx, hz, 'solid'); // bases + plate
+        for (const [r, ph] of [[sq, -Math.PI / 4], [sq * Math.SQRT2, 0], [sq, Math.PI / 4]]) { const p = P(r, ph, 0); S2.box(p[0], p[2], 0.19, 0.19, ba + Math.PI / 4, p[1], p[1] + 0.08, COL.white); }
+        { const p = P(0.3, 0, 0); S2.box(p[0], p[2], 0.21, 0.21, ba + Math.PI / 4, p[1], p[1] + 0.04, COL.white); }
+        for (const s of [-1, 1]) { // chalk foul lines out to the field edge
+          const ph = s * Math.PI / 4, dx2 = Math.cos(ba + ph), dz2 = Math.sin(ba + ph), d1 = (best.a1[0] * dx2 + best.a1[1] * dz2) / best.l1, d2 = (best.a2[0] * dx2 + best.a2[1] * dz2) / best.l2;
+          const L = Math.min(sp === 'baseball' ? 100 : 65, (d1 > d2 ? best.l1 : best.l2) - 1);
+          paintLine({ c: [hx, hz], ax: [Math.cos(ba + ph), Math.sin(ba + ph)] }, 0, 0, L, 0, 0.1);
+        }
       }
     } else if (sp === 'tennis') {
       for (const ct of grid(o, 36.6, 18.3)) netAcross(ct, 0, 6.4, 0.06, 0.95, 0.06);
@@ -407,6 +449,101 @@ export async function buildLandscape(zone, opts = {}) {
     stats.towers++;
   }
 
+  // ---- foundation planting: mulch beds with clipped shrubs along building walls (houses, halls, churches), off paths and paving
+  {
+    const PB = { house: 0.75, detached: 0.75, semidetached_house: 0.7, residential: 0.6, terrace: 0.6, parsonage: 0.8, apartments: 0.55, dormitory: 0.55,
+      university: 0.5, school: 0.5, church: 0.7, civic: 0.5, public: 0.5, office: 0.45, hotel: 0.5, fire_station: 0.3, yes: 0.3, commercial: 0.12, retail: 0.1 };
+    // blockers: building footprints, paved/sport areas, fields; path segments with half widths
+    const polys = [];
+    for (const c of zone.colliders || []) if (c.poly?.length > 2) polys.push(c.poly);
+    const HARD = new Set(['parking', 'plaza', 'road', 'water', 'pool', 'golf_fairway', 'golf_green', 'golf_tee', 'bunker', 'sand', 'pitch', 'track', 'apron', 'runway', 'taxiway']);
+    for (const a of zone.areas || []) if (a.poly?.length > 2 && HARD.has(a.kind)) polys.push(a.poly);
+    for (const f of zone.fields || []) if (f.poly?.length > 2) polys.push(f.poly);
+    const PC = 48, pk = (i, j) => i * 65536 + j, pidx = new Map(), sidx = new Map();
+    const put = (m, x0, x1, z0, z1, e) => { for (let i = Math.floor(x0 / PC); i <= Math.floor(x1 / PC); i++) for (let j = Math.floor(z0 / PC); j <= Math.floor(z1 / PC); j++) { const k = pk(i, j); let l = m.get(k); if (!l) m.set(k, (l = [])); l.push(e); } };
+    for (const p of polys) {
+      let x0 = 1e9, x1 = -1e9, z0 = 1e9, z1 = -1e9;
+      for (const [x, z] of p) { x0 = Math.min(x0, x); x1 = Math.max(x1, x); z0 = Math.min(z0, z); z1 = Math.max(z1, z); }
+      put(pidx, x0, x1, z0, z1, { p, x0, x1, z0, z1 });
+    }
+    const HW = { motorway: 8, trunk: 8, primary: 7.5, secondary: 6.5, tertiary: 5.5, residential: 4.5, unclassified: 4.5, service: 3, living_street: 3.5 };
+    for (const pa of zone.paths || []) {
+      const pts = pa.points; if (!pts || pts.length < 2) continue;
+      const hw = (pa.width ? pa.width / 2 : pa.kind === 'road' ? HW[pa.hw] ?? 4 : 1.3) + 0.5;
+      for (let i = 0; i + 1 < pts.length; i++) {
+        const a = pts[i], b = pts[i + 1];
+        put(sidx, Math.min(a[0], b[0]) - hw, Math.max(a[0], b[0]) + hw, Math.min(a[1], b[1]) - hw, Math.max(a[1], b[1]) + hw, { a, b, hw });
+      }
+    }
+    const pip = (x, z, r) => { let c = false; for (let i = 0, j = r.length - 1; i < r.length; j = i++) { const a = r[i], b = r[j]; if ((a[1] > z) !== (b[1] > z) && x < ((b[0] - a[0]) * (z - a[1])) / (b[1] - a[1]) + a[0]) c = !c; } return c; };
+    const blocked = (x, z, r) => {
+      const k = pk(Math.floor(x / PC), Math.floor(z / PC));
+      for (const e of pidx.get(k) || []) if (x > e.x0 - 0.1 && x < e.x1 + 0.1 && z > e.z0 - 0.1 && z < e.z1 + 0.1 && pip(x, z, e.p)) return true;
+      for (const s of sidx.get(k) || []) {
+        const dx = s.b[0] - s.a[0], dz = s.b[1] - s.a[1], l2 = dx * dx + dz * dz || 1, t = Math.max(0, Math.min(1, ((x - s.a[0]) * dx + (z - s.a[1]) * dz) / l2));
+        if (Math.hypot(x - s.a[0] - dx * t, z - s.a[1] - dz * t) < s.hw + r) return true;
+      }
+      return false;
+    };
+    const SH = [COL.shrubA, COL.shrubB, COL.yew, COL.box, COL.shrubA, COL.yew];
+    const shrub = (A, x, z, r, h, col) => { // 6-sided domed blob with smooth radial normals
+      const y = gy(x, z), n = 6, a0 = (x * 1.7 + z) % 6.2832, cy = y + h * 0.4;
+      const lv = [[0.78, -0.05], [1, 0.42], [0.72, 0.82]].map(([rr, f]) => Array.from({ length: n }, (_, i) => { const a = a0 + (i + (f > 0.5 ? 0.5 : 0)) / n * 6.2832, w = 1 + 0.12 * Math.sin(a * 3 + x); return [x + Math.cos(a) * r * rr * w, y + h * f, z + Math.sin(a) * r * rr * w]; }));
+      const top = [x, y + h, z];
+      const nrm = (p) => { const dx = (p[0] - x) / r, dy = (p[1] - cy) / h * 1.4, dz = (p[2] - z) / r, l = Math.hypot(dx, dy, dz) || 1; return [dx / l, dy / l, dz / l]; };
+      const uv = (p) => [p[0] * 0.6 + p[1] * 0.3, p[2] * 0.6 + p[1] * 0.3];
+      const T = (a, b, c) => A.triN(a, b, c, nrm(a), nrm(b), nrm(c), col, uv(a), uv(b), uv(c));
+      for (let i = 0; i < n; i++) {
+        const j = (i + 1) % n, [L0, L1, L2] = lv;
+        T(L0[i], L0[j], L1[j]); T(L0[i], L1[j], L1[i]);
+        T(L1[i], L1[j], L2[i]); T(L1[j], L2[j], L2[i]);
+        T(L2[i], L2[j], top);
+      }
+    };
+    let nShrub = 0, nBed = 0;
+    for (const c of zone.colliders || []) {
+      const p = c.poly; if (!p || p.length < 3) continue;
+      const kind = c.tags?.building || 'yes', pb = PB[kind]; if (!pb) continue;
+      if ((c.topY ?? 6) - (c.baseY ?? 0) < 2.6) continue;
+      const ar = area(p); if (Math.abs(ar) > 15000 || Math.abs(ar) < 30) continue;
+      const cc = centroid(p); if (!ok(cc[0], cc[1])) continue;
+      const R = rng(Math.round(cc[0] * 31 + cc[1] * 17)), col0 = SH[(R() * SH.length) | 0];
+      for (let i = 0; i < p.length; i++) {
+        const a = p[i], b = p[(i + 1) % p.length], L = Math.hypot(b[0] - a[0], b[1] - a[1]);
+        if (L < 3.5 || R() > pb) continue;
+        const ux = (b[0] - a[0]) / L, uz = (b[1] - a[1]) / L, fl = pip((a[0] + b[0]) / 2 + uz * 0.3, (a[1] + b[1]) / 2 - ux * 0.3, p) ? -1 : 1, nx = uz * fl, nz = -ux * fl; // outward normal
+        const door = L > 7 && R() < 0.6 ? L * (0.35 + R() * 0.3) : -99, col = R() < 0.7 ? col0 : SH[(R() * SH.length) | 0];
+        const t0 = 0.9, t1 = L - 0.9, bedW = 1.5 + R() * 0.6;
+        // bed segments between door gaps; each bed is one dark mulch strip with shrubs on it
+        const runs = door > 0 ? [[t0, door - 1.4], [door + 1.4, t1]] : [[t0, t1]];
+        for (const [r0, r1] of runs) {
+          if (r1 - r0 < 1.5) continue;
+          // test the bed's outer edge every 1.5 m; trim the run to the clear stretch
+          let s0 = null, s1 = null;
+          for (let t = r0; t <= r1 + 0.01; t += 1.5) {
+            const tt = Math.min(t, r1), x = a[0] + ux * tt + nx * (bedW + 0.1), z = a[1] + uz * tt + nz * (bedW + 0.1), xi = a[0] + ux * tt + nx * 0.25, zi = a[1] + uz * tt + nz * 0.25;
+            const clear = !blocked(x, z, 0.1) && !blocked(xi, zi, 0.1) && ok(x, z);
+            if (clear) { if (s0 === null) s0 = tt; s1 = tt; } else if (s0 !== null) break;
+          }
+          if (s0 === null || s1 - s0 < 1.5) continue;
+          const D = acc(a[0] + ux * s0, a[1] + uz * s0, 'mulch'), off = 0.08;
+          for (let t = s0; t < s1 - 0.01; t += 3) { // mulch strip in 3 m pieces following the ground
+            const e = Math.min(t + 3, s1), P0 = [a[0] + ux * t + nx * off, a[1] + uz * t + nz * off], P1 = [a[0] + ux * e + nx * off, a[1] + uz * e + nz * off];
+            const Q0 = [P0[0] + nx * bedW, P0[1] + nz * bedW], Q1 = [P1[0] + nx * bedW, P1[1] + nz * bedW];
+            D.quad([P0[0], gy(...P0) + 0.04, P0[1]], [P1[0], gy(...P1) + 0.04, P1[1]], [Q1[0], gy(...Q1) + 0.04, Q1[1]], [Q0[0], gy(...Q0) + 0.04, Q0[1]], COL.mulch);
+          }
+          nBed++;
+          const S = acc(a[0] + ux * s0, a[1] + uz * s0, 'shrub'), big = kind === 'university' || kind === 'school' || kind === 'dormitory' || kind === 'church' ? 1.2 : 1;
+          for (let t = s0 + 0.5; t <= s1 - 0.4; t += 1.25 + R() * 0.5) {
+            const rr = (0.5 + R() * 0.3) * big, d = 0.45 + bedW * 0.35 + (R() - 0.5) * 0.3;
+            shrub(S, a[0] + ux * t + nx * d, a[1] + uz * t + nz * d, rr, (0.7 + R() * 0.55) * big, col); nShrub++;
+          }
+        }
+      }
+    }
+    stats.shrubs = nShrub; stats.beds = nBed;
+  }
+
   // ---- meshes
   const g = new Group(); g.name = 'ctx_landscape';
   const items = [];
@@ -414,7 +551,7 @@ export async function buildLandscape(zone, opts = {}) {
   for (const c of chunks.values()) for (const [k, A] of Object.entries(c.m)) {
     if (A.empty) continue;
     const m = new Mesh(A.geometry(), M[k]); m.name = 'ctx_land_' + k; m.matrixAutoUpdate = false;
-    m.castShadow = k === 'solid' || k === 'hedge'; m.receiveShadow = true;
+    m.castShadow = k === 'solid' || k === 'hedge' || k === 'shrub'; m.receiveShadow = true;
     tris += A.p.length / 9; g.add(m);
     items.push({ m, x: (c.i + 0.5) * CH, z: (c.j + 0.5) * CH, d: VIS[k] + CH * 0.71 });
   }

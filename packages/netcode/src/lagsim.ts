@@ -264,7 +264,12 @@ class LagSim implements LagTransport {
     this.schedule(lane);
   }
 
-  private deliver(lane: Lane, data: ArrayBuffer | string | null, code: number, reason: string): void {
+  private deliver(
+    lane: Lane,
+    data: ArrayBuffer | string | null,
+    code: number,
+    reason: string,
+  ): void {
     if (lane === this.up) {
       if (data !== null) {
         this.inner.send(data);

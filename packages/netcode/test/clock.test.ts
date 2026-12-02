@@ -1,0 +1,474 @@
+/** ServerClock: the server time estimate, the ping schedule and the input-queue steering. */
+import { Rng } from '@folktown/sim/saltline';
+import { describe, expect, it } from 'vitest';
+import { ManualClock, ServerClock } from '../src/index.ts';
+
+const T = 1000 / 60;
+
+/** One direction of an ordered link: delay ± jitter, never overtaking, optionally stalled. */
+class Link {
+  stallUntil = Number.NEGATIVE_INFINITY;
+  delayMs: number;
+  jitterMs: number;
+  private readonly rng: Rng;
+  private last = Number.NEGATIVE_INFINITY;
+
+  constructor(delayMs: number, jitterMs: number, rng: Rng) {
+    this.delayMs = delayMs;
+    this.jitterMs = jitterMs;
+    this.rng = rng;
+  }
+
+  arrival(sentAt: number): number {
+    const j = this.jitterMs > 0 ? this.rng.range(-this.jitterMs, this.jitterMs) : 0;
+    let at = Math.max(this.last, sentAt + Math.max(0, this.delayMs + j));
+    if (sentAt < this.stallUntil) at = Math.max(at, this.stallUntil);
+    this.last = at;
+    return at;
+  }
+}
+
+describe('server time', () => {
+  it('settles within a tick of the server after the first pong, and stays there', () => {
+    // The two machines share no epoch: server tick 0 began at local time -123456.7.
+    const trueTick = (t: number) => (t + 123456.7) / T;
+    const rng = new Rng(7);
+    const up = new Link(40, 10, rng);
+    const down = new Link(40, 10, rng);
+    const time = new ManualClock(5000);
+    const sc = new ServerClock();
+
+    // The welcome leaves on a tick and arrives a one-way delay later, so it alone runs behind.
+    const welcomeTick = Math.ceil(trueTick(time.now()));
+    time.advanceTo(down.arrival(welcomeTick * T - 123456.7));
+    sc.start(time.now(), welcomeTick);
+    const start = time.now();
+    const welcomeError = sc.serverTick(start) - trueTick(start);
+    expect(welcomeError).toBeLessThan(-1.5);
+    expect(welcomeError).toBeGreaterThan(-3.1);
+
+    let pings = 0;
+    let settledAt = Number.NaN;
+    let worst = 0;
+    while (time.now() < start + 30_000) {
+      const now = time.now();
+      if (sc.pingDue(now)) {
+        pings++;
+        const atServer = up.arrival(now);
+        const serverTicks = trueTick(atServer); // tick + phase when the pong is written
+        time.setTimeout(
+          () => sc.onPong(now, serverTicks, time.now()),
+          down.arrival(atServer) - now,
+        );
+      }
+      const err = Math.abs(sc.serverTick(now) - trueTick(now));
+      if (Number.isNaN(settledAt) && err < 1) settledAt = now - start;
+      if (!Number.isNaN(settledAt)) worst = Math.max(worst, err);
+      time.advance(T);
+    }
+    expect(settledAt).toBeLessThan(101); // the first pong, a round trip in
+    expect(worst).toBeLessThan(1); // within a tick from then on (the gate is two)
+    expect(pings).toBeGreaterThanOrEqual(33);
+    expect(pings).toBeLessThanOrEqual(35);
+    expect(sc.rttMs).toBeGreaterThan(70);
+    expect(sc.rttMs).toBeLessThan(90);
+    expect(sc.minRttMs).toBeGreaterThanOrEqual(60);
+    expect(sc.minRttMs).toBeLessThan(70);
+    expect(sc.rttJitterMs).toBeLessThan(15);
+  });
+
+  it('is off by half the route asymmetry, which pings cannot see', () => {
+    const trueTick = (t: number) => t / T + 1000;
+    const sc = new ServerClock();
+    sc.start(0, 1000);
+    // 60 ms out, 20 ms back: the server's reading is taken 20 ms after the midpoint the estimate
+    // assumes, so it runs 20 ms (1.2 ticks) ahead.
+    for (let c = 0; c < 8000; c += 1000) sc.onPong(c, trueTick(c + 60), c + 80);
+    expect(sc.serverTick(9000) - trueTick(9000)).toBeCloseTo(1.2, 9);
+  });
+
+  it('uses the lowest-RTT sample of the last eight', () => {
+    const truth = (t: number) => t / T + 100;
+    const sc = new ServerClock();
+    expect(Number.isNaN(sc.serverTick(0))).toBe(true);
+    sc.start(0, 0);
+    expect(sc.running).toBe(true);
+    expect(sc.synced).toBe(false);
+
+    sc.onPong(1000, truth(1040), 1080); // 80 ms, symmetric
+    expect(sc.synced).toBe(true);
+    expect(sc.rttMs).toBe(80);
+    expect(sc.serverTick(2000)).toBeCloseTo(truth(2000), 9);
+
+    // 380 ms with the extra 300 all on the way back: taken, it would put the estimate 9 ticks
+    // behind. The smoothed RTT still moves.
+    sc.onPong(2000, truth(2040), 2380);
+    expect(sc.serverTick(3000)).toBeCloseTo(truth(3000), 9);
+    expect(sc.minRttMs).toBe(80);
+    expect(sc.rttMs).toBeCloseTo(80 + 0.2 * 300, 9);
+
+    // Pongs from the future or ten seconds late are ignored.
+    sc.onPong(5000, truth(0), 4000);
+    sc.onPong(0, truth(0), 10_000);
+    expect(sc.minRttMs).toBe(80);
+
+    // Eight newer samples push the 80 ms one out.
+    for (let i = 0; i < 8; i++) {
+      const c = 3000 + i * 1000;
+      sc.onPong(c, truth(c + 60), c + 120);
+    }
+    expect(sc.minRttMs).toBe(120);
+    expect(sc.serverTick(20_000)).toBeCloseTo(truth(20_000), 9);
+
+    // A restart after a resume keeps the synced estimate rather than the welcome's tick.
+    sc.start(21_000, 5);
+    expect(sc.serverTick(21_000)).toBeCloseTo(truth(21_000), 9);
+
+    sc.reset();
+    expect(sc.running).toBe(false);
+    expect(sc.synced).toBe(false);
+    expect(Number.isNaN(sc.rttMs)).toBe(true);
+    expect(Number.isNaN(sc.serverTick(21_000))).toBe(true);
+    sc.start(21_000, 5);
+    expect(sc.serverTick(21_000)).toBe(5);
+  });
+
+  it('pings five times, 100 ms apart, after each start, then once a second', () => {
+    const sc = new ServerClock();
+    expect(sc.pingDue(0)).toBe(false);
+    sc.start(1000, 50);
+    const due: number[] = [];
+    for (let t = 1000; t <= 4500; t++) if (sc.pingDue(t)) due.push(t);
+    expect(due).toEqual([1000, 1100, 1200, 1300, 1400, 2400, 3400, 4400]);
+
+    sc.start(5000, 400); // a resume
+    due.length = 0;
+    for (let t = 5000; t <= 6500; t++) if (sc.pingDue(t)) due.push(t);
+    expect(due).toEqual([5000, 5100, 5200, 5300, 5400, 6400]);
+  });
+});
+
+describe('queue target', () => {
+  /** Snapshots every two ticks from `fromTick`, arriving `delay(k)` ms after they leave. */
+  function feed(
+    sc: ServerClock,
+    fromTick: number,
+    count: number,
+    delay: (k: number) => number,
+    queue = 2,
+    starved = false,
+  ): number {
+    let tick = fromTick;
+    for (let k = 0; k < count; k++, tick += 2)
+      sc.onSnapshot(tick, queue, starved, tick * T + delay(k));
+    return tick;
+  }
+
+  it('is two commands on a steady link, and the prefill one more', () => {
+    const sc = new ServerClock();
+    sc.start(0, 0);
+    feed(sc, 2, 100, () => 40);
+    expect(sc.jitterMs).toBeCloseTo(0, 9);
+    expect(sc.queueTarget).toBeCloseTo(2, 9);
+    expect(sc.prefill).toBe(3);
+  });
+
+  it('widens by twice the snapshot jitter, up to six', () => {
+    const sc = new ServerClock();
+    sc.start(0, 0);
+    // Arrivals alternately 10 ms early and late: every interval is off by 20 ms.
+    feed(sc, 2, 200, (k) => 40 + (k % 2 === 0 ? -10 : 10));
+    expect(sc.jitterMs).toBeCloseTo(20, 2);
+    expect(sc.queueTarget).toBeCloseTo(2 + 40 / T, 2);
+    expect(sc.prefill).toBe(Math.round(2 + 40 / T) + 1);
+
+    const wild = new ServerClock();
+    wild.start(0, 0);
+    feed(wild, 2, 200, (k) => 100 + (k % 2 === 0 ? -60 : 60));
+    expect(wild.queueTarget).toBe(6);
+  });
+
+  it('rises by half a command per starved snapshot after the grace period, then decays', () => {
+    const sc = new ServerClock();
+    sc.start(0, 0);
+    // Starved reports in the first 500 ms are the queue filling up.
+    let tick = feed(sc, 2, 14, () => 0, 0, true);
+    expect((tick - 2) * T).toBeLessThan(500);
+    expect(sc.queueTarget).toBeCloseTo(2, 9);
+    tick = feed(sc, tick + 4, 3, () => 0, 0, true);
+    expect(sc.queueTarget).toBeCloseTo(3.5, 1);
+    tick = feed(sc, tick, 10, () => 0, 0, true);
+    expect(sc.queueTarget).toBeCloseTo(5, 9); // the boost stops at 3
+    // 0.25 a second without starvation.
+    tick = feed(sc, tick, 120, () => 0); // 4 s
+    expect(sc.queueTarget).toBeCloseTo(4, 1);
+    feed(sc, tick, 240, () => 0); // 8 s more
+    expect(sc.queueTarget).toBeCloseTo(2, 9);
+  });
+
+  it('steers dilation within ±3%, ignoring depth errors of a quarter command', () => {
+    const sc = new ServerClock();
+    sc.start(0, 0);
+    let tick = feed(sc, 40, 100, () => 0, 2); // past the grace period, on target
+    expect(sc.dilation).toBe(1);
+    tick = feed(sc, tick, 100, () => 0, 2.2);
+    expect(sc.dilation).toBe(1);
+    tick = feed(sc, tick, 100, () => 0, 3);
+    expect(sc.dilation).toBeCloseTo(1 - 0.02 * 0.75, 3);
+    tick = feed(sc, tick, 100, () => 0, 20);
+    expect(sc.dilation).toBe(0.97);
+    feed(sc, tick, 200, () => 0, 0);
+    expect(sc.dilation).toBe(1.03);
+    // A restart forgets the depth and runs at 1 until reports come back.
+    sc.resetQueue(10_000);
+    expect(sc.dilation).toBe(1);
+    expect(Number.isNaN(sc.queueAvg)).toBe(true);
+  });
+
+  it('skips a backlog six over the target down to one over, then waits for the reports', () => {
+    // 16 ms ticks keep the arithmetic exact: steady arrivals, no jitter, a target of exactly 2.
+    const sc = new ServerClock({ tickMs: 16 });
+    sc.start(0, 0);
+    const at = (tick: number) => tick * 16 + 40;
+    sc.onSnapshot(2, 20, false, at(2));
+    expect(sc.backlogSkip(at(2))).toBe(0); // grace period
+    sc.onSnapshot(40, 7, false, at(40));
+    expect(sc.backlogSkip(at(40))).toBe(0); // five over: drained by dilation instead
+    sc.onSnapshot(42, 9, false, at(42));
+    expect(sc.backlogSkip(at(42))).toBe(6);
+    expect(sc.queue).toBe(3);
+    // Reports already on the way still show the backlog; with no RTT yet, wait 300 + 200 ms.
+    sc.onSnapshot(44, 9, false, at(44));
+    expect(sc.backlogSkip(at(44))).toBe(0);
+    expect(sc.backlogSkip(at(42) + 499)).toBe(0);
+    expect(sc.backlogSkip(at(42) + 500.001)).toBe(6);
+
+    // With an RTT, the wait is RTT + 200 ms.
+    const fast = new ServerClock({ tickMs: 16 });
+    fast.start(0, 0);
+    fast.onPong(0, 3, 100);
+    fast.onSnapshot(40, 9, false, at(40));
+    expect(fast.backlogSkip(at(40))).toBe(6);
+    fast.onSnapshot(42, 9, false, at(42));
+    expect(fast.backlogSkip(at(40) + 299)).toBe(0);
+    expect(fast.backlogSkip(at(40) + 300.001)).toBe(6);
+  });
+});
+
+interface QueueSimOptions {
+  seconds: number;
+  seed?: number;
+  upMs?: number;
+  upJitterMs?: number;
+  downMs?: number;
+  downJitterMs?: number;
+  /** Client frame period, local ms. */
+  frameMs?: number;
+  /** Client clock rate error (0.001: 0.1% fast). */
+  drift?: number;
+  /** Changes at real times, ms. */
+  steps?: { at: number; upMs?: number; upStallMs?: number }[];
+}
+
+interface QueueRow {
+  t: number;
+  depth: number;
+  avg: number;
+  target: number;
+  dilation: number;
+}
+
+/**
+ * A server applying one command per tick from a queue and reporting its depth every second tick,
+ * and a client producing commands the way NetClient does (prefill, dilation, backlog skips),
+ * over ordered, jittery links. Real time is the server's.
+ */
+function simulateQueue(o: QueueSimOptions) {
+  const rng = new Rng(o.seed ?? 1);
+  const up = new Link(o.upMs ?? 40, o.upJitterMs ?? 10, rng);
+  const down = new Link(o.downMs ?? 40, o.downJitterMs ?? 10, rng);
+  const frameMs = o.frameMs ?? T;
+  const drift = o.drift ?? 0;
+  const time = new ManualClock(0);
+  const local = () => time.now() * (1 + drift);
+  const sc = new ServerClock();
+  const rows: QueueRow[] = [];
+  const starved: number[] = [];
+  let skipped = 0;
+  let dropped = 0;
+  const after = (at: number, fn: () => void) => time.setTimeout(fn, at - time.now());
+
+  // Server.
+  const WELCOME_TICK = 30;
+  let queue = 0;
+  let consumed = 0;
+  let starvedFlag = false;
+  let tick = 0;
+  const serverTick = () => {
+    tick++;
+    if (queue > 0) {
+      queue--;
+      consumed++;
+    } else {
+      starvedFlag = true;
+      if (consumed > 0) starved.push(time.now());
+    }
+    if (tick === WELCOME_TICK) after(down.arrival(time.now()), onWelcome);
+    if (tick > WELCOME_TICK && tick % 2 === 0) {
+      const n = tick;
+      const depth = queue;
+      const st = starvedFlag && consumed > 0; // as NetClient passes it: ack > 0
+      starvedFlag = false;
+      after(down.arrival(time.now()), () => onSnapshot(n, depth, st));
+    }
+    after((tick + 1) * T, serverTick);
+  };
+  after(T, serverTick);
+
+  // Client.
+  let joined = false;
+  let acc = 0;
+  let last = Number.NaN;
+  let reset = true;
+  let skip = 0;
+  const onWelcome = () => {
+    sc.start(local(), WELCOME_TICK);
+    joined = true;
+    acc = sc.prefill * T;
+    reset = true;
+    skip = 0;
+  };
+  const onSnapshot = (n: number, depth: number, st: boolean) => {
+    sc.onSnapshot(n, depth, st, local());
+    rows.push({
+      t: time.now(),
+      depth,
+      avg: sc.queueAvg,
+      target: sc.queueTarget,
+      dilation: sc.dilation,
+    });
+  };
+  const frame = () => {
+    const now = local();
+    if (joined) {
+      const dt = reset || Number.isNaN(last) ? 0 : now - last;
+      reset = false;
+      acc += dt * sc.dilation;
+      skip += sc.backlogSkip(now);
+      let n = 0;
+      while (acc >= T) {
+        acc -= T;
+        if (skip > 0) {
+          skip--;
+          skipped++;
+        } else {
+          n++;
+        }
+      }
+      if (n > 0) {
+        after(up.arrival(time.now()), () => {
+          queue += n;
+          if (queue > 32) {
+            dropped += queue - 32;
+            queue = 32;
+          }
+        });
+      }
+    }
+    last = now;
+    time.setTimeout(frame, frameMs / (1 + drift));
+  };
+  time.setTimeout(frame, 0);
+
+  for (const s of o.steps ?? []) {
+    after(s.at, () => {
+      if (s.upMs !== undefined) up.delayMs = s.upMs;
+      if (s.upStallMs !== undefined) up.stallUntil = s.at + s.upStallMs;
+    });
+  }
+
+  time.advanceTo(o.seconds * 1000);
+  return { rows, starved, skipped, dropped, clock: sc };
+}
+
+function rowsBetween(rows: readonly QueueRow[], from: number, to: number): QueueRow[] {
+  return rows.filter((r) => r.t >= from && r.t < to);
+}
+
+function mean(xs: readonly number[]): number {
+  return xs.reduce((a, b) => a + b, 0) / xs.length;
+}
+
+function quantile(xs: readonly number[], q: number): number {
+  const sorted = [...xs].sort((a, b) => a - b);
+  return sorted[Math.min(sorted.length - 1, Math.floor(sorted.length * q))] as number;
+}
+
+/** How far the smoothed depth strays from the target, commands. */
+function steering(rows: readonly QueueRow[]) {
+  const errs = rows.map((r) => Math.abs(r.avg - r.target));
+  return { mean: mean(errs), p95: quantile(errs, 0.95) };
+}
+
+describe('queue steering against a simulated server', () => {
+  it.each([
+    { name: '60 Hz frames', frameMs: T, drift: 0 },
+    { name: '144 Hz frames, clock 0.1% fast', frameMs: 1000 / 144, drift: 0.001 },
+    { name: '30 Hz frames, clock 0.1% slow', frameMs: 1000 / 30, drift: -0.001 },
+  ])('holds the depth at the target over 40 ± 10 ms each way ($name)', ({ frameMs, drift }) => {
+    const sim = simulateQueue({ seconds: 30, frameMs, drift, seed: 3 });
+    const late = rowsBetween(sim.rows, 10_000, 30_000);
+    expect(late.length).toBeGreaterThan(550);
+    // The smoothed depth wanders inside the ±0.25 deadband plus measurement noise.
+    const st = steering(late);
+    expect(st.mean).toBeLessThan(0.35);
+    expect(st.p95).toBeLessThan(0.75);
+    expect(Math.abs(mean(late.map((r) => r.depth - r.target)))).toBeLessThan(0.3);
+    for (const r of sim.rows) {
+      expect(r.dilation).toBeGreaterThanOrEqual(0.97);
+      expect(r.dilation).toBeLessThanOrEqual(1.03);
+    }
+    // About 2 + 2·6.7/16.7 = 2.8 commands for ±10 ms of jitter.
+    expect(sim.clock.queueTarget).toBeGreaterThan(2.4);
+    expect(sim.clock.queueTarget).toBeLessThan(3.4);
+    expect(sim.starved.filter((t) => t > 2000)).toEqual([]);
+    expect(sim.skipped).toBe(0);
+    expect(sim.dropped).toBe(0);
+  });
+
+  it('rebuilds the cushion after the route gets 60 ms longer, and drains it when it recovers', () => {
+    const sim = simulateQueue({
+      seconds: 40,
+      seed: 5,
+      steps: [
+        { at: 10_000, upMs: 100 },
+        { at: 25_000, upMs: 40 },
+      ],
+    });
+    // Settled again two seconds after each change.
+    expect(steering(rowsBetween(sim.rows, 12_000, 25_000)).mean).toBeLessThan(0.45);
+    expect(steering(rowsBetween(sim.rows, 29_000, 40_000)).mean).toBeLessThan(0.45);
+    // The shorter route delivers 3.6 commands at once: drained by dilation, not skipped.
+    for (const r of rowsBetween(sim.rows, 25_000, 40_000)) {
+      expect(r.depth).toBeLessThan(r.target + 6);
+    }
+    expect(sim.skipped).toBe(0);
+    // The longer route starves the server once, briefly; the shorter one never does.
+    expect(sim.starved.filter((t) => t > 2000 && t < 10_000)).toEqual([]);
+    expect(sim.starved.filter((t) => t >= 10_000 && t < 10_500).length).toBeLessThanOrEqual(4);
+    expect(sim.starved.filter((t) => t >= 10_500)).toEqual([]);
+  });
+
+  it('skips the burst after a 400 ms uplink stall instead of draining it at 3%', () => {
+    const sim = simulateQueue({ seconds: 30, seed: 9, steps: [{ at: 10_000, upStallMs: 400 }] });
+    expect(sim.skipped).toBeGreaterThan(8);
+    // Within a second the depth is down near the target, which the starvation raised to about
+    // 5.5 and which then decays back over about 12 s.
+    for (const r of rowsBetween(sim.rows, 11_000, 30_000)) expect(r.depth).toBeLessThanOrEqual(10);
+    expect(steering(rowsBetween(sim.rows, 14_000, 30_000)).mean).toBeLessThan(0.5);
+    expect(sim.clock.queueTarget).toBeLessThan(3.2);
+    expect(sim.starved.filter((t) => t > 2000 && t < 10_000)).toEqual([]);
+    expect(sim.starved.filter((t) => t > 11_000)).toEqual([]);
+    expect(sim.dropped).toBe(0);
+  });
+});

@@ -294,7 +294,9 @@ class PairEnd implements Transport {
  * delivery), otherwise in a microtask. Any close code passes through unchanged, so a test can
  * close one end with 1006 to act out a dropped connection.
  */
-export function createTransportPair(scheduler?: Pick<Scheduler, 'setTimeout'>): [Transport, Transport] {
+export function createTransportPair(
+  scheduler?: Pick<Scheduler, 'setTimeout'>,
+): [Transport, Transport] {
   const defer =
     scheduler === undefined
       ? microtask

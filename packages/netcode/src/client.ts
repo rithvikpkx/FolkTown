@@ -380,7 +380,8 @@ export class NetClient {
     this.ownTeleport = false;
     this.attackPending = false;
     this.attach(transport);
-    const join: JoinRequest = this.room !== '' ? { kind: 'room', code: this.room } : this.hello.join;
+    const join: JoinRequest =
+      this.room !== '' ? { kind: 'room', code: this.room } : this.hello.join;
     this.sendHello(join);
   }
 

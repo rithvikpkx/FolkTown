@@ -5,14 +5,16 @@
  * D = clamp(2 snapshot intervals + 2·J, 50, 200) ms (about 67 ms plus a jitter margin), so a
  * snapshot that is a little late does not stall them. R follows its target
  * `now/tickMs + offset − D/tickMs` (offset: a smoothed `tick − arrival/tickMs` over the snapshots)
- * by running up to 10% fast or slow, and jumps only when more than 15 ticks off.
+ * by running up to 10% fast or slow (never past the target), and jumps only when more than 15
+ * ticks off. A long frame (a hidden tab) advances R by the whole frame time, not a jump.
  *
  * Between snapshots positions are interpolated linearly, yaw along the shorter arc and flags taken
  * from the nearer snapshot. Past the newest snapshot, motion is extrapolated for at most 100 ms and
  * then held. A respawn, an in-play change or a jump too large to be motion is never interpolated
  * across: the old pose holds until R reaches the new snapshot, then the view snaps. Players who
  * join appear once R reaches their first snapshot; players who leave stay until R passes their
- * last.
+ * last. Each view reports the attacks in the snapshots R crossed this frame (muzzle flashes),
+ * except after a jump of R and for snapshots over 15 ticks behind R, which are stale.
  *
  * Commands carry `viewTick` = R (unrounded) at the moment their input was sampled, so the server
  * rewinds the others to exactly the poses this client drew.
@@ -72,9 +74,15 @@ export interface RemoteView {
   inPlay: boolean;
   reloading: boolean;
   protection: boolean;
-  /** Attacks in the snapshots R crossed since the last `sample`: muzzle flashes to play now. */
+  /**
+   * Attacks in the snapshots R crossed since the last `sample`: muzzle flashes to play now. A jump
+   * of R plays none, and snapshots over 15 ticks (250 ms) behind R are stale.
+   */
   attacks: number;
-  /** The pose jumped this frame (respawn, teleport, or just appeared): don't smooth toward it. */
+  /**
+   * The pose jumped this frame (respawn, teleport, just appeared, or R jumped or moved over 15
+   * ticks in one frame): don't smooth toward it.
+   */
   snapped: boolean;
   /** Drawn past the newest snapshot (extrapolated, then held). */
   extrapolating: boolean;
@@ -285,7 +293,8 @@ export class Interpolator {
         const dx = (f.pos[s * 3] as number) - (prev.pos[s * 3] as number);
         const dy = (f.pos[s * 3 + 1] as number) - (prev.pos[s * 3 + 1] as number);
         const dz = (f.pos[s * 3 + 2] as number) - (prev.pos[s * 3 + 2] as number);
-        const inPlayChanged = (((f.flags[s] as number) ^ (prev.flags[s] as number)) & F_IN_PLAY) !== 0;
+        const inPlayChanged =
+          (((f.flags[s] as number) ^ (prev.flags[s] as number)) & F_IN_PLAY) !== 0;
         if ((respawned >>> s) & 1 || inPlayChanged || dx * dx + dy * dy + dz * dz > reach * reach) {
           f.snap[s] = 1;
         }
@@ -317,30 +326,36 @@ export class Interpolator {
     const tickMs = this.tickMs;
     this.delayMs = this.targetDelay(jitterMs);
     const target = nowMs / tickMs + this.offset - this.delayMs / tickMs;
+    const dtTicks = Number.isNaN(this.lastNow) ? 0 : Math.max(0, nowMs - this.lastNow) / tickMs;
+    // The error against where R gets at normal speed: the frame's own time is not an error.
+    const err = target - (this.render + dtTicks);
     let jumped = false;
-    if (Number.isNaN(this.render) || Math.abs(target - this.render) > SNAP_TICKS) {
+    if (!(Math.abs(err) <= SNAP_TICKS)) {
       this.render = target;
       jumped = true;
     } else {
-      const dt = clamp(nowMs - this.lastNow, 0, 250);
-      const rate = 1 + clamp((target - this.render) * RATE_GAIN, -MAX_RATE, MAX_RATE);
-      this.render += (dt / tickMs) * rate;
+      // Run up to 10% fast or slow, but never past the target.
+      const ease = clamp(err * RATE_GAIN, -MAX_RATE, MAX_RATE) * dtTicks;
+      this.render += dtTicks + (Math.abs(ease) < Math.abs(err) ? ease : err);
     }
     this.lastNow = nowMs;
     const r = this.render;
+    // R jumped, or one long frame moved it over 15 ticks: the poses are not motion to smooth.
+    const leap = jumped || dtTicks > SNAP_TICKS;
     const r0 = jumped ? Number.NEGATIVE_INFINITY : this.lastRender;
     this.lastRender = r;
 
-    // Attacks in the snapshots R crossed (a jump crosses none: those attacks are stale).
-    if (jumped) this.crossedTick = Math.max(this.crossedTick, r);
+    // Attacks in the snapshots R crossed. A jump plays none, and those over 15 ticks behind R
+    // (crossed in one long frame) are stale.
     let crossed = this.crossedTick;
     for (let i = 0; i < this.count; i++) {
       const f = this.at(i);
       if (f.tick <= this.crossedTick || f.tick > r) continue;
+      if (f.tick > crossed) crossed = f.tick;
+      if (jumped || f.tick <= r - SNAP_TICKS) continue;
       for (let s = 0; s < SLOTS; s++) {
         if (f.present[s] === 1) (this.views[s] as RemoteView).attacks += f.attacks[s] as number;
       }
-      if (f.tick > crossed) crossed = f.tick;
     }
     this.crossedTick = crossed;
 
@@ -361,7 +376,7 @@ export class Interpolator {
       const v = this.views[s] as RemoteView;
       const shown = s !== this.ownSlot && this.pose(v, s, ia, r, r0);
       v.visible = shown;
-      if (shown && (jumped || this.wasVisible[s] === 0)) v.snapped = true;
+      if (shown && (leap || this.wasVisible[s] === 0)) v.snapped = true;
       this.wasVisible[s] = shown ? 1 : 0;
     }
   }
@@ -406,7 +421,12 @@ export class Interpolator {
     if (r > a.tick) {
       v.extrapolating = true;
       const p = ia > 0 ? this.at(ia - 1) : null;
-      if (p !== null && p.present[s] === 1 && a.snap[s] === 0 && (a.flags[s] as number) & F_IN_PLAY) {
+      if (
+        p !== null &&
+        p.present[s] === 1 &&
+        a.snap[s] === 0 &&
+        (a.flags[s] as number) & F_IN_PLAY
+      ) {
         const ahead = Math.min(r - a.tick, this.opts.maxExtrapolateMs / this.tickMs);
         const k = ahead / (a.tick - p.tick);
         v.x += ((a.pos[s * 3] as number) - (p.pos[s * 3] as number)) * k;

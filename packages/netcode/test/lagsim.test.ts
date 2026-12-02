@@ -24,7 +24,9 @@ function setup(options: LagOptions) {
   const atFar: Arrival[] = [];
   const atLag: Arrival[] = [];
   const record = (t: Transport, out: Arrival[]) =>
-    t.onMessage((d) => out.push({ id: typeof d === 'string' ? d : `bin${d.byteLength}`, at: clock.now() }));
+    t.onMessage((d) =>
+      out.push({ id: typeof d === 'string' ? d : `bin${d.byteLength}`, at: clock.now() }),
+    );
   record(far, atFar);
   record(lag, atLag);
   return { clock, lag, far, atFar, atLag };
@@ -52,7 +54,9 @@ describe('lagsim', () => {
   it('delays frames by delay ± jitter on average, in both directions', () => {
     for (const dir of ['up', 'down'] as const) {
       const { clock, lag, far, atFar, atLag } = setup({ delayMs: 50, jitterMs: 20, seed: 3 });
-      const sentAt = sendSeries(clock, 400, 50, (id) => (dir === 'up' ? lag.send(id) : far.send(id)));
+      const sentAt = sendSeries(clock, 400, 50, (id) =>
+        dir === 'up' ? lag.send(id) : far.send(id),
+      );
       const got = dir === 'up' ? atFar : atLag;
       expect(got).toHaveLength(400);
       const delays = got.map((a) => a.at - (sentAt.get(a.id) as number));

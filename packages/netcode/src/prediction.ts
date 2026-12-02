@@ -157,7 +157,13 @@ export class Predictor {
    * matched, NaN when it can't be measured (no own state, nothing predicted for `ack`, or a
    * teleport).
    */
-  reconcile(ack: number, own: DataView, ownLength: number, teleport: boolean, nowMs: number): number {
+  reconcile(
+    ack: number,
+    own: DataView,
+    ownLength: number,
+    teleport: boolean,
+    nowMs: number,
+  ): number {
     this.lastCorrected = false;
     this.lastSnapped = false;
     if (ownLength !== PLAYER_STATE_BYTES) return Number.NaN;
@@ -288,7 +294,13 @@ export class Predictor {
     clearStepEvents(ev);
     stepPlayer(this.world, this.state, cmd, this.tuning, ev);
     if (this.weapons) {
-      stepWeapon(this.state, cmd, this.tuning, this.rng.seed(this.matchSeed, this.playerId, cmd.seq), ev);
+      stepWeapon(
+        this.state,
+        cmd,
+        this.tuning,
+        this.rng.seed(this.matchSeed, this.playerId, cmd.seq),
+        ev,
+      );
     }
   }
 }

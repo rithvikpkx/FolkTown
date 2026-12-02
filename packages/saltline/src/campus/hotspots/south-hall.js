@@ -37,7 +37,8 @@ const SPEC = (i, L) => ({
 export async function build(G = {}, zone = {}) {
   void zone;
   const K = makeKit(1558), { B, R } = K;
-  K.M.brick.color.setRGB(0.8, 0.57, 0.54); K.M.brickD.color.setRGB(0.6, 0.45, 0.42);
+  K.M.brick.color.setRGB(0.72, 0.5, 0.48); K.M.brickD.color.setRGB(0.56, 0.42, 0.4);
+  K.M.cream.color.setRGB(1.2, 1.18, 1.13); K.M.wfr.color.set(0xf3f3ef); // white precast / fibre-cement panels of the 2026 photos
   const baseY = K.base(G, SHARED_HILL);
   const BL = [0.9, 0.86, 0.83]; // faint lighter coursing in the striped base
   const sh = (f, d) => ({ ...f, P: (s, y, o = 0) => f.P(s, y, o + d) });
@@ -211,13 +212,14 @@ export async function build(G = {}, zone = {}) {
   ];
   for (const w of walks) K.walk(w, 2.4, B.conc, 0.07);
   // courtyard: red paver plaza at the entrance, paver spine walk, lawns with grasses beds
-  const PLZ = [[-1086, 153.7], [-1057.3, 153.1], [-1057.25, 173.5], [-1076, 173.5], [-1086, 165]];
+  // 2026 photo: the paver plaza runs the whole spine frontage, cafe seating under umbrellas, young trees in the beds
+  const PLZ = [[-1097.6, 154.0], [-1057.3, 153.1], [-1057.25, 173.5], [-1076, 173.5], [-1090, 169], [-1101, 162.5]];
   fillPoly(B.pav, PLZ, 0.065, 1 / 2.4);
   ribbon(B.pav, [[-1108, 165.6], [-1098.5, 157.4], [-1086, 157.2]], 3.0, 0.066, 1 / 2.4);
   ribbon(B.pav, [[-1080, 173.5], [-1088, 168], [-1098, 162]], 2.4, 0.066, 1 / 2.4);
   // grasses beds along the plaza edge and the building
   const grassBed = (pts, w) => { K.bed(pts, w, 0.075); for (let i = 0; i + 1 < pts.length; i++) { const [x0, z0] = pts[i], [x1, z1] = pts[i + 1], L = Math.hypot(x1 - x0, z1 - z0); for (let t = 0.4; t < L; t += 0.55) { const x = x0 + ((x1 - x0) * t) / L + (R() - 0.5) * (w - 0.6), z = z0 + ((z1 - z0) * t) / L + (R() - 0.5) * (w - 0.6), tall = R() < 0.5; if (tall) { for (let q = 0; q < 5; q++) tube(B.straw, [x, 0.05, z], [x + (R() - 0.5) * 0.35, 0.9 + R() * 0.5, z + (R() - 0.5) * 0.35], 0.03, 3); } else blob(R() < 0.5 ? B.shrub : B.shrub2, [x, 0.3, z], 0.4, 0.35, 0.4, R); } } };
-  grassBed([[-1086.5, 156], [-1086.5, 164.8], [-1076.5, 173]], 1.6);
+  grassBed([[-1078, 172.2], [-1090, 167.9], [-1099, 162.6]], 1.5);
   grassBed([[-1097, 156.4], [-1106, 164.6]], 1.4);
   grassBed([[-1056.6, 155], [-1056.6, 166]], 1.2);
   // monument sign: low brick wall, cream cap and end pier, black plinth, cut letters (Exponent photos)
@@ -230,10 +232,30 @@ export async function build(G = {}, zone = {}) {
   K.sign(fs, 3.0, 0.62, 'SOUTH HALL', 0.42, { o: 0.32 - 0.3, color: '#a39a92', font: 'Optima, "Gill Sans", Candara, "Trebuchet MS", sans-serif', weight: '600', spacing: 0.06 });
   const fn = makeFace(SW[1], SW[0], SW); K.sign(fn, 4.0, 0.62, 'SOUTH HALL', 0.42, { o: 0.02, color: '#a39a92', font: 'Optima, "Gill Sans", Candara, "Trebuchet MS", sans-serif', weight: '600', spacing: 0.06 });
   // yellow modular benches, Adirondack chairs on the lawn, cafe tables on the plaza
-  for (const [x, z, yaw] of [[-1083, 168.5, 0.5], [-1080.6, 170.6, 0.5], [-1063.5, 170.5, 0], [-1060.5, 168.2, 1.57]]) { rBox(B.yellow, x, z, 1.2, 0.55, yaw, 0, 0.45, 1); rBox(B.yellow, x, z, 1.25, 0.6, yaw, 0.45, 0.5, 1); }
+  for (const [x, z, yaw] of [[-1083, 168.2, 0.5], [-1079.6, 169.6, 0.5], [-1063.5, 170.5, 0], [-1060.5, 168.2, 1.57]]) { rBox(B.yellow, x, z, 1.2, 0.55, yaw, 0, 0.45, 1); rBox(B.yellow, x, z, 1.25, 0.6, yaw, 0.45, 0.5, 1); }
   const adk = (x, z, yaw) => { const c = Math.cos(yaw), s = Math.sin(yaw); rBox(B.wfr, x, z, 0.36, 0.4, yaw, 0.32, 0.38, 1); const bx = x + s * 0.38, bz = z + c * 0.38; for (let q = 0; q < 4; q++) tube(B.wfr, [bx + c * (q * 0.2 - 0.3), 0.36, bz - s * (q * 0.2 - 0.3)], [bx + s * 0.25 + c * (q * 0.2 - 0.3), 1.0, bz + c * 0.25 - s * (q * 0.2 - 0.3)], 0.045, 4); for (const k of [-0.42, 0.42]) rBox(B.wfr, x + c * k, z - s * k, 0.05, 0.42, yaw, 0.55, 0.6, 1); };
-  for (const [x, z, yaw] of [[-1092, 164, 2.6], [-1094, 167, 2.2], [-1090, 168.4, 2.9], [-1100, 168.5, 2.4], [-1066.5, 157.5, 0.2]]) adk(x, z, yaw);
-  for (const [x, z] of [[-1061, 158], [-1065, 163.5], [-1060.5, 163]]) { vCyl(B.black, x, z, 0.4, 0.72, 0.76, 12); vCyl(B.black, x, z, 0.04, 0, 0.72, 6); for (let q = 0; q < 3; q++) { const a = q * 2.1, cx = x + Math.cos(a) * 0.75, cz = z + Math.sin(a) * 0.75; vCyl(B.black, cx, cz, 0.2, 0.44, 0.48, 8); vCyl(B.black, cx, cz, 0.03, 0, 0.44, 4); } }
+  for (const [x, z, yaw] of [[-1092, 164, 2.6], [-1096.5, 169.5, 2.2], [-1090, 168.4, 2.9], [-1100, 168.5, 2.4], [-1066.5, 157.5, 0.2]]) adk(x, z, yaw);
+  // cafe tables: black round table, four chairs (yellow and black, photo 01), market umbrella (dark grey or canvas)
+  const cafe = (x, z, umb, a0 = R() * 6) => {
+    vCyl(B.black, x, z, 0.42, 0.72, 0.76, 12); vCyl(B.black, x, z, 0.04, 0, 0.72, 6); vCyl(B.black, x, z, 0.28, 0, 0.03, 8);
+    for (let q = 0; q < 4; q++) {
+      const a = a0 + (q * Math.PI) / 2, cx = x + Math.cos(a) * 0.78, cz = z + Math.sin(a) * 0.78, yaw = Math.atan2(Math.cos(a), Math.sin(a));
+      const m = (q + (a0 * 3 | 0)) % 3 ? B.yellow : B.black, bx = x + Math.cos(a) * 0.98, bz = z + Math.sin(a) * 0.98;
+      rBox(m, cx, cz, 0.22, 0.22, yaw, 0.43, 0.47, 1); rBox(m, bx, bz, 0.22, 0.03, yaw, 0.47, 0.86, 1);
+      for (const [dx, dz] of [[-0.18, -0.18], [0.18, -0.18], [-0.18, 0.18], [0.18, 0.18]]) { const c = Math.cos(yaw), s = Math.sin(yaw); rBox(B.black, cx + c * dx + s * dz, cz - s * dx + c * dz, 0.015, 0.015, yaw, 0, 0.43, 1); }
+    }
+    if (umb) { vCyl(B.alum, x, z, 0.022, 0.76, 2.55, 5); vCyl(B.paint, x, z, 1.35, 2.15, 2.62, 12, umb, 0.07); vCyl(B.paint, x, z, 0.06, 2.62, 2.75, 6, umb); }
+  };
+  const UD = [0.3, 0.31, 0.33], UC = [0.86, 0.82, 0.72];
+  for (const [x, z, u] of [[-1061, 158, UD], [-1065, 163.5, UC], [-1060.5, 163.4, 0], [-1093, 157.8, UC], [-1087.5, 157.6, UD], [-1082, 157.5, UC], [-1089.5, 161.6, 0], [-1084, 161.7, UD], [-1095, 161.2, 0]]) cafe(x, z, u);
+  // young street trees in the plaza beds and grates (new planting): staked thin trunk, small open crown
+  const young = (x, z, grate) => {
+    if (grate) { rBox(B.black, x, z, 0.75, 0.75, 0, 0.066, 0.078, 1); }
+    tube(B.wood, [x, 0, z], [x, 2.5, z], 0.065, 5, false, [0.6, 0.55, 0.5]);
+    for (const dx of [-0.35, 0.35]) tube(B.wood, [x + dx, 0, z + 0.2], [x + dx, 1.5, z + 0.2], 0.025, 4);
+    blob(B.shrub, [x, 3.5, z], 1.05, 1.2, 1.05, R); blob(B.shrub2, [x + 0.35, 4.2, z - 0.25], 0.8, 0.85, 0.8, R); blob(B.shrub, [x - 0.4, 3.0, z + 0.3], 0.7, 0.6, 0.7, R);
+  };
+  for (const [x, z, g] of [[-1084.5, 170.4, 0], [-1095.2, 165.3, 0], [-1069.5, 168.8, 1], [-1078, 165.5, 1], [-1059.4, 169.6, 1], [-1099, 158.6, 1], [-1071.2, 158.2, 1]]) young(x, z, g);
   // planters (black) flanking the entrance, trash/recycling, bike racks by the doors
   for (const [x, z] of [[-1072.5, 156.6], [-1059.2, 156.6]]) { rBox(B.black, x, z, 0.55, 0.55, 0, 0, 0.8, 1); blob(B.shrub, [x, 1.05, z], 0.55, 0.4, 0.55, R); }
   for (const [x, z] of [[-1076, 156.4], [-1058.5, 171.5]]) K.trash(x, z);
@@ -245,7 +267,7 @@ export async function build(G = {}, zone = {}) {
   const lamps = [[-1130, 168], [-1115, 172.5], [-1050, 178], [-1030, 178], [-1010, 178], [-1002, 150], [-1002, 133], [-1020, 144], [-1048, 132.5], [-1090, 137.5]];
   for (const [x, z] of lamps) K.lamp(x, z);
   // trees: young street trees along the walks and the courtyard (new planting; ortho predates the building)
-  const tl = [[-1101, 172], [-1068, 178.5], [-1046, 179], [-1025, 179.5], [-1003, 172], [-1003, 140], [-1092, 136], [-1030, 136.6], [-1124, 176], [-1136, 150], [-1130, 140], [-1088.5, 171.5], [-1013, 136]];
+  const tl = [[-1068, 178.5], [-1046, 179], [-1025, 179.5], [-1003, 172], [-1003, 140], [-1092, 136], [-1030, 136.6], [-1124, 176], [-1136, 150], [-1130, 140], [-1013, 136]];
   const trees = K.trees(tl.filter(([x, z]) => inPad(x, z) && !inB(x, z, 3)), [0.5, 0.25]);
   for (const [x, z] of [[-1098, 132], [-1053, 131.8], [-1020, 171], [-1112, 170.8]]) { blob(B.shrub, [x, 0.5, z], 0.9, 0.6, 0.9, R); blob(B.shrub2, [x + 1.1, 0.4, z + 0.4], 0.7, 0.5, 0.7, R); }
   // west service dock (north arm, facing the Hillenbrand service yard)

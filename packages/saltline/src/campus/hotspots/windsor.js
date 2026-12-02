@@ -149,7 +149,10 @@ export async function build() {
   }
   K.fillPoly(B.asph, [[-631, 46], [-611.3, 46], [-611.3, 61], [-631, 57]], 0.045, 0.3);
   for (const [x, z, a] of [[-622, 47.4, 0], [-626.2, 47.4, 0]]) { K.obox(B.copper, x, z, a, 0.95, 0.75, 0.15, 1.45); K.obox(B.dark, x, z, a, 1.0, 0.8, 1.45, 1.55); for (const u of [-0.7, 0.7]) K.cyl(B.dark, x + u, z + 0.6, 0.08, 0, 0.15, 6); } // dumpsters
-  K.box(B.steel, -619.4, 0, 60.3, -614.4, 2.1, 62.6, 0.5); K.box(B.dark, -614.4, 0.2, 60.6, -613.6, 1.8, 62.3, 0.5); // trash compactor against the SW face
+  { // self-contained trash compactor against the SW face: green body on skids, dark hopper and ram housing, ribs
+    K.box(B.dark, -619.6, 0, 60.4, -614.4, 0.15, 62.5, 0.5); K.box(B.copper, -619.4, 0.15, 60.5, -615.2, 2.0, 62.4, 0.5); K.box(B.dark, -615.2, 0.15, 60.7, -614.0, 1.6, 62.2, 0.5);
+    for (let x = -619.0; x < -615.4; x += 0.9) K.box(B.copper, x, 0.15, 60.42, x + 0.12, 2.0, 62.48, 0.5);
+    K.box(B.steel, -615.0, 1.6, 60.9, -613.9, 2.4, 62.0, 0.5); }
 
   // ---------------------------------------------------------------- entry pavilion, ramped walk and the "WINDSOR DINING" arch
   const [A, Bp, , D] = PAV, nrm = (v) => { const l = Math.hypot(v[0], v[1]); return [v[0] / l, v[1] / l]; };
@@ -192,7 +195,7 @@ export async function build() {
     // the arch: brick piers with limestone caps and lanterns either side of the walk at U = 12, semicircular lettered iron band
     const UA = 12.0, pierAt = [0.15, 3.65], R0 = 1.75, yS = 3.05;
     for (const o of pierAt) {
-      const p = Wp(UA, o); K.obox(B.brick2, p[0], p[1], ang, 0.36, 0.36, 0, 2.7); K.obox(B.stone, p[0], p[1], ang, 0.42, 0.42, 2.7, 2.88); K.obox(B.stone, p[0], p[1], ang, 0.32, 0.32, 2.88, 3.0);
+      const p = Wp(UA, o); K.obox(B.brick2, p[0], p[1], ang, 0.36, 0.36, 0, 2.4); K.obox(B.stone, p[0], p[1], ang, 0.4, 0.4, 2.4, 2.48); K.obox(B.stone, p[0], p[1], ang, 0.37, 0.37, 2.48, 2.9); K.obox(B.stone, p[0], p[1], ang, 0.42, 0.42, 2.9, 3.0);
       const q = Wp(UA + 0.48, o); K.obox(B.iron, q[0], q[1], ang, 0.13, 0.17, 1.55, 2.25); K.obox(B.lampglass, q[0], q[1], ang, 0.14, 0.14, 1.65, 2.15); K.cyl(B.iron, q[0], q[1], 0.2, 2.25, 2.4, 4, 0.04); // green-black lantern
     }
     const cU = UA, co = (pierAt[0] + pierAt[1]) / 2, r = (pierAt[1] - pierAt[0]) / 2, NS = 28;
@@ -202,7 +205,7 @@ export async function build() {
       B.arch.q(P(t0, ri), P(t1, ri), P(t1, ro), P(t0, ro), 1, 1, [[i / NS, 0], [(i + 1) / NS, 0], [(i + 1) / NS, 1], [i / NS, 1]]);
     }
     for (const o of pierAt) { const p = Wp(cU, o); K.cyl(B.iron, p[0], p[1], 0.07, 3.0, yS + 0.1, 6); }
-    { const p = Wp(cU, co); T.finial(p[0], p[1], yS + R0 + 0.55, 0.4, 0.08); }
+    { const p = Wp(cU, co), top = yS + (r + 0.38) * (R0 / r); K.cyl(B.iron, p[0], p[1], 0.06, top - 0.08, top + 0.3, 4, 0.01); } // iron spike on the crown
   }
 
   // ---------------------------------------------------------------- east courtyard and the 3rd Street frontage

@@ -3,3 +3,13 @@ smith-front | reference/alt/smith/cb211-0.jpg | tools/shots/hs-dw-ag-smith-a.png
 smith-nw | reference/alt/smith/cb211-3.jpg | tools/shots/hs-dw-ag-smith-b.png
 smith-aerial | - | tools/shots/hs-dw-ag-smith-d.png
 smith-far | - | tools/shots/hs-dw-ag-smith-far.png
+biochem-portal | reference/alt/biochem/cb70-0.jpg | tools/shots/hs-dw-ag-bchm-a.png
+biochem-east | reference/alt/biochem/cb70-4.jpg | tools/shots/hs-dw-ag-bchm-b.png
+biochem-se | reference/alt/biochem/cb70-2.jpg | tools/shots/hs-dw-ag-bchm-c.png
+biochem-aerial | - | tools/shots/hs-dw-ag-bchm-d.png
+biochem-far | - | tools/shots/hs-dw-ag-bchm-far.png
+hansen-court | reference/alt/hansen/cb69-0.jpg | tools/shots/hs-dw-ag-hans-a.png
+hansen-ne | - | tools/shots/hs-dw-ag-hans-b.png
+hansen-sw | - | tools/shots/hs-dw-ag-hans-c.png
+hansen-aerial | - | tools/shots/hs-dw-ag-hans-d.png
+hansen-far | - | tools/shots/hs-dw-ag-hans-far.png

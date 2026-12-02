@@ -1,0 +1,9 @@
+01.jpg	https://commons.wikimedia.org/wiki/File:Engineering_Fountain_Purdue_University_2016_01.jpg	Julian Herzog (Website)	CC BY 4.0	8816x4487
+02.jpg	https://commons.wikimedia.org/wiki/File:Engineering_Fountain_Purdue_University_2016_02.jpg	Julian Herzog (Website)	CC BY 4.0	5374x3322
+03.jpg	https://commons.wikimedia.org/wiki/File:Engineering_Fountain_Purdue_University_2016_03.jpg	Julian Herzog (Website)	CC BY 4.0	5968x3638
+04.jpg	https://commons.wikimedia.org/wiki/File:Frederick_L_Hovde_Hall_of_Administration_Purdue_University_2016_01.jpg	Julian Herzog (Website)	CC BY 4.0	5780x3858
+05.jpg	https://commons.wikimedia.org/wiki/File:Frederick_L_Hovde_Hall_of_Administration_Purdue_University_2016_02.jpg	Julian Herzog (Website)	CC BY 4.0	5672x3899
+06.jpg	https://commons.wikimedia.org/wiki/File:Hovde_Hall_of_Administration_-_panoramio.jpg	Bohao Zhao	CC BY 3.0	4000x3000
+07.jpg	https://commons.wikimedia.org/wiki/File:Purdue_HovdeHall.jpg	unknown	Public domain	800x600
+21.jpg	https://commons.wikimedia.org/wiki/File:EngineeringMall.jpg	Tstuddud at English Wikipedia	Public domain	2560x1920
+22.jpg	https://commons.wikimedia.org/wiki/File:Purdue_Egrfountain_jc.jpg	Geek404	CC BY-SA 3.0	2722x1814

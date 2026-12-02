@@ -1,0 +1,107 @@
+{
+ "afc-krach-corner": {
+  "h": "krach",
+  "cam": "-676,1.6,-4,-622,9,-26",
+  "fov": 64,
+  "size": 900
+ },
+ "afc-krach-stair": {
+  "h": "krach",
+  "cam": "-614,1.7,12,-613,8,-30",
+  "fov": 52,
+  "size": 900
+ },
+ "afc-krach-windsor": {
+  "h": "krach",
+  "cam": "-566,1.7,8,-603,10,-28",
+  "fov": 56,
+  "size": 900
+ },
+ "afc-krach-air": {
+  "h": "krach",
+  "cam": "-680,90,60,-607,0,-30",
+  "fov": 50,
+  "size": 900
+ },
+ "afc-krach-far": {
+  "h": "krach",
+  "cam": "-900,60,250,-607,10,-30",
+  "fov": 30,
+  "size": 640,
+  "q": "&far=1"
+ },
+ "afc-tss-dusk": {
+  "h": "tss",
+  "cam": "-486,1.6,-6,-528,9,-34",
+  "fov": 66,
+  "size": 900
+ },
+ "afc-tss-tour": {
+  "h": "tss",
+  "cam": "-503,1.7,0,-518,10,-27",
+  "fov": 58,
+  "size": 900
+ },
+ "afc-tss-green": {
+  "h": "tss",
+  "cam": "-603,1.6,-80,-535,8,-66",
+  "fov": 55,
+  "size": 900
+ },
+ "afc-tss-air": {
+  "h": "tss",
+  "cam": "-450,90,40,-525,0,-60",
+  "fov": 50,
+  "size": 900
+ },
+ "afc-tss-far": {
+  "h": "tss",
+  "cam": "-300,60,200,-525,10,-60",
+  "fov": 30,
+  "size": 640,
+  "q": "&far=1"
+ },
+ "afc-krach-north": {
+  "h": "krach",
+  "cam": "-670,1.7,-100,-630,8,-50",
+  "fov": 60,
+  "size": 900
+ },
+ "afc-fp-russell": {
+  "h": "frieda-parker",
+  "cam": "-410,1.6,-116,-446,10,-116",
+  "fov": 62,
+  "size": 900
+ },
+ "afc-fp-se": {
+  "h": "frieda-parker",
+  "cam": "-428,1.6,-92,-450,11,-122",
+  "fov": 62,
+  "size": 900
+ },
+ "afc-fp-walk": {
+  "h": "frieda-parker",
+  "cam": "-490,1.7,-108,-450,8,-110",
+  "fov": 55,
+  "size": 900
+ },
+ "afc-fp-breeze": {
+  "h": "frieda-parker",
+  "cam": "-472,1.6,-101,-457,10,-110",
+  "fov": 70,
+  "size": 900
+ },
+ "afc-fp-air": {
+  "h": "frieda-parker",
+  "cam": "-400,90,-40,-465,0,-115",
+  "fov": 50,
+  "size": 900
+ },
+ "afc-fp-far": {
+  "h": "frieda-parker",
+  "cam": "-250,60,-300,-465,10,-110",
+  "fov": 30,
+  "size": 640,
+  "q": "&far=1"
+ }
+}

@@ -21,7 +21,7 @@ await withPage([], { uncapped: false }, async ({ send, ev, logs }) => {
   for (let i = 0; i < 480; i++) { try { if (await ev('window.__ready === true')) break; } catch (e) { console.log('busy', ((Date.now() - t0) / 1000).toFixed(0) + 's'); } await sleep(250); }
   console.log('ready after', ((Date.now() - t0) / 1000).toFixed(1), 's');
   await sleep(3000);
-  console.log('ready', await ev('JSON.stringify({fatal: window.__fatal, errors: (window.__errors||[]).slice(0,5), ms: window.__hifi && window.__hifi.ms})'));
+  console.log('ready', await ev('JSON.stringify({fatal: window.__fatal, errors: (window.__errors||[]).slice(0,5), ms: window.__hifi && window.__hifi.ms, roads: window.__hifi && window.__hifi.roads && window.__hifi.roads.stats})'));
   for (const name of names) {
     const p = poses[name];
     if (!p) { console.error('no pose', name); continue; }

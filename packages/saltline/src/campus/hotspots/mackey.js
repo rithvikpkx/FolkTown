@@ -248,13 +248,13 @@ export async function build(G = {}, zone = {}) {
     stone: std({ map: stoneT, color: 0xf3ead6, emissive: 0x26221c, roughness: 0.85 }),
     reveal: std({ color: 0xbdb3a0, roughness: 0.9 }),
     fascia: std({ color: 0xb8976f, emissive: 0x16110b, roughness: 0.65 }),
-    soffit: std({ color: 0xd8d0c2, roughness: 0.82 }),
-    dome: std({ map: seamTex({ base: '#cf9760', seam: '#8f6239', ribs: 12, seed: 7 }), color: 0xffffff, emissive: 0x26170c, roughness: 0.42, metalness: 0.32 }),
-    domeRib: std({ color: 0xbd8d5b, roughness: 0.38, metalness: 0.42 }),
+    soffit: std({ color: 0x6b665e, roughness: 0.82 }), // portico soffit reads dark in shade (commons-mackey-02)
+    dome: std({ map: seamTex({ base: '#c8a27c', seam: '#93734f', ribs: 12, seed: 7 }), color: 0xffffff, emissive: 0x1e160e, roughness: 0.46, metalness: 0.28 }),
+    domeRib: std({ color: 0xc09c78, roughness: 0.38, metalness: 0.42 }),
     arc: std({ color: 0x4a4641, roughness: 0.95 }),
     lamp: new MeshStandardMaterial({ color: 0xffffff, emissive: 0xfff5dc, emissiveIntensity: 2.0, roughness: 0.3, side: DoubleSide }),
     slot: std({ map: louverSlotTex(), roughness: 0.55, metalness: 0.2 }),
-    doorFrame: std({ color: 0xebeae4, roughness: 0.4, metalness: 0.35 }),
+    doorFrame: std({ color: 0x5a5d61, roughness: 0.45, metalness: 0.4 }), // dark anodised frames (commons-mackey-02)
     curtain: pGlass,
     clearGlass,
     gravel: std({ color: 0x938f87, roughness: 1 }),
@@ -278,6 +278,7 @@ export async function build(G = {}, zone = {}) {
   const near = new Group(), far = new Group();
   near.name = 'mackey-near'; far.name = 'mackey-far';
   const WB = (glass) => ({ wall: B.brick, reveal: B.reveal, glass, stone: B.stone, void: B.void });
+  const WBp = (glass) => ({ ...WB(glass), reveal: B.brickDark }); // portico recesses: shaded brick returns
 
   // ============================================================================
   // PART 1: 360° EXTERIOR (DRUM + 3D RIBBED DOME + SW PORTICO + EAST WING + NE MOTION-P TOWER)
@@ -416,7 +417,7 @@ export async function build(G = {}, zone = {}) {
     if (i === 13) {
       // SW Portico Bay 1 (left 7-leaf bank, open walk-in center)
       holes.push({ s0: 0.75, s1: L - 0.75, h0: 0, h1: 4.38, d: 3.4, frame: 0, open: true });
-      wallHoles(WB(glass), F, 0, L, 0, HB, holes, { k });
+      wallHoles(WBp(glass), F, 0, L, 0, HB, holes, { k });
       baseBands(F, L, HB, true);
       fband(B.stone, F, 0, 0.82, -1.2, 1.1, 0, 0.12, 1 / 2.7);
       fband(B.stone, F, L - 0.82, L, -1.2, 1.1, 0, 0.12, 1 / 2.7);
@@ -427,7 +428,7 @@ export async function build(G = {}, zone = {}) {
     } else if (i === 14) {
       // SW Portico Bay 2 (center hero entrance with 2-line sign + 6-leaf door bank + open walk-in center!)
       holes.push({ s0: 0.7, s1: L - 0.7, h0: 0, h1: 4.38, d: 4.0, frame: 0, open: true });
-      wallHoles(WB(glass), F, 0, L, 0, HB, holes, { k });
+      wallHoles(WBp(glass), F, 0, L, 0, HB, holes, { k });
       baseBands(F, L, HB, true);
       // Brick piers with limestone bases, necking band at y = 4.5 m, and vertical LED sconces!
       for (const [ps0, ps1, sx] of [[0, 0.75, 0.38], [L - 0.75, L, L - 0.38]]) {
@@ -442,7 +443,7 @@ export async function build(G = {}, zone = {}) {
     } else if (i === 15) {
       // SW Portico Bay 3 (narrower right entry bay + open center double doors)
       holes.push({ s0: 0.45, s1: L - 0.45, h0: 0, h1: 4.38, d: 3.4, frame: 0, open: true });
-      wallHoles(WB(glass), F, 0, L, 0, HB, holes, { k });
+      wallHoles(WBp(glass), F, 0, L, 0, HB, holes, { k });
       baseBands(F, L, HB, true);
       fband(B.stone, F, L - 0.55, L, -1.2, 1.15, 0, 0.14, 1 / 2.7);
       fband(B.lamp, F, L - 0.34, L - 0.18, 1.65, 3.65, 0.06, 0.17, 1);
@@ -453,7 +454,7 @@ export async function build(G = {}, zone = {}) {
         // West curved concourse egress black double doors with Motion-P plaques (photo 06)
         holes.push({ s0: L / 2 - 1.0, s1: L / 2 + 1.0, h0: 0, h1: 2.55, d: 0.3, frame: 0.12, sill: false, glass: false });
         fq(B.plaqueP, F, L / 2 - 0.55, L / 2 + 0.55, 2.85, 3.85, 0.06, 1, [[0, 0], [1, 0], [1, 1], [0, 1]]);
-      } else if (i >= 17 && L > 5) {
+      } else if ((i >= 17 || i <= 6) && L > 5) { // window rhythm on the long west/north-west base walls too
         for (let s = 2.0; s + 1.6 < L - 1; s += 4.4) holes.push({ s0: s, s1: s + 1.6, h0: 1.35, h1: 4.05, d: 0.22, frame: 0.12 });
       }
       wallHoles(WB(glass), F, 0, L, 0, HB, holes, { k });
@@ -462,18 +463,19 @@ export async function build(G = {}, zone = {}) {
   }
   // 8 black cylindrical steel security bollards in front of SW Portico (photo 07) + SW plaza paving + bike racks
   {
-    const F = edgeFace(E[13], E[16], BASE);
+    // chord across the convex portico arc: edgeFace would flip it inward, so orient straight off the arena centre
+    const F = face(E[13], E[16], C);
     const plazaPoly = [
       F.P(-3.5, 0, 0.1).filter((_, k) => k !== 1),
       F.P(F.L + 3.5, 0, 0.1).filter((_, k) => k !== 1),
-      F.P(F.L + 5.5, 0, 12.5).filter((_, k) => k !== 1),
-      F.P(-5.5, 0, 12.5).filter((_, k) => k !== 1),
+      F.P(F.L + 7, 0, 17).filter((_, k) => k !== 1),
+      F.P(-7, 0, 17).filter((_, k) => k !== 1),
     ];
-    fillPoly(B.plaza, plazaPoly, 0.015, 0.25);
+    fillPoly(B.plaza, plazaPoly, 0.05, 0.25);
     for (let m = 0; m < 8; m++) {
       const s = 0.5 + (m / 7) * (F.L - 1.0);
       const curve = Math.sin((m / 7) * Math.PI) * 1.4;
-      const p = F.P(s, 0, 8.2 + curve);
+      const p = F.P(s, 0, 12.5 + curve);
       cylY(B.dark, p[0], p[2], 0.11, 0, 1.08, 10, 0.105);
       cylY(B.metal, p[0], p[2], 0.115, 1.08, 1.14, 10, 0.08);
     }
@@ -661,7 +663,7 @@ export async function build(G = {}, zone = {}) {
   // ---------- Far LOD ----------
   const FM = {
     brick: std({ color: 0x7e4636, roughness: 1 }), fascia: std({ color: 0xc8a57a, roughness: 0.8 }),
-    dome: std({ color: 0xd69a62, roughness: 0.6 }), roof: std({ color: 0xcac8c2, roughness: 1 }),
+    dome: std({ color: 0xc6a07a, roughness: 0.6 }), roof: std({ color: 0xcac8c2, roughness: 1 }),
     glass: std({ color: 0x5f7684, roughness: 0.3 }),
   };
   const FB = Object.fromEntries(Object.entries(FM).map(([k, m]) => [k, new Buf(m)]));
@@ -1037,6 +1039,8 @@ export async function build(G = {}, zone = {}) {
     lights: fin.lights,
     navOpen: fin.navOpen,
     update() {},
+    // fast travel: the SW plaza on John R. Wooden Dr, facing the Burke Southwest Entrance
+    view: { x: -226, z: -590, yaw: Math.atan2(-(-200 + 226), -(-624 + 590)) },
     stats: {
       tris: extTris + fin.tris,
       extTris,

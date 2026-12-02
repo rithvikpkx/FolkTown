@@ -1,0 +1,101 @@
+{
+ "b-w02": {
+  "h": "beering,math,loeb-fountain,memorial-mall,recitation",
+  "cam": "-129.5,36.2,322.7,-156.4,17.3,249.7",
+  "fov": 31,
+  "size": 900,
+  "q": "&season=summer"
+ },
+ "b-w01": {
+  "h": "beering,math,loeb-fountain,memorial-mall,recitation",
+  "cam": "-95,45,252,-160,10,198",
+  "fov": 62,
+  "size": 900,
+  "q": "&season=summer"
+ },
+ "b-w26": {
+  "h": "beering,math,loeb-fountain,memorial-mall,recitation",
+  "cam": "-108,1.6,236,-152,13,188",
+  "fov": 46,
+  "size": 900,
+  "q": "&season=summer"
+ },
+ "b-w19": {
+  "h": "beering,math,loeb-fountain,memorial-mall,recitation",
+  "cam": "-139,1.6,208,-158.6,6.4,192.4",
+  "fov": 42,
+  "size": 900,
+  "q": "&season=summer"
+ },
+ "b-air": {
+  "h": "beering,math,loeb-fountain,memorial-mall,recitation",
+  "cam": "-110,120,290,-170,0,190",
+  "fov": 50,
+  "size": 900
+ },
+ "b-far": {
+  "h": "beering,math,loeb-fountain,memorial-mall,recitation",
+  "cam": "110,60,470,-170,15,190",
+  "fov": 40,
+  "size": 900,
+  "q": "&far=1"
+ },
+ "heav-cam91": {
+  "h": "heavilon-site,stewart,union",
+  "cam": "199.6,19.0,212.0,191.9,10.2,132.9",
+  "fov": 35.4,
+  "size": 900,
+  "q": "&season=summer"
+ },
+ "heav-air": {
+  "h": "heavilon-site,stewart,union",
+  "cam": "185,110,190,185,0,112",
+  "fov": 55,
+  "size": 900
+ },
+ "heav-eye": {
+  "h": "heavilon-site,stewart,union",
+  "cam": "185.4,1.6,134,185,6,100",
+  "fov": 60,
+  "size": 900,
+  "q": "&season=summer"
+ },
+ "heav-far": {
+  "h": "heavilon-site,stewart,union",
+  "cam": "420,70,420,185,5,115",
+  "fov": 40,
+  "size": 900,
+  "q": "&far=1"
+ },
+ "sc-s": {
+  "h": "stanley-coulter,cl50,belltower,memorial-mall,walc,math",
+  "cam": "-22,1.7,148,-24,7,100",
+  "fov": 42,
+  "size": 900
+ },
+ "sc-sw": {
+  "h": "stanley-coulter,cl50,belltower,memorial-mall,walc,math",
+  "cam": "-66,1.7,124,-40,7,100",
+  "fov": 40,
+  "size": 900
+ },
+ "sc-se": {
+  "h": "stanley-coulter,cl50,belltower,memorial-mall,walc,math",
+  "cam": "10,1.6,128,-3,7,105",
+  "fov": 45,
+  "size": 900
+ },
+ "sc-air": {
+  "h": "stanley-coulter,cl50,belltower,memorial-mall,walc,math",
+  "cam": "-26,120,190,-26,0,85",
+  "fov": 50,
+  "size": 900
+ },
+ "sc-far": {
+  "h": "stanley-coulter,cl50,belltower,memorial-mall,walc,math",
+  "cam": "250,60,330,-26,8,85",
+  "fov": 40,
+  "size": 900,
+  "q": "&far=1"
+ }
+}

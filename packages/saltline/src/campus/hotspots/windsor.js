@@ -1,261 +1,227 @@
-// Windsor Halls (Purdue's 1930s-50s women's residence complex): Vawter, Warren, Wood, Shealy, Duhme + the dining wing, around the 2nd Street circle.
-// build(G, zone) -> contract object.
-// Form (tour-Windsor.jpg = from the circle looking west at Wood; reference/hifi/windsor/s-Windsor-Halls.jpg = Wood from the east; Street View 3rd St / circle;
-//   GIS footprints 22-25, 228, 229, 651): Collegiate-Gothic / Tudor red-brick halls, each a crescent bar (two angled wings + a straight middle) with a
-//   steep grey slate roof (eave ~10.6 m, ridge ~16.9 m), three floors of paired stone-mullioned casements with stone sills/lintels, a stone plinth and eave
-//   course; big brick cross gables with stone coping, kneelers and finials on the wings; small stone gablets in the roof; tall brick chimneys; and the
-//   signature entrance tower in the middle: a steep stone-coped gable over a 3-sided limestone oriel (2nd-3rd floors), arched door in a stone surround,
-//   stone steps. The circle in front of Wood is a raised planter of cannas around a bronze seated reading figure, ringed by Purdue lanterns.
-// m: measured (GIS rings, OSM, Street View at known pano positions); g: guessed.
-import { CanvasTexture, DoubleSide, SRGBColorSpace } from 'three';
+// Windsor Halls, north group: Everett B. Vawter Hall (1951, apex north on 3rd Street), Martha E. and Eugene K. Warren Hall (1951, apex south on the
+// circle drive) and Windsor Dining Court (2005) between them, with its entry pavilion, the "WINDSOR DINING" iron arch and ramped walk, the loading
+// dock and the east courtyard. Wood, Shealy and Duhme are their own modules (wood.js, shealy.js, duhme.js); this module replaces the OSM
+// "Windsor Halls" massing way/128488698 and carries solids for Vawter, Warren and the dining court only.
+// build(G, zone) -> contract object. Shared Tudor kit: lib/alt-dorms-w-tudor.js; site kit: lib/alt-dorms-w-site.js (team dorms-w).
+// Read from reference/alt/windsor/ (street-pavilion-oriel-broad-steps-*, warren-south-apex-*, warren-apex-pavilion-and-wing-dormers-*,
+// windsor-dining-arch-*, windsor-dining-entrance-arch-walk, windsor-dining-court-roof-parapet-night, probably-vawter-NW-wing-*), Purdue GIS
+// footprints (gis.vawt, gis.warn, gis.wdc) and USGS 3DEP LiDAR:
+//  - Vawter: eave 12.3 / ridge 18.3 m, pavilion gable top 19.2 m; apex pavilion with three louvred lights in the gable, the limestone oriel on a
+//    deep corbel and a broad two-flight stair with concrete cheeks down to 3rd Street (OSM steps z 1-4 and 9-12).
+//  - Warren: eave 11.7 / ridge 17.6 m, top 18.5 m; two louvres and a carved niche in the gable, a copper-roofed ground bay on the west wing.
+//  - Dining court: one storey, flat roof (LiDAR 2.6-2.9 m; 4.0 m parapet along the east courtyard), limestone band and coping, brick piers.
+//    A pitched dining hall (x -596..-566, z 49.8..61.1; eave ~5.0, ridge 10.4 m) shows its coped gable to the east courtyard; its middle
+//    (x -588..-580) is cut down to a flat glazed skylight at 7.4 m (LiDAR). The west face has the recessed loading dock (GIS) on the service
+//    drive. Glazing pattern, dock doors and the courtyard entrance are not photographed (gap): designed to match the 2005 parapet photo.
+//  - Main entrance: the brick entry pavilion on Vawter's west wing (GIS protrusion, 5.5 x 4.7 m), hipped shingle roof, open porch with a brick
+//    Tudor arch, reached by a ramped walk between the wing and a brick parapet with stone-capped piers, under the iron arch on brick piers.
+import { DoubleSide } from 'three';
 import { std } from './lib/common.js';
-import { farTex, kit, pbr, upN } from './lib/g5-farwest-kit.js';
-import data from './data/windsor.json';
+import { canvasTex } from './lib/g7-extras-kit.js';
+import { kit, pbr } from './lib/g5-farwest-kit.js';
+import { tudor, tudorMats, brickTex, slate } from './lib/alt-dorms-w-tudor.js';
+import { windsorSite, siteMats } from './lib/alt-dorms-w-site.js';
+import data from './data/alt-dorms-w.json';
 
-const W = 13.4, EAVE = 10.6, RIDGE = 16.9; // m: GIS bar width; OSM height 16.9; eave from photo storey count (3 floors + attic)
-const FLY = [1.2, 4.6, 8.0], WH = 1.9, WW = 1.5, PITCH = 3.3, PL = 0.8; // m: tour photo / SV window rhythm (g: exact sill heights)
-const SB = [1 / 1.9, 1 / 0.95];
-const TINT = [0.17, 0.2, 0.23];
-// centre-line of each crescent bar (wing, middle, wing) and the side of the middle segment that carries the entrance tower (+1 = left of travel)
-const HALLS = [
-  ['vawter', [[-596, 38], [-574, 20], [-557, 20], [-535, 43]], -1], // m: SV 3rd St: tower faces north
-  ['warren', [[-593, 67], [-571, 90.5], [-558, 90.5], [-534, 66]], 1],
-  ['wood', [[-612, 76], [-634.8, 99.5], [-634.8, 116.5], [-614, 138]], -1], // m: tour photo, faces the circle
-  ['shealy', [[-592, 151], [-571, 128.5], [-559, 128.5], [-535, 151]], -1],
-  ['duhme', [[-593, 175], [-570, 198.5], [-558, 198.5], [-534, 175]], 1], // g: tower side
-];
-const CIRCLE = [-585.9, 109.4]; // m: OSM loop way/1038256420
-const APPX = [[-627.5, 133.6], [-633.3, 141.9], [-619.9, 155.2], [-614.3, 149.6], [-622, 141.5]]; // m: GIS 23 appendix (flat-roofed link)
-const GIS = (k) => data.gis[k].ring;
-
-function cannaTex() { // canna clump: broad green leaves + orange/yellow flower heads on a transparent canvas
-  const c = Object.assign(document.createElement('canvas'), { width: 128, height: 256 }), g = c.getContext('2d');
-  let s = 7; const R = () => ((s = (s * 16807) % 2147483647) / 2147483647);
-  for (let i = 0; i < 9; i++) {
-    const a = (i / 8 - 0.5) * 1.1 + (R() - 0.5) * 0.2, len = 120 + R() * 70;
-    g.save(); g.translate(64, 256); g.rotate(a);
-    g.fillStyle = ['#4a5e34', '#56683a', '#40542e'][i % 3]; g.beginPath(); g.ellipse(0, -len / 2, 9 + R() * 4, len / 2, 0, 0, Math.PI * 2); g.fill();
-    g.strokeStyle = 'rgba(170,190,130,.35)'; g.lineWidth = 2; g.beginPath(); g.moveTo(0, 0); g.lineTo(0, -len); g.stroke(); g.restore();
-  }
-  for (let i = 0; i < 2; i++) {
-    const x = 34 + R() * 60, y = 14 + R() * 40;
-    g.strokeStyle = '#4c7d31'; g.lineWidth = 3; g.beginPath(); g.moveTo(x, y); g.lineTo(64 + (x - 64) * 0.3, 200); g.stroke();
-    for (let j = 0; j < 3; j++) { g.fillStyle = ['#d98a2a', '#e0a83e', '#c8702a'][j % 3]; g.beginPath(); g.ellipse(x + (R() - 0.5) * 10, y + (R() - 0.5) * 10, 4.5, 6.5, R() * 3, 0, Math.PI * 2); g.fill(); }
-  }
-  const t = new CanvasTexture(c); t.colorSpace = SRGBColorSpace; t.anisotropy = 8; return t;
+function archTex() { // cut-iron arch band: inner and outer flat bars, serif capitals between them, transparent elsewhere (windsor-dining-arch-sign-lantern)
+  return canvasTex(2048, 160, (g, w, h) => {
+    g.clearRect(0, 0, w, h); g.fillStyle = '#fff';
+    g.fillRect(0, 0, w, 18); g.fillRect(0, h - 18, w, 18);
+    g.font = 'bold 104px Georgia, "Times New Roman", serif'; g.textAlign = 'center'; g.textBaseline = 'middle';
+    const t = 'WINDSOR DINING', u0 = 0.17, u1 = 0.83;
+    for (let i = 0; i < t.length; i++) { if (t[i] === ' ') continue; g.fillText(t[i], w * (u0 + ((u1 - u0) * i) / (t.length - 1)), h / 2 + 6); }
+    for (let i = 0; i <= 24; i++) g.fillRect(w * (i / 24) - 3, 0, 6, 26); // rivets/ties along the inner bar
+  }, { repeat: false });
 }
 
-export async function build(G, zone) {
-  const K = kit('windsor', {
-    brick: pbr('bricks097', { color: 0xe8b2a0, ns: 0.9 }),
-    roof: pbr('roofingtiles003', { color: 0x6a6a6e, rough: 0.8, ns: 0.7 }), // grey slate
-    farW: std({ map: farTex({ wall: '#8b4636', win: '#3a4450', frame: '#d9d2bf', bay: PITCH, storey: 3.4, ww: WW, wh: WH, sill: 1.2 }), roughness: 0.9 }),
-    bronze: std({ color: 0x4d3b27, roughness: 0.45, metalness: 0.8 }),
-    canna: std({ map: cannaTex(), alphaTest: 0.5, side: DoubleSide, roughness: 0.85 }),
+const PAV = [[-588.59, 28.82], [-591.92, 25.51], [-595.77, 29.41], [-592.45, 32.72]]; // GIS: entry pavilion on Vawter's west wing
+const DROP = new Set([PAV[1].join(','), PAV[2].join(',')]);
+
+export async function build() {
+  const K = kit('windsor', tudorMats({
+    ...siteMats(),
+    roof: slate({ color: 0xc6baa8, rough: 0.88, ns: 0.7 }), // 1951 halls: darker grey (street-pavilion, warren-south-apex photos)
+    shingle: pbr('roofingtiles003', { color: 0xb4a898, rough: 0.9, ns: 0.6 }), // weathered cedar-look shingles on the entry pavilion
+    brick2: std({ map: brickTex(61, [148, 86, 56]), roughness: 0.92 }), // 2005 dining court: lighter, more orange variegated brick
+    copper: std({ color: 0x6f8f72, roughness: 0.6, metalness: 0.35 }),
+    arch: std({ map: archTex(), color: 0x1d1e20, alphaTest: 0.5, side: DoubleSide, roughness: 0.5, metalness: 0.6 }),
+    skylight: std({ color: 0x5c6d78, roughness: 0.15, metalness: 0.6 }),
+  }, { brick: [118, 54, 40], seed: 51 }), { FAR: 250 });
+  const T = tudor(K), { B, F } = K, { SU, SV } = T;
+
+  // ---------------------------------------------------------------- the two halls
+  const vRing = data.gis.vawt.ring.filter((p) => !DROP.has(p.join(',')));
+  const wRing = data.gis.warn.ring, dRing = data.gis.wdc.ring;
+  const hv = T.hall({
+    ring: vRing, pts: [[-593.67, 43.64], [-569.77, 19.68], [-558.38, 19.62], [-534.09, 43.8]], w: [12.41, 13.35, 12.99],
+    eave: 12.3, ridge: 18.3, seed: 51, backDoor: true,
+    entry: { side: 'convex', style: 'oriel', gable: 'louvre3', top: 19.2, steps: 'broad', dy: 1.35, n1: 5, t1: 0.42, landing: 0.6, landLen: 6.5, n2: 4, t2: 0.42 },
+    chims: [[-584.0, 32.6], [-541.6, 31.0], [-557.7, 16.1, 0, 1.3]],
   });
-  const { B, F } = K;
+  const hw = T.hall({
+    ring: wRing, pts: [[-593.14, 66.97], [-568.84, 91.12], [-558.03, 91.06], [-533.99, 66.64]], w: [13, 13.33, 12.99],
+    eave: 11.7, ridge: 17.6, seed: 52, backDoor: true,
+    entry: { side: 'convex', style: 'oriel', gable: 'pairHigh', tiers: 3, shoulders: true, shrubs: true, top: 18.5 },
+    chims: [[-542.2, 79.8], [-584.2, 79.1], [-556.5, 94.6, 0, 1.3]],
+    bays: [{ seg: 0, d: 6, roof: 'copper' }],
+  });
 
-  // ---------- helpers ----------
-  // per-face hole list + deferred window items; done() draws stone plinth + brick wall with the holes, then the windows
-  const faceKit = (f) => {
-    const holes = [], items = [];
-    const win = (c, y0, w = WW, h = WH, cols = 2) => {
-      const s0 = c - w / 2, s1 = c + w / 2; holes.push([s0, y0, s1, y0 + h]);
-      items.push(() => {
-        K.win(f, s0, y0, s1, y0 + h, { dep: 0.16, reveal: B.stone, frame: B.white, fw: 0.045, fd: 0.04, cols, rows: [y0 + h * 0.7], flatFrame: true, frameMullions: false, sill: { buf: B.stone, h: 0.16, o: 0.07, ext: 0.1 }, lintel: { buf: B.stone, h: 0.22, o: 0.03, ext: 0.1 }, tint: TINT, blinds: 0.4 });
-        for (let i = 1; i < cols; i++) { const s = s0 + (w * i) / cols; { const P = f.P, m0 = s - 0.07, m1 = s + 0.07; K.quad(B.stone, f, m0, y0, m1, y0 + h, -0.01); B.stone.q(P(m0, y0, -0.16), P(m0, y0, -0.01), P(m0, y0 + h, -0.01), P(m0, y0 + h, -0.16), 1, 1); B.stone.q(P(m1, y0, -0.01), P(m1, y0, -0.16), P(m1, y0 + h, -0.16), P(m1, y0 + h, -0.01), 1, 1); } } // stone mullion (photo): front + sides only (photo)
-      });
-    };
-    const done = (y1, s0 = 0, s1 = f.L) => { K.wall(B.stone, f, s0, 0, s1, PL, holes, 0.5, 0.5); K.wall(B.brick, f, s0, PL, s1, y1, holes, SB[0], SB[1]); K.blk(B.stone, f, s0, PL - 0.12, s1, PL, 0, 0.05); for (const it of items) it(); };
-    return { holes, items, win, done };
-  };
-  // window laid flat on a wall that has no hole (gable triangles): glass + stone surround/mullions + white transom
-  const flatWin = (f, c, y0, w, h, cols) => {
-    const s0 = c - w / 2, s1 = c + w / 2, y1 = y0 + h, yt = y0 + h * 0.7;
-    for (let i = 0; i < cols; i++) K.pane(f, s0 + (w * i) / cols, y0, s0 + (w * (i + 1)) / cols, y1, 0.03, { tint: TINT, blinds: 0.25 });
-    K.blk(B.stone, f, s0 - 0.18, y0 - 0.18, s1 + 0.18, y0, -0.02, 0.12); K.blk(B.stone, f, s0 - 0.18, y1, s1 + 0.18, y1 + 0.22, -0.02, 0.1);
-    K.blk(B.stone, f, s0 - 0.15, y0, s0, y1, -0.02, 0.1); K.blk(B.stone, f, s1, y0, s1 + 0.15, y1, -0.02, 0.1);
-    for (let i = 1; i < cols; i++) { const s = s0 + (w * i) / cols; K.blk(B.stone, f, s - 0.07, y0, s + 0.07, y1, -0.02, 0.1); }
-    K.blk(B.white, f, s0, yt - 0.04, s1, yt + 0.04, 0.02, 0.06);
-  };
-  // sloped strip (gable coping) from (sa,ya) to (sb,yb), h thick, between o0 and o1
-  const slab = (buf, f, sa, ya, sb, yb, h, o0, o1) => {
-    const P = f.P;
-    buf.q(P(sa, ya, o1), P(sb, yb, o1), P(sb, yb + h, o1), P(sa, ya + h, o1), 1, 1);
-    buf.q(P(sa, ya + h, o1), P(sb, yb + h, o1), P(sb, yb + h, o0), P(sa, ya + h, o0), 1, 1);
-    buf.q(P(sa, ya, o0), P(sb, yb, o0), P(sb, yb, o1), P(sa, ya, o1), 1, 1);
-  };
-  // stone coping on a gable spanning s0..s1 from eave to ridge, with kneelers at the feet and a finial at the apex (photos)
-  const rake = (f, s0, s1, eave, ridge, o = 0) => {
-    const m = (s0 + s1) / 2, k = (ridge - eave) / (m - s0), ex = 0.15, h = 0.34;
-    slab(B.stone, f, s0 - ex, eave - ex * k, m, ridge, h, o - 0.05, o + 0.12); slab(B.stone, f, m, ridge, s1 + ex, eave - ex * k, h, o - 0.05, o + 0.12);
-    K.blk(B.stone, f, s0 - 0.3, eave - 0.55, s0 + 0.45, eave + 0.1, o - 0.05, o + 0.18); K.blk(B.stone, f, s1 - 0.45, eave - 0.55, s1 + 0.3, eave + 0.1, o - 0.05, o + 0.18);
-    const p = f.P(m, 0, o + 0.03); K.cyl(B.stone, p[0], p[2], 0.17, ridge + h - 0.05, ridge + h + 0.25, 4); K.cyl(B.stone, p[0], p[2], 0.12, ridge + h + 0.25, ridge + h + 1.0, 4, 0.02);
-  };
-  // fan of triangles in a face's (s,y) plane, auto-wound to face outward
-  const triS = (buf, f, a, b, c, o) => { const cr = (b[0] - a[0]) * (c[1] - a[1]) - (b[1] - a[1]) * (c[0] - a[0]); const [p, q] = cr >= 0 ? [b, c] : [c, b]; buf.tri(f.P(a[0], a[1], o), f.P(p[0], p[1], o), f.P(q[0], q[1], o), [a[0] * 0.5, a[1] * 0.5], [p[0] * 0.5, p[1] * 0.5], [q[0] * 0.5, q[1] * 0.5]); };
-  const qUp = (buf, a, b, c, d) => (upN(a, b, c) < 0 ? buf.q(d, c, b, a, 1, 1) : buf.q(a, b, c, d, 1, 1));
-  const shift = (f, o) => { const a = f.P(0, 0, o), b = f.P(f.L, 0, o); return K.face([a[0], a[2]], [b[0], b[2]], f.n); };
-
-  // big brick cross gable on a main face at s = c: front 0.4 m proud, 3-light windows on every floor, gable window, coping (photo)
-  const cross = (f, c) => {
-    const D = 0.4, CR = 15.0, a = f.P(c, 0, D), b = f.P(c, 0, -6), m = f.P(c, 0, 0);
-    K.bar([[a[0], a[2]], [b[0], b[2]]], 6.4, EAVE, CR, {
-      ends: ['gable', 'none'], gableBuf: 'brick', gov: 0, ov: 0.3, su: SB[0], sv: SB[1],
-      wallFn: (g, y0, y1, inf) => {
-        if (inf.end === 0) { const fk = faceKit(g); for (const y of FLY) fk.win(g.L / 2, y, 2.6, WH, 3); fk.done(EAVE); K.blk(B.stone, g, -0.05, EAVE - 0.32, g.L + 0.05, EAVE, 0, 0.08); flatWin(g, g.L / 2, 11.3, 1.6, 1.7, 2); rake(g, 0, g.L, EAVE, CR); return; }
-        if (inf.side === undefined) return;
-        const sa = g.at(a[0], a[2]), sm = g.at(m[0], m[2]), s0 = Math.min(sa, sm), s1 = Math.max(sa, sm); // only the 0.4 m return in front of the main wall
-        K.wall(B.stone, g, s0, 0, s1, PL, [], 0.5, 0.5); K.wall(B.brick, g, s0, PL, s1, EAVE, [], SB[0], SB[1]);
-      },
-    });
-  };
-  // small stone gablet dormer in the roof at s = c (s-Windsor-Halls.jpg)
-  const gablet = (f, c) => {
-    const a = f.P(c, 0, 0), b = f.P(c, 0, -4);
-    K.bar([[a[0], a[2]], [b[0], b[2]]], 3.2, 12.4, 13.6, {
-      ends: ['gable', 'none'], gableBuf: 'stone', gov: 0.15, ov: 0.2,
-      wallFn: (g, y0, y1, inf) => {
-        if (inf.end === 0) { K.wall(B.stone, g, 0, EAVE - 0.3, g.L, 12.4, [[0.75, 10.9, 2.45, 12.1]], 0.5, 0.5); K.win(g, 0.75, 10.9, 2.45, 12.1, { dep: 0.12, reveal: B.stone, frame: B.white, fw: 0.045, flatFrame: true, cols: 2, tint: TINT, blinds: 0.3 }); }
-        else if (inf.side !== undefined) K.wall(B.stone, g, 0, EAVE - 0.3, g.L, 12.4, [], 0.5, 0.5);
-      },
-    });
-  };
-  // entrance tower front (face of the tower bar's outer gable end, L = 9)
-  const towerFront = (g) => {
-    const fk = faceKit(g), L = g.L, c = L / 2;
-    for (const y of FLY) { fk.win(1.65, y, 1.3, WH, 1); fk.win(L - 1.65, y, 1.3, WH, 1); }
-    fk.win(1.65, 11.0, 1.3, 1.4, 1); fk.win(L - 1.65, 11.0, 1.3, 1.4, 1);
-    const d0 = c - 0.75, d1 = c + 0.75, dt = 2.9; fk.holes.push([d0, 0, d1, dt]);
-    fk.done(13);
-    K.blk(B.stone, g, -0.05, 12.65, L + 0.05, 13, 0, 0.08);
-    // arched door: dark timber leaf in a stone reveal, stone spandrels make the round head, stone surround + hood (SV 3rd St)
-    K.win(g, d0, 0, d1, dt, { dep: 0.3, reveal: B.stone, fw: 0, blinds: 0, tint: [0.08, 0.07, 0.06] });
-    K.quad(B.wood, g, d0, 0, d1, dt - 0.75, -0.27);
-    const cy = dt - 0.75, r = 0.75, N = 6;
-    for (const sd of [-1, 1]) { const corner = [c + sd * r, dt]; for (let i = 0; i < N; i++) { const t0 = (i / N) * (Math.PI / 2), t1 = ((i + 1) / N) * (Math.PI / 2); triS(B.stone, g, corner, [c + sd * r * Math.sin(t0), cy + r * Math.cos(t0)], [c + sd * r * Math.sin(t1), cy + r * Math.cos(t1)], -0.26); } }
-    for (let i = 0; i < N; i++) { const t0 = (i / N) * Math.PI, t1 = ((i + 1) / N) * Math.PI; triS(B.wood, g, [c, cy], [c + r * Math.cos(t0), cy + r * Math.sin(t0)], [c + r * Math.cos(t1), cy + r * Math.sin(t1)], -0.27); }
-    K.blk(B.stone, g, d0 - 0.35, 0, d0, dt + 0.35, 0, 0.14); K.blk(B.stone, g, d1, 0, d1 + 0.35, dt + 0.35, 0, 0.14); K.blk(B.stone, g, d0 - 0.45, dt + 0.35, d1 + 0.45, dt + 0.6, 0, 0.22);
-    // 3 stone steps
-    for (let k = 0; k < 3; k++) K.blk(B.stone, g, c - 1.6 - 0.25 * (2 - k), k * 0.16, c + 1.6 + 0.25 * (2 - k), (k + 1) * 0.16, 0, 1.6 - 0.45 * k);
-    // 3-sided limestone oriel on a stepped corbel, 2 floors of windows, carved panel and crenellated parapet (tour photo, SV)
-    const P2 = (s, o) => { const p = g.P(s, 0, o); return [p[0], p[2]]; };
-    const ob = 1.5, of = 0.8, dp = 1.4, oy0 = 3.8, oy1 = 12.2;
-    const poly = (k) => [P2(c - ob + (1 - k) * 0.5, 0), P2(c - of, dp * k), P2(c + of, dp * k), P2(c + ob - (1 - k) * 0.5, 0)];
-    const O = P2(c, 0.3), pts = poly(1);
-    for (let i = 0; i < 3; i++) {
-      const a = pts[i], b = pts[i + 1], mid = [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2], of2 = K.face(a, b, [mid[0] - O[0], mid[1] - O[1]]), w = of2.L, m = 0.22;
-      const hs = [[m, FLY[1], w - m, FLY[1] + WH], [m, FLY[2], w - m, FLY[2] + WH]];
-      K.wall(B.stone, of2, 0, oy0, w, oy1, hs, 0.5, 0.5);
-      for (const h of hs) K.win(of2, h[0], h[1], h[2], h[3], { dep: 0.12, reveal: B.stone, frame: B.white, fw: 0.045, flatFrame: true, cols: i === 1 ? 2 : 1, rows: [h[1] + WH * 0.7], tint: TINT, blinds: 0.3 });
-      for (const y of [FLY[1] - 0.25, FLY[2] - 0.25, oy1 - 0.3]) K.blk(B.stone, of2, -0.02, y, w + 0.02, y + 0.18, 0, 0.06); // string courses
-      if (i === 1) for (let j = 0; j < 3; j++) { const s = 0.1 + j * (w - 0.45) / 2; K.blk(B.stone, of2, s, oy1 + 0.6, s + 0.25, oy1 + 1.05, -0.3, 0); }
+  // ---------------------------------------------------------------- dining court
+  const ringD = (x, z, rg) => { let m = 1e9; for (let i = 0; i < rg.length; i++) { const a = rg[i], b = rg[(i + 1) % rg.length], dx = b[0] - a[0], dz = b[1] - a[1], t = Math.max(0, Math.min(1, ((x - a[0]) * dx + (z - a[1]) * dz) / (dx * dx + dz * dz || 1))); m = Math.min(m, Math.hypot(x - a[0] - dx * t, z - a[1] - dz * t)); } return m; };
+  const shared = (f) => { const m = f.P(f.L / 2, 0, 0); return ringD(m[0], m[2], vRing) < 0.4 || ringD(m[0], m[2], wRing) < 0.4 || ringD(m[0], m[2], data.gis.wood.ring) < 0.9; };
+  const RY = 2.5, PT = 3.05, PE = 4.0; // roof, parapet top, east-court parapet top (LiDAR)
+  const HE = 5.0, HR = 10.4, HZ0 = 49.76, HZ1 = 61.05, HX0 = -596, HX1 = -566.2, SKY = [-588, -580], SKYY = 7.4; // dining hall (LiDAR)
+  const band = (f, s0, s1, top) => { K.blk(B.stone, f, s0 - 0.02, top - 0.95, s1 + 0.02, top - 0.75, 0, 0.05); K.blk(B.stone, f, s0 - 0.04, top - 0.02, s1 + 0.04, top + 0.12, -0.32, 0.07); K.blk(B.stone, f, s0 - 0.02, -0.3, s1 + 0.02, 0.35, 0, 0.05); };
+  const pier = (f, s, top) => { K.blk(B.brick2, f, s - 0.3, -0.3, s + 0.3, top + 0.35, 0, 0.2, SU, SV); K.blk(B.stone, f, s - 0.36, top + 0.35, s + 0.36, top + 0.5, -0.04, 0.26); };
+  const dwin = (fk, c, y0, w, h) => fk.win(c, y0, w, h, 2, { tr: 0.78, blinds: 0.15 });
+  let dock = null, front = null;
+  for (const f of K.ringFaces(dRing, 0.05)) {
+    if (shared(f)) continue;
+    const m = f.P(f.L / 2, 0, 0), L = f.L, east = m[0] > -568, inGable = east && m[2] > HZ0 - 0.3 && m[2] < HZ1 + 0.3;
+    if (Math.abs(m[0] + 609.5) < 0.2 && L > 8) { dock = f; continue; }
+    F.farW && K.quad(F.farW, f, 0, -0.5, L, inGable ? 4.3 : east ? PE : PT, 0, 1 / 3.3, 1 / 3.4);
+    if (inGable) { // under the hall gable: frontispiece with the courtyard door; flanking walls with one tall window each
+      if (m[0] > -565.6 && L > 2) { front = f; continue; }
+      const fk = T.faceKit(f); if (L > 3) dwin(fk, L / 2, 0.6, 1.45, 2.45); fk.done(-0.3, 4.3); if (L > 2) band(f, 0, L, 4.3); continue;
     }
-    for (const [k, y0, y1] of [[0.4, 3.0, 3.3], [0.7, 3.3, 3.55], [1, 3.55, oy0]]) K.prism(B.stone, poly(k), y0, y1, 0.5, 0.5, { bottom: true });
-    K.prism(B.stone, poly(1), oy1, oy1 + 0.6, 0.5, 0.5);
-    flatWin(g, c, 14.0, 2.6, 2.2, 3);
-    rake(g, 0, L, 13, 19);
-  };
-  const tower = (f, c) => {
-    const a = f.P(c, 0, 0.6), b = f.P(c, 0, -W / 2 - 0.5);
-    K.bar([[b[0], b[2]], [a[0], a[2]]], 9, 13, 19, {
-      ends: ['gable', 'gable'], gableBuf: 'brick', gov: 0, ov: 0.3, su: SB[0], sv: SB[1], farWall: 'farW', fsu: 1 / PITCH, fsv: 1 / 3.4,
-      wallFn: (g, y0, y1, inf) => {
-        if (inf.end === 1) return towerFront(g);
-        if (inf.end === 0) return rake(g, 0, g.L, 13, 19);
-        K.wall(B.stone, g, 0, 0, g.L, PL, [], 0.5, 0.5); K.wall(B.brick, g, 0, PL, g.L, 13, [], SB[0], SB[1]); K.blk(B.stone, g, 0, 12.65, g.L, 13, 0, 0.08);
-      },
-    });
-  };
-  const chimney = (x, z, a, y0 = RIDGE - 2) => {
-    K.obox(B.brick, x, z, a, 0.85, 0.5, y0, RIDGE + 2.2); K.obox(B.stone, x, z, a, 0.97, 0.62, RIDGE + 2.2, RIDGE + 2.45);
-    for (const u of [-0.38, 0.38]) K.cyl(B.dark, x + Math.cos(a) * u, z + Math.sin(a) * u, 0.13, RIDGE + 2.45, RIDGE + 2.95, 6, 0.11);
-  };
+    const top = east ? PE : PT, fk = T.faceKit(f);
+    if (east || m[0] > -606) { // dining room / servery faces: tall stone-dressed windows
+      const h = east ? 2.45 : 1.8, n = Math.max(0, Math.floor((L - 1.0) / 2.7)), st = L / 2 - ((n - 1) * 2.7) / 2;
+      for (let i = 0; i < n; i++) dwin(fk, st + i * 2.7, 0.6, 1.45, h);
+    } else if (L > 4) fk.holes.push([L / 2 - 0.55, 0, L / 2 + 0.55, 2.2]); // kitchen service door
+    fk.done(-0.3, top);
+    if (!east && m[0] <= -606 && L > 4) { K.win(f, L / 2 - 0.55, 0, L / 2 + 0.55, 2.2, { dep: 0.12, reveal: B.stone, frame: B.frame, fw: 0, tint: [0.3, 0.32, 0.33], blinds: 0 }); K.quad(B.white, f, L / 2 - 0.5, 0, L / 2 + 0.5, 2.15, -0.1); K.blk(B.steel, f, L / 2 - 0.8, 2.35, L / 2 + 0.8, 2.45, 0, 0.9); }
+    band(f, 0, L, top);
+    if (L > 7) for (const s of [0.3, L - 0.3]) pier(f, s, top);
+    if (east) { K.quad(B.brick2, f, L, PT, 0, top, -0.3, SU, SV); } // back of the raised east parapet, seen from the roof
+  }
+  K.flatRoof(dRing, RY, { ph: PT - RY, t: 0.3, cop: 'stone' });
 
-  // ---------- the five halls ----------
-  for (const [name, pts, tsd] of HALLS) {
-    // concave (courtyard) side of the crescent
-    const t1 = [pts[2][0] - pts[1][0], pts[2][1] - pts[1][1]], M = [(pts[1][0] + pts[2][0]) / 2, (pts[1][1] + pts[2][1]) / 2], Q = [(pts[0][0] + pts[3][0]) / 2, (pts[0][1] + pts[3][1]) / 2];
-    const concave = Math.sign((Q[0] - M[0]) * -t1[1] + (Q[1] - M[1]) * t1[0]) || 1;
-    const feats = (seg, side, L) => {
-      if (seg === 1) return side === tsd ? [{ k: 'tower', c: L / 2 }] : [{ k: 'cross', c: L / 2 }];
-      return side === concave ? [{ k: 'cross', c: 0.27 * L }, { k: 'gablet', c: 0.5 * L }, { k: 'cross', c: 0.74 * L }] : [{ k: 'gablet', c: 0.2 * L }, { k: 'cross', c: 0.5 * L }, { k: 'gablet', c: 0.8 * L }];
-    };
-    K.bar(pts, W, EAVE, RIDGE, {
-      ends: ['gable', 'gable'], gableBuf: 'brick', farWall: 'farW', fsu: 1 / PITCH, fsv: 1 / 3.4, roof: 'roof', gov: 0, ov: 0.3, su: SB[0], sv: SB[1],
-      wallFn: (f, y0, y1, inf) => {
-        if (inf.end !== undefined) { // bar end gable: two windows per floor, 3-light gable window + attic light, coping
-          const fk = faceKit(f); for (const y of FLY) for (const d of [-2.9, 2.9]) fk.win(f.L / 2 + d, y); fk.done(EAVE);
-          K.blk(B.stone, f, -0.05, EAVE - 0.32, f.L + 0.05, EAVE, 0, 0.08); flatWin(f, f.L / 2, 11.3, 2.4, 2.0, 3); flatWin(f, f.L / 2, 14.2, 0.9, 1.0, 1); rake(f, 0, f.L, EAVE, RIDGE);
-          return;
-        }
-        const L = f.L, fs = feats(inf.seg, inf.side, L), fk = faceKit(f);
-        const n = Math.max(1, Math.floor((L - 2.4) / PITCH) + 1), st = L / 2 - ((n - 1) * PITCH) / 2, bays = Array.from({ length: n }, (_, i) => st + i * PITCH);
-        for (const ft of fs) if (ft.k === 'gablet') ft.c = bays.reduce((p, q) => (Math.abs(q - ft.c) < Math.abs(p - ft.c) ? q : p), bays[0]);
-        for (const c of bays) { if (fs.some((ft) => ft.k !== 'gablet' && Math.abs(c - ft.c) < (ft.k === 'tower' ? 5.6 : 3.4))) continue; for (const y of FLY) fk.win(c, y); }
-        fk.done(EAVE);
-        K.blk(B.stone, f, 0, EAVE - 0.32, L, EAVE, 0, 0.08); // stone eave course
-        for (const ft of fs) (ft.k === 'cross' ? cross : ft.k === 'gablet' ? gablet : tower)(f, ft.c);
-      },
-    });
-    // chimneys on the ridge at both bends and near both ends (photos)
-    for (const [i, j, e] of [[0, 1, 1.4], [1, 2, 0], [2, 1, 0], [3, 2, 1.4]]) {
-      const p = pts[i], q = pts[j], L = Math.hypot(q[0] - p[0], q[1] - p[1]), d = [(q[0] - p[0]) / L, (q[1] - p[1]) / L];
-      chimney(p[0] + d[0] * e, p[1] + d[1] * e, Math.atan2(d[1], d[0]));
+  // courtyard frontispiece: limestone bay under the hall gable with a Tudor door, carved panel and crested parapet
+  if (front) {
+    const f = front, L = f.L, c = L / 2, holes = [[c - 0.8, 0, c + 0.8, 2.6]];
+    K.wall(B.stone, f, 0, -0.3, L, 4.3, holes, 0.5, 0.5);
+    T.tudorDoor(f, c, 0, 1.6, 2.6, { panel: true, dep: 0.5 });
+    K.blk(B.stone, f, -0.05, 4.3, L + 0.05, 4.45, -0.4, 0.1); for (let j = 0; j < 4; j++) { const s = 0.15 + j * (L - 0.5) / 3; K.blk(B.stone, f, s, 4.45, s + 0.2, 4.8, -0.35, 0.02); }
+    K.blk(B.bronze, f, c - 0.9, 3.05, c + 0.9, 3.5, 0, 0.04); // "WINDSOR DINING COURT" plaque (g: text unreadable at play distance)
+    T.lantern(f, c - 1.15, 1.9); T.lantern(f, c + 1.15, 1.9);
+  }
+  // pitched dining hall: side clerestories over the flat roof, coped east gable with a big traceried window, flat skylight cut in the middle
+  const hall = (x0, x1, ends) => K.bar([[x0, (HZ0 + HZ1) / 2], [x1, (HZ0 + HZ1) / 2]], HZ1 - HZ0, HE, HR, { ends: ['none', 'none'], ov: 0.3, roof: 'roof', farWall: 'farW', fsu: 1 / 3.3, fsv: 1 / 3.4, wallFn: (f, y0, y1, inf) => {
+    if (inf.side === undefined) return;
+    const fk = T.faceKit(f), n = Math.floor((f.L - 0.8) / 2.6), st = f.L / 2 - ((n - 1) * 2.6) / 2;
+    for (let i = 0; i < n; i++) fk.win(st + i * 2.6, RY + 0.85, 1.3, 1.15, 2, { transom: false, blinds: 0.05 });
+    fk.done(RY, HE); K.blk(B.stone, f, -0.02, HE - 0.25, f.L + 0.02, HE, 0, 0.08);
+  } });
+  hall(HX0, SKY[0]); hall(SKY[1], HX1);
+  // gables: east (courtyard) face and the two inner gables over the skylight; the west end gable over the kitchen roof
+  const gFace = (x, nx) => K.face([x, HZ0], [x, HZ1], [nx, 0]);
+  { const f = gFace(HX1, 1); T.gable(f, 0, f.L, HE, HR, { finH: 1.3, hp: 0.4 }); K.wall(B.brick2, f, 0, 4.3, f.L, HE, [], SU, SV); // wall between the frontispiece crest and the eave
+    const c = f.L / 2; T.flatWin(f, c, 4.85, 3.0, 3.4, 4); for (const y of [6.0, 7.2]) K.blk(B.stone, f, c - 1.5, y - 0.06, c + 1.5, y + 0.06, -0.02, 0.08);
+    for (const s of [0.3, f.L - 0.3]) { K.blk(B.brick2, f, s - 0.35, -0.3, s + 0.35, HE + 0.2, 0, 0.3, SU, SV); K.blk(B.stone, f, s - 0.4, HE + 0.2, s + 0.4, HE + 0.4, -0.05, 0.35); } }
+  { const f = gFace(HX0, -1); T.gable(f, 0, f.L, HE, HR, { finH: 1.0 }); K.wall(B.brick2, f, 0, RY, f.L, HE, [], SU, SV); T.flatWin(f, f.L / 2, HE + 0.6, 1.6, 2.0, 2); }
+  for (const [x, nx] of [[SKY[0], 1], [SKY[1], -1]]) { const f = gFace(x, nx); T.gable(f, 0, f.L, HE, HR, { finH: 0.8, kneel: false }); }
+  { // skylight bay: short pitched planes from the eaves up to 7.4 m, glazed flat top, side walls carry on the clerestory
+    const z0 = HZ0, z1 = HZ1, zm = (z0 + z1) / 2, hwid = (z1 - z0) / 2, k = (HR - HE) / hwid, zs = (SKYY - HE) / k, x0 = SKY[0], x1 = SKY[1];
+    for (const sd of [-1, 1]) { const ze = zm + sd * (hwid + 0.3), zt = zm + sd * (hwid - zs), ye = HE - 0.3 * k; T.qUp(B.roof, [x0, ye, ze], [x1, ye, ze], [x1, SKYY, zt], [x0, SKYY, zt]); T.qUp(F.roof, [x0, ye, ze], [x1, ye, ze], [x1, SKYY, zt], [x0, SKYY, zt]); }
+    const zt0 = zm - (hwid - zs), zt1 = zm + (hwid - zs);
+    K.fillPoly(B.skylight, [[x0, zt0], [x1, zt0], [x1, zt1], [x0, zt1]], SKYY, 0.5); K.fillPoly(F.roof, [[x0, zt0], [x1, zt0], [x1, zt1], [x0, zt1]], SKYY, 0.5);
+    for (let i = 0; i <= 6; i++) { const x = x0 + ((x1 - x0) * i) / 6; K.box(B.iron, x - 0.04, SKYY, zt0, x + 0.04, SKYY + 0.08, zt1); }
+    for (const z of [z0, z1]) { const f = K.face([x0, z], [x1, z], [0, z > zm ? 1 : -1]), fk = T.faceKit(f); for (const s of [2, 4, 6]) fk.win(s, RY + 0.85, 1.3, 1.15, 2, { transom: false, blinds: 0.05 }); fk.done(RY, HE); K.blk(B.stone, f, -0.02, HE - 0.25, f.L + 0.02, HE, 0, 0.08); }
+  }
+
+  // ---------------------------------------------------------------- loading dock (west face, GIS recess) and service yard
+  if (dock) {
+    const f = dock, L = f.L, doors = [[2.2, 5.2], [6.0, 9.0]];
+    K.wall(B.brick2, f, 0, -0.3, L, PT, doors.map(([a, b]) => [a, 0, b, 2.9]), SU, SV); band(f, 0, L, PT);
+    for (const [a, b] of doors) {
+      K.win(f, a, 0, b, 2.9, { dep: 0.2, reveal: B.conc, fw: 0, blinds: 0, tint: [0.4, 0.4, 0.4] });
+      for (let y = 0; y < 2.9; y += 0.3) K.quad(B.white, f, a, y, b, y + 0.27, -0.17); // ribbed overhead door
+      for (const s of [a + 0.3, b - 0.3]) K.blk(B.dark, f, s - 0.15, 0.15, s + 0.15, 0.6, 0, 0.12); // rubber bumpers
+      K.blk(B.yel, f, a - 0.25, 0, a - 0.1, 2.9, 0, 0.12); K.blk(B.yel, f, b + 0.1, 0, b + 0.25, 2.9, 0, 0.12); // bollard guards
+      const p = f.P((a + b) / 2, 0, 0.25); K.cyl(B.iron, p[0], p[2], 0.05, 2.95, 3.0, 6); // dock light
     }
-    void name;
+    // steel canopy over the dock apron (cantilevered, tie rods), concrete apron with yellow edge
+    const cv = [f.P(-0.2, 0, 0), f.P(L + 0.2, 0, 0), f.P(L + 0.2, 0, 6.0), f.P(-0.2, 0, 6.0)].map((p) => [p[0], p[2]]);
+    K.prism(B.coping, cv, 3.05, 3.3, 1, 1, { bottom: true });
+    for (const s of [0.4, L / 2, L - 0.4]) { const a = f.P(s, 0, 0), b = f.P(s, 0, 5.8); K.obox(B.iron, (a[0] + b[0]) / 2, (a[2] + b[2]) / 2, Math.atan2(b[2] - a[2], b[0] - a[0]), 2.9, 0.02, 3.3 + 0.0, 3.36); }
+    K.fillPoly(B.conc, [f.P(0, 0, 0), f.P(L, 0, 0), f.P(L, 0, 4), f.P(0, 0, 4)].map((p) => [p[0], p[2]]), 0.06, 0.3);
   }
+  K.fillPoly(B.asph, [[-631, 46], [-611.3, 46], [-611.3, 61], [-631, 57]], 0.045, 0.3);
+  for (const [x, z, a] of [[-622, 47.4, 0], [-626.2, 47.4, 0]]) { K.obox(B.copper, x, z, a, 0.95, 0.75, 0.15, 1.45); K.obox(B.dark, x, z, a, 1.0, 0.8, 1.45, 1.55); for (const u of [-0.7, 0.7]) K.cyl(B.dark, x + u, z + 0.6, 0.08, 0, 0.15, 6); } // dumpsters
+  { // self-contained trash compactor against the SW face: green body on skids, dark hopper and ram housing, ribs
+    K.box(B.dark, -619.6, 0, 60.4, -614.4, 0.15, 62.5, 0.5); K.box(B.copper, -619.4, 0.15, 60.5, -615.2, 2.0, 62.4, 0.5); K.box(B.dark, -615.2, 0.15, 60.7, -614.0, 1.6, 62.2, 0.5);
+    for (let x = -619.0; x < -615.4; x += 0.9) K.box(B.copper, x, 0.15, 60.42, x + 0.12, 2.0, 62.48, 0.5);
+    K.box(B.steel, -615.0, 1.6, 60.9, -613.9, 2.4, 62.0, 0.5); }
 
-  // ---------- dining wing (GIS 25, with the taller hall 651 inside it) and Wood's flat-roofed link ----------
-  const halls = ['22', '23', '24', '228', '229'].map(GIS);
-  const inHall = (x, z) => halls.some((r) => K.inPoly(x, z, r));
-  const D25 = GIS('25'), D651 = GIS('651'), DH = 5.5, HH = 7.5; // g: one tall storey; 651 rises 2 m higher
-  for (const f of K.ringFaces(D25, 0.05)) {
-    const mid = f.P(f.L / 2, 0, 1.2); if (inHall(mid[0], mid[2])) continue; // party walls with the halls
-    const fk = faceKit(f);
-    if (f.L > 3.2) { const n = Math.floor((f.L - 1.4) / 3.6), st = f.L / 2 - ((n - 1) * 3.6) / 2; for (let i = 0; i < n; i++) fk.win(st + i * 3.6, 1.3, 1.6, 3.0, 2); }
-    fk.done(DH + 0.6); K.blk(B.stone, f, -0.02, DH + 0.45, f.L + 0.02, DH + 0.6, -0.05, 0.08);
-    K.quad(F.farW, f, 0, 0, f.L, DH + 0.6, 0, 1 / PITCH, 1 / 3.4);
+  // ---------------------------------------------------------------- entry pavilion, ramped walk and the "WINDSOR DINING" arch
+  const [A, Bp, , D] = PAV, nrm = (v) => { const l = Math.hypot(v[0], v[1]); return [v[0] / l, v[1] / l]; };
+  const n = nrm([Bp[0] - A[0], Bp[1] - A[1]]), u = nrm([A[0] - D[0], A[1] - D[1]]); // n: out from the wing (NW); u: along the wing toward 3rd St (NE)
+  const Wp = (U, o) => [A[0] + u[0] * U + n[0] * o, A[1] + u[1] * U + n[1] * o];
+  const PW = Math.hypot(Bp[0] - A[0], Bp[1] - A[1]), PL = Math.hypot(D[0] - A[0], D[1] - A[1]), PE2 = 3.2, PR = 5.5;
+  { // hipped pavilion, ridge along the wing; NE end = open porch facing the walk, NW side and SW end = leaded windows, SE side against the hall
+    const oOf = (p) => (p[0] - A[0]) * n[0] + (p[2] - A[1]) * n[1];
+    const side = (f) => { const fk = T.faceKit(f); fk.win(f.L / 2, 0.9, 1.5, 1.7, 2); fk.done(-0.3, PE2); K.blk(B.stone, f, -0.02, PE2 - 0.25, f.L + 0.02, PE2, 0, 0.08); K.blk(B.stone, f, -0.02, 0.0, f.L + 0.02, 0.4, 0, 0.05); };
+    K.bar([Wp(0, PW / 2), Wp(-PL, PW / 2)], PW, PE2, PR, { ends: ['hip', 'hip'], ov: 0.45, roof: 'shingle', farWall: 'farW', fsu: 1 / 3.3, fsv: 1 / 3.4, wallFn: (f, y0, y1, inf) => {
+      if (inf.end === 1) return side(f);
+      if (inf.side !== undefined) { if (oOf(f.P(f.L / 2, 0, 0)) < 0.5) return; return side(f); }
+      // NE end: open porch, brick Tudor arch and glazed doors at the back
+      const L = f.L, s0 = 0.75, s1 = L - 0.75, dep = 1.1;
+      K.wall(B.brick, f, 0, -0.3, L, PE2, [[s0, 0, s1, 2.55]], SU, SV);
+      K.win(f, s0, 0, s1, 2.55, { dep, reveal: B.brick, fw: 0, blinds: 0, tint: [0.05, 0.05, 0.05] });
+      K.blk(B.stone, f, s0 - 0.1, 2.55, s1 + 0.1, 2.8, -0.02, 0.1); K.blk(B.stone, f, -0.02, PE2 - 0.25, L + 0.02, PE2, 0, 0.08);
+      const g = K.face((([x, , z]) => [x, z])(f.P(s1, 0, -dep)), (([x, , z]) => [x, z])(f.P(s0, 0, -dep)), f.n), c = g.L / 2, w = 2.0, ys = 2.0;
+      K.wall(B.brick, g, 0, 0, g.L, 2.55, [[c - w / 2, 0, c + w / 2, 2.4]], SU, SV);
+      K.win(g, c - w / 2, 0, c + w / 2, 2.4, { dep: 0.08, reveal: B.brick, frame: B.frame, fw: 0.06, cols: 2, rows: [ys], tint: [0.22, 0.25, 0.27], blinds: 0 });
+      for (let i = 0; i < 7; i++) { const t0 = (i / 7) * Math.PI, t1 = ((i + 1) / 7) * Math.PI; T.triS(B.brick, g, [c + (w / 2 + 0.25) * Math.cos(t0), ys + 0.55 * Math.sin(t0)], [c + (w / 2) * Math.cos(t0), ys + 0.4 * Math.sin(t0)], [c + (w / 2) * Math.cos(t1), ys + 0.4 * Math.sin(t1)], 0.01, SU, SV); }
+      K.fillPoly(B.conc, [f.P(s0, 0, 0), f.P(s1, 0, 0), f.P(s1, 0, -dep), f.P(s0, 0, -dep)].map((p) => [p[0], p[2]]), 0.03, 0.3);
+      T.lantern(f, s0 - 0.35, 2.0);
+    } });
   }
-  K.flatRoof(D25, DH, { ph: 0.6, t: 0.3, cop: 'stone' });
-  for (const f of K.ringFaces(D651, 0.05)) {
-    const mid = f.P(f.L / 2, 0, 1.2); if (inHall(mid[0], mid[2])) continue;
-    K.wall(B.brick, f, 0, DH, f.L, HH + 0.6, [], SB[0], SB[1]); K.blk(B.stone, f, -0.02, HH + 0.45, f.L + 0.02, HH + 0.6, -0.05, 0.08);
-    K.quad(F.farW, f, 0, DH, f.L, HH + 0.6, 0, 1 / PITCH, 1 / 3.4);
-  }
-  K.flatRoof(D651, HH, { ph: 0.6, t: 0.3, cop: 'stone' });
-  for (const f of K.ringFaces(APPX, 0.05)) { const fk = faceKit(f); if (f.L > 5) { const n = Math.floor((f.L - 1.4) / 2.4); for (let i = 0; i < n; i++) fk.win(f.L / 2 + (i - (n - 1) / 2) * 2.4, 1.2, 1.4, 2.4, 2); } fk.done(4.5); K.quad(F.farW, f, 0, 0, f.L, 4.5, 0, 1 / PITCH, 1 / 3.4); }
-  K.flatRoof(APPX, 4.5, { ph: 0.4, t: 0.25, cop: 'stone' });
-
-  // ---------- site: paths, the circle planter with cannas and the bronze reading figure, lanterns, trees ----------
-  const C = [-588, 108];
-  K.paths(data, C, 120);
-  const [cx, cz] = CIRCLE, RP = 5.6, NC = 28, ang = (i) => (i / NC) * Math.PI * 2, at = (r, a, y) => [cx + Math.cos(a) * r, y, cz + Math.sin(a) * r];
-  K.cyl(B.stone, cx, cz, RP, 0, 0.42, NC); // raised stone planter (photo)
-  for (let i = 0; i < NC; i++) { const a0 = ang(i), a1 = ang(i + 1); qUp(B.stone, at(RP - 0.35, a0, 0.42), at(RP, a0, 0.42), at(RP, a1, 0.42), at(RP - 0.35, a1, 0.42)); }
-  K.fillPoly(B.mulch, Array.from({ length: NC }, (_, i) => [cx + Math.cos(ang(i)) * (RP - 0.35), cz + Math.sin(ang(i)) * (RP - 0.35)]), 0.36, 0.5);
-  K.cyl(B.stone, cx, cz, 1.15, 0.3, 0.8, 16); K.fillPoly(B.stone, Array.from({ length: 16 }, (_, i) => [cx + Math.cos((i / 16) * 6.283) * 1.15, cz + Math.sin((i / 16) * 6.283) * 1.15]), 0.8, 0.5);
-  { // bronze figure seated on a rock, facing east, child in her lap, chin on hand (tour photo); local u = east, v = south
-    const P3 = (u, v) => [cx + u, cz + v], ob = (u, v, a, hw, hd, y0, y1, b = B.bronze) => { const p = P3(u, v); K.obox(b, p[0], p[1], a, hw, hd, y0, y1); };
-    ob(0, 0, 0, 0.55, 0.35, 0.8, 0.9); // bronze base slab
-    ob(-0.15, 0, 0.3, 0.28, 0.24, 0.9, 1.22); // rock seat
-    ob(0.15, -0.12, 0, 0.3, 0.09, 1.18, 1.32); ob(0.15, 0.12, 0, 0.3, 0.09, 1.18, 1.32); // thighs
-    ob(0.43, -0.12, 0, 0.07, 0.08, 0.9, 1.25); ob(0.43, 0.12, 0, 0.07, 0.08, 0.9, 1.25); // shins
-    { const p = P3(-0.12, 0); K.cyl(B.bronze, p[0], p[1], 0.2, 1.22, 1.72, 8, 0.15); K.cyl(B.bronze, p[0] + 0.06, p[1], 0.07, 1.72, 1.8, 6); K.cyl(B.bronze, p[0] + 0.08, p[1], 0.11, 1.8, 1.95, 8, 0.12); K.cyl(B.bronze, p[0] + 0.08, p[1], 0.12, 1.95, 2.06, 8, 0.05); }
-    ob(0.1, -0.2, -0.6, 0.18, 0.05, 1.4, 1.48); ob(0.12, -0.08, 1.2, 0.05, 0.05, 1.48, 1.85); // arms: one across the lap, one up to the chin
-    { const p = P3(0.2, 0.05); K.cyl(B.bronze, p[0], p[1], 0.12, 1.3, 1.55, 8, 0.1); K.cyl(B.bronze, p[0] + 0.02, p[1], 0.09, 1.55, 1.72, 8, 0.06); } // child
-    ob(0.32, 0.12, 0.4, 0.12, 0.08, 1.33, 1.36); // open book
-  }
-  { // cannas: crossed alpha quads in two rings, taller at the back (photo)
-    let s = 3; const R = () => ((s = (s * 16807) % 2147483647) / 2147483647);
-    for (let i = 0; i < 30; i++) {
-      const r = 1.7 + R() * 3.4, a = R() * 6.283, x = cx + Math.cos(a) * r, z = cz + Math.sin(a) * r, h = 1.0 + R() * 0.6, w = h * 0.45, y0 = 0.36;
-      const y1 = R() * 3.14; for (const yy of [y1, y1 + 1.57]) { const dx = Math.cos(yy) * w / 2, dz = Math.sin(yy) * w / 2; B.canna.q([x - dx, y0, z - dz], [x + dx, y0, z + dz], [x + dx, y0 + h, z + dz], [x - dx, y0 + h, z - dz], 1, 1, [[0, 0], [1, 0], [1, 1], [0, 1]]); }
+  { // ramped walk U 0..13 between the wing and a low brick parapet (o 3.3-3.6) with stone-capped piers and iron panels
+    const U0 = 0, U1 = 13.5, o0 = 0.5, o1 = 3.3, o2 = 3.65, wq = (p) => [p[0], p[1]];
+    K.fillPoly(B.conc, [Wp(U0, o0), Wp(U1, o0), Wp(U1, o1), Wp(U0, o1)].map(wq), 0.07, 0.3);
+    K.fillPoly(B.mulch, [Wp(U0, 0), Wp(U1, 0), Wp(U1, o0), Wp(U0, o0)].map(wq), 0.05, 0.5);
+    for (let i = 0; i < 6; i++) { const p = Wp(1.5 + i * 2.1, 0.3); K.shrubs([p], 0.32, 0.7); }
+    const pf = K.face(Wp(U0, o2), Wp(11.2, o2), n), pb = K.face(Wp(U0, o1), Wp(11.2, o1), [-n[0], -n[1]]);
+    for (const f of [pf, pb]) K.wall(B.brick2, f, 0, -0.2, f.L, 0.55, [], SU, SV);
+    const cap = [Wp(U0, o1 - 0.05), Wp(11.2, o1 - 0.05), Wp(11.2, o2 + 0.05), Wp(U0, o2 + 0.05)].map(wq); K.prism(B.stone, cap, 0.55, 0.67, 1, 1, { bottom: true });
+    const ang = Math.atan2(u[1], u[0]);
+    for (let U = 0.3; U <= 11.0; U += 2.2) {
+      const p = Wp(U, (o1 + o2) / 2); K.obox(B.stone, p[0], p[1], ang, 0.24, 0.24, 0.55, 1.0); K.obox(B.stone, p[0], p[1], ang, 0.3, 0.3, 1.0, 1.12); // cast-stone post
+      K.cyl(B.stone, p[0], p[1], 0.4, 1.12, 1.5, 4, 0.03); // pyramidal finial cap (windsor-dining-arch)
+      if (U + 2.2 <= 11.1) { const a = Wp(U + 0.3, (o1 + o2) / 2), b = Wp(U + 1.9, (o1 + o2) / 2); T.handrail([[a[0], 0.67, a[1]], [b[0], 0.67, b[1]]], 0.32); }
     }
+    // the arch: brick piers with limestone caps and lanterns either side of the walk at U = 12, semicircular lettered iron band
+    const UA = 12.0, pierAt = [0.15, 3.65], R0 = 1.75, yS = 3.05;
+    for (const o of pierAt) {
+      const p = Wp(UA, o); K.obox(B.brick2, p[0], p[1], ang, 0.36, 0.36, 0, 1.95); K.obox(B.stone, p[0], p[1], ang, 0.41, 0.41, 1.95, 2.07); K.obox(B.stone, p[0], p[1], ang, 0.38, 0.38, 2.07, 2.8); // limestone cap block
+      K.obox(B.stone, p[0], p[1], ang, 0.43, 0.43, 2.8, 2.9); K.obox(B.stone, p[0], p[1], ang, 0.33, 0.33, 2.9, 3.0); K.obox(B.iron, p[0], p[1], ang, 0.12, 0.2, 3.0, 3.38); // iron springing shoe
+      const q = Wp(UA + 0.48, o); K.obox(B.iron, q[0], q[1], ang, 0.13, 0.17, 1.55, 2.25); K.obox(B.lampglass, q[0], q[1], ang, 0.14, 0.14, 1.65, 2.15); K.cyl(B.iron, q[0], q[1], 0.2, 2.25, 2.4, 4, 0.04); // green-black lantern
+    }
+    const cU = UA, co = (pierAt[0] + pierAt[1]) / 2, r = (pierAt[1] - pierAt[0]) / 2, NS = 28;
+    const P = (t, rr) => { const p = Wp(cU, co - Math.cos(t) * rr); return [p[0], yS + Math.sin(t) * rr * (R0 / r), p[1]]; };
+    for (let i = 0; i < NS; i++) {
+      const t0 = (i / NS) * Math.PI, t1 = ((i + 1) / NS) * Math.PI, ri = r - 0.08, ro = r + 0.38;
+      B.arch.q(P(t0, ri), P(t1, ri), P(t1, ro), P(t0, ro), 1, 1, [[i / NS, 0], [(i + 1) / NS, 0], [(i + 1) / NS, 1], [i / NS, 1]]);
+    }
+    for (const o of pierAt) { const p = Wp(cU, o); K.cyl(B.iron, p[0], p[1], 0.07, 3.0, yS + 0.1, 6); }
+    { const p = Wp(cU, co), top = yS + (r + 0.38) * (R0 / r); K.cyl(B.iron, p[0], p[1], 0.06, top - 0.08, top + 0.3, 4, 0.01); } // iron spike on the crown
   }
-  for (let i = 0; i < 4; i++) { const a = Math.PI / 4 + (i * Math.PI) / 2; K.lamp(cx + Math.cos(a) * 13, cz + Math.sin(a) * 13); }
-  for (const [x, z] of [[-602, 92], [-602, 127], [-570, 96], [-570, 123]]) K.lamp(x, z);
-  const lines = HALLS.map((h) => h[1]);
-  const trees = data.trees.filter(([x, z]) => Math.hypot(x - C[0], z - C[1]) < 110 && !inHall(x, z) && !K.inPoly(x, z, D25) && Math.hypot(x - cx, z - cz) > 14 && !(x > -630 && x < -588 && z > 95 && z < 122) && !lines.some((l) => K.distPath(x, z, l) < W / 2 + 1.6));
-  return K.finish({ solids: [...halls, D25], centre: C, trees, stats: {} });
+
+  // ---------------------------------------------------------------- east courtyard and the 3rd Street frontage
+  const site = windsorSite(K, T, {
+    id: 'windsor', centre: [-570, 50], r: 62, ring: vRing, avoid: [vRing, wRing, dRing, PAV],
+    lamps: [[-590, 7], [-575, 5.5], [-551, 5.5], [-536, 7], [-546, 50], [-553, 66], [-553, 36], [-600, 38], [-540, 96]],
+    racks: [[-548, 7.5, 0, 6], [-583, 97.5, 0, 5]],
+    benches: [[-549, 53, -Math.PI / 2], [-549, 59, -Math.PI / 2], [-561, 45, Math.PI / 2], [-561, 66, Math.PI / 2]],
+    halls: [hv, hw], noShrub: [[-563.8, 13, 4.5], [-563.8, 26.5, 3], [-563.4, 97.6, 4.5], [-563.4, 84.4, 3], [-588, 22, 9], [-566, 55.4, 3]],
+    noTree: [[-583, 22, 8], [-563.8, 6, 6]],
+  });
+  for (const [x, z] of [[-565.6, 52.6], [-565.6, 58.2]]) K.bollard(x + 1.6, z); // courtyard door forecourt
+  K.fillPoly(B.conc, [[-565.3, 53.3], [-560.5, 53.3], [-560.5, 57.5], [-565.3, 57.5]], 0.055, 0.3);
+  for (const [x0, z0, x1, z1] of [[-564.8, 40, -562.6, 49.2], [-564.8, 61.8, -562.6, 71]]) { K.fillPoly(B.mulch, [[x0, z0], [x1, z0], [x1, z1], [x0, z1]], 0.04, 0.5); const pts = []; for (let z = z0 + 0.6; z < z1; z += 1.3) pts.push([(x0 + x1) / 2, z]); K.shrubs(pts, 0.5, 0.8); }
+
+  const h = K.finish({ solids: [vRing, PAV, wRing, dRing], centre: [-570, 50], trees: site.trees, stats: {} });
+  return { ...h, view: { x: -563, z: -12 }, replaces: ['way/128488698'] };
 }

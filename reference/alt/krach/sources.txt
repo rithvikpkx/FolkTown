@@ -1,0 +1,7 @@
+# Krach Leadership Center (OSM way/327303064). Reference only. Photos (c) Scott Pease / Sasaki — needs-clearance.
+# page: https://www.sasaki.com/projects/purdue-university-krach-leadership-center/
+sasaki-krach-corner.jpg	https://www.sasaki.com/wp-content/uploads/2019/10/01-Krach_CornerView_2014_8789-1800x1200.jpg	Sasaki (photo Scott Pease)	needs-clearance
+sasaki-krach-stair.jpg	https://www.sasaki.com/wp-content/uploads/2019/10/02-HR_FrontStair2014_8935-1800x1200.jpg	Sasaki (photo Scott Pease)	needs-clearance
+sasaki-3rd-street.jpg	https://www.sasaki.com/wp-content/uploads/2019/10/01-3rdStreetBand_2014_8833-1800x1200.jpg	Sasaki (photo Scott Pease)	needs-clearance
+sasaki-krach-windsor-view.jpg	https://www.sasaki.com/wp-content/uploads/2019/10/11-Krach_WindsorView_2014_8709-1800x1200.jpg	Sasaki (photo Scott Pease)	needs-clearance
+sasaki-krach-lobby.jpg	https://www.sasaki.com/wp-content/uploads/2019/10/03-HR_Krach_1stFloorMainLobby_9411-1800x1200.jpg	Sasaki (photo Scott Pease)	needs-clearance

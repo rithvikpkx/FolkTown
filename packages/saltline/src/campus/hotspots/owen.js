@@ -13,7 +13,7 @@ export async function build(G = {}) {
   // GIS draws the east wing's inner face at x -529.96; the aerial and the matching west wing put it at -531.6
   const ring = data.gis['38'].map(([x, z]) => [x > -530.3 && x < -529.6 ? -531.6 : x, z]);
   const H = hall(G, {
-    id: ID, name: 'Owen Hall', seed: 38, brick: 0xf4aa9c, ring,
+    id: ID, name: 'Owen Hall', seed: 38, brick: 0xf4aa9c, ring, spandrel: 0x7cc4c0, hopper: 0.35,
     xW: -591.74, xE: -531.6, block: [-580.34, -577.0, -543.6, -529.1],
     links: [{ z0: -569.75, z1: -564.0, lobby: true }, { z0: -539.5, z1: -535.1, lobby: false }],
     annex: [{ x0: -571, z0: -583, x1: -557, z1: -577.0, top: 4.2, out: -1, doors: 2 }, { x0: -543.6, z0: -535.1, x1: -531.6, z1: -527.3, top: 3.9, out: 1, style: 'glass', canopy: 2.2 }],
@@ -64,8 +64,8 @@ export async function build(G = {}) {
   for (const [x, z] of [[-590.2, -527], [-585.5, -512], [-566, -500.6], [-547, -505], [-536.3, -500], [-600, -490.8], [-523, -490.8]]) H.lamp(x, z);
   H.callBox(-541, -511.6);
   H.picnic(-571, -518, 0.3); H.picnic(-556, -515, -0.2); H.picnic(-598.4, -525, 1.57);
-  // foundation shrubs along the block's south face and the wing ends
-  H.shrubs([[-578, -527.8], [-574, -527.6], [-570, -527.8], [-553, -527.8], [-549, -527.6], [-545.5, -527.8]], 0.7, 0.9);
+  for (const E of SITE.courtFeet) { const a = E.f.P(E.c, 0, E.out); H.walk([[a[0], a[2]], [a[0], -503.0]], 2.4); } // court entrance walk to the arc
+  // foundation shrubs at the wing ends (the block's court beds come from the hall generator)
   H.shrubs([[-603.5, -497.5], [-596, -497.5], [-529, -497.5], [-521, -497.5]], 0.65, 0.8);
 
   // ---------- trees: replant the campus trees the loader hides around the footprint, plus the aerial's south-court canopy ----------

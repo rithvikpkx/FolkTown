@@ -1,0 +1,78 @@
+# academic-core: hero exteriors (Oval, Memorial Mall, chemistry, east side)
+
+Branch `alt/academic-core`. Team lead plus three helpers (H1 Beering / Stanley Coulter / Heavilon site, H2 Wetherill / Brown, H3 Krannert / Rawls / Lilly). Per-building helper reports live in `docs/alt/academic-core/<id>.md`; final shots in `docs/alt/shots/academic-core/`.
+
+Shared tooling: `packages/saltline/demo-alt-core.html` (`?h=a,b,c` subject + neighbours, `&season=summer|winter`, `&far=1` forces the far LOD), `tools/alt-core-shots.mjs` (poses in `tools/hifi-poses/alt-academic-core*.json`), `tools/alt-core-sbs.py` (side by side), `tools/alt-core-local.mjs` (footprint in local frame), `tools/alt-core-terrain.py`, `tools/alt-core-commons.py` (Commons fetch with sources), `tools/alt-core-polyhaven.sh` + `tools/alt-core-tex*.py` (texture prep). Shared classical parts: `hotspots/lib/alt-academic-core-classical.js` (lathe, column, dentils, pediment, railing, handrail).
+
+## Status
+
+| Building | Module id | World centre | Near tris / draws | Far tris / draws | State |
+|---|---|---|---|---|---|
+| Hovde Hall | `hovde` | (−31.8, −105.3) | 49,270 / 24 | 439 / 8 | at bar (4 rounds + 3 roof + 4 approach rounds) |
+| University Hall | `university-hall` | (−95.3, 224.3) | 25,760 / 18 | 264 / 9 | at bar (4 rounds) |
+| Beering Hall | `beering` | (−170, 190) | 33,720 / 28 | 252 / 7 | at bar (H1, 3 rounds), see `academic-core/beering.md` |
+| Heavilon site | `heavilon-site` | (185, 118) | 4,496 / 7 | 40 / 2 | at bar (H1, webcam rounds), see `academic-core/heavilon-site.md` |
+| Stanley Coulter | `stanley-coulter` | (−26, 84) | 28,066 / 22 | 94 / 5 | at bar (3 rounds + H1's first pass) |
+| Wetherill / Brown | `wetherill` | (82, 90) | 61,835 / 33 | 282 / 7 | Wetherill at bar (H2, 4 rounds), see `academic-core/wetherill.md`; Brown in progress (H2) |
+| Krannert / Rawls / Lilly | `krannert` | (268, 398) | 29,567 / 31 | 102 / 7 | Krannert at bar (H3, 4 rounds), see `academic-core/krannert.md`; Rawls, Lilly in progress (H3) |
+| Knoy Hall | | (270, −60) | | | photos being collected (H4) |
+| Elliott Hall of Music | `elliott` | | | | after Knoy (exterior upgrade) |
+
+Textures: `hifi/academic-core/` 2.6 MB (shared brick, limestone, clay tile, UH slate + rock), `hifi/beering/` 1.5 MB.
+
+## Hovde Hall of Administration (`hovde.js`)
+
+Replaces way/75498146. Built: the three-storey red brick block (x ±35.5) with limestone water table, belt courses and cornice; the full-height hexastyle Corinthian portico (lathe columns with capitals, entablature with dentils, pediment, acroterion) over the central limestone bay; 17-riser front stair with cheek blocks, urn finials and centre handrails; side flights with iron railings; window rhythm per wing (6/6 sashes with limestone lintels and sills, arched second-floor centre windows); red clay tile roofs: hipped barrel-tile bands round flat decks on the side blocks and a centre gable (see roof rebuild below); rear service face; the Oval front lawn, paver walks matched to `engineering-fountain`, begonia beds, foundation hedges, flagpole-free lawn, lamp posts, sign. Far LOD from canvas facades. 24 solids (block, portico, stair cheeks, lamps, beds). `view` (0, −34 local) on the Oval axis.
+
+References: `reference/alt/hovde/` (Commons: Julian Herzog CC BY 4.0, Bohao Zhao CC BY 3.0, Diego Delso CC BY-SA 3.0, Geek404 CC BY-SA 3.0, Tstuddud PD, unknown PD; Tichnor Bros postcard PD).
+
+Rounds: 1 massing and portico scale; 2 window rhythm, tile colour, stair; 3 porch side windows, lawn beds; 4 tile tone and porch upper windows (shots `hv-04`, `hv-port`, `hv-air`, `hv-far`, `hv-rear`).
+
+Roof rebuild (session 3, coordinator note "wings need proper hipped clay-tile roofs"). The Esri ortho (zoom 20, rectified to the local frame) shows the real roof is not one continuous hip: each side block is a hipped tile band ~4.8 m deep round a flat grey membrane deck with a few rooftop units, with valleys at the 1.1 / 0.9 m pavilion steps; the centre (|x| < 7.5) is a tile gable running from the portico pediment to a parapet gable at the rear, and the side decks meet it at |x| ≈ 5.7 (ortho and model agree). Rebuilt with the new shared library `hotspots/lib/alt-academic-core-tile.js`: barrel-corrugated Spanish tile faces (0.30 m period, smooth normals), canvas tile albedo (per-tile orange-red mottling, course shadows), half-round hip / ridge / deck-edge rolls, pitch 0.47 (deck 16.26). Rounds: R1 ortho vs top-down (`hv-top`) and telephoto vs photo 04 (band/pediment ratio 0.47 vs 0.5 in the photo from ~100 m); R2 rear parapet gable with coping, no tile overhang at the rear (ortho), lower rooftop units (one showed above the band in the photo-04 view); R3 final set. Near 48.9k tris / 21 draws, far 377 tris / 6 draws.
+
+Gaps: end and rear faces inferred from aerials (fewer photos); side-flight layout, sign and lamp positions estimated; no interior behind the portico doors.
+
+Approach + facade depth (session 4, coordinator note: "short concrete pad and green strip", "window reveals look painted on"). The concrete pad was not Hovde's: `elliott.js` drew every OSM footway within 130 m as a ribbon at y 0.05, paving over Hovde's walk and the fountain ring. Elliott now only draws path segments whose midpoint is outside Hovde's site polygon and more than 34 m from the fountain centre. Hovde forecourt rebuilt from photos 04/06: one warm grey-brown paver walk from the fountain ring to the stair (the invented cross walk is gone) with limestone curbs. Photo 04 (telephoto from the fountain ring) puts the wall, hedge, dome piers and begonia beds at the fountain end of the walk, not at the stair: the limestone dwarf wall (0.74 m with coping and end blocks) with a 1.2 m hedge behind runs |x| 4.6..20 at the walk mouth; the two pairs of lattice-dome piers frame the walk there; the begonia beds (mounded, about 1.4 m deep) curve along the fountain ring (R 32.8 m) in front of the wall; lamp pedestals both sides of the stair foot. The photos show no lions or urns at the stair foot, only the two pairs of lattice-dome piers, which were already there. Facade: brick window reveals 0.22 → 0.36 m; porch doors 0.5 m, porch windows 0.42 m; the porch back wall uses a darker limestone (`limeS`) so the colonnade reads deep. Columns stay smooth with entasis (the real shafts are unfluted). Rounds: R1 `hv-app`/`hv-piers`/`hv-apptop` (flat red bed slabs, too pink walk); R2 mounded beds, less saturated begonia canvas; R3 greyer walk tint; R4 walls, piers and beds moved from the stair foot to the fountain end after re-reading photo 04 (`hovde-sbs-04.jpg`, `hovde-sbs-06.jpg`). Near 49.3k tris / 24 draws, far 439 / 8.
+
+## University Hall (`university-hall.js`)
+
+Replaces way/158307901 (footprint verified in local frame: x −10.8…10.9, z −21.6…21.6, θ 0.005). Built: the 1877 four-storey Italianate/Second Empire block with east and west pavilions; rusticated rock-faced limestone basement and water table, four limestone string courses broken at doors; window table per section (eared stone lintels on floors 1–2 of the end bays, segmental heads on floor 3, round-arched centre and pavilion windows, wide mullioned pavilion windows); brick pilasters at pavilion edges; cream bracketed cornice with paired brackets over pilasters; low slate hip; centre mansard with flower-pattern slate and dormers; NE bell-curved mansard with cresting; SE clock-tower pavilion with crossed gables, paired pointed lancets, slate spire with four lucarnes, finial and weather vane (apex 29.6, vane 31.3; photo-measured 30.3 / 32.3); three entrances with stone landings, iron railings, wall lanterns, bronze plaque; east flights descend along the façade toward the centre (photos 06/07); lamp posts, concrete aprons, mulch beds and shrubs; downpipes in re-entrant corners and on the end-face centrelines. Memorial Mall supplies the surrounding trees and walks. Far LOD: canvas brick, bands, hip, mansards, tower box + gables + spire. 7 solids (shell, railings, lamps); `floor` hook for landings and flights. `view` W(34, 2) on the east side.
+
+References: `reference/alt/univ/` 01–09 (Abhijitsathe CC BY 3.0; Bohao Zhao CC BY 3.0; Diego Delso CC BY-SA 3.0 ×2; unknown PD ×2; Julian Herzog CC BY 4.0 ×3).
+
+Rounds: 1 tower too wide/squat, bell mansard flat, hip too prominent, brick saturated; 2 tower narrowed to 5 m, spire lengthened, mansard curved, brick toned; 3 clean-scene matches against 06/07/09, removed a false centre pier on the end faces; 4 stair direction fixed.
+
+Gaps: west façade, roof behind the cornice and the west sides of the mansards and tower are inferred (no west or aerial photos found); lancet tracery and gable trim simplified; stair layout from photos (OSM shows east steps only).
+
+## Stanley Coulter Hall (`stanley-coulter.js`)
+
+First pass by H1 (U of 1917 wings + 1994 north addition, ArcGIS footprint, Esri ortho roof plan). Lead pass (session 4) against photos w01 (south front from Oval Drive), w02 (SW corner), w03 (portal), w06 (east face with the Bell Tower):
+- The portal showed brick through the door: the south centre facade had no opening behind the recessed door glass. Both the base and brick walls now have a hole in the portal bay, and the door gets a round-arched head (stone spandrels and soffit outside a semicircle springing at 3.5 m), as in w03.
+- Brick switched to the shared academic-core red brick (dark mortar), tinted to the deep red-brown of w01/w03. H1's own brick had pale mortar and pale patches.
+- Eave: fascia 0.3 → 0.45 m and darker (0x33251c), soffit darker; paired-bay brackets (three stepped dark blocks) at every bay line on the 1917 faces, as in w02.
+- Interaction Garden flowers muted from saturated purple to lavender-grey.
+- Poses re-solved from the photos: w01 at (−28, 150) looking at the portal with fov 66 puts the SW spruce at 20 % of the frame as in the photo; w02 at (−60, 128).
+Rounds: R1 (portal hole, brick colour, eave, purple flowers, poses blocked), R2 (portal open + arched head, darker brick; w02 pose inside a neighbouring building), R3 (brackets, deeper eave, re-solved w01/w02/w06). Near 28.1k tris / 22 draws, far 94 / 5, view (−22, 132).
+Shots: `stanley-coulter-sbs-w01.jpg` is rendered with the SC module alone, so the memorial-mall trees are hidden; the others use the full neighbourhood. Gaps: the OSM trees on Memorial Mall's north lawn (memorial-mall module, z ≈ 130) are full summer canopies and hide much of the front from Oval Drive, where the winter photo w01 shows bare branches. The portal reads as columns in front of a flat stone wall; the real one has a deeper vestibule inside a taller eared stone frame. The frieze panels between the w02 brackets are not modelled.
+
+## Assets
+
+| Asset | Source | Author | Licence |
+|---|---|---|---|
+| `academic-core/brick-*` | https://polyhaven.com/a/red_brick | Rob Tuytel (Poly Haven) | CC0 |
+| `academic-core/tile-*` | https://polyhaven.com/a/clay_roof_tiles_02 | Poly Haven | CC0 |
+| `academic-core/lime-*`, `limep-col` | https://polyhaven.com/a/beige_wall_001 | Poly Haven | CC0 |
+| `academic-core/univ-slate-*`, `univ-slatep-col` | https://polyhaven.com/a/roof_slates_03 (flower pattern painted in code) | Poly Haven | CC0 |
+| `academic-core/univ-rock-*` | https://polyhaven.com/a/rough_block_wall | Poly Haven | CC0 |
+| `engineering-fountain/pavers*` (reused) | see the engineering-fountain team report | as that report | as that report / needs-clearance if unknown |
+| `walk/grass-albedo.jpg` (reused for hedges) | existing repo asset | see `docs/assets.md` | as recorded there |
+| canvas begonia, lattice, far facades | generated in code | FolkTown | n/a |
+| canvas Spanish tile (`spanishTileTexture`, Hovde roofs) | generated in code | FolkTown | n/a |
+| Esri World Imagery ortho tiles (roof-plan reference only, not shipped; `data/raw/alt-academic-core/hovde/ortho20.jpg`) | https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer | Esri, Maxar, Earthstar Geographics | needs-clearance (reference use only) |
+| Beering assets | see `docs/alt/academic-core/beering.md` | | |
+| Krannert assets (recoloured textures, reference photos) | see `docs/alt/academic-core/krannert.md` | | |
+| Wetherill assets | see `docs/alt/academic-core/wetherill.md` | | |
+| Heavilon site assets | see `docs/alt/academic-core/heavilon-site.md` | | |
+| Stanley Coulter textures `hifi/stanley-coulter/stone-*`, `tile-*` (H1) | see H1 notes in `stanley-coulter.js` header; brick now the shared `academic-core/brick` | | as recorded by H1 / needs-clearance if unknown |
+| Stanley Coulter reference photos w01–w15 (not shipped) | `reference/alt/stanley-coulter/sources.txt` | various | needs-clearance |
+| Reference photos (not shipped) | `reference/alt/*/sources.txt` | various (listed above) | CC BY / CC BY-SA / PD; others needs-clearance |

@@ -18,6 +18,18 @@ const FUEL = { x: -2040, z: 1330 }; // fuel farm (horizontal tanks in a containm
 const COMPASS = { x: -1718, z: 1520, r: 6.1 }; // compass calibration pad painted on the taxiway
 const WINDSOCK = { x: -1560, z: 1586 }; // lighted windsock + segmented circle, infield north of 10/28
 const BEACON = { x: -1700, z: 1396 }; // rotating beacon tower beside the control tower
+// landside strip cut out of the aerodrome (north edge = building fronts / airside fence line)
+const LANDSIDE = [[-1898, 1060], [-1040, 1060], [-1040, 1197], [-1460, 1197], [-1460, 1214], [-1580, 1214], [-1580, 1180], [-1898, 1180]];
+const LAND_EDGE = LANDSIDE.slice(2).reverse(); // west -> east along the cut: (-1898,1180) ... (-1040,1197)
+function airsideClear(aero) {
+  const i0 = aero.findIndex((p) => Math.abs(p[0] + 1898) < 2 && Math.abs(p[1] - 1156) < 2);
+  if (i0 < 2 || Math.abs(aero[0][0] + 1045) > 2) return aero;
+  return [...aero.slice(2, i0 + 1), ...LAND_EDGE];
+}
+// world team (perf lead): the field takes ~2 s to build, 2–3 km from the campus core, so it is built after the load, the first
+// time the camera comes within 1.1 km of it (LOD / streaming contract at the top of campus/hifi/hotspots.js); `clear` is the
+// same polygon build() returns, so trees, grass and street markings stay off the airside from the start.
+export const lod = { defer: true, centre: [FIELD.X0 + FIELD.W / 2, FIELD.Z0 + FIELD.H / 2], radius: Math.hypot(FIELD.W, FIELD.H) / 2, clear: [airsideClear(data.aerodrome)] };
 
 export async function build(G) {
   const { T, h } = terrainOf(G);
@@ -29,6 +41,12 @@ export async function build(G) {
   // ---------- field raster ----------
   const img = await imageData(BASE + 'hifi/airport-field/field.png');
   const FW = img.w, FH = img.h, px = img.data;
+  // landside strip (Aviation Dr, car parks, terminal curb): no field pavement there, and it stays out of `clear` so the
+  // world's draped roads / parking are drawn (the terminal module draws its own Earhart curb and new car park)
+  // team world (perf): this module is built late, during play, so the per-pixel loops yield every ~8 ms (no 1.4 s hitch)
+  let tY = performance.now();
+  const yieldS = async () => { if (performance.now() - tY > 8) { await new Promise((r) => setTimeout(r, 0)); tY = performance.now(); } };
+  for (let j = 0; j < FH; j++) { await yieldS(); for (let i = 0; i < FW; i++) { const x = FIELD.X0 + i, z = FIELD.Z0 + j; if (z < 1215 && x > -1899 && x < -1040 && inPoly(x, z, LANDSIDE)) px[(j * FW + i) * 4] = 0; } }
   const R8 = (x, z) => { const i = Math.round(x - FIELD.X0), j = Math.round(z - FIELD.Z0); return i < 0 || j < 0 || i >= FW || j >= FH ? 0 : px[(j * FW + i) * 4] / 255; };
   const G8 = (x, z) => { const i = Math.round(x - FIELD.X0), j = Math.round(z - FIELD.Z0); return i < 0 || j < 0 || i >= FW || j >= FH ? 0 : px[(j * FW + i) * 4 + 1] / 255; };
 
@@ -57,7 +75,7 @@ export async function build(G) {
   }
   const hash = (x, y) => { const s = Math.sin(x * 127.1 + y * 311.7) * 43758.5453; return s - Math.floor(s); };
   const vnoise = (x, y) => { const i = Math.floor(x), j = Math.floor(y), u = x - i, v = y - j, a = hash(i, j), b = hash(i + 1, j), c = hash(i, j + 1), e = hash(i + 1, j + 1); const su = u * u * (3 - 2 * u), sv = v * v * (3 - 2 * v); return a + (b - a) * su + (c - a) * sv + (a - b - c + e) * su * sv; };
-  for (let j = 0; j < FH; j++) for (let i = 0; i < FW; i++) {
+  for (let j = 0; j < FH; j++) { await yieldS(); for (let i = 0; i < FW; i++) {
     const k = j * FW + i, x = FIELD.X0 + i, z = FIELD.Z0 + j;
     const g = gD[k], tone = (px[k * 4 + 2] / 255 - 0.5) * 0.36 + 1;
     let r = ASP[0] + (CAN[0] - ASP[0]) * g, gg = ASP[1] + (CAN[1] - ASP[1]) * g, b = ASP[2] + (CAN[2] - ASP[2]) * g;
@@ -73,7 +91,7 @@ export async function build(G) {
       }
     }
     o8[k * 4] = Math.min(255, r * f); o8[k * 4 + 1] = Math.min(255, gg * f); o8[k * 4 + 2] = Math.min(255, b * f); o8[k * 4 + 3] = px[k * 4];
-  }
+  } }
   // coverage -> alpha with a small separable blur so the alphaTest contour is smooth instead of 1 m stair steps
   { const A0 = new Float32Array(FW * FH), A1 = new Float32Array(FW * FH);
     for (let k = 0; k < FW * FH; k++) A0[k] = px[k * 4];
@@ -567,6 +585,6 @@ export async function build(G) {
   const stats = { tris: [pgeo.attributes.position.count / 3, bold.tris, fine.tris, signs.tris, paint.tris, props.tris, fence.tris].reduce((a, b) => a + b, 0), cells: pos.length / 18, lights: L.length, holds: data.holds.length };
   return {
     id: 'airport-field', group, solids, update, stats, terrainAware: true,
-    clear: [aero], view: { x: -1520, z: 1470, yaw: 2.6 },
+    clear: [airsideClear(aero)], view: { x: -1520, z: 1470, yaw: 2.6 },
   };
 }

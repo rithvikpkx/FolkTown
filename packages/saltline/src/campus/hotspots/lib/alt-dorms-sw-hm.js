@@ -229,10 +229,10 @@ export function buildHM(K, cfg) {
   // ------------------------------------------------------------ commons: breeze-block screen front, beige corners, service side
   // Harrison: buff-grey panels between brick piers under a thin white fascia (photo 02). McCutcheon: the panels are split by
   // narrow recessed strips of dark glazing, not brick, under a deeper grey metal fascia (McCutcheon 01, 04).
-  const SCR = cfg.mirror ? [0.98, 0.92, 0.82] : [0.8, 0.77, 0.72]; // sandy buff (#C9B9A0) / greyer buff, on the precast texture
+  const SCR = cfg.mirror ? [0.98, 0.92, 0.82] : [0.94, 0.91, 0.85]; // sandy buff (#C9B9A0) / greyer buff, on the precast texture
   const GSTRIP = !!cfg.mirror, FAS = cfg.mirror ? [0.66, 0.67, 0.69] : [1, 1, 1];
   const screen = (f, r) => {
-    const L = r.s1 - r.s0, np = 9, pw = GSTRIP ? 0.9 : 1.35, cw = (L - (np + 1) * pw) / np, y0 = 0.4, y1 = GSTRIP ? 5.3 : 5.15;
+    const L = r.s1 - r.s0, np = 9, pw = GSTRIP ? 0.9 : 1.0, cw = (L - (np + 1) * pw) / np, y0 = GSTRIP ? 0.4 : 0.15, y1 = GSTRIP ? 5.3 : 5.55; // Harrison: full height, base to fascia (photo 02)
     for (let i = 0; i <= np; i++) {
       const s = r.s0 + i * (pw + cw);
       if (GSTRIP) { // recessed dark glazing strip with slim precast returns
@@ -246,7 +246,7 @@ export function buildHM(K, cfg) {
       const a = s + pw, b = a + cw;
       K.store(f, a, b, y1, { dep: 0.8, dI: 5, inter: B.lobby, fr: B.frame, mw: 1.0, tr: 2.7, soffit: B.dark, jamb: GSTRIP ? B.dark : B.brick });
       fBox(B.pre, f, a, b, -0.1, 0.28, 0, y0, 1 / 3);
-      if (GSTRIP) tint(B.pre, SCR, () => fBox(B.pre, f, a, b, -0.1, 0.3, y1, 5.55, 1 / 3)); else K.wall(B.brick, f, a, b, y1, 5.55, [], { o: -0.05 });
+      if (GSTRIP) tint(B.pre, SCR, () => fBox(B.pre, f, a, b, -0.1, 0.3, y1, 5.55, 1 / 3)); else if (y1 < 5.5) K.wall(B.brick, f, a, b, y1, 5.55, [], { o: -0.05 });
       tint(B.pre, SCR, () => {
         // deep square grid (4 x 7 cells), each cell holding a hooked key unit: a C-hook round a projecting block (McCutcheon 17-19)
         const nc = 4, nr = 7, ccw = cw / nc, ch = (y1 - y0) / nr, t = 0.065;

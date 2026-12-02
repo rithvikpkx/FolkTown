@@ -1,0 +1,75 @@
+{
+ "alex-air": {
+  "h": "alexander-field",
+  "cam": "-2300,170,-1060,-2305,0,-1150",
+  "fov": 60,
+  "size": 900
+ },
+ "alex-home": {
+  "h": "alexander-field",
+  "cam": "-2360.5,5.6,-1101.5,-2300,1,-1162",
+  "fov": 75,
+  "size": 900
+ },
+ "alex-1b": {
+  "h": "alexander-field",
+  "cam": "-2296,5.8,-1103,-2350,10,-1112",
+  "fov": 70,
+  "size": 900
+ },
+ "alex-sw": {
+  "h": "alexander-field",
+  "cam": "-2398,1.7,-1060,-2368,12,-1092",
+  "fov": 70,
+  "size": 900
+ },
+ "alex-cf": {
+  "h": "alexander-field",
+  "cam": "-2290,1.7,-1200,-2345,8,-1105",
+  "fov": 70,
+  "size": 900
+ },
+ "alex-far": {
+  "h": "alexander-field",
+  "cam": "-2050,90,-900,-2305,0,-1150",
+  "fov": 45,
+  "size": 900,
+  "q": "&far=1"
+ },
+ "alex-gs": {
+  "h": "alexander-field",
+  "cam": "-2300,60,-1120,-2350,8,-1105",
+  "fov": 60,
+  "size": 900
+ },
+ "alex-p01": {
+  "h": "alexander-field",
+  "cam": "-2362,7.6,-1162,-2346,11,-1105",
+  "fov": 75,
+  "size": 900
+ },
+ "alex-p02": {
+  "h": "alexander-field",
+  "cam": "-2364,5.6,-1166,-2350,11,-1112",
+  "fov": 65,
+  "size": 900
+ },
+ "alex-p13": {
+  "h": "alexander-field",
+  "cam": "-2352,2.2,-1200,-2318,7,-1108",
+  "fov": 65,
+  "size": 900
+ },
+ "alex-p12": {
+  "h": "alexander-field",
+  "cam": "-2325,1.5,-1112,-2362,3,-1135",
+  "fov": 65,
+  "size": 900
+ },
+ "alex-p07": {
+  "h": "alexander-field",
+  "cam": "-2358.2,10,-1103.4,-2304,0,-1158",
+  "fov": 62,
+  "size": 900
+ }
+}

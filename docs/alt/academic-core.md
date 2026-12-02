@@ -8,13 +8,13 @@ Shared tooling: `packages/saltline/demo-alt-core.html` (`?h=a,b,c` subject + nei
 
 | Building | Module id | World centre | Near tris / draws | Far tris / draws | State |
 |---|---|---|---|---|---|
-| Hovde Hall | `hovde` | (−31.8, −105.3) | 48,866 / 21 | 377 / 6 | at bar (4 rounds + 3 roof rounds) |
+| Hovde Hall | `hovde` | (−31.8, −105.3) | 49,270 / 24 | 439 / 8 | at bar (4 rounds + 3 roof + 4 approach rounds) |
 | University Hall | `university-hall` | (−95.3, 224.3) | 25,760 / 18 | 264 / 9 | at bar (4 rounds) |
 | Beering Hall | `beering` | (−170, 190) | 33,720 / 28 | 252 / 7 | at bar (H1, 3 rounds), see `academic-core/beering.md` |
 | Heavilon site | `heavilon-site` | | | | in progress (H1) |
-| Stanley Coulter | | | | | in progress (H1) |
+| Stanley Coulter | `stanley-coulter` | | 26,712 / 22 | 94 / 5 | next (lead) |
 | Wetherill / Brown | `wetherill` | | | | in progress (H2) |
-| Krannert / Rawls / Lilly | `krannert` | | | | in progress (H3) |
+| Krannert / Rawls / Lilly | `krannert` | (268, 398) | 29,567 / 31 | 102 / 7 | Krannert at bar (H3, 4 rounds), see `academic-core/krannert.md`; Rawls, Lilly in progress (H3) |
 | Knoy Hall | | | | | queued |
 
 Textures: `hifi/academic-core/` 2.6 MB (shared brick, limestone, clay tile, UH slate + rock), `hifi/beering/` 1.5 MB.
@@ -30,6 +30,8 @@ Rounds: 1 massing and portico scale; 2 window rhythm, tile colour, stair; 3 porc
 Roof rebuild (session 3, coordinator note "wings need proper hipped clay-tile roofs"). The Esri ortho (zoom 20, rectified to the local frame) shows the real roof is not one continuous hip: each side block is a hipped tile band ~4.8 m deep round a flat grey membrane deck with a few rooftop units, with valleys at the 1.1 / 0.9 m pavilion steps; the centre (|x| < 7.5) is a tile gable running from the portico pediment to a parapet gable at the rear, and the side decks meet it at |x| ≈ 5.7 (ortho and model agree). Rebuilt with the new shared library `hotspots/lib/alt-academic-core-tile.js`: barrel-corrugated Spanish tile faces (0.30 m period, smooth normals), canvas tile albedo (per-tile orange-red mottling, course shadows), half-round hip / ridge / deck-edge rolls, pitch 0.47 (deck 16.26). Rounds: R1 ortho vs top-down (`hv-top`) and telephoto vs photo 04 (band/pediment ratio 0.47 vs 0.5 in the photo from ~100 m); R2 rear parapet gable with coping, no tile overhang at the rear (ortho), lower rooftop units (one showed above the band in the photo-04 view); R3 final set. Near 48.9k tris / 21 draws, far 377 tris / 6 draws.
 
 Gaps: end and rear faces inferred from aerials (fewer photos); side-flight layout, sign and lamp positions estimated; no interior behind the portico doors.
+
+Approach + facade depth (session 4, coordinator note: "short concrete pad and green strip", "window reveals look painted on"). The concrete pad was not Hovde's: `elliott.js` drew every OSM footway within 130 m as a ribbon at y 0.05, paving over Hovde's walk and the fountain ring. Elliott now only draws path segments whose midpoint is outside Hovde's site polygon and more than 34 m from the fountain centre. Hovde forecourt rebuilt from photos 04/06: one warm grey-brown paver walk from the fountain ring to the stair (the invented cross walk is gone) with limestone curbs. Photo 04 (telephoto from the fountain ring) puts the wall, hedge, dome piers and begonia beds at the fountain end of the walk, not at the stair: the limestone dwarf wall (0.74 m with coping and end blocks) with a 1.2 m hedge behind runs |x| 4.6..20 at the walk mouth; the two pairs of lattice-dome piers frame the walk there; the begonia beds (mounded, about 1.4 m deep) curve along the fountain ring (R 32.8 m) in front of the wall; lamp pedestals both sides of the stair foot. The photos show no lions or urns at the stair foot, only the two pairs of lattice-dome piers, which were already there. Facade: brick window reveals 0.22 → 0.36 m; porch doors 0.5 m, porch windows 0.42 m; the porch back wall uses a darker limestone (`limeS`) so the colonnade reads deep. Columns stay smooth with entasis (the real shafts are unfluted). Rounds: R1 `hv-app`/`hv-piers`/`hv-apptop` (flat red bed slabs, too pink walk); R2 mounded beds, less saturated begonia canvas; R3 greyer walk tint; R4 walls, piers and beds moved from the stair foot to the fountain end after re-reading photo 04 (`hovde-sbs-04.jpg`, `hovde-sbs-06.jpg`). Near 49.3k tris / 24 draws, far 439 / 8.
 
 ## University Hall (`university-hall.js`)
 
@@ -56,4 +58,5 @@ Gaps: west façade, roof behind the cornice and the west sides of the mansards a
 | canvas Spanish tile (`spanishTileTexture`, Hovde roofs) | generated in code | FolkTown | n/a |
 | Esri World Imagery ortho tiles (roof-plan reference only, not shipped; `data/raw/alt-academic-core/hovde/ortho20.jpg`) | https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer | Esri, Maxar, Earthstar Geographics | needs-clearance (reference use only) |
 | Beering assets | see `docs/alt/academic-core/beering.md` | | |
+| Krannert assets (recoloured textures, reference photos) | see `docs/alt/academic-core/krannert.md` | | |
 | Reference photos (not shipped) | `reference/alt/*/sources.txt` | various (listed above) | CC BY / CC BY-SA / PD; others needs-clearance |

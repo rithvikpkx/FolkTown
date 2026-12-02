@@ -1,2 +1,8 @@
 01.jpg	https://commons.wikimedia.org/wiki/File:Krannert_School_of_Management.JPG	Amerique	CC BY 3.0	2592x1944
 02.jpg	https://commons.wikimedia.org/wiki/File:Purdue_5.JPG	User:Deepak	CC BY-SA 3.0	640x480
+w677f3901.jpg	https://localist-images.azureedge.net/photos/40101317098323/card@2x/622c33e3e979f733293770d758224a878f119e45.jpg (page https://events.purdue.edu/krannert_building)	Purdue University	needs-clearance (reference only)
+v4ccce43a.jpg	https://business.purdue.edu/academics/images/daniels-square.webp (page https://business.purdue.edu/academics/)	Purdue University	needs-clearance (reference only)
+w5edbe7a2.jpg	https://images-intl.prod.aws.idp-connect.com/commimg/myhotcourses/institution/CH/myhc_339484.jpg (page hotcoursesabroad.com Daniels School)	unknown	needs-clearance (reference only)
+wb6a06a25.jpg	https://www.purdue.edu/uns/images/+2007/krannert-skywalk.jpg (page https://www.purdue.edu/uns/x/2007b/070925CosierAnniversary.html)	Purdue University News Service	needs-clearance (reference only)
+f64955171.jpg	https://www.flickr.com/photos/46322885@N00/64955171/	46322885@N00	All rights reserved, needs-clearance (reference only)
+w0e7b3379.jpg	https://mbagradschools.com/wp-content/uploads/2024/02/Krannert-School-of-Management-at-Purdue-University-building.jpg	mbagradschools.com	needs-clearance (reference only)

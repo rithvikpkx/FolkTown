@@ -101,14 +101,37 @@ export async function buildHifi(G, zone, { walk = false } = {}) {
   const VIEW = +param('view') || (zone.ring ? 6000 : 0);
   if (VIEW && G.camera) { G.camera.far = VIEW; G.camera.near = Math.max(G.camera.near, 0.1); G.camera.updateProjectionMatrix(); }
   // far haze (render.js analytic continuation beyond 170 m): ~55 % at 2 km on the ground so the skyline and the hill toward
-  // Ross-Ade read, thinning with camera height for aerials / fly mode. ?haze=<k> overrides the ground value.
+  // Ross-Ade read. The air thins with height (aerosol scale height HZ m above the terrain under the camera), so aerials and fly
+  // mode stay clear; everything fogs fully before the far plane and the sky below the horizon is drawn as that fog, in the sky
+  // dome's own horizon colour, so the world fades into the sky instead of ending in a line. ?haze=<k> overrides the ground value.
   const tune = G.render && G.render.tune;
+  // the camera as last rendered (shot / fly overrides move it after level.update): an empty mesh records it
+  const camSeen = { position: G.camera ? G.camera.position.clone() : new Vector3() };
+  {
+    const eye = new Mesh(new BufferGeometry(), new MeshBasicMaterial()); eye.frustumCulled = false; eye.name = 'hifi_cam_probe';
+    eye.geometry.setDrawRange(0, 0);
+    eye.onBeforeRender = (r, sc, cam) => { if (cam === G.camera) camSeen.position.copy(cam.position); };
+    root.add(eye);
+  }
+  let atmo = () => {};
   if (zone.ring && tune && 'volFarHaze' in tune) {
-    const H0 = +param('haze') || 0.12;
-    (G.campusTick = G.campusTick || []).push(() => {
-      const c = G.camera.position, agl = Math.max(0, c.y - terrain.heightAt(c.x, c.z));
-      tune.volFarHaze = H0 / (1 + agl / 250);
-    });
+    const H0 = +param('haze') || 0.12, HZ = +param('hazeh') || 380;
+    let gy = null;
+    const far0 = G.camera ? G.camera.far : 6000, near0 = G.camera ? G.camera.near : 0.1;
+    G.viewFarMax = 30000; // fly mode (campus/alt/fly.js) may grow the far plane up to this
+    atmo = () => {
+      const c = camSeen.position, g = terrain.heightAt(c.x, c.z);
+      gy = gy === null ? g : gy + (g - gy) * 0.1; // smoothed: no pumping when walking over curbs and hills
+      tune.volGroundY = gy; tune.volHazeH = HZ; tune.volFogFar = 1;
+      tune.volFarHaze = H0;
+      // high cameras (shots, aerial tours) see further: the far plane (and so the fog-out distance) grows with height
+      const cam = G.camera, P = G.player;
+      if (cam && !(P && P.flying)) {
+        const agl = Math.max(0, c.y - g), far = Math.min(G.viewFarMax, Math.max(far0, far0 + agl * 12)), near = Math.min(3, Math.max(near0, agl * 0.003));
+        if (Math.abs(cam.far - far) > 50 || Math.abs(cam.near - near) > 0.05) { cam.far = far; cam.near = near; cam.updateProjectionMatrix(); }
+      }
+    };
+    atmo();
   }
 
   vegMode.walk = walk;
@@ -138,7 +161,7 @@ export async function buildHifi(G, zone, { walk = false } = {}) {
   t = performance.now();
   const ground = buildGround(zone, G.mats, { dir: 'walk/', aniso: walk ? 16 : 8, paveName: 'concrete', paveTile: 2.4, terrain });
   root.add(ground);
-  if (ground.update) { ground.update(G.camera, 1e9); (G.campusTick = G.campusTick || []).push(() => ground.update(G.camera)); }
+  if (ground.update) ground.update(G.camera, 1e9);
   const trees = zone.props.filter((p) => !covers(p.x, p.z) && !(plaza && plaza.mod.inPlaza(p.x, p.z, 1))).concat(plaza ? plaza.mod.plazaTrees() : [])
     .map((p) => ({ ...p, y: terrain.heightAt(p.x, p.z) }));
   const grass = buildGrass(zone, { ...(walk ? { step: 0.17, far: 14 } : {}), terrain, covers }), treeG = buildTrees({ ...zone, props: trees }, { terrain, covers });
@@ -224,19 +247,20 @@ export async function buildHifi(G, zone, { walk = false } = {}) {
   if (vp.start && arena) arena.moveTo(start.x, start.z);
   G.walkStart = start;
   if (roads) { t = performance.now(); roads.update({ position: new Vector3(start.x, terrain.heightAt(start.x, start.z) + 1.7, start.z) }, 1e9); lap('roadTiles', t); }
-  // the camera as last rendered (shot / fly overrides move it after level.update): an empty mesh records it
-  const camSeen = { position: new Vector3(start.x, terrain.heightAt(start.x, start.z) + 1.7, start.z) };
-  {
-    const eye = new Mesh(new BufferGeometry(), new MeshBasicMaterial()); eye.frustumCulled = false; eye.name = 'hifi_cam_probe';
-    eye.geometry.setDrawRange(0, 0);
-    eye.onBeforeRender = (r, sc, cam) => { if (cam === G.camera) camSeen.position.copy(cam.position); };
-    root.add(eye);
-  }
+  // the camera as last rendered starts at the spawn (the probe updates it every frame)
+  camSeen.position.set(start.x, terrain.heightAt(start.x, start.z) + 1.7, start.z);
 
   // prewarm: upload textures + compile materials of the whole level (hidden LODs and culled hotspots too) behind the loading screen
   const warm = param('prewarm') === '0' ? null : installPrewarm(G, root);
   const probes = installProbes(G, () => hot.list.map((l) => l.group), { terrain });
   await skyP;
+  // far fog takes the sky dome's horizon colour (campus/env/sky.js uniforms), and the dome below the horizon matches it
+  try {
+    const su = G.render && G.render.sky && G.render.sky.material.uniforms;
+    if (tune && zone.ring && su && su.tSky && su.tSky.value) {
+      tune.volSky = { tex: su.tSky.value, yaw: su.uYaw.value, gain: su.uGain.value, haze: su.uHaze.value };
+    }
+  } catch (e) { console.warn('[hifi] sky fog', e); }
   const follow = sunFollow(G, 21);
   // enterable interiors: the box containing the camera (else the nearest) goes first for render.js / rain masks
   const interiors = hot.list.flatMap((l) => l.interiorBoxes || []);
@@ -266,6 +290,8 @@ export async function buildHifi(G, zone, { walk = false } = {}) {
       follow();
       pickInterior();
       if (roads) roads.update(camSeen); // streamed road tiles (not in G.campusTick: other modules reset that list)
+      if (ground.update) ground.update(camSeen);
+      atmo();
       if (G.campusTick) { const tt = performance.now() / 1000; for (const f of G.campusTick) f(tt); }
     },
   };

@@ -502,6 +502,11 @@ export function buildRoads(G, zone, { terrain, covers = () => false, base } = {}
       const m = (p, q) => [(p[0] + q[0]) / 2, (p[1] + q[1]) / 2], ab = m(a, b), bc = m(b, c), ca = m(c, a);
       sub(a, ab, ca, d + 1); sub(ab, b, bc, d + 1); sub(ca, bc, c, d + 1); sub(ab, bc, ca, d + 1);
     };
+    // the arms' own mouths: node to each arm's carriageway end (between the corner fans)
+    for (const a of arms) {
+      const eL = [a.q.x + a.px * a.r.W, a.q.z + a.pz * a.r.W], eR = [a.q.x - a.px * a.r.W, a.q.z - a.pz * a.r.W];
+      sub([n.x, n.z], eR, [a.q.x, a.q.z]); sub([n.x, n.z], [a.q.x, a.q.z], eL);
+    }
     for (let k = 0; k < arms.length; k++) {
       const a = arms[k], b = arms[(k + 1) % arms.length];
       let gap = b.th - a.th; if (gap <= 0) gap += Math.PI * 2;

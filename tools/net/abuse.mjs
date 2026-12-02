@@ -25,7 +25,11 @@
  *     --origin URL        the Origin header (default http://localhost:5173)
  *     --hello-s S, --away-s S, --keepalive-s S, --client-builds A,B
  *     --max-connections N, --sockets-per-ip N, --joins-per-ip N, --max-rooms N
- *     --private-rooms-per-ip N, --public-room-reserve N
+ *     --rooms-per-ip N, --private-rooms-per-ip N, --public-room-reserve N
+ *   Without --xff every probe shares this host's address, which may keep only --rooms-per-ip
+ *   (MAX_ROOMS_PER_IP) rooms it created open at once, and an empty room stays open for a minute.
+ *   So cases that create rooms first wait for this host's earlier rooms to close (a few minutes
+ *   in all), and rooms-full needs --xff or an --alt-url with fewer rooms.
  *
  * Other: --only a,b   --skip a,b   --list   -v (server log)   -h
  *
@@ -56,6 +60,7 @@ import {
   PROTOCOL_VERSION,
   ROOM_CODE_ALPHABET,
   ROOM_CODE_LENGTH,
+  SEAT_HOLD_MS,
   Writer,
 } from '../../packages/shared/src/net/index.ts';
 import {
@@ -71,6 +76,8 @@ const HIFI_DIR = join(ROOT, 'packages/saltline/public/campus/hifi');
 const JOIN_PACE_MS = 10_250;
 const TICK_HZ = 60;
 const CASE_TIMEOUT_S = 90;
+/** The server's EMPTY_ROOM_MS (packages/server/src/rooms.ts), for targets that don't say. */
+const SERVER_EMPTY_ROOM_MS = 60_000;
 
 // ---------------------------------------------------------------------------------------------
 // Arguments
@@ -113,6 +120,7 @@ function parseOptions() {
         'sockets-per-ip': { type: 'string' },
         'joins-per-ip': { type: 'string' },
         'max-rooms': { type: 'string' },
+        'rooms-per-ip': { type: 'string' },
         'private-rooms-per-ip': { type: 'string' },
         'public-room-reserve': { type: 'string' },
         only: { type: 'string' },
@@ -261,6 +269,68 @@ class Pacer {
 const pacer = new Pacer();
 
 // ---------------------------------------------------------------------------------------------
+// Room slots: an address may keep MAX_ROOMS_PER_IP rooms it created open at once, and a room
+// counts until it closes, a while after its last person left. With --xff every probe has an
+// address of its own; without it they all share this host's, so creates wait here for a slot.
+
+/** Notes a welcome in the ledger of rooms this run created on the probe's target. */
+function ledgerWelcome(p) {
+  const r = p.t.created.get(p.welcome.room);
+  if (r) r.seated++;
+  else if (p.joinKind === 'create') p.t.created.set(p.welcome.room, { seated: 1, emptyAt: 0 });
+}
+
+/** Notes a seated probe's close: when its room is empty, from when it may count down to closing. */
+function ledgerClose(p) {
+  const r = p.t.created.get(p.welcome.room);
+  if (!r || --r.seated > 0) return;
+  const { code, reason } = p.closeInfo;
+  // A leave or an away close frees the seat at once; any other drop holds it first.
+  const freed = (code === 1000 && reason === 'left') || code === 4006;
+  r.emptyAt = performance.now() + (freed ? 0 : (p.t.seatHoldMs ?? SEAT_HOLD_MS));
+}
+
+/**
+ * Without --xff: waits until this host may create `need` more rooms on `t` (Infinity: until
+ * every room it created has closed). With /metrics it sees rooms close; otherwise it allows for
+ * the seat hold and the empty-room timer. Throws when people still sit in the rooms it waits on.
+ */
+async function roomSlots(t, need = 1) {
+  if (t.xff) return;
+  const limit = Math.max(0, t.roomsPerIp - need);
+  const closeMs = (t.emptyRoomMs ?? SERVER_EMPTY_ROOM_MS) + 1000;
+  const giveUp = performance.now() + closeMs + (t.seatHoldMs ?? SEAT_HOLD_MS) + 10_000;
+  let said = false;
+  for (;;) {
+    const m = t.created.size > 0 ? await metrics(t) : null;
+    const listed = Array.isArray(m?.rooms) ? new Set(m.rooms.map((r) => r.code)) : null;
+    const now = performance.now();
+    let open = 0;
+    let soonest = Number.POSITIVE_INFINITY;
+    for (const [code, r] of t.created) {
+      const closesAt = r.seated > 0 ? Number.POSITIVE_INFINITY : r.emptyAt + closeMs;
+      if (listed ? !listed.has(code) : closesAt <= now) {
+        t.created.delete(code);
+        continue;
+      }
+      open++;
+      soonest = Math.min(soonest, closesAt);
+    }
+    if (open <= limit) return;
+    must(
+      soonest < Number.POSITIVE_INFINITY && now < giveUp,
+      `${t.name}: this host still has ${open} rooms open (MAX_ROOMS_PER_IP ${t.roomsPerIp})`,
+    );
+    if (!said) {
+      const wait = Math.ceil(Math.max(0, soonest - now) / 1000);
+      console.log(`       waiting about ${wait} s for this host's rooms on ${t.name} to close`);
+      said = true;
+    }
+    await sleep(listed ? 1000 : Math.max(100, soonest - now));
+  }
+}
+
+// ---------------------------------------------------------------------------------------------
 // Targets
 
 /** A server under test, with the limits the cases need to know. */
@@ -296,10 +366,14 @@ function makeTarget(name, wsUrl, o = {}) {
     socketsPerIp: 32,
     joinsPerIp: 10,
     maxRooms: 8,
+    roomsPerIp: 4,
     privateRoomsPerIp: 3,
     publicRoomReserve: 2,
-    /** How long an empty room stays open, when known (local mode). */
+    /** How long an empty room stays open and a dropped seat is held, when known (local mode). */
     emptyRoomMs: null,
+    seatHoldMs: null,
+    /** Rooms this run created here: code → { seated, emptyAt } (see roomSlots). */
+    created: new Map(),
     errorLines: [],
     tail: [],
     handle: null,
@@ -441,6 +515,8 @@ class Probe {
     this.openedAt = 0;
     this.welcome = null;
     this.welcomeAt = 0;
+    /** The join kind of the hello sent, for the room ledger. */
+    this.joinKind = null;
     this.snapshots = 0;
     this.tick = 0;
     this.teleports = 0;
@@ -486,6 +562,7 @@ class Probe {
       ws.on('message', (data, isBinary) => this.onMessage(data, isBinary));
       ws.on('close', (code, reason) => {
         this.closeInfo = { code, reason: reason.toString(), at: performance.now() };
+        if (this.welcome !== null) ledgerClose(this);
         this.stopTimers();
         done(false);
         this.notify();
@@ -500,6 +577,7 @@ class Probe {
         this.welcome = msg;
         this.welcomeAt = performance.now();
         if (Number.isInteger(msg.tick)) this.tick = msg.tick;
+        ledgerWelcome(this);
       }
       this.notify();
       return;
@@ -593,7 +671,9 @@ class Probe {
   }
 
   sendHello(over) {
-    return this.sendText(helloFor(this.t, over));
+    const hello = helloFor(this.t, over);
+    this.joinKind = hello.join?.kind ?? null;
+    return this.sendText(hello);
   }
 
   /** `n` fresh commands (seqs after the last one sent); `fill(cmd, i)` sets the input. */
@@ -673,6 +753,8 @@ class Probe {
 
 /** Opens a probe, sends its hello and waits for the welcome. Keeps it active unless keep: false. */
 async function seat(x, t, over = {}, o = {}) {
+  // Before the upgrade: a socket that waits for a slot would meet the hello timeout.
+  if (over.join?.kind === 'create') await roomSlots(t);
   const p = new Probe(x, t, o);
   if (!(await p.open())) throw new Error(`${p.label}: upgrade failed (${p.describe()})`);
   p.sendHello(over);
@@ -940,6 +1022,12 @@ async function caseBuild(x) {
 
 async function caseRoomsFull(x) {
   const t = x.alt ?? x.main;
+  if (!t.xff && t.roomsPerIp <= t.maxRooms) {
+    throw new Skip(
+      `one address may create ${t.roomsPerIp} rooms (MAX_ROOMS_PER_IP), not ${t.maxRooms + 1}: ` +
+        'needs --xff, or an --alt-url with fewer rooms',
+    );
+  }
   const seated = [];
   let refusedAt = 0;
   for (let i = 1; i <= t.maxRooms + 1 && refusedAt === 0; i++) {
@@ -1044,6 +1132,43 @@ async function casePrivateLimit(x) {
   return (
     `${n} private rooms from one address, the next got 4008 'private room limit'; ` +
     `Quick Play still seated${again}`
+  );
+}
+
+async function caseRoomLimit(x) {
+  const t = x.main;
+  const n = t.roomsPerIp;
+  if (n >= t.maxRooms) {
+    throw new Skip(`MAX_ROOMS_PER_IP (${n}) is not below MAX_ROOMS (${t.maxRooms})`);
+  }
+  const ip = t.xff ? nextIp() : null;
+  const create = (name, priv = false) => ({
+    name,
+    join: { kind: 'create', private: priv, mode: 'tdm' },
+  });
+  const seated = [];
+  try {
+    for (let i = 1; i <= n; i++) {
+      seated.push(await seat(x, t, create(`Mine${i}`), { ip, label: `room ${i}` }));
+    }
+    x.rejected(t, 'room-limit', 2);
+    x.closed(t, 4008, 2);
+    const more = (p) => p.sendHello(create('OneMore'));
+    await refusal(x, t, `room ${n + 1}`, more, 4008, 'room limit', { ip });
+    // Checked before the private cap, so a private create gets the same answer.
+    const priv = (p) => p.sendHello(create('OneMorePrivate', true));
+    await refusal(x, t, 'a private room', priv, 4008, 'room limit', { ip });
+    seated.push(await seat(x, t, { name: 'StillQuick' }, { ip, label: 'quick from that address' }));
+    if (t.xff) {
+      seated.push(await seat(x, t, create('Elsewhere'), { label: 'create from another address' }));
+    }
+  } finally {
+    x.closed(t, 1000, seated.length);
+    await allChecks(seated.map((p) => leaveAndWait(p)));
+  }
+  return (
+    `${n} rooms from one address, then a public and a private create got 4008 'room limit'; ` +
+    `Quick Play still seated${t.xff ? '; another address still created a room' : ''}`
   );
 }
 
@@ -1207,6 +1332,7 @@ async function caseFrames(x) {
   const nanPing = Buffer.alloc(9);
   nanPing[0] = MsgType.PING;
   nanPing.writeDoubleLE(Number.NaN, 1);
+  const longPing = Buffer.concat([Buffer.from(encodePing(new Writer(128), 1)), Buffer.alloc(1)]);
   const frames = [
     ['binary 200 B', (p) => p.sendRaw(cmdFrame(8, 200)), 1009, 'frame too big'],
     ['binary 2000 B', (p) => p.sendRaw(Buffer.alloc(2000, 1)), 1009, ''],
@@ -1220,7 +1346,9 @@ async function caseFrames(x) {
     ['pitch 25000', (p) => p.sendRaw(pitchFrame), 1002, 'bad frame'],
     ['NaN ping', (p) => p.sendRaw(nanPing), 1002, 'bad frame'],
     ['5 B ping', (p) => p.sendRaw(Buffer.from([MsgType.PING, 0, 0, 0, 0])), 1002, 'bad frame'],
-    ['19 B command', (p) => p.sendRaw(cmdFrame(1, 19)), 1009, 'frame too big'],
+    // Bytes after a complete message are a bad frame; only a frame over the size cap is 1009.
+    ['10 B ping', (p) => p.sendRaw(longPing), 1002, 'bad frame'],
+    ['19 B command', (p) => p.sendRaw(cmdFrame(1, 19)), 1002, 'bad frame'],
     ['text not JSON', (p) => p.sendText('{oops'), 1002, 'bad message'],
     ['unknown message', (p) => p.sendText({ t: 'x' }), 1002, 'bad message'],
     ['second hello', (p) => p.sendHello(), 1002, 'second hello'],
@@ -1693,6 +1821,13 @@ async function caseDrain(x) {
   return `503s while draining; 1012 after ${secs(dA)}; ${end} after ${secs(performance.now() - t0)}`;
 }
 
+/** A case's `rooms`: the room slots it creates on main, waited for first without --xff. */
+const onMain = (need) => (env) => [[env.main, need]];
+
+/**
+ * Each case: `run(x)` resolves with a detail line or throws (Skip skips it); `skip(env)` names a
+ * reason to skip up front; `rooms(env)` lists [target, slots] it needs (see roomSlots).
+ */
 const CASES = [
   { id: 'http', about: '/healthz body, 405, 404 and the /metrics token', run: caseHttp },
   { id: 'origin', about: 'a foreign or null Origin gets 403', run: caseOrigin },
@@ -1704,7 +1839,7 @@ const CASES = [
   { id: 'no-hello', about: "silence after the upgrade: 4000 'no hello'", run: caseNoHello },
   { id: 'hello-shape', about: 'malformed hellos: 4000 or 4002', run: caseHelloShape },
   { id: 'hello-world', about: 'a wrong world hash: 4003', run: caseHelloWorld },
-  { id: 'names', about: 'bad names: 4000; spaces trimmed', run: caseNames },
+  { id: 'names', about: 'bad names: 4000; spaces trimmed', run: caseNames, rooms: onMain(1) },
   { id: 'room-not-found', about: 'an unknown room code: 4005', run: caseRoomNotFound },
   {
     id: 'build',
@@ -1712,12 +1847,29 @@ const CASES = [
     run: caseBuild,
     skip: (env) => (env.buildTarget ? null : 'needs --client-builds or --alt-url'),
   },
-  { id: 'rooms-full', about: 'more rooms than MAX_ROOMS: 4008', run: caseRoomsFull },
-  { id: 'modes', about: 'Quick Play and create by match mode (ffa, tdm, any)', run: caseModes },
+  {
+    id: 'rooms-full',
+    about: 'more rooms than MAX_ROOMS: 4008',
+    run: caseRoomsFull,
+    rooms: (env) => [[env.alt ?? env.main, Number.POSITIVE_INFINITY]],
+  },
+  {
+    id: 'modes',
+    about: 'Quick Play and create by match mode (ffa, tdm, any)',
+    run: caseModes,
+    rooms: onMain(1),
+  },
   {
     id: 'private-limit',
     about: "private rooms per address: 4008 'private room limit'; Quick Play still works",
     run: casePrivateLimit,
+    rooms: onMain(Number.POSITIVE_INFINITY),
+  },
+  {
+    id: 'room-limit',
+    about: "rooms per address: 4008 'room limit', before the private cap; Quick Play still works",
+    run: caseRoomLimit,
+    rooms: onMain(Number.POSITIVE_INFINITY),
   },
   {
     id: 'room-reserve',
@@ -1729,23 +1881,45 @@ const CASES = [
     about: 'oversize or invalid UTF-8 text before the hello: 1009, 1007',
     run: casePreHelloLimits,
   },
-  { id: 'room-full', about: 'one player more than a room holds: 4004', run: caseRoomFull },
-  { id: 'takeover', about: 'a resume from a second tab: 4001 for the first', run: caseTakeover },
-  { id: 'leave', about: "leave: 1000 'left', seat freed", run: caseLeave },
+  {
+    id: 'room-full',
+    about: 'one player more than a room holds: 4004',
+    run: caseRoomFull,
+    rooms: onMain(1),
+  },
+  {
+    id: 'takeover',
+    about: 'a resume from a second tab: 4001 for the first',
+    run: caseTakeover,
+    rooms: onMain(1),
+  },
+  { id: 'leave', about: "leave: 1000 'left', seat freed", run: caseLeave, rooms: onMain(1) },
   { id: 'frames', about: 'bad frames after the hello: 1002, 1007, 1009', run: caseFrames },
   { id: 'rates', about: 'command, frame, ping and away/back floods: 4007', run: caseRates },
   { id: 'honest', about: 'the real NetClient, with frame hitches, stays seated', run: caseHonest },
-  { id: 'speed', about: 'flooded sprint commands move no faster than sprint', run: caseSpeed },
+  {
+    id: 'speed',
+    about: 'flooded sprint commands move no faster than sprint',
+    run: caseSpeed,
+    rooms: onMain(4),
+  },
   {
     id: 'fire-rate',
     about: 'flooded attack commands fire no faster than the rpm',
     run: caseFireRate,
+    rooms: onMain(2),
   },
-  { id: 'view-tick', about: 'extreme view ticks, seq jumps and a seq wrap', run: caseViewTick },
+  {
+    id: 'view-tick',
+    about: 'extreme view ticks, seq jumps and a seq wrap',
+    run: caseViewTick,
+    rooms: onMain(1),
+  },
   {
     id: 'away',
     about: 'idle or away past the away timeout: 4006; back in time keeps the seat',
     run: caseAway,
+    rooms: onMain(1),
     skip: (env) => (env.main.awayMs ? null : 'needs --away-s'),
   },
   {
@@ -1902,14 +2076,22 @@ async function cleanup(x) {
 async function runCase(c, env) {
   const x = caseContext(env);
   const live = env.targets.filter((t) => !t.gone);
+  let failure = null;
+  try {
+    // Room slots this host needs (without --xff), waited for outside the case's time limit.
+    for (const [t, need] of c.rooms?.(env) ?? []) await roomSlots(t, need);
+  } catch (err) {
+    failure = err instanceof Error ? err.message : String(err);
+  }
   const before = new Map();
   for (const t of live) before.set(t, await sample(t));
   const t0 = performance.now();
   let detail = '';
-  let failure = null;
   let skipped = null;
   try {
-    detail = (await withTimeout(c.run(x), CASE_TIMEOUT_S * 1000, () => cleanup(x))) ?? '';
+    if (failure === null) {
+      detail = (await withTimeout(c.run(x), CASE_TIMEOUT_S * 1000, () => cleanup(x))) ?? '';
+    }
   } catch (err) {
     if (err instanceof Skip) skipped = err.message;
     else failure = err instanceof Error ? err.message : String(err);
@@ -1998,9 +2180,11 @@ async function setupLocal() {
     socketsPerIp: config.maxSocketsPerIp,
     joinsPerIp: config.maxJoinsPerIp,
     maxRooms: config.maxRooms,
+    roomsPerIp: config.maxRoomsPerIp,
     privateRoomsPerIp: config.maxPrivateRoomsPerIp,
     publicRoomReserve: config.publicRoomReserve,
     emptyRoomMs: holds.emptyRoomMs,
+    seatHoldMs: holds.seatHoldMs,
   });
   const mainLog = serverLog('main');
   const mainHandle = await startServer(mainConfig, mainLog, {
@@ -2133,6 +2317,7 @@ function setupUrl() {
     helloMs: numberOption('hello-s', { seconds: true }) ?? 5000,
     maxConnections: numberOption('max-connections') ?? 200,
     socketsPerIp: numberOption('sockets-per-ip') ?? 32,
+    roomsPerIp: numberOption('rooms-per-ip', { min: 0 }) ?? 4,
   };
   const main = makeTarget('main', urlArg, {
     ...common,

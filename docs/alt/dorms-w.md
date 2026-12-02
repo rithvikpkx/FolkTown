@@ -12,7 +12,7 @@ Every module has a far LOD (FAR 250 m, under 600 tris), solids, a `view` for fas
 
 | id | world centre | view | near tris | far tris | draws (far) | replaces |
 |---|---|---|---|---|---|---|
-| `windsor` (Vawter, Warren, Windsor Dining) | (-570, 50) | (-563, -12) | 50.6k | 502 | 28 (5) | way/128488698 |
+| `windsor` (Vawter, Warren, Windsor Dining) | (-570, 50) | (-563, -12) | 51.1k | 502 | 28 (5) | way/128488698 |
 | `wood` | (-612, 109) | (-578, 109) | 32.4k | 177 | 22 (3) | (inside the Windsor way) |
 | `shealy` | (-563, 140) | (-563, 100) | 22.3k | 187 | 18 (3) | way/128488695 |
 | `duhme` | (-563, 189) | (-563, 232) | 22.8k | 185 | 19 (3) | way/936763597 |
@@ -20,7 +20,8 @@ Every module has a far LOD (FAR 250 m, under 600 tris), solids, a `view` for fas
 **What was built.** The halls follow the Purdue GIS footprints, with eave and ridge heights from USGS 3DEP LiDAR.
 
 - **Walls and roofs.** Red brick in a varied blend over a limestone water table. The roofs are slate (Poly Haven roof_slates_03) with copper-green gutters and downspouts. Every cross gable has stone copings and kneelers.
-- **Dressings.** Limestone surrounds frame the paired leaded casements. Each hall's entrance pavilion has a two-storey limestone oriel over a Tudor-arch door, with a carved panel in the gable. Brick chimneys carry stone caps.
+- **Dressings.** Limestone surrounds frame the paired leaded casements. Each hall's entrance pavilion has a limestone oriel over a Tudor-arch door, with a carved panel in the gable. Warren's oriel rises three tiers into the gable, under a leaded pair of lights and a carved shield, with crow-stepped shoulders at the gable foot and foundation shrubs. Windows have limestone mullions and transoms. Brick chimneys carry stone caps.
+- **The Dining arch.** Brick piers with limestone base courses, cap blocks and cornices, and iron springing shoes. A low cast-stone wall with pyramid-capped posts runs along the walk.
 - **Windsor Dining.** The arch carries the "WINDSOR" lettering over the drive.
 - **Shared spaces.** The Vawter/Warren courtyard has a garden. Duhme and Shealy each have a concave court with round planters.
 - **Wood Hall** has its concave east facade, the centre frontispiece and the terrace.
@@ -98,7 +99,7 @@ Walks, lamps, racks, benches and trees come from `westSite` in `lib/alt-dorms-w-
 |---|---|---|---|---|---|---|
 | `fowler` | (-694, 266) | (-694, 322) looking N | 17.8k | 139 | 28 (5) | way/283275001, way/1095783106 |
 
-**What was built.** The walls follow the Purdue GIS footprint `fwlr`. Heights come from USGS 3DEP LiDAR (`lidar-fowler.npz`, ground 191.34 m). Elevations are read from arch128 at about 60 px/m.
+**What was built.** The walls follow the Purdue GIS footprint `fwlr`. Heights come from USGS 3DEP LiDAR (`lidar-fowler.npz`, ground 191.34 m). Elevations are read from arch128 at about 60 px/m. The brick is a dark brown-purple blend with dark mortar (coordinator review against arch128).
 
 - **1924 block.** Two storeys over a raised basement, not the 3 the brief assumed; LiDAR and both the 1924 and present-day photos agree.
   - 13 bays on State Street with the door in the centre bay, and 5 bays on each end.
@@ -147,7 +148,7 @@ Saved shots:
 
 | id | world centre | view | near tris | far tris | draws (far) | replaces |
 |---|---|---|---|---|---|---|
-| `hanley` | (-746, 287) | (-705, 312) toward (-728, 290) | 13.0k | 77 | 36 (8) | way/283275000, way/1072474689 (Fowler link), way/988509816/17/18 (playground sheds) |
+| `hanley` | (-746, 287) | (-705, 312) toward (-728, 290) | 15.2k | 77 | 36 (8) | way/283275000, way/1072474689 (Fowler link), way/988509816/17/18 (playground sheds) |
 
 **What was built.** The walls follow the GIS footprint `hnly`, simplified to its pier lines. The State Street face kinks with the street.
 
@@ -165,7 +166,7 @@ Saved shots:
   - The grey metal-panel block next to it.
   - A name plaque on the corner pier.
   - A red paver patio with concrete bands, 4 black mesh cafe sets and a stainless bollard.
-  - A bioswale with small trees along State Street.
+  - A bioswale with small trees along State Street, and a lush corner bed of mounded and taller planting SW of the door (arch163). The glass is lighter and more reflective.
 - **North and site.**
   - The 1-storey white-panel lab-school wing.
   - The 2-storey link to Fowler.

@@ -515,7 +515,8 @@ describe('restarts', () => {
     lines.length = 0;
     const second = await start({}, { stateFile }, log);
     expect(second.restored).toEqual({ rooms: 1, seats: 2, skipped: 0 });
-    expect(readdirSync(dir)).toEqual(['rooms-state.json.used']);
+    // Every room came back, so the used file, which holds Resume tokens, is deleted too.
+    expect(readdirSync(dir)).toEqual([]);
     expect(lines.find((l) => l.startsWith('info restored'))).toMatch(
       new RegExp(`^info restored 1 room with 2 held seats from ${stateFile} \\(saved \\d+ s ago`),
     );
@@ -571,6 +572,22 @@ describe('restarts', () => {
       await stop(next);
       expect(readdirSync(dir)).toEqual(['rooms-state.json.used']);
     }
+  });
+
+  it('keeps the used file when a room is not restored, beside the reason in the log', async () => {
+    const first = await start({}, { stateFile });
+    for (const name of ['Anna', 'Boris']) {
+      const join = { kind: 'create', private: true, mode: 'ffa' } as const;
+      await new Client(first.port).join({ name, join });
+    }
+    await stop(first);
+    const { log, lines } = recorder();
+    const next = await start({ MAX_ROOMS: '1' }, { stateFile }, log);
+    expect(next.restored).toEqual({ rooms: 1, seats: 1, skipped: 1 });
+    expect(lines.filter((l) => l.startsWith('warn'))).toEqual([
+      expect.stringMatching(/^warn room \S+ not restored: every room slot is taken$/),
+    ]);
+    expect(readdirSync(dir)).toEqual(['rooms-state.json.used']);
   });
 
   it('writes nothing when nobody holds a seat, and nothing without a state file', async () => {

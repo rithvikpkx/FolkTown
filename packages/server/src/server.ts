@@ -39,7 +39,7 @@ import { type Logger, plural } from './log.ts';
 import { type Gauges, Metrics, type MetricsSnapshot } from './metrics.ts';
 import { type RestoreSummary, type RoomSummary, Rooms } from './rooms.ts';
 import { processCpuMs, type RuntimeSource, startRuntimeSampler } from './runtime.ts';
-import { takeStateFile, writeStateFile } from './statefile.ts';
+import { dropUsedStateFile, takeStateFile, writeStateFile } from './statefile.ts';
 import { every, systemClock, Ticker, type TickerClock } from './ticker.ts';
 import { VERSION } from './version.ts';
 
@@ -489,6 +489,12 @@ export async function startServer(
           `from ${file} (saved ${Math.max(0, Math.round(age / 1000))} s ago by ${state.version})` +
           (summary.skipped > 0 ? `; ${summary.skipped} not restored` : ''),
       );
+      // With every room open again the used file's Resume tokens needn't stay on disk; it stays
+      // when a room wasn't restored, beside the log's reason, for a post-mortem.
+      if (summary.skipped === 0) {
+        const kept = dropUsedStateFile(file);
+        if (kept !== null) log.warn(`state file ${file}.used not deleted: ${kept}`);
+      }
       return summary;
     } catch (err) {
       log.error(`state file ${file} not used: ${errorText(err)}`);

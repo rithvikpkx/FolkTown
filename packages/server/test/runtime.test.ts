@@ -224,6 +224,111 @@ describe('startRuntimeSampler', () => {
     });
   });
 
+  it("reads the process's own cgroup where the mount shows it, not the mount's root", () => {
+    const fs = fakeLinux();
+    const svc = 'cgroup/system.slice/folktown.service';
+    fs.write('proc/self/cgroup', '0::/system.slice/folktown.service\n');
+    // The root's files count the whole machine, without a quota.
+    fs.write('cgroup/cpu.stat', cpuStat(50_000_000, 0, 0, 0));
+    fs.write('cgroup/cpu.pressure', psi(9, 0, 0));
+    fs.write(`${svc}/cpu.stat`, cpuStat(1_000_000, 100, 2, 5000));
+    fs.write(`${svc}/cpu.max`, '150000 100000\n');
+    fs.write(`${svc}/cpu.pressure`, psi(0.5, 10_000, 0));
+    sampler = startRuntimeSampler({ cgroupDir: fs.cgroupDir, procDir: fs.procDir });
+    fs.write('cgroup/cpu.stat', cpuStat(90_000_000, 0, 0, 0));
+    fs.write('cgroup/cpu.pressure', psi(9, 9_000_000, 0));
+    fs.write(`${svc}/cpu.stat`, cpuStat(3_000_000, 700, 5, 17_500));
+    fs.write(`${svc}/cpu.pressure`, psi(1.5, 30_000, 0));
+    sampler.rotate();
+    const s = sampler.stats();
+    expect(s.cgroup).toEqual({
+      version: 2,
+      usageMs: 2000,
+      periods: 600,
+      throttled: 3,
+      throttledMs: 12.5,
+      limitCpus: 1.5,
+    });
+    expect(s.pressure).toMatchObject({ someAvg10: 1.5, someMs: 20 });
+  });
+
+  it("uses the mount's root for '/', a path outside the namespace, or one it doesn't show", () => {
+    for (const own of ['/', '/../outside.scope', '/system.slice/gone.service']) {
+      sampler?.stop();
+      const fs = fakeLinux();
+      fs.write('proc/self/cgroup', `0::${own}\n`);
+      fs.write('cgroup/cpu.stat', cpuStat(1_000_000, 0, 0, 0));
+      // What '/../outside.scope' would name, were it followed.
+      fs.write('outside.scope/cpu.stat', cpuStat(0, 0, 0, 0));
+      sampler = startRuntimeSampler({ cgroupDir: fs.cgroupDir, procDir: fs.procDir });
+      fs.write('cgroup/cpu.stat', cpuStat(4_000_000, 0, 0, 0));
+      fs.write('outside.scope/cpu.stat', cpuStat(99_000_000, 0, 0, 0));
+      sampler.rotate();
+      expect(sampler.stats().cgroup?.usageMs, own).toBe(3000);
+    }
+  });
+
+  it('finds its own cgroup under cgroup v1 too, and reads the root where Docker mounts it', () => {
+    const svc = '/system.slice/folktown.service';
+    const v1 = 'cgroup/cpu,cpuacct';
+    const fs = fakeLinux();
+    // A hybrid host: v1 controllers, and the v2 hierarchy mounted elsewhere.
+    fs.write('proc/self/cgroup', `4:cpu,cpuacct:${svc}\n1:name=systemd:${svc}\n0::${svc}\n`);
+    fs.write(`${v1}/cpu.stat`, 'nr_periods 0\nnr_throttled 0\nthrottled_time 0\n');
+    fs.write(`${v1}/cpuacct.usage`, '0\n');
+    fs.write(`${v1}${svc}/cpu.stat`, 'nr_periods 10\nnr_throttled 1\nthrottled_time 3000000\n');
+    fs.write(`${v1}${svc}/cpuacct.usage`, '5000000000\n');
+    fs.write(`${v1}${svc}/cpu.cfs_quota_us`, '50000\n');
+    fs.write(`${v1}${svc}/cpu.cfs_period_us`, '100000\n');
+    sampler = startRuntimeSampler({ cgroupDir: fs.cgroupDir, procDir: fs.procDir });
+    fs.write(`${v1}/cpuacct.usage`, '99000000000\n');
+    fs.write(`${v1}${svc}/cpu.stat`, 'nr_periods 70\nnr_throttled 4\nthrottled_time 9000000\n');
+    fs.write(`${v1}${svc}/cpuacct.usage`, '8000000000\n');
+    sampler.rotate();
+    expect(sampler.stats().cgroup).toEqual({
+      version: 1,
+      usageMs: 3000,
+      periods: 60,
+      throttled: 3,
+      throttledMs: 6,
+      limitCpus: 0.5,
+    });
+    sampler.stop();
+
+    // Separate cpu and cpuacct hierarchies, each showing the service's own cgroup.
+    const split = fakeLinux();
+    split.write('proc/self/cgroup', `5:cpuacct:${svc}\n3:cpu:${svc}\n`);
+    split.write(`cgroup/cpu${svc}/cpu.stat`, 'nr_periods 0\nnr_throttled 0\nthrottled_time 0\n');
+    split.write('cgroup/cpuacct/cpuacct.usage', '0\n');
+    split.write(`cgroup/cpuacct${svc}/cpuacct.usage`, '1000000\n');
+    sampler = startRuntimeSampler({ cgroupDir: split.cgroupDir, procDir: split.procDir });
+    split.write('cgroup/cpuacct/cpuacct.usage', '99000000\n');
+    split.write(`cgroup/cpuacct${svc}/cpuacct.usage`, '4000000\n');
+    sampler.rotate();
+    expect(sampler.stats().cgroup).toMatchObject({ version: 1, usageMs: 3 });
+    sampler.stop();
+
+    // Docker on v1 mounts the container's own cgroup at each controller's root.
+    const docker = fakeLinux();
+    docker.write('proc/self/cgroup', '4:cpu,cpuacct:/docker/0123abcd\n');
+    docker.write(`${v1}/cpu.stat`, 'nr_periods 0\nnr_throttled 0\nthrottled_time 0\n');
+    docker.write(`${v1}/cpuacct.usage`, '1000000\n');
+    sampler = startRuntimeSampler({ cgroupDir: docker.cgroupDir, procDir: docker.procDir });
+    docker.write(`${v1}/cpuacct.usage`, '3000000\n');
+    sampler.rotate();
+    expect(sampler.stats().cgroup).toMatchObject({ version: 1, usageMs: 2 });
+  });
+
+  it('keeps each host CPU share within 100 % when iowait goes down', () => {
+    const fs = fakeLinux();
+    fs.write('proc/stat', 'cpu  1000 5 500 8000 100 10 40 50 7 0\n');
+    sampler = startRuntimeSampler({ cgroupDir: fs.cgroupDir, procDir: fs.procDir });
+    // A near-idle host: only idle moved, while the kernel took 40 ticks off iowait.
+    fs.write('proc/stat', 'cpu  1000 5 500 9000 60 10 40 50 7 0\n');
+    sampler.rotate();
+    expect(sampler.stats().hostCpu).toEqual({ steal: 0, irq: 0, softirq: 0, idle: 1 });
+  });
+
   it("reports null for what it can't read, down to single fields", () => {
     const none = fakeLinux();
     sampler = startRuntimeSampler({ cgroupDir: none.cgroupDir, procDir: none.procDir });

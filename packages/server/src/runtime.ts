@@ -3,21 +3,27 @@
  * event-loop utilisation, garbage-collection pauses (a `PerformanceObserver` on 'gc'), and, where
  * Linux shows them, three views of waiting for a CPU:
  * - the main thread's own wait (`/proc/thread-self/schedstat`);
- * - the container's CPU quota (cgroup `cpu.stat`: periods that ran out of quota, and for how long
- *   the container was paused);
- * - CPU pressure (PSI) for the container's cgroup and for the whole machine.
+ * - the CPU quota of the process's cgroup (`cpu.stat`: periods that ran out of quota, and for how
+ *   long the cgroup was paused);
+ * - CPU pressure (PSI) for that cgroup and for the whole machine.
  * Together with the per-tick CPU time (`processCpuMs`, which metrics.ts records for each tick) they
  * tell slow ticks caused by our own work apart from quota throttling and from other programs on
  * the machine. Each of the three is null where it can't be read (macOS, an old kernel, PSI off).
  * Where the whole machine's CPU time went (`/proc/stat`) adds the time a hypervisor took away
  * (steal), which neither schedstat nor PSI can see, and interrupt time; null where unreadable too.
  *
+ * The cgroup is the process's own (`/proc/self/cgroup`), looked up below the cgroup mount: under
+ * systemd the service's, and in a container (Docker, Pterodactyl) the container's, which with its
+ * own cgroup namespace is the mount's root. Where the mount doesn't show it (cgroup v1 in Docker,
+ * which mounts the container's own cgroup at the root), the mount's root is read; for a process in
+ * the root cgroup that counts the whole machine. A quota set on a parent cgroup isn't seen.
+ *
  * Figures are kept per window. `rotate` closes the current window, and `stats` reports the closed
  * window until the next `rotate`; the metrics log rotates once a minute, so the log and `/metrics`
  * both show the last whole minute. Before the first `rotate` (or with the log off) `stats` reports
  * everything since the sampler started.
  */
-import { readFileSync } from 'node:fs';
+import { existsSync, readFileSync } from 'node:fs';
 import {
   type EventLoopUtilization,
   monitorEventLoopDelay,
@@ -54,19 +60,25 @@ export interface SchedStats {
   slices: number;
 }
 
-/** The container's CPU accounting over the window (cgroup `cpu.stat`). */
+/**
+ * The CPU accounting of the process's cgroup over the window (`cpu.stat`); in a container, the
+ * container's. Every process in the cgroup counts, not only this one.
+ */
 export interface CgroupCpu {
   /** cgroup v2, or v1's `cpu,cpuacct` controllers. */
   version: 1 | 2;
-  /** CPU time the container used, all threads. Each field is null if the kernel doesn't show it. */
+  /** CPU time the cgroup used, all threads. Each field is null if the kernel doesn't show it. */
   usageMs: number | null;
   /** Quota periods (usually 100 ms each). */
   periods: number | null;
-  /** Periods that ran out of quota, so the container was paused until the next period began. */
+  /** Periods that ran out of quota, so the cgroup was paused until the next period began. */
   throttled: number | null;
-  /** Time the container spent paused for quota. */
+  /** Time the cgroup spent paused for quota. */
   throttledMs: number | null;
-  /** The quota in CPUs (quota ÷ period) at the end of the window; null without a quota. */
+  /**
+   * The cgroup's own quota in CPUs (quota ÷ period) at the end of the window; null without one.
+   * A parent cgroup's quota isn't seen.
+   */
   limitCpus: number | null;
 }
 
@@ -113,9 +125,12 @@ export interface RuntimeStats {
   gcSinceStart: { count: number; totalMs: number };
   /** The main thread's scheduler figures; null where unreadable. */
   sched: SchedStats | null;
-  /** The container's CPU use and quota throttling; null where unreadable. */
+  /**
+   * CPU use and quota throttling of the process's cgroup (in a container, the container's); null
+   * where unreadable.
+   */
   cgroup: CgroupCpu | null;
-  /** CPU pressure inside the container's cgroup; null where unreadable. */
+  /** CPU pressure inside that cgroup; null where unreadable. */
   pressure: CpuPressure | null;
   /** CPU pressure on the whole machine (`/proc/pressure/cpu`); null where unreadable. */
   hostPressure: CpuPressure | null;
@@ -134,7 +149,10 @@ export interface RuntimeSource {
 export interface RuntimeSamplerOptions {
   /** `now` in milliseconds; it only measures the window length. Default `performance.now`. */
   now?: () => number;
-  /** Where the cgroup filesystem is mounted. Default '/sys/fs/cgroup'. */
+  /**
+   * Where the cgroup filesystem is mounted. Default '/sys/fs/cgroup'. The process's own cgroup
+   * (`<procDir>/self/cgroup`) is looked for below it.
+   */
   cgroupDir?: string;
   /** Where procfs is mounted. Default '/proc'. */
   procDir?: string;
@@ -173,14 +191,17 @@ interface Readings {
   hostCpu: HostCpuReading | null;
 }
 
-/** `/proc/stat`'s first line, in clock ticks summed over every CPU. */
-interface HostCpuReading {
-  total: number;
-  idle: number;
-  irq: number;
-  softirq: number;
-  steal: number;
-}
+/**
+ * `/proc/stat`'s first line, in clock ticks summed over every CPU: user, nice, system, idle,
+ * iowait, irq, softirq and steal, in that order.
+ */
+type HostCpuReading = readonly number[];
+
+/** Where idle, irq, softirq and steal are in a `HostCpuReading`. */
+const HOST_IDLE = 3;
+const HOST_IRQ = 5;
+const HOST_SOFTIRQ = 6;
+const HOST_STEAL = 7;
 
 function round(n: number, places = 3): number {
   const f = 10 ** places;
@@ -227,11 +248,43 @@ function cpuMax(text: string | null): number | null {
   return quotaCpus(Number(quota), Number(period));
 }
 
-/** cgroup v2 at `dir`, else v1's `cpu,cpuacct` (or separate `cpu` and `cpuacct`) under it. */
-function readCgroup(dir: string): CgroupReading | null {
-  const v2 = readText(`${dir}/cpu.stat`);
-  if (v2 !== null) {
-    const kv = keyValues(v2);
+/**
+ * The process's own cgroups, from `/proc/self/cgroup`: each v1 controller, and '' for the v2
+ * hierarchy, to its path from the cgroup namespace's root. Empty where the file can't be read.
+ */
+function ownCgroups(procDir: string): Map<string, string> {
+  const out = new Map<string, string>();
+  for (const line of (readText(`${procDir}/self/cgroup`) ?? '').split('\n')) {
+    // 'id:controllers:path', and the path may hold ':' itself.
+    const first = line.indexOf(':');
+    const second = line.indexOf(':', first + 1);
+    if (first < 0 || second < 0) continue;
+    const path = line.slice(second + 1);
+    for (const controller of line.slice(first + 1, second).split(',')) out.set(controller, path);
+  }
+  return out;
+}
+
+/**
+ * The folder of the cgroup at `path` (from `/proc/self/cgroup`) below `mount`, if it has `file`;
+ * else `mount` itself. That covers '/', a path outside the namespace ('/../…'), and a cgroup the
+ * mount doesn't show (cgroup v1 in Docker, which mounts the container's own cgroup at the root).
+ */
+function cgroupFolder(mount: string, path: string | undefined, file: string): string {
+  if (path === undefined || !path.startsWith('/') || path === '/') return mount;
+  if (path.split('/').includes('..')) return mount;
+  const folder = `${mount}${path}`;
+  return existsSync(`${folder}/${file}`) ? folder : mount;
+}
+
+/**
+ * cgroup v2 in `v2` (the process's cgroup folder), else v1's `cpu,cpuacct` (or separate `cpu` and
+ * `cpuacct`) controllers under `dir`, each in the process's own cgroup where the mount shows it.
+ */
+function readCgroup(dir: string, v2: string, own: Map<string, string>): CgroupReading | null {
+  const stat = readText(`${v2}/cpu.stat`);
+  if (stat !== null) {
+    const kv = keyValues(stat);
     if (kv.has('usage_usec')) {
       return {
         version: 2,
@@ -239,18 +292,19 @@ function readCgroup(dir: string): CgroupReading | null {
         periods: kv.get('nr_periods') ?? null,
         throttled: kv.get('nr_throttled') ?? null,
         throttledUs: kv.get('throttled_usec') ?? null,
-        limitCpus: cpuMax(readText(`${dir}/cpu.max`)),
+        limitCpus: cpuMax(readText(`${v2}/cpu.max`)),
       };
     }
   }
-  for (const controller of ['cpu,cpuacct', 'cpu']) {
-    const base = `${dir}/${controller}`;
+  for (const mount of ['cpu,cpuacct', 'cpu']) {
+    const base = cgroupFolder(`${dir}/${mount}`, own.get('cpu'), 'cpu.stat');
     const text = readText(`${base}/cpu.stat`);
     if (text === null) continue;
     const kv = keyValues(text);
     const throttledNs = kv.get('throttled_time');
+    const acct = cgroupFolder(`${dir}/cpuacct`, own.get('cpuacct'), 'cpuacct.usage');
     const usageNs = firstNumber(
-      readText(`${base}/cpuacct.usage`) ?? readText(`${dir}/cpuacct/cpuacct.usage`),
+      readText(`${base}/cpuacct.usage`) ?? readText(`${acct}/cpuacct.usage`),
     );
     return {
       version: 1,
@@ -310,18 +364,16 @@ function readSched(procDir: string): SchedReading | null {
 
 /**
  * The first line of `/proc/stat`: 'cpu  user nice system idle iowait irq softirq steal guest
- * guest_nice'. The total leaves out guest and guest_nice, which user and nice already include.
+ * guest_nice'. It keeps the first eight: user and nice already include guest and guest_nice.
  * Null without the steal column (Linux before 2.6.11).
  */
 function readHostCpu(procDir: string): HostCpuReading | null {
   const text = readText(`${procDir}/stat`);
   if (text === null) return null;
   const [label, ...fields] = (text.split('\n')[0] ?? '').trim().split(/\s+/);
-  const n = fields.slice(0, 8).map(Number);
-  if (label !== 'cpu' || n.length < 8 || !n.every((v) => Number.isFinite(v))) return null;
-  const at = (i: number) => n[i] as number;
-  const total = n.reduce((sum, v) => sum + v, 0);
-  return { total, idle: at(3), irq: at(5), softirq: at(6), steal: at(7) };
+  const ticks = fields.slice(0, 8).map(Number);
+  if (label !== 'cpu' || ticks.length < 8 || !ticks.every((v) => Number.isFinite(v))) return null;
+  return ticks;
 }
 
 /** The change in a counter over the window: null if either end is missing, never negative. */
@@ -365,16 +417,21 @@ function pressureChange(
   };
 }
 
+/**
+ * Each share is its counter's change over the sum of every counter's change. A counter that went
+ * down counts as 0 (the kernel lets iowait go down), in the sum too, so no share passes 1.
+ */
 function hostCpuChange(from: HostCpuReading | null, to: HostCpuReading | null): HostCpu | null {
   if (from === null || to === null) return null;
-  const total = to.total - from.total;
+  const moved = to.map((v, i) => Math.max(0, v - (from[i] ?? v)));
+  const total = moved.reduce((sum, v) => sum + v, 0);
   if (!(total > 0)) return null;
-  const share = (a: number, b: number) => round(Math.max(0, b - a) / total);
+  const share = (i: number) => round((moved[i] ?? 0) / total);
   return {
-    steal: share(from.steal, to.steal),
-    irq: share(from.irq, to.irq),
-    softirq: share(from.softirq, to.softirq),
-    idle: share(from.idle, to.idle),
+    steal: share(HOST_STEAL),
+    irq: share(HOST_IRQ),
+    softirq: share(HOST_SOFTIRQ),
+    idle: share(HOST_IDLE),
   };
 }
 
@@ -383,14 +440,18 @@ export function startRuntimeSampler(options: RuntimeSamplerOptions = {}): Runtim
   const now = options.now ?? (() => performance.now());
   const cgroupDir = options.cgroupDir ?? '/sys/fs/cgroup';
   const procDir = options.procDir ?? '/proc';
-  const read = (): Readings => ({
-    elu: performance.eventLoopUtilization(),
-    sched: readSched(procDir),
-    cgroup: readCgroup(cgroupDir),
-    pressure: readPressure(`${cgroupDir}/cpu.pressure`),
-    hostPressure: readPressure(`${procDir}/pressure/cpu`),
-    hostCpu: readHostCpu(procDir),
-  });
+  const own = ownCgroups(procDir);
+  const read = (): Readings => {
+    const v2 = cgroupFolder(cgroupDir, own.get(''), 'cpu.stat');
+    return {
+      elu: performance.eventLoopUtilization(),
+      sched: readSched(procDir),
+      cgroup: readCgroup(cgroupDir, v2, own),
+      pressure: readPressure(`${v2}/cpu.pressure`),
+      hostPressure: readPressure(`${procDir}/pressure/cpu`),
+      hostCpu: readHostCpu(procDir),
+    };
+  };
 
   const loop = monitorEventLoopDelay({ resolution: LOOP_RESOLUTION_MS });
   loop.enable();

@@ -15,6 +15,7 @@ import { join } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import type { SavedRooms } from '../src/contracts.ts';
 import {
+  dropUsedStateFile,
   parseSavedRooms,
   STATE_FILE_MAX_AGE_MS,
   takeStateFile,
@@ -490,5 +491,30 @@ describe('the state file on disk', () => {
     writeFileSync(join(dir, 'rooms-state.json.4242.tmp'), 'half a file');
     expect(takeStateFile(file, CHECK)).toEqual({ kind: 'ok', state: state() });
     expect(readdirSync(dir).sort()).toEqual([...kept, 'rooms-state.json.used'].sort());
+  });
+
+  it('deletes the used file after a restore, and only a regular file', () => {
+    writeStateFile(file, state());
+    expect(takeStateFile(file, CHECK).kind).toBe('ok');
+    expect(dropUsedStateFile(file)).toBeNull();
+    expect(readdirSync(dir)).toEqual([]);
+    // Nothing to delete.
+    expect(dropUsedStateFile(file)).toBeNull();
+
+    // A folder or a link in its place isn't one the server made.
+    mkdirSync(`${file}.used`);
+    expect(dropUsedStateFile(file)).toBeNull();
+    rmSync(`${file}.used`, { recursive: true });
+    writeFileSync(join(dir, 'real.json'), 'kept');
+    symlinkSync(join(dir, 'real.json'), `${file}.used`);
+    expect(dropUsedStateFile(file)).toBeNull();
+    expect(readdirSync(dir).sort()).toEqual(['real.json', 'rooms-state.json.used']);
+    rmSync(`${file}.used`);
+
+    // One it can't delete stays, and the reason goes to the log.
+    writeFileSync(`${file}.used`, 'used');
+    chmodSync(dir, 0o500);
+    expect(dropUsedStateFile(file)).toMatch(/^EACCES/);
+    expect(existsSync(`${file}.used`)).toBe(true);
   });
 });

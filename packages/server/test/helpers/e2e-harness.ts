@@ -15,7 +15,13 @@ import {
   type Scheduler,
   socketTransport,
 } from '@folktown/netcode';
-import { type JoinRequest, MsgType } from '@folktown/shared/net';
+import {
+  createSnapshot,
+  decodeSnapshot,
+  type JoinRequest,
+  MsgType,
+  type Snapshot,
+} from '@folktown/shared/net';
 import { WebSocket } from 'ws';
 import { loadConfig } from '../../src/config.ts';
 import { silentLogger } from '../../src/log.ts';
@@ -107,7 +113,7 @@ export interface ByteMeter {
   /** Bytes, summed. */
   total: number;
   max: number;
-  /** Each snapshot's tick, in the order they came. */
+  /** Each snapshot's tick, in the order they came; -1 for one the codec refuses. */
   ticks: number[];
 }
 
@@ -121,9 +127,22 @@ export interface TestClient {
   readonly snapshots: ByteMeter;
 }
 
+/**
+ * The snapshot's tick, decoded into `scratch`; -1 if the codec refuses it. It never throws, so
+ * the meter can't keep a frame from the NetClient, which reports a bad one itself.
+ */
+function snapshotTick(bytes: Uint8Array, scratch: Snapshot): number {
+  try {
+    return decodeSnapshot(bytes, scratch).tick;
+  } catch {
+    return -1;
+  }
+}
+
 /** A WebSocket to `url` through the lag simulator, its snapshots counted into `meter`. */
 function openLink(url: string, lag: LagOptions | undefined, seed: number, meter: ByteMeter) {
   const socket = new WebSocket(url);
+  const scratch = createSnapshot();
   socket.on('error', () => {}); // reported through the close event
   socket.on('message', (data, isBinary) => {
     if (!isBinary) return;
@@ -136,9 +155,7 @@ function openLink(url: string, lag: LagOptions | undefined, seed: number, meter:
     meter.count++;
     meter.total += bytes.length;
     if (bytes.length > meter.max) meter.max = bytes.length;
-    meter.ticks.push(
-      new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength).getUint32(1, true),
-    );
+    meter.ticks.push(snapshotTick(bytes, scratch));
   });
   const transport = lagsim(
     socketTransport(socket),

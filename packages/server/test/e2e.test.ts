@@ -734,13 +734,14 @@ async function restartRoom(): Promise<void> {
       .sort((x, y) => (x.slot as number) - (y.slot as number));
     expect(saved.seats).toEqual(seats);
 
-    // The next server opens the room again before it listens, with three new bots.
+    // The next server opens the room again before it handles any connection, with three new bots.
     const ts2 = await startTestServer(world, deps, env, overrides);
     servers.push(ts2);
     const restartMs = performance.now() - drainFrom;
     expect(ts2.server.restored).toMatchObject({ rooms: 1, seats: 2, skipped: 0 });
+    // Every room came back, so the used file is deleted too.
     expect(existsSync(stateFile)).toBe(false);
-    expect(existsSync(`${stateFile}.used`)).toBe(true);
+    expect(existsSync(`${stateFile}.used`)).toBe(false);
     expect(ts2.rooms).toHaveLength(1);
     const room2 = ts2.rooms[0] as Room;
     expect(room2.describe()).toMatchObject({

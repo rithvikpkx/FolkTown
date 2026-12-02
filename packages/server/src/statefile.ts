@@ -6,7 +6,9 @@
  * once at startup, before it handles any connection. It first moves the file aside to
  * `<file>.used`, so a restore that crashes the server can't happen again on the next start, and
  * only then checks it and opens the rooms again. Anything there but a regular file (a folder, a
- * link) is refused and left as it is.
+ * link) is refused and left as it is. Once every room in it is open again, `<file>.used` is
+ * deleted, since it holds Resume tokens; after a refused file, a room that wasn't restored or a
+ * failed restore it stays, for a post-mortem.
  *
  * The check is strict and all or nothing. The whole file is left unused if it is:
  * - older than `STATE_FILE_MAX_AGE_MS`;
@@ -354,6 +356,21 @@ export function takeStateFile(file: string, check: StateCheck): TakenState {
   return parsed.ok
     ? { kind: 'ok', state: parsed.state }
     : { kind: 'refused', reason: parsed.reason };
+}
+
+/**
+ * Deletes `<file>.used`, for after a restore that opened every room in it: the rooms run again,
+ * and its Resume tokens needn't stay on disk. Anything there but a regular file isn't one the
+ * server made and is left as it is. Returns why the file couldn't be deleted, or null.
+ */
+export function dropUsedStateFile(file: string): string | null {
+  const used = `${file}.used`;
+  try {
+    if (lstatSync(used).isFile()) unlinkSync(used);
+    return null;
+  } catch (err) {
+    return errorCode(err) === 'ENOENT' ? null : message(err);
+  }
 }
 
 /**

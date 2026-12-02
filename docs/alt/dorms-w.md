@@ -303,6 +303,43 @@ Saved shots:
 - The entrance comparison camera now sits on the photo's SE diagonal (fov 75), but the photo's lens is wider still, so the canopy proportions are only checked roughly. The soffit still renders a shade greyer than the sunlit cream in the photo.
 - No interiors.
 
+## Ag Mall strip (`ag-mall`, centre (-68, 565))
+
+This module covers Agricultural Mall Drive from University St (x -157) to Marsteller St (x 20) and from z 530.6 to z 598: both drives, the central lawns, Horticulture Drive, the walks, and the Transformation sculpture and its planter. The buildings around it are separate modules.
+
+**Layout.** The drive edges, the parking and the planter were measured from the Esri and IndianaMap orthos at 0.15 m/px. Walks and trees come from OSM, with trees pushed at least 1.2 m clear of the drives. Every vertex is draped on the terrain, and `update` re-drapes once on the first frame so that pads flattened late by neighbouring modules are picked up.
+
+**Surfaces.**
+- The drives are sun-bleached light-grey asphalt with irregular black crack-seal lines, matching the corner photo.
+- The walks are concrete on 2 m cells with world-planar UVs, so overlapping walks line up.
+- The curbs are precast concrete, painted yellow on the returns at Horticulture Drive.
+
+**Markings.** Parallel-parking T ticks run every 6.7 m. Cars fill about 80% of the bays (62 cars). There are continental crosswalks at the University St and Marsteller ends.
+
+**Transformation (Faustino Aizkorbe, 2002).**
+- A dark grey-green patina slab tapers up to 10 m, with a lower pier behind it and three offset blocks stacked on the west side.
+- It stands in a planter with a split-face block retaining wall (0.2 m courses, running bond).
+- Around the planter: a grey river-stone strip, mulch, boulders at the west end, shrubs, prairie grasses, uplights, and four Purdue post-top lanterns on white bases.
+
+**Signs.** The black-and-gold blade sign (AGRICULTURAL MALL DR / MARSTELLER ST) and the stop sign stand at the NE corner. The stop sign has a plain steel back.
+
+**Other.** The white modular office building in the west island (x -150..-135) has a north landing, a ramp and rails.
+
+**Budget.** 39.2k tris near and 1.6k far (FAR 300), 26 draws near and 4 far. There are 101 solids: the planter, the sculpture, the white building, the cars and the tree trunks.
+
+**Shots.**
+- `agmall-corner.jpg` and `agmall-planter.jpg`: photo beside render.
+- `agmall-air.jpg` and `agmall-drive.jpg`: renders.
+- `agmall-world.jpg`: in-world aerial from the NE.
+
+**Gaps.**
+- The lamp positions along the grass strips are assumed: one every 28 m.
+- The University St blade sign is by analogy with the Marsteller corner. It was not observed.
+- An object that looked like a display aircraft on the University St west lawn could not be confirmed from the ortho, so it was omitted.
+- The use of the white modular building is unknown.
+- The sculpture's curved front face is approximated by a tapered box.
+- The lanterns use the kit's generic post-top lamp.
+
 ## Assets
 
 No new binary assets. Every texture is generated on canvas in code or is a shared CC0 texture already in the repo.
@@ -315,5 +352,7 @@ No new binary assets. Every texture is generated on canvas in code or is a share
 | `public/campus/hifi/academic-core/univ-slate-col.jpg`, `-nrm.jpg` (shared) | First Street Towers slate-look roofs (tinted lighter) | https://polyhaven.com/a/roof_slates_03 | Poly Haven | CC0 |
 | kit `pbr('concrete034')` (existing) | First Street Towers limestone bays and trim | ambientCG concrete034 | ambientCG | CC0 |
 | brick, limestone, membrane, sign, glass and window textures | all modules | generated in code (`canvasTex`) | dorms-w | n/a |
+
+The Ag Mall reference photos (`reference/alt/agmall/sources.txt`, all `needs-clearance`) are reference only and appear only in the comparison shots.
 
 Reference photographs, which are not shipped in the build, are listed with URL, author and licence in each `reference/alt/<building>/sources.txt` (fowler and hanley: mostly `needs-clearance`, the Hanley commons photo is CC0; fst: 29 files, only `commons-meredith-s-view-fste-east.jpg` by Shocksingularity is CC0, the rest are `needs-clearance`). Files marked `needs-clearance` there are reference only and appear in the build only as side-by-side comparison shots in `docs/alt/shots/dorms-w/`.

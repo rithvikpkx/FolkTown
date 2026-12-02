@@ -416,6 +416,13 @@ Per-team asset lists, copied from each team report in `docs/alt/`. Anything mark
 | Esri World Imagery ortho tiles (roof-plan reference only, not shipped; `data/raw/alt-academic-core/hovde/ortho20.jpg`) | https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer | Esri, Maxar, Earthstar Geographics | needs-clearance (reference use only) |
 | Beering assets | see `docs/alt/academic-core/beering.md` | | |
 | Krannert assets (recoloured textures, reference photos) | see `docs/alt/academic-core/krannert.md` | | |
+| Rawls textures `hifi/rawls/` (brick, stone) | https://polyhaven.com/a/red_brick, https://polyhaven.com/a/beige_wall_001 (toned in a script), see `docs/alt/academic-core/rawls.md` | Poly Haven | CC0 |
+| Rawls reference photos (not shipped) | `reference/alt/rawls/sources.txt` | various | needs-clearance unless listed |
+| Lilly textures `hifi/lilly/` and reference photos | see `docs/alt/academic-core/lilly.md` (Poly Haven red_brick / beige_wall_001 retoned, CC0; photos needs-clearance) | | |
+| Knoy: shared `academic-core/brick` tinted, parallax glass, canvas flag, far walls | as above / generated in code | Poly Haven / FolkTown | CC0 / n/a |
+| Knoy reference photos (not shipped) `reference/alt/knoy/` | Flickr, listed in `reference/alt/knoy/sources.txt` | boilermakerWes (CC BY-NC-ND 2.0, 3 photos), artistmac (CC BY-SA 2.0, 2 photos), BoilerMap, sarbruis, shlake, Purdue Polytechnic | CC BY-NC-ND / CC BY-SA; the rest needs-clearance |
+| Knoy Esri ortho `reference/alt/knoy/aerial-esri.jpg` (reference only) | https://services.arcgisonline.com/arcgis/rest/services/World_Imagery/MapServer | Esri, Maxar et al. | needs-clearance (reference use only) |
+| Elliott reference photos (not shipped) `reference/alt/elliott/` | `reference/alt/elliott/sources.txt` | various | needs-clearance unless listed |
 | Wetherill assets | see `docs/alt/academic-core/wetherill.md` | | |
 | Heavilon site assets | see `docs/alt/academic-core/heavilon-site.md` | | |
 | Stanley Coulter textures `hifi/stanley-coulter/stone-*`, `tile-*` (H1) | see H1 notes in `stanley-coulter.js` header; brick now the shared `academic-core/brick` | | as recorded by H1 / needs-clearance if unknown |
@@ -829,6 +836,31 @@ msktd-dsai-exterior-v16.jpg | https://www.msktd.com/portfolio/purdue-university-
 12-context-dusk-aerial.jpg | https://www.flickr.com/photos/ataindy/4062110968/ | https://live.staticflickr.com/2687/4062110968_640358c17d_b.jpg | Flickr JFeister John Feister | All rights reserved (Flickr) [needs-clearance] | Elevated dusk view (caption: 'From left to right: Earhart Hall, First Street Towers, and Harrison Hall'): Earhart at left, lawn walks and lamps between halls (1024x683)
 ```
 
+### elliott (20 files, 10 needs-clearance)
+
+```text
+drum-sw-front.jpg	https://commons.wikimedia.org/wiki/File:Hall_of_Music,_Purdue.JPG	Amerique (also on Flickr as ejojola/3741398573, CC BY 2.0)	CC BY 3.0	SW drum lobby, oblique from the W across the 3rd St loop drive; lower hipped red-tile wing at left, tall brick auditorium block behind, 2009
+drum-sw-front-2.jpg	https://www.flickr.com/photos/tracilawson/46268897/	tracilawson	needs-clearance	SW drum lobby near frontal, looking NE from the drive; central limestone entrance surround, pilaster strips, red-tile ring roof
+drum-sw-autumn.jpg	https://www.flickr.com/photos/46322885@N00/65297692/	BoilerMap	needs-clearance	SW drum frontal from the parking lot, autumn; drum, stone base storey, auditorium block above with flat parapet
+drum-sw-banners.jpg	https://www.flickr.com/photos/courthouselover/55092301469/	courthouselover	needs-clearance	SW drum with concert banners, from across the 3rd St loop crosswalk; low wings both sides
+drum-night-belltower.jpg	https://www.flickr.com/photos/boilermakerwes/3609457566/	boilermakerWes	CC BY-NC-ND 2.0	drum lit at night with curved PURDUE UNIVERSITY HALL OF MUSIC lettering; Bell Tower visible to the right (E)
+distant-sw-3rd-st-loop.jpg	https://www.flickr.com/photos/sahans/1116815631/	sahans	CC BY-NC-ND 2.0	distant view from the SW across the 3rd St loop and parking; whole drum plus auditorium block roofline and cornice
+se-side-long.jpg	https://www.flickr.com/photos/courthouselover/53920054134/	courthouselover	needs-clearance	SE long side looking N; statue bay at left, limestone base storey, plain brick wall with small vents, modern flat canopy at the NE end (right)
+se-statue-bay-oblique.jpg	https://www.flickr.com/photos/46322885@N00/64945444/	BoilerMap	needs-clearance	SE long side from the S end, oblique looking NE; statue bay, stair down to the walk, limestone base, autumn trees
+se-statue-bay-elevation.jpg	https://commons.wikimedia.org/wiki/File:Purdue_University,_West_Lafayette,_Indiana,_Estados_Unidos,_2012-10-15,_DD_17.jpg	Diego Delso	CC BY-SA 3.0	SE statue bay, straight elevation; six limestone pilasters, three niches with statues, frieze, base with three doors
+se-statue-bay-2.jpg	https://www.flickr.com/photos/david44149/39838705851/	David441491	CC BY-NC-ND 2.0	SE statue bay, near frontal, slightly from below; cornice with square stone medallions above
+statue-niches.jpg	https://www.flickr.com/photos/8405842@N02/8640150783/	jkozik	needs-clearance	SE statue bay close-up of the three niches and the base-storey doors
+statue-single.jpg	https://www.flickr.com/photos/david44149/38939887435/	David441491	CC BY-NC-ND 2.0	single limestone statue in its brick niche, SE bay (texture/detail reference)
+statues-detail.jpg	https://www.flickr.com/photos/walindsey/166501639/	walindsey	needs-clearance	the three statues close-up, SE bay
+carving-detail.jpg	https://www.flickr.com/photos/walindsey/166501630/	walindsey	needs-clearance	carved limestone anthemion/scroll panel (ornament detail)
+entrance-deco-door.jpg	https://www.flickr.com/photos/boilermakerwes/3608639287/	boilermakerWes	CC BY-NC-ND 2.0	Art Deco limestone doorway with musical-note relief and PURDUE BANDS lettering, steps and side benches; bands admin office door
+entrance-deco-door-2.jpg	https://www.flickr.com/photos/tracilawson/46268929/	tracilawson	needs-clearance	same PURDUE BANDS doorway close-up, Hall of Music logo on the glass doors
+bands-sign.jpg	https://www.flickr.com/photos/boilermakerwes/3608684285/	boilermakerWes	CC BY-NC-ND 2.0	carved PURDUE BANDS lintel with music-staff relief, detail
+postcard-oblique-1930s.jpg	https://commons.wikimedia.org/wiki/File:Hall_of_Music_and_administration_building,_Purdue_University,_West_Lafayette,_Indiana_(77510).jpg	Tichnor Brothers, publisher (Boston Public Library)	Public domain	1930s-40s linen postcard, oblique from the SE; statue side, drum at left, Hovde Hall (administration) at right/NE; shows red hipped roofs (idealised)
+skyline-from-hawkins-south.jpg	https://commons.wikimedia.org/wiki/File:Purdue_University_from_Hawkins_Hall.jpg	JMoga11	CC BY-SA 4.0	distant skyline from Hawkins Hall 13th floor looking N; Bell Tower centre; Elliott roofline identification tentative
+aerial-esri.jpg	https://services.arcgisonline.com/arcgis/rest/services/World_Imagery/MapServer	Esri World Imagery (Maxar et al.), via reference/alt/tools/aerial.py	needs-clearance	vertical aerial, game x -200..50, z -200..50 at 4 px/m, 50 m grid; north up; imagery offset ~10-15 m from OSM
+```
+
 ### folk-field (4 files, 4 needs-clearance)
 
 ```text
@@ -1028,6 +1060,28 @@ context-site-plan.jpg	http://context-design.com/wp-content/uploads/2023/12/Purdu
 22.jpg	https://commons.wikimedia.org/wiki/File:Purdue_Egrfountain_jc.jpg	Geek404	CC BY-SA 3.0	2722x1814
 ```
 
+### knoy (17 files, 12 needs-clearance)
+
+```text
+entrance-court-spring.jpg	https://www.flickr.com/photos/boilermakerwes/3608675023/	boilermakerWes	CC BY-NC-ND 2.0	main entrance down the ramped walk with brick planter walls and black rails; KNOY HALL OF TECHNOLOGY on the canted brick band, redbud and maple, spring
+entrance-snow.jpg	https://www.flickr.com/photos/boilermakerwes/3609465860/	boilermakerWes	CC BY-NC-ND 2.0	main entrance frontal in snow; recessed glazed doors under the lettered brick band, low brick walls with stone coping, rails
+distant-snow-lawn.jpg	https://www.flickr.com/photos/boilermakerwes/3608643465/	boilermakerWes	CC BY-NC-ND 2.0	distant view across the lawn and black iron fence in snowfall, stepped ribbon-window floors behind trees (likely from N Grant St / Northwestern Ave side)
+tower-ribbon-windows-autumn.jpg	https://www.flickr.com/photos/46322885@N00/65322569/	BoilerMap	needs-clearance	tall brick block corner with three ribbon-window bands and plain brick stair tower, evergreens, walk; older building at right
+entrance-court-flag.jpg	https://www.flickr.com/photos/46322885@N00/65325217/	BoilerMap	needs-clearance	entrance court with flagpole above the low wing, stepped upper block at left, lettering under trees
+lettering-sloped-fascia.jpg	https://www.flickr.com/photos/sarbruis/1131090653/	sarbruis	needs-clearance	close-up of KNOY HALL OF TECHNOLOGY aluminium letters on the brick band; stepped parapets with stone coping above
+entrance-court-walk.jpg	https://www.flickr.com/photos/sarbruis/1131922338/	sarbruis	needs-clearance	walk into the entrance court; upper block with long ribbon window, angled sloped-brick wing at right
+corner-side-door.jpg	https://www.flickr.com/photos/46322885@N00/69087768/	BoilerMap	needs-clearance	plain brick corner with ribbon windows and a secondary door, concrete ramp and block benches (secondary/side entrance)
+alley-nuclear-eng.jpg	https://www.flickr.com/photos/46322885@N00/65322312/	BoilerMap	needs-clearance	narrow walk between Knoy (right, tall brick with narrow windows and stair) and the older Nuclear Engineering Building (left); cupola beyond
+entrance-lettering-canted.jpg	https://www.flickr.com/photos/shlake/4757037379/	shlake	needs-clearance	canted brick band with lettering over the recessed entrance, planters and rail, from low angle
+sloped-wall-detail.jpg	https://www.flickr.com/photos/26329029@N06/27185116045/	artistmac	CC BY-SA 2.0	sloped brick roof/wall planes meeting at an angle, ribbon window strip; brick texture detail
+entrance-stepped-facade.jpg	https://www.flickr.com/photos/26329029@N06/27151870146/	artistmac	CC BY-SA 2.0	main entrance frontal; stepped setbacks, stone-coped sloped band with lettering, red Japanese maples
+aerial-oblique-2009.jpg	https://www.flickr.com/photos/techpurdue/52386847923/	Purdue Polytechnic	needs-clearance	2009 oblique aerial over campus, autumn (titled Knoy-aerial); Knoy among the brick blocks in the lower middle
+aerial-oblique-2009-wide.jpg	https://www.flickr.com/photos/techpurdue/52386709593/	Purdue Polytechnic	needs-clearance	wider version of the same 2009 aerial; Bell Tower and Ross-Ade area visible for orientation
+distant-street-monument.jpg	https://www.flickr.com/photos/46322885@N00/65323952/	BoilerMap	needs-clearance	from across the street (N Grant St / Northwestern Ave); brick monument sign, iron fence, flag, building behind autumn trees
+distant-street-flag.jpg	https://www.flickr.com/photos/46322885@N00/64954988/	BoilerMap	needs-clearance	from across the street; long low dark-brick facade with ribbon windows, raised blocks, flagpole, traffic light at the corner
+aerial-esri.jpg	https://services.arcgisonline.com/arcgis/rest/services/World_Imagery/MapServer	Esri World Imagery (Maxar et al.), via reference/alt/tools/aerial.py	needs-clearance	vertical aerial, game x 150..380, z -180..50 at 4 px/m, 50 m grid; north up; imagery offset ~10-15 m from OSM
+```
+
 ### kozuch (1 files, 1 needs-clearance)
 
 ```text
@@ -1065,6 +1119,17 @@ w0e7b3379.jpg	https://mbagradschools.com/wp-content/uploads/2024/02/Krannert-Sch
 commons-lambert-01.jpg | https://commons.wikimedia.org/wiki/File:Purdue_fieldhouse_and_gymnasium,_Purdue_University,_West_Lafayette,_Indiana_(77515).jpg | Tichnor Brothers, Publisher | Public domain
 ps-lambert-p00.jpg | https://purduesports.com/facilities/lambert-fieldhouse | Purdue Athletics | needs-clearance
 ps-lambert-p01.jpg | https://purduesports.com/facilities/lambert-fieldhouse | Purdue Athletics | needs-clearance
+```
+
+### lilly (6 files, 6 needs-clearance)
+
+```text
+l8ade1217.jpg	https://bloximages.newyork1.vip.townnews.com/purdueexponent.org/content/tncms/assets/v3/editorial/a/d1/ad167314-1c27-11e8-af9b-07d5a9732e0b/5a960768cd213.image.jpg (page https://www.purdueexponent.org/campus/general_news/life-sciences-cancer-research-state-lawmakers-purdue-northwest-west-lafayette-fort-wayne/article_5bf35aca-5f13-11ef-8698-07a3ddc0e48f.html)	unknown	needs-clearance (reference only)
+l8d13b76f.jpg	https://assets.change.org/photos/4/ap/lc/msaPlCPWnmVJEum-1600x900-noPad.jpg?1491586556 (page https://www.change.org/p/mitch-daniels-president-make-lilly-hall-great-again)	unknown	needs-clearance (reference only)
+l1324ee2f.jpg	https://catholicscientists.org/content/uploads/2024/04/2017-04-13.jpg (page https://catholicscientists.org/event/lecture-on-april-9-2024-at-purdue-university-in-west-lafayette-in/)	unknown	needs-clearance (reference only)
+l0533591a.jpg	https://ag.purdue.edu/department/agry/_media/lilly-hall-800x533.jpg (page https://ag.purdue.edu/news/department/agry/2023/12/agronomy-looking-back-2023.html)	unknown	needs-clearance (reference only)
+l53a70738.jpg	https://localist-images.azureedge.net/photos/40101321425101/card@2x/664571f3c366ffcf70b6e10249618059f4578f2c.jpg (page https://events.purdue.edu/lilly_hall_of_life_sciences)	unknown	needs-clearance (reference only)
+l7e48c348.jpg	https://i.etsystatic.com/6165452/r/il/d6f87f/3838444701/il_1080xN.3838444701_bd9q.jpg (page https://www.etsy.com/listing/1196694164/lilly-hall-purdue-university-west)	unknown	needs-clearance (reference only)
 ```
 
 ### mackey (29 files, 26 needs-clearance)
@@ -1252,10 +1317,16 @@ walc-ref-potter-sw-corner.jpg | copy of reference/hifi-v2/exteriors/walc/05-sout
 (scratch only, not committed) Esri World Imagery crops via tools/alt-academic-eng/ortho.py; IndianaMap 2023 ortho (CC0); USGS 3DEP LiDAR roof raster data/pilot/roofs.json
 ```
 
-### rawls (1 files, 0 needs-clearance)
+### rawls (7 files, 6 needs-clearance)
 
 ```text
 01.jpg	https://commons.wikimedia.org/wiki/File:Rawls_Hall,_Purdue_University.png	Huw Williams (Huwmanbeing)	Public domain	2500x1500
+r0a50d2fc.jpg	https://www.goodyclancy.com/wp-content/uploads/2023/07/Purdue_Rawls-Hall_Goody-Clancy.jpg (page https://www.goodyclancy.com/project/rawls-hall-krannert-school-of-management/)	unknown	needs-clearance (reference only)
+ra0283219.jpg	https://bloximages.newyork1.vip.townnews.com/purdueexponent.org/content/tncms/assets/v3/editorial/f/e3/fe30da18-4361-11ec-8b24-a72be7dd4cda/618dd445b1320.image.jpg?resize=750%2C500 (page https://www.purdueexponent.org/campus/krannert-bathroom-vandalized-on-wednesday/article_05f07358-90e7-11ec-b888-33eb317da69c.html)	unknown	needs-clearance (reference only)
+rdff4fa00.jpg	http://guptayuvraj.github.io/post/images/rawlshall.jpg (page http://guptayuvraj.github.io/post/Orientation-Day-1/)	unknown	needs-clearance (reference only)
+ra3d1c62a.jpg	https://find-mba.com/media/cache/socialmedia/uploads/media/school/0001/07/rawls_hall,_purdue_university-7fcc1.jpeg (page https://find-mba.com/board/usa/purdue-launches-one-year-mba-for-stem-professionals-32640?_firewall_context=security.firewall.map.context.main&_security_firewall_run=_security_user)	unknown	needs-clearance (reference only)
+raf6bd78f.jpg	https://fastly.4sqi.net/img/general/600x600/38906921_g2fjYb0l6NV9BmRujX5ppp9dEFesF5jl3J8vtFd60FY.jpg (page https://foursquare.com/twittalessrudy/list/purdue-academic-buildings)	unknown	needs-clearance (reference only)
+r68b56369.jpg	https://frpinc.com/static/6cbbe74743f0f7c778c11bf79e08b07a/2f1b1/hec_purdue_krannert_04-min-scholer.jpg (page https://frpinc.com/projects/rawls-hall-krannert-school-of-management/)	unknown	needs-clearance (reference only)
 ```
 
 ### ross-ade (15 files, 11 needs-clearance)

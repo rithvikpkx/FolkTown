@@ -159,6 +159,7 @@ const SG = {
   tiller: [300, 330, 1290, 620], purdueW: [1300, 330, 2048, 620], tunnel: [0, 630, 1000, 760], purdueG: [1010, 630, 2048, 760],
   puTower: [0, 770, 1024, 880], raTower: [1024, 770, 2048, 880], raWhite: [0, 890, 1100, 1010], gate: [1110, 890, 1500, 1010], tix: [1510, 890, 2048, 1010],
   Pdark: [0, 1020, 290, 1280], raStack: [300, 1020, 1000, 1280],
+  gates: [0, 1, 2, 3, 4, 5].map((i) => [1010 + (i % 3) * 345, 1025 + (i >= 3 ? 130 : 0), 1350 + (i % 3) * 345, 1145 + (i >= 3 ? 130 : 0)]),
 };
 function signTex() {
   return canvasTex(2048, 1280, (g) => {
@@ -185,6 +186,8 @@ function signTex() {
     const sil = { fill: '#eceded', strokes: [['#8f959b', 4]], spacing: 8 };
     blockText(g, 'ROSS-ADE', 650, 1085, 660, 110, sil);
     blockText(g, 'STADIUM', 650, 1215, 600, 110, sil);
+    // lettered gate signs (gold panel, black caps)
+    SG.gates.forEach((r, i) => { g.fillStyle = '#cfb991'; g.fillRect(r[0], r[1], r[2] - r[0], r[3] - r[1]); g.fillStyle = '#111'; g.fillRect(r[0] + 6, r[1] + 6, r[2] - r[0] - 12, 6); blockText(g, 'GATE ' + 'ABCDEF'[i], (r[0] + r[2]) / 2, (r[1] + r[3]) / 2 + 4, r[2] - r[0] - 40, 84, { fill: '#111', spacing: 4 }); });
   }, { repeat: false });
 }
 // emissive atlas: board screen, ribbon boards, LED strips
@@ -293,6 +296,7 @@ export async function build(G = {}, zone = {}) {
   // each section a slightly different weathered tone so the bowl reads in sections
   const benchCol = (p, k) => {
     if ((p.g === 'W' && p.i >= 2 && p.i <= 7 && k > 1 && k < 40) || (p.g === 'E' && p.i >= 2 && p.i <= 7 && k > 1 && k < CA)) return c.tan;
+    if (k > 1 && k < CA && ((p.g !== 'E' && p.g !== 'W' && (p.i + (p.corner ? 1 : 0)) % 2 === 0) || ((p.g === 'E' || p.g === 'W') && (p.i < 2 || p.i > 7)))) return c.seat;
     return shade(c.alu, 1 - 0.045 * ((p.i * 2 + p.g.length) % 3) - (k > CA ? 0.03 : 0));
   };
   for (let pi = 0; pi < PIECES.length; pi++) {
@@ -318,7 +322,7 @@ export async function build(G = {}, zone = {}) {
             const y = h + 0.42, col = benchCol(p, k);
             qn(NB.bench, P3(p, ba, d0 + 0.38, y), P3(p, bb, d0 + 0.38, y), P3(p, bb, d0 + 0.74, y), P3(p, ba, d0 + 0.74, y), up, undefined, col);
             qn(NB.bench, P3(p, ba, d0 + 0.38, y - 0.12), P3(p, bb, d0 + 0.38, y - 0.12), P3(p, bb, d0 + 0.38, y), P3(p, ba, d0 + 0.38, y), inward, undefined, shade(col, 0.75));
-            if (col === c.tan) qn(NB.bench, P3(p, ba, d0 + 0.8, y + 0.02), P3(p, bb, d0 + 0.8, y + 0.02), P3(p, bb, d0 + 0.82, y + 0.42), P3(p, ba, d0 + 0.82, y + 0.42), inward, undefined, shade(col, 0.9));
+            if (col === c.tan || col === c.seat) qn(NB.bench, P3(p, ba, d0 + 0.8, y + 0.02), P3(p, bb, d0 + 0.8, y + 0.02), P3(p, bb, d0 + 0.82, y + 0.42), P3(p, ba, d0 + 0.82, y + 0.42), inward, undefined, shade(col, 0.9));
           }
         }
         // aisle half-step (back half of the tread below, at mid height) at piece ends
@@ -520,13 +524,23 @@ export async function build(G = {}, zone = {}) {
     qn(NB.steel, [ca[0], yc - 0.01, ca[1]], [cb[0], yc - 0.01, cb[1]], [cc[0], yc - 0.01, cc[1]], [cd[0], yc - 0.01, cd[1]], [0, -1, 0], undefined, c.steelL);
     wall(NB.steel, cd, cc, yc - 0.35, yc + 0.05, n, 0.5, c.steel);
     const sm = at(L / 2, 0.12), gi = BLD.indexOf(id);
-    sign(NB.sign, sm[0], sm[1], n, 3.4, yc + 0.35, yc + 1.4, gi % 3 === 1 ? SG.tix : SG.gate, 0.04);
+    sign(NB.sign, sm[0], sm[1], n, 3.4, yc + 0.35, yc + 1.4, gi % 3 === 1 ? SG.tix : SG.gates[(gi - Math.floor((gi + 1) / 3)) % 6], 0.04);
     // brick piers every ~6 m on every face (buttressed look of the concourse buildings), concrete caps
     for (let e = 0; e < ring.length; e++) {
       const A2 = ring[e], B2 = ring[(e + 1) % ring.length], Le = Math.hypot(B2[0] - A2[0], B2[1] - A2[1]); if (Le < 4) continue;
       const ue = [(B2[0] - A2[0]) / Le, (B2[1] - A2[1]) / Le]; let ne = [ue[1], -ue[0]];
       const me = [(A2[0] + B2[0]) / 2 + ne[0] * 0.5, (A2[1] + B2[1]) / 2 + ne[1] * 0.5]; if (inPoly(me[0], me[1], ring)) ne = [-ne[0], -ne[1]];
       const np = Math.max(2, Math.round(Le / 6) + 1);
+      if (e !== bi) for (let j = 0; j < np - 1; j++) { // window rhythm between the piers: white frame, dark glass, concrete sill
+        const s1 = 0.4 + ((Le - 0.8) * (j + 0.5)) / (np - 1), hw = Math.min(1.1, ((Le - 0.8) / (np - 1)) / 2 - 0.9); if (hw < 0.4) continue;
+        const q = [A2[0] + ue[0] * s1, A2[1] + ue[1] * s1], gw = ter(...q);
+        if (gw + 1.1 < gmin - 0.2 || gw + 2.9 > top - 1.0) continue;
+        const P = (o, d) => [q[0] + ue[0] * o + ne[0] * d, q[1] + ue[1] * o + ne[1] * d];
+        wall(NB.steel, P(-hw - 0.1, 0.03), P(hw + 0.1, 0.03), gw + 1.0, gw + 2.9, ne, 0.5, c.white2);
+        wall(NB.steel, P(-hw, 0.05), P(hw, 0.05), gw + 1.1, gw + 2.8, ne, 0.5, c.dark);
+        wall(NB.steel, P(-0.03, 0.06), P(0.03, 0.06), gw + 1.1, gw + 2.8, ne, 0.5, c.white2);
+        wall(NB.panel, P(-hw - 0.15, 0.12), P(hw + 0.15, 0.12), gw + 0.88, gw + 1.0, ne, 0.5, c.conc2);
+      }
       for (let j = 0; j < np; j++) {
         const sp = 0.4 + ((Le - 0.8) * j) / (np - 1);
         if (e === bi && sp > s0 - 0.6 && sp < L - s0 + 0.6 && j > 0 && j < np - 1) continue; // keep the door bank clear
@@ -678,8 +692,9 @@ function buildTower(NB, FB, c, ter, TER) {
     }
   };
   wf(xb, z0, -13.2); wf(xb, 6.9, z1); wf(-105, -13.2, 6.9, false);
-  sign(NB.sign, -105, -3.15, [-1, 0], 11.2, TER + 14.6, TER + 18.8, SG.raStack, 0.08);
-  sign(NB.sign, -105, -3.15, [-1, 0], 8.4, TER + 5.6, TER + 13.1, SG.Pdark, 0.08);
+  sign(NB.sign, -105, -3.15, [-1, 0], 16.2, TER + 15.6, TER + 21.6, SG.raStack, 0.14);
+  sign(NB.sign, -105, -3.15, [-1, 0], 14.5, TER + 1.6, TER + 14.6, SG.Pdark, 0.14);
+  for (let z = -12.9; z < 6.8; z += 0.9) beam(NB.panel, [-105.04, TER - 0.2, z], [-105.04, par - 0.1, z], 0.07, 0.08, shade(c.metalD, 0.8)); // standing-seam ribs
   // field face top band with the two wordmarks (commons-ross-01)
   qn(NB.panel, [XT + 0.04, TER + 20.3, za], [XT + 0.04, TER + 20.3, zb], [XT + 0.04, top, zb], [XT + 0.04, top, za], [1, 0, 0], undefined, c.white);
   qn(FB.panel, [XT + 0.06, TER + 20.3, z0], [XT + 0.06, TER + 20.3, z1], [XT + 0.06, par, z1], [XT + 0.06, par, z0], [1, 0, 0], undefined, c.white);

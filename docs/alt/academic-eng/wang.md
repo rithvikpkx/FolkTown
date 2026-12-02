@@ -1,28 +1,45 @@
-# wang (WIP notes; no code yet)
+# wang: Seng-Liang Wang Hall
 
-Seng-Liang Wang Hall: OSM way/301932787, LiDAR height 23.9 m. CSO Architects, 2014. Address: 516 Northwestern Ave.
+OSM way/301932787, 516 Northwestern Ave. CSO Architects, 2014. DSM max 23.9 m (the radome on the silver tower), brick parapet 18.3 m.
 
-## Plan
-- Local frame origin O=(82.8,-383.1) on the mall grid, using the same V/U axes as the bhee kit.
-- In local (a,b) coordinates the footprint is about 31–33.5 m deep and 106.9 m long, with these features:
-  - SW storefront set-back at b 38–65.
-  - NE bump at b 43–60.
-  - SE tower at a 13.7–32.4, b 102–106.9.
+## Frame and massing
+- st frame of `lib/alt-academic-eng-phys-kit.js` (s along U = NW, t along V = NE). The OSM footprint is axis-aligned in it.
+- Brick body s 139.2 (SE end) to 242.8 (NW end), t 307.6 (Northwestern Ave face) to 338.6 (parking-lot face), four storeys to 18.3.
+- Entrance tower s 178 to 199.5, bumped out to t 305.2, coping 19.6, standing-seam barrel roof (axis along s, rise 2.1).
+- Glazed slot s 199.5 to 204.5 between the tower and the NW wing, full height.
+- Silver metal-panel tower s 136 to 151, t 321.2 to 339.9, 23.4 m, with the white radome (about 4.9 m across) on a drum.
+- NE barrel bay s 182.6 to 199.6, bumped to t 341.1, curtain wall over floors 2-4 and a double door.
+- Roof (z20 ortho): white membrane, two screened plant wells, two big fans at the NW end, air handlers, a white lift penthouse.
 
-## Roof (z20 ortho)
-- White roof.
-- Long mechanical well down the centre line, with two large fans at the NW end.
-- Barrel-roofed corner tower with a stair pavilion on the SW face, around b≈45.
-- A second barrel-roofed bay on the NE face.
-- Tall silver tower at the SE end carrying a white radome; this is the 23.9 m point.
+## Facade system (cso-01, cso-02, ded-s)
+- Ground floor: limestone colonnade, piers limestone to 2.95 m with brick heads, storefronts recessed 2.3 m behind light fascia panels, "PURDUE FEDERAL" signs, doors.
+- Limestone band at 3.95-4.55.
+- Floors 2-3: one tall window pair per bay (5.75-11.4) on a limestone sill, limestone head band.
+- Floor 4: window pairs (13.2-16.0) under limestone lintels.
+- Deep limestone cornice band and coping (17.3-18.3).
+- Window frames light silver grey; mixed red-brown brick.
+- Entrance tower: brick with a 3-bay curtain wall over floors 2-4 in a limestone surround, limestone piers on the ground floor, recessed lobby; the long grey canopy signed "Seng-Liang Wang Hall".
+- NE face (parking lot): punched brick ground floor with doors, the same window system above.
 
-## Facade (CSO photos 01/02, Purdue dedication photo)
-- Ground floor: precast/limestone piers with storefronts (Purdue Federal).
-- Upper floors: three floors of brick with paired dark windows in precast surrounds, topped by a precast cornice.
-- Glazed recessed entrance with a canopy signed "Seng-Liang Wang Hall".
-- Bollard-and-chain fence along Northwestern Ave.
+## Site
+- Northwestern Ave sidewalk, beds with lavender, shrubs and young honey locusts between cross walks, the plaza walk under the colonnade.
+- SE plaza: curved walk from the street to the silver tower door, bike racks, foundation beds, the "516" limestone monument.
+- Street lights at the curb, Purdue lanterns, benches, bins, OSM street trees.
+- The bollard-and-chain median fence on Northwestern Ave belongs to world.
+
+## Built (`hotspots/wang.js`, kit `lib/alt-academic-eng-wang-kit.js`)
+- All of the above. Far LOD (beyond 250 m): farTex walls, tower boxes, radome (178 tris, 8 draws). `view` from the Northwestern Ave sidewalk NW of the entrance, facing the tower.
+
+## Stats
+Near about 20.4k tris, 30 draws. Far 178 tris, 8 draws. Canvas textures only (windows, curtain wall, metal panels, standing seam, screens, signs), plus the shared walc brick and limestone.
+
+## Rounds
+1. First build vs cso-01, cso-02 and ded-s. Massing, tower, slot, silver tower and radome matched. Brick too orange, pier heads should be brick, frames too dark, silver panels too white, canopy too dark.
+2. Browner brick, brick pier heads over limestone, light silver frames, grey canopy fascia, greyer metal panels, poses matched to ded-s and cso-01.
 
 ## References
-All in `data/raw/alt-academic-eng/wang/web/`, all needs-clearance:
-- cso-01..08
-- dedication.jpg, from https://www.purdue.edu/uns/images/2014/wang-dedication.jpg
+`reference/alt/wang/` (cso-01, cso-02, ded-s, rib-s, with `sources.txt`); the rest in `data/raw/alt-academic-eng/wang/` (not committed). Not shipped, all needs-clearance:
+- cso-01..08: CSO Architects project page https://www.csoinc.net/projects/seng-liang-wang-hall/ (photographer not credited).
+- dedication.jpg / ded-s.jpg: Purdue news, https://www.purdue.edu/uns/images/2014/wang-dedication.jpg.
+- ribbon.jpg / rib-s.jpg: Purdue news ribbon cutting.
+- work/ortho-*.jpg: aerial crops for the roof plan (scratch only).

@@ -21,6 +21,7 @@ import {
   W, WR, stFace, stBox, stFill, holey, reveals, atlasQ, texQ, sweep, modillions, hipRoof, hipCaps,
   winAtlas, glassBlockTex, doorTex, namePanelTex, copperTex, spandrelTex, farTex, mulchTex, membraneTex,
   lantern, bench, bin, bikeRack, shrubs,
+  lightConcTex,
 } from './lib/alt-academic-eng-phys-kit.js';
 import { sealTex, ashlarTex, louvreTex, cwTex, modWinAtlas, coneTex, ringQ, voussoirs, arcFill, archSoffit, disc, lathe } from './lib/alt-academic-eng-frny-kit.js';
 
@@ -78,7 +79,7 @@ export async function build(G, zone) {
     plaq: std({ color: 0x5a4a36, roughness: 0.45, metalness: 0.6 }),
     lampG: std({ color: 0xfff6e0, emissive: 0xfff0c8, emissiveIntensity: 0.5, roughness: 0.2 }),
     glassD: std({ color: 0x1e262d, roughness: 0.05, metalness: 0.6, envMapIntensity: 1.4 }),
-    conc: std({ map: tex('walk/concrete-albedo.jpg'), color: 0xf2efe8, roughness: 0.95, ...POFF }),
+    conc: std({ map: lightConcTex(), roughness: 0.92, ...POFF }),
     pav: std({ map: tex('walk/pavers-albedo.jpg'), color: 0xd8b8a8, roughness: 0.95, ...POFF }),
     limeW: std({ map: tex('walk/walc/limestone-hifi.jpg'), color: 0xeedfc4, roughness: 0.88 }),
     limeG: std({ map: tex('walk/walc/limestone-hifi.jpg'), color: 0xc9bfae, roughness: 0.92 }),
@@ -329,7 +330,7 @@ export async function build(G, zone) {
     fBox(B.lime, f, -0.08, f.L + 0.08, -0.1, 0.1, 4.75, 5.05, KL);
     fq(B.brick2, fe[3], 0, 0, fe[3].L, 4.75, 0, KB2[0], KB2[1], 0);
     stFill(B.memb, ENT, 4.75, 0.3);
-    stFill(B.conc, rr(174.6, 181.4, 188.4, 189.6), 0.035, 0.4);
+    stFill(B.conc, rr(174.6, 181.4, 188.4, 189.6), 0.035, 0.25);
   }
   { // curved rough-ashlar limestone base (4.5 m) with coping, a smooth band and a grille door at its NW end
     let u = 0; const n = CRV.length;
@@ -367,11 +368,11 @@ export async function build(G, zone) {
   // ---------------------------------------------------------------- site (st)
   const Y = 0.03;
   stFill(B.lawn, rr(147.9, 226, 127.8, 197.2), 0.008, 0.25);
-  stFill(B.conc, rr(147.9, 226, 128.0, 130.15), Y, 0.4); // walk along the SW front, at the foot of the steps
-  stFill(B.conc, rr(147.9, 151.6, 160.95, 164.55), Y + 0.004, 0.4); // SE door walk
-  stFill(B.conc, rr(172.9, 226, 187.2, 196.9), Y, 0.4); // NE apron + footway
-  stFill(B.conc, rr(147.9, 172.9, 193.9, 196.9), Y, 0.4);
-  stFill(B.conc, rr(166, 172.9, 191.7, 193.9), Y, 0.4);
+  stFill(B.conc, rr(147.9, 226, 128.0, 130.15), Y, 0.25); // walk along the SW front, at the foot of the steps
+  stFill(B.conc, rr(147.9, 151.6, 160.95, 164.55), Y + 0.004, 0.25); // SE door walk
+  stFill(B.conc, rr(172.9, 226, 187.2, 196.9), Y, 0.25); // NE apron + footway
+  stFill(B.conc, rr(147.9, 172.9, 193.9, 196.9), Y, 0.25);
+  stFill(B.conc, rr(166, 172.9, 191.7, 193.9), Y, 0.25);
   stBox(B.conc, 147.9, 226, 196.9, 197.1, 0, 0.14, 0.4); // curb
   { // planting bed along the ashlar base
     const out = CRV.map((p, i) => { const a = CRV[Math.max(0, i - 1)], b = CRV[Math.min(CRV.length - 1, i + 1)], ds = b[0] - a[0], dt = b[1] - a[1], l = Math.hypot(ds, dt); return [p[0] - (dt / l) * 1.6, p[1] + (ds / l) * 1.6]; });
@@ -403,7 +404,7 @@ export async function build(G, zone) {
   // (photo scale: wall knee-to-thigh ~0.6 m with its cap, pedestals ~1.15 m to the cone tip, warm limestone; light concrete
   // walk with a soldier-course brick edge and a brick-paver apron on the mall; flowering crabapples either side)
   const MW = [100.5, 147.9];
-  stFill(B.conc, rr(MW[0] + 1.6, MW[1], 161.25, 164.25), Y + 0.004, 0.4);
+  stFill(B.conc, rr(MW[0] + 1.6, MW[1], 161.25, 164.25), Y + 0.004, 0.25);
   for (const [t0, t1] of [[160.95, 161.25], [164.25, 164.55]]) stFill(B.pav, rr(MW[0] + 1.6, MW[1], t0, t1), Y + 0.004, 1.1); // soldier course
   stFill(B.pav, rr(MW[0] - 0.5, MW[0] + 1.6, 159.4, 166.1), Y + 0.006, 1.1); // brick apron at the mouth
   const pedestal = (s, t) => {

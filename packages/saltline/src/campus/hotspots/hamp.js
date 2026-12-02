@@ -19,9 +19,9 @@ import { Buf, std, tex, rng } from './lib/common.js';
 import { fq, fBox, tube, vCyl, lodPump, sumTris } from './lib/g7-extras-kit.js';
 import {
   W, WR, stFace, stBox, stFill, holey, atlasQ, texQ, sweep, hipRoof, hipCaps, doorTex, farTex, mulchTex, membraneTex,
-  lantern, bench, bin, bikeRack, shrubs,
+  lantern, bench, bin, bikeRack, shrubs, lightConcTex,
 } from './lib/alt-academic-eng-phys-kit.js';
-import { alWinAtlas, ribPanelTex, letterTex, ribBrickTex } from './lib/alt-academic-eng-hamp-kit.js';
+import { alWinAtlas, ribPanelTex, ribPanelNormal, letterTex, ribBrickTex } from './lib/alt-academic-eng-hamp-kit.js';
 
 const ID = 'hamp', FAR = 250;
 const rr = (s0, s1, t0, t1) => [[s0, t0], [s1, t0], [s1, t1], [s0, t1]];
@@ -50,16 +50,16 @@ export async function build(G, zone) {
     memb: std({ map: membraneTex(), roughness: 0.95 }),
     win: std({ map: alWinAtlas(), roughness: 0.08, metalness: 0.3, envMapIntensity: 1.5 }),
     rib: std({ map: ribBrickTex(), roughness: 0.9 }),
-    panel: std({ map: ribPanelTex(), roughness: 0.5, metalness: 0.15 }),
+    panel: std({ map: ribPanelTex(), normalMap: ribPanelNormal(), normalScale: { x: 1.4, y: 1.4 }, roughness: 0.5, metalness: 0.15 }),
     letters: std({ map: letterTex(['DELON AND ELIZABETH', 'HAMPTON HALL'], 3.2, 0.62), alphaTest: 0.5, roughness: 0.4, metalness: 0.4, ...POFF }),
-    door: std({ map: doorTex('#cfd2ce'), roughness: 0.15, metalness: 0.45 }),
-    glass: std({ color: 0x46545a, roughness: 0.06, metalness: 0.55, envMapIntensity: 1.0 }),
-    alu: std({ color: 0xe4e6e3, roughness: 0.4, metalness: 0.25 }),
+    door: std({ map: doorTex('#eef0ec'), roughness: 0.15, metalness: 0.3 }),
+    glass: std({ color: 0x8a989c, roughness: 0.04, metalness: 0.7, envMapIntensity: 1.7 }), // clear glass reflecting the sky and trees
+    alu: std({ color: 0xf0f1ee, roughness: 0.35, metalness: 0.2 }), // white / clear anodised aluminium
     metal: std({ color: 0xa3a6a8, roughness: 0.5, metalness: 0.5 }),
     mpan: std({ color: 0x8e9194, roughness: 0.55, metalness: 0.4 }),
     dark: std({ color: 0x1c1d1f, roughness: 0.5, metalness: 0.45 }),
     lampG: std({ color: 0xfff6e0, emissive: 0xfff0c8, emissiveIntensity: 0.5, roughness: 0.2 }),
-    conc: std({ map: tex('walk/concrete-albedo.jpg'), color: 0xf2efe8, roughness: 0.95, ...POFF }),
+    conc: std({ map: lightConcTex(), roughness: 0.92, ...POFF }),
     pav: std({ map: tex('walk/pavers-albedo.jpg'), color: 0xd8b8a8, roughness: 0.95, ...POFF }),
     lawn: std({ map: tex('walk/grass-albedo.jpg'), color: 0xb8cc98, roughness: 1 }),
     mulch: std({ map: mulchTex(), roughness: 1, ...POFF }),
@@ -166,10 +166,10 @@ export async function build(G, zone) {
       const s1 = s0 + bw, m = (s0 + s1) / 2, door = i === 0 || i === 4;
       if (door) texQ(B.door, f, s0, LAND, s1, 3.55, o); else fq(B.glass, f, s0, LAND, s1, 3.55, o);
       fq(B.glass, f, s0, 3.55, s1, 6.55, o);
-      for (const y of [3.55, 4.2, 6.1, 6.55]) box(B.alu, f, s0, s1, o, o + 0.07, y - 0.06, y + 0.06, 1);
-      box(B.alu, f, m - 0.05, m + 0.05, o, o + 0.07, door ? 3.55 : LAND, 6.55, 1);
+      for (const y of [3.55, 4.2, 6.1, 6.55]) box(B.alu, f, s0, s1, o, o + 0.08, y - 0.07, y + 0.07, 1);
+      box(B.alu, f, m - 0.06, m + 0.06, o, o + 0.08, door ? 3.55 : LAND, 6.55, 1);
       if (!door) box(B.alu, f, s0, s1, o, o + 0.07, LAND, LAND + 0.12, 1);
-      for (const s of [s0, s1]) box(B.alu, f, s - 0.07, s + 0.07, o, o + 0.08, LAND, H, 1);
+      for (const s of [s0, s1]) box(B.alu, f, s - 0.09, s + 0.09, o, o + 0.09, LAND, H, 1);
       // ribbed aluminium panel with its relief plaque (cell i of 5; flipped because +p runs right-to-left from outside)
       B.panel.q(f.P(s0, 6.6, o), f.P(s1, 6.6, o), f.P(s1, 8.6, o), f.P(s0, 8.6, o), 1, 1, [[(5 - i) / 5, 0], [(4 - i) / 5, 0], [(4 - i) / 5, 1], [(5 - i) / 5, 1]]);
       box(B.alu, f, s0, s1, o, o + 0.07, 8.6, 8.75, 1);
@@ -182,11 +182,18 @@ export async function build(G, zone) {
     box(B.lime, f, S0, S1, -0.35, LD, 0, LAND);
     for (let k = 1; k <= 5; k++) box(B.lime, f, S0, S1, LD, LD + (6 - k) * 0.47, 0, (LAND * k) / 6);
     const out = LD + 6 * 0.47 - 0.47;
-    for (const [a, b] of [[S0 - 1.0, S0], [S1, S1 + 1.0]]) {
-      box(B.lime, f, a, b, 0, out + 0.4, 0, 1.3); box(B.lime, f, a - 0.05, b + 0.05, -0.05, out + 0.45, 1.3, 1.4);
-      const p = f.P((a + b) / 2, 0, out - 0.3);
-      for (const [dx, dz] of [[-0.09, -0.09], [0.09, -0.09], [0.09, 0.09], [-0.09, 0.09]]) vCyl(B.alu, p[0] + dx, p[2] + dz, 0.025, 1.4, 3.0, 5);
-      vCyl(B.lampG, p[0], p[2], 0.11, 2.45, 2.95, 8); vCyl(B.alu, p[0], p[2], 0.16, 2.95, 3.05, 8);
+    // stone cheek walls: full height beside the landing, stepping down with the risers to a low block at the walk, capped;
+    // the tall square aluminium bollard lamps stand on the walk just outside them (photo)
+    for (const [a, b, sg] of [[S0 - 0.9, S0, -1], [S1, S1 + 0.9, 1]]) {
+      box(B.lime, f, a, b, -0.35, LD, 0, LAND + 0.45); box(B.lime, f, a - 0.05, b + 0.05, -0.35, LD + 0.05, LAND + 0.45, LAND + 0.55);
+      for (let k = 0; k < 5; k++) {
+        const o0 = LD + k * 0.47, o1 = o0 + 0.47, hy = Math.max(0.6, LAND + 0.45 - (k + 1) * 0.17);
+        box(B.lime, f, a, b, o0, o1 + (k === 4 ? 0.3 : 0), 0, hy); box(B.lime, f, a - 0.05, b + 0.05, o0, o1 + (k === 4 ? 0.35 : 0.05), hy, hy + 0.1);
+      }
+      const lp = (sg < 0 ? a : b) + sg * 0.55, oo = out - 0.2, H2 = 2.65;
+      box(B.alu, f, lp - 0.13, lp + 0.13, oo - 0.13, oo + 0.13, 0, H2, 1);
+      box(B.lampG, f, lp - 0.135, lp + 0.135, oo - 0.135, oo + 0.135, H2 - 0.75, H2 - 0.15, 1);
+      box(B.alu, f, lp - 0.16, lp + 0.16, oo - 0.16, oo + 0.16, H2, H2 + 0.07, 1); box(B.alu, f, lp - 0.16, lp + 0.16, oo - 0.16, oo + 0.16, 0, 0.12, 1);
     }
     for (const s of [bays[0] + bw / 2, bays[1] + bw / 2 + 0.6, bays[3] + bw / 2 - 0.6, bays[4] + bw / 2]) rail(f, s, [[0.4, LAND], [LD, LAND], [out, 0.05]]);
   }
@@ -256,15 +263,15 @@ export async function build(G, zone) {
   // ---------------------------------------------------------------- site (st)
   const Y = 0.03;
   stFill(B.lawn, CLEAR, 0.008, 0.25);
-  stFill(B.conc, rr(234, 356.5, 126.0, 128.6), Y, 0.4); // Stadium Mall side walk
+  stFill(B.conc, rr(234, 356.5, 126.0, 128.6), Y, 0.25); // Stadium Mall side walk
   stFill(B.pav, rr(278.5, 297.9, 128.6, 129.4), Y, 0.4); // paver apron at the foot of the main steps
-  for (const s of [252, 324.7]) stFill(B.conc, rr(s - 1.6, s + 1.6, 128.6, 130.45), Y + 0.004, 0.4);
-  stFill(B.conc, rr(234, 259.3, 194.2, 196.6), Y, 0.4); // NE footway
-  stFill(B.conc, rr(250.4, 253.6, 190.9, 194.2), Y + 0.004, 0.4);
-  stFill(B.conc, rr(323.1, 326.1, 194.4, 197.4), Y + 0.004, 0.4);
-  stFill(B.conc, rr(259.3, 279, 194.2, 196.6), Y, 0.4); // along the courtyard mouth to the low block
-  stFill(B.conc, rr(265.6, 268.6, 160, 194.2), Y, 0.4); // courtyard walk
-  stFill(B.conc, [[261.6, 157.1], [275.9, 157.1], [275.9, 159.1], [274.9, 161.6], [272.9, 164.4], [261.6, 164.4]], Y - 0.004, 0.4); // service court
+  for (const s of [252, 324.7]) stFill(B.conc, rr(s - 1.6, s + 1.6, 128.6, 130.45), Y + 0.004, 0.25);
+  stFill(B.conc, rr(234, 259.3, 194.2, 196.6), Y, 0.25); // NE footway
+  stFill(B.conc, rr(250.4, 253.6, 190.9, 194.2), Y + 0.004, 0.25);
+  stFill(B.conc, rr(323.1, 326.1, 194.4, 197.4), Y + 0.004, 0.25);
+  stFill(B.conc, rr(259.3, 279, 194.2, 196.6), Y, 0.25); // along the courtyard mouth to the low block
+  stFill(B.conc, rr(265.6, 268.6, 160, 194.2), Y, 0.25); // courtyard walk
+  stFill(B.conc, [[261.6, 157.1], [275.9, 157.1], [275.9, 159.1], [274.9, 161.6], [272.9, 164.4], [261.6, 164.4]], Y - 0.004, 0.25); // service court
   // foundation beds + shrubs
   const bed = (s0, s1, t0, t1) => stFill(B.mulch, rr(s0, s1, t0, t1), Y - 0.006, 0.3);
   for (const [a, b] of [[242.6, 249.6], [254.6, 278.3], [298.1, 322.0], [327.6, 334.2]]) { bed(a, b, 132.9, 134.2); shrubs([B.yew, B.shrub, B.shrub2], R, [W(a + 0.5, 133.5), W(b - 0.5, 133.5)], 1.2, 1.0, 0.4, 0.65); }

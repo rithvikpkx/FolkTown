@@ -60,7 +60,7 @@ export async function build(G, zone) {
     memb: std({ map: membraneTex(), color: 0x8a8884, roughness: 0.95 }),
     white: std({ map: membraneTex(), color: 0xe4e2dc, roughness: 0.9 }),
     win: std({ map: winAtlas('#2a2420'), roughness: 0.08, metalness: 0.25, envMapIntensity: 1.4 }),
-    gwin: std({ map: winAtlas('#17181a', 17), color: 0x868c94, roughness: 0.06, metalness: 0.35, envMapIntensity: 1.1 }),
+    gwin: std({ map: winAtlas('#2b2016', 17), color: 0x868c94, roughness: 0.08, metalness: 0.2, envMapIntensity: 1.0 }),
     door: std({ map: doorTex('#202224'), roughness: 0.2, metalness: 0.4 }),
     name: std({ map: stoneTex('MECHANICAL ENGINEERING', 2.6, 0.62, 0.17), roughness: 0.85, ...POFF }),
     yr: std({ map: stoneTex('2011', 0.9, 0.6, 0.3), roughness: 0.85, ...POFF }),

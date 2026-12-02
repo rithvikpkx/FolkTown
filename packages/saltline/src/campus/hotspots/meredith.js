@@ -63,7 +63,7 @@ export async function build() {
   const decks = []; // walk-mode floors: {f, s0, s1, o0, o1, y(s,o)} in face frames, or world rects
   const at = (f, x, z) => [(x - f.a[0]) * f.e[0] + (z - f.a[1]) * f.e[1], (x - f.a[0]) * f.n[0] + (z - f.a[1]) * f.n[1]];
   // thin straight tube between two 3D points (pipe rails), 4 sides
-  const tube = (buf, a, b, r = 0.024) => {
+  const tube = (buf, a, b, r = 0.032) => {
     const d = [b[0] - a[0], b[1] - a[1], b[2] - a[2]], l = Math.hypot(...d), t = [d[0] / l, d[1] / l, d[2] / l];
     const u = Math.abs(t[1]) < 0.9 ? [-t[2], 0, t[0]] : [1, 0, 0], ul = Math.hypot(...u), e1 = u.map((v) => v / ul), e2 = [t[1] * e1[2] - t[2] * e1[1], t[2] * e1[0] - t[0] * e1[2], t[0] * e1[1] - t[1] * e1[0]];
     const ring = (c) => [0, 1, 2, 3].map((k) => { const an = (k / 4) * Math.PI * 2 + Math.PI / 4; return [0, 1, 2].map((i) => c[i] + (Math.cos(an) * e1[i] + Math.sin(an) * e2[i]) * r); });
@@ -74,13 +74,13 @@ export async function build() {
   const rail = (pts, h = 1.0, buf = B.sash, mid = true) => {
     for (let i = 0; i + 1 < pts.length; i++) {
       const a = pts[i], b = pts[i + 1], L = Math.hypot(b[0] - a[0], b[2] - a[2]), n = Math.max(1, Math.ceil(L / 1.6));
-      for (let k = 0; k <= n; k++) { if (k === 0 && i > 0) continue; const t = k / n, x = a[0] + (b[0] - a[0]) * t, y = a[1] + (b[1] - a[1]) * t, z = a[2] + (b[2] - a[2]) * t; K.cyl(buf, x, z, 0.024, y, y + h, 6); }
+      for (let k = 0; k <= n; k++) { if (k === 0 && i > 0) continue; const t = k / n, x = a[0] + (b[0] - a[0]) * t, y = a[1] + (b[1] - a[1]) * t, z = a[2] + (b[2] - a[2]) * t; K.cyl(buf, x, z, 0.032, y, y + h, 6); }
       tube(buf, [a[0], a[1] + h, a[2]], [b[0], b[1] + h, b[2]]);
       if (mid) tube(buf, [a[0], a[1] + h * 0.5, a[2]], [b[0], b[1] + h * 0.5, b[2]], 0.016);
     }
   };
   const bayGrid = (L, n, mg, w) => { const bay = n > 1 ? (L - 2 * mg - w) / (n - 1) : 0; return { bay, st: L / 2 - ((n - 1) * bay) / 2 }; };
-  const WIN = { w: 1.9, h: 1.5, sill: 0.85, cols: 2, rows: [0.5], tint: [0.2, 0.24, 0.28], sillStone: false, blinds: 0.6 };
+  const WIN = { w: 1.9, h: 1.5, sill: 0.85, cols: 2, rows: [0.5], tint: [0.26, 0.3, 0.34], sillStone: false, blinds: 0.8, fw: 0.1, fd: 0.05 }; // chunky white sashes, curtains drawn (m-02)
   const BANDS = FL.map((y) => [y + 0.62, y + 0.85, 0.05]);
   const base = { floors: FL, top: TOP, win: WIN, bands: BANDS, coping: { h: 0.3, o: 0.12 }, bay: 3.2, fbay: 3.15 };
   const PL = { h: 1.0, basement: { y0: 0.12, h: 0.78, w: 1.7 } };
@@ -153,7 +153,8 @@ export async function build() {
   K.prism(B.soffit, K.offsetRing(TW, -0.3), 12.3, 12.68, 1, 1, { bottom: true }); K.prism(F.brick, TW, 0, 12.68, SU, SV);
   { const f = K.face([-756.6, 96.9], [-756.6, 90.4], [1, 0]), m = f.L / 2;
     K.quad(B.grid, f, m - 1.2, 4.0, m + 1.2, 11.4, 0.01, 1 / 2.4, 1 / 2.4);
-    for (const [s0, y0, s1, y1] of [[m - 1.4, 3.8, m - 1.2, 11.6], [m + 1.2, 3.8, m + 1.4, 11.6], [m - 1.4, 3.8, m + 1.4, 4.0], [m - 1.4, 11.4, m + 1.4, 11.6]]) K.blk(B.precast, f, s0, y0, s1, y1, 0, 0.06); }
+    for (const [s0, y0, s1, y1] of [[m - 1.62, 3.6, m - 1.2, 11.82], [m + 1.2, 3.6, m + 1.62, 11.82], [m - 1.62, 3.6, m + 1.62, 4.0], [m - 1.62, 11.4, m + 1.62, 11.82]]) K.blk(B.precast, f, s0, y0, s1, y1, 0, 0.1); // limestone surround
+    K.blk(B.precast, f, m - 1.75, 3.45, m + 1.75, 3.62, 0, 0.14); }
 
   // ---------------------------------------------------------------- east porch (m-01, m-02)
   { const { x0, x1, z0, z1, h, run } = PORCH;
@@ -163,8 +164,10 @@ export async function build() {
       const ze = za + sd * run; rail([[x1 - 0.1, h, za], [x1 - 0.1, h / 6, ze - sd * 0.3]], 0.95, B.sash, false); rail([[(x0 + x1) / 2, h, za], [(x0 + x1) / 2, h / 6, ze - sd * 0.3]], 0.95, B.sash, false);
     }
     rail([[x1 - 0.1, h, z0], [x1 - 0.1, h, z1]], 1.05);
-    K.box(B.coping, x0, 3.75, z0 - 0.3, x1 + 0.6, 3.97, z1 + 0.3); // canopy slab, silver fascia
-    B.soffit.q([x0, 3.745, z1 + 0.3], [x1 + 0.6, 3.745, z1 + 0.3], [x1 + 0.6, 3.745, z0 - 0.3], [x0, 3.745, z0 - 0.3], 1, 1);
+    for (let z = z0 + 0.12; z < z1 - 0.05; z += 0.13) K.box(B.sash, x1 - 0.115, h + 0.06, z - 0.012, x1 - 0.085, h + 1.03, z + 0.012); // white pickets (m-02)
+    K.box(B.sash, x1 - 0.13, h + 0.04, z0, x1 - 0.07, h + 0.08, z1); K.box(B.sash, x1 - 0.14, h + 1.02, z0, x1 - 0.06, h + 1.08, z1);
+    K.box(B.coping, x0, 3.75, z0 - 0.4, x1 + 0.75, 4.2, z1 + 0.4); // deep canopy slab, tall silver fascia (m-02)
+    B.soffit.q([x0, 3.745, z1 + 0.4], [x1 + 0.75, 3.745, z1 + 0.4], [x1 + 0.75, 3.745, z0 - 0.4], [x0, 3.745, z0 - 0.4], 1, 1);
     for (let k = 0; k < 9; k++) { const z = z0 + 0.5 + ((z1 - z0 - 1.0) * k) / 8; K.cyl(B.sash, x1 - 0.25, z, 0.07, h, 3.75, 10); if (k < 8) K.cyl(B.lampglass, x0 + 1.5, z + (z1 - z0 - 1) / 16, 0.18, 3.7, 3.745, 10); }
     for (let k = 0; k < 7; k++) { const z = z0 + 2 + k * 2.4, x = x0 + 1.4; K.box(B.door, x - 0.32, h, z - 0.3, x + 0.32, h + 0.42, z + 0.3); K.box(B.door, x - 0.36, h + 0.42, z - 0.32, x - 0.28, h + 1.0, z + 0.32); } // white porch chairs
     K.fillPoly(B.mulch, [[x1, z0 + 0.4], [x1 + 2.4, z0 + 0.4], [x1 + 2.4, z1 - 0.4], [x1, z1 - 0.4]], 0.03, 0.5);

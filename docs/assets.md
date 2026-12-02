@@ -416,6 +416,10 @@ Per-team asset lists, copied from each team report in `docs/alt/`. Anything mark
 | Esri World Imagery ortho tiles (roof-plan reference only, not shipped; `data/raw/alt-academic-core/hovde/ortho20.jpg`) | https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer | Esri, Maxar, Earthstar Geographics | needs-clearance (reference use only) |
 | Beering assets | see `docs/alt/academic-core/beering.md` | | |
 | Krannert assets (recoloured textures, reference photos) | see `docs/alt/academic-core/krannert.md` | | |
+| Wetherill assets | see `docs/alt/academic-core/wetherill.md` | | |
+| Heavilon site assets | see `docs/alt/academic-core/heavilon-site.md` | | |
+| Stanley Coulter textures `hifi/stanley-coulter/stone-*`, `tile-*` (H1) | see H1 notes in `stanley-coulter.js` header; brick now the shared `academic-core/brick` | | as recorded by H1 / needs-clearance if unknown |
+| Stanley Coulter reference photos w01–w15 (not shipped) | `reference/alt/stanley-coulter/sources.txt` | various | needs-clearance |
 | Reference photos (not shipped) | `reference/alt/*/sources.txt` | various (listed above) | CC BY / CC BY-SA / PD; others needs-clearance |
 
 ### academic-eng (from `docs/alt/academic-eng.md`)
@@ -426,7 +430,7 @@ Nothing new is downloaded into the game for these buildings except the statue GL
 |---|---|---|---|---|
 | `public/campus/hifi/arms/statue.glb`, `statue-far.glb` (0.24 MB) | arms | built by `tools/alt-academic-eng/armstrong-statue.py` from the MakeHuman base mesh, skeleton, targets (https://github.com/makehumancommunity/makehuman/tree/master/makehuman/data) and system assets `male_casualsuit05`, `shoes04`, `short02` (https://files.makehumancommunity.org/asset_packs/makehuman_system_assets/makehuman_system_assets_cc0.zip) | MakeHuman team | CC0 |
 | `hifi/g5-farwest/bricks085` PBR set | arms | https://ambientcg.com/view?id=Bricks085 | ambientCG | CC0 |
-| `walk/walc/limestone-hifi.jpg`, `brick-hifi.jpg`, `brick-n.jpg`, `roof-tile*.jpg`, `hifi/walc/pavers.jpg` | arms, phys, dsai | reused from the WALC module, recorded in its notes | see WALC | see WALC |
+| `walk/walc/limestone-hifi.jpg`, `brick-hifi.jpg`, `brick-n.jpg`, `roof-tile*.jpg`, `hifi/walc/pavers.jpg` | arms, phys, dsai, me | reused from the WALC module, recorded in its notes | see WALC | see WALC |
 | `walk/concrete-albedo.jpg`, `pavers-albedo.jpg`, `grass-albedo.jpg` | all | reused from the base walk scene, recorded in `docs/assets.md` | see there | see there |
 | procedural canvas textures (far-LOD bay atlases, signs, glass, soffit panels) | all | generated in code | n/a | n/a |
 
@@ -542,9 +546,13 @@ No new binary assets. Every texture is generated on canvas in code or is a share
 | asset | used for | source | author | licence |
 |---|---|---|---|---|
 | `public/campus/hifi/academic-core/univ-slate-col.jpg`, `-nrm.jpg` (shared, academic-core team) | Windsor slate roofs | https://polyhaven.com/a/roof_slates_03 | Poly Haven | CC0 |
+| `public/campus/hifi/academic-core/tile-*.jpg` (shared, academic-core team) | Fowler and Hanley clay-tile roofs | https://polyhaven.com/a/clay_roof_tiles_02 | Poly Haven | CC0 |
+| kit `pbr('concrete034')` (existing) | Hanley buff precast | ambientCG concrete034 | ambientCG | CC0 |
+| `public/campus/hifi/academic-core/univ-slate-col.jpg`, `-nrm.jpg` (shared) | First Street Towers slate-look roofs (tinted lighter) | https://polyhaven.com/a/roof_slates_03 | Poly Haven | CC0 |
+| kit `pbr('concrete034')` (existing) | First Street Towers limestone bays and trim | ambientCG concrete034 | ambientCG | CC0 |
 | brick, limestone, membrane, sign, glass and window textures | all modules | generated in code (`canvasTex`) | dorms-w | n/a |
 
-Reference photographs, which are not shipped in the build, are listed with URL, author and licence in each `reference/alt/<building>/sources.txt`. Files marked `needs-clearance` there are reference only and appear in the build only as side-by-side comparison shots in `docs/alt/shots/dorms-w/`.
+Reference photographs, which are not shipped in the build, are listed with URL, author and licence in each `reference/alt/<building>/sources.txt` (fowler and hanley: mostly `needs-clearance`, the Hanley commons photo is CC0; fst: 29 files, only `commons-meredith-s-view-fste-east.jpg` by Shocksingularity is CC0, the rest are `needs-clearance`). Files marked `needs-clearance` there are reference only and appear in the build only as side-by-side comparison shots in `docs/alt/shots/dorms-w/`.
 
 ### fields-corec (from `docs/alt/fields-corec.md`)
 
@@ -853,6 +861,17 @@ earch1899-1927-addition-b.jpg | https://earchives.lib.purdue.edu/digital/collect
 earch1055-fowler-1950s-wing.jpg | https://earchives.lib.purdue.edu/digital/collection/pbuildings/id/1055 | Purdue University archives, undated (1950s) | unknown (needs-clearance) | catalogued as "Poultry"; modernist brick block with a big gridded glass wall and white panel end, flat roof: most likely the 1954-56 Fowler Memorial House (student union B) addition; direction unknown
 ```
 
+### frieda-parker (6 files, 6 needs-clearance)
+
+```text
+# Frieda Parker Hall (ex Griffin Residence Hall North; OSM way/886353320). Reference only — all needs-clearance.
+purdue-wasson-griffin.jpg	https://www.purdue.edu/uns/images/2020/wasson-griffin.jpg	Purdue University (news release 2020 Q3)	needs-clearance
+plenary-russell.jpg	https://cms.plenary.com/wp-content/uploads/2022/10/PurdueCampus-1475-HDR-Edit-1600x1073.jpg	Plenary Americas	needs-clearance
+mm-breezeway.jpg	https://www.mackeymitchell.com/wordpress/wp-content/uploads/2021/02/18220_00_N41_cropped_2000x2000.jpg	Mackey Mitchell Architects	needs-clearance
+purdue-parker-halls.jpg	https://stories.purdue.edu/app/uploads/2021/12/Parker-Halls.jpg	Purdue University (stories.purdue.edu)	needs-clearance
+vpsl-frieda.jpg	https://www.purdue.edu/vpsl/news/perspectives-stories/fall-2021/_images/frieda-parker-hall.jpg	Purdue University VPSL	needs-clearance
+```
+
 ### frny (10 files, 9 needs-clearance)
 
 ```text
@@ -978,6 +997,18 @@ w09 https://engineering.purdue.edu/ECN/WebCam/cam91/2025_09_16_08_30.jpg | needs
 12-towers-from-street.jpg | https://www.flickr.com/photos/pokuanglin/5186399986/ | https://live.staticflickr.com/4131/5186399986_b8d1e3beff_b.jpg | Flickr albert810 Po-Kuang Lin | All rights reserved (Flickr) [needs-clearance] | Both L-shaped tower wings seen from the street over trees: brown-red brick, punched windows, taller stair/elevator end bays, flat parapets, parked cars along street (1024x768)
 13-construction-1992-plan.jpg | https://www.flickr.com/photos/45009507@N04/5504272581/ | https://live.staticflickr.com/5099/5504272581_54cc1bab68_b.jpg | Flickr Dominic Morrone | All rights reserved (Flickr) [needs-clearance] | May 1992 construction view from McCutcheon (8th floor): octagon roof frames and the diagonal low block under construction, one tower in concrete frame; confirms plan geometry; water tower behind (1024x675)
 14-construction-1991-excavation.jpg | https://www.flickr.com/photos/45009507@N04/5504864612/ | https://live.staticflickr.com/5012/5504864612_4c0e0aab62_b.jpg | Flickr Dominic Morrone | All rights reserved (Flickr) [needs-clearance] | 28 Aug 1991 excavation for the hall, from McCutcheon 8th floor; water tower and campus behind (1024x700)
+```
+
+### honors (7 files, 6 needs-clearance)
+
+```text
+# Honors College and Residences (OSM way/470285119 north, way/518434567 south). Reference only — all needs-clearance.
+# page: https://www.csoinc.net/projects/honors-college-and-residences/
+cso-street.jpg	https://www.csoinc.net/wp-content/uploads/2026/02/02_Honors.jpg	CSO Architects	needs-clearance
+cso-court-dusk.jpg	https://www.csoinc.net/wp-content/uploads/2026/02/04_Honors.jpg	CSO Architects	needs-clearance
+cso-aerial.jpg	https://www.csoinc.net/wp-content/uploads/2026/02/11_Honors.jpg	CSO Architects	needs-clearance
+cso-gable-bikes.jpg	https://www.csoinc.net/wp-content/uploads/2026/02/16_Honors.jpg	CSO Architects	needs-clearance
+context-site-plan.jpg	http://context-design.com/wp-content/uploads/2023/12/PurdueHonor_img4-1.jpg	Context Design (landscape)	needs-clearance
 ```
 
 ### hovde (9 files, 1 needs-clearance)
@@ -1306,6 +1337,28 @@ tarkington-aerial-esri.jpg | https://server.arcgisonline.com/ArcGIS/rest/service
 tarkington-aerial-esri-grid.jpg | (derived from tarkington-aerial-esri.jpg) | same tiles with 10 m world grid overlay drawn using the OLD projection (x=(lon+86.91407)*111320*cos(40.42729deg), z=-(lat-40.42729)*110574); prefer recomputing from the lat/lon bounds | Esri, Maxar, Earthstar Geographics | Esri World Imagery terms, needs-clearance
 ```
 
+### trec (2 files, 2 needs-clearance)
+
+```text
+fl-000-8413485771.jpg	https://www.flickr.com/photos/75594234@N08/8413485771/	PurdueRecWell	all rights reserved (needs-clearance)	TREC_Day10#6_completion_west
+fl-001-8414585802.jpg	https://www.flickr.com/photos/75594234@N08/8414585802/	PurdueRecWell	all rights reserved (needs-clearance)	TREC_Day9#5
+```
+
+### tss (10 files, 9 needs-clearance)
+
+```text
+# Winifred Parker Hall (ex Third Street Suites / Griffin South; OSM way/327303065). Reference only. Photos (c) Sasaki — needs-clearance.
+# page: https://www.sasaki.com/projects/purdue-university-third-street-suites/
+sasaki-site-plan.jpg	https://www.sasaki.com/wp-content/uploads/2019/10/02-Purdue_site_30sc_2012_06_20_FULL-1800x1421.jpg	Sasaki	needs-clearance
+sasaki-tss-dusk-corner.jpg	https://www.sasaki.com/wp-content/uploads/2019/10/03-IMG_1918.jpg	Sasaki	needs-clearance
+sasaki-tss-dusk-green.jpg	https://www.sasaki.com/wp-content/uploads/2019/10/04-IMG_2024.jpg	Sasaki	needs-clearance
+sasaki-tss-panels.jpg	https://www.sasaki.com/wp-content/uploads/2019/10/05-IMG_1852-1800x2700.jpg	Sasaki	needs-clearance
+sasaki-tss-cafe.jpg	https://www.sasaki.com/wp-content/uploads/2019/10/06-HR_Starbucks_7963_1-1800x1039.jpg	Sasaki	needs-clearance
+sasaki-tss-green.jpg	https://www.sasaki.com/wp-content/uploads/2019/10/07-IMG_1951.jpg	Sasaki	needs-clearance
+sasaki-tss-storefront.jpg	https://www.sasaki.com/wp-content/uploads/2019/10/08-IMG_1960.jpg	Sasaki	needs-clearance
+vpsl-winifred.jpg	https://www.purdue.edu/vpsl/news/perspectives-stories/fall-2021/_images/winifred-parker-hall.jpg	Purdue University VPSL	needs-clearance
+```
+
 ### univ (9 files, 2 needs-clearance)
 
 ```text
@@ -1318,6 +1371,21 @@ tarkington-aerial-esri-grid.jpg | (derived from tarkington-aerial-esri.jpg) | sa
 07.jpg	https://commons.wikimedia.org/wiki/File:University_Hall_Purdue_University_2016_02.jpg	Julian Herzog (Website)	CC BY 4.0	4731x3827
 08.jpg	https://commons.wikimedia.org/wiki/File:University_Hall_Purdue_University_2016_03.jpg	Julian Herzog (Website)	CC BY 4.0	4608x3570
 09.jpg	https://commons.wikimedia.org/wiki/File:UniversityHall.JPG	unknown	Public domain	2560x1920
+```
+
+### wetherill (10 files, 8 needs-clearance)
+
+```text
+# Wetherill reference photos (reduced copies, <=640 px). file | source URL | author | licence | title
+fl-47537137301.jpg | https://www.flickr.com/photos/33988281@N00/47537137301 | Brandon Bartoszek | all rights reserved (needs-clearance) | Wetherill Hall of Chemistry
+fl-49472148173.jpg | https://www.flickr.com/photos/21820430@N02/49472148173 | tim_1522 | all rights reserved (needs-clearance) | Purdue University
+fl-49472635906.jpg | https://www.flickr.com/photos/21820430@N02/49472635906 | tim_1522 | all rights reserved (needs-clearance) | Purdue University
+fl-49472636006.jpg | https://www.flickr.com/photos/21820430@N02/49472636006 | tim_1522 | all rights reserved (needs-clearance) | Purdue University
+fl-4427166189.jpg | https://www.flickr.com/photos/40960234@N02/4427166189 | Purdue University Admissions | all rights reserved (needs-clearance) | Wetherill Hall
+fl-2384044263.jpg | https://www.flickr.com/photos/25266116@N07/2384044263 | ChicagoAtNight | CC BY-ND 2.0 | Wetherill Hall of Chemistry
+fl-64938757.jpg | https://www.flickr.com/photos/46322885@N00/64938757 | BoilerMap | all rights reserved (needs-clearance) | Wetherill-Brown Connection
+fl-46269178.jpg | https://www.flickr.com/photos/12738795@N00/46269178 | Traci Lawson | all rights reserved (needs-clearance) | The Chemistry Building
+esri-ortho (not stored): Esri World Imagery tiles via data/raw/alt-academic-core/aerial.py | Esri, Maxar, Earthstar Geographics | reference only (needs-clearance)
 ```
 
 ### wiley (15 files, 14 needs-clearance)

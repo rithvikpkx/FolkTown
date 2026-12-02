@@ -248,14 +248,46 @@ function buildWorld(G, renderer) {
   if (hot && Array.isArray(hot.list))
     for (const l of hot.list) {
       if (/^props-/.test(l.name || '')) continue;
+      const mine = []; let topMax = -Infinity, baseMin = Infinity;
       for (const s of l.solids || []) {
         if (!s.poly || s.poly.length < 3 || !isFinite(s.top) || s.top - s.base < 2.5 || Math.abs(area(s.poly)) < 12) continue;
+        { const [mx, mz] = centroid(s.poly); mine.push([mx, mz, Math.abs(area(s.poly))]); } topMax = Math.max(topMax, s.top); baseMin = Math.min(baseMin, s.base);
         // colours from the collider it replaced, if any overlaps
         const [cx, cz] = centroid(s.poly);
         const src = bestOverlap(s.poly, cx, cz);
         blds.push({ id: l.name, name: (src && src.name) || vpLabel(l.name), code: (src && src.code) || '', poly: s.poly, holes: [], base: s.base, top: s.top, wall: src ? wallColour(src) : vivid(BRICK, 0.02, 0.05), roof: heroRoof(src ? roofColour(src) : '#8d929c'), hero: true, hot: l.name, c: [cx, cz] });
       }
+      // a hotspot whose solids are only thin walls / pieces (curved or mesh-only shells, e.g. Mackey's dome): draw its
+      // declared footprints as hero buildings where the solids cover little of them, so the map shows no hole
+      for (const f of l.footprints || []) {
+        const fp = Array.isArray(f) ? f : f && f.poly;
+        if (!Array.isArray(fp) || fp.length < 3 || Math.abs(area(fp)) < 150) continue;
+        const A = Math.abs(area(fp));
+        let cov = 0;
+        for (const [mx, mz, a] of mine) if (inPoly(fp, mx, mz)) cov += a;
+        if (cov > A * 0.35) continue;
+        const [cx, cz] = centroid(fp), src = bestOverlap(fp, cx, cz);
+        const base = isFinite(baseMin) ? baseMin : T ? T.footprintBaseY(fp) : 0, top = isFinite(topMax) ? topMax : base + 12;
+        blds.push({ id: l.name, name: (src && src.name) || vpLabel(l.name), code: (src && src.code) || '', poly: fp, holes: [], base, top, wall: src ? wallColour(src) : vivid(BRICK, 0.02, 0.05), roof: heroRoof(src ? roofColour(src) : '#8d929c'), hero: true, hot: l.name, c: [cx, cz], fp: true });
+      }
     }
+  // a replaced collider no hero solid stands on (a hotspot with curved / mesh-only geometry, e.g. Mackey's dome): keep
+  // its footprint as a hero building so the map never shows a hole where a landmark is
+  if (replaced.size) {
+    const heroes = blds.filter((b) => b.hero).map((b) => ({ b, bb: bboxOf(b.poly) }));
+    for (const c of zone.colliders || []) {
+      if (!replaced.has(c.id) || !c.poly || c.poly.length < 3 || Math.abs(area(c.poly)) < 150) continue;
+      const bb = bboxOf(c.poly), A = (bb[2] - bb[0]) * (bb[3] - bb[1]);
+      let cov = 0;
+      for (const h of heroes) { const ox = Math.min(bb[2], h.bb[2]) - Math.max(bb[0], h.bb[0]), oz = Math.min(bb[3], h.bb[3]) - Math.max(bb[1], h.bb[1]); if (ox > 0 && oz > 0) cov += ox * oz; }
+      if (cov > A * 0.2) continue;
+      const [cx, cz] = centroid(c.poly);
+      const v = vpl.find((q) => Array.isArray(q.c) && inPoly(c.poly, q.c[0], q.c[1]));
+      const base = T ? (T.baseFor ? T.baseFor(c.id, c.poly) : T.footprintBaseY(c.poly)) : 0;
+      const h = Math.max(2.5, (+c.topY || 8) - (+c.baseY || 0));
+      blds.push({ id: v ? v.id : c.id, name: c.name || (v && v.label) || '', code: c.code || '', poly: c.poly, holes: c.holes || [], base, top: base + h, wall: wallColour(c), roof: heroRoof(roofColour(c)), hero: true, hot: v ? v.id : undefined, c: [cx, cz] });
+    }
+  }
   // contact shadow (AO) under every building, blurred once
   {
     const sh = document.createElement('canvas'); sh.width = TW; sh.height = TH;

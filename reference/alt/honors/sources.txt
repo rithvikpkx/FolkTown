@@ -1,0 +1,7 @@
+# Honors College and Residences (OSM way/470285119 north, way/518434567 south). Reference only — all needs-clearance.
+# page: https://www.csoinc.net/projects/honors-college-and-residences/
+cso-street.jpg	https://www.csoinc.net/wp-content/uploads/2026/02/02_Honors.jpg	CSO Architects	needs-clearance
+cso-court-dusk.jpg	https://www.csoinc.net/wp-content/uploads/2026/02/04_Honors.jpg	CSO Architects	needs-clearance
+cso-aerial.jpg	https://www.csoinc.net/wp-content/uploads/2026/02/11_Honors.jpg	CSO Architects	needs-clearance
+cso-gable-bikes.jpg	https://www.csoinc.net/wp-content/uploads/2026/02/16_Honors.jpg	CSO Architects	needs-clearance
+context-site-plan.jpg	http://context-design.com/wp-content/uploads/2023/12/PurdueHonor_img4-1.jpg	Context Design (landscape)	needs-clearance

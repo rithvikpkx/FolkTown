@@ -59,6 +59,42 @@ export function installProbes(G, groups, { terrain = G.terrain, size = 128, stat
   const q = typeof location !== 'undefined' ? new URLSearchParams(location.search) : null;
   if (!R || typeof R.onLevelReady !== 'function' || !gl || (q && q.get('probes') === '0')) return stats;
   const prev = R.onLevelReady;
+  const finish = (textures, t0) => {
+    const gs = (typeof groups === 'function' ? groups() : groups) || [];
+    stats.assigned = assignProbes(gs, textures);
+    stats.probes = textures.length;
+    G.campusProbes = PROBES.map((p, i) => ({ ...p, texture: textures[i] }));
+    stats.ms = Math.round(performance.now() - t0);
+    stats.done = true;
+  };
+  // team world (perf): by default the captures run after __ready, one cube face per frame and one PMREM filter per frame
+  // (~10-20 ms each instead of 0.6-1.1 s on the load); glossy materials use the sky environment until their probe is assigned
+  // (stats.done). ?probes=sync captures during the load as before.
+  if (!(q && q.get('probes') === 'sync')) {
+    R.onLevelReady = async function (...a) {
+      R.onLevelReady = prev; // one-shot
+      const res = await prev.apply(this, a);
+      const job = captureJob(G, terrain, size, groups, 400);
+      let t0 = 0, busy = 0, wait = +(q && q.get('probewait') || 120), worst = 0;
+      stats.deferred = true; stats.work = 0;
+      (G.campusTick = G.campusTick || []).push(function tick() {
+        if (job.done) return;
+        if (wait-- > 0) return; // let the first frames and the texture trickle settle
+        if (!t0) t0 = performance.now();
+        const w = performance.now();
+        try { job.step(); } catch (e) { console.warn('[hifi] probes failed', e); job.abort(); }
+        const dt = performance.now() - w;
+        busy += dt; worst = Math.max(worst, dt); wait = 1; // one step every other frame
+        if (job.done) {
+          stats.work = Math.round(busy); stats.worst = Math.round(worst);
+          if (job.textures) try { finish(job.textures, t0); } catch (e) { console.warn('[hifi] probes assign failed', e); }
+          const i = G.campusTick.indexOf(tick); if (i >= 0) G.campusTick.splice(i, 1);
+        }
+      });
+      return res;
+    };
+    return stats;
+  }
   R.onLevelReady = async function (...a) {
     R.onLevelReady = prev; // one-shot
     const res = await prev.apply(this, a);
@@ -69,14 +105,58 @@ export function installProbes(G, groups, { terrain = G.terrain, size = 128, stat
       gs.forEach((g) => { if (g) g.visible = true; }); // culled hotspots still belong in the reflections
       let textures;
       try { textures = capture(G, terrain, size); } finally { gs.forEach((g, i) => { if (g) g.visible = vis[i]; }); }
-      stats.assigned = assignProbes(gs, textures);
-      stats.probes = textures.length;
-      G.campusProbes = PROBES.map((p, i) => ({ ...p, texture: textures[i] }));
+      finish(textures, t0);
     } catch (e) { console.warn('[hifi] probes failed', e); }
     stats.ms = Math.round(performance.now() - t0);
     return res;
   };
   return stats;
+}
+
+/** incremental capture: step() renders one cube face (or filters one finished cube); .done / .textures when finished */
+function captureJob(G, terrain, size, groups, far = 900) {
+  const gl = G.renderer, R = G.render, scene = G.scene;
+  const rt = new WebGLCubeRenderTarget(size, { type: HalfFloatType, generateMipmaps: false });
+  const cam = new CubeCamera(0.2, far, rt); // 400 m when deferred: what is beyond is a few texels; keeps far hotspots' textures out of it
+  const pm = new PMREMGenerator(gl);
+  const out = [];
+  let p = 0, face = 0;
+  const job = { done: false, textures: null };
+  const cleanup = () => { pm.dispose(); rt.dispose(); job.done = true; };
+  job.abort = () => { for (const t of out) t.dispose(); cleanup(); };
+  job.step = () => {
+    if (job.done) return;
+    if (face === 6) { // filter the finished cube, then move to the next probe
+      out.push(pm.fromCubemap(rt.texture).texture);
+      p++; face = 0;
+      if (p >= PROBES.length) { job.textures = out; cleanup(); }
+      return;
+    }
+    const pr = PROBES[p];
+    if (face === 0) {
+      cam.position.set(pr.x, (terrain ? terrain.heightAt(pr.x, pr.z) : 0) + pr.dy, pr.z);
+      cam.updateMatrixWorld(true);
+      if (cam.coordinateSystem !== gl.coordinateSystem) { cam.coordinateSystem = gl.coordinateSystem; cam.updateCoordinateSystem(); }
+    }
+    const gs = (typeof groups === 'function' ? groups() : groups) || [];
+    const vis = gs.map((g) => g && g.visible);
+    const tm = gl.toneMapping, skyU = R.sky && R.sky.material && R.sky.material.uniforms && R.sky.material.uniforms.uEnv;
+    const prevTarget = gl.getRenderTarget(), xr = gl.xr.enabled, shadowAuto = gl.shadowMap.autoUpdate, shadowNeeds = gl.shadowMap.needsUpdate;
+    try {
+      gs.forEach((g) => { if (g) g.visible = true; }); // culled hotspots still belong in the reflections
+      gl.toneMapping = NoToneMapping; gl.xr.enabled = false; gl.shadowMap.autoUpdate = false; gl.shadowMap.needsUpdate = false; // the frame's shadow map is reused
+      if (skyU) skyU.value = 1;
+      gl.setRenderTarget(rt, face);
+      gl.render(scene, cam.children[face]);
+    } finally {
+      gs.forEach((g, i) => { if (g) g.visible = vis[i]; });
+      gl.toneMapping = tm; gl.xr.enabled = xr; gl.shadowMap.autoUpdate = shadowAuto; gl.shadowMap.needsUpdate = shadowNeeds;
+      if (skyU) skyU.value = 0;
+      gl.setRenderTarget(prevTarget);
+    }
+    face++;
+  };
+  return job;
 }
 
 function capture(G, terrain, size) {

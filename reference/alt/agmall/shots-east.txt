@@ -9,3 +9,9 @@ pfendler-ne | reference/alt/pfendler/pb2553.jpg | tools/shots/hs-dw-ag-pf-ne.png
 pfendler-west | reference/alt/pfendler/fl-6060192390.jpg | tools/shots/hs-dw-ag-pf-west.png
 pfendler-aerial | - | tools/shots/hs-dw-ag-pf-aerialn.png
 pfendler-far | - | tools/shots/hs-dw-ag-pf-far.png
+whistler-sw | reference/alt/whistler/arch31.jpg | tools/shots/hs-dw-ag-wh-sw.png
+whistler-se | - | tools/shots/hs-dw-ag-wh-se.png
+whistler-door | - | tools/shots/hs-dw-ag-wh-door.png
+whistler-east | - | tools/shots/hs-dw-ag-wh-east.png
+whistler-aerial | - | tools/shots/hs-dw-ag-wh-aerial.png
+whistler-far | - | tools/shots/hs-dw-ag-wh-far.png

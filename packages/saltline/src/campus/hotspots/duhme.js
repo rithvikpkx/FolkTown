@@ -8,9 +8,10 @@ import { kit } from './lib/g5-farwest-kit.js';
 import { tudor, tudorMats } from './lib/alt-dorms-w-tudor.js';
 import data from './data/alt-dorms-w.json';
 import { windsorSite } from './lib/alt-dorms-w-site.js';
+import { leafyShrubs } from './lib/alt-dorms-w-fh.js';
 
 export async function build() {
-  const K = kit('duhme', tudorMats(), { FAR: 250 });
+  const K = kit('duhme', tudorMats(), { FAR: 250 }); leafyShrubs(K);
   const T = tudor(K);
   const ring = data.gis.duhm.ring;
   const hd = T.hall({

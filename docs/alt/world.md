@@ -31,7 +31,62 @@ Branch `alt/world`. Covers goals 1 to 3 of the world brief at a first level of q
 
 **View distance and haze** (`hifi/index.js`, `game/render.js`). Camera far is now 6000. Far haze is per-frame `G.render.tune.volFarHaze = haze / (1 + agl/250)` (default `?haze=0.12`), so the skyline and the hill read from km away and aerials stay clear.
 
-## Numbers (this machine, headless Chrome, q=medium)
+## Performance and load time (perf lead)
+
+Where the load goes, walk mode, integrated map (`window.__bootT`, `window.__hifi.ms / warm / probes`, measured by `tools/alt-world-perf.mjs`):
+
+1. navigation, JS parse, three: about 0.3 s.
+2. `buildHifi` (`boot.level`): terrain, every hotspot module (lazy chunks fetched in parallel, built concurrently), ground, massing + facades, nav, roads prep, street, first road tiles. About 3.2 s; hotspots are 1.4 s of it.
+3. `render.onLevelReady`, wrapped as probes(prewarm(render.js)): texture decode + upload near the spawn, parallel shader compile, render.js interior cube probe. Was 4.5 s, now about 2.8 s (1.8 s once the interior probe is deferred).
+4. First two frames, then `__ready`.
+
+What the load does now:
+
+- **Deferred hotspots** (`lod.defer`, contract at the top of `campus/hifi/hotspots.js`): modules far from the core (the airport field) are built after `__ready`, one at a time, when the rendered camera comes within `buildAt`. Each gets the same post-processing as an eager module.
+- **Texture prewarm** (`hifi/prewarm.js`): every texture is ranked by distance from the spawn camera. Image textures are decoded off the main thread (`fetch` → `createImageBitmap(blob)`) for at most 800 ms, then the nearest are uploaded for 900 ms. The rest trickle in after ready, nearest to the current camera first, 3 ms a frame. Was about 3 s of synchronous decoding inside `texSubImage2D`.
+- **Shaders:** `compileAsync` with the main render target's state starts first, so programs link in parallel while textures decode. three's per-program `checkShaderErrors` (three synchronous GPU round trips per program, about 0.9 s) is off during the load. After ready, programs are checked a dozen at a time once they report completion, and link failures are still logged as console errors. `?glcheck=1` keeps three's check.
+- **Reflection probes** (`hifi/probes.js`): captured after ready, starting 120 frames in. One cube face every other frame, far plane 400 m. About 0.4 s of work in total, 60 ms worst step. The load used to spend 0.6 to 1.1 s on them. Probes are 256 px so their cube-UV size matches the sky PMREM: the program key is unchanged when a probe is assigned to the ~200 glossy materials, so assigning them no longer recompiles anything.
+- **Interior cube probe** (`game/render.js`, team world comment): when the camera opens more than 30 m outside the interior box, the capture runs 2.5 s after ready, one cube face per frame, then PMREM in its own frame, then `compileAsync` against the new environment; only after that are `interiorEnv` and the interior envMaps swapped. Worst step 27–90 ms (was one 220–250 ms frame). `?interior=sync` restores the old order.
+- **Texture trickle after ready** rescans the scene for new textures every 300 frames, incrementally at 2 ms a frame (was a full traverse with a forced `updateMatrixWorld` every 120 frames, about 100 ms each).
+- **Trees** (`env/trees.js`): crown and trunk geometries and the bark texture are built once per page and shared by the ~26 `buildWalkTrees` callers. Was 1.3 s of the load and 30 duplicate textures.
+- **Enemies:** only spawn points within 260 m of the player are scored.
+- **Fonts:** the Google Fonts CSS no longer blocks DOMContentLoaded.
+
+| union start (perf tool) | baseline 4ef2fd0 | 3df9c03 on ec15096 | 0e16df2 on ec15096 |
+|---|---|---|---|
+| page ready, walk | 11.2 s | 9.8 s | 7.1–7.8 s |
+| page ready, shooter default (saltline page) | 15.8 s | ~20 s (check: 20.08 s) | 11.6 s |
+| onLevelReady | 4.5 s+ | 4.5 s | 1.9–2.2 s |
+| heap | 1.45–1.8 GB | 2.5 GB | 1.65 GB |
+| hitches in the 4 s after ready | | | walk worst 245 ms (2 frames over 100 ms), shooter worst 94 ms |
+
+On 3704ad9 (stepped interior probe, incremental rescan, 256 px probes), same loaded machine: walk worst frame 368 → 162 ms (two frames over 100 ms), shooter 250 → 100–158 ms; ready 6.5–10 s depending on load (the coordinator's check on 50d1baa: default 6.5 s, walk 5.9 s).
+
+The shooter's `levelReady` → first frame gap (about 1 s) is GPU-bound: a CPU profile of it (`FROM=levelReady tools/alt-world-cpu.mjs`) shows the main thread mostly idle while the GPU process works through texture uploads, mip generation and first draws. Moving texture budget between before and after `levelReady` (`?warmtex=0…900`) does not change the total. The real fix is compressed (KTX2) or smaller far textures.
+
+The map grew by about 15 hotspots between the baseline and ec15096, and the machine load varies ±30%. Shooter mode spent about 2.3 s between `levelReady` and the first frame at 0e16df2; it is about 1 s now (see below).
+
+fps (M5 Pro, uncapped, 1280×720): union about 120–250, mall 68–105, aerial 110–140, with 500–1,300 draw calls and 2.9–4.3 M triangles.
+
+Rules for other teams:
+
+- Late builds run on the main thread, so a deferred module must be fast (under 100 ms) or yield (`await new Promise(requestAnimationFrame)` or a `setTimeout(0)` every ~8 ms between chunks). airport-field now yields per row in its two big loops.
+- Distance tests must use the rendered camera. Shot tools and fly mode move the camera after `level.update`; `hifi/index.js` keeps it in `camSeen`.
+- Keep far meshes merged (one draw per material) and textures at 1K or less beyond 150 m.
+- Use `buildWalkTrees` rather than private tree geometry, so the geometry is shared.
+- Grass tufts stay off every hotspot solid. For paving that is not a solid, return `noGrass: [[x,z]...][]` from `build()`, or flatten the pad with `G.terrain.flattenPoly(poly, y, blend, { paved: true })`. Mackey's SW plaza and the Kozuch/FPC forecourt use `noGrass`.
+- `onBeforeRender` runs for every render, including the reflection-probe cube faces, whose camera `.position` is the local origin (0, 0, 0). Any LOD pump must skip those cameras: `if (auxCamera(camera)) return;` with `auxCamera = (c) => !c || !c.isPerspectiveCamera || c.parent?.type === 'CubeCamera'` (context exports it from `env/trees.js`, which context owns; `hotspots/lib/g7-extras-kit.js` keeps a local copy). Before this guard, each probe capture moved the shared tree LOD bubble to the map origin, so trees near the real camera became flat impostors and black ground-shade ellipses (the "slab/blob near the camera" reports). `buildWalkTrees().update` and `lodPump` now guard; the other private pumps in 30 hotspot files only flicker for one frame per capture.
+- Playable area: `PLAY_LOBES` in `hifi/index.js` adds rectangles beyond `zone.bounds` (now the Celery Bog lobe x −2600…−1200, z −2600…−1400, and the Lilly Nature Center lobe x −2050…−1600 down to z −2900; trailhead travel point (−1680, −2125)). Physics bounds, the nav grid and `G.walkRegion` cover the enclosing rectangle, and the rest of it is walled off (nav, walk solids, player-only physics prisms). `zone.bounds` (ground mask, grass) is unchanged; north of z −1520 the terrain is the ring's 12 m grid, edge-clamped north of z −2520. The nav A* arrays are now allocated on the first path query.
+- props-statue is now `terrainAware`: it flattens a 10 m disc under the pedestal, gravel and bed, and drapes its walks and railings on the terrain, instead of the loader flattening its whole 30 m bbox to the pedestal height (which buried the west half of the FPC pavilion front).
+
+Tools:
+
+- `tools/alt-world-perf.mjs [pose…]`: ready time, timeline, hitches, fps, draws and heap per pose. Env: `WALK=0`, `EXTRA='&x=1'`, `OUT=`.
+- `tools/alt-world-cpu.mjs`: V8 CPU profile from attach to ready. Use it with an unminified build in `dist-walk/world-dbg`; see the file header.
+- `tools/alt-world-late.mjs`: deferred-module state at a pose.
+- `tools/alt-world-heap.mjs`: sampling heap profile.
+
+## Numbers before the perf work (this machine, headless Chrome, q=medium)
 
 | | ms |
 |---|---|
@@ -56,12 +111,21 @@ Page ready took 5.4 s before roads and 16.3 s on the last run, on a shared, load
 - `?roads=0`: old flat road lines instead of `roads.js`.
 - `?haze=<n>`: far haze strength (default 0.12).
 - `?at=<id>` and the T menu are unchanged.
+- Perf switches:
+  - `?eager=1`: build deferred hotspots up front.
+  - `?warmtex=<ms>`: texture upload budget before ready (default 900).
+  - `?warmc=0`: no prewarm compile.
+  - `?bitmap=0`: no off-thread decode.
+  - `?bitmapms=<ms>`: decode wait (default 800).
+  - `?glcheck=1`: keep three's shader error check.
+  - `?probes=0`: no probes. `?probes=sync`: capture during the load. `?probewait=<frames>`: delay before capturing.
+  - `?interior=sync`: interior probe during the load.
 
 ## Known gaps and next steps
 
 1. **Junctions:** no curb returns, corner fillets, turn arrows, medians, roundabout island curbs or driveway aprons yet. Bridge decks are visual only, with no walk floor.
 2. **Furniture:** acorn lamps, cobra-heads, signal mast arms, stop and name signs, bus shelters.
-3. **Streaming:** massing, trees and hotspots are not yet chunked or hidden by distance. There is no far layer for the ring. Enemy spawns and bots need limiting to the player's area. The 4 MB zone JSON could move into a public fetch.
+3. **Streaming:** hotspots can be deferred or hidden (`lod`), and massing has the far layer (`hifi/farlayer.js`), but nothing is unloaded yet. Next steps: make the late airport build yield, stream the massing super-chunks, and cut the 1.4 s hotspot build stage.
 4. **Heights:** 3,995 buildings still use type defaults (DSM minus DEM would fix that).
 5. **Haze:** too white looking toward the sun, and there is a grey band at the apron edge in aerials.
 6. **Polish:** landuse edges, manholes, drains, hydrants, bollards, bike racks.

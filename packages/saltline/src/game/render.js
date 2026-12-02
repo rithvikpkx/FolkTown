@@ -1623,19 +1623,36 @@ ${ge}`,
         },
         async onLevelReady() {
           i.shadowMap.needsUpdate = !0;
+          // team world: per-step timings for the load timeline (window.__bootT.lr)
+          const lr = (window.__bootT && (window.__bootT.lr = {})) || {}, t0 = performance.now();
+          // team world (perf): the interior cube capture (~1 s on the hifi map) only matters inside the interior; when the camera
+          // opens outside it (with a 30 m margin) it runs ~2.5 s after ready instead, and the interior-env programs are compiled
+          // in parallel then. ?interior=sync restores the old order.
+          const ib0 = n.level && n.level.interiorBoxes && n.level.interiorBoxes[0], cp0 = a.getWorldPosition(new K()),
+            deferJ = !!ib0 && !/[?&]interior=sync/.test(location.search) && !(cp0.x > ib0.min.x - 30 && cp0.x < ib0.max.x + 30 && cp0.z > ib0.min.z - 30 && cp0.z < ib0.max.z + 30);
+          if (deferJ)
+            setTimeout(() => {
+              const t2 = performance.now();
+              Jlate(lr)
+                .catch((G) => console.error("[render] interior probe failed: " + ((G && G.stack) || G)))
+                .finally(() => (lr.probeLate = Math.round(performance.now() - t2)));
+            }, 2500);
           try {
-            J();
+            deferJ || J();
           } catch (G) {
             console.error("[render] interior probe failed: " + ((G && G.stack) || G));
           }
+          lr.probe = Math.round(performance.now() - t0);
           try {
-            if ((M && i.setRenderTarget(g), await i.compileAsync(r, a), Q.interiorEnv)) {
+            if ((M && i.setRenderTarget(g), await i.compileAsync(r, a), (lr.compile = Math.round(performance.now() - t0) - lr.probe), Q.interiorEnv && !deferJ)) {
               let G = r.environment;
               r.environment = Q.interiorEnv;
+              const t1 = performance.now();
               try {
                 i.compile(r, l);
               } finally {
                 r.environment = G;
+                lr.interiorCompile = Math.round(performance.now() - t1);
               }
             }
           } catch {}
@@ -1751,6 +1768,75 @@ ${ge}`,
               j++);
       }),
         j && console.log(`[render] interior probe assigned to ${j} material(s)`));
+    }
+    // team world (perf): J() spread over frames for the deferred capture (onLevelReady, camera outside the interior): one cube
+    // face per frame reusing the frame's shadow map, PMREM in its own frame, then the interior-env programs compile in parallel
+    // and the materials switch only once they have linked, so play never sees a sync compile or a ~170 ms capture frame.
+    async function Jlate(lr) {
+      const G = n.level && n.level.interiorBoxes;
+      if (!G || !G.length) return;
+      const te = G[0],
+        nf = () => new Promise((q) => requestAnimationFrame(q));
+      if (!W) {
+        let q = new Lc(128, { type: ro, generateMipmaps: !1 });
+        ((W = { cubeRT: q, cam: new Dc(0.15, 300, q), pmrem: new Pa(i), out: null }), W.cam.layers.set(Ia));
+      }
+      const cc = W.cam;
+      (cc.position.set((te.min.x + te.max.x) / 2, te.min.y + Math.min(2.4, (te.max.y - te.min.y) * 0.4), (te.min.z + te.max.z) / 2), cc.updateMatrixWorld(!0));
+      cc.coordinateSystem !== i.coordinateSystem && ((cc.coordinateSystem = i.coordinateSystem), cc.updateCoordinateSystem());
+      let worst = 0;
+      for (let f = 0; f < 6; f++) {
+        await nf();
+        const t = performance.now(),
+          xe = i.toneMapping,
+          rt = i.getRenderTarget(),
+          xr = i.xr.enabled,
+          sn = i.shadowMap.needsUpdate;
+        ((i.toneMapping = Cs), (u.material.uniforms.uEnv.value = 1), (i.xr.enabled = !1), (i.shadowMap.needsUpdate = !1));
+        try {
+          (i.setRenderTarget(W.cubeRT, f), i.render(r, cc.children[f]));
+        } finally {
+          ((u.material.uniforms.uEnv.value = 0), (i.toneMapping = xe), (i.xr.enabled = xr), (i.shadowMap.needsUpdate = sn), i.setRenderTarget(rt));
+        }
+        worst = Math.max(worst, performance.now() - t);
+      }
+      await nf();
+      let t = performance.now();
+      const old = W.out;
+      ((W.cubeRT.texture.needsPMREMUpdate = !0), (W.out = W.pmrem.fromCubemap(W.cubeRT.texture)), i.setRenderTarget(null));
+      const env = W.out.texture;
+      worst = Math.max(worst, performance.now() - t);
+      // programs for the interior env (material.envMap and scene.environment give the same program key)
+      const pe = r.environment;
+      let pc = null;
+      r.environment = env;
+      try {
+        (M && i.setRenderTarget(g), (pc = i.compileAsync(r, l)));
+      } finally {
+        ((r.environment = pe), i.setRenderTarget(null));
+      }
+      try {
+        await pc;
+      } catch {}
+      await nf();
+      t = performance.now();
+      Q.interiorEnv = env;
+      let j = 0;
+      const O = new Set();
+      r.traverse((q) => {
+        const ue = q.material ? (Array.isArray(q.material) ? q.material : [q.material]) : null;
+        if (ue)
+          for (const de of ue)
+            !de ||
+              O.has(de) ||
+              !de.userData ||
+              de.userData.interior !== !0 ||
+              !("envMap" in de) ||
+              (O.add(de), (de.envMap = env), de.userData.keepEnvIntensity || (de.envMapIntensity = i_), (de.needsUpdate = !0), j++);
+      });
+      old && old.dispose();
+      lr.probeLateWorst = Math.round(Math.max(worst, performance.now() - t));
+      j && console.log(`[render] interior probe assigned to ${j} material(s) (deferred)`);
     }
     ((Q.captureInteriorProbe = J), Q.resize(), window.addEventListener("resize", () => Q.resize()));
     try {

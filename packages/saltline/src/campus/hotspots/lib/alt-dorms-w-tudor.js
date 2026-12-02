@@ -15,12 +15,13 @@ import { DoubleSide } from 'three';
 import { canvasTex } from './g7-extras-kit.js';
 import { rng, std, tex } from './common.js';
 import { farTex, pbr, upN } from './g5-farwest-kit.js';
+import { leafMat } from './alt-dorms-w-fh.js';
 
 // ---------------------------------------------------------------- materials
 const BRK = [1.626, 1.084]; // brick tile: 8 bricks x 16 courses (203 x 68 mm modular)
-export function brickTex(seed = 5, base = [114, 72, 52]) { // red-brown tapestry brick, dark flashed headers, light grey mortar (Duhme/Warren photos)
+export function brickTex(seed = 5, base = [114, 72, 52], mortar = '#a49c92') { // red-brown tapestry brick, dark flashed headers, light grey mortar (Duhme/Warren photos)
   return canvasTex(1024, 683, (g, w, h) => {
-    const R = rng(seed); g.fillStyle = '#a49c92'; g.fillRect(0, 0, w, h);
+    const R = rng(seed); g.fillStyle = mortar; g.fillRect(0, 0, w, h);
     for (let i = 0; i < 4000; i++) { const v = 150 + R() * 40 | 0; g.fillStyle = `rgba(${v},${v - 6},${v - 12},.25)`; g.fillRect(R() * w, R() * h, 2, 2); }
     const bw = w / 8, bh = h / 16;
     for (let r = 0; r < 16; r++) for (let k = -1; k < 9; k++) {
@@ -62,6 +63,7 @@ export function tudorMats(extra = {}, o = {}) { // o.brick: base rgb of the bric
     bronze: std({ color: 0x4d3b27, roughness: 0.45, metalness: 0.8 }),
     louvre: std({ map: louvreTex(), roughness: 0.8 }),
     doorw: std({ color: 0x3a2618, roughness: 0.6 }), // stained oak doors
+    leaf: leafMat({ base: [50, 78, 38], seed: 4 }), // yew / boxwood foundation shrubs (leafyShrubs)
     ...extra,
   };
 }
@@ -125,6 +127,10 @@ export function tudor(K) {
     if (o.kneel !== false) { K.blk(B.stone, f, s0 - 0.25, e - 0.45, s0 + 0.5, e + hp + 0.2, off - 0.5, off + 0.16); K.blk(B.stone, f, s1 - 0.5, e - 0.45, s1 + 0.25, e + hp + 0.2, off - 0.5, off + 0.16); }
     if (o.fin !== false) { const p = f.P(m, 0, off - 0.2); finial(p[0], p[2], r + hp + 0.15, o.finH ?? 1.2, 0.2); }
     if (o.far !== false) F.farW.tri(f.P(s0, e, off), f.P(s1, e, off), f.P(m, r, off), [0, 0], [1, 0], [0.5, 1]);
+    if (o.shoulders) for (const sd of [-1, 1]) for (let i = 0; i < 3; i++) { // crow-stepped shoulders at the gable foot (Warren photo)
+      const w = 0.42, a = sd < 0 ? s0 + 0.5 + i * w : s1 - 0.5 - (i + 1) * w, b = a + w, yt = e + hp + 0.2 + (i + 1) * w * k + 0.3;
+      K.blk(B.brick, f, a, e + hp, b, yt, off - 0.45, off + 0.02, SU, SV); K.blk(B.stone, f, a - 0.05, yt, b + 0.05, yt + 0.14, off - 0.5, off + 0.1);
+    }
     if (o.stepped) for (const sd of [-1, 1]) for (let i = 1; i <= 3; i++) { const s = m + sd * (m - s0) * (i / 4.2), y = r - (r - e) * (i / 4.2); K.blk(B.stone, f, s - 0.18, y + hp - 0.1, s + 0.18, y + hp + 0.35, off - 0.5, off + 0.14); }
   };
   const chimney = (x, z, a, y0, y1, wd = 1.5, dp = 0.75) => { // brick stack, stone band and cap, two clay pots (photos)
@@ -286,19 +292,21 @@ export function tudor(K) {
 
     // ---- canted stone oriel over floors 2-3 on face f at s=c: base 2*ob at the wall, front 2*of, depth dp; stepped corbel, panel band, cresting
     function oriel(f, c, o = {}) {
-      const ob = o.ob ?? 1.6, of = o.of ?? 0.95, dp = o.dp ?? 0.85, cols = o.cols ?? 2;
+      const ob = o.ob ?? 1.6, of = o.of ?? 0.95, dp = o.dp ?? 0.85, cols = o.cols ?? 2, FL3 = FL[2] + (FL[2] - FL[1]), th = o.tiers === 3;
       const P2 = (s, oo) => { const p = f.P(s, 0, oo); return [p[0], p[2]]; };
-      const oy0 = FL[1] - 0.75, oy1 = FL[2] + 1.85 + 0.55;
+      const oy0 = FL[1] - 0.75, oy1 = th ? FL3 + 1.55 + 0.55 : FL[2] + 1.85 + 0.55;
       const poly = (k) => [P2(c - ob + (1 - k) * 0.6, 0), P2(c - of + (1 - k) * 0.4, dp * k), P2(c + of - (1 - k) * 0.4, dp * k), P2(c + ob - (1 - k) * 0.6, 0)];
       const O = P2(c, -1), pp = poly(1);
       for (let i = 0; i < 3; i++) {
         const a = pp[i], b = pp[i + 1], mid = [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2], g = K.face(a, b, [mid[0] - O[0], mid[1] - O[1]]), w = g.L, mg = 0.2;
         const hs = [[mg, FL[1], w - mg, FL[1] + 1.85], [mg, FL[2], w - mg, FL[2] + 1.85]], nc = i === 1 ? cols : 1;
+        if (th) hs.push([mg, FL3, w - mg, FL3 + 1.55]);
         K.wall(B.stone, g, 0, oy0, w, oy1, hs, 0.5, 0.5);
-        for (const h of hs) K.win(g, h[0], h[1], h[2], h[3], { dep: 0.12, reveal: B.stone, frame: B.frame, fw: 0.05, flatFrame: true, frameMullions: false, cols: nc, rows: [h[1] + 1.85 * 0.72], tint: TINT, blinds: 0.25 });
+        for (const h of hs) K.win(g, h[0], h[1], h[2], h[3], { dep: 0.12, reveal: B.stone, frame: B.frame, fw: 0.05, flatFrame: true, frameMullions: false, cols: nc, rows: [h[1] + (h[3] - h[1]) * 0.72], tint: TINT, blinds: 0.25 });
         for (let j = 1; j < nc; j++) { const s = mg + (w - 2 * mg) * j / nc; for (const h of hs) K.blk(B.stone, g, s - 0.06, h[1], s + 0.06, h[3], -0.12, 0.01); }
-        for (const y of [FL[1] - 0.2, FL[2] - 0.25]) K.blk(B.stone, g, -0.02, y, w + 0.02, y + 0.2, 0, 0.07);
+        for (const y of th ? [FL[1] - 0.2, FL[2] - 0.25, FL3 - 0.25] : [FL[1] - 0.2, FL[2] - 0.25]) K.blk(B.stone, g, -0.02, y, w + 0.02, y + 0.2, 0, 0.07);
         K.blk(B.stone, g, 0.1, FL[1] + 1.95, w - 0.1, FL[2] - 0.3, 0, 0.04); // carved panel band between the floors
+        if (th) K.blk(B.stone, g, 0.1, FL[2] + 1.95, w - 0.1, FL3 - 0.3, 0, 0.04);
         const nb = i === 1 ? cols + 1 : 2; for (let j = 0; j < nb; j++) { const s = 0.2 + j * (w - 0.6) / Math.max(1, nb - 1); K.blk(B.stone, g, s, oy1 + 0.1, s + 0.2, oy1 + 0.42, -0.2, 0.02); } // cresting
       }
       for (const [k, y0, y1] of [[0.35, oy0 - 0.75, oy0 - 0.5], [0.6, oy0 - 0.5, oy0 - 0.25], [0.85, oy0 - 0.25, oy0]]) K.prism(B.stone, poly(k), y0, y1, 0.5, 0.5, { bottom: true });
@@ -391,9 +399,10 @@ export function tudor(K) {
       fk.holes.push([c - dw / 2, dy, c + dw / 2, dy + dh]);
       fk.done(-0.6, E);
       K.blk(B.stone, f, -0.02, E - 0.35, L + 0.02, E, 0, 0.1); K.blk(B.stone, f, -0.02, 0.85, L + 0.02, 1.05, 0, 0.06);
-      gable(f, 0, L, E, top, { finH: 1.5, hp: 0.4 });
+      gable(f, 0, L, E, top, { finH: 1.5, hp: 0.4, shoulders: !!sty.shoulders });
       const louv = (s, y, w, h) => { K.quad(B.louvre, f, s - w / 2, y, s + w / 2, y + h, 0.02); flatWin(f, s, y, w, h, 1, -0.05); };
       if (sty.gable === 'louvre') louv(c, top - 4.6, 1.3, 1.3);
+      else if (sty.gable === 'pairHigh') { const y = FL[2] + (FL[2] - FL[1]) + 3.2; flatWin(f, c - 0.55, y, 0.8, 1.25, 2); flatWin(f, c + 0.55, y, 0.8, 1.25, 2); K.blk(B.stone, f, c - 0.25, y + 1.55, c + 0.25, y + 1.95, 0, 0.14); } // Warren: leaded pair above the oriel, carved shield
       else if (sty.gable === 'louvre2') { louv(c - 1.15, E + 0.7, 0.95, 1.45); louv(c + 1.15, E + 0.7, 0.95, 1.45); K.blk(B.stone, f, c - 0.4, E + 0.5, c + 0.4, E + 2.75, 0, 0.25); K.blk(B.stone, f, c - 0.25, E + 2.75, c + 0.25, E + 3.2, 0, 0.18); } // Warren: two louvres, carved niche + pinnacle
       else if (sty.gable === 'louvre3') { louv(c, E + 0.55, 1.5, 1.55); K.blk(B.stone, f, c - 0.06, E + 0.55, c + 0.06, E + 2.1, -0.05, 0.02); louv(c - 1.75, E + 0.55, 0.8, 1.55); louv(c + 1.75, E + 0.55, 0.8, 1.55); } // Vawter: three louvred lights
       else { flatWin(f, c - 1.1, E + 0.9, 1.2, 1.5, 2); flatWin(f, c + 1.1, E + 0.9, 1.2, 1.5, 2); K.blk(B.stone, f, c - 0.35, E + 0.6, c + 0.35, E + 2.9, 0, 0.25); }
@@ -412,7 +421,8 @@ export function tudor(K) {
         { const p = (s, y, o) => f.P(s, y, o); handrail([p(c - 1.45, dy, 0.3), p(c - 1.45, 0, 1.9)]); handrail([p(c + 1.45, dy, 0.3), p(c + 1.45, 0, 1.9)]); }
       }
       lantern(f, c + 1.55, dy + 2.0); K.blk(B.bronze, f, c - 2.55, dy + 1.2, c - 1.85, dy + 1.75, 0, 0.03); // bronze name plaque
-      oriel(f, c, { ob: 2.1, of: 1.25, dp: 1.05, cols: 3 });
+      oriel(f, c, { ob: 2.1, of: 1.25, dp: 1.05, cols: 3, tiers: sty.tiers });
+      if (sty.shrubs) for (const sd of [-1, 1]) { const pts = []; for (let s = c + sd * 2.9; Math.abs(s - c) < L / 2 - 0.4; s += sd * 1.15) { const p = f.P(s, 0, 0.95); pts.push([p[0], p[2]]); } K.shrubs(pts, 0.55, 0.9); } // foundation planting
       // pavilion roof: from the gable face back across the middle, hipped at the rear
       const a = f.P(c, 0, 0), b = f.P(c, 0, -(F0.off + ws[1]) + 0.4);
       K.bar([[a[0], a[2]], [b[0], b[2]]], L, E, top, { ends: ['none', 'hip'], ov: 0.35, wallFn: () => {}, roof: 'roof' });

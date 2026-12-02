@@ -11,11 +11,15 @@ Shared tooling: `packages/saltline/demo-alt-core.html` (`?h=a,b,c` subject + nei
 | Hovde Hall | `hovde` | (−31.8, −105.3) | 49,270 / 24 | 439 / 8 | at bar (4 rounds + 3 roof + 4 approach rounds) |
 | University Hall | `university-hall` | (−95.3, 224.3) | 25,760 / 18 | 264 / 9 | at bar (4 rounds) |
 | Beering Hall | `beering` | (−170, 190) | 33,720 / 28 | 252 / 7 | at bar (H1, 3 rounds), see `academic-core/beering.md` |
-| Heavilon site | `heavilon-site` | | | | in progress (H1) |
-| Stanley Coulter | `stanley-coulter` | | 26,712 / 22 | 94 / 5 | next (lead) |
-| Wetherill / Brown | `wetherill` | | | | in progress (H2) |
-| Krannert / Rawls / Lilly | `krannert` | (268, 398) | 29,567 / 31 | 102 / 7 | Krannert at bar (H3, 4 rounds), see `academic-core/krannert.md`; Rawls, Lilly in progress (H3) |
-| Knoy Hall | | | | | queued |
+| Heavilon site | `heavilon-site` | (185, 118) | 4,496 / 7 | 40 / 2 | at bar (H1, webcam rounds), see `academic-core/heavilon-site.md` |
+| Stanley Coulter | `stanley-coulter` | (−26, 84) | 28,066 / 22 | 94 / 5 | at bar (3 rounds + H1's first pass) |
+| Wetherill | `wetherill` | (82, 90) | 62,050 / 33 | 282 / 7 | at bar (H2, 4 rounds + coordinator polish: cool limestone, white frames, cowled stacks, ring-paver forecourt), see `academic-core/wetherill.md` |
+| Brown Lab | `brown` | (180, 78) | 46,070 / 27 | 426 / 5 | at bar (H2, 4 rounds), see `academic-core/brown.md` |
+| Krannert | `krannert` | (268, 398) | 35,587 / 33 | 102 / 7 | at bar (H3, 4 rounds + plaza planting), see `academic-core/krannert.md` |
+| Rawls Hall | `rawls` | (362, 398) | 13,523 / 28 | 135 / 8 | at bar (H3), see `academic-core/rawls.md` |
+| Lilly Hall | `lilly` | (−355, 445) | 16,474 / 26 | 86 / 6 | at bar (H3, 4 rounds), see `academic-core/lilly.md` |
+| Knoy Hall | `knoy` | (252, −58) | 9,843 / 23 | 153 / 3 | at bar (3 rounds) |
+| Elliott Hall of Music | `elliott` | | | | after Knoy (exterior upgrade) |
 
 Textures: `hifi/academic-core/` 2.6 MB (shared brick, limestone, clay tile, UH slate + rock), `hifi/beering/` 1.5 MB.
 
@@ -43,6 +47,25 @@ Rounds: 1 tower too wide/squat, bell mansard flat, hip too prominent, brick satu
 
 Gaps: west façade, roof behind the cornice and the west sides of the mansards and tower are inferred (no west or aerial photos found); lancet tracery and gable trim simplified; stair layout from photos (OSM shows east steps only).
 
+## Stanley Coulter Hall (`stanley-coulter.js`)
+
+First pass by H1 (U of 1917 wings + 1994 north addition, ArcGIS footprint, Esri ortho roof plan). Lead pass (session 4) against photos w01 (south front from Oval Drive), w02 (SW corner), w03 (portal), w06 (east face with the Bell Tower):
+- The portal showed brick through the door: the south centre facade had no opening behind the recessed door glass. Both the base and brick walls now have a hole in the portal bay, and the door gets a round-arched head (stone spandrels and soffit outside a semicircle springing at 3.5 m), as in w03.
+- Brick switched to the shared academic-core red brick (dark mortar), tinted to the deep red-brown of w01/w03. H1's own brick had pale mortar and pale patches.
+- Eave: fascia 0.3 → 0.45 m and darker (0x33251c), soffit darker; paired-bay brackets (three stepped dark blocks) at every bay line on the 1917 faces, as in w02.
+- Interaction Garden flowers muted from saturated purple to lavender-grey.
+- Poses re-solved from the photos: w01 at (−28, 150) looking at the portal with fov 66 puts the SW spruce at 20 % of the frame as in the photo; w02 at (−60, 128).
+Rounds: R1 (portal hole, brick colour, eave, purple flowers, poses blocked), R2 (portal open + arched head, darker brick; w02 pose inside a neighbouring building), R3 (brackets, deeper eave, re-solved w01/w02/w06). Near 28.1k tris / 22 draws, far 94 / 5, view (−22, 132).
+Shots: `stanley-coulter-sbs-w01.jpg` is rendered with the SC module alone, so the memorial-mall trees are hidden; the others use the full neighbourhood. Gaps: the OSM trees on Memorial Mall's north lawn (memorial-mall module, z ≈ 130) are full summer canopies and hide much of the front from Oval Drive, where the winter photo w01 shows bare branches. The portal reads as columns in front of a flat stone wall; the real one has a deeper vestibule inside a taller eared stone frame. The frieze panels between the w02 brackets are not modelled.
+
+## Knoy Hall of Technology (`knoy.js`)
+
+Replaces way/117146487 (centre (252, −58), FAR 250). Built from 17 Flickr photos plus the Esri ortho (`reference/alt/knoy/`, notes in `notes.md`): the 1977 brutalist-brick complex with continuous dark ribbon windows (no sills), white membrane roofs and light concrete copings. South block (top 17.6) with three ribbon floors and the raised east jog in the top ribbon (photo tower-ribbon-windows-autumn); the spine (14.2); the windowless wedge-top brick tower between the south block and the bars (16.4 → 20.6) and the SW stair tower (19.4); the four north bars on the 45° grid, each with a vertical NW face, flat roof, big sloped brick SE plane, low SE face, pentagon ends and coping lines (B4 carries the extra terrace copings seen above the entrance); the single-storey east entrance pavilion with the projecting brick band, "KNOY HALL OF TECHNOLOGY" in raised metal letters (local stroke font, the kit font has no K or Y) over a recessed dark storefront; the court with the concrete walk between stepped raised ivy planters (brick walls, concrete caps, black rails), Japanese maples, concrete benches and round planters, lamps; rooftop solar panels, mechanical boxes, the B2 penthouse with flagpole and flag; spruces along the south face; the Purdue monument sign on the Grant St corner. Far LOD from canvas walls and roofs. 16 solids. `view` from the court walk (292, −49.4) toward the doors.
+
+Rounds: R1 massing against the street, flag and aerial photos (wedge tower, terraces, penthouse flag read right; brick too orange, far LOD salmon, lit interiors where the photos show sky-reflecting glass); R2 darker red-brown brick, far wall colour, larger lettering (8.7 m, about 1.4× the door group as in entrance-stepped-facade), ground ribbons on the south face, raised east part of the top ribbon, spruces moved onto the south face; R3 desaturated brick (the photos show a pinkish red-brown with light mortar), lighter sky-reflecting glass, lettering lowered to sit just above the door head, the low black iron fence along the Grant St lawn edge (distant-street-flag, distant-snow-lawn). Shots `knoy-sbs-spring`, `-stepped`, `-street`, `-tower`, `knoy-air-far` (the 2009 aerial is an oblique over the whole campus; Knoy is the stepped brick mass in its lower middle). Near 9.8k tris / 23 draws, far 153 / 3.
+
+Gaps: the brick still reads a little more orange than the photos in full sun (shared Poly Haven texture, tinted); the north and west faces are inferred from the aerials (few ground photos); the curved low brick wall in front of the court and the link to the Nuclear Engineering building are not modelled; the fence has two rails where the real one has three; the planters are stepped boxes rather than the ramped walk of entrance-court-spring.
+
 ## Assets
 
 | Asset | Source | Author | Licence |
@@ -59,4 +82,16 @@ Gaps: west façade, roof behind the cornice and the west sides of the mansards a
 | Esri World Imagery ortho tiles (roof-plan reference only, not shipped; `data/raw/alt-academic-core/hovde/ortho20.jpg`) | https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer | Esri, Maxar, Earthstar Geographics | needs-clearance (reference use only) |
 | Beering assets | see `docs/alt/academic-core/beering.md` | | |
 | Krannert assets (recoloured textures, reference photos) | see `docs/alt/academic-core/krannert.md` | | |
+| Rawls textures `hifi/rawls/` (brick, stone) | https://polyhaven.com/a/red_brick, https://polyhaven.com/a/beige_wall_001 (toned in a script), see `docs/alt/academic-core/rawls.md` | Poly Haven | CC0 |
+| Rawls reference photos (not shipped) | `reference/alt/rawls/sources.txt` | various | needs-clearance unless listed |
+| Lilly textures `hifi/lilly/` and reference photos | see `docs/alt/academic-core/lilly.md` (Poly Haven red_brick / beige_wall_001 retoned, CC0; photos needs-clearance) | | |
+| Knoy: shared `academic-core/brick` tinted, parallax glass, canvas flag, far walls | as above / generated in code | Poly Haven / FolkTown | CC0 / n/a |
+| Knoy reference photos (not shipped) `reference/alt/knoy/` | Flickr, listed in `reference/alt/knoy/sources.txt` | boilermakerWes (CC BY-NC-ND 2.0, 3 photos), artistmac (CC BY-SA 2.0, 2 photos), BoilerMap, sarbruis, shlake, Purdue Polytechnic | CC BY-NC-ND / CC BY-SA; the rest needs-clearance |
+| Knoy Esri ortho `reference/alt/knoy/aerial-esri.jpg` (reference only) | https://services.arcgisonline.com/arcgis/rest/services/World_Imagery/MapServer | Esri, Maxar et al. | needs-clearance (reference use only) |
+| Elliott reference photos (not shipped) `reference/alt/elliott/` | `reference/alt/elliott/sources.txt` | various | needs-clearance unless listed |
+| Wetherill assets | see `docs/alt/academic-core/wetherill.md` | | |
+| Brown assets (reference photos BoilerMap, needs-clearance; textures generated by `data/raw/alt-academic-core/brwn_tex.py`) | see `docs/alt/academic-core/brown.md` | | |
+| Heavilon site assets | see `docs/alt/academic-core/heavilon-site.md` | | |
+| Stanley Coulter textures `hifi/stanley-coulter/stone-*`, `tile-*` (H1) | see H1 notes in `stanley-coulter.js` header; brick now the shared `academic-core/brick` | | as recorded by H1 / needs-clearance if unknown |
+| Stanley Coulter reference photos w01–w15 (not shipped) | `reference/alt/stanley-coulter/sources.txt` | various | needs-clearance |
 | Reference photos (not shipped) | `reference/alt/*/sources.txt` | various (listed above) | CC BY / CC BY-SA / PD; others needs-clearance |

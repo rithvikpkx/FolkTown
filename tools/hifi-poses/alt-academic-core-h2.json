@@ -1,10 +1,22 @@
 {
- "wthr-front": { "h": "wetherill,stewart,memorial-mall", "cam": "81.9,1.7,172,81.9,9.5,122", "fov": 62, "size": 900, "q": "&season=summer" },
+ "wthr-front": { "h": "wetherill,stewart,memorial-mall", "cam": "81.9,1.7,170,81.9,11.5,122", "fov": 42, "size": 900, "q": "&season=summer" },
  "wthr-steps": { "h": "wetherill,stewart,memorial-mall", "cam": "101,3.5,142,82,3,122", "fov": 55, "size": 900, "q": "&season=summer" },
  "wthr-sw": { "h": "wetherill,stewart,memorial-mall", "cam": "30,1.7,141,75,10,110", "fov": 62, "size": 900, "q": "&season=summer" },
- "wthr-swwing": { "h": "wetherill,stewart,memorial-mall", "cam": "40,1.7,138,58,7,118", "fov": 55, "size": 900, "q": "&season=summer" },
- "wthr-sewing": { "h": "wetherill,stewart,memorial-mall", "cam": "116,2.2,131,104,6,119", "fov": 60, "size": 900, "q": "&season=summer" },
  "wthr-nw": { "h": "wetherill,stewart,memorial-mall", "cam": "22,1.7,38,60,9,80", "fov": 55, "size": 900, "q": "&season=summer" },
  "wthr-air": { "h": "wetherill,stewart,memorial-mall", "cam": "40,90,200,85,5,90", "fov": 50, "size": 900, "q": "&season=summer" },
- "wthr-far": { "h": "wetherill,stewart,memorial-mall", "cam": "-260,40,330,82,10,90", "fov": 30, "size": 900, "q": "&season=summer&far=1" }
+ "wthr-top": { "h": "wetherill", "cam": "82.2,190,91.95,82.2,0,91.9", "fov": 24, "size": 900, "q": "&season=summer" },
+ "wthr-far": { "h": "wetherill,stewart,memorial-mall", "cam": "-260,40,330,82,10,90", "fov": 30, "size": 900, "q": "&season=summer&far=1" },
+ "wthr-r1": { "h": "wetherill,stewart,memorial-mall", "cam": "81.9,1.7,161,81.9,1.7,100", "fov": 60, "size": 900, "q": "&season=summer" },
+ "wthr-r2": { "h": "wetherill,stewart,memorial-mall", "cam": "98,1.6,138,80,8.5,121", "fov": 65, "size": 900, "q": "&season=summer" },
+ "wthr-r3": { "h": "wetherill,stewart,memorial-mall", "cam": "74,1.7,146,52,8,119.5", "fov": 50, "size": 900, "q": "&season=summer" },
+ "wthr-r4": { "h": "wetherill,stewart,memorial-mall", "cam": "123,1.7,139,98,8,121", "fov": 65, "size": 900, "q": "&season=summer" },
+ "brwn-p1": { "h": "brown,wetherill,heavilon-site", "cam": "183.0,1.6,125,184.5,7.0,96", "fov": 50, "size": 900, "q": "&season=summer" },
+ "brwn-p2": { "h": "brown,wetherill,heavilon-site", "cam": "180.0,1.6,136,184.5,10.0,96", "fov": 42, "size": 900, "q": "&season=summer" },
+ "brwn-link": { "h": "brown,wetherill,heavilon-site", "cam": "132,1.6,36,134.8,8.4,70.4", "fov": 50, "size": 900, "q": "&season=summer" },
+ "brwn-se": { "h": "brown,wetherill,heavilon-site", "cam": "215,1.7,135,180,10,90", "fov": 60, "size": 900, "q": "&season=summer" },
+ "brwn-sw": { "h": "brown,wetherill,heavilon-site", "cam": "125,1.7,125,165,10,85", "fov": 62, "size": 900, "q": "&season=summer" },
+ "brwn-ne": { "h": "brown,wetherill,heavilon-site", "cam": "245,1.7,45,190,9,78", "fov": 60, "size": 900, "q": "&season=summer" },
+ "brwn-air": { "h": "brown,wetherill,heavilon-site", "cam": "150,90,190,180,5,78", "fov": 50, "size": 900, "q": "&season=summer" },
+ "brwn-top": { "h": "brown,wetherill", "cam": "180,190,77.55,180,0,77.5", "fov": 38, "size": 900, "q": "&season=summer" },
+ "brwn-far": { "h": "brown,wetherill,heavilon-site", "cam": "480,45,360,180,10,78", "fov": 30, "size": 900, "q": "&season=summer&far=1" }
 }

@@ -17,7 +17,7 @@ import { kit, farTex } from './lib/g5-farwest-kit.js';
 import { std } from './lib/common.js';
 import { brickTex } from './lib/alt-dorms-w-tudor.js';
 import { westSite, SU, SV } from './lib/alt-dorms-w-modern.js';
-import { clayTile, carvedTex, hipRoof, railing, sconce, archDormer, chimney } from './lib/alt-dorms-w-fh.js';
+import { clayTile, carvedTex, hipRoof, railing, sconce, archDormer, chimney, leafMat, leafyShrubs } from './lib/alt-dorms-w-fh.js';
 import data from './data/alt-dorms-w.json';
 
 const NOTREES = typeof location !== 'undefined' && /[?&]notrees=1/.test(location.search); // comparison shots against tree-less archive photos
@@ -37,9 +37,10 @@ const Y = { bw0: 0.4, bw1: 1.36, wt0: 1.42, wt1: 1.76, ffl: 1.72, s1: 2.72, h1: 
 
 export async function build() {
   const K = kit('fowler', {
-    brick: std({ map: brickTex(73, [128, 60, 42]), roughness: 0.92 }), // red-brown with dark headers (arch128)
-    brickP: std({ map: brickTex(74, [98, 46, 34]), roughness: 0.94 }), // header-rich spandrel panels
-    brickN: std({ map: brickTex(75, [138, 78, 56]), roughness: 0.92 }), // later additions: lighter, browner
+    leaf: leafMat({ base: [54, 84, 40], seed: 8 }),
+    brick: std({ map: brickTex(73, [100, 50, 46], '#57504b'), roughness: 0.93 }), // dark brown-purple, dark mortar (arch128; coordinator review)
+    brickP: std({ map: brickTex(74, [80, 38, 36], '#4d4743'), roughness: 0.94 }), // header-rich spandrel panels
+    brickN: std({ map: brickTex(75, [118, 66, 54], '#6a625b'), roughness: 0.92 }), // later additions: lighter, browner
     farW: std({ map: farTex({ wall: '#7f4232', win: '#2c3136', frame: '#cfc6b0', bay: 2.7, storey: 4.3, ww: 1.3, wh: 2.4, sill: 0.7 }), roughness: 0.9 }),
     farN: std({ map: farTex({ wall: '#8a5038', win: '#30373d', frame: '#9a9890', bay: 3.0, storey: 4.2, ww: 1.8, wh: 1.6, sill: 0.9 }), roughness: 0.9 }),
     roof: clayTile(0xa0a8ae), // weathered clay barrel tile, reads brown from the air (ortho)
@@ -50,7 +51,7 @@ export async function build() {
     frieze: std({ map: carvedTex('FOWLER HOUSE'), roughness: 0.85 }),
     membrane: std({ color: 0xdcdcd6, roughness: 0.9 }), coping: std({ color: 0xb7bbbe, roughness: 0.45, metalness: 0.55 }),
     pot: std({ color: 0x8a4a34, roughness: 0.85 }),
-  }, { FAR: 250 });
+  }, { FAR: 250 }); leafyShrubs(K);
   const { B, F } = K;
   const pieces = [ // cover test: anything built against a face hides its windows below `top`
     { ring: MAIN, top: 10.3 }, { ring: WPROJ, top: 7.0 }, { ring: EPROJ, top: 9.1 }, { ring: WF, top: 4.4 }, { ring: MID, top: 8.3 }, { ring: EF, top: 4.4 },

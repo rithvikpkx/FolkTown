@@ -27,7 +27,7 @@ export function buildNav(data) {
   // footprints: scanline fill of the interior (cell centres) + a FOOT_R capsule around every edge. Linear in the cells
   // covered and the edge lengths, so km-sized polygons (the river, extended-map zone) stay cheap.
   const xs = [];
-  for (const f of data.footprints) {
+  const block = (list) => { for (const f of list) {
     const P = f.poly, n = P.length;
     if (n < 6) continue;
     const [cz0, cz1] = cellRange(f.minZ, f.maxZ, z0, h);
@@ -66,7 +66,8 @@ export function buildNav(data) {
         if (!blocked[i] && segDist2(cx2x(i), cz2z(i), ax, az, bx, bz) < FOOT_R * FOOT_R) blocked[i] = 1;
       }
     }
-  }
+  } };
+  block(data.footprints);
   for (const t of data.trees) {
     const r = t.radius + TREE_R;
     const [ax, bx] = cellRange(t.x - r, t.x + r, x0, w), [cz0, cz1] = cellRange(t.z - r, t.z + r, z0, h);
@@ -103,7 +104,8 @@ export function buildNav(data) {
   };
 
   // A* (8-neighbour, no corner cutting) with a binary heap; stamps avoid clearing the arrays per query.
-  const g = new Float32Array(w * h), from = new Int32Array(w * h), seen = new Uint32Array(w * h), done = new Uint32Array(w * h);
+  // (allocated on the first query: ~16 bytes a cell, ~85 MB over the extended campus; most walk sessions never path)
+  let g = null, from = null, seen = null, done = null;
   let stamp = 0;
   const heap = [], hf = [];
   const push = (n, f) => {
@@ -128,6 +130,7 @@ export function buildNav(data) {
     return top;
   };
   const astar = (s, e) => {
+    if (!g) { g = new Float32Array(w * h); from = new Int32Array(w * h); seen = new Uint32Array(w * h); done = new Uint32Array(w * h); }
     stamp++; heap.length = hf.length = 0;
     const ex = e % w, ez = (e / w) | 0;
     const hh = (n) => { const dx = Math.abs((n % w) - ex), dz = Math.abs(((n / w) | 0) - ez); return dx + dz + (Math.SQRT2 - 2) * Math.min(dx, dz); };
@@ -187,5 +190,7 @@ export function buildNav(data) {
       return out;
     },
     _grid: () => ({ blocked, w, h, minX: x0, minZ: z0, cell: CELL }),
+    // block more footprints after the build (late hotspot modules): same {poly:[x,z,...], minX, minZ, maxX, maxZ} shape
+    block,
   };
 }

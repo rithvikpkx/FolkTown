@@ -143,7 +143,8 @@ export async function build(G, zone) {
     mulch: std({ color: 0x3f2c20, roughness: 1, ...POFF }),
     pavers: std({ map: pavT, normalMap: pavN, roughness: 0.92, ...POFF }),
     // warm grey-brown brick pavers of the front walk (photo 04)
-    pavW: std({ map: pavT, normalMap: pavN, roughness: 0.92, color: 0xcdbcae, ...POFF }),
+    pavW: std({ map: pavT, normalMap: pavN, roughness: 0.92, color: 0xd2b896, ...POFF }),   // warm grey-tan brick pavers (photo 04)
+    pavB: std({ map: pavT, normalMap: pavN, roughness: 0.92, color: 0x8e6c58, ...POFF }),   // darker soldier-course border
     // porch back wall sits in the colonnade's shade (photos read it a tone darker than the shafts)
     limeS: rep(pbr('hifi/academic-core/lime', { noRough: true, roughness: 0.9, ns: 0.6, color: 0xbdb6aa }), 1 / 3),
     farBrick: std({ map: farT, roughness: 0.95 }),
@@ -359,6 +360,13 @@ export async function build(G, zone) {
   const WZ = -37.0; // wall face (Oval side)
   const WALK = rect(-4.0, -38.6, 4.0, STAIR_Z0 + 0.02), FORE = rect(-7.3, -26.0, 7.3, STAIR_Z0 + 0.02);
   for (const p of [WALK, FORE]) fillPoly(GK.b('pavW'), p, 0.035, 1);
+  // darker paver border: 0.45 m bands inside the curbs and round the stair-foot apron
+  for (const s of [-1, 1]) {
+    fillPoly(GK.b('pavB'), rect(s < 0 ? -4.0 : 3.55, -38.6, s < 0 ? -3.55 : 4.0, -26.0), 0.037, 1);
+    fillPoly(GK.b('pavB'), rect(s < 0 ? -7.3 : 6.85, -26.0, s < 0 ? -6.85 : 7.3, STAIR_Z0 + 0.02), 0.037, 1);
+    fillPoly(GK.b('pavB'), rect(s < 0 ? -7.3 : 4.0, -26.0, s < 0 ? -4.0 : 7.3, -25.55), 0.037, 1);
+  }
+  fillPoly(GK.b('pavB'), rect(-3.55, -38.6, 3.55, -38.15), 0.037, 1);
   fillPoly(GK.b('pavW'), rect(-PODW - 0.6, STAIR_Z0 - 0.4, PODW + 0.6, STAIR_Z0 + 0.02), 0.036, 1);
   for (const s of [-1, 1]) fillPoly(GK.b('pavers'), rect(s < 0 ? -SIDE_X1 - 2.2 : PODW, ZF - 2.6, s < 0 ? -PODW : SIDE_X1 + 2.2, ZF), 0.036, 1);
   for (const s of [-1, 1]) GK.box('limeP', s < 0 ? -4.25 : 4.0, -0.1, WZ + 0.6, s < 0 ? -4.0 : 4.25, 0.11, -26.0, { skip: ['bottom'] }); // walk curbs

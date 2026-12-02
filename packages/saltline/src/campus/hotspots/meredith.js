@@ -20,6 +20,7 @@ import { std } from './lib/common.js';
 import { canvasTex } from './lib/g7-extras-kit.js';
 import { kit } from './lib/g5-farwest-kit.js';
 import { modernMats, facade, westSite, picnic, SU, SV } from './lib/alt-dorms-w-modern.js';
+import { fernMat, ferns, leafyShrubs } from './lib/alt-dorms-w-fh.js';
 
 const p = [[-801.77, 100.22], [-801.78, 102.47], [-804.67, 102.48], [-804.64, 114.98], [-801.81, 114.96], [-801.84, 117.49], [-833.63, 149.72],
   [-824.27, 159.07], [-796.7, 130.86], [-771.77, 130.46], [-743.02, 158.61], [-733.85, 149.18], [-762.16, 120.99], [-762.32, 96.17],
@@ -58,7 +59,10 @@ export async function build() {
     door: std({ color: 0xf0efea, roughness: 0.45, metalness: 0.2 }),
     soffit: std({ color: 0xe8e8e4, roughness: 0.7 }),
     rtu: std({ color: 0xbfc1bf, roughness: 0.6, metalness: 0.35 }),
-  }), { FAR: 250 });
+    sash: std({ color: 0xfafaf6, roughness: 0.45, metalness: 0.05, emissive: 0x3a3a38 }), // bright white frames even in shade (m-01, m-02)
+    post: std({ color: 0xa7aaab, roughness: 0.4, metalness: 0.6 }), // thin grey steel porch posts (m-02)
+    bush: fernMat({ base: [70, 96, 52], seed: 13 }), bush2: fernMat({ base: [128, 64, 48], seed: 17 }), // leafy shrubs; a burgundy-red one as in m-02
+  }), { FAR: 250 }); leafyShrubs(K);
   const { B, F } = K;
   const decks = []; // walk-mode floors: {f, s0, s1, o0, o1, y(s,o)} in face frames, or world rects
   const at = (f, x, z) => [(x - f.a[0]) * f.e[0] + (z - f.a[1]) * f.e[1], (x - f.a[0]) * f.n[0] + (z - f.a[1]) * f.n[1]];
@@ -168,10 +172,12 @@ export async function build() {
     K.box(B.sash, x1 - 0.13, h + 0.04, z0, x1 - 0.07, h + 0.08, z1); K.box(B.sash, x1 - 0.14, h + 1.02, z0, x1 - 0.06, h + 1.08, z1);
     K.box(B.coping, x0, 3.75, z0 - 0.4, x1 + 0.75, 4.2, z1 + 0.4); // deep canopy slab, tall silver fascia (m-02)
     B.soffit.q([x0, 3.745, z1 + 0.4], [x1 + 0.75, 3.745, z1 + 0.4], [x1 + 0.75, 3.745, z0 - 0.4], [x0, 3.745, z0 - 0.4], 1, 1);
-    for (let k = 0; k < 9; k++) { const z = z0 + 0.5 + ((z1 - z0 - 1.0) * k) / 8; K.cyl(B.sash, x1 - 0.25, z, 0.07, h, 3.75, 10); if (k < 8) K.cyl(B.lampglass, x0 + 1.5, z + (z1 - z0 - 1) / 16, 0.18, 3.7, 3.745, 10); }
+    for (let k = 0; k < 9; k++) { const z = z0 + 0.5 + ((z1 - z0 - 1.0) * k) / 8; K.cyl(B.post, x1 - 0.25, z, 0.055, h, 3.75, 10); if (k < 8) K.cyl(B.lampglass, x0 + 1.5, z + (z1 - z0 - 1) / 16, 0.18, 3.7, 3.745, 10); }
     for (let k = 0; k < 7; k++) { const z = z0 + 2 + k * 2.4, x = x0 + 1.4; K.box(B.door, x - 0.32, h, z - 0.3, x + 0.32, h + 0.42, z + 0.3); K.box(B.door, x - 0.36, h + 0.42, z - 0.32, x - 0.28, h + 1.0, z + 0.32); } // white porch chairs
     K.fillPoly(B.mulch, [[x1, z0 + 0.4], [x1 + 2.4, z0 + 0.4], [x1 + 2.4, z1 - 0.4], [x1, z1 - 0.4]], 0.03, 0.5);
-    const sh = []; for (let z = z0 + 1; z < z1 - 0.5; z += 1.3) if (Math.abs(z - 108.5) > 2.2) sh.push([x1 + 1.0, z]); K.shrubs(sh, 0.55, 0.9);
+    const sh = []; for (let z = z0 + 1; z < z1 - 0.5; z += 1.3) if (Math.abs(z - 108.5) > 2.2) sh.push([x1 + 1.0, z]);
+    ferns(B.bush, sh.filter((_, i) => i % 4 !== 1), { r: 0.75, h: 1.0, n: 12, w: 0.6 }); ferns(B.bush2, sh.filter((_, i) => i % 4 === 1), { r: 0.85, h: 1.5, n: 12, w: 0.6 });
+    ferns(B.bush, sh.map(([x, z]) => [x + 0.15, z + 0.6]), { r: 0.55, h: 0.75, n: 9, w: 0.55 }); // filler between, so the bed reads as one mass
     decks.push({ rect: [x0, z0, x1, z1], y: () => h });
     for (const [za, sd] of [[z0, -1], [z1, 1]]) decks.push({ rect: [x0, Math.min(za, za + sd * run), x1, Math.max(za, za + sd * run)], y: (x, z) => Math.max(0, h - Math.ceil(Math.abs(z - za) / 0.3) * (h / 6)) });
   }

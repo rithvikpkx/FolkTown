@@ -13,7 +13,7 @@ Stats come from the demo-page renderer (`tools/alt-fields-corec-shots.mjs`). Nea
 | `trec` (Turf Recreation Exercise Center) | (−864, −136) | round 1 | 7 367 / 228 | | |
 | `hull-band` (Hull Marching Band Complex + Hull Field) | (−915, −95) | round 1 | 6 313 / 135 | | |
 | `rankin` (Rankin Track and Field) | (−730, −346) | round 1 | 11 563 / 261 | | |
-| `alexander-field` (Alexander Field) | (−2308, −1155) | round 2 (coordinator critique fixed) | 32 565 / 614 | 43 / 13 | 50 |
+| `alexander-field` (Alexander Field) | (−2308, −1155) | round 3 (berm, batter's eye, apron, trees) | 33 302 / 634 | 44 / 13 | 52 |
 | `bittinger` (Bittinger Stadium, softball) | (−2205, −992) | round 1 | 16 674 / 281 | | |
 | `folk-field` (Folk Field, soccer) | (−2120, −1170) | round 1 | 11 688 / 220 | | |
 | `schwartz-tennis` (Schwartz Tennis Center) | (−2045, −1000) | round 1 | 9 486 / 152 | 41 / 13 | 26 |
@@ -24,11 +24,13 @@ Stats come from the demo-page renderer (`tools/alt-fields-corec-shots.mjs`). Nea
 
 What was built: the brick grandstand with its clock tower rotunda and the wide twin entrance stairs. The stairs have a landing, cheek walls and handrails. The ribbon windows have four lights per façade bay. The canopy over the press box is deep: a 1.5 m fascia box, a soffit and purlins on tapered steel cantilever girders with struts. Also built: chairback seating (13 160 chairs, instanced), dugouts, the outfield wall with its 340 and 368 marks, the videoboard, light towers and bullpens. The turf is mowed in contrasting stripes, with a black "Purdue" script behind home plate and gold P panels on the wall. The 87 trees are summer green (oak, maple and linden set explicitly, so the late season does not turn them orange). The travel view is on the entrance plaza at (−2370.5, −1077.5), facing the clock tower, and the travel test confirms it is walkable. The far LOD is 614 tris.
 
+Round 3 (aerial fill, from photos 07 and 13 and the ESRI aerial): the LF lawn berm now slopes from 0.05 m at the foul wall to 1.15 m, with a 2 m walk along the clubhouse. It has a walk-mode `floor` hook, so players walk up it instead of sinking. Behind CF there is now a 28 × 10 m black batter's eye on seven steel posts with back braces, and a light concrete service apron runs from the videoboard round the RF wall to the SE walk. The LF bullpen has a bench shelter, and the south walk now reaches the site edge. 13 more trees stand beyond the LF/LCF wall and along the SE walk (100 in total). The parking lot west of the clubhouse is outside SITE and is drawn by the base map, so I left it alone. Near 33 302 tris, far 634.
+
 Reference: 18 photos in `reference/alt/alexander-field/` (see `sources.txt` and `facts.md`).
 
-Shots: `alexander-field-compare-entrance` (eye level, photo 05), `-compare-canopy` (photo 02), `-compare-home`, `-air`, `-under`.
+Shots: `alexander-field-compare-entrance` (eye level, photo 05), `-compare-canopy` (photo 02), `-compare-home`, `-compare-berm` (photo 13, eye level on the berm), `-cf-eye` (batter's eye and videoboard from CF), `-air`.
 
-Gaps: the clock tower's metal spire cap and the P clock face are simplified. The chairs are one colour, and the berm has no people or blankets.
+Gaps: the clock tower's metal spire cap and the P clock face are simplified. The chairs are one colour, and the berm has no people or blankets. The batter's eye has no dark P, and the service apron is bare (no carts or equipment).
 
 ## CoRec (`hotspots/cordova.js`)
 

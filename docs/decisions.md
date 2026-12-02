@@ -58,10 +58,12 @@ Current decisions only. Where a later choice replaced an earlier one, only the l
 | Packages | Created when they first get code, not up front. Stage 0 has `client` and `tools/` only |
 | Game server | One authoritative Node WebSocket server in the owner's donator slot on DanBot Hosting's donator gaming node, an AIO or Node.js server set up by DanBot staff. Hosted server only: no peer-to-peer, no LAN mode |
 | Authority | The server decides what happens: movement, hits, damage and scores. Each client predicts only its own player and draws everyone else from server snapshots |
+| Shared rules | One TypeScript port of Saltline's movement, collision and weapons, in `packages/sim/src/saltline`, runs on the server and in each client's prediction. It keeps single-player's quirks on purpose, for parity with `hands.js`. For example, a held trigger gets one automatic reload per hold: if the next magazine runs dry while the trigger is still held, the weapon stops until it is pressed again |
+| Lag compensation | The server judges each attack against the other players rewound to what the attacker was drawing, at most 350 ms back. The window covers the round trip, the interpolation delay and the input queue: about 285 ms at a 150 ms round trip. Lag switching inside it is a known gap |
 | Transport | WebSocket over TLS on port 443, using the `ws` library behind a `Transport` interface. Cloudflare provides the TLS and holds the game domain's DNS; DanBot's Domains tab is the fallback |
 | Rates | Simulation and commands at 60 Hz; snapshots at 30 Hz |
 | Wire format | Binary commands and snapshots; JSON control messages. Both go through the codec in `shared` |
-| Server collision | A bake of Saltline's live physics world, made with `pnpm net:bake` and checked against that world to within 1 mm. Not map-tools output |
+| Server collision | A bake of Saltline's live physics world, made with `pnpm net:bake` and checked against that world to within 1 mm. Not map-tools output. The bake is deterministic: hotspots start building in a fixed order (by module id), so the same source always gives the same bytes |
 | Server bots | Bots run on the server, through the same player and weapon code as people. A room is topped up to 8 players while anyone holds a seat (`BOT_FILL`); a bot leaves when a person joins |
 | Site | Vercel, at `folktown.rithvik.si`. Game server at `play.folktown.rithvik.si` |
 | Player data | SQLite and avatar images on a volume attached to the game server. No Supabase. On DanBot, that volume would be the server's own disk plus panel backups. Needed from Stage 4; online play stores no player data yet |

@@ -29,7 +29,7 @@ This plan is written so a fresh session can start building from it without any o
 | Players | Up to 16 humans per online match. Single-player with up to 128 bots |
 | Combat | Realistic guns. Enemies are bots and unnamed military NPCs, who shoot back. An unnamed Campus Defence force fights them and cannot be damaged by the player. Quest givers are unnamed and can never be harmed |
 | Release | Public, source-visible, non-commercial. Promoted around campus; success is measured in player count |
-| Hosting | Static site on Vercel at `folktown.rithvik.si`. From Stage 3, one small always-on Fly.io machine (about $2 to $4 a month) runs the game server and keeps player data in SQLite on its own volume |
+| Hosting | Static site on Vercel at `folktown.rithvik.si`. From Stage 3, the game server runs in the owner's donator slot on DanBot Hosting, which is already paid for. From Stage 4, it also keeps player data in SQLite on that server's disk |
 
 ### Cut, permanently unless reopened
 
@@ -156,18 +156,23 @@ The prototype's facade code only handles axis-aligned rectangles. Real footprint
 ```
 folktown/
   packages/
-    shared/      types, constants, the network protocol
-    sim/         match rules. Pure TypeScript, no browser or Node APIs
+    shared/      types, constants, the network protocol and its binary codec
+    sim/         match rules. Pure TypeScript, no browser or Node APIs. src/saltline/ is the
+                 shared rules core that online play runs in the browser and on the server
+    netcode/     client clock, prediction, interpolation, NetClient. No DOM or Node APIs
     client/      rendering, input, audio, HUD, menus
-    server/      Node WebSocket server that runs sim (added in Stage 3)
+    saltline/    the playable game, forked from Saltline; Vercel builds it. Online mode in src/net/
+    server/      Node WebSocket game server on the shared rules core: rooms, lag compensation,
+                 server bots. Bundled into one server.mjs (added in Stage 3)
     map-tools/   the campus pipeline; runs offline, writes baked Zone files
   data/          raw map data, style sheets, baked Zones
-  tools/         benchmark and screenshot harness
+  tools/         benchmark and screenshot harness. tools/net/: collision bake, DanBot setup and
+                 deploy, soak and abuse tests, avatar check
 ```
 
 TypeScript throughout, Three.js for rendering, Vite for the client build, Vitest for tests.
 
-Packages are created when they first get code, not up front: `client` and `tools/` in Stage 0, `map-tools` with work package 6, `sim` with work package 12, `shared` when two packages first need the same type, `server` in Stage 3.
+Packages are created when they first get code, not up front: `client` and `tools/` in Stage 0, `map-tools` with work package 6, `sim` with work package 12, `shared` when two packages first need the same type, `saltline` with the Saltline fork, `server` and `netcode` in Stage 3.
 
 ### 6.2 The one structural rule
 
@@ -179,7 +184,7 @@ This is what keeps later stages cheap: the same `sim` runs in the browser for si
 
 - Fixed time step, 60 per second, independent of frame rate. The client interpolates between steps.
 - Player controller: a circle with a height range against building footprint edges. Walk, sprint, crouch, jump.
-- Collision data is footprint edges with heights, plus simple shapes for props, baked by `map-tools`. It is not render meshes, so the server can load it.
+- Collision data is baked, not taken from render meshes, so the server can load it. The Stage-1 `sim` uses footprint edges with heights, plus simple shapes for props, baked by `map-tools`. Online play uses a bake of Saltline's live physics world instead, made with `pnpm net:bake` and checked against that world to within 1 mm. The bake is deterministic: hotspots start building in a fixed order (by module id), so the same source always gives the same bytes.
 - Weapons: instant-hit with spread, recoil pattern and damage falloff. Thrown and launched projectiles with gravity and bounce.
 - Physics scope: character movement, projectiles, and light props that can be knocked over (cones, bins). No general rigid-body engine until something needs it.
 - Bots: a state machine (patrol, chase, attack, take cover) over a navigation graph baked from walkable areas.
@@ -194,9 +199,9 @@ This is what keeps later stages cheap: the same `sim` runs in the browser for si
 ### 6.5 Networking (Stage 3)
 
 - The server is authoritative: clients send inputs, the server sends state.
-- State updates about 20 times a second. The client predicts its own movement and corrects when the server disagrees; other players are interpolated.
-- Hit checks are done on the server against slightly rewound positions, so shots land where the shooter saw them.
-- Rooms of up to 16. Bots fill empty seats.
+- The simulation and the clients' commands run at 60 Hz. The server sends snapshots 30 times a second. The client predicts its own movement and corrects when the server disagrees; other players are interpolated.
+- Hit checks are done on the server against rewound positions, so shots land where the shooter saw them. The rewind reaches back at most 350 ms. It has to cover the round trip, the interpolation delay and the input queue, which come to about 285 ms at a 150 ms round trip.
+- Rooms of up to 16. Server bots top a room up to 8 players while anyone is in it (`BOT_FILL`). A bot leaves when a person joins.
 
 ## 7. Stages
 
@@ -238,7 +243,7 @@ Each stage ends deployed or runnable, benchmarked, and playable. Sizes are relat
 
 - `server` package, rooms, join by link with a typed name.
 - Prediction, correction, interpolation, rewound hit checks.
-- Deploy: site on Vercel at `folktown.rithvik.si`, server on Fly.io at `play.folktown.rithvik.si`.
+- Deploy: site on Vercel at `folktown.rithvik.si`, server on DanBot Hosting at `play.folktown.rithvik.si`.
 - Automated check: a headless match of bot clients against a real server.
 
 **Done when:** 16 people click a link and finish a match with scoring, never dropping below 45 fps on the baseline machine.
@@ -320,7 +325,7 @@ Packages 6 and 7 can run before or alongside 1 to 5, and package 7 should be don
 | LiDAR heights turn out unusable for campus | Work package 7 tests it first. Fallbacks: floor counts from photos, default heights by type |
 | Arbitrary footprints make the facade kit much harder than the prototype suggests | Work package 8 is isolated with a test page of awkward shapes before any Zone depends on it |
 | Hand-building landmarks takes far longer than ordinary buildings | Two landmarks in Stage 1 set the real cost before more are planned |
-| One machine and one volume hold the server and all player data | Volume snapshots for the data; accept short downtime on restarts. Re-read Fly.io's prices at Stage 3 |
+| One server holds the game and, from Stage 4, all player data | Panel backups for the data; accept short downtime on restarts. If DanBot's gaming node stays unusable, move to a DanBot VPS or Fly.io, with the owner's OK |
 | 128 bots at 60 fps | Raise the count stepwise and benchmark each step |
 | Likenesses and Purdue marks in a public game | No real names, no Purdue logos or mascot, no shootable students. Lookalike quest givers still carry some risk: see `docs/refinements-backlog.md` |
 | Face photos are personal data, and strangers can upload anything | Deferred to `docs/refinements-backlog.md`; settle before avatars ship |
@@ -336,11 +341,20 @@ Packages 6 and 7 can run before or alongside 1 to 5, and package 7 should be don
 ## 13. Glossary
 
 - **Campus:** the full West Lafayette map.
-- **Zone:** a named area of the Campus where one match is played.
+- **Zone:** a named area of the Campus, loaded as one map. A Match is played in a Zone; on the hifi map, in one Arena inside it.
+- **Arena:** a region of the map, around a group of landmarks, where one Match is played. Online, the server picks it, and the next Match moves to another. In single-player, the Arena rotates every 180 s.
 - **Landmark:** a named building with a hand-built shape and, later, a themed interior with a gameplay effect.
 - **Tier 1 / 2 / 3:** hand-built, style-sheeted from photos, or automatic.
 - **Style sheet:** the per-building JSON entry that tells the generator how the building looks.
 - **Bot:** an AI combatant that plays like a player.
+- **Room:** up to 16 Seats on the game server that play Matches together, one after another. It has a 6-character code. Public Rooms are open to Quick Play; private ones are joined by link or code only.
+- **Seat:** one of a Room's 16 places, held by a person or a Bot. A dropped person's Seat is held for 30 s.
+- **Match:** one round of play in a Room, in one Arena: a warm-up, play until the score or time limit, then the scoreboard. Free-for-all or team deathmatch.
+- **Tick:** one fixed 1/60 s step of the simulation. The server counts time in Ticks.
+- **Command:** one Tick of a player's input, sent by the client: movement, view angles, buttons, and the server Tick it was drawing the other players at. Clients never send positions or hits.
+- **Snapshot:** what the server sends each client 30 times a second: the client's own full state, the other players' positions and states, and events such as hits and eliminations.
+- **Quick Play:** joins the public Room with the most people that has space, or starts a new public Room.
+- **Resume token:** a secret the server gives each player when they join. It lets a dropped player take their Seat back within 30 s.
 - **Military NPC:** an unnamed enemy soldier. Can be shot and shoots back.
 - **Campus Defence:** the unnamed allied force fighting the military NPCs. Cannot be damaged by the player.
 - **Quest giver:** an unnamed character who may resemble a real Purdue figure. Cannot be harmed.

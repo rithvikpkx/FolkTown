@@ -12,6 +12,7 @@
  */
 
 import {
+  CloseCode,
   checkName,
   isMatchMode,
   NAME_MAX_LENGTH,
@@ -46,7 +47,7 @@ const QUICK_FINDING = {
   ffa: 'Finding a free-for-all room\u2026',
   tdm: 'Finding an Old Gold vs Black room\u2026',
 };
-/** What to say when the server refuses a new room with 4008, by its close reason. */
+/** What to say when the server refuses a new room with SERVER_FULL (4008), by its close reason. */
 const CREATE_REFUSED = new Map([
   ['room limit', 'Too many rooms are open from your network. Join one by code, or use Quick Play.'],
   [
@@ -117,6 +118,8 @@ let attemptFocus = null;
 /** @type {string | null} */
 let room = null;
 let inviteTimer = 0;
+/** True once the lobby listens for the session's later welcomes (watchWelcomes). */
+let watchingWelcomes = false;
 
 if (home && openButton && panel) init();
 
@@ -199,8 +202,9 @@ function placeWhenMenuReady(wantPanel, focusTarget) {
     return true;
   };
   if (place()) return;
+  // Walk mode has no title menu: once the game runs without one, stop looking.
   const observer = new MutationObserver(() => {
-    if (place()) observer.disconnect();
+    if (place() || /** @type {any} */ (window).__ready) observer.disconnect();
   });
   observer.observe(document.getElementById('ui') || document.body, {
     childList: true,
@@ -629,17 +633,46 @@ function joined(info) {
   attemptFocus = null;
   const code = info && typeof info.room === 'string' ? info.room : '';
   if (code) {
-    room = code;
-    const url = new URL(location.href);
-    url.searchParams.set('room', code);
-    history.replaceState(history.state, '', url.href);
-    codeInput.value = code;
-    checkCode(false);
-    updateLink();
+    showRoom(code, !!info?.private);
+  } else {
+    setState('joined', '');
+    showInvite();
   }
-  setState('joined', code ? `In room ${code}${info?.private ? ' (private)' : ''}` : '');
-  showInvite();
   closePanel(false);
+  watchWelcomes();
+}
+
+/**
+ * Shows the room the player is in: `?room=` in the address bar, the code box, the invite link,
+ * the state line and the pause screen's Copy link button.
+ * @param {string} code
+ * @param {boolean} isPrivate
+ */
+function showRoom(code, isPrivate) {
+  room = code;
+  const url = new URL(location.href);
+  url.searchParams.set('room', code);
+  history.replaceState(history.state, '', url.href);
+  codeInput.value = code;
+  checkCode(false);
+  updateLink();
+  setState('joined', `In room ${code}${isPrivate ? ' (private)' : ''}`);
+  showInvite();
+}
+
+/**
+ * The first welcome resolves startOnline (joined). A later one can name another room: when
+ * Quick Play's room is gone by the time the player reconnects, the session is re-queued into a
+ * new room. Show that room instead, so the link and Retry point at it.
+ */
+function watchWelcomes() {
+  const events = /** @type {any} */ (window).__G?.events;
+  if (watchingWelcomes || typeof events?.on !== 'function') return;
+  watchingWelcomes = true;
+  events.on('net:welcome', (/** @type {any} */ w) => {
+    const code = w && typeof w.room === 'string' ? w.room : '';
+    if (live && code && code !== room) showRoom(code, !!w.private);
+  });
 }
 
 /** @param {any} err */
@@ -647,7 +680,7 @@ function failed(err) {
   setBusy(false);
   const code = err && typeof err.code === 'number' ? err.code : -1;
   if (code < 0) console.error('[lobby] startOnline failed', err);
-  const refusedCreate = code === 4008 && lastJoin?.kind === 'create';
+  const refusedCreate = code === CloseCode.SERVER_FULL && lastJoin?.kind === 'create';
   const reason = err && typeof err.reason === 'string' ? err.reason : '';
   const message =
     (refusedCreate && CREATE_REFUSED.get(reason)) ||
@@ -658,8 +691,9 @@ function failed(err) {
         : "Couldn't connect. Try again.");
   setState('error', message);
   // Quick Play can still seat the player in a room with space when no new room can open.
-  if (code === 4004 || code === 4005 || refusedCreate) focusPanel(quickButton);
-  else if (code === 4000) focusPanel(nameInput);
+  const noRoom = code === CloseCode.ROOM_FULL || code === CloseCode.ROOM_NOT_FOUND;
+  if (noRoom || refusedCreate) focusPanel(quickButton);
+  else if (code === CloseCode.BAD_HELLO) focusPanel(nameInput);
   // Starting a join takes the pointer lock, which focuses the canvas: bring focus back so
   // Escape and Tab work in the panel again.
   else if (!panel.contains(document.activeElement)) focusPanel(attemptFocus);

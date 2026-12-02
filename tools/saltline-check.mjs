@@ -126,9 +126,6 @@ try {
 }
 for (const p of problems) console.log(`FAIL: ${p}`);
 process.exitCode = problems.length ? 1 : 0;
-// Exit once the output is written: tools/chrome.mjs leaves a 60 s timer behind every DevTools
-// call, which would keep the process alive a minute after the check is done.
-process.stdout.write('', () => process.exit());
 
 /**
  * Presses Play on the title screen, as a click. Returns 'pressed'; 'no title screen' for pages

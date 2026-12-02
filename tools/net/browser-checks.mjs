@@ -9,14 +9,17 @@
  * score limit), serves the build and runs each case in its own room and tabs, each tab a browser
  * context of its own (its own local storage, as a player on another machine) unless it says so:
  *
- * - lag (manual 2): a tab at ?lag=150&jitter=40 joins by Quick Play, opens the net panel (F3) and
- *   moves for 20 s (forward, strafes, back, sprint, jumps, turning all along) while every
- *   reconciliation's prediction error is logged (NetClient's predictor, wrapped in the page).
- *   Then it hunts: it aims at the nearest bot in sight (the world leaves the line clear), where
- *   this tab draws it (what lag compensation must honour), and attacks in taps until the server
- *   confirms hits, walking toward the nearest bot while none is in sight. Passes when the panel
- *   shows the rewind time, the RTT is near the lag, the p99 correction while moving is under
- *   0.25 m and a hit registers.
+ * - lag (manual 2): a tab at ?lag=150&jitter=40 joins by Quick Play, opens the net panel (F3) as
+ *   it is seated, logs the round trip shown in the first 2 s, then moves for 20 s (forward,
+ *   strafes, back, sprint, jumps, turning all along) while every reconciliation's prediction
+ *   error is logged (NetClient's predictor, wrapped in the page). Then it hunts: it aims at the
+ *   nearest bot in sight (the world leaves the line clear), where this tab draws it (what lag
+ *   compensation must honour), and attacks in taps until the server confirms hits, walking toward
+ *   the nearest bot while none is in sight. Passes when the panel shows the rewind time, the RTT
+ *   is near the lag (from when the join pongs are in, within 2 s of joining), the p99 correction
+ *   while moving is under 0.25 m and a hit registers. What showed while the join pongs came in
+ *   is reported, not judged: until the last is in, rttMs is the lowest so far, so one held up by
+ *   a main-thread stall shows until the next arrives.
  * - drop (manual 4): a tab connects through a local TCP relay; a second tab watches the room. The
  *   network is cut for 5 s: first with DevTools' offline mode; if the open socket survives that,
  *   with the relay (the browser's connection is dropped and new ones refused, while the server's
@@ -69,6 +72,7 @@ import {
   aimAngles,
   changes,
   dropSummary,
+  earlyRtt,
   hiddenChars,
   LONG_HOSTILE,
   MID_HOSTILE,
@@ -117,6 +121,8 @@ const HEAD_M = 1.55;
 const SIGHT_M = 40;
 /** names: the two have met once each has the other in sight this close, m (plates show to 40). */
 const MEET_M = 30;
+/** lag: the round trip shown must be near the lag already this soon after joining, ms. */
+const EARLY_MS = 2000;
 const CREATE = { kind: 'create', private: true, mode: 'ffa' };
 const LIVE = `window.__net?.session?.client?.match?.phase === 'live'`;
 const KEYS = {
@@ -372,6 +378,46 @@ function pageLagSampler() {
     requestAnimationFrame(tick);
   };
   requestAnimationFrame(tick);
+  return 1;
+}
+
+/**
+ * Set before the lag case's join. Once online.js is seated (`window.__net.phase` turns 'joined' in
+ * the task that also binds F3), it opens the net panel with F3, then for `windowMs` reads every
+ * 50 ms the round trip this tab shows: NetStats' rttMs (the panel's source), the panel's text,
+ * and the clock's join pongs still due and whether rttMs holds a pong handled late. The readings,
+ * `{ t, rtt, panel, left, late }` with t in ms after joining, land in `window.__early`.
+ */
+function pageEarlyRtt(windowMs) {
+  const E = { samples: [], done: false };
+  window.__early = E;
+  let at = 0;
+  const timer = setInterval(() => {
+    const net = window.__net;
+    if (!at) {
+      if (net?.phase !== 'joined') return;
+      at = performance.now();
+      document.body.dispatchEvent(
+        new KeyboardEvent('keydown', { code: 'F3', key: 'F3', bubbles: true }),
+      );
+    }
+    const t = performance.now() - at;
+    const client = net?.session?.client;
+    const rtt = client?.stats?.rttMs;
+    const clock = client?.clock;
+    const panel = document.getElementById('net-debug');
+    E.samples.push({
+      t: Math.round(t),
+      rtt: Number.isFinite(rtt) ? rtt : null,
+      panel: panel && !panel.hidden ? panel.textContent : null,
+      left: typeof clock?.joinPongsLeft === 'number' ? clock.joinPongsLeft : null,
+      late: typeof clock?.rttSeedLate === 'boolean' ? clock.rttSeedLate : null,
+    });
+    if (t >= windowMs) {
+      E.done = true;
+      clearInterval(timer);
+    }
+  }, 50);
   return 1;
 }
 
@@ -820,6 +866,9 @@ function startRelay(port, target) {
 
 async function lagCase(ctx, c) {
   const { o } = ctx;
+  // The band the RTT shown must sit in, ms.
+  const lo = 0.75 * o.lagMs;
+  const hi = o.lagMs + 2 * o.jitterMs + 40;
   const tab = await openGame(
     ctx,
     c,
@@ -827,7 +876,8 @@ async function lagCase(ctx, c) {
     `${serverQuery(o.gamePort)}&lag=${o.lagMs}&jitter=${o.jitterMs}`,
   );
   // Quick Play through the lobby's own controls (window.__lobby needs ?netdebug, which opens the
-  // panel by itself; F3 is part of the check).
+  // panel by itself; F3 is part of the check, pressed by pageEarlyRtt as the tab is seated).
+  await call(tab, pageEarlyRtt, EARLY_MS);
   await tab.ev(`(() => {
     const input = document.getElementById('net-name');
     input.value = 'Laggy';
@@ -851,9 +901,14 @@ async function lagCase(ctx, c) {
     bots > 0,
     `room ${joined.room}: ${roster.length} seats, ${bots} bots`,
   );
+  await until(tab, 'window.__early?.done', 10_000);
+  const earlySamples = ((await call(tab, () => window.__early))?.samples ?? []).map((s) => ({
+    ...s,
+    rtt: s.rtt === null ? null : tidy(s.rtt, 1),
+    panel: s.panel === null ? null : panelMs(s.panel, 'RTT'),
+  }));
+  const early = earlyRtt(earlySamples, { windowMs: EARLY_MS, hi });
 
-  await tab.ev(`document.body.dispatchEvent(new KeyboardEvent('keydown',
-    { code: 'F3', key: 'F3', bubbles: true })), 1`);
   await call(tab, pageLagSampler);
   note(`lag: moving for ${o.moveSeconds} s`);
   const scale = o.moveSeconds / 20;
@@ -880,14 +935,40 @@ async function lagCase(ctx, c) {
 
   const rttPanel = panelMs(r.panel, 'RTT');
   const rewind = panelMs(r.panel, 'Last rewind');
-  const lo = 0.75 * o.lagMs;
-  const hi = o.lagMs + 2 * o.jitterMs + 40;
   const err = spread(moved.errs);
   c.check('net panel opens with F3', r.panelOpen, r.panelOpen ? 'open' : 'closed');
   c.check(
     `RTT near the lag (${lo}–${hi} ms)`,
     rttPanel !== null && rttPanel >= lo && rttPanel <= hi,
     `panel ${rttPanel ?? '—'} ms, stats ${tidy(r.rtt, 1)} ms`,
+  );
+  // No round trip is under lag − jitter (lagsim: each way is lag/2 ± jitter/2), and the value
+  // after the join pongs is their lowest, which can sit under the smoothed one.
+  const loEarly = Math.max(0, o.lagMs - o.jitterMs);
+  const inBand = (x) => x.n === 0 || (x.min >= loEarly && x.max <= hi);
+  const span = (x) => (x.n ? `${tidy(x.min, 1)}–${tidy(x.max, 1)} ms (${x.n} readings)` : 'none');
+  const late =
+    early.firstLate === null ? 'late or not unknown' : early.firstLate ? 'handled late' : 'on time';
+  c.check(
+    `RTT near the lag once the join pongs are in, within ${EARLY_MS / 1000} s of joining ` +
+      `(${loEarly}–${hi} ms)`,
+    early.settledMs !== null &&
+      early.stats.n > 0 &&
+      inBand(early.stats) &&
+      early.panel.n > 0 &&
+      inBand(early.panel),
+    `last join pong in ${early.settledMs ?? '—'} ms after joining; from then on stats ` +
+      `${span(early.stats)}, panel ${span(early.panel)}`,
+  );
+  c.check(
+    'RTT shown while the join pongs came in',
+    null,
+    `first known ${early.firstMs ?? '—'} ms after joining: ${early.first ?? '—'} ms ` +
+      `(${late}); stats ${span(early.joining)}, panel ` +
+      `${span(early.joiningPanel)}` +
+      (early.high
+        ? `; stats over ${hi} ms from ${early.high.fromMs} to ${early.high.toMs ?? '—'} ms`
+        : ''),
   );
   c.check('panel shows a rewind time', rewind !== null && rewind > 0, `${rewind ?? '—'} ms`);
   c.check(
@@ -908,6 +989,8 @@ async function lagCase(ctx, c) {
     `${fire.hits} server-confirmed hits in ${fire.taps} taps (${fire.steps} steps walked to find one)`,
   );
   c.data = { room: joined.room, rtt: r.rtt, rttPanel, rewind, errors: err, fire, path: moved.path };
+  c.data.early = early;
+  c.data.earlySamples = earlySamples.map((s) => [s.t, s.rtt, s.panel, s.left, s.late]);
   c.data.unknownErrors = moved.unknown;
   c.data.corrections = moved.corrections;
   c.data.snaps = moved.snaps;

@@ -132,6 +132,55 @@ export function dropSummary(samples, restoreAt) {
   return { dropped, firstDropMs, bannerText, rejoinMs, final: last };
 }
 
+/**
+ * The round trip a tab showed in its first `o.windowMs` after joining, from readings
+ * `{ t, rtt, panel, left, late }`:
+ * - t: ms after joining;
+ * - rtt: NetStats' rttMs; panel: the net panel's RTT, ms. Either is null (or NaN) while unknown,
+ *   closed or a dash;
+ * - left: the join pongs still due; late: rttMs holds a pong handled late (ServerClock's
+ *   joinPongsLeft and rttSeedLate; null when unknown).
+ *
+ * While join pongs are due, rttMs is the lowest of those in so far, so one held up by a
+ * main-thread stall shows until the next arrives. The summary gives:
+ * - the first rtt known, when, and whether it was late;
+ * - the readings while join pongs were due: rtt's, and the panel's up to one refresh
+ *   (`o.refreshMs`, 250) after the last came in;
+ * - `high`: the first stretch with rtt over `o.hi` ms, from when to when it was next back under;
+ * - `settledMs`: when the last join pong was in (when rtt was first known, if `left` is unknown);
+ * - from then on: the rtt readings, and the panel's from one refresh later.
+ */
+export function earlyRtt(samples, o) {
+  const refreshMs = o.refreshMs ?? 250;
+  const within = samples.filter((s) => s.t <= o.windowMs);
+  const known = (v) => typeof v === 'number' && Number.isFinite(v);
+  const range = (xs) => {
+    const ys = xs.filter(known);
+    return ys.length
+      ? { n: ys.length, min: Math.min(...ys), max: Math.max(...ys) }
+      : { n: 0, min: null, max: null };
+  };
+  const first = within.find((s) => known(s.rtt));
+  const tracked = within.some((s) => typeof s.left === 'number');
+  const settled = tracked ? within.find((s) => s.left === 0 && known(s.rtt)) : first;
+  const settledMs = settled ? settled.t : null;
+  const shownBy = settledMs === null ? Number.POSITIVE_INFINITY : settledMs + refreshMs;
+  const over = within.findIndex((s) => known(s.rtt) && s.rtt > o.hi);
+  const back = within.findIndex((s, i) => i > over && known(s.rtt) && s.rtt <= o.hi);
+  return {
+    readings: within.length,
+    firstMs: first ? first.t : null,
+    first: first ? first.rtt : null,
+    firstLate: typeof first?.late === 'boolean' ? first.late : null,
+    joining: range(within.filter((s) => settledMs === null || s.t < settledMs).map((s) => s.rtt)),
+    joiningPanel: range(within.filter((s) => s.t < shownBy).map((s) => s.panel)),
+    high: over < 0 ? null : { fromMs: within[over].t, toMs: back < 0 ? null : within[back].t },
+    settledMs,
+    stats: range(within.filter((s) => settledMs !== null && s.t >= settledMs).map((s) => s.rtt)),
+    panel: range(within.filter((s) => s.t >= shownBy).map((s) => s.panel)),
+  };
+}
+
 /** Rounds every number in a JSON-like value to `digits` decimals (NaN and ±Infinity to null). */
 export function tidy(v, digits = 3) {
   if (typeof v === 'number') return Number.isFinite(v) ? Number(v.toFixed(digits)) : null;

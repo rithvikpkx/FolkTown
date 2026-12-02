@@ -4,6 +4,7 @@ import {
   aimAngles,
   changes,
   dropSummary,
+  earlyRtt,
   hiddenChars,
   LONG_HOSTILE,
   MID_HOSTILE,
@@ -150,6 +151,75 @@ describe('dropSummary', () => {
   it('reports no drop when the link held', () => {
     const s = dropSummary([{ t: 0, phase: 'joined', id: 1, banner: '' }], 5000);
     expect(s).toMatchObject({ dropped: false, firstDropMs: null, rejoinMs: null });
+  });
+});
+
+describe('earlyRtt', () => {
+  const none = { n: 0, min: null, max: null };
+
+  it('splits the readings at the last join pong and finds a stretch over the band', () => {
+    const e = earlyRtt(
+      [
+        { t: 0, rtt: null, panel: null, left: 5, late: false },
+        { t: 556, rtt: 525.3, panel: null, left: 4, late: true },
+        { t: 606, rtt: 165.7, panel: Number.NaN, left: 3, late: false },
+        { t: 656, rtt: 165.7, panel: 166, left: 1, late: false },
+        { t: 706, rtt: 165.7, panel: 166, left: 0, late: false },
+        { t: 956, rtt: 170.2, panel: 170, left: 0, late: false },
+        { t: 2000, rtt: 172, panel: 172, left: 0, late: false },
+        { t: 2050, rtt: 2400, panel: 2400, left: 0, late: false },
+      ],
+      { windowMs: 2000, hi: 270 },
+    );
+    expect(e).toEqual({
+      readings: 7,
+      firstMs: 556,
+      first: 525.3,
+      firstLate: true,
+      joining: { n: 3, min: 165.7, max: 525.3 },
+      joiningPanel: { n: 2, min: 166, max: 166 },
+      high: { fromMs: 556, toMs: 606 },
+      settledMs: 706,
+      stats: { n: 3, min: 165.7, max: 172 },
+      panel: { n: 2, min: 170, max: 172 },
+    });
+  });
+
+  it('settles at the first known reading when the join pongs are not tracked', () => {
+    const e = earlyRtt(
+      [
+        { t: 0, rtt: null, panel: null },
+        { t: 200, rtt: 180, panel: null },
+        { t: 500, rtt: 175, panel: 180 },
+      ],
+      { windowMs: 2000, hi: 270 },
+    );
+    expect(e).toMatchObject({
+      firstMs: 200,
+      firstLate: null,
+      joining: none,
+      high: null,
+      settledMs: 200,
+      stats: { n: 2, min: 175, max: 180 },
+      panel: { n: 1, min: 180, max: 180 },
+    });
+  });
+
+  it('knows nothing when no reading lands in the window', () => {
+    expect(
+      earlyRtt([{ t: 2500, rtt: 160, panel: 160, left: 0 }], { windowMs: 2000, hi: 270 }),
+    ).toEqual({
+      readings: 0,
+      firstMs: null,
+      first: null,
+      firstLate: null,
+      joining: none,
+      joiningPanel: none,
+      high: null,
+      settledMs: null,
+      stats: none,
+      panel: none,
+    });
   });
 });
 

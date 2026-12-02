@@ -20,7 +20,6 @@
  * holds W (unless --still) and the tool samples every tab once a second for --seconds. Every tab
  * has a browser context of its own (its own local storage and cache), as a player on another
  * machine, so no tab resumes another's seat.
-
  *
  * Options:
  *   --tabs N            tabs in the room, 2 to 16, default 4

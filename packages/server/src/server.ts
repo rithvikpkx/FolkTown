@@ -38,7 +38,13 @@ import { clientIp, ipKey, parseAddressList } from './ip.ts';
 import { type Logger, plural } from './log.ts';
 import { type Gauges, Metrics, type MetricsSnapshot } from './metrics.ts';
 import { type RestoreSummary, type RoomSummary, Rooms } from './rooms.ts';
-import { processCpuMs, type RuntimeSource, startRuntimeSampler } from './runtime.ts';
+import {
+  type HostInfo,
+  hostInfo,
+  processCpu,
+  type RuntimeSource,
+  startRuntimeSampler,
+} from './runtime.ts';
 import { dropUsedStateFile, takeStateFile, writeStateFile } from './statefile.ts';
 import { every, systemClock, Ticker, type TickerClock } from './ticker.ts';
 import { VERSION } from './version.ts';
@@ -112,6 +118,8 @@ export interface Health {
 export interface MetricsReport extends MetricsSnapshot {
   version: string;
   node: string;
+  /** The machine: CPU model, CPUs, kernel (runtime.ts `hostInfo`, read once at start). */
+  host: HostInfo;
   world: string;
   rssBytes: number;
   heapUsedBytes: number;
@@ -266,6 +274,7 @@ export async function startServer(
   const trusted = parseAddressList(config.trustedProxies);
 
   const runtime = options.runtime === undefined ? startRuntimeSampler({ now }) : options.runtime;
+  const host = hostInfo();
   const metrics = new Metrics(now, runtime);
   const rooms = new Rooms({
     factory: options.roomFactory,
@@ -287,8 +296,8 @@ export async function startServer(
   const ticker = new Ticker({
     step: () => rooms.step(),
     clock,
-    cpu: processCpuMs,
-    onTick: (ms, late, cpuMs) => metrics.recordTick(ms, late, rooms.stepTimes, cpuMs),
+    cpu: processCpu,
+    onTick: (ms, late, cpu) => metrics.recordTick(ms, late, rooms.stepTimes, cpu),
     onSkip: (ticks) => metrics.recordSkip(ticks),
     onError: (err) => log.error(`tick failed: ${errorText(err)}`),
   });
@@ -330,6 +339,7 @@ export async function startServer(
     return {
       version: VERSION,
       node: process.version,
+      host,
       world: worldHash,
       rssBytes: mem.rss,
       heapUsedBytes: mem.heapUsed,

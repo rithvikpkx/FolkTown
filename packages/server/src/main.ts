@@ -22,6 +22,7 @@ import { fillBots } from './bots.ts';
 import { type Config, ConfigError, loadConfig, loadDotEnv } from './config.ts';
 import { createLogger } from './log.ts';
 import { createRoomFactory } from './room.ts';
+import { hostInfo, hostInfoText } from './runtime.ts';
 import { type RunningServer, startServer } from './server.ts';
 import { VERSION } from './version.ts';
 import { type LoadedWorld, loadCollisionWorld } from './world.ts';
@@ -34,6 +35,7 @@ const fromSource = import.meta.url.endsWith('.ts');
 const baseDir = fromSource ? process.cwd() : dirname(fileURLToPath(import.meta.url));
 
 log.info(`FolkTown game server ${VERSION} on Node ${process.version}`);
+log.info(hostInfoText(hostInfo()));
 
 const fromDotEnv = loadDotEnv(join(baseDir, '.env'));
 let config: Config;

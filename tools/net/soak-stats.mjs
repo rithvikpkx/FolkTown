@@ -2,9 +2,10 @@
  * Pure helpers for tools/net/soak.mjs: the server's tick phases, its CPU per tick and its runtime
  * figures (event-loop delay, GC pauses, event-loop busy time, the main thread's scheduling, the
  * cgroup's CPU time and throttling, CPU pressure, the machine's steal, interrupt and idle shares)
- * from its /metrics readings, summed up over a run and put into words. No I/O. A server older than
- * a figure leaves it out of /metrics, and one that can't read it (macOS has no cgroup, schedstat,
- * pressure or /proc/stat files) reports it as null; then its summary is null and its text empty.
+ * from its /metrics readings, summed up over a run and put into words, and the rate limits' drops
+ * over a run with what they point to. No I/O. A server older than a figure leaves it out of
+ * /metrics, and one that can't read it (macOS has no cgroup, schedstat, pressure or /proc/stat
+ * files) reports it as null; then its summary is null and its text empty.
  */
 
 /** The tick phases /metrics reports, in its order. Any other phase it reports comes after. */
@@ -14,11 +15,15 @@ export const TICK_PHASES = ['sim', 'bots', 'snapshots', 'sends', 'other'];
  * The CPU per tick, which /metrics reports in `ticks` beside the phases rather than among them (the
  * phases add up to the tick; these split the same tick another way), with their labels: `cpu`, the
  * process's CPU time during the tick (every thread's, so GC and helper threads count too), and
- * `offCpu`, the rest of the tick's wall time, so a lower bound on its time off a CPU.
+ * `offCpu`, the rest of the tick's wall time, so a lower bound on its time off a CPU. Then, from
+ * newer servers, `cpu`'s user and system parts (on Linux split by sampling, so only their averages
+ * are sound); last so the text of older reports stays the same.
  */
 const TICK_CPU = [
   ['cpu', 'on-CPU'],
   ['offCpu', 'off-CPU'],
+  ['cpuUser', 'user'],
+  ['cpuSystem', 'sys'],
 ];
 
 /** The machine's CPU shares (0 to 1) that /metrics reports in `runtime.hostCpu`, in its order. */
@@ -94,8 +99,9 @@ export function phaseSummary(minutes) {
 /**
  * The CPU per tick over a run, from the same `ticks` objects as `phaseSummary` and summed up the
  * same way: `cpu`, the process's CPU time (user and system, every thread) during each tick, and
- * `offCpu`, the rest of each tick's wall time, a lower bound on its time off a CPU. Null when no
- * reading has them.
+ * `offCpu`, the rest of each tick's wall time, a lower bound on its time off a CPU; and `cpuUser`
+ * and `cpuSystem`, `cpu`'s two parts, where the server reports them. Null when no reading has
+ * them.
  */
 export function tickCpuSummary(minutes) {
   const out = {};
@@ -287,8 +293,9 @@ export function phasesText(phases) {
 
 /**
  * The CPU per tick as 'on-CPU 0.950/6.100/7.800, off-CPU 0.200/2.900/4.100' (average, p99 and
- * slow-tick mean in ms; on-CPU is the process's CPU time in the tick, every thread's), from one
- * reading's `ticks` or from `tickCpuSummary`. '' without them.
+ * slow-tick mean in ms; on-CPU is the process's CPU time in the tick, every thread's), then its
+ * parts as ', user 0.700/4.600/5.900, sys 0.250/1.500/1.900' where the server reports them, from
+ * one reading's `ticks` or from `tickCpuSummary`. '' without them.
  */
 export function tickCpuText(t) {
   if (!isObject(t)) return '';
@@ -403,4 +410,59 @@ export function serverCpuSummaryText(s) {
   }
   parts.push(...cpuParts(s, (o) => o.seconds));
   return parts.join('; ');
+}
+
+/** The rate limits that /metrics counts drops by in `traffic.drops`, in its order. */
+const DROP_KINDS = ['frames', 'commands', 'pings', 'control'];
+
+/**
+ * The share of a run's drops that must have come in a burst after a silence on their connection
+ * (`afterGap`) for `dropsWarning` to put them down to a network stall.
+ */
+const STALL_DROP_SHARE = 0.9;
+
+/**
+ * The drops by limit, and `afterGap`, between two readings' `traffic.drops`; null when either
+ * lacks them (a server older than the split).
+ */
+export function dropsBetween(d0, d1) {
+  if (!isObject(d0) || !isObject(d1)) return null;
+  return Object.fromEntries(
+    [...DROP_KINDS, 'afterGap'].map((key) => [key, (d1[key] ?? 0) - (d0[key] ?? 0)]),
+  );
+}
+
+/**
+ * The items the rate limits dropped over a run, as 'dropped 12 (frames 0, commands 9, pings 3,
+ * control 0, after a gap 11)' with `drops` from `dropsBetween`: by limit, and how many came in a
+ * burst after a silence on their connection. Just 'dropped 12' without the split, and 'dropped 0'.
+ */
+export function droppedText(dropped, drops) {
+  if (drops === null || !(dropped > 0)) return `dropped ${dropped}`;
+  const parts = DROP_KINDS.map((key) => `${key} ${drops[key]}`);
+  return `dropped ${dropped} (${parts.join(', ')}, after a gap ${drops.afterGap})`;
+}
+
+/**
+ * The warning for the items the rate limits dropped over a run; null when none were. When at
+ * least `STALL_DROP_SHARE` of them came in a burst after a silence on their connection, as the
+ * backlog a network stall releases does, it names a probable stall on the soak machine's side;
+ * otherwise abuse or a client bug. Without the split (`drops` null), just the count.
+ */
+export function dropsWarning(dropped, drops) {
+  if (!(dropped > 0)) return null;
+  const what = `the server's rate limits dropped ${dropped}`;
+  if (drops === null) return `${what} frames or commands`;
+  const count = drops.afterGap === 0 ? 'none' : String(drops.afterGap);
+  const after = `${count} of them in a burst after a silence on their connection`;
+  if (drops.afterGap / dropped >= STALL_DROP_SHARE) {
+    return (
+      `${what} items, ${after}: probably a network stall on the soak machine's side, which ` +
+      'held the frames back and then let them through at once; not abuse or a client bug'
+    );
+  }
+  return (
+    `${what} items, ${after}: probably abuse or a client bug (a client sending faster than ` +
+    'the limits allow), not a network stall'
+  );
 }

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { every, Ticker, type TickerClock } from '../src/ticker.ts';
+import { type CpuTime, every, Ticker, type TickerClock } from '../src/ticker.ts';
 
 /** A clock that only moves when told to, firing timers in time order. */
 class FakeClock implements TickerClock {
@@ -189,43 +189,47 @@ describe('Ticker', () => {
 
   it("passes each step's CPU time to onTick, around the step only", () => {
     const clock = new FakeClock();
-    let cpu = 100;
-    const ticks: [number, boolean, number | undefined][] = [];
+    let user = 100;
+    let system = 20;
+    const ticks: [number, boolean, CpuTime | undefined][] = [];
     let n = 0;
     const ticker = new Ticker({
       clock,
       // Each reading takes 0.25 ms, which the step's duration leaves out.
       cpu: () => {
         clock.t += 0.25;
-        return cpu;
+        return { userMs: user, systemMs: system };
       },
       step: () => {
         n++;
         // 4 ms of wall time, of which 1.5 ms (or 3 ms in a throwing step) on the CPU.
         clock.t += 4;
-        cpu += n === 2 ? 3 : 1.5;
+        user += n === 2 ? 2.5 : 1.25;
+        system += n === 2 ? 0.5 : 0.25;
         if (n === 2) throw new Error('boom');
       },
-      onTick: (ms, late, cpuMs) => {
-        ticks.push([ms, late, cpuMs]);
-        cpu += 50; // Work between ticks doesn't count.
+      onTick: (ms, late, cpu) => {
+        ticks.push([ms, late, cpu]);
+        // Work between ticks doesn't count.
+        user += 50;
+        system += 5;
       },
       onError: () => {},
     });
     ticker.start();
     clock.advance(60);
     expect(ticks).toEqual([
-      [4, false, 1.5],
-      [4, false, 3],
-      [4, false, 1.5],
+      [4, false, { userMs: 1.25, systemMs: 0.25 }],
+      [4, false, { userMs: 2.5, systemMs: 0.5 }],
+      [4, false, { userMs: 1.25, systemMs: 0.25 }],
     ]);
     // Without a CPU clock, onTick gets undefined.
     const plain = setup(2);
-    const seen: (number | undefined)[] = [];
+    const seen: (CpuTime | undefined)[] = [];
     const bare = new Ticker({
       clock: plain.clock,
       step: () => {},
-      onTick: (_ms, _late, cpuMs) => seen.push(cpuMs),
+      onTick: (_ms, _late, cpu) => seen.push(cpu),
     });
     bare.start();
     plain.clock.advance(20);

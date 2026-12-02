@@ -131,27 +131,43 @@ describe('Metrics', () => {
     expect(p.sim).toEqual({ avgMs: 0.5, p99Ms: 1, maxMs: 1, slowMs: 0 });
   });
 
-  it("reports each tick's CPU time, and the rest of the tick as off-CPU", () => {
+  it("reports each tick's CPU time, its user and system parts, and the rest as off-CPU", () => {
     const m = new Metrics(() => 0);
     m.recordTick(1, false);
     expect(m.cpuStats()).toBeNull();
-    expect(m.snapshot().ticks).toMatchObject({ cpu: null, offCpu: null });
+    expect(m.snapshot().ticks).toMatchObject({
+      cpu: null,
+      cpuUser: null,
+      cpuSystem: null,
+      offCpu: null,
+    });
     // 48 more ticks of 1 ms with half of it on the CPU, then a 10 ms tick with only 2 ms on it: a
     // thread that waited 8 ms for a CPU. The first tick had no CPU time, which counts as 0.
-    for (let i = 0; i < 48; i++) m.recordTick(1, false, undefined, 0.5);
-    m.recordTick(10, true, undefined, 2);
+    // A quarter of the CPU time is system time.
+    for (let i = 0; i < 48; i++) {
+      m.recordTick(1, false, undefined, { userMs: 0.375, systemMs: 0.125 });
+    }
+    m.recordTick(10, true, undefined, { userMs: 1.5, systemMs: 0.5 });
     const c = m.cpuStats();
     expect(c?.cpu).toEqual({ avgMs: 0.52, p99Ms: 2, maxMs: 2, slowMs: 2 });
+    expect(c?.cpuUser).toEqual({ avgMs: 0.39, p99Ms: 1.5, maxMs: 1.5, slowMs: 1.5 });
+    expect(c?.cpuSystem).toEqual({ avgMs: 0.13, p99Ms: 0.5, maxMs: 0.5, slowMs: 0.5 });
     expect(c?.offCpu).toEqual({ avgMs: 0.64, p99Ms: 8, maxMs: 8, slowMs: 8 });
-    expect(m.snapshot().ticks).toMatchObject({ cpu: c?.cpu, offCpu: c?.offCpu });
+    expect(m.snapshot().ticks).toMatchObject({
+      cpu: c?.cpu,
+      cpuUser: c?.cpuUser,
+      cpuSystem: c?.cpuSystem,
+      offCpu: c?.offCpu,
+    });
     // Not a phase: the phases still add up to the tick.
     expect(Object.keys(m.phaseStats())).toEqual([...TICK_PHASES]);
     expect(m.logLine({ rooms: 1, players: 1, connections: 1 })).toContain(
-      '; on-CPU avg/p99/slow 0.52/2.00/2.00 ms, off-CPU 0.64/8.00/8.00 ms; rooms 1',
+      '; on-CPU avg/p99/slow 0.52/2.00/2.00 ms (avg/slow: user 0.39/1.50, sys 0.13/0.50), ' +
+        'off-CPU 0.64/8.00/8.00 ms; rooms 1',
     );
     // CPU time read at a coarser resolution than the tick can come out above it: off-CPU is 0.
     const coarse = new Metrics(() => 0);
-    coarse.recordTick(1, false, undefined, 1.25);
+    coarse.recordTick(1, false, undefined, { userMs: 1, systemMs: 0.25 });
     expect(coarse.cpuStats()?.offCpu).toEqual({ avgMs: 0, p99Ms: 0, maxMs: 0, slowMs: 0 });
   });
 
@@ -190,6 +206,8 @@ describe('Metrics', () => {
         maxMs: 0,
         phases: ZERO_PHASES,
         cpu: null,
+        cpuUser: null,
+        cpuSystem: null,
         offCpu: null,
       },
       traffic: {

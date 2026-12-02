@@ -223,7 +223,7 @@ describe('http endpoints', () => {
     expect((await fetch(url, { headers: { authorization: 'Bearer nope' } })).status).toBe(404);
     const ok = await fetch(url, { headers: { authorization: 'Bearer sesame' } });
     expect(ok.status).toBe(200);
-    const body = (await ok.json()) as { ticks: object; runtime: object };
+    const body = (await ok.json()) as { ticks: object; runtime: object; host: object };
     expect(body).toMatchObject({
       version: 'dev',
       world: WORLD,
@@ -251,10 +251,19 @@ describe('http endpoints', () => {
       rooms: [],
     });
     // Null until a tick has run (and where the platform can't tell), but always there.
-    for (const key of ['cpu', 'offCpu']) expect(body.ticks).toHaveProperty(key);
+    for (const key of ['cpu', 'cpuUser', 'cpuSystem', 'offCpu']) {
+      expect(body.ticks).toHaveProperty(key);
+    }
     for (const key of ['sched', 'cgroup', 'pressure', 'hostPressure', 'hostCpu']) {
       expect(body.runtime).toHaveProperty(key);
     }
+    // The machine, read once at start.
+    expect(body.host).toMatchObject({
+      cpus: expect.any(Number),
+      usableCpus: expect.any(Number),
+      release: expect.any(String),
+      node: process.version,
+    });
   });
 
   it('keeps /metrics off when no token is set', async () => {

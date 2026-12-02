@@ -1,10 +1,13 @@
 /**
- * Tests for tools/net/soak-stats.mjs, the tick-phase, tick-CPU, runtime and CPU summaries behind
- * soak.mjs.
+ * Tests for tools/net/soak-stats.mjs, the tick-phase, tick-CPU, runtime and CPU summaries and the
+ * rate-limit drop texts behind soak.mjs.
  */
 import { describe, expect, it } from 'vitest';
 import {
   cpuText,
+  droppedText,
+  dropsBetween,
+  dropsWarning,
   isRuntime,
   phaseSummary,
   phasesText,
@@ -254,6 +257,27 @@ describe('tickCpuSummary', () => {
     expect(tickCpuText(s)).toBe('on-CPU 1.000/7.000/7.000, off-CPU 0.200/4.000/4.000');
   });
 
+  it("adds on-CPU's user and system parts after the rest, where the server has them", () => {
+    const s = tickCpuSummary([
+      {
+        ...withCpu(phase(0.9, 5, 9, 6), phase(0.1, 2, 4, 3)),
+        cpuUser: phase(0.6, 4, 7, 5),
+        cpuSystem: phase(0.3, 1, 2, 1),
+      },
+      withCpu(phase(1.1, 7, 12, 8), phase(0.3, 4, 6, 5)),
+    ]);
+    expect(s).toEqual({
+      cpu: { avgMs: 1, p99Ms: 7, maxMs: 12, slowMs: 7 },
+      offCpu: { avgMs: 0.2, p99Ms: 4, maxMs: 6, slowMs: 4 },
+      cpuUser: { avgMs: 0.6, p99Ms: 4, maxMs: 7, slowMs: 5 },
+      cpuSystem: { avgMs: 0.3, p99Ms: 1, maxMs: 2, slowMs: 1 },
+    });
+    expect(tickCpuText(s)).toBe(
+      'on-CPU 1.000/7.000/7.000, off-CPU 0.200/4.000/4.000, ' +
+        'user 0.600/4.000/5.000, sys 0.300/1.000/1.000',
+    );
+  });
+
   it('leaves both out of the phases', () => {
     const s = phaseSummary([withCpu(phase(0.9, 5, 9, 6), phase(0.1, 2, 4, 3))]);
     expect(Object.keys(s)).toEqual(['sim', 'bots', 'snapshots', 'sends', 'other']);
@@ -454,5 +478,56 @@ describe('texts', () => {
         'CPU pressure: container 10.0 %, machine 25.0 %; ' +
         'host CPU: steal 1.3 %, irq 0.2 %, softirq 0.4 %, idle 66.0 %',
     );
+  });
+});
+
+describe('drops', () => {
+  const D0 = { frames: 1, commands: 2, pings: 0, control: 0, afterGap: 3 };
+  const D1 = { frames: 3, commands: 1292, pings: 8, control: 0, afterGap: 1298 };
+  /** A run's drops: `dropped` commands, `afterGap` of them after a silence. */
+  const run = (dropped: number, afterGap: number) => ({
+    frames: 0,
+    commands: dropped,
+    pings: 0,
+    control: 0,
+    afterGap,
+  });
+
+  it('are the change by limit between two readings, or null without the split', () => {
+    expect(dropsBetween(D0, D1)).toEqual({
+      frames: 2,
+      commands: 1290,
+      pings: 8,
+      control: 0,
+      afterGap: 1295,
+    });
+    expect(dropsBetween(undefined, D1)).toBeNull();
+    expect(dropsBetween(D0, null)).toBeNull();
+  });
+
+  it('give each limit and how many came after a gap', () => {
+    expect(droppedText(1300, dropsBetween(D0, D1))).toBe(
+      'dropped 1300 (frames 2, commands 1290, pings 8, control 0, after a gap 1295)',
+    );
+    expect(droppedText(0, run(0, 0))).toBe('dropped 0');
+    expect(droppedText(5, null)).toBe('dropped 5');
+  });
+
+  it('warn of a network stall when at least 90 % came after a gap, else abuse or a bug', () => {
+    expect(dropsWarning(0, run(0, 0))).toBeNull();
+    expect(dropsWarning(0, null)).toBeNull();
+    expect(dropsWarning(5, null)).toBe("the server's rate limits dropped 5 frames or commands");
+    expect(dropsWarning(1300, dropsBetween(D0, D1))).toBe(
+      "the server's rate limits dropped 1300 items, 1295 of them in a burst after a silence on " +
+        "their connection: probably a network stall on the soak machine's side, which held the " +
+        'frames back and then let them through at once; not abuse or a client bug',
+    );
+    expect(dropsWarning(70, run(70, 63))).toContain(': probably a network stall');
+    expect(dropsWarning(70, run(70, 62))).toBe(
+      "the server's rate limits dropped 70 items, 62 of them in a burst after a silence on " +
+        'their connection: probably abuse or a client bug (a client sending faster than the ' +
+        'limits allow), not a network stall',
+    );
+    expect(dropsWarning(40, run(40, 0))).toContain('dropped 40 items, none of them in a burst');
   });
 });

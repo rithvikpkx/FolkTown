@@ -40,6 +40,14 @@ export function every(clock: TickerClock, ms: number, fn: () => void): () => voi
   };
 }
 
+/** CPU time in milliseconds, split the way the kernel counts it (runtime.ts's `processCpu`). */
+export interface CpuTime {
+  /** Running the program's own code. */
+  userMs: number;
+  /** In the kernel on the program's behalf: system calls, page faults. */
+  systemMs: number;
+}
+
 export interface TickerOptions {
   /** Runs one tick: every room's step. Errors are passed to `onError`; the loop carries on. */
   step: () => void;
@@ -51,18 +59,18 @@ export interface TickerOptions {
    * After each tick: how long it took, whether it started over half a period late, and the
    * process CPU time used during it (undefined without `cpu`).
    */
-  onTick?: (durationMs: number, late: boolean, cpuMs: number | undefined) => void;
+  onTick?: (durationMs: number, late: boolean, cpu: CpuTime | undefined) => void;
   /** Overdue ticks dropped after a stall. */
   onSkip?: (ticks: number) => void;
   onError?: (err: unknown) => void;
   clock?: TickerClock;
   /**
-   * The process's CPU time in milliseconds (runtime.ts's `processCpuMs`), read just before and
-   * after each step for `onTick`'s `cpuMs`, outside the step's own clock readings so their cost
-   * stays out of the duration. A tick whose CPU time is well under its duration spent the rest
-   * off a CPU. Default: none.
+   * The process's CPU time so far (runtime.ts's `processCpu`), read just before and after each
+   * step for `onTick`'s `cpu`, outside the step's own clock readings so their cost stays out of
+   * the duration. A tick whose CPU time is well under its duration spent the rest off a CPU.
+   * Default: none.
    */
-  cpu?: (() => number) | null;
+  cpu?: (() => CpuTime) | null;
 }
 
 /**
@@ -70,6 +78,12 @@ export interface TickerOptions {
  * whole milliseconds), so a tick this close to its due time runs now instead of waking again.
  */
 const EARLY_MS = 1;
+
+/** The CPU time between two readings; undefined without them. */
+function cpuUsed(start: CpuTime | null, end: CpuTime | null): CpuTime | undefined {
+  if (start === null || end === null) return undefined;
+  return { userMs: end.userMs - start.userMs, systemMs: end.systemMs - start.systemMs };
+}
 
 export class Ticker {
   readonly hz: number;
@@ -83,11 +97,11 @@ export class Ticker {
 
   private readonly step: () => void;
   private readonly maxCatchUp: number;
-  private readonly onTick: (durationMs: number, late: boolean, cpuMs: number | undefined) => void;
+  private readonly onTick: (durationMs: number, late: boolean, cpu: CpuTime | undefined) => void;
   private readonly onSkip: (ticks: number) => void;
   private readonly onError: (err: unknown) => void;
   private readonly clock: TickerClock;
-  private readonly cpu: (() => number) | null;
+  private readonly cpu: (() => CpuTime) | null;
   private running = false;
   private timer: unknown = null;
   /** The schedule: tick slot n is due at `origin + n * periodMs`. */
@@ -157,7 +171,7 @@ export class Ticker {
       // The wall clock is read inside the CPU readings, so their own cost stays out of the
       // duration.
       const cpu = this.cpu;
-      const cpuStart = cpu === null ? 0 : cpu();
+      const cpuStart = cpu === null ? null : cpu();
       const started = cpu === null ? now : this.clock.now();
       try {
         this.step();
@@ -165,13 +179,13 @@ export class Ticker {
         this.onError(err);
       }
       now = this.clock.now();
-      const cpuMs = cpu === null ? undefined : cpu() - cpuStart;
+      const cpuEnd = cpu === null ? null : cpu();
       this.ticks++;
       if (late) this.lateTicks++;
       this.lastDueAt = due;
       this.slot++;
       ran++;
-      this.onTick(now - started, late, cpuMs);
+      this.onTick(now - started, late, cpuUsed(cpuStart, cpuEnd));
     }
     if (!this.running) return;
     const due = this.dueAt(this.slot);

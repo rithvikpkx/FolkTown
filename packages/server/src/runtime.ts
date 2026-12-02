@@ -6,11 +6,13 @@
  * - the CPU quota of the process's cgroup (`cpu.stat`: periods that ran out of quota, and for how
  *   long the cgroup was paused);
  * - CPU pressure (PSI) for that cgroup and for the whole machine.
- * Together with the per-tick CPU time (`processCpuMs`, which metrics.ts records for each tick) they
+ * Together with the per-tick CPU time (`processCpu`, which metrics.ts records for each tick) they
  * tell slow ticks caused by our own work apart from quota throttling and from other programs on
  * the machine. Each of the three is null where it can't be read (macOS, an old kernel, PSI off).
  * Where the whole machine's CPU time went (`/proc/stat`) adds the time a hypervisor took away
- * (steal), which neither schedstat nor PSI can see, and interrupt time; null where unreadable too.
+ * (steal), which schedstat and PSI don't report as such, and interrupt time; null where
+ * unreadable too. `hostInfo` names the machine (CPU, kernel, Node) for the startup log and
+ * `/metrics`, so figures from different hosts can be compared.
  *
  * The cgroup is the process's own (`/proc/self/cgroup`), looked up below the cgroup mount: under
  * systemd the service's, and in a container (Docker, Pterodactyl) the container's, which with its
@@ -24,6 +26,7 @@
  * everything since the sampler started.
  */
 import { existsSync, readFileSync } from 'node:fs';
+import * as os from 'node:os';
 import {
   type EventLoopUtilization,
   monitorEventLoopDelay,
@@ -38,16 +41,25 @@ import {
 export const LOOP_RESOLUTION_MS = 10;
 
 /**
- * The process's CPU time (user + system, every thread) in milliseconds, from `process.cpuUsage()`.
- * The ticker reads it around each tick. Process CPU rather than the main thread's: on Linux the
- * thread clock (`process.threadCpuUsage`, RUSAGE_THREAD) only moves on at scheduler events, so a
- * short tick would read too little CPU, while RUSAGE_SELF brings the calling thread up to date.
- * It also counts GC and other helper threads that ran during the tick, so the tick's wall time
- * minus this (metrics.ts's off-CPU time) is a lower bound on its time off a CPU.
+ * The process's CPU time so far (every thread) in milliseconds, from one `process.cpuUsage()`:
+ * `userMs` running its own code (JavaScript, V8's compiler and GC, Node and OpenSSL, so TLS
+ * encryption too), `systemMs` in the kernel on its behalf (system calls such as socket writes,
+ * page faults). The ticker reads it around each tick.
+ *
+ * Process CPU rather than the main thread's: on Linux the thread clock (`process.threadCpuUsage`,
+ * RUSAGE_THREAD) only moves on at scheduler events, so a short tick would read too little CPU,
+ * while RUSAGE_SELF brings the calling thread up to date. It also counts GC and other helper
+ * threads that ran during the tick, so the tick's wall time minus this (metrics.ts's off-CPU
+ * time) is a lower bound on its time off a CPU. On a VM whose kernel doesn't take steal out of
+ * task time, time stolen while the process ran counts here too (see `HostCpu.steal`).
+ *
+ * Linux keeps the sum exact but divides it between user and system by sampling which of the two
+ * was running at each scheduler tick (every 1 to 10 ms), so one game tick's split is lumpy; the
+ * split averaged over many ticks is sound.
  */
-export function processCpuMs(): number {
+export function processCpu(): { userMs: number; systemMs: number } {
   const { user, system } = process.cpuUsage();
-  return (user + system) / 1000;
+  return { userMs: user / 1000, systemMs: system / 1000 };
 }
 
 /** The main thread's time on and waiting for a CPU over the window (Linux schedstat). */
@@ -100,8 +112,11 @@ export interface CpuPressure {
  */
 export interface HostCpu {
   /**
-   * Taken by the hypervisor for other guests. Schedstat and PSI can't see it (the kernel thinks
-   * the task ran), so it shows only as off-CPU time.
+   * Taken by the hypervisor for other guests. Unless the kernel subtracts steal from task time
+   * (paravirtual steal accounting, which `no-steal-acc` turns off: `HostInfo.noStealAcc`), the
+   * task that was running is billed for it, so it shows inside a tick's CPU time (on-CPU) and
+   * the main thread's schedstat run time. Steal while a CPU is halted shows as a late timer or
+   * as run-queue wait instead.
    */
   steal: number;
   /** Serving hardware interrupts. */
@@ -525,4 +540,73 @@ export function startRuntimeSampler(options: RuntimeSamplerOptions = {}): Runtim
       observer.disconnect();
     },
   };
+}
+
+/** The machine the server runs on: the startup log and `/metrics` show it to compare hosts by. */
+export interface HostInfo {
+  /** The first CPU's model and clock speed in MHz as the OS reports them; null where it doesn't. */
+  cpuModel: string | null;
+  cpuMHz: number | null;
+  /** CPUs the OS shows (`os.cpus()`), and how many Node reckons the process may use. */
+  cpus: number;
+  usableCpus: number;
+  /** `os.type()`, `os.release()` (on Linux the kernel's version) and `process.arch`. */
+  os: string;
+  release: string;
+  arch: string;
+  /** `process.version`. */
+  node: string;
+  /** Linux's clock source, such as `tsc` or `kvm-clock`; null where unreadable (macOS). */
+  clocksource: string | null;
+  /**
+   * Whether the kernel's command line has `no-steal-acc`, which keeps steal in the running task's
+   * CPU time (see `HostCpu.steal`); null where unreadable.
+   */
+  noStealAcc: boolean | null;
+}
+
+export interface HostInfoOptions {
+  /** Where procfs and sysfs are mounted. Default '/proc' and '/sys'. */
+  procDir?: string;
+  sysDir?: string;
+}
+
+/** Reads `HostInfo` (a few small files; once, at startup). */
+export function hostInfo(options: HostInfoOptions = {}): HostInfo {
+  const procDir = options.procDir ?? '/proc';
+  const sysDir = options.sysDir ?? '/sys';
+  const cpus = os.cpus();
+  const first = cpus[0];
+  const model = first?.model.trim() ?? '';
+  const clocksource = readText(
+    `${sysDir}/devices/system/clocksource/clocksource0/current_clocksource`,
+  )?.trim();
+  const cmdline = readText(`${procDir}/cmdline`);
+  return {
+    cpuModel: model === '' ? null : model,
+    cpuMHz: first !== undefined && first.speed > 0 ? first.speed : null,
+    cpus: cpus.length,
+    usableCpus: os.availableParallelism(),
+    os: os.type(),
+    release: os.release(),
+    arch: process.arch,
+    node: process.version,
+    clocksource: clocksource === undefined || clocksource === '' ? null : clocksource,
+    noStealAcc: cmdline === null ? null : cmdline.trim().split(/\s+/).includes('no-steal-acc'),
+  };
+}
+
+/**
+ * `info` as one log line: 'host: <CPU model> at 2450 MHz, 2 CPUs (2 usable), Linux 5.15.0-91
+ * x64, Node v24.11.0, clocksource kvm-clock, no-steal-acc no'. The last two only where readable.
+ */
+export function hostInfoText(info: HostInfo): string {
+  const speed = info.cpuMHz === null ? '' : ` at ${info.cpuMHz} MHz`;
+  const cpus = `${info.cpus} ${info.cpus === 1 ? 'CPU' : 'CPUs'} (${info.usableCpus} usable)`;
+  return (
+    `host: ${info.cpuModel ?? 'unknown CPU'}${speed}, ${cpus}, ` +
+    `${info.os} ${info.release} ${info.arch}, Node ${info.node}` +
+    (info.clocksource === null ? '' : `, clocksource ${info.clocksource}`) +
+    (info.noStealAcc === null ? '' : `, no-steal-acc ${info.noStealAcc ? 'yes' : 'no'}`)
+  );
 }

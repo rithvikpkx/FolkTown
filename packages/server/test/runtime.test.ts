@@ -1,8 +1,15 @@
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
-import { tmpdir } from 'node:os';
+import * as os from 'node:os';
 import { dirname, join } from 'node:path';
 import { afterEach, describe, expect, it } from 'vitest';
-import { processCpuMs, type RuntimeSource, startRuntimeSampler } from '../src/runtime.ts';
+import {
+  type HostInfo,
+  hostInfo,
+  hostInfoText,
+  processCpu,
+  type RuntimeSource,
+  startRuntimeSampler,
+} from '../src/runtime.ts';
 
 const sleep = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
 
@@ -36,7 +43,7 @@ afterEach(() => {
 
 /** A stand-in for /sys/fs/cgroup and /proc in a temp dir, with a writer for its files. */
 function fakeLinux() {
-  const root = mkdtempSync(join(tmpdir(), 'folktown-runtime-'));
+  const root = mkdtempSync(join(os.tmpdir(), 'folktown-runtime-'));
   dirs.push(root);
   return {
     cgroupDir: join(root, 'cgroup'),
@@ -377,14 +384,76 @@ describe('startRuntimeSampler', () => {
   });
 });
 
-describe('processCpuMs', () => {
-  it("counts the process's CPU time, in milliseconds", () => {
-    const before = processCpuMs();
+describe('processCpu', () => {
+  it("counts the process's CPU time in milliseconds, as user and system time", () => {
+    const before = processCpu();
     block(30);
-    const used = processCpuMs() - before;
+    const after = processCpu();
+    const user = after.userMs - before.userMs;
+    const system = after.systemMs - before.systemMs;
     // Busy for 30 ms of wall time: close to 30 ms of CPU unless the process was descheduled.
-    // Helper threads (GC, the thread pool) may add a little.
-    expect(used).toBeGreaterThan(5);
-    expect(used).toBeLessThan(200);
+    // Helper threads (GC, the thread pool) may add a little. A busy loop is user time.
+    expect(user + system).toBeGreaterThan(5);
+    expect(user + system).toBeLessThan(200);
+    expect(user).toBeGreaterThan(0);
+    expect(system).toBeGreaterThanOrEqual(0);
+  });
+});
+
+describe('hostInfo', () => {
+  it('names the CPU, the OS and Node, and reads the clock source and no-steal-acc', () => {
+    const linux = fakeLinux();
+    const paths = { procDir: linux.procDir, sysDir: join(dirname(linux.procDir), 'sys') };
+    linux.write('proc/cmdline', 'BOOT_IMAGE=/vmlinuz root=/dev/vda1 ro no-steal-acc quiet\n');
+    linux.write('sys/devices/system/clocksource/clocksource0/current_clocksource', 'kvm-clock\n');
+    const first = os.cpus()[0];
+    expect(hostInfo(paths)).toEqual({
+      cpuModel: first === undefined || first.model.trim() === '' ? null : first.model.trim(),
+      cpuMHz: first === undefined || first.speed <= 0 ? null : first.speed,
+      cpus: os.cpus().length,
+      usableCpus: os.availableParallelism(),
+      os: os.type(),
+      release: os.release(),
+      arch: process.arch,
+      node: process.version,
+      clocksource: 'kvm-clock',
+      noStealAcc: true,
+    });
+    linux.write('proc/cmdline', 'BOOT_IMAGE=/vmlinuz root=/dev/vda1 ro quiet\n');
+    expect(hostInfo(paths).noStealAcc).toBe(false);
+  });
+
+  it("gives null for the files it can't read, as on macOS", () => {
+    const linux = fakeLinux();
+    const info = hostInfo({
+      procDir: linux.procDir,
+      sysDir: join(dirname(linux.procDir), 'sys'),
+    });
+    expect(info).toMatchObject({ clocksource: null, noStealAcc: null, node: process.version });
+    expect(info.cpus).toBeGreaterThan(0);
+  });
+
+  it('puts it on one line, leaving out what is unknown', () => {
+    const info: HostInfo = {
+      cpuModel: 'AMD EPYC 7B13',
+      cpuMHz: 2450,
+      cpus: 2,
+      usableCpus: 2,
+      os: 'Linux',
+      release: '5.15.0-91-generic',
+      arch: 'x64',
+      node: 'v24.11.0',
+      clocksource: 'kvm-clock',
+      noStealAcc: false,
+    };
+    expect(hostInfoText(info)).toBe(
+      'host: AMD EPYC 7B13 at 2450 MHz, 2 CPUs (2 usable), Linux 5.15.0-91-generic x64, ' +
+        'Node v24.11.0, clocksource kvm-clock, no-steal-acc no',
+    );
+    const bare = { ...info, cpuModel: null, cpuMHz: null, cpus: 1, usableCpus: 1 };
+    expect(hostInfoText({ ...bare, clocksource: null, noStealAcc: null })).toBe(
+      'host: unknown CPU, 1 CPU (1 usable), Linux 5.15.0-91-generic x64, Node v24.11.0',
+    );
+    expect(hostInfoText({ ...bare, noStealAcc: true })).toContain(', no-steal-acc yes');
   });
 });

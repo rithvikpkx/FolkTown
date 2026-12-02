@@ -15,7 +15,7 @@ import type {
   RuntimeStats,
   SchedStats,
 } from './runtime.ts';
-import { every, systemClock, type TickerClock } from './ticker.ts';
+import { type CpuTime, every, systemClock, type TickerClock } from './ticker.ts';
 
 /** Ticks kept for the tick-time statistics: one minute at 60 Hz. */
 export const TICK_WINDOW = 3600;
@@ -75,11 +75,20 @@ export interface MetricsSnapshot {
     phases: Record<TickPhase, PhaseStats>;
     /**
      * The same window again: `cpu`, the process CPU time used in each tick (every thread, so GC
-     * and helper threads add to it), and `offCpu`, the rest of each tick (at least 0), a lower
-     * bound on its time off a CPU (descheduled, throttled or blocked). Null if the ticker can't
-     * measure CPU time. Not phases: they overlap the phases rather than adding up with them.
+     * and helper threads add to it; on a VM, so may steal: runtime.ts `HostCpu.steal`), and
+     * `offCpu`, the rest of each tick (at least 0), a lower bound on its time off a CPU
+     * (descheduled, throttled or blocked). Null if the ticker can't measure CPU time. Not phases:
+     * they overlap the phases rather than adding up with them.
      */
     cpu: PhaseStats | null;
+    /**
+     * `cpu` split as the kernel counts it: `cpuUser` running our code (JavaScript, GC, TLS
+     * encryption), `cpuSystem` in the kernel for us (socket writes, page faults). Linux divides
+     * the time between the two by sampling at its scheduler tick (every 1 to 10 ms), so a single
+     * tick's split is lumpy: the averages are sound, p99 and slow only rough.
+     */
+    cpuUser: PhaseStats | null;
+    cpuSystem: PhaseStats | null;
     offCpu: PhaseStats | null;
   };
   traffic: {
@@ -146,6 +155,11 @@ const ms2 = (n: number) => n.toFixed(2);
 /** 'avg/p99/slow' of `s`, in milliseconds to two places. */
 function triple(s: PhaseStats): string {
   return `${ms2(s.avgMs)}/${ms2(s.p99Ms)}/${ms2(s.slowMs)}`;
+}
+
+/** 'avg/slow' of `s`, in milliseconds to two places. */
+function pair(s: PhaseStats): string {
+  return `${ms2(s.avgMs)}/${ms2(s.slowMs)}`;
 }
 
 function schedText(s: SchedStats | null): string {
@@ -219,8 +233,13 @@ export class Metrics {
     other: new Float64Array(TICK_WINDOW),
   };
   private readonly sorted = new Float64Array(TICK_WINDOW);
-  /** Per tick in `durations`' ring, the process CPU time and the rest of the tick. */
+  /**
+   * Per tick in `durations`' ring, the process CPU time, its user and system parts, and the rest
+   * of the tick.
+   */
   private readonly cpu = new Float64Array(TICK_WINDOW);
+  private readonly cpuUser = new Float64Array(TICK_WINDOW);
+  private readonly cpuSystem = new Float64Array(TICK_WINDOW);
   private readonly offCpu = new Float64Array(TICK_WINDOW);
   /** Ticks recorded with a CPU time. None: the ticker doesn't measure it. */
   private cpuTicks = 0;
@@ -241,10 +260,10 @@ export class Metrics {
 
   /**
    * A tick took `durationMs`. `times` is how long its phases took (rooms.ts's `stepTimes`); the
-   * rest of the tick counts as `other`, all of it when `times` is missing. `cpuMs` is the process
+   * rest of the tick counts as `other`, all of it when `times` is missing. `cpu` is the process
    * CPU time used during the tick; a tick without one counts as 0 on and off the CPU.
    */
-  recordTick(durationMs: number, late: boolean, times?: StepTimes, cpuMs?: number): void {
+  recordTick(durationMs: number, late: boolean, times?: StepTimes, cpu?: CpuTime): void {
     this.ticks++;
     if (late) this.lateTicks++;
     const i = this.head;
@@ -259,11 +278,16 @@ export class Metrics {
     p.snapshots[i] = snapshots;
     p.sends[i] = sends;
     p.other[i] = Math.max(0, durationMs - sim - bots - snapshots - sends);
-    if (cpuMs === undefined) {
+    if (cpu === undefined) {
       this.cpu[i] = 0;
+      this.cpuUser[i] = 0;
+      this.cpuSystem[i] = 0;
       this.offCpu[i] = 0;
     } else {
+      const cpuMs = cpu.userMs + cpu.systemMs;
       this.cpu[i] = cpuMs;
+      this.cpuUser[i] = cpu.userMs;
+      this.cpuSystem[i] = cpu.systemMs;
       this.offCpu[i] = Math.max(0, durationMs - cpuMs);
       this.cpuTicks++;
     }
@@ -348,14 +372,16 @@ export class Metrics {
   }
 
   /**
-   * The process CPU time per tick and the rest of each tick, over the same window as
-   * `tickStats`; null if no tick came with a CPU time.
+   * The process CPU time per tick, its user and system parts, and the rest of each tick, over the
+   * same window as `tickStats`; null if no tick came with a CPU time.
    */
-  cpuStats(): { cpu: PhaseStats; offCpu: PhaseStats } | null {
+  cpuStats(): Record<'cpu' | 'cpuUser' | 'cpuSystem' | 'offCpu', PhaseStats> | null {
     if (this.cpuTicks === 0) return null;
     const threshold = this.slowThreshold();
     return {
       cpu: this.ringStats(this.cpu, threshold),
+      cpuUser: this.ringStats(this.cpuUser, threshold),
+      cpuSystem: this.ringStats(this.cpuSystem, threshold),
       offCpu: this.ringStats(this.offCpu, threshold),
     };
   }
@@ -371,6 +397,8 @@ export class Metrics {
         ...this.tickStats(),
         phases: this.phaseStats(),
         cpu: cpu?.cpu ?? null,
+        cpuUser: cpu?.cpuUser ?? null,
+        cpuSystem: cpu?.cpuSystem ?? null,
         offCpu: cpu?.offCpu ?? null,
       },
       traffic: {
@@ -404,14 +432,13 @@ export class Metrics {
     const rate = (key: Exclude<keyof Counters, 'at'>) => (now[key] - prev[key]) / seconds;
     const t = this.tickStats();
     const ph = this.phaseStats();
-    const phases = TICK_PHASES.map((k) => `${k} ${ms2(ph[k].avgMs)}/${ms2(ph[k].slowMs)}`).join(
-      ', ',
-    );
+    const phases = TICK_PHASES.map((k) => `${k} ${pair(ph[k])}`).join(', ');
     const c = this.cpuStats();
     const cpu =
       c === null
         ? 'on-CPU unavailable'
-        : `on-CPU avg/p99/slow ${triple(c.cpu)} ms, off-CPU ${triple(c.offCpu)} ms`;
+        : `on-CPU avg/p99/slow ${triple(c.cpu)} ms (avg/slow: user ${pair(c.cpuUser)}, ` +
+          `sys ${pair(c.cpuSystem)}), off-CPU ${triple(c.offCpu)} ms`;
     const rejected = [...this.rejected.entries()].map(([k, v]) => `${k} ${v}`).join(', ');
     return (
       `metrics: tick avg ${t.avgMs.toFixed(2)} ms, p50 ${t.p50Ms.toFixed(2)} ms, ` +

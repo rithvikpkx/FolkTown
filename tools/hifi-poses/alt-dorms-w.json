@@ -1,0 +1,143 @@
+{
+ "dw-duhme-front": {
+  "h": "duhme",
+  "cam": "-563,1.7,236,-563,9,200",
+  "fov": 60,
+  "size": 900
+ },
+ "dw-duhme-sw": {
+  "h": "duhme",
+  "cam": "-610,2,225,-570,8,190",
+  "fov": 60,
+  "size": 900
+ },
+ "dw-duhme-court": {
+  "h": "duhme",
+  "cam": "-563,1.7,160,-563,8,195",
+  "fov": 70,
+  "size": 900
+ },
+ "dw-duhme-air": {
+  "h": "duhme",
+  "cam": "-520,70,250,-563,5,185",
+  "fov": 55,
+  "size": 900
+ },
+ "dw-duhme-far": {
+  "h": "duhme",
+  "cam": "-563,40,590,-563,8,189",
+  "fov": 30,
+  "size": 900,
+  "q": "&far=1"
+ },
+ "dw-wood-circle": {
+  "h": "wood",
+  "cam": "-572,1.7,109,-625,9,109",
+  "fov": 60,
+  "size": 900
+ },
+ "dw-wood-terrace": {
+  "h": "wood",
+  "cam": "-598,2,124,-625,8,106",
+  "fov": 60,
+  "size": 900
+ },
+ "dw-wood-west": {
+  "h": "wood",
+  "cam": "-672,2,109,-630,8,109",
+  "fov": 60,
+  "size": 900
+ },
+ "dw-wood-sw": {
+  "h": "wood",
+  "cam": "-648,2,170,-622,4,145",
+  "fov": 60,
+  "size": 900
+ },
+ "dw-wood-air": {
+  "h": "wood",
+  "cam": "-560,70,150,-612,5,109",
+  "fov": 55,
+  "size": 900
+ },
+ "dw-wood-far": {
+  "h": "wood",
+  "cam": "-200,40,109,-612,8,109",
+  "fov": 30,
+  "size": 900,
+  "q": "&far=1"
+ },
+ "dw-shealy-front": {
+  "h": "shealy",
+  "cam": "-563,1.7,104,-563,9,135",
+  "fov": 60,
+  "size": 900
+ },
+ "dw-shealy-ne": {
+  "h": "shealy",
+  "cam": "-520,2,110,-555,8,135",
+  "fov": 60,
+  "size": 900
+ },
+ "dw-shealy-court": {
+  "h": "shealy",
+  "cam": "-563,1.7,165,-563,8,130",
+  "fov": 70,
+  "size": 900
+ },
+ "dw-shealy-air": {
+  "h": "shealy",
+  "cam": "-610,70,95,-563,5,140",
+  "fov": 55,
+  "size": 900
+ },
+ "dw-shealy-far": {
+  "h": "shealy",
+  "cam": "-563,40,-260,-563,8,140",
+  "fov": 30,
+  "size": 900,
+  "q": "&far=1"
+ },
+ "dw-windsor-street": {
+  "h": "windsor",
+  "cam": "-563,1.7,-15,-563,10,15",
+  "fov": 60,
+  "size": 900
+ },
+ "dw-windsor-warren": {
+  "h": "windsor",
+  "cam": "-563,1.7,120,-563,9,92",
+  "fov": 60,
+  "size": 900
+ },
+ "dw-windsor-arch": {
+  "h": "windsor",
+  "cam": "-575,1.7,13,-590,3,27",
+  "fov": 60,
+  "size": 900
+ },
+ "dw-windsor-court": {
+  "h": "windsor",
+  "cam": "-540,1.7,55,-566,6,55",
+  "fov": 60,
+  "size": 900
+ },
+ "dw-windsor-dock": {
+  "h": "windsor",
+  "cam": "-632,2,62,-610,2,54",
+  "fov": 60,
+  "size": 900
+ },
+ "dw-windsor-air": {
+  "h": "windsor",
+  "cam": "-500,80,-30,-570,5,50",
+  "fov": 50,
+  "size": 900
+ },
+ "dw-windsor-far": {
+  "h": "windsor",
+  "cam": "-563,40,-420,-570,8,50",
+  "fov": 30,
+  "size": 900
+ }
+}

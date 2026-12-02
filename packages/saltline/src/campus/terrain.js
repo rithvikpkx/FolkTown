@@ -14,8 +14,54 @@ const flatParam = () => {
   try { return typeof location !== 'undefined' && new URLSearchParams(location.search).get('flat') === '1' } catch { return false }
 }
 
+// Vertical exaggeration of the land form (owner decision 2 Dec 2026): 1.5 by default so the climbs to Mackey, Ross-Ade and
+// Slayter read from street level; ?vex=1 is the true-scale opt-out, ?vex=k (0.5 < k <= 3) any other factor.
+export const VEX_DEFAULT = 1.5
 const vexParam = () => {
-  try { const v = typeof location !== 'undefined' ? +new URLSearchParams(location.search).get('vex') : 0; return v > 0.5 && v <= 3 ? v : 1 } catch { return 1 }
+  try {
+    const s = typeof location !== 'undefined' ? new URLSearchParams(location.search).get('vex') : null
+    if (s == null || s === '') return VEX_DEFAULT
+    const v = +s; return v > 0.5 && v <= 3 ? v : VEX_DEFAULT
+  } catch { return VEX_DEFAULT }
+}
+
+/**
+ * Exaggerate the land form in place: h += (vex - 1) * lowpass(h). Only relief wider than ~50 m (hills, street grades,
+ * the Wabash bluff) is scaled; short features (berms against the stadium stands, ditches, curbs, DEM noise) keep their
+ * real height on top, so structures built to real dimensions still meet their own earthworks. About the Bell Tower datum
+ * (y 0). Low pass = block mean on a ~8 m grid, three box passes per axis (radius ~24 m), bilinear back onto the level.
+ */
+export function exaggerate(m, h, vex, R = 24) {
+  if (!(vex !== 1)) return
+  const { nx, nz } = m, f = Math.max(1, Math.round(8 / m.dx)), cx = Math.ceil(nx / f), cz = Math.ceil(nz / f)
+  const S = new Float32Array(cx * cz), N = new Float32Array(cx * cz)
+  for (let j = 0; j < nz; j++) { const J = ((j / f) | 0) * cx; for (let i = 0; i < nx; i++) { const k = J + ((i / f) | 0); S[k] += h[j * nx + i]; N[k]++ } }
+  for (let k = 0; k < S.length; k++) S[k] /= N[k] || 1
+  const r = Math.max(1, Math.round(R / (f * m.dx))), tmp = new Float32Array(Math.max(cx, cz))
+  const pass = (n, stride, count, step) => { // box blur of `count` lines of n samples, clamped edges
+    for (let l = 0; l < count; l++) {
+      const o = l * step
+      for (let a = 0; a < n; a++) tmp[a] = S[o + a * stride]
+      let acc = 0
+      for (let a = -r; a <= r; a++) acc += tmp[Math.min(n - 1, Math.max(0, a))]
+      for (let a = 0; a < n; a++) {
+        S[o + a * stride] = acc / (2 * r + 1)
+        acc += tmp[Math.min(n - 1, a + r + 1)] - tmp[Math.max(0, a - r)]
+      }
+    }
+  }
+  for (let p = 0; p < 3; p++) { pass(cx, 1, cz, cx); pass(cz, cx, cx, 1) }
+  const g = vex - 1, c = (f - 1) / 2
+  for (let j = 0; j < nz; j++) {
+    let v = (j - c) / f; if (v < 0) v = 0; else if (v > cz - 1) v = cz - 1
+    const J = Math.min(cz - 2, v | 0), tz = cz > 1 ? v - J : 0, J1 = Math.min(cz - 1, J + 1)
+    for (let i = 0; i < nx; i++) {
+      let u = (i - c) / f; if (u < 0) u = 0; else if (u > cx - 1) u = cx - 1
+      const I = Math.min(cx - 2, u | 0), tx = cx > 1 ? u - I : 0, I1 = Math.min(cx - 1, I + 1)
+      const a = S[J * cx + I] + (S[J * cx + I1] - S[J * cx + I]) * tx, b = S[J1 * cx + I] + (S[J1 * cx + I1] - S[J1 * cx + I]) * tx
+      h[j * nx + i] += g * (a + (b - a) * tz)
+    }
+  }
 }
 
 function median(a) {
@@ -233,11 +279,13 @@ export async function loadTerrain(base, opts = {}) {
     const meta = await (await fetch(base + 'terrain.json')).json()
     const lvs = meta.levels?.length ? meta.levels : [{ ...meta, file: 'terrain-rg16.png' }]
     const hs = await Promise.all(lvs.map((l) => fetchRG16(base + (l.file || 'terrain-rg16.png'), l)))
-    // ?vex=k (opt-in, experimental): vertical exaggeration about the Bell Tower datum, applied before any pad flattening
-    // so every consumer (heightAt, liftBase, flattenPoly, physics) sees the same scaled field
+    // vertical exaggeration of the land form (default VEX_DEFAULT, ?vex=1 true scale), applied before any pad flattening
+    // so every consumer (heightAt, liftBase, flattenPoly, physics, minimap) sees the same field
     const vex = opts.vex ?? vexParam()
-    if (vex !== 1) for (const h of hs) for (let i = 0; i < h.length; i++) h[i] *= vex
-    const top = { ...lvs[0], blend: meta.blend, datumNAVD88: meta.datumNAVD88, minY: (meta.minY ?? lvs[0].minY) * vex, maxY: (meta.maxY ?? lvs[0].maxY) * vex, vex }
+    let minY = Infinity, maxY = -Infinity
+    lvs.forEach((l, i) => { exaggerate(l, hs[i], vex); if (vex !== 1) { const h = hs[i]; for (let k = 0; k < h.length; k++) { const v = h[k]; if (v < minY) minY = v; if (v > maxY) maxY = v } } })
+    if (vex === 1) { minY = meta.minY ?? lvs[0].minY; maxY = meta.maxY ?? lvs[0].maxY }
+    const top = { ...lvs[0], blend: meta.blend, datumNAVD88: meta.datumNAVD88, minY, maxY, vex }
     return createTerrain(top, hs[0], { levels: lvs.slice(1).map((m, i) => ({ meta: m, heights: hs[i + 1] })) })
   } catch (e) {
     console.warn('[terrain] load failed, using flat ground', e)

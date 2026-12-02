@@ -39,12 +39,12 @@ Every module has a far LOD (FAR 250 m, under 600 tris), solids, a `view` for fas
 
 | id | world centre | view | near tris | far tris | draws (far) | replaces |
 |---|---|---|---|---|---|---|
-| `meredith` | (-783, 108) | (-700, 108) | 27.7k | 119 | 21 (4) | way/128488696 |
+| `meredith` | (-783, 108) | (-700, 108) | 28.2k | 119 | 23 (4) | way/128488696 |
 
 **What was built.**
 - **Plan.** The X plan follows the GIS ring: a hub C of three-storey bars around the one-storey dining block (1Bowl / Sushi Boss), plus four 13 m diagonal wings.
 - **Facades.** Paired white replacement sashes sit on 3.15 m bays with cast-stone bands under each row of windows. The wings rest on a white precast plinth with large basement windows. Each wing has a side door up a stoop with pipe rails.
-- **East front.** The 19 m porch has a platform, a canopy on nine posts, steps and rails, with lounge storefronts behind it. The ogee "MEREDITH HALL" board stands on white posts. The NE brick stair tower has a gridded precast panel and a white cap.
+- **East front.** The 19 m porch has a platform, a canopy on nine posts, steps and rails, with lounge storefronts behind it. The ogee "MEREDITH HALL" board stands on white posts. The NE brick stair tower has a gridded precast panel in a limestone surround and a white cap. Polish pass: thin grey steel porch posts (m-02), leafy frond shrubs in the porch bed (one burgundy), and sash frames with a small emissive floor so they read white in shade; the porch comparison camera moved next to the sign as in m-02.
 - **Roof.** White membrane with four stair/elevator penthouses, brick stacks, rooftop units and vents.
 - **Grounds.** West-lawn walks, picnic tables, lamps, racks and benches.
 
@@ -95,7 +95,7 @@ Three hero hotspot modules for First Street Towers (2009–10, RATIO Architects)
 
 | id | centre | replaces | near tris | far tris | draws (near/far) | trees | view |
 |---|---|---|---|---|---|---|---|
-| `fst-central` | (−888, 258) | `way/283274998` | 42,877 | 239 | 28 / 6 | 18 | (−888.6, 216), yaw π (looks S at the portal) |
+| `fst-central` | (−888, 258) | `way/283274998` | 45,257 | 239 | 33 / 6 | 18 | (−888.6, 216), yaw π (looks S at the portal) |
 | `fst-east` | (−824, 268) | `way/283274999` | 34,873 | 225 | 19 / 6 | 20 | (−858, 268), yaw −π/2 (looks E across the court) |
 | `fst-west` | (−954, 268) | `way/283274997` | ~34,870 | 225 | 19 / 6 | 18 | (−919.4, 268), yaw π/2 (looks W across the court) |
 
@@ -111,7 +111,7 @@ The far LOD switches at 250 m (kit `FAR: 250`). New asset files: **0 MB** (only 
   The east half is a mirror of the west half.
 - **Heights**: eaves 19.1 and ridges 23.0 (from LiDAR). The ground floor is the 3.85 m community floor; the residential floors above are about 3.0 m.
 - **Walls and windows**:
-  - White-framed punched windows (2×2 lights) with limestone surrounds and sills, a stone band at the 2nd floor, and a stone cornice.
+  - White-framed punched windows (6 lights) in 0.22 m limestone reveals, with limestone jambs, lintels and projecting sills, a stone band at the 2nd floor, and a stone cornice.
   - Glazed stair slots at the inner corners.
   - The north heads carry one central limestone strip of tall single windows (flickr-48712066906). The south heads carry one column of wide paired windows plus flanking singles, with brick corner piers (exponent-stock2).
   - Dark-bronze downspouts at the head corners and beside the north bay.
@@ -140,7 +140,7 @@ The far LOD switches at 250 m (kit `FAR: 250`). New asset files: **0 MB** (only 
 - `EAST_SPEC` mirrored about x = −888.7. The solid is the FSTW GIS ring (68 points). The brick uses a different seed so the two towers do not tile identically.
 - The site is the mirrored `towerSite` rect.
 
-### Photo comparisons (6 rounds)
+### Photo comparisons (7 rounds)
 1. **Round 1**: massing, gables, court and portal against arch142, stock2 and tower-review.
 2. **Round 2**:
    - Sign letters changed from grey metal to white (metalness 0.7 → 0.15, slight emissive), to match stock3.
@@ -159,6 +159,10 @@ The far LOD switches at 250 m (kit `FAR: 250`). New asset files: **0 MB** (only 
    - **Base brick**: the 1-storey community base, the portal face and returns use a darker red-brown brick (128, 64, 54) than the mauve upper brick.
    - **Downspouts**: dark bronze, one window out from each bay corner, as in the photo. The bollards moved to the walk edge.
    - The comparison camera was moved to the photo's viewpoint (eye height 2.6 m, 17.6 m out, fov 50).
+7. **Round 7** (coordinator, second portal pass):
+   - Downspouts moved into the narrow brick strip between each bay edge and the next window column (0.7 m off the bay), so they no longer cross windows.
+   - The vestibule glazing is now clear glass (transparent pane, thin bronze frame, mullions, transom and transom splits) onto a modelled lobby 5 m deep: polished floor, warm plaster walls, ceiling with light panels, a reception desk and art on the back wall.
+   - A paved forecourt runs from the drive's round planter (now on a paved circle) up to the doors, with plum shrub beds either side of the walk and a plum shrub in the planter. The arcade beds use leafy frond bushes instead of the kit's faceted blobs.
 
 ### Shots
 Saved in `docs/alt/shots/dorms-w/`:
@@ -299,6 +303,43 @@ Saved shots:
 - The entrance comparison camera now sits on the photo's SE diagonal (fov 75), but the photo's lens is wider still, so the canopy proportions are only checked roughly. The soffit still renders a shade greyer than the sunlit cream in the photo.
 - No interiors.
 
+## Ag Mall strip (`ag-mall`, centre (-68, 565))
+
+This module covers Agricultural Mall Drive from University St (x -157) to Marsteller St (x 20) and from z 530.6 to z 598: both drives, the central lawns, Horticulture Drive, the walks, and the Transformation sculpture and its planter. The buildings around it are separate modules.
+
+**Layout.** The drive edges, the parking and the planter were measured from the Esri and IndianaMap orthos at 0.15 m/px. Walks and trees come from OSM, with trees pushed at least 1.2 m clear of the drives. Every vertex is draped on the terrain, and `update` re-drapes once on the first frame so that pads flattened late by neighbouring modules are picked up.
+
+**Surfaces.**
+- The drives are sun-bleached light-grey asphalt with irregular black crack-seal lines, matching the corner photo.
+- The walks are concrete on 2 m cells with world-planar UVs, so overlapping walks line up.
+- The curbs are precast concrete, painted yellow on the returns at Horticulture Drive.
+
+**Markings.** Parallel-parking T ticks run every 6.7 m. Cars fill about 80% of the bays (62 cars). There are continental crosswalks at the University St and Marsteller ends.
+
+**Transformation (Faustino Aizkorbe, 2002).**
+- A dark grey-green patina slab tapers up to 10 m, with a lower pier behind it and three offset blocks stacked on the west side.
+- It stands in a planter with a split-face block retaining wall (0.2 m courses, running bond).
+- Around the planter: a grey river-stone strip, mulch, boulders at the west end, shrubs, prairie grasses, uplights, and four Purdue post-top lanterns on white bases.
+
+**Signs.** The black-and-gold blade sign (AGRICULTURAL MALL DR / MARSTELLER ST) and the stop sign stand at the NE corner. The stop sign has a plain steel back.
+
+**Other.** The white modular office building in the west island (x -150..-135) has a north landing, a ramp and rails.
+
+**Budget.** 39.2k tris near and 1.6k far (FAR 300), 26 draws near and 4 far. There are 101 solids: the planter, the sculpture, the white building, the cars and the tree trunks.
+
+**Shots.**
+- `agmall-corner.jpg` and `agmall-planter.jpg`: photo beside render.
+- `agmall-air.jpg` and `agmall-drive.jpg`: renders.
+- `agmall-world.jpg`: in-world aerial from the NE.
+
+**Gaps.**
+- The lamp positions along the grass strips are assumed: one every 28 m.
+- The University St blade sign is by analogy with the Marsteller corner. It was not observed.
+- An object that looked like a display aircraft on the University St west lawn could not be confirmed from the ortho, so it was omitted.
+- The use of the white modular building is unknown.
+- The sculpture's curved front face is approximated by a tapered box.
+- The lanterns use the kit's generic post-top lamp.
+
 ## Assets
 
 No new binary assets. Every texture is generated on canvas in code or is a shared CC0 texture already in the repo.
@@ -311,5 +352,7 @@ No new binary assets. Every texture is generated on canvas in code or is a share
 | `public/campus/hifi/academic-core/univ-slate-col.jpg`, `-nrm.jpg` (shared) | First Street Towers slate-look roofs (tinted lighter) | https://polyhaven.com/a/roof_slates_03 | Poly Haven | CC0 |
 | kit `pbr('concrete034')` (existing) | First Street Towers limestone bays and trim | ambientCG concrete034 | ambientCG | CC0 |
 | brick, limestone, membrane, sign, glass and window textures | all modules | generated in code (`canvasTex`) | dorms-w | n/a |
+
+The Ag Mall reference photos (`reference/alt/agmall/sources.txt`, all `needs-clearance`) are reference only and appear only in the comparison shots.
 
 Reference photographs, which are not shipped in the build, are listed with URL, author and licence in each `reference/alt/<building>/sources.txt` (fowler and hanley: mostly `needs-clearance`, the Hanley commons photo is CC0; fst: 29 files, only `commons-meredith-s-view-fste-east.jpg` by Shocksingularity is CC0, the rest are `needs-clearance`). Files marked `needs-clearance` there are reference only and appear in the build only as side-by-side comparison shots in `docs/alt/shots/dorms-w/`.

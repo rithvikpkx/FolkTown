@@ -176,12 +176,12 @@ export function getDecals(zone) {
   return d;
 }
 
-function loadSet(name, aniso, tiles, dir = '', only) {
+function loadSet(name, aniso, tiles, dir = '', only, sfx = '') {
   const L = new TextureLoader();
   const out = {};
   for (const [k, cs] of [['albedo', SRGBColorSpace], ['normal', NoColorSpace], ['roughness', NoColorSpace]]) {
     if (only && !only.includes(k)) continue;
-    const t = L.load(`${BASE}${dir}${name}-${k}.jpg`);
+    const t = L.load(`${BASE}${dir}${name}-${k}${sfx}.jpg`);
     t.wrapS = t.wrapT = RepeatWrapping;
     t.colorSpace = cs;
     t.anisotropy = aniso;
@@ -242,37 +242,58 @@ export function terrainGroundGeometry(b, terrain, step = TERRAIN_STEP, margin = 
 const CH = 256;
 const LODS = [{ step: 2, d: 220 }, { step: 4, d: 520 }, { step: 8, d: 1100 }, { step: 16, d: 2400 }, { step: 32, d: Infinity }];
 
-function chunkGeometry(terrain, x0, z0, step) {
-  const n = Math.round(CH / step) + 1, sk = step * 0.6 + 1.5; // skirt depth hides cracks between LODs
-  const N = n * n + 4 * n, pos = new Float32Array(N * 3), nor = new Float32Array(N * 3), uv = new Float32Array(N * 2);
-  const H = new Float32Array(n * n);
+// Relief (curvature) per vertex: + in hollows, - on crests and embankment tops. Laplacian of the heightfield at 8 m and 20 m,
+// on an 8 m lattice per chunk, bilinear to the vertices. The shader uses it to shade the land form (lusher, darker hollows;
+// drier, paler crests) so slopes and pads read from eye level, not only from the air.
+const RL = 8, RN = CH / RL + 1;
+function reliefLattice(terrain, x0, z0) {
+  const R = new Float32Array(RN * RN), h = (x, z) => terrain.heightAt(x, z);
+  for (let j = 0; j < RN; j++) for (let i = 0; i < RN; i++) {
+    const x = x0 + i * RL, z = z0 + j * RL, c = h(x, z);
+    const l8 = (h(x + 8, z) + h(x - 8, z) + h(x, z + 8) + h(x, z - 8)) / 4 - c;
+    const l20 = (h(x + 20, z) + h(x - 20, z) + h(x, z + 20) + h(x, z - 20)) / 4 - c;
+    R[j * RN + i] = Math.tanh(l8 / 0.6 + l20 / 1.6);
+  }
+  return R;
+}
+const reliefAt = (R, u, v) => { // u, v in lattice cells
+  const i = Math.min(RN - 2, Math.max(0, Math.floor(u))), j = Math.min(RN - 2, Math.max(0, Math.floor(v))), tu = u - i, tv = v - j;
+  const a = R[j * RN + i] * (1 - tu) + R[j * RN + i + 1] * tu, b = R[(j + 1) * RN + i] * (1 - tu) + R[(j + 1) * RN + i + 1] * tu;
+  return a * (1 - tv) + b * tv;
+};
+
+function chunkGeometry(terrain, x0, z0, step, rel, W = CH, D = CH) {
+  const nx = Math.round(W / step) + 1, nz = Math.round(D / step) + 1, sk = step * 0.6 + 1.5; // skirt depth hides cracks between LODs
+  const NN = nx * nz, N = NN + 2 * (nx + nz), pos = new Float32Array(N * 3), nor = new Float32Array(N * 3), uv = new Float32Array(N * 2), ar = new Float32Array(N);
   const e = Math.max(1, step);
-  const put = (k, x, y, z, nx, ny, nz) => { pos[k * 3] = x; pos[k * 3 + 1] = y; pos[k * 3 + 2] = z; nor[k * 3] = nx; nor[k * 3 + 1] = ny; nor[k * 3 + 2] = nz; uv[k * 2] = (x - x0) / CH; uv[k * 2 + 1] = 1 - (z - z0) / CH; };
-  for (let j = 0; j < n; j++) for (let i = 0; i < n; i++) {
+  const put = (k, x, y, z, vx, vy, vz) => { pos[k * 3] = x; pos[k * 3 + 1] = y; pos[k * 3 + 2] = z; nor[k * 3] = vx; nor[k * 3 + 1] = vy; nor[k * 3 + 2] = vz; uv[k * 2] = (x - x0) / W; uv[k * 2 + 1] = 1 - (z - z0) / D; ar[k] = rel ? reliefAt(rel, (x - x0) / RL, (z - z0) / RL) : 0; };
+  for (let j = 0; j < nz; j++) for (let i = 0; i < nx; i++) {
     const x = x0 + i * step, z = z0 + j * step, y = terrain.heightAt(x, z);
     const hx = terrain.heightAt(x + e, z) - terrain.heightAt(x - e, z), hz = terrain.heightAt(x, z + e) - terrain.heightAt(x, z - e);
     const l = Math.hypot(hx, 2 * e, hz);
-    H[j * n + i] = y;
-    put(j * n + i, x, y, z, -hx / l, (2 * e) / l, -hz / l);
+    put(j * nx + i, x, y, z, -hx / l, (2 * e) / l, -hz / l);
   }
-  // skirt rings: 4 edges, n verts each, copied from the edge and dropped by sk
-  const edge = [[(t) => t, () => 0], [() => n - 1, (t) => t], [(t) => n - 1 - t, () => n - 1], [() => 0, (t) => n - 1 - t]];
+  // skirt rings: 4 edges, copied from the edge and dropped by sk
+  const edge = [[nx, (t) => t, () => 0], [nz, () => nx - 1, (t) => t], [nx, (t) => nx - 1 - t, () => nz - 1], [nz, () => 0, (t) => nz - 1 - t]];
   const idx = [];
-  for (let j = 0; j < n - 1; j++) for (let i = 0; i < n - 1; i++) {
-    const a = j * n + i, c = a + 1, d = a + n, f = d + 1;
+  for (let j = 0; j < nz - 1; j++) for (let i = 0; i < nx - 1; i++) {
+    const a = j * nx + i, c = a + 1, d = a + nx, f = d + 1;
     idx.push(a, d, c, c, d, f);
   }
-  edge.forEach(([fi, fj], s) => {
-    for (let t = 0; t < n; t++) {
-      const src = fj(t) * n + fi(t), k = n * n + s * n + t;
+  let base = NN;
+  for (const [len, fi, fj] of edge) {
+    for (let t = 0; t < len; t++) {
+      const src = fj(t) * nx + fi(t), k = base + t;
       put(k, pos[src * 3], pos[src * 3 + 1] - sk, pos[src * 3 + 2], nor[src * 3], nor[src * 3 + 1], nor[src * 3 + 2]);
-      if (t) { const a = fj(t - 1) * n + fi(t - 1), b = src, a2 = k - 1, b2 = k; idx.push(a, a2, b, b, a2, b2, a, b, a2, b, b2, a2); } // both windings: never culled
+      if (t) { const a = fj(t - 1) * nx + fi(t - 1), b = src, a2 = k - 1, b2 = k; idx.push(a, a2, b, b, a2, b2, a, b, a2, b, b2, a2); } // both windings: never culled
     }
-  });
+    base += len;
+  }
   const g = new BufferGeometry();
   g.setAttribute('position', new BufferAttribute(pos, 3));
   g.setAttribute('normal', new BufferAttribute(nor, 3));
   g.setAttribute('uv', new BufferAttribute(uv, 2));
+  g.setAttribute('aRel', new BufferAttribute(ar, 1));
   g.setIndex(new BufferAttribute(N > 65535 ? new Uint32Array(idx) : new Uint16Array(idx), 1));
   g.computeBoundingBox(); g.computeBoundingSphere();
   return g;
@@ -305,6 +326,7 @@ function horizonGeometry(terrain, gx0, gz0, gx1, gz1, far = 26000) {
   const g = new BufferGeometry();
   g.setAttribute('position', new BufferAttribute(pos, 3));
   g.setAttribute('uv', new BufferAttribute(uv, 2));
+  g.setAttribute('aRel', new BufferAttribute(new Float32Array(nx * nz), 1));
   g.setIndex(idx);
   g.computeVertexNormals(); g.computeBoundingBox(); g.computeBoundingSphere();
   return g;
@@ -323,13 +345,20 @@ export function chunkedTerrainGround(terrain, ring, mat) {
   for (let z = gz0; z < gz1; z += CH) for (let x = gx0; x < gx1; x += CH) {
     const m = new Mesh(chunkGeometry(terrain, x, z, LODS[LODS.length - 1].step), mat);
     m.name = 'ground_chunk'; m.receiveShadow = true; m.matrixAutoUpdate = false;
-    const c = { x, z, mesh: m, lod: LODS.length - 1, geos: new Map([[LODS.length - 1, m.geometry]]) };
+    const c = { x, z, mesh: m, lod: LODS.length - 1, geos: new Map([[LODS.length - 1, m.geometry]]), rel: null };
     m.geometry = c.geos.get(c.lod);
     chunks.push(c); g.add(m);
   }
   const hz = new Mesh(horizonGeometry(terrain, gx0, gz0, gx1, gz1), mat);
   hz.name = 'ground_horizon'; hz.receiveShadow = false; hz.matrixAutoUpdate = false;
   g.add(hz);
+  // far blocks: 4x4 chunks as one mesh (step 16) once every chunk in them is at LOD 3 or coarser, so the far field costs
+  // a few draws instead of one per 256 m chunk
+  const BS = CH * 4, FAR_L = 3, blocks = [];
+  for (let z = gz0; z < gz1; z += BS) for (let x = gx0; x < gx1; x += BS) {
+    const w = Math.min(BS, gx1 - x), d = Math.min(BS, gz1 - z);
+    blocks.push({ x, z, w, d, mesh: null, chunks: chunks.filter((c) => c.x >= x && c.x < x + w && c.z >= z && c.z < z + d) });
+  }
   let frame = 0;
   const want = (c, p, gy) => {
     const dx = Math.max(c.x - p.x, 0, p.x - (c.x + CH)), dz = Math.max(c.z - p.z, 0, p.z - (c.z + CH));
@@ -342,11 +371,22 @@ export function chunkedTerrainGround(terrain, ring, mat) {
     const p = camera.position, gy = terrain.heightAt(p.x, p.z);
     if (frame++ % 4) return;
     const todo = [];
-    for (const c of chunks) { const l = want(c, p, gy); if (l !== c.lod) todo.push([l, c]); }
+    for (const b of blocks) {
+      const far = b.chunks.every((c) => want(c, p, gy) >= FAR_L);
+      if (far && !b.mesh && budget > 0) {
+        budget--;
+        b.mesh = new Mesh(chunkGeometry(terrain, b.x, b.z, LODS[FAR_L].step, null, b.w, b.d), mat);
+        b.mesh.name = 'ground_block'; b.mesh.receiveShadow = true; b.mesh.matrixAutoUpdate = false; b.mesh.visible = false;
+        g.add(b.mesh);
+      }
+      const on = far && !!b.mesh;
+      if (b.mesh) b.mesh.visible = on;
+      for (const c of b.chunks) { c.mesh.visible = !on; if (!far) { const l = want(c, p, gy); if (l !== c.lod) todo.push([l, c]); } }
+    }
     todo.sort((a, b) => a[0] - b[0]);
     for (const [l, c] of todo) {
       let geo = c.geos.get(l);
-      if (!geo) { if (budget-- <= 0) continue; geo = chunkGeometry(terrain, c.x, c.z, LODS[l].step); c.geos.set(l, geo); }
+      if (!geo) { if (budget-- <= 0) continue; c.rel ??= reliefLattice(terrain, c.x, c.z); geo = chunkGeometry(terrain, c.x, c.z, LODS[l].step, c.rel); c.geos.set(l, geo); }
       c.mesh.geometry = geo; c.lod = l;
       // drop fine geometries two levels finer than needed
       for (const [k, gg] of c.geos) if (k < l - 1) { gg.dispose(); c.geos.delete(k); }
@@ -400,7 +440,9 @@ export function buildGround(zone, mats, opts = {}) {
   const mask = getMask(zone);
   const aniso = Math.min(16, opts.aniso ?? 8);
   const tiles = [];
-  const grass = loadSet('grass', aniso, tiles, opts.dir, ['albedo', 'normal']), pave = loadSet(opts.paveName ?? 'pavers', aniso, tiles, opts.dir, ['albedo', 'normal']), asph = loadSet('asphalt', aniso, tiles, opts.dir, ['albedo']); // GPU samplers are scarce (16 per stage): roughness maps dropped
+  // opts.texSfx: '-1k' picks the 1024 px copies (hifi: the 2048 px set cost ~300 ms of synchronous upload on the first frame)
+  const sfx = opts.texSfx || '';
+  const grass = loadSet('grass', aniso, tiles, opts.dir, ['albedo', 'normal'], sfx), pave = loadSet(opts.paveName ?? 'pavers', aniso, tiles, opts.dir, ['albedo', 'normal'], sfx), asph = loadSet('asphalt', aniso, tiles, opts.dir, ['albedo'], sfx); // GPU samplers are scarce (16 per stage): roughness maps dropped
   const u = {
     uMask: { value: mask.texture }, uOrg: { value: mask.origin }, uSize: { value: mask.size },
     gA: { value: grass.albedo }, gN: { value: grass.normal },
@@ -427,11 +469,12 @@ export function buildGround(zone, mats, opts = {}) {
   mat.name = 'campus_ground';
   mat.onBeforeCompile = (s) => {
     Object.assign(s.uniforms, u);
+    const RLF = TR && LU; // relief attribute (chunked terrain only)
     s.vertexShader = s.vertexShader
-      .replace('#include <common>', '#include <common>\nvarying vec3 vWP;' + (TR ? '\nvarying vec3 vWN;' : ''))
-      .replace('#include <begin_vertex>', '#include <begin_vertex>\nvWP = (modelMatrix * vec4(transformed, 1.0)).xyz;' + (TR ? '\nvWN = normalize(mat3(modelMatrix) * objectNormal);' : ''));
+      .replace('#include <common>', '#include <common>\nvarying vec3 vWP;' + (TR ? '\nvarying vec3 vWN;' : '') + (RLF ? '\nattribute float aRel; varying float vRel;' : ''))
+      .replace('#include <begin_vertex>', '#include <begin_vertex>\nvWP = (modelMatrix * vec4(transformed, 1.0)).xyz;' + (TR ? '\nvWN = normalize(mat3(modelMatrix) * objectNormal);' : '') + (RLF ? '\nvRel = aRel;' : ''));
     s.fragmentShader = s.fragmentShader
-      .replace('#include <common>', `#include <common>\nvarying vec3 vWP;${TR ? '\nvarying vec3 vWN;' : ''}\nuniform sampler2D uMask,gA,gN,pA,pN,aA; uniform vec2 uOrg,uSize;\n${LU ? 'uniform sampler2D uLand; uniform vec2 uLO, uLS;' : ''}\n${F ? 'uniform sampler2D uFar; uniform vec4 uFB;' : ''}${o ? 'uniform sampler2D uOrtho; uniform vec4 uOB; uniform float uONear;' : ''}${o && o.fit ? 'uniform mat3 uOM; uniform vec2 uOC, uOD;' : ''}${X ? 'uniform sampler2D uDecal,dA,lA; uniform vec2 uDO,uDS; uniform float uLeaf,uDry;' : ''}\n${GLSL_NOISE}`)
+      .replace('#include <common>', `#include <common>\nvarying vec3 vWP;${TR ? '\nvarying vec3 vWN;' : ''}${RLF ? '\nvarying float vRel;' : ''}\nuniform sampler2D uMask,gA,gN,pA,pN,aA; uniform vec2 uOrg,uSize;\n${LU ? 'uniform sampler2D uLand; uniform vec2 uLO, uLS;' : ''}\n${F ? 'uniform sampler2D uFar; uniform vec4 uFB;' : ''}${o ? 'uniform sampler2D uOrtho; uniform vec4 uOB; uniform float uONear;' : ''}${o && o.fit ? 'uniform mat3 uOM; uniform vec2 uOC, uOD;' : ''}${X ? 'uniform sampler2D uDecal,dA,lA; uniform vec2 uDO,uDS; uniform float uLeaf,uDry;' : ''}\n${GLSL_NOISE}`)
       .replace('#include <map_fragment>', /* glsl */ `
         vec2 wp = vWP.xz;
         vec2 muv = (wp - uOrg) / uSize;
@@ -456,6 +499,15 @@ export function buildGround(zone, mats, opts = {}) {
         vec3 aa = tex2(aA, ap, aw).rgb, ann = vec3(0.0, 0.0, 1.0); float ar_ = 0.88;
         aa *= 0.75 + 0.5 * n2;
         ga = mix(ga, ga * vec3(0.55, 0.5, 0.35), rim * 0.8);
+        ${TR ? `{ // slopes read from street level: mown bands along the contours (every ~0.75 m of rise) and a slightly deeper, cooler green on the slope
+          float sl = length(normalize(vWN).xz); // sin(slope): 0 flat, ~0.12 at 7 degrees (Slayter Hill), 0.42 at 25
+          float sw = smoothstep(0.04, 0.12, sl);
+          float hb = vWP.y / 0.75 + (n1 - 0.5) * 0.35, hf = fwidth(hb);
+          float band = smoothstep(0.25 - hf, 0.25 + hf, abs(fract(hb) - 0.5)) * (1.0 - smoothstep(0.25, 0.6, hf)); // fades out once bands go sub-pixel
+          float bnear = 1.0 - smoothstep(35.0, 110.0, length(vWP - cameraPosition)); // a street-level cue only: from the air they read as terraces
+          ga *= mix(1.0, 0.92 + 0.13 * band, sw * bnear);
+          ga = mix(ga, ga * vec3(0.9, 0.96, 0.86), smoothstep(0.1, 0.35, sl) * 0.6);
+        }` : ''}
         ${LU ? `{ // landuse: meadow/scrub, woods floor, bare earth / farmland, sand, golf turf; far roads outside the fine mask
           vec4 lu = texture2D(uLand, (wp - uLO) / uLS);
           float wood = smoothstep(0.7, 0.95, lu.r), mead = smoothstep(0.3, 0.5, lu.r) * (1.0 - wood);
@@ -514,9 +566,16 @@ export function buildGround(zone, mats, opts = {}) {
           float dl = dot(alb, vec3(0.3, 0.59, 0.11)); oc *= clamp(0.85 + 0.9 * (dl - 0.2), 0.6, 1.35);` : ''}
           float ow = inb * smoothstep(uONear, uONear * 4.0, length(vWP - cameraPosition)) * ${X ? '0.8' : '0.85'};
           alb = mix(alb, oc * 0.95, ow); }` : ''}
+        ${RLF ? `{ // land form: hollows lusher and darker, crests and embankment tops drier and paler (after the photo blends, so it reads at distance)
+          float rl = clamp(vRel, -1.0, 1.0) * (1.0 - smoothstep(700.0, 1100.0, length(vWP - cameraPosition))), lwn = (1.0 - path) * (1.0 - road); // far blocks carry no relief
+          float hol = max(rl, 0.0), crs = max(-rl, 0.0);
+          alb *= mix(1.0, 1.0 - 0.22 * hol + 0.12 * crs, lwn * 0.9 + 0.1);
+          alb = mix(alb, alb * vec3(0.86, 1.04, 0.84), hol * lwn * 0.6);
+          alb = mix(alb, alb * vec3(1.1, 1.04, 0.8), crs * lwn * 0.55); }` : ''}
         gRough = clamp(rgh, 0.35, 1.0);
-        ${TR ? `{ // tilt the detail normal onto the terrain slope (tangent frame from the geometric world normal)
-          vec3 up = normalize(vWN); vec3 tx = normalize(vec3(up.y, -up.x, 0.0)); vec3 bz = normalize(cross(tx, up));
+        ${TR ? `{ // tilt the detail normal onto the terrain slope (tangent frame from the geometric world normal); the slope is
+          // exaggerated x1.8 for the light so a 5 % street grade or Slayter's 10 degrees reads in the shading from eye level
+          vec3 up = normalize(vWN); up = normalize(vec3(up.x * 1.8, up.y, up.z * 1.8)); vec3 tx = normalize(vec3(up.y, -up.x, 0.0)); vec3 bz = normalize(cross(tx, up));
           gWN = normalize(tx * nn.x * 0.9 + up + bz * (-nn.y * 0.9)); }` : 'gWN = normalize(vec3(nn.x * 0.9, 1.0, -nn.y * 0.9));'}
         diffuseColor.rgb *= alb;
       `)
@@ -524,7 +583,7 @@ export function buildGround(zone, mats, opts = {}) {
       .replace('#include <roughnessmap_fragment>', 'float roughnessFactor = gRough;')
       .replace('#include <normal_fragment_maps>', '#include <normal_fragment_maps>\n  normal = normalize((viewMatrix * vec4(gWN, 0.0)).xyz);');
   };
-  mat.customProgramCacheKey = () => 'campus_ground_v3' + (o ? 'o' : '') + (F ? 'f' : '') + (X ? 'x' : '') + (TR ? 't' : '') + (LU ? 'l' : '') + (opts.paveName ?? '');
+  mat.customProgramCacheKey = () => 'campus_ground_v4' + (o ? 'o' : '') + (F ? 'f' : '') + (X ? 'x' : '') + (TR ? 't' : '') + (LU ? 'l' : '') + (opts.paveName ?? '');
 
   if (TR && LU) {
     const g = chunkedTerrainGround(T, zone.ring, mat);

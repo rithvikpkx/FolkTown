@@ -11,6 +11,7 @@ import { Group, Mesh, BoxGeometry, MeshBasicMaterial, InstancedMesh, Matrix4, Qu
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { Kit, pbr, flat, parallaxGlass, offsetRing, lodRoot, cv, ctex, hasDOM, shrubCluster } from './lib/g3-southwest-kit.js';
 import { MATS, PROTO } from '../env/furniture.js';
+import { leafMat, hedge, bush, bushRow } from './lib/alt-academic-core-brown-plants.js';
 import { buildWalkTrees } from '../env/trees.js';
 import { tileBandRect, capRoll, spanishTileTexture } from './lib/alt-academic-core-tile.js';
 
@@ -32,8 +33,13 @@ const SE_NAMES = ['BUNSEN', 'CURIE', 'DALTON', 'FARADAY', 'GIBBS', 'PASTEUR', 'R
 const NAMES = [...SW_NAMES, ...SE_NAMES, 'PRIESTLEY', 'BERZELIUS'];
 const SPANDRELS = ['ANALYTICAL', 'BIOLOGICAL', 'INORGANIC', 'ORGANIC', 'PHYSICAL'];
 const FRIEZE = 'WETHERILL CHEMISTRY LABORATORY';
-const W_PLANTER = [[XW, ZS], [XP0, ZS], [XP0, ZP], [XC - CHEEK1 - 0.2, ZP], [XC - CHEEK1 - 0.2, 128.0], [XW, 128.0]];
-const E_PLANTER = [[XP1, ZS], [XE, ZS], [XE, 128.0], [XC + CHEEK1 + 0.2, 128.0], [XC + CHEEK1 + 0.2, ZP], [XP1, ZP]];
+// raised lawn planters (low limestone walls) either side of the steps, out to the front walk at z 133 with rounded
+// inner corners flaring the paver court (Esri ortho + fl-47537137301)
+const PL_Z = 133.0, PL_R = 3.5, PL_X = CHEEK1 + 0.2, PL_Z1 = PL_Z - PL_R;
+const plArc = (s) => Array.from({ length: 7 }, (_, i) => { const a = (i / 6) * (Math.PI / 2); return [XC + s * (PL_X + PL_R - PL_R * Math.cos(a)), PL_Z1 + PL_R * Math.sin(a)]; });
+const W_PLANTER = [[XW, ZS], [XP0, ZS], [XP0, ZP], [XC - PL_X, ZP], ...plArc(-1), [XW, PL_Z]];
+const E_PLANTER = [[XP1, ZS], [XE, ZS], [XE, PL_Z], ...plArc(1).reverse(), [XC + PL_X, ZP], [XP1, ZP]];
+const RING_C = [XC, 135.0], RING_S = 32, PIL_Z = 134.6; // paver court: concentric ring pattern, texture spans 32 m about RING_C
 const PLANTER_TOP = 0.95, LAWN_Y = 0.85;
 
 // deterministic rng
@@ -143,9 +149,37 @@ function copperTex() {
 }
 function paverTex() {
   const c = cv(256, 256), g = c.getContext('2d');
-  g.fillStyle = '#6f6259'; g.fillRect(0, 0, 256, 256);
-  const cols = ['#a08a7c', '#93806f', '#ad9886', '#8b7a6c', '#9a8576', '#b39f8c'];
+  g.fillStyle = '#948a80'; g.fillRect(0, 0, 256, 256);
+  const cols = ['#bdb3a7', '#b3a99d', '#c4baae', '#aca296', '#b8aea2', '#c9c0b4'];
   for (let r = 0; r < 16; r++) for (let k = -1; k < 9; k++) { g.fillStyle = cols[(r * 5 + k * 3 + 7) % cols.length]; g.fillRect(k * 32 + (r % 2) * 16 + 1, r * 16 + 1, 30, 14); }
+  return ctex(c);
+}
+// paver court: 32 m square about RING_C; concentric courses of small pavers with two dark border rings out to r 8.6 m,
+// running bond beyond (uv set by courtCap)
+function ringTex() {
+  const N = 1024, c = cv(N, N), g = c.getContext('2d'), px = N / RING_S, cx = N / 2;
+  const cols = ['#bdb3a7', '#b3a99d', '#c4baae', '#aca296', '#b8aea2', '#c9c0b4'];
+  g.fillStyle = '#948a80'; g.fillRect(0, 0, N, N);
+  // running bond 0.3 x 0.15 m
+  const bw = 0.3 * px, bh = 0.15 * px;
+  for (let r = 0; r * bh < N; r++) for (let k = -1; k * bw < N; k++) { g.fillStyle = cols[(r * 5 + k * 3 + 7) % cols.length]; g.fillRect(k * bw + (r % 2) * bw / 2 + 1, r * bh + 1, bw - 2, bh - 2); }
+  // ring field
+  const R = 8.6 * px;
+  g.fillStyle = '#948a80'; g.beginPath(); g.arc(cx, cx, R + 2, 0, Math.PI * 2); g.fill();
+  const ringW = 0.2 * px;
+  for (let k = 0, r = 0.5 * px; r < R; k++, r += ringW) {
+    const dark = Math.abs(r - 3.0 * px) < 0.45 * px || r > R - 0.5 * px;
+    const n = Math.max(6, Math.round((2 * Math.PI * r) / (0.3 * px)));
+    for (let i = 0; i < n; i++) {
+      const a0 = (i / n) * Math.PI * 2 + (k % 2) * (Math.PI / n), a1 = a0 + (Math.PI * 2) / n - 1.6 / r;
+      g.strokeStyle = dark ? ['#857668', '#7c6e61', '#8d7f71'][(i + k) % 3] : cols[(i * 7 + k * 3) % cols.length];
+      g.lineWidth = ringW - 1.6; g.beginPath(); g.arc(cx, cx, r + ringW / 2, a0, a1); g.stroke();
+    }
+  }
+  g.fillStyle = '#9b8f82'; g.beginPath(); g.arc(cx, cx, 0.5 * px, 0, Math.PI * 2); g.fill();
+  // grime
+  let s = 97; const r1 = () => ((s = (Math.imul(s, 1664525) + 1013904223) >>> 0) / 4294967296);
+  for (let i = 0; i < 2500; i++) { g.fillStyle = `rgba(${r1() < 0.5 ? '70,64,58' : '235,230,222'},${0.03 + r1() * 0.05})`; g.fillRect(r1() * N, r1() * N, 3 + r1() * 9, 3 + r1() * 9); }
   return ctex(c);
 }
 function walkTex() {
@@ -157,7 +191,7 @@ function walkTex() {
 }
 
 // ------------------------------------------------------------------------------------------------ far atlas bookkeeping
-const FAR_COL = { brick: '#76574a', lime: '#d2c8b0', limep: '#d6ccb4', limeD: '#a1977f', glass: '#27303a', panel: '#4c4843', door: '#3a2a1f', grille: '#34312d', copper: '#587070', copperD: '#26332d', frame: '#202426' };
+const FAR_COL = { brick: '#7a5a4b', lime: '#d3ccbd', limep: '#d9d2c3', limeD: '#9c968a', glass: '#27303a', panel: '#4c4843', door: '#3a2a1f', grille: '#34312d', copper: '#587070', copperD: '#26332d', frame: '#dedcd6' };
 const FAR_PX = 2048 / 80, FAR_RH = 128, FAR_V0 = -1.2, FAR_VH = 17.1;
 let REC = [];
 function rec(F, u0, u1, v0, v1, key) {
@@ -183,17 +217,17 @@ function mats() {
   const tex = (fn, o = {}) => (hasDOM ? new Std({ map: fn(), roughness: o.roughness ?? 0.9, metalness: o.metalness ?? 0, side: 2 }) : flat(o.fb ?? 0x888888));
   const M = {
     brick,
-    lime: pbr('hifi/wetherill/lime', { color: 0xd2cabb, ns: 0.6 }),
-    limep: pbr('hifi/wetherill/limep', { color: 0xd6cfc0, noNormal: true, noRough: true, roughness: 0.88 }),
-    limeD: flat(0x8f8672, { roughness: 0.95 }),
+    lime: pbr('hifi/wetherill/lime', { color: 0xe2dccf, ns: 0.6 }),
+    limep: pbr('hifi/wetherill/limep', { color: 0xe6e0d3, noNormal: true, noRough: true, roughness: 0.88 }),
+    limeD: flat(0x8c8a84, { roughness: 0.95 }),
     tileB: hasDOM ? new Std({ map: spanishTileTexture({ seed: 41, hue: [354, 364], sat: [20, 32], lit: [36, 47] }), color: 0xd8cccc, roughness: 0.75, side: 2 }) : flat(0x86564c),
     tileF: flat(0x84574c, { roughness: 0.85 }),
     copper: tex(copperTex, { roughness: 0.55, metalness: 0.15, fb: 0x587070 }),
     copperD: flat(0x24302b, { roughness: 0.6, metalness: 0.3 }),
-    frame: flat(0x1d2124, { roughness: 0.5, metalness: 0.4 }),
-    glass: parallaxGlass({ color: 0x55697a, room: [3.0, 3.2, 5.0], lit: 0.45, blinds: 0.55, fresnel: 1.3, seed: 29, name: 'wthr_glass' }),
+    frame: flat(0xe8e6e0, { roughness: 0.6, metalness: 0.05 }),
+    glass: parallaxGlass({ color: 0x3a4652, room: [3.0, 3.2, 5.0], lit: 0.22, blinds: 0.45, fresnel: 1.25, seed: 29, name: 'wthr_glass' }),
     panel: flat(0x4b4843, { roughness: 0.55, metalness: 0.35 }),
-    door: flat(0x3a2a1f, { roughness: 0.55, metalness: 0.15 }),
+    door: flat(0x3e2a1d, { roughness: 0.5, metalness: 0.1 }),
     grille: flat(0x2b2a28, { roughness: 0.5, metalness: 0.6 }),
     roof: flat(0x7a7770, { roughness: 0.95 }),
     memb: flat(0xb9bab6, { roughness: 0.9 }),
@@ -201,12 +235,13 @@ function mats() {
     metal: flat(0xb8bcbf, { roughness: 0.38, metalness: 0.7 }),
     patina: flat(0x5f8a78, { roughness: 0.5, metalness: 0.45 }),
     black: flat(0x18191b, { roughness: 0.45, metalness: 0.6 }),
-    paver: tex(paverTex, { fb: 0x9a8576 }),
+    paver: tex(paverTex, { fb: 0xb3a99d }),
+    court: tex(ringTex, { fb: 0xb3a99d }),
     walk: tex(walkTex, { fb: 0xc4bfb3 }),
     lawn: flat(0x557f33, { roughness: 1 }),
     mulch: flat(0x3d2b20, { roughness: 1 }),
-    shrub: flat(0x34502a, { roughness: 0.95 }),
-    rose: flat(0x4a6233, { roughness: 0.95 }),
+    shrub: leafMat(0xffffff, { base: [50, 78, 40], seed: 13 }),
+    rose: leafMat(0xffffff, { base: [62, 88, 46], seed: 17, span: 0.9 }),
     light: flat(0xfff2d6, { extra: { emissive: 0xffe6b8, emissiveIntensity: 1.4 } }),
   };
   if (hasDOM) M.carve = new Std({ map: carveAtlas(), alphaTest: 0.3, roughness: 0.9, side: 2, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 });
@@ -313,16 +348,19 @@ function pavilion(K, F) {
   const ops = [];
   bays.forEach((u, i) => {
     ops.push(win(u, A0, A1, 1.5), win(u, B0, B1, 1.5), win(u, T0, T1, 1.5));
-    if (i >= 1 && i <= 3) ops.push({ u0: u - 0.8, u1: u + 0.8, v0: LAND, v1: 4.05, depth: 0.35, glass: 'door', frame: 'frame', fw: 0.07, mull: [0.5], tran: [0.78], recessMat: 'limep' });
+    if (i >= 1 && i <= 3) ops.push({ u0: u - 0.8, u1: u + 0.8, v0: LAND, v1: 4.38, depth: 0.35, glass: 'door', frame: 'black', fw: 0.07, mull: [0.5], tran: [0.84], recessMat: 'limep' });
     else ops.push({ u0: u - 0.7, u1: u + 0.7, v0: 2.45, v1: 3.55, depth: 0.12, glass: 'grille', frame: 'black', fw: 0.05, mull: [0.2, 0.4, 0.6, 0.8], recessMat: 'limep' });
   });
   sec(K, F, uc - 8.1, uc + 8.1, Y0, COR, 'lime', ops);
   bays.forEach((u, i) => {
     decal(K, F, u, 8.05, 1.95, 1.34, 0.004, CELL.spandrel(i));
     if (i >= 1 && i <= 3) {
-      slab(K, 'limep', F, u - 1.02, u - 0.8, LAND, 4.05, 0, 0.1); slab(K, 'limep', F, u + 0.8, u + 1.02, LAND, 4.05, 0, 0.1);
-      slab(K, 'limep', F, u - 1.1, u + 1.1, 4.05, 4.3, 0, 0.16);
-      decal(K, F, u, 4.56, 1.5, 0.38, 0.004, CELL.symbol(i - 1));
+      // tall glazed doors in a moulded limestone architrave, hood with cartouche up to the A-window sill
+      slab(K, 'limep', F, u - 1.0, u - 0.8, LAND, 4.38, 0, 0.12); slab(K, 'limep', F, u + 0.8, u + 1.0, LAND, 4.38, 0, 0.12);
+      slab(K, 'limep', F, u - 1.06, u - 0.74, LAND, LAND + 0.3, 0, 0.15); slab(K, 'limep', F, u + 0.74, u + 1.06, LAND, LAND + 0.3, 0, 0.15);
+      slab(K, 'limep', F, u - 1.08, u + 1.08, 4.38, 4.66, 0, 0.2);
+      slab(K, 'limep', F, u - 1.16, u + 1.16, 4.66, 4.76, 0, 0.26);
+      decal(K, F, u, 4.52, 1.5, 0.24, 0.205, CELL.symbol(i - 1));
     }
   });
   for (const du of pil) {
@@ -337,6 +375,15 @@ function pavilion(K, F) {
     decal(K, F, u, 11.075, 1.24, 0.25, 0.304, CELL.volute);
     slab(K, 'limep', F, u - 0.45, u + 0.45, 13.0, 14.45, 0, 0.06);
     decal(K, F, u, 12.77, 0.9, 0.4, 0.004, CELL.anthemion);
+    if (!outer) {
+      // bronze wall lanterns on the pilasters flanking the doors
+      slab(K, 'patina', F, u - 0.12, u + 0.12, 3.3, 3.62, 0.34, 0.38, { far: false });
+      slab(K, 'patina', F, u - 0.03, u + 0.03, 3.42, 3.48, 0.38, 0.56, { far: false });
+      slab(K, 'patina', F, u - 0.13, u + 0.13, 3.0, 3.05, 0.47, 0.73, { far: false });
+      slab(K, 'light', F, u - 0.1, u + 0.1, 3.05, 3.4, 0.5, 0.7, { far: false });
+      slab(K, 'patina', F, u - 0.15, u + 0.15, 3.4, 3.47, 0.45, 0.75, { far: false });
+      slab(K, 'patina', F, u - 0.07, u + 0.07, 3.47, 3.55, 0.53, 0.67, { far: false });
+    }
   }
   decal(K, F, uc, 11.92, 8.4, 0.6, 0.104, CELL.frieze);
   for (const u of bays) { maybeAC(F, u, B0, 0); maybeAC(F, u, T0, 0); }
@@ -350,7 +397,7 @@ function plain(K, F, { wins, doors = [], skip = null, pier = null, lanterns = fa
     if (!doors.includes(u)) ops.push(bwin(u, 1.5, 3.1, 1.3));
     ops.push(bwin(u, A0, A1), bwin(u, B0, B1), bwin(u, T0, T1));
   }
-  for (const u of doors) ops.push({ u0: u - 0.9, u1: u + 0.9, v0: Y0, v1: 3.2, depth: 0.3, glass: 'door', frame: 'frame', fw: 0.07, mull: [0.5], tran: [0.8], recessMat: 'limep' });
+  for (const u of doors) ops.push({ u0: u - 0.9, u1: u + 0.9, v0: Y0, v1: 3.2, depth: 0.3, glass: 'door', frame: 'black', fw: 0.07, mull: [0.5], tran: [0.8], recessMat: 'limep' });
   sec(K, F, b0, b1, Y0, COR, 'brick', ops);
   if (pier) rust(K, F, pier[0] < 1 ? -0.08 : pier[0], pier[0] < 1 ? pier[1] : F.L + 0.08, Y0, COR, 0.08);
   doors.forEach((u, i) => {
@@ -446,12 +493,22 @@ function nearKit(M) {
     K.cyl('metal', x, z, 0.46, TOP + 1.4, TOP + 2.1, 10, { caps: false });
     K.cyl('metal', x, z, 0.46, TOP + 2.1, TOP + 2.35, 10, { r1: 0.25 });
   }
+  // lab exhaust stacks on the centre block: the middle pair are the two tall cowled stacks that show above the front
+  // hip roof (fl-47537137301: ~1.6 m cowls on ~1.2 m stacks, tops ~6.5 m above the deck); the others are low fans
   for (const z of [104, 107, 110]) for (const x of [78.96, 81.06]) {
-    K.box('metal', x - 0.7, TOP, z - 0.7, x + 0.7, TOP + 0.45, z + 0.7, { skip: ['bottom'] });
-    K.cyl('white', x, z, 0.42, TOP + 0.45, TOP + 2.2, 12, { caps: false });
-    K.cyl('metal', x, z, 0.56, TOP + 2.2, TOP + 3.0, 12, { caps: false });
-    K.cyl('metal', x, z, 0.56, TOP + 3.0, TOP + 3.35, 12, { r1: 0.3 });
-    K.cyl('white', x, z, 0.2, TOP + 3.3, TOP + 3.7, 8, { caps: false });
+    K.box('metal', x - 0.75, TOP, z - 0.75, x + 0.75, TOP + 0.45, z + 0.75, { skip: ['bottom'] });
+    if (z === 107) {
+      K.cyl('white', x, z, 0.6, TOP + 0.45, TOP + 4.4, 14, { caps: false });
+      K.cyl('white', x, z, 0.6, TOP + 4.4, TOP + 4.7, 14, { r1: 0.8, caps: false });
+      K.cyl('white', x, z, 0.8, TOP + 4.7, TOP + 5.95, 14, { caps: false });
+      K.cyl('metal', x, z, 0.82, TOP + 5.25, TOP + 5.35, 14, { caps: false });
+      K.cyl('white', x, z, 0.8, TOP + 5.95, TOP + 6.45, 14, { r1: 0.32 });
+      K.cyl('metal', x, z, 0.12, TOP + 6.45, TOP + 6.7, 6);
+      continue;
+    }
+    K.cyl('white', x, z, 0.42, TOP + 0.45, TOP + 1.6, 12, { caps: false });
+    K.cyl('metal', x, z, 0.56, TOP + 1.6, TOP + 2.3, 12, { caps: false });
+    K.cyl('metal', x, z, 0.56, TOP + 2.3, TOP + 2.6, 12, { r1: 0.3 });
   }
   // white vent stubs round the inner ring, taller stacks on the wings
   const ring = offsetRing(FP, -RR - 0.6, true);
@@ -485,8 +542,9 @@ function roofs(K, mat, deckMat, barrel) {
   for (let i = 0; i < deck.length; i++) { const a = deck[i], b = deck[(i + 1) % deck.length]; capRoll(B, [a[0], TOP, a[1]], [b[0], TOP, b[1]], 0.12); }
 }
 
-// flat roof with holes (ShapeGeometry), normal up
-function fillHoles(B, outer, holes, y, s) {
+// flat roof with holes (ShapeGeometry), normal up; uv = world * s, or uvf(x, z)
+function fillHoles(B, outer, holes, y, s, uvf = null) {
+  const UV = uvf ?? ((x, z) => [x * s, z * s]);
   const sh = new Shape(outer.map(([x, z]) => ({ x, y: -z })));
   for (const h of holes) sh.holes.push(new Path(h.map(([x, z]) => ({ x, y: -z }))));
   const g = new ShapeGeometry(sh), p = g.attributes.position, ix = g.index.array;
@@ -494,7 +552,7 @@ function fillHoles(B, outer, holes, y, s) {
     const v = [0, 1, 2].map((k) => [p.getX(ix[i + k]), y, -p.getY(ix[i + k])]);
     const e1 = [v[1][0] - v[0][0], v[1][2] - v[0][2]], e2 = [v[2][0] - v[0][0], v[2][2] - v[0][2]], up = e1[1] * e2[0] - e1[0] * e2[1] > 0;
     const [a, b, c] = up ? v : [v[0], v[2], v[1]];
-    B.tri(a, b, c, [a[0] * s, a[2] * s], [b[0] * s, b[2] * s], [c[0] * s, c[2] * s]);
+    B.tri(a, b, c, UV(a[0], a[2]), UV(b[0], b[2]), UV(c[0], c[2]));
   }
   g.dispose();
 }
@@ -519,8 +577,13 @@ function site(K) {
     for (const [z0, z1, h] of [[ZP, LAND_Z, 2.45], [LAND_Z, 125.8, 1.75], [125.8, STEP_Z, 1.1]]) K.box('limep', xa - 0.04, h, z0 - (z0 === ZP ? 0 : 0.04), xb + 0.04, h + 0.08, z1 + 0.04, { skip: ['bottom'] });
     // patina lanterns on the upper cheek blocks
     const lx = XC + s * 7.5;
-    K.box('patina', lx - 0.2, 2.53, 123.0, lx + 0.2, 2.75, 123.4); K.cyl('patina', lx, 123.2, 0.07, 2.75, 4.6, 8);
-    K.cyl('light', lx, 123.2, 0.2, 4.6, 5.2, 8, { r1: 0.25 }); K.cyl('patina', lx, 123.2, 0.27, 5.2, 5.45, 8, { r1: 0.05 });
+    K.box('patina', lx - 0.22, 2.53, 122.98, lx + 0.22, 2.68, 123.42); K.cyl('patina', lx, 123.2, 0.16, 2.68, 2.85, 8, { r1: 0.1 });
+    K.cyl('patina', lx, 123.2, 0.085, 2.85, 4.25, 8, { r1: 0.06 }); K.cyl('patina', lx, 123.2, 0.11, 4.0, 4.07, 8);
+    K.cyl('patina', lx, 123.2, 0.08, 4.25, 4.42, 8, { r1: 0.2 });
+    K.cyl('light', lx, 123.2, 0.2, 4.42, 5.02, 6, { r1: 0.25 });
+    for (let k = 0; k < 6; k++) { const a = (k / 6) * Math.PI * 2; K.box('patina', lx + Math.cos(a) * 0.23 - 0.018, 4.42, 123.2 + Math.sin(a) * 0.23 - 0.018, lx + Math.cos(a) * 0.23 + 0.018, 5.02, 123.2 + Math.sin(a) * 0.23 + 0.018); }
+    K.cyl('patina', lx, 123.2, 0.31, 5.02, 5.1, 8); K.cyl('patina', lx, 123.2, 0.29, 5.1, 5.38, 8, { r1: 0.05 });
+    K.cyl('patina', lx, 123.2, 0.035, 5.38, 5.6, 6, { r1: 0.01 });
   }
   for (const dx of [-5.6, -1.85, 1.85, 5.6]) {
     const x = XC + dx;
@@ -534,27 +597,27 @@ function site(K) {
   }
   for (const [x0, x1] of [[XW + 0.35, XP0 - 0.1], [XP1 + 0.1, XE - 0.35]]) {
     K.box('mulch', x0, LAWN_Y, ZS, x1, LAWN_Y + 0.03, ZS + 1.3, { skip: ['bottom'] });
-    for (let x = x0 + 0.8; x < x1 - 0.5; x += 1.55) shrubCluster(K, 'rose', x, ZS + 0.7, LAWN_Y, 0.5, 0.85, x * 3.1);
+    bushRow(K, 'rose', x0 + 0.5, x1 - 0.5, ZS + 0.7, LAWN_Y, { pitch: 1.4, rx: 0.6, h: 0.75, seed: Math.round(x0) });
   }
   for (const s of [-1, 1]) {
     K.box('mulch', s < 0 ? XP0 + 0.1 : XC + CHEEK1 + 0.55, LAWN_Y, ZP, s < 0 ? XC - CHEEK1 - 0.55 : XP1 - 0.1, LAWN_Y + 0.03, ZP + 1.6, { skip: ['bottom'] });
-    for (const dx of [9.6, 11.3, 12.9]) shrubCluster(K, 'shrub', XC + s * dx, ZP + 0.8, LAWN_Y, 0.75, 1.15, dx * 7 + s);
+    // dense clipped mounds flanking the stair (front photo), front row lower along the planter coping
+    bushRow(K, 'shrub', Math.min(XC + s * 9.0, XC + s * 13.6), Math.max(XC + s * 9.0, XC + s * 13.6), ZP + 0.75, LAWN_Y, { pitch: 1.15, rx: 0.75, h: 1.05, seed: 5 + s });
+    bushRow(K, 'shrub', Math.min(XC + s * 9.4, XC + s * 13.2), Math.max(XC + s * 9.4, XC + s * 13.2), ZP + 1.7, LAWN_Y, { pitch: 1.3, rx: 0.6, h: 0.7, seed: 9 + s });
   }
-  // paver court and walks (base paths draw the rest)
-  const court = [[66, STEP_Z], [97.7, STEP_Z], [97.7, 132.2]];
-  for (let i = 0; i <= 12; i++) { const a = (i / 12) * Math.PI; court.push([XC + Math.cos(a) * 15.85, 132.2 + Math.sin(a) * 4.0]); }
-  court.push([66, 132.2]);
-  K.cap('paver', court, 0.05, 0.25);
-  K.box('walk', XW - 3, 0, 128.2, 66, 0.045, 131.6, { s: 0.25, skip: ['bottom'] });
-  K.box('walk', 97.7, 0, 128.2, XE + 1.2, 0.045, 131.6, { s: 0.25, skip: ['bottom'] });
-  // limestone sign pillars flanking the court
-  for (const x of [XC - 13.8, XC + 13.8]) { K.cyl('limep', x, 129.0, 0.3, 0, 1.55, 14); K.cyl('limep', x, 129.0, 0.34, 1.55, 1.65, 14); K.box('black', x - 0.2, 1.05, 129.29, x + 0.2, 1.4, 129.33); }
+  // paver court (concentric rings) between the planters out to the clear edge, running-bond walk band along z 133-137
+  const court = [[XC - PL_X, STEP_Z], [XC + PL_X, STEP_Z], ...plArc(1), [XC + 16, PL_Z], [XC + 16, 137.0], [XC - 16, 137.0], [XC - 16, PL_Z], ...plArc(-1).reverse()];
+  fillHoles(K.b('court'), court, [], 0.05, 0, (x, z) => [(x - RING_C[0]) / RING_S + 0.5, 0.5 - (z - RING_C[1]) / RING_S]);
+  K.box('paver', XW - 3, 0, PL_Z, XC - 16, 0.05, 137.0, { s: 0.25, skip: ['bottom'] });
+  K.box('paver', XC + 16, 0, PL_Z, XE + 1.2, 0.05, 137.0, { s: 0.25, skip: ['bottom'] });
+  // limestone sign pillars at the front corners of the court
+  for (const x of [XC - 15.2, XC + 15.2]) { K.cyl('limep', x, PIL_Z, 0.3, 0, 1.55, 14); K.cyl('limep', x, PIL_Z, 0.34, 1.55, 1.65, 14); K.box('black', x - 0.2, 1.05, PIL_Z + 0.29, x + 0.2, 1.4, PIL_Z + 0.33); }
   // west hedge with gaps at the two doors
   const gaps = [ZN + 3.0 + 3.1 * 7, ZN + 3.0 + 3.1 * 15];
   let z0 = ZN + 1.2;
   for (const g of [...gaps, ZS - 2.4 + 2.2]) {
     const z1 = g - 2.2;
-    if (z1 - z0 > 1) { K.box('shrub', XW - 1.7, 0, z0, XW - 0.25, 0.85, z1); for (let z = z0 + 0.8; z < z1 - 0.5; z += 1.6) shrubCluster(K, 'shrub', XW - 0.95, z, 0.6, 0.75, 0.55, z * 1.7); }
+    if (z1 - z0 > 1) hedge(K, 'shrub', XW - 1.7, z0, XW - 0.25, z1, 0, 0.95, 0.18);
     z0 = g + 2.2;
   }
 }
@@ -595,7 +658,7 @@ function solids() {
   const S = [{ poly: FP, baseY: 0, topY: TOP, surface: 'concrete' }];
   for (const R of [W_PLANTER, E_PLANTER]) S.push({ poly: R, baseY: 0, topY: PLANTER_TOP, surface: 'concrete' });
   for (const s of [-1, 1]) { const xa = Math.min(XC + s * CHEEK0, XC + s * CHEEK1), xb = Math.max(XC + s * CHEEK0, XC + s * CHEEK1); S.push({ poly: rect(xa, ZP, xb, STEP_Z), baseY: 0, topY: 2.45, surface: 'concrete' }); }
-  for (const x of [XC - 13.8, XC + 13.8]) S.push({ poly: rect(x - 0.32, 128.7, x + 0.32, 129.3), baseY: 0, topY: 1.65, surface: 'concrete' });
+  for (const x of [XC - 15.2, XC + 15.2]) S.push({ poly: rect(x - 0.32, PIL_Z - 0.3, x + 0.32, PIL_Z + 0.3), baseY: 0, topY: 1.65, surface: 'concrete' });
   return S;
 }
 function boxes() {
@@ -614,11 +677,11 @@ export async function build(G = {}, zone) {
   const M = mats();
   const nearK = nearKit(M), farK = farKit(farMats(M));
   const near = nearK.group(ID + '-near'), far = farK.group(ID + '-far');
-  for (const m of near.children) { m.receiveShadow = true; m.castShadow = !/lawn|mulch|paver|walk|carve/.test(m.name); }
+  for (const m of near.children) { m.receiveShadow = true; m.castShadow = !/lawn|mulch|paver|court|walk|carve/.test(m.name); }
   // furniture
-  const lamps = [50, 63, 101, 114].map((x) => ({ x, z: 131.9 }));
-  const benches = [71.3 - 0.5, 92.4 + 0.5, 54, 61, 103, 110].map((x) => ({ x, z: 128.65, yaw: 0 }));
-  const bins = [{ x: XC - 9.2, z: 128.7 }, { x: XC + 9.2, z: 128.7 }];
+  const lamps = [50, 63, 101, 114].map((x) => ({ x, z: 135.9 }));
+  const benches = [XC - 13.2, XC + 13.2, 54, 61, 103, 110].map((x) => ({ x, z: PL_Z + 0.65, yaw: 0 }));
+  const bins = [{ x: XC - 7.6, z: 128.2 }, { x: XC + 7.6, z: 128.2 }];
   const racks = []; for (let z = 87.6; z <= 92.2; z += 0.9) racks.push({ x: XW - 4.6, z, yaw: Math.PI / 2 });
   for (const m of [...inst(PROTO.lamp, lamps), ...inst(PROTO.bench, benches), ...inst(PROTO.bin, bins), ...inst(PROTO.rack, racks)]) near.add(m);
   const { root } = lodRoot(ID, near, far, C, FAR);

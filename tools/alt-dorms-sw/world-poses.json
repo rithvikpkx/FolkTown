@@ -1,0 +1,192 @@
+{
+ "w-sr-aerial": {
+  "at": "shreve",
+  "x": -860,
+  "eye": 70,
+  "z": -40,
+  "tx": -922,
+  "ty": 0,
+  "tz": 50,
+  "fov": 60
+ },
+ "w-sr-front": {
+  "at": "shreve",
+  "x": -921,
+  "eye": 1.7,
+  "z": -11,
+  "tx": -921,
+  "ty": 9,
+  "tz": 30,
+  "fov": 72
+ },
+ "w-sr-wing": {
+  "at": "shreve",
+  "x": -902,
+  "eye": 1.6,
+  "z": 13,
+  "tx": -928,
+  "ty": 4,
+  "tz": 29,
+  "fov": 60
+ },
+ "w-ea-aerial": {
+  "at": "earhart",
+  "x": -860,
+  "eye": 80,
+  "z": 100,
+  "tx": -922,
+  "ty": 0,
+  "tz": 165,
+  "fov": 60
+ },
+ "w-hl-aerial": {
+  "at": "hillenbrand",
+  "x": -1000,
+  "eye": 80,
+  "z": 20,
+  "tx": -1066,
+  "ty": 0,
+  "tz": 90,
+  "fov": 60
+ },
+ "w-sh-aerial": {
+  "at": "south-hall",
+  "x": -1010,
+  "eye": 70,
+  "z": 120,
+  "tx": -1068,
+  "ty": 0,
+  "tz": 150,
+  "fov": 60
+ },
+ "w-ha-aerial": {
+  "at": "harrison",
+  "x": -1000,
+  "eye": 80,
+  "z": 180,
+  "tx": -1075,
+  "ty": 0,
+  "tz": 248,
+  "fov": 60
+ },
+ "w-ha-eye": {
+  "at": "harrison",
+  "x": -1028,
+  "eye": 1.7,
+  "z": 258,
+  "tx": -1055,
+  "ty": 6,
+  "tz": 228,
+  "fov": 70
+ },
+ "w-mc-aerial": {
+  "at": "mccutcheon",
+  "x": -1260,
+  "eye": 80,
+  "z": 180,
+  "tx": -1185,
+  "ty": 0,
+  "tz": 249,
+  "fov": 60
+ },
+ "w-mc-eye": {
+  "at": "mccutcheon",
+  "x": -1248,
+  "eye": 1.7,
+  "z": 262,
+  "tx": -1215,
+  "ty": 6,
+  "tz": 250,
+  "fov": 75
+ },
+ "w-bt-top": {
+  "at": "belltower",
+  "x": -118,
+  "eye": 1.7,
+  "z": -7.5,
+  "tx": 0,
+  "ty": 40,
+  "tz": 0.7,
+  "fov": 13
+ },
+ "w-bt-full": {
+  "at": "belltower",
+  "x": -95,
+  "eye": 1.7,
+  "z": -12,
+  "tx": 0,
+  "ty": 22,
+  "tz": 0.7,
+  "fov": 34
+ },
+ "w-bt-plaza": {
+  "at": "belltower",
+  "x": -22,
+  "eye": 1.7,
+  "z": 14,
+  "tx": 0,
+  "ty": 7,
+  "tz": 0.7,
+  "fov": 70
+ },
+ "w-bt-arch": {
+  "at": "belltower",
+  "x": -7,
+  "eye": 1.6,
+  "z": -6,
+  "tx": 0,
+  "ty": 3.5,
+  "tz": 0.7,
+  "fov": 75
+ },
+ "w-bt-aerial": {
+  "at": "belltower",
+  "x": 45,
+  "eye": 55,
+  "z": 55,
+  "tx": 0,
+  "ty": 18,
+  "tz": 0.7,
+  "fov": 50
+ },
+ "w-bt-walc": {
+  "at": "belltower",
+  "x": 28,
+  "eye": 1.7,
+  "z": -26,
+  "tx": 0,
+  "ty": 20,
+  "tz": 0.7,
+  "fov": 62
+ },
+ "w-bt-se": {
+  "at": "belltower",
+  "x": 10,
+  "eye": 1.7,
+  "z": 38,
+  "tx": 0,
+  "ty": 20,
+  "tz": 0.7,
+  "fov": 62
+ },
+ "w-bt-clock": {
+  "at": "belltower",
+  "x": -60,
+  "eye": 1.7,
+  "z": -5,
+  "tx": 0,
+  "ty": 35,
+  "tz": 0.7,
+  "fov": 9
+ },
+ "w-ha-screen": {
+  "at": "harrison",
+  "x": -1018,
+  "eye": 1.7,
+  "z": 240,
+  "tx": -1050,
+  "ty": 5,
+  "tz": 236,
+  "fov": 70
+ }
+}

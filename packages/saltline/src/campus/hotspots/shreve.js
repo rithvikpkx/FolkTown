@@ -7,14 +7,14 @@
 // over pale mauve-grey spandrels, limestone base storey, pink-beige cast-stone front wing with glazed bays between piers,
 // raised main entrance with wide stairs, rails, a flat canopy on square columns and raised planters of grasses, and
 // "SHREVE HALL" in metal capitals on the blank brick end wall of the west tower, by the corner with the front wing (photos 01, 07).
-import { makeKit, makeFace, rBox, tube, blob, fillPoly, ribbon, inPoly } from './lib/alt-dorms-sw-kit.js';
+import { makeKit, makeFace, rBox, tube, blob, fillPoly, ribbon, inPoly, fBox } from './lib/alt-dorms-sw-kit.js';
 import { buildTwin, siteKit, SHARED_ES } from './lib/alt-dorms-sw-es.js';
 import SITE from './lib/alt-dorms-sw-site-es.js';
 
 const ID = 'shreve';
 const C = [-922, 55];
 // pad: the south half of the Earhart/Shreve rectangle (Earhart owns z >= 106)
-const PAD = [[-981.5, 0], [-864.5, 0], [-864.5, 106], [-981.5, 106]];
+const PAD = [[-981.5, -7], [-864.5, -7], [-864.5, 106], [-981.5, 106]]; // north edge takes in the Third Street sidewalk
 const OUTLINE = [[-965.7, 18.8], [-965.5, 93.0], [-953.0, 93.0], [-953.0, 73.7], [-931.9, 73.6], [-931.9, 79.8], [-928.8, 79.8], [-928.8, 85.4], [-916.0, 85.3], [-916.1, 80.0], [-912.7, 80.0], [-912.7, 78.1], [-911.2, 78.1], [-911.2, 73.5], [-891.8, 73.4], [-891.8, 92.5], [-879.5, 92.5], [-879.7, 18.3], [-892.1, 18.3], [-892.0, 28.8], [-903.4, 28.8], [-903.4, 27.0], [-906.9, 27.0], [-906.9, 28.8], [-953.4, 28.8], [-953.4, 18.7]];
 const FZ = 28.8; // front line (OSM has the ends 1 m back at 29.8; simplified to one plane)
 const FRONT = [[-953.4, FZ], [-892.0, FZ], [-892.0, 53], [-953.3, 53]];
@@ -50,15 +50,17 @@ export async function build(G = {}, zone = {}) {
   void zone;
   const K = makeKit(1965), { B, R } = K;
   K.M.brick.color.setRGB(0.6, 0.37, 0.32); // red-brown slab brick (#8a3e30 in sun)
-  K.M.spandrel.color.set('#b4abb0'); // paler mauve-grey than Earhart
+  K.M.spandrel.color.set('#c2babd'); // paler mauve-grey than Earhart
   const baseY = K.base(G, SHARED_ES);
 
   // =========================================================== building (shared twin builder, mirrored)
   const frontFace = makeFace([-892.0, FZ], [-953.4, FZ], FRONT);
   const { solids: twinSolids } = buildTwin(K, {
-    parts: PARTS, cx: -922, lantTop: 11.4, spandrel: '#b4abb0', farBrick: '#86402f', inter: B.lobby,
+    parts: PARTS, cx: -922, lantTop: 11.4, spandrel: '#c2babd', endStripW: 1.45, endStripIn: 3.4, endStripLime: 0.22, farBrick: '#86402f', inter: B.lobby,
     dockFace: [[-916.0, 85.3], [-928.8, 85.4]], sideDoors: DOORS, frontFace,
     towerSign: { a: [-953.4, 18.7], b: [-965.7, 18.8], at: [-958.6, 18.74], y: 7.0, text: 'SHREVE HALL', h: 0.36, color: '#e4e4e2' },
+    // grey metal panel wing with tall upper ribbon glazing (photo 09), not Earhart's pink-beige cast stone
+    wing: { tint: [0.4, 0.41, 0.43], pier: [0.37, 0.38, 0.4], fas: [0.3, 0.31, 0.33], dk: 1, win: [3.7, 6.1], nm: 1, far: '#6c6e71', fr: 'frame' }, // darker grey precast, dark-framed glazing (photo 01)
     front: {
       edge: [[-892.0, FZ], [-953.4, FZ]],
       segs: [
@@ -89,7 +91,16 @@ export async function build(G = {}, zone = {}) {
   K.pole(-922.6, 99.5, 9, 0, 2); K.pole(-886, 103.5, 9, Math.PI / 2); K.pole(-948, 92, 9, Math.PI / 2);
   K.bikeRack([-942.6, 81.8], [-942.6, 87.6], 0.7, false);
 
-  S.walks();
+  // front lawn: the OSM X of wide walks between the tower ends, plus the curving corner walks (ortho, photo 01)
+  const WIDE = new Set(['way/301956798', 'way/301956799', 'way/301956800', 'way/301956801', 'way/301956805', 'way/481892256', 'way/481892257', 'way/936973420']);
+  S.walks((w) => WIDE.has(w.id));
+  // the wide walks swing across the lawn in gentle S-curves (photo 01); the strip each straight OSM line leaves is lawn
+  for (const w of SITE.paths) if (WIDE.has(w.id)) {
+    const p0 = S.clip(w.pts); if (p0.length < 2) continue;
+    K.walk(sBend(smoothPts(p0)), 2.9, B.conc, 0.07);
+    for (let i = 0; i + 1 < p0.length; i++) { const [ax, az] = p0[i], [bx, bz] = p0[i + 1], L = Math.hypot(bx - ax, bz - az); if (L < 0.5) continue;
+      const nx = (-(bz - az) / L) * 1.5, nz = ((bx - ax) / L) * 1.5; K.lawnPoly([[ax + nx, az + nz], [bx + nx, bz + nz], [bx - nx, bz - nz], [ax - nx, az - nz]], { y: 0.009 }); }
+  }
   // entry court: concrete apron under the main stair, raised planters of ornamental grass either side (photo 06)
   fillPoly(B.conc, [[-953.2, FZ - 0.1], [-941.6, FZ - 0.1], [-941.6, 22.4], [-953.2, 22.4]], 0.06, 0.33);
   const tw = (x, z) => { for (let q = 0; q < 6; q++) tube(B.straw, [x, 0.95, z], [x + (R() - 0.5) * 0.5, 1.8 + R() * 0.55, z + (R() - 0.5) * 0.5], 0.03, 3); };
@@ -107,7 +118,10 @@ export async function build(G = {}, zone = {}) {
   K.bikeRack([-901.5, 24.6], [-893.5, 24.6], 0.6);
   K.bench(-920.5, 24.2, 0); K.bench(-917.0, 24.2, 0); K.trash(-922.3, 24.2);
   // foundation beds along the glazed front, clear of the doors
-  S.hedgeAlong([-940.4, FZ], [-907.8, FZ], 1.1, [[-910.4, FZ]], 0.8);
+  // dense mixed shrub beds against the glazed wing (photo 09), clear of the ramp, stair and doors
+  shrubBed(K, -940.4, -922.4, FZ, 2.6); shrubBed(K, -921.6, -914.2, FZ - 2.05, 1.9); shrubBed(K, -903.1, -899.6, FZ - 1.9, 1.6); shrubBed(K, -895.6, -892.4, FZ, 2.2);
+  // store-door terrace: concrete platform, galvanised steel stair with rails, and a concrete ramp along the glazing (photo 09)
+  terrace(K, FZ);
   S.hedgeAlong([-965.7, 18.8], [-953.4, 18.7], 1.2, DOORS);
   S.hedgeAlong([-892.1, 18.3], [-879.7, 18.3], 1.2, DOORS);
   S.hedgeAlong([-965.5, 91.5], [-965.7, 20], 1.3, DOORS);
@@ -115,7 +129,11 @@ export async function build(G = {}, zone = {}) {
   // rear courtyards between the side blocks and the lot: lawn, a curving walk and redbuds (photo 08)
   for (const [x, z] of [[-948.5, 79.5], [-899, 79.3], [-946, 88]]) { vRedbud(B, x, z, R); }
   const lamps = S.lamps([[-951.8, 21.6], [-905.0, 22.8], [-935.5, 22.5]]);
-  const trees = S.trees((x, z) => !(z > 74 && z < 92 && ((x > -950 && x < -944) || (x > -902 && x < -896))));
+  // the row in front of the connector is young ornamentals in photo 01 (the connector glazing shows over them)
+  // front-lawn trees near the axis: tall, open, high-crowned locusts (photo 01: sparse, open crowns, the towers show through)
+  const trees = S.trees((x, z) => !(z > 74 && z < 92 && ((x > -950 && x < -944) || (x > -902 && x < -896))) && !(Math.abs(x + 941) < 0.5 && Math.abs(z - 10.1) < 0.5) &&
+    (z > 18 && z < 26 && x > -930 && x < -916 ? ['pear', 0.55] : z < 16 && x > -962 && x < -882 ? ['locust', 0.52] : true));
+  S.lawns(); // after trees: shade patches under the crowns
 
 
   const solids = [
@@ -128,6 +146,77 @@ export async function build(G = {}, zone = {}) {
     replaces: ['way/128488704', 'relation/14480205', 'relation/14480206', 'relation/14480207', 'way/1087770428', 'way/1087770429', 'way/1087770430'],
     extra: { lamps: lamps.length },
   });
+}
+
+// Chaikin-smoothed polyline (rounds the corners where the OSM walks kink)
+// S-curve a walk: resample at 1 m and push it sideways by one full sine period over its length (ends stay put)
+function sBend(pts, maxAmp = 2.2) {
+  const P = [pts[0]];
+  for (let i = 0; i + 1 < pts.length; i++) { const [ax, az] = pts[i], [bx, bz] = pts[i + 1], L = Math.hypot(bx - ax, bz - az), n = Math.max(1, Math.ceil(L)); for (let k = 1; k <= n; k++) P.push([ax + ((bx - ax) * k) / n, az + ((bz - az) * k) / n]); }
+  const acc = [0]; for (let i = 1; i < P.length; i++) acc.push(acc[i - 1] + Math.hypot(P[i][0] - P[i - 1][0], P[i][1] - P[i - 1][1]));
+  const L = acc[acc.length - 1]; if (L < 14) return pts;
+  const amp = Math.min(maxAmp, L * 0.06);
+  return P.map((p, i) => { const a = P[Math.max(0, i - 1)], b = P[Math.min(P.length - 1, i + 1)], d = Math.hypot(b[0] - a[0], b[1] - a[1]) || 1, o = amp * Math.sin((2 * Math.PI * acc[i]) / L);
+    return [p[0] - ((b[1] - a[1]) / d) * o, p[1] + ((b[0] - a[0]) / d) * o]; });
+}
+function smoothPts(pts, it = 2) {
+  let p = pts;
+  for (let k = 0; k < it; k++) {
+    if (p.length < 3) return p;
+    const o = [p[0]];
+    for (let i = 0; i + 1 < p.length; i++) { const a = p[i], b = p[i + 1]; o.push([a[0] * 0.75 + b[0] * 0.25, a[1] * 0.75 + b[1] * 0.25], [a[0] * 0.25 + b[0] * 0.75, a[1] * 0.25 + b[1] * 0.75]); }
+    o.push(p[p.length - 1]); p = o;
+  }
+  return p;
+}
+
+// deep mulch bed of mixed shrubs and ornamental grasses along the front from x0 to x1, back edge at zb, dep m deep
+function shrubBed(K, x0, x1, zb, dep) {
+  const { B, R } = K;
+  fillPoly(B.mulch, [[x0, zb - dep], [x1, zb - dep], [x1, zb - 0.05], [x0, zb - 0.05]], 0.05, 0.3);
+  for (let x = x0 + 0.4; x < x1 - 0.3; x += 0.55 + R() * 0.3) for (let z = zb - dep + 0.45; z < zb - 0.3; z += 0.6 + R() * 0.25) {
+    const k = R(), back = (zb - z) / dep, r = 0.38 + R() * 0.32 + (1 - back) * 0.25;
+    if (k < 0.15) { for (let q = 0; q < 5; q++) tube(B.straw, [x, 0.05, z], [x + (R() - 0.5) * 0.5, 0.9 + R() * 0.5, z + (R() - 0.5) * 0.5], 0.025, 3); }
+    else blob(k < 0.6 ? B.shrub : B.shrub2, [x + (R() - 0.5) * 0.3, r * 0.7, z + (R() - 0.5) * 0.3], r, r * 0.85, r, R);
+  }
+}
+
+// orient a planar quad so its normal points along nrm, then add it
+function q4(buf, a, b, c, d, nrm, s = 0.33) {
+  const u = [b[0] - a[0], b[1] - a[1], b[2] - a[2]], v = [c[0] - a[0], c[1] - a[1], c[2] - a[2]];
+  const n = [u[1] * v[2] - u[2] * v[1], u[2] * v[0] - u[0] * v[2], u[0] * v[1] - u[1] * v[0]];
+  if (n[0] * nrm[0] + n[1] * nrm[1] + n[2] * nrm[2] < 0) [b, d] = [d, b];
+  buf.q(a, b, c, d, s, s);
+}
+
+// store-door terrace on the glazed wing (front line zF, facing -z; OSM ways 936973454/936973421 + steps): concrete platform
+// x -911.7..-907.6 out to z 22.6, 0.75 m high, with steel guard rails; a galvanised steel stair parallel to the front rising
+// east onto it from the walk; and a 10 m concrete ramp west along the glazing with a steel rail (photo 09)
+function terrace(K, zF) {
+  const { B } = K, H = 0.75, zN = 22.6, xp0 = -911.7, xp1 = -907.6;
+  // platform: concrete block with a precast cap
+  rBox(B.conc, (xp0 + xp1) / 2, (zN + zF) / 2, (xp1 - xp0) / 2, (zF - zN) / 2, 0, -0.3, H, 1 / 3);
+  rBox(B.pre, (xp0 + xp1) / 2, zN + 0.12, (xp1 - xp0) / 2 + 0.05, 0.17, 0, H - 0.02, H + 0.06, 1);
+  // stair: 5 risers of 0.15, open steel stringers, plate treads, rising east (x) onto the platform; z 22.7..24.5
+  const sx0 = xp0 - 5 * 0.3, z0 = zN + 0.1, z1 = zN + 1.9;
+  for (let i = 0; i < 5; i++) { const xa = sx0 + i * 0.3; rBox(B.steel, xa + 0.15, (z0 + z1) / 2, 0.16, (z1 - z0) / 2, 0, 0.15 * (i + 1) - 0.04, 0.15 * (i + 1), 1); }
+  for (const z of [z0, z1]) tube(B.steel, [sx0 - 0.1, 0, z], [xp0, H, z], 0.05, 4);
+  for (const z of [z0 - 0.05, (z0 + z1) / 2, z1 + 0.05]) for (const y of [0.92, 0.5]) {
+    tube(B.steel, [sx0 - 0.5, y + 0.02, z], [sx0, y + 0.08, z], y > 0.8 ? 0.025 : 0.015, 6);
+    tube(B.steel, [sx0, y + 0.08, z], [xp0 + 0.2, H + y, z], y > 0.8 ? 0.025 : 0.015, 6);
+    if (y > 0.8) for (const [x, yy] of [[sx0 - 0.5, 0], [sx0, 0.08], [xp0 - 0.4, H - 0.15]]) tube(B.steel, [x, yy, z], [x, yy + y + (x === sx0 - 0.5 ? 0.02 : 0), z], 0.022, 5);
+  }
+  // guard rails round the open platform edges (north edge east of the stair, east edge), two rails on posts
+  const run = [[xp0 + 0.05, zN + 0.06], [xp1 - 0.06, zN + 0.06], [xp1 - 0.06, zF - 0.2]];
+  for (let i = 0; i + 1 < run.length; i++) for (const y of [1.0, 0.55]) tube(B.steel, [run[i][0], H + y, run[i][1]], [run[i + 1][0], H + y, run[i + 1][1]], y > 0.9 ? 0.025 : 0.015, 6);
+  for (const p of [...run, [(xp0 + xp1) / 2, zN + 0.06], [xp1 - 0.06, (zN + zF) / 2]]) tube(B.steel, [p[0], H, p[1]], [p[0], H + 1.0, p[1]], 0.022, 5);
+  // ramp along the glazing: sloped slab, solid outer wall, steel rail on the outer edge
+  const zo = zF - 1.95, zi = zF - 0.15, xa = xp0 - 10, xb = xp0, Y = (x) => H * (x - xa) / (xb - xa);
+  q4(B.conc, [xa, 0.03, zo], [xb, H, zo], [xb, H, zi], [xa, 0.03, zi], [0, 1, 0]);
+  q4(B.conc, [xa, 0, zo], [xb, 0, zo], [xb, H + 0.12, zo], [xa, 0.15, zo], [0, 0, -1]);
+  q4(B.conc, [xa, 0.03, zo], [xa, 0.03, zi], [xa, 0.15, zi], [xa, 0.15, zo], [-1, 0, 0]);
+  for (const y of [0.92, 0.5]) tube(B.steel, [xa + 0.2, Y(xa + 0.2) + y, zo + 0.08], [xb, H + y, zo + 0.08], y > 0.8 ? 0.025 : 0.015, 6);
+  for (let x = xa + 0.2; x < xb; x += 1.65) tube(B.steel, [x, Y(x), zo + 0.08], [x, Y(x) + 0.92, zo + 0.08], 0.022, 5);
 }
 
 // small multi-stem redbud in pink bloom (photo 08), built from tubes and blobs

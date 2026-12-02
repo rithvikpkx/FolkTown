@@ -1,0 +1,152 @@
+{
+ "dw-ag-agad-front": {
+  "h": "agad",
+  "cam": "-28.4,1.6,398,-28.4,8.5,425",
+  "fov": 72,
+  "size": 900,
+  "q": "&notrees=1"
+ },
+ "dw-ag-agad-nw": {
+  "h": "agad",
+  "cam": "-78,1.7,382,-36,7,425",
+  "fov": 55,
+  "size": 900,
+  "q": "&notrees=1"
+ },
+ "dw-ag-agad-door": {
+  "h": "agad",
+  "cam": "-28.4,1.7,405,-28.4,4,417",
+  "fov": 60,
+  "size": 900
+ },
+ "dw-ag-agad-rear": {
+  "h": "agad",
+  "cam": "-8,1.7,490,-25,6,445",
+  "fov": 60,
+  "size": 900,
+  "q": "&notrees=1"
+ },
+ "dw-ag-agad-aerial": {
+  "h": "agad",
+  "cam": "-90,60,370,-29,8,436",
+  "fov": 55,
+  "size": 900
+ },
+ "dw-ag-agad-far": {
+  "h": "agad",
+  "cam": "-29,40,40,-29,8,436",
+  "fov": 40,
+  "size": 900
+ },
+ "dw-ag-agad-ne": {
+  "h": "agad",
+  "cam": "24,1.7,394,-18,7,430",
+  "fov": 60,
+  "size": 900,
+  "q": "&notrees=1"
+ },
+ "dw-ag-agad-aerial2": {
+  "h": "agad",
+  "cam": "40,55,500,-29,8,436",
+  "fov": 55,
+  "size": 900
+ },
+ "dw-ag-pf-front": {
+  "h": "pfendler",
+  "cam": "-114.4,1.6,368,-114.4,9,405",
+  "fov": 65,
+  "size": 900,
+  "q": "&notrees=1"
+ },
+ "dw-ag-pf-nw": {
+  "h": "pfendler",
+  "cam": "-150,1.6,381,-116,8,399",
+  "fov": 75,
+  "size": 900,
+  "q": "&notrees=1"
+ },
+ "dw-ag-pf-ne": {
+  "h": "pfendler",
+  "cam": "-72,1.7,366,-112,7,402",
+  "fov": 55,
+  "size": 900,
+  "q": "&notrees=1"
+ },
+ "dw-ag-pf-west": {
+  "h": "pfendler",
+  "cam": "-178,1.5,418,-130,8,421",
+  "fov": 50,
+  "size": 900,
+  "q": "&notrees=1"
+ },
+ "dw-ag-pf-door": {
+  "h": "pfendler",
+  "cam": "-114.4,1.7,382,-114.4,5,393",
+  "fov": 60,
+  "size": 900
+ },
+ "dw-ag-pf-aerial": {
+  "h": "pfendler",
+  "cam": "-50,60,480,-115,8,417",
+  "fov": 55,
+  "size": 900
+ },
+ "dw-ag-pf-aerialn": {
+  "h": "pfendler",
+  "cam": "-160,55,350,-115,8,417",
+  "fov": 55,
+  "size": 900
+ },
+ "dw-ag-pf-far": {
+  "h": "pfendler",
+  "cam": "-115,40,17,-115,8,417",
+  "fov": 40,
+  "size": 900
+ },
+ "dw-ag-wh-sw": {
+  "h": "whistler",
+  "cam": "-137.6,1.6,527.9,-129.5,5,515.9",
+  "fov": 80,
+  "size": 900,
+  "q": "&notrees=1"
+ },
+ "dw-ag-wh-se": {
+  "h": "whistler",
+  "cam": "-100.7,1.7,533.2,-120.6,4,517.0",
+  "fov": 65,
+  "size": 900,
+  "q": "&notrees=1"
+ },
+ "dw-ag-wh-east": {
+  "h": "whistler",
+  "cam": "-92,1.7,436,-110,5,456",
+  "fov": 65,
+  "size": 900,
+  "q": "&notrees=1"
+ },
+ "dw-ag-wh-west": {
+  "h": "whistler",
+  "cam": "-165,1.6,490,-140,5,485",
+  "fov": 70,
+  "size": 900,
+  "q": "&notrees=1"
+ },
+ "dw-ag-wh-door": {
+  "h": "whistler",
+  "cam": "-128.5,1.7,527,-128.3,2,518",
+  "fov": 60,
+  "size": 900
+ },
+ "dw-ag-wh-aerial": {
+  "h": "whistler",
+  "cam": "-70,55,545,-123,6,485",
+  "fov": 55,
+  "size": 900
+ },
+ "dw-ag-wh-far": {
+  "h": "whistler",
+  "cam": "-125,40,885,-125,8,485",
+  "fov": 40,
+  "size": 900
+ }
+}

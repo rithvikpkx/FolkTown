@@ -1,0 +1,6 @@
+# Brown Lab reference photos (reduced copies, <=640 px). file | source URL | author | licence | title
+brown-entrance-tower-fl64939800.jpg | https://www.flickr.com/photos/46322885@N00/64939800 | BoilerMap | all rights reserved (needs-clearance) | Brown Laboratory of Chemistry
+brown-entrance-tower2-fl64939399.jpg | https://www.flickr.com/photos/46322885@N00/64939399 | BoilerMap | all rights reserved (needs-clearance) | Brown Laboratory of Chemistry
+brown-wetherill-link-fl64938757.jpg | https://www.flickr.com/photos/46322885@N00/64938757 | BoilerMap | all rights reserved (needs-clearance) | Wetherill-Brown Connection
+esri-ortho (not stored): Esri World Imagery tiles via data/raw/alt-academic-core/aerial.py | Esri, Maxar, Earthstar Geographics | reference only (needs-clearance)
+OSM way/117146480 footprint (data/campus.json) | https://www.openstreetmap.org/way/117146480 | OpenStreetMap contributors | ODbL

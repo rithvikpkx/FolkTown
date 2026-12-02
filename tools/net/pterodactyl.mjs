@@ -190,7 +190,8 @@ export function serverAddress(attrs) {
   let host = alias;
   if (host === '') host = isPrivateIpv4(ip) ? '' : ip;
   if (host === '') host = String(attrs?.sftp_details?.ip ?? '');
-  if (host === '') throw new Error(`The allocation's address (${ip}) isn't reachable from outside.`);
+  if (host === '')
+    throw new Error(`The allocation's address (${ip}) isn't reachable from outside.`);
   return { host, port: Number(alloc.port), ip, alias, node: String(attrs?.node ?? '') };
 }
 
@@ -224,7 +225,7 @@ function looksLikeChallenge(res, text) {
   );
 }
 
-function retryDelay(res, attempt) {
+function retryDelay(res, attempt, baseMs) {
   const header = res?.headers?.get('retry-after');
   if (header) {
     const seconds = Number(header);
@@ -234,7 +235,7 @@ function retryDelay(res, attempt) {
     const at = Date.parse(header);
     if (Number.isFinite(at)) return Math.min(Math.max(at - Date.now(), 0), MAX_RETRY_AFTER_MS);
   }
-  return 500 * 2 ** attempt;
+  return baseMs * 2 ** attempt;
 }
 
 function describeBody(body) {
@@ -252,7 +253,8 @@ function describeBody(body) {
  * @param {{ panelUrl?: string, apiKey?: string, serverId: string, fetch?: typeof fetch,
  *   sleep?: (ms: number) => Promise<void>, log?: (line: string) => void, dryRun?: boolean,
  *   simulate?: (method: string, url: string, body: unknown) => { status: number, json?: unknown },
- *   retries?: number, timeoutMs?: number, uploadTimeoutMs?: number }} options
+ *   retries?: number, retryBaseMs?: number, timeoutMs?: number,
+ *   uploadTimeoutMs?: number }} options
  */
 export function createPanelClient(options) {
   const panelUrl = (options.panelUrl || DEFAULT_PANEL_URL).replace(/\/+$/, '');
@@ -263,6 +265,7 @@ export function createPanelClient(options) {
   const log = options.log ?? ((line) => console.log(line));
   const dryRun = options.dryRun === true;
   const retries = options.retries ?? 4;
+  const retryBaseMs = options.retryBaseMs ?? 500;
   const timeoutMs = options.timeoutMs ?? 30_000;
   const uploadTimeoutMs = options.uploadTimeoutMs ?? 300_000;
   const serverPath = `/api/client/servers/${encodeURIComponent(serverId ?? '')}`;
@@ -363,7 +366,7 @@ export function createPanelClient(options) {
       } catch (e) {
         const reason = e?.cause?.code ?? e?.name ?? 'error';
         if (attempt < retries) {
-          await sleep(500 * 2 ** attempt);
+          await sleep(retryBaseMs * 2 ** attempt);
           continue;
         }
         throw new PanelError(
@@ -394,7 +397,7 @@ export function createPanelClient(options) {
       const detail = errorDetail(json) || (json ? '' : text.slice(0, 200).trim());
       const retryable = RETRY_STATUSES.has(res.status) && !opts.noRetry?.includes(res.status);
       if (retryable && attempt < retries) {
-        await sleep(retryDelay(res, attempt));
+        await sleep(retryDelay(res, attempt, retryBaseMs));
         continue;
       }
       if (opts.noRetry?.includes(res.status)) return { status: res.status, json };

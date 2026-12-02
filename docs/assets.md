@@ -1,0 +1,637 @@
+# Assets
+
+Every pre-made asset the game ships: what it is, where it came from, its licence. Rule (owner, 12 November 2026): any freely downloadable asset may be used; record source, author and licence status, marking unknown or restrictive ones `needs-clearance`; the owner clears them. Order of preference: (1) an existing CC0 or CC-BY asset, (2) an AI-generated one, only with the owner's approval of cost and licence, (3) generated in code.
+
+| Asset | Used for | Source URL | Licence | Credit needed |
+|---|---|---|---|---|
+| Rifle_Assault_West.glb (458 KB) | First-person rifle, packages/client/public/models/ | https://opengameart.org/content/cc0-flat-guns-west | CC0 | No (author: Pichuliru) |
+| Pistol_Full_West.glb (158 KB) | First-person pistol | https://opengameart.org/content/cc0-flat-guns-west | CC0 | No (author: Pichuliru) |
+| Shotgun_Pump_West.glb (120 KB) | First-person shotgun | https://opengameart.org/content/cc0-flat-guns-west | CC0 | No (author: Pichuliru) |
+
+## Material textures (local-textures)
+### Weapon models (local-weapons2)
+
+Models are chosen in `packages/client/public/models/weapons.json` (see `weapon-assets.ts`): each weapon id has a `variant` and a `variants` map with file, scale, rotation, offset, muzzle, flash, hip and ADS poses, animated part names and an `assets-notes` field with source and licence. To swap a gun: add a variant, point `variant` at it. Preview and tune with `play.html?bots=1&gun=rifle&variant=ak47&ads=1`, then `node tools/shoot-weapons.mjs` (env `VARIANT`, `ONLY`, `OUT`). All sources below are CC0, so no credits screen is needed; if a CC-BY model is ever added, put its credit line here and add a CREDITS entry to the start menu.
+
+| Asset | Used for | Source URL | Licence | Credit needed |
+|---|---|---|---|---|
+| Rifle_M4A1_CC0.glb (9,256 tris, 590 KB, 1024 px PBR) | Rifle, default (`m4a1`) | https://3dmodelscc0.itch.io/free-cc0-guns-explosives-pack (3dmodelscc0) | CC0 | No |
+| Rifle_AK47_CC0.glb (15,662 tris, 1.3 MB, 1024 px PBR) | Rifle alternate (`ak47`) | https://stein-indie.itch.io/classic-weapons-pack (Stein Games) | CC0 (page and zip licence.txt) | No |
+| Pistol_1911_CC0.glb (9,533 tris, 1.1 MB, 1024 px PBR) | Pistol, default (`m1911`) | https://stein-indie.itch.io/classic-weapons-pack (Stein Games) | CC0 | No |
+| Shotgun_Pump_CC0.glb (1,740 tris, 350 KB, 1024 px PBR) | Shotgun, default (`pump`) | https://3dmodelscc0.itch.io/free-cc0-guns-explosives-pack (3dmodelscc0) | CC0 | No |
+
+| lab/pistol.glb + pistol_0..2.webp (service_pistol, 16,650 tris, 2K maps; Poly Haven author as listed on the asset page, https://polyhaven.com/a/service_pistol) | Pistol, default (lab variant); copied from reference/photoreal-lab/assets | https://polyhaven.com/a/service_pistol | CC0 | No |
+| lab/m4a1.glb + m4a1_0..2.webp (9,256 tris, 2K maps) | Rifle, default (lab variant) | https://3dmodelscc0.itch.io/free-cc0-guns-explosives-pack (3dmodelscc0) | CC0 | No |
+| lab/shotgun.glb + shotgun_0..2.webp (1,740 tris, 2K maps) | Shotgun, default (lab variant) | https://3dmodelscc0.itch.io/free-cc0-guns-explosives-pack (3dmodelscc0) | CC0 | No |
+
+The three `lab` models are the Photoreal Lab's quantised, texture-less GLBs; the webp maps are applied at load from the manifest `maps` field. Maps were prepared in the lab (2K, webp); their exact resize/pack steps are in reference/photoreal-lab/assets/manifest.json. The bolt rifle (Poly Haven bolt_action_rifle_7_62) is not copied: the game has no sniper weapon yet.
+
+The Flat Guns West models stay as the `flat` variant of each weapon. FBX files were converted with FBX2glTF; textures resized to 1024 px JPEG (base colour, normal, ORM packed from the roughness/metal maps).
+
+## Material textures (local-materials)
+
+All are ambientCG sets (CC0, no credit needed), 1K JPG from `https://ambientcg.com/get?file=<ID>_1K-JPG.zip`, re-encoded to 1024x1024 JPEG (albedo q82, OpenGL normal q88, roughness greyscale q85) in `packages/client/public/textures/`, about 6 MB in total. They are mapped in `packages/client/src/materials/texture-sets.ts`; remove an entry or file and that material falls back to its procedural maps. Texture memory is about 100 MB decoded (6 sets x 3 maps x 1024^2 RGBA8 + mips); the procedural targets of loaded sets are freed.
+
+| Material | ambientCG ID | Tile (m) | Notes |
+|---|---|---|---|
+| brick | Bricks101 | 1.6 | |
+| limestone | Bricks084 | 1.2 | Source is 2:1; stacked with a vertical mirror copy (normal green flipped) to make a seamless square |
+| pavers | PavingStones070 | 1.2 | Roughness raised (x0.5 + 0.5) |
+| asphalt | Asphalt031 | 2 | Roughness raised (x0.5 + 0.5) |
+| grass | Grass004 | 1.5 | Roughness remapped to 0.7-1.0 (source is too glossy) |
+| metal | Metal063 | 1 | Roughness remapped to 0.25-0.85; metalness stays the constant 0.85 |
+
+Not sourced: concrete and roof shingle, because the material table has no such materials yet (add to the table with a procedural fallback first). The AO slot in the manifest is supported but no set uses it.
+
+## Sound effects (local-audio)
+
+All files are in `packages/client/public/audio/` (about 0.5 MB of mono Ogg Vorbis, trimmed with ffmpeg from the originals) and are mapped by `manifest.json` (sound id -> files, volume, rate, pitch spread, max voices, loop). To swap a sound, replace the file or edit the manifest; a missing file is silent. Master volume and mute persist in localStorage (`M` mute, `[` and `]` volume). No sound was synthesised in code.
+
+| Asset | Used for | Source URL | Licence | Credit needed |
+|---|---|---|---|---|
+| sks.wav, cz.wav, shotty.wav (first shot only) | rifle-shot, pistol-shot, shotgun-shot | https://opengameart.org/content/gunshot-sounds (Tabasco) | Page says CC0; the zip's creativecommons.txt says CC-BY 3.0, copyright 2009 Vincent Sevedge. Treated as CC-BY | Yes: "Gunshot sounds, Vincent Sevedge, CC-BY 3.0" (add to a credits screen) |
+| assaultriflereload1_0.wav, reload.wav, Shell in Chamber.mp3 | rifle, pistol, shotgun reload | https://opengameart.org/content/gun-reload-sounds, /content/handgun-reload-sound-effect, /content/shotgun-reload-sound-effects | CC0 | No |
+| equipmentclicks.wav (first 0.3 s) | dry-fire, weapon switch | https://opengameart.org/content/equipment-clicks-ii | CC0 | No |
+| bfh1_rock_falling_02, bfh1_misc_03, bfh1_metal_hit_05, bfh1_metal_hit_03 | impact-concrete, impact-dirt, hit-tick, headshot | https://opengameart.org/content/75-cc0-breaking-falling-hit-sfx | CC0 | No |
+| 01-04-footstep.ogg | footsteps | https://opengameart.org/content/footsteps-0 | CC0 | No |
+| hit3.ogg, die1.ogg | player hurt, death | https://opengameart.org/content/5-hit-sounds-dying | CC0 | No |
+| qubodup-click1.wav | ui-click, respawn, match start and end (pitched, echoed) | https://opengameart.org/content/button-click-sound-effect-cc0public-domain | CC0 | No |
+| windy_ambiance_0.ogg (24 s cut) | wind loop | https://opengameart.org/content/windy-ambient-noise | CC0 | No |
+| birds-isaiah658.ogg | birds loop | https://opengameart.org/content/ambient-bird-sounds | CC0 | No |
+
+## Candidates from the graphics research (not in the game yet)
+
+Used only in the prototype page (`docs/graphics-research.md`); the files are in the session scratchpad, not the repo. All are CC0, so no credit is needed. Poly Haven files come from `https://api.polyhaven.com/files/<id>`.
+
+| Asset | Would be used for | Source URL | Licence | Credit needed |
+|---|---|---|---|---|
+| service_pistol (16,650 tris for one pistol and its loaded magazine; 2K maps) | Pistol | https://polyhaven.com/a/service_pistol | CC0 | No |
+| bolt_action_rifle_7_62 (19,985 tris; 2K and 1K maps) | A future sniper rifle | https://polyhaven.com/a/bolt_action_rifle_7_62 | CC0 | No |
+| studio_small_08 HDRI (512 px used) | Weapon reflections | https://polyhaven.com/a/studio_small_08 | CC0 | No |
+| herringbone_pavement (1K, colour warmed toward red) | Plaza pavers | https://polyhaven.com/a/herringbone_pavement | CC0 | No |
+| clay_roof_tiles_02 (1K) | Clay tile hip roofs | https://polyhaven.com/a/clay_roof_tiles_02 | CC0 | No |
+| Concrete012 (1K) | Limestone (brightened, joints drawn in), concrete bands | https://ambientcg.com/view?id=Concrete012 | CC0 | No |
+
+## Google data (owner-exported, local only)
+
+| Asset | Source | Licence / status | Credit needed |
+|---|---|---|---|
+| Photorealistic 3D Tiles around the Mall (`data/google/`, raw in `data/raw/tiles/`) | Google Map Tiles API, official, owner's key (`pnpm map:tiles`, `docs/google-export.md`) | needs-clearance | Attribution strings are recorded in `data/raw/tiles/manifest.json` |
+| Street View Static images (`data/raw/streetview/`) | Google Street View Static API, official, owner's key (`pnpm map:streetview`) | needs-clearance | Copyright text per image in its manifest |
+| Apple Maps screenshots of WALC (`data/raw/apple-maps-walc/`, reference only, not shipped) | Screenshots of the macOS Apple Maps app window, satellite 3D view, author Apple and its imagery providers (`tools/apple-maps-capture.sh`, `docs/apple-maps-capture.md`) | needs-clearance | Gitignored; per-image camera data in `manifest.json` |
+
+Both are gitignored and not part of any shipped build until cleared.
+
+## Saltline (game base fork)
+
+| Asset | Source | Licence / status | Credit needed |
+|---|---|---|---|
+| Saltline, a single-file procedural FPS, forked into `packages/saltline` (code only; models, textures and audio are generated in code) | Distributed as a single HTML file; source URL not recorded in the file (supplied by the owner, see `docs/saltline-deep-findings.md`) | Reuse permission granted by Saltline's owner to the FolkTown owner; no licence text in the source. Mark `needs-clearance` until the permission is written down | Credit Saltline's author; the original's page title is "Saltline" |
+| Three.js r180 (`three@0.180.0`) used by it | https://github.com/mrdoob/three.js | MIT | Retain the MIT notice (in the npm package) |
+| Fonts it loads from Google Fonts: Big Shoulders Display, IBM Plex Mono, Barlow Condensed | https://fonts.google.com | SIL OFL 1.1 | None required |
+
+- Purdue exterior reference photos (35, from Purdue pages; provenance in reference/purdue-photos/manifest.json): owner states Purdue reuse rights; status needs-clearance for non-Purdue images. Purdue ArcGIS building layer (data/raw/purdue-historic-buildings.geojson, reference only).
+
+## Campus ground (`packages/saltline/public/campus/`)
+
+| File | Use | Source | Licence | Needs clearance |
+|---|---|---|---|---|
+| grass-*.jpg, pavers-*.jpg, asphalt-*.jpg (albedo, normal, roughness, 1024 px) | Ground shader in `src/campus/ground.js` | Copied from `packages/client/public/textures/`; ambientCG Grass (see local-materials table above), PavingStones070, Asphalt031, https://ambientcg.com | CC0 | No |
+| mall-paths.json | Footways/roads for the mask, trimmed from `data/campus.json` (OSM) | https://www.openstreetmap.org via `data/campus.json` | ODbL (OSM) | Credit OSM contributors |
+| purdue-mall.json | Copy of `data/zones/purdue-mall.json` for the demo page | Generated by the zone pipeline | OSM-derived (ODbL) | Credit OSM contributors |
+| Leaf, billboard and tree geometry | `src/campus/vegetation.js` | Generated in code (canvas), no download | n/a | No |
+
+## Pilot free data (`packages/saltline/public/campus/pilot/`, `data/pilot/`)
+
+| File | Use | Source | Licence | Needs clearance |
+|---|---|---|---|---|
+| pilot/ortho.jpg + ortho.json | 6-inch aerial ground/roof texture, 240 x 250 m, 3150 x 3281 px (7.6 cm/px), flown spring 2023 | Indiana Geographic Information Office orthoimagery, layer `Indiana_2023_SPW_06in`, ImageServer https://di-ingov.img.arcgis.com/arcgis/rest/services/DynamicWebMercator/Indiana_Current_Imagery/ImageServer (IndianaMap / IGIO) | CC0 per the service's copyright text | No (credit IGIO as courtesy) |
+| data/pilot/roofs.json | Roof planes, 1 m height rasters, plant boxes for 12 buildings | Derived from USGS 3DEP IN_Statewide_Opt2_B2_2017 QL2 point cloud, https://usgs-lidar-public.s3.amazonaws.com/IN_Statewide_Opt2_B2_2017/ | Public domain (USGS) | No |
+| data/raw/purdue-historic-buildings.geojson | Names/years cross-check only (not shipped) | Purdue ArcGIS layer, via research folder | Unknown; Purdue says 3DEP viewer is unrestricted, this layer not stated | needs-clearance |
+
+- reference/purdue-photos/memorial-union-3d-model-screenshot.png: owner-supplied screenshot of the Purdue Memorial Union SketchUp/3D Warehouse model (https://3dwarehouse.sketchup.com/model/1982888bb4c06bc2b4250b90e6223188). Reference only; licence needs-clearance.
+## Facade photo textures (v2-photo-textures)
+
+Rectified from real photographs by `tools/make-facade-textures.py` (quad corners picked by eye). Output in `packages/saltline/public/campus/walk/tex/`, described by `packages/saltline/public/campus/walk/facades.json`, proof sheet `docs/img/v2-textures.jpg`. Mapillary API search (about 48 images within the pilot area, all 2020-2021 plus a few 2024) found NO usable image of any WALC face and only distant, tree-occluded views of the Bell Tower.
+
+| Asset | Used for | Source URL | Licence | Credit needed |
+|---|---|---|---|---|
+| bell-shaft.jpg, bell-clock-stage.jpg, mat-brick-red.jpg, mat-limestone-cream.jpg | Bell Tower shaft and clock stage, red brick and cream stone patches | https://commons.wikimedia.org/wiki/File:Purdue_Bell_Tower_Purdue_University_2016_01.jpg (Julian Herzog) | CC BY 4.0 | Yes: "Julian Herzog, CC BY 4.0, via Wikimedia Commons" |
+| mat-brick-dark.jpg, mat-limestone-ashlar.jpg | Dark brick and ashlar limestone patches (from Elliott Hall of Music, not WALC or Bell Tower) | Mapillary image 750908235597635, 2020-10-31, user kennystier (Graph API, token not committed) | CC BY-SA 4.0 (Mapillary); `needs-clearance` for share-alike | Yes: "kennystier, CC BY-SA 4.0, via Mapillary" |
+| walc-wall-paired-windows.jpg, walc-wall-tall-slits.jpg, mat-glass-window.jpg | WALC brick wall looks (one corner, compass faces unknown, 800 px source so soft) | https://www.purdue.edu/uns/images/2018/plant-wilmeth-now2LO.jpg (Purdue Today, 2018); copy in reference/purdue-photos | `needs-clearance` (Purdue University photo, rights unknown) | Unknown |
+
+## Bell Tower references (v2-belltower; measured only, not shipped, except bell-shaft.jpg via facades.json)
+Wikimedia Commons: Purdue_Bell_Tower_Purdue_University_2016_01.jpg (Julian Herzog, CC BY 4.0); Purdue_BellTower_1.jpg (PD); Purdue_University_belltower.jpg (PD); Purdue_BellTowerTimeCapsule.jpg (PD; plaque text reproduced procedurally); Purdue_Bell_Tower_night.JPG (CC BY-SA 3.0); Purdue_BellTower.jpg (CC BY-SA 3.0); 2122_px_-_Bell_Tower_Purdue_University_Fall_2006.JPG (CC BY 3.0).
+## v2-environment (walk scene)
+
+| File | Use | Source | Licence | needs-clearance |
+|---|---|---|---|---|
+| public/campus/walk/concrete-{albedo,normal}.jpg (2K, concrete_pavement) | Plaza and walk paving, ground.js | https://polyhaven.com/a/concrete_pavement | CC0 | No |
+| public/campus/walk/dirt-albedo.jpg (2K, park_dirt) | Worn desire paths | https://polyhaven.com/a/park_dirt | CC0 | No |
+| public/campus/walk/leaves-albedo.jpg (2K, leafy_grass) | Fallen-leaf litter | https://polyhaven.com/a/leafy_grass | CC0 | No |
+| public/campus/env/sky/qwantani_{mid_morning,noon,late_afternoon,sunset}_puresky.jpg, kloofendal_overcast_puresky.jpg | Sky dome and image-based light (?tod=); 2K HDRI converted offline to tonemapped sRGB jpg | https://polyhaven.com/a/qwantani_mid_morning_puresky and siblings, https://polyhaven.com/a/kloofendal_overcast_puresky | CC0 | No |
+
+Ortho georeference fit lives in pilot/ortho.json (fit). Trees, shrubs, grasses, furniture, road paint, curbs are generated in code (src/campus/env/, ground.js decals).
+
+- reference/purdue-photos/walc-design-render-aerial.png: architect design render of WALC and the Bell Tower plaza, from the Purdue Active Learning site (owner-supplied screenshot, 12 Nov 2026). Design reference only, not for use as a texture; licence needs-clearance.
+- Sketchfab "Purdue University Bell Tower" (uid 37db7dfc51c347849b8e5975d8a89812, Olivia Bultinck, CC Attribution, downloadable, 21,656 faces, stylised recreation, published 2026-07-16): candidate asset; not yet downloaded (needs owner login). Purdue Memorial Union (3D Warehouse 1982888bb4c06bc2b4250b90e6223188) and EveryPoint Purdue scans collection: candidates for later zones; campusmapper.com and cadmapper.com: reference/tools only.
+
+## v3-plaza
+| File | Use | Source | Licence | needs-clearance |
+|---|---|---|---|---|
+| public/campus/walk/brick-{albedo,normal,rough}.jpg (2K, red_brick_pavers) | WALC plaza brick paving, env/plaza.js (anti-tiled in shader) | https://polyhaven.com/a/red_brick_pavers | CC0 | No |
+- public/campus/walk/belltower-scan.json + belltower-scan-{0,1}.webp: Sketchfab "Purdue University Bell Tower" by Olivia Bultinck, CC BY 4.0, https://sketchfab.com/3d-models/purdue-university-bell-tower-37db7dfc51c347849b8e5975d8a89812 (original in reference/models/, 20,844 tris, 87 meshes). Converted by tools/glb-to-web.mjs, loaded by src/campus/env/belltower-scan.js behind ?tower=scan (default is the code tower). Attribution is shown in the walk hint when ?tower=scan; keep it wherever the scan ships. Not needs-clearance (CC BY credit only).
+
+## v4-walc-streetview
+Google Street View Static API frames bought/downloaded by the owner with their own key (owner states usage rights); raw 640x640 jpgs stay in data/raw/streetview/ (gitignored, not committed). Credit text from the manifest. **All needs-clearance.**
+| File | Use | Source | Credit | needs-clearance |
+|---|---|---|---|---|
+| packages/saltline/public/campus/walk/walc/west-pavilion.jpg, colonnade.jpg, brick-tile.jpg, limestone-tile.jpg | Rectified/colour-corrected albedo of the south pavilion west face; colonnade reference (not mapped); seamless brick strip tile; limestone grain/colour tile (all derived from pano CAoSF0NJSE0wb2dLRUlDQWdJQzZzNVRTbWdF, 2021-09, heading 90) | Google Street View, pano CAoSF0NJSE0wb2dLRUlDQWdJQzZzNVRTbWdF | Google, © Kaho Sakaue | Yes |
+| packages/saltline/public/campus/walk/walc/south-bulge.jpg | Rectified albedo of the south bulge face (pano _2SMIzURFlvLO3vHwJQjiA, 2017-09, heading 0) | Google Street View, pano _2SMIzURFlvLO3vHwJQjiA | © 2026 Google | Yes |
+| (measurements only) pano CAoSFENJSE0wb2dLRUlDQWdJQzZzNVF5, 2021-09 | all four headings are INTERIOR (STEAM Commons, Au Bon Pain): no east-face exterior coverage; used for nothing | Google Street View | Google, © Kaho Sakaue | Yes |
+Tools: tools/walc-rectify.py (rectify + colour correction), tools/walc-sidebyside.py. Roof tile: no roof is visible in any frame (only dark soffits), colour unchanged from the Purdue design render; north face of WALC: COPIED from the south long wall (layout, mirrored in z so x positions are kept), not measured, no photo. Bell tower frames (bell-tower/) not used here (belltower.js is other work).
+
+## v5-union (Purdue Memorial Union hotspot, `packages/saltline/src/campus/hotspots/union.js`)
+Google Street View Static API frames bought/downloaded by the owner with their own key (owner states usage rights); raw jpgs stay in data/raw/streetview/memorial-union/ (gitignored, never committed). **All needs-clearance.** Poses fitted by `tools/union-rectify.py` (manifest lat/lon is 7-9 m off the wall; fitted from visible wall ends and the Google-mesh eave height).
+| File | Use | Source | Credit | needs-clearance |
+|---|---|---|---|---|
+| public/campus/hotspots/union/north-wing.jpg | Rectified north-wing wall (37 x 9 m), measuring reference for window size/pitch/dormers; not mapped on the model | Street View pano -6pw5fD2pW12NluOYWf8SQ, 2009-06, heading 180 | (c) 2026 Google | Yes |
+| (deleted from the bundle 1 Dec 2026, unused; see § High-fidelity campus) public/campus/hotspots/union/east-gable.jpg, brick-tile.jpg, limestone-tile.jpg | Rectified SE-wing east gable (13 x 10 m, measuring reference); seamless brick tile (patch of that wall, colour-gained); limestone grain tile (sill band, mean forced to cream) | Street View pano 11UvcOX8EMp8eaLSIDAdCA, 2017-07, heading 270 | (c) 2026 Google | Yes |
+| slate colour (procedural, no file) | Slate mean colour 97,88,95 sampled from the 2009 frame's roof | pano -6pw5fD2pW12NluOYWf8SQ | (c) 2026 Google | Yes |
+| (looked at, not used) panos CAoSFkNJSE0wb2dLRUlDQWdJQ2MyWjJrVEE. (2020-03, (c) Purdue Agriculture) and CAoSF0NJSE0wb2dLRUlDQWdJRDZfSVRPZ2dF (2021-09, (c) Kaho Sakaue) | All eight frames are INTERIOR (lobby, stair, west door with leaded arched glass): confirm the west arched lobby door and portal door only; no exterior coverage | Google Street View | as stated | Yes |
+- reference/purdue-photos/memorial-union-3d-model-screenshot.png (SketchUp 3D Warehouse, see above): plan, roof forms, entrance, courtyard; reference only, no geometry or texture taken.
+- data/google/mall-area.glb (Google Photorealistic 3D Tiles, local, gitignored): heights only (eave ~9 m, slate plateau ~13 m, tower 19-20 m, west pavilion 17 m, front pavilion 3-7 m); no texture or geometry used.
+- Face coverage (tools/saltline-union-shots.mjs, docs/img/v5-union-vs-ref.jpg): **measured** = north wing north face (2009 frame: 3-light windows 3.4 x 4.8 m at 5.2 m pitch, dormers every ~13 m, eave) and the SE-wing east gable north 13 m (arched triple 4.0 m wide, window pairs, eave 8-9 m); **copied** = rest of the east gable face (punched rhythm), all other main-wall faces (generic 3.6 m punched/arcade rhythm); **guessed from SketchUp + mesh** = south front, front limestone pavilions, tower with stone window, portal and steps, west pavilion and canopy, east bays, dormers on all other wings, roof plateau clutter, chimneys, skylight. West face, south face, tower and portal have NO exterior photo. Interior of the building is not modelled.
+## v5 hotspots (v5-elliott-mall): Elliott Hall of Music, Memorial Mall
+
+Code-generated scenes `packages/saltline/src/campus/hotspots/{elliott,memorial-mall}.js` (no model files). Subsets of OSM data in `hotspots/data/*.json` via `tools/hotspot-data.py`.
+
+| File / data | Use | Source | Licence | Needs clearance |
+|---|---|---|---|---|
+| data/raw/streetview/elliott-hall-of-music: HwF9pEOA_GGsn7OmyaXn2A (2007-09), XvCOiCOdmYC3iN9U64hBJg (2019-08), gd8RfryM02nVN5eF4Kj7Sg (2019-08), all 4 headings | measurements only (plan, portico, belts, windows); side-by-side docs/img/v5-elliott-vs-ref.jpg | Google Street View Static API (owner key) | (c) 2026 Google | Yes |
+| data/raw/streetview/memorial-mall: edsyJrqna9EH1j_glWMayw (2019-08), eey-GRoIHUgaa9f9gm4QQw (2026-03), G1TnVsgNtp47PJz65TM4_g (2019-08), 4ZJB4xBsLSZSpd_pZk8Zzw (2019-08) | lamps, chain posts, hedge, walk/paver treatment; docs/img/v5-mall-vs-ref.jpg | Google Street View Static API (owner key) | (c) 2026 Google | Yes |
+| docs/img/google/elliott-*.jpg, mall-*.jpg, mall-area-topdown.png | massing, roof, tower/drum layout, path and canopy layout | Google Photorealistic 3D Tiles renders | (c) Google | Yes |
+| data/pilot/roofs.json (way/74151922), data/heights.json | roof planes (flat ~22.8 m, hip 33.7 deg), heights | USGS 3DEP lidar (see rows above) | public domain | No |
+| data/campus.json (Elliott footprint, Memorial Mall park/lawns/gardens/paths/trees) | footprints, paths, trees | OpenStreetMap contributors | ODbL | Attribution |
+| Not found | monuments on Memorial Mall: none in OSM or in the 5 frames, none drawn | | | |
+
+Note: the brief called Elliott circular/domed; the data show a rectangular hipped-roof hall with a half-round rotunda. Raw frames for memorial-mall were read from a sibling worktree (gitignored, not committed).
+
+### Layout cross-check (v6-layout)
+
+| Asset | Used for | Source URL | Licence | Credit needed |
+|---|---|---|---|---|
+| CampusMapper Purdue campus map SVG + places JSON (not shipped; downloaded to data/raw/campusmapper/) | Cross-check of building outlines, official names and Purdue codes (docs/layout-report.md); no artwork copied, names and codes only | https://campusmapper.com/wp-content/uploads/2026/09/purdue-university-campus-map-2d.svg and https://campusmapper.com/wp-content/uploads/campusmapper-data/9332-3153f440b4d9.json | needs-clearance (unknown) | Unknown |
+| v6 roof atlas + far-field ground albedo (`public/campus/walk/roofs/atlas-*.webp`, `ground-far.jpg`) | Top-down orthographic render of the Google Photorealistic 3D Tiles mesh (`data/google/mall-area.glb`) by `tools/google-topdown.mjs`, processed by `tools/google-roofs.py` | needs-clearance | Owner states usage rights; attribution "Google" |
+## v6-heroes (Union, Elliott, WALC north/east, Memorial Mall polish)
+All Street View sources below are Google frames (c) 2026 Google, downloaded by the owner with their own key; raw jpgs stay gitignored (data/raw/streetview/*) and are never committed. **All needs-clearance.**
+
+| File / data | Use | Source | Needs clearance |
+|---|---|---|---|
+| (deleted from the bundle 1 Dec 2026, unused; see § High-fidelity campus) public/campus/hotspots/union/brick-tile-large.jpg (tools/union-brick-mosaic.py) | 9.2 x 7.0 m brick tile built from the rectified east-gable brick patch (8 x 8 flipped/jittered copies); replaces the 1.15 m repeating tile | Street View pano 11UvcOX8EMp8eaLSIDAdCA (2017-07, heading 270) | Yes |
+| public/campus/hotspots/union/north-wing.jpg | now also the far-LOD (> 140 m) wall texture on every Union face | Street View pano -6pw5fD2pW12NluOYWf8SQ (2009-06, heading 180) | Yes |
+| Union face layouts (3-light hall windows; arched triple + window pairs) | measured layout duplicated onto every main wall and bay | same two panos | Yes |
+| Elliott brick/stone colours (photo-sampled mean (96,80,73) with mortar, std 25) and the stepped cornice, quoin, pilaster-strip, lot-marking and tree observations | colour tuning and detail placement, no photo is mapped | Street View panos gd8RfryM02nVN5eF4Kj7Sg (2019-08) and HwF9pEOA_GGsn7OmyaXn2A (2007-09) | Yes |
+| WALC north and east faces | duplicate the measured west-pavilion layout and rectified tile (public/campus/walk/walc/west-pavilion.jpg, already logged) | Street View CAoSF0NJ...TbWdF (2021-09) | Yes (as before) |
+| Memorial Mall lawn patches, expansion joints, extra trees along the walks | procedural, tuned by eye to the 2019 frames; no new files | Street View panos edsyJrqna9EH1j_glWMayw, G1TnVsgNtp47PJz65TM4_g (2019-08) | Yes |
+## v6-facades (Street View Tiles API, owner key)
+Photographic facade tiles for the 52 non-hotspot massing buildings, rectified from Street View panoramas (Map Tiles API, mapType streetview, zoom 4) with the owner's Google key (owner states usage rights). Raw tiles stay in data/raw/streetview-tiles/ (gitignored). Tools: tools/sv-inventory.mjs, sv-select.mjs, sv-download.mjs, facade-extract.py. Output: packages/saltline/public/campus/facades/photo/*.webp + manifest.json (one rectified wall tile per building, exposure-normalised, duplicated onto every face). **All needs-clearance.** Contributor panos are credited as (c) contributor.
+
+| Building (id) | Pano | Date | Credit | Confidence | Candidate panos |
+|---|---|---|---|---|---|
+| Physics Building (PHYS) (way/74340895) | R5n3-Wan-fR-gmoilcN_9Q | 2025-08 | Google Street View, (c) 2026 Google | 0.998 | 26 |
+| Hovde Hall of Administration (HOVD) (way/75498146) | AlEKOl5L6ZaLeS_RFWTraw | 2019-08 | Google Street View, (c) 2026 Google | 0.978 | 20 |
+| Heine Pharmacy (RHPH) (way/117146482) | 4Di-384KjxdTvozJdh_icw | 2026-04 | Google Street View, (c) 2026 Google | 0.961 | 15 |
+| Union Club Hotel (way/117146483) | kHR6H6noizuVfkj29PCfOQ | 2026-03 | Google Street View, (c) 2026 Google | 0.775 | 18 |
+| Stewart Center (STEW) (way/117146484) | wAIHN7NdJxoKqHXyH8FSMw | 2019-08 | Google Street View, (c) 2026 Google | 0.788 | 20 |
+| Student Health Center (PUSH) (way/117146486) | 3-WO0G8nTRrBDVY2aPQUng | 2026-04 | Google Street View, (c) 2026 Google | 0.995 | 17 |
+| R. B. Wetherill Laboratory of Chemistry (WTHR) (way/117146489) | wJ-Wrf7vCg8ot3AKt_XBIQ | 2017-09 | Google Street View, (c) 2026 Google | 0.836 | 27 |
+| Haas (Felix) Hall (HAAS) (way/117147168) | MtZMclI1aQlsgUm1U4Zsiw | 2026-04 | Google Street View, (c) 2026 Google | 0.832 | 19 |
+| Armory (AR) (way/117147171) | CAoSFkNJSE0wb2dLRUlDQWdJRHEzY25MZVE. | 2021-04 | Google Street View, (c) Dana Moseson-Tarrh | 0.926 | 28 |
+| Matthews Hall (MTHW) (way/117147172) | s1iu6s9n1GN-FE89VbiSFw | 2023-07 | Google Street View, (c) 2026 Google | 0.891 | 22 |
+| Stone Hall (STON) (way/117147178) | K9XU9ibaM4m26MfSH41vog | 2019-08 | Google Street View, (c) 2026 Google | 0.871 | 21 |
+| Materials Science and Electrical Engineering (MSEE) (way/158307858) | u149QOTu5LDQAa6qdW4bkw | 2025-08 | Google Street View, (c) 2026 Google | 0.998 | 21 |
+| Max W & Maileen Brown Family Hall of Electrical Engineering (BHEE) (way/158307860) | yxb2_jy7IK62GQGlRuZMug | 2025-08 | Google Street View, (c) 2026 Google | 0.978 | 35 |
+| University Hall (UNIV) (way/158307901) | se50M2E4MsI4SDY51--kTg | 2019-08 | Google Street View, (c) 2026 Google | 0.981 | 14 |
+| way/301932783 (way/301932783) | exlBMg_pdUN9R3Cfm1-9jQ | 2025-08 | Google Street View, (c) 2026 Google | 0.999 | 29 |
+| University Lutheran Church (way/301932784) | yxb2_jy7IK62GQGlRuZMug | 2025-08 | Google Street View, (c) 2026 Google | 0.998 | 18 |
+| Wang Hall (WANG) (way/301932787) | GDRDAdWQDlUVZI2qsD9uTg | 2025-08 | Google Street View, (c) 2026 Google | 0.915 | 38 |
+| way/301932790 (way/301932790) | 1CPNSiyIlJzORCXct7K_SA | 2026-03 | Google Street View, (c) 2026 Google | 0.99 | 14 |
+| way/860822250 (way/860822250) | MOM0ExItgzNnpRGYGXtlOA | 2017-08 | Google Street View, (c) 2026 Google | 0.765 | 26 |
+| American Railway Building (RAIL) (way/932253994) | 6u2Sw1tE8AOViveStsyV9A | 2017-08 | Google Street View, (c) 2026 Google | 0.916 | 5 |
+| Purdue Graduate Student Center (way/1103303762) | rb-46OKsv-rCfnUUIYr4vA | 2025-08 | Google Street View, (c) 2026 Google | 0.933 | 19 |
+| way/1149668161 (way/1149668161) | SFkpFTnBSvlf7blM-jBa8g | 2026-03 | Google Street View, (c) 2026 Google | 0.87 | 6 |
+| Lambertus Hall (LMBS) (way/1383852532) | MOM0ExItgzNnpRGYGXtlOA | 2017-08 | Google Street View, (c) 2026 Google | 0.785 | 9 |
+| way/1418955365 (way/1418955365) | fQPNgpqxXOkFgFCUmL8hgw | 2026-03 | Google Street View, (c) 2026 Google | 0.998 | 29 |
+| way/1418958953 (way/1418958953) | ycaxPb0AeM9b8EX15LDDOA | 2025-08 | Google Street View, (c) 2026 Google | 1 | 19 |
+| Brown Laboratory of Chemistry (BRWN) (way/117146480) | none: colour/class from way/860822250, way/117146489, way/1383852532 | - | - | fallback | 15 |
+| Knoy Hall (KNOY) (way/117146487) | none: colour/class from way/1383852532, way/301932783, way/860822250 | - | - | fallback | 27 |
+| Johnson Hall of Nursing (JNSN) (way/117146488) | none: colour/class from way/117146482, way/117146486, way/75498146 | - | - | fallback | 4 |
+| Hall of Data Science and AI (DSAI) (way/117146492) | none: colour/class from way/75498146, way/117146488, way/117146482 | - | - | fallback | 3 |
+| Grissom Hall (way/117146493) | none: colour/class from way/117146480, way/860822250, way/117146483 | - | - | fallback | 22 |
+| Hampton Hall of Civil Engineering (HAMP) (way/117146495) | none: colour/class from way/74340895, way/117146486, way/117146488 | - | - | fallback | 9 |
+| Forney Hall of Chemical Engineering (FRNY) (way/117146497) | none: colour/class from way/74340895, way/117146495, way/117146492 | - | - | fallback | 4 |
+| Schleman Hall (SCHM) (way/117147167) | none: colour/class from way/158307901, way/117147178, way/1149668161 | - | - | fallback | 12 |
+| Potter Engineering Center (POTR) (way/117147170) | none: colour/class from way/932253994, way/1383852532, way/860822250 | - | - | fallback | 14 |
+| Psychological Sciences Building (PSYC) (way/117147173) | none: colour/class from way/117147168, way/117147167, way/75498146 | - | - | fallback | 34 |
+| Beering Hall (BRNG) (way/117147176) | none: colour/class from way/117147167, way/158307901, way/117147172 | - | - | fallback | 15 |
+| Mathematical Sciences Building (MATH) (way/117147177) | none: colour/class from way/117147167, way/117147176, way/117147168 | - | - | fallback | 3 |
+| Mechanical Engineering (ME) (way/158307862) | none: colour/class from way/932253994, way/117147170, way/158307860 | - | - | fallback | 16 |
+| Hicks Undergraduate Library (HIKS) (way/158307900) | none: colour/class from way/117146484, way/117146483, way/117146489 | - | - | fallback | 11 |
+| Northwestern Parking Garage (way/283275025) | none: colour/class from way/1418955365, way/1418958953, way/1103303762 | - | - | fallback | 50 |
+| way/301932785 (way/301932785) | none: colour/class from way/301932783, way/301932784, way/1418955365 | - | - | fallback | 13 |
+| way/301932786 (way/301932786) | none: colour/class from way/301932785, way/301932784, way/1418955365 | - | - | fallback | 5 |
+| Class of 1950 Lecture Hall (CL50) (way/309492283) | none: colour/class from way/117147177, way/117147167, way/117147173 | - | - | fallback | 16 |
+| Pierce Hall (PRCE) (way/309492284) | none: colour/class from way/309492283, way/117147173, way/117147177 | - | - | fallback | 10 |
+| way/607137011 (way/607137011) | none: colour/class from way/301932790, way/283275025, way/1418958953 | - | - | fallback | 12 |
+| way/607137013 (way/607137013) | none: colour/class from way/607137011, way/301932790, way/283275025 | - | - | fallback | 12 |
+| way/607137015 (way/607137015) | none: colour/class from way/607137013, way/607137011, way/301932790 | - | - | fallback | 12 |
+| Chaney-Hale Hall of Science (CHAS) (way/866802210) | none: colour/class from way/117147171, way/117146492, way/75498146 | - | - | fallback | 10 |
+| way/1033674918 (way/1033674918) | none: colour/class from way/158307858, way/74340895, way/117146497 | - | - | fallback | 9 |
+| way/1033674919 (way/1033674919) | none: colour/class from way/158307858, way/158307860, way/1418958953 | - | - | fallback | 11 |
+| way/1033674920 (way/1033674920) | none: colour/class from way/75498146, way/117146492, way/866802210 | - | - | fallback | 2 |
+| Dudley Hall (DUDL) (way/1383852533) | none: colour/class from way/860822250, way/1383852532, way/117146493 | - | - | fallback | 22 |
+| way/1418750210 (way/1418750210) | none: colour/class from way/1418958953, way/283275025, way/1103303762 | - | - | fallback | 0 |
+| way/1418954764 (way/1418954764) | none: colour/class from way/283275025, way/607137011, way/1418750210 | - | - | fallback | 30 |
+| way/1419291577 (way/1419291577) | none: colour/class from way/1418750210, way/283275025, way/1418958953 | - | - | fallback | 0 |
+| way/1419291578 (way/1419291578) | none: colour/class from way/301932786, way/301932785, way/1418955365 | - | - | fallback | 0 |
+
+## walc-hifi (WALC rebuilt from measurements)
+
+| Asset | Use | Source, author | Licence status | Needs clearance |
+|---|---|---|---|---|
+| packages/saltline/public/campus/walk/walc/roof-tile.jpg, roof-tile-n.jpg, brick-hifi.jpg, brick-diaper.jpg, brick-n.jpg, limestone-hifi.jpg (1024 px, limestone 512; 1.2 MB in all) | WALC clay tile, brick, diaper brick and limestone albedo and normal maps | Generated by `tools/walc-textures.py` (own work). Only numbers were taken from imagery: tile pitch 0.25 x 0.37 m and mean colours measured on the rectified Apple Maps frames | Own work; no pixels of third-party imagery | No |
+| Apple Maps frames west-mid, west-4, east-mid, south-mid (`data/raw/apple-maps-walc/`, not shipped) | Measurement reference: camera poses (`tools/walc-apple.py`, `tools/walc-apple.json`), rectified facades, colour statistics | Apple Maps macOS app, Apple and its imagery providers | Unknown | needs-clearance (reference only; the frames also appear, downscaled, in docs/img/walc-hifi-vs-apple.jpg) |
+| Google mesh top-down rasters and slices (`data/google/`, not shipped) | Roof plan, wall lines, heights | Google Map Tiles API, owner's key | See the Google rows above | needs-clearance (reference only) |
+| reference/purdue-photos/walc-news-plant-wilmeth-now2LO.jpg | North face layout | Purdue Today, 2018 (already logged) | As logged | As logged |
+
+Removed from the bundle: the v4 Street View tiles public/campus/walk/walc/{west-pavilion,colonnade,south-bulge,brick-tile,limestone-tile}.jpg and colours.json (no longer mapped; `tools/walc-rectify.py` can rebuild them).
+
+## High-fidelity campus (hifi-campus)
+
+This section gathers the asset ledgers from every hifi team doc into one place: `docs/hifi/g1-core*.md`, `g2-southeast*.md`, `g3-southwest.md`, `g4-west.md`, `g5-farwest.md`, `g6-north.md`, `g7-extras*.md` and `integrator.md`. The team docs keep their ledgers, but this table is the one the owner clears from. The textures and models that ship are under `packages/saltline/public/campus/hifi/<id>/` and `packages/saltline/public/campus/hotspots/union/`. The modules are in `packages/saltline/src/campus/hotspots/*.js`. Reference photos live under `reference/` and are **not shipped in the game**. The ambientCG and Poly Haven textures were downloaded as 1K JPG (ambientCG `https://ambientcg.com/get?file=<id>_1K-JPG.zip`, Poly Haven `https://dl.polyhaven.org/file/ph-assets/Textures/jpg/1k/<id>/<id>_diff_1k.jpg`). They were resized or tinted with PIL to 1024 px or less.
+
+> All eight hifi team ledgers are folded in, including the G1–G7 finals (G6 north final d7b81e7, 1 Dec). The team docs keep their own copies.
+
+### Shipped textures and models
+
+| Asset | Path | Used by | Source URL | Author | Licence |
+|---|---|---|---|---|---|
+| Brick + normal (generated; palette sampled from the Bell Tower photo `walk/tex/bell-shaft.jpg`) | hifi/belltower/brick.jpg, brick-n.jpg | belltower (G1) | https://commons.wikimedia.org/wiki/Category:Purdue_Bell_Tower | FolkTown (code) / Julian Herzog (photo) | CC BY 4.0 (derived): credit Julian Herzog |
+| Limestone ashlar, rusticated ashlar + normal, stone, pavers + normal | hifi/belltower/ashlar*.jpg, stone.jpg, pavers*.jpg | belltower (G1) | generated, `reference/hifi/belltower/make-textures.py` | FolkTown | own work |
+| Time-capsule plaque | hifi/belltower/plaque.jpg | belltower (G1) | https://commons.wikimedia.org/wiki/File:Purdue_BellTowerTimeCapsule.jpg | see `reference/hifi/belltower/sources.json` | Public domain |
+| WALC plaza pavers + normal, concrete, mulch | hifi/walc/*.jpg | walc (G1) | generated, `reference/hifi/walc/make-textures.py`; colours read off Google/Apple aerials (numbers only) | FolkTown | own work |
+| WALC building textures (reused) | walk/walc/* | walc (G1) | see § walc-hifi above | — | as logged there |
+| Concrete + normal (Concrete034) | hifi/engineering-fountain/concrete*.jpg | engineering-fountain (G1) | https://ambientcg.com/view?id=Concrete034 | ambientCG (Lennart Demes) | CC0 |
+| Pavers + normal (PavingStones081, brightened) | hifi/engineering-fountain/pavers*.jpg | engineering-fountain (G1) | https://ambientcg.com/view?id=PavingStones081 | ambientCG (Lennart Demes) | CC0 |
+| Concrete slab + saw-cut joints (joints added with PIL) | hifi/memorial-mall/slab.jpg, slab-n.jpg | memorial-mall (G1) | https://ambientcg.com/view?id=Concrete034 | ambientCG (Lennart Demes) | CC0 |
+| Grey pavers + normal | hifi/memorial-mall/pavers-grey*.jpg | memorial-mall (G1) | https://ambientcg.com/view?id=PavingStones099 | ambientCG (Lennart Demes) | CC0 |
+| Tan pavers + normal (tinted) | hifi/memorial-mall/pavers-tan*.jpg | memorial-mall (G1) | https://ambientcg.com/view?id=PavingStones114 | ambientCG (Lennart Demes) | CC0 |
+| Limestone | hifi/memorial-mall/limestone.jpg | memorial-mall (G1) | https://ambientcg.com/view?id=Concrete040 | ambientCG (Lennart Demes) | CC0 |
+| Mulch | hifi/memorial-mall/mulch.jpg | memorial-mall (G1) | https://ambientcg.com/view?id=WoodChips002 | ambientCG (Lennart Demes) | CC0 |
+| Bronze plaques atlas (generated; inscriptions transcribed from the David441491 Flickr photos; set in Times New Roman Bold) | hifi/memorial-mall/plaques.jpg | memorial-mall (G1) | generated, `reference/hifi/memorial-mall/tools/make_textures.py` | FolkTown | **needs-clearance**: raster of a system font (Times New Roman); inscription text from CC BY-NC-ND photos |
+| US / Indiana flags | hifi/memorial-mall/flags.jpg | memorial-mall (G1) | generated, `make_textures.py` | FolkTown | own work (public-domain designs) |
+| Granite 006A / 007A / 001A / 004A / 002A, baked | hifi/loeb-fountain/{basin-floor,bollard,ring-granite,cap}.jpg | loeb-fountain (G2) | https://ambientcg.com/view?id=Granite006A (and 007A, 001A, 004A, 002A) | ambientCG (Lennart Demes) | CC0 |
+| PMU brick and buff limestone (baked) | hotspots/union/brick-pmu.jpg, limestone-buff.jpg | union (G2) | procedural, `tools/g2-union-bake.py` | FolkTown | own work |
+| PMU north-wing rectified tile (far LOD on every Union face). The unused Street View tiles brick-tile-large.jpg, brick-tile.jpg, limestone-tile.jpg and east-gable.jpg, and colours.json, were deleted from the bundle on 1 Dec (integrator; no code referenced them; `tools/union-rectify.py` and `tools/union-brick-mosaic.py` can rebuild them) | hotspots/union/north-wing.jpg | union (G2) | Google Street View pano -6pw5fD2pW12NluOYWf8SQ (2009-06), rectified by `tools/union-rectify.py` | Google | **needs-clearance** (Street View imagery) |
+| Brick (Stewart, tinted) | hifi/stewart/brick.jpg | stewart (G2) | https://polyhaven.com/a/red_brick | Poly Haven (Rob Tuytel) | CC0 |
+| Clay roof tiles | hifi/stewart/tile.jpg | stewart (G2) | https://polyhaven.com/a/clay_roof_tiles_02 | Poly Haven | CC0 |
+| Limestone (brightened) | hifi/stewart/stone.jpg | stewart (G2) | https://polyhaven.com/a/beige_wall_001 | Poly Haven | CC0 |
+| Concrete paving | hifi/stewart/conc.jpg, hifi/hicks/conc.jpg | stewart, hicks (G2) | https://polyhaven.com/a/concrete_pavement | Poly Haven | CC0 |
+| Brick pavers (tinted) | hifi/stewart/pavers.jpg | stewart (G2) | https://polyhaven.com/a/herringbone_pavement_03 | Poly Haven | CC0 |
+| Brick (Hicks, low contrast) | hifi/hicks/brick.jpg | hicks (G2) | https://polyhaven.com/a/red_bricks_04 | Poly Haven | CC0 |
+| Grey pavers (cycleway) | hifi/hicks/pavers.jpg | hicks (G2) | https://polyhaven.com/a/brick_pavement_02 | Poly Haven | CC0 |
+| Grass | hifi/hicks/grass.jpg | hicks (G2) | https://ambientcg.com/view?id=Grass004 | ambientCG (Lennart Demes) | CC0 |
+| Bricks094 dark brick (col/nrm/rgh; tinted per building) | hifi/math/brick-dark-*.jpg | math, cl50, lawson, armory (G3 shared kit) | https://ambientcg.com/view?id=Bricks094 | ambientCG (Lennart Demes) | CC0 |
+| Concrete034 (col/nrm/rgh; limestone, concrete and paving, tinted) | hifi/math/concrete-*.jpg | G3 modules (shared kit) | https://ambientcg.com/view?id=Concrete034 | ambientCG (Lennart Demes) | CC0 |
+| RoofingTiles007 clay barrel tile (col/nrm/rgh) | hifi/recitation/clay-tile-*.jpg | recitation, armory (G3) | https://ambientcg.com/view?id=RoofingTiles007 | ambientCG (Lennart Demes) | CC0 |
+| Bricks101 colour + normal | hifi/g4-west/brick-red*.jpg | honors, hagle, bechtel, bcc (G4) | https://ambientcg.com/view?id=Bricks101 | ambientCG (Lennart Demes) | CC0 |
+| Bricks092 colour + normal | hifi/g4-west/brick-orange*.jpg | honors, hagle, bechtel, bcc (G4) | https://ambientcg.com/view?id=Bricks092 | ambientCG (Lennart Demes) | CC0 |
+| Bricks097 / Bricks085 / Bricks094 / Bricks066 colour + normal | hifi/g5-farwest/bricks0{97,85,94,66}-{c,n}.jpg | windsor, krach, tss, wiley, cordova (G5) | https://ambientcg.com/view?id=Bricks097 (and Bricks085, Bricks094, Bricks066) | ambientCG (Lennart Demes) | CC0 |
+| Concrete034, RoofingTiles003 colour + normal | hifi/g5-farwest/concrete034-*.jpg, roofingtiles003-*.jpg | windsor, krach, tss, wiley, cordova (G5) | https://ambientcg.com/view?id=Concrete034, https://ambientcg.com/view?id=RoofingTiles003 | ambientCG (Lennart Demes) | CC0 |
+| Red brick + normal | hifi/cary-quad/brick.jpg, brick_n.jpg | cary-quad, mackey (G6) | https://polyhaven.com/a/red_brick | Rob Tuytel (Poly Haven) | CC0 |
+| Slate roof + normal | hifi/cary-quad/roof.jpg, roof_n.jpg | cary-quad (G6) | https://polyhaven.com/a/roof_slates_02 | Rob Tuytel (Poly Haven) | CC0 |
+| Limestone / concrete | hifi/cary-quad/stone.jpg | cary-quad (G6) | https://polyhaven.com/a/concrete_wall_008 | Dario Barresi, Charlotte Baglioni (Poly Haven) | CC0 |
+| Fieldstone + normal | hifi/slayter/fieldstone.jpg, fieldstone_n.jpg | slayter (G6) | https://polyhaven.com/a/stone_wall_04 | Amal Kumar (Poly Haven) | CC0 |
+| Herringbone brick pavers + normal | hifi/stadium-mall/pavers.jpg, pavers_n.jpg | stadium-mall (G6) | https://polyhaven.com/a/herringbone_brick | Rob Tuytel (Poly Haven) | CC0 |
+| Drum head art (keyed Purdue logo + set type), near and far | hifi/props-drum/head.jpg, head-far.jpg | props-drum (G7) | https://www.flickr.com/photos/53276480@N07/37311067421 (baked by `reference/hifi/props-drum/bake-head.py`) | Maize & Blue Nation (photo); Purdue University (logo) | Photo CC BY 2.0 (credit); **needs-clearance**: Purdue trademark; Optima Bold lettering (Linotype system font raster) |
+| Drum shell panel (gold + diamonds) | hifi/props-drum/shell.jpg | props-drum (G7) | procedural, `bake-head.py` | FolkTown | own work |
+| Plane-tree bark | hifi/props-diversity-tree/bark.jpg | props-diversity-tree (G7) | https://ambientcg.com/view?id=Bark009 | ambientCG (Lennart Demes) | CC0 |
+| Painted trunk (letters drawn by `bake-tree.py` from the tour photo) | hifi/props-diversity-tree/trunk-paint.jpg | props-diversity-tree (G7) | https://ambientcg.com/view?id=Bark004 + https://ambientcg.com/view?id=Bark009 | ambientCG (Lennart Demes) / FolkTown | CC0 + own work (letter layout copied from a Purdue tour photo, which is needs-clearance) |
+| Bark relief normal map | hifi/props-diversity-tree/bark-normal.jpg | props-diversity-tree (G7) | https://ambientcg.com/view?id=Bark004 | ambientCG (Lennart Demes) | CC0 |
+| Leaf cluster card | hifi/props-diversity-tree/leaves.png | props-diversity-tree (G7) | https://ambientcg.com/view?id=LeafSet010 | ambientCG (Lennart Demes) | CC0 |
+| Boilermaker statue figure: MakeHuman base mesh, skeleton, weights, targets; posed and baked | hifi/props-statue/statue.glb, statue-far.glb | props-statue (G7) | https://github.com/makehumancommunity/makehuman | MakeHuman team (Data Collection AB, Joel Palmius, Jonas Hauquier et al.) | CC0 |
+| MakeHuman system assets male_casualsuit03, shoes03 (fitted, baked) | same GLBs | props-statue (G7) | https://files.makehumancommunity.org/asset_packs/makehuman_system_assets/makehuman_system_assets_cc0.zip | MakeHuman community | CC0 |
+| Hard hat, hammer, anvil, block, plate, pry bar (modelled in Blender) | same GLBs | props-statue (G7) | `tools/g7-statue-build.py` | FolkTown | own work |
+| Shared walk textures reused (grass, asphalt, leaves, dirt, concrete, pavers) | public/campus/walk/*.jpg | many modules | see § v2-environment above | — | as logged there |
+| OSM street-furniture extract | packages/map-tools/data/hifi-osm-extra.json | hifi zone bake (integrator) | OpenStreetMap contributors via https://overpass-api.de | OpenStreetMap contributors | ODbL 1.0 (attribution: © OpenStreetMap contributors) |
+| Baked zone | data/zones/hifi-campus.json | hifi-campus zone (integrator) | derived from OSM by `packages/map-tools/src/bake-region.py hifi-campus` | OpenStreetMap contributors | ODbL 1.0 (derived database; same attribution) |
+
+### Generated in code (no external asset)
+
+- **G1:** fountain relief, bench tiles, grating, water streaks, begonias, leaves and lattice (engineering-fountain); clock dial (belltower); lamps, racks, bikes, grasses and trees (`env/furniture.js`, `env/trees.js`).
+- **G2:** Union slate and membranes; the "THE UNION CLUB" lettering; the Union flag atlas.
+- **G3:** the "RECITATION BVILDING" inscription, the "LAWSON COMPUTER SCIENCE BUILDING" lettering, the FREEDOM / SQUARE pillar labels, the flag, monitor louvres and far-LOD bay atlases. Lawson and the Armory now use canvas textures plus the shared math/recitation kits. Their earlier Bricks085 (`hifi/lawson/`) and MetalPlates013 (`hifi/armory/`) folders were removed by G3.
+- **G4:** ashlar, panels, shingle, sidewalk, triangle paving, grass, sky env and lettering canvases (`lib/g4-west-kit.js`, `hagle.js`).
+- **G5:** far-LOD canvas window-grid texture on simple prisms (swaps at about 170 m).
+- **G7:** all 3rd & West textures (runtime canvases); bench perforated steel; statue pedestal, ground, shrubs, railings, light and plaque (`props-statue.js`); all police and CityBus geometry, liveries and lettering (`props-police.js`, `props-citybus.js`, `lib/g7-vehicles.js`).
+  - The PUPD badge, CityBus icon and wordmarks are hand-drawn approximations of Purdue / GLPTC trademarks: **needs-clearance**.
+- **Integrator:** street furniture, road markings, arena markers and the far-LOD shells.
+
+### Reference material (not shipped)
+
+These were used only for measuring, colour-matching and checking. None of them is in the game bundle.
+
+| Reference | Path | Source URL | Author | Licence |
+|---|---|---|---|---|
+| Bell Tower photos | reference/hifi/belltower/ | see `reference/hifi/belltower/sources.json` (Commons) | Abhijitsathe, Shocksingularity, Two Hearted River, Julian Herzog, Tstuddud et al. | CC BY 3.0 / CC0 / CC BY-SA 3.0 / CC BY 4.0 / PD, per file |
+| Hello Walk tour photo | reference/desktop-campus-map/Research/exterior-references/tour-Hello_Walk.jpg | owner folder (Purdue tour) | Purdue University | **needs-clearance** |
+| Memorial Mall / Hello Walk Flickr photos (14) | reference/hifi/memorial-mall/flickr-*.jpg | flickr.com/photos/97578613@N08 (13189556755, 13189850804, 39815986822, 49601919582); /39462315@N03/4640808439; /24075890@N00/74651143; /79578372@N00/1224514803; /21881956@N05 (11613208184, 11612881575, 11612908485, 11613609676, 6835707851); /36607954@N05 (3608678119, 3609466092, 3608638553) | David441491, rasputin243, agius, thoth188, vaxomatic, boilermakerWes | CC BY (agius, vaxomatic); CC BY-NC (rasputin243); CC BY-NC-SA (thoth188); CC BY-NC-ND (David441491, boilermakerWes) |
+| Limestone gateway pillars | reference/hifi/memorial-mall/commons-limestone-pillars-garbino.jpg | https://commons.wikimedia.org/wiki/File:Limestone_pillars_purdue.jpg | Guilherme Garbino | CC0 |
+| Memorial Mall Street View frames (4 panos) | data/raw/streetview/memorial-mall/ (gitignored) | Google Street View | Google | **needs-clearance** |
+| Union photos and postcards | reference/hifi/union/ | see `reference/hifi/union/sources.json`; Commons: Purdue_Memorial_Union_Purdue_University_2016_01.jpg, Purdue_Student_Union.JPG, the 2012-10-15 DD 02 and DD 33 photos, postcards 77506 and 77509, PurdueCampus_4.JPG | Julian Herzog; Amerique; Diego Delso (Poco a poco); Junkyardsparkle; Sekidoki | CC BY 4.0; CC BY 3.0; CC BY-SA 3.0; PD; PD |
+| Purdue tour photos (PMU, Loeb, Honors, Hagle, Bechtel, BCC, Greek, Police, CityBus) | reference/desktop-campus-map/Research/exterior-references/tour-*.jpg, reference/purdue-photos/ | owner folder / Purdue campus tour site | Purdue University | **needs-clearance** |
+| Stewart / Hicks Street View crops, pano, top-downs | reference/hifi/stewart/, reference/hifi/hicks/ | Google Maps / Street View | Google; Kaho Sakaue (user pano) | **needs-clearance** |
+| G3 building photos (about 70; math, cl50, lawson, armory, recitation) | reference/hifi/<id>/ | full lists in `reference/hifi/<id>/SOURCES.md`. Main ones: flickr.com/photos/68533579@N00/8247982 (walindsey, math); collections.lib.purdue.edu/campus/buildings/64 (Purdue, math); flickr /26329029@N06/27151728016, /26580278833, /27185084735 (artistmac, recitation and armory); flickr /44953908@N03/4176186789 (bellanox, recitation); flickr /40960234@N02/4427928628 (Purdue Admissions, cl50); flickr /21881956@N05/11612799265 (vaxomatic, cl50); flickr /99491151@N00/53919953513 (courthouselover, armory); purdue.edu newsroom 2026/Q2 armory renovation (Purdue, armory); flickr /82022259@N00/1131171263 (sarbruis, lawson); gibraltardesign.com Lawson portfolio page (Gibraltar Design); commons File:Lawson_Computer_Science_Building.jpg (Moon motif) | various | CC BY-SA 2.0 (artistmac), CC BY 2.0 (vaxomatic), CC BY-SA 4.0 (Moon motif); all-rights-reserved Flickr (walindsey, bellanox, Purdue Admissions, courthouselover, sarbruis), Purdue and Gibraltar photos are **needs-clearance** |
+| G3 Google top-down heights, Apple flyover, Street View panos | agent scratch (not committed) | Google Map Tiles / Apple Maps / Street View | Google; Apple | **needs-clearance** |
+| Hagle Hall architect photos (3) | reference/hifi/hagle/bd-*.jpg | https://browningday.com/wp-content/uploads/2023/03/Purdue-University-Hagle-Hall-Exterior-{Day-1,Evening-1,Evening-4}-scaled.jpg | Browning Day | **needs-clearance** |
+| G4 Mapillary street photos (hagle, honors, bcc, bechtel) | reference/hifi/{hagle,honors,bcc,bechtel}/mly-*.jpg | Mapillary pKeys listed in `docs/hifi/g4-west.md` § References | lectrician1, kennystier, other Mapillary contributors | CC BY-SA 4.0 |
+| IndianaMap 2023 orthophoto (Honors) | reference/hifi/honors/ortho-indianamap-2023.jpg | https://di-ingov.img.arcgis.com/arcgis/rest/services/DynamicWebMercator/Indiana_Current_Imagery/ImageServer | IndianaMap / State of Indiana | public (verify): **needs-clearance** until verified |
+| G5 Commons photos (Córdova, Windsor, Wood Hall postcard, Meredith South panoramas, Third Street) | reference/hifi/{windsor,cordova}/ | see `reference/hifi/g5-farwest/commons-sources.json` and `docs/hifi/g5-farwest.md` | Julian Herzog; KMart4Cite; Tichnor Brothers; Shocksingularity; JMoga11 | CC BY 4.0; CC BY-SA 4.0; PD; CC0; CC BY-SA 4.0 |
+| G5 Street View frames (11 Static API calls) and the `*-vs-sv.jpg` comparison shots | pano ids in `reference/hifi/g5-farwest/sv/log.json` (not committed); docs/hifi/shots/g5-farwest/*-vs-sv.jpg (9 files, committed: Google frames side by side with renders) | Google Street View Static API | Google | **needs-clearance** (the comparison shots are in the repo but not in the game bundle) |
+| G5 tour photos | reference/purdue-photos/tour-*.jpg | owner folder | Purdue University | **needs-clearance** |
+| Esri World Imagery aerial crops / orthos (G5 far west, G6 north, statue) | reference/hifi/props-statue/esri-aerial-crop.jpg; G5/G6 scratch (not committed); reference/hifi/{windsor,cordova}/aerial-*-overlay.jpg | https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer | Esri, Maxar et al. | **needs-clearance** |
+| Purdue ArcGIS historic-building footprints | data/raw/purdue-historic-buildings.geojson; hotspots/data/*.json (G5 rings) | Purdue ArcGIS | Purdue University | **needs-clearance** |
+| G6 Cary Quad photos (3) | reference/hifi/cary-quad/Cary_Quad_Purdue_University_2016_01/02/03.jpg | https://commons.wikimedia.org/wiki/File:Cary_Quad_Purdue_University_2016_01.jpg (and _02, _03) | Julian Herzog | CC BY 4.0 |
+| G6 Cary Quad and Spitzer Court | reference/hifi/cary-quad/Cary_Quad_and_Spitzer_Court_Purdue_University.jpg | https://commons.wikimedia.org/wiki/File:Cary_Quad_and_Spitzer_Court,_Purdue_University.png | Huw Williams (Huwmanbeing) | Public domain |
+| G6 Cary Quadrangle (old) | reference/hifi/cary-quad/Purdue_CaryQuadrangle.jpg | https://commons.wikimedia.org/wiki/File:Purdue_CaryQuadrangle.jpg | unknown | Public domain (author unknown: **needs-clearance** to confirm) |
+| G6 Mackey Arena photos (2) | reference/hifi/mackey/Mackey_Arena_Purdue_University_2016_01/02.jpg | https://commons.wikimedia.org/wiki/File:Mackey_Arena_Purdue_University_2016_01.jpg (and _02) | Julian Herzog | CC BY 4.0 |
+| G6 Mackey Arena | reference/hifi/mackey/Mackey_Arena.jpg | https://commons.wikimedia.org/wiki/File:Mackey_Arena.JPG | Netbymatt (en.wikipedia) | CC BY-SA 3.0 |
+| G6 Mackey Arena (MackeyA) | reference/hifi/mackey/MackeyA.jpg | https://commons.wikimedia.org/wiki/File:MackeyA.jpg | Family guy85 (en.wikipedia) | Public domain |
+| G6 Mackey Arena (old) | reference/hifi/mackey/Purdue_MackeyArena.jpg | https://commons.wikimedia.org/wiki/File:Purdue_MackeyArena.jpg | unknown | CC BY-SA 3.0 (author unknown: **needs-clearance** to confirm) |
+| G6 Slayter Center | reference/hifi/slayter/Slayter_center.jpg | https://commons.wikimedia.org/wiki/File:Slayter_center.jpg | unknown | CC BY-SA 3.0 (author unknown: **needs-clearance** to confirm) |
+| G6 Slayter Center 2016 | reference/hifi/slayter/Slayter_Center_for_the_Performing_Arts_Purdue_University_2016_01.jpg | https://commons.wikimedia.org/wiki/File:Slayter_Center_for_the_Performing_Arts_Purdue_University_2016_01.jpg | Julian Herzog | CC BY 4.0 |
+| G6 Gateway to the Future arch (4) | reference/hifi/stadium-mall/Gateway_to_the_Future_Arch_Purdue_University_2016_01..04.jpg | https://commons.wikimedia.org/wiki/File:Gateway_to_the_Future_Arch_Purdue_University_2016_01.jpg (and _02.._04) | Julian Herzog | CC BY 4.0 |
+| G6 Purdue arch in winter; Armstrong Hall through the arch | reference/hifi/stadium-mall/Purdue_University_Arch_in_Winter.jpg, Neil_Armstrong_Hall_Between_the_Purdue_Arch.jpg | https://commons.wikimedia.org/wiki/File:Purdue_University_Arch_in_Winter.jpg, https://commons.wikimedia.org/wiki/File:Neil_Armstrong_Hall_Between_the_Purdue_Arch.jpg | JMoga11 | CC BY-SA 4.0 |
+| G6 Purdue fieldhouse postcard (77515) | reference/hifi/stadium-mall/Purdue_fieldhouse_and_gymnasium_Purdue_University_West_Lafayette_Indiana_77515_.jpg | https://commons.wikimedia.org/wiki/File:Purdue_fieldhouse_and_gymnasium,_Purdue_University,_West_Lafayette,_Indiana_(77515).jpg | Tichnor Brothers, Publisher | Public domain |
+| G6 generated in code (no file) | hotspots/cary-quad.js, mackey.js, slayter.js, stadium-mall.js, lib/g6-north-kit.js | — | FolkTown | own work. Window glass, curtain wall, far-wall grid, standing seam, arch letters, plaques, the Mackey sign and pylon, and the "Spitzer Court" plaque. The Mackey sign and arch lettering reproduce Purdue names: **needs-clearance** (trademark) |
+| Boilermaker statue Mapillary photos | reference/hifi/props-statue/mapillary-*.jpg | https://www.mapillary.com/app/?pKey=320337316269232 (+2812524272357093, 472489897173342) | Mapillary contributors | CC BY-SA 4.0 |
+| CityBus photos (4) | reference/hifi/props-citybus/commons-*.jpg | https://commons.wikimedia.org/wiki/File:6002_-_Happy_Hollow_-_10-18-18_-1.jpg, File:CityBus-5009.jpg, File:CityBus_-5009.jpg, File:Lafayette_City_Bus.jpg | Balong48 (3); John Schanlaub | CC BY-SA 4.0 |
+| Lafayette CityBus 2006 | reference/hifi/props-citybus/commons-lafayette-citybus-2006.jpg | https://commons.wikimedia.org/wiki/File:Lafayette_CityBus.jpg | Marduk | Public domain |
+| PUPD Tahoe website image | reference/hifi/props-police/pupd-site-tahoe-2023.jpg | https://www.purdue.edu/ehps/police/images/765x300-car.png | Purdue University | **needs-clearance** (all rights reserved) |
+| 3rd & West photos (10) | reference/hifi/third-west/scb-*.jpg, es-*.jpg | https://scb.com/project/3rd-and-west/, https://educationsnapshots.com/projects/387577/3rd-west-at-purdue-university/ | SCB; Education Snapshots | **needs-clearance** |
+| Drum and diversity-tree references | reference/hifi/props-drum/, reference/hifi/props-diversity-tree/ | see each `SOURCES.md` | various | per file |
+
+### needs-clearance summary (hifi-campus)
+
+Shipped in the game:
+- Union north-wing Street View tile (far LOD). The four unused Union tiles and colours.json were deleted on 1 Dec.
+- Drum head: Purdue logo and Optima lettering.
+- Memorial Mall plaques: system-font raster, plus inscription text from NC-ND photos.
+- PUPD and CityBus marks drawn in code.
+- Diversity-tree lettering copied from a Purdue tour photo.
+- Purdue names drawn in code on G6 models: the Mackey Arena sign and the Gateway arch lettering (trademark).
+
+Reference only (not in the game bundle): Google Street View and Map Tiles, including the G5 `*-vs-sv.jpg` comparison shots in docs/hifi/shots/g5-farwest/; Apple Maps, Esri aerials, Purdue tour photos, architects' photos (Browning Day, SCB, Gibraltar), all-rights-reserved Flickr photos, Purdue ArcGIS footprints, the IndianaMap ortho (until verified) and the PUPD site image.
+
+<!-- alt-ledger:start (generated by tools/alt-assets-ledger.py, do not edit by hand) -->
+
+## high-fidelity-alternate teams
+
+Per-team asset lists, copied from each team report in `docs/alt/`. Anything marked unknown, all-rights-reserved, NC or ND is `needs-clearance` for the owner.
+
+### academic-core (from `docs/alt/academic-core.md`)
+
+| Asset | Source | Author | Licence |
+|---|---|---|---|
+| `academic-core/brick-*` | https://polyhaven.com/a/red_brick | Rob Tuytel (Poly Haven) | CC0 |
+| `academic-core/tile-*` | https://polyhaven.com/a/clay_roof_tiles_02 | Poly Haven | CC0 |
+| `academic-core/lime-*`, `limep-col` | https://polyhaven.com/a/beige_wall_001 | Poly Haven | CC0 |
+| `academic-core/univ-slate-*`, `univ-slatep-col` | https://polyhaven.com/a/roof_slates_03 (flower pattern painted in code) | Poly Haven | CC0 |
+| `academic-core/univ-rock-*` | https://polyhaven.com/a/rough_block_wall | Poly Haven | CC0 |
+| `engineering-fountain/pavers*` (reused) | see the engineering-fountain team report | as that report | as that report / needs-clearance if unknown |
+| `walk/grass-albedo.jpg` (reused for hedges) | existing repo asset | see `docs/assets.md` | as recorded there |
+| canvas begonia, lattice, far facades | generated in code | FolkTown | n/a |
+| Beering assets | see `docs/alt/academic-core/beering.md` | | |
+| Reference photos (not shipped) | `reference/alt/*/sources.txt` | various (listed above) | CC BY / CC BY-SA / PD; others needs-clearance |
+
+### airport (from `docs/alt/airport.md`)
+
+| Asset | Source | Author | Licence |
+|---|---|---|---|
+| Aeroways, buildings, fences | OpenStreetMap via the OSM API | OSM contributors | ODbL |
+| Ortho imagery (measurement, field mask) | IGIO / IndianaMap 2023 statewide orthoimagery | State of Indiana | public domain / CC0 |
+| `det-concrete.jpg` | https://ambientcg.com/view?id=Concrete042A | ambientCG (Lennart Demes) | CC0 |
+| `det-asphalt.jpg` | https://ambientcg.com/view?id=Asphalt026C | ambientCG (Lennart Demes) | CC0 |
+
+### context (from `docs/alt/context.md`)
+
+| Asset | Source | Author | Licence |
+|---|---|---|---|
+| Bricks086 | https://ambientcg.com/view?id=Bricks086 | ambientCG (Lennart Demes) | CC0 |
+| Bricks101 | https://ambientcg.com/view?id=Bricks101 | ambientCG (Lennart Demes) | CC0 |
+| Bricks008 (limestone ashlar) | https://ambientcg.com/view?id=Bricks008 | ambientCG (Lennart Demes) | CC0 |
+| Concrete034 | https://ambientcg.com/view?id=Concrete034 | ambientCG (Lennart Demes) | CC0 |
+| WoodSiding009 | https://ambientcg.com/view?id=WoodSiding009 | ambientCG (Lennart Demes) | CC0 |
+| CorrugatedSteel007A | https://ambientcg.com/view?id=CorrugatedSteel007A | ambientCG (Lennart Demes) | CC0 |
+| RoofingTiles003 | https://ambientcg.com/view?id=RoofingTiles003 | ambientCG (Lennart Demes) | CC0 |
+| Concrete031 | https://ambientcg.com/view?id=Concrete031 | ambientCG (Lennart Demes) | CC0 |
+| Building footprints and tags, trees, woods, roads, barriers, golf, playgrounds, towers (veg and land bakes) | https://overpass-api.de (OpenStreetMap) | OSM contributors | ODbL |
+
+### ui (from `docs/alt/ui.md`)
+
+No external assets used so far.
+
+### world (from `docs/alt/world.md`)
+
+| Asset | Source | Author | Licence |
+|---|---|---|---|
+| OSM extract (roads, buildings, landuse, water, trees) | https://overpass-api.de (OpenStreetMap) | OpenStreetMap contributors | ODbL 1.0 (attribution required) |
+| Bare-earth DEM | USGS 3DEP ImageServer, https://elevation.nationalmap.gov/arcgis/rest/services/3DEPElevation/ImageServer | USGS | Public domain |
+| Asphalt031 (1K colour, normal, roughness) | https://ambientcg.com/view?id=Asphalt031 | ambientCG (Lennart Demes) | CC0 |
+| Concrete034 (1K colour, normal, roughness) | https://ambientcg.com/view?id=Concrete034 | ambientCG (Lennart Demes) | CC0 |
+
+## high-fidelity-alternate reference photos
+
+Working copies in `reference/alt/<id>/` (used for measuring and, where noted in the team report, for facade textures). One line per file: file, source URL, author, licence.
+
+### beering (37 files, 37 needs-clearance)
+
+```text
+w01.jpg	https://bcrmco.com/wp-content/uploads/2024/07/DJI_0529-scaled.jpg	https://bcrmco.com/projects/beering-hall-purdue/	unknown (needs-clearance)	2560x1920
+w02.jpg	https://bcrmco.com/wp-content/uploads/2024/07/DJI_0527-2-scaled.jpg	https://bcrmco.com/projects/beering-hall-purdue/	unknown (needs-clearance)	2560x1920
+w03.jpg	https://bcrmco.com/wp-content/uploads/2024/07/DJI_0543-scaled.jpg	https://bcrmco.com/projects/beering-hall-purdue/	unknown (needs-clearance)	2560x1920
+w04.jpg	https://bcrmco.com/wp-content/uploads/2024/08/DJI_0528-1024x768.jpg	https://bcrmco.com/projects/beering-hall-purdue/	unknown (needs-clearance)	1024x768
+w05.jpg	https://bcrmco.com/wp-content/uploads/2024/08/DJI_0558-1024x768.jpg	https://bcrmco.com/projects/beering-hall-purdue/	unknown (needs-clearance)	1024x768
+w06.jpg	https://images.fineartamerica.com/images/artworkimages/mediumlarge/3/1-beering-hall-purdue-university-marsha-williamson-mohr.jpg	https://pixels.com/featured/1-beering-hall-purdue-university-marsha-williamson-mohr.html	unknown (needs-clearance)	900x593
+w07.jpg	https://images.fineartamerica.com/images/artworkimages/mediumlarge/3/2-beering-hall-purdue-university-marsha-williamson-mohr.jpg	https://pixels.com/featured/2-beering-hall-purdue-university-marsha-williamson-mohr.html	unknown (needs-clearance)	900x599
+w08.jpg	https://c8.alamy.com/comp/FX3AR5/beering-hall-of-liberal-arts-and-education-and-founders-park-purdue-FX3AR5.jpg	https://www.alamy.com/stock-photo-beering-hall-of-liberal-arts-and-education-and-founders-park-purdue-102107241.html	unknown (needs-clearance)	1300x954
+w09.jpg	https://c8.alamy.com/comp/FX2B20/beering-hall-of-liberal-arts-and-education-and-founders-park-purdue-FX2B20.jpg	alamy	unknown (needs-clearance)	1300x954
+w10.jpg	https://c8.alamy.com/comp/FX2B2H/beering-hall-of-liberal-arts-and-education-and-founders-parkpurdue-FX2B2H.jpg	alamy	unknown (needs-clearance)	1300x946
+w11.jpg	https://c8.alamy.com/comp/FX3AR6/beering-hall-of-liberal-arts-and-education-and-founders-park-purdue-FX3AR6.jpg	alamy	unknown (needs-clearance)	1300x954
+w12.jpg	https://c8.alamy.com/comp/HA0189/beering-hall-purdue-university-campus-west-lafayette-indiana-united-HA0189.jpg	alamy	unknown (needs-clearance)	866x1390
+w13.jpg	https://c8.alamy.com/comp/HA014J/loeb-fountain-purdue-university-campus-with-beering-hall-left-university-HA014J.jpg	alamy	unknown (needs-clearance)	1300x956
+w14.jpg	https://c8.alamy.com/comp/HA0158/loeb-fountain-purdue-university-campus-with-beering-hall-left-university-HA0158.jpg	alamy	unknown (needs-clearance)	1300x956
+w15.jpg	https://c8.alamy.com/comp/R9HYAD/beering-hall-with-snow-purdue-university-west-lafayette-indiana-united-states-R9HYAD.jpg	alamy	unknown (needs-clearance)	1300x956
+w16.jpg	https://c8.alamy.com/comp/R9HYAK/founders-park-in-spring-beering-hall-in-background-purdue-university-west-lafayette-indiana-united-states-R9HYAK.jpg	alamy	unknown (needs-clearance)	1300x956
+w17.jpg	https://l450v.alamy.com/450v/fx2b33/beering-hall-of-liberal-arts-and-education-purdue-university-west-fx2b33.jpg	alamy	unknown (needs-clearance)	450x319
+w18.jpg	https://education.purdue.edu/wp-content/uploads/2020/09/Beering-4.jpeg	https://education.purdue.edu/	unknown (needs-clearance)
+w19.jpg	https://activerain.com/image_store/uploads/6/6/5/3/9/ar13054681993566.jpg	https://activerain.com/blogsview/2297414/purdue-university---beering-hall	unknown (needs-clearance)	800x600
+w20.jpg	https://cla.purdue.edu/images2020/page-banners/beering_fountain.jpg	https://www.cla.purdue.edu/	unknown (needs-clearance)	1080x607
+w21.jpg	https://cla.purdue.edu/images2020/audience-banners/beering.jpg	https://www.cla.purdue.edu/	unknown (needs-clearance)	1200x800
+w23.jpg	https://cla.purdue.edu/communication/wp-content/uploads/2022/12/beering-hall-lambLO.jpg	cla.purdue.edu	unknown (needs-clearance)	800x533
+w24.jpg	https://www.cla.purdue.edu/academic/history/images/general-university-images/beering-hall-full.jpg	https://www.cla.purdue.edu/academic/history/index.html	unknown (needs-clearance)	1200x800
+w25.jpg	https://www.cla.purdue.edu/academic/history/images/news-images/beering-square-buffer.jpg	cla	unknown (needs-clearance)	650x360
+w26.jpg	https://live.staticflickr.com/1425/1465545063_9c65c8080f.jpg	https://www.flickr.com/photos/gaieios/1465545063/	unknown (needs-clearance)	499x334
+w27.jpg	https://live.staticflickr.com/2684/4066780490_42493dc943_z.jpg	https://www.flickr.com/photos/ataindy/4066780490/	unknown (needs-clearance)	640x427
+w30.jpg	https://live.staticflickr.com/3696/13190162494_44be6eb691.jpg	flickr	unknown (needs-clearance)	500x296
+w31.jpg	https://live.staticflickr.com/65535/52960416347_c73634279e_h.jpg	flickr	unknown (needs-clearance)	1600x1067
+w33.jpg	https://www.purdue.edu/newsroom/wp-content/uploads/2025/10/2025_KAL_2530_Beering.jpg	https://www.purdue.edu/newsroom/	unknown (needs-clearance)	876x493
+w34.jpg	https://aguyfromindiana.com/wp-content/uploads/2019/09/beering-hall-1.jpg	https://aguyfromindiana.com/2020/05/19/40k-word/	unknown (needs-clearance)	800x600
+w35.jpg	https://web.ics.purdue.edu/~msimons/images/campusscenes/Beering0876.jpg	web.ics.purdue.edu	unknown (needs-clearance)	600x391
+w36.jpg	https://www.purdue.edu/operations/wp-content/uploads/2024/09/Founders-Park-RJM-0474.jpg	purdue.edu/operations	unknown (needs-clearance)	1200x800
+w37.jpg	https://www.purdue.edu/academics/ogsps/wp-content/uploads/2025/07/Founders-Park-DSC3463.jpg	purdue.edu	unknown (needs-clearance)	1920x1278
+w39.jpg	https://bloximages.newyork1.vip.townnews.com/purdueexponent.org/content/tncms/assets/v3/editorial/2/0c/20cf0ee6-6e9e-5b28-9470-2cfb4498893e/6368594c71734.image.jpg?resize=666%2C500	purdueexponent	unknown (needs-clearance)	666x500
+w40.jpg	https://bloximages.newyork1.vip.townnews.com/purdueexponent.org/content/tncms/assets/v3/editorial/8/6a/86aa4050-1c2e-11e8-9722-7b33790bc520/5a9612e6d1341.image.jpg?resize=750%2C500	purdueexponent	unknown (needs-clearance)	750x500
+w41.jpg	https://bloximages.newyork1.vip.townnews.com/purdueexponent.org/content/tncms/assets/v3/editorial/2/25/2258c9c2-b8cb-11eb-b102-aba74fa50136/60a5509fe4e38.image.jpg	purdueexponent	unknown (needs-clearance)	1176x1762
+w42.jpg	https://localist-images.azureedge.net/photos/40217728193395/card@2x/46173948443d1a464d09536ff4cdde3b5fdb5a5d.jpg	https://events.purdue.edu/steven_c_beering_hall_of_lib_arts_ed	unknown (needs-clearance)	956x620
+```
+
+### campus (30 files, 0 needs-clearance)
+
+```text
+01.jpg	https://commons.wikimedia.org/wiki/File:Ardilla_zorro_oriental_(Sciurus_niger),_Purdue_University,_West_Lafayette,_Indiana,_Estados_Unidos,_2012-10-15,_DD_18.jpg	Diego Delso	CC BY-SA 3.0	1431x948
+02.jpg	https://commons.wikimedia.org/wiki/File:Purdue_University,_West_Lafayette,_Indiana,_Estados_Unidos,_2012-10-15,_DD_01.jpg	Diego Delso	CC BY-SA 3.0	3500x2551
+03.jpg	https://commons.wikimedia.org/wiki/File:Purdue_University,_West_Lafayette,_Indiana,_Estados_Unidos,_2012-10-15,_DD_02.jpg	Diego Delso	CC BY-SA 3.0	2719x3716
+04.jpg	https://commons.wikimedia.org/wiki/File:Purdue_University,_West_Lafayette,_Indiana,_Estados_Unidos,_2012-10-15,_DD_03.jpg	Diego Delso	CC BY-SA 3.0	3500x2551
+05.jpg	https://commons.wikimedia.org/wiki/File:Purdue_University,_West_Lafayette,_Indiana,_Estados_Unidos,_2012-10-15,_DD_04.jpg	Diego Delso	CC BY-SA 3.0	3500x2551
+06.jpg	https://commons.wikimedia.org/wiki/File:Purdue_University,_West_Lafayette,_Indiana,_Estados_Unidos,_2012-10-15,_DD_05.jpg	Diego Delso	CC BY-SA 3.0	4504x3357
+07.jpg	https://commons.wikimedia.org/wiki/File:Purdue_University,_West_Lafayette,_Indiana,_Estados_Unidos,_2012-10-15,_DD_06.jpg	Diego Delso	CC BY-SA 3.0	5135x3500
+08.jpg	https://commons.wikimedia.org/wiki/File:Purdue_University,_West_Lafayette,_Indiana,_Estados_Unidos,_2012-10-15,_DD_07.jpg	Diego Delso	CC BY-SA 3.0	5322x3649
+09.jpg	https://commons.wikimedia.org/wiki/File:Purdue_University,_West_Lafayette,_Indiana,_Estados_Unidos,_2012-10-15,_DD_08.jpg	Diego Delso	CC BY-SA 3.0	3198x3549
+10.jpg	https://commons.wikimedia.org/wiki/File:Purdue_University,_West_Lafayette,_Indiana,_Estados_Unidos,_2012-10-15,_DD_09.jpg	Diego Delso	CC BY-SA 3.0	4009x3376
+11.jpg	https://commons.wikimedia.org/wiki/File:Purdue_University,_West_Lafayette,_Indiana,_Estados_Unidos,_2012-10-15,_DD_11.jpg	Diego Delso	CC BY-SA 3.0	5504x3062
+12.jpg	https://commons.wikimedia.org/wiki/File:Purdue_University,_West_Lafayette,_Indiana,_Estados_Unidos,_2012-10-15,_DD_12.jpg	Diego Delso	CC BY-SA 3.0	5536x3682
+13.jpg	https://commons.wikimedia.org/wiki/File:Purdue_University,_West_Lafayette,_Indiana,_Estados_Unidos,_2012-10-15,_DD_13.jpg	Diego Delso	CC BY-SA 3.0	5439x3626
+14.jpg	https://commons.wikimedia.org/wiki/File:Purdue_University,_West_Lafayette,_Indiana,_Estados_Unidos,_2012-10-15,_DD_15.jpg	Diego Delso	CC BY-SA 3.0	2600x3361
+15.jpg	https://commons.wikimedia.org/wiki/File:Purdue_University,_West_Lafayette,_Indiana,_Estados_Unidos,_2012-10-15,_DD_16.jpg	Diego Delso	CC BY-SA 3.0	3062x4349
+16.jpg	https://commons.wikimedia.org/wiki/File:Purdue_University,_West_Lafayette,_Indiana,_Estados_Unidos,_2012-10-15,_DD_17.jpg	Diego Delso	CC BY-SA 3.0	3551x3193
+17.jpg	https://commons.wikimedia.org/wiki/File:Purdue_University,_West_Lafayette,_Indiana,_Estados_Unidos,_2012-10-15,_DD_19.jpg	Diego Delso	CC BY-SA 3.0	4680x2847
+18.jpg	https://commons.wikimedia.org/wiki/File:Purdue_University,_West_Lafayette,_Indiana,_Estados_Unidos,_2012-10-15,_DD_20.jpg	Diego Delso	CC BY-SA 3.0	4726x3014
+19.jpg	https://commons.wikimedia.org/wiki/File:Purdue_University,_West_Lafayette,_Indiana,_Estados_Unidos,_2012-10-15,_DD_22.jpg	Diego Delso	CC BY-SA 3.0	4594x2980
+20.jpg	https://commons.wikimedia.org/wiki/File:Purdue_University,_West_Lafayette,_Indiana,_Estados_Unidos,_2012-10-15,_DD_23.jpg	Diego Delso	CC BY-SA 3.0	4914x3250
+21.jpg	https://commons.wikimedia.org/wiki/File:Purdue_University,_West_Lafayette,_Indiana,_Estados_Unidos,_2012-10-15,_DD_24.jpg	Diego Delso	CC BY-SA 3.0	4894x3504
+22.jpg	https://commons.wikimedia.org/wiki/File:Purdue_University,_West_Lafayette,_Indiana,_Estados_Unidos,_2012-10-15,_DD_25.jpg	Diego Delso	CC BY-SA 3.0	2783x4460
+23.jpg	https://commons.wikimedia.org/wiki/File:Purdue_University,_West_Lafayette,_Indiana,_Estados_Unidos,_2012-10-15,_DD_26.jpg	Diego Delso	CC BY-SA 3.0	5190x3447
+24.jpg	https://commons.wikimedia.org/wiki/File:Purdue_University,_West_Lafayette,_Indiana,_Estados_Unidos,_2012-10-15,_DD_27.jpg	Diego Delso	CC BY-SA 3.0	5116x2779
+25.jpg	https://commons.wikimedia.org/wiki/File:Purdue_University,_West_Lafayette,_Indiana,_Estados_Unidos,_2012-10-15,_DD_28.jpg	Diego Delso	CC BY-SA 3.0	5404x3175
+26.jpg	https://commons.wikimedia.org/wiki/File:Purdue_University,_West_Lafayette,_Indiana,_Estados_Unidos,_2012-10-15,_DD_29.jpg	Diego Delso	CC BY-SA 3.0	5359x3369
+27.jpg	https://commons.wikimedia.org/wiki/File:Purdue_University,_West_Lafayette,_Indiana,_Estados_Unidos,_2012-10-15,_DD_30.jpg	Diego Delso	CC BY-SA 3.0	2720x4187
+28.jpg	https://commons.wikimedia.org/wiki/File:Purdue_University,_West_Lafayette,_Indiana,_Estados_Unidos,_2012-10-15,_DD_31.jpg	Diego Delso	CC BY-SA 3.0	5209x2901
+29.jpg	https://commons.wikimedia.org/wiki/File:Purdue_University,_West_Lafayette,_Indiana,_Estados_Unidos,_2012-10-15,_DD_33.jpg	Diego Delso	CC BY-SA 3.0	4629x3198
+30.jpg	https://commons.wikimedia.org/wiki/File:Hall_of_Music_and_administration_building,_Purdue_University,_West_Lafayette,_Indiana_(77510).jpg	Tichnor Brothers, Publisher	Public domain	3353x2175
+```
+
+### cary-quad (2 files, 2 needs-clearance)
+
+```text
+cary-cqs-south-gate-tower-from-stadium-ave-housing-01.jpg | https://www.housing.purdue.edu/my-housing/options/residence-halls/cary-quad.html | https://www.housing.purdue.edu/images/_hero/ur-caryquad3.jpg | Purdue University Housing | unknown, needs-clearance
+cary-cqs-south-gate-tower-forecourt-housing-02.jpg | https://www.housing.purdue.edu/my-housing/options/residence-halls/index.html | https://www.housing.purdue.edu/images/_hero/caryquad.jpg | Purdue University Housing | unknown, needs-clearance
+```
+
+### ford (1 files, 1 needs-clearance)
+
+```text
+ford-south-plaza-glass-wall-curved-prow-scholer-01.jpg | http://www.scholer.com/portfolio/education/colleges_universities/pu_wl/ford_dining.html | http://www.scholer.com/images/portfolio/education/colleges_universities/pu_wl/ford_dining/0201-17.jpg | Scholer Corporation (architect) | unknown, needs-clearance
+```
+
+### heavilon-site (7 files, 7 needs-clearance)
+
+```text
+w01.jpg	https://bloximages.newyork1.vip.townnews.com/purdueexponent.org/content/tncms/assets/v3/editorial/2/08/208d5856-f46d-11ef-9cdd-036a13b4e356/67bf595ca6969.image.jpg	Purdue Exponent 2025-02 Heavilon green space	unknown (needs-clearance)	1763x1175
+w02.jpg	https://substackcdn.com/image/fetch/$s_!ypvN!,f_auto,q_auto:good,fl_progressive:steep/https://substack-post-media.s3.amazonaws.com/public/images/b3ce5545-deb9-48ef-8b50-520ee19ef429_4032x3024.jpeg	basedinlafayette Dave Bangert	unknown (needs-clearance)	4032x3024
+w03.jpg	https://photos.smugmug.com/2024-Photos/2024-Purdue/i-87nJXxd/0/KXWsXXFCCqtDKMk2XLfv2wcL4dwZ7fKcJJMMQKXfF/L/DAW08522-L.jpg	Dave Wegiel pinolaphoto 2024-11	unknown (needs-clearance)	800x534
+w04 https://engineering.purdue.edu/ECN/WebCam/cam91/2025_09_16_13_30.jpg | https://engineering.purdue.edu/ECN/WebCam/cam91/grid | ECN webcam cam91 2025_09_16_13_30 (needs-clearance)
+w05 https://engineering.purdue.edu/ECN/WebCam/cam91/2025_05_15_13_00.jpg | https://engineering.purdue.edu/ECN/WebCam/cam91/grid | ECN webcam cam91 2025_05_15_13_00 (needs-clearance)
+w06 https://engineering.purdue.edu/ECN/WebCam/cam91/2024_12_15_13_00.jpg | https://engineering.purdue.edu/ECN/WebCam/cam91/grid | ECN webcam cam91 2024_12_15_13_00 (needs-clearance)
+w09 https://engineering.purdue.edu/ECN/WebCam/cam91/2025_09_16_08_30.jpg | needs-clearance
+```
+
+### hovde (9 files, 1 needs-clearance)
+
+```text
+01.jpg	https://commons.wikimedia.org/wiki/File:Engineering_Fountain_Purdue_University_2016_01.jpg	Julian Herzog (Website)	CC BY 4.0	8816x4487
+02.jpg	https://commons.wikimedia.org/wiki/File:Engineering_Fountain_Purdue_University_2016_02.jpg	Julian Herzog (Website)	CC BY 4.0	5374x3322
+03.jpg	https://commons.wikimedia.org/wiki/File:Engineering_Fountain_Purdue_University_2016_03.jpg	Julian Herzog (Website)	CC BY 4.0	5968x3638
+04.jpg	https://commons.wikimedia.org/wiki/File:Frederick_L_Hovde_Hall_of_Administration_Purdue_University_2016_01.jpg	Julian Herzog (Website)	CC BY 4.0	5780x3858
+05.jpg	https://commons.wikimedia.org/wiki/File:Frederick_L_Hovde_Hall_of_Administration_Purdue_University_2016_02.jpg	Julian Herzog (Website)	CC BY 4.0	5672x3899
+06.jpg	https://commons.wikimedia.org/wiki/File:Hovde_Hall_of_Administration_-_panoramio.jpg	Bohao Zhao	CC BY 3.0	4000x3000
+07.jpg	https://commons.wikimedia.org/wiki/File:Purdue_HovdeHall.jpg	unknown	Public domain	800x600
+21.jpg	https://commons.wikimedia.org/wiki/File:EngineeringMall.jpg	Tstuddud at English Wikipedia	Public domain	2560x1920
+22.jpg	https://commons.wikimedia.org/wiki/File:Purdue_Egrfountain_jc.jpg	Geek404	CC BY-SA 3.0	2722x1814
+```
+
+### krannert (2 files, 0 needs-clearance)
+
+```text
+01.jpg	https://commons.wikimedia.org/wiki/File:Krannert_School_of_Management.JPG	Amerique	CC BY 3.0	2592x1944
+02.jpg	https://commons.wikimedia.org/wiki/File:Purdue_5.JPG	User:Deepak	CC BY-SA 3.0	640x480
+```
+
+### owen (1 files, 1 needs-clearance)
+
+```text
+owen-wing-courtyard-entrance-housing-01.jpg | https://www.housing.purdue.edu/my-housing/options/residence-halls/owen.html | https://www.housing.purdue.edu/images/_hero/owen-exterior.jpg | Purdue University Housing | unknown, needs-clearance
+```
+
+### rawls (1 files, 0 needs-clearance)
+
+```text
+01.jpg	https://commons.wikimedia.org/wiki/File:Rawls_Hall,_Purdue_University.png	Huw Williams (Huwmanbeing)	Public domain	2500x1500
+```
+
+### stanley-coulter (9 files, 9 needs-clearance)
+
+```text
+w01.jpg	https://live.staticflickr.com/3687/19049161634_34e1eb3791_b.jpg	https://www.flickr.com/photos/rickm15/19049161634	unknown (needs-clearance)	1024x669
+w02.jpg	https://live.staticflickr.com/65535/53918811592_9cbd7d3589_b.jpg	https://www.flickr.com/photos/courthouselover/53918811592	unknown (needs-clearance)	1024x525
+w03.jpg	https://localist-images.azureedge.net/photos/40247450408613/card@2x/22c15906673f6d9fd4fe9b74846dd0d5828e2447.jpg	https://events.purdue.edu/stanley_coulter_hall	unknown (needs-clearance)	956x620
+w06.jpg	https://images.fineartamerica.com/images/artworkimages/mediumlarge/3/stanley-coulter-hall-and-bell-tower-purdue-university-indiana-marsha-williamson-mohr.jpg	https://fineartamerica.com/featured/stanley-coulter-hall-and-bell-tower-purdue-university-indiana-marsha-williamson-mohr.html	unknown (needs-clearance)	900x598
+w07.jpg	https://images.fineartamerica.com/images/artworkimages/mediumlarge/3/math-science-class-of-1950-and-stanley-coulter-buildings-purdue-university-indiana-marsha-williamson-mohr.jpg	https://fineartamerica.com/featured/math-science-class-of-1950-and-stanley-coulter-buildings-purdue-university-indiana-marsha-williamson-mohr.html	unknown (needs-clearance)	900x590
+w08.jpg	https://www.mensetmanus.net/inspiration/purdue-interaction-garden/bigimages/anglefront.jpg	https://www.mensetmanus.net/inspiration/purdue-interaction-garden/page2.shtml	unknown (needs-clearance)	600x479
+w09.jpg	https://www.mensetmanus.net/inspiration/purdue-interaction-garden/bigimages/sideright.jpg	https://www.mensetmanus.net/inspiration/purdue-interaction-garden/	unknown (needs-clearance)	600x479
+w10.jpg	https://mensetmanus.nfshost.com/inspiration/purdue-interaction-garden/bigimages/straightfront.jpg	https://mensetmanus.nfshost.com/inspiration/purdue-interaction-garden/	unknown (needs-clearance)	600x479
+w15.jpg	https://collections.lib.purdue.edu/timelines/storage/puhistorical/StanleyCoulterHall.jpg	https://collections.lib.purdue.edu/timelines/puhistorical	unknown (needs-clearance)	315x180
+```
+
+### tarkington (1 files, 1 needs-clearance)
+
+```text
+tarkington-wing-corner-and-center-block-housing-01.jpg | https://www.housing.purdue.edu/my-housing/options/residence-halls/tarkington.html | https://www.housing.purdue.edu/images/_hero/tarkington-exterior.jpg | Purdue University Housing | unknown, needs-clearance
+```
+
+### univ (9 files, 2 needs-clearance)
+
+```text
+01.jpg	https://commons.wikimedia.org/wiki/File:2816_px_-_University_Hall_Purdue_University_Fall_2006.JPG	Abhijitsathe	CC BY 3.0	2816x2112
+02.jpg	https://commons.wikimedia.org/wiki/File:Purdue_University_Hall_-_panoramio.jpg	Bohao Zhao	CC BY 3.0	4000x3000
+03.jpg	https://commons.wikimedia.org/wiki/File:Purdue_University,_West_Lafayette,_Indiana,_Estados_Unidos,_2012-10-15,_DD_08.jpg	Diego Delso	CC BY-SA 3.0	3198x3549
+04.jpg	https://commons.wikimedia.org/wiki/File:Purdue_University,_West_Lafayette,_Indiana,_Estados_Unidos,_2012-10-15,_DD_09.jpg	Diego Delso	CC BY-SA 3.0	4009x3376
+05.jpg	https://commons.wikimedia.org/wiki/File:Purdue_UniversityHall.jpg	unknown	Public domain	800x600
+06.jpg	https://commons.wikimedia.org/wiki/File:University_Hall_Purdue_University_2016_01.jpg	Julian Herzog (Website)	CC BY 4.0	5450x3738
+07.jpg	https://commons.wikimedia.org/wiki/File:University_Hall_Purdue_University_2016_02.jpg	Julian Herzog (Website)	CC BY 4.0	4731x3827
+08.jpg	https://commons.wikimedia.org/wiki/File:University_Hall_Purdue_University_2016_03.jpg	Julian Herzog (Website)	CC BY 4.0	4608x3570
+09.jpg	https://commons.wikimedia.org/wiki/File:UniversityHall.JPG	unknown	Public domain	2560x1920
+```
+
+### wiley (5 files, 5 needs-clearance)
+
+```text
+wiley-hall-center-entrance-housing-01.jpg | https://www.housing.purdue.edu/my-housing/options/residence-halls/wiley.html | https://www.housing.purdue.edu/images/_hero/20251210_wiley-hall-exterior-hero.jpg | Purdue University Housing | unknown, needs-clearance
+wiley-hall-center-block-lounge-housing-02.jpg | https://www.housing.purdue.edu/my-housing/options/residence-halls/index.html | https://www.housing.purdue.edu/images/_hero/wiley-exterior.jpg | Purdue University Housing | unknown, needs-clearance
+wiley-dining-south-gable-and-east-wing-scholer-01.jpg | http://www.scholer.com/portfolio/education/colleges_universities/pu_wl/wiley_dining.html | http://www.scholer.com/images/portfolio/education/colleges_universities/pu_wl/wiley_dining/0510-07.jpg | Scholer Corporation (architect) | unknown, needs-clearance
+wiley-dining-west-gable-entrance-plaza-uns-2008.jpg | https://web.archive.org/web/2024/https://www.purdue.edu/uns/x/2008b/080731GlebeOpening.html | https://www.purdue.edu/uns/images/+2008/wiley-ext.jpg | Purdue News Service (Jim Schenke?) | unknown, needs-clearance
+wiley-dining-west-gable-detail-ribbon-uns-2008.jpg | https://web.archive.org/web/2024/https://www.purdue.edu/uns/x/2008b/080731GlebeOpening.html | https://www.purdue.edu/uns/images/+2008/dining-court-ribbon.jpg | Purdue News Service | unknown, needs-clearance
+```
+
+<!-- alt-ledger:end -->

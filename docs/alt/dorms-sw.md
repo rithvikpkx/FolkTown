@@ -7,7 +7,7 @@ Branch `alt/dorms-sw`. The modules live in `packages/saltline/src/campus/hotspot
 | `hillenbrand` | Hillenbrand Hall + Hillenbrand Dining Court | [-1066, 66] | (-1050.3, 4), looking north up the entrance walk | 74.6k / 681 | 33 / 10 | shipped |
 | `south-hall` | South Hall (2026) | [-1068, 150] | courtyard | 53.1k / 93 | 32 / 6 | shipped |
 | `earhart` | Earhart Hall + Earhart Dining Court | [-922, 162] | (-937, 211), looking north at the statue plaza | 43.1k / 176 | 32 / 16 | shipped |
-| `shreve` | Shreve Hall | [-922, 55] | (-925, 2), looking south across the front lawn | 38.3k / 184 | 30 / 15 | shipped |
+| `shreve` | Shreve Hall | [-922, 55] | (-925, 2), looking south across the front lawn | 44.6k / 184 | 31 / 15 | shipped |
 | `harrison` | Harrison Hall | about [-1075, 248] | | | | to do |
 | `mccutcheon` | McCutcheon Hall | about [-1185, 249] | | | | to do |
 
@@ -18,7 +18,8 @@ The team's texture folder `public/campus/hifi/alt-dorms-sw/` holds 2.6 MB in tot
 - `hotspots/lib/alt-dorms-sw-kit.js` is the kit. It builds walls with real window holes and reveals, a glass atlas with interior variety, storefronts, roofs with parapets and rooftop units, stalls, cars, lamps, bike racks, hedges, beds, `ringPlaza` paver annuli, far-LOD materials and `finish()`.
 - `hotspots/lib/alt-dorms-sw-site-hill.js` and `-site-es.js` hold the OSM and ortho site data: walks, parking, trees, bikes and misc.
 - `hotspots/lib/alt-dorms-sw-es.js` holds `buildTwin()`, the builder shared by the 1950s twins Earhart and Shreve.
-- No module lays its own lawn plane or far ground: the shared terrain grass shows through the flattened pad, so each site blends into the world grass with no hard square edge (coordinator critique, 2 Dec). Walks, plazas, lots and beds sit on top.
+- No module lays a lawn plane over its whole pad: the shared terrain grass shows through the flattened pad, so each site blends into the world grass with no hard square edge (coordinator critique, 2 Dec). Walks, plazas, lots and beds sit on top. Shreve onwards add `siteKit().lawns()`: textured, mottled lawns only on the OSM grass areas between walks (`K.lawnPoly`), coloured to sit on the world grass.
+- `tools/alt-dorms-sw/world-shots.mjs` (team copy of `tools/alt-world-shots.mjs`, poses in `world-poses.json`) takes walk-mode shots; a pose's `at` fast-travels there first, because hotspots far from the spawn are hidden.
 - `tools/alt-dorms-sw/` holds the data scripts. They handle the OSM parse, ring heights from LiDAR, ortho crops, site export, reference sheets and photo|render pairs (`pair.py`).
 - `tools/hifi-poses/alt-dorms-sw.json` holds the shot poses.
 
@@ -96,6 +97,15 @@ The team's texture folder `public/campus/hifi/alt-dorms-sw/` holds 2.6 MB in tot
 - The front wing face is simplified to one plane at z 28.8 (OSM has the ends 1 m back), and its height is a uniform 7.0 m where LiDAR shows 5.0 to 7.0.
 - The tall precast-clad pier beside the entry (photos 02, 06) is omitted.
 - The dock and rear are generic (no photos); tower side-door positions are from OSM entrance nodes.
+- The `clear` pad removes the walk-mode grass blades inside the site, so the textured lawns are flat close up; far tree impostors use the global species sizes, not the per-tree scale.
+
+**Polish (coordinator critique, 2 Dec):**
+- The front wing is grey metal panel with tall upper ribbon glazing (photo 09), via a new `wing` option on `buildTwin()`; Earhart keeps its pink-beige cast stone.
+- The X of wide lawn walks is Chaikin-smoothed into curves (2.9 m wide).
+- Mottled textured lawns on the OSM grass areas (`K.lawnPoly`: grass-albedo map, per-cell vertex colour noise, dry patches, shade under each crown), clipped to the pad; they blend with the world grass in the walk-mode aerial.
+- Mature trees with dark branching trunks (per-site species tuning `TREE_SP` over the shared `buildWalkTrees`); the row in front of the connector is young ornamental pears, so the glazed connector shows between the towers as in photo 01.
+- Dense mixed shrub and grass beds against the wing, and the store-door terrace: a concrete platform with guard rails, a galvanised steel stair parallel to the front, and a 10 m concrete ramp with a steel rail along the glazing.
+- Now 44.6k tris near, 184 far, 31 draws. `sr-1-front` and `sr-6-eye` are walk-mode shots (`tools/alt-dorms-sw/world-shots.mjs`, which fast-travels first so the hotspot is in range).
 
 ## Assets
 

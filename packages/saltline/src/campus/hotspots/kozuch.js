@@ -7,7 +7,7 @@
 // CENTER caps on the fascia; behind it the indoor practice field under a light grey gabled metal roof.
 // Built in a frame turned 0.0517 rad so the north wall runs along local x.
 import { DoubleSide, Group, MeshStandardMaterial } from 'three';
-import { Buf, std } from './lib/common.js';
+import { Buf, rng, std } from './lib/common.js';
 import { canvasTex, lodPump, sumTris } from './lib/g7-extras-kit.js';
 import { blockText, boxL, brickTex, concreteTex, drapeRect, fillRing, frame, hex, panelTex, qn, ringArea, tn, wall } from './lib/alt-athletics-kit.js';
 import data from './data/athletics-bldgs.json';
@@ -23,6 +23,17 @@ const PAV = { x0: -17.2, x1: 26.1, z0: 93.5, z1: 101.8, h: 6.8 }; // entrance pa
 const BARN = { x0: -34, x1: 90.1, z0: -92.6, z1: -37.2, eave: 15, ridge: 26 }; // indoor practice field
 const ANX = { x0: -84.5, x1: -34, z0: -92.9, z1: -59.5, h: 9.6 }; // west annex
 
+function slabTex(base = '#d6d1c6') { // warm light broom-finished concrete, tile split 2 x 2 by sawn control joints
+  return canvasTex(256, 256, (g, w, h) => {
+    const R = rng(29); g.fillStyle = base; g.fillRect(0, 0, w, h);
+    for (let y = 0; y < h; y += 2) { g.fillStyle = `rgba(90,85,75,${0.015 + R() * 0.03})`; g.fillRect(0, y, w, 1); } // broom lines
+    for (let i = 0; i < 900; i++) { const v = 170 + R() * 70 | 0; g.fillStyle = `rgba(${v},${v - 2},${v - 8},.10)`; g.fillRect(R() * w, R() * h, 1 + R() * 2, 1 + R() * 2); }
+    for (const t of [0, w / 2]) {
+      g.fillStyle = 'rgba(70,66,60,.55)'; g.fillRect(t, 0, 2, h); g.fillRect(0, t, w, 2);
+      g.fillStyle = 'rgba(255,255,250,.25)'; g.fillRect(t + 2, 0, 1, h); g.fillRect(0, t + 2, w, 1);
+    }
+  });
+}
 function ribTex(base, ribs = 13) { // ribbed metal cladding, 4 m tile: lit crest, shadowed flank, flat pan
   return canvasTex(256, 256, (g, w, h) => {
     g.fillStyle = base; g.fillRect(0, 0, w, h);
@@ -75,6 +86,7 @@ export async function build(G = {}) {
     char: std({ map: ribTex('#3e4145', 16),  vertexColors: true, roughness: 0.6, metalness: 0.2 }),
     brick: std({ map: brickTex(31, [118, 44, 36]), vertexColors: true, roughness: 0.9 }),
     conc: std({ map: concreteTex(9, '#c9c6bf'), vertexColors: true, roughness: 0.9 }),
+    slab: std({ map: slabTex(), vertexColors: true, roughness: 0.88 }),
     ribbon: std({ map: ribbonTex(), roughness: 0.15, metalness: 0.5 }),
     trans: std({ map: transTex(), roughness: 0.5, emissive: 0x30363a, emissiveIntensity: 0.35 }),
     roof: std({ map: panelTex('#bfc4c7', 0.5), vertexColors: true, roughness: 0.5, metalness: 0.2, side: DoubleSide }),
@@ -174,7 +186,7 @@ export async function build(G = {}) {
     // projecting charcoal fascia across the whole front, wrapping the east end
     boxL(NB.char, x0, x1 + 0.4, 4.6, h, z1, z1 + 0.4, c.w, 0.25, { sides: "swe" });
     qn(NB.char, [x0, 4.6, z1], [x1 + 0.4, 4.6, z1], [x1 + 0.4, 4.6, z1 + 0.4], [x0, 4.6, z1 + 0.4], [0, -1, 0], undefined, c.soff);
-    fillRing(NB.conc, COURT, 0.03, c.w, false, 0.25); // forecourt paving
+    fillRing(NB.slab, COURT, 0.03, c.w, false, 0.25); // forecourt paving: warm light concrete, 2 m slabs
     // west and east ends: brick lower, charcoal above
     for (const [x, nx] of [[x0, -1], [x1, 1]]) {
       wall(NB.brick, [x, z1], [x, z0], yLow, nx > 0 ? 5.4 : 4.6, [nx, 0], 0.5, c.w);
@@ -202,7 +214,7 @@ export async function build(G = {}) {
       }
     }
     // entrance plaza slab
-    fillRing(NB.conc, [[x0 - 6, z1 + 0.3], [x1 + 2, z1 + 0.3], [x1 + 2, z1 + 9], [x0 - 6, z1 + 9]], Math.max(0.02, ter(4, z1 + 4) + 0.02), c.d, false, 0.5);
+    fillRing(NB.slab, [[x0 - 6, z1 + 0.3], [x1 + 2, z1 + 0.3], [x1 + 2, z1 + 9], [x0 - 6, z1 + 9]], Math.max(0.02, ter(4, z1 + 4) + 0.02), c.w, false, 0.25);
     solids.push({ poly: [[x0, z0], [x1, z0], [x1, z1], [x0, z1]].map(W), topY: Y0 + h });
   }
 

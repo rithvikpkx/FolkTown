@@ -6,6 +6,7 @@ import { std } from './common.js';
 import { canvasTex } from './g7-extras-kit.js';
 import { farTex } from './g5-farwest-kit.js';
 import { brickTex } from './alt-dorms-w-tudor.js';
+import { leafMat } from './alt-dorms-w-fh.js';
 import data from '../data/alt-dorms-w.json';
 
 export const BRK = [1.626, 1.084]; // brick tile (same as the Tudor kit: 8 bricks x 16 courses)
@@ -20,6 +21,7 @@ export function modernMats(o = {}, extra = {}) {
     coping: std({ color: 0xc4c8cc, roughness: 0.45, metalness: 0.55 }), // silver prefinished metal coping
     sash: std({ color: 0xeeeeea, roughness: 0.5, metalness: 0.1 }), // white vinyl / aluminium replacement frames
     signboard: std({ color: 0x1d2024, roughness: 0.6 }),
+    leaf: leafMat({ base: [56, 86, 40], seed: 6 }), // foundation shrubs (leafyShrubs)
     ...extra,
   };
 }

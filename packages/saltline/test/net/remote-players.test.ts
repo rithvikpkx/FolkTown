@@ -496,7 +496,7 @@ describe('remote players', () => {
   });
 });
 
-describe('nameplate declutter', () => {
+describe('nameplates', () => {
   /** A 50 × 15 px plate whose box's bottom centre is at (x, y), for a player `d` m away. */
   const plate = (x: number, y: number, d: number, cut = false) => ({
     x,
@@ -550,6 +550,24 @@ describe('nameplate declutter', () => {
     expect(hidden(661)).toBe(false); // 11 px: back
     expect(hidden(656)).toBe(false); // 6 px: stays
     expect(hidden(652)).toBe(true);
+  });
+
+  it('keep the shown name while two players cross in depth, until one is clearly nearer', () => {
+    // Two overlapping plates about 30 m away, whose distances cross back and forth by 0.5 m.
+    const a = plate(640, 360, 30);
+    const b = plate(650, 360, 30.5);
+    expect(shows(a, b)).toEqual([true, false]);
+    for (let i = 0; i < 6; i++) {
+      const bNearer = i % 2 === 0;
+      a.d2 = (bNearer ? 30.5 : 30) ** 2;
+      b.d2 = (bNearer ? 30 : 30.5) ** 2;
+      expect(shows(a, b)).toEqual([true, false]);
+    }
+    // B 10 % nearer: its name takes over, and keeps the plate through the next crossing.
+    b.d2 = 27 ** 2;
+    expect(shows(a, b)).toEqual([false, true]);
+    a.d2 = 26.5 ** 2;
+    expect(shows(a, b)).toEqual([false, true]);
   });
 
   it('sort the slots nearest first and show a plate that nothing nearer covers', () => {

@@ -29,12 +29,14 @@ const PLATE_OTHER_M = 40;
 // Nameplate boxes, for the declutter: the plates' face, their height (12 px at line-height 1.2,
 // rounded up), a glyph's width when there is no canvas to measure names with, the gap under which
 // two plates count as overlapping (it takes in the text shadow) and the wider gap a plate hidden by
-// the declutter needs before it shows again.
+// the declutter needs before it shows again; and the weight on a hidden plate's squared distance,
+// so it must be about 5 % nearer than the plate that hid it to take its place.
 const PLATE_FONT = '600 12px system-ui, sans-serif';
 const PLATE_H_PX = 15;
 const PLATE_CHAR_PX = 7;
 const PLATE_GAP_PX = 3;
 const PLATE_RESHOW_PX = 10;
+const PLATE_SWAP_D2 = 1.1;
 // A remote attack looks like a single-player bot's (enemies.js createBot): the ray's range, the
 // tracer's length when it hits nothing, the tracer, the muzzle flash and the light flash.
 const ATTACK_RANGE_M = 200;
@@ -47,10 +49,13 @@ const LIGHT_FLASH = { color: 0xffb060, intensity: 18, distance: 6, seconds: 0.04
  * Nameplate declutter. Two plates whose boxes overlap, or come within PLATE_GAP_PX, read as one
  * word, so of plates that would, only the nearest shows. A plate hidden by the declutter shows
  * again only once it is PLATE_RESHOW_PX clear of every plate shown nearer, so one on the edge
- * doesn't flicker; a hidden plate hides nothing.
+ * doesn't flicker; a hidden plate hides nothing. It takes over from the plate that hid it only once
+ * it is clearly nearer (its squared distance counts PLATE_SWAP_D2 times), so two players at about
+ * the same range don't swap names each time their distances cross.
  *
- * Sorts `order[0, n)` nearest first and sets those plates' `cut` (true: keep it hidden). With at
- * most 15 plates that is an insertion sort and up to 105 box tests; nothing is allocated.
+ * Sorts `order[0, n)` nearest first, by that weighted distance, and sets those plates' `cut`
+ * (true: keep it hidden). With at most 15 plates that is an insertion sort and up to 105 box
+ * tests; nothing is allocated.
  *
  * @param {{ x: number, y: number, w: number, h: number, d2: number, cut: boolean }[]} plates  By
  *   slot: the box's bottom centre (px), its size (px), the squared distance to the player and
@@ -61,9 +66,9 @@ const LIGHT_FLASH = { color: 0xffb060, intensity: 18, distance: 6, seconds: 0.04
 export function declutterPlates(plates, order, n) {
   for (let i = 1; i < n; i++) {
     const k = order[i];
-    const d2 = plates[k].d2;
+    const d2 = sortD2(plates[k]);
     let j = i - 1;
-    while (j >= 0 && plates[order[j]].d2 > d2) {
+    while (j >= 0 && sortD2(plates[order[j]]) > d2) {
       order[j + 1] = order[j];
       j -= 1;
     }
@@ -83,6 +88,11 @@ export function declutterPlates(plates, order, n) {
     }
     a.cut = cut;
   }
+}
+
+/** A plate's squared distance as the declutter sorts it: a plate it hid counts as farther. */
+function sortD2(plate) {
+  return plate.cut ? plate.d2 * PLATE_SWAP_D2 : plate.d2;
 }
 
 /**

@@ -722,6 +722,7 @@ const CLIENT_SEEDS = [
   hello({ kind: 'quick', mode: 'tdm' }),
   hello({ kind: 'room', code: 'K7QX2M' }, TOKEN),
   hello({ kind: 'create', private: true, mode: 'ffa' }),
+  hello({ kind: 'create', private: false }),
   { t: 'away' },
   { t: 'back' },
   { t: 'leave' },

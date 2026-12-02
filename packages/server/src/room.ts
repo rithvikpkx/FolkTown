@@ -16,6 +16,16 @@
  * 7. When people joined or left, `fillBots` tops the room up.
  *
  * Nothing is allocated per tick, except the JSON messages when the match or roster changes.
+ *
+ * Restarts: `save` gives the room's part of the state file when the server drains, and
+ * `RoomOptions.restore` makes a room in the next process carry on from it. The restored room keeps
+ * the phase, its time left, the arena, team scores and the seed. Its tick has moved on by the
+ * restart, so resuming clients see time run on. Every person comes back in their slot with their
+ * name, team, stats and token, detached (held for a resume) and joining, so they respawn on the
+ * first step. A saved name that `checkName` now refuses (a newer cleaner or word filter) becomes
+ * `FALLBACK_PERSON_NAME` rather than costing the whole room. Bots aren't saved: the bot fill adds
+ * them again at once, before that first spawn, so tdm teams aren't rebalanced around a half-empty
+ * room.
  */
 
 import type { MatchMode, Team } from '@folktown/shared';
@@ -29,6 +39,7 @@ import {
   EventType,
   encodeServerMessage,
   encodeSnapshot,
+  isResumeToken,
   MAX_EVENTS_PER_SNAPSHOT,
   MAX_PLAYERS,
   type MatchInfo,
@@ -65,6 +76,7 @@ import {
   HitZone,
   joinMatch,
   leaveMatch,
+  MATCH_PHASES,
   type MatchEvent,
   MatchEventType,
   type MatchRules,
@@ -81,6 +93,7 @@ import {
   stepMatch,
   stepPlayer,
   stepWeapon,
+  TICK_RATE,
   type Tuning,
   WeaponPhase,
   type World,
@@ -92,6 +105,8 @@ import {
   type RoomHandle,
   type RoomInfo,
   type RoomOptions,
+  type SavedRoomState,
+  type SavedSeat,
   type SeatRequest,
   SNAPSHOT_SKIP_BYTES,
 } from './contracts.ts';
@@ -117,6 +132,9 @@ export const STARVE_HOLD_TICKS = 12;
 
 /** The name a bot gets when its name fails `checkName`. */
 export const FALLBACK_BOT_NAME = 'Bot';
+
+/** The name a restored person gets when their saved name now fails `checkName`. */
+export const FALLBACK_PERSON_NAME = 'Player';
 
 const MAX_U16 = 0xffff;
 
@@ -344,6 +362,7 @@ export class Room implements RoomHandle, RoomView {
     this.seats = Array.from({ length: MAX_PLAYERS }, (_, i) => new Seat(i, this.tuning));
     this.players = Array.from({ length: MAX_PLAYERS }, () => null);
     this.stepEvents = Array.from({ length: MAX_PLAYERS }, () => null);
+    if (options.restore !== undefined) this.restore(options.restore);
   }
 
   // -------------------------------------------------------------------------------------------
@@ -525,6 +544,113 @@ export class Room implements RoomHandle, RoomView {
     for (const seat of this.seats) if (seat.used) this.vacate(seat);
     this.disposed = true;
     this.lagComp.reset();
+  }
+
+  // -------------------------------------------------------------------------------------------
+  // RoomHandle: restarts
+
+  /** The room's part of the state file: the tick, the match and every person's seat. */
+  save(): SavedRoomState {
+    const m = this.match;
+    const seats: SavedSeat[] = [];
+    for (const seat of this.seats) {
+      if (!seat.human) continue;
+      const ms = this.matchSeat(seat.slot);
+      seats.push({
+        slot: seat.slot,
+        token: seat.token,
+        name: seat.name,
+        team: seat.team,
+        eliminations: ms.eliminations,
+        timesEliminated: ms.timesEliminated,
+      });
+    }
+    return {
+      tick: this.currentTick,
+      match: {
+        phase: m.phase,
+        ticksLeft: Math.max(0, m.phaseEndTick - this.currentTick),
+        matchIndex: m.matchIndex,
+        arena: m.arenaId,
+        teamScores: [m.teamScores[0] as number, m.teamScores[1] as number],
+        winner: m.winner,
+      },
+      seats,
+    };
+  }
+
+  /** Carries on from `saved` (see the file header). Throws a RangeError before changing anything. */
+  private restore(saved: SavedRoomState): void {
+    const problem = this.restoreProblem(saved);
+    if (problem !== null) throw new RangeError(`room ${this.code} can't be restored: ${problem}`);
+    const m = this.match;
+    const sm = saved.match;
+    const index = this.arenas.findIndex((a) => a.id === sm.arena);
+    const arena = this.arenas[index] as BakeArena;
+    // As match.ts's setArena.
+    m.arenaIndex = index;
+    m.arenaId = arena.id;
+    m.arenaX = arena.x;
+    m.arenaZ = arena.z;
+    m.arenaRadius = arena.radius;
+    m.matchIndex = sm.matchIndex;
+    m.phase = sm.phase;
+    m.tick = saved.tick;
+    m.phaseEndTick = saved.tick + Math.min(sm.ticksLeft, phaseTicks(m.rules, sm.phase));
+    m.teamScores[0] = sm.teamScores[0];
+    m.teamScores[1] = sm.teamScores[1];
+    this.currentTick = saved.tick;
+    for (const s of saved.seats) {
+      const seat = this.seats[s.slot] as Seat;
+      const check = checkName(s.name);
+      this.occupy(seat, check.ok ? check.name : FALLBACK_PERSON_NAME, null);
+      seat.token = s.token;
+      const ms = this.matchSeat(s.slot);
+      if (s.team !== null) ms.team = s.team;
+      seat.team = toTeam(ms.team);
+      ms.eliminations = s.eliminations;
+      ms.timesEliminated = s.timesEliminated;
+    }
+    // An ffa winner is a seat, and a bot's seat comes back empty or with another bot.
+    const lost = this.mode === 'ffa' && sm.winner >= 0 && !this.seats[sm.winner]?.human;
+    m.winner = lost ? -1 : sm.winner;
+    this.topUpBots();
+  }
+
+  /** Why this room can't carry on from `saved`, or null when it can. */
+  private restoreProblem(saved: SavedRoomState): string | null {
+    const sm = saved.match;
+    if (!isU32(saved.tick)) return `bad tick ${String(saved.tick)}`;
+    if (!MATCH_PHASES.includes(sm.phase)) return `unknown phase ${String(sm.phase)}`;
+    if (!isCount(sm.ticksLeft) || !isCount(sm.matchIndex)) return 'bad phase clock';
+    const arena = this.arenas.find((a) => a.id === sm.arena);
+    if (arena === undefined) return `the world has no arena ${String(sm.arena)}`;
+    // As match.ts: every arena counts when none is usable.
+    if (arena.usable === false && this.arenas.some((a) => a.usable !== false)) {
+      return `arena ${arena.id} is not usable`;
+    }
+    const scores = sm.teamScores;
+    if (!Array.isArray(scores) || scores.length !== 2 || !scores.every(isCount)) {
+      return 'bad team scores';
+    }
+    const tdm = this.mode === 'tdm';
+    if (!Number.isInteger(sm.winner) || sm.winner < -1 || sm.winner >= (tdm ? 2 : MAX_PLAYERS)) {
+      return `bad winner ${String(sm.winner)}`;
+    }
+    if (!Array.isArray(saved.seats) || saved.seats.length > MAX_PLAYERS) return 'bad seats';
+    const slots = new Set<number>();
+    for (const s of saved.seats) {
+      const slot = s.slot;
+      if (!Number.isInteger(slot) || slot < 0 || slot >= MAX_PLAYERS || slots.has(slot)) {
+        return `bad slot ${String(slot)}`;
+      }
+      slots.add(slot);
+      if (typeof s.name !== 'string') return `seat ${slot}: bad name`;
+      if (!isResumeToken(s.token)) return `seat ${slot}: bad token`;
+      if (tdm ? s.team !== 0 && s.team !== 1 : s.team !== null) return `seat ${slot}: bad team`;
+      if (!isCount(s.eliminations) || !isCount(s.timesEliminated)) return `seat ${slot}: bad stats`;
+    }
+    return null;
   }
 
   // -------------------------------------------------------------------------------------------
@@ -1021,6 +1147,21 @@ const ZERO_COMMAND: Readonly<Command> = Object.freeze(createCommand());
 
 function toTeam(team: number): Team | null {
   return team === 0 || team === 1 ? team : null;
+}
+
+function isU32(v: unknown): v is number {
+  return Number.isInteger(v) && (v as number) >= 0 && (v as number) <= 0xffffffff;
+}
+
+function isCount(v: unknown): v is number {
+  return Number.isSafeInteger(v) && (v as number) >= 0;
+}
+
+/** How long `phase` lasts under `rules`, in ticks (as match.ts counts them). */
+function phaseTicks(rules: Readonly<MatchRules>, phase: MatchPhase): number {
+  const seconds =
+    phase === 'warmup' ? rules.warmup : phase === 'live' ? rules.timeLimit : rules.scoreboard;
+  return Math.round(seconds * TICK_RATE);
 }
 
 function u16(v: number | undefined): number {

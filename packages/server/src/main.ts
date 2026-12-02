@@ -6,11 +6,15 @@
  * before listening; missing or corrupt collision files stop the server.
  *
  * Console commands (the DanBot panel console writes to stdin): `status`, `rooms`, and `drain`
- * (or `stop`). SIGTERM and SIGINT drain too. Draining closes every socket with 1012 and the
- * process exits within 5 s.
+ * (or `stop`). SIGTERM and SIGINT drain too. Draining saves the rooms with people in them to the
+ * state file (`STATE_FILE`), closes every socket with 1012, and the process exits within 5 s. The
+ * next start, if it comes within 2 minutes, opens those rooms again and holds their seats, so the
+ * players' tabs resume where they were. From source the state file is off unless `STATE_FILE`
+ * names one, so test runs leave no file in the repository.
  *
  * The bundle's banner (build.mjs) refuses Node older than 20.12 before any of this runs.
  */
+import { existsSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { createInterface } from 'node:readline';
 import { fileURLToPath } from 'node:url';
@@ -25,17 +29,16 @@ import { type LoadedWorld, loadCollisionWorld } from './world.ts';
 const log = createLogger();
 const SHUTDOWN_DEADLINE_MS = 5000;
 
+const fromSource = import.meta.url.endsWith('.ts');
 /** The bundle's own folder (`/home/container` on DanBot), or the working directory in dev. */
-const baseDir = import.meta.url.endsWith('.ts')
-  ? process.cwd()
-  : dirname(fileURLToPath(import.meta.url));
+const baseDir = fromSource ? process.cwd() : dirname(fileURLToPath(import.meta.url));
 
 log.info(`FolkTown game server ${VERSION} on Node ${process.version}`);
 
 const fromDotEnv = loadDotEnv(join(baseDir, '.env'));
 let config: Config;
 try {
-  config = loadConfig(process.env, baseDir);
+  config = loadConfig(process.env, baseDir, { fromSource });
 } catch (e) {
   if (e instanceof ConfigError) {
     log.error(e.message);
@@ -49,6 +52,10 @@ log.info(
     `may create ${config.maxRoomsPerIp}, ${config.maxPrivateRoomsPerIp} of them private), ` +
     `default mode ${config.defaultMode}, bot fill ${config.botFill}`,
 );
+if (config.stateFile === null) log.info('state file off (STATE_FILE): a restart ends every match');
+else if (!existsSync(dirname(config.stateFile))) {
+  log.warn(`state file ${config.stateFile}: its folder doesn't exist, so rooms can't be saved`);
+} else log.info(`state file ${config.stateFile}`);
 
 let world: LoadedWorld;
 try {
@@ -72,7 +79,11 @@ const roomFactory = createRoomFactory({ world, fillBots });
 
 let server: RunningServer;
 try {
-  server = await startServer(config, log, { roomFactory, worldHash: world.hash });
+  server = await startServer(config, log, {
+    roomFactory,
+    worldHash: world.hash,
+    stateFile: config.stateFile,
+  });
 } catch (e) {
   log.error(`could not start: ${(e as Error).message}`);
   process.exit(1);

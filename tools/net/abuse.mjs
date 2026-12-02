@@ -55,6 +55,7 @@ import {
   decodeSnapshot,
   encodeCommands,
   encodePing,
+  isMatchMode,
   MAX_PLAYERS,
   MsgType,
   PROTOCOL_VERSION,
@@ -369,6 +370,8 @@ function makeTarget(name, wsUrl, o = {}) {
     roomsPerIp: 4,
     privateRoomsPerIp: 3,
     publicRoomReserve: 2,
+    /** The mode of a room created without one (DEFAULT_MODE), when known (local mode). */
+    defaultMode: null,
     /** How long an empty room stays open and a dropped seat is held, when known (local mode). */
     emptyRoomMs: null,
     seatHoldMs: null,
@@ -896,13 +899,6 @@ async function caseHelloShape(x) {
       'bad-hello',
     ],
     [
-      'create without mode',
-      (p) => p.sendHello({ join: { kind: 'create', private: true } }),
-      4000,
-      'bad hello',
-      'bad-hello',
-    ],
-    [
       'quick with mode ctf',
       (p) => p.sendHello({ join: { kind: 'quick', mode: 'ctf' } }),
       4000,
@@ -1065,7 +1061,14 @@ async function caseModes(x) {
     { name: 'MadeFfa', join: ownRoom(t, 'ffa') },
     { label: 'create ffa' },
   );
-  const all = [ffa1, ffa2, tdm, any, made];
+  // A client from before the mode picker sends no mode: the room gets the server's default.
+  const old = await seat(
+    x,
+    t,
+    { name: 'MadeOld', join: { kind: 'create', private: t.xff } },
+    { label: 'create without a mode' },
+  );
+  const all = [ffa1, ffa2, tdm, any, made, old];
   x.closed(t, 1000, all.length);
   const modeOf = (p) => p.welcome.match?.mode;
   const room = ffa1.welcome.room;
@@ -1079,6 +1082,19 @@ async function caseModes(x) {
     must(tdm.welcome.room !== room, 'quick tdm joined the ffa room');
     must(modeOf(made) === 'ffa', `create ffa opened ${modeOf(made)}`);
     must(made.welcome.room !== room, 'create ffa joined the quick ffa room');
+    const fallback = t.defaultMode ?? 'ffa or tdm';
+    must(
+      t.defaultMode === null ? isMatchMode(modeOf(old)) : modeOf(old) === t.defaultMode,
+      `create without a mode opened ${modeOf(old)}, not ${fallback}`,
+    );
+    must(
+      ![room, tdm.welcome.room, made.welcome.room].includes(old.welcome.room),
+      `create without a mode joined ${old.welcome.room}, an existing room`,
+    );
+    must(
+      old.welcome.private === t.xff,
+      `create without a mode opened a ${old.welcome.private ? 'private' : 'public'} room`,
+    );
     if (t.strict) {
       // Any mode: the public room with space and the most people, here the ffa room (two).
       must(
@@ -1091,7 +1107,7 @@ async function caseModes(x) {
   }
   return (
     `two quick ffa shared ${room}; quick tdm got its own room; quick (any) joined the ` +
-    'fullest; create ffa opened an ffa room'
+    `fullest; create ffa opened an ffa room; create without a mode opened ${modeOf(old)}`
   );
 }
 
@@ -1956,7 +1972,7 @@ const CASES = [
   },
   {
     id: 'modes',
-    about: 'Quick Play and create by match mode (ffa, tdm, any)',
+    about: 'Quick Play and create by match mode (ffa, tdm, any), and create without one',
     run: caseModes,
     rooms: onMain(1),
   },
@@ -2277,6 +2293,7 @@ async function setupLocal() {
     helloMs: config.helloTimeoutMs,
     awayMs: config.awayTimeoutMs,
     clientBuilds: config.clientBuilds.length > 0 ? [...config.clientBuilds] : null,
+    defaultMode: config.defaultMode,
     maxConnections: config.maxConnections,
     socketsPerIp: config.maxSocketsPerIp,
     joinsPerIp: config.maxJoinsPerIp,
@@ -2381,11 +2398,13 @@ async function setupSpawn() {
     TRUSTED_PROXIES: '127.0.0.1,::1',
     BOT_FILL: '0',
     COLLISION_DIR: HIFI_DIR,
+    DEFAULT_MODE: 'tdm',
     // No state file: the drain at the end must not leave rooms behind for the next run.
     STATE_FILE: '',
   };
   const main = makeTarget('main', `ws://127.0.0.1:${port}/`, {
     metricsToken: 'abuse',
+    defaultMode: 'tdm',
     awayMs: 10_000,
     keepaliveMs: 15_000,
   });

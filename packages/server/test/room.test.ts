@@ -6,6 +6,7 @@ import {
   ElimCause,
   EventType,
   MAX_PLAYERS,
+  type MatchPhase,
   type NetEvent,
   NO_SLOT,
   PROTOCOL_VERSION,
@@ -22,6 +23,8 @@ import {
   createPlayerState,
   createStepEvents,
   DEFAULT_TUNING,
+  type MatchSeat,
+  MatchSeatState,
   PLAYER_STATE_BYTES,
   type PlayerState,
   Rng,
@@ -30,7 +33,12 @@ import {
   writePlayerState,
 } from '@folktown/sim/saltline';
 import { describe, expect, it, vi } from 'vitest';
-import { SNAPSHOT_SKIP_BYTES } from '../src/contracts.ts';
+import {
+  type SavedMatch,
+  type SavedRoomState,
+  type SavedSeat,
+  SNAPSHOT_SKIP_BYTES,
+} from '../src/contracts.ts';
 import { silentLogger } from '../src/log.ts';
 import {
   type BotBrain,
@@ -38,6 +46,7 @@ import {
   createRoomFactory,
   EVENT_QUEUE_LENGTH,
   FALLBACK_BOT_NAME,
+  FALLBACK_PERSON_NAME,
   Room,
   type RoomFactoryDeps,
   STARVE_HOLD_TICKS,
@@ -73,6 +82,8 @@ interface RoomSetup {
   mode?: MatchMode;
   world?: LoadedWorld;
   deps?: Partial<RoomFactoryDeps>;
+  /** `RoomOptions.restore`. */
+  restore?: SavedRoomState;
 }
 
 function makeRoom(o: RoomSetup = {}): Room {
@@ -85,6 +96,7 @@ function makeRoom(o: RoomSetup = {}): Room {
       now: () => 0,
       log: silentLogger,
       mode: o.mode,
+      restore: o.restore,
     },
     { world: o.world ?? loaded, ...o.deps },
   );
@@ -634,6 +646,247 @@ describe('Room: bots', () => {
     steps(room, 3);
     expect(room.tick).toBe(3);
     expect(room.stats.botErrors).toBe(1);
+  });
+});
+
+// ---------------------------------------------------------------------------------------------
+// Restarts
+
+/** Tops a room up with idle bots, as bots.ts would. */
+function idleFill(r: Room, target: number): void {
+  while (r.humanCount() + r.botCount() < target && r.addBot('Robo', idleBrain) >= 0);
+  while (r.humanCount() + r.botCount() > target) {
+    const slot = r.botToEvict();
+    if (slot < 0) break;
+    r.removeBot(slot);
+  }
+}
+
+function matchSeat(room: Room, slot: number): MatchSeat {
+  return room.match.seats[slot] as MatchSeat;
+}
+
+/** ROT13, so the source doesn't spell out a blocked word. */
+function rot13(s: string): string {
+  return s.replace(/[a-z]/gi, (c) => {
+    const base = c <= 'Z' ? 65 : 97;
+    return String.fromCharCode(((c.charCodeAt(0) - base + 13) % 26) + base);
+  });
+}
+
+/** A state a room can carry on from: two people on team 0 (null in ffa), live on the Mall. */
+function savedState(mode: MatchMode = 'tdm'): SavedRoomState {
+  const team = mode === 'tdm' ? 0 : null;
+  return {
+    tick: 1000,
+    match: {
+      phase: 'live',
+      ticksLeft: 3600,
+      matchIndex: 2,
+      arena: 'mall',
+      teamScores: mode === 'tdm' ? [5, 4] : [0, 0],
+      winner: -1,
+    },
+    seats: [
+      { slot: 3, token: token(), name: 'Anna', team, eliminations: 2, timesEliminated: 0 },
+      { slot: 9, token: token(), name: 'Boris', team, eliminations: 3, timesEliminated: 1 },
+    ],
+  };
+}
+
+describe('Room: restarts', () => {
+  it('saves people, not bots, and a new room carries on from the save', () => {
+    const rules = Object.freeze({ ...createMatchRules(), warmup: 1 });
+    const deps = { rules, fillBots: idleFill };
+    const room = makeRoom({ botFill: 6, deps });
+    const a = join(room, 'Anna');
+    const b = join(room, 'Boris');
+    steps(room, 90);
+    expect(room.phase).toBe('live');
+    expect(room.botCount()).toBe(4);
+    Object.assign(matchSeat(room, a.slot), { eliminations: 3, timesEliminated: 1 });
+    Object.assign(matchSeat(room, b.slot), { eliminations: 0, timesEliminated: 2 });
+    room.match.teamScores[0] = 3;
+    room.match.teamScores[1] = 1;
+
+    // The state file is JSON.
+    const saved = JSON.parse(JSON.stringify(room.save())) as SavedRoomState;
+    expect(saved).toEqual({
+      tick: 90,
+      match: {
+        phase: 'live',
+        ticksLeft: room.match.phaseEndTick - 90,
+        matchIndex: 0,
+        arena: room.match.arenaId,
+        teamScores: [3, 1],
+        winner: -1,
+      },
+      seats: [
+        { slot: 0, token: a.token, name: 'Anna', team: 0, eliminations: 3, timesEliminated: 1 },
+        { slot: 1, token: b.token, name: 'Boris', team: 1, eliminations: 0, timesEliminated: 2 },
+      ],
+    });
+
+    // The next process, ten seconds on: rooms.ts moves the tick on by the restart.
+    const tick = 90 + 600;
+    const next = makeRoom({ botFill: 6, deps, restore: { ...saved, tick } });
+    expect(next.tick).toBe(tick);
+    expect(next.phase).toBe('live');
+    expect(next.match.phaseEndTick - tick).toBe(saved.match.ticksLeft);
+    const where = (r: Room) => {
+      const m = r.match;
+      return [m.arenaIndex, m.arenaId, m.arenaX, m.arenaZ, m.arenaRadius];
+    };
+    expect(where(next)).toEqual(where(room));
+    expect(next.match.teamScores).toEqual([3, 1]);
+    expect(next.seed).toBe(room.seed);
+    expect(next.humanCount()).toBe(2);
+    expect(next.botCount()).toBe(4); // at once, before the first spawn
+    expect([next.name(0), next.team(0), next.isBot(0)]).toEqual(['Anna', 0, false]);
+    expect([next.name(1), next.team(1), next.isBot(1)]).toEqual(['Boris', 1, false]);
+    expect(matchSeat(next, 0)).toMatchObject({
+      state: MatchSeatState.JOINING,
+      eliminations: 3,
+      timesEliminated: 1,
+    });
+
+    // Anna resumes; Boris is still held.
+    const a2 = new FakeLink();
+    const t2 = token();
+    next.reattach(0, a2, t2);
+    const welcome = a2.messages('welcome')[0];
+    expect(welcome).toMatchObject({ id: 0, room: 'ABCDEF', tick, resume: t2 });
+    expect(welcome?.match).toMatchObject({
+      phase: 'live',
+      seed: room.seed,
+      phaseEndTick: next.match.phaseEndTick,
+      teamScores: [3, 1],
+    });
+    expect(welcome?.roster.filter((r) => !r.bot)).toEqual([
+      {
+        id: 0,
+        name: 'Anna',
+        team: 0,
+        bot: false,
+        away: false,
+        eliminations: 3,
+        timesEliminated: 1,
+      },
+      {
+        id: 1,
+        name: 'Boris',
+        team: 1,
+        bot: false,
+        away: true,
+        eliminations: 0,
+        timesEliminated: 2,
+      },
+    ]);
+    steps(next, 2);
+    expect(next.inPlay(0) && next.inPlay(1)).toBe(true);
+    expect(a2.lastSnapshot()).toMatchObject({ tick: tick + 2, teleport: true, ack: 0 });
+    expect(next.save().seats.map((s) => s.token)).toEqual([t2, b.token]);
+  });
+
+  it('keeps tdm teams as saved: bots fill in around the people before they spawn', () => {
+    const saved = savedState();
+    const room = makeRoom({ botFill: 6, deps: { fillBots: idleFill }, restore: saved });
+    expect(room.match.arenaId).toBe('mall');
+    expect(room.arena.id).toBe('mall');
+    expect(room.match.matchIndex).toBe(2);
+    expect(room.botCount()).toBe(4);
+    steps(room, 1);
+    expect([room.team(3), room.team(9)]).toEqual([0, 0]);
+    expect([room.inPlay(3), room.inPlay(9)]).toEqual([true, true]);
+    const teams = [0, 1].map((t) => Array.from({ length: 16 }, (_, i) => room.team(i) === t));
+    expect(teams.map((on) => on.filter(Boolean).length)).toEqual([3, 3]);
+
+    // Nobody resumes: the holds expire, the bots go, and rooms.ts closes the empty room.
+    room.leave(3);
+    room.leave(9);
+    steps(room, 1);
+    expect(room.humanCount() + room.botCount()).toBe(0);
+  });
+
+  it('runs the phase clock on from where it stood, at most a whole phase', () => {
+    const saved = savedState();
+    const long = makeRoom({ restore: { ...saved, match: { ...saved.match, ticksLeft: 1e9 } } });
+    expect(long.match.phaseEndTick - long.tick).toBe(Math.round(createMatchRules().timeLimit * 60));
+
+    const due = { ...saved, match: { ...saved.match, phase: 'warmup' as const, ticksLeft: 0 } };
+    const room = makeRoom({ restore: due });
+    expect(room.phase).toBe('warmup');
+    steps(room, 1);
+    expect(room.phase).toBe('live');
+    expect(room.tick).toBe(1001);
+  });
+
+  it('keeps a winner that comes back and drops an ffa winner that was a bot', () => {
+    const ffa = savedState('ffa');
+    const scoreboard = (winner: number) => ({
+      phase: 'scoreboard' as const,
+      ticksLeft: 60,
+      winner,
+    });
+    const restore = (s: SavedRoomState, winner: number) => ({
+      ...s,
+      match: { ...s.match, ...scoreboard(winner) },
+    });
+    expect(makeRoom({ mode: 'ffa', restore: restore(ffa, 9) }).match.winner).toBe(9);
+    expect(makeRoom({ mode: 'ffa', restore: restore(ffa, 5) }).match.winner).toBe(-1);
+    expect(makeRoom({ restore: restore(savedState(), 1) }).match.winner).toBe(1);
+  });
+
+  it('gives a stand-in to a saved name that checkName now refuses', () => {
+    const good = savedState();
+    const [first, second] = good.seats as [SavedSeat, SavedSeat];
+    const named = (a: string, b: string) => ({
+      ...good,
+      seats: [
+        { ...first, name: a },
+        { ...second, name: b },
+      ],
+    });
+    // Too short, and blocked by the word filter (ROT13, as in names.test.ts).
+    const refused = makeRoom({ restore: named('A', rot13('Fuvg')) });
+    expect([refused.name(first.slot), refused.name(second.slot)]).toEqual([
+      FALLBACK_PERSON_NAME,
+      `${FALLBACK_PERSON_NAME} (2)`,
+    ]);
+    expect(refused.humanCount()).toBe(2);
+    // A name the cleaner would tidy comes back tidied.
+    const tidied = makeRoom({ restore: named(' Anna\u200b ', 'Boris') });
+    expect([tidied.name(first.slot), tidied.name(second.slot)]).toEqual(['Anna', 'Boris']);
+  });
+
+  it('refuses a state it cannot carry on from', () => {
+    const good = savedState();
+    const [first, second] = good.seats as [SavedSeat, SavedSeat];
+    const match = (m: Partial<SavedMatch>) => ({ ...good, match: { ...good.match, ...m } });
+    const seat = (s: Partial<SavedSeat>) => ({ ...good, seats: [{ ...first, ...s }, second] });
+    const bad: [string, SavedRoomState][] = [
+      ['unknown arena', match({ arena: 'nowhere' })],
+      ['unusable arena', match({ arena: 'swamp' })],
+      ['unknown phase', match({ phase: 'overtime' as unknown as MatchPhase })],
+      ['negative time left', match({ ticksLeft: -1 })],
+      ['fractional tick', { ...good, tick: 1.5 }],
+      ['one team score', match({ teamScores: [1] as unknown as [number, number] })],
+      ['tdm winner 2', match({ winner: 2 })],
+      ['slot 16', seat({ slot: 16 })],
+      ['a slot twice', seat({ slot: second.slot })],
+      ['a name that is not a string', seat({ name: 42 as unknown as string })],
+      ['short token', seat({ token: 'short' })],
+      ['no tdm team', seat({ team: null })],
+      ['negative stats', seat({ eliminations: -1 })],
+    ];
+    for (const [what, state] of bad) {
+      expect(() => makeRoom({ restore: state }), what).toThrow(RangeError);
+    }
+    const ffa = savedState('ffa');
+    const teamInFfa = { ...ffa, seats: [{ ...(ffa.seats[0] as SavedSeat), team: 0 as const }] };
+    expect(() => makeRoom({ mode: 'ffa', restore: teamInFfa })).toThrow(RangeError);
+    expect(makeRoom({ restore: good }).humanCount()).toBe(2);
+    expect(makeRoom({ mode: 'ffa', restore: ffa }).humanCount()).toBe(2);
   });
 });
 

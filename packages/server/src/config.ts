@@ -11,6 +11,7 @@ import {
   DEFAULT_MAX_ROOMS_PER_IP,
   DEFAULT_PUBLIC_ROOM_RESERVE,
 } from './rooms.ts';
+import { DEFAULT_STATE_FILE } from './statefile.ts';
 
 /**
  * Server settings. Precedence: environment variables, then `.env` in the base folder (see
@@ -51,7 +52,7 @@ export interface Config {
    * leave fewer free slots than this. Empty rooms count as free, since they are closed on demand.
    */
   publicRoomReserve: number;
-  /** The mode of a room that Quick Play starts for a hello that asks for no mode. */
+  /** The mode of a room that Quick Play or `create` opens for a hello that names no mode. */
   defaultMode: MatchMode;
   /** Rooms are topped up with server bots to this many players. */
   botFill: number;
@@ -68,6 +69,19 @@ export interface Config {
   /** Absolute paths of the TLS certificate and key (both or neither); null serves plain ws. */
   tlsCertFile: string | null;
   tlsKeyFile: string | null;
+  /**
+   * Where a drain saves the rooms for the next process to restore (statefile.ts): `STATE_FILE`,
+   * default `rooms-state.json` in the base folder. Set it empty to turn saving and restoring off
+   * (null). Running from source it is off unless `STATE_FILE` is set, since the base folder is
+   * then the working directory, usually the repository.
+   */
+  stateFile: string | null;
+}
+
+/** How the server runs, for the defaults that depend on it. */
+export interface ConfigOptions {
+  /** Running from source (`node src/main.ts`) rather than the bundle. Default false. */
+  fromSource?: boolean;
 }
 
 export type Env = Record<string, string | undefined>;
@@ -150,10 +164,24 @@ function path(env: Env, key: string, baseDir: string): string | null {
 }
 
 /**
+ * Unset gives the default file in `baseDir` for the bundle and none from source; empty turns the
+ * state file off.
+ */
+function stateFile(env: Env, baseDir: string, fromSource: boolean): string | null {
+  const raw = env.STATE_FILE;
+  if (raw === undefined) return fromSource ? null : join(baseDir, DEFAULT_STATE_FILE);
+  return raw.trim() === '' ? null : resolve(baseDir, raw.trim());
+}
+
+/**
  * Reads the settings from `env`; relative paths resolve against `baseDir`. Throws `ConfigError`
  * for anything unusable.
  */
-export function loadConfig(env: Env = process.env, baseDir: string = process.cwd()): Config {
+export function loadConfig(
+  env: Env = process.env,
+  baseDir: string = process.cwd(),
+  options: ConfigOptions = {},
+): Config {
   const allowedOrigins = list(env, 'ALLOWED_ORIGINS') ?? [...DEFAULT_ORIGINS];
   for (const o of allowedOrigins) {
     if (!ORIGIN_RE.test(o)) {
@@ -209,6 +237,7 @@ export function loadConfig(env: Env = process.env, baseDir: string = process.cwd
     collisionDir: path(env, 'COLLISION_DIR', baseDir) ?? defaultCollisionDir(baseDir),
     tlsCertFile,
     tlsKeyFile,
+    stateFile: stateFile(env, baseDir, options.fromSource ?? false),
   };
 }
 

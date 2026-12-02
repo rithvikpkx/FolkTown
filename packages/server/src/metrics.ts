@@ -1,5 +1,5 @@
 /**
- * Server metrics: tick times (average, p99 and max over the last minute of ticks), late and
+ * Server metrics: tick times (average, p50, p99 and max over the last minute of ticks), late and
  * skipped ticks, traffic, and refused connections by reason. Served on `/metrics` and logged
  * once a minute.
  */

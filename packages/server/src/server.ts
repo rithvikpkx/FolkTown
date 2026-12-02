@@ -12,6 +12,10 @@
  * 60 Hz. Every socket is pinged every 15 s and cut when it misses two pings.
  *
  * With `TLS_CERT_FILE` and `TLS_KEY_FILE` set the server speaks HTTPS and WSS itself.
+ *
+ * Restarts: with a state file (`ServerOptions.stateFile`), a drain saves every room with people in
+ * it before the first 1012, and the next start restores them before it handles any connection,
+ * so the clients' automatic resumes land in the same rooms and seats (statefile.ts, rooms.ts).
  */
 import { timingSafeEqual } from 'node:crypto';
 import { readFileSync } from 'node:fs';
@@ -29,11 +33,12 @@ import { CloseCode, MAX_CLIENT_FRAME_BYTES } from '@folktown/shared/net';
 import { type WebSocket, WebSocketServer } from 'ws';
 import { type Config, originAllowed } from './config.ts';
 import { CLOSE_GRACE_MS, Connection } from './connection.ts';
-import type { RoomFactory } from './contracts.ts';
+import { type RoomFactory, SAVED_ROOMS_FORMAT } from './contracts.ts';
 import { clientIp, ipKey, parseAddressList } from './ip.ts';
 import { type Logger, plural } from './log.ts';
 import { type Gauges, Metrics, type MetricsSnapshot } from './metrics.ts';
-import { type RoomSummary, Rooms } from './rooms.ts';
+import { type RestoreSummary, type RoomSummary, Rooms } from './rooms.ts';
+import { takeStateFile, writeStateFile } from './statefile.ts';
 import { every, systemClock, Ticker, type TickerClock } from './ticker.ts';
 import { VERSION } from './version.ts';
 
@@ -71,6 +76,12 @@ export interface ServerOptions {
   seatHoldMs?: number;
   emptyRoomMs?: number;
   lonelyRoomMs?: number;
+  restoreHoldMs?: number;
+  /**
+   * The state file (statefile.ts): a drain saves the rooms to it and the start restores them
+   * from it. Default null: neither. main.ts passes `config.stateFile` (env `STATE_FILE`).
+   */
+  stateFile?: string | null;
 }
 
 /** The `/healthz` body. Public: anyone may read it. */
@@ -113,6 +124,8 @@ export interface RunningServer {
   readonly metrics: Metrics;
   readonly ticker: Ticker;
   readonly draining: boolean;
+  /** What the start restored from the state file; all zeros when it restored nothing. */
+  readonly restored: RestoreSummary;
   /** Open sockets with a connection: waiting for a hello, or seated. */
   connectionCount(): number;
   health(): Health;
@@ -121,9 +134,9 @@ export interface RunningServer {
   /** One line for the `status` console command. */
   status(): string;
   /**
-   * Refuses new upgrades (503) and hellos, closes every socket with 1012, waits up to
-   * `drainTimeoutMs` for the close handshakes, cuts what is left and stops listening. Every call
-   * returns the same promise.
+   * Refuses new upgrades (503) and hellos, saves the rooms to the state file (if there is one),
+   * closes every socket with 1012, waits up to `drainTimeoutMs` for the close handshakes, cuts
+   * what is left and stops listening. Every call returns the same promise.
    */
   drain(): Promise<void>;
 }
@@ -243,6 +256,7 @@ export async function startServer(
   const drainTimeoutMs = options.drainTimeoutMs ?? DRAIN_TIMEOUT_MS;
   const metricsLogMs = options.metricsLogMs ?? METRICS_LOG_MS;
   const worldHash = options.worldHash;
+  const stateFile = options.stateFile ?? null;
   const trusted = parseAddressList(config.trustedProxies);
 
   const metrics = new Metrics(now);
@@ -261,6 +275,7 @@ export async function startServer(
     seatHoldMs: options.seatHoldMs,
     emptyRoomMs: options.emptyRoomMs,
     lonelyRoomMs: options.lonelyRoomMs,
+    restoreHoldMs: options.restoreHoldMs,
   });
   const ticker = new Ticker({
     step: () => rooms.step(),
@@ -279,6 +294,7 @@ export async function startServer(
   let draining = false;
   let startedAt = Date.now();
   let onIdle: (() => void) | null = null;
+  let restored: RestoreSummary = { rooms: 0, seats: 0, skipped: 0 };
 
   const gauges = (): Gauges => ({
     rooms: rooms.roomCount(),
@@ -438,10 +454,61 @@ export async function startServer(
 
   http.on('upgrade', onUpgrade);
 
+  /** Takes the state file and opens its rooms again. Never throws: a failure only logs. */
+  function restoreRooms(file: string): RestoreSummary {
+    const none: RestoreSummary = { rooms: 0, seats: 0, skipped: 0 };
+    try {
+      const wallNow = Date.now();
+      const taken = takeStateFile(file, { now: wallNow, world: worldHash });
+      if (taken.kind === 'none') return none;
+      if (taken.kind === 'refused') {
+        log.warn(`state file ${file} not used: ${taken.reason}`);
+        return none;
+      }
+      const state = taken.state;
+      const age = wallNow - state.savedAt;
+      const summary = rooms.restore(state.rooms, age);
+      log.info(
+        `restored ${plural(summary.rooms, 'room')} with ${plural(summary.seats, 'held seat')} ` +
+          `from ${file} (saved ${Math.max(0, Math.round(age / 1000))} s ago by ${state.version})` +
+          (summary.skipped > 0 ? `; ${summary.skipped} not restored` : ''),
+      );
+      return summary;
+    } catch (err) {
+      log.error(`state file ${file} not used: ${errorText(err)}`);
+      return none;
+    }
+  }
+
+  /** Writes every room with people in it to the state file. Never throws: a failure only logs. */
+  function saveRooms(file: string): void {
+    try {
+      const saved = rooms.save();
+      if (saved.length === 0) {
+        log.info('no rooms with people in them to save');
+        return;
+      }
+      writeStateFile(file, {
+        format: SAVED_ROOMS_FORMAT,
+        version: VERSION,
+        world: worldHash,
+        savedAt: Date.now(),
+        rooms: saved,
+      });
+      const seats = saved.reduce((n, r) => n + r.seats.length, 0);
+      log.info(`saved ${plural(saved.length, 'room')} with ${plural(seats, 'seat')} to ${file}`);
+    } catch (err) {
+      log.error(`state file ${file} not written: ${errorText(err)}`);
+    }
+  }
+
   await new Promise<void>((resolve, reject) => {
     http.once('error', reject);
     http.listen(config.port, config.host, () => {
       http.off('error', reject);
+      // Restore here, in the listen callback, so no connection is handled before the rooms are
+      // back; a failed listen leaves the state file for the next start.
+      if (stateFile !== null) restored = restoreRooms(stateFile);
       resolve();
     });
   });
@@ -461,10 +528,13 @@ export async function startServer(
 
   async function drainNow(): Promise<void> {
     draining = true;
-    log.info(`draining: closing ${plural(connections.size, 'socket')} with 1012`);
     ticker.stop();
     stopKeepalive();
     stopLogging?.();
+    // Save after the last step and before the first 1012, so every seat's token is the one its
+    // client will resume with.
+    if (stateFile !== null) saveRooms(stateFile);
+    log.info(`draining: closing ${plural(connections.size, 'socket')} with 1012`);
     http.closeIdleConnections();
     rooms.drain();
     for (const conn of [...connections.keys()]) {
@@ -500,6 +570,9 @@ export async function startServer(
     ticker,
     get draining() {
       return draining;
+    },
+    get restored() {
+      return restored;
     },
     connectionCount: () => connections.size,
     health,

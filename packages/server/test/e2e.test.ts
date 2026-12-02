@@ -6,21 +6,29 @@
  * Runs on a synthetic bake, and on the committed campus bake when it is present.
  * M4: two clients play a scored match. Then the usual Quick Play room: one person and seven bots
  * on the campus bake.
+ * A restart: a drain saves a private room to the state file, the next server opens it again, and
+ * both people resume into it with their slots and scores.
  */
-import { existsSync } from 'node:fs';
+import { existsSync, mkdtempSync, readFileSync, rmSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import type { InputSampler, NetClient } from '@folktown/netcode';
-import { Btn, createMatchRules } from '@folktown/sim/saltline';
+import { CloseCode, type WelcomeMessage } from '@folktown/shared/net';
+import { Btn, createMatchRules, type MatchSeat } from '@folktown/sim/saltline';
 import { describe, expect, it } from 'vitest';
 import { BOT_NAMES, fillBots } from '../src/bots.ts';
+import type { SavedRoom, SavedRooms } from '../src/contracts.ts';
 import type { Room } from '../src/room.ts';
 import { buildCollisionWorld, type LoadedWorld, loadCollisionWorld } from '../src/world.ts';
 import {
   connectClient,
   describeClient,
   drive,
+  resumeClient,
   startTestServer,
   type TestClient,
+  type TestServer,
 } from './helpers/e2e-harness.ts';
 import { makeSyntheticBake } from './helpers/synthetic-bake.ts';
 
@@ -213,6 +221,12 @@ describe('e2e: one person and seven bots over WebSockets at 80 ± 20 ms', () => 
     },
     60_000,
   );
+});
+
+describe('e2e: a server restart', () => {
+  it('two people resume into their private room on the next server, with slots and scores', async () => {
+    await restartRoom();
+  }, 30_000);
 });
 
 // ---------------------------------------------------------------------------------------------
@@ -589,5 +603,226 @@ async function botRoom(world: LoadedWorld): Promise<void> {
   } finally {
     for (const c of clients) c.client.close();
     await ts.stop();
+  }
+}
+
+// ---------------------------------------------------------------------------------------------
+// A restart: the drain saves the room, the next server restores it, and the clients resume
+
+/** Live at once and long. Spawn protection (2 s) covers the people while they resume. */
+const RESTART_RULES = Object.freeze({ ...createMatchRules(), warmup: 0 });
+
+/** Two people and three bots. */
+const RESTART_BOT_FILL = 5;
+
+/** The scores the drain saves, as [eliminations, times eliminated]. */
+const RESTART_SCORES: Readonly<Record<string, readonly [number, number]>> = {
+  Anna: [3, 1],
+  Boris: [1, 2],
+};
+
+/** Idle until `go()` turns true, then `inner`. */
+function after(go: () => boolean, inner: InputSampler): InputSampler {
+  return (cmd, now) => {
+    if (go()) {
+      inner(cmd, now);
+      return;
+    }
+    idle(cmd, now);
+  };
+}
+
+async function restartRoom(): Promise<void> {
+  const world = buildCollisionWorld(pit.gz, pit.metaText);
+  const dir = mkdtempSync(join(tmpdir(), 'folktown-restart-'));
+  const stateFile = join(dir, 'rooms-state.json');
+  const deps = { fillBots, rules: RESTART_RULES, mode: 'ffa' as const };
+  const env = { BOT_FILL: String(RESTART_BOT_FILL) };
+  // rooms.ts picks the room's seed, saves it and passes it back on the restore.
+  const overrides = { server: { stateFile } };
+  const servers: TestServer[] = [];
+  const clients: TestClient[] = [];
+  const welcomes: { name: string; msg: WelcomeMessage; resumed: boolean }[] = [];
+  const onWelcome = (name: string) => (msg: WelcomeMessage, resumed: boolean) => {
+    welcomes.push({ name, msg, resumed });
+  };
+  let walk = false;
+  try {
+    const ts1 = await startTestServer(world, deps, env, overrides);
+    servers.push(ts1);
+    const a = connectClient(ts1, {
+      name: 'Anna',
+      seed: 21,
+      input: idle,
+      join: { kind: 'create', private: true, mode: 'ffa' },
+      events: { welcome: onWelcome('Anna') },
+    });
+    clients.push(a);
+    const anna = a.client;
+    expect(await drive([anna], 5000, { until: () => anna.phase === 'joined' && anna.ready })).toBe(
+      true,
+    );
+    const code = anna.room;
+    const b = connectClient(ts1, {
+      name: 'Boris',
+      seed: 22,
+      input: after(() => walk, walker(1)),
+      join: { kind: 'room', code },
+      events: { welcome: onWelcome('Boris') },
+    });
+    clients.push(b);
+    const boris = b.client;
+    const both = [anna, boris];
+    const joined = await drive(both, 5000, {
+      until: () =>
+        both.every((c) => c.phase === 'joined' && c.ready && c.roster.length === RESTART_BOT_FILL),
+    });
+    expect(joined).toBe(true);
+    expect(ts1.rooms).toHaveLength(1);
+    const room1 = ts1.rooms[0] as Room;
+    expect(room1.describe()).toMatchObject({ code, isPrivate: true, mode: 'ffa', humans: 2 });
+    await drive(both, 2000);
+    const before = structuredClone(anna.match);
+    const slots: Record<string, number> = { Anna: anna.id, Boris: boris.id };
+    const tokens: Record<string, string | null> = {
+      Anna: anna.resumeToken,
+      Boris: boris.resumeToken,
+    };
+
+    // Scores as play would leave them, set on the server so the test needn't wait for
+    // eliminations. The drain saves them in this same turn: it stops the ticker first.
+    for (const [name, [eliminations, timesEliminated]] of Object.entries(RESTART_SCORES)) {
+      const ms = room1.match.seats[slots[name] as number] as MatchSeat;
+      ms.eliminations = eliminations;
+      ms.timesEliminated = timesEliminated;
+    }
+    const drainFrom = performance.now();
+    await ts1.stop();
+    await drive(both, 300);
+    for (const c of [a, b]) expect(c.closes.map((x) => x.code)).toEqual([CloseCode.SERVER_RESTART]);
+
+    // The state file: the room, and each person's seat with the token their client holds.
+    const file = JSON.parse(readFileSync(stateFile, 'utf8')) as SavedRooms;
+    expect(file.rooms).toHaveLength(1);
+    const saved = file.rooms[0] as SavedRoom;
+    expect(saved).toMatchObject({
+      code,
+      isPrivate: true,
+      mode: 'ffa',
+      seed: before?.seed,
+      match: { phase: 'live', arena: before?.arena, winner: -1 },
+    });
+    const seats = Object.keys(RESTART_SCORES)
+      .map((name) => ({
+        slot: slots[name],
+        token: tokens[name],
+        name,
+        team: null,
+        eliminations: RESTART_SCORES[name]?.[0],
+        timesEliminated: RESTART_SCORES[name]?.[1],
+      }))
+      .sort((x, y) => (x.slot as number) - (y.slot as number));
+    expect(saved.seats).toEqual(seats);
+
+    // The next server opens the room again before it listens, with three new bots.
+    const ts2 = await startTestServer(world, deps, env, overrides);
+    servers.push(ts2);
+    const restartMs = performance.now() - drainFrom;
+    expect(ts2.server.restored).toMatchObject({ rooms: 1, seats: 2, skipped: 0 });
+    expect(existsSync(stateFile)).toBe(false);
+    expect(existsSync(`${stateFile}.used`)).toBe(true);
+    expect(ts2.rooms).toHaveLength(1);
+    const room2 = ts2.rooms[0] as Room;
+    expect(room2.describe()).toMatchObject({
+      code,
+      isPrivate: true,
+      mode: 'ffa',
+      phase: 'live',
+      arena: before?.arena,
+      humans: 2,
+      bots: RESTART_BOT_FILL - 2,
+    });
+
+    // Both resume, as the game does after a 1012.
+    welcomes.length = 0;
+    resumeClient(a, ts2, { seed: 23 });
+    resumeClient(b, ts2, { seed: 24 });
+    const back = await drive(both, 5000, {
+      until: () => welcomes.length === 2 && both.every((c) => c.phase === 'joined' && c.ready),
+    });
+    expect(back).toBe(true);
+    for (const w of welcomes) {
+      // The same seat in the same room: the client keeps its clock and interpolation.
+      expect(w.resumed).toBe(true);
+      expect(w.msg).toMatchObject({ id: slots[w.name], room: code, private: true });
+      expect(w.msg.match).toMatchObject({
+        mode: 'ffa',
+        phase: 'live',
+        arena: before?.arena,
+        seed: before?.seed,
+        scoreLimit: before?.scoreLimit,
+        winner: null,
+      });
+      // The tick ran on through the restart, while the phase clock stood still.
+      expect(w.msg.tick).toBeGreaterThan(saved.tick);
+      const restartTicks = w.msg.match.phaseEndTick - saved.match.ticksLeft - saved.tick;
+      expect(restartTicks).toBeGreaterThanOrEqual(0);
+      expect(restartTicks).toBeLessThanOrEqual(Math.ceil((restartMs * 60) / 1000) + 1);
+      // The scores as saved, and three bots again.
+      for (const [name, [eliminations, timesEliminated]] of Object.entries(RESTART_SCORES)) {
+        expect(w.msg.roster.find((r) => r.id === slots[name])).toMatchObject({
+          name,
+          team: null,
+          bot: false,
+          eliminations,
+          timesEliminated,
+        });
+      }
+      expect(w.msg.roster.filter((r) => r.bot)).toHaveLength(RESTART_BOT_FILL - 2);
+    }
+    expect(anna.resumeToken).not.toBe(tokens.Anna);
+
+    // A moment for the view to move past the restart, so the poses from before it (the bots and
+    // Boris before their spawns on this server) are behind it, then play carries on: Boris walks
+    // and Anna sees him, and the bots move.
+    await drive(both, 500);
+    const botIds = anna.roster.filter((r) => r.bot).map((r) => r.id);
+    const borisSeen = pathSeen(anna, () => boris.id);
+    const borisTrue = pathTrue(room2, boris.id);
+    const botsSeen = botIds.map((id) => pathSeen(anna, () => id));
+    const snapshotsFrom = a.snapshots.count;
+    const sample = () => {
+      borisSeen.sample();
+      borisTrue.sample();
+      for (const p of botsSeen) p.sample();
+    };
+    walk = true;
+    await drive(both, 4000, { each: sample });
+    walk = false;
+    await drive(both, 1000, { each: sample });
+
+    console.log(
+      `e2e restart: room ${code} saved at tick ${saved.tick} with ${saved.match.ticksLeft} ticks ` +
+        `left, back ${restartMs.toFixed(0)} ms after the drain at tick ` +
+        `${welcomes[0]?.msg.tick}; Anna saw Boris move ${borisSeen.metres.toFixed(1)} m of ` +
+        `${borisTrue.metres.toFixed(1)} m and the bots ${totalMetres(botsSeen).toFixed(0)} m ` +
+        `(${botsSeen.map((p) => p.metres.toFixed(0)).join('/')}); ` +
+        `${a.snapshots.count - snapshotsFrom} snapshots since; room ${JSON.stringify(room2.stats)}`,
+    );
+    console.log(`e2e restart ${describeClient('Anna', anna)}`);
+    console.log(`e2e restart ${describeClient('Boris', boris)}`);
+
+    expect(borisTrue.metres).toBeGreaterThan(3);
+    expect(borisSeen.metres).toBeGreaterThan(borisTrue.metres * 0.8);
+    expect(botsSeen.some((p) => p.metres > 3)).toBe(true);
+    expect(a.snapshots.count - snapshotsFrom).toBeGreaterThan(120);
+    for (const c of [a, b]) expect(c.closes.map((x) => x.code)).toEqual([CloseCode.SERVER_RESTART]);
+    expect(room2.stats.botErrors).toBe(0);
+    expect(room2.stats.commandsDropped).toBe(0);
+    for (const c of both) expect(c.errors.p99).toBeLessThan(0.25);
+  } finally {
+    for (const c of clients) c.client.close();
+    for (const ts of servers) await ts.stop();
+    rmSync(dir, { recursive: true, force: true });
   }
 }

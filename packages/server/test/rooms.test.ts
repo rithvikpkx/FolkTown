@@ -13,13 +13,18 @@ import type {
   RoomHandle,
   RoomInfo,
   RoomOptions,
+  SavedMatch,
+  SavedRoom,
+  SavedRoomState,
   SeatRequest,
 } from '../src/contracts.ts';
 import { silentLogger } from '../src/log.ts';
 import { Metrics } from '../src/metrics.ts';
 import {
+  EMPTY_ROOM_MS,
   type JoinResult,
   LONELY_ROOM_MS,
+  RESTORE_HOLD_MS,
   Rooms,
   type RoomsOptions,
   type Session,
@@ -27,6 +32,16 @@ import {
 import { buildCollisionWorld } from '../src/world.ts';
 import { connectClient, drive, startTestServer, type TestClient } from './helpers/e2e-harness.ts';
 import { makeSyntheticBake } from './helpers/synthetic-bake.ts';
+
+/** The match every FakeRoom saves, unless it was restored with another. */
+const FAKE_MATCH: SavedMatch = {
+  phase: 'live',
+  ticksLeft: 3600,
+  matchIndex: 2,
+  arena: 'stub',
+  teamScores: [3, 1],
+  winner: -1,
+};
 
 class FakeRoom implements RoomHandle {
   readonly code: string;
@@ -36,15 +51,27 @@ class FakeRoom implements RoomHandle {
   capacity = 16;
   failStep = false;
   failJoin = false;
+  failSave = false;
   disposed = false;
+  match: SavedMatch = FAKE_MATCH;
   readonly links = new Map<number, ClientLink>();
   readonly seated = new Set<number>();
+  readonly names = new Map<number, string>();
   readonly calls: string[] = [];
 
   constructor(options: RoomOptions) {
     this.options = options;
     this.code = options.code;
     this.isPrivate = options.isPrivate;
+    const restore = options.restore;
+    if (restore) {
+      this.tick = restore.tick;
+      this.match = restore.match;
+      for (const s of restore.seats) {
+        this.seated.add(s.slot);
+        this.names.set(s.slot, s.name);
+      }
+    }
   }
 
   humanCount(): number {
@@ -66,6 +93,7 @@ class FakeRoom implements RoomHandle {
     while (this.seated.has(slot)) slot++;
     this.seated.add(slot);
     this.links.set(slot, link);
+    this.names.set(slot, seat.name);
     this.calls.push(`join ${slot} ${seat.name}`);
     return slot;
   }
@@ -83,6 +111,7 @@ class FakeRoom implements RoomHandle {
   leave(slot: number): void {
     this.seated.delete(slot);
     this.links.delete(slot);
+    this.names.delete(slot);
     this.calls.push(`leave ${slot}`);
   }
 
@@ -114,6 +143,22 @@ class FakeRoom implements RoomHandle {
       humans: this.seated.size,
       bots: 0,
     };
+  }
+
+  /** Saves a stale token for every seat: rooms.ts must put in the ones it holds. */
+  save(): SavedRoomState {
+    if (this.failSave) throw new Error('save broke');
+    const seats = [...this.seated]
+      .sort((a, b) => a - b)
+      .map((slot) => ({
+        slot,
+        token: 'stale-token-from-the-room',
+        name: this.names.get(slot) ?? '?',
+        team: null,
+        eliminations: slot + 1,
+        timesEliminated: 2,
+      }));
+    return { tick: this.tick, match: this.match, seats };
   }
 }
 
@@ -555,6 +600,223 @@ describe('modes', () => {
       ['tdm', false],
       ['ffa', true],
     ]);
+  });
+
+  it('create with no mode (an older client) opens a room of the default mode', () => {
+    // The cast covers the type from before `create` had an optional mode.
+    const noMode = { kind: 'create', private: true } as JoinRequest;
+    const tdm = setup();
+    tdm.seat(noMode);
+    expect(tdm.made[0]?.options).toMatchObject({ mode: 'tdm', isPrivate: true });
+    const ffa = setup({ defaultMode: 'ffa' });
+    ffa.seat(noMode);
+    expect(ffa.made[0]?.options).toMatchObject({ mode: 'ffa', isPrivate: true });
+  });
+});
+
+/** A saved public tdm room with a seat per token, in slots 0, 1, … */
+function savedRoom(code: string, tokens: readonly string[], extra: Partial<SavedRoom> = {}) {
+  const room: SavedRoom = {
+    code,
+    isPrivate: false,
+    mode: 'tdm',
+    seed: 42,
+    tick: 1000,
+    match: FAKE_MATCH,
+    seats: tokens.map((token, slot) => ({
+      slot,
+      token,
+      name: `Player ${slot}`,
+      team: slot % 2 === 0 ? 0 : 1,
+      eliminations: 4,
+      timesEliminated: 1,
+    })),
+    ...extra,
+  };
+  return room;
+}
+
+describe('restarts', () => {
+  it('saves every room with people: its settings, tick, match and seats with current tokens', () => {
+    const { rooms, made, seat, advance } = setup();
+    const a = seat(PRIVATE);
+    const b = seat(byCode(a.session));
+    seat(PUBLIC_FFA).session.leave(); // an empty room isn't saved
+    b.session.dropped(); // a held seat is
+    const again = seat(byCode(a.session), a.session.token); // a resume rotates the token
+    advance(16);
+    expect(rooms.save()).toEqual([
+      {
+        code: a.session.room.code,
+        isPrivate: true,
+        mode: 'tdm',
+        seed: made[0]?.options.seed,
+        tick: 1,
+        match: FAKE_MATCH,
+        seats: [
+          { slot: 0, token: again.session.token, name: 'Boiler', team: null, ...stats(1) },
+          { slot: 1, token: b.session.token, name: 'Boiler', team: null, ...stats(2) },
+        ],
+      },
+    ]);
+
+    function stats(eliminations: number) {
+      return { eliminations, timesEliminated: 2 };
+    }
+  });
+
+  it('leaves out a room whose save throws', () => {
+    const { rooms, made, seat } = setup();
+    seat(PUBLIC);
+    const ok = seat(PUBLIC_FFA).session;
+    (made[0] as FakeRoom).failSave = true;
+    expect(rooms.save().map((r) => r.code)).toEqual([ok.room.code]);
+  });
+
+  it('restores the saved rooms with the same codes and settings, and holds every seat', () => {
+    const before = setup();
+    const a = before.seat(PRIVATE);
+    before.seat(byCode(a.session));
+    before.seat(PUBLIC_FFA);
+    before.advance(16);
+    const saved = before.rooms.save();
+    before.rooms.drain();
+
+    const after = setup();
+    expect(after.rooms.restore(saved, 10_000)).toEqual({ rooms: 2, seats: 3, skipped: 0 });
+    expect(after.made.map((r) => r.options)).toEqual(
+      saved.map((s) => ({
+        code: s.code,
+        isPrivate: s.isPrivate,
+        mode: s.mode,
+        seed: s.seed,
+        botFill: 8,
+        now: expect.any(Function),
+        log: silentLogger,
+        restore: { tick: 1 + 600, match: s.match, seats: s.seats },
+      })),
+    );
+    expect(after.rooms.playerCount()).toBe(3);
+    expect(after.rooms.describe().map((r) => [r.code, r.held, r.connected])).toEqual([
+      [a.session.room.code, 2, 0],
+      [saved[1]?.code, 1, 0],
+    ]);
+  });
+
+  it('gives a restored seat back to its token: same room and slot, a new token', () => {
+    const before = setup();
+    const a = before.seat(PRIVATE);
+    const b = before.seat(byCode(a.session));
+    const saved = before.rooms.save();
+
+    // Tokens of their own: a new process doesn't hand out the tokens the old one did.
+    let fresh = 0;
+    const after = setup({ randomToken: () => `fresh-token-${String(++fresh).padStart(6, '0')}` });
+    after.rooms.restore(saved, 0);
+    const restored = after.made[0] as FakeRoom;
+    const back = after.seat({ kind: 'room', code: a.session.room.code }, b.session.token);
+    expect(back.session.room).toBe(restored);
+    expect(back.session.slot).toBe(1);
+    expect(back.session.token).not.toBe(b.session.token);
+    expect(restored.calls).toEqual(['reattach 1']);
+    // The old token is spent; a stranger with the code gets a new seat.
+    const other = after.seat({ kind: 'room', code: a.session.room.code }, b.session.token);
+    expect(other.session.slot).toBe(2);
+  });
+
+  it('frees an unclaimed seat after 60 s, and then closes the empty room as usual', () => {
+    const { rooms, made, advance } = setup();
+    rooms.restore([savedRoom('AAAAAA', ['saved-token-0000000001'])], 0);
+    advance(SEAT_HOLD_MS);
+    expect(rooms.playerCount()).toBe(1);
+    advance(RESTORE_HOLD_MS - SEAT_HOLD_MS);
+    expect(rooms.playerCount()).toBe(0);
+    expect(made[0]?.calls).toEqual(['leave 0']);
+    advance(EMPTY_ROOM_MS);
+    expect(rooms.roomCount()).toBe(0);
+    expect(made[0]?.disposed).toBe(true);
+  });
+
+  it('carries the tick on by the time since the save, at most 2 minutes', () => {
+    const ticks = (savedTick: number, elapsedMs: number) => {
+      const { rooms, made } = setup();
+      rooms.restore(
+        [savedRoom('AAAAAA', ['saved-token-0000000001'], { tick: savedTick })],
+        elapsedMs,
+      );
+      return made[0]?.options.restore?.tick;
+    };
+    expect(ticks(1000, 10_000)).toBe(1600);
+    expect(ticks(1000, 16)).toBe(1001);
+    expect(ticks(1000, -5000)).toBe(1000);
+    expect(ticks(1000, 999_999)).toBe(1000 + 120 * 60);
+    expect(ticks(0xffff_ffff, 1000)).toBe(59);
+  });
+
+  it('leaves out rooms past the room cap, and rooms whose code or tokens are in use', () => {
+    const { rooms, made } = setup({ maxRooms: 3 });
+    const summary = rooms.restore(
+      [
+        savedRoom('AAAAAA', ['saved-token-0000000001']),
+        savedRoom('AAAAAA', ['saved-token-0000000002']),
+        savedRoom('BBBBBB', ['saved-token-0000000001']),
+        savedRoom('CCCCCC', ['saved-token-0000000003']),
+        savedRoom('DDDDDD', ['saved-token-0000000004']),
+        savedRoom('EEEEEE', ['saved-token-0000000005']),
+      ],
+      0,
+    );
+    expect(summary).toEqual({ rooms: 3, seats: 3, skipped: 3 });
+    expect(made.map((r) => r.code)).toEqual(['AAAAAA', 'CCCCCC', 'DDDDDD']);
+  });
+
+  it('leaves out a room the factory refuses or that seats too few people', () => {
+    const made: FakeRoom[] = [];
+    const { rooms } = setup({
+      factory: (options) => {
+        if (options.code === 'AAAAAA') throw new RangeError('no such arena');
+        const room = new FakeRoom(options);
+        if (options.code === 'BBBBBB') room.seated.delete(1);
+        made.push(room);
+        return room;
+      },
+    });
+    const summary = rooms.restore(
+      [
+        savedRoom('AAAAAA', ['saved-token-0000000001']),
+        savedRoom('BBBBBB', ['saved-token-0000000002', 'saved-token-0000000003']),
+        savedRoom('CCCCCC', ['saved-token-0000000004']),
+      ],
+      0,
+    );
+    expect(summary).toEqual({ rooms: 1, seats: 1, skipped: 2 });
+    expect(made.map((r) => [r.code, r.disposed])).toEqual([
+      ['BBBBBB', true],
+      ['CCCCCC', false],
+    ]);
+    expect(rooms.playerCount()).toBe(1);
+  });
+
+  it("doesn't count restored rooms against any address", () => {
+    const { rooms, seat } = setup();
+    const privateRoom = (code: string, token: string) =>
+      savedRoom(code, [token], { isPrivate: true });
+    rooms.restore(
+      [
+        privateRoom('AAAAAA', 'saved-token-0000000001'),
+        privateRoom('BBBBBB', 'saved-token-0000000002'),
+        privateRoom('CCCCCC', 'saved-token-0000000003'),
+      ],
+      0,
+    );
+    for (let i = 0; i < 3; i++) seat(PRIVATE);
+    expect(rooms.roomCount()).toBe(6);
+  });
+
+  it('saves nothing from an empty server, and restores nothing from an empty list', () => {
+    const { rooms } = setup();
+    expect(rooms.save()).toEqual([]);
+    expect(rooms.restore([], 0)).toEqual({ rooms: 0, seats: 0, skipped: 0 });
   });
 });
 

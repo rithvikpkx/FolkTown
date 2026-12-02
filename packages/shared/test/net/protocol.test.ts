@@ -261,6 +261,7 @@ describe('client messages', () => {
       { kind: 'room', code: 'K7QX2M' },
       { kind: 'create', private: true, mode: 'ffa' },
       { kind: 'create', private: false, mode: 'tdm' },
+      { kind: 'create', private: false },
     ];
     for (const join of joins) {
       const hello: HelloMessage = { ...HELLO, join, resume: TOKEN };
@@ -268,12 +269,32 @@ describe('client messages', () => {
     }
   });
 
-  it('read a missing or null Quick Play mode as any mode, leaving the key out', () => {
-    for (const join of [{ kind: 'quick' }, { kind: 'quick', mode: null }]) {
+  it('read a missing or null Quick Play or create mode as no mode, leaving the key out', () => {
+    const cases: [Record<string, unknown>, HelloMessage['join']][] = [
+      [{ kind: 'quick' }, { kind: 'quick' }],
+      [{ kind: 'quick', mode: null }, { kind: 'quick' }],
+      // Clients from before the mode picker send no create mode; the server's default applies.
+      [
+        { kind: 'create', private: true },
+        { kind: 'create', private: true },
+      ],
+      [
+        { kind: 'create', private: false, mode: null },
+        { kind: 'create', private: false },
+      ],
+    ];
+    for (const [join, expected] of cases) {
       const hello = validateClientMessage({ ...HELLO, join }) as HelloMessage;
-      expect(hello).toEqual(HELLO);
-      expect(Object.keys(hello.join)).toEqual(['kind']);
+      expect(hello).toEqual({ ...HELLO, join: expected });
+      expect(Object.keys(hello.join)).toEqual(Object.keys(expected));
     }
+    const old =
+      '{"t":"hello","protocol":1,"build":"b","world":"0123abcd","name":"Pete",' +
+      '"join":{"kind":"create","private":true},"resume":null}';
+    expect((parseClientMessage(old) as HelloMessage).join).toEqual({
+      kind: 'create',
+      private: true,
+    });
   });
 
   it('read a missing or null resume as null', () => {
@@ -341,8 +362,6 @@ describe('client messages', () => {
       [['join'], { kind: 'room', code: 'k7qx2m' }],
       [['join'], { kind: 'create', mode: 'ffa' }],
       [['join'], { kind: 'create', private: 'yes', mode: 'ffa' }],
-      [['join'], { kind: 'create', private: true }],
-      [['join'], { kind: 'create', private: true, mode: null }],
       [['join'], { kind: 'create', private: true, mode: 'dm' }],
       [['join'], { kind: 'create', private: true, mode: 'FFA' }],
       [['join'], { kind: 'create', private: true, mode: 1 }],

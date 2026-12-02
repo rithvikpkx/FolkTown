@@ -2,6 +2,7 @@
  * End-to-end harness: the real game server (S1's `startServer` with the real Room) on an
  * ephemeral port, and headless NetClients (the game's own netcode) over `ws` WebSockets through
  * the netcode lag simulator. The host loop calls `update` every 16 ms, as a browser frame would.
+ * `resumeClient` carries a client on to another server, as after a restart.
  */
 import { performance } from 'node:perf_hooks';
 import {
@@ -19,7 +20,7 @@ import { WebSocket } from 'ws';
 import { loadConfig } from '../../src/config.ts';
 import { silentLogger } from '../../src/log.ts';
 import { createRoomFactory, type Room, type RoomFactoryDeps } from '../../src/room.ts';
-import { type RunningServer, startServer } from '../../src/server.ts';
+import { type RunningServer, type ServerOptions, startServer } from '../../src/server.ts';
 import type { LoadedWorld } from '../../src/world.ts';
 
 /** Node's clock and timers in the netcode's Scheduler shape. */
@@ -44,8 +45,13 @@ export interface TestServer {
 }
 
 export interface RoomOverrides {
-  /** Every room's seed, which picks its arenas, spawns and bot names. Default random. */
+  /**
+   * Every room's seed, which picks its arenas, spawns and bot names; a restored room's too, in
+   * place of the saved one. Default random (rooms.ts's).
+   */
   seed?: number;
+  /** More `startServer` options, such as the state file or shorter seat holds. */
+  server?: Partial<Omit<ServerOptions, 'roomFactory' | 'worldHash'>>;
 }
 
 /**
@@ -63,13 +69,14 @@ export async function startTestServer(
   const config = loadConfig({ HOST: '127.0.0.1', SERVER_PORT: '0', BOT_FILL: '0', ...env });
   const seed = overrides.seed;
   const server = await startServer(config, silentLogger, {
+    metricsLogMs: 0,
+    ...overrides.server,
     roomFactory: (options) => {
       const room = factory(seed === undefined ? options : { ...options, seed }) as Room;
       rooms.push(room);
       return room;
     },
     worldHash: world.hash,
-    metricsLogMs: 0,
   });
   return {
     server,
@@ -104,18 +111,18 @@ export interface ByteMeter {
 
 export interface TestClient {
   readonly client: NetClient;
-  readonly socket: WebSocket;
+  /** The current socket; `resumeClient` replaces it. */
+  socket: WebSocket;
   /** Close events the client reported. */
   readonly closes: { code: number; reason: string }[];
+  /** Snapshots over every socket the client used. */
   readonly snapshots: ByteMeter;
 }
 
-/** Opens a WebSocket to the server and starts a NetClient on it (the hello goes out at once). */
-export function connectClient(ts: TestServer, o: ClientOptions): TestClient {
-  const world = o.world ?? ts.world;
-  const socket = new WebSocket(ts.url);
+/** A WebSocket to `url` through the lag simulator, its snapshots counted into `meter`. */
+function openLink(url: string, lag: LagOptions | undefined, seed: number, meter: ByteMeter) {
+  const socket = new WebSocket(url);
   socket.on('error', () => {}); // reported through the close event
-  const snapshots: ByteMeter = { count: 0, total: 0, max: 0 };
   socket.on('message', (data, isBinary) => {
     if (!isBinary) return;
     const bytes = Array.isArray(data)
@@ -124,15 +131,23 @@ export function connectClient(ts: TestServer, o: ClientOptions): TestClient {
         ? new Uint8Array(data)
         : data;
     if (bytes[0] !== MsgType.SNAP) return;
-    snapshots.count++;
-    snapshots.total += bytes.length;
-    if (bytes.length > snapshots.max) snapshots.max = bytes.length;
+    meter.count++;
+    meter.total += bytes.length;
+    if (bytes.length > meter.max) meter.max = bytes.length;
   });
   const transport = lagsim(
     socketTransport(socket),
-    { ...(o.lag ?? rttLag(80, 20)), seed: o.seed },
+    { ...(lag ?? rttLag(80, 20)), seed },
     nodeScheduler,
   );
+  return { socket, transport };
+}
+
+/** Opens a WebSocket to the server and starts a NetClient on it (the hello goes out at once). */
+export function connectClient(ts: TestServer, o: ClientOptions): TestClient {
+  const world = o.world ?? ts.world;
+  const snapshots: ByteMeter = { count: 0, total: 0, max: 0 };
+  const { socket, transport } = openLink(ts.url, o.lag, o.seed, snapshots);
   const closes: { code: number; reason: string }[] = [];
   const client = new NetClient({
     transport,
@@ -154,6 +169,23 @@ export function connectClient(ts: TestServer, o: ClientOptions): TestClient {
     },
   });
   return { client, socket, closes, snapshots };
+}
+
+export interface ResumeOptions {
+  /** Lag simulator seed for the new link. */
+  seed: number;
+  /** One-way lag options; default `rttLag(80, 20)`. */
+  lag?: LagOptions;
+}
+
+/**
+ * Carries a client on to `ts` over a new socket, as the game does after a close such as 1012:
+ * `NetClient.resume` sends a hello with the newest resume token, joining the same room by code.
+ */
+export function resumeClient(tc: TestClient, ts: TestServer, o: ResumeOptions): void {
+  const { socket, transport } = openLink(ts.url, o.lag, o.seed, tc.snapshots);
+  tc.socket = socket;
+  tc.client.resume(transport);
 }
 
 export interface DriveOptions {

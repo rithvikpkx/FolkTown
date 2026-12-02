@@ -270,8 +270,12 @@ export type JoinRequest =
   | { kind: 'quick'; mode?: MatchMode }
   /** A room by code (from a link or typed), whatever its mode. */
   | { kind: 'room'; code: string }
-  /** A new room of `mode`, public (Quick Play may fill it) or private (code only). */
-  | { kind: 'create'; private: boolean; mode: MatchMode };
+  /**
+   * A new room of `mode`, public (Quick Play may fill it) or private (code only). With no `mode`
+   * (missing or null on the wire, as clients from before the mode picker send it) the room gets
+   * the server's default mode.
+   */
+  | { kind: 'create'; private: boolean; mode?: MatchMode };
 
 /** Client → server, first frame. */
 export interface HelloMessage {
@@ -471,8 +475,12 @@ function validateJoin(value: unknown): JoinRequest {
     }
     case 'room':
       return { kind: 'room', code: matching(o, 'code', path, ROOM_CODE, 'a room code') };
-    case 'create':
-      return { kind: 'create', private: boolean(o, 'private', path), mode: matchMode(o, path) };
+    case 'create': {
+      const isPrivate = boolean(o, 'private', path);
+      const mode = get(o, 'mode');
+      if (mode === undefined || mode === null) return { kind: 'create', private: isPrivate };
+      return { kind: 'create', private: isPrivate, mode: matchMode(o, path) };
+    }
     default:
       return shape(`${path}.kind`, "'quick', 'room' or 'create'");
   }

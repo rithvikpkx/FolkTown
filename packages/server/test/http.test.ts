@@ -1,6 +1,14 @@
 import { execFileSync } from 'node:child_process';
 import { once } from 'node:events';
-import { mkdtempSync, rmSync } from 'node:fs';
+import {
+  existsSync,
+  mkdtempSync,
+  readdirSync,
+  readFileSync,
+  rmSync,
+  statSync,
+  writeFileSync,
+} from 'node:fs';
 import { get as httpsGet } from 'node:https';
 import { type Socket, connect as tcpConnect } from 'node:net';
 import { tmpdir } from 'node:os';
@@ -14,12 +22,18 @@ import {
   messageType,
   PROTOCOL_VERSION,
   parseServerMessage,
+  type RosterEntry,
   Writer,
 } from '@folktown/shared/net';
-import { afterEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { type ClientOptions, WebSocket } from 'ws';
 import { loadConfig } from '../src/config.ts';
-import { createStubRoomFactory } from '../src/contracts.ts';
+import {
+  createStubRoomFactory,
+  type SavedRoom,
+  type SavedRooms,
+  STUB_ARENA,
+} from '../src/contracts.ts';
 import { type Logger, silentLogger } from '../src/log.ts';
 import { type RunningServer, type ServerOptions, startServer } from '../src/server.ts';
 import type { TickerClock } from '../src/ticker.ts';
@@ -42,13 +56,26 @@ afterEach(async () => {
 async function start(
   env: Record<string, string> = {},
   options: Partial<ServerOptions> = {},
+  log: Logger = silentLogger,
 ): Promise<RunningServer> {
-  server = await startServer(
-    loadConfig({ HOST: '127.0.0.1', SERVER_PORT: '0', ...env }),
-    silentLogger,
-    { roomFactory: createStubRoomFactory(), worldHash: WORLD, metricsLogMs: 0, ...options },
-  );
+  server = await startServer(loadConfig({ HOST: '127.0.0.1', SERVER_PORT: '0', ...env }), log, {
+    roomFactory: createStubRoomFactory(),
+    worldHash: WORLD,
+    metricsLogMs: 0,
+    ...options,
+  });
   return server;
+}
+
+/** A logger that keeps every line, as `info …`, `warn …` or `error …`. */
+function recorder(): { log: Logger; lines: string[] } {
+  const lines: string[] = [];
+  const log: Logger = {
+    info: (msg) => lines.push(`info ${msg}`),
+    warn: (msg) => lines.push(`warn ${msg}`),
+    error: (msg) => lines.push(`error ${msg}`),
+  };
+  return { log, lines };
 }
 
 function hello(overrides: Record<string, unknown> = {}): string {
@@ -410,6 +437,134 @@ describe('drain', () => {
     await vi.waitFor(() => expect(raw.socket.destroyed || raw.socket.readableEnded).toBe(true));
     await expect(fetch(`http://127.0.0.1:${s.port}/healthz`)).rejects.toThrow();
     server = undefined;
+  });
+});
+
+describe('restarts', () => {
+  let dir = '';
+  let stateFile = '';
+
+  beforeEach(() => {
+    dir = mkdtempSync(join(tmpdir(), 'folktown-restart-'));
+    stateFile = join(dir, 'rooms-state.json');
+  });
+
+  afterEach(() => rmSync(dir, { recursive: true, force: true }));
+
+  /** Drains `s` as a restart would; the file-wide afterEach then has nothing left to drain. */
+  async function stop(s: RunningServer): Promise<void> {
+    await s.drain();
+    server = undefined;
+  }
+
+  it('saves the rooms before the 1012, and the next start gives the seats back', async () => {
+    const { log, lines } = recorder();
+    const first = await start({}, { stateFile }, log);
+    const anna = new Client(first.port);
+    const a = await anna.join({
+      name: 'Anna',
+      join: { kind: 'create', private: true, mode: 'tdm' },
+    });
+    const code = a.room as string;
+    const boris = new Client(first.port);
+    const b = await boris.join({ name: 'Boris', join: { kind: 'room', code } });
+    let savedAtClose = false;
+    anna.ws.once('close', () => {
+      savedAtClose = existsSync(stateFile);
+    });
+    await stop(first);
+    expect(await anna.waitClosed()).toMatchObject({ code: CloseCode.SERVER_RESTART });
+    expect(savedAtClose).toBe(true);
+    expect(lines).toContain(`info saved 1 room with 2 seats to ${stateFile}`);
+
+    // Mode 600, and each seat with the token its client holds.
+    expect(statSync(stateFile).mode & 0o777).toBe(0o600);
+    const saved = JSON.parse(readFileSync(stateFile, 'utf8')) as SavedRooms;
+    expect(saved).toMatchObject({ format: 1, world: WORLD, rooms: [{ code, isPrivate: true }] });
+    const room = saved.rooms[0] as SavedRoom;
+    expect(room).toMatchObject({ mode: 'tdm', match: { arena: STUB_ARENA } });
+    expect(room.seats).toEqual([
+      { slot: a.id, token: a.resume, name: 'Anna', team: 0, eliminations: 0, timesEliminated: 0 },
+      { slot: b.id, token: b.resume, name: 'Boris', team: 1, eliminations: 0, timesEliminated: 0 },
+    ]);
+
+    // The next process takes the file before it listens and holds both seats.
+    lines.length = 0;
+    const second = await start({}, { stateFile }, log);
+    expect(second.restored).toEqual({ rooms: 1, seats: 2, skipped: 0 });
+    expect(readdirSync(dir)).toEqual(['rooms-state.json.used']);
+    expect(lines.find((l) => l.startsWith('info restored'))).toMatch(
+      new RegExp(`^info restored 1 room with 2 held seats from ${stateFile} \\(saved \\d+ s ago`),
+    );
+    expect(await (await fetch(`http://127.0.0.1:${second.port}/healthz`)).json()).toMatchObject({
+      rooms: 1,
+      players: 2,
+      connections: 0,
+    });
+
+    // Boris resumes as his tab does after the 1012: the same seat, team and room; a new token.
+    const again = new Client(second.port);
+    const back = await again.join({
+      name: 'Boris',
+      join: { kind: 'room', code },
+      resume: b.resume,
+    });
+    expect(back).toMatchObject({ id: b.id, room: code, private: true });
+    expect(back.resume).not.toBe(b.resume);
+    expect(back.tick).toBeGreaterThanOrEqual(room.tick);
+    expect((back.roster as RosterEntry[]).map((r) => [r.id, r.name, r.team, r.away])).toEqual([
+      [a.id, 'Anna', 0, true],
+      [b.id, 'Boris', 1, false],
+    ]);
+    // Anna's seat is still held for her: someone else with the code gets another.
+    const stranger = new Client(second.port);
+    expect(await stranger.join({ join: { kind: 'room', code } })).toMatchObject({ id: 2 });
+  });
+
+  it('starts empty from a stale or broken file, so a resume gets 4005', async () => {
+    const first = await start({}, { stateFile });
+    const a = await new Client(first.port).join({
+      join: { kind: 'create', private: false, mode: 'ffa' },
+    });
+    await stop(first);
+    const saved = JSON.parse(readFileSync(stateFile, 'utf8')) as SavedRooms;
+
+    for (const [text, reason] of [
+      [JSON.stringify({ ...saved, savedAt: saved.savedAt - 121_000 }), /it was saved 12\d s ago/],
+      ['{"format":1,', /it is not JSON/],
+      [JSON.stringify({ ...saved, world: 'cd'.repeat(32) }), /another collision world/],
+    ] as const) {
+      writeFileSync(stateFile, text);
+      const { log, lines } = recorder();
+      const next = await start({}, { stateFile }, log);
+      expect(next.restored).toEqual({ rooms: 0, seats: 0, skipped: 0 });
+      expect(lines.filter((l) => l.startsWith('warn'))).toHaveLength(1);
+      expect(lines.find((l) => l.startsWith('warn'))).toMatch(reason);
+      expect(readdirSync(dir)).toEqual(['rooms-state.json.used']);
+      const late = new Client(next.port);
+      expect(await late.opened).toBe(true);
+      late.ws.send(hello({ join: { kind: 'room', code: a.room }, resume: a.resume }));
+      expect((await late.waitClosed()).code).toBe(CloseCode.ROOM_NOT_FOUND);
+      await stop(next);
+      expect(readdirSync(dir)).toEqual(['rooms-state.json.used']);
+    }
+  });
+
+  it('writes nothing when nobody holds a seat, and nothing without a state file', async () => {
+    const { log, lines } = recorder();
+    const s = await start({}, { stateFile }, log);
+    const c = new Client(s.port);
+    expect(await c.opened).toBe(true);
+    await stop(s);
+    expect(lines).toContain('info no rooms with people in them to save');
+    expect(readdirSync(dir)).toEqual([]);
+
+    // startServer's default: no state file, so tests and tools leave nothing behind.
+    const plain = await start();
+    expect(plain.restored).toEqual({ rooms: 0, seats: 0, skipped: 0 });
+    await new Client(plain.port).join();
+    await stop(plain);
+    expect(existsSync(join(process.cwd(), 'rooms-state.json'))).toBe(false);
   });
 });
 

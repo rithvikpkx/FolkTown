@@ -69,6 +69,22 @@ describe('loadConfig', () => {
     expect(loadConfig({ COLLISION_DIR: 'bake' }, '/srv').collisionDir).toBe('/srv/bake');
   });
 
+  it('keeps the state file next to the bundle, and none from source unless STATE_FILE is set', () => {
+    expect(loadConfig({}, '/srv').stateFile).toBe('/srv/rooms-state.json');
+    expect(loadConfig({}, '/srv', { fromSource: true }).stateFile).toBeNull();
+    expect(loadConfig({ STATE_FILE: '' }, '/srv').stateFile).toBeNull();
+    expect(loadConfig({ STATE_FILE: '  ' }, '/srv').stateFile).toBeNull();
+    expect(loadConfig({ STATE_FILE: ' state/rooms.json ' }, '/srv').stateFile).toBe(
+      '/srv/state/rooms.json',
+    );
+    expect(loadConfig({ STATE_FILE: 'rooms.json' }, '/srv', { fromSource: true }).stateFile).toBe(
+      '/srv/rooms.json',
+    );
+    expect(loadConfig({ STATE_FILE: '/data/rooms.json' }, '/srv').stateFile).toBe(
+      '/data/rooms.json',
+    );
+  });
+
   it('reads the away timeout and the accepted client builds', () => {
     const c = loadConfig({ AWAY_TIMEOUT_S: '300', CLIENT_BUILDS: 'abc1234, def5678-dirty' });
     expect(c.awayTimeoutMs).toBe(300_000);

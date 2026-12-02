@@ -7,7 +7,8 @@
  *   (the oldest on a tie), or opens a public room in that mode. With no mode requested any mode
  *   will do, and a new room gets `defaultMode`. Only when no room can be opened does a requested
  *   mode give way: Quick Play then takes the fullest public room of any mode with space.
- * - `create` opens a room of the hello's mode, public or private; `room` joins by code.
+ * - `create` opens a room of the hello's mode (`defaultMode` if it names none), public or private;
+ *   `room` joins by code.
  * - Room slots (`maxRooms`) are shared out so that no one address can lock everyone out. Refusals
  *   close with 4008.
  *   - An address (`ipKey`: IPv4 as is, IPv6 by /64) may have at most `maxRoomsPerIp` open rooms
@@ -26,13 +27,17 @@
  * - A connected seat that is away, or sends no commands, for the away timeout is closed with 4006
  *   and freed.
  * - A room with nobody in it closes after 60 s.
+ * - Restarts: `save` hands every room with people in it to the state file on drain, and `restore`
+ *   opens them again in the next process, with the same codes, and holds every saved seat for
+ *   60 s (`RESTORE_HOLD_MS`) under its saved token. Restored rooms count for no address, since
+ *   addresses aren't saved.
  *
  * Every room is stepped from `step()`, which the ticker calls 60 times a second; the timers above
  * are checked there too, against the injected clock. A room whose step throws is closed: its
  * sockets get 1011 and its seats are dropped.
  */
 import { randomBytes, randomInt } from 'node:crypto';
-import type { MatchMode } from '@folktown/shared';
+import { type MatchMode, TICK_RATE } from '@folktown/shared';
 import {
   AWAY_TIMEOUT_MS,
   CloseCode,
@@ -43,13 +48,26 @@ import {
   SEAT_HOLD_MS,
   type WireCommand,
 } from '@folktown/shared/net';
-import type { ClientLink, RoomFactory, RoomHandle, RoomInfo } from './contracts.ts';
+import type {
+  ClientLink,
+  RoomFactory,
+  RoomHandle,
+  RoomInfo,
+  SavedRoom,
+  SavedSeat,
+} from './contracts.ts';
 import { ipKey } from './ip.ts';
 import { type Logger, plural } from './log.ts';
 import type { Metrics } from './metrics.ts';
+import { STATE_FILE_MAX_AGE_MS } from './statefile.ts';
 
 /** An empty room closes this long after the last person leaves. */
 export const EMPTY_ROOM_MS = 60_000;
+/**
+ * A restored seat is held this long from the restore: the restart itself has used up part of the
+ * client's retries, which give up about 20–40 s after the 1012.
+ */
+export const RESTORE_HOLD_MS = 60_000;
 /**
  * A private room that has had at most one person in it this long may be closed when a public
  * room needs its slot.
@@ -79,7 +97,10 @@ export interface RoomsOptions {
   maxPrivateRoomsPerIp?: number;
   /** Free room slots a new private room must leave for public rooms. Default 2. */
   publicRoomReserve?: number;
-  /** The mode of a room Quick Play opens for a hello that asks for no mode. Default 'tdm'. */
+  /**
+   * The mode of a room that Quick Play or `create` opens for a hello that names no mode. Default
+   * 'tdm'.
+   */
   defaultMode?: MatchMode;
   /** Bot fill target passed to each room. */
   botFill: number;
@@ -90,6 +111,8 @@ export interface RoomsOptions {
   emptyRoomMs?: number;
   /** Default `LONELY_ROOM_MS`. */
   lonelyRoomMs?: number;
+  /** Default `RESTORE_HOLD_MS`. */
+  restoreHoldMs?: number;
   /** A random integer in [0, max). Default `crypto.randomInt`. */
   randomInt?: (max: number) => number;
   /** A fresh resume token. Default 18 random bytes as base64url (24 characters). */
@@ -126,6 +149,16 @@ export type JoinResult =
   | { ok: true; session: Session }
   | { ok: false; code: number; reason: string; metric: string };
 
+/** What `Rooms.restore` did. */
+export interface RestoreSummary {
+  /** Rooms opened again. */
+  readonly rooms: number;
+  /** Seats held in them for a resume. */
+  readonly seats: number;
+  /** Saved rooms left out: no room slot, a code or token already in use, or the room threw. */
+  readonly skipped: number;
+}
+
 /** Accepts hellos. Implemented by `Rooms`; tests may fake it. */
 export interface Lobby {
   join(link: ClientLink, params: JoinParams): JoinResult;
@@ -142,7 +175,12 @@ interface RoomEntry {
   readonly room: RoomHandle;
   readonly code: string;
   readonly mode: MatchMode;
-  /** The `ipKey` of the address whose `create` opened the room; null if Quick Play opened it. */
+  /** The seed the room was made with (u32), for the state file. */
+  readonly seed: number;
+  /**
+   * The `ipKey` of the address whose `create` opened the room; null if Quick Play opened it, or
+   * it was restored.
+   */
   readonly creator: string | null;
   readonly seats: Map<number, SeatRecord>;
   /** When the last person left, or null while anyone is seated. */
@@ -241,6 +279,7 @@ export class Rooms implements Lobby {
   private readonly seatHoldMs: number;
   private readonly emptyRoomMs: number;
   private readonly lonelyRoomMs: number;
+  private readonly restoreHoldMs: number;
   private readonly randomInt: (max: number) => number;
   private readonly randomToken: () => string;
   /** By code, oldest first. */
@@ -263,6 +302,7 @@ export class Rooms implements Lobby {
     this.seatHoldMs = options.seatHoldMs ?? SEAT_HOLD_MS;
     this.emptyRoomMs = options.emptyRoomMs ?? EMPTY_ROOM_MS;
     this.lonelyRoomMs = options.lonelyRoomMs ?? LONELY_ROOM_MS;
+    this.restoreHoldMs = options.restoreHoldMs ?? RESTORE_HOLD_MS;
     this.randomInt = options.randomInt ?? ((max) => randomInt(max));
     this.randomToken = options.randomToken ?? (() => randomBytes(18).toString('base64url'));
   }
@@ -297,7 +337,7 @@ export class Rooms implements Lobby {
         return fail(CloseCode.SERVER_FULL, 'private rooms full', 'private-rooms-full');
       }
     }
-    const created = this.openRoom(join.private, join.mode, creator);
+    const created = this.openRoom(join.private, join.mode ?? this.defaultMode, creator);
     if (!created) return fail(CloseCode.SERVER_FULL, 'server full', 'rooms-full');
     return this.seat(created, link, params.name);
   }
@@ -355,6 +395,69 @@ export class Rooms implements Lobby {
     for (const entry of [...this.rooms.values()]) {
       this.close(entry, CloseCode.SERVER_RESTART, 'server restarting');
     }
+  }
+
+  /**
+   * Every room with people in it, for the state file: rooms.ts's part (code, privacy, mode, seed)
+   * and the room's own (`RoomHandle.save`), with the tokens rooms.ts holds. A room whose `save`
+   * throws is left out, with a log line. Called on drain, before `drain`.
+   */
+  save(): SavedRoom[] {
+    const out: SavedRoom[] = [];
+    for (const entry of this.rooms.values()) {
+      if (entry.seats.size === 0) continue;
+      try {
+        const state = entry.room.save();
+        const seats: SavedSeat[] = [];
+        for (const seat of state.seats) {
+          const rec = entry.seats.get(seat.slot);
+          if (rec) seats.push({ ...seat, token: rec.token });
+        }
+        if (seats.length < entry.seats.size) {
+          this.log.warn(`room ${entry.code} saved ${seats.length} of ${entry.seats.size} seats`);
+        }
+        if (seats.length === 0) continue;
+        out.push({
+          code: entry.code,
+          isPrivate: entry.room.isPrivate,
+          mode: entry.mode,
+          seed: entry.seed,
+          tick: state.tick,
+          match: state.match,
+          seats,
+        });
+      } catch (err) {
+        this.log.error(`room ${entry.code} wasn't saved: ${errorText(err)}`);
+      }
+    }
+    return out;
+  }
+
+  /**
+   * Opens the saved rooms again, with their codes, and holds every saved seat for
+   * `restoreHoldMs` under its saved token, so the clients resume as after any drop. Each room
+   * carries on from its saved tick plus the ticks in `elapsedMs` (wall-clock time since the save,
+   * at most `STATE_FILE_MAX_AGE_MS`), so to the clients it looks as if it had kept stepping. A
+   * saved room is left out, with a log line, when no room slot is free, its code or a token is
+   * already in use, or the factory throws or doesn't seat everyone. Call it before listening.
+   */
+  restore(saved: readonly SavedRoom[], elapsedMs: number): RestoreSummary {
+    const elapsed = Math.min(Math.max(elapsedMs, 0), STATE_FILE_MAX_AGE_MS);
+    const ticks = Math.round((elapsed * TICK_RATE) / 1000);
+    let rooms = 0;
+    let seats = 0;
+    let skipped = 0;
+    for (const s of saved) {
+      const why = this.restoreRoom(s, ticks);
+      if (why === null) {
+        rooms++;
+        seats += s.seats.length;
+      } else {
+        skipped++;
+        this.log.warn(`room ${s.code} not restored: ${why}`);
+      }
+    }
+    return { rooms, seats, skipped };
   }
 
   // -------------------------------------------------------------------------------------------
@@ -451,12 +554,13 @@ export class Rooms implements Lobby {
       if (isPrivate || !this.reclaimLonelyRoom()) return null;
     }
     const code = this.newCode();
+    const seed = this.randomInt(0x1_0000_0000) >>> 0;
     const room = this.factory({
       code,
       isPrivate,
       mode,
       botFill: this.botFill,
-      seed: this.randomInt(0x1_0000_0000) >>> 0,
+      seed,
       now: this.now,
       log: this.log,
     });
@@ -465,6 +569,7 @@ export class Rooms implements Lobby {
       room,
       code,
       mode,
+      seed,
       creator,
       seats: new Map(),
       emptySince: now,
@@ -503,6 +608,69 @@ export class Rooms implements Lobby {
     this.metrics?.roomReclaimed();
     this.close(oldest, CloseCode.NORMAL, 'room reclaimed');
     return true;
+  }
+
+  /** Opens one saved room and holds its seats; returns why it can't, or null. */
+  private restoreRoom(s: SavedRoom, ticks: number): string | null {
+    if (this.rooms.size >= this.maxRooms) return 'every room slot is taken';
+    if (this.rooms.has(s.code)) return 'its code is in use';
+    if (s.seats.some((seat) => this.tokens.has(seat.token))) return 'a token is in use';
+    let room: RoomHandle;
+    try {
+      room = this.factory({
+        code: s.code,
+        isPrivate: s.isPrivate,
+        mode: s.mode,
+        botFill: this.botFill,
+        seed: s.seed,
+        now: this.now,
+        log: this.log,
+        restore: { tick: (s.tick + ticks) >>> 0, match: s.match, seats: s.seats },
+      });
+    } catch (err) {
+      return err instanceof Error ? err.message : String(err);
+    }
+    if (room.humanCount() !== s.seats.length) {
+      try {
+        room.dispose();
+      } catch (err) {
+        this.log.error(`room ${s.code}: dispose failed: ${errorText(err)}`);
+      }
+      return `the room seated ${room.humanCount()} of ${s.seats.length} people`;
+    }
+    const now = this.now();
+    const entry: RoomEntry = {
+      room,
+      code: s.code,
+      mode: s.mode,
+      seed: s.seed,
+      creator: null,
+      seats: new Map(),
+      emptySince: now,
+      lonelySince: now,
+    };
+    for (const seat of s.seats) {
+      const rec: SeatRecord = {
+        entry,
+        slot: seat.slot,
+        token: seat.token,
+        link: null,
+        session: null,
+        heldUntil: now + this.restoreHoldMs,
+        away: false,
+        awaySince: 0,
+        lastActive: now,
+      };
+      entry.seats.set(seat.slot, rec);
+      this.tokens.set(seat.token, rec);
+    }
+    this.occupancy(entry, now);
+    this.rooms.set(s.code, entry);
+    this.log.info(
+      `room ${s.code} restored (${s.isPrivate ? 'private' : 'public'} ${s.mode}, ` +
+        `${s.match.phase}, ${plural(s.seats.length, 'seat')} held)`,
+    );
+    return null;
   }
 
   private seat(entry: RoomEntry, link: ClientLink, name: string): JoinResult {

@@ -66,8 +66,8 @@ import { STATE_FILE_MAX_AGE_MS } from './statefile.ts';
 /** An empty room closes this long after the last person leaves. */
 export const EMPTY_ROOM_MS = 60_000;
 /**
- * A restored seat is held this long from the restore: the restart itself has used up part of the
- * client's retries, which give up about 20–40 s after the 1012.
+ * A restored seat is held this long from the restore. The client keeps retrying for about 90 s
+ * after the 1012 (26 attempts), so a client that is still trying is back long before the hold ends.
  */
 export const RESTORE_HOLD_MS = 60_000;
 /**

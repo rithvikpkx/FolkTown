@@ -47,8 +47,8 @@ import {
 /** `STATE_FILE`'s default, in the base folder (next to server.mjs on DanBot). */
 export const DEFAULT_STATE_FILE = 'rooms-state.json';
 /**
- * An older state file isn't restored. By then the clients have stopped retrying (they give up
- * about 20–40 s after the 1012) and the rooms would only wait out their holds.
+ * An older state file isn't restored. By then the clients have stopped retrying (they keep trying
+ * for about 90 s after the 1012) and the rooms would only wait out their holds.
  */
 export const STATE_FILE_MAX_AGE_MS = 120_000;
 /** A file dated later than now by more than this (clock trouble) isn't restored. */

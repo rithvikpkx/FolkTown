@@ -53,6 +53,7 @@ The hotspot loader finds building modules on its own. Fast travel, arenas, stree
   - `view: {x, z, yaw}`: this module's fast-travel spot;
   - `clear: [[x,z]...][]`: polygons where the module draws its own ground cover; region trees and furniture there are removed;
   - `floor(x, z)`: walk-mode height of raised decks or terraces, `undefined` elsewhere. G1's `walc.js` returns this.
+- **Terrain**: flatten and read terrain (`flattenPoly`, `heightAt`, `footprintBaseY`) only in the synchronous part of `build()`, before its first `await`. Builds start in a fixed order (`BUILD_FIRST` in `hifi/hotspots.js`, then module-id order) so that the server's collision bake reproduces the heightfield, and work after an `await` would run in arrival order.
 - **Failure**: a module that throws, takes longer than 90 s, or returns no `group` is listed in `__hifi.hot.failed`. Its building keeps its massing, and a warning (not an error) is logged.
 - **Massing replacement**: a zone footprint is dropped when its OSM id equals the returned `id`, or when the returned solids cover more than 30% of it.
 - **Collision**:

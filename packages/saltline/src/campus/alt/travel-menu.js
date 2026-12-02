@@ -87,7 +87,7 @@ export const PLACES = [
   { id: 'mccormick-woods', label: 'McCormick Woods', cat: 'Landmarks', name: /^McCormick Woods$/, at: [-1473, -1078], inside: true },
   { id: 'pickett-park', label: 'Pickett Park', cat: 'Landmarks', name: /^Pickett Park$/, at: [-1388, -362], inside: true },
   { id: 'happy-hollow', label: 'Happy Hollow Park', cat: 'Landmarks', name: /^Happy Hollow Park$/, at: [710, -1705], inside: true },
-  { id: 'celery-bog', label: 'Celery Bog Nature Area', cat: 'Landmarks', name: /^Celery Bog$/, at: [-1570, -2253] },
+  { id: 'celery-bog', label: 'Celery Bog Nature Area', cat: 'Landmarks', name: /^Celery Bog$/, at: [-1570, -2253], spot: [-1683, -2131, -1640, -2160] },
   { id: 'airport-terminal', label: 'Airport Main Terminal', cat: 'Airport', name: /^Main Terminal Building/, at: [-1425, 1231] },
   { id: 'airport-hangars', label: 'Airport hangars (Purdue Aviation)', cat: 'Airport', name: /^Purdue Aviation/, at: [-1750, 1442] },
   { id: 'niswonger', label: 'Niswonger Aviation Technology Building', cat: 'Airport', name: /^Niswonger Aviation/, at: [-1297, 1222] },

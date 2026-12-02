@@ -52,6 +52,13 @@ await withPage([], { uncapped: true }, async ({ send, ev, logs }) => {
       await ev('window.__minimap.big.x = -1275; window.__minimap.big.z = 500; window.__minimap.big.half = 2300; window.__minimap.update(0, true)');
       await sleep(600);
       await save('whole-big');
+      if (process.env.STYLE) {
+        const t = await ev('(() => { const r = []; for (let i = 0; i < 6; i++) { window.__minimap.big.x += 3; const t0 = performance.now(); window.__minimap.update(0, true); r.push(performance.now() - t0); } r.sort((a, b) => a - b); return JSON.stringify({ atlas: window.__minimapAtlas, wholeDrawMs: +r[3].toFixed(1) }); })()');
+        console.log('atlas', t);
+      }
+      await ev('window.__minimap.big.x = -420; window.__minimap.big.z = 180; window.__minimap.big.half = 900; window.__minimap.update(0, true)');
+      await sleep(500);
+      await save('campus-big');
       await ev(`window.__minimap.big.half = ${BIGHALF || 400}; window.__minimap.openBig(false); window.__minimap.openBig(true); window.__minimap.update(0, true)`);
       await sleep(300);
     }

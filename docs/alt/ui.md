@@ -1,6 +1,6 @@
 # alt/ui report
 
-Team `ui` on `high-fidelity-alternate`: fly mode and the 3D minimap.
+Team `ui` on `high-fidelity-alternate`: fly mode, the 3D minimap, the atlas big map and T fast travel.
 
 ## Y fly mode
 
@@ -83,6 +83,46 @@ Visual rounds (shots `tools/shots/alt-mm-<round>-*.png`): 1 first look; 2 off-ma
 the view, richer brick, gold compass, readable hover names, scale readout moved; 3 hero roofs tinted gold, shorter radar
 labels; 4 label/HUD collision fixes; 5 hero fallback colours (brick/slate) and hero solids matched to the colliders they
 replace; 6 coarser terrain grid (586k → 415k tris, no visible change), rebuild-on-growth check.
+
+## Full-extent minimap (x −3350…+800, z −1460…+2450)
+
+Checked after the airport-field / context merges (shots `alt-mm-r8*`). The ground bake now paints every zone area by
+class (`map-data.js` `areasByClass`): grass, park, golf (fairway stripes), woods/scrub canopy blotches, meadow,
+farmland, residential/commercial, pitches and tracks (lane lines), aprons, parking, plazas, water with shore shading,
+with holes (evenodd). Aeroways (runway centre dashes, yellow taxiway lines), waterways and rails are drawn. Street
+labels come from the zone's own named OSM paths (`namedStreets`, 385 names incl. the airport area) instead of the old
+`streets.json`. Unnamed footprints at a fast-travel place take the place's name (Ross-Ade no longer shows "Building").
+Fixed the empty whole-map view (`cam.updateProjectionMatrix()` was never called in the big-map camera).
+
+Cost at full extent: build 190–300 ms (5485 buildings), radar render 0.2–0.3 ms CPU (≈1 ms with GPU sync), 6 draw
+calls, ≈849k triangles incl. shadow pass. Rebuild on map growth ≈100 ms.
+
+## Atlas style for the big map
+
+`B` (or the 3D | ATLAS switch, top right of the M view) toggles a flat dark street atlas after the owner's Apple Maps
+reference (`docs/alt/img/extent.jpg`). The 3D map stays the default; the choice is remembered (`localStorage
+ft-mm-style`, `?mmstyle=atlas`). Code: `packages/saltline/src/game/minimap-atlas.js` (drawing) and `map-data.js`
+(street, area and POI extraction from the zone).
+
+- Land bitmap (≈1 px/m, 4k max): teal base, slate built-up buffers around buildings and roads, greens for parks / golf /
+  woods / pitches, a blue-violet airfield, deep blue water. Built once per minimap world (≈190 ms), lazily on first use.
+- Vector layers per 500 m cell (Path2D): buildings (hero halls lighter), footpaths when close, rails, roads with lighter
+  casings (major / mid / minor / service by width), runway centre lines.
+- Labels: white upper-case street names along the road (W STADIUM AVE, N RIVER RD), IN/US route shields, round POI
+  icons (brown university / dorm / library / landmark, orange food, red shops, gold books, green parks and sports, blue
+  airport), building names below 330 m half-size. 124 POIs: every fast-travel spot, named parks, golf, pitches and
+  water, tagged food / shops / sports buildings, the airport.
+- Click a POI icon or a building to travel; hover shows the name. Whole-map redraw ≈0.7 ms; only redrawn when the view
+  changes.
+
+## T fast travel
+
+`src/campus/alt/travel-menu.js` (hook in `hifi/viewpoints.js`). Groups: Aerial overviews, Academic, Libraries,
+Residence halls, Dining, Athletics & Rec, Airport, Landmarks; type-to-search, arrows/Enter, Esc / T close. Every loaded
+hotspot module with a `view` is listed automatically (BUILT); context places without a hero module are matched to zone
+names (CONTEXT, now ≈50 incl. TREC, Schwartz Tennis, Alexander Field, intramural fields, Kampen golf, Birck, Discovery
+Park, Krannert, gardens, Pickett Park, McCormick Woods, Happy Hollow, Celery Bog, the airport buildings). Eight aerial
+overviews start in fly mode (Y lands). Test: `tools/alt-travel-test.mjs` (also `MODE=walk`).
 
 ## Assets
 

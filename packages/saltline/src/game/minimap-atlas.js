@@ -15,7 +15,7 @@ export const AT = {
   fairway: '#33895a', green: '#3b9562', pitch: '#2f8a5a', pitchEdge: '#47a473', track: '#2f7d6c', meadow: '#24715a', farmland: '#2a7458',
   water: '#2a3d9e', waterEdge: '#3a51b8', airport: '#3b4986', apron: '#465590', runway: '#62709f', taxiway: '#56659a',
   bld: '#4d4c5c', bldEdge: '#5e5d70', hero: '#5a5570', heroEdge: '#8a7fa6', parking: '#47465a', plaza: '#4a495c',
-  foot: '#575a6e', rail: '#6c6e80', streetText: '#e8ebf2', halo: 'rgba(30,29,40,.92)', hover: '#ffd36b', out: '#33323e',
+  foot: '#575a6e', rail: '#6c6e80', streetText: '#e8ebf2', halo: 'rgba(30,29,40,.92)', hover: '#ffd36b', out: '#1f6a59',
 };
 const ROAD = {
   major: { fill: '#5f667b', edge: '#a6adbf', min: 3.4, w: 14 },
@@ -136,7 +136,7 @@ export function buildAtlas(zone, world, { vps = [], categoryOf = null } = {}) {
   const streets = namedStreets(zone);
   const ps = collectPois(zone, { vps, categoryOf });
   const blabels = world.blds.map((bl, i) => ({ i, bl })).filter(({ bl }) => bl.name && !bl.hero && Math.abs(polyArea2(bl.poly)) > 700);
-  return { land, ppm, bounds: b, zoneBounds: world.zoneBounds, cells: list, blds: world.blds, streets, pois: ps, blabels, ms: Math.round(performance.now() - t0) };
+  return { land, ppm, runways: aero.filter((a) => a.kind === 'runway').map((a) => ({ p: a.points, w: +a.width || 30 })), bounds: b, zoneBounds: world.zoneBounds, cells: list, blds: world.blds, streets, pois: ps, blabels, ms: Math.round(performance.now() - t0) };
 }
 function polyArea2(poly) { let a = 0; for (let i = 0, j = poly.length - 1; i < poly.length; j = i++) a += poly[j][0] * poly[i][1] - poly[i][0] * poly[j][1]; return a / 2; }
 
@@ -192,6 +192,12 @@ export function drawAtlas(ctx, A, V, dpr, hover = -1) {
       ctx.lineWidth = px(pass === 'edge' ? wpx + (k === 'service' ? 1 : 1.8) : wpx);
       ctx.stroke(e.P);
     }
+  }
+  // runway centre lines and threshold bars
+  if (V.half < 1400 && A.runways) {
+    ctx.strokeStyle = 'rgba(240,244,255,.85)'; ctx.lineWidth = px(1.4); ctx.setLineDash([Math.max(px(6), 18), Math.max(px(5), 14)]); ctx.lineCap = 'butt';
+    for (const r of A.runways) { ctx.beginPath(); r.p.forEach((q, i) => (i ? ctx.lineTo(q[0], q[1]) : ctx.moveTo(q[0], q[1]))); ctx.stroke(); }
+    ctx.setLineDash([]); ctx.lineCap = 'round';
   }
   // hovered building
   if (hover >= 0 && A.blds[hover]) {
@@ -276,7 +282,7 @@ export function drawAtlasLabels(ctx, A, V, T, free) {
   const onScreen = (x, y, pad = m) => x > pad && y > pad && x < W - pad && y < H - pad;
   const hits = [];
   // --- POIs (drawn first: they own their spots) ---
-  const priMax = half < 260 ? 3 : half < 600 ? 2 : half < 1400 ? 1 : 0;
+  const priMax = half < 300 ? 3 : half < 700 ? 2 : half < 2700 ? 1 : 0;
   const R = 9.5;
   const pois = A.pois.filter((p) => p.pri <= priMax).sort((a, b) => a.pri - b.pri);
   for (const p of pois) {
@@ -312,7 +318,7 @@ export function drawAtlasLabels(ctx, A, V, T, free) {
     hits.push({ x: S.x - R, y: S.y - R, w: 2 * R + (placed ? tw + 6 : 0), h: 2 * R, poi: p });
   }
   // --- street names along the roads ---
-  const rankMax = half > 1500 ? 1 : half > 700 ? 2 : 3;
+  const rankMax = half > 1100 ? 2 : 3;
   ctx.font = `600 10.5px ${FONT}`;
   try { ctx.letterSpacing = '1px'; } catch { /* older browsers */ }
   const shields = new Set();

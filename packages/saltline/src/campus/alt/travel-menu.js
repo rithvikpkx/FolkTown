@@ -10,11 +10,14 @@ import { Vector3 } from 'three';
 
 export const CATS = ['Aerial overviews', 'Academic', 'Libraries', 'Residence halls', 'Dining', 'Athletics & Rec', 'Airport', 'Landmarks'];
 
+// readable names for hotspot modules whose centre is not inside a named zone building
+const LABEL_OF = { aquatic: 'Morgan J. Burke Aquatic Center', owen: 'Owen Hall', tarkington: 'Tarkington Hall', cl50: 'CL50 (Class of 1950)' };
+
 // hotspot module id -> category (anything else: the module's view.category, else rules on the label, else Academic)
 const CAT_OF = {
   walc: 'Libraries', hicks: 'Libraries',
-  honors: 'Residence halls', windsor: 'Residence halls', wiley: 'Residence halls', tss: 'Residence halls', 'cary-quad': 'Residence halls', 'third-west': 'Residence halls',
-  mackey: 'Athletics & Rec', cordova: 'Athletics & Rec',
+  honors: 'Residence halls', windsor: 'Residence halls', wiley: 'Residence halls', tss: 'Residence halls', 'cary-quad': 'Residence halls', 'third-west': 'Residence halls', owen: 'Residence halls', tarkington: 'Residence halls',
+  mackey: 'Athletics & Rec', cordova: 'Athletics & Rec', aquatic: 'Athletics & Rec',
   union: 'Landmarks', belltower: 'Landmarks', 'engineering-fountain': 'Landmarks', 'loeb-fountain': 'Landmarks', 'memorial-mall': 'Landmarks', 'stadium-mall': 'Landmarks', slayter: 'Landmarks', bcc: 'Landmarks',
 };
 const RULES = [
@@ -58,6 +61,23 @@ export const PLACES = [
   { id: 'wiley-dining', label: 'Wiley Dining Court', cat: 'Dining', name: /^Wiley Dining Court/, at: [-579, -138] },
   { id: 'earhart-dining', label: 'Earhart Dining Court', cat: 'Dining', name: /^Earhart Hall$/, at: [-925, 161] },
   { id: 'hillenbrand-dining', label: 'Hillenbrand Dining Court', cat: 'Dining', name: /^Hillenbrand Hall$/, at: [-1066, 66] },
+  { id: 'trec', label: 'TREC (Turf Recreation Exercise Center)', cat: 'Athletics & Rec', name: /^Turf Recreation Exercise Center$/, at: [-854, -138] },
+  { id: 'schwartz-tennis', label: 'Schwartz Tennis Center', cat: 'Athletics & Rec', name: /^Schwartz Tennis Center$/, at: [-2022, -1036] },
+  { id: 'alexander-field', label: 'Alexander Field (baseball)', cat: 'Athletics & Rec', name: /^Ross Alexander Field$/, at: [-2302, -1155], inside: true },
+  { id: 'intramural-fields', label: 'Purdue Intramural Fields', cat: 'Athletics & Rec', name: /^Purdue Intramural Fields$/, at: [-1971, -1548], inside: true },
+  { id: 'gold-fields', label: 'Purdue Gold Intramural Fields', cat: 'Athletics & Rec', name: /^Purdue Gold Intramural Fields$/, at: [-1163, -195], inside: true },
+  { id: 'kampen', label: 'Kampen Golf Course', cat: 'Athletics & Rec', name: /^Kampen Golf Course$/, at: [-1179, -1693], inside: true },
+  { id: 'birck', label: 'Birck Nanotechnology Center', cat: 'Academic', name: /^Birck Nanotechnology Center$/, at: [-902, 501] },
+  { id: 'dlr', label: 'Discovery Park (Hall for Discovery and Learning Research)', cat: 'Academic', name: /^Hall for Discovery and Learning Research/, at: [-706, 672] },
+  { id: 'krannert', label: 'Krannert School of Management', cat: 'Academic', name: /^Krannert School of Management$/, at: [270, 402] },
+  { id: 'stewart-center', label: 'Stewart Center', cat: 'Academic', name: /^Stewart Center$/, at: [117, 245] },
+  { id: 'elliott', label: 'Elliott Hall of Music', cat: 'Academic', name: /^Edward C\. Elliott Hall of Music$/, at: [-78, -64] },
+  { id: 'horticulture-garden', label: 'Jules Janick Horticulture Garden', cat: 'Landmarks', name: /^Purdue Jules Janick Horticulture Garden$/, at: [-19, 659], inside: true },
+  { id: 'horticulture-park', label: 'Purdue Horticulture Park', cat: 'Landmarks', name: /^Purdue Horticulture Park$/, at: [-1648, 88], inside: true },
+  { id: 'mccormick-woods', label: 'McCormick Woods', cat: 'Landmarks', name: /^McCormick Woods$/, at: [-1473, -1078], inside: true },
+  { id: 'pickett-park', label: 'Pickett Park', cat: 'Landmarks', name: /^Pickett Park$/, at: [-1388, -362], inside: true },
+  { id: 'happy-hollow', label: 'Happy Hollow Park', cat: 'Landmarks', name: /^Happy Hollow Park$/, at: [710, -1705], inside: true },
+  { id: 'celery-bog', label: 'Celery Bog Nature Area', cat: 'Landmarks', name: /^Celery Bog$/, at: [-1570, -2253] },
   { id: 'airport-terminal', label: 'Airport Main Terminal', cat: 'Airport', name: /^Main Terminal Building/, at: [-1425, 1231] },
   { id: 'airport-hangars', label: 'Airport hangars (Purdue Aviation)', cat: 'Airport', name: /^Purdue Aviation/, at: [-1750, 1442] },
   { id: 'niswonger', label: 'Niswonger Aviation Technology Building', cat: 'Airport', name: /^Niswonger Aviation/, at: [-1297, 1222] },
@@ -70,6 +90,9 @@ export const AERIALS = [
   { id: 'aerial-rossade', label: 'Ross-Ade Stadium and Slayter Hill', x: -150, z: -330, h: 170, tx: -520, tz: -700 },
   { id: 'aerial-west', label: 'West campus dorms', x: -700, z: 600, h: 200, tx: -950, tz: 150 },
   { id: 'aerial-airport', label: 'Purdue Airport', x: -950, z: 760, h: 260, tx: -1600, tz: 1400 },
+  { id: 'aerial-golf', label: 'Golf courses and McCormick Woods', x: -650, z: -600, h: 240, tx: -1200, tz: -1300 },
+  { id: 'aerial-athletics-west', label: 'West athletics (tennis, softball, baseball)', x: -1650, z: -650, h: 200, tx: -2150, tz: -1150 },
+  { id: 'aerial-northeast', label: 'North-east neighbourhoods and Happy Hollow', x: 450, z: -450, h: 230, tx: 400, tz: -1250 },
 ];
 
 const zoneOf = (level) => { const c = level && level.campus; return (c && (c.zone || (c.bounds ? c : null))) || null; };
@@ -258,6 +281,7 @@ export function installTravelMenu(G, { getEntries, travel, getCurrent }) {
 /** a readable label for hotspot modules the viewpoint table does not know: the module's view.label, else the name of the
  *  zone building under its centre, else the id in title case */
 export function labelFor(G, v) {
+  if (LABEL_OF[v.id]) return LABEL_OF[v.id];
   const zone = zoneOf(G.level);
   if (zone && v.c) for (const a of zone.colliders || []) if (a.name && a.poly && a.poly.length > 2 && inPoly(a.poly, v.c[0], v.c[1])) return a.name;
   return pretty(v.id);

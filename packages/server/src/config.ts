@@ -8,6 +8,7 @@ import { parseAddressList } from './ip.ts';
 import {
   DEFAULT_MATCH_MODE,
   DEFAULT_MAX_PRIVATE_ROOMS_PER_IP,
+  DEFAULT_MAX_ROOMS_PER_IP,
   DEFAULT_PUBLIC_ROOM_RESERVE,
 } from './rooms.ts';
 
@@ -34,6 +35,12 @@ export interface Config {
   /** Joins allowed per address in any 10 s window. */
   maxJoinsPerIp: number;
   maxRooms: number;
+  /**
+   * Open rooms that one address (an IPv4 address or an IPv6 /64) may have created with a
+   * `create`, public or private; another create is refused with 4008. Rooms that Quick Play opens
+   * don't count. 0 allows no creates, while Quick Play still works.
+   */
+  maxRoomsPerIp: number;
   /**
    * Open private rooms that one address (an IPv4 address or an IPv6 /64) may have created at
    * once; another is refused with 4008. 0 turns private rooms off.
@@ -183,6 +190,7 @@ export function loadConfig(env: Env = process.env, baseDir: string = process.cwd
     maxSocketsPerIp: int(env, 'MAX_SOCKETS_PER_IP', 32, 1, 10_000),
     maxJoinsPerIp: int(env, 'MAX_JOINS_PER_IP', 10, 1, 10_000),
     maxRooms: int(env, 'MAX_ROOMS', 8, 1, 1000),
+    maxRoomsPerIp: int(env, 'MAX_ROOMS_PER_IP', DEFAULT_MAX_ROOMS_PER_IP, 0, 1000),
     maxPrivateRoomsPerIp: int(
       env,
       'MAX_PRIVATE_ROOMS_PER_IP',

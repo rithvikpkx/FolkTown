@@ -411,6 +411,11 @@ describe('frames after the hello', () => {
     ['an oversize binary frame', () => new Uint8Array(129).fill(1), CloseCode.MESSAGE_TOO_BIG],
     ['an unknown binary type', () => Uint8Array.of(9, 0, 0), CloseCode.PROTOCOL_ERROR],
     ['a truncated command message', () => cmdFrame(1, 2).slice(0, 20), CloseCode.PROTOCOL_ERROR],
+    [
+      'a command message with a trailing byte',
+      () => Uint8Array.of(...cmdFrame(1, 2), 0),
+      CloseCode.PROTOCOL_ERROR,
+    ],
   ])('closes for %s', (_label, frame, code) => {
     const { conn, socket, session } = joined();
     binary(conn, frame());

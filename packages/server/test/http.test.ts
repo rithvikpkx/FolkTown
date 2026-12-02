@@ -198,7 +198,7 @@ describe('http endpoints', () => {
       version: 'dev',
       world: WORLD,
       rssBytes: expect.any(Number),
-      ticks: { count: expect.any(Number), p99Ms: expect.any(Number) },
+      ticks: { count: expect.any(Number), p50Ms: expect.any(Number), p99Ms: expect.any(Number) },
       traffic: { bytesIn: 0 },
       connections: { accepted: 0, rejected: {}, closed: {} },
       players: 0,

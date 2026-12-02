@@ -251,6 +251,7 @@ export async function startServer(
     log,
     metrics,
     maxRooms: config.maxRooms,
+    maxRoomsPerIp: config.maxRoomsPerIp,
     maxPrivateRoomsPerIp: config.maxPrivateRoomsPerIp,
     publicRoomReserve: config.publicRoomReserve,
     defaultMode: config.defaultMode,
@@ -322,7 +323,8 @@ export async function startServer(
     return (
       `version ${VERSION}, node ${process.version}, up ${metrics.uptimeS()} s, ` +
       `rss ${Math.round(mem.rss / 1048576)} MB; tick avg ${t.avgMs.toFixed(2)} ms, ` +
-      `p99 ${t.p99Ms.toFixed(2)} ms, late ${metrics.lateTicks}, skipped ${metrics.skippedTicks}; ` +
+      `p50 ${t.p50Ms.toFixed(2)} ms, p99 ${t.p99Ms.toFixed(2)} ms, late ${metrics.lateTicks}, ` +
+      `skipped ${metrics.skippedTicks}; ` +
       `rooms ${g.rooms}, players ${g.players}, connections ${g.connections}` +
       (draining ? '; draining' : '')
     );

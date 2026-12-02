@@ -21,6 +21,8 @@ export interface TickStats {
   /** Ticks in the window the statistics cover. */
   samples: number;
   avgMs: number;
+  /** The median. */
+  p50Ms: number;
   p99Ms: number;
   maxMs: number;
 }
@@ -66,6 +68,12 @@ function round(n: number, places = 3): number {
 
 function record(map: Map<string, number>): Record<string, number> {
   return Object.fromEntries([...map.entries()].sort(([a], [b]) => (a < b ? -1 : 1)));
+}
+
+/** The nearest-rank `q` quantile of `sorted`, which is ascending and not empty. */
+function quantile(sorted: Float64Array, q: number): number {
+  const n = sorted.length;
+  return sorted[Math.min(n - 1, Math.max(0, Math.ceil(n * q) - 1))] as number;
 }
 
 export class Metrics {
@@ -156,17 +164,17 @@ export class Metrics {
 
   tickStats(): TickStats {
     const n = this.filled;
-    if (n === 0) return { samples: 0, avgMs: 0, p99Ms: 0, maxMs: 0 };
+    if (n === 0) return { samples: 0, avgMs: 0, p50Ms: 0, p99Ms: 0, maxMs: 0 };
     const window = this.sorted.subarray(0, n);
     window.set(this.durations.subarray(0, n));
     window.sort();
     let sum = 0;
     for (let i = 0; i < n; i++) sum += window[i] as number;
-    const p99 = window[Math.min(n - 1, Math.ceil(n * 0.99) - 1)] as number;
     return {
       samples: n,
       avgMs: round(sum / n),
-      p99Ms: round(p99),
+      p50Ms: round(quantile(window, 0.5)),
+      p99Ms: round(quantile(window, 0.99)),
       maxMs: round(window[n - 1] as number),
     };
   }
@@ -210,7 +218,8 @@ export class Metrics {
     const t = this.tickStats();
     const rejected = [...this.rejected.entries()].map(([k, v]) => `${k} ${v}`).join(', ');
     return (
-      `metrics: tick avg ${t.avgMs.toFixed(2)} ms, p99 ${t.p99Ms.toFixed(2)} ms, ` +
+      `metrics: tick avg ${t.avgMs.toFixed(2)} ms, p50 ${t.p50Ms.toFixed(2)} ms, ` +
+      `p99 ${t.p99Ms.toFixed(2)} ms, ` +
       `max ${t.maxMs.toFixed(2)} ms, ${rate('ticks').toFixed(1)}/s, late ${this.lateTicks}, ` +
       `skipped ${this.skippedTicks}; rooms ${gauges.rooms}, players ${gauges.players}, ` +
       `connections ${gauges.connections}; in ${(rate('bytesIn') / 1024).toFixed(1)} KiB/s ` +

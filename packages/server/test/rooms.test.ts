@@ -214,7 +214,7 @@ function room(session: Session): FakeRoom {
 
 describe('room codes', () => {
   it('are six characters of the unambiguous alphabet, unique', () => {
-    const { rooms, seat } = setup({ maxRooms: 50, maxPrivateRoomsPerIp: 50 });
+    const { rooms, seat } = setup({ maxRooms: 50, maxRoomsPerIp: 50, maxPrivateRoomsPerIp: 50 });
     for (let i = 0; i < 30; i++) seat(i % 2 === 0 ? PRIVATE : PUBLIC);
     const codes = rooms.describe().map((r) => r.code);
     expect(new Set(codes).size).toBe(30);
@@ -555,6 +555,82 @@ describe('modes', () => {
       ['tdm', false],
       ['ffa', true],
     ]);
+  });
+});
+
+describe('rooms per address', () => {
+  it('allows 4 open rooms per address, public or private, then refuses with 4008', () => {
+    const { join, seat } = setup();
+    seat(PUBLIC);
+    seat(PRIVATE);
+    seat(PUBLIC_FFA);
+    seat(PRIVATE);
+    expect(join(PUBLIC).result).toEqual({
+      ok: false,
+      code: CloseCode.SERVER_FULL,
+      reason: 'room limit',
+      metric: 'room-limit',
+    });
+    // Other addresses are not limited by it, and Quick Play still seats this one.
+    seat(PUBLIC, null, from('203.0.113.9'));
+    seat(QUICK);
+  });
+
+  it('is checked before the private room limit', () => {
+    const { join, seat } = setup();
+    for (let i = 0; i < 3; i++) seat(PRIVATE);
+    expect(failure(join(PRIVATE).result).metric).toBe('private-room-limit');
+    seat(PUBLIC);
+    expect(failure(join(PRIVATE).result).metric).toBe('room-limit');
+  });
+
+  it("doesn't count rooms that Quick Play opens", () => {
+    const { rooms, join, seat } = setup();
+    // Each room fills up, so the next Quick Play opens another.
+    for (let i = 0; i < 2; i++) room(seat(QUICK).session).capacity = 1;
+    for (let i = 0; i < 4; i++) seat(PUBLIC);
+    expect(rooms.roomCount()).toBe(6);
+    expect(failure(join(PUBLIC).result).metric).toBe('room-limit');
+  });
+
+  it('counts IPv6 addresses by /64', () => {
+    const { join, seat } = setup();
+    for (let i = 1; i <= 4; i++) seat(PUBLIC, null, from(`2001:db8:1:2::${i}`));
+    expect(failure(join(PUBLIC, null, from('2001:db8:1:2:ffff::1')).result).metric).toBe(
+      'room-limit',
+    );
+    seat(PUBLIC, null, from('2001:db8:1:3::1'));
+  });
+
+  it('counts a room until it closes, even after its creator leaves', () => {
+    const { join, seat, advance } = setup();
+    const first = seat(PUBLIC);
+    for (let i = 0; i < 3; i++) seat(PUBLIC);
+    first.session.leave(); // the room is empty, and closes 60 s later
+    advance(59_999);
+    expect(failure(join(PUBLIC).result).metric).toBe('room-limit');
+    advance(1);
+    seat(PUBLIC);
+    expect(failure(join(PUBLIC).result).metric).toBe('room-limit');
+  });
+
+  it('leaves room for private rooms from other addresses, at the default 8 rooms', () => {
+    const { join, seat } = setup();
+    for (let i = 0; i < 4; i++) seat(PUBLIC);
+    expect(failure(join(PUBLIC).result).metric).toBe('room-limit');
+    seat(PRIVATE, null, from('203.0.113.1'));
+    seat(PRIVATE, null, from('203.0.113.2'));
+    expect(failure(join(PRIVATE, null, from('203.0.113.3')).result).metric).toBe(
+      'private-rooms-full',
+    );
+  });
+
+  it('allows no creates at 0, while Quick Play still seats', () => {
+    const { join, seat } = setup({ maxRoomsPerIp: 0 });
+    expect(failure(join(PUBLIC).result).metric).toBe('room-limit');
+    expect(failure(join(PRIVATE).result).metric).toBe('room-limit');
+    seat(QUICK);
+    seat(QUICK_FFA);
   });
 });
 

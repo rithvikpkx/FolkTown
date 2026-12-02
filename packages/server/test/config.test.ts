@@ -33,6 +33,7 @@ describe('loadConfig', () => {
     expect(c.maxSocketsPerIp).toBe(32);
     expect(c.maxJoinsPerIp).toBe(10);
     expect(c.maxRooms).toBe(8);
+    expect(c.maxRoomsPerIp).toBe(4);
     expect(c.maxPrivateRoomsPerIp).toBe(3);
     expect(c.publicRoomReserve).toBe(2);
     expect(c.defaultMode).toBe('tdm');
@@ -40,15 +41,18 @@ describe('loadConfig', () => {
 
   it('reads the room limits and the default mode', () => {
     const c = loadConfig({
+      MAX_ROOMS_PER_IP: '0',
       MAX_PRIVATE_ROOMS_PER_IP: '0',
       PUBLIC_ROOM_RESERVE: '4',
       DEFAULT_MODE: ' FFA ',
     });
+    expect(c.maxRoomsPerIp).toBe(0);
     expect(c.maxPrivateRoomsPerIp).toBe(0);
     expect(c.publicRoomReserve).toBe(4);
     expect(c.defaultMode).toBe('ffa');
     expect(loadConfig({ DEFAULT_MODE: 'tdm' }).defaultMode).toBe('tdm');
     expect(() => loadConfig({ DEFAULT_MODE: 'ctf' })).toThrow(ConfigError);
+    expect(() => loadConfig({ MAX_ROOMS_PER_IP: '1001' })).toThrow(ConfigError);
     expect(() => loadConfig({ MAX_PRIVATE_ROOMS_PER_IP: '-1' })).toThrow(ConfigError);
     expect(() => loadConfig({ PUBLIC_ROOM_RESERVE: '1001' })).toThrow(ConfigError);
   });

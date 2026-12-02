@@ -10,7 +10,7 @@ afterEach(() => {
 describe('Metrics', () => {
   it('reports zeros before any tick', () => {
     const m = new Metrics(() => 0);
-    expect(m.tickStats()).toEqual({ samples: 0, avgMs: 0, p99Ms: 0, maxMs: 0 });
+    expect(m.tickStats()).toEqual({ samples: 0, avgMs: 0, p50Ms: 0, p99Ms: 0, maxMs: 0 });
     expect(m.snapshot()).toMatchObject({
       uptimeS: 0,
       ticks: { count: 0, late: 0, skipped: 0 },
@@ -21,16 +21,24 @@ describe('Metrics', () => {
     });
   });
 
-  it('computes average, p99 and max tick times', () => {
+  it('computes average, median, p99 and max tick times', () => {
     const m = new Metrics(() => 0);
     for (let i = 1; i <= 100; i++) m.recordTick(i, i > 98);
     const s = m.tickStats();
     expect(s.samples).toBe(100);
     expect(s.avgMs).toBe(50.5);
+    expect(s.p50Ms).toBe(50);
     expect(s.p99Ms).toBe(99);
     expect(s.maxMs).toBe(100);
     expect(m.lateTicks).toBe(2);
     expect(m.ticks).toBe(100);
+    // Nearest rank: the middle tick of an odd count, the only tick of one.
+    const odd = new Metrics(() => 0);
+    for (const ms of [5, 1, 4, 2, 3]) odd.recordTick(ms, false);
+    expect(odd.tickStats()).toMatchObject({ p50Ms: 3, p99Ms: 5 });
+    const one = new Metrics(() => 0);
+    one.recordTick(7, false);
+    expect(one.tickStats()).toMatchObject({ avgMs: 7, p50Ms: 7, p99Ms: 7, maxMs: 7 });
   });
 
   it('keeps only the last minute of ticks for the statistics', () => {
@@ -67,7 +75,16 @@ describe('Metrics', () => {
     expect(m.uptimeS()).toBe(61);
     expect(m.snapshot()).toEqual({
       uptimeS: 61,
-      ticks: { count: 0, late: 0, skipped: 3, samples: 0, avgMs: 0, p99Ms: 0, maxMs: 0 },
+      ticks: {
+        count: 0,
+        late: 0,
+        skipped: 3,
+        samples: 0,
+        avgMs: 0,
+        p50Ms: 0,
+        p99Ms: 0,
+        maxMs: 0,
+      },
       traffic: { bytesIn: 30, bytesOut: 100, framesIn: 2, framesOut: 1, dropped: 4 },
       connections: {
         accepted: 5,

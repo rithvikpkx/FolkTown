@@ -45,9 +45,9 @@ try {
 }
 if (fromDotEnv.length > 0) log.info(`settings from .env: ${fromDotEnv.join(', ')}`);
 log.info(
-  `rooms: at most ${config.maxRooms} (${config.publicRoomReserve} kept for public, ` +
-    `${config.maxPrivateRoomsPerIp} private per address), default mode ${config.defaultMode}, ` +
-    `bot fill ${config.botFill}`,
+  `rooms: at most ${config.maxRooms} (${config.publicRoomReserve} kept for public; an address ` +
+    `may create ${config.maxRoomsPerIp}, ${config.maxPrivateRoomsPerIp} of them private), ` +
+    `default mode ${config.defaultMode}, bot fill ${config.botFill}`,
 );
 
 let world: LoadedWorld;

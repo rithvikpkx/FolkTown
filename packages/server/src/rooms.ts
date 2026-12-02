@@ -10,8 +10,10 @@
  * - `create` opens a room of the hello's mode, public or private; `room` joins by code.
  * - Room slots (`maxRooms`) are shared out so that no one address can lock everyone out. Refusals
  *   close with 4008.
- *   - An address (`ipKey`: IPv4 as is, IPv6 by /64) may have at most `maxPrivateRoomsPerIp` open
- *     private rooms that it created.
+ *   - An address (`ipKey`: IPv4 as is, IPv6 by /64) may have at most `maxRoomsPerIp` open rooms
+ *     that it created, public or private, and at most `maxPrivateRoomsPerIp` of them private. A
+ *     room counts until it closes. Rooms that Quick Play opens count for no one: Quick Play fills
+ *     a room with space before it opens one, so it can't stack them.
  *   - A private room is refused if opening it would leave fewer than `publicRoomReserve` free
  *     slots. Empty rooms count as free, since one is closed whenever its slot is needed.
  *   - A public room that finds every slot taken closes an empty room, or else reclaims the private
@@ -53,6 +55,8 @@ export const EMPTY_ROOM_MS = 60_000;
  * room needs its slot.
  */
 export const LONELY_ROOM_MS = 5 * 60_000;
+/** Default `RoomsOptions.maxRoomsPerIp` (env `MAX_ROOMS_PER_IP`). */
+export const DEFAULT_MAX_ROOMS_PER_IP = 4;
 /** Default `RoomsOptions.maxPrivateRoomsPerIp` (env `MAX_PRIVATE_ROOMS_PER_IP`). */
 export const DEFAULT_MAX_PRIVATE_ROOMS_PER_IP = 3;
 /** Default `RoomsOptions.publicRoomReserve` (env `PUBLIC_ROOM_RESERVE`). */
@@ -66,6 +70,11 @@ export interface RoomsOptions {
   metrics?: Metrics;
   /** Most rooms at once. */
   maxRooms: number;
+  /**
+   * Open rooms one address may have created, public or private. Default 4; 0 allows no creates,
+   * while Quick Play still works.
+   */
+  maxRoomsPerIp?: number;
   /** Open private rooms one address may have created. Default 3; 0 turns private rooms off. */
   maxPrivateRoomsPerIp?: number;
   /** Free room slots a new private room must leave for public rooms. Default 2. */
@@ -133,8 +142,8 @@ interface RoomEntry {
   readonly room: RoomHandle;
   readonly code: string;
   readonly mode: MatchMode;
-  /** The `ipKey` of the address whose hello opened the room. */
-  readonly creator: string;
+  /** The `ipKey` of the address whose `create` opened the room; null if Quick Play opened it. */
+  readonly creator: string | null;
   readonly seats: Map<number, SeatRecord>;
   /** When the last person left, or null while anyone is seated. */
   emptySince: number | null;
@@ -223,6 +232,7 @@ export class Rooms implements Lobby {
   private readonly log: Logger;
   private readonly metrics: Metrics | undefined;
   private readonly maxRooms: number;
+  private readonly maxRoomsPerIp: number;
   private readonly maxPrivateRoomsPerIp: number;
   private readonly publicRoomReserve: number;
   private readonly defaultMode: MatchMode;
@@ -243,6 +253,7 @@ export class Rooms implements Lobby {
     this.log = options.log;
     this.metrics = options.metrics;
     this.maxRooms = options.maxRooms;
+    this.maxRoomsPerIp = options.maxRoomsPerIp ?? DEFAULT_MAX_ROOMS_PER_IP;
     this.maxPrivateRoomsPerIp = options.maxPrivateRoomsPerIp ?? DEFAULT_MAX_PRIVATE_ROOMS_PER_IP;
     this.publicRoomReserve = options.publicRoomReserve ?? DEFAULT_PUBLIC_ROOM_RESERVE;
     this.defaultMode = options.defaultMode ?? DEFAULT_MATCH_MODE;
@@ -275,8 +286,11 @@ export class Rooms implements Lobby {
     }
     if (join.kind === 'quick') return this.quickPlay(link, params.name, join.mode ?? null);
     const creator = ipKey(link.address);
+    if (this.roomsCreatedBy(creator, false) >= this.maxRoomsPerIp) {
+      return fail(CloseCode.SERVER_FULL, 'room limit', 'room-limit');
+    }
     if (join.private) {
-      if (this.privateRoomsOf(creator) >= this.maxPrivateRoomsPerIp) {
+      if (this.roomsCreatedBy(creator, true) >= this.maxPrivateRoomsPerIp) {
         return fail(CloseCode.SERVER_FULL, 'private room limit', 'private-room-limit');
       }
       if (this.freeSlots() - 1 < this.publicRoomReserve) {
@@ -368,7 +382,7 @@ export class Rooms implements Lobby {
       const result = this.seat(entry, link, name);
       if (result.ok || result.code !== CloseCode.ROOM_FULL) return result;
     }
-    const created = this.openRoom(false, mode ?? this.defaultMode, ipKey(link.address));
+    const created = this.openRoom(false, mode ?? this.defaultMode, null);
     if (created) return this.seat(created, link, name);
     // No slot for a room of the requested mode: any mode will do.
     const other = mode === null ? undefined : this.quickPlayRoom(null);
@@ -395,11 +409,11 @@ export class Rooms implements Lobby {
     return best;
   }
 
-  /** Open private rooms that `creator` opened. */
-  private privateRoomsOf(creator: string): number {
+  /** Open rooms that `creator` created; only the private ones if `privateOnly`. */
+  private roomsCreatedBy(creator: string, privateOnly: boolean): number {
     let n = 0;
     for (const entry of this.rooms.values()) {
-      if (entry.room.isPrivate && entry.creator === creator) n++;
+      if (entry.creator === creator && (entry.room.isPrivate || !privateOnly)) n++;
     }
     return n;
   }
@@ -432,7 +446,7 @@ export class Rooms implements Lobby {
    * Opens a room, or returns null when every slot is taken. At the cap it first closes the room
    * that has been empty longest; a public room may then reclaim a lonely private room.
    */
-  private openRoom(isPrivate: boolean, mode: MatchMode, creator: string): RoomEntry | null {
+  private openRoom(isPrivate: boolean, mode: MatchMode, creator: string | null): RoomEntry | null {
     if (this.rooms.size >= this.maxRooms && !this.closeEmptyRoom()) {
       if (isPrivate || !this.reclaimLonelyRoom()) return null;
     }

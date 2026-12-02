@@ -8,7 +8,7 @@ Shared tooling: `packages/saltline/demo-alt-core.html` (`?h=a,b,c` subject + nei
 
 | Building | Module id | World centre | Near tris / draws | Far tris / draws | State |
 |---|---|---|---|---|---|
-| Hovde Hall | `hovde` | (−31.8, −105.3) | 36,667 / 20 | 322 / 5 | at bar (4 rounds) |
+| Hovde Hall | `hovde` | (−31.8, −105.3) | 48,866 / 21 | 377 / 6 | at bar (4 rounds + 3 roof rounds) |
 | University Hall | `university-hall` | (−95.3, 224.3) | 25,760 / 18 | 264 / 9 | at bar (4 rounds) |
 | Beering Hall | `beering` | (−170, 190) | 33,720 / 28 | 252 / 7 | at bar (H1, 3 rounds), see `academic-core/beering.md` |
 | Heavilon site | `heavilon-site` | | | | in progress (H1) |
@@ -21,11 +21,13 @@ Textures: `hifi/academic-core/` 2.6 MB (shared brick, limestone, clay tile, UH s
 
 ## Hovde Hall of Administration (`hovde.js`)
 
-Replaces way/75498146. Built: the three-storey red brick block (x ±35.5) with limestone water table, belt courses and cornice; the full-height hexastyle Corinthian portico (lathe columns with capitals, entablature with dentils, pediment, acroterion) over the central limestone bay; 17-riser front stair with cheek blocks, urn finials and centre handrails; side flights with iron railings; window rhythm per wing (6/6 sashes with limestone lintels and sills, arched second-floor centre windows); red clay tile hip roofs with the low central hip; rear service face; the Oval front lawn, paver walks matched to `engineering-fountain`, begonia beds, foundation hedges, flagpole-free lawn, lamp posts, sign. Far LOD from canvas facades. 24 solids (block, portico, stair cheeks, lamps, beds). `view` (0, −34 local) on the Oval axis.
+Replaces way/75498146. Built: the three-storey red brick block (x ±35.5) with limestone water table, belt courses and cornice; the full-height hexastyle Corinthian portico (lathe columns with capitals, entablature with dentils, pediment, acroterion) over the central limestone bay; 17-riser front stair with cheek blocks, urn finials and centre handrails; side flights with iron railings; window rhythm per wing (6/6 sashes with limestone lintels and sills, arched second-floor centre windows); red clay tile roofs: hipped barrel-tile bands round flat decks on the side blocks and a centre gable (see roof rebuild below); rear service face; the Oval front lawn, paver walks matched to `engineering-fountain`, begonia beds, foundation hedges, flagpole-free lawn, lamp posts, sign. Far LOD from canvas facades. 24 solids (block, portico, stair cheeks, lamps, beds). `view` (0, −34 local) on the Oval axis.
 
 References: `reference/alt/hovde/` (Commons: Julian Herzog CC BY 4.0, Bohao Zhao CC BY 3.0, Diego Delso CC BY-SA 3.0, Geek404 CC BY-SA 3.0, Tstuddud PD, unknown PD; Tichnor Bros postcard PD).
 
 Rounds: 1 massing and portico scale; 2 window rhythm, tile colour, stair; 3 porch side windows, lawn beds; 4 tile tone and porch upper windows (shots `hv-04`, `hv-port`, `hv-air`, `hv-far`, `hv-rear`).
+
+Roof rebuild (session 3, coordinator note "wings need proper hipped clay-tile roofs"). The Esri ortho (zoom 20, rectified to the local frame) shows the real roof is not one continuous hip: each side block is a hipped tile band ~4.8 m deep round a flat grey membrane deck with a few rooftop units, with valleys at the 1.1 / 0.9 m pavilion steps; the centre (|x| < 7.5) is a tile gable running from the portico pediment to a parapet gable at the rear, and the side decks meet it at |x| ≈ 5.7 (ortho and model agree). Rebuilt with the new shared library `hotspots/lib/alt-academic-core-tile.js`: barrel-corrugated Spanish tile faces (0.30 m period, smooth normals), canvas tile albedo (per-tile orange-red mottling, course shadows), half-round hip / ridge / deck-edge rolls, pitch 0.47 (deck 16.26). Rounds: R1 ortho vs top-down (`hv-top`) and telephoto vs photo 04 (band/pediment ratio 0.47 vs 0.5 in the photo from ~100 m); R2 rear parapet gable with coping, no tile overhang at the rear (ortho), lower rooftop units (one showed above the band in the photo-04 view); R3 final set. Near 48.9k tris / 21 draws, far 377 tris / 6 draws.
 
 Gaps: end and rear faces inferred from aerials (fewer photos); side-flight layout, sign and lamp positions estimated; no interior behind the portico doors.
 
@@ -51,5 +53,7 @@ Gaps: west façade, roof behind the cornice and the west sides of the mansards a
 | `engineering-fountain/pavers*` (reused) | see the engineering-fountain team report | as that report | as that report / needs-clearance if unknown |
 | `walk/grass-albedo.jpg` (reused for hedges) | existing repo asset | see `docs/assets.md` | as recorded there |
 | canvas begonia, lattice, far facades | generated in code | FolkTown | n/a |
+| canvas Spanish tile (`spanishTileTexture`, Hovde roofs) | generated in code | FolkTown | n/a |
+| Esri World Imagery ortho tiles (roof-plan reference only, not shipped; `data/raw/alt-academic-core/hovde/ortho20.jpg`) | https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer | Esri, Maxar, Earthstar Geographics | needs-clearance (reference use only) |
 | Beering assets | see `docs/alt/academic-core/beering.md` | | |
 | Reference photos (not shipped) | `reference/alt/*/sources.txt` | various (listed above) | CC BY / CC BY-SA / PD; others needs-clearance |

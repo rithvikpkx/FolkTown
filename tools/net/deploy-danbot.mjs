@@ -1886,7 +1886,9 @@ async function resolveNs(name) {
  * Finds the DNS zone holding `host` (the nearest of its parents with NS records) and whether
  * Cloudflare's name servers serve it. A host of three or more labels is never asked about itself:
  * the wizard runs this before the host's A record exists, and a "no such name" answer would sit in
- * the resolver's negative cache for up to 30 minutes, hiding the record once it's made.
+ * the resolver's negative cache for up to 30 minutes, hiding the record once it's made. So call it
+ * with the game host (`play.<domain>`), not the apex: an apex under a two-level suffix
+ * (folktown.co.uk) has three labels, and this would skip it and ask about co.uk.
  *
  * @param {string} host
  * @param {{ resolveNs?: (name: string) => Promise<string[]> }} [opts]

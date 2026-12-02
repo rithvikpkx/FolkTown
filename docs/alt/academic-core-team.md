@@ -1,6 +1,6 @@
 # academic-core team guide (helpers read this first)
 
-Team lead: conversation `0dde4f92-724b-45b9-8e1b-f734ba9d6c8d` (send_message; the earlier lead fb2aab9d… died). Worktree `/Users/ojas/Coding/FolkTown/.worktrees/alt-academic-core`, branch `alt/academic-core`. `cd` there in every shell command.
+Team lead: conversation `9a75440b-7647-43e5-94f2-c4fca5da317e` (send_message; earlier leads fb2aab9d… and 0dde4f92… died). Worktree `/Users/ojas/Coding/FolkTown/.worktrees/alt-academic-core`, branch `alt/academic-core`. `cd` there in every shell command.
 Read `docs/alt/BRIEF.md` (bar, budgets, asset rules, machine etiquette) before starting. The bar is WALC / Third & West (`docs/alt/shots/` and `docs/hifi/shots/` final shots, `packages/saltline/src/campus/hotspots/walc.js`, `third-west.js`, `math.js`).
 
 ## Rules for helpers
@@ -42,3 +42,6 @@ Textures: real photo textures preferred (rectify crops from reference photos for
 
 ## Report
 `docs/alt/academic-core/<id>.md`: what was built, refs used, measurements, tris near/far, draws, MB, `view`, honest gaps, **Assets** (source URL, author, licence, `needs-clearance` if unknown/restrictive). The lead folds these into `docs/alt/academic-core.md`.
+
+## Clay-tile roofs (session 3)
+`hotspots/lib/alt-academic-core-tile.js` (lead-owned, import read-only): `tileBandRect` (hipped band of run R round a flat deck, or a full hip when R >= half the width; per-side `sloped` flags; overlapping rects give the upper envelope of stepped plans), `tileGable`, `tileFace` (any sloped face, barrel-corrugated when `barrel: {P, A, seg}`), `capRoll` (ridge/hip rolls), `spanishTileTexture` (canvas albedo, uv already in texture units, repeat 1). Example: `hovde.js` `roofs()`. Use `barrel: null` + a flat colour for far LOD.

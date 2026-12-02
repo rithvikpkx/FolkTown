@@ -7,7 +7,9 @@
 //   wings |x| 7.5..22.35 (front z -10.2, rear 9.6), end pavilions |x| 22.35..35.5 projecting 1.1 / 0.9 m (z -11.3..10.5),
 //   rear bump |x| < 7.5 to z 10.45 with the 2-storey bridge to Elliott Hall over the walk. Red brick, limestone trim:
 //   base course, water table 2.2-2.55, stringcourse 9.95-10.75 + sill course, entablature 12.95-14.0 with dentils,
-//   hipped clay-tile roofs (eave 14.0, ridge 18.3 main / 16.9 pavilions). Bays 2.97 m (wings), 3.29 m (pavilion fronts),
+//   Roofs (Esri ortho): each side block a hipped barrel (Spanish) tile band 4.8 m deep (eave 14.0, pitch 0.47) round a
+//   flat membrane deck at 16.26 with rooftop units; centre a tile gable from the pediment (ridge 18.75) to a parapet
+//   gable at the rear; valleys at the pavilion steps. Bays 2.97 m (wings), 3.29 m (pavilion fronts),
 //   6 pilastered bays on the end faces. Hexastyle Corinthian portico (smooth shafts, D 1.1, 2.56 m c/c) on a porch at
 //   2.75 m reached by a 17-riser flight, pediment apex 18.75 with an anthemion acroterion; side flights along the facade.
 //   Forecourt: paver walk, limestone dwarf walls + hedges, four piers with lattice domes, begonia strips, crabapples.
@@ -16,6 +18,7 @@ import { buildWalkTrees } from '../env/trees.js';
 import { fillPoly, std, tex } from './lib/common.js';
 import { Kit, T, pbr, flat, glassMat, parallaxGlass, wallEdges, lodRoot, cv, ctex, hasDOM, strokeText3D, faceZ, slantBar } from './lib/g3-southwest-kit.js';
 import { column, dentilsX, dentilsZ, pediment, railing, handrail, domePier, lathe } from './lib/alt-academic-core-classical.js';
+import { tileBandRect, tileGable, capRoll, spanishTileTexture } from './lib/alt-academic-core-tile.js';
 
 const ID = 'hovde';
 const OSM = 'way/75498146';
@@ -35,6 +38,29 @@ const NR = 17, RISE = PORCH / NR, TREAD = 0.456, STAIR_Z0 = -22.3, STAIR_Z1 = ST
 const SHW = 6.6, CHEEK = 7.3, PODW = 8.4, SIDE_X1 = 13.5, SIDE_Z0 = -12.5, SIDE_T = 0.3;
 const COLX = [-6.4, -3.84, -1.28, 1.28, 3.84, 6.4], COLZ = -13.55, COLD = 1.1;
 const PED_YB = 15.45, PED_HW = 7.55, PED_APEX = 18.75;
+// ---- roofs: hipped barrel-tile bands (run RR) round flat decks on the side blocks, tile gable over the centre ----
+const RR = 4.8, OH = 0.6, IN = 5.4, DECK_Y = EAVE + RS * RR; // deck 16.26; IN: band ends under the centre gable
+const BAR = { P: 0.3, A: 0.085, seg: 6 };
+function roofs(K, mat, barrel) {
+  const B = K.b(mat), deckB = K.b('roofF'), rolls = [];
+  for (const sg of [-1, 1]) {
+    const X = (a, b) => (sg < 0 ? [-b, -a] : [a, b]);
+    // wing band (open at both ends: inside the centre gable and inside the pavilion band) + full pavilion band;
+    // drawn overlapping, the visible upper envelope is the hipped band of the stepped plan (valleys at the 1.1 m steps)
+    const [wx0, wx1] = X(IN, XP + OH - RR - 0.01);
+    tileBandRect(B, { x0: wx0, z0: ZF - OH, x1: wx1, z1: ZB + OH, e: EAVE, s: RS, R: RR, sloped: { nx: false, px: false }, barrel });
+    const [px0, px1] = X(XC - OH, XP + OH);
+    const pav = tileBandRect(B, { x0: px0, z0: ZFP - OH, x1: px1, z1: ZBP + OH, e: EAVE, s: RS, R: RR, barrel });
+    rolls.push(...pav.hips);
+    const za = ZF - OH + RR, zb = ZB + OH - RR, xd = XC - OH + RR, xo = XP + OH - RR, zpa = ZFP - OH + RR, zpb = ZBP + OH - RR;
+    const ring = [[IN, za], [xd, za], [xd, zpa], [xo, zpa], [xo, zpb], [xd, zpb], [xd, zb], [IN, zb]].map(([x, z]) => [sg * x, z]);
+    fillPoly(deckB, ring, DECK_Y + 0.02, 0.5);
+    for (let i = 0; i + 1 < ring.length; i++) rolls.push([[ring[i][0], DECK_Y, ring[i][1]], [ring[i + 1][0], DECK_Y, ring[i + 1][1]]]);
+  }
+  const g = tileGable(B, { x0: -PED_HW, z0: -14.55, x1: PED_HW, z1: ZBB - 0.2, e: PED_YB + 0.03, s: (PED_APEX - PED_YB) / PED_HW, axis: 'z', barrel });
+  rolls.push(g.ridge);
+  if (barrel) for (const [a, b] of rolls) capRoll(B, a, b, 0.13);
+}
 
 const WING = [0, 1, 2, 3, 4].flatMap((k) => [8.985 + k * 2.97, -(8.985 + k * 2.97)]);
 const PAV = [0, 1, 2, 3].flatMap((k) => [23.99 + k * 3.29, -(23.99 + k * 3.29)]);
@@ -99,7 +125,9 @@ export async function build(G, zone) {
     limeP: std({ map: limePT, roughness: 0.85, color: 0xf4f0e8 }),
     col: std({ map: limePT, roughness: 0.8, color: 0xf7f3ea }),
     step: std({ map: stepT, roughness: 0.9, color: 0xe4dfd4 }),
-    tile: rep(pbr('hifi/academic-core/tile', { ns: 1.0, color: 0xffd2c0 }), 1 / 5),
+    tileB: std({ map: spanishTileTexture({ seed: 37 }), roughness: 0.72 }),
+    tileF: flat(0xa8532f, { roughness: 0.85 }),
+    metal: flat(0x8d9091, { roughness: 0.55, metalness: 0.3 }),
     glass: parallaxGlass({ color: 0x7f909c, room: [3.0, 3.6, 5.0], lit: 0.5, blinds: 0.8, fresnel: 1.2, seed: 37, name: 'hovd_glass' }),
     glassD: glassMat({ color: 0x1b2026, roughness: 0.1, metalness: 0.6 }),
     frame: flat(0xebe7dc, { roughness: 0.6 }),
@@ -191,32 +219,30 @@ export async function build(G, zone) {
   for (const s of [-1, 1]) K.box('limeP', s < 0 ? -XS : 6.9, BRICK_TOP, ZF - 0.66, s < 0 ? -6.9 : XS, EAVE, ZF);
 
   // ================= roofs =================
-  K.hipRect('tile', -28.0, ZF, 28.0, ZB, EAVE, RS, { oh: 0.6, s: 1 });
-  for (const s of [-1, 1]) K.hipRect('tile', s < 0 ? -XP : XC, ZFP, s < 0 ? -XC : XP, ZBP, EAVE, RS, { oh: 0.6, s: 1 });
-  K.box('roofF', -XS - 0.6, EAVE - 0.02, ZB + 0.5, XS + 0.6, EAVE + 0.04, ZBB + 0.66, { skip: ['bottom'] }); // rear bump top
+  // Esri ortho (docs/alt/academic-core.md): each side block is a hipped barrel-tile band ~4.8 m deep around a flat
+  // membrane deck; the centre (|x| < 7.5) is a tile gable running from the pediment to the rear wall.
+  roofs(K, 'tileB', BAR);
   // antefixes along the eaves (small upright palmette tiles)
   {
     const eaveRing = [[-28.6, ZF - 0.6], [28.6, ZF - 0.6]], fx = [];
     for (let x = -21.6; x <= 21.6; x += 1.5) if (Math.abs(x) > 7.9) fx.push([x, ZF - 0.62, -1]);
-    for (let x = -21.6; x <= 21.6; x += 1.5) fx.push([x, ZB + 0.62, 1]);
+    for (let x = -21.6; x <= 21.6; x += 1.5) if (Math.abs(x) > 7.9) fx.push([x, ZB + 0.62, 1]);
     for (const s of [-1, 1]) for (let x = 22.9; x <= 35.0; x += 1.5) { fx.push([s * x, ZFP - 0.62, -1]); fx.push([s * x, ZBP + 0.62, 1]); }
     for (const [x, z, n] of fx) K.box('limeP', x - 0.08, EAVE - 0.02, z - 0.025 * n - 0.02, x + 0.08, EAVE + 0.2, z - 0.025 * n + 0.02);
     for (const s of [-1, 1]) for (let z = ZFP + 0.4; z <= ZBP - 0.3; z += 1.5) K.box('limeP', s * (XP + 0.62) - 0.02, EAVE - 0.02, z - 0.08, s * (XP + 0.62) + 0.02, EAVE + 0.2, z + 0.08);
     void eaveRing;
   }
-  // hip / ridge cap rolls
-  {
-    const ridge = (a, b, r = 0.11) => { const dx = b[0] - a[0], dy = b[1] - a[1], dz = b[2] - a[2], Lr = Math.hypot(dx, dy, dz); void Lr; slantBarXYZ(K, 'tile', a, b, r); };
-    const hip = (x0, z0, x1, z1, slope, oh, alongX) => {
-      x0 -= oh; z0 -= oh; x1 += oh; z1 += oh;
-      const w = x1 - x0, d = z1 - z0, half = Math.min(w, d) / 2, rise = half * slope, run = half, Y = EAVE + rise;
-      const ia = [x0 + run, Y, z0 + run], ib = [x1 - run, Y, z0 + run], ic = [x1 - run, Y, z1 - run], id = [x0 + run, Y, z1 - run];
-      ridge([x0, EAVE, z0], ia); ridge([x1, EAVE, z0], ib); ridge([x1, EAVE, z1], ic); ridge([x0, EAVE, z1], id);
-      ridge(alongX ? ia : ia, alongX ? ib : id);
-    };
-    hip(-28.0, ZF, 28.0, ZB, RS, 0.6, true);
-    hip(-XP, ZFP, -XC, ZBP, RS, 0.6, false); hip(XC, ZFP, XP, ZBP, RS, 0.6, false);
+  // rooftop units on the decks (grey boxes seen in the ortho)
+  for (const [x, z, w, d, hgt] of [[-14.5, -1.5, 2.4, 1.6, 0.7], [16.0, 1.8, 1.8, 1.8, 0.6], [-29.0, -2.5, 1.4, 1.2, 0.6], [28.8, 2.0, 2.0, 1.4, 0.7]]) K.box('metal', x - w / 2, DECK_Y, z - d / 2, x + w / 2, DECK_Y + hgt, z + d / 2, { skip: ['bottom'] });
+  // centre attic (closes the gable eaves between the portico entablature and the rear wall) + rear parapet gable
+  // (ortho: pale coping round the rear end, no tile overhang there)
+  K.box('limeP', -XS, EAVE - 0.05, -7.0, XS, PED_YB, ZBB, { skip: ['bottom'] });
+  for (const zz of [ZBB + 0.02, ZBB - 0.35]) K.b('limeP').tri([-PED_HW, PED_YB, zz], [PED_HW, PED_YB, zz], [0, PED_APEX + 0.3, zz], [0, 0], [6, 0], [3, 1.3]);
+  for (const s of [-1, 1]) {
+    K.b('limeP').q([s * PED_HW, PED_YB, ZBB - 0.35], [s * PED_HW, PED_YB, ZBB + 0.02], [0, PED_APEX + 0.3, ZBB + 0.02], [0, PED_APEX + 0.3, ZBB - 0.35]);
+    capRoll(K.b('limeP'), [s * (PED_HW + 0.12), PED_YB + 0.12, ZBB - 0.16], [0, PED_APEX + 0.42, ZBB - 0.16], 0.22, 3);
   }
+  K.box('limeP', -XS - 0.12, PED_YB - 0.25, ZBB, XS + 0.12, PED_YB, ZBB + 0.18);
 
   // ================= portico =================
   // podium / porch
@@ -276,8 +302,6 @@ export async function build(G, zone) {
     const ys = []; for (let i = 0; i <= 10; i++) ys.push(PED_APEX + 0.22 + (0.95 * i) / 10);
     for (const zz of [zA - 0.06, zA + 0.06]) faceZ(K, 'limeP', zz, zz < zA ? -1 : 1, ys, (y) => -prof(y), (y) => prof(y), () => null, 1, 1);
   }
-  K.gableRect('tile', -7.5, -14.55, 7.5, 1.0, PED_YB + 0.03, PED_APEX + 0.03, 'z', { oh: 0.05, s: 1 });
-  K.b('tile').tri([-7.55, PED_YB, 1.05], [7.55, PED_YB, 1.05], [0, PED_APEX + 0.03, 1.05], [0, 0], [15, 0], [7.5, 3]);
 
   // ================= stairs, cheek walls, railings, side flights =================
   K.steps('step', [0, STAIR_Z0], [0, 1], SHW * 2, NR, RISE, TREAD);
@@ -367,8 +391,9 @@ export async function build(G, zone) {
   // ================= far LOD =================
   F.ringWalls('farBrick', RING.slice().reverse(), -0.3, BRICK_TOP, 1);
   F.band('limeP', RING, BRICK_TOP, EAVE, 0.5, { s: 1 });
-  F.hipRect('tile', -28.0, ZF, 28.0, ZB, EAVE, RS, { oh: 0.6, s: 1 });
-  for (const s of [-1, 1]) F.hipRect('tile', s < 0 ? -XP : XC, ZFP, s < 0 ? -XC : XP, ZBP, EAVE, RS, { oh: 0.6, s: 1 });
+  roofs(F, 'tileF', null);
+  F.box('limeP', -XS, EAVE - 0.05, -7.0, XS, PED_YB, ZBB, { skip: ['bottom'] });
+  F.b('limeP').tri([-PED_HW, PED_YB, ZBB + 0.01], [PED_HW, PED_YB, ZBB + 0.01], [0, PED_APEX + 0.3, ZBB + 0.01], [0, 0], [6, 0], [3, 1.3]);
   F.box('limeP', -PODW, -0.3, STAIR_Z1, PODW, PORCH, ZF);
   {
     const B = F.b('limeP'); B.q([-SHW, 0, STAIR_Z0], [SHW, 0, STAIR_Z0], [SHW, PORCH, STAIR_Z1], [-SHW, PORCH, STAIR_Z1]);
@@ -376,7 +401,6 @@ export async function build(G, zone) {
   for (const x of COLX) F.cyl('limeP', x, COLZ, COLD / 2 * 0.92, PORCH, CEIL, 8, { caps: false });
   F.box('limeP', -7.5, CEIL, -14.55, 7.5, PED_YB, ZF);
   faceZ(F, 'limeP', -14.3, -1, [PED_YB, PED_APEX], (y) => -PED_HW * (1 - (y - PED_YB) / (PED_APEX - PED_YB)), (y) => PED_HW * (1 - (y - PED_YB) / (PED_APEX - PED_YB)));
-  F.gableRect('tile', -7.5, -14.55, 7.5, 1.0, PED_YB + 0.03, PED_APEX + 0.03, 'z', { oh: 0.05, s: 1 });
   F.box('farBrick', -3.6, 3.4, ZBB, 3.8, 12.85, 19.3, { skip: ['pz', 'nz'] });
   F.box('limeP', -PODW, 0, ZF - 0.01, PODW, CEIL, ZF, { skip: ['pz', 'top', 'bottom', 'px', 'nx'] });
 
@@ -432,16 +456,4 @@ export async function build(G, zone) {
   };
 }
 
-// rounded-ish square roll (ridge / hip cap) from a to b ([x,y,z]), half-size r
-function slantBarXYZ(K, mat, a, b, r) {
-  const B = K.b(mat), d = [b[0] - a[0], b[1] - a[1], b[2] - a[2]], Ld = Math.hypot(...d) || 1, t = d.map((v) => v / Ld);
-  let s = [t[2], 0, -t[0]]; const ls = Math.hypot(...s) || 1; s = s.map((v) => (v / ls) * r);
-  const u = [t[1] * s[2] - t[2] * s[1], t[2] * s[0] - t[0] * s[2], t[0] * s[1] - t[1] * s[0]].map((v) => v / r * r);
-  const off = (p, k1, k2) => [p[0] + s[0] * k1 + u[0] * k2, p[1] + s[1] * k1 + u[1] * k2 + r * 0.6, p[2] + s[2] * k1 + u[2] * k2];
-  const ring = [[1, 0], [0, 1], [-1, 0]];
-  for (let i = 0; i + 1 < ring.length; i++) {
-    const [p, q] = [ring[i], ring[i + 1]];
-    B.q(off(a, p[0], p[1]), off(b, p[0], p[1]), off(b, q[0], q[1]), off(a, q[0], q[1]));
-  }
-}
 void slantBar;

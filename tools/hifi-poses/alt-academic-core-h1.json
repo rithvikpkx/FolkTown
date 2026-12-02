@@ -66,5 +66,36 @@
   "fov": 40,
   "size": 900,
   "q": "&far=1"
+ },
+ "sc-s": {
+  "h": "stanley-coulter,cl50,belltower,memorial-mall,walc,math",
+  "cam": "-22,1.7,148,-24,7,100",
+  "fov": 42,
+  "size": 900
+ },
+ "sc-sw": {
+  "h": "stanley-coulter,cl50,belltower,memorial-mall,walc,math",
+  "cam": "-66,1.7,124,-40,7,100",
+  "fov": 40,
+  "size": 900
+ },
+ "sc-se": {
+  "h": "stanley-coulter,cl50,belltower,memorial-mall,walc,math",
+  "cam": "10,1.6,128,-3,7,105",
+  "fov": 45,
+  "size": 900
+ },
+ "sc-air": {
+  "h": "stanley-coulter,cl50,belltower,memorial-mall,walc,math",
+  "cam": "-26,120,190,-26,0,85",
+  "fov": 50,
+  "size": 900
+ },
+ "sc-far": {
+  "h": "stanley-coulter,cl50,belltower,memorial-mall,walc,math",
+  "cam": "250,60,330,-26,8,85",
+  "fov": 40,
+  "size": 900,
+  "q": "&far=1"
  }
 }

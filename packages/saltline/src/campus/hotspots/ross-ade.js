@@ -157,10 +157,12 @@ function fieldTex() {
 const SG = {
   rossade: [0, 0, 2048, 190], rohrman: [0, 200, 1024, 320], boiler: [1024, 200, 2048, 320], P: [0, 330, 290, 620],
   tiller: [300, 330, 1290, 620], purdueW: [1300, 330, 2048, 620], tunnel: [0, 630, 1000, 760], purdueG: [1010, 630, 2048, 760],
+  puTower: [0, 770, 1024, 880], raTower: [1024, 770, 2048, 880], raWhite: [0, 890, 1100, 1010], gate: [1110, 890, 1500, 1010], tix: [1510, 890, 2048, 1010],
+  Pdark: [0, 1020, 290, 1280], raStack: [300, 1020, 1000, 1280],
 };
 function signTex() {
-  return canvasTex(2048, 1024, (g) => {
-    g.clearRect(0, 0, 2048, 1024);
+  return canvasTex(2048, 1280, (g) => {
+    g.clearRect(0, 0, 2048, 1280);
     const gold = { fill: '#cfb991', strokes: [], spacing: 4 };
     blockText(g, 'ROSS-ADE STADIUM', 1024, 95, 1960, 150, gold);
     blockText(g, 'ROHRMAN FIELD', 512, 260, 980, 96, gold);
@@ -170,6 +172,19 @@ function signTex() {
     blockText(g, 'PURDUE', 1674, 475, 730, 250, { fill: '#f4f1e8', strokes: [['#c9b27e', 10]] });
     blockText(g, 'TUNNEL', 500, 695, 960, 110, { fill: '#ffffff', strokes: [['#111', 10]] });
     blockText(g, 'PURDUE', 1529, 695, 1000, 110, gold);
+    // Tower top fascia wordmarks (dark italic caps on the white band, gold keyline)
+    const ital = { fill: '#1d1d1f', strokes: [['#cfb991', 6]], spacing: 3, font: 'italic 900 100px "Arial Black", "Helvetica Neue", Impact, sans-serif' };
+    blockText(g, 'PURDUE UNIVERSITY', 512, 825, 990, 92, ital);
+    blockText(g, 'ROSS-ADE STADIUM', 1536, 825, 990, 92, ital);
+    // exterior wordmark on the dark metal wall (silver caps), gate letters, ticket windows
+    blockText(g, 'ROSS-ADE STADIUM', 550, 950, 1080, 100, { fill: '#e9eaec', strokes: [['#9aa0a6', 4]], spacing: 6 });
+    g.fillStyle = '#cfb991'; g.fillRect(1110, 890, 390, 120); blockText(g, 'GATE', 1305, 950, 360, 96, { fill: '#111' });
+    g.fillStyle = '#121212'; g.fillRect(1510, 890, 538, 120); blockText(g, 'TICKETS', 1779, 950, 500, 90, { fill: '#cfb991' });
+    // west wall Motion P: charcoal fill, white keyline, light grey outer (purduesports p15); stacked silver wordmark
+    motionP(g, 145, 1150, 200, { gold: '#2f3338', black: '#f4f4f2', white: '#c3c8cd', ow: 26, bw: 10 });
+    const sil = { fill: '#eceded', strokes: [['#8f959b', 4]], spacing: 8 };
+    blockText(g, 'ROSS-ADE', 650, 1085, 660, 110, sil);
+    blockText(g, 'STADIUM', 650, 1215, 600, 110, sil);
   }, { repeat: false });
 }
 // emissive atlas: board screen, ribbon boards, LED strips
@@ -195,7 +210,7 @@ const uvR = (r, W = 2048, H = 1024) => [[r[0] / W, 1 - r[3] / H], [r[2] / W, 1 -
 /** sign plane centred at (cx, cz) facing n ([x,z], toward the viewer), w wide, y0..y1; atlas rect r */
 function sign(buf, cx, cz, n, w, y0, y1, r, off = 0.06, W, H) {
   const rt = [n[1], -n[0]], a = [cx - (rt[0] * w) / 2 + n[0] * off, cz - (rt[1] * w) / 2 + n[1] * off], b = [cx + (rt[0] * w) / 2 + n[0] * off, cz + (rt[1] * w) / 2 + n[1] * off];
-  qn(buf, [a[0], y0, a[1]], [b[0], y0, b[1]], [b[0], y1, b[1]], [a[0], y1, a[1]], [n[0], 0, n[1]], uvR(r, W, H));
+  qn(buf, [a[0], y0, a[1]], [b[0], y0, b[1]], [b[0], y1, b[1]], [a[0], y1, a[1]], [n[0], 0, n[1]], uvR(r, W, H ?? 1280));
 }
 
 // ------------------------------------------------------------------ build
@@ -235,10 +250,10 @@ export async function build(G = {}, zone = {}) {
   // ---- materials
   const conc = concreteTex(3), M = {
     conc: std({ map: conc, vertexColors: true, roughness: 0.92 }),
-    bench: std({ vertexColors: true, roughness: 0.45, metalness: 0.55 }),
+    bench: std({ vertexColors: true, roughness: 0.5, metalness: 0.4 }),
     turf: new MeshStandardMaterial({ map: fieldTex(), roughness: 0.96 }),
     steel: std({ vertexColors: true, roughness: 0.55, metalness: 0.6 }),
-    glass: std({ map: glassTex(3.0, 1, { tint: '#24303c', transom: 0.0 }), roughness: 0.12, metalness: 0.6, envMapIntensity: 1.2 }),
+    glass: std({ map: glassTex(3.0, 1, { tint: '#16212c', transom: 0.0, frame: '#5d666f' }), roughness: 0.1, metalness: 0.65, envMapIntensity: 1.1 }),
     panel: std({ map: panelTex('#e8e8e4', 1.5), vertexColors: true, roughness: 0.55, metalness: 0.15 }),
     brick: std({ map: brickTex(11, [146, 74, 54]), vertexColors: true, roughness: 0.9 }),
     sign: new MeshStandardMaterial({ map: signTex(), transparent: true, alphaTest: 0.4, roughness: 0.5, metalness: 0.2, side: DoubleSide, emissive: 0x2a2416, emissiveIntensity: 0.6 }),
@@ -250,10 +265,10 @@ export async function build(G = {}, zone = {}) {
   for (const k of ['turf', 'glass', 'sign', 'screen']) NB[k] = new Buf(M[k]);
   const FB = { conc: new Buf(M.conc, true), turf: new Buf(M.turf), glass: new Buf(M.glass), screen: new Buf(M.screen), panel: new Buf(M.panel, true) };
   const c = {
-    tread: hex('#aaa69d'), riser: hex('#8e8a83'), aisle: hex('#c9c5bb'), wallF: hex('#262626'), fascia: hex('#171717'), soffit: hex('#57554f'),
-    steel: hex('#34373a'), steelL: hex('#8d9196'), alu: hex('#b9bdc1'), tan: hex('#c8b185'), white: hex('#ecebe6'), white2: hex('#dedcd5'),
-    seat: hex('#232325'), dark: hex('#0d0d0e'), roof: hex('#e9e7e1'), brick: hex('#ffffff'), brick2: hex('#d9cfc8'), yellow: hex('#f2cc1a'),
-    tunnel: hex('#7b7f84'), conc2: hex('#bdb9b0'), pave: hex('#b5b0a6'),
+    tread: hex('#98948c'), riser: hex('#75726c'), aisle: hex('#c9c5bb'), wallF: hex('#262626'), fascia: hex('#171717'), soffit: hex('#57554f'),
+    steel: hex('#34373a'), steelL: hex('#8d9196'), alu: hex('#aeb3b8'), tan: hex('#c7a659'), white: hex('#ecebe6'), white2: hex('#dedcd5'),
+    seat: hex('#232325'), dark: hex('#0d0d0e'), roof: hex('#e9e7e1'), brick: hex('#ffffff'), brick2: hex('#94503d'), yellow: hex('#f2cc1a'),
+    tunnel: hex('#7b7f84'), conc2: hex('#bdb9b0'), pave: hex('#b5b0a6'), metal: hex('#55595e'), metalD: hex('#3b3e42'),
   };
   const solids = [];
   const wpoly = (ring) => ring.map(W2);
@@ -274,7 +289,12 @@ export async function build(G = {}, zone = {}) {
   }
 
   // ---- bowl
-  const benchCol = (p, k) => ((p.g === 'E' || p.g === 'W') && p.i >= 2 && p.i <= 7 && k < 40 && k > 1 ? c.tan : c.alu);
+  // gold chairbacks between the 20s on both sidelines (lower bowl; west to the terrace), aluminium benches elsewhere,
+  // each section a slightly different weathered tone so the bowl reads in sections
+  const benchCol = (p, k) => {
+    if ((p.g === 'W' && p.i >= 2 && p.i <= 7 && k > 1 && k < 40) || (p.g === 'E' && p.i >= 2 && p.i <= 7 && k > 1 && k < CA)) return c.tan;
+    return shade(c.alu, 1 - 0.045 * ((p.i * 2 + p.g.length) % 3) - (k > CA ? 0.03 : 0));
+  };
   for (let pi = 0; pi < PIECES.length; pi++) {
     const p = PIECES[pi], N = p.N; if (!N) continue;
     const prev = PIECES[(pi + PIECES.length - 1) % PIECES.length], next = PIECES[(pi + 1) % PIECES.length];
@@ -306,11 +326,23 @@ export async function build(G = {}, zone = {}) {
           if (e !== 'a') continue;
           const ym = (hp + h) / 2, da = d0 - 0.42;
           qn(NB.conc, P3(p, t0, da, ym), P3(p, t1, da, ym), P3(p, t1, d0, ym), P3(p, t0, d0, ym), up, undefined, c.aisle);
+          qn(NB.conc, P3(p, t0, da, ym + 0.006), P3(p, t1, da, ym + 0.006), P3(p, t1, da + 0.07, ym + 0.006), P3(p, t0, da + 0.07, ym + 0.006), up, undefined, c.yellow);
+          qn(NB.conc, P3(p, t0, d0, h + 0.006), P3(p, t1, d0, h + 0.006), P3(p, t1, d0 + 0.07, h + 0.006), P3(p, t0, d0 + 0.07, h + 0.006), up, undefined, c.yellow);
           qn(NB.conc, P3(p, t0, da, hp), P3(p, t1, da, hp), P3(p, t1, da, ym), P3(p, t0, da, ym), inward, undefined, c.aisle);
           const te = want === wantU1 ? t1 : t0;
           qn(NB.conc, P3(p, te, da, hp), P3(p, te, d0, hp), P3(p, te, d0, ym), P3(p, te, da, ym), want, undefined, c.riser);
         }
         if (!WALK) solids.push({ poly: wpoly([p.P(ta, d0), p.P(tb, d0), p.P(tb, d1), p.P(ta, d1)]), baseY: Y0 + h - 1.2, topY: Y0 + h, noNav: true, noProxy: true });
+      }
+    }
+    // black padded field wall (1.5 m) with a white cap, in front of the first row
+    {
+      const a0 = 0.6 / p.L(0), isTunnel = p.notches.some((n) => n.kind === 'tunnel');
+      const spans = isTunnel ? [[a0, 0.5 - 3.4 / p.L(0)], [0.5 + 3.4 / p.L(0), 1 - a0]] : [[a0, 1 - a0]];
+      for (const [ta, tb] of spans) {
+        qn(NB.conc, P3(p, ta, -0.08, 0), P3(p, tb, -0.08, 0), P3(p, tb, -0.08, 1.5), P3(p, ta, -0.08, 1.5), inward, undefined, c.wallF);
+        qn(NB.conc, P3(p, ta, -0.08, 1.5), P3(p, tb, -0.08, 1.5), P3(p, tb, 0.12, 1.5), P3(p, ta, 0.12, 1.5), up, undefined, c.white);
+        solids.push({ poly: wpoly([p.P(ta, -0.1), p.P(tb, -0.1), p.P(tb, 0.12), p.P(ta, 0.12)]), topY: Y0 + 1.5, noProxy: true, noNav: true });
       }
     }
     // front aisle step blocks onto the field at both piece ends
@@ -474,7 +506,39 @@ export async function build(G = {}, zone = {}) {
     let best = 0, bi = 0; for (let i = 0; i < ring.length; i++) { const a = ring[i], b = ring[(i + 1) % ring.length], m = [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2], L = Math.hypot(b[0] - a[0], b[1] - a[1]) * (Math.hypot(...m) > Math.hypot(cx, cz) ? 1.4 : 0.6); if (L > best) { best = L; bi = i; } }
     const a = ring[bi], b = ring[(bi + 1) % ring.length], L = Math.hypot(b[0] - a[0], b[1] - a[1]), u = [(b[0] - a[0]) / L, (b[1] - a[1]) / L];
     let n = [u[1], -u[0]]; const m = [(a[0] + b[0]) / 2 + n[0] * 0.5, (a[1] + b[1]) / 2 + n[1] * 0.5]; if (inPoly(m[0], m[1], ring)) n = [-n[0], -n[1]];
-    for (let s = 3; s + 3 < L; s += 7) { const g = ter(a[0] + u[0] * s, a[1] + u[1] * s); const p0 = [a[0] + u[0] * s + n[0] * 0.05, a[1] + u[1] * s + n[1] * 0.05], p1 = [p0[0] + u[0] * 2.4, p0[1] + u[1] * 2.4]; wall(NB.steel, p0, p1, g, g + 2.5, n, 0.5, c.dark); }
+    // gate front: door bank (dark glass doors in white frames) under a steel canopy, GATE / TICKETS signs above
+    const nD = Math.max(1, Math.floor((L - 4) / 3.2)), s0 = (L - nD * 3.2) / 2, at = (s, o = 0.05) => [a[0] + u[0] * s + n[0] * o, a[1] + u[1] * s + n[1] * o];
+    const gd = ter(...at(L / 2));
+    for (let i = 0; i < nD; i++) {
+      const p0 = at(s0 + i * 3.2 + 0.3), p1 = at(s0 + i * 3.2 + 2.9);
+      wall(NB.steel, p0, p1, gd - 0.3, gd + 2.7, n, 0.5, c.white2);
+      wall(NB.steel, at(s0 + i * 3.2 + 0.42, 0.07), at(s0 + i * 3.2 + 2.78, 0.07), gd, gd + 2.58, n, 0.5, c.dark);
+    }
+    const ca = at(s0 - 0.4, 0), cb = at(L - s0 + 0.4, 0), cc = [cb[0] + n[0] * 2.2, cb[1] + n[1] * 2.2], cd = [ca[0] + n[0] * 2.2, ca[1] + n[1] * 2.2];
+    const yc = gd + 3.3;
+    qn(NB.steel, [ca[0], yc, ca[1]], [cb[0], yc, cb[1]], [cc[0], yc, cc[1]], [cd[0], yc, cd[1]], up, undefined, c.steel);
+    qn(NB.steel, [ca[0], yc - 0.01, ca[1]], [cb[0], yc - 0.01, cb[1]], [cc[0], yc - 0.01, cc[1]], [cd[0], yc - 0.01, cd[1]], [0, -1, 0], undefined, c.steelL);
+    wall(NB.steel, cd, cc, yc - 0.35, yc + 0.05, n, 0.5, c.steel);
+    const sm = at(L / 2, 0.12), gi = BLD.indexOf(id);
+    sign(NB.sign, sm[0], sm[1], n, 3.4, yc + 0.35, yc + 1.4, gi % 3 === 1 ? SG.tix : SG.gate, 0.04);
+    // brick piers every ~6 m on every face (buttressed look of the concourse buildings), concrete caps
+    for (let e = 0; e < ring.length; e++) {
+      const A2 = ring[e], B2 = ring[(e + 1) % ring.length], Le = Math.hypot(B2[0] - A2[0], B2[1] - A2[1]); if (Le < 4) continue;
+      const ue = [(B2[0] - A2[0]) / Le, (B2[1] - A2[1]) / Le]; let ne = [ue[1], -ue[0]];
+      const me = [(A2[0] + B2[0]) / 2 + ne[0] * 0.5, (A2[1] + B2[1]) / 2 + ne[1] * 0.5]; if (inPoly(me[0], me[1], ring)) ne = [-ne[0], -ne[1]];
+      const np = Math.max(2, Math.round(Le / 6) + 1);
+      for (let j = 0; j < np; j++) {
+        const sp = 0.4 + ((Le - 0.8) * j) / (np - 1);
+        if (e === bi && sp > s0 - 0.6 && sp < L - s0 + 0.6 && j > 0 && j < np - 1) continue; // keep the door bank clear
+        const q = [A2[0] + ue[0] * sp, A2[1] + ue[1] * sp], hw = 0.4, dp = 0.32, gq0 = ter(...q) - 0.3;
+        const f0 = [q[0] - ue[0] * hw + ne[0] * dp, q[1] - ue[1] * hw + ne[1] * dp], f1 = [q[0] + ue[0] * hw + ne[0] * dp, q[1] + ue[1] * hw + ne[1] * dp];
+        const b0 = [q[0] - ue[0] * hw, q[1] - ue[1] * hw], b1 = [q[0] + ue[0] * hw, q[1] + ue[1] * hw];
+        wall(NB.brick, f0, f1, gq0, top - 0.7, ne, 0.5, c.brick);
+        wall(NB.brick, b0, f0, gq0, top - 0.7, [-ue[0], -ue[1]], 0.5, c.brick);
+        wall(NB.brick, f1, b1, gq0, top - 0.7, ue, 0.5, c.brick);
+        qn(NB.panel, [b0[0], top - 0.7, b0[1]], [b1[0], top - 0.7, b1[1]], [f1[0], top - 0.7, f1[1]], [f0[0], top - 0.7, f0[1]], up, undefined, c.conc2);
+      }
+    }
     solids.push({ poly: wpoly(ring), topY: Y0 + top });
   }
   // north gate: white tensile canopies (as photo) + BOILERMAKERS sign
@@ -603,15 +667,35 @@ function buildTower(NB, FB, c, ter, TER) {
     qn(NB.brick, [XT, gW, zf + nz * 0.03], [xb, gW, zf + nz * 0.03], [xb, TER - 0.2, zf + nz * 0.03], [XT, TER - 0.2, zf + nz * 0.03], [0, 0, nz], undefined, c.brick);
   }
   // west face: brick to the club level, light panels with ribbon windows above; the bump between z -13.2 and 6.9
-  const wf = (x, za_, zb_) => {
+  // west (street) face: brick base, charcoal standing-seam metal with deep glass ribbons; the centre bump is a solid
+  // charcoal wall carrying the silver ROSS-ADE STADIUM wordmark over the Motion P (purduesports p15)
+  const wf = (x, za_, zb_, glass = true) => {
     qn(NB.brick, [x, gW, za_], [x, gW, zb_], [x, TER - 0.2, zb_], [x, TER - 0.2, za_], [-1, 0, 0], undefined, c.brick);
-    qn(NB.panel, [x, TER - 0.2, za_], [x, TER - 0.2, zb_], [x, par, zb_], [x, par, za_], [-1, 0, 0], undefined, c.white2);
-    for (const L of LV) gq(NB.glass, x - 0.04, TER + L.y0 + 1.1, TER + L.y1 - 0.6, za_, zb_, -1, 1.6);
+    qn(NB.panel, [x, TER - 0.2, za_], [x, TER - 0.2, zb_], [x, par, zb_], [x, par, za_], [-1, 0, 0], undefined, glass ? c.metal : c.metalD);
+    if (glass) for (const L of LV) {
+      gq(NB.glass, x - 0.04, TER + L.y0 + 0.7, TER + L.y1 - 0.35, za_ + 1.2, zb_ - 1.2, -1, 1.6);
+      qn(NB.panel, [x - 0.12, TER + L.y0 + 0.55, za_ + 1.0], [x - 0.12, TER + L.y0 + 0.55, zb_ - 1.0], [x - 0.12, TER + L.y0 + 0.7, zb_ - 1.0], [x - 0.12, TER + L.y0 + 0.7, za_ + 1.0], [-1, 0, 0], undefined, c.white);
+    }
   };
-  wf(xb, z0, -13.2); wf(xb, 6.9, z1); wf(-105, -13.2, 6.9);
+  wf(xb, z0, -13.2); wf(xb, 6.9, z1); wf(-105, -13.2, 6.9, false);
+  sign(NB.sign, -105, -3.15, [-1, 0], 11.2, TER + 14.6, TER + 18.8, SG.raStack, 0.08);
+  sign(NB.sign, -105, -3.15, [-1, 0], 8.4, TER + 5.6, TER + 13.1, SG.Pdark, 0.08);
+  // field face top band with the two wordmarks (commons-ross-01)
+  qn(NB.panel, [XT + 0.04, TER + 20.3, za], [XT + 0.04, TER + 20.3, zb], [XT + 0.04, top, zb], [XT + 0.04, top, za], [1, 0, 0], undefined, c.white);
+  qn(FB.panel, [XT + 0.06, TER + 20.3, z0], [XT + 0.06, TER + 20.3, z1], [XT + 0.06, par, z1], [XT + 0.06, par, z0], [1, 0, 0], undefined, c.white);
+  sign(NB.sign, XT, 22, [1, 0], 19, TER + 20.55, TER + 22.45, SG.puTower, 0.1);
+  sign(NB.sign, XT, -26, [1, 0], 19, TER + 20.55, TER + 22.45, SG.raTower, 0.1);
   for (const [za_, nz] of [[-13.2, -1], [6.9, 1]]) qn(NB.brick, [xb, gW, za_], [-105, gW, za_], [-105, par, za_], [xb, par, za_], [0, 0, nz], undefined, c.brick);
   fillRing(NB.panel, [[xb, -13.2], [xb, 6.9], [-105, 6.9], [-105, -13.2]], par, c.roof);
   // far LOD tower
-  boxL(FB.panel, xb, XT, gW, par, z0, z1, c.white2);
+  boxL(FB.panel, xb, XT, gW, par, z0, z1, c.white2, 0.5, { top: false });
+  fillRing(FB.panel, [[XT, z0], [XT, z1], [xb, z1], [xb, z0]], par, c.steelL, false, 0.25);
+  qn(FB.panel, [xb - 0.05, gW, z1], [xb - 0.05, gW, z0], [xb - 0.05, TER - 0.2, z0], [xb - 0.05, TER - 0.2, z1], [-1, 0, 0], undefined, c.brick2);
+  qn(FB.panel, [xb - 0.05, TER - 0.2, z1], [xb - 0.05, TER - 0.2, z0], [xb - 0.05, par, z0], [xb - 0.05, par, z1], [-1, 0, 0], undefined, c.metal);
+  boxL(FB.panel, -105, xb, gW, par, -13.2, 6.9, c.metalD, 0.5, { top: false });
+  for (const L of LV) {
+    gq(FB.glass, xb - 0.08, TER + L.y0 + 1.1, TER + L.y1 - 0.6, z0 + 2, z1 - 2, -1, 1.6);
+    for (const [zf, nz] of [[z0, -1], [z1, 1]]) qn(FB.glass, [XT - 7, TER + L.y0 + 1.2, zf + nz * 0.08], [xb + 2, TER + L.y0 + 1.2, zf + nz * 0.08], [xb + 2, TER + L.y1 - 0.5, zf + nz * 0.08], [XT - 7, TER + L.y1 - 0.5, zf + nz * 0.08], [0, 0, nz], [[0, 0], [5, 0], [5, 1], [0, 1]]);
+  }
   return { top: par };
 }

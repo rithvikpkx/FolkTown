@@ -1,0 +1,15 @@
+{
+ "hl-entrance": { "h": "hillenbrand", "cam": "-1050,1.7,4,-1050,7,40", "fov": 62, "size": 900 },
+ "hl-dining": { "h": "hillenbrand", "cam": "-1066,1.6,115,-1077.5,4.5,99", "fov": 62, "size": 900 },
+ "hl-tower": { "h": "hillenbrand", "cam": "-1010,1.7,8,-1050,16,70", "fov": 62, "size": 900 },
+ "hl-aerial": { "h": "hillenbrand", "cam": "-1069,260,90.01,-1069,0,90", "fov": 42, "size": 900 },
+ "hl-se": { "h": "hillenbrand", "cam": "-980,70,170,-1070,0,70", "fov": 60, "size": 900 },
+ "hl-oblique": { "h": "hillenbrand", "cam": "-1150,90,-30,-1070,0,80", "fov": 60, "size": 900 },
+ "hl-far": { "h": "hillenbrand", "cam": "-1150,90,-30,-1070,0,80", "fov": 60, "size": 900, "q": "&far=1" },
+ "sh-court": { "h": "south-hall", "cam": "-1100,1.7,178,-1066,10,152", "fov": 62, "size": 900 },
+ "sh-sign": { "h": "south-hall", "cam": "-1074,1.6,170,-1073,1.6,161", "fov": 62, "size": 900 },
+ "sh-aerial": { "h": "south-hall", "cam": "-1068,260,150.01,-1068,0,150", "fov": 42, "size": 900 },
+ "sh-ne": { "h": "south-hall", "cam": "-1000,80,90,-1075,0,155", "fov": 60, "size": 900 },
+ "sh-sw": { "h": "south-hall", "cam": "-1150,70,220,-1075,0,150", "fov": 60, "size": 900 },
+ "sh-far": { "h": "south-hall", "cam": "-1150,70,220,-1075,0,150", "fov": 60, "size": 900, "q": "&far=1" }
+}

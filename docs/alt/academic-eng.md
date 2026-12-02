@@ -9,8 +9,8 @@ Branch `alt/academic-eng`. The previous session stopped on 1 December 2026 when 
 | arms | 117146481 | at bar (8 demo rounds + walk-scene check; round 8 lowered the atrium to 16.6 m and made the NW "A" hole triangular, `arms-prow.jpg`) | 61.2k / 29 (statue incl.) | 2.4k / 10 | frame, atrium "A", wings, Kirk Plaza, statue (`lib/alt-academic-eng-arms-statue.js`, GLBs 0.24 MB) |
 | potr | 117147170 | at bar (3 rounds) | 19.5k / 34 | 314 / 3 | `academic-eng/potr.md` |
 | phys | 74340895 | at bar (3 rounds) | 41.5k / 24 | 206 / 5 | `academic-eng/phys.md`; SE bay 5 left for the skywalk |
-| bhee | 158307860 | round 3 | 41.2k / 32 | 146 / 7 | notes file not yet written |
-| msee | 158307858 | WIP module | n/a | n/a | skywalks way/1033674919, 1033674918 still to model |
+| bhee | 158307860 | at bar (3 rounds, `bhee-front-sbs.jpg`, aerial, far) | 41.3k / 33 | 146 / 7 | `academic-eng/bhee.md` |
+| msee | 158307858 | at bar (3 rounds, `msee-mall-sbs.jpg`, `msee-rear-sbs.jpg`, aerial, far) | 31.9k / 28 | 54 / 5 | `academic-eng/msee.md`; both skywalks (way/1033674919, 1033674918) included |
 | dsai | 117146492 | WIP module | n/a | n/a | refs + findings in `reference/alt/dsai/sources.txt` |
 | me | 158307862 | references only | n/a | n/a | `reference/alt/me/` |
 | frny | 117146497 | references only | n/a | n/a | `reference/alt/frny/` |

@@ -64,5 +64,109 @@
   "cam": "-625,1.7,-292,-604,4,-318",
   "fov": 62,
   "size": 900
+ },
+ "dn-wiley-photo": {
+  "h": "wiley",
+  "cam": "-588,1.7,-289,-588,3.5,-258",
+  "fov": 55,
+  "size": 900
+ },
+ "dn-wiley-court": {
+  "h": "wiley",
+  "cam": "-563,1.7,-196,-563,6,-232",
+  "fov": 64,
+  "size": 900
+ },
+ "dn-wiley-wing": {
+  "h": "wiley",
+  "cam": "-612,1.7,-235,-590,6,-262",
+  "fov": 62,
+  "size": 900
+ },
+ "dn-wiley-aerial": {
+  "h": "wiley",
+  "cam": "-650,120,-160,-562,0,-262",
+  "fov": 50,
+  "size": 900
+ },
+ "dn-wiley-far": {
+  "h": "wiley",
+  "cam": "-920,70,-100,-562,5,-262",
+  "fov": 22,
+  "size": 900
+ },
+ "dn-wiley-farlod": {
+  "h": "wiley",
+  "cam": "-920,70,-100,-562,5,-262",
+  "fov": 22,
+  "size": 900,
+  "q": "&far=1"
+ },
+ "dn-wdc-west": {
+  "h": "wiley-dining",
+  "cam": "-640,1.7,-137.5,-604,6,-137.5",
+  "fov": 62,
+  "size": 900
+ },
+ "dn-wdc-south": {
+  "h": "wiley-dining",
+  "cam": "-592,1.7,-96,-576,6,-121",
+  "fov": 64,
+  "size": 900
+ },
+ "dn-wdc-winter": {
+  "h": "wiley-dining",
+  "cam": "-642,1.7,-178,-598,6,-140",
+  "fov": 60,
+  "size": 900
+ },
+ "dn-wdc-east": {
+  "h": "wiley-dining",
+  "cam": "-490,1.7,-120,-530,5,-140",
+  "fov": 62,
+  "size": 900
+ },
+ "dn-wdc-aerial": {
+  "h": "wiley-dining",
+  "cam": "-660,110,-60,-571,0,-137",
+  "fov": 50,
+  "size": 900
+ },
+ "dn-wdc-far": {
+  "h": "wiley-dining",
+  "cam": "-900,70,60,-571,5,-137",
+  "fov": 22,
+  "size": 900
+ },
+ "dn-wdc-farlod": {
+  "h": "wiley-dining",
+  "cam": "-900,70,60,-571,5,-137",
+  "fov": 22,
+  "size": 900,
+  "q": "&far=1"
+ },
+ "dn-wiley-lobby": {
+  "h": "wiley",
+  "cam": "-575,1.7,-282,-588,3,-258",
+  "fov": 60,
+  "size": 900
+ },
+ "dn-wiley-entry": {
+  "h": "wiley",
+  "cam": "-555,1.7,-206,-563,2.6,-218",
+  "fov": 60,
+  "size": 900
+ },
+ "dn-owen-court": {
+  "h": "owen",
+  "cam": "-551,1.7,-514,-561,2.6,-529",
+  "fov": 60,
+  "size": 900
+ },
+ "dn-tark-court": {
+  "h": "tarkington",
+  "cam": "-555,1.7,-407,-562,2.6,-395",
+  "fov": 60,
+  "size": 900
  }
 }

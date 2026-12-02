@@ -174,9 +174,9 @@ export async function build(G, zone) {
     alum: std({ color: 0xb4b8bc, roughness: 0.35, metalness: 0.7 }), // silver mullions, sunshades
     champ: std({ color: 0xe6dac0, roughness: 0.45, metalness: 0.15 }), // champagne cornice
     dark: std({ color: 0x2c3034, roughness: 0.5, metalness: 0.4 }), // spandrels, canopy band
-    win: parallaxGlassMaterial({ color: 0x8fa3b2, room: [3.6, 4.4, 5.5], lit: 0.45, seed: 11, name: 'arms_win' }),
-    cw: parallaxGlassMaterial({ color: 0x86a0b2, room: [4.5, 4.4, 7], lit: 0.5, seed: 12, name: 'arms_cw' }),
-    atr: parallaxGlassMaterial({ color: 0x92a8b6, room: [9, 4.4, 16], lit: 0.7, seed: 13, strength: 0.9, name: 'arms_atrium' }),
+    win: parallaxGlassMaterial({ color: 0x9cbfc2, room: [3.6, 4.4, 5.5], lit: 0.4, seed: 11, name: 'arms_win' }),
+    cw: parallaxGlassMaterial({ color: 0xa6dcd6, room: [4.5, 4.4, 7], lit: 0.35, seed: 12, strength: 0.4, fresnel: 2.2, metalness: 0.5, envMapIntensity: 2.2, roughness: 0.03, name: 'arms_cw' }),
+    atr: parallaxGlassMaterial({ color: 0xaadfd8, room: [9, 4.4, 16], lit: 0.45, seed: 13, strength: 0.38, fresnel: 2.2, metalness: 0.5, envMapIntensity: 2.2, roughness: 0.03, name: 'arms_atrium' }),
     seam: std({ map: seamTex(), roughness: 0.5, metalness: 0.35 }),
     soffit: std({ map: soffitTex(), roughness: 0.5, metalness: 0.2, emissive: 0x3a160e, emissiveIntensity: 0.6 }), // faint bounce from the plaza
     fascia: std({ color: 0x74301f, roughness: 0.45, metalness: 0.4 }),
@@ -200,8 +200,8 @@ export async function build(G, zone) {
   const B = Object.fromEntries(Object.entries(M).map(([k, m]) => [k, new Buf(m)]));
   const FM = {
     fBar: std({ map: farBarTex(), roughness: 0.9 }), fWing: std({ map: farWingTex(), roughness: 0.9 }),
-    fGlass: std({ map: farGlassTex(['#5f7686', '#3d4c58']), roughness: 0.3, metalness: 0.4 }),
-    fAtr: std({ map: farGlassTex(['#7a8e98', '#6a6052']), roughness: 0.3, metalness: 0.3 }),
+    fGlass: std({ map: farGlassTex(['#7fa3a8', '#557a80']), roughness: 0.25, metalness: 0.4 }),
+    fAtr: std({ map: farGlassTex(['#8fb0b2', '#6e7e74']), roughness: 0.25, metalness: 0.3 }),
     fRoof: M.roof, fSeam: M.seam, fSoffit: M.soffit, fFascia: M.fascia, fRed: M.red,
   };
   const F = Object.fromEntries(Object.entries(FM).map(([k, m]) => [k, new Buf(m)]));
@@ -306,7 +306,7 @@ export async function build(G, zone) {
     coping(f, s0, s1, BAR_TOP);
   };
   const atrium = (f, s0, s1, o = {}) => { // full-height glass, 1.5 m mullions
-    grid(f, s0, s1, 0.15, ATR_TOP, { buf: B.atr, mw: 1.5, rows: [3.3, 3.95, 6.6, 9.2, 11.8, 14.4], dep: 0.2, fin: 0.32, mt: 0.055 });
+    grid(f, s0, s1, 0.15, ATR_TOP, { buf: B.atr, mw: 1.5, rows: [3.3, 3.95, 6.6, 9.2, 11.8, 14.4], dep: 0.2, fin: 0.22, mt: 0.032 });
     fBox(B.stone, f, s0, s1, -0.2, 0.06, 0, 0.15, 0.5);
     fBox(B.champ, f, s0, s1, -0.3, 0.2, ATR_TOP, BAR_TOP + 0.4, 1); // light metal cap band over the glass (photos)
     fBox(B.alum, f, s0, s1, -0.3, 0.24, ATR_TOP + 0.12, ATR_TOP + 0.2, 1);
@@ -314,13 +314,13 @@ export async function build(G, zone) {
     if (o.canopy) fBox(B.dark, f, o.canopy[0], o.canopy[1], -0.1, 1.7, 3.3, 3.8, 1);
   };
   const glassBlock = (f, s0, s1, o = {}) => { // SE stair/lobby block
-    grid(f, s0, s1, 0.5, BAR_TOP, { buf: B.cw, mw: 1.5, rows: [2.7, 7.0, 11.4, 15.8], heavy: [4.8, 9.2, 13.6], dep: 0.15, fin: 0.24 });
+    grid(f, s0, s1, 0.5, BAR_TOP, { buf: B.cw, mw: 1.5, rows: [2.7, 7.0, 11.4, 15.8], heavy: [4.8, 9.2, 13.6], dep: 0.15, fin: 0.18, mt: 0.035 });
     wq(B.stone, f, s0, 0, s1, 0.5, 0.02, 0.4, 0.4);
     fBox(B.champ, f, s0, s1, -0.45, 0.14, BAR_TOP, BAR_TOP + 0.4, 1);
     if (o.door) { const c = (s0 + s1) / 2; leaves(f, c, -0.12, 2.5); fBox(B.alum, f, c - 1.6, c + 1.6, 0, 1.4, 3.0, 3.2, 1); }
   };
   const curtain = (f, s0, s1, o = {}) => { // courtyard curtain wall with sunshade blades on outriggers
-    grid(f, s0, s1, 0.45, BAR_TOP, { buf: B.cw, mw: 1.5, rows: [2.7, 7.2, 11.6, 16.0], heavy: [4.8, 9.2, 13.6], dep: 0.15, fin: 0.24 });
+    grid(f, s0, s1, 0.45, BAR_TOP, { buf: B.cw, mw: 1.5, rows: [2.7, 7.2, 11.6, 16.0], heavy: [4.8, 9.2, 13.6], dep: 0.15, fin: 0.18, mt: 0.035 });
     wq(B.stone, f, s0, 0, s1, 0.45, 0.02, 0.4, 0.4);
     fBox(B.champ, f, s0, s1, -0.45, 0.14, BAR_TOP, BAR_TOP + 0.4, 1);
     const skip = o.door ? [o.door - 4, o.door + 4] : [1e9, 1e9];

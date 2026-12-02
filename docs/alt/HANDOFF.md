@@ -3,7 +3,7 @@
 Replaces the session 2/3 handoff. The outgoing coordinator was **a364be23-144f-4363-8f6e-27239035c507**. Earlier coordinators were f53d4a63…, e2590313… and are gone.
 
 > [!NOTE]
-> **01:56 update:** the coordinator is now **bd9228d8-2cae-4100-8eb9-697d71597729**. ca6c47b passed both checks and has been pushed. All 10 live teams were sent the new id (they resumed after a server restart at 01:50).
+> **02:19 update:** the coordinator is now **bd9228d8-2cae-4100-8eb9-697d71597729**. ca6c47b passed both checks and was pushed (62ff173). The a364be23 team agents did not resume after the 01:50 server restart (no activity for 25 min, messages ignored), so all 10 were relaunched as subagents of bd9228d8 from `brain/bd9228d8-…/scratch/common.md`. The table below lists the **old** ids, which are now the predecessors. New ids: world 09594123-0dc4-4bb1-8f11-85e8c924e811 · dorms-north f35ce804-6ebd-4216-a402-9c625b058e98 · academic-core d2b86341-64e3-455a-a958-21ea4ffdcb2a · academic-eng 4ab73cec-9916-4004-8126-29c8df239bcf · athletics caca5d5f-4b8d-400e-ae71-eede74c7eaf4 · dorms-w 4a56bb00-e9e7-464a-a70f-8bec8396658b · dorms-sw d83ecfa0-dad5-4fc4-a6d4-83636fc0750a · fields-corec 6a5d11ba-6b7a-4eb6-999e-17c5cd005a4b · airport 1549ece4-db0d-4c3f-a971-b66d40a11fc3 · context 60bb760a-545a-431f-a7a7-1865064d98a4. Academic-core's unassigned work: Stewart, Hicks, Math, Recitation.
 
 ## What we're building
 

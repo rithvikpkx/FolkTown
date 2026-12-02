@@ -22,6 +22,7 @@ import { kit, pbr } from './lib/g5-farwest-kit.js';
 import { tudor, tudorMats, brickTex, slate } from './lib/alt-dorms-w-tudor.js';
 import { windsorSite, siteMats } from './lib/alt-dorms-w-site.js';
 import data from './data/alt-dorms-w.json';
+import { leafyShrubs } from './lib/alt-dorms-w-fh.js';
 
 function archTex() { // cut-iron arch band: inner and outer flat bars, serif capitals between them, transparent elsewhere (windsor-dining-arch-sign-lantern)
   return canvasTex(2048, 160, (g, w, h) => {
@@ -46,7 +47,7 @@ export async function build() {
     copper: std({ color: 0x6f8f72, roughness: 0.6, metalness: 0.35 }),
     arch: std({ map: archTex(), color: 0x1d1e20, alphaTest: 0.5, side: DoubleSide, roughness: 0.5, metalness: 0.6 }),
     skylight: std({ color: 0x5c6d78, roughness: 0.15, metalness: 0.6 }),
-  }, { brick: [118, 54, 40], seed: 51 }), { FAR: 250 });
+  }, { brick: [118, 54, 40], seed: 51 }), { FAR: 250 }); leafyShrubs(K);
   const T = tudor(K), { B, F } = K, { SU, SV } = T;
 
   // ---------------------------------------------------------------- the two halls

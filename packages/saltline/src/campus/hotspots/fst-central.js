@@ -12,7 +12,7 @@ import { fstMats, fstKit, mirror } from './lib/alt-dorms-w-fst.js';
 import { westSite, signTex, SU, SV } from './lib/alt-dorms-w-modern.js';
 import { std } from './lib/common.js';
 import { brickTex } from './lib/alt-dorms-w-tudor.js';
-import { fernMat, ferns } from './lib/alt-dorms-w-fh.js';
+import { fernMat, ferns, leafyShrubs } from './lib/alt-dorms-w-fh.js';
 
 const AX = -888.6, T = 19.1, FL = [0, 3.85, 6.85, 9.85, 12.85, 15.85];
 const WN = { y0: 5.6, f0: 2, peek: true }, UP = { y0: 5.6 }, HD = { plain: true, flank: [-3.35, 3.35] }, HN = { sw: 0.85 }; // HN: north heads carry one limestone strip of tall single windows (flickr-48712066906)
@@ -95,7 +95,7 @@ export async function build() {
       lobbyF: std({ color: 0x9a8670, emissive: 0x2e2418, roughness: 0.25, metalness: 0.1 }), lamp: std({ color: 0xfff2d8, emissive: 0xffe2b0, emissiveIntensity: 1.3 }),
       desk: std({ color: 0x4a3426, roughness: 0.5 }), lobbyArt: std({ color: 0x6a7e8c, emissive: 0x1e262c, roughness: 0.6 }),
       clear: std({ color: 0xa8b4ba, transparent: true, opacity: 0.16, roughness: 0.05, metalness: 0.4, depthWrite: false }), bush: fernMat({ base: [62, 92, 46], seed: 21 }), brick2: std({ map: brickTex(73, [128, 64, 54]), roughness: 0.92 }), board: std({ map: signTex('First Street Towers', { sub: 'Purdue University Residences', font: 'bold 104px Georgia, "Times New Roman", serif' }), roughness: 0.6 }) } });
-  const K = kit('fst-central', M, { FAR: 250 }); F_FAR.add(K);
+  const K = kit('fst-central', M, { FAR: 250 }); leafyShrubs(K); F_FAR.add(K);
   const S = fstKit(K, { floors: FL, slope: 0.745, storey: 3.18 });
   const { B, F } = K;
   S.building(SPEC);

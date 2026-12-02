@@ -20,7 +20,7 @@ import { std } from './lib/common.js';
 import { canvasTex } from './lib/g7-extras-kit.js';
 import { kit } from './lib/g5-farwest-kit.js';
 import { modernMats, facade, westSite, picnic, SU, SV } from './lib/alt-dorms-w-modern.js';
-import { fernMat, ferns } from './lib/alt-dorms-w-fh.js';
+import { fernMat, ferns, leafyShrubs } from './lib/alt-dorms-w-fh.js';
 
 const p = [[-801.77, 100.22], [-801.78, 102.47], [-804.67, 102.48], [-804.64, 114.98], [-801.81, 114.96], [-801.84, 117.49], [-833.63, 149.72],
   [-824.27, 159.07], [-796.7, 130.86], [-771.77, 130.46], [-743.02, 158.61], [-733.85, 149.18], [-762.16, 120.99], [-762.32, 96.17],
@@ -62,7 +62,7 @@ export async function build() {
     sash: std({ color: 0xfafaf6, roughness: 0.45, metalness: 0.05, emissive: 0x3a3a38 }), // bright white frames even in shade (m-01, m-02)
     post: std({ color: 0xa7aaab, roughness: 0.4, metalness: 0.6 }), // thin grey steel porch posts (m-02)
     bush: fernMat({ base: [70, 96, 52], seed: 13 }), bush2: fernMat({ base: [128, 64, 48], seed: 17 }), // leafy shrubs; a burgundy-red one as in m-02
-  }), { FAR: 250 });
+  }), { FAR: 250 }); leafyShrubs(K);
   const { B, F } = K;
   const decks = []; // walk-mode floors: {f, s0, s1, o0, o1, y(s,o)} in face frames, or world rects
   const at = (f, x, z) => [(x - f.a[0]) * f.e[0] + (z - f.a[1]) * f.e[1], (x - f.a[0]) * f.n[0] + (z - f.a[1]) * f.n[1]];

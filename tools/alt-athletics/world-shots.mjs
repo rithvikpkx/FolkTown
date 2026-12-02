@@ -41,7 +41,7 @@ await withPage([], { uncapped: false }, async ({ send, ev, logs }) => {
     const st = await ev('(() => { const r = window.__G.renderer.info.render; return JSON.stringify({ calls: r.calls, tris: r.triangles }); })()');
     console.log(name, cam, 'fps', fps.toFixed(1), st);
     if (process.env.DIAG) console.log('diag', await ev(`(() => { const h = window.__hifi && window.__hifi.hot; if (!h) return 'no hot';
-      return JSON.stringify({ names: h.names.length, failed: h.failed, ticks: (window.__G.campusTick || []).length, pick: h.list.filter((l) => /${process.env.DIAG}/.test(l.name)).map((l) => ({ n: l.name, vis: l.group.visible, par: !!l.group.parent, c: [l.centre.x | 0, l.centre.z | 0], r: l.radius | 0, base: l.base, top: l.top, pv: l.proxy && l.proxy.visible })) }); })()`));
+      return JSON.stringify({ names: h.names.length, failed: h.failed, ticks: (window.__G.campusTick || []).length, pick: h.list.filter((l) => /${process.env.DIAG}/.test(l.name)).map((l) => ({ n: l.name, vis: l.group.visible, par: !!l.group.parent, c: [l.centre.x | 0, l.centre.z | 0], r: l.radius | 0, base: l.base, top: l.top, pv: l.proxy && l.proxy.visible, tris: l.stats && l.stats.tris, far: l.stats && l.stats.trisFar })) }); })()`));
   }
   console.log('logs', JSON.stringify(logs.slice(0, 10)));
 });

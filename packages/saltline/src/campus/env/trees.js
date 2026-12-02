@@ -35,6 +35,7 @@ const palOf = (sp) => sp.pal[SEASON] || sp.pal.summer;
 const NAMES = Object.keys(SPECIES);
 
 function barkTexture() {
+  if (BARK) return BARK; // team world (perf): one shared bark texture (deterministic canvas) instead of one per buildWalkTrees call
   const S = 256, cv = document.createElement('canvas'); cv.width = cv.height = S;
   const c = cv.getContext('2d'), R = rng(21);
   c.fillStyle = '#9a9288'; c.fillRect(0, 0, S, S);
@@ -45,8 +46,10 @@ function barkTexture() {
   }
   const t = new CanvasTexture(cv);
   t.wrapS = t.wrapT = RepeatWrapping; t.colorSpace = SRGBColorSpace; t.anisotropy = 4; t.minFilter = LinearMipmapLinearFilter;
-  return t;
+  return (BARK = t);
 }
+let BARK = null;
+const GEO_CACHE = new Map();
 
 // tapered limb from a to b
 function limb(a, b, r0, r1, seg) {
@@ -377,9 +380,12 @@ export function buildWalkTrees(zone) {
       if (set[k]) for (const m of Object.values(set[k])) { g.remove(m); m.dispose(); }
       const sp = zone.species?.[k] ? { ...SPECIES[k], ...zone.species[k] } : SPECIES[k], wm = patch(new MeshStandardMaterial({ map: bark, roughness: 0.95, side: DoubleSide }), false); // zone.species: optional per-call overrides
       wm.userData.uTime = time; wm.color = col(sp.bark).multiplyScalar(4); wm.customProgramCacheKey = () => 'walk_tree_wood';
+      // team world (perf): the crown/trunk geometries are deterministic per species + seed, and ~26 modules call buildWalkTrees,
+      // so they are built once per page and shared (was ~1.3 s of the load); never dispose them
+      const ov = zone.species?.[k] ? JSON.stringify(zone.species[k]) : '', G_ = (kind, seed, d, f) => { const key = `${k}|${ov}|${kind}|${seed}|${d}`; let v = GEO_CACHE.get(key); if (!v) GEO_CACHE.set(key, (v = f())); return v; };
       set[k] = {
-        nearW: inst(trunkGeometry(sp, 5 + i, 8), wm, true, capNear), nearL: inst(crownGeometry(sp, 7 + i, 1), leafM, true, capNear),
-        midW: inst(trunkGeometry(sp, 5 + i, 5), wm, false, capMid), midL: inst(crownGeometry(sp, 9 + i, 0), leafM, false, capMid),
+        nearW: inst(G_('w', 5 + i, 8, () => trunkGeometry(sp, 5 + i, 8)), wm, true, capNear), nearL: inst(G_('l', 7 + i, 1, () => crownGeometry(sp, 7 + i, 1)), leafM, true, capNear),
+        midW: inst(G_('w', 5 + i, 5, () => trunkGeometry(sp, 5 + i, 5)), wm, false, capMid), midL: inst(G_('l', 9 + i, 0, () => crownGeometry(sp, 9 + i, 0)), leafM, false, capMid),
       };
       g.add(...Object.values(set[k]));
     }

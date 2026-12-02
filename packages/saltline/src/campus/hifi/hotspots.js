@@ -25,6 +25,23 @@
 //  - `navOpen`: [[x, z, r] | [x0, z0, x1, z1, width]] -> carved walkable on the nav grid (doorways, lobbies).
 //  - walk mode floor: `floor(x, z)` (+ baseY) and every box top within a step of the feet, else terrain.heightAt(x, z).
 // URL: ?hot=a,b (only these), ?hot=0 (none), ?stubs=1 (also load the integrator's test stubs from src/campus/hifi/stubs/).
+//
+// LOD / streaming contract (world team, perf lead; all optional). A module may export a static, cheap-to-evaluate
+//   export const lod = { defer, centre: [x, z], radius, buildAt, hide, clear, replaces }
+//  - `defer: true` — not built during the load: the loader builds it after window.__ready, one module at a time, the first
+//    time the camera comes within `buildAt` m (default 1100) of the circle (`centre`, `radius`). Use it for anything far from
+//    the campus core or slow to build (the airport, big GLBs off the main walks). Built up front anyway with ?eager=1, when
+//    the module is named in ?hot=, or when the page opens with ?cam= inside its build distance (shot tools).
+//    Late modules get the normal postProcess, physics prisms/boxes, far proxy, culling, nav blocking and walk solids, and
+//    their materials are compiled in parallel; but the massing is merged by then, so list the zone collider ids it replaces
+//    in `replaces`, and put the polygons where it draws its own ground (no trees/grass/street markings) in `clear` (same
+//    shape as the build result's `clear`). Prefer `terrainAware: true` for deferred modules (no late terrain flattening).
+//    Late builds run on the main thread during play: keep build() under ~100 ms or yield between chunks
+//    (`await new Promise(requestAnimationFrame)`), or the player sees a hitch.
+//  - `hide` — metres beyond which the group is hidden and its far proxy drawn (default 650). Small props can use 250–350.
+//  - In-module LOD stays the module's job: THREE.LOD or a `pump` (hotspots/lib/alt-airport-kit.js) that swaps near/far
+//    meshes by camera distance; keep far meshes merged (one draw per material) and textures ≤ 1K beyond 150 m.
+//  Status at runtime: window.__hifi.hot.late = { pending, built, ms }; hot.buildDeferred(name) forces one.
 import { Box3, ExtrudeGeometry, Frustum, Matrix4, Mesh, MeshStandardMaterial, Shape, Sphere, Vector2, Vector3 } from 'three';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 
@@ -257,22 +274,47 @@ export function makeWalkFloor(hot, terrain, extra = []) {
 
 const withTimeout = (p, ms, name) => Promise.race([p, new Promise((_, no) => setTimeout(() => no(new Error(`${name}: build timed out after ${ms / 1000}s`)), ms))]);
 
+// LOD / streaming contract (see the header). Loader-side defaults for modules that have not adopted `export const lod` yet:
+// none — a module opts in itself, so its team owns the decision.
+const LOD_DEFAULTS = {};
+const BUILD_AT = 1100; // deferred modules are built when the camera is within this many metres of their bounds
+const lodOf = (name, mod) => { const l = mod.lod || LOD_DEFAULTS[name]; return l && typeof l === 'object' ? l : null; };
+// (agl: metres above the ground; high cameras see further, so the build distance grows with height)
+const nearLod = (l, x, z, agl = 0) => !l.centre || Math.hypot(x - l.centre[0], z - l.centre[1]) - (l.radius || 0) < (l.buildAt ?? BUILD_AT) + Math.max(0, agl);
+// the eye the page opens at, when the URL says (?cam=x,y,z,...): deferred modules near it are built up front so shot tools see them
+function startEye() {
+  const c = param('cam');
+  if (!c) return null;
+  const v = c.split(',').map(Number);
+  return v.length >= 3 && isFinite(v[0]) && isFinite(v[2]) ? { x: v[0], z: v[2] } : null;
+}
+
 /**
  * Build every present hotspot module in parallel.
  * @returns {Promise<{ list: Array<{name,id,group,solids:Array<{poly,bb,top}>,clear,view,centre,radius,stats}>, replaced: Set<string>, names: string[], failed: string[], solids: number[][][] }>}
  */
 export async function loadAllHotspots(G, zone, { protect = [], filter = param('hot') } = {}) {
-  const out = { list: [], replaced: new Set(), names: [], failed: [], solids: [], ms: {} };
+  const out = { list: [], replaced: new Set(), names: [], failed: [], solids: [], ms: {}, deferred: [], preClear: [], zone };
   if (filter === '0') return out;
   const want = filter ? new Set(filter.split(',')) : null;
   const entries = Object.entries(modules).concat(param('stubs') === '1' ? Object.entries(stubs) : []);
   const t0 = performance.now();
+  const eye = startEye();
+  const preIds = [];
   const built = await Promise.all(entries.map(async ([path, load]) => {
     const name = path.replace(/^.*\/|\.js$/g, '');
     if (want && !want.has(name)) return null;
     try {
       const mod = await load();
       if (typeof mod.build !== 'function') return null; // a shared helper file at the top level, not a hotspot
+      const lod = lodOf(name, mod);
+      // deferred: built after __ready once the camera comes near (see the LOD / streaming contract at the top)
+      if (lod && lod.defer && !(want && want.has(name)) && param('eager') !== '1' && !(eye && nearLod(lod, eye.x, eye.z))) {
+        out.deferred.push({ name, mod, lod });
+        for (const p of lod.clear || []) if (Array.isArray(p) && p.length > 2) out.preClear.push({ poly: p, bb: bbox2(p) });
+        preIds.push(...(lod.replaces || []));
+        return null;
+      }
       const ts = performance.now();
       const h = await withTimeout(Promise.resolve(mod.build(G, zone)), TIMEOUT, name);
       if (!h || !h.group || !h.group.isObject3D) throw new Error('build returned no group');
@@ -296,7 +338,7 @@ export async function loadAllHotspots(G, zone, { protect = [], filter = param('h
   // massing replacement (solids + enterable interiorBoxes + explicit footprints/replaces so hollow enterable shells still drop OSM massing)
   const ibPolys = out.list.flatMap((l) => (l.interiorBoxes || []).map((b) => { const poly = rectPoly([b.min.x, b.min.z, b.max.x, b.max.z]); return { poly, bb: [b.min.x, b.min.z, b.max.x, b.max.z] }; }));
   const all = out.list.flatMap((l) => [...l.solids, ...(l.footprints || [])]).concat(ibPolys);
-  const ids = new Set(out.list.flatMap((l) => [l.id, ...(l.replaces || [])]));
+  const ids = new Set(out.list.flatMap((l) => [l.id, ...(l.replaces || [])]).concat(preIds));
   for (const c of zone.colliders) {
     if (protect.includes(c.id) || !c.poly || c.poly.length < 3) continue;
     if (ids.has(c.id) || coverage(c.poly, all) > 0.3) out.replaced.add(c.id);
@@ -311,9 +353,9 @@ export async function loadAllHotspots(G, zone, { protect = [], filter = param('h
  * shadows of tall towers behind the camera survive) is outside the camera frustum, or when it is farther than `hide`
  * metres — then a far proxy (its solids extruded to their measured tops, one merged mesh) is drawn instead.
  */
-export function installHotspots(G, root, hot, { physics = true, hide = HIDE } = {}) {
+export function installHotspots(G, root, hot, { physics = true, hide = HIDE, onLate = null, seen = null } = {}) {
   const proxyMat = new MeshStandardMaterial({ color: 0xa08672, roughness: 0.9, metalness: 0 });
-  for (const l of hot.list) {
+  const installOne = (l) => {
     root.add(l.group);
     if (physics && G.physics) {
       for (const s of l.solids) {
@@ -328,21 +370,75 @@ export function installHotspots(G, root, hot, { physics = true, hide = HIDE } = 
       const geos = l.solids.filter((s) => !s.elevated && !s.noProxy && (s.relTop ?? s.top) > 2.5).map((s) => { const b0 = s.base ?? 0; const sh = new Shape(s.poly.map(([x, z]) => new Vector2(x, -z))); return new ExtrudeGeometry(sh, { depth: Math.max(0.5, s.top - b0), bevelEnabled: false }).rotateX(-Math.PI / 2).translate(0, b0, 0); });
       if (geos.length) { const g = mergeGeometries(geos.map((q) => q.toNonIndexed())); l.proxy = new Mesh(g, proxyMat); l.proxy.name = 'hotspot_proxy_' + l.name; l.proxy.visible = false; l.proxy.castShadow = false; root.add(l.proxy); geos.forEach((q) => q.dispose()); }
     } catch (e) { console.warn('[hotspots] proxy failed for', l.name, e); }
-  }
+    const hd = l.lod && l.lod.hide;
+    l.hide = hd > 0 ? hd : hide;
+  };
+  for (const l of hot.list) { l.lod = l.lod || null; installOne(l); }
+
+  // deferred modules (lod.defer): one at a time, after __ready, when the camera comes within lod.buildAt of lod.centre/radius
+  const pend = (hot.deferred || []).slice();
+  hot.late = { pending: pend.map((d) => d.name), built: [], ms: {} };
+  let busy = false, frame = 0;
+  const lateBuild = async (d, p) => {
+    const ts = performance.now();
+    hot.late.pending = pend.map((q) => q.name);
+    const st = (s) => { hot.late.stage = d.name + ':' + s + '@' + Math.round(performance.now() - ts); };
+    try {
+      st('build');
+      const h = await withTimeout(Promise.resolve(d.mod.build(G, hot.zone)), TIMEOUT, d.name);
+      if (!h || !h.group || !h.group.isObject3D) throw new Error('build returned no group');
+      st('install');
+      const l = postProcess(G, d.name, h);
+      l.lod = d.lod; l.late = true;
+      hot.list.push(l); hot.names.push(d.name); hot.solids.push(...l.solids.map((s) => s.poly));
+      installOne(l);
+      // massing is merged by now: say so when the module would have replaced buildings it did not name in lod.replaces
+      if (hot.zone && hot.zone.colliders) {
+        const named = new Set([l.id, ...(d.lod.replaces || [])]), all = [...l.solids, ...(l.footprints || [])];
+        const miss = hot.zone.colliders.filter((c) => c.poly && c.poly.length > 2 && !named.has(c.id) && coverage(c.poly, all) > 0.3).map((c) => c.id);
+        if (miss.length) console.warn('[hotspots] deferred', d.name, 'covers massing it cannot replace late; add to lod.replaces:', miss.slice(0, 12).join(','));
+      }
+      st('onLate');
+      try { if (onLate) onLate(l); } catch (e) { console.warn('[hotspots] onLate', d.name, e); }
+      st('compile');
+      // compile its materials in parallel instead of on first sight (textures: prewarm.js re-scans the level root)
+      const gl = G.renderer;
+      if (gl && gl.compileAsync && G.camera && G.scene) { try { await gl.compileAsync(l.group, G.camera, G.scene); } catch { /* not fatal */ } }
+      st('done');
+      hot.late.built.push(d.name);
+      hot.late.ms[d.name] = Math.round(performance.now() - ts);
+      console.log('[hotspots] late build', d.name, hot.late.ms[d.name] + ' ms', 'at camera', Math.round(p.x), Math.round(p.z));
+    } catch (e) {
+      st('failed');
+      console.warn('[hotspots]', d.name, 'late build failed:', (e && e.message) || e);
+      hot.failed.push(d.name);
+    }
+    hot.late.pending = pend.map((q) => q.name);
+  };
+  hot.buildDeferred = (name) => { const i = pend.findIndex((q) => q.name === name); if (i < 0) return null; const d = pend.splice(i, 1)[0]; return lateBuild(d, G.camera ? G.camera.position : { x: 0, z: 0 }); };
+
   const fr = new Frustum(), pm = new Matrix4(), sph = new Sphere(), cv = new Vector3(), lp = new Vector3(), LIGHT_D2 = 55 * 55;
   (G.campusTick = G.campusTick || []).push((t) => {
     const cam = G.camera;
     if (cam) {
-      cam.updateMatrixWorld(); pm.multiplyMatrices(cam.projectionMatrix, cam.matrixWorldInverse); fr.setFromProjectionMatrix(pm);
-      const p = cam.getWorldPosition(cv);
+      // `seen`: the camera as last rendered (shot / fly overrides move G.camera after level.update), else G.camera now
+      let p;
+      if (seen && seen.pv) { fr.setFromProjectionMatrix(seen.pv); p = cv.copy(seen.position); }
+      else { cam.updateMatrixWorld(); pm.multiplyMatrices(cam.projectionMatrix, cam.matrixWorldInverse); fr.setFromProjectionMatrix(pm); p = cam.getWorldPosition(cv); }
       for (const l of hot.list) {
         const d = Math.hypot(p.x - l.centre.x, p.z - l.centre.z) - l.radius;
         const hb = (l.base || 0), ht = Math.max(1, l.top - hb);
         sph.center.set(l.centre.x, hb + ht / 2, l.centre.z); sph.radius = Math.hypot(l.radius, ht / 2) + 60;
         const inView = fr.intersectsSphere(sph);
-        l.group.visible = inView && d < hide;
-        if (l.proxy) l.proxy.visible = inView && d >= hide;
+        const hd = l.hide || hide;
+        l.group.visible = inView && d < hd;
+        if (l.proxy) l.proxy.visible = inView && d >= hd;
         if (l.lights && l.lights.length) for (const lt of l.lights) { lt.getWorldPosition(lp); lt.visible = l.group.visible && lp.distanceToSquared(p) < LIGHT_D2; }
+      }
+      if (pend.length && !busy && ++frame % 15 === 0 && (typeof window === 'undefined' || window.__ready)) {
+        const agl = G.terrain && G.terrain.heightAt ? p.y - G.terrain.heightAt(p.x, p.z) : 0;
+        const i = pend.findIndex((q) => nearLod(q.lod, p.x, p.z, agl));
+        if (i >= 0) { const d = pend.splice(i, 1)[0]; busy = true; lateBuild(d, p.clone()).finally(() => { busy = false; }); }
       }
     }
     for (const l of hot.list) if (l.update && l.group.visible) { try { l.update(t); } catch (e) { if (!l.err) { l.err = 1; console.warn('[hotspots]', l.name, 'update threw', e); } } }
@@ -364,6 +460,7 @@ export function hotspotCovers(hot, pad = 0.8) {
     for (const s of l.solids) add(s.bb[0] - pad, s.bb[1] - pad, s.bb[2] + pad, s.bb[3] + pad, { b: s.bb });
     for (const c of l.clear) add(c.bb[0], c.bb[1], c.bb[2], c.bb[3], { c });
   }
+  for (const c of hot.preClear || []) add(c.bb[0], c.bb[1], c.bb[2], c.bb[3], { c }); // deferred modules' static lod.clear
   return (x, z) => {
     const list = grid.get(Math.floor(x / CS) * 8192 + Math.floor(z / CS));
     if (!list) return false;

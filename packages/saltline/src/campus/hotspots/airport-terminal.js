@@ -8,7 +8,7 @@
 // reference/alt/airport-notes.md; the TERM south elevation is measured off historic-terminal-airside-south-facade.jpg.
 import { Group, MeshStandardMaterial } from 'three';
 import { rng } from './lib/common.js';
-import { GB, Surf, col, cTex, footing, instances, maskPaved, pump, terrainOf } from './lib/alt-airport-kit.js';
+import { GB, Surf, col, cTex, footing, instances, maskPaved, motionPWide, pump, terrainOf } from './lib/alt-airport-kit.js';
 import { qn, sash, wallHoles, wbox } from './lib/alt-airport-arch.js';
 import { CAR_COLOURS, bollard, brickBlock, brickWall, carGeometry, curb, drapeRect, fenceRun, lotLight, materials, shrub, sides, stallRow, stripe, yielder } from './lib/alt-airport-site.js';
 
@@ -39,22 +39,6 @@ const S_FF = [[78, 130, 2], [210, 312, 3], [427, 498, 2], [530, 578, 2], [625, 6
 const S_DSP = [150, 293, 370, 618, 832, 1068, 1222];
 const S_AC = [[300, 1], [440, 1], [570, 1], [695, 1], [740, 1], [810, 1], [1105, 1], [95, 0], [250, 0], [300, 0]];
 
-/** Purdue Motion P outline (100 units tall, italic), centred at (cx, cy), H px tall */
-function motionP(g, cx, cy, H, { fill = '#111', key = '#e8e8e8', rim = '#111', rw = 12, kw = 5 } = {}) {
-  const k = H / 100, sk = 0.28;
-  const path = () => {
-    g.beginPath();
-    g.moveTo(0, 100); g.lineTo(0, 0); g.lineTo(52, 0); g.quadraticCurveTo(80, 0, 80, 30); g.quadraticCurveTo(80, 62, 50, 62);
-    g.lineTo(32, 62); g.lineTo(32, 100); g.closePath();
-    g.moveTo(32, 18); g.lineTo(46, 18); g.quadraticCurveTo(50, 18, 50, 30); g.quadraticCurveTo(50, 44, 44, 44); g.lineTo(32, 44); g.closePath();
-  };
-  g.save(); g.translate(cx, cy); g.scale(k, k); g.transform(1, 0, -sk, 1, 0, 0); g.translate(-40 + sk * 50, -50); g.lineJoin = 'miter';
-  path(); g.lineWidth = rw / k; g.strokeStyle = rim; g.stroke();
-  path(); g.lineWidth = kw / k; g.strokeStyle = key; g.stroke();
-  path(); g.fillStyle = fill; g.fill('evenodd');
-  g.restore();
-}
-
 function signAtlas() {
   return cTex(2048, 1024, (cx) => {
     cx.clearRect(0, 0, 2048, 1024);
@@ -69,15 +53,11 @@ function signAtlas() {
     // B: Earhart sign wall letters (6 m x 2.5 m) 1024 x 427 at (0,160), transparent; brushed Purdue-gold block letters
     cx.save(); cx.translate(0, 160);
     const gold = '#d9bb7a', sh = 'rgba(0,0,0,0.6)';
-    // Purdue Motion P: wide, bold, gold fill, dark keyline, gold rim (about as wide as "AMELIA")
+    // Purdue Motion P (wide, as on the photo): gold fill, dark keyline, gold rim, about a quarter of the text width
     {
       const pg = cx.createLinearGradient(0, 40, 0, 220); pg.addColorStop(0, '#f2dc9e'); pg.addColorStop(0.5, '#d4b26a'); pg.addColorStop(1, '#a8884a');
-      cx.save(); cx.translate(516, 136); cx.scale(1.42, 1); cx.translate(-516, -136);
-      motionP(cx, 520, 141, 178, { fill: sh, key: sh, rim: sh, rw: 22, kw: 1 });
-      cx.restore();
-      cx.save(); cx.translate(512, 130); cx.scale(1.42, 1); cx.translate(-512, -130);
-      motionP(cx, 512, 130, 178, { fill: pg, key: '#141516', rim: '#e3c886', rw: 20, kw: 8 });
-      cx.restore();
+      motionPWide(cx, 518, 131, 128, { fill: sh, key: sh, rim: sh, rw: 16, kw: 1 });
+      motionPWide(cx, 512, 125, 128, { fill: pg, key: '#141516', rim: '#e3c886', rw: 11, kw: 4.5 });
     }
     cx.font = font('bold', 80); cx.letterSpacing = '2px';
     for (const [t, y] of [['AMELIA EARHART TERMINAL', 316], ['PURDUE UNIVERSITY', 404]]) {
@@ -173,9 +153,9 @@ function signAtlas() {
       // K: white caladium (white centre, pale green, green margin, pink / green veins)
       clump(1024, 770, 256, 250, 8, (r) => ({ fill: rad([[0, '#f4f4ea'], [0.55, '#dfe9cf'], [0.82, '#a9c98a'], [1, '#467c30']]), rim: '#3d722a', vein: r() < 0.5 ? '#d2566c' : '#5f8f3c', vein2: '#8fb76c' }), '#7d8c56');
       // L: magenta flower mound (impatiens / vinca) over small dark leaves
-      for (let i = 0; i < 160; i++) { const x = 1300 + R() * 236, y = 860 + R() * 150 + Math.abs(x - 1418) * 0.35; leaf(x, y, (R() - 0.5) * 2.6, 22 + R() * 14, 14 + R() * 6, ['#25481c', '#2f5a22', '#3b6a2a'][i % 3], null, null); }
+      for (let i = 0; i < 160; i++) { const x = 1300 + R() * 236, y = 860 + R() * 150 + Math.abs(x - 1418) * 0.35; leaf(x, y, (R() - 0.5) * 2.6, 22 + R() * 14, 14 + R() * 6, ['#4f7f2c', '#6a9a36', '#88b444'][i % 3], null, null); }
       const flower = (x, y, r, c) => { cx.fillStyle = c; for (let k = 0; k < 5; k++) { const a = k * 1.2566 + R(); cx.beginPath(); cx.arc(x + Math.cos(a) * r * 0.55, y + Math.sin(a) * r * 0.55, r * 0.55, 0, 6.2832); cx.fill(); } cx.fillStyle = '#f6d3e6'; cx.beginPath(); cx.arc(x, y, r * 0.22, 0, 6.2832); cx.fill(); };
-      for (let i = 0; i < 70; i++) { const x = 1306 + R() * 224, y = 870 + R() * 130 + Math.abs(x - 1418) * 0.3; flower(x, y, 9 + R() * 5, ['#e0368c', '#cf2a7c', '#ec5aa6', '#c41d6c'][i % 4]); }
+      for (let i = 0; i < 48; i++) { const x = 1306 + R() * 224, y = 870 + R() * 130 + Math.abs(x - 1418) * 0.3; flower(x, y, 9 + R() * 5, ['#e0368c', '#cf2a7c', '#ec5aa6', '#c41d6c'][i % 4]); }
       // M: chartreuse elephant ear / sweet-potato vine (lime-yellow, paler veins)
       clump(1556, 770, 244, 250, 8, () => ({ fill: rad([[0, '#d8ec6a'], [0.7, '#bcd84a'], [1, '#93b532']]), rim: null, vein: '#e6f39a', vein2: '#a9c94a' }), '#8aa53a');
       // O: burgundy coleus / black-heart sweet potato (deep wine with a darker rim)
@@ -183,13 +163,13 @@ function signAtlas() {
       // P: red-pink caladium (rose centre fading through red veins to a green margin)
       clump(1796, 510, 250, 250, 8, (r) => ({ fill: rad([[0, '#ef8aa2'], [0.45, '#d65476'], [0.78, '#9c4a52'], [1, '#3f7a31']]), rim: '#356c2a', vein: '#b8203e', vein2: '#c23a56' }), '#6f7a48');
       // N: trailing spill: dense mound in the top third, strands of leaves and flowers hanging down to the bottom
-      for (let i = 0; i < 90; i++) { const x = 1806 + R() * 236, y = 778 + R() * 70; leaf(x, y + 20, (R() - 0.5) * 3, 22 + R() * 12, 14 + R() * 5, ['#25481c', '#2f5a22', '#3b6a2a'][i % 3], null, null); }
+      for (let i = 0; i < 90; i++) { const x = 1806 + R() * 236, y = 778 + R() * 70; leaf(x, y + 20, (R() - 0.5) * 3, 22 + R() * 12, 14 + R() * 5, ['#4f7f2c', '#6a9a36', '#88b444'][i % 3], null, null); }
       for (let sx = 1812; sx < 2040; sx += 13 + R() * 10) {
         const L = 80 + R() * 150; let x = sx;
-        cx.strokeStyle = '#2f4e1f'; cx.lineWidth = 2; cx.beginPath(); cx.moveTo(sx, 820); cx.lineTo(sx + (R() - 0.5) * 20, 820 + L); cx.stroke();
-        for (let y = 830; y < 820 + L; y += 11) { x = sx + (R() - 0.5) * 12; leaf(x, y, (R() < 0.5 ? -1 : 1) * (1.6 + R() * 0.6), 18 + R() * 8, 11, ['#2a5020', '#3b6a2a'][Math.floor(R() * 2)], null, null); if (R() < 0.35) flower(x + (R() - 0.5) * 10, y + 4, 8 + R() * 3, ['#d4237e', '#c01a6c', '#e0499a'][Math.floor(R() * 3)]); }
+        cx.strokeStyle = '#4c7a2a'; cx.lineWidth = 2; cx.beginPath(); cx.moveTo(sx, 820); cx.lineTo(sx + (R() - 0.5) * 20, 820 + L); cx.stroke();
+        for (let y = 830; y < 820 + L; y += 11) { x = sx + (R() - 0.5) * 12; leaf(x, y, (R() < 0.5 ? -1 : 1) * (1.6 + R() * 0.6), 18 + R() * 8, 11, ['#6a9e34', '#93bf48', '#b4d466'][Math.floor(R() * 3)], null, null); if (R() < 0.22) flower(x + (R() - 0.5) * 10, y + 4, 8 + R() * 3, ['#d4237e', '#c01a6c', '#e0499a'][Math.floor(R() * 3)]); }
       }
-      for (let i = 0; i < 40; i++) flower(1810 + R() * 228, 785 + R() * 75, 9 + R() * 4, ['#d4237e', '#c01a6c', '#e0499a', '#b3125e'][i % 4]);
+      for (let i = 0; i < 28; i++) flower(1810 + R() * 228, 785 + R() * 75, 9 + R() * 4, ['#d4237e', '#c01a6c', '#e0499a', '#b3125e'][i % 4]);
     }
   }, { aniso: 8 });
 }
@@ -386,7 +366,7 @@ export async function build(G, zone) {
   panelWall(A.N, nHolesA);
   // cream portal frame
   // portal surround: buff / tan square tile cladding (photo, left edge of the sign wall), 0.6 m tiles with darker joints
-  const TAN = col(0xd9ac72), TJ = col(0xa47f52);
+  const TAN = col(0xc8a67e), TJ = col(0x8f7556);
   wbox(V, A.N, portal.u0 - 0.9, portal.u0, YA(0), YA(4.3), -0.2, 0.32, TAN, {});
   wbox(V, A.N, portal.u1, portal.u1 + 0.9, YA(0), YA(4.3), -0.2, 0.32, TAN, {});
   wbox(V, A.N, portal.u0, portal.u1, YA(3.7), YA(4.3), -0.2, 0.32, TAN, { bottom: true });
@@ -396,7 +376,7 @@ export async function build(G, zone) {
   sash(V, GL, A.N, { u0: portal.u0, u1: portal.u1, v0: YA(0), v1: YA(3.7) }, { dep: 0.5, bar: 0.06, fc: BLK, cols: 4, tr: [YA(2.5)] });
   wbox(V, A.N, portal.u0 + 1.0, portal.u0 + 1.05, YA(0.9), YA(1.8), -0.45, -0.38, col(0xb0b0b0), {}); wbox(V, A.N, portal.u1 - 1.05, portal.u1 - 1.0, YA(0.9), YA(1.8), -0.45, -0.38, col(0xb0b0b0), {});
   // sign wall letters
-  qn(LT, A.N.P(10.6, YA(2.25), 0.05), A.N.P(4.6, YA(2.25), 0.05), A.N.P(4.6, YA(4.75), 0.05), A.N.P(10.6, YA(4.75), 0.05), A.N.N, null, atlasUV(0, 160, 1024, 427));
+  qn(LT, A.N.P(10.6, YA(1.95), 0.05), A.N.P(4.6, YA(1.95), 0.05), A.N.P(4.6, YA(4.45), 0.05), A.N.P(10.6, YA(4.45), 0.05), A.N.N, null, atlasUV(0, 160, 1024, 427));
   // vertical-ribbed dark metal cladding on the lower volume west of the sign wall (viewer's right in the entrance photo)
   const CLU = 3.7;
   wbox(V, A.N, 0, CLU, YA(-1.4), YA(5.3), 0, 0.2, col(0x26282b), { top: false });
@@ -420,27 +400,35 @@ export async function build(G, zone) {
     };
     const CAL = atlasUV(1024, 770, 256, 250), FLW = atlasUV(1290, 770, 256, 250), CHA = atlasUV(1556, 770, 244, 250), SPL = atlasUV(1800, 770, 248, 250);
     const BUR = atlasUV(1544, 510, 250, 250), PNK = atlasUV(1796, 510, 250, 250);
-    const pick = () => { const r = R(); return r < 0.34 ? CAL : r < 0.62 ? CHA : r < 0.84 ? BUR : PNK; };
+    const pick = () => { const r = R(); return r < 0.32 ? CAL : r < 0.64 ? CHA : r < 0.86 ? BUR : PNK; };
     const ys = YA(PTOP - 0.05);
-    // back layer against the wall: tall clumps
-    for (let u = PL0 + 0.3; u < PL1 - 0.2; u += 0.4 + R() * 0.14) {
-      const p = A.N.P(u, ys, 0.28 + R() * 0.1), th = R() * Math.PI, uv = pick(), sz = 1.05 + R() * 0.35;
+    // back layer against the wall: tall clumps of big leaves (foliage tops ~1.5 m above the walk, as in the photo)
+    for (let u = PL0 + 0.3; u < PL1 - 0.2; u += 0.42 + R() * 0.16) {
+      const p = A.N.P(u, ys, 0.26 + R() * 0.1), th = R() * Math.PI, uv = pick(), sz = 1.45 + R() * 0.45;
       for (let k = 0; k < 3; k++) card(p, sz, sz * 0.95, th + k * Math.PI / 3, uv);
     }
     // middle layer: shorter clumps between the back row and the flowers
-    for (let u = PL0 + 0.45; u < PL1 - 0.3; u += 0.36 + R() * 0.12) {
-      const p = A.N.P(u, ys, 0.55 + (R() - 0.5) * 0.1), th = R() * Math.PI, uv = pick(), sz = 0.72 + R() * 0.26;
+    for (let u = PL0 + 0.45; u < PL1 - 0.3; u += 0.4 + R() * 0.14) {
+      const p = A.N.P(u, ys, 0.55 + (R() - 0.5) * 0.1), th = R() * Math.PI, uv = pick(), sz = 1.0 + R() * 0.35;
       for (let k = 0; k < 3; k++) card(p, sz, sz * 0.9, th + k * Math.PI / 3, uv);
     }
-    // front: dense pink flower mounds right up to the lip
-    for (let u = PL0 + 0.15; u < PL1 - 0.1; u += 0.24 + R() * 0.08) {
-      const p = A.N.P(u, ys, 0.84 + (R() - 0.5) * 0.08), th = R() * Math.PI, sz = 0.6 + R() * 0.18;
-      for (let k = 0; k < 2; k++) card(p, sz, sz * 0.6, th + k * Math.PI / 2, FLW);
+    // front: pink flower mounds (green showing between the flowers), uneven heights, right up to the lip
+    for (let u = PL0 + 0.15; u < PL1 - 0.1; u += 0.3 + R() * 0.12) {
+      const p = A.N.P(u, ys, 0.84 + (R() - 0.5) * 0.08), th = R() * Math.PI, sz = 0.65 + R() * 0.3;
+      for (let k = 0; k < 2; k++) card(p, sz, sz * (0.5 + R() * 0.2), th + k * Math.PI / 2, FLW);
     }
-    // spill: trailing flowers over the lip, hanging most of the way down the face of the box (overlapping strips)
-    for (let u = PL0 - 0.05; u < PL1 - 0.2; u += 0.3 + R() * 0.12) {
-      const w = 0.55 + R() * 0.18, top = YA(PTOP + 0.14 + R() * 0.06), bot = YA(PTOP - 0.62 + R() * 0.22), d = 1.02 + R() * 0.03;
+    // spill: trailing strands over the lip in loose clumps (gaps where the black box face shows), uneven lengths
+    // (photo: most of the lip is hidden; long green runners reach the walk at the west end and in the middle)
+    for (let u = PL0 - 0.08; u < PL1 - 0.2; u += 0.26 + R() * 0.22) {
+      if (R() < 0.12) continue;
+      const long = R() < 0.22 || u < PL0 + 0.6, w = 0.5 + R() * 0.3, top = YA(PTOP + 0.14 + R() * 0.08);
+      const bot = long ? YA(-0.12 + R() * 0.1) : YA(PTOP - 0.35 - R() * 0.3), d = 1.02 + R() * 0.04;
       qn(SG, A.N.P(u + w, bot, d), A.N.P(u, bot, d), A.N.P(u, top, d), A.N.P(u + w, top, d), A.N.N, null, SPL);
+    }
+    // ends: runners trailing round the corners of the box
+    for (const [F, u0] of [[A.N, PL0 - 0.02]]) {
+      const d0 = 0.2;
+      for (let k = 0; k < 3; k++) { const dd = d0 + k * 0.28, top = YA(PTOP + 0.1), bot = YA(-0.05 - R() * 0.1); qn(SG, F.P(u0 - 0.03, bot, dd), F.P(u0 - 0.03, bot, dd + 0.4), F.P(u0 - 0.03, top, dd + 0.4), F.P(u0 - 0.03, top, dd), [-1, 0, 0], null, SPL); }
     }
   }
   // canopy (deep, black) over the entrance and the walk east to the TERM gate

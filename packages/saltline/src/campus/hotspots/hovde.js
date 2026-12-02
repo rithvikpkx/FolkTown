@@ -80,7 +80,7 @@ function begoniaTexture() {
   g.fillStyle = '#35502a'; g.fillRect(0, 0, 256, 256);
   let s = 7; const r = () => ((s = (s * 16807) % 2147483647) / 2147483647);
   for (let i = 0; i < 900; i++) { g.fillStyle = `hsl(${95 + r() * 30},${35 + r() * 20}%,${18 + r() * 14}%)`; g.beginPath(); g.arc(r() * 256, r() * 256, 3 + r() * 5, 0, 7); g.fill(); }
-  for (let i = 0; i < 1400; i++) { g.fillStyle = `hsl(${350 + r() * 14},${70 + r() * 20}%,${42 + r() * 18}%)`; g.beginPath(); g.arc(r() * 256, r() * 256, 1.5 + r() * 2.6, 0, 7); g.fill(); }
+  for (let i = 0; i < 2100; i++) { g.fillStyle = `hsl(${346 + r() * 18},${62 + r() * 22}%,${36 + r() * 22}%)`; g.beginPath(); g.arc(r() * 256, r() * 256, 1.6 + r() * 2.4, 0, 7); g.fill(); }
   return ctex(c);
 }
 function latticeTexture() {
@@ -142,6 +142,10 @@ export async function build(G, zone) {
     begonia: std({ map: begT, roughness: 0.95 }),
     mulch: std({ color: 0x3f2c20, roughness: 1, ...POFF }),
     pavers: std({ map: pavT, normalMap: pavN, roughness: 0.92, ...POFF }),
+    // warm grey-brown brick pavers of the front walk (photo 04)
+    pavW: std({ map: pavT, normalMap: pavN, roughness: 0.92, color: 0xcdbcae, ...POFF }),
+    // porch back wall sits in the colonnade's shade (photos read it a tone darker than the shafts)
+    limeS: rep(pbr('hifi/academic-core/lime', { noRough: true, roughness: 0.9, ns: 0.6, color: 0xbdb6aa }), 1 / 3),
     farBrick: std({ map: farT, roughness: 0.95 }),
   };
   const K = new Kit(M), F = new Kit(M), GK = new Kit(M);
@@ -149,7 +153,7 @@ export async function build(G, zone) {
 
   // ================= brick facades =================
   const op = (u, f, o = {}) => ({
-    u0: u - f.w / 2, u1: u + f.w / 2, v0: f.v0, v1: f.v1, depth: 0.22, glass: 'glass', frame: 'frame', fw: 0.07, mull: f.mull, tran: f.tran,
+    u0: u - f.w / 2, u1: u + f.w / 2, v0: f.v0, v1: f.v1, depth: 0.36, glass: 'glass', frame: 'frame', fw: 0.07, mull: f.mull, tran: f.tran,
     sill: f.noSill ? undefined : { mat: 'limeP', h: 0.1, out: 0.07, ext: 0.08 }, head: f.head ? { mat: 'limeP', h: 0.32, out: 0.05, ext: 0.14 } : undefined, ...o,
   });
   // face-local box: along a0..a1 (x for z-faces, z for x-faces), out d0..d1 from the plane
@@ -251,16 +255,16 @@ export async function build(G, zone) {
   {
     const fc = faces.find((f) => f.porch), ops = [];
     for (const x of [-2.56, 0, 2.56]) {
-      ops.push({ u0: fc.uOf(x) - 0.74, u1: fc.uOf(x) + 0.74, v0: PORCH, v1: 5.15, depth: 0.35, glass: 'glassD', frame: 'frame', fw: 0.1, mull: [0.5], recessMat: 'limeP', noSillFace: true });
-      ops.push({ u0: fc.uOf(x) - 0.74, u1: fc.uOf(x) + 0.74, v0: 5.27, v1: 5.85, depth: 0.3, glass: 'glassD', frame: 'bronze', fw: 0.06, mull: [1 / 6, 2 / 6, 3 / 6, 4 / 6, 5 / 6], tran: [0.5], recessMat: 'limeP' });
+      ops.push({ u0: fc.uOf(x) - 0.74, u1: fc.uOf(x) + 0.74, v0: PORCH, v1: 5.15, depth: 0.5, glass: 'glassD', frame: 'frame', fw: 0.1, mull: [0.5], recessMat: 'limeP', noSillFace: true });
+      ops.push({ u0: fc.uOf(x) - 0.74, u1: fc.uOf(x) + 0.74, v0: 5.27, v1: 5.85, depth: 0.45, glass: 'glassD', frame: 'bronze', fw: 0.06, mull: [1 / 6, 2 / 6, 3 / 6, 4 / 6, 5 / 6], tran: [0.5], recessMat: 'limeP' });
       K.box('granite', x - 0.8, PORCH, ZF - 0.04, x + 0.8, PORCH + 0.22, ZF + 0.02); // dark granite kick strip
     }
-    for (const x of [-5.12, 5.12]) ops.push({ u0: fc.uOf(x) - 0.65, u1: fc.uOf(x) + 0.65, v0: 3.3, v1: 6.1, depth: 0.28, glass: 'glass', frame: 'frame', fw: 0.07, mull: [0.5], tran: [0.75], recessMat: 'limeP', sill: { mat: 'limeP', h: 0.1, out: 0.06 } });
+    for (const x of [-5.12, 5.12]) ops.push({ u0: fc.uOf(x) - 0.65, u1: fc.uOf(x) + 0.65, v0: 3.3, v1: 6.1, depth: 0.42, glass: 'glass', frame: 'frame', fw: 0.07, mull: [0.5], tran: [0.75], recessMat: 'limeP', sill: { mat: 'limeP', h: 0.1, out: 0.06 } });
     for (const x of [-5.12, -2.56, 0, 2.56, 5.12]) {
-      ops.push({ u0: fc.uOf(x) - 0.8, u1: fc.uOf(x) + 0.8, v0: 6.95, v1: 9.3, depth: 0.28, glass: 'glass', frame: 'frame', fw: 0.07, mull: [0.5], tran: [0.36, 0.7], recessMat: 'limeP', sill: { mat: 'limeP', h: 0.1, out: 0.06 } });
-      ops.push({ u0: fc.uOf(x) - 0.8, u1: fc.uOf(x) + 0.8, v0: 10.7, v1: 12.1, depth: 0.28, glass: 'glass', frame: 'frame', fw: 0.07, mull: [0.5], tran: [0.5], recessMat: 'limeP', sill: { mat: 'limeP', h: 0.1, out: 0.06 } });
+      ops.push({ u0: fc.uOf(x) - 0.8, u1: fc.uOf(x) + 0.8, v0: 6.95, v1: 9.3, depth: 0.42, glass: 'glass', frame: 'frame', fw: 0.07, mull: [0.5], tran: [0.36, 0.7], recessMat: 'limeP', sill: { mat: 'limeP', h: 0.1, out: 0.06 } });
+      ops.push({ u0: fc.uOf(x) - 0.8, u1: fc.uOf(x) + 0.8, v0: 10.7, v1: 12.1, depth: 0.42, glass: 'glass', frame: 'frame', fw: 0.07, mull: [0.5], tran: [0.5], recessMat: 'limeP', sill: { mat: 'limeP', h: 0.1, out: 0.06 } });
     }
-    K.wall(fc.e.a, fc.e.b, { y0: PORCH, y1: CEIL + 0.02, ops, mat: 'lime', su: 1, sv: 1, normal: fc.e.n });
+    K.wall(fc.e.a, fc.e.b, { y0: PORCH, y1: CEIL + 0.02, ops, mat: 'limeS', su: 1, sv: 1, normal: fc.e.n });
     // door architraves + cornice hoods; small pediment over the centre door
     for (const x of [-2.56, 0, 2.56]) {
       for (const s of [-1, 1]) K.box('limeP', x + s * 0.86 - 0.12, PORCH, ZF - 0.1, x + s * 0.86 + 0.12, 6.42, ZF);
@@ -347,30 +351,48 @@ export async function build(G, zone) {
 
   // ================= forecourt (local; ground pieces always drawn) =================
   const rect = (x0, z0, x1, z1) => [[x0, z0], [x1, z0], [x1, z1], [x0, z1]];
-  const WALK = rect(-4.0, -38.6, 4.0, STAIR_Z0 + 0.02), CROSS = rect(-15.5, -28.5, 14.0, -25.5), FORE = rect(-4.6, -25.5, 4.6, STAIR_Z0 + 0.02);
-  for (const p of [WALK, CROSS, FORE]) fillPoly(GK.b('pavers'), p, 0.035, 1);
-  fillPoly(GK.b('pavers'), rect(-PODW - 0.6, STAIR_Z0 - 0.4, PODW + 0.6, STAIR_Z0 + 0.02), 0.036, 1);
+  // photos 04/06: one long warm grey-brown paver walk from the fountain ring to the stair (no cross walk), limestone
+  // curbs. The low limestone wall + hedge, the two pairs of lattice-dome piers and the begonia beds sit at the FOUNTAIN
+  // end of the walk (photo 04: beds in front of the wall on the Oval side, crabapples behind it; photo 06: piers in
+  // the foreground, a deep paved run to the stair). The beds curve because they follow the fountain ring.
+  const [FCX, FCZ] = L(23.83, -150.88), R_RING = 32.8, zRing = (x) => FCZ + Math.sqrt(Math.max(0, R_RING * R_RING - (x - FCX) * (x - FCX)));
+  const WZ = -37.0; // wall face (Oval side)
+  const WALK = rect(-4.0, -38.6, 4.0, STAIR_Z0 + 0.02), FORE = rect(-7.3, -26.0, 7.3, STAIR_Z0 + 0.02);
+  for (const p of [WALK, FORE]) fillPoly(GK.b('pavW'), p, 0.035, 1);
+  fillPoly(GK.b('pavW'), rect(-PODW - 0.6, STAIR_Z0 - 0.4, PODW + 0.6, STAIR_Z0 + 0.02), 0.036, 1);
   for (const s of [-1, 1]) fillPoly(GK.b('pavers'), rect(s < 0 ? -SIDE_X1 - 2.2 : PODW, ZF - 2.6, s < 0 ? -PODW : SIDE_X1 + 2.2, ZF), 0.036, 1);
-  // dwarf walls + hedges + begonia strips, both sides of the walk
+  for (const s of [-1, 1]) GK.box('limeP', s < 0 ? -4.25 : 4.0, -0.1, WZ + 0.6, s < 0 ? -4.0 : 4.25, 0.11, -26.0, { skip: ['bottom'] }); // walk curbs
+  const WALL_X = 20.0, B0 = 6.4, B1 = 19.0, bedClear = [];
   for (const s of [-1, 1]) {
-    const xa = s < 0 ? -15.0 : 4.6, xb = s < 0 ? -4.6 : 15.0;
-    K.box('limeP', xa, -0.2, -25.5, xb, 0.52, -24.95, { skip: ['bottom'] });
-    K.box('limeP', xa - 0.04, 0.52, -25.55, xb + 0.04, 0.62, -24.9, { skip: ['bottom'] });
-    const ha = s < 0 ? -14.9 : 4.7, hb = s < 0 ? -4.7 : 14.9;
-    K.box('hedge', ha, 0, -24.9, hb, 1.05, -23.75, { skip: ['bottom'] });
-    solids.push({ poly: rect(xa, -25.55, xb, -23.75).map(([x, z]) => W(x, z)), topY: 1.1 });
-    const ba = s < 0 ? -13.0 : 4.3, bb = s < 0 ? -4.3 : 13.0;
-    fillPoly(GK.b('mulch'), rect(ba, -29.45, bb, -28.5), 0.04, 1);
-    K.box('begonia', ba + 0.1, 0.02, -29.35, bb - 0.1, 0.26, -28.6, { skip: ['bottom'] });
-    // dome piers at the walk mouth (pairs, as in the photos)
-    for (const [px, pz] of [[s * 4.75, -25.2], [s * 5.55, -26.7]]) {
+    const xa = s < 0 ? -WALL_X : 4.6, xb = s < 0 ? -4.6 : WALL_X;
+    K.box('limeP', xa, -0.2, WZ, xb, 0.62, WZ + 0.55, { skip: ['bottom'] });
+    K.box('limeP', xa - 0.05, 0.62, WZ - 0.06, xb + 0.05, 0.74, WZ + 0.61, { skip: ['bottom'] });
+    K.box('limeP', s < 0 ? xa - 0.05 : xb - 0.55, -0.2, WZ - 0.06, s < 0 ? xa + 0.55 : xb + 0.05, 0.86, WZ + 0.61, { skip: ['bottom'] }); // end block
+    const ha = s < 0 ? -WALL_X + 0.1 : 4.7, hb = s < 0 ? -4.7 : WALL_X - 0.1;
+    K.box('hedge', ha, 0, WZ + 0.61, hb, 1.2, WZ + 1.9, { skip: ['bottom'] });
+    solids.push({ poly: rect(xa, WZ - 0.06, xb, WZ + 1.9).map(([x, z]) => W(x, z)), topY: 1.25 });
+    // begonia band following the ring, 0.5 m off its edge, 1.4 m deep; mounded crown, mulch apron
+    const N = 12, ax = (a0, a1, i) => a0 + ((a1 - a0) * i) / N;
+    const band = (d) => { const p = []; for (let i = 0; i <= N; i++) { const x = s * ax(B0 + d, B1 - d, i); p.push([x, zRing(x) + 0.5 + d]); } for (let i = N; i >= 0; i--) { const x = s * ax(B0 + d, B1 - d, i); p.push([x, Math.min(WZ - 0.4, zRing(x) + 1.9) - d]); } return p; };
+    const outer = band(0), lo = band(0.12), hi = band(0.32);
+    bedClear.push(outer);
+    let area = 0; for (let i = 0; i < lo.length; i++) { const u = lo[i], v = lo[(i + 1) % lo.length]; area += u[0] * v[1] - v[0] * u[1]; }
+    fillPoly(GK.b('mulch'), outer, 0.04, 1);
+    const B = K.b('begonia'), yT = 0.32;
+    fillPoly(B, hi, yT, 0.7);
+    for (let i = 0; i < lo.length; i++) { // skirt normals face out
+      let j = (i + 1) % lo.length, a = i; if (area > 0) [a, j] = [j, a];
+      B.q([lo[a][0], 0.04, lo[a][1]], [lo[j][0], 0.04, lo[j][1]], [hi[j][0], yT, hi[j][1]], [hi[a][0], yT, hi[a][1]], 0.7, 0.7);
+    }
+    // dome piers at the walk mouth: one at the wall end, one a step forward toward the fountain (photos 04/06)
+    for (const [px, pz] of [[s * 4.75, WZ + 0.3], [s * 5.55, WZ - 1.2]]) {
       domePier(K, 'limeP', 'dome', px, pz, -0.2, { s: 0.92, h: 0.95, dome: 0.4 });
       solids.push({ poly: rect(px - 0.55, pz - 0.55, px + 0.55, pz + 0.55).map(([x, z]) => W(x, z)), topY: 1.6 });
     }
   }
-  // lamp on a tall limestone pedestal at the foot of the stair (right side, photos 06)
-  {
-    const px = 9.4, pz = -21.6;
+  // lamps on tall limestone pedestals either side of the stair foot (photo 06 shows the right one; mirrored)
+  for (const px of [-9.4, 9.4]) {
+    const pz = -21.6;
     K.box('limeP', px - 0.45, -0.2, pz - 0.45, px + 0.45, 0.3, pz + 0.45, { skip: ['bottom'] });
     K.box('limeP', px - 0.36, 0.3, pz - 0.36, px + 0.36, 2.1, pz + 0.36, { skip: ['bottom'] });
     K.box('limeP', px - 0.44, 2.1, pz - 0.44, px + 0.44, 2.26, pz + 0.44, { skip: ['bottom'] });
@@ -435,9 +457,9 @@ export async function build(G, zone) {
   for (const x of COLX) solids.push({ poly: rect(x - 0.62, COLZ - 0.62, x + 0.62, COLZ + 0.62).map(([a, b]) => W(a, b)), baseY: 0, topY: CEIL, noNav: true });
   for (const s of [-1, 1]) solids.push({ poly: rect(s * 6.95 - 0.5, ZF - 0.4, s * 6.95 + 0.5, ZF).map(([a, b]) => W(a, b)), topY: CEIL });
   const site = rect(-37, -38.6, 37, ZFP);
-  const clear = [site.map(([x, z]) => W(x, z)), ringW, rect(-3.6, ZBB, 3.8, 19.3).map(([x, z]) => W(x, z))];
+  const clear = [site.map(([x, z]) => W(x, z)), ringW, rect(-3.6, ZBB, 3.8, 19.3).map(([x, z]) => W(x, z)), ...bedClear.map((p) => p.map(([x, z]) => W(x, z)))];
   if (zone && Array.isArray(zone.areas) && !zone.areas.some((a) => a && a.src === ID)) {
-    [WALK, CROSS, FORE, rect(-PODW - 0.6, STAIR_Z0 - 0.4, PODW + 0.6, ZF)].forEach((p, i) => zone.areas.push({ kind: 'plaza', id: `${ID}/pave-${i}`, src: ID, poly: p.map(([x, z]) => W(x, z)) }));
+    [WALK, FORE, rect(-PODW - 0.6, STAIR_Z0 - 0.4, PODW + 0.6, ZF)].forEach((p, i) => zone.areas.push({ kind: 'plaza', id: `${ID}/pave-${i}`, src: ID, poly: p.map(([x, z]) => W(x, z)) }));
   }
   const floor = (X, Z) => {
     const [x, z] = L(X, Z), ax = Math.abs(x);

@@ -38,6 +38,7 @@ Near about 44.4k tris, 26 draws. Far 133 tris, 6 draws. Textures are canvas-gene
 3. A short transom row was added under the panels, panel metalness was cut, and the in-game shots were checked: lifted onto the terrain, the trees are env summer greens, and the walks meet the Stadium Mall.
 4. Coordinator critique: white/clear aluminium frames and white doors (were dark blue-teal); clear storefront glass with a baked sky/tree reflection (`glassReflTex`); the relief panels got a Sobel normal map from a height-field version of the art (`ribPanelNormal`) with raised plaque, ribs and sculpted figures plus a cast-shadow pass, so the reliefs read as raised; stone cheek walls stepping down with the risers and tall square aluminium bollard lamps at the main stair; light broom-finished concrete walks (`lightConcTex`).
 5. Coordinator note: the limestone piers read olive and dark next to the photo, so the limestone tint was warmed toward the photo's buff (0xe2d8c2 to 0xfbe8c4), plus a faint warm emissive lift using the limestone map, so the piers stay buff in shade too (`hamp-door-sbs.jpg`, in game).
+6. Coordinator critique: the storefront glass read too bright and green. Its albedo is now multiplied down (0x8a949c) with metalness 0.3 and envMapIntensity 1.6, so it reads dark with sky reflection.
 
 Shots: `docs/alt/shots/academic-eng/hamp-*.jpg`.
 

@@ -320,9 +320,12 @@ export async function loadAllHotspots(G, zone, { protect = [], filter = param('h
         return null;
       }
       const ts = performance.now();
-      const h = await withTimeout(Promise.resolve(mod.build(G, zone)), TIMEOUT, name);
+      const p = Promise.resolve(mod.build(G, zone));
+      const tSync = performance.now();
+      const h = await withTimeout(p, TIMEOUT, name);
       if (!h || !h.group || !h.group.isObject3D) throw new Error('build returned no group');
       out.ms[name] = Math.round(performance.now() - ts);
+      (out.span = out.span || {})[name] = [Math.round(ts - t0), Math.round(tSync - ts), Math.round(performance.now() - t0)]; // [start, sync ms, end] since stage start
       return { name, h };
     } catch (e) {
       console.warn('[hotspots]', name, 'failed, keeping massing:', (e && e.message) || e);

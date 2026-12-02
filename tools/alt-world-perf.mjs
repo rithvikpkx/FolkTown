@@ -34,6 +34,7 @@ await withPage([], { uncapped: true }, async ({ send, ev, logs }) => {
     return { max: Math.round(max), n50, n100, ms50: Math.round(sum), top: top.slice(0, 12) }; })())`));
   const info = JSON.parse(await ev(`JSON.stringify((() => { const h = window.__hifi || {}, hot = h.hot || {}; const m = hot.ms || {};
     return { ms: h.ms, deferred: h.deferred && h.deferred.ms, hotTotal: hot.totalMs, hotSlow: Object.entries(m).sort((a, b) => b[1] - a[1]).slice(0, 12),
+      hotEnd: Object.entries(hot.span || {}).sort((a, b) => b[1][2] - a[1][2]).slice(0, 8), hotSync: Object.values(hot.span || {}).reduce((s, v) => s + v[1], 0), hotSyncTop: Object.entries(hot.span || {}).sort((a, b) => b[1][1] - a[1][1]).slice(0, 8).map(([k, v]) => [k, v[1]]),
       boot: window.__bootT, warm: h.warm, probes: h.probes, stream: h.stream && h.stream.stats, late: hot.late,
       nav: (() => { const e = performance.getEntriesByType('navigation')[0]; return e && { resp: Math.round(e.responseEnd), dcl: Math.round(e.domContentLoadedEventEnd), load: Math.round(e.loadEventEnd) }; })(),
       res: performance.getEntriesByType('resource').sort((a, b) => b.duration - a.duration).slice(0, 8).map((e) => [e.name.replace(/^.*\\//, '').slice(0, 40), Math.round(e.startTime), Math.round(e.duration), Math.round((e.encodedBodySize || 0) / 1024)]),

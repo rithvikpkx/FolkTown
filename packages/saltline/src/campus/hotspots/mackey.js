@@ -1,6 +1,6 @@
 // Mackey Arena (1967; 2011 renovation and east wing) — Flagship #5 (360° Exterior + Seamless Walk-In Concourse & Sunken Keady Court).
 // build(G, zone) -> { id, group, terrainAware, footprints, replaces, solids, boxes, interiorBoxes, lights, navOpen, clear, update, stats }.
-// Exterior: 24-bay brick/limestone drum with 5-slot white louvered fluting bays, 72 true 3D raised standing-seam radial dome ribs,
+// Exterior: 24-bay brick/limestone drum with 5-slot white louvered fluting bays, 96 true 3D raised standing-seam radial dome ribs,
 // Morgan & Kate Burke Southwest Entrance (4-bay brick/limestone portico, vertical LED pier sconces, two-line exterior sign, 8 plaza bollards,
 // recessed white-framed door banks with open walk-in center doors), East Wing colonnade & curved glass pavilion, vertical MACKEY blade sign,
 // 3-storey NE "Motion P" glass entrance tower on Northwestern Ave, and North glass rotunda.
@@ -8,7 +8,8 @@
 // 16 walkable radial aisle stairs (stepH = 0.20 m) descending to sunken Keady Court (local y = -5.20 m) via G.terrain.flattenPoly,
 // regulation maple hardwood Keady Court with Block 'P' & basketball stanchions, Old Gold & Black lower/upper seating bowls,
 // 48 white radial steel dome ribs + 2 compression rings, suspended circular lighting catwalk, and 4-sided center-hung LED jumbotron.
-import { DoubleSide, Group, MeshStandardMaterial } from 'three';
+import { BoxGeometry, DoubleSide, Group, Mesh, MeshBasicMaterial, MeshStandardMaterial } from 'three';
+import { buildWalkTrees } from '../env/trees.js';
 import { Buf, fillPoly, inPoly, rng, std, tex } from './lib/common.js';
 import { clearArchGlassMaterial, parallaxGlassMaterial } from './lib/glass.js';
 import { createInterior } from './lib/interior-kit.js';
@@ -20,7 +21,7 @@ import data from './data/mackey.json';
 
 const C = [-178.1, -671.3];
 const RW = 45.4, RF = 47.6, HB = 7.6, HW = 12.6, HD = 14.6, HF = 17.6, APEX = 25.4;
-const DOME_TOP = 29.6; // exterior roof crown: the copper-tan dome reads above the fascia from the SW plaza (commons-mackey-02)
+const DOME_TOP = 31.4; // exterior roof crown: the copper-tan dome reads above the fascia from the SW plaza (commons-mackey-02)
 const COURT_Y = -5.2;
 const E = data.expansion;
 const BASE = [...E.slice(78, 93), ...E.slice(0, 24)];
@@ -44,7 +45,7 @@ function edgeFace(a, b, poly) {
 const kFor = (L, t = 1.4) => Math.max(1, Math.round(L / t)) / L;
 const domeExtY = (r) => {
   const r0 = RF - 0.3, rise = DOME_TOP - HF;
-  return HF + 0.35 + (rise - 0.35) * Math.pow(Math.max(0, 1 - (r / r0) ** 2), 0.9);
+  return HF + 0.35 + (rise - 0.35) * Math.pow(Math.max(0, 1 - (r / r0) ** 2), 0.72);
 };
 const domeIntY = (r) => 17.35 + 7.45 * Math.pow(Math.max(0, 1 - (r / 46.8) ** 2), 0.75);
 
@@ -326,8 +327,8 @@ export async function build(G = {}, zone = {}) {
     reveal: std({ color: 0xbdb3a0, roughness: 0.9 }),
     fascia: std({ color: 0xb8976f, emissive: 0x16110b, roughness: 0.65 }),
     soffit: std({ color: 0x6b665e, roughness: 0.82 }), // portico soffit reads dark in shade (commons-mackey-02)
-    dome: std({ map: seamTex({ base: '#c8a27c', seam: '#93734f', ribs: 12, seed: 7 }), color: 0xffffff, emissive: 0x1e160e, roughness: 0.46, metalness: 0.28 }),
-    domeRib: std({ color: 0xc09c78, roughness: 0.38, metalness: 0.42 }),
+    dome: std({ map: seamTex({ base: '#bc9670', seam: '#8a6a48', ribs: 12, seed: 7 }), color: 0xffffff, emissive: 0x1e160e, roughness: 0.46, metalness: 0.28 }),
+    domeRib: std({ color: 0xead2ac, emissive: 0x241c12, roughness: 0.35, metalness: 0.35 }),
     arc: std({ color: 0x4a4641, roughness: 0.95 }),
     lamp: new MeshStandardMaterial({ color: 0xffffff, emissive: 0xfff5dc, emissiveIntensity: 2.0, roughness: 0.3, side: DoubleSide }),
     slot: std({ map: louverSlotTex(), color: 0xb8c0c8, roughness: 0.9, metalness: 0, envMapIntensity: 0.15 }), // matte-ish so the SW sun doesn't wash the slits white
@@ -413,7 +414,7 @@ export async function build(G = {}, zone = {}) {
     obox(B.stone, PR(RW + 0.24, a), [-Math.sin(a), Math.cos(a)], 0.56, 0.34, y0, HD, 1 / 2.7);
   }
 
-  // ---------- 1B. Fascia Ring, Soffit, Dome Shell & 72 TRUE 3D Extruded Radial Exterior Dome Ribs ----------
+  // ---------- 1B. Fascia Ring, Soffit, Dome Shell & 96 TRUE 3D Extruded Radial Exterior Dome Ribs ----------
   lathe(B.soffit, C[0], C[1], [[RW - 0.3, HD], [RF, HD]], 96);
   lathe(B.fascia, C[0], C[1], [[RF, HD], [RF, HF]], 96, { ku: 24, kv: 0.3 });
   lathe(B.fascia, C[0], C[1], [[RF, HF], [RF - 0.45, HF]], 96);
@@ -421,10 +422,10 @@ export async function build(G = {}, zone = {}) {
   lathe(B.dark, C[0], C[1], [[RF - 0.45, HF], [RF - 0.3, HF + 0.35]], 96);
   const domeRadii = [47.3, 46.5, 45.2, 43.2, 40.5, 37.0, 32.5, 27.0, 21.0, 14.5, 8.5, 2.5];
   lathe(B.dome, C[0], C[1], domeRadii.map((r) => [r, domeExtY(r)]), 96, { ku: 36, kv: 0.25 });
-  // 72 crisp 3D standing-seam radial ribs converging to the central oculus ring
+  // 96 light standing-seam radial ribs (they read as fine pale lines on the tan dome in commons-mackey-02) converging to the central oculus ring
   const ribRadii = [47.1, 43.5, 38.0, 31.0, 23.0, 14.5, 6.5, 2.7];
-  for (let i = 0; i < 72; i++) {
-    const a = (i / 72) * Math.PI * 2;
+  for (let i = 0; i < 96; i++) {
+    const a = (i / 96) * Math.PI * 2;
     for (let s = 0; s + 1 < ribRadii.length; s++) {
       const rA = ribRadii[s], rB = ribRadii[s + 1];
       beam(B.domeRib, P3(rA, a, domeExtY(rA) + 0.14), P3(rB, a, domeExtY(rB) + 0.14), 0.16, 0.26);
@@ -625,19 +626,19 @@ export async function build(G = {}, zone = {}) {
       fillPoly(B.lawn, ring(sa + 0.4, sb - 0.4, oa + 0.4, ob - 0.3), 0.1, 0.25);
       for (const [s0, s1, o0, o1] of [[sa, sb, oa - 0.15, oa], [sa, sb, ob, ob + 0.15], [sa - 0.15, sa, oa - 0.15, ob + 0.15], [sb, sb + 0.15, oa - 0.15, ob + 0.15]]) fillPoly(B.stone, ring(s0, s1, o0, o1), 0.13, 1 / 2.7);
     }
-    // young street trees (thin trunks, sparse canopies): the big sapling in the west bed, two by the bike racks, one east
-    for (const [s, o, sc] of [[-6.8, 12.2, 1.15], [-14, 6.2, 0.9], [-19.5, 5.2, 0.85], [F.L + 6.5, 12, 1.05], [F.L + 12, 10, 1]]) {
+    // young street trees: the big sapling in the west bed, two by the bike racks, two east; the shared walk-tree species
+    // (small ornamental pears, forced in leaf) so they match the campus trees instead of low-poly balls
+    const young = [];
+    for (const [s, o, sc] of [[-6.8, 12.2, 0.95], [-14, 6.2, 0.8], [-19.5, 5.2, 0.75], [F.L + 6.5, 12, 0.9], [F.L + 12, 10, 0.85]]) {
       const p = F.P(s, 0, o);
       if (!clearOf(p[0], p[2], 2)) continue;
-      cylY(B.trunk, p[0], p[2], 0.1 * sc, 0, 3.4 * sc, 7, 0.06 * sc);
-      for (const [dy, a] of [[2.3, 0.9], [3.0, 2.6], [2.7, 4.4]]) beam(B.trunk, [p[0], dy * sc, p[2]], [p[0] + Math.cos(a) * 0.9 * sc, (dy + 1.1) * sc, p[2] + Math.sin(a) * 0.9 * sc], 0.05);
-      // sparse young canopy: a few small offset leaf clumps instead of one ball (commons-mackey-02 saplings)
-      for (const [dx, dz, cy, cr] of [[0, 0, 4.9, 0.85], [0.75, 0.3, 4.0, 0.7], [-0.6, 0.55, 4.3, 0.65], [0.1, -0.7, 3.8, 0.7], [-0.35, -0.2, 5.6, 0.55]]) {
-        const r = cr * sc;
-        lathe(B.leaf, p[0] + dx * sc, p[2] + dz * sc, [[0.02, (cy - cr) * sc], [r * 0.8, (cy - cr * 0.5) * sc], [r, cy * sc], [r * 0.75, (cy + cr * 0.55) * sc], [0.02, (cy + cr * 0.9) * sc]], 6, { ang: dx + dz });
-      }
+      young.push({ x: p[0], z: p[2], y: 0, sp: 'pear', scale: sc });
       extColliders.push([[[p[0] - 0.15, p[2] - 0.15], [p[0] + 0.15, p[2] - 0.15], [p[0] + 0.15, p[2] + 0.15], [p[0] - 0.15, p[2] + 0.15]], -0.5, 3]);
     }
+    const tg = buildWalkTrees({ trees: young });
+    tg.name = 'mackey-young-trees'; extGroup.add(tg);
+    const pump = new Mesh(new BoxGeometry(0.01, 0.01, 0.01), new MeshBasicMaterial({ colorWrite: false, depthWrite: false }));
+    pump.frustumCulled = false; pump.onBeforeRender = (r, sc, camera) => tg.update(camera); extGroup.add(pump);
   }
 
   // ---------- 1D. East Wing (2-storey brick/limestone, open walk-in colonnade & pavilion, NE 3-storey Motion-P Tower, North Rotunda) ----------

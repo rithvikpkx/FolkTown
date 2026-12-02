@@ -14,6 +14,7 @@
     "net:abuse": "node tools/net/abuse.mjs",
     "net:tabs": "node tools/net/tabs.mjs",
     "net:bench": "node tools/net/bench-server.mjs",
+    "net:perf": "node tools/net/client-perf.mjs",
     "avatar:check": "node tools/net/avatar-check.mjs",
     "saltline:walk-build": "node tools/saltline-walk-build.mjs",
     "build": "pnpm -r build",

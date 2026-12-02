@@ -1,0 +1,14 @@
+{
+ "st-w": { "h": "stewart,memorial-mall", "cam": "34,1.6,249.5,51,6.2,251.5", "fov": 55, "size": 900 },
+ "st-ws": { "h": "stewart,memorial-mall", "cam": "33,2.5,262,51,4.5,268", "fov": 80, "size": 900 },
+ "st-wn": { "h": "stewart,memorial-mall", "cam": "28,1.7,228,51,6,248", "fov": 60, "size": 900 },
+ "st-nw": { "h": "stewart,memorial-mall", "cam": "29,2.5,221,47.6,6,221", "fov": 80, "size": 900 },
+ "st-s": { "h": "stewart", "cam": "120,1.7,330,120,8,287", "fov": 60, "size": 900 },
+ "st-se": { "h": "stewart", "cam": "215,1.7,320,160,8,275", "fov": 60, "size": 900 },
+ "st-e": { "h": "stewart", "cam": "198,1.7,262,182,5,276", "fov": 60, "size": 900 },
+ "st-ne": { "h": "stewart", "cam": "200,1.7,190,160,8,225", "fov": 60, "size": 900 },
+ "st-n": { "h": "stewart", "cam": "90,1.7,160,90,10,215", "fov": 60, "size": 900 },
+ "st-air": { "h": "stewart", "cam": "115,330,245.1,115,0,245", "fov": 30, "size": 900 },
+ "st-airse": { "h": "stewart,memorial-mall", "cam": "230,90,360,110,5,245", "fov": 45, "size": 900 },
+ "st-far": { "h": "stewart,memorial-mall", "cam": "-180,60,520,115,5,245", "fov": 30, "size": 900, "q": "&far=1" }
+}

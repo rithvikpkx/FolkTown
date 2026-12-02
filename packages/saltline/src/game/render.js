@@ -1623,19 +1623,24 @@ ${ge}`,
         },
         async onLevelReady() {
           i.shadowMap.needsUpdate = !0;
+          // team world: per-step timings for the load timeline (window.__bootT.lr)
+          const lr = (window.__bootT && (window.__bootT.lr = {})) || {}, t0 = performance.now();
           try {
             J();
           } catch (G) {
             console.error("[render] interior probe failed: " + ((G && G.stack) || G));
           }
+          lr.probe = Math.round(performance.now() - t0);
           try {
-            if ((M && i.setRenderTarget(g), await i.compileAsync(r, a), Q.interiorEnv)) {
+            if ((M && i.setRenderTarget(g), await i.compileAsync(r, a), (lr.compile = Math.round(performance.now() - t0) - lr.probe), Q.interiorEnv)) {
               let G = r.environment;
               r.environment = Q.interiorEnv;
+              const t1 = performance.now();
               try {
                 i.compile(r, l);
               } finally {
                 r.environment = G;
+                lr.interiorCompile = Math.round(performance.now() - t1);
               }
             }
           } catch {}

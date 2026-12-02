@@ -62,32 +62,81 @@ export function installPrewarm(G, root, stats = {}) {
     for (const e of pending) { let d = Infinity; for (const q of e.pts) d = Math.min(d, Math.hypot(q[0] - p.x, q[1] - p.z) - q[2]); e.d = d; }
     pending.sort((a, b) => a.d - b.d);
   };
+  // HTMLImageElement textures are decoded synchronously inside texImage/texSubImage (WebGL wants un-premultiplied pixels, so the
+  // browser's decoded cache cannot be used): that was ~3 s of main thread on the load. createImageBitmap decodes on worker
+  // threads in parallel; the bitmap is swapped into texture.source for the upload and swapped back (and closed) once every
+  // collected texture sharing that source has uploaded, so a later needsUpdate re-uploads from the original image. ?bitmap=0 skips.
+  const BMP = param('bitmap') !== '0' && typeof createImageBitmap === 'function' && typeof HTMLImageElement !== 'undefined';
+  const converting = new WeakSet();
+  const toBitmaps = (list) => {
+    if (!BMP) return Promise.resolve(0);
+    const bySrc = new Map();
+    for (const e of list) {
+      const t = e.t, sr = t.source, img = sr && sr.data;
+      if (!img || !(img instanceof HTMLImageElement) || !img.complete || !img.naturalWidth || converting.has(sr) || uploaded(t)) continue;
+      let ts = bySrc.get(sr); if (!ts) bySrc.set(sr, (ts = [])); ts.push(t);
+    }
+    const jobs = [];
+    for (const [sr, ts] of bySrc) {
+      const flip = ts[0].flipY, pre = ts[0].premultiplyAlpha;
+      if (ts.some((t) => t.flipY !== flip || t.premultiplyAlpha !== pre)) continue;
+      const img = sr.data;
+      converting.add(sr);
+      jobs.push(createImageBitmap(img, { imageOrientation: flip ? 'flipY' : 'from-image', premultiplyAlpha: pre ? 'premultiply' : 'none', colorSpaceConversion: 'none' }).then((bmp) => {
+        converting.delete(sr);
+        const tl = ts.filter((t) => !uploaded(t));
+        if (sr.data !== img || !tl.length) { bmp.close(); return 0; }
+        sr.data = bmp;
+        let left = tl.length;
+        for (const t of tl) {
+          const prevCb = t.onUpdate, f0 = t.flipY, p0 = t.premultiplyAlpha;
+          t.flipY = false; t.premultiplyAlpha = false; // already applied in the bitmap (and ignored for bitmaps by most browsers)
+          t.onUpdate = function (tex) {
+            t.onUpdate = prevCb; t.flipY = f0; t.premultiplyAlpha = p0;
+            if (prevCb) prevCb.call(this, tex);
+            if (--left === 0 && sr.data === bmp) { sr.data = img; bmp.close(); }
+          };
+        }
+        stats.bitmaps = (stats.bitmaps || 0) + 1;
+        return 1;
+      }, () => { converting.delete(sr); return 0; }));
+    }
+    return Promise.all(jobs);
+  };
+  const uploadNear = (t0, budget) => {
+    let n = 0;
+    for (let i = 0; i < pending.length; i++) {
+      const e = pending[i];
+      if (uploaded(e.t)) { pending.splice(i--, 1); continue; }
+      if (performance.now() - t0 > budget) break;
+      if (ready(e.t) && upload(e.t)) { pending.splice(i--, 1); n++; }
+    }
+    return n;
+  };
   R.onLevelReady = async function (...a) {
     R.onLevelReady = orig; // one-shot
     const t0 = performance.now();
     const cam = G.camera;
+    // shaders first: the programs compile on the GPU process while the textures decode and upload here
+    let rt = null, pc = null;
+    if (cam && G.scene && typeof gl.compileAsync === 'function' && param('warmc') !== '0') {
+      rt = param('post') === '0' ? null : new WebGLRenderTarget(4, 4, { type: HalfFloatType });
+      const prev = gl.getRenderTarget();
+      try { gl.setRenderTarget(rt); pc = gl.compileAsync(G.scene, cam); } catch (e) { console.warn('[hifi] prewarm compile', e); } finally { gl.setRenderTarget(prev); }
+    }
+    stats.compileStartMs = Math.round(performance.now() - t0);
     try {
       collect();
       rank(cam ? cam.getWorldPosition(camP) : camP.set(0, 0, 0));
-      let n = 0;
-      for (let i = 0; i < pending.length; i++) {
-        const e = pending[i];
-        if (uploaded(e.t)) { pending.splice(i--, 1); continue; }
-        if (performance.now() - t0 > WARM_TEX_MS) break;
-        if (ready(e.t) && upload(e.t)) { pending.splice(i--, 1); n++; }
-      }
-      stats.textures = n;
+      const tb = performance.now();
+      await Promise.race([toBitmaps(pending), new Promise((r) => setTimeout(r, +(param('bitmapms') ?? 2500)))]);
+      stats.bitmapMs = Math.round(performance.now() - tb);
+      stats.textures = uploadNear(performance.now(), WARM_TEX_MS);
     } catch (e) { console.warn('[hifi] prewarm textures', e); }
-    stats.texMs = Math.round(performance.now() - t0);
+    stats.texMs = Math.round(performance.now() - t0) - stats.compileStartMs;
     const t1 = performance.now();
-    if (cam && G.scene && typeof gl.compileAsync === 'function' && param('warmc') !== '0') {
-      const rt = param('post') === '0' ? null : new WebGLRenderTarget(4, 4, { type: HalfFloatType });
-      const prev = gl.getRenderTarget();
-      let p = null;
-      try { gl.setRenderTarget(rt); p = gl.compileAsync(G.scene, cam); } catch (e) { console.warn('[hifi] prewarm compile', e); } finally { gl.setRenderTarget(prev); }
-      try { if (p) await p; } catch (e) { console.warn('[hifi] prewarm compile', e); }
-      if (rt) rt.dispose();
-    }
+    try { if (pc) await pc; } catch (e) { console.warn('[hifi] prewarm compile', e); }
+    if (rt) rt.dispose();
     stats.compileMs = Math.round(performance.now() - t1);
     const t2 = performance.now();
     try { return await orig.apply(this, a); }
@@ -101,13 +150,13 @@ export function installPrewarm(G, root, stats = {}) {
       (G.campusTick = G.campusTick || []).push(() => {
         if (!pending.length && frame % 120 !== 119) { frame++; return; }
         frame++;
-        if (frame % 120 === 0) collect();
+        if (frame % 120 === 0) { collect(); toBitmaps(pending); }
         if (frame % 60 === 1 && G.camera) rank(G.camera.getWorldPosition(camP));
         const f0 = performance.now();
         for (let i = 0; i < pending.length; i++) {
           const e = pending[i];
           if (uploaded(e.t)) { pending.splice(i--, 1); continue; }
-          if (!ready(e.t)) continue;
+          if (!ready(e.t) || converting.has(e.t.source)) continue; // decoding off-thread: upload the bitmap next frames
           upload(e.t); pending.splice(i--, 1); stats.late++;
           if (performance.now() - f0 > WARM_FRAME_MS) break;
         }

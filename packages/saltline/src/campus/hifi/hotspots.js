@@ -351,7 +351,7 @@ export async function loadAllHotspots(G, zone, { protect = [], filter = param('h
  * shadows of tall towers behind the camera survive) is outside the camera frustum, or when it is farther than `hide`
  * metres — then a far proxy (its solids extruded to their measured tops, one merged mesh) is drawn instead.
  */
-export function installHotspots(G, root, hot, { physics = true, hide = HIDE, onLate = null } = {}) {
+export function installHotspots(G, root, hot, { physics = true, hide = HIDE, onLate = null, seen = null } = {}) {
   const proxyMat = new MeshStandardMaterial({ color: 0xa08672, roughness: 0.9, metalness: 0 });
   const installOne = (l) => {
     root.add(l.group);
@@ -379,9 +379,13 @@ export function installHotspots(G, root, hot, { physics = true, hide = HIDE, onL
   let busy = false, frame = 0;
   const lateBuild = async (d, p) => {
     const ts = performance.now();
+    hot.late.pending = pend.map((q) => q.name);
+    const st = (s) => { hot.late.stage = d.name + ':' + s + '@' + Math.round(performance.now() - ts); };
     try {
+      st('build');
       const h = await withTimeout(Promise.resolve(d.mod.build(G, hot.zone)), TIMEOUT, d.name);
       if (!h || !h.group || !h.group.isObject3D) throw new Error('build returned no group');
+      st('install');
       const l = postProcess(G, d.name, h);
       l.lod = d.lod; l.late = true;
       hot.list.push(l); hot.names.push(d.name); hot.solids.push(...l.solids.map((s) => s.poly));
@@ -392,14 +396,18 @@ export function installHotspots(G, root, hot, { physics = true, hide = HIDE, onL
         const miss = hot.zone.colliders.filter((c) => c.poly && c.poly.length > 2 && !named.has(c.id) && coverage(c.poly, all) > 0.3).map((c) => c.id);
         if (miss.length) console.warn('[hotspots] deferred', d.name, 'covers massing it cannot replace late; add to lod.replaces:', miss.slice(0, 12).join(','));
       }
+      st('onLate');
       try { if (onLate) onLate(l); } catch (e) { console.warn('[hotspots] onLate', d.name, e); }
+      st('compile');
       // compile its materials in parallel instead of on first sight (textures: prewarm.js re-scans the level root)
       const gl = G.renderer;
       if (gl && gl.compileAsync && G.camera && G.scene) { try { await gl.compileAsync(l.group, G.camera, G.scene); } catch { /* not fatal */ } }
+      st('done');
       hot.late.built.push(d.name);
       hot.late.ms[d.name] = Math.round(performance.now() - ts);
       console.log('[hotspots] late build', d.name, hot.late.ms[d.name] + ' ms', 'at camera', Math.round(p.x), Math.round(p.z));
     } catch (e) {
+      st('failed');
       console.warn('[hotspots]', d.name, 'late build failed:', (e && e.message) || e);
       hot.failed.push(d.name);
     }
@@ -411,8 +419,10 @@ export function installHotspots(G, root, hot, { physics = true, hide = HIDE, onL
   (G.campusTick = G.campusTick || []).push((t) => {
     const cam = G.camera;
     if (cam) {
-      cam.updateMatrixWorld(); pm.multiplyMatrices(cam.projectionMatrix, cam.matrixWorldInverse); fr.setFromProjectionMatrix(pm);
-      const p = cam.getWorldPosition(cv);
+      // `seen`: the camera as last rendered (shot / fly overrides move G.camera after level.update), else G.camera now
+      let p;
+      if (seen && seen.pv) { fr.setFromProjectionMatrix(seen.pv); p = cv.copy(seen.position); }
+      else { cam.updateMatrixWorld(); pm.multiplyMatrices(cam.projectionMatrix, cam.matrixWorldInverse); fr.setFromProjectionMatrix(pm); p = cam.getWorldPosition(cv); }
       for (const l of hot.list) {
         const d = Math.hypot(p.x - l.centre.x, p.z - l.centre.z) - l.radius;
         const hb = (l.base || 0), ht = Math.max(1, l.top - hb);

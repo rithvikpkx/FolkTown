@@ -106,11 +106,15 @@ export async function buildHifi(G, zone, { walk = false } = {}) {
   // dome's own horizon colour, so the world fades into the sky instead of ending in a line. ?haze=<k> overrides the ground value.
   const tune = G.render && G.render.tune;
   // the camera as last rendered (shot / fly overrides move it after level.update): an empty mesh records it
-  const camSeen = { position: G.camera ? G.camera.position.clone() : new Vector3() };
+  const camSeen = { position: G.camera ? G.camera.position.clone() : new Vector3(), pv: null, frame: 0 };
   {
     const eye = new Mesh(new BufferGeometry(), new MeshBasicMaterial()); eye.frustumCulled = false; eye.name = 'hifi_cam_probe';
     eye.geometry.setDrawRange(0, 0);
-    eye.onBeforeRender = (r, sc, cam) => { if (cam === G.camera) camSeen.position.copy(cam.position); };
+    eye.onBeforeRender = (r, sc, cam) => {
+      if (cam !== G.camera) return;
+      camSeen.position.copy(cam.position); camSeen.frame++;
+      (camSeen.pv = camSeen.pv || cam.projectionMatrix.clone()).multiplyMatrices(cam.projectionMatrix, cam.matrixWorldInverse); // hotspot culling
+    };
     root.add(eye);
   }
   let atmo = () => {};
@@ -208,7 +212,7 @@ export async function buildHifi(G, zone, { walk = false } = {}) {
     }
     if (G.campusProbes) assignProbes([l.group], G.campusProbes.map((p) => p.texture));
   };
-  installHotspots(G, root, hot, { hide: HIDE, onLate });
+  installHotspots(G, root, hot, { hide: HIDE, onLate, seen: camSeen });
 
   // nav: everything solid + water
   t = performance.now();

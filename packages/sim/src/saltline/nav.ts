@@ -11,6 +11,11 @@
  * - Randomness comes from the caller's `Rng`, drawn in the original's order.
  * - Queries don't allocate. The search arrays are sized to the grid once; the heap, the cell list
  *   and `NavPath` buffers grow when a query needs more room, then get reused.
+ * - The grid's four-connected components are labelled once, when a `Nav` is made (the whole
+ *   constructor takes 4–8 ms on the campus grid). The search's eight-neighbour moves never cut
+ *   corners, so it reaches exactly the start's component: a query whose ends lie in different
+ *   components fails at once, with the original's answer, instead of searching all of the
+ *   start's component first.
  *
  * Differences from the original:
  * - points are plain x/z numbers (no three.js `Vector3`, no y);
@@ -66,7 +71,11 @@ export class Nav {
   readonly minZ: number;
   /** Cells the last `findPath` search expanded (a cost measure for tests and metrics). */
   expanded = 0;
+  /** How many four-connected components the grid's walkable cells form. */
+  readonly components: number;
   private readonly blocked: Uint8Array;
+  /** Each cell's component, numbered from 1; 0 for a blocked cell. */
+  private readonly comp: Int32Array;
   private readonly g: Float32Array;
   private readonly from: Int32Array;
   private readonly seen: Uint32Array;
@@ -95,6 +104,8 @@ export class Nav {
     this.from = new Int32Array(n);
     this.seen = new Uint32Array(n);
     this.done = new Uint32Array(n);
+    this.comp = new Int32Array(n);
+    this.components = this.label();
   }
 
   /** X of cell `i`'s centre. */
@@ -119,6 +130,18 @@ export class Nav {
   isOpen(x: number, z: number, arena: NavCircle | null = null): boolean {
     this.limit(arena);
     return this.open(x, z);
+  }
+
+  /**
+   * The four-connected component of the cell under (x, z), numbered from 1; 0 when the cell is
+   * blocked or off the grid. Ignores any circle. Two open cells are joined by a path (with no
+   * circle) exactly when their components match.
+   */
+  component(x: number, z: number): number {
+    const cx = Math.floor((x - this.minX) / this.cell);
+    const cz = Math.floor((z - this.minZ) / this.cell);
+    if (!(cx >= 0 && cz >= 0 && cx < this.w && cz < this.h)) return 0;
+    return this.comp[cz * this.w + cx] as number;
   }
 
   /** nav.js snap: the open cell nearest (x, z) within 12 rings, or -1. */
@@ -163,6 +186,8 @@ export class Nav {
       else pushPoint(out, this.cellX(e), this.cellZ(e));
       return true;
     }
+    // No path joins different components (a circle only closes cells), so skip the search.
+    if (this.comp[s] !== this.comp[e]) return false;
     const n = this.astar(s, e);
     if (!n) return false;
     // String-pull: jump to the farthest cell still in line of sight.
@@ -299,6 +324,47 @@ export class Nav {
       if (!this.open(ax + ((bx - ax) * s) / n, az + ((bz - az) * s) / n)) return false;
     }
     return true;
+  }
+
+  /**
+   * Numbers the four-connected components of walkable cells into `comp` and returns how many there
+   * are. Uses `from` as the fill's stack: every cell goes on it at most once.
+   */
+  private label(): number {
+    const w = this.w;
+    const blocked = this.blocked;
+    const comp = this.comp;
+    const stack = this.from;
+    const n = comp.length;
+    let count = 0;
+    for (let i = 0; i < n; i++) {
+      if (blocked[i] || comp[i]) continue;
+      const id = ++count;
+      comp[i] = id;
+      stack[0] = i;
+      let top = 1;
+      while (top) {
+        const c = stack[--top] as number;
+        const x = c % w;
+        if (x > 0 && !blocked[c - 1] && !comp[c - 1]) {
+          comp[c - 1] = id;
+          stack[top++] = c - 1;
+        }
+        if (x < w - 1 && !blocked[c + 1] && !comp[c + 1]) {
+          comp[c + 1] = id;
+          stack[top++] = c + 1;
+        }
+        if (c >= w && !blocked[c - w] && !comp[c - w]) {
+          comp[c - w] = id;
+          stack[top++] = c - w;
+        }
+        if (c + w < n && !blocked[c + w] && !comp[c + w]) {
+          comp[c + w] = id;
+          stack[top++] = c + w;
+        }
+      }
+    }
+    return count;
   }
 
   /** A* from cell s to cell e; leaves the path's cells in `cells` and returns their count (0: none). */

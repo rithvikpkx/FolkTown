@@ -335,12 +335,89 @@ describe('nav unreachable goals', () => {
     const path = createNavPath();
     expect(nav.findPath(5, 5, 63, 63, path)).toBe(false);
     expect(path.length).toBe(0);
+    expect(nav.expanded).toBe(0); // the goal's component differs: no search
     expect(nav.findPath(5, 5, 50, 50, path)).toBe(true);
 
     const solid = drawn(Array.from({ length: 40 }, () => '#'.repeat(40)));
     expect(solid.snap(40, 40)).toBe(-1);
     expect(solid.findPath(40, 40, 10, 10, path)).toBe(false);
     expect(nav.snap(Number.NaN, 4)).toBe(-1);
+  });
+});
+
+describe('nav components', () => {
+  it('labels four-connected components once, and fails across them without a search', () => {
+    // Two rooms split by a wall, and a one-cell pocket at (10, 4) that touches the right room
+    // only at its corners, which the search never cuts.
+    const nav = drawn([
+      '############',
+      '#....#.....#',
+      '#....#.....#',
+      '#....#....##',
+      '#....#...#.#',
+      '#....#....##',
+      '############',
+    ]);
+    expect(nav.components).toBe(3);
+    const left = nav.component(5, 7);
+    const right = nav.component(15, 5);
+    const pocket = nav.component(21, 9);
+    expect(new Set([left, right, pocket]).size).toBe(3);
+    expect(Math.min(left, right, pocket)).toBeGreaterThan(0);
+    expect(nav.component(11, 7)).toBe(0); // the wall
+    expect(nav.component(-1, 7)).toBe(0); // off the grid
+    expect(nav.component(13, 3)).toBe(right);
+
+    const path = createNavPath();
+    const everywhere: NavCircle = { x: 12, z: 7, radius: 40 };
+    for (const arena of [null, everywhere]) {
+      expect(nav.findPath(5, 7, 15, 5, path, arena)).toBe(false);
+      expect(path.length).toBe(0);
+      expect(nav.expanded).toBe(0);
+      expect(nav.findPath(15, 5, 21, 9, path, arena)).toBe(false);
+      expect(nav.expanded).toBe(0);
+      // Inside one room the search runs as before.
+      expect(nav.findPath(3, 3, 9, 11, path, arena)).toBe(true);
+      expect(nav.expanded).toBeGreaterThan(0);
+      expect(nav.findPath(13, 3, 19, 7, path, arena)).toBe(true);
+    }
+  });
+
+  it('joins two points exactly when the original search does, on campus-like grids', () => {
+    const zone = ZONES[1] as Zone;
+    const { orig, nav } = campus(8, zone, 60, 200);
+    // One open cell of each component, so the small ones get queried too.
+    const first = new Int32Array(nav.components + 1).fill(-1);
+    for (let i = 0; i < nav.w * nav.h; i++) {
+      const c = nav.component(nav.cellX(i), nav.cellZ(i));
+      if (c && (first[c] as number) < 0) first[c] = i;
+    }
+    expect(nav.components).toBeGreaterThan(1);
+    const rng = new Rng(12);
+    const path = createNavPath();
+    let across = 0;
+    let within = 0;
+    for (let i = 0; i < 300; i++) {
+      const a = i % 2 === 0 ? (first[1 + ((i / 2) % nav.components)] as number) : -1;
+      const ax = a >= 0 ? nav.cellX(a) : rng.range(zone.minX, zone.maxX);
+      const az = a >= 0 ? nav.cellZ(a) : rng.range(zone.minZ, zone.maxZ);
+      const bx = rng.range(zone.minX, zone.maxX);
+      const bz = rng.range(zone.minZ, zone.maxZ);
+      const ca = nav.component(ax, az);
+      const cb = nav.component(bx, bz);
+      if (!ca || !cb) continue; // a blocked end snaps first; the parity tests cover those
+      const joined = orig.findPath(v(ax, az), v(bx, bz)) !== null;
+      expect(joined).toBe(ca === cb);
+      expect(nav.findPath(ax, az, bx, bz, path)).toBe(joined);
+      if (joined) {
+        within++;
+      } else {
+        across++;
+        expect(nav.expanded).toBe(0);
+      }
+    }
+    expect(within).toBeGreaterThan(50);
+    expect(across).toBeGreaterThan(20);
   });
 });
 

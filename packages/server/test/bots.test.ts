@@ -5,10 +5,13 @@ import { checkName, isBlockedName, MAX_PLAYERS } from '@folktown/shared/net';
 import {
   type BakeArena,
   type BakeBox,
+  type BakeNav,
   BotMode,
   createMatchRules,
+  createNavPath,
   type MatchRules,
   type MatchSeat,
+  Nav,
   PLAYER_STATE_BYTES,
   type PlayerState,
   writePlayerState,
@@ -358,5 +361,46 @@ describe.skipIf(!realWorld)('server bots: campus bake', () => {
       `campus tdm: ${run.ticks} ticks in ${run.ms.toFixed(0)} ms (${((run.ms * 1000) / run.ticks).toFixed(0)} µs/tick), winner ${run.winner}, scores ${run.scores.join(' ')}, roamed ${run.roamed.toFixed(0)} m`,
     );
     expect(run.roamed).toBeGreaterThan(10);
+  });
+
+  it('labels the campus nav grid once, and fails queries across its parts without a search', () => {
+    const grid = (realWorld as LoadedWorld).level.nav as BakeNav;
+    expect(grid).not.toBeNull();
+    const t0 = performance.now();
+    const nav = new Nav(grid);
+    const labelMs = performance.now() - t0;
+    // Cells in each component, and the first cell of each.
+    const size = new Int32Array(nav.components + 1);
+    const first = new Int32Array(nav.components + 1).fill(-1);
+    for (let i = 0; i < grid.w * grid.h; i++) {
+      const c = nav.component(nav.cellX(i), nav.cellZ(i));
+      size[c] = (size[c] as number) + 1;
+      if ((first[c] as number) < 0) first[c] = i;
+    }
+    const ids = Array.from({ length: nav.components }, (_, k) => k + 1);
+    ids.sort((a, b) => (size[b] as number) - (size[a] as number));
+    const main = ids[0] as number;
+    console.info(
+      `campus nav: ${grid.w}x${grid.h} cells, ${nav.components} components labelled in ${labelMs.toFixed(1)} ms; largest ${ids
+        .slice(0, 5)
+        .map((c) => size[c])
+        .join(', ')} cells`,
+    );
+    expect(nav.components).toBeGreaterThan(0);
+    if (nav.components < 2) return; // every walkable cell is joined: nothing to fail across
+    // From the main part to another one: the original floods all of the main part first.
+    const a = first[main] as number;
+    const b = first[ids[1] as number] as number;
+    const path = createNavPath();
+    let joined = 0;
+    const t1 = performance.now();
+    for (let k = 0; k < 1000; k++) {
+      if (nav.findPath(nav.cellX(a), nav.cellZ(a), nav.cellX(b), nav.cellZ(b), path)) joined++;
+    }
+    const us = performance.now() - t1; // ms for 1000 queries: µs per query
+    console.info(`campus nav: a query across components fails in ${us.toFixed(2)} µs`);
+    expect(joined).toBe(0);
+    expect(path.length).toBe(0);
+    expect(nav.expanded).toBe(0);
   });
 });

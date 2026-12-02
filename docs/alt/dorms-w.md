@@ -76,9 +76,102 @@ Every module has a far LOD (FAR 250 m, under 600 tris), solids, a `view` for fas
 - The middle block's storey count (G+6) and the east end above the colonnade are estimated.
 - The lounges seen through the glass have no interiors.
 
-## First Street Towers
+## First Street Towers (2009 to 2010, RATIO Architects)
 
-In progress. Working notes are in `docs/alt/dorms-w-fst.md` until it lands.
+Three hero hotspot modules for First Street Towers (2009–10, RATIO Architects): Central, East and West. Reference photos and the research write-up are in `reference/alt/fst/` (`notes.md`, `sources.txt`). Heights come from the LiDAR grid (`data/raw/alt-dorms-w/lidar-fst.npz`), and plans come from the GIS rings `fstw`, `fstc` and `fste` in `data/alt-dorms-w.json`, hand-squared.
+
+### Files
+
+| file | role |
+|---|---|
+| `packages/saltline/src/campus/hotspots/lib/alt-dorms-w-fst.js` | Shared engine: `fstMats` (brick, mid-grey slate, pale buff limestone, bronze, sign letters), `fstKit` (building walls from a tagged ring, punched windows with stone surrounds, bands, pitched blocks with gable or hip ends, gables with stone coping and bands, limestone bays, stair slots, door sets, downpipes, vents, far LOD), `mirror()` |
+| `packages/saltline/src/campus/hotspots/fst-central.js` | `fst-central` |
+| `packages/saltline/src/campus/hotspots/fst-east.js` | `fst-east`; exports `EAST_SPEC` and `towerSite()` for West |
+| `packages/saltline/src/campus/hotspots/fst-west.js` | `fst-west` = `EAST_SPEC` mirrored about Central's axis (x = −888.7) |
+| `tools/hifi-poses/alt-dorms-w-fst.json` | 19 poses `dw-fst-*` |
+| `docs/alt/shots/dorms-w/fst-*.jpg` | saved shots (below) |
+
+### Modules
+
+| id | centre | replaces | near tris | far tris | draws (near/far) | trees | view |
+|---|---|---|---|---|---|---|---|
+| `fst-central` | (−888, 258) | `way/283274998` | 44,537 | 239 | 22 / 6 | 18 | (−888.6, 216), yaw π (looks S at the portal) |
+| `fst-east` | (−824, 268) | `way/283274999` | 36,917 | 225 | 18 / 6 | 20 | (−858, 268), yaw −π/2 (looks E across the court) |
+| `fst-west` | (−954, 268) | `way/283274997` | 36,909 | 225 | 19 / 6 | 18 | (−919.4, 268), yaw π/2 (looks W across the court) |
+
+The far LOD switches at 250 m (kit `FAR: 250`). New asset files: **0 MB** (only reused repo textures and canvas textures).
+
+#### Central (FSTC)
+- **Plan**: a 30-vertex ring following the GIS footprint, made of:
+  - two 6-storey wings with gabled north heads;
+  - west and east cross-arms with outer gables;
+  - two south heads with south gables;
+  - a 5-storey mid bar (ridge 22.85) across the court;
+  - a taller limestone-bay cross block (eave 20.6, ridge 25.9) with gables north and south.
+  The east half is a mirror of the west half.
+- **Heights**: eaves 19.1 and ridges 23.0 (from LiDAR). The ground floor is the 3.85 m community floor; the residential floors above are about 3.0 m.
+- **Walls and windows**:
+  - White-framed punched windows (2×2 lights) with limestone surrounds and sills, a stone band at the 2nd floor, and a stone cornice.
+  - Glazed stair slots at the inner corners.
+  - The north heads carry one central limestone strip of tall single windows (flickr-48712066906). The south heads carry one column of wide paired windows plus flanking singles, with brick corner piers (exponent-stock2).
+  - Dark-bronze downspouts at the head corners and beside the north bay.
+- **Limestone bays**: on the court sides, north and south. They have angled faces with window pairs, a central pier, floor bands and stone parapets. The bays rise to 19.4 and the gabled cross block sits behind them.
+- **North base**:
+  - Two 1-storey brick arcade flanks with 4 loggias each (warm-lit storefronts), and a flat canopy ledge with stone edge either side of the portal.
+  - A segmental-arched limestone portal: voussoir band, imposts, a deep stone soffit, a door set with sidelights and a window inside.
+  - Sconces either side.
+  - The "First Street Towers" sign: white individual letters on the brick parapet above the arch.
+- **South base**: a community-centre front with 7 openings (outer two pairs are loggias, centre three are glass, the middle one a door), a brick parapet with stone coping, and two vent hoods.
+- **Site**:
+  - Walks via `westSite`, a round planter with shrubs in front of the portal, hedge beds along the base.
+  - Black pole lamps, bollards, racks and benches.
+  - The black free-standing sign board on the north lawn. The south lawn.
+- **Solids**: the GIS ring plus the north-base ring, which the GIS footprint omits.
+- **References used**: arch142, earch2935, exponent-130925/151110/250914, exponent-stock1–4, flickr-34626119490, flickr-48712066906 (from Meredith South), yt-OEPbsImJV9I (arcade and dusk), yt-oObMxUOxhfo (portal), housing-fstc-north-entrance.
+
+#### East (FSTE)
+- **Plan**: a long N–S spine (hipped both ends) with a gabled north head, a NW cross-arm (west gable) and a NE cross-arm (east gable), mirrored at the south end. A mid-length cross gable (eave 16.3, ridge 21.5) sits over limestone bays on both long sides. The west bay (court side) has the entrance door set and canopy.
+- **Floors**: 0/3/6/9/12. Eaves 15.0 (16.3 on the bay cross gable) and spine ridge about 18.5 (OSM 18.4; LiDAR checked).
+- Same wall, window, gable and roof language as Central. Stair slot and flat-roofed stair connector at the north inner corner. Explicit downpipes at the bay corners and head corners.
+- **Site** (`towerSite`): walks, lamps, racks, benches, shrubs, trees.
+- **References used**: commons-meredith-s-view (CC0, east face), flickr-48712066906 (north end), yt-kA_Kg6XFMW8-tower-review (court bay), exponent-paley2–4.
+
+#### West (FSTW)
+- `EAST_SPEC` mirrored about x = −888.7. The solid is the FSTW GIS ring (68 points). The brick uses a different seed so the two towers do not tile identically.
+- The site is the mirrored `towerSite` rect.
+
+### Photo comparisons (4 rounds)
+1. **Round 1**: massing, gables, court and portal against arch142, stock2 and tower-review.
+2. **Round 2**:
+   - Sign letters changed from grey metal to white (metalness 0.7 → 0.15, slight emissive), to match stock3.
+   - Brick paled from (128, 56, 42) to (138, 66, 52).
+   - Added comparison poses `dw-fst-c-mers` (flickr from Meredith South) and `dw-fst-e-commons` (CC0 Commons photo).
+3. **Round 3**:
+   - Limestone was reading grey. It is now pale buff (`concrete034` tinted 0xfff3da), like the near-white bays in stock3 and flickr.
+   - The north heads changed from paired windows to a single limestone strip of tall windows, as in the flickr photo.
+   - Downspouts added on Central.
+4. **Round 4**: the roof was still near-black against the photos' mid-grey slate, so it was lightened (slate tint 0xf0ece6). Brick desaturated to (130, 68, 58) to match the brown-red in flickr-48712066906.
+5. **Round 5** (lead review): the brick still read orange-red. Pixel sampling of the brick in the portal and flickr photos against the renders showed the real brick is lighter and much less saturated (mauve brown-red), so `BRICK` went to (124, 82, 74) and the far colours followed. The limestone bay glazing was enlarged (taller lights, slimmer stone bands and mullion) to match the near-continuous glass of the portal bay.
+
+### Shots
+Saved in `docs/alt/shots/dorms-w/`:
+- `fst-c-mers-sbs.jpg`, `fst-c-portal-sbs.jpg`, `fst-c-south-sbs.jpg` (photo | render), `fst-c-court.jpg`, `fst-c-aerial.jpg`, `fst-c-far.jpg` (far LOD)
+- `fst-e-commons-sbs.jpg`, `fst-e-court.jpg`, `fst-e-east.jpg`, `fst-e-aerial.jpg`, `fst-e-far.jpg`
+- `fst-w-court.jpg`, `fst-w-nw.jpg`, `fst-w-aerial.jpg`, `fst-w-far.jpg`
+
+The side-by-sides render only the one module, so the neighbouring buildings in the photos (Meredith South, Hanley, the other towers) are absent from the right-hand frames.
+
+### Gaps (honest)
+- **Gable pitch**: the LiDAR ridges (Central 23.0 over a 19.1 eave) give roofs of about 37°, but the gables in exponent-stock2 read steeper (about 45°). I kept the LiDAR values, so the gables look a little low in the south comparison.
+- **West tower**: none of its own facades is photographed. It is modelled as the exact mirror of East.
+- **Unphotographed parts**: the tower south ends, Central's east and west end walls, and the tower east and west faces apart from the Commons view. These reuse the shared language.
+- **Mid bays**: the ortho shows "bowed" mid-length bays on the towers. No photo shows them, so they are modelled as the same faceted limestone bay used on Central.
+- **Entrances**: tower entrance positions are guesses (court-side bay door, stair-slot doors).
+- **Central roof kink**: the diagonal ridge at the W wing / SW head kink (LiDAR) is modelled with hips, which leaves a small valley.
+- **Central floor heights**: estimated, not measured. The window rhythm is regularised.
+- **North loggias**: they sit inside the N-base solid (seen, not walkable). There are no interiors.
+- **Not modelled**: the Paley sculpture ("Envious Composure", 2023), because its spot is unverified. The service-drive turnaround and parking east of FST East belong to the site/roads layer, not these modules.
+- **Brick**: canvas-generated running bond. It reads slightly noisier than the real smooth face brick at close range.
 
 ## Fowler and Hanley: shared notes
 
@@ -206,6 +299,8 @@ No new binary assets. Every texture is generated on canvas in code or is a share
 | `public/campus/hifi/academic-core/univ-slate-col.jpg`, `-nrm.jpg` (shared, academic-core team) | Windsor slate roofs | https://polyhaven.com/a/roof_slates_03 | Poly Haven | CC0 |
 | `public/campus/hifi/academic-core/tile-*.jpg` (shared, academic-core team) | Fowler and Hanley clay-tile roofs | https://polyhaven.com/a/clay_roof_tiles_02 | Poly Haven | CC0 |
 | kit `pbr('concrete034')` (existing) | Hanley buff precast | ambientCG concrete034 | ambientCG | CC0 |
+| `public/campus/hifi/academic-core/univ-slate-col.jpg`, `-nrm.jpg` (shared) | First Street Towers slate-look roofs (tinted lighter) | https://polyhaven.com/a/roof_slates_03 | Poly Haven | CC0 |
+| kit `pbr('concrete034')` (existing) | First Street Towers limestone bays and trim | ambientCG concrete034 | ambientCG | CC0 |
 | brick, limestone, membrane, sign, glass and window textures | all modules | generated in code (`canvasTex`) | dorms-w | n/a |
 
-Reference photographs, which are not shipped in the build, are listed with URL, author and licence in each `reference/alt/<building>/sources.txt` (fowler and hanley: mostly `needs-clearance`, the Hanley commons photo is CC0). Files marked `needs-clearance` there are reference only and appear in the build only as side-by-side comparison shots in `docs/alt/shots/dorms-w/`.
+Reference photographs, which are not shipped in the build, are listed with URL, author and licence in each `reference/alt/<building>/sources.txt` (fowler and hanley: mostly `needs-clearance`, the Hanley commons photo is CC0; fst: 29 files, only `commons-meredith-s-view-fste-east.jpg` by Shocksingularity is CC0, the rest are `needs-clearance`). Files marked `needs-clearance` there are reference only and appear in the build only as side-by-side comparison shots in `docs/alt/shots/dorms-w/`.

@@ -242,12 +242,32 @@ export function terrainGroundGeometry(b, terrain, step = TERRAIN_STEP, margin = 
 const CH = 256;
 const LODS = [{ step: 2, d: 220 }, { step: 4, d: 520 }, { step: 8, d: 1100 }, { step: 16, d: 2400 }, { step: 32, d: Infinity }];
 
-function chunkGeometry(terrain, x0, z0, step) {
+// Relief (curvature) per vertex: + in hollows, - on crests and embankment tops. Laplacian of the heightfield at 8 m and 20 m,
+// on an 8 m lattice per chunk, bilinear to the vertices. The shader uses it to shade the land form (lusher, darker hollows;
+// drier, paler crests) so slopes and pads read from eye level, not only from the air.
+const RL = 8, RN = CH / RL + 1;
+function reliefLattice(terrain, x0, z0) {
+  const R = new Float32Array(RN * RN), h = (x, z) => terrain.heightAt(x, z);
+  for (let j = 0; j < RN; j++) for (let i = 0; i < RN; i++) {
+    const x = x0 + i * RL, z = z0 + j * RL, c = h(x, z);
+    const l8 = (h(x + 8, z) + h(x - 8, z) + h(x, z + 8) + h(x, z - 8)) / 4 - c;
+    const l20 = (h(x + 20, z) + h(x - 20, z) + h(x, z + 20) + h(x, z - 20)) / 4 - c;
+    R[j * RN + i] = Math.tanh(l8 / 0.6 + l20 / 1.6);
+  }
+  return R;
+}
+const reliefAt = (R, u, v) => { // u, v in lattice cells
+  const i = Math.min(RN - 2, Math.max(0, Math.floor(u))), j = Math.min(RN - 2, Math.max(0, Math.floor(v))), tu = u - i, tv = v - j;
+  const a = R[j * RN + i] * (1 - tu) + R[j * RN + i + 1] * tu, b = R[(j + 1) * RN + i] * (1 - tu) + R[(j + 1) * RN + i + 1] * tu;
+  return a * (1 - tv) + b * tv;
+};
+
+function chunkGeometry(terrain, x0, z0, step, rel) {
   const n = Math.round(CH / step) + 1, sk = step * 0.6 + 1.5; // skirt depth hides cracks between LODs
-  const N = n * n + 4 * n, pos = new Float32Array(N * 3), nor = new Float32Array(N * 3), uv = new Float32Array(N * 2);
+  const N = n * n + 4 * n, pos = new Float32Array(N * 3), nor = new Float32Array(N * 3), uv = new Float32Array(N * 2), ar = new Float32Array(N);
   const H = new Float32Array(n * n);
   const e = Math.max(1, step);
-  const put = (k, x, y, z, nx, ny, nz) => { pos[k * 3] = x; pos[k * 3 + 1] = y; pos[k * 3 + 2] = z; nor[k * 3] = nx; nor[k * 3 + 1] = ny; nor[k * 3 + 2] = nz; uv[k * 2] = (x - x0) / CH; uv[k * 2 + 1] = 1 - (z - z0) / CH; };
+  const put = (k, x, y, z, nx, ny, nz) => { pos[k * 3] = x; pos[k * 3 + 1] = y; pos[k * 3 + 2] = z; nor[k * 3] = nx; nor[k * 3 + 1] = ny; nor[k * 3 + 2] = nz; uv[k * 2] = (x - x0) / CH; uv[k * 2 + 1] = 1 - (z - z0) / CH; ar[k] = rel ? reliefAt(rel, (x - x0) / RL, (z - z0) / RL) : 0; };
   for (let j = 0; j < n; j++) for (let i = 0; i < n; i++) {
     const x = x0 + i * step, z = z0 + j * step, y = terrain.heightAt(x, z);
     const hx = terrain.heightAt(x + e, z) - terrain.heightAt(x - e, z), hz = terrain.heightAt(x, z + e) - terrain.heightAt(x, z - e);
@@ -273,6 +293,7 @@ function chunkGeometry(terrain, x0, z0, step) {
   g.setAttribute('position', new BufferAttribute(pos, 3));
   g.setAttribute('normal', new BufferAttribute(nor, 3));
   g.setAttribute('uv', new BufferAttribute(uv, 2));
+  g.setAttribute('aRel', new BufferAttribute(ar, 1));
   g.setIndex(new BufferAttribute(N > 65535 ? new Uint32Array(idx) : new Uint16Array(idx), 1));
   g.computeBoundingBox(); g.computeBoundingSphere();
   return g;
@@ -305,6 +326,7 @@ function horizonGeometry(terrain, gx0, gz0, gx1, gz1, far = 26000) {
   const g = new BufferGeometry();
   g.setAttribute('position', new BufferAttribute(pos, 3));
   g.setAttribute('uv', new BufferAttribute(uv, 2));
+  g.setAttribute('aRel', new BufferAttribute(new Float32Array(nx * nz), 1));
   g.setIndex(idx);
   g.computeVertexNormals(); g.computeBoundingBox(); g.computeBoundingSphere();
   return g;
@@ -323,7 +345,7 @@ export function chunkedTerrainGround(terrain, ring, mat) {
   for (let z = gz0; z < gz1; z += CH) for (let x = gx0; x < gx1; x += CH) {
     const m = new Mesh(chunkGeometry(terrain, x, z, LODS[LODS.length - 1].step), mat);
     m.name = 'ground_chunk'; m.receiveShadow = true; m.matrixAutoUpdate = false;
-    const c = { x, z, mesh: m, lod: LODS.length - 1, geos: new Map([[LODS.length - 1, m.geometry]]) };
+    const c = { x, z, mesh: m, lod: LODS.length - 1, geos: new Map([[LODS.length - 1, m.geometry]]), rel: null };
     m.geometry = c.geos.get(c.lod);
     chunks.push(c); g.add(m);
   }
@@ -346,7 +368,7 @@ export function chunkedTerrainGround(terrain, ring, mat) {
     todo.sort((a, b) => a[0] - b[0]);
     for (const [l, c] of todo) {
       let geo = c.geos.get(l);
-      if (!geo) { if (budget-- <= 0) continue; geo = chunkGeometry(terrain, c.x, c.z, LODS[l].step); c.geos.set(l, geo); }
+      if (!geo) { if (budget-- <= 0) continue; c.rel ??= reliefLattice(terrain, c.x, c.z); geo = chunkGeometry(terrain, c.x, c.z, LODS[l].step, c.rel); c.geos.set(l, geo); }
       c.mesh.geometry = geo; c.lod = l;
       // drop fine geometries two levels finer than needed
       for (const [k, gg] of c.geos) if (k < l - 1) { gg.dispose(); c.geos.delete(k); }
@@ -429,11 +451,12 @@ export function buildGround(zone, mats, opts = {}) {
   mat.name = 'campus_ground';
   mat.onBeforeCompile = (s) => {
     Object.assign(s.uniforms, u);
+    const RLF = TR && LU; // relief attribute (chunked terrain only)
     s.vertexShader = s.vertexShader
-      .replace('#include <common>', '#include <common>\nvarying vec3 vWP;' + (TR ? '\nvarying vec3 vWN;' : ''))
-      .replace('#include <begin_vertex>', '#include <begin_vertex>\nvWP = (modelMatrix * vec4(transformed, 1.0)).xyz;' + (TR ? '\nvWN = normalize(mat3(modelMatrix) * objectNormal);' : ''));
+      .replace('#include <common>', '#include <common>\nvarying vec3 vWP;' + (TR ? '\nvarying vec3 vWN;' : '') + (RLF ? '\nattribute float aRel; varying float vRel;' : ''))
+      .replace('#include <begin_vertex>', '#include <begin_vertex>\nvWP = (modelMatrix * vec4(transformed, 1.0)).xyz;' + (TR ? '\nvWN = normalize(mat3(modelMatrix) * objectNormal);' : '') + (RLF ? '\nvRel = aRel;' : ''));
     s.fragmentShader = s.fragmentShader
-      .replace('#include <common>', `#include <common>\nvarying vec3 vWP;${TR ? '\nvarying vec3 vWN;' : ''}\nuniform sampler2D uMask,gA,gN,pA,pN,aA; uniform vec2 uOrg,uSize;\n${LU ? 'uniform sampler2D uLand; uniform vec2 uLO, uLS;' : ''}\n${F ? 'uniform sampler2D uFar; uniform vec4 uFB;' : ''}${o ? 'uniform sampler2D uOrtho; uniform vec4 uOB; uniform float uONear;' : ''}${o && o.fit ? 'uniform mat3 uOM; uniform vec2 uOC, uOD;' : ''}${X ? 'uniform sampler2D uDecal,dA,lA; uniform vec2 uDO,uDS; uniform float uLeaf,uDry;' : ''}\n${GLSL_NOISE}`)
+      .replace('#include <common>', `#include <common>\nvarying vec3 vWP;${TR ? '\nvarying vec3 vWN;' : ''}${RLF ? '\nvarying float vRel;' : ''}\nuniform sampler2D uMask,gA,gN,pA,pN,aA; uniform vec2 uOrg,uSize;\n${LU ? 'uniform sampler2D uLand; uniform vec2 uLO, uLS;' : ''}\n${F ? 'uniform sampler2D uFar; uniform vec4 uFB;' : ''}${o ? 'uniform sampler2D uOrtho; uniform vec4 uOB; uniform float uONear;' : ''}${o && o.fit ? 'uniform mat3 uOM; uniform vec2 uOC, uOD;' : ''}${X ? 'uniform sampler2D uDecal,dA,lA; uniform vec2 uDO,uDS; uniform float uLeaf,uDry;' : ''}\n${GLSL_NOISE}`)
       .replace('#include <map_fragment>', /* glsl */ `
         vec2 wp = vWP.xz;
         vec2 muv = (wp - uOrg) / uSize;
@@ -463,7 +486,8 @@ export function buildGround(zone, mats, opts = {}) {
           float sw = smoothstep(0.04, 0.12, sl);
           float hb = vWP.y / 0.75 + (n1 - 0.5) * 0.35, hf = fwidth(hb);
           float band = smoothstep(0.25 - hf, 0.25 + hf, abs(fract(hb) - 0.5)) * (1.0 - smoothstep(0.25, 0.6, hf)); // fades out once bands go sub-pixel
-          ga *= mix(1.0, 0.87 + 0.22 * band, sw);
+          float bnear = 1.0 - smoothstep(35.0, 110.0, length(vWP - cameraPosition)); // a street-level cue only: from the air they read as terraces
+          ga *= mix(1.0, 0.92 + 0.13 * band, sw * bnear);
           ga = mix(ga, ga * vec3(0.9, 0.96, 0.86), smoothstep(0.1, 0.35, sl) * 0.6);
         }` : ''}
         ${LU ? `{ // landuse: meadow/scrub, woods floor, bare earth / farmland, sand, golf turf; far roads outside the fine mask
@@ -524,9 +548,16 @@ export function buildGround(zone, mats, opts = {}) {
           float dl = dot(alb, vec3(0.3, 0.59, 0.11)); oc *= clamp(0.85 + 0.9 * (dl - 0.2), 0.6, 1.35);` : ''}
           float ow = inb * smoothstep(uONear, uONear * 4.0, length(vWP - cameraPosition)) * ${X ? '0.8' : '0.85'};
           alb = mix(alb, oc * 0.95, ow); }` : ''}
+        ${RLF ? `{ // land form: hollows lusher and darker, crests and embankment tops drier and paler (after the photo blends, so it reads at distance)
+          float rl = clamp(vRel, -1.0, 1.0), lwn = (1.0 - path) * (1.0 - road);
+          float hol = max(rl, 0.0), crs = max(-rl, 0.0);
+          alb *= mix(1.0, 1.0 - 0.22 * hol + 0.12 * crs, lwn * 0.9 + 0.1);
+          alb = mix(alb, alb * vec3(0.86, 1.04, 0.84), hol * lwn * 0.6);
+          alb = mix(alb, alb * vec3(1.1, 1.04, 0.8), crs * lwn * 0.55); }` : ''}
         gRough = clamp(rgh, 0.35, 1.0);
-        ${TR ? `{ // tilt the detail normal onto the terrain slope (tangent frame from the geometric world normal)
-          vec3 up = normalize(vWN); vec3 tx = normalize(vec3(up.y, -up.x, 0.0)); vec3 bz = normalize(cross(tx, up));
+        ${TR ? `{ // tilt the detail normal onto the terrain slope (tangent frame from the geometric world normal); the slope is
+          // exaggerated x1.8 for the light so a 5 % street grade or Slayter's 10 degrees reads in the shading from eye level
+          vec3 up = normalize(vWN); up = normalize(vec3(up.x * 1.8, up.y, up.z * 1.8)); vec3 tx = normalize(vec3(up.y, -up.x, 0.0)); vec3 bz = normalize(cross(tx, up));
           gWN = normalize(tx * nn.x * 0.9 + up + bz * (-nn.y * 0.9)); }` : 'gWN = normalize(vec3(nn.x * 0.9, 1.0, -nn.y * 0.9));'}
         diffuseColor.rgb *= alb;
       `)
@@ -534,7 +565,7 @@ export function buildGround(zone, mats, opts = {}) {
       .replace('#include <roughnessmap_fragment>', 'float roughnessFactor = gRough;')
       .replace('#include <normal_fragment_maps>', '#include <normal_fragment_maps>\n  normal = normalize((viewMatrix * vec4(gWN, 0.0)).xyz);');
   };
-  mat.customProgramCacheKey = () => 'campus_ground_v3' + (o ? 'o' : '') + (F ? 'f' : '') + (X ? 'x' : '') + (TR ? 't' : '') + (LU ? 'l' : '') + (opts.paveName ?? '');
+  mat.customProgramCacheKey = () => 'campus_ground_v4' + (o ? 'o' : '') + (F ? 'f' : '') + (X ? 'x' : '') + (TR ? 't' : '') + (LU ? 'l' : '') + (opts.paveName ?? '');
 
   if (TR && LU) {
     const g = chunkedTerrainGround(T, zone.ring, mat);

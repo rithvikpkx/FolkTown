@@ -219,7 +219,7 @@ export function buildRoads(G, zone, { terrain, covers = () => false, base } = {}
       const a = D[Math.max(0, i - 1)], b = D[Math.min(D.length - 1, i + 1)]; let tx = b[0] - a[0], tz = b[1] - a[1]; const l = Math.hypot(tx, tz) || 1; tx /= l; tz /= l;
       return { x: q[0], z: q[1], s, nx: -tz, nz: tx, cov: covers(q[0], q[1]) };
     });
-    const w = { d, W, mat, y: p.hw === 'cycleway' ? 0.045 : 0.05 };
+    const w = { d, W, mat, y: p.hw === 'cycleway' ? 0.045 : 0.05, steps: p.hw === 'steps' };
     walks.push(w);
     for (let i = 0; i + 1 < d.length; i++) if (!(d[i].cov && d[i + 1].cov)) T((d[i].x + d[i + 1].x) / 2, (d[i].z + d[i + 1].z) / 2).walks.push([w, i]);
   }
@@ -394,6 +394,7 @@ export function buildRoads(G, zone, { terrain, covers = () => false, base } = {}
     // walks
     for (const [w, i] of t.walks) {
       const a = w.d[i], b = w.d[i + 1], B = w.mat === 'asphalt' ? A : C;
+      if (w.steps && stairSeg(C, w, a, b)) continue;
       const pt = (q, o) => { const x = q.x + q.nx * o, z = q.z + q.nz * o, n = tn(x, z); return [x, hy(x, z) + w.y, z, n.x, n.y, n.z, q.s, o]; };
       const v4 = [pt(a, -w.W), pt(b, -w.W), pt(b, w.W), pt(a, w.W)];
       for (const v of [v4[0], v4[2], v4[1], v4[0], v4[3], v4[2]]) {
@@ -422,6 +423,41 @@ export function buildRoads(G, zone, { terrain, covers = () => false, base } = {}
     }
     stats.tris += g.tris || 0;
     return g;
+  }
+
+  // ---------- steps ----------
+  // OSM highway=steps: real treads and risers (~16.5 cm) following the terrain drop along each 2.5 m piece, with concrete
+  // cheek walls down into the ground on both sides; pieces that drop less than one riser stay a flush walk.
+  function stairSeg(C, w, a, b) {
+    const ya = hy(a.x, a.z) + w.y, yb = hy(b.x, b.z) + w.y, n = Math.round(Math.abs(yb - ya) / 0.165);
+    if (n < 1) return false;
+    const r = (yb - ya) / n, dx = b.x - a.x, dz = b.z - a.z, L = Math.hypot(dx, dz) || 1, tx = dx / L, tz = dz / L;
+    const nx = a.nx, nz = a.nz, W = w.W, col = { r: 1.02, g: 1.02, b: 1.0 }, dark = { r: 0.8, g: 0.8, b: 0.78 };
+    const P = (t, o, y) => [a.x + dx * t + nx * o, y, a.z + dz * t + nz * o];
+    const quad = (p0, p1, p2, p3, n0, n1, n2, c) => { // winding follows the given normal
+      const ux = p1[0] - p0[0], uy = p1[1] - p0[1], uz = p1[2] - p0[2], vx = p2[0] - p0[0], vy = p2[1] - p0[1], vz = p2[2] - p0[2];
+      const f = (uy * vz - uz * vy) * n0 + (uz * vx - ux * vz) * n1 + (ux * vy - uy * vx) * n2 >= 0;
+      for (const v of f ? [p0, p1, p2, p0, p2, p3] : [p0, p2, p1, p0, p3, p2]) C.v(v[0], v[1], v[2], n0, n1, n2, (v[0] + v[2]) / 2, v[1] / 2, c);
+    };
+    const sx = Math.sign(r); // riser faces back down the flight
+    for (let k = 0; k < n; k++) {
+      const t0 = k / n, t1 = (k + 1) / n, y = ya + r * (k + 0.5), y0 = y - r;
+      // tread
+      quad(P(t0, -W, y), P(t0, W, y), P(t1, W, y), P(t1, -W, y), 0, 1, 0, col);
+      // riser at t0 between the previous level (y0) and this one, normal toward the lower side
+      const lo = Math.min(y, y0), hi = Math.max(y, y0), fx = -tx * sx, fz = -tz * sx;
+      quad(P(t0, -W, lo), P(t0, W, lo), P(t0, W, hi), P(t0, -W, hi), fx, 0, fz, dark);
+      // cheeks: tread edge down below the terrain on each side
+      for (const sd of [-1, 1]) {
+        const o = sd * (W + 0.12), q0 = P(t0, o, 0), q1 = P(t1, o, 0), top = y + 0.12;
+        const g0 = Math.min(hy(q0[0], q0[2]) - 0.15, top - 0.3), g1 = Math.min(hy(q1[0], q1[2]) - 0.15, top - 0.3);
+        quad(P(t0, sd * W, top), P(t1, sd * W, top), P(t1, o, top), P(t0, o, top), 0, 1, 0, col); // cheek top
+        quad(P(t0, o, g0), P(t1, o, g1), P(t1, o, top), P(t0, o, top), nx * sd, 0, nz * sd, dark);
+        // cheek inner face above the tread (the step edge reads against the wall)
+        quad(P(t0, sd * W, y), P(t1, sd * W, y), P(t1, sd * W, top), P(t0, sd * W, top), -nx * sd, 0, -nz * sd, dark);
+      }
+    }
+    return true;
   }
 
   // ---------- markings ----------

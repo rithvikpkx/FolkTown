@@ -488,6 +488,23 @@ Geometry and textures for the modules are generated in code (canvas textures); n
 | Concrete031 | https://ambientcg.com/view?id=Concrete031 | ambientCG (Lennart Demes) | CC0 |
 | Building footprints and tags, trees, woods, roads, barriers, golf, playgrounds, towers (veg and land bakes) | https://overpass-api.de (OpenStreetMap) | OSM contributors | ODbL |
 
+### dorms-north (from `docs/alt/dorms-north.md`)
+
+No new external files were added by this team so far. All textures are already in the repo and recorded in `docs/assets.md`:
+- `hifi/g5-farwest/bricks085`, `concrete034`: ambientCG, CC0.
+- `hifi/cary-quad/roof.jpg` and `roof_n.jpg`: Poly Haven `roof_slates_02`, Rob Tuytel, CC0.
+- `walk/pavers`, `concrete`, `asphalt` and `grass` albedos: see `docs/assets.md`.
+- Mulch and far-LOD facade textures are drawn on a canvas in code.
+
+Reference photographs are used for comparison only and are not shipped. The source URL, author and licence of each are listed per building in:
+- `reference/alt/owen/sources.txt`: Purdue Housing, Purdue Exponent, Esri aerial. All needs-clearance.
+- `reference/alt/tarkington/sources.txt`: Purdue Housing, Purdue Exponent, Esri aerial. All needs-clearance.
+- `reference/alt/wiley/sources.txt`:
+  - Purdue Housing, Scholer Corporation, Purdue News Service, Purdue Exponent, Flickr (sajidmc) and Esri: needs-clearance.
+  - Flickr agius: CC BY 2.0.
+- `reference/alt/ford/sources.txt`: Scholer Corporation, Flickr (woody86, studentlifeatpurdue), Purdue Exponent, Esri. All needs-clearance.
+- `reference/alt/cary-quad/sources.txt`: Purdue Exponent, Flickr, Purdue Housing, Esri. Needs-clearance unless marked otherwise there.
+
 ### fields-corec (from `docs/alt/fields-corec.md`)
 
 | asset | used for | source | author | licence |
@@ -687,11 +704,43 @@ century-ee-web.jpg | https://engineering.purdue.edu/ECE/News/2025/a-century-of-c
 30.jpg	https://commons.wikimedia.org/wiki/File:Hall_of_Music_and_administration_building,_Purdue_University,_West_Lafayette,_Indiana_(77510).jpg	Tichnor Brothers, Publisher	Public domain	3353x2175
 ```
 
-### cary-quad (2 files, 2 needs-clearance)
+### cary-quad (34 files, 32 needs-clearance)
 
 ```text
 cary-cqs-south-gate-tower-from-stadium-ave-housing-01.jpg | https://www.housing.purdue.edu/my-housing/options/residence-halls/cary-quad.html | https://www.housing.purdue.edu/images/_hero/ur-caryquad3.jpg | Purdue University Housing | unknown, needs-clearance
 cary-cqs-south-gate-tower-forecourt-housing-02.jpg | https://www.housing.purdue.edu/my-housing/options/residence-halls/index.html | https://www.housing.purdue.edu/images/_hero/caryquad.jpg | Purdue University Housing | unknown, needs-clearance
+cary-north-side-cqnw-cqne-cqe-from-rossade-pressbox-flickr.jpg | https://www.flickr.com/photos/caryclub/4532085594 | https://live.staticflickr.com/2729/4532085594_c83963ee84_z.jpg | Cary Club (caryclub) | All rights reserved (Flickr), needs-clearance
+cary-north-passage-cqnw-cqne-gables-rossade-flickr.jpg | https://www.flickr.com/photos/english106/4357265015 | https://live.staticflickr.com/4054/4357265015_cbc08c7bcc_b.jpg | English106 | CC BY 2.0
+cary-cqe-courtyard-west-face-flickr.jpg | https://www.flickr.com/photos/david44149/9090330918 | https://live.staticflickr.com/2826/9090330918_df01706de2_b.jpg | David441491 | CC BY-NC-ND 2.0, needs-clearance
+cary-cqs-gate-tower-north-face-courtyard-winter-flickr.jpg | https://www.flickr.com/photos/english106/4357264779 | https://live.staticflickr.com/4025/4357264779_f6afd613be_b.jpg | English106 | CC BY 2.0
+cary-cqs-south-forecourt-tower-and-west-arm-flickr.jpg | https://www.flickr.com/photos/ataindy/8139482275 | https://live.staticflickr.com/8056/8139482275_bc73ed8af8_b.jpg | JFeister (ataindy) | All rights reserved (Flickr), needs-clearance
+cary-cqs-gate-tower-south-face-oblique-flickr.jpg | https://www.flickr.com/photos/caffino54/5039394549 | https://live.staticflickr.com/4138/5039394549_2a445c3064_b.jpg | Sinhahaha (caffino54) | All rights reserved (Flickr), needs-clearance
+cary-cqs-gate-tower-south-face-closeup-flickr.jpg | https://www.flickr.com/photos/david44149/13189539474 | https://live.staticflickr.com/7031/13189539474_9fe3f0304d_b.jpg | David441491 | CC BY-NC-ND 2.0, needs-clearance
+cary-cqs-gate-tower-south-face-flickr-boilermap.jpg | https://www.flickr.com/photos/46322885@N00/63097291 | https://live.staticflickr.com/24/63097291_4f219defb7_b.jpg | BoilerMap | All rights reserved (Flickr), needs-clearance
+cary-wing-entrance-door-detail-flickr.jpg | https://www.flickr.com/photos/david44149/13189498934 | https://live.staticflickr.com/7276/13189498934_4d7b742c52_b.jpg | David441491 | CC BY-NC-ND 2.0, needs-clearance
+cary-wing-quoins-and-bays-detail-flickr.jpg | https://www.flickr.com/photos/-zcox-/5497664501 | https://live.staticflickr.com/5171/5497664501_d624e69668_b.jpg | Zach Cox (-zcox-) | All rights reserved (Flickr), needs-clearance
+cary-main-courtyard-walk-along-wing-flickr.jpg | https://www.flickr.com/photos/sarbruis/1131255959 | https://live.staticflickr.com/1043/1131255959_6a4a51ff51_b.jpg | sarbruis | All rights reserved (Flickr), needs-clearance
+cary-south-lawn-snow-panorama-upper-window-flickr.jpg | https://www.flickr.com/photos/ataindy/5435284904 | https://live.staticflickr.com/5059/5435284904_f882a38f17_b.jpg | JFeister (ataindy) | All rights reserved (Flickr), needs-clearance
+cary-main-courtyard-historic-ww2-flickr.jpg | https://www.flickr.com/photos/caryclub/4531451549 | https://live.staticflickr.com/2495/4531451549_d91d31f05b_b.jpg | Boscher via Cary Club | All rights reserved (Flickr), needs-clearance
+cary-street-sign-cary-quadrangle-flickr.jpg | https://www.flickr.com/photos/axle81401/8917816943 | https://live.staticflickr.com/7312/8917816943_7860929a6a_b.jpg | Alex Luyckx (axle81401) | All rights reserved (Flickr), needs-clearance
+cary-cqs-south-lawn-sign-wall-and-tower-flickr-courthouselover-01.jpg | https://www.flickr.com/photos/courthouselover/53919697466 | https://live.staticflickr.com/65535/53919697466_cf1e450572_b.jpg | courthouselover | All rights reserved (Flickr), needs-clearance
+cary-cqs-south-forecourt-oblique-flickr-courthouselover-02.jpg | https://www.flickr.com/photos/courthouselover/53920053994 | https://live.staticflickr.com/65535/53920053994_e68ba3c388_b.jpg | courthouselover | All rights reserved (Flickr), needs-clearance
+cary-cqs-gate-tower-south-face-wide-flickr-courthouselover-03.jpg | https://www.flickr.com/photos/courthouselover/53920054054 | https://live.staticflickr.com/65535/53920054054_cd64ed30cf_b.jpg | courthouselover | All rights reserved (Flickr), needs-clearance
+cary-south-lawn-sign-wall-cary-quadrangle-flickr-studentlife.jpg | https://www.flickr.com/photos/studentlifeatpurdue/54499550775 | https://live.staticflickr.com/65535/54499550775_2d246b1f2f_b.jpg | Purdue University (studentlifeatpurdue), photographer AN | All rights reserved (Flickr), needs-clearance
+cary-passage-between-wings-bike-racks-flickr-boilermap.jpg | https://www.flickr.com/photos/46322885@N00/64940719 | https://live.staticflickr.com/27/64940719_d938bf901c_b.jpg | BoilerMap | All rights reserved (Flickr), needs-clearance
+cary-cqs-gate-tower-and-west-arm-south-lawn-exponent-2016.jpg | https://www.purdueexponent.org/campus/2-22-16-cary/image_dc2aca44-3375-5cff-83f1-25641281400e.html | https://bloximages.newyork1.vip.townnews.com/purdueexponent.org/content/tncms/assets/v3/editorial/d/c2/dc2aca44-3375-5cff-83f1-25641281400e/56ca5a2ccadf0.image.jpg | Purdue Exponent (staff photographer) | unknown, needs-clearance ("2/22/16 Cary")
+cary-cqs-gate-tower-and-east-arm-oblique-exponent.jpg | https://www.purdueexponent.org/campus/dormitory-stock-photos-cary-quad-4/image_175a10fc-1830-11ec-8bbd-0bd8483cf4b4.html | https://bloximages.newyork1.vip.townnews.com/purdueexponent.org/content/tncms/assets/v3/editorial/1/75/175a10fc-1830-11ec-8bbd-0bd8483cf4b4/61455c3121501.image.jpg | Purdue Exponent (staff photographer) | unknown, needs-clearance ("Dormitory Stock Photos, Cary Quad 4")
+cary-cqs-gate-tower-south-face-frontal-exponent-2020.jpg | https://www.purdueexponent.org/campus/9-9-20-cary-quad/image_53eb9ba8-f2ed-11ea-b66f-dba42777d4b5.html | https://bloximages.newyork1.vip.townnews.com/purdueexponent.org/content/tncms/assets/v3/editorial/5/3e/53eb9ba8-f2ed-11ea-b66f-dba42777d4b5/5f5959c119382.image.jpg | Purdue Exponent (staff photographer) | unknown, needs-clearance ("9/9/20 Cary Quad")
+cary-cqs-south-forecourt-wide-exponent-2020.jpg | https://www.purdueexponent.org/campus/9-9-20-cary-quad/image_4037ec4c-f2ed-11ea-ae91-8bfe8c1245e2.html | https://bloximages.newyork1.vip.townnews.com/purdueexponent.org/content/tncms/assets/v3/editorial/4/03/4037ec4c-f2ed-11ea-ae91-8bfe8c1245e2/5f59599fbb140.image.jpg | Purdue Exponent (staff photographer) | unknown, needs-clearance ("9/9/20 Cary Quad")
+cary-cqs-sign-wall-and-arm-door-exponent.jpg | https://www.purdueexponent.org/campus-building-stock-photos-cary-quad-front-1/image_6e6ac7ec-ed74-11eb-bee4-d7d6c57b97e5.html | https://bloximages.newyork1.vip.townnews.com/purdueexponent.org/content/tncms/assets/v3/editorial/6/e6/6e6ac7ec-ed74-11eb-bee4-d7d6c57b97e5/60fdaa7ce9b20.image.jpg | Purdue Exponent (staff photographer) | unknown, needs-clearance ("Campus Building Stock Photos, Cary Quad Front 1")
+cary-cqs-gate-tower-and-sign-wall-portrait-exponent.jpg | https://www.purdueexponent.org/campus-building-stock-photos-cary-quad-front-2/image_7a0c41de-ed74-11eb-8c06-872fa04ee4bb.html | https://bloximages.newyork1.vip.townnews.com/purdueexponent.org/content/tncms/assets/v3/editorial/7/a0/7a0c41de-ed74-11eb-8c06-872fa04ee4bb/60fdaa90731b5.image.jpg | Purdue Exponent (staff photographer) | unknown, needs-clearance ("Campus Building Stock Photos, Cary Quad Front 2")
+cary-cqs-gate-tower-night-axis-exponent-2024.jpg | https://www.purdueexponent.org/multimedia/purdue-university-west-lafayette-indiana-nighttime/image_cd5e9d60-75d8-11ef-aca3-a708c22db410.html | https://bloximages.newyork1.vip.townnews.com/purdueexponent.org/content/tncms/assets/v3/editorial/c/d5/cd5e9d60-75d8-11ef-aca3-a708c22db410/66eafbed177c2.image.jpg | Purdue Exponent (staff photographer) | unknown, needs-clearance ("9/18/24 Cary Quadrangle")
+cary-north-gables-rossade-scoreboard-exponent.jpg | https://www.purdueexponent.org/campus-building-stock-photos-ross-ade-from-cary/image_54635206-ed74-11eb-87b0-37d202c456cc.html | https://bloximages.newyork1.vip.townnews.com/purdueexponent.org/content/tncms/assets/v3/editorial/5/46/54635206-ed74-11eb-87b0-37d202c456cc/60fdaa5146777.image.jpg | Purdue Exponent (staff photographer) | unknown, needs-clearance ("Campus Building Stock Photos, Ross-Ade from Cary")
+cary-north-parking-drive-toward-rossade-exponent.jpg | https://www.purdueexponent.org/cary-quad/image_1d14f8d8-c468-4153-be17-c41442153323.html | https://bloximages.newyork1.vip.townnews.com/purdueexponent.org/content/tncms/assets/v3/editorial/1/d1/1d14f8d8-c468-4153-be17-c41442153323/68e2d6e509ceb.image.jpg | Purdue Exponent (staff photographer) | unknown, needs-clearance ("Cary Quad")
+cary-courtyard-snow-exponent-2025.jpg | https://www.purdueexponent.org/multimedia/cary-quad-courtyard/image_9f2b4a15-27a1-421d-9087-d5d6b6327b61.html | https://bloximages.newyork1.vip.townnews.com/purdueexponent.org/content/tncms/assets/v3/editorial/9/f2/9f2b4a15-27a1-421d-9087-d5d6b6327b61/6930d2988518a.image.jpg | Purdue Exponent (staff photographer) | unknown, needs-clearance ("Cary Quad courtyard")
+cary-wing-exterior-snow-exponent-2025.jpg | https://www.purdueexponent.org/multimedia/cary-quad-exterior/image_81b55831-425f-4fed-ab61-6b2f47612fb9.html | https://bloximages.newyork1.vip.townnews.com/purdueexponent.org/content/tncms/assets/v3/editorial/8/1b/81b55831-425f-4fed-ab61-6b2f47612fb9/6930cdb158153.image.jpg | Purdue Exponent (staff photographer) | unknown, needs-clearance ("Cary Quad exterior")
+cary-quad-aerial-esri.jpg | https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer | https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/19/{y}/{x} (z19 tiles stitched, cropped; bounds N 40.4332146 S 40.4314058 W -86.9193810 E -86.9165486; ~0.227 m/px, north up) | Esri, Maxar, Earthstar Geographics, GIS User Community | Esri World Imagery terms, needs-clearance
+cary-quad-aerial-esri-grid.jpg | (derived from cary-quad-aerial-esri.jpg) | same tiles with 10 m world grid overlay drawn using the OLD projection (x=(lon+86.91407)*111320*cos(40.42729deg), z=-(lat-40.42729)*110574); prefer recomputing from the lat/lon bounds | Esri, Maxar, Earthstar Geographics | Esri World Imagery terms, needs-clearance
 ```
 
 ### cordova (4 files, 4 needs-clearance)
@@ -720,10 +769,15 @@ msktd-dsai-exterior-v16.jpg | https://www.msktd.com/portfolio/purdue-university-
 04-team-building-rear-entrance-towers.jpg | https://cdfl.com/purdue-university-folk-field (image: https://images.squarespace-cdn.com/content/v1/5e5d7e27c9d384390620df61/cd82232b-2ad6-4945-9314-9c70a0fbacb8/Folk+Resized+5.jpg?format=1500w) | Jeffrey Jacobs Photography for CDFL Architects | unknown needs-clearance
 ```
 
-### ford (1 files, 1 needs-clearance)
+### ford (6 files, 6 needs-clearance)
 
 ```text
 ford-south-plaza-glass-wall-curved-prow-scholer-01.jpg | http://www.scholer.com/portfolio/education/colleges_universities/pu_wl/ford_dining.html | http://www.scholer.com/images/portfolio/education/colleges_universities/pu_wl/ford_dining/0201-17.jpg | Scholer Corporation (architect) | unknown, needs-clearance
+ford-south-face-from-stadium-ave-flickr-woody86.jpg | https://www.flickr.com/photos/woody86/1227486836 | https://live.staticflickr.com/1289/1227486836_778fb1b97a_b.jpg | woody86 | All rights reserved (Flickr), needs-clearance
+ford-se-corner-entrance-sign-flickr-studentlife.jpg | https://www.flickr.com/photos/studentlifeatpurdue/35365955156 | https://live.staticflickr.com/4245/35365955156_c8d9d4fb3b_b.jpg | Purdue University (studentlifeatpurdue) | All rights reserved (Flickr), needs-clearance
+ford-sign-wall-canopy-with-cary-behind-exponent.jpg | https://www.purdueexponent.org/campus-building-stock-photos-ford-dining-court/image_01f3a092-ed75-11eb-8e45-5734e3917aca.html | https://bloximages.newyork1.vip.townnews.com/purdueexponent.org/content/tncms/assets/v3/editorial/0/1f/01f3a092-ed75-11eb-8e45-5734e3917aca/60fdab7475164.image.jpg | Purdue Exponent (staff photographer) | unknown, needs-clearance ("Campus Building Stock Photos, Ford Dining Court")
+ford-aerial-esri.jpg | https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer | https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/19/{y}/{x} (z19 tiles stitched, cropped; bounds N 40.4329880 S 40.4314691 W -86.9204432 E -86.9191450; ~0.227 m/px, north up) | Esri, Maxar, Earthstar Geographics, GIS User Community | Esri World Imagery terms, needs-clearance
+ford-aerial-esri-grid.jpg | (derived from ford-aerial-esri.jpg) | same tiles with 10 m world grid overlay drawn using the OLD projection (x=(lon+86.91407)*111320*cos(40.42729deg), z=-(lat-40.42729)*110574); prefer recomputing from the lat/lon bounds | Esri, Maxar, Earthstar Geographics | Esri World Imagery terms, needs-clearance
 ```
 
 ### frny (10 files, 9 needs-clearance)
@@ -882,10 +936,17 @@ msee_rear.jpg | https://engineering.purdue.edu/~ips/photos/msee_rear.jpg (from h
 msee-commons-2007.jpg | https://commons.wikimedia.org/wiki/File:Material_Science_and_Electrical_Engineering_Building,_Purdue_University_(2007).jpg | Jainrajat11 | CC BY-SA 3.0
 ```
 
-### owen (1 files, 1 needs-clearance)
+### owen (8 files, 8 needs-clearance)
 
 ```text
 owen-wing-courtyard-entrance-housing-01.jpg | https://www.housing.purdue.edu/my-housing/options/residence-halls/owen.html | https://www.housing.purdue.edu/images/_hero/owen-exterior.jpg | Purdue University Housing | unknown, needs-clearance
+owen-wing-corner-sign-teal-spandrels-exponent-2018.jpg | https://www.purdueexponent.org/campus/2-28-18-owen-hall/image_063de3d2-1cd7-11e8-a70c-733adc31c129.html | https://bloximages.newyork1.vip.townnews.com/purdueexponent.org/content/tncms/assets/v3/editorial/0/63/063de3d2-1cd7-11e8-a70c-733adc31c129/5a972d984cb40.image.jpg | Purdue Exponent (staff photographer) | unknown, needs-clearance ("2/28/18 Owen Hall")
+owen-wing-long-face-drive-movein-exponent-2016.jpg | https://www.purdueexponent.org/8-15-16-bgr-move-in/image_355a5019-6274-5faa-825b-8fe1a54e21af.html | https://bloximages.newyork1.vip.townnews.com/purdueexponent.org/content/tncms/assets/v3/editorial/3/55/355a5019-6274-5faa-825b-8fe1a54e21af/5cfadf9d73e3e.image.jpg | Purdue Exponent (staff photographer) | unknown, needs-clearance ("8/15/16 BGR Move In")
+owen-wing-face-lawn-exponent-2023.jpg | https://www.purdueexponent.org/campus/4-6-23-scenes-from-campus-spring-has-sprung-football-in-front-of-owen-hall/image_0e5650cc-d2e9-11ed-82b7-176381cce33a.html | https://bloximages.newyork1.vip.townnews.com/purdueexponent.org/content/tncms/assets/v3/editorial/0/e5/0e5650cc-d2e9-11ed-82b7-176381cce33a/642c2010c6ffd.image.jpg | Purdue Exponent (staff photographer) | unknown, needs-clearance ("4/6/23 Scenes from campus: Spring has sprung, football in front of Owen Hall")
+owen-wing-corner-sign-side-face-exponent.jpg | https://www.purdueexponent.org/campus/dormitory-stock-photos-owen/image_ae55f7ae-1831-11ec-a93a-9ffa00296390.html | https://bloximages.newyork1.vip.townnews.com/purdueexponent.org/content/tncms/assets/v3/editorial/a/e5/ae55f7ae-1831-11ec-a93a-9ffa00296390/61455edbe6029.image.jpg | Purdue Exponent (staff photographer) | unknown, needs-clearance ("Dormitory Stock Photos, Owen")
+owen-plaque-home-of-the-hussars-exponent.jpg | https://www.purdueexponent.org/campus-building-stock-photos-owen-hall/image_0de00968-ed75-11eb-b481-d392439775c0.html | https://bloximages.newyork1.vip.townnews.com/purdueexponent.org/content/tncms/assets/v3/editorial/0/de/0de00968-ed75-11eb-b481-d392439775c0/60fdab8876b72.image.jpg | Purdue Exponent (staff photographer) | unknown, needs-clearance ("Campus Building Stock Photos, Owen Hall")
+owen-aerial-esri.jpg | https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer | https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/19/{y}/{x} (z19 tiles stitched, cropped; bounds N 40.4330779 S 40.4314507 W -86.9217414 E -86.9197351; ~0.227 m/px, north up) | Esri, Maxar, Earthstar Geographics, GIS User Community | Esri World Imagery terms, needs-clearance
+owen-aerial-esri-grid.jpg | (derived from owen-aerial-esri.jpg) | same tiles with 10 m world grid overlay drawn using the OLD projection (x=(lon+86.91407)*111320*cos(40.42729deg), z=-(lat-40.42729)*110574); prefer recomputing from the lat/lon bounds | Esri, Maxar, Earthstar Geographics | Esri World Imagery terms, needs-clearance
 ```
 
 ### phys (8 files, 5 needs-clearance)
@@ -958,10 +1019,18 @@ w10.jpg	https://mensetmanus.nfshost.com/inspiration/purdue-interaction-garden/bi
 w15.jpg	https://collections.lib.purdue.edu/timelines/storage/puhistorical/StanleyCoulterHall.jpg	https://collections.lib.purdue.edu/timelines/puhistorical	unknown (needs-clearance)	315x180
 ```
 
-### tarkington (1 files, 1 needs-clearance)
+### tarkington (9 files, 9 needs-clearance)
 
 ```text
 tarkington-wing-corner-and-center-block-housing-01.jpg | https://www.housing.purdue.edu/my-housing/options/residence-halls/tarkington.html | https://www.housing.purdue.edu/images/_hero/tarkington-exterior.jpg | Purdue University Housing | unknown, needs-clearance
+tarkington-wing-corner-sign-courtyard-exponent-2018.jpg | https://www.purdueexponent.org/campus/2-28-18-tarkington-hall/image_0c29d9ae-1cd7-11e8-9bd4-6bbd421165e9.html | https://bloximages.newyork1.vip.townnews.com/purdueexponent.org/content/tncms/assets/v3/editorial/0/c2/0c29d9ae-1cd7-11e8-9bd4-6bbd421165e9/5a972da23dc4f.image.jpg | Purdue Exponent (staff photographer) | unknown, needs-clearance ("2/28/18 Tarkington Hall")
+tarkington-center-block-entrance-sign-exponent-2017.jpg | https://www.purdueexponent.org/campus/9-10-17-tarkington-hall/image_41e9aeee-9680-11e7-b075-e7253595e48c.html | https://bloximages.newyork1.vip.townnews.com/purdueexponent.org/content/tncms/assets/v3/editorial/4/1e/41e9aeee-9680-11e7-b075-e7253595e48c/59b5cb7669241.image.jpg | Purdue Exponent (staff photographer) | unknown, needs-clearance ("9/10/17 Tarkington Hall")
+tarkington-wing-corner-sign-coral-spandrels-exponent.jpg | https://www.purdueexponent.org/campus-building-stock-photos-tarkington-hall/image_250d15c2-ed75-11eb-8ca4-371e54dc60d0.html | https://bloximages.newyork1.vip.townnews.com/purdueexponent.org/content/tncms/assets/v3/editorial/2/50/250d15c2-ed75-11eb-8ca4-371e54dc60d0/60fdabaf5a2ab.image.jpg | Purdue Exponent (staff photographer) | unknown, needs-clearance ("Campus Building Stock Photos, Tarkington Hall")
+tarkington-northwest-stair-tower-entrance-exponent.jpg | https://www.purdueexponent.org/campus-building-stock-photos-tarkington-hall-northwest/image_2fb8ca20-ed75-11eb-bf9a-17e879c71662.html | https://bloximages.newyork1.vip.townnews.com/purdueexponent.org/content/tncms/assets/v3/editorial/2/fb/2fb8ca20-ed75-11eb-bf9a-17e879c71662/60fdabc141646.image.jpg | Purdue Exponent (staff photographer) | unknown, needs-clearance ("Campus Building Stock Photos, Tarkington Hall Northwest")
+tarkington-wing-corner-sign-exponent-2021.jpg | https://www.purdueexponent.org/campus/dormitory-stock-photos-tarkington/image_c3756f0c-1831-11ec-8906-739011e85154.html | https://bloximages.newyork1.vip.townnews.com/purdueexponent.org/content/tncms/assets/v3/editorial/c/37/c3756f0c-1831-11ec-8906-739011e85154/61455eff5ac98.image.jpg | Purdue Exponent (staff photographer) | unknown, needs-clearance ("Dormitory Stock Photos, Tarkington")
+tarkington-wing-outside-exponent-2021.jpg | https://www.purdueexponent.org/tarkington-hall-outside/image_7ddddbb6-e4ea-11eb-8582-574f8e48e1e7.html | https://bloximages.newyork1.vip.townnews.com/purdueexponent.org/content/tncms/assets/v3/editorial/7/dd/7ddddbb6-e4ea-11eb-8582-574f8e48e1e7/60ef571703b68.image.jpg | Purdue Exponent (staff photographer) | unknown, needs-clearance ("Tarkington Hall outside")
+tarkington-aerial-esri.jpg | https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer | https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/19/{y}/{x} (z19 tiles stitched, cropped; bounds N 40.4312690 S 40.4299133 W -86.9217414 E -86.9197351; ~0.227 m/px, north up) | Esri, Maxar, Earthstar Geographics, GIS User Community | Esri World Imagery terms, needs-clearance
+tarkington-aerial-esri-grid.jpg | (derived from tarkington-aerial-esri.jpg) | same tiles with 10 m world grid overlay drawn using the OLD projection (x=(lon+86.91407)*111320*cos(40.42729deg), z=-(lat-40.42729)*110574); prefer recomputing from the lat/lon bounds | Esri, Maxar, Earthstar Geographics | Esri World Imagery terms, needs-clearance
 ```
 
 ### univ (9 files, 2 needs-clearance)
@@ -978,7 +1047,7 @@ tarkington-wing-corner-and-center-block-housing-01.jpg | https://www.housing.pur
 09.jpg	https://commons.wikimedia.org/wiki/File:UniversityHall.JPG	unknown	Public domain	2560x1920
 ```
 
-### wiley (5 files, 5 needs-clearance)
+### wiley (15 files, 14 needs-clearance)
 
 ```text
 wiley-hall-center-entrance-housing-01.jpg | https://www.housing.purdue.edu/my-housing/options/residence-halls/wiley.html | https://www.housing.purdue.edu/images/_hero/20251210_wiley-hall-exterior-hero.jpg | Purdue University Housing | unknown, needs-clearance
@@ -986,6 +1055,16 @@ wiley-hall-center-block-lounge-housing-02.jpg | https://www.housing.purdue.edu/m
 wiley-dining-south-gable-and-east-wing-scholer-01.jpg | http://www.scholer.com/portfolio/education/colleges_universities/pu_wl/wiley_dining.html | http://www.scholer.com/images/portfolio/education/colleges_universities/pu_wl/wiley_dining/0510-07.jpg | Scholer Corporation (architect) | unknown, needs-clearance
 wiley-dining-west-gable-entrance-plaza-uns-2008.jpg | https://web.archive.org/web/2024/https://www.purdue.edu/uns/x/2008b/080731GlebeOpening.html | https://www.purdue.edu/uns/images/+2008/wiley-ext.jpg | Purdue News Service (Jim Schenke?) | unknown, needs-clearance
 wiley-dining-west-gable-detail-ribbon-uns-2008.jpg | https://web.archive.org/web/2024/https://www.purdue.edu/uns/x/2008b/080731GlebeOpening.html | https://www.purdue.edu/uns/images/+2008/dining-court-ribbon.jpg | Purdue News Service | unknown, needs-clearance
+wiley-hall-wing-stair-tower-entrance-flickr.jpg | https://www.flickr.com/photos/agius/74651195 | https://live.staticflickr.com/36/74651195_7a1eae2975_b.jpg | agius | CC BY 2.0
+wiley-dining-west-gable-dusk-context-flickr.jpg | https://www.flickr.com/photos/50626594@N00/48061445073 | https://live.staticflickr.com/65535/48061445073_054b13bc99_b.jpg | sajidmc | All rights reserved (Flickr), needs-clearance
+wiley-hall-wing-long-face-hoppers-open-exponent-2021.jpg | https://www.purdueexponent.org/campus/8-25-21-wiley-hall/image_ee5895d6-05e0-11ec-8fb7-5fb2c6dbaac4.html | https://bloximages.newyork1.vip.townnews.com/purdueexponent.org/content/tncms/assets/v3/editorial/e/e5/ee5895d6-05e0-11ec-8fb7-5fb2c6dbaac4/6126a47122d4a.image.jpg | Purdue Exponent (staff photographer) | unknown, needs-clearance ("8/25/21 Wiley Hall")
+wiley-hall-wing-sign-stair-tower-exponent-01.jpg | https://www.purdueexponent.org/campus/dormitory-stock-photos-wiley-1/image_7cd9f410-1830-11ec-a593-27ae426d3dbf.html | https://bloximages.newyork1.vip.townnews.com/purdueexponent.org/content/tncms/assets/v3/editorial/7/cd/7cd9f410-1830-11ec-a593-27ae426d3dbf/61455cdb66bc3.image.jpg | Purdue Exponent (staff photographer) | unknown, needs-clearance ("Dormitory Stock Photos, Wiley 1")
+wiley-hall-wing-sign-stair-tower-walk-exponent-02.jpg | https://www.purdueexponent.org/campus/dormitory-stock-photos-wiley-2/image_dae57a74-1831-11ec-bad2-f3d796460544.html | https://bloximages.newyork1.vip.townnews.com/purdueexponent.org/content/tncms/assets/v3/editorial/d/ae/dae57a74-1831-11ec-bad2-f3d796460544/61455f26a9423.image.jpg | Purdue Exponent (staff photographer) | unknown, needs-clearance ("Dormitory Stock Photos, Wiley 2")
+wiley-hall-wing-sign-limestone-base-block-exponent.jpg | https://www.purdueexponent.org/campus-building-stock-photos-wiley-hall/image_3a328a0e-ed75-11eb-b326-473929e7bd72.html | https://bloximages.newyork1.vip.townnews.com/purdueexponent.org/content/tncms/assets/v3/editorial/3/a3/3a328a0e-ed75-11eb-b326-473929e7bd72/60fdabd2cdbde.image.jpg | Purdue Exponent (staff photographer) | unknown, needs-clearance ("Campus Building Stock Photos, Wiley Hall")
+wiley-dining-west-face-winter-exponent-2026.jpg | https://www.purdueexponent.org/multimedia/01-31-26-wiley-dining-court/image_2b45047a-b286-4691-b52a-0ab8e9d58262.html | https://bloximages.newyork1.vip.townnews.com/purdueexponent.org/content/tncms/assets/v3/editorial/2/b4/2b45047a-b286-4691-b52a-0ab8e9d58262/697e94940f728.image.jpg | Purdue Exponent (staff photographer) | unknown, needs-clearance ("01/31/26 Wiley Dining Court")
+wiley-dining-west-gable-russell-st-exponent-2020.jpg | https://www.purdueexponent.org/campus/3-24-20-wiley-dining-hall/image_5d6d8c90-6e27-11ea-8bf3-8beb037d9c94.html | https://bloximages.newyork1.vip.townnews.com/purdueexponent.org/content/tncms/assets/v3/editorial/5/d6/5d6d8c90-6e27-11ea-8bf3-8beb037d9c94/5e7a97f1d1fe1.image.jpg | Purdue Exponent (staff photographer) | unknown, needs-clearance ("3/24/20 Wiley Dining Hall")
+wiley-aerial-esri.jpg | https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer | https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/19/{y}/{x} (z19 tiles stitched, cropped; bounds N 40.4301379 S 40.4279675 W -86.9218004 E -86.9197941; ~0.227 m/px, north up) | Esri, Maxar, Earthstar Geographics, GIS User Community | Esri World Imagery terms, needs-clearance
+wiley-aerial-esri-grid.jpg | (derived from wiley-aerial-esri.jpg) | same tiles with 10 m world grid overlay drawn using the OLD projection (x=(lon+86.91407)*111320*cos(40.42729deg), z=-(lat-40.42729)*110574); prefer recomputing from the lat/lon bounds | Esri, Maxar, Earthstar Geographics | Esri World Imagery terms, needs-clearance
 ```
 
 <!-- alt-ledger:end -->

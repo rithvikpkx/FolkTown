@@ -407,7 +407,7 @@ describe.skipIf(!realWorld)('server bots: campus bake', () => {
     expect(nav.expanded).toBe(0);
   });
 
-  it('bridges what a standing capsule walks into: the WALC atrium joins, the PMU pocket does not', () => {
+  it('bridges what a standing capsule walks into: the WALC atrium and the sunken court join, the PMU pocket does not', () => {
     const { world, level } = realWorld as LoadedWorld;
     const grid = level.nav as BakeNav;
     const plain = new Nav(grid);
@@ -434,6 +434,14 @@ describe.skipIf(!realWorld)('server bots: campus bake', () => {
     const path = createNavPath();
     expect(plain.findPath(65, -29, 65, -15, path)).toBe(false);
     expect(nav.findPath(65, -29, 65, -15, path)).toBe(true);
+    // Union's sunken court, behind cuts two cells wide, joins too.
+    expect(plain.component(213, 249)).toBe(plain.mainComponent);
+    expect(plain.component(229, 249)).not.toBe(plain.mainComponent);
+    expect(nav.spawnable(229, 249)).toBe(true);
+    expect(plain.findPath(213, 249, 229, 249, path)).toBe(false);
+    expect(nav.findPath(213, 249, 229, 249, path)).toBe(true);
+    expect(nav.isWalkable(215, 249) && nav.isWalkable(217, 249)).toBe(true);
+    expect(plain.isWalkable(215, 249) || plain.isWalkable(217, 249)).toBe(false);
     // The PMU pocket behind a low wall stays apart.
     expect(nav.component(255, 261)).toBeGreaterThan(0);
     expect(nav.spawnable(255, 261)).toBe(false);

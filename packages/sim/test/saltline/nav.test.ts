@@ -165,6 +165,20 @@ function flat(list: V[] | null): number[] | null {
   return list ? list.flatMap((p) => [p.x, p.z]) : null;
 }
 
+/** Expects every leg of `path`, starting from (x, z), to run over open cells; returns its end. */
+function openLegs(nav: Nav, path: NavPath, x: number, z: number): number[] {
+  let ax = x;
+  let az = z;
+  for (let i = 0; i < path.length; i++) {
+    const bx = path.xz[i * 2] as number;
+    const bz = path.xz[i * 2 + 1] as number;
+    expect(nav.clearLine(ax, az, bx, bz)).toBe(true);
+    ax = bx;
+    az = bz;
+  }
+  return [ax, az];
+}
+
 const ZONES: Zone[] = [
   { minX: -150, minZ: -120, maxX: 170, maxZ: 130 },
   { minX: -731.3, minZ: -520.85, maxX: -481.1, maxZ: -299.6 },
@@ -481,16 +495,7 @@ describe('nav bridges', () => {
     expect(plain.findPath(3, 1, 25, 11, path)).toBe(false);
     expect(nav.findPath(3, 1, 25, 11, path)).toBe(true);
     // Every leg runs over open cells, so the path goes through the gap.
-    let x = 3;
-    let z = 1;
-    for (let i = 0; i < path.length; i++) {
-      const px = path.xz[i * 2] as number;
-      const pz = path.xz[i * 2 + 1] as number;
-      expect(nav.clearLine(x, z, px, pz)).toBe(true);
-      x = px;
-      z = pz;
-    }
-    expect([x, z]).toEqual([25, 11]);
+    expect(openLegs(nav, path, 3, 1)).toEqual([25, 11]);
 
     // Deterministic, and `navFor` builds one bridged nav per grid.
     const again = new Nav(grid, world);
@@ -503,6 +508,59 @@ describe('nav bridges', () => {
     expect(shared).toBe(navFor(world));
     expect(shared?.bridges).toBe(1);
     expect(navFor(createWorld())).toBeNull(); // no level, so no grid
+  });
+
+  it('opens a two-cell cut the capsule walks through, but not past a low wall or three cells', () => {
+    const rows = [
+      '.......##.....',
+      '.......##.....',
+      '.......##.....',
+      '.......gg.....',
+      '.......##.....',
+      '.......##.....',
+    ];
+    const { grid, world } = drawnWorld(rows);
+    const plain = new Nav(grid);
+    expect(plain.components).toBe(2);
+    expect(plain.spawnable(25, 11)).toBe(false);
+
+    const nav = new Nav(grid, world);
+    expect(nav.bridges).toBe(2);
+    expect(nav.joined).toBe(30);
+    expect(nav.components).toBe(1);
+    expect(nav.isWalkable(15, 7)).toBe(true); // the cut's two cells
+    expect(nav.isWalkable(17, 7)).toBe(true);
+    expect(nav.isWalkable(15, 9)).toBe(false); // the wall beside them
+    expect(nav.isWalkable(17, 5)).toBe(false);
+    expect(nav.spawnable(25, 11)).toBe(true);
+    const path = createNavPath();
+    expect(plain.findPath(3, 1, 25, 11, path)).toBe(false);
+    expect(nav.findPath(3, 1, 25, 11, path)).toBe(true);
+    expect(openLegs(nav, path, 3, 1)).toEqual([25, 11]);
+    expect(new Nav(grid, world).bridges).toBe(2);
+
+    // A 1 m wall in either cell of the cut keeps it shut.
+    for (const cut of ['lg', 'gl']) {
+      const low = drawnWorld(rows.map((row) => row.replace('gg', cut)));
+      const shut = new Nav(low.grid, low.world);
+      expect(shut.bridges).toBe(0);
+      expect(shut.components).toBe(2);
+      expect(shut.spawnable(25, 11)).toBe(false);
+    }
+
+    // Three cells is past the rule's reach, even with nothing in the way.
+    const wide = drawnWorld([
+      '......###.....',
+      '......###.....',
+      '......###.....',
+      '......ggg.....',
+      '......###.....',
+      '......###.....',
+    ]);
+    const far = new Nav(wide.grid, wide.world);
+    expect(far.bridges).toBe(0);
+    expect(far.components).toBe(2);
+    expect(far.spawnable(25, 11)).toBe(false);
   });
 
   it('leaves a walled-in pocket and a one-way drop apart', () => {

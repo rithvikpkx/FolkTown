@@ -17,15 +17,16 @@
  *   original's answer, instead of searching all of the start's component first.
  * - Given the collision world (`navFor(world)`, or `new Nav(grid, world)`), construction first
  *   bridges islands. The bake blocks every cell under a building footprint or a tree, which cuts
- *   some places people walk into (the WALC atrium, courtyards) off from the rest of the campus. A
- *   blocked cell between an island and the main component (the largest) opens when a standing
- *   capsule, moved by the world's `moveCapsule` at walking speed, walks from the island through
- *   the cell's centre into the main component and back again. `moveCapsule` meets every box
- *   between step height and standing height, so a walk that passes has standing headroom, and
- *   low walls and one-way drops fail it. Rounds repeat while cells open, so an island behind a
- *   joined island joins too; walled-in pockets stay apart. `spawnable` then tells whether a point
- *   can reach the rest of the map. The bridged cells live in a copy: the bake's grid is unchanged.
- *   Bridging the campus takes 30–50 ms, once per process: `navFor` shares one `Nav` per grid.
+ *   some places people walk into (the WALC atrium, Union's sunken court) off from the rest of the
+ *   campus. A run of one or two blocked cells between an island and the main component (the
+ *   largest) opens when a standing capsule, moved by the world's `moveCapsule` at walking speed,
+ *   walks from the island through the run's cell centres into the main component and back again.
+ *   `moveCapsule` meets every box between step height and standing height, so a walk that passes
+ *   has standing headroom, and low walls and one-way drops fail it. Rounds repeat while cells
+ *   open, so an island behind a joined island joins too; walled-in pockets stay apart.
+ *   `spawnable` then tells whether a point can reach the rest of the map. The bridged cells live
+ *   in a copy: the bake's grid is unchanged. Bridging the campus takes 40–70 ms, once per
+ *   process: `navFor` shares one `Nav` per grid.
  *
  * Differences from the original:
  * - points are plain x/z numbers (no three.js `Vector3`, no y);
@@ -93,6 +94,10 @@ const TURN = 6.2832;
 const REACH = 0.35;
 /** Bridging: ticks a walk gets per leg on top of twice the leg's walking time. */
 const SPARE_TICKS = 30;
+/** Bridging, `touches`: a neighbour lies on an island. */
+const ISLAND = 1;
+/** Bridging, `touches`: a neighbour is a fresh cell of the main component. */
+const FRESH = 2;
 
 export class Nav {
   readonly grid: BakeNav;
@@ -452,50 +457,97 @@ export class Nav {
   }
 
   /**
-   * One bridging round: opens each blocked cell next to an island and to a `fresh` cell of the
-   * main component when every island next to it passes `crosses`. Cells opened in the round keep
-   * component 0 until the caller relabels, so they don't count as neighbours yet. Returns how many
-   * cells opened.
+   * One bridging round. Scans the blocked cells next to an island in index order. Such a cell
+   * opens alone when it also touches a `fresh` cell of the main component and `crosses` passes;
+   * otherwise it opens with the first blocked neighbour (left, right, down, up) for which the pair
+   * touches a fresh cell and `crosses` passes. Cells opened in the round keep component 0 until
+   * the caller relabels, so they count as neither island nor main yet. Returns how many cells
+   * opened.
    */
   private openGaps(walker: GapWalker, main: number, fresh: Uint8Array): number {
-    const w = this.w;
     const n = this.comp.length;
     const blocked = this.blocked;
-    const comp = this.comp;
-    const nb = new Int32Array(4);
     let opened = 0;
     for (let g = 0; g < n; g++) {
       if (!blocked[g]) continue;
-      const x = g % w;
-      let k = 0;
-      if (x > 0) nb[k++] = g - 1;
-      if (x < w - 1) nb[k++] = g + 1;
-      if (g >= w) nb[k++] = g - w;
-      if (g + w < n) nb[k++] = g + w;
-      let island = false;
-      let near = false;
-      for (let i = 0; i < k; i++) {
-        const j = nb[i] as number;
-        const c = comp[j] as number;
-        if (c === main) near ||= fresh[j] === 1;
-        else if (c !== 0) island = true;
-      }
-      if (island && near && this.crosses(walker, g, nb, k, main)) {
+      let k = this.gather(walker, g, -1);
+      const bits = this.touches(walker, k, main, fresh);
+      if ((bits & ISLAND) === 0) continue;
+      if ((bits & FRESH) !== 0 && this.crosses(walker, g, -1, k, main)) {
         blocked[g] = 0;
         opened++;
+        continue;
+      }
+      for (let d = 0; d < 4; d++) {
+        const h = this.step(g, d);
+        if (h < 0 || !blocked[h]) continue;
+        k = this.gather(walker, g, h);
+        if ((this.touches(walker, k, main, fresh) & FRESH) === 0) continue;
+        if (this.crosses(walker, g, h, k, main)) {
+          blocked[g] = 0;
+          blocked[h] = 0;
+          opened += 2;
+          break;
+        }
       }
     }
     return opened;
   }
 
+  /** Cell `i`'s neighbour to the left, right, below or above (`d` 0 to 3); -1 off the grid. */
+  private step(i: number, d: number): number {
+    const w = this.w;
+    if (d === 0) return i % w > 0 ? i - 1 : -1;
+    if (d === 1) return i % w < w - 1 ? i + 1 : -1;
+    if (d === 2) return i >= w ? i - w : -1;
+    return i + w < this.comp.length ? i + w : -1;
+  }
+
   /**
-   * Every island among gap cell `g`'s neighbours `nb[0..k)` has a cell from which the capsule
-   * walks through `g`'s centre into a main-component neighbour, and back.
+   * Lists the neighbours of gap cell `g` (`side` 0) and, unless it is -1, of `h` (`side` 1) in the
+   * walker's `nb`, leaving out the run's own cells, and returns how many.
    */
-  private crosses(walker: GapWalker, g: number, nb: Int32Array, k: number, main: number): boolean {
+  private gather(walker: GapWalker, g: number, h: number): number {
+    const nb = walker.nb;
+    const side = walker.side;
+    let k = 0;
+    for (let d = 0; d < 4; d++) {
+      const j = this.step(g, d);
+      if (j < 0 || j === h) continue;
+      nb[k] = j;
+      side[k++] = 0;
+    }
+    for (let d = 0; h >= 0 && d < 4; d++) {
+      const j = this.step(h, d);
+      if (j < 0 || j === g) continue;
+      nb[k] = j;
+      side[k++] = 1;
+    }
+    return k;
+  }
+
+  /** `ISLAND` when one of the walker's `nb[0..k)` lies on an island, plus `FRESH` when one is a fresh main cell. */
+  private touches(walker: GapWalker, k: number, main: number, fresh: Uint8Array): number {
     const comp = this.comp;
-    const gx = this.cellX(g);
-    const gz = this.cellZ(g);
+    let bits = 0;
+    for (let i = 0; i < k; i++) {
+      const j = walker.nb[i] as number;
+      const c = comp[j] as number;
+      if (c === main) bits |= fresh[j] === 1 ? FRESH : 0;
+      else if (c !== 0) bits |= ISLAND;
+    }
+    return bits;
+  }
+
+  /**
+   * Every island next to the run of gap cells `g` and, unless it is -1, `h` (the walker's
+   * `nb[0..k)`, from `gather`) has a cell from which the capsule walks the whole run into a
+   * main-component cell next to the run's other end, and back.
+   */
+  private crosses(walker: GapWalker, g: number, h: number, k: number, main: number): boolean {
+    const comp = this.comp;
+    const nb = walker.nb;
+    const side = walker.side;
     for (let i = 0; i < k; i++) {
       const c = comp[nb[i] as number] as number;
       if (c === 0 || c === main) continue;
@@ -504,21 +556,51 @@ export class Nav {
       if (decided) continue;
       let pass = false;
       for (let a = i; a < k && !pass; a++) {
-        const ca = nb[a] as number;
-        if (comp[ca] !== c) continue;
-        const ax = this.cellX(ca);
-        const az = this.cellZ(ca);
+        if (comp[nb[a] as number] !== c) continue;
+        // Walk from the island's end of the run to the other end: the main cell lies beside that.
+        const fromG = side[a] === 0;
+        let first = g;
+        let second = -1;
+        let end = 0;
+        if (h >= 0) {
+          first = fromG ? g : h;
+          second = fromG ? h : g;
+          end = fromG ? 1 : 0;
+        }
         for (let b = 0; b < k && !pass; b++) {
-          const cb = nb[b] as number;
-          if (comp[cb] !== main) continue;
-          const bx = this.cellX(cb);
-          const bz = this.cellZ(cb);
-          pass = walker.walks(ax, az, gx, gz, bx, bz) && walker.walks(bx, bz, gx, gz, ax, az);
+          if (comp[nb[b] as number] !== main || side[b] !== end) continue;
+          pass = this.walksBoth(walker, nb[a] as number, first, second, nb[b] as number);
         }
       }
       if (!pass) return false;
     }
     return true;
+  }
+
+  /**
+   * The capsule walks from cell `a` through the centres of `first` and, unless it is -1,
+   * `second` to cell `b`, and back.
+   */
+  private walksBoth(
+    walker: GapWalker,
+    a: number,
+    first: number,
+    second: number,
+    b: number,
+  ): boolean {
+    const way = walker.way;
+    let m = 0;
+    way[m++] = this.cellX(a);
+    way[m++] = this.cellZ(a);
+    way[m++] = this.cellX(first);
+    way[m++] = this.cellZ(first);
+    if (second >= 0) {
+      way[m++] = this.cellX(second);
+      way[m++] = this.cellZ(second);
+    }
+    way[m++] = this.cellX(b);
+    way[m++] = this.cellZ(b);
+    return walker.walks(m / 2, false) && walker.walks(m / 2, true);
   }
 
   /** A* from cell s to cell e; leaves the path's cells in `cells` and returns their count (0: none). */
@@ -691,6 +773,11 @@ function largest(sizes: Int32Array): number {
  * walking speed, steering straight at each point like a bot and falling under gravity.
  */
 class GapWalker {
+  /** The walk's points, x and z interleaved: a cell, the run's cells, a cell. */
+  readonly way = new Float64Array(8);
+  /** A run's neighbour cells (from `Nav.gather`), and which run cell each one touches. */
+  readonly nb = new Int32Array(8);
+  readonly side = new Uint8Array(8);
   private readonly world: NavWorld;
   private readonly move: Readonly<MoveTuning>;
   private readonly pos: Vec3 = { x: 0, y: 0, z: 0 };
@@ -704,20 +791,29 @@ class GapWalker {
   }
 
   /**
-   * Stands on the floor at (ax, az), the highest one up to a metre above the ground, and walks
-   * through (gx, gz) to (bx, bz); true when it gets there.
+   * Stands on the floor at the first of `way`'s `points` (the last when `reverse`), the highest
+   * floor up to a metre above the ground, and walks through the others in turn; true when it gets
+   * to the end.
    */
-  walks(ax: number, az: number, gx: number, gz: number, bx: number, bz: number): boolean {
+  walks(points: number, reverse: boolean): boolean {
     const world = this.world;
-    this.pos.x = ax;
-    const ground = world.groundHeight(ax, az, Number.NEGATIVE_INFINITY);
-    this.pos.y = world.groundHeight(ax, az, ground + 1);
-    this.pos.z = az;
+    const way = this.way;
+    const s = reverse ? points - 1 : 0;
+    const x = way[2 * s] as number;
+    const z = way[2 * s + 1] as number;
+    this.pos.x = x;
+    const ground = world.groundHeight(x, z, Number.NEGATIVE_INFINITY);
+    this.pos.y = world.groundHeight(x, z, ground + 1);
+    this.pos.z = z;
     this.vel.x = 0;
     this.vel.y = 0;
     this.vel.z = 0;
     this.grounded = true;
-    return this.leg(gx, gz) && this.leg(bx, bz);
+    for (let i = 1; i < points; i++) {
+      const p = reverse ? points - 1 - i : i;
+      if (!this.leg(way[2 * p] as number, way[2 * p + 1] as number)) return false;
+    }
+    return true;
   }
 
   /** Walks to within `REACH` of (x, z), given twice the walking time plus `SPARE_TICKS`. */

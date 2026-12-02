@@ -63,7 +63,7 @@ log.info(
     `${world.counts.boxes} boxes, ${world.counts.prisms} prisms, ${world.counts.arenas} arenas) ` +
     `from ${world.dir}`,
 );
-// Build the bots' nav now (30–50 ms with bridging) rather than in the first bot think of the first
+// Build the bots' nav now (40–70 ms with bridging) rather than in the first bot think of the first
 // room; every room on this world shares it.
 navFor(world.world);
 

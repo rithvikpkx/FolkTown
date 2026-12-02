@@ -1623,19 +1623,48 @@ ${ge}`,
         },
         async onLevelReady() {
           i.shadowMap.needsUpdate = !0;
+          // team world: per-step timings for the load timeline (window.__bootT.lr)
+          const lr = (window.__bootT && (window.__bootT.lr = {})) || {}, t0 = performance.now();
+          // team world (perf): the interior cube capture (~1 s on the hifi map) only matters inside the interior; when the camera
+          // opens outside it (with a 30 m margin) it runs ~2.5 s after ready instead, and the interior-env programs are compiled
+          // in parallel then. ?interior=sync restores the old order.
+          const ib0 = n.level && n.level.interiorBoxes && n.level.interiorBoxes[0], cp0 = a.getWorldPosition(new K()),
+            deferJ = !!ib0 && !/[?&]interior=sync/.test(location.search) && !(cp0.x > ib0.min.x - 30 && cp0.x < ib0.max.x + 30 && cp0.z > ib0.min.z - 30 && cp0.z < ib0.max.z + 30);
+          if (deferJ)
+            setTimeout(() => {
+              const t2 = performance.now();
+              try {
+                J();
+                if (Q.interiorEnv) {
+                  const G = r.environment;
+                  r.environment = Q.interiorEnv;
+                  try {
+                    (M && i.setRenderTarget(g), i.compileAsync(r, l).catch(() => {}));
+                  } finally {
+                    ((r.environment = G), i.setRenderTarget(null));
+                  }
+                }
+              } catch (G) {
+                console.error("[render] interior probe failed: " + ((G && G.stack) || G));
+              }
+              lr.probeLate = Math.round(performance.now() - t2);
+            }, 2500);
           try {
-            J();
+            deferJ || J();
           } catch (G) {
             console.error("[render] interior probe failed: " + ((G && G.stack) || G));
           }
+          lr.probe = Math.round(performance.now() - t0);
           try {
-            if ((M && i.setRenderTarget(g), await i.compileAsync(r, a), Q.interiorEnv)) {
+            if ((M && i.setRenderTarget(g), await i.compileAsync(r, a), (lr.compile = Math.round(performance.now() - t0) - lr.probe), Q.interiorEnv && !deferJ)) {
               let G = r.environment;
               r.environment = Q.interiorEnv;
+              const t1 = performance.now();
               try {
                 i.compile(r, l);
               } finally {
                 r.environment = G;
+                lr.interiorCompile = Math.round(performance.now() - t1);
               }
             }
           } catch {}

@@ -36,7 +36,7 @@ import { buildRoads } from './roads.js';
 import { installViewpoints } from './viewpoints.js';
 import { createArenas } from './arena.js';
 import { installPrewarm } from './prewarm.js';
-import { installProbes } from './probes.js';
+import { installProbes, assignProbes } from './probes.js';
 
 const BASE = import.meta.env.BASE_URL + 'campus/';
 const param = (k) => new URLSearchParams(location.search).get(k);
@@ -106,11 +106,15 @@ export async function buildHifi(G, zone, { walk = false } = {}) {
   // dome's own horizon colour, so the world fades into the sky instead of ending in a line. ?haze=<k> overrides the ground value.
   const tune = G.render && G.render.tune;
   // the camera as last rendered (shot / fly overrides move it after level.update): an empty mesh records it
-  const camSeen = { position: G.camera ? G.camera.position.clone() : new Vector3() };
+  const camSeen = { position: G.camera ? G.camera.position.clone() : new Vector3(), pv: null, frame: 0 };
   {
     const eye = new Mesh(new BufferGeometry(), new MeshBasicMaterial()); eye.frustumCulled = false; eye.name = 'hifi_cam_probe';
     eye.geometry.setDrawRange(0, 0);
-    eye.onBeforeRender = (r, sc, cam) => { if (cam === G.camera) camSeen.position.copy(cam.position); };
+    eye.onBeforeRender = (r, sc, cam) => {
+      if (cam !== G.camera) return;
+      camSeen.position.copy(cam.position); camSeen.frame++;
+      (camSeen.pv = camSeen.pv || cam.projectionMatrix.clone()).multiplyMatrices(cam.projectionMatrix, cam.matrixWorldInverse); // hotspot culling
+    };
     root.add(eye);
   }
   let atmo = () => {};
@@ -198,7 +202,17 @@ export async function buildHifi(G, zone, { walk = false } = {}) {
   if (walcMod) for (const s of walcMod.WALC_SOLIDS) { const y = terrain.footprintBaseY(s); G.physics.addPrism(flat(s), y - 2, y + 12, { surface: 'concrete', noNav: true }); }
   if (plaza) for (const s of plaza.group.solids) { const y = terrain.footprintBaseY(s); G.physics.addPrism(flat(s), y - 2, y + 0.8, { surface: 'concrete', noNav: true }); }
   const HIDE = +param('hide') || 650;
-  installHotspots(G, root, hot, { hide: HIDE });
+  // late (lod.defer) modules: block the nav grid, add walk solids / floors, give glossy materials their reflection probe
+  const onLate = (l) => {
+    const one = { list: [l] };
+    if (nav && nav.block) { nav.block(navFootprints(one)); carveNav(nav, one); }
+    if (walk && G.walkSolids) {
+      G.walkSolids.push(...l.solids.map((s) => withBB(s.poly)));
+      G.walkFloor = makeWalkFloor(hot, terrain, [walcMod && walcMod.walcFloor, plaza && plaza.mod.plazaFloor].filter(Boolean));
+    }
+    if (G.campusProbes) assignProbes([l.group], G.campusProbes.map((p) => p.texture));
+  };
+  installHotspots(G, root, hot, { hide: HIDE, onLate, seen: camSeen });
 
   // nav: everything solid + water
   t = performance.now();
@@ -210,7 +224,19 @@ export async function buildHifi(G, zone, { walk = false } = {}) {
   G.physics.nav = nav;
   lap('nav', t);
   const spawnPos = (p) => ({ pos: new Vector3(p.x, terrain.heightAt(p.x, p.z), p.z), type: 'ground' });
-  const enemySpawns = [...zone.spawns.filter((s) => nav.isWalkable(s.x, s.z)).map(spawnPos), ...nav.lattice(40).map(spawnPos)];
+  // enemy spawns: the whole-map list (zone spawns + a 40 m nav lattice, ~10k points) is kept aside and level.enemySpawns holds
+  // only the points within SPAWN_R of the player (at least the nearest 24), refreshed about once a second: game/loop.js scores
+  // every listed point with a line-of-sight ray per spawn, and bots should not appear kilometres away
+  const spawnAll = [...zone.spawns.filter((s) => nav.isWalkable(s.x, s.z)).map(spawnPos), ...nav.lattice(40).map(spawnPos)];
+  const enemySpawns = [], SPAWN_R = 260;
+  const nearSpawns = (x, z) => {
+    enemySpawns.length = 0;
+    for (const s of spawnAll) if ((s.pos.x - x) ** 2 + (s.pos.z - z) ** 2 < SPAWN_R * SPAWN_R) enemySpawns.push(s);
+    if (enemySpawns.length < 24) {
+      const near = spawnAll.map((s) => [(s.pos.x - x) ** 2 + (s.pos.z - z) ** 2, s]).sort((a, c) => a[0] - c[0]).slice(0, 24);
+      enemySpawns.length = 0; for (const [, s] of near) enemySpawns.push(s);
+    }
+  };
 
   // street layer
   t = performance.now();
@@ -249,6 +275,8 @@ export async function buildHifi(G, zone, { walk = false } = {}) {
   if (roads) { t = performance.now(); roads.update({ position: new Vector3(start.x, terrain.heightAt(start.x, start.z) + 1.7, start.z) }, 1e9); lap('roadTiles', t); }
   // the camera as last rendered starts at the spawn (the probe updates it every frame)
   camSeen.position.set(start.x, terrain.heightAt(start.x, start.z) + 1.7, start.z);
+  nearSpawns(start.x, start.z);
+  let spF = 0;
 
   // prewarm: upload textures + compile materials of the whole level (hidden LODs and culled hotspots too) behind the loading screen
   const warm = param('prewarm') === '0' ? null : installPrewarm(G, root);
@@ -289,6 +317,7 @@ export async function buildHifi(G, zone, { walk = false } = {}) {
     update() {
       follow();
       pickInterior();
+      if (++spF % 60 === 0) { const pp = (G.player && G.player.pos) || camSeen.position; nearSpawns(pp.x, pp.z); }
       if (roads) roads.update(camSeen); // streamed road tiles (not in G.campusTick: other modules reset that list)
       if (ground.update) ground.update(camSeen);
       atmo();

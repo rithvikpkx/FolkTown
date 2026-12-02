@@ -61,7 +61,7 @@ export async function build() {
   };
   const glaze = (f, s0, y0, s1, y1, o = {}) => {
     const dep = o.dep ?? 0.16, n = o.cols ?? Math.max(1, Math.round((s1 - s0) / 1.6)), xs = Array.from({ length: n + 1 }, (_, i) => s0 + ((s1 - s0) * i) / n), ys = [y0, ...(o.rows ?? []), y1];
-    for (let i = 0; i < n; i++) for (let j = 0; j + 1 < ys.length; j++) K.pane(f, xs[i], ys[j], xs[i + 1], ys[j + 1], -dep, { tint: o.tint ?? [0.19, 0.24, 0.28], blinds: o.blinds ?? 0.3 });
+    for (let i = 0; i < n; i++) for (let j = 0; j + 1 < ys.length; j++) K.pane(f, xs[i], ys[j], xs[i + 1], ys[j + 1], -dep, { tint: o.tint ?? [0.3, 0.37, 0.42], blinds: o.blinds ?? 0.22 });
     bars(f, xs, ys, -dep + 0.04, o.fw ?? 0.06, o.deep);
   };
   const strips = (a, b, w = 1.5, gap = 0.95, m = 0.45) => { const n = Math.max(0, Math.floor((b - a - 2 * m + gap) / (w + gap))), st = (a + b) / 2 - (n * w + (n - 1) * gap) / 2; return Array.from({ length: n }, (_, i) => [st + i * (w + gap), st + i * (w + gap) + w]); };
@@ -213,9 +213,16 @@ export async function build() {
   { // State Street walk and bioswale (native planting, small birches) along the south face
     const f = FS[0], P = (s, o) => { const p = f.P(s, 0, o); return [p[0], p[2]]; };
     K.fillPoly(B.conc, [P(26, 0), P(f.L, 0), P(f.L, 2.2), P(26, 2.2)], 0.05, 0.3);
-    K.fillPoly(B.mulch, [P(1.5, 0.3), P(26, 0.3), P(26, 2.2), P(f.L - 1.5, 2.4), P(f.L - 1.5, 7.0), P(1.5, 7.0)], 0.045, 0.5);
-    const pts = []; for (let s = 2.2; s < f.L - 2; s += 1.25) for (const o of [1.0, 2.6, 4.2, 5.8]) if (!(s > 26 && o < 2.4)) pts.push(P(s + (o % 2.5) * 0.3, o + (Math.sin(s * 3.1 + o) * 0.25)));
-    K.shrubs(pts, 0.42, 0.55);
+    K.fillPoly(B.mulch, [P(1.0, 0.3), P(26, 0.3), P(26, 2.2), P(f.L - 1.5, 2.4), P(f.L - 1.5, 7.0), P(18, 7.0), P(14, 9.5), P(1.0, 9.5)], 0.045, 0.5);
+    const pts = []; for (let s = 2.2; s < f.L - 2; s += 1.25) for (const o of [1.0, 2.6, 4.2, 5.8, 7.3, 8.7]) if (!(s > 26 && o < 2.4) && (o < 6.5 || s < 14)) pts.push(P(s + (o % 2.5) * 0.3, o + (Math.sin(s * 3.1 + o) * 0.25)));
+    K.shrubs(pts, 0.58, 0.75); // lush native bed (arch163): dense mounds plus taller clumps between
+    const tall = []; for (let s = 2.8; s < f.L - 2; s += 2.1) for (const o of [1.8, 4.9]) if (!(s > 26 && o < 2.4)) tall.push(P(s + Math.sin(s) * 0.4, o + 0.4)); K.shrubs(tall, 0.5, 1.15);
+  }
+  { // corner planting by the entrance walk (arch163: lush native bed SW of the door)
+    const bed = [[-734.5, 297.4], [-724.1, 297.2], [-724.1, 299.6], [-729.0, 299.7], [-734.5, 300.6]];
+    K.fillPoly(B.mulch, bed, 0.045, 0.5);
+    const pts = []; for (let x = -733.9; x < -724.6; x += 0.95) for (const z of [297.95, 298.95, 299.85]) if (z < 299.4 || x < -729.4) pts.push([x + Math.sin(x * 2.3 + z) * 0.2, z]);
+    K.shrubs(pts, 0.55, 0.8); K.shrubs([[-732.6, 298.7], [-730.1, 298.4], [-727.4, 298.6], [-725.2, 298.3]], 0.6, 1.25);
   }
   const birch = [[-765, 309.2], [-757.3, 307.3], [-749.5, 305.5], [-741.6, 303.4], [-736.5, 302.1], [-761.5, 308.3]].map(([x, z]) => [x, z, 'pear', 0.62]);
   { // playground: shade sail, sand pit, slide tower, shed, playhouse, picnic table, picket fence

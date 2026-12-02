@@ -1,0 +1,3 @@
+windsor-warren | reference/alt/windsor/warren-db-apex-pavilion-from-drive-looking-NE.jpg | tools/shots/hs-dw-windsor-warren.png
+fowler-entrance-sbs | reference/alt/fowler/arch128-fowler-house-entrance.jpg | tools/shots/hs-dw-fowler-a.png
+hanley-entrance-sbs | reference/alt/hanley/arch163-hanley-entrance.jpg | tools/shots/hs-dw-hanley-a.png

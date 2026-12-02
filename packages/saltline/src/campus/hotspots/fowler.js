@@ -37,9 +37,9 @@ const Y = { bw0: 0.4, bw1: 1.36, wt0: 1.42, wt1: 1.76, ffl: 1.72, s1: 2.72, h1: 
 
 export async function build() {
   const K = kit('fowler', {
-    brick: std({ map: brickTex(73, [128, 60, 42]), roughness: 0.92 }), // red-brown with dark headers (arch128)
-    brickP: std({ map: brickTex(74, [98, 46, 34]), roughness: 0.94 }), // header-rich spandrel panels
-    brickN: std({ map: brickTex(75, [138, 78, 56]), roughness: 0.92 }), // later additions: lighter, browner
+    brick: std({ map: brickTex(73, [100, 50, 46], '#57504b'), roughness: 0.93 }), // dark brown-purple, dark mortar (arch128; coordinator review)
+    brickP: std({ map: brickTex(74, [80, 38, 36], '#4d4743'), roughness: 0.94 }), // header-rich spandrel panels
+    brickN: std({ map: brickTex(75, [118, 66, 54], '#6a625b'), roughness: 0.92 }), // later additions: lighter, browner
     farW: std({ map: farTex({ wall: '#7f4232', win: '#2c3136', frame: '#cfc6b0', bay: 2.7, storey: 4.3, ww: 1.3, wh: 2.4, sill: 0.7 }), roughness: 0.9 }),
     farN: std({ map: farTex({ wall: '#8a5038', win: '#30373d', frame: '#9a9890', bay: 3.0, storey: 4.2, ww: 1.8, wh: 1.6, sill: 0.9 }), roughness: 0.9 }),
     roof: clayTile(0xa0a8ae), // weathered clay barrel tile, reads brown from the air (ortho)

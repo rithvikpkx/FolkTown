@@ -19,7 +19,7 @@ The stack is fixed as below. Free-tier figures were read from each provider's ow
 | Player data, leaderboards, avatars | A SQLite file and an image folder on the game server's own disk. On DanBot, that means the server's disk plus panel backups | No separate database service. Needed from Stage 4 |
 | Identity | A typed name plus a random device token kept in the browser | No login provider to run. A proper login can be added later if it is ever needed |
 | Site hosting | Vercel (Hobby) | Static files only |
-| Addresses | `<domain>` for the site and `play.<domain>` for the game server. Until the domain exists, the site is at `https://folktown.vercel.app` | A new domain for FolkTown, with DNS on Cloudflare. The owner buys it; it is not chosen yet. `rithvik.si` is not used |
+| Addresses | `<domain>` for the site and `play.<domain>` for the game server. Until the domain exists, the site is at `https://folktown.vercel.app` and the game server at `wss://folktown.duckdns.org:8624` | A new domain for FolkTown, with DNS on Cloudflare. The owner buys it; it is not chosen yet. `rithvik.si` is not used |
 | Map tools | TypeScript scripts, plus one Python step for LiDAR heights | LiDAR rasters are far easier to read with Python's geospatial libraries |
 | Benchmark and screenshots | Headless Chrome driven over its debugging protocol | Already working in `reference/` |
 
@@ -46,16 +46,19 @@ Small paid services are acceptable where they can be reused for other personal p
 
 ### Game server: DanBot Hosting
 
-Checked on 1 December 2026.
+Checked on 1 December 2026. The server details are from the first deploys, on 2 December 2026.
 
-- The game server runs in the owner's donator slot on DanBot Hosting's donator gaming node. DanBot staff set it up by hand on their Pterodactyl panel, as an AIO or Node.js server. Both types include Node.js. The slot is already paid for.
-- Staff-made servers have no published limits, so the setup script reads them from the panel API. For comparison, DanBot's bot creates gaming servers with 6 GB RAM, no CPU cap and 5 ports. The game server needs about 0.3 GB and well under one CPU thread.
+- The game server runs in the owner's donator slot on DanBot Hosting's donator gaming node: an AIO server named "AIO" on the Dono-03 node, at `dono-03.danbot.host:8624`. DanBot staff set it up by hand on their Pterodactyl panel. It runs the panel's Node 26 image with the startup command `node server.mjs`. The slot is already paid for.
+- Staff-made servers have no published limits, so the setup script reads them from the panel API. For comparison, DanBot's bot creates gaming servers with 6 GB RAM, no CPU cap and 5 ports. In the server bench (`pnpm net:bench`) on an Apple M5 Pro, four full Rooms of 8 people and 8 Bots used 65–116 MB of memory and 0.22 ms of CPU per Tick on average, well under one CPU thread.
 - The server listens on the port the panel allocates (`SERVER_PORT`). It is one bundle, `server.mjs`, for Node 20.12 or later, plus the two collision files.
-- `tools/net/danbot-setup.sh` is run once. It saves the server ID and a client API key in `.env.deploy`, sets the startup variable, reads the limits and the ping, and sets up TLS. After that, `pnpm deploy:server` deploys through the panel's client API.
-- TLS: Cloudflare proxies the game server's hostname to the server's port, through an Origin Rule, with an origin certificate on the server. Cloudflare proxies WebSockets on every plan. The panel's Domains tab is the fallback.
-- No transfer limit is documented. A full room uses about 2 Mbit/s, or about 0.75 GB an hour.
-- The node's CPU is shared with other servers. DanBot's FAQ (updated 25 November 2026) still says the gaming nodes have "no ETA on their return", although this server exists.
-- One server, no redundancy. A deploy restarts it and ends the matches in progress; clients reconnect to a fresh room.
+- `pnpm net:setup` (`tools/net/danbot-setup.sh`) is run once. It saves the server ID and a client API key in `.env.deploy`, sets the startup variable, reads the limits and the ping, and sets up TLS. After that, `pnpm deploy:server` deploys through the panel's client API. `docs/multiplayer.md` has the details.
+- TLS comes in stages, chosen by `TLS_ROUTE` in `.env.deploy`:
+  - The first deploy, `none`: plain `ws://dono-03.danbot.host:8624`. Browsers allow that only from `http` pages, such as local development, so the live site could not use it.
+  - Today, `direct`: the server serves `wss://folktown.duckdns.org:8624` itself. `folktown.duckdns.org` is a free DuckDNS name in the owner's account, pointing at the node (82.38.134.56). Its certificate is a free Let's Encrypt one, issued with `acme.sh` through a DNS challenge: DanBot gives the server only its allocated port, with no port 80 or 443, so the other ways of proving the name are impossible. It expires on 2 March 2027 and is renewed by hand; `docs/multiplayer.md` has the steps.
+  - The target, `cloudflare`: Cloudflare proxies `play.<domain>` on port 443 to the server's port, through an Origin Rule, with an origin certificate on the server. Cloudflare proxies WebSockets on every plan. The panel's Domains tab (`domains`) is the fallback.
+- No transfer limit is documented. Each person receives about 11.3 KB/s, so a full room of 16 people uses about 1.5 Mbit/s, or about 0.7 GB an hour.
+- The node's CPU is shared with other servers, and a Tick costs far more there. In a 15-minute soak against the live server, 15 bot clients gave an average Tick of 1.345 ms, over the 1 ms budget, with 1.43% of Ticks late or skipped. Per player, that is about 13 times the cost on an Apple M5 Pro, though still only about 8% of one core, and everything players notice stayed within budget (`docs/known-gaps.md`, row 103). DanBot's FAQ (updated 25 November 2026) still says the gaming nodes have "no ETA on their return", although this server exists and runs the game.
+- One server, no redundancy. A deploy restarts it, but the Rooms survive: the old process saves them as it drains, the new one restores them, and players come back to the same Room, Seat and score after a few seconds. A crash or a force-stop loses them (`docs/known-gaps.md`, row 76).
 
 Alternatives looked at:
 

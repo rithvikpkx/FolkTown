@@ -184,7 +184,7 @@ This is what keeps later stages cheap: the same `sim` runs in the browser for si
 
 - Fixed time step, 60 per second, independent of frame rate. The client interpolates between steps.
 - Player controller: in the Stage-1 `sim`, a circle with a height range against building footprint edges. Walk, sprint, crouch, jump.
-- Collision data is baked, not taken from render meshes, so the server can load it. The Stage-1 `sim` uses footprint edges with heights, plus simple shapes for props, baked by `map-tools`. Online play uses a bake of Saltline's live physics world instead, made with `pnpm net:bake` and checked against that world to within 1 mm. The bake is deterministic: hotspots start building in a fixed order (by module id), so the same source always gives the same bytes.
+- Collision data is baked, not taken from render meshes, so the server can load it. The Stage-1 `sim` uses footprint edges with heights, plus simple shapes for props, baked by `map-tools`. Online play uses a bake of Saltline's live physics world instead, made with `pnpm net:bake` and checked against that world to within 1 mm. The bake is deterministic: hotspots start building in a fixed order (the `union` and `mackey` pads first, then by module id), so the same source always gives the same bytes.
 - Weapons: instant-hit with spread, recoil pattern and damage falloff. Thrown and launched projectiles with gravity and bounce.
 - Physics scope: character movement, projectiles, and light props that can be knocked over (cones, bins). No general rigid-body engine until something needs it.
 - Bots: a state machine (patrol, chase, attack, take cover) over a navigation graph baked from walkable areas.
@@ -243,7 +243,7 @@ Each stage ends deployed or runnable, benchmarked, and playable. Sizes are relat
 
 - `server` package, rooms, join by link with a typed name.
 - Prediction, correction, interpolation, rewound hit checks.
-- Deploy: site on Vercel at `<domain>`, the new FolkTown domain (today `https://folktown.vercel.app`); server on DanBot Hosting at `play.<domain>`.
+- Deploy: site on Vercel at `<domain>`, the new FolkTown domain (today `https://folktown.vercel.app`); server on DanBot Hosting at `play.<domain>` (until the domain exists, at `wss://folktown.duckdns.org:8624`; see `docs/multiplayer.md`).
 - Automated check: a headless match of bot clients against a real server.
 
 **Done when:** 16 people click a link and finish a match with scoring, never dropping below 45 fps on the baseline machine.
@@ -348,13 +348,16 @@ Packages 6 and 7 can run before or alongside 1 to 5, and package 7 should be don
 - **Style sheet:** the per-building JSON entry that tells the generator how the building looks.
 - **Bot:** an AI combatant that plays like a player.
 - **Room:** up to 16 Seats on the game server that play Matches together, one after another. It has a 6-character code. Public Rooms are open to Quick Play; private ones are joined by link or code only.
-- **Seat:** one of a Room's 16 places, held by a person or a Bot. A dropped person's Seat is held for 30 s.
-- **Match:** one round of play in a Room, in one Arena: a warm-up, play until the score or time limit, then the scoreboard. Free-for-all or team deathmatch.
+- **Seat:** one of a Room's 16 places, held by a person or a Bot. A dropped person's Seat is held for 30 s. A person who is away from the tab, or sends no input, for 120 s loses the Seat.
+- **Match:** one round of play in a Room, in one Arena: a warm-up, play until the score or time limit, then the scoreboard. Free-for-all, or team deathmatch between Old Gold and Black.
 - **Tick:** one fixed 1/60 s step of the simulation. The server counts time in Ticks.
 - **Command:** one Tick of a player's input, sent by the client: movement, view angles, buttons, and the server Tick it was drawing the other players at. Clients never send positions or hits.
 - **Snapshot:** what the server sends each client 30 times a second: the client's own full state, the other players' positions and states, and events such as hits and eliminations.
-- **Quick Play:** joins the public Room with the most people that has space, or starts a new public Room.
+- **Quick Play:** joins the public Room of the chosen mode (or of any mode) with the most people that has space, or starts a new public Room.
 - **Resume token:** a secret the server gives each player when they join. It lets a dropped player take their Seat back within 30 s.
+- **Elimination:** taking a player out of play: by attacks, by a fall, or by staying outside the Arena past its 5 s countdown. Scores count eliminations. An eliminated player respawns after 3 s.
+- **Spawn protection:** a player who has just respawned cannot be damaged for 2 s, or until they attack.
+- **Collision bake:** the campus's collision shapes, terrain, nav grid, spawn points and Arenas, taken from Saltline's live physics world by `pnpm net:bake`. The server collides against it, and its sha256 is the world id a client must match to join.
 - **Military NPC:** an unnamed enemy soldier. Can be shot and shoots back.
 - **Campus Defence:** the unnamed allied force fighting the military NPCs. Cannot be damaged by the player.
 - **Quest giver:** an unnamed character who may resemble a real Purdue figure. Cannot be harmed.

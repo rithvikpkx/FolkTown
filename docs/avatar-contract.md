@@ -228,5 +228,4 @@ avatar-check: path/to/boilermaker.glb
 ## Where the files go
 
 Put finished avatars in `packages/saltline/public/avatars/`, one `.glb` each, named in lower case
-(for example `boilermaker.glb`). Record each model's and each animation's source, author and licence
-in `docs/assets.md`, as for every other asset.
+(for example `boilermaker.glb`). Follow the asset rules in `AGENTS.md` for each model and animation.

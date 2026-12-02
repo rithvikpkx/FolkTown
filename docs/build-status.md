@@ -18,6 +18,57 @@ The handoff file. Update it at the end of every work package, so a session that 
 
 **What to do next** (ranked): the open items in the HANDOFF list below (fallback facades on 31 buildings, plaza paving colour, low-poly trees, Union/Elliott guessed faces, courtyard holes not rendered, then merge into `mvp`).
 
+## Online play (Stage 3, branch `multiplayer`, 2 December 2026)
+
+**Start here:** `docs/multiplayer.md` covers how online play works, the wire protocol, running it on one machine, deploying the game server, the F3 overlay, the tuning knobs and every tool. The decisions are in `docs/decisions.md`, the hosting in `docs/tech-stack.md`, the player-model rules in `docs/avatar-contract.md`, and the open problems under "Online play" in `docs/known-gaps.md`.
+
+**What runs:** Saltline's title screen has an **Online** choice. Up to 16 players share a Room on the high-fidelity campus, people and Bots together, in FFA or TDM, and the server decides every movement, hit and score. Quick Play joins the fullest public Room or opens one; a Room can also be created public or private and joined by its 6-character code or an invite link. The server tops each Room up with Bots to 8 players and removes them as people join, so one person can play online alone. Single-player is unchanged.
+
+**The parts:**
+- `packages/shared/src/net`: the wire format (JSON control messages, binary Commands and Snapshots, close codes and limits) and the name rules. Protocol version 1.
+- `packages/sim/src/saltline`: Saltline's movement, weapons, hits, Match rules and Bot brains as plain TypeScript, run by both the server and the browser. Golden traces recorded from the original game prove that the port replays it within 1e-6 m on every Tick.
+- `packages/netcode`: prediction with replay, interpolation 80–93 ms behind, a clock that keeps the server's input queue 2–6 Commands deep and keeps main-thread hitches out of its measurements, and a lag simulator.
+- `packages/server`, bundled into one `server.mjs`: 60 Ticks a second, Snapshots at 30 a second, lag compensation up to 350 ms, Rooms, Seats, Quick Play, reconnecting with a Resume token, per-address limits, `/healthz`, `/metrics` (which also shows where each Tick's time goes), console commands and draining, and Rooms that survive a restart: a drain saves them to a state file, and the next start restores them if it comes within 120 s. The Bots run here, on the bake's nav grid, which the server bridges at startup across gaps one or two cells wide: the campus's nav areas went from 49 to 7, the WALC atrium and the Union's sunken court joined the rest, and spawns use only the main area.
+- The Collision bake (`pnpm net:bake`): the campus's collision for the server, 1.39 MB (512 KB gzipped), deterministic, world id `ebf3533d…`.
+- `packages/saltline/src/net`: the lobby, the online session, the predicted local player, the remote players with nameplates, the match screens, the connection screens and the F3 overlay.
+- `tools/net`: the DanBot setup wizard and deploy script, and the checks below.
+
+**Deployed:** the game server runs on DanBot Hosting's donator node Dono-03 as the "AIO" server, at `wss://folktown.duckdns.org:8624`, with a Let's Encrypt certificate for that DuckDNS name. The certificate expires on 2 March 2027 and is renewed by hand between 30 January and 1 February 2027 (the steps are in `docs/multiplayer.md`). The first deploy was fc97d22, at 13:45 EST without TLS. `https://folktown.duckdns.org:8624/healthz` shows the version now running (159c4c6 when this was written, deployed at 14:54 EST with the two-cell nav bridging and the hitch handling). The round trip from West Lafayette is about 33 ms. `vercel.json` on this branch builds the site with the server's address (the DuckDNS one, unless `VITE_GAME_SERVER_URL` is set in the Vercel dashboard), so the branch preview, `https://folktown-git-multiplayer-rithvikpkx-7614s-projects.vercel.app`, plays online. The server's allowed origins refuse the other previews (other branches' and Vercel's per-commit addresses) on purpose. The production site, `https://folktown.vercel.app`, deploys from `mvp` and gets online play when this branch is merged into it. From commit 738e233 on, a deploy keeps the Rooms: players see a few seconds of "Server restarting" and carry on in the same Room, Seat and score.
+
+**Checks:**
+- The end-to-end test (`packages/server/test`): the real server and the game's netcode over real WebSockets, through a simulated 80 ± 20 ms link. Two clients see each other move with a p99 prediction error under 0.25 m, a Match is played and scored, and a Quick Play Room of one person and 7 Bots plays on the campus bake. A second end-to-end test restarts the server mid-Match: both clients come back to the same Room and Seats with the same scores, the Tick moves on while the Match clock stands still, and play carries on.
+- The two-window check (`packages/saltline/test/net/check-tabs.mjs`): 18 of 18 locally, and 18 of 18 against the branch preview and the live server with its `URL=` mode, on 2 December at 14:45 EST. Two headless tabs see each other in the right place, the nameplate sits exactly over the other player's head, leaving frees the Seat, and a third tab opens an FFA Room.
+- `pnpm net:abuse`: 30 of 30 cases pass locally, and 15 of 15 passed against the deployed server.
+- `pnpm net:bench`, 4 Rooms of 8 people and 8 Bots: 0.22 ms a Tick on average, a p99 of 0.79 ms, a maximum of 4.4 ms and no late Ticks; Snapshots of 353 B on average (377 B at most), 11.3 KB/s down per person, and memory at 65–116 MB. That meets every budget: an average of at most 1 ms, a p99 of at most 4 ms, late Ticks under 0.1%, under 200 MB and at most 15 KB/s. Before the server's nav fix, Bots searching between disconnected nav areas made 1.46% of Ticks late.
+- `pnpm net:soak`, locally on an Apple M5 Pro over plain `ws://`, 4 Rooms of 16 bot clients for 30 minutes: every check passed. The whole server's Tick, all 4 Rooms together, took 0.431 ms on average, with a worst one-minute p99 of 1.245 ms, and 2 of 108,000 Ticks were late (0.002%). Each bot received 10.8 KB/s and sent 1.1 KB/s. Memory peaked at 114 MB, then held at 94–95 MB. The p99 prediction error was 0.000 m (0.10 m at most), with no underruns and no unexpected closes.
+- `pnpm net:soak` against the live server (version 159c4c6), on 2 December from 15:00 to 15:15 EST: 1 Room of 15 bot clients, run from one Mac with a round trip of about 40 ms, measured for 15 minutes.
+  - Passed, everything players notice: all 15 seated in 10.8 s; no client errors, unexpected closes or Room errors; 10.4 KB/s down and 1.1 KB/s up per bot (the server's own count agrees); memory peaked at 111 MB, 11 MB above the start; and the p99 prediction error was 0.000 m (0.09 m at most, over 365,792 Snapshots).
+  - Failed, the server's Tick budgets only: an average of 1.345 ms against 1 ms (the median minute's p50 was 1.01 ms); a worst one-minute p99 of 21.6 ms against 4 ms, in the first minute with the warm-up (minutes 3–15 ran 7.3–10.7 ms); the longest Tick took 98 ms in the first minute and 22–51 ms after it; and 1.43% of Ticks were late or skipped (744 late and 28 skipped of 53,978) against under 0.1%.
+  - What it means: per player, a Tick on DanBot's shared CPU costs about 13 times what it does on the Apple M5 Pro, from a slower and busier host plus TLS on every send. The load is still light, about 8% of one core for 15 players. This is logged in `docs/known-gaps.md` (row 103).
+  - Also counted: 88 Eliminations and 335 hits; 586 corrections, 118 of them snaps; 6,436 underruns, about one every 2 s per bot against none locally, because internet jitter and late Ticks let the render clock run past the newest Snapshot, and up to 100 ms of extrapolation covers the gap; and 0.028 ms of netcode a frame.
+- `pnpm net:perf`: one browser tab and 15 remote players, headless at 1280 × 720 on an Apple M5 Pro, in milliseconds per frame. The throttle slows only the CPU: 2× is about an M1 MacBook Air, and 4× is pessimistic.
+
+  | Run | fps (average) | Netcode | Remote figures | Whole net path |
+  |---|---|---|---|---|
+  | TDM 1× | 59.7 | 0.06 | 0.13 | 0.19 |
+  | TDM 2× | 60.0 | 0.06 | 0.33 | 0.40 |
+  | TDM 4× | 49.3 | 0.15 | 0.69 | 0.84 |
+  | FFA 4× | 47.3 | 0.16 | 0.59 | 0.74 |
+
+  Over five runs at 4×, the frame rate ranged from 46 to 50 fps, a marginal pass against the 45 fps budget. The campus renderer sets the frame time (about 480 draw calls and 1.85 M triangles); the net path is about 4–5% of the frame.
+
+**Still to do:**
+- FolkTown's own domain: the owner buys it, with its DNS on Cloudflare, and `pnpm net:setup` then moves the server to `wss://play.<domain>` on port 443 (see "Moving to FolkTown's own domain" in `docs/multiplayer.md`).
+- Until then, renew the DuckDNS certificate by hand between 30 January and 1 February 2027.
+- A 16-person playtest.
+- A live restart check: deploy while people are playing, and confirm they come back to the same Room, Seat and score. The two-window check's `WATCH` mode can sit in a Room through the deploy and log what a player sees.
+- Using the per-phase Tick timing in `/metrics` on DanBot to find where the Tick time goes (`docs/known-gaps.md`, row 103).
+- A measurement on a real M1 MacBook Air.
+- A 16-tab run of `pnpm net:tabs`, locally and against the live server.
+- A GLB player model that meets `docs/avatar-contract.md`. Until then, everyone is the built-in stand-in figure.
+- Stalls of 0.3–1.2 s at respawns and when turning, from shader recompiles when the number of campus lights in view changes. They happen in single-player too (`docs/known-gaps.md`).
+- Merging `multiplayer` into `mvp`, which the production site deploys.
+
 ## High-fidelity campus (`hifi-campus`, branch `high-fidelity-maps`, 1 December 2026)
 
 **What runs:** the default `/` is the shooter with bots on the `hifi-campus` zone. The zone covers about 1.8 × 1.25 km, from 3rd & West in the west to the Union in the east, and south to the Boilermaker statue (z ≈ -850). `?walk=1` walks the same map. `?zone=purdue-mall` and `?walk=1&zone=mall-union` keep the old maps. The coordinator's high-level notes are in `docs/hifi/HANDOFF.md`, which supersedes `docs/hifi-map.md` where they differ. Wiring, URL flags and how to add a module: `docs/hifi/integrator.md`. Per-team reports: `docs/hifi/g1-core*.md` … `g7-extras*.md`.

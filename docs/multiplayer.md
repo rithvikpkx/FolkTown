@@ -1,0 +1,684 @@
+# FolkTown online play
+
+Saltline's online mode: up to 16 players in a Room, people and Bots together, on the high-fidelity campus, with the server deciding everything. This page covers how it works, the wire protocol, running it on one machine, deploying the game server to DanBot Hosting, the F3 overlay, the settings you can tune, and every tool that checks it.
+
+Terms in capitals (Room, Seat, Match, Tick, Command, Snapshot, Quick Play, Arena, Bot, Resume token, Elimination, Spawn protection, Collision bake) are defined in the glossary, §13 of `docs/implementation-plan.md`. The decisions behind the design are in `docs/decisions.md`, the hosting details in `docs/tech-stack.md`, the rules for player models in `docs/avatar-contract.md`, and the open problems in `docs/known-gaps.md`.
+
+## At a glance
+
+| What | Where |
+|---|---|
+| Game server | `wss://folktown.duckdns.org:8624` until FolkTown's own domain exists, then `wss://play.<domain>`. It runs on DanBot Hosting's donator node Dono-03 |
+| Health check | `https://folktown.duckdns.org:8624/healthz`: the deployed version, the world id and the player count |
+| Site | `https://folktown.vercel.app`, deployed from the `mvp` branch, which gets online play when `multiplayer` is merged into it. Every branch has a preview at `https://folktown-git-<branch>-rithvikpkx-7614s-projects.vercel.app`, and the `multiplayer` preview plays online now |
+| Game server code | `packages/server`, bundled into one `server.mjs` |
+| Client netcode | `packages/netcode`: clock, prediction, interpolation, transport and a lag simulator |
+| Wire format | `packages/shared/src/net`: `protocol.ts` (messages, close codes, limits), `codec.ts` (binary layouts), `names.ts` (name rules) |
+| Simulation | `packages/sim/src/saltline`: movement, weapons, hits, the Match, the Bots' brains and nav, and the Collision bake loader. The server and the browser run the same code |
+| Game side | `packages/saltline/src/net`: the lobby, the online session, remote players, the match screens, the connection screens and the F3 overlay |
+| Tools | `tools/net` |
+
+## How it works
+
+### Authority
+
+The server runs the only simulation that counts. A browser sends Commands, its inputs for each Tick, and never positions, hits or scores. The server applies every Command with the same sim code the browser runs, decides every hit and Elimination, and streams Snapshots back. The browser predicts its own player by running the sim on its own Commands straight away and corrects itself from each Snapshot. It draws everyone else from Snapshots, a little in the past.
+
+### Ticks, Commands and Snapshots
+
+- The server runs at 60 Ticks a second, and each Room steps once per Tick.
+- The browser makes one Command per Tick: movement, yaw, pitch, buttons, and the view tick, which is the server time (to 1/256 of a Tick) of the other players it was drawing. It sends Commands as they are made, 1 to 8 in a message, numbered in sequence.
+- The server queues up to 32 Commands per Seat and applies one per Tick. The browser keeps that queue a few Commands deep. The target is clamp(2 + boost, 2, 6): every Snapshot that reports the Seat starved adds 0.5 to the boost, up to 3, and the boost falls by 0.25 a second. The browser reaches the target by running its clock up to 3% fast or slow, and it drops a backlog of 6 or more over the target by skipping ticks.
+- When a Seat's Commands stop coming, the server holds its player still for 12 Ticks (200 ms), then steps empty Commands, so the player falls and settles. Commands that arrive late are still applied in order, so a stall of up to about 230 ms leaves no trace.
+- Each browser gets a Snapshot every second Tick, 30 a second. It holds the browser's own full state (for prediction), a compact pose of every other player, and the events since the last Snapshot. The server skips a Snapshot for a socket whose send buffer is backed up.
+
+### Prediction
+
+Each Snapshot carries the server's state of the receiving player after the last Command it applied (the ack). The browser rewinds to that state, replays the Commands the server hasn't applied yet, and blends any difference away over 100 ms. A difference over 2 m, or a respawn, snaps instead. The browser keeps the last 128 Commands for replay, and stops sending Commands when 200 ms pass without a Snapshot. The movement and weapon tuning comes from the server in the `welcome`, so both sides always run the same numbers.
+
+### Interpolation and the clock
+
+Other players are drawn between the two Snapshots around a render time in the past. The delay is clamp(2 Snapshot intervals + 2 × jitter, 50, 200) ms, which is 80–93 ms in practice; jitter is measured from Snapshot arrival times, as in RFC 3550. When Snapshots run out, poses are extrapolated for up to 100 ms. The browser pings 5 times, 100 ms apart, on joining and once a second after that. Each pong carries the server Tick. The browser smooths the round trip (the RTT in F3) and estimates the server's clock from the pong with the smallest round trip among the last 8, whose delays each way are likely the most even.
+
+A main-thread hitch, such as a shader compile, holds up the messages that arrive during it, and the browser then handles them in one burst. So after a gap of over 100 ms that follows a second of smooth running, messages handled in the next 100 ms count as late: their arrival times stay out of the round trip, the jitter and the interpolation timing. No Commands went out during the hitch either, and the Ticks the server missed are gone, so the next update refills the server's queue to its target instead of sending them all, which would only queue up. The starvation the server reports for a round trip afterwards doesn't raise the queue target. Gaps that come more often than that are a slow device's frame rate, which all of these keep following.
+
+When a tab comes back after being hidden or frozen, it doesn't play every hit and Elimination it missed in one frame: a Snapshot event more than 1 s behind the server's clock is dropped, and at most 256 events wait to be handled. The `welcome`, `match` and `roster` messages always get through.
+
+### Hits and lag compensation
+
+An attack is a hitscan ray. The server tests the world first, then the other players' hit volumes up to the first wall. The hit volumes are a body capsule and a head sphere (`packages/sim/src/saltline/hitbox.ts`); player models must line up with them (`docs/avatar-contract.md`). Each attack is tested against the other players rewound to what the attacker saw, using the view tick of its Command. The rewind is capped at 350 ms (21 Ticks), and older view ticks count as 350 ms old. At a 150 ms round trip a rewind is about 285 ms, because the interpolation delay and the input queue are part of it. Head hits do 2.2 times the damage. Teammates take no damage and don't block. All attacks in a Tick resolve against the same rewound positions, so two players can eliminate each other in the same Tick.
+
+### What a Room does each Tick
+
+1. Its Bots think and make their Commands.
+2. Every Seat applies one Command.
+3. Attacks resolve against targets rewound to each attacker's view tick.
+4. The Match steps: damage, Eliminations, respawns, Spawn protection, the Arena edge, scores and phases.
+5. Events are queued, and poses are recorded for lag compensation.
+6. `match` and `roster` messages go out when they have changed, and Snapshots every second Tick.
+7. Bots are added or removed to keep the Room at its fill.
+
+### Rooms, Seats and Quick Play
+
+- A Room has 16 Seats and a code of 6 characters from `23456789ABCDEFGHJKMNPQRSTUVWXYZ` (no 0, O, 1, I or L, which are easy to misread). A Room is public or private. Quick Play fills only public Rooms; a private Room is joined by its code or invite link.
+- Quick Play joins the fullest public Room of the chosen mode that has a free Seat (the oldest on a tie), or opens a new one. With the mode set to Any, any public Room will do, and a new Room gets the server's default mode, TDM. The chosen mode gives way only when no new Room can open.
+- The server holds at most 8 Rooms and keeps 2 of those places for public Rooms. One address may create 4 Rooms, 3 of them private; Rooms that Quick Play opens don't count. When the server is full, a public Room may take the place of a private Room that has had at most one person for 5 minutes. That person gets 4005, the "Room not found" card with Quick Play. Private Rooms never take another Room's place.
+- A player who drops keeps the Seat for 30 s, and the browser reconnects to it with its Resume token. A hidden tab sends `away`, and its player stands still. Either way the player stays in the Match and can be eliminated, on purpose, so pulling the plug can't dodge a fight. After 120 s away, or connected without sending Commands, the Seat is freed (4006, "Removed for inactivity"). An empty Room closes after 60 s.
+- Names are cleaned, filtered and made unique within the Room, so a second Sam becomes `Sam (2)` (see [Names](#names)).
+
+### Bots
+
+The server adds Bots until a Room has 8 players (`BOT_FILL`) and removes them as people join, so one person can play online alone. Bots send the same Commands as people, so the Room treats them the same way. Their brains are in the sim (`packages/sim/src/saltline/bots.ts`, tuned by `BOT_TUNE`), and the server runs them (`packages/server/src/bots.ts`). They react after about 0.45 s, take up positions 7–26 m from their target, attack in bursts of 3–4 rounds with 2–3 bursts per position, and crouch 35% of the time. They carry the names of Purdue halls.
+
+Bots find their way on the nav grid from the Collision bake. The server prepares it once at startup, in 40–70 ms, and bridges gaps one or two cells wide that a player's capsule can walk through both ways. That joins the campus's 49 separate nav areas into 7 and connects the WALC atrium and the Union's sunken court. Spawns use only the main area. A small walled-in pocket by the PMU (10 cells) stays apart, so Bots can't reach it and nobody spawns there. A path between two areas that don't connect fails at once, without a search.
+
+### Matches
+
+| | FFA | TDM |
+|---|---|---|
+| Sides | everyone for themselves | Old Gold and Black |
+| Score to win | 30 Eliminations | 50 team Eliminations |
+| Time limit | 10 minutes | 10 minutes |
+
+- A Match starts with a 15 s warm-up, plays until a side reaches the score or the time runs out, and then shows the scoreboard for 10 s. A tie in FFA is a draw. Everyone carries the M4A1 and the M17 sidearm.
+- An eliminated player respawns after 3 s, with 2 s of Spawn protection that ends early when they attack.
+- A player outside the Arena (radius 110 m) has 5 s to get back in before being eliminated.
+- An Elimination comes from attacks, a fall or the Arena edge. Credit goes to the last opponent who did damage, never to a teammate.
+- Spawn points are at least 25 m from opponents. They are picked from 40 candidates within 0.7 of the Arena's radius, with line of sight checked by up to 128 rays per Tick. A spawn point is never inside a solid and is always on the main nav area. Indoor spawns are allowed on purpose.
+- The first Arena comes from the Room's seed, and after each Match the next Arena follows in order. Single-player's 3-minute Arena rotation is off online.
+
+### The collision world
+
+The server has no renderer, so it loads a baked copy of the campus's collision: `collision.bin.gz` and `collision.json` in `packages/saltline/public/campus/hifi/`, written by `pnpm net:bake`. The Collision bake holds the collision shapes (6291 boxes and 2092 prisms), the terrain, the nav grid, the spawn points and the 11 Arenas. It is 1.39 MB, or 512 KB gzipped, and the browser loads the same files. The bake's sha256 is the world id: the `hello` carries it, and the server refuses any other (4003, "The map has been updated"). The bake is deterministic, because the campus hotspots build in a fixed order: the `union` and `mackey` pads first, then by module id. The current world id starts with `ebf3533d`.
+
+### When the connection has trouble
+
+After a lost connection or a server error (1011), the browser reconnects with its Resume token. It makes up to 10 attempts, waiting 500 ms and doubling up to 5 s, with jitter, and shows "Reconnecting · Attempt n of 10". When the server closed with 1012 because it is restarting, the browser shows "Server restarting · Attempt n of 26" instead and keeps trying for about 90 s, long enough for a deploy. It treats 6 s without a message as a lost connection, and a socket that doesn't open within 10 s as a failed attempt. The server pings every socket every 15 s and cuts one that misses two pings or stops reading.
+
+A restart normally keeps the Rooms (see [Restarts](#restarts)), so the browser comes back to the same Room, Seat and score. If the Room is gone when the browser reconnects (4005), a player who came in through Quick Play sees "That room closed · Finding another…", and after a pause of 0.5–1 s the browser asks Quick Play for a Room by itself, once per drop. The page's `?room=`, the lobby's code and invite link, and the pause screen's Copy link then show the new Room. A player who joined by code or created the Room, or who meets a second 4005 in the same drop, gets the "Room not found" card with Quick Play.
+
+The Resume token lives only in the page's memory, so reloading the page means a new Seat.
+
+Every close code and what the player sees are in [Close codes](#close-codes).
+
+### Restarts
+
+A restart keeps every Room that has people in it, so a deploy costs players a few seconds of "Server restarting" rather than their Match. This works through the state file, `STATE_FILE` in the [server settings](#server-settings): `rooms-state.json` next to the bundle, which is `/home/container` on DanBot. When the server runs from source, the state file is off unless `STATE_FILE` names one.
+
+- **On drain.** A drain (the console's `drain` or `stop`, SIGTERM or SIGINT) stops the Ticks and saves the Rooms before it closes any socket with 1012. For each Room the file holds its code, whether it is private, its mode, seed and Tick, and its Match (phase, time left, Arena, team scores and winner). For each person it holds their Seat, Resume token, name, team, Eliminations and times eliminated. Bots and positions aren't saved. The file is written to a temporary file (mode 600), flushed to disk and renamed into place, so a half-written file is never read. With nobody seated, no file is written.
+- **On start.** Before it accepts any connection, the server renames the file to `<file>.used`, so a file that crashes the server isn't tried twice, and then checks it. It uses the file only if it is at most 120 s old (and not dated more than 5 s in the future), from the same world, in format 1, at most 8 MiB and in shape throughout. Otherwise it logs one warning and starts empty. Any server version can restore a file that another version wrote.
+- **After a restore.** Each Room opens again under its code, and every saved Seat is held for 60 s under its saved Resume token, so the browsers' reconnects land in the same Room and Seat with the same score. The Room's Tick moves on by the time the restart took, so the browsers' clocks carry on, but the Match clock doesn't run during the restart: the time left is as it was. A Room that can't come back (when the new server allows fewer Rooms, say) is left out, with a log line.
+
+What players see after a restart:
+
+- everyone respawns, with Spawn protection, because positions aren't saved;
+- the Bots come back at once through the Bot fill;
+- the Match clock stood still while the server was down;
+- an FFA Match that a Bot had won comes back with no winner;
+- the Resume token is replaced on the resume, as on every `welcome`;
+- a saved name that today's name rules refuse (after a change to the word filter, say) comes back as "Player", or "Player (2)" and so on.
+
+The server's log lines:
+
+| When | Line |
+|---|---|
+| Every start | `state file <file>` (with a warning if its folder doesn't exist), or `state file off (STATE_FILE): a restart ends every match` |
+| A drain | `saved N rooms with M seats to <file>`, or `no rooms with people in them to save` |
+| A start that finds a file | `restored N rooms with M held seats from <file> (saved S s ago by <version>)`, or `state file <file> not used: <reason>` |
+| The same start, for each Room left out | `room <code> not restored: <reason>` |
+
+[`pnpm net:restart`](#pnpm-netrestart) checks both cases in a browser on a local server: a restart with the state file, and one without it.
+
+What a restore doesn't cover is in `docs/known-gaps.md` (row 76): a force-stop or a crash saves nothing, a file older than 120 s isn't used, and the per-address Room limits start afresh.
+
+## Protocol
+
+One WebSocket per player carries two kinds of frame: text frames hold JSON control messages, and binary frames hold Commands, pings, pongs and Snapshots. The first frame must be a `hello`. Everything is defined in `packages/shared/src/net`, and the version is `PROTOCOL_VERSION` (1). Any change to the wire format must bump it, and the server and the site must then be deployed together: a browser on the other version gets 4002 and reloads.
+
+### Control messages
+
+| Message | From | When | Carries |
+|---|---|---|---|
+| `hello` | browser | first frame, within 5 s of opening | the protocol version, the build id, the world id, the name as typed, how to join (Quick Play with an optional mode; a Room by code; or a new public or private Room, with an optional mode that defaults to the server's) and a Resume token or null |
+| `away`, `back` | browser | the tab is hidden, or visible again | nothing |
+| `leave` | browser | leaving on purpose | nothing; the server frees the Seat at once and closes with 1000 |
+| `welcome` | server | the answer to a valid `hello` | the protocol version, the player's own slot (0–15), the Room code, whether it is private, the server Tick, the Match, the roster, the sim tuning and a Resume token, a new one on every `welcome` |
+| `match` | server | the Match changed | mode, phase (warm-up, live or scoreboard), Arena, seed, the Tick the phase ends, the score limit, the team scores and the winner |
+| `roster` | server | someone joined, left, scored or went away | for each player: slot, name, team, Bot or not, away or not, Eliminations and times eliminated |
+
+Both sides check every field's type and range, ignore unknown keys, and keep only the known fields.
+
+### Binary frames
+
+Every field is little-endian, and byte 0 is the frame type.
+
+| Frame | Type | From | Size | Layout |
+|---|---|---|---|---|
+| Command | 1 | browser | 6 + 12n bytes, n = 1–8 | the count and the first sequence number (u32), then for each Command: move x and z (i8), yaw (u16), pitch (i16), buttons (u8), the view tick (u32) and its fraction (u8, 1/256 of a Tick) |
+| Ping | 2 | browser | 9 B | the browser's time (f64) |
+| Snapshot | 16 | server | about 375 B with 16 players, at most 861 B | header: Tick, ack, input queue depth, flags (teleport, input starved), own-state length; the own state (144 B); the player count, then 13 B per player: slot, x and z at 1/256 m, y, yaw, pitch and state bits (crouching, aiming down sights, sidearm out, in play, attacks since the last Snapshot, reloading, Spawn protection); then the events |
+| Pong | 17 | server | 14 B | the browser's time echoed, the server Tick (u32) and the fraction of a Tick since it (u8) |
+
+Each event names its target player, then carries:
+
+| Event | Size | Carries |
+|---|---|---|
+| Hit | 6 B | the attacker, the damage, the direction, and head and lethal flags |
+| Elimination | 6 B | the attacker, the cause (attack, fall, Arena edge or other), the weapon and a head flag |
+| Respawn, Protection end | 2 B | nothing more |
+| Arena edge | 4 B | Ticks left before an Arena-edge Elimination; 0 means back inside |
+
+A Snapshot holds at most 64 events, and any more wait for the next one. An attacker slot of 255 means nobody: world damage, or an Elimination without credit. Coordinates are metres in the shared world frame: x east, z south, y up, from an origin near the Bell Tower, with y = 0 at the Bell Tower plaza.
+
+### Limits
+
+The server drops whatever goes over these limits (token buckets in `packages/server/src/connection.ts`):
+
+| What | Limit |
+|---|---|
+| A text frame from a browser | 1024 bytes; a bigger one closes with 1009, and text that isn't valid UTF-8 with 1007 |
+| A binary frame from a browser | 128 bytes; a bigger one closes with 1009 |
+| Any frame | 120 a second, bursts of 30 |
+| New Commands | 1 per Tick, bursts of 30 |
+| Pings | 2 a second, bursts of 8 |
+| `away` and `back` | 2 a second, bursts of 10; `leave` is never dropped |
+| Flooding | more than 30 dropped items in each of 5 seconds running closes with 4007 |
+
+A malformed frame closes with 1002. Browsers may only send the close codes 1000 and 3000–4999, so when a browser rejects a frame from the server it reports 1002 to itself but sends 1000. The limits on connections, sockets and joins per address, and on Rooms, are settings (see [Server settings](#server-settings)).
+
+### Names
+
+A name is cleaned first: Unicode NFKC, whitespace collapsed, invisible and control characters removed, and at most 3 combining marks on a letter. It must then be 2–16 characters long. A word filter folds case, accents, look-alike letters and leetspeak, and sees through spacing and camel case. Strong words are refused anywhere in a name, weak words only as whole words. A refused name closes with 4000 ("Couldn't join"). Duplicates within a Room get a number, such as `Sam (2)`. Names are always shown as text, never as HTML.
+
+### Close codes
+
+| Code | Why | The player sees | Then |
+|---|---|---|---|
+| 1000 | the session ended with `leave` | "Disconnected" | a card |
+| 1002 | a malformed frame | "Connection closed" | a card |
+| 1009 | a frame over the size limit | "Connection closed" | a card |
+| 1011 | the Room failed on the server | "Server error" | reconnects |
+| 1012 | the server is restarting or draining | "Server restarting · Attempt n of 26" | reconnects for about 90 s; the Room usually survives (see [Restarts](#restarts)) |
+| 4000 | the `hello` was missing, malformed or late, or the name was refused | "Couldn't join" | a card |
+| 4001 | the Seat was resumed in another tab | "Playing in another tab" | a card |
+| 4002 | the protocol version or build doesn't match | "A new version is available" | reloads |
+| 4003 | the world id doesn't match | "The map has been updated" | reloads |
+| 4004 | the Room is full | "That room is full" | a card with Quick Play |
+| 4005 | no Room has that code, or the player's private Room gave its place to a public Room (the reason is `room reclaimed`) | "Room not found" | a card with Quick Play. During a reconnect after joining by Quick Play, "That room closed · Finding another…" and one automatic Quick Play instead |
+| 4006 | away, or silent, for 120 s | "Removed for inactivity" | a card with Rejoin |
+| 4007 | flooding past the rate limits | "Connection closed" | a card |
+| 4008 | the server is at its connection cap, or a Room limit was reached (the close reason names it) | "Server full, try again" | a card with Try again |
+| anything else, such as 1006 when the network drops | | "Connection lost" | reconnects |
+
+Every card also offers Back to title. A reload happens at most once a minute, so a stale build can't loop: within that minute, a card with Reload appears instead.
+
+## Running it locally
+
+You need Node 24 and pnpm (the repo pins pnpm 12.18.0). From the repo root:
+
+```sh
+pnpm install
+pnpm server      # the game server, from source, at ws://localhost:8787
+pnpm saltline    # the site, at http://localhost:5173
+```
+
+`pnpm server` runs `packages/server/src/main.ts` directly and restarts when a file changes. It loads the committed Collision bake, so there is nothing to build first.
+
+Then play in two windows side by side, both at `http://localhost:5173/?server=ws://localhost:8787`:
+
+1. In the first window, choose **Online** on the title screen, type a name, and choose **Create room** (or **Quick Play**).
+2. In the second window, choose **Online** and type another name. Then either choose **Quick Play**, which joins the fullest public Room (the first window's, if it is public), or type the first window's Room code under "Join with a code" and choose **Join**.
+
+Good to know:
+
+- Use two windows rather than two tabs of one window: a hidden tab counts as away, and its player stands still.
+- The site doesn't know where the game server is unless told: without `?server=` (or a build made with `VITE_GAME_SERVER_URL`), joining says "Online play is not set up on this site."
+- **Copy link** gives `…/?room=CODE`, without `?server=`. Locally, add it back: `http://localhost:5173/?server=ws://localhost:8787&room=CODE`. `?room=` fills in the code and opens the lobby; it never joins by itself.
+- The server fills each Room with Bots up to 8 players. `BOT_FILL=0 pnpm server` gives a Room with just the two of you. Any other [server setting](#server-settings) can be set the same way, or in `packages/server/.env`.
+- `?lag=150&jitter=20` adds a simulated round trip and jitter in the browser (at most 2000 ms and 1000 ms). F3 shows the [network overlay](#the-f3-overlay).
+- To try the live server from a local site, open `http://localhost:5173/?server=wss://folktown.duckdns.org:8624`; localhost is on its allowed origins. The deployed server speaks only TLS, so `ws://` addresses don't work against it.
+
+### The automated two-window check
+
+`packages/saltline/test/net/check-tabs.mjs` drives the built site in headless Chrome against a real server. The first tab uses Quick Play, the second joins by code, and both walk and check that they see each other in the right place with the right nameplate. Then the first leaves, and a third tab creates a public FFA Room. It also checks the round trips, and exits 1 on any failure (`MODE=perf` runs a performance variant). From the repo root:
+
+```sh
+pnpm --filter @folktown/saltline build
+SERVER_PORT=9141 BOT_FILL=0 ALLOWED_ORIGINS=http://127.0.0.1:9142 pnpm server
+# in a second terminal:
+SERVER=ws://127.0.0.1:9141 WEB_PORT=9142 DIST=packages/saltline/dist tools/hifi/ft-lock.sh node packages/saltline/test/net/check-tabs.mjs
+```
+
+`DIST` is relative to the repo root. `tools/hifi/ft-lock.sh` runs a command in one of 6 shared slots, so Chrome and Vite jobs on one machine don't pile up. For up to 16 tabs in one Room, use [`pnpm net:tabs`](#pnpm-nettabs).
+
+Two more modes:
+
+- `URL=<page>` opens a deployed site, such as the branch preview, instead of serving `DIST`, and adds no `?server=`, so the tabs reach the game server that build was made for. The live server tops Rooms up with Bots, so the tabs find each other by Seat and name, a walk that a Bot interrupts runs again, and the round-trip checks allow for the internet (the lowest pong under 150 ms). The report adds each tab's load and join times and its sockets' addresses.
+- `WATCH=<minutes>` keeps one tab in a Quick Play Room for that long, for example while the server restarts under it. Every 250 ms it reads the connection's phase, the banner and card, the close code and the Room and Seat, and logs each change with its time, on stderr and in the report; with `SHOT` set, it also takes a screenshot at each change. If the connection is down when the time is up, it waits up to 3 minutes for it to come back. It passes when the connection came back by itself after every drop, and the report gives each drop's close code (1012 for a drain, 1006 for a cut), what the tab showed, how long the rejoin took and whether it kept its Room and Seat.
+
+To watch a deploy from a player's Seat, for example:
+
+```sh
+URL=https://folktown-git-multiplayer-rithvikpkx-7614s-projects.vercel.app/ WATCH=10 tools/hifi/ft-lock.sh node packages/saltline/test/net/check-tabs.mjs
+```
+
+## Deploying to DanBot Hosting
+
+### Where it runs
+
+DanBot Hosting runs a Pterodactyl panel. The game server is the "AIO" server on the donator node Dono-03 (`dono-03.danbot.host`, 82.38.134.56), set up by DanBot staff. It has one allocated port, 8624, and no port 80 or 443. Its startup command is `node server.mjs` on a Node 26 image, and its files live in `/home/container`. The bundle runs on Node 20.12 or later and refuses to start on anything older. Its CPU is shared with other servers: a Tick there costs about 13 times what it does on an Apple M5 Pro, which misses the Tick budgets without spoiling play (`docs/known-gaps.md`, row 103).
+
+### Routes
+
+`TLS_ROUTE` in `.env.deploy` says how players reach the server:
+
+| Route | Players connect to | TLS | State |
+|---|---|---|---|
+| `none` | `ws://dono-03.danbot.host:8624` | none, so only `http` pages (a local site) can use it | the first deploy |
+| `direct` | `wss://folktown.duckdns.org:8624` | the server holds a Let's Encrypt certificate for its DuckDNS name | now |
+| `cloudflare` | `wss://play.<domain>`, on port 443 | Cloudflare at the edge, and a Cloudflare origin certificate on the server; an Origin Rule rewrites the port to 8624 | the target, once the domain exists |
+| `domains` | `wss://play.<domain>` | DanBot's Domains tab, whose proxy holds the certificate | the fallback |
+
+An `https` page can only open `wss://` connections, so the site needs `direct`, `cloudflare` or `domains`.
+
+### The DuckDNS route (now)
+
+- `folktown.duckdns.org` is a free DuckDNS name in the owner's account, pointing at 82.38.134.56.
+- The certificate is a Let's Encrypt ECDSA certificate (issuer YE2). The server sends the full chain up to ISRG Root X1, so browsers and the macOS, Node and curl trust stores all accept it.
+- It was issued through a DNS challenge, because DanBot gives only the one port: HTTP-01, TLS-ALPN-01 and IP-address certificates are all impossible there. With acme.sh:
+
+  ```sh
+  DuckDNS_Token=<token> acme.sh --issue --dns dns_duckdns -d folktown.duckdns.org --server letsencrypt --keylength ec-256
+  ```
+
+- The files are in `~/.acme.sh/folktown.duckdns.org_ecc/`: `fullchain.cer` and `folktown.duckdns.org.key`. `.env.deploy` points `ORIGIN_CERT_PATH` and `ORIGIN_KEY_PATH` at them, with `TLS_ROUTE=direct` and `GAME_SERVER_HOST=folktown.duckdns.org`. The deploy uploads them as `origin-cert.pem` and `origin-key.pem` and sets the server's `TLS_CERT_FILE` and `TLS_KEY_FILE`.
+- **Renewal is by hand.** The certificate expires on 2 March 2027. Renew it between 30 January and 1 February 2027, then deploy, because the server only loads a new certificate when it is deployed:
+
+  ```sh
+  acme.sh --renew -d folktown.duckdns.org --ecc
+  pnpm deploy:server
+  ```
+
+- The deploy refuses an expired certificate, or one that doesn't cover `GAME_SERVER_HOST`, and warns from 30 days before the expiry. On this route it also warns about a certificate from Cloudflare's origin CA, which browsers don't trust. The key file has rules of its own (see [`.env.deploy`](#envdeploy)). `pnpm net:setup` leaves the direct route alone, since it is set up by hand.
+
+### Allowed origins
+
+The server accepts a WebSocket only from listed page origins; a request with no Origin header, as from a tool, is allowed. `.env.deploy` sets `ALLOWED_ORIGINS` explicitly:
+
+- `https://folktown.vercel.app`
+- `https://folktown-git-multiplayer-rithvikpkx-7614s-projects.vercel.app` (the branch preview)
+- `https://folktown.rithvik.si`
+- `http://localhost:5173`, `http://127.0.0.1:5173`, `http://localhost:4173` and `http://127.0.0.1:4173`
+
+Without `ALLOWED_ORIGINS`, the deploy would use the server's defaults, `ALLOWED_ORIGINS_EXTRA` and the site at the parent domain of `GAME_SERVER_HOST` (`https://<domain>` and `https://www.<domain>` for `play.<domain>`). A name under a shared dynamic-DNS or tunnel domain, such as `duckdns.org`, has no such site, so none is added; the list here is explicit so that it includes the branch preview. Other branches' previews and Vercel's per-commit preview addresses aren't on the list, so they are refused on purpose: test online play at the `multiplayer` branch preview. In an entry, `*` stands for a run of letters, digits and dashes.
+
+### The site build
+
+`vercel.json` builds the site with `VITE_GAME_SERVER_URL=${VITE_GAME_SERVER_URL:-wss://folktown.duckdns.org:8624} pnpm --filter @folktown/saltline build`. A `VITE_GAME_SERVER_URL` set in the Vercel dashboard, for Production and Preview, wins, and the DuckDNS address is only the default. Stage 7 of `pnpm net:setup` walks through setting that variable, so changing the address needs no code change: set the variable and redeploy the site. The production site ignores `?server=` on the page address (see [Page address flags](#page-address-flags)).
+
+Vercel builds production from the `mvp` branch and a preview from every branch. `vercel.json` also serves the hashed build files under `/assets/` with `Cache-Control: public, max-age=31536000, immutable`, so return visits take them from the browser's cache without asking again. Their names change whenever their contents do, and the page itself is still checked on every visit, so a new deploy shows at once.
+
+### First-time setup: `pnpm net:setup`
+
+`tools/net/danbot-setup.sh` is a wizard. It walks a person through the DanBot panel, Cloudflare and Vercel, and saves what it learns in `.env.deploy`. It remembers saved values, so it can be stopped with Ctrl-C and run again. Its stages:
+
+1. DanBot: the panel's API key and the server.
+2. DanBot: the startup command and the Node image.
+3. DanBot: the server's limits and the round trip to it.
+4. The domain, or none yet.
+5. The DNS record and port rule in Cloudflare, or the Domains tab.
+6. The Cloudflare origin certificate and the SSL mode.
+7. Vercel: the game server's address.
+8. Deploy, then check the whole path.
+
+Without a domain it skips stages 5 to 7. On the direct route, stages 5 and 6 don't apply and it leaves the domain alone.
+
+### `.env.deploy`
+
+It lives at the repo root, is gitignored and has mode 600. Environment variables with the same names win over it.
+
+| Key | What |
+|---|---|
+| `DBH_PANEL_URL`, `DBH_API_KEY`, `DBH_SERVER_ID` | the panel, its client API key (never printed) and the server |
+| `GAME_SERVER_HOST` | the server's hostname: `folktown.duckdns.org` now, `play.<domain>` later |
+| `TLS_ROUTE` | `none`, `direct`, `cloudflare` or `domains` |
+| `ORIGIN_CERT_PATH`, `ORIGIN_KEY_PATH` | the certificate and key the server serves, on the `direct` and `cloudflare` routes. Keep them outside the repo: before any panel request, the deploy refuses a key inside this checkout, its main checkout or the checkout holding the settings file (following symlinks), and warns when others can read the key (`chmod 600` it). The wizard asks for each path again until it names a file outside the repo, and saves the real path |
+| `METRICS_TOKEN` | the bearer token for `/metrics` |
+| `ALLOWED_ORIGINS` | the exact list of site origins, used as it is |
+| `ALLOWED_ORIGINS_EXTRA` | more origins, used only when `ALLOWED_ORIGINS` is unset |
+| `EXTRA_TRUSTED_PROXIES` | more proxy addresses whose `X-Forwarded-For` the server believes |
+| `CLOUDFLARE_IPS_URL` | where to fetch Cloudflare's address ranges |
+| `SERVER_ENV_<KEY>` | any [server setting](#server-settings), written into the server's `.env` as `<KEY>` |
+
+On the `cloudflare` and `domains` routes, the deploy also trusts Cloudflare's published address ranges (fetched, with a built-in list as a fallback), so the per-address limits see players' real addresses.
+
+### Deploying: `pnpm deploy:server`
+
+`tools/net/deploy-danbot.mjs` deploys through the panel's client API:
+
+1. It builds `packages/server` into `dist/server.mjs` and checks the collision files.
+2. It reads the server's startup settings, which give its type (AIO or Node.js) and the bundle's file name, and sets the startup variable where it can be edited.
+3. It uploads the bundle and the collision files, plus `package.json` where the type needs one.
+4. It writes the server's `.env`: allowed origins, trusted proxies, the metrics token, the TLS files and any `SERVER_ENV_` settings. The AIO startup command runs without a shell, so `VAR=value node …` can't work there. Edits made to that `.env` on the panel are lost at the next deploy.
+5. It sends `drain` on the console and waits up to 10 s for the old process to exit.
+6. It starts the server, restarts it if it is still running, and force-stops it only as a last resort.
+7. It polls `/healthz` until the new version answers, on Node 20.12 or later.
+
+Deploy from a clean tree. A deploy's own build is versioned `<short sha>-<UTC yyyymmddhhmmss>`, with `-dirty` after the sha when tracked files have changes. With `--skip-build` or `--bundle`, the bundle keeps the version it was built with (`pnpm --filter @folktown/server build` gives the short sha alone).
+
+Every deploy restarts the server, and the Rooms survive it (see [Restarts](#restarts)). The drain in step 5 saves them to `rooms-state.json` in `/home/container`, the new process restores them, and players carry on in their Room, Seat and score after a few seconds of "Server restarting". For that, the new process must start well within 120 s of the drain (the script waits at most 10 s for the old one), and nothing may delete `rooms-state.json` in between. If the old process has to be force-stopped without draining, nothing is saved: players who came in through Quick Play are moved to another Room, and the rest see "Room not found". A deploy that changes the protocol version or the Collision bake ends the Matches anyway, because browsers must reload for it (4002 or 4003) and a reload means a new Seat.
+
+Options: `--dry-run`, `--type aio|nodejs`, `--skip-build`, `--bundle FILE`, `--expect-version V`, `--collision-dir DIR`, `--direct` (check health straight at the node), `--health-url URL`, `--timeout S` (default 120), `--env-file FILE` and `-h`. Exit codes: 0 done, 1 failed, 2 bad arguments.
+
+The script also has small helper commands, mostly for the wizard (see `node tools/net/deploy-danbot.mjs --help`): `check`, `info`, `configure [--check]`, `get FIELD` (`address`, `port`, `ipv4`, `ws-url`, `play-url`, `type`, `state`, `node`, `entry` or `console-url`), `parse-id`, `health [--direct | --url URL]`, `probe [--host H] [--dns-only]`, `ns-check`, `cert-check`, `rtt`, `ws-check [--url URL] [--origin O | none]` and `local-path [--base DIR] PATH` (where a file really is, refusing one inside the repo).
+
+### Operating the server
+
+The panel's console page (`node tools/net/deploy-danbot.mjs get console-url` prints its address) takes these commands:
+
+| Command | What it does |
+|---|---|
+| `status` | prints one line: the version, Node's version, uptime, memory, Tick times (average, p50, p99, late and skipped Ticks), Rooms, players, connections, and whether it is draining |
+| `rooms` | prints one line per Room, or "no rooms" |
+| `drain` (or `stop`) | refuses new connections (503), stops the Ticks, saves the Rooms that have people in them to the state file (see [Restarts](#restarts)), closes every socket with 1012 so browsers try to reconnect, and exits within 5 s |
+
+Anything else prints "unknown command …; try status, rooms or drain". SIGTERM and SIGINT drain too.
+
+`/healthz` is public:
+
+```sh
+curl https://folktown.duckdns.org:8624/healthz
+# {"ok":true,"version":"…","node":"v26.13.1","world":"ebf3533d…","startedAt":…,"uptimeS":…,"rooms":0,"players":0,"connections":0}
+```
+
+`/metrics` needs the token, and answers 404 when `METRICS_TOKEN` is empty. It reports the tick statistics over the last 3600 Ticks (average, p50, p99, maximum, late and skipped Ticks) and where that time goes, split into `sim` (the players, lag-compensated attacks and the Match), `bots`, `snapshots` (building and encoding), `sends` (frames to sockets) and `other`, each with its average, p99 and maximum and its mean over the slowest 1% of Ticks. It also reports the event-loop delay and the GC pauses over the last whole minute, traffic, connections, refusals and closes, Room errors, private Rooms that gave their place away, memory (RSS and heap), players, sockets, and a line per Room:
+
+```sh
+curl -H "Authorization: Bearer <token>" https://folktown.duckdns.org:8624/metrics
+```
+
+Once a minute the server also logs a `metrics:` line: the Tick figures, each phase's average and slow-Tick mean (`phases avg/slow ms: sim …, bots …, snapshots …, sends …, other …`), the Rooms, players and connections, traffic in and out, refusals, the event-loop delay and the GC pauses.
+
+### Rolling back
+
+Rolling back means deploying an older commit:
+
+```sh
+git switch --detach <commit>
+pnpm deploy:server
+git switch multiplayer
+```
+
+The server and the site must agree on the protocol version and the Collision bake, or browsers get 4002 or 4003. If the rollback crosses a change to either, roll the site back too, by promoting the matching older deployment in Vercel. If the server sets `CLIENT_BUILDS`, the site's build id must also be on that list. A rollback keeps the Rooms as a deploy does, because any server version restores a state file of the same format and world. A rollback across a change to the Collision bake, or to a build from before the state file (commit `738e233`), ends the Matches in progress.
+
+### Moving to FolkTown's own domain
+
+1. Buy the domain and put its DNS on Cloudflare.
+2. Run `pnpm net:setup` and enter the domain at stage 4. It sets up the `cloudflare` route: the `play.<domain>` record, the port rule and a Cloudflare origin certificate.
+3. In the Vercel dashboard, set `VITE_GAME_SERVER_URL` to `wss://play.<domain>` for Production and Preview (stage 7 of the wizard walks through it; no code change is needed), and add the new site origins to `ALLOWED_ORIGINS` in `.env.deploy`.
+4. Run `pnpm deploy:server`, then redeploy the site.
+5. Retire the DuckDNS name and its certificate.
+
+## The F3 overlay
+
+Once a session is online, F3 toggles the network overlay; `?netdebug` opens it on load. It refreshes four times a second and shows a dash for anything not known yet.
+
+| Row | Shows |
+|---|---|
+| RTT | the round trip, from pings |
+| Jitter | the variation in Snapshot arrival times (RFC 3550) |
+| Interp delay | how far behind the newest Snapshot other players are drawn |
+| Snapshots | Snapshots received per second |
+| Prediction error | how far the predicted player was from the server's state at the last Snapshot |
+| Error p99 | the 99th percentile of that error |
+| Corrections | Snapshots whose own state differed from the prediction |
+| Snaps | corrections that snapped rather than blended: a teleport, or more than 2 m |
+| Underruns | times interpolation ran out of Snapshots and extrapolated |
+| Server tick | the estimated server Tick now |
+| Input queue | this player's Commands waiting on the server |
+| Queue target | the depth the clock aims for |
+| Dilation | how fast the client clock runs to reach the target (up to ±3%) |
+| Skipped ticks | ticks skipped to drop a backlog |
+| Bytes in, Bytes out | traffic per second |
+| Netcode / frame | the netcode's cost per frame |
+| Remote posing | the cost per frame of posing the other players |
+| Remote players | how many other players are drawn |
+| Last rewind | the estimated rewind of this player's last attack |
+
+## Tuning knobs
+
+### Server settings
+
+The server reads its settings from the environment, then from a `.env` file in its base folder, then from the defaults below. The base folder is the bundle's own folder (`/home/container` on DanBot), or the working directory when running from source (`packages/server` for `pnpm server`). On DanBot, put a setting in `.env.deploy` as `SERVER_ENV_<KEY>`, because the deploy rewrites the server's `.env`. The server refuses to start on a bad value and says why.
+
+| Key | Default | What |
+|---|---|---|
+| `HOST` | `0.0.0.0` | the address to listen on |
+| `SERVER_PORT` | `PORT`, else 8787 | the port; Pterodactyl sets it to the allocated port |
+| `ALLOWED_ORIGINS` | the site, the old site and local development | comma-separated page origins; `*` stands for a run of letters, digits and dashes |
+| `TRUSTED_PROXIES` | none | addresses or CIDR ranges whose `X-Forwarded-For` is believed |
+| `METRICS_TOKEN` | empty | the bearer token for `/metrics`; empty turns `/metrics` off |
+| `MAX_CONNECTIONS` | 200 | sockets in all (1–10000); over it, 4008 |
+| `MAX_SOCKETS_PER_IP` | 32 | sockets per address |
+| `MAX_JOINS_PER_IP` | 10 | connections per address in any 10 s |
+| `MAX_ROOMS` | 8 | open Rooms (1–1000) |
+| `MAX_ROOMS_PER_IP` | 4 | Rooms one address may create (0–1000); Quick Play's don't count, and 0 allows Quick Play only |
+| `MAX_PRIVATE_ROOMS_PER_IP` | 3 | private Rooms one address may have open; 0 turns private Rooms off |
+| `PUBLIC_ROOM_RESERVE` | 2 | Room places kept for public Rooms |
+| `DEFAULT_MODE` | `tdm` | the mode of a Room that Quick Play opens for a player who chose Any (`ffa` or `tdm`) |
+| `BOT_FILL` | 8 | players a Room is topped up to with Bots (0–16) |
+| `AWAY_TIMEOUT_S` | 120 | seconds away, or silent, before a Seat is freed (10–86400) |
+| `HELLO_TIMEOUT_S` | 5 | seconds a socket has to send its `hello` (1–60) |
+| `KEEPALIVE_S` | 15 | seconds between keepalive pings (1–300); a socket that misses two is cut |
+| `CLIENT_BUILDS` | empty | build ids a `hello` may carry; empty accepts any |
+| `COLLISION_DIR` | the base folder if it holds the bake, else the repo's campus folder | the folder holding `collision.bin.gz` and `collision.json` |
+| `STATE_FILE` | `rooms-state.json` in the base folder for the bundle; none from source | where a drain saves the Rooms for the next start to restore (see [Restarts](#restarts)); empty turns it off, and a relative path is taken from the base folder |
+| `TLS_CERT_FILE`, `TLS_KEY_FILE` | none | the certificate and key; set both to serve `wss://`, or neither for plain `ws://` |
+
+The default origins are `https://folktown.vercel.app`, `https://folktown.rithvik.si`, and `http://localhost` and `http://127.0.0.1` on ports 5173 and 4173. The shorter hello and keepalive times are for tests; players need the defaults. One address is an IPv4 address or an IPv6 /64, so many players behind one network address (a campus network, for example) share the per-address limits; raise them here if that bites.
+
+### Site build variables
+
+| Variable | What |
+|---|---|
+| `VITE_GAME_SERVER_URL` | the game server's `ws://` or `wss://` address |
+| `VITE_BUILD_ID` | the build id sent in `hello`: 1–64 of `A–Z a–z 0–9 . _ + -`, else `dev` |
+| `VITE_AVATAR_URL` | a GLB player model for everyone (see `docs/avatar-contract.md`); without one, the built-in figure |
+
+### Page address flags
+
+| Flag | What |
+|---|---|
+| `?server=URL` | the game server, overriding the build's. Honoured only in a dev build (`pnpm saltline`), on a page served from `localhost`, `127.0.0.1` or `[::1]`, or when the URL's host is a loopback address. Anywhere else, such as the production site, it is ignored, so a crafted link can't send players to another server |
+| `?room=CODE` | fills in a Room code and opens the lobby |
+| `?lag=MS&jitter=MS` | a simulated round trip and jitter (at most 2000 and 1000 ms) |
+| `?netdebug` | opens the F3 overlay on load |
+| `?avatar=URL` | a GLB player model from the same site |
+
+Flags that change the rules, the world or the clock refuse online play, and so do the showcase and bench pages: `massing`, `hot`, `stubs`, `flat`, `zone`, `level`, `difficulty`, `dt`, `step`, `at`, `arena`, `enemies`, `walk`, `bake`, `show` and `bench`, and `#bench` at the end of the address. Joining then says, for example, "Online play is off with ?level in the address. Remove it and reload." Online play also needs the full campus: a walk-only build (`VITE_WALK`) says "Online play is off in walk mode.", and a page running any other world says "Online play runs only on the full campus, and this page didn't load it. Reload and try again." Once online play has loaded, `window.__net` gives test tools a read-only view of the session: phase, Room, private or not, own slot, players, remote players, frame time, round trip and the last close code and reason.
+
+### Rules in code
+
+| What | Where | To change it |
+|---|---|---|
+| Movement and weapon tuning | `DEFAULT_TUNING` in `packages/sim/src/saltline/tuning.ts` | deploy the server; the `welcome` carries the tuning to browsers |
+| Match rules: scores, times, respawn, Spawn protection, the Arena edge, spawns | `DEFAULT_MATCH_RULES` in `packages/sim/src/saltline/match.ts` | deploy the server. The match screens (`packages/saltline/src/net/match-ui.js`) assume a 3 s respawn and 2 s of Spawn protection, so change them together |
+| Bot behaviour | `BOT_TUNE` in `packages/sim/src/saltline/bots.ts` | deploy the server |
+| Wire limits and timings | `packages/shared/src/net/protocol.ts` | a wire change: bump `PROTOCOL_VERSION`, then deploy the server and the site together |
+| Interpolation, the input queue and the clock | the `NetClient` defaults in `packages/netcode/src` | deploy the site |
+| Reconnecting | `packages/saltline/src/net/socket.js` | deploy the site |
+
+## Tools
+
+| Command | What it does |
+|---|---|
+| `pnpm net:bake` | bakes the campus collision and proves the bake matches the game's physics |
+| `node tools/net/golden-traces.mjs --check` | checks that the recorded movement traces are current |
+| `pnpm net:abuse` | drives every server guard with misbehaving clients |
+| `pnpm net:bench` | measures the server's tick cost against its budgets |
+| `pnpm net:soak` | rooms of headless bot clients play on a server for a set time |
+| `pnpm net:tabs` | real browser tabs play in one Room |
+| `pnpm net:checks` | browser checks on a local server: lag, a dropped connection, Seat takeover and hostile names |
+| `pnpm net:restart` | a browser check that a player's tab rides out two restarts of a local server, with and without the state file |
+| `pnpm net:setup` | the first-time setup wizard (see [above](#first-time-setup-pnpm-netsetup)) |
+| `pnpm deploy:server` | deploys the game server (see [above](#deploying-pnpm-deployserver)) |
+| `pnpm avatar:check` | checks player-model GLBs against the avatar contract |
+| `pnpm net:perf` | measures the browser's frame rate and net path in a full Room |
+| `pnpm test`, `pnpm lint` | unit, integration and end-to-end tests; Biome and type checks |
+
+### `pnpm net:bake`
+
+`tools/net/collision-bake.mjs` builds Saltline, opens it with `?bake=1` in headless Chrome twice, and checks that both sessions export the same bytes. It then runs seeded probes against the live physics and against the sim's loader of the bake, which must agree within 1 mm: capsule moves, walks, rays, ground heights, line of sight, headroom to stand up from a crouch, and nav cells. It writes `collision.bin.gz` and `collision.json` to `packages/saltline/public/campus/hifi/`. It takes an ft-lock slot itself.
+
+```sh
+pnpm net:bake                                  # bake, check and write
+node tools/net/collision-bake.mjs --check      # fail unless the committed bake is current
+```
+
+Options: `--no-build` (reuse the last build), `--once` (one session, skipping the determinism check), `--probes=N` (default 20000), `--walks=N` (default 500) and `--seed=N`.
+
+A new bake changes the world id, so the server and the site must be deployed together afterwards. Re-record the campus golden trace too, and re-run `packages/server/test/bots.test.ts`, which checks that the WALC atrium and the Union's sunken court still join the main nav area.
+
+### Golden traces
+
+`tools/net/golden-traces.mjs` drives Saltline's original player controller over the original physics world with scripted and seeded random episodes, and records the state after every Tick. The sim's port must replay the same Commands within 1e-6 m of every Tick (`packages/sim/test/saltline/determinism.test.ts`). There are three traces: `course` (synthetic terrain with test geometry), `harbour` (the default flat world with a quay) and `campus` (the committed Collision bake, pinned by its sha256).
+
+```sh
+node tools/net/golden-traces.mjs                  # record course, harbour and campus
+node tools/net/golden-traces.mjs course harbour   # record some of them
+node tools/net/golden-traces.mjs --check          # fail unless the fixtures are current
+```
+
+Options: `--out=DIR` (default `packages/sim/test/saltline/fixtures/golden`) and `--bake=FILE`. It patches the original game code in memory, never on disk, and needs no Chrome. Re-record after every re-bake.
+
+### `pnpm net:abuse`
+
+`tools/net/abuse.mjs` drives every guard with a misbehaving client and checks the exact close code or HTTP status. After each case it checks that the server is healthy, that its sockets went back to the baseline, that it logged no error, and that its `/metrics` counters moved by exactly what the case caused. Its 30 cases cover HTTP requests and bad upgrades, origins, the `hello` (missing, malformed, wrong world or build, bad names), Rooms (not found, full, limits per address, the public reserve, the server full), modes, Seat takeover and leaving, malformed frames, rate limits and floods, an honest client, movement speed, the attack rate, view ticks, the away timeout, keepalive, joins and sockets per address, the connection cap, and draining. `--list` names them all.
+
+```sh
+pnpm net:abuse                                   # two in-process servers, about 45 s
+pnpm net:abuse --spawn                           # the built bundle as two processes
+pnpm net:abuse --url wss://folktown.duckdns.org:8624 --metrics-token <token>
+```
+
+By default it runs two in-process servers: one with the default limits and a short away timeout, and one with a single Room, a short keepalive and loose join limits, for the cases the first server's limits would block. `--spawn` runs the built bundle as two processes instead (`--bundle FILE`, `--port N`, default 9151, and `--alt-port N`, default 9181). `--url` tests a running server; describe it with `--alt-url`, `--xff`, `--metrics-token`, `--build`, `--origin` and the limit flags (`--max-connections`, `--sockets-per-ip`, `--joins-per-ip`, `--max-rooms`, `--rooms-per-ip` and so on). Against a running server, Room cases wait for this machine's earlier Rooms to close, and counter mismatches only warn, since other people may be connected. Also: `--only a,b`, `--skip a,b`, `-v` (the server's log) and `-h`. Exit codes: 0 all passed or skipped, 1 a case failed, 2 bad arguments. It runs on Node 24 from the repo root.
+
+### `pnpm net:bench`
+
+`tools/net/bench-server.mjs` runs Rooms of 16 Seats in its own process, through the server's own Room registry and ticker, with simulated people who move, aim and attack, and Bots in the other Seats. It reports the tick cost against the budgets: an average tick of at most 1 ms and a p99 of at most 4 ms, late Ticks under 0.1%, under 200 MB for 4 full Rooms, and at most 15 KB/s down per player. Its clock skips idle time, so 5 simulated minutes take seconds, while each Tick's cost is real.
+
+```sh
+pnpm net:bench                                   # 4 Rooms × (8 people + 8 Bots), 5 minutes
+pnpm net:bench --rooms 4 --people 1 --minutes 1
+```
+
+Options: `--rooms N` (4), `--people N` per Room (8; Bots fill the rest), `--minutes M` (5), `--warmup-s S` (5), `--mode tdm|ffa`, `--rules live|default` (`live` skips the warm-up and score limit, so everyone plays the whole run), `--rewind-ms MS` (160; how far back each person aims, so every attack is checked against rewound targets), `--seed N`, `--realtime` (tick on the real clock) and `--json`. For a profile: `node --cpu-prof --cpu-prof-dir=DIR tools/net/bench-server.mjs`. Exit codes: 0 every budget met, 1 a budget missed or a Room failed, 2 bad arguments.
+
+Measured for the release: 4 Rooms of 8 people and 8 Bots averaged 0.22 ms a Tick, with a p99 of 0.79 ms, a maximum of 4.4 ms and no late Ticks. Snapshots averaged 353 B (377 B at most), traffic was 11.3 KB/s down per person, and memory stayed at 65–116 MB.
+
+### `pnpm net:soak`
+
+`tools/net/soak.mjs` fills Rooms with headless bot clients, each the game's own `NetClient` over a real WebSocket, and lets them play for a set time. The bots seek the nearest opponent, strafe, aim and attack in bursts, and now and then jump, crouch, reload and swap weapons. The tool checks the budgets: an average Tick of at most 1 ms and a p99 of at most 4 ms, late Ticks under 0.1%, at most 15 KB/s down and 8 KB/s up per bot, server memory under 200 MB (for runs of up to 64 bots), and a p99 prediction error under 0.25 m. It also checks that every bot is seated within 30 s, stays seated and sees every other bot in its Room, and that no socket closes unexpectedly.
+
+```sh
+pnpm net:soak                                    # a local server on port 9151: 4 TDM Rooms × 16 bots, 30 minutes
+pnpm net:soak --rooms 1 --clients 8 --minutes 2 --lag 100 --jitter 20
+pnpm net:soak --server wss://folktown.duckdns.org:8624 --rooms 1 --clients 15 --minutes 15 --metrics-token <token>
+```
+
+By default it starts a local server from source (`--bundle FILE` for the built bundle, `--port N`, `--bot-fill N`, default 0), trusts the loopback as a proxy so each bot gets its own address, and stops the server at the end. Against a running server, pass `--metrics-token` to check the budgets only the server can measure (Tick times, late Ticks and memory), and `--xff` only if the server trusts this machine as a proxy. Without it, every bot shares this machine's address: the tool paces its connections under the join limit and stops before starting when the run needs more sockets or Rooms than the limits allow. A soak against the live server takes a real Room, so keep it to one. Other options: `--build ID`, `--origin O`, `--warmup S` (15), `--mode tdm|ffa`, `--fps N` (60), `--no-fight`, `--seed N`, `--json` and `-v`; the comment at the top of the file has the full usage. Exit codes: 0 every check passed, 1 a check failed, 2 bad arguments or a run that can't fit the server's limits. The latest results are in `docs/build-status.md`. Against DanBot today, the Tick checks fail while every check players would notice passes (`docs/known-gaps.md`, row 103).
+
+### `pnpm net:tabs`
+
+`tools/net/tabs.mjs` opens several headless Chrome tabs (2 to 16, default 4) and plays them in one Room. The first tab creates a public Room through the Play Online panel; the others open its invite link and choose **Join** one at a time. Each tab has a browser context of its own, with its own storage and cache, like a player on another machine. Once every tab is in, each walks forward while the tool samples every tab once a second. It checks that every tab loads the game and joins, sees all the others (in its roster and drawn), keeps drawing frames, keeps the netcode within 0.5 ms per frame and stays in the Room, and that no tab logs a console error.
+
+```sh
+pnpm --filter @folktown/saltline build
+tools/hifi/ft-lock.sh pnpm net:tabs              # a local server on port 9151: 4 tabs, TDM, 20 s
+tools/hifi/ft-lock.sh pnpm net:tabs --tabs 16 --mode ffa
+tools/hifi/ft-lock.sh pnpm net:tabs --server wss://folktown.duckdns.org:8624 --web-port 4173
+```
+
+By default it serves the build (`--dist DIR`, default `packages/saltline/dist`) on `127.0.0.1` port 9181 (`--web-port N`) and starts a local server from source (`--bundle FILE`, `--port N`, default 9151, and `--bot-fill N`, default 0) that allows the page's origin and raises the join limit, since every tab comes from one address. A running server must allow the page's origin: the live server allows port 4173, hence `--web-port 4173`. Against a running server the tool paces the joins under its join limit (`--joins-per-ip N`, default 10), and a run takes a real Room. Other options: `--seconds S` (20), `--still` (the players stand still), `--quality Q` (the page's `?q=`), `--shots DIR` (a screenshot of every tab at the end), `--headful` and `-v`; the comment at the top of the file has the full usage. It uses Google Chrome from `/Applications`, so it runs on a Mac. Exit codes: 0 every check passed, 1 a check failed, 2 bad arguments.
+
+### `pnpm net:checks`
+
+`tools/net/browser-checks.mjs` runs four checks in headless Chrome against a game server it starts on this machine, never the live one. Each check gets its own Room, with Bots filling it to 8 players, one Arena (`belltower`), a 3 s warm-up and no score limit:
+
+- **lag**: a tab at `?lag=150&jitter=40` joins by Quick Play, opens the F3 overlay and moves for 20 s. Then it goes after the nearest Bot and attacks in taps until the server confirms a hit. It passes when the overlay shows the rewind time, the round trip is near the lag, the p99 prediction correction while moving is under 0.25 m and a hit registers.
+- **drop**: a tab's network is cut for 5 s, with DevTools' offline mode or, if the open socket survives that, a local relay that goes silent, as a failed network would. It passes when the reconnect banner shows, the tab comes back to the same Seat and score, and a second tab watching the Room never sees two copies of the player.
+- **takeover**: a tab holding the Seat's Resume token takes the Seat over. The first tab must show "Playing in another tab" (4001) and stay closed, with no reconnect war for 10 s.
+- **names**: hostile names (markup with an attack handler, a right-to-left override, zero-width characters, a 40-character run) must be refused by the lobby and by the server (4000). Then two players with hostile names that clean down to 16 characters meet and fight. Each must see the other's cleaned name as plain text on the nameplate, the scoreboard and the feed, with nothing injected and no dialog opened.
+
+It needs a build, and Google Chrome from `/Applications`, so it runs on a Mac. A run takes about 3 minutes:
+
+```sh
+pnpm --filter @folktown/saltline build
+tools/hifi/ft-lock.sh pnpm net:checks
+tools/hifi/ft-lock.sh pnpm net:checks --only drop,names
+```
+
+Options: `--only LIST` (from `lag`, `drop`, `takeover` and `names`), `--dist DIR` (`$DIST`, else `packages/saltline/dist`), `--players N` (8), `--arena ID` (`belltower`, or empty for any), `--lag-ms N` (150), `--jitter-ms N` (40), `--correction-p99 M` (0.25), `--drop-seconds S` (5), `--drop-method auto|cdp|relay`, `--game-port N` (9191), `--web-port N` (9192), `--proxy-port N` (9193), `--shots DIR`, `--out FILE` (the JSON report), `--json` and `--headful`; `--help` lists the rest. Exit codes: 0 every check passed, 1 a check failed or the run went wrong, 2 bad options or no build.
+
+### `pnpm net:restart`
+
+`tools/net/restart-check.mjs` checks that a player's tab rides out two restarts of a game server it starts on this machine, never the live one, done the way a deploy or the panel's restart button does them. It serves the build, starts the server from the deploy's own entry (`packages/server/src/main.ts`, or a built `server.mjs` with `--bundle`), and opens one headless tab with `?netdebug` that joins by Quick Play through the Play Online panel. Each restart is a SIGTERM, which drains the server (1012 to every socket, then exit), followed by a new server on the same port:
+
+1. **With a state file.** The drain must save the Room, the next server must take the file (renaming it to `<file>.used`) and restore the Room before it serves anyone, and the tab must come back to the same Room and Seat: a resumed `welcome`, no 4005, and the lobby still showing that Room.
+2. **Without one** (`STATE_FILE` empty). The Room is gone, so the resume gets 4005 and Quick Play runs again. The tab must land in a new Room, and the lobby must show it everywhere it shows a Room: the page's `?room=`, the code box, the state line, the invite link and the pause screen's Copy link.
+
+After each restart, no reconnect banner or status card may stay up, the page must log no console error, and the servers must log no ERROR line. The state file lives in a temporary folder made for the run and removed after it, never the working folder.
+
+```sh
+pnpm --filter @folktown/saltline build
+tools/hifi/ft-lock.sh pnpm net:restart
+```
+
+It uses Google Chrome from `/Applications`, so it runs on a Mac. Options: `--dist DIR` (`$DIST`, else `packages/saltline/dist`), `--bundle FILE` (the game server to run, `packages/server/src/main.ts` by default), `--game-port N` and `--web-port N` (free ports by default), `--shots DIR` (a screenshot after each restart), `--headful` and `-v` (print the game servers' log). Exit codes: 0 every check passed, 1 a check failed or the run went wrong, 2 bad options or no build.
+
+### `pnpm avatar:check`
+
+`tools/net/avatar-check.mjs` checks player-model GLBs against `docs/avatar-contract.md`: file size, texture sizes, height, feet and centre, bones, materials, triangle counts (near and far), the head over the hit volumes' head sphere standing and crouched, clips in place, and aim limits. It prints a pass or fail table per file, or JSON.
+
+```sh
+pnpm avatar:check path/to/player.glb
+node tools/net/avatar-check.mjs --json a.glb b.glb
+```
+
+Exit codes: 0 every file passes, 1 a check failed, 2 bad arguments.
+
+### `pnpm net:perf`
+
+`tools/net/client-perf.mjs` plays a 16-player Match in one headless Chrome tab (1280 × 720) against a local game server, with Bots in the other 15 Seats, and measures the frame rate and the client's net path against the budgets: at least 45 fps, the 15 remote figures at most 1.5 ms per frame, and the netcode at most 0.5 ms per frame on an M1 MacBook Air. Each pass throttles the CPU as a rough stand-in for slower machines: 2× is about an M1 MacBook Air and 4× is pessimistic. The throttle slows only the CPU, not the GPU. By default it runs passes at 1× and 4×, and the 4× pass decides the exit code (`--gate-rate`).
+
+Build Saltline into a folder of its own, then run the tool, both through ft-lock. With three rates a run takes about 2.5 minutes:
+
+```sh
+tools/hifi/ft-lock.sh zsh -c 'cd packages/saltline && pnpm exec vite build --outDir ../../dist/saltline-perf --emptyOutDir'
+tools/hifi/ft-lock.sh pnpm net:perf --dist dist/saltline-perf --rates 1,2,4 --out perf.json
+```
+
+Add `--mode ffa` for FFA. The budgets are set with `--fps`, `--fps-p5`, `--rigs-ms` and `--netcode-ms`, and `--help` lists the rest (`--seconds S`, `--arena ID`, `--players N`, `--json`, `--headful` and more). Exit codes: 0 the gate pass met every budget, 1 it missed one or the run went wrong, 2 bad arguments or no build. The latest results are in `docs/build-status.md`.
+
+### Tests
+
+`pnpm test` runs every unit and integration test (Vitest), and `pnpm lint` runs Biome and the type checks. The online parts are covered by:
+
+- `packages/server/test`: settings, connections, HTTP, metrics, Rooms, the ticker, the world, lag compensation, Bots and the state file, plus end-to-end tests that run the real server and the game's netcode over real WebSockets. Through a simulated 80 ± 20 ms link, two clients see each other move with a p99 prediction error under 0.25 m, a Match is played and scored, and a Quick Play Room of one person and 7 Bots plays on the campus bake. Across a restart, two clients come back to the same Room and Seats with the same scores, the Tick moves on while the Match clock stands still, and play carries on.
+- `packages/netcode/test`: the client, the clock, interpolation, the lag simulator, prediction, the scheduler and the transport.
+- `packages/sim/test/saltline`: the bake, Bots, determinism (the golden traces), hit volumes, hitscan, the Match, nav, the player, the random numbers, state, weapons and the world.
+- `packages/shared/test/net`: the protocol, the codec (with fuzzing) and names.
+- `packages/saltline/test/net`: the game's online modules.
+- `tools/net/*.test.ts`: the setup wizard and the deploy script, against a fake panel; the avatar check; and the client performance statistics.
+
+Outside `pnpm test`, three browser tools check the game end to end on a local server: [`pnpm net:checks`](#pnpm-netchecks) (lag, a dropped connection, Seat takeover and hostile names, in about 3 minutes), [`pnpm net:restart`](#pnpm-netrestart) (a tab riding out two server restarts, with and without the state file) and [`pnpm net:tabs`](#pnpm-nettabs) (up to 16 tabs playing in one Room).
+
+## Behaviour kept on purpose
+
+- Holding the trigger gives one automatic reload per hold, as in single-player.
+- Two players can eliminate each other in the same Tick.
+- A player who drops or hides the tab stays in the Match, standing still, and can be eliminated, so pulling the plug can't dodge a fight.
+- Spawns may be indoors, as long as the point isn't inside a solid and is on the main nav area.
+- The hit volumes are a capsule and a head sphere, not per-limb boxes.
+- Commands are sent once each, not repeated in later messages, because WebSocket over TCP already delivers them in order.
+- Interpolation runs 80–93 ms behind, a little more than two Snapshot intervals, to absorb jitter.

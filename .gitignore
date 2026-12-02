@@ -9,6 +9,7 @@ data/debug/
 .env*
 *.pem
 *.key
+rooms-state.json*
 data/raw/lidar/
 data/raw/tiles/
 data/raw/streetview/

@@ -397,6 +397,8 @@ async function startLocal() {
     COLLISION_DIR: HIFI_DIR,
     MAX_ROOMS: String(Math.max(8, opt.rooms)),
     MAX_CONNECTIONS: String(Math.max(200, total + 16)),
+    // No state file: the drain at the end must not leave rooms behind for the next run.
+    STATE_FILE: '',
   };
   if (opt.origin !== null) env.ALLOWED_ORIGINS = opt.origin;
   const child = spawn(process.execPath, [opt.bundle], {

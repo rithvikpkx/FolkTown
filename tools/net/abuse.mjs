@@ -2381,6 +2381,8 @@ async function setupSpawn() {
     TRUSTED_PROXIES: '127.0.0.1,::1',
     BOT_FILL: '0',
     COLLISION_DIR: HIFI_DIR,
+    // No state file: the drain at the end must not leave rooms behind for the next run.
+    STATE_FILE: '',
   };
   const main = makeTarget('main', `ws://127.0.0.1:${port}/`, {
     metricsToken: 'abuse',

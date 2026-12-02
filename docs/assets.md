@@ -412,6 +412,8 @@ Per-team asset lists, copied from each team report in `docs/alt/`. Anything mark
 | `engineering-fountain/pavers*` (reused) | see the engineering-fountain team report | as that report | as that report / needs-clearance if unknown |
 | `walk/grass-albedo.jpg` (reused for hedges) | existing repo asset | see `docs/assets.md` | as recorded there |
 | canvas begonia, lattice, far facades | generated in code | FolkTown | n/a |
+| canvas Spanish tile (`spanishTileTexture`, Hovde roofs) | generated in code | FolkTown | n/a |
+| Esri World Imagery ortho tiles (roof-plan reference only, not shipped; `data/raw/alt-academic-core/hovde/ortho20.jpg`) | https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer | Esri, Maxar, Earthstar Geographics | needs-clearance (reference use only) |
 | Beering assets | see `docs/alt/academic-core/beering.md` | | |
 | Reference photos (not shipped) | `reference/alt/*/sources.txt` | various (listed above) | CC BY / CC BY-SA / PD; others needs-clearance |
 

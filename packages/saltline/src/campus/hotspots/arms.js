@@ -498,6 +498,10 @@ export async function build(G, zone) {
   // ---------------------------------------------------------------- site (local y: 0 = flattened grade)
   const KIRK = [[-146.6, -433.0], [-161, -433.0], [-166.5, -425.5], [-163.5, -414.5], [-158.8, -409.7], [-146.9, -419.3]];
   fillPoly(B.kirk, KIRK, 0.03, 0.25);
+  { // the statue sits on a pad of large grey concrete slabs (statue photos), not on the clay pavers
+    const c = Math.cos(STATUE_AT.yaw), s = Math.sin(STATUE_AT.yaw), q = (x, z) => [STATUE_AT.x + x * c + z * s, 0.034, STATUE_AT.z - x * s + z * c];
+    B.conc.q(q(-3.4, -2.4), q(-3.4, 2.6), q(3.4, 2.6), q(3.4, -2.4), 0.5, 0.5);
+  }
   { // flush light-stone ellipse ("trajectory") in the pavers
     const cx = -154, cz = -426, a = 7.5, b = 3.5, th = Math.PI / 4, n = 56, ring = (r) => Array.from({ length: n + 1 }, (_, i) => { const q = (i / n) * Math.PI * 2, x = Math.cos(q) * (a + r), z = Math.sin(q) * (b + r); return [cx + x * Math.cos(th) - z * Math.sin(th), cz + x * Math.sin(th) + z * Math.cos(th)]; });
     const r0 = ring(-0.18), r1 = ring(0.18);

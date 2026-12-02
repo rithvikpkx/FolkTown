@@ -60,7 +60,7 @@ export async function build(G, zone) {
     flat: std({ color: 0x3c3e41, roughness: 0.95 }), light: std({ color: 0xb9bbb9, roughness: 0.9 }), white: std({ color: 0xe9e9e4, roughness: 0.6 }),
     copper: std({ map: copperTex({ seed: 11 }), roughness: 0.6, metalness: 0.3 }), dentil: std({ map: copperTex({ seed: 12, dentil: true }), roughness: 0.6, metalness: 0.3 }),
     frame: std({ color: 0x1f2123, roughness: 0.5, metalness: 0.5 }),
-    glass: parallaxGlassMaterial({ room: [3.45, 4.4, 6], lit: 0.12, seed: 19, strength: 0.4, color: 0x2e363c, envMapIntensity: 0.8 }),
+    glass: parallaxGlassMaterial({ room: [3.45, 4.4, 6], lit: 0.12, seed: 19, strength: 0.4, color: 0x34404a, envMapIntensity: 1.25 }),
     glassP: parallaxGlassMaterial({ room: [3.2, 4.6, 9], lit: 0.85, seed: 3, strength: 0.9 }),
     glassD: std({ color: 0x232a30, roughness: 0.1, metalness: 0.6 }),
     louvre: std({ map: louvreTex(), roughness: 0.6 }), door: std({ color: 0x3a3f44, roughness: 0.45, metalness: 0.55 }),
@@ -144,8 +144,8 @@ export async function build(G, zone) {
     for (let k = 0; k <= n; k++) {
       const p = edge(k);
       if (hit(skip, p - 0.45, p + 0.45, sp.pz, sp.cap[1])) continue;
-      fBox(B.brick, f, p - 0.36, p + 0.36, 0, 0.1, sp.pz, sp.cap[0], KB);
-      fBox(B.stone, f, p - 0.45, p + 0.45, 0, 0.16, sp.cap[0], sp.cap[1], KS);
+      fBox(B.brick, f, p - 0.5, p + 0.5, 0, 0.15, sp.pz, sp.cap[0], KB);
+      fBox(B.stone, f, p - 0.6, p + 0.6, 0, 0.22, sp.cap[0], sp.cap[1], KS);
     }
     if (sp.fullFrieze) band(B.stone, 0, 0.12, sp.fr[0], sp.fr[1], 0.12);
     else {

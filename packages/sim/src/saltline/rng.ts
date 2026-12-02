@@ -4,7 +4,7 @@
  * Every random draw that changes where an attack goes (spread, recoil kicks, the recoil wave
  * phase) comes from an `Rng` reseeded per command with `seed(matchSeed, playerId, seq)`, so client
  * prediction rolls exactly the values the server rolls. Purely cosmetic randomness (shell casings,
- * muzzle flash) stays in the game code.
+ * attack effects) stays in the game code.
  *
  * The generator is a counter hashed by a 32-bit integer mix (a SplitMix-style Weyl sequence). Its
  * state is one u32 and every step uses `Math.imul`, `^` and `>>>`, which ECMAScript specifies

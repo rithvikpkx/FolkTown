@@ -21,6 +21,7 @@ import {
   type MatchWorld,
   matchDamage,
   matchTeamSize,
+  spawnYaw,
   stepMatch,
 } from '../../src/saltline/match.ts';
 import { hash32 } from '../../src/saltline/rng.ts';
@@ -824,6 +825,42 @@ describe('spawn choice', () => {
     expect(Math.max(...capped)).toBe(128);
     expect([capped[0], capped[WARMUP - 1]]).toEqual([128, 128]);
     expect(raysPerTick({ spawnSightRays: 0 }).every((n) => n === 0)).toBe(true);
+  });
+});
+
+describe('spawnYaw', () => {
+  const ARENA = { x: 30, z: -40 };
+
+  it('faces the arena centre', () => {
+    // Forward is (-sin yaw, -cos yaw): east of the centre faces -x, south of it (+z) faces -z.
+    expect(spawnYaw(40, -40, ARENA)).toBeCloseTo(Math.PI / 2, 12);
+    expect(spawnYaw(20, -40, ARENA)).toBeCloseTo(-Math.PI / 2, 12);
+    expect(spawnYaw(30, -30, ARENA)).toBeCloseTo(0, 12);
+    expect(Math.abs(spawnYaw(30, -50, ARENA))).toBeCloseTo(Math.PI, 12);
+    for (const [x, z] of [
+      [47, -12],
+      [-3, -90],
+      [30.5, -39.25],
+    ] as const) {
+      const yaw = spawnYaw(x, z, ARENA);
+      const d = Math.hypot(ARENA.x - x, ARENA.z - z);
+      const along = -Math.sin(yaw) * (ARENA.x - x) - Math.cos(yaw) * (ARENA.z - z);
+      expect(along / d).toBeCloseTo(1, 12);
+    }
+  });
+
+  it('is the facing every spawn gets, joining or respawning', () => {
+    const arenas: MatchArena[] = [{ id: 'off', x: 30, z: -40, radius: 60 }];
+    const r = liveRoom('ffa', 3, { arenas });
+    const facesCentre = (id: number): void => {
+      const p = player(r, id);
+      expect(p.yaw).toBe(spawnYaw(p.pos.x, p.pos.z, arenas[0] as MatchArena));
+    };
+    for (let i = 0; i < 3; i++) facesCentre(i);
+    step(r, () => hit(r, 0, 1, 100));
+    run(r, RESPAWN_DELAY);
+    expect(seat(r, 0).state).toBe(IN_PLAY);
+    facesCentre(0);
   });
 });
 

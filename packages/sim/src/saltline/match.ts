@@ -757,10 +757,21 @@ const eyeFrom: Vec3 = { x: 0, y: 0, z: 0 };
 const eyeTo: Vec3 = { x: 0, y: 0, z: 0 };
 
 /**
+ * The yaw a player spawned at (x, z) faces: toward the arena's centre, forward being
+ * (-sin yaw, -cos yaw); -π at the centre itself. Every spawn gets it (`chooseSpawn`). The server
+ * never sends players their own facing, since their inputs carry their view, so a client calls this
+ * on its own player's RESPAWN, with the spawn position and the arena `MatchInfo.arena` names.
+ */
+export function spawnYaw(x: number, z: number, arena: Pick<MatchArena, 'x' | 'z'>): number {
+  return Math.atan2(-(arena.x - x), -(arena.z - z));
+}
+
+/**
  * Picks seat `id`'s spawn into `spawn`: up to `spawnCandidates` points sampled uniformly within
  * `spawnRadius` of the arena, on open nav cells inside the world bounds. The first one at least
  * `spawnMinDistance` from every opponent in play and out of their sight wins; failing that, the
- * one farthest from them; failing that (nothing walkable), the arena centre. Faces the centre.
+ * one farthest from them; failing that (nothing walkable), the arena centre. Faces the centre
+ * (`spawnYaw`).
  */
 function chooseSpawn(
   m: MatchState,
@@ -812,7 +823,7 @@ function chooseSpawn(
   spawn.x = bestX;
   spawn.z = bestZ;
   spawn.y = spawnHeight(world, bestX, bestZ);
-  spawn.yaw = Math.atan2(-(m.arenaX - bestX), -(m.arenaZ - bestZ));
+  spawn.yaw = spawnYaw(bestX, bestZ, m.arenas[m.arenaIndex] as MatchArena);
 }
 
 function spawnWalkable(world: MatchWorld, nav: BakeNav | null, x: number, z: number): boolean {

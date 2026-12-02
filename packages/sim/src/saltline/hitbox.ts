@@ -1,14 +1,20 @@
 /**
  * Player hit volumes and exact ray tests against them.
  *
- * Each player has two volumes, measured from the original bot rig and its `_raycast`
+ * Each player has two volumes, sized from the original bot rig and its `_raycast`
  * (`packages/saltline/src/game/enemies.js:2064-2073`):
- * - a head sphere (r 0.135) centred at eye height: 1.68 m standing, 1.05 m crouched;
- * - a body capsule (r 0.24) from 0.24 m above the feet up to 1.28 m - 0.38 m x crouch, its top
- *   leaning 0.04 m toward where the player faces.
+ * - a head sphere (r 0.135) centred at eye height: 1.68 m standing, 1.05 m crouched by default;
+ * - a body capsule (r 0.24) from 0.24 m above the feet up to 1.28 m standing, its top leaning
+ *   0.04 m toward where the player faces.
+ *
+ * Crouching lowers the capsule's top as far as it lowers the eye (standEye - crouchEye: 0.63 m by
+ * default, so the top reaches 0.65 m), keeping the head just clear of the body as it is standing.
+ * That matches the puppet that draws remote players (enemies.js `createPuppetFactory`), whose
+ * crouched head sits at the crouched eye; the single-player bot rig's capsule drops only 0.38 m.
  *
  * Poses are plain records so the server's lag compensation can store rewound copies and pass them
- * to hitscan. Nothing here allocates per call.
+ * to hitscan. Each pose carries its room's eye heights, since a room's tuning may change them.
+ * Nothing here allocates per call.
  */
 import type { Vec3 } from './types.ts';
 
@@ -16,15 +22,20 @@ import type { Vec3 } from './types.ts';
 export const HEAD_RADIUS = 0.135;
 /** Body capsule radius (m). */
 export const BODY_RADIUS = 0.24;
-/** Standing eye height above the feet (m); the head sphere sits here. */
+/** The default standing eye height above the feet (m), `DEFAULT_MOVE_TUNING.standEye`. */
 export const STAND_EYE = 1.68;
-/** Crouched eye height above the feet (m). */
+/** The default crouched eye height above the feet (m), `DEFAULT_MOVE_TUNING.crouchEye`. */
 export const CROUCH_EYE = 1.05;
 /** Height of the capsule's lower end above the feet (m). */
 export const BODY_BOTTOM = 0.24;
 /** Height of the capsule's upper end above the feet when standing (m). */
 export const BODY_TOP = 1.28;
-/** How far the capsule's upper end drops when fully crouched (m). */
+/**
+ * How far the single-player bot rig's capsule top drops when fully crouched (m), its
+ * `BOT_HIT_VOLUMES.crouchDrop`.
+ * @deprecated Unused: the online capsule top drops by `standEye - crouchEye`. Kept only until
+ * `packages/saltline/test/net/hit-volumes.test.ts` stops importing it.
+ */
 export const CROUCH_DROP = 0.38;
 /** How far the capsule's upper end leans toward the facing direction (m). */
 export const BODY_LEAN = 0.04;
@@ -52,15 +63,33 @@ export interface HitPose {
   x: number;
   y: number;
   z: number;
-  /** Eye height above the feet (blended between standing and crouched). */
+  /** Eye height above the feet: `standEye` standing, down to `crouchEye` fully crouched. */
   eye: number;
+  /** The room tuning's standing eye height (`t.move.standEye`). */
+  standEye: number;
+  /** The room tuning's crouched eye height (`t.move.crouchEye`). */
+  crouchEye: number;
   /** Facing yaw (radians; 0 looks toward -z). */
   yaw: number;
 }
 
-/** A pose for player `id` (standing at the origin, in play). */
-export function createHitPose(id = 0): HitPose {
-  return { id, team: -1, alive: true, x: 0, y: 0, z: 0, eye: STAND_EYE, yaw: 0 };
+/**
+ * A pose for player `id`, standing at the origin and in play, for a room with these eye heights
+ * (the default tuning's unless given).
+ */
+export function createHitPose(id = 0, standEye = STAND_EYE, crouchEye = CROUCH_EYE): HitPose {
+  return {
+    id,
+    team: -1,
+    alive: true,
+    x: 0,
+    y: 0,
+    z: 0,
+    eye: standEye,
+    standEye,
+    crouchEye,
+    yaw: 0,
+  };
 }
 
 /** Copies every field of `src` into `dst` and returns `dst`. */
@@ -72,6 +101,8 @@ export function copyHitPose(dst: HitPose, src: HitPose): HitPose {
   dst.y = src.y;
   dst.z = src.z;
   dst.eye = src.eye;
+  dst.standEye = src.standEye;
+  dst.crouchEye = src.crouchEye;
   dst.yaw = src.yaw;
   return dst;
 }
@@ -92,9 +123,14 @@ export function createVolumeHit(): VolumeHit {
   return { zone: HitZone.NONE, dist: -1 };
 }
 
-/** 0 standing to 1 fully crouched, from the eye height. */
-export function crouchAmount(eye: number): number {
-  const c = (STAND_EYE - eye) / (STAND_EYE - CROUCH_EYE);
+/**
+ * 0 standing to 1 fully crouched, from the eye height and the room's standing and crouched eye
+ * heights (the default tuning's unless given). Always 0 when they leave no room to crouch.
+ */
+export function crouchAmount(eye: number, standEye = STAND_EYE, crouchEye = CROUCH_EYE): number {
+  const span = standEye - crouchEye;
+  if (!(span > 0)) return 0;
+  const c = (standEye - eye) / span;
   return Math.min(Math.max(c, 0), 1);
 }
 
@@ -106,13 +142,19 @@ export function headCenter(pose: HitPose, out: Vec3): Vec3 {
   return out;
 }
 
-/** The body capsule's lower (`outA`) and upper (`outB`) segment ends. */
+/**
+ * The body capsule's lower (`outA`) and upper (`outB`) segment ends. The upper end drops from
+ * `BODY_TOP` as far as the eye has dropped below `standEye` (at most `standEye - crouchEye`), and
+ * never below the lower end.
+ */
 export function bodySegment(pose: HitPose, outA: Vec3, outB: Vec3): void {
+  const span = pose.standEye - pose.crouchEye;
+  const drop = span * crouchAmount(pose.eye, pose.standEye, pose.crouchEye);
   outA.x = pose.x;
   outA.y = pose.y + BODY_BOTTOM;
   outA.z = pose.z;
   outB.x = pose.x - Math.sin(pose.yaw) * BODY_LEAN;
-  outB.y = pose.y + BODY_TOP - CROUCH_DROP * crouchAmount(pose.eye);
+  outB.y = pose.y + Math.max(BODY_TOP - drop, BODY_BOTTOM);
   outB.z = pose.z - Math.cos(pose.yaw) * BODY_LEAN;
 }
 

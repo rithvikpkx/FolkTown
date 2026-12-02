@@ -5,7 +5,6 @@ import {
   BODY_RADIUS,
   BODY_TOP,
   bodySegment,
-  CROUCH_DROP,
   CROUCH_EYE,
   copyHitPose,
   createHitPose,
@@ -81,7 +80,6 @@ describe('hit volume constants', () => {
     expect(CROUCH_EYE).toBe(1.05);
     expect(BODY_BOTTOM).toBe(0.24);
     expect(BODY_TOP).toBe(1.28);
-    expect(CROUCH_DROP).toBe(0.38);
     expect(BODY_LEAN).toBe(0.04);
     // The head sits at the eye movement uses, so hit volumes follow the predicted pose.
     expect(STAND_EYE).toBe(DEFAULT_MOVE_TUNING.standEye);
@@ -92,8 +90,37 @@ describe('hit volume constants', () => {
 describe('poses', () => {
   it('creates a standing pose in play and copies every field', () => {
     const p = createHitPose(5);
-    expect(p).toEqual({ id: 5, team: -1, alive: true, x: 0, y: 0, z: 0, eye: 1.68, yaw: 0 });
-    const src = { id: 2, team: 1, alive: false, x: 1, y: 2, z: 3, eye: 1.2, yaw: 0.5 };
+    expect(p).toEqual({
+      id: 5,
+      team: -1,
+      alive: true,
+      x: 0,
+      y: 0,
+      z: 0,
+      eye: 1.68,
+      standEye: 1.68,
+      crouchEye: 1.05,
+      yaw: 0,
+    });
+    // A room with its own eye heights stands at its own standing eye.
+    expect(createHitPose(1, 1.75, 1.0)).toMatchObject({
+      id: 1,
+      eye: 1.75,
+      standEye: 1.75,
+      crouchEye: 1,
+    });
+    const src = {
+      id: 2,
+      team: 1,
+      alive: false,
+      x: 1,
+      y: 2,
+      z: 3,
+      eye: 1.2,
+      standEye: 1.75,
+      crouchEye: 1.0,
+      yaw: 0.5,
+    };
     const dst = createHitPose();
     expect(copyHitPose(dst, src)).toBe(dst);
     expect(dst).toEqual(src);
@@ -107,9 +134,18 @@ describe('poses', () => {
     expect(crouchAmount((STAND_EYE + CROUCH_EYE) / 2)).toBeCloseTo(0.5, 12);
     expect(crouchAmount(2.5)).toBe(0);
     expect(crouchAmount(0.3)).toBe(1);
+    // Between a room's own eye heights.
+    expect(crouchAmount(1.75, 1.75, 1.0)).toBe(0);
+    expect(crouchAmount(1.0, 1.75, 1.0)).toBe(1);
+    expect(crouchAmount(1.375, 1.75, 1.0)).toBeCloseTo(0.5, 12);
+    expect(crouchAmount(0.5, 1.75, 1.0)).toBe(1);
+    // Eye heights that leave no room to crouch: never crouched.
+    expect(crouchAmount(1.2, 1.5, 1.5)).toBe(0);
+    expect(crouchAmount(1.2, 1.0, 1.5)).toBe(0);
+    expect(crouchAmount(1.2, Number.NaN, 1.0)).toBe(0);
   });
 
-  it('puts the head at the eye and the capsule between 0.24 m and 1.28 m - 0.38 m x crouch', () => {
+  it('puts the head at the eye and drops the capsule top from 1.28 m as far as the eye', () => {
     const p = createHitPose();
     p.x = 10;
     p.y = 2;
@@ -132,12 +168,57 @@ describe('poses', () => {
     headCenter(p, h);
     expect(h.y).toBeCloseTo(3.05, 12);
     bodySegment(p, a, b);
-    expect(b.y).toBeCloseTo(2.9, 12); // 2 + 1.28 - 0.38
+    expect(b.y).toBeCloseTo(2.65, 12); // 2 + 1.28 - (1.68 - 1.05)
     expect(a.y).toBeCloseTo(2.24, 12);
 
     p.eye = (STAND_EYE + CROUCH_EYE) / 2;
     bodySegment(p, a, b);
-    expect(b.y).toBeCloseTo(2 + 1.28 - 0.19, 12);
+    expect(b.y).toBeCloseTo(2 + 1.28 - 0.315, 12);
+  });
+
+  it("follows the pose's own eye heights, as a room's tuning sets them", () => {
+    // Standing eye 1.75 m, crouched 1.0 m: the capsule top drops 0.75 m, and the head keeps its
+    // height above it all the way down.
+    const p = createHitPose(0, 1.75, 1.0);
+    const h = v(0, 0, 0);
+    const a = v(0, 0, 0);
+    const b = v(0, 0, 0);
+    for (const [eye, top] of [
+      [1.75, 1.28],
+      [1.375, 0.905],
+      [1.0, 0.53],
+      [0.8, 0.53],
+    ] as const) {
+      p.eye = eye;
+      headCenter(p, h);
+      bodySegment(p, a, b);
+      expect(b.y).toBeCloseTo(top, 12);
+      if (eye >= 1.0) expect(h.y - b.y).toBeCloseTo(1.75 - 1.28, 12);
+    }
+    // Default heights too: the head stays 0.40 m above the capsule top while crouching.
+    const q = createHitPose();
+    for (const eye of [STAND_EYE, 1.5, 1.3, CROUCH_EYE]) {
+      q.eye = eye;
+      headCenter(q, h);
+      bodySegment(q, a, b);
+      expect(h.y - b.y).toBeCloseTo(STAND_EYE - BODY_TOP, 12);
+    }
+  });
+
+  it('keeps the capsule upright for eye heights with no crouch or a very deep one', () => {
+    const a = v(0, 0, 0);
+    const b = v(0, 0, 0);
+    // No room to crouch: the top stays at standing height.
+    const flat = createHitPose(0, 1.5, 1.5);
+    flat.eye = 1.2;
+    bodySegment(flat, a, b);
+    expect(b.y).toBe(BODY_TOP);
+    // A crouch deeper than the capsule is long stops the top at the lower end.
+    const deep = createHitPose(0, 1.68, 0.5);
+    deep.eye = 0.5;
+    bodySegment(deep, a, b);
+    expect(b.y).toBe(BODY_BOTTOM);
+    expect(a.y).toBe(BODY_BOTTOM);
   });
 
   it('leans the capsule top toward the facing direction', () => {
@@ -279,9 +360,9 @@ describe('rayPose', () => {
   it('lowers the head and the capsule top when crouched', () => {
     const p = createHitPose();
     p.eye = CROUCH_EYE;
-    // Standing head height now passes over the crouched player (capsule top 0.90 + 0.24).
+    // Standing head height now passes over the crouched player (head top 1.185).
     expect(rayPose(v(0, 1.68, 5), FWD, p, 100, out)).toBe(HitZone.NONE);
-    // Above the capsule's reach (1.14) the head is exposed.
+    // Above the capsule's reach (0.65 + 0.24 = 0.89) the head is exposed.
     expect(rayPose(v(0, 1.15, 5), FWD, p, 100, out)).toBe(HitZone.HEAD);
     expect(out.dist).toBeCloseTo(5 - Math.sqrt(0.135 ** 2 - 0.1 ** 2), 12);
     expect(rayPose(v(0, 5, 0), v(0, -1, 0), p, 100, out)).toBe(HitZone.HEAD);
@@ -289,15 +370,17 @@ describe('rayPose', () => {
     expect(rayPose(v(0, 0.6, 5), FWD, p, 100, out)).toBe(HitZone.BODY);
   });
 
-  it('crouched, the capsule top end covers the head centre from the front (plan volumes)', () => {
-    // The head sphere (centre 1.05) sits mostly inside the capsule's top end (centre 0.90,
-    // r 0.24), so a level ray at the crouched head enters the body first. Single-player's bot rig
-    // keeps its crouched head near 1.28 m instead; change this test if the volumes change.
+  it('crouched, the head stays clear of the capsule as it does standing', () => {
+    // The capsule top drops as far as the eye, so a level ray at the crouched head hits the head,
+    // and one between the capsule's top (0.89) and the head's bottom (0.915) misses both. The same
+    // holds standing, between 1.52 and 1.545.
     const p = createHitPose();
     p.eye = CROUCH_EYE;
-    expect(rayPose(v(0, 1.05, 5), FWD, p, 100, out)).toBe(HitZone.BODY);
-    expect(out.dist).toBeCloseTo(5 + 0.04 - Math.sqrt(0.24 ** 2 - 0.15 ** 2), 10);
-    expect(out.dist).toBeLessThan(5 - HEAD_RADIUS);
+    expect(rayPose(v(0, 1.05, 5), FWD, p, 100, out)).toBe(HitZone.HEAD);
+    expect(out.dist).toBeCloseTo(5 - HEAD_RADIUS, 12);
+    expect(rayPose(v(0, 0.9, 5), FWD, p, 100, out)).toBe(HitZone.NONE);
+    p.eye = STAND_EYE;
+    expect(rayPose(v(0, 1.53, 5), FWD, p, 100, out)).toBe(HitZone.NONE);
   });
 
   it('lets the nearer volume win and the head win ties', () => {
@@ -308,9 +391,10 @@ describe('rayPose', () => {
     // From below: the capsule's bottom comes first.
     expect(rayPose(v(0, -5, 0), v(0, 1, 0), p, 100, out)).toBe(HitZone.BODY);
     expect(out.dist).toBeCloseTo(5, 12);
-    // Inside both volumes (crouched: head sphere and capsule top overlap): a tie at 0, head wins.
-    p.eye = CROUCH_EYE;
-    expect(rayPose(v(0, 1.0, 0), FWD, p, 100, out)).toBe(HitZone.HEAD);
+    // Inside both volumes (a room whose standing head dips into the capsule top): a tie at 0, and
+    // the head wins.
+    const low = createHitPose(0, 1.6, 0.9);
+    expect(rayPose(v(0, 1.5, 0), FWD, low, 100, out)).toBe(HitZone.HEAD);
     expect(out.dist).toBe(0);
   });
 

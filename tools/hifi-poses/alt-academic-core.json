@@ -1,0 +1,111 @@
+{
+ "hv-04": {
+  "h": "hovde,engineering-fountain,elliott",
+  "cam": "3.0,1.7,-133.9,-22.5,8.5,-112.9",
+  "fov": 50,
+  "size": 900
+ },
+ "hv-06": {
+  "h": "hovde,engineering-fountain,elliott",
+  "cam": "-7.96,1.6,-123.6,-22.5,8.0,-112.9",
+  "fov": 58,
+  "size": 900
+ },
+ "hv-obl": {
+  "h": "hovde,engineering-fountain,elliott",
+  "cam": "-29.4,1.7,-165.5,-34.25,8,-116.2",
+  "fov": 55,
+  "size": 900
+ },
+ "hv-air": {
+  "h": "hovde,engineering-fountain,elliott",
+  "cam": "75.9,70,-116.1,-31.8,6,-105.3",
+  "fov": 50,
+  "size": 900
+ },
+ "hv-rear": {
+  "h": "hovde,engineering-fountain,elliott",
+  "cam": "-50.0,1.7,-64.5,-35.6,8,-102.2",
+  "fov": 60,
+  "size": 900
+ },
+ "hv-far": {
+  "h": "hovde,engineering-fountain,elliott",
+  "cam": "277.3,30,-359.2,-31.8,10,-105.3",
+  "fov": 30,
+  "size": 900,
+  "q": "&far=1"
+ },
+ "hv-port": {
+  "h": "hovde,engineering-fountain,elliott",
+  "cam": "-15.6,4.0,-127.0,-24.0,9.5,-115.6",
+  "fov": 50,
+  "size": 900
+ },
+ "uh-09": {
+  "h": "university-hall,memorial-mall",
+  "cam": "-20.3,1.9,227.9,-95.29,12,226.3",
+  "fov": 42,
+  "size": 900,
+  "q": "&season=summer"
+ },
+ "uh-07": {
+  "h": "university-hall,memorial-mall",
+  "cam": "-59.14,1.9,256.12,-95.29,12,226.3",
+  "fov": 58,
+  "size": 900,
+  "q": "&season=winter"
+ },
+ "uh-06": {
+  "h": "university-hall,memorial-mall",
+  "cam": "-55.51,1.9,182.1,-95.33,11,218.3",
+  "fov": 55,
+  "size": 900
+ },
+ "uh-air": {
+  "h": "university-hall,memorial-mall",
+  "cam": "-25.05,70,273.95,-95.3,8,224.3",
+  "fov": 50,
+  "size": 900,
+  "q": "&season=winter"
+ },
+ "uh-west": {
+  "h": "university-hall,memorial-mall",
+  "cam": "-135.4,1.9,204.5,-95.3,10,224.3",
+  "fov": 60,
+  "size": 900
+ },
+ "uh-port": {
+  "h": "university-hall,memorial-mall",
+  "cam": "-73.23,2.5,238.19,-85.27,9,231.25",
+  "fov": 55,
+  "size": 900
+ },
+ "uh-far": {
+  "h": "university-hall,memorial-mall",
+  "cam": "265.55,30,392.5,-95.3,12,224.3",
+  "fov": 30,
+  "size": 900,
+  "q": "&far=1"
+ },
+ "uh-09c": {
+  "h": "university-hall",
+  "cam": "-20.3,1.9,227.9,-95.29,12,226.3",
+  "fov": 42,
+  "size": 900,
+  "q": "&season=summer"
+ },
+ "uh-07c": {
+  "h": "university-hall",
+  "cam": "-59.14,1.9,256.12,-95.29,12,226.3",
+  "fov": 58,
+  "size": 900,
+  "q": "&season=winter"
+ },
+ "uh-06c": {
+  "h": "university-hall",
+  "cam": "-55.51,1.9,182.1,-95.33,11,218.3",
+  "fov": 55,
+  "size": 900
+ }
+}

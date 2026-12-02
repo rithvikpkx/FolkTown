@@ -755,11 +755,11 @@ export function stepWeapon(
 
   // Aim down sights.
   const wantAds = adsHeld && w.action === WeaponPhase.READY && w.sprint < wt.adsSprintLimit;
-  const adsT = w.adsT + (wantAds ? TICK_DT : -TICK_DT) / def.adsTime;
-  w.adsT = quantize(adsT < 0 ? 0 : adsT > 1 ? 1 : adsT, BLEND_SCALE);
+  w.adsT = quantize(clamp01(w.adsT + (wantAds ? TICK_DT : -TICK_DT) / def.adsTime), BLEND_SCALE);
   w.ads = smootherstep(w.adsT);
 
-  // Spread follows its target; attacks use the value from the end of the previous tick.
+  // Spread follows its target (on the snapshot grid, so it settles exactly there); attacks use the
+  // value from the end of the previous tick.
   const ads = w.ads;
   const speed = Math.sqrt(p.vel.x * p.vel.x + p.vel.z * p.vel.z);
   const target =
@@ -768,8 +768,8 @@ export function stepWeapon(
     w.bloom * lerp(def.spreadBloomHip, def.spreadBloomAds, ads) +
     (p.onGround ? 0 : def.spreadAir) -
     (p.crouching ? def.spreadCrouch * (1 - ads) : 0);
-  const spread = target + (w.spread - target) * Math.exp(-wt.spreadRate * TICK_DT);
-  w.spread = quantize(spread < 0 ? 0 : spread > SPREAD_MAX ? SPREAD_MAX : spread, SPREAD_SCALE);
+  const goal = quantize(Math.min(Math.max(target, 0), SPREAD_MAX), SPREAD_SCALE);
+  w.spread = approach(w.spread, goal, Math.exp(-wt.spreadRate * TICK_DT), SPREAD_SCALE);
 
   w.springPitch = quantize(w.springPitch, ANGLE_SCALE);
   w.springYaw = quantize(w.springYaw, ANGLE_SCALE);
@@ -798,7 +798,7 @@ let aimPitch = 0;
 
 function aimAngles(p: WeaponPlayer, springAim: number): void {
   const pitch = p.pitch + p.weapon.viewPitch * springAim;
-  aimPitch = pitch < -VIEW_PITCH_LIMIT ? -VIEW_PITCH_LIMIT : pitch > VIEW_PITCH_LIMIT ? VIEW_PITCH_LIMIT : pitch;
+  aimPitch = Math.min(Math.max(pitch, -VIEW_PITCH_LIMIT), VIEW_PITCH_LIMIT);
   aimYaw = p.yaw + p.weapon.viewYaw * springAim;
 }
 
@@ -886,8 +886,8 @@ function addRecoil(
   const maxY = Math.min(wt.springYawMax, ANGLE_MAX);
   const sp = w.springPitch + pitch * (1 - keep);
   const sy = w.springYaw + yaw * (1 - keep);
-  w.springPitch = sp < -maxP ? -maxP : sp > maxP ? maxP : sp;
-  w.springYaw = sy < -maxY ? -maxY : sy > maxY ? maxY : sy;
+  w.springPitch = Math.min(Math.max(sp, -maxP), maxP);
+  w.springYaw = Math.min(Math.max(sy, -maxY), maxY);
   w.springHold = ceilTicks(wt.springHold);
 }
 
@@ -1018,18 +1018,21 @@ function triggerTicks(sec: number): number {
   return Math.floor(sec * TICK_RATE + 1e-9) + 1;
 }
 
-/** Rounds `x` to a multiple of 1/`scale` (a power of two, so the result is exact). */
+/**
+ * Rounds `x` to a multiple of 1/`scale` (a power of two, so the result is exact). `+ 0` turns -0
+ * into 0, as the snapshot decodes it.
+ */
 function quantize(x: number, scale: number): number {
-  return Math.round(x * scale) / scale;
+  return Math.round(x * scale) / scale + 0;
 }
 
 /**
  * Exponential approach of `cur` toward `target` by factor `k` per tick (the original's `j0`), with
  * the remaining gap truncated onto the 1/`scale` grid so it reaches `target` exactly. Both inputs
- * must already lie on the grid.
+ * must already lie on the grid. Never returns -0.
  */
 function approach(cur: number, target: number, k: number, scale: number): number {
-  return target + Math.trunc((cur - target) * k * scale) / scale;
+  return target + Math.trunc((cur - target) * k * scale) / scale + 0;
 }
 
 function lerp(a: number, b: number, t: number): number {
@@ -1037,7 +1040,7 @@ function lerp(a: number, b: number, t: number): number {
 }
 
 function clamp01(x: number): number {
-  return x < 0 ? 0 : x > 1 ? 1 : x;
+  return Math.min(Math.max(x, 0), 1);
 }
 
 /** The original's `Ot`: smootherstep of clamp01(x). */

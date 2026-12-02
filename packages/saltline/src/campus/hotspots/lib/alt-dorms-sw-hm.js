@@ -109,12 +109,11 @@ export function buildHM(K, cfg) {
   };
 
   // ------------------------------------------------------------ wings
-  const WL = Math.abs(wn[1][0] - wn[0][0]), BAYW = WL / Math.round(WL / 8.3), BX = (d) => 0.5 + d / BAYW;
   const wingFace = (f, r) => {
-    const end = f.L < 20, y0 = r.h > 0 ? r.h - 0.2 : 0, w = 1.15;
+    const end = f.L < 20, y0 = r.h > 0 ? r.h - 0.2 : 0, w = end ? 1.4 : 1.15; // the end-wall stair strip is wider (photo 05)
     let cs;
-    if (end) { const outerA = Math.abs(f.A[1] - CZ) > Math.abs(f.B[1] - CZ); cs = [outerA ? 1.75 : f.L - 1.75]; }
-    else { const n = Math.round(f.L / 8.3), bw = f.L / n; cs = Array.from({ length: n }, (_, i) => bw * (i + 0.5)).flatMap((c) => [c - 1.45, c + 1.45]); }
+    if (end) { const outerA = Math.abs(f.A[1] - CZ) > Math.abs(f.B[1] - CZ); cs = [outerA ? 4.4 : f.L - 4.4]; } // a third of the way in from the outer corner (Harrison 05, 08; McCutcheon 02)
+    else { const n = Math.round(f.L / 4.6), bw = f.L / n; cs = Array.from({ length: n }, (_, i) => bw * (i + 0.5)); } // evenly spaced single strips (McCutcheon 02)
     cs = cs.filter((c) => c - w / 2 > r.s0 + 0.2 && c + w / 2 < r.s1 - 0.2);
     const yS = Math.max(y0, GF), yT = TOP - 0.35;
     K.wall(B.brick, f, r.s0, r.s1, yS, TOP, cs.map((c) => [c - w / 2, yS, c + w / 2, yT]));
@@ -124,13 +123,13 @@ export function buildHM(K, cfg) {
       if (cs.length) K.farFace(key('endstrip'), { wall: SPAN, wins: [[0, 1, 0.39, 0.94, '#3d4752']] }, f, cs[0] - w / 2, cs[0] + w / 2, yS, yT, w, FL, 0.02);
       // aluminium capitals on the street end wall, centred ~4 m from the inner (commons-side) corner (photo 05)
       if (cfg.sign && Math.abs(f.u[1]) > 0.9 && Math.sign(f.n[0]) === (cfg.mirror ? -1 : 1)) {
-        const sIn = Math.abs(f.A[1] - CZ) < Math.abs(f.B[1] - CZ) ? 4.3 : f.L - 4.3;
-        K.sign(f, sIn, 8.6, cfg.sign, 0.42, { o: 0.05, color: '#e2e3e1', font: 'Optima, "Gill Sans", Futura, sans-serif', weight: '500', spacing: 0.26 });
+        const sIn = Math.abs(f.A[1] - CZ) < Math.abs(f.B[1] - CZ) ? 3.7 : f.L - 3.7;
+        K.sign(f, sIn, 8.6, cfg.sign, 0.46, { o: 0.05, color: '#c9cac8', font: 'Optima, "Gill Sans", Futura, sans-serif', weight: '600', spacing: 0.2 });
         wallLamp(f, f.L - sIn, 4.2);
       }
     } else {
-      const x0 = BX(-1.45) - 0.575 / BAYW, x1 = BX(1.45) - 0.575 / BAYW, ww = 1.15 / BAYW;
-      K.farFace(key('long'), { wall: FAR_BR, wins: [[x0, ww, 0, 1, SPAN], [x0 + 0.006, ww - 0.012, 0.39, 0.94, '#3d4752'], [x1, ww, 0, 1, SPAN], [x1 + 0.006, ww - 0.012, 0.39, 0.94, '#3d4752']] }, f, r.s0, r.s1, yS, TOP, f.L / Math.round(f.L / 8.3), FL, 0);
+      const bw = f.L / Math.round(f.L / 4.6), ww = 1.15 / bw, x0 = 0.5 - ww / 2;
+      K.farFace(key('long'), { wall: FAR_BR, wins: [[x0, ww, 0, 1, SPAN], [x0 + 0.01, ww - 0.02, 0.39, 0.94, '#3d4752']] }, f, r.s0, r.s1, yS, TOP, bw, FL, 0);
     }
     if (y0 < GF) { // exposed ground storey
       if (probeCourt(f, r)) { courtGlaze(f, r, y0, GF); }
@@ -183,7 +182,10 @@ export function buildHM(K, cfg) {
   const limeT = [1.02, 0.99, 0.94];
   const entrance = (f, r, sd, canopy) => {
     const a = Math.max(r.s0 + 0.6, sd - 3.6), b = Math.min(r.s1 - 0.6, sd + 3.6), nR = 6, rise = 0.135, yb = nR * rise;
-    tint(B.lime, limeT, () => K.wall(B.lime, f, r.s0, r.s1, 0, LINK, [[a, 0, b, 3.9]], { bands: [[0, 0.3, [0.9, 0.88, 0.84]]] }));
+    // McCutcheon (photo M05): taupe limestone panels, grey metal fascia, no canopy; Harrison: pale limestone, white canopy
+    const eT = cfg.mirror ? [0.9, 0.83, 0.74] : limeT, fasT = cfg.mirror ? [0.62, 0.63, 0.65] : [1, 1, 1];
+    if (cfg.mirror) canopy = false;
+    tint(B.lime, eT, () => K.wall(B.lime, f, r.s0, r.s1, 0, LINK, [[a, 0, b, 3.9]], { bands: [[0, 0.3, [0.9, 0.88, 0.84]]] }));
     glazed(K, f, a, b, yb, 3.9, { doors: [sd], dep: 0.3, dI: 6, inter: B.lobby, mw: 1.3 });
     fBox(B.lime, f, a, b, -0.32, 0.02, 0, yb, 1 / 2.5);
     stairs(K, f, a, b, 2.6, nR, { rise, run: 0.45, rails: [a + 0.35, sd - 1.3, sd + 1.3, b - 0.35] });
@@ -201,7 +203,7 @@ export function buildHM(K, cfg) {
       const p = f.P(a - 0.5, 0, 3.1); vCyl(B.wfr, p[0], p[2], 0.1, yb, 3.95, 8);
     }
     for (const s of [r.s0 + 0.35, r.s1 - 0.35]) wallLamp(f, s, 3.3);
-    fBox(B.wfr, f, r.s0 - 0.05, r.s1 + 0.05, -0.02, 0.16, LINK - 0.55, LINK, 1);
+    tint(B.wfr, fasT, () => fBox(B.wfr, f, r.s0 - 0.05, r.s1 + 0.05, -0.02, 0.16, LINK - 0.55, LINK, 1));
     K.farFace(key('ent'), { wall: '#d6cdbd', wins: [[(a - r.s0) / (r.s1 - r.s0), (b - a) / (r.s1 - r.s0), 0.12, 0.72, '#38414a']] }, f, r.s0, r.s1, 0, LINK, r.s1 - r.s0, LINK, 0.02);
   };
   const genFace = (f, r, top, { buf = B.brick, win = true, fascia = false } = {}) => {
@@ -225,33 +227,49 @@ export function buildHM(K, cfg) {
   }
 
   // ------------------------------------------------------------ commons: breeze-block screen front, beige corners, service side
-  const SCR = [1.08, 1.0, 0.86]; // buff precast (#C9B9A0) on the precast texture
+  // Harrison: buff-grey panels between brick piers under a thin white fascia (photo 02). McCutcheon: the panels are split by
+  // narrow recessed strips of dark glazing, not brick, under a deeper grey metal fascia (McCutcheon 01, 04).
+  const SCR = cfg.mirror ? [0.98, 0.92, 0.82] : [0.8, 0.77, 0.72]; // sandy buff (#C9B9A0) / greyer buff, on the precast texture
+  const GSTRIP = !!cfg.mirror, FAS = cfg.mirror ? [0.66, 0.67, 0.69] : [1, 1, 1];
   const screen = (f, r) => {
-    const L = r.s1 - r.s0, np = 9, pw = 1.2, cw = (L - (np + 1) * pw) / np, y0 = 0.45, y1 = 5.2;
+    const L = r.s1 - r.s0, np = 9, pw = GSTRIP ? 0.9 : 1.35, cw = (L - (np + 1) * pw) / np, y0 = 0.4, y1 = GSTRIP ? 5.3 : 5.15;
     for (let i = 0; i <= np; i++) {
       const s = r.s0 + i * (pw + cw);
-      fBox(B.brick, f, s, s + pw, -0.1, 0.3, 0, 5.55, 1 / 1.02);
+      if (GSTRIP) { // recessed dark glazing strip with slim precast returns
+        fq(B.dark, f, s, 0, s + pw, 5.55, -0.9);
+        fq(B.glassT, f, s + 0.06, 0.1, s + pw - 0.06, 5.45, -0.35);
+        fBox(B.frame, f, s + pw / 2 - 0.03, s + pw / 2 + 0.03, -0.38, -0.3, 0.1, 5.45, 1);
+        for (const y of [2.7, 5.45]) fBox(B.frame, f, s, s + pw, -0.38, -0.3, y - 0.04, y + 0.04, 1);
+        tint(B.pre, SCR, () => { K.reveals(B.pre, f, s, 0, s + pw, 5.55, 0.65, 0.3); });
+      } else fBox(B.brick, f, s, s + pw, -0.1, 0.3, 0, 5.55, 1 / 1.02);
       if (i === np) break;
       const a = s + pw, b = a + cw;
-      K.store(f, a, b, y1, { dep: 0.8, dI: 5, inter: B.lobby, fr: B.frame, mw: 1.0, tr: 2.7, soffit: B.dark, jamb: B.brick });
+      K.store(f, a, b, y1, { dep: 0.8, dI: 5, inter: B.lobby, fr: B.frame, mw: 1.0, tr: 2.7, soffit: B.dark, jamb: GSTRIP ? B.dark : B.brick });
       fBox(B.pre, f, a, b, -0.1, 0.28, 0, y0, 1 / 3);
-      K.wall(B.brick, f, a, b, y1, 5.55, [], { o: -0.05 });
+      if (GSTRIP) tint(B.pre, SCR, () => fBox(B.pre, f, a, b, -0.1, 0.3, y1, 5.55, 1 / 3)); else K.wall(B.brick, f, a, b, y1, 5.55, [], { o: -0.05 });
       tint(B.pre, SCR, () => {
-        const nc = 5, nr = 8, ccw = cw / nc, ch = (y1 - y0) / nr;
-        for (let j = 0; j <= nc; j++) { const q = a + j * ccw, t = j === 0 || j === nc ? 0.08 : 0.05; fBox(B.pre, f, q - t, q + t, 0, 0.3, y0, y1, 1 / 3); }
-        for (let k = 0; k <= nr; k++) { const y = y0 + k * ch; fBox(B.pre, f, a, b, 0, 0.3, y - 0.05, y + 0.05, 1 / 3); }
-        // the interlocking hooked units: an L in each cell
+        // deep square grid (4 x 7 cells), each cell holding a hooked key unit: a C-hook round a projecting block (McCutcheon 17-19)
+        const nc = 4, nr = 7, ccw = cw / nc, ch = (y1 - y0) / nr, t = 0.065;
+        for (let j = 0; j <= nc; j++) { const q = a + j * ccw, tt = j === 0 || j === nc ? 0.09 : t; fBox(B.pre, f, q - tt, q + tt, 0, 0.32, y0, y1, 1 / 3); }
+        for (let k = 0; k <= nr; k++) { const y = y0 + k * ch; fBox(B.pre, f, a, b, 0, 0.32, y - t, y + t, 1 / 3); }
         for (let j = 0; j < nc; j++) for (let k = 0; k < nr; k++) {
-          const cs = a + (j + 0.5) * ccw, cy = y0 + (k + 0.5) * ch;
-          fBox(B.pre, f, cs - ccw * 0.5, cs + ccw * 0.12, 0.04, 0.26, cy + ch * 0.06, cy + ch * 0.2, 1 / 3);
-          fBox(B.pre, f, cs + ccw * 0.02, cs + ccw * 0.14, 0.04, 0.26, cy - ch * 0.5, cy + ch * 0.2, 1 / 3);
+          const s0 = a + j * ccw + t, s1 = a + (j + 1) * ccw - t, c0 = y0 + k * ch + t, c1 = y0 + (k + 1) * ch - t, iw = s1 - s0, ih = c1 - c0, bw = 0.075;
+          const fl = (j + k) % 2 === 1; // alternate the hook hand like the interlocking units
+          const L0 = fl ? s1 - bw : s0, L1 = fl ? s1 : s0 + bw;
+          fBox(B.pre, f, L0, L1, 0.05, 0.27, c0 + ih * 0.22, c1, 1 / 3); // hook stem
+          fBox(B.pre, f, fl ? s0 + iw * 0.3 : s0, fl ? s1 : s1 - iw * 0.3, 0.05, 0.27, c1 - bw, c1, 1 / 3); // hook top
+          const m0 = fl ? s0 + iw * 0.12 : s0 + iw * 0.5, m1 = m0 + iw * 0.38; // projecting block at the hook's end
+          fBox(B.pre, f, m0, m1, 0.05, 0.4, c0 + ih * 0.18, c0 + ih * 0.56, 1 / 3);
         }
       });
     }
-    fBox(B.wfr, f, r.s0 - 0.3, r.s1 + 0.3, -0.05, 0.5, 5.55, COMM + 0.05, 1);
-    fRevS(B.wfr, f, r.s0 - 0.3, 5.55, COMM + 0.05, 0, 0.5); fRevS(B.wfr, f, r.s1 + 0.3, 5.55, COMM + 0.05, 0, 0.5);
-    K.farFace(key('screen'), { wall: '#9a5040', wins: [[pw / (pw + cw), cw / (pw + cw), 0.08, 0.95, '#c4b49a']] }, f, r.s0, r.s1, 0, 5.55, pw + cw, 5.55, 0.32);
-    K.farFace(key('fascia'), { wall: '#d9dad6', wins: [] }, f, r.s0 - 0.3, r.s1 + 0.3, 5.55, COMM + 0.05, 4, 0.6, 0.5);
+    tint(B.wfr, FAS, () => {
+      fBox(B.wfr, f, r.s0 - 0.3, r.s1 + 0.3, -0.05, GSTRIP ? 0.65 : 0.5, 5.55, COMM + 0.05, 1);
+      fRevS(B.wfr, f, r.s0 - 0.3, 5.55, COMM + 0.05, 0, GSTRIP ? 0.65 : 0.5); fRevS(B.wfr, f, r.s1 + 0.3, 5.55, COMM + 0.05, 0, GSTRIP ? 0.65 : 0.5);
+    });
+    if (GSTRIP) fBox(B.dark, f, r.s0 - 0.3, r.s1 + 0.3, 0.6, 0.68, 5.5, 5.62, 1); // shadow line under the metal fascia
+    K.farFace(key('screen'), { wall: GSTRIP ? '#2f3438' : '#9a5040', wins: [[pw / (pw + cw), cw / (pw + cw), 0.08, 0.95, GSTRIP ? '#a89c88' : '#b8b0a2']] }, f, r.s0, r.s1, 0, 5.55, pw + cw, 5.55, 0.32);
+    K.farFace(key('fascia'), { wall: GSTRIP ? '#9a9c9e' : '#d9dad6', wins: [] }, f, r.s0 - 0.3, r.s1 + 0.3, 5.55, COMM + 0.05, 4, 0.6, 0.5);
     // clipped hedge in front of the screens (photos 01, 02)
     const p0 = f.P(r.s0 + 0.8, 0, 1.45), p1 = f.P(r.s1 - 0.8, 0, 1.45);
     K.bed([[p0[0], p0[2]], [p1[0], p1[2]]], 2.0, 0.05); K.hedge([[p0[0], p0[2]], [p1[0], p1[2]]], 1.1, 1.15);

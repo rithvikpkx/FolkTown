@@ -14,7 +14,7 @@ const PAD = [[HM.SPLIT, 194], [-1028, 194], [-1028, 302], [HM.SPLIT, 302]]; // e
 export async function build(G = {}, zone = {}) {
   void zone;
   const K = makeKit(1966);
-  K.M.brick.color.setRGB(0.72, 0.47, 0.42); // mid red (#8C4A3C in sun) on the red brick texture
+  K.M.brick.color.setRGB(0.66, 0.41, 0.38); // mid red (#8C4A3C in sun) on the red brick texture
   K.M.spandrel.color.set('#7fa8d0');
   const baseY = K.base(G, SHARED_HM);
   const b = buildHM(K, { id: ID, mirror: false, sign: 'HARRISON HALL', farBrick: '#8c4a3c' });

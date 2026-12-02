@@ -139,7 +139,8 @@ export function buildTwin(K, cfg) {
   // ------------------------------------------------------------------ front wing
   // cfg.wing: { tint (panels/canopy), pier (pier tint), win: [y0, y1] upper ribbon, nm } (Shreve: grey metal panel, taller ribbon glazing)
   const WG = cfg.wing || {}, PK = WG.tint || PINK, PT = WG.pier || [1, 0.97, 0.93], WY = WG.win || [4.4, 6.0], WNM = WG.nm ?? 2;
-  const FASC = (f, s0, s1) => { tint(B.cream, PT, () => fBox(B.cream, f, s0, s1, -0.05, 0.28, 6.3, ES.FRONT, 1 / 3)); fRevY(B.dark, f, s0, s1, 6.3, 0.27, 0.0, 1); };
+  const FT = WG.fas || PT; // fascia tint (Shreve: flat dark grey)
+  const FASC = (f, s0, s1) => { tint(B.cream, FT, () => fBox(B.cream, f, s0, s1, -0.05, 0.28, 6.3, ES.FRONT, 1 / 3)); fRevY(B.dark, f, s0, s1, 6.3, 0.27, 0.0, 1); };
   const canopy = (f, s0, s1, y, dep, th = 0.55, posts = []) => {
     tint(B.cream, PK, () => K.canopy(f, s0, s1, y, dep, { th, mat: B.cream, lights: true }));
     fBox(B.dark, f, s0, s1, dep - 0.02, dep + 0.02, y + th, y + th + 0.05, 1); // metal flashing
@@ -150,7 +151,10 @@ export function buildTwin(K, cfg) {
     const n = Math.max(1, Math.round((s1 - s0) / 4.3)), w = (s1 - s0) / n, piers = Array.from({ length: n + 1 }, (_, i) => s0 + i * w);
     const wins = []; for (let i = 0; i < n; i++) wins.push([piers[i] + 0.3, WY[0], piers[i + 1] - 0.3, WY[1]]);
     tint(B.cream, PK, () => K.wall(B.cream, f, s0, s1, 3.2, 6.3, wins, { k: [1 / 3, 1 / 1.5] }));
-    for (const q of wins) K.window(f, q[0], q[1], q[2], q[3], { dep: 0.14, rev: B.cream, fr: B.frame, nm: WNM, sill: null, v: [5, 7, 1, 5][(R() * 4) | 0] });
+    for (const q of wins) {
+      K.window(f, q[0], q[1], q[2], q[3], { dep: 0.14, rev: B.cream, fr: B.frame, nm: WNM, sill: null, v: [5, 7, 1, 5][(R() * 4) | 0] });
+      if (WG.dk) fq(B.glassT, f, q[0], q[1], q[2], q[3], -0.12); // tinted outer pane: the ribbon reads dark from outside (Shreve photo 01)
+    }
     const o0 = B.cream.col; B.cream.col = PK; // storefront jambs and soffits in the panel colour
     for (let i = 0; i < n; i++) {
       const a = piers[i] + 0.3, b = piers[i + 1] - 0.3;

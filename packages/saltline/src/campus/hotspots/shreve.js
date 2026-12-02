@@ -60,7 +60,7 @@ export async function build(G = {}, zone = {}) {
     dockFace: [[-916.0, 85.3], [-928.8, 85.4]], sideDoors: DOORS, frontFace,
     towerSign: { a: [-953.4, 18.7], b: [-965.7, 18.8], at: [-958.6, 18.74], y: 7.0, text: 'SHREVE HALL', h: 0.36, color: '#e4e4e2' },
     // grey metal panel wing with tall upper ribbon glazing (photo 09), not Earhart's pink-beige cast stone
-    wing: { tint: [0.5, 0.52, 0.55], pier: [0.47, 0.48, 0.51], win: [3.7, 6.1], nm: 1, far: '#85878a', fr: 'frame' }, // darker grey precast, dark-framed glazing (photo 01)
+    wing: { tint: [0.4, 0.41, 0.43], pier: [0.37, 0.38, 0.4], fas: [0.3, 0.31, 0.33], dk: 1, win: [3.7, 6.1], nm: 1, far: '#6c6e71', fr: 'frame' }, // darker grey precast, dark-framed glazing (photo 01)
     front: {
       edge: [[-892.0, FZ], [-953.4, FZ]],
       segs: [

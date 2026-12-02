@@ -15,7 +15,7 @@ const PAD = [[-1233, 194], [HM.SPLIT, 194], [HM.SPLIT, 302], [-1233, 302]]; // w
 export async function build(G = {}, zone = {}) {
   void zone;
   const K = makeKit(1963);
-  K.M.brick.color.setRGB(0.7, 0.46, 0.41);
+  K.M.brick.color.setRGB(0.65, 0.41, 0.38);
   K.M.spandrel.color.set('#7ea6cf');
   const baseY = K.base(G, SHARED_HM);
   const b = buildHM(K, { id: ID, mirror: true, wingW: [-1103.8, -1104.5], ndoors: [[-1094.3, 217.2], [-1094.8, 278.8]], sign: 'McCUTCHEON HALL', farBrick: '#8a4a3c' });

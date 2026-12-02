@@ -273,4 +273,35 @@ describe('avatars', () => {
       'missing clips: idle',
     ]);
   });
+
+  it('read loader-sanitised Mixamo names and far meshes grouped under a *_far node', () => {
+    const scene = new Group();
+    // GLTFLoader turns `mixamorig:Hips` into `mixamorigHips`.
+    const bones = AVATAR_BONES.map((name: string) =>
+      Object.assign(new Bone(), { name: `mixamorig${name}` }),
+    );
+    for (let i = 1; i < bones.length; i++) bones[0].add(bones[i]);
+    const tint = Object.assign(new MeshStandardMaterial(), { name: 'tint' });
+    const skeleton = new Skeleton(bones);
+    const near = new SkinnedMesh(new BufferGeometry(), tint);
+    near.bind(skeleton);
+    // A far version with two primitives loads as a Group of meshes named after the glTF mesh.
+    const farGroup = Object.assign(new Group(), { name: 'Body_far' });
+    farGroup.userData.name = 'Body_far';
+    for (const name of ['Body001_1', 'Body001_2']) {
+      const m = Object.assign(new SkinnedMesh(new BufferGeometry(), tint), { name });
+      m.bind(skeleton);
+      farGroup.add(m);
+    }
+    scene.add(bones[0], near, farGroup);
+    bones[3].add(Object.assign(new Object3D(), { name: 'head' }));
+    bones[9].add(Object.assign(new Object3D(), { name: 'hand_r' }));
+    const animations = AVATAR_CLIPS.map((name: string) => ({ name }));
+    expect(checkAvatar({ scene, animations })).toEqual([]);
+
+    // Only far meshes: no near skinned mesh left. And an inherited key is not a socket.
+    near.removeFromParent();
+    scene.add(Object.assign(new Object3D(), { name: 'constructor' }));
+    expect(checkAvatar({ scene, animations })).toEqual(['no skinned mesh']);
+  });
 });

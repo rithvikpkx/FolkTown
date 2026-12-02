@@ -64,7 +64,20 @@ export const AVATAR_BONES = [
 export const AVATAR_FAR_M = 50;
 const MAX_BONES = 64;
 
-const boneName = (name) => name.replace(/^mixamorig\d*:/, '');
+// GLTFLoader sanitises node names (`mixamorig:Hips` loads as `mixamorigHips`), so the colon is
+// optional; `userData.name` keeps the name as written in the file.
+const boneName = (name) => name.replace(/^mixamorig\d*:?/, '');
+const nodeName = (o) => o.userData?.name ?? o.name;
+
+// Every mesh under a node named `*_far`. A node with several primitives loads as a Group whose
+// meshes are named after the glTF mesh, not the node, so the name test is on the ancestors.
+function farMeshes(scene) {
+  const far = new Set();
+  scene.traverse((o) => {
+    if (nodeName(o).endsWith('_far')) o.traverse((m) => m.isMesh && far.add(m));
+  });
+  return far;
+}
 
 /**
  * The contract rules the game relies on at run time (the full check is tools/net/avatar-check.mjs).
@@ -79,12 +92,13 @@ export function checkAvatar(gltf) {
   let tint = false;
   gltf.scene.traverse((o) => {
     if (o.isSkinnedMesh) skinned.push(o);
-    if (o.name in sockets) sockets[o.name] += 1;
+    if (Object.hasOwn(sockets, o.name)) sockets[o.name] += 1;
     if (o.isMesh) {
       for (const m of [o.material].flat()) if (m?.name === 'tint') tint = true;
     }
   });
-  const near = skinned.filter((m) => !m.name.endsWith('_far'));
+  const far = farMeshes(gltf.scene);
+  const near = skinned.filter((m) => !far.has(m));
   if (near.length === 0) problems.push('no skinned mesh');
   const bones = new Set();
   for (const m of skinned) for (const b of m.skeleton.bones) bones.add(b);
@@ -183,12 +197,13 @@ function glbPuppet(G, t, { tint, onStep }) {
   const near = [];
   const far = [];
   let spine = null;
+  const farSet = farMeshes(model);
   model.traverse((o) => {
     if (o.isBone && boneName(o.name) === 'Spine1') spine = o;
     if (o.isBone && !spine && boneName(o.name) === 'Spine') spine = o;
     if (!o.isMesh) return;
     o.castShadow = true;
-    (o.name.endsWith('_far') ? far : near).push(o);
+    (farSet.has(o) ? far : near).push(o);
     const swap = (m) => {
       if (m?.name !== 'tint') return m;
       if (!tintMat.has(m)) tintMat.set(m, m.clone());

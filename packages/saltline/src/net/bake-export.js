@@ -60,7 +60,8 @@ export function bakeRefusals(G, { Kn }) {
     out.push('not the hifi campus');
     return out;
   }
-  if (!G.terrain || G.terrain.flat || !Kn.terrain) out.push('flat terrain (?flat=1 or load failure)');
+  if (!G.terrain || G.terrain.flat || !Kn.terrain)
+    out.push('flat terrain (?flat=1 or load failure)');
   if (H.hot.failed.length) out.push(`hotspots failed: ${H.hot.failed.join(', ')}`);
   if (typeof H.nav?._grid !== 'function') out.push('no nav grid');
   if (!Array.isArray(L.spawns) || !L.spawns.length) out.push('no spawn points');
@@ -74,13 +75,15 @@ function checkBox(b, i) {
   const bad = (why) => new Error(`bake: box ${i} (tag '${b?.tag}') ${why}`);
   if (!finite3(b.min) || !finite3(b.max)) throw bad('has a non-finite corner');
   if (b.min.x > b.max.x || b.min.y > b.max.y || b.min.z > b.max.z) throw bad('has min > max');
-  if (typeof b.surface !== 'string' || typeof b.tag !== 'string') throw bad('has a non-string surface or tag');
+  if (typeof b.surface !== 'string' || typeof b.tag !== 'string')
+    throw bad('has a non-string surface or tag');
   for (const k of ['noNav', 'bulletOnly', 'playerOnly'])
     if (typeof b[k] !== 'boolean') throw bad(`has a non-boolean ${k}`);
   if (b.poly != null) {
     const n = b.poly.length;
     if (typeof n !== 'number' || n < 6 || n % 2) throw bad(`has a prism footprint of length ${n}`);
-    for (let k = 0; k < n; k++) if (!Number.isFinite(b.poly[k])) throw bad('has a non-finite footprint');
+    for (let k = 0; k < n; k++)
+      if (!Number.isFinite(b.poly[k])) throw bad('has a non-finite footprint');
   }
 }
 
@@ -101,18 +104,21 @@ export function bakeData(G, { Kn, ARENAS }) {
     min: { x: b.min.x, y: b.min.y, z: b.min.z },
     max: { x: b.max.x, y: b.max.y, z: b.max.z },
   };
-  if (!finite3(bounds.min) || !finite3(bounds.max)) throw new Error('bake: non-finite physics bounds');
+  if (!finite3(bounds.min) || !finite3(bounds.max))
+    throw new Error('bake: non-finite physics bounds');
 
   let groundSurface = null;
   if (typeof L.groundSurfaceAt === 'function') {
     groundSurface = L.groundSurfaceAt(0, 0);
-    if (typeof groundSurface !== 'string') throw new Error('bake: groundSurfaceAt returned a non-string');
+    if (typeof groundSurface !== 'string')
+      throw new Error('bake: groundSurfaceAt returned a non-string');
     for (const [x, z] of [
       [b.min.x, b.min.z],
       [b.max.x, b.max.z],
       [123.25, -456.75],
     ])
-      if (L.groundSurfaceAt(x, z) !== groundSurface) throw new Error('bake: groundSurfaceAt is not constant');
+      if (L.groundSurfaceAt(x, z) !== groundSurface)
+        throw new Error('bake: groundSurfaceAt is not constant');
   }
 
   const heights = T.heights;
@@ -120,7 +126,8 @@ export function bakeData(G, { Kn, ARENAS }) {
     throw new Error('bake: terrain heights are not nx*nz Float32 nodes');
   // terrain.js decodes every node from a 16-bit code over [minY, maxY]; with that range the bake
   // stores unflattened nodes as codes (TERRAIN_Q16), less than half the size of raw Float32s
-  const q16 = Number.isFinite(T.minY) && Number.isFinite(T.maxY) ? { minY: T.minY, maxY: T.maxY } : null;
+  const q16 =
+    Number.isFinite(T.minY) && Number.isFinite(T.maxY) ? { minY: T.minY, maxY: T.maxY } : null;
   const terrain = {
     x0: T.x0,
     z0: T.z0,
@@ -147,7 +154,8 @@ export function bakeData(G, { Kn, ARENAS }) {
   const nav = { minX: g.minX, minZ: g.minZ, cell: g.cell, w: g.w, h: g.h, blocked, zone };
 
   const spawns = L.spawns.map((s, i) => {
-    if (!Number.isFinite(s.x) || !Number.isFinite(s.z)) throw new Error(`bake: spawn ${i} is not finite`);
+    if (!Number.isFinite(s.x) || !Number.isFinite(s.z))
+      throw new Error(`bake: spawn ${i} is not finite`);
     return { x: s.x, z: s.z, yaw: typeof s.yaw === 'number' ? s.yaw : Number.NaN };
   });
   const usable = H.arena.list;
@@ -203,7 +211,12 @@ export function scanHeadroom(boxes) {
       const le = boxes[i];
       if (
         !le.bulletOnly &&
-        !(pos.x + G < le.min.x || pos.x - G > le.max.x || pos.z + G < le.min.z || pos.z - G > le.max.z) &&
+        !(
+          pos.x + G < le.min.x ||
+          pos.x - G > le.max.x ||
+          pos.z + G < le.min.z ||
+          pos.z - G > le.max.z
+        ) &&
         le.min.y < oe &&
         le.max.y > te
       )

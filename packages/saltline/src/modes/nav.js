@@ -104,7 +104,8 @@ export function buildNav(data) {
   };
 
   // A* (8-neighbour, no corner cutting) with a binary heap; stamps avoid clearing the arrays per query.
-  const g = new Float32Array(w * h), from = new Int32Array(w * h), seen = new Uint32Array(w * h), done = new Uint32Array(w * h);
+  // (allocated on the first query: ~16 bytes a cell, ~85 MB over the extended campus; most walk sessions never path)
+  let g = null, from = null, seen = null, done = null;
   let stamp = 0;
   const heap = [], hf = [];
   const push = (n, f) => {
@@ -129,6 +130,7 @@ export function buildNav(data) {
     return top;
   };
   const astar = (s, e) => {
+    if (!g) { g = new Float32Array(w * h); from = new Int32Array(w * h); seen = new Uint32Array(w * h); done = new Uint32Array(w * h); }
     stamp++; heap.length = hf.length = 0;
     const ex = e % w, ez = (e / w) | 0;
     const hh = (n) => { const dx = Math.abs((n % w) - ex), dz = Math.abs(((n / w) | 0) - ez); return dx + dz + (Math.SQRT2 - 2) * Math.min(dx, dz); };

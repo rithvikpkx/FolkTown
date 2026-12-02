@@ -10,10 +10,10 @@ Stats come from the demo-page renderer (`tools/alt-fields-corec-shots.mjs`). Nea
 |---|---|---|---|---|---|
 | `cordova` (CoRec) | (−712, −131) | round 5 (wedge prow, west plaza) | 21 063 / 617 | 42 / 12 | 6 |
 | `aquatic` (Morgan J. Burke Boilermaker Aquatic Center) | (−778, −92) | merged bb58984 | 7 367 / 228 | 17 / 6 | 5 |
-| `trec` (Turf Recreation Exercise Center) | (−864, −136) | round 1 | 7 367 / 228 | | |
+| `trec` (Turf Recreation Exercise Center) | (−864, −136) | round 2 (south end from the drone photo, site) | 7 367 / 228 | | |
 | `hull-band` (Hull Marching Band Complex + Hull Field) | (−915, −95) | round 1 | 6 313 / 135 | | |
 | `rankin` (Rankin Track and Field) | (−730, −346) | round 1 | 11 563 / 261 | | |
-| `alexander-field` (Alexander Field) | (−2308, −1155) | round 3 (berm, batter's eye, apron, trees) | 33 302 / 634 | 44 / 13 | 52 |
+| `alexander-field` (Alexander Field) | (−2308, −1155) | round 5 (raised berm, lettering, press box, soffit, belt) | 33 302 / 634 | 44 / 13 | 52 |
 | `bittinger` (Bittinger Stadium, softball) | (−2205, −992) | round 1 | 16 674 / 281 | | |
 | `folk-field` (Folk Field, soccer) | (−2120, −1170) | round 1 | 11 688 / 220 | | |
 | `schwartz-tennis` (Schwartz Tennis Center) | (−2045, −1000) | round 1 | 9 486 / 152 | 41 / 13 | 26 |
@@ -26,9 +26,13 @@ What was built: the brick grandstand with its clock tower rotunda and the wide t
 
 Round 3 (aerial fill, from photos 07 and 13 and the ESRI aerial): the LF lawn berm now slopes from 0.05 m at the foul wall to 1.15 m, with a 2 m walk along the clubhouse. It has a walk-mode `floor` hook, so players walk up it instead of sinking. Behind CF there is now a 28 × 10 m black batter's eye on seven steel posts with back braces, and a light concrete service apron runs from the videoboard round the RF wall to the SE walk. The LF bullpen has a bench shelter, and the south walk now reaches the site edge. 13 more trees stand beyond the LF/LCF wall and along the SE walk (100 in total). The parking lot west of the clubhouse is outside SITE and is drawn by the base map, so I left it alone. Near 33 302 tris, far 634.
 
+Round 4 (coordinator critique of round 3): along the berm (z −1173 to the LF foul pole) the 3B foul wall is now a knee-high (0.78 m) pale precast wall with a coping and no fence, as in photo 13; the brick wall and black rail stay only along the 3B bleachers. The bleachers already run continuously from the main stand past the 3B bag (z −1147.8) to z −1170, where the berm begins. The outfield tree belt is now a mixed woodland edge: irregular spacing, gaps, spruce clumps, big oaks over small pears, lindens, maples and locusts, scale 0.6 to 1.55. The berm and aerial comparisons are now in-game renders (walk mode, `tools/hifi/afc-world-shots.mjs` with `&at=alexander-field`, poses in `tools/hifi/afc-world-poses.json`).
+
+Round 5 (coordinator critique of round 4): the berm now climbs from 0.25 m at the back of the knee-high wall (about 0.5 m of the wall's back still shows, where people sit in photo 13) to 1.7 m at mid-slope and a 1.9 m crest, then drops steeply to the clubhouse walk, so from the berm you look down over the wall onto the field (walk-mode floor follows the same profile). The press-level fascia band between the box glazing and the canopy carries white bold sans "ALEXANDER FIELD" lettering centred on the main block (photos 02, 13, 14). The press box glass is a lighter blue-grey with open blinds so it reads lit, and the canopy soffit is pale grey with a little self-light, so it stays pale under the backlit afternoon sun. The outfield tree belt is five staggered rows with clumps and gaps. The yellow-green glitter patch SW of the grandstand in the round 4 aerial was the game's camera-following grass tufts (`campus/vegetation.js`, about 22 m round the player) at the `&at=alexander-field` spawn on the entrance plaza, seen from the detached shot camera; it is not part of the module, and aerial shot poses now hide `campus_grass`.
+
 Reference: 18 photos in `reference/alt/alexander-field/` (see `sources.txt` and `facts.md`).
 
-Shots: `alexander-field-compare-entrance` (eye level, photo 05), `-compare-canopy` (photo 02), `-compare-home`, `-compare-berm` (photo 13, eye level on the berm), `-cf-eye` (batter's eye and videoboard from CF), `-air`.
+Shots: `alexander-field-compare-entrance` (eye level, photo 05), `-compare-canopy` (photo 14 next to an in-game shot from the infield: lettering, glazing, soffit), `-compare-home`, `-compare-berm` (photo 13, in game from the berm), `-cf-eye` (batter's eye and videoboard from CF), `-air`.
 
 Gaps: the clock tower's metal spire cap and the P clock face are simplified. The chairs are one colour, and the berm has no people or blankets. The batter's eye has no dark P, and the service apron is bare (no carts or equipment).
 
@@ -75,6 +79,18 @@ What was built: the natatorium brick mass and the lower north tier. The tier has
 Reference: Flickr `purdue aquatic center` (16 photos) and CoRec fl-039, which shows the north entrance under the connector canopy. Three comparison rounds against fl-039. The curated set is in `reference/alt/aquatic/`.
 
 Gaps: no photo shows the south and west elevations, so they are guessed from the aerial. The letter span is approximate.
+
+## TREC (`hotspots/trec.js`)
+
+What was built: the pre-engineered hall on the OSM ring (way/283275002) with the LiDAR eave and ridge (10.5 / 14.3 m): white standing-seam gable roof with gutters, ridge cap and exhaust fans, cream ribbed wall panels over a brick wainscot with a cast-stone cap, white downspouts at every other frame line, a row of small high windows along both long sides, gable louvres, and the glazed NE vestibule toward the CoRec. The two sand volleyball courts east of it have timber edging, blue tapes, posts and nets.
+
+Round 2 (drone photo `web/hull/001.jpg`, ESRI ortho): the end walls were swapped in round 1. The south gable (facing Hull Field and the band building) now has only its three high windows over plain brick, as in the drone photo, and the roll-up door, man doors and concrete apron are on the north end. Along the south end west of the band building there is now a gravel strip at the wall base, a row of about fourteen bikes at staple racks, a black dumpster and an orange scissor lift at the west corner, and a tall lot light at the band building's NW corner. A gravel strip runs along the west wall, with a walk behind a grass strip; an east walk runs from the vestibule door down to the band building corner, with a short light on it. Three trees (linden, maple, oak) stand between the east walk and the courts. The module now uses the team hall kit (`lib/alt-fields-corec-halls.js`) for the bikes.
+
+Reference: the Purdue Bands drone photo (south end and west wall from the air), 19 Flickr interior photos (`reference/alt/trec/`), ESRI ortho, LiDAR.
+
+Shots: `trec-compare-south` (drone photo crop next to an in-game drone view), `trec-sw` (eye level from Hull Field), `trec-air`.
+
+Gaps: the north end and east wall have no close photo, so their doors are guessed. The bikes are one generic model. Interior not built (exteriors only).
 
 ## Assets
 

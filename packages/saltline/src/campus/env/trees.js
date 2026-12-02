@@ -2,7 +2,7 @@
 // forked trunks with branches, wind sway, seasonal colour (?season=). Near and mid LODs are instanced per species from a cell grid
 // around the camera; everything further is a GPU impostor in static per-chunk meshes (no per-frame CPU), so the whole extent has trees.
 import {
-  BufferAttribute, BufferGeometry, CanvasTexture, Color, CylinderGeometry, DoubleSide, Float32BufferAttribute, Group, IcosahedronGeometry, InstancedMesh, Matrix4, Mesh, MeshStandardMaterial,
+  BufferAttribute, BufferGeometry, CanvasTexture, Color, CylinderGeometry, DoubleSide, Float32BufferAttribute, Group, IcosahedronGeometry, InstancedMesh, Matrix4, Mesh, MeshBasicMaterial, MeshStandardMaterial,
   PlaneGeometry, Quaternion, RepeatWrapping, ShaderChunk, SRGBColorSpace, Vector3, LinearMipmapLinearFilter,
 } from 'three';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
@@ -27,10 +27,11 @@ const SPECIES = {
   spruce: { w: 0.12, trunkH: 2.0, trunkR: 0.26, forks: 0, crown: [2.9, 6.5, 2.9], cy: 7.4, clusters: 34, cr: 1.4, hold: 1, evergreen: true, cone: true, bark: '#4a3a30',
             pal: { late: ['#1f3d2c', '#27493a'], autumn: ['#1f3d2c', '#27493a'], summer: ['#1f3d2c', '#27493a'], spring: ['#24442f'], winter: ['#1f3d2c', '#27493a'] } },
 };
-// late-summer accents: a few early-turning maples (orange-red) and honey locusts (yellow); w 0 = never picked directly
-SPECIES.mapleA = { ...SPECIES.maple, w: 0, pal: { ...SPECIES.maple.pal, late: ['#c4501e', '#d8721f', '#b8401c', '#9a6a26'] } };
-SPECIES.locustA = { ...SPECIES.locust, w: 0, pal: { ...SPECIES.locust.pal, late: ['#c9ac3a', '#b8a034', '#a8a23a'] } };
-const ACCENT = { maple: ['mapleA', 0.2], locust: ['locustA', 0.15] };
+// late-summer accents: a rare early-turning maple (muted rust-orange) or honey locust (yellow-green); w 0 = never picked directly.
+// The default look is summer green: unnamed trees turn only ~3% of maples / locusts (modules can still ask for mapleA / locustA).
+SPECIES.mapleA = { ...SPECIES.maple, w: 0, pal: { ...SPECIES.maple.pal, late: ['#a8561e', '#b86a22', '#8a5a24', '#6a6a2a'] } };
+SPECIES.locustA = { ...SPECIES.locust, w: 0, pal: { ...SPECIES.locust.pal, late: ['#a8a23a', '#9a9a34', '#8a9a36'] } };
+const ACCENT = { maple: ['mapleA', 0.03], locust: ['locustA', 0.03] };
 const palOf = (sp) => sp.pal[SEASON] || sp.pal.summer;
 const NAMES = Object.keys(SPECIES);
 
@@ -300,16 +301,55 @@ function impostorMaterial() {
   return (impMat = m);
 }
 
+// team world: ground shade of a far tree, a translucent darkening (not lit, no depth write) cast from the crown centre along
+// the sun. The cast is capped at about one crown radius (a long late-sun cast put flat discs far off the tree, floating over
+// slopes), each corner is draped on the terrain when vegetation.js has handed over the height textures (setShadeGround),
+// and it fades in from 60 m (or the near radius aImp.z if larger) so it never lands right in front of the camera, where the
+// near trees cast real shadows.
+let shadeMat = null, shadeGround = null;
+/** vegetation.js: { uniforms, glsl } where glsl defines float terrainY(vec2 xz) from those uniforms; call before the first render */
+export function setShadeGround(g) { shadeGround = g; } // read when the shade program compiles
+function shadeMaterial() {
+  if (shadeMat) return shadeMat;
+  const m = new MeshBasicMaterial({ map: impostorAtlas(), color: 0x000000, transparent: true, opacity: 0.5, depthWrite: false, side: DoubleSide, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 });
+  m.onBeforeCompile = (s) => {
+    const D = shadeGround;
+    Object.assign(s.uniforms, impU, D ? D.uniforms : {});
+    s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nattribute vec4 aImp;\nattribute vec2 aCorner;\nuniform vec3 uLod, uSun;\nvarying float vShade;\n' + (D ? D.glsl : ''))
+      .replace('#include <begin_vertex>', `
+        vec3 impBase = (modelMatrix * vec4(position, 1.0)).xyz;
+        float sy = max(uSun.y, 0.25); vec2 sa = normalize(-uSun.xz + vec2(1e-4, 0.0)), sb = vec2(-sa.y, sa.x);
+        vec2 cen = sa * min(aImp.w * length(uSun.xz) / sy, aImp.x * 0.5);
+        vec2 off = cen + sa * (aCorner.y - 0.5) * aImp.y * min(1.0 / sy, 1.5) + sb * aCorner.x * aImp.x;
+        float impD = min(length(uLod.xz - impBase.xz), length(uLod.xz - impBase.xz - cen) - aImp.y);
+        float r0 = max(aImp.z, 60.0);
+        vShade = smoothstep(r0, r0 + 30.0, impD);
+        vec3 transformed = position + step(0.001, vShade) * vec3(off.x, 0.12, off.y);
+        ${D ? 'transformed.y += terrainY(impBase.xz + off) - impBase.y; // draped: 0.12 m over the terrain at each corner' : ''}`)
+      .replace('#include <project_vertex>', `
+        vec4 mvPosition = viewMatrix * vec4(impBase + (transformed - position), 1.0);
+        gl_Position = projectionMatrix * mvPosition;`);
+    s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nvarying float vShade;')
+      .replace('#include <map_fragment>', '#include <map_fragment>\n diffuseColor.rgb = vec3(0.0); diffuseColor.a *= vShade;');
+  };
+  m.customProgramCacheKey = () => 'ctx_tree_shade_v2' + (shadeGround ? 'd' : '');
+  return (shadeMat = m);
+}
+
 function buildImpostorChunks(trees) {
-  const chunks = new Map(), out = [];
-  for (const t of trees) { const k = Math.floor(t.x / 256) * 4096 + Math.floor(t.z / 256); let l = chunks.get(k); if (!l) chunks.set(k, (l = [])); l.push(t); }
+  const out = [];
   const NC = NAMES.length + 2, BARE = NAMES.length, BLOB = NAMES.length + 1;
-  for (const list0 of chunks.values()) {
-    const list = [];
-    for (const t of list0) { list.push([t, 0]); if (t.leaves) list.push([t, 1]); } // tree quad + ground shade quad (trees in leaf)
+  // team world: the ground shades are their own translucent meshes (1 km chunks, few draws) instead of opaque near-black
+  // alpha-tested quads in the tree mesh, which read as black holes on asphalt where they fell close to the camera
+  for (const blob of [0, 1]) {
+  // 512 m impostor chunks (was 256: ~140 draws for the campus set; the quads are 2 tris each, so bigger chunks cost little)
+  const chunks = new Map(), S = blob ? 1024 : 512, M = blob ? 40 : 12;
+  // far-layer trees (env/ctx-far.js, kilometres out, and ring trees beyond the zone bounds): 2 km chunks so the whole town is a few dozen draws, and no ground shades
+  for (const t of trees) { if (blob && (!t.leaves || t.far)) continue; const s_ = t.far ? 2048 : S, k = (t.far ? 1 << 30 : 0) + Math.floor(t.x / s_) * 4096 + Math.floor(t.z / s_); let l = chunks.get(k); if (!l) chunks.set(k, (l = [])); l.push(t); }
+  for (const list of chunks.values()) {
     const n = list.length, pos = new Float32Array(n * 12), cor = new Float32Array(n * 8), imp = new Float32Array(n * 16), uv = new Float32Array(n * 8), colr = new Float32Array(n * 12), idx = new Uint32Array(n * 6);
     let minY = 1e9, maxY = -1e9, x0 = 1e9, x1 = -1e9, z0 = 1e9, z1 = -1e9;
-    list.forEach(([t, blob], i) => {
+    list.forEach((t, i) => {
       const sp = SPECIES[t.sp], h = (sp.cy + sp.crown[1]) * 1.04 * t.s, w = (h / 1.5) * t.sx, col = blob ? BLOB : t.leaves ? NAMES.indexOf(t.sp) : BARE;
       const hh = blob ? sp.crown[2] * 1.9 * t.s * t.sx : t.leaves ? h : h * 0.95, ww = blob ? sp.crown[0] * 1.9 * t.s * t.sx : t.leaves ? w : w * 1.05;
       const C = [[-0.5, 0, 0, 1], [0.5, 0, 1, 1], [0.5, 1, 1, 0], [-0.5, 1, 0, 0]];
@@ -325,15 +365,20 @@ function buildImpostorChunks(trees) {
     g.setAttribute('position', new Float32BufferAttribute(pos, 3)); g.setAttribute('aCorner', new Float32BufferAttribute(cor, 2));
     g.setAttribute('aImp', new Float32BufferAttribute(imp, 4)); g.setAttribute('uv', new Float32BufferAttribute(uv, 2));
     g.setAttribute('color', new Float32BufferAttribute(colr, 3)); g.setIndex(new BufferAttribute(idx, 1));
-    g.computeBoundingBox(); g.boundingBox.min.set(x0 - 12, minY - 1, z0 - 12); g.boundingBox.max.set(x1 + 12, maxY + 2, z1 + 12);
+    g.computeBoundingBox(); g.boundingBox.min.set(x0 - M, minY - 1, z0 - M); g.boundingBox.max.set(x1 + M, maxY + 2, z1 + M);
     g.computeBoundingSphere(); g.boundingBox.getBoundingSphere(g.boundingSphere);
-    const m = new Mesh(g, impostorMaterial()); m.name = 'tree_impostors'; m.castShadow = false; m.receiveShadow = true; m.matrixAutoUpdate = false;
+    const m = new Mesh(g, blob ? shadeMaterial() : impostorMaterial()); m.name = blob ? 'tree_shades' : 'tree_impostors'; m.castShadow = false; m.receiveShadow = !blob; m.matrixAutoUpdate = false;
+    if (blob) m.renderOrder = 1; // after the opaque ground and roads
     out.push(m);
+  }
   }
   return out;
 }
 
 export const windTime = { value: 0 };
+/** team world: true for cameras that must not drive LOD (reflection-probe CubeCamera faces, whose .position is local 0,0,0,
+ *  and orthographic helpers). Hotspot onBeforeRender pumps run for every render, probe captures included. */
+export const auxCamera = (camera) => !camera || !camera.isPerspectiveCamera || (camera.parent && camera.parent.type === 'CubeCamera');
 // 3D radii per tree class: [near (full crowns, shadows), mid (cheap crowns)]; beyond mid the GPU impostor takes over.
 // Woods are dense, so their 3D bubble is smaller.
 const LODS = { def: [60, 150], wood: [24, 72] };
@@ -357,7 +402,7 @@ export function buildWalkTrees(zone) {
     const h = hash2(t.x, t.z), h2 = hash2(t.z, t.x), sp0 = t.sp && SPECIES[t.sp] ? t.sp : t.kind && SPECIES[t.kind] ? t.kind : speciesFromTags(t), sp1 = sp0 || pick(h2 * 0.999), ac = SEASON === 'late' && !t.sp && ACCENT[sp1], sp = ac && hash2(t.x + 3.7, t.z - 1.3) < ac[1] ? ac[0] : sp1, s = SPECIES[sp];
     const hold = h < (s.evergreen ? 2 : SEASON === 'late' ? 0.985 : S.cover * s.hold + (SEASON === 'summer' || SEASON === 'spring' ? 1 : 0));
     const [r0, r1] = t.wood ? LODS.wood : LODS.def;
-    return { x: t.x, z: t.z, y: t.y ?? y0, sp, s: t.scale ?? 0.75 + h * 0.5, sx: t.sx ?? 0.85 + hash2(t.x + 9, t.z) * 0.35, yaw: (h * 25.13) % 6.2832, leaves: t.sp ? true : hold, tint: new Color().setHSL(0, 0, 0.85 + h2 * 0.3), r0, r1 };
+    return { x: t.x, z: t.z, y: t.y ?? y0, sp, s: t.scale ?? 0.75 + h * 0.5, sx: t.sx ?? 0.85 + hash2(t.x + 9, t.z) * 0.35, yaw: (h * 25.13) % 6.2832, leaves: t.sp ? true : hold, tint: new Color().setHSL(0, 0, 0.85 + h2 * 0.3), r0, r1, far: !!t.far };
   };
   const trees = [], grid = new Map();
   const ck = (i, j) => i * 65536 + j;
@@ -407,6 +452,7 @@ export function buildWalkTrees(zone) {
   g.addTrees = (list) => { if (list.length) add(list); g.stats.total = trees.length; };
   g.addTrees(src);
   g.update = (camera) => {
+    if (auxCamera(camera)) return; // team world: probe cube faces (local position 0,0,0) used to drag the LOD bubble to the origin
     time.value = performance.now() / 1000;
     const cx = camera.position.x, cz = camera.position.z;
     impU.uLod.value.copy(camera.position);

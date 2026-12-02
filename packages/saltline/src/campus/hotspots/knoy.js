@@ -1,7 +1,9 @@
 // Knoy Hall of Technology (KNOY, 1985), centre (252, -58). academic-core team.
 // Footprint: OSM way/117146487 (campus.json); roof plan from the Esri ortho; elevations from photos (reference/alt/knoy, notes.md):
-//  - orange-red mottled brick, continuous dark-bronze ribbon windows (no sills), white membrane roofs, light concrete copings;
-//  - south block (4 floors, ~17.6 m) on the 3rd St side with a windowless SW stair tower;
+//  - dark purple-brown mottled brick, narrow continuous dark-bronze ribbon windows in deep reveals (no sills), brick parapets,
+//    white membrane roofs, thin grey copings only on the sloped planes;
+//  - south block (5 levels G+4, ~20.4 m; LiDAR max 20.1 + parapet) on the 3rd St side with a windowless stair tower proud of its SE corner
+//    (tower-ribbon-windows-autumn is the east face seen from the court: spruces, lamp, planters, the stepped top ribbon);
 //  - north: four stepped bars on a 45 deg grid (long axis NE-SW), each with a vertical NW face, a flat roof and a big sloped brick
 //    plane dropping to the SE (the "sawtooth" seen from Northwestern Ave), the SE-most bar sloping down onto the entrance court;
 //  - a windowless brick tower with a wedge top between the south block and the bars;
@@ -32,15 +34,15 @@ const BARS = [
 ];
 // ---- other volumes ----
 const SB = [[232.8, -12.1], [266.4, -12.0], [265.9, -35.5], [258.6, -43.6], [250.5, -43.6], [250.5, -58], [232.8, -58]];
-const SBH = 17.6;
+const SBH = 20.4;
 const EP = [[250.5, -43.6], [258.6, -43.6], [258.8, -49.8], [258.9, -55.1], [250.5, -55.1]];
 const EPH = 7.6, BX0 = 257.0, BX1 = 258.9, BY0 = 3.3, DZ = -49.35;   // band front/back, band bottom, door axis
 const SP = [[232.8, -58], [246, -58], [246, -80], [239.2, -87.8], [236.7, -90.3], [235.6, -89.2], [234.2, -87.7], [236.7, -85.2], [232.6, -81.0]];
-const SPH = 14.2;
-const M = { x0: 236, x1: 252, z0: -66, z1: -58, yN: 16.4, yS: 20.6 };
-const T2 = { x0: 232.6, x1: 238.6, z0: -17.5, z1: -11.5, H: 19.4 };
-// ribbons: floor pitch 4.2, glass 1.55..2.85 above each floor; tall ground-floor ribbon 0.95..2.6
-const FL = 4.2, RIB = [1.55, 2.85], GRIB = [0.95, 2.6];
+const SPH = 16.0;
+const M = { x0: 236, x1: 252, z0: -66, z1: -58, yN: 19.2, yS: 23.4 };
+const T2 = { x0: 263.4, x1: 269.0, z0: -19.6, z1: -11.8, H: 22.2 };   // SE stair tower, 2.6 m proud of the east face
+// ribbons: floor pitch 3.95, narrow glass strip 1.75..2.65 above each floor (photo: ~0.9 m strips, wide brick between); ground 1.0..2.2
+const FL = 3.95, RIB = [1.75, 2.65], GRIB = [1.0, 2.2], DEPTH = 0.4;
 
 // ---------------------------------------------------------------------------------------------------------------------------------
 function flagTex() {
@@ -88,13 +90,14 @@ function ivyTex() {
 
 const rep = (m, sx, sy = sx) => { for (const k of ['map', 'normalMap', 'roughnessMap']) if (m[k]) m[k].repeat.set(sx, sy); return m; };
 function mats() {
-  // shared academic-core brick, tinted to Knoy's orange-red mottled brick (photos: entrance-court-spring, tower-ribbon-windows-autumn)
-  const brick = rep(pbr('hifi/academic-core/brick', { color: 0x8c6e68, ns: 0.9 }), 1 / 1.4);
+  // shared academic-core brick, tinted (cool) to Knoy's dark purple-brown mottled brick (coordinator R4 vs tower-ribbon-windows-autumn)
+  const brick = rep(pbr('hifi/academic-core/brick', { color: 0x857a8a, ns: 0.9 }), 1 / 1.4);
   const Std = brick.constructor;
   const tx = (map, o = {}) => new Std({ map, roughness: o.r ?? 0.92, side: DoubleSide, ...(o.extra || {}) });
   return {
     brick,
-    coping: flat(0xcfcbc0, { roughness: 0.8 }),
+    coping: flat(0x877c74, { roughness: 0.85 }),
+    cap: flat(0x5b4441, { roughness: 0.9 }),            // brick-coloured parapet caps (photo: no light edge on the flat roofs)
     roof: flat(0xd6d5ce, { roughness: 0.9 }),
     glass: parallaxGlass({ color: 0x6f8296, room: [3.0, 3.2, 6.0], lit: 0.08, blinds: 0.5, fresnel: 2.2, seed: 71, name: 'kn_glass' }),
     gglass: parallaxGlass({ color: 0x2c3540, room: [3.0, 3.4, 8.0], lit: 0.55, strength: 1.1, blinds: 0.0, fresnel: 1.3, seed: 72, name: 'kn_door' }),
@@ -116,8 +119,8 @@ function mats() {
     light: flat(0xfff5dc, { extra: { emissive: 0xffecc4, emissiveIntensity: 1.6 } }),
     pole: flat(0xd0d2d4, { roughness: 0.35, metalness: 0.7 }),
     sign: hasDOM ? tx(signTex(), { r: 0.85 }) : flat(0xd8d0bc),
-    farB: hasDOM ? tx(bayTexture({ wall: '#76402f', win: '#2a3440', frame: '#3b3026', wx: [0, 1], wy: [0.37, 0.68] }), { r: 0.9 }) : flat(0x76402f),
-    farP: hasDOM ? tx(bayTexture({ wall: '#76402f', win: null }), { r: 0.9 }) : flat(0x9a5a48),
+    farB: hasDOM ? tx(bayTexture({ wall: '#5a423e', win: '#2a3440', frame: '#3b3026', wx: [0, 1], wy: [0.37, 0.68] }), { r: 0.9 }) : flat(0x76402f),
+    farP: hasDOM ? tx(bayTexture({ wall: '#5a423e', win: null }), { r: 0.9 }) : flat(0x9a5a48),
   };
 }
 
@@ -132,11 +135,11 @@ function ribOps(L, y0, y1, { m0 = 1.8, m1 = 1.8, ground = false, noGround = fals
     let [a, b] = [i * FL + RIB[0], i * FL + RIB[1]];
     if (i === 0) { if (ground) [a, b] = GRIB; else if (noGround) continue; }
     if (a < y0 + 0.3 || b > y1 - 0.3) continue;
-    ops.push({ u0, u1, v0: a, v1: b, depth: 0.16, glass: 'glass', frame: 'frame', fw: 0.07, mull, recessMat: 'brick' });
+    ops.push({ u0, u1, v0: a, v1: b, depth: DEPTH, glass: 'glass', frame: 'frame', fw: 0.07, mull, recessMat: 'brick' });
   }
   return ops;
 }
-const ribbon = (u0, u1, v0, v1) => { const n = Math.max(1, Math.round((u1 - u0) / 1.25)), mull = []; for (let k = 1; k < n; k++) mull.push(k / n); return { u0, u1, v0, v1, depth: 0.16, glass: 'glass', frame: 'frame', fw: 0.07, mull, recessMat: 'brick' }; };
+const ribbon = (u0, u1, v0, v1) => { const n = Math.max(1, Math.round((u1 - u0) / 1.25)), mull = []; for (let k = 1; k < n; k++) mull.push(k / n); return { u0, u1, v0, v1, depth: DEPTH, glass: 'glass', frame: 'frame', fw: 0.07, mull, recessMat: 'brick' }; };
 // brick wall a->b with outward normal n, ribbons placed with margins m0 at `a` and m1 at `b` (K.wall may swap a/b: compensate)
 function wallR(K, a, b, n, y0, y1, o = {}) {
   const L = Math.hypot(b[0] - a[0], b[1] - a[1]); if (L < 0.05) return null;
@@ -180,7 +183,7 @@ function bar(K, i) {
     wallR(K, P2(u0, v), P2(uk, v), n, hs, H, { rib: far, m0: 1.6, m1: 1.2 });
     const Bk = K.b('brick'), A = at(P2(uk, v), hs), Bp = at(P2(u1, v), hs), Cp = at(P2(uk, v), H);
     Bk.tri(A, Bp, Cp, [uk, hs], [u1, hs], [uk, H]);
-    beam(K, 'coping', at(P2(u0, v), H), at(P2(uk, v), H));
+    beam(K, 'cap', at(P2(u0, v), H), at(P2(uk, v), H));
     beam(K, 'coping', at(P2(uk, v), H), at(P2(u1, v), hs));
   }
   // flat roof + slope
@@ -188,7 +191,7 @@ function bar(K, i) {
   const sl = Math.hypot(s, H - hs);
   K.b('brick').q(at(P2(u1, v0), hs), at(P2(u1, v1), hs), at(P2(uk, v1), H), at(P2(uk, v0), H), 1, 1, [[0, 0], [v1 - v0, 0], [v1 - v0, sl], [0, sl]]);
   // copings: NW parapet edge, crease, slope foot; the long low slope of the court bar gets two more coping lines (photo)
-  beam(K, 'coping', at(P2(u0, v0), H), at(P2(u0, v1), H));
+  beam(K, 'cap', at(P2(u0, v0), H), at(P2(u0, v1), H));
   beam(K, 'coping', at(P2(u1, seA), hs), at(P2(u1, v1), hs), 0.36, 0.12);
   beam(K, 'coping', at(P2(uk, v0), H), at(P2(uk, v1), H), 0.2, 0.06, 0.0);
   if (i === 3) for (const t of [1 / 3, 2 / 3]) { const u = u1 - s * t, y = hs + (H - hs) * t; beam(K, 'coping', at(P2(u, seA), y), at(P2(u, v1), y), 0.32, 0.1); }
@@ -197,18 +200,20 @@ function bar(K, i) {
 function walls(K) {
   // ---- south block ----
   {                                                                                                                 // south (3rd St side)
-    // top-floor ribbon jogs: the east part is raised and taller (photo tower-ribbon-windows-autumn)
-    const L = 266.4 - T2.x1, uj = L * 0.55, y3 = 3 * FL;
-    wallR(K, [T2.x1, -12.05], [266.4, -12.0], [0, 1], 0, SBH, { m0: 1.4, m1: 1.8, floors: [0, 1, 2],
-      ops: [ribbon(1.4, uj, y3 + RIB[0], y3 + RIB[1]), ribbon(uj + 0.8, L - 1.8, y3 + 1.95, y3 + 3.9)] });
+    wallR(K, [232.8, -12.1], [T2.x0, -12.0], [0, 1], 0, SBH, { m0: 1.4, m1: 1.2 });
   }
-  wallR(K, [266.4, -12.0], [265.9, -35.5], [1, 0], 0, SBH, { ground: true, m0: 1.8, m1: 1.6 });                      // east
+  {                                                                                                                 // east (court side)
+    // top-floor ribbon steps: the north part is taller, rising toward the parapet (photo tower-ribbon-windows-autumn)
+    const a = [266.25, T2.z0], b = [265.9, -35.5], L = Math.hypot(b[0] - a[0], b[1] - a[1]), uj = L * 0.5, y4 = 4 * FL;
+    wallR(K, a, b, [1, 0], 0, SBH, { ground: true, m0: 1.2, m1: 1.6, floors: [0, 1, 2, 3],
+      ops: [ribbon(1.2, uj, y4 + RIB[0], y4 + RIB[1]), ribbon(uj + 0.6, L - 1.6, y4 + RIB[0], y4 + 3.3)] });
+  }
   wallR(K, [265.9, -35.5], [258.6, -43.6], [S2, -S2], 0, SBH, { ground: true, m0: 1.4, m1: 1.4 });                  // chamfer to the court
   wallR(K, [258.6, -43.6], [250.5, -43.6], [0, -1], EPH, SBH, { m0: 1.4, m1: 1.2 });                                 // north, above the pavilion
   wallR(K, [250.5, -43.6], [250.5, -58], [1, 0], EPH, SBH, { m0: 1.2, m1: 1.2 });                                    // east, above the pavilion
   wallR(K, [232.8, -58], [236, -58], [0, -1], SPH - 0.3, SBH, { rib: false });                                       // north sliver above the spine
-  wallR(K, [232.8, -58], [232.8, T2.z0], [-1, 0], 0, SBH, { m0: 1.4, m1: 1.4 });                                    // west (Lambertus side)
-  K.cap('roof', SB, SBH - 0.02, 0.5); K.band('coping', SB, SBH - 0.05, SBH + 0.12, 0.12);
+  wallR(K, [232.8, -58], [232.8, -12.1], [-1, 0], 0, SBH, { m0: 1.4, m1: 1.4 });                                    // west (Lambertus side)
+  K.cap('roof', SB, SBH - 0.02, 0.5); K.band('cap', SB, SBH - 0.05, SBH + 0.08, 0.1);
   // ---- entrance pavilion: brick band with the lettering over a recessed storefront ----
   K.box('brick', BX0, BY0, EP[4][1], BX1, EPH, EP[0][1], { skip: ['bottom', 'nx'] });
   K.cap('soffit', rect(BX0, EP[4][1] + 1.7, BX1, EP[0][1] - 1.7), BY0 - 0.005, 1);
@@ -231,7 +236,7 @@ function walls(K) {
   wallR(K, [236.7, -90.3], [235.6, -89.2], [-S2, -S2], 0, SPH, { rib: false });
   wallR(K, [239.2, -87.8], [236.7, -90.3], [-S2, -S2], 0, SPH, { rib: false });
   wallR(K, [246, -80], [239.2, -87.8], [S2, -S2], 8.0, SPH, { rib: false });
-  K.cap('roof', SP, SPH - 0.02, 0.5); K.band('coping', SP, SPH - 0.05, SPH + 0.12, 0.12);
+  K.cap('roof', SP, SPH - 0.02, 0.5); K.band('cap', SP, SPH - 0.05, SPH + 0.08, 0.1);
   // ---- windowless wedge tower between the south block and the bars ----
   {
     const { x0, x1, z0, z1, yN, yS } = M, Bk = K.b('brick');
@@ -246,12 +251,13 @@ function walls(K) {
     K.b('roof').q([x0, yN, z0], [x1, yN, z0], [x1, yS, z1], [x0, yS, z1], 1, 1, [[0, 0], [x1 - x0, 0], [x1 - x0, sl], [0, sl]]);
     beam(K, 'coping', [x0, yN, z0], [x1, yN, z0]); beam(K, 'coping', [x0, yS, z1], [x1, yS, z1]);
   }
-  // ---- SW stair tower ----
+  // ---- SE stair tower (windowless, proud of the east face) ----
   {
     const { x0, x1, z0, z1, H } = T2, ring = rect(x0, z0, x1, z1);
-    wallR(K, [x0, z1], [x1, z1], [0, 1], 0, H, { rib: false }); wallR(K, [x0, z0], [x0, z1], [-1, 0], 0, H, { rib: false });
-    wallR(K, [x1, z0], [x1, z1], [1, 0], 0, H, { rib: false }); wallR(K, [x0, z0], [x1, z0], [0, -1], SBH - 0.3, H, { rib: false });
-    K.cap('roof', ring, H - 0.02, 0.5); K.band('coping', ring, H - 0.05, H + 0.12, 0.12);
+    wallR(K, [x0, z1], [x1, z1], [0, 1], 0, H, { rib: false }); wallR(K, [x0, z0], [x0, z1], [-1, 0], SBH - 0.3, H, { rib: false });
+    wallR(K, [x1, z0], [x1, z1], [1, 0], 0, H, { rib: false });
+    wallR(K, [x0, z0], [266.2, z0], [0, -1], SBH - 0.3, H, { rib: false }); wallR(K, [266.2, z0], [x1, z0], [0, -1], 0, H, { rib: false });
+    K.cap('roof', ring, H - 0.02, 0.5); K.band('cap', ring, H - 0.05, H + 0.08, 0.1);
   }
   for (let i = 0; i < BARS.length; i++) bar(K, i);
 }
@@ -308,7 +314,7 @@ function roofs(K) {
   // penthouse + flagpole on bar 2
   const b = BARS[1], pr = [P2(119.0, 236), P2(123.0, 236), P2(123.0, 240), P2(119.0, 240)], top = b.H + 3.0;
   for (let i = 0; i < 4; i++) wallR(K, pr[i], pr[(i + 1) % 4], [[-NV[0], -NV[1]], NU, NV, [-NU[0], -NU[1]]][i], b.H - 0.1, top, { rib: false });
-  K.cap('roof', pr, top - 0.02, 0.5); K.band('coping', pr, top - 0.05, top + 0.1, 0.1);
+  K.cap('roof', pr, top - 0.02, 0.5); K.band('cap', pr, top - 0.05, top + 0.08, 0.1);
   const fp = P2(121.0, 242.5);
   K.cyl('pole', fp[0], fp[1], 0.07, b.H, b.H + 11.5, 8, { r1: 0.045 });
   K.cyl('pole', fp[0], fp[1], 0.12, b.H + 11.5, b.H + 11.7, 8);
@@ -339,8 +345,12 @@ function planter(K, x0, z0, x1, z1, h, railZ = null) {
   for (let x = x0 + 0.9, k = 0; x < x1 - 0.5; x += 1.3, k++) shrubCluster(K, 'ivyM', x, (z0 + z1) / 2 + ((k % 3) - 1) * 0.8, h - 0.1, 0.55, 0.32, x + z0);
 }
 function jmaple(K, x, z, r = 1.3, hh = 2.1, seed = 1) {
-  K.cyl('bark', x, z, 0.07, 0, 0.6, 6, { caps: false, r1: 0.05 });
-  shrubCluster(K, 'jmaple', x, z, 0.35, r, hh, seed);
+  // low, wide, layered dome on a short forked trunk (entrance-stepped-facade), not a cone
+  K.cyl('bark', x, z, 0.08, 0, 0.9, 6, { caps: false, r1: 0.05 });
+  for (let k = 0; k < 5; k++) {
+    const a = seed * 1.7 + k * 1.2566, d = k === 0 ? 0 : r * 0.55;
+    shrubCluster(K, 'jmaple', x + Math.cos(a) * d, z + Math.sin(a) * d, k === 0 ? 0.9 : 0.55 + (k % 2) * 0.25, r * (k === 0 ? 0.8 : 0.6), hh * (k === 0 ? 0.6 : 0.42), seed + k);
+  }
 }
 function site(K) {
   const B0 = 0.03;
@@ -359,11 +369,14 @@ function site(K) {
   jmaple(K, 262.0, -55.6, 1.3, 2.1, 3); jmaple(K, 261.6, -43.2, 1.25, 2.0, 5); jmaple(K, 272.4, -56.4, 1.1, 1.8, 7);
   for (const [x, z, r] of [[259.6, -56.6, 0.7], [259.6, -42.4, 0.7], [264.0, -42.6, 0.8], [276.0, -45.0, 0.8]]) shrubCluster(K, 'shrub', x, z, 0.02, r, r * 1.2, x + z);
   // ivy foundation beds along the chamfer/east face, and the south face
-  K.cap('ivy', rect(266.4, -35.3, 268.0, -12.5), 0.02, 0.6);
+  K.cap('ivy', rect(266.3, -35.3, 270.4, T2.z0 - 0.2), 0.02, 0.6);
   K.cap('ivy', [[265.9, -35.5], [258.6, -43.6], [259.7, -44.7], [267.0, -36.6]], 0.021, 0.6);
-  K.cap('ivy', rect(T2.x1, -12.0, 266.4, -10.4), 0.02, 0.6);
+  K.cap('ivy', rect(233.0, -12.0, T2.x0, -10.4), 0.02, 0.6);
   for (const [x, z] of [[264.5, -58.2], [269.0, -62.6], [262.0, -66.0], [256.0, -70.5]]) shrubCluster(K, 'shrub2', x, z, 0.02, 0.9, 1.1, x * 0.7 + z);
-  for (const [x, z] of [[277.4, -52.8], [277.4, -45.8], [266.8, -40.0]]) lamp(K, x, z);
+  for (const [x, z] of [[277.4, -52.8], [277.4, -45.8], [266.8, -40.0], [271.2, -9.6]]) lamp(K, x, z);
+  // walk round the SE stair tower (tower-ribbon-windows-autumn): round flower planters and a block bench by the tower foot
+  for (const [x, z] of [[269.6, -10.4], [272.8, -8.6], [275.6, -8.2]]) { K.cyl('conc', x, z, 0.5, 0, 0.5, 12, { r1: 0.58 }); shrubCluster(K, 'flowers', x, z, 0.46, 0.4, 0.3, x); }
+  K.box('conc', 277.6, 0, -9.2, 279.4, 0.46, -8.4, { skip: ['bottom'] });
   // Grant St / Northwestern Ave corner: Purdue monument sign (brick pier + limestone panel), photo distant-street-monument
   {
     const x = 304.8, z = -63.0;
@@ -452,13 +465,14 @@ export async function build(G = {}, zone) {
     [267.2, -40.4, 'spruce', 1.05],                                                     // big pine south of the walk (entrance-court-spring)
     [266.6, -54.2, 'pear', 0.55], [271.0, -53.4, 'pear', 0.5], [276.6, -55.6, 'pear', 0.55], // dogwoods / redbuds north of the walk
     [272.0, -44.0, 'pear', 0.5],
-    [281.0, -40.0, 'maple', 0.8], [283.0, -60.0, 'linden', 0.8], [270.0, -24.0, 'oak', 0.9], [271.0, -6.0, 'maple', 0.8],
-    [245.0, -10.3, 'spruce', 0.95], [250.6, -10.4, 'spruce', 1.0], [256.4, -10.3, 'spruce', 0.9], // spruces hugging the south face
+    [288.0, -35.0, 'maple', 0.8], [283.0, -60.0, 'linden', 0.8], [283.0, -17.0, 'oak', 0.95], [281.0, -3.0, 'maple', 0.8],
+    [269.6, -22.6, 'spruce', 0.95], [270.0, -26.6, 'spruce', 1.15], [269.4, -30.4, 'spruce', 1.0], [270.2, -34.0, 'spruce', 1.1], // spruces
+    [268.6, -37.4, 'spruce', 0.9],                                                        // hugging the east face (photo: 4-5 tall spruces)
     [274.0, -73.0, 'linden', 0.75], [266.0, -88.5, 'maple', 0.7],                      // Northwestern Ave side
   ];
   const trees = buildWalkTrees({
     trees: treePts.map(([x, z, sp, scale]) => ({ x, z, y: 0, sp, scale })),
-    species: { spruce: { crown: [3.0, 7.0, 3.0] } },
+    species: { spruce: { crown: [2.4, 6.4, 2.6] } },
   });
   group.add(trees);
   const pump = new Mesh(new BoxGeometry(0.01, 0.01, 0.01), new MeshBasicMaterial({ colorWrite: false, depthWrite: false }));

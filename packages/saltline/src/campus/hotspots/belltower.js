@@ -160,9 +160,11 @@ function dialTexture() {
   const S = 1024, cv = document.createElement('canvas'); cv.width = cv.height = S; const g = cv.getContext('2d'), c = S / 2;
   g.fillStyle = '#d9d7cf'; g.fillRect(0, 0, S, S); // limestone round the disc (outside the dial, masked by geometry anyway)
   // grey bezel ring, white dial, black chapter ring
-  g.fillStyle = '#7d7f80'; g.beginPath(); g.arc(c, c, c, 0, 7); g.fill();
-  g.fillStyle = '#b9bbbb'; g.beginPath(); g.arc(c, c, c * 0.955, 0, 7); g.fill();
-  g.fillStyle = '#f4f2ea'; g.beginPath(); g.arc(c, c, c * 0.915, 0, 7); g.fill();
+  // hero pass: full-res Herzog 2016 shows a thick dark-grey bezel straight onto the white dial
+  g.fillStyle = '#3b3e41'; g.beginPath(); g.arc(c, c, c, 0, 7); g.fill();
+  g.fillStyle = '#5a5d60'; g.beginPath(); g.arc(c, c, c * 0.975, 0, 7); g.fill();
+  g.fillStyle = '#3b3e41'; g.beginPath(); g.arc(c, c, c * 0.955, 0, 7); g.fill();
+  g.fillStyle = '#f4f2ea'; g.beginPath(); g.arc(c, c, c * 0.925, 0, 7); g.fill();
   g.strokeStyle = '#1c1c1c'; g.lineWidth = 5; g.beginPath(); g.arc(c, c, c * 0.885, 0, 7); g.stroke(); g.beginPath(); g.arc(c, c, c * 0.83, 0, 7); g.stroke();
   for (let i = 0; i < 60; i++) {
     const a = (i / 60) * Math.PI * 2, big = i % 5 === 0;
@@ -174,6 +176,18 @@ function dialTexture() {
     const a = (i / 12) * Math.PI * 2; g.save(); g.translate(c + Math.sin(a) * c * 0.69, c - Math.cos(a) * c * 0.69); g.rotate(a); g.scale(0.82, 1.15); g.fillText(t, 0, 0); g.restore();
   });
   g.fillStyle = '#7d7f80'; g.beginPath(); g.arc(c, c, 14, 0, 7); g.fill();
+  const t = new CanvasTexture(cv); t.colorSpace = SRGBColorSpace; t.anisotropy = 8; return t;
+}
+
+function louvreTexture() { // bronze anodised horizontal-blade grille in a thin dark frame (Herzog 2016, under each dial)
+  if (typeof document === 'undefined') return null;
+  const S = 256, cv = document.createElement('canvas'); cv.width = cv.height = S; const g = cv.getContext('2d');
+  g.fillStyle = '#5a4c38'; g.fillRect(0, 0, S, S);
+  for (let i = 0; i < 16; i++) {
+    const y = (i / 16) * S, gr = g.createLinearGradient(0, y, 0, y + S / 16);
+    gr.addColorStop(0, '#e6d8ae'); gr.addColorStop(0.55, '#cbb98c'); gr.addColorStop(1, '#6e604a');
+    g.fillStyle = gr; g.fillRect(6, y + 1, S - 12, S / 16 - 2);
+  }
   const t = new CanvasTexture(cv); t.colorSpace = SRGBColorSpace; t.anisotropy = 8; return t;
 }
 
@@ -201,21 +215,27 @@ const BELL = [[0.0, 1.0], [0.18, 1.0], [0.27, 0.97], [0.31, 0.9], [0.32, 0.78], 
 
 export async function build(G, zone) {
   checkPlan();
-  const brickT = tex('hifi/belltower/brick.jpg'), brickN = tex('hifi/belltower/brick-n.jpg', { srgb: false });
+  // hero pass (dorms-sw, Dec 2026): brick-diaper.jpg is a 3.2 m tile rebuilt from the full-res Herzog photo — orange-red
+  // and blue-black bricks with the dark ones gathering into the tower's large diamond (diaper) lattice
+  const brickT = tex('hifi/belltower/brick-diaper.jpg'), brickN = tex('hifi/belltower/brick-diaper-n.jpg', { srgb: false });
   const M = {
-    brick: std({ map: brickT, normalMap: brickN, normalScale: new Vector2(0.9, 0.9), roughness: 0.92 }),
-    ashlar: std({ map: tex('hifi/belltower/ashlar.jpg'), color: new Color(1.16, 1.14, 1.08), // >1: the Herzog photos show near-white Indiana limestone
+    brick: std({ map: brickT, normalMap: brickN, normalScale: new Vector2(0.9, 0.9), color: new Color(1.22, 1.06, 0.98), roughness: 0.92 }),
+    brickDk: std({ map: brickT, color: new Color(0.3, 0.28, 0.27), roughness: 0.95 }), // inside the deep corner slots
+    joint: std({ color: 0xc9c0ae, roughness: 0.9 }), // flush sealant control joints in the brick
+    ashlar: std({ map: tex('hifi/belltower/ashlar.jpg'), color: new Color(1.3, 1.28, 1.22), // >1: the Herzog photos show near-white Indiana limestone
     roughness: 0.85 }),
     // rusticated base: the joints are real V-grooves now, so each course samples the inside of one texture course
-    rust: std({ map: tex('hifi/belltower/ashlar-rust.jpg'), normalMap: tex('hifi/belltower/ashlar-rust-n.jpg', { srgb: false }), normalScale: new Vector2(0.6, 0.6), color: new Color(1.1, 1.08, 1.03), roughness: 0.85 }),
-    stone: std({ map: tex('hifi/belltower/stone.jpg'), color: new Color(1.16, 1.14, 1.08), roughness: 0.85 }),
+    rust: std({ map: tex('hifi/belltower/ashlar-rust.jpg'), normalMap: tex('hifi/belltower/ashlar-rust-n.jpg', { srgb: false }), normalScale: new Vector2(0.6, 0.6), color: new Color(1.22, 1.2, 1.14), roughness: 0.85 }),
+    stone: std({ map: tex('hifi/belltower/stone.jpg'), color: new Color(1.3, 1.28, 1.22), roughness: 0.85 }),
     granite: std({ map: graniteTexture(), color: new Color(0.95, 0.95, 0.95), roughness: 0.38, metalness: 0.05 }),
-    soffit: std({ color: 0x7a4030, roughness: 0.95 }),
+    soffit: std({ color: 0xb0603a, roughness: 0.95 }), // terracotta-painted belfry soffits glow orange in the photos
     dial: std({ map: dialTexture(), roughness: 0.6 }),
+    louvre: std({ map: louvreTexture(), roughness: 0.55, metalness: 0.45 }), // bronze-anodised grille under each dial
+    hands: std({ color: 0x6c6f72, roughness: 0.35, metalness: 0.75 }), // the hands read silver-grey in Herzog 2016
     black: std({ color: 0x141414, roughness: 0.45, metalness: 0.4 }),
     bronze: new MeshStandardMaterial({ color: 0x2c2722, roughness: 0.4, metalness: 0.8 }),
     steel: std({ color: 0x55585a, roughness: 0.6, metalness: 0.4 }),
-    cap: std({ color: 0x3c0a16, roughness: 0.32, metalness: 0.4, envMapIntensity: 0.7 }),
+    cap: std({ color: 0x5e1622, roughness: 0.28, metalness: 0.55, envMapIntensity: 1.0 }),
     silver: std({ color: 0xd8dadc, roughness: 0.35, metalness: 0.6 }),
     pavers: std({ map: tex('hifi/belltower/pavers.jpg'), normalMap: tex('hifi/belltower/pavers-n.jpg', { srgb: false }), roughness: 0.95 }),
     plaque: std({ map: tex('hifi/belltower/plaque.jpg'), color: new Color(0.95, 0.88, 0.78), roughness: 0.42, metalness: 0.75 }), // cast bronze
@@ -225,7 +245,7 @@ export async function build(G, zone) {
   };
   const B = Object.fromEntries(Object.keys(M).filter((k) => k !== 'bronze').map((k) => [k, new Buf(M[k])]));
   const F = Object.fromEntries(['brick', 'ashlar', 'stone', 'dial', 'cap', 'silver', 'soffit', 'granite'].map((k) => [k, new Buf(M[k])]));
-  const sb = 1 / 1.6, sa = 1 / 2.4, ss = 1 / 2.4;
+  const sb = 1 / 3.2, sa = 1 / 2.4, ss = 1 / 2.4;
 
   // ================= base (0-9.1 m): open 4-way arcade on four rusticated corner piers (v2) =================
   // 07-base-arcade-night-piers + style sheet: charcoal granite plinths with chamfered caps (0-1.1 m) under each pier; banded
@@ -354,19 +374,37 @@ export async function build(G, zone) {
       [Y.baseCor - 0.08, H.baseCor - H.base - 0.02], [Y.baseCor - 0.08, H.baseCor - H.base], [Y.baseCor, H.baseCor - H.base], [Y.baseCor, H.shaft - H.base]], { su: ss, vy: (y) => y * ss });
   }
 
-  // ================= brick shaft with corner slots and limestone bands =================
-  const segs = [[-H.shaft, -H.slotOut, 0], [-H.slotOut, -H.slotIn, H.slotD], [-H.slotIn, H.slotIn, 0], [H.slotIn, H.slotOut, H.slotD], [H.slotOut, H.shaft, 0]];
+  // ================= brick shaft: one deep slot per face, flush control joints, limestone blocks, bands =================
+  // Hero pass, measured on the full-res Herzog 2016 photos (both shot from the west, looking at the W corner): every face
+  // has ONE deep vertical slot (~0.12 m wide) 35 % in from the N or S corner, a flush light control joint 35 % in from the
+  // E or W corner, and a horizontal control joint mid-way up each brick run. The 1.4 m strip between slot and joint is
+  // capped above and below every band (and under the cornice) by a slightly proud limestone block ~0.33 m tall.
+  // Face k's left end (seen from outside) is the corner it shares with face k + 1: faces 0/2 (SE/NW) start at the S/N
+  // corner, so their slot is at s = -0.7; faces 1/3 (SW/NE) end at the S/N corner, so theirs is at s = +0.7.
+  const SLW = 0.06, SLD = 0.15, JW = 0.008;
   const runs = [[Y.baseCor, Y.bands[0]], [Y.bands[0] + Y.bandH, Y.bands[1]], [Y.bands[1] + Y.bandH, Y.bands[2]], [Y.bands[2] + Y.bandH, Y.shaftTop]];
-  for (const [y0, y1] of runs) for (let k = 0; k < 4; k++) {
-    segs.forEach(([s0, s1, ins], i) => {
-      rect(B.brick, k, s0, s1, y0, y1, H.shaft - ins, sb);
-      if (i > 0 && segs[i - 1][2] !== ins) side(B.brick, k, s0, y0, y1, H.shaft - Math.min(ins, segs[i - 1][2]), H.shaft - Math.max(ins, segs[i - 1][2]), ins > segs[i - 1][2] ? 1 : -1, sb);
-    });
-    // limestone blocks closing the top of each slot under a band / the cornice
-    for (const s of [-(H.slotIn + H.slotOut) / 2, (H.slotIn + H.slotOut) / 2]) {
-      rect(B.stone, k, s - 0.17, s + 0.17, y1 - 0.32, y1, H.shaft + 0.02, ss);
-      side(B.stone, k, s - 0.17, y1 - 0.32, y1, H.shaft + 0.02, H.shaft - H.slotD, -1); side(B.stone, k, s + 0.17, y1 - 0.32, y1, H.shaft + 0.02, H.shaft - H.slotD, 1);
-      Q(B.stone, fp(k, s - 0.17, y1 - 0.32, H.shaft + 0.02), fp(k, s + 0.17, y1 - 0.32, H.shaft + 0.02), fp(k, s + 0.17, y1 - 0.32, H.shaft - H.slotD), fp(k, s - 0.17, y1 - 0.32, H.shaft - H.slotD), null, [0, -1, 0]);
+  for (let k = 0; k < 4; k++) {
+    const sc = k % 2 ? 0.7 : -0.7, js = -sc, d0 = H.shaft, dS = H.shaft - SLD;
+    const segs = [[-H.shaft, sc - SLW, 0], [sc - SLW, sc + SLW, 1], [sc + SLW, H.shaft, 0]];
+    const bs0 = sc < js ? sc + SLW : js, bs1 = sc < js ? js : sc - SLW; // stone-block strip between the slot and the joint
+    for (const [y0, y1] of runs) {
+      segs.forEach(([s0, s1, slot]) => rect(slot ? B.brickDk : B.brick, k, s0, s1, y0, y1, slot ? dS : d0, sb));
+      side(B.brickDk, k, sc - SLW, y0, y1, d0, dS, 1, sb); side(B.brickDk, k, sc + SLW, y0, y1, d0, dS, -1, sb);
+      // flush control joints (5 mm proud so they never z-fight): vertical at js, horizontal mid-run
+      rect(B.joint, k, js - JW, js + JW, y0, y1, d0 + 0.005);
+      const ym = (y0 + y1) / 2 + 0.4;
+      rect(B.joint, k, -H.shaft, sc - SLW, ym - JW, ym + JW, d0 + 0.005); rect(B.joint, k, sc + SLW, H.shaft, ym - JW, ym + JW, d0 + 0.005);
+      // limestone blocks at the top and bottom of the run, between slot and joint
+      for (const [ya, yb] of [[y1 - 0.33, y1], [y0, y0 + 0.33]]) {
+        const dB = d0 + 0.018;
+        rect(B.stone, k, bs0, bs1, ya, yb, dB, ss);
+        side(B.stone, k, bs0, ya, yb, dB, d0, -1); side(B.stone, k, bs1, ya, yb, dB, d0, 1);
+        Q(B.stone, fp(k, bs0, ya, dB), fp(k, bs1, ya, dB), fp(k, bs1, ya, d0), fp(k, bs0, ya, d0), null, [0, -1, 0]);
+        Q(B.stone, fp(k, bs0, yb, dB), fp(k, bs1, yb, dB), fp(k, bs1, yb, d0), fp(k, bs0, yb, d0), null, [0, 1, 0]);
+      }
+      // slot floor / head so the hollow shaft never shows through
+      Q(B.brickDk, fp(k, sc - SLW, y0, d0), fp(k, sc + SLW, y0, d0), fp(k, sc + SLW, y0, dS), fp(k, sc - SLW, y0, dS), null, [0, 1, 0]);
+      Q(B.brickDk, fp(k, sc - SLW, y1, d0), fp(k, sc + SLW, y1, d0), fp(k, sc + SLW, y1, dS), fp(k, sc - SLW, y1, dS), null, [0, -1, 0]);
     }
   }
   for (const y of Y.bands) band(B.stone, H.band, y, y + Y.bandH, H.shaft - 0.3, ss);
@@ -406,19 +444,25 @@ export async function build(G, zone) {
       if (i > 0 && cseg[i - 1][2] !== ins) side(B.ashlar, k, s0, Y.corTop, Y.clockTop, H.clock - Math.min(ins, cseg[i - 1][2]), H.clock - Math.max(ins, cseg[i - 1][2]), ins > cseg[i - 1][2] ? 1 : -1, sa);
     });
     // panel under the dial (recessed plate) and the sloped hood at the foot of the stage
-    const py0 = Y.dial - DR - 0.85, py1 = py0 + 0.4, pw = 0.5;
-    rect(B.stone, k, -pw, pw, py0, py1, H.clock - 0.03, ss);
-    side(B.stone, k, -pw, py0, py1, H.clock, H.clock - 0.03, 1); side(B.stone, k, pw, py0, py1, H.clock, H.clock - 0.03, -1);
-    Q(B.stone, fp(k, -pw, py1, H.clock), fp(k, pw, py1, H.clock), fp(k, pw, py1, H.clock - 0.03), fp(k, -pw, py1, H.clock - 0.03), null, [0, -1, 0]);
-    Q(B.stone, fp(k, -pw, py0, H.clock), fp(k, pw, py0, H.clock), fp(k, pw, py0, H.clock - 0.03), fp(k, -pw, py0, H.clock - 0.03), null, [0, 1, 0]);
-    const hw = 0.6, hy0 = Y.corTop + 0.1, hy1 = Y.corTop + 0.6, hd = H.clock + 0.32;
-    rect(B.stone, k, -hw, hw, hy0, hy0 + 0.12, hd, ss);
-    Q(B.stone, fp(k, -hw, hy0 + 0.12, hd), fp(k, hw, hy0 + 0.12, hd), fp(k, hw, hy1, H.clock), fp(k, -hw, hy1, H.clock), [[0, 0], [1.4, 0], [1.4, 0.5], [0, 0.5]], [nrm(k)[0], 1, nrm(k)[2]]);
-    for (const [s, dir] of [[-hw, -1], [hw, 1]]) {
-      const a = fp(k, s, hy0, hd), b = fp(k, s, hy0 + 0.12, hd), c = fp(k, s, hy1, H.clock), d = fp(k, s, hy0, H.clock);
-      Q(B.stone, d, a, b, c, null, tng(k).map((x) => x * dir));
+    // Herzog 2016: a bronze louvre grille (~1.24 x 0.55 m) in a thin limestone frame ~0.4 m under each dial, then a big
+    // projecting hood box (~1.9 m wide, 0.5 m front, ~0.55 m out) whose underside slopes back to the wall over the cornice
+    const lw = 0.62, ly0 = 34.45, ly1 = 34.95, ld = H.clock + 0.005, fw = 0.07, fd = H.clock + 0.04;
+    Q(B.louvre, fp(k, -lw, ly0, ld), fp(k, lw, ly0, ld), fp(k, lw, ly1, ld), fp(k, -lw, ly1, ld), [[0, 0], [1, 0], [1, 1], [0, 1]], nrm(k));
+    for (const [s0, s1, y0, y1] of [[-lw - fw, lw + fw, ly1, ly1 + fw], [-lw - fw, lw + fw, ly0 - fw, ly0], [-lw - fw, -lw, ly0, ly1], [lw, lw + fw, ly0, ly1]]) {
+      rect(B.stone, k, s0, s1, y0, y1, fd, ss);
+      side(B.stone, k, s0, y0, y1, fd, H.clock, -1, ss); side(B.stone, k, s1, y0, y1, fd, H.clock, 1, ss);
+      Q(B.stone, fp(k, s0, y1, fd), fp(k, s1, y1, fd), fp(k, s1, y1, H.clock), fp(k, s0, y1, H.clock), null, [0, 1, 0]);
+      Q(B.stone, fp(k, s0, y0, fd), fp(k, s1, y0, fd), fp(k, s1, y0, H.clock), fp(k, s0, y0, H.clock), null, [0, -1, 0]);
     }
-    Q(B.stone, fp(k, -hw, hy0, H.clock), fp(k, hw, hy0, H.clock), fp(k, hw, hy0, hd), fp(k, -hw, hy0, hd), null, [0, -1, 0]);
+    const hw = 0.95, dF = H.clock + 0.55, hf0 = 33.85, hf1 = 34.32, ht = 34.36, hb = 33.64;
+    rect(B.stone, k, -hw, hw, hf0, hf1, dF, ss);
+    const L1 = Math.hypot(dF - H.clock, ht - hf1), L2 = Math.hypot(dF - H.clock, hf0 - hb);
+    Q(B.stone, fp(k, -hw, hf1, dF), fp(k, hw, hf1, dF), fp(k, hw, ht, H.clock), fp(k, -hw, ht, H.clock), [[-hw * ss, 0], [hw * ss, 0], [hw * ss, L1 * ss], [-hw * ss, L1 * ss]], [nrm(k)[0] * 0.07, 1, nrm(k)[2] * 0.07]);
+    Q(B.stone, fp(k, -hw, hf0, dF), fp(k, hw, hf0, dF), fp(k, hw, hb, H.clock), fp(k, -hw, hb, H.clock), [[-hw * ss, 0], [hw * ss, 0], [hw * ss, L2 * ss], [-hw * ss, L2 * ss]], [nrm(k)[0] * 0.38, -1, nrm(k)[2] * 0.38]);
+    for (const [s, dir] of [[-hw, -1], [hw, 1]]) {
+      const a = fp(k, s, hf0, dF), b = fp(k, s, hf1, dF), c = fp(k, s, ht, H.clock), d = fp(k, s, hb, H.clock);
+      Q(B.stone, d, a, b, c, [[H.clock * ss, hb * ss], [dF * ss, hf0 * ss], [dF * ss, hf1 * ss], [H.clock * ss, ht * ss]], tng(k).map((x) => x * dir));
+    }
   }
   ledge(B.ashlar, H.clock, 0, Y.corTop, -1);
   // clock-stage sill
@@ -494,14 +538,14 @@ export async function build(G, zone) {
     const a = fp(k, -H.eave, e0, H.eave), b = fp(k, H.eave, e0, H.eave);
     T(B.cap, a, b, ap, [0, 0], [1, 0], [0.5, 1]);
     T(F.cap, a, b, ap, [0, 0], [1, 0], [0.5, 1]);
-    // 7 standing seams per face: thin raised ridges converging on the apex
+    // 5 standing seams per face (Herzog): thin raised ridges converging on the apex
     const L = Math.hypot(H.eave, Y.apex - e0), nn = [nrm(k)[0] * (Y.apex - e0) / L, H.eave / L, nrm(k)[2] * (Y.apex - e0) / L];
-    for (let i = 1; i <= 7; i++) {
-      const s = -H.eave + (2 * H.eave * i) / 8, w = 0.045, lift = 0.05;
+    for (let i = 1; i <= 5; i++) {
+      const s = -H.eave + (2 * H.eave * i) / 6, w = 0.055, lift = 0.06;
       const p0 = fp(k, s, e0, H.eave), off = (p, f) => [p[0] * (1 - f), p[1] + (Y.apex - p[1]) * f, p[2] * (1 - f)];
       const top0 = [p0[0] + nn[0] * lift, p0[1] + nn[1] * lift, p0[2] + nn[2] * lift], t = tng(k);
       const l0 = [p0[0] - t[0] * w, p0[1], p0[2] - t[2] * w], r0 = [p0[0] + t[0] * w, p0[1], p0[2] + t[2] * w];
-      const end = off(top0, 0.94);
+      const end = off(top0, 0.82);
       T(B.silver, l0, top0, end, [0, 0], [1, 0], [1, 1]); T(B.silver, top0, r0, end, [0, 0], [1, 0], [1, 1]);
     }
     // hip rib (corner)
@@ -510,10 +554,13 @@ export async function build(G, zone) {
     T(B.silver, l, top, [0, Y.apex + 0.08, 0], [0, 0], [1, 0], [1, 1]); T(B.silver, top, r, [0, Y.apex + 0.08, 0], [0, 0], [1, 0], [1, 1]);
   }
   ledge(B.silver, H.eave + 0.02, 0, Y.eave, -1);
-  // finial: collar, ball, needle
+  // Herzog: the top of the roof turns into a steeper white/silver needle pyramid that carries the ringed finial
+  { const sy0 = 46.6, sy1 = 47.35, sh = 0.36;
+    for (let k = 0; k < 4; k++) T(B.silver, fp(k, -sh, sy0, sh), fp(k, sh, sy0, sh), [0, sy1, 0], [0, 0], [1, 0], [0.5, 1]); }
+  // finial: stacked collars and rings, then the needle to the OSM tip
   const fin = [];
-  { const prof = [[0.0, 0], [0.2, 0], [0.2, 0.18], [0.13, 0.26], [0.1, 0.4], [0.14, 0.48], [0.155, 0.58], [0.14, 0.68], [0.08, 0.76], [0.05, 0.8], [0.045, 1.2], [0.03, 1.55], [0.008, Y.tip - Y.apex]].map(([r, h]) => new Vector2(r, h));
-    const g = new LatheGeometry(prof, 12); g.translate(...W(0, Y.apex - 0.05, 0)); fin.push(g); }
+  { const f0 = 47.3, prof = [[0, 0], [0.09, 0], [0.09, 0.05], [0.06, 0.08], [0.06, 0.14], [0.085, 0.16], [0.085, 0.2], [0.055, 0.23], [0.055, 0.32], [0.08, 0.34], [0.08, 0.38], [0.05, 0.41], [0.05, 0.5], [0.07, 0.52], [0.07, 0.56], [0.035, 0.6], [0.02, 0.9], [0.006, Y.tip - f0]].map(([r, h]) => new Vector2(r, h));
+    const g = new LatheGeometry(prof, 12); g.translate(...W(0, f0, 0)); fin.push(g); }
   const finMesh = new Mesh(fin[0], M.silver); finMesh.castShadow = true;
 
   // ================= plaza: tumbled pavers, limestone curb, plaque, lamps, benches =================
@@ -532,7 +579,13 @@ export async function build(G, zone) {
   const site = [];
   for (const [z0, z1] of [[-15, -2.2], [3.6, 16]]) { // planting strip west of the tower, opened where the walk crosses
     wbox(B.stone, -10.4, z0, -6.4, z1, 0, 0.15, 1 / 2.4);
-    wbox(B.hedge, -10.2, z0 + 0.2, -8.9, z1 - 0.2, 0.15, 0.95, 1 / 1.5);
+    // clipped boxwood as separate ~1.7 m mounds (not one continuous wall), each with a stepped-in top to soften the box
+    const nH = Math.max(1, Math.round((z1 - z0 - 0.4) / 1.9)), lH = (z1 - z0 - 0.4) / nH;
+    for (let i = 0; i < nH; i++) {
+      const za = z0 + 0.2 + i * lH + 0.12, zb = za + lH - 0.24;
+      wbox(B.hedge, -10.15, za, -8.95, zb, 0.15, 0.68, 1 / 1.5);
+      wbox(B.hedge, -10.05, za + 0.1, -9.05, zb - 0.1, 0.68, 0.8, 1 / 1.5);
+    }
     wbox(B.bed, -8.9, z0 + 0.2, -6.6, z1 - 0.2, 0.15, 0.3, 1 / 1.2);
     site.push([[-10.4, z0], [-6.4, z0], [-6.4, z1], [-10.4, z1]]);
   }
@@ -605,7 +658,7 @@ export async function build(G, zone) {
 
   // ================= clock hands (rewritten each minute) =================
   const handBuf = () => {
-    const b = new Buf(M.black), now = new Date(), mi = now.getMinutes() + now.getSeconds() / 60, hr = (now.getHours() % 12) + mi / 60;
+    const b = new Buf(M.hands), now = new Date(), mi = now.getMinutes() + now.getSeconds() / 60, hr = (now.getHours() % 12) + mi / 60;
     for (let k = 0; k < 4; k++) {
       for (const [ang, len, w, d] of [[(hr / 12) * Math.PI * 2, 0.52, 0.055, H.clock + 0.06], [(mi / 60) * Math.PI * 2, 0.8, 0.04, H.clock + 0.075]]) {
         const sx = Math.sin(ang), sy = Math.cos(ang), px = -sy, py = sx; // along / across the hand on the dial plane (s, y)

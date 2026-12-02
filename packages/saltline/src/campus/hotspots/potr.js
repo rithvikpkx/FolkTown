@@ -36,9 +36,9 @@ const O = [158.7, 0.7]; // SE tower semicircle centre
 // ground g windows, b blank, w small windows, e SE entrance, d doors
 const DEF = [
   [[116.7, -43.7], [[0, -6.5, 'F', 'g'], [-6.5, 0, 'B', 'g']]], // west face (library pavilion against the north part)
-  [[116.7, 2], 'Bb'], [[117.5, 2], 'S'], [[117.5, 5.2], 'Bb'], [[126.8, 5.2], 'Bb'], [[126.8, 5.9], 'E'], [[130.9, 5.9], 'Bb'], [[130.9, 5.1], 'Bb'],
+  [[116.7, 2], 'Bb'], [[117.5, 2], [[0, 1.5, 'S', 'g'], [1.5, 0, 'B', 'b']]], [[117.5, 5.2], 'Bb'], [[126.8, 5.2], 'Bb'], [[126.8, 5.9], 'E'], [[130.9, 5.9], 'Bb'], [[130.9, 5.1], 'Bb'],
   [[133.7, 5.1], 'Bg'], [[133.7, -4.3], 'Fg'], // south recess
-  [[156.3, -4.3], 'Rb'], ...arc(O[0], O[1], 2.4, Math.PI, 0, 12).map((p) => [p, 'Rb']), // SE tower, west flank + round end (+ east flank)
+  [[156.3, -4.3], 'Rb'], ...arc(O[0], O[1], 2.4, Math.PI, 0, 12).map((p, i) => [p, i === 10 ? 'Rw' : 'Rb']), // SE tower (2 slit windows facing ESE), west flank + round end (+ east flank)
   [[161.1, -4.5], 'Te'], // end block face behind the canopy
   [[166.9, -4.5], [[0, 1.5, 'T', 'b'], [1.5, 0, 'F', 'g']]], // east face
   [[166.7, -54.2], 'Bb'], [[165.2, -54.2], 'Td'], [[165.2, -57.1], 'Tb'],
@@ -57,11 +57,11 @@ const LIBH = 4.4, ANNH = 4.6;
 // ---------------------------------------------------------------- textures
 function brickTex() { // modular red-brown brick, running bond, light grey mortar
   return canvasTex(1024, 1024, (g, w, h) => {
-    const R = rng(117); g.fillStyle = '#ada597'; g.fillRect(0, 0, w, h);
+    const R = rng(117); g.fillStyle = '#a19b90'; g.fillRect(0, 0, w, h);
     const bw = w / 8, bh = h / 24;
     for (let r = 0; r < 24; r++) for (let k = -1; k < 9; k++) {
       const x = k * bw + (r % 2 ? bw / 2 : 0), f = R(), q = R() * 18 - 9;
-      const c = f < 0.16 ? [108, 50, 40] : f > 0.9 ? [168, 90, 62] : f > 0.8 ? [132, 60, 46] : [148, 72, 52];
+      const c = f < 0.16 ? [98, 48, 40] : f > 0.9 ? [152, 86, 64] : f > 0.8 ? [118, 58, 46] : [134, 68, 53];
       g.fillStyle = `rgb(${c[0] + q | 0},${c[1] + q * 0.6 | 0},${c[2] + q * 0.4 | 0})`; g.fillRect(x + 3, r * bh + 3, bw - 6, bh - 6);
       g.fillStyle = 'rgba(0,0,0,.10)'; g.fillRect(x + 3, r * bh + bh - 7, bw - 6, 4);
       for (let i = 0; i < 6; i++) { g.fillStyle = `rgba(${R() < 0.5 ? '40,20,15' : '200,140,110'},.18)`; g.fillRect(x + 3 + R() * (bw - 10), r * bh + 4 + R() * (bh - 10), 4, 3); }
@@ -119,7 +119,7 @@ export async function build(G, zone) {
     roof: std({ color: 0xc9c9c4, roughness: 0.95 }),
     gwin: parallaxGlassMaterial({ color: 0x7a8994, room: [4.56, 3.4, 6], lit: 0.45, seed: 31, name: 'potr_gwin' }),
     cwin: parallaxGlassMaterial({ color: 0x6a7782, room: [1.52, 3.1, 4.5], lit: 0.3, seed: 32, strength: 0.7, name: 'potr_cwin' }),
-    lwin: parallaxGlassMaterial({ color: 0x8a9eac, room: [3, 4.4, 7], lit: 0.8, seed: 33, strength: 1.1, name: 'potr_lib' }),
+    lwin: parallaxGlassMaterial({ color: 0x52606a, room: [1.5, 4.4, 5], lit: 0.4, seed: 33, strength: 0.7, fresnel: 1.5, floor: [0.1, 0.1, 0.1], wall: [0.5, 0.48, 0.45], name: 'potr_lib' }),
     frame: std({ color: 0x2c2a27, roughness: 0.45, metalness: 0.5 }),
     metal: std({ color: 0xa3a6a7, roughness: 0.45, metalness: 0.55 }),
     dmetal: std({ color: 0x3a3b3d, roughness: 0.5, metalness: 0.4 }),
@@ -224,7 +224,8 @@ export async function build(G, zone) {
   const zoneB = (f, s0, s1, t, g) => {
     const W = s1 - s0, H = t === 'R' || t === 'T' ? TOWER : TOP, holes = [], wins = [], drs = [];
     if (g === 'g') { const nb = Math.max(1, Math.round(W / 4.56)), bw = W / nb; for (let i = 0; i < nb; i++) { const c = s0 + bw * (i + 0.5), hw = Math.min(1.5, (bw - 1.5) / 2); if (hw > 0.4) wins.push([c - hw, FFL + 0.55, c + hw, GB - 0.12]); } }
-    if (g === 'e') { wins.push([s0 + 0.25, 5.4, s0 + 0.75, 6.2, 1], [s0 + 0.25, 9.3, s0 + 0.75, 10.1, 1]); drs.push([s0 + 0.35, UP, s0 + 3.9, UP + 2.9]); wins.push([s0 + 4.45, UP + 0.9, s0 + 5.3, UP + 2.6]); }
+    if (g === 'w') { const c = (s0 + s1) / 2; wins.push([c - 0.22, 5.4, c + 0.22, 6.2, 1], [c - 0.22, 9.3, c + 0.22, 10.1, 1]); }
+    if (g === 'e') { drs.push([s0 + 0.35, UP, s0 + 3.9, UP + 2.9]); wins.push([s0 + 4.45, UP + 0.9, s0 + 5.3, UP + 2.6]); }
     if (g === 'd') drs.push([s0 + 0.4, 0, s1 - 0.4, 2.6]);
     holes.push(...wins, ...drs);
     holey(B.brick, f, s0, s1, -1, H, holes, 0);
@@ -236,13 +237,13 @@ export async function build(G, zone) {
   // precast window stack (SW notch, vestibule): precast surround, horizontal windows on each upper floor
   const zoneS = (f, s0, s1, t) => {
     const holes = [], y0 = t === 'E' ? 3.4 : -1;
-    for (const [a, b] of [[5.5, 7.2], [8.5, 10.2], [11.3, 12.6]]) holes.push([s0 + 0.35, a, s1 - 0.35, b]);
-    if (t === 'S') holes.push([s0 + 0.35, FFL + 0.55, s1 - 0.35, GB - 0.12]);
+    for (const [a, b] of [[5.3, 6.4], [7.5, 8.6], [9.7, 10.8], [11.9, 12.9]]) holes.push([s0 + 0.3, a, s1 - 0.3, b]);
+    if (t === 'S') holes.push([s0 + 0.3, 0.2, s1 - 0.3, 2.6]);
     holey(B.pcJ, f, s0, s1, y0, TOP, holes, 0, 1 / 1.6, 0.5, s0);
     for (const [a, ya, b, yb] of holes) {
-      fRevS(B.pc, f, a, ya, yb, 0, -0.3); fRevS(B.pc, f, b, ya, yb, 0, -0.3); fRevY(B.pc, f, a, b, ya, 0, -0.3); fRevY(B.pc, f, a, b, yb, 0, -0.3);
-      fq(B.cwin, f, a, ya, b, yb, -0.3);
-      const nm = Math.max(1, Math.round((b - a) / 1.2)); for (let i = 1; i < nm; i++) { const s = a + ((b - a) * i) / nm; fq(B.frame, f, s - 0.03, ya, s + 0.03, yb, -0.27); }
+      fRevS(B.pc, f, a, ya, yb, 0, -0.45); fRevS(B.pc, f, b, ya, yb, 0, -0.45); fRevY(B.pc, f, a, b, ya, 0, -0.45); fRevY(B.pc, f, a, b, yb, 0, -0.45);
+      fq(B.cwin, f, a, ya, b, yb, -0.45);
+      const nm = Math.max(1, Math.round((b - a) / 1.2)); for (let i = 1; i < nm; i++) { const s = a + ((b - a) * i) / nm; fq(B.frame, f, s - 0.03, ya, s + 0.03, yb, -0.42); }
     }
     if (t === 'E') { // storefront vestibule with doors below
       doors(f, s0 + 0.2, s1 - 0.2, 0, 3.2, 0, 0.6);
@@ -306,11 +307,11 @@ export async function build(G, zone) {
     fillPoly(B.roof, ring, h, 0.3);
   };
   pent(137.5, -45, 148.5, -14.5, 18.7);
-  pent(124.5, -44.5, 137.5, -35, 17.6, [1]);
+  pent(119, -44.5, 137.5, -35, 17.6, [1]);
   // rooftop exhaust fans, AC units, ducts (ortho)
   const fan = (x, z, y = ROOF) => { vCyl(B.metal, x, z, 0.6, y, y + 0.35, 10); vCyl(B.metal, x, z, 0.52, y + 0.35, y + 1.15, 10, undefined, 0.3); vCyl(B.dmetal, x, z, 0.17, y + 1.15, y + 2.7, 8); vCyl(B.dmetal, x, z, 0.24, y + 2.7, y + 2.85, 8); };
   for (const x of [151.5, 154, 156.5, 159]) for (const z of [-46, -42]) fan(x, z);
-  for (const [x, z] of [[151, -30.5], [154, -30.5], [152.5, -27.5], [130, -11], [130, -9], [122.5, -34], [122.5, -31.5], [149, -24], [162, -30]]) fan(x, z);
+  for (const [x, z] of [[151, -30.5], [154, -30.5], [152.5, -27.5], [129, -2], [131.5, -2], [122.5, -32], [122.5, -29.5], [149, -24], [162, -30]]) fan(x, z);
   for (const [x, z, w, d2, h] of [[154.5, -36, 3.2, 2.0, 1.4], [127, -24, 2.6, 1.8, 1.3], [158, -20, 2.4, 1.6, 1.2], [132, -50, 3, 2, 1.5]]) {
     aBox(B.metal, x - w / 2, ROOF, z - d2 / 2, x + w / 2, ROOF + h, z + d2 / 2, 0.5); aBox(B.dmetal, x - w / 2 + 0.2, ROOF + h, z - 0.5, x - w / 2 + 1.2, ROOF + h + 0.15, z + 0.5, 1);
     aBox(F.farR, x - w / 2, TOP, z - d2 / 2, x + w / 2, ROOF + h, z + d2 / 2, 0.5);
@@ -321,17 +322,20 @@ export async function build(G, zone) {
   box(LIB, -1, LIBH, (f, i) => {
     if (i === 2 || i === 3) return; // against the annex / main building
     if (i === 1) { bq(f, 0, -1, f.L, LIBH - 0.6, 0); fq(B.dmetal, f, 0, LIBH - 0.6, f.L, LIBH, 0.06); return; }
-    bq(f, 0, -1, f.L, 0.5, 0); fBox(B.cope, f, 0, f.L, -0.02, 0.06, 0.42, 0.52, 1);
-    fq(B.lwin, f, 0, 0.5, f.L, LIBH - 0.65, -0.1);
-    const nm = Math.max(1, Math.round(f.L / 1.5)); for (let k = 0; k <= nm; k++) { const s = (f.L * k) / nm; fBox(B.frame, f, Math.max(0, s - 0.05), Math.min(f.L, s + 0.05), -0.1, 0.02, 0.5, LIBH - 0.65, 1); }
+    bq(f, 0, -1, f.L, 0.8, 0); fBox(B.cope, f, 0, f.L, -0.02, 0.06, 0.72, 0.82, 1);
+    fq(B.lwin, f, 0, 0.8, f.L, LIBH - 0.65, -0.1);
+    const nm = Math.max(1, Math.round(f.L / 1.5)); for (let k = 0; k <= nm; k++) { const s = (f.L * k) / nm; fBox(B.frame, f, Math.max(0, s - 0.05), Math.min(f.L, s + 0.05), -0.1, 0.02, 0.8, LIBH - 0.65, 1); }
     fq(B.frame, f, 0, 2.7, f.L, 2.78, -0.08);
     fq(B.dmetal, f, -0.08, LIBH - 0.65, f.L + 0.08, LIBH, 0.08); fRevY(B.dmetal, f, -0.08, f.L + 0.08, LIBH - 0.65, -0.1, 0.08);
   });
-  fillPoly(B.skyl, inset(LIB, 0.35), LIBH - 0.1, 0.5);
+  fillPoly(B.roof, inset(LIB, 0.35).map(([x, z]) => [x, Math.min(z, -31.2)]).filter((p, i, a) => i === 0 || p[0] !== a[i - 1][0] || p[1] !== a[i - 1][1]), LIBH - 0.1, 0.5);
+  { const x0 = 109.15, x1 = 116.35, z0 = -31.2, z1 = -23.15, yr = LIBH + 0.9; // ridge skylight (ortho: striped glass)
+    B.skyl.q([x0, LIBH - 0.1, z1], [x1, LIBH - 0.1, z1], [x1, yr, (z0 + z1) / 2], [x0, yr, (z0 + z1) / 2], 1, 1); B.skyl.q([x1, LIBH - 0.1, z0], [x0, LIBH - 0.1, z0], [x0, yr, (z0 + z1) / 2], [x1, yr, (z0 + z1) / 2], 1, 1);
+    for (const x of [x0, x1]) B.dmetal.tri([x, LIBH - 0.1, z0], [x, LIBH - 0.1, z1], [x, yr, (z0 + z1) / 2], [0, 0], [1, 0], [0.5, 1]);
+    for (let x = x0; x <= x1 + 0.01; x += 0.9) { tube(B.frame, [x, LIBH - 0.08, z1], [x, yr + 0.02, (z0 + z1) / 2], 0.03, 4); tube(B.frame, [x, LIBH - 0.08, z0], [x, yr + 0.02, (z0 + z1) / 2], 0.03, 4); }
+    aBox(B.metal, 110.5, LIBH - 0.1, -46.5, 112.3, LIBH + 1.1, -44.8, 0.5); aBox(B.metal, 113, LIBH - 0.1, -40, 114.4, LIBH + 0.7, -38.8, 0.5); }
   { const ins = inset(LIB, 0.35); ins.forEach((p, i) => { const q = ins[(i + 1) % ins.length], a = LIB[i], b = LIB[(i + 1) % LIB.length]; B.dmetal.q([a[0], LIBH, a[1]], [b[0], LIBH, b[1]], [q[0], LIBH, q[1]], [p[0], LIBH, p[1]], 1, 1); B.dmetal.q([p[0], LIBH - 0.1, p[1]], [q[0], LIBH - 0.1, q[1]], [q[0], LIBH, q[1]], [p[0], LIBH, p[1]], 1, 1); }); }
-  for (let x = 109.9; x < 116.5; x += 1.0) aBox(B.frame, x - 0.04, LIBH - 0.1, -49.45, x + 0.04, LIBH - 0.02, x < 114.9 ? -23.15 : -23.15, 1);
-  for (const z of [-44, -36, -29.5]) aBox(B.frame, 109.15, LIBH - 0.1, z - 0.05, 116.35, LIBH, z + 0.05, 1);
-  box(ANNEX, -1, ANNH, (f, i) => {
+      box(ANNEX, -1, ANNH, (f, i) => {
     if (i === 2) return;
     const holes = i === 0 ? [[3.2, 0, 5.2, 2.5], [7.0, 1.6, 9.0, 3.4]] : [];
     holey(B.brick, f, 0, f.L, -1, ANNH, holes, 0);
@@ -341,10 +345,10 @@ export async function build(G, zone) {
   parapet(ANNEX, ANNH - 0.5, ANNH, B.brick);
 
   // ---------------------------------------------------------------- SE entrance: canopy, plaza ring, curved steps, ramp
-  aBox(B.pcJ, 161.1, 3.6, -4.5, 166.5, 4.4, -1.4, 1 / 1.8); // precast canopy box
-  aBox(B.pc, 161.2, 3.55, -4.4, 166.4, 3.6, -1.5, 0.5);
-  aBox(B.brick, 164.7, UP, -2.2, 165.5, 3.6, -1.4, KB[0]); // brick pier under the canopy's front edge
-  for (const [x, z] of [[162.5, -2.8], [163.8, -2.8]]) vCyl(B.white, x, z, 0.15, 3.48, 3.55, 8); // downlights
+  aBox(B.pcJ, 160.9, 3.45, -4.5, 165.9, 4.55, -1.1, 1 / 1.9); // precast canopy box
+  aBox(B.pc, 161.0, 3.4, -4.4, 165.8, 3.45, -1.2, 0.5);
+  aBox(B.brick, 164.6, UP, -2.1, 165.5, 3.45, -1.25, KB[0]); // brick pier under the canopy's front edge
+  for (const [x, z] of [[162.5, -2.8], [163.8, -2.8]]) vCyl(B.white, x, z, 0.15, 3.33, 3.4, 8); // downlights
   const PU = [[152.7, -4.3], ...arc(O[0], O[1], 6, Math.PI, Math.PI / 4, 18), [166.3, O[1] + 6 * Math.SQRT1_2], [166.3, -4.5], [161.1, -4.5], [156.3, -4.3]];
   fillPoly(B.conc, PU, UP, 0.4);
   const boxes = [];
@@ -406,7 +410,7 @@ export async function build(G, zone) {
     B.dmetal.q([X0, yE, Z1], [X1, yE, Z1], [xb, yR, zm], [xa, yR, zm], 1, 1); B.dmetal.q([X1, yE, Z0], [X0, yE, Z0], [xa, yR, zm], [xb, yR, zm], 1, 1);
     B.dmetal.tri([X0, yE, Z0], [X0, yE, Z1], [xa, yR, zm], [0, 0], [1, 0], [0.5, 1]); B.dmetal.tri([X1, yE, Z1], [X1, yE, Z0], [xb, yR, zm], [0, 0], [1, 0], [0.5, 1]);
     fillPoly(B.dmetal, [[X0, Z0], [X1, Z0], [X1, Z1], [X0, Z1]], yE - 0.01, 1);
-    aBox(F.farB, x0, 0, z0, x1, yE, z1, 0.25); F.farR.q([X0, yE, Z1], [X1, yE, Z1], [xb, yR, zm], [xa, yR, zm], 1, 1); F.farR.q([X1, yE, Z0], [X0, yE, Z0], [xa, yR, zm], [xb, yR, zm], 1, 1);
+    aBox(F.farB, x0, 0, z0, x1, yE, z1, 0.25); aBox(F.farR, 160.9, 3.45, -4.5, 165.9, 4.55, -1.1, 0.5); F.farR.q([X0, yE, Z1], [X1, yE, Z1], [xb, yR, zm], [xa, yR, zm], 1, 1); F.farR.q([X1, yE, Z0], [X0, yE, Z0], [xa, yR, zm], [xb, yR, zm], 1, 1);
     for (let x = X0 - 0.3; x <= X1 + 0.3; x += 0.7) for (const z of [Z0 - 0.5, Z1 + 0.5]) blob(B.shrub, [x, 0.45, z], 0.5, 0.5, 0.45, R);
     for (let z = Z0; z <= Z1; z += 0.7) for (const x of [X0 - 0.5, X1 + 0.5]) blob(B.shrub, [x, 0.45, z], 0.45, 0.5, 0.5, R); }
   // east foundation bed with shrubs; west bed along the library
@@ -433,7 +437,7 @@ export async function build(G, zone) {
     }
     return out;
   };
-  const lamps = [[120, 10.6], [135, 10.6], [150, 10.6], [168, 10.6], [177.5, -8], [177.5, -24], [177.5, -40], [177.5, -56], [105.5, -40], [105.5, -20], [105.5, 0], [140, -64], [158, -64]].map(([x, z]) => ({ x, z }));
+  const lamps = [[120, 10.6], [135, 10.6], [150, 10.6], [171, 11.2], [177.5, -8], [177.5, -24], [177.5, -40], [177.5, -56], [105.5, -40], [105.5, -20], [105.5, 0], [140, -64], [158, -64]].map(([x, z]) => ({ x, z }));
   const benches = [[124, 9.3, Math.PI], [129, 9.3, Math.PI], [140, 9.4, Math.PI], [150, 9.4, Math.PI], [155, 9.6, Math.PI], [162, 9.8, Math.PI]].map(([x, z, yaw]) => ({ x, z, yaw }));
   const bolls = [[153.3, 5.2], [164.4, 5.1], [166.6, 5.3], [161.6, -1.2]].map(([x, z]) => ({ x, z, y: z < 0 ? UP : 0 }));
   const racks = [], bikes = [];

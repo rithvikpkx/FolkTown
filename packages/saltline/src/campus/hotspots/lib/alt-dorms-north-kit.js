@@ -280,6 +280,18 @@ export function bikeRow(B, x0, z0, x1, z1, yAt, R, fill = 0.7, cols = null) {
 // pad-mounted AC / condenser unit
 export function condenser(B, x, y, z, w = 1.1, d = 1.1, h = 1.0) { aBox(B.metal, x - w / 2, y, z - d / 2, x + w / 2, y + h, z + d / 2, 1); vCyl(B.black, x, z, Math.min(w, d) * 0.38, y + h, y + h + 0.02, 10); }
 // dumpster with lid
+// parked car stand-in: body, glazed cabin, roof, wheels, lights. yaw = heading of the car's length (x + cos, z + sin)
+export function car(B, x, y, z, yaw, col, glass = B.black) {
+  const c = Math.cos(yaw), s = Math.sin(yaw), at = (u) => [x + c * u, z + s * u];
+  const box = (buf, u, hx, hz, y0, y1) => { const [px, pz] = at(u); rBox(buf, px, pz, hx, hz, -yaw, y + y0, y + y1, 1); };
+  box(col, 0, 2.25, 0.89, 0.3, 0.82); // body
+  box(col, 1.55, 0.7, 0.86, 0.82, 0.9); box(col, -1.75, 0.5, 0.86, 0.82, 0.92); // hood, trunk lip
+  box(glass, -0.15, 1.15, 0.8, 0.82, 1.3); // cabin glass
+  box(col, -0.2, 0.95, 0.76, 1.3, 1.4); // roof
+  for (const u of [-1.42, 1.38]) box(B.black, u, 0.34, 0.91, 0.0, 0.64); // wheels
+  box(B.black, 0, 2.27, 0.9, 0.3, 0.4); // rocker / bumpers
+  if (B.lamp) for (const sd of [-0.62, 0.62]) { const [px, pz] = at(2.255); rBox(B.lamp, px - s * sd, pz + c * sd, 0.02, 0.17, -yaw, y + 0.62, y + 0.74, 1); }
+}
 export function dumpster(B, x, y, z, yaw, col) { rBox(col, x, z, 0.95, 0.75, -yaw, y + 0.15, y + 1.3, 1); rBox(B.black, x, z, 0.98, 0.78, -yaw, y + 1.3, y + 1.38, 1); }
 // shrubs along a polyline (foundation planting), offset by `off` metres
 export function shrubLine(B, pts, yAt, R, { gap = 1.1, r = 0.45, mats = null, off = 0 } = {}) {
@@ -310,8 +322,63 @@ export function siteMats() {
     bikeG: std({ color: 0x4d5a3a, roughness: 0.5, metalness: 0.3 }),
     paint: std({ color: 0xe9e6dc, roughness: 0.8, ...POFF }),
     gold: std({ color: 0xc28e0e, roughness: 0.45, metalness: 0.5 }),
+    membrane: membraneMat(),
   };
 }
+// weathered single-ply roof membrane: light grey (not white: white glares from the air), darker lap seams every sheet,
+// ponding stains and foot-traffic streaks. Used with fillPoly uv scale 0.5 (1 uv = 2 m): one 256 px tile = 2 x 2 m, seam per tile
+let _membrane = null;
+export function membraneMat() {
+  _membrane ??= canvasTex(256, 256, (g, w, h) => {
+    const R = rng(31);
+    g.fillStyle = '#a2a3a0'; g.fillRect(0, 0, w, h);
+    for (let i = 0; i < 900; i++) { const v = R(); g.fillStyle = `rgba(${v < 0.5 ? '70,70,68' : '200,200,196'},${0.04 + R() * 0.06})`; g.fillRect(R() * w, R() * h, 3 + R() * 18, 2 + R() * 10); }
+    for (let i = 0; i < 6; i++) { const x = R() * w, y = R() * h, r = 10 + R() * 30, gr = g.createRadialGradient(x, y, 0, x, y, r); gr.addColorStop(0, 'rgba(80,78,72,.16)'); gr.addColorStop(1, 'rgba(80,78,72,0)'); g.fillStyle = gr; g.fillRect(x - r, y - r, 2 * r, 2 * r); }
+    g.fillStyle = 'rgba(60,60,58,.55)'; g.fillRect(0, 0, w, 3); // lap seam
+    g.fillStyle = 'rgba(60,60,58,.25)'; g.fillRect(0, 3, w, 3);
+    g.fillStyle = 'rgba(60,60,58,.18)'; g.fillRect(w / 2 - 1, 0, 2, h); // end lap (faint)
+  });
+  return std({ map: _membrane, roughness: 0.92 });
+}
+// multicolour blend roof tile (Ford, Cary: red, green, brown and purple-grey slate-shaped tiles laid at random, offset courses).
+// 512 px = 2 m square: 16 courses x 8 tiles. Canvas top = up-slope (three.js flipY: uv v grows toward the ridge), so each course
+// is shadowed just below the butt of the course above. Returns a material with a matching canvas normal map. Use uv 0.5 (1 uv = 2 m).
+let _mixTile = null;
+export function mixTileMat({ color = 0xffffff, roughness = 0.8, ns = 0.9 } = {}) {
+  if (!_mixTile) {
+    const N = 512, C = 16, T = 8, ch = N / C, tw = N / T, R = rng(77);
+    const pal = [[[150, 62, 46], 0.24], [[118, 46, 38], 0.14], [[72, 92, 58], 0.2], [[56, 74, 50], 0.08], [[98, 96, 58], 0.06], [[112, 78, 54], 0.12], [[92, 78, 86], 0.1], [[64, 62, 64], 0.06]];
+    const pick = () => { let r = R(); for (const [c, w] of pal) { if ((r -= w) < 0) return c; } return pal[0][0]; };
+    const tiles = Array.from({ length: C }, () => Array.from({ length: T + 1 }, () => { const c = pick(), j = 0.82 + R() * 0.32; return [c[0] * j, c[1] * j, c[2] * j, R() * 0.08 - 0.04]; }));
+    const H = new Float32Array(N * N), col = new Uint8ClampedArray(N * N * 4);
+    for (let y = 0; y < N; y++) {
+      const r = (y / ch) | 0, v = (y - r * ch) / ch, off = r % 2 ? tw / 2 : 0;
+      for (let x = 0; x < N; x++) {
+        const xx = (x + off) % N, c = (xx / tw) | 0, u = (xx - c * tw) / tw, t = tiles[r][c % T];
+        const joint = u < 0.03 || u > 0.97, tip = v > 0.93; // vertical gaps; rounded butt corners
+        let h = 0.25 + v * 0.75 + t[3]; if (joint) h = 0.05; if (tip && (u < 0.08 || u > 0.92)) h *= 0.6;
+        H[y * N + x] = h;
+        const n = 0.9 + Math.random() * 0.16, sh = v < 0.12 ? 0.55 + (v / 0.12) * 0.45 : 1, k = (joint ? 0.45 : 1) * sh * n * (0.92 + v * 0.12), i = (y * N + x) * 4;
+        col[i] = t[0] * k; col[i + 1] = t[1] * k; col[i + 2] = t[2] * k; col[i + 3] = 255;
+      }
+    }
+    const map = canvasTex(N, N, (g) => g.putImageData(new ImageData(col, N, N), 0, 0));
+    const normalMap = canvasTex(N, N, (g) => {
+      const d = new Uint8ClampedArray(N * N * 4), at = (x, y) => H[((y + N) % N) * N + ((x + N) % N)];
+      for (let y = 0; y < N; y++) for (let x = 0; x < N; x++) {
+        const dx = (at(x + 1, y) - at(x - 1, y)) * 2.5, dy = (at(x, y + 1) - at(x, y - 1)) * 2.5, l = Math.hypot(dx, dy, 1), i = (y * N + x) * 4;
+        d[i] = (-dx / l * 0.5 + 0.5) * 255; d[i + 1] = (dy / l * 0.5 + 0.5) * 255; d[i + 2] = (1 / l * 0.5 + 0.5) * 255; d[i + 3] = 255;
+      }
+      g.putImageData(new ImageData(d, N, N), 0, 0);
+    }, { srgb: false });
+    _mixTile = { map, normalMap };
+  }
+  const m = std({ map: _mixTile.map, normalMap: _mixTile.normalMap, color, roughness });
+  m.normalScale.set(ns, ns);
+  return m;
+}
+// far-LOD flat colour of the blend tile (average of the palette)
+export const MIX_TILE_FAR = 0x6e5444;
 export const bufsOf = (M) => Object.fromEntries(Object.entries(M).map(([k, m]) => [k, new Buf(m)]));
 export function assemble(ID, B, F, C, FAR, extras = []) {
   const near = new Group(), far = new Group();

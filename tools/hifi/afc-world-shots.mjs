@@ -1,4 +1,4 @@
-// fields-corec copy of tools/alt-world-shots.mjs reading team poses (env POSES, default tools/hifi-poses/afc-world.json).
+// fields-corec copy of tools/alt-world-shots.mjs reading team poses (env POSES, default tools/hifi/afc-world-poses.json).
 // Team world shots in the full game (built dist): one page load, then __setShot per pose; camera heights are relative to
 // the terrain (eye above ground at the camera, target height above ground at the target).
 // Usage: node tools/alt-world-shots.mjs [name ...]   (poses: tools/alt-world-poses.json; env Q=medium, WALK=1, OUT=dir, W/H)
@@ -8,7 +8,7 @@ import { fileURLToPath } from 'node:url';
 process.env.DIST ??= 'packages/saltline/dist';
 const { sleep, withPage } = await import('../chrome.mjs');
 const root = fileURLToPath(new URL('../..', import.meta.url));
-const poses = JSON.parse(readFileSync(root + (process.env.POSES || 'tools/hifi-poses/afc-world.json'), 'utf8'));
+const poses = JSON.parse(readFileSync(root + (process.env.POSES || 'tools/hifi/afc-world-poses.json'), 'utf8'));
 const names = process.argv.slice(2).length ? process.argv.slice(2) : Object.keys(poses);
 const out = process.env.OUT ? root + process.env.OUT.replace(/\/?$/, '/') : root + 'tools/shots/world/';
 mkdirSync(out, { recursive: true });

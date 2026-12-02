@@ -407,7 +407,7 @@ describe.skipIf(!realWorld)('server bots: campus bake', () => {
     expect(nav.expanded).toBe(0);
   });
 
-  it('bridges what a standing capsule walks into: the WALC atrium and the sunken court join, the PMU pocket does not', () => {
+  it('joins the WALC atrium and the sunken court to the main component, not the PMU pocket', () => {
     const { world, level } = realWorld as LoadedWorld;
     const grid = level.nav as BakeNav;
     const plain = new Nav(grid);

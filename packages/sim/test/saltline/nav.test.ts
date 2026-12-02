@@ -13,6 +13,7 @@ import {
   type NavPath,
   navFor,
 } from '../../src/saltline/nav.ts';
+import { DEFAULT_MOVE_TUNING } from '../../src/saltline/player.ts';
 import { Rng } from '../../src/saltline/rng.ts';
 import { createWorld, type World } from '../../src/saltline/world.ts';
 
@@ -497,20 +498,38 @@ describe('nav bridges', () => {
     // Every leg runs over open cells, so the path goes through the gap.
     expect(openLegs(nav, path, 3, 1)).toEqual([25, 11]);
 
-    // Deterministic, and `navFor` builds one bridged nav per grid.
+    // Deterministic.
     const again = new Nav(grid, world);
     for (let i = 0; i < grid.w * grid.h; i++) {
       expect(again.component(again.cellX(i), again.cellZ(i))).toBe(
         nav.component(nav.cellX(i), nav.cellZ(i)),
       );
     }
+    // `navFor` builds one bridged nav per grid and capsule: the default tuning's, given or not.
     const shared = navFor(world);
     expect(shared).toBe(navFor(world));
+    expect(shared).toBe(navFor(world, DEFAULT_MOVE_TUNING));
+    expect(shared).toBe(navFor(world, { ...DEFAULT_MOVE_TUNING }));
     expect(shared?.bridges).toBe(1);
+    // A tuning the walk reads differently gets its own: a slower walk still crosses the gap, and
+    // a capsule wider than the 2 m gap doesn't.
+    const slow = { ...DEFAULT_MOVE_TUNING, walkSpeed: DEFAULT_MOVE_TUNING.walkSpeed / 2 };
+    const slowNav = navFor(world, slow);
+    expect(slowNav).not.toBe(shared);
+    expect(slowNav).toBe(navFor(world, { ...slow }));
+    expect(slowNav?.bridges).toBe(1);
+    const wide = navFor(world, { ...DEFAULT_MOVE_TUNING, radius: 1.1 });
+    expect(wide).not.toBe(shared);
+    expect([wide?.bridges, wide?.spawnable(3, 1), wide?.spawnable(25, 11)]).toEqual([
+      0,
+      true,
+      false,
+    ]);
+    expect(navFor(world)).toBe(shared);
     expect(navFor(createWorld())).toBeNull(); // no level, so no grid
   });
 
-  it('opens a two-cell cut the capsule walks through, but not past a low wall or three cells', () => {
+  it('opens a two-cell cut the capsule walks through, but not a low wall or three cells', () => {
     const rows = [
       '.......##.....',
       '.......##.....',

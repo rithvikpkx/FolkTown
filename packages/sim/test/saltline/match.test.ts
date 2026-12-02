@@ -792,6 +792,36 @@ describe('spawn choice', () => {
     }
   });
 
+  it('spawns nearest the centre on the main component when no candidate fits', () => {
+    // The nav grid is blocked for -10 <= x < 8 and for x >= 30, leaving the x < -10 side (the
+    // main component) and an island strip at 8 <= x < 30, too far from it to bridge. Every
+    // candidate (within 0.7 x 12 m of the centre) is blocked or on the island, so the fallback
+    // takes the main component's fitting cell centre nearest the centre, not the island's
+    // nearer (9, -1).
+    const arenas = [{ id: 'tiny', x: 0, z: 0, radius: 12 }];
+    const blocked = (x: number) => (x >= -10 && x < 8) || x >= 30;
+    const nav = navFor(navWorld(blocked));
+    const cells = [nav?.spawnable(-11, -1), nav?.isWalkable(9, -1), nav?.spawnable(9, -1)];
+    expect(cells).toEqual([true, true, false]);
+    for (const p of spawns({ world: navWorld(blocked), arenas }, 3)) {
+      expect([p.x, p.y, p.z]).toEqual([-11, 0, -1]);
+    }
+    // (-11, 1) is as near; the scan order takes (-11, -1) first, and (-11, 1) once a slab 0.7 m
+    // up over (-11, -1) keeps a standing player from fitting there.
+    const slab = navWorld(blocked);
+    slab.addBox([-12, 0.7, -2], [-10, 1, 0]);
+    for (const p of spawns({ world: slab, arenas }, 3)) {
+      expect([p.x, p.y, p.z]).toEqual([-11, 0, 1]);
+    }
+    // With no nav grid it scans a 1 m lattice around the centre: under a slab over the middle
+    // 16 m square nothing fits, and (0, -9) is the nearest point clear of it.
+    const open = openWorld();
+    open.addBox([-8, 0.7, -8], [8, 1, 8]);
+    for (const p of spawns({ world: open, arenas: [{ id: 'tiny', x: 0, z: 0, radius: 10 }] }, 3)) {
+      expect([p.x, p.y, p.z]).toEqual([0, 0, -9]);
+    }
+  });
+
   it('is deterministic for a seed and differs across seeds', () => {
     const a = spawns({ seed: 99 }, 5);
     expect(spawns({ seed: 99 }, 5)).toEqual(a);

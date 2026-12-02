@@ -127,6 +127,15 @@ export function crouchAmount(eye: number, standEye = STAND_EYE, crouchEye = CROU
   return Math.min(Math.max(c, 0), 1);
 }
 
+/**
+ * How far crouching lowers the body volume's top (m): as far as the eye has dropped below
+ * `standEye`, at most `standEye - crouchEye` (the default tuning's heights unless given). Bots aim
+ * lower by the same amount, so their aim stays on the same part of the body.
+ */
+export function crouchDrop(eye: number, standEye = STAND_EYE, crouchEye = CROUCH_EYE): number {
+  return (standEye - crouchEye) * crouchAmount(eye, standEye, crouchEye);
+}
+
 /** The head sphere's centre. */
 export function headCenter(pose: HitPose, out: Vec3): Vec3 {
   out.x = pose.x;
@@ -141,8 +150,7 @@ export function headCenter(pose: HitPose, out: Vec3): Vec3 {
  * never below the lower end.
  */
 export function bodySegment(pose: HitPose, outA: Vec3, outB: Vec3): void {
-  const span = pose.standEye - pose.crouchEye;
-  const drop = span * crouchAmount(pose.eye, pose.standEye, pose.crouchEye);
+  const drop = crouchDrop(pose.eye, pose.standEye, pose.crouchEye);
   outA.x = pose.x;
   outA.y = pose.y + BODY_BOTTOM;
   outA.z = pose.z;

@@ -11,6 +11,7 @@ import {
   createRay,
   createVolumeHit,
   crouchAmount,
+  crouchDrop,
   HEAD_RADIUS,
   HitZone,
   headCenter,
@@ -143,6 +144,17 @@ describe('poses', () => {
     expect(crouchAmount(1.2, 1.5, 1.5)).toBe(0);
     expect(crouchAmount(1.2, 1.0, 1.5)).toBe(0);
     expect(crouchAmount(1.2, Number.NaN, 1.0)).toBe(0);
+  });
+
+  it('drops the body top as far as the eye has dropped, up to the eye heights apart', () => {
+    expect(crouchDrop(STAND_EYE)).toBe(0);
+    expect(crouchDrop(CROUCH_EYE)).toBe(STAND_EYE - CROUCH_EYE);
+    expect(crouchDrop(0.3)).toBe(STAND_EYE - CROUCH_EYE);
+    expect(crouchDrop((STAND_EYE + CROUCH_EYE) / 2)).toBeCloseTo((STAND_EYE - CROUCH_EYE) / 2, 12);
+    // Between a room's own eye heights, and with none to crouch between.
+    expect(crouchDrop(1.0, 1.75, 1.0)).toBe(0.75);
+    expect(crouchDrop(1.375, 1.75, 1.0)).toBeCloseTo(0.375, 12);
+    expect(crouchDrop(1.2, 1.5, 1.5)).toBe(0);
   });
 
   it('puts the head at the eye and drops the capsule top from 1.28 m as far as the eye', () => {

@@ -13,8 +13,7 @@
  * Online, credit goes to the last player who dealt damage (it lapses once health is full again),
  * attacking ends protection, each match keeps one arena, and leaving it starts a countdown.
  */
-import type { BakeNav } from './bake.ts';
-import { type Nav, navFor } from './nav.ts';
+import { type Nav, type NavWorld, navFor } from './nav.ts';
 import { damagePlayer } from './player.ts';
 import { hash32, Rng } from './rng.ts';
 import { type PlayerState, resetPlayer } from './state.ts';
@@ -121,27 +120,15 @@ export interface MatchArena {
   readonly usable?: boolean;
 }
 
-/** The part of the collision world the match rules use. world.ts's `World` satisfies it. */
-export interface MatchWorld {
+/**
+ * The part of the collision world the match rules use. world.ts's `World` satisfies it. It extends
+ * the nav's world: spawn choice runs `moveCapsule` with no velocity to test that a standing player
+ * fits, and hands the world to `navFor`.
+ */
+export interface MatchWorld extends NavWorld {
   lineOfSight(a: Vec3, b: Vec3): boolean;
-  groundHeight(x: number, z: number, maxY?: number): number;
   readonly terrain: { heightAt(x: number, z: number): number } | null;
-  readonly level: { readonly nav: BakeNav | null } | null;
   readonly bounds: { readonly min: Vec3; readonly max: Vec3 };
-  /**
-   * Moves a capsule with feet at `pos` by `vel · dt`, pushing it out of solids (world.ts). Spawn
-   * choice runs it with no velocity to test that a standing player fits, and `navFor` walks it to
-   * bridge the nav grid, once per grid.
-   */
-  moveCapsule(
-    pos: Vec3,
-    vel: Vec3,
-    dt: number,
-    radius: number,
-    height: number,
-    stepUp: boolean,
-    out: MoveResult,
-  ): MoveResult;
 }
 
 /** The step events `stepMatch` reads. state.ts's `StepEvents` satisfies it. */
@@ -281,6 +268,10 @@ const SPAWN_STREAM = 0x10000;
 const BOUNDS_MARGIN = 1;
 /** A standing player at a spawn point may be pushed this far by solids and still fit, m. */
 const SPAWN_PUSH_LIMIT = 0.01;
+/** The fallback spawn search's lattice spacing without a nav grid, m (with one: its cells). */
+const FALLBACK_STEP = 1;
+/** Most standing-fit probes the fallback spawn search makes, after the candidates' own. */
+const FALLBACK_PROBES = 512;
 const UNSEEN = 0;
 const SEEN = 1;
 const UNKNOWN = 2;
@@ -791,8 +782,9 @@ export function spawnYaw(x: number, z: number, arena: Pick<MatchArena, 'x' | 'z'
  * `spawnRadius` of the arena, inside the world bounds, on nav cells joined to the rest of the map
  * (`Nav.spawnable`, so never in a walled-in pocket) and where a standing player fits
  * (`spawnClear`). The first one at least `spawnMinDistance` from every opponent in play and
- * out of their sight wins; failing that, the one farthest from them; failing that (no candidate
- * fits), the arena centre. Faces the centre (`spawnYaw`).
+ * out of their sight wins; failing that, the one farthest from them. When no candidate fits, the
+ * point nearest the arena centre that does wins (`nearestFit`); failing even that, the centre.
+ * Faces the centre (`spawnYaw`).
  */
 function chooseSpawn(
   m: MatchState,
@@ -803,13 +795,14 @@ function chooseSpawn(
   move: Tuning['move'],
 ): void {
   const rules = m.rules;
-  const nav = navFor(world);
+  const nav = navFor(world, move);
   const reach = m.arenaRadius * rules.spawnRadius;
   const minD2 = rules.spawnMinDistance * rules.spawnMinDistance;
   spawnRng.seed(m.seed, SPAWN_STREAM + id, tick);
   let bestX = m.arenaX;
   let bestZ = m.arenaZ;
   let bestD2 = -1;
+  let fitted = false;
   let found = false;
   for (let k = 0; k < rules.spawnCandidates && !found; k++) {
     // Uniform in the unit disc by rejection: plain arithmetic, so every engine agrees. A
@@ -828,6 +821,7 @@ function chooseSpawn(
     if (!spawnWalkable(world, nav, x, z)) continue;
     const y = spawnHeight(world, x, z);
     if (!spawnClear(world, x, y, z, move)) continue;
+    fitted = true;
     const d2 = nearestOpponentD2(m, id, players, x, z);
     if (d2 >= minD2 && sightOf(m, id, players, world, x, y + move.standEye, z) === UNSEEN) {
       bestX = x;
@@ -842,8 +836,54 @@ function chooseSpawn(
   }
   spawn.x = bestX;
   spawn.z = bestZ;
-  spawn.y = spawnHeight(world, bestX, bestZ);
-  spawn.yaw = spawnYaw(bestX, bestZ, m.arenas[m.arenaIndex] as MatchArena);
+  if (!fitted) nearestFit(m, world, nav, move);
+  spawn.y = spawnHeight(world, spawn.x, spawn.z);
+  spawn.yaw = spawnYaw(spawn.x, spawn.z, m.arenas[m.arenaIndex] as MatchArena);
+}
+
+/**
+ * The spawn when no candidate fits: of the points inside the arena where `spawnWalkable` and
+ * `spawnClear` pass, the one nearest its centre goes into `spawn.x` and `spawn.z`, which stay put
+ * when there is none. The points are the nav grid's cell centres, or a lattice `FALLBACK_STEP`
+ * apart around the centre without a grid. Square rings are scanned outward in a fixed order and
+ * the first of equally near points is kept, so the choice is deterministic; at most
+ * `FALLBACK_PROBES` points are probed for fit.
+ */
+function nearestFit(m: MatchState, world: MatchWorld, nav: Nav | null, move: Tuning['move']): void {
+  const step = nav === null ? FALLBACK_STEP : nav.cell;
+  // Lattice point (i, j) lies at (ox + i * step, oz + j * step); (ci, cj) is nearest the centre.
+  const ox = nav === null ? m.arenaX : nav.minX + 0.5 * step;
+  const oz = nav === null ? m.arenaZ : nav.minZ + 0.5 * step;
+  const ci = Math.round((m.arenaX - ox) / step);
+  const cj = Math.round((m.arenaZ - oz) / step);
+  const r2 = m.arenaRadius * m.arenaRadius;
+  const rings = Math.ceil(m.arenaRadius / step) + 1;
+  let bestD2 = Number.POSITIVE_INFINITY;
+  let probes = 0;
+  for (let r = 0; r <= rings; r++) {
+    // The centre lies within half a step of (ci, cj) on each axis, so ring r is at least
+    // (r - 1) steps away: once that is farther than the best point, nothing nearer remains.
+    const near = Math.max(r - 1, 0) * step;
+    if (near * near > bestD2) break;
+    for (let j = cj - r; j <= cj + r; j++) {
+      const di = j === cj - r || j === cj + r ? 1 : 2 * r;
+      for (let i = ci - r; i <= ci + r; i += di) {
+        const x = ox + i * step;
+        const z = oz + j * step;
+        const dx = x - m.arenaX;
+        const dz = z - m.arenaZ;
+        const d2 = dx * dx + dz * dz;
+        if (d2 > r2 || d2 >= bestD2 || !spawnWalkable(world, nav, x, z)) continue;
+        if (spawnClear(world, x, spawnHeight(world, x, z), z, move)) {
+          bestD2 = d2;
+          spawn.x = x;
+          spawn.z = z;
+        }
+        probes++;
+        if (probes === FALLBACK_PROBES) return;
+      }
+    }
+  }
 }
 
 /**

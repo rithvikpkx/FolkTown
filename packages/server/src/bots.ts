@@ -23,6 +23,7 @@ import {
   type BotView,
   type BotWorld,
   type Command,
+  type MoveTuning,
   type Nav,
   type NavCircle,
   navFor,
@@ -31,8 +32,8 @@ import {
 } from '@folktown/sim/saltline';
 import type { BotBrain, Room, RoomView } from './room.ts';
 
-// The bridged nav of a world, built once per grid and shared by every room on it (main.ts builds
-// it at startup).
+// The bridged nav of a world, built once per grid and capsule and shared by every room with both
+// (main.ts builds the default capsule's at startup).
 export { navFor };
 
 /** Bot names, from Purdue's halls. A room's first bot takes `BOT_NAMES[seed % 16]`. */
@@ -87,11 +88,14 @@ class RoomBotView implements BotView {
   seats: number;
   active = false;
   private room: RoomView;
+  /** The room tuning's movement: `nav` is bridged for its standing capsule. */
+  private readonly move: Readonly<MoveTuning>;
   /** The world `nav` belongs to. */
   private navWorld: World | null = null;
 
-  constructor(room: RoomView) {
+  constructor(room: RoomView, move: Readonly<MoveTuning>) {
     this.room = room;
+    this.move = move;
     this.world = room.world;
     this.seats = room.capacity;
   }
@@ -104,7 +108,7 @@ class RoomBotView implements BotView {
     this.seats = room.capacity;
     if (room.world !== this.navWorld) {
       this.navWorld = room.world;
-      this.nav = navFor(room.world);
+      this.nav = navFor(room.world, this.move);
     }
     this.arena = room.arena;
     this.active = room.phase === 'warmup' || room.phase === 'live';
@@ -139,7 +143,7 @@ export class RoomBots implements BotBrain {
     this.room = room;
     this.director = new BotDirector(room.capacity);
     this.bots = Array.from({ length: room.capacity }, () => null);
-    this.view = new RoomBotView(room);
+    this.view = new RoomBotView(room, room.tuning.move);
   }
 
   think(view: RoomView, slot: number, out: Command): void {

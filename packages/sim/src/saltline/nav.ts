@@ -26,7 +26,7 @@
  *   open, so an island behind a joined island joins too; walled-in pockets stay apart.
  *   `spawnable` then tells whether a point can reach the rest of the map. The bridged cells live
  *   in a copy: the bake's grid is unchanged. Bridging the campus takes 40–70 ms, once per
- *   process: `navFor` shares one `Nav` per grid.
+ *   process and capsule: `navFor` shares one `Nav` per grid and capsule.
  *
  * Differences from the original:
  * - points are plain x/z numbers (no three.js `Vector3`, no y);
@@ -67,10 +67,18 @@ export function createNavPoint(): NavPoint {
   return { x: 0, z: 0 };
 }
 
-/** The collision world that bridging walks a capsule through. `World` and `MatchWorld` both fit. */
+/**
+ * The collision world that bridging walks a capsule through. `World` fits it, and match.ts's
+ * `MatchWorld` extends it.
+ */
 export interface NavWorld {
   readonly level: { readonly nav: BakeNav | null } | null;
   groundHeight(x: number, z: number, maxY?: number): number;
+  /**
+   * Moves a capsule with feet at `pos` by `vel · dt`, pushing it out of solids (world.ts). Bridging
+   * walks it; the match's spawn choice runs it with no velocity to test that a standing player
+   * fits.
+   */
   moveCapsule(
     pos: Vec3,
     vel: Vec3,
@@ -197,7 +205,10 @@ export class Nav {
     return this.minZ + (Math.floor(i / this.w) + 0.5) * this.cell;
   }
 
-  /** nav.js isWalkable: (x, z) lies on an open cell of the grid, bridges included. Ignores any circle. */
+  /**
+   * nav.js isWalkable: (x, z) lies on an open cell of the grid, bridges included. Ignores any
+   * circle.
+   */
   isWalkable(x: number, z: number): boolean {
     const cx = Math.floor((x - this.minX) / this.cell);
     const cz = Math.floor((z - this.minZ) / this.cell);
@@ -526,7 +537,10 @@ export class Nav {
     return k;
   }
 
-  /** `ISLAND` when one of the walker's `nb[0..k)` lies on an island, plus `FRESH` when one is a fresh main cell. */
+  /**
+   * `ISLAND` when one of the walker's `nb[0..k)` lies on an island, plus `FRESH` when one is a
+   * fresh cell of the main component.
+   */
   private touches(walker: GapWalker, k: number, main: number, fresh: Uint8Array): number {
     const comp = this.comp;
     let bits = 0;
@@ -603,7 +617,10 @@ export class Nav {
     return walker.walks(m / 2, false) && walker.walks(m / 2, true);
   }
 
-  /** A* from cell s to cell e; leaves the path's cells in `cells` and returns their count (0: none). */
+  /**
+   * A* from cell s to cell e: leaves the path's cells in `cells` and returns their count, 0 when
+   * there is no path.
+   */
   private astar(s: number, e: number): number {
     if (this.stamp === 0xffffffff) {
       this.seen.fill(0);
@@ -657,7 +674,10 @@ export class Nav {
     return 0;
   }
 
-  /** Writes the cells from the start to `e` into `cells` (growing it if needed); returns the count. */
+  /**
+   * Writes the cells from the start to `e` into `cells` (growing it if needed); returns the
+   * count.
+   */
   private trace(e: number): number {
     const from = this.from;
     let len = 0;
@@ -725,22 +745,58 @@ export class Nav {
   }
 }
 
-const shared = new WeakMap<BakeNav, Nav>();
+/** A shared nav, and the tuning numbers its bridging walked with (`navFor`'s cache key). */
+interface SharedNav {
+  readonly radius: number;
+  readonly standHeight: number;
+  readonly walkSpeed: number;
+  readonly gravity: number;
+  readonly nav: Nav;
+}
+
+const shared = new WeakMap<BakeNav, SharedNav[]>();
 
 /**
- * The bridged nav of `world`'s grid: built on first use, bridges included, then shared by every
- * caller on that grid (rooms, their bots, the match's spawn choice). Null when the world has no
- * nav grid. Walks the default move tuning's standing capsule, through the first world it is
- * given for a grid.
+ * The bridged nav of `world`'s grid for `move`'s standing capsule: built on first use, bridges
+ * included, then shared by every caller on that grid with the same capsule (rooms, their bots,
+ * the match's spawn choice). Null when the world has no nav grid. Bridging walks the first world
+ * it is given for a grid and capsule.
+ *
+ * The cache key is everything the walk reads from `move`: the capsule's radius and standing
+ * height, the walking speed and gravity. A room whose tuning changes one of them gets its own nav;
+ * every room with the default values shares one. The step height is world.ts's `STEP_HEIGHT`,
+ * the same for everyone.
  */
-export function navFor(world: NavWorld): Nav | null {
+export function navFor(
+  world: NavWorld,
+  move: Readonly<MoveTuning> = DEFAULT_MOVE_TUNING,
+): Nav | null {
   const grid = world.level === null ? null : world.level.nav;
   if (grid === null) return null;
-  let nav = shared.get(grid);
-  if (nav === undefined) {
-    nav = new Nav(grid, world);
-    shared.set(grid, nav);
+  let navs = shared.get(grid);
+  if (navs === undefined) {
+    navs = [];
+    shared.set(grid, navs);
   }
+  for (let i = 0; i < navs.length; i++) {
+    const s = navs[i] as SharedNav;
+    if (
+      s.radius === move.radius &&
+      s.standHeight === move.standHeight &&
+      s.walkSpeed === move.walkSpeed &&
+      s.gravity === move.gravity
+    ) {
+      return s.nav;
+    }
+  }
+  const nav = new Nav(grid, world, move);
+  navs.push({
+    radius: move.radius,
+    standHeight: move.standHeight,
+    walkSpeed: move.walkSpeed,
+    gravity: move.gravity,
+    nav,
+  });
   return nav;
 }
 

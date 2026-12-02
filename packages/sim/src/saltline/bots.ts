@@ -7,12 +7,12 @@
  *   command (moveX, moveZ, yaw, pitch, buttons; never seq or viewTick). It plans (perception,
  *   decisions, paths) only on its own staggered ticks, every `every` ticks offset by `phase`, and
  *   steers every tick in between from the latest plan.
- * - Perception: `BotWorld.lineOfSight` from the bot's eye to an opponent's eye, within a sight range
- *   and view cone; hearing reads opponents' `weapon.sinceAttack`; damage reveals the attacker.
- *   Protected players (spawn protection) are never targets.
- * - Behaviour, as the original: roam on the nav grid, investigate sounds and damage, engage a target
- *   that stays in sight for the reaction time (move to an attack spot, aim, raise, attack in
- *   bursts, strafe between bursts, relocate), search where the target was last seen. A
+ * - Perception: `BotWorld.lineOfSight` from the bot's eye to an opponent's eye, within a sight
+ *   range and view cone; hearing reads opponents' `weapon.sinceAttack`; damage reveals the
+ *   attacker. Protected players (spawn protection) are never targets.
+ * - Behaviour, as the original: roam on the nav grid, investigate sounds and damage, engage a
+ *   target that stays in sight for the reaction time (move to an attack spot, aim, raise, attack
+ *   in bursts, strafe between bursts, relocate), search where the target was last seen. A
  *   `BotDirector` limits how many bots attack one target at once and rallies teammates.
  * - Online additions: real weapons (a burst is a held attack; reloads and the sidearm are buttons),
  *   staying inside the arena (goals and paths are kept off its edge, and a bot near the edge walks
@@ -21,7 +21,7 @@
  * - Deterministic: every random draw comes from the bot's own `Rng`, seeded from (seed, slot), in a
  *   fixed order; no clocks. Planning and steering don't allocate.
  */
-import { BODY_BOTTOM, crouchAmount } from './hitbox.ts';
+import { BODY_BOTTOM, crouchDrop } from './hitbox.ts';
 import {
   createNavPath,
   createNavPoint,
@@ -82,7 +82,10 @@ export interface BotTune {
   /** Searching lasts searchTime + rnd x 3. */
   searchTime: number;
   hearRadius: number;
-  /** Bots attacking one target at once; `maxTokensCrowd` when more than `crowd` bots are in play. */
+  /**
+   * Bots attacking one target at once; `maxTokensCrowd` when more than `crowd` bots are in
+   * play.
+   */
   maxTokens: number;
   maxTokensCrowd: number;
   crowd: number;
@@ -275,7 +278,7 @@ const TOO_CLOSE = 3;
 const TOO_CLOSE_TIME = 0.8;
 const AIM_LOST = 1.1;
 const AIM_WAIT = 3.5;
-/** Bursts from one firing position: BURSTS_MIN, plus one with chance BURSTS_EXTRA. */
+/** Bursts from one attack position: BURSTS_MIN, plus one with chance BURSTS_EXTRA. */
 const BURSTS_MIN = 2;
 const BURSTS_EXTRA = 0.4;
 
@@ -345,12 +348,12 @@ function yawTo(fx: number, fz: number, tx: number, tz: number): number {
 
 /**
  * Height above a player's feet that bots aim at. Crouching lowers the body volume's top as far as
- * it lowers the eye (hitbox.ts `bodySegment`), so the aim drops as far and stays on the same part
- * of the body: about 0.52 m fully crouched with the default tuning, mid-volume.
+ * it lowers the eye (hitbox.ts `crouchDrop`, which `bodySegment` uses too), so the aim drops as far
+ * and stays on the same part of the body: about 0.52 m fully crouched with the default tuning,
+ * mid-volume.
  */
 function aimHeight(p: Readonly<PlayerState>, m: Readonly<Tuning['move']>): number {
-  const drop = (m.standEye - m.crouchEye) * crouchAmount(p.eye, m.standEye, m.crouchEye);
-  return Math.max(AIM_HEIGHT - drop, BODY_BOTTOM);
+  return Math.max(AIM_HEIGHT - crouchDrop(p.eye, m.standEye, m.crouchEye), BODY_BOTTOM);
 }
 
 function copyVec(dst: Vec3, src: Readonly<Vec3>): void {
@@ -1219,7 +1222,10 @@ export class Bot {
     }
   }
 
-  /** The original's follow: steer along the path; true once the goal is reached (or there is none). */
+  /**
+   * The original's follow: steer along the path; true once the goal is reached (or there is
+   * none).
+   */
   private follow(view: BotView, dt: number, speed: number): boolean {
     if (!this.hasGoal) return true;
     if (this.returning) return false;

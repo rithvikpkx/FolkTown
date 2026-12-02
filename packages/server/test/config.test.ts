@@ -23,6 +23,8 @@ describe('loadConfig', () => {
     expect(c.metricsToken).toBe('');
     expect(c.botFill).toBe(8);
     expect(c.awayTimeoutMs).toBe(120_000);
+    expect(c.helloTimeoutMs).toBe(5000);
+    expect(c.keepaliveMs).toBe(15_000);
     expect(c.clientBuilds).toEqual([]);
     expect(c.tlsCertFile).toBeNull();
     expect(c.tlsKeyFile).toBeNull();
@@ -49,6 +51,16 @@ describe('loadConfig', () => {
     expect(c.clientBuilds).toEqual(['abc1234', 'def5678-dirty']);
     expect(() => loadConfig({ AWAY_TIMEOUT_S: '5' })).toThrow(ConfigError);
     expect(() => loadConfig({ CLIENT_BUILDS: 'bad build' })).toThrow(ConfigError);
+  });
+
+  it('shortens the hello and keepalive times for test scripts, within limits', () => {
+    const c = loadConfig({ HELLO_TIMEOUT_S: '1', KEEPALIVE_S: '2' });
+    expect(c.helloTimeoutMs).toBe(1000);
+    expect(c.keepaliveMs).toBe(2000);
+    expect(() => loadConfig({ HELLO_TIMEOUT_S: '0' })).toThrow(ConfigError);
+    expect(() => loadConfig({ HELLO_TIMEOUT_S: '61' })).toThrow(ConfigError);
+    expect(() => loadConfig({ KEEPALIVE_S: '0' })).toThrow(ConfigError);
+    expect(() => loadConfig({ KEEPALIVE_S: '0.5' })).toThrow(ConfigError);
   });
 
   it("prefers Pterodactyl's SERVER_PORT over PORT", () => {
@@ -151,9 +163,7 @@ describe('clientIp', () => {
   it('uses CF-Connecting-IP from a trusted peer when X-Forwarded-For is missing', () => {
     expect(clientIp('173.245.48.9', undefined, trusted, '198.51.100.8')).toBe('198.51.100.8');
     expect(clientIp('173.245.48.9', 'junk', trusted, ['2001:db8::8'])).toBe('2001:db8::8');
-    expect(clientIp('173.245.48.9', '198.51.100.7', trusted, '198.51.100.8')).toBe(
-      '198.51.100.7',
-    );
+    expect(clientIp('173.245.48.9', '198.51.100.7', trusted, '198.51.100.8')).toBe('198.51.100.7');
     expect(clientIp('203.0.113.9', undefined, trusted, '198.51.100.8')).toBe('203.0.113.9');
     expect(clientIp('173.245.48.9', undefined, trusted, 'nonsense')).toBe('173.245.48.9');
   });

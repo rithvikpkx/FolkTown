@@ -28,7 +28,7 @@ import {
   type WireCommand,
 } from '@folktown/shared/net';
 import type { ClientLink, RoomFactory, RoomHandle, RoomInfo } from './contracts.ts';
-import type { Logger } from './log.ts';
+import { type Logger, plural } from './log.ts';
 import type { Metrics } from './metrics.ts';
 
 /** An empty room closes this long after the last person leaves. */
@@ -280,8 +280,8 @@ export class Rooms implements Lobby {
     return this.describe().map(
       (r) =>
         `${r.code} ${r.isPrivate ? 'private' : 'public'} ${r.mode} ${r.phase} ${r.arena} ` +
-        `tick ${r.tick}: ${r.humans} people (${r.connected} playing, ${r.away} away, ` +
-        `${r.held} held), ${r.bots} bots`,
+        `tick ${r.tick}: ${plural(r.humans, 'person', 'people')} (${r.connected} playing, ` +
+        `${r.away} away, ${r.held} held), ${plural(r.bots, 'bot')}`,
     );
   }
 

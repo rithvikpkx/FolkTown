@@ -298,10 +298,14 @@ export class Connection implements ClientLink {
     this.endSession();
   }
 
-  /** The socket has closed, from either side. */
-  onSocketClose(): void {
+  /**
+   * The socket has closed, from either side. `code` is the client's close code when it closed
+   * first (1005 when it sent none, 1006 when the connection dropped); its reason isn't logged.
+   */
+  onSocketClose(code = 1006): void {
     if (this.finished) return;
     this.finished = true;
+    if (this.state !== 'closed') this.log.info(`#${this.id} ${this.address} left: ${code}`);
     this.state = 'closed';
     this.clearHelloTimer();
     if (this.closeTimer !== null) {
@@ -330,35 +334,30 @@ export class Connection implements ClientLink {
   // -------------------------------------------------------------------------------------------
 
   private onHello(data: Buffer, isBinary: boolean): void {
-    if (isBinary) return this.refuse(CloseCode.BAD_HELLO, 'expected hello', 'bad-hello');
-    let hello: HelloMessage;
-    try {
-      const message = parseClientMessage(data.toString('utf8'));
-      if (message.t !== 'hello') {
-        return this.refuse(CloseCode.BAD_HELLO, 'expected hello', 'bad-hello');
-      }
-      hello = message;
-    } catch (err) {
-      if (!(err instanceof CodecError)) throw err;
-      if (err.code === 'version') {
-        return this.refuse(CloseCode.VERSION_MISMATCH, 'protocol mismatch', 'protocol');
-      }
-      return this.refuse(CloseCode.BAD_HELLO, 'bad hello', 'bad-hello');
-    }
+    const hello = this.parseHello(data, isBinary);
+    if (hello === null) return;
     if (this.clientBuilds.length > 0 && !this.clientBuilds.includes(hello.build)) {
-      return this.refuse(CloseCode.VERSION_MISMATCH, 'build mismatch', 'build');
+      this.refuse(CloseCode.VERSION_MISMATCH, 'build mismatch', 'build');
+      return;
     }
     if (!worldMatches(hello.world, this.worldHash)) {
-      return this.refuse(CloseCode.WORLD_MISMATCH, 'world mismatch', 'world');
+      this.refuse(CloseCode.WORLD_MISMATCH, 'world mismatch', 'world');
+      return;
     }
     const name = checkName(hello.name);
-    if (!name.ok) return this.refuse(CloseCode.BAD_HELLO, `name ${name.problem}`, 'name');
+    if (!name.ok) {
+      this.refuse(CloseCode.BAD_HELLO, `name ${name.problem}`, 'name');
+      return;
+    }
     const result = this.lobby.join(this, {
       join: hello.join,
       resume: hello.resume,
       name: name.name,
     });
-    if (!result.ok) return this.refuse(result.code, result.reason, result.metric);
+    if (!result.ok) {
+      this.refuse(result.code, result.reason, result.metric);
+      return;
+    }
     if (this.state === 'closed') {
       // Closed while being seated (a room bug): give the seat back.
       result.session.dropped();
@@ -371,6 +370,27 @@ export class Connection implements ClientLink {
       `#${this.id} ${this.address} seated in ${result.session.room.code} slot ` +
         `${result.session.slot} (build ${hello.build}${hello.resume === null ? '' : ', resumed'})`,
     );
+  }
+
+  /** The hello in the first frame, or null after refusing the socket. */
+  private parseHello(data: Buffer, isBinary: boolean): HelloMessage | null {
+    if (isBinary) {
+      this.refuse(CloseCode.BAD_HELLO, 'expected hello', 'bad-hello');
+      return null;
+    }
+    try {
+      const message = parseClientMessage(data.toString('utf8'));
+      if (message.t === 'hello') return message;
+      this.refuse(CloseCode.BAD_HELLO, 'expected hello', 'bad-hello');
+    } catch (err) {
+      if (!(err instanceof CodecError)) throw err;
+      if (err.code === 'version') {
+        this.refuse(CloseCode.VERSION_MISMATCH, 'protocol mismatch', 'protocol');
+      } else {
+        this.refuse(CloseCode.BAD_HELLO, 'bad hello', 'bad-hello');
+      }
+    }
+    return null;
   }
 
   private onFrame(data: Buffer, isBinary: boolean, now: number): void {

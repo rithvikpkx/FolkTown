@@ -14,6 +14,7 @@
 import { dirname, join } from 'node:path';
 import { createInterface } from 'node:readline';
 import { fileURLToPath } from 'node:url';
+import { fillBots } from './bots.ts';
 import { type Config, ConfigError, loadConfig, loadDotEnv } from './config.ts';
 import { createLogger } from './log.ts';
 import { createRoomFactory } from './room.ts';
@@ -58,8 +59,8 @@ log.info(
     `from ${world.dir}`,
 );
 
-// Bots join once bots.ts provides `fillBots`: createRoomFactory({ world, fillBots }).
-const roomFactory = createRoomFactory({ world });
+// Rooms top themselves up with bots to BOT_FILL players while anyone holds a seat.
+const roomFactory = createRoomFactory({ world, fillBots });
 
 let server: RunningServer;
 try {

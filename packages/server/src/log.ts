@@ -19,3 +19,8 @@ export function createLogger(): Logger {
 
 /** A logger that drops everything, for tests. */
 export const silentLogger: Logger = { info() {}, warn() {}, error() {} };
+
+/** `1 bot`, `2 bots`: a count and its noun, for log lines. */
+export function plural(n: number, one: string, many = `${one}s`): string {
+  return `${n} ${n === 1 ? one : many}`;
+}

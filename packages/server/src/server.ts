@@ -18,9 +18,9 @@ import { readFileSync } from 'node:fs';
 import {
   createServer as createHttpServer,
   type IncomingMessage,
-  STATUS_CODES,
   type Server,
   type ServerResponse,
+  STATUS_CODES,
 } from 'node:http';
 import { createServer as createHttpsServer } from 'node:https';
 import type { AddressInfo } from 'node:net';
@@ -31,14 +31,12 @@ import { type Config, originAllowed } from './config.ts';
 import { CLOSE_GRACE_MS, Connection } from './connection.ts';
 import type { RoomFactory } from './contracts.ts';
 import { clientIp, ipKey, parseAddressList } from './ip.ts';
-import type { Logger } from './log.ts';
+import { type Logger, plural } from './log.ts';
 import { type Gauges, Metrics, type MetricsSnapshot } from './metrics.ts';
-import { Rooms, type RoomSummary } from './rooms.ts';
+import { type RoomSummary, Rooms } from './rooms.ts';
 import { systemClock, Ticker, type TickerClock } from './ticker.ts';
 import { VERSION } from './version.ts';
 
-/** Keepalive ping interval. */
-export const KEEPALIVE_MS = 15_000;
 /** The window `maxJoinsPerIp` counts upgrades in. */
 export const JOIN_WINDOW_MS = 10_000;
 /** How long `drain` waits for close handshakes before cutting the sockets left. */
@@ -55,9 +53,9 @@ export interface ServerOptions {
   worldHash: string;
   /** Clock and timers for the ticker, connections, rooms and metrics. Default `systemClock`. */
   clock?: TickerClock;
-  /** Default `KEEPALIVE_MS`. */
+  /** Overrides `config.keepaliveMs` (KEEPALIVE_S, 15 s). */
   keepaliveMs?: number;
-  /** Default `HELLO_TIMEOUT_MS` (5 s). */
+  /** Overrides `config.helloTimeoutMs` (HELLO_TIMEOUT_S, 5 s). */
   helloTimeoutMs?: number;
   /** Default `DRAIN_TIMEOUT_MS`. */
   drainTimeoutMs?: number;
@@ -236,7 +234,7 @@ export async function startServer(
 ): Promise<RunningServer> {
   const clock = options.clock ?? systemClock;
   const now = () => clock.now();
-  const keepaliveMs = options.keepaliveMs ?? KEEPALIVE_MS;
+  const keepaliveMs = options.keepaliveMs ?? config.keepaliveMs;
   const drainTimeoutMs = options.drainTimeoutMs ?? DRAIN_TIMEOUT_MS;
   const metricsLogMs = options.metricsLogMs ?? METRICS_LOG_MS;
   const worldHash = options.worldHash;
@@ -365,9 +363,13 @@ export async function startServer(
 
   function onUpgrade(req: IncomingMessage, socket: Duplex, head: Buffer): void {
     socket.on('error', () => socket.destroy());
-    if (draining) return refuse(socket, 503, 'draining');
+    if (draining) {
+      refuse(socket, 503, 'draining');
+      return;
+    }
     if (!originAllowed(req.headers.origin, config.allowedOrigins)) {
-      return refuse(socket, 403, 'origin');
+      refuse(socket, 403, 'origin');
+      return;
     }
     const address = clientIp(
       req.socket.remoteAddress,
@@ -377,7 +379,10 @@ export async function startServer(
     );
     const key = ipKey(address);
     const limited = limits.admit(key, now());
-    if (limited !== null) return refuse(socket, 429, limited);
+    if (limited !== null) {
+      refuse(socket, 429, limited);
+      return;
+    }
     wss.handleUpgrade(req, socket, head, (ws) => accept(ws, address, key));
   }
 
@@ -408,7 +413,7 @@ export async function startServer(
       worldHash,
       clientBuilds: config.clientBuilds,
       phase: () => ticker.phase(),
-      helloTimeoutMs: options.helloTimeoutMs,
+      helloTimeoutMs: options.helloTimeoutMs ?? config.helloTimeoutMs,
       onClosed: (c) => {
         connections.delete(c);
         if (connections.size === 0) onIdle?.();
@@ -418,7 +423,7 @@ export async function startServer(
     ws.on('message', (data, isBinary) => conn.onMessage(data, isBinary));
     ws.on('pong', () => conn.onPong());
     ws.on('error', (err) => conn.onError(err));
-    ws.on('close', () => conn.onSocketClose());
+    ws.on('close', (code) => conn.onSocketClose(code));
   }
 
   http.on('upgrade', onUpgrade);
@@ -446,7 +451,7 @@ export async function startServer(
 
   async function drainNow(): Promise<void> {
     draining = true;
-    log.info(`draining: closing ${connections.size} sockets with 1012`);
+    log.info(`draining: closing ${plural(connections.size, 'socket')} with 1012`);
     ticker.stop();
     clearInterval(keepalive);
     stopLogging?.();

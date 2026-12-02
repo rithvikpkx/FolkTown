@@ -31,6 +31,10 @@ export interface Config {
   botFill: number;
   /** A seat away (or connected without sending commands) this long is closed with 4006. */
   awayTimeoutMs: number;
+  /** A socket that hasn't sent its hello this long after opening is closed with 4000. */
+  helloTimeoutMs: number;
+  /** Every socket is pinged this often; one that misses two pings in a row is cut. */
+  keepaliveMs: number;
   /** Build ids a hello may carry; empty accepts any build. A miss closes with 4002. */
   clientBuilds: readonly string[];
   /** Folder holding `collision.bin.gz` and `collision.json`. */
@@ -148,6 +152,9 @@ export function loadConfig(env: Env = process.env, baseDir: string = process.cwd
     maxRooms: int(env, 'MAX_ROOMS', 8, 1, 1000),
     botFill: int(env, 'BOT_FILL', 8, 0, 16),
     awayTimeoutMs: int(env, 'AWAY_TIMEOUT_S', 120, 10, 86_400) * 1000,
+    // Shorter hello and keepalive times are for tests and abuse scripts; players need the defaults.
+    helloTimeoutMs: int(env, 'HELLO_TIMEOUT_S', 5, 1, 60) * 1000,
+    keepaliveMs: int(env, 'KEEPALIVE_S', 15, 1, 300) * 1000,
     clientBuilds,
     collisionDir: path(env, 'COLLISION_DIR', baseDir) ?? defaultCollisionDir(baseDir),
     tlsCertFile,

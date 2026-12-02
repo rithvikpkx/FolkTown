@@ -149,11 +149,19 @@ function setup(overrides: Partial<RoomsOptions> = {}) {
     randomToken: () => `token-${String(++tokens).padStart(18, '0')}`,
     ...overrides,
   });
-  const join = (request: JoinRequest = QUICK, resume: string | null = null, link = new FakeLink()) => {
+  const join = (
+    request: JoinRequest = QUICK,
+    resume: string | null = null,
+    link = new FakeLink(),
+  ) => {
     const result = rooms.join(link, { join: request, resume, name: 'Boiler' });
     return { result, link };
   };
-  const seat = (request: JoinRequest = QUICK, resume: string | null = null, link = new FakeLink()) => {
+  const seat = (
+    request: JoinRequest = QUICK,
+    resume: string | null = null,
+    link = new FakeLink(),
+  ) => {
     const { result } = join(request, resume, link);
     if (!result.ok) throw new Error(`join failed: ${result.code} ${result.reason}`);
     return { session: result.session, link };

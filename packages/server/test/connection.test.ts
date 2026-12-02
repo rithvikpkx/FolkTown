@@ -1,10 +1,10 @@
 import {
   CloseCode,
   createPong,
+  createSnapshot,
   createWireCommand,
   decodePong,
   decodeSnapshot,
-  createSnapshot,
   encodeCommands,
   encodePing,
   type HelloMessage,
@@ -266,7 +266,11 @@ describe('hello', () => {
   it.each([
     ['a binary first frame', null, 'bad-hello'],
     ['text that is not JSON', 'hello?', 'bad-hello'],
-    ['a hello with a missing field', JSON.stringify({ t: 'hello', protocol: PROTOCOL_VERSION }), 'bad-hello'],
+    [
+      'a hello with a missing field',
+      JSON.stringify({ t: 'hello', protocol: PROTOCOL_VERSION }),
+      'bad-hello',
+    ],
     ['another message first', JSON.stringify({ t: 'away' }), 'bad-hello'],
     ['an oversize hello', hello({ build: 'x'.repeat(2000) }), 'bad-hello'],
     ['a name too short after cleaning', hello({ name: ' a ' }), 'name'],
@@ -316,7 +320,12 @@ describe('hello', () => {
 
   it("closes with the lobby's code when it can't seat the hello", () => {
     const lobby = new FakeLobby();
-    lobby.result = () => ({ ok: false, code: CloseCode.ROOM_FULL, reason: 'room full', metric: 'room-full' });
+    lobby.result = () => ({
+      ok: false,
+      code: CloseCode.ROOM_FULL,
+      reason: 'room full',
+      metric: 'room-full',
+    });
     const { conn, socket, metrics } = setup(lobby);
     text(conn, hello());
     expect(socket.closed).toEqual({ code: CloseCode.ROOM_FULL, reason: 'room full' });
@@ -508,9 +517,11 @@ describe('the link', () => {
 
   it('records frames ws refused', () => {
     const { conn, session, metrics } = joined();
-    conn.onError(Object.assign(new RangeError('Max payload size exceeded'), {
-      code: 'WS_ERR_UNSUPPORTED_MESSAGE_LENGTH',
-    }));
+    conn.onError(
+      Object.assign(new RangeError('Max payload size exceeded'), {
+        code: 'WS_ERR_UNSUPPORTED_MESSAGE_LENGTH',
+      }),
+    );
     expect(metrics.closed.get('1009')).toBe(1);
     expect(session.calls).toEqual(['dropped']);
   });

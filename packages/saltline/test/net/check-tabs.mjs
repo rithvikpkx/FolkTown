@@ -1,8 +1,9 @@
 // Two tabs on a local game server see each other move (M3), or with MODE=perf one tab in a room
-// of bots reports the remote players' frame cost. Run through tools/hifi/ft-lock.sh, with the game
-// server already up and allowing this page's origin:
+// of bots reports the remote players' frame cost. Run through tools/hifi/ft-lock.sh on a build of
+// the game (DIST, default packages/saltline/dist, where `pnpm --filter @folktown/saltline build`
+// puts it), with the game server already up and allowing this page's origin:
 //   SERVER_PORT=9141 BOT_FILL=0 ALLOWED_ORIGINS=http://127.0.0.1:9142 pnpm server
-//   SERVER=ws://127.0.0.1:9141 WEB_PORT=9142 DIST=dist/saltline-G1 SHOT=/path/two-tabs.png \
+//   SERVER=ws://127.0.0.1:9141 WEB_PORT=9142 SHOT=/path/two-tabs.png \
 //     node packages/saltline/test/net/check-tabs.mjs
 // Tab A takes quick play and tab B joins A's room by its code. The warm-up ends 15 s after the
 // room opened and respawns everyone, so the walk waits for the live phase and for both tabs to
@@ -15,8 +16,11 @@
 // 2.5 s after B's join and at the end: the lowest kept pong must be fast, and every pong over
 // 100 ms must sit behind a main-thread stall as long, as a pong is timed only once the main thread
 // handles it. Once a tab has gone 2 s without a long task after B's join, its smoothed round trip
-// must be fast too, as pongs handled late behind a stall stay out of it. Exits 1 when a check
-// fails.
+// must be fast too within 10 s more. Pongs handled late behind a stall stay out of it, but each tab
+// has its own browser context and so loads cold, and its first frames in the room can run slowly:
+// the netcode takes gaps that close together for a slow device's frame rate, so their pongs count,
+// and the smoothed round trip keeps 0.8 of itself at each pong (one a second). Exits 1 when a
+// check fails.
 //
 // With URL=<page>, for example a deployed preview, the tabs open that page instead of serving
 // DIST, and without ?server=, so they reach the game server the build was made for; the nav grid
@@ -29,13 +33,14 @@
 //
 // With WATCH=<minutes> one tab takes quick play and stays in its room that long, for example while
 // the game server restarts under it. Every 250 ms it reads the link's phase, the status banner and
-// card, the close code and reason, and the room and seat, and logs each change with its time: on
-// stderr as it happens (the first line, `watching room <code> seat <id>`, comes once the tab is
-// in) and in the report. The start and each phase change get a screenshot, SHOT with -1, -2, …
-// before .png. A watch that ends with the link down goes on until it is back, three minutes at
-// most. It passes when the link dropped and came back by itself after every drop; the report gives
-// each drop's close code (1012 for a drain, 1006 for a cut), what the tab showed, how long the
-// rejoin took and whether it kept its room and seat.
+// card, the close code and reason, the room and seat, and its own team and score from the roster,
+// and logs each change with its time: on stderr as it happens (the first line, `watching room
+// <code> seat <id>`, comes once the tab is in) and in the report. The start and each phase change
+// get a screenshot, SHOT with -1, -2, … before .png. A watch that ends with the link down goes on
+// until it is back, three minutes at most. It passes when the link dropped and came back by itself
+// after every drop; the report gives each drop's close code (1012 for a drain, 1006 for a cut),
+// what the tab showed, how long the rejoin took, whether it kept its room and seat, and its team
+// and score before and after (a restored room keeps them).
 import { spawn } from 'node:child_process';
 import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { createServer } from 'node:http';
@@ -44,7 +49,7 @@ import { fileURLToPath } from 'node:url';
 import { gunzipSync } from 'node:zlib';
 
 const root = fileURLToPath(new URL('../../../../', import.meta.url));
-const dist = join(root, process.env.DIST ?? 'dist/saltline-G1');
+const dist = join(root, process.env.DIST ?? 'packages/saltline/dist');
 const SERVER = process.env.SERVER ?? 'ws://127.0.0.1:9141';
 const WEB_PORT = Number(process.env.WEB_PORT ?? 9142);
 const MODE = process.env.MODE ?? 'tabs';
@@ -54,6 +59,11 @@ const SHOT_A = process.env.SHOT_A ?? (SHOT ? SHOT.replace(/\.png$/, '-a.png') : 
 const REMOTE = process.env.URL ?? '';
 /** The lowest pong must come back within this, ms: a local server's bound, or the internet's. */
 const RTT_FAST_MS = REMOTE ? 150 : 50;
+/**
+ * How long past a tab's first 2 s without a long task its smoothed round trip may take to come
+ * under RTT_FAST_MS, ms: at 0.8 kept per pong, one a second, a 600 ms pong fades below 50 ms.
+ */
+const RTT_SETTLE_MS = 10_000;
 /** How long a tab may take to load to the lobby, ms. */
 const READY_MS = REMOTE ? 180_000 : 60_000;
 /** With WATCH, how many minutes one tab stays in its room while its link is logged. */
@@ -336,14 +346,21 @@ const QUIET = `(() => {
   return performance.now() - (t ? t[0] + t[1] : window.__joinAt) >= 2000;
 })()`;
 
+/** JS: is the tab's smoothed round trip under RTT_FAST_MS? */
+const FAST_RTT = `(window.__net?.rtt ?? Infinity) < ${RTT_FAST_MS}`;
+
 /**
- * Waits (up to `ms`) until the tab has gone 2 s without a long task, then gives its round trip. A
- * pong handled late behind a main-thread stall stays out of the smoothed one, so it then shows the
- * link's own.
+ * Waits (up to `ms`) until the tab has gone 2 s without a long task, then up to RTT_SETTLE_MS more
+ * until its smoothed round trip is under RTT_FAST_MS, and gives its round trip with `settleMs`, how
+ * long that second wait took (null if the round trip stayed slow). A pong handled late behind a
+ * main-thread stall stays out of the smoothed one, but the pongs of a cold tab's slow first frames
+ * count, and the smoothed one forgets them only gradually.
  */
 async function quietRtt(tab, ms) {
   const quiet = Boolean(await until(tab, QUIET, ms));
-  return { quiet, ...(await rttState(tab)) };
+  const t0 = Date.now();
+  const fast = quiet && Boolean(await until(tab, FAST_RTT, RTT_SETTLE_MS));
+  return { quiet, settleMs: fast ? Date.now() - t0 : null, ...(await rttState(tab)) };
 }
 
 /** JS giving the tab client's net stats, rounded. */
@@ -581,14 +598,15 @@ async function runTabs(openTab, closeTab, base) {
     check('b sees a', sb.players === 2 && sb.remotes === 1, sb);
   }
   report.rtt = { a: { settled: await rttState(a) }, b: { settled: await rttState(b) } };
-  // The join's stalls must not raise the smoothed round trip (`__net.rtt`) once they are over.
+  // The join's stalls must not hold the smoothed round trip (`__net.rtt`) up once they are over.
   const quiet = await Promise.all([quietRtt(a, 15_000), quietRtt(b, 15_000)]);
+  const settleS = 2 + RTT_SETTLE_MS / 1000;
   for (const [i, t] of ['a', 'b'].entries()) {
     const q = quiet[i];
     report.rtt[t].quiet = q;
     check(
-      `${t} smoothed round trip under ${RTT_FAST_MS} ms 2 s after its last long task`,
-      q.quiet && Number.isFinite(q.rtt) && q.rtt < RTT_FAST_MS,
+      `${t} smoothed round trip under ${RTT_FAST_MS} ms within ${settleS} s of its last long task`,
+      q.quiet && q.settleMs !== null,
       q,
     );
   }
@@ -815,7 +833,8 @@ async function runPerf(openTab, base) {
 /**
  * JS giving what the tab shows of its link: the phase, the status banner's and the card's text
  * (null while hidden), whether the away notice shows, the close code and reason, the room and
- * seat, the lobby's state and whether the page has reloaded since the watch began.
+ * seat, its own roster entry's team and score (null while it has none), the lobby's state and
+ * whether the page has reloaded since the watch began.
  */
 const LINK_STATE = `JSON.stringify((() => {
   const shown = (id) => {
@@ -841,16 +860,31 @@ const LINK_STATE = `JSON.stringify((() => {
     closeReason: window.__net?.closeReason ?? null,
     room: window.__net?.room ?? null,
     seat: window.__net?.id ?? null,
+    me: (() => {
+      const c = window.__net?.session?.client;
+      const e = c?.roster?.find((r) => r.id === c.id);
+      return e
+        ? { team: e.team, eliminations: e.eliminations, timesEliminated: e.timesEliminated }
+        : null;
+    })(),
     lobby: document.getElementById('net-lobby')?.dataset.state ?? null,
     reloaded: window.__watchMark !== 1,
   };
 })())`;
 
+/** Whether two roster readings agree on team and score; a missing one is never the same. */
+const sameMe = (a, b) =>
+  Boolean(a && b) &&
+  a.team === b.team &&
+  a.eliminations === b.eliminations &&
+  a.timesEliminated === b.timesEliminated;
+
 /**
  * The drops in a watch log, each from a change out of `joined` to the next change back into it:
- * the close code and reason, every close code seen meanwhile, the texts shown, the highest
- * reconnect attempt, whether Quick Play re-queued (the room was gone), and once back, how long
- * that took and the room and seat it landed in.
+ * the room, seat, team and score it left, the close code and reason, every close code seen
+ * meanwhile, the texts shown, the highest reconnect attempt, whether Quick Play re-queued (the
+ * room was gone), and once back, how long that took, the room, seat, team and score it landed
+ * with, and whether each matches.
  */
 function dropsOf(log) {
   const drops = [];
@@ -861,7 +895,7 @@ function dropsOf(log) {
       cur = {
         at: e.t,
         s: e.s,
-        from: { room: prev.room, seat: prev.seat },
+        from: { room: prev.room, seat: prev.seat, me: prev.me ?? null },
         closeCode: e.closeCode,
         closeReason: e.closeReason,
         codes: [],
@@ -885,8 +919,10 @@ function dropsOf(log) {
           rejoinMs: Math.round((e.s - cur.s) * 1000),
           room: e.room,
           seat: e.seat,
+          me: e.me ?? null,
           sameRoom: e.room === cur.from.room,
           sameSeat: e.seat === cur.from.seat,
+          sameScore: sameMe(e.me, cur.from.me),
         });
         cur = null;
       }
@@ -963,14 +999,17 @@ async function runWatch(openTab, closeTab, base) {
   check(
     'the tab rejoined by itself after each drop',
     drops.length > 0 && drops.every((d) => d.rejoinMs !== undefined && !d.reloaded),
-    drops.map(({ closeCode, codes, attempts, requeued, rejoinMs, sameRoom, sameSeat }) => ({
-      closeCode,
-      codes,
-      attempts,
-      requeued,
-      rejoinMs,
-      sameRoom,
-      sameSeat,
+    drops.map((d) => ({
+      closeCode: d.closeCode,
+      codes: d.codes,
+      attempts: d.attempts,
+      requeued: d.requeued,
+      rejoinMs: d.rejoinMs,
+      sameRoom: d.sameRoom,
+      sameSeat: d.sameSeat,
+      sameScore: d.sameScore,
+      before: d.from.me,
+      after: d.me,
     })),
   );
   try {
@@ -1020,12 +1059,17 @@ try {
   }
   if (!version) throw new Error('chrome did not start');
   const browser = await cdp(version.webSocketDebuggerUrl);
+  // Each tab gets a browser context of its own, as a player on another machine. Tabs of one context
+  // share local storage, where the game files each room's resume token, so B joining A's room by
+  // its code would take A's seat over (4001).
   const openTab = async (url, name) => {
+    const { browserContextId } = await browser.send('Target.createBrowserContext');
     const { targetId } = await browser.send('Target.createTarget', {
       url: 'about:blank',
       newWindow: true,
       width: WIDTH,
       height: HEIGHT,
+      browserContextId,
     });
     const tab = await cdp(`ws://127.0.0.1:${port}/devtools/page/${targetId}`);
     tab.targetId = targetId;

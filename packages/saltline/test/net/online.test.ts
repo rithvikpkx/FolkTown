@@ -16,10 +16,13 @@ import {
   lagOptions,
   REFUSED_FLAGS,
   refusedFlag,
+  resumeFor,
   serverParam,
   serverUrl,
   sha256Hex,
   toJoinError,
+  tokenOnClose,
+  tokenToForget,
   worldRefusal,
 } from '../../src/net/online.js';
 
@@ -359,5 +362,39 @@ describe('forgetRoom', () => {
     expect(hello()).toMatchObject({ join: { kind: 'quick', mode: 'tdm' }, resume: null });
     expect(client.room).toBe('');
     expect(sent).toHaveLength(3);
+  });
+});
+
+describe('stored resume tokens', () => {
+  const server = 'wss://game.example:8624';
+
+  it("go with a join by room code (the room's newest), not with Quick Play or Create", () => {
+    const load = vi.fn((_server, room) => (room === 'ABC234' ? 'tokentokentoken1' : null));
+    expect(resumeFor({ kind: 'room', code: 'ABC234' }, server, load)).toBe('tokentokentoken1');
+    expect(load).toHaveBeenCalledWith(server, 'ABC234');
+    expect(resumeFor({ kind: 'room', code: 'XYZ789' }, server, load)).toBeNull();
+    load.mockClear();
+    expect(resumeFor({ kind: 'quick', mode: 'tdm' }, server, load)).toBeNull();
+    expect(resumeFor({ kind: 'create', private: true, mode: 'ffa' }, server, load)).toBeNull();
+    expect(resumeFor(undefined, server, load)).toBeNull();
+    expect(load).not.toHaveBeenCalled();
+  });
+
+  it('are forgotten when the room or the seat is gone, and kept when another tab took over', () => {
+    expect(tokenOnClose(4005)).toBe('clear');
+    expect(tokenOnClose(4006)).toBe('clear-own');
+    for (const code of [4001, 1000, 1006, 1012, 4002, 4003, 4004]) {
+      expect(tokenOnClose(code)).toBeNull();
+    }
+  });
+
+  it('are forgotten on leaving only while the link is up, when leave frees the seat', () => {
+    const token = 'tokentokentoken1';
+    expect(tokenToForget({ phase: 'joined', resumeToken: token })).toBe(token);
+    // Down for a resume, or closed for a reload: the server holds the seat for the token.
+    expect(tokenToForget({ phase: 'connecting', resumeToken: token })).toBeNull();
+    expect(tokenToForget({ phase: 'closed', resumeToken: token })).toBeNull();
+    expect(tokenToForget({ phase: 'joined', resumeToken: null })).toBeNull();
+    expect(tokenToForget(null)).toBeNull();
   });
 });

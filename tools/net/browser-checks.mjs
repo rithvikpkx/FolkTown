@@ -2,7 +2,7 @@
  * Browser checks for online play against a LOCAL game server (never the live one): the plan's
  * manual checks 2, 4, 6 and 7 (Verification → Manual), automated in headless Chrome.
  *
- *   tools/hifi/ft-lock.sh node tools/net/browser-checks.mjs --dist dist/saltline-G2
+ *   tools/hifi/ft-lock.sh node tools/net/browser-checks.mjs --dist dist/saltline-check
  *   pnpm net:checks -- --only drop,names
  *
  * It starts a game server (bots fill every room to --players seats, one arena, a 3 s warm-up, no
@@ -35,17 +35,18 @@
  *   players are seated with hostile names that clean to 16 characters (`<svg/onload=f()>` and
  *   `<img src=x>WWWWW`, sent raw with bidi and zero-width characters). Each tab logs, frame by
  *   frame, every nameplate that shows. The two walk toward each other (steering round buildings)
- *   until each has shown the other's plate or has the other's head in sight, look at each other,
- *   then fight until each feed names the other. Each tab must show the other's name as the
- *   server's cleaned plain text on the nameplate (text only, no elements), scoreboard and feed,
- *   with the roster and lobby holding the cleaned names.
+ *   until each has shown the other's plate or has the other's head in sight, look at each other
+ *   (once more, walking and looking, while a plate is missing), then fight until each feed names
+ *   the other. Each tab must show the other's name as the server's cleaned plain text on the
+ *   nameplate (text only, no elements), scoreboard and feed, with the roster and lobby holding
+ *   the cleaned names.
  *   Nothing may be injected, no dialog may open (the page's f() opens one) and no format
  *   character may show.
  *
  * Prints a pass/fail table (JSON with --json); --out writes the JSON too. Exit 0 when every check
  * passes, 1 on a failure or error, 2 on bad options or a missing build.
  */
-import { existsSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdtempSync, writeFileSync } from 'node:fs';
 import { createServer as createTcpServer, connect as tcpConnect } from 'node:net';
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
@@ -60,6 +61,7 @@ import {
   shot,
   sleep,
   startGame,
+  stopChrome,
   until,
   WIDTH,
 } from './browser-kit.mjs';
@@ -716,8 +718,9 @@ async function hunt(tab, o) {
 /**
  * Players A and B (`{ tab, id }`) walk toward each other, round buildings, until each has the
  * other's head in sight within `near` m (as a nameplate needs) or `done()` resolves true; then
- * they stand facing each other. Gives up after `ms`. Returns the distance they met at (null if
- * they did not) and each one's walking steps.
+ * they stand facing each other. One that has the other in sight already holds still, facing the
+ * other's head, while the other walks up. Gives up after `ms`. Returns the distance they met at
+ * (null if they did not) and each one's walking steps.
  */
 async function meet(A, B, near, ms, done) {
   const end = Date.now() + ms;
@@ -737,7 +740,8 @@ async function meet(A, B, near, ms, done) {
         break;
       }
       for (const s of sides) {
-        if (s.a?.goal?.slot === s.other.id) await stepToward(s.me.tab, s.st, s.a.goal);
+        if (s.a?.target?.slot === s.other.id) await walk(s.me.tab, s.st, false);
+        else if (s.a?.goal?.slot === s.other.id) await stepToward(s.me.tab, s.st, s.a.goal);
         else await walk(s.me.tab, s.st, false);
       }
       await sleep(150);
@@ -1216,6 +1220,8 @@ async function namesCase(ctx, c) {
   // The nameplates, logged frame by frame in each tab: the two walk toward each other until each
   // tab has shown the other's plate or each has the other's head in sight, then look at each
   // other's heads (at least 1 s, for the screenshot; up to 4 s while a plate is still missing).
+  // While a plate is still missing (a bot's elimination or a building can keep them apart), they
+  // walk and look once more.
   for (const p of players) await call(p.tab, pagePlateLog);
   const readPlates = async () => {
     for (const p of players) {
@@ -1230,17 +1236,26 @@ async function namesCase(ctx, c) {
       firstPlate[v.label] ??= v.plates.has(players[1 - i].name) ? when : undefined;
     }
   };
-  note(`names: the two walk toward each other, up to ${o.meetSeconds} s`);
-  const met = await meet(A, B, MEET_M, o.meetSeconds * 1000, readPlates);
-  markPlates('walking');
-  for (let i = 0; i < 16 && (i < 4 || !(await readPlates())); i++) {
-    for (const [j, p] of players.entries()) {
-      await aim(p.tab, { prefer: players[1 - j].id, at: HEAD_M });
+  const look = async (when) => {
+    for (let i = 0; i < 16 && (i < 4 || !(await readPlates())); i++) {
+      for (const [j, p] of players.entries()) {
+        await aim(p.tab, { prefer: players[1 - j].id, at: HEAD_M });
+      }
+      await sleep(250);
     }
-    await sleep(250);
+    const both = await readPlates();
+    markPlates(when);
+    return both;
+  };
+  note(`names: the two walk toward each other, up to ${o.meetSeconds} s`);
+  let met = await meet(A, B, MEET_M, o.meetSeconds * 1000, readPlates);
+  markPlates('walking');
+  if (!(await look('looking'))) {
+    note(`names: a plate is still missing; they walk toward each other again`);
+    met = await meet(A, B, MEET_M, o.meetSeconds * 1000, readPlates);
+    markPlates('walking again');
+    await look('looking again');
   }
-  await readPlates();
-  markPlates('looking');
   const shotPlates = (await call(B.tab, pageShown)).plates;
   await snap(ctx, c, B.tab, 'names');
 
@@ -1395,14 +1410,11 @@ async function main(o) {
   } catch (err) {
     problems.push(String(err?.stack ?? err));
   } finally {
-    try {
-      launch?.browser.close();
-    } catch {}
     await relay?.close();
     page?.close();
+    if (!(await stopChrome(launch, prof))) note(`left Chrome's profile behind: ${prof}`);
     await game?.stop();
     for (const k of kids) if (k.exitCode === null && k.signalCode === null) k.kill('SIGKILL');
-    if (prof) rmSync(prof, { recursive: true, force: true });
   }
 
   const ok = problems.length === 0 && cases.length === o.only.length && cases.every((c) => c.ok);

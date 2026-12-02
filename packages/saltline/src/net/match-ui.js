@@ -1,5 +1,5 @@
 /**
- * Online combat screens (G2): the deploy card, the warm-up countdown, the respawn view and timer,
+ * Online combat screens: the deploy card, the warm-up countdown, the respawn view and timer,
  * the spawn-protection indicator, the held scoreboard and the end-of-match board, the match clock
  * and score-to-win, the arena-edge countdown, the event feed and server-confirmed hit markers.
  *

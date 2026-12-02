@@ -11,7 +11,7 @@
  * GAME_WARMUP_S.
  */
 import { spawn } from 'node:child_process';
-import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { createServer } from 'node:http';
 import { extname, join, normalize, resolve } from 'node:path';
 import { createInterface } from 'node:readline';
@@ -225,8 +225,18 @@ export async function cdp(url) {
     }
     if (d.method) for (const fn of handlers.get(d.method) ?? []) fn(d.params);
   };
+  // Calls still waiting when the connection closes fail at once, not after their timeout.
+  const closed = { message: 'DevTools connection closed' };
+  ws.onclose = () => {
+    for (const fn of pending.values()) fn({ error: closed });
+    pending.clear();
+  };
   const send = (method, params = {}) =>
     new Promise((ok, fail) => {
+      if (ws.readyState > WebSocket.OPEN) {
+        fail(new Error(`${method}: ${closed.message}`));
+        return;
+      }
       const n = ++id;
       const timer = setTimeout(() => {
         pending.delete(n);
@@ -357,6 +367,33 @@ export async function shot(tab, dir, name) {
   const file = join(dir, name);
   writeFileSync(file, Buffer.from(png.data, 'base64'));
   return file;
+}
+
+/**
+ * Closes the Chrome that `launchChrome` started (DevTools' Browser.close; SIGKILL if it hasn't
+ * exited 3 s later) and removes its profile `prof`, retrying while Chrome's helpers still write
+ * to it. Never throws; false if the profile is left behind. Either argument may be null.
+ */
+export async function stopChrome(launch, prof) {
+  const chrome = launch?.chrome;
+  if (chrome && chrome.exitCode === null && chrome.signalCode === null) {
+    const exited = new Promise((ok) => chrome.once('exit', () => ok(true)));
+    await Promise.race([launch.browser.send('Browser.close').catch(() => {}), sleep(2000)]);
+    if (!(await Promise.race([exited, sleep(3000)]))) {
+      chrome.kill('SIGKILL');
+      await Promise.race([exited, sleep(2000)]);
+    }
+  }
+  try {
+    launch?.browser.close();
+  } catch {}
+  if (!prof) return true;
+  try {
+    rmSync(prof, { recursive: true, force: true, maxRetries: 10, retryDelay: 200 });
+    return true;
+  } catch {
+    return false;
+  }
 }
 
 if (process.argv[1] && resolve(process.argv[1]) === SELF && process.argv.includes('--serve-game')) {

@@ -1,6 +1,7 @@
 // Opens a Saltline build in headless Chrome, starts the game, holds W for two seconds and reports
 // how far the player walked. Run through tools/hifi/ft-lock.sh:
-//   DIST=dist/saltline-G1 PAGE='index.html?core=shared' node packages/saltline/test/net/check-game.mjs
+//   DIST=packages/saltline/dist PAGE='index.html?core=shared' \
+//     node packages/saltline/test/net/check-game.mjs
 // Exits 1 on a console error, a fatal, or a player that did not move.
 import { sleep, withPage } from '../../../../tools/chrome.mjs';
 

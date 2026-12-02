@@ -73,7 +73,7 @@
  * Exit: 0 when the gate pass meets every budget, 1 when it misses one or the run goes wrong, 2 for
  * bad arguments or a missing build.
  */
-import { existsSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdtempSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 import { parseArgs } from 'node:util';
@@ -86,6 +86,7 @@ import {
   shot,
   sleep,
   startGame,
+  stopChrome,
   until,
   WIDTH,
 } from './browser-kit.mjs';
@@ -710,7 +711,7 @@ async function main(o) {
     process.stderr.write(
       `client-perf: no build at ${o.dist}. Build Saltline first, e.g.\n` +
         `  tools/hifi/ft-lock.sh zsh -c 'cd packages/saltline && pnpm exec vite build --outDir ` +
-        `../../dist/saltline-X --emptyOutDir'\nthen pass --dist dist/saltline-X.\n`,
+        `../../dist/saltline-check --emptyOutDir'\nthen pass --dist dist/saltline-check.\n`,
     );
     process.exit(2);
   }
@@ -747,12 +748,9 @@ async function main(o) {
     problems.push(`run: ${e?.message ?? e}`);
   } finally {
     data.tab?.close();
-    launch?.browser.close();
-    launch?.chrome.kill();
     web?.close();
+    if (!(await stopChrome(launch, prof))) note(`left Chrome's profile behind: ${prof}`);
     await game.stop();
-    await sleep(500); // let Chrome stop writing to its profile
-    rmSync(prof, { recursive: true, force: true, maxRetries: 5, retryDelay: 200 });
   }
   if (failed) {
     note(`client-perf: ${failed?.stack ?? failed}`);

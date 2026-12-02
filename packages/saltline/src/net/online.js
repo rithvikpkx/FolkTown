@@ -15,14 +15,23 @@
  *
  * `stopOnline` drops the session but leaves the world in its online shape: the lobby reloads the
  * page after it.
+ *
+ * Resume tokens (resume-store.js): every welcome files the seat's newest token for the server and
+ * room in localStorage, which the browser's tabs share. A join by room code (an invite link, a
+ * typed code, Rejoin) sends the room's token as `hello.resume`, so a second tab that opens the
+ * room takes the seat over: the first closes with 4001 and stays closed. Quick Play and Create
+ * send none. Leaving forgets the token when it frees the seat (the link is up) and the token is
+ * still this tab's; with the link down the server holds the seat, so the token stays for a reload
+ * or Rejoin to claim it. 4005 (the room is gone) and 4006 (the seat is) forget it too.
  */
 import { lagsim, NetClient, rttLag } from '@folktown/netcode';
-import { AWAY_TIMEOUT_MS, closeInfo, isBuildId } from '@folktown/shared/net';
+import { AWAY_TIMEOUT_MS, CloseCode, closeInfo, isBuildId } from '@folktown/shared/net';
 import { loadBake } from '@folktown/sim/saltline';
 import { createLocalPlayer, surfaceWorld } from './local-player.js';
 import { createMatchUi } from './match-ui.js';
 import { attachNetDebug, detachNetDebug } from './netdebug.js';
 import { createRemotePlayers } from './remote-players.js';
+import { clearResume, loadResume, saveResume } from './resume-store.js';
 import { createLink } from './socket.js';
 import * as status from './status-ui.js';
 
@@ -331,6 +340,46 @@ export function forgetRoom(c) {
 }
 
 /**
+ * The resume token a join sends as `hello.resume`: this browser's newest for the room, for a join
+ * by room code only (Quick Play and Create start a new seat).
+ *
+ * @param {JoinRequest | undefined} join
+ * @param {string} server  The game server's URL (tokens are filed per server and room).
+ * @param {(server: string, room: string) => string | null} [load]  Default: resume-store.js.
+ * @returns {string | null}
+ */
+export function resumeFor(join, server, load = loadResume) {
+  return join?.kind === 'room' ? load(server, String(join.code ?? '')) : null;
+}
+
+/**
+ * What a close does to the room's stored resume token: `'clear'` when the room is gone (4005),
+ * `'clear-own'` when this tab's seat is (4006): only while the stored token is still this tab's,
+ * since another tab of the browser may hold a seat there too. Otherwise null, 4001 included: the
+ * tab that took the seat over has filed its own.
+ *
+ * @param {number} code
+ * @returns {'clear' | 'clear-own' | null}
+ */
+export function tokenOnClose(code) {
+  if (code === CloseCode.ROOM_NOT_FOUND) return 'clear';
+  if (code === CloseCode.AWAY_TOO_LONG) return 'clear-own';
+  return null;
+}
+
+/**
+ * The resume token leaving forgets: this tab's, and only while its link is up, since only then does
+ * `leave` reach the server and free the seat. While the link is down (reconnecting, or closed for a
+ * reload) the server holds the seat, so the token stays for a reload or Rejoin to claim it.
+ *
+ * @param {{ phase: string, resumeToken: string | null } | null} c  The session's NetClient.
+ * @returns {string | null}
+ */
+export function tokenToForget(c) {
+  return c?.phase === 'joined' && c.resumeToken ? c.resumeToken : null;
+}
+
+/**
  * What `startOnline` rejects with: a JoinError's fields, or a generic failure for anything else.
  *
  * @param {unknown} err
@@ -381,6 +430,8 @@ let awayTimer = null;
 let awaySince = 0;
 let reloadOnRestore = false;
 let toldServerIgnored = false;
+let serverInUse = ''; // The session's game server: resume tokens are filed under it.
+let askedRoom = ''; // The code a join by code asked for (the room before its first welcome).
 /** @type {Promise<{ world: ReturnType<typeof loadBake>, hash: string }> | null} */
 let campus = null;
 const logged = new Set();
@@ -511,6 +562,9 @@ export function startOnline(options) {
 /** Leaves the room (sends `leave`, closes the socket) and drops the session. Safe to call twice. */
 export function stopOnline() {
   run += 1;
+  // Only while it is still this tab's: a tab taken over keeps the newer one.
+  const forget = tokenToForget(client);
+  if (client && forget) clearResume(serverInUse, client.room, forget);
   try {
     client?.leave();
   } catch (err) {
@@ -570,6 +624,8 @@ async function join(options, id) {
   });
   const transport = await link.connect();
   check(id);
+  serverInUse = url;
+  askedRoom = options?.join?.kind === 'room' ? String(options.join.code ?? '') : '';
   return new Promise((resolve, reject) => {
     pending = { resolve, reject };
     client = new NetClient({
@@ -579,6 +635,8 @@ async function join(options, id) {
         join: options?.join,
         build: BUILD,
         world: bake.hash,
+        // Read now, at the hello: another tab may have filed a newer token while this one loaded.
+        resume: resumeFor(options?.join, url),
       },
       world,
       input: () => {},
@@ -689,6 +747,8 @@ function clientEvents(id, world) {
 function welcome(resumed, world) {
   if (!client || !link) return;
   phase = 'joined';
+  // Every welcome rotates the token: file the newest, for a join by code from any tab.
+  saveResume(serverInUse, client.room, client.resumeToken ?? '');
   if (!seated) {
     seated = true;
     try {
@@ -781,6 +841,12 @@ function removeBarrels() {
 function closed(code, reason) {
   closeCode = code;
   closeReason = reason;
+  // Read before the link acts: a Quick Play re-queue forgets the room and token.
+  const room = client?.room || askedRoom;
+  const mine = client?.resumeToken ?? null;
+  const forget = tokenOnClose(code);
+  if (forget === 'clear') clearResume(serverInUse, room);
+  else if (forget === 'clear-own' && mine) clearResume(serverInUse, room, mine);
   const action = link ? link.closed(code) : 'stop';
   if (action === 'ignored') return;
   if (action === 'reload') status.showClosed(code); // "… · Reloading" while the page reloads
@@ -848,6 +914,7 @@ function teardown() {
   }
   client = link = remote = lp = pending = awayTimer = null;
   seated = false;
+  serverInUse = askedRoom = '';
   phase = 'idle';
 }
 

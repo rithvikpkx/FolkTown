@@ -2,12 +2,13 @@
  * Resume tokens kept across tabs and reloads: for each game server and room, the newest token the
  * server welcomed this browser with, in localStorage (one key per server and room, shared by the
  * browser's tabs). A tab that joins the room by its code sends it as `hello.resume`: a second tab
- * takes the seat over (the first closes with 4001) and a reload takes its own seat back.
+ * takes the seat over (the first closes with 4001), and a reload or Rejoin while the link is down
+ * claims the seat the server still holds (a connected tab's Leave or pagehide frees it).
  *
  * - The server rotates a seat's token on every welcome (rooms.ts), so save on every welcome.
- * - Clear on Leave, only while the stored token is still this tab's (`clearResume`'s
- *   `onlyIfToken`), and when the room is gone (4005) or the seat is (4006). Keep it on 4001: the
- *   tab that took the seat over saved its own.
+ * - Clear on Leave only when leaving frees the seat (the link is up) and the stored token is still
+ *   this tab's (`clearResume`'s `onlyIfToken`), and when the room is gone (4005) or the seat is
+ *   (4006). Keep it on 4001: the tab that took the seat over saved its own.
  * - Every read checks the entry: a room code, a token of the protocol's shape (16–64 base64url
  *   characters), the server and room it is filed under. Anything else is dropped. Nothing
  *   expires on read: the server judges a token, and seats a hello whose token it doesn't know by

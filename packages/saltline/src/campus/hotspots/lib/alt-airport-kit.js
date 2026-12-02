@@ -4,6 +4,7 @@ import {
   BufferAttribute, BufferGeometry, CanvasTexture, Color, DynamicDrawUsage, InstancedBufferAttribute, InstancedMesh,
   LinearMipmapLinearFilter, Matrix4, Mesh, Quaternion, RepeatWrapping, SRGBColorSpace, Vector3,
 } from 'three';
+import { getMask } from '../../ground.js';
 
 // field raster (public/campus/hifi/airport-field/field.png): 1 m/px, origin (X0, Z0) world metres
 export const FIELD = { X0: -3240, Z0: 1130, W: 2240, H: 1024 };
@@ -147,4 +148,32 @@ export function footing(T, h, poly) {
   const xs = poly.map((p) => p[0]), zs = poly.map((p) => p[1]), cx = (Math.min(...xs) + Math.max(...xs)) / 2, cz = (Math.min(...zs) + Math.max(...zs)) / 2;
   min = Math.min(min, h(cx, cz)); const base = T && T.footprintBaseY ? T.footprintBaseY(poly) : h(cx, cz);
   return { min, base: isFinite(base) ? base : 0 };
+}
+
+/** grass-blade mask: paint paved areas into the shared ground mask (ground.getMask, blue = no blades) once the page is ready.
+ *  Deferred modules build after the mask exists, so pushing to zone.areas would be too late; painting the canvas works for both.
+ *  paint(ctx) draws in world metres (x, z) with fillStyle blue already set. */
+export function maskGrass(zone, paint) {
+  if (!zone || !zone.bounds || typeof document === 'undefined' || typeof window === 'undefined') return;
+  const run = () => {
+    try {
+      const m = getMask(zone), cv = m.canvas, c = cv.getContext('2d'), sx = cv.width / m.size.x, sy = cv.height / m.size.y;
+      c.save(); c.globalCompositeOperation = 'lighter'; c.setTransform(sx, 0, 0, sy, -m.origin.x * sx, -m.origin.y * sy);
+      c.fillStyle = '#00f'; paint(c); c.restore();
+      m.texture.needsUpdate = true;
+    } catch (e) { console.warn('[airport] grass mask', e); }
+  };
+  let n = 0;
+  const wait = () => (window.__ready ? run() : ++n < 2400 && setTimeout(wait, 250));
+  wait();
+}
+
+/** maskGrass for polygons [[x,z]...] and rects {x0,z0,x1,z1} / [x0,z0,x1,z1] (inset metres keeps the mask inside the drape edge) */
+export function maskPaved(zone, shapes, inset = 0.4) {
+  const polys = shapes.map((s) => {
+    if (Array.isArray(s) && typeof s[0] === 'number') s = { x0: s[0], z0: s[1], x1: s[2], z1: s[3] };
+    if (!Array.isArray(s)) { const x0 = Math.min(s.x0, s.x1) + inset, x1 = Math.max(s.x0, s.x1) - inset, z0 = Math.min(s.z0, s.z1) + inset, z1 = Math.max(s.z0, s.z1) - inset; return [[x0, z0], [x1, z0], [x1, z1], [x0, z1]]; }
+    return s;
+  });
+  maskGrass(zone, (c) => { for (const p of polys) { c.beginPath(); p.forEach(([x, z], i) => (i ? c.lineTo(x, z) : c.moveTo(x, z))); c.closePath(); c.fill(); } });
 }

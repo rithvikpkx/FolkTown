@@ -93,15 +93,20 @@ export function buildTwin(K, cfg) {
     stairs(K, f, s - 1.4, s + 1.4, 1.3, 3, { rise: 0.16, run: 0.32, rails: [s - 1.3, s + 1.3] });
   };
   const towerFace = (p, f, r) => {
-    const TT = T.tower, y0 = r.h > 0 ? r.h - 0.2 : 0, W = 1.15, end = f.L < 20;
+    const end = f.L < 20, TT = T.tower, y0 = r.h > 0 ? r.h - 0.2 : 0, W = end ? cfg.endStripW ?? 1.15 : 1.15, eIn = cfg.endStripIn ?? 1.75;
     let cs;
-    if (end) { const dA = Math.abs(f.A[0] - cfg.cx), dB = Math.abs(f.B[0] - cfg.cx); cs = [dA > dB ? 1.75 : f.L - 1.75]; }
+    if (end) { const dA = Math.abs(f.A[0] - cfg.cx), dB = Math.abs(f.B[0] - cfg.cx); cs = [dA > dB ? eIn : f.L - eIn]; }
     else cs = K.bays(0, f.L, 3.9, 1.2, Math.round).map((c, i) => c + Math.sin(i * 2.31 + 0.7) * 0.5);
     cs = cs.filter((c) => c - W / 2 > r.s0 + 0.25 && c + W / 2 < r.s1 - 0.25);
     const doors = (cfg.sideDoors || []).map((d) => onFace(f, d)).filter((s) => s !== null && s > r.s0 + 1 && s < r.s1 - 1);
     const yS = Math.max(y0, ES.GF), yT = TT - 0.45;
     K.wall(B.brick, f, r.s0, r.s1, yS, TT, cs.map((c) => [c - W / 2, yS, c + W / 2, yT]));
     for (const c of cs) strip(f, c, W, yS, yT);
+    if (end && cfg.endStripLime) for (const c of cs) { // limestone surround: the end strip reads as a pale full-height band (photos 01, 05)
+      const a = c - W / 2, b = c + W / 2, e = cfg.endStripLime;
+      fBox(B.lime, f, a - e, a, -0.02, 0.06, yS, yT + 0.1, 1 / 1.5); fBox(B.lime, f, b, b + e, -0.02, 0.06, yS, yT + 0.1, 1 / 1.5);
+      fBox(B.lime, f, a - e, b + e, -0.02, 0.06, yT, yT + 0.25, 1 / 1.5);
+    }
     if (cfg.towerSign && sameEdge(f, cfg.towerSign.a, cfg.towerSign.b) && sOn(f, cfg.towerSign.at) > r.s0 && sOn(f, cfg.towerSign.at) < r.s1) {
       const sg = cfg.towerSign; K.sign(f, sOn(f, sg.at), sg.y, sg.text, sg.h, { o: 0.05, color: sg.color || '#b9b4ab', font: sg.font || 'Optima, "Gill Sans", Futura, sans-serif', weight: '500', spacing: 0.24 });
     }
@@ -134,27 +139,34 @@ export function buildTwin(K, cfg) {
   // ------------------------------------------------------------------ front wing
   // cfg.wing: { tint (panels/canopy), pier (pier tint), win: [y0, y1] upper ribbon, nm } (Shreve: grey metal panel, taller ribbon glazing)
   const WG = cfg.wing || {}, PK = WG.tint || PINK, PT = WG.pier || [1, 0.97, 0.93], WY = WG.win || [4.4, 6.0], WNM = WG.nm ?? 2;
-  const FASC = (f, s0, s1) => { tint(B.cream, PT, () => fBox(B.cream, f, s0, s1, -0.05, 0.28, 6.3, ES.FRONT, 1 / 3)); fRevY(B.dark, f, s0, s1, 6.3, 0.27, 0.0, 1); };
+  const FT = WG.fas || PT; // fascia tint (Shreve: flat dark grey)
+  const FASC = (f, s0, s1) => { tint(B.cream, FT, () => fBox(B.cream, f, s0, s1, -0.05, 0.28, 6.3, ES.FRONT, 1 / 3)); fRevY(B.dark, f, s0, s1, 6.3, 0.27, 0.0, 1); };
   const canopy = (f, s0, s1, y, dep, th = 0.55, posts = []) => {
     tint(B.cream, PK, () => K.canopy(f, s0, s1, y, dep, { th, mat: B.cream, lights: true }));
     fBox(B.dark, f, s0, s1, dep - 0.02, dep + 0.02, y + th, y + th + 0.05, 1); // metal flashing
     for (const s of posts) tint(B.cream, PK, () => fBox(B.cream, f, s - 0.22, s + 0.22, dep - 0.62, dep - 0.18, 0, y, 1 / 3));
   };
+  const SFR = WG.fr ? B[WG.fr] : B.alum; // storefront frame (Shreve: dark bronze)
   const store = (f, s0, s1, o) => {
     const n = Math.max(1, Math.round((s1 - s0) / 4.3)), w = (s1 - s0) / n, piers = Array.from({ length: n + 1 }, (_, i) => s0 + i * w);
     const wins = []; for (let i = 0; i < n; i++) wins.push([piers[i] + 0.3, WY[0], piers[i + 1] - 0.3, WY[1]]);
     tint(B.cream, PK, () => K.wall(B.cream, f, s0, s1, 3.2, 6.3, wins, { k: [1 / 3, 1 / 1.5] }));
-    for (const q of wins) K.window(f, q[0], q[1], q[2], q[3], { dep: 0.14, rev: B.cream, fr: B.frame, nm: WNM, sill: null, v: [5, 7, 1, 5][(R() * 4) | 0] });
+    for (const q of wins) {
+      K.window(f, q[0], q[1], q[2], q[3], { dep: 0.14, rev: B.cream, fr: B.frame, nm: WNM, sill: null, v: [5, 7, 1, 5][(R() * 4) | 0] });
+      if (WG.dk) fq(B.glassT, f, q[0], q[1], q[2], q[3], -0.12); // tinted outer pane: the ribbon reads dark from outside (Shreve photo 01)
+    }
+    const o0 = B.cream.col; B.cream.col = PK; // storefront jambs and soffits in the panel colour
     for (let i = 0; i < n; i++) {
       const a = piers[i] + 0.3, b = piers[i + 1] - 0.3;
       if (o.vest && b > o.vest[0] && a < o.vest[1]) {
-        if (a < o.vest[0] - 0.5) K.store(f, a, o.vest[0], 3.2, { doors: [], dep: 0.35, dI: 6, inter: cfg.inter, fr: B.alum, mw: 1.4, tr: 2.5, soffit: B.cream, jamb: B.cream, ends: [true, false] });
-        if (b > o.vest[1] + 0.5) K.store(f, o.vest[1], b, 3.2, { doors: [], dep: 0.35, dI: 6, inter: cfg.inter, fr: B.alum, mw: 1.4, tr: 2.5, soffit: B.cream, jamb: B.cream, ends: [false, true] });
+        if (a < o.vest[0] - 0.5) K.store(f, a, o.vest[0], 3.2, { doors: [], dep: 0.35, dI: 6, inter: cfg.inter, fr: SFR, mw: 1.4, tr: 2.5, soffit: B.cream, jamb: B.cream, ends: [true, false] });
+        if (b > o.vest[1] + 0.5) K.store(f, o.vest[1], b, 3.2, { doors: [], dep: 0.35, dI: 6, inter: cfg.inter, fr: SFR, mw: 1.4, tr: 2.5, soffit: B.cream, jamb: B.cream, ends: [false, true] });
         continue;
       }
       const ds = (o.doors || []).filter((d) => d > a + 1 && d < b - 1);
-      K.store(f, a, b, 3.2, { doors: ds, dep: 0.35, dI: 6, inter: cfg.inter, fr: B.alum, mw: 1.4, tr: 2.5, soffit: B.cream, jamb: B.cream });
+      K.store(f, a, b, 3.2, { doors: ds, dep: 0.35, dI: 6, inter: cfg.inter, fr: SFR, mw: 1.4, tr: 2.5, soffit: B.cream, jamb: B.cream });
     }
+    B.cream.col = o0;
     for (const s of piers) tint(B.cream, PT, () => fBox(B.cream, f, s - 0.3, s + 0.3, -0.05, 0.32, 0, 6.3, 1 / 3));
     K.farFace('es-front' + (cfg.wing ? 'g' : ''), { wall: WG.far || '#d2c4b6', wins: [[0.07, 0.86, 0.63, 0.86, '#3a434c'], [0.07, 0.86, 0.02, 0.44, '#4a5560']] }, f, s0, s1, 0, ES.FRONT, w, ES.FRONT, 0.33);
   };

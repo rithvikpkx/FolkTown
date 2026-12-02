@@ -48,6 +48,7 @@ const cYb = (th) => 13.8 + 4.6 * cT(th) ** 2, cYf = (th) => 14.1 + 8.2 * cT(th) 
 const cRb = (th) => RB(th) + 0.5 - (th > T3 ? 1.5 : 0);
 
 const FDP = 1.5; // canopy fascia depth (photo 02: deep grey metal fascia band)
+const PBG = [0.4, 0.47, 0.53]; // press-box glass: pale sky-reflecting blue-grey with light blinds (photos 02/13 read bright, not dark)
 
 export async function build(G = {}) {
   const { baseY, low } = SP.site(G, SITE, 10);
@@ -65,13 +66,13 @@ export async function build(G = {}) {
     brick: pbr('bricks085', { color: 0xe0a58f, ns: 0.9 }),
     pad: std({ color: 0x1b2029, roughness: 0.85 }),
     roofB: SP.corrMat(0x9ba7b4),
-    under: SP.corrMat(0xd9dcdf, { rough: 0.6, metal: 0.2 }),
+    under: (() => { const m = SP.corrMat(0xe6e8ea, { rough: 0.55, metal: 0.1 }); if (m.emissive) m.emissive.setHex(0x5a5d61); return m; })(), // pale soffit: bounce light keeps it light grey from below (photos 02/13)
     roofTop: std({ color: 0xbfc3c6, metalness: 0.5, roughness: 0.45 }),
     pyr: SP.corrMat(0x3e4449, { rough: 0.45, metal: 0.6 }),
     pole: std({ color: 0xe8c22a, roughness: 0.6 }),
     gold: std({ color: 0xc8a45a, metalness: 0.5, roughness: 0.4 }),
     dugTxt: SP.textMat(1024, 300, 'BOILERMAKERS', { bg: '#1d2027', color: '#f4f4f0', font: 'bold 128px Arial' }),
-    letters: SP.textMat(2048, 180, 'ALEXANDER FIELD', { color: '#fff9ea', stroke: '#6b5a3a', lw: 3, font: 'bold 156px Georgia' }),
+    letters: SP.textMat(2048, 180, 'ALEXANDER FIELD', { color: '#ffffff', font: 'bold 150px "Helvetica Neue", Arial, sans-serif' }),
     script: SP.textMat(1024, 300, 'Purdue', { color: '#111113', stroke: '#ece6d2', lw: 16, font: 'italic bold 236px "Brush Script MT", "Snell Roundhand", Georgia, cursive', mat: { polygonOffset: true, polygonOffsetFactor: -5, polygonOffsetUnits: -5 } }),
     nums: SP.canvasMat(1536, 256, (c) => { c.font = 'bold 190px Arial Black, Arial'; c.textAlign = 'center'; c.textBaseline = 'middle'; c.fillStyle = '#f1f1ee'; ['340', '368', '408', '369', '330', 'B1G'].forEach((n, i) => c.fillText(n, 128 + i * 256, 132, 240)); }, { mat: { transparent: true, alphaTest: 0.4 } }),
     board: SP.emissiveMat(1024, 720, drawBoard, { glow: 0.6 }),
@@ -159,8 +160,10 @@ export async function build(G = {}) {
     const j1 = K.face(P(RB(T1) - 1.5, T1), rayHit(T1, OUTER), [-Math.sin(T1 * D2R), Math.cos(T1 * D2R)]); K.wall(B.brick, j1, 0, 3.9, j1.L, 13.5, [], BSU, BSV);
     const j3 = K.face(P(RB(T3) - 1.5, T3), rayHit(T3, OUTER), [Math.sin(T3 * D2R), -Math.cos(T3 * D2R)]); K.wall(B.brick, j3, 0, 3.9, 3.0, 18.0, [], BSU, BSV); K.wall(B.brick, j3, 1.5, 12.6, j3.L, 18.0, [], BSU, BSV);
   }
-  // "ALEXANDER FIELD" letters on the main block above the press box
-  SP.decal(B.letters, arcPts(114, 161, (th) => RB(th), 1.5), 10.62, 12.5, 0.05);
+  // "ALEXANDER FIELD": white bold sans capitals on the brick band between the press-box glazing and the canopy (photos 02/13),
+  // centred on the main block, ~1.2 m caps; canvas aspect 2048:180 kept over a 1.5 m band -> ~17 m of arc
+  { const L = 17.1, rm = RB((T1 + T3) / 2), half = (L / 2 / rm) / D2R, tc = (T1 + T3) / 2;
+    SP.decal(B.letters, arcPts(tc - half, tc + half, (th) => RB(th), 1.0), 10.85, 12.35, 0.05); }
 
   function innerFace(a, b, bl) {
     const f = K.face(a, b, sub(HOME, lerp2(a, b, 0.5))), L = f.L, top = bl.h + 0.6;
@@ -174,9 +177,9 @@ export async function build(G = {}) {
     B.brick.q(f.P(arc0, arcY, 0), f.P(arc1, arcY, 0), f.P(arc1, arcY, -1.4), f.P(arc0, arcY, -1.4), BSU, BSV);
     K.blk(B.stone, f, 0, 7.35, L, 7.8, 0, 0.1);
     K.blk(B.stone, f, 0, 3.9, L, 4.1, 0, 0.05);
-    K.curtain(f, 0, gl0, L, gl1, { bay: L / Math.max(1, Math.round(L / 1.6)), dep: 0.12, mbuf: B.white, rows: [9.6], tint: [0.16, 0.2, 0.24] });
+    K.curtain(f, 0, gl0, L, gl1, { bay: L / Math.max(1, Math.round(L / 1.6)), dep: 0.12, mbuf: B.white, rows: [9.6], tint: PBG, blinds: 0.45 });
     K.blk(B.stone, f, 0, gl1, L, gl1 + 0.18, 0, 0.08);
-    if (bl.h > 15) K.curtain(f, 0.5, 11.6, L - 0.5, 14.4, { bay: (L - 1) / Math.max(1, Math.round((L - 1) / 1.6)), dep: 0.15, mbuf: B.white, tint: [0.16, 0.2, 0.24] });
+    if (bl.h > 15) K.curtain(f, 0.5, 11.6, L - 0.5, 14.4, { bay: (L - 1) / Math.max(1, Math.round((L - 1) / 1.6)), dep: 0.15, mbuf: B.white, tint: PBG, blinds: 0.45 });
   }
   function outerFace(a, b, h) {
     const f = K.face(a, b, sub(lerp2(a, b, 0.5), HOME)), L = f.L, top = h + 0.6;
@@ -454,8 +457,10 @@ export async function build(G = {}) {
 
   // ================= LF berm (photo 13): lawn slope between the LF foul wall and the clubhouse walk =================
   // inner edge 0.8 m off the foul wall / LF corner wall, outer edge 2.5 m off the clubhouse east faces; walk-mode floor below
-  const BZ0 = -1223.4, BZ1 = -1173, BS = [0, 0.1, 0.7, 0.88, 1], BH = [0.05, 0.3, 1.05, 1.15, 0.05];
-  const bermIn = (z) => (z <= -1203.3 ? -2346.0 : -2346.0 - 0.1608 * (z + 1203.3));
+  // round 5: people sit at the foot of the wall with ~0.5 m of its back still showing (photo 13), then the lawn climbs steeply
+  // to ~1.9 m at the crest, so berm sitters look down over the wall onto the field; short steep back slope to the clubhouse walk
+  const BZ0 = -1223.4, BZ1 = -1173, BS = [0, 0.1, 0.55, 0.72, 1], BH = [0.25, 0.4, 1.7, 1.9, 0.08];
+  const bermIn = (z) => (z <= -1203.3 ? -2345.25 : -2345.25 - 0.1608 * (z + 1203.3));
   const bermOut = (z) => (z <= -1201.2 ? -2354.0 - 0.1630 * (z + 1230.85) : -2359.33 - 0.1693 * (z + 1200.15)) + 2.5;
   const bermH = (s) => { for (let i = 0; i + 1 < BS.length; i++) if (s <= BS[i + 1]) { const t = (s - BS[i]) / (BS[i + 1] - BS[i]); return BH[i] + (BH[i + 1] - BH[i]) * t; } return BH[BH.length - 1]; };
   {
@@ -492,12 +497,13 @@ export async function build(G = {}) {
 
   // tree belt north of the road beyond the outfield (aerial: z -1312..-1284), deterministic jitter
   const trees = []; { let sd = 7; const rnd = () => ((sd = (sd * 16807) % 2147483647) / 2147483647);
-    // mixed woodland edge: irregular spacing, spruce clumps, big oaks over small pears/lindens, scales 0.6..1.55 (no lollipop rows)
-    for (let x = -2418; x < -2205; x += 5 + rnd() * 5.5) for (const z0 of [-1287, -1296, -1305]) {
-      if (rnd() < 0.12) continue; const r = rnd(), clump = Math.sin(x * 0.045) > 0.55;
+    // mixed woodland edge: irregular spacing, spruce clumps, big oaks over small pears/lindens, scales 0.6..1.55 (no lollipop rows);
+    // round 5: five staggered rows 3.5..8 m apart so the belt reads as a solid wood behind the outfield
+    for (const [k, z0] of [-1284, -1290.5, -1297, -1303.5, -1310].entries()) for (let x = -2420 + k * 1.7; x < -2203; x += 3.6 + rnd() * 4.2) {
+      if (rnd() < 0.05) continue; const r = rnd(), clump = Math.sin(x * 0.045 + k * 0.4) > 0.55;
       const sp = clump && r < 0.7 ? 'spruce' : r < 0.3 ? 'oak' : r < 0.5 ? 'maple' : r < 0.66 ? 'linden' : r < 0.8 ? 'locust' : r < 0.9 ? 'pear' : 'spruce';
       const sc = sp === 'pear' ? 0.6 + rnd() * 0.3 : sp === 'oak' ? 0.95 + rnd() * 0.6 : 0.7 + rnd() * 0.65;
-      trees.push([x + (rnd() - 0.5) * 6, z0 + (rnd() - 0.5) * 6, sp, sc]);
+      trees.push([x + (rnd() - 0.5) * 3.5, z0 + (rnd() - 0.5) * 4.5, sp, sc]);
     }
     // beyond the LF/LCF wall (clear of the bullpen, light tower and videoboard) and along the SE walk (photo 07, aerial)
     const NEAR_SP = ['oak', 'maple', 'linden', 'spruce', 'locust', 'oak', 'pear', 'maple', 'spruce'];

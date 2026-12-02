@@ -97,7 +97,6 @@ export async function build(G = {}) {
       }
     }
     if (nb >= 1) {
-      const s0 = (L - nb * 3.3) / 2;
       for (const [y0, y1] of FLOORS) {
         wall(NB.stone, o(ea, 0.09), o(eb, 0.09), y0 - 0.32, y0, n, 0.5, c.cope);
         wall(NB.stone, o(ea, 0.09), o(eb, 0.09), y1, y1 + 0.3, n, 0.5, c.cope);
@@ -107,9 +106,10 @@ export async function build(G = {}) {
           qn(NB.sash, [pa[0], y0, pa[1]], [pb[0], y0, pb[1]], [pb[0], y1, pb[1]], [pa[0], y1, pa[1]], [n[0], 0, n[1]], [[0, 0], [1, 0], [1, 1], [0, 1]]);
         }
       }
-      // basement lights in the limestone base
-      for (let k = 0; k < nb; k++) {
-        const s = s0 + k * 3.3 + 0.9, e = s + 1.5;
+      // basement lights in the limestone base (3.3 m rhythm, kept inside the wall: nb counts 2.75 m sash bays)
+      const nl = Math.floor((L - 1.2) / 3.3), sl = (L - nl * 3.3) / 2;
+      for (let k = 0; k < nl; k++) {
+        const s = sl + k * 3.3 + 0.9, e = s + 1.5;
         const pa = o([a[0] + t[0] * s, a[1] + t[1] * s], 0.03), pb = o([a[0] + t[0] * e, a[1] + t[1] * e], 0.03);
         if (Math.min(ter(...pa), ter(...pb)) > 0.9) continue;
         qn(NB.glass, [pa[0], 1.0, pa[1]], [pb[0], 1.0, pb[1]], [pb[0], 1.9, pb[1]], [pa[0], 1.9, pa[1]], [n[0], 0, n[1]]);

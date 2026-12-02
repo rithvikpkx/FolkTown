@@ -14,6 +14,10 @@ const flatParam = () => {
   try { return typeof location !== 'undefined' && new URLSearchParams(location.search).get('flat') === '1' } catch { return false }
 }
 
+const vexParam = () => {
+  try { const v = typeof location !== 'undefined' ? +new URLSearchParams(location.search).get('vex') : 0; return v > 0.5 && v <= 3 ? v : 1 } catch { return 1 }
+}
+
 function median(a) {
   if (!a.length) return 0
   const s = Float64Array.from(a).sort()
@@ -229,7 +233,11 @@ export async function loadTerrain(base, opts = {}) {
     const meta = await (await fetch(base + 'terrain.json')).json()
     const lvs = meta.levels?.length ? meta.levels : [{ ...meta, file: 'terrain-rg16.png' }]
     const hs = await Promise.all(lvs.map((l) => fetchRG16(base + (l.file || 'terrain-rg16.png'), l)))
-    const top = { ...lvs[0], blend: meta.blend, datumNAVD88: meta.datumNAVD88, minY: meta.minY ?? lvs[0].minY, maxY: meta.maxY ?? lvs[0].maxY }
+    // ?vex=k (opt-in, experimental): vertical exaggeration about the Bell Tower datum, applied before any pad flattening
+    // so every consumer (heightAt, liftBase, flattenPoly, physics) sees the same scaled field
+    const vex = opts.vex ?? vexParam()
+    if (vex !== 1) for (const h of hs) for (let i = 0; i < h.length; i++) h[i] *= vex
+    const top = { ...lvs[0], blend: meta.blend, datumNAVD88: meta.datumNAVD88, minY: (meta.minY ?? lvs[0].minY) * vex, maxY: (meta.maxY ?? lvs[0].maxY) * vex, vex }
     return createTerrain(top, hs[0], { levels: lvs.slice(1).map((m, i) => ({ meta: m, heights: hs[i + 1] })) })
   } catch (e) {
     console.warn('[terrain] load failed, using flat ground', e)

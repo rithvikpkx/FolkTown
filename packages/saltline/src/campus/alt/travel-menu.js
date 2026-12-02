@@ -14,13 +14,16 @@ export const CATS = ['Aerial overviews', 'Academic', 'Libraries', 'Residence hal
 const LABEL_OF = {
   aquatic: 'Morgan J. Burke Aquatic Center', owen: 'Owen Hall', tarkington: 'Tarkington Hall', cl50: 'CL50 (Class of 1950)',
   beering: 'Beering Hall', hovde: 'Hovde Hall', krannert: 'Krannert Building', wetherill: 'Wetherill Laboratory of Chemistry',
-  'heavilon-site': 'Heavilon Hall', 'university-hall': 'University Hall',
+  'heavilon-site': 'Heavilon Hall', 'university-hall': 'University Hall', 'south-hall': 'South Hall',
+  arms: 'Neil Armstrong Hall of Engineering', bhee: 'Brown Family Hall of Electrical Engineering (BHEE)',
+  dsai: 'Hall of Data Science and AI (DSAI)', msee: 'Materials Science and Electrical Engineering (MSEE)',
+  phys: 'Physics Building', potr: 'Potter Engineering Center', 'stanley-coulter': 'Stanley Coulter Hall',
 };
 
 // hotspot module id -> category (anything else: the module's view.category, else rules on the label, else Academic)
 const CAT_OF = {
   walc: 'Libraries', hicks: 'Libraries',
-  honors: 'Residence halls', windsor: 'Residence halls', wiley: 'Residence halls', tss: 'Residence halls', 'cary-quad': 'Residence halls', 'third-west': 'Residence halls', owen: 'Residence halls', tarkington: 'Residence halls',
+  honors: 'Residence halls', windsor: 'Residence halls', wiley: 'Residence halls', tss: 'Residence halls', 'cary-quad': 'Residence halls', 'third-west': 'Residence halls', owen: 'Residence halls', tarkington: 'Residence halls', hillenbrand: 'Residence halls', 'south-hall': 'Residence halls',
   mackey: 'Athletics & Rec', cordova: 'Athletics & Rec', aquatic: 'Athletics & Rec',
   union: 'Landmarks', belltower: 'Landmarks', 'engineering-fountain': 'Landmarks', 'loeb-fountain': 'Landmarks', 'memorial-mall': 'Landmarks', 'stadium-mall': 'Landmarks', slayter: 'Landmarks', bcc: 'Landmarks',
 };
@@ -35,6 +38,9 @@ const RULES = [
 export function categoryOf(v) {
   if (v.cat) return v.cat;
   if (CAT_OF[v.id]) return CAT_OF[v.id];
+  // a hero module that took over a context place keeps the place's category
+  const pl = PLACES.find((q) => q.id === v.id);
+  if (pl && pl.cat) return pl.cat;
   const s = `${v.id} ${v.label || ''}`;
   for (const [re, c] of RULES) if (re.test(s)) return c;
   return 'Academic';
@@ -107,7 +113,9 @@ const inPoly = (poly, x, z) => { let c = false; for (let i = 0, j = poly.length 
 const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]);
 /** comparable name: lower case, no parenthetical, no "the" / "hall" noise */
 const norm = (s) => String(s).toLowerCase().replace(/\([^)]*\)/g, ' ').replace(/\b(the|hall|building|center|centre)\b/g, ' ').replace(/[^a-z0-9]+/g, ' ').trim();
-const pretty = (id) => String(id).replace(/^props-/, '').replace(/(^|-)([a-z])/g, (m, a, c) => (a ? ' ' : '') + c.toUpperCase());
+// last resort for a module nobody named: building codes (2-4 letters, e.g. "msee") read as codes, other ids title-cased
+const pretty = (id) => /^[a-z]{2,4}\d*$/.test(String(id)) ? String(id).toUpperCase()
+  : String(id).replace(/^props-/, '').replace(/(^|-)([a-z])/g, (m, a, c) => (a ? ' ' : '') + c.toUpperCase());
 
 /** resolve the context places against the zone: [{ id, label, cat, status:'context', c, x, z, yaw }] */
 export function resolvePlaces(G, zone, nav, list) {
@@ -314,6 +322,9 @@ export function installTravelMenu(G, { getEntries, travel, getCurrent }) {
  *  zone building under its centre, else the id in title case */
 export function labelFor(G, v) {
   if (LABEL_OF[v.id]) return LABEL_OF[v.id];
+  // a hero module that took over a context place (ross-ade, hillenbrand, wiley-dining…) keeps the place's full name
+  const pl = PLACES.find((q) => q.id === v.id);
+  if (pl && pl.label) return pl.label;
   const zone = zoneOf(G.level);
   if (zone && v.c) {
     const named = (zone.colliders || []).filter((a) => a.name && a.poly && a.poly.length > 2 && !/^building$/i.test(a.name));

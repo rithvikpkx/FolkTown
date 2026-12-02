@@ -56,7 +56,7 @@ const distOut = (f, p) => (p[0] - f.A[0]) * f.n[0] + (p[1] - f.A[1]) * f.n[1];
 export async function build(G = {}, zone = {}) {
   void zone;
   const K = makeKit(1301), { B, R } = K;
-  K.M.brick.color.setRGB(0.63, 0.45, 0.39); K.M.brickD.color.setRGB(0.46, 0.35, 0.32); // red-brown brick of the photos (texture reads pink raw)
+  K.M.brick.color.setRGB(0.55, 0.385, 0.33); K.M.brickD.color.setRGB(0.42, 0.32, 0.29); // darker red-brown brick of the photos (texture reads pink raw)
   const baseY = K.base(G, SHARED_HILL);
   const others = PARTS.map((p) => ({ ring: p.ring, top: EXPO[p.t] }));
   const BAND = B.brickD, BANDC = [0.66, 0.6, 0.58]; // dark striped courses (base blocks) and faint soldier courses (slabs)
@@ -73,6 +73,28 @@ export async function build(G = {}, zone = {}) {
     fBox(B.pre, f, a - 0.06, b + 0.06, o, 0.07, y0 - 0.14, y0, 1 / 2);
   };
   // ---- side door with a small dark metal canopy
+  const CHO = -0.14; // window-channel recess depth
+  // punched slab window at wall offset o0 (0 = face, CHO = inside a recessed channel): reveals, glass, bronze frame, transom
+  const winO = (f, s0, y0, s1, y1, o0, { nm = 0, tr = 0, v } = {}) => {
+    const dep = 0.16, o = o0 - dep, t = 0.05;
+    K.reveals(B.brick, f, s0, y0, s1, y1, dep, o0);
+    K.glassQ(f, s0, y0, s1, y1, o, v);
+    fq(B.frame, f, s0, y0, s1, y0 + t, o + 0.03); fq(B.frame, f, s0, y1 - t, s1, y1, o + 0.03); fq(B.frame, f, s0, y0, s0 + t, y1, o + 0.03); fq(B.frame, f, s1 - t, y0, s1, y1, o + 0.03);
+    for (let i = 1; i <= nm; i++) { const s = s0 + ((s1 - s0) * i) / (nm + 1); fq(B.frame, f, s - 0.025, y0, s + 0.025, y1, o + 0.035); }
+    if (tr) fq(B.frame, f, s0, tr - 0.025, s1, tr + 0.025, o + 0.035);
+  };
+  // continuous dark storefront glazing (octagon lounges, photo hl-1): tinted glass over a dark interior, thin bronze mullions
+  const darkStore = (f, a, y0, b, y1) => {
+    const dep = 0.7, o = -0.14, n = Math.max(1, Math.round((b - a) / 1.5));
+    K.reveals(B.brick, f, a, y0, b, y1, dep);
+    fq(B.dark, f, a, y0, b, y1, -dep, 1, 1, 0, [0.32, 0.31, 0.3]);
+    B.ifloor.q(f.P(a, y0 + 0.01, o), f.P(b, y0 + 0.01, o), f.P(b, y0 + 0.01, -dep), f.P(a, y0 + 0.01, -dep), 0.5, 0.5);
+    fq(B.glassT, f, a, y0, b, y1, o);
+    const oo = o + 0.03;
+    fBox(B.frame, f, a, b, oo - 0.03, oo + 0.04, y0, y0 + 0.08, 1); fBox(B.frame, f, a, b, oo - 0.03, oo + 0.04, y1 - 0.08, y1, 1);
+    for (let i = 0; i <= n; i++) { const s = a + ((b - a) * i) / n; fBox(B.frame, f, s - 0.035, s + 0.035, oo - 0.03, oo + 0.04, y0, y1, 1); }
+    fBox(B.pre, f, a - 0.04, b + 0.04, -0.15, 0.06, y0 - 0.1, y0, 1 / 2);
+  };
   const sideDoor = (f, sc) => {
     const a = sc - 0.95, b = sc + 0.95, y1 = 2.35;
     K.reveals(B.brick, f, a, 0, b, y1, 0.25);
@@ -103,21 +125,39 @@ export async function build(G = {}, zone = {}) {
         if (!cs.length && L >= 2.4) cs = [(r.s0 + r.s1) / 2];
         const doorS = doorsHere.map(([, s]) => s).filter((s) => s > r.s0 && s < r.s1);
         for (let k = 0; k < nf; k++) {
-          const yb = fy(k), sill = yb + (k === 0 ? 0.95 : 0.8), head = yb + (k === 0 ? 2.65 : 2.35);
+          const yb = fy(k), sill = yb + (k === 0 ? 0.9 : 0.7), head = yb + (k === 0 ? 2.7 : 2.45);
           if (sill < y0 + 0.3 || head > top - 0.3) continue;
           bands.push([sill - 0.1, sill, BANDC], [head + 0.25, head + 0.35, BANDC]);
           for (const c of cs) {
             if (k === 0 && doorS.some((s) => Math.abs(s - c) < 2.4)) continue;
             const v = GV[(R() * GV.length) | 0]; // photos: uniform grey-blue glass, mostly blinds half down
-            if (pair) { wins.push([c - 1.6, sill, c - 0.7, head, { v }], [c + 0.7, sill, c + 1.6, head, { v: GV[(R() * GV.length) | 0] }]); }
-            else if (p.t === 'tower' && L > 3) wins.push([c - 0.8, sill, c + 0.8, head, { v, nm: 1 }]);
-            else wins.push([c - 0.45, sill, c + 0.45, head, { v }]);
+            if (pair) { wins.push([c - 1.65, sill, c - 0.6, head, { v, k }], [c + 0.6, sill, c + 1.65, head, { v: GV[(R() * GV.length) | 0], k }]); }
+            else if (p.t === 'tower' && L > 3) wins.push([c - 0.85, sill, c + 0.85, head, { v, nm: 1, k }]);
+            else wins.push([c - 0.45, sill, c + 0.45, head, { v, k }]);
           }
         }
+        // photos (hl-6): each window column sits in a recessed vertical brick channel from the 2nd floor to under the parapet
+        const CH = pair ? 1.95 : p.t === 'tower' && L > 3 ? 1.15 : 0, chans = [];
+        if (CH) for (const c of cs) {
+          const col = wins.filter((w) => w[4].k >= 1 && w[0] >= c - CH && w[2] <= c + CH);
+          if (col.length >= 2) chans.push([c - CH, Math.min(...col.map((w) => w[1])) - 0.4, c + CH, Math.max(...col.map((w) => w[3])) + 0.45]);
+        }
+        const inCh = (w) => chans.find((h) => w[0] >= h[0] && w[2] <= h[2] && w[1] >= h[1] && w[3] <= h[3]);
         for (const s of doorS) wins.push([s - 0.95, 0, s + 0.95, 2.35, { skip: true }]);
         const real = wins.filter((w) => !w[4]?.skip);
-        K.wall(B.brick, f, r.s0, r.s1, y0, top + PH, wins, { bands });
-        for (const w of real) K.window(f, w[0], w[1], w[2], w[3], { dep: 0.16, rev: B.brick, fr: B.frame, tr: w[1] + (w[3] - w[1]) * 0.42, nm: w[4].nm || 0, sill: null, v: w[4].v });
+        K.wall(B.brick, f, r.s0, r.s1, y0, top + PH, [...wins.filter((w) => !inCh(w)), ...chans], { bands });
+        for (const h of chans) {
+          K.reveals(B.brick, f, h[0], h[1], h[2], h[3], -CHO);
+          K.wall(B.brick, f, h[0], h[2], h[1], h[3], real.filter((w) => inCh(w) === h), { o: CHO, bands });
+          fBox(B.pre, f, h[0], h[2], CHO, CHO + 0.05, h[1], h[1] + 0.06, 1 / 2);
+        }
+        for (const w of real) winO(f, w[0], w[1], w[2], w[3], inCh(w) ? CHO : 0, { tr: w[1] + (w[3] - w[1]) * 0.42, nm: w[4].nm || 0, v: w[4].v });
+        // stepped parapet corners (photo hl-6): brick piers rising above the coping at the slab's outer corners
+        if (r.h === 0 && L > 5) for (const [e0, e1, atEnd] of [[r.s0, r.s0 + 2.1, r.s0 < 0.05], [r.s1 - 2.1, r.s1, r.s1 > f.L - 0.05]]) {
+          if (!atEnd) continue;
+          fBox(B.brick, f, e0, e1, -0.32, 0, top + PH, top + PH + 0.8, 1);
+          fBox(B.pre, f, e0 - 0.03, e1 + 0.03, -0.35, 0.04, top + PH + 0.8, top + PH + 0.9, 1 / 2);
+        }
         for (const s of doorS) sideDoor(f, s);
         // shallow recessed panel joints between the suite pairs (thin vertical breaks in the photos)
         if (pair && cs.length > 1) for (let i = 0; i + 1 < cs.length; i++) { const s = (cs[i] + cs[i + 1]) / 2; fq(B.brick, f, s - 0.04, y0, s + 0.04, top + PH - 0.3, 0.005, ...K.KB.brick, 0, [0.55, 0.5, 0.48]); }
@@ -227,9 +267,9 @@ export async function build(G = {}, zone = {}) {
       for (const r of runs) {
         if (r.h > 0) continue;
         const L = r.s1 - r.s0; if (L < 0.4) continue;
-        const ws = L > 4.6 ? [[(r.s0 + r.s1) / 2 - Math.min(2.1, L / 2 - 0.8), 0.6, (r.s0 + r.s1) / 2 + Math.min(2.1, L / 2 - 0.8), 2.95]] : [];
+        const ws = L > 2.2 ? [[r.s0 + 0.4, 0.4, r.s1 - 0.4, 2.95]] : [];
         K.wall(B.brick, f, r.s0, r.s1, 0, LOW, ws, { bands: [...stripes(0, 2.95), [2.95, 3.08, BAND], [4.12, 4.3, BAND]] });
-        for (const w of ws) latWin(f, w[0], w[1], w[2], w[3]);
+        for (const w of ws) darkStore(f, w[0], w[1], w[2], w[3]);
         K.mansard(f, r.s0, r.s1, LOW, MANS, 0.06, -0.32);
         fBox(B.seam, f, r.s0, r.s1, -0.02, 0.1, LOW - 0.06, LOW + 0.04, 1);
         K.farFace('hb-low', { wall: '#8a4a3c', win: '#23282d', wins: [[0.12, 0.76, 0.14, 0.68]], band: '#6a3a30' }, f, r.s0, r.s1, 0, LOW, 4.9, LOW);

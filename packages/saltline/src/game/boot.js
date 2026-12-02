@@ -57,6 +57,7 @@ __late_audio.vT(vT); __late_audio.gT(gT);
     (xT && (xT.textContent = n), vT && (vT.style.width = Math.round(e * 100) + "%"), await lL());
   }
   export async function cL() {
+    (window.__bootT || (window.__bootT = {})).start = Math.round(performance.now());
     let n = Object.fromEntries(new URLSearchParams(location.search)),
       __w = (import.meta.env.VITE_WALK && n.walk == null && (n.walk = "1"), n.walk === "0" ? delete n.walk : n.walk && (n.noaudio = "1")),
       e = !!n.bench || location.hash === "#bench";
@@ -92,6 +93,7 @@ __late_audio.vT(vT); __late_audio.gT(gT);
         t[p] = Sr[p]();
       }
       let y = performance.now() - v;
+      ((window.__bootT || (window.__bootT = {}))[p] = Math.round(y)); // load timeline (tools/alt-world-perf.mjs)
       y > 150 && console.log(`[boot] ${p} ${y.toFixed(0)}ms`);
     }
     if (
@@ -203,11 +205,14 @@ __late_audio.vT(vT); __late_audio.gT(gT);
         }
     }
     await fa("Waiting for golden hour", 0.92);
+    const __lr = performance.now();
+    (window.__bootT || (window.__bootT = {})).levelBuilt = Math.round(__lr);
     try {
       await t.render.onLevelReady();
     } catch (p) {
       console.error("[boot] render.onLevelReady failed: " + ((p && p.stack) || p));
     }
+    ((window.__bootT.onLevelReady = Math.round(performance.now() - __lr)), (window.__bootT.levelReadyAt = Math.round(performance.now())));
     let a = 0;
     if (
       ((window.__stats = () => ({
@@ -294,7 +299,7 @@ __late_audio.vT(vT); __late_audio.gT(gT);
         } catch (v) {
           h.err.render || ((h.err.render = 1), console.error("[loop] render.frame threw: " + ((v && v.stack) || v)));
         }
-        (t.input.endFrame && t.input.endFrame(), window.__frames++, window.__frames === 2 && (window.__ready = !0));
+        (t.input.endFrame && t.input.endFrame(), window.__frames++, window.__frames <= 2 && (window.__bootT["frame" + window.__frames] = Math.round(performance.now())), window.__frames === 2 && (window.__ready = !0));
       }));
   }
   export function uL(n) {

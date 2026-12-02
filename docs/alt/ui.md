@@ -97,6 +97,18 @@ Fixed the empty whole-map view (`cam.updateProjectionMatrix()` was never called 
 Cost at full extent: build 190–300 ms (5485 buildings), radar render 0.2–0.3 ms CPU (≈1 ms with GPU sync), 6 draw
 calls, ≈849k triangles incl. shadow pass. Rebuild on map growth ≈100 ms.
 
+Re-checked on 1 December (shots `alt-mm-r11l*`, `r12*`, `r13*`: radar, wide radar and big map at the airport, Ross-Ade,
+the far west fields, the NE houses, the Union and Windsor; whole-map and campus views; the Wabash corner) in 3D, LIGHT
+and DARK. One gap found and fixed: hotspots whose solids are only thin wall pieces (Mackey's dome, also the Armory
+and Bechtel) left a hole in the map where the building is; their declared `footprints` are now drawn as hero buildings
+wherever the solids cover under 35 % of them (5517 buildings).
+
+Frame cost, measured in the game (uncapped rAF, minimap shown vs hidden, alternated three times each, in
+`tools/alt-minimap-shots.mjs`): 6.27 vs 6.29 ms, 7.82 vs 8.08 ms, 9.19 vs 9.25 ms per frame in three runs, i.e. no
+measurable cost (the radar renders at 30 Hz, 0.1–0.3 ms CPU per render; the noise between runs is the shared machine).
+Atlas: build 180–240 ms per palette (lazily, first time it is shown), whole-map redraw 0.6–1.2 ms, only when the view
+changes.
+
 ## Atlas style for the big map
 
 `B` (or the 3D | LIGHT | DARK switch, top right of the M view) cycles the 3D map and two flat street atlases after the
@@ -130,6 +142,11 @@ module are matched to zone names (CONTEXT, ≈50). Each place is listed once (sa
 listed entry is skipped). While flying, T offers aerial views of every place (Enter) or street level (Shift+Enter);
 eight aerial overviews start in fly mode (Y lands). Test: `tools/alt-travel-test.mjs` (also `MODE=walk`): every entry
 walkable, proper names, no duplicates.
+
+Name resolution for a module: its `view.label`, else the viewpoints.json TABLE, else `LABEL_OF`, else the PLACES entry with
+the same id (so a hero module that replaces a context place, e.g. `ross-ade`, `hillenbrand`, `wiley-dining`, keeps the
+place's full name and category), else the named zone footprint under or nearest its centre, else the id (2–4 letter
+ids read as building codes, e.g. `MSEE`). Teams can skip all of this by giving their `view` a `label`.
 
 ## Assets
 

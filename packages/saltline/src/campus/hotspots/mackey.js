@@ -411,6 +411,7 @@ export async function build(G = {}, zone = {}) {
   };
 
   const PO = 2.8; // SW portico canopy projection beyond the base wall (commons-mackey-02)
+  let plazaPoly = null; // SW plaza paving (world [x,z]); also cleared of world trees
   const extColliders = []; // world [[x,z]..] polys, y0, y1 -> K.collide once the interior kit exists
   for (let i = 0; i < 23; i++) {
     const a = E[i], b = E[i + 1], F = edgeFace(a, b, BASE), L = F.L;
@@ -493,7 +494,7 @@ export async function build(G = {}, zone = {}) {
   {
     // chord across the convex portico arc: edgeFace would flip it inward, so orient straight off the arena centre
     const F = face(E[13], E[16], C);
-    const plazaPoly = [
+    plazaPoly = [
       F.P(-3.5, 0, 0.1).filter((_, k) => k !== 1),
       F.P(F.L + 3.5, 0, 0.1).filter((_, k) => k !== 1),
       F.P(F.L + 7, 0, 17).filter((_, k) => k !== 1),
@@ -1082,7 +1083,7 @@ export async function build(G = {}, zone = {}) {
     id: 'mackey',
     replaces: ['way/74144839', 'way/195521218'],
     footprints: [MACKEY_RING, BASE, WING],
-    clear: [MACKEY_RING, BASE, WING],
+    clear: [MACKEY_RING, BASE, WING, plazaPoly],
     terrainAware: true,
     group,
     solids: fin.solids,

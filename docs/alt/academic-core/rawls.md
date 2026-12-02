@@ -5,16 +5,17 @@ Textures: `packages/saltline/public/campus/hifi/rawls/` (brick col/nrm/rgh, ston
 
 ## What is built
 
-- **State Street block** (x 331.7…387.0, z 378.4; east block to x 400.4): buff limestone ashlar, a ground storey (top 4.9 m) of storefront glazing in deep stone frames, four upper floors at a 3.92 m pitch with paired punched windows, a stone cornice band and parapet at 21.3 m.
+- **State Street block** (x 331.7…387.0, z 378.4; east block to x 400.4): buff limestone ashlar, a ground storey (top 4.9 m) of storefront glazing (3.9 m bays) in deep stone frames, four upper floors at a 3.92 m pitch with eight larger paired windows at a 5.75 m pitch (polish round: fewer, larger openings per photo 01), a stone cornice band and parapet at 21.3 m.
 - **Green bay**: the projecting sea-green glass bay on the north face (x 333.0…336.6) with its stone surround.
 - **West entrance** (Grant St side, z 380…384): recessed glazed entry, flat metal canopy, and the "RAWLS HALL" letters (canvas sign on unit UVs with alpha blend).
-- **Glass tower** on the Grant St corner (x 323.2…331.7, z 385.6…393.4): flat light curtain glass with horizontal aluminium sun fins per floor.
+- **Glass tower** on the Grant St corner (x 323.2…331.7, z 385.6…393.4): the curtain wall steps 0.5 m proud of the limestone (glass returns, soffit bands, corner post, cap) with closed white horizontal sunshade fins (0.45 m deep, 19 rows) on the west and north faces; slightly darker curtain glass so it no longer glares white.
 - **Barrel hall** behind (to z 404.1): tan brick with paired dark brick bands, glazed gable planes east and west, and the blank brick south wall behind the Krannert skybridge.
 - **Wave roof**: the silver standing-seam barrel from the low north eave (z 385) over a 21.4 m section to the south crest (28.5 m) that curls down to a cantilevered tip at 27.0 m over a glass clerestory.
 - **South-west block** (x 334.1…349.9, z 404.1…421.7, 17.8 m): four storeys of brick with punched windows.
+- **Krannert Dr frontage** (service road along the south side, way/1103237492, curb z ≈ 423.1): paved court, sidewalk and curb, two raised limestone planters with mixed shrubs and a maple / linden each (layout from the Esri ortho), benches, bollards, a shrub bed along the west wall, acorn lamps.
 - Rooftop plant boxes on the flat roofs, Grant St plaza edge, lamps, 7 trees.
-- **Far LOD** (≥250 m): 135 tris, 8 draws.
-- **Solids**: 7 (blocks, tower, barrel volume to 28.6 m, SW block, canopy as a `box`).
+- **Far LOD** (≥250 m): 139 tris, 9 draws (north face uses the new 5.75 m window pitch; proud glass corner).
+- **Solids**: 11 (blocks, tower, proud glass corner, barrel volume to 28.6 m, SW block, canopy as a `box`, two Krannert Dr planters).
 
 ## References used
 
@@ -31,18 +32,19 @@ Textures: `packages/saltline/public/campus/hifi/rawls/` (brick col/nrm/rgh, ston
 
 ## Stats
 
-- Near: 13,523 tris, 28 draws, 7 trees. Far: 135 tris, 8 draws. Textures 0.63 MB.
+- Near: 17,915 tris, 31 draws, 7 trees. Far: 139 tris, 9 draws. Textures 0.63 MB.
 - `view`: x 309, z 356, looking toward (352, 394).
 
 ## Side by side rounds
 
 Poses in `tools/hifi-poses/alt-academic-core-h3.json`: `r-01`, `r-0a5`, `r-a02`, `r-b6a`, `r-dff`, `r-se`, `r-air`, `r-far` (`&far=1`).
-Final shots: `docs/alt/shots/academic-core/rawls-{sbs-01,sbs-0a5,sbs-a02,sbs-b6a,sbs-dff,air-far}.jpg`.
+Final shots (in-game renders from `tools/alt-core-world.mjs`, poses `ra-01`, `ra-0a5`, `ra-a02`, `ra-b6a`, `ra-dff`, `ra-air` in `tools/alt-core-world-poses-h3.json`; extra checks `ra-fin`, `ra-kd`): `docs/alt/shots/academic-core/rawls-{sbs-01,sbs-0a5,sbs-a02,sbs-b6a,sbs-dff,air-far}.jpg`.
 
 1. Rounds 1–2: massing set from the OSM ring, the ortho and photo pixel measurements (floor pitch, parapet, wave roof crest against LiDAR ≈28.3 m); glass tower line and the stone wall beside it corrected against 01 and r0a50d2fc.
 2. Round 3: the parallax curtain glass read near black, so the tower and gable glazing moved to a flat light glass; stone strip beside the tower lowered.
 3. Rounds 4–5: facade details and colours checked against all five photos; west entrance canopy and sign added; far LOD tidied.
 4. Round 6: barrel hall south wall made blank behind the skybridge (per wb6a06a25), sign rebuilt on unit UVs (was garbled), pose framings matched to the photos.
+5. Polish round (in-game shots): glass corner stepped out 0.5 m with sunshade fins, State St window count lowered, Krannert Dr frontage. First in-game pass showed the fin undersides lit green by the hemisphere light (open boxes); fins rebuilt as closed boxes with a slight emissive, glass darkened; reshot clean (no console errors).
 
 ## Honest gaps
 
@@ -52,6 +54,9 @@ Final shots: `docs/alt/shots/academic-core/rawls-{sbs-01,sbs-0a5,sbs-a02,sbs-b6a
 - Rooftop plant is generic boxes; the SW block ground floor is generic.
 - The "RAWLS HALL" sign is small and faint at distance.
 - The base campus still shows lawn where the photos show Grant St paving beyond the plaza.
+- "Krannert Dr" is taken to be the unnamed OSM service road on the south side; the planter layout comes from the ortho, not a ground photo.
+- The in-game aerial (`rawls-air-far`) caught the far LOD on its first frame (LOD pump lags one frame after a teleport); the near model is in all street shots.
+- In-game shots include the minimap HUD.
 
 ## Assets
 

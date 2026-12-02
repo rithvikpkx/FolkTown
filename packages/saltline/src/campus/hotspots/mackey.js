@@ -96,14 +96,29 @@ function pylonTex() {
   return ct(c);
 }
 
-function louverSlotTex() {
-  const [c, g] = cnv(64, 256);
-  g.fillStyle = '#d9d6ce'; g.fillRect(0, 0, 64, 256);
-  for (let y = 4; y < 256; y += 10) {
-    g.fillStyle = '#4a4d52'; g.fillRect(4, y, 56, 4);
-    g.fillStyle = '#f2f0ea'; g.fillRect(4, y + 4, 56, 4);
+function lawnTex() {
+  // mown turf: fine speckle, faint mowing stripes (uv 0.25 per metre)
+  const [c, g] = cnv(256, 256);
+  const R = rng(61);
+  g.fillStyle = '#56802f'; g.fillRect(0, 0, 256, 256);
+  for (let x = 0; x < 256; x += 64) { g.fillStyle = (x / 64) % 2 ? 'rgba(255,255,220,0.05)' : 'rgba(0,30,0,0.05)'; g.fillRect(x, 0, 64, 256); }
+  for (let i = 0; i < 9000; i++) {
+    const v = R();
+    g.fillStyle = v < 0.5 ? 'rgba(38,70,22,0.55)' : v < 0.85 ? 'rgba(110,150,60,0.5)' : 'rgba(150,170,90,0.45)';
+    g.fillRect(R() * 256, R() * 256, 1, 2);
   }
-  g.strokeStyle = '#9e9b93'; g.lineWidth = 4; g.strokeRect(2, 2, 60, 252);
+  return ct(c);
+}
+function louverSlotTex() {
+  // narrow dark-glass slit (commons-mackey-02): blue-grey glazing, sky sheen at the top, thin dark transoms
+  const [c, g] = cnv(64, 256);
+  const gr = g.createLinearGradient(0, 0, 0, 256);
+  gr.addColorStop(0, '#5d6b78'); gr.addColorStop(0.35, '#36404a'); gr.addColorStop(1, '#232a31');
+  g.fillStyle = gr; g.fillRect(0, 0, 64, 256);
+  g.fillStyle = 'rgba(255,255,255,0.06)'; g.fillRect(8, 0, 10, 256);
+  g.fillStyle = '#1a1d21';
+  for (const y of [62, 128, 194]) g.fillRect(0, y, 64, 3);
+  g.strokeStyle = '#1a1d21'; g.lineWidth = 6; g.strokeRect(0, 0, 64, 256);
   return ct(c);
 }
 
@@ -200,7 +215,7 @@ function concourseSignTex(label) {
   g.fillStyle = '#cfb991'; g.fillRect(0, 0, 512, 12); g.fillRect(0, 116, 512, 12);
   g.fillStyle = '#f2e2ba'; g.textAlign = 'center'; g.textBaseline = 'middle';
   g.font = 'bold 46px Arial, Helvetica, sans-serif';
-  g.fillText(label, 256, 66);
+  g.fillText(label, 256, 66, 476);
   return ct(c);
 }
 
@@ -211,6 +226,67 @@ function bannerTex(title, sub) {
   g.fillStyle = '#cfb991'; g.textAlign = 'center'; g.textBaseline = 'middle';
   g.font = 'bold 42px Georgia, serif'; g.fillText(title, 64, 96);
   g.fillStyle = '#ffffff'; g.font = 'bold 22px Arial, sans-serif'; g.fillText(sub, 64, 176);
+  return ct(c);
+}
+
+// ---- Holloway Gymnasium (volleyball, ps-holloway-p00) ----
+// volleyball floor: 16 x 30 m charcoal-navy surround, 9 x 18 m maple court, white lines, gold PURDUE on both side surrounds.
+// mapped canvas right = local +x, canvas up = local -z; PURDUE reads from the east bleachers.
+function hollowayCourtTex() {
+  const W = 512, H = 1024, sx = W / 16, sz = H / 30;
+  const [c, g] = cnv(W, H);
+  const R = rng(57);
+  g.fillStyle = '#262a33'; g.fillRect(0, 0, W, H);
+  const cx0 = (16 - 9) / 2 * sx, cz0 = (30 - 18) / 2 * sz;
+  g.fillStyle = '#d9b47a'; g.fillRect(cx0, cz0, 9 * sx, 18 * sz);
+  for (let x = cx0; x < cx0 + 9 * sx; x += 6) {
+    const s = (R() - 0.5) * 18;
+    g.fillStyle = `rgb(${217 + s | 0},${180 + s * 0.85 | 0},${122 + s * 0.6 | 0})`; g.fillRect(x, cz0, 5, 18 * sz);
+  }
+  g.strokeStyle = '#f4f2ec'; g.lineWidth = 3;
+  g.strokeRect(cx0, cz0, 9 * sx, 18 * sz);
+  const mid = H / 2;
+  g.beginPath(); g.moveTo(cx0, mid); g.lineTo(cx0 + 9 * sx, mid);
+  for (const s of [-1, 1]) { g.moveTo(cx0, mid + s * 3 * sz); g.lineTo(cx0 + 9 * sx, mid + s * 3 * sz); }
+  g.stroke();
+  g.fillStyle = '#cfb991'; g.font = 'bold 150px Georgia, serif'; g.textAlign = 'center'; g.textBaseline = 'middle';
+  for (const x of [cx0 / 2, W - cx0 / 2]) { g.save(); g.translate(x, mid); g.rotate(-Math.PI / 2); g.scale(1, 0.62); g.fillText('PURDUE', 0, 0); g.restore(); }
+  return ct(c);
+}
+function mapleTex() {
+  const [c, g] = cnv(256, 256);
+  const R = rng(58);
+  for (let x = 0; x < 256; x += 16) {
+    const s = (R() - 0.5) * 22;
+    g.fillStyle = `rgb(${212 + s | 0},${172 + s * 0.85 | 0},${112 + s * 0.6 | 0})`; g.fillRect(x, 0, 16, 256);
+    g.fillStyle = 'rgba(110,74,34,0.18)'; g.fillRect(x + 15, 0, 1, 256);
+    const j = R() * 256; g.fillRect(x, j, 15, 1);
+  }
+  return ct(c);
+}
+function deckTex() {
+  const [c, g] = cnv(64, 64);
+  g.fillStyle = '#d9c69c'; g.fillRect(0, 0, 64, 64);
+  g.fillStyle = '#b9a477'; g.fillRect(0, 0, 64, 10);
+  g.fillStyle = '#e6d6b0'; g.fillRect(0, 30, 64, 6);
+  return ct(c);
+}
+function netTex() {
+  const [c, g] = cnv(64, 64);
+  g.clearRect(0, 0, 64, 64);
+  g.strokeStyle = 'rgba(20,20,24,0.9)'; g.lineWidth = 2;
+  for (let i = 0; i <= 64; i += 8) { g.beginPath(); g.moveTo(i, 0); g.lineTo(i, 64); g.moveTo(0, i); g.lineTo(64, i); g.stroke(); }
+  return ct(c);
+}
+function hollowayBoardTex() {
+  const [c, g] = cnv(512, 192);
+  g.fillStyle = '#0d0e12'; g.fillRect(0, 0, 512, 192);
+  g.fillStyle = '#cfb991'; g.fillRect(0, 0, 512, 8); g.fillRect(0, 184, 512, 8);
+  g.textAlign = 'center'; g.textBaseline = 'middle';
+  g.fillStyle = '#ffffff'; g.font = 'bold 30px Arial, Helvetica, sans-serif';
+  g.fillText('PURDUE   2   SET 3   1   GUEST', 256, 44);
+  g.fillStyle = '#cfb991'; g.font = 'bold 64px Georgia, serif'; g.fillText('P', 256, 108);
+  g.fillStyle = '#e8d4a2'; g.font = 'bold 24px Arial, Helvetica, sans-serif'; g.fillText('HOLLOWAY GYMNASIUM', 256, 160);
   return ct(c);
 }
 
@@ -232,6 +308,11 @@ export async function build(G = {}, zone = {}) {
     T.flattenPoly(BASE, concourseWorldY, 5);
     T.flattenPoly(WING, concourseWorldY, 5);
     T.flattenPoly(swPlazaPad, concourseWorldY, 5);
+    // Holloway hall + lobby floors sit at grade: sink the terrain under them so it can't z-fight the maple
+    T.flattenPoly([[-151, -756], [-121, -756], [-121, -702], [-132, -702], [-132, -714], [-151, -714]], concourseWorldY - 0.4, 0.8);
+    // East Atrium slab (world x -142..-112.6, z -701..-617) was z-fighting the flattened grade: sink it under the floor,
+    // inset 0.6 m so the blend stays under the slab and the doorways still meet grade
+    T.flattenPoly([[-141.4, -700.4], [-113.2, -700.4], [-113.2, -617.6], [-141.4, -617.6]], concourseWorldY - 0.4, 0.5);
     // 2) CRITICAL: Lower terrain inside the inner arena bowl below sunken Keady Court (-5.2 m)
     const INNER_BOWL_POLY = ngon(C[0], C[1], 30.8, 36);
     T.flattenPoly(INNER_BOWL_POLY, concourseWorldY - 5.3, 1.5);
@@ -255,7 +336,7 @@ export async function build(G = {}, zone = {}) {
     domeRib: std({ color: 0xc09c78, roughness: 0.38, metalness: 0.42 }),
     arc: std({ color: 0x4a4641, roughness: 0.95 }),
     lamp: new MeshStandardMaterial({ color: 0xffffff, emissive: 0xfff5dc, emissiveIntensity: 2.0, roughness: 0.3, side: DoubleSide }),
-    slot: std({ map: louverSlotTex(), roughness: 0.55, metalness: 0.2 }),
+    slot: std({ map: louverSlotTex(), color: 0xb8c0c8, roughness: 0.9, metalness: 0, envMapIntensity: 0.15 }), // matte-ish so the SW sun doesn't wash the slits white
     doorFrame: std({ color: 0x5a5d61, roughness: 0.45, metalness: 0.4 }), // dark anodised frames (commons-mackey-02)
     curtain: pGlass,
     clearGlass,
@@ -273,6 +354,8 @@ export async function build(G = {}, zone = {}) {
     plaqueP: std({ map: motionPTex({ bg: '#18191c', louvers: false, w: 256, h: 256 }), roughness: 0.5 }),
     plaza: std({ color: 0xd8cfc0, roughness: 0.92 }),
     trunk: std({ color: 0x5a4a3c, roughness: 0.95 }),
+    lawn: std({ map: lawnTex(), roughness: 0.95 }),
+    mulch: std({ color: 0x4a3426, roughness: 1 }),
     leaf: std({ color: 0x5c7a34, roughness: 0.9, flatShading: true }),
   };
 
@@ -297,16 +380,16 @@ export async function build(G = {}, zone = {}) {
     const F = face(PR(RW, a0), PR(RW, a1), C), L = F.L, k = 3 / L, bay = Math.floor(i / 3), j = i % 3;
     const holes = [];
     if (z !== 'W' && bay % 3 !== 0) {
-      // commons-mackey-02: bays run plain brick, slits, slits between the tan pilasters; each slit bay has 5 tall
-      // louvered glazing strips from just above the base roof to ~0.9 m under the fascia soffit (spaced to clear facet joints)
-      for (const d of [-2.6, -1.3, 0, 1.3, 2.6]) {
+      // commons-mackey-02: bays run plain brick, slits, slits between the tan pilasters; each slit bay has a dense group of
+      // 7 narrow dark-glass strips from just above the base roof to ~0.9 m under the fascia soffit (spaced to clear facet joints)
+      for (const d of [-2.25, -1.5, -0.75, 0, 0.75, 1.5, 2.25]) {
         const s = d - (j - 1) * L + L / 2;
-        if (s - 0.3 < 0.05 || s + 0.3 > L - 0.05) continue;
-        holes.push({ s0: s - 0.3, s1: s + 0.3, h0: HB + 0.1, h1: HD - 0.9, d: 0.3, frame: 0 });
+        if (s - 0.18 < 0.05 || s + 0.18 > L - 0.05) continue;
+        holes.push({ s0: s - 0.18, s1: s + 0.18, h0: HB + 0.1, h1: HD - 0.9, d: 0.22, frame: 0 });
       }
     }
     if (z === 'N') holes.push({ s0: L / 2 - 0.55, s1: L / 2 + 0.55, h0: 2.2, h1: 3.3, d: 0.22, frame: 0.1 });
-    wallHoles(WB(B.slot), F, 0, L, y0, HD, holes, { k });
+    wallHoles({ ...WB(B.slot), reveal: B.brickDark }, F, 0, L, y0, HD, holes, { k });
     if (z !== 'W' && bay % 3 === 0) fband(B.stone, F, 0, L, HB + 0.55, HB + 0.88, 0, 0.1, 1 / 2.7);
     if (z === 'N') {
       fband(B.stone, F, 0, L, -1.5, 0.9, 0, 0.1, 1 / 2.7);
@@ -412,6 +495,7 @@ export async function build(G = {}, zone = {}) {
   };
 
   const PO = 2.8; // SW portico canopy projection beyond the base wall (commons-mackey-02)
+  let plazaPoly = null; // SW plaza paving (world [x,z]); also cleared of world trees
   const extColliders = []; // world [[x,z]..] polys, y0, y1 -> K.collide once the interior kit exists
   for (let i = 0; i < 23; i++) {
     const a = E[i], b = E[i + 1], F = edgeFace(a, b, BASE), L = F.L;
@@ -494,7 +578,7 @@ export async function build(G = {}, zone = {}) {
   {
     // chord across the convex portico arc: edgeFace would flip it inward, so orient straight off the arena centre
     const F = face(E[13], E[16], C);
-    const plazaPoly = [
+    plazaPoly = [
       F.P(-3.5, 0, 0.1).filter((_, k) => k !== 1),
       F.P(F.L + 3.5, 0, 0.1).filter((_, k) => k !== 1),
       F.P(F.L + 7, 0, 17).filter((_, k) => k !== 1),
@@ -517,14 +601,22 @@ export async function build(G = {}, zone = {}) {
       beam(B.dark, [p[0] - 0.25, 0.78, p[2]], [p[0] + 0.25, 0.78, p[2]], 0.055);
     }
     const clearOf = (x, z, r) => [[0, 0], [r, 0], [-r, 0], [0, r], [0, -r]].every(([dx, dz]) => !inPoly(x + dx, z + dz, BASE) && !inPoly(x + dx, z + dz, WING));
-    // second rack row along the plaza edge east of the portico (commons-mackey-02 shows bikes both sides)
-    for (let m = 0; m < 7; m++) {
-      const p = F.P(F.L * 0.5 + 3 + m * 1.1, 0, 15.6);
+    // second rack row along the base wall east of the portico (commons-mackey-02 shows bikes both sides)
+    for (let m = 0; m < 6; m++) {
+      const s = F.L + 1.2 + m * 1.1;
+      const p = F.P(s, 0, 3.2);
       if (!clearOf(p[0], p[2], 0.8)) continue;
-      const q0 = F.P(F.L * 0.5 + 3 + m * 1.1, 0, 15.1), q1 = F.P(F.L * 0.5 + 3 + m * 1.1, 0, 16.1);
+      const q0 = F.P(s, 0, 2.7), q1 = F.P(s, 0, 3.7);
       cylY(B.dark, q0[0], q0[2], 0.03, 0, 0.78, 6);
       cylY(B.dark, q1[0], q1[2], 0.03, 0, 0.78, 6);
       beam(B.dark, [q0[0], 0.78, q0[2]], [q1[0], 0.78, q1[2]], 0.055);
+    }
+    // mown grass beds with a mulch edge between the bollards and the street, a paved walk to the crosswalk in the middle
+    for (const [sa, sb] of [[-6.1, F.L / 2 - 2.6], [F.L / 2 + 2.6, F.L + 6.1]]) {
+      const ring = (s0, s1, o0, o1) => [F.P(s0, 0, o0), F.P(s1, 0, o0), F.P(s1, 0, o1), F.P(s0, 0, o1)].map((p) => [p[0], p[2]]);
+      fillPoly(B.mulch, ring(sa, sb, 13.8, 16.9), 0.08, 0.5);
+      fillPoly(B.lawn, ring(sa + 0.4, sb - 0.4, 14.2, 16.9), 0.1, 0.25);
+      for (const [s0, s1, o0, o1] of [[sa, sb, 13.65, 13.8], [sa - 0.15, sa, 13.65, 16.9], [sb, sb + 0.15, 13.65, 16.9]]) fillPoly(B.stone, ring(s0, s1, o0, o1), 0.13, 1 / 2.7);
     }
     // young street trees (thin trunks, sparse canopies) at the plaza corners and along the walk
     for (const [s, o, sc] of [[-6, 15.5, 1], [F.L + 6, 15.5, 0.9], [-12, 9, 1.1], [F.L + 12, 10, 1], [-3.5, 19.5, 0.85]]) {
@@ -761,6 +853,23 @@ export async function build(G = {}, zone = {}) {
       bannerA: std({ map: bannerTex('BIG TEN', 'CHAMPIONS'), roughness: 0.75 }),
       bannerB: std({ map: bannerTex('1969', 'FINAL FOUR'), roughness: 0.75 }),
       glass: clearGlass,
+      // Holloway Gymnasium
+      holloCourt: std({ map: hollowayCourtTex(), roughness: 0.3 }),
+      maple: std({ map: mapleTex(), roughness: 0.3 }),
+      truss: std({ color: 0xcdb98e, roughness: 0.7, metalness: 0.1 }),
+      deck: std({ map: deckTex(), roughness: 0.8 }),
+      wainGold: std({ color: 0xc9a86c, roughness: 0.8 }),
+      bandBlack: std({ color: 0x17181b, roughness: 0.75 }),
+      duct: std({ color: 0xb8bcc0, roughness: 0.4, metalness: 0.6 }),
+      net: new MeshStandardMaterial({ map: netTex(), transparent: true, alphaTest: 0.3, side: DoubleSide, roughness: 0.9 }),
+      holloBoard: new MeshStandardMaterial({ map: hollowayBoardTex(), emissive: 0xffffff, emissiveMap: hollowayBoardTex(), emissiveIntensity: 0.9, roughness: 0.3, side: DoubleSide }),
+      holloSign: new MeshStandardMaterial({ map: concourseSignTex('HOLLOWAY GYMNASIUM'), emissive: 0x443a24, emissiveIntensity: 0.5, roughness: 0.5, side: DoubleSide }),
+      hb1: std({ map: bannerTex('NCAA', '2022'), roughness: 0.75 }),
+      hb2: std({ map: bannerTex('NCAA', '2023'), roughness: 0.75 }),
+      hb3: std({ map: bannerTex('16', 'ATKINSON'), roughness: 0.75 }),
+      hb4: std({ map: bannerTex('20', 'CLEVELAND'), roughness: 0.75 }),
+      hb5: std({ map: bannerTex('B1G', 'VOLLEYBALL'), roughness: 0.75 }),
+      lamp: new MeshStandardMaterial({ color: 0xffffff, emissive: 0xfff4e2, emissiveIntensity: 2.2, roughness: 0.4 }),
     },
   });
 
@@ -948,6 +1057,7 @@ export async function build(G = {}, zone = {}) {
   }
   // East Pavilion Atrium slab (world x in [-142, -112], z in [-702, -616] -> local x in [36, 66], z in [-31, 55], includes (-135, -640)!)
   K.slab({ x0: 36.0, z0: -30.0, x1: 65.5, z1: 54.0 }, 0, { thick: 0.35, mat: 'floor', soffit: 'ceiling', edge: 'trim' });
+  noGrass.push([[-142, -701], [-112.6, -701], [-112.6, -617], [-142, -617]]); // team world
   K.light(52, 8.5, 16, { color: 0xfff4e0, intensity: 16, distance: 26 });
   K.light(52, 8.5, -10, { color: 0xfff4e0, intensity: 16, distance: 26 });
 
@@ -985,7 +1095,151 @@ export async function build(G = {}, zone = {}) {
   }
   // Close north end of East Pavilion Atrium at z = -702 (separating from non-enterable North Practice Wing / Rotunda)
   const northWingPoly = [...E.slice(39, 68), [-161, -702], [-116.5, -702]];
-  K.collide(northWingPoly.map(toLoc), -2, HW, { surface: 'concrete' });
+  // ---------- 2E. Holloway Gymnasium (volleyball, ps-holloway-p00) in the north wing, reached from the East Atrium ----------
+  // hall world x -151..-121, z -756..-714; lobby world x -132..-121, z -714..-702. The rest of the north wing stays solid:
+  // northWingPoly clipped to the boxes around the hall and the lobby.
+  {
+    const clipHalf = (poly, f) => {
+      const out = [];
+      for (let i = 0; i < poly.length; i++) {
+        const a = poly[i], b = poly[(i + 1) % poly.length], fa = f(a), fb = f(b);
+        if (fa >= 0) out.push(a);
+        if ((fa >= 0) !== (fb >= 0)) { const t = fa / (fa - fb); out.push([a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t]); }
+      }
+      return out;
+    };
+    const clipBox = (poly, x0, x1, z0, z1) => [(p) => p[0] - x0, (p) => x1 - p[0], (p) => p[1] - z0, (p) => z1 - p[1]].reduce(clipHalf, poly);
+    const BIG = 1e4;
+    for (const piece of [
+      clipBox(northWingPoly, -BIG, BIG, -BIG, -756),
+      clipBox(northWingPoly, -BIG, -151, -756, -714),
+      clipBox(northWingPoly, -121, BIG, -756, -714),
+      clipBox(northWingPoly, -BIG, -132, -714, BIG),
+      clipBox(northWingPoly, -121, BIG, -714, BIG),
+    ]) if (piece.length >= 3) K.collide(piece.map(toLoc), -2, HW, { surface: 'concrete' });
+  }
+  {
+    const HX0 = -151 - C[0], HX1 = -121 - C[0], HZ0 = -756 - C[1], HZ1 = -714 - C[1]; // local hall rect
+    const LX0 = -132 - C[0], LZ0 = HZ1, LZ1 = -30.0; // lobby to the atrium slab
+    const HH = 11.3, LH = 4.6;
+    const hall = { x0: HX0, z0: HZ0, x1: HX1, z1: HZ1 };
+    // floors: maple everywhere, the volleyball surround on top
+    noGrass.push([[-151, -756], [-121, -756], [-121, -702], [-132, -702], [-132, -714], [-151, -714]]); // team world
+    K.slab(hall, 0, { thick: 0.3, mat: 'maple', soffit: 'dark', edge: 'trim', surface: 'wood' });
+    K.slab({ x0: LX0, z0: LZ0, x1: HX1, z1: LZ1 }, 0, { thick: 0.3, mat: 'floor', soffit: 'dark', edge: 'trim' });
+    const XB = HX1 - 10.4; // bleacher front (13 rows x 0.8 m rising east to the wall)
+    const CX = XB - 1.5 - 8, CZ = (HZ0 + HZ1) / 2; // surround centre
+    {
+      const x0 = CX - 8, x1 = CX + 8, z0 = CZ - 15, z1 = CZ + 15, y = 0.006;
+      K.buf('holloCourt').q([x0, y, z0], [x0, y, z1], [x1, y, z1], [x1, y, z0], 1, 1, [[0, 1], [0, 0], [1, 0], [1, 1]]);
+    }
+    // walls: white block, gold wainscot on the end and west walls, black band (photo), door to the lobby in the south wall
+    const doorU = (LX0 + HX1) / 2 - HX0;
+    K.wallWithOpenings([HX0, HZ1], [HX1, HZ1], { y1: HH, thick: 0.3, doors: [{ u: doorU, width: 6, y1: 3.6 }] });
+    K.wallWithOpenings([HX0, HZ0], [HX1, HZ0], { y1: HH, thick: 0.3 });
+    K.wallWithOpenings([HX0, HZ0], [HX0, HZ1], { y1: HH, thick: 0.3 });
+    K.wallWithOpenings([HX1, HZ0], [HX1, HZ1], { y1: HH, thick: 0.3 });
+    const Bwg = K.buf('wainGold'), Bbk = K.buf('bandBlack');
+    const inset = 0.17, Lx = HX1 - HX0, Lz = HZ1 - HZ0;
+    for (const [z, s] of [[HZ0 + inset, 1], [HZ1 - inset, -1]]) {
+      void s;
+      if (z > CZ) {
+        // south wall: wainscot either side of the door
+        const d0 = HX0 + doorU - 3.05, d1 = HX0 + doorU + 3.05;
+        K.box(Bwg, (HX0 + d0) / 2, 1.5, z, d0 - HX0, 3.0, 0.04);
+        K.box(Bwg, (d1 + HX1) / 2, 1.5, z, HX1 - d1, 3.0, 0.04);
+        K.box(Bbk, (HX0 + d0) / 2, 3.3, z, d0 - HX0, 0.6, 0.04);
+        K.box(Bbk, (d1 + HX1) / 2, 3.3, z, HX1 - d1, 0.6, 0.04);
+        K.box(Bbk, (HX0 + HX1) / 2, 4.3, z, Lx, 1.4, 0.04);
+      } else {
+        K.box(Bwg, (HX0 + HX1) / 2, 1.5, z, Lx, 3.0, 0.04);
+        K.box(Bbk, (HX0 + HX1) / 2, 4.6, z, Lx, 3.2, 0.04); // board + photo panel band
+      }
+    }
+    K.box(Bwg, HX0 + inset, 1.5, CZ, 0.04, 3.0, Lz);
+    K.box(Bbk, HX0 + inset, 3.6, CZ, 0.04, 1.2, Lz);
+    K.box(Bbk, HX1 - inset, 6.4, CZ, 0.04, 1.2, Lz); // band over the bleachers
+    // ceiling: tan corrugated deck on tan Warren trusses spanning east-west, two silver supply ducts, lamp rows
+    K.buf('deck').q([HX0, HH, HZ0], [HX1, HH, HZ0], [HX1, HH, HZ1], [HX0, HH, HZ1], 1, 1, [[0, 0], [0, Lx / 0.3], [Lz / 0.3, Lx / 0.3], [Lz / 0.3, 0]]);
+    K.trussBay(hall, HH - 2.0, { depth: 1.8, spacing: 6, mat: 'truss', member: 0.16 });
+    const Bdu = K.buf('duct'), Blp = K.buf('lamp');
+    for (const dx of [CX - 4, CX + 9]) K.box(Bdu, dx, HH - 2.6, CZ, 0.9, 0.9, Lz - 0.6);
+    for (let i = 0; i < 4; i++) for (let j = 0; j < 7; j++) {
+      const lx = HX0 + 4 + i * ((Lx - 8) / 3), lz = HZ0 + 3 + j * ((Lz - 6) / 6);
+      K.box(Blp, lx, HH - 2.15, lz, 1.2, 0.12, 0.5);
+    }
+    for (const [lx, lz] of [[CX - 6, CZ - 9], [CX + 6, CZ - 9], [CX - 6, CZ + 9], [CX + 6, CZ + 9]]) K.light(lx, HH - 3, lz, { color: 0xfff6e6, intensity: 30, distance: 30, decay: 1.3 });
+    // telescoping bleachers on the east wall: 13 rows x 0.42 m, two aisle stairs
+    const Bdr = K.buf('dark'), Bsp = K.buf('steel');
+    const segs = [[HZ0 + 4.7, CZ - 6.7], [CZ - 5.5, CZ + 6.7], [CZ + 7.9, HZ1 - 4.7]];
+    for (const [z0, z1] of segs) {
+      for (let r = 0; r < 13; r++) {
+        const xa = XB + r * 0.8, xb = xa + 0.8, top = (r + 1) * 0.42;
+        K.box(Bdr, (xa + xb) / 2, top / 2, (z0 + z1) / 2, 0.8, top, z1 - z0);
+        K.box(Bsp, xa + 0.22, top + 0.42, (z0 + z1) / 2, 0.32, 0.05, z1 - z0 - 0.1); // bench plank
+        K.box(Bsp, xa + 0.22, top + 0.2, (z0 + z1) / 2, 0.06, 0.4, z1 - z0 - 0.1);
+        K.collide([[xa, z0], [xb, z0], [xb, z1], [xa, z1]], 0, top, { surface: 'wood', noNav: true });
+      }
+      K.beam(Bsp, [HX1 - 0.4, 5.46 + 1.0, z0], [HX1 - 0.4, 5.46 + 1.0, z1], 0.06);
+    }
+    for (const az of [CZ - 6.1, CZ + 7.3]) {
+      K.stairs({ x: XB, z: az, dir: [1, 0], width: 1.2, y0: 0, rise: 5.46, tread: 0.4, maxStep: 0.21, rails: false, mat: 'steel', riserMat: 'dark', stringerMat: 'dark', surface: 'wood' });
+    }
+    // net, posts, antennas, referee stand, team chairs along the west sideline
+    {
+      const nx0 = CX - 4.75, nx1 = CX + 4.75;
+      K.buf('net').q([nx0, 1.43, CZ], [nx1, 1.43, CZ], [nx1, 2.43, CZ], [nx0, 2.43, CZ], 1, 1, [[0, 0], [9.5 * 1.25, 0], [9.5 * 1.25, 1.25], [0, 1.25]]);
+      K.box(K.buf('paint'), CX, 2.4, CZ, 9.5, 0.07, 0.02);
+      for (const px of [CX - 5.5, CX + 5.5]) {
+        K.box(Bsp, px, 1.3, CZ, 0.12, 2.6, 0.12);
+        K.box(Bdr, px, 0.6, CZ, 0.3, 1.2, 0.3); // padding
+        K.collide([[px - 0.2, CZ - 0.2], [px + 0.2, CZ - 0.2], [px + 0.2, CZ + 0.2], [px - 0.2, CZ + 0.2]], 0, 2.6, { noNav: true });
+      }
+      for (const ax of [CX - 4.5, CX + 4.5]) K.box(K.buf('orange'), ax, 2.83, CZ, 0.03, 0.8, 0.03);
+      const rx = CX - 6.1; // referee stand
+      K.box(Bsp, rx, 0.9, CZ, 0.7, 1.8, 0.7);
+      K.box(Bdr, rx, 1.85, CZ, 0.8, 0.1, 0.8);
+      K.collide([[rx - 0.4, CZ - 0.4], [rx + 0.4, CZ - 0.4], [rx + 0.4, CZ + 0.4], [rx - 0.4, CZ + 0.4]], 0, 1.9, { noNav: true });
+      for (let m = 0; m < 14; m++) {
+        const z = CZ + (m < 7 ? -3 - m * 0.7 : 3 + (m - 7) * 0.7);
+        K.box(Bdr, CX - 9.0, 0.45, z, 0.45, 0.06, 0.45);
+        K.box(Bdr, CX - 9.2, 0.7, z, 0.06, 0.5, 0.45);
+      }
+    }
+    // north end: video board on the black band between player panels (photo), banners above the bleachers
+    {
+      const z = HZ0 + inset + 0.04, y0 = 3.4, y1 = 6.0;
+      K.box(Bdr, CX, (y0 + y1) / 2, z, 7.4, y1 - y0 + 0.3, 0.1);
+      K.buf('holloBoard').q([CX - 3.5, y0, z + 0.06], [CX + 3.5, y0, z + 0.06], [CX + 3.5, y1, z + 0.06], [CX - 3.5, y1, z + 0.06], 1, 1, [[0, 0], [1, 0], [1, 1], [0, 1]]);
+      const keys = ['hb5', 'hb3', 'hb4', 'hb5'];
+      [-8.6, -6.0, 6.0, 8.6].forEach((dx, i) => {
+        const x = CX + dx;
+        K.buf(keys[i]).q([x - 1.1, 3.2, z + 0.03], [x + 1.1, 3.2, z + 0.03], [x + 1.1, 6.1, z + 0.03], [x - 1.1, 6.1, z + 0.03], 1, 1, [[0, 0], [1, 0], [1, 1], [0, 1]]);
+      });
+      const bk = ['hb1', 'hb2', 'hb3', 'hb4', 'hb5'];
+      for (let m = 0; m < 12; m++) {
+        const bz = HZ0 + 3 + m * ((Lz - 6) / 11), x = HX1 - inset - 0.05;
+        K.buf(bk[m % 5]).q([x, 7.2, bz - 0.8], [x, 7.2, bz + 0.8], [x, 10.2, bz + 0.8], [x, 10.2, bz - 0.8], 1, 1, [[0, 0], [1, 0], [1, 1], [0, 1]]);
+      }
+    }
+    // lobby: walls, ceiling, sign over the hall doors and over the atrium opening
+    K.wallWithOpenings([LX0, LZ1], [LX0, LZ0], { y1: LH, thick: 0.3 });
+    K.wallWithOpenings([HX1, LZ1], [HX1, LZ0], { y1: LH, thick: 0.3 });
+    K.buf('ceiling').q([LX0, LH, LZ0], [HX1, LH, LZ0], [HX1, LH, LZ1], [LX0, LH, LZ1], 0.25, 0.25);
+    K.box(K.buf('wall'), (LX0 + HX1) / 2, (LH + HW - 0.4) / 2, LZ1, HX1 - LX0, HW - 0.4 - LH, 0.3);
+    {
+      const sx0 = HX0 + doorU - 3.6, sx1 = HX0 + doorU + 3.6, sz = HZ1 + 0.2;
+      K.buf('holloSign').q([sx0, 3.7, sz], [sx1, 3.7, sz], [sx1, 4.5, sz], [sx0, 4.5, sz], 1, 1, [[0, 0], [1, 0], [1, 1], [0, 1]]);
+      const az = LZ1 + 0.18, ax0 = LX0 + 1.2, ax1 = HX1 - 1.2;
+      K.buf('holloSign').q([ax0, 3.75, az], [ax1, 3.75, az], [ax1, 4.55, az], [ax0, 4.55, az], 1, 1, [[0, 0], [1, 0], [1, 1], [0, 1]]);
+    }
+    K.light((LX0 + HX1) / 2, LH - 0.4, (LZ0 + LZ1) / 2, { color: 0xfff3de, intensity: 12, distance: 16 });
+    K.navDisc((LX0 + HX1) / 2, (LZ0 + LZ1) / 2, 4.5);
+    K.navDisc(CX, CZ, 12);
+    K.navDisc(CX, HZ1 - 2.5, 4);
+    K.interior(hall, -0.5, HH + 0.4);
+    K.interior({ x0: LX0, z0: LZ0, x1: HX1, z1: LZ1 }, -0.5, LH + 0.2);
+  }
 
   // ---------- 2D. Iconic Interior Dome Ceiling, 48 White Radial Steel Ribs, 2 Compression Rings, Catwalk & 4-Sided Jumbotron ----------
   // Cream acoustic interior dome shell
@@ -1084,7 +1338,7 @@ export async function build(G = {}, zone = {}) {
     id: 'mackey',
     replaces: ['way/74144839', 'way/195521218'],
     footprints: [MACKEY_RING, BASE, WING],
-    clear: [MACKEY_RING, BASE, WING],
+    clear: [MACKEY_RING, BASE, WING, plazaPoly],
     terrainAware: true,
     noGrass,
     group,

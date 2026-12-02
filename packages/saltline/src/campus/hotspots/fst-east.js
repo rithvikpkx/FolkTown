@@ -10,6 +10,7 @@ import { kit } from './lib/g5-farwest-kit.js';
 import { fstMats, fstKit, mirror } from './lib/alt-dorms-w-fst.js';
 import { westSite } from './lib/alt-dorms-w-modern.js';
 import data from './data/alt-dorms-w.json';
+import { leafyShrubs } from './lib/alt-dorms-w-fh.js';
 
 const ZC = 267.6; // the tower is symmetric about this line (bays, cross gable)
 const T = 15.0, ST = { top: 14.6 }, NB = { top: 16.3 };
@@ -71,7 +72,7 @@ export function towerSite(K, { id, centre, rect, mx = (x) => x, solid }) {
 }
 
 export async function build() {
-  const K = kit('fst-east', fstMats(), { FAR: 250 });
+  const K = kit('fst-east', fstMats(), { FAR: 250 }); leafyShrubs(K);
   const S = fstKit(K, { floors: FLOORS, slope: 0.667, storey: 3.0 });
   S.building(EAST_SPEC);
   const site = towerSite(K, { id: 'fst-east', centre: [-824, 268], rect: [-866, 222, -782, 314], solid: FSTE_SOLID });

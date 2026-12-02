@@ -185,13 +185,38 @@ export function fernTex({ base = [62, 98, 44], seed = 3 } = {}) {
 }
 export function fernMat(o) { return std({ map: fernTex(o), alphaTest: 0.45, side: DoubleSide, roughness: 0.85 }); }
 
+// leafy spray (alpha cut-out) for broadleaf / yew foundation shrubs: a twig with clustered small ovate leaves, widest mid-spray. v = 0 at the crown.
+export function sprayTex({ base = [56, 86, 40], seed = 4 } = {}) {
+  return canvasTex(128, 512, (g, w, h) => {
+    let z = seed; const R = () => ((z = (z * 16807) % 2147483647) / 2147483647);
+    g.strokeStyle = 'rgb(58,46,32)'; g.lineWidth = 4; g.beginPath(); g.moveTo(w / 2, h); g.lineTo(w / 2, h * 0.04); g.stroke();
+    for (let i = 0; i < 260; i++) {
+      const t = 0.08 + R() * 0.9, spread = Math.pow(Math.sin(Math.PI * Math.min(1, t * 1.1)), 0.7) * w * 0.44, x = w / 2 + (R() * 2 - 1) * spread, y = h * (1 - t);
+      const k = 0.62 + R() * 0.55 + (t - 0.5) * 0.25, a = (R() - 0.5) * 2.2, rl = 7 + R() * 7;
+      g.fillStyle = `rgb(${Math.min(255, base[0] * k) | 0},${Math.min(255, base[1] * k) | 0},${Math.min(255, base[2] * k) | 0})`;
+      g.beginPath(); g.ellipse(x, y, rl, rl * 0.48, a, 0, 6.283); g.fill();
+    }
+  }, { repeat: false });
+}
+export function leafMat(o) { return std({ map: sprayTex(o), alphaTest: 0.45, side: DoubleSide, roughness: 0.85 }); }
+// Replace the kit's hex-frustum shrub blobs with leafy shrubs: a shrunk dark blob as the solid core, wrapped in arching leaf sprays and an upright crown.
+// Needs a leafMat buffer (tudorMats/modernMats register `leaf`). Call right after kit(); every later K.shrubs call uses it.
+export function leafyShrubs(K, buf = K.B.leaf) {
+  const core = K.shrubs;
+  K.shrubs = (pts, r = 0.6, h = 0.8) => {
+    core(pts, r * 0.62, h * 0.78);
+    ferns(buf, pts, { r: r * 1.12, h: h * 1.02, n: 11, w: 0.8 });
+    ferns(buf, pts.map(([x, z]) => [x + 0.05, z - 0.04]), { r: r * 0.5, h: h * 1.18, n: 6, w: 0.9 });
+  };
+}
+
 // fern / perennial rosettes: n arching fronds from a crown (two segments each: rise then droop). buf uses fernMat.
-export function ferns(buf, pts, { r = 0.6, h = 0.55, n = 7, w = 0.32 } = {}) {
+export function ferns(buf, pts, { r = 0.6, h = 0.55, n = 7, w = 0.32, y = 0 } = {}) { // y: base level (planters)
   for (const [x, z] of pts) {
     const a0 = (x * 12.9898 + z * 78.233) % 6.283, rr = r * (0.85 + (Math.abs(Math.sin(x * 3.7 + z)) * 0.3));
     for (let i = 0; i < n; i++) {
       const a = a0 + (i / n) * 6.283, c = Math.cos(a), s = Math.sin(a), px = -s * w * rr * 0.5, pz = c * w * rr * 0.5;
-      const P0 = [x, 0.06, z], P1 = [x + c * rr * 0.55, h * (0.85 + (i % 3) * 0.08), z + s * rr * 0.55], P2 = [x + c * rr, h * 0.45, z + s * rr];
+      const P0 = [x, y + 0.06, z], P1 = [x + c * rr * 0.55, y + h * (0.85 + (i % 3) * 0.08), z + s * rr * 0.55], P2 = [x + c * rr, y + h * 0.45, z + s * rr];
       const seg = (A, B, v0, v1, k0, k1) => buf.q([A[0] - px * k0, A[1], A[2] - pz * k0], [A[0] + px * k0, A[1], A[2] + pz * k0], [B[0] + px * k1, B[1], B[2] + pz * k1], [B[0] - px * k1, B[1], B[2] - pz * k1], 1, 1, [[0, v0], [1, v0], [1, v1], [0, v1]]);
       seg(P0, P1, 0, 0.55, 0.35, 1); seg(P1, P2, 0.55, 1, 1, 0.6);
     }

@@ -1,6 +1,6 @@
 # dorms-north (alt/dorms-north)
 
-Owen, Tarkington, Wiley Hall, Wiley Dining Court, Ford Dining Court and Cary Quadrangle, built to the third-west/WALC bar.
+Owen, Tarkington, Wiley Hall, Wiley Dining Court, Ford Dining Court, Cary Quadrangle and Hawkins Hall, built to the third-west/WALC bar.
 
 Shared code:
 - `hotspots/lib/alt-dorms-north-hall.js` is the Owen/Tarkington/Wiley hall generator. It covers the wings, the stair towers, the lobby links, the centre block, the annexes and the site helpers.
@@ -29,6 +29,7 @@ All three halls (generator) share the court-side details added after the coordin
 | `wiley-dining` | Wiley Dining Court | (-571, -137.5) | (-637, -137.5), yaw -π/2 (from the plaza) | 15.6k | 252 |
 | `ford-dining` | Ford Dining Court | (-468, -535) | (-468, -456.5), yaw 0 (from Stadium Avenue) | 15.4k | 604 |
 | `cary-quad` | Cary Quadrangle | (-330, -562) | (-329.9, -478), yaw 0 (south lawn, facing the gate tower) | 117.6k | 646 |
+| `hawkins` | Hawkins Hall | (205, 497) | (186, 556), yaw -0.42 (from the drop-off drive) | 44.5k | 126 |
 
 ### Wiley Hall (`wiley`)
 - **Generator:** the hall generator, as the z-mirror of Tarkington. Footprint: GIS 290, snapped to the shared joint at z -306.66.
@@ -95,6 +96,18 @@ All three halls (generator) share the court-side details added after the coordin
   - Wing cross-gable count follows the old module, not re-measured against the aerial.
   - The diagonal desire path across the east loop (aerial) and the north parking lot are not modelled.
 
+### Hawkins Hall (`hawkins`, new)
+- **Facts:** graduate residence, 1968, 430 W. Wood St. OSM way/117396585 (14 levels, 42.7 m, dark grey roof). References: the Purdue Housing hero photo and the Esri aerial in `reference/alt/hawkins/`.
+- **Volumes** (g5 kit, ground floor 3.6 m, typical floor 2.72 m, 2.7 m bays):
+  - West slab x 181..198.3, z 449.5..496.1: 9 floors plus a louvred top floor, 31.6 m, light membrane roof with condensers and a roof hatch.
+  - Core x 198.3..214: 11 floors, 34.9 m, brick penthouse and condensers.
+  - East slab x 214..229.2, z 481.3..545.6: 13 floors plus the louvred top floor, 42.5 m, dark roof with exhaust fans.
+  - Glass entrance vestibule under the curved concrete canopy (OSM outline) on five flared columns.
+- **Facade:** orange-red brick, a precast water table and a ground-floor band, two belts under the louvre floor, brick pilasters at every bay line, two-pane sliders with thick white frames, white pyramid vent hoods on the top floor, secondary doors with hoods at both slab ends, a loading dock on the east slab north face. Shared walls are not drawn.
+- **Site:** horseshoe drop-off drive round a lawn island (oak in a mulch ring, a mulch-and-shrub arc on the drive side, a spruce, maple and linden), its arm to the south street, curbs, the concrete walk under the canopy, a service yard with dumpsters, walks to the west and south streets, mulch foundation beds with shrubs and yews, lamps, benches, cans, two bike rows, three cars and a brick monument sign.
+- **Comparison rounds:** (1) massing, canopy and drive vs the Housing photo and the aerial. (2) brick lightened to the orange-salmon of the photo, thicker canopy fascia, thicker white window frames, the island given lawn, mulch and shrubs. (3) island shrub scale; all poses re-shot (photo, canopy, west, lot, aerial, 400 m, far LOD).
+- **Gaps:** no interiors (doors solid); window layout on the north and back faces follows the bay rule, not measured; only one usable eye-level photo was found.
+
 ## Assets
 
 No new external files were added by this team so far. All textures are already in the repo and recorded in `docs/assets.md`:
@@ -111,3 +124,4 @@ Reference photographs are used for comparison only and are not shipped. The sour
   - Flickr agius: CC BY 2.0.
 - `reference/alt/ford/sources.txt`: Scholer Corporation, Flickr (woody86, studentlifeatpurdue), Purdue Exponent, Esri. All needs-clearance.
 - `reference/alt/cary-quad/sources.txt`: Purdue Exponent, Flickr, Purdue Housing, Esri. Needs-clearance unless marked otherwise there.
+- `reference/alt/hawkins/sources.txt`: Purdue Housing hero photo (housing.purdue.edu) and Esri World Imagery aerial. Both needs-clearance.

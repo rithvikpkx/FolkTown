@@ -8,26 +8,31 @@ Stats come from the demo-page renderer (`tools/alt-fields-corec-shots.mjs`). Nea
 
 | module | world centre | state | tris near / far | draws near / far | solids |
 |---|---|---|---|---|---|
-| `cordova` (CoRec) | (−712, −131) | round 4 (west entrance polish) | 20 675 / 577 | 42 / 12 | 6 |
+| `cordova` (CoRec) | (−712, −131) | round 5 (wedge prow, west plaza) | 21 063 / 617 | 42 / 12 | 6 |
 | `aquatic` (Morgan J. Burke Boilermaker Aquatic Center) | (−778, −92) | merged bb58984 | 7 367 / 228 | 17 / 6 | 5 |
 | `trec` (Turf Recreation Exercise Center) | (−864, −136) | round 1 | 7 367 / 228 | | |
 | `hull-band` (Hull Marching Band Complex + Hull Field) | (−915, −95) | round 1 | 6 313 / 135 | | |
 | `rankin` (Rankin Track and Field) | (−730, −346) | round 1 | 11 563 / 261 | | |
-| `alexander-field` (Alexander Field) | (−2308, −1155) | round 2 (coordinator critique fixed) | 32 565 / 614 | 43 / 13 | 50 |
+| `alexander-field` (Alexander Field) | (−2308, −1155) | round 3 (berm, batter's eye, apron, trees) | 33 302 / 634 | 44 / 13 | 52 |
 | `bittinger` (Bittinger Stadium, softball) | (−2205, −992) | round 1 | 16 674 / 281 | | |
 | `folk-field` (Folk Field, soccer) | (−2120, −1170) | round 1 | 11 688 / 220 | | |
 | `schwartz-tennis` (Schwartz Tennis Center) | (−2045, −1000) | round 1 | 9 486 / 152 | 41 / 13 | 26 |
-| halls (krach, tss, honors, frieda-parker) | | predecessor rounds | | | |
+| `krach` (Krach Leadership Center) | (−607, −30) | round 2 (two-slot stack, cornice, storefront) | 25 341 / 56 | 37 / 4 | 1 |
+| halls (tss, honors, frieda-parker) | | predecessor rounds | | | |
 
 ## Alexander Field (`hotspots/alexander-field.js`)
 
 What was built: the brick grandstand with its clock tower rotunda and the wide twin entrance stairs. The stairs have a landing, cheek walls and handrails. The ribbon windows have four lights per façade bay. The canopy over the press box is deep: a 1.5 m fascia box, a soffit and purlins on tapered steel cantilever girders with struts. Also built: chairback seating (13 160 chairs, instanced), dugouts, the outfield wall with its 340 and 368 marks, the videoboard, light towers and bullpens. The turf is mowed in contrasting stripes, with a black "Purdue" script behind home plate and gold P panels on the wall. The 87 trees are summer green (oak, maple and linden set explicitly, so the late season does not turn them orange). The travel view is on the entrance plaza at (−2370.5, −1077.5), facing the clock tower, and the travel test confirms it is walkable. The far LOD is 614 tris.
 
+Round 3 (aerial fill, from photos 07 and 13 and the ESRI aerial): the LF lawn berm now slopes from 0.05 m at the foul wall to 1.15 m, with a 2 m walk along the clubhouse. It has a walk-mode `floor` hook, so players walk up it instead of sinking. Behind CF there is now a 28 × 10 m black batter's eye on seven steel posts with back braces, and a light concrete service apron runs from the videoboard round the RF wall to the SE walk. The LF bullpen has a bench shelter, and the south walk now reaches the site edge. 13 more trees stand beyond the LF/LCF wall and along the SE walk (100 in total). The parking lot west of the clubhouse is outside SITE and is drawn by the base map, so I left it alone. Near 33 302 tris, far 634.
+
+Round 4 (coordinator critique of round 3): along the berm (z −1173 to the LF foul pole) the 3B foul wall is now a knee-high (0.78 m) pale precast wall with a coping and no fence, as in photo 13; the brick wall and black rail stay only along the 3B bleachers. The bleachers already run continuously from the main stand past the 3B bag (z −1147.8) to z −1170, where the berm begins. The outfield tree belt is now a mixed woodland edge: irregular spacing, gaps, spruce clumps, big oaks over small pears, lindens, maples and locusts, scale 0.6 to 1.55. The berm and aerial comparisons are now in-game renders (walk mode, `tools/hifi/afc-world-shots.mjs` with `&at=alexander-field`).
+
 Reference: 18 photos in `reference/alt/alexander-field/` (see `sources.txt` and `facts.md`).
 
-Shots: `alexander-field-compare-entrance` (eye level, photo 05), `-compare-canopy` (photo 02), `-compare-home`, `-air`, `-under`.
+Shots: `alexander-field-compare-entrance` (eye level, photo 05), `-compare-canopy` (photo 02), `-compare-home`, `-compare-berm` (photo 13, eye level on the berm), `-cf-eye` (batter's eye and videoboard from CF), `-air`.
 
-Gaps: the clock tower's metal spire cap and the P clock face are simplified. The chairs are one colour, and the berm has no people or blankets.
+Gaps: the clock tower's metal spire cap and the P clock face are simplified. The chairs are one colour, and the berm has no people or blankets. The batter's eye has no dark P, and the service apron is bare (no carts or equipment).
 
 ## CoRec (`hotspots/cordova.js`)
 
@@ -39,6 +44,10 @@ Shots: `cordova-east`, `cordova-se`, `cordova-west`, `cordova-air`, `cordova-far
 
 Round 4 (west entrance, from fl-029): the lobby box is now a cantilevered white picture-frame prow (deep white fascia, soffit and returns) over a two-storey curtain wall. W1 has white mullions under a deep fascia. The brick faces of the south zone facing the west plaza have a clerestory band. The plaza trees are explicit summer species (oak, maple, linden), so no late-season orange.
 
+Round 5 (coordinator critique of round 4): the prow is now a sharp wedge. Its white frame rakes up from 15.8 m at the south jamb to an 18.7 m point at the north end, and in plan it projects 2.6 m at the south top and 5.4 m at the north point, with the bottom slab and the angled glass plane following (1.6 to 3.2 m, 1.2 to 2.6 m). The curtain glass runs full height to the frame head on that angled plane, with white fins and transoms, a raked ceiling inside the cantilever and edge trims on the jambs. The west plaza is pale grey concrete slabs, including the strip under the connector canopy up to the Aquatic Center wall, and two long bench planters with junipers face the canopy (fl-029). The plaza shots load `cordova,aquatic` together: the lawn in the round 4 foreground was the demo page's stand-in ground where the Aquatic Center was not loaded.
+
+Shots (round 5): `cordova-compare-west` (fl-029 next to `cor-wnw`), `cordova-west-eye` (eye level by the planters).
+
 Gaps: the north and south service elevations are simplified, and the roof equipment is generic. The grey volume behind the prow is plainer than the photo.
 
 ## Schwartz Tennis Center (`hotspots/schwartz-tennis.js`, new)
@@ -49,7 +58,17 @@ Reference: purduesports photo 02 (outdoor courts from the bleachers), the 2005 a
 
 Shots: `schwartz-tennis-compare-bleachers` (photo 02 vs render), `-air`, `-eye` (eye level on the terrace).
 
-Gaps: no photo of the entrance block or the gables was found, so those follow the 2005 rendering. The annex colour is a guess from the aerial. The view is (−1995, −1006). The travel-menu entry needs the ui team.
+Round 2: a near tree belt inside the module, so the horizon past the fences is not empty: a dense line along the west edge (x −2109, every 6.2 m), one along the south edge (z −929, every 6.8 m) and a looser one along the east edge, all explicit summer species at varied scale. The fields beyond are context's.
+
+Gaps: no photo of the entrance block or the gables was found, so those follow the 2005 rendering. The annex colour is a guess from the aerial. The view is (−1995, −1006). The travel menu already has a `schwartz-tennis` PLACES entry, and the module's `view` (with `label` and `category: 'Athletics & Rec'`) supersedes it, so `travel-menu.js` is not edited on this branch.
+
+## Krach Leadership Center (`hotspots/krach.js`)
+
+Round 2 (coordinator critique): the signature window stack on the west face is split by a 0.52 m precast pier into two vertical glass slots, wide and narrow. A thin limestone cornice (0.28 m slab projecting 0.5 m, frieze band, lip) replaces the heavy precast cornice on every face. The glass storefront now runs the whole Third Street frontage with two door sets, and the street trees are linden and oak (summer green, no orange blobs).
+
+Reference: Sasaki photos in `reference/alt/krach/`. Shots: `krach-compare` (corner photo vs render), `krach-corner`, `krach-stair`, `krach-air`, `krach-windsor`, `krach-north`.
+
+Gaps: the far LOD is a 56-tri box. The lobby interior behind the storefront is a parallax room.
 
 ## Aquatic Center (`hotspots/aquatic.js`)
 

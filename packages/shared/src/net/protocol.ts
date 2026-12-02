@@ -170,8 +170,11 @@ export const HELLO_TIMEOUT_MS = 5000;
 export const SEAT_HOLD_MS = 30_000;
 /** A seat away this long (after `away`, or sending no commands) is closed with 4006. */
 export const AWAY_TIMEOUT_MS = 120_000;
-/** Lag compensation rewinds at most this far; older view ticks are treated as this old. */
-export const MAX_REWIND_MS = 250;
+/**
+ * Lag compensation rewinds at most this far (21 ticks); older view ticks are treated as this old.
+ * Covers about 200 ms round trip on top of the interpolation delay and the input queue.
+ */
+export const MAX_REWIND_MS = 350;
 
 /** Text frames from a client: the parser counts UTF-16 units, the transport caps bytes. */
 export const MAX_CLIENT_TEXT_BYTES = 1024;

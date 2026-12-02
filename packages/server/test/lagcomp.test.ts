@@ -1,4 +1,4 @@
-import { createVolumeHit, type HitPose, HitZone, rayPose } from '@folktown/sim/saltline';
+import { createVolumeHit, type HitPose, HitZone, rayPose, TICK_RATE } from '@folktown/sim/saltline';
 import { describe, expect, it } from 'vitest';
 import {
   createPoseBuffer,
@@ -45,10 +45,33 @@ function poseOf(out: HitPose[], n: number, slot: number): HitPose | undefined {
   return undefined;
 }
 
+/** The view tick `ms` before tick `now`. */
+function msBefore(now: number, ms: number): number {
+  return now - (ms * TICK_RATE) / 1000;
+}
+
+/**
+ * A target crosses 10 m ahead of the attacker at 12 m/s and is dead ahead at `aheadTick`; ticks
+ * 60 to 100 are recorded. The attacker fires straight ahead at tick 101 from view tick `view`.
+ * Returns the `HitZone` struck.
+ */
+function attackAhead(aheadTick: number, view: number): number {
+  const lc = new LagComp();
+  const seats = makeSeats(2);
+  run(lc, seats, 60, 100, (t) => {
+    seat(seats, 1).player.pos.x = (t - aheadTick) * 0.2;
+    seat(seats, 1).player.pos.z = -10;
+  });
+  const out = createPoseBuffer();
+  const n = lc.rewind(view, 101, 0, -1, seats, out);
+  const pose = poseOf(out, n, 1) as HitPose;
+  return rayPose({ x: 0, y: 1, z: 0 }, { x: 0, y: 0, z: -1 }, pose, 100, createVolumeHit());
+}
+
 describe('LagComp', () => {
-  it('keeps 32 ticks and rewinds at most 15 (250 ms at 60 Hz)', () => {
+  it('keeps 32 ticks and rewinds at most 21 (350 ms at 60 Hz)', () => {
     expect(LAG_RING_TICKS).toBe(32);
-    expect(MAX_REWIND_TICKS).toBe(15);
+    expect(MAX_REWIND_TICKS).toBe(21);
   });
 
   it('rewinds nothing before the first record, and clears the whole buffer', () => {
@@ -113,16 +136,35 @@ describe('LagComp', () => {
     expect(rayPose(origin, dir, now, 100, hit)).toBe(HitZone.NONE);
   });
 
-  it('treats view ticks older than 250 ms as 250 ms old', () => {
+  it('rewinds 300 ms in full: a target dead ahead then is hit', () => {
+    const view = msBefore(101, 300);
+    expect(view).toBe(83);
+    expect(attackAhead(83, view)).toBe(HitZone.BODY);
+    // Judged where the target is now (3.4 m on), the same attack misses.
+    expect(attackAhead(83, 100)).toBe(HitZone.NONE);
+  });
+
+  it('stops a 400 ms rewind at 350 ms: a target dead ahead 400 ms ago is missed', () => {
+    const view = msBefore(101, 400);
+    expect(view).toBe(77);
+    // 350 ms back (tick 80) the target was already 0.6 m past the aim.
+    expect(attackAhead(77, view)).toBe(HitZone.NONE);
+    expect(attackAhead(80, view)).toBe(HitZone.BODY);
+  });
+
+  it('treats view ticks older than 350 ms as 350 ms old', () => {
     const lc = new LagComp();
     const seats = makeSeats(2);
-    run(lc, seats, 1, 40, (t) => {
-      seat(seats, 1).player.pos.x = t;
+    // Odd ticks are never sent in a snapshot: a rewind that reads one is wrong.
+    run(lc, seats, 1, 41, (t) => {
+      seat(seats, 1).player.pos.x = t % 2 === 0 ? t : -1000;
     });
     const out = createPoseBuffer();
-    expect(lc.clampView(10, 41)).toBe(41 - MAX_REWIND_TICKS);
-    lc.rewind(10, 41, 0, -1, seats, out);
-    expect((poseOf(out, 1, 1) as HitPose).x).toBe(41 - MAX_REWIND_TICKS);
+    // Stepping tick 42 (41 is the newest recorded), so the oldest view tick is 21. It blends
+    // snapshot ticks 20 and 22: the ring still holds the snapshot before the oldest rewind.
+    expect(lc.clampView(10, 42)).toBe(42 - MAX_REWIND_TICKS);
+    lc.rewind(10, 42, 0, -1, seats, out);
+    expect((poseOf(out, 1, 1) as HitPose).x).toBe(42 - MAX_REWIND_TICKS);
   });
 
   it('treats future and NaN view ticks as the newest tick', () => {

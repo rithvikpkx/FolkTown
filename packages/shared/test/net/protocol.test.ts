@@ -182,7 +182,7 @@ describe('message ids and limits', () => {
     expect([PINGS_PER_SECOND, PING_BURST, CONTROL_PER_SECOND, CONTROL_BURST]).toEqual([
       2, 8, 2, 10,
     ]);
-    expect([SEAT_HOLD_MS, AWAY_TIMEOUT_MS, MAX_REWIND_MS]).toEqual([30_000, 120_000, 250]);
+    expect([SEAT_HOLD_MS, AWAY_TIMEOUT_MS, MAX_REWIND_MS]).toEqual([30_000, 120_000, 350]);
     expect(SNAPSHOT_INTERVAL_TICKS).toBe(2);
     expect(MAX_PLAYERS).toBeLessThan(NO_SLOT);
     expect(MAX_CLIENT_FRAME_BYTES).toBe(Math.max(MAX_CLIENT_TEXT_BYTES, MAX_CLIENT_BINARY_BYTES));

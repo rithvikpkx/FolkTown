@@ -47,7 +47,7 @@ const CELL = {
   volute: [1500, 400, 256, 64],
 };
 // text in a cell whose decal measures wm x hm metres (canvas units = cm, so glyphs keep their true aspect)
-function cellText(g, cell, text, wm, hm, { cap = 0.62, engrave = true, maxW = 0.92, font = 'Georgia, "Times New Roman", serif', weight = '600', track = 0.12 } = {}) {
+function cellText(g, cell, text, wm, hm, { cap = 0.62, engrave = true, maxW = 0.92, font = 'Georgia, "Times New Roman", serif', weight = '600', track = 0.12, ink = 'rgba(64,56,44,0.95)' } = {}) {
   const [cx, cy, cw, ch] = cell, sx = cw / (wm * 100), sy = ch / (hm * 100);
   g.save(); g.setTransform(sx, 0, 0, sy, cx, cy);
   const capCm = hm * 100 * cap, fs = capCm / 0.7;
@@ -58,7 +58,7 @@ function cellText(g, cell, text, wm, hm, { cap = 0.62, engrave = true, maxW = 0.
   g.setTransform(sx * k, 0, 0, sy, cx, cy);
   let x = (wm * 100 / k - total) / 2; const y = (hm * 100 + capCm) / 2;
   for (const c of chars) {
-    if (engrave) { g.fillStyle = 'rgba(250,244,228,0.75)'; g.fillText(c, x, y + fs * 0.035); g.fillStyle = 'rgba(64,56,44,0.95)'; g.fillText(c, x, y); }
+    if (engrave) { g.fillStyle = 'rgba(250,244,228,0.75)'; g.fillText(c, x, y + fs * 0.035); g.fillStyle = ink; g.fillText(c, x, y); }
     else { g.fillStyle = 'rgba(70,62,50,0.9)'; g.fillText(c, x + fs * 0.03, y + fs * 0.03); g.fillStyle = 'rgba(236,228,210,1)'; g.fillText(c, x, y); }
     x += wOf(c) + track * fs;
   }
@@ -67,8 +67,8 @@ function cellText(g, cell, text, wm, hm, { cap = 0.62, engrave = true, maxW = 0.
 function carveAtlas() {
   const c = cv(AT.W, AT.H), g = c.getContext('2d');
   g.clearRect(0, 0, AT.W, AT.H);
-  cellText(g, CELL.frieze, FRIEZE, 15.2, 0.6, { cap: 0.58, track: 0.2 });
-  NAMES.forEach((n, i) => cellText(g, CELL.name(i), n, 1.35, 0.3, { cap: 0.52, track: 0.14 }));
+  cellText(g, CELL.frieze, FRIEZE, 15.2, 0.6, { cap: 0.5, track: 0.22, ink: 'rgba(118,106,86,0.85)', weight: '500' });
+  NAMES.forEach((n, i) => cellText(g, CELL.name(i), n, 1.35, 0.3, { cap: 0.5, track: 0.14, ink: 'rgba(104,94,76,0.9)' }));
   // spandrels: sunk panel with border, small emblem and the branch name
   SPANDRELS.forEach((n, i) => {
     const [cx, cy, cw, ch] = CELL.spandrel(i);
@@ -127,10 +127,10 @@ function carveAtlas() {
 }
 function copperTex() {
   const c = cv(256, 256), g = c.getContext('2d');
-  g.fillStyle = '#4c6e60'; g.fillRect(0, 0, 256, 256);
+  g.fillStyle = '#58625f'; g.fillRect(0, 0, 256, 256);
   for (let i = 0; i < 260; i++) {
     const x = rnd() * 256, w = 1 + rnd() * 5, l = 30 + rnd() * 200;
-    g.fillStyle = rnd() < 0.5 ? `rgba(30,48,40,${0.15 + rnd() * 0.3})` : `rgba(120,160,140,${0.1 + rnd() * 0.25})`;
+    g.fillStyle = rnd() < 0.5 ? `rgba(30,48,40,${0.15 + rnd() * 0.3})` : `rgba(110,150,132,${0.08 + rnd() * 0.18})`;
     g.fillRect(x, rnd() * 256 - 40, w, l);
   }
   return ctex(c);
@@ -151,7 +151,7 @@ function walkTex() {
 }
 
 // ------------------------------------------------------------------------------------------------ far atlas bookkeeping
-const FAR_COL = { brick: '#6b3a2e', lime: '#d2c8b0', limep: '#d6ccb4', limeD: '#a1977f', glass: '#27303a', panel: '#4c4843', door: '#3a2a1f', grille: '#34312d', copper: '#4f7466', copperD: '#26332d', frame: '#202426' };
+const FAR_COL = { brick: '#76574a', lime: '#d2c8b0', limep: '#d6ccb4', limeD: '#a1977f', glass: '#27303a', panel: '#4c4843', door: '#3a2a1f', grille: '#34312d', copper: '#56605d', copperD: '#26332d', frame: '#202426' };
 const FAR_PX = 2048 / 80, FAR_RH = 128, FAR_V0 = -1.2, FAR_VH = 17.1;
 let REC = [];
 function rec(F, u0, u1, v0, v1, key) {
@@ -172,7 +172,7 @@ function farAtlas() {
 
 // ------------------------------------------------------------------------------------------------ materials
 function mats() {
-  const brick = pbr('hifi/wetherill/brick', { color: 0x9c7468, ns: 0.9 });
+  const brick = pbr('hifi/wetherill/brick', { color: 0xeeeeee, ns: 0.9 });
   const Std = brick.constructor;
   const tex = (fn, o = {}) => (hasDOM ? new Std({ map: fn(), roughness: o.roughness ?? 0.9, metalness: o.metalness ?? 0, side: 2 }) : flat(o.fb ?? 0x888888));
   const M = {
@@ -180,7 +180,7 @@ function mats() {
     lime: pbr('hifi/wetherill/lime', { color: 0xf1e9d8, ns: 0.6 }),
     limep: pbr('hifi/wetherill/limep', { color: 0xf3ecdc, noNormal: true, noRough: true, roughness: 0.88 }),
     limeD: flat(0x8f8672, { roughness: 0.95 }),
-    tile: pbr('hifi/wetherill/tile', { color: 0xc98a78, ns: 0.9 }),
+    tile: pbr('hifi/wetherill/tile', { color: 0xf4f4f4, ns: 0.9 }),
     copper: tex(copperTex, { roughness: 0.55, metalness: 0.35, fb: 0x4c6e60 }),
     copperD: flat(0x24302b, { roughness: 0.6, metalness: 0.3 }),
     frame: flat(0x1d2124, { roughness: 0.5, metalness: 0.4 }),
@@ -538,7 +538,7 @@ function farKit(M) {
 }
 function farMats(M) {
   const Std = M.brick.constructor;
-  return { ...M, far: hasDOM ? new Std({ map: farAtlas(), roughness: 0.9, side: 2 }) : flat(0x6b3a2e) };
+  return { ...M, far: hasDOM ? new Std({ map: farAtlas(), roughness: 0.9, side: 2 }) : flat(0x76574a) };
 }
 
 // ------------------------------------------------------------------------------------------------ props, solids, floor

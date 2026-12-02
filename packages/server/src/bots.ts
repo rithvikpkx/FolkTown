@@ -17,18 +17,23 @@
 
 import { nameKey } from '@folktown/shared/net';
 import {
-  type BakeNav,
   BOT_TUNE,
   Bot,
   BotDirector,
   type BotView,
   type BotWorld,
   type Command,
-  Nav,
+  type Nav,
   type NavCircle,
+  navFor,
   type PlayerState,
+  type World,
 } from '@folktown/sim/saltline';
 import type { BotBrain, Room, RoomView } from './room.ts';
+
+// The bridged nav of a world, built once per grid and shared by every room on it (main.ts builds
+// it at startup).
+export { navFor };
 
 /** Bot names, from Purdue's halls. A room's first bot takes `BOT_NAMES[seed % 16]`. */
 export const BOT_NAMES: readonly string[] = Object.freeze([
@@ -52,19 +57,6 @@ export const BOT_NAMES: readonly string[] = Object.freeze([
 
 /** Spreads a count over u32 seeds (the golden ratio, as in rng.ts's mixing). */
 const SEED_STEP = 0x9e3779b1;
-
-const navs = new WeakMap<BakeNav, Nav>();
-
-/** Navigation on a level's grid, built once per grid and shared by every room on it. */
-export function navFor(grid: BakeNav | null): Nav | null {
-  if (grid === null) return null;
-  let nav = navs.get(grid);
-  if (nav === undefined) {
-    nav = new Nav(grid);
-    navs.set(grid, nav);
-  }
-  return nav;
-}
 
 const rooms = new WeakMap<Room, RoomBots>();
 
@@ -95,7 +87,8 @@ class RoomBotView implements BotView {
   seats: number;
   active = false;
   private room: RoomView;
-  private grid: BakeNav | null = null;
+  /** The world `nav` belongs to. */
+  private navWorld: World | null = null;
 
   constructor(room: RoomView) {
     this.room = room;
@@ -109,10 +102,9 @@ class RoomBotView implements BotView {
     this.tick = room.tick;
     this.world = room.world;
     this.seats = room.capacity;
-    const grid = room.level.nav;
-    if (grid !== this.grid || (grid !== null && this.nav === null)) {
-      this.grid = grid;
-      this.nav = navFor(grid);
+    if (room.world !== this.navWorld) {
+      this.navWorld = room.world;
+      this.nav = navFor(room.world);
     }
     this.arena = room.arena;
     this.active = room.phase === 'warmup' || room.phase === 'live';

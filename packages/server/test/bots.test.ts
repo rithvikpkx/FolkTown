@@ -9,6 +9,7 @@ import {
   BotMode,
   createMatchRules,
   createNavPath,
+  createWorld,
   type MatchRules,
   type MatchSeat,
   Nav,
@@ -226,10 +227,12 @@ describe('server bots: filling seats', () => {
     expect(Math.max(...perPhase) - Math.min(...perPhase)).toBeLessThanOrEqual(1);
   });
 
-  it('shares one nav per grid', () => {
-    const grid = loaded.level.nav;
-    expect(navFor(grid)).toBe(navFor(grid));
-    expect(navFor(null)).toBeNull();
+  it('shares one bridged nav per grid', () => {
+    const nav = navFor(loaded.world);
+    expect(nav).not.toBeNull();
+    expect(navFor(loaded.world)).toBe(nav);
+    expect(nav?.grid).toBe(loaded.level.nav);
+    expect(navFor(createWorld())).toBeNull(); // no level, so no grid
   });
 });
 
@@ -402,5 +405,40 @@ describe.skipIf(!realWorld)('server bots: campus bake', () => {
     expect(joined).toBe(0);
     expect(path.length).toBe(0);
     expect(nav.expanded).toBe(0);
+  });
+
+  it('bridges what a standing capsule walks into: the WALC atrium joins, the PMU pocket does not', () => {
+    const { world, level } = realWorld as LoadedWorld;
+    const grid = level.nav as BakeNav;
+    const plain = new Nav(grid);
+    const t0 = performance.now();
+    const nav = new Nav(grid, world);
+    const ms = performance.now() - t0;
+    const size = new Int32Array(nav.components + 1);
+    for (let i = 0; i < grid.w * grid.h; i++) {
+      const c = nav.component(nav.cellX(i), nav.cellZ(i));
+      size[c] = (size[c] as number) + 1;
+    }
+    const left = Array.from({ length: nav.components }, (_, k) => k + 1)
+      .filter((c) => c !== nav.mainComponent)
+      .map((c) => size[c] as number)
+      .sort((a, b) => b - a);
+    console.info(
+      `campus bridges: ${nav.bridges} cells opened, ${nav.joined} island cells joined in ${ms.toFixed(0)} ms; ${plain.components} components to ${nav.components}; islands left ${left.slice(0, 6).join(', ')}${left.length > 6 ? ', ...' : ''} cells`,
+    );
+    expect(nav.bridges).toBeGreaterThan(0);
+    // The WALC atrium, an island of the bake's grid, joins the main component.
+    expect(plain.component(65, -23)).not.toBe(plain.mainComponent);
+    expect(nav.spawnable(65, -23)).toBe(true);
+    expect(nav.component(65, -15)).toBe(nav.mainComponent);
+    const path = createNavPath();
+    expect(plain.findPath(65, -29, 65, -15, path)).toBe(false);
+    expect(nav.findPath(65, -29, 65, -15, path)).toBe(true);
+    // The PMU pocket behind a low wall stays apart.
+    expect(nav.component(255, 261)).toBeGreaterThan(0);
+    expect(nav.spawnable(255, 261)).toBe(false);
+    // The bridge into the atrium is open in the nav, not in the bake's grid.
+    expect(nav.isWalkable(65, -25)).toBe(true);
+    expect(plain.isWalkable(65, -25)).toBe(false);
   });
 });

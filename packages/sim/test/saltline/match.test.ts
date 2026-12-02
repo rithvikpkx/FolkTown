@@ -24,6 +24,7 @@ import {
   spawnYaw,
   stepMatch,
 } from '../../src/saltline/match.ts';
+import { navFor } from '../../src/saltline/nav.ts';
 import { hash32 } from '../../src/saltline/rng.ts';
 import {
   createPlayerState,
@@ -811,6 +812,24 @@ describe('spawn choice', () => {
     expect(at.some((p) => p.x <= -10)).toBe(true);
     // The same draws without the slab do land under it.
     expect(spawns({}, 40).some((p) => p.x > 10)).toBe(true);
+  });
+
+  it('only spawns where players can walk to the rest of the map', () => {
+    // Blocked cells at 18 <= x < 20 cut the nav grid in two; the x >= 20 side is the smaller.
+    const cut = (x: number) => x >= 18 && x < 20;
+    // Walled off, that side is an island: open cells, hidden from the opponent, that nobody
+    // spawned there could leave.
+    const walled = navWorld(cut);
+    walled.addBox([18, 0, -200], [20, 3, 200]);
+    const nav = navFor(walled);
+    expect([nav?.isWalkable(50, 0), nav?.spawnable(50, 0), nav?.spawnable(-50, 0)]).toEqual([
+      true,
+      false,
+      true,
+    ]);
+    for (const p of spawns({ world: walled }, 40)) expect(p.x).toBeLessThan(18);
+    // With no wall (a gateway the grid closed off) the cut bridges, and spawns land past it.
+    expect(spawns({ world: navWorld(cut) }, 40).some((p) => p.x >= 20)).toBe(true);
   });
 
   it('probes at most spawnCandidates points per spawn, standing still', () => {

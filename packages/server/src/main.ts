@@ -63,9 +63,9 @@ log.info(
     `${world.counts.boxes} boxes, ${world.counts.prisms} prisms, ${world.counts.arenas} arenas) ` +
     `from ${world.dir}`,
 );
-// Build the bots' nav now (4–8 ms) rather than in the first bot think of the first room; every
-// room on this world shares it.
-navFor(world.level.nav);
+// Build the bots' nav now (30–50 ms with bridging) rather than in the first bot think of the first
+// room; every room on this world shares it.
+navFor(world.world);
 
 // Rooms top themselves up with bots to BOT_FILL players while anyone holds a seat.
 const roomFactory = createRoomFactory({ world, fillBots });

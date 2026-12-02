@@ -13,7 +13,8 @@
  * Online, credit goes to the last player who dealt damage (it lapses once health is full again),
  * attacking ends protection, each match keeps one arena, and leaving it starts a countdown.
  */
-import { type BakeNav, navWalkable } from './bake.ts';
+import type { BakeNav } from './bake.ts';
+import { type Nav, navFor } from './nav.ts';
 import { damagePlayer } from './player.ts';
 import { hash32, Rng } from './rng.ts';
 import { type PlayerState, resetPlayer } from './state.ts';
@@ -129,7 +130,8 @@ export interface MatchWorld {
   readonly bounds: { readonly min: Vec3; readonly max: Vec3 };
   /**
    * Moves a capsule with feet at `pos` by `vel · dt`, pushing it out of solids (world.ts). Spawn
-   * choice runs it with no velocity to test that a standing player fits.
+   * choice runs it with no velocity to test that a standing player fits, and `navFor` walks it to
+   * bridge the nav grid, once per grid.
    */
   moveCapsule(
     pos: Vec3,
@@ -786,8 +788,9 @@ export function spawnYaw(x: number, z: number, arena: Pick<MatchArena, 'x' | 'z'
 
 /**
  * Picks seat `id`'s spawn into `spawn`: up to `spawnCandidates` points sampled uniformly within
- * `spawnRadius` of the arena, on open nav cells inside the world bounds where a standing player
- * fits (`spawnClear`). The first one at least `spawnMinDistance` from every opponent in play and
+ * `spawnRadius` of the arena, inside the world bounds, on nav cells joined to the rest of the map
+ * (`Nav.spawnable`, so never in a walled-in pocket) and where a standing player fits
+ * (`spawnClear`). The first one at least `spawnMinDistance` from every opponent in play and
  * out of their sight wins; failing that, the one farthest from them; failing that (no candidate
  * fits), the arena centre. Faces the centre (`spawnYaw`).
  */
@@ -800,7 +803,7 @@ function chooseSpawn(
   move: Tuning['move'],
 ): void {
   const rules = m.rules;
-  const nav = world.level !== null ? world.level.nav : null;
+  const nav = navFor(world);
   const reach = m.arenaRadius * rules.spawnRadius;
   const minD2 = rules.spawnMinDistance * rules.spawnMinDistance;
   spawnRng.seed(m.seed, SPAWN_STREAM + id, tick);
@@ -843,11 +846,16 @@ function chooseSpawn(
   spawn.yaw = spawnYaw(bestX, bestZ, m.arenas[m.arenaIndex] as MatchArena);
 }
 
-function spawnWalkable(world: MatchWorld, nav: BakeNav | null, x: number, z: number): boolean {
+/**
+ * Inside the world bounds and, with a nav grid, on a cell of its main component (bridges
+ * included): someone standing there can walk to and from the rest of the map. The out-of-sight
+ * rule would otherwise favour islands, such as a walled-in pocket.
+ */
+function spawnWalkable(world: MatchWorld, nav: Nav | null, x: number, z: number): boolean {
   const b = world.bounds;
   if (x < b.min.x + BOUNDS_MARGIN || x > b.max.x - BOUNDS_MARGIN) return false;
   if (z < b.min.z + BOUNDS_MARGIN || z > b.max.z - BOUNDS_MARGIN) return false;
-  return nav === null || navWalkable(nav, x, z);
+  return nav === null || nav.spawnable(x, z);
 }
 
 /**

@@ -11,8 +11,10 @@ import {
   Nav,
   type NavCircle,
   type NavPath,
+  navFor,
 } from '../../src/saltline/nav.ts';
 import { Rng } from '../../src/saltline/rng.ts';
+import { createWorld, type World } from '../../src/saltline/world.ts';
 
 interface V {
   x: number;
@@ -130,6 +132,33 @@ function drawn(rows: string[]): Nav {
 
 function points(path: NavPath): number[] {
   return Array.from(path.xz.subarray(0, path.length * 2));
+}
+
+/**
+ * A grid and the world it stands for, drawn as in `drawn`. The grid blocks '#', 'g' and 'l'. In
+ * the world '#' is a 3 m wall, 'l' a 1 m wall (too tall to step onto), 'p' a 1 m platform and
+ * 'g' a gap: blocked in the grid, open in the world. Every other cell is flat ground.
+ */
+function drawnWorld(rows: string[]): { grid: BakeNav; world: World } {
+  const h = rows.length;
+  const w = (rows[0] as string).length;
+  const blocked = new Uint8Array(w * h);
+  const world = createWorld({
+    bounds: { min: { x: -4, y: 0, z: -4 }, max: { x: w * 2 + 4, y: 10, z: h * 2 + 4 } },
+    quayX: 1e4, // all ground, no sea
+  });
+  rows.forEach((row, z) => {
+    for (let x = 0; x < w; x++) {
+      const c = row[x];
+      blocked[z * w + x] = c === '#' || c === 'g' || c === 'l' ? 1 : 0;
+      const top = c === '#' ? 3 : c === 'l' || c === 'p' ? 1 : 0;
+      if (top > 0) world.addBox([x * 2, 0, z * 2], [x * 2 + 2, top, z * 2 + 2]);
+    }
+  });
+  const zone = { minX: 0, minZ: 0, maxX: w * 2, maxZ: h * 2 };
+  const grid: BakeNav = { minX: 0, minZ: 0, cell: 2, w, h, blocked, zone };
+  world.level = { nav: grid, spawns: [], arenas: [] };
+  return { grid, world };
 }
 
 function flat(list: V[] | null): number[] | null {
@@ -418,6 +447,97 @@ describe('nav components', () => {
     }
     expect(within).toBeGreaterThan(50);
     expect(across).toBeGreaterThan(20);
+  });
+});
+
+describe('nav bridges', () => {
+  it('opens a one-cell gap the capsule walks through, so paths and spawns cross it', () => {
+    const { grid, world } = drawnWorld([
+      '.......#......',
+      '.......#......',
+      '.......#......',
+      '.......g......',
+      '.......#......',
+      '.......#......',
+    ]);
+    const plain = new Nav(grid);
+    expect(plain.components).toBe(2);
+    expect(plain.mainComponent).toBe(1); // the left side, 42 cells to 36
+    expect(plain.bridges).toBe(0);
+    expect(plain.spawnable(3, 1)).toBe(true);
+    expect(plain.spawnable(25, 11)).toBe(false);
+
+    const nav = new Nav(grid, world);
+    expect(nav.bridges).toBe(1);
+    expect(nav.joined).toBe(36);
+    expect(nav.components).toBe(1);
+    expect(nav.isWalkable(15, 7)).toBe(true); // the gap
+    expect(nav.isWalkable(15, 9)).toBe(false); // the wall beside it
+    expect(nav.spawnable(25, 11)).toBe(true);
+    expect(nav.spawnable(15, 7)).toBe(true);
+    expect(navWalkable(grid, 15, 7)).toBe(false); // the bake's grid is unchanged
+
+    const path = createNavPath();
+    expect(plain.findPath(3, 1, 25, 11, path)).toBe(false);
+    expect(nav.findPath(3, 1, 25, 11, path)).toBe(true);
+    // Every leg runs over open cells, so the path goes through the gap.
+    let x = 3;
+    let z = 1;
+    for (let i = 0; i < path.length; i++) {
+      const px = path.xz[i * 2] as number;
+      const pz = path.xz[i * 2 + 1] as number;
+      expect(nav.clearLine(x, z, px, pz)).toBe(true);
+      x = px;
+      z = pz;
+    }
+    expect([x, z]).toEqual([25, 11]);
+
+    // Deterministic, and `navFor` builds one bridged nav per grid.
+    const again = new Nav(grid, world);
+    for (let i = 0; i < grid.w * grid.h; i++) {
+      expect(again.component(again.cellX(i), again.cellZ(i))).toBe(
+        nav.component(nav.cellX(i), nav.cellZ(i)),
+      );
+    }
+    const shared = navFor(world);
+    expect(shared).toBe(navFor(world));
+    expect(shared?.bridges).toBe(1);
+    expect(navFor(createWorld())).toBeNull(); // no level, so no grid
+  });
+
+  it('leaves a walled-in pocket and a one-way drop apart', () => {
+    // A pocket behind 1 m walls (left), and a 1 m platform behind a gap (right): the capsule
+    // drops off the platform but can't climb back onto it.
+    const rows = [
+      '................',
+      '.lllll...#####..',
+      '.l...l...#ppp#..',
+      '.l...l...gppp#..',
+      '.l...l...#ppp#..',
+      '.lllll...#####..',
+      '................',
+    ];
+    const { grid, world } = drawnWorld(rows);
+    const nav = new Nav(grid, world);
+    expect(nav.bridges).toBe(0);
+    expect(nav.joined).toBe(0);
+    expect(nav.components).toBe(3);
+    expect(nav.spawnable(1, 1)).toBe(true);
+    expect(nav.component(7, 7)).toBeGreaterThan(0); // the pocket
+    expect(nav.spawnable(7, 7)).toBe(false);
+    expect(nav.component(23, 7)).toBeGreaterThan(0); // the platform
+    expect(nav.spawnable(23, 7)).toBe(false);
+    const path = createNavPath();
+    expect(nav.findPath(1, 1, 7, 7, path)).toBe(false);
+    expect(nav.findPath(1, 1, 23, 7, path)).toBe(false);
+
+    // With the platform at ground level the same gap opens: only the climb back failed.
+    const flat = drawnWorld(rows.map((row) => row.replaceAll('p', '.')));
+    const level = new Nav(flat.grid, flat.world);
+    expect(level.bridges).toBe(1);
+    expect(level.joined).toBe(9);
+    expect(level.spawnable(23, 7)).toBe(true);
+    expect(level.spawnable(7, 7)).toBe(false);
   });
 });
 

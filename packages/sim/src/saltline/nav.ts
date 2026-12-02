@@ -11,20 +11,34 @@
  * - Randomness comes from the caller's `Rng`, drawn in the original's order.
  * - Queries don't allocate. The search arrays are sized to the grid once; the heap, the cell list
  *   and `NavPath` buffers grow when a query needs more room, then get reused.
- * - The grid's four-connected components are labelled once, when a `Nav` is made (the whole
- *   constructor takes 4–8 ms on the campus grid). The search's eight-neighbour moves never cut
- *   corners, so it reaches exactly the start's component: a query whose ends lie in different
- *   components fails at once, with the original's answer, instead of searching all of the
- *   start's component first.
+ * - The grid's four-connected components are labelled once, when a `Nav` is made (4–8 ms on the
+ *   campus grid). The search's eight-neighbour moves never cut corners, so it reaches exactly the
+ *   start's component: a query whose ends lie in different components fails at once, with the
+ *   original's answer, instead of searching all of the start's component first.
+ * - Given the collision world (`navFor(world)`, or `new Nav(grid, world)`), construction first
+ *   bridges islands. The bake blocks every cell under a building footprint or a tree, which cuts
+ *   some places people walk into (the WALC atrium, courtyards) off from the rest of the campus. A
+ *   blocked cell between an island and the main component (the largest) opens when a standing
+ *   capsule, moved by the world's `moveCapsule` at walking speed, walks from the island through
+ *   the cell's centre into the main component and back again. `moveCapsule` meets every box
+ *   between step height and standing height, so a walk that passes has standing headroom, and
+ *   low walls and one-way drops fail it. Rounds repeat while cells open, so an island behind a
+ *   joined island joins too; walled-in pockets stay apart. `spawnable` then tells whether a point
+ *   can reach the rest of the map. The bridged cells live in a copy: the bake's grid is unchanged.
+ *   Bridging the campus takes 30–50 ms, once per process: `navFor` shares one `Nav` per grid.
  *
  * Differences from the original:
  * - points are plain x/z numbers (no three.js `Vector3`, no y);
  * - NaN coordinates snap to no cell (the original returned a NaN cell index);
- * - with a circle, a goal outside it never becomes a waypoint: its cell's centre is used instead.
+ * - with a circle, a goal outside it never becomes a waypoint: its cell's centre is used instead;
+ * - with a world, bridged cells are open.
  */
 import type { BakeNav } from './bake.ts';
+import { DEFAULT_MOVE_TUNING, type MoveTuning } from './player.ts';
 import type { Rng } from './rng.ts';
+import { TICK_DT, type Vec3 } from './types.ts';
 import { hypot2 } from './vec.ts';
+import { createMoveResult, type MoveResult } from './world.ts';
 
 /** A circle on the ground plane that limits a query; a `BakeArena` fits. */
 export interface NavCircle {
@@ -52,6 +66,21 @@ export function createNavPoint(): NavPoint {
   return { x: 0, z: 0 };
 }
 
+/** The collision world that bridging walks a capsule through. `World` and `MatchWorld` both fit. */
+export interface NavWorld {
+  readonly level: { readonly nav: BakeNav | null } | null;
+  groundHeight(x: number, z: number, maxY?: number): number;
+  moveCapsule(
+    pos: Vec3,
+    vel: Vec3,
+    dt: number,
+    radius: number,
+    height: number,
+    stepUp: boolean,
+    out: MoveResult,
+  ): MoveResult;
+}
+
 /** Math.SQRT2 - 2, the octile heuristic's diagonal saving: the same double nav.js computes. */
 const OCTILE = Math.SQRT2 - 2;
 /** nav.js snap: rings searched around a closed cell for an open one. */
@@ -60,6 +89,10 @@ const SNAP_RINGS = 12;
 const RANDOM_TRIES = 24;
 /** nav.js randomPoint's angle scale (just over 2π). */
 const TURN = 6.2832;
+/** Bridging: a capsule this close to a waypoint (m) has reached it, as in W's island survey. */
+const REACH = 0.35;
+/** Bridging: ticks a walk gets per leg on top of twice the leg's walking time. */
+const SPARE_TICKS = 30;
 
 export class Nav {
   readonly grid: BakeNav;
@@ -71,8 +104,15 @@ export class Nav {
   readonly minZ: number;
   /** Cells the last `findPath` search expanded (a cost measure for tests and metrics). */
   expanded = 0;
-  /** How many four-connected components the grid's walkable cells form. */
+  /** How many four-connected components the walkable cells form, after any bridging. */
   readonly components: number;
+  /** The largest component (the lowest id of equal ones); 0 when no cell is open. */
+  readonly mainComponent: number;
+  /** Blocked cells of the bake's grid that bridging opened; 0 without a world. */
+  readonly bridges: number;
+  /** Cells of islands that bridging joined to the main component, the bridges not counted. */
+  readonly joined: number;
+  /** The walkable bits: the bake's own array, or with a world a bridged copy of it. */
   private readonly blocked: Uint8Array;
   /** Each cell's component, numbered from 1; 0 for a blocked cell. */
   private readonly comp: Int32Array;
@@ -91,21 +131,55 @@ export class Nav {
   private lz = 0;
   private lr2 = 0;
 
-  constructor(grid: BakeNav) {
+  /**
+   * Labels the grid's components. With `world`, first bridges islands into the main component
+   * (see the header), walking `move`'s standing capsule; `grid` itself is never changed.
+   */
+  constructor(
+    grid: BakeNav,
+    world: NavWorld | null = null,
+    move: Readonly<MoveTuning> = DEFAULT_MOVE_TUNING,
+  ) {
     this.grid = grid;
     this.cell = grid.cell;
     this.w = grid.w;
     this.h = grid.h;
     this.minX = grid.minX;
     this.minZ = grid.minZ;
-    this.blocked = grid.blocked;
+    this.blocked = world === null ? grid.blocked : grid.blocked.slice();
     const n = grid.w * grid.h;
     this.g = new Float32Array(n);
     this.from = new Int32Array(n);
     this.seen = new Uint32Array(n);
     this.done = new Uint32Array(n);
-    this.comp = new Int32Array(n);
-    this.components = this.label();
+    const comp = new Int32Array(n);
+    this.comp = comp;
+    let count = this.label();
+    let sizes = componentSizes(comp, count);
+    let main = largest(sizes);
+    const before = sizes[main] as number;
+    let bridges = 0;
+    if (world !== null && count > 1) {
+      const walker = new GapWalker(world, move);
+      // 1 on the main component's cells whose gaps the next round tests: all of them at first,
+      // then only the cells that joined it in the last round.
+      const fresh = new Uint8Array(n);
+      for (let i = 0; i < n; i++) fresh[i] = comp[i] === main ? 1 : 0;
+      for (;;) {
+        const opened = this.openGaps(walker, main, fresh);
+        if (opened === 0) break;
+        bridges += opened;
+        for (let i = 0; i < n; i++) fresh[i] = comp[i] === main ? 0 : 1;
+        count = this.label();
+        sizes = componentSizes(comp, count);
+        main = largest(sizes);
+        for (let i = 0; i < n; i++) if (comp[i] !== main) fresh[i] = 0;
+      }
+    }
+    this.components = count;
+    this.mainComponent = main;
+    this.bridges = bridges;
+    this.joined = (sizes[main] as number) - before - bridges;
   }
 
   /** X of cell `i`'s centre. */
@@ -118,7 +192,7 @@ export class Nav {
     return this.minZ + (Math.floor(i / this.w) + 0.5) * this.cell;
   }
 
-  /** nav.js isWalkable: (x, z) lies on an open cell of the grid. Ignores any circle. */
+  /** nav.js isWalkable: (x, z) lies on an open cell of the grid, bridges included. Ignores any circle. */
   isWalkable(x: number, z: number): boolean {
     const cx = Math.floor((x - this.minX) / this.cell);
     const cz = Math.floor((z - this.minZ) / this.cell);
@@ -142,6 +216,15 @@ export class Nav {
     const cz = Math.floor((z - this.minZ) / this.cell);
     if (!(cx >= 0 && cz >= 0 && cx < this.w && cz < this.h)) return 0;
     return this.comp[cz * this.w + cx] as number;
+  }
+
+  /**
+   * (x, z) lies on an open cell of the main component, bridges included: someone standing there
+   * can walk to and from the rest of the map. Ignores any circle.
+   */
+  spawnable(x: number, z: number): boolean {
+    const c = this.component(x, z);
+    return c !== 0 && c === this.mainComponent;
   }
 
   /** nav.js snap: the open cell nearest (x, z) within 12 rings, or -1. */
@@ -327,8 +410,8 @@ export class Nav {
   }
 
   /**
-   * Numbers the four-connected components of walkable cells into `comp` and returns how many there
-   * are. Uses `from` as the fill's stack: every cell goes on it at most once.
+   * Numbers the four-connected components of walkable cells into `comp` afresh and returns how
+   * many there are. Uses `from` as the fill's stack: every cell goes on it at most once.
    */
   private label(): number {
     const w = this.w;
@@ -336,6 +419,7 @@ export class Nav {
     const comp = this.comp;
     const stack = this.from;
     const n = comp.length;
+    comp.fill(0);
     let count = 0;
     for (let i = 0; i < n; i++) {
       if (blocked[i] || comp[i]) continue;
@@ -365,6 +449,76 @@ export class Nav {
       }
     }
     return count;
+  }
+
+  /**
+   * One bridging round: opens each blocked cell next to an island and to a `fresh` cell of the
+   * main component when every island next to it passes `crosses`. Cells opened in the round keep
+   * component 0 until the caller relabels, so they don't count as neighbours yet. Returns how many
+   * cells opened.
+   */
+  private openGaps(walker: GapWalker, main: number, fresh: Uint8Array): number {
+    const w = this.w;
+    const n = this.comp.length;
+    const blocked = this.blocked;
+    const comp = this.comp;
+    const nb = new Int32Array(4);
+    let opened = 0;
+    for (let g = 0; g < n; g++) {
+      if (!blocked[g]) continue;
+      const x = g % w;
+      let k = 0;
+      if (x > 0) nb[k++] = g - 1;
+      if (x < w - 1) nb[k++] = g + 1;
+      if (g >= w) nb[k++] = g - w;
+      if (g + w < n) nb[k++] = g + w;
+      let island = false;
+      let near = false;
+      for (let i = 0; i < k; i++) {
+        const j = nb[i] as number;
+        const c = comp[j] as number;
+        if (c === main) near ||= fresh[j] === 1;
+        else if (c !== 0) island = true;
+      }
+      if (island && near && this.crosses(walker, g, nb, k, main)) {
+        blocked[g] = 0;
+        opened++;
+      }
+    }
+    return opened;
+  }
+
+  /**
+   * Every island among gap cell `g`'s neighbours `nb[0..k)` has a cell from which the capsule
+   * walks through `g`'s centre into a main-component neighbour, and back.
+   */
+  private crosses(walker: GapWalker, g: number, nb: Int32Array, k: number, main: number): boolean {
+    const comp = this.comp;
+    const gx = this.cellX(g);
+    const gz = this.cellZ(g);
+    for (let i = 0; i < k; i++) {
+      const c = comp[nb[i] as number] as number;
+      if (c === 0 || c === main) continue;
+      let decided = false; // an earlier neighbour in the same island settled it
+      for (let t = 0; t < i; t++) if (comp[nb[t] as number] === c) decided = true;
+      if (decided) continue;
+      let pass = false;
+      for (let a = i; a < k && !pass; a++) {
+        const ca = nb[a] as number;
+        if (comp[ca] !== c) continue;
+        const ax = this.cellX(ca);
+        const az = this.cellZ(ca);
+        for (let b = 0; b < k && !pass; b++) {
+          const cb = nb[b] as number;
+          if (comp[cb] !== main) continue;
+          const bx = this.cellX(cb);
+          const bz = this.cellZ(cb);
+          pass = walker.walks(ax, az, gx, gz, bx, bz) && walker.walks(bx, bz, gx, gz, ax, az);
+        }
+      }
+      if (!pass) return false;
+    }
+    return true;
   }
 
   /** A* from cell s to cell e; leaves the path's cells in `cells` and returns their count (0: none). */
@@ -486,6 +640,108 @@ export class Nav {
     const fs = new Float64Array(this.heapF.length * 2);
     fs.set(this.heapF);
     this.heapF = fs;
+  }
+}
+
+const shared = new WeakMap<BakeNav, Nav>();
+
+/**
+ * The bridged nav of `world`'s grid: built on first use, bridges included, then shared by every
+ * caller on that grid (rooms, their bots, the match's spawn choice). Null when the world has no
+ * nav grid. Walks the default move tuning's standing capsule, through the first world it is
+ * given for a grid.
+ */
+export function navFor(world: NavWorld): Nav | null {
+  const grid = world.level === null ? null : world.level.nav;
+  if (grid === null) return null;
+  let nav = shared.get(grid);
+  if (nav === undefined) {
+    nav = new Nav(grid, world);
+    shared.set(grid, nav);
+  }
+  return nav;
+}
+
+/** Cells per component, indexed by component id (index 0 stays 0). */
+function componentSizes(comp: Int32Array, count: number): Int32Array {
+  const sizes = new Int32Array(count + 1);
+  for (let i = 0; i < comp.length; i++) {
+    const c = comp[i] as number;
+    if (c !== 0) sizes[c] = (sizes[c] as number) + 1;
+  }
+  return sizes;
+}
+
+/** The largest component in `sizes` (the lowest id of equal ones), or 0 when there is none. */
+function largest(sizes: Int32Array): number {
+  let main = 0;
+  let most = 0;
+  for (let c = 1; c < sizes.length; c++) {
+    const s = sizes[c] as number;
+    if (s > most) {
+      most = s;
+      main = c;
+    }
+  }
+  return main;
+}
+
+/**
+ * Walks a standing capsule through the collision world between cell centres for bridging, at
+ * walking speed, steering straight at each point like a bot and falling under gravity.
+ */
+class GapWalker {
+  private readonly world: NavWorld;
+  private readonly move: Readonly<MoveTuning>;
+  private readonly pos: Vec3 = { x: 0, y: 0, z: 0 };
+  private readonly vel: Vec3 = { x: 0, y: 0, z: 0 };
+  private readonly out: MoveResult = createMoveResult();
+  private grounded = true;
+
+  constructor(world: NavWorld, move: Readonly<MoveTuning>) {
+    this.world = world;
+    this.move = move;
+  }
+
+  /**
+   * Stands on the floor at (ax, az), the highest one up to a metre above the ground, and walks
+   * through (gx, gz) to (bx, bz); true when it gets there.
+   */
+  walks(ax: number, az: number, gx: number, gz: number, bx: number, bz: number): boolean {
+    const world = this.world;
+    this.pos.x = ax;
+    const ground = world.groundHeight(ax, az, Number.NEGATIVE_INFINITY);
+    this.pos.y = world.groundHeight(ax, az, ground + 1);
+    this.pos.z = az;
+    this.vel.x = 0;
+    this.vel.y = 0;
+    this.vel.z = 0;
+    this.grounded = true;
+    return this.leg(gx, gz) && this.leg(bx, bz);
+  }
+
+  /** Walks to within `REACH` of (x, z), given twice the walking time plus `SPARE_TICKS`. */
+  private leg(x: number, z: number): boolean {
+    const m = this.move;
+    const pos = this.pos;
+    const vel = this.vel;
+    const out = this.out;
+    const ticks =
+      Math.ceil((2 * hypot2(x - pos.x, z - pos.z)) / (m.walkSpeed * TICK_DT)) + SPARE_TICKS;
+    for (let t = 0; ; t++) {
+      const dx = x - pos.x;
+      const dz = z - pos.z;
+      const d = hypot2(dx, dz);
+      if (d < REACH) return true;
+      if (t === ticks) return false;
+      vel.x = (dx / d) * m.walkSpeed;
+      vel.z = (dz / d) * m.walkSpeed;
+      // Gravity in two halves around the move, as stepPlayer applies it.
+      vel.y -= m.gravity * TICK_DT * 0.5;
+      this.world.moveCapsule(pos, vel, TICK_DT, m.radius, m.standHeight, this.grounded, out);
+      if (!out.onGround) vel.y -= m.gravity * TICK_DT * 0.5;
+      this.grounded = out.onGround;
+    }
   }
 }
 

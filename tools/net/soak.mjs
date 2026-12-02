@@ -54,8 +54,8 @@
  *   --no-fight          the bots move about but never fire
  *   --seed N            seeds the bots' behaviour and the lag jitter, default 1
  *
- * Output: a progress line each minute (with the server's tick phases and runtime figures under it
- * when its /metrics has them), then every check and some information.
+ * Output: a progress line each minute (with the server's tick phases, CPU and runtime figures under
+ * it when its /metrics has them), then every check and some information.
  *   --json              prints the results as one JSON object (progress goes to stderr)
  *   -v, --verbose       a progress line every 10 s, and the local server's log
  *
@@ -71,11 +71,14 @@
  * tick p99 is the worst minute's p99. When the time isn't whole minutes, the last reading is
  * added as one more minute; in a run under a minute it includes the end of the warm-up. Late ticks
  * are (late + skipped) / (ticks + skipped) over the measured time. Memory is the peak rssBytes.
- * Where the server reports them, the tick's phases (sim, bots, snapshots, sends, other) and its
- * runtime figures are information, not checks: a phase's average is the mean of the minutes'
- * averages, its p99 the worst minute's, and its slow figure (its mean over the ticks at or above
- * the tick p99) the mean of the minutes'; event-loop delay is the worst server minute's, and GC
- * pauses are counted over the server minutes that ended during the run.
+ * Where the server reports them, the tick's phases (sim, bots, snapshots, sends, other), its CPU
+ * per tick (on-CPU, and off-CPU: the rest of the tick's wall time) and its runtime figures are
+ * information, not checks: a phase's average is the mean of the minutes' averages, its p99 the
+ * worst minute's, and its slow figure (its mean over the ticks at or above the tick p99) the mean
+ * of the minutes', and the CPU per tick is summed up the same way. Event-loop delay is the worst
+ * server minute's. GC pauses, event-loop busy time, the main thread's time on a CPU and waiting
+ * for one, the cgroup's CPU time and throttling, and CPU pressure are taken over the server
+ * minutes that ended during the run, the times as shares of those minutes.
  * Traffic is counted by each bot: the WebSocket messages it sent and received over the measured
  * time (payload bytes, without framing), averaged over the bots; the busiest bot and the server's
  * own count are reported alongside. The prediction errors are every bot's error at each snapshot
@@ -107,11 +110,16 @@ import { loadCollisionWorld } from '../../packages/server/src/world.ts';
 import { MAX_PLAYERS } from '../../packages/shared/src/net/index.ts';
 import { Btn } from '../../packages/sim/src/saltline/index.ts';
 import {
+  cpuText,
   phaseSummary,
   phasesText,
   runtimeSummary,
   runtimeSummaryText,
   runtimeText,
+  serverCpuSummary,
+  serverCpuSummaryText,
+  tickCpuSummary,
+  tickCpuText,
 } from './soak-stats.mjs';
 
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '../..');
@@ -444,7 +452,8 @@ async function startLocal() {
     if (h.status === 200 && h.body?.ok === true) return;
     if (child.exitCode !== null || child.signalCode !== null || now() > until) {
       fatal(
-        `the server did not come up (${h.status || h.error}); its output:\n${local.tail.join('\n')}`,
+        `the server did not come up (${h.status || h.error}); its output:\n` +
+          local.tail.join('\n'),
       );
     }
     await sleep(200);
@@ -856,7 +865,10 @@ function refusalHint(key) {
     return 'the server has another collision bake than packages/saltline/public/campus/hifi';
   }
   if (key.startsWith('4004')) {
-    return 'someone else took seats in a soak room (they are public), or server bots did: lower --clients';
+    return (
+      'someone else took seats in a soak room (they are public), or server bots did: ' +
+      'lower --clients'
+    );
   }
   if (key.startsWith('4005')) return 'the room closed before its bots arrived';
   if (key === "4008 'room limit'") {
@@ -1029,7 +1041,12 @@ function evaluate(run) {
   }
   // Where the tick's time goes, and the server's runtime: information, when /metrics has them.
   const phases = phaseSummary(windows.map((s) => s.m.ticks));
+  const tickCpu = tickCpuSummary(windows.map((s) => s.m.ticks));
   const runtime = runtimeSummary(
+    m0?.runtime ?? null,
+    withM.map((s) => s.m.runtime),
+  );
+  const serverCpu = serverCpuSummary(
     m0?.runtime ?? null,
     withM.map((s) => s.m.runtime),
   );
@@ -1105,7 +1122,8 @@ function evaluate(run) {
       Number.isFinite(memory.mbPerHour) && secs >= 600
         ? `, ${memory.mbPerHour >= 0 ? '+' : ''}${memory.mbPerHour.toFixed(1)} MB/h`
         : '';
-    const detail = `growth ${memory.growthBytes >= 0 ? '+' : ''}${mb(memory.growthBytes)} MB${slope}`;
+    const growthSign = memory.growthBytes >= 0 ? '+' : '';
+    const detail = `growth ${growthSign}${mb(memory.growthBytes)} MB${slope}`;
     if (total <= BUDGET.rssBots) {
       check(
         'server memory peak',
@@ -1129,13 +1147,14 @@ function evaluate(run) {
 
   // Prediction.
   const errors = pooledErrors(seated);
+  const exactShare = ((errors.zeros / Math.max(1, errors.count)) * 100).toFixed(1);
   check(
     'prediction error p99',
     errors.count > 0 && errors.p99 < BUDGET.predictionP99M,
     `${errors.p99.toFixed(3)} m`,
     `< ${BUDGET.predictionP99M} m`,
-    `${errors.count} snapshots, ${((errors.zeros / Math.max(1, errors.count)) * 100).toFixed(1)} % ` +
-      `exact, max ${errors.max.toFixed(2)} m${errors.pooled ? '' : ' (largest per-bot p99)'}`,
+    `${errors.count} snapshots, ${exactShare} % exact, max ${errors.max.toFixed(2)} m` +
+      (errors.pooled ? '' : ' (largest per-bot p99)'),
   );
 
   // Every bot saw the others in its room.
@@ -1238,7 +1257,21 @@ function evaluate(run) {
   if (info.eliminations === 0 && opt.fight && secs >= 60) {
     warnings.push('no eliminations: the bots never fought');
   }
-  return { checks, warnings, info, tick, phases, runtime, late, traffic, memory, errors, secs };
+  return {
+    checks,
+    warnings,
+    info,
+    tick,
+    phases,
+    tickCpu,
+    runtime,
+    serverCpu,
+    late,
+    traffic,
+    memory,
+    errors,
+    secs,
+  };
 }
 
 // ---------------------------------------------------------------------------------------------
@@ -1287,7 +1320,8 @@ async function main() {
   if (h.world !== loaded.hash) {
     fatal(
       `the server's collision world ${String(h.world).slice(0, 12)} is not this checkout's ` +
-        `${loaded.hash.slice(0, 12)} (${relative(ROOT, HIFI_DIR)}): every bot would be refused (4003)`,
+        `${loaded.hash.slice(0, 12)} (${relative(ROOT, HIFI_DIR)}): every bot would be ` +
+        'refused (4003)',
     );
   }
   let m0 = await readMetrics();
@@ -1420,8 +1454,12 @@ async function main() {
       const indent = ' '.repeat(clock(sample.t).length + 4);
       const phaseLine = phasesText(m?.ticks?.phases);
       if (phaseLine !== '') out(`${indent}phases avg/p99/slow ms: ${phaseLine}`);
+      const tickCpuLine = tickCpuText(m?.ticks);
+      if (tickCpuLine !== '') out(`${indent}tick CPU avg/p99/slow ms: ${tickCpuLine}`);
       const runtimeLine = runtimeText(m?.runtime);
       if (runtimeLine !== '') out(`${indent}${runtimeLine}`);
+      const cpuLine = cpuText(m?.runtime);
+      if (cpuLine !== '') out(`${indent}${cpuLine}`);
       printed = {
         t: sample.t,
         bytesIn: sample.bytesIn,
@@ -1511,7 +1549,9 @@ async function main() {
         checks: res.checks,
         tick: res.tick,
         phases: res.phases,
+        tickCpu: res.tickCpu,
         runtime: res.runtime,
+        serverCpu: res.serverCpu,
         late: res.late,
         traffic: res.traffic,
         memory: res.memory,
@@ -1547,9 +1587,10 @@ async function main() {
     );
     out(
       `  rtt ${Number.isFinite(i.rttMs) ? i.rttMs.toFixed(1) : '?'} ms on average; netcode ` +
-        `${i.netcodeMsPerFrame.toFixed(3)} ms per frame on average, ${i.netcodeMsPerFrameMax.toFixed(3)} ` +
-        `at most; loop ${i.loopFps.toFixed(1)} fps, busy ${(i.loopBusy * 100).toFixed(0)} %; event-loop ` +
-        `lag p99 ${i.eventLoopLagP99Ms.toFixed(1)} ms, max ${i.eventLoopLagMaxMs.toFixed(0)} ms`,
+        `${i.netcodeMsPerFrame.toFixed(3)} ms per frame on average, ` +
+        `${i.netcodeMsPerFrameMax.toFixed(3)} at most; loop ${i.loopFps.toFixed(1)} fps, busy ` +
+        `${(i.loopBusy * 100).toFixed(0)} %; event-loop lag p99 ` +
+        `${i.eventLoopLagP99Ms.toFixed(1)} ms, max ${i.eventLoopLagMaxMs.toFixed(0)} ms`,
     );
     if (res.phases !== null) {
       out(
@@ -1557,7 +1598,20 @@ async function main() {
           phasesText(res.phases),
       );
     }
+    if (res.tickCpu !== null) {
+      out(
+        `  server tick CPU, avg/p99/slow ms over ${res.tick.minutes} min: ` +
+          tickCpuText(res.tickCpu),
+      );
+    }
     if (res.runtime !== null) out(`  server runtime: ${runtimeSummaryText(res.runtime)}`);
+    if (res.serverCpu !== null) {
+      const n = res.serverCpu.minutes;
+      out(
+        `  server CPU over ${n} server minute${n === 1 ? '' : 's'}: ` +
+          serverCpuSummaryText(res.serverCpu),
+      );
+    }
     if (res.phases === null && res.runtime === null && res.tick !== null) {
       out("  server tick phases and runtime: not in this server's /metrics");
     }

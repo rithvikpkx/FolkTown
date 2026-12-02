@@ -1,9 +1,10 @@
 // Saltline smoke check in headless Chrome. It builds Saltline into packages/saltline/dist, or with
-// DIST set (relative to the repo root) uses that build as it is. It opens PAGE (default index.html),
-// waits for window.__ready, presses Play on the title screen and runs the game for a few seconds,
-// then prints the page state and console errors and saves tools/shots/saltline.png. Exit 1 on
-// console errors, a fatal error, no window.__ready, a title screen without its Play button or that
-// stays up after Play, or frames that stop. Pages without the title screen (?walk=1) just run.
+// DIST set (relative to the repo root) uses that build as it is. It opens PAGE (default
+// index.html), waits for window.__ready, presses Play on the title screen and runs the game for a
+// few seconds, then prints the page state and console errors and saves tools/shots/saltline.png.
+// Exit 1 on console errors, a fatal error, no window.__ready, a title screen without its Play
+// button or that stays up after Play, or frames that stop. Pages without the title screen
+// (?walk=1) just run.
 //
 // Room mode, when PAGE has room=: it joins that room online instead of pressing Play.
 //   PAGE='index.html?server=ws://127.0.0.1:9151&room=ABC123' node tools/saltline-check.mjs
@@ -103,7 +104,8 @@ try {
       }
     }
     const s = await ev(
-      'JSON.stringify({ready: window.__ready, frames: window.__frames, fatal: window.__fatal, errors: window.__errors})',
+      'JSON.stringify({ready: window.__ready, frames: window.__frames, ' +
+        'fatal: window.__fatal, errors: window.__errors})',
     );
     console.log(s, 'console errors:', JSON.stringify(logs));
     if (net) {
@@ -201,7 +203,8 @@ async function joinRoom(send, ev) {
     if (web && (net.closeCode === 1006 || net.closeCode === 0)) {
       const origin = `http://127.0.0.1:${web.address().port}`;
       console.log(
-        `hint: if the server refused this page's Origin, start it with ALLOWED_ORIGINS=${origin}, or set WEB_PORT=4173 (allowed by default)`,
+        "hint: if the server refused this page's Origin, start it with " +
+          `ALLOWED_ORIGINS=${origin}, or set WEB_PORT=4173 (allowed by default)`,
       );
     }
     return '';

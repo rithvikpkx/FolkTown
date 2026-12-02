@@ -1,12 +1,20 @@
-/** Tests for tools/net/soak-stats.mjs, the tick-phase and runtime summaries behind soak.mjs. */
+/**
+ * Tests for tools/net/soak-stats.mjs, the tick-phase, tick-CPU, runtime and CPU summaries behind
+ * soak.mjs.
+ */
 import { describe, expect, it } from 'vitest';
 import {
+  cpuText,
   isRuntime,
   phaseSummary,
   phasesText,
   runtimeSummary,
   runtimeSummaryText,
   runtimeText,
+  serverCpuSummary,
+  serverCpuSummaryText,
+  tickCpuSummary,
+  tickCpuText,
 } from './soak-stats.mjs';
 
 const phase = (avgMs: number, p99Ms: number, maxMs: number, slowMs: number) => ({
@@ -50,6 +58,49 @@ function minute(gc: [number, number, number], since: [number, number], loop: [nu
 const W0 = minute([5, 2.5, 0.7], [10, 5], [1, 2]);
 const W1 = minute([4, 2, 0.8], [14, 7], [1.5, 3]);
 const W2 = minute([3, 1.5, 1.2], [17, 8.5], [2.5, 2.8]);
+
+/**
+ * Server minute `w` as a Linux server reports it, with the CPU figures: event-loop busy share,
+ * the main thread's [run, wait, slices], the cgroup's [usage, periods, throttled, throttled ms]
+ * (2-CPU quota) and the time [container, machine] tasks waited for a CPU.
+ */
+function linux(
+  w: typeof W0,
+  elu: number,
+  sched: [number, number, number],
+  cg: [number, number, number, number],
+  some: [number, number],
+) {
+  return {
+    ...w,
+    elu,
+    sched: { runMs: sched[0], waitMs: sched[1], slices: sched[2] },
+    cgroup: {
+      version: 2,
+      usageMs: cg[0],
+      periods: cg[1],
+      throttled: cg[2],
+      throttledMs: cg[3],
+      limitCpus: 2,
+    },
+    pressure: { someAvg10: 9, someAvg60: 8, someMs: some[0], fullAvg10: 4, fullMs: some[0] / 2 },
+    hostPressure: { someAvg10: 20, someAvg60: 25, someMs: some[1], fullAvg10: null, fullMs: null },
+  };
+}
+
+const L0 = linux(W0, 0.3, [18000, 6000, 9000], [19500, 600, 0, 0], [6000, 15000]);
+const L1 = linux(W1, 0.32, [18600, 7200, 9100], [20000, 600, 3, 12], [7200, 16000]);
+const L2 = linux(W2, 0.28, [16800, 4800, 8800], [18000, 600, 1, 4.5], [4800, 14000]);
+
+/** Server minute `w` as a Mac server reports it: no cgroup, schedstat or pressure files. */
+const mac = (w: typeof W0, elu: number) => ({
+  ...w,
+  elu,
+  sched: null,
+  cgroup: null,
+  pressure: null,
+  hostPressure: null,
+});
 
 describe('phaseSummary', () => {
   it('is null when no reading has phases', () => {
@@ -142,6 +193,113 @@ describe('runtimeSummary', () => {
     });
     expect(runtimeSummary(open(5.4, 2, 0.5, 3), readings.slice(0, 4)).minutes).toBe(1);
   });
+
+  it('keeps its shape for a server with the CPU figures', () => {
+    expect(runtimeSummary(L0, [L1, L2])).toEqual(runtimeSummary(W0, [W1, W2]));
+  });
+});
+
+describe('tickCpuSummary', () => {
+  /** One reading's `ticks` with the thread's CPU per tick. */
+  const withCpu = (cpu: unknown, offCpu: unknown) => ({ ...ticks(MINUTE_1), cpu, offCpu });
+
+  it('is null when no reading has the CPU per tick', () => {
+    expect(tickCpuSummary([])).toBeNull();
+    expect(tickCpuSummary([ticks(MINUTE_1), null, withCpu(null, null)])).toBeNull();
+  });
+
+  it('sums up on-CPU and off-CPU time the way the phases are', () => {
+    const s = tickCpuSummary([
+      withCpu(phase(0.9, 5, 9, 6), phase(0.1, 2, 4, 3)),
+      ticks(MINUTE_2),
+      withCpu(phase(1.1, 7, 12, 8), phase(0.3, 4, 6, 5)),
+    ]);
+    expect(s).toEqual({
+      cpu: { avgMs: 1, p99Ms: 7, maxMs: 12, slowMs: 7 },
+      offCpu: { avgMs: 0.2, p99Ms: 4, maxMs: 6, slowMs: 4 },
+    });
+    expect(tickCpuText(s)).toBe('on-CPU 1.000/7.000/7.000, off-CPU 0.200/4.000/4.000');
+  });
+
+  it('leaves both out of the phases', () => {
+    const s = phaseSummary([withCpu(phase(0.9, 5, 9, 6), phase(0.1, 2, 4, 3))]);
+    expect(Object.keys(s)).toEqual(['sim', 'bots', 'snapshots', 'sends', 'other']);
+  });
+});
+
+describe('serverCpuSummary', () => {
+  it('is null for a server without the CPU figures', () => {
+    expect(serverCpuSummary(W0, [W1, W2])).toBeNull();
+    expect(serverCpuSummary(null, [])).toBeNull();
+  });
+
+  it('is null when no server minute ended during the run', () => {
+    expect(serverCpuSummary(L0, [L0, L0])).toBeNull();
+  });
+
+  it('sums each server minute once, after the start, with the time it covers', () => {
+    const s = serverCpuSummary(L0, [L0, L1, L1, null, L2, L2]);
+    expect(s).toEqual({
+      minutes: 2,
+      elu: { mean: 0.3, max: 0.32, seconds: 120 },
+      sched: { seconds: 120, runMs: 35400, waitMs: 12000, slices: 17900 },
+      cgroup: {
+        version: 2,
+        seconds: 120,
+        usageMs: 38000,
+        periods: 1200,
+        throttled: 4,
+        throttledMs: 16.5,
+        limitCpus: 2,
+      },
+      pressure: { seconds: 120, someMs: 12000, fullMs: 6000 },
+      hostPressure: { seconds: 120, someMs: 30000, fullMs: null },
+    });
+  });
+
+  it("weights event-loop busy by each minute's length", () => {
+    const first = { ...mac(minute([2, 1, 0.5], [2, 1], [1, 2]), 0.6), windowS: 20 };
+    const s = serverCpuSummary(null, [first, mac(W1, 0.2)]);
+    expect(s?.elu).toEqual({ mean: 0.3, max: 0.6, seconds: 80 });
+  });
+
+  it('keeps what a Mac server reports: event-loop busy only', () => {
+    const s = serverCpuSummary(mac(W0, 0.01), [mac(W1, 0.015), mac(W2, 0.025)]);
+    expect(s).toEqual({
+      minutes: 2,
+      elu: { mean: 0.02, max: 0.025, seconds: 120 },
+      sched: null,
+      cgroup: null,
+      pressure: null,
+      hostPressure: null,
+    });
+    expect(serverCpuSummaryText(s)).toBe('loop busy 2.0 % on average (busiest minute 2.5 %)');
+  });
+
+  it('leaves out a cgroup line the server could not read', () => {
+    const root = {
+      ...L1,
+      cgroup: {
+        version: 2,
+        usageMs: 20000,
+        periods: null,
+        throttled: null,
+        throttledMs: null,
+        limitCpus: null,
+      },
+    };
+    const s = serverCpuSummary(null, [root]);
+    expect(s?.cgroup).toEqual({
+      version: 2,
+      seconds: 60,
+      usageMs: 20000,
+      periods: null,
+      throttled: null,
+      throttledMs: null,
+      limitCpus: null,
+    });
+    expect(cpuText(root)).toContain('; cgroup v2: used 0.33 CPUs; cpu pressure');
+  });
 });
 
 describe('texts', () => {
@@ -151,6 +309,12 @@ describe('texts', () => {
     expect(runtimeText(null)).toBe('');
     expect(runtimeText({ windowS: 60 })).toBe('');
     expect(runtimeSummaryText(null)).toBe('');
+    expect(tickCpuText(null)).toBe('');
+    expect(tickCpuText(ticks(MINUTE_1))).toBe('');
+    expect(cpuText(null)).toBe('');
+    expect(cpuText(W1)).toBe('');
+    expect(cpuText(mac(W1, null as unknown as number))).toBe('');
+    expect(serverCpuSummaryText(null)).toBe('');
   });
 
   it('give each phase as avg/p99/slow', () => {
@@ -171,6 +335,35 @@ describe('texts', () => {
     expect(runtimeSummaryText(runtimeSummary(W0, [W1, W2]))).toBe(
       'event-loop delay p99 2.50 ms, max 3.00 ms (worst of 2 server minutes); ' +
         'gc 7 pauses, 3.5 ms in all, longest 1.2 ms',
+    );
+  });
+
+  it("give one tick's CPU as avg/p99/slow, with what the server has", () => {
+    const t = { ...ticks(MINUTE_1), cpu: phase(0.95, 6.1, 9, 7.8), offCpu: null };
+    expect(tickCpuText(t)).toBe('on-CPU 0.950/6.100/7.800');
+  });
+
+  it("give a server minute's CPU figures as shares of the minute", () => {
+    expect(cpuText(L1)).toBe(
+      'loop busy 32.0 %; main thread on CPU 31.0 %, waiting 12.0 %; ' +
+        'cgroup v2: used 0.33 CPUs, quota 2 CPUs, throttled 3 of 600 periods (12.0 ms); ' +
+        'cpu pressure: container 12.0 %, machine 26.7 %',
+    );
+    expect(cpuText(mac(W1, 0.015))).toBe('loop busy 1.5 %');
+    const unlimited = { ...L1.cgroup, periods: 0, throttled: 0, throttledMs: 0, limitCpus: null };
+    expect(cpuText({ ...L1, cgroup: unlimited })).toContain('; cgroup v2: used 0.33 CPUs; cpu');
+    const half = { ...L1.cgroup, limitCpus: 0.5 };
+    expect(cpuText({ ...L1, cgroup: half })).toContain('used 0.33 CPUs, quota 0.5 CPUs, throttled');
+    const one = { ...L1.cgroup, usageMs: 60000, limitCpus: 1 };
+    expect(cpuText({ ...L1, cgroup: one })).toContain('used 1 CPU, quota 1 CPU, throttled');
+  });
+
+  it('give the CPU summary over the minutes it covers', () => {
+    expect(serverCpuSummaryText(serverCpuSummary(L0, [L1, L2]))).toBe(
+      'loop busy 30.0 % on average (busiest minute 32.0 %); ' +
+        'main thread on CPU 29.5 %, waiting 10.0 %; ' +
+        'cgroup v2: used 0.32 CPUs, quota 2 CPUs, throttled 4 of 1200 periods (16.5 ms); ' +
+        'cpu pressure: container 10.0 %, machine 25.0 %',
     );
   });
 });

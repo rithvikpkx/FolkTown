@@ -1,12 +1,23 @@
 /**
- * Pure helpers for tools/net/soak.mjs: the server's tick phases and runtime figures (event-loop
- * delay, GC pauses) from its /metrics readings, summed up over a run and put into words. No I/O.
- * A server older than these figures leaves them out of /metrics; then the summaries are null and
- * the texts empty.
+ * Pure helpers for tools/net/soak.mjs: the server's tick phases, its CPU per tick and its runtime
+ * figures (event-loop delay, GC pauses, event-loop busy time, the main thread's scheduling, the
+ * cgroup's CPU time and throttling, CPU pressure) from its /metrics readings, summed up over a run
+ * and put into words. No I/O. A server older than a figure leaves it out of /metrics, and one that
+ * can't read it (macOS has no cgroup, schedstat or pressure files) reports it as null; then its
+ * summary is null and its text empty.
  */
 
 /** The tick phases /metrics reports, in its order. Any other phase it reports comes after. */
 export const TICK_PHASES = ['sim', 'bots', 'snapshots', 'sends', 'other'];
+
+/**
+ * The thread's CPU per tick, which /metrics reports in `ticks` beside the phases rather than among
+ * them (the phases add up to the tick; these split the same tick another way), with their labels.
+ */
+const TICK_CPU = [
+  ['cpu', 'on-CPU'],
+  ['offCpu', 'off-CPU'],
+];
 
 const isObject = (v) => v !== null && typeof v === 'object';
 const finite = (xs) => xs.filter(Number.isFinite);
@@ -31,11 +42,37 @@ function sumOf(xs) {
   return round(finite(xs).reduce((a, b) => a + b, 0));
 }
 
+/** The sum of the finite numbers in `xs`; null when there are none. */
+function sumOrNull(xs) {
+  return finite(xs).length === 0 ? null : sumOf(xs);
+}
+
+/** The last finite number in `xs`; null when there are none. */
+function lastOf(xs) {
+  const f = finite(xs);
+  return f.length === 0 ? null : f[f.length - 1];
+}
+
 /**
- * The tick phases over a run, from the `ticks` objects of the readings that each cover one minute.
- * For each phase: the mean of the minutes' averages, the worst minute's p99 and max, and the mean
- * of the minutes' `slowMs` (the phase's mean over the ticks at or above that minute's tick p99).
- * Null when no reading has phases.
+ * Timings of one kind over the minutes of a run, from each minute's `{ avgMs, p99Ms, maxMs,
+ * slowMs }`: the mean of the minutes' averages, the worst minute's p99 and max, and the mean of the
+ * minutes' slow figures (the mean over the ticks at or above that minute's tick p99).
+ */
+function timingSummary(xs) {
+  return {
+    avgMs: meanOf(xs.map((x) => x.avgMs)),
+    p99Ms: maxOf(xs.map((x) => x.p99Ms)),
+    maxMs: maxOf(xs.map((x) => x.maxMs)),
+    slowMs: meanOf(xs.map((x) => x.slowMs)),
+  };
+}
+
+/** Timings as 'avg/p99/slow' in ms. */
+const timingText = (p) => `${fixed(p.avgMs, 3)}/${fixed(p.p99Ms, 3)}/${fixed(p.slowMs, 3)}`;
+
+/**
+ * The tick phases over a run, from the `ticks` objects of the readings that each cover one minute,
+ * each phase summed up as `timingSummary` does. Null when no reading has phases.
  */
 export function phaseSummary(minutes) {
   const all = minutes.filter((t) => isObject(t) && isObject(t.phases)).map((t) => t.phases);
@@ -44,13 +81,24 @@ export function phaseSummary(minutes) {
   const out = {};
   for (const name of names) {
     const xs = all.map((p) => p[name]).filter(isObject);
-    if (xs.length === 0) continue;
-    out[name] = {
-      avgMs: meanOf(xs.map((x) => x.avgMs)),
-      p99Ms: maxOf(xs.map((x) => x.p99Ms)),
-      maxMs: maxOf(xs.map((x) => x.maxMs)),
-      slowMs: meanOf(xs.map((x) => x.slowMs)),
-    };
+    if (xs.length > 0) out[name] = timingSummary(xs);
+  }
+  return Object.keys(out).length === 0 ? null : out;
+}
+
+/**
+ * The thread's CPU per tick over a run, from the same `ticks` objects as `phaseSummary` and summed
+ * up the same way: `cpu`, its CPU time (user and system) in each tick, and `offCpu`, the rest of
+ * each tick's wall time, while it wasn't running. Null when no reading has them.
+ */
+export function tickCpuSummary(minutes) {
+  const out = {};
+  for (const [key] of TICK_CPU) {
+    const xs = minutes
+      .filter(isObject)
+      .map((t) => t[key])
+      .filter(isObject);
+    if (xs.length > 0) out[key] = timingSummary(xs);
   }
   return Object.keys(out).length === 0 ? null : out;
 }
@@ -78,22 +126,17 @@ function continues(p, r) {
 }
 
 /**
- * The server's runtime figures over a run. `start` is the `runtime` of the reading taken when
- * measuring started (or null), `readings` those of the readings taken during the run, in order.
- * Each reading reports the server's last whole minute, and every reading in that minute repeats
- * it, so a minute counts once; a freshly started server reports its first minute while it's still
- * open, and the later looks at that minute replace the earlier ones. The minute that had closed
- * when measuring started doesn't count. Event-loop delay is the worst minute's p99 and max. GC
- * pauses are counted from `gcSinceStart` between `start` and the last reading when both have it,
- * else summed over the minutes; the longest pause is the minutes' longest. Null when no reading
- * has the figures.
+ * The server minutes a run saw. `start` is the `runtime` of the reading taken when measuring
+ * started (or null), `readings` those of the readings taken during the run, in order. Each reading
+ * reports the server's last whole minute, and every reading in that minute repeats it, so a minute
+ * counts once; a freshly started server reports its first minute while it's still open, and the
+ * later looks at that minute replace the earlier ones. The minute that had closed when measuring
+ * started doesn't count.
  */
-export function runtimeSummary(start, readings) {
-  const valid = readings.filter(isRuntime);
-  if (valid.length === 0) return null;
+function serverMinutes(start, readings) {
   const windows = [];
   let previous = isRuntime(start) ? start : null;
-  for (const r of valid) {
+  for (const r of readings.filter(isRuntime)) {
     if (previous !== null && JSON.stringify(r) === JSON.stringify(previous)) continue;
     if (previous !== null && windows.length > 0 && continues(previous, r)) {
       windows[windows.length - 1] = r;
@@ -102,6 +145,19 @@ export function runtimeSummary(start, readings) {
     }
     previous = r;
   }
+  return windows;
+}
+
+/**
+ * The server's runtime figures over a run, over its `serverMinutes(start, readings)`. Event-loop
+ * delay is the worst minute's p99 and max. GC pauses are counted from `gcSinceStart` between
+ * `start` and the last reading when both have it, else summed over the minutes; the longest pause
+ * is the minutes' longest. Null when no reading has the figures.
+ */
+export function runtimeSummary(start, readings) {
+  const valid = readings.filter(isRuntime);
+  if (valid.length === 0) return null;
+  const windows = serverMinutes(start, valid);
   const last = valid.at(-1);
   const since = isRuntime(start) ? [start.gcSinceStart, last.gcSinceStart] : [];
   const counted =
@@ -124,6 +180,67 @@ export function runtimeSummary(start, readings) {
 }
 
 /**
+ * The fields `fields` of the objects at `key`, summed over the minutes that have such an object,
+ * with the seconds those minutes cover (`seconds`). A field none of them has is null. Null when no
+ * minute has the object.
+ */
+function minuteSums(windows, key, fields) {
+  const have = windows.filter((w) => isObject(w[key]));
+  if (have.length === 0) return null;
+  const out = { seconds: sumOf(have.map((w) => w.windowS)) };
+  for (const field of fields) out[field] = sumOrNull(have.map((w) => w[key][field]));
+  return out;
+}
+
+/**
+ * The server's CPU figures over a run, over the same minutes as `runtimeSummary`:
+ * - `elu`: the share of the time the event loop was busy (0 to 1), as the mean over the minutes
+ *   weighted by their length, and the busiest minute's;
+ * - `sched`: the main thread's time on a CPU (`runMs`) and waiting for one (`waitMs`), and its
+ *   time slices;
+ * - `cgroup`: the container's CPU time (`usageMs`), its quota periods, how many of them throttled
+ *   it and for how long, with `version` and the quota in CPUs (`limitCpus`, null when there's no
+ *   limit) as the last minute reported them;
+ * - `pressure` and `hostPressure`: how long some (`someMs`) or all (`fullMs`) of the container's
+ *   runnable tasks, or the whole machine's, waited for a CPU.
+ * The times are sums over the minutes, each object with the seconds its minutes cover. An object
+ * no minute has is null. Null when no minute has any of them (an older server, or no whole minute
+ * ended during the run).
+ */
+export function serverCpuSummary(start, readings) {
+  const windows = serverMinutes(start, readings);
+  const busy = windows.filter((w) => Number.isFinite(w.elu) && Number.isFinite(w.windowS));
+  const seconds = sumOf(busy.map((w) => w.windowS));
+  const elu =
+    seconds > 0
+      ? {
+          mean: round(busy.reduce((a, w) => a + w.elu * w.windowS, 0) / seconds),
+          max: maxOf(busy.map((w) => w.elu)),
+          seconds,
+        }
+      : null;
+  const sums = minuteSums(windows, 'cgroup', ['usageMs', 'periods', 'throttled', 'throttledMs']);
+  const cgroup =
+    sums === null
+      ? null
+      : {
+          version: lastOf(windows.map((w) => w.cgroup?.version)),
+          ...sums,
+          limitCpus: lastOf(windows.map((w) => w.cgroup?.limitCpus)),
+        };
+  const out = {
+    minutes: windows.length,
+    elu,
+    sched: minuteSums(windows, 'sched', ['runMs', 'waitMs', 'slices']),
+    cgroup,
+    pressure: minuteSums(windows, 'pressure', ['someMs', 'fullMs']),
+    hostPressure: minuteSums(windows, 'hostPressure', ['someMs', 'fullMs']),
+  };
+  const figures = [out.elu, out.sched, out.cgroup, out.pressure, out.hostPressure];
+  return figures.some((f) => f !== null) ? out : null;
+}
+
+/**
  * Phases as 'sim 0.050/0.120/0.140, bots …': each phase's average, p99 and slow-tick mean in ms,
  * from one reading's `ticks.phases` or from `phaseSummary`. '' without phases.
  */
@@ -131,7 +248,18 @@ export function phasesText(phases) {
   if (!isObject(phases)) return '';
   return Object.entries(phases)
     .filter(([, p]) => isObject(p))
-    .map(([name, p]) => `${name} ${fixed(p.avgMs, 3)}/${fixed(p.p99Ms, 3)}/${fixed(p.slowMs, 3)}`)
+    .map(([name, p]) => `${name} ${timingText(p)}`)
+    .join(', ');
+}
+
+/**
+ * The thread's CPU per tick as 'on-CPU 0.950/6.100/7.800, off-CPU 0.200/2.900/4.100' (average, p99
+ * and slow-tick mean in ms), from one reading's `ticks` or from `tickCpuSummary`. '' without them.
+ */
+export function tickCpuText(t) {
+  if (!isObject(t)) return '';
+  return TICK_CPU.filter(([key]) => isObject(t[key]))
+    .map(([key, label]) => `${label} ${timingText(t[key])}`)
     .join(', ');
 }
 
@@ -156,4 +284,81 @@ export function runtimeSummaryText(s) {
     `${fixed(s.eventLoop.maxMs, 2)} ms (worst of ${plural(s.minutes, 'server minute')}); ` +
     `gc ${plural(s.gc.count, 'pause')}, ${fixed(s.gc.totalMs, 1)} ms in all${longest}`
   );
+}
+
+/** `ms` as a share of `seconds` ('12.0 %'), or in ms when the span is unknown. */
+function share(ms, seconds) {
+  if (!Number.isFinite(seconds) || seconds <= 0) return `${fixed(ms, 0)} ms`;
+  return `${fixed((ms / (seconds * 1000)) * 100, 1)} %`;
+}
+
+/** CPU time `ms` over `seconds` as CPUs in use ('0.33 CPUs'); in ms when the span is unknown. */
+function cpus(ms, seconds) {
+  if (!Number.isFinite(seconds) || seconds <= 0) return `${fixed(ms, 0)} ms`;
+  return plural(+(ms / (seconds * 1000)).toFixed(2), 'CPU');
+}
+
+/**
+ * The scheduler, cgroup and CPU-pressure parts of a CPU text, from one server minute or from a
+ * `serverCpuSummary`. `secondsOf(o)` is the time object `o`'s figures cover.
+ */
+function cpuParts(r, secondsOf) {
+  const parts = [];
+  const sched = r.sched;
+  if (isObject(sched) && Number.isFinite(sched.runMs)) {
+    const s = secondsOf(sched);
+    const wait = Number.isFinite(sched.waitMs) ? `, waiting ${share(sched.waitMs, s)}` : '';
+    parts.push(`main thread on CPU ${share(sched.runMs, s)}${wait}`);
+  }
+  const cg = r.cgroup;
+  if (isObject(cg)) {
+    const bits = [];
+    if (Number.isFinite(cg.usageMs)) bits.push(`used ${cpus(cg.usageMs, secondsOf(cg))}`);
+    if (Number.isFinite(cg.limitCpus)) {
+      bits.push(`quota ${plural(+cg.limitCpus.toFixed(2), 'CPU')}`);
+    }
+    if (Number.isFinite(cg.periods) && cg.periods > 0 && Number.isFinite(cg.throttled)) {
+      const ms = Number.isFinite(cg.throttledMs) ? ` (${fixed(cg.throttledMs, 1)} ms)` : '';
+      bits.push(`throttled ${cg.throttled} of ${plural(cg.periods, 'period')}${ms}`);
+    } else if (Number.isFinite(cg.throttledMs) && cg.throttledMs > 0) {
+      bits.push(`throttled ${fixed(cg.throttledMs, 1)} ms`);
+    }
+    const version = Number.isFinite(cg.version) ? ` v${cg.version}` : '';
+    if (bits.length > 0) parts.push(`cgroup${version}: ${bits.join(', ')}`);
+  }
+  const pressure = [
+    ['container', r.pressure],
+    ['machine', r.hostPressure],
+  ]
+    .filter(([, p]) => isObject(p) && Number.isFinite(p.someMs))
+    .map(([label, p]) => `${label} ${share(p.someMs, secondsOf(p))}`);
+  if (pressure.length > 0) parts.push(`cpu pressure: ${pressure.join(', ')}`);
+  return parts;
+}
+
+/**
+ * One reading's CPU figures (the server's last whole minute) in words: event-loop busy time, the
+ * main thread on a CPU and waiting for one, the cgroup's CPU use (in CPUs, against its quota) and
+ * throttling, and CPU pressure in the container and on the machine, the other times as shares of
+ * the minute. '' without them.
+ */
+export function cpuText(r) {
+  if (!isObject(r)) return '';
+  const parts = Number.isFinite(r.elu) ? [`loop busy ${fixed(r.elu * 100, 1)} %`] : [];
+  parts.push(...cpuParts(r, () => r.windowS));
+  return parts.join('; ');
+}
+
+/** A `serverCpuSummary` in words, the times as shares of the minutes they cover; '' for null. */
+export function serverCpuSummaryText(s) {
+  if (s === null) return '';
+  const parts = [];
+  if (isObject(s.elu)) {
+    parts.push(
+      `loop busy ${fixed(s.elu.mean * 100, 1)} % on average (busiest minute ` +
+        `${fixed(s.elu.max * 100, 1)} %)`,
+    );
+  }
+  parts.push(...cpuParts(s, (o) => o.seconds));
+  return parts.join('; ');
 }

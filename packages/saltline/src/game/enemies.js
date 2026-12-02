@@ -1,6 +1,6 @@
 import { BufferAttribute as nt, Bone as qr, Group as At, SkinnedMesh as Gr, Skeleton as _a, Sphere as an, Vector3 as K, Box3 as B0, Quaternion as St, Matrix4 as Je, SphereGeometry as Gi, AxesHelper as L2, TorusGeometry as jn, Vector2 as We, LatheGeometry as yr, RingGeometry as Vc, ConeGeometry as El, LessDepth as hp, PlaneGeometry as w0, Mesh as ht, NotEqualDepth as gp, LineBasicMaterial as es, RGB_PVRTC_4BPPV1_Format as wp, MeshBasicMaterial as An, DoubleSide as ln, ShaderMaterial as vn, Color as Qe, AdditiveBlending as wr, CylinderGeometry as io, InstancedMesh as Wo, DynamicDrawUsage as Ao } from 'three';
 import { ar } from './ns.js';
-import { Tr, Ei, th, vt, bn, su } from './common.js';
+import { Tr, Ei, th, vt, bn, su, zi } from './common.js'; // net: zi (eye heights) for the online puppets
 import { L1 } from './hands.js';
 import { l0, gy, vy } from './weapon.js';
 import { sw, sP } from './props.js';
@@ -2394,6 +2394,195 @@ __late_weapon.tb(tb);
       } else C > 8 && !g.wreck && ((g.wreck = !0), (g.sink = 0.001));
     }
     return g;
+  }
+  // net: online puppets. Remote players drawn with the bot rig and posed from interpolated network state: the bot's gait,
+  // rifle raise and collapse, without its AI, events or rng. The head centre sits on the hit volume's eye height (eased
+  // like the sim's, zi.eye standing to zi.crouchEye crouched) and the legs bend to keep the feet down, so what is drawn
+  // is what the server tests (packages/sim/src/saltline/hitbox.ts). Player yaw (0 faces -z) is turned to the rig's +z.
+  // BOT_HIT_VOLUMES: the numbers `_raycast` above uses (head sphere on the headC bone, body capsule above the feet).
+  export var BOT_HIT_VOLUMES = { headRadius: 0.135, headBone: "headC", bodyRadius: 0.24, bodyBottom: 0.24, bodyTop: 1.28, crouchDrop: 0.38, bodyLean: 0.04 };
+  export function createPuppetFactory(G, { eyeRate = 11 } = {}) {
+    let def = null,
+      base = null,
+      gearIx = 1,
+      live = new Set(),
+      v0 = new K(),
+      D = BotDims,
+      a2 = D.thigh * D.thigh,
+      b2 = D.shin * D.shin,
+      ankle = D.hip - D.thigh - D.shin,
+      gear = (t) => G.mats.get("armor_white", t == null ? { triplanar: !0, vertexColors: !0 } : { triplanar: !0, vertexColors: !0, color: t }),
+      ease = (x0, x1, v) => {
+        let H = bo((v - x0) / (x1 - x0), 0, 1);
+        return H * H * (3 - 2 * H);
+      };
+    function create({ tint = null } = {}) {
+      if (!def) {
+        ((def = buildBotRig()), (gearIx = def.slots.indexOf("gear")));
+        let o = G.mats.emissive(16777215, 1),
+          r = o && o.isMeshBasicMaterial ? o.clone() : new An();
+        (r.color.setRGB(1, 1, 1), (r.vertexColors = !0), (r.needsUpdate = !0));
+        base = { cloth: G.mats.get("glove_fabric", { triplanar: !0, vertexColors: !0 }), metal: G.mats.get("gunmetal", { triplanar: !0, vertexColors: !0 }), glow: r };
+      }
+      let a = z5(def, { cloth: base.cloth, gear: gear(tint), metal: base.metal, glow: base.glow }, { radius: 1.25, center: [0, 0.9, 0] }),
+        l = a.bones,
+        legs = [
+          [l.thighL, l.shinL, l.footL, 1],
+          [l.thighR, l.shinR, l.footR, -1],
+        ];
+      ((a.group.rotation.order = "YXZ"), (a.group.name = "puppet"));
+      let P = {
+        root: a.group,
+        rig: a,
+        // nameplate anchor, a little above the head (world)
+        headPos: new K(),
+        vel: new K(),
+        last: new K(),
+        has: !1,
+        t: 0,
+        yaw: 0,
+        alive: !0,
+        crouch: 0,
+        ads: 0,
+        ready: 0.85,
+        weapon: 0,
+        aimPitch: 0,
+        gait: 0,
+        gaitAmt: 0,
+        recoil: 0,
+        flinch: 0,
+        dieT: -1,
+        dieDir: -1,
+        dieSide: 0.25,
+        tilt: 0,
+        roll: 0,
+        drop: 0,
+        // s: {x, y, z (feet), yaw, pitch, crouch, ads (bool or 0..1), weapon, alive, vx?, vz?}. Places the root every
+        // call; `full` also poses the bones, with k = seconds since the last full pose (callers thin this out with distance).
+        setPose(s, k = 0, full = !0) {
+          let x = s.x,
+            y = s.y,
+            z = s.z,
+            al = s.alive !== !1;
+          if (al !== P.alive) ((P.alive = al), al ? revive() : ((P.dieT = 0), (P.ready = Math.min(P.ready, 0.4))));
+          if (full) {
+            if (Number.isFinite(s.vx)) P.vel.set(s.vx, 0, s.vz);
+            else if (P.has && k > 0) {
+              v0.set((x - P.last.x) / k, 0, (z - P.last.z) / k);
+              v0.lengthSq() > 400 ? P.vel.set(0, 0, 0) : P.vel.lerp(v0, 1 - Math.exp(-12 * k));
+            }
+            (P.last.set(x, y, z), (P.has = !0), (P.yaw = s.yaw), (P.weapon = s.weapon | 0), (P.t += k));
+            if (P.alive) {
+              let sp = Math.hypot(P.vel.x, P.vel.z),
+                want = (+s.ads || 0) > 0.5 ? 1 : sp > 5 ? 0.35 : 0.85;
+              ((P.crouch += ((+s.crouch || 0) - P.crouch) * (1 - Math.exp(-eyeRate * k))),
+                (P.ads += ((+s.ads || 0) - P.ads) * (1 - Math.exp(-12 * k))),
+                (P.ready += (want - P.ready) * (1 - Math.exp(-6 * k))),
+                (P.aimPitch = s.pitch));
+            } else collapse(k);
+            pose(k);
+          } else P.yaw = s.yaw;
+          (a.group.position.set(x, y, z), a.group.rotation.set(P.tilt, P.yaw + Math.PI, P.roll), P.headPos.set(x, y + zi.eye + (zi.crouchEye - zi.eye) * P.crouch + 0.32, z));
+        },
+        // attacks since the last snapshot: rifle kick
+        kick(n = 1) {
+          P.recoil = Math.min(1.5, P.recoil + 0.6 * n);
+        },
+        // a hit; `fromYaw` (world yaw from the player toward the source, 0 = -z) picks the fall direction if it is lethal
+        hit(fromYaw, lethal = !1) {
+          P.flinch = Math.min(1.2, P.flinch + 0.5);
+          if (Number.isFinite(fromYaw)) {
+            let f = Math.cos(fromYaw - P.yaw); // > 0: the source is in front, so the body falls backward
+            ((P.dieDir = f >= 0 ? -1 : 1), lethal && (P.dieSide = Math.sin(fromYaw * 7.3 + P.yaw) * 0.4));
+          }
+        },
+        muzzle(out) {
+          return (a.group.updateMatrixWorld(!0), out.setFromMatrixPosition(l.muzzle.matrixWorld));
+        },
+        setTint(t) {
+          a.mesh.material[gearIx] = gear(t);
+        },
+        dispose() {
+          (a.group.removeFromParent(), a.skeleton.dispose(), live.delete(P));
+        },
+      };
+      function revive() {
+        ((P.dieT = -1), (P.tilt = P.roll = P.drop = 0), (P.has = !1), (P.ready = 0.85), (P.recoil = P.flinch = 0), P.vel.set(0, 0, 0));
+      }
+      // collapse: knees buckle, then the body tips over (createBot's U without the sink, events or position)
+      function collapse(k) {
+        if (P.dieT < 0) return;
+        let C = (P.dieT += k);
+        if (C < 2.5) {
+          let buckle = ease(0, 0.35, C),
+            fall = ease(0.12, 0.8, C),
+            bounce = C > 0.8 ? Math.sin((C - 0.8) * 14) * Math.exp(-(C - 0.8) * 6) * 0.06 : 0;
+          ((P.crouch = buckle * (1 - fall * 0.6)),
+            (P.tilt = P.dieDir * (1.42 * fall + bounce)),
+            (P.roll = P.dieSide * fall),
+            (P.drop = fall * 0.32),
+            (P.aimPitch += (-0.6 - P.aimPitch) * (1 - Math.exp(-4 * k))),
+            (P.ready *= Math.exp(-3 * k)));
+        }
+      }
+      // createBot's I with the crouch from the eye height: hips placed so the head centre lands on the eye, legs by 2-bone IK
+      function pose(k) {
+        let by = P.yaw + Math.PI,
+          c = Math.cos(by),
+          sn = Math.sin(by),
+          V = P.vel,
+          sp = P.alive ? Math.hypot(V.x, V.z) : 0,
+          fv = V.x * sn + V.z * c,
+          sv = V.x * c - V.z * sn,
+          amt = bo(sp / 1.6, 0, 1),
+          run = bo((sp - 2) / 2.2, 0, 1);
+        ((P.gaitAmt += (amt - P.gaitAmt) * (1 - Math.exp(-8 * k))), (P.gait += k * (sp / (1.15 + run * 0.55)) * Math.PI));
+        let sA = Math.sin(P.gait),
+          cA = Math.cos(P.gait),
+          Gm = P.gaitAmt,
+          fN = sp > 0.05 ? fv / sp : 1,
+          sN = sp > 0.05 ? sv / sp : 0,
+          cr = P.crouch,
+          swing = (0.4 + run * 0.28) * Gm * (1 - cr * 0.4);
+        ((P.recoil *= Math.exp(-9 * k)), (P.flinch *= Math.exp(-6 * k)));
+        let bob = -Math.abs(cA) * (0.025 + run * 0.025) * Gm,
+          lean = 0.05 + run * 0.16 * Math.max(0, fN) + cr * 0.12 - P.flinch * 0.12,
+          eye = zi.eye + (zi.crouchEye - zi.eye) * cr,
+          hip = eye - 0.12 - 0.48 * Math.cos(lean) - 0.1,
+          d = bo(hip - ankle, 0.2, D.thigh + D.shin),
+          knI = Math.PI - Math.acos(bo((a2 + b2 - d * d) / (2 * D.thigh * D.shin), -1, 1)),
+          thI = -Math.acos(bo((a2 + d * d - b2) / (2 * D.thigh * d), -1, 1));
+        for (let i = 0; i < 2; i++) {
+          let [th0, sh0, ft0, sg] = legs[i],
+            w = sA * sg,
+            th = -w * swing * fN + thI,
+            kn = Gm * (0.1 + (0.7 + run * 0.6) * Math.max(0, cA * sg)) + knI;
+          (th0.rotation.set(th, 0, w * swing * sN * 0.7 + sg * 0.035), (sh0.rotation.x = kn), (ft0.rotation.x = -(th + kn) * 0.85));
+        }
+        let rd = P.ready,
+          hipTwist = sA * 0.07 * Gm * fN,
+          worldPitch = lean - P.recoil * 0.04,
+          aimX = -P.aimPitch - worldPitch - P.recoil * 0.06,
+          rest = 0.55 + (P.alive ? Math.sin(P.t * 1.3) * 0.02 : 0.4);
+        (l.hips.position.set(0, hip + bob - P.drop, -0.48 * Math.sin(lean) - 0.015),
+          l.hips.rotation.set(0, hipTwist, -sA * 0.03 * Gm),
+          l.spine.rotation.set(lean, -hipTwist, 0),
+          l.chest.rotation.set(-P.recoil * 0.04, 0, P.flinch * 0.1),
+          l.aim.rotation.set(rest + (aimX - rest) * rd, (1 - rd) * 0.42, (1 - rd) * 0.25),
+          l.head.rotation.set(-P.aimPitch * 0.6 - worldPitch * 0.8 + (P.alive ? 0 : 0.5), 0, P.alive ? 0 : P.dieSide * 0.4));
+      }
+      return (live.add(P), P);
+    }
+    return {
+      create,
+      get count() {
+        return live.size;
+      },
+      dispose() {
+        for (let p of [...live]) p.dispose();
+        (base && base.glow.dispose(), def && def.geometry.dispose(), (def = base = null));
+      },
+    };
   }
   export var Bi = {
       gull: Jy,

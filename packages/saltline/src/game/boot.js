@@ -59,6 +59,7 @@ __late_audio.vT(vT); __late_audio.gT(gT);
       __w = (import.meta.env.VITE_WALK && n.walk == null && (n.walk = "1"), n.walk === "0" ? delete n.walk : n.walk && (n.noaudio = "1")),
       e = !!n.bench || location.hash === "#bench";
     e && ((n.noaudio = "1"), (n.autostart = "1"));
+    n.bake && (n.noaudio = "1"); // net: ?bake=1 (collision bake export) runs without audio, bots or barrels
     let t = {
       THREE: ut,
       params: n,
@@ -167,14 +168,14 @@ __late_audio.vT(vT); __late_audio.gT(gT);
         (t.player = n.walk ? walkPlayer(t) : xE(t)),
         (t.combat = n.walk ? {} : ey(t)));
       try {
-        t.explosives = n.walk ? { items: [], reset() {}, update() {} } : yE(t);
+        t.explosives = n.walk || n.bake ? { items: [], reset() {}, update() {} } : yE(t); // net: no barrels under ?bake=1
       } catch (p) {
         (console.error("[boot] explosives failed: " + ((p && p.stack) || p)), (t.explosives = { items: [], reset() {}, update() {} }));
       }
       (await fa("Checking the rifle", 0.74),
         await r("weapon", "weapon", () => (n.walk ? Sr.weapon() : I5(t))),
         await fa("Waking the Overseer", 0.82),
-        await r("enemies", "enemies", () => (n.walk ? Sr.enemies() : W5(t))),
+        await r("enemies", "enemies", () => (n.walk || n.bake ? Sr.enemies() : W5(t))), // net: no bots under ?bake=1
         await r("hud", "hud", () => (n.walk ? Sr.hud() : sT(t))),
         (t.game = n.walk ? t.game : pT(t)));
     }
@@ -184,6 +185,13 @@ __late_audio.vT(vT); __late_audio.gT(gT);
     } catch (p) {
       console.error("[boot] render.onLevelReady failed: " + ((p && p.stack) || p));
     }
+    // net: ?bake=1 exposes window.__bake() for tools/net/collision-bake.mjs (net/bake-export.js)
+    if (n.bake)
+      try {
+        (await import("../net/bake-export.js")).installBakeExport(t);
+      } catch (p) {
+        ((window.__bakeError = String((p && p.stack) || p)), console.error("[boot] bake export failed: " + window.__bakeError));
+      }
     let a = 0;
     if (
       ((window.__stats = () => ({

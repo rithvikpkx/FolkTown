@@ -17,7 +17,6 @@ const LANES = [-1910, 1160, -1712, 1335]; // T-hangar taxilanes (10.7 m)
 const FUEL = { x: -2040, z: 1330 }; // fuel farm (horizontal tanks in a containment), IGIO ortho
 const COMPASS = { x: -1718, z: 1520, r: 6.1 }; // compass calibration pad painted on the taxiway
 const WINDSOCK = { x: -1560, z: 1586 }; // lighted windsock + segmented circle, infield north of 10/28
-const BEACON = { x: -1700, z: 1396 }; // rotating beacon tower beside the control tower
 // landside strip cut out of the aerodrome (north edge = building fronts / airside fence line)
 const LANDSIDE = [[-1898, 1060], [-1040, 1060], [-1040, 1197], [-1460, 1197], [-1460, 1214], [-1580, 1214], [-1580, 1180], [-1898, 1180]];
 const LAND_EDGE = LANDSIDE.slice(2).reverse(); // west -> east along the cut: (-1898,1180) ... (-1040,1197)
@@ -482,21 +481,7 @@ export async function build(G) {
     props.box(x + 13, z, 2.2, 3.5, 0, y - 0.1, y + 0.25, col(0xb4b1a8)); props.box(x + 13, z - 1.2, 0.5, 0.9, 0, y + 0.25, y + 1.9, col(0xd8d4c8)); props.box(x + 13, z + 1.2, 0.5, 0.9, 0, y + 0.25, y + 1.9, col(0xd8d4c8));
     solids.push(wall);
   }
-  // rotating beacon on a lattice tower
-  const beaconHead = new Group();
-  { const { x, z } = BEACON, y = h(x, z), Ht = 16;
-    for (let i = 0; i < 4; i++) { const a = (i / 4) * Math.PI * 2 + Math.PI / 4; props.tube([x + Math.cos(a) * 1.4, y - 0.2, z + Math.sin(a) * 1.4], [x + Math.cos(a) * 0.45, y + Ht, z + Math.sin(a) * 0.45], 0.06, 5, GREY); }
-    for (let k = 0; k < 8; k++) {
-      const y0 = y + (k * Ht) / 8, y1 = y + ((k + 1) * Ht) / 8, r0 = 1.4 - (0.95 * k) / 8, r1 = 1.4 - (0.95 * (k + 1)) / 8;
-      for (let i = 0; i < 4; i++) { const a0 = (i / 4) * Math.PI * 2 + Math.PI / 4, a1 = a0 + Math.PI / 2; props.tube([x + Math.cos(a0) * r0, y0, z + Math.sin(a0) * r0], [x + Math.cos(a1) * r1, y1, z + Math.sin(a1) * r1], 0.03, 3, GREY); props.tube([x + Math.cos(a0) * r1, y1, z + Math.sin(a0) * r1], [x + Math.cos(a1) * r1, y1, z + Math.sin(a1) * r1], 0.03, 3, GREY); }
-    }
-    props.box(x, z, 0.8, 0.8, 0, y + Ht, y + Ht + 0.1, GREY);
-    const hm = new MeshStandardMaterial({ color: 0x3a3d40, roughness: 0.5, metalness: 0.4 });
-    const head = new Mesh(new CylinderGeometry(0.42, 0.42, 0.62, 14), hm); head.position.y = 0.41; beaconHead.add(head);
-    for (const [ang, c] of [[0, 0x40ff70], [Math.PI, 0xfffbe8]]) { const ln = new Mesh(new CylinderGeometry(0.3, 0.3, 0.06, 14).rotateZ(Math.PI / 2), new MeshBasicMaterial({ color: c })); ln.position.set(Math.cos(ang) * 0.43, 0.41, Math.sin(ang) * 0.43); ln.rotation.y = -ang; beaconHead.add(ln); }
-    beaconHead.position.set(x, y + Ht + 0.1, z); group.add(beaconHead);
-    solids.push([[x - 1.5, z - 1.5], [x + 1.5, z - 1.5], [x + 1.5, z + 1.5], [x - 1.5, z + 1.5]]);
-  }
+  // (the rotating beacon stands on the Niswonger old-wing roof: airport-niswonger.js)
   // lighted windsock (frangible pole, 12 ft sock in 5 bands) inside a segmented circle
   const sock = new Group();
   { const { x, z } = WINDSOCK, y = h(x, z);
@@ -570,7 +555,6 @@ export async function build(G) {
   let tPrev = 0, wind = 4.3; const fOn = new Color(3, 3, 3), fOff = new Color(0.35, 0.35, 0.35);
   const update = (t) => {
     const dt = Math.min(0.1, t - tPrev); tPrev = t; void dt;
-    beaconHead.rotation.y = -t * ((Math.PI * 2) / 5); // 12 rpm
     // westerly breeze with gusts: yaw toward the down-wind side, droop when the wind drops
     wind = 4.4 + Math.sin(t * 0.21) * 0.25 + Math.sin(t * 1.3) * 0.06;
     const spd = 0.65 + 0.35 * Math.sin(t * 0.37) * Math.sin(t * 0.11 + 1);

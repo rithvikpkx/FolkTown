@@ -176,9 +176,18 @@ export function fenceRun(F, V, S, pts, h = 1.8, post = col(0x121314)) {
   }
 }
 /** a few round shrubs / grass clumps (low poly octahedra) */
-export function shrub(V, x, y, z, r, c, seed = 1) {
-  const R = rng(seed), k = 6, top = [x, y + r * (1.2 + R() * 0.3), z], ring = [];
-  for (let i = 0; i < k; i++) { const a = (i / k) * Math.PI * 2 + R(); ring.push([x + Math.cos(a) * r * (0.8 + R() * 0.4), y + r * 0.45, z + Math.sin(a) * r * (0.8 + R() * 0.4)]); }
-  const c2 = c.map((v) => v * 0.7);
-  for (let i = 0; i < k; i++) { const a = ring[i], b = ring[(i + 1) % k]; V.tri(top, b, a, c); V.tri([x, y, z], a, b, c2); }
+export function shrub(V, x, y, z, r, c, seed = 1, hs = 1) {
+  // rounded bush: base, two jittered rings and a top, 7 segments (~42 tris)
+  const R = rng(seed), k = 7, rings = [[0.15, 0.85], [0.55, 1.0], [0.9, 0.62]].map(([h, f]) => {
+    const out = [], a0 = R() * 6.28;
+    for (let i = 0; i < k; i++) { const a = a0 + (i / k) * Math.PI * 2, rr = r * f * (0.85 + R() * 0.3); out.push([x + Math.cos(a) * rr, y + r * hs * (h + (R() - 0.5) * 0.12), z + Math.sin(a) * rr]); }
+    return out;
+  });
+  const top = [x, y + r * hs * (1.12 + R() * 0.1), z], cs = [c.map((v) => v * 0.62), c.map((v) => v * 0.82), c, c.map((v) => Math.min(1, v * 1.12))];
+  for (let i = 0; i < k; i++) {
+    const n = (i + 1) % k;
+    V.tri([x, y, z], rings[0][i], rings[0][n], cs[0]);
+    for (let L = 0; L < 2; L++) { const a = rings[L], b = rings[L + 1]; V.tri(a[i], b[n], a[n], cs[L + 1]); V.tri(a[i], b[i], b[n], cs[L + 1]); }
+    V.tri(top, rings[2][n], rings[2][i], cs[3]);
+  }
 }

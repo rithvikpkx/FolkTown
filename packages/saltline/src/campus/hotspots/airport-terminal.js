@@ -131,7 +131,7 @@ export async function build(G) {
   for (const p of S_DSP) { const u = su(PX(p)); wbox(MT, F.S, u - 0.07, u + 0.07, Y(0.15), Y(7.0), 0.02, 0.15, DSP, {}); }
   for (const [p, f] of S_AC) { const u = su(PX(p)), v = f ? 4.64 : 0.74; wbox(V, F.S, u - 0.34, u + 0.34, Y(v), Y(v + 0.44), -0.25, 0.32, AC, { bottom: true }); }
   // apron sign band (13 m x 0.9 m) on the brick above the stringcourse, left of centre
-  qn(SG, F.S.P(su(PX(640)), Y(3.56), 0.07), F.S.P(su(PX(345)), Y(3.56), 0.07), F.S.P(su(PX(345)), Y(4.42), 0.07), F.S.P(su(PX(640)), Y(4.42), 0.07), F.S.N, null, atlasUV(0, 0, 2048, 142));
+  qn(SG, F.S.P(su(PX(345)), Y(3.56), 0.07), F.S.P(su(PX(640)), Y(3.56), 0.07), F.S.P(su(PX(640)), Y(4.42), 0.07), F.S.P(su(PX(345)), Y(4.42), 0.07), F.S.N, null, atlasUV(0, 0, 2048, 142));
   wbox(V, F.S, su(PX(640)) - 0.04, su(PX(345)) + 0.04, Y(3.52), Y(4.46), 0.0, 0.065, BLK, {});
   await y();
 
@@ -348,7 +348,7 @@ export async function build(G) {
   fenceRun(FN, V, S, [[AE.x1 + 0.1, 1216.3], [-1468.5, 1216.3]]);
   fenceRun(FN, V, S, [[-1465.6, 1216.3], [TM.x0 - 0.05, 1216.3]]);
   fenceRun(FN, V, S, [[-1468.5, 1216.3], [-1465.6, 1216.3]], 2.1); // gate leaf (taller)
-  { const x = -1500.5, z = 1207.0, yy = S.at(x, z) + LIFT; MT.tube([x, yy, z], [x, yy + 2.6, z], 0.035, 5, col(0x8a8a8a)); qn(SG, [x - 0.3, yy + 1.7, z - 0.03], [x + 0.3, yy + 1.7, z - 0.03], [x + 0.3, yy + 2.6, z - 0.03], [x - 0.3, yy + 2.6, z - 0.03], [0, 0, -1], null, atlasUV(1600, 300, 128, 192)); }
+  { const x = -1500.5, z = 1207.0, yy = S.at(x, z) + LIFT; MT.tube([x, yy, z], [x, yy + 2.6, z], 0.035, 5, col(0x8a8a8a)); qn(SG, [x + 0.3, yy + 1.7, z - 0.03], [x - 0.3, yy + 1.7, z - 0.03], [x - 0.3, yy + 2.6, z - 0.03], [x + 0.3, yy + 2.6, z - 0.03], [0, 0, -1], null, atlasUV(1600, 300, 128, 192)); }
   // parked cars (instanced, two body styles)
   for (const suv of [false, true]) {
     const list = cars.filter((c) => c.suv === suv).map((c) => ({ p: [c.x, S.at(c.x, c.z) + LIFT, c.z], yaw: c.yaw + (c.flip ? Math.PI : 0) + (R() - 0.5) * 0.05, c: c.c }));

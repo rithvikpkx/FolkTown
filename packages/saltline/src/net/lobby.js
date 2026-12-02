@@ -97,8 +97,8 @@ function init() {
   status.setStatusActions({ quickPlay: quickPlayAgain, retry, exit: exitToTitle });
   netdebug.initNetDebug();
   if (params.has('netdebug')) {
-    // A handle for test tools and debugging; only with ?netdebug.
-    /** @type {any} */ (window).__net = { openPanel, closePanel, start, status, netdebug };
+    // A handle for test tools and debugging; only with ?netdebug. (online.js owns window.__net.)
+    /** @type {any} */ (window).__lobby = { openPanel, closePanel, start, status, netdebug };
   }
 
   const wantPanel = !!roomParam || after === 'quick';
@@ -200,7 +200,10 @@ function wire() {
   });
 
   quickButton.addEventListener('click', () => start({ kind: 'quick' }));
-  createButton.addEventListener('click', () => start({ kind: 'create', private: createPrivate }));
+  // A create must name its mode (C's codec rejects one without); the mode picker replaces 'tdm'.
+  createButton.addEventListener('click', () =>
+    start({ kind: 'create', private: createPrivate, mode: 'tdm' }),
+  );
   joinButton.addEventListener('click', join);
   privateButton.addEventListener('click', () => setPrivate(true));
   publicButton.addEventListener('click', () => setPrivate(false));

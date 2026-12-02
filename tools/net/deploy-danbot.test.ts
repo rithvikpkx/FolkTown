@@ -8,12 +8,15 @@
 import { execFileSync } from 'node:child_process';
 import { createHash, generateKeyPairSync } from 'node:crypto';
 import {
+  chmodSync,
   existsSync,
   mkdirSync,
   mkdtempSync,
   readFileSync,
+  realpathSync,
   rmSync,
   statSync,
+  symlinkSync,
   writeFileSync,
 } from 'node:fs';
 import { tmpdir } from 'node:os';
@@ -35,8 +38,11 @@ import {
   parseEnvText,
   planLayout,
   probeHost,
+  REPO_ROOT,
+  repoRoots,
   runDeploy,
   SERVER_DEFAULT_ORIGINS,
+  siteDomain,
   upsertEnvFile,
   versionFromBundle,
 } from './deploy-danbot.mjs';
@@ -169,8 +175,14 @@ function capture() {
   return { io, seen };
 }
 
-/** A self-signed stand-in for a Cloudflare origin certificate, or null without openssl. */
-function makeCert(dir: string): { cert: string; key: string } | null {
+/**
+ * A self-signed stand-in for a Cloudflare origin certificate (or, with another SUBJECT, for one
+ * from another CA), or null without openssl.
+ */
+function makeCert(
+  dir: string,
+  subject = '/O=CloudFlare, Inc./OU=CloudFlare Origin CA/CN=example.test',
+): { cert: string; key: string } | null {
   const cert = join(dir, 'origin-cert.pem');
   const key = join(dir, 'origin-key.pem');
   try {
@@ -189,7 +201,7 @@ function makeCert(dir: string): { cert: string; key: string } | null {
         '-days',
         '90',
         '-subj',
-        '/O=CloudFlare, Inc./OU=CloudFlare Origin CA/CN=example.test',
+        subject,
         '-addext',
         'subjectAltName=DNS:*.example.test,DNS:example.test',
       ],
@@ -420,12 +432,47 @@ describe('deploy with an origin certificate', () => {
     expect(text).not.toContain('PRIVATE KEY');
 
     const c = capture();
-    const args = ['cert-check', '--cert', certs.cert, '--key', certs.key, '--host'];
-    expect(await main([...args, 'play.example.test'], c.io)).toBe(0);
+    const args = ['cert-check', '--cert', certs.cert, '--key', certs.key, '--env-file', envFile];
+    expect(await main([...args, '--host', 'play.example.test'], c.io)).toBe(0);
     expect(c.seen.out).toMatch(/^ok: covers DNS:\*\.example\.test, DNS:example\.test/);
+    expect(c.seen.err).toBe('');
     const bad = capture();
-    expect(await main([...args, 'play.other.test'], bad.io)).toBe(1);
+    expect(await main([...args, '--host', 'play.other.test'], bad.io)).toBe(1);
     expect(bad.seen.out).toContain("doesn't cover play.other.test");
+  });
+
+  it('refuses a key inside the repo, and warns about one other users can read', async (ctx) => {
+    const certs = makeCert(work);
+    if (!certs) return ctx.skip();
+    const linked = join(work, 'linked-key.pem');
+    symlinkSync(join(REPO_ROOT, 'package.json'), linked);
+    const args = ['cert-check', '--cert', certs.cert, '--host', 'play.example.test'];
+    const inside = capture();
+    expect(await main([...args, '--key', linked, '--env-file', envFile], inside.io)).toBe(1);
+    expect(inside.seen.out).toContain(`is inside the repo (${realpathSync.native(REPO_ROOT)})`);
+    // A deploy run from an exported copy of the repo counts the checkout the settings file is in.
+    const checkout = join(work, 'checkout');
+    mkdirSync(join(checkout, '.git'), { recursive: true });
+    writeFileSync(join(checkout, 'origin-key.pem'), readFileSync(certs.key), { mode: 0o600 });
+    const theirs = capture();
+    const theirEnv = ['--env-file', join(checkout, '.env.deploy')];
+    expect(await main([...args, '--key', 'origin-key.pem', ...theirEnv], theirs.io)).toBe(1);
+    expect(theirs.seen.out).toContain(`is inside the repo (${realpathSync.native(checkout)})`);
+    chmodSync(certs.key, 0o644);
+    const open = capture();
+    expect(await main([...args, '--key', certs.key, '--env-file', envFile], open.io)).toBe(0);
+    expect(open.seen.err).toContain('is open to other users on this computer (mode 644)');
+
+    const panel = await startPanel(
+      { type: 'aio' },
+      {
+        GAME_SERVER_HOST: 'play.example.test',
+        ORIGIN_CERT_PATH: certs.cert,
+        ORIGIN_KEY_PATH: linked,
+      },
+    );
+    await expect(deploy({ version: 'k1' })).rejects.toThrow(/inside the repo/);
+    expect(panel.requests).toEqual([]); // refused before anything was sent
   });
 });
 
@@ -547,6 +594,28 @@ describe('command line', () => {
     expect(await main(['get', 'colour', '--env-file', envFile], capture().io)).toBe(2);
     expect(await main(['--type', 'docker', '--dry-run'], capture().io)).toBe(2);
   });
+
+  it('local-path prints where a file really is, and refuses one inside the repo', async () => {
+    mkdirSync(join(work, 'certs'));
+    const file = join(work, 'certs', 'origin key.pem');
+    writeFileSync(file, 'key');
+    const ok = capture();
+    expect(await main(['local-path', '--base', work, 'certs/origin key.pem'], ok.io)).toBe(0);
+    expect(ok.seen.out).toBe(`${realpathSync.native(file)}\n`);
+    const missing = capture();
+    expect(await main(['local-path', '--base', work, 'nowhere.pem'], missing.io)).toBe(1);
+    expect(missing.seen.out).toBe(
+      `fail: there's no file at ${join(realpathSync.native(work), 'nowhere.pem')}\n`,
+    );
+    const folder = capture();
+    expect(await main(['local-path', work], folder.io)).toBe(1);
+    expect(folder.seen.out).toContain('is a folder, not a file');
+    symlinkSync(join(REPO_ROOT, 'package.json'), join(work, 'linked.pem'));
+    const inside = capture();
+    expect(await main(['local-path', '--base', work, '--', 'linked.pem'], inside.io)).toBe(1);
+    expect(inside.seen.out).toContain(`is inside the repo (${realpathSync.native(REPO_ROOT)})`);
+    expect(await main(['local-path'], capture().io)).toBe(2);
+  });
 });
 
 describe('helpers', () => {
@@ -562,6 +631,9 @@ describe('helpers', () => {
     for (const [key, value] of Object.entries(values)) upsertEnvFile(file, key, value);
     upsertEnvFile(file, 'A', 'changed');
     expect(parseEnvText(readFileSync(file, 'utf8'))).toEqual({ ...values, A: 'changed' });
+    expect(statSync(file).mode & 0o777).toBe(0o600);
+    chmodSync(file, 0o644); // it holds the API key, so a write makes it private again
+    upsertEnvFile(file, 'A', 'again');
     expect(statSync(file).mode & 0o777).toBe(0o600);
     expect(parseEnvText('export X="a\\nb"\n# note\nY=plain # trailing\n')).toEqual({
       X: 'a\nb',
@@ -586,6 +658,28 @@ describe('helpers', () => {
     expect(() => allowedOrigins({ ALLOWED_ORIGINS_EXTRA: 'https://x.example/path' })).toThrow(
       DeployError,
     );
+    // A dynamic-DNS name has no site of its own: duckdns.org belongs to DuckDNS.
+    expect(siteDomain('play.example.test')).toBe('example.test');
+    expect(siteDomain('example.test')).toBe('example.test');
+    expect(siteDomain('folktown.duckdns.org')).toBeNull();
+    expect(siteDomain('play.folktown.duckdns.org.')).toBeNull();
+    expect(allowedOrigins({ GAME_SERVER_HOST: 'folktown.duckdns.org' })).toEqual(
+      SERVER_DEFAULT_ORIGINS,
+    );
+  });
+
+  it('counts the main checkout of a git worktree as the repo too', () => {
+    const mainDir = join(work, 'main');
+    const wt = join(work, 'wt');
+    const gitDir = join(mainDir, '.git', 'worktrees', 'wt');
+    mkdirSync(gitDir, { recursive: true });
+    mkdirSync(wt);
+    writeFileSync(join(gitDir, 'commondir'), '../..\n');
+    writeFileSync(join(wt, '.git'), `gitdir: ${gitDir}\n`);
+    const real = (path: string) => realpathSync.native(path);
+    expect(repoRoots(wt)).toEqual([real(wt), real(mainDir)]);
+    expect(repoRoots(mainDir)).toEqual([real(mainDir)]);
+    expect(repoRoots()[0]).toBe(real(REPO_ROOT));
   });
 
   it('writes a server .env that node:util parseEnv reads back', () => {
@@ -772,5 +866,22 @@ describe('helpers', () => {
       "the key doesn't belong to the certificate",
     );
     expect(checkCertPair('not a cert', keyPem, 'play.example.test').ok).toBe(false);
+    // TLS_ROUTE=direct needs a CA browsers trust; the Cloudflare route expects Cloudflare's.
+    expect(checkCertPair(certPem, keyPem, 'play.example.test', { route: 'direct' })).toMatchObject({
+      ok: true,
+      warnings: [expect.stringContaining("browsers don't trust")],
+    });
+    mkdirSync(join(work, 'le'));
+    const le = makeCert(join(work, 'le'), "/O=Let's Encrypt/CN=example.test");
+    if (!le) return;
+    const lePem = readFileSync(le.cert, 'utf8');
+    const leKey = readFileSync(le.key, 'utf8');
+    expect(checkCertPair(lePem, leKey, 'play.example.test').warnings).toEqual([
+      expect.stringContaining("not Cloudflare's origin CA"),
+    ]);
+    expect(checkCertPair(lePem, leKey, 'play.example.test', { route: 'direct' })).toMatchObject({
+      ok: true,
+      warnings: [],
+    });
   });
 });

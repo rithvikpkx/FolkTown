@@ -18,12 +18,19 @@
 import { execFileSync, spawnSync } from 'node:child_process';
 import { createHash, createPrivateKey, randomBytes, X509Certificate } from 'node:crypto';
 import dns from 'node:dns';
-import { existsSync, readFileSync, realpathSync, writeFileSync } from 'node:fs';
+import {
+  chmodSync,
+  existsSync,
+  readFileSync,
+  realpathSync,
+  statSync,
+  writeFileSync,
+} from 'node:fs';
 import http from 'node:http';
 import https from 'node:https';
 import net from 'node:net';
 import { homedir } from 'node:os';
-import { dirname, isAbsolute, join, posix, relative, resolve } from 'node:path';
+import { basename, dirname, isAbsolute, join, posix, relative, resolve, sep } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { parseArgs } from 'node:util';
 import { gunzipSync } from 'node:zlib';
@@ -184,7 +191,8 @@ function parseEnvValue(text) {
 
 /**
  * Sets KEY in an env file the way the wizard's write_env does: drops `KEY=` lines and appends
- * `KEY='value'`. A new file is created with mode 0600; an existing file keeps its mode.
+ * `KEY='value'`. The file holds the panel API key, so it's left at mode 0600 even if it was open
+ * to other users before.
  */
 export function upsertEnvFile(file, key, value) {
   if (!/^[A-Za-z_][A-Za-z0-9_]*$/.test(key)) throw new Error(`Bad setting name: ${key}`);
@@ -195,7 +203,9 @@ export function upsertEnvFile(file, key, value) {
   if (lines.at(-1) === '') lines.pop();
   const kept = lines.filter((line) => !line.startsWith(`${key}=`));
   kept.push(`${key}='${text.replaceAll("'", "'\\''")}'`);
-  writeFileSync(file, `${kept.join('\n')}\n`, exists ? undefined : { mode: 0o600 });
+  // Narrowed before the write, so the new value never sits in a file others can read.
+  if (exists) chmodSync(file, 0o600);
+  writeFileSync(file, `${kept.join('\n')}\n`, { mode: 0o600 });
 }
 
 const ENV_OVERRIDES =
@@ -241,26 +251,54 @@ export function tlsRoute(config) {
   return route;
 }
 
-/** `play.example.com` → `example.com`; a two-label name is its own site. */
+/**
+ * Dynamic-DNS and tunnel names whose subdomains belong to different people, like public suffixes:
+ * the name above a host under one belongs to the DNS provider, not to the owner's site.
+ */
+const SHARED_SUFFIXES = new Set([
+  'duckdns.org',
+  'dedyn.io',
+  'dynv6.net',
+  'ddns.net',
+  'hopto.org',
+  'zapto.org',
+  'sytes.net',
+  'no-ip.org',
+  'no-ip.biz',
+  'no-ip.info',
+  'freeddns.org',
+  'mooo.com',
+  'nip.io',
+  'sslip.io',
+  'trycloudflare.com',
+]);
+
+/**
+ * The site a game host belongs to: `play.example.com` → `example.com`, and a two-label name is its
+ * own site. A host under a dynamic-DNS name such as duckdns.org has none (null): the name above it
+ * is the DNS provider's, and the site is hosted somewhere else.
+ */
 export function siteDomain(host) {
-  const labels = host.split('.');
-  return labels.length >= 3 ? labels.slice(1).join('.') : host;
+  const labels = host.replace(/\.$/, '').split('.');
+  for (let i = 0; i < labels.length; i++) {
+    if (SHARED_SUFFIXES.has(labels.slice(i).join('.').toLowerCase())) return null;
+  }
+  return labels.length >= 3 ? labels.slice(1).join('.') : labels.join('.');
 }
 
 /**
  * The server's ALLOWED_ORIGINS: ALLOWED_ORIGINS from .env.deploy verbatim if set; otherwise the
- * site (`https://<domain>` and `https://www.<domain>`), the server's built-in defaults and
- * ALLOWED_ORIGINS_EXTRA (such as a Vercel preview pattern).
+ * site (`https://<domain>` and `https://www.<domain>`, unless the host is under a dynamic-DNS name
+ * such as duckdns.org), the server's built-in defaults and ALLOWED_ORIGINS_EXTRA (such as a Vercel
+ * preview pattern).
  */
 export function allowedOrigins(config) {
   const list = [];
   if (config.ALLOWED_ORIGINS) {
     list.push(...splitList(config.ALLOWED_ORIGINS));
   } else {
-    if (config.GAME_SERVER_HOST) {
-      const site = siteDomain(config.GAME_SERVER_HOST);
-      list.push(`https://${site}`, `https://www.${site}`);
-    }
+    const site = config.GAME_SERVER_HOST ? siteDomain(config.GAME_SERVER_HOST) : null;
+    if (site) list.push(`https://${site}`, `https://www.${site}`);
     list.push(...SERVER_DEFAULT_ORIGINS, ...splitList(config.ALLOWED_ORIGINS_EXTRA));
   }
   const unique = [...new Set(list.map((o) => o.replace(/\/+$/, '')))];
@@ -375,6 +413,96 @@ function shortPath(path) {
 function resolveUserPath(path, baseDir) {
   if (path === '~' || path.startsWith('~/')) return join(homedir(), path.slice(2));
   return resolve(baseDir, path);
+}
+
+/** `path` with symlinks followed (and on macOS the real case), for as much of it as exists. */
+function realPath(path) {
+  const full = resolve(path);
+  try {
+    return realpathSync.native(full);
+  } catch (e) {
+    const parent = dirname(full);
+    if (parent === full || (e?.code !== 'ENOENT' && e?.code !== 'ENOTDIR')) return full;
+    return join(realPath(parent), basename(full));
+  }
+}
+
+/**
+ * The real paths of this checkout and, when it's a git worktree, of the main checkout it belongs
+ * to: a file under either could end up in a commit.
+ */
+export function repoRoots(root = REPO_ROOT) {
+  const roots = [realPath(root)];
+  try {
+    const m = /^gitdir:\s*(.+?)\s*$/m.exec(readFileSync(join(root, '.git'), 'utf8'));
+    if (m) {
+      const gitDir = resolve(root, m[1]);
+      const common = resolve(gitDir, readFileSync(join(gitDir, 'commondir'), 'utf8').trim());
+      if (basename(common) === '.git') roots.push(realPath(dirname(common)));
+    }
+  } catch {
+    // .git is a folder (a main checkout) or missing: only this checkout counts.
+  }
+  return roots;
+}
+
+/** The nearest folder at or above `dir` with a `.git` in it (a checkout), or null. */
+function checkoutAbove(dir) {
+  for (let d = resolve(dir); ; d = dirname(d)) {
+    if (existsSync(join(d, '.git'))) return d;
+    if (dirname(d) === d) return null;
+  }
+}
+
+/**
+ * Where a local file could get committed from: this checkout and, when the settings file lives in
+ * another one (a deploy run from an exported copy of the repo), that one too.
+ */
+function commitRoots(envFile) {
+  const roots = repoRoots();
+  const other = checkoutAbove(dirname(envFile));
+  for (const root of other ? repoRoots(other) : []) {
+    if (!roots.includes(root)) roots.push(root);
+  }
+  return roots;
+}
+
+/** The repo `file` really lives in (symlinks followed) as `{ root, real }`, or null. */
+function repoContaining(file, roots = repoRoots()) {
+  const real = realPath(file);
+  const root = roots.find((r) => real === r || real.startsWith(`${r}${sep}`));
+  return root ? { root, real } : null;
+}
+
+/** A key inside the repo is a problem (git could commit it); one others can read is a warning. */
+function checkKeyFile(file, roots) {
+  const inRepo = repoContaining(file, roots);
+  const problem = inRepo
+    ? `the private key ${inRepo.real} is inside the repo (${inRepo.root}), where git could commit ` +
+      'it; move it outside (~/.folktown is a good place) and update ORIGIN_KEY_PATH'
+    : null;
+  const mode = process.platform === 'win32' ? 0 : statSync(file).mode & 0o777;
+  const warning =
+    mode & 0o077
+      ? `the private key ${file} is open to other users on this computer ` +
+        `(mode ${mode.toString(8).padStart(3, '0')}); run chmod 600 on it`
+      : null;
+  return { problem, warning };
+}
+
+/**
+ * Reads an origin certificate and its key and checks them (see checkCertPair), plus where the key
+ * lives (see checkKeyFile; `roots` come from commitRoots). The certificate is public, so only the
+ * key's place matters.
+ */
+function checkOriginFiles(certFile, keyFile, host, route, roots) {
+  const certPem = readFileSync(certFile, 'utf8');
+  const keyPem = readFileSync(keyFile, 'utf8');
+  const check = checkCertPair(certPem, keyPem, host, { route });
+  const key = checkKeyFile(keyFile, roots);
+  const problems = [...(key.problem ? [key.problem] : []), ...check.problems];
+  const warnings = [...(key.warning ? [key.warning] : []), ...check.warnings];
+  return { ...check, ok: problems.length === 0, problems, warnings, certPem, keyPem };
 }
 
 /**
@@ -548,13 +676,12 @@ function loadTls(config, route, envFile) {
       throw new DeployError(`Can't find ${file} (ORIGIN_CERT_PATH or ORIGIN_KEY_PATH).`);
     }
   }
-  const certPem = readFileSync(certFile, 'utf8');
-  const keyPem = readFileSync(keyFile, 'utf8');
-  const check = checkCertPair(certPem, keyPem, config.GAME_SERVER_HOST);
+  const roots = commitRoots(envFile);
+  const check = checkOriginFiles(certFile, keyFile, config.GAME_SERVER_HOST, route, roots);
   if (!check.ok) {
     throw new DeployError(`The origin certificate can't be used: ${check.problems.join('; ')}.`);
   }
-  return { certPem, keyPem, ...check };
+  return check;
 }
 
 function localCertFingerprint(config, envFile, route) {
@@ -576,9 +703,15 @@ function oneLine(text) {
 
 /**
  * Checks an origin certificate and key: they parse, belong together, haven't expired and cover
- * `host`. A certificate from outside Cloudflare's origin CA is only a warning.
+ * `host`. The issuer is only a warning: the Cloudflare route expects Cloudflare's origin CA, and
+ * TLS_ROUTE=direct needs a CA that browsers trust, such as Let's Encrypt.
+ *
+ * @param {string} certPem
+ * @param {string} keyPem
+ * @param {string} [host]
+ * @param {{ route?: string }} [opts] the TLS route (default `cloudflare`)
  */
-export function checkCertPair(certPem, keyPem, host) {
+export function checkCertPair(certPem, keyPem, host, { route = 'cloudflare' } = {}) {
   const problems = [];
   const warnings = [];
   let cert;
@@ -603,7 +736,13 @@ export function checkCertPair(certPem, keyPem, host) {
   if (host && !cert.checkHost(host)) {
     problems.push(`it doesn't cover ${host} (it covers ${cert.subjectAltName ?? cert.subject})`);
   }
-  if (!/cloudflare/i.test(cert.issuer)) {
+  const fromCloudflare = /cloudflare/i.test(cert.issuer);
+  if (route === 'direct' && fromCloudflare) {
+    warnings.push(
+      "it's from Cloudflare's origin CA, which browsers don't trust; TLS_ROUTE=direct needs one " +
+        "from a public CA such as Let's Encrypt",
+    );
+  } else if (route !== 'direct' && !fromCloudflare) {
     warnings.push(`it's issued by "${oneLine(cert.issuer)}", not Cloudflare's origin CA`);
   }
   return {
@@ -1926,7 +2065,8 @@ async function cmdNsCheck(config, values, io) {
   if (r.result === 'not-cloudflare') {
     io.out(`fail: ${r.zone} uses ${r.ns.join(', ')}, not Cloudflare's name servers`);
   } else if (r.result === 'missing') {
-    io.out(`fail: ${siteDomain(host.toLowerCase())} isn't in DNS yet`);
+    const name = host.toLowerCase().replace(/\.$/, '');
+    io.out(`fail: ${siteDomain(name) ?? name} isn't in DNS yet`);
   } else {
     io.out(`fail: no answer about ${r.zone}'s name servers (${r.error})`);
   }
@@ -2013,6 +2153,15 @@ export async function wsCheck(url, origin, timeoutMs = 10_000) {
   });
 }
 
+/** The Origin ws-check sends unless told: the first allowed origin that isn't a pattern. */
+function defaultOrigin(config) {
+  try {
+    return allowedOrigins(config).find((o) => !o.includes('*')) ?? SERVER_DEFAULT_ORIGINS[0];
+  } catch {
+    return SERVER_DEFAULT_ORIGINS[0];
+  }
+}
+
 async function cmdWsCheck(config, values, io) {
   const route = tlsRoute(config);
   let url = values.url;
@@ -2022,10 +2171,7 @@ async function cmdWsCheck(config, values, io) {
     const address = serverAddress(await makeClient(config, clientOptions(io)).server());
     url = `${playUrl(config, route, address)}/`;
   }
-  const fallbackOrigin = config.GAME_SERVER_HOST
-    ? `https://${siteDomain(config.GAME_SERVER_HOST)}`
-    : SERVER_DEFAULT_ORIGINS[0];
-  const origin = values.origin === 'none' ? undefined : (values.origin ?? fallbackOrigin);
+  const origin = values.origin === 'none' ? undefined : (values.origin ?? defaultOrigin(config));
   const r = await wsCheck(url, origin);
   if (r.ok) {
     io.out(`ok: connected to ${url} in ${r.ms.toFixed(0)} ms (Origin ${origin ?? 'none'})`);
@@ -2037,6 +2183,15 @@ async function cmdWsCheck(config, values, io) {
   else if (r.status) why = `HTTP ${r.status}${cloudflareHint(r.status)}`;
   io.out(`fail: ${why} (${url})`);
   return 1;
+}
+
+/** The TLS route the settings name, or `cloudflare` when they don't make sense yet. */
+function configuredRoute(config) {
+  try {
+    return tlsRoute(config);
+  } catch {
+    return 'cloudflare';
+  }
 }
 
 function cmdCertCheck(config, values, io, envFile) {
@@ -2053,13 +2208,37 @@ function cmdCertCheck(config, values, io, envFile) {
     if (!existsSync(file)) throw new DeployError(`Can't find ${file}.`);
   }
   const host = values.host ?? config.GAME_SERVER_HOST;
-  const r = checkCertPair(readFileSync(files[0], 'utf8'), readFileSync(files[1], 'utf8'), host);
+  const route = configuredRoute(config);
+  const r = checkOriginFiles(files[0], files[1], host, route, commitRoots(envFile));
   for (const w of r.warnings) io.err(`warning: ${w}`);
   if (!r.ok) {
     io.out(`fail: ${r.problems.join('; ')}`);
     return 1;
   }
   io.out(`ok: covers ${r.names}; valid until ${r.validTo}; issuer ${r.issuer}`);
+  return 0;
+}
+
+/** Prints where a file the user named really is, for the wizard; see USAGE. */
+function cmdLocalPath(path, values, io) {
+  const file = realPath(resolveUserPath(path, resolve(values.base ?? '.')));
+  if (!existsSync(file)) {
+    io.out(`fail: there's no file at ${file}`);
+    return 1;
+  }
+  if (statSync(file).isDirectory()) {
+    io.out(`fail: ${file} is a folder, not a file`);
+    return 1;
+  }
+  const inRepo = repoContaining(file);
+  if (inRepo) {
+    io.out(
+      `fail: ${file} is inside the repo (${inRepo.root}), where git could commit it; keep it ` +
+        'outside, for example in ~/.folktown',
+    );
+    return 1;
+  }
+  io.out(file);
   return 0;
 }
 
@@ -2124,6 +2303,9 @@ Commands (the setup script uses these; each prints a short answer):
   cert-check [--cert F --key F --host H]   Check an origin certificate and its key.
   rtt (--url U | --host H --port P) [--count N]   Median round trip in ms.
   ws-check [--url U] [--origin O|none]     Open a WebSocket the way the game does.
+  local-path [--base DIR] PATH   Print where PATH really is: ~ expanded, relative to DIR (default
+                               the current folder), symlinks followed. Fails for a missing file,
+                               a folder, or a file inside the repo.
 
 Exit status: 0 done, 1 failed, 2 usage error.`;
 
@@ -2147,6 +2329,7 @@ const OPTIONS = {
   origin: { type: 'string' },
   count: { type: 'string' },
   'dns-only': { type: 'boolean' },
+  base: { type: 'string' },
   help: { type: 'boolean', short: 'h' },
 };
 
@@ -2163,6 +2346,7 @@ const ARITY = {
   'cert-check': 0,
   rtt: 0,
   'ws-check': 0,
+  'local-path': 1,
 };
 
 async function runCommand(command, rest, values, io) {
@@ -2174,6 +2358,7 @@ async function runCommand(command, rest, values, io) {
     io.out(id);
     return 0;
   }
+  if (command === 'local-path') return cmdLocalPath(rest[0], values, io);
   const config = loadDeployConfig(envFile, io.env);
   if (command === 'deploy') {
     if (values.type && !['aio', 'nodejs'].includes(values.type)) {

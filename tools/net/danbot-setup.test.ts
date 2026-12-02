@@ -8,9 +8,18 @@
  */
 import { execFileSync, spawn, spawnSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
-import { mkdirSync, mkdtempSync, readFileSync, rmSync, statSync, writeFileSync } from 'node:fs';
+import {
+  chmodSync,
+  mkdirSync,
+  mkdtempSync,
+  readFileSync,
+  realpathSync,
+  rmSync,
+  statSync,
+  writeFileSync,
+} from 'node:fs';
 import { tmpdir } from 'node:os';
-import { join } from 'node:path';
+import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { gzipSync } from 'node:zlib';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
@@ -20,12 +29,14 @@ import {
   DEFAULT_MAX_ROOMS_PER_IP,
   DEFAULT_PUBLIC_ROOM_RESERVE,
 } from '../../packages/server/src/rooms.ts';
-import { parseEnvText, upsertEnvFile } from './deploy-danbot.mjs';
+import { DEFAULT_STATE_FILE } from '../../packages/server/src/statefile.ts';
+import { parseEnvText, REPO_ROOT, upsertEnvFile } from './deploy-danbot.mjs';
 import { FAKE_API_KEY, startFakePanel, stubServerSource } from './helpers/fake-panel.mjs';
 
 type FakePanel = Awaited<ReturnType<typeof startFakePanel>>;
 
 const SCRIPT = fileURLToPath(new URL('./danbot-setup.sh', import.meta.url));
+const DEPLOY = fileURLToPath(new URL('./deploy-danbot.mjs', import.meta.url));
 // Each whole run includes a real deploy to the fake, with the deploy tool's normal waits.
 const RUN_TIMEOUT_MS = 120_000;
 
@@ -466,17 +477,54 @@ describe('helpers', () => {
     expect(bash('saved MISSING; printf "[%s]" "$?"')).toBe('[0]');
   });
 
-  it('user_path undoes the quotes and escapes of a dragged-in path', () => {
+  it('remember and server_keys_note leave .env.deploy readable by its owner alone', () => {
+    writeFileSync(envFile, "DBH_API_KEY='secret'\n");
+    chmodSync(envFile, 0o644);
+    bash('remember DBH_SERVER_ID 1a2b3c4d');
+    expect(statSync(envFile).mode & 0o777).toBe(0o600);
+    chmodSync(envFile, 0o644);
+    bash('server_keys_note');
+    expect(statSync(envFile).mode & 0o777).toBe(0o600);
+    expect(savedEnv()).toEqual({ DBH_API_KEY: 'secret', DBH_SERVER_ID: '1a2b3c4d' });
+  });
+
+  it('unquote_path undoes the quotes and escapes of a dragged-in path', () => {
     const cases: Record<string, string> = {
       "'/My Files/cert.pem'": '/My Files/cert.pem',
       ' "/My Files/cert.pem" ': '/My Files/cert.pem',
       '/My\\ Files/cert\\(1\\).pem ': '/My Files/cert(1).pem',
       '~/.folktown/cert.pem': '~/.folktown/cert.pem',
-      'certs/cert.pem': `${work}/certs/cert.pem`,
+      'certs/cert.pem': 'certs/cert.pem',
     };
     for (const [input, want] of Object.entries(cases)) {
-      expect(bash('user_path "$4"', [input]), input).toBe(want);
+      expect(bash('unquote_path "$4"', [input]), input).toBe(want);
     }
+  });
+
+  it('ask_path saves the real path, and asks again for a missing file or one in the repo', () => {
+    mkdirSync(join(home, 'certs'));
+    const key = join(home, 'certs', 'origin key.pem');
+    writeFileSync(key, 'key');
+    const body = 'PATH="$5:$PATH"; DEPLOY="$4"; ask_path ORIGIN_KEY_PATH "Key file:"';
+    const args = [DEPLOY, dirname(process.execPath)];
+    const typed = [join(REPO_ROOT, 'package.json'), 'nowhere.pem', '~/certs/origin\\ key.pem'];
+    const out = bash(`${body}; printf "<%s>" "$ORIGIN_KEY_PATH"`, args, `${typed.join('\n')}\n`);
+    expect(out).toContain(`is inside the repo (${realpathSync.native(REPO_ROOT)})`);
+    expect(out).toContain(`there's no file at ${join(realpathSync.native(work), 'nowhere.pem')}`);
+    expect(out).toContain(`<${realpathSync.native(key)}>`);
+    expect(savedEnv().ORIGIN_KEY_PATH).toBe(realpathSync.native(key));
+    expect(bash(`${body} || printf "<eof>"`, args)).toContain('<eof>');
+  });
+
+  it('vercel_default reads the address the site builds with when Vercel has none', () => {
+    const repo = join(work, 'repo');
+    mkdirSync(repo);
+    expect(bash('REPO_ROOT="$4"; vercel_default', [repo])).toBe('');
+    const build = 'VITE_GAME_SERVER_URL=$' + '{VITE_GAME_SERVER_URL:-wss://x.test:1} pnpm build';
+    writeFileSync(join(repo, 'vercel.json'), JSON.stringify({ buildCommand: build }, null, 2));
+    expect(bash('REPO_ROOT="$4"; vercel_default', [repo])).toBe('wss://x.test:1\n');
+    // The real vercel.json still has a default the wizard can read.
+    expect(bash('REPO_ROOT="$4"; vercel_default', [REPO_ROOT])).toMatch(/^wss:\/\/[^\s}]+\n$/);
   });
 
   it('read_pem takes one pasted block and skips the text around it', () => {
@@ -526,6 +574,7 @@ describe('helpers', () => {
       ['MAX_ROOMS_PER_IP', DEFAULT_MAX_ROOMS_PER_IP],
       ['MAX_PRIVATE_ROOMS_PER_IP', DEFAULT_MAX_PRIVATE_ROOMS_PER_IP],
       ['PUBLIC_ROOM_RESERVE', DEFAULT_PUBLIC_ROOM_RESERVE],
+      ['STATE_FILE', DEFAULT_STATE_FILE],
     ]) {
       expect(text).toContain(`\n# SERVER_ENV_${key}='${value}'\n`);
     }

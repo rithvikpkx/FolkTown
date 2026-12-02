@@ -316,7 +316,7 @@ server_keys_note() {
   if [[ -f "$ENV_FILE" ]] && grep -q '^# Optional game server settings' "$ENV_FILE"; then
     return 0
   fi
-  if [[ ! -e "$ENV_FILE" ]]; then (umask 077 && : >"$ENV_FILE"); fi
+  private_env
   cat >>"$ENV_FILE" <<'EOF'
 # Optional game server settings. The defaults are right, so the setup wizard doesn't ask; to
 # change one, delete the "# " in front of its line, then run pnpm deploy:server. The deploy
@@ -329,7 +329,19 @@ server_keys_note() {
 # SERVER_ENV_MAX_PRIVATE_ROOMS_PER_IP='3'
 # Rooms kept free for public play: a private create that would leave fewer is refused.
 # SERVER_ENV_PUBLIC_ROOM_RESERVE='2'
+# File beside server.mjs that carries open rooms over a restart; '' turns that off.
+# SERVER_ENV_STATE_FILE='rooms-state.json'
 EOF
+}
+
+# private_env makes ENV_FILE readable by you alone, since it holds the panel API key, and
+# creates it empty if it's missing.
+private_env() {
+  if [[ -e "$ENV_FILE" ]]; then
+    chmod 600 "$ENV_FILE" 2>/dev/null || true
+  else
+    (umask 077 && : >"$ENV_FILE")
+  fi
 }
 
 # dbh COMMAND... runs a deploy-danbot.mjs command against ENV_FILE.
@@ -369,9 +381,12 @@ saved() {
 }
 
 # remember KEY VALUE saves KEY only when its saved value differs, so a re-run that changes
-# nothing writes nothing.
+# nothing writes nothing. ENV_FILE is made private first.
 remember() {
-  if [[ "$(saved "$1")" != "$2" ]]; then write_env "$1" "$2"; fi
+  if [[ "$(saved "$1")" != "$2" ]]; then
+    private_env
+    write_env "$1" "$2"
+  fi
 }
 
 # forget KEY... clears saved values (an empty value counts as unset).
@@ -511,9 +526,9 @@ list_with() {
   printf '%s' "$out"
 }
 
-# user_path TEXT is a path the owner typed or dragged in, unquoted or unescaped. A relative
-# path is taken from where the wizard started; ~ stays (the deploy tool expands it).
-user_path() {
+# unquote_path TEXT is a path the owner typed or dragged in, with the spaces around it trimmed
+# and its quotes or backslash escapes undone.
+unquote_path() {
   local p="$1"
   p="${p#"${p%%[![:space:]]*}"}"
   p="${p%"${p##*[![:space:]]}"}"
@@ -522,13 +537,33 @@ user_path() {
   else
     p="$(printf '%s' "$p" | sed 's/\\\(.\)/\1/g')"
   fi
-  # A typed ~ is kept for the deploy to expand.
-  # shellcheck disable=SC2088
-  case "$p" in
-    "~"|"~/"*|/*) ;;
-    *) p="$START_DIR/$p" ;;
-  esac
   printf '%s' "$p"
+}
+
+# ask_path KEY "Prompt" asks for a file until the deploy tool finds it (~ expanded, a relative
+# path taken from where the wizard started, symlinks followed) outside the repo, where git can't
+# commit it, then saves its real path as KEY. Fails at the end of input.
+ask_path() {
+  local _key="$1" _p="" _out=""
+  while true; do
+    ask "$_key" "$2" || return 1
+    _p="$(unquote_path "${!_key}")"
+    if [[ -z "$_p" ]]; then continue; fi
+    if _out="$(node "$DEPLOY" local-path --base "$START_DIR" -- "$_p" 2>&1 </dev/null)"; then
+      _out="$(printf '%s\n' "$_out" | tail -n 1)"
+      printf -v "$_key" '%s' "$_out"
+      remember "$_key" "$_out"
+      return 0
+    fi
+    relay "$_out"
+  done
+}
+
+# vercel_default prints the game server address the site's build uses when Vercel has no
+# VITE_GAME_SERVER_URL (the default in vercel.json's buildCommand), or nothing.
+vercel_default() {
+  if [[ ! -f "$REPO_ROOT/vercel.json" ]]; then return 0; fi
+  sed -nE 's/.*VITE_GAME_SERVER_URL:-([^}"]+)[}].*/\1/p' "$REPO_ROOT/vercel.json" | head -n 1 || true
 }
 
 # save_pem TEXT NAME saves TEXT as ~/.folktown/NAME (mode 600, in a folder only you can open),
@@ -753,7 +788,7 @@ run_wizard() {
 local panel_url="" server_id="" out="" rc=0 redo=1 first=1 change=0 pick="" how=""
 local rtt="" ping_ms="" ms="" old_domain="" domain_in="" new_domain="" drop="" extra=""
 local name="" extra_name="" cert="" key="" cert_ok=0 ssl_ok=0 ip="" project="" scope="" vproj=""
-local need=0 healthy=0 do_deploy=0 deployed=0 written=""
+local need=0 healthy=0 do_deploy=0 deployed=0 written="" fallback=""
 
 START_DIR="$PWD"
 REPO_ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)"
@@ -1118,21 +1153,8 @@ if [[ "$ROUTE" == cloudflare ]]; then
       remember ORIGIN_KEY_PATH '~/.folktown/origin-key.pem'
     else
       step "Save the Origin Certificate as one .pem file and the Private Key as another, outside this repo (~/.folktown is a good place)."
-      while true; do
-        ask ORIGIN_CERT_PATH "Path to the certificate file (you can drag it here):" || exit 1
-        if [[ -n "${ORIGIN_CERT_PATH//[[:space:]]/}" ]]; then break; fi
-      done
-      while true; do
-        ask ORIGIN_KEY_PATH "Path to the private key file:" || exit 1
-        if [[ -n "${ORIGIN_KEY_PATH//[[:space:]]/}" ]]; then break; fi
-      done
-      remember ORIGIN_CERT_PATH "$(user_path "$ORIGIN_CERT_PATH")"
-      remember ORIGIN_KEY_PATH "$(user_path "$ORIGIN_KEY_PATH")"
-      for name in "$(saved ORIGIN_CERT_PATH)" "$(saved ORIGIN_KEY_PATH)"; do
-        if [[ "$name" == "$REPO_ROOT"/* ]]; then
-          warn "$name is inside the repo; move it out so it can't be committed."
-        fi
-      done
+      ask_path ORIGIN_CERT_PATH "Path to the certificate file (you can drag it here):" || exit 1
+      ask_path ORIGIN_KEY_PATH "Path to the private key file:" || exit 1
     fi
     if out="$(dbh cert-check 2>&1)"; then
       relay "$out"
@@ -1176,6 +1198,12 @@ else
   fi
   if (( redo )); then
     say "The site connects to the game server named in VITE_GAME_SERVER_URL when it's built."
+    fallback="$(vercel_default)"
+    if [[ "$fallback" == "$PLAY_URL" ]]; then
+      note "Without it, the build uses $fallback (the default in vercel.json), which is this server."
+    elif [[ -n "$fallback" ]]; then
+      note "Without it, the build uses $fallback (the default in vercel.json)."
+    fi
     open_url "$VERCEL_DASH"
     step "Open the folktown project → Settings → Environment Variables."
     step "Add VITE_GAME_SERVER_URL = $PLAY_URL for Production and Preview → Save."
@@ -1256,7 +1284,16 @@ fi
 if [[ "$ROUTE" == none ]]; then
   note "To play on it now: pnpm saltline, then open http://localhost:5173/?server=$PLAY_URL"
 elif [[ "$(saved SETUP_VERCEL_URL)" != "$PLAY_URL" ]]; then
-  note "Until Vercel has VITE_GAME_SERVER_URL, add ?server=$PLAY_URL to the site's address."
+  fallback="$(vercel_default)"
+  if [[ "$fallback" == "$PLAY_URL" ]]; then
+    good "The site already uses $PLAY_URL: it's the default in vercel.json."
+  else
+    if [[ -n "$fallback" ]]; then
+      note "Until Vercel has VITE_GAME_SERVER_URL, the site's build uses $fallback (the default in vercel.json)."
+    fi
+    note "To point the site at $PLAY_URL, set VITE_GAME_SERVER_URL to it in Vercel's dashboard, then redeploy."
+    note "To try it from this computer now: pnpm saltline, then open http://localhost:5173/?server=$PLAY_URL"
+  fi
 fi
 pause
 

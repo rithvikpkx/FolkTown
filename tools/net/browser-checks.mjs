@@ -129,6 +129,8 @@ const SIGHT_M = 40;
 const MEET_M = 30;
 /** lag: the round trip shown must be near the lag already this soon after joining, ms. */
 const EARLY_MS = 2000;
+/** lag: how long Quick Play may take to seat the tab, ms. */
+const LAG_JOIN_MS = 60_000;
 const CREATE = { kind: 'create', private: true, mode: 'ffa' };
 const LIVE = `window.__net?.session?.client?.match?.phase === 'live'`;
 const KEYS = {
@@ -394,22 +396,35 @@ function pageLagSampler() {
  * the task that also binds F3), it opens the net panel with F3, then for `windowMs` reads every
  * 50 ms the round trip this tab shows: NetStats' rttMs (the panel's source), the panel's text,
  * and the clock's join pongs still due and whether rttMs holds a pong handled late. The readings,
- * `{ t, rtt, panel, left, late }` with t in ms after joining, land in `window.__early`.
+ * `{ t, rtt, panel, left, late }` with t in ms after joining, land in `window.__early`. The poll
+ * stops `windowMs` after the seat, and `joinMs + windowMs` after this call at the latest, so a tab
+ * that is never seated stops too; either way `done` turns true.
  */
-function pageEarlyRtt(windowMs) {
+function pageEarlyRtt(windowMs, joinMs) {
   const E = { samples: [], done: false };
   window.__early = E;
+  // The deadline starts with the case, not with the seat.
+  const end = performance.now() + joinMs + windowMs;
   let at = 0;
+  const stop = () => {
+    E.done = true;
+    clearInterval(timer);
+  };
   const timer = setInterval(() => {
+    const now = performance.now();
+    if (now >= end) {
+      stop();
+      return;
+    }
     const net = window.__net;
     if (!at) {
       if (net?.phase !== 'joined') return;
-      at = performance.now();
+      at = now;
       document.body.dispatchEvent(
         new KeyboardEvent('keydown', { code: 'F3', key: 'F3', bubbles: true }),
       );
     }
-    const t = performance.now() - at;
+    const t = now - at;
     const client = net?.session?.client;
     const rtt = client?.stats?.rttMs;
     const clock = client?.clock;
@@ -421,10 +436,7 @@ function pageEarlyRtt(windowMs) {
       left: typeof clock?.joinPongsLeft === 'number' ? clock.joinPongsLeft : null,
       late: typeof clock?.rttSeedLate === 'boolean' ? clock.rttSeedLate : null,
     });
-    if (t >= windowMs) {
-      E.done = true;
-      clearInterval(timer);
-    }
+    if (t >= windowMs) stop();
   }, 50);
   return 1;
 }
@@ -898,7 +910,7 @@ async function lagCase(ctx, c) {
   );
   // Quick Play through the lobby's own controls (window.__lobby needs ?netdebug, which opens the
   // panel by itself; F3 is part of the check, pressed by pageEarlyRtt as the tab is seated).
-  await call(tab, pageEarlyRtt, EARLY_MS);
+  await call(tab, pageEarlyRtt, EARLY_MS, LAG_JOIN_MS);
   await tab.ev(`(() => {
     const input = document.getElementById('net-name');
     input.value = 'Laggy';
@@ -911,7 +923,7 @@ async function lagCase(ctx, c) {
     tab,
     `window.__net?.phase === 'joined' || ` +
       `document.getElementById('net-lobby')?.dataset.state === 'error'`,
-    60_000,
+    LAG_JOIN_MS,
   );
   const joined = await call(tab, pageNet);
   if (joined.phase !== 'joined') throw new Error(`could not join: ${JSON.stringify(joined)}`);

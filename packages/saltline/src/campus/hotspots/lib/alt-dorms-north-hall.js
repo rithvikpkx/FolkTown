@@ -89,7 +89,7 @@ function hallMats(S) {
     const cx = 120, cy = 128; g.beginPath(); g.moveTo(cx - 60, cy - 80); g.lineTo(cx + 60, cy - 80); g.lineTo(cx + 60, cy + 10); g.quadraticCurveTo(cx + 55, cy + 70, cx, cy + 100); g.quadraticCurveTo(cx - 55, cy + 70, cx - 60, cy + 10); g.closePath(); g.fill();
     g.fillStyle = '#20232a'; g.font = 'bold 70px Georgia, serif'; g.fillText('P', cx, cy);
   }, { repeat: false });
-  const letters = textTex(1024, 128, [{ t: S.name.toUpperCase(), size: 100, color: '#e6e4dc', y: 66, weight: '500', font: 'Helvetica, Arial, sans-serif' }]);
+  const letters = textTex(1024, 128, [{ t: S.name.toUpperCase(), size: 96, color: '#e8e8e4', y: 66, weight: '500', font: '"Optima", "Palatino", Georgia, serif' }]);
   const farBlockTex = (() => {
     const c = cv(64, 128), g = c.getContext('2d'), sy = 128 / Y.BTOP, yy = (m) => 128 - m * sy;
     g.fillStyle = '#cfc6b1'; g.fillRect(0, 0, 64, 128); // stone lower floor
@@ -109,7 +109,7 @@ function hallMats(S) {
     stone: pbr('concrete034', { color: 0xfff4e2, rough: 0.85, ns: 0.45 }),
     precast: pbr('concrete034', { color: 0xfffaf0, rough: 0.85, ns: 0.4 }),
     coral: std({ color: 0xd8604c, roughness: 0.55 }),
-    teal: std({ color: 0x92c6c4, roughness: 0.45 }),
+    teal: std({ color: S.spandrel ?? 0x92c6c4, roughness: 0.45 }), // window spandrel panel: Owen teal, Tarkington / Wiley coral (photos)
     coping: std({ color: 0xd6dadd, roughness: 0.3, metalness: 0.55 }), // bright aluminium parapet cap (photos)
     glass: parallaxGlassMaterial({ room: [2.55, 2.9, 4.2], seed, lit: 0.5 }),
     dglass: std({ color: 0x24323a, roughness: 0.05, metalness: 0.5, transparent: true, opacity: 0.4, depthWrite: false }),
@@ -218,7 +218,7 @@ export function hall(G, S) {
     rev(B.brick, f, s0, y0, s1, y1, d, SB[0], SB[1]);
     K.quad(B.teal, f, s0, y0, s1, yp, -d); K.quad(B.glass, f, s0, yp, s1, y1, -d);
     K.quad(B.white, f, s0, y0, s1, y0 + fw, o); K.quad(B.white, f, s0, y1 - fw, s1, y1, o); K.quad(B.white, f, s0, y0, s0 + fw, y1, o); K.quad(B.white, f, s1 - fw, y0, s1, y1, o); K.quad(B.white, f, s0, yp - 0.025, s1, yp + 0.025, o);
-    if (R() < 0.18) for (let y = yp + 0.1; y < y1 - 0.1; y += 0.13) B.slat.q(P(s0 + fw, y - 0.05, 0.04), P(s1 - fw, y - 0.05, 0.04), P(s1 - fw, y + 0.05, -d + 0.03), P(s0 + fw, y + 0.05, -d + 0.03), 1, 1);
+    if (R() < (S.hopper ?? 0.3)) for (let y = yp + 0.1; y < y1 - 0.1; y += 0.13) B.slat.q(P(s0 + fw, y - 0.05, 0.04), P(s1 - fw, y - 0.05, 0.04), P(s1 - fw, y + 0.05, -d + 0.03), P(s0 + fw, y + 0.05, -d + 0.03), 1, 1);
     else if (R() < 0.08) K.quad(B.white, f, s0 + fw, y1 - 0.35, s1 - fw, y1 - fw, -d + 0.01); // drawn blind
   };
   const baseWin = (f, s0, y0, s1, y1) => K.win(f, s0, y0, s1, y1, { dep: 0.12, reveal: B.stone, frame: B.frame, fw: 0.05, flatFrame: true, rows: [y0 + (y1 - y0) / 3, y0 + (2 * (y1 - y0)) / 3], blinds: 0.25 });
@@ -282,9 +282,13 @@ export function hall(G, S) {
         D.open.push({ r: [c - 0.55, 0.5, c + 0.55, 2.3], fn: () => baseWin(f, c - 0.55, 0.5, c + 0.55, 2.3) });
       }
     }
-    if (!longFace && f.L > 8 && S.sign && Math.sign(f.n[1]) === -S.lot) {
-      const c = f.L / 2, w = Math.min(7.5, f.L - 3); D.items.push({ s0: c - w / 2, s1: c + w / 2, y0: 9.35, y1: 10.3, fn: () => signQuad(B.letters, f, c - w / 2, 9.35, c + w / 2, 10.3, 0.03) });
-      SIGNS.push(f.P(c, 9.8, 0));
+    if (!longFace && f.L > 8 && f.L < 20) { // wing end (photos): one window strip off-centre, toward the outer corner
+      const toOut = Math.sign(f.e[0]) === v.side, c = toOut ? f.L * 0.66 : f.L * 0.34;
+      if (ivs.every((iv) => lo(iv) < 0)) { for (const y0 of Y.SILLS) D.open.push({ r: [c - Y.WW / 2, y0, c + Y.WW / 2, y0 + Y.WH], fn: () => dormWin(f, c, y0) }); D.open.push({ r: [c - 0.55, 0.5, c + 0.55, 2.3], fn: () => baseWin(f, c - 0.55, 0.5, c + 0.55, 2.3) }); }
+      if (S.sign && Math.sign(f.n[1]) === -S.lot) { // small aluminium serif letters just above the second-floor band, between the corner and the strip
+        const sc = toOut ? f.L * 0.3 : f.L * 0.7, w = 3.3; D.items.push({ s0: sc - w / 2, s1: sc + w / 2, y0: 6.0, y1: 6.44, fn: () => signQuad(B.letters, f, sc - w / 2, 6.0, sc + w / 2, 6.44, 0.03) });
+        SIGNS.push(f.P(sc, 6.2, 0));
+      }
     }
     if (S.skipFace?.(f)) return;
     drawFace(v, f, Y.TOP, D, ivs);

@@ -83,8 +83,9 @@ export function classify(tags, name, area, x, z) {
 
 // ---------------------------------------------------------------- palettes (sRGB)
 // tints are the texture's overall mean (brick + mortar), so lighter and less saturated than a single brick
-const BRICK = ['#b5694c', '#bc7356', '#a85f45', '#c27a5a', '#a0583f', '#b8775c', '#ad6a50', '#c4805f', '#b06248'];
-const BRICK_HOUSE = ['#a65e48', '#94564a', '#b0725a', '#8a6250', '#ab8a72', '#bd8a6c', '#9c6450'];
+// Purdue brick: dark red-brown to orange-red, with a few brown and purplish-red runs (sampled from campus photos)
+const BRICK = ['#94523b', '#8a4a36', '#9c5a41', '#844734', '#a0603f', '#8f5440', '#7d4433', '#985843', '#a5644a', '#8c4f3c', '#7a4a3a'];
+const BRICK_HOUSE = ['#8e4f3c', '#7f4a3e', '#9a604a', '#76574a', '#9a7a64', '#a8785c', '#875444', '#6e4438'];
 const SIDING = ['#e8e4d8', '#d9d2bf', '#c9cfd2', '#b8c4c8', '#d6c9a8', '#a9b4a0', '#8f9aa3', '#efe9dc', '#c4b49a', '#7d8b8f', '#9a8a78', '#e0d6c0', '#b9a58a', '#6f7f86', '#a7adb0', '#cbbf9f'];
 const PRECAST = ['#cdc6b6', '#bfb8a8', '#d8d2c4', '#c4bdad'];
 const LIMESTONE = ['#d8ccb0', '#cfc3a5', '#ddd3bb'];
@@ -93,7 +94,7 @@ const MEMBRANE = ['#8f8b85', '#a19d96', '#7d7a76', '#b5b2aa', '#9a958c'];
 const BARN = ['#8a2f22', '#9a3a2a', '#7c2a20', '#d8d4cc', '#b0aca2'];
 const METAL_ROOF = ['#6d7276', '#8a8f92', '#5a5f5c', '#7a3b2e', '#3f4a52'];
 const SLATE = ['#4b4a4e', '#56535a', '#3e3f44'];
-const TERRA = ['#b65e40', '#ad573c', '#bf6a4a'];
+const TERRA = ['#8e4632', '#96503a', '#86402e'];
 const AWNING = ['#2f4a3a', '#5a2a2a', '#1f2a3a', '#2a2a2a', '#7a5a2a', '#3a3a46', '#6a1f24', '#c9a14a'];
 
 // facade programs: style, wall height params (fh = floor height, gf = ground floor), bay, window, sill, base band
@@ -150,10 +151,10 @@ function design(f, c, tags, ctx) {
   if (own?.wall?.color && own.wall.mat !== 'glass') tint = own.wall.color; // building-styles.json override (rarely set)
   if (photo?.color && (type === 'academic' || type === 'residence' || type === 'retail' || type === 'utility')) { // measured street-photo colour of this building
     const pc = new Color(photo.color), hsl = {}; pc.getHSL(hsl);
-    if (hsl.s > 0.12 && hsl.h < 0.12) { const t = new Color(tint); t.lerp(pc.clone().multiplyScalar(1.35), 0.5); tint = '#' + t.getHexString(); }
+    if (hsl.s > 0.12 && hsl.h < 0.12) { const t = new Color(tint); t.lerp(pc.clone().multiplyScalar(1.2), 0.4); tint = '#' + t.getHexString(); }
   }
   D.P = { ...PROG[prog] };
-  D.wall = wall; D.trim = trim; D.glass = glass; D.tint = srgb(tint);
+  D.prog = prog; D.wall = wall; D.trim = trim; D.glass = glass; D.tint = srgb(tint);
   // ---- roof form
   const rs = tags.r || tags['roof:shape'];
   let form = 'flat', rise = 0, tanP = 0.6, maxRise = 5, eaveKnown = false, over = 0.15, roofTint, roofLayer = LY.shingle;
@@ -483,6 +484,19 @@ function building(g, f, c, D) {
       for (let i = 0; i < ring.length; i++) {
         const a = ring[i], b = ring[(i + 1) % ring.length], ai = inner[i], bi = inner[(i + 1) % inner.length];
         g.poly([[a[0], wallTop, a[1]], [b[0], wallTop, b[1]], [bi[0], wallTop, bi[1]], [ai[0], wallTop, ai[1]]], [0, 1, 0]);
+      }
+    }
+    if (par > 0.05 && (D.wall === LY.brickA || D.wall === LY.brickB) && /^(collegiate|punched|residence|retail|utility)$/.test(D.prog) && E - base > 5.5) {
+      // projecting limestone cornice band just below the parapet (brick halls; the coping above is limestone too)
+      const o = insetRing(ring, -0.28), y0 = E - 0.55, y1 = E - 0.12;
+      g.set({ ...plainWall, layer: D.trim, tint: srgb('#d8ccb0') });
+      for (let i = 0; i < ring.length; i++) {
+        const j = (i + 1) % ring.length, a = ring[i], b = ring[j], oa = o[i], ob = o[j];
+        if (Math.hypot(b[0] - a[0], b[1] - a[1]) < 0.3) continue;
+        const nx = b[1] - a[1], nz = -(b[0] - a[0]);
+        g.poly([[oa[0], y0, oa[1]], [ob[0], y0, ob[1]], [ob[0], y1, ob[1]], [oa[0], y1, oa[1]]], [nx, 0, nz]);
+        g.poly([[a[0], y0, a[1]], [b[0], y0, b[1]], [ob[0], y0, ob[1]], [oa[0], y0, oa[1]]], [0, -1, 0]);
+        g.poly([[oa[0], y1, oa[1]], [ob[0], y1, ob[1]], [b[0], y1, b[1]], [a[0], y1, a[1]]], [0, 1, 0]);
       }
     }
     rooftop(g, f, D, inner, E, r, plainWall);

@@ -859,6 +859,17 @@ earch1899-1927-addition-b.jpg | https://earchives.lib.purdue.edu/digital/collect
 earch1055-fowler-1950s-wing.jpg | https://earchives.lib.purdue.edu/digital/collection/pbuildings/id/1055 | Purdue University archives, undated (1950s) | unknown (needs-clearance) | catalogued as "Poultry"; modernist brick block with a big gridded glass wall and white panel end, flat roof: most likely the 1954-56 Fowler Memorial House (student union B) addition; direction unknown
 ```
 
+### frieda-parker (6 files, 6 needs-clearance)
+
+```text
+# Frieda Parker Hall (ex Griffin Residence Hall North; OSM way/886353320). Reference only — all needs-clearance.
+purdue-wasson-griffin.jpg	https://www.purdue.edu/uns/images/2020/wasson-griffin.jpg	Purdue University (news release 2020 Q3)	needs-clearance
+plenary-russell.jpg	https://cms.plenary.com/wp-content/uploads/2022/10/PurdueCampus-1475-HDR-Edit-1600x1073.jpg	Plenary Americas	needs-clearance
+mm-breezeway.jpg	https://www.mackeymitchell.com/wordpress/wp-content/uploads/2021/02/18220_00_N41_cropped_2000x2000.jpg	Mackey Mitchell Architects	needs-clearance
+purdue-parker-halls.jpg	https://stories.purdue.edu/app/uploads/2021/12/Parker-Halls.jpg	Purdue University (stories.purdue.edu)	needs-clearance
+vpsl-frieda.jpg	https://www.purdue.edu/vpsl/news/perspectives-stories/fall-2021/_images/frieda-parker-hall.jpg	Purdue University VPSL	needs-clearance
+```
+
 ### frny (10 files, 9 needs-clearance)
 
 ```text
@@ -984,6 +995,18 @@ w09 https://engineering.purdue.edu/ECN/WebCam/cam91/2025_09_16_08_30.jpg | needs
 12-towers-from-street.jpg | https://www.flickr.com/photos/pokuanglin/5186399986/ | https://live.staticflickr.com/4131/5186399986_b8d1e3beff_b.jpg | Flickr albert810 Po-Kuang Lin | All rights reserved (Flickr) [needs-clearance] | Both L-shaped tower wings seen from the street over trees: brown-red brick, punched windows, taller stair/elevator end bays, flat parapets, parked cars along street (1024x768)
 13-construction-1992-plan.jpg | https://www.flickr.com/photos/45009507@N04/5504272581/ | https://live.staticflickr.com/5099/5504272581_54cc1bab68_b.jpg | Flickr Dominic Morrone | All rights reserved (Flickr) [needs-clearance] | May 1992 construction view from McCutcheon (8th floor): octagon roof frames and the diagonal low block under construction, one tower in concrete frame; confirms plan geometry; water tower behind (1024x675)
 14-construction-1991-excavation.jpg | https://www.flickr.com/photos/45009507@N04/5504864612/ | https://live.staticflickr.com/5012/5504864612_4c0e0aab62_b.jpg | Flickr Dominic Morrone | All rights reserved (Flickr) [needs-clearance] | 28 Aug 1991 excavation for the hall, from McCutcheon 8th floor; water tower and campus behind (1024x700)
+```
+
+### honors (7 files, 6 needs-clearance)
+
+```text
+# Honors College and Residences (OSM way/470285119 north, way/518434567 south). Reference only — all needs-clearance.
+# page: https://www.csoinc.net/projects/honors-college-and-residences/
+cso-street.jpg	https://www.csoinc.net/wp-content/uploads/2026/02/02_Honors.jpg	CSO Architects	needs-clearance
+cso-court-dusk.jpg	https://www.csoinc.net/wp-content/uploads/2026/02/04_Honors.jpg	CSO Architects	needs-clearance
+cso-aerial.jpg	https://www.csoinc.net/wp-content/uploads/2026/02/11_Honors.jpg	CSO Architects	needs-clearance
+cso-gable-bikes.jpg	https://www.csoinc.net/wp-content/uploads/2026/02/16_Honors.jpg	CSO Architects	needs-clearance
+context-site-plan.jpg	http://context-design.com/wp-content/uploads/2023/12/PurdueHonor_img4-1.jpg	Context Design (landscape)	needs-clearance
 ```
 
 ### hovde (9 files, 1 needs-clearance)
@@ -1310,6 +1333,28 @@ tarkington-wing-corner-sign-exponent-2021.jpg | https://www.purdueexponent.org/c
 tarkington-wing-outside-exponent-2021.jpg | https://www.purdueexponent.org/tarkington-hall-outside/image_7ddddbb6-e4ea-11eb-8582-574f8e48e1e7.html | https://bloximages.newyork1.vip.townnews.com/purdueexponent.org/content/tncms/assets/v3/editorial/7/dd/7ddddbb6-e4ea-11eb-8582-574f8e48e1e7/60ef571703b68.image.jpg | Purdue Exponent (staff photographer) | unknown, needs-clearance ("Tarkington Hall outside")
 tarkington-aerial-esri.jpg | https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer | https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/19/{y}/{x} (z19 tiles stitched, cropped; bounds N 40.4312690 S 40.4299133 W -86.9217414 E -86.9197351; ~0.227 m/px, north up) | Esri, Maxar, Earthstar Geographics, GIS User Community | Esri World Imagery terms, needs-clearance
 tarkington-aerial-esri-grid.jpg | (derived from tarkington-aerial-esri.jpg) | same tiles with 10 m world grid overlay drawn using the OLD projection (x=(lon+86.91407)*111320*cos(40.42729deg), z=-(lat-40.42729)*110574); prefer recomputing from the lat/lon bounds | Esri, Maxar, Earthstar Geographics | Esri World Imagery terms, needs-clearance
+```
+
+### trec (2 files, 2 needs-clearance)
+
+```text
+fl-000-8413485771.jpg	https://www.flickr.com/photos/75594234@N08/8413485771/	PurdueRecWell	all rights reserved (needs-clearance)	TREC_Day10#6_completion_west
+fl-001-8414585802.jpg	https://www.flickr.com/photos/75594234@N08/8414585802/	PurdueRecWell	all rights reserved (needs-clearance)	TREC_Day9#5
+```
+
+### tss (10 files, 9 needs-clearance)
+
+```text
+# Winifred Parker Hall (ex Third Street Suites / Griffin South; OSM way/327303065). Reference only. Photos (c) Sasaki — needs-clearance.
+# page: https://www.sasaki.com/projects/purdue-university-third-street-suites/
+sasaki-site-plan.jpg	https://www.sasaki.com/wp-content/uploads/2019/10/02-Purdue_site_30sc_2012_06_20_FULL-1800x1421.jpg	Sasaki	needs-clearance
+sasaki-tss-dusk-corner.jpg	https://www.sasaki.com/wp-content/uploads/2019/10/03-IMG_1918.jpg	Sasaki	needs-clearance
+sasaki-tss-dusk-green.jpg	https://www.sasaki.com/wp-content/uploads/2019/10/04-IMG_2024.jpg	Sasaki	needs-clearance
+sasaki-tss-panels.jpg	https://www.sasaki.com/wp-content/uploads/2019/10/05-IMG_1852-1800x2700.jpg	Sasaki	needs-clearance
+sasaki-tss-cafe.jpg	https://www.sasaki.com/wp-content/uploads/2019/10/06-HR_Starbucks_7963_1-1800x1039.jpg	Sasaki	needs-clearance
+sasaki-tss-green.jpg	https://www.sasaki.com/wp-content/uploads/2019/10/07-IMG_1951.jpg	Sasaki	needs-clearance
+sasaki-tss-storefront.jpg	https://www.sasaki.com/wp-content/uploads/2019/10/08-IMG_1960.jpg	Sasaki	needs-clearance
+vpsl-winifred.jpg	https://www.purdue.edu/vpsl/news/perspectives-stories/fall-2021/_images/winifred-parker-hall.jpg	Purdue University VPSL	needs-clearance
 ```
 
 ### univ (9 files, 2 needs-clearance)

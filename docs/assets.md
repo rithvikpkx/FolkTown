@@ -415,6 +415,7 @@ Per-team asset lists, copied from each team report in `docs/alt/`. Anything mark
 | canvas Spanish tile (`spanishTileTexture`, Hovde roofs) | generated in code | FolkTown | n/a |
 | Esri World Imagery ortho tiles (roof-plan reference only, not shipped; `data/raw/alt-academic-core/hovde/ortho20.jpg`) | https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer | Esri, Maxar, Earthstar Geographics | needs-clearance (reference use only) |
 | Beering assets | see `docs/alt/academic-core/beering.md` | | |
+| Krannert assets (recoloured textures, reference photos) | see `docs/alt/academic-core/krannert.md` | | |
 | Reference photos (not shipped) | `reference/alt/*/sources.txt` | various (listed above) | CC BY / CC BY-SA / PD; others needs-clearance |
 
 ### academic-eng (from `docs/alt/academic-eng.md`)
@@ -1011,11 +1012,17 @@ sasaki-krach-windsor-view.jpg	https://www.sasaki.com/wp-content/uploads/2019/10/
 sasaki-krach-lobby.jpg	https://www.sasaki.com/wp-content/uploads/2019/10/03-HR_Krach_1stFloorMainLobby_9411-1800x1200.jpg	Sasaki (photo Scott Pease)	needs-clearance
 ```
 
-### krannert (2 files, 0 needs-clearance)
+### krannert (8 files, 6 needs-clearance)
 
 ```text
 01.jpg	https://commons.wikimedia.org/wiki/File:Krannert_School_of_Management.JPG	Amerique	CC BY 3.0	2592x1944
 02.jpg	https://commons.wikimedia.org/wiki/File:Purdue_5.JPG	User:Deepak	CC BY-SA 3.0	640x480
+w677f3901.jpg	https://localist-images.azureedge.net/photos/40101317098323/card@2x/622c33e3e979f733293770d758224a878f119e45.jpg (page https://events.purdue.edu/krannert_building)	Purdue University	needs-clearance (reference only)
+v4ccce43a.jpg	https://business.purdue.edu/academics/images/daniels-square.webp (page https://business.purdue.edu/academics/)	Purdue University	needs-clearance (reference only)
+w5edbe7a2.jpg	https://images-intl.prod.aws.idp-connect.com/commimg/myhotcourses/institution/CH/myhc_339484.jpg (page hotcoursesabroad.com Daniels School)	unknown	needs-clearance (reference only)
+wb6a06a25.jpg	https://www.purdue.edu/uns/images/+2007/krannert-skywalk.jpg (page https://www.purdue.edu/uns/x/2007b/070925CosierAnniversary.html)	Purdue University News Service	needs-clearance (reference only)
+f64955171.jpg	https://www.flickr.com/photos/46322885@N00/64955171/	46322885@N00	All rights reserved, needs-clearance (reference only)
+w0e7b3379.jpg	https://mbagradschools.com/wp-content/uploads/2024/02/Krannert-School-of-Management-at-Purdue-University-building.jpg	mbagradschools.com	needs-clearance (reference only)
 ```
 
 ### lambert (3 files, 2 needs-clearance)

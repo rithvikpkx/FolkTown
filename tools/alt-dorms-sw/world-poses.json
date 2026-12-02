@@ -159,16 +159,6 @@
   "tz": 0.7,
   "fov": 62
  },
- "w-bt-se": {
-  "at": "belltower",
-  "x": 10,
-  "eye": 1.7,
-  "z": 38,
-  "tx": 0,
-  "ty": 20,
-  "tz": 0.7,
-  "fov": 62
- },
  "w-bt-clock": {
   "at": "belltower",
   "x": -60,
@@ -188,5 +178,15 @@
   "ty": 5,
   "tz": 236,
   "fov": 70
+ },
+ "w-bt-plaque": {
+  "at": "belltower",
+  "x": 0.54,
+  "eye": 1.6,
+  "z": 0.43,
+  "tx": 0,
+  "ty": 0,
+  "tz": 0.7,
+  "fov": 50
  }
 }

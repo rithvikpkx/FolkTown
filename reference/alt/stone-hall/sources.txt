@@ -1,0 +1,9 @@
+# file | page URL | image URL | author | licence
+01-entry-bay-archive.jpg | https://collections.lib.purdue.edu/campus/buildings/71 | https://collections.lib.purdue.edu/campus/images/buildings/71-winthrop-e-stone-hall.jpeg | Purdue University Archives and Special Collections | unknown (needs-clearance)
+02-entry-facade-red-tile-roof.jpg | https://www.flickr.com/photos/46322885@N00/64978787/ | https://live.staticflickr.com/28/64978787_f0d48a5cd7_c.jpg | BoilerMap | all rights reserved (needs-clearance)
+03-entry-bay-closeup.jpg | https://www.flickr.com/photos/26329029@N06/27184987905/ | https://live.staticflickr.com/7187/27184987905_93c4493732_k.jpg | artistmac | CC BY-SA 2.0
+04-west-face-from-fountain-plaza.jpg | https://www.flickr.com/photos/97578613@N08/13190112874/ | https://live.staticflickr.com/3701/13190112874_a51bb4c01a_k.jpg | David Ellis | CC BY-NC-ND 2.0 (needs-clearance)
+05-west-face-sw-wing-from-plaza.jpg | https://www.flickr.com/photos/97578613@N08/13190162494/ | https://live.staticflickr.com/3696/13190162494_46fa135c49_k.jpg | David Ellis | CC BY-NC-ND 2.0 (needs-clearance)
+06-east-facade-distant-from-nne.jpg | https://commons.wikimedia.org/wiki/File:University_Hall_Purdue_University_2016_03.jpg | https://upload.wikimedia.org/wikipedia/commons/thumb/1/15/University_Hall_Purdue_University_2016_03.jpg/1920px-University_Hall_Purdue_University_2016_03.jpg | Julian Herzog | CC BY 4.0
+07-aerial-from-ese-east-and-south-facades.jpg | https://www.flickr.com/photos/9280188@N04/8541978351/ | https://live.staticflickr.com/8093/8541978351_ef7f07fdec_k.jpg | John Feister | all rights reserved (needs-clearance)
+08-west-face-from-loeb-fountain.jpg | https://www.flickr.com/photos/judge-penitent/98876654/ | https://live.staticflickr.com/19/98876654_a313c14970_c.jpg | jamesmeisler | CC BY-NC-SA 2.0 (needs-clearance)

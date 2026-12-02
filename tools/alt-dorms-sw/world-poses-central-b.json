@@ -1,0 +1,8 @@
+{
+ "gr-1-portico": { "at": "grissom", "x": 248.5, "eye": 1.6, "z": 76.5, "tx": 266.6, "ty": 7, "tz": 76.5, "fov": 70 },
+ "gr-2-oblique": { "at": "grissom", "x": 246, "eye": 1.7, "z": 62, "tx": 267, "ty": 7, "tz": 80, "fov": 66 },
+ "gr-3-plaza": { "at": "grissom", "x": 247, "eye": 1.7, "z": 89, "tx": 262, "ty": 4, "tz": 70, "fov": 66 },
+ "gr-4-east": { "at": "grissom", "x": 304, "eye": 1.7, "z": 76, "tx": 288, "ty": 7, "tz": 98, "fov": 66 },
+ "gr-5-sw": { "at": "grissom", "x": 238, "eye": 1.7, "z": 140, "tx": 262, "ty": 7, "tz": 115, "fov": 66 },
+ "gr-6-aerial": { "at": "grissom", "x": 222, "eye": 48, "z": 40, "tx": 268, "ty": 6, "tz": 96, "fov": 55 }
+}

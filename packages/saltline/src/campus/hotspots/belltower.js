@@ -148,10 +148,19 @@ function quadN(b, P, N, U) {
 function graniteTexture() { // honed charcoal granite (pier plinths): dark ground, grey/black/white flecks, 1 m tile
   if (typeof document === 'undefined') return null;
   const S = 512, cv = document.createElement('canvas'); cv.width = cv.height = S; const g = cv.getContext('2d');
-  g.fillStyle = '#3a3c3c'; g.fillRect(0, 0, S, S);
+  g.fillStyle = '#56595b'; g.fillRect(0, 0, S, S);
   let sd = 11; const r = () => (sd = (sd * 16807) % 2147483647) / 2147483647;
-  for (let i = 0; i < 9000; i++) { const l = r(); g.fillStyle = l < 0.5 ? `rgba(18,19,20,${0.5 + r() * 0.5})` : l < 0.9 ? `rgba(${95 + r() * 40},${97 + r() * 40},${100 + r() * 40},0.7)` : 'rgba(220,218,212,0.8)'; g.fillRect(r() * S, r() * S, 1 + r() * 4, 1 + r() * 3); }
+  for (let i = 0; i < 9000; i++) { const l = r(); g.fillStyle = l < 0.5 ? `rgba(34,35,37,${0.4 + r() * 0.5})` : l < 0.9 ? `rgba(${95 + r() * 40},${97 + r() * 40},${100 + r() * 40},0.7)` : 'rgba(220,218,212,0.8)'; g.fillRect(r() * S, r() * S, 1 + r() * 4, 1 + r() * 3); }
   const t = new CanvasTexture(cv); t.wrapS = t.wrapT = 1000; t.colorSpace = SRGBColorSpace; t.anisotropy = 8; return t;
+}
+
+function graniteRough() { // mottled roughness for the honed granite: polished patches (sheen) and duller weathered areas
+  if (typeof document === 'undefined') return null;
+  const S = 256, cv = document.createElement('canvas'); cv.width = cv.height = S; const g = cv.getContext('2d');
+  g.fillStyle = 'rgb(120,120,120)'; g.fillRect(0, 0, S, S);
+  let sd = 5; const r = () => (sd = (sd * 16807) % 2147483647) / 2147483647;
+  for (let i = 0; i < 260; i++) { const v = 60 + r() * 150 | 0, x = r() * S, y = r() * S, rr = 6 + r() * 30, gr = g.createRadialGradient(x, y, 0, x, y, rr); gr.addColorStop(0, `rgba(${v},${v},${v},0.5)`); gr.addColorStop(1, `rgba(${v},${v},${v},0)`); g.fillStyle = gr; g.fillRect(x - rr, y - rr, rr * 2, rr * 2); }
+  const t = new CanvasTexture(cv); t.wrapS = t.wrapT = 1000; return t;
 }
 
 // ---------------- textures drawn in code: the clock dial ----------------
@@ -227,7 +236,7 @@ export async function build(G, zone) {
     // rusticated base: the joints are real V-grooves now, so each course samples the inside of one texture course
     rust: std({ map: tex('hifi/belltower/ashlar-rust.jpg'), normalMap: tex('hifi/belltower/ashlar-rust-n.jpg', { srgb: false }), normalScale: new Vector2(0.6, 0.6), color: new Color(1.22, 1.2, 1.14), roughness: 0.85 }),
     stone: std({ map: tex('hifi/belltower/stone.jpg'), color: new Color(1.3, 1.28, 1.22), roughness: 0.85 }),
-    granite: std({ map: graniteTexture(), color: new Color(0.95, 0.95, 0.95), roughness: 0.38, metalness: 0.05 }),
+    granite: std({ map: graniteTexture(), roughnessMap: graniteRough(), color: new Color(1.0, 1.0, 1.0), roughness: 0.75, metalness: 0.05 }), // round 5: dark grey (~#3a3a3c lit), not black
     soffit: std({ color: 0xb0603a, roughness: 0.95 }), // terracotta-painted belfry soffits glow orange in the photos
     dial: std({ map: dialTexture(), roughness: 0.6 }),
     louvre: std({ map: louvreTexture(), roughness: 0.55, metalness: 0.45 }), // bronze-anodised grille under each dial
@@ -238,7 +247,7 @@ export async function build(G, zone) {
     cap: std({ color: 0x5e1622, roughness: 0.28, metalness: 0.55, envMapIntensity: 1.0 }),
     silver: std({ color: 0xd8dadc, roughness: 0.35, metalness: 0.6 }),
     pavers: std({ map: tex('hifi/belltower/pavers.jpg'), normalMap: tex('hifi/belltower/pavers-n.jpg', { srgb: false }), roughness: 0.95 }),
-    plaque: std({ map: tex('hifi/belltower/plaque.jpg'), color: new Color(0.95, 0.88, 0.78), roughness: 0.42, metalness: 0.75 }), // cast bronze
+    plaque: std({ map: tex('hifi/belltower/plaque.jpg', { aniso: 16 }), color: new Color(1.15, 1.06, 0.95), roughness: 0.5, metalness: 0.45 }), // cast bronze
     bronzeHi: std({ color: 0xb48a52, roughness: 0.3, metalness: 0.95 }), // polished bronze rim + relief crest
     lampE: std({ color: 0xfff4e0, emissive: 0xffcf8a, emissiveIntensity: 1.6, roughness: 0.4 }), // vault downlight lens
     glass: std({ color: 0xf2ecd8, roughness: 0.2, emissive: 0x2a2416 }),
@@ -589,9 +598,7 @@ export async function build(G, zone) {
     wbox(B.bed, -8.9, z0 + 0.2, -6.6, z1 - 0.2, 0.15, 0.3, 1 / 1.2);
     site.push([[-10.4, z0], [-6.4, z0], [-6.4, z1], [-10.4, z1]]);
   }
-  // tall dark square post (light / speaker) by the north-west corner of the base
-  { const [px, , pz] = W(-3.4, 0, 3.4); wbox(B.black, px - 0.15, pz - 0.15, px + 0.15, pz + 0.15, 0, 4.2); wbox(B.black, px - 0.22, pz - 0.3, px + 0.22, pz + 0.3, 3.7, 4.4);
-    site.push([[px - 0.2, pz - 0.2], [px + 0.2, pz - 0.2], [px + 0.2, pz + 0.2], [px - 0.2, pz + 0.2]]); }
+  // (round 5: the tall dark square post by the NW corner was removed. The coordinator review found nothing like it in the plaza.)
   // bronze time-capsule plaque in the paving under the tower (dedicated 14 Oct 1995; "time capsule below to be opened in 2095")
   // v2 (06-base-timecapsule-plaque): a 1.1 m cast-bronze medallion inlaid flush in the pavers at the exact centre of the
   // walk-through, C = (0.0, 0.7). Pavers sit at y 0.03; the lettered disc is 2.5 mm proud, the polished rim 4 mm, the
@@ -603,7 +610,7 @@ export async function build(G, zone) {
     for (let i = 0; i < n; i++) {
       const [c0, s0] = cs(i), [c1, s1] = cs(i + 1);
       // lettered disc (plaque.jpg; texture "up" = the tower's -v side), CCW from above
-      T(B.plaque, [0, yD, 0], [c1 * RD, yD, s1 * RD], [c0 * RD, yD, s0 * RD], [0.5, 0.5], [0.5 + c1 * RD * KT, 0.5 + s1 * RD * KT], [0.5 + c0 * RD * KT, 0.5 + s0 * RD * KT]);
+      T(B.plaque, [0, yD, 0], [c1 * RD, yD, s1 * RD], [c0 * RD, yD, s0 * RD], [0.5, 0.5], [0.5 - c1 * RD * KT, 0.5 + s1 * RD * KT], [0.5 - c0 * RD * KT, 0.5 + s0 * RD * KT]); // u mirrored (round 5: the text read backwards)
       // polished rim: top annulus + outer wall down to the pavers + inner wall down to the disc
       Q(B.bronzeHi, [c0 * RD, yR, s0 * RD], [c1 * RD, yR, s1 * RD], [c1 * RM, yR, s1 * RM], [c0 * RM, yR, s0 * RM], null, up);
       Q(B.bronzeHi, [c0 * RM, y0 - 0.002, s0 * RM], [c1 * RM, y0 - 0.002, s1 * RM], [c1 * RM, yR, s1 * RM], [c0 * RM, yR, s0 * RM], null, [(c0 + c1) / 2, 0, (s0 + s1) / 2]);
@@ -611,23 +618,7 @@ export async function build(G, zone) {
       // raised fillet ring inside the lettering band
       Q(B.bronzeHi, [c0 * 0.432, yX, s0 * 0.432], [c1 * 0.432, yX, s1 * 0.432], [c1 * 0.442, yX, s1 * 0.442], [c0 * 0.442, yX, s0 * 0.442], null, up);
     }
-    // relief crest (lu, lv local to the medallion): raised plates, top + walls
-    const plate = (pts) => {
-      const P = pts.map(([u, v]) => [u, yX, v]), m = pts.length;
-      for (let i = 1; i + 1 < m; i++) { // fan, wound to face up
-        const a = P[0], b = P[i], c = P[i + 1], ny = (b[2] - a[2]) * (c[0] - a[0]) - (b[0] - a[0]) * (c[2] - a[2]);
-        if (ny > 0) T(B.bronzeHi, a, b, c, [0, 0], [0, 0], [0, 0]); else T(B.bronzeHi, a, c, b, [0, 0], [0, 0], [0, 0]);
-      }
-      for (let i = 0; i < m; i++) { const [ua, va] = pts[i], [ub, vb] = pts[(i + 1) % m], cu = pts.reduce((s, p) => s + p[0], 0) / m, cv = pts.reduce((s, p) => s + p[1], 0) / m;
-        const nu = vb - va, nv = -(ub - ua), sgn = nu * ((ua + ub) / 2 - cu) + nv * ((va + vb) / 2 - cv) > 0 ? 1 : -1;
-        Q(B.bronzeHi, [ua, yD, va], [ub, yD, vb], [ub, yX, vb], [ua, yX, va], null, [nu * sgn, 0, nv * sgn]); }
-    };
-    const box = (u0, u1, v0, v1) => plate([[u0, v0], [u1, v0], [u1, v1], [u0, v1]]);
-    const ell = (cu, cv, ru, rv, k = 10) => plate(Array.from({ length: k }, (_, i) => [cu + Math.cos((i / k) * Math.PI * 2) * ru, cv + Math.sin((i / k) * Math.PI * 2) * rv]));
-    box(-0.232, 0.184, 0.318, 0.326); // ground line (towards +v = bottom of the lettering; the crest stands "up" towards -v)
-    box(-0.045, -0.003, 0.2, 0.318); box(-0.051, 0.003, 0.262, 0.27); // brick shaft + stone band
-    box(-0.05, 0.002, 0.15, 0.2); plate([[-0.056, 0.15], [0.008, 0.15], [-0.024, 0.11]]); // clock / belfry stage + pyramid roof
-    ell(-0.14, 0.255, 0.05, 0.045); ell(0.10, 0.258, 0.048, 0.042); box(-0.146, -0.134, 0.29, 0.318); box(0.094, 0.106, 0.29, 0.318); // two trees
+    // (round 5: the separate relief-crest plates were removed. They sat misaligned over the texture's own crest, which already shows it.)
   }
   // Purdue black cast-iron lamp posts with lantern heads (four, on the diagonals) and limestone block benches
   const solids = [...site];

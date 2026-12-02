@@ -15,7 +15,7 @@ import { buildWalkTrees } from '../../env/trees.js';
 import { std, inPoly, rng } from './common.js';
 import { kit, pbr, farTex, cv, ctex, simplify } from './g5-farwest-kit.js';
 import { parallaxGlassMaterial } from './glass.js';
-import { siteMats, stoneTex, canvasTex, textTex, tube, blob, signQuad, bikeRow, dumpster } from './alt-dorms-north-kit.js';
+import { siteMats, stoneTex, canvasTex, textTex, tube, blob, signQuad, bikeRow, dumpster, shrubLine } from './alt-dorms-north-kit.js';
 
 export const Y = {
   PL: -1.2, BASE: 2.75, BAND: 2.97, SILLS: [2.97, 5.87, 8.77], WH: 2.1, WW: 0.88, PITCH: 2.55, ROOF: 10.9, TOP: 11.45, BAYTOP: 11.85,
@@ -89,7 +89,7 @@ function hallMats(S) {
     const cx = 120, cy = 128; g.beginPath(); g.moveTo(cx - 60, cy - 80); g.lineTo(cx + 60, cy - 80); g.lineTo(cx + 60, cy + 10); g.quadraticCurveTo(cx + 55, cy + 70, cx, cy + 100); g.quadraticCurveTo(cx - 55, cy + 70, cx - 60, cy + 10); g.closePath(); g.fill();
     g.fillStyle = '#20232a'; g.font = 'bold 70px Georgia, serif'; g.fillText('P', cx, cy);
   }, { repeat: false });
-  const letters = textTex(1024, 128, [{ t: S.name.toUpperCase(), size: 100, color: '#e6e4dc', y: 66, weight: '500', font: 'Helvetica, Arial, sans-serif' }]);
+  const letters = textTex(1024, 128, [{ t: S.name.toUpperCase(), size: 96, color: '#e8e8e4', y: 66, weight: '500', font: '"Optima", "Palatino", Georgia, serif' }]);
   const farBlockTex = (() => {
     const c = cv(64, 128), g = c.getContext('2d'), sy = 128 / Y.BTOP, yy = (m) => 128 - m * sy;
     g.fillStyle = '#cfc6b1'; g.fillRect(0, 0, 64, 128); // stone lower floor
@@ -109,7 +109,7 @@ function hallMats(S) {
     stone: pbr('concrete034', { color: 0xfff4e2, rough: 0.85, ns: 0.45 }),
     precast: pbr('concrete034', { color: 0xfffaf0, rough: 0.85, ns: 0.4 }),
     coral: std({ color: 0xd8604c, roughness: 0.55 }),
-    teal: std({ color: 0x92c6c4, roughness: 0.45 }),
+    teal: std({ color: S.spandrel ?? 0x92c6c4, roughness: 0.45 }), // window spandrel panel: Owen teal, Tarkington / Wiley coral (photos)
     coping: std({ color: 0xd6dadd, roughness: 0.3, metalness: 0.55 }), // bright aluminium parapet cap (photos)
     glass: parallaxGlassMaterial({ room: [2.55, 2.9, 4.2], seed, lit: 0.5 }),
     dglass: std({ color: 0x24323a, roughness: 0.05, metalness: 0.5, transparent: true, opacity: 0.4, depthWrite: false }),
@@ -218,7 +218,7 @@ export function hall(G, S) {
     rev(B.brick, f, s0, y0, s1, y1, d, SB[0], SB[1]);
     K.quad(B.teal, f, s0, y0, s1, yp, -d); K.quad(B.glass, f, s0, yp, s1, y1, -d);
     K.quad(B.white, f, s0, y0, s1, y0 + fw, o); K.quad(B.white, f, s0, y1 - fw, s1, y1, o); K.quad(B.white, f, s0, y0, s0 + fw, y1, o); K.quad(B.white, f, s1 - fw, y0, s1, y1, o); K.quad(B.white, f, s0, yp - 0.025, s1, yp + 0.025, o);
-    if (R() < 0.18) for (let y = yp + 0.1; y < y1 - 0.1; y += 0.13) B.slat.q(P(s0 + fw, y - 0.05, 0.04), P(s1 - fw, y - 0.05, 0.04), P(s1 - fw, y + 0.05, -d + 0.03), P(s0 + fw, y + 0.05, -d + 0.03), 1, 1);
+    if (R() < (S.hopper ?? 0.3)) for (let y = yp + 0.1; y < y1 - 0.1; y += 0.13) B.slat.q(P(s0 + fw, y - 0.05, 0.04), P(s1 - fw, y - 0.05, 0.04), P(s1 - fw, y + 0.05, -d + 0.03), P(s0 + fw, y + 0.05, -d + 0.03), 1, 1);
     else if (R() < 0.08) K.quad(B.white, f, s0 + fw, y1 - 0.35, s1 - fw, y1 - fw, -d + 0.01); // drawn blind
   };
   const baseWin = (f, s0, y0, s1, y1) => K.win(f, s0, y0, s1, y1, { dep: 0.12, reveal: B.stone, frame: B.frame, fw: 0.05, flatFrame: true, rows: [y0 + (y1 - y0) / 3, y0 + (2 * (y1 - y0)) / 3], blinds: 0.25 });
@@ -282,9 +282,13 @@ export function hall(G, S) {
         D.open.push({ r: [c - 0.55, 0.5, c + 0.55, 2.3], fn: () => baseWin(f, c - 0.55, 0.5, c + 0.55, 2.3) });
       }
     }
-    if (!longFace && f.L > 8 && S.sign && Math.sign(f.n[1]) === -S.lot) {
-      const c = f.L / 2, w = Math.min(7.5, f.L - 3); D.items.push({ s0: c - w / 2, s1: c + w / 2, y0: 9.35, y1: 10.3, fn: () => signQuad(B.letters, f, c - w / 2, 9.35, c + w / 2, 10.3, 0.03) });
-      SIGNS.push(f.P(c, 9.8, 0));
+    if (!longFace && f.L > 8 && f.L < 20) { // wing end (photos): one window strip off-centre, toward the outer corner
+      const toOut = Math.sign(f.e[0]) === v.side, c = toOut ? f.L * 0.66 : f.L * 0.34;
+      if (ivs.every((iv) => lo(iv) < 0)) { for (const y0 of Y.SILLS) D.open.push({ r: [c - Y.WW / 2, y0, c + Y.WW / 2, y0 + Y.WH], fn: () => dormWin(f, c, y0) }); D.open.push({ r: [c - 0.55, 0.5, c + 0.55, 2.3], fn: () => baseWin(f, c - 0.55, 0.5, c + 0.55, 2.3) }); }
+      if (S.sign && Math.sign(f.n[1]) === -S.lot) { // small aluminium serif letters just above the second-floor band, between the corner and the strip
+        const sc = toOut ? f.L * 0.3 : f.L * 0.7, w = 3.3; D.items.push({ s0: sc - w / 2, s1: sc + w / 2, y0: 6.0, y1: 6.44, fn: () => signQuad(B.letters, f, sc - w / 2, 6.0, sc + w / 2, 6.44, 0.03) });
+        SIGNS.push(f.P(sc, 6.2, 0));
+      }
     }
     if (S.skipFace?.(f)) return;
     drawFace(v, f, Y.TOP, D, ivs);
@@ -323,6 +327,7 @@ export function hall(G, S) {
     } else if (Math.abs(f.n[1]) > 0.9) { // light-court faces: two windows per floor
       for (const c of cols(0.8, f.L - 0.8, 1e9, 3.6, 0, 0)) for (const y of [1.1, 4.5]) D.open.push({ r: [c - 0.7, y, c + 0.7, y + 1.55], fn: () => K.win(f, c - 0.7, y, c + 0.7, y + 1.55, { dep: 0.16, reveal: B.cream, frame: B.white, fw: 0.05, flatFrame: true, cols: 2, sill: { buf: B.stone, h: 0.08, o: 0.05, ext: 0.05 } }) });
     }
+    waterTable(D);
     drawFace(v, f, Y.LTOP, D);
   };
   const blockFace = (v, f) => {
@@ -330,17 +335,57 @@ export function hall(G, S) {
     const D = { layers: [{ buf: B.panel, y0: Y.PL, y1: Y.LEDGE, su: PSU, sv: PSV }, { buf: B.stone, y0: Y.UP0, y1: Y.UP1, o: -0.3, su: 0.4, sv: 0.4 }], open: [], items: [],
       bands: [{ buf: B.precast, y0: Y.LEDGE, y1: Y.UP0, o1: 0.42, su: 0.35, sv: 0.35 }, { buf: B.precast, y0: Y.UP1, y1: Y.BTOP, o1: 0.34, su: 0.35, sv: 0.35 }],
       far: [{ buf: F.farBlock, y0: 0, y1: Y.BTOP, su: 1 / p, sv: 1 / Y.BTOP }] };
+    // court entrance (centre of the court face): recessed aluminium door pair under a precast canopy on steel posts
+    const court = S.blockEntry !== false && Math.abs(f.n[1]) > 0.9 && Math.sign(f.n[1]) === -S.lot && f.L > 20, ce = f.L / 2, EW = 2.1;
     for (let k = 0; k < n; k++) {
       const c = (k + 0.5) * p, w = Math.min(2.3, p - 1.1);
-      if (!(S.blockNoLower?.(f, c))) D.open.push({ r: [c - w / 2, 0.75, c + w / 2, 1.95], fn: () => K.win(f, c - w / 2, 0.75, c + w / 2, 1.95, { dep: 0.14, reveal: B.stone, frame: B.white, fw: 0.05, flatFrame: true, cols: 3, blinds: 0.3 }) });
+      if (!(S.blockNoLower?.(f, c)) && !(court && Math.abs(c - ce) < EW + w / 2 + 0.3)) D.open.push({ r: [c - w / 2, 0.75, c + w / 2, 1.95], fn: () => K.win(f, c - w / 2, 0.75, c + w / 2, 1.95, { dep: 0.14, reveal: B.stone, frame: B.white, fw: 0.05, flatFrame: true, cols: 3, blinds: 0.3 }) });
       const a = xs[k] + (k ? 0.21 : 0.25), b = xs[k + 1] - (k + 1 < n ? 0.21 : 0.25);
       D.items.push({ s0: a, s1: b, y0: Y.UP0, y1: Y.UP1, fn: (yb) => {
         if (yb < Y.SPAN - 0.1) { K.quad(B.coral, f, a, yb, b, Y.SPAN, 0); K.blk(B.white, f, a, Y.SPAN - 0.05, b, Y.SPAN + 0.06, 0, 0.07); for (const s of [a + (b - a) / 3, a + (2 * (b - a)) / 3]) K.blk(B.white, f, s - 0.02, yb, s + 0.02, Y.SPAN, 0, 0.04); }
         const g0 = Math.max(yb, Y.SPAN + 0.06); K.quad(B.glass, f, a, g0, b, Y.UP1, -0.02); K.blk(B.white, f, (a + b) / 2 - 0.035, g0, (a + b) / 2 + 0.035, Y.UP1, -0.02, 0.05);
       } });
     }
+    if (court) {
+      D.open.push({ r: [ce - EW, 0.1, ce + EW, 2.5], fn: () => store(f, ce - EW, ce + EW, 0.1, 2.5, { xs: [ce - 0.95, ce + 0.95], ys: [2.32], doors: [[ce - 0.95, ce], [ce, ce + 0.95]], dep: 1.3, vest: 2.6, revBuf: B.stone }) });
+      D.items.push({ s0: ce - 3.4, s1: ce + 3.4, y0: -1, fn: () => courtFront(f, ce) });
+    }
+    waterTable(D);
     for (let k = 0; k <= n; k++) { const a = k === 0 ? -0.32 : k === n ? f.L - 0.25 : xs[k] - 0.21, b = k === 0 ? 0.25 : k === n ? f.L : xs[k] + 0.21; D.items.push({ s0: Math.max(0, a), s1: b, y0: Y.UP0, y1: Y.UP1, fn: (yb) => K.blk(B.precast, f, a, yb, b, Y.UP1, 0, 0.3, 0.35, 0.35) }); }
     drawFace(v, f, Y.BTOP, D, ivs);
+  };
+  // precast water table at grade (block, links, annexes), broken at openings that reach the ground
+  const waterTable = (D, y1 = 0.45, o1 = 0.06) => {
+    const cuts = D.open.filter((o) => o.r[1] < y1).map((o) => [o.r[0] - 0.02, o.r[2] + 0.02]).sort((a, b) => a[0] - b[0]);
+    let s = 0;
+    for (const [a, b] of [...cuts, [1e8, 1e8]]) {
+      if (a - s > 0.05) D.bands.push({ buf: B.precast, y0: -0.35, y1, o1, ...(s > 0 ? { s0: s } : {}), ...(a < 1e7 ? { s1: a } : {}), su: 0.35, sv: 0.35 });
+      s = Math.max(s, b);
+    }
+  };
+  // court entrance: canopy slab + posts, landing, mulch beds with clipped shrubs either side, benches, a bike rack
+  const courtFront = (f, ce) => {
+    const P = f.P, cy = 2.62, d = 2.7;
+    K.blk(B.precast, f, ce - 3.2, cy, ce + 3.2, cy + 0.28, 0.42, d, 0.35, 0.35);
+    K.blk(B.coping, f, ce - 3.24, cy + 0.28, ce + 3.24, cy + 0.33, 0.42, d + 0.04);
+    for (const s of [ce - 2.2, ce, ce + 2.2]) K.blk(B.lampglass, f, s - 0.2, cy - 0.01, s + 0.2, cy, d - 1.0, d - 0.6);
+    for (const s of [ce - 2.95, ce + 2.95]) { K.blk(B.steel, f, s - 0.06, 0.08, s + 0.06, cy, d - 0.3, d - 0.18); K.blk(B.precast, f, s - 0.16, 0.0, s + 0.16, 0.14, d - 0.4, d - 0.08); }
+    K.blk(B.precast, f, ce - 3.4, -0.4, ce + 3.4, 0.09, 0, d + 0.3, 0.35, 0.35); addBox(f, ce - 3.4, -0.4, ce + 3.4, 0.09, 0, d + 0.3);
+    SITE.courtFeet.push({ f, c: ce, out: d + 0.3 });
+    const toXZ = (s, o) => { const q = P(s, 0, o); return [q[0], q[2]]; };
+    for (const [a, b] of [[0.45, ce - 3.9], [ce + 3.9, f.L - 0.45]]) {
+      const p0 = P(a, 0, 0), p1 = P(b, 0, 1.8);
+      K.fillPoly(B.mulch, rectRing(Math.min(p0[0], p1[0]), Math.min(p0[2], p1[2]), Math.max(p0[0], p1[0]), Math.max(p0[2], p1[2])), 0.05, 0.5);
+      K.blk(B.precast, f, a - 0.12, -0.2, b + 0.12, 0.1, 1.8, 1.92); // concrete mowing strip at the bed edge
+      shrubLine(B, [toXZ(a + 0.3, 1.0), toXZ(b - 0.3, 1.0)], yAt, R, { gap: 1.25, r: 0.55, mats: [B.yew, B.shrub2, B.yew] });
+      for (const s of [a + 0.6, b - 0.6]) { const q = toXZ(s, 0.9); blob(B.yew, [q[0], yAt(q[0], q[1]) + 0.7, q[1]], 0.62, 0.78, 0.62, R); }
+    }
+    const ang = Math.atan2(f.e[1], f.e[0]);
+    for (const s of [ce - 4.8, ce + 4.8]) { const q = toXZ(s, 3.4); K.bench(q[0], q[1], ang, 1.8); }
+    const r0 = toXZ(ce + 6.6, 3.1), r1 = toXZ(ce + 12.4, 3.1), pa = toXZ(ce + 6.1, 2.3), pb = toXZ(ce + 12.9, 3.9);
+    K.fillPoly(B.conc, rectRing(Math.min(pa[0], pb[0]), Math.min(pa[1], pb[1]), Math.max(pa[0], pb[0]), Math.max(pa[1], pb[1])), 0.045, 0.3);
+    racks(r0[0], r0[1], r1[0], r1[1], 0.6);
+    const t = toXZ(ce - 3.0, 3.4); trash(t[0], t[1]);
   };
   const annexFace = (v, f) => {
     const out = Math.abs(f.n[1]) > 0.9 && Math.sign(f.n[1]) === v.out;
@@ -364,9 +409,10 @@ export function hall(G, S) {
         for (const s of [0.2, f.L - 0.2]) { const a = f.P(s, y + 0.25, d - 0.1), b = f.P(s, v.top + 1.4, 0.05); tube(B.iron, a, b, 0.025, 5); }
       } });
     }
+    if (v.style !== 'glass') waterTable(D);
     drawFace(v, f, v.top, D);
   };
-  const SITE = { bayFeet: [], lobbyFeet: [] };
+  const SITE = { bayFeet: [], lobbyFeet: [], courtFeet: [] };
 
   // ---------- site props (local y = ground) ----------
   const picnic = (x, z, a) => {

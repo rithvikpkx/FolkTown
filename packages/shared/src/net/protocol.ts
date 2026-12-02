@@ -81,6 +81,8 @@ export const CloseCode = {
   PROTOCOL_ERROR: 1002,
   /** A frame over the size limit (`ws` sends this itself when `maxPayload` is exceeded). */
   MESSAGE_TOO_BIG: 1009,
+  /** The room failed on the server: reconnect. */
+  INTERNAL_ERROR: 1011,
   /** The server is restarting or draining: reconnect with the resume token. */
   SERVER_RESTART: 1012,
   /** `hello` missing, malformed or later than `HELLO_TIMEOUT_MS`, or its name was rejected. */
@@ -118,6 +120,7 @@ const CLOSE_TEXT: Readonly<Record<CloseCode, readonly [message: string, action: 
   [CloseCode.NORMAL]: ['Disconnected', 'none'],
   [CloseCode.PROTOCOL_ERROR]: ['Connection closed', 'none'],
   [CloseCode.MESSAGE_TOO_BIG]: ['Connection closed', 'none'],
+  [CloseCode.INTERNAL_ERROR]: ['Server error', 'reconnect'],
   [CloseCode.SERVER_RESTART]: ['Server restarting', 'reconnect'],
   [CloseCode.BAD_HELLO]: ["Couldn't join", 'none'],
   [CloseCode.TAKEOVER]: ['Playing in another tab', 'none'],
@@ -143,7 +146,7 @@ const UNKNOWN_CLOSE: CloseInfo = Object.freeze({
 
 /**
  * The name, message and next step for a close code. Codes the server never sends (1001, 1006
- * when the network drops, 1011, …) mean "connection lost, reconnect".
+ * when the network drops, …) mean "connection lost, reconnect".
  */
 export function closeInfo(code: number): CloseInfo {
   return CLOSE_INFO.get(code) ?? UNKNOWN_CLOSE;
@@ -161,19 +164,16 @@ export const NO_WEAPON = 255;
 /** The server sends each client a snapshot every 2 ticks: 30 a second at 60 Hz. */
 export const SNAPSHOT_INTERVAL_TICKS = 2;
 
-/** The first frame must be a `hello`, within 5 s of the socket opening, or the server closes
- * with 4000. */
+/** The first frame must be a `hello`, within 5 s of the socket opening, or the server sends 4000. */
 export const HELLO_TIMEOUT_MS = 5000;
 /** A resume token holds a dropped player's seat this long. */
 export const SEAT_HOLD_MS = 30_000;
-/** A seat that has been away (after `away`, or sending no commands) this long is closed with
- * 4006. */
+/** A seat away this long (after `away`, or sending no commands) is closed with 4006. */
 export const AWAY_TIMEOUT_MS = 120_000;
 /** Lag compensation rewinds at most this far; older view ticks are treated as this old. */
 export const MAX_REWIND_MS = 250;
 
-/** Text frames from a client, in UTF-16 units as checked by the parser (the transport also caps
- * bytes). */
+/** Text frames from a client: the parser counts UTF-16 units, the transport caps bytes. */
 export const MAX_CLIENT_TEXT_BYTES = 1024;
 /** Binary frames from a client. The largest command message is 6 + 8 × 12 = 102 B. */
 export const MAX_CLIENT_BINARY_BYTES = 128;
@@ -195,8 +195,8 @@ export const MAX_RAW_NAME_LENGTH = 64;
 
 /**
  * The command token bucket: it refills one command per server tick and holds at most 15. It
- * counts commands, not messages, so a message of three commands costs three tokens (clients
- * send each command once).
+ * counts new commands, not messages: the server first drops seqs at or below the last one it
+ * accepted, so a message of three new commands costs three tokens.
  */
 export const COMMANDS_PER_TICK = 1;
 export const COMMAND_BURST = 15;
@@ -274,8 +274,7 @@ export interface BackMessage {
   t: 'back';
 }
 
-/** Client → server: leaving on purpose; the server frees the seat at once and closes with
- * 1000. */
+/** Client → server: leaving on purpose; the server frees the seat at once and closes with 1000. */
 export interface LeaveMessage {
   t: 'leave';
 }
@@ -345,8 +344,7 @@ export interface MatchMessage {
   match: MatchInfo;
 }
 
-/** Server → client: the full roster, sent whenever a player joins, leaves, scores or goes
- * away. */
+/** Server → client: the full roster, whenever a player joins, leaves, scores or goes away. */
 export interface RosterMessage {
   t: 'roster';
   roster: RosterEntry[];
@@ -585,14 +583,18 @@ export function validateServerMessage(value: unknown): ServerMessage {
   }
 }
 
-/** Parses and validates a text frame on the server. Throws `CodecError` (see
- * `validateClientMessage`). */
+/**
+ * Parses and validates a text frame on the server. Throws `CodecError`: `type` for a non-string,
+ * `length` over `MAX_CLIENT_TEXT_BYTES`, `json`, then as `validateClientMessage`.
+ */
 export function parseClientMessage(raw: string): ClientMessage {
   return validateClientMessage(parseJson(raw, MAX_CLIENT_TEXT_BYTES));
 }
 
-/** Parses and validates a text frame on the client. Throws `CodecError` (see
- * `validateServerMessage`). */
+/**
+ * Parses and validates a text frame on the client. Throws `CodecError`: `type` for a non-string,
+ * `length` over `MAX_SERVER_TEXT_BYTES`, `json`, then as `validateServerMessage`.
+ */
 export function parseServerMessage(raw: string): ServerMessage {
   return validateServerMessage(parseJson(raw, MAX_SERVER_TEXT_BYTES));
 }

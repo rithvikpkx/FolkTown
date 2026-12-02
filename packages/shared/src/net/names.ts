@@ -208,7 +208,12 @@ const STRONG = new RegExp(STRONG_PATTERNS.join('|'));
 /** A strong word starting at the start of a word and running on into the next ones. */
 const STRONG_START = new RegExp(`^(?:${STRONG_PATTERNS.join('|')})`);
 /** A whole weak word, alone or plural. */
-const WEAK = new RegExp(`^(?:${wordList(WEAK_WORDS).join('|')})(?:e?s)?$`);
+const WEAK = new RegExp(`^(?:${wordList(WEAK_WORDS).map(plural).join('|')})$`);
+
+/** `word` with an optional plural ending: `es` after s, x, z, ch and sh, `s` otherwise. */
+function plural(word: string): string {
+  return /(?:[sxz]|[cs]h)$/.test(word) ? `${word}(?:es)?` : `${word}s?`;
+}
 
 function blockedWords(list: readonly string[]): boolean {
   for (let i = 0; i < list.length; i++) {
@@ -251,7 +256,9 @@ function truncate(s: string, length: number): string {
 /**
  * `name` (cleaned and checked) made unique among `taken` (the other players' names in the room):
  * unchanged if no taken name has its `nameKey`, otherwise the first free `name (2)`, `name (3)`,
- * …, replacing any such suffix `name` already has and shortening it to fit 16 characters.
+ * …, replacing any such suffix `name` already has and shortening it to fit 16 characters. A
+ * candidate the word filter blocks is skipped: shortening can spell a word (`Johnnyy Analyst`
+ * → `Johnnyy Anal (2)`), so that name becomes `Johnnyy Ana (10)`.
  */
 export function dedupeName(name: string, taken: Iterable<string>): string {
   const keys = new Set<string>();
@@ -261,6 +268,6 @@ export function dedupeName(name: string, taken: Iterable<string>): string {
   for (let n = 2; ; n++) {
     const suffix = ` (${n})`;
     const candidate = `${truncate(base, NAME_MAX_LENGTH - suffix.length).trimEnd()}${suffix}`;
-    if (!keys.has(nameKey(candidate))) return candidate;
+    if (!keys.has(nameKey(candidate)) && !isBlockedName(candidate)) return candidate;
   }
 }

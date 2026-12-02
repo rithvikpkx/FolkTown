@@ -26,11 +26,11 @@
  * (fractional: interpolation sits between snapshots). A 256th of a tick is 0.07 ms, under 1 mm of
  * movement, so lag compensation can reproduce the drawn positions from it.
  *
- * Clients number commands from seq 1 (a snapshot's ack of 0 means "none yet") and produce one per
- * tick. A message carries the commands produced since the previous message, each once (several
- * when the client steps more than one tick in a frame). The server ignores seqs at or below the
- * last one it accepted; seqs may jump forward (commands lost with a dropped socket). Prediction
- * must run on `quantizeCommand`'s output, which is bit-identical to what the server decodes.
+ * Clients number commands from seq 1 on each socket (a snapshot's ack of 0 means "none yet") and
+ * produce one per tick. A message carries the commands produced since the previous message, each
+ * once (several when the client steps more than one tick in a frame). The server ignores seqs at
+ * or below the last one it accepted. Prediction must run on `quantizeCommand`'s output, which is
+ * bit-identical to what the server decodes.
  *
  * Ping, client → server, 9 B: [u8 MsgType.PING][f64 clientTime].
  * Pong, server → client, 14 B: [u8 MsgType.PONG][f64 clientTime, echoed][u32 tick][u8 phase].
@@ -523,8 +523,10 @@ export class Writer {
 // ---------------------------------------------------------------------------------------------
 // Decoding helpers
 
-/** What decoders accept: an `ArrayBuffer` (a browser socket's `binaryType = 'arraybuffer'`) or any
- * view (a Node `Buffer`). */
+/**
+ * What decoders accept: an `ArrayBuffer` (a browser socket's `binaryType = 'arraybuffer'`) or any
+ * view (a Node `Buffer`).
+ */
 export type BinaryInput = ArrayBuffer | ArrayBufferView;
 
 function toView(src: BinaryInput): DataView {

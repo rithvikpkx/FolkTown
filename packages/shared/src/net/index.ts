@@ -1,7 +1,7 @@
 /**
- * The multiplayer wire contract: protocol constants, the binary codec and name rules.
- * Shared by the Saltline client, the netcode package and the game server.
+ * The multiplayer wire contract: protocol constants and control messages, the binary codec and
+ * the name rules. Shared by the Saltline client, the netcode package and the game server.
  */
-
-/** Bumped whenever the wire format changes; a mismatch closes the socket with 4002. */
-export const PROTOCOL_VERSION = 1;
+export * from './codec.ts';
+export * from './names.ts';
+export * from './protocol.ts';

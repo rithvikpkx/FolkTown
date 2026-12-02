@@ -2,7 +2,14 @@ import { existsSync, readFileSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { parseEnv } from 'node:util';
+import type { MatchMode } from '@folktown/shared';
+import { AWAY_TIMEOUT_MS, HELLO_TIMEOUT_MS, isBuildId, isMatchMode } from '@folktown/shared/net';
 import { parseAddressList } from './ip.ts';
+import {
+  DEFAULT_MATCH_MODE,
+  DEFAULT_MAX_PRIVATE_ROOMS_PER_IP,
+  DEFAULT_PUBLIC_ROOM_RESERVE,
+} from './rooms.ts';
 
 /**
  * Server settings. Precedence: environment variables, then `.env` in the base folder (see
@@ -27,6 +34,18 @@ export interface Config {
   /** Joins allowed per address in any 10 s window. */
   maxJoinsPerIp: number;
   maxRooms: number;
+  /**
+   * Open private rooms that one address (an IPv4 address or an IPv6 /64) may have created at
+   * once; another is refused with 4008. 0 turns private rooms off.
+   */
+  maxPrivateRoomsPerIp: number;
+  /**
+   * Room slots kept for public rooms: a private room is refused with 4008 if creating it would
+   * leave fewer free slots than this. Empty rooms count as free, since they are closed on demand.
+   */
+  publicRoomReserve: number;
+  /** The mode of a room that Quick Play starts for a hello that asks for no mode. */
+  defaultMode: MatchMode;
   /** Rooms are topped up with server bots to this many players. */
   botFill: number;
   /** A seat away (or connected without sending commands) this long is closed with 4006. */
@@ -88,6 +107,20 @@ function int(env: Env, key: string, fallback: number, min: number, max: number):
   return n;
 }
 
+/** A duration set in whole seconds, returned in milliseconds; unset gives `fallbackMs` as is. */
+function seconds(env: Env, key: string, fallbackMs: number, min: number, max: number): number {
+  const raw = env[key]?.trim();
+  if (raw === undefined || raw === '') return fallbackMs;
+  return int(env, key, 0, min, max) * 1000;
+}
+
+function matchMode(env: Env, key: string, fallback: MatchMode): MatchMode {
+  const raw = env[key]?.trim().toLowerCase();
+  if (raw === undefined || raw === '') return fallback;
+  if (!isMatchMode(raw)) throw new ConfigError(`${key} must be ffa or tdm, got "${raw}"`);
+  return raw;
+}
+
 function list(env: Env, key: string): string[] | undefined {
   const raw = env[key];
   if (raw === undefined) return undefined;
@@ -98,7 +131,6 @@ function list(env: Env, key: string): string[] | undefined {
 }
 
 const ORIGIN_RE = /^https?:\/\/(?:[a-z0-9*-]+\.)*[a-z0-9*-]+(?::\d{1,5})?$/;
-const BUILD_RE = /^[A-Za-z0-9._+-]{1,64}$/;
 
 function defaultCollisionDir(baseDir: string): string {
   if (existsSync(join(baseDir, 'collision.bin.gz'))) return baseDir;
@@ -131,7 +163,7 @@ export function loadConfig(env: Env = process.env, baseDir: string = process.cwd
   }
   const clientBuilds = list(env, 'CLIENT_BUILDS') ?? [];
   for (const b of clientBuilds) {
-    if (!BUILD_RE.test(b)) {
+    if (!isBuildId(b)) {
       throw new ConfigError(`CLIENT_BUILDS entry "${b}" is not a build id ([A-Za-z0-9._+-], 1-64)`);
     }
   }
@@ -151,10 +183,19 @@ export function loadConfig(env: Env = process.env, baseDir: string = process.cwd
     maxSocketsPerIp: int(env, 'MAX_SOCKETS_PER_IP', 32, 1, 10_000),
     maxJoinsPerIp: int(env, 'MAX_JOINS_PER_IP', 10, 1, 10_000),
     maxRooms: int(env, 'MAX_ROOMS', 8, 1, 1000),
+    maxPrivateRoomsPerIp: int(
+      env,
+      'MAX_PRIVATE_ROOMS_PER_IP',
+      DEFAULT_MAX_PRIVATE_ROOMS_PER_IP,
+      0,
+      1000,
+    ),
+    publicRoomReserve: int(env, 'PUBLIC_ROOM_RESERVE', DEFAULT_PUBLIC_ROOM_RESERVE, 0, 1000),
+    defaultMode: matchMode(env, 'DEFAULT_MODE', DEFAULT_MATCH_MODE),
     botFill: int(env, 'BOT_FILL', 8, 0, 16),
-    awayTimeoutMs: int(env, 'AWAY_TIMEOUT_S', 120, 10, 86_400) * 1000,
+    awayTimeoutMs: seconds(env, 'AWAY_TIMEOUT_S', AWAY_TIMEOUT_MS, 10, 86_400),
     // Shorter hello and keepalive times are for tests and abuse scripts; players need the defaults.
-    helloTimeoutMs: int(env, 'HELLO_TIMEOUT_S', 5, 1, 60) * 1000,
+    helloTimeoutMs: seconds(env, 'HELLO_TIMEOUT_S', HELLO_TIMEOUT_MS, 1, 60),
     keepaliveMs: int(env, 'KEEPALIVE_S', 15, 1, 300) * 1000,
     clientBuilds,
     collisionDir: path(env, 'COLLISION_DIR', baseDir) ?? defaultCollisionDir(baseDir),

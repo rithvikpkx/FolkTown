@@ -46,9 +46,13 @@ export interface PoseSource {
   };
 }
 
-/** `MAX_PLAYERS` poses for `LagComp.rewind` to fill. */
-export function createPoseBuffer(): HitPose[] {
-  return Array.from({ length: MAX_PLAYERS }, (_, i) => createHitPose(i));
+/**
+ * `MAX_PLAYERS` poses for `LagComp.rewind` to fill. `rewind` sets each pose's place, eye, yaw,
+ * id, team and alive but leaves the eye heights as made here, so pass the room tuning's
+ * (`t.move.standEye`, `t.move.crouchEye`; hitscan sizes crouched bodies from them).
+ */
+export function createPoseBuffer(standEye?: number, crouchEye?: number): HitPose[] {
+  return Array.from({ length: MAX_PLAYERS }, (_, i) => createHitPose(i, standEye, crouchEye));
 }
 
 export class LagComp {
@@ -60,7 +64,7 @@ export class LagComp {
   private oldest = -1;
 
   constructor() {
-    this.ring = Array.from({ length: LAG_RING_TICKS }, createPoseBuffer);
+    this.ring = Array.from({ length: LAG_RING_TICKS }, () => createPoseBuffer());
     this.rowTick = new Float64Array(LAG_RING_TICKS).fill(-1);
   }
 

@@ -28,9 +28,9 @@
  *
  * Clients number commands from seq 1 on each socket (a snapshot's ack of 0 means "none yet") and
  * produce one per tick. A message carries the commands produced since the previous message, each
- * once (several when the client steps more than one tick in a frame). The server ignores seqs at
- * or below the last one it accepted. Prediction must run on `quantizeCommand`'s output, which is
- * bit-identical to what the server decodes.
+ * once (several when the client steps more than one tick in a frame). The server ignores seqs
+ * that aren't `seqAfter` the last one it accepted. Prediction must run on `quantizeCommand`'s
+ * output, which is bit-identical to what the server decodes.
  *
  * Ping, client → server, 9 B: [u8 MsgType.PING][f64 clientTime].
  * Pong, server → client, 14 B: [u8 MsgType.PONG][f64 clientTime, echoed][u32 tick][u8 phase].
@@ -305,7 +305,7 @@ export interface RemotePlayer {
   weapon: number;
   /** False while eliminated and waiting to respawn. */
   inPlay: boolean;
-  /** Attacks since the previous snapshot, 0..3 (saturating): muzzle flashes to play. */
+  /** Attacks since the previous snapshot, 0..3 (saturating): attack effects to play. */
   attacks: number;
   reloading: boolean;
   /** Spawn protection is on. */
@@ -544,6 +544,11 @@ function truncated(what: string): never {
   throw new CodecError('truncated', `${what} is truncated`);
 }
 
+/** Bytes left over after a complete message: malformed (1002), not oversize (1009). */
+function trailing(what: string): never {
+  throw new CodecError('trailing', `${what} has trailing bytes`);
+}
+
 function invalid(what: string): never {
   throw new CodecError('value', what);
 }
@@ -555,7 +560,7 @@ function expectType(v: DataView, type: number, what: string): void {
 
 function expectLength(v: DataView, length: number, what: string): void {
   if (v.byteLength < length) truncated(what);
-  if (v.byteLength > length) throw new CodecError('length', `${what} has trailing bytes`);
+  if (v.byteLength > length) trailing(what);
 }
 
 /** The `MsgType` of a binary frame. Throws `CodecError` if it is empty or the type is unknown. */
@@ -578,6 +583,34 @@ export function messageType(src: BinaryInput): MsgType {
 // Commands
 
 /**
+ * Whether seq `a` comes after seq `b`: 1 to 2^31 − 1 ahead of it, counting modulo 2^32, so the
+ * order holds across the u32 wrap. The server accepts a command only if its seq is after the
+ * last one it accepted.
+ */
+export function seqAfter(a: number, b: number): boolean {
+  return ((a - b) | 0) > 0;
+}
+
+/** Writes a command message's header: `count` commands, the first with seq `first`. */
+function writeCommandHeader(v: DataView, count: number, first: number): void {
+  v.setUint8(0, MsgType.CMD);
+  v.setUint8(1, count);
+  v.setUint32(2, first, true);
+}
+
+/** Writes one command's 12 bytes at `o`, quantised as by `quantizeCommand`. */
+function writeCommand(v: DataView, o: number, c: WireCommand): void {
+  const view = viewSteps(c.viewTick);
+  v.setInt8(o, moveSteps(c.moveX));
+  v.setInt8(o + 1, moveSteps(c.moveZ));
+  v.setInt16(o + 2, yawSteps(c.yaw), true);
+  v.setInt16(o + 4, pitchSteps(c.pitch), true);
+  v.setUint8(o + 6, c.buttons & 0xff);
+  v.setUint32(o + 7, viewWhole(view), true);
+  v.setUint8(o + 11, viewFraction(view));
+}
+
+/**
  * Encodes `cmds[0..count)` as one message. Their seqs must be consecutive (mod 2^32), and
  * `count` 1..8. Values are quantised as by `quantizeCommand`; the commands are not modified.
  */
@@ -592,41 +625,21 @@ export function encodeCommands(
   if (count > cmds.length) throw new RangeError('count is larger than the command list');
   const v = w.view;
   const first = (cmds[0] as WireCommand).seq >>> 0;
-  v.setUint8(0, MsgType.CMD);
-  v.setUint8(1, count);
-  v.setUint32(2, first, true);
+  writeCommandHeader(v, count, first);
   for (let i = 0; i < count; i++) {
     const c = cmds[i] as WireCommand;
     if (c.seq >>> 0 !== (first + i) >>> 0) {
       throw new RangeError('commands in one message need consecutive seqs');
     }
-    const o = COMMAND_HEADER_BYTES + i * COMMAND_BYTES;
-    const view = viewSteps(c.viewTick);
-    v.setInt8(o, moveSteps(c.moveX));
-    v.setInt8(o + 1, moveSteps(c.moveZ));
-    v.setInt16(o + 2, yawSteps(c.yaw), true);
-    v.setInt16(o + 4, pitchSteps(c.pitch), true);
-    v.setUint8(o + 6, c.buttons & 0xff);
-    v.setUint32(o + 7, viewWhole(view), true);
-    v.setUint8(o + 11, viewFraction(view));
+    writeCommand(v, COMMAND_HEADER_BYTES + i * COMMAND_BYTES, c);
   }
   return w.output(COMMAND_HEADER_BYTES + count * COMMAND_BYTES);
 }
 
 /** Encodes one command as a message of its own (18 B). */
 export function encodeCommand(w: Writer, cmd: WireCommand): Uint8Array<ArrayBuffer> {
-  const v = w.view;
-  const view = viewSteps(cmd.viewTick);
-  v.setUint8(0, MsgType.CMD);
-  v.setUint8(1, 1);
-  v.setUint32(2, cmd.seq >>> 0, true);
-  v.setInt8(6, moveSteps(cmd.moveX));
-  v.setInt8(7, moveSteps(cmd.moveZ));
-  v.setInt16(8, yawSteps(cmd.yaw), true);
-  v.setInt16(10, pitchSteps(cmd.pitch), true);
-  v.setUint8(12, cmd.buttons & 0xff);
-  v.setUint32(13, viewWhole(view), true);
-  v.setUint8(17, viewFraction(view));
+  writeCommandHeader(w.view, 1, cmd.seq >>> 0);
+  writeCommand(w.view, COMMAND_HEADER_BYTES, cmd);
   return w.output(COMMAND_HEADER_BYTES + COMMAND_BYTES);
 }
 
@@ -979,7 +992,7 @@ function readSnapshot(v: DataView, out: Snapshot): void {
   }
   for (let i = 0; i < eventCount; i++) o = readEvent(v, o, out.events[i] as NetEvent);
   out.eventCount = eventCount;
-  if (o !== n) throw new CodecError('length', 'snapshot has trailing bytes');
+  if (o !== n) trailing('snapshot');
 }
 
 /**

@@ -4,16 +4,18 @@
  * sends, so bots move and attack through `stepPlayer` and `stepWeapon` like everyone else.
  *
  * - `fillBots(room, target)` is the room's `RoomFactoryDeps.fillBots`. It adds bots until people
- *   plus bots reach `target`, or removes the newest bots (in tdm, from the bigger team) while
- *   there are more. A room calls it when people join or leave, with `botFill`, or 0 when nobody
- *   is left.
+ *   plus bots reach `target`, or removes bots while there are more, in the order the room picks
+ *   (`Room.botToEvict`: the newest, in tdm from the bigger team, as when a person joins a full
+ *   room). A room calls it when people join or leave, with `botFill`, or 0 when nobody is left.
  * - One `RoomBots` per room is the brain of every bot seat in it. It shares one `BotDirector`,
  *   which limits how many bots attack one target at once.
  * - Each bot plans every `BOT_TUNE.thinkEvery` ticks (3), on the phase with the fewest bots, so a
  *   room's planning is spread over ticks. Between plans it steers with the last plan.
- * - A bot is deterministic: its seed comes from the room seed and the order bots were added in.
+ * - A bot is deterministic: its seed comes from the room seed and how many bots the room's brain
+ *   has made.
  */
 
+import { nameKey } from '@folktown/shared/net';
 import {
   type BakeNav,
   BOT_TUNE,
@@ -137,9 +139,7 @@ export class RoomBots implements BotBrain {
   readonly director: BotDirector;
   /** Each seat's bot, or null. */
   readonly bots: (Bot | null)[];
-  /** When each seat's bot was added (a count; 0 for none), so the newest goes first. */
-  readonly order: Int32Array;
-  /** Bots added so far: seeds and names come from it. */
+  /** Bots made so far: seeds and names come from it. */
   adds = 0;
   private readonly view: RoomBotView;
 
@@ -147,14 +147,13 @@ export class RoomBots implements BotBrain {
     this.room = room;
     this.director = new BotDirector(room.capacity);
     this.bots = Array.from({ length: room.capacity }, () => null);
-    this.order = new Int32Array(room.capacity);
     this.view = new RoomBotView(room);
   }
 
   think(view: RoomView, slot: number, out: Command): void {
     const self = view.player(slot);
     if (self === null) return;
-    // A seat someone gave this brain without `fill` gets a bot here.
+    // A seat someone gave this brain without `fill` gets a bot here (its seed from the count).
     const bot = this.bots[slot] ?? this.create(slot);
     bot.think(self, this.view.bind(view), out);
   }
@@ -178,7 +177,8 @@ export class RoomBots implements BotBrain {
     const humans = room.humanCount();
     let total = humans + room.botCount();
     while (total > want) {
-      const slot = this.newest();
+      // The room's pick, so removal and a person's join into a full room agree.
+      const slot = room.botToEvict();
       if (slot < 0) break;
       room.removeBot(slot);
       this.drop(slot);
@@ -200,36 +200,6 @@ export class RoomBots implements BotBrain {
     }
   }
 
-  /** The bot to remove first: the newest, from the bigger team in tdm; -1 when none. */
-  newest(): number {
-    const room = this.room;
-    let team = -1;
-    if (room.mode === 'tdm') {
-      let a = 0;
-      let b = 0;
-      for (let i = 0; i < room.capacity; i++) {
-        const t = room.team(i);
-        if (t === 0) a++;
-        else if (t === 1) b++;
-      }
-      if (a !== b) team = a > b ? 0 : 1;
-    }
-    let best = -1;
-    let newest = -1;
-    for (let i = 0; i < this.bots.length; i++) {
-      if (!this.bots[i]) continue;
-      const order = this.order[i] as number;
-      if (newest < 0 || order > (this.order[newest] as number)) newest = i;
-      if (
-        (team < 0 || room.team(i) === team) &&
-        (best < 0 || order > (this.order[best] as number))
-      ) {
-        best = i;
-      }
-    }
-    return best >= 0 ? best : newest;
-  }
-
   private create(slot: number): Bot {
     this.adds++;
     const every = Math.max(1, Math.floor(BOT_TUNE.thinkEvery));
@@ -240,7 +210,6 @@ export class RoomBots implements BotBrain {
       phase: this.quietPhase(every),
     });
     this.bots[slot] = bot;
-    this.order[slot] = this.adds;
     return bot;
   }
 
@@ -249,7 +218,6 @@ export class RoomBots implements BotBrain {
     if (!bot) return;
     bot.dispose();
     this.bots[slot] = null;
-    this.order[slot] = 0;
   }
 
   /** The planning phase fewest bots use, so plans spread over the ticks. */
@@ -283,11 +251,12 @@ export class RoomBots implements BotBrain {
     return BOT_NAMES[(start + this.adds) % n] as string;
   }
 
+  /** True when a seat's name collides with `name` as the room dedupes names (`nameKey`). */
   private nameTaken(name: string): boolean {
-    const lower = name.toLowerCase();
+    const key = nameKey(name);
     for (let i = 0; i < this.room.capacity; i++) {
       const other = this.room.name(i);
-      if (other !== null && other.toLowerCase() === lower) return true;
+      if (other !== null && nameKey(other) === key) return true;
     }
     return false;
   }

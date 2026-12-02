@@ -1,4 +1,11 @@
-import { createVolumeHit, type HitPose, HitZone, rayPose, TICK_RATE } from '@folktown/sim/saltline';
+import {
+  createVolumeHit,
+  DEFAULT_TUNING,
+  type HitPose,
+  HitZone,
+  rayPose,
+  TICK_RATE,
+} from '@folktown/sim/saltline';
 import { describe, expect, it } from 'vitest';
 import {
   createPoseBuffer,
@@ -51,9 +58,9 @@ function msBefore(now: number, ms: number): number {
 }
 
 /**
- * A target crosses 10 m ahead of the attacker at 12 m/s and is dead ahead at `aheadTick`; ticks
- * 60 to 100 are recorded. The attacker fires straight ahead at tick 101 from view tick `view`.
- * Returns the `HitZone` struck.
+ * A target crosses 10 m ahead of the attacker at 12 m/s and is straight ahead at `aheadTick`;
+ * ticks 60 to 100 are recorded. The attacker attacks straight ahead at tick 101 from view tick
+ * `view`. Returns the `HitZone` struck.
  */
 function attackAhead(aheadTick: number, view: number): number {
   const lc = new LagComp();
@@ -117,7 +124,7 @@ describe('LagComp', () => {
   it('puts a target back where the attacker saw it 150 ms ago', () => {
     const lc = new LagComp();
     const seats = makeSeats(2);
-    // The target crosses 10 m in front of the attacker at 6 m/s; it was dead ahead at tick 92.
+    // The target crosses 10 m in front of the attacker at 6 m/s; it was straight ahead at tick 92.
     run(lc, seats, 70, 100, (t) => {
       seat(seats, 1).player.pos.x = (t - 92) * 0.1;
       seat(seats, 1).player.pos.z = -10;
@@ -136,7 +143,7 @@ describe('LagComp', () => {
     expect(rayPose(origin, dir, now, 100, hit)).toBe(HitZone.NONE);
   });
 
-  it('rewinds 300 ms in full: a target dead ahead then is hit', () => {
+  it('rewinds 300 ms in full: a target straight ahead then is hit', () => {
     const view = msBefore(101, 300);
     expect(view).toBe(83);
     expect(attackAhead(83, view)).toBe(HitZone.BODY);
@@ -144,7 +151,7 @@ describe('LagComp', () => {
     expect(attackAhead(83, 100)).toBe(HitZone.NONE);
   });
 
-  it('stops a 400 ms rewind at 350 ms: a target dead ahead 400 ms ago is missed', () => {
+  it('stops a 400 ms rewind at 350 ms: a target straight ahead 400 ms ago is missed', () => {
     const view = msBefore(101, 400);
     expect(view).toBe(77);
     // 350 ms back (tick 80) the target was already 0.6 m past the aim.
@@ -281,6 +288,20 @@ describe('LagComp', () => {
     const out = createPoseBuffer();
     lc.rewind(5, 11, 0, -1, seats, out);
     expect((poseOf(out, 1, 1) as HitPose).eye).toBeCloseTo((1.68 + 1.05) / 2, 12);
+  });
+
+  it('keeps the room’s eye heights in the poses it fills', () => {
+    const lc = new LagComp();
+    const seats = makeSeats(2);
+    run(lc, seats, 1, 10, () => {
+      seat(seats, 1).player.eye = 1.2;
+    });
+    const out = createPoseBuffer(1.5, 0.9);
+    lc.rewind(8, 11, 0, -1, seats, out);
+    expect(poseOf(out, 1, 1)).toMatchObject({ eye: 1.2, standEye: 1.5, crouchEye: 0.9 });
+    // Unless given, the default tuning's.
+    const { standEye, crouchEye } = DEFAULT_TUNING.move;
+    expect(createPoseBuffer().every((p) => p.standEye === standEye && p.crouchEye === crouchEye));
   });
 
   it('clearSeat forgets one slot and reset forgets everything', () => {

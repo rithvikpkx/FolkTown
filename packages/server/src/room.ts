@@ -4,8 +4,10 @@
  * Each step, in order:
  * 1. Bots think, all from the state the previous tick left, before anyone moves.
  * 2. Every seat applies one command: a bot's own, or the oldest one queued for a person. A person
- *    with no command holds still (their next snapshot says `starved`); so does an away or
- *    detached person. A seat that has just joined waits for the match to spawn it.
+ *    with no command (no input yet, away or detached) holds still for up to `STARVE_HOLD_TICKS`,
+ *    then steps empty commands, so they fall and settle instead of hanging in the air; a linked
+ *    person's next snapshot says `starved`. A seat that has just joined waits for the match to
+ *    spawn it.
  * 3. Attacks are resolved after every seat moved, each against the targets rewound to its
  *    attacker's view tick (lagcomp.ts), so two players can eliminate each other in one tick.
  * 4. The match steps: eliminations, respawns, the arena edge and the phase clock (match.ts).
@@ -23,8 +25,8 @@ import {
   createRemotePlayer,
   createSnapshot,
   dedupeName,
-  type ElimCause,
-  type EventType,
+  ElimCause,
+  EventType,
   encodeServerMessage,
   encodeSnapshot,
   MAX_EVENTS_PER_SNAPSHOT,
@@ -39,6 +41,7 @@ import {
   type RemotePlayer,
   type RosterEntry,
   SNAPSHOT_INTERVAL_TICKS,
+  seqAfter,
   type WireCommand,
   Writer,
 } from '@folktown/shared/net';
@@ -56,6 +59,8 @@ import {
   createPlayerState,
   createStepEvents,
   DEFAULT_TUNING,
+  EliminationCause,
+  type HitPose,
   HitscanKind,
   HitZone,
   joinMatch,
@@ -99,6 +104,16 @@ export const COMMAND_QUEUE_LENGTH = 32;
 
 /** Snapshot events waiting for one person. Past this the oldest is dropped. */
 export const EVENT_QUEUE_LENGTH = 128;
+
+/**
+ * Ticks (200 ms) a person may be held still for missing input before they step empty commands.
+ * Holding keeps the server level with the client's prediction through jitter, as the late
+ * commands then replay exactly. Past it an empty command (no movement, no buttons, the current
+ * aim) lets gravity and drag act, so a client that stops sending falls and settles instead of
+ * hanging in the air. The allowance refills one tick per command applied, so a client that sends
+ * now and then is held on at most half the ticks in the long run.
+ */
+export const STARVE_HOLD_TICKS = 12;
 
 /** The name a bot gets when its name fails `checkName`. */
 export const FALLBACK_BOT_NAME = 'Bot';
@@ -162,7 +177,7 @@ export interface RoomView {
 export interface RoomFactoryDeps {
   /** The collision world every room shares, read only. */
   readonly world: LoadedWorld;
-  /** Default 'tdm'. Fixed for the room's lifetime. */
+  /** The mode for rooms whose `RoomOptions.mode` is unset; default 'tdm'. */
   readonly mode?: MatchMode;
   /** Default `DEFAULT_TUNING`. Sent to clients in `welcome`. */
   readonly tuning?: Readonly<Tuning>;
@@ -213,7 +228,12 @@ class Seat {
   teleport = false;
   /** A tick since the last snapshot had no command. */
   starved = false;
-  /** Attacks since the last snapshot round, for the muzzle flashes others draw. */
+  /**
+   * Ticks this person may still be held still for missing input (`STARVE_HOLD_TICKS`): a tick
+   * held spends one, a command applied earns one back. Only a fresh seat starts full again.
+   */
+  holdBudget = STARVE_HOLD_TICKS;
+  /** Attacks since the last snapshot round, for the attack effects others draw. */
   attacks = 0;
   /** Events for the next snapshots, oldest first, like `queue`. */
   readonly events: NetEvent[] = Array.from({ length: EVENT_QUEUE_LENGTH }, createNetEvent);
@@ -282,7 +302,8 @@ export class Room implements RoomHandle, RoomView {
   private readonly players: (PlayerState | null)[];
   private readonly stepEvents: (StepEvents | null)[];
   private readonly lagComp = new LagComp();
-  private readonly poses = createPoseBuffer();
+  /** Rewound targets for one attacker, with the room tuning's eye heights. */
+  private readonly poses: HitPose[];
   private readonly hit = createHitscanResult();
   private readonly rng = new Rng();
   private readonly writer = new Writer();
@@ -309,8 +330,9 @@ export class Room implements RoomHandle, RoomView {
     this.world = deps.world.world;
     this.level = deps.world.level;
     this.arenas = deps.world.level.arenas;
-    this.mode = deps.mode ?? 'tdm';
+    this.mode = options.mode ?? deps.mode ?? 'tdm';
     this.tuning = deps.tuning ?? DEFAULT_TUNING;
+    this.poses = createPoseBuffer(this.tuning.move.standEye, this.tuning.move.crouchEye);
     this.match = createMatch({
       mode: this.mode,
       seed: options.seed >>> 0,
@@ -431,6 +453,8 @@ export class Room implements RoomHandle, RoomView {
     seat.clearQueue();
     seat.lastSeq = 0;
     seat.ack = 0;
+    // An empty step before the new link's first command keeps seq = ack (the rng seed).
+    seat.cmd.seq = 0;
     seat.clearEvents();
     seat.teleport = true;
     seat.starved = false;
@@ -454,7 +478,8 @@ export class Room implements RoomHandle, RoomView {
     for (let i = 0; i < n; i++) {
       const c = cmds[i] as WireCommand;
       const seq = c.seq >>> 0;
-      if (seq <= seat.lastSeq) continue;
+      // Repeats and stale seqs; the order holds across the u32 wrap.
+      if (!seqAfter(seq, seat.lastSeq)) continue;
       seat.lastSeq = seq;
       let at = seat.qHead + seat.qLen;
       if (seat.qLen === COMMAND_QUEUE_LENGTH) {
@@ -553,16 +578,27 @@ export class Room implements RoomHandle, RoomView {
       }
       if (seat.bot === null) {
         if (seat.link === null || seat.away || seat.qLen === 0) {
-          // Missing input: the player holds still. Stepping an idle command instead would put
-          // the server ahead of the client's prediction.
+          // Missing input. Through a short gap the player holds still, so the late commands
+          // replay just as the client predicted them; stepping anything else would put the
+          // server ahead of its prediction. Past `STARVE_HOLD_TICKS` they step an empty command
+          // instead, so they fall and settle rather than hang (and the client is corrected).
           if (seat.link !== null && !seat.away) seat.starved = true;
-          clearStepEvents(ev);
-          continue;
+          if (seat.holdBudget > 0) {
+            seat.holdBudget--;
+            clearStepEvents(ev);
+            continue;
+          }
+          // The seq stays the last one applied, so the ack doesn't move.
+          idleCommand(seat.cmd, seat.player);
+          seat.cmd.viewTick = tick - 1;
+          quantizeCommand(seat.cmd);
+        } else {
+          copyCommand(seat.cmd, seat.queue[seat.qHead] as Command);
+          seat.qHead = (seat.qHead + 1) % COMMAND_QUEUE_LENGTH;
+          seat.qLen--;
+          seat.ack = seat.cmd.seq;
+          if (seat.holdBudget < STARVE_HOLD_TICKS) seat.holdBudget++;
         }
-        copyCommand(seat.cmd, seat.queue[seat.qHead] as Command);
-        seat.qHead = (seat.qHead + 1) % COMMAND_QUEUE_LENGTH;
-        seat.qLen--;
-        seat.ack = seat.cmd.seq;
       }
       const cmd = seat.cmd;
       stepPlayer(world, seat.player, cmd, t, ev);
@@ -651,14 +687,14 @@ export class Room implements RoomHandle, RoomView {
       const e = m.events[k] as MatchEvent;
       switch (e.type) {
         case MatchEventType.HIT:
-          this.tell(e.target, e);
-          if (e.actor >= 0 && e.actor !== e.target) this.tell(e.actor, e);
+          this.tell(e.target, e, EventType.HIT);
+          if (e.actor >= 0 && e.actor !== e.target) this.tell(e.actor, e, EventType.HIT);
           break;
         case MatchEventType.ELIMINATION:
-          this.tellAll(e);
+          this.tellAll(e, EventType.ELIMINATION);
           break;
         case MatchEventType.RESPAWN: {
-          this.tellAll(e);
+          this.tellAll(e, EventType.RESPAWN);
           const seat = this.seats[e.target];
           if (seat?.used) {
             seat.teleport = true;
@@ -667,8 +703,10 @@ export class Room implements RoomHandle, RoomView {
           break;
         }
         case MatchEventType.PROTECTION_END:
+          this.tell(e.target, e, EventType.PROTECTION_END);
+          break;
         case MatchEventType.ARENA_EDGE:
-          this.tell(e.target, e);
+          this.tell(e.target, e, EventType.ARENA_EDGE);
           break;
         case MatchEventType.PHASE:
           this.matchDirty = true;
@@ -690,19 +728,20 @@ export class Room implements RoomHandle, RoomView {
     clearMatchEvents(m);
   }
 
-  private tell(slot: number, e: MatchEvent): void {
+  /** Queues `e` for one person, as the codec's event `type` (the match's types differ). */
+  private tell(slot: number, e: MatchEvent, type: EventType): void {
     const seat = this.seats[slot];
-    if (seat?.used && seat.link !== null) this.queueEvent(seat, e);
+    if (seat?.used && seat.link !== null) this.queueEvent(seat, e, type);
   }
 
-  private tellAll(e: MatchEvent): void {
+  private tellAll(e: MatchEvent, type: EventType): void {
     for (let i = 0; i < MAX_PLAYERS; i++) {
       const seat = this.seats[i] as Seat;
-      if (seat.used && seat.link !== null) this.queueEvent(seat, e);
+      if (seat.used && seat.link !== null) this.queueEvent(seat, e, type);
     }
   }
 
-  private queueEvent(seat: Seat, e: MatchEvent): void {
+  private queueEvent(seat: Seat, e: MatchEvent, type: EventType): void {
     let at = seat.evHead + seat.evLen;
     if (seat.evLen === EVENT_QUEUE_LENGTH) {
       seat.evHead = (seat.evHead + 1) % EVENT_QUEUE_LENGTH;
@@ -712,14 +751,14 @@ export class Room implements RoomHandle, RoomView {
     }
     at %= EVENT_QUEUE_LENGTH;
     const d = seat.events[at] as NetEvent;
-    d.type = e.type as EventType;
+    d.type = type;
     d.target = e.target;
     d.actor = e.actor < 0 ? NO_SLOT : e.actor;
     d.damage = e.damage;
     d.dir = e.dir;
     d.head = e.head;
     d.lethal = e.lethal;
-    d.cause = e.cause as ElimCause;
+    d.cause = elimCause(e.cause);
     d.weapon = e.weapon < 0 ? NO_WEAPON : e.weapon;
     d.ticks = e.ticks;
   }
@@ -817,8 +856,11 @@ export class Room implements RoomHandle, RoomView {
     return -1;
   }
 
-  /** The bot a joining person replaces: the newest on the bigger team (tdm), else the newest. */
-  private botToEvict(): number {
+  /**
+   * The bot a joining person replaces, or -1 when no bot is seated: the newest bot on the bigger
+   * team (tdm), else the newest. bots.ts removes the same bot when the room has too many.
+   */
+  botToEvict(): number {
     let team = -1;
     if (this.mode === 'tdm') {
       const a = matchTeamSize(this.match, 0);
@@ -863,6 +905,7 @@ export class Room implements RoomHandle, RoomView {
     copyCommand(seat.cmd, ZERO_COMMAND);
     seat.teleport = true;
     seat.starved = false;
+    seat.holdBudget = STARVE_HOLD_TICKS;
     seat.attacks = 0;
     seat.clearEvents();
     const p = seat.player;
@@ -982,6 +1025,20 @@ function toTeam(team: number): Team | null {
 
 function u16(v: number | undefined): number {
   return v === undefined || !(v > 0) ? 0 : Math.min(Math.floor(v), MAX_U16);
+}
+
+/** The snapshot codec's cause for a match.ts `EliminationCause`. */
+function elimCause(cause: number): ElimCause {
+  switch (cause) {
+    case EliminationCause.ATTACK:
+      return ElimCause.ATTACK;
+    case EliminationCause.FALL:
+      return ElimCause.FALL;
+    case EliminationCause.ARENA_EDGE:
+      return ElimCause.ARENA_EDGE;
+    default:
+      return ElimCause.OTHER;
+  }
 }
 
 /** No movement, no buttons, facing where the player faces. */

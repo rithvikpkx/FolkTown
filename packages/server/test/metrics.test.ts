@@ -1,6 +1,7 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import type { Logger } from '../src/log.ts';
 import { Metrics, TICK_WINDOW } from '../src/metrics.ts';
+import type { TickerClock } from '../src/ticker.ts';
 
 afterEach(() => {
   vi.useRealTimers();
@@ -16,6 +17,7 @@ describe('Metrics', () => {
       traffic: { bytesIn: 0, bytesOut: 0, framesIn: 0, framesOut: 0 },
       connections: { accepted: 0, rejected: {}, closed: {} },
       roomErrors: 0,
+      roomsReclaimed: 0,
     });
   });
 
@@ -42,7 +44,7 @@ describe('Metrics', () => {
     expect(m.ticks).toBe(2 * TICK_WINDOW);
   });
 
-  it('counts traffic, refusals, closes and room errors', () => {
+  it('counts traffic, refusals, closes, room errors and reclaimed rooms', () => {
     let t = 0;
     const m = new Metrics(() => t);
     m.received(10);
@@ -58,8 +60,11 @@ describe('Metrics', () => {
     m.closedWith('keepalive');
     m.drop(4);
     m.roomError();
+    m.roomReclaimed();
+    m.roomReclaimed();
     m.accepted = 5;
     t = 61_000;
+    expect(m.uptimeS()).toBe(61);
     expect(m.snapshot()).toEqual({
       uptimeS: 61,
       ticks: { count: 0, late: 0, skipped: 3, samples: 0, avgMs: 0, p99Ms: 0, maxMs: 0 },
@@ -70,6 +75,7 @@ describe('Metrics', () => {
         closed: { '1012': 1, '4007': 2, keepalive: 1 },
       },
       roomErrors: 1,
+      roomsReclaimed: 2,
     });
   });
 
@@ -102,5 +108,34 @@ describe('Metrics', () => {
     vi.advanceTimersByTime(180_000);
     expect(lines).toHaveLength(3);
     expect(lines[0]).toMatch(/^metrics: /);
+  });
+
+  it("logs on the given clock's timers", () => {
+    let t = 0;
+    const timer = { fn: null as (() => void) | null, ms: 0 };
+    const clock: TickerClock = {
+      now: () => t,
+      setTimeout: (fn, ms) => {
+        timer.fn = fn;
+        timer.ms = ms;
+        return 1;
+      },
+      clearTimeout: () => {
+        timer.fn = null;
+      },
+    };
+    const lines: string[] = [];
+    const log: Logger = { info: (s) => lines.push(s), warn() {}, error() {} };
+    const m = new Metrics(() => t);
+    const gauges = () => ({ rooms: 0, players: 0, connections: 0 });
+    const stop = m.startLogging(log, 30_000, gauges, clock);
+    for (let i = 0; i < 3; i++) {
+      expect(timer.ms).toBe(30_000);
+      t += 30_000;
+      timer.fn?.();
+    }
+    expect(lines).toHaveLength(3);
+    stop();
+    expect(timer.fn).toBeNull();
   });
 });

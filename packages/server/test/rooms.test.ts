@@ -1,8 +1,10 @@
+import type { InputSampler } from '@folktown/netcode';
 import {
   CloseCode,
   createCommandBatch,
   type JoinRequest,
   ROOM_CODE_ALPHABET,
+  SEAT_HOLD_MS,
   type WireCommand,
 } from '@folktown/shared/net';
 import { describe, expect, it } from 'vitest';
@@ -15,7 +17,16 @@ import type {
 } from '../src/contracts.ts';
 import { silentLogger } from '../src/log.ts';
 import { Metrics } from '../src/metrics.ts';
-import { type JoinResult, Rooms, type RoomsOptions, type Session } from '../src/rooms.ts';
+import {
+  type JoinResult,
+  LONELY_ROOM_MS,
+  Rooms,
+  type RoomsOptions,
+  type Session,
+} from '../src/rooms.ts';
+import { buildCollisionWorld } from '../src/world.ts';
+import { connectClient, drive, startTestServer, type TestClient } from './helpers/e2e-harness.ts';
+import { makeSyntheticBake } from './helpers/synthetic-bake.ts';
 
 class FakeRoom implements RoomHandle {
   readonly code: string;
@@ -96,7 +107,7 @@ class FakeRoom implements RoomHandle {
     return {
       code: this.code,
       isPrivate: this.isPrivate,
-      mode: 'ffa',
+      mode: this.options.mode ?? 'ffa',
       phase: 'warmup',
       arena: 'stub',
       tick: this.tick,
@@ -110,10 +121,14 @@ let linkIds = 0;
 
 class FakeLink implements ClientLink {
   readonly id = ++linkIds;
-  readonly address = '198.51.100.7';
+  readonly address: string;
   open = true;
   readonly bufferedAmount = 0;
   closed: { code: number; reason: string | undefined } | null = null;
+
+  constructor(address = '198.51.100.7') {
+    this.address = address;
+  }
 
   sendBinary(): void {}
   sendJson(): void {}
@@ -127,8 +142,23 @@ class FakeLink implements ClientLink {
 }
 
 const QUICK: JoinRequest = { kind: 'quick' };
+const PUBLIC: JoinRequest = { kind: 'create', private: false, mode: 'tdm' };
+const PRIVATE: JoinRequest = { kind: 'create', private: true, mode: 'tdm' };
+const PUBLIC_FFA: JoinRequest = { kind: 'create', private: false, mode: 'ffa' };
+const QUICK_FFA: JoinRequest = { kind: 'quick', mode: 'ffa' };
 const CODE = new RegExp(`^[${ROOM_CODE_ALPHABET}]{6}$`);
 const BATCH = createCommandBatch();
+/** Long enough that no seat is closed as away while a test waits for a room to go lonely. */
+const NEVER_AWAY = { awayTimeoutMs: 24 * 3_600_000 };
+
+/** A link from another address. */
+function from(address: string): FakeLink {
+  return new FakeLink(address);
+}
+
+function byCode(session: Session): JoinRequest {
+  return { kind: 'room', code: session.room.code };
+}
 
 function setup(overrides: Partial<RoomsOptions> = {}) {
   let t = 0;
@@ -143,7 +173,7 @@ function setup(overrides: Partial<RoomsOptions> = {}) {
     },
     log: silentLogger,
     metrics,
-    maxRooms: 3,
+    maxRooms: 8,
     botFill: 8,
     now: () => t,
     randomToken: () => `token-${String(++tokens).padStart(18, '0')}`,
@@ -184,8 +214,8 @@ function room(session: Session): FakeRoom {
 
 describe('room codes', () => {
   it('are six characters of the unambiguous alphabet, unique', () => {
-    const { rooms, seat } = setup({ maxRooms: 50 });
-    for (let i = 0; i < 30; i++) seat({ kind: 'create', private: i % 2 === 0 });
+    const { rooms, seat } = setup({ maxRooms: 50, maxPrivateRoomsPerIp: 50 });
+    for (let i = 0; i < 30; i++) seat(i % 2 === 0 ? PRIVATE : PUBLIC);
     const codes = rooms.describe().map((r) => r.code);
     expect(new Set(codes).size).toBe(30);
     for (const code of codes) expect(code).toMatch(CODE);
@@ -196,8 +226,8 @@ describe('room codes', () => {
     const { made, seat } = setup({
       randomInt: (max) => (max === ROOM_CODE_ALPHABET.length ? (script.shift() ?? 2) : 7),
     });
-    seat({ kind: 'create', private: false });
-    seat({ kind: 'create', private: false });
+    seat(PUBLIC);
+    seat(PUBLIC);
     expect(made.map((r) => r.code)).toEqual(['222222', '333333']);
     expect(made[0]?.options).toMatchObject({ botFill: 8, seed: 7, isPrivate: false });
   });
@@ -215,8 +245,8 @@ describe('joining', () => {
 
   it('Quick Play joins the public room with the most people, the oldest on a tie', () => {
     const { seat } = setup();
-    const a = seat({ kind: 'create', private: false }).session.room;
-    const b = seat({ kind: 'create', private: false }).session.room;
+    const a = seat(PUBLIC).session.room;
+    const b = seat(PUBLIC).session.room;
     expect(seat().session.room).toBe(a); // 1 and 1: the oldest
     seat({ kind: 'room', code: b.code });
     seat({ kind: 'room', code: b.code }); // a 2, b 3
@@ -225,9 +255,9 @@ describe('joining', () => {
 
   it('Quick Play skips private and full rooms', () => {
     const { made, seat } = setup();
-    const priv = seat({ kind: 'create', private: true }).session.room;
+    const priv = seat(PRIVATE).session.room;
     seat({ kind: 'room', code: priv.code });
-    const full = seat({ kind: 'create', private: false }).session;
+    const full = seat(PUBLIC).session;
     room(full).capacity = 1;
     const { session } = seat();
     expect(made).toHaveLength(3);
@@ -237,7 +267,7 @@ describe('joining', () => {
 
   it('joins by code, typed loosely', () => {
     const { seat } = setup();
-    const priv = seat({ kind: 'create', private: true }).session.room;
+    const priv = seat(PRIVATE).session.room;
     const { session } = seat({ kind: 'room', code: ` ${priv.code.toLowerCase()} ` });
     expect(session.room).toBe(priv);
     expect(session.slot).toBe(1);
@@ -259,14 +289,14 @@ describe('joining', () => {
 
   it('refuses a new room at the room cap with 4008, unless an empty room can go', () => {
     const { rooms, made, join, seat } = setup({ maxRooms: 2 });
-    seat({ kind: 'create', private: false });
-    const second = seat({ kind: 'create', private: true }).session;
-    expect(failure(join({ kind: 'create', private: false }).result)).toEqual({
+    seat(PUBLIC);
+    const second = seat(PUBLIC).session;
+    expect(failure(join(PUBLIC).result)).toEqual({
       code: CloseCode.SERVER_FULL,
       metric: 'rooms-full',
     });
     second.leave();
-    const third = seat({ kind: 'create', private: false }).session;
+    const third = seat(PUBLIC).session;
     expect(made[1]?.disposed).toBe(true);
     expect(rooms.roomCount()).toBe(2);
     expect(third.room).toBe(made[2]);
@@ -390,8 +420,8 @@ describe('seats', () => {
 describe('rooms', () => {
   it('steps every room', () => {
     const { made, seat, advance } = setup();
-    seat({ kind: 'create', private: false });
-    seat({ kind: 'create', private: true });
+    seat(PUBLIC);
+    seat(PRIVATE);
     advance(16);
     advance(16);
     expect(made.map((r) => r.tick)).toEqual([2, 2]);
@@ -414,8 +444,8 @@ describe('rooms', () => {
 
   it('closes a room whose step throws, with 1011 for its sockets', () => {
     const { rooms, metrics, made, seat, advance } = setup();
-    const a = seat({ kind: 'create', private: false });
-    const b = seat({ kind: 'create', private: false });
+    const a = seat(PUBLIC);
+    const b = seat(PUBLIC);
     room(a.session).failStep = true;
     advance(16);
     expect(a.link.closed?.code).toBe(CloseCode.INTERNAL_ERROR);
@@ -429,7 +459,7 @@ describe('rooms', () => {
   it('drains: 1012 for every seat, then no more joins', () => {
     const { rooms, made, seat, join } = setup();
     const a = seat();
-    const b = seat({ kind: 'create', private: true });
+    const b = seat(PRIVATE);
     a.session.dropped();
     rooms.drain();
     expect(rooms.draining).toBe(true);
@@ -454,7 +484,7 @@ describe('rooms', () => {
       {
         code: a.session.room.code,
         isPrivate: false,
-        mode: 'ffa',
+        mode: 'tdm',
         phase: 'warmup',
         arena: 'stub',
         tick: 0,
@@ -466,7 +496,297 @@ describe('rooms', () => {
       },
     ]);
     expect(rooms.describeLines()).toEqual([
-      `${a.session.room.code} public ffa warmup stub tick 0: 3 people (1 playing, 1 away, 1 held), 0 bots`,
+      `${a.session.room.code} public tdm warmup stub tick 0: 3 people (1 playing, 1 away, 1 held), 0 bots`,
     ]);
+  });
+});
+
+describe('modes', () => {
+  it('Quick Play with no mode opens a room in the default mode', () => {
+    const tdm = setup();
+    tdm.seat();
+    expect(tdm.made[0]?.options).toMatchObject({ mode: 'tdm', isPrivate: false });
+    const ffa = setup({ defaultMode: 'ffa' });
+    ffa.seat();
+    expect(ffa.made[0]?.options).toMatchObject({ mode: 'ffa', isPrivate: false });
+  });
+
+  it('Quick Play with no mode joins the fullest public room of any mode', () => {
+    const { made, seat } = setup();
+    const ffa = seat(PUBLIC_FFA).session;
+    seat(byCode(ffa));
+    seat(PUBLIC);
+    expect(seat().session.room).toBe(ffa.room);
+    expect(made).toHaveLength(2);
+  });
+
+  it('Quick Play with a mode joins the fullest public room of that mode, or opens one', () => {
+    const { made, seat } = setup();
+    const tdm = seat(PUBLIC).session;
+    seat(byCode(tdm));
+    seat({ kind: 'create', private: true, mode: 'ffa' });
+    const ffa = seat(QUICK_FFA).session.room;
+    expect(made).toHaveLength(3);
+    expect(made[2]?.options).toMatchObject({ mode: 'ffa', isPrivate: false });
+    expect(seat(QUICK_FFA).session.room).toBe(ffa);
+    expect(seat({ kind: 'quick', mode: 'tdm' }).session.room).toBe(tdm.room);
+    expect(made).toHaveLength(3);
+  });
+
+  it('Quick Play takes a room of another mode only when no room can be opened', () => {
+    const { made, join, seat } = setup({ maxRooms: 1 });
+    const tdm = seat(PUBLIC).session;
+    expect(seat(QUICK_FFA).session.room).toBe(tdm.room);
+    expect(made).toHaveLength(1);
+    room(tdm).capacity = 2;
+    expect(failure(join(QUICK_FFA).result)).toEqual({
+      code: CloseCode.SERVER_FULL,
+      metric: 'rooms-full',
+    });
+  });
+
+  it('create opens a room of its own mode and privacy, whatever the default', () => {
+    const { made, seat } = setup({ defaultMode: 'ffa' });
+    seat(PRIVATE);
+    seat(PUBLIC);
+    seat({ kind: 'create', private: true, mode: 'ffa' });
+    expect(made.map((r) => [r.options.mode, r.options.isPrivate])).toEqual([
+      ['tdm', true],
+      ['tdm', false],
+      ['ffa', true],
+    ]);
+  });
+});
+
+describe('private rooms per address', () => {
+  it('allows 3 open private rooms per address, then refuses with 4008', () => {
+    const { join, seat } = setup();
+    for (let i = 0; i < 3; i++) seat(PRIVATE);
+    expect(failure(join(PRIVATE).result)).toEqual({
+      code: CloseCode.SERVER_FULL,
+      metric: 'private-room-limit',
+    });
+    // Other addresses, and public rooms from this one, are not limited by it.
+    seat(PRIVATE, null, from('203.0.113.9'));
+    seat(PUBLIC);
+  });
+
+  it('counts IPv6 addresses by /64', () => {
+    const { join, seat } = setup();
+    for (let i = 1; i <= 3; i++) seat(PRIVATE, null, from(`2001:db8:1:2::${i}`));
+    expect(failure(join(PRIVATE, null, from('2001:db8:1:2:ffff::1')).result).metric).toBe(
+      'private-room-limit',
+    );
+    seat(PRIVATE, null, from('2001:db8:1:3::1'));
+  });
+
+  it('counts a room until it closes, even after its creator leaves', () => {
+    const { join, seat, advance } = setup();
+    const a = seat(PRIVATE);
+    const b = seat(PRIVATE);
+    seat(PRIVATE);
+    seat(byCode(a.session), null, from('203.0.113.9'));
+    a.session.leave(); // a friend is still in the room
+    b.session.leave(); // the room is empty, and closes 60 s later
+    advance(59_999);
+    expect(failure(join(PRIVATE).result).metric).toBe('private-room-limit');
+    advance(1);
+    seat(PRIVATE);
+    expect(failure(join(PRIVATE).result).metric).toBe('private-room-limit');
+  });
+
+  it('turns private rooms off at 0', () => {
+    const { join, seat } = setup({ maxPrivateRoomsPerIp: 0 });
+    expect(failure(join(PRIVATE).result).metric).toBe('private-room-limit');
+    seat(PUBLIC);
+  });
+});
+
+describe('slots kept for public rooms', () => {
+  it('refuses a private room that would leave fewer than 2 free slots, with 4008', () => {
+    const { rooms, join, seat } = setup({ maxRooms: 5 });
+    seat(PRIVATE, null, from('203.0.113.1'));
+    seat(PRIVATE, null, from('203.0.113.2'));
+    seat(PRIVATE, null, from('203.0.113.3'));
+    expect(failure(join(PRIVATE, null, from('203.0.113.4')).result)).toEqual({
+      code: CloseCode.SERVER_FULL,
+      metric: 'private-rooms-full',
+    });
+    seat(PUBLIC);
+    seat(PUBLIC);
+    expect(rooms.roomCount()).toBe(5);
+    expect(failure(join(PUBLIC).result).metric).toBe('rooms-full');
+  });
+
+  it('counts empty rooms as free, closing the one empty longest when its slot is taken', () => {
+    const { made, join, seat, advance } = setup({ maxRooms: 3, publicRoomReserve: 1 });
+    const a = seat(PUBLIC);
+    const b = seat(PUBLIC);
+    seat(PUBLIC);
+    a.session.leave();
+    advance(1000);
+    b.session.leave();
+    seat(PRIVATE); // 2 free, 1 left after it
+    expect(made[0]?.disposed).toBe(true);
+    expect(made[1]?.disposed).toBe(false);
+    expect(made[3]?.options.isPrivate).toBe(true);
+    expect(failure(join(PRIVATE).result).metric).toBe('private-rooms-full');
+  });
+
+  it('turns private rooms off when the reserve is the whole room cap', () => {
+    const { join } = setup({ maxRooms: 2, publicRoomReserve: 2 });
+    expect(failure(join(PRIVATE).result).metric).toBe('private-rooms-full');
+  });
+});
+
+describe('reclaiming lonely private rooms', () => {
+  /** Two slots: one private room with one person in it, one public room. */
+  function full(overrides: Partial<RoomsOptions> = {}) {
+    const s = setup({ maxRooms: 2, publicRoomReserve: 0, ...NEVER_AWAY, ...overrides });
+    const lonely = s.seat(PRIVATE);
+    const open = s.seat(PUBLIC);
+    return { ...s, lonely, open };
+  }
+
+  it('lets a new public room reclaim a private room with one person after 5 min', () => {
+    const { rooms, made, metrics, join, seat, advance, lonely } = full();
+    advance(LONELY_ROOM_MS - 1);
+    expect(failure(join(PUBLIC).result)).toEqual({
+      code: CloseCode.SERVER_FULL,
+      metric: 'rooms-full',
+    });
+    advance(1);
+    const { session } = seat(PUBLIC);
+    expect(lonely.link.closed).toEqual({ code: CloseCode.NORMAL, reason: 'room reclaimed' });
+    expect(made[0]?.disposed).toBe(true);
+    expect(session.room).toBe(made[2]);
+    expect(rooms.roomCount()).toBe(2);
+    expect(metrics.roomsReclaimed).toBe(1);
+  });
+
+  it('reclaims the room that has been lonely longest', () => {
+    const { seat, advance } = setup({ maxRooms: 3, publicRoomReserve: 0, ...NEVER_AWAY });
+    const a = seat(PRIVATE);
+    const friend = seat(byCode(a.session));
+    advance(1000);
+    const b = seat(PRIVATE); // lonely from 1 s
+    seat(PUBLIC);
+    advance(1000);
+    friend.session.leave(); // a lonely from 2 s
+    advance(LONELY_ROOM_MS);
+    seat(PUBLIC);
+    expect(b.link.closed?.reason).toBe('room reclaimed');
+    expect(a.link.closed).toBeNull();
+    seat(PUBLIC);
+    expect(a.link.closed?.reason).toBe('room reclaimed');
+  });
+
+  it('keeps a room with two people, and starts its time again when one leaves', () => {
+    const { join, seat, advance, lonely } = full();
+    const guest = seat(byCode(lonely.session));
+    advance(LONELY_ROOM_MS);
+    expect(failure(join(PUBLIC).result).metric).toBe('rooms-full');
+    guest.session.leave();
+    advance(LONELY_ROOM_MS - 1);
+    expect(failure(join(PUBLIC).result).metric).toBe('rooms-full');
+    advance(1);
+    seat(PUBLIC);
+    expect(lonely.link.closed?.reason).toBe('room reclaimed');
+  });
+
+  it('counts a held seat as a person until its hold ends', () => {
+    const { join, seat, advance, lonely } = full();
+    advance(LONELY_ROOM_MS);
+    seat(byCode(lonely.session)).session.dropped();
+    advance(SEAT_HOLD_MS - 1);
+    expect(failure(join(PUBLIC).result).metric).toBe('rooms-full');
+    advance(1); // the hold ends: lonely again, from now
+    advance(LONELY_ROOM_MS - 1);
+    expect(failure(join(PUBLIC).result).metric).toBe('rooms-full');
+    advance(1);
+    seat(PUBLIC);
+    expect(lonely.link.closed?.reason).toBe('room reclaimed');
+  });
+
+  it('never reclaims for a private room', () => {
+    const { metrics, join, advance, lonely } = full();
+    advance(LONELY_ROOM_MS);
+    expect(failure(join(PRIVATE, null, from('203.0.113.9')).result)).toEqual({
+      code: CloseCode.SERVER_FULL,
+      metric: 'private-rooms-full',
+    });
+    expect(lonely.link.closed).toBeNull();
+    expect(metrics.roomsReclaimed).toBe(0);
+  });
+
+  it('closes an empty room before reclaiming a lonely one', () => {
+    const { made, metrics, seat, advance, lonely, open } = full();
+    advance(LONELY_ROOM_MS);
+    open.session.leave();
+    seat(PUBLIC);
+    expect(made[1]?.disposed).toBe(true);
+    expect(lonely.link.closed).toBeNull();
+    expect(metrics.roomsReclaimed).toBe(0);
+  });
+
+  it('lets Quick Play reclaim a room for its mode before taking a room of another mode', () => {
+    const { made, seat, advance, lonely, open } = full();
+    advance(LONELY_ROOM_MS);
+    const { session } = seat(QUICK_FFA);
+    expect(lonely.link.closed?.reason).toBe('room reclaimed');
+    expect(session.room).not.toBe(open.session.room);
+    expect(made[2]?.options).toMatchObject({ mode: 'ffa', isPrivate: false });
+  });
+});
+
+// ---------------------------------------------------------------------------------------------
+// End to end: the real server, Room and netcode
+
+/** Stands still and keeps sending commands. */
+const idle: InputSampler = (cmd) => {
+  cmd.moveX = 0;
+  cmd.moveZ = 0;
+  cmd.buttons = 0;
+};
+
+describe('modes end to end', () => {
+  const bake = makeSyntheticBake();
+  const world = buildCollisionWorld(bake.gz, bake.metaText);
+  const names = ['Anna', 'Boris', 'Chen', 'Dana'];
+
+  /** Connects a client per join, one after another; returns the mode each one's match reports. */
+  async function modesSeen(
+    env: Record<string, string>,
+    joins: readonly JoinRequest[],
+  ): Promise<(string | undefined)[]> {
+    const ts = await startTestServer(world, {}, env);
+    const clients: TestClient[] = [];
+    try {
+      for (const [i, join] of joins.entries()) {
+        const c = connectClient(ts, { name: names[i] ?? 'Erin', input: idle, seed: i + 1, join });
+        clients.push(c);
+        const all = clients.map((x) => x.client);
+        expect(await drive(all, 5000, { until: () => c.client.match !== null })).toBe(true);
+      }
+      return clients.map((c) => c.client.match?.mode);
+    } finally {
+      for (const c of clients) c.client.close();
+      await ts.stop();
+    }
+  }
+
+  it('an ffa room reaches the client as MatchInfo.mode', async () => {
+    const joins: JoinRequest[] = [
+      PUBLIC_FFA,
+      { kind: 'quick' }, // the ffa room: the only one
+      { kind: 'quick', mode: 'tdm' }, // opens a tdm room
+      QUICK_FFA, // back to the ffa room
+    ];
+    expect(await modesSeen({}, joins)).toEqual(['ffa', 'ffa', 'tdm', 'ffa']);
+  });
+
+  it('a room Quick Play opens for no mode has DEFAULT_MODE', async () => {
+    expect(await modesSeen({}, [{ kind: 'quick' }])).toEqual(['tdm']);
+    expect(await modesSeen({ DEFAULT_MODE: 'ffa' }, [{ kind: 'quick' }])).toEqual(['ffa']);
   });
 });

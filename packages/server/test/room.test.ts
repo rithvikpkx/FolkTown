@@ -1,10 +1,13 @@
 import { existsSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
+import type { MatchMode } from '@folktown/shared';
 import {
   createWireCommand,
+  ElimCause,
   EventType,
   MAX_PLAYERS,
   type NetEvent,
+  NO_SLOT,
   PROTOCOL_VERSION,
   quantizeCommand,
   type WireCommand,
@@ -32,10 +35,12 @@ import { silentLogger } from '../src/log.ts';
 import {
   type BotBrain,
   COMMAND_QUEUE_LENGTH,
+  createRoomFactory,
   EVENT_QUEUE_LENGTH,
   FALLBACK_BOT_NAME,
   Room,
   type RoomFactoryDeps,
+  STARVE_HOLD_TICKS,
 } from '../src/room.ts';
 import { buildCollisionWorld, type LoadedWorld, loadCollisionWorld } from '../src/world.ts';
 import { FakeLink, NullLink } from './helpers/fake-link.ts';
@@ -64,6 +69,8 @@ function token(): string {
 interface RoomSetup {
   botFill?: number;
   seed?: number;
+  /** `RoomOptions.mode`. */
+  mode?: MatchMode;
   world?: LoadedWorld;
   deps?: Partial<RoomFactoryDeps>;
 }
@@ -77,6 +84,7 @@ function makeRoom(o: RoomSetup = {}): Room {
       seed: o.seed ?? 7,
       now: () => 0,
       log: silentLogger,
+      mode: o.mode,
     },
     { world: o.world ?? loaded, ...o.deps },
   );
@@ -222,6 +230,7 @@ describe('Room: joining and snapshots', () => {
     const late = new FakeLink();
     expect(room.join(late, { name: 'Late', token: token() })).toBe(-1);
     expect(late.frames).toHaveLength(0);
+    expect(room.botToEvict()).toBe(-1);
 
     const mixed = makeRoom();
     const reset = vi.fn();
@@ -233,13 +242,46 @@ describe('Room: joining and snapshots', () => {
     expect(mixed.name(2)).toBe('Robo (2)');
     expect(mixed.addBot('Robo', idleBrain)).toBe(-1);
     expect(mixed.hasSpace()).toBe(true);
+    expect(mixed.botToEvict()).toBe(15); // teams are even: the newest bot
     const boris = join(mixed, 'Boris');
-    expect(boris.slot).toBe(15); // the newest bot
+    expect(boris.slot).toBe(15);
     expect(reset).toHaveBeenCalledWith(mixed, 15);
     expect(mixed.isBot(15)).toBe(false);
     expect(mixed.botCount()).toBe(14);
     expect(mixed.humanCount()).toBe(2);
     expect(anna.slot).toBe(0);
+    expect(mixed.botToEvict()).toBe(14);
+  });
+});
+
+describe('Room: mode', () => {
+  it('plays the mode its options ask for, else the factory default, else tdm', () => {
+    const room = makeRoom({ mode: 'ffa', deps: { mode: 'tdm' } });
+    const a = join(room, 'Anna');
+    const b = join(room, 'Boris');
+    expect(room.mode).toBe('ffa');
+    expect(room.match.mode).toBe('ffa');
+    expect(room.describe().mode).toBe('ffa');
+    const welcome = a.link.messages('welcome')[0];
+    expect(welcome?.match.mode).toBe('ffa');
+    expect(welcome?.roster.map((r) => r.team)).toEqual([null]);
+    steps(room, 2);
+    expect(rosterOf(a.link).map((r) => r.team)).toEqual([null, null]);
+    expect([room.team(a.slot), room.team(b.slot)]).toEqual([null, null]);
+
+    const factory = createRoomFactory({ world: loaded, mode: 'tdm' });
+    const options = {
+      code: 'GHJKLM',
+      isPrivate: true,
+      botFill: 0,
+      seed: 1,
+      now: () => 0,
+      log: silentLogger,
+    };
+    expect(factory({ ...options, mode: 'ffa' }).describe().mode).toBe('ffa');
+    expect(factory(options).describe().mode).toBe('tdm');
+    expect(makeRoom({ deps: { mode: 'ffa' } }).mode).toBe('ffa');
+    expect(makeRoom().mode).toBe('tdm');
   });
 });
 
@@ -278,9 +320,10 @@ describe('Room: commands', () => {
     const a = join(room, 'Anna');
     steps(room, 2);
     const p = room.player(a.slot) as PlayerState;
-    const before = { ...p.pos };
-    steps(room, 20);
-    expect({ ...p.pos }).toEqual(before);
+    const before = stateBytes(p);
+    // Ticks 2 to 12 held: within STARVE_HOLD_TICKS.
+    steps(room, STARVE_HOLD_TICKS - 2);
+    expect(stateBytes(p)).toEqual(before);
     expect(a.link.snapshots().every((s) => s.starved)).toBe(true);
     // One command covers one of a snapshot's two ticks: still starved; two cover both.
     send(room, a.slot, [wire(1)]);
@@ -289,6 +332,26 @@ describe('Room: commands', () => {
     send(room, a.slot, [wire(2), wire(3)]);
     steps(room, 2);
     expect(a.link.lastSnapshot()).toMatchObject({ starved: false, ack: 3 });
+  });
+
+  it('orders seqs across the u32 wrap and drops repeats and stale ones', () => {
+    const room = makeRoom();
+    const a = join(room, 'Anna');
+    steps(room, 2);
+    send(
+      room,
+      a.slot,
+      [0x7fffffff, 0xfffffffe, 0xffffffff, 0, 1].map((s) => wire(s)),
+    );
+    // A repeat, then two seqs from before the wrap.
+    send(room, a.slot, [wire(1), wire(0xffffffff), wire(0xfffffff0)]);
+    steps(room, 2);
+    expect(a.link.lastSnapshot()).toMatchObject({ ack: 0xfffffffe, queue: 3 });
+    steps(room, 2);
+    expect(a.link.lastSnapshot()).toMatchObject({ ack: 0, queue: 1 });
+    steps(room, 2);
+    expect(a.link.lastSnapshot()).toMatchObject({ ack: 1, queue: 0 });
+    expect(room.stats.commandsDropped).toBe(0);
   });
 
   it('drops repeated seqs and, when the queue is full, the oldest commands', () => {
@@ -668,9 +731,9 @@ describe('Room: attacks (M4)', () => {
     expect(rosterOf(a.link).find((r) => r.id === b.slot)).toMatchObject({ timesEliminated: 2 });
     for (const link of [a.link, b.link]) {
       const elims = link.events().filter((e) => e.type === EventType.ELIMINATION);
-      expect(elims.map((e) => [e.target, e.actor])).toEqual([
-        [b.slot, a.slot],
-        [b.slot, a.slot],
+      expect(elims.map((e) => [e.target, e.actor, e.cause])).toEqual([
+        [b.slot, a.slot, ElimCause.ATTACK],
+        [b.slot, a.slot, ElimCause.ATTACK],
       ]);
       expect(link.events().filter((e) => e.type === EventType.HIT && e.lethal)).toHaveLength(2);
     }
@@ -712,6 +775,184 @@ describe('Room: attacks (M4)', () => {
     expect(pc.health).toBe(pc.maxHealth);
     expect(c.link.events().filter((e) => e.type === EventType.HIT)).toHaveLength(0);
   });
+
+  it('sends match events with the codec’s types and causes', () => {
+    const rules = Object.freeze({ ...DUEL_RULES, protection: 0.1, edgeCountdown: 0.5 });
+    const room = makeRoom({ deps: { rules } });
+    const a = join(room, 'Anna');
+    const b = join(room, 'Boris');
+    let seq = 0;
+    const play = (n: number) => {
+      for (let i = 0; i < n; i++) {
+        seq++;
+        send(room, a.slot, [wire(seq)]);
+        send(room, b.slot, [wire(seq)]);
+        room.step();
+      }
+    };
+    play(20); // spawned, and protection over
+    const pa = room.player(a.slot) as PlayerState;
+    const pb = room.player(b.slot) as PlayerState;
+    const m = room.match;
+    // Anna walks out of the arena; Boris drops from 30 m.
+    place(pa, m.arenaX, m.arenaZ + m.arenaRadius + 20, 0);
+    pb.pos.y += 30;
+    pb.vel.y = 0;
+    pb.onGround = false;
+    play(150);
+
+    const toA = a.link.events();
+    const toB = b.link.events();
+    const types: number[] = Object.values(EventType);
+    expect([...toA, ...toB].every((e) => types.includes(e.type))).toBe(true);
+    const has = (events: NetEvent[], e: Partial<NetEvent>) =>
+      expect(events).toContainEqual(expect.objectContaining(e));
+    has(toA, { type: EventType.RESPAWN, target: a.slot });
+    has(toA, { type: EventType.PROTECTION_END, target: a.slot });
+    has(toA, { type: EventType.ARENA_EDGE, target: a.slot, ticks: 30 });
+    has(toA, {
+      type: EventType.ELIMINATION,
+      target: a.slot,
+      actor: NO_SLOT,
+      cause: ElimCause.ARENA_EDGE,
+    });
+    // A hit carries no cause on the wire; the elimination that follows does.
+    has(toB, { type: EventType.HIT, target: b.slot, actor: NO_SLOT, lethal: true });
+    has(toA, { type: EventType.ELIMINATION, target: b.slot, cause: ElimCause.FALL });
+  });
+});
+
+// ---------------------------------------------------------------------------------------------
+// Missing input
+
+/** One empty command, as the room steps a person with no input past the hold. */
+function stepEmpty(room: Room, slot: number, p: PlayerState, seq: number): void {
+  const c = createCommand();
+  c.seq = seq;
+  c.yaw = p.yaw;
+  c.pitch = p.pitch;
+  quantizeCommand(c);
+  const ev = createStepEvents();
+  stepPlayer(loaded.world, p, c, DEFAULT_TUNING, ev);
+  stepWeapon(p, c, DEFAULT_TUNING, new Rng().seed(room.seed, slot, seq), ev);
+}
+
+/** Empty commands a copy of `from` needs to land. */
+function ticksToLand(room: Room, slot: number, from: PlayerState): number {
+  const p = copyPlayerState(createPlayerState(DEFAULT_TUNING), from);
+  for (let t = 1; t <= 600; t++) {
+    stepEmpty(room, slot, p, 25);
+    if (p.onGround) return t;
+  }
+  return -1;
+}
+
+/**
+ * Anna settles, jumps, and is still rising when her 25 commands run out; `quiet` then cuts her
+ * input. Returns her seat, her player and a copy of her state at that moment.
+ */
+function jumpThenQuiet(quiet?: (room: Room, slot: number) => void) {
+  const room = makeRoom({ deps: { rules: DUEL_RULES } });
+  const a = join(room, 'Anna');
+  steps(room, 2);
+  const cmds = [...range(1, 20), wire(21, { buttons: Btn.JUMP }), ...range(22, 25)];
+  send(room, a.slot, cmds);
+  steps(room, cmds.length);
+  quiet?.(room, a.slot);
+  const p = room.player(a.slot) as PlayerState;
+  return { room, a, p, at: copyPlayerState(createPlayerState(DEFAULT_TUNING), p) };
+}
+
+describe('Room: missing input', () => {
+  const quiets: [string, ((room: Room, slot: number) => void) | undefined, boolean | null][] = [
+    ['stops sending', undefined, true],
+    ['goes away', (room, slot) => room.setAway(slot, true), false],
+    ['disconnects', (room, slot) => room.detach(slot), null],
+  ];
+  for (const [way, quiet, starved] of quiets) {
+    it(`a player in the air who ${way} hangs ${STARVE_HOLD_TICKS} ticks at most, then falls`, () => {
+      const { room, a, p, at } = jumpThenQuiet(quiet);
+      expect(at.onGround).toBe(false);
+      expect(at.vel.y).toBeGreaterThan(0);
+      const frames = a.link.frames.length;
+      steps(room, STARVE_HOLD_TICKS);
+      expect(stateBytes(p)).toEqual(stateBytes(at));
+      // Then empty commands: no movement, no buttons, the last aim; gravity and drag act.
+      const local = copyPlayerState(createPlayerState(DEFAULT_TUNING), at);
+      let ticks = 0;
+      while (!p.onGround && ticks < 600) {
+        room.step();
+        stepEmpty(room, a.slot, local, 25);
+        expect(stateBytes(p)).toEqual(stateBytes(local));
+        ticks++;
+      }
+      expect(p.onGround).toBe(true);
+      expect(ticks).toBe(ticksToLand(room, a.slot, at));
+      if (starved === null) {
+        expect(a.link.frames).toHaveLength(frames);
+      } else {
+        const since = a.link.snapshots().slice(-((STARVE_HOLD_TICKS + ticks) >> 1));
+        expect(since.every((s) => s.ack === 25 && s.starved === starved)).toBe(true);
+      }
+    });
+  }
+
+  it(`late commands replay exactly after a ${STARVE_HOLD_TICKS}-tick gap, not one more`, () => {
+    const run = (gap: number) => {
+      const room = makeRoom({ deps: { rules: DUEL_RULES } });
+      const a = join(room, 'Anna');
+      steps(room, 2);
+      const p = room.player(a.slot) as PlayerState;
+      const local = copyPlayerState(createPlayerState(DEFAULT_TUNING), p);
+      const move = { moveZ: 1, yaw: 0.3 };
+      const early = [
+        ...range(1, 20, move),
+        wire(21, { ...move, buttons: Btn.JUMP }),
+        ...range(22, 25, move),
+      ];
+      const late = range(26, 33, move);
+      send(room, a.slot, early);
+      steps(room, early.length + gap);
+      send(room, a.slot, late);
+      // And one held tick, so a snapshot (even ticks only) has carried the last ack.
+      steps(room, late.length + 1);
+      // The client's prediction: every command once, in order, from the same state.
+      const ev = createStepEvents();
+      const rng = new Rng();
+      const c: Command = createCommand();
+      for (const w of [...early, ...late]) {
+        copyCommand(c, w);
+        stepPlayer(loaded.world, local, c, DEFAULT_TUNING, ev);
+        stepWeapon(local, c, DEFAULT_TUNING, rng.seed(room.seed, a.slot, c.seq), ev);
+      }
+      return { p, local, ack: a.link.lastSnapshot()?.ack };
+    };
+    const held = run(STARVE_HOLD_TICKS);
+    expect(held.ack).toBe(33);
+    expect(held.p.onGround).toBe(false); // still in the air, so the match means something
+    expect(stateBytes(held.p)).toEqual(stateBytes(held.local));
+    const over = run(STARVE_HOLD_TICKS + 1);
+    expect(over.p.onGround).toBe(false);
+    expect(stateBytes(over.p)).not.toEqual(stateBytes(over.local));
+  });
+
+  for (const every of [2, STARVE_HOLD_TICKS, 3 * STARVE_HOLD_TICKS]) {
+    it(`one command every ${every} ticks cannot keep a player in the air`, () => {
+      const { room, a, p, at } = jumpThenQuiet();
+      const normal = ticksToLand(room, a.slot, at);
+      expect(normal).toBeGreaterThan(20);
+      let seq = 25;
+      let ticks = 0;
+      while (!p.onGround && ticks < 2000) {
+        if (ticks % every === 0) send(room, a.slot, [wire(++seq)]);
+        room.step();
+        ticks++;
+      }
+      expect(p.onGround).toBe(true);
+      // At worst every other tick is held, after the first window.
+      expect(ticks).toBeLessThanOrEqual(2 * normal + STARVE_HOLD_TICKS);
+    });
+  }
 });
 
 // ---------------------------------------------------------------------------------------------
@@ -771,7 +1012,7 @@ function timeFullRoom(world: LoadedWorld, ticks: number) {
         const aim = aimAt(p, { x: q.pos.x, y: q.pos.y + 0.9, z: q.pos.z });
         c.yaw = aim.yaw;
         c.pitch = aim.pitch;
-        // Bursts, as people fire: a trigger held through two magazines never auto-reloads.
+        // Bursts, as people attack: a trigger held through two magazines never auto-reloads.
         if ((t + i * 7) % 50 < 40) c.buttons |= Btn.ATTACK;
       }
       // Aimed at the poses of the last completed tick, as a client with no delay would draw them.

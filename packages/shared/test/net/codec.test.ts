@@ -53,6 +53,7 @@ import {
   type RemotePlayer,
   SNAPSHOT_HEADER_BYTES,
   type Snapshot,
+  seqAfter,
   type WireCommand,
   Writer,
 } from '../../src/net/index.ts';
@@ -110,6 +111,10 @@ function concat(bytes: Uint8Array, extra: readonly number[]): Uint8Array {
   b.set(bytes);
   b.set(extra, bytes.length);
   return b;
+}
+
+function hex(bytes: Uint8Array): string {
+  return Array.from(bytes, (b) => b.toString(16).padStart(2, '0')).join('');
 }
 
 /** A snapshot with a 144 B own block, `players` others (slots 1..) and `events`. */
@@ -255,6 +260,7 @@ describe('commands', () => {
     const pick = (scale: number): number =>
       rand() < 0.2 ? item(odd, Math.floor(rand() * odd.length)) : (rand() * 2 - 1) * scale;
     const w = new Writer();
+    const list = new Writer();
     const out = createCommandBatch();
     for (let i = 0; i < 5000; i++) {
       const cmd = command({
@@ -269,6 +275,7 @@ describe('commands', () => {
       const before = { ...cmd };
       const bytes = encodeCommand(w, cmd);
       expect(bytes.length).toBe(COMMAND_HEADER_BYTES + COMMAND_BYTES);
+      expect(encodeCommands(list, [cmd])).toEqual(bytes);
       expect(decodeCommands(bytes, out)).toBe(1);
       expectSameCommand(cmd, before);
       expectSameCommand(item(out, 0), quantizeCommand({ ...cmd }));
@@ -301,6 +308,57 @@ describe('commands', () => {
     expect(encodeCommand(w, item(cmds, 0))).toEqual(one);
   });
 
+  it('lay out every byte as documented', () => {
+    const w = new Writer();
+    const first = command({
+      seq: 0xffff_ffff,
+      moveX: 1,
+      moveZ: -0.5,
+      yaw: Math.PI / 2,
+      pitch: -0.25,
+      buttons: 0xa5,
+      viewTick: 0x0102_0304 + 0.75,
+    });
+    const second = command({
+      seq: 0,
+      moveX: -1,
+      yaw: -Math.PI,
+      pitch: 1.5,
+      viewTick: 2 ** 32 - 0.5,
+    });
+    // Type, count, first seq; then per command moveX, moveZ, yaw, pitch, buttons, viewTick and
+    // its 256ths. Little-endian.
+    const header = '01 02 ffffffff';
+    const one = '7f c1 0040 00f0 a5 04030201 c0';
+    const two = '81 00 0080 0060 00 ffffffff 80';
+    expect(hex(encodeCommands(w, [first, second]))).toBe(
+      `${header}${one}${two}`.replaceAll(' ', ''),
+    );
+    expect(hex(encodeCommand(w, first))).toBe(`01 01 ffffffff${one}`.replaceAll(' ', ''));
+  });
+
+  it('order seqs across the 2^32 wrap with seqAfter', () => {
+    const cases: [number, number, boolean][] = [
+      [1, 0, true],
+      [0, 0, false],
+      [0, 1, false],
+      [0, 0xffff_ffff, true],
+      [0xffff_ffff, 0, false],
+      [5, 0xffff_fffb, true],
+      [0xffff_fffb, 5, false],
+      [0x7fff_ffff, 0, true],
+      [0x8000_0000, 0, false],
+      [0x8000_0000, 1, true],
+    ];
+    for (const [a, b, after] of cases) expect(seqAfter(a, b), `${a} after ${b}`).toBe(after);
+    const rand = mulberry32(7);
+    for (let i = 0; i < 1000; i++) {
+      const b = Math.floor(rand() * 2 ** 32);
+      const a = (b + 1 + Math.floor(rand() * 0x7fff_ffff)) >>> 0;
+      expect([seqAfter(a, b), seqAfter(b, a), seqAfter(a, a)]).toEqual([true, false, false]);
+    }
+  });
+
   it('refuses impossible command lists with RangeError', () => {
     const w = new Writer();
     const many = Array.from({ length: 9 }, (_, i) => command({ seq: i + 1 }));
@@ -324,7 +382,7 @@ describe('commands', () => {
       ['nine commands', edited(good, (b) => b.fill(9, 1, 2)), 'value'],
       ['count over the body', edited(good, (b) => b.fill(3, 1, 2)), 'truncated'],
       ['short body', good.subarray(0, good.length - 1), 'truncated'],
-      ['trailing byte', concat(good, [0]), 'length'],
+      ['trailing byte', concat(good, [0]), 'trailing'],
       ['moveX −128', edited(good, (_, v) => v.setInt8(6, -128)), 'value'],
       ['moveZ −128, second command', edited(good, (_, v) => v.setInt8(19, -128)), 'value'],
       ['pitch over 1.5', edited(good, (_, v) => v.setInt16(10, 24_577, true)), 'value'],
@@ -390,10 +448,10 @@ describe('ping and pong', () => {
     const ping = encodePing(w, 1).slice();
     const pong = encodePong(w, 1, 2, 0).slice();
     expect(codecError(() => decodePing(ping.subarray(0, 8))).code).toBe('truncated');
-    expect(codecError(() => decodePing(concat(ping, [0]))).code).toBe('length');
+    expect(codecError(() => decodePing(concat(ping, [0]))).code).toBe('trailing');
     expect(codecError(() => decodePing(pong)).code).toBe('type');
     expect(codecError(() => decodePong(pong.subarray(0, 13), createPong())).code).toBe('truncated');
-    expect(codecError(() => decodePong(concat(pong, [0]), createPong())).code).toBe('length');
+    expect(codecError(() => decodePong(concat(pong, [0]), createPong())).code).toBe('trailing');
     expect(codecError(() => decodePong(ping, createPong())).code).toBe('type');
   });
 });
@@ -622,7 +680,7 @@ describe('snapshots', () => {
       ['elimination cause 4', set(E + 9, 4), 'value'],
       ['elimination weapon 2', set(E + 10, 2), 'value'],
       ['unknown elimination flag', set(E + 11, 2), 'value'],
-      ['trailing byte', concat(good, [0]), 'length'],
+      ['trailing byte', concat(good, [0]), 'trailing'],
       [
         'over 1024 B',
         edited(new Uint8Array(MAX_SNAPSHOT_BYTES + 1), (b) => b.fill(MsgType.SNAP, 0, 1)),
@@ -690,6 +748,45 @@ describe('frames', () => {
     expect(codecError(() => decodeServerFrame(cmd, frame)).code).toBe('type');
     expect(codecError(() => decodeServerFrame(ping, frame)).code).toBe('type');
     expect(codecError(() => decodeServerFrame(new Uint8Array(0), frame)).code).toBe('truncated');
+  });
+
+  it('report bytes after a whole message as trailing and only oversize frames as length', () => {
+    // The server closes with 1009 (frame too big) for `length` and 1002 for `trailing`.
+    const client = createClientFrame();
+    const server = createServerFrame();
+    const one = encodeCommand(w, command({ seq: 1 })).slice();
+    const eight = encodeCommands(
+      w,
+      Array.from({ length: MAX_COMMANDS_PER_MESSAGE }, (_, i) => command({ seq: i + 1 })),
+    ).slice();
+    /** `bytes` and then zeros, `length` bytes in all. */
+    const padTo = (bytes: Uint8Array, length: number): Uint8Array => {
+      const b = new Uint8Array(length);
+      b.set(bytes);
+      return b;
+    };
+    const clientCases: [string, Uint8Array, CodecErrorCode][] = [
+      ['one command and a byte (19 B)', concat(one, [0]), 'trailing'],
+      ['a ping and a byte', concat(ping, [0]), 'trailing'],
+      ['eight commands, padded to the limit', padTo(eight, MAX_CLIENT_BINARY_BYTES), 'trailing'],
+      [
+        'eight commands, padded past the limit',
+        padTo(eight, MAX_CLIENT_BINARY_BYTES + 1),
+        'length',
+      ],
+    ];
+    for (const [what, bytes, code] of clientCases) {
+      expect(codecError(() => decodeClientFrame(bytes, client)).code, what).toBe(code);
+    }
+    const serverCases: [string, Uint8Array, CodecErrorCode][] = [
+      ['a snapshot and a byte', concat(snap, [0]), 'trailing'],
+      ['a pong and a byte', concat(pong, [0]), 'trailing'],
+      ['a snapshot, padded to the limit', padTo(snap, MAX_SNAPSHOT_BYTES), 'trailing'],
+      ['a snapshot, padded past the limit', padTo(snap, MAX_SNAPSHOT_BYTES + 1), 'length'],
+    ];
+    for (const [what, bytes, code] of serverCases) {
+      expect(codecError(() => decodeServerFrame(bytes, server)).code, what).toBe(code);
+    }
   });
 
   it('decode from an ArrayBuffer, an offset view or a DataView', () => {

@@ -10,6 +10,7 @@ import {
   COMMAND_BYTES,
   COMMAND_HEADER_BYTES,
   CodecError,
+  type CodecErrorCode,
   createClientFrame,
   createCommandBatch,
   createPong,
@@ -29,10 +30,12 @@ import {
   encodePong,
   encodeServerMessage,
   encodeSnapshot,
+  MAX_CLIENT_BINARY_BYTES,
   MAX_COMMANDS_PER_MESSAGE,
   MAX_EVENTS_PER_SNAPSHOT,
   MAX_OWN_STATE_BYTES,
   MAX_PLAYERS,
+  MAX_SNAPSHOT_BYTES,
   MAX_XZ,
   MAX_Y,
   MsgType,
@@ -313,6 +316,31 @@ const DECODERS = [
 ] as const;
 type DecoderName = (typeof DECODERS)[number];
 
+/**
+ * The size limit each decoder enforces. A `length` error means the frame is over it, never that
+ * bytes are left after a whole message (that is `trailing`).
+ */
+const SIZE_LIMIT: Record<DecoderName, number> = {
+  messageType: Number.POSITIVE_INFINITY,
+  decodeCommands: Number.POSITIVE_INFINITY,
+  decodePing: Number.POSITIVE_INFINITY,
+  decodePong: Number.POSITIVE_INFINITY,
+  decodeSnapshot: MAX_SNAPSHOT_BYTES,
+  decodeClientFrame: MAX_CLIENT_BINARY_BYTES,
+  decodeServerFrame: MAX_SNAPSHOT_BYTES,
+};
+
+/** The CodecError code `decode` throws, or `'decoded'`. Anything else propagates. */
+function errorCode(decode: () => unknown): CodecErrorCode | 'decoded' {
+  try {
+    decode();
+  } catch (e) {
+    if (e instanceof CodecError) return e.code;
+    throw e;
+  }
+  return 'decoded';
+}
+
 interface Failure {
   readonly index: number;
   readonly decoder: DecoderName;
@@ -390,6 +418,7 @@ function createFuzzer() {
   const client = createClientFrame();
   const server = createServerFrame();
   const failures: Failure[] = [];
+  const errors: Partial<Record<CodecErrorCode, number>> = {};
   const accepted = Object.fromEntries(DECODERS.map((name) => [name, 0])) as Record<
     DecoderName,
     number
@@ -443,13 +472,18 @@ function createFuzzer() {
       } catch (e) {
         if (!(e instanceof CodecError)) {
           failures.push({ index, decoder, hex: hex(bytes), error: String(e) });
+        } else {
+          errors[e.code] = (errors[e.code] ?? 0) + 1;
+          if (e.code === 'length' && bytes.length <= SIZE_LIMIT[decoder]) {
+            failures.push({ index, decoder, hex: hex(bytes), error: `within limit: ${e.message}` });
+          }
         }
       }
     }
     return decoded;
   }
 
-  return { decodeAll, failures, accepted };
+  return { decodeAll, failures, accepted, errors };
 }
 
 describe('binary fuzzing', () => {
@@ -475,6 +509,9 @@ describe('binary fuzzing', () => {
       if (fuzzer.decodeAll(bytes, asInput(bytes, i), i) > 0) decoded++;
     }
     expect(fuzzer.failures.slice(0, 5)).toEqual([]);
+    // Frames with bytes after a whole message and frames over a size limit are both common.
+    expect(fuzzer.errors.trailing ?? 0).toBeGreaterThan(BINARY_CASES * 0.1);
+    expect(fuzzer.errors.length ?? 0).toBeGreaterThan(BINARY_CASES * 0.05);
 
     // The fuzzer reaches past the first checks: thousands of frames decode.
     const n = fuzzer.accepted;
@@ -491,6 +528,46 @@ describe('binary fuzzing', () => {
     // over the client size limit).
     expect(n.decodeClientFrame).toBe(n.decodeCommands + n.decodePing);
     expect(n.decodeServerFrame).toBe(n.decodeSnapshot + n.decodePong);
+  });
+
+  it('reports bytes after a whole message as trailing, and a cut message as truncated', () => {
+    const r = rng(0x7a11_b17e);
+    const commands = createCommandBatch();
+    const pong = createPong();
+    const snapshot = createSnapshot();
+    const client = createClientFrame();
+    const server = createServerFrame();
+    type Decode = readonly [DecoderName, (b: Uint8Array) => unknown];
+    const toClient: Decode = ['decodeClientFrame', (b) => decodeClientFrame(b, client)];
+    const toServer: Decode = ['decodeServerFrame', (b) => decodeServerFrame(b, server)];
+    // Each frame goes through its own decoder and the frame dispatcher for its side.
+    const decoders = new Map<number, readonly Decode[]>([
+      [MsgType.CMD, [['decodeCommands', (b) => decodeCommands(b, commands)], toClient]],
+      [MsgType.PING, [['decodePing', decodePing], toClient]],
+      [MsgType.PONG, [['decodePong', (b) => decodePong(b, pong)], toServer]],
+      [MsgType.SNAP, [['decodeSnapshot', (b) => decodeSnapshot(b, snapshot)], toServer]],
+    ]);
+    const failures: string[] = [];
+    const counts = { trailing: 0, length: 0, truncated: 0 };
+    for (const frame of corpus(r)) {
+      const both = decoders.get(frame[0] ?? 0);
+      if (both === undefined) throw new Error(`no decoders for ${hex(frame)}`);
+      for (const [name, decode] of both) {
+        const longer = join(frame, randomBytes(r, r.range(1, 40)));
+        const expected = longer.length > SIZE_LIMIT[name] ? 'length' : 'trailing';
+        const got = errorCode(() => decode(longer));
+        if (got === expected) counts[expected]++;
+        else failures.push(`${name} ${hex(longer)}: ${got}, expected ${expected}`);
+        const cut = frame.subarray(0, r.int(frame.length));
+        const gotCut = errorCode(() => decode(cut));
+        if (gotCut === 'truncated') counts.truncated++;
+        else failures.push(`${name} ${hex(cut)}: ${gotCut}, expected truncated`);
+      }
+    }
+    expect(failures.slice(0, 5)).toEqual([]);
+    // Both sides of the client limit come up: a few command messages end up over 128 B.
+    expect(counts.length).toBeGreaterThan(0);
+    expect(counts.trailing).toBeGreaterThan(counts.length);
   });
 });
 
@@ -642,8 +719,9 @@ function hello(join: unknown, resume?: unknown): Record<string, unknown> {
 
 const CLIENT_SEEDS = [
   hello({ kind: 'quick' }, null),
+  hello({ kind: 'quick', mode: 'tdm' }),
   hello({ kind: 'room', code: 'K7QX2M' }, TOKEN),
-  hello({ kind: 'create', private: true }),
+  hello({ kind: 'create', private: true, mode: 'ffa' }),
   { t: 'away' },
   { t: 'back' },
   { t: 'leave' },

@@ -1,9 +1,9 @@
 // Bot brains (src/saltline/bots.ts) in a room in miniature that steps them as the server does:
 // every seat's command is written first (a bot's by `Bot.think`), then stepPlayer and stepWeapon
 // run it, and hitscan resolves the attacks against the poses of the previous tick. Covers engaging
-// a visible target and holding fire without one, hiding mid-burst, roaming and replanning, the
-// arena edge, teams, reloads and the sidearm, provocation and hearing, the director, idling,
-// staggered planning, determinism and the cost of a think.
+// a visible target and holding off without one, aiming at a crouched target, hiding mid-burst,
+// roaming and replanning, the arena edge, teams, reloads and the sidearm, provocation and hearing,
+// the director, idling, staggered planning, determinism and the cost of a think.
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import {
   BOT_TUNE,
@@ -14,7 +14,13 @@ import {
   type BotView,
   createBotTune,
 } from '../../src/saltline/bots.ts';
-import { createHitPose, type HitPose } from '../../src/saltline/hitbox.ts';
+import {
+  BODY_BOTTOM,
+  BODY_TOP,
+  createHitPose,
+  crouchAmount,
+  type HitPose,
+} from '../../src/saltline/hitbox.ts';
 import { createHitscanResult, HitscanKind, resolveAttack } from '../../src/saltline/hitscan.ts';
 import { createNavPoint, Nav, type NavCircle } from '../../src/saltline/nav.ts';
 import { damagePlayer, stepPlayer } from '../../src/saltline/player.ts';
@@ -438,7 +444,7 @@ describe('bots: sight and attacks', () => {
     expect(engagedAt).toBeLessThan((BOT_TUNE.reaction + 0.5) * S);
     expect(engageYawOff).toBeLessThan(0.2);
     expect(bot.target).toBe(target);
-    // Then it turned, raised and attacked, through stepWeapon: every attack spent a rifle round.
+    // Then it turned, raised and attacked through stepWeapon, one primary ammo per attack.
     expect(firstAttack - engagedAt).toBeGreaterThanOrEqual(
       BOT_TUNE.raise * S - BOT_TUNE.thinkEvery,
     );
@@ -452,7 +458,47 @@ describe('bots: sight and attacks', () => {
     expect(worstAim).toBeLessThan(0.2);
   });
 
-  it('holds fire and never engages a target it cannot see', () => {
+  it('aims mid-body at a crouched target, as low as its body volume drops, and hits it', () => {
+    const room = new Arena();
+    const bot = room.addBot(0, 0, 0); // facing -z
+    const target = room.add(0, -15); // 15 m ahead, in the open, crouching from the start
+    const span = T.move.standEye - T.move.crouchEye;
+    let aimed = Number.NaN;
+    let crouch = 0;
+    let attacked = false;
+    room.onCommand = (slot, cmd) => {
+      if (slot === target) cmd.buttons |= Btn.CROUCH;
+      if (slot !== bot.slot || attacked) return;
+      if (bot.attacking) {
+        attacked = true;
+        return;
+      }
+      if (bot.mode !== BotMode.ENGAGE) return;
+      // Where the bot's aim crosses the target while it raises: eased, before any attack's error.
+      const me = room.p(bot.slot);
+      const there = room.p(target);
+      const d = Math.hypot(there.pos.x - me.pos.x, there.pos.z - me.pos.z);
+      aimed = me.pos.y + me.eye + d * Math.tan(cmd.pitch) - there.pos.y;
+      crouch = crouchAmount(there.eye, T.move.standEye, T.move.crouchEye);
+    };
+    room.run(10 * S);
+    const attacks = room.attacks[bot.slot] as number;
+    const hits = room.hits[bot.slot] as number;
+    console.info(
+      `bot vs a crouched target 15 m away, 10 s: aimed ${aimed.toFixed(3)} m above its feet ` +
+        `(body axis ${BODY_BOTTOM}–${(BODY_TOP - span).toFixed(2)} m), ` +
+        `${hits}/${attacks} hits (${((100 * hits) / attacks).toFixed(0)}%)`,
+    );
+    // Fully crouched, the body volume's top has dropped as far as the eye; so has the aim.
+    expect(attacked).toBe(true);
+    expect(crouch).toBeGreaterThan(0.99);
+    expect(aimed).toBeCloseTo(CHEST - span, 1);
+    expect(aimed).toBeGreaterThan(BODY_BOTTOM);
+    expect(aimed).toBeLessThan(BODY_TOP - span);
+    expect(hits).toBeGreaterThan(0);
+  });
+
+  it('never attacks or engages a target it cannot see', () => {
     const room = new Arena({ walls: enclosure(8, 8, 12, 12), arena: { x: 0, z: 0, radius: 30 } });
     const bot = room.addBot(0, 0, facing(0, 0, 10, 10));
     room.add(10, 10); // walled in
@@ -481,8 +527,8 @@ describe('bots: sight and attacks', () => {
     const room = new Arena({ walls: enclosure(-20, 10, -16, 14) });
     const bot = room.addBot(0, 0, 0);
     const target = room.add(15, 0, Math.PI / 2);
-    room.run(20 * S, () => bot.firing);
-    expect(bot.firing).toBe(true);
+    room.run(20 * S, () => bot.attacking);
+    expect(bot.attacking).toBe(true);
     const before = room.attacks[bot.slot] as number;
     resetPlayer(room.p(target), -18, 0, 12, 0, T); // into the enclosure
     const hidAt = room.tick;
@@ -506,7 +552,7 @@ describe('bots: sight and attacks', () => {
 });
 
 describe('bots: spawn protection', () => {
-  it('drops a target that becomes protected, holds fire, and takes it back after', () => {
+  it('drops a target that becomes protected, stops attacking, and takes it back after', () => {
     const room = new Arena();
     const bot = room.addBot(0, 0, 0); // facing -z
     const target = room.add(0, -14, 0); // 14 m ahead, in the open
@@ -762,7 +808,7 @@ describe('bots: weapons', () => {
     return { room, bot, w, buttons: () => buttons };
   }
 
-  it('reloads a magazine that cannot finish a burst, and a low one out of danger', () => {
+  it('reloads when the ammo left cannot finish a burst, and when low out of danger', () => {
     const mag = T.weapons.primary.magSize;
     const nearlyEmpty = loner(2, 150);
     nearlyEmpty.room.run(4 * S);
@@ -780,23 +826,23 @@ describe('bots: weapons', () => {
     expect(enough.w.primaryAmmo).toBe(Math.ceil(mag * BOT_TUNE.reloadFraction) + 1);
   });
 
-  it('draws the sidearm when the rifle is out of rounds, and fights with it', () => {
+  it('switches to the sidearm when the primary is out of ammo, and attacks with it', () => {
     const { room, bot, w, buttons } = loner(0, 0);
     room.run(2 * S);
     expect(buttons() & Btn.SLOT2).toBe(Btn.SLOT2);
     expect(w.slot).toBe(Slot.SIDEARM);
     const target = room.add(room.p(bot.slot).pos.x + 12, room.p(bot.slot).pos.z, 0);
     let sidearm = 0;
-    let rifle = 0;
+    let primary = 0;
     room.onAttack = (slot, a) => {
       if (slot !== bot.slot) return;
       if (a.weapon === Slot.SIDEARM) sidearm++;
-      else rifle++;
+      else primary++;
     };
     room.run(15 * S, () => (room.hits[bot.slot] as number) > 0);
     expect(bot.target).toBe(target);
     expect(sidearm).toBeGreaterThan(0);
-    expect(rifle).toBe(0);
+    expect(primary).toBe(0);
     expect(room.hits[bot.slot]).toBeGreaterThan(0);
   });
 });
@@ -916,7 +962,7 @@ describe('bots: idling', () => {
     const room = new Arena();
     const bot = room.addBot(0, 0, 0);
     const target = room.add(15, 0, Math.PI / 2);
-    room.run(20 * S, () => bot.firing);
+    room.run(20 * S, () => bot.attacking);
     expect(bot.tokenTarget).toBe(target);
     expect(room.director.tokens[target]).toBe(1);
 
@@ -940,7 +986,7 @@ describe('bots: idling', () => {
       buttons: 0,
       viewTick: 99,
     });
-    expect([bot.alive, bot.firing, bot.tokenTarget]).toEqual([false, false, -1]);
+    expect([bot.alive, bot.attacking, bot.tokenTarget]).toEqual([false, false, -1]);
     expect(room.director.tokens[target]).toBe(0);
     const attacks = room.attacks[bot.slot] as number;
     room.run(S);

@@ -43,6 +43,7 @@ export class ManualClock implements Scheduler {
 
   setTimeout(fn: () => void, ms: number): number {
     const id = this.nextId++;
+    // biome-ignore lint/complexity/useMathMinMax: a NaN delay must mean 0, as in browsers
     const at = this.time + (ms > 0 ? ms : 0);
     let i = this.timers.length;
     while (i > 0 && (this.timers[i - 1] as ManualTimer).at > at) i--;

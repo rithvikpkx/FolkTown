@@ -34,7 +34,7 @@ import { clientIp, ipKey, parseAddressList } from './ip.ts';
 import { type Logger, plural } from './log.ts';
 import { type Gauges, Metrics, type MetricsSnapshot } from './metrics.ts';
 import { type RoomSummary, Rooms } from './rooms.ts';
-import { systemClock, Ticker, type TickerClock } from './ticker.ts';
+import { every, systemClock, Ticker, type TickerClock } from './ticker.ts';
 import { VERSION } from './version.ts';
 
 /** The window `maxJoinsPerIp` counts upgrades in. */
@@ -51,7 +51,11 @@ export interface ServerOptions {
   roomFactory: RoomFactory;
   /** The loaded collision world's hash (64 hex digits). A hello must name it, else 4003. */
   worldHash: string;
-  /** Clock and timers for the ticker, connections, rooms and metrics. Default `systemClock`. */
+  /**
+   * Clock and timers for everything the server times: the ticker, connections, rooms, metrics
+   * (uptime and the log), keepalive, the 4008 close grace and the drain timeout. Default
+   * `systemClock`. Only the wall-clock `startedAt` and Node's HTTP request timeouts don't use it.
+   */
   clock?: TickerClock;
   /** Overrides `config.keepaliveMs` (KEEPALIVE_S, 15 s). */
   keepaliveMs?: number;
@@ -66,6 +70,7 @@ export interface ServerOptions {
   /** Passed to `Rooms`; tests shorten them. */
   seatHoldMs?: number;
   emptyRoomMs?: number;
+  lonelyRoomMs?: number;
 }
 
 /** The `/healthz` body. Public: anyone may read it. */
@@ -246,11 +251,15 @@ export async function startServer(
     log,
     metrics,
     maxRooms: config.maxRooms,
+    maxPrivateRoomsPerIp: config.maxPrivateRoomsPerIp,
+    publicRoomReserve: config.publicRoomReserve,
+    defaultMode: config.defaultMode,
     botFill: config.botFill,
     now,
     awayTimeoutMs: config.awayTimeoutMs,
     seatHoldMs: options.seatHoldMs,
     emptyRoomMs: options.emptyRoomMs,
+    lonelyRoomMs: options.lonelyRoomMs,
   });
   const ticker = new Ticker({
     step: () => rooms.step(),
@@ -275,7 +284,6 @@ export async function startServer(
     players: rooms.playerCount(),
     connections: connections.size,
   });
-  const uptimeS = () => Math.round((Date.now() - startedAt) / 1000);
 
   function health(): Health {
     const g = gauges();
@@ -285,7 +293,7 @@ export async function startServer(
       node: process.version,
       world: worldHash,
       startedAt,
-      uptimeS: uptimeS(),
+      uptimeS: metrics.uptimeS(),
       rooms: g.rooms,
       players: g.players,
       connections: g.connections,
@@ -312,7 +320,7 @@ export async function startServer(
     const t = metrics.tickStats();
     const g = gauges();
     return (
-      `version ${VERSION}, node ${process.version}, up ${uptimeS()} s, ` +
+      `version ${VERSION}, node ${process.version}, up ${metrics.uptimeS()} s, ` +
       `rss ${Math.round(mem.rss / 1048576)} MB; tick avg ${t.avgMs.toFixed(2)} ms, ` +
       `p99 ${t.p99Ms.toFixed(2)} ms, late ${metrics.lateTicks}, skipped ${metrics.skippedTicks}; ` +
       `rooms ${g.rooms}, players ${g.players}, connections ${g.connections}` +
@@ -394,10 +402,10 @@ export async function startServer(
       metrics.reject('server-full');
       metrics.closedWith(CloseCode.SERVER_FULL);
       overflow.add(ws);
-      const timer = setTimeout(() => ws.terminate(), CLOSE_GRACE_MS);
+      const timer = clock.setTimeout(() => ws.terminate(), CLOSE_GRACE_MS);
       ws.on('error', () => {});
       ws.on('close', () => {
-        clearTimeout(timer);
+        clock.clearTimeout(timer);
         overflow.delete(ws);
       });
       ws.close(CloseCode.SERVER_FULL, 'server full');
@@ -441,19 +449,19 @@ export async function startServer(
   const scheme = config.tlsCertFile === null ? 'http/ws' : 'https/wss';
   log.info(`listening on ${config.host}:${port} (${scheme})`);
 
-  const keepalive = setInterval(() => {
+  const stopKeepalive = every(clock, keepaliveMs, () => {
     for (const conn of connections.keys()) conn.heartbeat();
     limits.prune(now());
-  }, keepaliveMs);
-  keepalive.unref();
-  const stopLogging = metricsLogMs > 0 ? metrics.startLogging(log, metricsLogMs, gauges) : null;
+  });
+  const stopLogging =
+    metricsLogMs > 0 ? metrics.startLogging(log, metricsLogMs, gauges, clock) : null;
   if (options.ticker ?? true) ticker.start();
 
   async function drainNow(): Promise<void> {
     draining = true;
     log.info(`draining: closing ${plural(connections.size, 'socket')} with 1012`);
     ticker.stop();
-    clearInterval(keepalive);
+    stopKeepalive();
     stopLogging?.();
     http.closeIdleConnections();
     rooms.drain();
@@ -463,9 +471,9 @@ export async function startServer(
     for (const ws of overflow) ws.terminate();
     if (connections.size > 0) {
       await new Promise<void>((resolve) => {
-        const timer = setTimeout(resolve, drainTimeoutMs);
+        const timer = clock.setTimeout(resolve, drainTimeoutMs);
         onIdle = () => {
-          clearTimeout(timer);
+          clock.clearTimeout(timer);
           resolve();
         };
       });

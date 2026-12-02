@@ -24,7 +24,9 @@ export const PROTOCOL_VERSION = 1;
  * Why an incoming frame was rejected:
  * - `type`: not a frame this side accepts (unknown or wrong-direction message id, not bytes);
  * - `truncated`: the frame ends before its layout does;
- * - `length`: the frame is over its size limit, or has bytes after its layout;
+ * - `trailing`: bytes are left over after a complete message;
+ * - `length`: the frame is over its size limit. A bad binary frame closes a seated socket with
+ *   1009 (frame too big) for this code and with 1002 for any other;
  * - `value`: a binary field is out of range;
  * - `json`: a text frame that is not JSON;
  * - `shape`: JSON that is not a valid message;
@@ -33,6 +35,7 @@ export const PROTOCOL_VERSION = 1;
 export type CodecErrorCode =
   | 'type'
   | 'truncated'
+  | 'trailing'
   | 'length'
   | 'value'
   | 'json'
@@ -197,12 +200,13 @@ export const MAX_OWN_STATE_BYTES = 255;
 export const MAX_RAW_NAME_LENGTH = 64;
 
 /**
- * The command token bucket: it refills one command per server tick and holds at most 15. It
- * counts new commands, not messages: the server first drops seqs at or below the last one it
- * accepted, so a message of three new commands costs three tokens.
+ * The command token bucket: it refills one command per server tick and holds at most 30, so the
+ * backlog after an uplink stall of up to half a second gets through (the server's input queue
+ * holds 32). It counts new commands, not messages: the server first drops seqs that aren't
+ * `seqAfter` the last one it accepted, so a message of three new commands costs three tokens.
  */
 export const COMMANDS_PER_TICK = 1;
-export const COMMAND_BURST = 15;
+export const COMMAND_BURST = 30;
 /** The ping token bucket (the clock pings once a second, five times quickly on join). */
 export const PINGS_PER_SECOND = 2;
 export const PING_BURST = 8;
@@ -211,7 +215,7 @@ export const CONTROL_PER_SECOND = 2;
 export const CONTROL_BURST = 10;
 
 // ---------------------------------------------------------------------------------------------
-// Room codes and tokens
+// Room codes, tokens and other wire values
 
 export const ROOM_CODE_LENGTH = 6;
 /** Room code characters: digits and capitals without 0/O, 1/I/L, which are easy to misread. */
@@ -239,17 +243,35 @@ export function isResumeToken(value: unknown): value is string {
   return typeof value === 'string' && RESUME_TOKEN.test(value);
 }
 
+/** Whether `value` is a build id, as `hello.build` carries it: 1–64 of `[A-Za-z0-9._+-]`. */
+export function isBuildId(value: unknown): value is string {
+  return typeof value === 'string' && BUILD_ID.test(value);
+}
+
+/** Whether `value` is an arena id, as `MatchInfo.arena` carries it: 1–32 of `[a-z0-9-]`. */
+export function isArenaId(value: unknown): value is string {
+  return typeof value === 'string' && ARENA_ID.test(value);
+}
+
+/** Whether `value` is a match mode: `'ffa'` or `'tdm'`. */
+export function isMatchMode(value: unknown): value is MatchMode {
+  return value === 'ffa' || value === 'tdm';
+}
+
 // ---------------------------------------------------------------------------------------------
 // Control messages
 
 /** How a `hello` asks to be seated. */
 export type JoinRequest =
-  /** The fullest open public room, or a new one. */
-  | { kind: 'quick' }
-  /** A room by code (from a link or typed). */
+  /**
+   * Quick Play: the fullest open public room of `mode`, or a new public room. With no `mode`
+   * (missing or null on the wire) any mode will do, and a new room gets the server's default.
+   */
+  | { kind: 'quick'; mode?: MatchMode }
+  /** A room by code (from a link or typed), whatever its mode. */
   | { kind: 'room'; code: string }
-  /** A new room, public (Quick Play may fill it) or private (code only). */
-  | { kind: 'create'; private: boolean };
+  /** A new room of `mode`, public (Quick Play may fill it) or private (code only). */
+  | { kind: 'create'; private: boolean; mode: MatchMode };
 
 /** Client → server, first frame. */
 export interface HelloMessage {
@@ -421,6 +443,12 @@ function parseJson(raw: string, limit: number): unknown {
   }
 }
 
+function matchMode(o: JsonObject, path: string): MatchMode {
+  const v = get(o, 'mode');
+  if (!isMatchMode(v)) shape(`${path}.mode`, "'ffa' or 'tdm'");
+  return v;
+}
+
 function checkProtocol(o: JsonObject, path: string): number {
   const v = get(o, 'protocol');
   if (typeof v !== 'number' || !Number.isSafeInteger(v) || v < 0) {
@@ -436,12 +464,15 @@ function validateJoin(value: unknown): JoinRequest {
   const path = 'hello.join';
   const o = object(value, path);
   switch (get(o, 'kind')) {
-    case 'quick':
-      return { kind: 'quick' };
+    case 'quick': {
+      const mode = get(o, 'mode');
+      if (mode === undefined || mode === null) return { kind: 'quick' };
+      return { kind: 'quick', mode: matchMode(o, path) };
+    }
     case 'room':
       return { kind: 'room', code: matching(o, 'code', path, ROOM_CODE, 'a room code') };
     case 'create':
-      return { kind: 'create', private: boolean(o, 'private', path) };
+      return { kind: 'create', private: boolean(o, 'private', path), mode: matchMode(o, path) };
     default:
       return shape(`${path}.kind`, "'quick', 'room' or 'create'");
   }
@@ -486,8 +517,7 @@ export function validateClientMessage(value: unknown): ClientMessage {
 
 function validateMatch(value: unknown, path: string): MatchInfo {
   const o = object(value, path);
-  const mode = get(o, 'mode');
-  if (mode !== 'ffa' && mode !== 'tdm') shape(`${path}.mode`, "'ffa' or 'tdm'");
+  const mode = matchMode(o, path);
   const phase = get(o, 'phase');
   if (phase !== 'warmup' && phase !== 'live' && phase !== 'scoreboard') {
     shape(`${path}.phase`, "'warmup', 'live' or 'scoreboard'");

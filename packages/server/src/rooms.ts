@@ -1,9 +1,22 @@
 /**
  * Session policy: which room a hello lands in, and what happens to its seat afterwards.
  *
- * - Room codes are six characters of `ROOM_CODE_ALPHABET`.
- * - Quick Play joins the public room with the most people that has space (the oldest on a tie),
- *   or starts a public room. `create` starts a room, public or private; `room` joins by code.
+ * - Room codes are six characters of `ROOM_CODE_ALPHABET`. Every room has a mode, fixed when it
+ *   opens.
+ * - Quick Play joins the public room of the requested mode with the most people that has space
+ *   (the oldest on a tie), or opens a public room in that mode. With no mode requested any mode
+ *   will do, and a new room gets `defaultMode`. Only when no room can be opened does a requested
+ *   mode give way: Quick Play then takes the fullest public room of any mode with space.
+ * - `create` opens a room of the hello's mode, public or private; `room` joins by code.
+ * - Room slots (`maxRooms`) are shared out so that no one address can lock everyone out. Refusals
+ *   close with 4008.
+ *   - An address (`ipKey`: IPv4 as is, IPv6 by /64) may have at most `maxPrivateRoomsPerIp` open
+ *     private rooms that it created.
+ *   - A private room is refused if opening it would leave fewer than `publicRoomReserve` free
+ *     slots. Empty rooms count as free, since one is closed whenever its slot is needed.
+ *   - A public room that finds every slot taken closes an empty room, or else reclaims the private
+ *     room that has had at most one person in it for longest, once that has lasted
+ *     `lonelyRoomMs` (5 minutes); that person gets 1000. Private rooms never reclaim.
  * - Every seat has a resume token, rotated on each welcome. A valid token always wins over the
  *   hello's `join`: it takes the seat back, and if another socket still holds the seat, that
  *   socket is closed with 4001 (takeover).
@@ -17,6 +30,7 @@
  * sockets get 1011 and its seats are dropped.
  */
 import { randomBytes, randomInt } from 'node:crypto';
+import type { MatchMode } from '@folktown/shared';
 import {
   AWAY_TIMEOUT_MS,
   CloseCode,
@@ -28,11 +42,23 @@ import {
   type WireCommand,
 } from '@folktown/shared/net';
 import type { ClientLink, RoomFactory, RoomHandle, RoomInfo } from './contracts.ts';
+import { ipKey } from './ip.ts';
 import { type Logger, plural } from './log.ts';
 import type { Metrics } from './metrics.ts';
 
 /** An empty room closes this long after the last person leaves. */
 export const EMPTY_ROOM_MS = 60_000;
+/**
+ * A private room that has had at most one person in it this long may be closed when a public
+ * room needs its slot.
+ */
+export const LONELY_ROOM_MS = 5 * 60_000;
+/** Default `RoomsOptions.maxPrivateRoomsPerIp` (env `MAX_PRIVATE_ROOMS_PER_IP`). */
+export const DEFAULT_MAX_PRIVATE_ROOMS_PER_IP = 3;
+/** Default `RoomsOptions.publicRoomReserve` (env `PUBLIC_ROOM_RESERVE`). */
+export const DEFAULT_PUBLIC_ROOM_RESERVE = 2;
+/** Default `RoomsOptions.defaultMode` (env `DEFAULT_MODE`). */
+export const DEFAULT_MATCH_MODE: MatchMode = 'tdm';
 
 export interface RoomsOptions {
   factory: RoomFactory;
@@ -40,6 +66,12 @@ export interface RoomsOptions {
   metrics?: Metrics;
   /** Most rooms at once. */
   maxRooms: number;
+  /** Open private rooms one address may have created. Default 3; 0 turns private rooms off. */
+  maxPrivateRoomsPerIp?: number;
+  /** Free room slots a new private room must leave for public rooms. Default 2. */
+  publicRoomReserve?: number;
+  /** The mode of a room Quick Play opens for a hello that asks for no mode. Default 'tdm'. */
+  defaultMode?: MatchMode;
   /** Bot fill target passed to each room. */
   botFill: number;
   /** Monotonic milliseconds. Default `performance.now`. */
@@ -47,6 +79,8 @@ export interface RoomsOptions {
   awayTimeoutMs?: number;
   seatHoldMs?: number;
   emptyRoomMs?: number;
+  /** Default `LONELY_ROOM_MS`. */
+  lonelyRoomMs?: number;
   /** A random integer in [0, max). Default `crypto.randomInt`. */
   randomInt?: (max: number) => number;
   /** A fresh resume token. Default 18 random bytes as base64url (24 characters). */
@@ -98,9 +132,14 @@ export interface RoomSummary extends RoomInfo {
 interface RoomEntry {
   readonly room: RoomHandle;
   readonly code: string;
+  readonly mode: MatchMode;
+  /** The `ipKey` of the address whose hello opened the room. */
+  readonly creator: string;
   readonly seats: Map<number, SeatRecord>;
   /** When the last person left, or null while anyone is seated. */
   emptySince: number | null;
+  /** Since when the room has had at most one person in it, or null while it has more. */
+  lonelySince: number | null;
 }
 
 interface SeatRecord {
@@ -184,10 +223,14 @@ export class Rooms implements Lobby {
   private readonly log: Logger;
   private readonly metrics: Metrics | undefined;
   private readonly maxRooms: number;
+  private readonly maxPrivateRoomsPerIp: number;
+  private readonly publicRoomReserve: number;
+  private readonly defaultMode: MatchMode;
   private readonly botFill: number;
   private readonly awayTimeoutMs: number;
   private readonly seatHoldMs: number;
   private readonly emptyRoomMs: number;
+  private readonly lonelyRoomMs: number;
   private readonly randomInt: (max: number) => number;
   private readonly randomToken: () => string;
   /** By code, oldest first. */
@@ -200,11 +243,15 @@ export class Rooms implements Lobby {
     this.log = options.log;
     this.metrics = options.metrics;
     this.maxRooms = options.maxRooms;
+    this.maxPrivateRoomsPerIp = options.maxPrivateRoomsPerIp ?? DEFAULT_MAX_PRIVATE_ROOMS_PER_IP;
+    this.publicRoomReserve = options.publicRoomReserve ?? DEFAULT_PUBLIC_ROOM_RESERVE;
+    this.defaultMode = options.defaultMode ?? DEFAULT_MATCH_MODE;
     this.botFill = options.botFill;
     this.now = options.now ?? (() => performance.now());
     this.awayTimeoutMs = options.awayTimeoutMs ?? AWAY_TIMEOUT_MS;
     this.seatHoldMs = options.seatHoldMs ?? SEAT_HOLD_MS;
     this.emptyRoomMs = options.emptyRoomMs ?? EMPTY_ROOM_MS;
+    this.lonelyRoomMs = options.lonelyRoomMs ?? LONELY_ROOM_MS;
     this.randomInt = options.randomInt ?? ((max) => randomInt(max));
     this.randomToken = options.randomToken ?? (() => randomBytes(18).toString('base64url'));
   }
@@ -226,14 +273,17 @@ export class Rooms implements Lobby {
       if (!entry.room.hasSpace()) return fail(CloseCode.ROOM_FULL, 'room full', 'room-full');
       return this.seat(entry, link, params.name);
     }
-    if (join.kind === 'quick') {
-      const entry = this.quickPlayRoom();
-      if (entry) {
-        const result = this.seat(entry, link, params.name);
-        if (result.ok || result.code !== CloseCode.ROOM_FULL) return result;
+    if (join.kind === 'quick') return this.quickPlay(link, params.name, join.mode ?? null);
+    const creator = ipKey(link.address);
+    if (join.private) {
+      if (this.privateRoomsOf(creator) >= this.maxPrivateRoomsPerIp) {
+        return fail(CloseCode.SERVER_FULL, 'private room limit', 'private-room-limit');
+      }
+      if (this.freeSlots() - 1 < this.publicRoomReserve) {
+        return fail(CloseCode.SERVER_FULL, 'private rooms full', 'private-rooms-full');
       }
     }
-    const created = this.create(join.kind === 'create' && join.private);
+    const created = this.openRoom(join.private, join.mode, creator);
     if (!created) return fail(CloseCode.SERVER_FULL, 'server full', 'rooms-full');
     return this.seat(created, link, params.name);
   }
@@ -312,11 +362,30 @@ export class Rooms implements Lobby {
 
   // -------------------------------------------------------------------------------------------
 
-  private quickPlayRoom(): RoomEntry | undefined {
+  private quickPlay(link: ClientLink, name: string, mode: MatchMode | null): JoinResult {
+    const entry = this.quickPlayRoom(mode);
+    if (entry) {
+      const result = this.seat(entry, link, name);
+      if (result.ok || result.code !== CloseCode.ROOM_FULL) return result;
+    }
+    const created = this.openRoom(false, mode ?? this.defaultMode, ipKey(link.address));
+    if (created) return this.seat(created, link, name);
+    // No slot for a room of the requested mode: any mode will do.
+    const other = mode === null ? undefined : this.quickPlayRoom(null);
+    if (other) {
+      const result = this.seat(other, link, name);
+      if (result.ok || result.code !== CloseCode.ROOM_FULL) return result;
+    }
+    return fail(CloseCode.SERVER_FULL, 'server full', 'rooms-full');
+  }
+
+  /** The public room with space and the most people, of `mode` (any mode for null). */
+  private quickPlayRoom(mode: MatchMode | null): RoomEntry | undefined {
     let best: RoomEntry | undefined;
     let bestHumans = -1;
     for (const entry of this.rooms.values()) {
-      if (entry.room.isPrivate || !entry.room.hasSpace()) continue;
+      if (entry.room.isPrivate || (mode !== null && entry.mode !== mode)) continue;
+      if (!entry.room.hasSpace()) continue;
       const humans = entry.room.humanCount();
       if (humans > bestHumans) {
         best = entry;
@@ -324,6 +393,22 @@ export class Rooms implements Lobby {
       }
     }
     return best;
+  }
+
+  /** Open private rooms that `creator` opened. */
+  private privateRoomsOf(creator: string): number {
+    let n = 0;
+    for (const entry of this.rooms.values()) {
+      if (entry.room.isPrivate && entry.creator === creator) n++;
+    }
+    return n;
+  }
+
+  /** Room slots a new room could take without closing an occupied room. */
+  private freeSlots(): number {
+    let empty = 0;
+    for (const entry of this.rooms.values()) if (entry.seats.size === 0) empty++;
+    return this.maxRooms - this.rooms.size + empty;
   }
 
   private newCode(): string {
@@ -343,26 +428,67 @@ export class Rooms implements Lobby {
     }
   }
 
-  /** A new room, or null at the room cap (after closing an empty room to make space). */
-  private create(isPrivate: boolean): RoomEntry | null {
-    if (this.rooms.size >= this.maxRooms) {
-      const empty = [...this.rooms.values()].find((e) => e.seats.size === 0);
-      if (!empty) return null;
-      this.close(empty, CloseCode.NORMAL, 'room closed');
+  /**
+   * Opens a room, or returns null when every slot is taken. At the cap it first closes the room
+   * that has been empty longest; a public room may then reclaim a lonely private room.
+   */
+  private openRoom(isPrivate: boolean, mode: MatchMode, creator: string): RoomEntry | null {
+    if (this.rooms.size >= this.maxRooms && !this.closeEmptyRoom()) {
+      if (isPrivate || !this.reclaimLonelyRoom()) return null;
     }
     const code = this.newCode();
     const room = this.factory({
       code,
       isPrivate,
+      mode,
       botFill: this.botFill,
       seed: this.randomInt(0x1_0000_0000) >>> 0,
       now: this.now,
       log: this.log,
     });
-    const entry: RoomEntry = { room, code, seats: new Map(), emptySince: this.now() };
+    const now = this.now();
+    const entry: RoomEntry = {
+      room,
+      code,
+      mode,
+      creator,
+      seats: new Map(),
+      emptySince: now,
+      lonelySince: now,
+    };
     this.rooms.set(code, entry);
-    this.log.info(`room ${code} opened (${isPrivate ? 'private' : 'public'})`);
+    this.log.info(`room ${code} opened (${isPrivate ? 'private' : 'public'} ${mode})`);
     return entry;
+  }
+
+  /** Closes the room that has been empty longest; false if no room is empty. */
+  private closeEmptyRoom(): boolean {
+    let oldest: RoomEntry | undefined;
+    for (const entry of this.rooms.values()) {
+      if (entry.seats.size > 0 || entry.emptySince === null) continue;
+      if (oldest === undefined || entry.emptySince < (oldest.emptySince as number)) oldest = entry;
+    }
+    if (!oldest) return false;
+    this.close(oldest, CloseCode.NORMAL, 'room closed');
+    return true;
+  }
+
+  /**
+   * Closes the private room that has had at most one person in it for longest, if that has
+   * lasted `lonelyRoomMs`; false if there is none.
+   */
+  private reclaimLonelyRoom(): boolean {
+    const now = this.now();
+    let oldest: RoomEntry | undefined;
+    for (const entry of this.rooms.values()) {
+      const since = entry.lonelySince;
+      if (!entry.room.isPrivate || since === null || now - since < this.lonelyRoomMs) continue;
+      if (oldest === undefined || since < (oldest.lonelySince as number)) oldest = entry;
+    }
+    if (!oldest) return false;
+    this.metrics?.roomReclaimed();
+    this.close(oldest, CloseCode.NORMAL, 'room reclaimed');
+    return true;
   }
 
   private seat(entry: RoomEntry, link: ClientLink, name: string): JoinResult {
@@ -390,7 +516,7 @@ export class Rooms implements Lobby {
     const session = new SeatSession(this, rec);
     rec.session = session;
     entry.seats.set(slot, rec);
-    entry.emptySince = null;
+    this.occupancy(entry, now);
     this.tokens.set(token, rec);
     return { ok: true, session };
   }
@@ -428,7 +554,16 @@ export class Rooms implements Lobby {
     rec.link = null;
     this.tokens.delete(rec.token);
     rec.entry.seats.delete(rec.slot);
-    if (rec.entry.seats.size === 0) rec.entry.emptySince = this.now();
+    this.occupancy(rec.entry, this.now());
+  }
+
+  /** Updates `emptySince` and `lonelySince` after a seat was taken or freed. */
+  private occupancy(entry: RoomEntry, now: number): void {
+    const people = entry.seats.size;
+    if (people > 0) entry.emptySince = null;
+    else entry.emptySince ??= now;
+    if (people > 1) entry.lonelySince = null;
+    else entry.lonelySince ??= now;
   }
 
   private leaveRoom(rec: SeatRecord): void {
@@ -470,11 +605,7 @@ export class Rooms implements Lobby {
           link.close(CloseCode.AWAY_TOO_LONG, 'away too long');
         }
       }
-      if (entry.seats.size > 0) {
-        entry.emptySince = null;
-      } else if (entry.emptySince === null) {
-        entry.emptySince = now;
-      } else if (now - entry.emptySince >= this.emptyRoomMs) {
+      if (entry.emptySince !== null && now - entry.emptySince >= this.emptyRoomMs) {
         this.close(entry, CloseCode.NORMAL, 'empty');
       }
     }

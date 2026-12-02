@@ -19,6 +19,7 @@
  */
 import type { BakeNav } from './bake.ts';
 import type { Rng } from './rng.ts';
+import { hypot2 } from './vec.ts';
 
 /** A circle on the ground plane that limits a query; a `BakeArena` fits. */
 export interface NavCircle {
@@ -293,7 +294,7 @@ export class Nav {
   }
 
   private line(ax: number, az: number, bx: number, bz: number): boolean {
-    const n = Math.ceil(Math.hypot(bx - ax, bz - az) / (this.cell * 0.5));
+    const n = Math.ceil(hypot2(bx - ax, bz - az) / (this.cell * 0.5));
     for (let s = 0; s <= n; s++) {
       if (!this.open(ax + ((bx - ax) * s) / n, az + ((bz - az) * s) / n)) return false;
     }

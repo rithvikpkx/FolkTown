@@ -9,8 +9,8 @@
  * After the hello, binary frames are commands and pings and text frames are `away`, `back` and
  * `leave`. Token buckets drop what is over the rate limits:
  * - every frame: 120 a second, bursts of 30, checked before decoding;
- * - new commands: one per tick, bursts of 15 (seqs at or below the last one passed on are
- *   dropped first, free; of the new ones, the newest are kept);
+ * - new commands: one per tick, bursts of `COMMAND_BURST` (30). Seqs that aren't `seqAfter` the
+ *   last one passed on are dropped first, free; of the new ones, the newest are kept;
  * - pings: 2 a second, bursts of 8; answered here with a pong;
  * - `away` and `back`: 2 a second, bursts of 10 (`leave` is never dropped).
  * More than 30 dropped items in each of 5 seconds running is a flood: 4007. A burst after a
@@ -41,6 +41,7 @@ import {
   PINGS_PER_SECOND,
   parseClientMessage,
   type ServerMessage,
+  seqAfter,
   type WireCommand,
   Writer,
 } from '@folktown/shared/net';
@@ -428,7 +429,7 @@ export class Connection implements ClientLink {
     const cmds = this.frame.commands;
     const count = this.frame.commandCount;
     let first = 0;
-    while (first < count && (((cmds[first] as WireCommand).seq - this.lastSeq) | 0) <= 0) first++;
+    while (first < count && !seqAfter((cmds[first] as WireCommand).seq, this.lastSeq)) first++;
     const fresh = count - first;
     if (fresh <= 0) return;
     this.lastSeq = (cmds[count - 1] as WireCommand).seq;

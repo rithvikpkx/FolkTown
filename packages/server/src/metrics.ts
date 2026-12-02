@@ -4,6 +4,7 @@
  * once a minute.
  */
 import type { Logger } from './log.ts';
+import { every, systemClock, type TickerClock } from './ticker.ts';
 
 /** Ticks kept for the tick-time statistics: one minute at 60 Hz. */
 export const TICK_WINDOW = 3600;
@@ -45,6 +46,8 @@ export interface MetricsSnapshot {
   };
   /** Rooms closed because their step threw. */
   roomErrors: number;
+  /** Lonely private rooms closed to make space for a public room. */
+  roomsReclaimed: number;
 }
 
 interface Counters {
@@ -76,6 +79,7 @@ export class Metrics {
   dropped = 0;
   accepted = 0;
   roomErrors = 0;
+  roomsReclaimed = 0;
   readonly rejected = new Map<string, number>();
   readonly closed = new Map<string, number>();
 
@@ -141,6 +145,15 @@ export class Metrics {
     this.roomErrors++;
   }
 
+  roomReclaimed(): void {
+    this.roomsReclaimed++;
+  }
+
+  /** Whole seconds since construction, on the injected clock. */
+  uptimeS(): number {
+    return Math.round((this.now() - this.startedAt) / 1000);
+  }
+
   tickStats(): TickStats {
     const n = this.filled;
     if (n === 0) return { samples: 0, avgMs: 0, p99Ms: 0, maxMs: 0 };
@@ -160,7 +173,7 @@ export class Metrics {
 
   snapshot(): MetricsSnapshot {
     return {
-      uptimeS: Math.round((this.now() - this.startedAt) / 1000),
+      uptimeS: this.uptimeS(),
       ticks: {
         count: this.ticks,
         late: this.lateTicks,
@@ -180,6 +193,7 @@ export class Metrics {
         closed: record(this.closed),
       },
       roomErrors: this.roomErrors,
+      roomsReclaimed: this.roomsReclaimed,
     };
   }
 
@@ -206,11 +220,14 @@ export class Metrics {
     );
   }
 
-  /** Logs `logLine` every `everyMs`. Returns a function that stops it. */
-  startLogging(log: Logger, everyMs: number, gauges: () => Gauges): () => void {
-    const timer = setInterval(() => log.info(this.logLine(gauges())), everyMs);
-    timer.unref();
-    return () => clearInterval(timer);
+  /** Logs `logLine` every `everyMs` on `clock`'s timers. Returns a function that stops it. */
+  startLogging(
+    log: Logger,
+    everyMs: number,
+    gauges: () => Gauges,
+    clock: TickerClock = systemClock,
+  ): () => void {
+    return every(clock, everyMs, () => log.info(this.logLine(gauges())));
   }
 
   private counters(): Counters {

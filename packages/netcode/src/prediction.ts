@@ -3,15 +3,16 @@
  *
  * Every command is stepped locally the moment it is produced, with exactly what the server will
  * run: the command as the server decodes it (`quantizeCommand`), the same tuning, and the weapon
- * rng seeded `(matchSeed, playerId, seq)`. A ring of the last 128 commands keeps each command and
+ * rng seeded `(matchSeed, ownSlot, seq)`. A ring of the last 128 commands keeps each command and
  * the state it produced (`writePlayerState` bytes).
  *
  * On each snapshot, the own state the server sent for `ack` is compared with the state predicted
- * for `ack`. Equal bytes mean the prediction was right: nothing changes. Otherwise the predicted
- * state is reset to the server's and the commands after `ack` are replayed at once (their events
- * suppressed, since they already played). The simulated state is corrected immediately; what is
- * drawn blends from the old position to the new over 100 ms, unless the correction is over 2 m or
- * the snapshot says teleport, which snap.
+ * for `ack`: the discrete fields exactly and the continuous ones within 1e-6 (the sim's determinism
+ * contract; JavaScriptCore can differ from V8 by an ulp). A match means the prediction was right:
+ * nothing changes. Otherwise the predicted state is reset to the server's and the commands after
+ * `ack` are replayed at once (their events suppressed, since they already played). The simulated
+ * state is corrected immediately; what is drawn blends from the old position to the new over
+ * 100 ms, unless the correction is over 2 m or the snapshot says teleport, which snap.
  */
 
 import {
@@ -44,7 +45,8 @@ export interface PredictorOptions {
   world: MoveWorld;
   tuning?: Readonly<Tuning>;
   matchSeed?: number;
-  playerId?: number;
+  /** The own seat slot (the welcome's `id`), which seeds the weapon rng. */
+  ownSlot?: number;
   /** How long a correction takes to blend out of the drawn position, ms (100). */
   blendMs?: number;
   /** Corrections larger than this snap instead of blending, m (2). */
@@ -63,8 +65,28 @@ class Entry {
   hasState = false;
 }
 
-function sameBytes(a: Uint8Array, b: DataView, length: number): boolean {
-  for (let i = 0; i < length; i++) if (a[i] !== b.getUint8(i)) return false;
+/**
+ * The own state opens with 13 little-endian f64 fields: pos, vel, eye, health, fallSpeed, stride
+ * and lastSafe (the layout table in sim state.ts). The rest (counters, flags and the weapon block)
+ * is discrete.
+ */
+const CONTINUOUS_BYTES = 13 * 8;
+/** Continuous fields this close to the server's agree, per field (the sim's 1e-6 m contract). */
+export const AGREE_TOLERANCE = 1e-6;
+
+/**
+ * Whether two own-state blocks (`writePlayerState` layout, `length` bytes) agree: the discrete
+ * bytes exactly, each f64 field within `AGREE_TOLERANCE`.
+ */
+export function sameState(a: DataView, b: DataView, length: number): boolean {
+  if (length < CONTINUOUS_BYTES) return false;
+  for (let o = 0; o < CONTINUOUS_BYTES; o += 8) {
+    if (a.getUint32(o, true) === b.getUint32(o, true)) {
+      if (a.getUint32(o + 4, true) === b.getUint32(o + 4, true)) continue;
+    }
+    if (!(Math.abs(a.getFloat64(o, true) - b.getFloat64(o, true)) <= AGREE_TOLERANCE)) return false;
+  }
+  for (let i = CONTINUOUS_BYTES; i < length; i++) if (a.getUint8(i) !== b.getUint8(i)) return false;
   return true;
 }
 
@@ -96,7 +118,7 @@ export class Predictor {
   world: MoveWorld;
   tuning: Readonly<Tuning>;
   matchSeed: number;
-  playerId: number;
+  ownSlot: number;
   weapons: boolean;
   blendMs: number;
   snapDistance: number;
@@ -115,7 +137,7 @@ export class Predictor {
     this.world = options.world;
     this.tuning = options.tuning ?? DEFAULT_TUNING;
     this.matchSeed = options.matchSeed ?? 0;
-    this.playerId = options.playerId ?? 0;
+    this.ownSlot = options.ownSlot ?? 0;
     this.weapons = options.weapons ?? true;
     this.blendMs = options.blendMs ?? 100;
     this.snapDistance = options.snapDistance ?? 2;
@@ -155,7 +177,8 @@ export class Predictor {
    * Applies the server's own state for command `ack` (`own`: `ownLength` bytes laid out by
    * `writePlayerState`). Returns the prediction error at `ack` in metres: 0 when the prediction
    * matched, NaN when it can't be measured (no own state, nothing predicted for `ack`, or a
-   * teleport).
+   * teleport). After a correction the server's state counts as the state at `ack`, so a repeat of
+   * it (the server held the player still) agrees; `ack` 0 stands for the state before any command.
    */
   reconcile(
     ack: number,
@@ -168,12 +191,17 @@ export class Predictor {
     this.lastSnapped = false;
     if (ownLength !== PLAYER_STATE_BYTES) return Number.NaN;
     this.ackSeq = ack;
-    const e = ack > 0 ? (this.ring[ack & MASK] as Entry) : null;
-    const entry = e !== null && e.seq === ack && e.hasState ? e : null;
-    if (!teleport && this.hasState && entry !== null && sameBytes(entry.bytes, own, ownLength)) {
-      this.lastError = 0;
-      this.errors.add(0);
-      return 0;
+    // The state at `ack`: predicted, or the server's from an earlier correction. Seq 0 is the
+    // state before any command, known only from the server.
+    const base = this.ring[ack & MASK] as Entry;
+    const known = base.seq === ack && base.hasState;
+    const entry = known && ack > 0 ? base : null;
+    if (!teleport && this.hasState && known && sameState(base.view, own, ownLength)) {
+      // The server agrees (an ulp or so off counts as exact: no correction, error 0). Nothing is
+      // predicted for seq 0, so there is no error to measure.
+      this.lastError = ack > 0 ? 0 : Number.NaN;
+      if (ack > 0) this.errors.add(0);
+      return this.lastError;
     }
 
     const s = this.state;
@@ -195,6 +223,13 @@ export class Predictor {
       s.pitch = entry.cmd.pitch;
     }
     this.hasState = true;
+    // Keep the server's state as the state at `ack` (seq 0: before any command), unless the slot
+    // already holds a newer command.
+    if (base.seq === ack || (ack === 0 && base.seq < 0)) {
+      base.seq = ack;
+      for (let i = 0; i < ownLength; i++) base.bytes[i] = own.getUint8(i);
+      base.hasState = true;
+    }
 
     // Replay the commands the server has not applied yet.
     let seq = (ack + 1) >>> 0;
@@ -286,7 +321,8 @@ export class Predictor {
   private blendWeight(nowMs: number): number {
     if (this.blendMs <= 0) return 0;
     const w = 1 - (nowMs - this.offAt) / this.blendMs;
-    // NaN (no time yet) counts as fully blended out.
+    // NaN (no time yet) counts as fully blended out, which Math.max would not do.
+    // biome-ignore lint/complexity/useMathMinMax: NaN must map to 0
     return !(w > 0) ? 0 : w >= 1 ? 1 : w;
   }
 
@@ -298,7 +334,7 @@ export class Predictor {
         this.state,
         cmd,
         this.tuning,
-        this.rng.seed(this.matchSeed, this.playerId, cmd.seq),
+        this.rng.seed(this.matchSeed, this.ownSlot, cmd.seq),
         ev,
       );
     }

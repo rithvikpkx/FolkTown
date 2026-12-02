@@ -3,7 +3,8 @@
  * drift with timer jitter or step time. After a stall it runs at most `maxCatchUp` overdue ticks
  * in one wake and skips the rest of the backlog, so a long pause can't snowball.
  *
- * The clock and timers are injected, so tests run it on a fake clock.
+ * The clock and timers are injected, so tests run it on a fake clock. `every` runs the server's
+ * other repeating jobs (keepalive, the metrics log) on the same clock.
  */
 
 /** Monotonic milliseconds and one-shot timers. */
@@ -18,6 +19,26 @@ export const systemClock: TickerClock = {
   setTimeout: (fn, ms) => setTimeout(fn, ms),
   clearTimeout: (handle) => clearTimeout(handle as ReturnType<typeof setTimeout>),
 };
+
+/**
+ * Calls `fn` every `ms` on `clock`'s timers until the returned function is called. Each run arms
+ * the next before calling `fn`, so an `fn` that throws doesn't end the chain; the period counts
+ * from each run, so it may stretch by timer lateness but never bunches up.
+ */
+export function every(clock: TickerClock, ms: number, fn: () => void): () => void {
+  let timer: unknown = null;
+  let stopped = false;
+  const run = (): void => {
+    timer = stopped ? null : clock.setTimeout(run, ms);
+    if (!stopped) fn();
+  };
+  timer = clock.setTimeout(run, ms);
+  return () => {
+    stopped = true;
+    if (timer !== null) clock.clearTimeout(timer);
+    timer = null;
+  };
+}
 
 export interface TickerOptions {
   /** Runs one tick: every room's step. Errors are passed to `onError`; the loop carries on. */

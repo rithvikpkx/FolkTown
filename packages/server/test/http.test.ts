@@ -20,8 +20,9 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import { type ClientOptions, WebSocket } from 'ws';
 import { loadConfig } from '../src/config.ts';
 import { createStubRoomFactory } from '../src/contracts.ts';
-import { silentLogger } from '../src/log.ts';
+import { type Logger, silentLogger } from '../src/log.ts';
 import { type RunningServer, type ServerOptions, startServer } from '../src/server.ts';
+import type { TickerClock } from '../src/ticker.ts';
 
 const WORLD = 'ab'.repeat(32);
 const ORIGIN = 'http://localhost:5173';
@@ -125,6 +126,45 @@ async function rawUpgrade(
   const data = () => Buffer.concat(chunks);
   await vi.waitFor(() => expect(data().includes('\r\n\r\n')).toBe(true));
   return { socket, data };
+}
+
+/** A clock that moves only when told, running the timers that fall due on the way. */
+class ManualClock implements TickerClock {
+  t = 1_000_000;
+  private timers: { at: number; fn: () => void; id: number }[] = [];
+  private nextId = 1;
+
+  now(): number {
+    return this.t;
+  }
+
+  setTimeout(fn: () => void, ms: number): unknown {
+    const id = this.nextId++;
+    this.timers.push({ at: this.t + ms, fn, id });
+    return id;
+  }
+
+  clearTimeout(handle: unknown): void {
+    this.timers = this.timers.filter((x) => x.id !== handle);
+  }
+
+  /** How far ahead each pending timer falls due, soonest first. */
+  pending(): number[] {
+    return this.timers.map((x) => x.at - this.t).sort((a, b) => a - b);
+  }
+
+  advance(ms: number): void {
+    const end = this.t + ms;
+    for (;;) {
+      this.timers.sort((a, b) => a.at - b.at || a.id - b.id);
+      const next = this.timers[0];
+      if (next === undefined || next.at > end) break;
+      this.timers.shift();
+      this.t = next.at;
+      next.fn();
+    }
+    this.t = end;
+  }
 }
 
 describe('http endpoints', () => {
@@ -370,6 +410,35 @@ describe('drain', () => {
     await vi.waitFor(() => expect(raw.socket.destroyed || raw.socket.readableEnded).toBe(true));
     await expect(fetch(`http://127.0.0.1:${s.port}/healthz`)).rejects.toThrow();
     server = undefined;
+  });
+});
+
+describe('injected clock', () => {
+  it('times uptime, the keepalive and the metrics log, and drain stops them', async () => {
+    const clock = new ManualClock();
+    const lines: string[] = [];
+    const log: Logger = { ...silentLogger, info: (msg) => lines.push(msg) };
+    const s = await startServer(loadConfig({ HOST: '127.0.0.1', SERVER_PORT: '0' }), log, {
+      roomFactory: createStubRoomFactory(),
+      worldHash: WORLD,
+      clock,
+      ticker: false,
+      metricsLogMs: 60_000,
+    });
+    server = s;
+    const logged = () => lines.filter((line) => line.startsWith('metrics:')).length;
+    expect(clock.pending()).toEqual([15_000, 60_000]);
+    expect(s.health().uptimeS).toBe(0);
+    clock.advance(59_999);
+    expect(logged()).toBe(0);
+    clock.advance(1);
+    expect(logged()).toBe(1);
+    expect(s.health().uptimeS).toBe(60);
+    expect(s.status()).toContain(', up 60 s,');
+    expect(clock.pending()).toEqual([15_000, 60_000]);
+    await s.drain();
+    server = undefined;
+    expect(clock.pending()).toEqual([]);
   });
 });
 

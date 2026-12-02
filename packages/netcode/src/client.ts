@@ -215,6 +215,7 @@ export class NetClient {
   private readonly correctionOut: Vec3 = { x: 0, y: 0, z: 0 };
   private notices: Notice[] = [];
   private seq = 0;
+  // Ticks owed to the command stream, fractional (whole ticks stay exact after a refill).
   private acc = 0;
   private lastUpdate = Number.NaN;
   // The next produce adds no elapsed time (the queue was just refilled).
@@ -302,8 +303,7 @@ export class NetClient {
 
   /** Where to draw the local player this frame (feet), between ticks and with blending. */
   renderPosition(out: Vec3): Vec3 {
-    const tickMs = this.clock.tickMs;
-    const alpha = Math.min(1, Math.max(0, this.acc / tickMs));
+    const alpha = Math.min(1, Math.max(0, this.acc));
     return this.predictor.renderPosition(alpha, this.lastUpdate, out);
   }
 
@@ -437,7 +437,7 @@ export class NetClient {
     const p = this.predictor;
     p.tuning = this.tuning;
     p.matchSeed = msg.match.seed >>> 0;
-    p.playerId = msg.id;
+    p.ownSlot = msg.id;
     if (resumed) p.clearCommands();
     else p.reset();
     if (!resumed) {
@@ -469,7 +469,9 @@ export class NetClient {
   private onSnapshot(s: Snapshot, nowMs: number): void {
     this.lastHeard = nowMs;
     this.winSnaps++;
-    this.clock.onSnapshot(s.tick, s.queue, s.starved && s.ack > 0 && !this.isAway, nowMs);
+    // Starvation reported by the burst that ends a stall is not jitter a deeper queue would absorb.
+    const starved = s.starved && s.ack > 0 && !this.isAway && !this.stalled;
+    this.clock.onSnapshot(s.tick, s.queue, starved, nowMs);
     let respawned = 0;
     for (let i = 0; i < s.eventCount; i++) {
       const ev = s.events[i] as NetEvent;
@@ -551,11 +553,11 @@ export class NetClient {
       this.dtReset = false;
       dt = 0;
     }
-    this.acc += dt * this.clock.dilation;
+    this.acc += (dt * this.clock.dilation) / tickMs;
     this.skipPending += this.clock.backlogSkip(nowMs);
     let n = 0;
-    while (this.acc >= tickMs && n < this.maxTicks) {
-      this.acc -= tickMs;
+    while (this.acc >= 1 && n < this.maxTicks) {
+      this.acc -= 1;
       if (this.skipPending > 0 || this.predictor.pending >= COMMAND_RING - 1) {
         if (this.skipPending > 0) this.skipPending--;
         this.stats.skippedTicks++;
@@ -564,9 +566,9 @@ export class NetClient {
       this.makeCommand(this.cmds[n] as Command, nowMs);
       n++;
     }
-    if (this.acc >= tickMs) {
-      const dropped = Math.floor(this.acc / tickMs);
-      this.acc -= dropped * tickMs;
+    if (this.acc >= 1) {
+      const dropped = Math.floor(this.acc);
+      this.acc -= dropped;
       this.stats.skippedTicks += dropped;
     }
     if (n > 0) this.send(encodeCommands(this.writer, this.cmds, n));
@@ -594,7 +596,7 @@ export class NetClient {
   /** Refill the server queue from empty: produce the target depth at once. */
   private restartQueue(nowMs: number): void {
     this.clock.resetQueue(nowMs);
-    this.acc = this.clock.prefill * this.clock.tickMs;
+    this.acc = this.clock.prefill;
     this.dtReset = true;
     this.skipPending = 0;
   }

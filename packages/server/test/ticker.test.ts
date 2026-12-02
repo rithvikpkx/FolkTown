@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { Ticker, type TickerClock } from '../src/ticker.ts';
+import { every, Ticker, type TickerClock } from '../src/ticker.ts';
 
 /** A clock that only moves when told to, firing timers in time order. */
 class FakeClock implements TickerClock {
@@ -185,5 +185,34 @@ describe('Ticker', () => {
 
   it('rejects a bad rate', () => {
     expect(() => new Ticker({ step() {}, hz: 0 })).toThrow(RangeError);
+  });
+});
+
+describe('every', () => {
+  it('runs on the clock until stopped', () => {
+    const clock = new FakeClock();
+    const at: number[] = [];
+    const stop = every(clock, 1000, () => at.push(clock.now()));
+    clock.advance(3500);
+    expect(at).toEqual([1000, 2000, 3000]);
+    stop();
+    expect(clock.pending).toBe(0);
+    clock.advance(5000);
+    expect(at).toHaveLength(3);
+  });
+
+  it('keeps going when a run throws, and stops from inside a run', () => {
+    const clock = new FakeClock();
+    let runs = 0;
+    const stop = every(clock, 10, () => {
+      runs++;
+      if (runs === 2) throw new Error('boom');
+      if (runs === 4) stop();
+    });
+    expect(() => clock.advance(25)).toThrow('boom');
+    expect(clock.pending).toBe(1);
+    clock.advance(100);
+    expect(runs).toBe(4);
+    expect(clock.pending).toBe(0);
   });
 });

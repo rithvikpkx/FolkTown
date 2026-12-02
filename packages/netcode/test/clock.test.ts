@@ -173,8 +173,14 @@ describe('queue target', () => {
     expect(sc.prefill).toBe(3);
   });
 
-  it('widens by twice the snapshot jitter, up to six', () => {
-    const sc = new ServerClock();
+  it('ignores the snapshot jitter by default, and widens by jitterGain times it, up to six', () => {
+    const steady = new ServerClock();
+    steady.start(0, 0);
+    feed(steady, 2, 200, (k) => 40 + (k % 2 === 0 ? -10 : 10));
+    expect(steady.jitterMs).toBeCloseTo(20, 2);
+    expect(steady.queueTarget).toBeCloseTo(2, 9);
+
+    const sc = new ServerClock({ jitterGain: 2 });
     sc.start(0, 0);
     // Arrivals alternately 10 ms early and late: every interval is off by 20 ms.
     feed(sc, 2, 200, (k) => 40 + (k % 2 === 0 ? -10 : 10));
@@ -182,7 +188,7 @@ describe('queue target', () => {
     expect(sc.queueTarget).toBeCloseTo(2 + 40 / T, 2);
     expect(sc.prefill).toBe(Math.round(2 + 40 / T) + 1);
 
-    const wild = new ServerClock();
+    const wild = new ServerClock({ jitterGain: 2 });
     wild.start(0, 0);
     feed(wild, 2, 200, (k) => 100 + (k % 2 === 0 ? -60 : 60));
     expect(wild.queueTarget).toBe(6);
@@ -428,9 +434,8 @@ describe('queue steering against a simulated server', () => {
       expect(r.dilation).toBeGreaterThanOrEqual(0.97);
       expect(r.dilation).toBeLessThanOrEqual(1.03);
     }
-    // About 2 + 2·6.7/16.7 = 2.8 commands for ±10 ms of jitter.
-    expect(sim.clock.queueTarget).toBeGreaterThan(2.4);
-    expect(sim.clock.queueTarget).toBeLessThan(3.4);
+    // Two commands: ±10 ms of jitter needs no more.
+    expect(sim.clock.queueTarget).toBeCloseTo(2, 9);
     expect(sim.starved.filter((t) => t > 2000)).toEqual([]);
     expect(sim.skipped).toBe(0);
     expect(sim.dropped).toBe(0);
@@ -462,8 +467,8 @@ describe('queue steering against a simulated server', () => {
   it('skips the burst after a 400 ms uplink stall instead of draining it at 3%', () => {
     const sim = simulateQueue({ seconds: 30, seed: 9, steps: [{ at: 10_000, upStallMs: 400 }] });
     expect(sim.skipped).toBeGreaterThan(8);
-    // Within a second the depth is down near the target, which the starvation raised to about
-    // 5.5 and which then decays back over about 12 s.
+    // Within a second the depth is down near the target, which the starvation raised to 5 and
+    // which then decays back over 12 s.
     for (const r of rowsBetween(sim.rows, 11_000, 30_000)) expect(r.depth).toBeLessThanOrEqual(10);
     expect(steering(rowsBetween(sim.rows, 14_000, 30_000)).mean).toBeLessThan(0.5);
     expect(sim.clock.queueTarget).toBeLessThan(3.2);

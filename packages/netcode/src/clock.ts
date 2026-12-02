@@ -10,13 +10,16 @@
  * in every snapshot. Commands are produced at `1/tickMs × dilation`, where dilation stays within
  * ±3% and steers the smoothed depth toward
  *
- *   target = clamp(2 + 2·J/tickMs + starveBoost, 2, 6) commands,
+ *   target = clamp(2 + jitterGain·J/tickMs + starveBoost, 2, 6) commands,
  *
- * J being the snapshot interarrival jitter (RFC 3550). Two commands (33 ms) absorb a typical
- * network's jitter; the jitter term widens the cushion when arrivals are uneven, and each starved
- * tick the server reports adds 0.5 (up to 3, decaying 0.25 per second). A backlog six or more
- * commands over the target (after a network stall) is dropped at once by skipping ticks instead
- * of draining it at 3%.
+ * J being the snapshot interarrival jitter (RFC 3550) and jitterGain 0 by default. Two commands
+ * (33 ms) ride out the jitter of rttLag(80, 20) and rttLag(150, 40) without a starved tick
+ * (NetClient against the fake server, 10 minutes each; a gain of 2 would add 0.8 and 1.6 commands
+ * there for nothing). Spikes are met by the boost instead: each starved snapshot the server reports
+ * adds 0.5 (up to 3, decaying 0.25 per second). A short starve costs little, as the server holds
+ * the player still and the prediction stays exact, while each command of cushion delays every
+ * input and lengthens every rewind by a tick. A backlog six or more commands over the target (after
+ * a network stall) is dropped at once by skipping ticks instead of draining it at 3%.
  */
 
 export interface ServerClockOptions {
@@ -32,6 +35,8 @@ export interface ServerClockOptions {
   samples?: number;
   /** Queue depth target without jitter, commands (2). */
   baseQueueTarget?: number;
+  /** Queue depth target added per tick of snapshot jitter, commands (0). */
+  jitterGain?: number;
   /** Largest queue depth target, commands (6). */
   maxQueueTarget?: number;
   /** Largest speed change, as a fraction (0.03). */
@@ -55,7 +60,7 @@ const BACKLOG_SKIP = 6;
 const MAX_RTT_MS = 10_000;
 
 function clamp(v: number, lo: number, hi: number): number {
-  return v < lo ? lo : v > hi ? hi : v;
+  return Math.min(hi, Math.max(lo, v));
 }
 
 export class ServerClock {
@@ -103,6 +108,7 @@ export class ServerClock {
       joinPingIntervalMs: options.joinPingIntervalMs ?? 100,
       samples: Math.max(1, options.samples ?? 8),
       baseQueueTarget: options.baseQueueTarget ?? 2,
+      jitterGain: options.jitterGain ?? 0,
       maxQueueTarget: options.maxQueueTarget ?? 6,
       maxDilation: options.maxDilation ?? 0.03,
     };
@@ -216,7 +222,7 @@ export class ServerClock {
     if (starved && settled) this.starveBoost = Math.min(STARVE_MAX, this.starveBoost + STARVE_STEP);
     const o = this.opts;
     this.queueTarget = clamp(
-      o.baseQueueTarget + (2 * this.jitterMs) / this.tickMs + this.starveBoost,
+      o.baseQueueTarget + (o.jitterGain * this.jitterMs) / this.tickMs + this.starveBoost,
       o.baseQueueTarget,
       o.maxQueueTarget,
     );

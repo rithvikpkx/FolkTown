@@ -13,15 +13,15 @@
  * then held. A respawn, an in-play change or a jump too large to be motion is never interpolated
  * across: the old pose holds until R reaches the new snapshot, then the view snaps. Players who
  * join appear once R reaches their first snapshot; players who leave stay until R passes their
- * last. Each view reports the attacks in the snapshots R crossed this frame (muzzle flashes),
+ * last. Each view reports the attacks in the snapshots R crossed this frame (attack effects),
  * except after a jump of R and for snapshots over 15 ticks behind R, which are stale.
  *
  * Commands carry `viewTick` = R (unrounded) at the moment their input was sampled, so the server
  * rewinds the others to exactly the poses this client drew.
  */
 
-/** Seats in a Room, and the size of every per-player array. */
-const SLOTS = 16;
+import { MAX_PLAYERS } from '@folktown/shared/net';
+
 /** Fastest plausible motion between snapshots, m/s; anything faster is a teleport. */
 const MAX_SPEED = 40;
 /** Render clock rate change per tick of error, and its limit. */
@@ -75,7 +75,7 @@ export interface RemoteView {
   reloading: boolean;
   protection: boolean;
   /**
-   * Attacks in the snapshots R crossed since the last `sample`: muzzle flashes to play now. A jump
+   * Attacks in the snapshots R crossed since the last `sample`: attack effects to play now. A jump
    * of R plays none, and snapshots over 15 ticks (250 ms) behind R are stale.
    */
   attacks: number;
@@ -104,15 +104,15 @@ export interface InterpolatorOptions {
 
 class Frame {
   tick = 0;
-  readonly present = new Uint8Array(SLOTS);
+  readonly present = new Uint8Array(MAX_PLAYERS);
   /** 1: don't interpolate into this frame from the previous one. */
-  readonly snap = new Uint8Array(SLOTS);
-  readonly flags = new Uint8Array(SLOTS);
-  readonly weapon = new Uint8Array(SLOTS);
-  readonly attacks = new Uint8Array(SLOTS);
-  readonly pos = new Float64Array(SLOTS * 3);
-  readonly yaw = new Float64Array(SLOTS);
-  readonly pitch = new Float64Array(SLOTS);
+  readonly snap = new Uint8Array(MAX_PLAYERS);
+  readonly flags = new Uint8Array(MAX_PLAYERS);
+  readonly weapon = new Uint8Array(MAX_PLAYERS);
+  readonly attacks = new Uint8Array(MAX_PLAYERS);
+  readonly pos = new Float64Array(MAX_PLAYERS * 3);
+  readonly yaw = new Float64Array(MAX_PLAYERS);
+  readonly pitch = new Float64Array(MAX_PLAYERS);
 }
 
 function createView(slot: number): RemoteView {
@@ -144,7 +144,7 @@ function wrapAngle(a: number): number {
 }
 
 function clamp(v: number, lo: number, hi: number): number {
-  return v < lo ? lo : v > hi ? hi : v;
+  return Math.min(hi, Math.max(lo, v));
 }
 
 export class Interpolator {
@@ -169,7 +169,7 @@ export class Interpolator {
   private lastNow = Number.NaN;
   private crossedTick = Number.NEGATIVE_INFINITY;
   private underrun = false;
-  private readonly wasVisible = new Uint8Array(SLOTS);
+  private readonly wasVisible = new Uint8Array(MAX_PLAYERS);
 
   constructor(options: InterpolatorOptions = {}) {
     this.opts = {
@@ -184,7 +184,7 @@ export class Interpolator {
     this.intervalTicks = this.opts.snapshotIntervalTicks;
     this.delayMs = this.targetDelay(0);
     this.frames = Array.from({ length: this.opts.capacity }, () => new Frame());
-    this.views = Array.from({ length: SLOTS }, (_, slot) => createView(slot));
+    this.views = Array.from({ length: MAX_PLAYERS }, (_, slot) => createView(slot));
   }
 
   /** The tick other players are drawn at (fractional); NaN before the first snapshot. */
@@ -266,7 +266,7 @@ export class Interpolator {
     for (let i = 0; i < n; i++) {
       const p = players[i] as RemoteSample;
       const s = p.slot;
-      if (!(s >= 0 && s < SLOTS) || s === this.ownSlot) continue;
+      if (!(s >= 0 && s < MAX_PLAYERS) || s === this.ownSlot) continue;
       f.present[s] = 1;
       f.pos[s * 3] = p.x;
       f.pos[s * 3 + 1] = p.y;
@@ -284,7 +284,7 @@ export class Interpolator {
     }
     if (prev !== null) {
       const reach = 1 + MAX_SPEED * (tick - prev.tick) * (this.tickMs / 1000);
-      for (let s = 0; s < SLOTS; s++) {
+      for (let s = 0; s < MAX_PLAYERS; s++) {
         if (f.present[s] === 0) continue;
         if (prev.present[s] === 0) {
           f.snap[s] = 1;
@@ -353,7 +353,7 @@ export class Interpolator {
       if (f.tick <= this.crossedTick || f.tick > r) continue;
       if (f.tick > crossed) crossed = f.tick;
       if (jumped || f.tick <= r - SNAP_TICKS) continue;
-      for (let s = 0; s < SLOTS; s++) {
+      for (let s = 0; s < MAX_PLAYERS; s++) {
         if (f.present[s] === 1) (this.views[s] as RemoteView).attacks += f.attacks[s] as number;
       }
     }
@@ -372,7 +372,7 @@ export class Interpolator {
       this.underruns++;
     }
 
-    for (let s = 0; s < SLOTS; s++) {
+    for (let s = 0; s < MAX_PLAYERS; s++) {
       const v = this.views[s] as RemoteView;
       const shown = s !== this.ownSlot && this.pose(v, s, ia, r, r0);
       v.visible = shown;

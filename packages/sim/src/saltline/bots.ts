@@ -11,17 +11,17 @@
  *   and view cone; hearing reads opponents' `weapon.sinceAttack`; damage reveals the attacker.
  *   Protected players (spawn protection) are never targets.
  * - Behaviour, as the original: roam on the nav grid, investigate sounds and damage, engage a target
- *   that stays in sight for the reaction time (move to a firing position, aim, raise, attack in
+ *   that stays in sight for the reaction time (move to an attack spot, aim, raise, attack in
  *   bursts, strafe between bursts, relocate), search where the target was last seen. A
  *   `BotDirector` limits how many bots attack one target at once and rallies teammates.
  * - Online additions: real weapons (a burst is a held attack; reloads and the sidearm are buttons),
  *   staying inside the arena (goals and paths are kept off its edge, and a bot near the edge walks
- *   back in), roaming the whole arena instead of patrolling, hunting toward recent gunfire, and
+ *   back in), roaming the whole arena instead of patrolling, heading toward recent attacks, and
  *   facing a target it sees during the reaction time instead of its walk.
  * - Deterministic: every random draw comes from the bot's own `Rng`, seeded from (seed, slot), in a
  *   fixed order; no clocks. Planning and steering don't allocate.
  */
-import { crouchAmount } from './hitbox.ts';
+import { BODY_BOTTOM, crouchAmount } from './hitbox.ts';
 import {
   createNavPath,
   createNavPoint,
@@ -34,6 +34,7 @@ import { Rng } from './rng.ts';
 import type { PlayerState } from './state.ts';
 import { DEFAULT_TUNING, type Tuning } from './tuning.ts';
 import { Btn, type Command, TICK_DT, type Vec3 } from './types.ts';
+import { hypot2 } from './vec.ts';
 import { currentAmmo, currentReserve, Slot, WeaponPhase, weaponDef } from './weapons.ts';
 
 /** What a bot is doing. */
@@ -48,7 +49,7 @@ export interface BotTune {
   /** Attacks per burst: `burst`, plus one with chance `burstExtra`. */
   burst: number;
   burstExtra: number;
-  /** From deciding to attack to the first attack (the rifle raise). */
+  /** From deciding to attack to the first attack (raising the weapon). */
   raise: number;
   /** Pause after a burst: cooldownMin + rnd x (cooldownMax - cooldownMin). */
   cooldownMin: number;
@@ -106,7 +107,7 @@ export interface BotTune {
   /** Chance a roam goal is near the opponent who attacked last (within `huntRadius`). */
   huntChance: number;
   huntRadius: number;
-  /** Paths, goals and firing positions stay this far inside the arena edge. */
+  /** Paths, goals and attack spots stay this far inside the arena edge. */
   navMargin: number;
   /** A bot this close to the arena edge walks back in, until `returnDepth` inside it. */
   edgeMargin: number;
@@ -115,7 +116,7 @@ export interface BotTune {
   hearTicks: number;
   /** Opponents checked for sight per look, besides the current target. */
   maxLooks: number;
-  /** A bot out of danger reloads below this fraction of a magazine. */
+  /** A bot out of danger reloads below this fraction of its weapon's `magSize`. */
   reloadFraction: number;
   /** A burst ends after this long even if not every attack happened. */
   burstTimeout: number;
@@ -263,8 +264,8 @@ const MOVE_SETTLE = 1.2;
 const MOVE_SETTLE_RATE = 0.8;
 const MOVE_GIVE_UP = 7;
 const MOVE_FACE = 14;
-/** The target moved this far from where the firing position was chosen (squared). */
-const FIRE_DRIFT2 = 49;
+/** The target moved this far from where the attack spot was chosen (squared). */
+const SPOT_DRIFT2 = 49;
 const CROUCH_CHANCE = 0.35;
 const STRAFE_MIN = 0.6;
 const STRAFE_JITTER = 1.1;
@@ -278,21 +279,21 @@ const AIM_WAIT = 3.5;
 const BURSTS_MIN = 2;
 const BURSTS_EXTRA = 0.4;
 
-// Choosing a firing position (the original's pickFire).
-const FIRE_RANDOM = 6;
-const FIRE_RING = 5;
-const FIRE_RING_SPREAD = 2.4;
-const FIRE_RING_BIAS = 1;
-const FIRE_COST_DIST = 0.8;
-const FIRE_COST_RAND = 3;
-const FIRE_CROWD = 3;
-const FIRE_CROWD_COST = 14;
-const FIRE_HIDDEN_COST = 22;
-const FIRE_EYE = 1.45;
+// Choosing an attack spot (the original's spot pick, enemies.js:2107).
+const SPOT_RANDOM = 6;
+const SPOT_RING = 5;
+const SPOT_RING_SPREAD = 2.4;
+const SPOT_RING_BIAS = 1;
+const SPOT_COST_DIST = 0.8;
+const SPOT_COST_RAND = 3;
+const SPOT_CROWD = 3;
+const SPOT_CROWD_COST = 14;
+const SPOT_HIDDEN_COST = 22;
+const SPOT_EYE = 1.45;
 
 // Aim and steering.
+/** Height above the feet that bots aim at on a standing player: high on the body volume. */
 const AIM_HEIGHT = 1.15;
-const AIM_CROUCH_DROP = 0.3;
 const SPEED_SPREAD = 0.3;
 const CROUCH_SPREAD = 0.8;
 const TURN_GAIN = 8;
@@ -342,9 +343,14 @@ function yawTo(fx: number, fz: number, tx: number, tz: number): number {
   return Math.atan2(fx - tx, fz - tz);
 }
 
-/** Height above a player's feet that bots aim at. */
-function aimHeight(p: Readonly<PlayerState>): number {
-  return AIM_HEIGHT - AIM_CROUCH_DROP * crouchAmount(p.eye);
+/**
+ * Height above a player's feet that bots aim at. Crouching lowers the body volume's top as far as
+ * it lowers the eye (hitbox.ts `bodySegment`), so the aim drops as far and stays on the same part
+ * of the body: about 0.52 m fully crouched with the default tuning, mid-volume.
+ */
+function aimHeight(p: Readonly<PlayerState>, m: Readonly<Tuning['move']>): number {
+  const drop = (m.standEye - m.crouchEye) * crouchAmount(p.eye, m.standEye, m.crouchEye);
+  return Math.max(AIM_HEIGHT - drop, BODY_BOTTOM);
 }
 
 function copyVec(dst: Vec3, src: Readonly<Vec3>): void {
@@ -466,7 +472,8 @@ export class Bot {
   bursts = 0;
   /** Seconds until the next burst may start. */
   cool = 0;
-  shots = 0;
+  /** Attacks planned for the current burst. */
+  burstSize = 0;
   wantCrouch = false;
   strafeT = 0;
   strafeDir = 0;
@@ -484,7 +491,7 @@ export class Bot {
   /** Feet and eye as of the last plan. */
   readonly pos: Vec3 = { x: 0, y: 0, z: 0 };
   readonly eye: Vec3 = { x: 0, y: 0, z: 0 };
-  /** Aim the bot steers (before recoil compensation), rad. */
+  /** Aim the bot steers (before taking out the weapon's spring offset), rad. */
   yaw = 0;
   pitch = 0;
   yawRate = 0;
@@ -498,9 +505,10 @@ export class Bot {
   planT = 0;
   waitT = 0;
   scan = 0;
-  readonly firePos: Vec3 = { x: 0, y: 0, z: 0 };
-  /** Where the target stood when the firing position was chosen. */
-  readonly firePlayer: Vec3 = { x: 0, y: 0, z: 0 };
+  /** Where the bot attacks from (feet). */
+  readonly attackSpot: Vec3 = { x: 0, y: 0, z: 0 };
+  /** Where the target stood when the attack spot was chosen. */
+  readonly spotTarget: Vec3 = { x: 0, y: 0, z: 0 };
   stuckT = 0;
   stuckCount = 0;
   /** Walking back in from the arena edge. */
@@ -510,10 +518,13 @@ export class Bot {
   retPlanT = 0;
 
   /** Holding attack for the current burst. */
-  firing = false;
-  fireSlot = 0;
-  fireAmmo = 0;
-  fired = 0;
+  attacking = false;
+  /** The weapon in hand when the burst started; a switch ends the burst. */
+  burstWeapon = 0;
+  /** `currentAmmo` at the burst's last count. */
+  burstAmmo = 0;
+  /** Attacks made so far in the current burst. */
+  burstCount = 0;
   jitterX = 0;
   jitterY = 0;
   jitterZ = 0;
@@ -624,7 +635,7 @@ export class Bot {
     this.moveT = 0;
     this.bursts = 0;
     this.cool = 0;
-    this.shots = 0;
+    this.burstSize = 0;
     this.wantCrouch = false;
     this.strafeT = 0;
     this.strafeDir = 0;
@@ -637,8 +648,8 @@ export class Bot {
     copyVec(this.pos, self.pos);
     copyVec(this.home, self.pos);
     copyVec(this.lastKnown, self.pos);
-    copyVec(this.firePos, self.pos);
-    copyVec(this.firePlayer, self.pos);
+    copyVec(this.attackSpot, self.pos);
+    copyVec(this.spotTarget, self.pos);
     this.eye.x = self.pos.x;
     this.eye.y = self.pos.y + self.eye;
     this.eye.z = self.pos.z;
@@ -658,8 +669,8 @@ export class Bot {
     this.retPath.length = 0;
     this.retWp = 0;
     this.retPlanT = 0;
-    this.firing = false;
-    this.fired = 0;
+    this.attacking = false;
+    this.burstCount = 0;
     this.face = Face.MOVE;
     this.moving = false;
     this.wantSpeed = 0;
@@ -672,7 +683,7 @@ export class Bot {
 
   private leavePlay(): void {
     this.alive = false;
-    this.firing = false;
+    this.attacking = false;
     this.los = false;
     this.hasGoal = false;
     this.moving = false;
@@ -750,7 +761,7 @@ export class Bot {
 
     // The arena edge.
     if (arena) {
-      const d = Math.hypot(this.pos.x - arena.x, this.pos.z - arena.z);
+      const d = hypot2(this.pos.x - arena.x, this.pos.z - arena.z);
       if (!this.returning && d > arena.radius - t.edgeMargin) {
         this.returning = true;
         this.retPlanT = 0;
@@ -759,7 +770,7 @@ export class Bot {
         d < Math.max(arena.radius * RETURN_END_MIN, arena.radius - t.returnDepth)
       ) {
         this.returning = false;
-        if (this.mode === BotMode.ENGAGE && this.engage === BotEngage.MOVE) this.pickFire(view);
+        if (this.mode === BotMode.ENGAGE && this.engage === BotEngage.MOVE) this.pickSpot(view);
         else this.hasGoal = false;
       }
     } else {
@@ -892,7 +903,7 @@ export class Bot {
       if (this.engage === BotEngage.RAISE || this.engage === BotEngage.BURST) {
         this.engage = BotEngage.MOVE;
       }
-      this.firing = false;
+      this.attacking = false;
       this.releaseToken();
     }
     this.mode = mode;
@@ -900,7 +911,7 @@ export class Bot {
     this.path.length = 0;
     this.wp = 0;
     this.waitT = 0;
-    if (mode === BotMode.ENGAGE && view) this.pickFire(view);
+    if (mode === BotMode.ENGAGE && view) this.pickSpot(view);
   }
 
   private roam(view: BotView, dt: number): void {
@@ -915,7 +926,7 @@ export class Bot {
     }
   }
 
-  /** A roam goal: near recent gunfire sometimes, else anywhere in the arena. */
+  /** A roam goal: near a recent attack sometimes, else anywhere in the arena. */
   private pickRoam(view: BotView): void {
     const t = this.tune;
     const c = this.limit;
@@ -957,7 +968,7 @@ export class Bot {
     const lk = this.lastKnown;
     this.face = Face.POINT;
     copyVec(this.facePoint, lk);
-    const d = Math.hypot(lk.x - this.pos.x, lk.z - this.pos.z);
+    const d = hypot2(lk.x - this.pos.x, lk.z - this.pos.z);
     if (d > INVESTIGATE_NEAR) {
       this.setGoal(lk.x, lk.z, false);
       this.follow(
@@ -981,7 +992,7 @@ export class Bot {
     dt: number,
   ): void {
     const t = this.tune;
-    const q = Math.hypot(tp.pos.x - this.pos.x, tp.pos.z - this.pos.z);
+    const q = hypot2(tp.pos.x - this.pos.x, tp.pos.z - this.pos.z);
     switch (this.engage) {
       case BotEngage.MOVE: {
         this.moveT += dt;
@@ -1002,10 +1013,10 @@ export class Bot {
           this.strafeT = 0;
           this.wantCrouch = this.rng.float() < CROUCH_CHANCE;
         } else {
-          const fx = tp.pos.x - this.firePlayer.x;
-          const fy = tp.pos.y - this.firePlayer.y;
-          const fz = tp.pos.z - this.firePlayer.z;
-          if (fx * fx + fy * fy + fz * fz > FIRE_DRIFT2) this.pickFire(view);
+          const fx = tp.pos.x - this.spotTarget.x;
+          const fy = tp.pos.y - this.spotTarget.y;
+          const fz = tp.pos.z - this.spotTarget.z;
+          if (fx * fx + fy * fy + fz * fz > SPOT_DRIFT2) this.pickSpot(view);
         }
         if (q < MOVE_FACE && this.los) this.face = Face.TARGET;
         break;
@@ -1023,7 +1034,7 @@ export class Bot {
         this.strafing = this.strafeDir !== 0;
         if (this.los) {
           if (q < t.rangeMin - TOO_CLOSE && this.esT > TOO_CLOSE_TIME) {
-            this.pickFire(view);
+            this.pickSpot(view);
           } else if (
             this.cool <= 0 &&
             Math.abs(wrap(yawTo(this.pos.x, this.pos.z, tp.pos.x, tp.pos.z) - this.yaw)) <
@@ -1035,7 +1046,7 @@ export class Bot {
             this.esT = t.raise;
           }
         } else if (this.noSeeT > AIM_LOST || this.esT > AIM_WAIT) {
-          this.pickFire(view);
+          this.pickSpot(view);
         }
         break;
       }
@@ -1050,7 +1061,7 @@ export class Bot {
         this.face = Face.TARGET;
         if (this.wantCrouch) this.held |= Btn.CROUCH;
         this.esT += dt;
-        if (!this.firing || this.esT > t.burstTimeout) this.endBurst(view);
+        if (!this.attacking || this.esT > t.burstTimeout) this.endBurst(view);
       }
     }
   }
@@ -1069,29 +1080,29 @@ export class Bot {
     const w = self.weapon;
     this.engage = BotEngage.BURST;
     this.esT = 0;
-    this.shots = Math.round(t.burst) + (this.rng.float() < t.burstExtra ? 1 : 0);
-    this.fired = 0;
-    this.fireSlot = w.slot;
-    this.fireAmmo = currentAmmo(w);
-    this.firing = this.fireAmmo > 0 && w.action === WeaponPhase.READY;
+    this.burstSize = Math.round(t.burst) + (this.rng.float() < t.burstExtra ? 1 : 0);
+    this.burstCount = 0;
+    this.burstWeapon = w.slot;
+    this.burstAmmo = currentAmmo(w);
+    this.attacking = this.burstAmmo > 0 && w.action === WeaponPhase.READY;
     this.rollJitter(self, tp);
   }
 
   private endBurst(view: BotView): void {
     const t = this.tune;
-    this.firing = false;
+    this.attacking = false;
     this.releaseToken();
     this.cool = t.cooldownMin + this.rng.float() * (t.cooldownMax - t.cooldownMin);
     this.bursts++;
     if (this.bursts >= BURSTS_MIN + (this.rng.float() < BURSTS_EXTRA ? 1 : 0)) {
-      this.pickFire(view);
+      this.pickSpot(view);
     } else {
       this.engage = BotEngage.COOL;
       this.esT = 0;
     }
   }
 
-  /** Aim error for the next attack (the original's per-shot jitter). */
+  /** Aim error for the next attack (the original's jitter, rolled for each attack). */
   private rollJitter(self: Readonly<PlayerState>, tp: Readonly<PlayerState> | null): void {
     const t = this.tune;
     const f =
@@ -1105,7 +1116,7 @@ export class Bot {
 
   /** Reload buttons: when a burst can't be finished, or below `reloadFraction` out of danger. */
   private reload(self: Readonly<PlayerState>): void {
-    if (this.firing) return;
+    if (this.attacking) return;
     if (
       this.mode === BotMode.ENGAGE &&
       (this.engage === BotEngage.RAISE || this.engage === BotEngage.BURST)
@@ -1114,7 +1125,8 @@ export class Bot {
     }
     const w = self.weapon;
     if (w.action !== WeaponPhase.READY) return;
-    const def = weaponDef(this.tuning.weapons, w.slot);
+    const weapon = w.slot;
+    const def = weaponDef(this.tuning.weapons, weapon);
     const ammo = currentAmmo(w);
     const reserve = currentReserve(w);
     if (reserve !== 0 && ammo < def.magSize) {
@@ -1125,40 +1137,40 @@ export class Bot {
       ) {
         this.pressed |= Btn.RELOAD;
       }
-    } else if (w.slot === Slot.PRIMARY && ammo <= 0 && reserve === 0) {
+    } else if (weapon === Slot.PRIMARY && ammo <= 0 && reserve === 0) {
       this.pressed |= Btn.SLOT2;
     }
   }
 
-  /** The original's pickFire: a firing position in range, in sight of the target, not crowded. */
-  private pickFire(view: BotView): void {
+  /** An attack spot in range, in sight of the target and not crowded (enemies.js:2107). */
+  private pickSpot(view: BotView): void {
     const tp = this.targetPlayer(view);
     if (!tp) return;
     const t = this.tune;
-    this.firing = false;
+    this.attacking = false;
     this.releaseToken();
     this.best = Number.POSITIVE_INFINITY;
     const pt = this.point;
-    for (let i = 0; i < FIRE_RANDOM; i++) {
+    for (let i = 0; i < SPOT_RANDOM; i++) {
       if (view.nav) view.nav.randomPoint(tp.pos.x, tp.pos.z, t.rangeMax, this.rng, pt, this.limit);
       else this.discPoint(tp.pos.x, tp.pos.z, t.rangeMax, pt);
       this.consider(view, tp, pt.x, pt.z, 0);
     }
     const n = Math.atan2(this.pos.z - tp.pos.z, this.pos.x - tp.pos.x);
-    for (let i = 0; i < FIRE_RING; i++) {
-      const a = n + (this.rng.float() - 0.5) * FIRE_RING_SPREAD;
+    for (let i = 0; i < SPOT_RING; i++) {
+      const a = n + (this.rng.float() - 0.5) * SPOT_RING_SPREAD;
       const r = t.rangeMin + 1 + this.rng.float() * (t.rangeMax - t.rangeMin - 2);
       this.consider(
         view,
         tp,
         tp.pos.x + Math.cos(a) * r,
         tp.pos.z + Math.sin(a) * r,
-        FIRE_RING_BIAS,
+        SPOT_RING_BIAS,
       );
     }
-    if (this.best === Number.POSITIVE_INFINITY) copyVec(this.firePos, this.pos);
-    copyVec(this.firePlayer, tp.pos);
-    this.setGoal(this.firePos.x, this.firePos.z, true);
+    if (this.best === Number.POSITIVE_INFINITY) copyVec(this.attackSpot, this.pos);
+    copyVec(this.spotTarget, tp.pos);
+    this.setGoal(this.attackSpot.x, this.attackSpot.z, true);
     this.engage = BotEngage.MOVE;
     this.esT = 0;
     this.moveT = 0;
@@ -1174,36 +1186,36 @@ export class Bot {
     bias: number,
   ): void {
     const t = this.tune;
-    const w = Math.hypot(x - tp.pos.x, z - tp.pos.z);
+    const w = hypot2(x - tp.pos.x, z - tp.pos.z);
     if (w < t.rangeMin || w > t.rangeMax) return;
     if (view.nav ? !view.nav.isOpen(x, z, this.limit) : !this.inCircle(x, z)) return;
     let j =
-      Math.hypot(x - this.pos.x, z - this.pos.z) * FIRE_COST_DIST +
+      hypot2(x - this.pos.x, z - this.pos.z) * SPOT_COST_DIST +
       bias +
-      this.rng.float() * FIRE_COST_RAND;
+      this.rng.float() * SPOT_COST_RAND;
     const d = this.director;
     if (d) {
       for (let i = 0; i < d.bots.length; i++) {
         const o = d.bots[i] as Bot;
         if (o === this || !o.alive) continue;
-        const e = o.mode === BotMode.ENGAGE && o.engage === BotEngage.MOVE ? o.firePos : o.pos;
-        if (Math.hypot(x - e.x, z - e.z) < FIRE_CROWD) j += FIRE_CROWD_COST;
+        const e = o.mode === BotMode.ENGAGE && o.engage === BotEngage.MOVE ? o.attackSpot : o.pos;
+        if (hypot2(x - e.x, z - e.z) < SPOT_CROWD) j += SPOT_CROWD_COST;
       }
     }
     if (j >= this.best) return;
     const y = view.world.groundHeight(x, z, tp.pos.y + 1);
     spot.x = x;
-    spot.y = y + FIRE_EYE;
+    spot.y = y + SPOT_EYE;
     spot.z = z;
     eyeOf.x = tp.pos.x;
     eyeOf.y = tp.pos.y + tp.eye;
     eyeOf.z = tp.pos.z;
-    if (!view.world.lineOfSight(spot, eyeOf)) j += FIRE_HIDDEN_COST;
+    if (!view.world.lineOfSight(spot, eyeOf)) j += SPOT_HIDDEN_COST;
     if (j < this.best) {
       this.best = j;
-      this.firePos.x = x;
-      this.firePos.y = y;
-      this.firePos.z = z;
+      this.attackSpot.x = x;
+      this.attackSpot.y = y;
+      this.attackSpot.z = z;
     }
   }
 
@@ -1222,7 +1234,7 @@ export class Bot {
       const xz = path.xz;
       while (
         this.wp < path.length - 1 &&
-        Math.hypot((xz[this.wp * 2] as number) - px, (xz[this.wp * 2 + 1] as number) - pz) <
+        hypot2((xz[this.wp * 2] as number) - px, (xz[this.wp * 2 + 1] as number) - pz) <
           WAYPOINT_REACH
       ) {
         this.wp++;
@@ -1231,10 +1243,9 @@ export class Bot {
       ax = xz[i * 2] as number;
       az = xz[i * 2 + 1] as number;
     }
-    const n = Math.hypot(this.goal.x - px, this.goal.z - pz);
+    const n = hypot2(this.goal.x - px, this.goal.z - pz);
     // A path that ends short of the goal (the goal isn't walkable) ends at its last waypoint.
-    const last =
-      path.length > 0 && this.wp >= path.length - 1 && Math.hypot(ax - px, az - pz) < ARRIVE;
+    const last = path.length > 0 && this.wp >= path.length - 1 && hypot2(ax - px, az - pz) < ARRIVE;
     if (n < ARRIVE || last) {
       this.hasGoal = false;
       this.moving = false;
@@ -1278,7 +1289,7 @@ export class Bot {
     if (c) {
       const dx = gx - c.x;
       const dz = gz - c.z;
-      const d = Math.hypot(dx, dz);
+      const d = hypot2(dx, dz);
       const r = Math.max(0, c.radius - GOAL_INSET);
       if (d > r && d > 0) {
         gx = c.x + (dx / d) * r;
@@ -1304,7 +1315,7 @@ export class Bot {
     const t = this.tune;
     let dx = this.pos.x - a.x;
     let dz = this.pos.z - a.z;
-    const d = Math.hypot(dx, dz);
+    const d = hypot2(dx, dz);
     if (d > 1e-6) {
       dx /= d;
       dz /= d;
@@ -1330,7 +1341,7 @@ export class Bot {
       const xz = path.xz;
       while (
         this.retWp < path.length - 1 &&
-        Math.hypot(
+        hypot2(
           (xz[this.retWp * 2] as number) - this.pos.x,
           (xz[this.retWp * 2 + 1] as number) - this.pos.z,
         ) < WAYPOINT_REACH
@@ -1387,7 +1398,7 @@ export class Bot {
         this.planT = 0;
         this.retPlanT = 0;
         if (this.strafing) this.strafeDir = -this.strafeDir;
-        if (this.mode === BotMode.ENGAGE && this.engage === BotEngage.MOVE) this.pickFire(view);
+        if (this.mode === BotMode.ENGAGE && this.engage === BotEngage.MOVE) this.pickSpot(view);
         else if (this.mode === BotMode.ROAM && !this.returning) this.hasGoal = false;
         if (this.stuckCount >= 2) this.pressed |= Btn.JUMP;
       }
@@ -1404,46 +1415,48 @@ export class Bot {
     const t = this.tune;
     const m = this.tuning.move;
     const w = self.weapon;
+    const weapon = w.slot;
     const px = self.pos.x;
     const pz = self.pos.z;
     const tp =
-      this.mode === BotMode.ENGAGE || this.firing || this.face === Face.TARGET
+      this.mode === BotMode.ENGAGE || this.attacking || this.face === Face.TARGET
         ? this.targetPlayer(view)
         : null;
 
     // The burst: count attacks, stop when done or when the weapon can't go on.
-    if (this.firing) {
+    if (this.attacking) {
       const ammo = currentAmmo(w);
-      if (w.slot === this.fireSlot && ammo < this.fireAmmo) {
-        this.fired += this.fireAmmo - ammo;
-        this.fireAmmo = ammo;
+      if (weapon === this.burstWeapon && ammo < this.burstAmmo) {
+        this.burstCount += this.burstAmmo - ammo;
+        this.burstAmmo = ammo;
         this.rollJitter(self, tp);
       }
       if (
         !tp ||
-        this.fired >= this.shots ||
+        this.burstCount >= this.burstSize ||
         ammo <= 0 ||
         w.action !== WeaponPhase.READY ||
-        w.slot !== this.fireSlot
+        weapon !== this.burstWeapon
       ) {
-        this.firing = false;
+        this.attacking = false;
       }
     }
 
     const ex = px;
     const ey = self.pos.y + self.eye;
     const ez = pz;
-    if (this.firing && tp) {
-      // Attack straight at the target plus this attack's aim error, as the original's fire().
+    if (this.attacking && tp) {
+      // Attack straight at the target plus this attack's aim error, as the original
+      // (enemies.js:2290), which normalises the way three.js does: times 1 / (length || 1).
       let dx = tp.pos.x - ex;
-      let dy = tp.pos.y + aimHeight(tp) - ey;
+      let dy = tp.pos.y + aimHeight(tp, m) - ey;
       let dz = tp.pos.z - ez;
-      const len = Math.hypot(dx, dy, dz) || 1;
-      dx = dx / len + this.jitterX;
-      dy = dy / len + this.jitterY;
-      dz = dz / len + this.jitterZ;
+      const k = 1 / (Math.sqrt(dx * dx + dy * dy + dz * dz) || 1);
+      dx = dx * k + this.jitterX;
+      dy = dy * k + this.jitterY;
+      dz = dz * k + this.jitterZ;
       this.yaw = Math.atan2(-dx, -dz);
-      this.pitch = Math.atan2(dy, Math.hypot(dx, dz));
+      this.pitch = Math.atan2(dy, hypot2(dx, dz));
       this.wantYaw = this.yaw;
       this.yawRate = 0;
     } else {
@@ -1471,19 +1484,19 @@ export class Bot {
       let wantPitch = 0;
       if (tp) {
         wantPitch = Math.atan2(
-          tp.pos.y + aimHeight(tp) - ey,
-          Math.hypot(tp.pos.x - ex, tp.pos.z - ez),
+          tp.pos.y + aimHeight(tp, m) - ey,
+          hypot2(tp.pos.x - ex, tp.pos.z - ez),
         );
       } else if (this.mode === BotMode.INVESTIGATE || this.mode === BotMode.SEARCH) {
         const lk = this.lastKnown;
-        const h = Math.hypot(lk.x - ex, lk.z - ez);
+        const h = hypot2(lk.x - ex, lk.z - ez);
         if (h > 1) wantPitch = Math.atan2(lk.y + AIM_HEIGHT - ey, h);
       }
       wantPitch = clamp(wantPitch, -PITCH_MAX, PITCH_MAX);
       this.pitch += (wantPitch - this.pitch) * PITCH_EASE;
     }
 
-    // The weapon adds its recoil spring to the aim; take it back out.
+    // The weapon adds its spring offset to the aim; take it back out.
     const springAim = this.tuning.weapons.springAim;
     const yaw = wrap(this.yaw - w.viewYaw * springAim);
     out.yaw = yaw;
@@ -1498,7 +1511,7 @@ export class Bot {
     if (this.moving && this.wantSpeed > 0) {
       const dx = this.moveTX - px;
       const dz = this.moveTZ - pz;
-      const d = Math.hypot(dx, dz);
+      const d = hypot2(dx, dz);
       if (d > 0.05) {
         let s = this.wantSpeed;
         if (!this.returning) {
@@ -1518,7 +1531,7 @@ export class Bot {
 
     // Feel ahead on the nav grid: slide along an axis, or stop, rather than walk off it.
     const nav = view.nav;
-    let v = Math.hypot(vx, vz);
+    let v = hypot2(vx, vz);
     if (nav && v > 0.05 && nav.isWalkable(px, pz)) {
       const r = Math.min(reach, FEEL + v * FEEL_PER_SPEED);
       const ux = (vx / v) * r;
@@ -1531,7 +1544,7 @@ export class Bot {
           vx = 0;
           vz = 0;
         }
-        v = Math.hypot(vx, vz);
+        v = hypot2(vx, vz);
       }
     }
 
@@ -1539,7 +1552,7 @@ export class Bot {
     let buttons = this.held | this.pressed;
     this.pressed = 0;
     const attack =
-      this.firing && (weaponDef(this.tuning.weapons, w.slot).auto || (view.tick & 1) === 0);
+      this.attacking && (weaponDef(this.tuning.weapons, weapon).auto || (view.tick & 1) === 0);
     if (attack) buttons |= Btn.ATTACK;
     let mx = 0;
     let mz = 0;
@@ -1557,7 +1570,7 @@ export class Bot {
         mx = right / cap;
         mz = ahead / cap;
       }
-      const mag = Math.hypot(mx, mz);
+      const mag = hypot2(mx, mz);
       if (mag > 1) {
         mx /= mag;
         mz /= mag;
@@ -1573,9 +1586,9 @@ export class Bot {
 
   /**
    * The target's player while it can be attacked: in play, an opponent and not protected. A
-   * protected target counts as out of play, as the original's dead player: an engaged bot stops
-   * attacking and searches, looks for another target meanwhile, and takes this one back once its
-   * protection ends.
+   * protected target counts as out of play, as the original treats a player out of play: an
+   * engaged bot stops attacking and searches, looks for another target meanwhile, and takes this
+   * one back once its protection ends.
    */
   private targetPlayer(view: BotView): Readonly<PlayerState> | null {
     const s = this.target;
@@ -1601,7 +1614,7 @@ export class Bot {
   }
 
   private inCone(dx: number, dz: number): boolean {
-    const h = Math.hypot(dx, dz);
+    const h = hypot2(dx, dz);
     if (h < 1e-6) return true;
     return (-Math.sin(this.yaw) * dx - Math.cos(this.yaw) * dz) / h > this.tune.sightConeCos;
   }

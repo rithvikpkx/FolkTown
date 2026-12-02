@@ -133,8 +133,10 @@ export interface RoomHandle {
    */
   join(link: ClientLink, seat: SeatRequest): number;
   /**
-   * The slot's link dropped: the room stops sending to it, holds the player still and shows the
-   * player as away in the roster. The seat stays until `reattach` or `leave`.
+   * The slot's link dropped: the room stops sending to it and shows the player as away in the
+   * roster. Like any player with no commands, the player is held still briefly and then steps
+   * empty commands (no movement or buttons, so gravity still applies). The seat stays until
+   * `reattach` or `leave`.
    */
   detach(slot: number): void;
   /**
@@ -152,8 +154,8 @@ export interface RoomHandle {
    */
   commands(slot: number, cmds: readonly WireCommand[], count: number): void;
   /**
-   * The client's tab was hidden (`away`) or shown again (`back`). An away player is held still
-   * and shown as away; commands that arrive while away may be dropped.
+   * The client's tab was hidden (`away`) or shown again (`back`). An away player is shown as away
+   * and handled like a detached one; commands that arrive while away may be dropped.
    */
   setAway(slot: number, away: boolean): void;
   /** Advances one tick (60 Hz); sends snapshots on its own schedule. */
@@ -174,6 +176,12 @@ export interface RoomOptions {
   /** Monotonic milliseconds, for logs and timing only: the match itself counts ticks. */
   readonly now: () => number;
   readonly log: Logger;
+  /**
+   * The room's match mode, fixed for its lifetime. rooms.ts always sets it: the join's mode, or
+   * `DEFAULT_MODE` for a room Quick Play starts with no mode. Without it the factory decides
+   * (room.ts: `RoomFactoryDeps.mode`, else 'tdm'; the stub: 'ffa').
+   */
+  readonly mode?: MatchMode;
 }
 
 /** Makes rooms. main.ts passes room.ts's factory to `startServer`; tests pass stubs. */
@@ -206,8 +214,9 @@ export function createStubRoomFactory(): RoomFactory {
     const seats: (StubSeat | null)[] = Array.from({ length: MAX_PLAYERS }, () => null);
     let tick = 0;
 
+    const mode: MatchMode = options.mode ?? 'ffa';
     const match = (): MatchInfo => ({
-      mode: 'ffa',
+      mode,
       phase: 'warmup',
       arena: STUB_ARENA,
       seed: options.seed >>> 0,
@@ -331,7 +340,7 @@ export function createStubRoomFactory(): RoomFactory {
       describe: () => ({
         code: options.code,
         isPrivate: options.isPrivate,
-        mode: 'ffa',
+        mode,
         phase: 'warmup',
         arena: STUB_ARENA,
         tick,

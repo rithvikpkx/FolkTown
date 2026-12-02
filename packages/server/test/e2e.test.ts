@@ -237,16 +237,16 @@ const MATCH_RULES = Object.freeze({
 /** Chest height above the feet, inside the body capsule (0.24 to 1.28 m). */
 const AIM_HEIGHT = 0.8;
 
-interface ShooterTally {
-  /** Attacks fired while the target was drawn in play. */
-  fired: number;
+interface AttackerTally {
+  /** Ticks with the attack button held while the target was drawn in play. */
+  attackTicks: number;
 }
 
 /**
- * Stands still aiming down sights at the other player as this client draws them, and fires
- * bursts of four. Aims through the recoil spring and reloads an empty magazine.
+ * Stands still aiming down sights at the other player as this client draws them, and attacks
+ * in bursts of four. Aims through the recoil spring and reloads an empty magazine.
  */
-function shooter(self: () => NetClient, target: () => number, tally: ShooterTally): InputSampler {
+function attacker(self: () => NetClient, target: () => number, tally: AttackerTally): InputSampler {
   let n = 0;
   return (cmd) => {
     n++;
@@ -267,12 +267,12 @@ function shooter(self: () => NetClient, target: () => number, tally: ShooterTall
     if (w.primaryAmmo === 0) cmd.buttons |= Btn.RELOAD;
     else if (w.ads > 0.99 && n % 32 < 20) {
       cmd.buttons |= Btn.ATTACK;
-      tally.fired++;
+      tally.attackTicks++;
     }
   };
 }
 
-/** Faces the other player and strafes across their line of fire, 0.75 s each way. */
+/** Faces the other player and strafes across their aim, 0.75 s each way. */
 function dodger(self: () => NetClient, target: () => number): InputSampler {
   let n = 0;
   return (cmd) => {
@@ -292,9 +292,9 @@ async function scoredMatch(): Promise<void> {
   const world = buildCollisionWorld(pit.gz, pit.metaText);
   const ts = await startTestServer(world, { rules: MATCH_RULES, mode: 'tdm' });
   const clients: TestClient[] = [];
-  const tally: ShooterTally = { fired: 0 };
+  const tally: AttackerTally = { attackTicks: 0 };
   let attacks = 0;
-  /** Attacks Anna fired while the server already had Boris out of play. */
+  /** Attacks Anna made while the server already had Boris out of play. */
   let late = 0;
   let hits = 0;
   let damage = 0;
@@ -306,7 +306,7 @@ async function scoredMatch(): Promise<void> {
     const a = connectClient(ts, {
       name: 'Anna',
       seed: 3,
-      input: shooter(
+      input: attacker(
         () => anna as NetClient,
         () => boris?.id ?? -1,
         tally,
@@ -314,7 +314,7 @@ async function scoredMatch(): Promise<void> {
       events: {
         predicted(ev) {
           attacks += ev.attackCount;
-          // The server runs in this process, so this is its state as Anna fires.
+          // The server runs in this process, so this is its state as Anna attacks.
           if (boris && ts.rooms[0]?.inPlay(boris.id) === false) late += ev.attackCount;
         },
         hit() {
@@ -357,8 +357,8 @@ async function scoredMatch(): Promise<void> {
     const annaRow = b.client.roster.find((r) => r.id === a.client.id);
     const borisRow = a.client.roster.find((r) => r.id === b.client.id);
     console.log(
-      `e2e match: over ${over}, ${JSON.stringify(a.client.match)}; Anna fired ${attacks} ` +
-        `(${tally.fired} trigger ticks, ${late} at Boris out of play on the server), ` +
+      `e2e match: over ${over}, ${JSON.stringify(a.client.match)}; Anna made ${attacks} attacks ` +
+        `(${tally.attackTicks} attack ticks, ${late} at Boris out of play on the server), ` +
         `hit ${hits} (${((hits / Math.max(1, attacks)) * 100).toFixed(0)}%), ` +
         `Boris took ${damage} hits; feeds ${annaFeed}/${borisFeed}; ` +
         `rewind ~${a.client.stats.lastRewindMs.toFixed(0)} ms; room ${JSON.stringify(ts.rooms[0]?.stats)}`,
@@ -380,7 +380,7 @@ async function scoredMatch(): Promise<void> {
     expect(damage).toBe(hits);
     // Boris strafes at walking speed while Anna aims at where her client draws him, about
     // 150 ms in his past: only the server's rewind to her view makes most of these land. Hits
-    // stop at 16 (four eliminations of four body hits); the misses are the shots fired after
+    // stop at 16 (four eliminations of four body hits); the misses are the attacks made after
     // each lethal one, before Anna sees it (8 of 24 in practice, 4 to 6 of them at a Boris the
     // server already had out of play).
     expect(hits / attacks).toBeGreaterThan(0.5);
@@ -507,13 +507,13 @@ async function botRoom(world: LoadedWorld): Promise<void> {
     const firstArena = anna.match?.arena;
     const seen = botIds.map((id) => pathSeen(anna, () => id));
     const walked = botIds.map((id) => pathTrue(room, id));
-    let flashes = 0;
+    let drawnAttacks = 0;
     const liveFrom = performance.now();
     const scored = await drive([anna], 40_000, {
       each: () => {
         for (const p of seen) p.sample();
         for (const p of walked) p.sample();
-        for (const id of botIds) flashes += anna.remotes[id]?.attacks ?? 0;
+        for (const id of botIds) drawnAttacks += anna.remotes[id]?.attacks ?? 0;
       },
       until: () => anna.match?.phase === 'scoreboard',
     });
@@ -549,7 +549,7 @@ async function botRoom(world: LoadedWorld): Promise<void> {
       `e2e bots: seed ${BOT_ROOM_SEED}, ${firstArena} then ${anna.match?.arena}; scoreboard ` +
         `${(liveMs / 1000).toFixed(1)} s in, team ${winner} won; feed ` +
         `${feed.map(([actor, target]) => `${who(actor)} > ${who(target)}`).join(', ')}; ` +
-        `Anna took ${hitsTaken.length} hits; ${flashes} bot attacks drawn; bots seen moving ` +
+        `Anna took ${hitsTaken.length} hits; ${drawnAttacks} bot attacks drawn; bots seen moving ` +
         `${totalMetres(seen).toFixed(0)} m of ${totalMetres(walked).toFixed(0)} m ` +
         `(${metres(seen)}), then ${metres(seenNext)} m in 4 s in the next arena; scoreboard ` +
         `gap ${(gap * 100).toFixed(1)} cm; Anna respawned ${fromCentre.toFixed(0)} m from the ` +
@@ -571,7 +571,7 @@ async function botRoom(world: LoadedWorld): Promise<void> {
     expect(scoreboard?.teamScores[winner]).toBe(1);
     expect(feed.some(([actor]) => isBot(actor))).toBe(true);
     // Anna saw the bots attack, and saw them move about as far as they did.
-    expect(flashes).toBeGreaterThan(0);
+    expect(drawnAttacks).toBeGreaterThan(0);
     expect(seen.filter((p) => p.metres > 3).length).toBeGreaterThanOrEqual(5);
     expect(totalMetres(seen)).toBeGreaterThan(totalMetres(walked) * 0.8);
     expect(gap).toBeLessThan(0.1);

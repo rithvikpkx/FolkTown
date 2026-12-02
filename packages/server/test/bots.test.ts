@@ -108,6 +108,19 @@ describe('server bots: names', () => {
       expect(isBlockedName(name)).toBe(false);
     }
   });
+
+  it('skips names that collide with a person as the room compares names (nameKey)', () => {
+    const room = makeRoom({ seed: 0 });
+    expect(BOT_NAMES[room.seed % 16]).toBe('Hovde'); // the room's first bot name
+    join(room, 'HÖVDE'); // case and accent differ: the same name to the room
+    steps(room, 1);
+    const names = botSlots(room).map((s) => room.name(s));
+    expect(names).toHaveLength(7);
+    expect(names[0]).toBe(BOT_NAMES[1]);
+    expect(names).not.toContain(BOT_NAMES[0]);
+    // Nothing needed a ` (2)` suffix.
+    for (const name of names) expect(BOT_NAMES).toContain(name);
+  });
 });
 
 describe('server bots: filling seats', () => {
@@ -153,14 +166,14 @@ describe('server bots: filling seats', () => {
 
   it('removes the newest bots first when the target drops', () => {
     const room = makeRoom({ deps: { mode: 'ffa' } });
-    fillBots(room, 6);
-    const bots = botsOf(room);
-    const byAge = botSlots(room).sort(
-      (x, y) => (bots.order[x] as number) - (bots.order[y] as number),
-    );
+    fillBots(room, 6); // slots 0 to 5, in that order
+    room.removeBot(2);
+    fillBots(room, 6); // the newest bot takes the freed slot 2
+    expect(botSlots(room)).toEqual([0, 1, 2, 3, 4, 5]);
     fillBots(room, 3);
-    expect(botSlots(room)).toEqual(byAge.slice(0, 3).sort((x, y) => x - y));
-    expect(bots.count()).toBe(3);
+    // By when they were added, not by slot: slot 2 goes first, then 5 and 4.
+    expect(botSlots(room)).toEqual([0, 1, 3]);
+    expect(botsOf(room).count()).toBe(3);
   });
 
   it('in tdm removes from the bigger team first', () => {
@@ -183,9 +196,8 @@ describe('server bots: filling seats', () => {
     steps(room, 1);
     expect(room.botCount()).toBe(15);
     const bots = botsOf(room);
-    const newest = bots.newest();
     const b = join(room, 'Boris'); // the room evicts a bot itself
-    expect(b.slot).toBe(newest);
+    expect(b.slot).toBe(15); // the newest: bots took slots 1 to 15 in order
     expect(bots.count()).toBe(15); // not told yet
     steps(room, 1);
     expect(room.botCount()).toBe(14);
@@ -265,7 +277,7 @@ function playMatch(
       const bot = bots.bots[s];
       const p = room.player(s);
       if (!bot || !p) continue;
-      if (bot.firing) attacks++;
+      if (bot.attacking) attacks++;
       if (bot.mode === BotMode.ENGAGE) engaged++;
       if (!start.has(s) && p.alive) start.set(s, { x: p.pos.x, z: p.pos.z });
       const s0 = start.get(s);

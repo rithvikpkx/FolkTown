@@ -1,7 +1,8 @@
 /**
  * Protocol constants and JSON control messages: close codes and their client actions, limits,
- * room codes and resume tokens, and the validators, which must accept exactly the documented
- * shapes, drop unknown keys, never read through prototypes and check the protocol version first.
+ * room codes, resume tokens and other wire values, and the validators, which must accept exactly
+ * the documented shapes, drop unknown keys, never read through prototypes and check the protocol
+ * version first.
  */
 import { describe, expect, it } from 'vitest';
 import {
@@ -18,6 +19,9 @@ import {
   encodeServerMessage,
   HELLO_TIMEOUT_MS,
   type HelloMessage,
+  isArenaId,
+  isBuildId,
+  isMatchMode,
   isResumeToken,
   isRoomCode,
   MAX_CLIENT_BINARY_BYTES,
@@ -47,6 +51,7 @@ import {
   validateServerMessage,
   type WelcomeMessage,
 } from '../../src/net/index.ts';
+import type { MatchMode } from '../../src/types.ts';
 
 function codecError(fn: () => unknown): CodecError {
   try {
@@ -178,7 +183,7 @@ describe('message ids and limits', () => {
   it('hold the documented values', () => {
     expect(PROTOCOL_VERSION).toBe(1);
     expect(HELLO_TIMEOUT_MS).toBe(5000);
-    expect([COMMANDS_PER_TICK, COMMAND_BURST]).toEqual([1, 15]);
+    expect([COMMANDS_PER_TICK, COMMAND_BURST]).toEqual([1, 30]);
     expect([PINGS_PER_SECOND, PING_BURST, CONTROL_PER_SECOND, CONTROL_BURST]).toEqual([
       2, 8, 2, 10,
     ]);
@@ -190,7 +195,7 @@ describe('message ids and limits', () => {
   });
 });
 
-describe('room codes and resume tokens', () => {
+describe('room codes, resume tokens and other wire values', () => {
   it('accept six characters of the unambiguous alphabet', () => {
     expect(ROOM_CODE_LENGTH).toBe(6);
     for (const excluded of ['0', '1', 'I', 'L', 'O']) {
@@ -219,19 +224,55 @@ describe('room codes and resume tokens', () => {
       expect(isResumeToken(bad), String(bad)).toBe(false);
     }
   });
+
+  it('accept 1–64 characters of [A-Za-z0-9._+-] as a build id', () => {
+    for (const id of [HELLO.build, 'dev', 'A-z_0.9+', 'b', 'b'.repeat(64)]) {
+      expect(isBuildId(id), id).toBe(true);
+    }
+    for (const bad of ['', 'b'.repeat(65), '2026 12', 'v1/2', 'café', 2026, null, undefined]) {
+      expect(isBuildId(bad), String(bad)).toBe(false);
+    }
+  });
+
+  it('accept 1–32 characters of [a-z0-9-] as an arena id', () => {
+    for (const id of [MATCH.arena, 'a', '0', '-', 'a'.repeat(32)]) {
+      expect(isArenaId(id), id).toBe(true);
+    }
+    for (const bad of ['', 'a'.repeat(33), 'Bell Tower', 'Third-West', 'third_west', 7, null]) {
+      expect(isArenaId(bad), String(bad)).toBe(false);
+    }
+  });
+
+  it('accept exactly the match modes', () => {
+    const modes: Record<MatchMode, true> = { ffa: true, tdm: true };
+    for (const mode of Object.keys(modes)) expect(isMatchMode(mode), mode).toBe(true);
+    for (const bad of ['FFA', 'Tdm', 'dm', 'ctf', '', null, undefined, 0, true, {}, ['ffa']]) {
+      expect(isMatchMode(bad), String(bad)).toBe(false);
+    }
+  });
 });
 
 describe('client messages', () => {
   it('accept a hello for every way of joining', () => {
     const joins: HelloMessage['join'][] = [
       { kind: 'quick' },
+      { kind: 'quick', mode: 'ffa' },
+      { kind: 'quick', mode: 'tdm' },
       { kind: 'room', code: 'K7QX2M' },
-      { kind: 'create', private: true },
-      { kind: 'create', private: false },
+      { kind: 'create', private: true, mode: 'ffa' },
+      { kind: 'create', private: false, mode: 'tdm' },
     ];
     for (const join of joins) {
       const hello: HelloMessage = { ...HELLO, join, resume: TOKEN };
       expect(parseClientMessage(JSON.stringify(hello))).toEqual(hello);
+    }
+  });
+
+  it('read a missing or null Quick Play mode as any mode, leaving the key out', () => {
+    for (const join of [{ kind: 'quick' }, { kind: 'quick', mode: null }]) {
+      const hello = validateClientMessage({ ...HELLO, join }) as HelloMessage;
+      expect(hello).toEqual(HELLO);
+      expect(Object.keys(hello.join)).toEqual(['kind']);
     }
   });
 
@@ -244,7 +285,7 @@ describe('client messages', () => {
     const raw = {
       ...HELLO,
       extra: 1,
-      join: { kind: 'room', code: 'K7QX2M', private: true, extra: 2 },
+      join: { kind: 'room', code: 'K7QX2M', private: true, mode: 'ffa', extra: 2 },
     };
     const hello = validateClientMessage(raw);
     expect(hello).toEqual({ ...HELLO, join: { kind: 'room', code: 'K7QX2M' } });
@@ -298,8 +339,20 @@ describe('client messages', () => {
       [['join', 'kind'], REMOVE],
       [['join'], { kind: 'room' }],
       [['join'], { kind: 'room', code: 'k7qx2m' }],
-      [['join'], { kind: 'create' }],
-      [['join'], { kind: 'create', private: 'yes' }],
+      [['join'], { kind: 'create', mode: 'ffa' }],
+      [['join'], { kind: 'create', private: 'yes', mode: 'ffa' }],
+      [['join'], { kind: 'create', private: true }],
+      [['join'], { kind: 'create', private: true, mode: null }],
+      [['join'], { kind: 'create', private: true, mode: 'dm' }],
+      [['join'], { kind: 'create', private: true, mode: 'FFA' }],
+      [['join'], { kind: 'create', private: true, mode: 1 }],
+      [['join'], { kind: 'create', private: true, mode: true }],
+      [['join', 'mode'], 'dm'],
+      [['join', 'mode'], ''],
+      [['join', 'mode'], 0],
+      [['join', 'mode'], false],
+      [['join', 'mode'], {}],
+      [['join', 'mode'], ['ffa']],
       [['resume'], 'short'],
       [['resume'], 123],
       [['resume'], {}],
@@ -308,6 +361,10 @@ describe('client messages', () => {
       const code = codeOf(() => validateClientMessage(edited(HELLO, path, value)));
       expect(code, `${path.join('.')} = ${String(value)}`).toBe('shape');
     }
+    const badMode = edited(HELLO, ['join', 'mode'], 'dm');
+    expect(codecError(() => validateClientMessage(badMode)).message).toBe(
+      "hello.join.mode: expected 'ffa' or 'tdm'",
+    );
     const longest = { ...HELLO, name: 'n'.repeat(MAX_RAW_NAME_LENGTH), resume: 'r'.repeat(64) };
     expect(validateClientMessage(longest)).toEqual(longest);
     expect(validateClientMessage({ ...HELLO, name: '' })).toEqual({ ...HELLO, name: '' });

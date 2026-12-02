@@ -1,5 +1,6 @@
 import {
   CloseCode,
+  COMMAND_BURST,
   createPong,
   createSnapshot,
   createWireCommand,
@@ -363,16 +364,21 @@ describe('frames after the hello', () => {
     expect(session.seqs).toEqual([0x7fff_fff0, 0xc000_0000, 0xffff_fffe, 0xffff_ffff, 0, 1]);
   });
 
-  it('allows one command per tick in bursts of 15, keeping the newest', () => {
+  it('allows one command per tick in bursts of COMMAND_BURST, keeping the newest', () => {
     const { conn, session, metrics, clock } = joined();
-    binary(conn, cmdFrame(1, 8));
-    binary(conn, cmdFrame(9, 8)); // 7 tokens left: keeps 10..16
-    binary(conn, cmdFrame(17, 8)); // none left
-    expect(session.seqs).toEqual([1, 2, 3, 4, 5, 6, 7, 8, 10, 11, 12, 13, 14, 15, 16]);
-    expect(metrics.dropped).toBe(9);
+    const seqs = (from: number, to: number) =>
+      Array.from({ length: Math.max(0, to - from + 1) }, (_, i) => from + i);
+    // Frames of 8 until the bucket has run dry with a frame to spare: 40 commands for a burst of 30.
+    const sent = (Math.ceil(COMMAND_BURST / 8) + 1) * 8;
+    for (let seq = 1; seq <= sent; seq += 8) binary(conn, cmdFrame(seq, 8));
+    // Whole frames while the tokens last, then the newest of the frame that runs out.
+    const whole = Math.floor(COMMAND_BURST / 8) * 8;
+    const rest = COMMAND_BURST - whole;
+    expect(session.seqs).toEqual([...seqs(1, whole), ...seqs(whole + 9 - rest, whole + 8)]);
+    expect(metrics.dropped).toBe(sent - COMMAND_BURST);
     clock.advance(1000 / 60);
-    binary(conn, cmdFrame(25, 2));
-    expect(session.seqs.slice(15)).toEqual([26]);
+    binary(conn, cmdFrame(sent + 1, 2)); // one token: the newer of the two
+    expect(session.seqs.slice(COMMAND_BURST)).toEqual([sent + 2]);
   });
 
   it('answers pings with the room tick and phase, two a second in bursts of 8', () => {

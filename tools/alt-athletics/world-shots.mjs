@@ -21,6 +21,10 @@ await withPage([], { uncapped: false }, async ({ send, ev, logs }) => {
   for (let i = 0; i < 480; i++) { try { if (await ev('window.__ready === true')) break; } catch (e) { console.log('busy', ((Date.now() - t0) / 1000).toFixed(0) + 's'); } await sleep(250); }
   console.log('ready after', ((Date.now() - t0) / 1000).toFixed(1), 's');
   await sleep(3000);
+  if (process.env.NOHUD) await ev(`(() => { // hide HUD / minimap overlays: keep only the biggest canvas and its ancestors
+    const cs = [...document.querySelectorAll('canvas')]; const big = cs.sort((a, b) => b.width * b.height - a.width * a.height)[0];
+    for (const el of document.body.querySelectorAll('*')) { if (el === big || el.contains(big)) continue; const p = getComputedStyle(el).position;
+      if (p === 'fixed' || p === 'absolute' || el.tagName === 'CANVAS') el.style.visibility = 'hidden'; } return 1; })()`);
   console.log('ready', await ev('JSON.stringify({fatal: window.__fatal, errors: (window.__errors||[]).slice(0,5), ms: window.__hifi && window.__hifi.ms})'));
   for (const name of names) {
     const p = poses[name];
@@ -40,6 +44,28 @@ await withPage([], { uncapped: false }, async ({ send, ev, logs }) => {
     writeFileSync(out + name + '.jpg', Buffer.from(shot.data, 'base64'));
     const st = await ev('(() => { const r = window.__G.renderer.info.render; return JSON.stringify({ calls: r.calls, tris: r.triangles }); })()');
     console.log(name, cam, 'fps', fps.toFixed(1), st);
+    if (process.env.PICK) console.log('pick', await ev(`(() => { // PICK="px,py;px,py": nearest mesh under each screen pixel
+      const G = window.__G, cam = G.camera; let root = window.__hifi.hot.list[0].group; while (root.parent) root = root.parent;
+      cam.fov = ${p.fov ?? 70}; cam.aspect = innerWidth / innerHeight; cam.updateProjectionMatrix(); cam.updateMatrixWorld(); const W = innerWidth, H = innerHeight, res = [];
+      for (const pp of '${process.env.PICK}'.split(';')) { const [px, py] = pp.split(',').map(Number);
+        const o = cam.position.clone(), t = cam.position.clone().set((px / W) * 2 - 1, -(py / H) * 2 + 1, 0.5).unproject(cam), d = t.sub(o).normalize();
+        let best = null;
+        const M = cam.matrixWorld.clone(), lo = o.clone(), ld = d.clone(), a = o.clone(), b = o.clone(), c = o.clone();
+        const test = (obj, mw, geo) => { if (!geo.boundingSphere) geo.computeBoundingSphere(); M.copy(mw).invert(); lo.copy(o).applyMatrix4(M);
+          ld.copy(o).add(d).applyMatrix4(M).sub(lo); const sc = ld.length(); ld.normalize(); const bs = geo.boundingSphere;
+          const oc = lo.clone().sub(bs.center), bb = oc.dot(ld), cc = oc.lengthSq() - bs.radius * bs.radius; if (bb * bb - cc < 0) return;
+          const P = geo.attributes.position, I = geo.index, n = I ? I.count : P.count;
+          for (let i = 0; i < n; i += 3) { const i0 = I ? I.getX(i) : i, i1 = I ? I.getX(i + 1) : i + 1, i2 = I ? I.getX(i + 2) : i + 2;
+            a.fromBufferAttribute(P, i0); b.fromBufferAttribute(P, i1).sub(a); c.fromBufferAttribute(P, i2).sub(a);
+            const p = ld.clone().cross(c), det = b.dot(p); if (Math.abs(det) < 1e-9) continue; const tv = lo.clone().sub(a), u = tv.dot(p) / det; if (u < 0 || u > 1) continue;
+            const q = tv.cross(b), v = ld.dot(q) / det; if (v < 0 || u + v > 1) continue; const tt = c.dot(q) / det / sc; if (tt > 0.3 && (!best || tt < best.t)) best = { t: tt, obj }; } };
+        root.traverseVisible((m) => { if (!m.isMesh || !m.geometry || !m.geometry.attributes.position) return;
+          if (m.isInstancedMesh) { const im = m.matrixWorld.clone(), mi = m.matrixWorld.clone(); for (let k = 0; k < m.count; k++) { m.getMatrixAt(k, mi); test(m, im.copy(m.matrixWorld).multiply(mi), m.geometry); } }
+          else test(m, m.matrixWorld, m.geometry); });
+        if (best) { const chain = []; let x = best.obj; while (x && chain.length < 6) { chain.push(x.name || x.type); x = x.parent; }
+          const mat = [].concat(best.obj.material)[0]; const hp = o.clone().addScaledVector(d, best.t); res.push({ px, py, dist: +best.t.toFixed(1), hit: [hp.x, hp.y, hp.z].map((v) => +v.toFixed(1)), chain, mat: mat && (mat.name || mat.type), col: mat && mat.color && mat.color.getHexString(), map: !!(mat && mat.map) }); }
+        else res.push({ px, py, none: 1 }); }
+      return JSON.stringify(res); })()`));
     if (process.env.DIAG) console.log('diag', await ev(`(() => { const h = window.__hifi && window.__hifi.hot; if (!h) return 'no hot';
       return JSON.stringify({ names: h.names.length, failed: h.failed, ticks: (window.__G.campusTick || []).length, pick: h.list.filter((l) => /${process.env.DIAG}/.test(l.name)).map((l) => ({ n: l.name, vis: l.group.visible, par: !!l.group.parent, c: [l.centre.x | 0, l.centre.z | 0], r: l.radius | 0, base: l.base, top: l.top, pv: l.proxy && l.proxy.visible, tris: l.stats && l.stats.tris, far: l.stats && l.stats.trisFar })) }); })()`));
   }

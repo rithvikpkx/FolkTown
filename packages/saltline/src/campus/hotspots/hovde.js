@@ -29,6 +29,7 @@ const XP = 35.5, XC = 22.35, XS = 7.5, ZF = -10.2, ZB = 9.6, ZFP = -11.3, ZBP = 
 const RING = [[-XP, ZFP], [-XC, ZFP], [-XC, ZF], [-XS, ZF], [XS, ZF], [XC, ZF], [XC, ZFP], [XP, ZFP], [XP, ZBP], [XC, ZBP], [XC, ZB], [XS, ZB], [XS, ZBB], [-XS, ZBB], [-XS, ZB], [-XC, ZB], [-XC, ZBP], [-XP, ZBP]];
 const RO = [...RING.slice(4), ...RING.slice(0, 4)]; // open ring: every face except the portico back wall
 // ---- elevations ----
+const RS = 0.47; // clay-tile hip pitch (rise/run, ~25 deg; photo 04 shows a tall red band above the cornice)
 const EAVE = 14.0, BRICK_TOP = 12.95, PORCH = 2.75, CEIL = 13.25;
 const NR = 17, RISE = PORCH / NR, TREAD = 0.456, STAIR_Z0 = -22.3, STAIR_Z1 = STAIR_Z0 + NR * TREAD; // -14.55
 const SHW = 6.6, CHEEK = 7.3, PODW = 8.4, SIDE_X1 = 13.5, SIDE_Z0 = -12.5, SIDE_T = 0.3;
@@ -98,7 +99,7 @@ export async function build(G, zone) {
     limeP: std({ map: limePT, roughness: 0.85, color: 0xf4f0e8 }),
     col: std({ map: limePT, roughness: 0.8, color: 0xf7f3ea }),
     step: std({ map: stepT, roughness: 0.9, color: 0xe4dfd4 }),
-    tile: rep(pbr('hifi/academic-core/tile', { ns: 0.8, color: 0xc98a78 }), 1 / 2.5),
+    tile: rep(pbr('hifi/academic-core/tile', { ns: 1.0, color: 0xffd2c0 }), 1 / 5),
     glass: parallaxGlass({ color: 0x7f909c, room: [3.0, 3.6, 5.0], lit: 0.5, blinds: 0.8, fresnel: 1.2, seed: 37, name: 'hovd_glass' }),
     glassD: glassMat({ color: 0x1b2026, roughness: 0.1, metalness: 0.6 }),
     frame: flat(0xebe7dc, { roughness: 0.6 }),
@@ -190,8 +191,8 @@ export async function build(G, zone) {
   for (const s of [-1, 1]) K.box('limeP', s < 0 ? -XS : 6.9, BRICK_TOP, ZF - 0.66, s < 0 ? -6.9 : XS, EAVE, ZF);
 
   // ================= roofs =================
-  K.hipRect('tile', -28.0, ZF, 28.0, ZB, EAVE, 0.41, { oh: 0.6, s: 1 });
-  for (const s of [-1, 1]) K.hipRect('tile', s < 0 ? -XP : XC, ZFP, s < 0 ? -XC : XP, ZBP, EAVE, 0.41, { oh: 0.6, s: 1 });
+  K.hipRect('tile', -28.0, ZF, 28.0, ZB, EAVE, RS, { oh: 0.6, s: 1 });
+  for (const s of [-1, 1]) K.hipRect('tile', s < 0 ? -XP : XC, ZFP, s < 0 ? -XC : XP, ZBP, EAVE, RS, { oh: 0.6, s: 1 });
   K.box('roofF', -XS - 0.6, EAVE - 0.02, ZB + 0.5, XS + 0.6, EAVE + 0.04, ZBB + 0.66, { skip: ['bottom'] }); // rear bump top
   // antefixes along the eaves (small upright palmette tiles)
   {
@@ -213,8 +214,8 @@ export async function build(G, zone) {
       ridge([x0, EAVE, z0], ia); ridge([x1, EAVE, z0], ib); ridge([x1, EAVE, z1], ic); ridge([x0, EAVE, z1], id);
       ridge(alongX ? ia : ia, alongX ? ib : id);
     };
-    hip(-28.0, ZF, 28.0, ZB, 0.41, 0.6, true);
-    hip(-XP, ZFP, -XC, ZBP, 0.41, 0.6, false); hip(XC, ZFP, XP, ZBP, 0.41, 0.6, false);
+    hip(-28.0, ZF, 28.0, ZB, RS, 0.6, true);
+    hip(-XP, ZFP, -XC, ZBP, RS, 0.6, false); hip(XC, ZFP, XP, ZBP, RS, 0.6, false);
   }
 
   // ================= portico =================
@@ -366,8 +367,8 @@ export async function build(G, zone) {
   // ================= far LOD =================
   F.ringWalls('farBrick', RING.slice().reverse(), -0.3, BRICK_TOP, 1);
   F.band('limeP', RING, BRICK_TOP, EAVE, 0.5, { s: 1 });
-  F.hipRect('tile', -28.0, ZF, 28.0, ZB, EAVE, 0.41, { oh: 0.6, s: 1 });
-  for (const s of [-1, 1]) F.hipRect('tile', s < 0 ? -XP : XC, ZFP, s < 0 ? -XC : XP, ZBP, EAVE, 0.41, { oh: 0.6, s: 1 });
+  F.hipRect('tile', -28.0, ZF, 28.0, ZB, EAVE, RS, { oh: 0.6, s: 1 });
+  for (const s of [-1, 1]) F.hipRect('tile', s < 0 ? -XP : XC, ZFP, s < 0 ? -XC : XP, ZBP, EAVE, RS, { oh: 0.6, s: 1 });
   F.box('limeP', -PODW, -0.3, STAIR_Z1, PODW, PORCH, ZF);
   {
     const B = F.b('limeP'); B.q([-SHW, 0, STAIR_Z0], [SHW, 0, STAIR_Z0], [SHW, PORCH, STAIR_Z1], [-SHW, PORCH, STAIR_Z1]);

@@ -27,6 +27,7 @@ export async function build(G, zone) {
     farW: std({ map: farTex({ wall: '#7f4636', win: '#33404c', frame: '#c9c9c4', bay: 3.05, storey: 4.3, ww: 1.4, wh: 2.8, sill: 0.75 }), roughness: 0.9 }),
     sign: std({ map: signTex('KRACH LEADERSHIP CENTER', { w: 1024, h: 64, fg: '#555b62', bg: '#e8e8e3', weight: '500' }), roughness: 0.6 }),
     red: std({ color: 0x9e1b1b, roughness: 0.45, metalness: 0.3 }),
+    lime: std({ color: 0xe9e3d3, roughness: 0.75 }), // thin limestone cornice (corner photo)
     panel: std({ color: 0xe2e2dd, roughness: 0.5, metalness: 0.25 }), fin: std({ color: 0xd9d7d0, roughness: 0.6 }), // light precast fins (stair photo)
   });
   const { B, F } = K;
@@ -37,6 +38,8 @@ export async function build(G, zone) {
     F_NW = fid(-640.5, -34.2), F_E1 = fid(-574.4, -26.2), F_E2 = fid(-572.2, -35.95), F_N = fid(-592.95, -40.7);
   const win = { reveal: B.precast, frame: B.white, fw: 0.07, fd: 0.06, dep: 0.24, sill: { h: 0.14, o: 0.08, ext: 0.1 }, lintel: { h: 0.3, o: 0.03, ext: 0.12 }, blinds: 0.35, rows: [] };
   const upper = (fl) => [FL[fl] + 0.6, FL[fl] + 3.7]; // m: tall narrow lights ~3.1 m, precast sill + head
+  // thin light limestone cornice (corner photo): a 0.28 m slab projecting 0.5 m with a soffit, over a flush 0.4 m frieze band
+  const cornice = (f, s0, s1) => { K.blk(B.lime, f, s0 - 0.5, TOP - 0.28, s1 + 0.5, TOP, 0, 0.5); K.blk(B.lime, f, s0, TOP - 0.72, s1, TOP - 0.32, 0, 0.06); K.blk(B.lime, f, s0, TOP - 0.32, s1, TOP - 0.28, 0, 0.2); };
   const storeO = { dep: 0.35, bay: 1.5, rows: [3.2], mw: 0.07, md: 0.1, frame: B.white, kick: 0.25, ceil: 4.25 };
 
   for (const f of faces) {
@@ -56,8 +59,9 @@ export async function build(G, zone) {
         K.win(f, s0, y0, s1, y1, { ...win, cols: 1, rows: [], fw: 0, dep: 0.32, sill: null, lintel: null, blinds: 0.1 });
         const fr = (a, b, c, d, o0, o1) => K.blk(B.precast, f, a, b, c, d, o0, o1, 0.5, 0.5);
         fr(s0 - 0.32, y0 - 0.05, s0, y1 + 0.32, -0.32, 0.14); fr(s1, y0 - 0.05, s1 + 0.32, y1 + 0.32, -0.32, 0.14); fr(s0 - 0.32, y1, s1 + 0.32, y1 + 0.32, -0.32, 0.14); // proud precast surround
-        fr(sm - 0.09, y0, sm + 0.09, y1, -0.3, 0.02); for (const y of [FL[2], FL[3]]) fr(s0, y - 0.3, s1, y + 0.05, -0.3, 0.02); // mullion + floor transoms (m: photo, at the floor lines)
-        for (const [a, b] of [[s0, sm], [sm, s1]]) for (const y of [FL[2] + 2.7, FL[3] + 2.7, FL[1] + 3.1]) K.blk(B.white, f, a, y - 0.035, b, y + 0.035, -0.3, -0.25); // thin transoms
+        fr(sm - 0.26, y0, sm + 0.26, y1, -0.32, 0.14); // precast pier: the stack reads as two tall slots, wide + narrow (corner photo)
+         for (const y of [FL[2], FL[3]]) fr(s0, y - 0.3, s1, y + 0.05, -0.3, 0.02); // mullion + floor transoms (m: photo, at the floor lines)
+        for (const [a, b] of [[s0, sm - 0.26], [sm + 0.26, s1]]) for (const y of [FL[2] + 2.7, FL[3] + 2.7, FL[1] + 3.1]) K.blk(B.white, f, a, y - 0.035, b, y + 0.035, -0.3, -0.25); // thin transoms
       } });
       store(3.6, f.L, { dI: 5.0, ends: [true, false], doors: [6.0], tex: 'lounge', back: true });
     } else if (f === F_SW) { // m: corner photo: three window pairs over the lobby storefront under the canopy
@@ -67,8 +71,8 @@ export async function build(G, zone) {
       W(2.2, 6.6, FL[1] + 0.6, FL[3] - 0.5, { cols: 4, rows: [FL[2] - 0.15, FL[2] + 0.15, FL[1] + 3.2], fw: 0.1, fd: 0.1, dep: 0.3, blinds: 0.15, lintel: { h: 0.35, o: 0.04, ext: 0.15 } });
       for (const c of [11.4, 17.5, 23.6]) for (const fl of [1, 2]) { const [a, b] = upper(fl); W(c - 1.58, c - 0.23, a, b); W(c + 0.23, c + 1.58, a, b); }
       W(28.4, 30.6, FL[1] + 0.4, FL[3] + 0.1, { cols: 2, rows: [FL[2]], fw: 0.08, dep: 0.25, lintel: null }); // east-end vertical glazing strip
-      for (const [a, b] of [[1.0, 5.2], [5.6, 9.8]]) W(a, b, 0.6, 4.2, { cols: 2, rows: [3.3], blinds: 0.1 }); // m: stair photo: two wide 2-light ground windows
-      ground(11, 31.5, 4.5, 3.2, 0.7, 4.1); topY = FL[3] + 0.6;
+      // coordinator review (corner photo): the low glass storefront base runs the whole 3rd St frontage, east block included
+      store(0.8, f.L - 0.8, { dI: 4.5, ends: [true, true], doors: [10.5, 24.0], tex: 'lounge' }); topY = FL[3] + 0.6;
     } else if (f === F_NW) { // m: corner photo: three pairs of narrow lights on all four floors, blank brick at the north end
       pairs(3.2, 12.8, 3.2, 0.92, 0.42); ground(3.2, 12.8, 3.2, 2.4, 0.5, 4.1);
     } else if (f === F_E1 || f === F_E2) { // m: Windsor photo: single lights on each floor, glazed entrance under a white canopy (F_E1)
@@ -85,7 +89,7 @@ export async function build(G, zone) {
     K.wall(B.brick, f, 0, 0.6, f.L, topY, holes, SB[0], SB[1]);
     K.blk(B.precast, f, 0, 0.45, f.L, 0.6, 0, 0.04);
     if (beltS) K.blk(B.precast, f, 0, beltS[0], f.L, beltS[1], 0, 0.12, 0.5, 0.5);
-    if (topY === TOP) { K.blk(B.precast, f, -0.25, TOP - 0.55, f.L + 0.25, TOP, 0, 0.25, 0.5, 0.5); K.blk(B.precast, f, 0, TOP - 0.85, f.L, TOP - 0.55, 0, 0.1, 0.5, 0.5); } // light cast-stone cornice cap
+    if (topY === TOP) cornice(f, 0, f.L); // thin limestone cornice
     for (const it of items) it.draw();
     K.quad(F.farW, f, 0, 0, f.L, TOP, 0, 1 / 3.05, 1 / 4.3);
   }
@@ -97,14 +101,14 @@ export async function build(G, zone) {
     for (const h of holes) K.win(g, h[0], h[1], h[2], h[3], { ...win, rows: [], fw: 0.08, sill: null, lintel: null, dep: 0.18, blinds: 0.5 });
     K.blk(B.precast, f, -0.05, y0 - 0.3, e, y0, -SET, 0.12, 0.5, 0.5); // coping slab over the projecting 3-storey block
     K.wall(B.brick, f, e, y0, f.L, TOP, [], SB[0], SB[1]); B.brick.q(f.P(e, y0, -SET), f.P(e, y0, 0), f.P(e, TOP, 0), f.P(e, TOP, -SET), 1, 1); // brick end pier (Windsor photo)
-    K.blk(B.precast, g, -0.1, TOP - 0.55, e, TOP, 0, 0.25, 0.5, 0.5); K.blk(B.precast, f, e - 0.1, TOP - 0.55, f.L + 0.25, TOP, 0, 0.25, 0.5, 0.5);
+    cornice(g, -0.1, e); cornice(f, e - 0.1, f.L);
     K.blk(B.white, g, 0, ROOF - 0.5, e, ROOF - 0.42, 0, 0.05); // white head line over the band
   }
 
   // ---- stair hall (F_CW): 5 bays between light precast fins, each a wide + narrow light; precast floor bands; see-through to white zig-zag stairs
   { const f = F_CW, L = f.L, dep = 0.9, s0 = 0.6, s1 = L - 0.6, gy0 = 0.15, gy1 = ROOF - 0.2, nb = 5, bw = (s1 - s0) / nb;
     K.wall(B.brick, f, 0, 0, s0, TOP, [], SB[0], SB[1]); K.wall(B.brick, f, s1, 0, L, TOP, [], SB[0], SB[1]);
-    K.blk(B.brick, f, s0, gy1, s1, TOP, -dep, 0, SB[0], SB[1]); K.blk(B.precast, f, -0.25, TOP - 0.55, L + 0.25, TOP, 0, 0.25, 0.5, 0.5); K.blk(B.precast, f, 0, TOP - 0.85, L, TOP - 0.55, 0, 0.1, 0.5, 0.5);
+    K.blk(B.brick, f, s0, gy1, s1, TOP, -dep, 0, SB[0], SB[1]); cornice(f, 0, L);
     for (const s of [s0, s1]) B.white.q(f.P(s, gy0, 0), f.P(s, gy0, -dep), f.P(s, gy1, -dep), f.P(s, gy1, 0), 1, 1);
     K.stairHall(f, s0, s1, gy0, gy1, [FL[1], FL[2], FL[3]], { dep, dI: 7.5, single: true, dS: 0.9, wS: 1.6, sa: s0 + bw * 1.05, sb: s1 - bw * 1.05,
       slabs: [[s0, s0 + bw, -dep - 0.05], [s1 - bw, s1, -dep - 0.05], [s0 + bw, s1 - bw, -dep - 2.7]] });
@@ -157,7 +161,7 @@ export async function build(G, zone) {
   for (const [x, z, a] of [[-657, -16, -Math.PI / 2], [-657, -22, -Math.PI / 2], [-596, -13.2, 0], [-584, -13.4, 0]]) K.bench(x, z, a);
   for (const [x, z] of [[-640, -9.0], [-607.5, -13.0], [-578, -13.0], [-566, -33]]) K.trash(x, z);
   K.box(B.red, -614.2, 0, -14.1, -614.0, 0.9, -13.9); // red standpipe (stair photo)
-  const trees = [[-628, -9.8, 'maple', 0.8], [-598, -10.5, 'linden', 0.75], [-582, -11, 'maple', 0.8], [-568, -11.5, 'linden', 0.8], [-665, -20, 'oak', 0.9], [-664, -35, 'oak', 0.9], [-617.5, -16.4, 'pear', 0.42], [-612.2, -16.6, 'pear', 0.38], [-608.6, -16.7, 'pear', 0.42], [-560, -50, 'oak'], [-590, -55, 'maple'], [-625, -58, 'linden']]; // m: stair photo: three young street trees in front of the stair hall
+  const trees = [[-628, -9.8, 'linden', 0.8], [-598, -10.5, 'linden', 0.75], [-582, -11, 'oak', 0.8], [-568, -11.5, 'linden', 0.8], [-665, -20, 'oak', 0.9], [-664, -35, 'oak', 0.9], [-617.5, -16.4, 'linden', 0.42], [-612.2, -16.6, 'linden', 0.38], [-608.6, -16.7, 'linden', 0.42], [-560, -50, 'oak'], [-590, -55, 'oak'], [-625, -58, 'linden']]; // m: stair photo: three young street trees in front of the stair hall
   const out = K.finishH({ solids: [RING], centre: C, trees, stats: {} });
   out.view = { x: -662, z: 4, yaw: Math.atan2(-(C[0] + 662), -(C[1] - 4)) };
   return out;

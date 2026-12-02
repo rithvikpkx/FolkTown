@@ -153,15 +153,72 @@ export function shadeSail(K, pts, { h = [3.2, 2.6, 3.0], mat = 'sail' } = {}) {
 }
 
 // red clay pavers in running bond (0.2 x 0.1 m) framed by a 0.3 m concrete band on two edges; one texture tile = 4 m (arch163 patio)
+// patio pavers, one 4 m texture tile (uv scale 0.25): light buff-pink clay pavers in running bond, a 0.3 m light concrete band on two edges
+// (so the field reads as 4 m panels), and a darker red-brown accent field in each panel (arch163: sampled 186,167,154 / 213,189,170 field)
 export function paverTex() {
   return canvasTex(512, 512, (g, w, h) => {
     const px = w / 4, bd = Math.round(0.3 * px);
-    g.fillStyle = '#b9b3a8'; g.fillRect(0, 0, w, h);
-    for (let i = 0; i < 2500; i++) { g.fillStyle = Math.random() < 0.5 ? 'rgba(0,0,0,.05)' : 'rgba(255,255,255,.06)'; g.fillRect(Math.random() * w, Math.random() * bd, 2, 2); g.fillRect(Math.random() * bd, Math.random() * h, 2, 2); }
-    const bw = 0.2 * px, bh = 0.1 * px;
+    g.fillStyle = '#cfc9bd'; g.fillRect(0, 0, w, h);
+    for (let i = 0; i < 2500; i++) { g.fillStyle = Math.random() < 0.5 ? 'rgba(0,0,0,.05)' : 'rgba(255,255,255,.07)'; g.fillRect(Math.random() * w, Math.random() * bd, 2, 2); g.fillRect(Math.random() * bd, Math.random() * h, 2, 2); }
+    g.fillStyle = 'rgba(0,0,0,.18)'; g.fillRect(bd - 1, 0, 1, h); g.fillRect(0, bd - 1, w, 1); // saw-cut joints
+    const bw = 0.2 * px, bh = 0.1 * px, acc = [0.95 * px, 1.25 * px, 3.7 * px, 3.0 * px]; // accent field x0, y0, x1, y1
     for (let r = 0, y = bd; y < h; r++, y += bh) for (let x = bd - (r % 2) * bw / 2; x < w; x += bw) {
-      const k = Math.random(), c = [150 + k * 40, 70 + k * 22, 52 + k * 16];
+      const k = Math.random(), inA = x + bw / 2 > acc[0] && x + bw / 2 < acc[2] && y + bh / 2 > acc[1] && y + bh / 2 < acc[3];
+      const c = inA ? [150 + k * 26, 96 + k * 18, 82 + k * 14] : [178 + k * 26, 150 + k * 20, 134 + k * 18];
       g.fillStyle = `rgb(${c[0] | 0},${c[1] | 0},${c[2] | 0})`; g.fillRect(Math.max(bd, x) + 1, y + 1, bw - 2 - (x < bd ? bd - x : 0), bh - 2);
     }
+    g.fillStyle = 'rgba(70,52,44,.35)'; g.fillRect(acc[0] - 2, acc[1] - 2, acc[2] - acc[0] + 4, 3); g.fillRect(acc[0] - 2, acc[3] - 1, acc[2] - acc[0] + 4, 3); g.fillRect(acc[0] - 2, acc[1], 3, acc[3] - acc[1]); g.fillRect(acc[2] - 1, acc[1], 3, acc[3] - acc[1]); // soldier course
   });
+}
+
+// one fern frond (alpha cut-out): midrib up the middle, leaflets tapering to base and tip. v = 0 at the crown, 1 at the tip.
+export function fernTex({ base = [62, 98, 44], seed = 3 } = {}) {
+  return canvasTex(128, 512, (g, w, h) => {
+    let z = seed; const R = () => ((z = (z * 16807) % 2147483647) / 2147483647);
+    for (let t = 0.04; t < 0.98; t += 0.026) {
+      const y = h * (1 - t), len = Math.pow(Math.sin(Math.PI * Math.min(1, t * 1.15)), 0.8) * w * 0.47, k = 0.8 + R() * 0.4;
+      g.fillStyle = `rgb(${base[0] * k | 0},${base[1] * k | 0},${base[2] * k | 0})`;
+      for (const sg of [-1, 1]) { g.beginPath(); g.moveTo(w / 2, y); g.quadraticCurveTo(w / 2 + sg * len * 0.5, y - len * 0.42, w / 2 + sg * len, y - len * 0.3); g.quadraticCurveTo(w / 2 + sg * len * 0.55, y - len * 0.05, w / 2, y + h * 0.012); g.fill(); }
+    }
+    g.strokeStyle = `rgb(${base[0] * 0.7 | 0},${base[1] * 0.75 | 0},${base[2] * 0.6 | 0})`; g.lineWidth = 3; g.beginPath(); g.moveTo(w / 2, h); g.lineTo(w / 2, h * 0.02); g.stroke();
+  }, { repeat: false });
+}
+export function fernMat(o) { return std({ map: fernTex(o), alphaTest: 0.45, side: DoubleSide, roughness: 0.85 }); }
+
+// leafy spray (alpha cut-out) for broadleaf / yew foundation shrubs: a twig with clustered small ovate leaves, widest mid-spray. v = 0 at the crown.
+export function sprayTex({ base = [56, 86, 40], seed = 4 } = {}) {
+  return canvasTex(128, 512, (g, w, h) => {
+    let z = seed; const R = () => ((z = (z * 16807) % 2147483647) / 2147483647);
+    g.strokeStyle = 'rgb(58,46,32)'; g.lineWidth = 4; g.beginPath(); g.moveTo(w / 2, h); g.lineTo(w / 2, h * 0.04); g.stroke();
+    for (let i = 0; i < 260; i++) {
+      const t = 0.08 + R() * 0.9, spread = Math.pow(Math.sin(Math.PI * Math.min(1, t * 1.1)), 0.7) * w * 0.44, x = w / 2 + (R() * 2 - 1) * spread, y = h * (1 - t);
+      const k = 0.62 + R() * 0.55 + (t - 0.5) * 0.25, a = (R() - 0.5) * 2.2, rl = 7 + R() * 7;
+      g.fillStyle = `rgb(${Math.min(255, base[0] * k) | 0},${Math.min(255, base[1] * k) | 0},${Math.min(255, base[2] * k) | 0})`;
+      g.beginPath(); g.ellipse(x, y, rl, rl * 0.48, a, 0, 6.283); g.fill();
+    }
+  }, { repeat: false });
+}
+export function leafMat(o) { return std({ map: sprayTex(o), alphaTest: 0.45, side: DoubleSide, roughness: 0.85 }); }
+// Replace the kit's hex-frustum shrub blobs with leafy shrubs: a shrunk dark blob as the solid core, wrapped in arching leaf sprays and an upright crown.
+// Needs a leafMat buffer (tudorMats/modernMats register `leaf`). Call right after kit(); every later K.shrubs call uses it.
+export function leafyShrubs(K, buf = K.B.leaf) {
+  const core = K.shrubs;
+  K.shrubs = (pts, r = 0.6, h = 0.8) => {
+    core(pts, r * 0.62, h * 0.78);
+    ferns(buf, pts, { r: r * 1.12, h: h * 1.02, n: 11, w: 0.8 });
+    ferns(buf, pts.map(([x, z]) => [x + 0.05, z - 0.04]), { r: r * 0.5, h: h * 1.18, n: 6, w: 0.9 });
+  };
+}
+
+// fern / perennial rosettes: n arching fronds from a crown (two segments each: rise then droop). buf uses fernMat.
+export function ferns(buf, pts, { r = 0.6, h = 0.55, n = 7, w = 0.32, y = 0 } = {}) { // y: base level (planters)
+  for (const [x, z] of pts) {
+    const a0 = (x * 12.9898 + z * 78.233) % 6.283, rr = r * (0.85 + (Math.abs(Math.sin(x * 3.7 + z)) * 0.3));
+    for (let i = 0; i < n; i++) {
+      const a = a0 + (i / n) * 6.283, c = Math.cos(a), s = Math.sin(a), px = -s * w * rr * 0.5, pz = c * w * rr * 0.5;
+      const P0 = [x, y + 0.06, z], P1 = [x + c * rr * 0.55, y + h * (0.85 + (i % 3) * 0.08), z + s * rr * 0.55], P2 = [x + c * rr, y + h * 0.45, z + s * rr];
+      const seg = (A, B, v0, v1, k0, k1) => buf.q([A[0] - px * k0, A[1], A[2] - pz * k0], [A[0] + px * k0, A[1], A[2] + pz * k0], [B[0] + px * k1, B[1], B[2] + pz * k1], [B[0] - px * k1, B[1], B[2] - pz * k1], 1, 1, [[0, v0], [1, v0], [1, v1], [0, v1]]);
+      seg(P0, P1, 0, 0.55, 0.35, 1); seg(P1, P2, 0.55, 1, 1, 0.6);
+    }
+  }
 }

@@ -6,6 +6,7 @@
 import { kit } from './lib/g5-farwest-kit.js';
 import { fstMats, fstKit, mirror } from './lib/alt-dorms-w-fst.js';
 import { EAST_SPEC, FLOORS, towerSite } from './fst-east.js';
+import { leafyShrubs } from './lib/alt-dorms-w-fh.js';
 
 const AX = -888.7, mx = (x) => 2 * AX - x;
 // GIS footprint (simplified 0.3 m) for physics
@@ -13,7 +14,7 @@ const FSTW_SOLID = [[-959.28, 295.11], [-955.65, 295.31], [-955.67, 304.57], [-9
 export const WEST_SPEC = mirror(EAST_SPEC, 'x', AX);
 
 export async function build() {
-  const K = kit('fst-west', fstMats({ seed: 73 }), { FAR: 250 });
+  const K = kit('fst-west', fstMats({ seed: 73 }), { FAR: 250 }); leafyShrubs(K);
   const S = fstKit(K, { floors: FLOORS, slope: 0.667, storey: 3.0 });
   S.building(WEST_SPEC);
   const site = towerSite(K, { id: 'fst-west', centre: [-954, 268], rect: [mx(-782), 222, mx(-866), 314], mx, solid: FSTW_SOLID });

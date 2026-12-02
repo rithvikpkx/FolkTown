@@ -14,6 +14,10 @@ const flatParam = () => {
   try { return typeof location !== 'undefined' && new URLSearchParams(location.search).get('flat') === '1' } catch { return false }
 }
 
+const vexParam = () => {
+  try { const v = typeof location !== 'undefined' ? +new URLSearchParams(location.search).get('vex') : 0; return v > 0.5 && v <= 3 ? v : 1 } catch { return 1 }
+}
+
 function median(a) {
   if (!a.length) return 0
   const s = Float64Array.from(a).sort()
@@ -173,18 +177,22 @@ export function createTerrain(meta, heights, opts = {}) {
   /**
    * Flatten the heightfield under a polygon ([[x,z]...]) to `y`, blended (smoothstep) over `blend` m outside it.
    * Used at level build for hotspot pads so their ground meets the terrain flush. Clears the footprint cache.
+   * `opts.paved` records the polygon in `flats` (plaza/forecourt pads: the grass tufts stay off them). Not the default, since
+   * many pads (quads, sports fields, the loader's bbox flattens) are lawn.
    */
-  function flattenPoly(poly, y, blend = 4) {
+  const flats = []
+  function flattenPoly(poly, y, blend = 4, opts) {
     if (flat || !poly || poly.length < 3 || !isFinite(y)) return
     for (const l of lv) l.flatten(poly, y, blend)
     footCache.clear()
+    if (opts?.paved) flats.push(poly.map((q) => [+q[0], +q[1]]))
   }
 
   return {
     meta, heights: H, flat, levels: lv.map((l) => l.meta),
     minY: flat ? 0 : meta.minY,
     maxY: flat ? 0 : meta.maxY,
-    x0, z0, dx, dz, nx, nz,
+    x0, z0, dx, dz, nx, nz, flats,
     heightAt, normalAt, footprintBaseY, baseFor, liftBase, liftFootprint, flattenPoly,
   }
 }
@@ -225,7 +233,11 @@ export async function loadTerrain(base, opts = {}) {
     const meta = await (await fetch(base + 'terrain.json')).json()
     const lvs = meta.levels?.length ? meta.levels : [{ ...meta, file: 'terrain-rg16.png' }]
     const hs = await Promise.all(lvs.map((l) => fetchRG16(base + (l.file || 'terrain-rg16.png'), l)))
-    const top = { ...lvs[0], blend: meta.blend, datumNAVD88: meta.datumNAVD88, minY: meta.minY ?? lvs[0].minY, maxY: meta.maxY ?? lvs[0].maxY }
+    // ?vex=k (opt-in, experimental): vertical exaggeration about the Bell Tower datum, applied before any pad flattening
+    // so every consumer (heightAt, liftBase, flattenPoly, physics) sees the same scaled field
+    const vex = opts.vex ?? vexParam()
+    if (vex !== 1) for (const h of hs) for (let i = 0; i < h.length; i++) h[i] *= vex
+    const top = { ...lvs[0], blend: meta.blend, datumNAVD88: meta.datumNAVD88, minY: (meta.minY ?? lvs[0].minY) * vex, maxY: (meta.maxY ?? lvs[0].maxY) * vex, vex }
     return createTerrain(top, hs[0], { levels: lvs.slice(1).map((m, i) => ({ meta: m, heights: hs[i + 1] })) })
   } catch (e) {
     console.warn('[terrain] load failed, using flat ground', e)

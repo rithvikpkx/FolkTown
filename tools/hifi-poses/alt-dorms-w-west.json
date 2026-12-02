@@ -1,0 +1,19 @@
+{
+ "dw-ag-smith-a": { "h": "smith", "cam": "-229.5,1.6,388.5,-238.5,3.2,401.5", "fov": 72, "size": 900 },
+ "dw-ag-smith-b": { "h": "smith", "cam": "-266,1.7,366,-233,5.5,404", "fov": 50, "size": 900, "q": "&notrees=1"  },
+ "dw-ag-smith-c": { "h": "smith", "cam": "-185,90,355,-238,0,428", "fov": 55, "size": 900 },
+ "dw-ag-smith-d": { "h": "smith", "cam": "-300,45,500,-238,0,428", "fov": 55, "size": 900 },
+ "dw-ag-smith-far": { "h": "smith", "cam": "-236,40,30,-236,8,428", "fov": 40, "size": 900 },
+ "dw-ag-bchm-a": { "h": "biochem", "cam": "-170.6,1.5,491.5,-178.6,8.2,491.5", "fov": 88, "size": 900 },
+ "dw-ag-bchm-b": { "h": "biochem", "cam": "-128,2.5,476,-190,9,492", "fov": 50, "size": 900, "q": "&notrees=1"  },
+ "dw-ag-bchm-c": { "h": "biochem", "cam": "-150,2.5,553,-198,9,505", "fov": 52, "size": 900, "q": "&notrees=1"  },
+ "dw-ag-bchm-d": { "h": "biochem", "cam": "-140,75,445,-205,0,495", "fov": 55, "size": 900 },
+ "dw-ag-bchm-e": { "h": "biochem", "cam": "-275,40,560,-205,0,495", "fov": 55, "size": 900 },
+ "dw-ag-bchm-far": { "h": "biochem", "cam": "200,40,491,-200,8,491", "fov": 40, "size": 900 },
+ "dw-ag-hans-a": { "h": "hansen", "cam": "-187,1.6,562,-222,9.5,557", "fov": 72, "size": 900 },
+ "dw-ag-hans-b": { "h": "hansen", "cam": "-185,3,515,-246,9,556", "fov": 55, "size": 900, "q": "&notrees=1"  },
+ "dw-ag-hans-c": { "h": "hansen", "cam": "-305,3,605,-248,9,556", "fov": 55, "size": 900, "q": "&notrees=1"  },
+ "dw-ag-hans-d": { "h": "hansen", "cam": "-185,75,505,-248,0,556", "fov": 55, "size": 900 },
+ "dw-ag-hans-e": { "h": "hansen", "cam": "-315,55,615,-248,0,556", "fov": 55, "size": 900 },
+ "dw-ag-hans-far": { "h": "hansen", "cam": "-249,40,956,-249,9,556", "fov": 40, "size": 900 }
+}

@@ -118,6 +118,7 @@ export async function build(G, zone) {
     rtu: std({ color: 0xb7bbbc, roughness: 0.55, metalness: 0.45 }),
     pave: paveMat('plaza', 0xf2efe8),
     walk: paveMat('walk', 0xf4f2ee),
+    wpave: paveMat('plaza', 0xe2e8ee), // west plaza: the same slabs, cooler and lighter (fl-029 reads pale grey concrete)
     gravel: std({ map: gravelTex(), roughness: 1, ...POFF }),
     curb: pbr('concrete034', { color: 0xe4ded2, rough: 0.9, ns: 0.4 }),
     lawn: std({ map: tex('walk/grass-albedo.jpg'), normalMap: tex('walk/grass-normal.jpg', { srgb: false }), color: 0xb8c49a, roughness: 1 }),
@@ -202,42 +203,47 @@ export async function build(G, zone) {
   };
   const stepWall = (zn, f, hn) => { const brick = zn.k === 'N' || zn.k === 'L'; K.wall(brick ? B.brick : B.precast, f, 0, hn - 0.2, f.L, zn.h, [], brick ? SB[0] : 0.4, brick ? SB[1] : 0.4); K.quad(brick ? F.fbrick : F.precast, f, 0, hn, f.L, zn.h, 0, 0.4, 0.4); };
 
-  // ---------- west lobby glass box (W2): a cantilevered "picture frame" prow (fl-029, architect "west entrance"): thick white frame whose
-  // outer edge leans out with height (2.4 m out at the bottom slab, 4.6 m at the roof), blue glass set inside it, roof rising to the west;
-  // recessed storefront + doors at grade under the bottom slab. ----------
-  const LOB_TOP = 13.4;
-  const prism = (buf, f, sa, sb, pts) => { // extrude a convex (o,y) polygon along s
-    const P = (s, [o, y]) => f.P(s, y, o), n = pts.length;
-    for (let i = 0; i < n; i++) { const a = pts[i], b = pts[(i + 1) % n]; buf.q(P(sa, a), P(sb, a), P(sb, b), P(sa, b), 1, 1); }
-    for (const s of [sa, sb]) for (let i = 1; i + 1 < n; i++) buf.tri(P(s, pts[0]), P(s, pts[i]), P(s, pts[i + 1]), [0, 0], [1, 0], [1, 1]);
+  // ---------- west lobby glass box (W2): a cantilevered wedge prow (fl-029, architect "west entrance"): thick white frame whose outer
+  // edge leans out with height and whose top rakes up to a point at the north end (the frame projects 2.6 m at the south top, 5.4 m at the
+  // north point); full-height blue curtain glass set on an angled plane inside it; recessed storefront + doors at grade under the slab. ----------
+  const loft = (buf, f, sa, sb, sec) => { // extrude a convex (o,y) section that varies linearly along s
+    const A = sec(sa), Bq = sec(sb), P = (s, [o, y]) => f.P(s, y, o), n = A.length;
+    for (let i = 0; i < n; i++) { const j = (i + 1) % n; buf.q(P(sa, A[i]), P(sb, Bq[i]), P(sb, Bq[j]), P(sa, A[j]), 1, 1); }
+    for (const [s, S] of [[sa, A], [sb, Bq]]) for (let i = 1; i + 1 < n; i++) buf.tri(P(s, S[0]), P(s, S[i]), P(s, S[i + 1]), [0, 0], [1, 0], [1, 1]);
   };
   const lobbyBox = (f, h) => {
-    const L = f.L, FW = 0.75, yB = 5.5, yS = yB - 0.65, oB = 2.4, H = h + 1.2, oT = 4.6, oG = 1.9; // g: frame proportions from fl-029 (doors 2.1 m)
-    const k = (oT - oB) / (H - yS), oAt = (y) => oB + (y - yS) * k; // outer frame edge leans out with height
-    // frame: two jambs, bottom slab, top wedge (soffit from the glass head up to the outer edge, top rising to the west)
-    for (const [sa, sb] of [[-0.1, FW], [L - FW, L + 0.1]]) prism(B.pwhite, f, sa, sb, [[-0.4, yS], [oB, yS], [oT, H], [-0.4, h]]);
-    prism(B.pwhite, f, FW, L - FW, [[-0.4, yS], [oB, yS], [oAt(yB), yB], [-0.4, yB]]);
-    prism(B.pwhite, f, FW, L - FW, [[-3, LOB_TOP], [oG, LOB_TOP], [oAt(H - 1.0), H - 1.0], [oT, H], [-3, h]]);
-    { const P = f.P; B.soffit.q(P(FW, LOB_TOP - 0.01, oG), P(L - FW, LOB_TOP - 0.01, oG), P(L - FW, H - 1.01, oAt(H - 1.0) - 0.02), P(FW, H - 1.01, oAt(H - 1.0) - 0.02), 1, 1); }
-    for (const [sa, sb] of [[-0.1, FW], [L - FW, L + 0.1], [FW, L - FW]]) { const P = f.P, o1 = oT + 0.02; B.coping.q(P(sa, H - 0.08, o1 - 0.03), P(sb, H - 0.08, o1 - 0.03), P(sb, H + 0.02, o1), P(sa, H + 0.02, o1), 1, 1); }
-    prism(F.pwhite, f, -0.1, L + 0.1, [[-0.4, yS], [oB, yS], [oT, H], [-3, h]]);
-    // glass inside the frame: landscape panes, slim white mullions
+    const L = f.L, FW = 0.75, yB = 5.5, yS = yB - 0.65, CEIL = 14.15, P = f.P; // g: frame proportions from fl-029 (doors 2.1 m)
+    const nAt0 = f.P(0, 0, 0)[2] < f.P(L, 0, 0)[2], t = (s) => Math.min(1, Math.max(0, nAt0 ? 1 - s / L : s / L)); // t = 1 at the north point
+    const Ht = (s) => h + 0.3 + 2.9 * t(s), oT = (s) => 2.6 + 2.8 * t(s), oBt = (s) => 1.6 + 1.6 * t(s), oG = (s) => 1.2 + 1.4 * t(s), Gt = (s) => Ht(s) - 1.6;
+    const oAt = (s, y) => oBt(s) + ((y - yS) * (oT(s) - oBt(s))) / (Ht(s) - yS); // outer frame face
+    const jamb = (s) => [[-0.4, yS], [oBt(s), yS], [oT(s), Ht(s)], [-0.4, Ht(s)]];
+    const slab = (s) => [[-0.4, yS], [oBt(s), yS], [oAt(s, yB), yB], [-0.4, yB]];
+    const head = (s) => [[-0.4, Gt(s)], [oG(s), Gt(s)], [oAt(s, Ht(s) - 0.9), Ht(s) - 0.9], [oT(s), Ht(s)], [-0.4, Ht(s)]];
+    for (const bf of [B.pwhite, F.pwhite]) { for (const [sa, sb] of [[-0.1, FW], [L - FW, L + 0.1]]) loft(bf, f, sa, sb, jamb); loft(bf, f, FW, L - FW, slab); loft(bf, f, FW, L - FW, head); }
+    B.soffit.q(P(FW, Gt(FW) - 0.01, oG(FW)), P(L - FW, Gt(L - FW) - 0.01, oG(L - FW)), P(L - FW, Ht(L - FW) - 0.91, oAt(L - FW, Ht(L - FW) - 0.9) - 0.02), P(FW, Ht(FW) - 0.91, oAt(FW, Ht(FW) - 0.9) - 0.02), 1, 1);
+    loft(B.coping, f, -0.12, L + 0.12, (s) => [[-0.45, Ht(s)], [oT(s) + 0.03, Ht(s)], [oT(s) + 0.03, Ht(s) + 0.07], [-0.45, Ht(s) + 0.07]]);
+    for (const [sa, sb] of [[-0.1, FW], [L - FW, L + 0.1]]) loft(B.coping, f, sa, sb, (s) => [[oBt(s), yS - 0.02], [oBt(s) + 0.05, yS - 0.02], [oT(s) + 0.05, Ht(s)], [oT(s), Ht(s)]]); // jamb edge trims catch the light
+    // full-height curtain glass on the angled plane: landscape panes, slim white fins
     const n = Math.max(3, Math.round((L - 2 * FW) / 1.6)), xs = Array.from({ length: n + 1 }, (_, i) => FW + (i * (L - 2 * FW)) / n);
-    for (let i = 0; i < n; i++) K.quad(B.bglass, f, xs[i], yB, xs[i + 1], LOB_TOP, oG);
-    for (const x of xs.slice(1, -1)) K.blk(B.white, f, x - 0.045, yB, x + 0.045, LOB_TOP, oG - 0.05, oG + 0.12);
-    for (const y of [7.1, 8.7, 10.3, 11.9]) K.blk(B.white, f, FW, y - 0.03, L - FW, y + 0.03, oG - 0.05, oG + 0.08);
+    for (let i = 0; i < n; i++) { const a = xs[i], b = xs[i + 1]; B.bglass.q(P(a, yB, oG(a)), P(b, yB, oG(b)), P(b, Gt(b), oG(b)), P(a, Gt(a), oG(a)), 1, 1); }
+    F.fbox.q(P(FW, yB, oG(FW)), P(L - FW, yB, oG(L - FW)), P(L - FW, Gt(L - FW), oG(L - FW)), P(FW, Gt(FW), oG(FW)), 1, 1);
+    for (const x of xs.slice(1, -1)) loft(B.white, f, x - 0.045, x + 0.045, (s) => [[oG(s) - 0.05, yB], [oG(s) + 0.14, yB], [oG(s) + 0.14, Gt(s)], [oG(s) - 0.05, Gt(s)]]);
+    const sAbove = (y) => { const tm = Math.min(1, Math.max(0, (y + 0.3 - (h + 0.3 - 1.6)) / 2.9)); return nAt0 ? [FW, Math.min(L - FW, L * (1 - tm))] : [Math.max(FW, L * tm), L - FW]; };
+    for (const y of [7.1, 8.7, 10.3, 11.9, 13.5, 15.1, 16.7]) { const [sa, sb] = sAbove(y); if (sb - sa > 0.5) loft(B.white, f, sa, sb, (s) => [[oG(s) - 0.05, y - 0.03], [oG(s) + 0.08, y - 0.03], [oG(s) + 0.08, y + 0.03], [oG(s) - 0.05, y + 0.03]]); }
     // grade: recessed storefront + two door pairs, downlights in the slab soffit
     K.curtain(f, 0.2, 0.1, L - 0.2, yS - 0.05, { dep: 0.1, bay: 1.6, rows: [2.6], mbuf: B.frame, mw: 0.07, md: 0.1, reveal: false, blinds: 0, tint: [0.2, 0.24, 0.28] });
     for (const s0 of [L / 2 - 2.3, L / 2 + 0.1]) { K.blk(B.frame, f, s0, 0, s0 + 2.2, 2.5, 0, 0.18); K.quad(B.cglass, f, s0 + 0.08, 0.05, s0 + 2.12, 2.4, 0.19); }
-    for (let s = 1.6; s < L - 1; s += 2.2) for (const o of [0.7, 1.7]) { const P = f.P; B.strip.q(P(s - 0.12, yS - 0.005, o - 0.12), P(s + 0.12, yS - 0.005, o - 0.12), P(s + 0.12, yS - 0.005, o + 0.12), P(s - 0.12, yS - 0.005, o + 0.12), 1, 1); }
-    // interior: lit back wall, upper floor on the cantilever slab, track slab with glass rail, stair
-    K.quad(B.lit, f, 0, 0, L, LOB_TOP, -8);
-    { const pts = [P2(f, FW, oG - 0.2), P2(f, L - FW, oG - 0.2), P2(f, L - FW, -8), P2(f, FW, -8)]; K.fillPoly(B.floorI, pts, yB + 0.02, 0.5); K.fillPoly(B.ceil, pts, LOB_TOP - 0.05, 0.5); }
+    for (let s = 1.6; s < L - 1; s += 2.2) for (const o of [0.7, 1.5]) B.strip.q(P(s - 0.12, yS - 0.005, o - 0.12), P(s + 0.12, yS - 0.005, o - 0.12), P(s + 0.12, yS - 0.005, o + 0.12), P(s - 0.12, yS - 0.005, o + 0.12), 1, 1);
+    // interior: lit back wall, upper floor on the cantilever slab, raked ceiling inside the prow, track slab with glass rail, stair
+    K.quad(B.lit, f, 0, 0, L, CEIL, -8);
+    { const pts = [P2(f, FW, oG(FW) - 0.2), P2(f, L - FW, oG(L - FW) - 0.2), P2(f, L - FW, -8), P2(f, FW, -8)]; K.fillPoly(B.floorI, pts, yB + 0.02, 0.5); }
+    K.fillPoly(B.ceil, [P2(f, FW, -0.4), P2(f, L - FW, -0.4), P2(f, L - FW, -8), P2(f, FW, -8)], CEIL, 0.5);
+    B.ceil.q(P(FW, Gt(FW) - 0.05, oG(FW) - 0.02), P(L - FW, Gt(L - FW) - 0.05, oG(L - FW) - 0.02), P(L - FW, Gt(L - FW) - 0.05, -0.4), P(FW, Gt(FW) - 0.05, -0.4), 1, 1);
+    B.ceil.q(P(FW, CEIL, -0.4), P(L - FW, CEIL, -0.4), P(L - FW, Gt(L - FW) - 0.05, -0.4), P(FW, Gt(FW) - 0.05, -0.4), 1, 1); // bulkhead
     { const pts = [P2(f, 0.5, -0.4), P2(f, L - 0.5, -0.4), P2(f, L - 0.5, -8), P2(f, 0.5, -8)]; K.fillPoly(B.lobby, pts, 0.03, 0.5); }
     K.blk(B.white, f, 0.5, 9.55, L - 0.5, 10.0, -8, -1.0); K.quad(B.cglass, f, 0.5, 10.0, L - 0.5, 11.07, -1.0); K.blk(B.steel, f, 0.5, 11.03, L - 0.5, 11.1, -1.04, -0.96);
     for (let i = 0; i < 14; i++) K.blk(B.white, f, L * 0.25, 0.36 * i, L * 0.25 + 1.8, 0.36 * (i + 1), -4.0 - i * 0.28, -3.7 - i * 0.28);
-    K.wall(B.white, f, 0.5, LOB_TOP, L - 0.5, h, []);
-    K.quad(F.fbox, f, FW, yB, L - FW, LOB_TOP, oG); K.quad(F.fglaz, f, 0, 0, L, yS);
+    K.quad(F.fglaz, f, 0, 0, L, yS);
   };
 
   // ---------- zone shells ----------
@@ -386,7 +392,7 @@ export async function build(G, zone) {
     K.box(B.curb, xa, 0, zb, xb, hS, zb + 0.3, 0.5); K.shrubs([[-664, -97], [-662.5, -99], [-665.5, -101]], 0.6, 0.8);
   }
   // west plaza: square-slab paving, roundabout (asphalt ring, raised paved island with curb), north + west legs, accessible stalls on the service drive
-  K.fillPoly(B.pave, W_PLAZA, 0.06, 1 / 6); K.fillPoly(F.pave, W_PLAZA, 0.06, 1 / 6);
+  K.fillPoly(B.wpave, W_PLAZA, 0.06, 1 / 5); K.fillPoly(F.pave, W_PLAZA, 0.06, 1 / 6); // fl-029: light broom-finished concrete panels
   { const N = 48, ring = (r, i) => [RB[0] + Math.cos((i / N) * 6.2832) * r, RB[1] + Math.sin((i / N) * 6.2832) * r];
     for (let i = 0; i < N; i++) { const a0 = ring(RB_IN, i), a1 = ring(RB_IN, i + 1), b0 = ring(RB_OUT, i), b1 = ring(RB_OUT, i + 1);
       for (const bf of [B.asph, F.asph]) bf.q(v3(a0, 0.075), v3(b0, 0.075), v3(b1, 0.075), v3(a1, 0.075), 1, 1, [[a0[0] / 4, a0[1] / 4], [b0[0] / 4, b0[1] / 4], [b1[0] / 4, b1[1] / 4], [a1[0] / 4, a1[1] / 4]]);
@@ -403,6 +409,7 @@ export async function build(G, zone) {
     for (let x = -792, k = 0; x < -752; x += 2.6, k++) { K.fillPoly(B.mark, [[x - 0.06, -229.6], [x + 0.06, -229.6], [x + 0.06, -223.6], [x - 0.06, -223.6]], 0.08, 1); if (k % 2) for (let z = -229; z < -224; z += 0.9) K.fillPoly(B.bluepaint, [[x + 0.3, z], [x + 2.3, z + 0.6], [x + 2.3, z + 0.75], [x + 0.3, z + 0.15]], 0.08, 1); else K.fillPoly(B.bluepaint, [[x + 0.9, -225.6], [x + 1.7, -225.6], [x + 1.7, -224.8], [x + 0.9, -224.8]], 0.08, 1); }
     K.ribbon(B.curb, [[-793, -223.2], [-751, -223.2]], 0.3, 0.15, 0.5);
   }
+  { const UC = [[-805, -143.7], [-778.6, -143.7], [-778.6, -148.3], [-753.3, -148.3], [-752.6, -141.2], [-760, -141.2], [-760, -142.6], [-781, -142.6], [-781, -141.6], [-805, -141.6]]; K.fillPoly(B.wpave, UC, 0.06, 1 / 5); K.fillPoly(F.pave, UC, 0.06, 1 / 6); } // paving under the connector canopy to the Aquatic Center wall
   // concrete bench-planters: 0.5 m precast seat block + gravel bed with junipers (west plaza photos), yaw from the ortho
   const benchPlanter = (x, z, a, len = 6.4) => {
     const c = Math.cos(a), s = Math.sin(a), at = (u, v) => [x + c * u - s * v, z + s * u + c * v];
@@ -412,6 +419,7 @@ export async function build(G, zone) {
     for (let u = -len / 2 + 0.9; u < len / 2 - 0.6; u += 1.5) { const p = at(u + (K.R() - 0.5) * 0.5, 1.25 + (K.R() - 0.5) * 0.4); K.shrubs([p], 0.48, 0.55); }
   };
   for (const [x, z, a] of [[-797, -183, 0.25], [-786.5, -186, 0.25], [-800.5, -172.5, 0.25], [-790, -175.5, 0.25], [-794, -166.5, 0.25], [-783, -176, 0.25]]) benchPlanter(x, z, a);
+  for (const [x, z, len] of [[-783.6, -153.4, 9], [-795.2, -152.8, 8]]) benchPlanter(x, z, 0, len); // fl-029: long bench planters facing the connector canopy
   for (const [x, z, a] of [[-770.5, -199.5, 0.45], [-764, -196, 0.45], [-767.5, -168, 0.3], [-765, -161, 0.3], [-771.5, -154.5, 0.3], [-806.5, -158, 0.3], [-812, -166, 0.35]]) benchPlanter(x, z, a, 5.6);
   // planting strip along the west curtain wall
   { const a = [-758.0, -184.0], b = [-752.6, -159.6], d = [b[0] - a[0], b[1] - a[1]], L = Math.hypot(...d), n = [-d[1] / L, d[0] / L]; const off = (p, k) => [p[0] - n[0] * k, p[1] - n[1] * k];

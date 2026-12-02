@@ -426,7 +426,7 @@ Nothing new is downloaded into the game for these buildings except the statue GL
 |---|---|---|---|---|
 | `public/campus/hifi/arms/statue.glb`, `statue-far.glb` (0.24 MB) | arms | built by `tools/alt-academic-eng/armstrong-statue.py` from the MakeHuman base mesh, skeleton, targets (https://github.com/makehumancommunity/makehuman/tree/master/makehuman/data) and system assets `male_casualsuit05`, `shoes04`, `short02` (https://files.makehumancommunity.org/asset_packs/makehuman_system_assets/makehuman_system_assets_cc0.zip) | MakeHuman team | CC0 |
 | `hifi/g5-farwest/bricks085` PBR set | arms | https://ambientcg.com/view?id=Bricks085 | ambientCG | CC0 |
-| `walk/walc/limestone-hifi.jpg`, `brick-hifi.jpg`, `brick-n.jpg`, `roof-tile*.jpg`, `hifi/walc/pavers.jpg` | arms, phys, dsai | reused from the WALC module, recorded in its notes | see WALC | see WALC |
+| `walk/walc/limestone-hifi.jpg`, `brick-hifi.jpg`, `brick-n.jpg`, `roof-tile*.jpg`, `hifi/walc/pavers.jpg` | arms, phys, dsai, me | reused from the WALC module, recorded in its notes | see WALC | see WALC |
 | `walk/concrete-albedo.jpg`, `pavers-albedo.jpg`, `grass-albedo.jpg` | all | reused from the base walk scene, recorded in `docs/assets.md` | see there | see there |
 | procedural canvas textures (far-LOD bay atlases, signs, glass, soffit panels) | all | generated in code | n/a | n/a |
 

@@ -7,6 +7,8 @@ tools/shots/
 data/debug/
 .vercel
 .env*
+*.pem
+*.key
 data/raw/lidar/
 data/raw/tiles/
 data/raw/streetview/

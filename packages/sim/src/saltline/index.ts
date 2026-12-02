@@ -11,6 +11,8 @@
 
 export * from './bake.ts';
 export * from './hitbox.ts';
+export * from './hitscan.ts';
+export * from './match.ts';
 export * from './nav.ts';
 export * from './player.ts';
 export * from './rng.ts';

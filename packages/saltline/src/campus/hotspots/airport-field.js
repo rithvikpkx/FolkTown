@@ -43,7 +43,10 @@ export async function build(G) {
   const FW = img.w, FH = img.h, px = img.data;
   // landside strip (Aviation Dr, car parks, terminal curb): no field pavement there, and it stays out of `clear` so the
   // world's draped roads / parking are drawn (the terminal module draws its own Earhart curb and new car park)
-  for (let j = 0; j < FH; j++) for (let i = 0; i < FW; i++) { const x = FIELD.X0 + i, z = FIELD.Z0 + j; if (z < 1215 && x > -1899 && x < -1040 && inPoly(x, z, LANDSIDE)) px[(j * FW + i) * 4] = 0; }
+  // team world (perf): this module is built late, during play, so the per-pixel loops yield every ~8 ms (no 1.4 s hitch)
+  let tY = performance.now();
+  const yieldS = async () => { if (performance.now() - tY > 8) { await new Promise((r) => setTimeout(r, 0)); tY = performance.now(); } };
+  for (let j = 0; j < FH; j++) { await yieldS(); for (let i = 0; i < FW; i++) { const x = FIELD.X0 + i, z = FIELD.Z0 + j; if (z < 1215 && x > -1899 && x < -1040 && inPoly(x, z, LANDSIDE)) px[(j * FW + i) * 4] = 0; } }
   const R8 = (x, z) => { const i = Math.round(x - FIELD.X0), j = Math.round(z - FIELD.Z0); return i < 0 || j < 0 || i >= FW || j >= FH ? 0 : px[(j * FW + i) * 4] / 255; };
   const G8 = (x, z) => { const i = Math.round(x - FIELD.X0), j = Math.round(z - FIELD.Z0); return i < 0 || j < 0 || i >= FW || j >= FH ? 0 : px[(j * FW + i) * 4 + 1] / 255; };
 
@@ -72,7 +75,7 @@ export async function build(G) {
   }
   const hash = (x, y) => { const s = Math.sin(x * 127.1 + y * 311.7) * 43758.5453; return s - Math.floor(s); };
   const vnoise = (x, y) => { const i = Math.floor(x), j = Math.floor(y), u = x - i, v = y - j, a = hash(i, j), b = hash(i + 1, j), c = hash(i, j + 1), e = hash(i + 1, j + 1); const su = u * u * (3 - 2 * u), sv = v * v * (3 - 2 * v); return a + (b - a) * su + (c - a) * sv + (a - b - c + e) * su * sv; };
-  for (let j = 0; j < FH; j++) for (let i = 0; i < FW; i++) {
+  for (let j = 0; j < FH; j++) { await yieldS(); for (let i = 0; i < FW; i++) {
     const k = j * FW + i, x = FIELD.X0 + i, z = FIELD.Z0 + j;
     const g = gD[k], tone = (px[k * 4 + 2] / 255 - 0.5) * 0.36 + 1;
     let r = ASP[0] + (CAN[0] - ASP[0]) * g, gg = ASP[1] + (CAN[1] - ASP[1]) * g, b = ASP[2] + (CAN[2] - ASP[2]) * g;
@@ -88,7 +91,7 @@ export async function build(G) {
       }
     }
     o8[k * 4] = Math.min(255, r * f); o8[k * 4 + 1] = Math.min(255, gg * f); o8[k * 4 + 2] = Math.min(255, b * f); o8[k * 4 + 3] = px[k * 4];
-  }
+  } }
   // coverage -> alpha with a small separable blur so the alphaTest contour is smooth instead of 1 m stair steps
   { const A0 = new Float32Array(FW * FH), A1 = new Float32Array(FW * FH);
     for (let k = 0; k < FW * FH; k++) A0[k] = px[k * 4];

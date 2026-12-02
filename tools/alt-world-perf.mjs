@@ -15,16 +15,23 @@ mkdirSync(dirname(out), { recursive: true });
 const walk = process.env.WALK !== '0';
 const first = poses[names[0]];
 process.env.PAGE = `index.html?${walk ? 'walk=1&' : 'autostart=1&'}q=${process.env.Q || 'medium'}&noaudio=1&cam=${first.x},${first.eye ?? 1.7},${first.z},${first.tx},${first.ty ?? 2},${first.tz}${process.env.EXTRA || ''}`;
+// SALT=1: the saltline-check page as-is (index.html?cam= , default spawn, shooter unless WALK=1 given explicitly)
+if (process.env.SALT === '1') process.env.PAGE = `index.html?${process.env.WALK === '1' ? 'walk=1&' : ''}cam=${process.env.EXTRA || ''}`;
 const res = { page: process.env.PAGE, poses: {} };
 await withPage([], { uncapped: true }, async ({ send, ev, logs }) => {
   await send('Emulation.setDeviceMetricsOverride', { width: 1280, height: 720, deviceScaleFactor: 1, mobile: false });
   let readyAt = null;
+  const REC = `(() => { if (window.__ftT) return 1; const a = (window.__ftT = []); const f = (t) => { if (a.length < 30000) a.push(t); requestAnimationFrame(f); }; requestAnimationFrame(f); return 1; })()`;
   for (let i = 0; i < 720; i++) {
-    try { const r = await ev('window.__ready === true ? performance.now() : 0'); if (r) { readyAt = r; break; } } catch {}
+    try { await ev(REC); const r = await ev('window.__ready === true ? performance.now() : 0'); if (r) { readyAt = r; break; } } catch {}
     await sleep(250);
   }
   res.readyMs = readyAt && Math.round(readyAt);
   await sleep(4000);
+  // hitches in the first 4 s after ready (rAF gaps; the page runs uncapped): max gap, gaps over 50 / 100 ms
+  res.hitch = JSON.parse(await ev(`JSON.stringify((() => { const a = window.__ftT || [], r = ${readyAt || 0}; let max = 0, n50 = 0, n100 = 0, sum = 0;
+    for (let i = 1; i < a.length; i++) { if (a[i] < r || a[i] > r + 4000) continue; const d = a[i] - a[i - 1]; max = Math.max(max, d); if (d > 50) { n50++; sum += d; } if (d > 100) n100++; }
+    return { max: Math.round(max), n50, n100, ms50: Math.round(sum) }; })())`));
   const info = JSON.parse(await ev(`JSON.stringify((() => { const h = window.__hifi || {}, hot = h.hot || {}; const m = hot.ms || {};
     return { ms: h.ms, deferred: h.deferred && h.deferred.ms, hotTotal: hot.totalMs, hotSlow: Object.entries(m).sort((a, b) => b[1] - a[1]).slice(0, 12),
       boot: window.__bootT, warm: h.warm, probes: h.probes, stream: h.stream && h.stream.stats, late: hot.late,
@@ -32,7 +39,7 @@ await withPage([], { uncapped: true }, async ({ send, ev, logs }) => {
       res: performance.getEntriesByType('resource').sort((a, b) => b.duration - a.duration).slice(0, 8).map((e) => [e.name.replace(/^.*\\//, '').slice(0, 40), Math.round(e.startTime), Math.round(e.duration), Math.round((e.encodedBodySize || 0) / 1024)]),
       heapMB: performance.memory ? Math.round(performance.memory.usedJSHeapSize / 1048576) : null, errors: (window.__errors || []).slice(0, 5) }; })())`));
   Object.assign(res, info);
-  console.log('ready', res.readyMs, 'ms', JSON.stringify(info));
+  console.log('ready', res.readyMs, 'ms', 'hitch', JSON.stringify(res.hitch), JSON.stringify(info));
   for (const name of names) {
     const p = poses[name];
     if (!p) { console.error('no pose', name); continue; }

@@ -31,6 +31,11 @@ export function installPrewarm(G, root, stats = {}) {
   if (!R || typeof R.onLevelReady !== 'function' || !gl || typeof gl.initTexture !== 'function') return stats;
   const WARM_TEX_MS = +(param('warmtex') ?? 900), WARM_FRAME_MS = 3;
   const props = gl.properties;
+  // three's per-program error check (getProgramInfoLog + 2 getShaderInfoLog on first use) is a synchronous GPU-process round trip
+  // per program: ~0.9 s of the load for ~300 programs. Off during the load; after ready, linked programs are checked a dozen at
+  // a time (only once they report completion) and failures are logged as errors as before. ?glcheck=1 keeps three's check.
+  const GLCHECK = param('glcheck') === '1' || !gl.debug;
+  if (!GLCHECK) gl.debug.checkShaderErrors = false;
   const uploaded = (t) => { try { return !!props.get(t).__webglInit; } catch { return true; } };
   const orig = R.onLevelReady;
   // texture -> { t, pts: [[x, z, r]...] (up to 6 users), d }
@@ -78,11 +83,17 @@ export function installPrewarm(G, root, stats = {}) {
     }
     const jobs = [];
     for (const [sr, ts] of bySrc) {
-      const flip = ts[0].flipY, pre = ts[0].premultiplyAlpha;
-      if (ts.some((t) => t.flipY !== flip || t.premultiplyAlpha !== pre)) continue;
+      const flip = ts[0].flipY, pre = ts[0].premultiplyAlpha, raw = !ts[0].colorSpace || ts[0].colorSpace === 'NoColorSpace';
+      if (ts.some((t) => t.flipY !== flip || t.premultiplyAlpha !== pre || (!t.colorSpace || t.colorSpace === 'NoColorSpace') !== raw)) continue;
       const img = sr.data;
       converting.add(sr);
-      jobs.push(createImageBitmap(img, { imageOrientation: flip ? 'flipY' : 'from-image', premultiplyAlpha: pre ? 'premultiply' : 'none', colorSpaceConversion: 'none' }).then((bmp) => {
+      // same unpack state three would use: colour conversion only for colour (sRGB) maps, none for data maps (normal, roughness).
+      // From a fetched Blob (HTTP cache hit) the decode runs on Chrome's worker threads; createImageBitmap(HTMLImageElement)
+      // decodes synchronously on the main thread (measured 1.9 s), so it is only the fallback for data:/blob: URLs.
+      const opts = { imageOrientation: flip ? 'flipY' : 'from-image', premultiplyAlpha: pre ? 'premultiply' : 'none', colorSpaceConversion: raw ? 'none' : 'default' };
+      const url = img.currentSrc || img.src;
+      const src = /^https?:/.test(url) ? fetch(url).then((r) => (r.ok ? r.blob() : Promise.reject(new Error(r.status)))).then((b) => createImageBitmap(b, opts)) : createImageBitmap(img, opts);
+      jobs.push(src.then((bmp) => {
         converting.delete(sr);
         const tl = ts.filter((t) => !uploaded(t));
         if (sr.data !== img || !tl.length) { bmp.close(); return 0; }
@@ -109,6 +120,7 @@ export function installPrewarm(G, root, stats = {}) {
       const e = pending[i];
       if (uploaded(e.t)) { pending.splice(i--, 1); continue; }
       if (performance.now() - t0 > budget) break;
+      if (converting.has(e.t.source)) continue; // still decoding off-thread: uploaded after ready (late tick)
       if (ready(e.t) && upload(e.t)) { pending.splice(i--, 1); n++; }
     }
     return n;
@@ -129,7 +141,7 @@ export function installPrewarm(G, root, stats = {}) {
       collect();
       rank(cam ? cam.getWorldPosition(camP) : camP.set(0, 0, 0));
       const tb = performance.now();
-      await Promise.race([toBitmaps(pending), new Promise((r) => setTimeout(r, +(param('bitmapms') ?? 2500)))]);
+      await Promise.race([toBitmaps(pending), new Promise((r) => setTimeout(r, +(param('bitmapms') ?? 800)))]);
       stats.bitmapMs = Math.round(performance.now() - tb);
       stats.textures = uploadNear(performance.now(), WARM_TEX_MS);
     } catch (e) { console.warn('[hifi] prewarm textures', e); }
@@ -162,6 +174,26 @@ export function installPrewarm(G, root, stats = {}) {
         }
         stats.pending = pending.length;
       });
+      if (!GLCHECK) {
+        const ctx = gl.getContext(), ext = ctx.getExtension('KHR_parallel_shader_compile'), checked = new WeakSet();
+        let f = 0;
+        stats.glBad = 0;
+        G.campusTick.push(() => {
+          if (f++ % 30 !== 5) return;
+          let n = 0;
+          for (const p of gl.info.programs || []) {
+            if (!p || !p.program || checked.has(p)) continue;
+            if (ext && !ctx.getProgramParameter(p.program, ext.COMPLETION_STATUS_KHR)) continue;
+            checked.add(p);
+            if (!ctx.getProgramParameter(p.program, ctx.LINK_STATUS)) {
+              stats.glBad++;
+              const vs = p.vertexShader && ctx.getShaderInfoLog(p.vertexShader), fs = p.fragmentShader && ctx.getShaderInfoLog(p.fragmentShader);
+              console.error(`[hifi] shader program "${p.name}" failed to link: ${ctx.getProgramInfoLog(p.program)}\nVS: ${vs}\nFS: ${fs}`);
+            }
+            if (++n >= 12) break;
+          }
+        });
+      }
     }
   };
   return stats;

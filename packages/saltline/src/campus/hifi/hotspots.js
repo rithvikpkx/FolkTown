@@ -36,6 +36,8 @@
 //    their materials are compiled in parallel; but the massing is merged by then, so list the zone collider ids it replaces
 //    in `replaces`, and put the polygons where it draws its own ground (no trees/grass/street markings) in `clear` (same
 //    shape as the build result's `clear`). Prefer `terrainAware: true` for deferred modules (no late terrain flattening).
+//    Late builds run on the main thread during play: keep build() under ~100 ms or yield between chunks
+//    (`await new Promise(requestAnimationFrame)`), or the player sees a hitch.
 //  - `hide` — metres beyond which the group is hidden and its far proxy drawn (default 650). Small props can use 250–350.
 //  - In-module LOD stays the module's job: THREE.LOD or a `pump` (hotspots/lib/alt-airport-kit.js) that swaps near/far
 //    meshes by camera distance; keep far meshes merged (one draw per material) and textures ≤ 1K beyond 150 m.

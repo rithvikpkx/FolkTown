@@ -302,30 +302,37 @@ function impostorMaterial() {
 }
 
 // team world: ground shade of a far tree, a translucent darkening (not lit, no depth write) cast from the crown centre along
-// the sun. It fades in over 25 m past the near radius (aImp.z) measured both at the tree and at the shade's own centre, so it
-// never lands on the ground right in front of the camera where the near trees have real shadows.
-let shadeMat = null;
+// the sun. The cast is capped at about one crown radius (a long late-sun cast put flat discs far off the tree, floating over
+// slopes), each corner is draped on the terrain when vegetation.js has handed over the height textures (setShadeGround),
+// and it fades in from 60 m (or the near radius aImp.z if larger) so it never lands right in front of the camera, where the
+// near trees cast real shadows.
+let shadeMat = null, shadeGround = null;
+/** vegetation.js: { uniforms, glsl } where glsl defines float terrainY(vec2 xz) from those uniforms; call before the first render */
+export function setShadeGround(g) { shadeGround = g; } // read when the shade program compiles
 function shadeMaterial() {
   if (shadeMat) return shadeMat;
   const m = new MeshBasicMaterial({ map: impostorAtlas(), color: 0x000000, transparent: true, opacity: 0.5, depthWrite: false, side: DoubleSide, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 });
   m.onBeforeCompile = (s) => {
-    Object.assign(s.uniforms, impU);
-    s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nattribute vec4 aImp;\nattribute vec2 aCorner;\nuniform vec3 uLod, uSun;\nvarying float vShade;')
+    const D = shadeGround;
+    Object.assign(s.uniforms, impU, D ? D.uniforms : {});
+    s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nattribute vec4 aImp;\nattribute vec2 aCorner;\nuniform vec3 uLod, uSun;\nvarying float vShade;\n' + (D ? D.glsl : ''))
       .replace('#include <begin_vertex>', `
         vec3 impBase = (modelMatrix * vec4(position, 1.0)).xyz;
         float sy = max(uSun.y, 0.25); vec2 sa = normalize(-uSun.xz + vec2(1e-4, 0.0)), sb = vec2(-sa.y, sa.x);
-        vec2 cen = sa * aImp.w * length(uSun.xz) / sy;
-        vec2 off = cen + sa * (aCorner.y - 0.5) * aImp.y * min(1.0 / sy, 2.2) + sb * aCorner.x * aImp.x;
+        vec2 cen = sa * min(aImp.w * length(uSun.xz) / sy, aImp.x * 0.5);
+        vec2 off = cen + sa * (aCorner.y - 0.5) * aImp.y * min(1.0 / sy, 1.5) + sb * aCorner.x * aImp.x;
         float impD = min(length(uLod.xz - impBase.xz), length(uLod.xz - impBase.xz - cen) - aImp.y);
-        vShade = smoothstep(aImp.z, aImp.z + 25.0, impD);
-        vec3 transformed = position + step(0.001, vShade) * vec3(off.x, 0.12, off.y);`)
+        float r0 = max(aImp.z, 60.0);
+        vShade = smoothstep(r0, r0 + 30.0, impD);
+        vec3 transformed = position + step(0.001, vShade) * vec3(off.x, 0.12, off.y);
+        ${D ? 'transformed.y += terrainY(impBase.xz + off) - impBase.y; // draped: 0.12 m over the terrain at each corner' : ''}`)
       .replace('#include <project_vertex>', `
         vec4 mvPosition = viewMatrix * vec4(impBase + (transformed - position), 1.0);
         gl_Position = projectionMatrix * mvPosition;`);
     s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nvarying float vShade;')
       .replace('#include <map_fragment>', '#include <map_fragment>\n diffuseColor.rgb = vec3(0.0); diffuseColor.a *= vShade;');
   };
-  m.customProgramCacheKey = () => 'ctx_tree_shade_v1';
+  m.customProgramCacheKey = () => 'ctx_tree_shade_v2' + (shadeGround ? 'd' : '');
   return (shadeMat = m);
 }
 
@@ -335,8 +342,10 @@ function buildImpostorChunks(trees) {
   // team world: the ground shades are their own translucent meshes (1 km chunks, few draws) instead of opaque near-black
   // alpha-tested quads in the tree mesh, which read as black holes on asphalt where they fell close to the camera
   for (const blob of [0, 1]) {
-  const chunks = new Map(), S = blob ? 1024 : 256, M = blob ? 40 : 12;
-  for (const t of trees) { if (blob && !t.leaves) continue; const k = Math.floor(t.x / S) * 4096 + Math.floor(t.z / S); let l = chunks.get(k); if (!l) chunks.set(k, (l = [])); l.push(t); }
+  // 512 m impostor chunks (was 256: ~140 draws for the campus set; the quads are 2 tris each, so bigger chunks cost little)
+  const chunks = new Map(), S = blob ? 1024 : 512, M = blob ? 40 : 12;
+  // far-layer trees (env/ctx-far.js, kilometres out, and ring trees beyond the zone bounds): 2 km chunks so the whole town is a few dozen draws, and no ground shades
+  for (const t of trees) { if (blob && (!t.leaves || t.far)) continue; const s_ = t.far ? 2048 : S, k = (t.far ? 1 << 30 : 0) + Math.floor(t.x / s_) * 4096 + Math.floor(t.z / s_); let l = chunks.get(k); if (!l) chunks.set(k, (l = [])); l.push(t); }
   for (const list of chunks.values()) {
     const n = list.length, pos = new Float32Array(n * 12), cor = new Float32Array(n * 8), imp = new Float32Array(n * 16), uv = new Float32Array(n * 8), colr = new Float32Array(n * 12), idx = new Uint32Array(n * 6);
     let minY = 1e9, maxY = -1e9, x0 = 1e9, x1 = -1e9, z0 = 1e9, z1 = -1e9;
@@ -393,7 +402,7 @@ export function buildWalkTrees(zone) {
     const h = hash2(t.x, t.z), h2 = hash2(t.z, t.x), sp0 = t.sp && SPECIES[t.sp] ? t.sp : t.kind && SPECIES[t.kind] ? t.kind : speciesFromTags(t), sp1 = sp0 || pick(h2 * 0.999), ac = SEASON === 'late' && !t.sp && ACCENT[sp1], sp = ac && hash2(t.x + 3.7, t.z - 1.3) < ac[1] ? ac[0] : sp1, s = SPECIES[sp];
     const hold = h < (s.evergreen ? 2 : SEASON === 'late' ? 0.985 : S.cover * s.hold + (SEASON === 'summer' || SEASON === 'spring' ? 1 : 0));
     const [r0, r1] = t.wood ? LODS.wood : LODS.def;
-    return { x: t.x, z: t.z, y: t.y ?? y0, sp, s: t.scale ?? 0.75 + h * 0.5, sx: t.sx ?? 0.85 + hash2(t.x + 9, t.z) * 0.35, yaw: (h * 25.13) % 6.2832, leaves: t.sp ? true : hold, tint: new Color().setHSL(0, 0, 0.85 + h2 * 0.3), r0, r1 };
+    return { x: t.x, z: t.z, y: t.y ?? y0, sp, s: t.scale ?? 0.75 + h * 0.5, sx: t.sx ?? 0.85 + hash2(t.x + 9, t.z) * 0.35, yaw: (h * 25.13) % 6.2832, leaves: t.sp ? true : hold, tint: new Color().setHSL(0, 0, 0.85 + h2 * 0.3), r0, r1, far: !!t.far };
   };
   const trees = [], grid = new Map();
   const ck = (i, j) => i * 65536 + j;

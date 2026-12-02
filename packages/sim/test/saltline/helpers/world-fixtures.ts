@@ -10,7 +10,7 @@ import {
   type RayHit,
   type World,
 } from '../../../src/saltline/world.ts';
-import type { OriginalMoveResult, OriginalRayHit, OriginalWorld } from './original-world.ts';
+import type { OriginalMoveResult, OriginalRayHit } from './original-world.ts';
 
 export interface Rng {
   /** Uniform in [0, 1). */

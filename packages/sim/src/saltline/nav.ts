@@ -127,7 +127,13 @@ export class Nav {
   }
 
   /** nav.js clearLine: every half-cell sample from a to b is open. False when a equals b. */
-  clearLine(ax: number, az: number, bx: number, bz: number, arena: NavCircle | null = null): boolean {
+  clearLine(
+    ax: number,
+    az: number,
+    bx: number,
+    bz: number,
+    arena: NavCircle | null = null,
+  ): boolean {
     this.limit(arena);
     return this.line(ax, az, bx, bz);
   }

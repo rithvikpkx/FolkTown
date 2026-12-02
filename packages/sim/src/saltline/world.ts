@@ -743,7 +743,12 @@ export class World {
     const z1 = pos.z + G;
     // The grid returns every box whose AABB touches the square; NaN extents have no cells, so
     // they fall back to the original's scan over all boxes.
-    const gridOk = x0 === x0 && x1 === x1 && z0 === z0 && z1 === z1;
+    const gridOk = !(
+      Number.isNaN(x0) ||
+      Number.isNaN(x1) ||
+      Number.isNaN(z0) ||
+      Number.isNaN(z1)
+    );
     const list = gridOk ? this.gcand : this.boxes;
     const n = gridOk ? this.gRect(x0, z0, x1, z1) : this.boxes.length;
     for (let i = 0; i < n; i++) {
@@ -855,7 +860,7 @@ export class World {
     let H = dz !== 0 ? (gz0 + (dz > 0 ? zc + 1 : zc) * GRID_CELL - z) / dz : Infinity;
     let N = Math.abs(I - R) + Math.abs(L - zc);
     // a NaN or infinite ray never terminates in the original; walk only its first cell
-    if (N !== N || N === Infinity) N = 0;
+    if (Number.isNaN(N) || N === Infinity) N = 0;
     for (; ; N--) {
       if (R >= 0 && R < gw && zc >= 0 && zc < gh) {
         const cell = this.gcells[zc * gw + R] as Box[];

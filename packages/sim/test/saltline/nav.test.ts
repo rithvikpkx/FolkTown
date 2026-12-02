@@ -2,6 +2,8 @@
 // loaded in Node and built from the same synthetic campus, plus the arena limit, unreachable goals
 // and determinism.
 import { afterEach, describe, expect, it, vi } from 'vitest';
+// @ts-expect-error: untyped game module
+import { buildNav as buildNavRaw } from '../../../saltline/src/modes/nav.js';
 import { type BakeNav, navWalkable } from '../../src/saltline/bake.ts';
 import {
   createNavPath,
@@ -11,8 +13,6 @@ import {
   type NavPath,
 } from '../../src/saltline/nav.ts';
 import { Rng } from '../../src/saltline/rng.ts';
-// @ts-expect-error: untyped game module
-import { buildNav as buildNavRaw } from '../../../saltline/src/modes/nav.js';
 
 interface V {
   x: number;

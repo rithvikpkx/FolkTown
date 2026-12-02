@@ -104,9 +104,9 @@ export function normalizeVec3(out: Vec3, a: Vec3): Vec3 {
 export function hypot2(a: number, b: number): number {
   const x = Math.abs(a);
   const y = Math.abs(b);
-  const m = x > y || y !== y ? x : y;
+  const m = x > y || Number.isNaN(y) ? x : y;
   if (m === Number.POSITIVE_INFINITY) return m;
-  if (a !== a || b !== b) return Number.NaN;
+  if (Number.isNaN(a) || Number.isNaN(b)) return Number.NaN;
   if (m === 0) return 0;
   const p = x / m;
   const q = y / m;

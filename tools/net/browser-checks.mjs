@@ -1,6 +1,6 @@
 /**
- * Browser checks for online play against a LOCAL game server (never the live one): the plan's
- * manual checks 2, 4, 6 and 7 (Verification → Manual), automated in headless Chrome.
+ * Browser checks for online play against a LOCAL game server (never the live one), in headless
+ * Chrome: play at a lag, a dropped network, a seat taken over by a second tab and hostile names.
  *
  *   tools/hifi/ft-lock.sh node tools/net/browser-checks.mjs --dist dist/saltline-check
  *   pnpm net:checks -- --only drop,names
@@ -9,7 +9,7 @@
  * score limit), serves the build and runs each case in its own room and tabs, each tab a browser
  * context of its own (its own local storage, as a player on another machine) unless it says so:
  *
- * - lag (manual 2): a tab at ?lag=150&jitter=40 joins by Quick Play, opens the net panel (F3) as
+ * - lag: a tab at ?lag=150&jitter=40 joins by Quick Play, opens the net panel (F3) as
  *   it is seated, logs the round trip shown in the first 2 s, then moves for 20 s (forward,
  *   strafes, back, sprint, jumps, turning all along) while every reconciliation's prediction
  *   error is logged (NetClient's predictor, wrapped in the page). Then it hunts: it aims at the
@@ -20,29 +20,32 @@
  *   while moving is under 0.25 m and a hit registers. What showed while the join pongs came in
  *   is reported, not judged: until the last is in, rttMs is the lowest so far, so one held up by
  *   a main-thread stall shows until the next arrives.
- * - drop (manual 4): a tab connects through a local TCP relay; a second tab watches the room. The
- *   network is cut for 5 s: first with DevTools' offline mode; if the open socket survives that,
- *   with the relay (the browser's connection is dropped and new ones refused, while the server's
- *   side stays open and silent, as on a dead network). Passes when the reconnect banner shows,
- *   the tab comes back to the same seat and score (a resumed welcome) and the watcher's roster
- *   never holds a second copy of the player.
- * - takeover (manual 6): a second tab of the same browser (the first tab's browser context, so the
+ * - drop: a tab connects through a local TCP relay; a second tab watches the room. The first
+ *   attacks bots (never the watcher) until it scores an elimination, so the score it must come
+ *   back to isn't 0. Then its network is cut for 5 s: first with DevTools' offline mode; if the
+ *   open socket survives that, with the relay (the browser's connection is dropped and new ones
+ *   refused, while the server's side stays open and silent, as on a dead network). Passes when
+ *   the reconnect banner shows, the tab comes back to the same seat and score (a resumed welcome)
+ *   and the watcher's roster never holds a second copy of the player.
+ * - takeover: a second tab of the same browser (the first tab's browser context, so the
  *   same local storage, where the game files each room's newest resume token) opens the room's
  *   link and joins. It must present the stored token and take the seat. If it doesn't, the
  *   protocol path is checked as well: a third tab sends the first tab's resume token. The tab
  *   with the token must get the seat, and the first tab must show the takeover card (4001) and
  *   stay closed, with no reconnect war for 10 s.
- * - names (manual 7): the long hostile name (markup with an attack handler, a right-to-left
+ * - names: the long hostile name (markup with an attack handler, a right-to-left
  *   override, zero-width characters, a 40-character run) must be refused by the lobby and, sent
  *   raw, by the server (4000), as must one that fits the hello but not the name rules. Then two
  *   players are seated with hostile names that clean to 16 characters (`<svg/onload=f()>` and
  *   `<img src=x>WWWWW`, sent raw with bidi and zero-width characters). Each tab logs, frame by
- *   frame, every nameplate that shows. The two walk toward each other (steering round buildings)
- *   until each has shown the other's plate or has the other's head in sight, look at each other
- *   (once more, walking and looking, while a plate is missing), then fight until each feed names
- *   the other. Each tab must show the other's name as the server's cleaned plain text on the
- *   nameplate (text only, no elements), scoreboard and feed, with the roster and lobby holding
- *   the cleaned names.
+ *   frame, every nameplate that shows, and apart from those every plate hidden behind a nearer
+ *   one (remote-players' plateCut; the hidden element keeps the name). The two walk toward each
+ *   other (steering round buildings) until each has shown the other's plate or has the other's
+ *   head in sight, look at each other (once more, walking and looking, while a plate is missing),
+ *   then fight until each feed names the other. Each tab must show the other's name as the
+ *   server's cleaned plain text on the nameplate (text only, no elements; a plate only ever
+ *   hidden behind a nearer one counts by its text, and the table says so), scoreboard and feed,
+ *   with the roster and lobby holding the cleaned names.
  *   Nothing may be injected, no dialog may open (the page's f() opens one) and no format
  *   character may show.
  *
@@ -54,11 +57,13 @@ import { createServer as createTcpServer, connect as tcpConnect } from 'node:net
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 import { parseArgs } from 'node:util';
-import { cleanName, NAME_PROBLEM_TEXT } from '../../packages/shared/src/net/names.ts';
+import { KEY_PREFIX } from '../../packages/saltline/src/net/resume-store.js';
+import { CloseCode, cleanName, NAME_PROBLEM_TEXT } from '../../packages/shared/src/net/index.ts';
 import {
   HEIGHT,
   launchChrome,
   note,
+  onExit,
   ROOT,
   servePage,
   shot,
@@ -82,8 +87,8 @@ import {
   SVG_HOSTILE,
   spread,
   table,
-  tidy,
 } from './check-helpers.mjs';
+import { rounded } from './perf-stats.mjs';
 
 const CASES = ['lag', 'drop', 'takeover', 'names'];
 const USAGE = `usage: node tools/net/browser-checks.mjs [options]
@@ -97,12 +102,13 @@ const USAGE = `usage: node tools/net/browser-checks.mjs [options]
   --lag-ms N           lag: ?lag= extra round trip, ms (150)
   --jitter-ms N        lag: ?jitter=, ms (40)
   --move-seconds S     lag: time spent moving (20)
-  --fire-seconds S     lag: the most time spent hunting a bot to hit (30)
+  --attack-seconds S   lag: the most time spent hunting a bot to hit (30)
   --meet-seconds S     names: the most time for the two players to meet (45)
   --fight-seconds S    names: the most time for the feed to name both (45)
   --correction-p99 M   lag: budget for the p99 prediction correction, m (0.25)
   --drop-seconds S     drop: how long the network stays cut (5)
   --drop-method M      drop: auto (offline mode, then the relay), cdp or relay (auto)
+  --score-seconds S    drop: the most time for the dropper to score an elimination (60)
   --watch-seconds S    takeover: how long to watch for a reconnect war (10)
   --shots DIR          save screenshots there
   --shot-prefix P      screenshot file prefix (check-)
@@ -164,12 +170,13 @@ function readOptions(argv) {
       'lag-ms': { type: 'string', default: '150' },
       'jitter-ms': { type: 'string', default: '40' },
       'move-seconds': { type: 'string', default: '20' },
-      'fire-seconds': { type: 'string', default: '30' },
+      'attack-seconds': { type: 'string', default: '30' },
       'meet-seconds': { type: 'string', default: '45' },
       'fight-seconds': { type: 'string', default: '45' },
       'correction-p99': { type: 'string', default: '0.25' },
       'drop-seconds': { type: 'string', default: '5' },
       'drop-method': { type: 'string', default: 'auto' },
+      'score-seconds': { type: 'string', default: '60' },
       'watch-seconds': { type: 'string', default: '10' },
       shots: { type: 'string' },
       'shot-prefix': { type: 'string', default: 'check-' },
@@ -205,12 +212,13 @@ function readOptions(argv) {
     lagMs: num('lag-ms', 0, 2000),
     jitterMs: num('jitter-ms', 0, 1000),
     moveSeconds: num('move-seconds', 2, 300),
-    fireSeconds: num('fire-seconds', 2, 300),
+    attackSeconds: num('attack-seconds', 2, 300),
     meetSeconds: num('meet-seconds', 2, 300),
     fightSeconds: num('fight-seconds', 2, 300),
     correctionP99: num('correction-p99', 0, 10),
     dropSeconds: num('drop-seconds', 1, 25),
     dropMethod: v['drop-method'],
+    scoreSeconds: num('score-seconds', 2, 300),
     watchSeconds: num('watch-seconds', 1, 120),
     shots: v.shots ? resolve(v.shots) : null,
     shotPrefix: v['shot-prefix'],
@@ -336,10 +344,10 @@ function pageSeat() {
   return { id, name, eliminations, timesEliminated, room: cl.room };
 }
 
-/** The resume tokens filed in this tab's local storage (resume-store.js's keys). */
-function pageResumeKeys() {
+/** The resume tokens filed in this tab's local storage: the keys under resume-store.js's prefix. */
+function pageResumeKeys(prefix) {
   try {
-    return Object.keys(localStorage).filter((k) => k.startsWith('folktown.net.resume:'));
+    return Object.keys(localStorage).filter((k) => k.startsWith(prefix));
   } catch {
     return [];
   }
@@ -536,18 +544,29 @@ function pageShown() {
 
 /**
  * names: logs, frame by frame, every nameplate text that shows (`__chk.plates`, text → frames)
- * and the most elements any showing plate held (`__chk.plateKids`, 0 for plain text).
+ * and, apart from those, every plate hidden behind a nearer one (`__chk.cutPlates`: remote-players'
+ * plateCut says so, and the hidden element still holds the plate's text, found by the roster's
+ * name), with the most elements any of them held (`__chk.plateKids`, 0 for plain text).
  */
 function pagePlateLog() {
   const c = window.__chk;
   if (c.plates) return 1;
   c.plates = new Map();
+  c.cutPlates = new Map();
   c.plateKids = 0;
+  const log = (map, e) => {
+    map.set(e.textContent, (map.get(e.textContent) ?? 0) + 1);
+    c.plateKids = Math.max(c.plateKids, e.childElementCount);
+  };
   const tick = () => {
-    for (const e of document.querySelectorAll('#net-plates > div')) {
-      if (e.style.display === 'none') continue;
-      c.plates.set(e.textContent, (c.plates.get(e.textContent) ?? 0) + 1);
-      c.plateKids = Math.max(c.plateKids, e.childElementCount);
+    const els = [...document.querySelectorAll('#net-plates > div')];
+    const hidden = els.filter((e) => e.style.display === 'none');
+    for (const e of els) if (e.style.display !== 'none') log(c.plates, e);
+    const s = window.__net?.session;
+    for (const r of s?.client?.roster ?? []) {
+      if (s.remote?.plateCut?.(r.id) !== true) continue;
+      const e = hidden.find((h) => h.textContent === r.name);
+      if (e) log(c.cutPlates, e);
     }
     requestAnimationFrame(tick);
   };
@@ -705,10 +724,12 @@ async function stepToward(tab, st, goal) {
  * Hunts in the tab until `ms` pass, `hits` hits are confirmed or `stop()` resolves true. It
  * attacks in taps, standing still and re-aiming each tap: at seat `prefer` while in sight, else
  * at the nearest player in sight (one that takes 8 taps without a hit is skipped for 4 s). With
- * `seek`, it walks toward `prefer` (else the nearest player) while no one is in sight.
+ * `seek`, it walks toward `prefer` (else the nearest player) while no one is in sight. Seats in
+ * `avoid` are never attacked or sought.
  */
 async function hunt(tab, o) {
   const { ms, hits = Number.POSITIVE_INFINITY, prefer = -1, seek = false, stop = null } = o;
+  const avoid = o.avoid ?? [];
   const end = Date.now() + ms;
   const skip = new Map();
   const st = { walking: false, steps: 0 };
@@ -722,7 +743,7 @@ async function hunt(tab, o) {
     while (Date.now() < end && h - h0 < hits) {
       if (stop && (await stop())) break;
       const now = Date.now();
-      const banned = [...skip].filter(([, t]) => t > now).map(([s]) => s);
+      const banned = [...avoid, ...[...skip].filter(([, t]) => t > now).map(([s]) => s)];
       const a = await aim(tab, { prefer, skip: banned });
       if (!a?.target) {
         if (seek && a?.goal) await stepToward(tab, st, a.goal);
@@ -888,7 +909,8 @@ async function lagCase(ctx, c) {
   })()`);
   await until(
     tab,
-    `window.__net?.phase === 'joined' || document.getElementById('net-lobby')?.dataset.state === 'error'`,
+    `window.__net?.phase === 'joined' || ` +
+      `document.getElementById('net-lobby')?.dataset.state === 'error'`,
     60_000,
   );
   const joined = await call(tab, pageNet);
@@ -904,7 +926,7 @@ async function lagCase(ctx, c) {
   await until(tab, 'window.__early?.done', 10_000);
   const earlySamples = ((await call(tab, () => window.__early))?.samples ?? []).map((s) => ({
     ...s,
-    rtt: s.rtt === null ? null : tidy(s.rtt, 1),
+    rtt: s.rtt === null ? null : rounded(s.rtt, 1),
     panel: s.panel === null ? null : panelMs(s.panel, 'RTT'),
   }));
   const early = earlyRtt(earlySamples, { windowMs: EARLY_MS, hi });
@@ -927,8 +949,8 @@ async function lagCase(ctx, c) {
   }
   await tab.ev('window.__lag.turn = false, 1');
   const moved = await call(tab, pageLagRead);
-  note(`lag: hunting a bot in sight, up to ${o.fireSeconds} s`);
-  const fire = await hunt(tab, { ms: o.fireSeconds * 1000, hits: 2, seek: true });
+  note(`lag: hunting a bot in sight, up to ${o.attackSeconds} s`);
+  const attack = await hunt(tab, { ms: o.attackSeconds * 1000, hits: 2, seek: true });
   await sleep(1200);
   const r = await call(tab, pageLagRead);
   await snap(ctx, c, tab, 'lag');
@@ -940,15 +962,16 @@ async function lagCase(ctx, c) {
   c.check(
     `RTT near the lag (${lo}–${hi} ms)`,
     rttPanel !== null && rttPanel >= lo && rttPanel <= hi,
-    `panel ${rttPanel ?? '—'} ms, stats ${tidy(r.rtt, 1)} ms`,
+    `panel ${rttPanel ?? '—'} ms, stats ${rounded(r.rtt, 1)} ms`,
   );
   // No round trip is under lag − jitter (lagsim: each way is lag/2 ± jitter/2), and the value
   // after the join pongs is their lowest, which can sit under the smoothed one.
   const loEarly = Math.max(0, o.lagMs - o.jitterMs);
   const inBand = (x) => x.n === 0 || (x.min >= loEarly && x.max <= hi);
-  const span = (x) => (x.n ? `${tidy(x.min, 1)}–${tidy(x.max, 1)} ms (${x.n} readings)` : 'none');
+  const span = (x) =>
+    x.n ? `${rounded(x.min, 1)}–${rounded(x.max, 1)} ms (${x.n} readings)` : 'none';
   const late =
-    early.firstLate === null ? 'late or not unknown' : early.firstLate ? 'handled late' : 'on time';
+    early.firstLate === null ? 'lateness unknown' : early.firstLate ? 'handled late' : 'on time';
   c.check(
     `RTT near the lag once the join pongs are in, within ${EARLY_MS / 1000} s of joining ` +
       `(${loEarly}–${hi} ms)`,
@@ -974,21 +997,23 @@ async function lagCase(ctx, c) {
   c.check(
     'moved around',
     moved.path >= 15 * scale,
-    `${tidy(moved.path, 1)} m walked in ${moved.frames} frames`,
+    `${rounded(moved.path, 1)} m walked in ${moved.frames} frames`,
   );
   c.check(
     `p99 prediction correction < ${o.correctionP99} m`,
     err.n >= 100 && err.p99 < o.correctionP99,
-    `p50 ${tidy(err.p50)} m, p99 ${tidy(err.p99)} m, max ${tidy(err.max)} m over ${err.n} ` +
-      `reconciliations while moving; ${moved.corrections} corrections, ${moved.snaps} snaps; ` +
-      `client window p99 ${tidy(moved.clientP99)} m`,
+    `p50 ${rounded(err.p50)} m, p99 ${rounded(err.p99)} m, max ${rounded(err.max)} m over ` +
+      `${err.n} reconciliations while moving; ${moved.corrections} corrections, ` +
+      `${moved.snaps} snaps; client window p99 ${rounded(moved.clientP99)} m`,
   );
   c.check(
     'attacks on a bot in sight register',
-    fire.hits > 0,
-    `${fire.hits} server-confirmed hits in ${fire.taps} taps (${fire.steps} steps walked to find one)`,
+    attack.hits > 0,
+    `${attack.hits} server-confirmed hits in ${attack.taps} taps ` +
+      `(${attack.steps} steps walked to find one)`,
   );
-  c.data = { room: joined.room, rtt: r.rtt, rttPanel, rewind, errors: err, fire, path: moved.path };
+  c.data = { room: joined.room, rtt: r.rtt, rttPanel, rewind, errors: err, attack };
+  c.data.path = moved.path;
   c.data.early = early;
   c.data.earlySamples = earlySamples.map((s) => [s.t, s.rtt, s.panel, s.left, s.late]);
   c.data.unknownErrors = moved.unknown;
@@ -1027,8 +1052,10 @@ async function cutAndWatch(ctx, c, a, b, seat, method) {
       uploadThroughput: -1,
     });
   } else relay.cut();
+  const name = JSON.stringify(seat.name);
+  const suffixed = JSON.stringify(`${seat.name} (`);
   const twin = `(window.__net?.session?.client?.roster ?? []).filter((e) =>
-    e.name === ${JSON.stringify(seat.name)} || e.name.startsWith(${JSON.stringify(`${seat.name} (`)})).length`;
+    e.name === ${name} || e.name.startsWith(${suffixed})).length`;
   try {
     let back = null;
     while (Date.now() - t0 < restoreAt + 25_000) {
@@ -1062,9 +1089,26 @@ async function dropCase(ctx, c) {
   const jb = await joinRoom(b, 'Watcher', { kind: 'room', code: ja.room });
   if (jb.phase !== 'joined') throw new Error(`the watcher could not join: ${JSON.stringify(jb)}`);
   await until(a, LIVE, 30_000);
+  // Score first, so the score the tab must come back to isn't 0: attack bots (never the watcher)
+  // until the roster credits an elimination.
+  note(`drop: the dropper hunts bots for an elimination, up to ${o.scoreSeconds} s`);
+  const scores = async () => ((await call(a, pageSeat))?.eliminations ?? 0) > 0;
+  const scored = await hunt(a, {
+    ms: o.scoreSeconds * 1000,
+    seek: true,
+    avoid: [jb.id],
+    stop: scores,
+  });
   await sleep(2000);
   const seat = await call(a, pageSeat);
   c.data.seat = seat;
+  c.data.scored = scored;
+  c.check(
+    'the dropper scores before the drop',
+    seat?.eliminations > 0,
+    `${seat?.eliminations ?? '—'} eliminations after ${scored.hits} hits in ${scored.taps} ` +
+      `taps (${scored.steps} steps walked)`,
+  );
 
   let r = null;
   const tried = [];
@@ -1101,10 +1145,13 @@ async function dropCase(ctx, c) {
   );
   c.check(
     'same score',
-    after?.eliminations === seat.eliminations && inB?.eliminations === seat.eliminations,
+    seat.eliminations > 0 &&
+      after?.eliminations === seat.eliminations &&
+      inB?.eliminations === seat.eliminations,
     `eliminations ${seat.eliminations} → ${after?.eliminations ?? '—'} (watcher sees ` +
       `${inB?.eliminations ?? '—'}); times eliminated ${seat.timesEliminated} → ` +
-      `${after?.timesEliminated ?? '—'}`,
+      `${after?.timesEliminated ?? '—'}` +
+      (seat.eliminations > 0 ? '' : '; no score before the drop to compare'),
   );
   c.check(
     'seat resumed, not re-joined',
@@ -1138,11 +1185,12 @@ async function watchTakeover(ctx, c, first, next, seat, before, label) {
   c.check(
     `${label} gets the seat`,
     n.phase === 'joined' && n.id === seat.id,
-    `seat ${n.id} (the first tab's: ${seat.id}), ${n.phase}, welcomes ${JSON.stringify(n.welcomes)}`,
+    `seat ${n.id} (the first tab's: ${seat.id}), ${n.phase}, ` +
+      `welcomes ${JSON.stringify(n.welcomes)}`,
   );
   c.check(
-    'first tab says so (4001)',
-    f.closeCode === 4001 && /another tab/i.test(f.card),
+    `first tab says so (${CloseCode.TAKEOVER})`,
+    f.closeCode === CloseCode.TAKEOVER && /another tab/i.test(f.card),
     `close ${f.closeCode ?? '—'}, card "${f.card}"`,
   );
   c.check(
@@ -1172,14 +1220,14 @@ async function takeoverCase(ctx, c) {
   // the first tab filed the room's resume token) opens the room's link and joins.
   const second = await openGame(ctx, c, 'second', `${q}&room=${j.room}`, first.context);
   const stored = await second.ev(`document.getElementById('net-name').value`);
-  const filed = await call(second, pageResumeKeys);
+  const filed = await call(second, pageResumeKeys, KEY_PREFIX);
   const before = { first: (await call(first, pageNet)).sockets, next: 0 };
   const j2 = await joinRoom(second, stored || 'Seat', { kind: 'room', code: j.room });
   await sleep(1500);
   const f2 = await call(first, pageNet);
   const s2 = await call(second, pageSeat);
   const sent = await call(second, () => window.__chk.hellos.at(-1) ?? null);
-  const tookOver = j2.id === seat.id && f2.closeCode === 4001;
+  const tookOver = j2.id === seat.id && f2.closeCode === CloseCode.TAKEOVER;
   c.data.stored = filed;
   c.check(
     'a second tab of the browser takes the seat',
@@ -1235,15 +1283,15 @@ async function namesCase(ctx, c) {
     `"${lobby.msg}", ${lobby.sockets} sockets`,
   );
   for (const [label, raw] of [
-    ['server refuses it sent raw (4000)', LONG_HOSTILE],
-    ['server refuses one too long once cleaned (4000)', MID_HOSTILE],
+    [`server refuses it sent raw (${CloseCode.BAD_HELLO})`, LONG_HOSTILE],
+    [`server refuses one too long once cleaned (${CloseCode.BAD_HELLO})`, MID_HOSTILE],
   ]) {
     await probe.ev(`window.__chk.rewrite = { name: ${JSON.stringify(raw)} }, 1`);
     const r = await joinRoom(probe, 'Probe', CREATE);
     const sent = await call(probe, () => window.__chk.hellos.at(-1)?.name ?? null);
     c.check(
       label,
-      sent === raw && r.closes.at(-1) === 4000 && r.phase !== 'joined',
+      sent === raw && r.closes.at(-1) === CloseCode.BAD_HELLO && r.phase !== 'joined',
       `${raw.length} units sent; closes [${r.closes.join(', ')}], ${r.phase}, lobby ` +
         `"${r.lobbyText}"`,
     );
@@ -1304,12 +1352,19 @@ async function namesCase(ctx, c) {
   // tab has shown the other's plate or each has the other's head in sight, then look at each
   // other's heads (at least 1 s, for the screenshot; up to 4 s while a plate is still missing).
   // While a plate is still missing (a bot's elimination or a building can keep them apart), they
-  // walk and look once more.
+  // walk and look once more. A plate the declutter hides behind a nearer one is logged apart: it
+  // doesn't end the walking or looking, but its text still counts if it never shows.
   for (const p of players) await call(p.tab, pagePlateLog);
   const readPlates = async () => {
     for (const p of players) {
-      p.plates = new Map(await call(p.tab, () => [...window.__chk.plates]));
-      p.plateKids = await p.tab.ev('window.__chk.plateKids');
+      const got = await call(p.tab, () => ({
+        shown: [...window.__chk.plates],
+        cut: [...window.__chk.cutPlates],
+        kids: window.__chk.plateKids,
+      }));
+      p.plates = new Map(got.shown);
+      p.cutPlates = new Map(got.cut);
+      p.plateKids = got.kids;
     }
     return players.every((v, i) => v.plates.has(players[1 - i].name));
   };
@@ -1370,22 +1425,28 @@ async function namesCase(ctx, c) {
   for (const p of players) pages.push(await call(p.tab, pageTexts));
   for (const [i, v] of players.entries()) {
     const p = players[1 - i];
+    const plateTexts = new Set([...v.plates.keys(), ...v.cutPlates.keys()]);
     const texts = [
       ...boards[i].texts,
       ...pages[i].texts,
-      ...[...v.plates.keys()].map((text) => ({ text, where: 'plate' })),
+      ...[...plateTexts].map((text) => ({ text, where: 'plate' })),
       ...[...feeds[v.label]].map((text) => ({ text, where: 'feed' })),
     ];
     const [mine, theirs] = nameCopies(texts, i === 0 ? names : names.toReversed());
-    const exactPlate = v.plates.has(p.name);
+    const shownFrames = v.plates.get(p.name) ?? 0;
+    const cutFrames = v.cutPlates.get(p.name) ?? 0;
+    // A plate only ever hidden behind a nearer one still counts: its element holds the exact text.
+    const exactPlate = shownFrames > 0 || cutFrames > 0;
     const on = ['plate', 'board', 'feed'].filter((w) => theirs.shown[w] > 0);
     c.check(
       `${v.label} shows ${p.label}'s name as plain text`,
       exactPlate && v.plateKids === 0 && on.length === 3 && theirs.bad.length === 0,
       `"${p.name}" on ${on.join(', ') || 'nothing'}` +
-        (exactPlate
-          ? ` (plate shown ${v.plates.get(p.name)} frames, first while ${firstPlate[v.label]})`
-          : ' (no exact plate)') +
+        (shownFrames > 0
+          ? ` (plate shown ${shownFrames} frames, first while ${firstPlate[v.label]})`
+          : cutFrames > 0
+            ? ` (plate never shown: hidden behind a nearer plate ${cutFrames} frames, text exact)`
+            : ' (no exact plate)') +
         `${v.plateKids ? `; a plate held ${v.plateKids} elements` : ''}` +
         `${theirs.bad.length ? `; mangled: ${JSON.stringify(theirs.bad.slice(0, 3))}` : ''}`,
     );
@@ -1403,19 +1464,24 @@ async function namesCase(ctx, c) {
   c.check(
     'nothing injected, no dialog',
     injected.length === 0 && xss === 0 && c.dialogs.length === 0,
-    `${injected.length} injected elements${injected.length ? ` ${JSON.stringify(injected.slice(0, 2))}` : ''}, ` +
+    `${injected.length} injected elements` +
+      `${injected.length ? ` ${JSON.stringify(injected.slice(0, 2))}` : ''}, ` +
       `f() ran ${xss} times, ${c.dialogs.length} dialogs`,
   );
+  // The walk ends early once both plates have shown, so they may never be in sight at once.
+  const metText =
+    met.met === null ? 'not both in sight while walking' : `met in sight at ${met.met} m`;
   c.check(
     null,
     null,
-    `met in sight at ${met.met ?? '—'} m (steps ${met.steps.join('/')}); ${B.label} showed ` +
+    `${metText} (steps ${met.steps.join('/')}); ${B.label} showed ` +
       `[${shotPlates.join(' | ')}] on the screenshot; fights ${JSON.stringify(fights)}`,
   );
   c.data = {
     room: ja.room,
     players: players.map(({ label, raw, name, id, sent }) => ({ label, raw, name, id, sent })),
     plates: Object.fromEntries(players.map((p) => [p.label, Object.fromEntries(p.plates)])),
+    cutPlates: Object.fromEntries(players.map((p) => [p.label, Object.fromEntries(p.cutPlates)])),
     firstPlate,
     feeds: Object.fromEntries(Object.entries(feeds).map(([k, s]) => [k, [...s]])),
     met,
@@ -1440,6 +1506,9 @@ function newCase(name) {
 
 async function main(o) {
   const kids = [];
+  // Chrome's profile, added once made: removed however the run ends (onExit).
+  const dirs = [];
+  onExit(kids, dirs);
   const cases = [];
   const problems = [];
   let game = null;
@@ -1461,11 +1530,12 @@ async function main(o) {
       kids,
     );
     if (!(await game.healthy())) {
-      throw new Error(`the game server did not start: ${game.log.slice(-8).join(' | ')}`);
+      throw new Error(`the game server did not start: ${game.failure()}`);
     }
     page = await servePage(o.dist, o.webPort, false);
     if (o.only.includes('drop')) relay = await startRelay(o.proxyPort, o.gamePort);
     prof = mkdtempSync(join(tmpdir(), 'ft-checks-'));
+    dirs.push(prof);
     launch = await launchChrome({ headful: o.headful }, prof, kids);
     const ctx = { o, launch, relay };
     for (const name of o.only) {
@@ -1501,7 +1571,7 @@ async function main(o) {
   }
 
   const ok = problems.length === 0 && cases.length === o.only.length && cases.every((c) => c.ok);
-  const report = tidy({
+  const report = rounded({
     when: new Date().toISOString(),
     ok,
     options: { ...o, out: undefined },

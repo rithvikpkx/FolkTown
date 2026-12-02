@@ -8,12 +8,13 @@ import { max, percentile } from './perf-stats.mjs';
 /**
  * A name a person could type that the shared name rules must refuse: markup with an attack
  * handler, a right-to-left override, a zero-width joiner, zero-width spaces and a 40-character
- * run. It is 73 UTF-16 units, over the hello's raw limit (64) as well as the 16-character rule.
+ * run. It is 72 UTF-16 units, over the hello's raw limit (64) as well as the 16-character rule.
  */
 export const LONG_HOSTILE = `<img src=x onerror=alert(1)>\u202E\u200D\u200B\u200B${'W'.repeat(40)}`;
 /**
  * A hostile name that cleans to 16 characters, so it is seated: markup, a right-to-left override
- * in front, a zero-width joiner and two zero-width spaces in the middle. Cleaned: `<img src=x>WWWWW`.
+ * in front, a zero-width joiner and two zero-width spaces in the middle. Cleaned:
+ * `<img src=x>WWWWW`.
  */
 export const SHORT_HOSTILE = '\u202E<img src=x>\u200D\u200B\u200BWWWWW';
 /**
@@ -179,16 +180,6 @@ export function earlyRtt(samples, o) {
     stats: range(within.filter((s) => settledMs !== null && s.t >= settledMs).map((s) => s.rtt)),
     panel: range(within.filter((s) => s.t >= shownBy).map((s) => s.panel)),
   };
-}
-
-/** Rounds every number in a JSON-like value to `digits` decimals (NaN and ±Infinity to null). */
-export function tidy(v, digits = 3) {
-  if (typeof v === 'number') return Number.isFinite(v) ? Number(v.toFixed(digits)) : null;
-  if (Array.isArray(v)) return v.map((x) => tidy(x, digits));
-  if (v && typeof v === 'object') {
-    return Object.fromEntries(Object.entries(v).map(([k, x]) => [k, tidy(x, digits)]));
-  }
-  return v;
 }
 
 /**

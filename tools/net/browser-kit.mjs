@@ -1,7 +1,7 @@
 /**
- * Shared plumbing for the browser tools in tools/net (client-perf.mjs, browser-checks.mjs): a local
- * game server in a child process, a static server for a Saltline build, headless Chrome and a small
- * DevTools client.
+ * Shared plumbing for the browser tools in tools/net (client-perf.mjs, browser-checks.mjs,
+ * restart-check.mjs): a local game server in a child process, a static server for a Saltline
+ * build, headless Chrome, a small DevTools client and the clean-up for a run cut short (`onExit`).
  *
  * The game server child is this file run with --serve-game (startGame spawns it): the server's own
  * modules wired as main.ts wires them, with rules that keep one match live (a short warm-up, no
@@ -94,9 +94,13 @@ async function serveGame() {
   };
   process.on('SIGTERM', stop);
   process.on('SIGINT', stop);
-  createInterface({ input: process.stdin, terminal: false }).on('line', (l) => {
-    if (l.trim() === 'drain') stop();
-  });
+  // stdin closes when the parent exits, however it exits (SIGKILL too): drain then as well, so no
+  // server is left holding the port.
+  createInterface({ input: process.stdin, terminal: false })
+    .on('line', (l) => {
+      if (l.trim() === 'drain') stop();
+    })
+    .on('close', stop);
 }
 
 /**
@@ -105,9 +109,11 @@ async function serveGame() {
  * @param {{ gamePort: number, webPort: number, players: number, mode: string, arena: string,
  *   warmup?: number, env?: Record<string, string> }} o  players: the bot fill (seats wanted, people
  *   included); env: more server settings (MAX_JOINS_PER_IP, …)
- * @param {import('node:child_process').ChildProcess[]} kids  the child is added, to be killed on exit
+ * @param {import('node:child_process').ChildProcess[]} kids  the child is added, to be killed on
+ *   exit
  */
 export function startGame(o, kids) {
+  const spawnedAt = Date.now();
   const child = spawn(process.execPath, [SELF, '--serve-game'], {
     cwd: ROOT,
     env: {
@@ -127,9 +133,13 @@ export function startGame(o, kids) {
   });
   kids.push(child);
   const log = [];
+  // Set by the child's "local game server on" line, which serveGame logs once it listens.
+  let up = false;
   for (const s of [child.stdout, child.stderr]) {
-    s.on('data', (b) => {
-      for (const l of String(b).split('\n')) if (l.trim()) log.push(l);
+    createInterface({ input: s, terminal: false }).on('line', (l) => {
+      if (!l.trim()) return;
+      if (l.includes('local game server on ')) up = true;
+      log.push(l);
       if (log.length > 300) log.splice(0, log.length - 300);
     });
   }
@@ -140,16 +150,33 @@ export function startGame(o, kids) {
   return {
     log,
     exited: () => exited,
-    /** Resolves true once /healthz answers, false if the child exits or `ms` pass first. */
+    /**
+     * Resolves true once this child serves: it has logged that it listens, and the server that
+     * answers /healthz started after the spawn (its startedAt), so a server another run left on
+     * the port doesn't count. False if the child exits first (as it does when the port is in
+     * use) or `ms` pass.
+     */
     async healthy(ms = 30_000) {
       const end = Date.now() + ms;
       while (Date.now() < end && !exited) {
         await sleep(250);
+        if (!up) continue;
         try {
-          if ((await fetch(`http://127.0.0.1:${o.gamePort}/healthz`)).ok) return true;
+          const res = await fetch(`http://127.0.0.1:${o.gamePort}/healthz`, {
+            signal: AbortSignal.timeout(2000),
+          });
+          const body = await res.json().catch(() => null);
+          if (res.ok && body?.startedAt >= spawnedAt) return true;
         } catch {}
       }
       return false;
+    },
+    /** Why the child isn't serving, for an error: a port in use, else its last log lines. */
+    failure() {
+      if (log.some((l) => l.includes('EADDRINUSE'))) {
+        return `port ${o.gamePort} is in use (a game server left by another run?)`;
+      }
+      return log.slice(-8).join(' | ') || 'no output';
     },
     async stop() {
       if (exited) return;
@@ -393,6 +420,51 @@ export async function stopChrome(launch, prof) {
     return true;
   } catch {
     return false;
+  }
+}
+
+// ---------------------------------------------------------------------------------------------
+// A run cut short
+
+/**
+ * Cleans up however the process ends, for a run's `finally` that never gets to: when it exits,
+ * the children still running (Chrome, the game server) get SIGKILL and the dirs (temporary
+ * profiles) are removed. On SIGINT, SIGTERM or SIGHUP it kills the children, waits up to 2 s for
+ * them to go (Chrome's helpers stop writing to its profile) and exits 130, 143 or 129; a second
+ * signal ends the process at once. Both lists are read then, so the caller can add to them later.
+ *
+ * @param {import('node:child_process').ChildProcess[]} kids
+ * @param {string[]} dirs
+ */
+export function onExit(kids, dirs) {
+  const live = () => kids.filter((k) => k.exitCode === null && k.signalCode === null);
+  const kill = () => {
+    for (const k of live()) {
+      try {
+        k.kill('SIGKILL');
+      } catch {}
+    }
+  };
+  process.on('exit', () => {
+    kill();
+    for (const d of dirs) {
+      try {
+        rmSync(d, { recursive: true, force: true, maxRetries: 10, retryDelay: 100 });
+      } catch {}
+    }
+  });
+  for (const [signal, code] of [
+    ['SIGINT', 130],
+    ['SIGTERM', 143],
+    ['SIGHUP', 129],
+  ]) {
+    process.once(signal, async () => {
+      note(`${signal}: stopping Chrome and the game server`);
+      const gone = live().map((k) => new Promise((ok) => k.once('exit', ok)));
+      kill();
+      await Promise.race([Promise.all(gone), sleep(2000)]);
+      process.exit(code);
+    });
   }
 }
 

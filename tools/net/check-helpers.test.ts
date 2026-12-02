@@ -15,7 +15,6 @@ import {
   SVG_HOSTILE,
   spread,
   table,
-  tidy,
 } from './check-helpers.mjs';
 
 describe('the hostile names', () => {
@@ -223,15 +222,7 @@ describe('earlyRtt', () => {
   });
 });
 
-describe('tidy and table', () => {
-  it('rounds numbers and turns non-finite ones into null', () => {
-    expect(tidy({ a: 1.23456, b: [Number.NaN, 2], c: 'x' }, 2)).toEqual({
-      a: 1.23,
-      b: [null, 2],
-      c: 'x',
-    });
-  });
-
+describe('table', () => {
   it('lists each case with its checks', () => {
     const out = table([
       {

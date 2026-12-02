@@ -81,6 +81,7 @@ import {
   HEIGHT,
   launchChrome,
   note,
+  onExit,
   ROOT,
   servePage,
   shot,
@@ -95,10 +96,11 @@ import { rounded, summarize, verdict } from './perf-stats.mjs';
 const SETTLE_MS = 2000; // after each throttle change
 const HITCH_MS = 100; // an animation-frame callback longer than this is logged as a hitch
 const USAGE =
-  'usage: node tools/net/client-perf.mjs [--dist DIR] [--seconds S] [--ab-seconds S] [--rates 1,4]\n' +
-  '       [--gate-rate R] [--fps N] [--fps-p5 N] [--rigs-ms N] [--netcode-ms N] [--mode tdm|ffa]\n' +
-  '       [--arena ID] [--players N] [--pan R] [--uncapped] [--no-isolate] [--game-port N]\n' +
-  '       [--web-port N] [--shots DIR] [--shot-prefix P] [--out FILE] [--json] [--headful]';
+  'usage: node tools/net/client-perf.mjs [--dist DIR] [--seconds S] [--ab-seconds S]\n' +
+  '       [--rates 1,4] [--gate-rate R] [--fps N] [--fps-p5 N] [--rigs-ms N] [--netcode-ms N]\n' +
+  '       [--mode tdm|ffa] [--arena ID] [--players N] [--pan R] [--uncapped] [--no-isolate]\n' +
+  '       [--game-port N] [--web-port N] [--shots DIR] [--shot-prefix P] [--out FILE] [--json]\n' +
+  '       [--headful]';
 
 // ---------------------------------------------------------------------------------------------
 // Options
@@ -467,7 +469,10 @@ function pageSampler({ frames, pan, hitchMs }) {
   return { missing, isolated: globalThis.crossOriginIsolated === true };
 }
 
-/** Quick Play through the lobby's own controls (window.__lobby needs ?netdebug, whose overlay costs). */
+/**
+ * Quick Play through the lobby's own controls (window.__lobby needs ?netdebug, whose overlay
+ * costs).
+ */
 const quickPlay = (mode) => `(() => {
   const input = document.getElementById('net-name');
   input.value = 'Perf';
@@ -519,7 +524,8 @@ async function run(o, launch, problems, out) {
   await tab.ev(quickPlay(o.mode));
   await until(
     tab,
-    `window.__net?.phase === 'joined' || document.getElementById('net-lobby')?.dataset.state === 'error'`,
+    `window.__net?.phase === 'joined' || ` +
+      `document.getElementById('net-lobby')?.dataset.state === 'error'`,
     90_000,
   );
   let st = JSON.parse(await tab.ev(STATE));
@@ -654,7 +660,8 @@ function human(r) {
   const signed = (v) => `${v > 0 ? '+' : ''}${f(v, 1)}`;
   for (const x of r.rates) {
     lines.push(
-      `  ${x.rate}x: p95 netcode ${f(x.netcodeMs.p95)} ms, rigs update ${f(x.rigsUpdateMs.p95)} ms; ` +
+      `  ${x.rate}x: p95 netcode ${f(x.netcodeMs.p95)} ms, ` +
+        `rigs update ${f(x.rigsUpdateMs.p95)} ms; ` +
         `render ${f(x.renderMs.avg)} ms, ${f(x.drawCalls, 0)} draw calls, ` +
         `${f(x.triangles / 1e6)} M triangles; rigs in view ${f(x.inViewAvg, 1)} of ` +
         `${f(x.drawnAvg, 1)}; self-reported netcode ${f(x.selfReported.netcodeMs)}, rigs ` +
@@ -664,7 +671,8 @@ function human(r) {
     const tris = x.rigsTriangles;
     lines.push(
       `    rigs drawn − hidden, per frame: render ${ab(x.rigsRenderMs)} ms, loop ` +
-        `${ab(x.rigsLoopMs)} ms, frame ${ab(x.rigsFrameMs)} ms, ${ab(x.rigsCalls, 0)} draw calls, ` +
+        `${ab(x.rigsLoopMs)} ms, frame ${ab(x.rigsFrameMs)} ms, ` +
+        `${ab(x.rigsCalls, 0)} draw calls, ` +
         `${tris ? `${f(tris.delta / 1e3, 0)}k ± ${f(tris.se / 1e3, 0)}k` : '-'} triangles`,
     );
     for (const h of x.hitches.slice(0, 4)) {
@@ -716,26 +724,21 @@ async function main(o) {
     process.exit(2);
   }
   const kids = [];
-  process.on('exit', () => {
-    for (const k of kids) {
-      try {
-        k.kill('SIGKILL');
-      } catch {}
-    }
-  });
-  process.on('SIGINT', () => process.exit(130));
-  process.on('SIGTERM', () => process.exit(143));
+  // Chrome's profile, added once made: removed however the run ends (onExit).
+  const dirs = [];
+  onExit(kids, dirs);
 
   const problems = [];
   const game = startGame(o, kids);
   const prof = mkdtempSync(join(tmpdir(), 'ft-perf-'));
+  dirs.push(prof);
   let web = null;
   let launch = null;
   const data = { tab: null, passes: [], room: null, sampler: null };
   let failed = null;
   try {
     if (!(await game.healthy())) {
-      throw new Error(`the game server did not start on :${o.gamePort}`);
+      throw new Error(`the game server did not start on :${o.gamePort}: ${game.failure()}`);
     }
     note(
       `game server up on :${o.gamePort} (${o.mode}, ${o.players} seats, arena ${o.arena || 'any'})`,
@@ -743,6 +746,9 @@ async function main(o) {
     web = await servePage(o.dist, o.webPort, o.isolate);
     launch = await launchChrome(o, prof, kids);
     await run(o, launch, problems, data);
+    if (game.exited()) {
+      problems.push(`the game server exited during the run: ${JSON.stringify(game.exited())}`);
+    }
   } catch (e) {
     failed = e;
     problems.push(`run: ${e?.message ?? e}`);

@@ -1,10 +1,10 @@
 #!/usr/bin/env node
 /**
- * Browser tabs check (M6): N headless Chrome tabs play in one room on a game server. It checks
- * that every tab loads the game and joins the room, that every tab sees all the others (their
- * seats in its roster, their players drawn), that frames keep advancing in every tab, that the
- * client netcode stays within the PLAN's budget of 0.5 ms per frame, that every tab stays in the
- * room, and that no tab logs a console error.
+ * Browser tabs check: N headless Chrome tabs play in one room on a game server. It checks that
+ * every tab loads the game and joins the room, that every tab sees all the others (their seats in
+ * its roster, their players drawn), that frames keep advancing in every tab, that the client
+ * netcode stays within its budget of 0.5 ms per frame, that every tab stays in the room, and that
+ * no tab logs a console error.
  *
  * Usage, from the repo root, through the lock for headless Chrome jobs:
  *   tools/hifi/ft-lock.sh node tools/net/tabs.mjs [options]           starts a local server
@@ -68,7 +68,7 @@ const SERVER_MAIN = join(ROOT, 'packages/server/src/main.ts');
 const CHROME = '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome';
 const WIDTH = 1280;
 const HEIGHT = 720;
-/** The PLAN's budget for the client netcode, ms per frame. */
+/** The client netcode's budget, ms per frame. */
 const NETCODE_BUDGET_MS = 0.5;
 const LOAD_TIMEOUT_MS = 90_000;
 const JOIN_TIMEOUT_MS = 30_000;
@@ -341,7 +341,8 @@ async function startLocal(opt, origin) {
     if (child.exitCode !== null || child.signalCode !== null || now() > until) {
       child.kill('SIGKILL');
       fatal(
-        `the server did not come up (${h.status || h.error}); its output:\n${local.tail.join('\n')}`,
+        `the server did not come up (${h.status || h.error}); its output:\n` +
+          local.tail.join('\n'),
       );
     }
     await sleep(200);
@@ -480,13 +481,25 @@ async function launchChrome(headful) {
     } catch {}
   }
   if (!chrome.port) return chrome;
-  const version = await (await fetch(`http://127.0.0.1:${chrome.port}/json/version`)).json();
-  chrome.browser = await cdp(version.webSocketDebuggerUrl);
+  // DevTools may not answer the moment the port file is written: retry for up to 10 s. Without a
+  // browser connection the caller stops the run (and cleanup stops this Chrome).
+  for (let i = 0; i < 40 && !chrome.browser; i++) {
+    try {
+      const res = await fetch(`http://127.0.0.1:${chrome.port}/json/version`, {
+        signal: AbortSignal.timeout(2000),
+      });
+      chrome.browser = await cdp((await res.json()).webSocketDebuggerUrl);
+    } catch {
+      await sleep(250);
+    }
+  }
   return chrome;
 }
 
 async function stopChrome(chrome) {
-  chrome.browser?.close();
+  try {
+    chrome.browser?.close();
+  } catch {}
   const child = chrome.child;
   if (child.exitCode === null && child.signalCode === null) {
     const exited = new Promise((done) => child.once('exit', done));
@@ -496,7 +509,11 @@ async function stopChrome(chrome) {
       await exited;
     }
   }
-  rmSync(chrome.prof, { recursive: true, force: true, maxRetries: 5, retryDelay: 200 });
+  try {
+    rmSync(chrome.prof, { recursive: true, force: true, maxRetries: 5, retryDelay: 200 });
+  } catch (err) {
+    out(`left Chrome's profile behind: ${chrome.prof} (${err?.code ?? err?.message ?? err})`);
+  }
 }
 
 // ---------------------------------------------------------------------------------------------
@@ -595,9 +612,9 @@ async function joinByLink(tab) {
 }
 
 /**
- * Holds ('keydown') or releases ('keyup') W in a tab, as an event in the page. Input.dispatchKeyEvent
- * would focus the tab's window, and the tab holding the pointer lock loses it, and pauses, whenever
- * another window takes focus.
+ * Holds ('keydown') or releases ('keyup') W in a tab, as an event in the page.
+ * Input.dispatchKeyEvent would focus the tab's window, and the tab holding the pointer lock loses
+ * it, and pauses, whenever another window takes focus.
  */
 const key = (tab, type) =>
   tab.ev(`window.dispatchEvent(new KeyboardEvent('${type}', { code: 'KeyW', key: 'w' })), 1`);
@@ -625,7 +642,8 @@ function report() {
   const w3 = Math.max(...checks.map((c) => c.want.length));
   out('results:');
   for (const c of checks) {
-    const row = `  ${c.ok ? 'PASS' : 'FAIL'}  ${c.label.padEnd(w1)}  ${c.got.padEnd(w2)}  ${c.want.padEnd(w3)}`;
+    const cells = [c.label.padEnd(w1), c.got.padEnd(w2), c.want.padEnd(w3)];
+    const row = `  ${c.ok ? 'PASS' : 'FAIL'}  ${cells.join('  ')}`;
     out(`${row}  ${c.detail}`.trimEnd());
   }
 }
@@ -699,18 +717,43 @@ const opt = parseOptions();
 const origin = `http://127.0.0.1:${opt.webPort}`;
 const state = { local: null, web: null, chrome: null, tabs: [], cleaned: false };
 
+/**
+ * Stops what the run started, the game server first (it holds the port). No step throws, so the
+ * report still prints. Returns the server's exit, null without a local server.
+ */
 async function cleanup() {
   if (state.cleaned) return null;
   state.cleaned = true;
-  for (const t of state.tabs) t.close();
-  if (state.chrome) await stopChrome(state.chrome);
-  state.web?.closeAllConnections();
-  state.web?.close();
-  return state.local ? stopLocal(state.local) : null;
+  let exit = null;
+  try {
+    if (state.local) exit = await stopLocal(state.local);
+  } catch {}
+  for (const t of state.tabs) {
+    try {
+      t.close();
+    } catch {}
+  }
+  try {
+    if (state.chrome) await stopChrome(state.chrome);
+  } catch {}
+  try {
+    state.web?.closeAllConnections();
+    state.web?.close();
+  } catch {}
+  return exit;
 }
 
 process.once('SIGINT', () => {
   cleanup().finally(() => process.exit(130));
+});
+process.once('SIGTERM', () => {
+  cleanup().finally(() => process.exit(143));
+});
+// However the process ends, no child outlives it (a cleanup that never ran or never finished).
+process.on('exit', () => {
+  for (const child of [state.local?.child, state.chrome?.child]) {
+    if (child && child.exitCode === null && child.signalCode === null) child.kill('SIGKILL');
+  }
 });
 
 async function run() {
@@ -753,8 +796,8 @@ async function run() {
     check('in one room', false, 'none', 'all', `tab 1 couldn't create a room: ${describe(made)}`);
     if (made.closeCode === 1006 || made.closeCode === 0) {
       out(
-        `  hint: if the server refused this page's Origin, start it with ALLOWED_ORIGINS=${origin}, ` +
-          'or pass --web-port 4173 (allowed by default)',
+        `  hint: if the server refused this page's Origin, start it with ` +
+          `ALLOWED_ORIGINS=${origin}, or pass --web-port 4173 (allowed by default)`,
       );
     }
     return;
@@ -897,20 +940,24 @@ async function run() {
     sums.some((s) => s.hidden) ? 'a tab reported itself hidden' : '',
   );
   const p99 = sums.map((s) => s.predictionP99).filter((v) => v !== null);
+  const p99Text = p99.length ? `${Math.max(...p99).toFixed(3)} m at most` : 'unknown';
   out(
-    `  prediction error p99 ${p99.length ? `${Math.max(...p99).toFixed(3)} m at most` : 'unknown'}; ` +
+    `  prediction error p99 ${p99Text}; ` +
       `rtt ${sums[0].rtt === null ? 'unknown' : `${sums[0].rtt.toFixed(1)} ms`} in tab 1`,
   );
 }
 
+let errors = [];
+let exit = null;
 try {
   await run();
 } catch (err) {
   if (!(err instanceof Fatal))
     check('ran to the end', false, 'no', 'yes', String(err?.stack ?? err));
+} finally {
+  errors = state.tabs.flatMap((t) => t.logs.map((l) => `${t.name}: ${l}`));
+  exit = await cleanup();
 }
-const errors = state.tabs.flatMap((t) => t.logs.map((l) => `${t.name}: ${l}`));
-const exit = await cleanup();
 if (state.tabs.length) {
   check('no console errors', errors.length === 0, errors.length, 0, errors.slice(0, 3).join(' | '));
 }

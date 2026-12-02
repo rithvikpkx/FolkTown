@@ -36,7 +36,16 @@ import { tmpdir } from 'node:os';
 import { join, relative, resolve } from 'node:path';
 import { parseArgs } from 'node:util';
 import { CloseCode, isRoomCode } from '../../packages/shared/src/net/index.ts';
-import { launchChrome, ROOT, servePage, shot, sleep, until } from './browser-kit.mjs';
+import {
+  launchChrome,
+  onExit,
+  ROOT,
+  servePage,
+  shot,
+  sleep,
+  stopChrome,
+  until,
+} from './browser-kit.mjs';
 
 const SERVER_MAIN = join(ROOT, 'packages/server/src/main.ts');
 const HIFI_DIR = join(ROOT, 'packages/saltline/public/campus/hifi');
@@ -337,6 +346,8 @@ async function main(o) {
     console.log(`  ${ok ? 'PASS' : 'FAIL'}  ${label}${ok || got === '' ? '' : `: ${got}`}`);
   };
   const tmp = mkdtempSync(join(tmpdir(), 'ft-restart-'));
+  // A run cut short (Ctrl-C, SIGTERM) still stops Chrome and the game server and removes tmp.
+  onExit(run.kids, [tmp]);
   const stateFile = join(tmp, 'rooms-state.json');
   let page = null;
   let launch = null;
@@ -450,17 +461,21 @@ async function main(o) {
         tab.logs.slice(0, 3).join(' | '),
       );
     }
-    try {
-      launch?.browser.close();
-    } catch {}
+    // The game server first (it holds the port), then Chrome; no step throws, so the verdict
+    // below always prints.
     page?.close();
-    if (game) await stopGame(game);
-    const chrome = launch?.chrome;
-    for (const k of run.kids) if (k.exitCode === null && k.signalCode === null) k.kill('SIGKILL');
-    if (chrome && chrome.exitCode === null && chrome.signalCode === null) {
-      await Promise.race([new Promise((ok) => chrome.once('exit', ok)), sleep(3000)]);
+    if (game) {
+      try {
+        await stopGame(game);
+      } catch {}
     }
-    rmSync(tmp, { recursive: true, force: true, maxRetries: 3 });
+    await stopChrome(launch, null);
+    for (const k of run.kids) if (k.exitCode === null && k.signalCode === null) k.kill('SIGKILL');
+    try {
+      rmSync(tmp, { recursive: true, force: true, maxRetries: 10, retryDelay: 200 });
+    } catch (err) {
+      console.log(`  left ${tmp} behind: ${err?.code ?? err?.message ?? err}`);
+    }
   }
   check(
     'the servers log no ERROR line',

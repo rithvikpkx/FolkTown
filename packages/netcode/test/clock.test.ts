@@ -89,7 +89,7 @@ describe('server time', () => {
 
   it('uses the lowest-RTT sample of the last eight', () => {
     const truth = (t: number) => t / T + 100;
-    const sc = new ServerClock({ joinPings: 1 }); // the first pong alone sets the smoothed RTT
+    const sc = new ServerClock({ joinPings: 1 }); // the seed: the first pong and the next two
     expect(Number.isNaN(sc.serverTick(0))).toBe(true);
     sc.start(0, 0);
     expect(sc.running).toBe(true);
@@ -101,11 +101,11 @@ describe('server time', () => {
     expect(sc.serverTick(2000)).toBeCloseTo(truth(2000), 9);
 
     // 380 ms with the extra 300 all on the way back: taken, it would put the estimate 9 ticks
-    // behind. The smoothed RTT still moves.
+    // behind. A seed pong, it leaves the smoothed RTT at the lowest.
     sc.onPong(2000, truth(2040), 2380);
     expect(sc.serverTick(3000)).toBeCloseTo(truth(3000), 9);
     expect(sc.minRttMs).toBe(80);
-    expect(sc.rttMs).toBeCloseTo(80 + 0.2 * 300, 9);
+    expect(sc.rttMs).toBe(80);
 
     // Pongs from the future or ten seconds late are ignored.
     sc.onPong(5000, truth(0), 4000);
@@ -135,7 +135,7 @@ describe('server time', () => {
 
   it('keeps late pongs out of the smoothed RTT but among the kept samples', () => {
     const truth = (t: number) => t / T + 100;
-    const sc = new ServerClock({ joinPings: 1 }); // the first pong alone sets the smoothed RTT
+    const sc = new ServerClock({ joinPings: 1 }); // the seed: the first pong and the next two
     sc.start(0, 0);
     // Handled late from the start: the smoothed RTT is the lowest late sample so far,
     sc.onPong(1000, truth(1040), 1580, true);
@@ -144,7 +144,9 @@ describe('server time', () => {
     sc.onPong(1100, truth(1140), 1590, true);
     expect(sc.rttMs).toBe(490);
     expect(sc.minRttMs).toBe(490);
-    // and the first pong on time replaces it outright.
+    sc.onPong(1200, truth(1240), 1800, true);
+    expect(sc.rttMs).toBe(490);
+    // and past the seed pongs, the first pong on time replaces it outright.
     sc.onPong(2000, truth(2040), 2080);
     expect(sc.rttMs).toBe(80);
     expect(sc.rttJitterMs).toBe(0);
@@ -160,11 +162,11 @@ describe('server time', () => {
     expect(sc.rttJitterMs).toBeCloseTo(4, 9);
   });
 
-  it('starts the smoothed RTT at the lowest of the quick pongs, late or not', () => {
+  it('starts the smoothed RTT at the lowest of the seed pongs, late or not', () => {
     // The second tab of a two-tab browser check, just after its cold join: the first pong was
     // handled late, after a hitch, and the second slow but on time, its gap too soon after the
     // hitch to count as one. Smoothed from that second pong, the RTT read 39 ms two pongs past the
-    // quick ones, against a lowest sample of 4.3.
+    // quick ones, against a lowest sample of 4.3. The seed takes those two pongs as well.
     const truth = (t: number) => t / T + 100;
     const sc = new ServerClock();
     sc.start(0, 0);
@@ -175,8 +177,9 @@ describe('server time', () => {
       [520, 10.6, false, 10.6],
       [620, 12.5, false, 10.6],
       [720, 4.9, false, 4.9],
-      [1720, 4.6, false, 4.84],
-      [2720, 4.3, false, 4.732],
+      [1720, 4.6, false, 4.6],
+      [2720, 4.3, false, 4.3],
+      [3720, 5.3, false, 4.5],
     ] as const;
     for (const [c, rtt, late, smoothed] of pongs) {
       sc.onPong(c, truth(c + rtt / 2), c + rtt, late);
@@ -204,16 +207,19 @@ describe('server time', () => {
     }
     expect(seen).toEqual([40, 40, 40, 40, 40]);
     expect(sc.rttJitterMs).toBe(0);
-    // Past the quick pings, each pong moves it 0.2 of the way.
+    // The next two pongs still seed it; past them, each pong moves it 0.2 of the way.
     pong(6300, 140);
+    pong(7300, 140);
+    expect(sc.rttMs).toBe(40);
+    pong(8300, 140);
     expect(sc.rttMs).toBeCloseTo(60, 9);
 
     // A resume's quick pongs start it again: the new link's first replaces it, then the lowest.
-    sc.start(7000, 0);
-    pong(7000, 200);
+    sc.start(9000, 0);
+    pong(9000, 200);
     expect(sc.rttMs).toBe(200);
-    pong(7100, 180);
-    pong(7200, 190);
+    pong(9100, 180);
+    pong(9200, 190);
     expect(sc.rttMs).toBe(180);
 
     // Held up, the first pong shows until the next one, a round trip after the tab runs again.
@@ -223,6 +229,165 @@ describe('server time', () => {
     expect(sc.rttMs).toBe(5000);
     pong(5000, 40);
     expect(sc.rttMs).toBe(40);
+  });
+
+  it('seeds from the two pongs after the quick ones too, so a stall over all five is soon gone', () => {
+    // At a 500 ms round trip the five quick pings are in flight together, and a network stall,
+    // which the caller can't flag, holds every pong until 1200.
+    const truth = (t: number) => t / T + 100;
+    const sc = new ServerClock();
+    const pong = (c: number, readAt: number, at: number) => sc.onPong(c, truth(readAt), at);
+    sc.start(0, 100);
+    for (const c of [0, 100, 200, 300, 400]) {
+      expect(sc.pingDue(c)).toBe(true);
+      pong(c, c + 250, 1200);
+    }
+    expect([sc.rttMs, sc.joinPongsDue]).toEqual([800, 0]);
+    // The next ping, at 1400, comes back in 500 ms, and the smoothed RTT is right at once, where
+    // smoothing would leave 740, and 692 a second later.
+    expect(sc.pingDue(1400)).toBe(true);
+    pong(1400, 1650, 1900);
+    expect(sc.rttMs).toBe(500);
+    pong(2400, 2650, 2900);
+    pong(3400, 3650, 3900);
+    expect(sc.rttMs).toBe(500);
+    expect(sc.jumps).toBe(0);
+  });
+
+  it('seeds from a late quick pong that is the lowest, then smooths the on-time pongs after', () => {
+    const truth = (t: number) => t / T + 100;
+    const sc = new ServerClock();
+    const pong = (c: number, rtt: number, late = false) =>
+      sc.onPong(c, truth(c + rtt / 2), c + rtt, late);
+    sc.start(0, 100);
+    pong(0, 30, true);
+    for (const c of [100, 200, 300, 400, 1400, 2400]) pong(c, 50);
+    expect([sc.rttMs, sc.rttSeedIsLate, sc.joinPongsDue]).toEqual([30, false, 0]);
+    // Not all late: the next on-time pong moves it 0.2 of the way rather than replacing it,
+    pong(3400, 80);
+    expect(sc.rttMs).toBeCloseTo(40, 9);
+    // and a late one does not move it.
+    pong(4400, 10, true);
+    expect(sc.rttMs).toBeCloseTo(40, 9);
+    expect(sc.rttSeedIsLate).toBe(false);
+  });
+
+  it('with no quick pings, pings at the start and then once a second, seeding from two pongs', () => {
+    const truth = (t: number) => t / T + 100;
+    const sc = new ServerClock({ joinPings: 0 });
+    const pong = (c: number, rtt: number) => sc.onPong(c, truth(c + rtt / 2), c + rtt);
+    sc.start(1000, 100);
+    const due: number[] = [];
+    for (let t = 1000; t <= 3500; t++) if (sc.pingDue(t)) due.push(t);
+    expect(due).toEqual([1000, 2000, 3000]);
+    expect(sc.joinPongsDue).toBe(0);
+    pong(1000, 80);
+    expect(sc.rttMs).toBe(80);
+    pong(2000, 60);
+    expect(sc.rttMs).toBe(60);
+    pong(3000, 110);
+    expect(sc.rttMs).toBeCloseTo(70, 9);
+    expect(sc.joinPongsDue).toBe(0);
+  });
+
+  it('drops a pong of 10 s or more in the join window, so the next counts in its place', () => {
+    const truth = (t: number) => t / T + 100;
+    const sc = new ServerClock();
+    const pong = (c: number, rtt: number) => sc.onPong(c, truth(c + rtt / 2), c + rtt);
+    sc.start(0, 100);
+    for (const c of [0, 100, 200, 300]) pong(c, 50 + c / 10);
+    expect([sc.rttMs, sc.joinPongsDue]).toEqual([50, 1]);
+    // The fifth comes back after exactly 10 s: dropped, it changes nothing,
+    pong(400, 10_000);
+    expect([sc.rttMs, sc.minRttMs, sc.joinPongsDue, sc.jumps]).toEqual([50, 50, 1, 0]);
+    // so the next pong counts as the last quick one, and the seed takes two more after it.
+    const seen: number[] = [];
+    for (const c of [11_000, 12_000, 13_000, 14_000]) {
+      pong(c, 100);
+      seen.push(sc.rttMs, sc.joinPongsDue);
+    }
+    expect(seen).toEqual([50, 0, 50, 0, 50, 0, 60, 0]);
+  });
+
+  it('counts down the quick pongs still due (joinPongsDue)', () => {
+    const truth = (t: number) => t / T + 100;
+    const sc = new ServerClock();
+    const pong = (c: number, rtt: number) => sc.onPong(c, truth(c + rtt / 2), c + rtt);
+    expect(sc.joinPongsDue).toBe(0);
+    sc.start(0, 100);
+    const seen: number[][] = [[sc.joinPongsDue]];
+    for (const [c, rtt] of [
+      [0, 90],
+      [100, 70],
+      [200, 80],
+      [300, 60],
+      [400, 75],
+      [1400, 50],
+      [2400, 65],
+      [3400, 100],
+    ] as const) {
+      pong(c, rtt);
+      seen.push([sc.joinPongsDue, sc.rttMs]);
+    }
+    // It reaches 0 with the quick pongs' lowest; the two seed pongs after them can still lower it.
+    expect(seen).toEqual([
+      [5],
+      [4, 90],
+      [3, 70],
+      [2, 70],
+      [1, 60],
+      [0, 60],
+      [0, 50],
+      [0, 50],
+      [0, 60],
+    ]);
+    // A resume's start counts them again, and a reset clears them.
+    sc.start(5000, 100);
+    expect(sc.joinPongsDue).toBe(5);
+    pong(5000, 50);
+    expect(sc.joinPongsDue).toBe(4);
+    sc.reset();
+    expect(sc.joinPongsDue).toBe(0);
+  });
+
+  it('says while the smoothed RTT holds only pongs handled late (rttSeedIsLate)', () => {
+    const truth = (t: number) => t / T + 100;
+    const sc = new ServerClock({ joinPings: 1 }); // the seed: the first pong and the next two
+    const pong = (c: number, rtt: number, late = false) =>
+      sc.onPong(c, truth(c + rtt / 2), c + rtt, late);
+    expect(sc.rttSeedIsLate).toBe(false);
+    sc.start(0, 100);
+    // Every seed pong handled late: the smoothed RTT is their lowest, all late,
+    pong(0, 300, true);
+    expect([sc.rttMs, sc.rttSeedIsLate]).toEqual([300, true]);
+    pong(1000, 250, true);
+    pong(2000, 280, true);
+    expect([sc.rttMs, sc.rttSeedIsLate]).toEqual([250, true]);
+    // and past them a late pong sets it to the lowest kept sample, still all late.
+    pong(3000, 200, true);
+    expect([sc.rttMs, sc.rttSeedIsLate]).toEqual([200, true]);
+    // The first pong on time replaces it outright, rather than moving it 0.2 of the way,
+    pong(4000, 260);
+    expect([sc.rttMs, sc.rttSeedIsLate]).toEqual([260, false]);
+    // after which a late one does not move it.
+    pong(5000, 100, true);
+    expect([sc.rttMs, sc.rttSeedIsLate]).toEqual([260, false]);
+    // A resume's start leaves both until the new link's first pong, which starts the seed again.
+    sc.start(6000, 100);
+    expect([sc.rttMs, sc.rttSeedIsLate]).toEqual([260, false]);
+    pong(6000, 400, true);
+    expect([sc.rttMs, sc.rttSeedIsLate]).toEqual([400, true]);
+    // Once a seed pong is on time, the seed is not all late, even when a late one is the lowest,
+    pong(7000, 300);
+    expect([sc.rttMs, sc.rttSeedIsLate]).toEqual([300, false]);
+    pong(8000, 250, true);
+    expect([sc.rttMs, sc.rttSeedIsLate]).toEqual([250, false]);
+    // so the next pong on time moves it 0.2 of the way.
+    pong(9000, 300);
+    expect(sc.rttMs).toBeCloseTo(260, 9);
+    expect(sc.rttSeedIsLate).toBe(false);
+    sc.reset();
+    expect(sc.rttSeedIsLate).toBe(false);
   });
 
   it('starts over, and pings at once, when a pong shows the server tick jumped', () => {

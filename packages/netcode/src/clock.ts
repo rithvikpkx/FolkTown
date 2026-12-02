@@ -14,16 +14,26 @@
  * jump may have waited out the stall. (Short of a jump, the ticker reads up to its catch-up
  * allowance, 4 ticks, low while it is behind.)
  *
- * The smoothed RTT is the lowest round trip among the quick pings' pongs until they are all back,
- * then moves 0.2 of the way to each later one. Delays only ever lengthen a round trip, and a cold
- * tab's first frames can hold pongs up for seconds in gaps too close together to count as
- * hitches: smoothed in, one such pong would take many seconds to fade.
+ * The smoothed RTT starts from the seed pongs, those to the quick pings and the two after them:
+ * after each start it is their lowest round trip so far, late or not (see below). Delays only ever
+ * lengthen a round trip, and some the caller can't flag hold up several pongs at once: a cold
+ * tab's first frames, in gaps too close together to count as hitches, or a network stall, which
+ * holds all five quick pongs once the round trip is over about 400 ms. Smoothed in, such a pong
+ * would take many seconds to fade (half of it is left after 3 s); as a seed it lasts only until a
+ * pong that was not held. Past the seed pongs, the smoothed RTT moves 0.2 of the way to each pong
+ * handled on time.
  *
  * Frames handled late (after a main-thread hitch; the caller says which) arrived earlier than
  * their timestamps, by an unknown amount. A late pong's round trip only overstates the real one,
  * so it brackets the server's time like any other: it joins the kept samples (the lowest round
- * trip wins, late or not) and counts among the quick pings, but past them it does not move the
- * smoothed RTT; a late snapshot does not feed the jitter.
+ * trip wins, late or not) and counts among the seed pongs. Past them it moves the smoothed RTT
+ * only while that holds nothing but late round trips (`rttSeedIsLate`), setting it to the lowest
+ * kept sample; the first on-time pong then replaces it outright, rather than moving it 0.2 of the
+ * way. A late snapshot does not feed the jitter.
+ *
+ * Two getters let tools follow the join: `joinPongsDue`, the quick pongs still due since the last
+ * start, and `rttSeedIsLate`. Once `joinPongsDue` is 0, the seed's last two pongs can still lower
+ * the smoothed RTT.
  *
  * Steering: the server applies one command per tick from a per-client queue and reports its depth
  * in every snapshot. Commands are produced at `1/tickMs × dilation`, where dilation stays within
@@ -79,6 +89,8 @@ const BACKLOG_SKIP = 6;
 const MAX_RTT_MS = 10_000;
 /** A pong's bracket of the server's time this far past the best sample's is a jump, ticks. */
 const JUMP_TICKS = 6;
+/** Pongs after the quick ones that still seed the smoothed RTT. */
+const SEED_EXTRA_PONGS = 2;
 
 function clamp(v: number, lo: number, hi: number): number {
   return Math.min(hi, Math.max(lo, v));
@@ -122,11 +134,13 @@ export class ServerClock {
   private skipUntil = Number.NEGATIVE_INFINITY;
   private lastSnapArrival = Number.NaN;
   private lastSnapTick = Number.NaN;
-  /** `rttMs` holds the lowest late sample, as no on-time one has come since the reset. */
+  /** See `rttSeedIsLate`. (tools/net reads it until it moves to the getter.) */
   private rttSeedLate = false;
-  /** Pongs to the quick pings still to come since the last start, and their lowest RTT so far. */
+  /** See `joinPongsDue`. (tools/net reads it until it moves to the getter.) */
   private joinPongsLeft = 0;
-  private joinRttMs = Number.POSITIVE_INFINITY;
+  /** Seed pongs still to come since the last start, and their lowest RTT so far. */
+  private seedPongsLeft = 0;
+  private seedRttMs = Number.POSITIVE_INFINITY;
 
   constructor(options: ServerClockOptions = {}) {
     this.opts = {
@@ -149,6 +163,24 @@ export class ServerClock {
   /** True once `start` ran: the estimate exists (from the welcome, refined by pongs). */
   get running(): boolean {
     return this.started;
+  }
+
+  /**
+   * Pongs to the quick pings still due since the last `start` (0 before it and after `reset`);
+   * pongs of MAX_RTT_MS or more don't count. It reaches 0 in the `onPong` that sets `rttMs` to the
+   * quick pongs' lowest round trip, which the two seed pongs after them can still lower.
+   */
+  get joinPongsDue(): number {
+    return this.joinPongsLeft;
+  }
+
+  /**
+   * True while `rttMs` holds only round trips of pongs handled late, as every pong since the last
+   * `start` was; past the seed pongs, the first on-time pong then replaces `rttMs` outright. A
+   * `start` leaves it, like `rttMs`, until the new link's first pong; `reset` clears it.
+   */
+  get rttSeedIsLate(): boolean {
+    return this.rttSeedLate;
   }
 
   /** Forgets everything (a fresh join). */
@@ -176,20 +208,22 @@ export class ServerClock {
     this.lastSnapTick = Number.NaN;
     this.rttSeedLate = false;
     this.joinPongsLeft = 0;
-    this.joinRttMs = Number.POSITIVE_INFINITY;
+    this.seedPongsLeft = 0;
+    this.seedRttMs = Number.POSITIVE_INFINITY;
   }
 
   /**
    * Starts (or restarts, after a resume) from a welcome received at `nowMs`: a first estimate from
-   * its tick until pongs refine it, then the quick pings, whose lowest round trip (on this link)
-   * becomes the smoothed RTT.
+   * its tick until pongs refine it, then the quick pings. The seed pongs on this link (theirs and
+   * the next two) set the smoothed RTT to their lowest round trip.
    */
   start(nowMs: number, welcomeTick: number): void {
     if (!this.synced) this.offsetTicks = welcomeTick - nowMs / this.tickMs;
     this.started = true;
     this.joinPingsLeft = this.opts.joinPings;
     this.joinPongsLeft = this.opts.joinPings;
-    this.joinRttMs = Number.POSITIVE_INFINITY;
+    this.seedPongsLeft = this.opts.joinPings + SEED_EXTRA_PONGS;
+    this.seedRttMs = Number.POSITIVE_INFINITY;
     this.nextPingAt = nowMs;
     this.lastSnapArrival = Number.NaN;
     this.lastSnapTick = Number.NaN;
@@ -207,9 +241,10 @@ export class ServerClock {
 
   /**
    * A pong for the ping sent at `clientTime`, reporting server time `serverTicks` (tick + phase).
-   * `late`: it was handled late. Until an on-time pong comes, the smoothed RTT is the lowest late
-   * sample; after that a late pong does not move it. The quick pings' pongs, late or not, set it to
-   * their lowest.
+   * `late`: it was handled late. The seed pongs, late or not, set the smoothed RTT to their lowest.
+   * Past them, a late pong moves it only while it holds nothing but late round trips (to the
+   * lowest kept sample), and an on-time pong then replaces it outright, else moves it 0.2 of the
+   * way.
    */
   onPong(clientTime: number, serverTicks: number, nowMs: number, late = false): void {
     const rtt = nowMs - clientTime;
@@ -235,11 +270,12 @@ export class ServerClock {
     }
     this.minRttMs = this.rtts[best] as number;
     this.offsetTicks = this.offsets[best] as number;
-    if (this.joinPongsLeft > 0) {
-      const first = this.joinPongsLeft === this.opts.joinPings;
-      this.joinPongsLeft--;
-      this.joinRttMs = Math.min(this.joinRttMs, rtt);
-      this.rttMs = this.joinRttMs;
+    if (this.joinPongsLeft > 0) this.joinPongsLeft--;
+    if (this.seedPongsLeft > 0) {
+      const first = this.seedRttMs === Number.POSITIVE_INFINITY;
+      this.seedPongsLeft--;
+      this.seedRttMs = Math.min(this.seedRttMs, rtt);
+      this.rttMs = this.seedRttMs;
       this.rttJitterMs = 0;
       this.rttSeedLate = late && (first || this.rttSeedLate);
     } else if (late) {

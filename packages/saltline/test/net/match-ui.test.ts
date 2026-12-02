@@ -1,5 +1,5 @@
 /**
- * The online combat screens' pure helpers: the match clock, the free-for-all order and places,
+ * The online match screens' pure helpers: the match clock, the free-for-all order and places,
  * arena names, the objective line, the end board's title and the elimination wording.
  */
 

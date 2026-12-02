@@ -25,6 +25,7 @@ import {
   tokenToForget,
   worldRefusal,
 } from '../../src/net/online.js';
+import { saveResume } from '../../src/net/resume-store.js';
 
 const HIFI = new URL('../../public/campus/hifi/', import.meta.url);
 const CAMPUS_BAD = 'The campus data failed its check. Reload the page and try again.';
@@ -367,17 +368,59 @@ describe('forgetRoom', () => {
 
 describe('stored resume tokens', () => {
   const server = 'wss://game.example:8624';
+  const join = { kind: 'room', code: 'ABC234' } as const;
+
+  /** A Map-backed localStorage, for the real store (resume-store.js). */
+  function stubStorage() {
+    const map = new Map<string, string>();
+    vi.stubGlobal('localStorage', {
+      get length() {
+        return map.size;
+      },
+      key: (i: number) => [...map.keys()][i] ?? null,
+      getItem: (k: string) => map.get(k) ?? null,
+      setItem: (k: string, v: string) => void map.set(k, String(v)),
+      removeItem: (k: string) => void map.delete(k),
+    });
+  }
+
+  afterEach(() => {
+    vi.unstubAllGlobals();
+  });
 
   it("go with a join by room code (the room's newest), not with Quick Play or Create", () => {
     const load = vi.fn((_server, room) => (room === 'ABC234' ? 'tokentokentoken1' : null));
-    expect(resumeFor({ kind: 'room', code: 'ABC234' }, server, load)).toBe('tokentokentoken1');
-    expect(load).toHaveBeenCalledWith(server, 'ABC234');
-    expect(resumeFor({ kind: 'room', code: 'XYZ789' }, server, load)).toBeNull();
+    const token = resumeFor(join, server, 'Sam', load);
+    expect(token).toBe('tokentokentoken1');
+    expect(load).toHaveBeenCalledWith(server, 'ABC234', 'Sam');
+    expect(resumeFor({ kind: 'room', code: 'XYZ789' }, server, 'Sam', load)).toBeNull();
     load.mockClear();
-    expect(resumeFor({ kind: 'quick', mode: 'tdm' }, server, load)).toBeNull();
-    expect(resumeFor({ kind: 'create', private: true, mode: 'ffa' }, server, load)).toBeNull();
-    expect(resumeFor(undefined, server, load)).toBeNull();
+    expect(resumeFor({ kind: 'quick', mode: 'tdm' }, server, 'Sam', load)).toBeNull();
+    const create = { kind: 'create', private: true, mode: 'ffa' } as const;
+    expect(resumeFor(create, server, 'Sam', load)).toBeNull();
+    expect(resumeFor(undefined, server, 'Sam', load)).toBeNull();
     expect(load).not.toHaveBeenCalled();
+  });
+
+  it('go only under the name they were filed with: another name joins as a new player', () => {
+    stubStorage();
+    expect(saveResume(server, 'ABC234', 'tokentokentoken1', 'Sam')).toBe(true);
+    // The same name takes the seat over (or claims the held seat on a reload); another doesn't.
+    expect(resumeFor(join, server, 'Sam')).toBe('tokentokentoken1');
+    expect(resumeFor(join, server, 'Alex')).toBeNull();
+    expect(resumeFor(join, server, 'sam')).toBeNull();
+    // The entry outlives a join under another name: Sam's reload still resumes.
+    expect(resumeFor(join, server, 'Sam')).toBe('tokentokentoken1');
+  });
+
+  it("after a takeover, a join by code under the same name sends the newer tab's token", () => {
+    stubStorage();
+    saveResume(server, 'ABC234', 'tokenOfTabAAAAAA', 'Sam'); // tab A's welcome
+    saveResume(server, 'ABC234', 'tokenOfTabBBBBBB', 'Sam'); // tab B's: it took the seat over
+    // A's reconnect is refused with 4001 before any welcome: nothing is cleared, nothing saved.
+    expect(tokenOnClose(4001)).toBeNull();
+    // A opens the room again (Back to title, then the link): B's token, a normal takeover.
+    expect(resumeFor(join, server, 'Sam')).toBe('tokenOfTabBBBBBB');
   });
 
   it('are forgotten when the room or the seat is gone, and kept when another tab took over', () => {

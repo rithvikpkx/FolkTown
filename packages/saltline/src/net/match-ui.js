@@ -1,5 +1,5 @@
 /**
- * Online combat screens: the deploy card, the warm-up countdown, the respawn view and timer,
+ * Online match screens: the deploy card, the warm-up countdown, the respawn view and timer,
  * the spawn-protection indicator, the held scoreboard and the end-of-match board, the match clock
  * and score-to-win, the arena-edge countdown, the event feed and server-confirmed hit markers.
  *
@@ -16,7 +16,7 @@
  * `textContent` only. Single-player never creates it.
  */
 
-import { ElimCause, EventType, NO_SLOT } from '@folktown/shared/net';
+import { ElimCause, EventType, MAX_PLAYERS, NO_SLOT } from '@folktown/shared/net';
 import {
   CROUCH_EYE,
   createHitPose,
@@ -31,7 +31,6 @@ import { ARENAS } from '../campus/hifi/arena.js';
 /** Server ticks per second. */
 const HZ = Math.round(1 / TICK_DT);
 const RULES = DEFAULT_MATCH_RULES;
-const SLOTS = 16;
 
 export const MODE_LABEL = Object.freeze({ ffa: 'Free-for-all', tdm: 'Old Gold vs Black' });
 const MODE_BADGE = { ffa: 'FFA', tdm: 'TDM' };
@@ -267,7 +266,7 @@ export function createMatchUi(G, session) {
   let protectEnd = Number.NaN;
 
   /** performance.now() until which each seat shows on the minimap as an opponent. */
-  const spotted = new Float64Array(SLOTS);
+  const spotted = new Float64Array(MAX_PLAYERS);
   const dotList = [];
   const dotPool = [];
   const pose = createHitPose(0);
@@ -303,7 +302,7 @@ export function createMatchUi(G, session) {
     return Number.isFinite(t) && Number.isFinite(tick) ? (tick - t) / HZ : Number.NaN;
   };
   const spot = (slot) => {
-    if (slot >= 0 && slot < SLOTS) spotted[slot] = performance.now() + SPOT_S * 1000;
+    if (slot >= 0 && slot < MAX_PLAYERS) spotted[slot] = performance.now() + SPOT_S * 1000;
   };
 
   // -------------------------------------------------------------------------------------------
@@ -799,7 +798,7 @@ export function createMatchUi(G, session) {
       const now = performance.now();
       const mine = match?.mode === 'tdm' ? teamOf(myId) : null;
       for (const r of rem) {
-        if (!r?.visible || !r.inPlay || r.slot === myId || r.slot >= SLOTS) continue;
+        if (!r?.visible || !r.inPlay || r.slot === myId || r.slot >= MAX_PLAYERS) continue;
         const friend = mine !== null && teamOf(r.slot) === mine;
         if (!friend && !(spotted[r.slot] > now)) continue;
         let dot = dotPool[r.slot];

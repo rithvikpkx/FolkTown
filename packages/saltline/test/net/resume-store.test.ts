@@ -1,3 +1,4 @@
+import { MAX_RAW_NAME_LENGTH } from '@folktown/shared/net';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import {
   clearResume,
@@ -26,6 +27,9 @@ const ROOMS = [
   'JKMNPQ',
 ];
 const HOUR = 60 * 60 * 1000;
+/** The name the joins send (the hello's name, as typed). */
+const NAME = 'Sam';
+const OTHER_NAME = 'Alex';
 
 /** A token of the server's shape (24 base64url characters), distinct for each `n`. */
 const token = (n: number) => `token_${n}`.padEnd(24, 'x');
@@ -74,29 +78,50 @@ const resumeKeys = (storage: ReturnType<typeof fakeStorage>) =>
 describe('resume store', () => {
   it('loads the token saved for a server and room, and only for that server and room', () => {
     const { store } = setup();
-    expect(store.save(SERVER, ROOM, token(1))).toBe(true);
-    expect(store.load(SERVER, ROOM)).toBe(token(1));
-    expect(store.load(OTHER_SERVER, ROOM)).toBe(null);
-    expect(store.load(SERVER, OTHER_ROOM)).toBe(null);
+    expect(store.save(SERVER, ROOM, token(1), NAME)).toBe(true);
+    expect(store.load(SERVER, ROOM, NAME)).toBe(token(1));
+    expect(store.load(OTHER_SERVER, ROOM, NAME)).toBe(null);
+    expect(store.load(SERVER, OTHER_ROOM, NAME)).toBe(null);
   });
 
   it('keeps one entry per room, holding the newest token', () => {
     const { storage, store } = setup();
-    store.save(SERVER, ROOM, token(1));
-    store.save(SERVER, ROOM, token(2));
-    expect(store.load(SERVER, ROOM)).toBe(token(2));
+    store.save(SERVER, ROOM, token(1), NAME);
+    store.save(SERVER, ROOM, token(2), NAME);
+    expect(store.load(SERVER, ROOM, NAME)).toBe(token(2));
     expect(resumeKeys(storage)).toEqual([keyOf(SERVER, ROOM)]);
+
+    // Another name welcomed into the room (a second player in this browser) takes the entry over.
+    store.save(SERVER, ROOM, token(3), OTHER_NAME);
+    expect(store.load(SERVER, ROOM, NAME)).toBe(null);
+    expect(store.load(SERVER, ROOM, OTHER_NAME)).toBe(token(3));
+    expect(resumeKeys(storage)).toEqual([keyOf(SERVER, ROOM)]);
+  });
+
+  it('loads the token only under the name it was saved with, and keeps it for that name', () => {
+    const { storage, store } = setup();
+    store.save(SERVER, ROOM, token(1), NAME);
+    for (const name of [OTHER_NAME, 'sam', `${NAME} `, `${NAME} (2)`, '', undefined]) {
+      expect(store.load(SERVER, ROOM, name)).toBe(null);
+    }
+    expect(storage.map.has(keyOf(SERVER, ROOM))).toBe(true);
+    expect(store.load(SERVER, ROOM, NAME)).toBe(token(1));
+
+    const longest = 'n'.repeat(MAX_RAW_NAME_LENGTH);
+    expect(store.save(SERVER, OTHER_ROOM, token(2), longest)).toBe(true);
+    expect(store.load(SERVER, OTHER_ROOM, longest)).toBe(token(2));
   });
 
   it('normalizes the server URL and the room code', () => {
     const { storage, clock, store } = setup();
-    expect(store.save('ws://127.0.0.1:9191', ' k7m2pq ', token(1))).toBe(true);
-    expect(store.load(SERVER, ROOM)).toBe(token(1));
-    expect(store.load('ws://127.0.0.1:9191', 'k7m2pq')).toBe(token(1));
+    expect(store.save('ws://127.0.0.1:9191', ' k7m2pq ', token(1), NAME)).toBe(true);
+    expect(store.load(SERVER, ROOM, NAME)).toBe(token(1));
+    expect(store.load('ws://127.0.0.1:9191', 'k7m2pq', NAME)).toBe(token(1));
     expect(JSON.parse(storage.map.get(keyOf(SERVER, ROOM)) ?? '')).toEqual({
       server: SERVER,
       room: ROOM,
       token: token(1),
+      name: NAME,
       at: clock.t,
     });
   });
@@ -119,15 +144,27 @@ describe('resume store', () => {
     ['a server URL over 512 characters', `ws://${'a'.repeat(600)}.example/`, ROOM, token(1)],
   ])('refuses %s and stores nothing', (_, server, room, tok) => {
     const { storage, store } = setup();
-    expect(store.save(server, room, tok)).toBe(false);
+    expect(store.save(server, room, tok, NAME)).toBe(false);
     expect(storage.map.size).toBe(0);
-    expect(store.load(server, room)).toBe(null);
+    expect(store.load(server, room, NAME)).toBe(null);
     expect(store.clear(server, room)).toBe(false);
+  });
+
+  it.each([
+    ['an empty name', ''],
+    [`a name over ${MAX_RAW_NAME_LENGTH} units`, 'n'.repeat(MAX_RAW_NAME_LENGTH + 1)],
+    ['a name that is not a string', 7],
+    ['no name', undefined],
+  ])('refuses a token with %s and stores nothing', (_, name) => {
+    const { storage, store } = setup();
+    expect(store.save(SERVER, ROOM, token(1), name)).toBe(false);
+    expect(storage.map.size).toBe(0);
+    expect(store.load(SERVER, ROOM, name)).toBe(null);
   });
 
   const KEY = keyOf(SERVER, ROOM);
   const entry = (fields: object) =>
-    JSON.stringify({ server: SERVER, room: ROOM, token: token(1), at: 5, ...fields });
+    JSON.stringify({ server: SERVER, room: ROOM, token: token(1), name: NAME, at: 5, ...fields });
   it.each([
     ['text that is not JSON', 'not json'],
     ['JSON null', 'null'],
@@ -141,24 +178,28 @@ describe('resume store', () => {
     ['a server URL that is not normalized', entry({ server: 'ws://127.0.0.1:9191' })],
     ['no time', entry({ at: undefined })],
     ['a time that is not a number', entry({ at: '5' })],
+    ['no name (saved before names were kept)', entry({ name: undefined })],
+    ['an empty name', entry({ name: '' })],
+    [`a name over ${MAX_RAW_NAME_LENGTH} units`, entry({ name: 'n'.repeat(65) })],
+    ['a name that is not a string', entry({ name: 7 })],
   ])('drops an entry holding %s when it reads it', (_, raw) => {
     const { storage, store } = setup({ [KEY]: raw });
-    expect(store.load(SERVER, ROOM)).toBe(null);
+    expect(store.load(SERVER, ROOM, NAME)).toBe(null);
     expect(storage.map.has(KEY)).toBe(false);
   });
 
   it('clears an entry, or with a token only while that token is the one filed', () => {
     const { store } = setup();
-    store.save(SERVER, ROOM, token(1));
+    store.save(SERVER, ROOM, token(1), NAME);
     expect(store.clear(SERVER, ROOM, token(2))).toBe(false);
-    expect(store.load(SERVER, ROOM)).toBe(token(1));
+    expect(store.load(SERVER, ROOM, NAME)).toBe(token(1));
     expect(store.clear(SERVER, ROOM, token(1))).toBe(true);
-    expect(store.load(SERVER, ROOM)).toBe(null);
+    expect(store.load(SERVER, ROOM, NAME)).toBe(null);
     expect(store.clear(SERVER, ROOM, token(1))).toBe(false);
 
-    store.save(SERVER, ROOM, token(3));
+    store.save(SERVER, ROOM, token(3), NAME);
     expect(store.clear(SERVER, ROOM)).toBe(true);
-    expect(store.load(SERVER, ROOM)).toBe(null);
+    expect(store.load(SERVER, ROOM, NAME)).toBe(null);
     expect(store.clear(SERVER, ROOM)).toBe(false);
   });
 
@@ -172,71 +213,73 @@ describe('resume store', () => {
     const storage = fakeStorage();
     const first = createResumeStore({ storage });
     const second = createResumeStore({ storage });
-    first.save(SERVER, ROOM, token(1));
-    expect(second.load(SERVER, ROOM)).toBe(token(1));
-    second.save(SERVER, ROOM, token(2));
+    first.save(SERVER, ROOM, token(1), NAME);
+    // Only a tab under the same name gets the token (and takes the seat over).
+    expect(second.load(SERVER, ROOM, OTHER_NAME)).toBe(null);
+    expect(second.load(SERVER, ROOM, NAME)).toBe(token(1));
+    second.save(SERVER, ROOM, token(2), NAME);
     expect(first.clear(SERVER, ROOM, token(1))).toBe(false);
-    expect(first.load(SERVER, ROOM)).toBe(token(2));
+    expect(first.load(SERVER, ROOM, NAME)).toBe(token(2));
     expect(second.clear(SERVER, ROOM, token(2))).toBe(true);
-    expect(first.load(SERVER, ROOM)).toBe(null);
+    expect(first.load(SERVER, ROOM, NAME)).toBe(null);
   });
 
   it('does not expire an entry when it reads it, and drops it at a later save', () => {
     const { clock, store } = setup();
-    store.save(SERVER, ROOM, token(1));
-    store.save(SERVER, ROOMS[0], token(2));
+    store.save(SERVER, ROOM, token(1), NAME);
+    store.save(SERVER, ROOMS[0], token(2), NAME);
     clock.t += MAX_AGE_MS - HOUR;
-    store.save(SERVER, ROOMS[1], token(3));
+    store.save(SERVER, ROOMS[1], token(3), NAME);
     clock.t += 2 * HOUR;
-    expect(store.load(SERVER, ROOM)).toBe(token(1));
-    store.save(SERVER, ROOMS[0], token(4));
-    expect(store.load(SERVER, ROOM)).toBe(null);
-    expect(store.load(SERVER, ROOMS[0])).toBe(token(4));
-    expect(store.load(SERVER, ROOMS[1])).toBe(token(3));
+    expect(store.load(SERVER, ROOM, NAME)).toBe(token(1));
+    store.save(SERVER, ROOMS[0], token(4), NAME);
+    expect(store.load(SERVER, ROOM, NAME)).toBe(null);
+    expect(store.load(SERVER, ROOMS[0], NAME)).toBe(token(4));
+    expect(store.load(SERVER, ROOMS[1], NAME)).toBe(token(3));
   });
 
   it('drops entries saved more than six hours ahead of the clock, which was set back', () => {
     const { clock, store } = setup();
-    store.save(SERVER, ROOM, token(1));
+    store.save(SERVER, ROOM, token(1), NAME);
     clock.t -= MAX_AGE_MS + HOUR;
-    store.save(SERVER, OTHER_ROOM, token(2));
-    expect(store.load(SERVER, ROOM)).toBe(null);
-    expect(store.load(SERVER, OTHER_ROOM)).toBe(token(2));
+    store.save(SERVER, OTHER_ROOM, token(2), NAME);
+    expect(store.load(SERVER, ROOM, NAME)).toBe(null);
+    expect(store.load(SERVER, OTHER_ROOM, NAME)).toBe(token(2));
   });
 
   it(`keeps the ${MAX_ROOMS} newest rooms`, () => {
     const { storage, clock, store } = setup();
     for (const room of ROOMS.slice(0, MAX_ROOMS)) {
       clock.t += 1000;
-      store.save(SERVER, room, token(1));
+      store.save(SERVER, room, token(1), NAME);
     }
     expect(resumeKeys(storage)).toHaveLength(MAX_ROOMS);
 
     clock.t += 1000;
-    store.save(SERVER, ROOMS[2], token(2));
+    store.save(SERVER, ROOMS[2], token(2), NAME);
     expect(resumeKeys(storage)).toHaveLength(MAX_ROOMS);
 
     clock.t += 1000;
-    store.save(SERVER, ROOMS[0], token(3));
+    store.save(SERVER, ROOMS[0], token(3), NAME);
     clock.t += 1000;
-    store.save(SERVER, ROOMS[MAX_ROOMS], token(4));
+    store.save(SERVER, ROOMS[MAX_ROOMS], token(4), NAME);
     expect(resumeKeys(storage)).toHaveLength(MAX_ROOMS);
-    expect(store.load(SERVER, ROOMS[1])).toBe(null);
-    expect(store.load(SERVER, ROOMS[0])).toBe(token(3));
-    expect(store.load(SERVER, ROOMS[2])).toBe(token(2));
-    expect(store.load(SERVER, ROOMS[MAX_ROOMS])).toBe(token(4));
+    expect(store.load(SERVER, ROOMS[1], NAME)).toBe(null);
+    expect(store.load(SERVER, ROOMS[0], NAME)).toBe(token(3));
+    expect(store.load(SERVER, ROOMS[2], NAME)).toBe(token(2));
+    expect(store.load(SERVER, ROOMS[MAX_ROOMS], NAME)).toBe(token(4));
   });
 
   it('counts the rooms of every server together', () => {
     const { storage, clock, store } = setup();
     for (const room of ROOMS.slice(0, MAX_ROOMS)) {
       clock.t += 1000;
-      store.save(room === ROOMS[0] ? OTHER_SERVER : SERVER, room, token(1));
+      store.save(room === ROOMS[0] ? OTHER_SERVER : SERVER, room, token(1), NAME);
     }
     clock.t += 1000;
-    store.save(OTHER_SERVER, ROOMS[MAX_ROOMS], token(2));
+    store.save(OTHER_SERVER, ROOMS[MAX_ROOMS], token(2), NAME);
     expect(resumeKeys(storage)).toHaveLength(MAX_ROOMS);
-    expect(store.load(OTHER_SERVER, ROOMS[0])).toBe(null);
+    expect(store.load(OTHER_SERVER, ROOMS[0], NAME)).toBe(null);
   });
 
   it('leaves keys outside its prefix alone and drops malformed ones inside it at a save', () => {
@@ -248,7 +291,7 @@ describe('resume store', () => {
     const { storage, clock, store } = setup({ ...others, [`${KEY_PREFIX}junk`]: token(1) });
     for (const room of ROOMS) {
       clock.t += 1000;
-      store.save(SERVER, room, token(1));
+      store.save(SERVER, room, token(1), NAME);
     }
     for (const [k, v] of Object.entries(others)) expect(storage.map.get(k)).toBe(v);
     expect(storage.map.has(`${KEY_PREFIX}junk`)).toBe(false);
@@ -257,30 +300,30 @@ describe('resume store', () => {
 
   it('never throws when the storage does', () => {
     const { storage, store } = setup();
-    store.save(SERVER, ROOM, token(1));
+    store.save(SERVER, ROOM, token(1), NAME);
 
     storage.fail.set = true;
-    expect(store.save(SERVER, ROOM, token(2))).toBe(false);
-    expect(store.load(SERVER, ROOM)).toBe(token(1));
+    expect(store.save(SERVER, ROOM, token(2), NAME)).toBe(false);
+    expect(store.load(SERVER, ROOM, NAME)).toBe(token(1));
     storage.fail.set = false;
 
     storage.fail.key = true;
-    expect(store.save(SERVER, OTHER_ROOM, token(3))).toBe(true);
-    expect(store.load(SERVER, OTHER_ROOM)).toBe(token(3));
+    expect(store.save(SERVER, OTHER_ROOM, token(3), NAME)).toBe(true);
+    expect(store.load(SERVER, OTHER_ROOM, NAME)).toBe(token(3));
     storage.fail.key = false;
 
     storage.fail.remove = true;
     expect(store.clear(SERVER, ROOM)).toBe(false);
     storage.map.set(keyOf(SERVER, ROOMS[3]), 'not json');
-    expect(store.load(SERVER, ROOMS[3])).toBe(null);
+    expect(store.load(SERVER, ROOMS[3], NAME)).toBe(null);
     storage.fail.remove = false;
 
     storage.fail.get = true;
-    expect(store.load(SERVER, ROOM)).toBe(null);
+    expect(store.load(SERVER, ROOM, NAME)).toBe(null);
     expect(store.clear(SERVER, ROOM)).toBe(false);
-    expect(store.save(SERVER, ROOM, token(4))).toBe(true);
+    expect(store.save(SERVER, ROOM, token(4), NAME)).toBe(true);
     storage.fail.get = false;
-    expect(store.load(SERVER, ROOM)).toBe(token(4));
+    expect(store.load(SERVER, ROOM, NAME)).toBe(token(4));
   });
 
   it.each([
@@ -293,8 +336,8 @@ describe('resume store', () => {
     ['no storage', () => null],
   ])('saves and loads nothing with %s', (_, storage) => {
     const store = createResumeStore({ storage });
-    expect(store.save(SERVER, ROOM, token(1))).toBe(false);
-    expect(store.load(SERVER, ROOM)).toBe(null);
+    expect(store.save(SERVER, ROOM, token(1), NAME)).toBe(false);
+    expect(store.load(SERVER, ROOM, NAME)).toBe(null);
     expect(store.clear(SERVER, ROOM)).toBe(false);
   });
 });
@@ -304,21 +347,22 @@ describe('the page store', () => {
     vi.unstubAllGlobals();
   });
 
-  it("keeps tokens in the page's localStorage", () => {
+  it("keeps tokens in the page's localStorage, with the name", () => {
     const storage = fakeStorage();
     vi.stubGlobal('localStorage', storage);
-    expect(saveResume('ws://127.0.0.1:9191', 'k7m2pq', token(1))).toBe(true);
+    expect(saveResume('ws://127.0.0.1:9191', 'k7m2pq', token(1), NAME)).toBe(true);
     expect([...storage.map.keys()]).toEqual([keyOf(SERVER, ROOM)]);
-    expect(loadResume(SERVER, ROOM)).toBe(token(1));
+    expect(loadResume(SERVER, ROOM, NAME)).toBe(token(1));
+    expect(loadResume(SERVER, ROOM, OTHER_NAME)).toBe(null);
     expect(clearResume(SERVER, ROOM, token(2))).toBe(false);
     expect(clearResume(SERVER, ROOM, token(1))).toBe(true);
-    expect(loadResume(SERVER, ROOM)).toBe(null);
+    expect(loadResume(SERVER, ROOM, NAME)).toBe(null);
   });
 
   it('does nothing without localStorage', () => {
     vi.stubGlobal('localStorage', undefined);
-    expect(saveResume(SERVER, ROOM, token(1))).toBe(false);
-    expect(loadResume(SERVER, ROOM)).toBe(null);
+    expect(saveResume(SERVER, ROOM, token(1), NAME)).toBe(false);
+    expect(loadResume(SERVER, ROOM, NAME)).toBe(null);
     expect(clearResume(SERVER, ROOM)).toBe(false);
   });
 
@@ -331,8 +375,8 @@ describe('the page store', () => {
       },
     });
     try {
-      expect(saveResume(SERVER, ROOM, token(1))).toBe(false);
-      expect(loadResume(SERVER, ROOM)).toBe(null);
+      expect(saveResume(SERVER, ROOM, token(1), NAME)).toBe(false);
+      expect(loadResume(SERVER, ROOM, NAME)).toBe(null);
       expect(clearResume(SERVER, ROOM)).toBe(false);
     } finally {
       if (before) Object.defineProperty(globalThis, 'localStorage', before);

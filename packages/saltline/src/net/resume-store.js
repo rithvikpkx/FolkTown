@@ -1,23 +1,35 @@
 /**
  * Resume tokens kept across tabs and reloads: for each game server and room, the newest token the
- * server welcomed this browser with, in localStorage (one key per server and room, shared by the
- * browser's tabs). A tab that joins the room by its code sends it as `hello.resume`: a second tab
- * takes the seat over (the first closes with 4001), and a reload or Rejoin while the link is down
- * claims the seat the server still holds (a connected tab's Leave or pagehide frees it).
+ * server welcomed this browser with and the name that joined, in localStorage (one key per server
+ * and room, shared by the browser's tabs). A tab that joins the room by its code under that same
+ * name sends the token as `hello.resume`: a second tab takes the seat over (the first closes with
+ * 4001), and a reload or Rejoin while the link is down claims the seat the server still holds (a
+ * connected tab's Leave or pagehide frees it). Under another name the join sends no token and
+ * takes a new seat, so two people can play one room from one browser.
  *
  * - The server rotates a seat's token on every welcome (rooms.ts), so save on every welcome.
+ * - The name is the one the hello sent (the lobby's name field, cleaned), not the welcome's
+ *   de-duplicated one: after a reload the lobby fills in the tab's last name again (name-store.js).
+ * - One entry per server and room, the latest welcome's: when two names play one room from one
+ *   browser, only the name welcomed last can resume there, and the other joins as a new player.
  * - Clear on Leave only when leaving frees the seat (the link is up) and the stored token is still
  *   this tab's (`clearResume`'s `onlyIfToken`), and when the room is gone (4005) or the seat is
  *   (4006). Keep it on 4001: the tab that took the seat over saved its own.
  * - Every read checks the entry: a room code, a token of the protocol's shape (16–64 base64url
- *   characters), the server and room it is filed under. Anything else is dropped. Nothing
+ *   characters), a name (1 to `MAX_RAW_NAME_LENGTH` UTF-16 units), the server and room it is filed
+ *   under. Anything else is dropped, entries saved before names were kept included. Nothing
  *   expires on read: the server judges a token, and seats a hello whose token it doesn't know by
  *   its join (rooms.ts `join`).
  * - Every save drops entries older than `MAX_AGE_MS` and keeps the newest `MAX_ROOMS`.
  * - Nothing here throws. Storage that is missing, disabled (a SecurityError on access), full or
  *   read-only (Safari private mode) makes saves return false and loads return null.
  */
-import { isResumeToken, isRoomCode, normalizeRoomCode } from '@folktown/shared/net';
+import {
+  isResumeToken,
+  isRoomCode,
+  MAX_RAW_NAME_LENGTH,
+  normalizeRoomCode,
+} from '@folktown/shared/net';
 
 /** A save drops entries older than this, ms (6 h). */
 export const MAX_AGE_MS = 6 * 60 * 60 * 1000;
@@ -42,15 +54,17 @@ const MAX_SERVER_LENGTH = 512;
  * @property {string} server  The server's URL, normalized (`URL.href`).
  * @property {string} room  The room code.
  * @property {string} token  The newest resume token.
+ * @property {string} name  The name the token's join sent (`hello.name`).
  * @property {number} at  When it was saved (`Date.now()`).
  */
 
 /**
  * @typedef {object} ResumeStore
- * @property {(server: string, room: string, token: string) => boolean} save  Files `token` as the
- *   newest for the server and room; false if it was not stored (bad arguments, no storage).
- * @property {(server: string, room: string) => string | null} load  The token filed for the server
- *   and room, or null.
+ * @property {(server: string, room: string, token: string, name: string) => boolean} save  Files
+ *   `token` as the newest for the server and room, with the `name` its join sent; false if it was
+ *   not stored (bad arguments, no storage).
+ * @property {(server: string, room: string, name: string) => string | null} load  The token filed
+ *   for the server and room if it was filed with `name`, else null (the entry stays).
  * @property {(server: string, room: string, onlyIfToken?: string | null) => boolean} clear
  *   Forgets the server and room's token (with `onlyIfToken`, only while that token is the one
  *   filed); true if an entry was removed.
@@ -78,28 +92,29 @@ export function createResumeStore(options = {}) {
   }
 
   return {
-    save(server, room, token) {
+    save(server, room, token, name) {
       const id = place(server, room);
       const s = storage();
-      if (!id || !s || !isResumeToken(token)) return false;
+      if (!id || !s || !isResumeToken(token) || !isName(name)) return false;
       const at = now();
       try {
         prune(s, at, id.key);
       } catch {}
       try {
-        s.setItem(id.key, JSON.stringify({ server: id.server, room: id.room, token, at }));
+        s.setItem(id.key, JSON.stringify({ server: id.server, room: id.room, token, name, at }));
         return true;
       } catch {
         return false;
       }
     },
 
-    load(server, room) {
+    load(server, room, name) {
       const id = place(server, room);
       const s = storage();
       if (!id || !s) return null;
       try {
-        return read(s, id.key)?.token ?? null;
+        const entry = read(s, id.key);
+        return entry && entry.name === name ? entry.token : null;
       } catch {
         return null;
       }
@@ -126,26 +141,29 @@ export function createResumeStore(options = {}) {
 const page = createResumeStore();
 
 /**
- * Files `token` as the newest resume token for the server and room, in localStorage.
+ * Files `token` as the newest resume token for the server and room, in localStorage, with the
+ * name its join sent.
  *
  * @param {string} server  The game server's URL (`ws://` or `wss://`).
  * @param {string} room  The room code (the welcome's `room`).
  * @param {string} token  The welcome's `resume`.
+ * @param {string} name  The hello's `name`: the name as typed, not the welcome's.
  * @returns {boolean} false if it was not stored (bad arguments, no storage, storage full)
  */
-export function saveResume(server, room, token) {
-  return page.save(server, room, token);
+export function saveResume(server, room, token, name) {
+  return page.save(server, room, token, name);
 }
 
 /**
- * The resume token filed for the server and room, or null.
+ * The resume token filed for the server and room, if it was filed with `name`; else null.
  *
  * @param {string} server
  * @param {string} room
+ * @param {string} name  The name the join sends.
  * @returns {string | null}
  */
-export function loadResume(server, room) {
-  return page.load(server, room);
+export function loadResume(server, room, name) {
+  return page.load(server, room, name);
 }
 
 /**
@@ -203,6 +221,16 @@ function keyOf(server, room) {
 }
 
 /**
+ * A name a hello can carry: 1 to `MAX_RAW_NAME_LENGTH` UTF-16 units.
+ *
+ * @param {unknown} name
+ * @returns {name is string}
+ */
+function isName(name) {
+  return typeof name === 'string' && name.length > 0 && name.length <= MAX_RAW_NAME_LENGTH;
+}
+
+/**
  * The entry `raw` holds if it is well-formed and filed under its own key `key`, else null.
  *
  * @param {string} key
@@ -217,10 +245,12 @@ function parse(key, raw) {
     return null;
   }
   if (!v || typeof v !== 'object') return null;
-  const { server, room, token, at } = v;
-  if (!isRoomCode(room) || !isResumeToken(token) || !Number.isFinite(at)) return null;
+  const { server, room, token, name, at } = v;
+  if (!isRoomCode(room) || !isResumeToken(token) || !isName(name) || !Number.isFinite(at)) {
+    return null;
+  }
   if (serverHref(server) !== server || keyOf(server, room) !== key) return null;
-  return { server, room, token, at };
+  return { server, room, token, name, at };
 }
 
 /**

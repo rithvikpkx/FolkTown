@@ -1,8 +1,8 @@
 /**
- * The Play Online panel: name entry (kept in localStorage), Quick Play (any mode, FFA or TDM),
- * Create Room (public or private, FFA or TDM), join by code and the invite link. Reads `?room=` on
- * load. Joins go through online.js's startOnline(), loaded with a dynamic import so single-player
- * never evaluates the netcode.
+ * The Play Online panel: name entry (kept for the tab and the browser, name-store.js), Quick Play
+ * (any mode, FFA or TDM), Create Room (public or private, FFA or TDM), join by code and the invite
+ * link. Reads `?room=` on load. Joins go through online.js's startOnline(), loaded with a dynamic
+ * import so single-player never evaluates the netcode.
  *
  * index.html holds the markup inside #net-home and loads this file after main.js. Once hud.js
  * has built the title menu, the Play online button moves beside Play and the panel moves into
@@ -22,10 +22,10 @@ import {
   ROOM_CODE_ALPHABET,
   ROOM_CODE_LENGTH,
 } from '@folktown/shared/net';
+import { loadName, saveName } from './name-store.js';
 import * as netdebug from './netdebug.js';
 import * as status from './status-ui.js';
 
-const NAME_KEY = 'folktown.net.name';
 const QUICK_MODE_KEY = 'folktown.net.quickMode';
 const CREATE_MODE_KEY = 'folktown.net.createMode';
 /** Set before a reload that should land on the panel with Quick Play focused. */
@@ -124,9 +124,9 @@ let watchingWelcomes = false;
 if (home && openButton && panel) init();
 
 function init() {
-  try {
-    nameInput.value = localStorage.getItem(NAME_KEY) || '';
-  } catch {}
+  // This tab's last name, else the browser's (name-store.js). A reload keeps this tab's name,
+  // which decides whether a join by code sends the room's resume token.
+  nameInput.value = loadName();
   showNameCheck(false);
 
   const params = new URLSearchParams(location.search);
@@ -451,13 +451,6 @@ function showNameCheck(strict) {
   return result;
 }
 
-/** @param {string} name */
-function saveName(name) {
-  try {
-    localStorage.setItem(NAME_KEY, name);
-  } catch {}
-}
-
 /**
  * Uppercases, drops spaces and dashes, and pulls the code out of a pasted link.
  * @param {string} raw
@@ -690,6 +683,9 @@ function failed(err) {
         ? status.showClosed(code).message
         : "Couldn't connect. Try again.");
   setState('error', message);
+  // A version or world mismatch the page didn't reload for, since it reloaded for one a moment
+  // ago: the card with Reload. While it shows, focusPanel leaves the focus on it.
+  status.offerReload(code);
   // Quick Play can still seat the player in a room with space when no new room can open.
   const noRoom = code === CloseCode.ROOM_FULL || code === CloseCode.ROOM_NOT_FOUND;
   if (noRoom || refusedCreate) focusPanel(quickButton);

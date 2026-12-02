@@ -4,7 +4,8 @@
  *   the server said so), or while Quick Play finds a new room because the old one closed;
  * - the away notice, counting down to removal for inactivity;
  * - a card for close codes that end the session, with Quick Play, Try again and Back to title;
- * - a card with Reload for a version or world mismatch the page won't reload for by itself.
+ * - a card with Reload for a version or world mismatch the page won't reload for by itself, after
+ *   a welcome (socket.js) or before one (lobby.js, through offerReload).
  *
  * online.js calls these; lobby.js supplies the default card actions with setStatusActions().
  * Nothing runs at import time: the DOM is built inside #app on the first call. Text reaches the
@@ -12,32 +13,51 @@
  * and the away notice move below the match bar while it shows.
  */
 
-import { CloseCode, closeInfo } from '@folktown/shared/net';
+import { AWAY_TIMEOUT_MS, CloseCode, closeInfo, MAX_PLAYERS } from '@folktown/shared/net';
 
 /** @typedef {import('@folktown/shared/net').CloseInfo} CloseInfo */
 /** @typedef {{ retry?: () => void, quickPlay?: () => void, exit?: () => void }} StatusActions */
 
-/** The line under the card's headline; the headline is closeInfo()'s message. */
-const DETAIL = {
-  1000: 'The server ended the session.',
-  1002: 'The server closed the connection.',
-  1009: 'The server closed the connection.',
-  4000: 'The server turned the join down. Check your name and try again.',
-  4001: 'Your seat is now playing in another tab or window.',
-  4004: 'All 16 seats are taken. Quick Play finds a room with space.',
-  4005: 'The room may have closed. Quick Play finds a room with space.',
-  4006: 'Your seat sent nothing for two minutes.',
-  4007: 'The server closed the connection.',
-  4008: 'The server is at capacity. Try again in a moment.',
-};
+/**
+ * A length of time as the cards say it: whole minutes ("2 minutes"), else seconds ("90 seconds").
+ * @param {number} ms
+ */
+export function durationText(ms) {
+  const s = Math.round(ms / 1000);
+  const [n, unit] = s % 60 === 0 && s > 0 ? [s / 60, 'minute'] : [s, 'second'];
+  return `${n} ${unit}${n === 1 ? '' : 's'}`;
+}
+
+/**
+ * The line under the card's headline, by close code; the headline is closeInfo()'s message.
+ * @type {ReadonlyMap<number, string>}
+ */
+const DETAIL = new Map([
+  [CloseCode.NORMAL, 'The server ended the session.'],
+  [CloseCode.PROTOCOL_ERROR, 'The server closed the connection.'],
+  [CloseCode.MESSAGE_TOO_BIG, 'The server closed the connection.'],
+  [CloseCode.BAD_HELLO, 'The server turned the join down. Check your name and try again.'],
+  [CloseCode.TAKEOVER, 'Your seat is now playing in another tab or window.'],
+  [CloseCode.ROOM_FULL, `All ${MAX_PLAYERS} seats are taken. Quick Play finds a room with space.`],
+  [CloseCode.ROOM_NOT_FOUND, 'The room may have closed. Quick Play finds a room with space.'],
+  [CloseCode.AWAY_TOO_LONG, `Your seat sent nothing for ${durationText(AWAY_TIMEOUT_MS)}.`],
+  [CloseCode.RATE_LIMIT, 'The server closed the connection.'],
+  [CloseCode.SERVER_FULL, 'The server is at capacity. Try again in a moment.'],
+]);
+
+/** The card's retry button, for the close codes that have one. */
+const RETRY_LABEL = new Map([
+  [CloseCode.SERVER_FULL, 'Try again'],
+  [CloseCode.AWAY_TOO_LONG, 'Rejoin'],
+]);
 
 /** The line under the reload card's headline (4002, 4003). */
 const RELOAD_NOTE = 'Reload the page to get it. If this card comes back, wait a minute and reload.';
 
-/** match-ui.js's match bar and warm-up line, where the toasts would sit: they go below. */
-const ABOVE = ['net-score', 'net-warmup'];
+/** match-ui.js's match bar and warm-up line: while they show, the toasts sit below them. */
+const MATCH_BAR_IDS = ['net-score', 'net-warmup'];
 /** Space between the match bar and the toasts, px. */
-const BELOW_GAP = 10;
+const MATCH_BAR_GAP = 10;
 
 /** @type {StatusActions} */
 let defaults = {};
@@ -183,15 +203,15 @@ function run(action) {
  * Moves the toasts below the match bar and warm-up line while they show, and back to the place
  * index.html gives them when they don't.
  */
-function place() {
+function placeToasts() {
   if (!toasts) return;
   let bottom = 0;
-  for (const id of ABOVE) {
+  for (const id of MATCH_BAR_IDS) {
     const r = document.getElementById(id)?.getBoundingClientRect();
     if (r && r.height > 0) bottom = Math.max(bottom, r.bottom);
   }
   const host = toasts.parentElement?.getBoundingClientRect().top ?? 0;
-  const top = bottom > 0 ? `${Math.round(bottom - host + BELOW_GAP)}px` : '';
+  const top = bottom > 0 ? `${Math.round(bottom - host + MATCH_BAR_GAP)}px` : '';
   if (toasts.style.top !== top) toasts.style.top = top;
 }
 
@@ -206,7 +226,7 @@ function showBanner(title, note, spin) {
   bannerNote.textContent = note;
   bannerNote.hidden = !note;
   bannerSpin.hidden = !spin;
-  place();
+  placeToasts();
   if (banner.hidden) banner.hidden = false;
 }
 
@@ -293,7 +313,7 @@ export function showAway(secondsLeft) {
     const ss = s % 60;
     awayNote.textContent = `Removed for inactivity in ${Math.floor(s / 60)}:${ss < 10 ? '0' : ''}${ss}`;
     away.classList.toggle('warn', s <= 30);
-    place();
+    placeToasts();
   }
   if (away.hidden) away.hidden = false;
 }
@@ -321,10 +341,10 @@ export function showClosed(code, actions) {
     showBanner(info.message, '', true);
   } else {
     const quick = info.action === 'quick-play';
-    const retry = code === 4008 ? 'Try again' : code === 4006 ? 'Rejoin' : '';
+    const retry = RETRY_LABEL.get(code) ?? '';
     showCard({
       title: info.message,
-      note: DETAIL[code] || '',
+      note: DETAIL.get(code) ?? '',
       primary: quick ? 'quick' : retry ? 'retry' : 'back',
       quick,
       retry,
@@ -348,6 +368,20 @@ export function showReloadNeeded(code) {
     retry: 'Reload',
     actions: { retry: () => location.reload() },
   });
+}
+
+/**
+ * After a join fails before its first welcome: shows the Reload card when the close code asks for
+ * a reload (4002, 4003). The link reloads the page for those, so a failed join carries one only
+ * when the guard declined a second reload within its window. lobby.js calls this; its panel and
+ * status line say the rest.
+ * @param {number} code WebSocket close code, or 0 or less for a problem on this side
+ * @returns {boolean} whether the card shows
+ */
+export function offerReload(code) {
+  if (code <= 0 || closeInfo(code).action !== 'reload') return false;
+  showReloadNeeded(code);
+  return true;
 }
 
 /** Hides the banner and the card (not the away notice). */

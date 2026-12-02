@@ -399,6 +399,25 @@ describe('createLink', () => {
     }
   });
 
+  it('stops on a takeover that answers a reconnect before its welcome', async () => {
+    // The server answers a retired token with 4001 while a newer tab holds the Seat.
+    for (const drop of [1006, 1012]) {
+      const s = setup();
+      await s.link.connect();
+      s.link.welcomed();
+      expect(s.link.closed(drop)).toBe('reconnect');
+      await s.c.advance(375);
+      expect(s.transports).toHaveLength(1); // The resume's hello goes out on it.
+      expect(s.link.closed(4001)).toBe('stop');
+      expect(s.calls.at(-1)).toEqual(['showClosed', 4001]);
+      const message = 'Playing in another tab';
+      expect(s.ends).toEqual([{ code: 4001, message, unavailable: false }]);
+      expect(s.link.stopped).toBe(true);
+      await s.c.advance(60_000);
+      expect(s.transports).toHaveLength(1);
+    }
+  });
+
   it('reloads on a version or world mismatch, once per guard window', async () => {
     const s = setup();
     await s.link.connect();

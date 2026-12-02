@@ -5,22 +5,22 @@
 //   SERVER_PORT=9141 BOT_FILL=0 ALLOWED_ORIGINS=http://127.0.0.1:9142 pnpm server
 //   SERVER=ws://127.0.0.1:9141 WEB_PORT=9142 SHOT=/path/two-tabs.png \
 //     node packages/saltline/test/net/check-tabs.mjs
-// Tab A takes quick play and tab B joins A's room by its code. The warm-up ends 15 s after the
-// room opened and respawns everyone, so the walk waits for the live phase and for both tabs to
-// draw steadily again. A walks forward while B records A's puppet every frame. Then A runs to B
-// along the bake's nav grid (the paths the server's bots take) and both turn face to face: B's
-// nameplate for A must sit over A's head (an
-// opponent's plate shows within 40 m in clear line of sight, a teammate's within 120 m) or be
-// hidden when A is out of range or sight. A's tab closes, which must take A out of B's room, and
-// tab C creates a public free-for-all room through the lobby. B's and C's tabs then close as well,
-// so the server frees their seats and a later run on it starts clean. A's and B's round trips are
-// sampled 2.5 s after B's join and at the end: the lowest kept pong must be fast, and every pong
-// over 100 ms must sit behind a main-thread stall as long, as a pong is timed only once the main
-// thread handles it. Once a tab has gone 2 s without a long task after B's join, its smoothed
-// round trip must be fast too within 3 s more. Each tab has its own browser context and so loads
-// cold, and its first frames in the room can hold the join's pongs up: the smoothed round trip
-// starts at the lowest of them, then moves 0.2 of the way to each on-time pong (one a second), and
-// pongs handled late behind a stall stay out of it. Exits 1 when a check fails.
+// Tab A takes quick play and tab B joins A's room by its code. The warm-up ends 15 s after the room
+// opened and respawns everyone, so the walk waits for the live phase and for both tabs to draw
+// steadily again. A walks forward while B records A's puppet every frame. Then A runs to B along
+// the bake's nav grid (the paths the server's bots take) and both turn face to face: B's nameplate
+// for A must sit over A's head (an opponent's plate shows within 40 m in clear line of sight, a
+// teammate's within 120 m) or be hidden when A is out of range or sight, or when a nearer player's
+// plate overlaps A's on screen (only the nearer one shows). A's tab closes, which must take A out
+// of B's room, and tab C creates a public free-for-all room through the lobby. B's and C's tabs
+// then close as well, so the server frees their seats and a later run on it starts clean. A's and
+// B's round trips are sampled 2.5 s after B's join and at the end: the lowest kept pong must be
+// fast, and every pong over 100 ms must sit behind a main-thread stall as long, as a pong is timed
+// only once the main thread handles it. Once a tab has gone 2 s without a long task after B's join,
+// its smoothed round trip must be fast too within 3 s more. Each tab has its own browser context
+// and so loads cold, and its first frames in the room can hold the join's pongs up: the smoothed
+// round trip starts at the lowest of them, then moves 0.2 of the way to each on-time pong (one a
+// second), and pongs handled late behind a stall stay out of it. Exits 1 when a check fails.
 //
 // With URL=<page>, for example a deployed preview, the tabs open that page instead of serving
 // DIST, and without ?server=, so they reach the game server the build was made for; the nav grid
@@ -461,7 +461,8 @@ const inPlay = (slot) => `Boolean(window.__net?.session?.client?.remotes?.[${slo
  * JS giving `slot`'s nameplate in this tab (`anchor`: the bottom centre of its box), where it
  * belongs (`head`: the puppet's head on screen) and whether it should show, by the rules the
  * remote players use: both players in play and the head in view, and within 120 m of a teammate
- * or 40 m of an opponent in clear line of sight.
+ * or 40 m of an opponent in clear line of sight. `cut`: the remote players hide it only because a
+ * nearer player's plate overlaps it on screen (null on a build without `plateCut`).
  */
 const plateState = (slot, name) => `JSON.stringify((() => {
   const G = window.__G;
@@ -475,6 +476,7 @@ const plateState = (slot, name) => `JSON.stringify((() => {
     found: Boolean(el),
     display: el?.style.display ?? null,
     transform: el?.style.transform ?? null,
+    cut: window.__net.session?.remote?.plateCut?.(${slot}) ?? null,
   };
   if (el) {
     const box = el.getBoundingClientRect();
@@ -712,7 +714,14 @@ async function runTabs(openTab, closeTab, base) {
   })()`);
   const plate = JSON.parse(await b.ev(plateState(ja.id, 'Alpha')));
   report.b.plate = plate;
-  if (plate.expect) {
+  if (plate.expect && plate.cut) {
+    // Only the nearer of two overlapping plates shows; a cut plate has a stale transform.
+    check(
+      "b's plate for a is hidden behind a nearer plate",
+      plate.found && plate.display === 'none',
+      plate,
+    );
+  } else if (plate.expect) {
     const [x, y] = plate.anchor ?? [Number.NaN, Number.NaN];
     const off = Math.hypot(x - plate.head[0], y - plate.head[1]);
     plate.offPx = +off.toFixed(1);
@@ -739,11 +748,13 @@ async function runTabs(openTab, closeTab, base) {
     const kept = [...new Set([...r.settled.samples, ...r.end.samples])];
     const slow = kept.filter((x) => x > low + 100);
     r.unmatched = slow.filter((x) => !stalls.some(([, len]) => len >= x - low - 100));
+    // Both lowest pongs under the bound; a missing one (null: no pong kept) fails.
+    const lows = [r.settled.minRtt, r.end.minRtt];
+    const lowsUnder = (ms) => lows.every((v) => Number.isFinite(v) && v < ms);
     if (REMOTE) {
-      const lows = [r.settled.minRtt, r.end.minRtt];
       check(
         `${t} round trip under ${RTT_FAST_MS} ms, at most two slow pongs not behind a stall`,
-        lows.every((v) => Number.isFinite(v) && v < RTT_FAST_MS) && r.unmatched.length <= 2,
+        lowsUnder(RTT_FAST_MS) && r.unmatched.length <= 2,
         r,
       );
       report.longTasks ??= {};
@@ -755,7 +766,7 @@ async function runTabs(openTab, closeTab, base) {
     } else {
       check(
         `${t} round trip fast, slow pongs only behind main-thread stalls`,
-        r.settled.minRtt < 50 && r.end.minRtt < 50 && r.unmatched.length === 0,
+        lowsUnder(50) && r.unmatched.length === 0,
         r,
       );
     }
@@ -1088,9 +1099,8 @@ try {
   }
   if (!version) throw new Error('chrome did not start');
   const browser = await cdp(version.webSocketDebuggerUrl);
-  // Each tab gets a browser context of its own, as a player on another machine. Tabs of one context
-  // share local storage, where the game files each room's resume token, so B joining A's room by
-  // its code would take A's seat over (4001).
+  // Each tab gets a browser context of its own, as a player on another machine: no local storage
+  // in common (the lobby's saved name, and each room's resume token with the name that joined).
   const openTab = async (url, name) => {
     const { browserContextId } = await browser.send('Target.createBrowserContext');
     const { targetId } = await browser.send('Target.createTarget', {

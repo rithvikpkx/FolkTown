@@ -17,12 +17,13 @@
  * page after it.
  *
  * Resume tokens (resume-store.js): every welcome files the seat's newest token for the server and
- * room in localStorage, which the browser's tabs share. A join by room code (an invite link, a
- * typed code, Rejoin) sends the room's token as `hello.resume`, so a second tab that opens the
- * room takes the seat over: the first closes with 4001 and stays closed. Quick Play and Create
- * send none. Leaving forgets the token when it frees the seat (the link is up) and the token is
- * still this tab's; with the link down the server holds the seat, so the token stays for a reload
- * or Rejoin to claim it. 4005 (the room is gone) and 4006 (the seat is) forget it too.
+ * room in localStorage, which the browser's tabs share, with the name the hello sent. A join by
+ * room code (an invite link, a typed code, Rejoin) under that same name sends the room's token as
+ * `hello.resume`, so a second tab that opens the room takes the seat over: the first closes with
+ * 4001 and stays closed. Under another name it sends none and takes a new seat, and Quick Play and
+ * Create send none. Leaving forgets the token when it frees the seat (the link is up) and the
+ * token is still this tab's; with the link down the server holds the seat, so the token stays for
+ * a reload or Rejoin to claim it. 4005 (the room is gone) and 4006 (the seat is) forget it too.
  */
 import { lagsim, NetClient, rttLag } from '@folktown/netcode';
 import { AWAY_TIMEOUT_MS, CloseCode, closeInfo, isBuildId } from '@folktown/shared/net';
@@ -146,8 +147,18 @@ export function isLoopback(host) {
  * @param {{ dev?: boolean, host?: string }} [where]  `import.meta.env.DEV` and `location.hostname`
  * @returns {string | null}
  */
-export function serverParam(search, { dev = false, host = '' } = {}) {
-  const raw = new URLSearchParams(search).get('server');
+export function serverParam(search, where = {}) {
+  return allowedServer(new URLSearchParams(search).get('server'), where);
+}
+
+/**
+ * `serverParam`'s rule, for the parameter's value: `raw` when online play may use it, else null.
+ *
+ * @param {string | null} raw  `?server=`'s value
+ * @param {{ dev?: boolean, host?: string }} where
+ * @returns {string | null}
+ */
+function allowedServer(raw, { dev = false, host = '' }) {
   if (!raw) return null;
   if (dev || isLoopback(host)) return raw;
   try {
@@ -167,9 +178,18 @@ export function serverParam(search, { dev = false, host = '' } = {}) {
  * @returns {string | null}
  */
 export function serverUrl(search, envUrl, where = {}) {
-  const raw = serverParam(search, where) ?? envUrl ?? '';
+  return wsUrl(serverParam(search, where) ?? envUrl);
+}
+
+/**
+ * `raw` as a URL when it is a ws:// or wss:// one, else null.
+ *
+ * @param {string | null | undefined} raw
+ * @returns {string | null}
+ */
+function wsUrl(raw) {
   try {
-    const url = new URL(raw);
+    const url = new URL(raw ?? '');
     return url.protocol === 'ws:' || url.protocol === 'wss:' ? url.href : null;
   } catch {
     return null;
@@ -341,15 +361,18 @@ export function forgetRoom(c) {
 
 /**
  * The resume token a join sends as `hello.resume`: this browser's newest for the room, for a join
- * by room code only (Quick Play and Create start a new seat).
+ * by room code under the name the token was filed with (Quick Play, Create and another name start
+ * a new seat).
  *
  * @param {JoinRequest | undefined} join
  * @param {string} server  The game server's URL (tokens are filed per server and room).
- * @param {(server: string, room: string) => string | null} [load]  Default: resume-store.js.
+ * @param {string} name  The name the hello sends.
+ * @param {(server: string, room: string, name: string) => string | null} [load]  Default:
+ *   resume-store.js.
  * @returns {string | null}
  */
-export function resumeFor(join, server, load = loadResume) {
-  return join?.kind === 'room' ? load(server, String(join.code ?? '')) : null;
+export function resumeFor(join, server, name, load = loadResume) {
+  return join?.kind === 'room' ? load(server, String(join.code ?? ''), name) : null;
 }
 
 /**
@@ -432,6 +455,7 @@ let reloadOnRestore = false;
 let toldServerIgnored = false;
 let serverInUse = ''; // The session's game server: resume tokens are filed under it.
 let askedRoom = ''; // The code a join by code asked for (the room before its first welcome).
+let nameInUse = ''; // The name the hello sent: resume tokens are filed with it.
 /** @type {Promise<{ world: ReturnType<typeof loadBake>, hash: string }> | null} */
 let campus = null;
 const logged = new Set();
@@ -626,17 +650,18 @@ async function join(options, id) {
   check(id);
   serverInUse = url;
   askedRoom = options?.join?.kind === 'room' ? String(options.join.code ?? '') : '';
+  nameInUse = String(options?.name ?? '');
   return new Promise((resolve, reject) => {
     pending = { resolve, reject };
     client = new NetClient({
       transport,
       hello: {
-        name: String(options?.name ?? ''),
+        name: nameInUse,
         join: options?.join,
         build: BUILD,
         world: bake.hash,
         // Read now, at the hello: another tab may have filed a newer token while this one loaded.
-        resume: resumeFor(options?.join, url),
+        resume: resumeFor(options?.join, url, nameInUse),
       },
       world,
       input: () => {},
@@ -674,12 +699,11 @@ function check(id) {
  * one that isn't honoured here.
  */
 function gameServer() {
-  const where = { dev: !!import.meta.env.DEV, host: location.hostname };
+  const asked = new URLSearchParams(location.search).get('server');
+  const param = allowedServer(asked, { dev: !!import.meta.env.DEV, host: location.hostname });
   return {
-    url: serverUrl(location.search, import.meta.env.VITE_GAME_SERVER_URL, where),
-    ignored:
-      !!new URLSearchParams(location.search).get('server') &&
-      serverParam(location.search, where) === null,
+    url: wsUrl(param ?? import.meta.env.VITE_GAME_SERVER_URL),
+    ignored: !!asked && param === null,
   };
 }
 
@@ -748,7 +772,7 @@ function welcome(resumed, world) {
   if (!client || !link) return;
   phase = 'joined';
   // Every welcome rotates the token: file the newest, for a join by code from any tab.
-  saveResume(serverInUse, client.room, client.resumeToken ?? '');
+  saveResume(serverInUse, client.room, client.resumeToken ?? '', nameInUse);
   if (!seated) {
     seated = true;
     try {
@@ -914,7 +938,7 @@ function teardown() {
   }
   client = link = remote = lp = pending = awayTimer = null;
   seated = false;
-  serverInUse = askedRoom = '';
+  serverInUse = askedRoom = nameInUse = '';
   phase = 'idle';
 }
 

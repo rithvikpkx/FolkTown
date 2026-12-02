@@ -107,8 +107,8 @@ const PX = 16;
 function fieldTex() {
   return canvasTex(66 * PX, 128 * PX, (g, W, H) => {
     const X = (x) => (x + 33) * PX, Y = (z) => (z + 64) * PX, SL = 24.38, GL = 45.72, EL = 54.86, YD = 0.9144;
-    g.fillStyle = '#3d7a2a'; g.fillRect(0, 0, W, H);
-    for (let i = -14; i < 14; i++) { g.fillStyle = i % 2 ? '#3a7428' : '#468832'; g.fillRect(0, Y(i * 5 * YD), W, 5 * YD * PX + 1); }
+    g.fillStyle = '#356628'; g.fillRect(0, 0, W, H);
+    for (let i = -14; i < 14; i++) { g.fillStyle = i % 2 ? '#326226' : '#3c6f2e'; g.fillRect(0, Y(i * 5 * YD), W, 5 * YD * PX + 1); }
     const R = rng(9); for (let i = 0; i < 9000; i++) { g.fillStyle = `rgba(${R() < 0.5 ? '20,50,12' : '120,160,70'},0.08)`; g.fillRect(R() * W, R() * H, 2, 2); }
     // end zones: black with gold / white wordmarks, readable from the field
     g.fillStyle = '#121212'; g.fillRect(X(-SL), Y(-EL), 2 * SL * PX, (EL - GL) * PX); g.fillRect(X(-SL), Y(GL), 2 * SL * PX, (EL - GL) * PX);
@@ -505,7 +505,7 @@ export async function build(G = {}, zone = {}) {
     for (const p of PIECES) {
       if (!p.N) continue; const dr = RD[p.N - 1], hr = RH[p.N - 1];
       qn(fb, P3(p, 0, 0, 0.8), P3(p, 1, 0, 0.8), P3(p, 1, dr, hr), P3(p, 0, dr, hr), up, undefined, p.g === 'E' || p.g === 'W' ? mix(c.alu, c.tan, 0.3) : c.alu);
-      if (!p.terrace) qn(fb, P3(p, 0, dr, Math.min(ter(...p.P(0, dr)), hr - 2.6)), P3(p, 1, dr, Math.min(ter(...p.P(1, dr)), hr - 2.6)), P3(p, 1, dr, hr + 1.1), P3(p, 0, dr, hr + 1.1), [p.nm[0], 0, p.nm[1]], undefined, c.fascia);
+      if (!p.terrace) qn(fb, P3(p, 0, dr, Math.min(ter(...p.P(0, dr)), hr - 2.6)), P3(p, 1, dr, Math.min(ter(...p.P(1, dr)), hr - 2.6)), P3(p, 1, dr, hr + 1.1), P3(p, 0, dr, hr + 1.1), [p.nm[0], 0, p.nm[1]], undefined, p.g[0] === 'N' ? c.fascia : c.soffit);
     }
     far.add(fb.mesh());
     FB.bowl = fb;
@@ -553,11 +553,11 @@ function taper(buf, a, b, wx1, wx0, wz1, wz0, col) {
 /** West Tower: front face at XT (facing +x, the field) from z -59.2 to 52.3, back at ~-100.7 */
 function buildTower(NB, FB, c, ter, TER) {
   const z0 = -59.2, z1 = 52.3, za = -50, zb = 43.5, xb = -100.7, up = [0, 1, 0];
-  const top = TER + 26.0, par = TER + 27.2;
+  const top = TER + 22.6, par = TER + 23.6;
   const gW = Math.min(ter(xb, -40), ter(xb, 0), ter(xb, 40)) - 0.6;
   const LV = [
-    { y0: 0, y1: 4.6, set: 4.2, rows: 4 }, { y0: 4.6, y1: 8.8, set: 3.0, rows: 2 }, { y0: 8.8, y1: 13.0, set: 3.0, rows: 2 },
-    { y0: 13.0, y1: 17.2, set: 1.6, rows: 0 }, { y0: 17.2, y1: 21.8, set: -1.2, rows: 0 }, { y0: 21.8, y1: 26.0, set: 0.6, rows: 0 },
+    { y0: 0, y1: 4.4, set: 4.2, rows: 4 }, { y0: 4.4, y1: 8.0, set: 3.0, rows: 2 }, { y0: 8.0, y1: 11.6, set: 3.0, rows: 2 },
+    { y0: 11.6, y1: 15.0, set: 1.6, rows: 0 }, { y0: 15.0, y1: 19.0, set: -1.2, rows: 0 }, { y0: 19.0, y1: 22.6, set: 0.6, rows: 0 },
   ];
   const gq = (buf, x, y0, y1, za_, zb_, n, bay = 3.0, k = 1) => qn(buf, [x, y0, za_], [x, y0, zb_], [x, y1, zb_], [x, y1, za_], [n, 0, 0], [[za_ / bay, 0], [zb_ / bay, 0], [zb_ / bay, k], [za_ / bay, k]]);
   for (const L of LV) {
@@ -587,8 +587,8 @@ function buildTower(NB, FB, c, ter, TER) {
     gq(FB.glass, xg, slab, Y1, za, zb, 1);
   }
   // roof, parapet + LED strip
-  qn(NB.panel, [XT, TER + 26, za], [XT, TER + 26, zb], [XT, par, zb], [XT, par, za], [1, 0, 0], undefined, c.white);
-  qn(NB.screen, [XT + 0.03, TER + 26.3, za], [XT + 0.03, TER + 26.3, zb], [XT + 0.03, TER + 26.7, zb], [XT + 0.03, TER + 26.7, za], [1, 0, 0], uvR(SC.ledG));
+  qn(NB.panel, [XT, top, za], [XT, top, zb], [XT, par, zb], [XT, par, za], [1, 0, 0], undefined, c.white);
+  qn(NB.screen, [XT + 0.03, top + 0.3, za], [XT + 0.03, top + 0.3, zb], [XT + 0.03, top + 0.7, zb], [XT + 0.03, top + 0.7, za], [1, 0, 0], uvR(SC.ledG));
   fillRing(NB.panel, [[XT, z0], [XT, z1], [xb, z1], [xb, z0]], top, c.roof, false, 0.25);
   for (const [x, z, w, d] of [[-88, -30, 6, 4], [-92, -5, 8, 6], [-87, 20, 5, 4]]) boxL(NB.steel, x - w / 2, x + w / 2, top, top + 2.2, z - d / 2, z + d / 2, c.steelL);
   // end stair cores: white, dark vertical slot (north + south faces and the field face)

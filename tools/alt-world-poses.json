@@ -14,5 +14,13 @@
   "aerial-south":{"x":-900,"eye":900,"z":-1600,"tx":-1100,"ty":0,"tz":1200,"fov":60,"wait":8000},
   "mccormick-stadium":{"x":-1460,"eye":30,"z":-320,"tx":-1515,"ty":0,"tz":-375,"fov":70},
   "us231-airport":{"x":-1300,"eye":40,"z":950,"tx":-1450,"ty":0,"tz":1040,"fov":70},
-  "street-horizon":{"x":-1384,"eye":1.7,"z":300,"tx":-1384,"ty":4,"tz":1200,"fov":70}
+  "street-horizon":{"x":-1384,"eye":1.7,"z":300,"tx":-1384,"ty":4,"tz":1200,"fov":70},
+  "statue-fpc":{"x":-268,"eye":3,"z":-792,"tx":-228,"ty":2,"tz":-842,"fov":70},
+  "statue-aerial":{"x":-290,"eye":45,"z":-760,"tx":-240,"ty":0,"tz":-825,"fov":60},
+  "fpc-forecourt":{"x":-200,"eye":1.7,"z":-800,"tx":-222,"ty":2,"tz":-830,"fov":75},
+  "mackey-sw-plaza":{"x":-226,"eye":1.7,"z":-590,"tx":-205,"ty":1,"tz":-618,"fov":75},
+  "mackey-sw-low":{"x":-215,"eye":0.6,"z":-600,"tx":-200,"ty":0,"tz":-620,"fov":70},
+  "mackey-jx-top":{"x":-214,"eye":35,"z":-596,"tx":-214,"ty":0,"tz":-606,"fov":60},
+  "celery-lobe":{"x":-1900,"eye":1.7,"z":-2200,"tx":-1900,"ty":1,"tz":-2500,"fov":75},
+  "lilly-nc":{"x":-1700,"eye":1.7,"z":-2600,"tx":-1868,"ty":1,"tz":-2790,"fov":75}
 }

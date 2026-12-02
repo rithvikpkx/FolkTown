@@ -10,7 +10,7 @@ Textures: `packages/saltline/public/campus/hifi/krannert/` (limestone, granite, 
 - **Penthouse**: grey corrugated block (x 260.6…286.2) with dark louvres, plus the taller white block on its east end (x 286.2…297.5, 33 m) as seen in the 2007 and drone photos; the lower west plant box over the leg.
 - **Skybridge** to Rawls (x 301.7…323.3, z 397.1…401.6, y 15…20.75): panel base and fascia, white roof edge, transparent glazing both sides with 14 aluminium mullions, the steel X truss visible through the glass, a single white round column (r 0.86 m) with cap at (306.3, 399.35). The old Krannert banner on the bridge was removed (2024 photos show plain glass).
 - **North entrance**: the flattened hexagon canopy (thin light fascia on four slim dark posts) with downlights, glazed entry and the round-patterned grille panels.
-- **Courtyard / Grant St plaza** shared with Rawls: red-grid paving, raised granite planters (oval bed, round bed, Grant St bed, two rectangles), shrubs, benches, lamps, the glazed south walkway canopy, 12 trees.
+- **Courtyard / Grant St plaza** shared with Rawls: red-grid paving, raised granite planters (oval bed, round bed, Grant St bed, two rectangles), densely mounded mixed shrubs (five species colours, varied sizes, a few big masses, clear rings round trunks), three mature canopy trees (two maples, a linden) plus younger linden and pear, benches, lamps, the glazed south walkway canopy, 11 trees.
 - **Far LOD** (≥250 m): 102 tris, 7 draws (textured strip facades, roof, penthouse boxes incl. the white block, bridge as metal bands + glass).
 - **Solids**: 22 (slab, tower, annex, penthouses, planters, benches, canopies as `boxes`).
 
@@ -29,7 +29,7 @@ Textures: `packages/saltline/public/campus/hifi/krannert/` (limestone, granite, 
 
 ## Stats
 
-- Near: 29,567 tris, 31 draws, 12 trees. Far: 102 tris, 7 draws. Textures 1.1 MB.
+- Near: 35,587 tris, 33 draws, 11 trees. Far: 102 tris, 7 draws. Textures 1.1 MB.
 - `view`: x 302, z 347, looking toward (268, 398).
 
 ## Side by side rounds
@@ -46,7 +46,7 @@ Final shots: `docs/alt/shots/academic-core/krannert-{sbs-p677,sbs-pv4c,sbs-p5ed,
 
 - North-facing strip glass still reads darker than the sunny photos (the shot environment gives little sky reflection on shaded faces).
 - Limestone panel joints come from the texture, not modelled; the 1.89 m panel coursing is only approximate.
-- Courtyard planting is generic shrubs, not the exact species; the planter layout follows the ortho.
+- Courtyard planting is generic hashed shrub mounds in five colours, not the exact species; the planter layout follows the ortho.
 - Lobby and Parrish Library interiors are not modelled (parallax glass only).
 - Banner artwork is a stylised canvas, not the real photo poster.
 

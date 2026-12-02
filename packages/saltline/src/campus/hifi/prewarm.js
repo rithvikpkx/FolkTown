@@ -42,26 +42,40 @@ export function installPrewarm(G, root, stats = {}) {
   const seen = new Map(), pending = [];
   const upload = (t) => { try { gl.initTexture(t); return true; } catch (e) { return false; } };
   const c = new Vector3(), camP = new Vector3();
-  const collect = () => {
-    root.updateMatrixWorld(true);
-    root.traverse((o) => {
-      const ms = matsOf(o);
-      if (!ms.length) return;
-      let pt = null;
-      for (const m of ms) for (const t of texOf(m)) {
-        let e = seen.get(t);
-        if (!e) { e = { t, pts: [], d: Infinity }; seen.set(t, e); pending.push(e); }
-        if (e.pts.length >= 6) continue;
-        if (!pt) {
-          const g = o.geometry;
-          if (g && !g.boundingSphere && g.attributes && g.attributes.position && !o.isInstancedMesh) g.computeBoundingSphere();
-          const s = g && g.boundingSphere;
-          if (s && !o.isInstancedMesh) { c.copy(s.center).applyMatrix4(o.matrixWorld); pt = [c.x, c.z, s.radius * o.matrixWorld.getMaxScaleOnAxis()]; }
-          else { o.getWorldPosition(c); pt = [c.x, c.z, o.isInstancedMesh ? 400 : 50]; }
-        }
-        e.pts.push(pt);
+  const visit = (o) => {
+    const ms = matsOf(o);
+    if (!ms.length) return;
+    let pt = null;
+    for (const m of ms) for (const t of texOf(m)) {
+      let e = seen.get(t);
+      if (!e) { e = { t, pts: [], d: Infinity }; seen.set(t, e); pending.push(e); }
+      if (e.pts.length >= 6) continue;
+      if (!pt) {
+        const g = o.geometry;
+        if (g && !g.boundingSphere && g.attributes && g.attributes.position && !o.isInstancedMesh) g.computeBoundingSphere();
+        const s = g && g.boundingSphere;
+        if (s && !o.isInstancedMesh) { c.copy(s.center).applyMatrix4(o.matrixWorld); pt = [c.x, c.z, s.radius * o.matrixWorld.getMaxScaleOnAxis()]; }
+        else { o.getWorldPosition(c); pt = [c.x, c.z, o.isInstancedMesh ? 400 : 50]; }
       }
-    });
+      e.pts.push(pt);
+    }
+  };
+  const collect = () => { root.updateMatrixWorld(true); root.traverse(visit); };
+  // team world (perf): after ready the re-scan for lazily created textures is a resumable traversal, ~2 ms a frame, using the
+  // matrices the renderer keeps current (a full traverse + forced updateMatrixWorld every 120 frames was a ~100 ms hitch).
+  let scan = null;
+  const scanStep = (budget) => {
+    if (!scan) scan = [root];
+    const t = performance.now();
+    let k = 0;
+    while (scan.length) {
+      const o = scan.pop();
+      visit(o);
+      for (let i = 0; i < o.children.length; i++) scan.push(o.children[i]);
+      if ((++k & 63) === 0 && performance.now() - t > budget) return false;
+    }
+    scan = null;
+    return true;
   };
   const rank = (p) => {
     for (const e of pending) { let d = Infinity; for (const q of e.pts) d = Math.min(d, Math.hypot(q[0] - p.x, q[1] - p.z) - q[2]); e.d = d; }
@@ -160,9 +174,9 @@ export function installPrewarm(G, root, stats = {}) {
       let frame = 0;
       stats.late = 0;
       (G.campusTick = G.campusTick || []).push(() => {
-        if (!pending.length && frame % 120 !== 119) { frame++; return; }
         frame++;
-        if (frame % 120 === 0) { collect(); toBitmaps(pending); }
+        if (scan || frame % 300 === 0) { if (scanStep(2)) toBitmaps(pending); else return; }
+        if (!pending.length) return;
         if (frame % 60 === 1 && G.camera) rank(G.camera.getWorldPosition(camP));
         const f0 = performance.now();
         for (let i = 0; i < pending.length; i++) {

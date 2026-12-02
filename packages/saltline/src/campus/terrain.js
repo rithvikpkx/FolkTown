@@ -173,18 +173,22 @@ export function createTerrain(meta, heights, opts = {}) {
   /**
    * Flatten the heightfield under a polygon ([[x,z]...]) to `y`, blended (smoothstep) over `blend` m outside it.
    * Used at level build for hotspot pads so their ground meets the terrain flush. Clears the footprint cache.
+   * `opts.paved` records the polygon in `flats` (plaza/forecourt pads: the grass tufts stay off them). Not the default, since
+   * many pads (quads, sports fields, the loader's bbox flattens) are lawn.
    */
-  function flattenPoly(poly, y, blend = 4) {
+  const flats = []
+  function flattenPoly(poly, y, blend = 4, opts) {
     if (flat || !poly || poly.length < 3 || !isFinite(y)) return
     for (const l of lv) l.flatten(poly, y, blend)
     footCache.clear()
+    if (opts?.paved) flats.push(poly.map((q) => [+q[0], +q[1]]))
   }
 
   return {
     meta, heights: H, flat, levels: lv.map((l) => l.meta),
     minY: flat ? 0 : meta.minY,
     maxY: flat ? 0 : meta.maxY,
-    x0, z0, dx, dz, nx, nz,
+    x0, z0, dx, dz, nx, nz, flats,
     heightAt, normalAt, footprintBaseY, baseFor, liftBase, liftFootprint, flattenPoly,
   }
 }

@@ -1,0 +1,10 @@
+# Winifred Parker Hall (ex Third Street Suites / Griffin South; OSM way/327303065). Reference only. Photos (c) Sasaki — needs-clearance.
+# page: https://www.sasaki.com/projects/purdue-university-third-street-suites/
+sasaki-site-plan.jpg	https://www.sasaki.com/wp-content/uploads/2019/10/02-Purdue_site_30sc_2012_06_20_FULL-1800x1421.jpg	Sasaki	needs-clearance
+sasaki-tss-dusk-corner.jpg	https://www.sasaki.com/wp-content/uploads/2019/10/03-IMG_1918.jpg	Sasaki	needs-clearance
+sasaki-tss-dusk-green.jpg	https://www.sasaki.com/wp-content/uploads/2019/10/04-IMG_2024.jpg	Sasaki	needs-clearance
+sasaki-tss-panels.jpg	https://www.sasaki.com/wp-content/uploads/2019/10/05-IMG_1852-1800x2700.jpg	Sasaki	needs-clearance
+sasaki-tss-cafe.jpg	https://www.sasaki.com/wp-content/uploads/2019/10/06-HR_Starbucks_7963_1-1800x1039.jpg	Sasaki	needs-clearance
+sasaki-tss-green.jpg	https://www.sasaki.com/wp-content/uploads/2019/10/07-IMG_1951.jpg	Sasaki	needs-clearance
+sasaki-tss-storefront.jpg	https://www.sasaki.com/wp-content/uploads/2019/10/08-IMG_1960.jpg	Sasaki	needs-clearance
+vpsl-winifred.jpg	https://www.purdue.edu/vpsl/news/perspectives-stories/fall-2021/_images/winifred-parker-hall.jpg	Purdue University VPSL	needs-clearance

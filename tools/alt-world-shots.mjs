@@ -29,6 +29,7 @@ await withPage([], { uncapped: false }, async ({ send, ev, logs }) => {
       const c = [${p.x}, h(${p.x}, ${p.z}) + ${p.eye ?? 1.7}, ${p.z}, ${p.tx}, h(${p.tx}, ${p.tz}) + ${p.ty ?? 2}, ${p.tz}];
       window.__setShot({ cam: c.join(','), fov: ${p.fov ?? 70} }); return c.map((v) => v.toFixed(1)).join(','); })()`);
     await sleep(p.wait ?? 6000); // lazy chunks, facades, hotspots, textures
+    if (process.env.JS || p.js) { console.log('js', await ev(`(() => { try { return String((() => { ${process.env.JS || p.js} })()); } catch (e) { return 'ERR ' + e.message; } })()`)); await sleep(1500); }
     const f0 = await ev('window.__frames'), t0 = Date.now();
     await sleep(2000);
     const fps = ((await ev('window.__frames')) - f0) / ((Date.now() - t0) / 1000);

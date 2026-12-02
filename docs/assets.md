@@ -505,6 +505,35 @@ Reference photographs are used for comparison only and are not shipped. The sour
 - `reference/alt/ford/sources.txt`: Scholer Corporation, Flickr (woody86, studentlifeatpurdue), Purdue Exponent, Esri. All needs-clearance.
 - `reference/alt/cary-quad/sources.txt`: Purdue Exponent, Flickr, Purdue Housing, Esri. Needs-clearance unless marked otherwise there.
 
+### dorms-sw (from `docs/alt/dorms-sw.md`)
+
+**Textures:** ambientCG, CC0. Files are downscaled into `public/campus/hifi/alt-dorms-sw/`.
+
+| Texture | Source | Used as |
+|---|---|---|
+| Bricks059 | https://ambientcg.com/view?id=Bricks059 | `brick-red2` |
+| Bricks057 | https://ambientcg.com/view?id=Bricks057 | `brick-brown` |
+| Bricks101 | https://ambientcg.com/view?id=Bricks101 | `brick-orange` |
+| Concrete048 | https://ambientcg.com/view?id=Concrete048 | `limestone` |
+| Concrete034 | https://ambientcg.com/view?id=Concrete034 | `precast`, `cream` |
+| Concrete015 | https://ambientcg.com/view?id=Concrete015 | `walk` |
+| Asphalt025A | https://ambientcg.com/view?id=Asphalt025A | `asphalt` |
+| PavingStones123 | https://ambientcg.com/view?id=PavingStones123 | `pavers` |
+
+**Procedural textures (no attribution needed):** glass atlas, dining and lobby interiors, ceiling, seams, mulch, sand, lattice, diaper brick and concrete pavers.
+
+**Reference photos:** `reference/alt/<building>/sources.txt` gives file, page URL, image URL, author and licence for each photo. They come from Purdue Housing, the Purdue Newsroom, the Purdue Exponent and Flickr.
+- Nearly all are all-rights-reserved and marked `needs-clearance`. They are used only as reference and as the left half of the comparison shots.
+- One exception: McCutcheon 03 is CC BY-NC-ND 2.0.
+
+**Data sources**
+
+| Source | Licence status |
+|---|---|
+| OpenStreetMap footprints and site features | ODbL |
+| USGS 3DEP LiDAR (heights and terrain) | public domain |
+| Esri World Imagery ortho (layout reference only, not shipped) | `needs-clearance` |
+
 ### dorms-w (from `docs/alt/dorms-w.md`)
 
 No new binary assets. Every texture is generated on canvas in code or is a shared CC0 texture already in the repo.

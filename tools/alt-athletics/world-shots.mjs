@@ -27,7 +27,11 @@ await withPage([], { uncapped: false }, async ({ send, ev, logs }) => {
     if (!p) { console.error('no pose', name); continue; }
     const cam = await ev(`(() => { const T = window.__G.terrain, h = (x, z) => (T ? T.heightAt(x, z) : 0);
       const c = [${p.x}, h(${p.x}, ${p.z}) + ${p.eye ?? 1.7}, ${p.z}, ${p.tx}, h(${p.tx}, ${p.tz}) + ${p.ty ?? 2}, ${p.tz}];
-      window.__setShot({ cam: c.join(','), fov: ${p.fov ?? 70} }); return c.map((v) => v.toFixed(1)).join(','); })()`);
+      window.__setShot({ cam: c.join(','), fov: ${p.fov ?? 70} });
+      // hotspot culling runs in G.campusTick against G.camera BEFORE the shot override moves it: pose the camera first
+      window.__shotPose = c; const G = window.__G;
+      if (!window.__shotTick && G.campusTick) { window.__shotTick = () => { const q = window.__shotPose; if (q) { G.camera.position.set(q[0], q[1], q[2]); G.camera.lookAt(q[3], q[4], q[5]); G.camera.updateMatrixWorld(); } }; G.campusTick.unshift(window.__shotTick); }
+      return c.map((v) => v.toFixed(1)).join(','); })()`);
     await sleep(p.wait ?? 6000); // lazy chunks, facades, hotspots, textures
     const f0 = await ev('window.__frames'), t0 = Date.now();
     await sleep(2000);

@@ -12,7 +12,7 @@ const sOn = (f, p) => (p[0] - f.A[0]) * f.u[0] + (p[1] - f.A[1]) * f.u[1];
 const dOut = (f, p) => (p[0] - f.A[0]) * f.n[0] + (p[1] - f.A[1]) * f.n[1];
 export const sameEdge = (f, a, b) => Math.hypot(f.A[0] - a[0], f.A[1] - a[1]) + Math.hypot(f.B[0] - b[0], f.B[1] - b[1]) < 1.2 || Math.hypot(f.A[0] - b[0], f.A[1] - b[1]) + Math.hypot(f.B[0] - a[0], f.B[1] - a[1]) < 1.2;
 const onFace = (f, p, tol = 0.9) => { const s = sOn(f, p), d = Math.abs(dOut(f, p)); return s > -0.3 && s < f.L + 0.3 && d < tol ? s : null; };
-export const PINK = [1.0, 0.9, 0.85]; // pink-beige fascia / canopy tint on the cream cast-stone material
+export const PINK = [0.94, 0.8, 0.76]; // pink-beige fascia / canopy tint on the cream cast-stone material
 const WINV = [1, 2, 3, 4, 5, 6, 7, 1, 3, 5, 7, 2, 0];
 
 // stairs out from a face: landing (o 0..land) at nR*rise, then nR-1 steps outward; rails at the given s positions
@@ -102,7 +102,7 @@ export function buildTwin(K, cfg) {
     const yS = Math.max(y0, ES.GF), yT = TT - 0.45;
     K.wall(B.brick, f, r.s0, r.s1, yS, TT, cs.map((c) => [c - W / 2, yS, c + W / 2, yT]));
     for (const c of cs) strip(f, c, W, yS, yT);
-    if (cfg.towerSign && sameEdge(f, cfg.towerSign.a, cfg.towerSign.b)) {
+    if (cfg.towerSign && sameEdge(f, cfg.towerSign.a, cfg.towerSign.b) && sOn(f, cfg.towerSign.at) > r.s0 && sOn(f, cfg.towerSign.at) < r.s1) {
       const sg = cfg.towerSign; K.sign(f, sOn(f, sg.at), sg.y, sg.text, sg.h, { o: 0.05, color: '#b9b4ab', font: sg.font || 'Optima, "Gill Sans", Futura, sans-serif', weight: '500', spacing: 0.24 });
     }
     K.farFace(end ? 'es-end' : 'es-tw', end ? { wall: FAR_BR, wins: [] } : { wall: FAR_BR, wins: [[0.353, 0.295, 0, 1, SPAN], [0.37, 0.26, 0.29, 0.865, '#3d4752']] }, f, r.s0, r.s1, yS, TT, 3.9, ES.FL, 0);
@@ -175,7 +175,8 @@ export function buildTwin(K, cfg) {
         if (yb > 0.1) fBox(B.lime, f, a, b, -0.35, 0.02, 0, yb, 1 / 2.5);
         const cd = o.cdep ?? 2.8;
         canopy(f, s0 - 0.15, s1 + 0.15, 3.3, cd, 0.5, o.posts === false ? [] : [s0 + 0.35, s1 - 0.35]);
-        if (raised) stairs(K, f, a + 0.1, b - 0.1, o.land ?? 1.6, nR, { rails: [a + 0.25, dS, b - 0.25] });
+        if (raised && o.stairW) { const h = o.stairW / 2; stairs(K, f, dS - h, dS + h, o.land ?? 1.6, nR, { rails: [dS - h + 0.15, dS, dS + h - 0.15] }); }
+        else if (raised) stairs(K, f, a + 0.1, b - 0.1, o.land ?? 1.6, nR, { rails: [a + 0.25, dS, b - 0.25] });
         // brick upper storey with one punched window over the entrance
         K.farFace('es-fhall', { wall: FAR_BR, wins: [[0.1, 0.8, 0.02, 0.45, '#46515c']] }, f, s0, s1, 0, ES.FRONT, s1 - s0, ES.FRONT, 0.02);
       } else if (g.kind === 'store') store(f, s0, s1, { vest: o.vest ? o.vest.map(S).sort((p, q) => p - q) : null, doors: (o.doors || []).map(S) });

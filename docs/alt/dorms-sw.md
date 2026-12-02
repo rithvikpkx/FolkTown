@@ -4,9 +4,9 @@ Branch `alt/dorms-sw`. The modules live in `packages/saltline/src/campus/hotspot
 
 | id | building(s) | world centre [x, z] | view | tris near / far | draws near / far | status |
 |---|---|---|---|---|---|---|
-| `hillenbrand` | Hillenbrand Hall + Hillenbrand Dining Court | [-1066, 66] | (-1050.3, 4), looking north up the entrance walk | 64.5k / 681 | 33 / 10 | shipped |
-| `south-hall` | South Hall (2026) | [-1068, 150] | courtyard | 49.8k / 93 | 31 / 6 | shipped |
-| `earhart` | Earhart Hall + Earhart Dining Court | about [-922, 162] | | | | next |
+| `hillenbrand` | Hillenbrand Hall + Hillenbrand Dining Court | [-1066, 66] | (-1050.3, 4), looking north up the entrance walk | 74.6k / 681 | 33 / 10 | shipped |
+| `south-hall` | South Hall (2026) | [-1068, 150] | courtyard | 53.1k / 93 | 32 / 6 | shipped |
+| `earhart` | Earhart Hall + Earhart Dining Court | [-922, 162] | (-937, 211), looking north at the statue plaza | 39.4k / 178 | 33 / 17 | shipped |
 | `shreve` | Shreve Hall | about [-922, 60] | | | | to do |
 | `harrison` | Harrison Hall | about [-1075, 248] | | | | to do |
 | `mccutcheon` | McCutcheon Hall | about [-1185, 249] | | | | to do |
@@ -41,6 +41,10 @@ The team's texture folder `public/campus/hifi/alt-dorms-sw/` holds 2.6 MB in tot
 - There are no interior lights at night.
 - Trees are generic species.
 
+**Polish (coordinator critique, 2 Dec):**
+- The octagon ground floors are now continuous dark storefront glazing with thin bronze mullions (`darkStore`). The low blocks keep the leaded lattice.
+- The tower brick is darker and browner. Windows are larger and sit in recessed vertical channels with precast sills. The parapets step up at the corners.
+
 ## South Hall (`south-hall`)
 
 **What was built**
@@ -54,6 +58,24 @@ The team's texture folder `public/campus/hifi/alt-dorms-sw/` holds 2.6 MB in tot
 **Gaps**
 - The precast panel jointing is coarser than the real building.
 - The courtyard furniture is simplified.
+
+**Polish (2 Dec):** a larger paver plaza, 9 café tables with yellow and black chairs and umbrellas, 7 young street trees with grates, and white panel stair cores lifted so they read as in the photo.
+
+## Earhart Hall + Dining Court (`earhart`)
+
+**What was built**
+- Two 8-storey brick slabs (the 1950s Earhart and Shreve twin pattern, via `buildTwin()` in `lib/alt-dorms-sw-es.js`) on the OSM footprints, with heights from LiDAR.
+- Vertical window strips with mauve spandrel panels, a limestone base, rooftop penthouses and coping.
+- The low dining wing with the EARHART DINING COURT fascia, a deep flat canopy on square columns, and a glazed storefront.
+- The Amelia Earhart statue plaza: a round paver plaza, a limestone plinth and a bronze figure holding a propeller. The figure is procedural, built from smooth swept profiles.
+- Parking lot with poles, service dock, lamps, trees, shrub beds and benches.
+
+**References:** `reference/alt/earhart/` (12 photos, sources in `sources.txt`). Pairs are in `docs/alt/shots/dorms-sw/ea-*.jpg`.
+
+**Gaps**
+- The front edge of the dining wing is simplified to a straight line at z 187.1.
+- There are no photos of the rear dock, so it is generic.
+- The statue is a procedural stand-in, not a scan.
 
 ## Assets
 

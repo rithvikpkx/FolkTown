@@ -45,7 +45,7 @@ export async function build(G, zone) {
     cap: std({ map: tileMap, color: 0xd09a80, roughness: 0.8 }),
     memb: std({ map: membraneTex(), roughness: 0.95 }),
     win: std({ map: winAtlas('#2a2420'), roughness: 0.08, metalness: 0.25, envMapIntensity: 1.4 }),
-    gblock: std({ map: glassBlockTex(), roughness: 0.25, metalness: 0.1, emissive: 0x20282a, emissiveIntensity: 0.4 }),
+    gblock: std({ map: glassBlockTex(), roughness: 0.14, metalness: 0.35, envMapIntensity: 1.3 }),
     door: std({ map: doorTex(), roughness: 0.2, metalness: 0.4 }),
     span: std({ map: spandrelTex(), roughness: 0.9, ...POFF }),
     name: std({ map: namePanelTex('PHYSICS', 11.9, 1.4), roughness: 0.85, ...POFF }),
@@ -124,6 +124,8 @@ export async function build(G, zone) {
         doorway(f, c, o);
         reveals(B.brick, f, c - 0.85, 3.75, c + 0.85, 10.6, 0.12, o, KB[0]);
         fq(B.gblock, f, c - 0.85, 3.75, c + 0.85, 10.6, o - 0.12, 1, 1, 3.75);
+        for (const ds of [-0.85, -0.283, 0.283, 0.85]) fBox(B.dark, f, c + ds - 0.035, c + ds + 0.035, o - 0.12, o - 0.04, 3.75, 10.6, 1); // steel mullions (3 lights wide)
+        for (let k = 0; k <= 5; k++) { const y = 3.75 + (k * 6.85) / 5; fBox(B.dark, f, c - 0.85, c + 0.85, o - 0.12, o - 0.05, y - 0.03, y + 0.03, 1); }
         fBox(B.lime, f, c - 0.92, c + 0.92, o - 0.06, o + 0.08, 3.65, 3.76, KL);
       } else {
         if (doors.includes(b)) doorway(f, c, o);

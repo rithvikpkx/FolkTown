@@ -132,7 +132,7 @@ export function panelTex(base = '#e4e4e0', jointEvery = 1.2) { // metal panel, 4
 }
 
 /** Purdue athletic "Motion P": italic block P, gold with a black keyline and white outline. (cx, cy) = centre, H = height in px */
-export function motionP(g, cx, cy, H, { gold = '#cfb991', black = '#111', white = '#fff', outline = true } = {}) {
+export function motionP(g, cx, cy, H, { gold = '#cfb991', black = '#111', white = '#fff', outline = true, ow = 14, bw = 7, key = null, kw = 3 } = {}) {
   const k = H / 100, sk = 0.28;
   const path = () => {
     g.beginPath();
@@ -144,8 +144,9 @@ export function motionP(g, cx, cy, H, { gold = '#cfb991', black = '#111', white 
   };
   g.save(); g.translate(cx, cy); g.scale(k, k); g.transform(1, 0, -sk, 1, 0, 0); g.translate(-40 + sk * 50, -50);
   g.lineJoin = 'miter';
-  if (outline) { path(); g.lineWidth = 14; g.strokeStyle = white; g.stroke(); }
-  path(); g.lineWidth = 7; g.strokeStyle = black; g.stroke();
+  if (outline) { path(); g.lineWidth = ow; g.strokeStyle = white; g.stroke(); }
+  path(); g.lineWidth = bw; g.strokeStyle = black; g.stroke();
+  if (key) { path(); g.lineWidth = kw; g.strokeStyle = key; g.stroke(); }
   path(); g.fillStyle = gold; g.fill('evenodd');
   g.restore();
 }

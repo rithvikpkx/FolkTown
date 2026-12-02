@@ -208,12 +208,26 @@ function buildingCategories(blds, vps, categoryOf) {
     const c = Array.isArray(v.c) ? v.c : [v.x, v.z];
     if (isFinite(+c[0]) && isFinite(+c[1])) pts.push([+c[0], +c[1], cat]);
   }
+  const hit = new Set();
   blds.forEach((bl, i) => {
     if (bl.hot && byId.has(bl.hot)) { out[i] = byId.get(bl.hot); return; }
     const bb = bl._bb || (bl._bb = bbox(bl.poly));
     if ((bb[2] - bb[0]) * (bb[3] - bb[1]) < 300) return;
-    for (const [x, z, cat] of pts) if (x >= bb[0] && x <= bb[2] && z >= bb[1] && z <= bb[3] && inPoly(bl.poly, x, z)) { out[i] = cat; return; }
+    for (const p of pts) { const [x, z, cat] = p; if (x >= bb[0] && x <= bb[2] && z >= bb[1] && z <= bb[3] && inPoly(bl.poly, x, z)) { out[i] = cat; hit.add(p); return; } }
   });
+  // a travel spot standing just outside its building (a door or forecourt view): the nearest sizeable footprint
+  // within 35 m of it, if that one is not already claimed
+  for (const p of pts) {
+    if (hit.has(p)) continue;
+    const [x, z, cat] = p; let best = -1, bd = 35;
+    blds.forEach((bl, i) => {
+      const bb = bl._bb || (bl._bb = bbox(bl.poly));
+      if (x < bb[0] - bd || x > bb[2] + bd || z < bb[1] - bd || z > bb[3] + bd || (bb[2] - bb[0]) * (bb[3] - bb[1]) < 1500) return;
+      const d = Math.hypot(Math.max(bb[0] - x, 0, x - bb[2]), Math.max(bb[1] - z, 0, z - bb[3]));
+      if (d < bd) { bd = d; best = i; }
+    });
+    if (best >= 0 && !out[best]) out[best] = cat;
+  }
   return out;
 }
 function polyArea2(poly) { let a = 0; for (let i = 0, j = poly.length - 1; i < poly.length; j = i++) a += poly[j][0] * poly[i][1] - poly[i][0] * poly[j][1]; return a / 2; }

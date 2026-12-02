@@ -18,3 +18,6 @@ data/raw/apple-maps-walc/
 
 # alternate-branch team raw downloads
 data/raw/alt-*/
+
+# alt team raw reference dumps (curated copies live beside them)
+reference/alt/*/_raw/

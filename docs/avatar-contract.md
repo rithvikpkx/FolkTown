@@ -49,9 +49,11 @@ The server does not use the mesh for hits. Each player has two fixed hit volumes
 | Volume | Shape | Standing | Crouched |
 |---|---|---|---|
 | Head | Sphere, radius 0.135 m | Centre at 1.68 m | Centre at 1.05 m |
-| Body | Capsule, radius 0.24 m | Axis from 0.24 m to 1.28 m | Axis from 0.24 m to 0.90 m |
+| Body | Capsule, radius 0.24 m | Axis from 0.24 m to 1.28 m | Axis from 0.24 m to 0.65 m |
 
-The capsule covers 0 to 1.52 m standing and 0 to 1.14 m crouched. Its top leans 4 cm forward.
+The capsule covers 0 to 1.52 m standing and 0 to 0.89 m crouched. Its top leans 4 cm forward.
+Crouching lowers the top of the capsule as far as it lowers the eyes (0.63 m by default), so the
+head keeps the same small gap above the body. A room's tuning can change both eye heights.
 
 Players aim at what they see, so the drawn head must sit where the head sphere is. The checker finds
 the head centre: the middle of the box around every vertex weighted mostly to `Head` or a bone under

@@ -10,7 +10,7 @@
 //    and tactical expo/crate cover.
 import { Group } from 'three';
 import {
-  Kit, pbr, flat, clearGlass, lodRoot, cv, ctex, hasDOM, bayTexture,
+  Kit, pbr, flat, clearGlass, parallaxGlass, lodRoot, cv, ctex, hasDOM, bayTexture,
   archHead, faceZ, slantBar, fanMuntins, shrubCluster,
 } from './lib/g3-southwest-kit.js';
 import { createInterior } from './lib/interior-kit.js';
@@ -82,11 +82,15 @@ function mats() {
   const stone = pbr('hifi/math/concrete', { color: 0xece3cf, ns: 0.35 });
   const cGlass = clearGlass({ tint: 0xd0e2dc, minAlpha: 0.14, maxAlpha: 0.78, name: 'armory_clear_glass' });
   const M = {
-    brick: pbr('hifi/math/brick-dark', { color: 0x944e40, ns: 0.9 }),
+    brick: pbr('hifi/math/brick-dark', { color: 0xb86e5c, ns: 0.9 }),
     stone,
     stoneCarved: pbr('hifi/math/concrete', { color: 0xf2ead8, ns: 0.45 }),
     tile: pbr('hifi/recitation/clay-tile', { color: 0xffb08c, ns: 0.9 }),
     glass: cGlass,
+    // headhouse sashes: opaque parallax-room glass (the white interior walls sit right behind the reveals, so clear glass read as blank cream)
+    pglass: parallaxGlass({ room: [2.2, 4.2, 5.0], lit: 0.3, color: 0x55626d, blinds: 0.2, fresnel: 1.3, seed: 7, name: 'armory_room_glass' }),
+    // drill-hall ribbon windows: tinted see-through (the bright hall otherwise reads as blank white panes from outside)
+    tglass: clearGlass({ tint: 0x27303a, minAlpha: 0.8, maxAlpha: 0.94, name: 'armory_tint_glass' }),
     frame: flat(0xe7e2d2, { roughness: 0.55 }), // cream Georgian sash
     steelFrame: flat(0x2d3238, { roughness: 0.5, metalness: 0.45 }), // dark industrial north-window frame
     door: flat(0x3a2e26, { roughness: 0.5, metalness: 0.3 }),
@@ -95,7 +99,7 @@ function mats() {
     ridge: flat(0x8a4535, { roughness: 0.8 }),
     metal: flat(0x8d9192, { roughness: 0.48, metalness: 0.5 }),
     mwhite: flat(0xe6e5df, { roughness: 0.65 }),
-    deck: flat(0x8f8f8b, { roughness: 0.95 }),
+    deck: flat(0x6f6c68, { roughness: 0.95 }),
     walk: flat(0xc6c1b6, { roughness: 0.92 }),
     bronze: flat(0x52422d, { roughness: 0.42, metalness: 0.62 }),
     mulch: flat(0x463224, { roughness: 1 }),
@@ -107,6 +111,9 @@ function mats() {
     farDeck: flat(0x9c9d9a, { roughness: 0.95 }), farRoof: flat(0x8f4a3a, { roughness: 0.9 }),
     farBrick: flat(0x6e3a30, { roughness: 0.9 }), farStone: flat(0xd8d0bf), farGlass: flat(0x3a454f, { roughness: 0.3 }),
   };
+  // afternoon sun (az 235, el 19) leaves the east slope in shadow; a faint sky-fill keeps it reading as red tile, not black
+  if (M.tile.map) M.tile.emissiveMap = M.tile.map;
+  M.tile.emissive.setHex(M.tile.map ? 0xb08878 : 0x3a1a10);
   const Std = stone.constructor;
   M.label = hasDOM ? new Std({ map: labels(), roughness: 0.9 }) : stone;
   M.flag = hasDOM ? new Std({ map: flagTex(), roughness: 0.9, side: 2 }) : M.ridge;
@@ -125,7 +132,7 @@ function fbox(K, mat, W, u0, u1, y0, y1, d0, d1, o) {
 
 // Fine cream-painted 3-part Georgian multi-pane window
 const win = (uc, w, v0, v1, o = {}) => ({
-  u0: uc - w / 2, u1: uc + w / 2, v0, v1, depth: 0.22, glass: 'glass', frame: 'frame', fw: 0.036, recessMat: 'brick', ...o,
+  u0: uc - w / 2, u1: uc + w / 2, v0, v1, depth: 0.22, glass: 'pglass', frame: 'frame', fw: 0.052, recessMat: 'brick', ...o,
 });
 
 // Front-block face: 3-part Georgian windows, radial arched upper windows, diamond limestone lozenges, parapet stone panels
@@ -331,7 +338,7 @@ function nearKit(M) {
         continue;
       }
       // Clear-glass ribbon windows (glass drawn once by interior wallWithOpenings, exterior draws crisp cream sash frames!)
-      ops.push(win(uOfZ(zc), 3.6, 2.3, 3.9, { depth: 0.22, glass: null, mull: [0.2, 0.4, 0.6, 0.8], tran: [0.5], sill: { mat: 'stone', h: 0.13, out: 0.06 } }));
+      ops.push(win(uOfZ(zc), 3.6, 2.3, 3.9, { depth: 0.22, glass: 'tglass', mull: [0.2, 0.4, 0.6, 0.8], tran: [0.5], sill: { mat: 'stone', h: 0.13, out: 0.06 } }));
     }
     const W = K.wall(a, b, { y0: 0, y1: roofY(X0), ops, mat: 'brick', su: SB, sv: SVB, normal: n });
     for (let k = 0; k <= 12; k++) {
@@ -356,6 +363,7 @@ function nearKit(M) {
     const xl = s < 0 ? outer : () => xin, xr = s < 0 ? () => xin : outer;
     faceZ(K, 'brick', ZN, -1, ys, xl, xr, (y) => (y >= 2.3 - 1e-6 && y <= 3.9 + 1e-6 ? [wc - 1.8, wc + 1.8] : null), SB, SVB);
     holeZ(K, ZN, -1, wc - 1.8, wc + 1.8, 2.3, 3.9, 0.22, [0.2, 0.4, 0.6, 0.8], [0.5], false);
+    K.b('tglass').q([wc + 1.8, 2.3, ZN + 0.2], [wc - 1.8, 2.3, ZN + 0.2], [wc - 1.8, 3.9, ZN + 0.2], [wc + 1.8, 3.9, ZN + 0.2]);
     K.box('stone', s < 0 ? X0 - 0.08 : xin, 0, ZN - 0.08, s < 0 ? xin : X1 + 0.08, 0.62, ZN, { s: 0.5 });
   }
   {
@@ -399,7 +407,9 @@ function nearKit(M) {
     const plane = (xa, xb, za, zb) => {
       const ya = roofY(xa), yb = roofY(xb);
       const sa = Math.abs(xa - xe) * Math.hypot(1, SL), sb = Math.abs(xb - xe) * Math.hypot(1, SL);
-      TB.q([xa, ya, za], [xa, ya, zb], [xb, yb, zb], [xb, yb, za], 1, 1, [[za * ts, sa * ts], [zb * ts, sa * ts], [zb * ts, sb * ts], [za * ts, sb * ts]]);
+      // CCW seen from above-outside on both slopes (east slope was wound downward and rendered black)
+      if (s < 0) TB.q([xa, ya, za], [xa, ya, zb], [xb, yb, zb], [xb, yb, za], 1, 1, [[za * ts, sa * ts], [zb * ts, sa * ts], [zb * ts, sb * ts], [za * ts, sb * ts]]);
+      else TB.q([xa, ya, zb], [xa, ya, za], [xb, yb, za], [xb, yb, zb], 1, 1, [[zb * ts, sa * ts], [za * ts, sa * ts], [za * ts, sb * ts], [zb * ts, sb * ts]]);
     };
     plane(xe, xk, ZN - 0.3, ZF);
     plane(xk, xmSide, ZN, ZF);
@@ -423,6 +433,12 @@ function nearKit(M) {
     for (let z = MZ0; z <= MZ1 + 0.01; z += 3.35) K.box('mwhite', x - 0.09, MY0, z - 0.09, x + 0.09, MY1, z + 0.09);
     K.box('mwhite', x - 0.06, (MY0 + MY1) / 2 - 0.04, MZ0, x + 0.06, (MY0 + MY1) / 2 + 0.04, MZ1);
     K.box('mwhite', x - 0.10, MY0 - 0.10, MZ0, x + 0.10, MY0 + 0.08, MZ1);
+    // white louvre blades proud of the glass (photo 05: the ridge ventilator reads as a white louvred band)
+    for (let y = MY0 + 0.24; y < MY1 - 0.1; y += 0.24) {
+      const xo = x + s * 0.16;
+      K.b('mwhite').q([xo, y - 0.1, MZ0], [xo, y - 0.1, MZ1], [x + s * 0.02, y + 0.06, MZ1], [x + s * 0.02, y + 0.06, MZ0]);
+    }
+    K.box('mwhite', Math.min(x, x + s * 0.3), MY1 - 0.02, MZ0, Math.max(x, x + s * 0.3), MY1 + 0.12, MZ1);
   }
   for (const z of [MZ0, MZ1]) {
     MW.q([XM - MX, MY0, z], [XM + MX, MY0, z], [XM + MX, MY1, z], [XM - MX, MY1, z]);
@@ -524,14 +540,16 @@ function buildInterior(M) {
 
   // ---- 2. Perimeter Interior Walls (inset 0.20 m from outer brick face; open portals aligned with exterior!) ----
   const IX0 = X0 + 0.28, IX1 = X1 - 0.28, IZN = ZN + 0.28, IZS = ZS - 0.28;
+  // headhouse inner walls sit 0.5 m in (outer face 0.36 m) so they stay behind the 0.22 m-deep sash glass
+  const HX0 = X0 + 0.5, HX1 = X1 - 0.5, HZS = ZS - 0.5;
   // South Front Block Wall (ARM-S1 hero doorway at XM = -187.0, width 2.8 m)
-  K.wallWithOpenings([IX0, IZS], [IX1, IZS], {
+  K.wallWithOpenings([HX0, HZS], [HX1, HZS], {
     y0: Y_FL1, y1: Y_DECK, thick: 0.28, mat: 'wall', revealMat: 'trim',
-    doors: [{ u: XM - IX0, width: 2.8, y0: Y_FL1, y1: 3.55, glass: true }],
+    doors: [{ u: XM - HX0, width: 2.8, y0: Y_FL1, y1: 3.55, glass: true }],
   });
   // East & West Headhouse Walls
-  K.wallWithOpenings([IX1, IZS], [IX1, ZF], { y0: Y_FL1, y1: Y_DECK, thick: 0.28, mat: 'wall' });
-  K.wallWithOpenings([IX0, ZF], [IX0, IZS], { y0: Y_FL1, y1: Y_DECK, thick: 0.28, mat: 'wall' });
+  K.wallWithOpenings([HX1, HZS], [HX1, ZF], { y0: Y_FL1, y1: Y_DECK, thick: 0.28, mat: 'wall' });
+  K.wallWithOpenings([HX0, ZF], [HX0, HZS], { y0: Y_FL1, y1: Y_DECK, thick: 0.28, mat: 'wall' });
 
   // East & West Drill Hall Aisle Walls (11 clear-glass ribbon windows + 1 open 2.6 m doorway each)
   const aisleWinsE = [], aisleWinsW = [];
@@ -664,13 +682,13 @@ function buildInterior(M) {
     // Side aisle steel wall pilasters & knee-braced haunches (column-free floor!)
     for (const s of [-1, 1]) {
       const xWall = s < 0 ? IX0 + 0.25 : IX1 - 0.25;
-      const xKnee = XM + s * 17.0;
+      const xKnee = XM + s * 13.0;
       K.beam(ST, [xWall, Y_FL1, z], [xWall, topY(xWall), z], 0.26); // wall pilaster
       K.beam(ST, [xWall, topY(xWall), z], [XM, topY(XM), z], 0.24); // sloped top chord
       K.beam(ST, [xWall, 4.35, z], [xKnee, Y_CHORD, z], 0.20);      // sweeping knee brace
       K.beam(ST, [xWall, 4.35, z], [XM + s * 20.5, topY(XM + s * 20.5), z], 0.14); // outer strut
       // Pratt web struts & diagonals from bottom chord (y = 10.6) to sloped top chord
-      const xs = [17.0, 13.6, 10.2, 6.8, 3.8, 0.0].map((d) => XM + s * d);
+      const xs = [13.0, 10.2, 6.8, 3.8, 0.0].map((d) => XM + s * d);
       for (let i = 0; i < xs.length - 1; i++) {
         const xa = xs[i], xb = xs[i + 1];
         K.beam(ST, [xa, Y_CHORD, z], [xa, topY(xa), z], 0.13);
@@ -678,7 +696,7 @@ function buildInterior(M) {
       }
     }
     // Horizontal central nave bottom chord (x = -204..-170 at y = 10.6) + ridge king post
-    K.beam(ST, [XM - 17.0, Y_CHORD, z], [XM + 17.0, Y_CHORD, z], 0.22);
+    K.beam(ST, [XM - 13.0, Y_CHORD, z], [XM + 13.0, Y_CHORD, z], 0.22);
     K.beam(ST, [XM, Y_CHORD, z], [XM, topY(XM), z], 0.15);
     // High-bay industrial pendant lamps hanging along the nave chord
     for (const lx of [-197.0, -177.0]) {
@@ -815,9 +833,11 @@ function farKit(M) {
   const R = K.b('farRoof');
   for (const sg of [-1, 1]) {
     const xe = sg < 0 ? X0 - OHR : X1 + OHR;
-    R.q([xe, roofY(xe), ZN - 0.3], [xe, roofY(xe), ZF], [XM, Y_RIDGE, ZF], [XM, Y_RIDGE, ZN - 0.3]);
+    if (sg < 0) R.q([xe, roofY(xe), ZN - 0.3], [xe, roofY(xe), ZF], [XM, Y_RIDGE, ZF], [XM, Y_RIDGE, ZN - 0.3]);
+    else R.q([xe, roofY(xe), ZF], [xe, roofY(xe), ZN - 0.3], [XM, Y_RIDGE, ZN - 0.3], [XM, Y_RIDGE, ZF]);
   }
-  K.box('farDeck', XM - 4, 16.1, -116, XM + 4, 18.6, -60, { skip: ['bottom'] });
+  K.box('mwhite', XM - 4, 16.1, -122.5, XM + 4, 18.65, -55.5, { skip: ['bottom', 'top'] });
+  K.gableRect('metal', XM - 4, -122.5, XM + 4, -55.5, 18.65, 19.2, 'z', { oh: 0.42, s: 1 });
   return K;
 }
 

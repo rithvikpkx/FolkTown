@@ -25,7 +25,7 @@ OSM way/301932787, 516 Northwestern Ave. CSO Architects, 2014. DSM max 23.9 m (t
 - Northwestern Ave sidewalk, beds with lavender, shrubs and young honey locusts between cross walks, the plaza walk under the colonnade.
 - SE plaza: curved walk from the street to the silver tower door, bike racks, foundation beds, the "516" limestone monument.
 - Street lights at the curb, Purdue lanterns, benches, bins, OSM street trees.
-- The bollard-and-chain median fence on Northwestern Ave belongs to world.
+- The post-and-chain median fence on Northwestern Ave: separate terrain-aware module `hotspots/wang-fence.js` (id `wang-fence`), so the road is not flattened by wang's lift. Raised 0.64 m concrete median curb, 55 black iron posts (1.0 m, collar, cap and ball) at 2.44 m along the median between the two carriageways (WANG frame s 130..262), two sagging chain swags per span. About 14.8k tris near, 1.2k far (220 m), 2 draws, no solids.
 
 ## Built (`hotspots/wang.js`, kit `lib/alt-academic-eng-wang-kit.js`)
 - All of the above. Far LOD (beyond 250 m): farTex walls, tower boxes, radome (178 tris, 8 draws). `view` from the Northwestern Ave sidewalk NW of the entrance, facing the tower.
@@ -39,8 +39,10 @@ Near about 20.4k tris, 30 draws. Far 178 tris, 8 draws. Canvas textures only (bu
 3. One opening per window pair with a wide metal mullion, lighter storefront glass, poses moved across the street.
 4. The walc brick texture could not be tinted to the real buff/grey-brown brick (it stays maroon), so the brick is now a canvas texture (`buffBrickTex`: mixed tan, grey-brown and a few dark units in running bond, light mortar, 2.4384 m tile). Glass tinted teal as in cso-02; the silver tower panels are a darker, more matte grey.
 
+5. Coordinator critique: cso1 reshot in game from the Northwestern Ave photo spot with street, lamps, the new median fence and street trees (`wang-cso1-sbs.jpg`). Brick darkened to the photos' mid grey/red-brown, limestone greyed, a darker soffit and fascia material in the ground-floor arcade so the storefronts read recessed behind the piers.
+
 ## Gaps
-- The bollard-and-chain fence along Northwestern Ave is world's.
+- The fence uses chains; the photos might show rigid rails between some posts.
 - The SW face corner glazing on the silver tower is a guess (no photo of that face).
 - Exterior only; no lobby.
 

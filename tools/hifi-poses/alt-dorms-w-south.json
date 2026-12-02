@@ -1,0 +1,73 @@
+{
+ "dw-ag-horticulture-front": {
+  "h": "horticulture",
+  "cam": "-30.2,1.6,579,-30.2,6.2,601",
+  "fov": 66,
+  "size": 900,
+  "q": "&notrees=1"
+ },
+ "dw-ag-horticulture-nw": {
+  "h": "horticulture",
+  "cam": "-80,1.8,580,-35,7,612",
+  "fov": 60,
+  "size": 900
+ },
+ "dw-ag-horticulture-garden": {
+  "h": "horticulture",
+  "cam": "14,1.7,666,-8,8,627",
+  "fov": 58,
+  "size": 900,
+  "q": "&notrees=1"
+ },
+ "dw-ag-horticulture-court": {
+  "h": "horticulture",
+  "cam": "-31,1.7,646,-28,7,616",
+  "fov": 70,
+  "size": 900
+ },
+ "dw-ag-horticulture-air": {
+  "h": "horticulture",
+  "cam": "35,70,690,-31,4,620",
+  "fov": 55,
+  "size": 900
+ },
+ "dw-ag-horticulture-far": {
+  "h": "horticulture",
+  "cam": "-31,40,222,-31,8,620",
+  "fov": 30,
+  "size": 900,
+  "q": "&far=1"
+ },
+ "dw-ag-nelson-entry": {
+  "h": "nelson",
+  "cam": "-139,1.5,590,-119,6.5,604.5",
+  "fov": 72,
+  "size": 900,
+  "q": "&notrees=1"
+ },
+ "dw-ag-nelson-ne": {
+  "h": "nelson",
+  "cam": "-78,1.8,588,-112,8,612",
+  "fov": 62,
+  "size": 900
+ },
+ "dw-ag-nelson-south": {
+  "h": "nelson",
+  "cam": "-150,1.8,705,-115,6,662",
+  "fov": 62,
+  "size": 900
+ },
+ "dw-ag-nelson-air": {
+  "h": "nelson",
+  "cam": "-60,70,575,-121,8,636",
+  "fov": 55,
+  "size": 900
+ },
+ "dw-ag-nelson-far": {
+  "h": "nelson",
+  "cam": "-121,40,330,-121,8,636",
+  "fov": 30,
+  "size": 900,
+  "q": "&far=1"
+ }
+}

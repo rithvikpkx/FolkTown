@@ -8,7 +8,8 @@
 //    ridge clerestory monitor + giant North semicircular fan window, sealed concrete drill floor with gold bullseye/track
 //    markings, 2nd-floor South ROTC Gallery balcony (reachable via dual walkable K.stairs), ROTC banners, side bleachers,
 //    and tactical expo/crate cover.
-import { Group } from 'three';
+import { Group, Mesh, BoxGeometry, MeshBasicMaterial } from 'three';
+import { buildWalkTrees } from '../env/trees.js';
 import {
   Kit, pbr, flat, clearGlass, parallaxGlass, lodRoot, cv, ctex, hasDOM, bayTexture,
   archHead, faceZ, slantBar, fanMuntins, shrubCluster,
@@ -82,7 +83,8 @@ function mats() {
   const stone = pbr('hifi/math/concrete', { color: 0xece3cf, ns: 0.35 });
   const cGlass = clearGlass({ tint: 0xd0e2dc, minAlpha: 0.14, maxAlpha: 0.78, name: 'armory_clear_glass' });
   const M = {
-    brick: pbr('hifi/math/brick-dark', { color: 0xb86e5c, ns: 0.9 }),
+    // darker, varied red-brown (Poly Haven red_brick via the Wetherill set; photos 01/03/04 read deep tapestry red-brown, not flat orange)
+    brick: pbr('hifi/wetherill/brick', { color: 0xd8bcb0, ns: 1.1 }),
     stone,
     stoneCarved: pbr('hifi/math/concrete', { color: 0xf2ead8, ns: 0.45 }),
     tile: pbr('hifi/recitation/clay-tile', { color: 0xffb08c, ns: 0.9 }),
@@ -324,7 +326,9 @@ function nearKit(M) {
   // Natural low foundation planting beds along front (no cartoonish cone rows!)
   for (const [xa, xb] of [[X0 + 1.8, XM - 3.3], [XM + 3.3, X1 - 1.8]]) {
     K.box('mulch', xa, 0.0, ZS + 0.1, xb, 0.06, ZS + 1.9, { skip: ['bottom'] });
-    for (let x = xa + 1.1; x <= xb - 0.9; x += 2.3) shrubCluster(K, 'shrub', x, ZS + 0.95, 0.05, 0.72, 0.65, x * 13.7);
+    // continuous clipped low hedge (photos 01/03) with a lumpy top
+    K.box('shrub', xa + 0.35, 0.05, ZS + 0.5, xb - 0.35, 0.62, ZS + 1.4, { skip: ['bottom'] });
+    for (let x = xa + 0.7; x <= xb - 0.6; x += 1.15) shrubCluster(K, 'shrub', x, ZS + 0.95, 0.05, 0.62, 0.78, x * 13.7);
   }
 
   // ---------------- Drill Hall Exterior Shell (open portals & clear glass!) ----------------
@@ -472,10 +476,23 @@ function nearKit(M) {
     K.box('stoneCarved', x - 0.43, 1.66, z + 0.45, x + 0.43, 1.98, z + 0.48, { s: 0.5 });
     lab(s < 0 ? 0 : 1, x - 0.41, x + 0.41, 1.68, 1.96, z + 0.485);
     K.box('bronze', x - 0.25, 0.98, z + 0.45, x + 0.25, 1.50, z + 0.48);
-    // Low iron lawn border fence
-    const xa = x + s * 0.62, xb = XM + s * 16.5;
-    for (let xx = xa; s * (xb - xx) >= -1e-6; xx += s * 2.0) K.box('iron', xx - 0.04, 0, z - 0.04, xx + 0.04, 1.05, z + 0.04);
-    for (const y of [0.34, 0.96]) K.box('iron', Math.min(xa, xb), y - 0.025, z - 0.025, Math.max(xa, xb), y + 0.025, z + 0.025);
+    // Decorative black iron lawn fence (photo 03): square posts with collar + ball finial every 2.4 m, top/bottom rails,
+    // round pickets every 0.16 m with small spear tips
+    const xa = x + s * 0.62, xb = XM + s * 16.5, lo = Math.min(xa, xb), hi = Math.max(xa, xb);
+    const np = Math.round((hi - lo) / 2.4);
+    for (let i = 0; i <= np; i++) {
+      const xx = lo + ((hi - lo) * i) / np;
+      K.box('iron', xx - 0.055, 0, z - 0.055, xx + 0.055, 1.08, z + 0.055);
+      K.box('iron', xx - 0.075, 1.08, z - 0.075, xx + 0.075, 1.13, z + 0.075);
+      K.cyl('iron', xx, z, 0.035, 1.13, 1.17, 6);
+      K.cyl('iron', xx, z, 0.06, 1.17, 1.24, 6, { r1: 0.06 });
+      K.cyl('iron', xx, z, 0.06, 1.24, 1.30, 6, { r1: 0.012 });
+    }
+    for (const y of [0.12, 0.88]) K.box('iron', lo, y - 0.02, z - 0.018, hi, y + 0.02, z + 0.018);
+    for (let xx = lo + 0.16; xx < hi - 0.08; xx += 0.16) {
+      K.box('iron', xx - 0.011, 0.1, z - 0.011, xx + 0.011, 0.96, z + 0.011);
+      K.cyl('iron', xx, z, 0.024, 0.96, 1.03, 4, { r1: 0.002 });
+    }
   }
   // HONOR flagpole plinth + tapered white pole + gold finial + U.S. flag
   K.box('stone', POLE[0] - 0.78, 0, POLE[1] - 0.78, POLE[0] + 0.78, 0.20, POLE[1] + 0.78, { s: 0.5, skip: ['bottom'] });
@@ -864,6 +881,15 @@ export async function build(G = {}, zone) {
   const far = farKit(M).group('armory-far');
   const { root } = lodRoot(ID, near, far, C, FAR);
   const group = new Group(); group.name = ID; group.add(root);
+  // mature shade trees on the Freedom Square lawn both sides of the walk (photos 03/07), shared campus tree system
+  const TR = [[XM - 9.5, -29.5, 'oak', 0.95], [XM - 19, -27, 'maple', 0.9], [XM + 9.5, -30, 'oak', 0.92], [XM + 19, -27.5, 'maple', 0.9],
+    [XM - 12, -17.5, 'linden', 0.8], [XM + 12.5, -17, 'linden', 0.8]];
+  const trees = buildWalkTrees({ trees: TR.map(([x, z, sp, scale]) => ({ x, z, sp, scale })) });
+  trees.name = 'armory_trees';
+  const tpump = new Mesh(new BoxGeometry(0.01, 0.01, 0.01), new MeshBasicMaterial({ colorWrite: false, depthWrite: false }));
+  tpump.frustumCulled = false; tpump.name = 'armory:trees'; tpump.position.set(C[0], 0.5, C[1]);
+  tpump.onBeforeRender = (r, sc, camera) => trees.update?.(camera);
+  group.add(trees, tpump);
   const stats = {
     tris: nearExt.userData.tris + intFin.tris,
     draws: nearExt.userData.draws + intK.group.children.filter((c) => c.isMesh).length,

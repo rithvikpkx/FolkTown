@@ -38,3 +38,37 @@ All FlightGear `Models/Airport/*` conventions: metres, Y‑up, vehicle front is 
 - **Windsock**: none found. Poly Pizza has only flags and windmills, and a scan of the fgdata `Models/` tree turned up no windsock file (the listing may have been incomplete; FG generates windsocks from `Models/Airport/windsock*` in some versions). Recommend building it procedurally: a pole plus a 5‑band orange/white truncated cone that droops and swings with wind, about 30–60 tris.
 - **NASA 3D Resources**: only the X‑57 Maxwell (a modified Tecnam P2006T twin), which is 13 MB and has an electric wing, so I didn't download it. No other GA types.
 - Kenney, Quaternius, Smithsonian, opengameart and itch.io weren't searched because of the time box. Poly Pizza already indexes most Kenney and Quaternius CC0 models, and none of them were GA types.
+
+## Web-ready ramp aircraft, 2 Dec 2026
+
+The game loads these files from `packages/saltline/public/campus/hifi/airport-aircraft/`. Every file uses the same compression as the other hifi props: `EXT_meshopt_compression`, `KHR_mesh_quantization` (position 14 bit, normal 10, UV 12) and `EXT_texture_webp`, with textures at 1024 px or less. Load them with `GLTFLoader` plus `setMeshoptDecoder(MeshoptDecoder)`, which is how `props-statue.js` does it. Three.js decodes WebP textures without any extension. Each file holds one node and one mesh. A mesh has one primitive per material, and glass stays alpha‑blended. Units are metres with Y up. **The nose points to −X** and the wings run along ±Z, where +Z is the aircraft's left wing. The origin sits on the ground (wheels at y = 0) at the centre of the bounding box in X and Z.
+
+The script [build-aircraft.sh](../../tools/alt-airport/build-aircraft.sh) rebuilds everything from `data/raw/alt-airport/models/`. Run it with `zsh tools/alt-airport/build-aircraft.sh` from the repo root. Previews are saved as `reference/alt/airport-models/<name>.png` and show side, front, top and 3/4 views, with the ground plane drawn as a red line. I checked each preview by eye.
+
+| File | Tris | KB | bbox min → max (x, y, z) m | Source / author / licence | What was changed |
+|---|---|---|---|---|---|
+| `archer-purdue.glb` (N662PU, fin "62") | 2,252 | 84 | (−3.49, 0, −5.19) → (3.49, 2.85, 5.19) | fgdata `AI/Aircraft/pa-28`, David Megginson / Brett Harrison, GPL‑2.0. Purdue Motion P from Wikimedia Commons, Purdue trademark, **needs-clearance** | The fuselage atlas `28-fus.png` was repainted in Purdue livery by [paint-livery.py](../../tools/alt-airport/paint-livery.py), which maps UV texels to 3D positions so decals land correctly on both sides. The livery is white overall, with a black / old gold #CFB991 / black cheatline sweeping up into the fin, a gold P with a black outline on the fin, a fleet number, a gold N‑number with a black keyline on the aft fuselage, a small "P PURDUE" lock‑up under the rear window and "ARCHER TX" on the cowl. The spinner is black. Prop disc, blur and light objects were dropped. |
+| `archer-purdue-n654pu.glb` / `archer-purdue-n850pu.glb` | 2,252 | 84 | same | same | Same airframe and livery with N654PU / 54 and N850PU / 50. |
+| `seminole-purdue.glb` (N571PU, "71") | 2,858 | 77 | (−3.56, 0, −5.19) → (3.56, 2.79, 5.19) | Kitbashed from the same PA‑28 (GPL‑2.0) plus the Commons P (**needs-clearance**) | No free PA‑44 exists (FGAddon has none). [kitbash-seminole.py](../../tools/alt-airport/kitbash-seminole.py) removes the nose prop and spinner and tapers the cowl into a pointed nose cone. It moves the stabilator to the top of the fin to make a T‑tail and adds two lofted nacelles at z = ±1.9 m with black spinners and 2‑blade props. The livery has a straight cheatline, a black N‑number and "SEMINOLE" on the nose, matching the fleet photos. It keeps the PA‑28's Hershey‑bar wing and wheel pants, which the real Seminole does not have. It reads as a Seminole from 10 m and farther. |
+| `cirrus-sr20.glb` (N584PU, "84") | 5,699 | 134 | (−3.96, 0, −5.79) → (3.96, 2.71, 5.79) | FGAddon `Aircraft/Cirrus-SR22/AI` (https://svn.code.sf.net/p/flightgear/fgaddon/trunk/Aircraft/Cirrus-SR22/AI/Aircraft/Cirrus-SR22/Models/), Emmanuel Baranger 2013, GPL‑2.0. Commons P (**needs-clearance**) | The SR22 AI model stands in for the SR20, which has the same airframe and dimensions to within a few cm. It was repainted white with a gold fin, P and fleet number, a black / gold swoosh and an N‑number. The SR22's black leading‑edge strips were whitened. The mesh was decimated from 22.8k to 5.7k tris with meshopt simplify. |
+| `citation-bravo.glb` | 6,156 | 170 | (−7.18, 0, −7.91) → (7.18, 4.75, 7.91) | fgdata `AI/Aircraft/Citation-Bravo`, FlightGear contributors, GPL‑2.0 | Reconverted from `bravo.ac` with the light halo sprites (Flash, glow, Recog, Wlight) dropped, because they rendered as grey stars at the wingtips. The model was re‑centred, since the FG pivot is at the nose, and its textures were converted to WebP. |
+| `crj200-united.glb` | 7,996 | 124 | (−13.28, 0, −10.62) → (13.28, 6.37, 10.62) | fgdata `AI/Aircraft/CR2`, Ian (Yves) Tolosa 2019, GPL‑2.0. The United Express livery is an airline trademark, **needs-clearance** | Ground offset, centring, compression. |
+| `kingair-b200.glb` | 4,258 | 73 | (−6.67, 0, −8.30) → (6.67, 4.56, 8.30) | fgdata `AI/Aircraft/beech-200`, Brett Harrison, GPL‑2.0 | Ground offset, centring, compression. |
+| `oshkosh-arff.glb` | 484 | 32 | (−4.65, 0, −1.46) → (4.65, 3.59, 1.46) | fgdata `Models/Airport/Vehicle/hoskosh-ti-1500.ac`, FlightGear contributors, GPL‑2.0 | Ground offset, centring, compression. The cab faces −X. |
+| `da42.glb` | 5,013 | 112 | (−4.27, 0, −6.66) → (4.27, 2.46, 6.66) | fgdata `AI/Aircraft/Diamond-Da42`, FlightGear contributors, GPL‑2.0 | Decimated from 24.5k to 5.0k tris, plus ground offset and compression. |
+
+Livery lettering was rendered with the macOS system fonts Arial Bold, Arial Narrow Bold and Arial Black. The fonts are not shipped, only the baked pixels. The Purdue P was rasterised from https://upload.wikimedia.org/wikipedia/commons/3/35/Purdue_Boilermakers_logo.svg (Commons `File:Purdue_Boilermakers_logo.svg`) into `data/raw/alt-airport/livery/purdue-motion-p.{svg,png}`.
+
+New tools in `tools/alt-airport/`:
+- `aircraft-web.mjs` bakes transforms, offsets to the ground, centres, joins, welds, optionally simplifies, converts textures to WebP and applies quantize plus meshopt.
+- `glbpreview-hi.mjs` renders 1600 px previews and decodes meshopt, quantized and WebP files.
+- `paint-livery.py`, `uvraster.py` and `acuvmap.py` handle livery painting and UV debugging.
+- `kitbash-seminole.py` builds the Seminole.
+- `pa-28-spinner.ac` is a PA‑28 copy whose spinner uses its own texture.
+- `build-aircraft.sh` runs the whole pipeline.
+
+Remaining gaps:
+- The PA‑28 wing is the constant‑chord Hershey bar, not the tapered Archer TX wing.
+- The Seminole is a kitbash.
+- The SR20 is an SR22 body (the cowl is the same; the SR22's extra exhaust detail is not visible).
+- The "PURDUE" word in the lock‑ups is small and only readable within about 5 m.

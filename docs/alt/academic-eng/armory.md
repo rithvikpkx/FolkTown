@@ -29,10 +29,16 @@ Robert Frost Daggett, 1918. The module is `hotspots/armory.js` (kit `lib/g3-sout
    - The afternoon sun (az 235, el 19) leaves the east slope in full shadow, and it read almost black from the air. A faint sky fill is now added, emissive using the tile map itself so the tile texture still shows.
    - The far LOD shows the monitor as a white box with a metal gable roof, in place of a grey slab.
 
+4. **Coordinator critique of `armory-sq`:**
+   - The brick read as a flat, uniform orange-red. It now uses the darker, varied Poly Haven `red_brick` set (via `hifi/wetherill/brick`) with its normal and roughness maps.
+   - The bare lawn now has six mature shade trees from the shared campus tree system (`buildWalkTrees`) on both sides of the walk.
+   - The separate shrubs at the base are now a continuous clipped low hedge.
+   - The plain rail fence is now decorative black iron: square posts with collars and ball finials, top and bottom rails, and pickets with spear tips.
+
 ## Stats
-- Near: 22.5k tris, of which 9.7k are interior; 41 draws.
+- Near: 30.0k tris (the fence pickets and finials added about 7.5k), of which 9.7k are interior; 41 draws. The trees are instanced by the shared tree system.
 - Far: 72 tris, 9 draws.
-- Textures: shared kit and pbr files only. Nothing new is downloaded.
+- Textures: shared kit and pbr files only. Nothing new is downloaded. The brick is `hifi/wetherill/brick-*` (Poly Haven red_brick, CC0).
 
 ## Shots
 Comparison shots are `docs/alt/shots/academic-eng/armory-*.jpg`. Each is a real photo beside an in-game frame.

@@ -58,7 +58,7 @@ export async function build(G = {}) {
   const site = siteMats();
   const K = kit(ID, {
     ...site,
-    brick: std({ map: brickTex({ seed: 1968, base: [170, 88, 64], jit: 22, dark: 0.18, light: 0.06, mortar: '#a3978a' }), roughness: 0.88 }),
+    brick: std({ map: brickTex({ seed: 1968, base: [166, 96, 80], jit: 22, dark: 0.18, light: 0.06, mortar: '#a3978a' }), roughness: 0.88 }),
     precast: pbr('concrete034', { color: 0xe6e0d2, rough: 0.85, ns: 0.4 }),
     cconc: pbr('concrete034', { color: 0xd9d4c8, rough: 0.9, ns: 0.5 }),
     coping: std({ color: 0xb9b6ae, roughness: 0.55, metalness: 0.35 }),
@@ -69,9 +69,9 @@ export async function build(G = {}) {
     darkroof: (() => { const m = membraneMat().clone(); m.color.setHex(0x5a5c60); return m; })(),
     ohd: std({ color: 0xc4bfb2, roughness: 0.6, metalness: 0.3 }),
     letters: std({ map: textTex(1024, 256, [{ t: 'HAWKINS HALL', size: 120, y: 110, color: '#2a2622', font: 'Georgia, "Times New Roman", serif' }, { t: 'PURDUE UNIVERSITY RESIDENCES', size: 46, y: 200, color: '#2a2622', font: 'Georgia, serif' }], '#ddd6c6'), roughness: 0.7 }),
-    farW: std({ map: farTex({ wall: "#a45c44", win: '#5c6e7c', frame: '#cfd0cc', bay: BAY, storey: FL, ww: 1.55, wh: 1.05, sill: 0.95, seed: 3 }), roughness: 0.9 }),
-    farL: std({ map: farTex({ wall: "#a45c44", win: '#d8d6d0', frame: '#d8d6d0', bay: BAY, storey: FL, ww: 1.0, wh: 1.0, sill: 0.85, speckle: false }), roughness: 0.9 }),
-    farB: std({ color: 0xa45c44, roughness: 0.9 }),
+    farW: std({ map: farTex({ wall: "#a2604f", win: '#5c6e7c', frame: '#cfd0cc', bay: BAY, storey: FL, ww: 1.55, wh: 1.05, sill: 0.95, seed: 3 }), roughness: 0.9 }),
+    farL: std({ map: farTex({ wall: "#a2604f", win: '#d8d6d0', frame: '#d8d6d0', bay: BAY, storey: FL, ww: 1.0, wh: 1.0, sill: 0.85, speckle: false }), roughness: 0.9 }),
+    farB: std({ color: 0xa2604f, roughness: 0.9 }),
   }, { FAR: 250 });
   const { B, F, R } = K;
   const boxes = [];
@@ -147,10 +147,10 @@ export async function build(G = {}) {
       for (const r of wins) K.win(f, r[0], r[1], r[2], r[3], { dep: 0.12, reveal: B.precast, frame: B.vent, cols: 2, fw: 0.075, flatFrame: true, blinds: 0 });
       // top floor: square vents with white pyramid hoods
       if (v.louvre) for (const c of cs) {
-        const y0 = yL + 0.8, y1 = y0 + 1.0; if (!free(c - 0.5, c + 0.5, y0)) continue;
-        const a = f.P(c - 0.5, y0, 0.01), b = f.P(c + 0.5, y0, 0.01), cc = f.P(c + 0.5, y1, 0.01), d = f.P(c - 0.5, y1, 0.01), ap = f.P(c, (y0 + y1) / 2, 0.2);
+        const y0 = yL + 0.65, y1 = y0 + 1.25, hw = 0.65; if (!free(c - hw, c + hw, y0)) continue;
+        const a = f.P(c - hw, y0, 0.01), b = f.P(c + hw, y0, 0.01), cc = f.P(c + hw, y1, 0.01), d = f.P(c - hw, y1, 0.01), ap = f.P(c, (y0 + y1) / 2, 0.28);
         B.vent.tri(a, b, ap, [0, 0], [1, 0], [0.5, 0.5]); B.vent.tri(b, cc, ap, [0, 0], [1, 0], [0.5, 0.5]); B.vent.tri(cc, d, ap, [0, 0], [1, 0], [0.5, 0.5]); B.vent.tri(d, a, ap, [0, 0], [1, 0], [0.5, 0.5]);
-        K.blk(B.vent, f, c - 0.56, y0 - 0.06, c + 0.56, y0, 0, 0.06);
+        K.blk(B.vent, f, c - hw - 0.06, y0 - 0.06, c + hw + 0.06, y0, 0, 0.06);
       }
       // doors and the dock
       for (const c of doors) {

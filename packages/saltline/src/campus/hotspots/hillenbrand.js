@@ -311,7 +311,7 @@ export async function build(G = {}, zone = {}) {
   const inPad = (x, z) => inPoly(x, z, PAD);
   const inBldg = (x, z, m = 0) => inPoly(x, z, OUTLINE) || (m > 0 && OUTLINE.some((q, i) => { const b = OUTLINE[(i + 1) % OUTLINE.length], f = makeFace(q, b), s = sOn(f, [x, z]); return s > -m && s < f.L + m && Math.abs(distOut(f, [x, z])) < m; }));
   // ground: lawn everywhere (ortho), concrete entrance plazas round the brick planters, asphalt service yard, OSM walks
-  K.lawn(PAD, 0.02);
+  // no own lawn plane: the shared terrain grass shows through so the site blends into the campus (coordinator, 2 Dec)
   const disc = (x, z, r, n = 28) => K.arc(x, z, r, 0, Math.PI * 2, n).slice(0, n);
   for (const ring of [
     disc(-1050.2, 21.0, 7.2), [[-1057.5, 21], [-1042.9, 21], [-1043.6, 29.8], [-1056.8, 29.8]], // main (north) entrance
@@ -400,7 +400,6 @@ export async function build(G = {}, zone = {}) {
   const trees = K.trees(SITE.trees.filter(([x, z]) => inPad(x, z) && !inBldg(x, z, 2.5)).map(([x, z]) => [x, z]));
 
   // =========================================================== far LOD for the low ground
-  fillPoly(K.farMat('hb-ground', B.lawn.mat), PAD, 0.03, 0.25);
 
   const solids = [
     ...PARTS.map((p) => ({ poly: p.ring, top: p.t === 'wing' ? WING + PH : p.t === 'tower' ? TOWER + PH : p.t === 'oct' ? 9.5 : MANS })),

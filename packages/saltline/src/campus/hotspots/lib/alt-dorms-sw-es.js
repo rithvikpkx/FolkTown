@@ -103,7 +103,7 @@ export function buildTwin(K, cfg) {
     K.wall(B.brick, f, r.s0, r.s1, yS, TT, cs.map((c) => [c - W / 2, yS, c + W / 2, yT]));
     for (const c of cs) strip(f, c, W, yS, yT);
     if (cfg.towerSign && sameEdge(f, cfg.towerSign.a, cfg.towerSign.b) && sOn(f, cfg.towerSign.at) > r.s0 && sOn(f, cfg.towerSign.at) < r.s1) {
-      const sg = cfg.towerSign; K.sign(f, sOn(f, sg.at), sg.y, sg.text, sg.h, { o: 0.05, color: '#b9b4ab', font: sg.font || 'Optima, "Gill Sans", Futura, sans-serif', weight: '500', spacing: 0.24 });
+      const sg = cfg.towerSign; K.sign(f, sOn(f, sg.at), sg.y, sg.text, sg.h, { o: 0.05, color: sg.color || '#b9b4ab', font: sg.font || 'Optima, "Gill Sans", Futura, sans-serif', weight: '500', spacing: 0.24 });
     }
     K.farFace(end ? 'es-end' : 'es-tw', end ? { wall: FAR_BR, wins: [] } : { wall: FAR_BR, wins: [[0.353, 0.295, 0, 1, SPAN], [0.37, 0.26, 0.29, 0.865, '#3d4752']] }, f, r.s0, r.s1, yS, TT, 3.9, ES.FL, 0);
     if (end && cs.length) K.farFace('es-endstrip', { wall: SPAN, wins: [[0.05, 0.9, 0.29, 0.865, '#3d4752']] }, f, cs[0] - W / 2, cs[0] + W / 2, yS, yT, W, ES.FL, 0.02);

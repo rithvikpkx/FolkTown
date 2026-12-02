@@ -1883,8 +1883,10 @@ async function resolveNs(name) {
 }
 
 /**
- * Finds the DNS zone holding `host` (the nearest of the host and its parents with NS records) and
- * whether Cloudflare's name servers serve it.
+ * Finds the DNS zone holding `host` (the nearest of its parents with NS records) and whether
+ * Cloudflare's name servers serve it. A host of three or more labels is never asked about itself:
+ * the wizard runs this before the host's A record exists, and a "no such name" answer would sit in
+ * the resolver's negative cache for up to 30 minutes, hiding the record once it's made.
  *
  * @param {string} host
  * @param {{ resolveNs?: (name: string) => Promise<string[]> }} [opts]
@@ -1893,8 +1895,8 @@ async function resolveNs(name) {
  */
 export async function nsCheck(host, opts = {}) {
   const lookup = opts.resolveNs ?? resolveNs;
-  const labels = host.toLowerCase().split('.');
-  for (let i = 0; i + 2 <= labels.length; i++) {
+  const labels = host.toLowerCase().replace(/\.$/, '').split('.');
+  for (let i = labels.length >= 3 ? 1 : 0; i + 2 <= labels.length; i++) {
     const zone = labels.slice(i).join('.');
     let found;
     try {

@@ -734,15 +734,19 @@ describe('helpers', () => {
       zone: 'example.test',
       ns: ['ada.ns.cloudflare.com', 'bob.ns.cloudflare.com'],
     });
-    expect(asked).toEqual(['play.example.test', 'example.test']);
+    // Never the host itself: a "no such name" answer would be cached before its record exists.
+    expect(asked).toEqual(['example.test']);
+    expect(await nsCheck('example.test', { resolveNs })).toMatchObject({ zone: 'example.test' });
     expect(await nsCheck('play.other.test', { resolveNs })).toMatchObject({
       result: 'not-cloudflare',
       zone: 'other.test',
     });
-    expect(await nsCheck('play.folktown.rithvik.test', { resolveNs })).toMatchObject({
+    asked.length = 0;
+    expect(await nsCheck('play.folktown.rithvik.test.', { resolveNs })).toMatchObject({
       result: 'ok',
       zone: 'rithvik.test',
     });
+    expect(asked).toEqual(['folktown.rithvik.test', 'rithvik.test']);
     expect(await nsCheck('play.unbought.test', { resolveNs })).toEqual({ result: 'missing' });
     expect(asked.at(-1)).toBe('unbought.test'); // never the bare TLD
     expect(await nsCheck('play.broken.test', { resolveNs })).toEqual({

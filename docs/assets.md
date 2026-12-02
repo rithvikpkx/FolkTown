@@ -964,6 +964,13 @@ cary-quad-aerial-esri.jpg | https://server.arcgisonline.com/ArcGIS/rest/services
 cary-quad-aerial-esri-grid.jpg | (derived from cary-quad-aerial-esri.jpg) | same tiles with 10 m world grid overlay drawn using the OLD projection (x=(lon+86.91407)*111320*cos(40.42729deg), z=-(lat-40.42729)*110574); prefer recomputing from the lat/lon bounds | Esri, Maxar, Earthstar Geographics | Esri World Imagery terms, needs-clearance
 ```
 
+### celery-bog (2 files, 0 needs-clearance)
+
+```text
+bog1.jpg  https://commons.wikimedia.org/wiki/File:Celery_Bog.jpg  Qsthomson  CC BY-SA 3.0  (wooded swamp: duckweed, dead snags, fallen logs, tall grass edge)
+bog2.jpg  https://commons.wikimedia.org/wiki/File:Celery_bog_in_West_Lafayette,_Indiana.jpg  Graceisabird  CC0  (open water from the south/west shore: woods left, golf course right, tall grass shore)
+```
+
 ### cordova (4 files, 4 needs-clearance)
 
 ```text

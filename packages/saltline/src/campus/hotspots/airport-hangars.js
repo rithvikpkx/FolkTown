@@ -13,7 +13,7 @@ import { Group, MeshBasicMaterial, MeshStandardMaterial, ShapeUtils, Vector2 } f
 import { rng } from './lib/common.js';
 import { GB, col, cTex, footing, pump, terrainOf } from './lib/alt-airport-kit.js';
 import { frame, qn, wallHoles, wbox } from './lib/alt-airport-arch.js';
-import { materials, yielder } from './lib/alt-airport-site.js';
+import { BRICK_U, BRICK_V, materials, yielder } from './lib/alt-airport-site.js';
 
 const ID = 'airport-hangars';
 // Hangar 4 main rectangle (A..D0 NW face, D0..E NE end, E..B apron door face, B..A SW end) and its NE annex
@@ -60,6 +60,8 @@ function ribTextures() {
       cx.fillStyle = `rgb(${v},${v},${v})`; cx.fillRect(x, 0, 1, h);
     }
     const R = rng(11); for (let i = 0; i < 500; i++) { cx.globalAlpha = 0.07 * R(); cx.fillStyle = R() < 0.5 ? '#7f7f7a' : '#ffffff'; cx.fillRect(R() * w, R() * h, 2, 1); }
+    // weathering: faint rain streaks running down the rib valleys
+    for (let i = 0; i < 40; i++) { cx.globalAlpha = 0.05 + 0.07 * R(); cx.fillStyle = R() < 0.7 ? '#5d5f5c' : '#8a8478'; cx.fillRect(Math.floor(R() * w), R() * h * 0.5, 1 + (R() < 0.3 ? 1 : 0), h * (0.3 + 0.7 * R())); }
     cx.globalAlpha = 1;
   }, { repeat: true });
   const normalMap = cTex(256, 64, (cx, w, h) => {
@@ -134,7 +136,7 @@ export async function build(G) {
   const ribMat = new MeshStandardMaterial({ map: rib.map, normalMap: rib.normalMap, vertexColors: true, roughness: 0.48, metalness: 0.35 });
   const signMat = new MeshStandardMaterial({ map: signAtlas(), alphaTest: 0.5, roughness: 0.55, metalness: 0.1, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -4 });
   const litMat = new MeshBasicMaterial({ vertexColors: true });
-  const RB = new GB({ uv: true }), V = new GB(), MT = new GB(), GL = new GB({ color: false }), SG = new GB({ color: false, uv: true }), LT = new GB();
+  const RB = new GB({ uv: true }), BK = new GB({ uv: true }), V = new GB(), MT = new GB(), GL = new GB({ color: false }), SG = new GB({ color: false, uv: true }), LT = new GB();
   const FAR = new GB();
   const signQ = (F, uLo, uHi, y0, y1, d, uv) => qn(SG, F.P(uHi, y0, d), F.P(uLo, y0, d), F.P(uLo, y1, d), F.P(uHi, y1, d), F.N, null, uv);
   const solids = [];
@@ -145,7 +147,9 @@ export async function build(G) {
     for (let k = 0; k < n; k++) {
       const a = d.u0 + k * w, b = a + w, dd = k % 2 ? -0.32 : -0.18;
       wallHoles(RB, F, a, b, b0 - 0.05, top, [], { color: c, su: 1 / 1.2, sv: 1 / 1.2, d: dd });
-      wbox(V, F, a, a + 0.06, b0 - 0.05, top, dd - 0.02, dd + 0.03, SEAM, { top: false });
+      wbox(V, F, a, a + (d.sw || 0.06), b0 - 0.05, top, dd - 0.02, dd + 0.03, d.sc || SEAM, { top: false });
+      if (d.mid) wbox(V, F, (a + b) / 2 - 0.03, (a + b) / 2 + 0.03, b0 - 0.05, top, dd - 0.01, dd + 0.02, d.sc || SEAM, { top: false });
+      if (d.band) wbox(V, F, a + 0.05, b - 0.05, b0 + d.h * d.band[0], b0 + d.h * d.band[1], dd, dd + 0.025, d.bc || col(0x9ea3a6), { sides: false, top: false });
       if (d.win) wbox(MT, F, a + 0.4, b - 0.4, b0 + d.h * 0.62, b0 + d.h * 0.62 + 0.5, dd, dd + 0.02, col(0x3a4248), { sides: false, top: false });
     }
     wbox(MT, F, d.u0 - 0.35, d.u1 + 0.35, top, top + (d.hb ?? 0.7), -0.05, 0.28, d.hc || TRIM, { bottom: true });
@@ -227,7 +231,7 @@ export async function build(G) {
     const c = centroid(poly), b0 = o.b0 ?? footing(T, h, poly).base + 0.05, yb = b0 - 0.9, top = b0 + H, wall = o.wall || GREY;
     poly.forEach((a, i) => {
       const F = outward(a, poly[(i + 1) % poly.length], c);
-      if (o.brick) wallHoles(V, F, 0, F.L, yb, top, [], { color: wall });
+      if (o.brick) wallHoles(BK, F, 0, F.L, yb, top, [], { color: wall, su: BRICK_U, sv: BRICK_V });
       else wallHoles(o.gb || RB, F, 0, F.L, yb, top, [], { color: wall, su: 1 / 1.2, sv: 1 / 1.2 });
       wbox(MT, F, -0.08, F.L + 0.08, top, top + 0.35, -0.3, 0.06, o.trim || TRIM, {});
       wbox(V, F, 0, F.L, yb, b0 + 0.2, 0, 0.03, CONC, { top: true });
@@ -247,15 +251,15 @@ export async function build(G) {
   // ================= Hangar 4: the P hangar =================
   {
     const S = shed(H4, {
-      eave: 10.2, rise: 2.4, wall: PALE, roof: col(0xb8bdc1), ov: 0.5,
-      doors: { 2: [{ u0: 22.5, u1: 81.2, h: 8.6, n: 8, hb: 1.1, c: col(0xd9dcdc) }] },
+      eave: 10.2, rise: 2.4, wall: col(0xbcc0c1), roof: col(0xa9aeb2), ov: 0.5,
+      doors: { 2: [{ u0: 22.5, u1: 81.2, h: 8.6, n: 8, hb: 1.1, c: col(0xb2b7b9), sw: 0.16, sc: col(0x44484c), mid: true, band: [0.74, 0.8], bc: col(0x9a9fa2) }] },
       pd: { 0: [12, 40, 70], 2: [17.5], 1: [8], 3: [30] },
       win: { 0: [{ u0: 4, u1: 9, v0: 2.6, v1: 3.6 }, { u0: 52, u1: 57, v0: 2.6, v1: 3.6 }] },
     });
     const F = S.Fs[2], b0 = S.b0;
-    // Motion P (about 8.4 m x 5.3 m) and the plate below it on the solid bay at the NE end of the door wall
-    signQ(F, 6.4, 16.2, b0 + 5.0, b0 + 9.4, 0.05, atlasUV(0, 0, 320, 200).map(([u, v], i) => [u, v]));
-    signQ(F, 10.3, 13.5, b0 + 2.6, b0 + 4.4, 0.05, atlasUV(330, 0, 160, 90));
+    // Motion P (glyph about 5.5 m tall, half the wall) and the plate below-right of it on the solid bay at the NE end of the door wall
+    signQ(F, 5.8, 15.8, b0 + 3.3, b0 + 9.55, 0.05, atlasUV(0, 0, 320, 200));
+    signQ(F, 13.6, 16.8, b0 + 1.35, b0 + 3.15, 0.05, atlasUV(330, 0, 160, 90));
     // exposed zig-zag roof trusses on the NW half: raking struts, posts, top chord, W diagonals, NE end leg
     const [p0, p1, p2, p3] = H4, pt = (a, s) => lerp2(lerp2(p0, p1, a), lerp2(p3, p2, a), s);
     const ridgeY = S.eave + S.rise, topY = ridgeY + 4.0, L = len(sub(p1, p0));
@@ -310,7 +314,10 @@ export async function build(G) {
     { const F = west.F, l = []; for (let u = 3; u < F.L - 4; u += 4.2) l.push({ u0: u, u1: u + 2.6, v0: 1.0, v1: 2.3 }); wins(F, b0, l); pdoor(F, F.L - 3, b0); }
     // south apron door
     hangarDoorIn(south.F, b0, { u0: south.F.L / 2 - 6, u1: south.F.L / 2 + 6, h: 5.0, n: 4 }, S);
-    flat([P0, P1, P2, Pn], 5.0, { wall: col(0xb98a6e), brick: true, roof: col(0x6b3a30) });
+    const WQ = [P0, P1, P2, Pn], Wb = flat(WQ, 5.0, { wall: col(0xd9a189), brick: true, roof: col(0x6b3a30) });
+    // office windows in the brick wing (west and south faces), a door on the west face
+    for (const [a, b] of [[P0, P1], [P1, P2]]) { const F = outward(a, b, centroid(WQ)), l = []; for (let u = 2.2; u < F.L - 2.4; u += 3.4) l.push({ u0: u, u1: u + 1.7, v0: 1.0, v1: 2.5 }); wins(F, Wb.b0, l); }
+    pdoor(outward(P0, P1, centroid(WQ)), 1.1, Wb.b0);
     const Lk = flat(LINK, 6.2, { wall: col(0x575b5f), roof: col(0x3e4144) });
     { const F = outward(LINK[0], LINK[1], centroid(LINK)); pdoor(F, 8, Lk.b0); }
   }
@@ -370,7 +377,7 @@ export async function build(G) {
   // ================= assemble =================
   const near = new Group(); near.name = ID + '-near';
   const add = (gb, mat, o) => { if (gb.n) near.add(gb.mesh(mat, o)); };
-  add(RB, ribMat); add(V, M.vc); add(MT, M.met); add(GL, M.glass, { cast: false }); add(SG, signMat, { cast: false }); add(LT, litMat, { cast: false });
+  add(RB, ribMat); add(BK, M.brick); add(V, M.vc); add(MT, M.met); add(GL, M.glass, { cast: false }); add(SG, signMat, { cast: false }); add(LT, litMat, { cast: false });
   const far = FAR.mesh(M.vc, { cast: false }); far.visible = false;
   group.add(near, far);
   const C = lod.centre;

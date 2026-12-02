@@ -21,3 +21,4 @@ data/raw/alt-*/
 
 # alt team raw reference dumps (curated copies live beside them)
 reference/alt/*/_raw/
+__pycache__/

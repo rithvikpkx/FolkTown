@@ -139,21 +139,49 @@ function signAtlas() {
         if (vein) { cx.strokeStyle = vein; cx.lineWidth = Math.max(1.5, W * 0.07); cx.beginPath(); cx.moveTo(0, -L * 0.05); cx.lineTo(0, -L * 0.92); cx.stroke(); for (let k = 1; k < 5; k++) { cx.beginPath(); cx.moveTo(0, -L * k * 0.18); cx.lineTo(W * 0.45, -L * (k * 0.18 + 0.12)); cx.moveTo(0, -L * k * 0.18); cx.lineTo(-W * 0.45, -L * (k * 0.18 + 0.12)); cx.stroke(); } }
         cx.restore();
       };
-      const stem = (x0, y0, x1, y1, c = '#4d6a2c') => { cx.strokeStyle = c; cx.lineWidth = 3; cx.beginPath(); cx.moveTo(x0, y0); cx.quadraticCurveTo((x0 + x1) / 2, y1 + 20, x1, y1); cx.stroke(); };
-      // K: caladium, white/green hearts with pink-red midribs
-      for (let i = 0; i < 9; i++) {
-        const a = -0.95 + (i / 8) * 1.9 + (R() - 0.5) * 0.25, L = 95 + R() * 40, bx = 1152 + Math.sin(a) * 70, by = 1010 - Math.cos(a) * 60 - R() * 50;
-        stem(1152, 1020, bx, by, '#7a8a52');
-        const g = cx.createRadialGradient(bx, by - L * 0.5, 4, bx, by - L * 0.5, L * 0.6); g.addColorStop(0, '#eef0e2'); g.addColorStop(0.65, '#c9dcb0'); g.addColorStop(1, '#4f7d33');
-        leaf(bx, by, a * 1.1, L, L * 0.62, g, '#3f6c2a', R() < 0.5 ? '#c0475a' : '#9b5a4e');
-      }
+      // broad-leaf clumps (photo: big variegated caladium / elephant-ear / sweet-potato / coleus leaves, 4 leaf colours).
+      // heart(): a heart- / arrow-shaped leaf blade on a petiole, drawn facing the viewer; clump(): a fan of them in one tile
+      const heart = (x, y, ang, L, W, fill, rim, vein, vein2) => {
+        cx.save(); cx.translate(x, y); cx.rotate(ang);
+        cx.beginPath(); cx.moveTo(0, -L * 0.1);
+        cx.bezierCurveTo(W * 0.3, L * 0.14, W * 0.62, -L * 0.02, W * 0.56, -L * 0.34);
+        cx.bezierCurveTo(W * 0.5, -L * 0.64, W * 0.2, -L * 0.86, 0, -L);
+        cx.bezierCurveTo(-W * 0.2, -L * 0.86, -W * 0.5, -L * 0.64, -W * 0.56, -L * 0.34);
+        cx.bezierCurveTo(-W * 0.62, -L * 0.02, -W * 0.3, L * 0.14, 0, -L * 0.1);
+        cx.closePath(); cx.fillStyle = typeof fill === 'function' ? fill(L, W) : fill; cx.fill();
+        if (rim) { cx.lineWidth = Math.max(2.5, W * 0.07); cx.strokeStyle = rim; cx.stroke(); }
+        if (vein) {
+          cx.strokeStyle = vein; cx.lineWidth = Math.max(2, W * 0.05); cx.beginPath(); cx.moveTo(0, -L * 0.08); cx.lineTo(0, -L * 0.94); cx.stroke();
+          cx.lineWidth = Math.max(1.2, W * 0.028); cx.strokeStyle = vein2 || vein;
+          for (let k = 0; k < 5; k++) { const yy = -L * (0.16 + k * 0.15), ex = W * (0.5 - k * 0.07); cx.beginPath(); cx.moveTo(0, yy); cx.quadraticCurveTo(ex * 0.5, yy - L * 0.04, ex, yy - L * 0.12); cx.moveTo(0, yy); cx.quadraticCurveTo(-ex * 0.5, yy - L * 0.04, -ex, yy - L * 0.12); cx.stroke(); }
+        }
+        cx.restore();
+      };
+      const clump = (tx, ty, tw, th, n, style, stemC) => {
+        cx.save(); cx.beginPath(); cx.rect(tx, ty, tw, th); cx.clip();
+        const bx = tx + tw / 2, by = ty + th - 3, list = [];
+        for (let i = 0; i < n; i++) { const a = -0.72 + (i / (n - 1)) * 1.44 + (R() - 0.5) * 0.16, f = Math.min(1, Math.abs(a) / 0.72); list.push({ a, f, pl: (92 - 60 * f) * (0.85 + R() * 0.2), L: (108 - 24 * f) * (0.9 + R() * 0.15) }); }
+        list.sort((p, q) => q.pl - p.pl); // tall leaves at the back, short ones in front
+        for (const lf of list) {
+          const x = bx + Math.sin(lf.a) * lf.pl, y = by - Math.cos(lf.a) * lf.pl;
+          cx.strokeStyle = stemC; cx.lineWidth = 3.5; cx.beginPath(); cx.moveTo(bx + (R() - 0.5) * 16, by); cx.quadraticCurveTo(bx + Math.sin(lf.a) * lf.pl * 0.3, by - lf.pl * 0.6, x, y); cx.stroke();
+          const s = style(R); heart(x, y, lf.a * 1.15 + (R() - 0.5) * 0.2, lf.L, lf.L * (0.68 + R() * 0.12), s.fill, s.rim, s.vein, s.vein2);
+        }
+        cx.restore();
+      };
+      const rad = (stops) => (L) => { const g = cx.createRadialGradient(0, -L * 0.45, 2, 0, -L * 0.45, L * 0.62); stops.forEach(([o, c]) => g.addColorStop(o, c)); return g; };
+      // K: white caladium (white centre, pale green, green margin, pink / green veins)
+      clump(1024, 770, 256, 250, 8, (r) => ({ fill: rad([[0, '#f4f4ea'], [0.55, '#dfe9cf'], [0.82, '#a9c98a'], [1, '#467c30']]), rim: '#3d722a', vein: r() < 0.5 ? '#d2566c' : '#5f8f3c', vein2: '#8fb76c' }), '#7d8c56');
       // L: magenta flower mound (impatiens / vinca) over small dark leaves
       for (let i = 0; i < 160; i++) { const x = 1300 + R() * 236, y = 860 + R() * 150 + Math.abs(x - 1418) * 0.35; leaf(x, y, (R() - 0.5) * 2.6, 22 + R() * 14, 14 + R() * 6, ['#25481c', '#2f5a22', '#3b6a2a'][i % 3], null, null); }
       const flower = (x, y, r, c) => { cx.fillStyle = c; for (let k = 0; k < 5; k++) { const a = k * 1.2566 + R(); cx.beginPath(); cx.arc(x + Math.cos(a) * r * 0.55, y + Math.sin(a) * r * 0.55, r * 0.55, 0, 6.2832); cx.fill(); } cx.fillStyle = '#f6d3e6'; cx.beginPath(); cx.arc(x, y, r * 0.22, 0, 6.2832); cx.fill(); };
-      for (let i = 0; i < 70; i++) { const x = 1306 + R() * 224, y = 870 + R() * 130 + Math.abs(x - 1418) * 0.3; flower(x, y, 9 + R() * 5, ['#d4237e', '#c01a6c', '#e0499a', '#b3125e'][i % 4]); }
-      // M: hosta (lime, cream margin) + coleus (burgundy, lime edge)
-      for (let i = 0; i < 7; i++) { const a = -1.1 + (i / 6) * 2.2, L = 85 + R() * 30, bx = 1640 + Math.sin(a) * 50, by = 1015 - Math.cos(a) * 30; stem(1640, 1022, bx, by); leaf(bx, by, a, L, L * 0.55, '#9cc23e', '#e2e6a6', '#6f9a2a'); }
-      for (let i = 0; i < 12; i++) { const a = -1.2 + (i / 11) * 2.4 + (R() - 0.5) * 0.2, L = 50 + R() * 25, bx = 1730 + Math.sin(a) * 40, by = 1000 - Math.cos(a) * 40 - R() * 40; stem(1730, 1022, bx, by, '#5b2a2a'); leaf(bx, by, a, L, L * 0.6, '#6d1f33', '#9ab83c', '#3a0f1a'); }
+      for (let i = 0; i < 70; i++) { const x = 1306 + R() * 224, y = 870 + R() * 130 + Math.abs(x - 1418) * 0.3; flower(x, y, 9 + R() * 5, ['#e0368c', '#cf2a7c', '#ec5aa6', '#c41d6c'][i % 4]); }
+      // M: chartreuse elephant ear / sweet-potato vine (lime-yellow, paler veins)
+      clump(1556, 770, 244, 250, 8, () => ({ fill: rad([[0, '#d8ec6a'], [0.7, '#bcd84a'], [1, '#93b532']]), rim: null, vein: '#e6f39a', vein2: '#a9c94a' }), '#8aa53a');
+      // O: burgundy coleus / black-heart sweet potato (deep wine with a darker rim)
+      clump(1544, 510, 250, 250, 8, (r) => ({ fill: rad(r() < 0.5 ? [[0, '#8c2846'], [0.7, '#6a1a36'], [1, '#43102a']] : [[0, '#5d2a52'], [0.7, '#45203f'], [1, '#2b1328']]), rim: r() < 0.35 ? '#93b03a' : null, vein: '#3a0c1e', vein2: '#561730' }), '#4a1e2a');
+      // P: red-pink caladium (rose centre fading through red veins to a green margin)
+      clump(1796, 510, 250, 250, 8, (r) => ({ fill: rad([[0, '#ef8aa2'], [0.45, '#d65476'], [0.78, '#9c4a52'], [1, '#3f7a31']]), rim: '#356c2a', vein: '#b8203e', vein2: '#c23a56' }), '#6f7a48');
       // N: trailing spill: dense mound in the top third, strands of leaves and flowers hanging down to the bottom
       for (let i = 0; i < 90; i++) { const x = 1806 + R() * 236, y = 778 + R() * 70; leaf(x, y + 20, (R() - 0.5) * 3, 22 + R() * 12, 14 + R() * 5, ['#25481c', '#2f5a22', '#3b6a2a'][i % 3], null, null); }
       for (let sx = 1812; sx < 2040; sx += 13 + R() * 10) {
@@ -357,10 +385,14 @@ export async function build(G, zone) {
   const portal = { u0: 12.6, u1: 16.6 }, nHolesA = [{ u0: portal.u0, u1: portal.u1, v0: YA(0), v1: YA(3.7) }];
   panelWall(A.N, nHolesA);
   // cream portal frame
-  wbox(V, A.N, portal.u0 - 0.9, portal.u0, YA(0), YA(4.3), -0.2, 0.32, CREAM, {});
-  wbox(V, A.N, portal.u1, portal.u1 + 0.9, YA(0), YA(4.3), -0.2, 0.32, CREAM, {});
-  wbox(V, A.N, portal.u0, portal.u1, YA(3.7), YA(4.3), -0.2, 0.32, CREAM, { bottom: true });
-  for (let k = 0; k < 5; k++) { const yy = YA(0.86 * k); wbox(V, A.N, portal.u0 - 0.9, portal.u0, yy - 0.006, yy + 0.006, 0.32, 0.325, col(0xb9a886), { sides: false, top: false }); wbox(V, A.N, portal.u1, portal.u1 + 0.9, yy - 0.006, yy + 0.006, 0.32, 0.325, col(0xb9a886), { sides: false, top: false }); }
+  // portal surround: buff / tan square tile cladding (photo, left edge of the sign wall), 0.6 m tiles with darker joints
+  const TAN = col(0xd9ac72), TJ = col(0xa47f52);
+  wbox(V, A.N, portal.u0 - 0.9, portal.u0, YA(0), YA(4.3), -0.2, 0.32, TAN, {});
+  wbox(V, A.N, portal.u1, portal.u1 + 0.9, YA(0), YA(4.3), -0.2, 0.32, TAN, {});
+  wbox(V, A.N, portal.u0, portal.u1, YA(3.7), YA(4.3), -0.2, 0.32, TAN, { bottom: true });
+  for (let k = 1; k < 8; k++) { const yy = YA(0.6 * k); for (const [a, b] of [[portal.u0 - 0.9, portal.u0], [portal.u1, portal.u1 + 0.9]]) wbox(V, A.N, a, b, yy - 0.006, yy + 0.006, 0.32, 0.325, TJ, { sides: false, top: false }); }
+  for (const u of [portal.u0 - 0.45, portal.u1 + 0.45]) wbox(V, A.N, u - 0.006, u + 0.006, YA(0), YA(4.3), 0.32, 0.325, TJ, { sides: false, top: false });
+  for (let u = portal.u0 + 0.6; u < portal.u1 - 0.1; u += 0.6) wbox(V, A.N, u - 0.006, u + 0.006, YA(3.7), YA(4.3), 0.32, 0.325, TJ, { sides: false, top: false });
   sash(V, GL, A.N, { u0: portal.u0, u1: portal.u1, v0: YA(0), v1: YA(3.7) }, { dep: 0.5, bar: 0.06, fc: BLK, cols: 4, tr: [YA(2.5)] });
   wbox(V, A.N, portal.u0 + 1.0, portal.u0 + 1.05, YA(0.9), YA(1.8), -0.45, -0.38, col(0xb0b0b0), {}); wbox(V, A.N, portal.u1 - 1.05, portal.u1 - 1.0, YA(0.9), YA(1.8), -0.45, -0.38, col(0xb0b0b0), {});
   // sign wall letters
@@ -373,10 +405,12 @@ export async function build(G, zone) {
   wbox(V, A.W, A.W.L - 1.6, A.W.L, YA(-1.4), YA(5.3), 0, 0.19, col(0x26282b), { top: false });
   wallHoles(RB, A.W, A.W.L - 1.6, A.W.L + 0.21, YA(-1.4), YA(5.3), [], { color: col(0xd8d8d8), su: 1 / 2.4, sv: 1 / 1.3, d: 0.2 });
   wbox(MT, A.W, A.W.L - 1.64, A.W.L + 0.25, YA(5.3), YA(5.45), -0.02, 0.24, BLK, {});
-  // raised planter: back row of ferns, caladium / hosta / coleus in the middle, magenta flowers along the rim spilling over the front
-  const PL0 = CLU + 0.25, PL1 = portal.u0 - 1.1;
-  wbox(V, A.N, PL0, PL1, YA(-0.17), YA(0.66), 0, 1.0, col(0x1b1c1e), {});
-  wbox(V, A.N, PL0 + 0.06, PL1 - 0.06, YA(0.6), YA(0.62), 0.06, 0.94, col(0x2a1f17), { sides: false });
+  // planter (entrance photo): a low dark box filled with big broad-leaf plants in four leaf colours (white caladium,
+  // chartreuse elephant ear, burgundy coleus / sweet potato, rose caladium), tall at the back and shorter in front, and a
+  // dense band of pink flowers along the front that spills over the lip and hangs down the face of the box
+  const PL0 = CLU + 0.25, PL1 = portal.u0 - 0.95, PTOP = 0.5;
+  wbox(V, A.N, PL0, PL1, YA(-0.17), YA(PTOP), 0, 1.0, col(0x1b1c1e), {});
+  wbox(V, A.N, PL0 + 0.06, PL1 - 0.06, YA(PTOP - 0.06), YA(PTOP - 0.04), 0.06, 0.94, col(0x2a1f17), { sides: false });
   {
     const R = rng(7), up = [0, 1, 0];
     const card = (p, w, ht, th, uv) => {
@@ -384,37 +418,28 @@ export async function build(G, zone) {
       const a = [p[0] - c, p[1], p[2] - s], b = [p[0] + c, p[1], p[2] + s], b2 = [b[0], p[1] + ht, b[2]], a2 = [a[0], p[1] + ht, a[2]];
       qn(SG, a, b, b2, a2, up, null, uv); qn(SG, b, a, a2, b2, up, null, [uv[1], uv[0], uv[3], uv[2]]);
     };
-    const CAL = atlasUV(1024, 770, 256, 250), FLW = atlasUV(1290, 770, 256, 250), HOS = atlasUV(1556, 770, 244, 250), SPL = atlasUV(1800, 770, 248, 250);
-    const fu = (u0, u1) => atlasUV(400 * u0, 600, 400 * (u1 - u0), 400);
-    const F1 = fu(0, 0.42), F2 = fu(0.42, 1);
-    const seg = (p0, p1, sv, uv) => {
-      const a = [p0[0] - sv[0], p0[1], p0[2] - sv[2]], b = [p1[0] - sv[0], p1[1], p1[2] - sv[2]], c = [p1[0] + sv[0], p1[1], p1[2] + sv[2]], d = [p0[0] + sv[0], p0[1], p0[2] + sv[2]];
-      SG.quad(a, b, c, d, null, uv[0], uv[1], uv[2], uv[3]); SG.quad(a, d, c, b, null, uv[0], uv[3], uv[2], uv[1]);
-    };
-    // back row: Boston-fern mounds against the wall
-    for (let u = PL0 + 0.35; u < PL1 - 0.2; u += 0.55) {
-      const p = A.N.P(u + (R() - 0.5) * 0.1, YA(0.6), 0.22), n = 8, ph = R() * 6.28, big = 1.5;
-      for (let k = 0; k < n; k++) {
-        const az = ph + (k / n) * 6.2832 + (R() - 0.5) * 0.4, dx = Math.cos(az), dz = Math.sin(az), L = (0.45 + R() * 0.3) * big;
-        const e1 = 0.85 + R() * 0.35, e2 = -0.2 - R() * 0.3, l1 = 0.45 * L, l2 = 0.55 * L, w = 0.16 * L;
-        const m = [p[0] + dx * Math.cos(e1) * l1, p[1] + Math.sin(e1) * l1, p[2] + dz * Math.cos(e1) * l1];
-        const t = [m[0] + dx * Math.cos(e2) * l2, m[1] + Math.sin(e2) * l2, m[2] + dz * Math.cos(e2) * l2];
-        seg(p, m, [-dz * w, 0, dx * w], F1); seg(m, t, [-dz * w, 0, dx * w], F2);
-      }
-    }
-    // middle: caladium and hosta/coleus clumps, three crossed cards each
-    for (let u = PL0 + 0.3; u < PL1 - 0.2; u += 0.36 + R() * 0.12) {
-      const p = A.N.P(u, YA(0.56), 0.45 + (R() - 0.5) * 0.2), th = R() * Math.PI, uv = R() < 0.6 ? CAL : HOS, sz = 0.95 + R() * 0.35;
+    const CAL = atlasUV(1024, 770, 256, 250), FLW = atlasUV(1290, 770, 256, 250), CHA = atlasUV(1556, 770, 244, 250), SPL = atlasUV(1800, 770, 248, 250);
+    const BUR = atlasUV(1544, 510, 250, 250), PNK = atlasUV(1796, 510, 250, 250);
+    const pick = () => { const r = R(); return r < 0.34 ? CAL : r < 0.62 ? CHA : r < 0.84 ? BUR : PNK; };
+    const ys = YA(PTOP - 0.05);
+    // back layer against the wall: tall clumps
+    for (let u = PL0 + 0.3; u < PL1 - 0.2; u += 0.4 + R() * 0.14) {
+      const p = A.N.P(u, ys, 0.28 + R() * 0.1), th = R() * Math.PI, uv = pick(), sz = 1.05 + R() * 0.35;
       for (let k = 0; k < 3; k++) card(p, sz, sz * 0.95, th + k * Math.PI / 3, uv);
     }
-    // front rim: magenta flower mounds
-    for (let u = PL0 + 0.2; u < PL1 - 0.1; u += 0.3 + R() * 0.08) {
-      const p = A.N.P(u, YA(0.56), 0.8 + (R() - 0.5) * 0.1), th = R() * Math.PI, sz = 0.55 + R() * 0.15;
-      for (let k = 0; k < 2; k++) card(p, sz, sz * 0.62, th + k * Math.PI / 2, FLW);
+    // middle layer: shorter clumps between the back row and the flowers
+    for (let u = PL0 + 0.45; u < PL1 - 0.3; u += 0.36 + R() * 0.12) {
+      const p = A.N.P(u, ys, 0.55 + (R() - 0.5) * 0.1), th = R() * Math.PI, uv = pick(), sz = 0.72 + R() * 0.26;
+      for (let k = 0; k < 3; k++) card(p, sz, sz * 0.9, th + k * Math.PI / 3, uv);
     }
-    // spill: trailing flowers hanging over the front face of the planter
-    for (let u = PL0 + 0.05; u < PL1 - 0.3; u += 0.38 + R() * 0.15) {
-      const w = 0.5 + R() * 0.15, top = YA(0.78 + R() * 0.06), bot = YA(0.24 + R() * 0.2), d = 1.02 + R() * 0.02;
+    // front: dense pink flower mounds right up to the lip
+    for (let u = PL0 + 0.15; u < PL1 - 0.1; u += 0.24 + R() * 0.08) {
+      const p = A.N.P(u, ys, 0.84 + (R() - 0.5) * 0.08), th = R() * Math.PI, sz = 0.6 + R() * 0.18;
+      for (let k = 0; k < 2; k++) card(p, sz, sz * 0.6, th + k * Math.PI / 2, FLW);
+    }
+    // spill: trailing flowers over the lip, hanging most of the way down the face of the box (overlapping strips)
+    for (let u = PL0 - 0.05; u < PL1 - 0.2; u += 0.3 + R() * 0.12) {
+      const w = 0.55 + R() * 0.18, top = YA(PTOP + 0.14 + R() * 0.06), bot = YA(PTOP - 0.62 + R() * 0.22), d = 1.02 + R() * 0.03;
       qn(SG, A.N.P(u + w, bot, d), A.N.P(u, bot, d), A.N.P(u, top, d), A.N.P(u + w, top, d), A.N.N, null, SPL);
     }
   }

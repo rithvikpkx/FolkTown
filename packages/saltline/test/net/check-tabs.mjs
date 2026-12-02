@@ -13,14 +13,16 @@
 // teammate's within 120 m) or be hidden when A is out of range or sight, or when a nearer player's
 // plate overlaps A's on screen (only the nearer one shows). A's tab closes, which must take A out
 // of B's room, and tab C creates a public free-for-all room through the lobby. B's and C's tabs
-// then close as well, so the server frees their seats and a later run on it starts clean. A's and
-// B's round trips are sampled 2.5 s after B's join and at the end: the lowest kept pong must be
-// fast, and every pong over 100 ms must sit behind a main-thread stall as long, as a pong is timed
-// only once the main thread handles it. Once a tab has gone 2 s without a long task after B's join,
-// its smoothed round trip must be fast too within 3 s more. Each tab has its own browser context
-// and so loads cold, and its first frames in the room can hold the join's pongs up: the smoothed
-// round trip starts at the lowest of them, then moves 0.2 of the way to each on-time pong (one a
-// second), and pongs handled late behind a stall stay out of it. Exits 1 when a check fails.
+// then close as well, and within 5 s the server's public /healthz must count two people fewer in
+// rooms (a leave frees a seat at once; a dropped tab's seat is held for a resume), so a later run
+// on it starts clean. A's and B's round trips are sampled 2.5 s after B's join and at the end: the
+// lowest kept pong must be fast, and every pong over 100 ms must sit behind a main-thread stall as
+// long, as a pong is timed only once the main thread handles it. Once a tab has gone 2 s without a
+// long task after B's join, its smoothed round trip must be fast too within 3 s more. Each tab has
+// its own browser context and so loads cold, and its first frames in the room can hold the join's
+// pongs up: the smoothed round trip starts at the lowest of them, then moves 0.2 of the way to each
+// on-time pong (one a second), and pongs handled late behind a stall stay out of it. Exits 1 when a
+// check fails.
 //
 // With URL=<page>, for example a deployed preview, the tabs open that page instead of serving
 // DIST, and without ?server=, so they reach the game server the build was made for; the nav grid
@@ -28,8 +30,9 @@
 // tabs look for each other by seat and name, a walk that a bot interrupts runs once more, A runs
 // to B again if a respawn left them apart, and the round trip allows for the internet (the lowest
 // pong under 150 ms; a pong is slow 100 ms past the lowest). The report adds each tab's load and
-// join times, its sockets' addresses and its client's net stats. SHOT_A names A's screenshot
-// (default: SHOT with -a before .png).
+// join times, its sockets' addresses and its client's net stats. Other people come and go on a live
+// server, so there a count that has not dropped gets 5 s more, and then the report calls it
+// inconclusive instead of failing. SHOT_A names A's screenshot (default: SHOT with -a before .png).
 //
 // With WATCH=<minutes> one tab takes quick play and stays in its room that long, for example while
 // the game server restarts under it. Every 250 ms it reads the link's phase, the status banner and
@@ -74,6 +77,10 @@ const READY_MS = REMOTE ? 180_000 : 60_000;
 const WATCH_MIN = Number(process.env.WATCH ?? 0);
 /** With WATCH, seconds the tab stays once back from a drop (0: until WATCH runs out). */
 const WATCH_AFTER_S = Number(process.env.WATCH_AFTER ?? 0);
+/** How long a closing tab's leave and close get to go out before Chrome stops, ms. */
+const LEAVE_MS = 1500;
+/** How long the server may take to count the closed tabs' seats as freed, ms (twice with URL). */
+const FREED_MS = 5000;
 const HOLD_MS = 2500;
 const WIDTH = 1280;
 const HEIGHT = 720;
@@ -578,6 +585,37 @@ async function shoot(tab, file) {
   writeFileSync(file, Buffer.from(png.data, 'base64'));
 }
 
+/**
+ * People in rooms by the game server's public /healthz (connected, away or held for a resume; bots
+ * don't count), or null if it doesn't answer.
+ *
+ * @param {string} server  the game server's ws:// or wss:// address
+ * @returns {Promise<number | null>}
+ */
+async function peopleInRooms(server) {
+  try {
+    const url = new URL('/healthz', server.replace(/^ws/, 'http'));
+    const res = await fetch(url, { signal: AbortSignal.timeout(FREED_MS) });
+    const { players } = await res.json();
+    return Number.isFinite(players) ? players : null;
+  } catch {
+    return null;
+  }
+}
+
+/**
+ * Asks `peopleInRooms` every 250 ms until `done` holds or FREED_MS is up, and gives the last count.
+ */
+async function pollPeople(server, done) {
+  const end = Date.now() + FREED_MS;
+  let n = await peopleInRooms(server);
+  while (!done(n) && Date.now() < end) {
+    await sleep(250);
+    n = await peopleInRooms(server);
+  }
+  return n;
+}
+
 async function runTabs(openTab, closeTab, base) {
   const a = await openTab(pageUrl(base), 'a');
   check('a ready', await until(a, 'window.__ready === true', READY_MS));
@@ -812,11 +850,28 @@ async function runTabs(openTab, closeTab, base) {
     report.stats.b = await netStats(b);
     report.stats.c = await netStats(c);
   }
-  // Leave both rooms the way a player closing the tab does, not by the browser's exit (1001, which
-  // holds the seat for a resume), and give the leaves time to go out before Chrome stops.
+  // Leave both rooms the way a player closing the tab does: its pagehide handler sends leave, which
+  // frees the seat at once. A tab that only drops (Chrome's exit gives 1001 or 1006) has its seat
+  // held for a resume, and a later run on this server would meet it. So the server's own count must
+  // fall by two (one if C got no seat); on a live server other people come and go, so a miss there
+  // gets a second look and then counts as inconclusive, not as a failure.
+  const server = REMOTE ? await b.ev('window.__net.serverUrl') : SERVER;
+  const leaving = jc.phase === 'joined' ? 2 : 1;
+  const before = await peopleInRooms(server);
   await closeTab(b);
   await closeTab(c);
-  await sleep(1000);
+  const freed = (n) => Number.isFinite(before) && Number.isFinite(n) && n <= before - leaving;
+  const t0 = Date.now();
+  let after = await pollPeople(server, freed);
+  const retried = Boolean(REMOTE) && !freed(after);
+  if (retried) after = await pollPeople(server, freed);
+  report.seats = { server, leaving, before, after, ms: Date.now() - t0 };
+  if (retried) report.seats.retried = true;
+  if (freed(after) || !REMOTE) {
+    check("the server frees b's and c's seats", freed(after), report.seats);
+  } else {
+    report.seats.verdict = 'inconclusive on a shared server';
+  }
 }
 
 async function runPerf(openTab, base) {
@@ -1058,7 +1113,7 @@ async function runWatch(openTab, closeTab, base) {
   } catch (err) {
     report.watch.leftError = String(err?.message ?? err);
   }
-  await sleep(1500);
+  await sleep(LEAVE_MS);
   await closeTab(a);
 }
 

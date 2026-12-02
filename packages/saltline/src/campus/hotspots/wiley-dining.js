@@ -13,9 +13,9 @@
 import { BoxGeometry, Mesh, MeshBasicMaterial } from 'three';
 import { buildWalkTrees } from '../env/trees.js';
 import data from './data/alt-dorms-north.json';
-import { std, tex, inPoly } from './lib/common.js';
+import { std, tex, inPoly, rng } from './lib/common.js';
 import { kit, pbr, farTex, simplify } from './lib/g5-farwest-kit.js';
-import { siteMats, POFF, bikeRow } from './lib/alt-dorms-north-kit.js';
+import { siteMats, POFF, bikeRow, car, canvasTex } from './lib/alt-dorms-north-kit.js';
 import { clipX, rectRing } from './lib/alt-dorms-north-hall.js';
 
 export const ID = 'wiley-dining';
@@ -44,13 +44,15 @@ export async function build(G = {}) {
     ...site,
     brick: pbr('bricks085', { color: 0xd8907e, ns: 0.9 }),
     stone: pbr('concrete034', { color: 0xf4ecda, rough: 0.8, ns: 0.45 }),
-    roof: pbr('roofingtiles003', { color: 0x6e6862, ns: 0.8 }),
+    roof: (() => { const m = std({ map: tex('hifi/cary-quad/roof.jpg'), normalMap: tex('hifi/cary-quad/roof_n.jpg', { srgb: false }), color: 0x6a6b6e, roughness: 0.92 }); m.normalScale.set(0.6, -0.6); return m; })(), // dark grey shingle (photo)
     bronze: std({ color: 0x2f2c25, roughness: 0.45, metalness: 0.55 }),
-    pavR: std({ map: pv, color: 0xc0705c, roughness: 0.9, ...POFF }),
+    pavR: std({ map: pv, color: 0xd29684, roughness: 0.9, ...POFF }),
     pavT: std({ map: pv, color: 0xf2dcc0, roughness: 0.9, ...POFF }),
-    bed: site.mulch,
+    bed: std({ map: canvasTex(256, 256, (g) => { const R = rng(9); g.fillStyle = '#8a7a68'; g.fillRect(0, 0, 256, 256); for (let i = 0; i < 2200; i++) { const v = R(); g.fillStyle = `rgb(${100 + v * 70 | 0},${88 + v * 62 | 0},${72 + v * 52 | 0})`; g.fillRect(R() * 256, R() * 256, 2 + R() * 7, 1 + R() * 2); } }), roughness: 1, ...POFF }), // weathered shredded-bark mulch (photo: grey-tan)
     perennial: std({ color: 0x5c7a3a, roughness: 0.9 }),
-    bloom: std({ color: 0xc9808a, roughness: 0.8 }),
+    bloom: std({ color: 0xc08a90, roughness: 0.85 }), // sedum heads
+    carGlass: std({ color: 0x1f262c, roughness: 0.15, metalness: 0.4 }),
+    carR: std({ color: 0x7a1c1c, roughness: 0.35, metalness: 0.5 }), carW: std({ color: 0xd8d8d4, roughness: 0.35, metalness: 0.4 }), carK: std({ color: 0x2a2c30, roughness: 0.35, metalness: 0.5 }), carS: std({ color: 0x8d9094, roughness: 0.35, metalness: 0.6 }),
     pole: std({ color: 0x2a2b2c, roughness: 0.5, metalness: 0.5 }),
     ohd: std({ color: 0xc9c4b8, roughness: 0.6, metalness: 0.3 }),
     farHall: std({ map: farTex({ wall: '#8e4a3c', win: '#2e3a44', frame: '#d6cdb8', bay: 3.64, storey: EAVE, ww: 2.63, wh: 2.85, sill: 0.75 }), roughness: 0.9 }),
@@ -109,7 +111,7 @@ export async function build(G = {}) {
     buf.q(P(sa, ya, o0), P(sb, yb, o0), P(sb, yb, o1), P(sa, ya, o1), 1, 1);
   };
   // parapet gable above a face's wall top: stepped shoulders, brick field, limestone coping, finial
-  const gable = (f, ys, ya, { sh = 1.0, s0 = 0, s1 = f.L, ornament = false } = {}) => {
+  const gable = (f, ys, ya, { sh = 1.0, s0 = 0, s1 = f.L, ornament = false, bands = [], slot = false } = {}) => {
     const c = (s0 + s1) / 2, l = f.P(s0 + sh, ys), r = f.P(s1 - sh, ys), top = f.P(c, ya);
     const uv = (s, y) => [s * SB[0], y * SB[1]];
     B.brick.tri(l, r, top, uv(s0 + sh, ys), uv(s1 - sh, ys), uv(c, ya));
@@ -125,6 +127,13 @@ export async function build(G = {}) {
     K.blk(B.stone, f, c - 0.42, ya - 0.3, c + 0.42, ya + 0.55, -0.6, 0.18);
     K.blk(B.stone, f, c - 0.3, ya + 0.55, c + 0.3, ya + 1.05, -0.5, 0.1);
     { const p = f.P(c, 0, -0.2); K.cyl(B.stone, p[0], p[2], 0.3, ya + 1.05, ya + 1.35, 8, 0.12); }
+    // limestone bands across the brick triangle (photo: north / south gables), stopping short of the coping
+    const half = (y) => ((s1 - s0) / 2 - sh) * (1 - (y - ys) / (ya - ys)) - 0.25;
+    for (const t of bands) { const y = ys + (ya - ys) * t, w = half(y + 0.2); if (w > 0.4) K.blk(B.stone, f, c - w, y, c + w, y + 0.2, 0, 0.06); }
+    if (slot) { // tall narrow stone panel with a recessed vent slot under the finial
+      const yc = ys + (ya - ys) * 0.6; K.blk(B.stone, f, c - 0.42, yc - 1.1, c + 0.42, yc + 1.1, 0, 0.08);
+      K.blk(B.bronze, f, c - 0.13, yc - 0.75, c + 0.13, yc + 0.75, 0, 0.1);
+    }
     if (ornament) { // limestone cross panel: a tall frame with three square recesses, two framed arms (photo: west gable)
       const yc = ys + (ya - ys) * 0.42;
       K.blk(B.stone, f, c - 0.62, yc - 1.5, c + 0.62, yc + 1.5, 0, 0.1);
@@ -194,7 +203,7 @@ export async function build(G = {}) {
     // the arch stays below the frieze so the cornice runs unbroken (spandrels close up to the frieze)
     const { hole } = arch(f, a0, a1, lights, 0.75, 3.5, 1.25, EAVE - 0.45);
     brickFace(f, EAVE, { wins: side, holes: [hole], bands: BANDS });
-    gable(f, EAVE + 0.4, 11.9, { sh: 1.0 });
+    gable(f, EAVE + 0.4, 11.9, { sh: 1.0, bands: [0.18, 0.36], slot: true });
     for (const [a, b] of [[0, 1.0], [f.L - 1.0, f.L]]) K.blk(B.stone, f, a, 0, b, EAVE, 0, 0.12); // corner quoin piers, proud (GIS bumps)
     for (const xe of [x0, x1]) { // bay returns
       const g = faceAt([xe, z0], [xe, z1], [xe === x0 ? -1 : 1, 0]); brickFace(g, EAVE);
@@ -330,8 +339,12 @@ export async function build(G = {}) {
   // the planting bed between the west walks (photo foreground), perennial beds along the walks
   const bedW = [[-622.4, -140.6], [-626.5, -143.9], [-633.5, -147.4], [-633.5, -127.6], [-626.5, -131.1], [-622.4, -134.4]];
   K.fillPoly(B.bed, bedW, 0.055, 0.3);
-  const plant = (x, z) => { const s = 0.25 + R() * 0.25; K.box(R() < 0.35 ? B.bloom : B.perennial, x - s, 0, z - s, x + s, 0.25 + R() * 0.35, z + s, 1); };
-  for (let i = 0; i < 46; i++) { const x = -633 + R() * 10.5, z = -147 + R() * 19; if (inPoly(x, z, bedW)) plant(x, z); }
+  const plant = (x, z) => { // low perennial mound; a third are sedum with pink heads (photo foreground)
+    const r = 0.22 + R() * 0.2, h = 0.22 + R() * 0.25, y = yAt(x, z), top = Array.from({ length: 6 }, (_, i) => [x + Math.cos((i / 6) * 6.283) * r * 0.55, z + Math.sin((i / 6) * 6.283) * r * 0.55]);
+    K.cyl(B.perennial, x, z, r, y, y + h, 6, r * 0.55); K.fillPoly(B.perennial, top, y + h, 1);
+    if (R() < 0.35) { K.cyl(B.bloom, x, z, r * 0.6, y + h, y + h + 0.07, 6, r * 0.45); K.fillPoly(B.bloom, top.map(([a, b]) => [x + (a - x) * 0.8, z + (b - z) * 0.8]), y + h + 0.07, 1); }
+  };
+  for (let i = 0; i < 110; i++) { const x = -633 + R() * 10.5, z = -147 + R() * 19; if (inPoly(x, z, bedW)) plant(x, z); }
   K.shrubs([[-631, -139], [-631, -136], [-628.5, -141.5], [-628.5, -133.5], [-625.5, -137.5]], 0.6, 0.8);
   for (const [bx0, bz0, bx1, bz1] of [[-611, -160, -600.5, -153.5], [-611, -121.5, -600.5, -115], [-562.5, -117.6, -556.5, -113.2], [-586.4, -117.6, -577.4, -113.2], [-572.8, -117.6, -563.9, -113.2], [-546.2, -117.5, -540, -113.2], [-586.3, -163.0, -577.4, -162.2]]) {
     K.fillPoly(B.bed, rectRing(bx0, bz0, bx1, bz1), 0.055, 0.3);
@@ -350,7 +363,8 @@ export async function build(G = {}) {
   K.fillPoly(B.asph, LOT, 0.04, 0.3);
   for (let z = -158.5; z < -130; z += 2.7) { K.ribbon(B.paint, [[-523.4, z], [-518.2, z]], 0.1, 0.052, 1); K.ribbon(B.paint, [[-508.8, z], [-503.7, z]], 0.1, 0.052, 1); }
   K.fillPoly(B.asph, rectRing(-528.2, -129.0, -503.5, -124.0), 0.04, 0.3); // drive out to the south
-  for (const [x, z] of [[-521.5, -152], [-521.5, -146.6], [-506, -149.3], [-506, -138.5]]) K.box(R() < 0.5 ? B.bikeB : B.metal, x - 1.0, 0.35, z - 2.2, x + 1.0, 1.35, z + 2.2); // parked cars (blocky stand-ins)
+    { const cols = [B.carR, B.carW, B.carK, B.carS, B.bikeB, B.carW, B.carS];
+    for (const [x, z, a] of [[-521.0, -157.1, 0], [-521.0, -151.7, 0], [-521.0, -146.3, Math.PI], [-521.0, -138.2, 0], [-506.1, -154.4, Math.PI], [-506.1, -149.0, Math.PI], [-506.1, -140.9, 0], [-506.1, -132.8, Math.PI]]) car(B, x, yAt(x, z), z, a, cols[(R() * cols.length) | 0], B.carGlass); }
 
   // ---------- trees: the campus trees the loader hides around the court, plus the photo's big lawn trees ----------
   const solidsRings = [rectRing(HX0, HZ0, HX1, HZ1), rectRing(...NB), rectRing(...SBY), rectRing(-602.7, -155.7, HX0, -120.9), rectRing(-606, -146.4, -602.7, -128.6), E1, E2];

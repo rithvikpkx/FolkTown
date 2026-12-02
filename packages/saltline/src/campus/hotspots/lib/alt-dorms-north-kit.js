@@ -280,6 +280,18 @@ export function bikeRow(B, x0, z0, x1, z1, yAt, R, fill = 0.7, cols = null) {
 // pad-mounted AC / condenser unit
 export function condenser(B, x, y, z, w = 1.1, d = 1.1, h = 1.0) { aBox(B.metal, x - w / 2, y, z - d / 2, x + w / 2, y + h, z + d / 2, 1); vCyl(B.black, x, z, Math.min(w, d) * 0.38, y + h, y + h + 0.02, 10); }
 // dumpster with lid
+// parked car stand-in: body, glazed cabin, roof, wheels, lights. yaw = heading of the car's length (x + cos, z + sin)
+export function car(B, x, y, z, yaw, col, glass = B.black) {
+  const c = Math.cos(yaw), s = Math.sin(yaw), at = (u) => [x + c * u, z + s * u];
+  const box = (buf, u, hx, hz, y0, y1) => { const [px, pz] = at(u); rBox(buf, px, pz, hx, hz, -yaw, y + y0, y + y1, 1); };
+  box(col, 0, 2.25, 0.89, 0.3, 0.82); // body
+  box(col, 1.55, 0.7, 0.86, 0.82, 0.9); box(col, -1.75, 0.5, 0.86, 0.82, 0.92); // hood, trunk lip
+  box(glass, -0.15, 1.15, 0.8, 0.82, 1.3); // cabin glass
+  box(col, -0.2, 0.95, 0.76, 1.3, 1.4); // roof
+  for (const u of [-1.42, 1.38]) box(B.black, u, 0.34, 0.91, 0.0, 0.64); // wheels
+  box(B.black, 0, 2.27, 0.9, 0.3, 0.4); // rocker / bumpers
+  if (B.lamp) for (const sd of [-0.62, 0.62]) { const [px, pz] = at(2.255); rBox(B.lamp, px - s * sd, pz + c * sd, 0.02, 0.17, -yaw, y + 0.62, y + 0.74, 1); }
+}
 export function dumpster(B, x, y, z, yaw, col) { rBox(col, x, z, 0.95, 0.75, -yaw, y + 0.15, y + 1.3, 1); rBox(B.black, x, z, 0.98, 0.78, -yaw, y + 1.3, y + 1.38, 1); }
 // shrubs along a polyline (foundation planting), offset by `off` metres
 export function shrubLine(B, pts, yAt, R, { gap = 1.1, r = 0.45, mats = null, off = 0 } = {}) {

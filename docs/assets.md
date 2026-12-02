@@ -526,6 +526,8 @@ Reference photographs are used for comparison only and are not shipped. The sour
 - `reference/alt/ford/sources.txt`: Scholer Corporation, Flickr (woody86, studentlifeatpurdue), Purdue Exponent, Esri. All needs-clearance.
 - `reference/alt/cary-quad/sources.txt`: Purdue Exponent, Flickr, Purdue Housing, Esri. Needs-clearance unless marked otherwise there.
 - `reference/alt/hawkins/sources.txt`: Purdue Housing hero photo (housing.purdue.edu) and Esri World Imagery aerial. Both needs-clearance.
+- `reference/alt/union/sources.txt`: Esri aerial (needs-clearance) and the repo's existing Union photos: Herzog CC BY 4.0, Delso CC BY-SA 4.0, Amerique CC BY 3.0, Junkyardsparkle postcards public domain, and the Flickr and Street View frames (needs-clearance).
+- The Union textures are unchanged and already recorded in `docs/assets.md`. The new door, limestone-base and lamp details reuse existing materials or flat colours.
 
 ### dorms-sw (from `docs/alt/dorms-sw.md`)
 
@@ -1614,6 +1616,25 @@ sasaki-tss-cafe.jpg	https://www.sasaki.com/wp-content/uploads/2019/10/06-HR_Star
 sasaki-tss-green.jpg	https://www.sasaki.com/wp-content/uploads/2019/10/07-IMG_1951.jpg	Sasaki	needs-clearance
 sasaki-tss-storefront.jpg	https://www.sasaki.com/wp-content/uploads/2019/10/08-IMG_1960.jpg	Sasaki	needs-clearance
 vpsl-winifred.jpg	https://www.purdue.edu/vpsl/news/perspectives-stories/fall-2021/_images/winifred-parker-hall.jpg	Purdue University VPSL	needs-clearance
+```
+
+### union (14 files, 4 needs-clearance)
+
+```text
+Purdue Memorial Union + Union Club Hotel: comparison references (not shipped)
+union-aerial-esri-grid.jpg
+  Esri World Imagery tiles (server.arcgisonline.com), cropped x160..330, z140..340 at 4 px/m with a 10 m grid drawn on.
+  Author: Esri, Maxar and contributors. Licence: needs-clearance.
+Already in the repo, reused for comparison:
+  reference/hifi-v2/exteriors/union/01..08 + style-sheet.md (sources as listed in the style sheet):
+    01 south facade: Julian Herzog, Wikimedia Commons, CC BY 4.0
+    02 tower frontispiece: Diego Delso (DD02), Wikimedia Commons, CC BY-SA 4.0
+    03 doorway and steps, 04 statue pier: Flickr, needs-clearance
+    05 Union Club east: Diego Delso (DD33), Wikimedia Commons, CC BY-SA 4.0
+    06 porte-cochere straight on: Google Street View frame, needs-clearance
+    07 west terrace wing, 08 north facade: needs-clearance
+  reference/hifi/union/: see sources.json there (Junkyardsparkle postcards public domain; Herzog CC BY 4.0;
+    Amerique CC BY 3.0; Delso CC BY-SA 4.0).
 ```
 
 ### univ (9 files, 2 needs-clearance)

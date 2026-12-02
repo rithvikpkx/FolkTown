@@ -44,7 +44,7 @@ export async function build(G, zone) {
   const M = {
     brick: std({ map: brickMap, normalMap: brickN, color: 0xae6e5e, roughness: 0.92 }),
     brick3: std({ map: brickMap, normalMap: brickN, color: 0xa47264, roughness: 0.92 }),
-    lime: std({ map: tex('walk/walc/limestone-hifi.jpg'), color: 0xe2d8c2, roughness: 0.85 }),
+    lime: (() => { const m = tex('walk/walc/limestone-hifi.jpg'); return std({ map: m, color: 0xfbe8c4, emissive: 0x3a2c16, emissiveMap: m, roughness: 0.85 }); })(), // warm buff lift (photo piers read cream-buff, not olive)
     tile: std({ map: tileMap, normalMap: tileN, normalScale: { x: 1.3, y: 1.3 }, color: 0xf0ae94, roughness: 0.8 }),
     cap: std({ map: tileMap, color: 0xd09a80, roughness: 0.8 }),
     memb: std({ map: membraneTex(), roughness: 0.95 }),

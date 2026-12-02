@@ -40,14 +40,15 @@ export async function build(G, zone) {
   const R = rng(2014);
   const POFF = { polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 };
   const M = {
-    brick: std({ map: buffBrickTex(), color: 0xe4ddd6, roughness: 0.92 }),
-    lime: std({ map: tex('walk/walc/limestone-hifi.jpg'), color: 0xe8dfcc, roughness: 0.85 }),
+    brick: std({ map: buffBrickTex(), color: 0xae9a90, roughness: 0.92 }),
+    lime: std({ map: tex('walk/walc/limestone-hifi.jpg'), color: 0xdcd8d0, roughness: 0.85 }),
     memb: std({ map: membraneTex(), color: 0xe6e6e2, roughness: 0.95 }),
     win: std({ map: winAtlasW(), roughness: 0.06, metalness: 0.35, envMapIntensity: 1.4 }),
     cw: std({ map: cwTex(), roughness: 0.06, metalness: 0.4, envMapIntensity: 1.4 }),
     frame: std({ color: 0xa9aeb1, roughness: 0.4, metalness: 0.4 }),
     store: std({ color: 0x323b44, roughness: 0.08, metalness: 0.55, envMapIntensity: 1.3 }),
     soff: std({ color: 0xd9d6cf, roughness: 0.9 }),
+    soffD: std({ color: 0x86837d, roughness: 0.95 }),
     door: std({ map: doorTex('#a9aeb1'), roughness: 0.15, metalness: 0.45 }),
     panel: std({ map: panelTex(), color: 0xa9adb2, roughness: 0.45, metalness: 0.45, envMapIntensity: 1.0 }),
     seam: std({ map: seamTex(), roughness: 0.35, metalness: 0.5 }),
@@ -86,9 +87,9 @@ export async function build(G, zone) {
   };
   // storefront bay recessed RD behind the piers: light fascia panel, dark glass, mullions, optional door / sign
   const store = (f, x0, x1, { door = false, sign = false } = {}) => {
-    fRevY(B.soff, f, x0, x1, Y.b0, -0.35, -RD);
-    box(B.lime, f, x0, x1, -0.7, -0.5, 3.25, Y.b0);
-    fq(B.store, f, x0, 0, x1, 3.25, -RD); fq(B.soff, f, x0, 3.25, x1, Y.b0, -RD);
+    fRevY(B.soffD, f, x0, x1, Y.b0, -0.35, -RD);
+    box(B.lime, f, x0, x1, -0.62, -0.5, 3.45, Y.b0);
+    fq(B.store, f, x0, 0, x1, 3.25, -RD); fq(B.soffD, f, x0, 3.25, x1, Y.b0, -RD);
     const m = Math.max(2, Math.round((x1 - x0) / 1.6));
     for (let k = 0; k <= m; k++) { const x = x0 + ((x1 - x0) * k) / m; box(B.frame, f, x - 0.045, x + 0.045, -RD, -RD + 0.08, 0, 3.25, 1); }
     box(B.frame, f, x0, x1, -RD, -RD + 0.08, 2.55, 2.63, 1);

@@ -2,9 +2,12 @@
 // Flagship #4: 360° high-fidelity exterior + seamless walk-in 2-story High Bay Makerspace & 2nd-floor Design Studio mezzanine.
 // build(G, zone) -> { id, replaces, footprints, clear, group, solids, boxes, interiorBoxes, lights, navOpen, stats, update }.
 import { DoubleSide, MeshStandardMaterial } from 'three';
-import { Kit, materials, panelTex } from './lib/g4-west-kit.js';
+// alt/academic-eng round pass: own kit copy (photo-matched silver seam panels, horizontal-rib corrugated screen, red-brown
+// running-bond brick with normal maps), full-width S light shelves, stair glass only on the SE brick return, better far LOD.
+import { Kit, materials, brickRunTex, seamPanelTex, corrugTex } from './lib/alt-academic-eng-west-kit.js';
 import { clearArchGlassMaterial, parallaxGlassMaterial } from './lib/glass.js';
 import { createInterior } from './lib/interior-kit.js';
+import { fillPoly } from './lib/common.js';
 
 const ID = 'bechtel';
 const RING = [
@@ -12,7 +15,8 @@ const RING = [
   [-418.7, -9.4], [-386.5, -9.3], [-386.5, -10.7], [-382.2, -10.7],
   [-382.2, -42.9], [-416.5, -43.0],
 ];
-const H = 11.4, HF = 12.5, GB = 4.0, BAND = 4.8, FL2 = 8.1, BK = 1 / 1.5;
+const H = 11.4, HF = 12.5, GB = 4.0, BAND = 4.8, FL2 = 8.1, BK = 1 / 2.4;
+const VP = [-432, 4], VT = [-402, -18]; // hero viewpoint (photo 01, SW across 3rd St & Russell St)
 
 export async function build(G = {}, zone = {}) {
   void G; void zone;
@@ -20,11 +24,21 @@ export async function build(G = {}, zone = {}) {
   const stairGlass = parallaxGlassMaterial({ color: 0x6f8798, room: [3.2, 3.6, 4.5], lit: 0.62, strength: 0.95, fresnel: 1.2, seed: 71, name: 'bechtel_stair_glass' });
   const slotGlass = parallaxGlassMaterial({ color: 0x5c7282, room: [2.8, 3.8, 5.0], lit: 0.52, strength: 0.9, fresnel: 1.15, seed: 73, name: 'bechtel_slot_glass' });
 
+  // photo-matched textures (02/03/04/05/06): bright silver composite rainscreen in 2.0 x 1.33 m panels with dark reveals,
+  // charcoal grey pier panels, mid-grey horizontal-rib corrugated rooftop screen, red-brown modular brick with grey mortar
+  const PAN = seamPanelTex({ key: 'bidcPanel', base: [204, 208, 212], tile: 4, pw: 2, ph: 4 / 3, vary: 5, seed: 6 });
+  const PIER = seamPanelTex({ key: 'bidcPier', base: [62, 66, 72], tile: 4, pw: 1, ph: 1, vary: 4, seed: 9 });
+  const COR = corrugTex({ key: 'bidcScreen', base: [148, 154, 160], tile: 4, period: 0.16, horiz: true, lap: 1 });
+  const ENC = corrugTex({ key: 'bidcEncl', base: [212, 216, 218], tile: 4, period: 0.12, horiz: true, lap: 2 });
+  const BRK = brickRunTex({ key: 'bidc', seed: 77, mortar: [150, 146, 140], pal: [[148, 72, 56], [134, 64, 50], [160, 82, 62], [124, 60, 48], [152, 78, 60], [140, 70, 54], [166, 90, 70], [118, 58, 46]] });
   const M = materials({
-    corrugated: new MeshStandardMaterial({ side: DoubleSide, map: panelTex({ base: [170, 175, 180], pw: 4.0, ph: 0.4, ribs: 4, seed: 8 }), metalness: 0.58, roughness: 0.36 }),
-    panelBig: new MeshStandardMaterial({ side: DoubleSide, map: panelTex({ base: [200, 205, 210], pw: 1.8, ph: 2.0, seed: 6 }), metalness: 0.52, roughness: 0.34 }),
-    pier: new MeshStandardMaterial({ side: DoubleSide, map: panelTex({ base: [45, 49, 54], pw: 1.0, ph: 1.0, seed: 9 }), metalness: 0.35, roughness: 0.52 }),
+    brickDeep: new MeshStandardMaterial({ side: DoubleSide, map: BRK.map, normalMap: BRK.normal, roughness: 0.9 }),
+    corrugated: new MeshStandardMaterial({ side: DoubleSide, map: COR.map, normalMap: COR.normal, metalness: 0.5, roughness: 0.42 }),
+    encl: new MeshStandardMaterial({ side: DoubleSide, map: ENC.map, normalMap: ENC.normal, metalness: 0.35, roughness: 0.45 }),
+    panelBig: new MeshStandardMaterial({ side: DoubleSide, map: PAN.map, normalMap: PAN.normal, metalness: 0.45, roughness: 0.36 }),
+    pier: new MeshStandardMaterial({ side: DoubleSide, map: PIER.map, normalMap: PIER.normal, metalness: 0.35, roughness: 0.5 }),
     fasc: new MeshStandardMaterial({ side: DoubleSide, color: 0xd0d5da, metalness: 0.42, roughness: 0.34 }),
+    stairFrame: new MeshStandardMaterial({ side: DoubleSide, color: 0x3a3e44, metalness: 0.45, roughness: 0.45 }),
     glassCw: clearGlass,
     glassStair: stairGlass,
     glassSlot: slotGlass,
@@ -110,7 +124,7 @@ export async function build(G = {}, zone = {}) {
     const p = S.P(11.4, (GB + BAND) / 2 + 0.02, 0.17);
     k.sign('BECHTEL INNOVATION DESIGN CENTER', {
       x: p[0], y: p[1], z: p[2], n: S.n, w: 18.8,
-      opts: { font: 'bold 118px Arial, Helvetica, sans-serif', color: '#eef2f5', spacing: 26, h: 150 },
+      opts: { font: '500 112px Arial, Helvetica, sans-serif', color: '#e8ecf0', spacing: 38, h: 150 },
     });
   }
 
@@ -148,6 +162,11 @@ export async function build(G = {}, zone = {}) {
         // outrigger side brackets
         for (const s of [a, (a + b) / 2, b]) k.slab('fasc', S, s - 0.04, y - 0.08, s + 0.04, y + 0.06, 0.18, 1.04);
       }
+    }
+    // 2026 street view (06): slim continuous slatted light shelves across the remaining 6 bays at the two upper transoms
+    for (const y of [6.86, 10.26]) {
+      for (let bl = 0; bl < 3; bl++) { const o = 0.26 + bl * 0.17; k.slab('fasc', S, 2 * bw + 0.1, y - 0.015, 30.1, y + 0.035, o, o + 0.11); }
+      for (let i = 2; i <= 8; i++) { const s = i * bw; k.slab('alum', S, s - 0.035, y - 0.1, s + 0.035, y + 0.04, 0.18, 0.8); }
     }
   }
 
@@ -321,7 +340,7 @@ export async function build(G = {}, zone = {}) {
     const enc = [[ex0, ez0], [ex1, ez0], [ex1, ez1], [ex0, ez1]];
     for (let i = 0; i < 4; i++) {
       const f = k.face(enc[i], enc[(i + 1) % 4], enc);
-      k.wall('corrugated', f, 0.05, 2.35, A);
+      k.wall('encl', f, 0.05, 2.35, A);
       k.slab('alum', f, 0, 2.32, f.L, 2.42, -0.05, 0.05);
     }
     k.bikeRack(-416.5, -45.2, 0, 1, 5, 0.72);
@@ -337,41 +356,39 @@ export async function build(G = {}, zone = {}) {
     // SE brick return facing South (x: -386.5..-382.2, z = -10.7) with 3-storey 5-tier corner glass stair tower
     const seS = k.face([-386.5, -10.7], [-382.2, -10.7], RING);
     const sE0 = k.sAt(seS, -382.2, -10.7);
-    const glS = sE0 > 2 ? [seS.L - 2.25, seS.L - 0.15] : [0.15, 2.25];
-    k.wall('brickDeep', seS, 0, H + 0.4, BK, [[glS[0], 0.2, glS[1], H - 0.3]]);
-    k.quad(k.b('glassStair'), seS, glS[0], 0.2, glS[1], H - 0.3, -0.12);
-    for (let t = 0; t <= 5; t++) {
-      const y = 0.2 + ((H - 0.5) * t) / 5;
-      k.slab('alum', seS, glS[0], y - 0.04, glS[1], y + 0.04, -0.16, 0.02);
+    const glS = sE0 > 2 ? [seS.L - 2.6, seS.L - 0.35] : [0.35, 2.6];
+    // photo 05: one tall 9-tier dark-framed stair window in the S brick return, ending ~0.6 m under the coping
+    k.wall('brickDeep', seS, 0, H + 0.4, BK, [[glS[0], 0.25, glS[1], H - 0.45]]);
+    k.quad(k.b('glassStair'), seS, glS[0], 0.25, glS[1], H - 0.45, -0.16);
+    for (let t = 0; t <= 9; t++) {
+      const y = 0.25 + ((H - 0.7) * t) / 9;
+      k.slab('stairFrame', seS, glS[0], y - 0.04, glS[1], y + 0.04, -0.2, 0.0);
     }
-    k.slab('alum', seS, glS[0] - 0.04, 0.2, glS[0] + 0.04, H - 0.3, -0.16, 0.02);
-    k.slab('alum', seS, glS[1] - 0.04, 0.2, glS[1] + 0.04, H - 0.3, -0.16, 0.02);
-    k.slab('trim', seS, -0.05, H + 0.35, seS.L + 0.05, H + 0.55, -0.25, 0.08);
+    k.slab('stairFrame', seS, glS[0] - 0.05, 0.25, glS[0] + 0.05, H - 0.45, -0.2, 0.02);
+    k.slab('stairFrame', seS, glS[1] - 0.05, 0.25, glS[1] + 0.05, H - 0.45, -0.2, 0.02);
+    k.slab('stairFrame', seS, (glS[0] + glS[1]) / 2 - 0.03, 0.25, (glS[0] + glS[1]) / 2 + 0.03, H - 0.45, -0.2, -0.04);
+    k.slab('stairFrame', seS, glS[0] - 0.05, 0.12, glS[1] + 0.05, 0.25, -0.2, 0.06); // sill
+    k.slab('alum', seS, -0.05, H + 0.35, seS.L + 0.05, H + 0.55, -0.25, 0.08); // metal coping
 
-    // East brick wall (x = -382.2, z = -10.7..-42.9) — SE corner glass stair tower return + 3-slot tall window group (photo 05)
+    // East brick wall (x = -382.2, z = -10.7..-42.9) — stair exit door + 3-slot tall window group + 2 north windows (photo 05)
     const E = k.face([-382.2, -10.7], [-382.2, -42.9], RING);
     const sAtS = k.sAt(E, -382.2, -10.7);
     const fromSE = sAtS < 1 ? (d) => d : (d) => E.L - d;
     const rngE = (d0, d1) => { const a = fromSE(d0), b = fromSE(d1); return [Math.min(a, b), Math.max(a, b)]; };
 
-    const [st0, st1] = rngE(0.15, 2.45); // SE corner glass stair tower east face
     const [d0, d1] = rngE(4.0, 5.8);     // SE stair exit door
     const slots = [9.2, 10.2, 11.2].map((d) => { const [a, b] = rngE(d - 0.32, d + 0.32); return [a, 5.6, b, 10.4]; }); // 3-slot tall window group
     const northWins = [22.0, 26.5].map((d) => { const [a, b] = rngE(d - 0.85, d + 0.85); return [a, 5.6, b, 8.2]; });
-    const eHoles = [[st0, 0.2, st1, H - 0.3], [d0, 0, d1, 2.4], ...slots, ...northWins];
+    const eHoles = [[d0, 0, d1, 2.4], ...slots, ...northWins];
 
     k.wall('brickDeep', E, 0, H + 0.4, BK, eHoles);
-    k.quad(k.b('glassStair'), E, st0, 0.2, st1, H - 0.3, -0.12);
-    for (let t = 0; t <= 5; t++) {
-      const y = 0.2 + ((H - 0.5) * t) / 5;
-      k.slab('alum', E, st0, y - 0.04, st1, y + 0.04, -0.16, 0.02);
-    }
-    k.slab('alum', E, st0 - 0.04, 0.2, st0 + 0.04, H - 0.3, -0.16, 0.02);
-    k.slab('alum', E, st1 - 0.04, 0.2, st1 + 0.04, H - 0.3, -0.16, 0.02);
-    k.win(E, d0, 0, d1, 2.4, { dep: 0.14, cols: 2, sill: null, glass: 'glassDark' });
-    for (const sl of slots) k.win(E, sl[0], sl[1], sl[2], sl[3], { dep: 0.18, cols: 1, rows: 3, sill: 'trim', glass: 'glassSlot' });
-    for (const w of northWins) k.win(E, w[0], w[1], w[2], w[3], { dep: 0.18, cols: 2, rows: 2, sill: 'trim', glass: 'glassSlot' });
-    k.slab('trim', E, -0.05, H + 0.35, E.L + 0.05, H + 0.55, -0.25, 0.08);
+    // soldier-course band at the floor-2 line and a recessed brick plinth course
+    k.slab('brickDeep', E, 0, 4.3, E.L, 4.52, 0, 0.03, BK);
+    k.slab('pier', E, 0, 0, E.L, 0.4, 0, 0.03, A);
+    k.win(E, d0, 0, d1, 2.4, { dep: 0.14, cols: 2, sill: null, glass: 'glassDark', frame: 'stairFrame' });
+    for (const sl of slots) k.win(E, sl[0], sl[1], sl[2], sl[3], { dep: 0.2, cols: 1, rows: 3, sill: 'alum', glass: 'glassSlot', frame: 'stairFrame' });
+    for (const w of northWins) k.win(E, w[0], w[1], w[2], w[3], { dep: 0.2, cols: 2, rows: 2, sill: 'alum', glass: 'glassSlot', frame: 'stairFrame' });
+    k.slab('alum', E, -0.05, H + 0.35, E.L + 0.05, H + 0.55, -0.25, 0.08);
   }
 
   // ================================================================
@@ -787,12 +804,20 @@ export async function build(G = {}, zone = {}) {
   // ================================================================
   // 8. FAR LOD
   // ================================================================
-  k.prism('panelBig', RING, 0, HF, A, { far: true });
+  // brick mass (N/E/NW) with corrugated screen band, silver W rainscreen + clerestory, S/W1 curtain wall, roof + monitor
+  k.prism('brickDeep', RING, 0, 9.2, BK, { far: true, top: false });
+  k.prism('corrugated', RING, 9.2, HF - 0.3, A, { far: true, top: false });
+  fillPoly(k.f('roofFlat'), RING, HF - 0.3, 0.3);
   {
-    const B = k.f('glassStair'), P = S.P;
+    const B = k.f('glassStair'), P = S.P, Pn = k.f('panelBig'), o = 0.06;
+    const fq = (Bq, f, s0, y0, s1, y1) => k.quad(Bq, f, s0, y0, s1, y1, o, Bq === B ? 0.33 : A);
     B.q(P(1.3, BAND, 0.05), P(30.2, BAND, 0.05), P(30.2, H, 0.05), P(1.3, H, 0.05));
     B.q(P(1.3, 0, 0.05), P(30.2, 0, 0.05), P(30.2, GB, 0.05), P(1.3, GB, 0.05));
     k.f('charcoal').q(P(0, GB, 0.06), P(30.2, GB, 0.06), P(30.2, BAND, 0.06), P(0, BAND, 0.06));
+    k.f('pier').q(P(0, 0, 0.06), P(1.3, 0, 0.06), P(1.3, GB, 0.06), P(0, GB, 0.06));
+    fq(Pn, S, 0, H, L, HF - 0.3); fq(Pn, S, 30.2, 0, L, H); fq(Pn, S, 0, BAND, 1.3, H);
+    fq(B, W1, 0, BAND, W1.L, H); fq(Pn, W1, 0, H, W1.L, HF - 0.3); fq(k.f('pier'), W1, 0, 0, W1.L, BAND);
+    fq(Pn, W2, 0, 0, W2.L, 8.3); fq(B, W2, 0.2, 8.3, W2.L - 0.9, 11.25); fq(Pn, W2, 0, 11.25, W2.L, HF - 0.3);
   }
   k.prism('glassStair', MON, HF, HF + 1.95, 1, { far: true });
 
@@ -812,6 +837,7 @@ export async function build(G = {}, zone = {}) {
     lights: fin.lights,
     navOpen: fin.navOpen,
     stats: { tris: tris + fin.tris, trisFar, draws: draws + K.group.children.length, drawsFar },
+    view: { x: VP[0], z: VP[1], yaw: Math.atan2(-(VT[0] - VP[0]), -(VT[1] - VP[1])) },
     update() {},
   };
 }

@@ -1,0 +1,12 @@
+{
+  "w-hagle-hero": { "x": -442, "eye": 1.6, "z": -10, "tx": -408, "ty": 9.5, "tz": 21, "fov": 75 },
+  "w-hagle-west": { "x": -440, "eye": 1.7, "z": 32, "tx": -418, "ty": 9, "tz": 24, "fov": 70 },
+  "w-hagle-se": { "x": -373, "eye": 1.7, "z": 54, "tx": -394, "ty": 8, "tz": 32, "fov": 72 },
+  "w-hagle-aerial": { "x": -470, "eye": 70, "z": -60, "tx": -402, "ty": 0, "tz": 5, "fov": 55 },
+  "w-hagle-far": { "x": -700, "eye": 40, "z": -150, "tx": -402, "ty": 8, "tz": 20, "fov": 40 },
+  "w-bechtel-sw": { "x": -440, "eye": 1.7, "z": 6, "tx": -405, "ty": 6, "tz": -16, "fov": 70 },
+  "w-bechtel-se": { "x": -372, "eye": 1.7, "z": 4, "tx": -392, "ty": 6, "tz": -20, "fov": 70 },
+  "w-bechtel-west": { "x": -440, "eye": 1.7, "z": -50, "tx": -418, "ty": 6, "tz": -26, "fov": 66 },
+  "w-bechtel-north": { "x": -400, "eye": 1.7, "z": -66, "tx": -400, "ty": 6, "tz": -43, "fov": 72 },
+  "w-bechtel-ne": { "x": -366, "eye": 1.7, "z": -60, "tx": -386, "ty": 6, "tz": -36, "fov": 70 }
+}

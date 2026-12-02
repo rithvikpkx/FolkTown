@@ -1,0 +1,63 @@
+{
+ "vet-hospital-entb": {
+  "h": "vet-hospital",
+  "cam": "28,1.7,882.3,60.5,4.5,883.1",
+  "fov": 62,
+  "size": 900
+ },
+ "vet-hospital-garden": {
+  "h": "vet-hospital",
+  "cam": "19.3,4,871.5,52.9,3,887.3",
+  "fov": 64,
+  "size": 900
+ },
+ "vet-hospital-aerial": {
+  "h": "vet-hospital",
+  "cam": "20.1,28,795.5,82.9,0,887.1",
+  "fov": 60,
+  "size": 900
+ },
+ "vet-hospital-corner": {
+  "h": "vet-hospital",
+  "cam": "38.3,1.7,786.9,71.8,6,809.8",
+  "fov": 62,
+  "size": 900
+ },
+ "vet-hospital-north": {
+  "h": "vet-hospital",
+  "cam": "69.5,1.7,779.7,68.9,5,803.5",
+  "fov": 62,
+  "size": 900
+ },
+ "vet-hospital-park": {
+  "h": "vet-hospital",
+  "cam": "38.9,1.7,846,64.2,5,846.6",
+  "fov": 64,
+  "size": 900
+ },
+ "vet-hospital-south": {
+  "h": "vet-hospital",
+  "cam": "94.7,40,1017.4,87,0,922.2",
+  "fov": 60,
+  "size": 900
+ },
+ "vet-hospital-addl": {
+  "h": "vet-hospital",
+  "cam": "-141.6,1.7,946.6,-162.4,4,976.1",
+  "fov": 62,
+  "size": 900
+ },
+ "vet-hospital-overview": {
+  "h": "vet-hospital",
+  "cam": "-88.8,150,747.8,26.3,0,950.7",
+  "fov": 60,
+  "size": 900
+ },
+ "vet-hospital-far": {
+  "h": "vet-hospital",
+  "cam": "20.1,28,795.5,82.9,0,887.1",
+  "fov": 60,
+  "q": "&far=1",
+  "size": 900
+ }
+}

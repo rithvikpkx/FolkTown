@@ -95,7 +95,18 @@ function lodPump(near, far) {
   return pump;
 }
 
+// team world: terrain-aware placement. The site sits on the upper terrace (~11.5 m) above the Mollenkopf/FPC forecourt (~6.6 m);
+// the loader's generic lift flattened the module's whole 30 m bbox to the pedestal height, burying the west half of the FPC
+// pavilion front. Now only a disc under the pad/bed/shrubs is flattened; walks and railings drape on the terrain.
+const dense = (pts, step = 2) => { const o = [pts[0]]; for (let i = 1; i < pts.length; i++) { const a = pts[i - 1], b = pts[i], n = Math.max(1, Math.ceil(Math.hypot(b[0] - a[0], b[1] - a[1]) / step)); for (let k = 1; k <= n; k++) o.push([a[0] + (b[0] - a[0]) * k / n, a[1] + (b[1] - a[1]) * k / n]); } return o; };
+function drape(obj, T) { // add the terrain height to every vertex (world xz: the group sits at the origin)
+  obj.traverse((o) => { const p = o.isMesh && o.geometry?.attributes?.position; if (!p) return; for (let i = 0; i < p.count; i++) p.setY(i, p.getY(i) + T.heightAt(p.getX(i), p.getZ(i))); p.needsUpdate = true; o.geometry.computeBoundingBox(); o.geometry.computeBoundingSphere(); });
+}
+
 export async function build(G = {}, zone) {
+  const T = G.terrain && !G.terrain.flat ? G.terrain : null;   // team world
+  const Y0 = T ? T.footprintBaseY(oct(...PLINTH[0].slice(1))) : 0;
+  if (T && T.flattenPoly) { const d = []; for (let a = 0; a < 360; a += 15) { const q = (a * Math.PI) / 180; d.push([C[0] + 0.4 + Math.cos(q) * 10.2, C[1] + 0.3 + Math.sin(q) * 10.2]); } T.flattenPoly(d, Y0, 4); }
   const group = new Group(); group.name = ID;
   const near = new Group(), far = new Group(); near.name = 'statue-near'; far.name = 'statue-far'; far.visible = false;
   const ground = new Group(); ground.name = 'statue-ground';
@@ -133,9 +144,9 @@ export async function build(G = {}, zone) {
   for (let a = A0; a <= A1; a += 6) bed.push(at(a, rOut(a)));
   for (let a = A1; a >= A0; a -= 6) bed.push(at(a, RIN - 0.1));
   fillPoly(B.mulch, bed, 0.045, 0.5);
-  ribbon(B.walk, [[-258.9, -800.5], [-259.8, -804.3], [-268.5, -840.0]], 2.7, 0.035, 0.5);   // John R. Wooden Dr east sidewalk (OSM 1073224742)
-  ribbon(B.walk, [[-261.0, -804.3], [-240.7, -803.9], [-232.3, -803.8]], 2.4, 0.034, 0.5);  // footway east to the plaza stairs (OSM 945019084)
-  ribbon(B.walk, [[-252.0, -827.7], [-245.1, -821.0], [-237.0, -816.2], [-228.8, -812.8]], 2.0, 0.033, 0.5); // curved path (OSM 945019085)
+  ribbon(B.walk, dense([[-258.9, -800.5], [-259.8, -804.3], [-268.5, -840.0]]), 2.7, 0.035, 0.5);   // John R. Wooden Dr east sidewalk (OSM 1073224742)
+  ribbon(B.walk, dense([[-261.0, -804.3], [-240.7, -803.9], [-232.3, -803.8]]), 2.4, 0.034, 0.5);  // footway east to the plaza stairs (OSM 945019084)
+  ribbon(B.walk, dense([[-252.0, -827.7], [-245.1, -821.0], [-237.0, -816.2], [-228.8, -812.8]]), 2.0, 0.033, 0.5); // curved path (OSM 945019085)
   // --- round clipped shrubs lining both edges of the crescent (spacing ~1.3 m)
   const R = (() => { let s = 99; return () => ((s = (s * 16807) % 2147483647) / 2147483647); })();
   const green = () => { const k = 0.75 + R() * 0.4; return [0.085 * k, 0.16 * k, 0.055 * k]; };
@@ -190,11 +201,16 @@ export async function build(G = {}, zone) {
     near.add(place(s0, off)); far.add(place(s1, off));
   }
   group.add(lodPump(near, far));
+  if (T) { // team world: ground pieces and railings drape; pedestal, figure, shrubs and light stand on the flattened pad at Y0
+    drape(ground, T);
+    for (const ch of near.children) if (ch.isMesh && ch.material === B.metal.mat) drape(ch, T); else ch.position.y += Y0;
+    for (const ch of far.children) ch.position.y += Y0;
+  }
 
   const solids = [oct(...PLINTH[0].slice(1)), [[LP[0] - 0.18, LP[1] - 0.18], [LP[0] + 0.18, LP[1] - 0.18], [LP[0] + 0.18, LP[1] + 0.18], [LP[0] - 0.18, LP[1] + 0.18]]];
   const draws = (g) => { let n = 0; g.traverse((o) => { if (o.isMesh && o.name !== 'statue-lod-pump') n++; }); return n; };
   return {
-    id: ID, group, solids,
+    id: ID, group, solids, terrainAware: !!T,
     update() {},
     stats: { tris: trisGround + trisNear, trisFar: trisGround + trisFar, drawsNear: draws(ground) + draws(near), drawsFar: draws(ground) + draws(far), source, centre: C },
   };

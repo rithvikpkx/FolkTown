@@ -84,9 +84,11 @@ export function terrainHeightTexture(terrain) {
 export function buildGrass(zone, opts = {}) {
   const mask = getMask(zone);
   const TR = opts.terrain, hTex = terrainHeightTexture(TR);
+  const ng = opts.noGrass ? noGrassMask(opts.noGrass) : null;   // team world: hotspot paving
   const u = {
     uCam: { value: new Vector3() }, uTime: { value: 0 },
     uMask: { value: mask.texture }, uOrg: { value: mask.origin }, uSize: { value: mask.size },
+    ...(ng ? { uNG: { value: ng.tex }, uNGOrg: { value: ng.org }, uNGSize: { value: ng.size } } : {}),
     uFar: { value: opts.far ?? 22 }, uY: { value: zone.ground?.heights?.[0] ?? 0 },
     uHgt: { value: hTex }, uHOrg: { value: new Vector2(TR?.x0 ?? 0, TR?.z0 ?? 0) },
     uHCell: { value: new Vector2(TR?.dx ?? 1, TR?.dz ?? 1) }, uHN: { value: new Vector2(TR?.nx ?? 1, TR?.nz ?? 1) },
@@ -97,7 +99,7 @@ export function buildGrass(zone, opts = {}) {
     Object.assign(s.uniforms, u);
     s.vertexShader = s.vertexShader
       .replace('#include <common>', `#include <common>
-        uniform vec3 uCam; uniform float uTime, uFar, uY; uniform sampler2D uMask; uniform vec2 uOrg, uSize;
+        uniform vec3 uCam; uniform float uTime, uFar, uY; uniform sampler2D uMask; uniform vec2 uOrg, uSize;${ng ? '\n        uniform sampler2D uNG; uniform vec2 uNGOrg, uNGSize;' : ''}
         attribute vec2 aCell; varying float vT; varying vec3 vTint;
         ${hTex ? 'uniform sampler2D uHgt; uniform vec2 uHOrg, uHCell, uHN;\n        float terrainY(vec2 p){ return texture2D(uHgt, ((p - uHOrg) / uHCell + 0.5) / uHN).r; }' : 'float terrainY(vec2 p){ return 0.0; }'}
         vec3 h3(vec2 p){ vec3 q = fract(vec3(p.xyx) * vec3(0.1031, 0.1030, 0.0973)); q += dot(q, q.yzx + 33.33); return fract((q.xxy + q.yzz) * q.zyx); }
@@ -114,6 +116,7 @@ export function buildGrass(zone, opts = {}) {
         float fade = 1.0 - smoothstep(uFar * 0.8, uFar, d);
         vec4 mk = texture2D(uMask, (wpos - uOrg) / uSize);
         float ok = 1.0 - smoothstep(0.03, 0.14, max(max(mk.r, mk.g), mk.b));
+        ${ng ? 'vec2 ngUv = (wpos - uNGOrg) / uNGSize; if (ngUv.x > 0.0 && ngUv.y > 0.0 && ngUv.x < 1.0 && ngUv.y < 1.0) ok *= 1.0 - step(0.25, texture2D(uNG, ngUv).r);' : ''}
         float patch_ = 0.55 + 0.9 * vnz(wpos * 0.13);
         float hgt = (0.11 + 0.15 * r.z + (r2.y > 0.96 ? 0.16 : 0.0)) * patch_ * fade * keep * ok;
         float bid = position.z;
@@ -136,7 +139,7 @@ export function buildGrass(zone, opts = {}) {
         vec3 gBase = mix(vec3(0.030, 0.095, 0.014), vec3(0.09, 0.07, 0.02), ${(opts.dry ?? 0).toFixed(2)}), gTip = mix(vec3(0.19, 0.40, 0.075), vec3(0.42, 0.34, 0.14), ${(opts.dry ?? 0).toFixed(2)});
         diffuseColor.rgb = mix(gBase, gTip, vT) * vTint * (0.65 + 0.35 * vT);`);
   };
-  mat.customProgramCacheKey = () => 'campus_grass_v2' + (opts.dry ?? 0) + (hTex ? 't' : '');
+  mat.customProgramCacheKey = () => 'campus_grass_v2' + (opts.dry ?? 0) + (hTex ? 't' : '') + (ng ? 'n' : '');
   const mesh = new Mesh(tuftGeometry(), mat);
   mesh.name = 'campus_grass';
   mesh.frustumCulled = false;
@@ -145,8 +148,37 @@ export function buildGrass(zone, opts = {}) {
   mesh.update = (camera, time) => {
     u.uCam.value.copy(camera.position);
     u.uTime.value = time;
+    if (ng) ng.update(camera.position);
   };
   return mesh;
+}
+
+// team world: camera-local "no grass" mask for hotspot paving (opts.noGrass() -> [[x,z]...] polygons, e.g. module plaza pads).
+// A 64 m window at 0.5 m/px, redrawn on a 2D canvas when the camera moves 8 m or the polygon list grows (deferred modules).
+function noGrassMask(list) {
+  const N = 128, S = 64, cv = document.createElement('canvas'); cv.width = cv.height = N;
+  const c = cv.getContext('2d'), tex = new CanvasTexture(cv);
+  tex.flipY = false; tex.generateMipmaps = false; tex.minFilter = tex.magFilter = LinearFilter; tex.wrapS = tex.wrapT = ClampToEdgeWrapping;
+  const org = new Vector2(1e9, 1e9), size = new Vector2(S, S);
+  let len = -1;
+  const draw = (cx, cz) => {
+    const polys = list() || [];
+    org.set(Math.round(cx) - S / 2, Math.round(cz) - S / 2); len = polys.length;
+    c.setTransform(1, 0, 0, 1, 0, 0); c.fillStyle = '#000'; c.fillRect(0, 0, N, N);
+    c.setTransform(N / S, 0, 0, N / S, -org.x * N / S, -org.y * N / S);
+    c.fillStyle = c.strokeStyle = '#fff'; c.lineWidth = 0.7; c.lineJoin = 'round';
+    for (const p of polys) {
+      if (!p || p.length < 3) continue;
+      let a = 1e9, b = 1e9, e = -1e9, f = -1e9; for (const q of p) { a = Math.min(a, q[0]); b = Math.min(b, q[1]); e = Math.max(e, q[0]); f = Math.max(f, q[1]); }
+      if (e < org.x || a > org.x + S || f < org.y || b > org.y + S) continue;
+      c.beginPath(); p.forEach((q, i) => c[i ? 'lineTo' : 'moveTo'](q[0], q[1])); c.closePath(); c.fill(); c.stroke();
+    }
+    tex.needsUpdate = true;
+  };
+  return {
+    tex, org, size,
+    update(p) { if (Math.abs(p.x - org.x - S / 2) > 8 || Math.abs(p.z - org.y - S / 2) > 8 || (list() || []).length !== len) draw(p.x, p.z); },
+  };
 }
 
 /* ------------------------------------------------------------------ trees */

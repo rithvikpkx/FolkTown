@@ -274,7 +274,7 @@ export async function build(G = {}) {
   group.add(lodPump(near, far, C, 320));
   const vx = -262, vz = -790, tx = -226, tz = -846;
   return {
-    id: ID, group, terrainAware: true, solids,
+    id: ID, group, terrainAware: true, solids, noGrass: [COURT.map(W)], // team world: forecourt paving keeps the grass tufts off
     clear: [RAW, COURT.map(W)], footprints: [RAW], replaces: ['way/128488700'],
     view: { x: vx, z: vz, yaw: Math.atan2(-(tx - vx), -(tz - vz)) },
     update() {},

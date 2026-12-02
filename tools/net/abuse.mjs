@@ -1503,62 +1503,163 @@ async function caseHonest(x) {
   );
 }
 
+/** Sprint speeds are measured over windows of at least this many ticks (half a second). */
+const SPEED_WINDOW_TICKS = 30;
+/** How close to the sprint speed the honest leg must run, and how far any run may beat it. */
+const SPEED_TOLERANCE = 0.03;
+/** A step between two snapshots may beat the sprint speed by the tolerance plus this, m. */
+const SPEED_STEP_SLACK_M = 0.05;
+/** How long each leg runs, ms. */
+const SPEED_LEG_MS = 1500;
+/** Commands the honest leg keeps ahead of the server's tick, as a real client's lead does. */
+const SPEED_LEAD = 4;
+/**
+ * The flood leg's sideways move. With 1 forward it is the longest move the codec carries (76/127
+ * by 1, length 1.17) that sprints both before and after the sim caps the move at length 1:
+ * uncapped it would run at 1.17 times the sprint speed.
+ */
+const FLOOD_MOVE_X = 76 / 127;
+
+/**
+ * Runs `p` for SPEED_LEG_MS at `yaw` with `moveX` sideways, 1 forward and SPRINT, and returns its
+ * snapshots ({tick, x, z, ground, seg}; seg counts teleports). The honest pace is one command per
+ * tick, SPEED_LEAD ahead; the flood is 8 commands every 16 ms.
+ */
+async function sprintLeg(p, yaw, moveX, flood) {
+  const samples = [];
+  let seg = 0;
+  p.onSnapshot = (q) => {
+    if (q.snap.teleport) seg++;
+    if (!q.hasOwn) return;
+    const pos = q.own.pos;
+    samples.push({ tick: q.tick, x: pos.x, z: pos.z, ground: q.own.onGround, seg });
+  };
+  const fill = (c) => {
+    c.moveX = moveX;
+    c.moveZ = 1;
+    c.yaw = yaw;
+    c.buttons = Btn.SPRINT;
+  };
+  const start = performance.now();
+  let sent = 0;
+  const send = () => {
+    if (flood) {
+      p.sendCommands(8, fill);
+      return;
+    }
+    const due = SPEED_LEAD + Math.floor(((performance.now() - start) * TICK_HZ) / 1000) - sent;
+    const n = Math.min(due, 8);
+    if (n > 0) {
+      p.sendCommands(n, fill);
+      sent += n;
+    }
+  };
+  send();
+  const stop = p.every(flood ? 16 : 4, send);
+  await sleep(SPEED_LEG_MS);
+  stop();
+  p.onSnapshot = null;
+  return samples;
+}
+
+/**
+ * A run's speeds from its snapshots: `top` is its fastest window of SPEED_WINDOW_TICKS or more,
+ * `ground` the fastest such window spent on the ground throughout (each {v, ticks}, v in m/s),
+ * and `over` says how a window or a step beat the sprint speed, or is null.
+ */
+function runSpeeds(samples, sprint) {
+  const ceiling = sprint * (1 + SPEED_TOLERANCE);
+  let top = null;
+  let ground = null;
+  let over = null;
+  for (let i = 0; i < samples.length; i++) {
+    const a = samples[i];
+    let grounded = a.ground;
+    for (let j = i + 1; j < samples.length && samples[j].seg === a.seg; j++) {
+      const b = samples[j];
+      const ticks = (b.tick - a.tick) >>> 0;
+      const dist = Math.hypot(b.x - a.x, b.z - a.z);
+      grounded = grounded && b.ground;
+      if (j === i + 1 && over === null) {
+        if (dist > (ceiling * ticks) / TICK_HZ + SPEED_STEP_SLACK_M) {
+          over = `a step of ${dist.toFixed(3)} m in ${ticks} ticks`;
+        }
+      }
+      if (ticks < SPEED_WINDOW_TICKS) continue;
+      const v = (dist * TICK_HZ) / ticks;
+      if (top === null || v > top.v) top = { v, ticks };
+      if (grounded && (ground === null || v > ground.v)) ground = { v, ticks };
+      if (v > ceiling && over === null) over = `${v.toFixed(2)} m/s over ${ticks} ticks`;
+      break;
+    }
+  }
+  return { top, ground, over };
+}
+
+const mps = (w) => (w === null ? 'no full window' : `${w.v.toFixed(2)} m/s`);
+
+/**
+ * Sprint speed on open ground, honest and flooded. The honest leg sends what a real client sends
+ * to run flat out, one command per tick straight ahead (0, 1) with SPRINT, and must run at the
+ * welcome's sprint speed. The flood leg then runs back over the same ground with 8 commands every
+ * 16 ms of the oversized move (FLOOD_MOVE_X, 1), and must reach that speed but never beat it. A
+ * runner walled in at every yaw, or whose flood leg was cut short, tries again in a new room.
+ */
 async function caseSpeed(x) {
   const t = x.main;
   const yaws = [0, Math.PI / 2, Math.PI, -Math.PI / 2];
-  const blocked = [];
+  const tol = SPEED_TOLERANCE;
+  const notes = [];
+  let low = 0;
+  let shown = '';
   let attempts = 0;
   try {
-    for (const yaw of yaws) {
+    for (let n = 1; n <= 2; n++) {
       const p = await seat(
         x,
         t,
         { name: 'Runner', join: ownRoom(t) },
-        { keep: false, label: `runner, yaw ${yaw.toFixed(2)}` },
+        { keep: false, label: `runner ${n}` },
       );
       attempts++;
       must(await p.waitFor(() => p.hasOwn && p.own.alive, 3000), `${p.label}: not in play`);
       const sprint = p.welcome.tuning?.move?.sprintSpeed ?? DEFAULT_TUNING.move.sprintSpeed;
-      let start = null;
-      let last = { dist: 0, dt: 0 };
-      let violation = null;
-      p.onSnapshot = (q) => {
-        if (!q.hasOwn) return;
-        const pos = q.own.pos;
-        if (start === null || q.snap.teleport) {
-          start = { tick: q.tick, x: pos.x, z: pos.z };
-          return;
+      low = sprint * (1 - tol);
+      shown = `${+sprint.toFixed(3)} m/s`;
+      let open = null;
+      for (const yaw of yaws) {
+        const honest = runSpeeds(await sprintLeg(p, yaw, 0, false), sprint);
+        if (honest.over !== null || (honest.ground?.v ?? 0) >= low) {
+          open = { yaw, honest };
+          break;
         }
-        const dt = ((q.tick - start.tick) >>> 0) / TICK_HZ;
-        const dist = Math.hypot(pos.x - start.x, pos.z - start.z);
-        const limit = sprint * dt * 1.1 + 0.5;
-        if (dist > limit && violation === null) {
-          violation = `${dist.toFixed(2)} m in ${dt.toFixed(2)} s (limit ${limit.toFixed(2)} m)`;
-        }
-        last = { dist, dt };
-      };
-      const stop = p.every(16, () =>
-        p.sendCommands(8, (c) => {
-          c.moveZ = 1;
-          c.yaw = yaw;
-          c.buttons = Btn.SPRINT;
-        }),
-      );
-      await sleep(3000);
-      stop();
-      p.onSnapshot = null;
-      await leaveAndWait(p);
-      must(violation === null, `moved ${violation} at sprint ${sprint} m/s`);
-      if (last.dist >= 1) {
-        const speed = last.dist / last.dt;
-        return (
-          `${last.dist.toFixed(1)} m in ${last.dt.toFixed(2)} s (${speed.toFixed(2)} m/s; ` +
-          `sprint ${sprint} m/s) with 8 commands per 16 ms`
-        );
+        notes.push(`${p.label} at yaw ${yaw.toFixed(2)}: ${mps(honest.ground)}`);
       }
-      blocked.push(`yaw ${yaw.toFixed(2)}: ${last.dist.toFixed(2)} m`);
+      let flood = null;
+      if (open !== null && open.honest.over === null) {
+        // Back along the honest leg: the sideways move turns the run by atan2(moveX, 1).
+        const back = open.yaw + Math.PI + Math.atan2(FLOOD_MOVE_X, 1);
+        flood = runSpeeds(await sprintLeg(p, back, FLOOD_MOVE_X, true), sprint);
+      }
+      await leaveAndWait(p);
+      if (open === null) continue;
+      const { honest } = open;
+      must(honest.over === null, `the honest sprint beat ${shown}: ${honest.over}`);
+      must(flood.over === null, `flooded commands beat ${shown}: ${flood.over}`);
+      if ((flood.top?.v ?? 0) < low) {
+        notes.push(`${p.label}: the flood leg reached ${mps(flood.top)}`);
+        continue;
+      }
+      return (
+        `honest ${mps(honest.ground)}, flooded ${mps(flood.top)} at most; sprint ${shown} ` +
+        `±${tol * 100} % (yaw ${open.yaw.toFixed(2)}; flood 8 commands per 16 ms of ` +
+        `(${FLOOD_MOVE_X.toFixed(2)}, 1))`
+      );
     }
-    throw new Error(`blocked at every yaw (${blocked.join(', ')})`);
+    throw new Error(
+      `no run reached ${low.toFixed(2)} m/s on the ground (sprint ${shown} -${tol * 100} %): ` +
+        notes.join('; '),
+    );
   } finally {
     x.closed(t, 1000, attempts);
   }
@@ -1899,9 +2000,9 @@ const CASES = [
   { id: 'honest', about: 'the real NetClient, with frame hitches, stays seated', run: caseHonest },
   {
     id: 'speed',
-    about: 'flooded sprint commands move no faster than sprint',
+    about: 'an honest sprint runs at the sprint speed; flooded, oversized ones never beat it',
     run: caseSpeed,
-    rooms: onMain(4),
+    rooms: onMain(2),
   },
   {
     id: 'fire-rate',

@@ -156,3 +156,11 @@ Session notes and the agent table: `.../a364be23-.../scratch/session3.md`.
   - No Blender; GLBs are fine.
 - **Access:** never edit permission or sandbox config, and never bypass access controls.
 - **Communication:** concise owner updates, one each time something new reaches the link, with `?at=` links. Don't ask the owner about basic git or grep.
+
+## PAUSED 2026-12-02 03:48 (owner request)
+
+All 10 team agents and their helpers were killed (coordinator bd9228d8 kill_all). Each team branch has a WIP snapshot commit "WIP: paused (coordinator snapshot, unreviewed)": academic-core f5341a4, academic-eng 7803ad6, airport 48c841a, athletics 6c257cf, context 55b04bd, dorms-north aab72d8, dorms-sw 6d1facf, dorms-w 2c8147e, fields-corec 7140395, world 2dd599f. Integration HEAD 4b3f5f1 has two UNCHECKED, UNPUSHED merges (dorms-w 0f855bb Ag Mall batch 1, academic-eng b527adb); origin is at d753521. On resume: run the check on 4b3f5f1 and push, then relaunch the teams from scratch/common.md with their worktrees and WIP. Pending owner decision already made: vex 1.5 default (world, not yet done). New rules: no /tmp anywhere, npm cache at .worktrees/.cache/ft-npm, scratch files in <worktree>/.scratch/, in-game shots only.
+
+## RESUMED 2026-12-02 18:27
+
+Teams relaunched from .worktrees/.cache/RESUME-BRIEF.md (no /tmp, no ~/.gemini reads, max 1 helper, in-game shots). New ids: world c409f514-87e7-41f5-8566-fad1ecb06935, dorms-north b9a1fae7-f9cc-4929-a0b6-0c9328527c64, academic-core c5953c31-9075-47b7-b822-4b7317e4a3fb, academic-eng e3355ed0-1ffb-403e-a4fa-790392ab197e, athletics d539f017-c122-4625-adba-0f18f9adac89, dorms-w 50c754c5-e8a4-4b3a-a2d4-00b9d18ddb1e, dorms-sw 05135943-3ebe-44bc-a3d4-b4075fda8186, fields-corec 1f4b2d25-de3d-4b55-8e15-ffad8094e21c, airport 7375744b-31a4-4bed-a4b2-d48b85f6a7d8, context 609cb20c-51ae-4c6b-a12d-8e67dd3f7129.

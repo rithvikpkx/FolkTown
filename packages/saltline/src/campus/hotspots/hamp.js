@@ -44,7 +44,7 @@ export async function build(G, zone) {
   const M = {
     brick: std({ map: brickMap, normalMap: brickN, color: 0xae6e5e, roughness: 0.92 }),
     brick3: std({ map: brickMap, normalMap: brickN, color: 0xa47264, roughness: 0.92 }),
-    lime: std({ map: tex('walk/walc/limestone-hifi.jpg'), color: 0xe2d8c2, roughness: 0.85 }),
+    lime: (() => { const m = tex('walk/walc/limestone-hifi.jpg'); return std({ map: m, color: 0xfbe8c4, emissive: 0x3a2c16, emissiveMap: m, roughness: 0.85 }); })(), // warm buff lift (photo piers read cream-buff, not olive)
     tile: std({ map: tileMap, normalMap: tileN, normalScale: { x: 1.3, y: 1.3 }, color: 0xf0ae94, roughness: 0.8 }),
     cap: std({ map: tileMap, color: 0xd09a80, roughness: 0.8 }),
     memb: std({ map: membraneTex(), roughness: 0.95 }),
@@ -53,7 +53,7 @@ export async function build(G, zone) {
     panel: std({ map: ribPanelTex(), normalMap: ribPanelNormal(), normalScale: { x: 1.4, y: 1.4 }, roughness: 0.5, metalness: 0.15 }),
     letters: std({ map: letterTex(['DELON AND ELIZABETH', 'HAMPTON HALL'], 3.2, 0.62), alphaTest: 0.5, roughness: 0.4, metalness: 0.4, ...POFF }),
     door: std({ map: doorTex('#eef0ec'), roughness: 0.15, metalness: 0.3 }),
-    glass: std({ map: glassReflTex(), roughness: 0.06, metalness: 0.1, envMapIntensity: 0.6 }), // clear glass reflecting the sky and trees
+    glass: std({ map: glassReflTex(), color: 0x8a949c, roughness: 0.05, metalness: 0.3, envMapIntensity: 1.6 }), // dark storefront glass: low albedo, strong sky reflection (coordinator r6)
     alu: std({ color: 0xffffff, roughness: 0.55, metalness: 0.0 }), // white / clear anodised aluminium
     metal: std({ color: 0xa3a6a8, roughness: 0.5, metalness: 0.5 }),
     mpan: std({ color: 0x8e9194, roughness: 0.55, metalness: 0.4 }),

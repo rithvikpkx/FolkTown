@@ -39,6 +39,10 @@ export interface NetStats {
   underruns: number;
   /** Ticks skipped to drain a backlog in the server queue. */
   skippedTicks: number;
+  /** Other players drawn this frame. */
+  remotePlayers: number;
+  /** Time the host spends drawing other players per frame, ms. Set by the host; never written here. */
+  remoteMsPerFrame: number;
 }
 
 export function createNetStats(): NetStats {
@@ -61,6 +65,8 @@ export function createNetStats(): NetStats {
     snaps: 0,
     underruns: 0,
     skippedTicks: 0,
+    remotePlayers: 0,
+    remoteMsPerFrame: Number.NaN,
   };
 }
 

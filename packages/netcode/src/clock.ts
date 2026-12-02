@@ -1,0 +1,264 @@
+/**
+ * The server clock and input-queue steering.
+ *
+ * Clock: pings go out once a second, plus five quick ones (100 ms apart) after each welcome.
+ * Each pong gives a sample `(rtt, offset)`, where offset is the server tick (pong tick + phase)
+ * minus the local time at the ping's midpoint; the server time estimate uses the offset of the
+ * lowest-RTT sample among the last eight, whose one-way asymmetry is smallest.
+ *
+ * Steering: the server applies one command per tick from a per-client queue and reports its depth
+ * in every snapshot. Commands are produced at `1/tickMs × dilation`, where dilation stays within
+ * ±3% and steers the smoothed depth toward
+ *
+ *   target = clamp(2 + 2·J/tickMs + starveBoost, 2, 6) commands,
+ *
+ * J being the snapshot interarrival jitter (RFC 3550). Two commands (33 ms) absorb a typical
+ * network's jitter; the jitter term widens the cushion when arrivals are uneven, and each starved
+ * tick the server reports adds 0.5 (up to 3, decaying 0.25 per second). A backlog six or more
+ * commands over the target (after a network stall) is dropped at once by skipping ticks instead
+ * of draining it at 3%.
+ */
+
+export interface ServerClockOptions {
+  /** Server tick length, ms (1000/60). */
+  tickMs?: number;
+  /** Ping period once settled, ms (1000). */
+  pingIntervalMs?: number;
+  /** Quick pings after each welcome (5). */
+  joinPings?: number;
+  /** Spacing of the quick pings, ms (100). */
+  joinPingIntervalMs?: number;
+  /** Pong samples kept for the lowest-RTT pick (8). */
+  samples?: number;
+  /** Queue depth target without jitter, commands (2). */
+  baseQueueTarget?: number;
+  /** Largest queue depth target, commands (6). */
+  maxQueueTarget?: number;
+  /** Largest speed change, as a fraction (0.03). */
+  maxDilation?: number;
+}
+
+/** Depth error, in commands, that dilation ignores. */
+const DEADBAND = 0.25;
+/** Dilation per command of depth error beyond the deadband. */
+const GAIN = 0.02;
+/** Smoothing of the reported queue depth, per snapshot. */
+const QUEUE_ALPHA = 0.1;
+/** Starved ticks reported after a (re)start or `back` are expected; ignore them this long, ms. */
+const GRACE_MS = 500;
+const STARVE_STEP = 0.5;
+const STARVE_MAX = 3;
+const STARVE_DECAY_PER_S = 0.25;
+/** A backlog this many commands over the target is skipped instead of drained. */
+const BACKLOG_SKIP = 6;
+/** Pongs with a longer round trip are ignored, ms. */
+const MAX_RTT_MS = 10_000;
+
+function clamp(v: number, lo: number, hi: number): number {
+  return v < lo ? lo : v > hi ? hi : v;
+}
+
+export class ServerClock {
+  readonly tickMs: number;
+  /** Smoothed round-trip time, ms; NaN before the first pong. */
+  rttMs = Number.NaN;
+  /** Lowest round-trip time among the kept samples, ms. */
+  minRttMs = Number.NaN;
+  /** Mean deviation of the round-trip time, ms. */
+  rttJitterMs = Number.NaN;
+  /** Snapshot interarrival jitter, ms (RFC 3550). */
+  jitterMs = 0;
+  /** Command production speed factor, 1 ± maxDilation. */
+  dilation = 1;
+  /** Queue depth the dilation steers toward, commands. */
+  queueTarget: number;
+  /** Smoothed queue depth; NaN until the first snapshot after a (re)start. */
+  queueAvg = Number.NaN;
+  /** Queue depth from the last snapshot. */
+  queue = Number.NaN;
+  /** A pong has been received since the last reset. */
+  synced = false;
+
+  private readonly opts: Required<ServerClockOptions>;
+  private readonly rtts: Float64Array;
+  private readonly offsets: Float64Array;
+  private sampleCount = 0;
+  private sampleNext = 0;
+  /** Server tick = now / tickMs + offsetTicks. */
+  private offsetTicks = Number.NaN;
+  private started = false;
+  private nextPingAt = Number.POSITIVE_INFINITY;
+  private joinPingsLeft = 0;
+  private starveBoost = 0;
+  private graceUntil = Number.NEGATIVE_INFINITY;
+  private skipUntil = Number.NEGATIVE_INFINITY;
+  private lastSnapArrival = Number.NaN;
+  private lastSnapTick = Number.NaN;
+
+  constructor(options: ServerClockOptions = {}) {
+    this.opts = {
+      tickMs: options.tickMs ?? 1000 / 60,
+      pingIntervalMs: options.pingIntervalMs ?? 1000,
+      joinPings: options.joinPings ?? 5,
+      joinPingIntervalMs: options.joinPingIntervalMs ?? 100,
+      samples: Math.max(1, options.samples ?? 8),
+      baseQueueTarget: options.baseQueueTarget ?? 2,
+      maxQueueTarget: options.maxQueueTarget ?? 6,
+      maxDilation: options.maxDilation ?? 0.03,
+    };
+    this.tickMs = this.opts.tickMs;
+    this.queueTarget = this.opts.baseQueueTarget;
+    this.rtts = new Float64Array(this.opts.samples);
+    this.offsets = new Float64Array(this.opts.samples);
+  }
+
+  /** True once `start` ran: the estimate exists (from the welcome, refined by pongs). */
+  get running(): boolean {
+    return this.started;
+  }
+
+  /** Forgets everything (a fresh join). */
+  reset(): void {
+    this.rttMs = Number.NaN;
+    this.minRttMs = Number.NaN;
+    this.rttJitterMs = Number.NaN;
+    this.jitterMs = 0;
+    this.dilation = 1;
+    this.queueTarget = this.opts.baseQueueTarget;
+    this.queueAvg = Number.NaN;
+    this.queue = Number.NaN;
+    this.synced = false;
+    this.sampleCount = 0;
+    this.sampleNext = 0;
+    this.offsetTicks = Number.NaN;
+    this.started = false;
+    this.nextPingAt = Number.POSITIVE_INFINITY;
+    this.joinPingsLeft = 0;
+    this.starveBoost = 0;
+    this.graceUntil = Number.NEGATIVE_INFINITY;
+    this.skipUntil = Number.NEGATIVE_INFINITY;
+    this.lastSnapArrival = Number.NaN;
+    this.lastSnapTick = Number.NaN;
+  }
+
+  /**
+   * Starts (or restarts, after a resume) from a welcome received at `nowMs`: a first estimate from
+   * its tick until pongs refine it, then the quick pings.
+   */
+  start(nowMs: number, welcomeTick: number): void {
+    if (!this.synced) this.offsetTicks = welcomeTick - nowMs / this.tickMs;
+    this.started = true;
+    this.joinPingsLeft = this.opts.joinPings;
+    this.nextPingAt = nowMs;
+    this.lastSnapArrival = Number.NaN;
+    this.lastSnapTick = Number.NaN;
+    this.resetQueue(nowMs);
+  }
+
+  /** True when a ping should go out now; the caller sends `encodePing(w, nowMs)`. */
+  pingDue(nowMs: number): boolean {
+    if (!this.started || nowMs < this.nextPingAt) return false;
+    if (this.joinPingsLeft > 0) this.joinPingsLeft--;
+    this.nextPingAt =
+      nowMs + (this.joinPingsLeft > 0 ? this.opts.joinPingIntervalMs : this.opts.pingIntervalMs);
+    return true;
+  }
+
+  /** A pong for the ping sent at `clientTime`, reporting server time `serverTicks` (tick + phase). */
+  onPong(clientTime: number, serverTicks: number, nowMs: number): void {
+    const rtt = nowMs - clientTime;
+    if (!(rtt >= 0 && rtt < MAX_RTT_MS)) return;
+    const offset = serverTicks - (clientTime + nowMs) / 2 / this.tickMs;
+    this.rtts[this.sampleNext] = rtt;
+    this.offsets[this.sampleNext] = offset;
+    this.sampleNext = (this.sampleNext + 1) % this.rtts.length;
+    if (this.sampleCount < this.rtts.length) this.sampleCount++;
+    let best = 0;
+    for (let i = 1; i < this.sampleCount; i++) {
+      if ((this.rtts[i] as number) < (this.rtts[best] as number)) best = i;
+    }
+    this.minRttMs = this.rtts[best] as number;
+    this.offsetTicks = this.offsets[best] as number;
+    if (Number.isNaN(this.rttMs)) {
+      this.rttMs = rtt;
+      this.rttJitterMs = 0;
+    } else {
+      this.rttJitterMs += (Math.abs(rtt - this.rttMs) - this.rttJitterMs) * 0.2;
+      this.rttMs += (rtt - this.rttMs) * 0.2;
+    }
+    this.synced = true;
+  }
+
+  /** The server tick now, fractional; NaN before `start`. */
+  serverTick(nowMs: number): number {
+    return nowMs / this.tickMs + this.offsetTicks;
+  }
+
+  /**
+   * A snapshot arrived at `nowMs`. `starved` should be passed only once this client's commands
+   * are being applied (ack > 0) and it is not away.
+   */
+  onSnapshot(tick: number, queue: number, starved: boolean, nowMs: number): void {
+    if (!Number.isNaN(this.lastSnapArrival) && tick > this.lastSnapTick) {
+      const d = nowMs - this.lastSnapArrival - (tick - this.lastSnapTick) * this.tickMs;
+      this.jitterMs += (Math.abs(d) - this.jitterMs) / 16;
+      this.starveBoost = Math.max(
+        0,
+        this.starveBoost - ((nowMs - this.lastSnapArrival) / 1000) * STARVE_DECAY_PER_S,
+      );
+    }
+    if (Number.isNaN(this.lastSnapTick) || tick > this.lastSnapTick) {
+      this.lastSnapArrival = nowMs;
+      this.lastSnapTick = tick;
+    }
+    this.queue = queue;
+    const settled = nowMs >= this.graceUntil;
+    if (starved && settled) this.starveBoost = Math.min(STARVE_MAX, this.starveBoost + STARVE_STEP);
+    const o = this.opts;
+    this.queueTarget = clamp(
+      o.baseQueueTarget + (2 * this.jitterMs) / this.tickMs + this.starveBoost,
+      o.baseQueueTarget,
+      o.maxQueueTarget,
+    );
+    if (!settled) return;
+    this.queueAvg = Number.isNaN(this.queueAvg)
+      ? queue
+      : this.queueAvg + (queue - this.queueAvg) * QUEUE_ALPHA;
+    const err = this.queueAvg - this.queueTarget;
+    const beyond = Math.abs(err) <= DEADBAND ? 0 : err - Math.sign(err) * DEADBAND;
+    this.dilation = 1 - clamp(GAIN * beyond, -o.maxDilation, o.maxDilation);
+  }
+
+  /**
+   * Forgets the measured depth (after a (re)start, `back`, or a stall) and ignores starvation for
+   * a moment, since the queue is refilling.
+   */
+  resetQueue(nowMs: number): void {
+    this.queueAvg = Number.NaN;
+    this.dilation = 1;
+    this.graceUntil = nowMs + GRACE_MS;
+  }
+
+  /**
+   * Ticks to skip now to drop a backlog (0 almost always). After a skip, waits a round trip (plus
+   * 200 ms) for the depth reports to show it before skipping again.
+   */
+  backlogSkip(nowMs: number): number {
+    if (Number.isNaN(this.queue) || nowMs < this.skipUntil || nowMs < this.graceUntil) return 0;
+    const backlog = this.queue - this.queueTarget;
+    if (backlog < BACKLOG_SKIP) return 0;
+    const skip = Math.floor(backlog - 1);
+    this.skipUntil = nowMs + (Number.isNaN(this.rttMs) ? 300 : this.rttMs) + 200;
+    if (!Number.isNaN(this.queueAvg)) this.queueAvg -= skip;
+    this.queue -= skip;
+    return skip;
+  }
+
+  /**
+   * Commands to produce at once after a (re)start or `back`, to fill the empty queue to the target.
+   * The server reports the depth after each tick's dequeue, so the target takes one more.
+   */
+  get prefill(): number {
+    return Math.round(this.queueTarget) + 1;
+  }
+}

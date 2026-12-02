@@ -520,6 +520,13 @@ export function buildGround(zone, mats, opts = {}) {
           ga = mix(ga, vec3(0.80, 0.72, 0.54) * (0.9 + 0.2 * n3), sand);
           road = max(road, pav * (1.0 - inM));
         }` : ''}
+        ${TR ? `{ // steep paved faces: a carved pad or plaza edge on the 2 m grid can be a 15-40 degree face, and no real walk is steeper
+          // than ~10. Pavers stretched up such a ramp read as a sand dune, so walk/plaza paving gives way to a darker grass embankment
+          // from ~12 degrees (asphalt is left alone: pad aprons and drives keep their pavement)
+          float sl = length(normalize(vWN).xz);
+          float emb = smoothstep(0.2, 0.32, sl);
+          ga *= mix(1.0, 0.85, emb * path); path *= 1.0 - emb;
+        }` : ''}
         vec3 alb = mix(mix(ga, pa, path), aa, road);
         vec3 nn = mix(mix(gnn, pnn, path), ann, road);
         float rgh = mix(mix(gr, pr, path), ar_, road);
@@ -583,7 +590,7 @@ export function buildGround(zone, mats, opts = {}) {
       .replace('#include <roughnessmap_fragment>', 'float roughnessFactor = gRough;')
       .replace('#include <normal_fragment_maps>', '#include <normal_fragment_maps>\n  normal = normalize((viewMatrix * vec4(gWN, 0.0)).xyz);');
   };
-  mat.customProgramCacheKey = () => 'campus_ground_v4' + (o ? 'o' : '') + (F ? 'f' : '') + (X ? 'x' : '') + (TR ? 't' : '') + (LU ? 'l' : '') + (opts.paveName ?? '');
+  mat.customProgramCacheKey = () => 'campus_ground_v5' + (o ? 'o' : '') + (F ? 'f' : '') + (X ? 'x' : '') + (TR ? 't' : '') + (LU ? 'l' : '') + (opts.paveName ?? '');
 
   if (TR && LU) {
     const g = chunkedTerrainGround(T, zone.ring, mat);

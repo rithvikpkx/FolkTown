@@ -109,14 +109,16 @@ The browser also keeps each Room's newest Resume token in localStorage, filed by
 
 The token is saved on every `welcome`, since the server replaces it each time. It is kept on 4001, since the tab that took over has saved its own, and forgotten on 4005 (the Room is gone) and, unless another tab has saved a newer one, on 4006 (the Seat is gone). Where the browser blocks storage, nothing is kept, and every join by code takes a new Seat.
 
+The server keeps each Seat's 8 newest replaced tokens until the Seat is freed, because a tab can come back with an older one: one whose connection was down while another tab took its Seat over, or one whose `welcome` was lost. If a tab is playing in the Seat (it holds the Seat and has sent Commands, `away` or `back` since its `welcome`), the older token gets 4001: its tab shows "Playing in another tab", and the playing tab keeps the Seat. Otherwise (after a lost `welcome`, say), the older token takes the Seat back with its score, as the current one would, and any silent connection holding the Seat is closed with 4001. Either way, one player never ends up with two Seats.
+
 Every close code and what the player sees are in [Close codes](#close-codes).
 
 ### Restarts
 
 A restart keeps every Room that has people in it, so a deploy costs players a short wait under "Server restarting" (about 12 s on DanBot, most of it the panel starting the server again) rather than their Match. This works through the state file, `STATE_FILE` in the [server settings](#server-settings): `rooms-state.json` next to the bundle, which is `/home/container` on DanBot. When the server runs from source, the state file is off unless `STATE_FILE` names one.
 
-- **On drain.** A drain (the console's `drain` or `stop`, SIGTERM or SIGINT) stops the Ticks and saves the Rooms before it closes any socket with 1012. For each Room the file holds its code, whether it is private, its mode, seed and Tick, and its Match (phase, time left, Arena, team scores and winner). For each person it holds their Seat, Resume token, name, team, Eliminations and times eliminated. Bots and positions aren't saved. The file is written to a temporary file (mode 600), flushed to disk and renamed into place, so a half-written file is never read. With nobody seated, no file is written.
-- **On start.** Before it accepts any connection, the server renames the file to `<file>.used`, so a file that crashes the server isn't tried twice, and then checks it. It uses the file only if it is at most 120 s old (and not dated more than 5 s in the future), from the same world, in format 1, at most 8 MiB and in shape throughout. Otherwise it logs one warning and starts empty. Any server version can restore a file that another version wrote.
+- **On drain.** A drain (the console's `drain` or `stop`, SIGTERM or SIGINT) stops the Ticks and saves the Rooms before it closes any socket with 1012. For each Room the file holds its code, whether it is private, its mode, seed and Tick, and its Match (phase, time left, Arena, team scores and winner). For each person it holds their Seat, current Resume token (not the replaced ones), name, team, Eliminations and times eliminated. Bots and positions aren't saved. The file is written to a temporary file (mode 600), flushed to disk and renamed into place, so a half-written file is never read, and the folder is then flushed too, so the rename outlasts a crash of the host. With nobody seated, no file is written.
+- **On start.** Before it accepts any connection, the server renames the file to `<file>.used`, so a file that crashes the server isn't tried twice, and then checks it. Only a regular file is taken: a folder or a link at that path is refused and left as it is. Temporary files left beside it by a write that never finished are deleted. It uses the file only if it is at most 120 s old (and not dated more than 5 s in the future), from the same world, in format 1, at most 8 MiB and in shape throughout. Otherwise it logs one warning and starts empty. Any server version can restore a file that another version wrote.
 - **After a restore.** Each Room opens again under its code, and every saved Seat is held for 60 s under its saved Resume token, so the browsers' reconnects land in the same Room and Seat with the same score. The Room's Tick moves on by the time the restart took, so the browsers' clocks carry on, but the Match clock doesn't run during the restart: the time left is as it was. A Room that can't come back (when the new server allows fewer Rooms, say) is left out, with a log line.
 
 What players see after a restart:
@@ -139,7 +141,7 @@ The server's log lines:
 
 [`pnpm net:restart`](#pnpm-netrestart) checks both cases in a browser on a local server: a restart with the state file, and one without it.
 
-What a restore doesn't cover is in `docs/known-gaps.md` (row 76): a force-stop or a crash saves nothing (on DanBot's AIO server, the panel's Stop and Restart buttons end in a force-stop; see [Operating the server](#operating-the-server)), a file older than 120 s isn't used, and the per-address Room limits start afresh.
+What a restore doesn't cover is in `docs/known-gaps.md` (row 76): a force-stop or a crash saves nothing (on DanBot's AIO server, the panel's Stop and Restart buttons end in a force-stop; see [Operating the server](#operating-the-server)), a file older than 120 s isn't used, the per-address Room limits start afresh, and a tab whose `welcome` was lost just before the drain comes back as a new player (the file keeps only each Seat's current token).
 
 ## Protocol
 
@@ -210,7 +212,7 @@ A name is cleaned first: Unicode NFKC, whitespace collapsed, invisible and contr
 | 1011 | the Room failed on the server | "Server error" | reconnects |
 | 1012 | the server is restarting or draining | "Server restarting · Attempt n of 26" | reconnects for about 90 s; the Room usually survives (see [Restarts](#restarts)) |
 | 4000 | the `hello` was missing, malformed or late, or the name was refused | "Couldn't join" | a card |
-| 4001 | the Seat was resumed in another tab | "Playing in another tab" | a card |
+| 4001 | the Seat was resumed in another tab, or this tab came back with an older Resume token while another tab plays in the Seat | "Playing in another tab" | a card |
 | 4002 | the protocol version or build doesn't match | "A new version is available" | reloads |
 | 4003 | the world id doesn't match | "The map has been updated" | reloads |
 | 4004 | the Room is full | "That room is full" | a card with Quick Play |

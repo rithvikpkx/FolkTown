@@ -1,6 +1,6 @@
 # academic-core team guide (helpers read this first)
 
-Team lead: conversation `fb2aab9d-b4b3-4f33-8ce2-e76063bd5595` (send_message). Worktree `/Users/ojas/Coding/FolkTown/.worktrees/alt-academic-core`, branch `alt/academic-core`. `cd` there in every shell command.
+Team lead: conversation `9a75440b-7647-43e5-94f2-c4fca5da317e` (send_message; earlier leads fb2aab9d… and 0dde4f92… died). Worktree `/Users/ojas/Coding/FolkTown/.worktrees/alt-academic-core`, branch `alt/academic-core`. `cd` there in every shell command.
 Read `docs/alt/BRIEF.md` (bar, budgets, asset rules, machine etiquette) before starting. The bar is WALC / Third & West (`docs/alt/shots/` and `docs/hifi/shots/` final shots, `packages/saltline/src/campus/hotspots/walc.js`, `third-west.js`, `math.js`).
 
 ## Rules for helpers
@@ -9,6 +9,12 @@ Read `docs/alt/BRIEF.md` (bar, budgets, asset rules, machine etiquette) before s
 - Write files with the file-writing tools, not shell heredocs (`cat > f <<EOF` gets denied). Keep shell commands simple.
 - Only create/edit files you own: `packages/saltline/src/campus/hotspots/<id>.js`, `hotspots/lib/alt-academic-core-<id>*.js`, `hotspots/data/<id>*.json`, `packages/saltline/public/campus/hifi/<id>/`, `reference/alt/<id>/`, `tools/hifi-poses/alt-academic-core-<you>.json`, `docs/alt/academic-core/<id>.md`. Never edit other teams' kits/modules (import them read-only).
 - Python: system python3 has no PIL; use `uv run -q --with pillow --with numpy python ...`. Blender is not available.
+
+## Environment (session 2)
+- Rendering shots needs headless Chrome with a debug port: run that single command with `BypassSandbox: true` (it prompts the owner, so batch all poses into one call). Everything else stays sandboxed.
+- Before any `npx`/node tool that may fetch packages: `export npm_config_cache=/tmp/ft-npm npm_config_prefer_offline=true`.
+- Network (curl, search) may need `BypassSandbox: true`; try sandboxed first.
+- About 6 agents share the machine; always wrap Chrome jobs in `tools/hifi/ft-lock.sh`.
 
 ## Coordinates
 Projection (geo.ts): origin lat 40.42728706, lon −86.91406754; `x = (lon + 86.91406754) * 84666.5`, `z = -(lat - 40.42728706) * 111195.1`. x east, z south, y up, metres, Bell Tower origin.
@@ -36,3 +42,6 @@ Textures: real photo textures preferred (rectify crops from reference photos for
 
 ## Report
 `docs/alt/academic-core/<id>.md`: what was built, refs used, measurements, tris near/far, draws, MB, `view`, honest gaps, **Assets** (source URL, author, licence, `needs-clearance` if unknown/restrictive). The lead folds these into `docs/alt/academic-core.md`.
+
+## Clay-tile roofs (session 3)
+`hotspots/lib/alt-academic-core-tile.js` (lead-owned, import read-only): `tileBandRect` (hipped band of run R round a flat deck, or a full hip when R >= half the width; per-side `sloped` flags; overlapping rects give the upper envelope of stepped plans), `tileGable`, `tileFace` (any sloped face, barrel-corrugated when `barrel: {P, A, seg}`), `capRoll` (ridge/hip rolls), `spanishTileTexture` (canvas albedo, uv already in texture units, repeat 1). Example: `hovde.js` `roofs()`. Use `barrel: null` + a flat colour for far LOD.

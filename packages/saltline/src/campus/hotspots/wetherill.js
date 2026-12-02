@@ -20,7 +20,7 @@ const C = [82, 91];
 const FP = [[XW, ZN], [XNW, ZN], [XNW, ZR], [XNE, ZR], [XNE, ZN], [XE, ZN], [XE, ZS], [XP1, ZS], [XP1, ZP], [XP0, ZP], [XP0, ZS], [XW, ZS]];
 // verticals (m above the front plaza)
 const Y0 = 0.6, WT0 = 3.45, WT1 = 4.3, A0 = 4.85, A1 = 7.2, B0 = 8.95, B1 = 11.2, BD0 = 11.45, BD1 = 12.55, T0 = 12.8, T1 = 14.55, COR = 14.8, GUT = 15.88, LAND = 2.0;
-const RUN = 4.8, RISE = 2.35, OH = 0.55, EAVE_E = 16.13, TOP = EAVE_E + RISE; // tile skirt: eave 15.86, top 18.48
+const RUN = 6.0, RISE = 2.35, OH = 0.55, EAVE_E = 16.13, TOP = EAVE_E + RISE; // tile skirt: eave 15.86, top 18.48
 const STEP_Z = 127.6, LAND_Z = 124.0, CHEEK0 = 6.9, CHEEK1 = 8.1;
 const WELLS = [[56.0, 92.5, 67.5, 108.0], [96.2, 92.5, 107.7, 108.0]];
 const SW_NAMES = ['FISCHER', 'GRIGNARD', 'GOMBERG', 'LAVOISIER', 'LEWIS', "VAN'T HOFF", 'WILLSTATTER']; // from the pavilion out
@@ -177,8 +177,8 @@ function mats() {
   const tex = (fn, o = {}) => (hasDOM ? new Std({ map: fn(), roughness: o.roughness ?? 0.9, metalness: o.metalness ?? 0, side: 2 }) : flat(o.fb ?? 0x888888));
   const M = {
     brick,
-    lime: pbr('hifi/wetherill/lime', { color: 0xf1e9d8, ns: 0.6 }),
-    limep: pbr('hifi/wetherill/limep', { color: 0xf3ecdc, noNormal: true, noRough: true, roughness: 0.88 }),
+    lime: pbr('hifi/wetherill/lime', { color: 0xd2cabb, ns: 0.6 }),
+    limep: pbr('hifi/wetherill/limep', { color: 0xd6cfc0, noNormal: true, noRough: true, roughness: 0.88 }),
     limeD: flat(0x8f8672, { roughness: 0.95 }),
     tile: pbr('hifi/wetherill/tile', { color: 0xf4f4f4, ns: 0.9 }),
     copper: tex(copperTex, { roughness: 0.55, metalness: 0.35, fb: 0x4c6e60 }),
@@ -426,9 +426,20 @@ function nearKit(M) {
     K.cap('roof', R, WT1, 0.25);
     K.band('limep', R, TOP, TOP + 0.18, -0.05, { bottom: false });
   }
-  K.prism('memb', [[73.3, 84], [89.8, 84], [89.8, 101], [73.3, 101]], TOP, TOP + 1.1, { s: 0.25 });
-  K.prism('brick', [[109, 69], [114.5, 69], [114.5, 75.5], [109, 75.5]], TOP, TOP + 2.8, { s: sOf('brick'), top: 'roof' });
-  K.band('limep', [[109, 69], [114.5, 69], [114.5, 75.5], [109, 75.5]], TOP + 2.65, TOP + 2.85, 0.05);
+  // raised centre block (aerial: light membrane, north half higher) and the white mechanical penthouse (NE)
+  K.prism('memb', [[73.5, 84], [91, 84], [91, 96.5], [73.5, 96.5]], TOP, TOP + 1.6, { s: 0.25 });
+  K.prism('roof', [[73.5, 96.5], [91, 96.5], [91, 104], [73.5, 104]], TOP, TOP + 0.9, { s: 0.25 });
+  K.prism('white', [[100, 70], [105.5, 70], [105.5, 75.5], [100, 75.5]], TOP, TOP + 2.6, { s: 0.5 });
+  // white exhaust ductwork (aerial): runs 0.8 m wide, 0.6 m high
+  const DUCTS = [[51.3, 66.5, 52.1, 110], [52, 109.0, 76, 109.8], [89, 109.0, 113, 109.8], [56, 66.8, 112.5, 67.6], [60, 77.3, 76, 78.1], [83, 70.6, 98, 71.4], [111.6, 67, 112.4, 104], [66, 84, 66.8, 88.5], [70, 84, 70.8, 88.5], [62, 84, 62.8, 88.5], [58, 84, 58.8, 88.5]];
+  for (const [x0, z0, x1, z1] of DUCTS) K.box('white', x0, TOP, z0, x1, TOP + 0.6, z1, { skip: ['bottom'] });
+  // clusters of 4 lab exhaust fans (aerial) besides the front pair of rows
+  for (const [cx, cz] of [[68.3, 75.2], [73.8, 75.2], [80.6, 81.5], [96.4, 74.6]]) for (const dx of [-0.9, 0.9]) for (const dz of [-0.9, 0.9]) {
+    const x = cx + dx, z = cz + dz;
+    K.cyl('white', x, z, 0.36, TOP, TOP + 1.4, 10, { caps: false });
+    K.cyl('metal', x, z, 0.46, TOP + 1.4, TOP + 2.1, 10, { caps: false });
+    K.cyl('metal', x, z, 0.46, TOP + 2.1, TOP + 2.35, 10, { r1: 0.25 });
+  }
   for (const z of [104, 107, 110]) for (const x of [78.96, 81.06]) {
     K.box('metal', x - 0.7, TOP, z - 0.7, x + 0.7, TOP + 0.45, z + 0.7, { skip: ['bottom'] });
     K.cyl('white', x, z, 0.42, TOP + 0.45, TOP + 2.2, 12, { caps: false });
@@ -532,7 +543,7 @@ function farKit(M) {
   K.band('copper', FP, 15.25, GUT, 0.6, { s: 0.25, top: false });
   K.hipRing('tile', FP, EAVE_E, RUN, RISE, { oh: OH, capMat: 'roof', s: sOf('tile') });
   K.box('limep', XC - CHEEK1, 0, ZP, XC + CHEEK1, LAND, STEP_Z, { skip: ['bottom'] });
-  K.box('memb', 73.3, TOP, 84, 89.8, TOP + 1.1, 101, { skip: ['bottom'] });
+  K.box('memb', 73.5, TOP, 84, 91, TOP + 1.6, 104, { skip: ['bottom'] });
   for (const z of [104, 107, 110]) for (const x of [78.96, 81.06]) K.cyl('metal', x, z, 0.5, TOP, TOP + 3.3, 6);
   return K;
 }
@@ -586,7 +597,7 @@ export async function build(G = {}, zone) {
   for (const m of [...inst(PROTO.lamp, lamps), ...inst(PROTO.bench, benches), ...inst(PROTO.bin, bins), ...inst(PROTO.rack, racks)]) near.add(m);
   const { root } = lodRoot(ID, near, far, C, FAR);
   const group = new Group(); group.name = ID; group.add(root);
-  const TREES = [[58, 135.5, 'linden', 1.15], [106, 135.5, 'linden', 1.15], [39.5, 66, 'linden', 1.0], [39.5, 99, 'linden', 1.0], [39.5, 121, 'linden', 0.95]];
+  const TREES = [[58, 135.5, 'linden', 1.15], [106, 135.5, 'linden', 1.15], [39.5, 66, 'linden', 1.0], [39.5, 99, 'linden', 1.0], [39.5, 121, 'linden', 0.55]];
   const trees = buildWalkTrees({ trees: TREES.map(([x, z, sp, scale]) => ({ x, z, y: 0, sp, scale })) });
   group.add(trees);
   const pump = new Mesh(new BoxGeometry(0.01, 0.01, 0.01), new MeshBasicMaterial({ colorWrite: false, depthWrite: false }));

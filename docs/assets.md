@@ -412,8 +412,37 @@ Per-team asset lists, copied from each team report in `docs/alt/`. Anything mark
 | `engineering-fountain/pavers*` (reused) | see the engineering-fountain team report | as that report | as that report / needs-clearance if unknown |
 | `walk/grass-albedo.jpg` (reused for hedges) | existing repo asset | see `docs/assets.md` | as recorded there |
 | canvas begonia, lattice, far facades | generated in code | FolkTown | n/a |
+| canvas Spanish tile (`spanishTileTexture`, Hovde roofs) | generated in code | FolkTown | n/a |
+| Esri World Imagery ortho tiles (roof-plan reference only, not shipped; `data/raw/alt-academic-core/hovde/ortho20.jpg`) | https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer | Esri, Maxar, Earthstar Geographics | needs-clearance (reference use only) |
 | Beering assets | see `docs/alt/academic-core/beering.md` | | |
 | Reference photos (not shipped) | `reference/alt/*/sources.txt` | various (listed above) | CC BY / CC BY-SA / PD; others needs-clearance |
+
+### academic-eng (from `docs/alt/academic-eng.md`)
+
+Nothing new is downloaded into the game for these buildings except the statue GLBs. Every other surface reuses textures already in the repo and already recorded by their owners.
+
+| shipped asset | used by | source | author | licence |
+|---|---|---|---|---|
+| `public/campus/hifi/arms/statue.glb`, `statue-far.glb` (0.24 MB) | arms | built by `tools/alt-academic-eng/armstrong-statue.py` from the MakeHuman base mesh, skeleton, targets (https://github.com/makehumancommunity/makehuman/tree/master/makehuman/data) and system assets `male_casualsuit05`, `shoes04`, `short02` (https://files.makehumancommunity.org/asset_packs/makehuman_system_assets/makehuman_system_assets_cc0.zip) | MakeHuman team | CC0 |
+| `hifi/g5-farwest/bricks085` PBR set | arms | https://ambientcg.com/view?id=Bricks085 | ambientCG | CC0 |
+| `walk/walc/limestone-hifi.jpg`, `brick-hifi.jpg`, `brick-n.jpg`, `roof-tile*.jpg`, `hifi/walc/pavers.jpg` | arms, phys, dsai | reused from the WALC module, recorded in its notes | see WALC | see WALC |
+| `walk/concrete-albedo.jpg`, `pavers-albedo.jpg`, `grass-albedo.jpg` | all | reused from the base walk scene, recorded in `docs/assets.md` | see there | see there |
+| procedural canvas textures (far-LOD bay atlases, signs, glass, soffit panels) | all | generated in code | n/a | n/a |
+
+Reference photographs are not shipped. They are only used for modelling and the side-by-side shots in `docs/alt/shots/academic-eng/`. Each file's URL, author, licence and size is listed in `reference/alt/<id>/sources.txt`:
+
+| id | photos | licences (summary) | `needs-clearance` |
+|---|---|---|---|
+| arms | 23 | Commons: Julian Herzog CC BY 4.0, Diego Delso CC BY-SA 3.0, JMoga11 CC BY-SA 4.0, Alexeenko CC0. Flickr: rogersmj BY-NC, thoth188 BY-NC-SA, David441491 BY-NC-ND, boilermakerWes BY-NC-ND, English106 BY 2.0 | the 10 NC/ND Flickr images |
+| potr | 5 + ortho note | Purdue CoE page, Flickr jkozik and BoilerMap (all rights reserved), BSA LifeStructures photo. Aerial crops (Esri, IndianaMap CC0) scratch only | 5 |
+| phys | 8 | Julian Herzog CC BY 4.0, Tichnor Brothers public domain, Boston Public Library BY 2.0; Flickr davydeagle, BoilerMap, laurenkdavis (all rights reserved), thoth188 BY-NC-SA | 5 |
+| bhee | 2 | Purdue ECE news (photographer not credited) | both |
+| msee | 3 | Purdue ECE pages (unknown), Jainrajat11 CC BY-SA 3.0 | 2 |
+| dsai | 3 | JMoga11 CC BY-SA 4.0, MSKTD & Associates architect photo (all rights reserved) | 1 |
+| me | 19 | Commons: Alh225 CC BY-SA 4.0, Diego Delso CC BY-SA 3.0, Chris Light CC BY-SA 3.0, Jasari and Tichnor Brothers public domain, Amerique, Geek404 | 0 |
+| frny | 10 | Commons: Okla201919 CC BY-SA 4.0; Flickr all rights reserved (BoilerMap, Schmidt Associates, bellanox, Aim's Knitting) | 9 |
+| hamp | 11 | Flickr: artistmac BY-SA 2.0; the rest all rights reserved (BoilerMap, bellanox, JFeister, janedsh) | 10 |
+| arms statue | 2 | Flickr David441491 BY-NC-ND 2.0 (see `academic-eng/arms-statue.md`) | both |
 
 ### airport (from `docs/alt/airport.md`)
 
@@ -423,6 +452,27 @@ Per-team asset lists, copied from each team report in `docs/alt/`. Anything mark
 | Ortho imagery (measurement, field mask) | IGIO / IndianaMap 2023 statewide orthoimagery | State of Indiana | public domain / CC0 |
 | `det-concrete.jpg` | https://ambientcg.com/view?id=Concrete042A | ambientCG (Lennart Demes) | CC0 |
 | `det-asphalt.jpg` | https://ambientcg.com/view?id=Asphalt026C | ambientCG (Lennart Demes) | CC0 |
+
+### athletics (from `docs/alt/athletics.md`)
+
+All references are photographs used for modelling reference only (not shipped as textures unless noted).
+
+| File | Source | Author | Licence |
+|---|---|---|---|
+| ross-ade/commons-c034.jpg | https://commons.wikimedia.org/wiki/File:NightBlockP.JPG | Ezipper | Public domain |
+| ross-ade/commons-c036.jpg | https://commons.wikimedia.org/wiki/File:Ross-Ade_Stadium.jpg | Lectrician2 | CC BY-SA 4.0 |
+| ross-ade/commons-c038.jpg | https://commons.wikimedia.org/wiki/File:RossAde.JPG | Tstuddud at English Wikipedia | Public domain |
+| ross-ade/commons-ross-01.jpg | https://commons.wikimedia.org/wiki/File:Ross-Ade_stadium.jpg | Qsthomson | CC BY-SA 3.0 |
+| ross-ade/ps-ross-p01…p17.jpg | https://purduesports.com/facilities/ross-ade-stadium | Purdue Athletics | needs-clearance |
+| mackey/commons-mackey-01.jpg, 02.jpg | https://commons.wikimedia.org/wiki/File:Mackey_Arena_Purdue_University_2016_01.jpg (and _02) | Julian Herzog | CC BY 4.0 |
+| mackey/commons-mackey-04.jpg | https://commons.wikimedia.org/wiki/File:MackeyA.jpg | Family guy85 at English Wikipedia | Public domain |
+| mackey/ps-mackey-p00…p24.jpg | https://purduesports.com/facilities/mackey-arena | Purdue Athletics | needs-clearance |
+| mackey/ps-holloway-p00.jpg | https://purduesports.com/facilities/holloway-gymnasium | Purdue Athletics | needs-clearance |
+| kozuch/ps-mollenkopf-p00.jpg | https://purduesports.com/facilities/mollenkopf-athletic-center | Purdue Athletics | needs-clearance |
+| lambert/commons-lambert-01.jpg | https://commons.wikimedia.org/wiki/File:Purdue_fieldhouse_and_gymnasium,_Purdue_University,_West_Lafayette,_Indiana_(77515).jpg | Tichnor Brothers | Public domain |
+| lambert/ps-lambert-p00.jpg, p01.jpg | https://purduesports.com/facilities/lambert-fieldhouse | Purdue Athletics | needs-clearance |
+
+Geometry and textures for the modules are generated in code (canvas textures); no external models or texture files are shipped yet.
 
 ### context (from `docs/alt/context.md`)
 
@@ -504,6 +554,34 @@ fl-007-3852517788.jpg	https://www.flickr.com/photos/40960234@N02/3852517788/	Pur
 fl-039-8738798330.jpg	https://www.flickr.com/photos/75594234@N08/8738798330/	PurdueRecWell	all rights reserved (needs-clearance)	CoRec-Spring 2013 40
 ```
 
+### arms (23 files, 0 needs-clearance)
+
+```text
+commons-Gateway-to-the-Future-Arch-Purdue-University-2016-01.jpg | https://commons.wikimedia.org/wiki/File:Gateway_to_the_Future_Arch_Purdue_University_2016_01.jpg | Julian Herzog (Website) | CC BY 4.0 | 2016-12-19 09:01:14 | 5624x3374
+commons-Neil-Armstrong-Hall-Between-the-Purdue-Arch.jpg | https://commons.wikimedia.org/wiki/File:Neil_Armstrong_Hall_Between_the_Purdue_Arch.jpg | JMoga11 | CC BY-SA 4.0 | 11/09/2018 (accordin | 4160x3120
+commons-Neil-Armstrong-Hall-of-Engineering-Purdue-University-2016-01.jpg | https://commons.wikimedia.org/wiki/File:Neil_Armstrong_Hall_of_Engineering_Purdue_University_2016_01.jpg | Julian Herzog (Website) | CC BY 4.0 | 2016-08-11 19:48:36 | 5433x6992
+commons-Neil-Armstrong-Hall-of-Engineering-Purdue-University-2016-02.jpg | https://commons.wikimedia.org/wiki/File:Neil_Armstrong_Hall_of_Engineering_Purdue_University_2016_02.jpg | Julian Herzog (Website) | CC BY 4.0 | 2016-09-18 10:21:14 | 5207x3476
+commons-Neil-Armstrong-Hall-of-Engineering-Purdue-University-2016-03.jpg | https://commons.wikimedia.org/wiki/File:Neil_Armstrong_Hall_of_Engineering_Purdue_University_2016_03.jpg | Julian Herzog (Website) | CC BY 4.0 | 2016-08-11 19:47:24 | 5607x3761
+commons-Neil-Armstrong-Hall-of-Engineering-Purdue-University-2016-04.jpg | https://commons.wikimedia.org/wiki/File:Neil_Armstrong_Hall_of_Engineering_Purdue_University_2016_04.jpg | Julian Herzog (Website) | CC BY 4.0 | 2016-08-11 19:51:41 | 3896x3118
+commons-Neil-Armstrong-Hall-of-Engineering-Purdue-University-2016-05.jpg | https://commons.wikimedia.org/wiki/File:Neil_Armstrong_Hall_of_Engineering_Purdue_University_2016_05.jpg | Julian Herzog (Website) | CC BY 4.0 | 2016-08-11 20:46:25 | 5981x3993
+commons-Neil-Armstrong-Hall-of-Engineering-StadiumAveEntrance.jpg | https://commons.wikimedia.org/wiki/File:Neil_Armstrong_Hall_of_Engineering_StadiumAveEntrance.png | Alexeenko | CC0 | 2018-09-13 | 1786x1426
+commons-Purdue-University-West-Lafayette-Indiana-Estados-Unidos-2012-10-15-DD-22.jpg | https://commons.wikimedia.org/wiki/File:Purdue_University,_West_Lafayette,_Indiana,_Estados_Unidos,_2012-10-15,_DD_22.jpg | Diego Delso | CC BY-SA 3.0 | 2012-10-15 18:38:31 | 4594x2980
+commons-Purdue-University-West-Lafayette-Indiana-Estados-Unidos-2012-10-15-DD-24.jpg | https://commons.wikimedia.org/wiki/File:Purdue_University,_West_Lafayette,_Indiana,_Estados_Unidos,_2012-10-15,_DD_24.jpg | Diego Delso | CC BY-SA 3.0 | 2012-10-15 18:40:35 | 4894x3504
+ov-Armstrong-dadc9b.jpg | https://www.flickr.com/photos/75138551@N00/3276031612 | rogersmj | by-nc 2.0 | Armstrong | 1024x721
+ov-Neil-Armstrong-Hall-of-Engineering-Purdue-Universi-c08684.jpg | https://www.flickr.com/photos/79578372@N00/3147539074 | thoth188 | by-nc-sa 2.0 | Neil Armstrong Hall of Engineering, Purdue University | 1024x687
+ov-Neil-Armstrong-Hall-of-Engineering-Purdue-Universi-b3be56.jpg | https://www.flickr.com/photos/79578372@N00/3146706855 | thoth188 | by-nc-sa 2.0 | Neil Armstrong Hall of Engineering, Purdue University | 1024x687
+ov-Purdue-University-08-04-2013-Neil-Armstrong-Statue-098417.jpg | https://www.flickr.com/photos/97578613@N08/13188964845 | David441491 | by-nc-nd 2.0 | Purdue University 08-04-2013 - Neil Armstrong Statue 1 | 1024x876
+ov-Purdue-University-08-04-2013-Neil-Armstrong-Statue-764715.jpg | https://www.flickr.com/photos/97578613@N08/13188976695 | David441491 | by-nc-nd 2.0 | Purdue University 08-04-2013 - Neil Armstrong Statue 2 | 840x1024
+ov-Neil-Armstrong-Hall-of-Engineering-Purdue-Universi-1e7690.jpg | https://www.flickr.com/photos/79578372@N00/3147539134 | thoth188 | by-nc-sa 2.0 | Neil Armstrong Hall of Engineering, Purdue University | 1024x687
+ov-IMG-0123-2-9793a8.jpg | https://www.flickr.com/photos/47381479@N04/4358011938 | English106 | by 2.0 | IMG_0123.2 | 1024x674
+ov-Purdue-University-08-04-2013-Neil-Armstrong-Hall-O-71d5dd.jpg | https://www.flickr.com/photos/97578613@N08/13189263004 | David441491 | by-nc-nd 2.0 | Purdue University 08-04-2013 - Neil Armstrong Hall Of Engineering Sign | 1024x734
+ov-IMG-0123-222-0aa7c9.jpg | https://www.flickr.com/photos/47381479@N04/4358012140 | English106 | by 2.0 | IMG_0123.222 | 1024x719
+ov-Purdue-University-08-04-2013-Armstrong-Hall-of-Eng-7e04e5.jpg | https://www.flickr.com/photos/97578613@N08/13188960265 | David441491 | by-nc-nd 2.0 | Purdue University 08-04-2013 - Armstrong Hall of Engineering 2 | 809x1024
+ov-Neil-Armstrong-Hall-of-Engineering-Purdue-Universi-7029a4.jpg | https://commons.wikimedia.org/w/index.php?curid=151494104 | Julian Herzog (Website) | by 4.0 | Neil Armstrong Hall of Engineering Purdue University 2016 04 | 3896x3118
+ov-Neil-Armstrong-Hall-of-Engineering-bbbeb9.jpg | https://www.flickr.com/photos/36607954@N05/3609484780 | boilermakerWes | by-nc-nd 2.0 | Neil Armstrong Hall of Engineering | 768x1024
+ov-Purdue-University-08-04-2013-Armstrong-Hall-of-Eng-add7fe.jpg | https://www.flickr.com/photos/97578613@N08/13189247324 | David441491 | by-nc-nd 2.0 | Purdue University 08-04-2013 - Armstrong Hall of Engineering 1 | 1024x676
+```
+
 ### beering (37 files, 37 needs-clearance)
 
 ```text
@@ -544,6 +622,13 @@ w39.jpg	https://bloximages.newyork1.vip.townnews.com/purdueexponent.org/content/
 w40.jpg	https://bloximages.newyork1.vip.townnews.com/purdueexponent.org/content/tncms/assets/v3/editorial/8/6a/86aa4050-1c2e-11e8-9722-7b33790bc520/5a9612e6d1341.image.jpg?resize=750%2C500	purdueexponent	unknown (needs-clearance)	750x500
 w41.jpg	https://bloximages.newyork1.vip.townnews.com/purdueexponent.org/content/tncms/assets/v3/editorial/2/25/2258c9c2-b8cb-11eb-b102-aba74fa50136/60a5509fe4e38.image.jpg	purdueexponent	unknown (needs-clearance)	1176x1762
 w42.jpg	https://localist-images.azureedge.net/photos/40217728193395/card@2x/46173948443d1a464d09536ff4cdde3b5fdb5a5d.jpg	https://events.purdue.edu/steven_c_beering_hall_of_lib_arts_ed	unknown (needs-clearance)	956x620
+```
+
+### bhee (2 files, 2 needs-clearance)
+
+```text
+century-bhee.jpg | https://engineering.purdue.edu/ECE/News/2025/a-century-of-circuits-and-community-purdues-electrical-engineering-building-turns-100 | Purdue ECE (photographer not credited) | unknown, needs-clearance
+century-ee-web.jpg | https://engineering.purdue.edu/ECE/News/2025/a-century-of-circuits-and-community-purdues-electrical-engineering-building-turns-100 | Purdue ECE / Purdue archives (historic photo) | unknown, needs-clearance
 ```
 
 ### bittinger (16 files, 16 needs-clearance)
@@ -618,6 +703,14 @@ fl-029-29756365323.jpg	https://www.flickr.com/photos/127125088@N05/29756365323/	
 fl-039-8738798330.jpg	https://www.flickr.com/photos/75594234@N08/8738798330/	PurdueRecWell	all rights reserved (needs-clearance)	CoRec-Spring 2013 40
 ```
 
+### dsai (3 files, 1 needs-clearance)
+
+```text
+ov-Purdue-s-Schleman-Hall-Green-Roof-North-Section-5254a8.jpg | https://commons.wikimedia.org/w/index.php?curid=82282350 | JMoga11 | by-sa 4.0 | Purdue's Schleman Hall Green Roof North Section | 4160x3120
+ov-Purdue-s-Schleman-Hall-Green-Roof-North-Section-2-17437e.jpg | https://commons.wikimedia.org/w/index.php?curid=82282351 | JMoga11 | by-sa 4.0 | Purdue's Schleman Hall Green Roof North Section 2 | 4160x3120
+msktd-dsai-exterior-v16.jpg | https://www.msktd.com/portfolio/purdue-university-hall-of-data-science-and-ai/ | MSKTD & Associates (architect photo) | all rights reserved, needs-clearance | DSAI SE entrance after renovation
+```
+
 ### folk-field (4 files, 4 needs-clearance)
 
 ```text
@@ -631,6 +724,37 @@ fl-039-8738798330.jpg	https://www.flickr.com/photos/75594234@N08/8738798330/	Pur
 
 ```text
 ford-south-plaza-glass-wall-curved-prow-scholer-01.jpg | http://www.scholer.com/portfolio/education/colleges_universities/pu_wl/ford_dining.html | http://www.scholer.com/images/portfolio/education/colleges_universities/pu_wl/ford_dining/0201-17.jpg | Scholer Corporation (architect) | unknown, needs-clearance
+```
+
+### frny (10 files, 9 needs-clearance)
+
+```text
+commons-ForneyHall-April2021.jpg | https://commons.wikimedia.org/wiki/File:ForneyHall-April2021.jpg | Okla201919 | CC BY-SA 4.0 | 2021-04-21 13:35:45 | 2016x1512
+fl-64950441.jpg | https://www.flickr.com/photos/46322885@N00/64950441 | BoilerMap | all-rights-reserved (needs-clearance) | Forney Hall of Chemical Engineering | 800x600
+fl-65309192.jpg | https://www.flickr.com/photos/46322885@N00/65309192 | BoilerMap | all-rights-reserved (needs-clearance) | Forney Hall of Chemical Engineering | 800x600
+fl-65308175.jpg | https://www.flickr.com/photos/46322885@N00/65308175 | BoilerMap | all-rights-reserved (needs-clearance) | Forney Hall of Chemical Engineering | 800x600
+fl-65305378.jpg | https://www.flickr.com/photos/46322885@N00/65305378 | BoilerMap | all-rights-reserved (needs-clearance) | Forney Hall of Chemical Engineering | 800x600
+fl-6060254074.jpg | https://www.flickr.com/photos/52939586@N06/6060254074 | Schmidt Associates Photos | all-rights-reserved (needs-clearance) | Forney Addition | 900x727
+fl-6059704417.jpg | https://www.flickr.com/photos/52939586@N06/6059704417 | Schmidt Associates Photos | all-rights-reserved (needs-clearance) | Forney Exterior Existing | 900x717
+fl-6059704259.jpg | https://www.flickr.com/photos/52939586@N06/6059704259 | Schmidt Associates Photos | all-rights-reserved (needs-clearance) | Exterior Entrance | 717x900
+fl-3354488625.jpg | https://www.flickr.com/photos/8299367@N05/3354488625 | Aim's Knitting | all-rights-reserved (needs-clearance) | Chemical Engineering seal | 1024x768
+fl-4176165699.jpg | https://www.flickr.com/photos/44953908@N03/4176165699 | bellanox | all-rights-reserved (needs-clearance) | Chemical engineering building | 768x1024
+```
+
+### hamp (11 files, 10 needs-clearance)
+
+```text
+fl-4176168821.jpg | https://www.flickr.com/photos/44953908@N03/4176168821 | bellanox | all-rights-reserved (needs-clearance) | Civil engineering building | 1024x768
+fl-64942125.jpg | https://www.flickr.com/photos/46322885@N00/64942125 | BoilerMap | all-rights-reserved (needs-clearance) | Civil Engineering | 800x600
+fl-64942333.jpg | https://www.flickr.com/photos/46322885@N00/64942333 | BoilerMap | all-rights-reserved (needs-clearance) | Civil Engineering | 800x600
+fl-64943424.jpg | https://www.flickr.com/photos/46322885@N00/64943424 | BoilerMap | all-rights-reserved (needs-clearance) | Civil Engineering | 800x600
+fl-64941089.jpg | https://www.flickr.com/photos/46322885@N00/64941089 | BoilerMap | all-rights-reserved (needs-clearance) | Civil Engineering | 800x600
+fl-8508207963.jpg | https://www.flickr.com/photos/9280188@N04/8508207963 | JFeister | all-rights-reserved (needs-clearance) | Civil Engineering Building - Purdue University | 1024x576
+fl-4176169445.jpg | https://www.flickr.com/photos/44953908@N03/4176169445 | bellanox | all-rights-reserved (needs-clearance) | Civil engineering building | 1024x768
+fl-4176170847.jpg | https://www.flickr.com/photos/44953908@N03/4176170847 | bellanox | all-rights-reserved (needs-clearance) | Civil engineering building | 1024x768
+fl-4176929118.jpg | https://www.flickr.com/photos/44953908@N03/4176929118 | bellanox | all-rights-reserved (needs-clearance) | Civil engineering building | 1024x768
+fl-27151693336.jpg | https://www.flickr.com/photos/26329029@N06/27151693336 | artistmac | by-sa 2.0 | Purdue University #59 | 1024x768
+fl-52862246508.jpg | https://www.flickr.com/photos/17346825@N00/52862246508 | janedsh | all-rights-reserved (needs-clearance) | Brian Marches Past the Civil Engineering Building | 1024x768
 ```
 
 ### heavilon-site (7 files, 7 needs-clearance)
@@ -659,6 +783,12 @@ w09 https://engineering.purdue.edu/ECN/WebCam/cam91/2025_09_16_08_30.jpg | needs
 22.jpg	https://commons.wikimedia.org/wiki/File:Purdue_Egrfountain_jc.jpg	Geek404	CC BY-SA 3.0	2722x1814
 ```
 
+### kozuch (1 files, 1 needs-clearance)
+
+```text
+ps-mollenkopf-p00.jpg | https://purduesports.com/facilities/mollenkopf-athletic-center | Purdue Athletics | needs-clearance
+```
+
 ### krach (7 files, 6 needs-clearance)
 
 ```text
@@ -678,16 +808,134 @@ sasaki-krach-lobby.jpg	https://www.sasaki.com/wp-content/uploads/2019/10/03-HR_K
 02.jpg	https://commons.wikimedia.org/wiki/File:Purdue_5.JPG	User:Deepak	CC BY-SA 3.0	640x480
 ```
 
+### lambert (3 files, 2 needs-clearance)
+
+```text
+commons-lambert-01.jpg | https://commons.wikimedia.org/wiki/File:Purdue_fieldhouse_and_gymnasium,_Purdue_University,_West_Lafayette,_Indiana_(77515).jpg | Tichnor Brothers, Publisher | Public domain
+ps-lambert-p00.jpg | https://purduesports.com/facilities/lambert-fieldhouse | Purdue Athletics | needs-clearance
+ps-lambert-p01.jpg | https://purduesports.com/facilities/lambert-fieldhouse | Purdue Athletics | needs-clearance
+```
+
+### mackey (29 files, 26 needs-clearance)
+
+```text
+commons-mackey-01.jpg | https://commons.wikimedia.org/wiki/File:Mackey_Arena_Purdue_University_2016_01.jpg | Julian Herzog (Website) | CC BY 4.0
+commons-mackey-02.jpg | https://commons.wikimedia.org/wiki/File:Mackey_Arena_Purdue_University_2016_02.jpg | Julian Herzog (Website) | CC BY 4.0
+commons-mackey-04.jpg | https://commons.wikimedia.org/wiki/File:MackeyA.jpg | Family guy85 at English Wikipedia | Public domain
+ps-holloway-p00.jpg | https://purduesports.com/facilities/holloway-gymnasium | Purdue Athletics | needs-clearance
+ps-mackey-p00.jpg | https://purduesports.com/facilities/mackey-arena | Purdue Athletics | needs-clearance
+ps-mackey-p01.jpg | https://purduesports.com/facilities/mackey-arena | Purdue Athletics | needs-clearance
+ps-mackey-p02.jpg | https://purduesports.com/facilities/mackey-arena | Purdue Athletics | needs-clearance
+ps-mackey-p03.jpg | https://purduesports.com/facilities/mackey-arena | Purdue Athletics | needs-clearance
+ps-mackey-p04.jpg | https://purduesports.com/facilities/mackey-arena | Purdue Athletics | needs-clearance
+ps-mackey-p05.jpg | https://purduesports.com/facilities/mackey-arena | Purdue Athletics | needs-clearance
+ps-mackey-p06.jpg | https://purduesports.com/facilities/mackey-arena | Purdue Athletics | needs-clearance
+ps-mackey-p07.jpg | https://purduesports.com/facilities/mackey-arena | Purdue Athletics | needs-clearance
+ps-mackey-p08.jpg | https://purduesports.com/facilities/mackey-arena | Purdue Athletics | needs-clearance
+ps-mackey-p09.jpg | https://purduesports.com/facilities/mackey-arena | Purdue Athletics | needs-clearance
+ps-mackey-p10.jpg | https://purduesports.com/facilities/mackey-arena | Purdue Athletics | needs-clearance
+ps-mackey-p11.jpg | https://purduesports.com/facilities/mackey-arena | Purdue Athletics | needs-clearance
+ps-mackey-p12.jpg | https://purduesports.com/facilities/mackey-arena | Purdue Athletics | needs-clearance
+ps-mackey-p13.jpg | https://purduesports.com/facilities/mackey-arena | Purdue Athletics | needs-clearance
+ps-mackey-p14.jpg | https://purduesports.com/facilities/mackey-arena | Purdue Athletics | needs-clearance
+ps-mackey-p15.jpg | https://purduesports.com/facilities/mackey-arena | Purdue Athletics | needs-clearance
+ps-mackey-p16.jpg | https://purduesports.com/facilities/mackey-arena | Purdue Athletics | needs-clearance
+ps-mackey-p17.jpg | https://purduesports.com/facilities/mackey-arena | Purdue Athletics | needs-clearance
+ps-mackey-p18.jpg | https://purduesports.com/facilities/mackey-arena | Purdue Athletics | needs-clearance
+ps-mackey-p19.jpg | https://purduesports.com/facilities/mackey-arena | Purdue Athletics | needs-clearance
+ps-mackey-p20.jpg | https://purduesports.com/facilities/mackey-arena | Purdue Athletics | needs-clearance
+ps-mackey-p21.jpg | https://purduesports.com/facilities/mackey-arena | Purdue Athletics | needs-clearance
+ps-mackey-p22.jpg | https://purduesports.com/facilities/mackey-arena | Purdue Athletics | needs-clearance
+ps-mackey-p23.jpg | https://purduesports.com/facilities/mackey-arena | Purdue Athletics | needs-clearance
+ps-mackey-p24.jpg | https://purduesports.com/facilities/mackey-arena | Purdue Athletics | needs-clearance
+```
+
+### me (19 files, 0 needs-clearance)
+
+```text
+commons-EngineeringMall.jpg | https://commons.wikimedia.org/wiki/File:EngineeringMall.jpg | Tstuddud at English Wikipedia | Public domain | 16 September 2006 (o | 2560x1920
+commons-Engineering-Fountain-Purdue-University-2016-01.jpg | https://commons.wikimedia.org/wiki/File:Engineering_Fountain_Purdue_University_2016_01.jpg | Julian Herzog (Website) | CC BY 4.0 | 2016-09-18 09:29:21 | 8816x4487
+commons-Engineering-Fountain-Purdue-University-2016-02.jpg | https://commons.wikimedia.org/wiki/File:Engineering_Fountain_Purdue_University_2016_02.jpg | Julian Herzog (Website) | CC BY 4.0 | 2016-09-18 09:40:58 | 5374x3322
+commons-Engineering-Fountain-Purdue-University-2016-03.jpg | https://commons.wikimedia.org/wiki/File:Engineering_Fountain_Purdue_University_2016_03.jpg | Julian Herzog (Website) | CC BY 4.0 | 2016-09-18 10:16:54 | 5968x3638
+commons-Engineeringmallentrance.jpg | https://commons.wikimedia.org/wiki/File:Engineeringmallentrance.jpg | English106 | CC BY 2.0 | 2010-02-14 | 1024x515
+commons-Mechanical-Engineering-Building-Purdue-University-West-Lafayette-Indiana-77514-.jpg | https://commons.wikimedia.org/wiki/File:Mechanical_Engineering_Building,_Purdue_University,_West_Lafayette,_Indiana_(77514).jpg | Tichnor Brothers, Publisher | Public domain | between circa 1930 a | 3365x2183
+commons-PurdueCampus-2.jpg | https://commons.wikimedia.org/wiki/File:PurdueCampus_2.JPG | Hmcheng at Chinese Wikipedia | Public domain | 2003-08-02 | 640x480
+commons-Purdue-Egrfountain-jc.jpg | https://commons.wikimedia.org/wiki/File:Purdue_Egrfountain_jc.jpg | Geek404 | CC BY-SA 3.0 | 2008-05-22 | 2722x1814
+commons-Purdue-EngineeringFountain.jpg | https://commons.wikimedia.org/wiki/File:Purdue_EngineeringFountain.jpg |  | Public domain |  | 800x600
+commons-Purdue-EngineeringMall.jpg | https://commons.wikimedia.org/wiki/File:Purdue_EngineeringMall.jpg |  | Public domain |  | 800x600
+commons-Purdue-Engineering-Fountain-angle.jpg | https://commons.wikimedia.org/wiki/File:Purdue_Engineering_Fountain,_angle.JPG | Amerique | CC BY-SA 3.0 | 2009-07-18 | 2592x1944
+commons-Purdue-Engineering-Fountain.jpg | https://commons.wikimedia.org/wiki/File:Purdue_Engineering_Fountain.JPG | Amerique | CC BY 3.0 | 2009-07-18 | 2484x1931
+commons-Purdue-Engineering-Fountain-at-night.jpg | https://commons.wikimedia.org/wiki/File:Purdue_Engineering_Fountain_at_night.jpg | Jasari | Public domain | 2007-04-15 03:54 | 900x547
+commons-Purdue-HovdeHall.jpg | https://commons.wikimedia.org/wiki/File:Purdue_HovdeHall.jpg |  | Public domain |  | 800x600
+commons-Purdue-Mechanical-Engineering-Building.jpg | https://commons.wikimedia.org/wiki/File:Purdue_Mechanical_Engineering_Building.jpg | Alh225 | CC BY-SA 4.0 | 2024-06-20 | 5456x3632
+commons-Purdue-University-West-Lafayette-Indiana-Estados-Unidos-2012-10-15-DD-19.jpg | https://commons.wikimedia.org/wiki/File:Purdue_University,_West_Lafayette,_Indiana,_Estados_Unidos,_2012-10-15,_DD_19.jpg | Diego Delso | CC BY-SA 3.0 | 2012-10-15 18:27:30 | 4680x2847
+commons-Purdue-University-West-Lafayette-Indiana-Estados-Unidos-2012-10-15-DD-26.jpg | https://commons.wikimedia.org/wiki/File:Purdue_University,_West_Lafayette,_Indiana,_Estados_Unidos,_2012-10-15,_DD_26.jpg | Diego Delso | CC BY-SA 3.0 | 2012-10-15 18:50:31 | 5190x3447
+commons-Purdue-University-West-Lafayette-Indiana-Estados-Unidos-2012-10-15-DD-27.jpg | https://commons.wikimedia.org/wiki/File:Purdue_University,_West_Lafayette,_Indiana,_Estados_Unidos,_2012-10-15,_DD_27.jpg | Diego Delso | CC BY-SA 3.0 | 2012-10-15 18:52:30 | 5116x2779
+commons-Purdue-University-Engineering-Quad-Fountain.jpg | https://commons.wikimedia.org/wiki/File:Purdue_University_Engineering_Quad_Fountain.JPG | Chris Light at English Wikipedia | CC BY-SA 3.0 | 2005-04-01 | 640x480
+```
+
+### msee (3 files, 2 needs-clearance)
+
+```text
+brown-web.jpg | https://engineering.purdue.edu/ECE/Wavelinks/2023/former-electrical-engineering-building-named-max-w-and-maileen-brown-family-hall-renovations-underway | Purdue ECE (photographer not credited) | unknown, needs-clearance
+msee_rear.jpg | https://engineering.purdue.edu/~ips/photos/msee_rear.jpg (from https://engineering.purdue.edu/~ips/visit.html) | Purdue ECE IPS lab page | unknown, needs-clearance
+msee-commons-2007.jpg | https://commons.wikimedia.org/wiki/File:Material_Science_and_Electrical_Engineering_Building,_Purdue_University_(2007).jpg | Jainrajat11 | CC BY-SA 3.0
+```
+
 ### owen (1 files, 1 needs-clearance)
 
 ```text
 owen-wing-courtyard-entrance-housing-01.jpg | https://www.housing.purdue.edu/my-housing/options/residence-halls/owen.html | https://www.housing.purdue.edu/images/_hero/owen-exterior.jpg | Purdue University Housing | unknown, needs-clearance
 ```
 
+### phys (8 files, 5 needs-clearance)
+
+```text
+commons-Physics-Building-Purdue-University-2016-01.jpg | https://commons.wikimedia.org/wiki/File:Physics_Building_Purdue_University_2016_01.jpg | Julian Herzog (Website) | CC BY 4.0 | 2016-10-24 09:27:28 | 5510x3702
+commons-Physics-building-Purdue-University-West-Lafayette-Indiana-77516-.jpg | https://commons.wikimedia.org/wiki/File:Physics_building,_Purdue_University,_West_Lafayette,_Indiana_(77516).jpg | Tichnor Brothers, Publisher | Public domain | between circa 1930 a | 3352x2167
+ov-Physics-building-Purdue-University-West-Lafayette-984161.jpg | https://www.flickr.com/photos/24029425@N06/8714001879 | Boston Public Library | by 2.0 | Physics building, Purdue University, West Lafayette, Indiana | 1024x662
+fl-2929269239.jpg | https://www.flickr.com/photos/21481163@N05/2929269239 | davydeagle | all-rights-reserved (needs-clearance) | Physics Building | 1024x682
+fl-64961792.jpg | https://www.flickr.com/photos/46322885@N00/64961792 | BoilerMap | all-rights-reserved (needs-clearance) | Physics Building | 800x600
+fl-39457546.jpg | https://www.flickr.com/photos/18471902@N00/39457546 | laurenkdavis | all-rights-reserved (needs-clearance) | msee and physics | 240x180
+fl-2929269751.jpg | https://www.flickr.com/photos/21481163@N05/2929269751 | davydeagle | all-rights-reserved (needs-clearance) | Sky Bridge | 1024x682
+fl-3146706411.jpg | https://www.flickr.com/photos/79578372@N00/3146706411 | thoth188 | by-nc-sa 2.0 (needs-clearance) | Northwestern Avenue, West Lafayette, Indiana | 1023x687
+```
+
+### potr (6 files, 5 needs-clearance)
+
+```text
+coe-potter-se.jpg | https://engineering.purdue.edu/Engr/AboutUs/Facilities/PotterEngineeringCenter/POTR-DSCF1157.jpg | Purdue College of Engineering | unknown (needs-clearance) | SE corner, stair tower + entrance canopy
+flickr-jkozik-potter-se-2013.jpg | https://www.flickr.com/photos/8405842@N02/8641259310/ | jkozik | all rights reserved (needs-clearance) | "Potter Building", SE corner
+flickr-jkozik-potter-se-2009.jpg | https://www.flickr.com/photos/8405842@N02/3965837629/ | jkozik | all rights reserved (needs-clearance) | SE corner 2009
+flickr-boilermap-potter-se.jpg | https://www.flickr.com/photos/46322885@N00/64971232/ | BoilerMap | all rights reserved (needs-clearance) | SE corner, fall
+walc-ref-potter-sw-corner.jpg | copy of reference/hifi-v2/exteriors/walc/05-south-wing-elevation.jpg (see that folder's sources) | BSA LifeStructures / photographer | needs-clearance | Potter SW wing at right edge
+(scratch only, not committed) Esri World Imagery crops via tools/alt-academic-eng/ortho.py; IndianaMap 2023 ortho (CC0); USGS 3DEP LiDAR roof raster data/pilot/roofs.json
+```
+
 ### rawls (1 files, 0 needs-clearance)
 
 ```text
 01.jpg	https://commons.wikimedia.org/wiki/File:Rawls_Hall,_Purdue_University.png	Huw Williams (Huwmanbeing)	Public domain	2500x1500
+```
+
+### ross-ade (15 files, 11 needs-clearance)
+
+```text
+commons-c034.jpg | https://commons.wikimedia.org/wiki/File:NightBlockP.JPG | Ezipper | Public domain
+commons-c036.jpg | https://commons.wikimedia.org/wiki/File:Ross-Ade_Stadium.jpg | Lectrician2 | CC BY-SA 4.0
+commons-c038.jpg | https://commons.wikimedia.org/wiki/File:RossAde.JPG | Tstuddud at English Wi | Public domain
+commons-ross-01.jpg | https://commons.wikimedia.org/wiki/File:Ross-Ade_stadium.jpg | Qsthomson | CC BY-SA 3.0
+ps-ross-p01.jpg | https://purduesports.com/facilities/ross-ade-stadium | Purdue Athletics | needs-clearance
+ps-ross-p03.jpg | https://purduesports.com/facilities/ross-ade-stadium | Purdue Athletics | needs-clearance
+ps-ross-p04.jpg | https://purduesports.com/facilities/ross-ade-stadium | Purdue Athletics | needs-clearance
+ps-ross-p06.jpg | https://purduesports.com/facilities/ross-ade-stadium | Purdue Athletics | needs-clearance
+ps-ross-p09.jpg | https://purduesports.com/facilities/ross-ade-stadium | Purdue Athletics | needs-clearance
+ps-ross-p10.jpg | https://purduesports.com/facilities/ross-ade-stadium | Purdue Athletics | needs-clearance
+ps-ross-p12.jpg | https://purduesports.com/facilities/ross-ade-stadium | Purdue Athletics | needs-clearance
+ps-ross-p13.jpg | https://purduesports.com/facilities/ross-ade-stadium | Purdue Athletics | needs-clearance
+ps-ross-p14.jpg | https://purduesports.com/facilities/ross-ade-stadium | Purdue Athletics | needs-clearance
+ps-ross-p15.jpg | https://purduesports.com/facilities/ross-ade-stadium | Purdue Athletics | needs-clearance
+ps-ross-p17.jpg | https://purduesports.com/facilities/ross-ade-stadium | Purdue Athletics | needs-clearance
 ```
 
 ### schwartz-tennis (1 files, 1 needs-clearance)

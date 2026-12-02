@@ -9,54 +9,12 @@
  * DOM only through textContent. The styles live in index.html (the "online" section).
  */
 
-// TEMP: a copy of closeInfo() from @folktown/shared/net (protocol.ts), until the package index
-// re-exports it. Keep the text identical; C owns it.
-/** @type {Record<number, [string, CloseInfo['action']]>} */
-const CLOSE_TEXT = {
-  1000: ['Disconnected', 'none'],
-  1002: ['Connection closed', 'none'],
-  1009: ['Connection closed', 'none'],
-  1012: ['Server restarting', 'reconnect'],
-  4000: ["Couldn't join", 'none'],
-  4001: ['Playing in another tab', 'none'],
-  4002: ['A new version is available', 'reload'],
-  4003: ['The map has been updated', 'reload'],
-  4004: ['That room is full', 'quick-play'],
-  4005: ['Room not found', 'quick-play'],
-  4006: ['Removed for inactivity', 'none'],
-  4007: ['Connection closed', 'none'],
-  4008: ['Server full, try again', 'none'],
-};
-const CLOSE_NAMES = {
-  1000: 'NORMAL',
-  1002: 'PROTOCOL_ERROR',
-  1009: 'MESSAGE_TOO_BIG',
-  1012: 'SERVER_RESTART',
-  4000: 'BAD_HELLO',
-  4001: 'TAKEOVER',
-  4002: 'VERSION_MISMATCH',
-  4003: 'WORLD_MISMATCH',
-  4004: 'ROOM_FULL',
-  4005: 'ROOM_NOT_FOUND',
-  4006: 'AWAY_TOO_LONG',
-  4007: 'RATE_LIMIT',
-  4008: 'SERVER_FULL',
-};
+import { closeInfo } from '@folktown/shared/net';
 
-/**
- * @param {number} code
- * @returns {CloseInfo}
- */
-function closeInfo(code) {
-  const text = CLOSE_TEXT[code];
-  if (!text) return { name: 'UNKNOWN', message: 'Connection lost', action: 'reconnect' };
-  return { name: CLOSE_NAMES[code], message: text[0], action: text[1] };
-}
-
-/** @typedef {{ name: string, message: string, action: 'none' | 'reload' | 'reconnect' | 'quick-play' }} CloseInfo */
+/** @typedef {import('@folktown/shared/net').CloseInfo} CloseInfo */
 /** @typedef {{ retry?: () => void, quickPlay?: () => void, exit?: () => void }} StatusActions */
 
-/** The line under the card's headline. */
+/** The line under the card's headline; the headline is C's closeInfo() message. */
 const DETAIL = {
   1000: 'The server ended the session.',
   1002: 'The server closed the connection.',

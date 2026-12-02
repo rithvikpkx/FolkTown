@@ -1,12 +1,335 @@
 /**
- * Other players: puppets posed from interpolated snapshots, with team tints and nameplates.
+ * Remote players: one puppet per seated player, posed every frame from NetClient's interpolated
+ * views (`client.remotes[slot]`), with a team tint, a nameplate, muzzle flashes, tracers,
+ * footsteps and flinches.
+ *
+ * Frame cost (15 remote players must fit the M1 budget):
+ * - every root is placed every frame, but bones are re-posed every frame only within 25 m, every
+ *   2nd frame to 60 m, every 4th beyond and every 8th off screen (slots are staggered);
+ * - a nameplate writes its style only when it moves half a pixel or shows or hides;
+ * - the line-of-sight test for opponents' nameplates runs for one slot per frame.
+ * `msPerFrame` is the measured cost of `update`, smoothed.
  */
+import { Frustum, Group, Matrix4, Sphere, Vector3 } from 'three';
+import { createAvatars } from './avatars.js';
+
+/** Team tints for the armour: team 0 Old Gold, team 1 dark steel. FFA keeps the plain figure. */
+export const TEAM_TINTS = [0xcfb991, 0x3a3d44];
+const TEAM_CSS = ['#e3cf9f', '#b8c2d0'];
+const SLOTS = 16;
+const NEAR2 = 25 * 25;
+const MID2 = 60 * 60;
+const STEP2 = 40 * 40;
+const PLATE_TEAM_M = 120;
+const PLATE_OTHER_M = 40;
+const STAND_EYE = 1.68;
+const CROUCH_EYE = 1.05;
+const HIT = 1;
+const RESPAWN = 3;
 
 /**
- * @param {object} G the game context (`window.__G`)
- * @returns {{ update(dt: number, states: ArrayLike<object>, count: number): void, dispose(): void }}
+ * @param {object} G  The game (`window.__G`): scene, camera, physics, fx, render, events, mats.
+ * @param {object} [options]
+ * @param {ReturnType<typeof createAvatars>} [options.avatars]  Defaults to a new set.
+ * @param {string | null} [options.avatarUrl]  A contract GLB for everyone (`?avatar=`).
+ * @param {Document | null} [options.document]  For the nameplates; null draws none.
  */
-export function createRemotePlayers(G) {
-  void G;
-  return { update() {}, dispose() {} };
+export function createRemotePlayers(G, options = {}) {
+  const doc = options.document === undefined ? globalThis.document : options.document;
+  const av = options.avatars ?? createAvatars(G, { url: options.avatarUrl ?? null, onStep });
+  const group = new Group();
+  group.name = 'remote-players';
+  G.scene.add(group);
+  const slots = Array.from({ length: SLOTS }, () => ({
+    p: null,
+    gen: -1,
+    acc: 0,
+    seated: false,
+    name: '',
+    team: null,
+    tint: null,
+    plate: null,
+    los: false,
+    shown: false,
+    px: Number.NaN,
+    py: Number.NaN,
+    muzzle: new Vector3(),
+    pose: { x: 0, y: 0, z: 0, yaw: 0, pitch: 0, crouch: false, ads: false, weapon: 0, alive: true },
+  }));
+  const frustum = new Frustum();
+  const viewProj = new Matrix4();
+  const sphere = new Sphere(new Vector3(), 1.25);
+  const v = new Vector3();
+  const eye = new Vector3();
+  const dir = new Vector3();
+  const end = new Vector3();
+  let layer = null;
+  let platesOn = true;
+  let self = -1;
+  let myTeam = null;
+  let frame = 0;
+  let ms = 0;
+  let drawn = 0;
+
+  function onStep(p, speed, crash) {
+    const c = G.camera.position;
+    const pos = p.root.position;
+    if ((pos.x - c.x) ** 2 + (pos.z - c.z) ** 2 > STEP2) return;
+    G.events?.emit('enemy:step', { pos, type: 'bot', speed, crash });
+  }
+
+  function tintFor(team) {
+    return team === 0 || team === 1 ? TEAM_TINTS[team] : null;
+  }
+
+  function spawn(s) {
+    s.p = av.create({ tint: s.tint });
+    s.gen = av.generation;
+    s.acc = 0;
+    group.add(s.p.root);
+  }
+
+  function drop(s) {
+    s.p?.dispose();
+    s.p = null;
+    if (s.plate) {
+      s.plate.remove();
+      s.plate = null;
+    }
+    s.shown = false;
+  }
+
+  function plateLayer() {
+    if (layer || !doc?.body) return layer;
+    layer = doc.createElement('div');
+    layer.id = 'net-plates';
+    Object.assign(layer.style, {
+      position: 'fixed',
+      inset: '0',
+      pointerEvents: 'none',
+      overflow: 'hidden',
+      zIndex: '4',
+    });
+    doc.body.appendChild(layer);
+    return layer;
+  }
+
+  function plateFor(s) {
+    if (s.plate || !plateLayer()) return s.plate;
+    const el = doc.createElement('div');
+    Object.assign(el.style, {
+      position: 'absolute',
+      left: '0',
+      top: '0',
+      display: 'none',
+      font: '600 12px/1.2 system-ui, sans-serif',
+      whiteSpace: 'nowrap',
+      textShadow: '0 1px 2px #000, 0 0 3px #000',
+      willChange: 'transform',
+    });
+    el.textContent = s.name;
+    el.style.color = s.team === 0 || s.team === 1 ? TEAM_CSS[s.team] : '#ffffff';
+    layer.appendChild(el);
+    s.plate = el;
+    return el;
+  }
+
+  function showPlate(s, on, x = 0, y = 0) {
+    const el = on ? plateFor(s) : s.plate;
+    if (!el) return;
+    if (on !== s.shown) {
+      el.style.display = on ? 'block' : 'none';
+      s.shown = on;
+      s.px = Number.NaN;
+    }
+    if (on && (Math.abs(x - s.px) > 0.5 || Math.abs(y - s.py) > 0.5)) {
+      el.style.transform = `translate3d(${x.toFixed(1)}px,${y.toFixed(1)}px,0) translate(-50%,-100%)`;
+      s.px = x;
+      s.py = y;
+    }
+  }
+
+  function fire(s, r, n) {
+    const p = s.p;
+    p.kick(n);
+    const fx = G.fx;
+    if (!fx) return;
+    p.muzzle(s.muzzle);
+    const cp = Math.cos(r.pitch);
+    dir.set(-Math.sin(r.yaw) * cp, Math.sin(r.pitch), -Math.cos(r.yaw) * cp);
+    eye.set(r.x, r.y + (r.crouch ? CROUCH_EYE : STAND_EYE), r.z);
+    const hit = G.physics?.raycast(eye, dir, 200);
+    end.copy(eye).addScaledVector(dir, hit ? hit.dist : 120);
+    fx.tracer?.(s.muzzle, end, { color: 16760944, speed: 300, width: 0.028 });
+    fx.muzzleFlash?.(s.muzzle, dir, { scale: 0.75 });
+    G.render?.lightPool?.flash(s.muzzle, 16756832, 18, 6, 0.04);
+    G.events?.emit('enemy:fire', { pos: s.muzzle, dir, type: 'bot' });
+  }
+
+  return {
+    group,
+
+    /** Our own slot (welcome.id): never drawn. */
+    setSelf(id) {
+      self = id;
+      if (slots[id]?.p) drop(slots[id]);
+      this.setRoster(null);
+    },
+
+    /**
+     * Names and teams from `welcome.roster` and `roster` messages. Slots no longer seated lose
+     * their puppet and nameplate. Pass null to re-apply the last roster.
+     *
+     * @param {{ id: number, name: string, team: number | null }[] | null} roster
+     */
+    setRoster(roster) {
+      if (roster) {
+        for (const s of slots) s.seated = false;
+        for (const e of roster) {
+          const s = slots[e.id];
+          if (!s) continue;
+          s.seated = true;
+          if (s.name !== e.name) {
+            s.name = e.name;
+            if (s.plate) s.plate.textContent = e.name;
+          }
+          s.team = e.team ?? null;
+        }
+        myTeam = slots[self]?.seated ? slots[self].team : null;
+      }
+      for (let i = 0; i < SLOTS; i++) {
+        const s = slots[i];
+        if (!s.seated || i === self) {
+          if (s.p || s.plate) drop(s);
+          continue;
+        }
+        const tint = tintFor(s.team);
+        if (tint !== s.tint) {
+          s.tint = tint;
+          s.p?.setTint(tint);
+        }
+        if (s.plate) {
+          s.plate.style.color = s.team === 0 || s.team === 1 ? TEAM_CSS[s.team] : '#ffffff';
+        }
+      }
+    },
+
+    /** A snapshot event (NetClient `event`): flinch on hits, restart motion on respawn. */
+    onEvent(e) {
+      const s = slots[e.target];
+      if (!s?.p || e.target === self) return;
+      if (e.type === HIT) s.p.hit(e.dir, e.lethal);
+      else if (e.type === RESPAWN) s.p.has = false;
+    },
+
+    /** Hide every nameplate (death camera, scoreboard). */
+    setPlatesVisible(on) {
+      platesOn = Boolean(on);
+    },
+
+    /**
+     * Once per frame, after `client.update`.
+     *
+     * @param {number} dt  Seconds since the last frame.
+     * @param {ArrayLike<object>} remotes  `client.remotes`: per slot, the codec RemotePlayer fields
+     *   plus `visible`, `attacks` (since the last update) and `snapped`.
+     */
+    update(dt, remotes) {
+      const t0 = performance.now();
+      frame += 1;
+      const cam = G.camera;
+      const c = cam.position;
+      viewProj.multiplyMatrices(cam.projectionMatrix, cam.matrixWorldInverse);
+      frustum.setFromProjectionMatrix(viewProj);
+      const w = globalThis.innerWidth || 1;
+      const h = globalThis.innerHeight || 1;
+      const losSlot = frame % SLOTS;
+      drawn = 0;
+      for (let i = 0; i < SLOTS; i++) {
+        const s = slots[i];
+        const r = remotes[i];
+        if (i === self || !s.seated || !r?.visible) {
+          if (s.p) s.p.root.visible = false;
+          if (s.shown) showPlate(s, false);
+          continue;
+        }
+        if (s.p && s.gen !== av.generation) drop(s);
+        if (!s.p) spawn(s);
+        const p = s.p;
+        p.root.visible = true;
+        drawn += 1;
+        const pose = s.pose;
+        pose.x = r.x;
+        pose.y = r.y;
+        pose.z = r.z;
+        pose.yaw = r.yaw;
+        pose.pitch = r.pitch;
+        pose.crouch = r.crouch;
+        pose.ads = r.ads;
+        pose.weapon = r.weapon;
+        pose.alive = r.inPlay;
+        if (r.snapped) {
+          p.has = false;
+          s.acc = 0;
+        }
+        s.acc += dt;
+        const d2 = (r.x - c.x) ** 2 + (r.y - c.y) ** 2 + (r.z - c.z) ** 2;
+        sphere.center.set(r.x, r.y + 0.9, r.z);
+        const seen = frustum.intersectsSphere(sphere);
+        const every = !seen ? 8 : d2 < NEAR2 ? 1 : d2 < MID2 ? 2 : 4;
+        const full = r.snapped || (frame + i) % every === 0;
+        p.setPose(pose, full ? s.acc : 0, full);
+        if (full) s.acc = 0;
+        p.setFar?.(d2 > 2500);
+        if (r.attacks > 0 && r.inPlay) fire(s, r, Math.min(3, r.attacks));
+
+        if (!platesOn || !doc || !r.inPlay) {
+          if (s.shown) showPlate(s, false);
+          continue;
+        }
+        const mate = myTeam !== null && s.team === myTeam;
+        const max = mate ? PLATE_TEAM_M : PLATE_OTHER_M;
+        if (d2 > max * max) {
+          if (s.shown) showPlate(s, false);
+          continue;
+        }
+        if (!mate && i === losSlot) {
+          const dist = Math.sqrt(d2);
+          dir
+            .copy(p.headPos)
+            .sub(c)
+            .divideScalar(dist || 1);
+          const hit = G.physics?.raycast(c, dir, dist);
+          s.los = !hit || hit.dist >= dist - 0.6;
+        }
+        v.copy(p.headPos).project(cam);
+        const on =
+          (mate || s.los) && v.z > -1 && v.z < 1 && Math.abs(v.x) < 1.1 && Math.abs(v.y) < 1.1;
+        showPlate(s, on, (v.x * 0.5 + 0.5) * w, (0.5 - v.y * 0.5) * h);
+      }
+      const cost = performance.now() - t0;
+      ms += (cost - ms) * 0.05;
+    },
+
+    /** The smoothed cost of `update`, in ms. */
+    get msPerFrame() {
+      return ms;
+    },
+    /** Puppets drawn on the last update. */
+    get count() {
+      return drawn;
+    },
+    /** The puppet for a slot, if any (tests, match screens). */
+    puppet(slot) {
+      return slots[slot]?.p ?? null;
+    },
+
+    dispose() {
+      for (const s of slots) drop(s);
+      av.dispose();
+      group.removeFromParent();
+      layer?.remove();
+      layer = null;
+    },
+  };
 }

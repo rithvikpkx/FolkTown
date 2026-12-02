@@ -27,15 +27,76 @@ export const RELOAD_GUARD_MS = 60_000;
 const RELOAD_KEY = 'ft.net.reload';
 
 /**
- * @typedef {object} Transport  netcode's transport interface (plan "Client netcode").
+ * @typedef {object} Transport  netcode's transport interface (`packages/netcode/src/transport.ts`).
  * @property {(data: ArrayBuffer | ArrayBufferView | string) => void} send
- * @property {(fn: (data: ArrayBuffer | string) => void) => void} onMessage  One handler; a later
- *   call replaces it.
- * @property {(fn: (code: number, reason: string) => void) => void} onClose  Fires once, for a close
- *   by the server or the network. A local `close()` never fires it.
- * @property {(code?: number) => void} close
+ * @property {(fn: ((data: ArrayBuffer | string) => void) | null) => void} onMessage  One handler;
+ *   a later call replaces it. Frames that arrive before it is set are held for it.
+ * @property {(fn: ((code: number, reason: string) => void) | null) => void} onClose  Fires once,
+ *   after every frame received before the close, for a close by the server or the network. A
+ *   local `close()` never fires it.
+ * @property {(code?: number, reason?: string) => void} close
  * @property {number} bufferedAmount
  */
+
+/**
+ * Holds frames until a message handler is set, and the close until the frames before it are
+ * out; late deliveries happen in a microtask. `stop()` (a local close) drops everything.
+ */
+function createInbox() {
+  let message = null;
+  let close = null;
+  let held = [];
+  let end = null;
+  let silent = false;
+  let queued = false;
+  const flush = () => {
+    queued = false;
+    while (!silent && message && held.length > 0) message(held.shift());
+    if (!silent && end && close && held.length === 0) {
+      silent = true;
+      close(end.code, end.reason);
+    }
+  };
+  const later = () => {
+    if (queued) return;
+    queued = true;
+    queueMicrotask(flush);
+  };
+  return {
+    setMessage(fn) {
+      message = fn;
+      if (fn && held.length > 0) later();
+    },
+    setClose(fn) {
+      close = fn;
+      if (fn && end) later();
+    },
+    receive(data) {
+      if (silent || end) return;
+      if (message && held.length === 0) message(data);
+      else {
+        held.push(data);
+        if (message) later();
+      }
+    },
+    remoteClose(code, reason) {
+      if (silent || end) return;
+      end = { code, reason };
+      if (close && held.length === 0) {
+        silent = true;
+        close(code, reason);
+      } else later();
+    },
+    stop() {
+      silent = true;
+      held = [];
+      message = close = null;
+    },
+  };
+}
+
+/** A close code a WebSocket accepts from a page: 1000 or 3000–4999 (else 1000). */
+const closeCode = (code) => (code === 1000 || (code >= 3000 && code <= 4999) ? code : 1000);
 
 /**
  * Opens a WebSocket (`binaryType = 'arraybuffer'`). Resolves with its transport once open, or
@@ -58,8 +119,7 @@ export function openSocket(url, options = {}) {
     ws.binaryType = 'arraybuffer';
     let opened = false;
     let closed = false;
-    let message = null;
-    let close = null;
+    const inbox = createInbox();
     const timer = setTimeout(() => {
       if (opened || closed) return;
       closed = true;
@@ -73,16 +133,13 @@ export function openSocket(url, options = {}) {
       send(data) {
         if (!closed && ws.readyState === 1) ws.send(data);
       },
-      onMessage(fn) {
-        message = fn;
-      },
-      onClose(fn) {
-        close = fn;
-      },
-      close(code = 1000) {
+      onMessage: inbox.setMessage,
+      onClose: inbox.setClose,
+      close(code = 1000, reason = '') {
+        inbox.stop();
         if (closed) return;
         closed = true;
-        ws.close(code === 1000 || (code >= 3000 && code <= 4999) ? code : 1000);
+        ws.close(closeCode(code), String(reason).slice(0, 40));
       },
     };
     ws.onopen = () => {
@@ -92,7 +149,7 @@ export function openSocket(url, options = {}) {
       resolve(transport);
     };
     ws.onmessage = (e) => {
-      if (!closed && message) message(e.data);
+      if (!closed) inbox.receive(e.data);
     };
     ws.onerror = () => {}; // A close event always follows.
     ws.onclose = (e) => {
@@ -100,7 +157,7 @@ export function openSocket(url, options = {}) {
       if (closed) return;
       closed = true;
       if (!opened) reject({ code: e.code, reason: e.reason });
-      else if (close) close(e.code, e.reason);
+      else inbox.remoteClose(e.code, e.reason);
     };
   });
 }
@@ -217,39 +274,35 @@ export function createLink(o) {
   // Watches arrivals on the raw socket; `drop()` closes it and reports 1006 upstream, so a
   // silent network takes the same path as a dropped one.
   function tap(raw) {
-    let message = null;
-    let close = null;
+    const inbox = createInbox();
     let done = false;
     const t = {
       get bufferedAmount() {
         return raw.bufferedAmount;
       },
       send: (data) => raw.send(data),
-      onMessage(fn) {
-        message = fn;
-      },
-      onClose(fn) {
-        close = fn;
-      },
-      close(code) {
+      onMessage: inbox.setMessage,
+      onClose: inbox.setClose,
+      close(code, reason) {
         done = true;
-        raw.close(code);
+        inbox.stop();
+        raw.close(code, reason);
       },
       drop() {
         if (done) return;
         done = true;
         raw.close(1000);
-        if (close) close(1006, 'silent');
+        inbox.remoteClose(1006, 'silent');
       },
     };
     raw.onMessage((data) => {
       if (current === t) lastHeard = now();
-      if (message) message(data);
+      inbox.receive(data);
     });
     raw.onClose((code, reason) => {
       if (done) return;
       done = true;
-      if (close) close(code, reason);
+      inbox.remoteClose(code, reason);
     });
     return t;
   }
@@ -280,17 +333,20 @@ export function createLink(o) {
       return;
     }
     ui.showReconnecting(attempt, maxAttempts);
-    retryTimer = setTimer(async () => {
-      retryTimer = null;
-      let transport;
-      try {
-        transport = await socket();
-      } catch (err) {
-        if (!stopped) closed(err?.code ?? 1006);
-        return;
-      }
-      if (transport) onTransport(transport);
-    }, reconnectDelay(attempt, random));
+    retryTimer = setTimer(
+      async () => {
+        retryTimer = null;
+        let transport;
+        try {
+          transport = await socket();
+        } catch (err) {
+          if (!stopped) closed(err?.code ?? 1006);
+          return;
+        }
+        if (transport) onTransport(transport);
+      },
+      reconnectDelay(attempt, random),
+    );
   }
 
   /**

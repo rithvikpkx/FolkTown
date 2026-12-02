@@ -19,6 +19,7 @@ export const PROBE_GROUND = 2;
 export const PROBE_LOS = 3;
 export const PROBE_HEADROOM = 4;
 export const PROBE_WALK = 5;
+export const PROBE_NAV = 6;
 /** Walk probes: downward acceleration (m/s²) added before every step. */
 export const WALK_GRAVITY = 20;
 
@@ -35,7 +36,7 @@ export async function installBakeExport(G) {
       refusals: () => bakeRefusals(G, env),
     });
   } catch (e) {
-    window.__bakeError = String((e && e.stack) || e);
+    window.__bakeError = String(e?.stack || e);
     console.error(`[bake] ${window.__bakeError}`);
   }
 }
@@ -54,23 +55,23 @@ export function bakeRefusals(G, { Kn }) {
   if (p.hot) out.push(`?hot=${p.hot}`);
   if (p.stubs === '1') out.push('?stubs=1');
   if (p.arena === 'free') out.push('?arena=free');
-  const H = L && L.hifi;
+  const H = L?.hifi;
   if (!H) {
     out.push('not the hifi campus');
     return out;
   }
   if (!G.terrain || G.terrain.flat || !Kn.terrain) out.push('flat terrain (?flat=1 or load failure)');
   if (H.hot.failed.length) out.push(`hotspots failed: ${H.hot.failed.join(', ')}`);
-  if (!H.nav || typeof H.nav._grid !== 'function') out.push('no nav grid');
+  if (typeof H.nav?._grid !== 'function') out.push('no nav grid');
   if (!Array.isArray(L.spawns) || !L.spawns.length) out.push('no spawn points');
-  if (!H.arena || !H.arena.list.length) out.push('no usable arena');
+  if (!H.arena?.list.length) out.push('no usable arena');
   return out;
 }
 
 const finite3 = (v) => !!v && Number.isFinite(v.x) && Number.isFinite(v.y) && Number.isFinite(v.z);
 
 function checkBox(b, i) {
-  const bad = (why) => new Error(`bake: box ${i} (tag '${b && b.tag}') ${why}`);
+  const bad = (why) => new Error(`bake: box ${i} (tag '${b?.tag}') ${why}`);
   if (!finite3(b.min) || !finite3(b.max)) throw bad('has a non-finite corner');
   if (b.min.x > b.max.x || b.min.y > b.max.y || b.min.z > b.max.z) throw bad('has min > max');
   if (typeof b.surface !== 'string' || typeof b.tag !== 'string') throw bad('has a non-string surface or tag');
@@ -205,9 +206,11 @@ export function probeLive(G, b64) {
   const bytes = base64ToBytes(b64);
   const input = new Float64Array(bytes.buffer, 0, bytes.length / 8);
   const V = G.THREE.Vector3;
+  const nav = G.level.hifi.nav;
   const r = runProbes(G.physics, input, {
     vec: (x, y, z) => new V(x, y, z),
     headroom: scanHeadroom(G.physics.boxes),
+    walkable: (x, z) => nav.isWalkable(x, z),
   });
   return { out: bytesToBase64(new Uint8Array(r.out.buffer)), strings: r.strings };
 }
@@ -225,9 +228,12 @@ export function probeLive(G, b64) {
  *   walk      in  [5, pos xyz, vel xyz, dt, radius, height, stepUp 0/1, steps]: every step keeps
  *             the horizontal velocity, adds WALK_GRAVITY and zeroes a downward velocity on ground
  *             out [ground steps, wall steps, ceiling steps, last surface, pos xyz, vel xyz, 0, 0]
+ *   nav       in  [6, x, z, 0…]                                     out [walkable, 0…]
  * A miss leaves a ray record's surface and box at -1 and the rest 0.
+ * `headroom(pos, radius, crouchHeight, standHeight)` and `walkable(x, z)` answer the uncrouch and
+ * nav-grid queries, which are not physics-world methods in the game.
  */
-export function runProbes(world, input, { vec, headroom }) {
+export function runProbes(world, input, { vec, headroom, walkable }) {
   if (input.length % PROBE_STRIDE) throw new Error('bake probe: input is not whole records');
   const out = new Float64Array(input.length);
   const strings = [];
@@ -316,6 +322,8 @@ export function runProbes(world, input, { vec, headroom }) {
     } else if (kind === PROBE_HEADROOM) {
       put(p, at(1), at(2), at(3));
       out[o] = headroom(p, at(4), at(5), at(6)) ? 1 : 0;
+    } else if (kind === PROBE_NAV) {
+      out[o] = walkable(at(1), at(2)) ? 1 : 0;
     } else throw new Error(`bake probe: unknown kind ${kind}`);
   }
   return { out, strings };

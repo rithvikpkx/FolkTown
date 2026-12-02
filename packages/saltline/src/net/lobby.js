@@ -10,6 +10,15 @@
  * through `value` and textContent.
  */
 
+import {
+  checkName,
+  NAME_MAX_LENGTH,
+  NAME_MIN_LENGTH,
+  NAME_PROBLEM_TEXT,
+  normalizeRoomCode,
+  ROOM_CODE_ALPHABET,
+  ROOM_CODE_LENGTH,
+} from '@folktown/shared/net';
 import * as netdebug from './netdebug.js';
 import * as status from './status-ui.js';
 
@@ -17,58 +26,12 @@ const NAME_KEY = 'folktown.net.name';
 /** Set before a reload that should land on the panel with Quick Play focused. */
 const AFTER_KEY = 'folktown.net.after';
 
-// TEMP: local copies of C's rules from @folktown/shared/net (names.ts, protocol.ts), until the
-// package index re-exports them. Swap for the imports then.
-const NAME_MIN = 2;
-const NAME_MAX = 16;
-const ROOM_CODE_LENGTH = 6;
-const ROOM_CODE_ALPHABET = '23456789ABCDEFGHJKMNPQRSTUVWXYZ';
-
-/** @param {number} c a code point */
-function isInvisible(c) {
-  return (
-    c < 0x20 ||
-    (c >= 0x7f && c <= 0x9f) ||
-    c === 0xad ||
-    (c >= 0x200b && c <= 0x200f) ||
-    (c >= 0x202a && c <= 0x202e) ||
-    (c >= 0x2060 && c <= 0x2069) ||
-    c === 0xfeff
-  );
-}
-
-/**
- * @param {string} raw
- * @returns {{ ok: true, name: string } | { ok: false, reason: string }}
- */
-function checkName(raw) {
-  let name = '';
-  for (const ch of raw) if (!isInvisible(ch.codePointAt(0) ?? 0)) name += ch;
-  name = name.replace(/\s+/g, ' ').trim();
-  const length = [...name].length;
-  if (length < NAME_MIN) return { ok: false, reason: 'short' };
-  if (length > NAME_MAX) return { ok: false, reason: 'long' };
-  return { ok: true, name };
-}
-
-/** @param {string} raw */
-function normalizeRoomCode(raw) {
-  const code = raw.trim().toUpperCase();
-  if (code.length !== ROOM_CODE_LENGTH) return null;
-  for (const ch of code) if (!ROOM_CODE_ALPHABET.includes(ch)) return null;
-  return code;
-}
-
-const NAME_HINT = '2 to 16 characters. Other players see this name.';
-/** @type {Record<string, string>} */
-const NAME_PROBLEM = {
-  short: 'Use at least 2 characters.',
-  long: 'Use 16 characters or fewer.',
-  blocked: 'Pick a different name.',
-  chars: 'Use letters, numbers and spaces.',
-};
-const CODE_CHARS_PROBLEM = 'Codes use 2\u20139 and A\u2013Z, without 0, 1, I, L or O.';
-const CODE_LENGTH_PROBLEM = 'Codes are 6 characters.';
+/** Shown under an empty or unfinished name; checkName's problems replace it. */
+const NAME_HINT = `${NAME_MIN_LENGTH} to ${NAME_MAX_LENGTH} characters, shown to other players`;
+const NAME_SAVED = 'Saved on this device';
+const CODE_CHARS_PROBLEM = 'Codes use 2\u20139 and A\u2013Z, without 0, 1, I, L or O';
+const CODE_LENGTH_PROBLEM = `Codes are ${ROOM_CODE_LENGTH} characters`;
+const CODE_MISSING = `Enter the ${ROOM_CODE_LENGTH}-character room code`;
 
 /** @param {string} id */
 const byId = (id) => /** @type {HTMLElement} */ (document.getElementById(id));
@@ -93,7 +56,7 @@ const copyMsg = byId('net-copy-msg');
 const stateLine = byId('net-state');
 const inviteButton = /** @type {HTMLButtonElement} */ (byId('net-invite'));
 
-/** @typedef {{ kind: 'quick' } | { kind: 'room', code: string } | { kind: 'create', private: boolean }} JoinRequest */
+/** @typedef {import('@folktown/shared/net').JoinRequest} JoinRequest */
 
 /** @type {Promise<any> | null} */
 let onlineLoad = null;
@@ -130,6 +93,7 @@ function init() {
   } catch {}
 
   wire();
+  setPrivate(createPrivate);
   status.setStatusActions({ quickPlay: quickPlayAgain, retry, exit: exitToTitle });
   netdebug.initNetDebug();
   if (params.has('netdebug')) {
@@ -214,8 +178,9 @@ function wire() {
     if (nameInput.value) showNameCheck(true);
   });
 
-  codeInput.addEventListener('input', () => {
-    const cleaned = cleanCode(codeInput.value);
+  codeInput.addEventListener('input', (e) => {
+    if (/** @type {InputEvent} */ (e).isComposing) return;
+    const cleaned = cleanCode(codeInput.value).slice(0, ROOM_CODE_LENGTH);
     if (cleaned !== codeInput.value) {
       const at = Math.min(codeInput.selectionStart ?? cleaned.length, cleaned.length);
       codeInput.value = cleaned;
@@ -225,6 +190,7 @@ function wire() {
     updateLink();
   });
   codeInput.addEventListener('paste', (e) => {
+    // A pasted invite link becomes its code; anything else goes through the input handler.
     const text = e.clipboardData?.getData('text') || '';
     if (!/room=/i.test(text)) return;
     e.preventDefault();
@@ -323,8 +289,8 @@ function setPrivate(on) {
   privateButton.setAttribute('aria-pressed', String(on));
   publicButton.setAttribute('aria-pressed', String(!on));
   createNote.textContent = on
-    ? 'Private rooms take players by code or link only.'
-    : 'Public rooms also take Quick Play players.';
+    ? 'Private rooms take players by code or link only'
+    : 'Public rooms also take Quick Play players';
 }
 
 /**
@@ -339,19 +305,20 @@ function setMsg(el, text, tone) {
 }
 
 /**
- * Validates the name field and shows the result. Not strict: a short name only shows the hint.
+ * Validates the name field with C's rules and shows the result. Not strict: an unfinished name
+ * only shows the hint.
  * @param {boolean} strict
  */
 function showNameCheck(strict) {
   const result = checkName(nameInput.value);
   if (result.ok) {
-    setMsg(nameMsg, 'Saved on this device. Other players see this name.', 'ok');
+    setMsg(nameMsg, NAME_SAVED, 'ok');
     nameInput.removeAttribute('aria-invalid');
-  } else if (!strict && result.reason === 'short') {
+  } else if (!strict && result.problem === 'too-short') {
     setMsg(nameMsg, NAME_HINT, '');
     nameInput.removeAttribute('aria-invalid');
   } else {
-    setMsg(nameMsg, NAME_PROBLEM[result.reason] || NAME_PROBLEM.blocked, 'bad');
+    setMsg(nameMsg, NAME_PROBLEM_TEXT[result.problem], 'bad');
     nameInput.setAttribute('aria-invalid', 'true');
   }
   return result;
@@ -426,7 +393,7 @@ function updateLink() {
 async function copyLink(msg) {
   const link = currentLink();
   if (!link) {
-    if (msg) setMsg(msg, 'Enter a room code first, or create a room.', 'bad');
+    if (msg) setMsg(msg, 'Enter a room code first, or create a room', 'bad');
     return false;
   }
   linkInput.value = link;
@@ -442,7 +409,7 @@ async function copyLink(msg) {
       ok = document.execCommand('copy');
     } catch {}
   }
-  if (msg) setMsg(msg, ok ? 'Link copied.' : 'Select the link and copy it.', ok ? 'ok' : 'bad');
+  if (msg) setMsg(msg, ok ? 'Link copied' : 'Select the link and copy it', ok ? 'ok' : 'bad');
   return ok;
 }
 
@@ -481,7 +448,7 @@ function loadOnline() {
 function join() {
   const code = checkCode(true);
   if (!code) {
-    if (!codeInput.value) setMsg(codeMsg, 'Enter the 6-character room code.', 'bad');
+    if (!codeInput.value) setMsg(codeMsg, CODE_MISSING, 'bad');
     focusQuietly(codeInput);
     return;
   }

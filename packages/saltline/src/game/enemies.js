@@ -2401,7 +2401,8 @@ __late_weapon.tb(tb);
   // is what the server tests (packages/sim/src/saltline/hitbox.ts). Player yaw (0 faces -z) is turned to the rig's +z.
   // BOT_HIT_VOLUMES: the numbers `_raycast` above uses (head sphere on the headC bone, body capsule above the feet).
   export var BOT_HIT_VOLUMES = { headRadius: 0.135, headBone: "headC", bodyRadius: 0.24, bodyBottom: 0.24, bodyTop: 1.28, crouchDrop: 0.38, bodyLean: 0.04 };
-  export function createPuppetFactory(G, { eyeRate = 11 } = {}) {
+  // onStep(puppet, speed, crash): a foot came down (crash: the body hit the ground), for footstep sounds.
+  export function createPuppetFactory(G, { eyeRate = 11, onStep = null } = {}) {
     let def = null,
       base = null,
       gearIx = 1,
@@ -2513,6 +2514,7 @@ __late_weapon.tb(tb);
       function collapse(k) {
         if (P.dieT < 0) return;
         let C = (P.dieT += k);
+        onStep && C > 0.8 && C - k <= 0.8 && onStep(P, 5, !0);
         if (C < 2.5) {
           let buckle = ease(0, 0.35, C),
             fall = ease(0.12, 0.8, C),
@@ -2535,7 +2537,8 @@ __late_weapon.tb(tb);
           fv = V.x * sn + V.z * c,
           sv = V.x * c - V.z * sn,
           amt = bo(sp / 1.6, 0, 1),
-          run = bo((sp - 2) / 2.2, 0, 1);
+          run = bo((sp - 2) / 2.2, 0, 1),
+          s0 = Math.sin(P.gait);
         ((P.gaitAmt += (amt - P.gaitAmt) * (1 - Math.exp(-8 * k))), (P.gait += k * (sp / (1.15 + run * 0.55)) * Math.PI));
         let sA = Math.sin(P.gait),
           cA = Math.cos(P.gait),
@@ -2544,6 +2547,7 @@ __late_weapon.tb(tb);
           sN = sp > 0.05 ? sv / sp : 0,
           cr = P.crouch,
           swing = (0.4 + run * 0.28) * Gm * (1 - cr * 0.4);
+        onStep && P.alive && Gm > 0.25 && s0 * sA <= 0 && s0 !== sA && onStep(P, sp, !1);
         ((P.recoil *= Math.exp(-9 * k)), (P.flinch *= Math.exp(-6 * k)));
         let bob = -Math.abs(cA) * (0.025 + run * 0.025) * Gm,
           lean = 0.05 + run * 0.16 * Math.max(0, fN) + cr * 0.12 - P.flinch * 0.12,

@@ -32,6 +32,7 @@ import { silentLogger } from '../src/log.ts';
 import {
   type BotBrain,
   COMMAND_QUEUE_LENGTH,
+  EVENT_QUEUE_LENGTH,
   FALLBACK_BOT_NAME,
   Room,
   type RoomFactoryDeps,
@@ -393,6 +394,36 @@ describe('Room: seats over time', () => {
     expect(snaps).toHaveLength(1);
     expect(snaps[0]?.teleport).toBe(true);
     expect(snaps[0]?.events.map((e) => e.type)).toEqual([EventType.RESPAWN]);
+  });
+
+  it('sends at most 64 events a snapshot, carries the rest, and drops the oldest past 128', () => {
+    const room = makeRoom();
+    const a = join(room, 'Anna');
+    const b = join(room, 'Boris');
+    steps(room, 2);
+    a.link.clear();
+    b.link.clear();
+    // Every bot that spawns is a RESPAWN event for everyone. Anna's socket is backed up the
+    // whole time; Boris gets every event as it happens.
+    a.link.bufferedAmount = SNAPSHOT_SKIP_BYTES + 1;
+    const rounds = 10;
+    const perRound = MAX_PLAYERS - 2;
+    for (let round = 0; round < rounds; round++) {
+      const bots: number[] = [];
+      for (let i = 0; i < perRound; i++) bots.push(room.addBot('Robo', idleBrain));
+      room.step();
+      for (const slot of bots) room.removeBot(slot);
+    }
+    const all = b.link.events();
+    expect(all).toHaveLength(rounds * perRound);
+    expect(all.every((e) => e.type === EventType.RESPAWN)).toBe(true);
+    expect(a.link.snapshots()).toHaveLength(0);
+    expect(room.stats.eventsDropped).toBe(rounds * perRound - EVENT_QUEUE_LENGTH);
+
+    a.link.bufferedAmount = 0;
+    steps(room, 6);
+    expect(a.link.snapshots().map((s) => s.events.length)).toEqual([64, 64, 0]);
+    expect(a.link.events()).toEqual(all.slice(-EVENT_QUEUE_LENGTH));
   });
 
   it('sends nothing to a closed link', () => {

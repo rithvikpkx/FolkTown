@@ -9,7 +9,7 @@
 // sign-on-brick, aiaa plaque), IGIO 2023 ortho (roof plan, beacon position), OSM ways 256667242, 301915051/052/053.
 import { CylinderGeometry, Group, Mesh, MeshBasicMaterial, MeshStandardMaterial, ShapeUtils, Vector2 } from 'three';
 import { rng } from './lib/common.js';
-import { GB, Surf, col, cTex, footing, instances, pump, terrainOf } from './lib/alt-airport-kit.js';
+import { GB, Surf, col, cTex, footing, instances, maskPaved, pump, terrainOf } from './lib/alt-airport-kit.js';
 import { frame, polyFrames, qn, sash, wallHoles, wbox } from './lib/alt-airport-arch.js';
 import { BRICK_U, BRICK_V, CAR_COLOURS, brickBlock, brickWall, carGeometry, curb, drapeRect, fenceRun, lotLight, materials, shrub, sides, stallRow, yielder } from './lib/alt-airport-site.js';
 import { parallaxGlassMaterial } from './lib/glass.js';
@@ -88,17 +88,22 @@ function ribTex() {
   }, { repeat: true });
 }
 
-export async function build(G) {
+export async function build(G, zone) {
   const { T, h } = terrainOf(G), y = yielder();
+  // no grass blades through the plaza, walks and lots
+  maskPaved(zone, [[-1346, 1185, -1331.4, 1203], [-1331.4, 1203.2, -1316.5, 1206], [-1316.5, 1245.8, -1287, 1249], [-1392, 1170.6, -1342, 1186], [-1388, 1186, -1346, 1196.3], [-1269, 1174, -1174, 1195]], 0.3);
   const group = new Group(); group.name = ID;
   const S = new Surf(h, -1400, 1160, 240, 100, 3);
   const M = materials({ glass: { color: 0x51707f, lit: 0.35, seed: 21, room: [4.5, 3.6, 7] } });
-  const blueGlass = parallaxGlassMaterial({ color: 0x3f86b4, room: [5, 3.4, 8], lit: 0.18, seed: 27, roughness: 0.03, metalness: 0.35 });
+  // reflective blue curtain wall (photo: sky-blue, almost mirror-like, no blinds) and the teal lobby glazing (reflects the lot)
+  const blueGlass = parallaxGlassMaterial({ color: 0x4a9ad0, room: [5, 3.4, 8], lit: 0.1, seed: 27, roughness: 0.02, metalness: 0.55, blinds: 0, strength: 0.45, fresnel: 1.8, envMapIntensity: 2.2 });
+  const lobbyGlass = parallaxGlassMaterial({ color: 0x5f9cb4, room: [3.2, 4.6, 9], lit: 0.6, seed: 5, roughness: 0.03, metalness: 0.4, blinds: 0, strength: 0.7, fresnel: 1.5, envMapIntensity: 1.9 });
   const gbMat = new MeshStandardMaterial({ map: glassBlockTex(), vertexColors: true, roughness: 0.2, metalness: 0.05 });
   const ribMat = new MeshStandardMaterial({ map: ribTex(), vertexColors: true, roughness: 0.5, metalness: 0.35 });
   const signMat = new MeshStandardMaterial({ map: signAtlas(), roughness: 0.5, metalness: 0.15, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -4 });
   const litMat = new MeshBasicMaterial({ vertexColors: true });
   const B = new GB({ uv: true }), V = new GB(), MT = new GB(), GL = new GB({ color: false }), GB2 = new GB({ color: false }), GK = new GB({ uv: true });
+  const LG = new GB({ color: false });
   const RB = new GB({ uv: true }), SG = new GB({ color: false, uv: true }), GR = new GB({ uv: true }), PT = new GB(), FN = new GB({ color: false, uv: true }), LT = new GB();
 
   const tb = footing(T, h, rect(CX.x0, CX.z0, CX.x1, CX.z1)).base + 0.05, Y = (v) => tb + v, YB = Y(-0.7);
@@ -147,7 +152,7 @@ export async function build(G) {
   {
     const Fw = frame([-1331, 1200], [-1331, 1189]);
     const gw = { u0: 0, u1: 11, v0: Y(0), v1: Y(4.7) };
-    sash(MT, GL, Fw, gw, { dep: 0.05, bar: 0.07, fc: SILV, cols: 7, tr: [Y(2.6), Y(3.65)], frame: 0.12 });
+    sash(MT, LG, Fw, gw, { dep: 0.05, bar: 0.07, fc: SILV, cols: 7, tr: [Y(2.6), Y(3.65)], frame: 0.12 });
     wbox(V, Fw, 0, 11, YB, Y(0.02), -0.2, 0.02, CONC, {});
     // door pair in the 4th bay
     const d0 = 4.71, d1 = 6.29;
@@ -465,7 +470,7 @@ export async function build(G) {
   // ================= assemble =================
   const near = new Group(); near.name = ID + '-near';
   const add = (gb, mat, o) => { if (gb.n) near.add(gb.mesh(mat, o)); };
-  add(B, M.brick); add(V, M.vc); add(MT, M.met); add(GL, M.glass, { cast: false }); add(GB2, blueGlass, { cast: false }); add(GK, gbMat, { cast: false });
+  add(B, M.brick); add(V, M.vc); add(MT, M.met); add(GL, M.glass, { cast: false }); add(GB2, blueGlass, { cast: false }); add(LG, lobbyGlass, { cast: false }); add(GK, gbMat, { cast: false });
   add(RB, ribMat); add(SG, signMat, { cast: false }); add(GR, M.ground, { cast: false }); add(PT, M.paint, { cast: false }); add(FN, M.fence, { cast: false }); add(LT, litMat, { cast: false });
   group.children.filter((c) => c.isInstancedMesh).forEach((c) => near.add(c));
   near.add(beaconHead);

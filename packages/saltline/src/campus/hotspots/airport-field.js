@@ -8,7 +8,7 @@
 import { BoxGeometry, BufferAttribute, BufferGeometry, CanvasTexture, Color, CylinderGeometry, DoubleSide, Group, LinearMipmapLinearFilter, Mesh, MeshBasicMaterial, MeshStandardMaterial, RepeatWrapping, SRGBColorSpace, SphereGeometry, Texture } from 'three';
 import data from './data/airport.json';
 import { BASE, inPoly } from './lib/common.js';
-import { FIELD, PAVE_LIFT, GB, Surf, col, cTex, imageData, instances, pump, terrainOf } from './lib/alt-airport-kit.js';
+import { FIELD, PAVE_LIFT, GB, Surf, col, cTex, imageData, instances, maskGrass, pump, terrainOf } from './lib/alt-airport-kit.js';
 
 const FT = 0.3048;
 const WHITE = col(0xf2f2ec), YEL = col(0xe8b923), RED = col(0xb3121f), BLK = col(0x141414);
@@ -30,7 +30,7 @@ function airsideClear(aero) {
 // same polygon build() returns, so trees, grass and street markings stay off the airside from the start.
 export const lod = { defer: true, centre: [FIELD.X0 + FIELD.W / 2, FIELD.Z0 + FIELD.H / 2], radius: Math.hypot(FIELD.W, FIELD.H) / 2, clear: [airsideClear(data.aerodrome)] };
 
-export async function build(G) {
+export async function build(G, zone) {
   const { T, h } = terrainOf(G);
   const group = new Group(); group.name = 'airport-field';
   const S = new Surf(h, FIELD.X0, FIELD.Z0, FIELD.W, FIELD.H, 6);
@@ -48,6 +48,14 @@ export async function build(G) {
   for (let j = 0; j < FH; j++) { await yieldS(); for (let i = 0; i < FW; i++) { const x = FIELD.X0 + i, z = FIELD.Z0 + j; if (z < 1215 && x > -1899 && x < -1040 && inPoly(x, z, LANDSIDE)) px[(j * FW + i) * 4] = 0; } }
   const R8 = (x, z) => { const i = Math.round(x - FIELD.X0), j = Math.round(z - FIELD.Z0); return i < 0 || j < 0 || i >= FW || j >= FH ? 0 : px[(j * FW + i) * 4] / 255; };
   const G8 = (x, z) => { const i = Math.round(x - FIELD.X0), j = Math.round(z - FIELD.Z0); return i < 0 || j < 0 || i >= FW || j >= FH ? 0 : px[(j * FW + i) * 4 + 1] / 255; };
+  // no grass blades through the field pavement: paved raster pixels -> the shared ground mask (blue)
+  {
+    const mc = document.createElement('canvas'); mc.width = FW; mc.height = FH;
+    const mx = mc.getContext('2d'), md = mx.createImageData(FW, FH);
+    for (let k = 0; k < FW * FH; k++) if (px[k * 4] > 60) { md.data[k * 4 + 2] = 255; md.data[k * 4 + 3] = 255; }
+    mx.putImageData(md, 0, 0);
+    maskGrass(zone, (c) => c.drawImage(mc, FIELD.X0 - 0.5, FIELD.Z0 - 0.5, FW, FH));
+  }
 
   // ---------- runway frames ----------
   const RW = D.rw.map((r) => {

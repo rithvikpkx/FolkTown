@@ -10,6 +10,7 @@
  */
 
 export * from './bake.ts';
+export * from './bots.ts';
 export * from './hitbox.ts';
 export * from './hitscan.ts';
 export * from './match.ts';

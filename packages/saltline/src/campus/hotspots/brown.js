@@ -12,6 +12,7 @@ import { Group, Mesh, BoxGeometry, MeshBasicMaterial, InstancedMesh, Matrix4, Qu
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { Kit, pbr, flat, parallaxGlass, offsetRing, lodRoot, cv, ctex, hasDOM, shrubCluster } from './lib/g3-southwest-kit.js';
 import { MATS, PROTO } from '../env/furniture.js';
+import { leafMat, hedge, bushRow } from './lib/alt-academic-core-brown-plants.js';
 
 const ID = 'brown', FAR = 250;
 const C = [180, 78];
@@ -47,7 +48,7 @@ function membTex() {
   return ctex(c);
 }
 // far facade cell: one 1.75 m strip column over the full 21.2 m height (u: one pitch, v: y / COP)
-const FAR_COL = { brick: '#7c5546', conc: '#b8b7b1', glass: '#2b3540', spand: '#34312f', roof: '#8a8984' };
+const FAR_COL = { brick: '#625049', conc: '#9c9b94', glass: '#2b3540', spand: '#34312f', roof: '#8a8984' };
 function farStripTex() {
   const H = 512, W = 32, c = cv(W, H), g = c.getContext('2d'), Y = (y) => H * (1 - y / COP);
   g.fillStyle = FAR_COL.brick; g.fillRect(0, 0, W, H);
@@ -84,7 +85,8 @@ function mats() {
     light: flat(0xfff4dc, { extra: { emissive: 0xffe9c0, emissiveIntensity: 1.2 } }),
     walk: tex(walkTex, { fb: 0xc4c0b6 }),
     mulch: flat(0x3b2a20, { roughness: 1 }),
-    shrub: flat(0x2f4a26, { roughness: 0.95 }),
+    shrub: leafMat(0xffffff, { base: [50, 76, 40], seed: 21 }),
+    yew: leafMat(0xffffff, { base: [38, 60, 34], seed: 9, span: 0.9 }),
   };
 }
 const SOF = { brick: 0.8, brickD: 0.8, conc: 0.5, concA: 0.5 };
@@ -146,14 +148,21 @@ function tower(K, F, c, H, D, y0, y1, { bottom = false } = {}) {
   slab(K, 'conc', F, c + 0.15, c + H, y0, y1, -0.3, D, sk);
   slab(K, 'conc', F, c - 0.15, c + 0.15, y0, y1 - 0.3, -0.3, D - 0.25, sk);
 }
-// arcade pier with a centre groove, rising above the fascia with a stepped cap
+// prism in face F over u0..u1, d0..d1 whose top slopes from yA (at u0) to yB (at u1); back face (inside the wall) skipped
+function wedge(K, mat, F, u0, u1, y0, yA, yB, d0, d1) {
+  const B = K.b(mat), s = sOf(mat), P = F.P;
+  B.q(P(u0, y0, d1), P(u1, y0, d1), P(u1, yB, d1), P(u0, yA, d1), 1, 1, [[u0 * s, y0 * s], [u1 * s, y0 * s], [u1 * s, yB * s], [u0 * s, yA * s]]);
+  B.q(P(u0, y0, d0), P(u0, y0, d1), P(u0, yA, d1), P(u0, yA, d0), 1, 1, [[d0 * s, y0 * s], [d1 * s, y0 * s], [d1 * s, yA * s], [d0 * s, yA * s]]);
+  B.q(P(u1, y0, d1), P(u1, y0, d0), P(u1, yB, d0), P(u1, yB, d1), 1, 1, [[d1 * s, y0 * s], [d0 * s, y0 * s], [d0 * s, yB * s], [d1 * s, yB * s]]);
+  B.q(P(u0, yA, d1), P(u1, yB, d1), P(u1, yB, d0), P(u0, yA, d0), 1, 1, [[u0 * s, d1 * s], [u1 * s, d1 * s], [u1 * s, d0 * s], [u0 * s, d0 * s]]);
+}
+// heavy arcade pier (photo fl-64939800): two thick halves split by a deep centre groove, rising above the fascia, each
+// half capped by a slanted top falling away from the groove (the pier reads as a notched, shouldered block)
 function pier(K, F, u0, u1, d1, light = false) {
-  const m = (u0 + u1) / 2;
-  slab(K, 'concA', F, u0, m - 0.06, 0, 5.0, -0.2, d1);
-  slab(K, 'concA', F, m + 0.06, u1, 0, 5.0, -0.2, d1);
-  slab(K, 'concA', F, m - 0.06, m + 0.06, 0, 5.0, -0.2, d1 - 0.12);
-  slab(K, 'concA', F, u0 + 0.1, u1 - 0.1, 5.0, 5.25, -0.2, d1 - 0.15);
-  slab(K, 'concA', F, u0 + 0.22, u1 - 0.22, 5.25, 5.4, -0.2, d1 - 0.3);
+  const m = (u0 + u1) / 2, g = 0.09, lo = FL[1] + 0.3, hi = FL[1] + 0.85;
+  wedge(K, 'concA', F, u0, m - g, 0, lo, hi, -0.2, d1);
+  wedge(K, 'concA', F, m + g, u1, 0, hi, lo, -0.2, d1);
+  slab(K, 'concA', F, m - g, m + g, 0, hi - 0.3, -0.2, d1 - 0.18);
   if (light) { slab(K, 'black', F, m - 0.16, m + 0.16, 2.55, 3.05, d1, d1 + 0.04); slab(K, 'light', F, m - 0.13, m + 0.13, 2.58, 3.02, d1 + 0.04, d1 + 0.12); }
 }
 // thin concrete mullion-columns with recessed glazing between (n bays)
@@ -190,8 +199,8 @@ function south(K, F) {
   for (const c of TS) tower(K, F, U(c), TSH, TSD, FL[1], TT, { bottom: true });
   // ground arcade: piers (twin under every tower, plus outer pair at the entrance), fascia beam, glazing
   const piers = [];
-  for (const c of TS) { piers.push([c - TSH - 0.6, c - TSH + 0.6, c === TC ? 'ei' : 'i', c]); piers.push([c + TSH - 0.6, c + TSH + 0.6, c === TC ? 'ei' : 'i', c]); }
-  piers.push([TC - 6.0, TC - 5.0, 'eo', TC], [TC + 5.0, TC + 6.0, 'eo', TC]);
+  for (const c of TS) { piers.push([c - TSH - 0.8, c - TSH + 0.8, c === TC ? 'ei' : 'i', c]); piers.push([c + TSH - 0.8, c + TSH + 0.8, c === TC ? 'ei' : 'i', c]); }
+  piers.push([TC - 6.5, TC - 4.9, 'eo', TC], [TC + 4.9, TC + 6.5, 'eo', TC]);
   piers.sort((a, b) => a[0] - b[0]);
   for (const [x0, x1, k] of piers) pier(K, F, U(x0), U(x1), k === 'ei' ? 1.6 : TSD + 0.2, k[0] === 'e');
   let x = XW;
@@ -364,10 +373,11 @@ function site(K) {
   const beds = [[XW, 156.0], [161.0, 169.1], [174.1, TC - 7.2], [TC + 7.2, 194.9], [199.9, 207.9], [212.9, XE]];
   for (const [x0, x1] of beds) {
     K.box('mulch', x0, 0, ZS, x1, 0.06, 98.8, { skip: ['bottom'] });
-    for (let x = x0 + 0.8; x < x1 - 0.5; x += 1.3) shrubCluster(K, 'shrub', x, 97.3, 0.05, 0.75, 1.05, x * 2.3);
+    // low clipped yew hedge in front of the arcade glazing (photos fl-64939800 / 64939399)
+    hedge(K, 'yew', x0 + 0.35, 96.95, x1 - 0.35, 98.45, 0.05, 0.95, 0.16);
   }
   // north face: low foundation planting either side of the low block
-  for (const [x0, x1] of [[XW + 1, 156.0], [212.0, XE - 1]]) for (let x = x0 + 0.6; x < x1; x += 1.4) shrubCluster(K, 'shrub', x, ZN - 0.9, 0, 0.6, 0.8, x * 1.9);
+  for (const [x0, x1] of [[XW + 1, 156.0], [212.0, XE - 1]]) bushRow(K, 'shrub', x0, x1, ZN - 0.9, 0, { pitch: 1.35, rx: 0.68, h: 0.8, seed: x0 });
 }
 
 // ------------------------------------------------------------------------------------------------ near / far kits
@@ -433,8 +443,8 @@ function inst(proto, items) {
 const rect = (x0, z0, x1, z1) => [[x0, z0], [x1, z0], [x1, z1], [x0, z1]];
 function solids() {
   const S = [{ poly: FP, baseY: 0, topY: COP, surface: 'concrete' }];
-  for (const c of TS) S.push({ poly: rect(c - TSH - 0.6, ZS - 0.1, c + TSH + 0.6, ZS + (c === TC ? 1.6 : TSD + 0.2)), baseY: 0, topY: TT, surface: 'concrete' });
-  S.push({ poly: rect(TC - 6.0, ZS - 0.1, TC - 5.0, ZS + TSD + 0.2), baseY: 0, topY: 4.9, surface: 'concrete' }, { poly: rect(TC + 5.0, ZS - 0.1, TC + 6.0, ZS + TSD + 0.2), baseY: 0, topY: 4.9, surface: 'concrete' });
+  for (const c of TS) S.push({ poly: rect(c - TSH - 0.8, ZS - 0.1, c + TSH + 0.8, ZS + (c === TC ? 1.6 : TSD + 0.2)), baseY: 0, topY: TT, surface: 'concrete' });
+  S.push({ poly: rect(TC - 6.5, ZS - 0.1, TC - 4.9, ZS + TSD + 0.2), baseY: 0, topY: 5.15, surface: 'concrete' }, { poly: rect(TC + 4.9, ZS - 0.1, TC + 6.5, ZS + TSD + 0.2), baseY: 0, topY: 5.15, surface: 'concrete' });
   for (const c of TN) S.push({ poly: rect(c - TNH, ZN - TND, c + TNH, ZN + 0.1), baseY: 0, topY: TT, surface: 'concrete' });
   S.push({ poly: rect(...LB), baseY: 0, topY: LBH + 0.15, surface: 'concrete' });
   S.push({ poly: rect(LX0, LZ0 - 0.8, LXP, LZ1 + 0.8), baseY: 0, topY: LTOP + 0.4, surface: 'concrete' });

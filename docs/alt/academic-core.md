@@ -13,13 +13,13 @@ Shared tooling: `packages/saltline/demo-alt-core.html` (`?h=a,b,c` subject + nei
 | Beering Hall | `beering` | (−170, 190) | 33,720 / 28 | 252 / 7 | at bar (H1, 3 rounds), see `academic-core/beering.md` |
 | Heavilon site | `heavilon-site` | (185, 118) | 4,496 / 7 | 40 / 2 | at bar (H1, webcam rounds), see `academic-core/heavilon-site.md` |
 | Stanley Coulter | `stanley-coulter` | (−26, 84) | 28,066 / 22 | 94 / 5 | at bar (3 rounds + H1's first pass) |
-| Wetherill | `wetherill` | (82, 90) | 62,050 / 33 | 282 / 7 | at bar (H2, 4 rounds + coordinator polish: cool limestone, white frames, cowled stacks, ring-paver forecourt), see `academic-core/wetherill.md` |
-| Brown Lab | `brown` | (180, 78) | 46,070 / 27 | 426 / 5 | at bar (H2, 4 rounds), see `academic-core/brown.md` |
+| Wetherill | `wetherill` | (82, 90) | 57,158 / 33 | 282 / 7 | at bar (H2, 4 rounds + polish + round 2: warm buff limestone, taller doors with hoods, wall lanterns, clipped hedges), see `academic-core/wetherill.md` |
+| Brown Lab | `brown` | (180, 78) | 39,940 / 28 | 426 / 5 | at bar (H2, 4 rounds + round 2: brown-purple brick, weathered board-marked concrete, heavier piers, yew hedges), see `academic-core/brown.md` |
 | Krannert | `krannert` | (268, 398) | 35,587 / 33 | 102 / 7 | at bar (H3, 4 rounds + plaza planting), see `academic-core/krannert.md` |
-| Rawls Hall | `rawls` | (362, 398) | 13,523 / 28 | 135 / 8 | at bar (H3), see `academic-core/rawls.md` |
-| Lilly Hall | `lilly` | (−355, 445) | 16,474 / 26 | 86 / 6 | at bar (H3, 4 rounds), see `academic-core/lilly.md` |
-| Knoy Hall | `knoy` | (252, −58) | 9,843 / 23 | 153 / 3 | at bar (3 rounds) |
-| Elliott Hall of Music | `elliott` | | | | after Knoy (exterior upgrade) |
+| Rawls Hall | `rawls` | (362, 398) | 17,915 / 31 | 139 / 9 | at bar (H3 + polish: proud glass corner with sunshade fins, paired State St windows, Krannert Dr court), see `academic-core/rawls.md` |
+| Lilly Hall | `lilly` | (−355, 445) | 18,886 / 27 (+ lawn 4,574 / 10) | 86 / 6 (+ lawn) | at bar (H3, 4 rounds + polish: white multi-pane windows, curving lawn walks), see `academic-core/lilly.md` |
+| Knoy Hall | `knoy` | (252, −58) | see R4 | 153 / 3 | at bar (4 rounds) |
+| Elliott Hall of Music | `elliott` | (−72.7, −109.4) plan origin; view (−135.4, −20.3) | 36,204 / 31 | 1,802 / 9 | at bar (H5, 4 rounds: SW drum + PURDUE BANDS Art Deco door on the 3rd St loop), see `academic-core/elliott.md` |
 
 Textures: `hifi/academic-core/` 2.6 MB (shared brick, limestone, clay tile, UH slate + rock), `hifi/beering/` 1.5 MB.
 
@@ -64,7 +64,9 @@ Replaces way/117146487 (centre (252, −58), FAR 250). Built from 17 Flickr phot
 
 Rounds: R1 massing against the street, flag and aerial photos (wedge tower, terraces, penthouse flag read right; brick too orange, far LOD salmon, lit interiors where the photos show sky-reflecting glass); R2 darker red-brown brick, far wall colour, larger lettering (8.7 m, about 1.4× the door group as in entrance-stepped-facade), ground ribbons on the south face, raised east part of the top ribbon, spruces moved onto the south face; R3 desaturated brick (the photos show a pinkish red-brown with light mortar), lighter sky-reflecting glass, lettering lowered to sit just above the door head, the low black iron fence along the Grant St lawn edge (distant-street-flag, distant-snow-lawn). Shots `knoy-sbs-spring`, `-stepped`, `-street`, `-tower`, `knoy-air-far` (the 2009 aerial is an oblique over the whole campus; Knoy is the stepped brick mass in its lower middle). Near 9.8k tris / 23 draws, far 153 / 3.
 
-Gaps: the brick still reads a little more orange than the photos in full sun (shared Poly Haven texture, tinted); the north and west faces are inferred from the aerials (few ground photos); the curved low brick wall in front of the court and the link to the Nuclear Engineering building are not modelled; the fence has two rails where the real one has three; the planters are stepped boxes rather than the ramped walk of entrance-court-spring.
+R4 (coordinator critique: darker purple-brown brick, deeper reveals, in-game comparison shots): brick tint 0x857a8a (dark purple-brown) with matching far walls (#5a423e); ribbon windows narrowed to ~0.9 m strips at a 3.95 m floor pitch, set in 0.40 m reveals (were 0.16); brick-coloured parapet caps on the flat roofs, grey copings only on the sloped planes; south block raised to 20.4 m (G+4, LiDAR 20.1 + parapet); the windowless stair tower moved to the SE corner, 2.6 m proud of the east face, with the stepped top ribbon on the east face, planters, bench and lamp at its foot, and 5 spruces hugging the east face (tower-ribbon-windows-autumn); Japanese maples rebuilt as low layered domes. All Knoy comparison shots are now in-game renders (`tools/alt-core-world.mjs`, poses `kn-*` in `tools/alt-core-world-poses.json`, `&tod=morning`), not harness renders.
+
+Gaps: the brick is the shared Poly Haven texture tinted, so its mottling is not Knoy's own; the north and west faces are inferred from the aerials (few ground photos); the curved low brick wall in front of the court and the link to the Nuclear Engineering building are not modelled; the fence has two rails where the real one has three; the planters are stepped boxes rather than the ramped walk of entrance-court-spring.
 
 ## Assets
 

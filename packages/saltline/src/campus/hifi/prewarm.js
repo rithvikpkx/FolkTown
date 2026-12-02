@@ -87,7 +87,28 @@ export function installPrewarm(G, root, stats = {}) {
   // collected texture sharing that source has uploaded, so a later needsUpdate re-uploads from the original image. ?bitmap=0 skips.
   const BMP = param('bitmap') !== '0' && typeof createImageBitmap === 'function' && typeof HTMLImageElement !== 'undefined';
   const converting = new WeakSet();
+  // Shared sources: most hotspot kits call `new TextureLoader().load(url)` per material, so the same 2048² walk texture
+  // (concrete/asphalt/grass/pavers) was ~100 separate Sources, each its own GL texture: ~100 x 16 MB (+mips) of GPU memory and
+  // a 40-100 ms upload apiece. Not-yet-uploaded image textures with the same URL and unpack state are pointed at one Source,
+  // so three (r180 keys GL textures by Source + sampler state) uploads each image once. ?dedupe=0 skips.
+  const DEDUPE = param('dedupe') !== '0' && typeof HTMLImageElement !== 'undefined';
+  const canon = new Map();
+  const dedupe = (list) => {
+    if (!DEDUPE) return;
+    for (const e of list) {
+      const t = e.t, sr = t.source, img = sr && sr.data;
+      if (!img || !(img instanceof HTMLImageElement) || !img.complete || !img.naturalWidth || converting.has(sr) || uploaded(t) || t.isCanvasTexture) continue;
+      const k = (img.currentSrc || img.src) + '|' + t.flipY + '|' + t.premultiplyAlpha + '|' + (!t.colorSpace || t.colorSpace === 'NoColorSpace');
+      if (!k || k[0] === '|' || /^(data|blob):/.test(k)) continue;
+      const c = canon.get(k);
+      if (!c) { canon.set(k, sr); continue; }
+      if (c === sr || converting.has(c) || !(c.data instanceof HTMLImageElement)) continue;
+      t.source = c; t.version++; // own version only: the shared Source keeps its upload state
+      stats.deduped = (stats.deduped || 0) + 1;
+    }
+  };
   const toBitmaps = (list) => {
+    dedupe(list);
     if (!BMP) return Promise.resolve(0);
     const bySrc = new Map();
     for (const e of list) {
@@ -151,6 +172,22 @@ export function installPrewarm(G, root, stats = {}) {
       try { gl.setRenderTarget(rt); pc = gl.compileAsync(G.scene, cam); } catch (e) { console.warn('[hifi] prewarm compile', e); } finally { gl.setRenderTarget(prev); }
     }
     stats.compileStartMs = Math.round(performance.now() - t0);
+    // three reads each program's active uniforms/attributes (getProgramParameter + getActiveUniform, synchronous GPU-process
+    // round trips) on its first draw: ~0.8 s inside the first frame. Do it here, while the main thread would otherwise idle on
+    // the bitmap decodes / parallel link, for every program as soon as KHR_parallel_shader_compile reports it linked.
+    const ctx = gl.getContext(), kpc = ctx.getExtension('KHR_parallel_shader_compile'), primed = new WeakSet();
+    let pumpT = 0;
+    const prime = (all) => {
+      const s = performance.now();
+      for (const p of gl.info.programs || []) {
+        if (!p || !p.program || primed.has(p)) continue;
+        if (!all && kpc && !ctx.getProgramParameter(p.program, kpc.COMPLETION_STATUS_KHR)) continue;
+        primed.add(p);
+        try { p.getUniforms(); p.getAttributes(); stats.primed = (stats.primed || 0) + 1; } catch { /* failed link: three reports it on use */ }
+        if (!all && performance.now() - s > 8) break;
+      }
+    };
+    if (kpc && param('prime') !== '0') { const pump = () => { prime(false); pumpT = setTimeout(pump, 4); }; pumpT = setTimeout(pump, 4); }
     try {
       collect();
       rank(cam ? cam.getWorldPosition(camP) : camP.set(0, 0, 0));
@@ -162,8 +199,10 @@ export function installPrewarm(G, root, stats = {}) {
     stats.texMs = Math.round(performance.now() - t0) - stats.compileStartMs;
     const t1 = performance.now();
     try { if (pc) await pc; } catch (e) { console.warn('[hifi] prewarm compile', e); }
+    if (pumpT) { clearTimeout(pumpT); pumpT = 0; const tp = performance.now(); prime(true); stats.primeTailMs = Math.round(performance.now() - tp); }
     if (rt) rt.dispose();
     stats.compileMs = Math.round(performance.now() - t1);
+    stats.progsWarm = (gl.info.programs || []).length;
     const t2 = performance.now();
     try { return await orig.apply(this, a); }
     finally {
@@ -175,6 +214,7 @@ export function installPrewarm(G, root, stats = {}) {
       stats.late = 0;
       (G.campusTick = G.campusTick || []).push(() => {
         frame++;
+        if (frame === 1 || frame === 30) stats['progsF' + frame] = (gl.info.programs || []).length;
         if (scan || frame % 300 === 0) { if (scanStep(2)) toBitmaps(pending); else return; }
         if (!pending.length) return;
         if (frame % 60 === 1 && G.camera) rank(G.camera.getWorldPosition(camP));

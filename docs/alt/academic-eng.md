@@ -13,9 +13,11 @@ Branch `alt/academic-eng`. The previous session stopped on 1 December 2026 when 
 | msee | 158307858 | at bar (3 rounds, `msee-mall-sbs.jpg`, `msee-rear-sbs.jpg`, aerial, far) | 31.9k / 28 | 54 / 5 | `academic-eng/msee.md`; both skywalks (way/1033674919, 1033674918) included |
 | dsai | 117146492 | at bar (3 rounds, `dsai-photo-sbs.jpg`, `dsai-roof-sbs.jpg`, aerial) | 32.1k / 27 | 164 / 8 | `academic-eng/dsai.md`; 1930 wing + 1989 U + 2024 entrance + green roof |
 | me | 158307862 | at bar (3 rounds, `me-gatewood-sbs.jpg`, `me-postcard-sbs.jpg`, aerial, far) | 32.2k / 31 | 239 / 9 | `academic-eng/me.md`; 1930 range + Gatewood wing + shops; American Railway Building excluded |
-| frny | 117146497 | at bar (3 rounds, `frny-arch-sbs.jpg`, `frny-ne-sbs.jpg`, `frny-mall-sbs.jpg`, aerial, far) | 27.5k / 36 | 246 / 8 | `academic-eng/frny.md`; 1939 L + 2004 addition + Engineering Mall walk with pedestals |
-| hamp | 117146495 | at bar (3 rounds, `hamp-main-sbs.jpg`, `hamp-nw-sbs.jpg`, `hamp-wide-sbs.jpg`, door, aerial, far) | 44.4k / 26 | 133 / 6 | `academic-eng/hamp.md`; 1952 L + NW end block + lab blocks, 5-bay main entrance with relief panels |
-| wang | 301932787 | not started | n/a | n/a | |
+| frny | 117146497 | at bar (5 rounds incl. 2 mall critiques, `frny-arch-sbs.jpg`, `frny-ne-sbs.jpg`, `frny-mall-sbs.jpg`, aerial, far) | 27.5k / 36 | 246 / 8 | `academic-eng/frny.md`; 1939 L + 2004 addition + Engineering Mall walk with pedestals |
+| hamp | 117146495 | at bar (4 rounds incl. critique: white frames, clear glass, normal-mapped reliefs, cheek walls + bollards, `hamp-main-sbs.jpg`, `hamp-nw-sbs.jpg`, `hamp-wide-sbs.jpg`, door, aerial, far) | 44.4k / 26 | 133 / 6 | `academic-eng/hamp.md`; 1952 L + NW end block + lab blocks, 5-bay main entrance with relief panels |
+| wang | 301932787 | at bar (6 rounds, buff brick canvas texture, `wang-ded-sbs.jpg`, `wang-cso1-sbs.jpg`, `wang-cso2-sbs.jpg`, aerial, far) | 20.8k / 30 | 178 / 8 | `academic-eng/wang.md`; brick body + entrance tower with barrel roof + glazed slot + silver tower with radome + NE barrel bay |
+| wang-fence | (none, adds to wang) | at bar (round 5 critique, in-game `wang-cso1-sbs.jpg`) | 14.8k / 2 | 1.2k / 2 | `academic-eng/wang.md`; terrain-aware post-and-chain median fence on Northwestern Ave, raised median curb |
+| armory | (hotspot) | at bar, exterior only (4 rounds: sash parallax glass + interior inset, tile roof both slopes, louvred monitor, tapestry brick, shade trees, iron fence, hedge, `armory-*-sbs.jpg`, aerial) | 30.0k / 41 (9.7k interior; trees instanced) | 72 / 9 | `academic-eng/armory.md`; drill-hall interior unchanged |
 
 ## Checks done
 - Merged `high-fidelity-alternate` (e0e2fc4). The build, `node tools/saltline-check.mjs` and the `?walk=1` check all passed with 0 console errors.
@@ -57,4 +59,6 @@ Reference photographs are not shipped. They are only used for modelling and the 
 | me | 19 | Commons: Alh225 CC BY-SA 4.0, Diego Delso CC BY-SA 3.0, Chris Light CC BY-SA 3.0, Jasari and Tichnor Brothers public domain, Amerique, Geek404 | 0 |
 | frny | 10 | Commons: Okla201919 CC BY-SA 4.0; Flickr all rights reserved (BoilerMap, Schmidt Associates, bellanox, Aim's Knitting) | 9 |
 | hamp | 11 | Flickr: artistmac BY-SA 2.0; the rest all rights reserved (BoilerMap, bellanox, JFeister, janedsh) | 10 |
+| wang | 4 | CSO Architects project photos and Purdue News Service photos (credit unknown) | 4 |
 | arms statue | 2 | Flickr David441491 BY-NC-ND 2.0 (see `academic-eng/arms-statue.md`) | both |
+| armory | 6 (+1 excluded: 06 is UW-Madison's Red Gym) | vaxomatic CC BY 2.0, artistmac CC BY-SA 2.0; Purdue newsroom/collections, courthouselover and BoilerMap all rights reserved (list in `reference/hifi/armory/SOURCES.md`) | 4 |

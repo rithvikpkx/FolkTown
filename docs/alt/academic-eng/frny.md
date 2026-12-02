@@ -93,6 +93,7 @@ Near 27,534 tris, 36 draws (incl. the mall walk, 5 blossom trees as a separate i
    - Warm limestone (pedestals, caps, cone) over greyer wall stone. Smaller bronze plaques.
    - Light concrete walk with a soldier-course brick edge and a brick-paver apron at the mall.
    - Five flowering crabapples/pears along the walk: a white and pink blossom variant of the shared pear, through the `species` override of `buildWalkTrees`.
+5. The walk still read dark grey (shared concrete texture under the tint): all FRNY walks now use the light broom-finished canvas concrete `lightConcTex` (phys kit) with 2 m score joints.
 
 Shots: `docs/alt/shots/academic-eng/frny-*.jpg` (arch, ne, mall side-by-sides; door; aerial; far).
 

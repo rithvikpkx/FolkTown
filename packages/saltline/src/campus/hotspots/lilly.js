@@ -47,6 +47,11 @@ function mats() {
     dglass: parallaxGlass({ color: 0x8a9ca4, room: [1.87, 2.9, 6], lit: 0.55, blinds: 0.0, strength: 0.8, seed: 32, name: 'lilly_dglass' }),
     bglass: flat(0x2a3136, { roughness: 0.2, metalness: 0.5 }),
     alu: flat(0xe4e4df, { roughness: 0.5, metalness: 0.12 }),
+    wframe: flat(0xf3f2ec, { roughness: 0.45 }),
+    asph: flat(0x55585a, { roughness: 0.92 }),
+    line: flat(0xd8b23c, { roughness: 0.8 }),
+    edge: flat(0x4b3b2b, { roughness: 1 }),
+    mulch: flat(0x553a26, { roughness: 1 }),
     pglass: flat(0xaab9c1, { roughness: 0.18, metalness: 0.25 }),
     vent: flat(0x2e2d2b, { roughness: 0.8 }),
     groove: flat(0xa99e88, { roughness: 0.9 }),
@@ -77,8 +82,10 @@ function farMats() {
     const Y = (y) => h * (1 - y / YW), X = (u) => w * (u / GP);
     g.fillStyle = '#8c5c4a'; g.fillRect(0, 0, w, h);
     for (const s of SILLS) {
-      g.fillStyle = '#d6cdbb'; g.fillRect(0, Y(s + WH + 0.18), w, Y(s + WH) - Y(s + WH + 0.18)); g.fillRect(0, Y(s), w, Y(s - 0.22) - Y(s));
-      g.fillStyle = '#4a5860'; g.fillRect(X(0.28), Y(s + WH), X(GW) - X(0), Y(s) - Y(s + WH));
+      g.fillStyle = '#d6cdbb'; g.fillRect(0, Y(s + WH + 0.18), w, Y(s - 0.22) - Y(s + WH + 0.18)); // sill, head and piers
+      g.fillStyle = '#eeede7'; g.fillRect(X(0.28), Y(s + WH), X(GW) - X(0), Y(s) - Y(s + WH)); // white frames
+      g.fillStyle = '#4a5860';
+      for (let i = 0; i < 5; i++) for (const [a, b] of [[0.08, 0.48], [0.53, 0.93]]) g.fillRect(X(0.28 + i * GW / 5) + 1, Y(s + WH * b), X(GW / 5) - X(0) - 2, Y(s + WH * a) - Y(s + WH * b));
     }
     g.fillStyle = '#d6cdbb'; g.fillRect(0, Y(0.45), w, h - Y(0.45));
   }, { fallback: 0x8c5c4a });
@@ -119,17 +126,20 @@ const UNIT = [[0, 0], [1, 0], [1, 1], [0, 1]];
 
 // three-storey wing face: groups of five ribbon lights on continuous limestone sill + head bands, basement lights, base
 function ribbonFace(K, p, q, n, { y1 = YW, m = 1.2, keep = null, extra = [] } = {}) {
-  const F = orient(p, q, n), L = F.L, ops = [...extra], runs = [];
+  const F = orient(p, q, n), L = F.L, ops = [...extra], runs = [], piers = [];
   const ng = Math.max(0, Math.floor((L - 2 * m + (GP - GW)) / GP));
   if (ng > 0) {
     const w = ng * GP - (GP - GW), s0 = (L - w) / 2; let r0 = null, r1 = null;
+    let pu = null; // previous kept group's right edge (limestone piers fill the gaps between lights)
     for (let k = 0; k < ng; k++) {
       const u0 = s0 + k * GP, u1 = u0 + GW;
-      if (keep && !keep(ptU(F, u0), ptU(F, u1))) { if (r0 != null) runs.push([r0, r1]); r0 = null; continue; }
-      for (const y of SILLS) ops.push({ u0, u1, v0: y, v1: y + WH, depth: 0.16, glass: 'glass', frame: 'alu', fw: 0.06, mull: [0.2, 0.4, 0.6, 0.8], tran: [0.42] });
-      ops.push({ u0: u0 + 0.7, u1: u1 - 0.7, v0: 0.5, v1: 0.95, depth: 0.1, glass: 'bglass', frame: 'alu', fw: 0.04, mull: [1 / 3, 2 / 3] });
+      if (keep && !keep(ptU(F, u0), ptU(F, u1))) { if (r0 != null) runs.push([r0, r1]); r0 = null; pu = null; continue; }
+      // five white double-hung lights per group (1324ee2f): white frame + mullions, meeting rail at mid-height
+      for (const y of SILLS) ops.push({ u0, u1, v0: y, v1: y + WH, depth: 0.16, glass: 'glass', frame: 'wframe', fw: 0.085, mull: [0.2, 0.4, 0.6, 0.8], tran: [0.5] });
+      ops.push({ u0: u0 + 0.7, u1: u1 - 0.7, v0: 0.5, v1: 0.95, depth: 0.1, glass: 'bglass', frame: 'wframe', fw: 0.04, mull: [1 / 3, 2 / 3] });
       for (let r = 0; r < 2; r++) { const vm = (SILLS[r] + WH + 0.2 + SILLS[r + 1] - 0.24) / 2; for (let j = 0; j < 4; j++) { const uc = u0 + 0.75 + j * 1.3; ops.push({ u0: uc - 0.24, u1: uc + 0.24, v0: vm - 0.14, v1: vm + 0.14, depth: 0.05, glass: 'vent' }); } }
-      if (r0 == null) r0 = u0; r1 = u1;
+      if (pu != null) piers.push([pu, u0]);
+      if (r0 == null) r0 = u0; r1 = u1; pu = u1;
     }
     if (r0 != null) runs.push([r0, r1]);
   }
@@ -137,7 +147,9 @@ function ribbonFace(K, p, q, n, { y1 = YW, m = 1.2, keep = null, extra = [] } = 
   for (const [a, b] of runs) for (const y of SILLS) {
     K.obox('cop', ptU(F, a - 0.12), ptU(F, b + 0.12), 0.14, y - 0.24, y, { off: 0.05 });
     K.obox('cop', ptU(F, a - 0.12), ptU(F, b + 0.12), 0.06, y + WH, y + WH + 0.2, { off: 0.025 });
+    for (const [c, d] of [[a - 0.12, a], [b, b + 0.12]]) K.obox('cop', ptU(F, c), ptU(F, d), 0.06, y, y + WH, { off: 0.025 });
   }
+  for (const [a, b] of piers) for (const y of SILLS) K.obox('cop', ptU(F, a), ptU(F, b), 0.06, y, y + WH, { off: 0.025 }); // limestone piers
   K.obox('cop', F.a, F.b, 0.1, 0, 0.42, { off: 0.03 });
   return F;
 }
@@ -283,6 +295,90 @@ function site(K, ZB) {
 }
 
 // ---------------------------------------------------------------------------------------------------------------------------
+// Front lawn (ortho + 1324ee2f): the OSM walks redrawn with rounded bends, real widths and cut-soil lawn edging; the
+// asphalt cycleway with its yellow dashed centre line; a round mulched bed and a curved boxwood hedge. Built as its own
+// child so the loader lifts it (and the lawn trees) onto one flattened lawn.
+// walk centrelines [x, z] (OSM 301920917/918/921/922 and cycleway 722177640), half width, top y, material
+const LAWN = [
+  { p: [[-415.0, 355.2], [-411.0, 357.0], [-372.0, 370.0], [-338.0, 382.0], [-334.0, 385.6]], w: 1.4, y: 0.065, m: 'walk' },
+  { p: [[-333.5, 357.4], [-333.5, 385.2]], w: 2.2, y: 0.07, m: 'walk' },
+  { p: [[-317.4, 357.4], [-317.4, 385.2]], w: 2.2, y: 0.07, m: 'walk' },
+  { p: [[-317.4, 385.6], [-299.0, 373.0], [-285.0, 364.0], [-283.0, 361.6]], w: 1.4, y: 0.065, m: 'walk' },
+  { p: [[-372.0, 370.0], [-359.0, 367.0], [-351.0, 365.0], [-342.0, 364.0], [-330.0, 364.0], [-317.0, 367.0], [-299.0, 373.0], [-289.6, 375.1]], w: 1.25, y: 0.055, m: 'asph', dash: true },
+];
+// base-layer walk segments to drop under the redrawn ones (narrow corridors; the State St sidewalk and front walk stay)
+const LAWN_CLEAR = [
+  [[[-411.0, 357.0], [-372.0, 370.0], [-338.0, 382.0], [-334.0, 386.0]], 1.8], [[[-334.0, 357.0], [-334.0, 386.0]], 2.6], [[[-317.0, 358.0], [-317.0, 386.0]], 2.6],
+  [[[-317.0, 386.0], [-299.0, 373.0], [-285.0, 364.0], [-283.0, 362.0]], 1.8],
+  [[[-372.0, 370.0], [-359.0, 367.0], [-351.0, 365.0], [-342.0, 364.0], [-334.0, 364.0], [-330.0, 364.0], [-317.0, 367.0], [-299.0, 373.0], [-290.0, 375.0]], 1.6],
+];
+function corridors() {
+  const out = [];
+  for (const [pts, hw] of LAWN_CLEAR) for (let i = 0; i + 1 < pts.length; i++) {
+    let [a, b] = [pts[i], pts[i + 1]];
+    // keep the part with 359.5 <= z <= 384 (State St sidewalk and the front walk keep their base geometry) and x <= -290.5
+    const clip = (p, q, f, lim, keepBelow) => { const fp = f(p), fq = f(q); if (keepBelow ? fp > lim && fq > lim : fp < lim && fq < lim) return null; if (keepBelow ? fp > lim : fp < lim) { const t = (lim - fp) / (fq - fp); p = [p[0] + (q[0] - p[0]) * t, p[1] + (q[1] - p[1]) * t]; } if (keepBelow ? fq > lim : fq < lim) { const t = (lim - fq) / (fp - fq); q = [q[0] + (p[0] - q[0]) * t, q[1] + (p[1] - q[1]) * t]; } return [p, q]; };
+    let s = clip(a, b, (v) => v[1], 359.5, false); if (s) s = clip(s[0], s[1], (v) => v[1], 384.0, true); if (s) s = clip(s[0], s[1], (v) => v[0], -290.5, true);
+    if (!s) continue; [a, b] = s;
+    const dx = b[0] - a[0], dz = b[1] - a[1], L = Math.hypot(dx, dz); if (L < 0.3) continue;
+    const tx = dx / L, tz = dz / L, nx = -tz * hw, nz = tx * hw, e = 1.2;
+    const A = [a[0] - tx * e, a[1] - tz * e], B = [b[0] + tx * e, b[1] + tz * e];
+    out.push([[A[0] + nx, A[1] + nz], [B[0] + nx, B[1] + nz], [B[0] - nx, B[1] - nz], [A[0] - nx, A[1] - nz]]);
+  }
+  return out;
+}
+// polyline with each interior corner replaced by a quadratic fillet of radius <= R, resampled every ~ds metres
+function rounded(pts, R = 9, ds = 1.25) {
+  const out = [pts[0]], d = (a, b) => Math.hypot(b[0] - a[0], b[1] - a[1]);
+  const line = (a, b) => { const n = Math.max(1, Math.ceil(d(a, b) / ds)); for (let k = 1; k <= n; k++) out.push([a[0] + (b[0] - a[0]) * k / n, a[1] + (b[1] - a[1]) * k / n]); };
+  let cur = pts[0];
+  for (let i = 1; i < pts.length - 1; i++) {
+    const a = pts[i - 1], b = pts[i], c = pts[i + 1], r = Math.min(R, 0.45 * d(a, b), 0.45 * d(b, c));
+    const p = [b[0] + (a[0] - b[0]) * r / d(a, b), b[1] + (a[1] - b[1]) * r / d(a, b)], q = [b[0] + (c[0] - b[0]) * r / d(b, c), b[1] + (c[1] - b[1]) * r / d(b, c)];
+    line(cur, p);
+    const n = Math.max(2, Math.ceil((2 * r) / ds));
+    for (let k = 1; k <= n; k++) { const t = k / n, u = 1 - t; out.push([u * u * p[0] + 2 * u * t * b[0] + t * t * q[0], u * u * p[1] + 2 * u * t * b[1] + t * t * q[1]]); }
+    cur = q;
+  }
+  line(cur, pts[pts.length - 1]);
+  return out.filter((p, i) => i === 0 || d(out[i - 1], p) > 0.05);
+}
+function lawn(K) {
+  for (const W of LAWN) {
+    const P = rounded(W.p), n = P.length, N = [];
+    for (let i = 0; i < n; i++) { const a = P[Math.max(0, i - 1)], b = P[Math.min(n - 1, i + 1)], L = Math.hypot(b[0] - a[0], b[1] - a[1]); N.push([-(b[1] - a[1]) / L, (b[0] - a[0]) / L]); }
+    const off = (i, w, y) => [P[i][0] + N[i][0] * w, y, P[i][1] + N[i][1] * w];
+    const uv = (v) => [v[0] / 3, v[2] / 3];
+    const top = K.b(W.m), side = K.b(W.m), edge = K.b('edge');
+    for (let i = 0; i + 1 < n; i++) {
+      const a = off(i, -W.w, W.y), b = off(i, W.w, W.y), c = off(i + 1, W.w, W.y), e = off(i + 1, -W.w, W.y);
+      top.q(a, b, c, e, 1, 1, [uv(a), uv(b), uv(c), uv(e)]);
+      for (const s of [-1, 1]) {
+        side.q(off(i, s * W.w, -0.05), off(i + 1, s * W.w, -0.05), off(i + 1, s * W.w, W.y), off(i, s * W.w, W.y), 1, 1, UNIT);
+        const w0 = s * W.w, w1 = s * (W.w + 0.16); // cut-soil lawn edging
+        const q0 = s > 0 ? [off(i, w0, 0.035), off(i, w1, 0.035), off(i + 1, w1, 0.035), off(i + 1, w0, 0.035)] : [off(i, w1, 0.035), off(i, w0, 0.035), off(i + 1, w0, 0.035), off(i + 1, w1, 0.035)];
+        edge.q(...q0, 1, 1, UNIT);
+      }
+    }
+    if (W.dash) { // yellow dashed centre line: 1.5 m dashes every 4 m
+      const ln = K.b('line'); let acc = 0;
+      for (let i = 0; i + 1 < n; i++) {
+        const L = Math.hypot(P[i + 1][0] - P[i][0], P[i + 1][1] - P[i][1]);
+        if ((acc % 4) < 1.5) { const a = off(i, -0.05, W.y + 0.004), b = off(i, 0.05, W.y + 0.004), c = off(i + 1, 0.05, W.y + 0.004), e = off(i + 1, -0.05, W.y + 0.004); ln.q(a, b, c, e, 1, 1, UNIT); }
+        acc += L;
+      }
+    }
+  }
+  // round mulched bed with mixed shrubs between the cycleway and the diagonal walk (ortho), steel-edged
+  const BX = -345.5, BZ = 371.0, BR = 3.4;
+  K.cyl('mulch', BX, BZ, BR, 0, 0.08, 28, {}); K.cyl('rail', BX, BZ, BR + 0.03, 0, 0.1, 28, { caps: false });
+  for (const [dx, dz, m, r, h] of [[0, 0, 'shrubD', 1.1, 1.3], [1.9, -1.2, 'shrub', 0.7, 0.75], [-2.0, -0.9, 'shrubY', 0.55, 0.5], [-1.4, 1.9, 'shrub', 0.8, 0.8], [1.5, 1.7, 'shrubY', 0.5, 0.55], [0.2, -2.4, 'shrub', 0.55, 0.6], [-2.5, 0.8, 'shrubD', 0.6, 0.7]])
+    shrubCluster(K, m, BX + dx, BZ + dz, 0.08, r, h, dx * 7 + dz);
+  // curved boxwood hedge where the diagonal walk meets the forecourt (ortho)
+  for (let k = 0; k <= 7; k++) { const t = Math.PI * (1.0 + 0.4 * k / 7); shrubCluster(K, k % 3 === 1 ? 'shrubD' : 'hedge', -336.0 + 3.8 * Math.cos(t), 378.8 + 3.8 * Math.sin(t), 0.04, 0.6, 0.8, k * 3.3); }
+}
+
+// ---------------------------------------------------------------------------------------------------------------------------
 function buildFar(M) {
   const K = new Kit(M);
   const fface = (mat, p, q, n, y0, y1, uFn = null) => {
@@ -332,18 +428,20 @@ export async function build() {
   const near = buildNear(M), far = buildFar(M), ZB = ZL - TR * 6;
   const trees = buildWalkTrees({ trees: TREES.map(([x, z, sp, scale]) => ({ x, z, sp, scale })) });
   trees.name = ID + ':trees';
+  const LK = new Kit(M); lawn(LK); const lawnG = LK.group(ID + ':lawn');
+  const ground = new Group(); ground.name = ID + ':ground'; ground.add(lawnG, trees); // one lift + one flattened lawn
   const forceFar = typeof location !== 'undefined' && /[?&]far=1/.test(location.search || '');
   near.visible = !forceFar; far.visible = forceFar;
   const pump = lodPump(near, far, C, forceFar ? -1e9 : FAR, (camera) => trees.update?.(camera));
-  const group = new Group(); group.name = ID; group.add(near, far, pump, trees);
-  const stats = { tris: near.userData.tris, draws: near.userData.draws, trisFar: far.userData.tris, drawsFar: far.userData.draws, trees: TREES.length };
+  const group = new Group(); group.name = ID; group.add(near, far, pump, ground);
+  const stats = { tris: near.userData.tris, draws: near.userData.draws, trisFar: far.userData.tris, drawsFar: far.userData.draws, trisLawn: lawnG.userData.tris, drawsLawn: lawnG.userData.draws, trees: TREES.length };
   group.userData.stats = stats;
   const vx = -335, vz = 362, tx = -325, tz = 400;
   return {
     id: ID,
     replaces: ['way/117396614'],
     footprints: [FP],
-    clear: [[[-421, 396.5], [-342.5, 396.5], [-342.5, 384.4], [-308, 384.4], [-308, 398.5], [-287.5, 405.5], [-287.5, 440], [-305.5, 440], [-306, 495], [-313, 495], [-313, 508], [-319, 508], [-319, 499], [-337.5, 499], [-345.5, 494], [-345, 442], [-421, 438]]],
+    clear: [[[-421, 396.5], [-342.5, 396.5], [-342.5, 384.4], [-308, 384.4], [-308, 398.5], [-287.5, 405.5], [-287.5, 440], [-305.5, 440], [-306, 495], [-313, 495], [-313, 508], [-319, 508], [-319, 499], [-337.5, 499], [-345.5, 494], [-345, 442], [-421, 438]], ...corridors()],
     group,
     solids: solids(ZB),
     boxes: [],

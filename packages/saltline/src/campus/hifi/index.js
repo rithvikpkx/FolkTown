@@ -106,6 +106,10 @@ export async function buildHifi(G, zone, { walk = false } = {}) {
 
   // terrain first: hotspots (terrainAware ones read G.terrain), physics and every layer below sample it
   let t = performance.now();
+  // started now, awaited later (they only wait on the network / decoders, which were serial after the hotspot stage):
+  // facade photos for the massing stage, and the GLTF loader + meshopt WASM the statue GLBs (arms, props-statue) chain on
+  const photosP = walk && param('massing') !== '0' && param('facades') !== '0' ? loadFacadePhotos(BASE + 'facades/').catch(() => ({})) : null;
+  if (param('glbwarm') !== '0') Promise.all([import('three/examples/jsm/loaders/GLTFLoader.js'), import('three/examples/jsm/libs/meshopt_decoder.module.js').then((m) => m.MeshoptDecoder.ready)]).catch(() => {});
   const terrain = await loadTerrain(BASE + 'hifi/');
   G.terrain = terrain;
   lap('terrain', t);
@@ -190,7 +194,7 @@ export async function buildHifi(G, zone, { walk = false } = {}) {
 
   // ground, grass, trees
   t = performance.now();
-  const ground = buildGround(zone, G.mats, { dir: 'walk/', aniso: walk ? 16 : 8, paveName: 'concrete', paveTile: 2.4, terrain });
+  const ground = buildGround(zone, G.mats, { dir: 'walk/', aniso: walk ? 16 : 8, paveName: 'concrete', paveTile: 2.4, terrain, texSfx: '-1k' });
   root.add(ground);
   if (ground.update) ground.update(G.camera, 1e9);
   const trees = zone.props.filter((p) => !covers(p.x, p.z) && !(plaza && plaza.mod.inPlaza(p.x, p.z, 1))).concat(plaza ? plaza.mod.plazaTrees() : [])
@@ -211,7 +215,7 @@ export async function buildHifi(G, zone, { walk = false } = {}) {
   root.add(massRoot);
   let stats = { chunks: 0, tris: 0 }, farL = null;
   if (massing) {
-    const photos = walk && param('facades') !== '0' ? await loadFacadePhotos(BASE + 'facades/').catch(() => ({})) : undefined;
+    const photos = photosP ? await photosP : undefined;
     stats = buildFacades(G, data, massRoot, { ...massingOpts(zone, skip, FAR), lazy: true, noFar: true, photos });
     farL = buildFarLayer(stats.lod, FAR); massRoot.add(farL);
     const hipIds = zone.colliders.filter((c) => c.hip).map((c) => c.id);

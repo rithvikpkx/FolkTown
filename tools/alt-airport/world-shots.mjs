@@ -27,6 +27,8 @@ await withPage([], { uncapped: false }, async ({ send, ev, logs }) => {
     if (!p) { console.error('no pose', name); continue; }
     const cam = await ev(`(() => { const T = window.__G.terrain, h = (x, z) => (T ? T.heightAt(x, z) : 0);
       const c = [${p.x}, h(${p.x}, ${p.z}) + ${p.eye ?? 1.7}, ${p.z}, ${p.tx}, h(${p.tx}, ${p.tz}) + ${p.ty ?? 2}, ${p.tz}];
+      const P = window.__G.player; // minimap follows the player, not the shot camera: stand the player under the camera
+      if (P && P.pos && P.pos.set) { P.pos.set(${p.x}, h(${p.x}, ${p.z}), ${p.z}); P.yaw = Math.atan2(-(${p.tx} - ${p.x}), -(${p.tz} - ${p.z})); if (P.vel && P.vel.set) P.vel.set(0, 0, 0); }
       window.__setShot({ cam: c.join(','), fov: ${p.fov ?? 70} }); return c.map((v) => v.toFixed(1)).join(','); })()`);
     await sleep(p.wait ?? 6000); // lazy chunks, facades, hotspots, textures
     const f0 = await ev('window.__frames'), t0 = Date.now();

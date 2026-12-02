@@ -161,7 +161,7 @@ export async function build(G, zone) {
     if (entr) {
       const ca = cen(entr[0]), cb = cen(entr[entr.length - 1]);
       steps(f, ca - 1.7, cb + 1.7, 3, 1.5, 0.35, [ca - 1.45, ...entr.slice(1).map((i) => edge(i)), cb + 1.45]);
-      if (sign) textQuad(B.sign, f, (ca + cb) / 2, 9.0, 5.04, 5.6, 0.13);
+      if (sign) textQuad(B.sign, f, (ca + cb) / 2, 9.0, 5.04, 5.6, 0.2); // letters stand proud of the pilasters (0.15)
     }
     return { cen, edge, bw };
   }

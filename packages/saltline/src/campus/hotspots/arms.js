@@ -174,9 +174,9 @@ export async function build(G, zone) {
     alum: std({ color: 0xb4b8bc, roughness: 0.35, metalness: 0.7 }), // silver mullions, sunshades
     champ: std({ color: 0xe6dac0, roughness: 0.45, metalness: 0.15 }), // champagne cornice
     dark: std({ color: 0x2c3034, roughness: 0.5, metalness: 0.4 }), // spandrels, canopy band
-    win: parallaxGlassMaterial({ color: 0x8fa3b2, room: [3.6, 4.4, 5.5], lit: 0.45, seed: 11, name: 'arms_win' }),
-    cw: parallaxGlassMaterial({ color: 0xa6cccc, room: [4.5, 4.4, 7], lit: 0.45, seed: 12, strength: 0.7, fresnel: 1.5, metalness: 0.3, roughness: 0.03, name: 'arms_cw' }),
-    atr: parallaxGlassMaterial({ color: 0xaed2d0, room: [9, 4.4, 16], lit: 0.6, seed: 13, strength: 0.6, fresnel: 1.5, metalness: 0.3, roughness: 0.03, name: 'arms_atrium' }),
+    win: parallaxGlassMaterial({ color: 0x9cbfc2, room: [3.6, 4.4, 5.5], lit: 0.4, seed: 11, name: 'arms_win' }),
+    cw: parallaxGlassMaterial({ color: 0xa6dcd6, room: [4.5, 4.4, 7], lit: 0.35, seed: 12, strength: 0.4, fresnel: 2.2, metalness: 0.5, envMapIntensity: 2.2, roughness: 0.03, name: 'arms_cw' }),
+    atr: parallaxGlassMaterial({ color: 0xaadfd8, room: [9, 4.4, 16], lit: 0.45, seed: 13, strength: 0.38, fresnel: 2.2, metalness: 0.5, envMapIntensity: 2.2, roughness: 0.03, name: 'arms_atrium' }),
     seam: std({ map: seamTex(), roughness: 0.5, metalness: 0.35 }),
     soffit: std({ map: soffitTex(), roughness: 0.5, metalness: 0.2, emissive: 0x3a160e, emissiveIntensity: 0.6 }), // faint bounce from the plaza
     fascia: std({ color: 0x74301f, roughness: 0.45, metalness: 0.4 }),

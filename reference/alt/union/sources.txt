@@ -1,0 +1,16 @@
+Purdue Memorial Union + Union Club Hotel: comparison references (not shipped)
+
+union-aerial-esri-grid.jpg
+  Esri World Imagery tiles (server.arcgisonline.com), cropped x160..330, z140..340 at 4 px/m with a 10 m grid drawn on.
+  Author: Esri, Maxar and contributors. Licence: needs-clearance.
+
+Already in the repo, reused for comparison:
+  reference/hifi-v2/exteriors/union/01..08 + style-sheet.md (sources as listed in the style sheet):
+    01 south facade: Julian Herzog, Wikimedia Commons, CC BY 4.0
+    02 tower frontispiece: Diego Delso (DD02), Wikimedia Commons, CC BY-SA 4.0
+    03 doorway and steps, 04 statue pier: Flickr, needs-clearance
+    05 Union Club east: Diego Delso (DD33), Wikimedia Commons, CC BY-SA 4.0
+    06 porte-cochere straight on: Google Street View frame, needs-clearance
+    07 west terrace wing, 08 north facade: needs-clearance
+  reference/hifi/union/: see sources.json there (Junkyardsparkle postcards public domain; Herzog CC BY 4.0;
+    Amerique CC BY 3.0; Delso CC BY-SA 4.0).

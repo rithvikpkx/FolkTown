@@ -27,11 +27,12 @@ import {
   SRGBColorSpace,
   Vector2,
   Vector3,
+  Vector4,
   LinearMipmapLinearFilter,
 } from 'three';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { getMask } from './ground.js';
-import { buildWalkTrees } from './env/trees.js';
+import { buildWalkTrees, setShadeGround } from './env/trees.js';
 
 /** walk.js sets walk=true before buildCampus so buildTrees returns the species-based walk trees */
 export const vegMode = { walk: false };
@@ -79,11 +80,52 @@ export function terrainHeightTexture(terrain) {
   hTexCache.set(terrain, t);
   return t;
 }
+/** Half-float texture of terrain.heightAt over the coarse ring level (terrain.levels[1]), so grass beyond the fine 2 m grid
+ *  (north lobes, Celery Bog) sits on the ground instead of on the fine grid's clamped edge row. Null without a ring level. */
+const rTexCache = new WeakMap();
+function ringHeightTexture(terrain) {
+  const m = terrain?.levels?.[1], f = terrain?.levels?.[0];
+  if (!m || !f || terrain.flat) return null;
+  let t = rTexCache.get(terrain);
+  if (t) return t;
+  const fx1 = f.x0 + (f.nx - 1) * f.dx, fz1 = f.z0 + (f.nz - 1) * f.dz, blend = f.blend || terrain.meta?.blend || 60, deep = blend + 2 * m.dx;
+  const h = new Uint16Array(m.nx * m.nz);
+  for (let j = 0; j < m.nz; j++) for (let i = 0; i < m.nx; i++) {
+    const x = m.x0 + i * m.dx, z = m.z0 + j * m.dz;
+    if (Math.min(x - f.x0, fx1 - x, z - f.z0, fz1 - z) > deep) continue; // the fine texture answers there
+    h[j * m.nx + i] = DataUtils.toHalfFloat(terrain.heightAt(x, z));
+  }
+  t = new DataTexture(h, m.nx, m.nz, RedFormat, HalfFloatType);
+  t.magFilter = t.minFilter = LinearFilter;
+  t.wrapS = t.wrapT = ClampToEdgeWrapping;
+  t.generateMipmaps = false;
+  t.needsUpdate = true;
+  t.userData = { m, box: new Vector4(f.x0, f.z0, fx1, fz1), blend };
+  rTexCache.set(terrain, t);
+  return t;
+}
+
+/** { uniforms, glsl } for env/trees.js setShadeGround: float terrainY(vec2 xz) from the fine height texture, the ring level beyond it */
+function shadeGround(TR) {
+  const hTex = terrainHeightTexture(TR), rTex = hTex && ringHeightTexture(TR), rm = rTex?.userData.m;
+  if (!hTex) return null;
+  const uniforms = { uSHgt: { value: hTex }, uSHOrg: { value: new Vector2(TR.x0, TR.z0) }, uSHCell: { value: new Vector2(TR.dx, TR.dz) }, uSHN: { value: new Vector2(TR.nx, TR.nz) },
+    ...(rTex ? { uSRg: { value: rTex }, uSROrg: { value: new Vector2(rm.x0, rm.z0) }, uSRCell: { value: new Vector2(rm.dx, rm.dz) }, uSRN: { value: new Vector2(rm.nx, rm.nz) },
+      uSFBox: { value: rTex.userData.box }, uSFBlend: { value: rTex.userData.blend } } : {}) };
+  const glsl = `uniform sampler2D uSHgt; uniform vec2 uSHOrg, uSHCell, uSHN;
+float sFineY(vec2 p){ return texture2D(uSHgt, ((p - uSHOrg) / uSHCell + 0.5) / uSHN).r; }
+${rTex ? `uniform sampler2D uSRg; uniform vec2 uSROrg, uSRCell, uSRN; uniform vec4 uSFBox; uniform float uSFBlend;
+float terrainY(vec2 p){ float e = min(min(p.x - uSFBox.x, uSFBox.z - p.x), min(p.y - uSFBox.y, uSFBox.w - p.y));
+  float r = texture2D(uSRg, ((p - uSROrg) / uSRCell + 0.5) / uSRN).r; if (e <= 0.0) return r;
+  float f = sFineY(p); return e >= uSFBlend ? f : mix(r, f, smoothstep(0.0, uSFBlend, e)); }` : 'float terrainY(vec2 p){ return sFineY(p); }'}
+`;
+  return { uniforms, glsl };
+}
 
 /** Returns a Mesh with update(camera, time). Call update every frame. opts.terrain lifts every blade root onto the heightfield. */
 export function buildGrass(zone, opts = {}) {
   const mask = getMask(zone);
-  const TR = opts.terrain, hTex = terrainHeightTexture(TR);
+  const TR = opts.terrain, hTex = terrainHeightTexture(TR), rTex = hTex && ringHeightTexture(TR), rm = rTex?.userData.m;
   const ng = opts.noGrass ? noGrassMask(opts.noGrass) : null;   // team world: hotspot paving
   const u = {
     uCam: { value: new Vector3() }, uTime: { value: 0 },
@@ -92,6 +134,8 @@ export function buildGrass(zone, opts = {}) {
     uFar: { value: opts.far ?? 22 }, uY: { value: zone.ground?.heights?.[0] ?? 0 },
     uHgt: { value: hTex }, uHOrg: { value: new Vector2(TR?.x0 ?? 0, TR?.z0 ?? 0) },
     uHCell: { value: new Vector2(TR?.dx ?? 1, TR?.dz ?? 1) }, uHN: { value: new Vector2(TR?.nx ?? 1, TR?.nz ?? 1) },
+    ...(rTex ? { uRg: { value: rTex }, uROrg: { value: new Vector2(rm.x0, rm.z0) }, uRCell: { value: new Vector2(rm.dx, rm.dz) }, uRN: { value: new Vector2(rm.nx, rm.nz) },
+      uFBox: { value: rTex.userData.box }, uFBlend: { value: rTex.userData.blend } } : {}),
   };
   const mat = new MeshStandardMaterial({ roughness: 0.85, metalness: 0, side: DoubleSide });
   mat.name = 'campus_grass';
@@ -101,7 +145,11 @@ export function buildGrass(zone, opts = {}) {
       .replace('#include <common>', `#include <common>
         uniform vec3 uCam; uniform float uTime, uFar, uY; uniform sampler2D uMask; uniform vec2 uOrg, uSize;${ng ? '\n        uniform sampler2D uNG; uniform vec2 uNGOrg, uNGSize;' : ''}
         attribute vec2 aCell; varying float vT; varying vec3 vTint;
-        ${hTex ? 'uniform sampler2D uHgt; uniform vec2 uHOrg, uHCell, uHN;\n        float terrainY(vec2 p){ return texture2D(uHgt, ((p - uHOrg) / uHCell + 0.5) / uHN).r; }' : 'float terrainY(vec2 p){ return 0.0; }'}
+        ${hTex ? 'uniform sampler2D uHgt; uniform vec2 uHOrg, uHCell, uHN;\n        float fineY(vec2 p){ return texture2D(uHgt, ((p - uHOrg) / uHCell + 0.5) / uHN).r; }' : ''}
+        ${rTex ? `uniform sampler2D uRg; uniform vec2 uROrg, uRCell, uRN; uniform vec4 uFBox; uniform float uFBlend;
+        float terrainY(vec2 p){ float e = min(min(p.x - uFBox.x, uFBox.z - p.x), min(p.y - uFBox.y, uFBox.w - p.y));
+          float r = texture2D(uRg, ((p - uROrg) / uRCell + 0.5) / uRN).r; if (e <= 0.0) return r;
+          float f = fineY(p); return e >= uFBlend ? f : mix(r, f, smoothstep(0.0, uFBlend, e)); }` : hTex ? 'float terrainY(vec2 p){ return fineY(p); }' : 'float terrainY(vec2 p){ return 0.0; }'}
         vec3 h3(vec2 p){ vec3 q = fract(vec3(p.xyx) * vec3(0.1031, 0.1030, 0.0973)); q += dot(q, q.yzx + 33.33); return fract((q.xxy + q.yzz) * q.zyx); }
         float vnz(vec2 p){ vec2 i = floor(p), f = fract(p); f = f*f*(3.0-2.0*f);
           return mix(mix(h3(i).x, h3(i+vec2(1,0)).x, f.x), mix(h3(i+vec2(0,1)).x, h3(i+vec2(1,1)).x, f.x), f.y); }`)
@@ -139,7 +187,7 @@ export function buildGrass(zone, opts = {}) {
         vec3 gBase = mix(vec3(0.030, 0.095, 0.014), vec3(0.09, 0.07, 0.02), ${(opts.dry ?? 0).toFixed(2)}), gTip = mix(vec3(0.19, 0.40, 0.075), vec3(0.42, 0.34, 0.14), ${(opts.dry ?? 0).toFixed(2)});
         diffuseColor.rgb = mix(gBase, gTip, vT) * vTint * (0.65 + 0.35 * vT);`);
   };
-  mat.customProgramCacheKey = () => 'campus_grass_v2' + (opts.dry ?? 0) + (hTex ? 't' : '') + (ng ? 'n' : '');
+  mat.customProgramCacheKey = () => 'campus_grass_v3' + (opts.dry ?? 0) + (hTex ? 't' : '') + (rTex ? 'r' : '') + (ng ? 'n' : '');
   const mesh = new Mesh(tuftGeometry(), mat);
   mesh.name = 'campus_grass';
   mesh.frustumCulled = false;
@@ -280,7 +328,10 @@ const CTX_SP = ['oak', 'maple', 'locust', 'linden', 'pear', 'spruce'];
 export async function loadContextTrees(zone, have, opts = {}) {
   const r = await fetch(import.meta.env.BASE_URL + 'campus/ctx/veg.bin');
   if (!r.ok) throw new Error('veg.bin ' + r.status);
-  const dv = new DataView(await r.arrayBuffer()), n = dv.byteLength / 8, B = zone.bounds || { minX: -1e9, maxX: 1e9, minZ: -1e9, maxZ: 1e9 };
+  // the whole ring (east bank, farms, windbreaks): beyond mid range every tree is a 2-triangle GPU impostor in a static chunk.
+  // The Celery Bog module plants its own woods north of the bounds, so that block is left to it.
+  const dv = new DataView(await r.arrayBuffer()), n = dv.byteLength / 8, B = zone.ring || zone.bounds || { minX: -1e9, maxX: 1e9, minZ: -1e9, maxZ: 1e9 };
+  const ZB = zone.bounds, bog = (x, z) => ZB && z < ZB.minZ && x > -2450 && x < -1150;
   const C = 16, key = (x, z) => Math.floor(x / C) * 65536 + Math.floor(z / C);
   const near = new Map();
   for (const t of have) { const k = key(t.x, t.z); let l = near.get(k); if (!l) near.set(k, (l = [])); l.push(t); }
@@ -306,10 +357,12 @@ export async function loadContextTrees(zone, have, opts = {}) {
   const out = [];
   for (let i = 0; i < n; i++) {
     const o = i * 8, x = dv.getInt16(o, true) / 4, z = dv.getInt16(o + 2, true) / 4;
-    if (x < B.minX || x > B.maxX || z < B.minZ || z > B.maxZ) continue;
+    if (x < B.minX || x > B.maxX || z < B.minZ || z > B.maxZ || bog(x, z)) continue;
     const sp = dv.getUint8(o + 4), s = dv.getUint8(o + 5) / 100, cls = dv.getUint8(o + 6);
     if (tooClose(x, z) || (opts.covers && opts.covers(x, z)) || blocked(x, z)) continue;
-    out.push({ x, z, scale: s, wood: cls === 1 || cls === 2, ...(CTX_SP[sp] ? { kind: CTX_SP[sp] } : {}) });
+    // beyond the zone bounds: 1 km impostor chunks and no ground shades (draw calls; a ring of 256 m chunks was ~800 draws)
+    const far = ZB && (x < ZB.minX || x > ZB.maxX || z < ZB.minZ || z > ZB.maxZ);
+    out.push({ x, z, scale: s, wood: cls === 1 || cls === 2, ...(far ? { far: true } : {}), ...(CTX_SP[sp] ? { kind: CTX_SP[sp] } : {}) });
   }
   return out;
 }
@@ -320,6 +373,7 @@ export function buildTrees(zone, opts = {}) {
   const TR = opts.terrain, y0 = zone.ground?.heights?.[0] ?? 0;
   const yAt = (t) => t.y ?? (TR ? TR.heightAt(t.x, t.z) + y0 : y0);
   if (vegMode.walk || TR) {
+    if (TR) setShadeGround(shadeGround(TR)); // far tree ground shades draped on the terrain
     const src = zone.trees?.length ? 'trees' : 'props';
     const g = buildWalkTrees(TR ? { ...zone, [src]: (zone[src] ?? []).map((t) => ({ ...t, y: yAt(t) })) } : zone);
     if (TR && opts.context !== false) {
@@ -328,6 +382,10 @@ export function buildTrees(zone, opts = {}) {
       if (!/[?&]land=0/.test(location.search)) import('./env/ctx-landscape.js').then((L) => L.buildLandscape(zone, { terrain: TR, covers: opts.covers, y0 })).then((land) => {
         g.add(land); const up = g.update; g.update = (camera) => { up(camera); land.update(camera); }; g.land = land.stats;
       }).catch((e) => console.error('[veg] landscape', e));
+      // far layer east of the ring (low-detail West Lafayette and Lafayette on the horizon apron): team context, env/ctx-far.js
+      if (zone.ring && !/[?&]far=0/.test(location.search)) import('./env/ctx-far.js').then((F) => F.buildFar(zone, { terrain: TR, trees: g })).then((far) => {
+        g.add(far); g.far = far.stats; if (typeof window !== 'undefined') (window.__ctx = window.__ctx || {}).far = far.stats;
+      }).catch((e) => console.error('[veg] far layer', e));
     }
     return g;
   }

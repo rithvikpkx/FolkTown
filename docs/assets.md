@@ -455,7 +455,9 @@ Reference photographs are not shipped. They are only used for modelling and the 
 | me | 19 | Commons: Alh225 CC BY-SA 4.0, Diego Delso CC BY-SA 3.0, Chris Light CC BY-SA 3.0, Jasari and Tichnor Brothers public domain, Amerique, Geek404 | 0 |
 | frny | 10 | Commons: Okla201919 CC BY-SA 4.0; Flickr all rights reserved (BoilerMap, Schmidt Associates, bellanox, Aim's Knitting) | 9 |
 | hamp | 11 | Flickr: artistmac BY-SA 2.0; the rest all rights reserved (BoilerMap, bellanox, JFeister, janedsh) | 10 |
+| wang | 4 | CSO Architects project photos and Purdue News Service photos (credit unknown) | 4 |
 | arms statue | 2 | Flickr David441491 BY-NC-ND 2.0 (see `academic-eng/arms-statue.md`) | both |
+| armory | 6 (+1 excluded: 06 is UW-Madison's Red Gym) | vaxomatic CC BY 2.0, artistmac CC BY-SA 2.0; Purdue newsroom/collections, courthouselover and BoilerMap all rights reserved (list in `reference/hifi/armory/SOURCES.md`) | 4 |
 
 ### airport (from `docs/alt/airport.md`)
 
@@ -465,6 +467,22 @@ Reference photographs are not shipped. They are only used for modelling and the 
 | Ortho imagery (measurement, field mask) | IGIO / IndianaMap 2023 statewide orthoimagery | State of Indiana | public domain / CC0 |
 | `det-concrete.jpg` | https://ambientcg.com/view?id=Concrete042A | ambientCG (Lennart Demes) | CC0 |
 | `det-asphalt.jpg` | https://ambientcg.com/view?id=Asphalt026C | ambientCG (Lennart Demes) | CC0 |
+| `airport-common/brick-c.jpg`, `brick-n.jpg` | https://ambientcg.com/view?id=Bricks085 (recoloured/resized) | ambientCG | CC0 |
+| `airport-common/corr-n.jpg` | https://ambientcg.com/view?id=CorrugatedSteel005 (normal map, resized) | ambientCG | CC0 |
+| Canvas textures (signs, glass, glass block, ribbed metal, plaques) | generated in code | own work | own work |
+| Terminal reference photos (`reference/alt/airport-terminal/`, 19 files) | purdue.edu airport/newsroom pages; listed per file in `sources.txt` | Purdue University (incl. Kelsey Lefever) | unknown (needs-clearance) |
+| Terminal reference photos (Flickr) | flickr.com/photos/144923468@N08, flickr.com/photos/nina_pix; listed in `sources.txt` | Danielator36, Nina Haghighi | All Rights Reserved (needs-clearance) |
+| Tower reference photos (`reference/alt/airport-tower/`, 9 files) | purdue.edu airport pages + Flickr; listed in `sources.txt` | Purdue University; Danielator36 | unknown / All Rights Reserved (needs-clearance) |
+| Niswonger, SimCenter, hangar reference photos (`reference/alt/airport-*/`) | listed per file in each `sources.txt` | Purdue University and others | mostly needs-clearance |
+| `airport-aircraft/archer-purdue*.glb`, `seminole-purdue.glb` (PA-28 base) | https://gitlab.com/flightgear/fgdata/-/tree/next/AI/Aircraft/pa-28 | David Megginson; AI model by Brett Harrison | GPL-2.0 |
+| `airport-aircraft/cirrus-sr20.glb` (Cirrus SR22 AI model) | https://svn.code.sf.net/p/flightgear/fgaddon/trunk/Aircraft/Cirrus-SR22/AI/Aircraft/Cirrus-SR22/Models/ | Emmanuel Baranger, 2013 | GPL-2.0 |
+| `airport-aircraft/citation-bravo.glb` | fgdata `AI/Aircraft/Citation-Bravo` | FlightGear contributors | GPL-2.0 |
+| `airport-aircraft/crj200-united.glb` | fgdata `AI/Aircraft/CR2` | Ian (Yves) Tolosa, 2019 | GPL-2.0; United Express livery needs-clearance |
+| `airport-aircraft/kingair-b200.glb` | fgdata `AI/Aircraft/beech-200` | Brett Harrison | GPL-2.0 |
+| `airport-aircraft/oshkosh-arff.glb` (unused) | fgdata `Models/Airport/Vehicle/hoskosh-ti-1500.ac` | FlightGear contributors | GPL-2.0 |
+| `airport-aircraft/da42.glb` (unused) | fgdata `AI/Aircraft/Diamond-Da42` | FlightGear contributors | GPL-2.0 |
+| Purdue Motion P (aircraft tails, Hangar 4, Earhart sign wall; redrawn in canvas) | https://upload.wikimedia.org/wikipedia/commons/3/35/Purdue_Boilermakers_logo.svg | Purdue University | trademark, needs-clearance |
+| Livery lettering | baked with macOS Arial (pixels only, no font shipped) | Apple / Monotype | baked raster; needs-clearance |
 
 ### athletics (from `docs/alt/athletics.md`)
 
@@ -518,6 +536,8 @@ Reference photographs are used for comparison only and are not shipped. The sour
 - `reference/alt/ford/sources.txt`: Scholer Corporation, Flickr (woody86, studentlifeatpurdue), Purdue Exponent, Esri. All needs-clearance.
 - `reference/alt/cary-quad/sources.txt`: Purdue Exponent, Flickr, Purdue Housing, Esri. Needs-clearance unless marked otherwise there.
 - `reference/alt/hawkins/sources.txt`: Purdue Housing hero photo (housing.purdue.edu) and Esri World Imagery aerial. Both needs-clearance.
+- `reference/alt/union/sources.txt`: Esri aerial (needs-clearance) and the repo's existing Union photos: Herzog CC BY 4.0, Delso CC BY-SA 4.0, Amerique CC BY 3.0, Junkyardsparkle postcards public domain, and the Flickr and Street View frames (needs-clearance).
+- The Union textures are unchanged and already recorded in `docs/assets.md`. The new door, limestone-base and lamp details reuse existing materials or flat colours.
 
 ### dorms-sw (from `docs/alt/dorms-sw.md`)
 
@@ -533,6 +553,8 @@ Reference photographs are used for comparison only and are not shipped. The sour
 | Concrete015 | https://ambientcg.com/view?id=Concrete015 | `walk` |
 | Asphalt025A | https://ambientcg.com/view?id=Asphalt025A | `asphalt` |
 | PavingStones123 | https://ambientcg.com/view?id=PavingStones123 | `pavers` |
+
+**Bell Tower:** `public/campus/hifi/belltower/brick-diaper.jpg` and `brick-diaper-n.jpg` are generated by `reference/hifi/belltower/make-brick-diaper.py` (procedural, own work, colours sampled from the Herzog photos). Reference: full-resolution copies of Julian Herzog, *Purdue Bell Tower Purdue University 2016 01/02*, Wikimedia Commons, CC BY 4.0 (https://commons.wikimedia.org/wiki/File:Purdue_Bell_Tower_Purdue_University_2016_01.jpg, https://commons.wikimedia.org/wiki/File:Purdue_Bell_Tower_Purdue_University_2016_02.jpg), measured at full resolution and stored downscaled to 2400 px as `reference/hifi/belltower/commons-herzog-2016-0{1,2}-2400.jpg` and listed in `sources.json`. The other comparison photos are listed in the same `sources.json`, under CC0, PD, CC BY and CC BY-SA licences.
 
 **Procedural textures (no attribution needed):** glass atlas, dining and lobby interiors, ceiling, seams, mulch, sand, lattice, diaper brick and concrete pavers.
 
@@ -599,6 +621,148 @@ No external assets used so far.
 ## high-fidelity-alternate reference photos
 
 Working copies in `reference/alt/<id>/` (used for measuring and, where noted in the team report, for facade textures). One line per file: file, source URL, author, licence.
+
+### airport-aircraft (23 files, 20 needs-clearance)
+
+```text
+# filename | source page URL | direct image URL | author | licence
+archer-tx-side-view.jpg | https://www.purdue.edu/airport/flight/2023_kal_8051/ | https://www.purdue.edu/airport/wp-content/uploads/2024/03/2023_KAL_8051.jpg | Purdue University (Kelsey Lefever) | unknown (needs-clearance)
+archer-tx-front-three-quarter.jpg | https://www.purdue.edu/airport/home/hero-2023_kal_8052_v1/ | https://www.purdue.edu/airport/wp-content/uploads/2024/02/Hero-2023_KAL_8052_v1.jpg | Purdue University (Kelsey Lefever) | unknown (needs-clearance)
+archer-tx-fuselage-lettering.jpg | https://www.purdue.edu/airport/meet-the-pilot-from-our-boilermakers-in-flight-video/historyofflight-brittanygallarneau-16x9-hero/ | https://www.purdue.edu/airport/wp-content/uploads/2024/02/HistoryOfFlight-BrittanyGallarneau-16x9-Hero.jpg | Purdue University | unknown (needs-clearance)
+archer-tx-livery-closeup.jpg | https://www.purdue.edu/airport/education/purdueaviation_z8c5995-copy/ | https://www.purdue.edu/airport/wp-content/uploads/2024/02/PurdueAviation_Z8C5995-copy.jpg | Purdue University | unknown (needs-clearance)
+archer-tx-tail-motion-p.jpg | https://www.purdue.edu/airport/flight/hero_rjw2545/ | https://www.purdue.edu/airport/wp-content/uploads/2024/02/Hero_RJW2545.jpg | Purdue University (Purdue University photographer RJW) | unknown (needs-clearance)
+archer-tx-sunset.jpg | https://www.purdue.edu/airport/flight/01-2024_rr17810/ | https://www.purdue.edu/airport/wp-content/uploads/2024/03/01-2024_RR17810.jpg | Purdue University (Purdue University photographer RR) | unknown (needs-clearance)
+archer-tx-n541pu.jpg | https://www.purdue.edu/airport/parking/hero-2024_rr17852/ | https://www.purdue.edu/airport/wp-content/uploads/2024/02/Hero-2024_RR17852.jpg | Purdue University (Purdue University photographer RR) | unknown (needs-clearance)
+archer-tx-n850pu-2021.jpg | https://www.flickr.com/photos/linyc/51580376065 | https://live.staticflickr.com/65535/51580376065_c5770ef338_b.jpg | Lin.y.c (Flickr) "N850PU Piper PA-28-181 Archer TX" | All Rights Reserved (needs-clearance)
+archer-tx-nose-number.jpg | https://www.purdue.edu/newsroom/2024/Q4/purdue-aviation-experts-create-safety-guard-for-piper-archer-aircraft-in-the-purdue-fleet | https://www.purdue.edu/newsroom/wp-content/uploads/2024/11/magneto-davisziulkowski.jpg | Purdue University (John O'Malley) | unknown (needs-clearance)
+seminole-n571pu.jpg | https://www.flickr.com/photos/ataindy/15263221635 | https://live.staticflickr.com/3841/15263221635_80505bc2cf_b.jpg | JFeister (Flickr) "Piper Seminole - Purdue University Airport" | All Rights Reserved (needs-clearance)
+seminoles-n551pu-n543pu.jpg | https://www.flickr.com/photos/ataindy/4183026281 | https://live.staticflickr.com/2531/4183026281_49d81b2295_b.jpg | JFeister (Flickr) "N551PU & N543PU - Purdue University Airport" | All Rights Reserved (needs-clearance)
+sr20-n592pu.jpg | https://www.flickr.com/photos/linyc/44115561974 | https://live.staticflickr.com/1910/44115561974_2c9300cd17_b.jpg | Lin.y.c (Flickr) "N592PU CIRRUS SR20" | All Rights Reserved (needs-clearance)
+sr20-n583pu-side.jpg | https://www.flickr.com/photos/ataindy/6256155094 | https://live.staticflickr.com/6215/6256155094_0945556f30_b.jpg | JFeister (Flickr) "Cirrus SR20 N583PU - Purdue University Airport" | All Rights Reserved (needs-clearance)
+sr20-n594pu.jpg | https://www.flickr.com/photos/28042007@N07/6753363155 | https://live.staticflickr.com/7025/6753363155_16c55a5189_b.jpg | Flightline Aviation Media (Flickr) "Purdue University Cirrus SR-20 N594PU" | All Rights Reserved (needs-clearance)
+sr20-n581pu-flight.jpg | https://www.flickr.com/photos/ataindy/8142315496 | https://live.staticflickr.com/8330/8142315496_79dc6f2d8a_b.jpg | JFeister (Flickr) "Purdue University SR20 N581PU" | All Rights Reserved (needs-clearance)
+sr20-lineup.jpg | https://www.flickr.com/photos/ataindy/6239701680 | https://live.staticflickr.com/6041/6239701680_1f384a0a96_b.jpg | JFeister (Flickr) "Purdue University Student Airplanes" | All Rights Reserved (needs-clearance)
+sr20-old-livery-2011.jpg | https://commons.wikimedia.org/wiki/File:PU_SR20.jpg | https://upload.wikimedia.org/wikipedia/commons/7/72/PU_SR20.jpg | FlugKerl2 | CC BY-SA 3.0
+cirrus-ramp-2014.jpg | https://commons.wikimedia.org/wiki/File:Purdue_Cirrus_Ramp.JPG | https://upload.wikimedia.org/wikipedia/commons/0/0a/Purdue_Cirrus_Ramp.JPG | SkyHigh757 | CC BY-SA 4.0
+sr22-n522pu.jpg | https://www.flickr.com/photos/ataindy/26670271051 | https://live.staticflickr.com/1658/26670271051_b7ed088b38_b.jpg | JFeister (Flickr) "Cirrus SR22 N522PU - Purdue University Airport" | All Rights Reserved (needs-clearance)
+phenom100-n100pu.jpg | https://www.flickr.com/photos/73886013@N06/16458961747 | https://live.staticflickr.com/8569/16458961747_f918441d50_b.jpg | GeorgeM757 (Flickr) "N100PU Embraer EMB-500 Phenom 100 at KCLE" | All Rights Reserved (needs-clearance)
+southern-caravan-n958sp-purdue-livery.jpg | https://www.purdue.edu/airport/southern-purdueplanelo/ | https://www.purdue.edu/airport/wp-content/uploads/2024/05/southern-purdueplaneLO.jpg | Purdue University | unknown (needs-clearance)
+crj200-united-express-at-klaf.jpg | https://www.purdue.edu/airport/home/2025_kal_8763/ | https://www.purdue.edu/airport/wp-content/uploads/2025/08/2025_KAL_8763-scaled.jpg | Purdue University (Kelsey Lefever) | unknown (needs-clearance)
+```
+
+### airport-field (18 files, 13 needs-clearance)
+
+```text
+# filename | source page URL | direct image URL | author | licence
+faa-airport-diagram-klaf.jpg | https://aeronav.faa.gov/d-tpp/2612/00220AD.PDF | https://aeronav.faa.gov/d-tpp/2612/00220AD.PDF | FAA Aeronautical Information Services (d-TPP cycle 2612, AL-220) | public domain (US Government work)
+airport-site-map-2026-south-up.jpg | https://www.purdue.edu/airport/parking/purdueuniversityairport-map-06222026-2/ | https://www.purdue.edu/airport/wp-content/uploads/2026/06/PurdueUniversityAirport-Map-06222026-2.png | Purdue University | unknown (needs-clearance)
+aerial-terminal-area-and-rwy23.jpg | https://www.purdue.edu/airport/home/purdue-airportlo/ | https://www.purdue.edu/airport/wp-content/uploads/2024/02/purdue-airportLO.jpg | Purdue University | unknown (needs-clearance)
+aerial-airport-overview.jpg | https://www.purdue.edu/airport/parking/_rjw0917/ | https://www.purdue.edu/airport/wp-content/uploads/2024/02/RJW0917.jpg | Purdue University (Purdue University photographer RJW) | unknown (needs-clearance)
+aerial-hangar-rows.jpg | https://www.purdue.edu/airport/home/home-parkingtransportation/ | https://www.purdue.edu/airport/wp-content/uploads/2024/02/Home-ParkingTransportation.jpg | Purdue University | unknown (needs-clearance)
+apron-fleet-lineup.jpg | https://www.purdue.edu/airport/home/parkingtransportation-2023_kal_8211/ | https://www.purdue.edu/airport/wp-content/uploads/2024/02/ParkingTransportation-2023_KAL_8211.jpg | Purdue University (Kelsey Lefever) | unknown (needs-clearance)
+apron-taxi-line-archers.jpg | https://www.purdue.edu/airport/incentive/2023_kal_8163/ | https://www.purdue.edu/airport/wp-content/uploads/2024/02/2023_KAL_8163.jpg | Purdue University (Kelsey Lefever) | unknown (needs-clearance)
+runway-final-approach.jpg | https://www.purdue.edu/airport/flight/flightinformation-costsavings/ | https://www.purdue.edu/airport/wp-content/uploads/2024/03/FlightInformation-CostSavings.jpg | Purdue University | unknown (needs-clearance)
+apron-arff-exercise-crj.jpg | https://www.purdue.edu/airport/emergency-exercise-prepares-responders-for-flight-related-incidents-at-purdue-university-airport/exercise-overview-best-1536x1024/ | https://www.purdue.edu/airport/wp-content/uploads/2025/08/Exercise-Overview-Best-1536x1024-1.jpg | Purdue University | unknown (needs-clearance)
+apron-water-salute-arff-trucks.jpg | https://www.purdue.edu/newsroom/2025/Q3/history-takes-flight-as-new-amelia-earhart-terminal-opens-at-purdue-university-airport-and-united-express-flights-by-skywest-begins-operation | https://www.purdue.edu/newsroom/wp-content/uploads/2025/08/2508-airport-planetaxi.jpg | Purdue University | unknown (needs-clearance)
+runway-fence-rwsl-sensor.jpg | https://www.purdue.edu/newsroom/2024/Q4/purdue-safe-rwsl-surveillance-system-built-to-prevent-airport-runway-incursions | https://www.purdue.edu/newsroom/wp-content/uploads/2024/12/DyMott-runway.jpg | Purdue University | unknown (needs-clearance)
+air-to-ground-downwind-2007.jpg | https://commons.wikimedia.org/wiki/File:KLAF.jpg | https://upload.wikimedia.org/wikipedia/commons/c/cc/KLAF.jpg | N419BH | CC BY-SA 3.0
+air-to-ground-downwind-2026.jpg | https://commons.wikimedia.org/wiki/File:KLAF_2026.png | https://upload.wikimedia.org/wikipedia/commons/3/37/KLAF_2026.png | Budruffles | CC0
+apron-aviation-day-2017.jpg | https://commons.wikimedia.org/wiki/File:Purdue_Aviation_Day_2017.jpg | https://upload.wikimedia.org/wikipedia/commons/a/a2/Purdue_Aviation_Day_2017.jpg | Matthew Groh | CC BY-SA 4.0
+apron-busy-ramp-2018.jpg | https://www.flickr.com/photos/151832947@N03/40013503511 | https://live.staticflickr.com/4618/40013503511_37d6f39b0c_b.jpg | parker.lilly747 (Flickr) "Busy Ramp at Purdue University Airport" | All Rights Reserved (needs-clearance)
+beacon-lattice-tower.jpg | https://www.flickr.com/photos/f4ephantom/118625796 | https://live.staticflickr.com/46/118625796_a7f9ee6b15_b.jpg | f4ephantom (Flickr) "Beacon" | All Rights Reserved (needs-clearance)
+beacon-at-night.jpg | https://www.flickr.com/photos/elationaviation/4328816203 | https://live.staticflickr.com/2742/4328816203_a3fdcdc321_b.jpg | Sarah Hanlon (Flickr) "Purdue University Airport Beacon" | All Rights Reserved (needs-clearance)
+```
+
+### airport-hangars (14 files, 13 needs-clearance)
+
+```text
+# filename | source page URL | direct image URL | author | licence
+p-hangar-side-elevation-with-tower.jpg | https://www.purdue.edu/airport/incentive/incentiveprogram-background-2/ | https://www.purdue.edu/airport/wp-content/uploads/2024/03/IncentiveProgram-Background.jpg | Purdue University | unknown (needs-clearance)
+hangars-at-dusk.jpg | https://www.purdue.edu/airport/flight/04_cfj2882/ | https://www.purdue.edu/airport/wp-content/uploads/2024/03/04_CFJ2882.jpg | Purdue University (Purdue University photographer CFJ) | unknown (needs-clearance)
+hangar-interior-maintenance.jpg | https://www.purdue.edu/airport/education/hero-2023_kal_8704/ | https://www.purdue.edu/airport/wp-content/uploads/2024/02/Hero-2023_KAL_8704.jpg | Purdue University (Kelsey Lefever) | unknown (needs-clearance)
+hangar-interior-lab.jpg | https://www.purdue.edu/airport/innovation/_cfj6485/ | https://www.purdue.edu/airport/wp-content/uploads/2024/11/CFJ6485.jpg | Purdue University (Purdue University photographer CFJ) | unknown (needs-clearance)
+hangar-interior-students.jpg | https://www.purdue.edu/airport/home/education-2023_kal_8775/ | https://www.purdue.edu/airport/wp-content/uploads/2024/02/Education-2023_KAL_8775.jpg | Purdue University (Kelsey Lefever) | unknown (needs-clearance)
+hangar-interior-twin.jpg | https://www.purdue.edu/airport/innovation/about/screenshot-2025-01-13-083911/ | https://www.purdue.edu/airport/wp-content/uploads/2025/01/Screenshot-2025-01-13-083911-e1736792567178.png | Purdue University | unknown (needs-clearance)
+hangar-interior-turbofan-lab.jpg | https://www.purdue.edu/airport/innovation/about/screenshot-2025-01-13-084151/ | https://www.purdue.edu/airport/wp-content/uploads/2025/01/Screenshot-2025-01-13-084151.png | Purdue University | unknown (needs-clearance)
+engine-test-cell.jpg | https://polytechnic.purdue.edu/facilities/holleman-niswonger-simulator-center | https://polytechnic.purdue.edu/sites/default/files/lab-photos/engine-test-cell.jpg | Purdue Polytechnic Institute | unknown (needs-clearance)
+historic-aerial-hangar-roof-lettering.jpg | https://www.purdue.edu/airport/about/ourhistory-scan032/ | https://www.purdue.edu/airport/wp-content/uploads/2024/02/OurHistory-scan032.jpg | Purdue University | unknown (needs-clearance)
+fbo-lafayette-aviation-hangar-2011.jpg | https://www.flickr.com/photos/ataindy/6262550976 | https://live.staticflickr.com/6222/6262550976_632c0969a9_b.jpg | JFeister (Flickr) "Lafayette Aviation - Purdue University Airport" | All Rights Reserved (needs-clearance)
+fbo-hangar-with-sr20-2012.jpg | https://www.flickr.com/photos/acw367/8091246532 | https://live.staticflickr.com/8056/8091246532_bd888bfc30_b.jpg | ACW367 (Flickr) "N584PU West Lafayette 6 October 2012" | All Rights Reserved (needs-clearance)
+hangar-door-and-jet.jpg | https://www.flickr.com/photos/photoaxis/5250796250 | https://live.staticflickr.com/5250/5250796250_b09dfd5fe6_b.jpg | Lake Effect (Flickr) "Purdue Aviation" | All Rights Reserved (needs-clearance)
+hangar-row-and-fleet-2012.jpg | https://www.flickr.com/photos/acw367/8165281887 | https://live.staticflickr.com/7108/8165281887_58ef95d2f8_b.jpg | ACW367 (Flickr) "Purdue University Department of Aviation Technology West Lafayette 6 October 2012" | All Rights Reserved (needs-clearance)
+```
+
+### airport-niswonger (13 files, 12 needs-clearance)
+
+```text
+# filename | source page URL | direct image URL | author | licence
+niswonger-addition-curtain-wall.jpg | https://www.flickr.com/photos/photoaxis/3574460461 | https://live.staticflickr.com/2432/3574460461_5a71810d58_b.jpg | Lake Effect (Flickr) "Purdue Airport" | All Rights Reserved (needs-clearance)
+niswonger-sign-on-brick.jpg | https://www.flickr.com/photos/photoaxis/3575272490 | https://live.staticflickr.com/3594/3575272490_23f8ed0deb_b.jpg | Lake Effect (Flickr) "New Addition Niswonger Hall" | All Rights Reserved (needs-clearance)
+niswonger-entrance-2016.jpg | https://www.flickr.com/photos/nina_pix/26550436851 | https://live.staticflickr.com/1541/26550436851_dd5e306b03_b.jpg | Nina Haghighi (Flickr) "Entrance to Niswonger Aviation Technology building" | All Rights Reserved (needs-clearance)
+niswonger-facade-and-sign-2016.jpg | https://www.flickr.com/photos/nina_pix/26615870275 | https://live.staticflickr.com/1474/26615870275_f585ab525d_b.jpg | Nina Haghighi (Flickr) "Niswonger Aviation Technology building" | All Rights Reserved (needs-clearance)
+niswonger-aiaa-historic-plaque.jpg | https://www.flickr.com/photos/photoaxis/3574466359 | https://live.staticflickr.com/3409/3574466359_9315bb68d1_b.jpg | Lake Effect (Flickr) "Plaque on Niswonger Hall of Aviation" | All Rights Reserved (needs-clearance)
+niswonger-older-wing-entrance.jpg | https://www.flickr.com/photos/photoaxis/3574470167 | https://live.staticflickr.com/3341/3574470167_944abd555f_b.jpg | Lake Effect (Flickr) "Purdue Aviation Technology" | All Rights Reserved (needs-clearance)
+niswonger-atrium.jpg | https://www.flickr.com/photos/elationaviation/4328815553 | https://live.staticflickr.com/2727/4328815553_6ed2e263c7_b.jpg | Sarah Hanlon (Flickr) "Niswonger Atrium" | All Rights Reserved (needs-clearance)
+niswonger-atrium-original-hangar-wall-1.jpg | https://www.flickr.com/photos/elationaviation/4328809569 | https://live.staticflickr.com/4049/4328809569_506b796b13_b.jpg | Sarah Hanlon (Flickr) "Purdue University Original Hangar" | All Rights Reserved (needs-clearance)
+niswonger-atrium-original-hangar-wall-2.jpg | https://www.flickr.com/photos/elationaviation/4328810337 | https://live.staticflickr.com/2800/4328810337_2d061d6615_b.jpg | Sarah Hanlon (Flickr) "Purdue University Original Hangar 2" | All Rights Reserved (needs-clearance)
+niswonger-atrium-original-hangar-wall-3.jpg | https://www.flickr.com/photos/elationaviation/4329546608 | https://live.staticflickr.com/4064/4329546608_6bfa3f66dd_b.jpg | Sarah Hanlon (Flickr) "Purdue University Original Hangar 3" | All Rights Reserved (needs-clearance)
+niswonger-atrium-display.jpg | https://www.flickr.com/photos/elationaviation/4329540948 | https://live.staticflickr.com/4066/4329540948_561d25845e_b.jpg | Sarah Hanlon (Flickr) "Purdue University Airport, Niswonger Building" | All Rights Reserved (needs-clearance)
+niswonger-atrium-event.jpg | https://www.purdue.edu/airport/home/airport-5glo/ | https://www.purdue.edu/airport/wp-content/uploads/2024/02/airport-5gLO.jpg | Purdue University | unknown (needs-clearance)
+```
+
+### airport-simcenter (9 files, 8 needs-clearance)
+
+```text
+# filename | source page URL | direct image URL | author | licence
+sim-737-ftd-cockpit.jpg | https://polytechnic.purdue.edu/facilities/holleman-niswonger-simulator-center | https://polytechnic.purdue.edu/sites/default/files/lab-photos/simulator-header.jpg | Purdue Polytechnic Institute | unknown (needs-clearance)
+sim-hawker-900xp-level-d.jpg | https://polytechnic.purdue.edu/facilities/holleman-niswonger-simulator-center | https://polytechnic.purdue.edu/sites/default/files/lab-photos/hawker-photo.jpg | Purdue Polytechnic Institute | unknown (needs-clearance)
+sim-redbird-xwind.jpg | https://polytechnic.purdue.edu/facilities/holleman-niswonger-simulator-center | https://polytechnic.purdue.edu/sites/default/files/lab-photos/sim-lab-2.jpg | Purdue Polytechnic Institute | unknown (needs-clearance)
+sim-lab-ga-ftd.jpg | https://polytechnic.purdue.edu/facilities/holleman-niswonger-simulator-center | https://polytechnic.purdue.edu/sites/default/files/lab-photos/sim-lab-3.jpg | Purdue Polytechnic Institute | unknown (needs-clearance)
+sim-frasca-ftd.jpg | https://www.purdue.edu/airport/education/schoolofaviationtransportationtech-2023_kal_9368/ | https://www.purdue.edu/airport/wp-content/uploads/2024/02/SchoolofAviationTransportationTech-2023_KAL_9368.jpg | Purdue University (Kelsey Lefever) | unknown (needs-clearance)
+sim-jet-cockpit-instructor.jpg | https://www.purdue.edu/airport/about/operator/aircraftoperatorinformation-2023_kal_9253/ | https://www.purdue.edu/airport/wp-content/uploads/2024/02/AircraftOperatorInformation-2023_KAL_9253.jpg | Purdue University (Kelsey Lefever) | unknown (needs-clearance)
+sim-airliner-cockpit.jpg | https://www.purdue.edu/airport/education/education-purdueaviation/ | https://www.purdue.edu/airport/wp-content/uploads/2024/02/Education-PurdueAviation.jpg | Purdue University | unknown (needs-clearance)
+operations-control-center-hangar5.jpg | https://polytechnic.purdue.edu/facilities/holleman-niswonger-simulator-center | https://polytechnic.purdue.edu/sites/default/files/lab-photos/flight-lab.jpg | Purdue Polytechnic Institute | unknown (needs-clearance)
+```
+
+### airport-terminal (20 files, 19 needs-clearance)
+
+```text
+# filename | source page URL | direct image URL | author | licence
+historic-terminal-airside-south-facade.jpg | https://www.purdue.edu/airport/contact/hero-2024_rr17694/ | https://www.purdue.edu/airport/wp-content/uploads/2024/02/Hero-2024_RR17694.jpg | Purdue University (Purdue University photographer RR) | unknown (needs-clearance)
+historic-terminal-airside-sign-band.jpg | https://www.purdue.edu/airport/flight/flightinformation-bookyourflight/ | https://www.purdue.edu/airport/wp-content/uploads/2024/03/FlightInformation-BookYourFlight.jpg | Purdue University | unknown (needs-clearance)
+historic-terminal-airside-sign-2016.jpg | https://www.flickr.com/photos/nina_pix/26615869395 | https://live.staticflickr.com/1561/26615869395_a599285f12_b.jpg | Nina Haghighi (Flickr) "Purdue airport sign" | All Rights Reserved (needs-clearance)
+historic-terminal-1930s-with-hangar.jpg | https://www.purdue.edu/airport/home/purduehistoryofflight/ | https://www.purdue.edu/airport/wp-content/uploads/2024/02/PurdueHistoryofFlight.jpg | Purdue University | unknown (needs-clearance)
+historic-terminal-landside-archive-photo.jpg | https://www.flickr.com/photos/144923468@N08/28137495825 | https://live.staticflickr.com/7459/28137495825_c3413a6d08_b.jpg | Danielator36 (Flickr) "Purdue Airport Terminal" | All Rights Reserved (needs-clearance)
+historic-terminal-gate-lounge-interior.jpg | https://www.flickr.com/photos/144923468@N08/28058862441 | https://live.staticflickr.com/7386/28058862441_555588315c_b.jpg | Danielator36 (Flickr) "Purdue University Airport terminal" | All Rights Reserved (needs-clearance)
+historic-terminal-airside-windows-interior.jpg | https://www.flickr.com/photos/144923468@N08/27522111333 | https://live.staticflickr.com/7394/27522111333_ec20c38b77_b.jpg | Danielator36 (Flickr) "Windows at the Purdue Airport" | All Rights Reserved (needs-clearance)
+historic-terminal-entrance-interior.jpg | https://www.flickr.com/photos/144923468@N08/27856031220 | https://live.staticflickr.com/7440/27856031220_c0a67c7153_b.jpg | Danielator36 (Flickr) "Entrance at the Purdue Airport" | All Rights Reserved (needs-clearance)
+historic-terminal-corridor-interior.jpg | https://www.flickr.com/photos/144923468@N08/27522107583 | https://live.staticflickr.com/7427/27522107583_200e35329e_b.jpg | Danielator36 (Flickr) "Purdue Airport Terminal" | All Rights Reserved (needs-clearance)
+earhart-terminal-landside-entrance.jpg | https://www.purdue.edu/airport/purdue-travelers-required-to-have-real-id-to-avoid-fees-beginning-feb-1/2025_kal_7211/ | https://www.purdue.edu/airport/wp-content/uploads/2026/01/2025_KAL_7211-scaled.jpg | Purdue University (Kelsey Lefever) | unknown (needs-clearance)
+earhart-terminal-landside-sign-wall.jpg | https://www.purdue.edu/airport/home/2025_kal_8610/ | https://www.purdue.edu/airport/wp-content/uploads/2025/08/2025_KAL_8610-scaled.jpg | Purdue University (Kelsey Lefever) | unknown (needs-clearance)
+earhart-terminal-landside-curb-bollards.jpg | https://www.purdue.edu/airport/3cb7ef7b-99d5-4ec5-bcc5-571afbdba294/ | https://www.purdue.edu/airport/wp-content/uploads/2025/08/3cb7ef7b-99d5-4ec5-bcc5-571afbdba294-e1754333325573.jpg | Purdue University | unknown (needs-clearance)
+earhart-terminal-landside-render.jpg | https://www.purdue.edu/airport/home/bot2401-airportterm-renderlo-2/ | https://www.purdue.edu/airport/wp-content/uploads/2024/05/bot2401-airportterm-renderLO.jpg | Purdue University | unknown (needs-clearance)
+earhart-terminal-curb-and-parking.jpg | https://www.purdue.edu/airport/parking/parkinglot/ | https://www.purdue.edu/airport/wp-content/uploads/2026/06/ParkingLot.jpg | Purdue University | unknown (needs-clearance)
+earhart-terminal-sign-wall-2026.jpg | https://www.purdue.edu/newsroom/2026/Q4/earhart-expedition-update-crew-departs-from-purdue-university-airport | https://www.purdue.edu/newsroom/wp-content/uploads/2026/10/earhartteamterminal1.jpg | Purdue University | unknown (needs-clearance)
+earhart-terminal-ribbon-cutting.jpg | https://www.purdue.edu/airport/history-takes-flight-as-new-amelia-earhart-terminal-opens-at-purdue-university-airport-and-united-express-flights-by-skywest-begins-operation/2508-earhart-ribboncut/ | https://www.purdue.edu/airport/wp-content/uploads/2025/08/2508-earhart-ribboncut.jpg | Purdue University | unknown (needs-clearance)
+earhart-terminal-interior-lobby.jpg | https://www.purdue.edu/airport/united-flights-through-purdue-university-airport-carry-17500-passengers-since-august/2025_kal_7392-1536x1024/ | https://www.purdue.edu/airport/wp-content/uploads/2026/03/2025_KAL_7392-1536x1024-1.jpg | Purdue University (Kelsey Lefever) | unknown (needs-clearance)
+earhart-terminal-interior-blockp.jpg | https://www.purdue.edu/newsroom/2025/Q3/history-takes-flight-as-new-amelia-earhart-terminal-opens-at-purdue-university-airport-and-united-express-flights-by-skywest-begins-operation | https://www.purdue.edu/newsroom/wp-content/uploads/2025/08/2508-terminal-blockp.jpg | Purdue University (Kelsey Lefever) | unknown (needs-clearance)
+earhart-terminal-gate-lounge.jpg | https://www.purdue.edu/airport/15f80b73-f077-42db-be97-b320960f3007/ | https://www.purdue.edu/airport/wp-content/uploads/2025/08/15f80b73-f077-42db-be97-b320960f3007.jpg | Purdue University | unknown (needs-clearance)
+```
+
+### airport-tower (10 files, 9 needs-clearance)
+
+```text
+# filename | source page URL | direct image URL | author | licence
+tower-and-p-hangar-airshow.jpg | https://www.purdue.edu/airport/airportvisitorstenants-2023_rm22554_v2/ | https://www.purdue.edu/airport/wp-content/uploads/2024/02/AirportVisitorsTenants-2023_RM22554_v2.jpg | Purdue University (Purdue University photographer RM) | unknown (needs-clearance)
+tower-and-p-hangar-sunset.jpg | https://www.purdue.edu/airport/home/home-hero/ | https://www.purdue.edu/airport/wp-content/uploads/2024/02/Home-Hero.jpg | Purdue University | unknown (needs-clearance)
+tower-and-p-hangar-silhouette.jpg | https://www.purdue.edu/airport/innovation/_rr17773-copy/ | https://www.purdue.edu/airport/wp-content/uploads/2024/11/RR17773-copy.jpg | Purdue University (Purdue University photographer RR) | unknown (needs-clearance)
+tower-and-p-hangar-wide.jpg | https://www.purdue.edu/airport/incentive/incentiveprogram-background-2/ | https://www.purdue.edu/airport/wp-content/uploads/2024/03/IncentiveProgram-Background.jpg | Purdue University | unknown (needs-clearance)
+tower-dusk-with-archer.jpg | https://www.purdue.edu/airport/about/hero-2024_rr17874-2/ | https://www.purdue.edu/airport/wp-content/uploads/2024/02/Hero-2024_RR17874-1-scaled.jpg | Purdue University (Purdue University photographer RR) | unknown (needs-clearance)
+tower-sunset-hangar-truss.jpg | https://www.purdue.edu/airport/home/airport-lo/ | https://www.purdue.edu/airport/wp-content/uploads/2024/02/airport-LO.jpg | Purdue University | unknown (needs-clearance)
+tower-and-hangar-2018.jpg | https://www.flickr.com/photos/144923468@N08/42179757640 | https://live.staticflickr.com/1795/42179757640_e3401befbf_b.jpg | Danielator36 (Flickr) "Purdue Airport Control Tower & Hangar" | All Rights Reserved (needs-clearance)
+tower-cab-interior.jpg | https://www.purdue.edu/airport/flight/05-cfj6160/ | https://www.purdue.edu/airport/wp-content/uploads/2024/03/05-CFJ6160.jpg | Purdue University (Purdue University photographer CFJ) | unknown (needs-clearance)
+tower-cab-interior-2.jpg | https://www.purdue.edu/airport/flight/flightinformation-parkingtransportation/ | https://www.purdue.edu/airport/wp-content/uploads/2024/03/FlightInformation-ParkingTransportation.jpg | Purdue University | unknown (needs-clearance)
+```
 
 ### alexander-field (18 files, 18 needs-clearance)
 
@@ -813,6 +977,13 @@ cary-courtyard-snow-exponent-2025.jpg | https://www.purdueexponent.org/multimedi
 cary-wing-exterior-snow-exponent-2025.jpg | https://www.purdueexponent.org/multimedia/cary-quad-exterior/image_81b55831-425f-4fed-ab61-6b2f47612fb9.html | https://bloximages.newyork1.vip.townnews.com/purdueexponent.org/content/tncms/assets/v3/editorial/8/1b/81b55831-425f-4fed-ab61-6b2f47612fb9/6930cdb158153.image.jpg | Purdue Exponent (staff photographer) | unknown, needs-clearance ("Cary Quad exterior")
 cary-quad-aerial-esri.jpg | https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer | https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/19/{y}/{x} (z19 tiles stitched, cropped; bounds N 40.4332146 S 40.4314058 W -86.9193810 E -86.9165486; ~0.227 m/px, north up) | Esri, Maxar, Earthstar Geographics, GIS User Community | Esri World Imagery terms, needs-clearance
 cary-quad-aerial-esri-grid.jpg | (derived from cary-quad-aerial-esri.jpg) | same tiles with 10 m world grid overlay drawn using the OLD projection (x=(lon+86.91407)*111320*cos(40.42729deg), z=-(lat-40.42729)*110574); prefer recomputing from the lat/lon bounds | Esri, Maxar, Earthstar Geographics | Esri World Imagery terms, needs-clearance
+```
+
+### celery-bog (2 files, 0 needs-clearance)
+
+```text
+bog1.jpg  https://commons.wikimedia.org/wiki/File:Celery_Bog.jpg  Qsthomson  CC BY-SA 3.0  (wooded swamp: duckweed, dead snags, fallen logs, tall grass edge)
+bog2.jpg  https://commons.wikimedia.org/wiki/File:Celery_bog_in_West_Lafayette,_Indiana.jpg  Graceisabird  CC0  (open water from the south/west shore: woods left, golf course right, tall grass shore)
 ```
 
 ### cordova (4 files, 4 needs-clearance)
@@ -1459,6 +1630,25 @@ sasaki-tss-storefront.jpg	https://www.sasaki.com/wp-content/uploads/2019/10/08-I
 vpsl-winifred.jpg	https://www.purdue.edu/vpsl/news/perspectives-stories/fall-2021/_images/winifred-parker-hall.jpg	Purdue University VPSL	needs-clearance
 ```
 
+### union (14 files, 4 needs-clearance)
+
+```text
+Purdue Memorial Union + Union Club Hotel: comparison references (not shipped)
+union-aerial-esri-grid.jpg
+  Esri World Imagery tiles (server.arcgisonline.com), cropped x160..330, z140..340 at 4 px/m with a 10 m grid drawn on.
+  Author: Esri, Maxar and contributors. Licence: needs-clearance.
+Already in the repo, reused for comparison:
+  reference/hifi-v2/exteriors/union/01..08 + style-sheet.md (sources as listed in the style sheet):
+    01 south facade: Julian Herzog, Wikimedia Commons, CC BY 4.0
+    02 tower frontispiece: Diego Delso (DD02), Wikimedia Commons, CC BY-SA 4.0
+    03 doorway and steps, 04 statue pier: Flickr, needs-clearance
+    05 Union Club east: Diego Delso (DD33), Wikimedia Commons, CC BY-SA 4.0
+    06 porte-cochere straight on: Google Street View frame, needs-clearance
+    07 west terrace wing, 08 north facade: needs-clearance
+  reference/hifi/union/: see sources.json there (Junkyardsparkle postcards public domain; Herzog CC BY 4.0;
+    Amerique CC BY 3.0; Delso CC BY-SA 4.0).
+```
+
 ### univ (9 files, 2 needs-clearance)
 
 ```text
@@ -1471,6 +1661,15 @@ vpsl-winifred.jpg	https://www.purdue.edu/vpsl/news/perspectives-stories/fall-202
 07.jpg	https://commons.wikimedia.org/wiki/File:University_Hall_Purdue_University_2016_02.jpg	Julian Herzog (Website)	CC BY 4.0	4731x3827
 08.jpg	https://commons.wikimedia.org/wiki/File:University_Hall_Purdue_University_2016_03.jpg	Julian Herzog (Website)	CC BY 4.0	4608x3570
 09.jpg	https://commons.wikimedia.org/wiki/File:UniversityHall.JPG	unknown	Public domain	2560x1920
+```
+
+### wang (4 files, 4 needs-clearance)
+
+```text
+cso-01.jpg | https://www.csoinc.net/wp-content/uploads/2026/02/01_Wang.jpg (project page https://www.csoinc.net/projects/seng-liang-wang-hall/) | CSO Architects (photographer not credited) | unknown (needs-clearance) | Seng-Liang Wang Hall from Northwestern Ave, NW corner | 1920x1080
+cso-02.jpg | https://www.csoinc.net/wp-content/uploads/2026/02/02_Wang.jpg | CSO Architects (photographer not credited) | unknown (needs-clearance) | aerial from the SE, silver tower and radome | 1920x1080
+ded-s.jpg | https://www.purdue.edu/uns/images/2014/wang-dedication.jpg (downscaled) | Purdue University News Service | unknown (needs-clearance) | street front with the entrance tower and canopy | 1000x681
+rib-s.jpg | Purdue University News Service ribbon-cutting photo, 2014 (downscaled) | Purdue University News Service | unknown (needs-clearance) | entrance canopy | small
 ```
 
 ### wetherill (10 files, 8 needs-clearance)

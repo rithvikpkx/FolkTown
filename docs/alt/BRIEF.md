@@ -52,8 +52,10 @@ result you can**, even if it means rewriting existing modules or systems you own
   measuring and for rectified facade textures; PBR sets from ambientCG / Poly Haven for materials.
 
 ## Coordinates and data
-- World: origin = Bell Tower centroid (lat 40.42729, lon -86.91407); x east, z south, y up, metres:
-  `x = (lon + 86.91407) * 111320 * cos(40.42729°)`, `z = -(lat - 40.42729) * 110574`.
+- World: origin = Bell Tower centroid (lat 40.42728706, lon -86.91406754); x east, z south, y up, metres.
+  Use the `geo.ts` projection that `data/campus.json`, the terrain and all modules use (R = 6371008.8):
+  `x = (lon + 86.91406754) * 84666.5`, `z = -(lat - 40.42728706) * 111195.1`.
+  (Do NOT use 110574 for z: it is 0.56% short, ~9 m wrong at the airport.)
 - Footprints/heights: `data/campus.json` (OSM + LiDAR `heightLidar`) covers lat 40.415–40.440, lon −86.940 to
   −86.905 only. Outside that (airport, far west, far north), fetch OSM yourself from the Overpass API
   (be polite: one bbox query, cache it under `data/raw/alt-<team>/`). Purdue ArcGIS footprints:

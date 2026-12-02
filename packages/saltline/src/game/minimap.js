@@ -3,6 +3,8 @@
 // OSM massing footprints, hotspot buildings in old gold). Per frame: the bake is blitted rotated around the player,
 // then arena ring, bots, player chevron + FOV wedge, upright landmark labels and a rotating N badge are drawn on top.
 // [M] cycles 140 m radar -> 340 m radar -> expanded 460x460 map -> 140 m. Pure canvas 2D: testable with a mock ctx.
+// On real pages createMinimap returns the 3D minimap (minimap3d.js) instead; this one is the fallback (?minimap=2d).
+import { createMinimap3D } from './minimap3d.js';
 
 export const MINIMAP_MODES = [
   { id: 'radar', range: 140, size: 176, label: '140 M' },
@@ -134,6 +136,14 @@ export function bakeStatic(level, mk) {
 
 export function createMinimap(G, opts = {}) {
   const hasDom = typeof document !== 'undefined';
+  // 3D minimap (minimap3d.js) on real pages with WebGL; this 2D canvas map stays as the fallback (?minimap=2d) and for tests
+  if (hasDom && !opts.createCanvas && opts.mount !== false && !opts.flat) {
+    let want = true;
+    try { want = new URLSearchParams(location.search).get('minimap') !== '2d'; } catch { /* */ }
+    if (want) {
+      try { return createMinimap3D(G, opts); } catch (e) { console.warn('[minimap] 3D minimap unavailable, using 2D', e); }
+    }
+  }
   const mk = opts.createCanvas || ((w, h) => { const c = document.createElement('canvas'); c.width = w; c.height = h; return c; });
   const dpr = opts.dpr || Math.min(2, (typeof devicePixelRatio !== 'undefined' && devicePixelRatio) || 1);
   let mode = 0, visible = true, bake = null, bakeFor = undefined, labels = [], frame = 0;

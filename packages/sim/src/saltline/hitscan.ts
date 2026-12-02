@@ -189,8 +189,11 @@ function volumeNormal(pose: HitPose, zone: number, point: Vec3, dir: Vec3, out: 
     const by = segB.y - segA.y;
     const bz = segB.z - segA.z;
     const bb = bx * bx + by * by + bz * bz;
-    let s = bb > 0 ? ((point.x - segA.x) * bx + (point.y - segA.y) * by + (point.z - segA.z) * bz) / bb : 0;
-    s = s < 0 ? 0 : s > 1 ? 1 : s;
+    let s =
+      bb > 0
+        ? ((point.x - segA.x) * bx + (point.y - segA.y) * by + (point.z - segA.z) * bz) / bb
+        : 0;
+    s = Math.min(Math.max(s, 0), 1);
     cx = segA.x + bx * s;
     cy = segA.y + by * s;
     cz = segA.z + bz * s;

@@ -847,7 +847,7 @@ function nearestOpponentD2(
   let best = Number.POSITIVE_INFINITY;
   for (let j = 0; j < m.seats.length; j++) {
     const q = players[j];
-    if (!q || !q.alive || !isOpponent(m, id, j)) continue;
+    if (!q?.alive || !isOpponent(m, id, j)) continue;
     const dx = q.pos.x - x;
     const dz = q.pos.z - z;
     const d2 = dx * dx + dz * dz;
@@ -871,7 +871,7 @@ function sightOf(
   eyeTo.z = z;
   for (let j = 0; j < m.seats.length; j++) {
     const q = players[j];
-    if (!q || !q.alive || !isOpponent(m, id, j)) continue;
+    if (!q?.alive || !isOpponent(m, id, j)) continue;
     if (m.sightBudget <= 0) return UNKNOWN;
     m.sightBudget--;
     eyeFrom.x = q.pos.x;

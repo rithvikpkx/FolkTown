@@ -95,7 +95,7 @@ export function createVolumeHit(): VolumeHit {
 /** 0 standing to 1 fully crouched, from the eye height. */
 export function crouchAmount(eye: number): number {
   const c = (STAND_EYE - eye) / (STAND_EYE - CROUCH_EYE);
-  return c < 0 ? 0 : c > 1 ? 1 : c;
+  return Math.min(Math.max(c, 0), 1);
 }
 
 /** The head sphere's centre. */
@@ -165,7 +165,7 @@ export function rayCapsule(
 
   // Origin inside: its distance to the segment is within the radius.
   let s = baba > 0 ? baoa / baba : 0;
-  s = s < 0 ? 0 : s > 1 ? 1 : s;
+  s = Math.min(Math.max(s, 0), 1);
   const px = oax - bax * s;
   const py = oay - bay * s;
   const pz = oaz - baz * s;

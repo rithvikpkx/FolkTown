@@ -15,6 +15,7 @@ import { DEFAULT_TUNING, type Tuning } from '../../src/saltline/tuning.ts';
 import { Btn, type Command, createCommand } from '../../src/saltline/types.ts';
 import {
   type AttackEvent,
+  aimRay,
   clearWeaponEvents,
   copyWeaponState,
   createWeaponEvents,
@@ -24,10 +25,10 @@ import {
   currentReserve,
   DEFAULT_WEAPON_TUNING,
   MAX_ATTACKS_PER_TICK,
-  resetWeapon,
   readWeaponState,
-  SUBTICKS,
+  resetWeapon,
   Slot,
+  SUBTICKS,
   stepWeapon,
   swapButton,
   UNLIMITED,
@@ -37,7 +38,6 @@ import {
   type WeaponTuning,
   weaponDef,
   writeWeaponState,
-  aimRay,
 } from '../../src/saltline/weapons.ts';
 
 const SEED = 0xc0ffee;
@@ -390,13 +390,25 @@ describe('primary', () => {
     step(r, 0);
     expect(step(r, Btn.RELOAD).reloadStarted).toBe(true);
     expect(r.p.weapon.reloadEmpty).toBe(false);
-    const seated = flagTicks(r, 200, () => Btn.RELOAD, (ev) => ev.reloadSeated);
+    const seated = flagTicks(
+      r,
+      200,
+      () => Btn.RELOAD,
+      (ev) => ev.reloadSeated,
+    );
     expect(seated).toEqual([3 + 87]);
     const r2 = rig();
     step(r2, Btn.ATTACK);
     step(r2, 0);
     step(r2, Btn.RELOAD);
-    expect(flagTicks(r2, 200, () => 0, (ev) => ev.reloadDone)).toEqual([3 + 135]);
+    expect(
+      flagTicks(
+        r2,
+        200,
+        () => 0,
+        (ev) => ev.reloadDone,
+      ),
+    ).toEqual([3 + 135]);
     expect([r2.p.weapon.primaryAmmo, r2.p.weapon.primaryReserve]).toEqual([30, 149]);
   });
 
@@ -480,9 +492,23 @@ describe('sidearm', () => {
     expect(ev.dry).toBe(true);
     expect(ev.attackCount).toBe(0);
     expect(r.p.weapon.autoReload).toBe(17);
-    expect(flagTicks(r, 30, () => 0, (e) => e.reloadStarted)).toEqual([18]);
+    expect(
+      flagTicks(
+        r,
+        30,
+        () => 0,
+        (e) => e.reloadStarted,
+      ),
+    ).toEqual([18]);
     expect(r.p.weapon.reloadEmpty).toBe(true);
-    expect(flagTicks(r, 150, () => 0, (e) => e.reloadDone)).toEqual([18 + 114]);
+    expect(
+      flagTicks(
+        r,
+        150,
+        () => 0,
+        (e) => e.reloadDone,
+      ),
+    ).toEqual([18 + 114]);
     expect([r.p.weapon.sidearmAmmo, r.p.weapon.sidearmReserve]).toEqual([15, UNLIMITED]);
   });
 });
@@ -679,7 +705,12 @@ describe('switching', () => {
     expect([w.action, w.reloadEmpty, w.reloadSeated]).toEqual([WeaponPhase.HOLSTER, false, false]);
     for (let i = 0; i < 40; i++) step(r, 0);
     step(r, Btn.SLOT1);
-    const reloads = flagTicks(r, 200, () => 0, (ev) => ev.reloadSeated || ev.reloadDone);
+    const reloads = flagTicks(
+      r,
+      200,
+      () => 0,
+      (ev) => ev.reloadSeated || ev.reloadDone,
+    );
     expect(reloads).toEqual([]);
     expect([w.slot, w.primaryAmmo, w.primaryReserve]).toEqual([Slot.PRIMARY, 29, 150]);
   });

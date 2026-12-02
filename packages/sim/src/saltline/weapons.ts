@@ -688,7 +688,12 @@ export function stepWeapon(
 
   // Sprint blend (uses the reload state from before this tick's reload button).
   const wantSprint = p.sprinting && !held && !adsHeld && w.action !== WeaponPhase.RELOAD;
-  w.sprint = approach(w.sprint, wantSprint ? 1 : 0, Math.exp(-wt.sprintRate * TICK_DT), BLEND_SCALE);
+  w.sprint = approach(
+    w.sprint,
+    wantSprint ? 1 : 0,
+    Math.exp(-wt.sprintRate * TICK_DT),
+    BLEND_SCALE,
+  );
 
   // Reload button, then the automatic reload after a dry attack (a reload begun this tick does
   // not advance).

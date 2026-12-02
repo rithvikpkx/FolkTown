@@ -54,7 +54,7 @@ Current decisions only. Where a later choice replaced an earlier one, only the l
 | Topic | Decision |
 |---|---|
 | Stack | TypeScript, Three.js (WebGL renderer), Vite, Vitest, pnpm workspaces, Biome. Details in `docs/tech-stack.md` |
-| Collision | The player is a circle with a height range, collided against building footprint edges. Not boxes |
+| Collision | In the Stage-1 `sim`, the player is a circle with a height range, collided against building footprint edges, not boxes. Online play collides against the bake in the Server collision row |
 | Packages | Created when they first get code, not up front. Stage 0 has `client` and `tools/` only |
 | Game server | One authoritative Node WebSocket server in the owner's donator slot on DanBot Hosting's donator gaming node, an AIO or Node.js server set up by DanBot staff. Hosted server only: no peer-to-peer, no LAN mode |
 | Authority | The server decides what happens: movement, hits, damage and scores. Each client predicts only its own player and draws everyone else from server snapshots |
@@ -65,7 +65,7 @@ Current decisions only. Where a later choice replaced an earlier one, only the l
 | Wire format | Binary commands and snapshots; JSON control messages. Both go through the codec in `shared` |
 | Server collision | A bake of Saltline's live physics world, made with `pnpm net:bake` and checked against that world to within 1 mm. Not map-tools output. The bake is deterministic: hotspots start building in a fixed order (by module id), so the same source always gives the same bytes |
 | Server bots | Bots run on the server, through the same player and weapon code as people. A room is topped up to 8 players while anyone holds a seat (`BOT_FILL`); a bot leaves when a person joins |
-| Site | Vercel, at `folktown.rithvik.si`. Game server at `play.folktown.rithvik.si` |
+| Site | Vercel, at `https://folktown.vercel.app` for now. The owner is buying a new domain for FolkTown (not chosen yet), with DNS on Cloudflare. The site then moves to `<domain>`, and the game server goes at `play.<domain>`. `rithvik.si` stays at Hostinger and is not used |
 | Player data | SQLite and avatar images on a volume attached to the game server. No Supabase. On DanBot, that volume would be the server's own disk plus panel backups. Needed from Stage 4; online play stores no player data yet |
 | Identity | A typed name plus a device token kept in the browser. No login provider |
 | Deferred problems | Moderation, privacy, likeness and capacity are tracked in `docs/refinements-backlog.md` and handled after the main implementation |

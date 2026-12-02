@@ -29,7 +29,7 @@ This plan is written so a fresh session can start building from it without any o
 | Players | Up to 16 humans per online match. Single-player with up to 128 bots |
 | Combat | Realistic guns. Enemies are bots and unnamed military NPCs, who shoot back. An unnamed Campus Defence force fights them and cannot be damaged by the player. Quest givers are unnamed and can never be harmed |
 | Release | Public, source-visible, non-commercial. Promoted around campus; success is measured in player count |
-| Hosting | Static site on Vercel at `folktown.rithvik.si`. From Stage 3, the game server runs in the owner's donator slot on DanBot Hosting, which is already paid for. From Stage 4, it also keeps player data in SQLite on that server's disk |
+| Hosting | Static site on Vercel, at `https://folktown.vercel.app` until the owner buys a new FolkTown domain, `<domain>`, with DNS on Cloudflare. From Stage 3, the game server runs at `play.<domain>`, in the owner's donator slot on DanBot Hosting, which is already paid for. From Stage 4, it also keeps player data in SQLite on that server's disk |
 
 ### Cut, permanently unless reopened
 
@@ -183,7 +183,7 @@ This is what keeps later stages cheap: the same `sim` runs in the browser for si
 ### 6.3 Simulation
 
 - Fixed time step, 60 per second, independent of frame rate. The client interpolates between steps.
-- Player controller: a circle with a height range against building footprint edges. Walk, sprint, crouch, jump.
+- Player controller: in the Stage-1 `sim`, a circle with a height range against building footprint edges. Walk, sprint, crouch, jump.
 - Collision data is baked, not taken from render meshes, so the server can load it. The Stage-1 `sim` uses footprint edges with heights, plus simple shapes for props, baked by `map-tools`. Online play uses a bake of Saltline's live physics world instead, made with `pnpm net:bake` and checked against that world to within 1 mm. The bake is deterministic: hotspots start building in a fixed order (by module id), so the same source always gives the same bytes.
 - Weapons: instant-hit with spread, recoil pattern and damage falloff. Thrown and launched projectiles with gravity and bounce.
 - Physics scope: character movement, projectiles, and light props that can be knocked over (cones, bins). No general rigid-body engine until something needs it.
@@ -243,7 +243,7 @@ Each stage ends deployed or runnable, benchmarked, and playable. Sizes are relat
 
 - `server` package, rooms, join by link with a typed name.
 - Prediction, correction, interpolation, rewound hit checks.
-- Deploy: site on Vercel at `folktown.rithvik.si`, server on DanBot Hosting at `play.folktown.rithvik.si`.
+- Deploy: site on Vercel at `<domain>`, the new FolkTown domain (today `https://folktown.vercel.app`); server on DanBot Hosting at `play.<domain>`.
 - Automated check: a headless match of bot clients against a real server.
 
 **Done when:** 16 people click a link and finish a match with scoring, never dropping below 45 fps on the baseline machine.

@@ -12,14 +12,14 @@ The stack is fixed as below. Free-tier figures were read from each provider's ow
 | Tests | Vitest | Same toolchain as Vite; runs the match rules with no browser |
 | Monorepo | pnpm workspaces | `shared`, `sim`, `netcode`, `client`, `saltline`, `server`, `map-tools` as separate packages |
 | Lint and format | Biome | One tool instead of two |
-| Physics | None to start: the player is a circle with a height range, collided against building footprint edges, written in `sim` | Buildings are extruded footprints, so this is exact for angled walls and courtyards. Add an engine only when something needs it |
+| Physics | None to start: in the Stage-1 `sim`, the player is a circle with a height range, collided against building footprint edges. Online play collides against a bake of Saltline's physics world instead (`pnpm net:bake`) | Buildings are extruded footprints, so this is exact for angled walls and courtyards. Add an engine only when something needs it |
 | Game server | Node with the `ws` library, running the same `sim` package | Plain Node runs on every host listed below |
 | Protocol | Binary commands and snapshots, JSON control messages, behind a codec interface in `shared` | A 16-player snapshot is about 375 B, several times smaller than the same data in JSON, and decoding it creates no garbage. Control messages are rare, so they stay JSON and easy to debug |
 | Game server hosting | DanBot Hosting: the owner's donator slot on the donator gaming node | See below. Already paid for. Needed from Stage 3 |
 | Player data, leaderboards, avatars | A SQLite file and an image folder on the game server's own disk. On DanBot, that means the server's disk plus panel backups | No separate database service. Needed from Stage 4 |
 | Identity | A typed name plus a random device token kept in the browser | No login provider to run. A proper login can be added later if it is ever needed |
 | Site hosting | Vercel (Hobby) | Static files only |
-| Addresses | `folktown.rithvik.si` for the site, `play.folktown.rithvik.si` for the game server | Two DNS records on the existing domain |
+| Addresses | `<domain>` for the site and `play.<domain>` for the game server. Until the domain exists, the site is at `https://folktown.vercel.app` | A new domain for FolkTown, with DNS on Cloudflare. The owner buys it; it is not chosen yet. `rithvik.si` is not used |
 | Map tools | TypeScript scripts, plus one Python step for LiDAR heights | LiDAR rasters are far easier to read with Python's geospatial libraries |
 | Benchmark and screenshots | Headless Chrome driven over its debugging protocol | Already working in `reference/` |
 

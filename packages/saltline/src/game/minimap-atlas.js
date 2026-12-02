@@ -10,26 +10,50 @@
 // drawn per frame in screen space with collision boxes. Re-drawn only when the view changes.
 import { AREA_ORDER, LANDUSE, POI_STYLE, areasByClass, namedStreets, pois as collectPois } from './map-data.js';
 
-export const AT = {
+// Two palettes: 'dark' (the owner's Apple Maps dark-mode reference, default atlas) and 'light' (Apple Maps day mode:
+// cream land, pastel greens, sky-blue water, white streets with yellow arterials, dark labels on white halos).
+const DARK = {
   natural: '#1f6a59', slate: '#3e3d4b', slateHi: '#45445a', lawn: '#21705a', park: '#277b55', woods: '#22704d', golf: '#2b8152',
-  fairway: '#33895a', green: '#3b9562', pitch: '#2f8a5a', pitchEdge: '#47a473', track: '#2f7d6c', meadow: '#24715a', farmland: '#2a7458',
+  fairway: '#33895a', green: '#3b9562', pitch: '#2f8a5a', pitchEdge: '#47a473', track: '#2f7d6c', meadow: '#24715a', farmland: '#2a7458', bunker: '#6f7a63',
   water: '#2a3d9e', waterEdge: '#3a51b8', airport: '#3b4986', apron: '#465590', runway: '#62709f', taxiway: '#56659a',
   bld: '#4d4c5c', bldEdge: '#5e5d70', hero: '#5a5570', heroEdge: '#8a7fa6', parking: '#47465a', plaza: '#4a495c',
-  foot: '#575a6e', rail: '#6c6e80', streetText: '#e8ebf2', halo: 'rgba(30,29,40,.92)', hover: '#ffd36b', out: '#1f6a59',
+  foot: '#575a6e', rail: '#6c6e80', streetText: '#e8ebf2', streetHalo: 'rgba(52,54,68,.95)', halo: 'rgba(30,29,40,.92)', hover: '#ffd36b', out: '#1f6a59',
+  pad: 'rgba(28,27,36,.55)', runLine: 'rgba(240,244,255,.85)', bldText: '#b9b7c9', bldHalo: 'rgba(36,35,46,.9)', waterText: '#8fa6ff', waterHalo: 'rgba(20,28,80,.85)',
+  shield: ['#f4f4f4', '#2b2b33', '#1f1f26'], poiText: null, poiRim: 'rgba(255,255,255,.85)',
+  road: {
+    major: { fill: '#5f667b', edge: '#a6adbf', min: 3.4, w: 14 },
+    mid: { fill: '#585e73', edge: '#979eb1', min: 2.5, w: 11 },
+    minor: { fill: '#51576b', edge: '#848ba0', min: 1.4, w: 8 },
+    service: { fill: '#4d5265', edge: '#6b7286', min: 0.8, w: 5 },
+  },
 };
-const ROAD = {
-  major: { fill: '#5f667b', edge: '#a6adbf', min: 3.4, w: 14 },
-  mid: { fill: '#585e73', edge: '#979eb1', min: 2.5, w: 11 },
-  minor: { fill: '#51576b', edge: '#848ba0', min: 1.4, w: 8 },
-  service: { fill: '#4d5265', edge: '#6b7286', min: 0.8, w: 5 },
+const LIGHT = {
+  natural: '#e7edd8', slate: '#f3f0ea', slateHi: '#ece8e1', lawn: '#d9eac3', park: '#c2e2a9', woods: '#b3d89a', golf: '#c5e5ae',
+  fairway: '#b2dc96', green: '#a3d585', pitch: '#acd995', pitchEdge: '#ffffff', track: '#e4cdbd', meadow: '#dbeac4', farmland: '#ebe9d1', bunker: '#f0e4c0',
+  water: '#a3d2f4', waterEdge: '#86bfe9', airport: '#e5e2f0', apron: '#d8d4e6', runway: '#c3bed4', taxiway: '#cfcadf',
+  bld: '#e3ddd4', bldEdge: '#cbc3b7', hero: '#f0dcbc', heroEdge: '#c9a560', parking: '#e5e3ea', plaza: '#ebe7df',
+  foot: '#cfc8bc', rail: '#b4afa8', streetText: '#4d5058', streetHalo: 'rgba(255,255,255,.96)', halo: 'rgba(255,255,255,.94)', hover: '#e09a00', out: '#e7edd8',
+  pad: 'rgba(110,112,100,.16)', runLine: 'rgba(255,255,255,.95)', bldText: '#7b756b', bldHalo: 'rgba(255,255,255,.92)', waterText: '#3a7fc2', waterHalo: 'rgba(240,248,255,.92)',
+  shield: ['#ffffff', '#6b6b73', '#2a2a30'], poiRim: 'rgba(255,255,255,.95)',
+  poiText: { university: '#875634', library: '#875634', dorm: '#875634', landmark: '#875634', food: '#c25a14', shop: '#c42b3e', park: '#2d8443', sport: '#2d8443', golf: '#2d8443', airport: '#2a62c8', books: '#9c720a' },
+  road: {
+    major: { fill: '#fde596', edge: '#e0bb5c', min: 3.6, w: 14 },
+    mid: { fill: '#ffffff', edge: '#d6cdbd', min: 2.7, w: 11 },
+    minor: { fill: '#ffffff', edge: '#dbd4c8', min: 1.6, w: 8 },
+    service: { fill: '#fbfaf6', edge: '#e1dbd0', min: 0.9, w: 5 },
+  },
 };
+export const PALETTES = { dark: DARK, light: LIGHT };
+export let AT = DARK;
+let ROAD = DARK.road;
+const usePalette = (name) => { AT = PALETTES[name] || DARK; ROAD = AT.road; return AT; };
 const roadClass = (hw) => (/^(motorway|trunk|primary)/.test(hw || '') ? 'major' : /^(secondary|tertiary)/.test(hw || '') ? 'mid' : /^(service|track|pedestrian)$/.test(hw || '') ? 'service' : 'minor');
-const LAND_FILL = {
+const landFill = () => ({
   residential: AT.slate, commercial: AT.slate, construction: AT.slateHi, cemetery: AT.park, farmland: AT.farmland, golf: AT.golf, park: AT.park,
   meadow: AT.meadow, scrub: AT.woods, woods: AT.woods, lawn: AT.lawn, golf_rough: AT.golf, fairway: AT.fairway, tee: AT.green, golf_green: AT.green,
-  bunker: '#6f7a63', dirt: AT.slateHi, track: AT.track, pitch: AT.pitch, apron: AT.apron, parking: AT.parking, plaza: AT.plaza, road: AT.slateHi,
+  bunker: AT.bunker, dirt: AT.slateHi, track: AT.track, pitch: AT.pitch, apron: AT.apron, parking: AT.parking, plaza: AT.plaza, road: AT.slateHi,
   pool: AT.water, water: AT.water,
-};
+});
 const CELL = 500;
 const bbox = (pts) => { let a = Infinity, b = Infinity, c = -Infinity, d = -Infinity; for (const [x, z] of pts) { if (x < a) a = x; if (z < b) b = z; if (x > c) c = x; if (z > d) d = z; } return [a, b, c, d]; };
 const inPoly = (poly, x, z) => { let r = false; for (let i = 0, j = poly.length - 1; i < poly.length; j = i++) { const [ax, az] = poly[j], [bx, bz] = poly[i]; if ((az > z) !== (bz > z) && x < ((bx - ax) * (z - az)) / (bz - az) + ax) r = !r; } return r; };
@@ -46,8 +70,10 @@ export function streetLabel(n) {
  * Build the atlas from the zone and the minimap's baked world ({ bounds, blds }).
  * opts.vps: fast-travel entries (for POIs), opts.categoryOf(v).
  */
-export function buildAtlas(zone, world, { vps = [], categoryOf = null } = {}) {
+export function buildAtlas(zone, world, { vps = [], categoryOf = null, palette = 'dark' } = {}) {
   const t0 = performance.now();
+  usePalette(palette);
+  const LAND_FILL = landFill();
   const b = world.bounds, W = b.maxX - b.minX, H = b.maxZ - b.minZ;
   const ppm = Math.min(1.0, 4096 / Math.max(W, H));
   const TW = Math.ceil(W * ppm), TH = Math.ceil(H * ppm);
@@ -95,7 +121,7 @@ export function buildAtlas(zone, world, { vps = [], categoryOf = null } = {}) {
   g.fillStyle = AT.bld; g.beginPath(); for (const bl of world.blds) trace(bl.poly, true); g.fill();
   // the 40 m pad outside the zone: darker, "off map"
   {
-    const zb = world.zoneBounds; g.fillStyle = 'rgba(28,27,36,.55)';
+    const zb = world.zoneBounds; g.fillStyle = AT.pad;
     g.fillRect(0, 0, TW, Z(zb.minZ)); g.fillRect(0, Z(zb.maxZ), TW, TH - Z(zb.maxZ)); g.fillRect(0, Z(zb.minZ), X(zb.minX), Z(zb.maxZ) - Z(zb.minZ)); g.fillRect(X(zb.maxX), Z(zb.minZ), TW - X(zb.maxX), Z(zb.maxZ) - Z(zb.minZ));
   }
 
@@ -136,7 +162,7 @@ export function buildAtlas(zone, world, { vps = [], categoryOf = null } = {}) {
   const streets = namedStreets(zone);
   const ps = collectPois(zone, { vps, categoryOf });
   const blabels = world.blds.map((bl, i) => ({ i, bl })).filter(({ bl }) => bl.name && !bl.hero && Math.abs(polyArea2(bl.poly)) > 700);
-  return { land, ppm, runways: aero.filter((a) => a.kind === 'runway').map((a) => ({ p: a.points, w: +a.width || 30 })), bounds: b, zoneBounds: world.zoneBounds, cells: list, blds: world.blds, streets, pois: ps, blabels, ms: Math.round(performance.now() - t0) };
+  return { palette: PALETTES[palette] ? palette : 'dark', land, ppm, runways: aero.filter((a) => a.kind === 'runway').map((a) => ({ p: a.points, w: +a.width || 30 })), bounds: b, zoneBounds: world.zoneBounds, cells: list, blds: world.blds, streets, pois: ps, blabels, ms: Math.round(performance.now() - t0) };
 }
 function polyArea2(poly) { let a = 0; for (let i = 0, j = poly.length - 1; i < poly.length; j = i++) a += poly[j][0] * poly[i][1] - poly[i][0] * poly[j][1]; return a / 2; }
 
@@ -155,6 +181,7 @@ export function atlasToWorld(T, sx, sy) {
 
 /** draw the map layers onto a 2D context sized w x h css px at dpr. hover: building index to outline */
 export function drawAtlas(ctx, A, V, dpr, hover = -1) {
+  usePalette(A.palette);
   const T = atlasXform(V), s = T.s;
   ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
   ctx.fillStyle = AT.out; ctx.fillRect(0, 0, V.w, V.h);
@@ -195,7 +222,7 @@ export function drawAtlas(ctx, A, V, dpr, hover = -1) {
   }
   // runway centre lines and threshold bars
   if (V.half < 1400 && A.runways) {
-    ctx.strokeStyle = 'rgba(240,244,255,.85)'; ctx.lineWidth = px(1.4); ctx.setLineDash([Math.max(px(6), 18), Math.max(px(5), 14)]); ctx.lineCap = 'butt';
+    ctx.strokeStyle = AT.runLine; ctx.lineWidth = px(1.4); ctx.setLineDash([Math.max(px(6), 18), Math.max(px(5), 14)]); ctx.lineCap = 'butt';
     for (const r of A.runways) { ctx.beginPath(); r.p.forEach((q, i) => (i ? ctx.lineTo(q[0], q[1]) : ctx.moveTo(q[0], q[1]))); ctx.stroke(); }
     ctx.setLineDash([]); ctx.lineCap = 'round';
   }
@@ -277,6 +304,7 @@ function lines(name) {
  * Returns the POI boxes drawn ([{ x, y, w, h, poi }]) for hover / click.
  */
 export function drawAtlasLabels(ctx, A, V, T, free) {
+  usePalette(A.palette);
   const S = { x: 0, y: 0 }, S2 = { x: 0, y: 0 };
   const W = V.w, H = V.h, half = V.half, m = 14;
   const onScreen = (x, y, pad = m) => x > pad && y > pad && x < W - pad && y < H - pad;
@@ -294,7 +322,7 @@ export function drawAtlasLabels(ctx, A, V, T, free) {
       ctx.font = `italic 600 12px ${FONT}`;
       const w = Math.max(...ls.map((l) => ctx.measureText(l).width)) + 6, h = ls.length * 14 + 2;
       if (!free(S.x - w / 2, S.y - h / 2, w, h)) continue;
-      ls.forEach((l, i) => txt(ctx, l, S.x, S.y - (ls.length - 1) * 7 + i * 14, '#8fa6ff', 'rgba(20,28,80,.85)', 'center'));
+      ls.forEach((l, i) => txt(ctx, l, S.x, S.y - (ls.length - 1) * 7 + i * 14, AT.waterText, AT.waterHalo, 'center'));
       continue;
     }
     ctx.font = `600 12px ${FONT}`;
@@ -309,11 +337,11 @@ export function drawAtlasLabels(ctx, A, V, T, free) {
     ctx.beginPath(); ctx.arc(S.x, S.y, R, 0, Math.PI * 2); ctx.fillStyle = st.fill; ctx.fill(); ctx.restore();
     const gr = ctx.createLinearGradient(0, S.y - R, 0, S.y + R); gr.addColorStop(0, 'rgba(255,255,255,.28)'); gr.addColorStop(1, 'rgba(255,255,255,0)');
     ctx.beginPath(); ctx.arc(S.x, S.y, R, 0, Math.PI * 2); ctx.fillStyle = gr; ctx.fill();
-    ctx.lineWidth = 1.2; ctx.strokeStyle = 'rgba(255,255,255,.85)'; ctx.stroke();
+    ctx.lineWidth = 1.2; ctx.strokeStyle = AT.poiRim; ctx.stroke();
     glyph(ctx, p.cls, S.x, S.y, R, st.glyph);
     if (placed) {
       const [lx, ly, al] = placed, ax = al === 'left' ? lx : al === 'right' ? lx + tw : lx + tw / 2;
-      ls.forEach((l, i) => txt(ctx, l, ax, ly + 7 + i * 14, st.text, AT.halo, al));
+      ls.forEach((l, i) => txt(ctx, l, ax, ly + 7 + i * 14, (AT.poiText && AT.poiText[p.cls]) || st.text, AT.halo, al));
     }
     hits.push({ x: S.x - R, y: S.y - R, w: 2 * R + (placed ? tw + 6 : 0), h: 2 * R, poi: p });
   }
@@ -344,7 +372,7 @@ export function drawAtlasLabels(ctx, A, V, T, free) {
       const bw = Math.abs(Math.cos(a)) * tw + Math.abs(Math.sin(a)) * 12, bh = Math.abs(Math.sin(a)) * tw + Math.abs(Math.cos(a)) * 12;
       if (!free(c.x - bw / 2, c.y - bh / 2, bw, bh)) continue;
       ctx.save(); ctx.translate(c.x, c.y); ctx.rotate(a);
-      ctx.lineJoin = 'round'; ctx.lineWidth = 3; ctx.strokeStyle = 'rgba(52,54,68,.95)'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+      ctx.lineJoin = 'round'; ctx.lineWidth = 3; ctx.strokeStyle = AT.streetHalo; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
       ctx.strokeText(label, 0, 0.5); ctx.fillStyle = AT.streetText; ctx.fillText(label, 0, 0.5);
       ctx.restore();
       n++; done.set(label, n); next = acc + spacing;
@@ -360,8 +388,8 @@ export function drawAtlasLabels(ctx, A, V, T, free) {
           const w = Math.max(18, ctx.measureText(num).width + 8);
           if (free(mid[0] - w / 2 - 2, mid[1] - 9, w + 4, 18)) {
             shields.add(ref);
-            ctx.beginPath(); roundRect(ctx, mid[0] - w / 2, mid[1] - 8, w, 16, 3); ctx.fillStyle = '#f4f4f4'; ctx.fill(); ctx.lineWidth = 1.2; ctx.strokeStyle = '#2b2b33'; ctx.stroke();
-            ctx.fillStyle = '#1f1f26'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillText(num, mid[0], mid[1] + 0.5);
+            ctx.beginPath(); roundRect(ctx, mid[0] - w / 2, mid[1] - 8, w, 16, 3); ctx.fillStyle = AT.shield[0]; ctx.fill(); ctx.lineWidth = 1.2; ctx.strokeStyle = AT.shield[1]; ctx.stroke();
+            ctx.fillStyle = AT.shield[2]; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillText(num, mid[0], mid[1] + 0.5);
           }
           ctx.restore();
         }
@@ -377,7 +405,7 @@ export function drawAtlasLabels(ctx, A, V, T, free) {
       if (!onScreen(S2.x, S2.y, 30)) continue;
       const t = String(bl.name).replace(/\s*\([^)]*\)\s*/g, ' ').trim(), w = ctx.measureText(t).width + 6;
       if (!free(S2.x - w / 2, S2.y - 7, w, 14)) continue;
-      txt(ctx, t, S2.x, S2.y, '#b9b7c9', 'rgba(36,35,46,.9)', 'center');
+      txt(ctx, t, S2.x, S2.y, AT.bldText, AT.bldHalo, 'center');
     }
   }
   return hits;

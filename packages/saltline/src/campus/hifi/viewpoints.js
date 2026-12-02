@@ -9,7 +9,7 @@
 // URL: ?at=<id> starts there. Console: __travel(id), __viewpoints.
 import { Vector3 } from 'three';
 import TABLE from './viewpoints.json';
-import { installTravelMenu, labelFor, resolveAerials, resolvePlaces, flyAerial } from '../alt/travel-menu.js';
+import { installTravelMenu, labelFor, resolveAerials, resolvePlaces, flyAerial, aerialOf } from '../alt/travel-menu.js';
 
 const param = (k) => (typeof location !== 'undefined' ? new URLSearchParams(location.search).get(k) : null);
 const yawTo = (x, z, cx, cz) => Math.atan2(-(cx - x), -(cz - z));
@@ -48,6 +48,7 @@ export function resolveViewpoints(G, hot, nav) {
     const l = byName.get(v.id), lv = l && l.view;
     if (lv && lv.label) v.label = String(lv.label); else if (!TABLE[v.id]) v.label = labelFor(G, v);
     if (lv && lv.category) v.cat = String(lv.category);
+    v.r = l && isFinite(l.radius) ? l.radius : 40;
   }
   return out;
 }
@@ -82,14 +83,15 @@ export function installViewpoints(G, hot, nav, { walk = false, onTravel, zone = 
     clearTimeout(el._t); el._t = setTimeout(() => (el.style.opacity = 0), 2600);
   };
 
-  function travel(id, quiet = false) {
-    const v = find(id);
+  function travel(id, quiet = false, opts = {}) {
+    let v = find(id);
     if (!v) { console.warn('[viewpoints] unknown id', id); return false; }
     const p = G.player;
+    if (opts.aerial && !v.aerial && G.fly && G.fly.flyTo) v = aerialOf(G, v); // aerial view of a place (menu while flying)
     if (v.aerial) {
       if (!flyAerial(G, v)) { console.warn('[viewpoints] aerial needs fly mode (campus/alt/fly.js)'); return false; }
       try { onTravel && onTravel(v.x, v.z, v); } catch (e) { console.warn('[viewpoints] onTravel', e); }
-      if (!quiet) toast(`${v.label} (aerial: fly mode, Y to land)`);
+      if (!quiet) toast(`${v.label} (aerial view: fly mode, Y to land)`);
       return true;
     }
     if (G.fly && (G.fly.on || G.fly.landing) && G.fly.cancel) G.fly.cancel(); // ground travel ends a flight

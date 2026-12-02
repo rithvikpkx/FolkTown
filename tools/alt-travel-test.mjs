@@ -24,11 +24,11 @@ await withPage([], { uncapped: true }, async ({ send, ev, logs }) => {
   const resume = () => ev(`(() => { const G = window.__G; if (!G.game || G.game.state !== 'paused') return false; G.game.resume(); return true; })()`);
   const code = (ch) => (ch === ' ' ? 'Space' : /[a-z]/i.test(ch) ? 'Key' + ch.toUpperCase() : /\d/.test(ch) ? 'Digit' + ch : '');
   const VK = { Enter: 13, Escape: 27, Backspace: 8, ArrowDown: 40, ArrowUp: 38, ArrowRight: 39, ArrowLeft: 37 };
-  const press = async (c, k) => {
+  const press = async (c, k, modifiers = 0) => {
     const vk = VK[c] || (k ? k.toUpperCase().charCodeAt(0) : 0);
-    await send('Input.dispatchKeyEvent', { type: k && k.length === 1 ? 'keyDown' : 'rawKeyDown', code: c, key: k || c, text: k && k.length === 1 ? k : undefined, windowsVirtualKeyCode: vk, nativeVirtualKeyCode: vk });
+    await send('Input.dispatchKeyEvent', { type: k && k.length === 1 ? 'keyDown' : 'rawKeyDown', modifiers, code: c, key: k || c, text: k && k.length === 1 ? k : undefined, windowsVirtualKeyCode: vk, nativeVirtualKeyCode: vk });
     await sleep(40);
-    await send('Input.dispatchKeyEvent', { type: 'keyUp', code: c, key: k || c, windowsVirtualKeyCode: vk, nativeVirtualKeyCode: vk });
+    await send('Input.dispatchKeyEvent', { type: 'keyUp', modifiers, code: c, key: k || c, windowsVirtualKeyCode: vk, nativeVirtualKeyCode: vk });
     await sleep(60);
   };
   const type = async (s) => { for (const ch of s) await press(code(ch), ch); };
@@ -41,6 +41,7 @@ await withPage([], { uncapped: true }, async ({ send, ev, logs }) => {
   check(await menuOpen(), 'T opens the menu');
   const info = await ev(`(() => { const m = document.getElementById('ft-travel-menu'); return { groups: [...m.querySelectorAll('.tm-gh')].map((g) => g.textContent), rows: m.querySelectorAll('.tm-r').length, sum: m.querySelector('.tm-sum').textContent }; })()`);
   console.log('groups', JSON.stringify(info));
+  console.log('built:', await ev(`window.__G.level.hifi.viewpoints.menu.rows.filter((v) => v.status !== 'context' && v.status !== 'aerial').map((v) => v.id + '=' + v.label + ' [' + v.catName + ']').join('; ')`));
   check(info.groups.length >= 7 && info.rows > 40, `menu groups ${info.groups.length}, rows ${info.rows}`);
   await shot('0-menu');
   // every entry resolves to a finite spot; places stand on walkable ground
@@ -86,6 +87,23 @@ await withPage([], { uncapped: true }, async ({ send, ev, logs }) => {
   await press('KeyY', 'y');
   for (let i = 0; i < 60 && (p.fly || p.landing); i++) { await sleep(300); p = await pos(); }
   check(!p.fly && !p.landing && p.y >= p.g - 0.05, `Y lands: ${JSON.stringify(p)}`);
+  // T while flying: a place opens as an aerial view of it (stays airborne); Shift+Enter goes to street level instead
+  await ev(`window.__fly.flyTo(0, 300, 0, 0, -0.4)`); await sleep(300);
+  await press('KeyT', 't'); await sleep(250);
+  check(await ev(`!!document.querySelector('#ft-travel-menu .tm-fly')`), 'menu shows the FLYING pill while flying');
+  await type('walc'); await sleep(150);
+  const wsel = await ev(`document.querySelector('#ft-travel-menu .tm-r.sel .tm-l').textContent`);
+  await press('Enter'); await sleep(1500);
+  p = await pos();
+  const wc = await ev(`(() => { const v = window.__viewpoints.find((q) => q.id === 'walc'); return v ? v.c : [0, 0]; })()`);
+  const dw = Math.hypot(p.x - wc[0], p.z - wc[1]);
+  check(p.fly && p.y - p.g > 60 && dw < 600, `flying + "${wsel}" -> aerial view ${dw.toFixed(0)} m out, ${(p.y - p.g).toFixed(0)} m up: ${JSON.stringify(p)}`);
+  await sleep(2500);
+  await shot('5-aerial-walc');
+  await press('KeyT', 't'); await sleep(250); await type('purdue union'); await sleep(150);
+  await press('Enter', undefined, 8); await sleep(1500);
+  p = await pos();
+  check(!p.fly && Math.abs(p.y - p.g) < 6, `Shift+Enter while flying travels to street level: ${JSON.stringify(p)}`);
   // ground travel while flying ends the flight
   await press('KeyT', 't'); await sleep(250); await type('rossade');
   await press('Escape'); await sleep(200);

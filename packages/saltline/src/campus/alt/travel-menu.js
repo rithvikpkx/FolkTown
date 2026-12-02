@@ -11,7 +11,11 @@ import { Vector3 } from 'three';
 export const CATS = ['Aerial overviews', 'Academic', 'Libraries', 'Residence halls', 'Dining', 'Athletics & Rec', 'Airport', 'Landmarks'];
 
 // readable names for hotspot modules whose centre is not inside a named zone building
-const LABEL_OF = { aquatic: 'Morgan J. Burke Aquatic Center', owen: 'Owen Hall', tarkington: 'Tarkington Hall', cl50: 'CL50 (Class of 1950)' };
+const LABEL_OF = {
+  aquatic: 'Morgan J. Burke Aquatic Center', owen: 'Owen Hall', tarkington: 'Tarkington Hall', cl50: 'CL50 (Class of 1950)',
+  beering: 'Beering Hall', hovde: 'Hovde Hall', krannert: 'Krannert Building', wetherill: 'Wetherill Laboratory of Chemistry',
+  'heavilon-site': 'Heavilon Hall', 'university-hall': 'University Hall',
+};
 
 // hotspot module id -> category (anything else: the module's view.category, else rules on the label, else Academic)
 const CAT_OF = {
@@ -133,7 +137,7 @@ export function resolvePlaces(G, zone, nav, list) {
       }
       spot = spot || any || { x: c[0], z: c[1] + r + 15, yaw: 0 };
     }
-    out.push({ id: P.id, label: P.label, cat: P.cat, status: 'context', c, ...spot });
+    out.push({ id: P.id, label: P.label, cat: P.cat, status: 'context', c, r, ...spot });
   }
   return out;
 }
@@ -145,6 +149,22 @@ export function resolveAerials(G) {
     const g = gy(A.x, A.z), y = g + A.h, ty = gy(A.tx, A.tz), d = Math.hypot(A.tx - A.x, A.tz - A.z);
     return { id: A.id, label: A.label, cat: 'Aerial overviews', status: 'aerial', aerial: true, x: A.x, z: A.z, y, yaw: yawTo(A.x, A.z, A.tx, A.tz), pitch: -Math.atan2(y + 1.7 - ty, d) };
   });
+}
+
+/**
+ * aerial vantage of any entry (used when the menu is opened while flying, or Shift+Enter on the ground): stand off from
+ * the place's centre along its ground viewpoint's direction, far and high enough to frame its radius, looking down at it.
+ */
+export function aerialOf(G, v) {
+  const gy = (x, z) => (G.terrain ? G.terrain.heightAt(x, z) : 0);
+  const c = v.c || [v.x, v.z], r = Math.max(20, Math.min(260, +v.r || 45));
+  let dx = v.x - c[0], dz = v.z - c[1];
+  const L = Math.hypot(dx, dz);
+  if (L < 1) { dx = 0.45; dz = 0.89; } else { dx /= L; dz /= L; }
+  const d = Math.max(110, Math.min(520, 2.2 * r + 70)), h = Math.max(70, 0.72 * d);
+  const x = c[0] + dx * d, z = c[1] + dz * d, g = Math.max(gy(x, z), gy(c[0], c[1]));
+  const y = g + h, ty = gy(c[0], c[1]) + Math.min(25, r * 0.25);
+  return { id: v.id, label: v.label, cat: 'Aerial overviews', status: 'aerial', aerial: true, x, z, y, yaw: yawTo(x, z, c[0], c[1]), pitch: -Math.atan2(y + 1.7 - ty, d) };
 }
 
 /** fly an aerial entry: fly mode on, at altitude, facing the target. Falls back to a ground travel without fly.js. */
@@ -173,6 +193,7 @@ export function installTravelMenu(G, { getEntries, travel, getCurrent }) {
 #ft-travel-menu .tm-title{font:700 15px system-ui,sans-serif;letter-spacing:.14em;text-transform:uppercase;color:#cfb991}
 #ft-travel-menu .tm-sum{font-size:12px;opacity:.8}
 #ft-travel-menu .tm-sum b{font-weight:700}
+#ft-travel-menu .tm-fly{font:700 10px system-ui,sans-serif;letter-spacing:.1em;padding:2px 8px;border-radius:999px;background:#e6bd55;color:#1a1405}
 #ft-travel-menu .tm-search{margin-left:auto;min-width:240px;padding:5px 10px;border-radius:6px;background:rgba(255,255,255,.07);border:1px solid rgba(255,255,255,.14);font-size:13px;color:#fff;white-space:nowrap}
 #ft-travel-menu .tm-search i{font-style:normal;opacity:.45}
 #ft-travel-menu .tm-caret{display:inline-block;width:1px;height:14px;margin-left:1px;vertical-align:-2px;background:#cfb991;animation:tmblink 1s steps(1) infinite}
@@ -193,6 +214,7 @@ export function installTravelMenu(G, { getEntries, travel, getCurrent }) {
 #ft-travel-menu .tm-none{padding:20px;opacity:.6}`;
 
   const here = () => { const p = G.player; return p && p.pos ? p.pos : null; };
+  const flying = () => !!(G.fly && (G.fly.on || G.fly.landing));
   const dist = (v) => { const h = here(); if (!h) return ''; const d = Math.hypot(v.x - h.x, v.z - h.z); return d < 950 ? `${Math.round(d / 10) * 10} m` : `${(d / 1000).toFixed(1)} km`; };
   const match = (v) => {
     if (!q) return true;
@@ -223,20 +245,27 @@ export function installTravelMenu(G, { getEntries, travel, getCurrent }) {
     const scroll = keepScroll && menu.querySelector('.tm-body') ? menu.querySelector('.tm-body').scrollTop : 0;
     menu.innerHTML = `<div class="tm-head"><div class="tm-title">Fast travel</div>
       <div class="tm-sum">hotspot modules: <b style="color:#7fd08a">${n('built')}</b> built · <b>${n('massing')}</b> massing${n('failed') ? ` · <b style="color:#e8826f">${n('failed')}</b> failed` : ''} <span style="opacity:.6">(of ${hs.length})</span></div>
+      ${flying() ? '<div class="tm-fly">FLYING · places open as aerial views</div>' : ''}
       <div class="tm-search">${q ? esc(q) : '<i>type to search</i>'}<span class="tm-caret"></span></div></div>
       <div class="tm-body">${body}</div>
-      <div class="tm-foot">type to search · ↑/↓ select · ←/→ group · Enter or click travel · Esc close · [ ] cycle built hotspots · aerial spots start in fly mode (Y lands)</div>`;
+      <div class="tm-foot">type to search · ↑/↓ select · ←/→ group · Enter or click travel · ${flying() ? 'Shift+Enter street level' : 'Shift+Enter aerial view'} · Esc close · [ ] cycle built hotspots · aerial spots start in fly mode (Y lands)</div>`;
     const bd = menu.querySelector('.tm-body');
     if (keepScroll) bd.scrollTop = scroll;
     const s = menu.querySelector('.tm-r.sel');
     if (s && s.scrollIntoView) s.scrollIntoView({ block: 'nearest' });
   }
-  const go = (k) => { const v = rows[k]; if (!v) return; close(); travel(v.id); };
+  const go = (k, shift = false) => {
+    const v = rows[k]; if (!v) return;
+    close();
+    // while flying, places open as aerial views (stay airborne); Shift swaps: street level while flying, aerial on foot
+    const aerial = !v.aerial && !!(G.fly && G.fly.flyTo) && flying() !== !!shift;
+    travel(v.id, false, { aerial });
+  };
   function open() {
     if (!menu) {
       const st = document.createElement('style'); st.textContent = css; document.head.appendChild(st);
       menu = document.createElement('div'); menu.id = 'ft-travel-menu'; menu.hidden = true;
-      menu.addEventListener('mousedown', (e) => { e.stopPropagation(); e.preventDefault(); const d = e.target.closest('[data-i]'); if (d) go(+d.dataset.i); });
+      menu.addEventListener('mousedown', (e) => { e.stopPropagation(); e.preventDefault(); const d = e.target.closest('[data-i]'); if (d) go(+d.dataset.i, e.shiftKey); });
       for (const t of ['click', 'mouseup', 'contextmenu', 'pointerdown']) menu.addEventListener(t, (e) => { e.stopPropagation(); if (t === 'contextmenu') e.preventDefault(); });
       menu.addEventListener('wheel', (e) => e.stopPropagation(), { passive: true });
       (document.getElementById('app') || document.body).appendChild(menu);
@@ -270,7 +299,7 @@ export function installTravelMenu(G, { getEntries, travel, getCurrent }) {
       gi = Math.max(0, Math.min(s.length - 1, gi + (c === 'ArrowRight' ? 1 : -1))); sel = s[gi] || 0; render(true);
     } else if (c === 'PageDown' || c === 'PageUp') { sel = Math.max(0, Math.min(rows.length - 1, sel + (c === 'PageDown' ? 12 : -12))); render(true); }
     else if (c === 'Home' || c === 'End') { sel = c === 'Home' ? 0 : rows.length - 1; render(true); }
-    else if (c === 'Enter' || c === 'NumpadEnter') go(sel);
+    else if (c === 'Enter' || c === 'NumpadEnter') go(sel, e.shiftKey);
     else if (c === 'Backspace') { if (q) { q = e.metaKey || e.ctrlKey ? '' : q.slice(0, -1); sel = 0; render(); } }
     else if (e.key && e.key.length === 1 && !e.ctrlKey && !e.metaKey && (q || e.key !== ' ')) { q += e.key; sel = 0; render(); }
   }
@@ -283,6 +312,13 @@ export function installTravelMenu(G, { getEntries, travel, getCurrent }) {
 export function labelFor(G, v) {
   if (LABEL_OF[v.id]) return LABEL_OF[v.id];
   const zone = zoneOf(G.level);
-  if (zone && v.c) for (const a of zone.colliders || []) if (a.name && a.poly && a.poly.length > 2 && inPoly(a.poly, v.c[0], v.c[1])) return a.name;
+  if (zone && v.c) {
+    const named = (zone.colliders || []).filter((a) => a.name && a.poly && a.poly.length > 2 && !/^building$/i.test(a.name));
+    for (const a of named) if (inPoly(a.poly, v.c[0], v.c[1])) return a.name;
+    // the centre sits in a courtyard / between wings: the nearest named footprint within the module's radius
+    let best = null, bd = Math.min(90, Math.max(30, +v.r || 40));
+    for (const a of named) { const c = centre(a.poly), d = Math.hypot(c[0] - v.c[0], c[1] - v.c[1]); if (d < bd) { bd = d; best = a; } }
+    if (best) return best.name;
+  }
   return pretty(v.id);
 }

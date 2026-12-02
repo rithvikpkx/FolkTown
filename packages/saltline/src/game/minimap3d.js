@@ -443,6 +443,7 @@ export function createMinimap3D(G, opts = {}) {
 .ft-mm.big.atlas .ft-mm-a{display:block}
 .ft-mm.big.atlas .ft-mm-c{visibility:hidden}
 .ft-mm.big.atlas .ft-mm-w{background:#1f6a59}
+.ft-mm.big.atlas.light .ft-mm-w{background:#e7edd8}
 .ft-mm-k{margin-top:6px;text-align:center;font:600 9px/1 ui-monospace,Menlo,monospace;letter-spacing:.16em;text-transform:uppercase;color:rgba(232,220,190,.9);text-shadow:0 1px 2px rgba(0,0,0,.8)}
 .ft-mm-k kbd{font:inherit;font-size:8px;padding:1px 3px;border:1px solid rgba(207,185,145,.6);border-radius:3px;color:#ffe2a6}
 .ft-mm.big{position:fixed;left:50%;top:50%;transform:translate(-50%,-50%);z-index:60}
@@ -478,29 +479,37 @@ export function createMinimap3D(G, opts = {}) {
   let world = null, sig = '', visible = true, big = false, zi = 1, acc = 1, lastBuildTry = -1e9, frame = 0;
   const bigView = { x: 0, z: 0, half: 500, rot: 0, tilt: false, cursor: null, drag: null, moved: 0, hover: null };
   let cssW = 200, cssH = 200, pxW = 0, pxH = 0, stats = { ms: 0, n: 0, last: 0 };
-  // big-map style: '3d' (default, the vibrant baked model) or 'atlas' (flat dark street atlas)
+  // big-map style: '3d' (default, the vibrant baked model), 'atlas' (flat dark street atlas, the owner's Apple Maps
+  // dark-mode reference) or 'light' (the same atlas in Apple Maps day colours). B cycles; the switch picks.
+  const STYLES = ['3d', 'atlas', 'light'], STYLE_NAMES = { '3d': '3D', atlas: 'DARK', light: 'LIGHT' };
   const lsGet = (k) => { try { return localStorage.getItem(k); } catch { return null; } };
-  let style = (param('mmstyle') || lsGet('ft-mm-style')) === 'atlas' ? 'atlas' : '3d';
-  let atlas = null, atlasWorld = null, AT = null, atlasKey = '', poiHits = [], switchBox = null;
-  const isAtlas = () => big && style === 'atlas' && !!atlas;
-  el.classList.toggle('atlas', style === 'atlas');
+  let style = STYLES.find((s) => s === (param('mmstyle') || lsGet('ft-mm-style'))) || '3d';
+  let atlas = null, AT = null, atlasKey = '', poiHits = [], switchBox = null;
+  const atlasCache = {}; // palette -> { world, A }
+  const flat = () => style !== '3d';
+  const isAtlas = () => big && flat() && !!atlas;
+  const nextStyle = () => STYLES[(STYLES.indexOf(style) + 1) % STYLES.length];
+  const applyClasses = () => { el.classList.toggle('atlas', flat()); el.classList.toggle('light', style === 'light'); };
+  applyClasses();
   function ensureAtlas() {
-    if (!world) return null;
-    if (atlas && atlasWorld === world) return atlas;
-    atlasWorld = world; atlas = null; atlasKey = '';
+    if (!world || !flat()) return null;
+    const pal = style === 'light' ? 'light' : 'dark', c = atlasCache[pal];
+    if (c && c.world === world && c.A) { if (atlas !== c.A) { atlas = c.A; atlasKey = ''; } return atlas; }
+    atlas = null; atlasKey = '';
     try {
       const vp = (G.level && G.level.hifi && G.level.hifi.viewpoints) || {};
       const vps = [...(vp.list || []), ...(vp.places || [])];
-      atlas = buildAtlas(zoneOf(G.level), world, { vps, categoryOf });
-      if (typeof window !== 'undefined') window.__minimapAtlas = { ms: atlas.ms, pois: atlas.pois.length, streets: atlas.streets.length, ppm: atlas.ppm };
+      atlas = buildAtlas(zoneOf(G.level), world, { vps, categoryOf, palette: pal });
+      atlasCache[pal] = { world, A: atlas };
+      if (typeof window !== 'undefined') window.__minimapAtlas = { palette: pal, ms: atlas.ms, pois: atlas.pois.length, streets: atlas.streets.length, ppm: atlas.ppm };
     } catch (e) { console.warn('[minimap3d] atlas build failed', e); }
     return atlas;
   }
   function setStyle(s) {
-    style = s === 'atlas' ? 'atlas' : '3d';
+    style = STYLES.includes(s) ? s : '3d';
     try { localStorage.setItem('ft-mm-style', style); } catch { /* */ }
-    el.classList.toggle('atlas', style === 'atlas');
-    if (style === 'atlas') ensureAtlas();
+    applyClasses();
+    if (flat()) ensureAtlas(); else atlas = null;
     atlasKey = ''; bigView.hover = null; applyTag(); acc = 1;
     return style;
   }
@@ -694,7 +703,7 @@ export function createMinimap3D(G, opts = {}) {
     toScreen(pos.x, groundAt(pos.x, pos.z), pos.z, S1);
     const ppx = S1.x, ppy = S1.y;
     boxes.push([ppx - 14, ppy - 14, 28, 28]);
-    if (big) boxes.push([0, cssH - 26, cssW, 26], [cssW / 2 - 70, 4, 140, 28], [cssW - 156, 4, 152, 36]); // help line, title, style switch
+    if (big) boxes.push([0, cssH - 26, cssW, 26], [cssW / 2 - 70, 4, 140, 28], [cssW - 204, 4, 200, 36]); // help line, title, style switch
     else boxes.push([0, cssH - 20, 48, 20]); // scale readout
     // arena ring
     const a = arena();
@@ -758,7 +767,7 @@ export function createMinimap3D(G, opts = {}) {
   function drawBigUi() {
     const v = bigView;
     text('CAMPUS MAP', cssW / 2, 18, 15, '#ffe2a6', 'rgba(20,16,8,.85)', 800);
-    text(`drag / arrows pan · wheel or +/- zoom · ${isAtlas() ? '' : 'V tilt · '}Q/E rotate · B ${style === 'atlas' ? '3D' : 'atlas'} style · click a building or icon to travel · M / Esc close`, cssW / 2, cssH - 12, 11, '#ffffff', 'rgba(20,24,28,.8)', 500);
+    text(`drag / arrows pan · wheel or +/- zoom · ${isAtlas() ? '' : 'V tilt · '}Q/E rotate · B ${STYLE_NAMES[nextStyle()].toLowerCase()} style · click a building or icon to travel · M / Esc close`, cssW / 2, cssH - 12, 11, '#ffffff', 'rgba(20,24,28,.8)', 500);
     drawSwitch();
     if (v.hoverPoi) {
       const p = v.hoverPoi.poi;
@@ -779,19 +788,20 @@ export function createMinimap3D(G, opts = {}) {
   }
 
   function drawSwitch() {
-    const w = 132, h = 24, x = cssW - w - 14, y = 10;
+    const seg = 56, w = seg * STYLES.length + 4, h = 24, x = cssW - w - 14, y = 10;
     switchBox = [x, y, w, h];
     ctx.save();
     const rr = (x0, y0, w0, h0, r) => { ctx.beginPath(); ctx.roundRect ? ctx.roundRect(x0, y0, w0, h0, r) : ctx.rect(x0, y0, w0, h0); };
     rr(x, y, w, h, h / 2); ctx.fillStyle = 'rgba(16,20,26,.78)'; ctx.fill(); ctx.lineWidth = 1; ctx.strokeStyle = 'rgba(207,185,145,.75)'; ctx.stroke();
-    const on = style === 'atlas' ? 1 : 0;
-    rr(x + 2 + on * (w / 2 - 2), y + 2, w / 2 - 2, h - 4, (h - 4) / 2); ctx.fillStyle = on ? '#3d7bea' : '#e9c46a'; ctx.fill();
+    const on = STYLES.indexOf(style), ON = ['#e9c46a', '#3d7bea', '#f2efe6'], ONT = ['#1d1a14', '#ffffff', '#23262d'];
+    rr(x + 2 + on * seg, y + 2, seg, h - 4, (h - 4) / 2); ctx.fillStyle = ON[on]; ctx.fill();
     ctx.font = `700 11px "Saira Condensed","Arial Narrow",system-ui,sans-serif`; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
-    ctx.fillStyle = on ? 'rgba(255,255,255,.75)' : '#1d1a14'; ctx.fillText('3D', x + w / 4 + 1, y + h / 2 + 0.5);
-    ctx.fillStyle = on ? '#ffffff' : 'rgba(255,255,255,.75)'; ctx.fillText('ATLAS', x + (3 * w) / 4 - 1, y + h / 2 + 0.5);
+    STYLES.forEach((s, i) => { ctx.fillStyle = i === on ? ONT[i] : 'rgba(255,255,255,.75)'; ctx.fillText(STYLE_NAMES[s], x + 2 + seg * (i + 0.5), y + h / 2 + 0.5); });
     ctx.font = `600 9px ui-monospace,Menlo,monospace`; ctx.fillStyle = 'rgba(232,220,190,.85)'; ctx.fillText('B', x - 9, y + h / 2 + 0.5);
     ctx.restore();
   }
+  /** style under a click on the switch */
+  const switchPick = (cx) => STYLES[clamp(Math.floor((cx - switchBox[0] - 2) / 56), 0, STYLES.length - 1)];
   const inBox = (b, x, y) => b && x >= b[0] && y >= b[1] && x <= b[0] + b[2] && y <= b[1] + b[3];
   function atlasView() { return { cx: bigView.x, cz: bigView.z, half: bigView.half, rot: bigView.rot, w: cssW, h: cssH }; }
   function poiAt(x, y) { for (let i = poiHits.length - 1; i >= 0; i--) { const h = poiHits[i]; if (inBox([h.x, h.y, h.w, h.h], x, y)) return { poi: h.poi, x, y }; } return null; }
@@ -899,7 +909,7 @@ export function createMinimap3D(G, opts = {}) {
     const v = bigView, was = v.drag; v.drag = null;
     if (was && v.moved < 5 && e.button === 0) {
       const c = v.cursor;
-      if (inBox(switchBox, c.x, c.y)) { setStyle(style === 'atlas' ? '3d' : 'atlas'); return; }
+      if (inBox(switchBox, c.x, c.y)) { setStyle(switchPick(c.x)); return; }
       const ph = isAtlas() ? poiAt(c.x, c.y) : null;
       if (ph && ph.poi.travel && typeof window.__travel === 'function') { window.__travel(ph.poi.travel); openBig(false); return; }
       if (c.x >= 0 && c.y >= 0 && c.x <= cssW && c.y <= cssH) { const h = pick(c.x, c.y); if (h && travelTo(h.bi)) openBig(false); }
@@ -921,7 +931,7 @@ export function createMinimap3D(G, opts = {}) {
       if (c === 'KeyM' || c === 'Escape') { swallow(e); if (!e.repeat) openBig(false); return; }
       if (c === 'Equal' || c === 'NumpadAdd') { swallow(e); zoomBig(1 / 1.25); acc = 1; return; }
       if (c === 'Minus' || c === 'NumpadSubtract') { swallow(e); zoomBig(1.25); acc = 1; return; }
-      if (c === 'KeyB' && !e.repeat) { swallow(e); setStyle(style === 'atlas' ? '3d' : 'atlas'); return; }
+      if (c === 'KeyB' && !e.repeat) { swallow(e); setStyle(nextStyle()); return; }
       if (c === 'KeyV' && !e.repeat) { swallow(e); bigView.tilt = !bigView.tilt; acc = 1; applyTag(); return; }
       if (/^Arrow/.test(c) || c === 'KeyQ' || c === 'KeyE') { swallow(e); held.add(c); return; }
       return;
@@ -945,7 +955,7 @@ export function createMinimap3D(G, opts = {}) {
   }
 
   function applyTag() {
-    tag.innerHTML = big ? '<b>Campus map</b> · <kbd>M</kbd> close · <kbd>B</kbd> ' + (style === 'atlas' ? '3D view' : 'atlas') + (style === 'atlas' ? '' : ' · <kbd>V</kbd> ' + (bigView.tilt ? 'top-down' : 'tilt')) : `${RANGES[zi]} m · <kbd>+</kbd><kbd>−</kbd> zoom · <kbd>M</kbd> map`;
+    tag.innerHTML = big ? '<b>Campus map</b> · <kbd>M</kbd> close · <kbd>B</kbd> ' + STYLE_NAMES[nextStyle()].toLowerCase() + ' map' + (flat() ? '' : ' · <kbd>V</kbd> ' + (bigView.tilt ? 'top-down' : 'tilt')) : `${RANGES[zi]} m · <kbd>+</kbd><kbd>−</kbd> zoom · <kbd>M</kbd> map`;
   }
   applyTag();
 
@@ -984,7 +994,7 @@ export function createMinimap3D(G, opts = {}) {
       resize();
       const view = placeCamera();
       if (world) placeSun(view);
-      if (big && style === 'atlas') ensureAtlas();
+      if (big && flat()) ensureAtlas();
       if (isAtlas()) {
         const V = atlasView();
         AT = atlasXform(V);

@@ -368,5 +368,19 @@
     "fov": 55,
     "size": 900,
     "q": "&far=1"
+  },
+  "dn-union-porte": {
+    "h": "union",
+    "cam": "303.5,1.7,274,303.5,3.5,250",
+    "fov": 55,
+    "size": 900,
+    "q": "&season=summer"
+  },
+  "dn-union-ttop": {
+    "h": "union",
+    "cam": "250.9,8,330,250.9,17,295",
+    "fov": 40,
+    "size": 900,
+    "q": "&season=summer"
   }
 }

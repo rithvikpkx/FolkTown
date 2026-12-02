@@ -15,8 +15,9 @@ import { kit, farTex } from './lib/g5-farwest-kit.js';
 import { std } from './lib/common.js';
 import { brickTex } from './lib/alt-dorms-w-tudor.js';
 import { clayTile, carvedTex, hipRoof, sconce } from './lib/alt-dorms-w-fh.js';
-import { SU, SV, pieceKit, planter, hostas, walk, blockBench, bin, replant, agwMats } from './lib/alt-dorms-w-ag-west.js';
+import { SU as SU0, SV as SV0, pieceKit, planter, hostas, walk, blockBench, bin, replant, agwMats } from './lib/alt-dorms-w-ag-west.js';
 
+const SU = SU0 * 1.3, SV = SV0 * 1.3; // finer coursing than the shared tile (cb211-0: ~13 courses per metre)
 const NOTREES = typeof location !== 'undefined' && /[?&]notrees=1/.test(location.search);
 
 const MAIN = [[-254.13, 420.2], [-216.94, 420.2], [-216.94, 402.0], [-254.13, 402.0]]; // 1913 front block (GIS)
@@ -35,12 +36,12 @@ const Y = { wt: 0.42, sb0: 1.22, sb1: 1.4, s1: 1.4, h1: 3.95, s2: 5.3, h2: 7.95,
 export async function build() {
   const K = kit('smith', {
     ...agwMats(),
-    brick: std({ map: brickTex(211, [132, 54, 40], '#a7a097'), roughness: 0.92 }), // bright red, pale grey mortar (cb211-0)
-    brickN: std({ map: brickTex(212, [138, 66, 48], '#a59d92'), roughness: 0.92 }), // 1950 wings
-    brick72: std({ map: brickTex(213, [116, 58, 44], '#8e867c'), roughness: 0.93 }), // 1970s addition: darker, browner
-    farW: std({ map: farTex({ wall: '#86402f', win: '#2c3034', frame: '#cbc2ad', bay: 2.6, storey: 4.0, ww: 1.35, wh: 2.5, sill: 1.2 }), roughness: 0.9 }),
-    farN: std({ map: farTex({ wall: '#8a4834', win: '#30363b', frame: '#c8c4b8', bay: 3.4, storey: 4.8, ww: 1.8, wh: 2.6, sill: 1.1 }), roughness: 0.9 }),
-    far72: std({ map: farTex({ wall: '#7a4032', win: '#2a2f33', frame: '#7a4032', bay: 2.4, storey: 3.2, ww: 0.8, wh: 1.9, sill: 0.9 }), roughness: 0.9 }),
+    brick: std({ map: brickTex(211, [104, 46, 38], '#9f9a92'), roughness: 0.92 }), // dark red-brown, pale grey mortar (cb211-0)
+    brickN: std({ map: brickTex(212, [108, 54, 43], '#a09a90'), roughness: 0.92 }), // 1950 wings
+    brick72: std({ map: brickTex(213, [94, 50, 41], '#8a837a'), roughness: 0.93 }), // 1970s addition: darker, browner
+    farW: std({ map: farTex({ wall: '#6c3a2f', win: '#2c3034', frame: '#cbc2ad', bay: 2.6, storey: 4.0, ww: 1.35, wh: 2.5, sill: 1.2 }), roughness: 0.9 }),
+    farN: std({ map: farTex({ wall: '#704036', win: '#30363b', frame: '#c8c4b8', bay: 3.4, storey: 4.8, ww: 1.8, wh: 2.6, sill: 1.1 }), roughness: 0.9 }),
+    far72: std({ map: farTex({ wall: '#653a30', win: '#2a2f33', frame: '#653a30', bay: 2.4, storey: 3.2, ww: 0.8, wh: 1.9, sill: 0.9 }), roughness: 0.9 }),
     roof: clayTile(0xb39486), // weathered red-brown clay tile (ortho)
     shingle: std({ color: 0x3b3936, roughness: 0.92 }),
     frieze: std({ map: carvedTex('SMITH HALL', { px: 80, sp: 18 }), roughness: 0.85 }),
@@ -129,16 +130,16 @@ export async function build() {
     }
     return r;
   };
-  plain(WW, 5.55, 5.0, { cop: 'stone', ops: wingOps, sillBand: [0.92, 1.04], band: 0.3 });
-  plain(EW, 5.25, 4.85, { cop: 'stone', ops: wingOps, sillBand: [0.92, 1.04], band: 0.3 });
-  plain(CONN, 5.0, 4.6, { brick: 'brick', cop: 'stone', ops: (f) => (Math.abs(f.n[0]) > 0.9 ? [{ s0: f.L / 2 - 0.9, y0: 0.15, s1: f.L / 2 + 0.9, y1: 2.6, t: 'door', canopy: 1.3 }] : []) });
+  plain(WW, 5.55, 5.0, { su: SU, sv: SV, cop: 'stone', ops: wingOps, sillBand: [0.92, 1.04], band: 0.3 });
+  plain(EW, 5.25, 4.85, { su: SU, sv: SV, cop: 'stone', ops: wingOps, sillBand: [0.92, 1.04], band: 0.3 });
+  plain(CONN, 5.0, 4.6, { su: SU, sv: SV, brick: 'brick', cop: 'stone', ops: (f) => (Math.abs(f.n[0]) > 0.9 ? [{ s0: f.L / 2 - 0.9, y0: 0.15, s1: f.L / 2 + 0.9, y1: 2.6, t: 'door', canopy: 1.3 }] : []) });
   for (const [x0, z0, x1, z1, y0, y1] of [[-262, 404, -258.5, 407, 5.0, 6.3], [-263, 410, -260.5, 412.5, 5.0, 6.0], [-211, 409, -207.5, 412, 4.85, 6.1], [-206, 397, -204, 399, 4.85, 5.6]]) { K.box(B.unit, x0, y0, z0, x1, y1 - 0.1, z1); K.box(B.coping, x0 - 0.04, y1 - 0.1, z0 - 0.04, x1 + 0.04, y1, z1 + 0.04); }
 
   // ---------------------------------------------------------------- 1913 rear block: one storey, low shingle hip
   {
     const rr = hipRoof(K, REAR, { wall: 4.9, slope: 0.39, ov: 0.7, inset: 6.145, fh: 0.22, rsu: 0.3, roof: 'shingle' });
     const top = rr.ys + 0.02;
-    plain(REAR, top, null, { brick: 'brick', far: 'farW', fu: 2.6, fv: 4.0, band: 0.35, sillBand: [1.0, 1.12], ops: (f, i, c0) => {
+    plain(REAR, top, null, { su: SU, sv: SV, brick: 'brick', far: 'farW', fu: 2.6, fv: 4.0, band: 0.35, sillBand: [1.0, 1.12], ops: (f, i, c0) => {
       if (c0 > 0) return [];
       if (f.n[1] > 0.9) return [...grid(f.L, 1.5, 1.6, 1.12, 3.5, 'win', 1.0, { rows: [2.9] }).filter((o) => o.s1 < 8.5 || o.s0 > 12.6), { s0: 9.0, y0: 0, s1: 12.0, y1: 3.2, t: 'dock' }, { s0: 13.2, y0: 0, s1: 14.2, y1: 2.3, t: 'steel', canopy: true }];
       return grid(f.L, 1.5, 1.6, 1.12, 3.5, 'win', 1.0, { rows: [2.9] });
@@ -157,10 +158,10 @@ export async function build() {
     if (f.n[0] < -0.9 && mid[2] > 440 && mid[2] < 450) r.push({ s0: f.at(-275.2, 447) - 1, y0: 0, s1: f.at(-275.2, 447) + 1, y1: 2.6, t: 'steel', canopy: true });
     return r.filter((o, k, a) => o.t !== 'win' || !a.some((q) => q !== o && q.t !== 'win' && o.s1 > q.s0 - 0.3 && o.s0 < q.s1 + 0.3 && o.y0 < q.y1));
   };
-  plain(ADD, 6.65, 6.25, { brick: 'brick72', far: 'far72', fu: 2.4, fv: 3.2, ops: add, cop: 'coping', reveal: B.brick72 });
+  plain(ADD, 6.65, 6.25, { su: SU, sv: SV, brick: 'brick72', far: 'far72', fu: 2.4, fv: 3.2, ops: add, cop: 'coping', reveal: B.brick72 });
   for (const f of K.ringFaces(ADD, 8)) { if (coverAt(f, f.L / 2, ADD) > 0) continue; K.blk(B.precast, f, -0.02, 3.2, f.L + 0.02, 3.5, 0, 0.04); } // precast floor band
-  plain(STAIR, 4.4, 4.0, { brick: 'brick72', far: 'far72', ops: (f) => (f.n[1] > 0.9 ? [{ s0: f.L / 2 - 1.0, y0: 0, s1: f.L / 2 + 1.0, y1: 2.7, t: 'door' }] : []) });
-  plain(NUB, 4.4, 4.0, { brick: 'brick72', far: 'far72', ops: (f) => (f.n[0] < -0.9 ? [{ s0: f.L / 2 - 0.5, y0: 0, s1: f.L / 2 + 0.5, y1: 2.2, t: 'steel' }] : []) });
+  plain(STAIR, 4.4, 4.0, { su: SU, sv: SV, brick: 'brick72', far: 'far72', ops: (f) => (f.n[1] > 0.9 ? [{ s0: f.L / 2 - 1.0, y0: 0, s1: f.L / 2 + 1.0, y1: 2.7, t: 'door' }] : []) });
+  plain(NUB, 4.4, 4.0, { su: SU, sv: SV, brick: 'brick72', far: 'far72', ops: (f) => (f.n[0] < -0.9 ? [{ s0: f.L / 2 - 0.5, y0: 0, s1: f.L / 2 + 0.5, y1: 2.2, t: 'steel' }] : []) });
   for (const [x0, z0, x1, z1, y1] of [[-268, 438, -263, 442, 7.9], [-262, 452, -258, 455, 7.6], [-270, 458, -267, 461, 7.4]]) { K.box(B.unit, x0, 6.25, z0, x1, y1 - 0.1, z1); K.box(B.coping, x0 - 0.04, y1 - 0.1, z0 - 0.04, x1 + 0.04, y1, z1 + 0.04); }
 
   // ---------------------------------------------------------------- north forecourt: terraces, stair, walks, beds, bench, bin (cb211-0)
@@ -169,7 +170,7 @@ export async function build() {
     K.fillPoly(B.mulch, [[-253.6, 391.4], [-217.4, 391.6], [-217.4, 402], [-253.6, 402]], 0.035, 0.5);
     const P2 = [[xd - 5.3, 397.0], [xd + 1.5, 397.0], [xd + 1.5, 399.4], [xd - 1.5, 399.4], [xd - 1.5, 402], [xd - 5.3, 402]];
     const P1 = [[xd + 3.3, 398.2], [xd + 6.9, 398.2], [xd + 6.9, 402], [xd + 3.3, 402]];
-    planter(K, P2, 0.98); planter(K, P1, 0.98);
+    planter(K, P2, 0.98, { su: SU, sv: SV }); planter(K, P1, 0.98, { su: SU, sv: SV });
     K.box(B.conc, xd - 1.5, 0, 399.4, xd + 3.3, Y.ffl, 402); // landing
     for (let i = 0; i < 5; i++) { const y = (i + 1) * Y.ffl / 5; K.box(B.conc, xd + 1.5, 0, 397.0 + i * 0.48, xd + 3.3, y, 399.4); } // stair between the terraces
     walk(K, [[xd - 1.2, 387.6], [xd - 0.6, 391.0], [xd + 1.6, 394.4], [xd + 2.4, 397.0]], 2.4);
@@ -190,7 +191,9 @@ export async function build() {
   for (const [x, z] of [[-269.5, 474.5], [-249, 444]]) K.lamp(x, z);
 
   const solids = [MAIN, WW, EW, CONN, REAR, ADD, STAIR, NUB];
-  const trees = NOTREES ? [] : replant(K, CLEAR, solids, { gap: 2.5, drop: [[-238.2, 393.8, 1]] });
+  // big shade trees over the north forecourt (cb211-0: honey locusts and maples whose canopies reach the second-floor windows)
+  const big = ([x, z, sp, sc]) => (z < 397 && x > -256 && x < -214 ? [x, z, sp ?? (x < -236 ? 'maple' : 'locust'), sc ?? 1.4] : [x, z, sp, sc]);
+  const trees = NOTREES ? [] : replant(K, CLEAR, solids, { gap: 2.5, drop: [[-238.2, 393.8, 1]], extra: [[-231.2, 391.4, 'locust', 1.45], [-250.6, 390.2, 'maple', 1.35]] }).map(big);
   const h = K.finish({ solids, centre: [-240, 428], trees, stats: {} });
   const vx = -236, vz = 372, tx = -236, tz = 405;
   return { ...h, view: { x: vx, z: vz, yaw: Math.atan2(-(tx - vx), -(tz - vz)) }, clear: [CLEAR], replaces: ['way/117396598'] };

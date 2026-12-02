@@ -17,7 +17,7 @@
 import { kit, farTex, simplify } from './lib/g5-farwest-kit.js';
 import { std } from './lib/common.js';
 import { clayTile, carvedTex, hipRoof, railing, sconce, chimney, leafMat, leafyShrubs, fernMat, ferns } from './lib/alt-dorms-w-fh.js';
-import { ventTex, sash, hipCaps, gutters, setTex, herringTex, bandBrickTex, NB_SU as SU, NB_SV as SV, pathPoly, flowerMats, flowerBeds, gatePier, lattice } from './lib/alt-dorms-w-ag-south.js';
+import { ventTex, sash, hipCaps, gutters, setTex, herringTex, bandBrickTex, NB_SU as SU, NB_SV as SV, pathPoly, flowerMats, flowerBeds, gatePier, lattice, foliageMat, domeShrubs } from './lib/alt-dorms-w-ag-south.js';
 
 const NOTREES = typeof location !== 'undefined' && /[?&]notrees=1/.test(location.search);
 
@@ -43,7 +43,8 @@ export async function build() {
     pave: std({ map: setTex(), roughness: 0.95, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 }),
     hpanel: std({ map: herringTex({ base: [128, 58, 44] }), roughness: 0.9 }), plaque: std({ map: carvedTex('JANICK GARDEN', { px: 60, sp: 8 }), roughness: 0.8 }),
     timber: std({ color: 0xb39a7c, roughness: 0.85 }), ...flowerMats(),
-  }, { FAR: 250 }); leafyShrubs(K);
+    bush: foliageMat({ base: [70, 102, 46], seed: 31 }),
+  }, { FAR: 250 }); domeShrubs(K, 'bush', 'leaf');
   const { B, F } = K;
 
   // ---------------------------------------------------------------- roof first (soffit height = wall top)

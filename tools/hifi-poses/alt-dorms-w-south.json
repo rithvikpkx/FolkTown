@@ -69,5 +69,52 @@
   "fov": 30,
   "size": 900,
   "q": "&far=1"
+ },
+ "dw-ag-hort-greenhouse-headhouse": {
+  "h": "hort-greenhouse",
+  "cam": "-15.0,1.6,644.5,-15.0,4.6,665",
+  "fov": 52,
+  "size": 900,
+  "q": "&notrees=1"
+ },
+ "dw-ag-hort-greenhouse-garden": {
+  "h": "hort-greenhouse",
+  "cam": "-14,1.7,641,-4,3.5,668",
+  "fov": 62,
+  "size": 900,
+  "q": "&notrees=1"
+ },
+ "dw-ag-hort-greenhouse-gate": {
+  "h": "hort-greenhouse",
+  "cam": "3.8,1.6,671.2,15,1.9,668.6",
+  "fov": 62,
+  "size": 900,
+  "q": "&notrees=1"
+ },
+ "dw-ag-hort-greenhouse-bench": {
+  "h": "hort-greenhouse",
+  "cam": "-21.2,1.6,658.2,-24.6,1.5,665",
+  "fov": 62,
+  "size": 900,
+  "q": "&notrees=1"
+ },
+ "dw-ag-hort-greenhouse-ranges": {
+  "h": "hort-greenhouse",
+  "cam": "20,2,765,-5,4,735",
+  "fov": 65,
+  "size": 900
+ },
+ "dw-ag-hort-greenhouse-air": {
+  "h": "hort-greenhouse",
+  "cam": "40,70,640,-30,0,705",
+  "fov": 55,
+  "size": 900
+ },
+ "dw-ag-hort-greenhouse-far": {
+  "h": "hort-greenhouse",
+  "cam": "-32,40,330,-32,6,705",
+  "fov": 30,
+  "size": 900,
+  "q": "&far=1"
  }
 }

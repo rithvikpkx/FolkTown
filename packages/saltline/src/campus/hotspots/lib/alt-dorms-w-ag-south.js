@@ -125,8 +125,8 @@ export const pathPoly = (pts, w) => [...offLine(pts, w / 2), ...offLine(pts, -w 
 export const FLOWERS = { fOr: [214, 118, 30], fYe: [222, 190, 44], fRe: [184, 30, 36], fMa: [176, 40, 128], fPu: [104, 70, 168], fWh: [226, 224, 214], fPi: [222, 128, 150] };
 export function flowerMats() { const o = {}; let k = 40; for (const [n, c] of Object.entries(FLOWERS)) o[n] = leafMat({ base: c, seed: k++ }); return o; }
 // fill a garden polygon with mulch beds of flower clumps and shrubs, keeping clear of paths ([pts, w]) and keep-out polygons
-export function flowerBeds(K, poly, paths, { step = 1.15, out = [], y = 0, gap = 0.7, shrubP = 0.18, seed = 3, mulch = true, green = ['leaf', 'fern', 'grass'], greenP = 0.45 } = {}) {
-  const R = K.R, xs = poly.map((p) => p[0]), zs = poly.map((p) => p[1]), names = Object.keys(FLOWERS), groups = {}, sh = [];
+export function flowerBeds(K, poly, paths, { step = 1.15, out = [], y = 0, gap = 0.7, shrubP = 0.18, seed = 3, mulch = true, green = ['leaf', 'fern', 'grass'], greenP = 0.45, names = Object.keys(FLOWERS), fl = [0.45, 0.55, 6, 0.32], gr = [0.6, 0.8, 8, 0.38], shs = [0.7, 1.1] } = {}) {
+  const R = K.R, xs = poly.map((p) => p[0]), zs = poly.map((p) => p[1]), groups = {}, sh = [];
   if (mulch) K.fillPoly(K.B.mulch, poly, y + 0.03, 0.5);
   const hash = (i, j) => { const v = Math.sin(i * 127.1 + j * 311.7 + seed * 74.7) * 43758.5453; return v - Math.floor(v); };
   for (let x = Math.min(...xs) + step / 2; x < Math.max(...xs); x += step) for (let z = Math.min(...zs) + step / 2; z < Math.max(...zs); z += step) {
@@ -137,8 +137,8 @@ export function flowerBeds(K, poly, paths, { step = 1.15, out = [], y = 0, gap =
     const c = gn.length && hash(cj + 17, ci - 5) < greenP ? gn[Math.floor(hash(ci + 3, cj + 9) * gn.length)] : names[Math.floor(hash(ci, cj) * names.length)];
     if (R() < shrubP) sh.push([px, pz]); else (groups[c] ??= []).push([px, pz]);
   }
-  for (const [c, pts] of Object.entries(groups)) { const g = !FLOWERS[c]; ferns(K.B[c], pts, { r: g ? 0.6 : 0.45, h: g ? 0.8 : 0.55, n: g ? 8 : 6, w: g ? 0.38 : 0.32, y: y + 0.02 }); }
-  if (sh.length) K.shrubs(sh, 0.7, 1.1);
+  for (const [c, pts] of Object.entries(groups)) { const g = !FLOWERS[c]; const [r, h, n, w] = g ? gr : fl; ferns(K.B[c], pts, { r, h, n, w, y: y + 0.02 }); }
+  if (sh.length) K.shrubs(sh, shs[0], shs[1]);
   return { shrubs: sh.length };
 }
 // garden gate pier (hort-garden-gate): limestone base, brick shaft with two herringbone panels per face, stone cap and dome, plaque
@@ -169,3 +169,34 @@ export function lattice(K, a, b, { h = 2.3, buf = 'timber', post = 0.13, sl = 0.
   for (let t = post; t < L - post; t += 0.3) { const [x, z] = at(t + 0.02); K.obox(B, x, z, ang, 0.02, 0.012, h * 0.68, h - 0.08); }
   for (let y = h * 0.68 + 0.3; y < h - 0.12; y += 0.3) { const [x, z] = at(L / 2); K.obox(B, x, z, ang, L / 2, 0.012, y, y + 0.035); }
 }
+
+// dense clipped foliage (spirea, barberry, yew): a canvas of overlapping small leaves, opaque, for shrub domes
+export function foliageTex({ base = [70, 100, 44], seed = 5 } = {}) {
+  return canvasTex(256, 256, (g, w, h) => {
+    let z = seed * 7919 + 1; const R = () => ((z = (z * 16807) % 2147483647) / 2147483647);
+    const sh = (k) => `rgb(${base.map((c) => Math.max(0, Math.min(255, Math.round(c * k)))).join(',')})`;
+    g.fillStyle = sh(0.45); g.fillRect(0, 0, w, h);
+    for (let i = 0; i < 2600; i++) {
+      const x = R() * w, y = R() * h, r = 2 + R() * 4.5, a = R() * Math.PI, k = 0.55 + R() * 0.75;
+      g.fillStyle = sh(k); g.beginPath(); g.ellipse(x, y, r, r * 0.5, a, 0, 6.283); g.fill();
+      if (x < 8 || y < 8) { g.beginPath(); g.ellipse(x + w, y + h, r, r * 0.5, a, 0, 6.283); g.fill(); }
+    }
+  });
+}
+export function foliageMat(o) { return std({ map: foliageTex(o), roughness: 0.9 }); }
+// shrubs as lumpy leaf domes (opaque crust in `crust`) with spray tips round the rim (`tips`, a leafMat) to break the outline
+export function bushes(crust, tips, pts, r = 0.7, h = 1.0, { y = 0 } = {}) {
+  const NL = 8, NA = 4;
+  for (const [x, z] of pts) {
+    const s = Math.abs(Math.sin(x * 12.9898 + z * 78.233)), rr = r * (0.85 + s * 0.3), hh = h * (0.85 + (1 - s) * 0.3);
+    const P = (i, j) => { const a = (i / NL) * 6.283 + s, t = (j / NA) * 1.5708, k = 1 + 0.13 * Math.sin(i * 2.7 + j * 1.9 + s * 9);
+      return [x + Math.cos(a) * Math.cos(t) * rr * k, y + 0.02 + Math.sin(t) * hh * k, z + Math.sin(a) * Math.cos(t) * rr * k]; };
+    for (let i = 0; i < NL; i++) for (let j = 0; j < NA; j++) {
+      const a = P(i, j), b = P(i + 1, j), c = P(i + 1, j + 1), d = P(i, j + 1);
+      crust.q(a, b, c, d, 1, 1, [[i / NL * 2, j / NA], [(i + 1) / NL * 2, j / NA], [(i + 1) / NL * 2, (j + 1) / NA], [i / NL * 2, (j + 1) / NA]]);
+    }
+    if (tips) ferns(tips, [[x, z]], { r: rr * 1.12, h: hh * 0.95, n: 9, w: 0.75, y });
+  }
+}
+// replace K.shrubs with leaf domes of the given material names
+export function domeShrubs(K, crust = 'bush', tips = 'leaf') { K.shrubs = (pts, r = 0.6, h = 0.8) => bushes(K.B[crust], K.B[tips], pts, r, h); }

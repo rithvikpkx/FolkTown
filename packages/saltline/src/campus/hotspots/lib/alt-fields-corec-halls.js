@@ -114,7 +114,7 @@ export function hallKit(id, mats = {}, opts = {}) {
     slab: std({ color: 0xe6e4de, roughness: 0.7 }), rail: std({ color: 0xbfc4c6, roughness: 0.3, metalness: 0.7 }),
     rtu: std({ color: 0xb9bcbc, roughness: 0.55, metalness: 0.35 }), duct: std({ color: 0x9da1a3, roughness: 0.5, metalness: 0.5 }),
     tire: std({ color: 0x151517, roughness: 0.8 }), bikeR: std({ color: 0x7a1d1d, roughness: 0.5, metalness: 0.3 }), bikeB: std({ color: 0x1f3d6a, roughness: 0.5, metalness: 0.3 }), bikeG: std({ color: 0x8c9196, roughness: 0.4, metalness: 0.5 }),
-    pot: std({ color: 0x5b5f62, roughness: 0.8 }), lawnG: std({ map: tex('walk/grass-albedo.jpg'), color: 0xbfd09a, roughness: 1, ...POFF }),
+    pot: std({ color: 0x5b5f62, roughness: 0.8 }), lawnG: std({ map: tex('walk/grass-albedo-1k.jpg'), color: 0xbfd09a, roughness: 1, ...POFF }),
     pav: std({ map: tex('walk/pavers-albedo.jpg'), color: 0xc9a08c, roughness: 0.9, ...POFF }),
     ...mats,
   }, opts);

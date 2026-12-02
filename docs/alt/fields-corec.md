@@ -92,6 +92,18 @@ Shots: `trec-compare-south` (drone photo crop next to an in-game drone view), `t
 
 Gaps: the north end and east wall have no close photo, so their doors are guessed. The bikes are one generic model. Interior not built (exteriors only).
 
+## Hull Field and the band building (`hotspots/hull-band.js`)
+
+What was built: the asphalt practice field on OSM way/301911804 with college lines, hash marks, numbers with arrows, the gold midfield P and two B1G logos; light concrete walks on the west and north; three director towers clad in dark perforated panels (the centre one under a yellow roof) and the podium scaffold by the tennis fence; the four green tennis courts and the sand volleyball court to the north; the band equipment trailer at the NW corner; chain link and two lot lights along the east edge; and the charcoal ribbed band building (way/1167600633) with its light band, roll-up door and white double doors on the west face (photo 003).
+
+Round 2 (coordinator: the band building showed no logo, drone photo `web/hull/001.jpg`): the field graphics and the emblem used alpha test, so their mipmapped alpha fell under the cutoff and they vanished beyond about 40 m. They now blend, with a 0.04 cutoff that discards the empty texels (blending alone left a dark plate behind the emblem). The emblem itself is redrawn from a crop of the drone photo: white PURDUE over the flag shield, the gold elliptical swoosh, the gold "All-American" script and MARCHING BAND, about 6.4 × 3.7 m, a third of the way along the south face from the west corner, with the light band stopping at it. The south face lost its guessed doors (the photo shows a plain wall). The field numbers are bolder and 30% larger, the walks use the light shared concrete texture instead of the dark one, seven big trees (oak, maple, linden) stand along the west edge, the director towers have ladders instead of floating stair treads, and the trailer now stands on round tandem wheels and landing legs with ribbed sides.
+
+Reference: the Purdue Bands drone photo (field, towers, band building south face and emblem) and photo 003 (band building west face close up), ESRI ortho.
+
+Shots: `hull-band-compare-drone` (drone photo next to the in-game drone view), `hull-band-compare-emblem` (photo crop next to an in-game view from the SW), `hull-band-nw` (trailer and walks at eye level).
+
+Gaps: the emblem is drawn, not the official artwork. The building height (12 m) is a guess between the photo and LiDAR. The parking lot and white trailers east of the fence are outside the module. The director towers' cladding is a flat translucent panel.
+
 ## Assets
 
 | asset | used for | source | author | licence |

@@ -18,6 +18,11 @@ const SX0 = 334.1, SX1 = 349.9, SZ1 = 421.7, YS = 17.8; // south-west four-store
 const ZE = 385.0, RS = 21.4, RX0 = 322.0, RX1 = 379.4, RT = 0.6; // wave roof: north eave z, depth, x extent, thickness
 const BAY = [333.0, 336.6]; // projecting green bay on the north face
 const ER = [380.0, 384.0]; // entrance recess on the west end (z)
+const PN0 = 342.6, PNP = 5.75; // State St window pairs: first centre, pitch
+const GO = 0.5, GXO = GX - GO, GZO = GZ0 - GO, GXR = 326.6; // glass corner stands 0.5 m proud of the limestone; north glass return x
+const FIN = 0.45, FROW = (YB - YG) / 19; // sunshade fin depth, fin / transom pitch
+const KD = 423.1; // north curb of the Krannert Drive service road (OSM way/1103237492, centre z 426.2)
+const KPL = [[324.4, 405.8, 329.4, 409.6, 0], [324.2, 416.2, 329.0, 420.4, 3]]; // raised tree planters in the court (ortho)
 
 const rect = (x0, z0, x1, z1) => [[x0, z0], [x1, z0], [x1, z1], [x0, z1]];
 const range = (n, f) => Array.from({ length: n }, (_, k) => f(k));
@@ -51,12 +56,12 @@ function mats() {
     plinth: flat(0x5d5a56, { roughness: 0.55 }),
     glass: parallaxGlass({ color: 0xa6b8c0, room: [2.4, FL, 5], lit: 0.18, blinds: 0.45, strength: 0.4, fresnel: 1.6, envMapIntensity: 2.6, seed: 21, name: 'rawls_glass', metalness: 0.2 }),
     sglass: parallaxGlass({ color: 0x7f949c, room: [3.0, YG, 7], lit: 0.45, blinds: 0.1, strength: 0.8, seed: 22, name: 'rawls_sglass' }),
-    cwglass: flat(0x9fb4bf, { roughness: 0.22, metalness: 0.15 }),
+    cwglass: flat(0x8ea4ae, { roughness: 0.2, metalness: 0.3 }),
     dglass: flat(0x1d2529, { roughness: 0.08, metalness: 0.7 }),
     green: flat(0x6c8582, { roughness: 0.45, metalness: 0.35 }),
     gframe: flat(0x4f625f, { roughness: 0.45, metalness: 0.4 }),
     cwframe: flat(0xbfc7c9, { roughness: 0.35, metalness: 0.6 }),
-    fin: flat(0xf0f2f2, { roughness: 0.35, metalness: 0.5 }),
+    fin: flat(0xeef1f1, { roughness: 0.4, metalness: 0.15, extra: { emissive: new Color(0x2a2d2e) } }),
     rfascia: flat(0xeef0ef, { roughness: 0.3, metalness: 0.4 }),
     soffit: flat(0xd5d7d4, { roughness: 0.7 }),
     roofm: flat(0xc8c6c0, { roughness: 0.95 }),
@@ -69,6 +74,8 @@ function mats() {
     shrub: flat(0x3f5d2d, { roughness: 0.9 }),
     shrubD: flat(0x2c4527, { roughness: 0.9 }),
     shrubR: flat(0x9a2f3a, { roughness: 0.9 }),
+    shrubG: flat(0x6f7f45, { roughness: 0.95 }),
+    bench: flat(0x6b4f36, { roughness: 0.8 }),
     // standing seams run down the curve (u = x / 0.6 m)
     rmetal: canvasMat(64, 16, (g, w, h) => {
       g.fillStyle = '#d3d7d8'; g.fillRect(0, 0, w, h);
@@ -88,20 +95,21 @@ function mats() {
 
 // far LOD: one window bay per facade type
 function farMats() {
-  const bay = (wall, kind, pitch) => canvasMat(64, 512, (g, w, h) => {
+  const bay = (wall, kind, pitch, { hw: shw = 0.42, cc: scc = 0.68, wh = 2.35, sw = 3.0 } = {}) => canvasMat(64, 512, (g, w, h) => {
     const Y = (y) => h * (1 - y / YP), X = (u) => w * (u / pitch + 0.5);
     g.fillStyle = wall; g.fillRect(0, 0, w, h);
-    if (kind === 'stone') { g.fillStyle = '#2e3a40'; g.fillRect(X(-1.5), Y(4.25), X(1.5) - X(-1.5), Y(0.45) - Y(4.25)); }
+    if (kind === 'stone') { g.fillStyle = '#2e3a40'; g.fillRect(X(-sw / 2), Y(4.25), X(sw / 2) - X(-sw / 2), Y(0.45) - Y(4.25)); }
     else { g.fillStyle = '#34414a'; for (const c of [-0.72, 0.72]) g.fillRect(X(c - 0.6), Y(3.8), X(0.6) - X(-0.6), Y(1.2) - Y(3.8)); }
     g.fillStyle = '#3b4850';
     for (let f = 1; f <= 4; f++) {
-      const y0 = YG + (f - 1) * FL + 0.95, hw = kind === 'stone' ? 0.42 : 0.6, cc = kind === 'stone' ? 0.68 : 0.72;
-      for (const c of [-cc, cc]) g.fillRect(X(c - hw), Y(y0 + 2.35), X(hw) - X(-hw), Y(y0) - Y(y0 + 2.35));
+      const y0 = YG + (f - 1) * FL + 0.95, hw = kind === 'stone' ? shw : 0.6, cc = kind === 'stone' ? scc : 0.72, hh = kind === 'stone' ? wh : 2.35;
+      for (const c of [-cc, cc]) g.fillRect(X(c - hw), Y(y0 + hh), X(hw) - X(-hw), Y(y0) - Y(y0 + hh));
     }
     g.fillStyle = '#5d5a56'; g.fillRect(0, Y(0.45), w, h - Y(0.45));
   }, { fallback: 0xb9b0a0 });
   return {
-    fstone: bay('#cfc5b2', 'stone', 4.6), fbrick: bay('#c3b39c', 'brick', 5.0), fplain: flat(0xcfc5b2), fbplain: flat(0xc3b39c),
+    fstone: bay('#cfc5b2', 'stone', 4.6), fstoneN: bay('#cfc5b2', 'stone', PNP, { hw: 0.64, cc: 0.84, wh: 2.6, sw: 3.9 }),
+    fbrick: bay('#c3b39c', 'brick', 5.0), fplain: flat(0xcfc5b2), fbplain: flat(0xc3b39c),
     fglass: flat(0x9cb1bc, { roughness: 0.25, metalness: 0.15 }), froof: flat(0xc8c6c0), fmetal: flat(0xd3d7d8, { roughness: 0.35, metalness: 0.5 }), fgreen: flat(0x6c8582),
   };
 }
@@ -123,18 +131,18 @@ function outN(ring, a, b) {
 }
 const upY = (f) => YG + (f - 1) * FL + 0.95; // sill of the upper-floor windows (f = 1..4)
 // stone facade openings (u-space)
-const swin = (u, y0) => ({ u0: u - 0.52, u1: u + 0.52, v0: y0, v1: y0 + 2.4, depth: 0.22, glass: 'glass', frame: 'gframe', fw: 0.05, tran: [0.8] });
+const swin = (u, y0, hw = 0.52, h = 2.4) => ({ u0: u - hw, u1: u + hw, v0: y0, v1: y0 + h, depth: 0.24, glass: 'glass', frame: 'gframe', fw: 0.055, tran: [0.8] });
 const store = (u, w = 3.0) => ({ u0: u - w / 2, u1: u + w / 2, v0: 0.45, v1: 4.25, depth: 0.3, glass: 'sglass', frame: 'gframe', fw: 0.08, mull: [0.5], tran: [0.76] });
 // brick facade openings (u-space)
 const bwin = (u, y0, h = 2.4) => ({ u0: u - 0.6, u1: u + 0.6, v0: y0, v1: y0 + h, depth: 0.2, glass: 'glass', frame: 'gframe', fw: 0.06, tran: [0.78], sill: { mat: 'cop', h: 0.1, out: 0.05 } });
 const bdoor = (u, w = 3.0) => ({ u0: u - w / 2, u1: u + w / 2, v0: 0, v1: 3.3, depth: 0.3, glass: 'dglass', frame: 'gframe', fw: 0.08, mull: [0.25, 0.5, 0.75], tran: [0.75] });
 
 // stone facade: plinth, belt course at the ground-floor head, windows at `pairs` (world coords along the face)
-function stoneFace(K, p, q, n, { pairs = [], singles = [], stores = null, y1 = YP }) {
+function stoneFace(K, p, q, n, { pairs = [], singles = [], stores = null, y1 = YP, hw = 0.52, po = 0.68, wh = 2.4, sw = 3.0 }) {
   const F = orient(p, q, n), ops = [];
-  for (const c of pairs) for (let f = 1; f <= 4; f++) ops.push(swin(at(F, c) - 0.68, upY(f)), swin(at(F, c) + 0.68, upY(f)));
-  for (const c of singles) for (let f = 1; f <= 4; f++) ops.push(swin(at(F, c), upY(f)));
-  for (const c of stores ?? pairs) ops.push(store(at(F, c)));
+  for (const c of pairs) for (let f = 1; f <= 4; f++) ops.push(swin(at(F, c) - po, upY(f), hw, wh), swin(at(F, c) + po, upY(f), hw, wh));
+  for (const c of singles) for (let f = 1; f <= 4; f++) ops.push(swin(at(F, c), upY(f), hw, wh));
+  for (const c of stores ?? pairs) ops.push(Array.isArray(c) ? store(at(F, c[0]), c[1]) : store(at(F, c), sw));
   K.wall(F.a, F.b, { y0: 0, y1, mat: 'stone', su: 1 / 3, sv: 1 / 3, normal: n, ops });
   K.obox('cop', F.a, F.b, 0.16, YG - 0.2, YG + 0.05, { off: 0.04 });
   K.obox('plinth', F.a, F.b, 0.1, 0, 0.45, { off: 0.03 });
@@ -185,8 +193,9 @@ function buildNear(M) {
   const N = (i) => outN(FR, FR[i], FR[(i + 1) % FR.length]);
 
   // ---- State Street block (stone) ----
-  const PN = range(10, (k) => 341.4 + 4.6 * k);
-  stoneFace(K, [XW, ZN], [XE, ZN], [0, -1], { pairs: PN, singles: [338.4], stores: [334.8, 338.6, ...PN] });
+  const PN = range(8, (k) => PN0 + PNP * k);
+  // long State St face: fewer, larger openings (r0a50d2fc): eight window pairs at ~5.9 m over eight big storefronts
+  stoneFace(K, [XW, ZN], [XE, ZN], [0, -1], { pairs: PN, singles: [338.5], stores: [[334.8, 2.8], [338.5, 2.6], ...PN], hw: 0.64, po: 0.84, wh: 2.6, sw: 3.9 });
   stoneFace(K, [XE, ZN], [XE, ZNE], [1, 0], { stores: [] });
   stoneFace(K, [XE, ZNE], [XEE, ZNE], [0, -1], { pairs: [390.6, 396.0] });
   stoneFace(K, [XEE, ZNE], [XEE, 394.8], [1, 0], { pairs: [383.0, 387.6, 392.2] });
@@ -244,13 +253,25 @@ function buildNear(M) {
     base([GX, GZ0], [XW, GZ0], [0, -1], (F) => [{ ...span(F, 324.6, 330.4), v0: 0.45, v1: 4.25, depth: 0.3, glass: 'sglass', frame: 'gframe', fw: 0.08, mull: [1 / 3, 2 / 3], tran: [0.76] }]);
     K.obox('cop', [GX, GZ0], [GX, GZ1], 0.3, YG - 0.25, YG, { off: 0.1 });
     K.obox('cop', [XW, GZ0], [GX, GZ0], 0.3, YG - 0.25, YG, { off: 0.1 });
-    curtain(K, [GX, GZ0], [GX, GZ1], [-1, 0], YG, YB, { cols: 1.43 });
-    curtain(K, [GX, GZ0], [326.6, GZ0], [0, -1], YG, yN, { cols: 1.13 });
-    { const F = orient([326.6, GZ0], [XW, GZ0], [0, -1]); K.wall(F.a, F.b, { y0: YG, y1: YP, mat: 'stone', su: 1 / 3, sv: 1 / 3, normal: F.n }); }
-    curtain(K, [326.6, GZ0], [XW, GZ0], [0, -1], YP, yN, { cols: 1.7, fins: false });
+    // the glass corner stands GO proud of the limestone: curtain planes, metal returns and soffit, sunshade fins at every transom
+    const yNo = yUnder(GZO);
+    curtain(K, [GXO, GZO], [GXO, GZ1], [-1, 0], YG, YB, { cols: 1.43, rows: FROW, fins: false });
+    curtain(K, [GXO, GZO], [GXR, GZO], [0, -1], YG, yNo, { cols: 1.13, rows: FROW, fins: false });
+    K.box('cwframe', GXO, YG, GZ1 - 0.02, GX, YB, GZ1 + 0.02, { skip: ['bottom', 'top', 'nz'] }); // south return
+    K.box('cwframe', GXR - 0.02, YG, GZO, GXR + 0.02, yNo, GZ0, { skip: ['bottom', 'top', 'nx'] }); // east return
+    K.box('cwframe', GXO - 0.04, YG - 0.2, GZO - 0.04, GX, YG, GZ1, { skip: ['top', 'px'] }); // soffit band under the glass
+    K.box('cwframe', GX, YG - 0.2, GZO - 0.04, GXR + 0.02, YG, GZ0, { skip: ['top', 'pz'] });
+    for (let y = YG + FROW; y < yNo - 0.25; y += FROW) {
+      const t0 = y - 0.035, t1 = y + 0.035;
+      if (y < YB - 0.25) K.box('fin', GXO - FIN, t0, GZO - FIN, GXO, t1, GZ1, {}); // closed boxes: lit undersides
+      K.box('fin', GXO, t0, GZO - FIN, GXR, t1, GZO, { skip: ['nx'] });
+    }
+    { const F = orient([GXR, GZ0], [XW, GZ0], [0, -1]); K.wall(F.a, F.b, { y0: YG, y1: YP, mat: 'stone', su: 1 / 3, sv: 1 / 3, normal: F.n }); }
+    curtain(K, [GXR, GZ0], [XW, GZ0], [0, -1], YP, yN, { cols: 1.7, fins: false });
     // north clerestory under the eave, over the State St block roof
     curtain(K, [XW, GZ0], [BX1, GZ0], [0, -1], YR, yN, { cols: 1.55, fins: false });
-    K.box('cwframe', GX - 0.12, YG, GZ0 - 0.12, GX + 0.12, YB, GZ0 + 0.12, { skip: ['bottom'] }); // corner post
+    K.box('cwframe', GXO - 0.12, YG, GZO - 0.12, GXO + 0.12, YB, GZO + 0.12, { skip: ['bottom'] }); // corner post
+    K.box('cop', GXO - 0.05, YB, GZO, GX, YB + 0.12, GZ1, { skip: ['bottom'] }); // cap over the proud west glass
   }
 
   // ---- barrel hall walls: west brick (skybridge lands here), south brick, east gable, glazed gables ----
@@ -343,6 +364,32 @@ function site(K) {
   for (const z of [392.0, 412.0]) acorn(319.2, z);
   // pedestrian signal pole + controller box at the corner (01.jpg)
   K.cyl('steel', 320.0, 377.5, 0.09, 0, 3.4, 8, {}); K.box('steel', 321.0, 0, 376.2, 321.8, 1.3, 376.8, { skip: ['bottom'] });
+
+  // ---- Krannert Drive frontage (ortho): paved court between Grant St and the south-west block with two raised planters
+  // under trees, a sidewalk along the drive past the south-west block, benches, bollards and a low shrub bed at the wall ----
+  K.box('paving', GX, 0, BZ1, SX0, 0.035, KD, { s: 1 / 3.4, skip: ['bottom'] });
+  K.box('walk', SX0, 0, SZ1, 362.0, 0.03, KD, { s: 1 / 3, skip: ['bottom'] });
+  K.box('cop', GX, 0, KD - 0.02, 362.0, 0.13, KD + 0.14, { skip: ['bottom'] }); // curb along the drive
+  for (const [x0, z0, x1, z1, seed] of KPL) {
+    K.box('cop', x0, 0, z0, x1, 0.55, z1, { s: 1 / 3, skip: ['bottom', 'top'] });
+    K.box('cop', x0 - 0.06, 0.55, z0 - 0.06, x1 + 0.06, 0.62, z1 + 0.06, { skip: ['bottom'] });
+    K.box('soil', x0 + 0.15, 0.4, z0 + 0.15, x1 - 0.15, 0.6, z1 - 0.15, { skip: ['bottom'] });
+    // mixed planting: boxwood, dark yew, low red barberry and a grassy clump, varied sizes
+    const PL = [['shrub', 0.55, 0.6], ['shrubD', 0.75, 0.85], ['shrubR', 0.4, 0.45], ['shrubG', 0.5, 0.75], ['shrub', 0.45, 0.5], ['shrubD', 0.6, 0.7]];
+    let i = 0;
+    for (let x = x0 + 0.65; x < x1 - 0.4; x += 1.05) for (const z of [z0 + 0.6, z1 - 0.6]) {
+      const [m, r, h] = PL[(i++ + seed) % PL.length]; if (Math.abs(x - (x0 + x1) / 2) < 0.9 && Math.abs(z - (z0 + z1) / 2) < 1.2) continue;
+      shrubCluster(K, m, x + ((i * 37) % 7) * 0.04 - 0.12, z, 0.6, r, h, x * 3.1 + z);
+    }
+  }
+  for (const [x, z] of [[331.6, 412.6], [331.6, 415.4]]) { // benches facing the planters
+    K.box('steel', x - 0.25, 0, z - 0.85, x + 0.25, 0.42, z - 0.75, { skip: ['bottom'] }); K.box('steel', x - 0.25, 0, z + 0.75, x + 0.25, 0.42, z + 0.85, { skip: ['bottom'] });
+    K.box('bench', x - 0.28, 0.42, z - 0.95, x + 0.28, 0.48, z + 0.95, {}); K.box('bench', x + 0.18, 0.48, z - 0.95, x + 0.26, 0.9, z + 0.95, {});
+  }
+  for (let x = 336.0; x < 349.0; x += 3.2) K.cyl('steel', x, KD - 0.45, 0.11, 0, 0.9, 8, {}); // bollards on the drive edge
+  K.box('soil', SX0 - 1.1, 0, BZ1 + 0.4, SX0, 0.1, SZ1 - 0.4, { skip: ['bottom'] }); // shrub bed against the block's west wall
+  for (let z = BZ1 + 1.0, i = 0; z < SZ1 - 0.8; z += 1.3, i++) shrubCluster(K, i % 3 === 1 ? 'shrubD' : 'shrub', SX0 - 0.55, z, 0.1, 0.5 + (i % 2) * 0.15, 0.6 + (i % 3) * 0.12, z);
+  acorn(323.9, 422.0); acorn(345.0, KD - 0.45);
 }
 
 // ---------------------------------------------------------------------------------------------------------------------------
@@ -355,7 +402,7 @@ function buildFar(M) {
     K.b(mat).q(P(0, y0), P(L, y0), P(L, y1), P(0, y1), 1, 1, [[U(0), V(y0)], [U(L), V(y0)], [U(L), V(y1)], [U(0), V(y1)]]);
   };
   const N = (i) => outN(FR, FR[i], FR[(i + 1) % FR.length]);
-  fface('fstone', [XW, ZN], [XE, ZN], [0, -1], 0, YP, 4.6, 341.4);
+  fface('fstoneN', [XW, ZN], [XE, ZN], [0, -1], 0, YP, PNP, PN0);
   fface('fplain', [XE, ZN], [XE, ZNE], [1, 0], 0, YP);
   fface('fstone', [XE, ZNE], [XEE, ZNE], [0, -1], 0, YP, 4.6, 390.6);
   fface('fstone', [XEE, ZNE], [XEE, 394.8], [1, 0], 0, YP, 4.6, 383.0);
@@ -368,7 +415,8 @@ function buildFar(M) {
   // glass tower + clerestories + gables
   const yN = yUnder(GZ0), yS = yUnder(BZ1);
   fface('fplain', [GX, GZ0], [GX, GZ1], [-1, 0], 0, YG); fface('fplain', [GX, GZ0], [XW, GZ0], [0, -1], 0, YG);
-  fface('fglass', [GX, GZ0], [GX, GZ1], [-1, 0], YG, YB); fface('fglass', [GX, GZ0], [XW, GZ0], [0, -1], YG, yN);
+  fface('fglass', [GXO, GZO], [GXO, GZ1], [-1, 0], YG, YB); fface('fglass', [GXO, GZO], [GXR, GZO], [0, -1], YG, yN);
+  fface('fplain', [GXR, GZ0], [XW, GZ0], [0, -1], YG, YP); fface('fglass', [GXR, GZ0], [XW, GZ0], [0, -1], YP, yN);
   fface('fglass', [XW, GZ0], [BX1, GZ0], [0, -1], YP, yN);
   fface('fbplain', [GX, GZ1], [GX, BZ1], [-1, 0], 0, YB);
   fface('fbplain', [GX, BZ1], [SX0, BZ1], [0, 1], 0, YB);
@@ -397,7 +445,7 @@ function buildFar(M) {
 // ---------------------------------------------------------------------------------------------------------------------------
 const TREES = [
   [340.0, 375.4, 'linden', 0.4], [350.5, 375.4, 'pear', 0.4], [362.5, 375.4, 'linden', 0.42], [374.5, 375.4, 'pear', 0.4], [385.0, 375.4, 'linden', 0.42],
-  [320.4, 408.5, 'maple', 0.45], [320.4, 418.0, 'linden', 0.45],
+  [326.9, 407.7, 'maple', 0.45], [326.6, 418.3, 'linden', 0.45],
 ];
 
 function solids() {
@@ -408,6 +456,10 @@ function solids() {
     { poly: rect(BAY[0], ZN - 0.6, BAY[1], ZN), baseY: YG, topY: 20.25, surface: 'concrete' },
   ];
   for (const [x, z] of PLANTERS) S.push({ poly: rect(x - 0.5, z - 0.5, x + 0.5, z + 0.5), baseY: 0, topY: 0.45, surface: 'concrete' });
+  for (const [x0, z0, x1, z1] of KPL) S.push({ poly: rect(x0 - 0.06, z0 - 0.06, x1 + 0.06, z1 + 0.06), baseY: 0, topY: 0.62, surface: 'concrete' });
+  // proud glass corner (stands out from the ground-floor wall above the canopy line)
+  S.push({ poly: rect(GXO, GZO, GX, GZ1), baseY: YG - 0.2, topY: YB, surface: 'metal' });
+  S.push({ poly: rect(GX, GZO, GXR, GZ0), baseY: YG - 0.2, topY: YB, surface: 'metal' });
   return S;
 }
 
@@ -427,7 +479,7 @@ export async function build() {
     id: ID,
     replaces: ['way/117396593'],
     footprints: [FP],
-    clear: [[[318.5, 373], [404.5, 373], [404.5, 397], [398, 403.5], [360, 416], [351, 424], [331, 424], [331, 406], [318.5, 406]]],
+    clear: [[[318.5, 373], [404.5, 373], [404.5, 397], [398, 403.5], [360, 416], [351, 423.2], [318.5, 423.2]]],
     group,
     solids: solids(),
     boxes: [{ min: [XW - 1.9, 3.3, ER[0] - 0.4], max: [XW, 4.1, ER[1] + 0.4], surface: 'metal', noNav: true }],

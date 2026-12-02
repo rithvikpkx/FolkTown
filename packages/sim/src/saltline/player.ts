@@ -55,7 +55,7 @@ export interface MoveTuning {
   /** Capsule heights, m (`Nt.standHeight`, `Nt.crouchHeight`, literal 0.6 out of play). */
   standHeight: number;
   crouchHeight: number;
-  deadHeight: number;
+  outHeight: number;
   /** Eye heights above the feet, m (`zi.eye`, `zi.crouchEye`), eased at `eyeRate` (`Nt.eyeRate`). */
   standEye: number;
   crouchEye: number;
@@ -78,7 +78,7 @@ export interface MoveTuning {
   regenDelay: number;
   regenRate: number;
   /** Horizontal velocity decay rate while out of play, 1/s (literal 5 in `Z`). */
-  deadDrag: number;
+  outDrag: number;
 }
 
 /** Saltline's movement constants. Frozen: copy it to change a value. */
@@ -99,7 +99,7 @@ export const DEFAULT_MOVE_TUNING: Readonly<MoveTuning> = Object.freeze({
   radius: 0.32,
   standHeight: 1.8,
   crouchHeight: 1.15,
-  deadHeight: 0.6,
+  outHeight: 0.6,
   standEye: 1.68,
   crouchEye: 1.05,
   eyeRate: 11,
@@ -114,7 +114,7 @@ export const DEFAULT_MOVE_TUNING: Readonly<MoveTuning> = Object.freeze({
   maxHealth: 100,
   regenDelay: 4,
   regenRate: 25,
-  deadDrag: 5,
+  outDrag: 5,
 });
 
 /** Movement events of one step. `stepPlayer` clears and fills only these fields. */
@@ -323,8 +323,15 @@ export function stepPlayer(
   }
   let height = p.crouching ? m.crouchHeight : m.standHeight;
 
-  const mx = c.moveX;
-  const mz = c.moveZ;
+  // The original's input layer caps the move vector at length 1 before `N` reads it
+  // (audio.js:2356–2357, `Ue = Math.hypot(ye, Te)`); hypot2 is Math.hypot bit for bit.
+  let mx = c.moveX;
+  let mz = c.moveZ;
+  const len = hypot2(mx, mz);
+  if (len > 1) {
+    mx /= len;
+    mz /= len;
+  }
   const moving = mx * mx + mz * mz > 0.01;
   const sprint =
     (buttons & Btn.SPRINT) !== 0 &&
@@ -455,10 +462,10 @@ export function stepPlayer(
 
 /** Out of play: the body slides to a stop and falls (audio.js `Z`, 2673–2685). */
 function stepOutOfPlay(w: MoveWorld, p: PlayerState, m: Readonly<MoveTuning>, dt: number): void {
-  p.vel.x = 0 + (p.vel.x - 0) * Math.exp(-m.deadDrag * dt);
-  p.vel.z = 0 + (p.vel.z - 0) * Math.exp(-m.deadDrag * dt);
+  p.vel.x = 0 + (p.vel.x - 0) * Math.exp(-m.outDrag * dt);
+  p.vel.z = 0 + (p.vel.z - 0) * Math.exp(-m.outDrag * dt);
   p.vel.y -= m.gravity * dt;
-  const hit = w.moveCapsule(p.pos, p.vel, dt, m.radius, m.deadHeight, p.onGround, moveOut);
+  const hit = w.moveCapsule(p.pos, p.vel, dt, m.radius, m.outHeight, p.onGround, moveOut);
   p.onGround = hit.onGround;
   if (p.pos.y < w.seaY - 1) {
     p.pos.y = w.seaY - 1;

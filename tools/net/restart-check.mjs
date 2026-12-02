@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 /**
  * Restart check: one player's tab rides out two restarts of a LOCAL game server (never the live
- * one), as a deploy or the panel's restart button does them.
+ * one), each drained the way a deploy drains a server.
  *
  *   tools/hifi/ft-lock.sh node tools/net/restart-check.mjs --dist dist/saltline-check
  *

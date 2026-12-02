@@ -38,7 +38,7 @@ Each Snapshot carries the server's state of the receiving player after the last 
 
 ### Interpolation and the clock
 
-Other players are drawn between the two Snapshots around a render time in the past. The delay is clamp(2 Snapshot intervals + 2 × jitter, 50, 200) ms, which is 80–93 ms in practice; jitter is measured from Snapshot arrival times, as in RFC 3550. When Snapshots run out, poses are extrapolated for up to 100 ms. The browser pings 5 times, 100 ms apart, on joining and once a second after that. Each pong carries the server Tick. The browser smooths the round trip (the RTT in F3) and estimates the server's clock from the pong with the smallest round trip among the last 8, whose delays each way are likely the most even.
+Other players are drawn between the two Snapshots around a render time in the past. The delay is clamp(2 Snapshot intervals + 2 × jitter, 50, 200) ms, which is 80–93 ms in practice; jitter is measured from Snapshot arrival times, as in RFC 3550. When Snapshots run out, poses are extrapolated for up to 100 ms. The browser pings 5 times, 100 ms apart, on joining and once a second after that. Each pong carries the server Tick. The browser smooths the round trip (the RTT in F3): on each new link it starts from the lowest round trip of those first 5 pongs, so pongs held up by a cold tab's first frames don't show as seconds, then moves 0.2 of the way towards each pong handled on time. It estimates the server's clock from the pong with the smallest round trip among the last 8, whose delays each way are likely the most even.
 
 A main-thread hitch, such as a shader compile, holds up the messages that arrive during it, and the browser then handles them in one burst. So after a gap of over 100 ms that follows a second of smooth running, messages handled in the next 100 ms count as late: their arrival times stay out of the round trip, the jitter and the interpolation timing. No Commands went out during the hitch either, and the Ticks the server missed are gone, so the next update refills the server's queue to its target instead of sending them all, which would only queue up. The starvation the server reports for a round trip afterwards doesn't raise the queue target. Gaps that come more often than that are a slow device's frame rate, which all of these keep following.
 
@@ -97,13 +97,19 @@ After a lost connection or a server error (1011), the browser reconnects with it
 
 A restart normally keeps the Rooms (see [Restarts](#restarts)), so the browser comes back to the same Room, Seat and score. If the Room is gone when the browser reconnects (4005), a player who came in through Quick Play sees "That room closed · Finding another…", and after a pause of 0.5–1 s the browser asks Quick Play for a Room by itself, once per drop. The page's `?room=`, the lobby's code and invite link, and the pause screen's Copy link then show the new Room. A player who joined by code or created the Room, or who meets a second 4005 in the same drop, gets the "Room not found" card with Quick Play.
 
-The Resume token lives only in the page's memory, so reloading the page means a new Seat.
+The browser also keeps each Room's newest Resume token in localStorage, filed by server and Room code, where all its tabs can read it. A join by the Room's code (typed, or filled in from an invite link or the page's `?room=`) sends it; Quick Play and Create never do. So:
+
+- a second tab that joins the Room takes the Seat over, and the first tab shows "Playing in another tab" (4001) and stays closed;
+- after reloading a tab whose connection is down (the reconnect banner or a card shows), Join takes back the Seat the server still holds, with its score;
+- a connected tab that reloads or closes sends `leave`, which frees the Seat and forgets the token, so the player comes back as a new player (`docs/known-gaps.md`, row 82).
+
+The token is saved on every `welcome`, since the server replaces it each time. It is kept on 4001, since the tab that took over has saved its own, and forgotten on 4005 (the Room is gone) and, unless another tab has saved a newer one, on 4006 (the Seat is gone). Where the browser blocks storage, nothing is kept, and every join by code takes a new Seat.
 
 Every close code and what the player sees are in [Close codes](#close-codes).
 
 ### Restarts
 
-A restart keeps every Room that has people in it, so a deploy costs players a short wait under "Server restarting" (about 12 s on DanBot) rather than their Match. This works through the state file, `STATE_FILE` in the [server settings](#server-settings): `rooms-state.json` next to the bundle, which is `/home/container` on DanBot. When the server runs from source, the state file is off unless `STATE_FILE` names one.
+A restart keeps every Room that has people in it, so a deploy costs players a short wait under "Server restarting" (about 12 s on DanBot, most of it the panel starting the server again) rather than their Match. This works through the state file, `STATE_FILE` in the [server settings](#server-settings): `rooms-state.json` next to the bundle, which is `/home/container` on DanBot. When the server runs from source, the state file is off unless `STATE_FILE` names one.
 
 - **On drain.** A drain (the console's `drain` or `stop`, SIGTERM or SIGINT) stops the Ticks and saves the Rooms before it closes any socket with 1012. For each Room the file holds its code, whether it is private, its mode, seed and Tick, and its Match (phase, time left, Arena, team scores and winner). For each person it holds their Seat, Resume token, name, team, Eliminations and times eliminated. Bots and positions aren't saved. The file is written to a temporary file (mode 600), flushed to disk and renamed into place, so a half-written file is never read. With nobody seated, no file is written.
 - **On start.** Before it accepts any connection, the server renames the file to `<file>.used`, so a file that crashes the server isn't tried twice, and then checks it. It uses the file only if it is at most 120 s old (and not dated more than 5 s in the future), from the same world, in format 1, at most 8 MiB and in shape throughout. Otherwise it logs one warning and starts empty. Any server version can restore a file that another version wrote.
@@ -129,7 +135,7 @@ The server's log lines:
 
 [`pnpm net:restart`](#pnpm-netrestart) checks both cases in a browser on a local server: a restart with the state file, and one without it.
 
-What a restore doesn't cover is in `docs/known-gaps.md` (row 76): a force-stop or a crash saves nothing, a file older than 120 s isn't used, and the per-address Room limits start afresh.
+What a restore doesn't cover is in `docs/known-gaps.md` (row 76): a force-stop or a crash saves nothing (on DanBot's AIO server, the panel's Stop and Restart buttons end in a force-stop; see [Operating the server](#operating-the-server)), a file older than 120 s isn't used, and the per-address Room limits start afresh.
 
 ## Protocol
 
@@ -231,7 +237,7 @@ Then play in two windows side by side, both at `http://localhost:5173/?server=ws
 
 Good to know:
 
-- Use two windows rather than two tabs of one window: a hidden tab counts as away, and its player stands still.
+- Use two windows rather than two tabs of one window: a hidden tab counts as away, and its player stands still. Make the second window private, or use another browser profile: windows of one profile share the stored Resume tokens, so joining the first window's Room by its code there takes that window's Seat over (4001).
 - The site doesn't know where the game server is unless told: without `?server=` (or a build made with `VITE_GAME_SERVER_URL`), joining says "Online play is not set up on this site."
 - **Copy link** gives `…/?room=CODE`, without `?server=`. Locally, add it back: `http://localhost:5173/?server=ws://localhost:8787&room=CODE`. `?room=` fills in the code and opens the lobby; it never joins by itself.
 - The server fills each Room with Bots up to 8 players. `BOT_FILL=0 pnpm server` gives a Room with just the two of you. Any other [server setting](#server-settings) can be set the same way, or in `packages/server/.env`.
@@ -240,7 +246,7 @@ Good to know:
 
 ### The automated two-window check
 
-`packages/saltline/test/net/check-tabs.mjs` drives the built site in headless Chrome against a real server. The first tab uses Quick Play, the second joins by code, and both walk and check that they see each other in the right place with the right nameplate. Then the first leaves, and a third tab creates a public FFA Room. It also checks the round trips, and exits 1 on any failure (`MODE=perf` runs a performance variant). From the repo root:
+`packages/saltline/test/net/check-tabs.mjs` drives the built site in headless Chrome against a real server. Each tab has a browser context of its own, like a player on another machine, so the second tab's join by code doesn't take the first tab's Seat over. The first tab uses Quick Play, the second joins by code, and both walk and check that they see each other in the right place with the right nameplate. Then the first leaves, and a third tab creates a public FFA Room. It also checks the round trips: the lowest pong must be under 50 ms, and once a tab has gone 2 s without a long task, its smoothed round trip must come under 50 ms within 10 s, since a tab that loads cold can be slow in its first frames. It exits 1 on any failure (`MODE=perf` runs a performance variant). From the repo root:
 
 ```sh
 pnpm --filter @folktown/saltline build
@@ -253,8 +259,8 @@ SERVER=ws://127.0.0.1:9141 WEB_PORT=9142 DIST=packages/saltline/dist tools/hifi/
 
 Two more modes:
 
-- `URL=<page>` opens a deployed site, such as the branch preview, instead of serving `DIST`, and adds no `?server=`, so the tabs reach the game server that build was made for. The live server tops Rooms up with Bots, so the tabs find each other by Seat and name, a walk that a Bot interrupts runs again, and the round-trip checks allow for the internet (the lowest pong under 150 ms). The report adds each tab's load and join times and its sockets' addresses.
-- `WATCH=<minutes>` keeps one tab in a Quick Play Room for that long, for example while the server restarts under it. Every 250 ms it reads the connection's phase, the banner and card, the close code and the Room and Seat, and logs each change with its time, on stderr and in the report; with `SHOT` set, it also takes a screenshot at each change. If the connection is down when the time is up, it waits up to 3 minutes for it to come back. It passes when the connection came back by itself after every drop, and the report gives each drop's close code (1012 for a drain, 1006 for a cut), what the tab showed, how long the rejoin took and whether it kept its Room and Seat.
+- `URL=<page>` opens a deployed site, such as the branch preview, instead of serving `DIST`, and adds no `?server=`, so the tabs reach the game server that build was made for. The live server tops Rooms up with Bots, so the tabs find each other by Seat and name, a walk that a Bot interrupts runs again, and the round-trip checks allow for the internet (150 ms instead of 50). The report adds each tab's load and join times and its sockets' addresses.
+- `WATCH=<minutes>` keeps one tab in a Quick Play Room for that long, for example while the server restarts under it. Every 250 ms it reads the connection's phase, the banner and card, the close code, the Room and Seat, and the player's team and score, and logs each change with its time, on stderr and in the report; with `SHOT` set, it also takes a screenshot at each change. If the connection is down when the time is up, it waits up to 3 minutes for it to come back. It passes when the connection came back by itself after every drop, and the report gives each drop's close code (1012 for a drain, 1006 for a cut), what the tab showed, how long the rejoin took, whether it kept its Room and Seat, and the team and score before and after.
 
 To watch a deploy from a player's Seat, for example:
 
@@ -266,7 +272,7 @@ URL=https://folktown-git-multiplayer-rithvikpkx-7614s-projects.vercel.app/ WATCH
 
 ### Where it runs
 
-DanBot Hosting runs a Pterodactyl panel. The game server is the "AIO" server on the donator node Dono-03 (`dono-03.danbot.host`, 82.38.134.56), set up by DanBot staff. It has one allocated port, 8624, and no port 80 or 443. Its startup command is `node server.mjs` on a Node 26 image, and its files live in `/home/container`. The bundle runs on Node 20.12 or later and refuses to start on anything older. Its CPU is shared with other servers: a Tick there costs about 13 times what it does on an Apple M5 Pro, which misses the Tick budgets without spoiling play (`docs/known-gaps.md`, row 103).
+DanBot Hosting runs a Pterodactyl panel. The game server is the "AIO" server on the donator node Dono-03 (`dono-03.danbot.host`, 82.38.134.56), set up by DanBot staff. It has one allocated port, 8624, and no port 80 or 443. Its startup command is `node server.mjs` on a Node 26 image, and its files live in `/home/container`. The bundle runs on Node 20.12 or later and refuses to start on anything older. Its CPU is shared with other servers: a Tick there costs about 13 times what it does on an Apple M5 Pro, mostly in sending to the sockets (TLS writes). That misses the Tick budgets without spoiling play (`docs/known-gaps.md`, row 103).
 
 ### Routes
 
@@ -360,13 +366,15 @@ On the `cloudflare` and `domains` routes, the deploy also trusts Cloudflare's pu
 2. It reads the server's startup settings, which give its type (AIO or Node.js) and the bundle's file name, and sets the startup variable where it can be edited.
 3. It uploads the bundle and the collision files, plus `package.json` where the type needs one.
 4. It writes the server's `.env`: allowed origins, trusted proxies, the metrics token, the TLS files and any `SERVER_ENV_` settings. The AIO startup command runs without a shell, so `VAR=value node …` can't work there. Edits made to that `.env` on the panel are lost at the next deploy.
-5. It sends `drain` on the console and waits up to 10 s for the old process to exit.
-6. It starts the server, restarts it if it is still running, and force-stops it only as a last resort.
+5. It sends `drain` on the console and waits up to 10 s for the old process to exit. The panel then starts the server again by itself, because it counts a clean exit as a crash.
+6. If there's no sign of that 3 s after the old process exits, it sends the power signal "start", which the panel ignores unless the server is stopped, so the server never starts twice. An old process that ignores `drain` is force-stopped and started again on an AIO server, and restarted on a Node.js one.
 7. It polls `/healthz` until the new version answers, on Node 20.12 or later.
 
 Deploy from a clean tree. A deploy's own build is versioned `<short sha>-<UTC yyyymmddhhmmss>`, with `-dirty` after the sha when tracked files have changes. With `--skip-build` or `--bundle`, the bundle keeps the version it was built with (`pnpm --filter @folktown/server build` gives the short sha alone).
 
-Every deploy restarts the server, and the Rooms survive it (see [Restarts](#restarts)). The drain in step 5 saves them to `rooms-state.json` in `/home/container`, the new process restores them, and players carry on in their Room, Seat and score after about 12 s of "Server restarting". Most of that is step 5's 10 s: DanBot's panel doesn't start the server again after its clean exit, so the script waits out the 10 s before restarting it. For the restore, the new process must start well within 120 s of the drain, and nothing may delete `rooms-state.json` in between. If the old process has to be force-stopped without draining, nothing is saved: players who came in through Quick Play are moved to another Room, and the rest see "Room not found". A deploy that changes the protocol version or the Collision bake ends the Matches anyway, because browsers must reload for it (4002 or 4003) and a reload means a new Seat.
+Every deploy restarts the server, and the Rooms survive it (see [Restarts](#restarts)). The drain in step 5 saves them to `rooms-state.json` in `/home/container`, the new process restores them, and players carry on in their Room, Seat and score after about 12 s of "Server restarting". About 2 s of that is the drain, and the other 10 s or so is the panel starting the server again by itself after the old process exits: it builds a new container, and the AIO image waits 3 s and prints its tools' versions before it starts node. The deploy tool can't make that wait shorter. For the restore, the new process must start well within 120 s of the drain, and nothing may delete `rooms-state.json` in between. If the old process has to be force-stopped without draining, nothing is saved: players who came in through Quick Play are moved to another Room, and the rest see "Room not found". A deploy that changes the Collision bake ends the Matches anyway, because the new server won't use a state file from another world. One that changes the protocol version makes browsers reload (4002). The Rooms are still restored, and the reload is designed to keep the Seat: the page opens the lobby on the player's Room, and choosing Join there within the 60 s hold resumes it (not yet tested end to end).
+
+Versions of the deploy tool before `8cdaaf9` sent the power signal "restart" when they saw no sign of the server coming back within 10 s of the drain. On the AIO server, that began the same 10-minute wait as the panel's Restart button (see [Operating the server](#operating-the-server)), after which the panel force-stopped the server without saving the Rooms. The tool now never sends "restart" to an AIO server.
 
 Options: `--dry-run`, `--type aio|nodejs`, `--skip-build`, `--bundle FILE`, `--expect-version V`, `--collision-dir DIR`, `--direct` (check health straight at the node), `--health-url URL`, `--timeout S` (default 120), `--env-file FILE` and `-h`. Exit codes: 0 done, 1 failed, 2 bad arguments.
 
@@ -383,6 +391,8 @@ The panel's console page (`node tools/net/deploy-danbot.mjs get console-url` pri
 | `drain` (or `stop`) | refuses new connections (503), stops the Ticks, saves the Rooms that have people in them to the state file (see [Restarts](#restarts)), closes every socket with 1012 so browsers try to reconnect, and exits within 5 s |
 
 Anything else prints "unknown command …; try status, rooms or drain". SIGTERM and SIGINT drain too.
+
+On DanBot's AIO server, don't use the panel's Stop or Restart button. The game server never gets the signal they send (on that image, bash is the container's first process, and it drops the signal), so the panel waits 10 minutes, then force-stops the server, and the Rooms aren't saved. To update the server, deploy. To restart it, type `stop` on the console: the server saves the Rooms and exits, and the panel starts it again in about 10 s (if the panel already did that less than a minute ago, press Start). If Stop or Restart was pressed by mistake, typing `stop` on the console ends the wait at once and saves the Rooms. After a Stop, press Start soon: the Rooms come back only if the new process starts within 120 s of the save.
 
 `/healthz` is public:
 
@@ -410,6 +420,8 @@ git switch multiplayer
 ```
 
 The server and the site must agree on the protocol version and the Collision bake, or browsers get 4002 or 4003. If the rollback crosses a change to either, roll the site back too, by promoting the matching older deployment in Vercel. If the server sets `CLIENT_BUILDS`, the site's build id must also be on that list. A rollback keeps the Rooms as a deploy does, because any server version restores a state file of the same format and world. A rollback across a change to the Collision bake, or to a build from before the state file (commit `738e233`), ends the Matches in progress.
+
+A rollback to a commit before `8cdaaf9` runs that commit's deploy tool, which can send "restart" to the AIO server (see [Deploying](#deploying-pnpm-deployserver)). If its log says `sent "restart"`, type `stop` on the console at once: that ends the panel's wait and saves the Rooms.
 
 ### Moving to FolkTown's own domain
 
@@ -607,7 +619,7 @@ By default it serves the build (`--dist DIR`, default `packages/saltline/dist`) 
 
 - **lag**: a tab at `?lag=150&jitter=40` joins by Quick Play, opens the F3 overlay and moves for 20 s. Then it goes after the nearest Bot and attacks in taps until the server confirms a hit. It passes when the overlay shows the rewind time, the round trip is near the lag, the p99 prediction correction while moving is under 0.25 m and a hit registers.
 - **drop**: a tab's network is cut for 5 s, with DevTools' offline mode or, if the open socket survives that, a local relay that goes silent, as a failed network would. It passes when the reconnect banner shows, the tab comes back to the same Seat and score, and a second tab watching the Room never sees two copies of the player.
-- **takeover**: a tab holding the Seat's Resume token takes the Seat over. The first tab must show "Playing in another tab" (4001) and stay closed, with no reconnect war for 10 s.
+- **takeover**: a second tab of the same browser, sharing its storage, opens the Room's link and joins. It must send the stored Resume token and get the Seat; if it doesn't, the check fails, and a third tab sends the first tab's token to test the server's side alone. The first tab must show "Playing in another tab" (4001) and stay closed, with no reconnect war for 10 s.
 - **names**: hostile names (markup with an attack handler, a right-to-left override, zero-width characters, a 40-character run) must be refused by the lobby and by the server (4000). Then two players with hostile names that clean down to 16 characters meet and fight. Each must see the other's cleaned name as plain text on the nameplate, the scoreboard and the feed, with nothing injected and no dialog opened.
 
 It needs a build, and Google Chrome from `/Applications`, so it runs on a Mac. A run takes about 3 minutes:
@@ -622,7 +634,7 @@ Options: `--only LIST` (from `lag`, `drop`, `takeover` and `names`), `--dist DIR
 
 ### `pnpm net:restart`
 
-`tools/net/restart-check.mjs` checks that a player's tab rides out two restarts of a game server it starts on this machine, never the live one, done the way a deploy or the panel's restart button does them. It serves the build, starts the server from the deploy's own entry (`packages/server/src/main.ts`, or a built `server.mjs` with `--bundle`), and opens one headless tab with `?netdebug` that joins by Quick Play through the Play Online panel. Each restart is a SIGTERM, which drains the server (1012 to every socket, then exit), followed by a new server on the same port:
+`tools/net/restart-check.mjs` checks that a player's tab rides out two restarts of a game server it starts on this machine, never the live one. It serves the build, starts the server from the deploy's own entry (`packages/server/src/main.ts`, or a built `server.mjs` with `--bundle`), and opens one headless tab with `?netdebug` that joins by Quick Play through the Play Online panel. Each restart is a SIGTERM, which drains the server as a deploy's `drain` does (1012 to every socket, then exit), followed by a new server on the same port:
 
 1. **With a state file.** The drain must save the Room, the next server must take the file (renaming it to `<file>.used`) and restore the Room before it serves anyone, and the tab must come back to the same Room and Seat: a resumed `welcome`, no 4005, and the lobby still showing that Room.
 2. **Without one** (`STATE_FILE` empty). The Room is gone, so the resume gets 4005 and Quick Play runs again. The tab must land in a new Room, and the lobby must show it everywhere it shows a Room: the page's `?room=`, the code box, the state line, the invite link and the pause screen's Copy link.

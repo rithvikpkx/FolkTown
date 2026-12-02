@@ -9,7 +9,6 @@ import {
   BODY_LEAN,
   BODY_RADIUS,
   BODY_TOP,
-  CROUCH_DROP,
   CROUCH_EYE,
   HEAD_RADIUS,
   STAND_EYE,
@@ -43,7 +42,6 @@ describe('hit volumes', () => {
     expect(BOT_HIT_VOLUMES.bodyRadius).toBe(BODY_RADIUS);
     expect(BOT_HIT_VOLUMES.bodyBottom).toBe(BODY_BOTTOM);
     expect(BOT_HIT_VOLUMES.bodyTop).toBe(BODY_TOP);
-    expect(BOT_HIT_VOLUMES.crouchDrop).toBe(CROUCH_DROP);
     expect(BOT_HIT_VOLUMES.bodyLean).toBe(BODY_LEAN);
   });
 

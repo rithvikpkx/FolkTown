@@ -19,7 +19,7 @@ import { hash32, Rng } from './rng.ts';
 import { type PlayerState, resetPlayer } from './state.ts';
 import type { Tuning } from './tuning.ts';
 import { TICK_RATE, type Vec3 } from './types.ts';
-import { STEP_HEIGHT } from './world.ts';
+import { createMoveResult, type MoveResult, STEP_HEIGHT } from './world.ts';
 
 export type MatchModeName = 'ffa' | 'tdm';
 export type MatchPhaseName = 'warmup' | 'live' | 'scoreboard';
@@ -127,6 +127,19 @@ export interface MatchWorld {
   readonly terrain: { heightAt(x: number, z: number): number } | null;
   readonly level: { readonly nav: BakeNav | null } | null;
   readonly bounds: { readonly min: Vec3; readonly max: Vec3 };
+  /**
+   * Moves a capsule with feet at `pos` by `vel · dt`, pushing it out of solids (world.ts). Spawn
+   * choice runs it with no velocity to test that a standing player fits.
+   */
+  moveCapsule(
+    pos: Vec3,
+    vel: Vec3,
+    dt: number,
+    radius: number,
+    height: number,
+    stepUp: boolean,
+    out: MoveResult,
+  ): MoveResult;
 }
 
 /** The step events `stepMatch` reads. state.ts's `StepEvents` satisfies it. */
@@ -264,6 +277,8 @@ const EVENT_POOL = 64;
 const SPAWN_STREAM = 0x10000;
 /** Spawns keep this far inside the world bounds, m. */
 const BOUNDS_MARGIN = 1;
+/** A standing player at a spawn point may be pushed this far by solids and still fit, m. */
+const SPAWN_PUSH_LIMIT = 0.01;
 const UNSEEN = 0;
 const SEEN = 1;
 const UNKNOWN = 2;
@@ -739,7 +754,7 @@ function spawnSeat(
       pushEvent(m, MatchEventType.TEAM, id).value = other;
     }
   }
-  chooseSpawn(m, id, tick, world, players, t.move.standEye);
+  chooseSpawn(m, id, tick, world, players, t.move);
   resetPlayer(p, spawn.x, spawn.y, spawn.z, spawn.yaw, t);
   p.invulnerable = true;
   s.state = MatchSeatState.IN_PLAY;
@@ -755,6 +770,9 @@ const spawnRng = new Rng();
 const spawn = { x: 0, y: 0, z: 0, yaw: 0 };
 const eyeFrom: Vec3 = { x: 0, y: 0, z: 0 };
 const eyeTo: Vec3 = { x: 0, y: 0, z: 0 };
+const probePos: Vec3 = { x: 0, y: 0, z: 0 };
+const probeVel: Vec3 = { x: 0, y: 0, z: 0 };
+const probeOut: MoveResult = createMoveResult();
 
 /**
  * The yaw a player spawned at (x, z) faces: toward the arena's centre, forward being
@@ -768,10 +786,10 @@ export function spawnYaw(x: number, z: number, arena: Pick<MatchArena, 'x' | 'z'
 
 /**
  * Picks seat `id`'s spawn into `spawn`: up to `spawnCandidates` points sampled uniformly within
- * `spawnRadius` of the arena, on open nav cells inside the world bounds. The first one at least
- * `spawnMinDistance` from every opponent in play and out of their sight wins; failing that, the
- * one farthest from them; failing that (nothing walkable), the arena centre. Faces the centre
- * (`spawnYaw`).
+ * `spawnRadius` of the arena, on open nav cells inside the world bounds where a standing player
+ * fits (`spawnClear`). The first one at least `spawnMinDistance` from every opponent in play and
+ * out of their sight wins; failing that, the one farthest from them; failing that (no candidate
+ * fits), the arena centre. Faces the centre (`spawnYaw`).
  */
 function chooseSpawn(
   m: MatchState,
@@ -779,7 +797,7 @@ function chooseSpawn(
   tick: number,
   world: MatchWorld,
   players: ArrayLike<PlayerState | null>,
-  standEye: number,
+  move: Tuning['move'],
 ): void {
   const rules = m.rules;
   const nav = world.level !== null ? world.level.nav : null;
@@ -805,14 +823,13 @@ function chooseSpawn(
     const x = m.arenaX + u * reach;
     const z = m.arenaZ + v * reach;
     if (!spawnWalkable(world, nav, x, z)) continue;
+    const y = spawnHeight(world, x, z);
+    if (!spawnClear(world, x, y, z, move)) continue;
     const d2 = nearestOpponentD2(m, id, players, x, z);
-    if (d2 >= minD2) {
-      const y = spawnHeight(world, x, z);
-      if (sightOf(m, id, players, world, x, y + standEye, z) === UNSEEN) {
-        bestX = x;
-        bestZ = z;
-        found = true;
-      }
+    if (d2 >= minD2 && sightOf(m, id, players, world, x, y + move.standEye, z) === UNSEEN) {
+      bestX = x;
+      bestZ = z;
+      found = true;
     }
     if (!found && d2 > bestD2) {
       bestD2 = d2;
@@ -831,6 +848,32 @@ function spawnWalkable(world: MatchWorld, nav: BakeNav | null, x: number, z: num
   if (x < b.min.x + BOUNDS_MARGIN || x > b.max.x - BOUNDS_MARGIN) return false;
   if (z < b.min.z + BOUNDS_MARGIN || z > b.max.z - BOUNDS_MARGIN) return false;
   return nav === null || navWalkable(nav, x, z);
+}
+
+/**
+ * Whether a player standing at (x, y, z) fits: the movement's push-out, run with no velocity,
+ * moves the capsule at most `SPAWN_PUSH_LIMIT`. The nav grid only knows building footprints and
+ * trees, and `spawnHeight` only takes floors up to a step above the ground, so without this check
+ * players spawn under raised floors or inside benches, planters and low walls, and get shoved
+ * metres or stuck.
+ */
+function spawnClear(
+  world: MatchWorld,
+  x: number,
+  y: number,
+  z: number,
+  move: Tuning['move'],
+): boolean {
+  probePos.x = x;
+  probePos.y = y;
+  probePos.z = z;
+  probeVel.x = 0;
+  probeVel.y = 0;
+  probeVel.z = 0;
+  world.moveCapsule(probePos, probeVel, 0, move.radius, move.standHeight, true, probeOut);
+  const dx = probePos.x - x;
+  const dz = probePos.z - z;
+  return dx * dx + dz * dz <= SPAWN_PUSH_LIMIT * SPAWN_PUSH_LIMIT;
 }
 
 /** Feet height at (x, z): the ground, or a floor at most a step above it. */

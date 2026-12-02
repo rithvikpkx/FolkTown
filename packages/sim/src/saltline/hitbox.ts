@@ -30,13 +30,6 @@ export const CROUCH_EYE = 1.05;
 export const BODY_BOTTOM = 0.24;
 /** Height of the capsule's upper end above the feet when standing (m). */
 export const BODY_TOP = 1.28;
-/**
- * How far the single-player bot rig's capsule top drops when fully crouched (m), its
- * `BOT_HIT_VOLUMES.crouchDrop`.
- * @deprecated Unused: the online capsule top drops by `standEye - crouchEye`. Kept only until
- * `packages/saltline/test/net/hit-volumes.test.ts` stops importing it.
- */
-export const CROUCH_DROP = 0.38;
 /** How far the capsule's upper end leans toward the facing direction (m). */
 export const BODY_LEAN = 0.04;
 

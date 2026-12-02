@@ -797,6 +797,60 @@ describe('spawn choice', () => {
     expect(spawns({ seed: 100 }, 5)).not.toEqual(a);
   });
 
+  it('only spawns where a standing player fits', () => {
+    // A floor slab 0.7 m up (more than a step) over x > 10: a player spawned under it would stand
+    // through it. A 0.3 m platform (within a step) over x < -10 is stood on.
+    const world = openWorld();
+    world.addBox([10, 0.7, -200], [200, 1, 200]);
+    world.addBox([-200, 0, -200], [-10, 0.3, 200]);
+    const at = spawns({ world }, 40);
+    for (const p of at) {
+      expect(p.x).toBeLessThanOrEqual(10 - T.move.radius + 0.01);
+      expect(p.y).toBe(p.x <= -10 ? 0.3 : 0);
+    }
+    expect(at.some((p) => p.x <= -10)).toBe(true);
+    // The same draws without the slab do land under it.
+    expect(spawns({}, 40).some((p) => p.x > 10)).toBe(true);
+  });
+
+  it('probes at most spawnCandidates points per spawn, standing still', () => {
+    const base = openWorld();
+    base.addBox([10, 0.7, -200], [200, 1, 200]);
+    let probes = 0;
+    const world: MatchWorld = {
+      lineOfSight: (a, b) => base.lineOfSight(a, b),
+      groundHeight: (x, z, maxY) => base.groundHeight(x, z, maxY),
+      terrain: base.terrain,
+      level: base.level,
+      bounds: base.bounds,
+      moveCapsule: (pos, vel, dt, radius, height, stepUp, out) => {
+        probes++;
+        expect([vel.x, vel.y, vel.z, dt, radius, height, stepUp]).toEqual([
+          0,
+          0,
+          0,
+          0,
+          T.move.radius,
+          T.move.standHeight,
+          true,
+        ]);
+        return base.moveCapsule(pos, vel, dt, radius, height, stepUp, out);
+      },
+    };
+    const r = room('ffa', { world });
+    join(r, 1);
+    step(r);
+    place(r, 1, 0, 0);
+    for (let k = 0; k < 20; k++) {
+      leave(r, 0);
+      join(r, 0);
+      probes = 0;
+      step(r);
+      expect(probes).toBeGreaterThan(0);
+      expect(probes).toBeLessThanOrEqual(DEFAULT_MATCH_RULES.spawnCandidates);
+    }
+  });
+
   it('casts at most 128 sight rays per tick, and none with a budget of 0', () => {
     const raysPerTick = (rules: Partial<MatchRules>): number[] => {
       const base = openWorld();
@@ -810,6 +864,8 @@ describe('spawn choice', () => {
         terrain: base.terrain,
         level: base.level,
         bounds: base.bounds,
+        moveCapsule: (pos, vel, dt, radius, height, stepUp, out) =>
+          base.moveCapsule(pos, vel, dt, radius, height, stepUp, out),
       };
       const r = room('ffa', { seats: 16, world, rules });
       for (let i = 0; i < 16; i++) join(r, i);

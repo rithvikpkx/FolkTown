@@ -11,7 +11,7 @@ Stats come from the demo-page renderer (`tools/alt-fields-corec-shots.mjs`). Nea
 | `cordova` (CoRec) | (−712, −131) | round 5 (wedge prow, west plaza) | 21 063 / 617 | 42 / 12 | 6 |
 | `aquatic` (Morgan J. Burke Boilermaker Aquatic Center) | (−778, −92) | merged bb58984 | 7 367 / 228 | 17 / 6 | 5 |
 | `trec` (Turf Recreation Exercise Center) | (−864, −136) | round 2 (south end from the drone photo, site) | 7 367 / 228 | | |
-| `hull-band` (Hull Marching Band Complex + Hull Field) | (−915, −95) | round 1 | 6 313 / 135 | | |
+| `hull-band` (Hull Marching Band Complex + Hull Field) | (−915, −95) | round 3 (band building 7.4 m, emblem at photo proportions) | 6 313 / 135 | | |
 | `rankin` (Rankin Track and Field) | (−730, −346) | round 1 | 11 563 / 261 | | |
 | `alexander-field` (Alexander Field) | (−2308, −1155) | round 5 (raised berm, lettering, press box, soffit, belt) | 33 302 / 634 | 44 / 13 | 52 |
 | `bittinger` (Bittinger Stadium, softball) | (−2205, −992) | round 1 | 16 674 / 281 | | |
@@ -91,6 +91,20 @@ Reference: the Purdue Bands drone photo (south end and west wall from the air), 
 Shots: `trec-compare-south` (drone photo crop next to an in-game drone view), `trec-sw` (eye level from Hull Field), `trec-air`.
 
 Gaps: the north end and east wall have no close photo, so their doors are guessed. The bikes are one generic model. Interior not built (exteriors only).
+
+## Hull Field and the band building (`hotspots/hull-band.js`)
+
+What was built: the asphalt practice field on OSM way/301911804 with college lines, hash marks, numbers with arrows, the gold midfield P and two B1G logos; light concrete walks on the west and north; three director towers clad in dark perforated panels (the centre one under a yellow roof) and the podium scaffold by the tennis fence; the four green tennis courts and the sand volleyball court to the north; the band equipment trailer at the NW corner; chain link and two lot lights along the east edge; and the charcoal ribbed band building (way/1167600633) with its light band, roll-up door and white double doors on the west face (photo 003).
+
+Round 2 (coordinator: the band building showed no logo, drone photo `web/hull/001.jpg`): the field graphics and the emblem used alpha test, so their mipmapped alpha fell under the cutoff and they vanished beyond about 40 m. They now blend, with a 0.04 cutoff that discards the empty texels (blending alone left a dark plate behind the emblem). The emblem itself is redrawn from a crop of the drone photo: white PURDUE over the flag shield, the gold elliptical swoosh, the gold "All-American" script and MARCHING BAND, about 6.4 × 3.7 m, a third of the way along the south face from the west corner, with the light band stopping at it. The south face lost its guessed doors (the photo shows a plain wall). The field numbers are bolder and 30% larger, the walks use the light shared concrete texture instead of the dark one, seven big trees (oak, maple, linden) stand along the west edge, the director towers have ladders instead of floating stair treads, and the trailer now stands on round tandem wheels and landing legs with ribbed sides.
+
+Reference: the Purdue Bands drone photo (field, towers, band building south face and emblem) and photo 003 (band building west face close up), ESRI ortho.
+
+Round 3 (coordinator: the building at TREC's south end lacked its Purdue sign): measured off the full 2560 px drone photo, the band building is much lower than rounds 1 and 2 had it. The light band (4.3 to 5.05 m in photo 003) sits about 65% up the south and west faces, so the wall is 7.4 m (OSM says two levels); the old 12 m came from LiDAR, which predates the 2023 building, and it made the band building tower over TREC's eave where the photo shows its roof just above TREC's brick. The rooftop units are gone (the photo shows a clean membrane). The emblem is redrawn at the photo's proportions and position: 5.4 × 3.4 m, centred 4.3 m in from the SW corner, the big white italic PURDUE just above the light band, the flag shield starting at the band's top, a gold crescent swoosh opening right, gold "All-American" script with a dark keyline across the shield, and MARCHING BAND below.
+
+Shots: `hull-band-compare-emblem` (drone crops next to in-game views: the emblem face from the SW, and TREC's south end from the field), `trec-compare-south`.
+
+Gaps: the emblem is drawn, not the official artwork. The building height (7.4 m) is measured off the drone photo's proportions, not surveyed. The parking lot and white trailers east of the fence are outside the module. The director towers' cladding is a flat translucent panel.
 
 ## Assets
 

@@ -78,16 +78,17 @@ export async function build(G = {}) {
   const K = kit('rankin', {
     ...SP.sportsMats(),
     rgrass: nmap(std({ map: tex(ST + 'grass-c.jpg'), normalMap: tex(ST + 'grass-n.jpg', { srgb: false }), color: 0xb9cc98, roughness: 0.95, ...PO(1) }), 0.6),
-    tartan: nmap(std({ map: tex(ST + 'gravel-c.jpg'), normalMap: tex(ST + 'gravel-n.jpg', { srgb: false }), color: 0xc0604a, roughness: 0.9, ...PO(3) }), 0.35),
-    tartanD: nmap(std({ map: tex(ST + 'gravel-c.jpg'), normalMap: tex(ST + 'gravel-n.jpg', { srgb: false }), color: 0xb85a46, roughness: 0.9, ...PO(3) }), 0.35),
-    rconc: std({ map: tex('hifi/cordova/walk-c.jpg'), color: 0xd8d6d0, roughness: 0.95, ...PO(2) }),
+    // round 2: plain brick red with the grain only in the normal map (the tinted gravel map read dark brown with white flecks)
+    tartan: nmap(std({ normalMap: tex(ST + 'gravel-n.jpg', { srgb: false }), color: 0xc85a42, roughness: 0.9, ...PO(3) }), 0.3),
+    tartanD: nmap(std({ normalMap: tex(ST + 'gravel-n.jpg', { srgb: false }), color: 0xbd553f, roughness: 0.9, ...PO(3) }), 0.3),
+    rconc: std({ map: tex('walk/concrete-albedo.jpg'), color: 0xf2f0ea, roughness: 0.95, ...PO(2) }), // light concrete (ortho)
     tline: std({ color: 0xf4f4f0, roughness: 0.75, ...PO(6) }),
     tblue: std({ color: 0x2f5fb5, roughness: 0.8, ...PO(6) }),
     lnum: std({ map: laneTex(), transparent: true, alphaTest: 0.4, roughness: 0.8, ...PO(6) }),
     grate: std({ color: 0x6d6a66, roughness: 0.6, metalness: 0.5, ...PO(5) }),
     sand: std({ color: 0xd8c49a, roughness: 1, ...PO(5) }),
     water: std({ color: 0x3d6f8f, roughness: 0.15, metalness: 0.2, ...PO(5) }),
-    ring: std({ map: tex('hifi/cordova/walk-c.jpg'), color: 0xc9c7c2, roughness: 0.9, ...PO(5) }),
+    ring: std({ map: tex('walk/concrete-albedo.jpg'), color: 0xeeece6, roughness: 0.9, ...PO(5) }), // pale sectors (ortho)
     pwhite: std({ color: 0xeeeeea, roughness: 0.6 }),
     pglass: std({ color: 0x1e2429, roughness: 0.15, metalness: 0.6 }),
     fascia: std({ map: fasciaTex(), transparent: true, alphaTest: 0.3, roughness: 0.6 }),
@@ -276,7 +277,9 @@ export async function build(G = {}) {
   SP.lightTower(K, -786, -247.5, 21, -735, -300, { rows: 2, cols: 3 });
 
   const ws = solids.map((q) => ({ poly: q.poly, baseY: baseY + (q.baseY ?? 0), topY: baseY + q.topY }));
-  const out = K.finish({ solids: ws, centre: [C[0], C[1]], trees: [], stats: {} });
+  // trees (round 2): the tall columnar arborvitae beside the press box (fl-000, fl-001; spruce form, narrowed) and the NW corner trees (ortho)
+  const trees = [[-781.5, -276.5, 'spruce', 1.0], [-783.5, -273.0, 'spruce', 0.85], [-784, -446, 'oak', 1.2], [-773, -447.5, 'linden', 1.05], [-762, -447, 'maple', 0.95], [-788, -436, 'oak', 1.1]];
+  const out = K.finish({ solids: ws, centre: [C[0], C[1]], trees, stats: {}, species: { spruce: { crown: [1.3, 4.2, 1.3], cy: 4.8, cr: 0.9, clusters: 22 } } });
   out.group.position.y = baseY;
   const vx = -772, vz = -292, view = { x: vx, z: vz, yaw: Math.atan2(-(C[0] - vx), -(C[1] - vz)) };
   return { ...out, terrainAware: true, replaces: ['way/1034030154', 'way/1095755980'], clear: [SITE], view };

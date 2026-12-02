@@ -128,5 +128,54 @@
  "folk-stand": {
   "h": "folk-field",
   "cam": "-2050,6,-1210,-2080,8,-1135"
+ },
+ "schw-air": {
+  "h": "schwartz-tennis",
+  "cam": "-1950,110,-915,-2045,0,-1010",
+  "fov": 60,
+  "size": 900
+ },
+ "schw-entr": {
+  "h": "schwartz-tennis",
+  "cam": "-1992,1.7,-1000,-1999,5,-1024",
+  "fov": 70,
+  "size": 900
+ },
+ "schw-se": {
+  "h": "schwartz-tennis",
+  "cam": "-1972,1.7,-990,-2030,6,-1042",
+  "fov": 70,
+  "size": 900
+ },
+ "schw-courts": {
+  "h": "schwartz-tennis",
+  "cam": "-2058.5,1.7,-973,-2035,3,-1030",
+  "fov": 70,
+  "size": 900
+ },
+ "schw-nw": {
+  "h": "schwartz-tennis",
+  "cam": "-2120,30,-1110,-2040,0,-1030",
+  "fov": 60,
+  "size": 900
+ },
+ "schw-far": {
+  "h": "schwartz-tennis",
+  "cam": "-1800,60,-900,-2045,5,-1000",
+  "fov": 40,
+  "size": 900,
+  "q": "&far=1"
+ },
+ "schw-photo": {
+  "h": "schwartz-tennis",
+  "cam": "-2095,4.4,-1021.2,-2040,0,-1004",
+  "fov": 88,
+  "size": 900
+ },
+ "schw-eye": {
+  "h": "schwartz-tennis",
+  "cam": "-2057,1.7,-1003,-2076,3.2,-1024",
+  "fov": 70,
+  "size": 900
  }
 }

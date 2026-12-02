@@ -14,7 +14,7 @@ import {
   type Scheduler,
   socketTransport,
 } from '@folktown/netcode';
-import type { JoinRequest } from '@folktown/shared/net';
+import { type JoinRequest, MsgType } from '@folktown/shared/net';
 import { WebSocket } from 'ws';
 import { loadConfig } from '../../src/config.ts';
 import { silentLogger } from '../../src/log.ts';
@@ -43,6 +43,11 @@ export interface TestServer {
   stop(): Promise<void>;
 }
 
+export interface RoomOverrides {
+  /** Every room's seed, which picks its arenas, spawns and bot names. Default random. */
+  seed?: number;
+}
+
 /**
  * Starts the server on 127.0.0.1, port 0, with no bots unless `env.BOT_FILL` says otherwise.
  * `deps` go to `createRoomFactory` (rules, mode, tuning, fillBots).
@@ -51,13 +56,15 @@ export async function startTestServer(
   world: LoadedWorld,
   deps: Omit<RoomFactoryDeps, 'world'> = {},
   env: Record<string, string> = {},
+  overrides: RoomOverrides = {},
 ): Promise<TestServer> {
   const factory = createRoomFactory({ ...deps, world });
   const rooms: Room[] = [];
   const config = loadConfig({ HOST: '127.0.0.1', SERVER_PORT: '0', BOT_FILL: '0', ...env });
+  const seed = overrides.seed;
   const server = await startServer(config, silentLogger, {
     roomFactory: (options) => {
-      const room = factory(options) as Room;
+      const room = factory(seed === undefined ? options : { ...options, seed }) as Room;
       rooms.push(room);
       return room;
     },
@@ -87,11 +94,20 @@ export interface ClientOptions {
   world?: LoadedWorld;
 }
 
+/** Sizes of the snapshots a client received, as they came off the socket. */
+export interface ByteMeter {
+  count: number;
+  /** Bytes, summed. */
+  total: number;
+  max: number;
+}
+
 export interface TestClient {
   readonly client: NetClient;
   readonly socket: WebSocket;
   /** Close events the client reported. */
   readonly closes: { code: number; reason: string }[];
+  readonly snapshots: ByteMeter;
 }
 
 /** Opens a WebSocket to the server and starts a NetClient on it (the hello goes out at once). */
@@ -99,6 +115,19 @@ export function connectClient(ts: TestServer, o: ClientOptions): TestClient {
   const world = o.world ?? ts.world;
   const socket = new WebSocket(ts.url);
   socket.on('error', () => {}); // reported through the close event
+  const snapshots: ByteMeter = { count: 0, total: 0, max: 0 };
+  socket.on('message', (data, isBinary) => {
+    if (!isBinary) return;
+    const bytes = Array.isArray(data)
+      ? Buffer.concat(data)
+      : data instanceof ArrayBuffer
+        ? new Uint8Array(data)
+        : data;
+    if (bytes[0] !== MsgType.SNAP) return;
+    snapshots.count++;
+    snapshots.total += bytes.length;
+    if (bytes.length > snapshots.max) snapshots.max = bytes.length;
+  });
   const transport = lagsim(
     socketTransport(socket),
     { ...(o.lag ?? rttLag(80, 20)), seed: o.seed },
@@ -124,7 +153,7 @@ export function connectClient(ts: TestServer, o: ClientOptions): TestClient {
       },
     },
   });
-  return { client, socket, closes };
+  return { client, socket, closes, snapshots };
 }
 
 export interface DriveOptions {

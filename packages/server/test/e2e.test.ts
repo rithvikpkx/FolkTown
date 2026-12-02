@@ -4,12 +4,16 @@
  *
  * M3 gate: two clients see each other move, and prediction error p99 stays under 0.25 m.
  * Runs on a synthetic bake, and on the committed campus bake when it is present.
+ * M4: two clients play a scored match. Then the usual Quick Play room: one person and seven bots
+ * on the campus bake.
  */
 import { existsSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import type { InputSampler, NetClient } from '@folktown/netcode';
 import { Btn, createMatchRules } from '@folktown/sim/saltline';
 import { describe, expect, it } from 'vitest';
+import { BOT_NAMES, fillBots } from '../src/bots.ts';
+import type { Room } from '../src/room.ts';
 import { buildCollisionWorld, type LoadedWorld, loadCollisionWorld } from '../src/world.ts';
 import {
   connectClient,
@@ -201,6 +205,16 @@ describe('e2e: two clients over WebSockets at 80 ± 20 ms', () => {
   }, 45_000);
 });
 
+describe('e2e: one person and seven bots over WebSockets at 80 ± 20 ms', () => {
+  it.skipIf(!hasReal)(
+    'the person sees the bots move and attack, and the match reaches the scoreboard (campus bake)',
+    async () => {
+      await botRoom(loadCollisionWorld(REAL_DIR));
+    },
+    60_000,
+  );
+});
+
 // ---------------------------------------------------------------------------------------------
 // M4: a scored match
 
@@ -371,6 +385,207 @@ async function scoredMatch(): Promise<void> {
     // server already had out of play).
     expect(hits / attacks).toBeGreaterThan(0.5);
     for (const c of both) expect(c.errors.p99).toBeLessThan(0.25);
+  } finally {
+    for (const c of clients) c.client.close();
+    await ts.stop();
+  }
+}
+
+// ---------------------------------------------------------------------------------------------
+// The usual Quick Play room: one person, topped up with seven bots
+
+/**
+ * Live at once, and the first team elimination wins; a short scoreboard. Respawns and protection
+ * stay as in play.
+ */
+const BOT_MATCH_RULES = Object.freeze({
+  ...createMatchRules(),
+  warmup: 0,
+  scoreboard: 3,
+  tdmScoreLimit: 1,
+});
+
+/**
+ * The room seed, which picks the arenas, spawns and bot names. On the campus bake of 2 December
+ * 2026 it plays `cary`, then `slayter`, and a bot scores about 9 s in. Over 30 seeds the first
+ * score came 6 to 25 s in.
+ */
+const BOT_ROOM_SEED = 3;
+
+/** Stands still and keeps sending commands, as a person who has just joined. */
+const idle: InputSampler = (cmd) => {
+  cmd.moveX = 0;
+  cmd.moveZ = 0;
+  cmd.buttons = 0;
+};
+
+/** How far the server moved the player in `slot` while in play, summed frame to frame. */
+function pathTrue(room: Room, slot: number) {
+  let last: { x: number; z: number } | null = null;
+  let metres = 0;
+  return {
+    sample(): void {
+      const p = room.player(slot);
+      if (!p || !room.inPlay(slot)) {
+        last = null;
+        return;
+      }
+      if (last !== null) metres += Math.hypot(p.pos.x - last.x, p.pos.z - last.z);
+      last = { x: p.pos.x, z: p.pos.z };
+    },
+    get metres() {
+      return metres;
+    },
+  };
+}
+
+function totalMetres(paths: readonly { readonly metres: number }[]): number {
+  return paths.reduce((sum, p) => sum + p.metres, 0);
+}
+
+/** Distance between how `viewer` draws the player in `slot` and where the server has them. */
+function serverGap(viewer: NetClient, room: Room, slot: number): number {
+  const r = viewer.remotes[slot];
+  const p = room.player(slot);
+  if (!r?.visible || !p) return Infinity;
+  return Math.hypot(r.x - p.pos.x, r.y - p.pos.y, r.z - p.pos.z);
+}
+
+async function botRoom(world: LoadedWorld): Promise<void> {
+  const ts = await startTestServer(
+    world,
+    { fillBots, rules: BOT_MATCH_RULES, mode: 'tdm' },
+    { BOT_FILL: '8' },
+    { seed: BOT_ROOM_SEED },
+  );
+  const clients: TestClient[] = [];
+  /** Anna's event feed, as [actor, target] slots. */
+  const feed: [number, number][] = [];
+  /** Who hit Anna, a slot per hit. */
+  const hitsTaken: number[] = [];
+  try {
+    const a = connectClient(ts, {
+      name: 'Anna',
+      seed: 5,
+      input: idle,
+      events: {
+        elimination(ev) {
+          feed.push([ev.actor, ev.target]);
+        },
+        damage(ev) {
+          hitsTaken.push(ev.actor);
+        },
+      },
+    });
+    clients.push(a);
+    const anna = a.client;
+    const joined = await drive([anna], 5000, {
+      until: () =>
+        anna.phase === 'joined' && anna.ready && anna.match !== null && anna.roster.length === 8,
+    });
+    expect(joined).toBe(true);
+    expect(ts.rooms).toHaveLength(1);
+    const room = ts.rooms[0] as Room;
+    expect(room.humanCount()).toBe(1);
+    expect(room.botCount()).toBe(7);
+
+    // The roster: Anna and seven bots with distinct hall names, four a side.
+    const bots = anna.roster.filter((r) => r.bot);
+    expect(anna.roster.find((r) => !r.bot)).toMatchObject({ id: anna.id, name: 'Anna' });
+    expect(bots).toHaveLength(7);
+    expect(new Set(bots.map((r) => r.name)).size).toBe(7);
+    for (const r of bots) {
+      expect(BOT_NAMES).toContain(r.name);
+      expect(room.isBot(r.id)).toBe(true);
+    }
+    expect(anna.roster.filter((r) => r.team === 0)).toHaveLength(4);
+    expect(anna.roster.filter((r) => r.team === 1)).toHaveLength(4);
+    const botIds = bots.map((r) => r.id);
+    const isBot = (slot: number) => botIds.includes(slot);
+
+    // Live until a team scores the one elimination that wins.
+    const firstArena = anna.match?.arena;
+    const seen = botIds.map((id) => pathSeen(anna, () => id));
+    const walked = botIds.map((id) => pathTrue(room, id));
+    let flashes = 0;
+    const liveFrom = performance.now();
+    const scored = await drive([anna], 40_000, {
+      each: () => {
+        for (const p of seen) p.sample();
+        for (const p of walked) p.sample();
+        for (const id of botIds) flashes += anna.remotes[id]?.attacks ?? 0;
+      },
+      until: () => anna.match?.phase === 'scoreboard',
+    });
+    const liveMs = performance.now() - liveFrom;
+    const scoreboard = structuredClone(anna.match);
+
+    // A second into the scoreboard the bots stand still: Anna draws each where the server has it.
+    await drive([anna], 1000);
+    let gap = 0;
+    for (const id of botIds) if (room.inPlay(id)) gap = Math.max(gap, serverGap(anna, room, id));
+
+    // The next arena: everyone respawns there, and the bots set off again.
+    const nextLive = await drive([anna], (BOT_MATCH_RULES.scoreboard + 2) * 1000, {
+      until: () => anna.match?.phase === 'live' && anna.match.arena !== firstArena,
+    });
+    const seenNext = botIds.map((id) => pathSeen(anna, () => id));
+    await drive([anna], 4000, {
+      each: () => {
+        for (const p of seenNext) p.sample();
+      },
+    });
+    const arena = world.level.arenas.find((x) => x.id === anna.match?.arena);
+    const fromCentre = arena
+      ? Math.hypot(anna.state.pos.x - arena.x, anna.state.pos.z - arena.z)
+      : Infinity;
+
+    const names = new Map(anna.roster.map((r) => [r.id, r.name]));
+    const who = (slot: number) => names.get(slot) ?? 'nobody';
+    const winner = scoreboard?.winner ?? -1;
+    const metres = (paths: readonly { readonly metres: number }[]) =>
+      paths.map((p) => p.metres.toFixed(0)).join('/');
+    console.log(
+      `e2e bots: seed ${BOT_ROOM_SEED}, ${firstArena} then ${anna.match?.arena}; scoreboard ` +
+        `${(liveMs / 1000).toFixed(1)} s in, team ${winner} won; feed ` +
+        `${feed.map(([actor, target]) => `${who(actor)} > ${who(target)}`).join(', ')}; ` +
+        `Anna took ${hitsTaken.length} hits; ${flashes} bot attacks drawn; bots seen moving ` +
+        `${totalMetres(seen).toFixed(0)} m of ${totalMetres(walked).toFixed(0)} m ` +
+        `(${metres(seen)}), then ${metres(seenNext)} m in 4 s in the next arena; scoreboard ` +
+        `gap ${(gap * 100).toFixed(1)} cm; Anna respawned ${fromCentre.toFixed(0)} m from the ` +
+        `centre (radius ${arena?.radius}); ${a.snapshots.count} snapshots, mean ` +
+        `${(a.snapshots.total / Math.max(1, a.snapshots.count)).toFixed(0)} B, max ` +
+        `${a.snapshots.max} B; room ${JSON.stringify(room.stats)}`,
+    );
+    console.log(`e2e bots ${describeClient('Anna', anna)}`);
+
+    // A bot scored the elimination that ended the match.
+    expect(scored).toBe(true);
+    expect(scoreboard).toMatchObject({
+      mode: 'tdm',
+      phase: 'scoreboard',
+      arena: firstArena,
+      scoreLimit: 1,
+    });
+    expect([0, 1]).toContain(winner);
+    expect(scoreboard?.teamScores[winner]).toBe(1);
+    expect(feed.some(([actor]) => isBot(actor))).toBe(true);
+    // Anna saw the bots attack, and saw them move about as far as they did.
+    expect(flashes).toBeGreaterThan(0);
+    expect(seen.filter((p) => p.metres > 3).length).toBeGreaterThanOrEqual(5);
+    expect(totalMetres(seen)).toBeGreaterThan(totalMetres(walked) * 0.8);
+    expect(gap).toBeLessThan(0.1);
+    // Then the next arena: Anna in it, the bots moving again.
+    expect(nextLive).toBe(true);
+    expect(fromCentre).toBeLessThan(arena?.radius ?? 0);
+    expect(seenNext.filter((p) => p.metres > 3).length).toBeGreaterThanOrEqual(5);
+    // Small snapshots; no closes, bot errors or dropped commands.
+    expect(a.snapshots.count).toBeGreaterThan(300);
+    expect(a.snapshots.max).toBeLessThan(400);
+    expect(a.closes).toEqual([]);
+    expect(room.stats.botErrors).toBe(0);
+    expect(room.stats.commandsDropped).toBe(0);
+    expect(anna.errors.p99).toBeLessThan(0.25);
   } finally {
     for (const c of clients) c.client.close();
     await ts.stop();

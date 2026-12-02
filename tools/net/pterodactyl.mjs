@@ -335,7 +335,7 @@ export function createPanelClient(options) {
       const summary = opts.rawSummary ?? describeBody(opts.raw ?? opts.body);
       log(`  → ${method} ${isPanel ? url : shown}${summary}`);
       const sim = options.simulate?.(method, url, opts.body ?? opts.raw) ?? { status: 204 };
-      if (sim.status >= 400) {
+      if (sim.status >= 400 && !opts.noRetry?.includes(sim.status)) {
         throw explain(sim.status, method, shown, errorDetail(sim.json), false);
       }
       return { status: sim.status, json: sim.json ?? null };

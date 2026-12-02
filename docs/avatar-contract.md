@@ -22,7 +22,7 @@ node tools/net/avatar-check.mjs path/to/avatar.glb
 | Units and axes | Metres, +Y up, facing +Z (the glTF convention). |
 | Height | 1.80 m standing, feet at y = 0, centred on the origin. |
 | Head line-up | Head centre at 1.68 m standing (`idle`) and 1.05 m crouched (`crouch_idle`), ± 6 cm. |
-| Skeleton | One skin, at most 64 bones, Mixamo bone names. |
+| Skeleton | One armature, at most 64 bones, Mixamo bone names. |
 | Sockets | An empty called `hand_r` for the weapon and one called `head` for the nameplate. |
 | Materials | At most 2. One is called `tint`: it takes the team colour. |
 | Triangles | At most 10,000, plus a far version of at most 2,500, used past 50 m. |
@@ -54,14 +54,15 @@ The server does not use the mesh for hits. Each player has two fixed hit volumes
 The capsule covers 0 to 1.52 m standing and 0 to 1.14 m crouched. Its top leans 4 cm forward.
 
 Players aim at what they see, so the drawn head must sit where the head sphere is. The checker finds
-the head centre (the middle of every vertex weighted mostly to `Head` or its children). It checks it at
-the start of `idle` (1.68 m ± 6 cm) and of `crouch_idle` (1.05 m ± 6 cm). For a 1.80 m character with a
-normal head, `idle` usually passes as is. For `crouch_idle`, choose or adjust a crouch deep enough that
-the head comes down to about 1.05 m.
+the head centre: the middle of the box around every vertex weighted mostly to `Head` or a bone under
+it. It checks it at the start of `idle` (1.68 m ± 6 cm) and of `crouch_idle` (1.05 m ± 6 cm). For a
+1.80 m character with a normal head, `idle` usually passes as is. For `crouch_idle`, choose or adjust
+a crouch deep enough that the head comes down to about 1.05 m.
 
 ## Skeleton and bone names
 
-Use one armature with one skin, and at most 64 bones. Name the bones as Mixamo does. The checker
+Use one armature with at most 64 bones, and skin every mesh to it. Several skins over the same bones
+are fine: meshopt compression splits the skin per mesh. Name the bones as Mixamo does. The checker
 accepts the names with or without the `mixamorig:` prefix (also `mixamorig1:` and so on).
 
 These 16 bones are required:
@@ -93,7 +94,7 @@ Sockets are empties (Blender: Add > Empty) parented to a bone. The game finds th
   character faces and its +Z points up. The checker wants +Z within 20° of straight ahead in `ads`.
 - **`head`** carries the nameplate. Parent it to `Head`. Put it just above the top of the head.
 
-Each socket name must appear once in the file.
+Each socket name must appear once in the file. No other object or mesh may use it.
 
 ## Materials and the team tint
 
@@ -179,29 +180,47 @@ Try these in order:
 
 ## Running the checker
 
-Run it from the repository root:
+Run it from the repository root. It takes one or more files:
 
 ```sh
-node tools/net/avatar-check.mjs avatars/one.glb avatars/two.glb
-node tools/net/avatar-check.mjs --json avatars/one.glb
+node tools/net/avatar-check.mjs path/to/boilermaker.glb
+node tools/net/avatar-check.mjs packages/saltline/public/avatars/*.glb
+node tools/net/avatar-check.mjs --json path/to/boilermaker.glb
 ```
 
-It prints one table per file, with a line per rule:
+It prints one table per file, with a line per check. This file has a 2048 atlas and no `reload`
+clip:
 
 ```text
-avatar-check: avatars/one.glb
-  PASS  file          File: GLB, at most 2 MB              1.24 MB
-  FAIL  texture       One texture atlas, <= 1024, WebP/KTX2  2048x2048 WebP: too big
+avatar-check: path/to/boilermaker.glb
+  PASS  file         File: GLB, at most 2 MB                     1.24 MB
+  PASS  extensions   Extensions the game can load                EXT_texture_webp
+  FAIL  texture      One texture atlas, <= 1024, WebP/KTX2       2048x2048 WebP: too big
         fix: Scale the atlas to 1024 x 1024 or smaller before export.
-  ...
-  FAIL  2 of 18 checks failed
+  PASS  skeleton     One skeleton, at most 64 bones              52 bones
+  PASS  bones        Mixamo bone names                           all 16 required bones
+  PASS  height       Height 1.80 m (1.71 to 1.89)                1.80 m
+  PASS  origin       Feet at y = 0, centred on the origin        feet at y = 0.00 m, centre at x 0.00, z 0.04
+  PASS  axes         +Y up, facing +Z                            up +Y, facing +Z
+  PASS  sockets      Sockets hand_r and head                     hand_r under RightHand, head under Head
+  PASS  aim          hand_r points ahead in ads                  barrel 0 deg off ahead, top 0 deg off up
+  PASS  materials    At most 2 materials, one named tint         tint, skin
+  PASS  triangles    At most 10,000 triangles                    8,412 triangles
+  PASS  far          Far version: _far, at most 2,500 triangles  2,104 triangles in Body_far
+  FAIL  clips        All 12 clips                                missing reload
+        fix: Name each Blender action exactly as in the clip list; export with Mode: Actions.
+  PASS  in-place     walk, sprint, crouch_walk in place          hips travel: walk 0.00 m, sprint 0.00 m, crouch_walk 0.00 m
+  PASS  head-stand   Head centre 1.68 m in idle                  1.68 m; 1.62 to 1.74 passes
+  PASS  head-crouch  Head centre 1.05 m in crouch_idle           1.05 m; 0.99 to 1.11 passes
+  FAIL  2 of 17 checks failed
 ```
 
 - **PASS** means the rule holds. **FAIL** means it doesn't; the `fix:` line says what to change.
-- **SKIP** means a rule couldn't be checked because something it needs failed first. Fix the failures
-  and run again.
-- `--json` prints the same results as JSON, for scripts.
-- The exit code is 0 when every file passes, 1 when any check fails, and 2 for bad arguments.
+- **SKIP** means a check couldn't run because something it needs is missing. For example, `aim`
+  skips when there is no `hand_r`. Fix the failures and run again.
+- `--json` prints the same results as JSON, for scripts. `--help` prints the usage.
+- The exit code is 0 when every file passes, 1 when any check fails or a file can't be read, and 2
+  for bad arguments.
 
 ## Where the files go
 

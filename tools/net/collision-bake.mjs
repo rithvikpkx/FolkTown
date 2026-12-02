@@ -34,6 +34,7 @@ import {
   encodeBake,
   navWalkable,
   TERRAIN_DELTA,
+  TERRAIN_Q16,
   TERRAIN_SHUFFLE,
 } from '../../packages/sim/src/saltline/bake.ts';
 import { loadBake } from '../../packages/sim/src/saltline/world.ts';
@@ -51,7 +52,8 @@ const WAIT_MS = 300_000;
 const CHUNK = 1 << 20;
 const TOLERANCE = 1e-3;
 const WALK_STEPS = 60;
-const ENCODINGS = { shuffle: TERRAIN_SHUFFLE, delta: TERRAIN_DELTA };
+/** collision.json names for the terrain encodings; q16 needs the terrain's 16-bit range. */
+const ENCODINGS = { shuffle: TERRAIN_SHUFFLE, delta: TERRAIN_DELTA, q16: TERRAIN_Q16 };
 /** FTCB header: the terrain encoding is the u32 at byte 64 (bake.ts encodeBake). */
 const HEADER_TERRAIN_ENCODING = 64;
 
@@ -378,6 +380,11 @@ export function diffBakes(a, b) {
   if (!ta !== !tb) out.push(`terrain: ${ta ? 'present' : 'absent'} vs ${tb ? 'present' : 'absent'}`);
   else if (ta) {
     for (const k of ['x0', 'z0', 'dx', 'dz', 'nx', 'nz']) cmp(`terrain.${k}`, ta[k], tb[k]);
+    // the range is only stored by the q16 encoding: compare it when both bakes carry one
+    if (ta.q16 && tb.q16) {
+      cmp('terrain.q16.minY', ta.q16.minY, tb.q16.minY);
+      cmp('terrain.q16.maxY', ta.q16.maxY, tb.q16.maxY);
+    }
     if (ta.heights.length === tb.heights.length) {
       let count = 0;
       let max = 0;
@@ -386,10 +393,9 @@ export function diffBakes(a, b) {
       let j0 = Infinity;
       let j1 = -Infinity;
       for (let k = 0; k < ta.heights.length; k++) {
-        const d = Math.abs(ta.heights[k] - tb.heights[k]);
-        if (d === 0 || (Number.isNaN(ta.heights[k]) && Number.isNaN(tb.heights[k]))) continue;
+        if (Object.is(ta.heights[k], tb.heights[k])) continue;
         count++;
-        max = Math.max(max, d);
+        max = Math.max(max, Math.abs(ta.heights[k] - tb.heights[k]));
         const i = k % ta.nx;
         const j = Math.floor(k / ta.nx);
         i0 = Math.min(i0, i);
@@ -677,10 +683,12 @@ async function main(opts) {
     console.log(`session 2: ready in ${secs(s2.loadMs)}; identical bytes`);
   }
 
-  const variants = Object.entries(ENCODINGS).map(([name, e]) => {
-    const raw = encodeBake(data, { terrainEncoding: e });
-    return { name, raw, gz: gzipSync(raw, { level: 9 }) };
-  });
+  const variants = Object.entries(ENCODINGS)
+    .filter(([name]) => name !== 'q16' || data.terrain?.q16)
+    .map(([name, e]) => {
+      const raw = encodeBake(data, { terrainEncoding: e });
+      return { name, raw, gz: gzipSync(raw, { level: 9 }) };
+    });
   for (const v of variants) {
     const back = decodeBake(v.raw);
     if (diffBakes(data, back).length || !sameBytes(encodeBake(back, { terrainEncoding: ENCODINGS[v.name] }), v.raw))

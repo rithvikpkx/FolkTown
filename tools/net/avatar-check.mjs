@@ -110,9 +110,8 @@ const ROWS = [
   ['file', 'File: GLB, at most 2 MB'],
   ['extensions', 'Extensions the game can load'],
   ['texture', 'One texture atlas, <= 1024, WebP/KTX2'],
-  ['skeleton', 'One skin, at most 64 bones'],
+  ['skeleton', 'One skeleton, at most 64 bones'],
   ['bones', 'Mixamo bone names'],
-  ['transforms', 'Skinned meshes have no transform'],
   ['height', 'Height 1.80 m (1.71 to 1.89)'],
   ['origin', 'Feet at y = 0, centred on the origin'],
   ['axes', '+Y up, facing +Z'],
@@ -265,7 +264,6 @@ async function runChecks(bytes, report, info) {
   info.bones = joints.length;
   checkSkeleton(skins, joints, report);
   const bones = checkBones(joints, report, info);
-  checkTransforms(meshNodes, rest, report);
 
   const main = measure(mainNodes, rest);
   const far = measure(farNodes, rest);
@@ -285,7 +283,7 @@ async function runChecks(bytes, report, info) {
   checkAim(sockets.get('hand_r'), clip('ads'), report);
   checkMaterials(main, far, report, info);
   checkTriangles(main, report, info);
-  checkFar(farNodes, main, far, mainSkin, report, info);
+  checkFar(farNodes, main, far, joints, report, info);
   checkClips(clips, report);
   checkInPlace(bones.get('Hips'), clip, report);
   checkHead(mainNodes, mainSkin, bones.get('Head'), clip, rest, report, info);
@@ -369,8 +367,11 @@ function checkSkeleton(skins, joints, report) {
     );
     return;
   }
+  // Several skins over the same bones are fine: gltf-transform's quantize makes one per mesh.
   const problems = [];
-  if (skins.length > 1) problems.push(`${skins.length} skins`);
+  if (skins.some((skin) => !sameSkeleton(skin, joints))) {
+    problems.push(`${skins.length} skins with different bones`);
+  }
   if (joints.length > LIMITS.maxBones) problems.push(`${joints.length} bones`);
   if (problems.length > 0) {
     report.fail(
@@ -382,7 +383,15 @@ function checkSkeleton(skins, joints, report) {
     );
     return;
   }
-  report.pass('skeleton', `${joints.length} bones`);
+  const shared = skins.length > 1 ? ` (${skins.length} skins, one skeleton)` : '';
+  report.pass('skeleton', `${joints.length} bones${shared}`);
+}
+
+/** True when every joint of `skin` is one of `joints` (the main mesh's bones). */
+function sameSkeleton(skin, joints) {
+  if (!skin) return false;
+  const known = new Set(joints);
+  return skin.listJoints().every((joint) => known.has(joint));
 }
 
 /** Maps stripped bone names to joint nodes, and fills the bone-name row. */
@@ -406,7 +415,8 @@ function checkBones(joints, report, info) {
     problems.push(`missing ${missing.join(', ')}`);
     for (const name of missing) {
       const near = joints.find((joint) => looseName(joint.getName()) === looseName(name));
-      if (near) renames.push(`"${near.getName()}" to "${name}"`);
+      const prefix = near?.getName().match(MIXAMO_PREFIX)?.[0] ?? '';
+      if (near) renames.push(`"${near.getName()}" to "${prefix}${name}"`);
     }
   }
   if (duplicates.size > 0) problems.push(`duplicate names: ${[...duplicates].join(', ')}`);
@@ -422,24 +432,6 @@ function checkBones(joints, report, info) {
   }
   report.pass('bones', `all ${REQUIRED_BONES.length} required bones`);
   return bones;
-}
-
-function checkTransforms(meshNodes, rest, report) {
-  const skinned = meshNodes.filter((node) => node.getSkin());
-  if (skinned.length === 0) {
-    report.skip('transforms', 'no skinned meshes');
-    return;
-  }
-  const moved = skinned.filter((node) => !isIdentity(rest(node)));
-  if (moved.length > 0) {
-    report.fail(
-      'transforms',
-      `${moved.map((node) => node.getName() || '(unnamed)').join(', ')} has a transform`,
-      "Select the mesh in Blender, apply its transforms (Ctrl+A > All Transforms) and export again.",
-    );
-    return;
-  }
-  report.pass('transforms', `${skinned.length} skinned mesh${skinned.length === 1 ? '' : 'es'}`);
 }
 
 function checkHeight(main, report, info) {
@@ -481,9 +473,9 @@ function checkHeight(main, report, info) {
 }
 
 function checkAxes(bones, rest, report) {
-  const needed = ['Hips', 'Head', 'LeftArm', 'RightArm'];
-  if (!needed.every((name) => bones.has(name))) {
-    report.skip('axes', `needs the ${needed.join(', ')} bones`);
+  const missing = ['Hips', 'Head', 'LeftArm', 'RightArm'].filter((name) => !bones.has(name));
+  if (missing.length > 0) {
+    report.skip('axes', `needs the ${missing.join(', ')} bone${missing.length > 1 ? 's' : ''}`);
     return;
   }
   const at = (name) => translationOf(rest(bones.get(name)));
@@ -519,11 +511,14 @@ function checkSockets(nodes, root, report) {
   const found = new Map();
   const problems = [];
   const hints = [];
+  const bones = new Set(root.listSkins().flatMap((skin) => skin.listJoints()));
+  // Only empties can be near misses: renaming a bone or a mesh to a socket name breaks it.
+  const empties = nodes.filter((node) => !bones.has(node) && !node.getMesh());
   for (const [name, bone] of Object.entries(SOCKETS)) {
     const matches = nodes.filter((node) => node.getName() === name);
     const meshClash = root.listMeshes().some((mesh) => mesh.getName() === name);
     if (matches.length === 0) {
-      const near = nodes.find((node) => looseName(node.getName()).includes(looseName(name)));
+      const near = empties.find((node) => looseName(node.getName()).includes(looseName(name)));
       problems.push(`no ${name}`);
       hints.push(
         near
@@ -597,9 +592,7 @@ function checkMaterials(main, far, report, info) {
   if (![...all].some(isTint)) {
     const near = names.find((name) => looseName(name).includes(TINT_MATERIAL));
     problems.push('no material named tint');
-    hints.push(
-      near ? `Rename "${near}" to "tint".` : 'Name the team-colour material "tint".',
-    );
+    hints.push(near ? `Rename "${near}" to "tint".` : 'Name the team-colour material "tint".');
   } else {
     if (main.vertices > 0 && ![...main.materials].some(isTint)) {
       problems.push('the full mesh does not use tint');
@@ -628,7 +621,7 @@ function checkTriangles(main, report, info) {
   }
 }
 
-function checkFar(farNodes, main, far, mainSkin, report, info) {
+function checkFar(farNodes, main, far, joints, report, info) {
   info.farTriangles = far.triangles;
   if (farNodes.length === 0) {
     report.fail(
@@ -645,7 +638,7 @@ function checkFar(farNodes, main, far, mainSkin, report, info) {
     problems.push(`${far.triangles.toLocaleString('en-US')} triangles`);
     hints.push('Reduce the far version to 2,500 triangles or fewer.');
   }
-  if (mainSkin && farNodes.some((node) => node.getSkin() !== mainSkin)) {
+  if (joints.length > 0 && farNodes.some((node) => !sameSkeleton(node.getSkin(), joints))) {
     problems.push('not skinned to the main armature');
     hints.push('Skin the far version to the same armature as the full mesh.');
   }
@@ -689,7 +682,10 @@ function checkClips(clips, report) {
     );
     return;
   }
-  report.pass('clips', `all ${REQUIRED_CLIPS.length}${extra.length > 0 ? ` (+${extra.length} extra)` : ''}`);
+  report.pass(
+    'clips',
+    `all ${REQUIRED_CLIPS.length}${extra.length > 0 ? ` (+${extra.length} extra)` : ''}`,
+  );
 }
 
 function checkInPlace(hips, clip, report) {
@@ -725,19 +721,25 @@ function checkInPlace(hips, clip, report) {
 }
 
 function checkHead(mainNodes, skin, headBone, clip, rest, report, info) {
-  const centre = skin && headBone ? headCentre(mainNodes, skin, headBone) : null;
+  const centre = skin && headBone ? headCentre(mainNodes, headBone) : null;
   if (!centre) {
     const why = !skin ? 'no skeleton' : !headBone ? 'no Head bone' : 'no vertices on the Head bone';
     report.skip('head-stand', why);
     report.skip('head-crouch', why);
     return;
   }
-  const headAt = (world) => transformPoint(multiply(world(headBone), centre.bindToHead), centre.point);
+  const headAt = (world) => transformPoint(world(headBone), centre);
   const idle = clip('idle');
   const idleRange = idle && clipRange(idle);
   const stand = headAt(idleRange ? clipPose(idle, idleRange.start) : rest)[1];
   info.headStand = round(stand);
-  lineUp('head-stand', stand, LIMITS.standHead, idleRange ? '' : ' (rest pose: no idle clip)', report);
+  lineUp(
+    'head-stand',
+    stand,
+    LIMITS.standHead,
+    idleRange ? '' : ' (rest pose: no idle clip)',
+    report,
+  );
   const crouch = clip('crouch_idle');
   const crouchRange = crouch && clipRange(crouch);
   if (!crouchRange) {
@@ -767,22 +769,27 @@ function lineUp(id, y, target, note, report) {
 
 /**
  * The middle of the bounding box of vertices weighted mostly to the Head bone or its children,
- * in bind space, plus the Head joint's inverse bind matrix.
+ * in the Head joint's own space (bind pose). Works across several skins over the same bones.
  */
-function headCentre(mainNodes, skin, headBone) {
-  const joints = skin.listJoints();
-  const headIndex = joints.indexOf(headBone);
-  if (headIndex < 0) return null;
-  const headSet = new Set();
-  joints.forEach((joint, index) => {
-    if (joint === headBone || hasAncestor(joint, (p) => p === headBone)) headSet.add(index);
-  });
+function headCentre(mainNodes, headBone) {
   const box = emptyBox();
   const p = [0, 0, 0];
+  const q = [0, 0, 0];
   const j4 = [0, 0, 0, 0];
   const w4 = [0, 0, 0, 0];
   for (const node of mainNodes) {
-    if (node.getSkin() !== skin) continue;
+    const skin = node.getSkin();
+    const joints = skin ? skin.listJoints() : [];
+    const headIndex = joints.indexOf(headBone);
+    if (headIndex < 0) continue;
+    const headSet = new Set();
+    for (const [index, joint] of joints.entries()) {
+      if (joint === headBone || hasAncestor(joint, (parent) => parent === headBone)) {
+        headSet.add(index);
+      }
+    }
+    const ibm = skin.getInverseBindMatrices();
+    const toHead = ibm ? ibm.getElement(headIndex, new Array(16).fill(0)) : IDENTITY;
     for (const prim of node.getMesh().listPrimitives()) {
       const position = prim.getAttribute('POSITION');
       const sets = influenceSets(prim);
@@ -800,16 +807,12 @@ function headCentre(mainNodes, skin, headBone) {
             }
           }
         }
-        if (headSet.has(best)) expand(box, position.getElement(v, p));
+        if (headSet.has(best)) expand(box, transformPoint(toHead, position.getElement(v, p), q));
       }
     }
   }
   if (box.count === 0) return null;
-  const ibm = skin.getInverseBindMatrices();
-  return {
-    point: [0, 1, 2].map((i) => (box.min[i] + box.max[i]) / 2),
-    bindToHead: ibm ? ibm.getElement(headIndex, new Array(16).fill(0)) : [...IDENTITY],
-  };
+  return [0, 1, 2].map((i) => (box.min[i] + box.max[i]) / 2);
 }
 
 /** Rest-pose bounds, triangle count and materials of a group of mesh nodes. */
@@ -1123,7 +1126,11 @@ export async function main(argv, io = {}) {
 
 function unreadable(error) {
   const report = createReport();
-  report.fail('file', `cannot read the file: ${error?.code ?? messageOf(error)}`, 'Check the path.');
+  report.fail(
+    'file',
+    `cannot read the file: ${error?.code ?? messageOf(error)}`,
+    'Check the path.',
+  );
   report.skipRest('the file could not be read');
   return { ok: false, checks: report.checks, info: { bytes: 0 } };
 }
@@ -1263,10 +1270,6 @@ function translationOf(m) {
   return [m[12], m[13], m[14]];
 }
 
-function isIdentity(m, epsilon = 1e-4) {
-  return m.every((value, i) => Math.abs(value - IDENTITY[i]) <= epsilon);
-}
-
 function slerp(a, b, u) {
   let [bx, by, bz, bw] = b;
   let cos = a[0] * bx + a[1] * by + a[2] * bz + a[3] * bw;
@@ -1337,7 +1340,7 @@ function expand(box, p) {
 }
 
 function clamp(value, lo, hi) {
-  return value < lo ? lo : value > hi ? hi : value;
+  return Math.min(Math.max(value, lo), hi);
 }
 
 function degrees(radians) {

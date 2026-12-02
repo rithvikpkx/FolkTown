@@ -58,7 +58,7 @@ Checked on 1 December 2026. The server details are from the first deploys, on 2 
   - The target, `cloudflare`: Cloudflare proxies `play.<domain>` on port 443 to the server's port, through an Origin Rule, with an origin certificate on the server. Cloudflare proxies WebSockets on every plan. The panel's Domains tab (`domains`) is the fallback.
 - No transfer limit is documented. Each person receives about 11.3 KB/s, so a full room of 16 people uses about 1.5 Mbit/s, or about 0.7 GB an hour.
 - The node's CPU is shared with other servers, and a Tick costs far more there. In a 15-minute soak against the live server, 15 bot clients gave an average Tick of 1.345 ms, over the 1 ms budget, with 1.43% of Ticks late or skipped. Per player, that is about 13 times the cost on an Apple M5 Pro, though still only about 8% of one core, and everything players notice stayed within budget (`docs/known-gaps.md`, row 103). DanBot's FAQ (updated 25 November 2026) still says the gaming nodes have "no ETA on their return", although this server exists and runs the game.
-- One server, no redundancy. A deploy restarts it, but the Rooms survive: the old process saves them as it drains, the new one restores them, and players come back to the same Room, Seat and score after a few seconds. A crash or a force-stop loses them (`docs/known-gaps.md`, row 76).
+- One server, no redundancy. A deploy restarts it, but the Rooms survive: the old process saves them as it drains, the new one restores them, and players come back to the same Room, Seat and score after about 12 s. A crash or a force-stop loses them (`docs/known-gaps.md`, row 76).
 
 Alternatives looked at:
 

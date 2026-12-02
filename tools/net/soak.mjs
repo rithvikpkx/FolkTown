@@ -54,7 +54,8 @@
  *   --no-fight          the bots move about but never fire
  *   --seed N            seeds the bots' behaviour and the lag jitter, default 1
  *
- * Output: a progress line each minute, then every check and some information.
+ * Output: a progress line each minute (with the server's tick phases and runtime figures under it
+ * when its /metrics has them), then every check and some information.
  *   --json              prints the results as one JSON object (progress goes to stderr)
  *   -v, --verbose       a progress line every 10 s, and the local server's log
  *
@@ -70,6 +71,11 @@
  * tick p99 is the worst minute's p99. When the time isn't whole minutes, the last reading is
  * added as one more minute; in a run under a minute it includes the end of the warm-up. Late ticks
  * are (late + skipped) / (ticks + skipped) over the measured time. Memory is the peak rssBytes.
+ * Where the server reports them, the tick's phases (sim, bots, snapshots, sends, other) and its
+ * runtime figures are information, not checks: a phase's average is the mean of the minutes'
+ * averages, its p99 the worst minute's, and its slow figure (its mean over the ticks at or above
+ * the tick p99) the mean of the minutes'; event-loop delay is the worst server minute's, and GC
+ * pauses are counted over the server minutes that ended during the run.
  * Traffic is counted by each bot: the WebSocket messages it sent and received over the measured
  * time (payload bytes, without framing), averaged over the bots; the busiest bot and the server's
  * own count are reported alongside. The prediction errors are every bot's error at each snapshot
@@ -100,6 +106,13 @@ import {
 import { loadCollisionWorld } from '../../packages/server/src/world.ts';
 import { MAX_PLAYERS } from '../../packages/shared/src/net/index.ts';
 import { Btn } from '../../packages/sim/src/saltline/index.ts';
+import {
+  phaseSummary,
+  phasesText,
+  runtimeSummary,
+  runtimeSummaryText,
+  runtimeText,
+} from './soak-stats.mjs';
 
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '../..');
 const HIFI_DIR = join(ROOT, 'packages/saltline/public/campus/hifi');
@@ -1014,6 +1027,12 @@ function evaluate(run) {
     check('server tick avg', null, '-', `≤ ${BUDGET.tickAvgMs} ms`, noMetrics);
     check('server tick p99', null, '-', `≤ ${BUDGET.tickP99Ms} ms`, noMetrics);
   }
+  // Where the tick's time goes, and the server's runtime: information, when /metrics has them.
+  const phases = phaseSummary(windows.map((s) => s.m.ticks));
+  const runtime = runtimeSummary(
+    m0?.runtime ?? null,
+    withM.map((s) => s.m.runtime),
+  );
   let late = null;
   if (serverSide) {
     const count = mEnd.ticks.count - m0.ticks.count;
@@ -1219,7 +1238,7 @@ function evaluate(run) {
   if (info.eliminations === 0 && opt.fight && secs >= 60) {
     warnings.push('no eliminations: the bots never fought');
   }
-  return { checks, warnings, info, tick, late, traffic, memory, errors, secs };
+  return { checks, warnings, info, tick, phases, runtime, late, traffic, memory, errors, secs };
 }
 
 // ---------------------------------------------------------------------------------------------
@@ -1398,6 +1417,11 @@ async function main() {
         `closes ${closes}`,
       );
       out(`  ${clock(sample.t)}  ${parts.join(', ')}`);
+      const indent = ' '.repeat(clock(sample.t).length + 4);
+      const phaseLine = phasesText(m?.ticks?.phases);
+      if (phaseLine !== '') out(`${indent}phases avg/p99/slow ms: ${phaseLine}`);
+      const runtimeLine = runtimeText(m?.runtime);
+      if (runtimeLine !== '') out(`${indent}${runtimeLine}`);
       printed = {
         t: sample.t,
         bytesIn: sample.bytesIn,
@@ -1486,6 +1510,8 @@ async function main() {
         budget: BUDGET,
         checks: res.checks,
         tick: res.tick,
+        phases: res.phases,
+        runtime: res.runtime,
         late: res.late,
         traffic: res.traffic,
         memory: res.memory,
@@ -1498,6 +1524,7 @@ async function main() {
           ticks: s.m?.ticks ?? null,
           players: s.m?.players ?? null,
           rssBytes: s.m?.rssBytes ?? null,
+          runtime: s.m?.runtime ?? null,
         })),
       }),
     );
@@ -1524,6 +1551,16 @@ async function main() {
         `at most; loop ${i.loopFps.toFixed(1)} fps, busy ${(i.loopBusy * 100).toFixed(0)} %; event-loop ` +
         `lag p99 ${i.eventLoopLagP99Ms.toFixed(1)} ms, max ${i.eventLoopLagMaxMs.toFixed(0)} ms`,
     );
+    if (res.phases !== null) {
+      out(
+        `  server tick phases, avg/p99/slow ms over ${res.tick.minutes} min: ` +
+          phasesText(res.phases),
+      );
+    }
+    if (res.runtime !== null) out(`  server runtime: ${runtimeSummaryText(res.runtime)}`);
+    if (res.phases === null && res.runtime === null && res.tick !== null) {
+      out("  server tick phases and runtime: not in this server's /metrics");
+    }
     if (i.serverDropped !== undefined) {
       out(
         `  server: dropped ${i.serverDropped}; closed ${fmtCounts(i.serverClosed)}; refused ` +

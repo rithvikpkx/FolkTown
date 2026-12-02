@@ -93,7 +93,8 @@ export class LagComp {
 
   /** Forgets a slot's history, for a seat taken by someone new. */
   clearSeat(slot: number): void {
-    for (let r = 0; r < LAG_RING_TICKS; r++) ((this.ring[r] as HitPose[])[slot] as HitPose).alive = false;
+    for (let r = 0; r < LAG_RING_TICKS; r++)
+      ((this.ring[r] as HitPose[])[slot] as HitPose).alive = false;
   }
 
   /** Forgets everything. */
@@ -105,12 +106,13 @@ export class LagComp {
 
   /**
    * The view tick a rewind at tick `now` (the tick being stepped) uses: no newer than the newest
-   * recorded tick, no older than `now - MAX_REWIND_TICKS` or the oldest recorded tick.
+   * recorded tick, no older than `now - MAX_REWIND_TICKS` or the oldest tick still held.
    */
   clampView(viewTick: number, now: number): number {
     const hi = this.newest;
     let lo = now - MAX_REWIND_TICKS;
-    if (lo < this.oldest) lo = this.oldest;
+    const floor = this.floorTick();
+    if (lo < floor) lo = floor;
     if (lo > hi) lo = hi;
     let v = viewTick;
     if (!(v <= hi)) v = hi; // also NaN
@@ -134,7 +136,8 @@ export class LagComp {
     if (this.newest < 0) return clearTail(out, 0);
     const v = this.clampView(viewTick, now);
     let a = Math.floor(v / SNAPSHOT_INTERVAL_TICKS) * SNAPSHOT_INTERVAL_TICKS;
-    if (a < this.oldest) a = this.oldest;
+    const floor = this.floorTick();
+    if (a < floor) a = floor;
     let b = a + SNAPSHOT_INTERVAL_TICKS;
     if (b > this.newest) b = this.newest;
     let alpha = b > a ? (v - a) / (b - a) : 0;
@@ -142,7 +145,7 @@ export class LagComp {
     else if (alpha > 1) alpha = 1;
     const rowA = this.row(a);
     const rowB = this.row(b);
-    if (!rowA || !rowB) return 0;
+    if (!rowA || !rowB) return clearTail(out, 0);
 
     let n = 0;
     for (let slot = 0; slot < MAX_PLAYERS; slot++) {
@@ -159,6 +162,11 @@ export class LagComp {
       n++;
     }
     return clearTail(out, n);
+  }
+
+  /** The oldest tick still in the ring. */
+  private floorTick(): number {
+    return Math.max(this.newest - (LAG_RING_TICKS - 1), this.oldest);
   }
 
   private row(tick: number): HitPose[] | null {

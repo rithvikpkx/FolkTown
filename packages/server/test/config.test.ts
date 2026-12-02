@@ -11,7 +11,7 @@ import {
   loadDotEnv,
   originAllowed,
 } from '../src/config.ts';
-import { clientIp, parseAddressList } from '../src/ip.ts';
+import { clientIp, ipKey, parseAddressList } from '../src/ip.ts';
 
 describe('loadConfig', () => {
   it('uses defaults for an empty environment', () => {
@@ -22,6 +22,33 @@ describe('loadConfig', () => {
     expect(c.trustedProxies).toEqual([]);
     expect(c.metricsToken).toBe('');
     expect(c.botFill).toBe(8);
+    expect(c.awayTimeoutMs).toBe(120_000);
+    expect(c.clientBuilds).toEqual([]);
+    expect(c.tlsCertFile).toBeNull();
+    expect(c.tlsKeyFile).toBeNull();
+    expect(c.maxConnections).toBe(200);
+    expect(c.maxSocketsPerIp).toBe(32);
+    expect(c.maxJoinsPerIp).toBe(10);
+  });
+
+  it('resolves TLS files against the base folder and needs both', () => {
+    const c = loadConfig(
+      { TLS_CERT_FILE: 'origin-cert.pem', TLS_KEY_FILE: '/etc/key.pem' },
+      '/home/container',
+    );
+    expect(c.tlsCertFile).toBe('/home/container/origin-cert.pem');
+    expect(c.tlsKeyFile).toBe('/etc/key.pem');
+    expect(() => loadConfig({ TLS_CERT_FILE: 'a.pem' })).toThrow(ConfigError);
+    expect(() => loadConfig({ TLS_KEY_FILE: 'a.pem', TLS_CERT_FILE: ' ' })).toThrow(ConfigError);
+    expect(loadConfig({ COLLISION_DIR: 'bake' }, '/srv').collisionDir).toBe('/srv/bake');
+  });
+
+  it('reads the away timeout and the accepted client builds', () => {
+    const c = loadConfig({ AWAY_TIMEOUT_S: '300', CLIENT_BUILDS: 'abc1234, def5678-dirty' });
+    expect(c.awayTimeoutMs).toBe(300_000);
+    expect(c.clientBuilds).toEqual(['abc1234', 'def5678-dirty']);
+    expect(() => loadConfig({ AWAY_TIMEOUT_S: '5' })).toThrow(ConfigError);
+    expect(() => loadConfig({ CLIENT_BUILDS: 'bad build' })).toThrow(ConfigError);
   });
 
   it("prefers Pterodactyl's SERVER_PORT over PORT", () => {
@@ -119,5 +146,28 @@ describe('clientIp', () => {
     expect(clientIp('10.1.2.3', 'garbage', trusted)).toBe('10.1.2.3');
     expect(clientIp('10.1.2.3', '173.245.48.5', trusted)).toBe('173.245.48.5');
     expect(clientIp(undefined, undefined, trusted)).toBe('');
+  });
+
+  it('uses CF-Connecting-IP from a trusted peer when X-Forwarded-For is missing', () => {
+    expect(clientIp('173.245.48.9', undefined, trusted, '198.51.100.8')).toBe('198.51.100.8');
+    expect(clientIp('173.245.48.9', 'junk', trusted, ['2001:db8::8'])).toBe('2001:db8::8');
+    expect(clientIp('173.245.48.9', '198.51.100.7', trusted, '198.51.100.8')).toBe(
+      '198.51.100.7',
+    );
+    expect(clientIp('203.0.113.9', undefined, trusted, '198.51.100.8')).toBe('203.0.113.9');
+    expect(clientIp('173.245.48.9', undefined, trusted, 'nonsense')).toBe('173.245.48.9');
+  });
+});
+
+describe('ipKey', () => {
+  it('keeps IPv4 addresses and groups IPv6 by /64', () => {
+    expect(ipKey('198.51.100.7')).toBe('198.51.100.7');
+    expect(ipKey('2001:db8:aa:bb:1:2:3:4')).toBe('2001:db8:aa:bb::/64');
+    expect(ipKey('2001:db8:aa:bb::9')).toBe('2001:db8:aa:bb::/64');
+    expect(ipKey('2001:db8::1')).toBe('2001:db8:0:0::/64');
+    expect(ipKey('::1')).toBe('0:0:0:0::/64');
+    expect(ipKey('64:ff9b::198.51.100.7')).toBe('64:ff9b:0:0::/64');
+    expect(ipKey('fe80::1%eth0')).toBe('fe80:0:0:0::/64');
+    expect(ipKey('')).toBe('');
   });
 });

@@ -161,7 +161,10 @@ export function buildCollisionWorld(
   };
 }
 
-/** A room needs nav, spawn points and at least one usable arena. */
+/** The wire's arena id (`MatchInfo.arena`): the match message must carry it unchanged. */
+const ARENA_ID = /^[a-z0-9-]{1,32}$/;
+
+/** A room needs nav, spawn points and at least one usable arena, with ids the wire can carry. */
 function checkLevel(level: BakeLevel | null): BakeLevel {
   if (!level) throw new CollisionWorldError(`${COLLISION_BAKE_FILE} carries no level data`);
   if (!level.nav) throw new CollisionWorldError(`${COLLISION_BAKE_FILE} carries no nav grid`);
@@ -170,6 +173,13 @@ function checkLevel(level: BakeLevel | null): BakeLevel {
   }
   if (!level.arenas.some((a) => a.usable)) {
     throw new CollisionWorldError(`${COLLISION_BAKE_FILE} carries no usable arena`);
+  }
+  for (const a of level.arenas) {
+    if (a.usable && !ARENA_ID.test(a.id)) {
+      throw new CollisionWorldError(
+        `${COLLISION_BAKE_FILE}: arena id ${JSON.stringify(a.id)} is not 1–32 of a-z, 0-9 and -`,
+      );
+    }
   }
   return level;
 }

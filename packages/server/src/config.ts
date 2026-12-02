@@ -1,12 +1,14 @@
 import { existsSync, readFileSync } from 'node:fs';
-import { join } from 'node:path';
+import { join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { parseEnv } from 'node:util';
 import { parseAddressList } from './ip.ts';
 
 /**
- * Server settings. Precedence: environment variables, then `.env` in the working directory
- * (see `loadDotEnv`), then the defaults below.
+ * Server settings. Precedence: environment variables, then `.env` in the base folder (see
+ * `loadDotEnv`), then the defaults below. The base folder is the bundle's own folder
+ * (`/home/container` on DanBot), or the working directory when running from source; `.env`,
+ * relative paths and the default collision files are looked up there.
  *
  * On DanBot the AIO startup command runs without a shell, so `VAR=value node …` doesn't work
  * there; the deploy script writes `.env` instead.
@@ -27,8 +29,15 @@ export interface Config {
   maxRooms: number;
   /** Rooms are topped up with server bots to this many players. */
   botFill: number;
+  /** A seat away (or connected without sending commands) this long is closed with 4006. */
+  awayTimeoutMs: number;
+  /** Build ids a hello may carry; empty accepts any build. A miss closes with 4002. */
+  clientBuilds: readonly string[];
   /** Folder holding `collision.bin.gz` and `collision.json`. */
   collisionDir: string;
+  /** Absolute paths of the TLS certificate and key (both or neither); null serves plain ws. */
+  tlsCertFile: string | null;
+  tlsKeyFile: string | null;
 }
 
 export type Env = Record<string, string | undefined>;
@@ -84,14 +93,23 @@ function list(env: Env, key: string): string[] | undefined {
 }
 
 const ORIGIN_RE = /^https?:\/\/(?:[a-z0-9*-]+\.)*[a-z0-9*-]+(?::\d{1,5})?$/;
+const BUILD_RE = /^[A-Za-z0-9._+-]{1,64}$/;
 
-function defaultCollisionDir(cwd: string): string {
-  if (existsSync(join(cwd, 'collision.bin.gz'))) return cwd;
+function defaultCollisionDir(baseDir: string): string {
+  if (existsSync(join(baseDir, 'collision.bin.gz'))) return baseDir;
   return fileURLToPath(new URL('../../saltline/public/campus/hifi/', import.meta.url));
 }
 
-/** Reads the settings from `env`. Throws `ConfigError` for anything unusable. */
-export function loadConfig(env: Env = process.env, cwd: string = process.cwd()): Config {
+function path(env: Env, key: string, baseDir: string): string | null {
+  const raw = env[key]?.trim();
+  return raw ? resolve(baseDir, raw) : null;
+}
+
+/**
+ * Reads the settings from `env`; relative paths resolve against `baseDir`. Throws `ConfigError`
+ * for anything unusable.
+ */
+export function loadConfig(env: Env = process.env, baseDir: string = process.cwd()): Config {
   const allowedOrigins = list(env, 'ALLOWED_ORIGINS') ?? [...DEFAULT_ORIGINS];
   for (const o of allowedOrigins) {
     if (!ORIGIN_RE.test(o)) {
@@ -106,6 +124,17 @@ export function loadConfig(env: Env = process.env, cwd: string = process.cwd()):
   } catch (e) {
     throw new ConfigError(`TRUSTED_PROXIES: ${(e as Error).message}`);
   }
+  const clientBuilds = list(env, 'CLIENT_BUILDS') ?? [];
+  for (const b of clientBuilds) {
+    if (!BUILD_RE.test(b)) {
+      throw new ConfigError(`CLIENT_BUILDS entry "${b}" is not a build id ([A-Za-z0-9._+-], 1-64)`);
+    }
+  }
+  const tlsCertFile = path(env, 'TLS_CERT_FILE', baseDir);
+  const tlsKeyFile = path(env, 'TLS_KEY_FILE', baseDir);
+  if ((tlsCertFile === null) !== (tlsKeyFile === null)) {
+    throw new ConfigError('set both TLS_CERT_FILE and TLS_KEY_FILE, or neither');
+  }
   return {
     host: env.HOST?.trim() || '0.0.0.0',
     // Pterodactyl sets SERVER_PORT to the allocated port.
@@ -118,7 +147,11 @@ export function loadConfig(env: Env = process.env, cwd: string = process.cwd()):
     maxJoinsPerIp: int(env, 'MAX_JOINS_PER_IP', 10, 1, 10_000),
     maxRooms: int(env, 'MAX_ROOMS', 8, 1, 1000),
     botFill: int(env, 'BOT_FILL', 8, 0, 16),
-    collisionDir: env.COLLISION_DIR?.trim() || defaultCollisionDir(cwd),
+    awayTimeoutMs: int(env, 'AWAY_TIMEOUT_S', 120, 10, 86_400) * 1000,
+    clientBuilds,
+    collisionDir: path(env, 'COLLISION_DIR', baseDir) ?? defaultCollisionDir(baseDir),
+    tlsCertFile,
+    tlsKeyFile,
   };
 }
 

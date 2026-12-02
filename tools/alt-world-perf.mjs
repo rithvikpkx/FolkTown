@@ -29,9 +29,9 @@ await withPage([], { uncapped: true }, async ({ send, ev, logs }) => {
   res.readyMs = readyAt && Math.round(readyAt);
   await sleep(4000);
   // hitches in the first 4 s after ready (rAF gaps; the page runs uncapped): max gap, gaps over 50 / 100 ms
-  res.hitch = JSON.parse(await ev(`JSON.stringify((() => { const a = window.__ftT || [], r = ${readyAt || 0}; let max = 0, n50 = 0, n100 = 0, sum = 0;
-    for (let i = 1; i < a.length; i++) { if (a[i] < r || a[i] > r + 4000) continue; const d = a[i] - a[i - 1]; max = Math.max(max, d); if (d > 50) { n50++; sum += d; } if (d > 100) n100++; }
-    return { max: Math.round(max), n50, n100, ms50: Math.round(sum) }; })())`));
+  res.hitch = JSON.parse(await ev(`JSON.stringify((() => { const a = window.__ftT || [], r = ${readyAt || 0}; let max = 0, n50 = 0, n100 = 0, sum = 0; const top = [];
+    for (let i = 1; i < a.length; i++) { if (a[i] < r || a[i] > r + 4000) continue; const d = a[i] - a[i - 1]; max = Math.max(max, d); if (d > 50) { n50++; sum += d; } if (d > 100) n100++; if (d > 70) top.push([Math.round(a[i - 1] - r), Math.round(d)]); }
+    return { max: Math.round(max), n50, n100, ms50: Math.round(sum), top: top.slice(0, 12) }; })())`));
   const info = JSON.parse(await ev(`JSON.stringify((() => { const h = window.__hifi || {}, hot = h.hot || {}; const m = hot.ms || {};
     return { ms: h.ms, deferred: h.deferred && h.deferred.ms, hotTotal: hot.totalMs, hotSlow: Object.entries(m).sort((a, b) => b[1] - a[1]).slice(0, 12),
       boot: window.__bootT, warm: h.warm, probes: h.probes, stream: h.stream && h.stream.stats, late: hot.late,

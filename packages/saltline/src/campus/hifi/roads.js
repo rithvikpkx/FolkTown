@@ -12,7 +12,9 @@
 //              (OSM footway=crossing ways + crossing nodes; zebra / ladder / lines styles from crossing:markings)
 //   bridges    decks interpolated between the bridge ends, slab, parapets and piers (US-231 / IN-26 overpasses)
 // Everything inside a hotspot (covers(x, z)) is left to the module.
-import { BufferGeometry, Color, Float32BufferAttribute, Group, Mesh, MeshStandardMaterial, RepeatWrapping, SRGBColorSpace, ShapeUtils, TextureLoader, Vector2, Vector3 } from 'three';
+import { BufferGeometry, Color, Float32BufferAttribute, Group, Mesh, MeshBasicMaterial, MeshStandardMaterial, RepeatWrapping, SRGBColorSpace, ShapeUtils, TextureLoader, Vector2, Vector3 } from 'three';
+
+import { emit, protoFor } from './roadfurn.js';
 
 const TILE = 128;
 const NEAR = 520, DROP = 700;
@@ -33,6 +35,11 @@ function vnoise(x, z) { // value noise in [0, 1]
 }
 const mph = (s) => { if (!s) return 0; const m = /([\d.]+)/.exec(String(s)); return m ? +m[1] * (/mph/.test(s) ? 1 : 0.62) : 0; };
 const key = (x, z) => Math.round(x * 5) + ',' + Math.round(z * 5);
+function inPoly(x, z, poly) {
+  let c = false;
+  for (let i = 0, j = poly.length - 1; i < poly.length; j = i++) { const [xi, zi] = poly[i], [xj, zj] = poly[j]; if ((zi > z) !== (zj > z) && x < ((xj - xi) * (z - zi)) / (zj - zi) + xi) c = !c; }
+  return c;
+}
 
 // ---------- geometry buffers ----------
 class Buf {
@@ -89,7 +96,9 @@ function makeMaterials(base) {
   };
   paint.customProgramCacheKey = () => 'hifi_roads_paint';
   const deck = new MeshStandardMaterial({ map: concrete.map, color: 0xc4c0b8, roughness: 0.9, metalness: 0 });
-  return { asphalt, concrete, paint, deck };
+  const furn = new MeshStandardMaterial({ vertexColors: true, roughness: 0.5, metalness: 0.35 });
+  const glow = new MeshBasicMaterial({ vertexColors: true });
+  return { asphalt, concrete, paint, deck, furn, glow };
 }
 
 // ---------- preprocessing ----------
@@ -194,7 +203,7 @@ export function buildRoads(G, zone, { terrain, covers = () => false, base } = {}
 
   // tile index: road segment -> tile of its midpoint
   const tiles = new Map(), tk = (x, z) => Math.floor(x / TILE) * 4096 + Math.floor(z / TILE);
-  const T = (x, z) => { const k = tk(x, z); let t = tiles.get(k); if (!t) tiles.set(k, (t = { k, cx: (Math.floor(x / TILE) + 0.5) * TILE, cz: (Math.floor(z / TILE) + 0.5) * TILE, segs: [], walks: [], areas: [], xw: [], bars: [], built: null })); return t; };
+  const T = (x, z) => { const k = tk(x, z); let t = tiles.get(k); if (!t) tiles.set(k, (t = { k, cx: (Math.floor(x / TILE) + 0.5) * TILE, cz: (Math.floor(z / TILE) + 0.5) * TILE, segs: [], walks: [], areas: [], xw: [], bars: [], furn: [], jx: [], built: null })); return t; };
   roads.forEach((r) => { for (let i = 0; i + 1 < r.d.length; i++) { const a = r.d[i], b = r.d[i + 1]; if (a.cov && b.cov) continue; T((a.x + b.x) / 2, (a.z + b.z) / 2).segs.push([r, i]); } });
 
   // walks
@@ -269,10 +278,85 @@ export function buildRoads(G, zone, { terrain, covers = () => false, base } = {}
     T(q.x, q.z).bars.push({ r, q, o0, o1 });
   };
   for (const n of junctions) if (n.signal) for (const a of approaches(n)) addBar(a.r, a.j, a.dir);
+  const stopAt = [];
   for (const s of stops) {
     const n = jNear(s.x, s.z, 35); if (!n || n.signal) continue;
     let best = null; for (const a of approaches(n)) { const q = a.r.d.reduce((b, c) => (Math.abs(c.s - (a.j.s - a.dir * 12)) < Math.abs(b.s - (a.j.s - a.dir * 12)) ? c : b), a.r.d[0]); const d = Math.hypot(q.x - s.x, q.z - s.z); if (!best || d < best.d) best = { a, d }; }
-    if (best && best.d < 25) addBar(best.a.r, best.a.j, best.a.dir);
+    if (best && best.d < 25) { addBar(best.a.r, best.a.j, best.a.dir); stopAt.push(best.a); }
+  }
+
+  for (const n of junctions) if (!covers(n.x, n.z)) T(n.x, n.z).jx.push(n);
+
+  // ---------- furniture placement (baked into tiles; see roadfurn.js) ----------
+  const CAMPUS = (x, z) => x > -1350 && x < 340 && z > -900 && z < 760; // main campus: acorn lamps
+  const bGrid = new Map(), BG = 32;
+  for (const c of zone.colliders || []) {
+    if (!c.poly || c.poly.length < 3) continue;
+    let x0 = 1e9, z0 = 1e9, x1 = -1e9, z1 = -1e9; for (const [x, z] of c.poly) { x0 = Math.min(x0, x); x1 = Math.max(x1, x); z0 = Math.min(z0, z); z1 = Math.max(z1, z); }
+    const e = { poly: c.poly, bb: [x0, z0, x1, z1] };
+    for (let i = Math.floor(x0 / BG); i <= Math.floor(x1 / BG); i++) for (let j = Math.floor(z0 / BG); j <= Math.floor(z1 / BG); j++) { const k = i * 8192 + j; (bGrid.get(k) || bGrid.set(k, []).get(k)).push(e); }
+  }
+  const inBldg = (x, z, pad = 0.8) => (bGrid.get(Math.floor(x / BG) * 8192 + Math.floor(z / BG)) || []).some((e) => x > e.bb[0] - pad && x < e.bb[2] + pad && z > e.bb[1] - pad && z < e.bb[3] + pad && (inPoly(x, z, e.poly) || inPoly(x + pad, z, e.poly) || inPoly(x - pad, z, e.poly) || inPoly(x, z + pad, e.poly) || inPoly(x, z - pad, e.poly)));
+  const onRoad = (x, z, pad = 0.6) => { const nr = near(x, z); return nr && nr.d < nr.r.W + pad; };
+  const lampGrid = new Map(), LG = 10;
+  const lampNear = (x, z, R) => { const cx = Math.floor(x / LG), cz = Math.floor(z / LG); for (let i = -1; i <= 1; i++) for (let j = -1; j <= 1; j++) for (const p of lampGrid.get((cx + i) * 8192 + cz + j) || []) if (Math.hypot(p[0] - x, p[1] - z) < R) return true; return false; };
+  const lampAdd = (x, z) => { const k = Math.floor(x / LG) * 8192 + Math.floor(z / LG); (lampGrid.get(k) || lampGrid.set(k, []).get(k)).push([x, z]); };
+  for (const s of zone.street || []) if (s.k === 'lamp') lampAdd(s.x, s.z); // OSM lamps (street.js draws them)
+  const furn = { acorn: 0, cobra: 0, mast: 0, stop: 0 };
+  const addF = (f) => { if (covers(f.x, f.z)) return false; f.y = hy(f.x, f.z); T(f.x, f.z).furn.push(f); furn[f.kind]++; return true; };
+  const tryLamp = (kind, x, z, dx, dz, minD) => {
+    if (lampNear(x, z, minD) || onRoad(x, z) || inBldg(x, z) || covers(x, z)) return false;
+    lampAdd(x, z); return addF({ kind, x, z, dx, dz });
+  };
+  // street lights along roads: acorns both sides (staggered) on campus streets, cobra-heads on arterials / town streets
+  roads.forEach((r, ri) => {
+    if (r.hw === 'service' || r.hw.startsWith('motorway') || r.bridge || r.len < 20) return;
+    let next = 6 + hash(ri, 3) * 12, n = 0;
+    for (const q of r.d) {
+      if (q.s < next || q.jd < 2 || q.cov) continue;
+      const camp = CAMPUS(q.x, q.z) && URBAN.has(r.hw), art = ARTERIAL.has(r.hw);
+      const kind = camp ? 'acorn' : art || r.hw === 'residential' || r.hw === 'unclassified' ? 'cobra' : null;
+      if (!kind) { next = q.s + 20; continue; }
+      const gap = camp ? 26 : art ? 46 : 80;
+      const side = camp || r.W >= 7 ? (n % 2 ? 1 : -1) : ri % 2 ? 1 : -1;
+      const off = r.W + (camp ? 1.1 : 1.4), x = q.x + side * q.nx * off, z = q.z + side * q.nz * off;
+      if (tryLamp(kind, x, z, -side * q.nx, -side * q.nz, camp ? 9 : 14)) { n++; next = q.s + gap; } else next = q.s + 4;
+    }
+  });
+  // acorn lamps along campus walks
+  walks.forEach((w, wi) => {
+    const L = w.d[w.d.length - 1].s;
+    if (L < 24 || w.W < 0.9 || w.mat !== 'concrete' || !CAMPUS(w.d[0].x, w.d[0].z)) return;
+    let next = 8 + hash(wi, 7) * 10, n = 0;
+    for (const q of w.d) {
+      if (q.s < next || q.cov) continue;
+      const side = (wi + n) % 2 ? 1 : -1, off = w.W + 0.45, x = q.x + side * q.nx * off, z = q.z + side * q.nz * off;
+      if (tryLamp('acorn', x, z, -side * q.nx, -side * q.nz, 12)) { n++; next = q.s + 28; } else next = q.s + 5;
+    }
+  });
+  // signal mast arms: far-right corner of every inbound approach, heads over the inbound lanes, facing the driver
+  const sampleAt = (r, s) => r.d.reduce((b, c) => (Math.abs(c.s - s) < Math.abs(b.s - s) ? c : b), r.d[0]);
+  for (const n of junctions) {
+    if (!n.signal) continue;
+    for (const a of approaches(n)) {
+      const { r, j, dir } = a;
+      if (r.hw === 'service' || (r.oneway && dir < 0)) continue;
+      const q = sampleAt(r, j.s), tx = dir * q.tx, tz = dir * q.tz, rx = dir * q.nx, rz = dir * q.nz;
+      const Wa = r.curb ? r.W - 0.45 : r.W, laneW = (2 * Wa) / (r.F + r.B || 1), inL = Math.min(4, r.oneway ? r.F : dir > 0 ? r.F : r.B);
+      if (!inL) continue;
+      let wp = r.W + 1.3, x = n.x + tx * (n.R + 0.8) + rx * wp, z = n.z + tz * (n.R + 0.8) + rz * wp;
+      for (let k = 0; k < 3 && onRoad(x, z, 0.4); k++) { x += rx * 1.5; z += rz * 1.5; wp += 1.5; }
+      if (onRoad(x, z, 0.3) || inBldg(x, z, 0.4)) continue;
+      const heads = []; for (let k = 0; k < inL; k++) heads.push(wp - (Wa - (k + 0.5) * laneW));
+      const len = Math.max(3, Math.min(13, Math.max(...heads) + 0.7));
+      addF({ kind: 'mast', x, z, dx: -rx, dz: -rz, len, heads: heads.filter((h) => h < len - 0.3 && h > 0.8), lit: Math.abs(tx) > Math.abs(tz) ? 0 : 2 });
+    }
+  }
+  // stop signs on the right of each stop-controlled approach, just before the stop bar
+  for (const { r, j, dir } of stopAt) {
+    const q = sampleAt(r, j.s - dir * (j.R + 3)), rx = dir * q.nx, rz = dir * q.nz, off = r.W + 0.9;
+    const x = q.x + rx * off, z = q.z + rz * off;
+    if (!onRoad(x, z, 0.3)) addF({ kind: 'stop', x, z, dx: -rx, dz: -rz });
   }
 
   // ---------- tile builder ----------
@@ -317,6 +401,7 @@ export function buildRoads(G, zone, { terrain, covers = () => false, base } = {}
         else C.v(v[0], v[1], v[2], v[3], v[4], v[5], v[6] / 2, (v[7] + w.W) / 2, tint(v[0], v[2], 1.04), v[6]);
       }
     }
+    for (const n of t.jx) junctionFill(n, A, C);
     // areas
     for (const ar of t.areas) areaFill(ar, ar.kind === 'parking' ? A : C, P, ar.kind === 'parking' ? 0.04 : 0.042, ar.kind === 'parking');
     // markings
@@ -327,10 +412,12 @@ export function buildRoads(G, zone, { terrain, covers = () => false, base } = {}
       const p = (o, l) => { const x = q.x + q.nx * o + q.tx * l, z = q.z + q.nz * o + q.tz * l; return [x, surf(r, q, x, z, o) + WOFF, z]; };
       quadP(P, p(o0, -w), p(o1, -w), p(o1, w), p(o0, w), WHITE);
     }
+    const F = new Buf(true), L = new Buf(true);
+    for (const f of t.furn) emit(F, L, protoFor(f), f.x, f.y, f.z, f.dx, f.dz);
     const g = new Group(); g.name = 'roads_tile';
-    for (const [buf, mat, name] of [[A, M.asphalt, 'asphalt'], [C, M.concrete, 'concrete'], [P, M.paint, 'markings'], [D, M.deck, 'deck']]) {
+    for (const [buf, mat, name] of [[A, M.asphalt, 'asphalt'], [C, M.concrete, 'concrete'], [P, M.paint, 'markings'], [D, M.deck, 'deck'], [F, M.furn, 'furn'], [L, M.glow, 'glow']]) {
       const geo = buf.geo(); if (!geo) continue;
-      const m = new Mesh(geo, mat); m.name = 'roads_' + name; m.receiveShadow = true; m.castShadow = name === 'deck'; m.matrixAutoUpdate = false;
+      const m = new Mesh(geo, mat); m.name = 'roads_' + name; m.receiveShadow = true; m.castShadow = name === 'deck' || name === 'furn'; m.matrixAutoUpdate = false;
       g.add(m); g.tris = (g.tris || 0) + buf.p.length / 9;
     }
     stats.tris += g.tris || 0;
@@ -392,6 +479,72 @@ export function buildRoads(G, zone, { terrain, covers = () => false, base } = {}
   }
 
   // ---------- areas (plazas, parking with stalls) ----------
+  // junction corners: between angularly adjacent arms, an asphalt fan out to a curved curb return (quadratic Bezier
+  // through the intersection of the two curb lines), so intersections get filled corners instead of grass wedges
+  function junctionFill(n, A, C) {
+    const arms = [];
+    for (const { r, j, dir } of approaches(n)) {
+      if (r.bridge) return;
+      // first sample moving away from the junction where the straight curb starts (jd >= 0.5)
+      let i0 = r.d.reduce((b, c, i) => (Math.abs(c.s - j.s) < Math.abs(r.d[b].s - j.s) ? i : b), 0), q = null;
+      for (let i = i0; i >= 0 && i < r.d.length; i -= dir) { const c = r.d[i]; if (Math.abs(c.s - j.s) > j.R + 14) break; if (c.jd >= 0.5) { q = c; break; } }
+      if (!q) return;
+      const ux = -dir * q.tx, uz = -dir * q.tz;
+      arms.push({ r, q, ux, uz, px: -uz, pz: ux, th: Math.atan2(uz, ux) });
+    }
+    if (arms.length < 2 || arms.length > 5) return;
+    arms.sort((a, b) => a.th - b.th);
+    const fanY = (x, z) => hy(x, z) + LIFT - 0.004;
+    const put = (B, x, z, isA) => { const nn = tn(x, z), y = fanY(x, z); if (isA) B.v(x, y, z, nn.x, nn.y, nn.z, x / 3.2, z / 3.2, tint2(x, z)); else B.v(x, y, z, nn.x, nn.y, nn.z, x / 2, z / 2, { r: 1, g: 1, b: 1 }, -1); };
+    const sub = (a, b, c, d = 0) => {
+      const e = Math.max(Math.hypot(b[0] - a[0], b[1] - a[1]), Math.hypot(c[0] - b[0], c[1] - b[1]), Math.hypot(a[0] - c[0], a[1] - c[1]));
+      if (e < 4 || d > 5) { const cr = (b[0] - a[0]) * (c[1] - a[1]) - (b[1] - a[1]) * (c[0] - a[0]); for (const p of cr < 0 ? [a, b, c] : [a, c, b]) put(A, p[0], p[1], true); return; }
+      const m = (p, q) => [(p[0] + q[0]) / 2, (p[1] + q[1]) / 2], ab = m(a, b), bc = m(b, c), ca = m(c, a);
+      sub(a, ab, ca, d + 1); sub(ab, b, bc, d + 1); sub(ca, bc, c, d + 1); sub(ab, bc, ca, d + 1);
+    };
+    // the arms' own mouths: node to each arm's carriageway end (between the corner fans)
+    for (const a of arms) {
+      const eL = [a.q.x + a.px * a.r.W, a.q.z + a.pz * a.r.W], eR = [a.q.x - a.px * a.r.W, a.q.z - a.pz * a.r.W];
+      sub([n.x, n.z], eR, [a.q.x, a.q.z]); sub([n.x, n.z], [a.q.x, a.q.z], eL);
+    }
+    for (let k = 0; k < arms.length; k++) {
+      const a = arms[k], b = arms[(k + 1) % arms.length];
+      let gap = b.th - a.th; if (gap <= 0) gap += Math.PI * 2;
+      if (gap < 0.5 || gap > 3.5) continue;
+      const ea = [a.q.x + a.px * a.r.W, a.q.z + a.pz * a.r.W], eb = [b.q.x - b.px * b.r.W, b.q.z - b.pz * b.r.W];
+      // curb lines ea + s*ua and eb + t*ub meet at K (s, t < 0 = behind the junction side)
+      const det = a.ux * -b.uz - a.uz * -b.ux, dx = eb[0] - ea[0], dz = eb[1] - ea[1];
+      let s = 0, t = 0, curve;
+      if (Math.abs(det) > 1e-3) { s = (dx * -b.uz - dz * -b.ux) / det; t = (a.ux * dz - a.uz * dx) / det; }
+      if (gap > 2.8 || Math.abs(det) <= 1e-3 || s > -0.3 || t > -0.3 || s < -30 || t < -30) curve = [ea, eb];
+      else {
+        const K = [ea[0] + a.ux * s, ea[1] + a.uz * s]; curve = [];
+        for (let i = 0; i <= 8; i++) { const u = i / 8, w0 = (1 - u) * (1 - u), w1 = 2 * u * (1 - u), w2 = u * u; curve.push([w0 * ea[0] + w1 * K[0] + w2 * eb[0], w0 * ea[1] + w1 * K[1] + w2 * eb[1]]); }
+      }
+      for (let i = 0; i + 1 < curve.length; i++) sub([n.x, n.z], curve[i], curve[i + 1]);
+      if (!(a.r.curb && b.r.curb)) continue;
+      // curb along the return: gutter toward the junction centre, curb face, top, back face
+      for (let i = 0; i + 1 < curve.length; i++) {
+        const p0 = curve[i], p1 = curve[i + 1], L = Math.hypot(p1[0] - p0[0], p1[1] - p0[1]) || 1;
+        let ox = (p1[1] - p0[1]) / L, oz = -(p1[0] - p0[0]) / L; // outward = away from the centre
+        if ((p0[0] - n.x) * ox + (p0[1] - n.z) * oz < 0) { ox = -ox; oz = -oz; }
+        const prof = [[-0.45, 0, 0], [0, -0.025, 0], [0, 0.13, 1], [0.16, 0.15, 0], [0.18, -0.12, 2]];
+        const pt = (p, o, dy) => { const x = p[0] + ox * o, z = p[1] + oz * o; return [x, hy(x, z) + LIFT + dy, z]; };
+        for (let m = 0; m + 1 < prof.length; m++) {
+          const [o0, y0] = prof[m], [o1, y1, kind] = prof[m + 1];
+          const v0 = pt(p0, o0, y0), v1 = pt(p1, o0, y0), v2 = pt(p1, o1, y1), v3 = pt(p0, o1, y1);
+          const nx = kind === 1 ? -ox : kind === 2 ? ox : 0, ny = kind ? 0 : 1, nz = kind === 1 ? -oz : kind === 2 ? oz : 0;
+          const ex = v1[0] - v0[0], ey = v1[1] - v0[1], ez = v1[2] - v0[2], fx = v2[0] - v0[0], fy = v2[1] - v0[1], fz = v2[2] - v0[2];
+          const fnx = ey * fz - ez * fy, fny = ez * fx - ex * fz, fnz = ex * fy - ey * fx; // normal of (v0, v1, v2)
+          const quad = fnx * nx + fny * (ny || 0) + fnz * nz > 0 || (!kind && fny > 0) ? [v0, v1, v2, v0, v2, v3] : [v0, v2, v1, v0, v3, v2];
+          for (const v of quad) C.v(v[0], v[1], v[2], nx, ny, nz, v[0] / 2, v[2] / 2, { r: m === 0 ? 0.92 : 1, g: m === 0 ? 0.92 : 1, b: m === 0 ? 0.92 : 1 });
+        }
+      }
+    }
+  }
+  const tint2 = (x, z) => { const nn = vnoise(x / 9, z / 9) * 0.6 + vnoise(x / 2.3, z / 2.3) * 0.4, v = 0.84 + 0.2 * nn; return { r: v, g: v, b: v * 0.99 }; };
+
+  // ---------- areas (plazas, parking with stalls) ----------
   function areaFill(ar, B, P, dy, isA) {
     const holes = (ar.holes || []).filter((h) => h.length > 2), all = [ar.poly, ...holes].flat();
     let tri; try { tri = ShapeUtils.triangulateShape(ar.poly.map(([x, z]) => new Vector2(x, z)), holes.map((h) => h.map(([x, z]) => new Vector2(x, z)))); } catch { return; }
@@ -409,7 +562,6 @@ export function buildRoads(G, zone, { terrain, covers = () => false, base } = {}
     for (const tr of tri) sub(all[tr[0]], all[tr[1]], all[tr[2]]);
     if (ar.kind === 'parking') stalls(P, ar, holes, dy);
   }
-  const inPoly = (poly, x, z) => { let c = false; for (let i = 0, j = poly.length - 1; i < poly.length; j = i++) { const [xi, zi] = poly[i], [xj, zj] = poly[j]; if ((zi > z) !== (zj > z) && x < ((xj - xi) * (z - zi)) / (zj - zi) + xi) c = !c; } return c; };
   function stalls(P, ar, holes, dy) {
     const poly = ar.poly; let A2 = 0; for (let i = 0, j = poly.length - 1; i < poly.length; j = i++) A2 += (poly[j][0] - poly[i][0]) * (poly[j][1] + poly[i][1]);
     if (Math.abs(A2) / 2 < 500) return;
@@ -424,7 +576,7 @@ export function buildRoads(G, zone, { terrain, covers = () => false, base } = {}
     if (!best) return;
     const { ux, uz, u0, u1, v0, v1 } = best;
     const W = (u, v) => [u * ux - v * uz, u * uz + v * ux];
-    const inside = (u, v, m = 0.6) => { for (const [du, dv] of [[0, 0], [m, 0], [-m, 0], [0, m], [0, -m]]) { const [x, z] = W(u + du, v + dv); if (!inPoly(poly, x, z) || holes.some((h) => inPoly(h, x, z))) return false; } return true; };
+    const inside = (u, v, m = 0.6) => { for (const [du, dv] of [[0, 0], [m, 0], [-m, 0], [0, m], [0, -m]]) { const [x, z] = W(u + du, v + dv); if (!inPoly(x, z, poly) || holes.some((h) => inPoly(x, z, h))) return false; } return true; };
     const y = (x, z) => hy(x, z) + dy + 0.01;
     const seg = (ua, va, ub, vb, w) => { const [ax, az] = W(ua, va), [bx, bz] = W(ub, vb), L = Math.hypot(bx - ax, bz - az) || 1, nx = (-(bz - az) / L) * w / 2, nz = ((bx - ax) / L) * w / 2; const n = Math.max(1, Math.ceil(L / 3)); for (let k = 0; k < n; k++) { const t0 = k / n, t1 = (k + 1) / n, px = ax + (bx - ax) * t0, pz = az + (bz - az) * t0, qx = ax + (bx - ax) * t1, qz = az + (bz - az) * t1; quadP(P, [px + nx, y(px + nx, pz + nz), pz + nz], [qx + nx, y(qx + nx, qz + nz), qz + nz], [qx - nx, y(qx - nx, qz - nz), qz - nz], [px - nx, y(px - nx, pz - nz), pz - nz], WHITE); } };
     // rows across v: [stall 5.4][stall 5.4][aisle 7.2] ...
@@ -470,7 +622,7 @@ export function buildRoads(G, zone, { terrain, covers = () => false, base } = {}
   }
 
   // ---------- streaming ----------
-  const stats = { tiles: 0, built: 0, tris: 0, roads: roads.length, junctions: junctions.length, signals: junctions.filter((n) => n.signal).length };
+  const stats = { tiles: 0, built: 0, tris: 0, roads: roads.length, junctions: junctions.length, signals: junctions.filter((n) => n.signal).length, furn };
   const tileList = [...tiles.values()];
   stats.tiles = tileList.length;
   let frame = 0;

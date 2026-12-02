@@ -57,6 +57,7 @@ export function buildStreet(G, zone, covers = () => false, opts = {}) {
   const counts = {};
   for (const s of zone.street || []) {
     if (s.k === 'crossing' || !KIND[s.k] || covers(s.x, s.z)) continue;
+    if (opts.noRoads && (s.k === 'signal' || s.k === 'stop')) continue; // roads.js places mast arms / stop signs at the curb (OSM nodes sit on the centreline)
     counts[s.k] = (counts[s.k] || 0) + 1;
     const w = near(s.x, s.z, isWalk), r = near(s.x, s.z, isRoad);
     const ref = s.k === 'signal' || s.k === 'stop' || s.k === 'hydrant' || s.k === 'busstop' ? r || w : w || r;

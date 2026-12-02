@@ -1,13 +1,13 @@
 // Team world shots in the full game (built dist): one page load, then __setShot per pose; camera heights are relative to
 // the terrain (eye above ground at the camera, target height above ground at the target).
-// dorms-w copy (own pose file). Usage: node tools/alt-dorms-w-world-shots.mjs [name ...]   (poses: tools/hifi-poses/world/alt-dorms-w.json; env Q=medium, WALK=1, OUT=dir, W/H)
+// dorms-w copy (own pose file). Usage: node tools/alt-dorms-w-world-shots.mjs [name ...]   (poses: tools/hifi-poses/world/alt-dorms-w.json or env POSES=<path>; env Q=medium, EXTRA='&tod=noon', WALK=1, OUT=dir, W/H)
 // Writes <OUT>/<name>.jpg (default tools/shots/world-dw/) and prints fps + stats per pose.
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 process.env.DIST ??= 'packages/saltline/dist';
 const { sleep, withPage } = await import('./chrome.mjs');
 const root = fileURLToPath(new URL('..', import.meta.url));
-const poses = JSON.parse(readFileSync(root + 'tools/hifi-poses/world/alt-dorms-w.json', 'utf8'));
+const poses = JSON.parse(readFileSync(root + (process.env.POSES || 'tools/hifi-poses/world/alt-dorms-w.json'), 'utf8'));
 const names = process.argv.slice(2).length ? process.argv.slice(2) : Object.keys(poses);
 const out = process.env.OUT ? root + process.env.OUT.replace(/\/?$/, '/') : root + 'tools/shots/world-dw/';
 mkdirSync(out, { recursive: true });

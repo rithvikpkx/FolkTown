@@ -8,8 +8,8 @@ Branch `alt/dorms-sw`. The modules live in `packages/saltline/src/campus/hotspot
 | `south-hall` | South Hall (2026) | [-1068, 150] | courtyard | 53.1k / 93 | 32 / 6 | shipped |
 | `earhart` | Earhart Hall + Earhart Dining Court | [-922, 162] | (-937, 211), looking north at the statue plaza | 43.1k / 176 | 32 / 16 | shipped |
 | `shreve` | Shreve Hall | [-922, 55] | (-925, 2), looking south across the front lawn | 44.6k / 184 | 31 / 15 | shipped |
-| `harrison` | Harrison Hall | about [-1075, 248] | | | | to do |
-| `mccutcheon` | McCutcheon Hall | about [-1185, 249] | | | | to do |
+| `harrison` | Harrison Hall | [-1075, 248] | (-1012, 248), looking west at the commons screen | 53.6k / 210 | 33 / 16 | shipped |
+| `mccutcheon` | McCutcheon Hall | [-1185, 249] | (-1250, 249), looking east at the commons screen | 60.3k / 210 | 33 / 16 | shipped |
 
 The team's texture folder `public/campus/hifi/alt-dorms-sw/` holds 2.6 MB in total. Every other texture is drawn on a canvas at load time.
 
@@ -106,6 +106,36 @@ The team's texture folder `public/campus/hifi/alt-dorms-sw/` holds 2.6 MB in tot
 - Mature trees with dark branching trunks (per-site species tuning `TREE_SP` over the shared `buildWalkTrees`); the row in front of the connector is young ornamental pears, so the glazed connector shows between the towers as in photo 01.
 - Dense mixed shrub and grass beds against the wing, and the store-door terrace: a concrete platform with guard rails, a galvanised steel stair parallel to the front, and a 10 m concrete ramp with a steel rail along the glazing.
 - Now 44.6k tris near, 184 far, 31 draws. `sr-1-front` and `sr-6-eye` are walk-mode shots (`tools/alt-dorms-sw/world-shots.mjs`, which fast-travels first so the hotspot is in range).
+
+**Critique fixes (coordinator, 01:35):**
+- The two locusts nearest the axis are crown-lifted and thinned, so both 8-storey towers read top to bottom from the front walk.
+- The connector is dark grey precast (`wing.tint`, `pier`, a darker flat fascia `fas`) with dark recessed ribbon glazing (`dk`), dark bronze storefront frames, and a limestone strip at each end.
+- The lawn walks are S-curves (`sBend`) rather than the straight X.
+- `w-sr-front` stands back on the front road at the photo's position (z -18, fov 55).
+
+## Harrison Hall (`harrison`) and McCutcheon Hall (`mccutcheon`)
+
+Both buildings come from one builder, `lib/alt-dorms-sw-hm.js` (`buildHM`). The geometry is authored in the Harrison frame on OSM way/508846928 and mirrored for McCutcheon (x' = -2260.5 - x, z' = z + 0.6), which matches way/508846929 to about 0.5 m. McCutcheon's wings are 3 to 4 m shorter at the court end (`cfg.wingW`). Site data is in `lib/alt-dorms-sw-site-hm.js`; the two pads share the service court and parking between them (`SHARED_HM`, split at x -1130.5).
+
+**What was built**
+- An H plan: two 8-storey brick slab wings (20.4 m to the coping) joined by one-storey limestone links round two glazed light courts, and a 6.1 m commons with a taller box behind.
+- Wings: a buff limestone base storey with a projecting band, then brick (stretcher bond texture, tinted to the photo red) with evenly spaced single full-height window strips (white frames over sky-blue spandrels). The blank end walls have one strip about a third of the way in from the outer corner, and the aluminium capitals HARRISON HALL / McCUTCHEON HALL in the larger brick field.
+- The commons front, the signature: nine precast breeze-block screen panels, each a 4 x 7 grid of alternating hooked units standing proud of dark glazing. Harrison's panels sit between brick piers under a deep white fascia (photo 02). McCutcheon's are separated by recessed dark glazing strips with precast reveals under a grey metal fascia (photos 01, 04, 17 to 19).
+- Raised main entrances in the link bays: a limestone panel wall, a recessed aluminium storefront with transom and doors, six concrete risers with stainless rails, and raised limestone planters with shrubs and a young pear either side. Harrison's south entrance has the flat white canopy with soffit lights (photo 05). McCutcheon's are taupe limestone under a grey metal fascia with no canopy (photo 05 of that set).
+- Corrugated grey penthouses on the wing roofs, one with the open steel frame (photo 03), plus rooftop units and coping.
+- Rear service court: dock with doors, dumpsters, stalls with cars, light poles.
+
+**Grounds:** OSM walks with concrete bollards near the entrances, clipped hedges and benches along the screen lawn, bike racks, lantern lamps and the OSM/ortho trees.
+
+**References:** `reference/alt/harrison/` (16 photos) and `reference/alt/mccutcheon/` (19 photos), each with `notes.md` and `sources.txt`. Pairs are in `docs/alt/shots/dorms-sw/ha-*.jpg` and `mc-*.jpg`.
+
+**Gaps**
+- Orientation follows the ortho and OSM (Harrison's screen front faces the east lawn, McCutcheon's the west, with the shared service court between). This overrides the notes' claim that the entrances face each other across a shared lawn.
+- The screen block is a simplified hooked unit (4 x 7 per panel, not the real 8 x 6 interlock), and the panels show no exposed-aggregate detail close up.
+- The brick has no scattered dark flashed headers.
+- A faint upside-down copy of the lobby texture's WELCOME sign shows through the entrance glazing at some angles.
+- The dock and rear court are generic (only photos 11 to 13 of Harrison's dock).
+- The wing heights use 2.45 m floors to match LiDAR (20.4 m), lower than the notes' 25 m estimate.
 
 ## Assets
 

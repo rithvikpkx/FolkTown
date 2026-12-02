@@ -1591,6 +1591,17 @@ walc-ref-potter-sw-corner.jpg | copy of reference/hifi-v2/exteriors/walc/05-sout
 (scratch only, not committed) Esri World Imagery crops via tools/alt-academic-eng/ortho.py; IndianaMap 2023 ortho (CC0); USGS 3DEP LiDAR roof raster data/pilot/roofs.json
 ```
 
+### rankin (6 files, 6 needs-clearance)
+
+```text
+fl-000-7113658513.jpg	https://www.flickr.com/photos/76784751@N07/7113658513/	Purdue University	all rights reserved (needs-clearance)	Purdue Track & Field at the Dave Rankin Invitational
+fl-001-6967581330.jpg	https://www.flickr.com/photos/76784751@N07/6967581330/	Purdue University	all rights reserved (needs-clearance)	Purdue Track & Field at the Dave Rankin Invitational
+fl-003-7113658685.jpg	https://www.flickr.com/photos/76784751@N07/7113658685/	Purdue University	all rights reserved (needs-clearance)	Purdue Track & Field at the Dave Rankin Invitational
+fl-004-6967581038.jpg	https://www.flickr.com/photos/76784751@N07/6967581038/	Purdue University	all rights reserved (needs-clearance)	Purdue Track & Field at the Dave Rankin Invitational
+fl-010-7113658011.jpg	https://www.flickr.com/photos/76784751@N07/7113658011/	Purdue University	all rights reserved (needs-clearance)	Purdue Track & Field at the Dave Rankin Invitational
+fl-011-7113658129.jpg	https://www.flickr.com/photos/76784751@N07/7113658129/	Purdue University	all rights reserved (needs-clearance)	Purdue Track & Field at the Dave Rankin Invitational
+```
+
 ### rawls (7 files, 6 needs-clearance)
 
 ```text

@@ -740,7 +740,8 @@ function timeFullRoom(world: LoadedWorld, ticks: number) {
         const aim = aimAt(p, { x: q.pos.x, y: q.pos.y + 0.9, z: q.pos.z });
         c.yaw = aim.yaw;
         c.pitch = aim.pitch;
-        c.buttons |= Btn.ATTACK;
+        // Bursts, as people fire: a trigger held through two magazines never auto-reloads.
+        if ((t + i * 7) % 50 < 40) c.buttons |= Btn.ATTACK;
       }
       // Aimed at the poses of the last completed tick, as a client with no delay would draw them.
       c.viewTick = room.tick;

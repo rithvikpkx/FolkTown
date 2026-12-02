@@ -202,6 +202,23 @@ describe('loadCollisionWorld', () => {
       /no spawn points/,
     );
   });
+
+  it('rejects a usable arena whose id cannot go on the wire', () => {
+    const arena = { label: 'Bad', x: 0, z: 0, radius: 110 };
+    const bad = makeSyntheticBake({ arenas: [{ ...arena, id: 'Bad_Id', usable: true }] });
+    expectError(
+      track(writeBakeDir({ gz: bad.gz, metaText: bad.metaText })).dir,
+      /arena id "Bad_Id" is not 1–32 of a-z, 0-9 and -/,
+    );
+    // An arena nobody plays in may keep any id.
+    const unused = makeSyntheticBake({
+      arenas: [
+        { ...arena, id: 'Bad_Id', usable: false },
+        { ...arena, id: 'quad', usable: true },
+      ],
+    });
+    expect(buildCollisionWorld(unused.gz, unused.metaText).level.arenas).toHaveLength(2);
+  });
 });
 
 const REAL = fileURLToPath(new URL('../../saltline/public/campus/hifi/', import.meta.url));

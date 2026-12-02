@@ -1,0 +1,350 @@
+import { existsSync } from 'node:fs';
+import { fileURLToPath } from 'node:url';
+import type { MatchMode } from '@folktown/shared';
+import { checkName, isBlockedName, MAX_PLAYERS } from '@folktown/shared/net';
+import {
+  type BakeArena,
+  type BakeBox,
+  BotMode,
+  createMatchRules,
+  type MatchRules,
+  type MatchSeat,
+  PLAYER_STATE_BYTES,
+  type PlayerState,
+  writePlayerState,
+} from '@folktown/sim/saltline';
+import { describe, expect, it } from 'vitest';
+import { BOT_NAMES, botsOf, fillBots, navFor } from '../src/bots.ts';
+import { silentLogger } from '../src/log.ts';
+import { Room, type RoomFactoryDeps } from '../src/room.ts';
+import { buildCollisionWorld, type LoadedWorld, loadCollisionWorld } from '../src/world.ts';
+import { FakeLink } from './helpers/fake-link.ts';
+import { makeSyntheticBake } from './helpers/synthetic-bake.ts';
+
+function box(x0: number, z0: number, x1: number, z1: number, h = 3): BakeBox {
+  return {
+    min: { x: x0, y: 0, z: z0 },
+    max: { x: x1, y: h, z: z1 },
+    surface: 'concrete',
+    tag: 'wall',
+    noNav: false,
+    bulletOnly: false,
+    playerOnly: false,
+  };
+}
+
+/** A 40 m yard with a few walls to break sight lines, the only usable arena. */
+const YARD: BakeArena = { id: 'yard', label: 'Yard', x: 0, z: 0, radius: 40, usable: true };
+const yardBake = makeSyntheticBake({
+  arenas: [YARD],
+  boxes: [box(-2, -12, 2, -4), box(8, 8, 14, 10), box(-14, 6, -8, 8, 1.2), box(20, -16, 22, -6)],
+});
+const yard = buildCollisionWorld(yardBake.gz, yardBake.metaText);
+const loaded = buildCollisionWorld(makeSyntheticBake().gz, makeSyntheticBake().metaText);
+
+const REAL_DIR = fileURLToPath(new URL('../../saltline/public/campus/hifi/', import.meta.url));
+const realWorld = existsSync(`${REAL_DIR}collision.bin.gz`) ? loadCollisionWorld(REAL_DIR) : null;
+
+let tokens = 0;
+
+interface RoomSetup {
+  botFill?: number;
+  seed?: number;
+  world?: LoadedWorld;
+  deps?: Partial<RoomFactoryDeps>;
+}
+
+function makeRoom(o: RoomSetup = {}): Room {
+  return new Room(
+    {
+      code: 'B2TS4X',
+      isPrivate: false,
+      botFill: o.botFill ?? 8,
+      seed: o.seed ?? 7,
+      now: () => 0,
+      log: silentLogger,
+    },
+    { world: o.world ?? loaded, fillBots, ...o.deps },
+  );
+}
+
+function join(room: Room, name: string): { link: FakeLink; slot: number } {
+  const link = new FakeLink();
+  tokens++;
+  const slot = room.join(link, { name, token: `resume-token-${String(tokens).padStart(6, '0')}` });
+  return { link, slot };
+}
+
+function steps(room: Room, n: number): void {
+  for (let i = 0; i < n; i++) room.step();
+}
+
+function botSlots(room: Room): number[] {
+  const out: number[] = [];
+  for (let i = 0; i < MAX_PLAYERS; i++) if (room.isBot(i)) out.push(i);
+  return out;
+}
+
+function stateBytes(room: Room): number[] {
+  const view = new DataView(new ArrayBuffer(PLAYER_STATE_BYTES));
+  const out: number[] = [];
+  for (let i = 0; i < MAX_PLAYERS; i++) {
+    const p = room.player(i);
+    if (!p) continue;
+    writePlayerState(view, 0, p as PlayerState);
+    for (const b of new Uint8Array(view.buffer)) out.push(b);
+  }
+  return out;
+}
+
+// ---------------------------------------------------------------------------------------------
+
+describe('server bots: names', () => {
+  it('has 16 distinct names that pass the name rules', () => {
+    expect(BOT_NAMES).toHaveLength(16);
+    expect(new Set(BOT_NAMES.map((n) => n.toLowerCase())).size).toBe(16);
+    for (const name of BOT_NAMES) {
+      expect(checkName(name)).toEqual({ ok: true, name });
+      expect(isBlockedName(name)).toBe(false);
+    }
+  });
+});
+
+describe('server bots: filling seats', () => {
+  it('fills a room up to the target with named bots, and empties it at 0', () => {
+    const room = makeRoom({ seed: 3 });
+    const a = join(room, 'Anna');
+    steps(room, 1); // the room tops up after a join
+    expect(room.humanCount()).toBe(1);
+    expect(room.botCount()).toBe(7);
+    const names = botSlots(room).map((s) => room.name(s));
+    // Names start at BOT_NAMES[seed % 16] and never repeat.
+    expect(names[0]).toBe(BOT_NAMES[room.seed % 16]);
+    expect(new Set(names).size).toBe(7);
+    for (const name of names) expect(BOT_NAMES).toContain(name);
+    steps(room, 1); // the roster goes out at the next step
+    const roster = a.link.lastMessage('roster')?.roster ?? [];
+    expect(roster.filter((r) => r.bot).map((r) => r.name)).toEqual(names);
+
+    room.leave(a.slot);
+    steps(room, 1);
+    expect(room.botCount()).toBe(0);
+    expect(botsOf(room).count()).toBe(0);
+    expect(botsOf(room).director.bots).toHaveLength(0);
+  });
+
+  it('removes a bot for each person who joins, and adds one back when they leave', () => {
+    const room = makeRoom();
+    join(room, 'Anna');
+    steps(room, 1);
+    expect(room.botCount()).toBe(7);
+    const b = join(room, 'Boris');
+    const c = join(room, 'Carla');
+    steps(room, 1);
+    expect(room.humanCount() + room.botCount()).toBe(8);
+    expect(room.botCount()).toBe(5);
+    room.leave(b.slot);
+    room.leave(c.slot);
+    steps(room, 1);
+    expect(room.botCount()).toBe(7);
+    expect(botsOf(room).count()).toBe(7);
+    expect(botsOf(room).director.bots).toHaveLength(7);
+  });
+
+  it('removes the newest bots first when the target drops', () => {
+    const room = makeRoom({ deps: { mode: 'ffa' } });
+    fillBots(room, 6);
+    const bots = botsOf(room);
+    const byAge = botSlots(room).sort(
+      (x, y) => (bots.order[x] as number) - (bots.order[y] as number),
+    );
+    fillBots(room, 3);
+    expect(botSlots(room)).toEqual(byAge.slice(0, 3).sort((x, y) => x - y));
+    expect(bots.count()).toBe(3);
+  });
+
+  it('in tdm removes from the bigger team first', () => {
+    const room = makeRoom({ botFill: 7, deps: { mode: 'tdm' } });
+    fillBots(room, 6); // teams alternate 0, 1, 0, 1, 0, 1: the newest bot is on team 1
+    const slots = botSlots(room);
+    expect(slots.map((s) => room.team(s))).toEqual([0, 1, 0, 1, 0, 1]);
+    const a = join(room, 'Anna'); // ties go to team 0, now the bigger team
+    steps(room, 1); // 7 players: no change
+    expect(room.team(a.slot)).toBe(0);
+    expect(room.botCount()).toBe(6);
+    fillBots(room, 6);
+    // The newest team 0 bot (slot 4) goes, not the newest bot (slot 5).
+    expect(botSlots(room)).toEqual([0, 1, 2, 3, 5]);
+  });
+
+  it('a person joining a full room takes the newest bot seat, and the bots catch up', () => {
+    const room = makeRoom({ botFill: 16 });
+    join(room, 'Anna');
+    steps(room, 1);
+    expect(room.botCount()).toBe(15);
+    const bots = botsOf(room);
+    const newest = bots.newest();
+    const b = join(room, 'Boris'); // the room evicts a bot itself
+    expect(b.slot).toBe(newest);
+    expect(bots.count()).toBe(15); // not told yet
+    steps(room, 1);
+    expect(room.botCount()).toBe(14);
+    expect(bots.count()).toBe(14);
+    expect(bots.bots[b.slot]).toBeNull();
+    expect(bots.director.bots).toHaveLength(14);
+  });
+
+  it('spreads planning over ticks even when bot seats are scattered', () => {
+    const room = makeRoom({ botFill: 16 });
+    // People in every seat whose slot % 3 is not 0, so bots land in slots 0, 3, 6, ...
+    const people: number[] = [];
+    for (let i = 0; i < MAX_PLAYERS; i++) people.push(join(room, `Person ${i}`).slot);
+    for (const s of people) if (s % 3 === 0) room.leave(s);
+    fillBots(room, 16);
+    const slots = botSlots(room);
+    expect(slots.every((s) => s % 3 === 0)).toBe(true);
+    const perPhase = [0, 0, 0];
+    for (const s of slots) {
+      const bot = botsOf(room).bots[s];
+      perPhase[bot?.phase ?? 0] = (perPhase[bot?.phase ?? 0] as number) + 1;
+    }
+    expect(Math.max(...perPhase) - Math.min(...perPhase)).toBeLessThanOrEqual(1);
+  });
+
+  it('shares one nav per grid', () => {
+    const grid = loaded.level.nav;
+    expect(navFor(grid)).toBe(navFor(grid));
+    expect(navFor(null)).toBeNull();
+  });
+});
+
+// ---------------------------------------------------------------------------------------------
+// The M5 gate: a bots-only room plays a scored match to the end at full speed.
+
+interface MatchRun {
+  ticks: number;
+  liveTicks: number;
+  ms: number;
+  winner: number;
+  scores: number[];
+  /** Bot-ticks holding attack in a burst, and in the engage mode. */
+  attacks: number;
+  engaged: number;
+  /** Damage taken by all players, and how often. */
+  damage: number;
+  hits: number;
+  /** Farthest any bot got from where it first spawned, m. */
+  roamed: number;
+}
+
+function playMatch(
+  world: LoadedWorld,
+  mode: MatchMode,
+  rules: Readonly<MatchRules>,
+  seed: number,
+  maxTicks: number,
+): MatchRun {
+  const room = makeRoom({ world, seed, deps: { mode, rules } });
+  fillBots(room, 8);
+  expect(room.botCount()).toBe(8);
+  const bots = botsOf(room);
+  let liveFrom = -1;
+  let attacks = 0;
+  let engaged = 0;
+  const start = new Map<number, { x: number; z: number }>();
+  let roamed = 0;
+  let damage = 0;
+  let hits = 0;
+  const health = new Float64Array(MAX_PLAYERS);
+  const t0 = performance.now();
+  let t = 0;
+  for (; t < maxTicks; t++) {
+    room.step();
+    if (liveFrom < 0 && room.phase === 'live') liveFrom = room.tick;
+    for (const s of botSlots(room)) {
+      const bot = bots.bots[s];
+      const p = room.player(s);
+      if (!bot || !p) continue;
+      if (bot.firing) attacks++;
+      if (bot.mode === BotMode.ENGAGE) engaged++;
+      if (!start.has(s) && p.alive) start.set(s, { x: p.pos.x, z: p.pos.z });
+      const s0 = start.get(s);
+      if (s0) roamed = Math.max(roamed, Math.hypot(p.pos.x - s0.x, p.pos.z - s0.z));
+      if (p.health < (health[s] as number)) {
+        damage += (health[s] as number) - p.health;
+        hits++;
+      }
+      health[s] = p.alive ? p.health : 0;
+    }
+    if (room.phase === 'scoreboard') break;
+  }
+  const ms = performance.now() - t0;
+  const m = room.match;
+  const scores =
+    mode === 'tdm'
+      ? [m.teamScores[0] as number, m.teamScores[1] as number]
+      : m.seats.map((x: MatchSeat) => x.eliminations);
+  expect(room.stats.botErrors).toBe(0);
+  return {
+    ticks: room.tick,
+    liveTicks: liveFrom < 0 ? 0 : room.tick - liveFrom,
+    ms,
+    winner: m.winner,
+    scores,
+    attacks,
+    engaged,
+    damage,
+    hits,
+    roamed,
+  };
+}
+
+const GATE_RULES: Readonly<MatchRules> = Object.freeze({
+  ...createMatchRules(),
+  warmup: 1,
+  scoreboard: 1,
+  ffaScoreLimit: 5,
+  tdmScoreLimit: 10,
+  timeLimit: 400,
+});
+
+describe('server bots: M5 gate', () => {
+  for (const mode of ['ffa', 'tdm'] as const) {
+    it(`a bots-only ${mode} room finishes a scored match at full speed`, () => {
+      const run = playMatch(yard, mode, GATE_RULES, 11, 60 * 420);
+      const limit = mode === 'tdm' ? GATE_RULES.tdmScoreLimit : GATE_RULES.ffaScoreLimit;
+      const seconds = run.ticks / 60;
+      console.info(
+        `M5 ${mode}: scoreboard after ${run.ticks} ticks (${seconds.toFixed(0)} s of play, ${(run.liveTicks / 60).toFixed(0)} s live) in ${run.ms.toFixed(0)} ms: ${(seconds / (run.ms / 1000)).toFixed(0)}x real time, ${((run.ms * 1000) / run.ticks).toFixed(0)} µs/tick; winner ${run.winner}, scores ${run.scores.join(' ')}; ${run.hits} hits for ${run.damage.toFixed(0)} damage, ${run.attacks} bot-ticks attacking, ${run.engaged} engaged`,
+      );
+      expect(run.winner).toBeGreaterThanOrEqual(0);
+      // The eliminations came from attacks: at least a full health bar of damage per point.
+      expect(run.damage).toBeGreaterThanOrEqual(limit * 100);
+      // Won on score, not on the time limit.
+      expect(Math.max(...run.scores)).toBeGreaterThanOrEqual(limit);
+      expect(run.liveTicks).toBeLessThan(GATE_RULES.timeLimit * 60);
+    });
+  }
+});
+
+describe('server bots: determinism', () => {
+  it('two rooms with the same seed play the same match', () => {
+    const run = (): number[] => {
+      const room = makeRoom({ world: yard, seed: 99, deps: { mode: 'ffa', rules: GATE_RULES } });
+      fillBots(room, 8);
+      steps(room, 60 * 20);
+      return stateBytes(room);
+    };
+    expect(run()).toEqual(run());
+  });
+});
+
+describe.skipIf(!realWorld)('server bots: campus bake', () => {
+  it('bots play a tdm match on the real campus', () => {
+    const run = playMatch(realWorld as LoadedWorld, 'tdm', GATE_RULES, 5, 60 * 420);
+    console.info(
+      `campus tdm: ${run.ticks} ticks in ${run.ms.toFixed(0)} ms (${((run.ms * 1000) / run.ticks).toFixed(0)} µs/tick), winner ${run.winner}, scores ${run.scores.join(' ')}, roamed ${run.roamed.toFixed(0)} m`,
+    );
+    expect(run.roamed).toBeGreaterThan(10);
+  });
+});

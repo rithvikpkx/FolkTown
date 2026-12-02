@@ -82,7 +82,7 @@ export const PLACES = [
   { id: 'krannert', label: 'Krannert School of Management', cat: 'Academic', name: /^Krannert School of Management$/, at: [270, 402] },
   { id: 'stewart-center', label: 'Stewart Center', cat: 'Academic', name: /^Stewart Center$/, at: [117, 245] },
   { id: 'elliott', label: 'Elliott Hall of Music', cat: 'Academic', name: /^Edward C\. Elliott Hall of Music$/, at: [-78, -64] },
-  { id: 'horticulture-garden', label: 'Jules Janick Horticulture Garden', cat: 'Landmarks', name: /^Purdue Jules Janick Horticulture Garden$/, at: [-19, 659], inside: true },
+  { id: 'horticulture-garden', label: 'Jules Janick Horticulture Garden', cat: 'Landmarks', name: /^Purdue Jules Janick Horticulture Garden$/, at: [-19, 659], inside: true, spot: [13, 670.6, -8, 653] },
   { id: 'horticulture-park', label: 'Purdue Horticulture Park', cat: 'Landmarks', name: /^Purdue Horticulture Park$/, at: [-1648, 88], inside: true },
   { id: 'mccormick-woods', label: 'McCormick Woods', cat: 'Landmarks', name: /^McCormick Woods$/, at: [-1473, -1078], inside: true },
   { id: 'pickett-park', label: 'Pickett Park', cat: 'Landmarks', name: /^Pickett Park$/, at: [-1388, -362], inside: true },
@@ -135,7 +135,9 @@ export function resolvePlaces(G, zone, nav, list) {
     const key = norm(P.label);
     if (list.some((v) => v.id === P.id || (v.label && norm(v.label) === key) || (v.c && Math.hypot(v.c[0] - c[0], v.c[1] - c[1]) < Math.max(35, r * 0.6) && categoryOf(v) === P.cat))) continue;
     let spot = null;
-    if (P.inside && hit && walkable(c[0], c[1])) spot = { x: c[0] + 0.01, z: c[1] + Math.min(25, r * 0.3), yaw: yawTo(c[0], c[1] + Math.min(25, r * 0.3), c[0], c[1] - 50) };
+    // spot: [x, z, lookX, lookZ] hand-placed arrival (team context), used when walkable
+    if (P.spot && walkable(P.spot[0], P.spot[1])) spot = { x: P.spot[0], z: P.spot[1], yaw: yawTo(P.spot[0], P.spot[1], P.spot[2], P.spot[3]) };
+    if (!spot && P.inside && hit && walkable(c[0], c[1]) && walkable(c[0], c[1] + Math.min(25, r * 0.3))) spot = { x: c[0] + 0.01, z: c[1] + Math.min(25, r * 0.3), yaw: yawTo(c[0], c[1] + Math.min(25, r * 0.3), c[0], c[1] - 50) };
     if (!spot) {
       let any = null;
       const R0 = Math.max(22, Math.min(120, 1.15 * r));

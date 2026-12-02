@@ -381,8 +381,15 @@ saved() {
 }
 
 # remember KEY VALUE saves KEY only when its saved value differs, so a re-run that changes
-# nothing writes nothing. ENV_FILE is made private first.
+# nothing writes nothing. ENV_FILE is made private first. A value with a line break stops the
+# setup: written out, it would add a line of its own to ENV_FILE.
 remember() {
+  case "$2" in
+    *$'\n'* | *$'\r'*)
+      warn "The value for $1 has a line break in it, so it can't be saved. Setup stops here."
+      exit 1
+      ;;
+  esac
   if [[ "$(saved "$1")" != "$2" ]]; then
     private_env
     write_env "$1" "$2"

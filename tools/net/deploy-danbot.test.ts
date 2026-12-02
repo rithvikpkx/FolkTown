@@ -27,6 +27,7 @@ import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { DEFAULT_ORIGINS } from '../../packages/server/src/config.ts';
 import {
   allowedOrigins,
+  awaitNewBuild,
   buildServerEnv,
   CLOUDFLARE_FALLBACK,
   checkCertPair,
@@ -50,7 +51,7 @@ import {
   versionFromBundle,
 } from './deploy-danbot.mjs';
 import { FAKE_CLOUDFLARE_RANGES, startFakePanel, stubServerSource } from './helpers/fake-panel.mjs';
-import { ACCEPT, USER_AGENT } from './pterodactyl.mjs';
+import { ACCEPT, createPanelClient, PanelError, USER_AGENT } from './pterodactyl.mjs';
 
 type FakePanel = Awaited<ReturnType<typeof startFakePanel>>;
 type FakeOptions = NonNullable<Parameters<typeof startFakePanel>[0]>;
@@ -63,6 +64,7 @@ const TIMINGS = {
   statePollMs: 50,
   drainWaitMs: 2000,
   exitGraceMs: 600,
+  panelCacheMs: 2500,
   blindDrainMs: 300,
   launchDelayMs: 50,
   startWaitMs: 5000,
@@ -223,9 +225,9 @@ describe('deploy to an AIO server', () => {
     expect(fake?.consoleLines ?? []).not.toContain('[Pterodactyl Daemon]: power restart');
   });
 
-  it('sets STARTUP_CMD, uploads, writes .env, kills the bash prompt and starts; a redeploy drains and starts', async () => {
+  it('sets STARTUP_CMD, uploads, writes .env, starts; a redeploy drains and starts', async () => {
     const panel = await startPanel({ type: 'aio' });
-    panel.power('start'); // a new AIO server sits at a bash prompt
+    panel.power('start'); // a new AIO server sits at a bash prompt, which the first deploy kills
     await panel.waitForState('running');
 
     const first = await deploy({ version: 'v1' });
@@ -252,6 +254,8 @@ describe('deploy to an AIO server', () => {
     expect(token).toMatch(/^[A-Za-z0-9_-]{32}$/);
     expect(env.METRICS_TOKEN).toBe(token);
     expect((await healthOf(panel)).version).toBe('v1');
+    expect(first.text).toContain("didn't answer before the drain");
+    expect(first.text).toMatch(/still running [\d.]+ s after the first panel read, past its cache/);
 
     const second = await deploy({ version: 'v2' });
     expect(second.result).toMatchObject({ action: 'start', version: 'v2' });
@@ -319,7 +323,7 @@ describe('deploy to an AIO server', () => {
     expect((await healthOf(panel)).version).toBe('a2');
   });
 
-  it('sends "start" when the old process exits and the cached panel state hides Wings', async () => {
+  it('sends "start" when the old process exits and the cached panel hides Wings', async () => {
     const panel = await startPanel({ type: 'aio' });
     await deploy({ version: 'e1' });
     panel.cacheResources(5000); // the panel still says running, with the old uptime
@@ -354,6 +358,25 @@ describe('deploy to an AIO server', () => {
     await startPanel({ type: 'aio' });
     await expect(deploy({ version: 'o1', reportNode: 'v20.11.1' })).rejects.toThrow(
       /runs on Node v20\.11\.1; it needs 20\.12\.0/,
+    );
+  });
+
+  it('refuses a bundle that disagrees with its build.json, before any panel call', async () => {
+    const panel = await startPanel({ type: 'aio' });
+    writeFileSync(join(work, 'build.json'), JSON.stringify({ version: 'b2' }));
+    await expect(deploy({ version: 'b1' })).rejects.toThrow(
+      /The bundle reports version b1, but build\.json says b2; rebuild it/,
+    );
+    expect(panel.requests).toEqual([]);
+  });
+
+  it('says the files may be half-updated when a write fails partway', async () => {
+    await startPanel({
+      type: 'aio',
+      failures: [{ method: 'POST', path: '/files/write', status: 500, times: 9 }],
+    });
+    await expect(deploy({ version: 'w1' })).rejects.toThrow(
+      /The server's files may be half-updated; the running process isn't affected/,
     );
   });
 
@@ -422,7 +445,7 @@ describe('deploy to a Node.js server', () => {
     expect((await healthOf(panel)).version).toBe('n3');
   });
 
-  it('restarts the server when the old process ignores drain, and kills it when ^C fails too', async () => {
+  it('restarts a process that ignores drain, and kills it when ^C fails too', async () => {
     const panel = await startPanel({ type: 'nodejs' });
     await deploy({ version: 'i1', ignoreDrain: true });
     const { result, text } = await deploy({ version: 'i2' });
@@ -435,34 +458,35 @@ describe('deploy to a Node.js server', () => {
 
 // ── Power mode after `drain`, on a fake clock with the real timings ─────────────────────────────
 
-type Health = 'old' | 'draining' | 'gone' | 'new';
+type Health = 'old' | 'draining' | 'gone' | 'new' | 'other';
 type View = { state?: string; uptime?: number; health?: Health };
 type Script = (ms: number, sent: string[]) => View;
+type Before = { up: boolean; version: string | null; startedAt: number | null; why?: string };
+
+/** The old process (v1, started at 1) answered /healthz before the drain. */
+const SEEN: Before = { up: true, version: 'v1', startedAt: 1 };
+/** Nothing answered /healthz before the drain. */
+const UNSEEN: Before = { up: false, version: null, startedAt: null, why: 'timed out' };
 
 /**
  * A power-mode deploy context on a fake clock. `script(ms, sent)` says what the panel and /healthz
- * show `ms` after `drain` was sent; `sent` lists what the deploy sent so far (`> drain`, `start`).
- * The panel says running with an old uptime unless the script says otherwise, as its 20 s cache
- * mostly does.
+ * show `ms` after the latest `drain` was sent; `sent` lists what the deploy sent so far (`> drain`,
+ * `start`). The panel says running with an old uptime unless the script says otherwise, as its
+ * 20 s cache mostly does. On /healthz, `old` and `draining` are the process seen before (v1),
+ * `new` is the new build (v2) and `other` a newer process on the old version.
  */
-function powerCtx(script: Script, type = 'aio') {
+function powerCtx(script: Script, type = 'aio', before: Before = SEEN) {
   let now = 0;
   let drainAt = 0;
   const sent: string[] = [];
   const lines: string[] = [];
   const view = () => script(now - drainAt, sent);
-  const health = (h: Health = 'old') =>
-    h === 'gone'
-      ? { ok: false, error: 'connect ECONNREFUSED' }
-      : {
-          ok: true,
-          status: h === 'draining' ? 503 : 200,
-          json: {
-            ok: h !== 'draining',
-            version: h === 'new' ? 'v2' : 'v1',
-            startedAt: h === 'new' ? 2 : 1,
-          },
-        };
+  const health = (h: Health = 'old') => {
+    if (h === 'gone') return { ok: false, error: 'connect ECONNREFUSED' };
+    const startedAt = { old: 1, draining: 1, new: 2, other: 3 }[h];
+    const json = { ok: h !== 'draining', version: h === 'new' ? 'v2' : 'v1', startedAt };
+    return { ok: true, status: h === 'draining' ? 503 : 200, json };
+  };
   const ctx = {
     clock: {
       now: () => now,
@@ -475,9 +499,13 @@ function powerCtx(script: Script, type = 'aio') {
     warn: (line: string) => lines.push(`warning: ${line}`),
     layout: { type },
     dryRun: false,
+    consoleUrl: 'https://panel.example.test/server/abcd1234',
+    target: { url: 'https://play.example.test/healthz' },
     version: 'v2',
-    before: { up: true, version: 'v1', startedAt: 1 },
+    minNode: 'v20.12.0',
+    before: { ...before },
     readHealth: async () => health(view().health),
+    peekHealth: async () => health(view().health),
     client: {
       resources: async () => {
         const v = view();
@@ -497,8 +525,8 @@ function powerCtx(script: Script, type = 'aio') {
 }
 
 /** Steps 5 and 6 of a power-mode deploy: drain, then whatever start that leaves. */
-async function drainAndStart(script: Script, type = 'aio') {
-  const run = powerCtx(script, type);
+async function drainAndStart(script: Script, type = 'aio', before: Before = SEEN) {
+  const run = powerCtx(script, type, before);
   const drained = await drainPower(run.ctx);
   const action = await startPower(run.ctx, drained);
   return { ...run, drained, action, text: run.lines.join('\n') };
@@ -584,6 +612,8 @@ describe('power mode after drain (fake clock)', () => {
       { state: 'running', how: 'exited' },
       { state: 'running', how: 'ignored' },
       { state: 'starting', how: 'ignored' },
+      { state: 'running', how: 'unsure' },
+      { state: 'offline', how: 'was-starting' },
     ];
     for (const drained of outcomes) {
       const run = powerCtx((_ms, sent) => ({
@@ -597,6 +627,90 @@ describe('power mode after drain (fake clock)', () => {
     expect(await startPower(node.ctx, { state: 'running', how: 'console-offline' })).toBe(
       'restart',
     );
+  });
+
+  it('goes by panel reads past the cache when /healthz was silent before the drain', async () => {
+    // Wings starts it again 10 s after the drain; the cached panel shows that from 20 s on.
+    const restarted = await drainAndStart(
+      (ms) => ({ health: 'gone', uptime: ms < 20_000 ? 600_000 : ms - 10_000 }),
+      'aio',
+      UNSEEN,
+    );
+    expect(restarted.drained.how).toBe('auto-restarted');
+    expect(restarted.sent).toEqual(['> drain']);
+    expect(restarted.elapsed()).toBe(20_000);
+    expect(restarted.text).toContain("didn't answer before the drain (timed out)");
+    // Reads from after the cache turned over still show the same uptime growing: drain ignored.
+    const ignored = await drainAndStart(
+      (ms, sent) =>
+        sent.includes('kill')
+          ? { state: 'offline', health: 'gone' }
+          : { health: 'gone', uptime: 600_000 + ms },
+      'aio',
+      UNSEEN,
+    );
+    expect(ignored.drained).toEqual({ state: 'running', how: 'ignored' });
+    expect(ignored.sent).toEqual(['> drain', 'kill', 'start']);
+    expect(ignored.elapsed()).toBe(21_000);
+    expect(ignored.text).toContain(
+      'still running 21.0 s after the first panel read, past its cache',
+    );
+    // A process that starts answering after the drain went out gets it again, then is watched.
+    const late = await drainAndStart(
+      (ms, sent) =>
+        sent.filter((s) => s === '> drain').length < 2
+          ? { health: ms < 4000 ? 'gone' : 'old' }
+          : { health: ms < 2000 ? 'draining' : 'gone' },
+      'aio',
+      UNSEEN,
+    );
+    expect(late.drained).toEqual({ state: 'running', how: 'exited' });
+    expect(late.sent).toEqual(['> drain', '> drain', 'start']);
+    expect(late.text).toContain('/healthz answers now (version v1), so "drain" goes again');
+  });
+
+  it('never kills a new process; one on the wrong version fails the deploy', async () => {
+    // Wings started a process on the old files (v1) after the old one drained.
+    const other: Script = (ms) => ({
+      health: ms < 2000 ? 'draining' : ms < 4000 ? 'gone' : 'other',
+    });
+    const run = await drainAndStart(other);
+    expect(run.drained.how).toBe('auto-restarted');
+    expect(run.text).toContain('A new process answers (version v1); step 7 checks it.');
+    await expect(awaitNewBuild(run.ctx)).rejects.toThrow(
+      /A new process reports version v1, expected v2; check the Startup tab/,
+    );
+    expect(run.sent).toEqual(['> drain']);
+    // With nothing seen before the drain, a process on the old version is never taken for the one
+    // that got it: step 7 times out instead of killing it.
+    const unseen = powerCtx(() => ({ health: 'old' }), 'aio', UNSEEN);
+    await expect(awaitNewBuild(unseen.ctx)).rejects.toThrow(/It still reports version v1, not v2/);
+    expect(unseen.sent).toEqual([]);
+  });
+
+  it('drains a server the cached panel still shows stopping; kills only a stuck one', async () => {
+    // A rerun soon after a deploy that killed and started the server: the panel's 'stopping' is
+    // up to 20 s old, and the process that deploy started answers /healthz.
+    const rerun = await drainAndStart((ms, sent) => ({
+      state: 'stopping',
+      health: !sent.includes('> drain') ? 'old' : ms < 2000 ? 'draining' : 'gone',
+    }));
+    expect(rerun.drained).toEqual({ state: 'stopping', how: 'exited' });
+    expect(rerun.sent).toEqual(['> drain', 'start']);
+    expect(rerun.text).toContain('The panel says stopping, but /healthz answers');
+    // Nothing answers, and the panel says stopping for stopWaitMs: stuck, so kill and start.
+    const stuck = await drainAndStart(
+      (_ms, sent) =>
+        sent.includes('kill')
+          ? { state: 'offline', health: 'gone' }
+          : { state: 'stopping', health: 'gone' },
+      'aio',
+      UNSEEN,
+    );
+    expect(stuck.drained).toEqual({ state: 'stopping', how: 'was-stopping' });
+    expect(stuck.sent).toEqual(['kill', 'start']);
+    expect(stuck.elapsed()).toBe(DEFAULT_TIMINGS.stopWaitMs);
+    expect(stuck.text).toContain('The server is stopping; waiting for it to settle.');
   });
 });
 
@@ -690,6 +804,42 @@ describe('command line', () => {
     expect(c.seen.err).toContain('rejected the API key (401)');
     expect(c.seen.out + c.seen.err).not.toContain(wrongKey);
     expect(c.seen.out + c.seen.err).not.toContain(panel.apiKey);
+    expect(c.seen.err).not.toContain('half-updated'); // it failed before changing anything
+  });
+
+  it('refuses an API key with a line break in it, without printing it', async () => {
+    const panel = await startPanel({ type: 'aio' });
+    const c = capture();
+    const env = { DBH_API_KEY: `${panel.apiKey}\nX-Evil: 1` };
+    expect(await main(['check', '--env-file', envFile], { ...c.io, env })).toBe(1);
+    expect(c.seen.err).toContain('DBH_API_KEY has a space, line break or other character');
+    expect(c.seen.out + c.seen.err).not.toContain(panel.apiKey);
+    expect(panel.requests).toEqual([]);
+  });
+
+  it('prints only the code of a network error, never its text', async () => {
+    const client = createPanelClient({
+      panelUrl: 'https://panel.example.test',
+      apiKey: 'ptlc_test',
+      serverId: 'abcd1234',
+      retries: 0,
+      log: () => {},
+      sleep: async () => {},
+      fetch: async () => {
+        const cause = { code: 'ECONNRESET', syscall: 'read', message: 'reset near SECRET-1234' };
+        throw Object.assign(new TypeError('fetch failed: SECRET-1234'), { cause });
+      },
+    });
+    const error = await client.server().catch((e: unknown) => e);
+    expect(error).toBeInstanceOf(PanelError);
+    expect((error as Error).message).toContain('(ECONNRESET read).');
+    expect((error as Error).message).not.toContain('SECRET');
+  });
+
+  it('takes --type only with --dry-run', async () => {
+    const c = capture();
+    expect(await main(['--type', 'aio', '--env-file', envFile], c.io)).toBe(2);
+    expect(c.seen.err).toContain('--type only goes with --dry-run');
   });
 
   it('--dry-run prints each request and sends nothing', async () => {

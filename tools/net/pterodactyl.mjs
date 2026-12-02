@@ -1,9 +1,10 @@
 // Pterodactyl client-API helpers for the DanBot Hosting panel (any Pterodactyl panel works).
 //
-// Every panel request sends `Authorization: Bearer <key>`, the Pterodactyl Accept header, a JSON
-// content type and `User-Agent: DBH`, which DBH's FAQ asks for. 429 and 5xx are retried with
-// backoff; 401, 403 and 404 become a PanelError with a message that says what to fix. The API key
-// never appears in output or in error messages.
+// Every panel request sends `Authorization: Bearer <key>`, the Pterodactyl Accept header and
+// `User-Agent: DBH`, which DBH's FAQ asks for; JSON bodies go as application/json, file writes
+// as text/plain and uploads as multipart. 429 and 5xx are retried with backoff; 401, 403 and 404
+// become a PanelError with a message that says what to fix. The API key never appears in output
+// or in error messages: a network error shows only its code, never the error's own text.
 
 export const DEFAULT_PANEL_URL = 'https://panel.danbot.host';
 export const USER_AGENT = 'DBH';
@@ -30,10 +31,17 @@ export class PanelError extends Error {
   }
 }
 
-/** `••••` plus the length, so logs can say a secret is set without showing any of it. */
-export function maskSecret(secret) {
-  if (!secret) return '(not set)';
-  return `•••• (${String(secret).length} chars)`;
+/**
+ * A network error's safe details: its code, syscall and host, never its text. An invalid header
+ * value puts the value itself, which can be the API key, into the error's text.
+ */
+function networkReason(e) {
+  if (e?.name === 'TimeoutError') return 'timed out';
+  const cause = e?.cause;
+  const safe = (p) => typeof p === 'string' && /^[\w.:-]+$/.test(p);
+  const parts = [cause?.code, cause?.syscall, cause?.hostname].filter(safe);
+  if (parts.length > 0) return parts.join(' ');
+  return safe(e?.name) ? e.name : 'error';
 }
 
 /**
@@ -364,14 +372,13 @@ export function createPanelClient(options) {
           signal: AbortSignal.timeout(opts.timeout ?? timeoutMs),
         });
       } catch (e) {
-        const reason = e?.cause?.code ?? e?.name ?? 'error';
         if (attempt < retries) {
           await sleep(retryBaseMs * 2 ** attempt);
           continue;
         }
         throw new PanelError(
           `Couldn't reach ${isPanel ? panelUrl : 'the node'} for ${method} ${shown} ` +
-            `(${reason}): ${e?.cause?.message ?? e?.message ?? e}`,
+            `(${networkReason(e)}).`,
           { status: 0, method, path: shown },
         );
       }

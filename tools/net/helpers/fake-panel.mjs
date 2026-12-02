@@ -587,7 +587,8 @@ export async function startFakePanel(opts = {}) {
         res,
         400,
         'BadRequestHttpException',
-        "This server's Docker image has been manually set by an administrator and cannot be updated.",
+        "This server's Docker image has been manually set by an administrator and cannot be " +
+          'updated.',
       );
       return;
     }
@@ -785,17 +786,21 @@ const handler = (req, res) => {
 const cert = setting('TLS_CERT_FILE');
 const key = setting('TLS_KEY_FILE');
 const server = cert
-  ? https.createServer({ cert: readFileSync(resolve(here, cert)), key: readFileSync(resolve(here, key)) }, handler)
+  ? https.createServer(
+      { cert: readFileSync(resolve(here, cert)), key: readFileSync(resolve(here, key)) },
+      handler,
+    )
   : http.createServer(handler);
 server.listen(port, '127.0.0.1', () => console.log('stub ' + VERSION + ' listening on ' + port));
 // WebSocket handshakes, checked against ALLOWED_ORIGINS the way packages/server does (* is one
 // label); the socket closes on the first frame, which is all ws-check needs.
 const allowedOrigins = (setting('ALLOWED_ORIGINS') || '').split(',').filter(Boolean);
+const escapeRe = (s) => s.replace(/[.?+^$()[\\]{}|\\\\/]/g, '\\\\$&');
 const originAllowed = (origin) =>
   origin === undefined ||
   allowedOrigins.length === 0 ||
   allowedOrigins.some((p) =>
-    new RegExp('^' + p.split('*').map((s) => s.replace(/[.?+^$()[\\]{}|\\\\/]/g, '\\\\$&')).join('[a-z0-9-]*') + '$').test(origin));
+    new RegExp('^' + p.split('*').map(escapeRe).join('[a-z0-9-]*') + '$').test(origin));
 server.on('upgrade', (req, socket) => {
   socket.on('error', () => {});
   if (draining || !originAllowed(req.headers.origin)) {
@@ -806,8 +811,10 @@ server.on('upgrade', (req, socket) => {
   const accept = createHash('sha1')
     .update(req.headers['sec-websocket-key'] + '258EAFA5-E914-47DA-95CA-C5AB0DC85B11')
     .digest('base64');
-  socket.write('HTTP/1.1 101 Switching Protocols\\r\\nUpgrade: websocket\\r\\nConnection: Upgrade\\r\\n' +
-    'Sec-WebSocket-Accept: ' + accept + '\\r\\n\\r\\n');
+  socket.write(
+    'HTTP/1.1 101 Switching Protocols\\r\\nUpgrade: websocket\\r\\nConnection: Upgrade\\r\\n' +
+      'Sec-WebSocket-Accept: ' + accept + '\\r\\n\\r\\n',
+  );
   socket.on('data', () => socket.end());
 });
 function drain(why) {

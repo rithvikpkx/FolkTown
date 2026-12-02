@@ -3,14 +3,15 @@
 // server, through the panel's client API.
 //
 //   1. Builds packages/server (dist/server.mjs) and checks the collision files.
-//   2. Reads the startup settings, which tell the server type (AIO or Node.js) and the bundle's file
-//      name, and sets the startup variable when it's editable.
+//   2. Reads the startup settings, which tell the server type (AIO or Node.js) and the bundle's
+//      file name, and sets the startup variable when it's editable.
 //   3. Uploads the bundle and the collision files (plus package.json where the type needs one).
 //   4. Writes the server's .env: allowed origins, trusted proxies, metrics token and TLS files.
 //   5. Sends `drain` on the console and waits up to 10 s for the old process to exit. Wings then
 //      starts the server again by itself, as it counts a clean exit as a crash.
 //   6. Sends "start" if there's no sign of that 3 s after the exit (Wings ignores "start" unless
-//      the server is offline), and kills and starts an old process that ignores `drain`.
+//      the server is offline). An old process that ignores `drain` gets killed and started on
+//      AIO, and restarted on Node.js.
 //   7. Polls /healthz until it reports the new version on Node 20.12 or later.
 //
 // The AIO stop quirk: on DBH's AIO image bash is PID 1 and never passes on the SIGTERM a docker
@@ -19,9 +20,9 @@
 // console saves the rooms and exits, and Wings starts it again. This tool never sends "restart"
 // to an AIO server.
 //
-// Settings come from .env.deploy at the repo root, which tools/net/danbot-setup.sh writes. The other
-// commands (check, info, probe, …) are small helpers for that script; see --help. The API key is
-// never printed.
+// Settings come from .env.deploy at the repo root, which tools/net/danbot-setup.sh writes. The
+// other commands (check, info, probe, …) are small helpers for that script; see --help. The API
+// key is never printed.
 
 import { execFileSync, spawnSync } from 'node:child_process';
 import { createHash, createPrivateKey, randomBytes, X509Certificate } from 'node:crypto';
@@ -124,6 +125,7 @@ export const DEFAULT_TIMINGS = {
   statePollMs: 1000, // between panel state polls
   drainWaitMs: 10_000, // how long `drain` gets
   exitGraceMs: 3000, // power mode: how long Wings gets to start it again after the old one exits
+  panelCacheMs: 20_000, // the panel caches the server's state and uptime for up to this long
   blindDrainMs: 6000, // console launch: wait after `drain` when /healthz can't be seen
   stopWaitMs: 30_000, // for a server that was already stopping
   killWaitMs: 15_000, // after `kill`
@@ -132,9 +134,17 @@ export const DEFAULT_TIMINGS = {
   healthTimeoutMs: 120_000,
   crashGraceMs: 10_000, // offline this long after starting counts as a crash
   launchDelayMs: 1500, // console launch: after the shell is up
-  healthRequestMs: 5000,
+  healthRequestMs: 5000, // one /healthz request in step 7
+  snapshotRequestMs: 3000, // one /healthz request before the drain
+  drainRequestMs: 2000, // one /healthz request while the old process drains
   retryBaseMs: 500, // panel retries back off from this
 };
+
+/** /healthz tries before the drain, statePollMs apart. */
+const SNAPSHOT_TRIES = 3;
+
+/** What an API key can be made of: printable ASCII, no spaces. */
+const API_KEY_RE = /^[\x21-\x7e]+$/;
 
 /** A failure the deploy explains in one message, without a stack trace. */
 export class DeployError extends Error {
@@ -217,8 +227,21 @@ export function upsertEnvFile(file, key, value) {
   writeFileSync(file, `${kept.join('\n')}\n`, { mode: 0o600 });
 }
 
-const ENV_OVERRIDES =
-  /^(?:DBH_[A-Z_]+|GAME_SERVER_HOST|TLS_ROUTE|ORIGIN_CERT_PATH|ORIGIN_KEY_PATH|METRICS_TOKEN|ALLOWED_ORIGINS|ALLOWED_ORIGINS_EXTRA|EXTRA_TRUSTED_PROXIES|CLOUDFLARE_IPS_URL|SERVER_ENV_[A-Za-z0-9_]+)$/;
+/** The .env.deploy keys an environment variable may override (patterns, matched whole). */
+const ENV_OVERRIDE_KEYS = [
+  'DBH_[A-Z_]+',
+  'GAME_SERVER_HOST',
+  'TLS_ROUTE',
+  'ORIGIN_CERT_PATH',
+  'ORIGIN_KEY_PATH',
+  'METRICS_TOKEN',
+  'ALLOWED_ORIGINS',
+  'ALLOWED_ORIGINS_EXTRA',
+  'EXTRA_TRUSTED_PROXIES',
+  'CLOUDFLARE_IPS_URL',
+  'SERVER_ENV_[A-Za-z0-9_]+',
+];
+const ENV_OVERRIDES = new RegExp(`^(?:${ENV_OVERRIDE_KEYS.join('|')})$`);
 
 /** Reads .env.deploy; non-empty environment variables with the same names win. */
 export function loadDeployConfig(envFile, env = process.env) {
@@ -314,7 +337,8 @@ export function allowedOrigins(config) {
   const bad = unique.filter((o) => !ORIGIN_RE.test(o));
   if (bad.length > 0) {
     throw new DeployError(
-      `These allowed origins aren't like https://host[:port] (lowercase, no path): ${bad.join(', ')}`,
+      "These allowed origins aren't like https://host[:port] (lowercase, no path): " +
+        `${bad.join(', ')}`,
     );
   }
   return unique;
@@ -377,7 +401,8 @@ function envLine(key, value) {
  * win over the managed keys.
  *
  * @param {Record<string, string>} config
- * @param {{ route: string, cloudflareRanges?: string[], metricsToken?: string, tls?: boolean }} opts
+ * @param {{ route: string, cloudflareRanges?: string[], metricsToken?: string,
+ *   tls?: boolean }} opts
  * @returns {{ text: string, keys: string[], values: Map<string, string> }}
  */
 export function buildServerEnv(config, opts) {
@@ -391,7 +416,8 @@ export function buildServerEnv(config, opts) {
   const badProxies = proxies.filter((p) => !isCidr(p));
   if (badProxies.length > 0) {
     throw new DeployError(
-      `EXTRA_TRUSTED_PROXIES has entries that aren't addresses or CIDR ranges: ${badProxies.join(', ')}`,
+      "EXTRA_TRUSTED_PROXIES has entries that aren't addresses or CIDR ranges: " +
+        `${badProxies.join(', ')}`,
     );
   }
   if (proxies.length > 0) values.set('TRUSTED_PROXIES', [...new Set(proxies)].join(','));
@@ -487,8 +513,8 @@ function repoContaining(file, roots = repoRoots()) {
 function checkKeyFile(file, roots) {
   const inRepo = repoContaining(file, roots);
   const problem = inRepo
-    ? `the private key ${inRepo.real} is inside the repo (${inRepo.root}), where git could commit ` +
-      'it; move it outside (~/.folktown is a good place) and update ORIGIN_KEY_PATH'
+    ? `the private key ${inRepo.real} is inside the repo (${inRepo.root}), where git could ` +
+      'commit it; move it outside (~/.folktown is a good place) and update ORIGIN_KEY_PATH'
     : null;
   const mode = process.platform === 'win32' ? 0 : statSync(file).mode & 0o777;
   const warning =
@@ -602,7 +628,8 @@ function gitVersion() {
     }).trim();
   try {
     const sha = git('rev-parse', '--short', 'HEAD');
-    return git('status', '--porcelain', '--untracked-files=no') === '' ? sha : `${sha}-dirty`;
+    // Untracked files count too: the build bundles whatever is in the tree.
+    return git('status', '--porcelain') === '' ? sha : `${sha}-dirty`;
   } catch {
     return 'unknown';
   }
@@ -657,7 +684,17 @@ function prepareBundle(opts, log, warn) {
   }
   const data = readFileSync(path);
   const info = readBuildInfo(path);
-  version ??= info?.version ?? versionFromBundle(data.toString('utf8'));
+  const baked = versionFromBundle(data.toString('utf8'));
+  const claimed = version ?? info?.version ?? null;
+  if (claimed && baked && claimed !== baked) {
+    const source =
+      version === null ? 'build.json' : opts.expectVersion ? '--expect-version' : 'the build';
+    throw new DeployError(
+      `The bundle reports version ${baked}, but ${source} says ${claimed}; rebuild it (run ` +
+        'without --skip-build) before deploying.',
+    );
+  }
+  version = claimed ?? baked;
   if (data.length > BUNDLE_WARN_BYTES) {
     warn(
       `The bundle is ${formatBytes(data.length)}; check that nothing big got bundled by mistake.`,
@@ -903,6 +940,8 @@ function planAioLayout(detected, plan) {
 /**
  * GET with node:http(s). Never throws. `pin` accepts exactly one certificate (by SHA-256
  * fingerprint) instead of checking the chain, which works for Cloudflare origin certificates.
+ * `insecure` skips the certificate check altogether, for reads that only want public fields (the
+ * version and start time) from a server that may still serve an older certificate.
  *
  * @returns {Promise<{ ok: boolean, status: number, headers?: object, text?: string, json?: any,
  *   ms: number, error?: string }>}
@@ -926,7 +965,7 @@ export function httpGet(url, opts = {}) {
     };
     if (opts.lookup) options.lookup = opts.lookup;
     if (secure && opts.servername) options.servername = opts.servername;
-    if (secure && opts.pin) options.rejectUnauthorized = false;
+    if (secure && (opts.pin || opts.insecure)) options.rejectUnauthorized = false;
     const req = (secure ? https : http).request(target, options, (res) => {
       if (opts.pin && res.socket.getPeerCertificate?.()?.fingerprint256 !== opts.pin) {
         res.destroy();
@@ -986,6 +1025,29 @@ export function isNewBuild(health, version, before) {
   if (version && health.json.version !== version) return false;
   if (known(before?.startedAt) && health.json.startedAt === before.startedAt) return false;
   return true;
+}
+
+/** Whether a /healthz answer comes from the process seen before the drain (same start time). */
+function sameProcess(health, before) {
+  return answers(health) && known(before?.startedAt) && health.json.startedAt === before.startedAt;
+}
+
+/** Whether a /healthz answer comes from a process started since `before` was taken. */
+function isNewProcess(health, before) {
+  return answers(health) && known(before?.startedAt) && health.json.startedAt !== before.startedAt;
+}
+
+function snapshotOf(health) {
+  return { up: true, version: health.json.version, startedAt: health.json.startedAt ?? null };
+}
+
+/** Whether the panel's uptime grew by at least `ms` between two reads (so: the same process). */
+function uptimeGrew(first, now, ms) {
+  return (
+    typeof first.uptime === 'number' &&
+    typeof now.uptime === 'number' &&
+    now.uptime - first.uptime >= ms
+  );
 }
 
 function answers(health) {
@@ -1060,9 +1122,17 @@ function makeClient(config, opts) {
     }
   }
   const serverId = parsedId ?? 'xxxxxxxx';
+  const apiKey = config.DBH_API_KEY ?? '';
+  if (apiKey && !API_KEY_RE.test(apiKey)) {
+    // Never quote the key: a line break in it would otherwise end up in a header error.
+    throw new DeployError(
+      "DBH_API_KEY has a space, line break or other character an API key can't have (the key " +
+        "isn't shown). Paste it again with tools/net/danbot-setup.sh, or fix .env.deploy.",
+    );
+  }
   return createPanelClient({
     panelUrl,
-    apiKey: config.DBH_API_KEY ?? '',
+    apiKey,
     serverId,
     dryRun: opts.dryRun === true,
     log: opts.log ?? (() => {}),
@@ -1236,16 +1306,16 @@ function checkNodeImage(attrs, startup, warn) {
   const current = nodeMajor(image);
   if (current !== null && current < 20) {
     throw new DeployError(
-      `The server's image (${image}) has Node ${current}, and the game server needs ${MIN_NODE} or ` +
-        'later. Run "node tools/net/deploy-danbot.mjs configure", or pick a newer image in the ' +
-        "panel's Startup tab.",
+      `The server's image (${image}) has Node ${current}, and the game server needs ` +
+        `${MIN_NODE} or later. Run "node tools/net/deploy-danbot.mjs configure", or pick a ` +
+        "newer image in the panel's Startup tab.",
     );
   }
   const newest = pickNewestNodeImage(startup.dockerImages, image);
   if (newest && current !== null && newest.major > current) {
     warn(
-      `The panel offers ${newest.label} (Node ${newest.major}), and the server has Node ${current}. ` +
-        'Switch with "node tools/net/deploy-danbot.mjs configure".',
+      `The panel offers ${newest.label} (Node ${newest.major}), and the server has Node ` +
+        `${current}. Switch with "node tools/net/deploy-danbot.mjs configure".`,
     );
   }
 }
@@ -1292,8 +1362,8 @@ async function checkSetupDrift(config, address, warn) {
     const ip = await resolveIpv4(address.host).catch(() => null);
     if (ip && ip !== recordIp) {
       warn(
-        `The A record for ${config.GAME_SERVER_HOST} was set to ${recordIp}, but the node's address ` +
-          `is now ${ip}. Update the record in Cloudflare.`,
+        `The A record for ${config.GAME_SERVER_HOST} was set to ${recordIp}, but the node's ` +
+          `address is now ${ip}. Update the record in Cloudflare.`,
       );
     }
   }
@@ -1355,10 +1425,19 @@ async function waitForState(ctx, wanted, timeoutMs) {
   }
 }
 
+/**
+ * The process answering now (version and start time), read unpinned, so an old process that still
+ * serves the previous certificate counts. `up: false` (with `why`) after SNAPSHOT_TRIES tries.
+ */
 async function healthSnapshot(ctx) {
-  const health = await ctx.readHealth(3000);
-  if (!answers(health)) return { up: false, version: null, startedAt: null };
-  return { up: true, version: health.json.version, startedAt: health.json.startedAt ?? null };
+  let health = null;
+  for (let attempt = 1; attempt <= SNAPSHOT_TRIES; attempt++) {
+    if (attempt > 1) await ctx.clock.sleep(ctx.t.statePollMs);
+    health = await ctx.peekHealth(ctx.t.snapshotRequestMs);
+    if (answers(health)) return snapshotOf(health);
+  }
+  const why = health?.ok ? `HTTP ${health.status}` : (health?.error ?? 'no answer');
+  return { up: false, version: null, startedAt: null, why };
 }
 
 async function powerSignal(ctx, signal) {
@@ -1373,26 +1452,89 @@ async function powerSignal(ctx, signal) {
 }
 
 /**
+ * The panel says 'stopping' or 'starting', which can be panelCacheMs old (a deploy a moment ago
+ * killed or started the server). A server that answers /healthz gets drained as usual, never
+ * waited out and then killed with its Rooms unsaved. Otherwise this waits for 'offline', for
+ * /healthz to answer, or for a state read after the cache turned over (stopWaitMs at most).
+ *
+ * @returns {Promise<{ state: string, uptime?: number, health: object | null }>} `health` is the
+ *   /healthz answer, if there is one (and then `uptime` is left out, as it may be a cached one
+ *   from the process before).
+ */
+async function settleState(ctx, state, firstAt) {
+  const { clock, t, log } = ctx;
+  const peek = async () => {
+    if (ctx.dryRun) return null;
+    const health = await ctx.peekHealth(t.drainRequestMs);
+    return answers(health) ? health : null;
+  };
+  let health = await peek();
+  if (health) {
+    log(
+      `  The panel says ${state}, but /healthz answers (the panel's state can be ` +
+        `${secs(t.panelCacheMs)} old), so it gets drained.`,
+    );
+    return { state, health };
+  }
+  log(`  The server is ${state}; waiting for it to settle.`);
+  for (;;) {
+    await clock.sleep(t.statePollMs);
+    const now = await currentState(ctx);
+    health = await peek();
+    const waited = clock.now() - firstAt;
+    const fresh = waited > t.panelCacheMs && now.state !== state;
+    if (health) return { state: now.state, health };
+    if (now.state === 'offline' || fresh || waited >= t.stopWaitMs) return { ...now, health };
+  }
+}
+
+/**
  * Power mode: `drain` on the console, then watch /healthz and the panel state. When the old process
  * exits, Wings normally starts the server again by itself (it counts a clean exit as a crash; on
  * the AIO image that takes about 10 s), so a fresh build, the panel's 'starting' or an uptime drop
  * means there's nothing to send. /healthz is the signal that counts, as the panel caches its state
- * for up to 20 s. drainWaitMs is the limit for an old process that still answers.
+ * for up to panelCacheMs. drainWaitMs is the limit for an old process that still answers.
  *
- * @returns {Promise<{ state: string, how: string }>} `how` is offline, was-stopping,
- *   console-offline, drained, auto-restarted, `exited` (/healthz went away and exitGraceMs passed
- *   with no sign of Wings starting it again) or `ignored`.
+ * Only the process seen before the drain (same start time) can be taken for one that ignored it;
+ * a newer one never is. With no answer before the drain, only a panel read from after its cache
+ * turned over can show the drain was ignored, and a process that starts answering meanwhile gets
+ * `drain` again before anything else happens to it.
+ *
+ * @returns {Promise<{ state: string, how: string }>} `how` is offline, was-stopping (or
+ *   was-starting), console-offline, drained, auto-restarted, `exited` (/healthz went away and
+ *   exitGraceMs passed with no sign of Wings starting it again), `ignored`, or `unsure` (nothing
+ *   answers, and the panel shows no sign either way within stopWaitMs).
  */
 export async function drainPower(ctx) {
   const { clock, t, log } = ctx;
-  const first = await currentState(ctx);
+  let first = await currentState(ctx);
+  let firstAt = clock.now();
   if (first.state === 'offline') {
     log('  The server is stopped; nothing to drain.');
     return { state: 'offline', how: 'offline' };
   }
-  if (first.state === 'stopping') {
-    log('  The server is already stopping; waiting for it.');
-    return { state: await waitForState(ctx, ['offline'], t.stopWaitMs), how: 'was-stopping' };
+  if (first.state === 'stopping' || first.state === 'starting') {
+    const settled = await settleState(ctx, first.state, firstAt);
+    if (!settled.health && (settled.state === 'offline' || settled.state === 'stopping')) {
+      return { state: settled.state, how: `was-${first.state}` };
+    }
+    if (settled.health) {
+      if (isNewBuild(settled.health, ctx.version, ctx.before)) {
+        log('  The new build already answers.');
+        return { state: settled.state, how: 'auto-restarted' };
+      }
+      ctx.before = snapshotOf(settled.health);
+    }
+    first = settled;
+    firstAt = clock.now();
+  }
+  let watch = ctx.before?.up === true && !ctx.dryRun;
+  if (!watch && !ctx.dryRun) {
+    ctx.warn(
+      `${ctx.target.url} didn't answer before the drain (${ctx.before?.why ?? 'no answer'}), so ` +
+        "the deploy can't watch the old process exit; it goes by the panel's state, which can be " +
+        `${secs(t.panelCacheMs)} old.`,
+    );
   }
   if (!(await ctx.client.command('drain'))) {
     const { state } = await currentState(ctx);
@@ -1400,15 +1542,22 @@ export async function drainPower(ctx) {
     return { state, how: 'console-offline' };
   }
   log(`  sent "drain"; waiting up to ${secs(t.drainWaitMs)} for the old process to exit`);
-  // With no answer before the drain, there is nothing to watch go away or come back.
-  const watch = ctx.before?.up === true && !ctx.dryRun;
-  const started = clock.now();
+  let started = clock.now();
   let goneAt = null;
   for (;;) {
     await clock.sleep(t.statePollMs);
-    const health = watch ? await ctx.readHealth(2000) : null;
+    const health = ctx.dryRun ? null : await ctx.peekHealth(t.drainRequestMs);
     const now = await currentState(ctx);
-    const fresh = watch && isNewBuild(health, ctx.version, ctx.before);
+    const fresh = isNewBuild(health, ctx.version, ctx.before);
+    if (!watch && answers(health) && !fresh) {
+      // It answers now but didn't before the drain, so it may have missed it.
+      log(`  /healthz answers now (version ${health.json.version}), so "drain" goes again`);
+      ctx.before = snapshotOf(health);
+      if (!(await ctx.client.command('drain'))) return { state: now.state, how: 'console-offline' };
+      watch = true;
+      started = clock.now();
+      continue;
+    }
     if (!fresh && now.state === 'offline') {
       log(`  stopped after ${secs(clock.now() - started)}`);
       return { state: 'offline', how: 'drained' };
@@ -1422,6 +1571,10 @@ export async function drainPower(ctx) {
       log('  exit as a crash and restarts the server).');
       return { state: now.state, how: 'auto-restarted' };
     }
+    if (isNewProcess(health, ctx.before)) {
+      log(`  A new process answers (version ${health.json.version}); step 7 checks it.`);
+      return { state: now.state, how: 'auto-restarted' };
+    }
     if (watch && answers(health)) {
       if (goneAt !== null) log('  /healthz answers again');
       goneAt = null; // still draining, or that was a blip
@@ -1432,9 +1585,21 @@ export async function drainPower(ctx) {
     if (goneAt !== null && clock.now() - goneAt >= t.exitGraceMs) {
       return { state: now.state, how: 'exited' };
     }
-    if (goneAt === null && clock.now() - started >= t.drainWaitMs) {
+    if (goneAt !== null || clock.now() - started < t.drainWaitMs) continue;
+    if (watch || ctx.dryRun) {
       log(`  still ${now.state} after ${secs(t.drainWaitMs)}`);
       return { state: now.state, how: 'ignored' };
+    }
+    // Nothing to watch: only a read from after the panel's cache turned over can tell.
+    const sinceFirst = clock.now() - firstAt;
+    const past = sinceFirst > t.panelCacheMs;
+    if (past && now.state === 'running' && uptimeGrew(first, now, sinceFirst - t.panelCacheMs)) {
+      log(`  still running ${secs(sinceFirst)} after the first panel read, past its cache`);
+      return { state: now.state, how: 'ignored' };
+    }
+    if (sinceFirst >= t.stopWaitMs) {
+      log(`  no sign either way from the panel after ${secs(sinceFirst)}`);
+      return { state: now.state, how: 'unsure' };
     }
   }
 }
@@ -1450,10 +1615,14 @@ export async function startPower(ctx, drained) {
     log('  nothing to do: the server is already starting with the new files');
     return 'auto-restart';
   }
-  if (drained.how === 'exited') {
+  if (drained.how === 'exited' || drained.how === 'unsure') {
     await powerSignal(ctx, 'start');
-    const grace = secs(t.exitGraceMs);
-    log(`  exited; no sign of Wings starting it again within ${grace}, so sent "start"`);
+    if (drained.how === 'exited') {
+      const grace = secs(t.exitGraceMs);
+      log(`  exited; no sign of Wings starting it again within ${grace}, so sent "start"`);
+    } else {
+      log('  sent "start", in case it stopped');
+    }
     log('  (Wings ignores "start" unless the server is offline, so it never starts twice)');
     return 'start';
   }
@@ -1480,11 +1649,14 @@ export async function startPower(ctx, drained) {
   return 'restart';
 }
 
+/** The last resort: `kill`, then `start` once the panel says offline (or killWaitMs passes). */
 async function killAndStart(ctx) {
+  const { log, t } = ctx;
   await powerSignal(ctx, 'kill');
-  await waitForState(ctx, ['offline'], ctx.t.killWaitMs);
+  const reached = await waitForState(ctx, ['offline'], t.killWaitMs);
   await powerSignal(ctx, 'start');
-  ctx.log('  sent "kill", then "start"');
+  const note = reached === 'offline' ? '' : ` (still ${reached} after ${secs(t.killWaitMs)})`;
+  log(`  sent "kill", then "start"${note}`);
   return 'kill-start';
 }
 
@@ -1513,7 +1685,7 @@ async function drainConsole(ctx) {
   const started = clock.now();
   while (clock.now() - started < t.drainWaitMs) {
     await clock.sleep(t.statePollMs);
-    if (!answers(await ctx.readHealth(1500))) {
+    if (!answers(await ctx.peekHealth(t.drainRequestMs))) {
       log(`  stopped after ${secs(clock.now() - started)}`);
       return { state, how: 'drained' };
     }
@@ -1539,14 +1711,12 @@ async function launchInShell(ctx) {
 }
 
 async function startConsole(ctx, drained) {
-  const { log, t } = ctx;
+  const { log } = ctx;
   if (drained.how === 'ignored') {
     log(
       '  The old process ignored "drain", so it gets killed (last resort) and the shell restarted.',
     );
-    await powerSignal(ctx, 'kill');
-    await waitForState(ctx, ['offline'], t.killWaitMs);
-    await powerSignal(ctx, 'start');
+    await killAndStart(ctx);
   } else if (drained.state === 'offline' || drained.state === 'unknown') {
     await powerSignal(ctx, 'start');
     log('  sent "start"');
@@ -1555,13 +1725,11 @@ async function startConsole(ctx, drained) {
   return 'console';
 }
 
-async function forceRestart(ctx) {
-  const { log, t, layout } = ctx;
-  log('  forcing it: kill, then start (last resort)');
-  await powerSignal(ctx, 'kill');
-  await waitForState(ctx, ['offline'], t.killWaitMs);
-  await powerSignal(ctx, 'start');
-  if (layout.launch === 'console') await launchInShell(ctx);
+/** Step 7's last resort, used once: the process that got the drain still answers. */
+async function forceKillAndStart(ctx) {
+  ctx.log('  forcing it: kill, then start (last resort)');
+  await killAndStart(ctx);
+  if (ctx.layout.launch === 'console') await launchInShell(ctx);
 }
 
 function healthFailure(ctx, last, state) {
@@ -1571,7 +1739,9 @@ function healthFailure(ctx, last, state) {
   if (!last) {
     parts.push('No answer at all.');
   } else if (!last.ok) {
-    parts.push(`Last try: ${last.error}.`);
+    const mismatch = last.error === 'certificate-mismatch';
+    const hint = mismatch ? " (the server's certificate isn't the one in ORIGIN_CERT_PATH)" : '';
+    parts.push(`Last try: ${last.error}${hint}.`);
   } else if (answers(last)) {
     const expected = ctx.version ? `, not ${ctx.version}` : '';
     parts.push(`It still reports version ${last.json.version}${expected}.`);
@@ -1583,8 +1753,12 @@ function healthFailure(ctx, last, state) {
   return parts.join(' ');
 }
 
-/** Polls /healthz until the new build answers; forces one restart if the old one hangs on. */
-async function awaitNewBuild(ctx) {
+/**
+ * Polls /healthz until the new build answers. Kills and starts, once, only the process that got the
+ * drain (same start time) if it still answers forceAfterMs in, or a server stuck stopping with
+ * nothing answering; a new process on another version fails the deploy instead.
+ */
+export async function awaitNewBuild(ctx) {
   const { clock, t, log } = ctx;
   const started = clock.now();
   let forced = false;
@@ -1598,12 +1772,22 @@ async function awaitNewBuild(ctx) {
       const node = last.json.node ?? '';
       if (node && compareVersions(node, ctx.minNode) < 0) {
         throw new DeployError(
-          `The new build is up but runs on Node ${node}; it needs ${ctx.minNode} or later. Run ` +
-            '"node tools/net/deploy-danbot.mjs configure" or pick a newer image in the Startup tab.',
+          `The new build is up but runs on Node ${node}; it needs ${ctx.minNode} or later. ` +
+            'Run "node tools/net/deploy-danbot.mjs configure" or pick a newer image in the ' +
+            'Startup tab.',
         );
       }
       log(`  version ${last.json.version}, Node ${node}, after ${secs(clock.now() - started)}`);
       return last;
+    }
+    // The pinned read can't see a process that serves another certificate (the old one, after a
+    // renewal), so an unpinned read says which process is there.
+    const seen = last.error === 'certificate-mismatch' ? await ctx.peekHealth() : last;
+    if (isNewProcess(seen, ctx.before) && ctx.version && seen.json.version !== ctx.version) {
+      throw new DeployError(
+        `A new process reports version ${seen.json.version}, expected ${ctx.version}; check ` +
+          `the Startup tab (STARTUP_CMD or BOT_JS_FILE) or the build. Console: ${ctx.consoleUrl}`,
+      );
     }
     polls++;
     if (polls % 3 === 0) {
@@ -1611,17 +1795,17 @@ async function awaitNewBuild(ctx) {
       offline = state === 'offline' && clock.now() - started > t.crashGraceMs ? offline + 1 : 0;
       if (offline >= 2) {
         throw new DeployError(
-          `The server stopped instead of starting. Its console says why: ${ctx.consoleUrl} (a Node ` +
-            'version error there means the image needs updating: run ' +
+          `The server stopped instead of starting. Its console says why: ${ctx.consoleUrl} ` +
+            '(a Node version error there means the image needs updating: run ' +
             '"node tools/net/deploy-danbot.mjs configure").',
         );
       }
     }
-    const stale = answers(last) || state === 'stopping';
+    const stale = sameProcess(seen, ctx.before) || (state === 'stopping' && !answers(seen));
     if (!forced && stale && clock.now() - started >= t.forceAfterMs) {
       forced = true;
       log('  the old process is still there');
-      await forceRestart(ctx);
+      await forceKillAndStart(ctx);
     }
     if (clock.now() - started >= t.healthTimeoutMs)
       throw new DeployError(healthFailure(ctx, last, state));
@@ -1643,6 +1827,28 @@ async function awaitNewBuild(ctx) {
  *   action: string, version: string | null, node?: string, startedAt?: number, dryRun: boolean }>}
  */
 export async function runDeploy(opts = {}) {
+  const progress = { changing: false };
+  try {
+    return await deploySteps(opts, progress);
+  } catch (e) {
+    throw halfUpdated(e, progress, opts.dryRun === true);
+  }
+}
+
+/**
+ * Steps 2 to 4 change the server's settings and files in place while the old process runs on, so
+ * a failure there says the files may be half-updated.
+ */
+function halfUpdated(e, progress, dryRun) {
+  if (progress.changing && !dryRun && (e instanceof DeployError || e instanceof PanelError)) {
+    e.message +=
+      " The server's files may be half-updated; the running process isn't affected, but deploy " +
+      'again before it restarts.';
+  }
+  return e;
+}
+
+async function deploySteps(opts, progress) {
   const log = opts.log ?? ((line) => console.log(line));
   const warn = opts.warn ?? ((line) => console.error(`warning: ${line}`));
   const dryRun = opts.dryRun === true;
@@ -1694,22 +1900,26 @@ export async function runDeploy(opts = {}) {
       `${detected.editable ? '' : ' (locked)'}`,
   );
   let layout = planLayout(detected);
-  if (layout.setVariable) layout = await applyVariable(client, detected, layout, log, warn);
+  if (layout.setVariable) {
+    progress.changing = true;
+    layout = await applyVariable(client, detected, layout, log, warn);
+  }
   for (const note of layout.notes) log(`  ${note}`);
   if (detected.type === 'nodejs') checkNodeImage(attrs, startup, warn);
   if (route === 'cloudflare' && !dryRun) await checkSetupDrift(config, address, warn);
 
   const files = [{ name: posix.basename(layout.entry), data: bundle.data }, ...collision.files];
   const total = files.reduce((sum, f) => sum + f.data.length, 0);
-  log(
-    `[3/7] Upload into ${layout.dir}: ${files.map((f) => f.name).join(', ')} (${formatBytes(total)})`,
-  );
+  const names = files.map((f) => f.name).join(', ');
+  log(`[3/7] Upload into ${layout.dir}: ${names} (${formatBytes(total)})`);
   checkDisk(attrs, await client.resources(), total, warn);
   if (total > UPLOAD_WARN_BYTES) {
     warn(
-      `The upload is ${formatBytes(total)}; Wings refuses uploads over its limit (100 MB by default).`,
+      `The upload is ${formatBytes(total)}; Wings refuses uploads over its limit ` +
+        '(100 MB by default).',
     );
   }
+  progress.changing = true;
   await client.uploadFiles(files, layout.dir);
   if (layout.packageJson) {
     await client.writeFile('/package.json', `${JSON.stringify(layout.packageJson, null, 2)}\n`);
@@ -1742,6 +1952,7 @@ export async function runDeploy(opts = {}) {
   }
   await client.writeFile(dirFile(layout.dir, '.env'), serverEnv.text, { secret: true });
   log(`  ${dirFile(layout.dir, '.env')}: ${serverEnv.keys.join(', ')}`);
+  progress.changing = false; // every file is in place
 
   const target = healthTarget(config, route, address, opts, tls);
   const ctx = {
@@ -1763,6 +1974,14 @@ export async function runDeploy(opts = {}) {
         pin: target.pin,
         servername: target.servername,
       }),
+    // Unpinned, for telling processes apart by version and start time: an old process may still
+    // serve the previous certificate (after a renewal, or on the first deploy with TLS).
+    peekHealth: (ms = t.healthRequestMs) =>
+      httpGet(withCacheBuster(target.url), {
+        timeoutMs: ms,
+        insecure: true,
+        servername: target.servername,
+      }),
   };
   if (!dryRun) ctx.before = await healthSnapshot(ctx);
   log('[5/7] Drain');
@@ -1781,9 +2000,10 @@ export async function runDeploy(opts = {}) {
     dryRun,
   };
   if (dryRun) {
+    const shown = bundle.version ?? '(new)';
     log(
-      `[7/7] Health: would poll ${target.url} until it reports version ${bundle.version ?? '(new)'} ` +
-        `on Node ${bundle.minNode} or later`,
+      `[7/7] Health: would poll ${target.url} until it reports version ${shown} on Node ` +
+        `${bundle.minNode} or later`,
     );
     log('Dry run done: nothing was sent.');
     return result;
@@ -1819,8 +2039,9 @@ async function cmdCheck(config, io) {
     if (!(e instanceof PanelError) || e.status !== 404) throw e;
     const account = await client.account();
     throw new DeployError(
-      `The API key works (account ${account.username ?? '?'}), but server ${client.serverId} isn't ` +
-        'on that account. Check the server ID, or make the key on the account that owns the server.',
+      `The API key works (account ${account.username ?? '?'}), but server ${client.serverId} ` +
+        "isn't on that account. Check the server ID, or make the key on the account that owns " +
+        'the server.',
     );
   }
 }
@@ -1845,17 +2066,17 @@ async function cmdInfo(config, io) {
     `server:  "${attrs.name ?? '?'}" (${attrs.identifier ?? client.serverId}), node ${attrs.node}`,
   );
   io.out(`address: ${address.host}:${address.port}`);
-  io.out(
-    `type:    ${TYPE_NAMES[detected.type]}; ${detected.variable} = ${showValue(detected.value)}${lock}`,
-  );
+  const shownValue = showValue(detected.value);
+  io.out(`type:    ${TYPE_NAMES[detected.type]}; ${detected.variable} = ${shownValue}${lock}`);
   io.out(`image:   ${image}${major === null ? '' : ` (Node ${major})`}`);
   io.out(
     `limits:  RAM ${limitText(limits.memoryMb, 'MB')}, CPU ${limitText(limits.cpuPercent, '%')}, ` +
       `disk ${limitText(limits.diskMb, 'MB')}`,
   );
+  const cpuText = Number(r.cpu_absolute ?? 0).toFixed(0);
   io.out(
     `now:     ${usage.current_state ?? '?'}; RAM ${formatBytes(Number(r.memory_bytes ?? 0))}, ` +
-      `CPU ${Number(r.cpu_absolute ?? 0).toFixed(0)} %, disk ${formatBytes(Number(r.disk_bytes ?? 0))}`,
+      `CPU ${cpuText} %, disk ${formatBytes(Number(r.disk_bytes ?? 0))}`,
   );
   if (limits.memoryMb > 0 && limits.memoryMb < 512) {
     io.err(`warning: ${limits.memoryMb} MB of RAM is tight for 8 rooms; the server may run out.`);
@@ -1983,8 +2204,9 @@ async function cmdHealth(config, values, io, envFile) {
     const j = h.json;
     const up =
       j.uptimeS ?? (known(j.startedAt) ? Math.round((Date.now() - j.startedAt) / 1000) : '?');
+    const label = h.status === 200 ? 'ok' : 'draining';
     io.out(
-      `${h.status === 200 ? 'ok' : 'draining'}: version ${j.version}, Node ${j.node}, up ${up} s, ` +
+      `${label}: version ${j.version}, Node ${j.node}, up ${up} s, ` +
         `${j.players ?? 0} players in ${j.rooms ?? 0} rooms (${h.ms.toFixed(0)} ms, ${target.url})`,
     );
     return h.status === 200 ? 0 : 1;
@@ -2417,6 +2639,12 @@ async function runCommand(command, rest, values, io) {
   if (command === 'deploy') {
     if (values.type && !['aio', 'nodejs'].includes(values.type)) {
       throw new UsageError('--type takes aio or nodejs.');
+    }
+    if (values.type && values['dry-run'] !== true) {
+      throw new UsageError(
+        '--type only goes with --dry-run (the server type to simulate); a real deploy reads the ' +
+          'type from the panel.',
+      );
     }
     const timeoutS = values.timeout === undefined ? undefined : Number(values.timeout);
     if (timeoutS !== undefined && !(timeoutS > 0)) throw new UsageError('--timeout takes seconds.');

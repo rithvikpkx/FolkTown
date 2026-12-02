@@ -5,9 +5,12 @@
  * D = clamp(2 snapshot intervals + 2·J, 50, 200) ms (about 67 ms plus a jitter margin), so a
  * snapshot that is a little late does not stall them. R follows its target
  * `now/tickMs + offset − D/tickMs` (offset: a smoothed `tick − arrival/tickMs` over the snapshots
- * handled on time; until one is, the highest late one)
- * by running up to 10% fast or slow (never past the target), and jumps only when more than 15
- * ticks off. A long frame (a hidden tab) advances R by the whole frame time, not a jump.
+ * handled on time; until one is, the highest late one) by running up to 10% fast or slow (never
+ * past the target), and jumps only when more than 15 ticks off. A long frame (a hidden tab)
+ * advances R by the whole frame time, not a jump. When the server's tick jumps against the time
+ * (`reanchor`: it dropped ticks after a stall), the next snapshot handled on time sets the offset
+ * outright, as the first one did, and R jumps to its target if over a tick off, rather than run
+ * past the newest snapshot for seconds while it eases.
  *
  * Between snapshots positions are interpolated linearly, yaw along the shorter arc and flags taken
  * from the nearer snapshot. Past the newest snapshot, motion is extrapolated for at most 100 ms and
@@ -30,6 +33,8 @@ const RATE_GAIN = 0.05;
 const MAX_RATE = 0.1;
 /** Error beyond which the render clock jumps instead of easing, ticks. */
 const SNAP_TICKS = 15;
+/** The same once `reanchor` has replaced the arrival offset, ticks. */
+const REANCHOR_SNAP_TICKS = 1;
 /** Smoothing of the arrival offset, per snapshot. */
 const OFFSET_ALPHA = 0.05;
 
@@ -166,6 +171,10 @@ export class Interpolator {
   private offset = Number.NaN;
   /** `offset` holds the highest late sample, as no on-time one has come since the reset. */
   private offsetLate = false;
+  /** The next on-time sample replaces `offset` (`reanchor`). */
+  private reseed = false;
+  /** It just did: the next `sample` jumps R to its target if over a tick off. */
+  private reseeded = false;
   private intervalTicks: number;
   private render = Number.NaN;
   private lastRender = Number.NaN;
@@ -226,6 +235,8 @@ export class Interpolator {
     this.count = 0;
     this.offset = Number.NaN;
     this.offsetLate = false;
+    this.reseed = false;
+    this.reseeded = false;
     this.intervalTicks = this.opts.snapshotIntervalTicks;
     this.render = Number.NaN;
     this.lastRender = Number.NaN;
@@ -242,10 +253,20 @@ export class Interpolator {
   }
 
   /**
+   * The server's tick jumped against the time (ServerClock.jumps): the next snapshot handled on
+   * time sets the arrival offset outright, as the first one did, and the next `sample` jumps R to
+   * its target if over a tick off.
+   */
+  reanchor(): void {
+    this.reseed = true;
+  }
+
+  /**
    * Adds the snapshot for `tick`, which arrived at `arrivalMs`: the first `count` of `players`
    * (the own slot is skipped). Bit `s` of `respawned` marks slot `s` as respawned in it (a RESPAWN
    * event). Ticks not newer than the newest are ignored. The players are copied. `late`: it was
-   * handled late (after a main-thread hitch), so it arrived before `arrivalMs` by an unknown amount.
+   * handled late (after a main-thread hitch), so it arrived before `arrivalMs` by an unknown
+   * amount.
    */
   push(
     tick: number,
@@ -314,9 +335,11 @@ export class Interpolator {
         this.offset = this.offsetLate ? Math.max(this.offset, sample) : sample;
         this.offsetLate = true;
       }
-    } else if (Number.isNaN(this.offset) || this.offsetLate) {
+    } else if (Number.isNaN(this.offset) || this.offsetLate || this.reseed) {
+      this.reseeded = this.reseed;
       this.offset = sample;
       this.offsetLate = false;
+      this.reseed = false;
     } else {
       this.offset += (sample - this.offset) * OFFSET_ALPHA;
     }
@@ -344,7 +367,7 @@ export class Interpolator {
     // The error against where R gets at normal speed: the frame's own time is not an error.
     const err = target - (this.render + dtTicks);
     let jumped = false;
-    if (!(Math.abs(err) <= SNAP_TICKS)) {
+    if (!(Math.abs(err) <= (this.reseeded ? REANCHOR_SNAP_TICKS : SNAP_TICKS))) {
       this.render = target;
       jumped = true;
     } else {
@@ -352,6 +375,7 @@ export class Interpolator {
       const ease = clamp(err * RATE_GAIN, -MAX_RATE, MAX_RATE) * dtTicks;
       this.render += dtTicks + (Math.abs(ease) < Math.abs(err) ? ease : err);
     }
+    this.reseeded = false;
     this.lastNow = nowMs;
     const r = this.render;
     // R jumped, or one long frame moved it over 15 ticks: the poses are not motion to smooth.

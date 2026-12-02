@@ -11,10 +11,15 @@
  * send them in one frame; send a ping when due; refresh `stats`.
  *
  * Events report what just happened; the snapshots, the match and the roster hold the state. An
- * event whose snapshot is over 1 s behind the server's time at the update that would deliver it is
- * dropped instead, and at most 256 wait for an update: a hidden tab stops the updates while the
- * snapshots keep coming, and on its return their events would all fire in one frame. Welcome,
- * match, roster and close are always delivered.
+ * event whose snapshot is over 1 s behind both the server's time and the newest snapshot at the
+ * update that would deliver it is dropped instead, and at most 256 wait for an update: a hidden tab
+ * stops the updates while the snapshots keep coming, and on its return their events would all fire
+ * in one frame. Welcome, match, roster and close are always delivered.
+ *
+ * After a stall the server drops the ticks it could not catch up on, so its tick falls behind the
+ * time. A pong shows it (ServerClock.jumps): the clock starts over from it and pings again at once,
+ * and the next snapshot re-anchors the interpolation. Until then the newest snapshot bounds the
+ * staleness cut, as the time estimate runs ahead.
  *
  * Command seqs start at 1 on every link (join and resume); the first snapshot after a welcome
  * carries teleport and re-bases the prediction.
@@ -154,7 +159,10 @@ const HITCH_MS = 100;
 const LATE_MS = 100;
 /** A gap counts as a hitch only after this long without one; closer ones are the frame rate, ms. */
 const SMOOTH_MS = 1000;
-/** An event whose snapshot is this far behind the server's time by the update is dropped, ms. */
+/**
+ * An event whose snapshot is this far behind both the server's time and the newest snapshot by the
+ * update is dropped, ms.
+ */
 export const STALE_EVENT_MS = 1000;
 /** Most events queued for the next update: past it the stale ones go, then the oldest. */
 export const MAX_QUEUED_EVENTS = 256;
@@ -519,7 +527,10 @@ export class NetClient {
     const type = decodeServerFrame(data, this.frame);
     if (type === MsgType.PONG) {
       const pong = this.frame.pong;
+      const jumps = this.clock.jumps;
       this.clock.onPong(pong.clientTime, pong.tick + pong.phase, nowMs, late);
+      // The server's tick jumped against the time, and its snapshots' ticks with it.
+      if (this.clock.jumps !== jumps) this.interpolation.reanchor();
     } else if (type === MsgType.SNAP && this.phase === 'joined') {
       this.onSnapshot(this.frame.snapshot, nowMs, late);
     }
@@ -558,9 +569,14 @@ export class NetClient {
     }
   }
 
-  /** Events from snapshots before this tick are stale at `nowMs` (NaN until the clock starts). */
+  /**
+   * Events from snapshots before this tick are stale at `nowMs` (NaN, so none, until the clock has
+   * started and a snapshot has come). The newest snapshot bounds the cut while the time estimate
+   * runs ahead of the server's tick: after the server drops ticks, until a pong shows it.
+   */
   private staleBefore(nowMs: number): number {
-    return this.clock.serverTick(nowMs) - STALE_EVENT_MS / this.clock.tickMs;
+    const tick = Math.min(this.clock.serverTick(nowMs), this.interpolation.newestTick);
+    return tick - STALE_EVENT_MS / this.clock.tickMs;
   }
 
   /** Makes room in the full event queue: drops the stale events, then the oldest down to half. */

@@ -6,15 +6,24 @@
  * minus the local time at the ping's midpoint; the server time estimate uses the offset of the
  * lowest-RTT sample among the last eight, whose one-way asymmetry is smallest.
  *
+ * The server read its tick somewhere between the ping's send and the pong's arrival, so each
+ * sample brackets the true offset within half its round trip. A pong whose bracket misses the
+ * best sample's by over 6 ticks means the server's tick jumped: after a stall the server drops the
+ * ticks it could not catch up on, and its tick stays that many behind. The kept samples then go,
+ * `jumps` counts it, and a ping goes out at once for a close sample, as the one that showed the
+ * jump may have waited out the stall. (Short of a jump, the ticker reads up to its catch-up
+ * allowance, 4 ticks, low while it is behind.)
+ *
  * The smoothed RTT is the lowest round trip among the quick pings' pongs until they are all back,
  * then moves 0.2 of the way to each later one. Delays only ever lengthen a round trip, and a cold
  * tab's first frames can hold pongs up for seconds in gaps too close together to count as
  * hitches: smoothed in, one such pong would take many seconds to fade.
  *
  * Frames handled late (after a main-thread hitch; the caller says which) arrived earlier than
- * their timestamps, by an unknown amount. A late pong joins the kept samples (where it can be the
- * lowest only if they all are late) and counts among the quick pings, but past them it does not
- * move the smoothed RTT; a late snapshot does not feed the jitter.
+ * their timestamps, by an unknown amount. A late pong's round trip only overstates the real one,
+ * so it brackets the server's time like any other: it joins the kept samples (the lowest round
+ * trip wins, late or not) and counts among the quick pings, but past them it does not move the
+ * smoothed RTT; a late snapshot does not feed the jitter.
  *
  * Steering: the server applies one command per tick from a per-client queue and reports its depth
  * in every snapshot. Commands are produced at `1/tickMs × dilation`, where dilation stays within
@@ -68,6 +77,8 @@ const STARVE_DECAY_PER_S = 0.25;
 const BACKLOG_SKIP = 6;
 /** Pongs with a longer round trip are ignored, ms. */
 const MAX_RTT_MS = 10_000;
+/** A pong's bracket of the server's time this far past the best sample's is a jump, ticks. */
+const JUMP_TICKS = 6;
 
 function clamp(v: number, lo: number, hi: number): number {
   return Math.min(hi, Math.max(lo, v));
@@ -93,6 +104,8 @@ export class ServerClock {
   queue = Number.NaN;
   /** A pong has been received since the last reset. */
   synced = false;
+  /** Jumps of the server's tick seen in pongs since the last reset (each one drops the samples). */
+  jumps = 0;
 
   private readonly opts: Required<ServerClockOptions>;
   private readonly rtts: Float64Array;
@@ -149,6 +162,7 @@ export class ServerClock {
     this.queueAvg = Number.NaN;
     this.queue = Number.NaN;
     this.synced = false;
+    this.jumps = 0;
     this.sampleCount = 0;
     this.sampleNext = 0;
     this.offsetTicks = Number.NaN;
@@ -201,6 +215,16 @@ export class ServerClock {
     const rtt = nowMs - clientTime;
     if (!(rtt >= 0 && rtt < MAX_RTT_MS)) return;
     const offset = serverTicks - (clientTime + nowMs) / 2 / this.tickMs;
+    // While samples are kept, `offsetTicks` and `minRttMs` are the best one's.
+    if (
+      this.sampleCount > 0 &&
+      Math.abs(offset - this.offsetTicks) - (rtt + this.minRttMs) / 2 / this.tickMs > JUMP_TICKS
+    ) {
+      this.sampleCount = 0;
+      this.sampleNext = 0;
+      this.jumps++;
+      this.nextPingAt = Math.min(this.nextPingAt, nowMs);
+    }
     this.rtts[this.sampleNext] = rtt;
     this.offsets[this.sampleNext] = offset;
     this.sampleNext = (this.sampleNext + 1) % this.rtts.length;

@@ -335,6 +335,81 @@ function stallRun(lag: LagOptions, stallMs: number, holdTicks: number, seed: num
   };
 }
 
+interface ServerStallResult {
+  /** Ticks the server dropped after the stall. */
+  skipped: number;
+  /** The hit made as the stall began was reported (for a stall of the server, it comes after). */
+  stallHit: boolean;
+  /** Of three hits made 0.1, 0.4 and 0.8 s after the stall, those reported. */
+  hits: number;
+  /** After the stall: how long the server time estimate was over 2 ticks off, ms, and its worst. */
+  clockOffMs: number;
+  clockErrMax: number;
+  /** After the stall: how long the others were drawn past the newest snapshot, ms, and its most. */
+  aheadMs: number;
+  aheadMaxMs: number;
+  /** Frames after the stall that snapped the walker's pose. */
+  snaps: number;
+  /** Jumps of the server's tick the clock saw. */
+  jumps: number;
+}
+
+/**
+ * A stall of `stallMs` after 9 s still: of the server's thread (`server`), whose tick then falls
+ * behind the time by the ticks it dropped, or of the link both ways (`network`). Measured over the
+ * 5 s after it. `mutePongs`: the server answers no pings from the stall on.
+ */
+function serverStallRun(
+  lag: LagOptions,
+  kind: 'server' | 'network',
+  stallMs: number,
+  seed: number,
+  mutePongs = false,
+): ServerStallResult {
+  const rig = new Rig({ lag: { ...lag, seed }, seed, mode: 'still' });
+  const { client, server } = rig;
+  const interp = client.interpolation;
+  rig.run(9000);
+  const end = rig.clock.now() + stallMs;
+  server.mutePongs = mutePongs;
+  if (kind === 'server') server.stall(stallMs);
+  else rig.link.stall(stallMs);
+  server.hitOther(5, 7);
+  rig.run(stallMs);
+  const hits = rig.hits.length;
+  const sends = [100, 400, 800];
+  let clockOffUntil = end;
+  let clockErrMax = 0;
+  let aheadUntil = end;
+  let aheadMax = 0;
+  let snaps = 0;
+  rig.run(5000, () => {
+    const now = rig.clock.now();
+    if (now >= end + (sends[0] ?? Number.POSITIVE_INFINITY)) {
+      sends.shift();
+      server.hitOther(5, 10);
+    }
+    const err = Math.abs(client.stats.serverTick - server.clockTick);
+    clockErrMax = Math.max(clockErrMax, err);
+    if (err > 2) clockOffUntil = now;
+    const ahead = (interp.renderTick - interp.newestTick) * TICK_MS;
+    aheadMax = Math.max(aheadMax, ahead);
+    if (ahead > 0) aheadUntil = now;
+    if (client.remotes[5]?.snapped) snaps++;
+  });
+  return {
+    skipped: server.skippedTicks,
+    stallHit: rig.hits.some((h) => h.damage === 7),
+    hits: rig.hits.slice(hits).filter((h) => h.damage === 10).length,
+    clockOffMs: round(clockOffUntil - end, 0),
+    clockErrMax: round(clockErrMax, 1),
+    aheadMs: round(aheadUntil - end, 0),
+    aheadMaxMs: round(aheadMax, 0),
+    snaps,
+    jumps: client.clock.jumps,
+  };
+}
+
 function round(v: number, digits = 2): number {
   const f = 10 ** digits;
   return Math.round(v * f) / f;
@@ -792,6 +867,43 @@ describe('NetClient against a fake server', () => {
     expect(Math.hypot(client.correction.x, client.correction.y, client.correction.z)).toBe(0);
   });
 
+  it('keeps events and the others in step when the server drops ticks after a stall', {
+    timeout: 60_000,
+  }, () => {
+    // After a stall of 1.5 s the server's tick stays 86 ticks behind the time. Before the clock
+    // started over on such a jump, it ran that far ahead for up to 8 s, which cut fresh events as
+    // stale, and the others were drawn past the newest snapshot for 2 to 3 s.
+    for (const [rtt, jitter] of [
+      [80, 20],
+      [150, 40],
+    ] as const) {
+      for (const seed of [1, 2]) {
+        const r = serverStallRun(rttLag(rtt, jitter), 'server', 1500, seed);
+        expect(r).toMatchObject({ skipped: 86, jumps: 1, stallHit: true, hits: 3 });
+        expect(r.clockOffMs).toBeLessThan(400);
+        expect(r.aheadMs).toBeLessThan(150);
+      }
+    }
+    // Until a pong shows the jump, the newest snapshot bounds the cut: with none coming, the clock
+    // stays ahead, and still no event is lost.
+    const mute = serverStallRun(rttLag(80, 20), 'server', 1500, 1, true);
+    expect(mute).toMatchObject({ skipped: 86, jumps: 0, stallHit: true, hits: 3 });
+    expect(mute.clockOffMs).toBeGreaterThan(4900);
+    // A 300 ms stall drops 14 ticks, which a pong shows at 80 ms.
+    const short = serverStallRun(rttLag(80, 20), 'server', 300, 1);
+    expect(short).toMatchObject({ skipped: 14, jumps: 1, stallHit: true, hits: 3 });
+    expect(short.aheadMs).toBeLessThan(600);
+    // A network stall drops none and is no jump; the hit it held up for 1.5 s is stale.
+    expect(serverStallRun(rttLag(80, 20), 'network', 1500, 1)).toMatchObject({
+      skipped: 0,
+      jumps: 0,
+      stallHit: false,
+      hits: 3,
+      clockOffMs: 0,
+      aheadMs: 0,
+    });
+  });
+
   it('keeps a main-thread hitch out of its RTT, jitter, interpolation and queue target', () => {
     // The frames coming in are held for 600 ms, a pong among them: once by the network, updates
     // running on, and twice by a main-thread hitch, during which nothing runs and after which the
@@ -992,6 +1104,19 @@ describe.runIf(env?.NETCODE_MEASURE === '1')('queue depth measurement', () => {
           emptySteps: rows.map((r) => r.emptySteps),
         };
         diag.log(`${lagName} | ${clockName} | ${JSON.stringify(row)}`);
+      }
+    }
+  });
+
+  it('server stalls against network stalls', { timeout: 600_000 }, () => {
+    for (const [lagName, lag] of profiles) {
+      for (const kind of ['server', 'network'] as const) {
+        for (const ms of [300, 1100, 1500, 3000]) {
+          for (const seed of seeds.slice(0, 3)) {
+            const row = serverStallRun(lag, kind, ms, seed);
+            diag.log(`${lagName} | ${kind} ${ms} | seed ${seed} | ${JSON.stringify(row)}`);
+          }
+        }
       }
     }
   });

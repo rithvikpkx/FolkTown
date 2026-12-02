@@ -333,7 +333,7 @@ describe('Interpolator', () => {
     expect(v?.attacks).toBe(4);
     for (let tick = 12; tick <= 40; tick += 2) push(ip, tick, [player(3, 0, { attacks: 1 })]);
     // One 500 ms frame (a hidden tab): R moves 30 ticks without jumping, but only the attacks of
-    // the last 15 ticks (26…38) are still worth a muzzle flash.
+    // the last 15 ticks (26…38) are still worth an attack effect.
     sampleAt(ip, 39);
     expect(ip.renderTick).toBeCloseTo(39, 9);
     expect(v?.attacks).toBe(7);
@@ -405,6 +405,51 @@ describe('Interpolator', () => {
     for (let tick = 1; tick <= 100; tick++) push(every, tick, [player(3, 0)]);
     every.sample(100 * T + LAG, 0);
     expect(every.delayMs).toBe(50);
+  });
+
+  it('re-anchors on the next snapshot handled on time when the server tick jumps', () => {
+    // The server dropped 10 ticks after a stall: from tick 42 on, each snapshot arrives 10 ticks
+    // (167 ms) later against the time than before.
+    const arrival = (tick: number) => (tick + (tick > 40 ? 10 : 0)) * T + LAG;
+    const run = (reanchor: boolean) => {
+      const ip = new Interpolator();
+      let next = 2;
+      let lastAhead = 0;
+      let at54 = { r: Number.NaN, snapped: false };
+      for (let t = 2; t <= 160; t++) {
+        const now = t * T + LAG;
+        while (arrival(next) <= now) {
+          ip.push(next, [player(3, xAt(next))], 1, 0, arrival(next));
+          if (reanchor && next === 42) ip.reanchor();
+          next += 2;
+        }
+        ip.sample(now);
+        if (ip.renderTick > ip.newestTick) lastAhead = t;
+        if (t === 54) at54 = { r: ip.renderTick, snapped: ip.views[3]?.snapped ?? false };
+      }
+      return { lastAhead, at54, end: ip.renderTick };
+    };
+    // Easing alone leaves R past the newest snapshot (extrapolating, then holding) for over 1 s.
+    expect(run(false).lastAhead * T + LAG - arrival(42)).toBeGreaterThan(1000);
+    // Re-anchored, R jumps back as snapshot 44 arrives, to 4 ticks behind it, and stays on target.
+    const fixed = run(true);
+    expect(fixed.lastAhead).toBe(53);
+    expect(fixed.at54.r).toBeCloseTo(40, 9);
+    expect(fixed.at54.snapped).toBe(true);
+    expect(fixed.end).toBeCloseTo(146, 6);
+    // A late snapshot leaves the re-anchor to the next one handled on time.
+    const ip = new Interpolator();
+    for (let tick = 2; tick <= 40; tick += 2) push(ip, tick, [player(3, xAt(tick))]);
+    sampleAt(ip, 36);
+    ip.push(42, [player(3, xAt(42))], 1, 0, arrival(42));
+    ip.reanchor();
+    ip.push(44, [player(3, xAt(44))], 1, 0, arrival(44) + 10, true);
+    ip.sample(arrival(44) + 10);
+    expect(ip.renderTick).toBeGreaterThan(ip.newestTick);
+    ip.push(46, [player(3, xAt(46))], 1, 0, arrival(46));
+    ip.sample(arrival(46));
+    expect(ip.renderTick).toBeCloseTo(42, 9);
+    expect(ip.views[3]?.snapped).toBe(true);
   });
 
   it('ignores stale ticks, wraps its buffer and forgets everything on reset', () => {

@@ -225,6 +225,67 @@ describe('server time', () => {
     expect(sc.rttMs).toBe(40);
   });
 
+  it('starts over, and pings at once, when a pong shows the server tick jumped', () => {
+    // Each pong brackets the server's time within half its round trip; one whose bracket misses the
+    // best sample's by over 6 ticks shows a jump.
+    let behind = 0;
+    const truth = (t: number) => t / T + 100 - behind;
+    const sc = new ServerClock({ joinPings: 1 });
+    // A pong for the ping sent at `c`, read `low` ticks low at `readAt`, back at `at`.
+    const pong = (c: number, readAt: number, at: number, low = 0) =>
+      sc.onPong(c, truth(readAt) - low, at);
+    sc.start(0, 100);
+    expect(sc.pingDue(0)).toBe(true);
+    pong(0, 40, 80);
+    pong(1000, 1030, 1060); // the best, at 60 ms
+    pong(2000, 2040, 2080);
+    // A server catching up reads up to 4 ticks low: no jump.
+    pong(3000, 3040, 3080, 4);
+    expect(sc.jumps).toBe(0);
+    expect(sc.minRttMs).toBe(60);
+    expect(sc.serverTick(3500)).toBeCloseTo(truth(3500), 9);
+    expect(sc.pingDue(4400)).toBe(true);
+    expect(sc.pingDue(4900)).toBe(false);
+
+    // The server's thread stalls from 3900 to 4900, then drops 56 ticks, and its tick stays that
+    // far behind. The ping sent at 4400 waited 500 ms for it: its bracket is 540 ms wide, but
+    // still misses the best one's by 24 ticks. (One that waited out the whole stall could not
+    // tell: its bracket would span the drop.)
+    behind = 56;
+    pong(4400, 4900, 4940);
+    expect(sc.jumps).toBe(1);
+    expect(sc.minRttMs).toBe(540);
+    // The estimate is that pong's alone, 230 ms ahead (half its round trip, less the way back),
+    // so a ping goes out now rather than at 5400,
+    expect(sc.serverTick(4940) - truth(4940)).toBeCloseTo(13.8, 9);
+    expect(sc.pingDue(4940)).toBe(true);
+    // and its pong, whose bracket overlaps, puts the estimate right.
+    pong(4940, 4980, 5020);
+    expect(sc.jumps).toBe(1);
+    expect(sc.minRttMs).toBe(80);
+    expect(sc.serverTick(6000)).toBeCloseTo(truth(6000), 9);
+    expect(sc.pingDue(5500)).toBe(false);
+    expect(sc.pingDue(5940)).toBe(true);
+
+    // The laptop slept 10 s: the server's clock ran on while this one stood still.
+    behind -= 600;
+    pong(7000, 7040, 7080);
+    expect(sc.jumps).toBe(2);
+    expect(sc.serverTick(7080)).toBeCloseTo(truth(7080), 9);
+    sc.reset();
+    expect(sc.jumps).toBe(0);
+
+    // The margin, with brackets 10 ms wide: 4 ticks low is no jump, 7 is.
+    behind = 0;
+    sc.start(0, 100);
+    pong(0, 5, 10);
+    pong(1000, 1005, 1010, 4);
+    expect(sc.jumps).toBe(0);
+    pong(2000, 2005, 2010, 7);
+    expect(sc.jumps).toBe(1);
+    expect(sc.serverTick(3000)).toBeCloseTo(truth(3000) - 7, 9);
+  });
+
   it('pings five times, 100 ms apart, after each start, then once a second', () => {
     const sc = new ServerClock();
     expect(sc.pingDue(0)).toBe(false);

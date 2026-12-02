@@ -12,7 +12,10 @@
  *   movement or buttons, facing where the player faces). Only a linked seat in play is told it
  *   starved;
  * - every second tick a snapshot with the queue depth after the tick's dequeue, the own state and
- *   the other players; pongs with the tick and its phase; away, back and leave.
+ *   the other players; pongs with the tick and its phase; away, back and leave;
+ * - a stalled thread (`stall`): no ticks run and the frames that come in wait. Then, as ticker.ts
+ *   does, up to four overdue ticks run at once and the rest of the backlog is dropped, so the tick
+ *   stays that many behind the time; the frames that waited are handled after, in order.
  *
  * The other players are scripted walkers on circles. Tests script the rest: events, shoves,
  * teleports, match and roster messages, closes and raw frames.
@@ -77,6 +80,9 @@ const HOLD_TICKS = 12;
 /** connection.ts `FRAMES_PER_SECOND` and `FRAME_BURST`. */
 const FRAMES_PER_SECOND = 120;
 const FRAME_BURST = 30;
+/** ticker.ts `maxCatchUp` (the most overdue ticks run in one wake) and `EARLY_MS`. */
+const MAX_CATCH_UP = 4;
+const EARLY_MS = 1;
 /** Ticks out of play before the respawn. */
 const RESPAWN_TICKS = 30;
 const WALK_RADIUS = 8;
@@ -204,6 +210,8 @@ export class FakeServer {
   refuse = 0;
   /** Called after each tick's step, before its snapshot. */
   onTick: ((tick: number) => void) | null = null;
+  /** Answer no pings (pongs lost on the way), so the client's clock learns nothing new. */
+  mutePongs = false;
 
   /** Every hello, in order. */
   readonly hellos: HelloMessage[] = [];
@@ -226,6 +234,8 @@ export class FakeServer {
   overflowed = 0;
   /** Empty commands stepped once the hold budget ran out. */
   emptySteps = 0;
+  /** Overdue ticks dropped after stalls (ticker.ts `skippedTicks`). */
+  skippedTicks = 0;
   pongs = 0;
   welcomes = 0;
 
@@ -253,6 +263,9 @@ export class FakeServer {
   private origin = 0;
   private due = 0;
   private lastDueAt = 0;
+  private stalled = false;
+  /** Frames that came in during a stall, in order. */
+  private readonly held: { link: Link; data: ArrayBuffer | string }[] = [];
   private readonly writer = new Writer();
   private readonly snap = createSnapshot();
   private readonly frame = createClientFrame();
@@ -395,6 +408,16 @@ export class FakeServer {
     if (this.link !== null) this.link.t.send(data);
   }
 
+  /**
+   * Blocks the thread for `ms` (a long collection, a starved CPU): no ticks, frames wait. Then the
+   * catch-up and the dropped backlog of ticker.ts, and the frames that waited.
+   */
+  stall(ms: number): void {
+    if (this.timer !== null) this.scheduler.clearTimeout(this.timer);
+    this.stalled = true;
+    this.timer = this.scheduler.setTimeout(this.unstall, ms);
+  }
+
   // -------------------------------------------------------------------------------------------
   // Ticking
 
@@ -408,6 +431,31 @@ export class FakeServer {
     this.due++;
     this.step(this.scheduler.now());
     this.schedule();
+  };
+
+  /** The end of a stall: ticker.ts's wake, then the frames that waited. */
+  private readonly unstall = (): void => {
+    this.stalled = false;
+    const now = this.scheduler.now();
+    for (
+      let ran = 0;
+      ran < MAX_CATCH_UP && now + EARLY_MS >= this.origin + this.due * TICK_MS;
+      ran++
+    ) {
+      this.lastDueAt = this.origin + this.due * TICK_MS;
+      this.due++;
+      this.step(now);
+    }
+    const due = this.origin + this.due * TICK_MS;
+    if (now + EARLY_MS >= due) {
+      // Still behind after the catch-up allowance: the backlog is dropped.
+      const behind = Math.floor((now - due) / TICK_MS) + 1;
+      this.skippedTicks += behind;
+      this.due += behind;
+      this.lastDueAt = this.origin + (this.due - 1) * TICK_MS;
+    }
+    this.schedule();
+    for (const h of this.held.splice(0)) this.onFrame(h.link, h.data);
   };
 
   /** The fraction of a tick since the last one was due, as the ticker reports it. */
@@ -533,6 +581,10 @@ export class FakeServer {
   // Incoming
 
   private onFrame(link: Link, data: ArrayBuffer | string): void {
+    if (this.stalled) {
+      this.held.push({ link, data });
+      return;
+    }
     if (link.closed) return;
     const now = this.scheduler.now();
     if (!link.joined) {
@@ -656,6 +708,7 @@ export class FakeServer {
       return;
     }
     if (type === MsgType.PING) {
+      if (this.mutePongs) return;
       if (link.pings.take(1, now) === 0) {
         this.dropped.pings++;
         return;

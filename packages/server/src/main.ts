@@ -1,22 +1,40 @@
 /**
  * Game server entry point: `node src/main.ts` in dev, `node server.mjs` on DanBot.
  *
- * Console commands (the DBH panel console writes to stdin): `status`, `rooms`, `drain`.
+ * Settings come from the environment, then `.env` in the bundle's folder (the working directory
+ * when running from source), then defaults (config.ts). The collision world is loaded once,
+ * before listening; missing or corrupt collision files stop the server.
+ *
+ * Console commands (the DanBot panel console writes to stdin): `status`, `rooms`, and `drain`
+ * (or `stop`). SIGTERM and SIGINT drain too. Draining closes every socket with 1012 and the
+ * process exits within 5 s.
+ *
+ * The bundle's banner (build.mjs) refuses Node older than 20.12 before any of this runs.
  */
-import { join } from 'node:path';
+import { dirname, join } from 'node:path';
 import { createInterface } from 'node:readline';
-import { ConfigError, loadConfig, loadDotEnv } from './config.ts';
+import { fileURLToPath } from 'node:url';
+import { type Config, ConfigError, loadConfig, loadDotEnv } from './config.ts';
 import { createLogger } from './log.ts';
-import { startServer } from './server.ts';
+import { createRoomFactory } from './room.ts';
+import { type RunningServer, startServer } from './server.ts';
 import { VERSION } from './version.ts';
+import { type LoadedWorld, loadCollisionWorld } from './world.ts';
 
 const log = createLogger();
 const SHUTDOWN_DEADLINE_MS = 5000;
 
-const fromDotEnv = loadDotEnv(join(process.cwd(), '.env'));
-let config: ReturnType<typeof loadConfig>;
+/** The bundle's own folder (`/home/container` on DanBot), or the working directory in dev. */
+const baseDir = import.meta.url.endsWith('.ts')
+  ? process.cwd()
+  : dirname(fileURLToPath(import.meta.url));
+
+log.info(`FolkTown game server ${VERSION} on Node ${process.version}`);
+
+const fromDotEnv = loadDotEnv(join(baseDir, '.env'));
+let config: Config;
 try {
-  config = loadConfig();
+  config = loadConfig(process.env, baseDir);
 } catch (e) {
   if (e instanceof ConfigError) {
     log.error(e.message);
@@ -24,17 +42,42 @@ try {
   }
   throw e;
 }
-
-log.info(`FolkTown game server ${VERSION} on Node ${process.version}`);
 if (fromDotEnv.length > 0) log.info(`settings from .env: ${fromDotEnv.join(', ')}`);
-const server = await startServer(config, log);
+
+let world: LoadedWorld;
+try {
+  world = loadCollisionWorld(config.collisionDir);
+} catch (e) {
+  log.error(`collision world: ${(e as Error).message}`);
+  log.error('set COLLISION_DIR to the folder holding collision.bin.gz and collision.json');
+  process.exit(1);
+}
+log.info(
+  `collision world ${world.hash.slice(0, 12)} (format ${world.version}, ` +
+    `${world.counts.boxes} boxes, ${world.counts.prisms} prisms, ${world.counts.arenas} arenas) ` +
+    `from ${world.dir}`,
+);
+
+// Bots join once bots.ts provides `fillBots`: createRoomFactory({ world, fillBots }).
+const roomFactory = createRoomFactory({ world });
+
+let server: RunningServer;
+try {
+  server = await startServer(config, log, { roomFactory, worldHash: world.hash });
+} catch (e) {
+  log.error(`could not start: ${(e as Error).message}`);
+  process.exit(1);
+}
 
 let stopping = false;
 async function shutdown(reason: string): Promise<void> {
   if (stopping) return;
   stopping = true;
   log.info(`draining (${reason})`);
-  setTimeout(() => process.exit(0), SHUTDOWN_DEADLINE_MS).unref();
+  setTimeout(() => {
+    log.warn('drain deadline passed; exiting');
+    process.exit(0);
+  }, SHUTDOWN_DEADLINE_MS).unref();
   await server.drain();
   log.info('drained; exiting');
   process.exit(0);
@@ -43,16 +86,10 @@ async function shutdown(reason: string): Promise<void> {
 process.on('SIGTERM', () => void shutdown('SIGTERM'));
 process.on('SIGINT', () => void shutdown('SIGINT'));
 
-function status(): string {
-  const mem = process.memoryUsage();
-  const uptime = Math.round((Date.now() - server.startedAt) / 1000);
-  return `version ${VERSION}, node ${process.version}, up ${uptime}s, rss ${Math.round(mem.rss / 1048576)} MB`;
-}
-
 createInterface({ input: process.stdin, terminal: false }).on('line', (line) => {
   const cmd = line.trim().toLowerCase();
   if (cmd === '') return;
-  if (cmd === 'status') log.info(status());
+  if (cmd === 'status') log.info(server.status());
   else if (cmd === 'rooms') {
     const rooms = server.describeRooms();
     log.info(rooms.length === 0 ? 'no rooms' : rooms.join('\n'));

@@ -1,0 +1,784 @@
+import { existsSync } from 'node:fs';
+import { fileURLToPath } from 'node:url';
+import {
+  createWireCommand,
+  EventType,
+  MAX_PLAYERS,
+  type NetEvent,
+  PROTOCOL_VERSION,
+  quantizeCommand,
+  type WireCommand,
+} from '@folktown/shared/net';
+import {
+  Btn,
+  type Command,
+  copyCommand,
+  copyPlayerState,
+  createCommand,
+  createMatchRules,
+  createPlayerState,
+  createStepEvents,
+  DEFAULT_TUNING,
+  PLAYER_STATE_BYTES,
+  type PlayerState,
+  Rng,
+  stepPlayer,
+  stepWeapon,
+  writePlayerState,
+} from '@folktown/sim/saltline';
+import { describe, expect, it, vi } from 'vitest';
+import { SNAPSHOT_SKIP_BYTES } from '../src/contracts.ts';
+import { silentLogger } from '../src/log.ts';
+import {
+  type BotBrain,
+  COMMAND_QUEUE_LENGTH,
+  FALLBACK_BOT_NAME,
+  Room,
+  type RoomFactoryDeps,
+} from '../src/room.ts';
+import { buildCollisionWorld, type LoadedWorld, loadCollisionWorld } from '../src/world.ts';
+import { FakeLink, NullLink } from './helpers/fake-link.ts';
+import { makeSyntheticBake } from './helpers/synthetic-bake.ts';
+
+const bake = makeSyntheticBake();
+const loaded = buildCollisionWorld(bake.gz, bake.metaText);
+
+/** Live at once, no protection, quick respawns and scoreboard, two eliminations to win. */
+const DUEL_RULES = Object.freeze({
+  ...createMatchRules(),
+  warmup: 0,
+  protection: 0,
+  respawnDelay: 0.5,
+  scoreboard: 0.5,
+  tdmScoreLimit: 2,
+  ffaScoreLimit: 2,
+});
+
+let tokens = 0;
+function token(): string {
+  tokens++;
+  return `resume-token-${String(tokens).padStart(6, '0')}`;
+}
+
+interface RoomSetup {
+  botFill?: number;
+  seed?: number;
+  world?: LoadedWorld;
+  deps?: Partial<RoomFactoryDeps>;
+}
+
+function makeRoom(o: RoomSetup = {}): Room {
+  return new Room(
+    {
+      code: 'ABCDEF',
+      isPrivate: false,
+      botFill: o.botFill ?? 0,
+      seed: o.seed ?? 7,
+      now: () => 0,
+      log: silentLogger,
+    },
+    { world: o.world ?? loaded, ...o.deps },
+  );
+}
+
+interface Joined {
+  link: FakeLink;
+  slot: number;
+  token: string;
+}
+
+function join(room: Room, name: string): Joined {
+  const link = new FakeLink();
+  const t = token();
+  const slot = room.join(link, { name, token: t });
+  return { link, slot, token: t };
+}
+
+function steps(room: Room, n: number): void {
+  for (let i = 0; i < n; i++) room.step();
+}
+
+function wire(seq: number, o: Partial<WireCommand> = {}): WireCommand {
+  return quantizeCommand({ ...createWireCommand(), ...o, seq });
+}
+
+function send(room: Room, slot: number, cmds: readonly WireCommand[]): void {
+  for (let i = 0; i < cmds.length; i += 8) {
+    const batch = cmds.slice(i, i + 8);
+    room.commands(slot, batch, batch.length);
+  }
+}
+
+function range(from: number, to: number, o: Partial<WireCommand> = {}): WireCommand[] {
+  const out: WireCommand[] = [];
+  for (let s = from; s <= to; s++) out.push(wire(s, o));
+  return out;
+}
+
+function place(p: PlayerState, x: number, z: number, yaw: number): void {
+  p.pos.x = x;
+  p.pos.z = z;
+  p.vel.x = 0;
+  p.vel.z = 0;
+  p.yaw = yaw;
+}
+
+/** Yaw and pitch from `p`'s eye to `target` (yaw 0 looks toward -z, pitch up is positive). */
+function aimAt(p: Readonly<PlayerState>, target: { x: number; y: number; z: number }) {
+  const dx = target.x - p.pos.x;
+  const dy = target.y - (p.pos.y + p.eye);
+  const dz = target.z - p.pos.z;
+  return { yaw: Math.atan2(-dx, -dz), pitch: Math.atan2(dy, Math.hypot(dx, dz)) };
+}
+
+function stateBytes(p: PlayerState): number[] {
+  const view = new DataView(new ArrayBuffer(PLAYER_STATE_BYTES));
+  writePlayerState(view, 0, p);
+  return Array.from(new Uint8Array(view.buffer));
+}
+
+const idleBrain: BotBrain = { think() {} };
+
+function rosterOf(link: FakeLink) {
+  return link.lastMessage('roster')?.roster ?? [];
+}
+
+// ---------------------------------------------------------------------------------------------
+
+describe('Room: joining and snapshots', () => {
+  it('sends welcome first, then a teleport snapshot with the own state', () => {
+    const room = makeRoom();
+    const a = join(room, 'Anna');
+    expect(a.slot).toBe(0);
+    expect(a.link.frames).toHaveLength(1);
+    const welcome = a.link.messages('welcome')[0];
+    expect(welcome).toMatchObject({
+      t: 'welcome',
+      protocol: PROTOCOL_VERSION,
+      id: 0,
+      room: 'ABCDEF',
+      private: false,
+      tick: 0,
+      resume: a.token,
+    });
+    expect(welcome?.match.mode).toBe('tdm');
+    expect(welcome?.roster).toEqual([
+      {
+        id: 0,
+        name: 'Anna',
+        team: 0,
+        bot: false,
+        away: false,
+        eliminations: 0,
+        timesEliminated: 0,
+      },
+    ]);
+
+    steps(room, 1);
+    expect(a.link.snapshots()).toHaveLength(0); // odd tick
+    steps(room, 1);
+    const [s] = a.link.snapshots();
+    expect(s).toMatchObject({ tick: 2, ack: 0, queue: 0, teleport: true, starved: true });
+    expect(s?.ownLength).toBe(PLAYER_STATE_BYTES);
+    expect(s?.players).toEqual([]);
+    expect(s?.events.map((e) => [e.type, e.target])).toEqual([[EventType.RESPAWN, 0]]);
+    const own = s?.own as PlayerState;
+    const p = room.player(0) as PlayerState;
+    expect(own.alive).toBe(true);
+    expect(own.pos.x).toBeCloseTo(p.pos.x, 4);
+    expect(own.pos.z).toBeCloseTo(p.pos.z, 4);
+    expect(room.inPlay(0)).toBe(true);
+
+    steps(room, 2);
+    expect(a.link.lastSnapshot()?.teleport).toBe(false);
+  });
+
+  it('shows every other player, never the recipient', () => {
+    const room = makeRoom();
+    const a = join(room, 'Anna');
+    const b = join(room, 'Boris');
+    const c = join(room, 'Anna');
+    expect(room.name(c.slot)).toBe('Anna (2)');
+    steps(room, 2);
+    const sa = a.link.lastSnapshot();
+    const sb = b.link.lastSnapshot();
+    expect(sa?.players.map((p) => p.slot)).toEqual([b.slot, c.slot]);
+    expect(sb?.players.map((p) => p.slot)).toEqual([a.slot, c.slot]);
+    const remote = sa?.players[0];
+    const pb = room.player(b.slot) as PlayerState;
+    expect(remote?.x).toBeCloseTo(pb.pos.x, 2);
+    expect(remote?.z).toBeCloseTo(pb.pos.z, 2);
+    expect(remote?.inPlay).toBe(true);
+    expect(rosterOf(a.link).map((r) => r.name)).toEqual(['Anna', 'Boris', 'Anna (2)']);
+    // tdm: teams alternate as people join.
+    expect([room.team(a.slot), room.team(b.slot), room.team(c.slot)]).toEqual([0, 1, 0]);
+  });
+
+  it('turns a 17th person away and lets a person take a bot seat', () => {
+    const room = makeRoom();
+    for (let i = 0; i < MAX_PLAYERS; i++) expect(join(room, `Player ${i}`).slot).toBe(i);
+    expect(room.hasSpace()).toBe(false);
+    const late = new FakeLink();
+    expect(room.join(late, { name: 'Late', token: token() })).toBe(-1);
+    expect(late.frames).toHaveLength(0);
+
+    const mixed = makeRoom();
+    const reset = vi.fn();
+    const anna = join(mixed, 'Anna');
+    const bots: number[] = [];
+    for (let i = 0; i < MAX_PLAYERS - 1; i++)
+      bots.push(mixed.addBot('Robo', { think() {}, reset }));
+    expect(bots).toEqual(Array.from({ length: 15 }, (_, i) => i + 1));
+    expect(mixed.name(2)).toBe('Robo (2)');
+    expect(mixed.addBot('Robo', idleBrain)).toBe(-1);
+    expect(mixed.hasSpace()).toBe(true);
+    const boris = join(mixed, 'Boris');
+    expect(boris.slot).toBe(15); // the newest bot
+    expect(reset).toHaveBeenCalledWith(mixed, 15);
+    expect(mixed.isBot(15)).toBe(false);
+    expect(mixed.botCount()).toBe(14);
+    expect(mixed.humanCount()).toBe(2);
+    expect(anna.slot).toBe(0);
+  });
+});
+
+describe('Room: commands', () => {
+  it('applies one command per tick, acks it, and matches a client replay exactly', () => {
+    const room = makeRoom();
+    const a = join(room, 'Anna');
+    steps(room, 2);
+    const p = room.player(a.slot) as PlayerState;
+    const local = copyPlayerState(createPlayerState(DEFAULT_TUNING), p);
+    const cmds = range(1, 12, { moveZ: 1, moveX: 0.5, yaw: 0.3, buttons: Btn.SPRINT });
+    send(room, a.slot, cmds);
+    steps(room, 2);
+    expect(a.link.lastSnapshot()).toMatchObject({ ack: 2, queue: 10, starved: false });
+    steps(room, 10);
+    expect(a.link.lastSnapshot()).toMatchObject({ ack: 12, queue: 0, starved: false });
+    steps(room, 2);
+    expect(a.link.lastSnapshot()).toMatchObject({ ack: 12, starved: true });
+
+    // What the client predicts: the same steps, in order, from the same state.
+    const ev = createStepEvents();
+    const rng = new Rng();
+    const c: Command = createCommand();
+    for (const w of cmds) {
+      copyCommand(c, w);
+      stepPlayer(loaded.world, local, c, DEFAULT_TUNING, ev);
+      stepWeapon(local, c, DEFAULT_TUNING, rng.seed(room.seed, a.slot, c.seq), ev);
+    }
+    expect(Math.hypot(p.pos.x - local.pos.x, p.pos.z - local.pos.z)).toBe(0);
+    expect(stateBytes(p)).toEqual(stateBytes(local));
+    expect(stateBytes(a.link.lastSnapshot()?.own as PlayerState)).toEqual(stateBytes(local));
+  });
+
+  it('holds a player without commands still and says so', () => {
+    const room = makeRoom();
+    const a = join(room, 'Anna');
+    steps(room, 2);
+    const p = room.player(a.slot) as PlayerState;
+    const before = { ...p.pos };
+    steps(room, 20);
+    expect({ ...p.pos }).toEqual(before);
+    expect(a.link.snapshots().every((s) => s.starved)).toBe(true);
+    // One command covers one of a snapshot's two ticks: still starved; two cover both.
+    send(room, a.slot, [wire(1)]);
+    steps(room, 2);
+    expect(a.link.lastSnapshot()?.starved).toBe(true);
+    send(room, a.slot, [wire(2), wire(3)]);
+    steps(room, 2);
+    expect(a.link.lastSnapshot()).toMatchObject({ starved: false, ack: 3 });
+  });
+
+  it('drops repeated seqs and, when the queue is full, the oldest commands', () => {
+    const room = makeRoom();
+    const a = join(room, 'Anna');
+    steps(room, 2);
+    send(room, a.slot, range(1, 8));
+    send(room, a.slot, range(5, 12));
+    steps(room, 2);
+    expect(a.link.lastSnapshot()).toMatchObject({ ack: 2, queue: 10 });
+    expect(room.stats.commandsDropped).toBe(0);
+    send(room, a.slot, range(13, 44));
+    expect(room.stats.commandsDropped).toBe(10);
+    steps(room, 2);
+    expect(a.link.lastSnapshot()).toMatchObject({ ack: 14, queue: COMMAND_QUEUE_LENGTH - 2 });
+  });
+
+  it('holds a joining seat’s commands until it spawns', () => {
+    const room = makeRoom();
+    const a = join(room, 'Anna');
+    send(room, a.slot, range(1, 4, { moveZ: 1 }));
+    steps(room, 2);
+    // Tick 1: joining, nothing applied; tick 2: the first command.
+    expect(a.link.lastSnapshot()).toMatchObject({ ack: 1, queue: 3, teleport: true });
+  });
+});
+
+describe('Room: seats over time', () => {
+  it('detach holds the seat; reattach welcomes the new link and restarts seqs', () => {
+    const room = makeRoom();
+    const a = join(room, 'Anna');
+    const b = join(room, 'Boris');
+    steps(room, 2);
+    send(room, a.slot, range(1, 3, { moveZ: 1 }));
+    steps(room, 2);
+    room.detach(a.slot);
+    const sent = a.link.frames.length;
+    const p = room.player(a.slot) as PlayerState;
+    const pos = { ...p.pos };
+    steps(room, 6);
+    expect(a.link.frames).toHaveLength(sent);
+    expect({ ...p.pos }).toEqual(pos);
+    expect(rosterOf(b.link).find((r) => r.id === a.slot)?.away).toBe(true);
+    expect(room.humanCount()).toBe(2);
+
+    const a2 = new FakeLink();
+    const t2 = token();
+    room.reattach(a.slot, a2, t2);
+    expect(a2.frames[0]).toMatchObject({
+      kind: 'json',
+      message: { t: 'welcome', id: a.slot, resume: t2 },
+    });
+    steps(room, 2);
+    expect(a2.lastSnapshot()).toMatchObject({ teleport: true, ack: 0 });
+    send(room, a.slot, [wire(1), wire(2)]);
+    steps(room, 2);
+    expect(a2.lastSnapshot()).toMatchObject({ teleport: false, ack: 2 });
+    expect(rosterOf(b.link).find((r) => r.id === a.slot)?.away).toBe(false);
+    expect(a.link.frames).toHaveLength(sent);
+  });
+
+  it('leave frees the seat and the others stop seeing it', () => {
+    const room = makeRoom();
+    const a = join(room, 'Anna');
+    const b = join(room, 'Boris');
+    steps(room, 2);
+    room.leave(b.slot);
+    steps(room, 2);
+    expect(rosterOf(a.link).map((r) => r.id)).toEqual([a.slot]);
+    expect(a.link.lastSnapshot()?.players).toEqual([]);
+    expect(room.seated(b.slot)).toBe(false);
+    expect(room.player(b.slot)).toBeNull();
+    expect(room.humanCount()).toBe(1);
+  });
+
+  it('an away player is held still, not starved, and ignores commands', () => {
+    const room = makeRoom();
+    const a = join(room, 'Anna');
+    const b = join(room, 'Boris');
+    steps(room, 2);
+    room.setAway(a.slot, true);
+    send(room, a.slot, [wire(1), wire(2)]);
+    steps(room, 2);
+    expect(a.link.lastSnapshot()).toMatchObject({ ack: 0, starved: false });
+    expect(rosterOf(b.link).find((r) => r.id === a.slot)?.away).toBe(true);
+    room.setAway(a.slot, false);
+    send(room, a.slot, [wire(3), wire(4)]);
+    steps(room, 2);
+    expect(a.link.lastSnapshot()).toMatchObject({ ack: 4, starved: false });
+    expect(rosterOf(b.link).find((r) => r.id === a.slot)?.away).toBe(false);
+  });
+
+  it('skips snapshots to a backed-up socket and keeps their flags and events', () => {
+    const room = makeRoom();
+    const a = join(room, 'Anna');
+    a.link.bufferedAmount = SNAPSHOT_SKIP_BYTES + 1;
+    steps(room, 4);
+    expect(a.link.snapshots()).toHaveLength(0);
+    expect(room.stats.snapshotsSkipped).toBe(2);
+    a.link.bufferedAmount = 0;
+    steps(room, 2);
+    const snaps = a.link.snapshots();
+    expect(snaps).toHaveLength(1);
+    expect(snaps[0]?.teleport).toBe(true);
+    expect(snaps[0]?.events.map((e) => e.type)).toEqual([EventType.RESPAWN]);
+  });
+
+  it('sends nothing to a closed link', () => {
+    const room = makeRoom();
+    const a = join(room, 'Anna');
+    a.link.open = false;
+    steps(room, 4);
+    expect(a.link.snapshots()).toHaveLength(0);
+  });
+
+  it('dispose frees every seat and stops the room', () => {
+    const room = makeRoom();
+    const a = join(room, 'Anna');
+    room.addBot('Robo', idleBrain);
+    steps(room, 2);
+    room.dispose();
+    const sent = a.link.frames.length;
+    steps(room, 4);
+    expect(room.tick).toBe(2);
+    expect(a.link.frames).toHaveLength(sent);
+    expect(room.humanCount() + room.botCount()).toBe(0);
+    expect(room.hasSpace()).toBe(false);
+    expect(room.join(new FakeLink(), { name: 'Late', token: token() })).toBe(-1);
+    expect(room.addBot('Robo', idleBrain)).toBe(-1);
+  });
+
+  it('describes itself for /metrics', () => {
+    const room = makeRoom();
+    join(room, 'Anna');
+    room.addBot('Robo', idleBrain);
+    steps(room, 3);
+    expect(room.describe()).toEqual({
+      code: 'ABCDEF',
+      isPrivate: false,
+      mode: 'tdm',
+      phase: 'warmup',
+      arena: room.match.arenaId,
+      tick: 3,
+      humans: 1,
+      bots: 1,
+    });
+    expect(['quad', 'mall']).toContain(room.match.arenaId);
+  });
+});
+
+describe('Room: bots', () => {
+  it('bots think from an idle command and the room numbers it', () => {
+    const calls: { tick: number; seq: number; viewTick: number; idle: boolean }[] = [];
+    const brain: BotBrain = {
+      think(view, slot, out) {
+        const p = view.player(slot) as PlayerState;
+        calls.push({
+          tick: view.tick,
+          seq: out.seq,
+          viewTick: out.viewTick,
+          idle: out.moveX === 0 && out.moveZ === 0 && out.buttons === 0 && out.yaw === p.yaw,
+        });
+        out.moveZ = 1;
+      },
+      reset: vi.fn(),
+    };
+    const room = makeRoom();
+    const a = join(room, 'Anna');
+    const bot = room.addBot('Robo', brain);
+    expect(room.isBot(bot)).toBe(true);
+    expect(room.name(bot)).toBe('Robo');
+    steps(room, 1);
+    expect(calls).toHaveLength(0); // joining
+    expect(brain.reset).toHaveBeenCalledWith(room, bot); // spawned
+    const start = { ...(room.player(bot) as PlayerState).pos };
+    steps(room, 3);
+    expect(calls.map((c) => c.tick)).toEqual([2, 3, 4]);
+    expect(calls.every((c) => c.idle)).toBe(true);
+    expect(calls.map((c) => [c.seq, c.viewTick])).toEqual([
+      [0, 0],
+      [1, 1],
+      [2, 2],
+    ]);
+    const now = (room.player(bot) as PlayerState).pos;
+    expect(Math.hypot(now.x - start.x, now.z - start.z)).toBeGreaterThan(0.05);
+    const seen = a.link.lastSnapshot()?.players.find((r) => r.slot === bot);
+    expect(seen?.x).toBeCloseTo(now.x, 2);
+    expect(rosterOf(a.link).find((r) => r.id === bot)).toMatchObject({ bot: true, away: false });
+  });
+
+  it('contains a throwing brain', () => {
+    const room = makeRoom();
+    const a = join(room, 'Anna');
+    room.addBot('Robo', {
+      think() {
+        throw new Error('boom');
+      },
+      reset() {
+        throw new Error('bang');
+      },
+    });
+    steps(room, 6);
+    expect(room.tick).toBe(6);
+    expect(room.stats.botErrors).toBe(6); // the spawn's reset, then 5 thinks
+    expect(a.link.lastSnapshot()?.players).toHaveLength(1);
+  });
+
+  it('a bad bot name falls back', () => {
+    const room = makeRoom();
+    expect(room.name(room.addBot('', idleBrain))).toBe(FALLBACK_BOT_NAME);
+  });
+
+  it('fillBots tops the room up after people come and go', () => {
+    const targets: number[] = [];
+    const fillBots = (r: Room, target: number) => {
+      targets.push(target);
+      while (r.humanCount() + r.botCount() < target && r.addBot('Robo', idleBrain) >= 0);
+      for (let i = MAX_PLAYERS - 1; i >= 0 && r.humanCount() + r.botCount() > target; i--) {
+        if (r.isBot(i)) r.removeBot(i);
+      }
+    };
+    const room = makeRoom({ botFill: 6, deps: { fillBots } });
+    const a = join(room, 'Anna');
+    steps(room, 1);
+    expect(targets).toEqual([6]);
+    expect(room.botCount()).toBe(5);
+    steps(room, 5);
+    expect(targets).toEqual([6]); // bots coming and going do not call it
+    const b = join(room, 'Boris');
+    steps(room, 1);
+    expect(targets).toEqual([6, 6]);
+    expect(room.botCount()).toBe(4);
+    room.leave(a.slot);
+    room.leave(b.slot);
+    steps(room, 1);
+    expect(targets).toEqual([6, 6, 0]);
+    expect(room.botCount()).toBe(0);
+  });
+
+  it('a throwing fillBots does not stop the room', () => {
+    const room = makeRoom({
+      botFill: 4,
+      deps: {
+        fillBots() {
+          throw new Error('no bots today');
+        },
+      },
+    });
+    join(room, 'Anna');
+    steps(room, 3);
+    expect(room.tick).toBe(3);
+    expect(room.stats.botErrors).toBe(1);
+  });
+});
+
+// ---------------------------------------------------------------------------------------------
+// M4: attacks, lag compensation and the match
+
+/**
+ * Anna at (0, 20) faces Boris near (0, 10) while he strafes right at walking speed. At tick t0
+ * Anna's view of him is recorded; 13 ticks later she attacks once, aimed where he was at t0,
+ * with the view tick `viewTick(t0, now)`. Returns the HIT events each of them received.
+ */
+function strafeDuel(viewTick: (t0: number, now: number) => number) {
+  const room = makeRoom({ deps: { rules: DUEL_RULES } });
+  const a = join(room, 'Anna');
+  const b = join(room, 'Boris');
+  steps(room, 2);
+  const pa = room.player(a.slot) as PlayerState;
+  const pb = room.player(b.slot) as PlayerState;
+  place(pa, 0, 20, 0);
+  place(pb, -2.5, 10, 0);
+  let seqB = 0;
+  const strafe = () => send(room, b.slot, [wire(++seqB, { moveX: 1 })]);
+  for (let i = 0; i < 30; i++) {
+    strafe();
+    room.step();
+  }
+  const t0 = room.tick;
+  const target = { x: pb.pos.x, y: pb.pos.y + 0.9, z: pb.pos.z };
+  for (let i = 0; i < 12; i++) {
+    strafe();
+    room.step();
+  }
+  const now = room.tick + 1;
+  const moved = Math.abs(pb.pos.x - target.x);
+  send(room, a.slot, [
+    wire(1, { ...aimAt(pa, target), buttons: Btn.ATTACK, viewTick: viewTick(t0, now) }),
+  ]);
+  strafe();
+  room.step();
+  steps(room, 2);
+  const hits = (link: FakeLink) => link.events().filter((e) => e.type === EventType.HIT);
+  return { room, a, b, moved, toA: hits(a.link), toB: hits(b.link) };
+}
+
+describe('Room: attacks (M4)', () => {
+  it('judges an attack against the targets as its attacker drew them', () => {
+    const rewound = strafeDuel((t0) => t0);
+    expect(rewound.moved).toBeGreaterThan(0.6); // well past the body's 0.24 m radius
+    expect(rewound.toB).toHaveLength(1);
+    const hit = rewound.toB[0] as NetEvent;
+    expect(hit).toMatchObject({ target: rewound.b.slot, actor: rewound.a.slot, damage: 26 });
+    expect(hit.lethal).toBe(false);
+    expect(rewound.toA).toEqual(rewound.toB);
+    expect((rewound.room.player(rewound.b.slot) as PlayerState).health).toBe(74);
+
+    // The same aim judged against where Boris is now misses.
+    const current = strafeDuel((_t0, now) => now - 1);
+    expect(current.toB).toHaveLength(0);
+    expect(current.toA).toHaveLength(0);
+  });
+
+  it('two players finish a scored match, then the next one starts', () => {
+    const room = makeRoom({ deps: { rules: DUEL_RULES } });
+    const a = join(room, 'Anna');
+    const b = join(room, 'Boris');
+    steps(room, 2);
+    expect(room.phase).toBe('live');
+    const teamA = room.team(a.slot);
+    expect(room.team(b.slot)).toBe(teamA === 0 ? 1 : 0);
+    const pa = room.player(a.slot) as PlayerState;
+    const pb = room.player(b.slot) as PlayerState;
+    let seq = 0;
+    let wasInPlay = false;
+    for (let i = 0; i < 3000 && room.phase !== 'scoreboard'; i++) {
+      const inPlay = room.inPlay(b.slot);
+      if (inPlay && !wasInPlay) {
+        place(pa, 0, 20, 0);
+        place(pb, 0, 10, 0);
+      }
+      wasInPlay = inPlay;
+      const aim = aimAt(pa, { x: pb.pos.x, y: pb.pos.y + 0.9, z: pb.pos.z });
+      send(room, a.slot, [
+        wire(++seq, { ...aim, buttons: inPlay ? Btn.ATTACK : 0, viewTick: room.tick }),
+      ]);
+      room.step();
+    }
+    expect(room.phase).toBe('scoreboard');
+    expect(room.match.winner).toBe(teamA);
+    steps(room, 2);
+
+    const final = a.link.lastMessage('match')?.match;
+    expect(final).toMatchObject({ phase: 'scoreboard', winner: teamA });
+    expect(final?.teamScores[teamA as number]).toBe(2);
+    expect(rosterOf(b.link).find((r) => r.id === a.slot)).toMatchObject({ eliminations: 2 });
+    expect(rosterOf(a.link).find((r) => r.id === b.slot)).toMatchObject({ timesEliminated: 2 });
+    for (const link of [a.link, b.link]) {
+      const elims = link.events().filter((e) => e.type === EventType.ELIMINATION);
+      expect(elims.map((e) => [e.target, e.actor])).toEqual([
+        [b.slot, a.slot],
+        [b.slot, a.slot],
+      ]);
+      expect(link.events().filter((e) => e.type === EventType.HIT && e.lethal)).toHaveLength(2);
+    }
+
+    // Scoreboard (0.5 s), then the next match's warm-up (0 s) in the next arena, scores reset.
+    const arena = room.match.arenaId;
+    a.link.clear();
+    steps(room, 40);
+    expect(room.phase).toBe('live');
+    expect(room.match.arenaId).not.toBe(arena);
+    const phases = a.link.messages('match').map((m) => m.match.phase);
+    expect(phases).toEqual(['warmup', 'live']);
+    expect(a.link.lastMessage('match')?.match).toMatchObject({ teamScores: [0, 0], winner: null });
+    expect(a.link.snapshots().some((s) => s.teleport)).toBe(true);
+    expect(rosterOf(a.link).every((r) => r.eliminations === 0 && r.timesEliminated === 0)).toBe(
+      true,
+    );
+  });
+
+  it('teammates cannot hurt each other in tdm', () => {
+    const room = makeRoom({ deps: { rules: DUEL_RULES } });
+    const a = join(room, 'Anna');
+    join(room, 'Boris');
+    const c = join(room, 'Carla'); // Anna's team
+    steps(room, 2);
+    expect(room.team(c.slot)).toBe(room.team(a.slot));
+    const pa = room.player(a.slot) as PlayerState;
+    const pc = room.player(c.slot) as PlayerState;
+    place(pa, 0, 20, 0);
+    place(pc, 0, 10, 0);
+    steps(room, 2);
+    const cmds: WireCommand[] = [];
+    for (let s = 1; s <= 30; s++) {
+      const aim = aimAt(pa, { x: pc.pos.x, y: pc.pos.y + 0.9, z: pc.pos.z });
+      cmds.push(wire(s, { ...aim, buttons: Btn.ATTACK, viewTick: room.tick }));
+    }
+    send(room, a.slot, cmds);
+    steps(room, 32);
+    expect(pc.health).toBe(pc.maxHealth);
+    expect(c.link.events().filter((e) => e.type === EventType.HIT)).toHaveLength(0);
+  });
+});
+
+// ---------------------------------------------------------------------------------------------
+// Cost
+
+const REAL_DIR = fileURLToPath(new URL('../../saltline/public/campus/hifi/', import.meta.url));
+const realWorld = existsSync(`${REAL_DIR}collision.bin.gz`) ? loadCollisionWorld(REAL_DIR) : null;
+
+/** A long live match: no warm-up, quick respawns, no score limit to end it. */
+const BENCH_RULES = Object.freeze({
+  ...createMatchRules(),
+  warmup: 0,
+  protection: 0,
+  respawnDelay: 1,
+  tdmScoreLimit: 65_535,
+});
+
+/**
+ * Times `ticks` steps of a full room: 16 people strafing and attacking the nearest opponent,
+ * so attacks hit, players are eliminated and respawn (spawn choice casts sight rays).
+ */
+function timeFullRoom(world: LoadedWorld, ticks: number) {
+  const room = makeRoom({ world, deps: { rules: BENCH_RULES } });
+  const links: NullLink[] = [];
+  for (let i = 0; i < MAX_PLAYERS; i++) {
+    const link = new NullLink();
+    links.push(link);
+    room.join(link, { name: `Player ${i}`, token: token() });
+  }
+  const batch = [createWireCommand()];
+  const times: number[] = [];
+  const warm = 120;
+  for (let t = 0; t < warm + ticks; t++) {
+    for (let i = 0; i < MAX_PLAYERS; i++) {
+      const p = room.player(i) as PlayerState;
+      let best = -1;
+      let bestD = Infinity;
+      for (let j = 0; j < MAX_PLAYERS; j++) {
+        const q = room.player(j);
+        if (j === i || !q || !room.inPlay(j) || room.team(j) === room.team(i)) continue;
+        const d = Math.hypot(q.pos.x - p.pos.x, q.pos.z - p.pos.z);
+        if (d < bestD) {
+          bestD = d;
+          best = j;
+        }
+      }
+      const c = batch[0] as WireCommand;
+      c.seq = t + 1;
+      // Close in on the nearest opponent, then strafe while attacking it.
+      c.moveZ = bestD > 15 ? 1 : 0;
+      c.moveX = bestD > 15 ? 0 : Math.sin((t + i * 37) / 50);
+      c.yaw = p.yaw;
+      c.pitch = 0;
+      c.buttons = (t + i) % 120 < 60 ? Btn.ADS : 0;
+      const q = best >= 0 ? room.player(best) : null;
+      if (q) {
+        const aim = aimAt(p, { x: q.pos.x, y: q.pos.y + 0.9, z: q.pos.z });
+        c.yaw = aim.yaw;
+        c.pitch = aim.pitch;
+        c.buttons |= Btn.ATTACK;
+      }
+      // Aimed at the poses of the last completed tick, as a client with no delay would draw them.
+      c.viewTick = room.tick;
+      quantizeCommand(c);
+      room.commands(i, batch, 1);
+    }
+    const t0 = performance.now();
+    room.step();
+    const dt = performance.now() - t0;
+    if (t >= warm) times.push(dt);
+  }
+  times.sort((x, y) => x - y);
+  const avg = times.reduce((s, x) => s + x, 0) / times.length;
+  const p99 = times[Math.floor(times.length * 0.99)] as number;
+  const bytes = links.reduce((s, l) => s + l.binaryBytes, 0);
+  const frames = links.reduce((s, l) => s + l.binaryFrames, 0);
+  const eliminations = room.match.seats.reduce((s, x) => s + x.timesEliminated, 0);
+  return {
+    avg,
+    p99,
+    max: times[times.length - 1] as number,
+    snapshotBytes: bytes / frames,
+    eliminations,
+  };
+}
+
+describe('Room: cost', () => {
+  it('steps a full room well inside the 60 Hz budget', () => {
+    const synth = timeFullRoom(loaded, 1200);
+    const real = realWorld ? timeFullRoom(realWorld, 1200) : null;
+    const fmt = (r: typeof synth) =>
+      `avg ${(r.avg * 1000).toFixed(0)} µs, p99 ${(r.p99 * 1000).toFixed(0)} µs, max ${(r.max * 1000).toFixed(0)} µs, snapshot ${r.snapshotBytes.toFixed(0)} B, ${r.eliminations} eliminations`;
+    console.log(`16-seat room tick, synthetic bake: ${fmt(synth)}`);
+    if (real) console.log(`16-seat room tick, real bake: ${fmt(real)}`);
+    // Generous guards (other jobs share the machine); the budget is 1 ms average, 4 ms p99.
+    for (const r of real ? [synth, real] : [synth]) {
+      expect(r.avg).toBeLessThan(2);
+      expect(r.p99).toBeLessThan(8);
+    }
+  });
+});

@@ -29,6 +29,6 @@ await withPage([], { uncapped: false }, async ({ send, ev, logs }) => {
     writeFileSync(`${out}${process.env.PREFIX || ''}${n}.jpg`, Buffer.from(shot.data, 'base64'));
     console.log(n);
   }
-  const s = await ev(`(() => { const G = window.__G; let tris = 0, draws = 0, n = 0; const sc = G?.render?.scene || G?.scene; sc?.traverse((o) => { if (o.name === 'ctx_massing' && o.isMesh) { n++; tris += (o.geometry.index ? o.geometry.index.count : o.geometry.attributes.position.count) / 3; } }); const info = G?.render?.renderer?.info?.render; return JSON.stringify({ ctxMeshes: n, ctxTris: tris, frameTris: info?.triangles, calls: info?.calls, fatal: window.__fatal, errors: window.__errors }); })()`);
+  const s = await ev(`(() => { const G = window.__G; let tris = 0, draws = 0, n = 0; const sc = G?.render?.scene || G?.scene; sc?.traverse((o) => { if (o.name === 'ctx_massing' && o.isMesh) { n++; tris += (o.geometry.index ? o.geometry.index.count : o.geometry.attributes.position.count) / 3; } }); const info = G?.render?.renderer?.info?.render; return JSON.stringify({ ctxMeshes: n, ctxTris: tris, frameTris: info?.triangles, calls: info?.calls, ctx: window.__ctx, late: window.__hifi?.hot?.late && { built: window.__hifi.hot.late.built, ms: window.__hifi.hot.late.ms }, failed: window.__hifi?.hot?.failed, fatal: window.__fatal, errors: window.__errors }); })()`);
   console.log(s, logs.length ? logs : 'no errors');
 });

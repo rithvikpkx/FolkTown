@@ -21,6 +21,8 @@ export const lod = { defer: true, centre: [-1760, -2560], radius: 620, buildAt: 
 const FILL = [-2450, -3350, -1150]; // ground fill beyond the ring: x0, z0, x1 (z1 = ring.minZ)
 const VIEW = [-1683, -2131, -1640, -2160]; // trailhead, looking north-east along the boardwalk over the bog
 const frame = () => new Promise((r) => (typeof requestAnimationFrame === 'function' ? requestAnimationFrame(() => r()) : r()));
+let _tick = 0; // time-sliced yield: hand the frame back after ~8 ms of work
+const slice = async () => { const t = performance.now(); if (t - _tick > 8) { await frame(); _tick = performance.now(); } };
 const C = (h) => new Color(h);
 const bboxOf = (p) => { let a = [1e9, 1e9, -1e9, -1e9]; for (const [x, z] of p) { if (x < a[0]) a[0] = x; if (z < a[1]) a[1] = z; if (x > a[2]) a[2] = x; if (z > a[3]) a[3] = z; } return a; };
 const inBB = (b, x, z, m = 0) => x >= b[0] - m && x <= b[2] + m && z >= b[1] - m && z <= b[3] + m;
@@ -162,7 +164,7 @@ export async function build(G = {}, zone = {}) {
         col[k * 3] = c.r; col[k * 3 + 1] = c.g; col[k * 3 + 2] = c.b; uv[k * 2] = x / 9; uv[k * 2 + 1] = z / 9;
         if (i < nx && j < nz) idx.push(k, k + nx + 1, k + 1, k + 1, k + nx + 1, k + nx + 2);
       }
-      if (j % 24 === 23) await frame();
+      await slice();
     }
     const g = new BufferGeometry(); g.setAttribute('position', new Float32BufferAttribute(pos, 3)); g.setAttribute('color', new Float32BufferAttribute(col, 3)); g.setAttribute('uv', new Float32BufferAttribute(uv, 2)); g.setIndex(idx); g.computeVertexNormals();
     const m = new Mesh(g, gM); m.name = 'bog_ground'; m.receiveShadow = true; group.add(m);
@@ -207,7 +209,7 @@ export async function build(G = {}, zone = {}) {
     log: new Cells('log', logGeo(), mat('#ffffff', { vertexColors: true, roughness: 0.95 }), { range: 200, shadow: true }),
     pad: new Cells('pad', padGeo(), padM, { range: 160 }),
     head: new Cells('head', strip(GEO.head()), pm, { range: 150 }),
-    prairie: new Cells('prairie', strip(GEO.tuft(11, 0.3, 0.65)), tm, { cell: 96, range: 160 }),
+    prairie: new Cells('prairie', strip(GEO.tuft(18, 0.42, 1.25)), tm, { cell: 96, range: 160 }),
   };
   const CAT = ['#6f8a3e', '#7c9446', '#667f38', '#86984c'], SEDGE = ['#7d9050', '#6a8444', '#8c9a58', '#5f7a3c'];
   const duck = new Buf(new MeshStandardMaterial({ vertexColors: true, roughness: 0.9, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 }), true);
@@ -232,9 +234,9 @@ export async function build(G = {}, zone = {}) {
           else K.bulrush.add(qx, y, qz, 0.8, 1.0 + 0.6 * hash2(qz, qx), 0.8, h * 40, '#4f6a32');
         }
         // lily pads further out
-        if (w.big && noise(x - 300, z + 200, 17) > 0.62) for (let d = 7; d < 22; d += 2.6) {
+        if (w.big && noise(x - 300, z + 200, 17) > 0.66) for (let d = 7; d < 22; d += 2.8) {
           const qx = x + nx * d + (hash2(z + d, x) - 0.5) * 2, qz = z + nz * d + (hash2(x, z + d) - 0.5) * 2; if (!inPoly(qx, qz, P) || keepOff(qx, qz)) continue;
-          for (let i = 0; i < 4; i++) { const px = qx + (hash2(qx + i, qz) - 0.5) * 2.2, pz = qz + (hash2(qz, qx + i) - 0.5) * 2.2, r = 0.22 + 0.2 * hash2(px, pz); K.pad.add(px, waterY(w, px, pz) + 0.025, pz, r, 1, r, hash2(pz, px) * 6.28, hash2(px * 2, pz) < 0.5 ? '#3f6a2a' : '#4c7a30'); }
+          for (let i = 0; i < 3; i++) { const px = qx + (hash2(qx + i, qz) - 0.5) * 2.2, pz = qz + (hash2(qz, qx + i) - 0.5) * 2.2, r = 0.22 + 0.2 * hash2(px, pz); K.pad.add(px, waterY(w, px, pz) + 0.025, pz, r, 1, r, hash2(pz, px) * 6.28, hash2(px * 2, pz) < 0.5 ? '#3f6a2a' : '#4c7a30'); }
           if (hash2(qx, qz * 3) < 0.25) K.head.add(qx + 0.4, waterY(w, qx, qz) + 0.07, qz, 0.07, 0.05, 0.07, 0, '#f4f0e4');
         }
         // the shore itself: sedge and reed canary grass, a few shrubs (buttonbush, dogwood), none on lawns/pavement
@@ -259,6 +261,7 @@ export async function build(G = {}, zone = {}) {
           if (hash2(x * 0.9, z * 1.3) < 0.03) { const d = -2 - 5 * hash2(z, x), qx = x + nx * d, qz = z + nz * d, r = 0.15 + 0.15 * hash2(qx, qz); if (!keepOff(qx, qz)) K.log.add(qx, H(qx, qz) - r * 0.6, qz, 3 + 5 * hash2(qz, qx), r, r, Math.atan2(dz, dx) + (hash2(qx, qz) - 0.5), '#6a5e50'); }
         }
       }
+      await slice();
     }
     await frame();
   }
@@ -270,6 +273,7 @@ export async function build(G = {}, zone = {}) {
         const qx = x + (hash2(x, z) - 0.5) * 2.4, qz = z + (hash2(z, x) - 0.5) * 2.4; if (!inPoly(qx, qz, w.poly) || keepOff(qx, qz)) continue;
         K.cattail.add(qx, H(qx, qz) - 0.15, qz, 0.9 + 0.5 * hash2(qz, qx), 1.4 + 0.7 * hash2(qx, qz), 0.9, hash2(qx, qz) * 40, CAT[Math.floor(hash2(qz, qx * 2) * 4)]);
       }
+      await slice();
     }
     await frame();
   }
@@ -279,15 +283,15 @@ export async function build(G = {}, zone = {}) {
   const FLOW = ['#9a4a8a', '#e3aa1e', '#8452a8', '#c05a9a', '#f0c030'];
   for (const p of PRAIRIE) {
     const [x0, z0, x1, z1] = p.bb;
-    for (let z = z0; z < z1; z += 2.1) {
-      for (let x = x0; x < x1; x += 2.1) {
-        const qx = x + (hash2(x, z) - 0.5) * 1.9, qz = z + (hash2(z, x) - 0.5) * 1.9;
+    for (let z = z0; z < z1; z += 1.6) {
+      for (let x = x0; x < x1; x += 1.6) {
+        const qx = x + (hash2(x, z) - 0.5) * 1.5, qz = z + (hash2(z, x) - 0.5) * 1.5;
         if (!inPoly(qx, qz, p.poly) || dTrail(qx, qz) < 1.1 || hit(PARK, qx, qz) || hit(BLDG, qx, qz, 2) || waterAt(qx, qz)) continue;
-        const h = hash2(qx * 2, qz), ht = 0.9 + 0.7 * hash2(qz, qx) * (0.6 + 0.6 * noise(qx, qz, 19));
-        K.prairie.add(qx, H(qx, qz), qz, 0.8 + 0.4 * h, ht, 0.8, h * 40, h < 0.45 ? '#8e9a58' : h < 0.75 ? '#a29c60' : h < 0.9 ? '#7a8c4a' : '#b0a46a');
-        if (hash2(qx * 5, qz) < 0.18) { const f = FLOW[Math.floor(hash2(Math.floor(qx / 9), Math.floor(qz / 9)) * FLOW.length)]; for (let i = 0; i < 3; i++) K.head.add(qx + (hash2(i, qx) - 0.5), H(qx, qz) + ht * (0.7 + 0.15 * hash2(qz, i)), qz + (hash2(qz, i) - 0.5), 0.07, 0.05, 0.07, 0, f); }
+        const h = hash2(qx * 2, qz), ht = 0.55 + 0.55 * hash2(qz, qx) * (0.5 + 0.7 * noise(qx, qz, 19));
+        K.prairie.add(qx, H(qx, qz), qz, 0.9 + 0.5 * h, ht, 0.9 + 0.5 * h, h * 40, h < 0.45 ? '#8e9a58' : h < 0.75 ? '#a29c60' : h < 0.9 ? '#7a8c4a' : '#b0a46a');
+        if (hash2(qx * 5, qz) < 0.14 + 0.2 * noise(qx + 40, qz, 23)) { const f = FLOW[Math.floor(hash2(Math.floor(qx / 9), Math.floor(qz / 9)) * FLOW.length)]; for (let i = 0; i < 3; i++) K.head.add(qx + (hash2(i, qx) - 0.5), H(qx, qz) + ht * (0.7 + 0.15 * hash2(qz, i)), qz + (hash2(qz, i) - 0.5), 0.07, 0.05, 0.07, 0, f); }
       }
-      if (Math.round(z) % 40 < 2.1) await frame();
+      await slice();
     }
   }
   ms.prairie = performance.now() - t0;
@@ -459,7 +463,7 @@ export async function build(G = {}, zone = {}) {
   const TL = [];
   const okTree = (x, z, m = 2.5) => outsideBounds(x, z) && !waterAt(x, z) && dTrail(x, z) > m && dBoard(x, z) > m && !hit(PARK, x, z, 1) && !hit(BLDG, x, z, 4) && Math.hypot(x - VIEW[0], z - VIEW[1]) > 9;
   const WSP = ['maple', 'maple', 'oak', 'maple', 'locust', 'linden', 'oak', 'maple'];
-  for (const w of WOOD) for (let z = w.bb[1]; z < w.bb[3]; z += 7.5) { for (let x = w.bb[0]; x < w.bb[2]; x += 7.5) { const qx = x + (hash2(x, z) - 0.5) * 6.5, qz = z + (hash2(z, x) - 0.5) * 6.5; if (inPoly(qx, qz, w.poly) && okTree(qx, qz)) TL.push({ x: qx, z: qz, y: H(qx, qz), kind: WSP[Math.floor(hash2(qz, qx) * WSP.length)], scale: 0.8 + 0.55 * hash2(qx * 3, qz), wood: true }); } if (Math.round(z) % 60 < 7.5) await frame(); }
+  for (const w of WOOD) for (let z = w.bb[1]; z < w.bb[3]; z += 7.5) { for (let x = w.bb[0]; x < w.bb[2]; x += 7.5) { const qx = x + (hash2(x, z) - 0.5) * 6.5, qz = z + (hash2(z, x) - 0.5) * 6.5; if (inPoly(qx, qz, w.poly) && okTree(qx, qz)) TL.push({ x: qx, z: qz, y: H(qx, qz), kind: WSP[Math.floor(hash2(qz, qx) * WSP.length)], scale: 0.8 + 0.55 * hash2(qx * 3, qz), wood: true }); } await slice(); }
   for (const w of SCRUB) for (let z = w.bb[1]; z < w.bb[3]; z += 13) for (let x = w.bb[0]; x < w.bb[2]; x += 13) { const qx = x + (hash2(x, z) - 0.5) * 11, qz = z + (hash2(z, x) - 0.5) * 11; if (inPoly(qx, qz, w.poly) && okTree(qx, qz) && noise(qx, qz, 40) > 0.35) TL.push({ x: qx, z: qz, y: H(qx, qz), kind: hash2(qx, qz) < 0.5 ? 'pear' : 'locust', scale: 0.55 + 0.35 * hash2(qz, qx), wood: true }); }
   // a few scattered trees and shrub groups in the prairie, and shore trees (silver maple, cottonwood) where the shore is open
   for (const p of PRAIRIE) for (let z = p.bb[1]; z < p.bb[3]; z += 30) for (let x = p.bb[0]; x < p.bb[2]; x += 30) { const qx = x + (hash2(x, z) - 0.5) * 26, qz = z + (hash2(z, x) - 0.5) * 26; if (inPoly(qx, qz, p.poly) && okTree(qx, qz, 4) && hash2(qx, qz) < 0.3) TL.push({ x: qx, z: qz, y: H(qx, qz), kind: hash2(qz, qx) < 0.6 ? 'oak' : 'locust', scale: 0.8 + 0.5 * hash2(qx, qz) }); }
@@ -485,8 +489,13 @@ export async function build(G = {}, zone = {}) {
   const stats = { tris: Math.round(plantTris + structTris), trees: TL.length, shore: shoreN, ms: Object.fromEntries(Object.entries(ms).map(([k, v]) => [k, Math.round(v)])), cells: Object.fromEntries(Object.entries(K).map(([k, c]) => [k, c.n])) };
   group.userData.stats = stats;
   if (typeof window !== 'undefined') (window.__ctx ||= {}).bog = stats;
+  // the campus grass tufts run past the zone mask here (lobes): keep them off water, parking, buildings, trails and boardwalks
+  const seg = (a, b, hw) => { const dx = b[0] - a[0], dz = b[1] - a[1], L = Math.hypot(dx, dz) || 1, nx = (-dz / L) * hw, nz = (dx / L) * hw; return [[a[0] + nx, a[1] + nz], [b[0] + nx, b[1] + nz], [b[0] - nx, b[1] - nz], [a[0] - nx, a[1] - nz]]; };
+  const noGrass = [...WATER, ...PARK, ...BLDG].map((o) => o.poly);
+  for (const w of D.ways) for (let i = 1; i < w.pts.length; i++) noGrass.push(seg(w.pts[i - 1], w.pts[i], w.w / 2 + 0.3));
+  for (const b of BW) for (let i = 1; i < b.pts.length; i++) noGrass.push(seg(b.pts[i - 1], b.pts[i], b.hw + 0.3));
   return {
-    id: ID, group, solids, terrainAware: true, replaces: lod.replaces, clear: [], stats, navOpen, floor,
+    id: ID, group, solids, terrainAware: true, replaces: lod.replaces, clear: [], stats, navOpen, floor, noGrass,
     view: { x: VIEW[0], z: VIEW[1], yaw: yawTo(VIEW[0], VIEW[1], VIEW[2], VIEW[3]), label: 'Celery Bog Nature Area', category: 'Landmarks' },
     update() {},
   };

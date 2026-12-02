@@ -11,6 +11,7 @@ import { Group, Mesh, BoxGeometry, MeshBasicMaterial, InstancedMesh, Matrix4, Qu
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { Kit, pbr, flat, parallaxGlass, offsetRing, lodRoot, cv, ctex, hasDOM, shrubCluster } from './lib/g3-southwest-kit.js';
 import { MATS, PROTO } from '../env/furniture.js';
+import { leafMat, hedge, bush, bushRow } from './lib/alt-academic-core-brown-plants.js';
 import { buildWalkTrees } from '../env/trees.js';
 import { tileBandRect, capRoll, spanishTileTexture } from './lib/alt-academic-core-tile.js';
 
@@ -190,7 +191,7 @@ function walkTex() {
 }
 
 // ------------------------------------------------------------------------------------------------ far atlas bookkeeping
-const FAR_COL = { brick: '#7a5a4b', lime: '#cfcdc6', limep: '#d4d2cb', limeD: '#9a9890', glass: '#27303a', panel: '#4c4843', door: '#3a2a1f', grille: '#34312d', copper: '#587070', copperD: '#26332d', frame: '#dedcd6' };
+const FAR_COL = { brick: '#7a5a4b', lime: '#d3ccbd', limep: '#d9d2c3', limeD: '#9c968a', glass: '#27303a', panel: '#4c4843', door: '#3a2a1f', grille: '#34312d', copper: '#587070', copperD: '#26332d', frame: '#dedcd6' };
 const FAR_PX = 2048 / 80, FAR_RH = 128, FAR_V0 = -1.2, FAR_VH = 17.1;
 let REC = [];
 function rec(F, u0, u1, v0, v1, key) {
@@ -216,8 +217,8 @@ function mats() {
   const tex = (fn, o = {}) => (hasDOM ? new Std({ map: fn(), roughness: o.roughness ?? 0.9, metalness: o.metalness ?? 0, side: 2 }) : flat(o.fb ?? 0x888888));
   const M = {
     brick,
-    lime: pbr('hifi/wetherill/lime', { color: 0xd8d4ca, ns: 0.6 }),
-    limep: pbr('hifi/wetherill/limep', { color: 0xdcd8ce, noNormal: true, noRough: true, roughness: 0.88 }),
+    lime: pbr('hifi/wetherill/lime', { color: 0xe2dccf, ns: 0.6 }),
+    limep: pbr('hifi/wetherill/limep', { color: 0xe6e0d3, noNormal: true, noRough: true, roughness: 0.88 }),
     limeD: flat(0x8c8a84, { roughness: 0.95 }),
     tileB: hasDOM ? new Std({ map: spanishTileTexture({ seed: 41, hue: [354, 364], sat: [20, 32], lit: [36, 47] }), color: 0xd8cccc, roughness: 0.75, side: 2 }) : flat(0x86564c),
     tileF: flat(0x84574c, { roughness: 0.85 }),
@@ -226,7 +227,7 @@ function mats() {
     frame: flat(0xe8e6e0, { roughness: 0.6, metalness: 0.05 }),
     glass: parallaxGlass({ color: 0x3a4652, room: [3.0, 3.2, 5.0], lit: 0.22, blinds: 0.45, fresnel: 1.25, seed: 29, name: 'wthr_glass' }),
     panel: flat(0x4b4843, { roughness: 0.55, metalness: 0.35 }),
-    door: flat(0x3a2a1f, { roughness: 0.55, metalness: 0.15 }),
+    door: flat(0x3e2a1d, { roughness: 0.5, metalness: 0.1 }),
     grille: flat(0x2b2a28, { roughness: 0.5, metalness: 0.6 }),
     roof: flat(0x7a7770, { roughness: 0.95 }),
     memb: flat(0xb9bab6, { roughness: 0.9 }),
@@ -239,8 +240,8 @@ function mats() {
     walk: tex(walkTex, { fb: 0xc4bfb3 }),
     lawn: flat(0x557f33, { roughness: 1 }),
     mulch: flat(0x3d2b20, { roughness: 1 }),
-    shrub: flat(0x34502a, { roughness: 0.95 }),
-    rose: flat(0x4a6233, { roughness: 0.95 }),
+    shrub: leafMat(0xffffff, { base: [50, 78, 40], seed: 13 }),
+    rose: leafMat(0xffffff, { base: [62, 88, 46], seed: 17, span: 0.9 }),
     light: flat(0xfff2d6, { extra: { emissive: 0xffe6b8, emissiveIntensity: 1.4 } }),
   };
   if (hasDOM) M.carve = new Std({ map: carveAtlas(), alphaTest: 0.3, roughness: 0.9, side: 2, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 });
@@ -347,16 +348,19 @@ function pavilion(K, F) {
   const ops = [];
   bays.forEach((u, i) => {
     ops.push(win(u, A0, A1, 1.5), win(u, B0, B1, 1.5), win(u, T0, T1, 1.5));
-    if (i >= 1 && i <= 3) ops.push({ u0: u - 0.8, u1: u + 0.8, v0: LAND, v1: 4.05, depth: 0.35, glass: 'door', frame: 'black', fw: 0.07, mull: [0.5], tran: [0.78], recessMat: 'limep' });
+    if (i >= 1 && i <= 3) ops.push({ u0: u - 0.8, u1: u + 0.8, v0: LAND, v1: 4.38, depth: 0.35, glass: 'door', frame: 'black', fw: 0.07, mull: [0.5], tran: [0.84], recessMat: 'limep' });
     else ops.push({ u0: u - 0.7, u1: u + 0.7, v0: 2.45, v1: 3.55, depth: 0.12, glass: 'grille', frame: 'black', fw: 0.05, mull: [0.2, 0.4, 0.6, 0.8], recessMat: 'limep' });
   });
   sec(K, F, uc - 8.1, uc + 8.1, Y0, COR, 'lime', ops);
   bays.forEach((u, i) => {
     decal(K, F, u, 8.05, 1.95, 1.34, 0.004, CELL.spandrel(i));
     if (i >= 1 && i <= 3) {
-      slab(K, 'limep', F, u - 1.02, u - 0.8, LAND, 4.05, 0, 0.1); slab(K, 'limep', F, u + 0.8, u + 1.02, LAND, 4.05, 0, 0.1);
-      slab(K, 'limep', F, u - 1.1, u + 1.1, 4.05, 4.3, 0, 0.16);
-      decal(K, F, u, 4.56, 1.5, 0.38, 0.004, CELL.symbol(i - 1));
+      // tall glazed doors in a moulded limestone architrave, hood with cartouche up to the A-window sill
+      slab(K, 'limep', F, u - 1.0, u - 0.8, LAND, 4.38, 0, 0.12); slab(K, 'limep', F, u + 0.8, u + 1.0, LAND, 4.38, 0, 0.12);
+      slab(K, 'limep', F, u - 1.06, u - 0.74, LAND, LAND + 0.3, 0, 0.15); slab(K, 'limep', F, u + 0.74, u + 1.06, LAND, LAND + 0.3, 0, 0.15);
+      slab(K, 'limep', F, u - 1.08, u + 1.08, 4.38, 4.66, 0, 0.2);
+      slab(K, 'limep', F, u - 1.16, u + 1.16, 4.66, 4.76, 0, 0.26);
+      decal(K, F, u, 4.52, 1.5, 0.24, 0.205, CELL.symbol(i - 1));
     }
   });
   for (const du of pil) {
@@ -371,6 +375,15 @@ function pavilion(K, F) {
     decal(K, F, u, 11.075, 1.24, 0.25, 0.304, CELL.volute);
     slab(K, 'limep', F, u - 0.45, u + 0.45, 13.0, 14.45, 0, 0.06);
     decal(K, F, u, 12.77, 0.9, 0.4, 0.004, CELL.anthemion);
+    if (!outer) {
+      // bronze wall lanterns on the pilasters flanking the doors
+      slab(K, 'patina', F, u - 0.12, u + 0.12, 3.3, 3.62, 0.34, 0.38, { far: false });
+      slab(K, 'patina', F, u - 0.03, u + 0.03, 3.42, 3.48, 0.38, 0.56, { far: false });
+      slab(K, 'patina', F, u - 0.13, u + 0.13, 3.0, 3.05, 0.47, 0.73, { far: false });
+      slab(K, 'light', F, u - 0.1, u + 0.1, 3.05, 3.4, 0.5, 0.7, { far: false });
+      slab(K, 'patina', F, u - 0.15, u + 0.15, 3.4, 3.47, 0.45, 0.75, { far: false });
+      slab(K, 'patina', F, u - 0.07, u + 0.07, 3.47, 3.55, 0.53, 0.67, { far: false });
+    }
   }
   decal(K, F, uc, 11.92, 8.4, 0.6, 0.104, CELL.frieze);
   for (const u of bays) { maybeAC(F, u, B0, 0); maybeAC(F, u, T0, 0); }
@@ -564,8 +577,13 @@ function site(K) {
     for (const [z0, z1, h] of [[ZP, LAND_Z, 2.45], [LAND_Z, 125.8, 1.75], [125.8, STEP_Z, 1.1]]) K.box('limep', xa - 0.04, h, z0 - (z0 === ZP ? 0 : 0.04), xb + 0.04, h + 0.08, z1 + 0.04, { skip: ['bottom'] });
     // patina lanterns on the upper cheek blocks
     const lx = XC + s * 7.5;
-    K.box('patina', lx - 0.2, 2.53, 123.0, lx + 0.2, 2.75, 123.4); K.cyl('patina', lx, 123.2, 0.07, 2.75, 4.6, 8);
-    K.cyl('light', lx, 123.2, 0.2, 4.6, 5.2, 8, { r1: 0.25 }); K.cyl('patina', lx, 123.2, 0.27, 5.2, 5.45, 8, { r1: 0.05 });
+    K.box('patina', lx - 0.22, 2.53, 122.98, lx + 0.22, 2.68, 123.42); K.cyl('patina', lx, 123.2, 0.16, 2.68, 2.85, 8, { r1: 0.1 });
+    K.cyl('patina', lx, 123.2, 0.085, 2.85, 4.25, 8, { r1: 0.06 }); K.cyl('patina', lx, 123.2, 0.11, 4.0, 4.07, 8);
+    K.cyl('patina', lx, 123.2, 0.08, 4.25, 4.42, 8, { r1: 0.2 });
+    K.cyl('light', lx, 123.2, 0.2, 4.42, 5.02, 6, { r1: 0.25 });
+    for (let k = 0; k < 6; k++) { const a = (k / 6) * Math.PI * 2; K.box('patina', lx + Math.cos(a) * 0.23 - 0.018, 4.42, 123.2 + Math.sin(a) * 0.23 - 0.018, lx + Math.cos(a) * 0.23 + 0.018, 5.02, 123.2 + Math.sin(a) * 0.23 + 0.018); }
+    K.cyl('patina', lx, 123.2, 0.31, 5.02, 5.1, 8); K.cyl('patina', lx, 123.2, 0.29, 5.1, 5.38, 8, { r1: 0.05 });
+    K.cyl('patina', lx, 123.2, 0.035, 5.38, 5.6, 6, { r1: 0.01 });
   }
   for (const dx of [-5.6, -1.85, 1.85, 5.6]) {
     const x = XC + dx;
@@ -579,11 +597,13 @@ function site(K) {
   }
   for (const [x0, x1] of [[XW + 0.35, XP0 - 0.1], [XP1 + 0.1, XE - 0.35]]) {
     K.box('mulch', x0, LAWN_Y, ZS, x1, LAWN_Y + 0.03, ZS + 1.3, { skip: ['bottom'] });
-    for (let x = x0 + 0.8; x < x1 - 0.5; x += 1.55) shrubCluster(K, 'rose', x, ZS + 0.7, LAWN_Y, 0.5, 0.85, x * 3.1);
+    bushRow(K, 'rose', x0 + 0.5, x1 - 0.5, ZS + 0.7, LAWN_Y, { pitch: 1.4, rx: 0.6, h: 0.75, seed: Math.round(x0) });
   }
   for (const s of [-1, 1]) {
     K.box('mulch', s < 0 ? XP0 + 0.1 : XC + CHEEK1 + 0.55, LAWN_Y, ZP, s < 0 ? XC - CHEEK1 - 0.55 : XP1 - 0.1, LAWN_Y + 0.03, ZP + 1.6, { skip: ['bottom'] });
-    for (const dx of [9.6, 11.3, 12.9]) shrubCluster(K, 'shrub', XC + s * dx, ZP + 0.8, LAWN_Y, 0.75, 1.15, dx * 7 + s);
+    // dense clipped mounds flanking the stair (front photo), front row lower along the planter coping
+    bushRow(K, 'shrub', Math.min(XC + s * 9.0, XC + s * 13.6), Math.max(XC + s * 9.0, XC + s * 13.6), ZP + 0.75, LAWN_Y, { pitch: 1.15, rx: 0.75, h: 1.05, seed: 5 + s });
+    bushRow(K, 'shrub', Math.min(XC + s * 9.4, XC + s * 13.2), Math.max(XC + s * 9.4, XC + s * 13.2), ZP + 1.7, LAWN_Y, { pitch: 1.3, rx: 0.6, h: 0.7, seed: 9 + s });
   }
   // paver court (concentric rings) between the planters out to the clear edge, running-bond walk band along z 133-137
   const court = [[XC - PL_X, STEP_Z], [XC + PL_X, STEP_Z], ...plArc(1), [XC + 16, PL_Z], [XC + 16, 137.0], [XC - 16, 137.0], [XC - 16, PL_Z], ...plArc(-1).reverse()];
@@ -597,7 +617,7 @@ function site(K) {
   let z0 = ZN + 1.2;
   for (const g of [...gaps, ZS - 2.4 + 2.2]) {
     const z1 = g - 2.2;
-    if (z1 - z0 > 1) { K.box('shrub', XW - 1.7, 0, z0, XW - 0.25, 0.85, z1); for (let z = z0 + 0.8; z < z1 - 0.5; z += 1.6) shrubCluster(K, 'shrub', XW - 0.95, z, 0.6, 0.75, 0.55, z * 1.7); }
+    if (z1 - z0 > 1) hedge(K, 'shrub', XW - 1.7, z0, XW - 0.25, z1, 0, 0.95, 0.18);
     z0 = g + 2.2;
   }
 }

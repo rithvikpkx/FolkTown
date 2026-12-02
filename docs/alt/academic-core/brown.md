@@ -4,10 +4,10 @@ Module: `packages/saltline/src/campus/hotspots/brown.js` (id `brown`, replaces `
 
 ## What was built
 
-- 1958 Walter Scholer & Associates lab slab, five storeys, about 82 × 33 m. Orange-tan face brick (Poly Haven `red_brick`, tinted toward the photo colour) and light board-formed concrete (Poly Haven `beige_wall_001`, desaturated to grey, with mottling, rain streaks and board lines drawn in).
+- 1958 Walter Scholer & Associates lab slab, five storeys, about 82 × 33 m. Dark brown-purple face brick (Poly Haven `red_brick`, desaturated and tinted toward the photo colour) and weathered board-marked grey concrete (Poly Haven `beige_wall_001`, desaturated to grey, with vertical boards of jittered tone and grain, soft mottling and darker rain streaks).
 - Long faces: narrow vertical window strips, 5 per 13 m bay, with blank brick at the corners. Each strip is vision glass (parallax panes with mullions and a few lit rooms) over dark spandrel panels.
 - Stair towers: five board-formed concrete towers on the south face and four on the north. Each is split by a vertical reveal and rises 1.4 m above the precast coping band.
-- Ground arcade: a projecting concrete fascia beam on thin concrete mullion-columns, a shadow strip under the fascia, and twin piers with stepped caps under each tower. Behind the arcade, brick and glass infill.
+- Ground arcade: a projecting concrete fascia beam on thin concrete mullion-columns, a shadow strip under the fascia, and heavy twin piers (about 1.6 m wide) under each tower, split by a deep centre groove, with caps sloping down and outward from the groove. Behind the arcade, brick and glass infill.
 - Main entrance under the centre south tower: four piers, a glazed door bay, two recessed brick vestibules with door recesses, and wall lights, as in fl-64939800.
 - East end stepped out in two steps (from OSM). One-storey low block on the north side.
 - Wetherill link (1960s) on the west, as in fl-64938757:
@@ -20,7 +20,7 @@ Module: `packages/saltline/src/campus/hotspots/brown.js` (id `brown`, replaces `
   - Eight grey air handlers (four north, four south, beside the towers), each with rows of lab exhaust fans.
   - Tower caps.
   - Link roof with a hatch frame.
-- Site north of z 99: walks, lamps, shrubs and bins only. The south plaza belongs to `heavilon-site.js`.
+- Site north of z 99: walks, lamps, leaf-textured clipped yew hedges in the arcade beds (as in fl-64939800), shrub rows and bins. The south plaza belongs to `heavilon-site.js`.
 
 ## Measurements
 
@@ -53,7 +53,7 @@ How each was measured:
 
 | | tris | draws |
 |---|---|---|
-| near (< 250 m) | 46,070 | 27 |
+| near (< 250 m) | 39,940 | 28 |
 | far (`lodRoot`, ≥ 250 m) | 426 | 5 |
 
 - Solids: 21 (main slab, towers, piers, link piers, low block and others).
@@ -87,6 +87,12 @@ Poses `brwn-*` are in `tools/hifi-poses/alt-academic-core-h2.json`.
    - Brick colour and far-LOD colour toned down (the far slab read pink at 400 m).
    - Link glass given its own darker material.
    - Checked the 400 m and aerial views.
+5. Coordinator round 2:
+   - Brick moved from orange to a darker brown-purple (render ~#5f4d48 in shade).
+   - Concrete rebuilt as weathered board-marked grey with mottling and darker rain streaks.
+   - Piers made heavier and chunkier, with slanted caps and a centre groove; solids widened to match.
+   - Arcade beds now hold low clipped yew hedges (`lib/alt-academic-core-brown-plants.js`). In `heavilon-site.js` (handed to H2 for this change), the perennial beds nearest Brown got a clipped yew edge and fewer spiky perennials.
+   - Final shots taken in game (`tools/alt-core-world.mjs`, poses `tools/alt-core-world-poses-h2.json`).
 
 Final shots (`docs/alt/shots/academic-core/`):
 - `brown-entrance-sbs.jpg`
@@ -99,7 +105,7 @@ Final shots (`docs/alt/shots/academic-core/`):
 ## Honest gaps
 
 - Only three usable photos were found, all BoilerMap Flickr shots of the south entrance and the link. No north photos turned up, and no east or west elevations. These faces and the non-entrance arcade bays are built from the ortho and the south pattern.
-- The brick still reads slightly redder and brighter in sun than the photos. The photos are autumn shots in shade.
+- The brick colour is a compromise: the photos are autumn shots in shade, and the coordinator asked for darker brown-purple. In direct sun it can read slightly maroon.
 - The link's north face is in shadow in the default sun, so its white fins read grey from the north.
 - Sky shows through the link passage. The real passage looks into Wetherill's courtyard and the paths beyond, which are simplified here.
 - Window strips are flat parallax panes. There is no real reveal depth beyond the strip inset.
@@ -113,6 +119,7 @@ Final shots (`docs/alt/shots/academic-core/`):
 | brick textures (`brick-col/nrm/rgh`) | https://polyhaven.com/a/red_brick | Rob Tuytel / Poly Haven | CC0 |
 | concrete textures (`conc-col/nrm/rgh`) | https://polyhaven.com/a/beige_wall_001 | Poly Haven | CC0 |
 | window strips, membrane, walk, far-facade atlases | procedural canvases in `brown.js` | H2 (code) | project code |
+| yew/shrub leaf texture, hedge and bush meshes | procedural, `lib/alt-academic-core-brown-plants.js` | H2 (code) | project code |
 | reference photos (not shipped) | `reference/alt/brown/sources.txt`: Flickr 64939800, 64939399, 64938757 | BoilerMap | all rights reserved, **needs-clearance** |
 | roof plan reference | Esri World Imagery (via `data/raw/alt-academic-core/aerial.py`) | Esri, Maxar, Earthstar Geographics | reference only, **needs-clearance** |
 | footprint | https://www.openstreetmap.org/way/117146480 | OpenStreetMap contributors | ODbL |

@@ -40,7 +40,7 @@ Purdue University Airport (~ −1900, +1650), Harrison St / Ahlers Dr / S River 
 | `context` | medium/low tiers (`campus/facades.js`, `campus/env/*`, `campus/vegetation.js`, `hotspots/ctx-*.js`) | Medium-tier generator for every non-hero building; NE off-campus houses; golf course, Horticulture Park, fields, woods, river edge; airport grounds (runways, taxiways, apron) as context; tree species and seasons |
 | `ui` | `game/minimap.js`, `game/hud.js` (minimap parts), new `campus/alt/fly.js` | `Y` fly mode first; then a 3D-ish, vibrant, realistic minimap |
 | `academic-eng` | new modules | Neil Armstrong Hall (ARMS), Potter (POTR), Mechanical Engineering (ME), Brown Hall of EE (BHEE) + MSEE, Physics (PHYS), Forney (FRNY), Hampton (HAMP), Hall of Data Science and AI (DSAI), Wang Hall (WANG) |
-| `academic-core` | new modules | Hovde (HOVD), University Hall (UNIV), Heavilon (HEAV), Stanley Coulter (SC), Beering (BRNG), Wetherill (WTHR), Brown Lab (BRWN), Krannert (KRAN, Parrish Library), Rawls (RAWL), Lilly Hall (LILY) |
+| `academic-core` | new modules | Hovde (HOVD), University Hall (UNIV), Heavilon (HEAV), Stanley Coulter (SC), Beering (BRNG), Wetherill (WTHR), Brown Lab (BRWN), Krannert (KRAN, Parrish Library), Rawls (RAWL), Lilly Hall (LILY), Knoy (KNOY), Elliott (ELLT) upgrade; claimed 2 Dec: upgrade existing `stewart` (STEW), `hicks` (HIKS), `math` (MATH), `recitation` (REC) exteriors |
 | `dorms-sw` | new modules | Hillenbrand Hall + Hillenbrand Dining Court, Earhart Hall + Earhart Dining Court, Shreve, Harrison, McCutcheon |
 | `dorms-w` | new modules | Meredith, Meredith South, First Street Towers (W/C/E), Fowler, Hanley, Shealy, Duhme; upgrade `windsor` (incl. Windsor Dining) |
 | `dorms-north` | new + existing `cary-quad`, `wiley` | Owen, Tarkington, Ford Dining Court, upgrade Cary Quad (all wings), Wiley Hall and Wiley Dining Court |
@@ -50,8 +50,8 @@ Purdue University Airport (~ −1900, +1650), Harrison St / Ahlers Dr / S River 
 | `interiors` (phase 3) | interior parts of the modules above | WALC, Stewart, Elliott, 2 dorms, 2 dining halls (after exteriors are approved) |
 
 Libraries: WALC, Hicks and Stewart already exist; Parrish (Krannert), Siegesmund (Potter) and the Life
-Sciences library (Lilly) come with their buildings. Existing modules not listed (`walc`, `union`, `stewart`,
-`hicks`, `elliott`, `math`, `recitation`, `lawson`, `cl50`, `armory`, `bcc`, `bechtel`, `hagle`, `third-west`,
+Sciences library (Lilly) come with their buildings. Existing modules not listed (`walc`, `union`,
+`lawson`, `cl50`, `armory`, `bcc`, `bechtel`, `hagle`, `third-west`,
 `slayter`, `stadium-mall`, `memorial-mall`, `belltower`, props) stay as they are unless the coordinator assigns an upgrade.
 
 ## Phases

@@ -1,9 +1,13 @@
 /**
  * Remote players and avatars, in Node with fake game services: puppets follow the interpolated
- * views, leave with the roster, take team tints, show attacks, thin out their animation with
- * distance, and stay cheap with 15 players.
+ * views, leave with the roster, take team tints, show attacks, follow the room's move tuning, thin
+ * out their animation with distance and stay cheap with 15 players; a GLB avatar picks its clips
+ * from the move tuning and frees what it holds.
  */
+import { EventType } from '@folktown/shared/net';
+import { DEFAULT_MOVE_TUNING } from '@folktown/sim/saltline';
 import {
+  AnimationClip,
   Bone,
   BufferGeometry,
   Group,
@@ -14,11 +18,19 @@ import {
   Scene,
   Skeleton,
   SkinnedMesh,
+  Texture,
   Vector3,
 } from 'three';
-import { describe, expect, it } from 'vitest';
-// @ts-expect-error: plain JS module without types.
-import { AVATAR_BONES, AVATAR_CLIPS, checkAvatar, createAvatars } from '../../src/net/avatars.js';
+import { clone } from 'three/examples/jsm/utils/SkeletonUtils.js';
+import { describe, expect, it, vi } from 'vitest';
+import {
+  AVATAR_BONES,
+  AVATAR_CLIPS,
+  bodyClip,
+  checkAvatar,
+  createAvatars,
+  // @ts-expect-error: plain JS module without types.
+} from '../../src/net/avatars.js';
 // @ts-expect-error: plain JS module without types.
 import { createRemotePlayers, TEAM_TINTS } from '../../src/net/remote-players.js';
 
@@ -88,13 +100,14 @@ const roster = (n: number, team: (id: number) => number | null = () => null) =>
 function headAvatars(eye = 1.68) {
   return {
     generation: 0,
+    setMoveTuning() {},
     create() {
       const root = new Object3D();
       const headPos = new Vector3();
       return {
         root,
         headPos,
-        has: true,
+        resetMotion() {},
         setPose(s: View) {
           root.position.set(s.x, s.y, s.z);
           headPos.set(s.x, s.y + eye, s.z);
@@ -175,12 +188,13 @@ describe('remote players', () => {
     const tints: unknown[] = [];
     const avatars = {
       generation: 0,
+      setMoveTuning() {},
       create({ tint }: { tint: number | null }) {
         tints.push(tint);
         return {
           root: new Object3D(),
           headPos: { x: 0, y: 0, z: 0 },
-          has: true,
+          resetMotion() {},
           setPose() {},
           kick() {},
           hit() {},
@@ -242,6 +256,45 @@ describe('remote players', () => {
     rp.dispose();
   });
 
+  it("pass the room's move tuning to the avatars", () => {
+    const { G } = fakeGame();
+    const seen: unknown[] = [];
+    const avatars = { ...headAvatars(), setMoveTuning: (m: unknown) => seen.push(m) };
+    const rp = createRemotePlayers(G, { document: null, avatars });
+    const move = { ...DEFAULT_MOVE_TUNING, walkSpeed: 5 };
+    rp.setTuning({ move });
+    rp.setTuning(null);
+    expect(seen).toEqual([move, DEFAULT_MOVE_TUNING]);
+    rp.dispose();
+  });
+
+  it('flinch on hits and restart the motion after a respawn or a snap', () => {
+    const { G } = fakeGame();
+    const log: string[] = [];
+    const base = headAvatars();
+    const avatars = {
+      ...base,
+      create() {
+        const p = base.create();
+        p.hit = () => log.push('hit');
+        p.resetMotion = () => log.push('reset');
+        return p;
+      },
+    };
+    const rp = createRemotePlayers(G, { document: null, avatars });
+    rp.setSelf(0);
+    rp.setRoster(roster(1));
+    const vs = views(1);
+    rp.update(1 / 60, vs);
+    rp.onEvent({ type: EventType.HIT, target: 1, dir: 0, lethal: false });
+    rp.onEvent({ type: EventType.RESPAWN, target: 1 });
+    rp.onEvent({ type: EventType.HIT, target: 0, dir: 0, lethal: false }); // our own slot
+    vs[1].snapped = true;
+    rp.update(1 / 60, vs);
+    expect(log).toEqual(['hit', 'reset', 'reset']);
+    rp.dispose();
+  });
+
   it('place a nameplate over the head when it first shows and after it hides', () => {
     const { G } = fakeGame();
     const doc = fakeDocument();
@@ -292,12 +345,13 @@ describe('remote players', () => {
     const full: Record<number, number> = {};
     const avatars = {
       generation: 0,
+      setMoveTuning() {},
       create() {
         const root = new Object3D();
         return {
           root,
           headPos: root.position,
-          has: true,
+          resetMotion() {},
           setPose(s: View, _k: number, f: boolean) {
             root.position.set(s.x, s.y, s.z);
             if (f) full[Math.round(-s.z)] = (full[Math.round(-s.z)] ?? 0) + 1;
@@ -357,6 +411,39 @@ describe('remote players', () => {
   });
 });
 
+/**
+ * A loaded avatar as `loadAvatar` returns it (contract bones and sockets, a tint material with a
+ * texture, every clip), with a log of what of it gets freed.
+ */
+function contractTemplate() {
+  const freed: string[] = [];
+  const scene = new Group();
+  const bones = AVATAR_BONES.map((name: string) => Object.assign(new Bone(), { name }));
+  for (let i = 1; i < bones.length; i++) bones[0].add(bones[i]);
+  const geometry = new BufferGeometry();
+  const skin = new MeshStandardMaterial();
+  const tint = Object.assign(new MeshStandardMaterial(), { name: 'tint', map: new Texture() });
+  const mesh = new SkinnedMesh(geometry, [skin, tint]);
+  const skeleton = new Skeleton(bones);
+  mesh.bind(skeleton);
+  scene.add(bones[0], mesh);
+  bones[3].add(Object.assign(new Object3D(), { name: 'head' }));
+  bones[9].add(Object.assign(new Object3D(), { name: 'hand_r' }));
+  geometry.addEventListener('dispose', () => freed.push('geometry'));
+  skin.addEventListener('dispose', () => freed.push('material'));
+  tint.addEventListener('dispose', () => freed.push('tint'));
+  tint.map.addEventListener('dispose', () => freed.push('texture'));
+  const disposeSkeleton = skeleton.dispose.bind(skeleton);
+  skeleton.dispose = () => {
+    freed.push('skeleton');
+    disposeSkeleton();
+  };
+  const clips = Object.fromEntries(
+    AVATAR_CLIPS.map((name: string) => [name, new AnimationClip(name, 1, [])]),
+  );
+  return { template: { scene, clips, clone }, skeleton, freed };
+}
+
 describe('avatars', () => {
   it('fall back to the built-in figure without a file', async () => {
     const { G } = fakeGame();
@@ -364,9 +451,20 @@ describe('avatars', () => {
     await av.ready;
     expect(av.usingFile).toBe(false);
     const p = av.create({ tint: TEAM_TINTS[0] });
-    for (const k of ['setPose', 'kick', 'hit', 'muzzle', 'setTint', 'dispose']) {
+    for (const k of ['setPose', 'resetMotion', 'kick', 'hit', 'muzzle', 'setTint', 'dispose']) {
       expect(typeof p[k]).toBe('function');
     }
+    // It follows the room's eye height: the nameplate anchor is 0.32 m over the head centre.
+    const s = views(1)[1];
+    const headY = () => {
+      for (let i = 0; i < 10; i++) p.setPose(s, 1 / 60, true);
+      return p.headPos.y - s.y;
+    };
+    expect(headY()).toBeCloseTo(1.68 + 0.32);
+    av.setMoveTuning({ ...DEFAULT_MOVE_TUNING, standEye: 1.6 });
+    expect(headY()).toBeCloseTo(1.6 + 0.32);
+    av.setMoveTuning(null);
+    expect(headY()).toBeCloseTo(1.68 + 0.32);
     expect(av.count).toBe(1);
     p.dispose();
     expect(av.count).toBe(0);
@@ -426,5 +524,74 @@ describe('avatars', () => {
     near.removeFromParent();
     scene.add(Object.assign(new Object3D(), { name: 'constructor' }));
     expect(checkAvatar({ scene, animations })).toEqual(['no skinned mesh']);
+  });
+
+  it('pick the GLB body clip and its rate from the room move tuning', () => {
+    const clip = { name: '', rate: 0, moving: false };
+    const pick = (speed: number, crouch = false, ads = false, move = DEFAULT_MOVE_TUNING) => {
+      bodyClip(speed, crouch, ads, move, clip);
+      return [clip.name, Number(clip.rate.toFixed(3))];
+    };
+    expect(pick(0)).toEqual(['idle', 1]);
+    expect(pick(0, false, true)).toEqual(['ads', 1]);
+    expect(pick(0.2, true)).toEqual(['crouch_idle', 1]);
+    expect(pick(1.9, true)).toEqual(['crouch_walk', 1]);
+    expect(pick(0.6)).toEqual(['walk', 0.5]); // slow walks keep a rate of at least 0.5
+    expect(pick(3.8)).toEqual(['walk', 1]);
+    expect(pick(5.5)).toEqual(['sprint', 0.859]); // past halfway from walk (3.8) to sprint (6.4)
+    expect(pick(6.4)).toEqual(['sprint', 1]);
+    const fast = { ...DEFAULT_MOVE_TUNING, walkSpeed: 5, sprintSpeed: 8, crouchSpeed: 2.5 };
+    expect(pick(5.5, false, false, fast)).toEqual(['walk', 1.1]);
+    expect(pick(8, false, false, fast)).toEqual(['sprint', 1]);
+    expect(pick(2.5, true, false, fast)).toEqual(['crouch_walk', 1]);
+    expect(bodyClip(0.4, false, false, DEFAULT_MOVE_TUNING, clip).moving).toBe(false);
+  });
+
+  it("use a contract GLB, and free each puppet's skeletons and then the template", async () => {
+    const { G } = fakeGame();
+    const { template, skeleton, freed } = contractTemplate();
+    const av = createAvatars(G, { url: 'test.glb', load: async () => template });
+    await av.ready;
+    expect(av.usingFile).toBe(true);
+    expect(av.generation).toBe(1);
+    const p = av.create({ tint: TEAM_TINTS[0] });
+    const own: Skeleton[] = [];
+    p.root.traverse((o: Object3D) => {
+      if ((o as SkinnedMesh).isSkinnedMesh) own.push((o as SkinnedMesh).skeleton);
+    });
+    expect(own).toHaveLength(1);
+    expect(own[0]).not.toBe(skeleton);
+    const spy = vi.spyOn(own[0] as Skeleton, 'dispose');
+    const s = views(1)[1];
+    for (let i = 0; i < 30; i++) {
+      s.x += 0.06;
+      p.setPose(s, 1 / 60, true);
+    }
+    expect(Number.isFinite(p.headPos.y)).toBe(true);
+    expect(Number.isFinite(p.muzzle(new Vector3()).z)).toBe(true);
+    p.dispose();
+    expect(spy).toHaveBeenCalledTimes(1);
+    expect(freed).toEqual([]);
+    expect(av.count).toBe(0);
+    av.dispose();
+    expect(freed.sort()).toEqual(['geometry', 'material', 'skeleton', 'texture', 'tint']);
+    expect(av.usingFile).toBe(false);
+  });
+
+  it('free a GLB that finishes loading after dispose', async () => {
+    const { G } = fakeGame();
+    const { template, freed } = contractTemplate();
+    let finish: (t: typeof template) => void = () => {};
+    const load = () =>
+      new Promise<typeof template>((resolve) => {
+        finish = resolve;
+      });
+    const av = createAvatars(G, { url: 'test.glb', load });
+    av.dispose();
+    finish(template);
+    await av.ready;
+    expect(av.usingFile).toBe(false);
+    expect(av.generation).toBe(0);
+    expect(freed.sort()).toEqual(['geometry', 'material', 'skeleton', 'texture', 'tint']);
   });
 });

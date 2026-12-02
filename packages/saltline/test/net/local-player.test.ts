@@ -356,13 +356,13 @@ describe('online local player', () => {
     client.ready = true;
     client.state.alive = false; // A new seat: the server spawns it on its next step.
     const lp = createLocalPlayer(G, { client, now: () => 0 });
-    expect(lp.move(1 / 60).died).toBe(false);
+    expect(lp.move(1 / 60).eliminated).toBe(false);
     expect(A.alive).toBe(true);
     expect(A.resets).toBe(0);
     client.state.alive = true;
     client.state.pos = { x: 12, y: 0, z: -4 };
     const fx = lp.move(1 / 60);
-    expect(fx.died).toBe(false);
+    expect(fx.eliminated).toBe(false);
     expect(A.resets).toBe(1);
     expect(A.alive).toBe(true);
     expect([A.pos.x, A.pos.z]).toEqual([12, -4]);
@@ -385,10 +385,10 @@ describe('online local player', () => {
     expect(A.resets).toBe(1); // The first spawn, south of the arena: facing -z.
     expect(A.yaw).toBeCloseTo(0, 9);
     client.state.alive = false;
-    expect(lp.move(1 / 60).died).toBe(true);
+    expect(lp.move(1 / 60).eliminated).toBe(true);
     expect(A.alive).toBe(false);
     expect(A.health).toBe(0);
-    expect(lp.move(1 / 60).died).toBe(false);
+    expect(lp.move(1 / 60).eliminated).toBe(false);
     A.yaw = 2;
     client.state.alive = true;
     client.state.health = 100;
@@ -409,6 +409,45 @@ describe('online local player', () => {
     lp.move(1 / 60);
     expect(A.resets).toBe(3);
     expect(A.yaw).toBe(-1);
+  });
+
+  it('waits for the first spawn again after a new seat, and faces the arena from it', () => {
+    const { G, A } = fakeGame();
+    const client = fakeClient();
+    client.ready = true;
+    client.match = { arena: 'bell' };
+    const level = { arenas: [{ id: 'bell', x: 30, z: 9 }] };
+    const lp = createLocalPlayer(G, { client, world: { surface: '', level }, now: () => 0 });
+    client.state.pos = { x: 30, y: 0, z: 19 };
+    lp.move(1 / 60);
+    expect(A.resets).toBe(1);
+
+    // Another room (a re-queue): its seat is not in play yet, which is no elimination, and a hit
+    // taken in the old room is not shown in the new one.
+    A.yaw = 2;
+    lp.onDamage({ damage: 12, actor: NO_SLOT, dir: 0 });
+    lp.newSeat();
+    client.state.alive = false;
+    const waiting = lp.move(1 / 60);
+    expect(waiting.eliminated).toBe(false);
+    expect(A.alive).toBe(true);
+    expect(A.resets).toBe(1);
+    client.state.alive = true;
+    client.state.pos = { x: 40, y: 0, z: 9 };
+    const fx = lp.move(1 / 60);
+    expect(fx.eliminated).toBe(false);
+    expect(fx.damage).toBe(0);
+    expect(A.resets).toBe(2);
+    expect(A.yaw).toBeCloseTo(spawnYaw(40, 9, level.arenas[0]), 9);
+    expect(A.pos.x).toBe(40);
+
+    // A new seat already in play gets a fresh view at once.
+    lp.newSeat();
+    client.state.pos = { x: 30, y: 0, z: 19 };
+    lp.move(1 / 60);
+    expect(A.resets).toBe(3);
+    expect(A.yaw).toBeCloseTo(0, 9);
+    expect(A.pos.z).toBe(19);
   });
 
   it('takes damage only from the server and kicks the view once per predicted tick', () => {

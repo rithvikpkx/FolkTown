@@ -1,7 +1,9 @@
 /**
- * The server's player hit volumes (sim `hitbox.ts`) must match what the game draws and what its
- * single-player bots are hit with (`enemies.js` `_raycast`, exported as `BOT_HIT_VOLUMES`).
+ * The server's player hit volumes (sim `hitbox.ts`) must match what the game draws (the online
+ * puppets, net/puppets.js) and what its single-player bots are hit with (`enemies.js` `_raycast`,
+ * exported as `BOT_HIT_VOLUMES`).
  */
+import { DEFAULT_MOVE_TUNING } from '@folktown/sim/saltline';
 import { MeshBasicMaterial, MeshStandardMaterial, type Object3D, Vector3 } from 'three';
 import { describe, expect, it } from 'vitest';
 import {
@@ -16,7 +18,9 @@ import {
 // @ts-expect-error: the game files are untyped JavaScript
 import { zi } from '../../src/game/common.js';
 // @ts-expect-error: the game files are untyped JavaScript
-import { BOT_HIT_VOLUMES, buildBotRig, createPuppetFactory } from '../../src/game/enemies.js';
+import { BOT_HIT_VOLUMES, buildBotRig } from '../../src/game/enemies.js';
+// @ts-expect-error: plain JS module without types.
+import { createPuppetFactory } from '../../src/net/puppets.js';
 
 interface RigBone {
   name: string;
@@ -91,6 +95,28 @@ describe('online puppets', () => {
     factory.dispose();
   });
 
+  it("follow the room's eye heights, with the feet still down", () => {
+    const factory = createPuppetFactory(G);
+    const puppet = factory.create();
+    const move = { ...DEFAULT_MOVE_TUNING, standEye: 1.6, crouchEye: 1.1 };
+    factory.setMoveTuning(move);
+    for (const [crouch, eye] of [
+      [false, move.standEye],
+      [true, move.crouchEye],
+    ] as const) {
+      settle(puppet, crouch);
+      expect(Math.abs(boneAt(puppet, 'headC').y - at.y - eye)).toBeLessThan(0.03);
+      expect(puppet.headPos.y - at.y).toBeCloseTo(eye + 0.32, 5);
+      for (const foot of ['footL', 'footR']) {
+        expect(Math.abs(boneAt(puppet, foot).y - at.y - 0.09)).toBeLessThan(0.02);
+      }
+    }
+    factory.setMoveTuning(null);
+    settle(puppet, false);
+    expect(Math.abs(boneAt(puppet, 'headC').y - at.y - STAND_EYE)).toBeLessThan(0.03);
+    factory.dispose();
+  });
+
   it('face the player yaw (0 looks toward -z)', () => {
     const factory = createPuppetFactory(G);
     const puppet = factory.create();
@@ -104,6 +130,7 @@ describe('online puppets', () => {
 
 interface Puppet {
   root: Object3D;
+  headPos: Vector3;
   rig: { bones: Record<string, Object3D> };
   setPose(state: object, dt: number, full: boolean): void;
   muzzle(out: Vector3): Vector3;

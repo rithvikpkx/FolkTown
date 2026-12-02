@@ -5,6 +5,7 @@
 // can check the bake against it. runProbes and the base64 helpers are pure: the tool imports them
 // to run the same records on the port (world.ts).
 import { bakeCounts, encodeBake, gridGeometryFor } from '@folktown/sim/saltline';
+import { headroomClear } from './headroom.js';
 
 /** Box tags that never go into a bake: barrels (audio.js) and the harbour backdrop (backdrop.js). */
 export const DROPPED_TAGS = ['explosive', 'backdrop'];
@@ -213,40 +214,17 @@ export function exportBake(G, env) {
   };
 }
 
-/** audio.js `F()` (uncrouch clearance): a linear scan over every box. */
-export function scanHeadroom(boxes) {
-  return (pos, radius, crouchHeight, standHeight) => {
-    const G = radius * 0.9;
-    const te = pos.y + crouchHeight - 0.05;
-    const oe = pos.y + standHeight;
-    for (let i = 0; i < boxes.length; i++) {
-      const le = boxes[i];
-      if (
-        !le.bulletOnly &&
-        !(
-          pos.x + G < le.min.x ||
-          pos.x - G > le.max.x ||
-          pos.z + G < le.min.z ||
-          pos.z - G > le.max.z
-        ) &&
-        le.min.y < oe &&
-        le.max.y > te
-      )
-        return false;
-    }
-    return true;
-  };
-}
-
 /** window.__bake.probe(b64): runProbes on the live world; the result's `out` is base64 too. */
 export function probeLive(G, b64) {
   const bytes = base64ToBytes(b64);
   const input = new Float64Array(bytes.buffer, 0, bytes.length / 8);
   const V = G.THREE.Vector3;
   const nav = G.level.hifi.nav;
+  const boxes = G.physics.boxes;
   const r = runProbes(G.physics, input, {
     vec: (x, y, z) => new V(x, y, z),
-    headroom: scanHeadroom(G.physics.boxes),
+    // the copy local-player.js `liveWorld` runs
+    headroom: (p, radius, crouch, stand) => headroomClear(boxes, p, radius, crouch, stand),
     walkable: (x, z) => nav.isWalkable(x, z),
   });
   return { out: bytesToBase64(new Uint8Array(r.out.buffer)), strings: r.strings };

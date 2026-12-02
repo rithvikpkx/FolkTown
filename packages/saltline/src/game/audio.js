@@ -2769,7 +2769,7 @@ __late_level.x1(x1);
         (fx.health
           ? ((T = 0), (w = Math.min(1, w + 0.35 + hurt / 40)), A.addShake(0.22 + hurt / 70), n.events.emit("player:hit", { amount: hurt, fromPos: fx.from || null }))
           : A.damage(hurt, null));
-      fx.died && ((R = 0), (A.sprinting = !1), n.events.emit("player:dead", {}));
+      fx.eliminated && ((R = 0), (A.sprinting = !1), n.events.emit("player:dead", {}));
       (A.onGround ? ((c = 0), (u = 0), A.pos.x <= Kn.quayX - 1.2 && A.pos.y > -0.5 && C.copy(A.pos)) : ((c += J), (u = Math.max(u, -A.vel.y))), (l = A.onGround));
       let stride = A.crouching ? Nt.stride.crouch : A.sprinting ? Nt.stride.sprint : Nt.stride.walk;
       if (A.onGround && A.speed > 0.5) {

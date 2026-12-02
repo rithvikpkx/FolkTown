@@ -9,8 +9,9 @@
  *
  * Crouching lowers the capsule's top as far as it lowers the eye (standEye - crouchEye: 0.63 m by
  * default, so the top reaches 0.65 m), keeping the head just clear of the body as it is standing.
- * That matches the puppet that draws remote players (enemies.js `createPuppetFactory`), whose
- * crouched head sits at the crouched eye; the single-player bot rig's capsule drops only 0.38 m.
+ * That matches the puppet that draws remote players (`createPuppetFactory` in saltline's
+ * net/puppets.js), whose crouched head sits at the crouched eye; the single-player bot rig's
+ * capsule drops only 0.38 m.
  *
  * Poses are plain records so the server's lag compensation can store rewound copies and pass them
  * to hitscan. Each pose carries its room's eye heights, since a room's tuning may change them.

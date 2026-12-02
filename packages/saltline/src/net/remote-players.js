@@ -1,6 +1,6 @@
 /**
  * Remote players: one puppet per seated player, posed every frame from NetClient's interpolated
- * views (`client.remotes[slot]`), with a team tint, a nameplate, shot effects, tracers, footsteps
+ * views (`client.remotes[slot]`), with a team tint, a nameplate, attack effects, tracers, footsteps
  * and flinches.
  *
  * Frame cost (15 remote players must fit the M1 budget):
@@ -10,21 +10,27 @@
  * - the line-of-sight test for opponents' nameplates runs for one slot per frame.
  * `msPerFrame` is the measured cost of `update`, smoothed.
  */
+import { EventType, MAX_PLAYERS } from '@folktown/shared/net';
 import { DEFAULT_MOVE_TUNING } from '@folktown/sim/saltline';
 import { Frustum, Group, Matrix4, Sphere, Vector3 } from 'three';
-import { createAvatars } from './avatars.js';
+import { AVATAR_FAR_M, createAvatars } from './avatars.js';
 
 /** Team tints for the armour: team 0 Old Gold, team 1 dark steel. FFA keeps the plain figure. */
 export const TEAM_TINTS = [0xcfb991, 0x3a3d44];
 const TEAM_CSS = ['#e3cf9f', '#b8c2d0'];
-const SLOTS = 16;
 const NEAR2 = 25 * 25;
 const MID2 = 60 * 60;
+const FAR2 = AVATAR_FAR_M * AVATAR_FAR_M;
 const STEP2 = 40 * 40;
 const PLATE_TEAM_M = 120;
 const PLATE_OTHER_M = 40;
-const HIT = 1;
-const RESPAWN = 3;
+// A remote attack looks like a single-player bot's (enemies.js createBot): the ray's range, the
+// tracer's length when it hits nothing, the tracer, the muzzle flash and the light flash.
+const ATTACK_RANGE_M = 200;
+const MISS_M = 120;
+const TRACER = { color: 0xffc070, speed: 300, width: 0.028 };
+const MUZZLE_FLASH = { scale: 0.75 };
+const LIGHT_FLASH = { color: 0xffb060, intensity: 18, distance: 6, seconds: 0.04 };
 
 /**
  * @param {object} G  The game (`window.__G`): scene, camera, physics, fx, render, events, mats.
@@ -39,7 +45,7 @@ export function createRemotePlayers(G, options = {}) {
   const group = new Group();
   group.name = 'remote-players';
   G.scene.add(group);
-  const slots = Array.from({ length: SLOTS }, () => ({
+  const slots = Array.from({ length: MAX_PLAYERS }, () => ({
     p: null,
     gen: -1,
     acc: 0,
@@ -80,6 +86,10 @@ export function createRemotePlayers(G, options = {}) {
 
   function tintFor(team) {
     return team === 0 || team === 1 ? TEAM_TINTS[team] : null;
+  }
+
+  function plateColor(team) {
+    return team === 0 || team === 1 ? TEAM_CSS[team] : '#ffffff';
   }
 
   function spawn(s) {
@@ -128,7 +138,7 @@ export function createRemotePlayers(G, options = {}) {
       willChange: 'transform',
     });
     el.textContent = s.name;
-    el.style.color = s.team === 0 || s.team === 1 ? TEAM_CSS[s.team] : '#ffffff';
+    el.style.color = plateColor(s.team);
     layer.appendChild(el);
     s.plate = el;
     return el;
@@ -150,7 +160,7 @@ export function createRemotePlayers(G, options = {}) {
     }
   }
 
-  function fire(s, r, n) {
+  function attack(s, r, n) {
     const p = s.p;
     p.kick(n);
     const fx = G.fx;
@@ -159,11 +169,12 @@ export function createRemotePlayers(G, options = {}) {
     const cp = Math.cos(r.pitch);
     dir.set(-Math.sin(r.yaw) * cp, Math.sin(r.pitch), -Math.cos(r.yaw) * cp);
     eye.set(r.x, r.y + (r.crouch ? move.crouchEye : move.standEye), r.z);
-    const hit = G.physics?.raycast(eye, dir, 200);
-    end.copy(eye).addScaledVector(dir, hit ? hit.dist : 120);
-    fx.tracer?.(s.muzzle, end, { color: 16760944, speed: 300, width: 0.028 });
-    fx.muzzleFlash?.(s.muzzle, dir, { scale: 0.75 });
-    G.render?.lightPool?.flash(s.muzzle, 16756832, 18, 6, 0.04);
+    const hit = G.physics?.raycast(eye, dir, ATTACK_RANGE_M);
+    end.copy(eye).addScaledVector(dir, hit ? hit.dist : MISS_M);
+    fx.tracer?.(s.muzzle, end, TRACER);
+    fx.muzzleFlash?.(s.muzzle, dir, MUZZLE_FLASH);
+    const L = LIGHT_FLASH;
+    G.render?.lightPool?.flash(s.muzzle, L.color, L.intensity, L.distance, L.seconds);
     G.events?.emit('enemy:fire', { pos: s.muzzle, dir, type: 'bot' });
   }
 
@@ -198,7 +209,7 @@ export function createRemotePlayers(G, options = {}) {
         }
         myTeam = slots[self]?.seated ? slots[self].team : null;
       }
-      for (let i = 0; i < SLOTS; i++) {
+      for (let i = 0; i < MAX_PLAYERS; i++) {
         const s = slots[i];
         if (!s.seated || i === self) {
           if (s.p || s.plate) drop(s);
@@ -209,9 +220,7 @@ export function createRemotePlayers(G, options = {}) {
           s.tint = tint;
           s.p?.setTint(tint);
         }
-        if (s.plate) {
-          s.plate.style.color = s.team === 0 || s.team === 1 ? TEAM_CSS[s.team] : '#ffffff';
-        }
+        if (s.plate) s.plate.style.color = plateColor(s.team);
       }
     },
 
@@ -219,8 +228,8 @@ export function createRemotePlayers(G, options = {}) {
     onEvent(e) {
       const s = slots[e.target];
       if (!s?.p || e.target === self) return;
-      if (e.type === HIT) s.p.hit(e.dir, e.lethal);
-      else if (e.type === RESPAWN) s.p.has = false;
+      if (e.type === EventType.HIT) s.p.hit(e.dir, e.lethal);
+      else if (e.type === EventType.RESPAWN) s.p.resetMotion();
     },
 
     /** Hide every nameplate (out-of-play view, scoreboard). */
@@ -229,13 +238,14 @@ export function createRemotePlayers(G, options = {}) {
     },
 
     /**
-     * The room's tuning (`client.tuning`, from the welcome): shots are traced from its eye heights.
-     * Pass null for the defaults.
+     * The room's tuning (`client.tuning`, from the welcome): attacks are traced from its eye heights,
+     * and the avatars follow its move tuning. Pass null for the defaults.
      *
      * @param {{ move: { standEye: number, crouchEye: number } } | null} tuning
      */
     setTuning(tuning) {
       move = tuning?.move ?? DEFAULT_MOVE_TUNING;
+      av.setMoveTuning(move);
     },
 
     /**
@@ -254,9 +264,9 @@ export function createRemotePlayers(G, options = {}) {
       frustum.setFromProjectionMatrix(viewProj);
       const w = globalThis.innerWidth || 1;
       const h = globalThis.innerHeight || 1;
-      const losSlot = frame % SLOTS;
+      const losSlot = frame % MAX_PLAYERS;
       drawn = 0;
-      for (let i = 0; i < SLOTS; i++) {
+      for (let i = 0; i < MAX_PLAYERS; i++) {
         const s = slots[i];
         const r = remotes[i];
         if (i === self || !s.seated || !r?.visible) {
@@ -280,7 +290,7 @@ export function createRemotePlayers(G, options = {}) {
         pose.weapon = r.weapon;
         pose.alive = r.inPlay;
         if (r.snapped) {
-          p.has = false;
+          p.resetMotion();
           s.acc = 0;
         }
         s.acc += dt;
@@ -291,8 +301,8 @@ export function createRemotePlayers(G, options = {}) {
         const full = r.snapped || (frame + i) % every === 0;
         p.setPose(pose, full ? s.acc : 0, full);
         if (full) s.acc = 0;
-        p.setFar?.(d2 > 2500);
-        if (r.attacks > 0 && r.inPlay) fire(s, r, Math.min(3, r.attacks));
+        p.setFar?.(d2 > FAR2);
+        if (r.attacks > 0 && r.inPlay) attack(s, r, Math.min(3, r.attacks));
 
         if (!platesOn || !doc || !r.inPlay) {
           if (s.shown) showPlate(s, false);

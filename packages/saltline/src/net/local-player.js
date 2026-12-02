@@ -2,7 +2,8 @@
  * The local player on the shared rules core (`@folktown/sim`).
  *
  * - `installSharedCore(G)`: single-player `?core=shared`. Movement steps at 60 Hz with the sim's
- *   `stepPlayer` and is interpolated to the frame. Weapons, health and death stay single-player.
+ *   `stepPlayer` and is interpolated to the frame. Weapons, health and elimination stay
+ *   single-player.
  * - `createLocalPlayer(G, { client })`: online. Input becomes quantised commands, which NetClient
  *   predicts and sends. The predicted state is written into the game's player object.
  *
@@ -26,11 +27,14 @@ import {
   TICK_DT,
 } from '@folktown/sim/saltline';
 import { Kn } from '../game/common.js';
+import { headroomClear } from './headroom.js';
 
 /** A press not yet sent in a command is dropped after this long (a stalled link), ms. */
 const LATCH_MS = 250;
 /** Distance of the damage source shown for a hit (only its direction is known), m. */
 const DAMAGE_FROM_M = 10;
+/** Height of that source above the player's feet, m. */
+const DAMAGE_FROM_DY = 1.4;
 /**
  * Online, the view's recoil constants (audio.js `Nt`, reached as `A.viewTuning`) follow these
  * room tuning weapon fields: the view then keeps exactly the predicted kick and springs back at the
@@ -54,7 +58,7 @@ const same = (a, b) => a.x === b.x && a.y === b.y && a.z === b.z;
 /**
  * What one `netMove` call did, for audio.js. Reused between calls.
  * @typedef {{ landed: number, jumped: boolean, rescued: boolean, damage: number,
- *   from: { x: number, y: number, z: number } | null, health: boolean, died: boolean,
+ *   from: { x: number, y: number, z: number } | null, health: boolean, eliminated: boolean,
  *   surface: string }} MoveFx
  */
 function createFx() {
@@ -71,7 +75,7 @@ function createFx() {
     /** True online: health is the server's (audio.js shows `damage` but doesn't apply it). */
     health: false,
     /** Online: the player left play this frame. */
-    died: false,
+    eliminated: false,
     /** Ground surface under the player, for footstep sounds. */
     surface: '',
   };
@@ -83,7 +87,7 @@ function clearFx(fx) {
   fx.rescued = false;
   fx.damage = 0;
   fx.from = null;
-  fx.died = false;
+  fx.eliminated = false;
   fx.surface = '';
 }
 
@@ -150,7 +154,7 @@ export function createSampler(G, A) {
 
 /**
  * The single-player physics (`G.physics`, mats.js) as a sim `MoveWorld`, for `?core=shared`.
- * `headroom` is audio.js `F()` (2545–2562). `surface` holds the last surface stood on.
+ * `headroom` is audio.js `F()` (net/headroom.js). `surface` holds the last surface stood on.
  *
  * @param {{ physics: object }} G
  * @param {{ level?: { seaY: number, quayX: number } }} [options]
@@ -178,27 +182,7 @@ export function liveWorld(G, { level = Kn } = {}) {
     },
     headroom(pos, radius, crouchHeight, standHeight) {
       const boxes = G.physics?.boxes;
-      if (!boxes) return true;
-      const r = radius * 0.9;
-      const lo = pos.y + crouchHeight - 0.05;
-      const hi = pos.y + standHeight;
-      for (let i = 0; i < boxes.length; i++) {
-        const b = boxes[i];
-        if (
-          !b.bulletOnly &&
-          !(
-            pos.x + r < b.min.x ||
-            pos.x - r > b.max.x ||
-            pos.z + r < b.min.z ||
-            pos.z - r > b.max.z
-          ) &&
-          b.min.y < hi &&
-          b.max.y > lo
-        ) {
-          return false;
-        }
-      }
-      return true;
+      return boxes ? headroomClear(boxes, pos, radius, crouchHeight, standHeight) : true;
     },
   };
   return w;
@@ -432,7 +416,7 @@ export function createLocalPlayer(G, { client, world = null, now = () => perform
       A.alive = false;
       A.health = 0;
       A.sprinting = false;
-      fx.died = true;
+      fx.eliminated = true;
     }
     fx.landed = landed;
     fx.jumped = jumped;
@@ -485,7 +469,7 @@ export function createLocalPlayer(G, { client, world = null, now = () => perform
           ? null
           : {
               x: A.pos.x - Math.sin(ev.dir) * DAMAGE_FROM_M,
-              y: A.pos.y + 1.4,
+              y: A.pos.y + DAMAGE_FROM_DY,
               z: A.pos.z - Math.cos(ev.dir) * DAMAGE_FROM_M,
             };
     },

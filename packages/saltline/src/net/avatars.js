@@ -3,18 +3,22 @@
  *
  * A GLB that meets docs/avatar-contract.md is used when a URL is configured (`?avatar=` or
  * `VITE_AVATAR_URL`); otherwise, or if the file fails to load or breaks the contract, every
- * player gets the built-in figure (the bot rig, `createPuppetFactory` in game/enemies.js). No
+ * player gets the built-in figure (the bot rig, `createPuppetFactory` in net/puppets.js). No
  * avatar files exist yet, so the built-in figure is the normal path, and the GLB code (loader,
  * SkeletonUtils, meshopt) loads only when a URL is set.
  *
  * Both kinds of puppet have the same interface:
- * - `root` (add it to the scene), `headPos` (world, the nameplate anchor), `has` (set it false to
- *   restart the velocity estimate after a teleport);
+ * - `root` (add it to the scene), `headPos` (world, the nameplate anchor);
  * - `setPose(s, k, full)`: `s = { x, y, z (feet), yaw (0 faces -z), pitch, crouch, ads, weapon,
  *   alive }`; `full` also animates, with `k` the seconds since the last full pose;
+ * - `resetMotion()`: forget the velocity estimate (after a teleport or a respawn);
  * - `kick(n)`, `hit(fromYaw, lethal)`, `muzzle(out) → out`, `setTint(color | null)`,
  *   `setFar?(far)`, `dispose()`.
+ *
+ * Both follow the room's move tuning (`setMoveTuning`): it sets how fast the GLB clips play and
+ * where the built-in figure's head sits.
  */
+import { DEFAULT_MOVE_TUNING } from '@folktown/sim/saltline';
 import {
   AnimationMixer,
   BoxGeometry,
@@ -24,7 +28,7 @@ import {
   MeshStandardMaterial,
   Vector3,
 } from 'three';
-import { createPuppetFactory } from '../game/enemies.js';
+import { createPuppetFactory, sprintFrom } from './puppets.js';
 
 /** The clips the contract requires. */
 export const AVATAR_CLIPS = [
@@ -63,6 +67,8 @@ export const AVATAR_BONES = [
 /** Past this distance a GLB avatar shows its `_far` mesh. */
 export const AVATAR_FAR_M = 50;
 const MAX_BONES = 64;
+/** Below this speed (m/s) a GLB avatar stands still: idle clips, no footsteps. */
+const MOVING_SPEED = 0.5;
 
 // GLTFLoader sanitises node names (`mixamorig:Hips` loads as `mixamorigHips`), so the colon is
 // optional; `userData.name` keeps the name as written in the file.
@@ -77,6 +83,24 @@ function farMeshes(scene) {
     if (nodeName(o).endsWith('_far')) o.traverse((m) => m.isMesh && far.add(m));
   });
   return far;
+}
+
+// Frees what a loaded avatar holds on the GPU: its geometries, materials and their textures, and
+// its skeletons' bone textures. Clones share the geometries and materials, so only for a template.
+function freeScene(scene) {
+  const skeletons = new Set();
+  const materials = new Set();
+  scene.traverse((o) => {
+    if (o.isSkinnedMesh) skeletons.add(o.skeleton);
+    if (!o.isMesh) return;
+    o.geometry?.dispose();
+    for (const m of [o.material].flat()) if (m) materials.add(m);
+  });
+  for (const s of skeletons) s.dispose();
+  for (const m of materials) {
+    for (const v of Object.values(m)) if (v?.isTexture) v.dispose();
+    m.dispose();
+  }
 }
 
 /**
@@ -137,17 +161,56 @@ export async function loadAvatar(url) {
 }
 
 /**
- * @param {object} G  The game (`window.__G`): `mats`, `scene`, …
- * @param {{ url?: string | null, onStep?: (p: object, speed: number, crash: boolean) => void }} [options]
+ * The body clip a GLB avatar plays at `speed` (m/s) under the room's move tuning: crouched walk
+ * or idle; sprint past halfway between the walk and sprint speeds; walk; then aim or idle. The
+ * moving clips play at `rate` = speed over the tuning's speed for them, kept within 0.5–1.6.
+ *
+ * @param {number} speed
+ * @param {boolean} crouch
+ * @param {boolean} ads
+ * @param {{ walkSpeed: number, sprintSpeed: number, crouchSpeed: number }} move
+ * @param {{ name: string, rate: number, moving: boolean }} out  Filled in and returned.
  */
-export function createAvatars(G, { url = null, onStep = null } = {}) {
+export function bodyClip(speed, crouch, ads, move, out) {
+  const moving = speed > MOVING_SPEED;
+  let name = 'idle';
+  let rate = 1;
+  if (crouch) {
+    name = moving ? 'crouch_walk' : 'crouch_idle';
+    if (moving) rate = speed / move.crouchSpeed;
+  } else if (speed > sprintFrom(move)) {
+    name = 'sprint';
+    rate = speed / move.sprintSpeed;
+  } else if (moving) {
+    name = 'walk';
+    rate = speed / move.walkSpeed;
+  } else if (ads) name = 'ads';
+  out.name = name;
+  out.rate = Math.min(1.6, Math.max(0.5, rate));
+  out.moving = moving;
+  return out;
+}
+
+/**
+ * @param {object} G  The game (`window.__G`): `mats`, `scene`, …
+ * @param {{ url?: string | null, onStep?: (p: object, speed: number, crash: boolean) => void,
+ *   load?: typeof loadAvatar }} [options]  `load` stands in for `loadAvatar` (tests).
+ */
+export function createAvatars(G, { url = null, onStep = null, load = loadAvatar } = {}) {
   const builtin = createPuppetFactory(G, { onStep });
+  const room = { move: DEFAULT_MOVE_TUNING };
   const live = new Set();
   let template = null;
   let generation = 0;
+  let disposed = false;
   const ready = url
-    ? loadAvatar(url).then(
+    ? load(url).then(
         (t) => {
+          // A load that finishes after dispose is freed, not used.
+          if (disposed) {
+            freeScene(t.scene);
+            return;
+          }
           template = t;
           generation += 1;
         },
@@ -167,9 +230,20 @@ export function createAvatars(G, { url = null, onStep = null } = {}) {
     get count() {
       return live.size;
     },
+    /**
+     * The room's move tuning (`tuning.move`, from the welcome). Null for the defaults.
+     *
+     * @param {object | null} move
+     */
+    setMoveTuning(move) {
+      room.move = move ?? DEFAULT_MOVE_TUNING;
+      builtin.setMoveTuning(room.move);
+    },
     /** @param {{ tint?: number | null }} [options] */
     create({ tint = null } = {}) {
-      const p = template ? glbPuppet(G, template, { tint, onStep }) : builtin.create({ tint });
+      const p = template
+        ? glbPuppet(G, template, { tint, onStep, room })
+        : builtin.create({ tint });
       const dispose = p.dispose;
       p.dispose = () => {
         live.delete(p);
@@ -179,21 +253,27 @@ export function createAvatars(G, { url = null, onStep = null } = {}) {
       return p;
     },
     dispose() {
+      disposed = true;
       for (const p of [...live]) p.dispose();
       builtin.dispose();
+      if (template) freeScene(template.scene);
+      template = null;
     },
   };
 }
 
 // A GLB avatar: one clip for the legs and body picked from speed and crouch, cross-faded; recoil
-// and the flinch are procedural on the spine; `knocked_down` plays once when out of play.
-function glbPuppet(G, t, { tint, onStep }) {
+// and the flinch are procedural on the spine; `knocked_down` plays once when out of play. The
+// clone shares the template's geometries and materials; its skeletons and tint materials are its
+// own.
+function glbPuppet(G, t, { tint, onStep, room }) {
   const root = new Group();
   root.name = 'avatar';
   root.rotation.order = 'YXZ';
   const model = t.clone(t.scene);
   root.add(model);
   const tintMat = new Map();
+  const skeletons = new Set();
   const near = [];
   const far = [];
   let spine = null;
@@ -201,6 +281,7 @@ function glbPuppet(G, t, { tint, onStep }) {
   model.traverse((o) => {
     if (o.isBone && boneName(o.name) === 'Spine1') spine = o;
     if (o.isBone && !spine && boneName(o.name) === 'Spine') spine = o;
+    if (o.isSkinnedMesh) skeletons.add(o.skeleton);
     if (!o.isMesh) return;
     o.castShadow = true;
     (farSet.has(o) ? far : near).push(o);
@@ -214,8 +295,8 @@ function glbPuppet(G, t, { tint, onStep }) {
   for (const m of far) m.visible = false;
   const head = model.getObjectByName('head');
   const hand = model.getObjectByName('hand_r');
-  const gun = makeGun(G);
-  hand.add(gun.group);
+  const primary = makePrimary(G);
+  hand.add(primary.group);
   const mixer = new AnimationMixer(model);
   const act = {};
   for (const name of AVATAR_CLIPS) act[name] = mixer.clipAction(t.clips[name]);
@@ -226,6 +307,7 @@ function glbPuppet(G, t, { tint, onStep }) {
   let base = act.idle;
   base.play();
   const last = new Vector3();
+  const clip = { name: 'idle', rate: 1, moving: false };
   let has = false;
   let speed = 0;
   let alive = true;
@@ -243,12 +325,6 @@ function glbPuppet(G, t, { tint, onStep }) {
   const P = {
     root,
     headPos: new Vector3(),
-    get has() {
-      return has;
-    },
-    set has(v) {
-      has = v;
-    },
     setPose(s, k = 0, full = true) {
       root.position.set(s.x, s.y, s.z);
       root.rotation.set(0, s.yaw + Math.PI, 0);
@@ -269,17 +345,11 @@ function glbPuppet(G, t, { tint, onStep }) {
         last.set(s.x, s.y, s.z);
         has = true;
         if (alive) {
-          const crouch = (+s.crouch || 0) > 0.5;
-          const moving = speed > 0.5;
-          let want = act.idle;
-          let rate = 1;
-          if (crouch) [want, rate] = moving ? [act.crouch_walk, speed / 1.9] : [act.crouch_idle, 1];
-          else if (speed > 5) [want, rate] = [act.sprint, speed / 6.4];
-          else if (moving) [want, rate] = [act.walk, speed / 3.8];
-          else if ((+s.ads || 0) > 0.5) want = act.ads;
+          bodyClip(speed, (+s.crouch || 0) > 0.5, (+s.ads || 0) > 0.5, room.move, clip);
+          const want = act[clip.name];
           fade(want);
-          want.timeScale = Math.min(1.6, Math.max(0.5, rate));
-          if (moving && onStep) {
+          want.timeScale = clip.rate;
+          if (clip.moving && onStep) {
             const d = want.getClip().duration || 1;
             const ph = Math.floor((want.time / d) * 2);
             if (ph !== phase) onStep(P, speed, false);
@@ -294,6 +364,9 @@ function glbPuppet(G, t, { tint, onStep }) {
       model.updateMatrixWorld(true);
       head.getWorldPosition(P.headPos);
     },
+    resetMotion() {
+      has = false;
+    },
     kick(n = 1) {
       recoil = Math.min(1.5, recoil + 0.6 * n);
     },
@@ -303,7 +376,7 @@ function glbPuppet(G, t, { tint, onStep }) {
     },
     muzzle(out) {
       root.updateMatrixWorld(true);
-      return out.set(0, 0, 0.62).applyMatrix4(gun.group.matrixWorld);
+      return out.set(0, 0, 0.62).applyMatrix4(primary.group.matrixWorld);
     },
     setTint(color) {
       for (const [src, m] of tintMat) {
@@ -321,18 +394,19 @@ function glbPuppet(G, t, { tint, onStep }) {
       mixer.uncacheRoot(model);
       root.removeFromParent();
       for (const m of tintMat.values()) m.dispose();
-      gun.dispose();
+      for (const s of skeletons) s.dispose();
+      primary.dispose();
     },
   };
   P.setTint(tint);
   return P;
 }
 
-// A small stand-in rifle for GLB avatars: barrel along the socket's +Z, top along +Y.
-function makeGun(G) {
+// A small stand-in primary for GLB avatars: barrel along the socket's +Z, top along +Y.
+function makePrimary(G) {
+  const shared = G.mats?.get?.('gunmetal', { triplanar: true });
   const mat =
-    G.mats?.get?.('gunmetal', { triplanar: true }) ??
-    new MeshStandardMaterial({ color: 0x2a2c30, roughness: 0.5, metalness: 0.6 });
+    shared ?? new MeshStandardMaterial({ color: 0x2a2c30, roughness: 0.5, metalness: 0.6 });
   const parts = [
     [0.05, 0.09, 0.42, 0, 0, 0.12],
     [0.025, 0.025, 0.3, 0, 0.015, 0.47],
@@ -354,6 +428,7 @@ function makeGun(G) {
     dispose() {
       group.removeFromParent();
       for (const g of geos) g.dispose();
+      if (!shared) mat.dispose();
     },
   };
 }

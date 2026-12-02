@@ -26,6 +26,10 @@ function airsideClear(aero) {
   if (i0 < 2 || Math.abs(aero[0][0] + 1045) > 2) return aero;
   return [...aero.slice(2, i0 + 1), ...LAND_EDGE];
 }
+// world team (perf lead): the field takes ~2 s to build, 2–3 km from the campus core, so it is built after the load, the first
+// time the camera comes within 1.1 km of it (LOD / streaming contract at the top of campus/hifi/hotspots.js); `clear` is the
+// same polygon build() returns, so trees, grass and street markings stay off the airside from the start.
+export const lod = { defer: true, centre: [FIELD.X0 + FIELD.W / 2, FIELD.Z0 + FIELD.H / 2], radius: Math.hypot(FIELD.W, FIELD.H) / 2, clear: [airsideClear(data.aerodrome)] };
 
 export async function build(G) {
   const { T, h } = terrainOf(G);

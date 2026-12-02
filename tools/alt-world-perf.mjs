@@ -27,6 +27,9 @@ await withPage([], { uncapped: true }, async ({ send, ev, logs }) => {
   await sleep(4000);
   const info = JSON.parse(await ev(`JSON.stringify((() => { const h = window.__hifi || {}, hot = h.hot || {}; const m = hot.ms || {};
     return { ms: h.ms, deferred: h.deferred && h.deferred.ms, hotTotal: hot.totalMs, hotSlow: Object.entries(m).sort((a, b) => b[1] - a[1]).slice(0, 12),
+      boot: window.__bootT, warm: h.warm, probes: h.probes, stream: h.stream && h.stream.stats, late: hot.late,
+      nav: (() => { const e = performance.getEntriesByType('navigation')[0]; return e && { resp: Math.round(e.responseEnd), dcl: Math.round(e.domContentLoadedEventEnd), load: Math.round(e.loadEventEnd) }; })(),
+      res: performance.getEntriesByType('resource').sort((a, b) => b.duration - a.duration).slice(0, 8).map((e) => [e.name.replace(/^.*\\//, '').slice(0, 40), Math.round(e.startTime), Math.round(e.duration), Math.round((e.encodedBodySize || 0) / 1024)]),
       heapMB: performance.memory ? Math.round(performance.memory.usedJSHeapSize / 1048576) : null, errors: (window.__errors || []).slice(0, 5) }; })())`));
   Object.assign(res, info);
   console.log('ready', res.readyMs, 'ms', JSON.stringify(info));
@@ -40,7 +43,7 @@ await withPage([], { uncapped: true }, async ({ send, ev, logs }) => {
     const f0 = await ev('window.__frames'), t0 = Date.now();
     await sleep(3000);
     const fps = ((await ev('window.__frames')) - f0) / ((Date.now() - t0) / 1000);
-    const st = JSON.parse(await ev('(() => { const r = window.__G.renderer.info; return JSON.stringify({ calls: r.render.calls, tris: r.render.triangles, geos: r.memory.geometries, texs: r.memory.textures }); })()'));
+    const st = JSON.parse(await ev('(() => { const r = window.__G.renderer.info; return JSON.stringify({ calls: r.render.calls, tris: r.render.triangles, geos: r.memory.geometries, texs: r.memory.textures, late: ((window.__hifi || {}).hot || {}).late, heapMB: performance.memory ? Math.round(performance.memory.usedJSHeapSize / 1048576) : null }); })()'));
     res.poses[name] = { fps: +fps.toFixed(1), ...st };
     console.log(name, JSON.stringify(res.poses[name]));
   }

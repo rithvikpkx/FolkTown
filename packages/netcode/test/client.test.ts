@@ -719,6 +719,85 @@ describe('NetClient against a fake server', () => {
     expect(Math.hypot(client.correction.x, client.correction.y, client.correction.z)).toBe(0);
   });
 
+  it('keeps a main-thread hitch out of its RTT, jitter, interpolation and queue target', () => {
+    // The frames coming in are held for 600 ms, a pong among them: once by the network, updates
+    // running on, and twice by a main-thread hitch, during which nothing runs and after which the
+    // frames that came in meanwhile are handled in one burst, before or after the first update.
+    const run = (kind: 'stall' | 'hitch' | 'hitch, update first') => {
+      const rig = new Rig({ lag: rttLag(80, 20, 23) });
+      const { client, server } = rig;
+      const s = client.stats;
+      const lag = () =>
+        (client.interpolation.newestTick - client.interpolation.renderTick) * TICK_MS;
+      rig.run(4500);
+      let normalLag = 0;
+      rig.run(500, () => {
+        normalLag = Math.max(normalLag, lag());
+      });
+      const pongs = server.pongs;
+      while (server.pongs === pongs) rig.frame(); // the pong is on its way back
+      const before = { rtt: s.rttMs, jitter: s.jitterMs, delay: s.interpDelayMs };
+      const end = rig.clock.now() + 600;
+      rig.link.stall(600);
+      if (kind === 'stall') rig.run(600);
+      else if (kind === 'hitch') rig.clock.advanceTo(end);
+      else {
+        rig.clock.advanceTo(end - 1);
+        client.update(rig.clock.now());
+      }
+      rig.run(200);
+      const soon = { rtt: s.rttMs, jitter: s.jitterMs, delay: s.interpDelayMs };
+      let maxLag = 0;
+      rig.run(3000, () => {
+        maxLag = Math.max(maxLag, lag());
+      });
+      return { before, soon, normalLag, maxLag, rtt: s.rttMs, target: s.queueTarget };
+    };
+    const stall = run('stall');
+    // The network's stall is measured: the pong it held raises the RTT, the burst the jitter and
+    // with it the interpolation delay, and the others are drawn further behind for a while.
+    expect(stall.soon.rtt).toBeGreaterThan(stall.before.rtt + 60);
+    expect(stall.soon.jitter).toBeGreaterThan(20);
+    expect(stall.soon.delay).toBeGreaterThan(stall.before.delay + 30);
+    expect(stall.maxLag).toBeGreaterThan(stall.normalLag + 40);
+    for (const kind of ['hitch', 'hitch, update first'] as const) {
+      const r = run(kind);
+      expect(r.before, kind).toEqual(stall.before);
+      // A hitch's is not: the frames it held were handled late, which says nothing of the network,
+      expect(r.soon.rtt, kind).toBe(r.before.rtt);
+      expect(r.soon.jitter, kind).toBeLessThan(r.before.jitter + 1);
+      expect(r.soon.delay, kind).toBeLessThan(r.before.delay + 2);
+      expect(r.maxLag, kind).toBeLessThan(r.normalLag + 10);
+      expect(r.rtt, kind).toBeLessThan(r.before.rtt + 15);
+      // and the starvation it caused leaves the queue target at two.
+      expect(r.target, kind).toBeCloseTo(2, 6);
+    }
+  });
+
+  it('treats gaps under 1 s apart as the frame rate, whose starvation deepens the queue', () => {
+    // A slow device: 8 frames a second, the frames coming in during each 120 ms render handled in
+    // one burst after it (the stall holds the commands going out as well, which only shifts them).
+    const rig = new Rig({ lag: rttLag(80, 20, 24) });
+    const { client } = rig;
+    const s = client.stats;
+    rig.run(4500);
+    const before = s.rttMs;
+    let maxTarget = 0;
+    const end = rig.clock.now() + 4000;
+    while (rig.clock.now() < end) {
+      rig.link.stall(120);
+      rig.clock.advanceTo(rig.clock.now() + 125);
+      client.update(rig.clock.now());
+      maxTarget = Math.max(maxTarget, s.queueTarget);
+    }
+    // Only the first gap is a hitch. The RTT and the jitter go on measuring the rest, and the
+    // starvation they cause raises the queue target (about 3 here; 2 throughout if every gap were
+    // excused).
+    expect(s.rttMs).toBeGreaterThan(before + 50);
+    expect(s.jitterMs).toBeGreaterThan(20);
+    expect(maxTarget).toBeGreaterThan(2.5);
+  });
+
   it('reports a refused join with its close info', () => {
     const rig = new Rig({ lag: rttLag(40, 0, 22) });
     rig.server.refuse = CloseCode.ROOM_FULL;

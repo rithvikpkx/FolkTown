@@ -133,6 +133,33 @@ describe('server time', () => {
     expect(sc.serverTick(21_000)).toBe(5);
   });
 
+  it('keeps late pongs out of the smoothed RTT but among the kept samples', () => {
+    const truth = (t: number) => t / T + 100;
+    const sc = new ServerClock();
+    sc.start(0, 0);
+    // Handled late from the start: the smoothed RTT is the lowest late sample so far,
+    sc.onPong(1000, truth(1040), 1580, true);
+    expect(sc.rttMs).toBe(580);
+    expect(sc.synced).toBe(true);
+    sc.onPong(1100, truth(1140), 1590, true);
+    expect(sc.rttMs).toBe(490);
+    expect(sc.minRttMs).toBe(490);
+    // and the first pong on time replaces it outright.
+    sc.onPong(2000, truth(2040), 2080);
+    expect(sc.rttMs).toBe(80);
+    expect(sc.rttJitterMs).toBe(0);
+    expect(sc.serverTick(3000)).toBeCloseTo(truth(3000), 9);
+    // From then on a late pong moves neither the smoothed RTT nor its deviation, and can't be the
+    // lowest kept sample while an on-time one is lower.
+    sc.onPong(3000, truth(3040), 3700, true);
+    expect(sc.rttMs).toBe(80);
+    expect(sc.rttJitterMs).toBe(0);
+    expect(sc.minRttMs).toBe(80);
+    sc.onPong(4000, truth(4040), 4100);
+    expect(sc.rttMs).toBeCloseTo(84, 9);
+    expect(sc.rttJitterMs).toBeCloseTo(4, 9);
+  });
+
   it('pings five times, 100 ms apart, after each start, then once a second', () => {
     const sc = new ServerClock();
     expect(sc.pingDue(0)).toBe(false);
@@ -171,6 +198,21 @@ describe('queue target', () => {
     expect(sc.jitterMs).toBeCloseTo(0, 9);
     expect(sc.queueTarget).toBeCloseTo(2, 9);
     expect(sc.prefill).toBe(3);
+  });
+
+  it('keeps late snapshots out of the jitter', () => {
+    const jitter = (late: boolean) => {
+      const sc = new ServerClock();
+      sc.start(0, 0);
+      let tick = feed(sc, 2, 50, () => 40);
+      // A hitch: fifteen snapshots are handled together when the last of them arrives.
+      const at = (tick + 28) * T + 40;
+      for (let k = 0; k < 15; k++, tick += 2) sc.onSnapshot(tick, 2, false, at, late);
+      feed(sc, tick, 10, () => 40);
+      return sc.jitterMs;
+    };
+    expect(jitter(true)).toBeCloseTo(0, 9);
+    expect(jitter(false)).toBeGreaterThan(10);
   });
 
   it('ignores the snapshot jitter by default, and widens by jitterGain times it, up to six', () => {

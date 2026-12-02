@@ -359,6 +359,38 @@ describe('Interpolator', () => {
     expect(ip.viewTick).toBeCloseTo(16, 9);
   });
 
+  it('keeps late snapshots out of its offset, unless none came on time', () => {
+    const afterHitch = (late: boolean) => {
+      const ip = new Interpolator();
+      for (let tick = 2; tick <= 20; tick += 2) push(ip, tick, [player(3, xAt(tick))]);
+      sampleAt(ip, 16);
+      // A main-thread hitch: snapshots 22 to 40 are handled together, 100 ms after 40 arrived.
+      for (let tick = 22; tick <= 40; tick += 2) {
+        ip.push(tick, [player(3, xAt(tick))], 1, 0, 40 * T + LAG + 100, late);
+      }
+      sampleAt(ip, 38);
+      return ip.renderTick;
+    };
+    expect(afterHitch(true)).toBeCloseTo(38, 9);
+    expect(afterHitch(false)).toBeLessThan(37); // dragged back 2.2 ticks, and more to come
+    // Only late snapshots so far: the highest sample (the least late) stands in.
+    const burst = (ip: Interpolator) => {
+      for (let tick = 2; tick <= 10; tick += 2) {
+        ip.push(tick, [player(3, xAt(tick))], 1, 0, 10 * T + LAG + 200, true);
+      }
+    };
+    const fresh = new Interpolator();
+    burst(fresh);
+    sampleAt(fresh, 6);
+    expect(fresh.renderTick).toBeCloseTo(6 - 200 / T, 9);
+    // The first snapshot handled on time replaces it.
+    const settled = new Interpolator();
+    burst(settled);
+    push(settled, 12, [player(3, xAt(12))]);
+    sampleAt(settled, 8);
+    expect(settled.renderTick).toBeCloseTo(8, 9);
+  });
+
   it('sizes the delay from the snapshot interval and jitter, within 50–200 ms', () => {
     const ip = new Interpolator();
     push(ip, 2, [player(3, 0)]);

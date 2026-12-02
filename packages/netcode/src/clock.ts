@@ -6,6 +6,11 @@
  * minus the local time at the ping's midpoint; the server time estimate uses the offset of the
  * lowest-RTT sample among the last eight, whose one-way asymmetry is smallest.
  *
+ * Frames handled late (after a main-thread hitch; the caller says which) arrived earlier than
+ * their timestamps, by an unknown amount. A late pong joins the kept samples, where it can be the
+ * lowest only if they all are late, but does not move the smoothed RTT; a late snapshot does not
+ * feed the jitter.
+ *
  * Steering: the server applies one command per tick from a per-client queue and reports its depth
  * in every snapshot. Commands are produced at `1/tickMs × dilation`, where dilation stays within
  * ±3% and steers the smoothed depth toward
@@ -99,6 +104,8 @@ export class ServerClock {
   private skipUntil = Number.NEGATIVE_INFINITY;
   private lastSnapArrival = Number.NaN;
   private lastSnapTick = Number.NaN;
+  /** `rttMs` holds the lowest late sample, as no on-time one has come since the reset. */
+  private rttSeedLate = false;
 
   constructor(options: ServerClockOptions = {}) {
     this.opts = {
@@ -145,6 +152,7 @@ export class ServerClock {
     this.skipUntil = Number.NEGATIVE_INFINITY;
     this.lastSnapArrival = Number.NaN;
     this.lastSnapTick = Number.NaN;
+    this.rttSeedLate = false;
   }
 
   /**
@@ -170,8 +178,12 @@ export class ServerClock {
     return true;
   }
 
-  /** A pong for the ping sent at `clientTime`, reporting server time `serverTicks` (tick + phase). */
-  onPong(clientTime: number, serverTicks: number, nowMs: number): void {
+  /**
+   * A pong for the ping sent at `clientTime`, reporting server time `serverTicks` (tick + phase).
+   * `late`: it was handled late. Until an on-time pong comes, the smoothed RTT is the lowest late
+   * sample.
+   */
+  onPong(clientTime: number, serverTicks: number, nowMs: number, late = false): void {
     const rtt = nowMs - clientTime;
     if (!(rtt >= 0 && rtt < MAX_RTT_MS)) return;
     const offset = serverTicks - (clientTime + nowMs) / 2 / this.tickMs;
@@ -185,9 +197,16 @@ export class ServerClock {
     }
     this.minRttMs = this.rtts[best] as number;
     this.offsetTicks = this.offsets[best] as number;
-    if (Number.isNaN(this.rttMs)) {
+    if (late) {
+      if (Number.isNaN(this.rttMs) || this.rttSeedLate) {
+        this.rttMs = this.minRttMs;
+        this.rttJitterMs = 0;
+        this.rttSeedLate = true;
+      }
+    } else if (Number.isNaN(this.rttMs) || this.rttSeedLate) {
       this.rttMs = rtt;
       this.rttJitterMs = 0;
+      this.rttSeedLate = false;
     } else {
       this.rttJitterMs += (Math.abs(rtt - this.rttMs) - this.rttJitterMs) * 0.2;
       this.rttMs += (rtt - this.rttMs) * 0.2;
@@ -201,13 +220,15 @@ export class ServerClock {
   }
 
   /**
-   * A snapshot arrived at `nowMs`. `starved` should be passed only once this client's commands
-   * are being applied (ack > 0) and it is not away.
+   * A snapshot arrived at `nowMs` (`late`: was handled late). `starved` should be passed only once
+   * this client's commands are being applied (ack > 0) and it is not away.
    */
-  onSnapshot(tick: number, queue: number, starved: boolean, nowMs: number): void {
+  onSnapshot(tick: number, queue: number, starved: boolean, nowMs: number, late = false): void {
     if (!Number.isNaN(this.lastSnapArrival) && tick > this.lastSnapTick) {
-      const d = nowMs - this.lastSnapArrival - (tick - this.lastSnapTick) * this.tickMs;
-      this.jitterMs += (Math.abs(d) - this.jitterMs) / 16;
+      if (!late) {
+        const d = nowMs - this.lastSnapArrival - (tick - this.lastSnapTick) * this.tickMs;
+        this.jitterMs += (Math.abs(d) - this.jitterMs) / 16;
+      }
       this.starveBoost = Math.max(
         0,
         this.starveBoost - ((nowMs - this.lastSnapArrival) / 1000) * STARVE_DECAY_PER_S,

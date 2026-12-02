@@ -12,6 +12,14 @@
  *
  * Command seqs start at 1 on every link (join and resume); the first snapshot after a welcome
  * carries teleport and re-bases the prediction.
+ *
+ * A main-thread hitch (over 100 ms with neither an update nor a frame: a long task or frame, such
+ * as a shader compile) holds up the frames that arrive meanwhile, which are then handled in one
+ * burst. Frames handled up to 100 ms after one are late: their arrival times stay out of the RTT,
+ * the jitter and the interpolation offset. No commands went out during it either, so the
+ * starvation the server reports for a round trip after it does not raise the queue target. Only a
+ * gap after a second of smooth running is a hitch: gaps closer together are a slow device's frame
+ * rate, which the samples and the queue target keep following.
  */
 
 import {
@@ -130,6 +138,13 @@ export interface NetClientOptions {
 
 export type NetPhase = 'connecting' | 'joined' | 'closed';
 
+/** Over this long with neither an update nor a frame, the main thread was blocked, ms. */
+const HITCH_MS = 100;
+/** Frames handled this soon after a hitch had waited behind it, ms. */
+const LATE_MS = 100;
+/** A gap counts as a hitch only after this long without one; closer ones are the frame rate, ms. */
+const SMOOTH_MS = 1000;
+
 type Notice =
   | { kind: 'welcome'; msg: WelcomeMessage; resumed: boolean }
   | { kind: 'match'; match: MatchInfo }
@@ -224,6 +239,11 @@ export class NetClient {
   private stalled = false;
   private lastHeard = Number.NaN;
   private joinedOnce = false;
+  // Main-thread hitches (see `active`).
+  private lastActive = Number.NaN;
+  private lastGap = Number.NEGATIVE_INFINITY;
+  private lateUntil = Number.NEGATIVE_INFINITY;
+  private excuseUntil = Number.NEGATIVE_INFINITY;
   // The newest own state, waiting for the next update.
   private readonly own = new Uint8Array(MAX_OWN_STATE_BYTES);
   private readonly ownView = new DataView(this.own.buffer);
@@ -310,6 +330,7 @@ export class NetClient {
   /** Runs the client up to `nowMs`; call once per frame. */
   update(nowMs: number): void {
     const t0 = this.now();
+    this.active(t0);
     this.dispatch();
     if (this.ownPending) {
       this.ownPending = false;
@@ -400,15 +421,35 @@ export class NetClient {
   private onFrame(t: Transport, data: ArrayBuffer | string): void {
     if (t !== this.transport || this.phase === 'closed') return;
     const start = this.now();
+    const late = this.active(start);
     this.winIn += frameBytes(data);
     try {
       if (typeof data === 'string') this.onText(data, start);
-      else this.onBinary(data, start);
+      else this.onBinary(data, start, late);
     } catch (err) {
       if (!(err instanceof CodecError)) throw err;
       this.closeLocal(CloseCode.PROTOCOL_ERROR, `protocol error: ${err.code}`);
     }
     this.frameMs += this.now() - start;
+  }
+
+  /**
+   * Netcode runs at `t` (an update or a frame). A gap over HITCH_MS since it last ran is a hitch if
+   * none came in the SMOOTH_MS before it. After a hitch, the frames handled in the next LATE_MS had
+   * queued behind it, and the server starves for want of the commands it held up until they reach
+   * it, a round trip on. Returns whether a frame handled now is late.
+   */
+  private active(t: number): boolean {
+    if (t - this.lastActive > HITCH_MS) {
+      if (this.lastActive - this.lastGap >= SMOOTH_MS) {
+        this.lateUntil = t + LATE_MS;
+        const rtt = this.clock.rttMs;
+        this.excuseUntil = t + (Number.isNaN(rtt) ? 300 : rtt) + LATE_MS;
+      }
+      this.lastGap = t;
+    }
+    this.lastActive = t;
+    return t < this.lateUntil;
   }
 
   private onText(raw: string, nowMs: number): void {
@@ -456,29 +497,31 @@ export class NetClient {
     this.notices.push({ kind: 'welcome', msg, resumed });
   }
 
-  private onBinary(data: ArrayBuffer, nowMs: number): void {
+  private onBinary(data: ArrayBuffer, nowMs: number, late: boolean): void {
     const type = decodeServerFrame(data, this.frame);
     if (type === MsgType.PONG) {
       const pong = this.frame.pong;
-      this.clock.onPong(pong.clientTime, pong.tick + pong.phase, nowMs);
+      this.clock.onPong(pong.clientTime, pong.tick + pong.phase, nowMs, late);
     } else if (type === MsgType.SNAP && this.phase === 'joined') {
-      this.onSnapshot(this.frame.snapshot, nowMs);
+      this.onSnapshot(this.frame.snapshot, nowMs, late);
     }
   }
 
-  private onSnapshot(s: Snapshot, nowMs: number): void {
+  private onSnapshot(s: Snapshot, nowMs: number, late: boolean): void {
     this.lastHeard = nowMs;
     this.winSnaps++;
-    // Starvation reported by the burst that ends a stall is not jitter a deeper queue would absorb.
-    const starved = s.starved && s.ack > 0 && !this.isAway && !this.stalled;
-    this.clock.onSnapshot(s.tick, s.queue, starved, nowMs);
+    // Starvation reported by the burst that ends a stall, or for a round trip after a hitch, is not
+    // jitter a deeper queue would absorb.
+    const starved =
+      s.starved && s.ack > 0 && !this.isAway && !this.stalled && nowMs >= this.excuseUntil;
+    this.clock.onSnapshot(s.tick, s.queue, starved, nowMs, late);
     let respawned = 0;
     for (let i = 0; i < s.eventCount; i++) {
       const ev = s.events[i] as NetEvent;
       if (ev.type === EventType.RESPAWN && ev.target < 32) respawned |= 1 << ev.target;
       this.notices.push({ kind: 'event', ev: copyEvent(ev), tick: s.tick });
     }
-    this.interpolation.push(s.tick, s.players, s.playerCount, respawned, nowMs);
+    this.interpolation.push(s.tick, s.players, s.playerCount, respawned, nowMs, late);
     if (s.ownLength > 0) {
       this.own.set(s.own.subarray(0, s.ownLength));
       this.ownLength = s.ownLength;

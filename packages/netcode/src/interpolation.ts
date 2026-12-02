@@ -4,7 +4,8 @@
  * Other players are drawn at a render tick R that trails the newest snapshot by a delay
  * D = clamp(2 snapshot intervals + 2·J, 50, 200) ms (about 67 ms plus a jitter margin), so a
  * snapshot that is a little late does not stall them. R follows its target
- * `now/tickMs + offset − D/tickMs` (offset: a smoothed `tick − arrival/tickMs` over the snapshots)
+ * `now/tickMs + offset − D/tickMs` (offset: a smoothed `tick − arrival/tickMs` over the snapshots
+ * handled on time; until one is, the highest late one)
  * by running up to 10% fast or slow (never past the target), and jumps only when more than 15
  * ticks off. A long frame (a hidden tab) advances R by the whole frame time, not a jump.
  *
@@ -163,6 +164,8 @@ export class Interpolator {
   private head = 0;
   private count = 0;
   private offset = Number.NaN;
+  /** `offset` holds the highest late sample, as no on-time one has come since the reset. */
+  private offsetLate = false;
   private intervalTicks: number;
   private render = Number.NaN;
   private lastRender = Number.NaN;
@@ -222,6 +225,7 @@ export class Interpolator {
     this.head = 0;
     this.count = 0;
     this.offset = Number.NaN;
+    this.offsetLate = false;
     this.intervalTicks = this.opts.snapshotIntervalTicks;
     this.render = Number.NaN;
     this.lastRender = Number.NaN;
@@ -240,7 +244,8 @@ export class Interpolator {
   /**
    * Adds the snapshot for `tick`, which arrived at `arrivalMs`: the first `count` of `players`
    * (the own slot is skipped). Bit `s` of `respawned` marks slot `s` as respawned in it (a RESPAWN
-   * event). Ticks not newer than the newest are ignored. The players are copied.
+   * event). Ticks not newer than the newest are ignored. The players are copied. `late`: it was
+   * handled late (after a main-thread hitch), so it arrived before `arrivalMs` by an unknown amount.
    */
   push(
     tick: number,
@@ -248,6 +253,7 @@ export class Interpolator {
     count: number,
     respawned: number,
     arrivalMs: number,
+    late = false,
   ): void {
     const prev = this.count > 0 ? this.at(this.count - 1) : null;
     if (prev !== null && tick <= prev.tick) return;
@@ -303,9 +309,17 @@ export class Interpolator {
       this.intervalTicks += (gap - this.intervalTicks) * 0.1;
     }
     const sample = tick - arrivalMs / this.tickMs;
-    this.offset = Number.isNaN(this.offset)
-      ? sample
-      : this.offset + (sample - this.offset) * OFFSET_ALPHA;
+    if (late) {
+      if (Number.isNaN(this.offset) || this.offsetLate) {
+        this.offset = this.offsetLate ? Math.max(this.offset, sample) : sample;
+        this.offsetLate = true;
+      }
+    } else if (Number.isNaN(this.offset) || this.offsetLate) {
+      this.offset = sample;
+      this.offsetLate = false;
+    } else {
+      this.offset += (sample - this.offset) * OFFSET_ALPHA;
+    }
     if (tick > this.render) this.underrun = false;
   }
 

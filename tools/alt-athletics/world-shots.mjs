@@ -5,8 +5,8 @@
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 process.env.DIST ??= 'packages/saltline/dist';
-const { sleep, withPage } = await import('./chrome.mjs');
-const root = fileURLToPath(new URL('..', import.meta.url));
+const { sleep, withPage } = await import('../chrome.mjs');
+const root = fileURLToPath(new URL('../..', import.meta.url));
 const poses = JSON.parse(readFileSync(root + 'tools/alt-athletics/world-poses.json', 'utf8'));
 const names = process.argv.slice(2).length ? process.argv.slice(2) : Object.keys(poses);
 const out = process.env.OUT ? root + process.env.OUT.replace(/\/?$/, '/') : root + 'tools/shots/ath-world/';
@@ -36,6 +36,8 @@ await withPage([], { uncapped: false }, async ({ send, ev, logs }) => {
     writeFileSync(out + name + '.jpg', Buffer.from(shot.data, 'base64'));
     const st = await ev('(() => { const r = window.__G.renderer.info.render; return JSON.stringify({ calls: r.calls, tris: r.triangles }); })()');
     console.log(name, cam, 'fps', fps.toFixed(1), st);
+    if (process.env.DIAG) console.log('diag', await ev(`(() => { const h = window.__hifi && window.__hifi.hot; if (!h) return 'no hot';
+      return JSON.stringify({ names: h.names.length, failed: h.failed, ticks: (window.__G.campusTick || []).length, pick: h.list.filter((l) => /${process.env.DIAG}/.test(l.name)).map((l) => ({ n: l.name, vis: l.group.visible, par: !!l.group.parent, c: [l.centre.x | 0, l.centre.z | 0], r: l.radius | 0, base: l.base, top: l.top, pv: l.proxy && l.proxy.visible })) }); })()`));
   }
   console.log('logs', JSON.stringify(logs.slice(0, 10)));
 });

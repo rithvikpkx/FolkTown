@@ -517,6 +517,7 @@ Reference photographs are used for comparison only and are not shipped. The sour
   - Flickr agius: CC BY 2.0.
 - `reference/alt/ford/sources.txt`: Scholer Corporation, Flickr (woody86, studentlifeatpurdue), Purdue Exponent, Esri. All needs-clearance.
 - `reference/alt/cary-quad/sources.txt`: Purdue Exponent, Flickr, Purdue Housing, Esri. Needs-clearance unless marked otherwise there.
+- `reference/alt/hawkins/sources.txt`: Purdue Housing hero photo (housing.purdue.edu) and Esri World Imagery aerial. Both needs-clearance.
 
 ### dorms-sw (from `docs/alt/dorms-sw.md`)
 
@@ -1013,6 +1014,18 @@ yt-y4eUptrav3Q-fence-banner.jpg | https://www.youtube.com/watch?v=y4eUptrav3Q (t
 14-walk-bollards-lamp-2021.jpg | https://www.purdueexponent.org/campus/4-20-21-snow-photos-harrison-hall/image_7cb56f2a-a213-11eb-9f07-973272453757.html | https://bloximages.newyork1.vip.townnews.com/purdueexponent.org/content/tncms/assets/v3/editorial/7/cb/7cb56f2a-a213-11eb-9f07-973272453757/607f33968842d.image.jpg | Purdue Exponent staff (4/20/2021) | unknown (needs-clearance) | Site furniture outside Harrison: wide concrete walk lined with cylindrical concrete bollards, black steel benches, pole lamp with saucer head, hedges; tower faint at left
 15-elevated-dusk-context-2009.jpg | https://www.flickr.com/photos/9280188@N04/4062110968/ | https://live.staticflickr.com/2687/4062110968_7f466f4129_k.jpg | JFeister, 2009-09-03 | All Rights Reserved (needs-clearance) | Elevated dusk view: Earhart, First Street Towers and Harrison (far right edge); context of the SW residence cluster
 16-archival-2004-sign-entrance.jpg | https://earchives.lib.purdue.edu/digital/collection/pbuildings/id/1117 | https://earchives.lib.purdue.edu/iiif/2/pbuildings:1117/full/!1600,1600/0/default.jpg | Purdue University Libraries, Archives and Special Collections / University News Service, 06/24/2004 | Purdue archives, rights unknown (needs-clearance) | 2004: wing end wall with HARRISON HALL letters and corner window strip, entrance steps and glazed commons at right, hedges, brick-paver landing (same image as e-Archives id 2734)
+```
+
+### hawkins (7 files, 2 needs-clearance)
+
+```text
+hawkins-exterior-housing.jpg
+  https://www.housing.purdue.edu/images/_hero/hawkins-exterior.jpg
+  page: https://www.housing.purdue.edu/my-housing/options/residence-halls/hawkins.html
+  author: Purdue University Housing; licence: needs-clearance (reference only)
+hawkins-aerial-esri-grid.jpg
+  Esri World Imagery tiles (server.arcgisonline.com World_Imagery), world box x140-280 z420-580, 5 px/m, 20 m grid
+  made with reference/alt/tools/aerial.py; licence: needs-clearance (reference only)
 ```
 
 ### heavilon-site (7 files, 7 needs-clearance)

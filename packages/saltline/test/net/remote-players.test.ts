@@ -1,8 +1,9 @@
 /**
  * Remote players and avatars, in Node with fake game services: puppets follow the interpolated
  * views, leave with the roster, take team tints, show attacks, follow the room's move tuning, thin
- * out their animation with distance and stay cheap with 15 players; a GLB avatar picks its clips
- * from the move tuning and frees what it holds.
+ * out their animation with distance and stay cheap with 15 players; nameplates draw under the HUD,
+ * and of plates that overlap only the nearest shows (the others stay, hidden, for test tools); a
+ * GLB avatar picks its clips from the move tuning and frees what it holds.
  */
 import { EventType } from '@folktown/shared/net';
 import { DEFAULT_MOVE_TUNING } from '@folktown/sim/saltline';
@@ -22,7 +23,7 @@ import {
   Vector3,
 } from 'three';
 import { clone } from 'three/examples/jsm/utils/SkeletonUtils.js';
-import { describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import {
   AVATAR_BONES,
   AVATAR_CLIPS,
@@ -32,7 +33,7 @@ import {
   // @ts-expect-error: plain JS module without types.
 } from '../../src/net/avatars.js';
 // @ts-expect-error: plain JS module without types.
-import { createRemotePlayers, TEAM_TINTS } from '../../src/net/remote-players.js';
+import { createRemotePlayers, declutterPlates, TEAM_TINTS } from '../../src/net/remote-players.js';
 
 interface View {
   slot: number;
@@ -128,30 +129,58 @@ interface FakeElement {
   style: Record<string, string>;
   textContent: string;
   children: FakeElement[];
+  parentNode: FakeElement | null;
   appendChild(c: FakeElement): FakeElement;
+  insertBefore(c: FakeElement, ref: FakeElement | null): FakeElement;
   remove(): void;
 }
 
-/** Just enough DOM for the nameplates. */
-function fakeDocument() {
-  const element = (): FakeElement => {
+/** Just enough DOM for the nameplates; with `app`, the page's `#app` holding `#view` and `#ui`. */
+function fakeDocument({ app = false } = {}) {
+  const element = (id = ''): FakeElement => {
     const e: FakeElement = {
-      id: '',
+      id,
       style: {},
       textContent: '',
       children: [],
+      parentNode: null,
       appendChild(c) {
-        e.children.push(c);
+        return e.insertBefore(c, null);
+      },
+      insertBefore(c, ref) {
+        const at = ref ? e.children.indexOf(ref) : -1;
+        e.children.splice(at < 0 ? e.children.length : at, 0, c);
+        c.parentNode = e;
         return c;
       },
       remove() {},
     };
     return e;
   };
-  return { body: element(), createElement: element };
+  const body = element();
+  const ids: Record<string, FakeElement> = {};
+  if (app) {
+    ids.app = body.appendChild(element('app'));
+    ids.app.appendChild(element('view'));
+    ids.ui = ids.app.appendChild(element('ui'));
+  }
+  return {
+    body,
+    createElement: () => element(),
+    getElementById: (id: string) => ids[id] ?? null,
+  };
 }
 
 describe('remote players', () => {
+  // A 1280 × 720 window, for the nameplates.
+  beforeEach(() => {
+    vi.stubGlobal('innerWidth', 1280);
+    vi.stubGlobal('innerHeight', 720);
+  });
+  afterEach(() => {
+    vi.unstubAllGlobals();
+  });
+
   it('draw one puppet per visible seated player, never our own slot', () => {
     const { G } = fakeGame();
     const rp = createRemotePlayers(G, { document: null });
@@ -298,46 +327,101 @@ describe('remote players', () => {
   it('place a nameplate over the head when it first shows and after it hides', () => {
     const { G } = fakeGame();
     const doc = fakeDocument();
-    const g = globalThis as { innerWidth?: number; innerHeight?: number };
-    const size = { innerWidth: g.innerWidth, innerHeight: g.innerHeight };
-    Object.assign(g, { innerWidth: 1280, innerHeight: 720 });
-    try {
-      const rp = createRemotePlayers(G, { document: doc, avatars: headAvatars() });
-      rp.setSelf(0);
-      rp.setRoster([
-        { id: 0, name: 'Me', team: null },
-        { id: 1, name: 'Alpha', team: null },
-      ]);
-      const vs = views(1);
-      vs[1].x = 0;
-      vs[1].z = -8;
-      rp.update(1 / 60, vs);
-      const plate = doc.body.children[0]?.children[0] as FakeElement;
-      expect(plate.textContent).toBe('Alpha');
-      expect(plate.style.display).toBe('block');
-      // The head is straight ahead of the camera, a little below its height.
-      const at = /^translate3d\(([\d.]+)px,([\d.]+)px,0\)/.exec(plate.style.transform ?? '');
-      expect(Number(at?.[1])).toBeCloseTo(640, 0);
-      expect(Number(at?.[2])).toBeGreaterThan(360);
-      expect(Number(at?.[2])).toBeLessThan(380);
+    const rp = createRemotePlayers(G, { document: doc, avatars: headAvatars() });
+    rp.setSelf(0);
+    rp.setRoster([
+      { id: 0, name: 'Me', team: null },
+      { id: 1, name: 'Alpha', team: null },
+    ]);
+    const vs = views(1);
+    vs[1].x = 0;
+    vs[1].z = -8;
+    rp.update(1 / 60, vs);
+    const plate = doc.body.children[0]?.children[0] as FakeElement;
+    expect(plate.textContent).toBe('Alpha');
+    expect(plate.style.display).toBe('block');
+    // The head is straight ahead of the camera, a little below its height.
+    const at = /^translate3d\(([\d.]+)px,([\d.]+)px,0\)/.exec(plate.style.transform ?? '');
+    expect(Number(at?.[1])).toBeCloseTo(640, 0);
+    expect(Number(at?.[2])).toBeGreaterThan(360);
+    expect(Number(at?.[2])).toBeLessThan(380);
 
-      rp.setPlatesVisible(false);
-      rp.update(1 / 60, vs);
-      expect(plate.style.display).toBe('none');
-      plate.style.transform = '';
-      rp.setPlatesVisible(true);
-      rp.update(1 / 60, vs);
-      expect(plate.style.display).toBe('block');
-      expect(plate.style.transform).toMatch(/^translate3d\(640\.0px,/);
+    rp.setPlatesVisible(false);
+    rp.update(1 / 60, vs);
+    expect(plate.style.display).toBe('none');
+    plate.style.transform = '';
+    rp.setPlatesVisible(true);
+    rp.update(1 / 60, vs);
+    expect(plate.style.display).toBe('block');
+    expect(plate.style.transform).toMatch(/^translate3d\(640\.0px,/);
 
-      // Opponents' plates need a clear line of sight.
-      G.physics.raycast = () => ({ dist: 2 }) as never;
-      for (let i = 0; i < 16; i++) rp.update(1 / 60, vs);
-      expect(plate.style.display).toBe('none');
-      rp.dispose();
-    } finally {
-      Object.assign(g, size);
-    }
+    // Opponents' plates need a clear line of sight.
+    G.physics.raycast = () => ({ dist: 2 }) as never;
+    for (let i = 0; i < 16; i++) rp.update(1 / 60, vs);
+    expect(plate.style.display).toBe('none');
+    rp.dispose();
+  });
+
+  it('show only the nearer of two nameplates that overlap on screen', () => {
+    const { G } = fakeGame();
+    const doc = fakeDocument();
+    const rp = createRemotePlayers(G, { document: doc, avatars: headAvatars() });
+    rp.setSelf(0);
+    // Team mates: their plates need no line of sight.
+    rp.setRoster([
+      { id: 0, name: 'Me', team: 0 },
+      { id: 1, name: 'Earhart', team: 0 },
+      { id: 2, name: 'Elliott', team: 0 },
+    ]);
+    const vs = views(2);
+    Object.assign(vs[1], { x: 0, z: -20 });
+    Object.assign(vs[2], { x: 0.3, z: -10 }); // nearer, almost in line
+    const plates = () => doc.body.children[0]?.children ?? [];
+    const shown = () => {
+      rp.update(1 / 60, vs);
+      return plates()
+        .filter((e) => e.style.display === 'block')
+        .map((e) => e.textContent)
+        .sort();
+    };
+    expect(shown()).toEqual(['Elliott']);
+    // Hidden from its first frame, the farther plate still has an element with its name, and
+    // `plateCut` tells test tools why it is hidden.
+    expect(plates().find((e) => e.textContent === 'Earhart')?.style.display).toBe('none');
+    expect([rp.plateCut(1), rp.plateCut(2)]).toEqual([true, false]);
+    vs[1].x = -6; // well to the side
+    expect(shown()).toEqual(['Earhart', 'Elliott']);
+    expect(rp.plateCut(1)).toBe(false);
+    vs[1].x = 0; // back behind
+    expect(shown()).toEqual(['Elliott']);
+    expect(rp.plateCut(1)).toBe(true);
+    // A plate hidden for another reason is not cut; nor is an empty or unknown slot.
+    rp.setPlatesVisible(false);
+    expect(shown()).toEqual([]);
+    expect([1, 2, 3, 99].map((slot) => rp.plateCut(slot))).toEqual([false, false, false, false]);
+    rp.dispose();
+  });
+
+  it('draw nameplates over the 3D view and under the HUD, its panels and the NET panel', () => {
+    const { G } = fakeGame();
+    const doc = fakeDocument({ app: true });
+    const rp = createRemotePlayers(G, { document: doc, avatars: headAvatars() });
+    rp.setSelf(0);
+    rp.setRoster([
+      { id: 0, name: 'Me', team: 0 },
+      { id: 1, name: 'Alpha', team: 0 },
+    ]);
+    const vs = views(1);
+    Object.assign(vs[1], { x: 0, z: -8 });
+    rp.update(1 / 60, vs);
+    // In #app: the view, the plates, then #ui (the HUD, the menus and the match panels); the NET
+    // panel and the status overlays are appended to #app later. With no z-index on the plates'
+    // layer, that order is the stacking order.
+    const app = doc.getElementById('app') as FakeElement;
+    expect(app.children.map((e) => e.id)).toEqual(['view', 'net-plates', 'ui']);
+    expect(app.children[1].style.zIndex).toBeUndefined();
+    expect(app.children[1].children[0]?.textContent).toBe('Alpha');
+    rp.dispose();
   });
 
   it('pose distant players less often', () => {
@@ -384,11 +468,12 @@ describe('remote players', () => {
     rp.dispose();
   });
 
-  it('cost well under the frame budget with 15 players walking', () => {
+  it('cost well under the frame budget with 15 players walking, nameplates on', () => {
     const { G, calls } = fakeGame();
-    const rp = createRemotePlayers(G, { document: null });
+    // Team mates, so every plate in view goes through the declutter.
+    const rp = createRemotePlayers(G, { document: fakeDocument() });
     rp.setSelf(0);
-    rp.setRoster(roster(15));
+    rp.setRoster(roster(15, () => 0));
     const vs = views(15, 20);
     const frames = 600;
     const t0 = performance.now();
@@ -404,10 +489,76 @@ describe('remote players', () => {
       rp.update(1 / 60, vs);
     }
     const perFrame = (performance.now() - t0) / frames;
-    console.log(`remote players: ${perFrame.toFixed(3)} ms/frame (15 players, Node)`);
+    console.log(`remote players: ${perFrame.toFixed(3)} ms/frame (15 players with plates, Node)`);
     expect(perFrame).toBeLessThan(2);
     expect(calls.filter((c) => c[0] === 'emit' && c[1] === 'enemy:step').length).toBeGreaterThan(0);
     rp.dispose();
+  });
+});
+
+describe('nameplate declutter', () => {
+  /** A 50 × 15 px plate whose box's bottom centre is at (x, y), for a player `d` m away. */
+  const plate = (x: number, y: number, d: number, cut = false) => ({
+    x,
+    y,
+    w: 50,
+    h: 15,
+    d2: d * d,
+    cut,
+  });
+  /** Runs the declutter over every plate; returns which show. */
+  const shows = (...plates: ReturnType<typeof plate>[]) => {
+    declutterPlates(
+      plates,
+      plates.map((_, i) => i),
+      plates.length,
+    );
+    return plates.map((p) => !p.cut);
+  };
+
+  it('show only the nearer of two overlapping plates, whichever comes first', () => {
+    expect(shows(plate(640, 360, 20), plate(650, 362, 10))).toEqual([false, true]);
+    expect(shows(plate(650, 362, 10), plate(640, 360, 20))).toEqual([true, false]);
+  });
+
+  it('count plates that nearly touch as overlapping, and keep plates that are clear', () => {
+    // Side by side: 2 px apart, then 4.
+    expect(shows(plate(600, 360, 10), plate(652, 360, 20))).toEqual([true, false]);
+    expect(shows(plate(600, 360, 10), plate(654, 360, 20))).toEqual([true, true]);
+    // One above the other: 2 px apart, then 4.
+    expect(shows(plate(640, 360, 10), plate(640, 343, 20))).toEqual([true, false]);
+    expect(shows(plate(640, 360, 10), plate(640, 341, 20))).toEqual([true, true]);
+  });
+
+  it('let a hidden plate hide nothing', () => {
+    // The nearest covers the middle one, which covers the farthest: the farthest still shows.
+    const row = shows(plate(600, 360, 10), plate(640, 360, 20), plate(680, 360, 30));
+    expect(row).toEqual([true, false, true]);
+  });
+
+  it('bring a hidden plate back only once it is well clear, so it does not flicker', () => {
+    const near = plate(600, 360, 10);
+    const far = plate(652, 360, 20);
+    const order = [0, 1];
+    const hidden = (x: number) => {
+      far.x = x;
+      declutterPlates([near, far], order, 2);
+      return far.cut;
+    };
+    expect(hidden(652)).toBe(true); // 2 px apart
+    expect(hidden(656)).toBe(true); // 6 px: not yet
+    expect(hidden(661)).toBe(false); // 11 px: back
+    expect(hidden(656)).toBe(false); // 6 px: stays
+    expect(hidden(652)).toBe(true);
+  });
+
+  it('sort the slots nearest first and show a plate that nothing nearer covers', () => {
+    const plates = [plate(100, 100, 30), plate(400, 100, 10, true), plate(700, 100, 20)];
+    const order = new Uint8Array(16);
+    order.set([0, 1, 2]);
+    declutterPlates(plates, order, 3);
+    expect([...order.subarray(0, 3)]).toEqual([1, 2, 0]);
+    expect(plates.map((p) => p.cut)).toEqual([false, false, false]);
   });
 });
 

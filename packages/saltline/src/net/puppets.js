@@ -96,15 +96,14 @@ export function createPuppetFactory(G, { onStep = null } = {}) {
       crouch: 0,
       ads: 0,
       ready: 0.85,
-      weapon: 0,
       aimPitch: 0,
       gait: 0,
       gaitAmt: 0,
       recoil: 0,
       flinch: 0,
-      dieT: -1,
-      dieDir: -1,
-      dieSide: 0.25,
+      downT: -1,
+      downDir: -1,
+      downSide: 0.25,
       tilt: 0,
       roll: 0,
       drop: 0,
@@ -115,7 +114,8 @@ export function createPuppetFactory(G, { onStep = null } = {}) {
        *
        * @param {{ x: number, y: number, z: number, yaw: number, pitch: number,
        *   crouch: boolean | number, ads: boolean | number, weapon: number, alive: boolean,
-       *   vx?: number, vz?: number }} s  `x, y, z` are the feet.
+       *   vx?: number, vz?: number }} s  `x, y, z` are the feet. The figure always holds its
+       *   primary, so `weapon` is unused.
        */
       setPose(s, k = 0, full = true) {
         const x = s.x;
@@ -126,7 +126,7 @@ export function createPuppetFactory(G, { onStep = null } = {}) {
           P.alive = alive;
           if (alive) revive();
           else {
-            P.dieT = 0;
+            P.downT = 0;
             P.ready = Math.min(P.ready, 0.4);
           }
         }
@@ -140,7 +140,6 @@ export function createPuppetFactory(G, { onStep = null } = {}) {
           P.last.set(x, y, z);
           P.has = true;
           P.yaw = s.yaw;
-          P.weapon = s.weapon | 0;
           P.t += k;
           if (P.alive) {
             const sp = Math.hypot(P.vel.x, P.vel.z);
@@ -169,8 +168,8 @@ export function createPuppetFactory(G, { onStep = null } = {}) {
         if (Number.isFinite(fromYaw)) {
           // > 0: the source is in front, so the body falls backward
           const f = Math.cos(fromYaw - P.yaw);
-          P.dieDir = f >= 0 ? -1 : 1;
-          if (lethal) P.dieSide = Math.sin(fromYaw * 7.3 + P.yaw) * 0.4;
+          P.downDir = f >= 0 ? -1 : 1;
+          if (lethal) P.downSide = Math.sin(fromYaw * 7.3 + P.yaw) * 0.4;
         }
       },
       muzzle(out) {
@@ -192,7 +191,7 @@ export function createPuppetFactory(G, { onStep = null } = {}) {
     };
 
     function revive() {
-      P.dieT = -1;
+      P.downT = -1;
       P.tilt = 0;
       P.roll = 0;
       P.drop = 0;
@@ -206,17 +205,17 @@ export function createPuppetFactory(G, { onStep = null } = {}) {
     // Knocked down: the knees buckle, then the body tips over (createBot's U without the sink,
     // events or position).
     function knockDown(k) {
-      if (P.dieT < 0) return;
-      P.dieT += k;
-      const t = P.dieT;
+      if (P.downT < 0) return;
+      P.downT += k;
+      const t = P.downT;
       if (onStep && t > 0.8 && t - k <= 0.8) onStep(P, 5, true);
       if (t < 2.5) {
         const buckle = ease(0, 0.35, t);
         const fall = ease(0.12, 0.8, t);
         const bounce = t > 0.8 ? Math.sin((t - 0.8) * 14) * Math.exp(-(t - 0.8) * 6) * 0.06 : 0;
         P.crouch = buckle * (1 - fall * 0.6);
-        P.tilt = P.dieDir * (1.42 * fall + bounce);
-        P.roll = P.dieSide * fall;
+        P.tilt = P.downDir * (1.42 * fall + bounce);
+        P.roll = P.downSide * fall;
         P.drop = fall * 0.32;
         P.aimPitch += (-0.6 - P.aimPitch) * (1 - Math.exp(-4 * k));
         P.ready *= Math.exp(-3 * k);
@@ -277,7 +276,7 @@ export function createPuppetFactory(G, { onStep = null } = {}) {
       bones.head.rotation.set(
         -P.aimPitch * 0.6 - worldPitch * 0.8 + (P.alive ? 0 : 0.5),
         0,
-        P.alive ? 0 : P.dieSide * 0.4,
+        P.alive ? 0 : P.downSide * 0.4,
       );
     }
 

@@ -126,6 +126,32 @@ describe('online puppets', () => {
     expect(ahead).toBeGreaterThan(0.4);
     factory.dispose();
   });
+
+  it('fall away from a lethal hit, and stand again back in play', () => {
+    let crashes = 0;
+    const factory = createPuppetFactory(G, {
+      onStep: (_p: unknown, _speed: number, crash: boolean) => {
+        if (crash) crashes += 1;
+      },
+    });
+    const puppet = factory.create();
+    const down = { ...at, crouch: false, alive: false };
+    for (const [from, way] of [
+      [at.yaw, -1], // hit from in front: backward
+      [at.yaw + Math.PI, 1], // from behind: forward
+    ] as const) {
+      settle(puppet, false);
+      expect(puppet.root.rotation.x).toBe(0);
+      puppet.hit(from, true);
+      for (let i = 0; i < 120; i++) puppet.setPose(down, 1 / 60, true);
+      expect(puppet.root.rotation.x * way).toBeGreaterThan(1.3);
+      expect(Math.abs(puppet.root.rotation.z)).toBeGreaterThan(0.05); // and a little sideways
+    }
+    expect(crashes).toBe(2); // the body hits the ground once each time
+    settle(puppet, false);
+    expect(Math.abs(puppet.root.rotation.x) + Math.abs(puppet.root.rotation.z)).toBe(0);
+    factory.dispose();
+  });
 });
 
 interface Puppet {
@@ -133,6 +159,7 @@ interface Puppet {
   headPos: Vector3;
   rig: { bones: Record<string, Object3D> };
   setPose(state: object, dt: number, full: boolean): void;
+  hit(fromYaw: number, lethal?: boolean): void;
   muzzle(out: Vector3): Vector3;
   dispose(): void;
 }

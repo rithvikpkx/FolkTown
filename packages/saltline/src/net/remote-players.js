@@ -7,7 +7,9 @@
  * - every root is placed every frame, but bones are re-posed every frame only within 25 m, every
  *   2nd frame to 60 m, every 4th beyond and every 8th off screen (slots are staggered);
  * - a nameplate writes its style only when it moves half a pixel or shows or hides;
- * - the line-of-sight test for opponents' nameplates runs for one slot per frame.
+ * - the line-of-sight test for opponents' nameplates runs for one slot per frame;
+ * - the nameplate declutter (`declutterPlates`) sorts and compares at most 15 boxes, each name
+ *   measured once, and allocates nothing.
  * `msPerFrame` is the measured cost of `update`, smoothed.
  */
 import { EventType, MAX_PLAYERS } from '@folktown/shared/net';
@@ -24,6 +26,15 @@ const FAR2 = AVATAR_FAR_M * AVATAR_FAR_M;
 const STEP2 = 40 * 40;
 const PLATE_TEAM_M = 120;
 const PLATE_OTHER_M = 40;
+// Nameplate boxes, for the declutter: the plates' face, their height (12 px at line-height 1.2,
+// rounded up), a glyph's width when there is no canvas to measure names with, the gap under which
+// two plates count as overlapping (it takes in the text shadow) and the wider gap a plate hidden by
+// the declutter needs before it shows again.
+const PLATE_FONT = '600 12px system-ui, sans-serif';
+const PLATE_H_PX = 15;
+const PLATE_CHAR_PX = 7;
+const PLATE_GAP_PX = 3;
+const PLATE_RESHOW_PX = 10;
 // A remote attack looks like a single-player bot's (enemies.js createBot): the ray's range, the
 // tracer's length when it hits nothing, the tracer, the muzzle flash and the light flash.
 const ATTACK_RANGE_M = 200;
@@ -31,6 +42,48 @@ const MISS_M = 120;
 const TRACER = { color: 0xffc070, speed: 300, width: 0.028 };
 const MUZZLE_FLASH = { scale: 0.75 };
 const LIGHT_FLASH = { color: 0xffb060, intensity: 18, distance: 6, seconds: 0.04 };
+
+/**
+ * Nameplate declutter. Two plates whose boxes overlap, or come within PLATE_GAP_PX, read as one
+ * word, so of plates that would, only the nearest shows. A plate hidden by the declutter shows
+ * again only once it is PLATE_RESHOW_PX clear of every plate shown nearer, so one on the edge
+ * doesn't flicker; a hidden plate hides nothing.
+ *
+ * Sorts `order[0, n)` nearest first and sets those plates' `cut` (true: keep it hidden). With at
+ * most 15 plates that is an insertion sort and up to 105 box tests; nothing is allocated.
+ *
+ * @param {{ x: number, y: number, w: number, h: number, d2: number, cut: boolean }[]} plates  By
+ *   slot: the box's bottom centre (px), its size (px), the squared distance to the player and
+ *   whether the declutter hid the plate last frame.
+ * @param {Uint8Array | number[]} order  `order[0, n)`: the slots whose plates want to show.
+ * @param {number} n
+ */
+export function declutterPlates(plates, order, n) {
+  for (let i = 1; i < n; i++) {
+    const k = order[i];
+    const d2 = plates[k].d2;
+    let j = i - 1;
+    while (j >= 0 && plates[order[j]].d2 > d2) {
+      order[j + 1] = order[j];
+      j -= 1;
+    }
+    order[j + 1] = k;
+  }
+  for (let i = 0; i < n; i++) {
+    const a = plates[order[i]];
+    const gap = a.cut ? PLATE_RESHOW_PX : PLATE_GAP_PX;
+    let cut = false;
+    for (let j = 0; j < i && !cut; j++) {
+      const b = plates[order[j]];
+      cut =
+        !b.cut &&
+        Math.abs(a.x - b.x) < (a.w + b.w) / 2 + gap &&
+        a.y - a.h < b.y + gap &&
+        b.y - b.h < a.y + gap;
+    }
+    a.cut = cut;
+  }
+}
 
 /**
  * @param {object} G  The game (`window.__G`): scene, camera, physics, fx, render, events, mats.
@@ -58,6 +111,8 @@ export function createRemotePlayers(G, options = {}) {
     shown: false,
     px: Number.NaN,
     py: Number.NaN,
+    // The plate's box this frame, for declutterPlates.
+    tag: { x: 0, y: 0, w: 0, h: PLATE_H_PX, d2: 0, cut: false },
     muzzle: new Vector3(),
     pose: { x: 0, y: 0, z: 0, yaw: 0, pitch: 0, crouch: false, ads: false, weapon: 0, alive: true },
   }));
@@ -68,6 +123,8 @@ export function createRemotePlayers(G, options = {}) {
   const eye = new Vector3();
   const dir = new Vector3();
   const end = new Vector3();
+  const tags = slots.map((s) => s.tag);
+  const order = new Uint8Array(MAX_PLAYERS);
   let move = DEFAULT_MOVE_TUNING;
   let layer = null;
   let platesOn = true;
@@ -76,6 +133,7 @@ export function createRemotePlayers(G, options = {}) {
   let frame = 0;
   let ms = 0;
   let drawn = 0;
+  let measure; // undefined until a name is measured; then a canvas context, or null without one
 
   function onStep(p, speed, crash) {
     const c = G.camera.position;
@@ -90,6 +148,15 @@ export function createRemotePlayers(G, options = {}) {
 
   function plateColor(team) {
     return team === 0 || team === 1 ? TEAM_CSS[team] : '#ffffff';
+  }
+
+  /** A plate's width for a name, px: measured in the plates' face on a canvas, else estimated. */
+  function plateWidth(name) {
+    if (measure === undefined) {
+      measure = doc?.createElement('canvas').getContext?.('2d') ?? null;
+      if (measure) measure.font = PLATE_FONT;
+    }
+    return measure ? measure.measureText(name).width : name.length * PLATE_CHAR_PX;
   }
 
   function spawn(s) {
@@ -109,6 +176,9 @@ export function createRemotePlayers(G, options = {}) {
     s.shown = false;
   }
 
+  // In #app just before #ui, with no z-index: the plates draw over the 3D view (#view) and under
+  // the HUD, the menus and the match panels in #ui and whatever #app gets after it (the NET panel,
+  // the status veil and toasts). Without #ui, on the body.
   function plateLayer() {
     if (layer || !doc?.body) return layer;
     layer = doc.createElement('div');
@@ -118,9 +188,10 @@ export function createRemotePlayers(G, options = {}) {
       inset: '0',
       pointerEvents: 'none',
       overflow: 'hidden',
-      zIndex: '4',
     });
-    doc.body.appendChild(layer);
+    const ui = doc.getElementById?.('ui');
+    if (ui?.parentNode) ui.parentNode.insertBefore(layer, ui);
+    else doc.body.appendChild(layer);
     return layer;
   }
 
@@ -132,7 +203,8 @@ export function createRemotePlayers(G, options = {}) {
       left: '0',
       top: '0',
       display: 'none',
-      font: '600 12px/1.2 system-ui, sans-serif',
+      font: PLATE_FONT,
+      lineHeight: '1.2',
       whiteSpace: 'nowrap',
       textShadow: '0 1px 2px #000, 0 0 3px #000',
       willChange: 'transform',
@@ -154,10 +226,18 @@ export function createRemotePlayers(G, options = {}) {
     }
     // Written as "not within half a pixel" so the NaN that follows a show or hide always writes.
     if (on && !(Math.abs(x - s.px) <= 0.5 && Math.abs(y - s.py) <= 0.5)) {
-      el.style.transform = `translate3d(${x.toFixed(1)}px,${y.toFixed(1)}px,0) translate(-50%,-100%)`;
+      const tx = x.toFixed(1);
+      const ty = y.toFixed(1);
+      el.style.transform = `translate3d(${tx}px,${ty}px,0) translate(-50%,-100%)`;
       s.px = x;
       s.py = y;
     }
+  }
+
+  /** Hide a plate that doesn't want to show this frame, and forget that the declutter hid it. */
+  function hidePlate(s) {
+    if (s.shown) showPlate(s, false);
+    s.tag.cut = false;
   }
 
   function attack(s, r, n) {
@@ -203,6 +283,7 @@ export function createRemotePlayers(G, options = {}) {
           s.seated = true;
           if (s.name !== e.name) {
             s.name = e.name;
+            s.tag.w = plateWidth(e.name);
             if (s.plate) s.plate.textContent = e.name;
           }
           s.team = e.team ?? null;
@@ -238,8 +319,8 @@ export function createRemotePlayers(G, options = {}) {
     },
 
     /**
-     * The room's tuning (`client.tuning`, from the welcome): attacks are traced from its eye heights,
-     * and the avatars follow its move tuning. Pass null for the defaults.
+     * The room's tuning (`client.tuning`, from the welcome): attacks are traced from its eye
+     * heights, and the avatars follow its move tuning. Pass null for the defaults.
      *
      * @param {{ move: { standEye: number, crouchEye: number } } | null} tuning
      */
@@ -266,12 +347,13 @@ export function createRemotePlayers(G, options = {}) {
       const h = globalThis.innerHeight || 1;
       const losSlot = frame % MAX_PLAYERS;
       drawn = 0;
+      let wanted = 0;
       for (let i = 0; i < MAX_PLAYERS; i++) {
         const s = slots[i];
         const r = remotes[i];
         if (i === self || !s.seated || !r?.visible) {
           if (s.p) s.p.root.visible = false;
-          if (s.shown) showPlate(s, false);
+          hidePlate(s);
           continue;
         }
         if (s.p && s.gen !== av.generation) drop(s);
@@ -305,13 +387,13 @@ export function createRemotePlayers(G, options = {}) {
         if (r.attacks > 0 && r.inPlay) attack(s, r, Math.min(3, r.attacks));
 
         if (!platesOn || !doc || !r.inPlay) {
-          if (s.shown) showPlate(s, false);
+          hidePlate(s);
           continue;
         }
         const mate = myTeam !== null && s.team === myTeam;
         const max = mate ? PLATE_TEAM_M : PLATE_OTHER_M;
         if (d2 > max * max) {
-          if (s.shown) showPlate(s, false);
+          hidePlate(s);
           continue;
         }
         if (!mate && i === losSlot) {
@@ -326,7 +408,25 @@ export function createRemotePlayers(G, options = {}) {
         v.copy(p.headPos).project(cam);
         const on =
           (mate || s.los) && v.z > -1 && v.z < 1 && Math.abs(v.x) < 1.1 && Math.abs(v.y) < 1.1;
-        showPlate(s, on, (v.x * 0.5 + 0.5) * w, (0.5 - v.y * 0.5) * h);
+        if (!on) {
+          hidePlate(s);
+          continue;
+        }
+        const t = s.tag;
+        t.x = (v.x * 0.5 + 0.5) * w;
+        t.y = (0.5 - v.y * 0.5) * h;
+        t.d2 = d2;
+        order[wanted] = i;
+        wanted += 1;
+      }
+      // Of the plates that want to show, any that overlaps a nearer one stays hidden (`plateCut`).
+      // It keeps an element with its name, so test tools can still find it.
+      declutterPlates(tags, order, wanted);
+      for (let k = 0; k < wanted; k++) {
+        const s = slots[order[k]];
+        const t = s.tag;
+        if (t.cut && !s.plate) plateFor(s);
+        showPlate(s, !t.cut, t.x, t.y);
       }
       const cost = performance.now() - t0;
       ms += (cost - ms) * 0.05;
@@ -343,6 +443,14 @@ export function createRemotePlayers(G, options = {}) {
     /** The puppet for a slot, if any (tests, match screens). */
     puppet(slot) {
       return slots[slot]?.p ?? null;
+    },
+    /**
+     * Whether the declutter hid a slot's nameplate on the last update: the plate would show, but
+     * a nearer player's plate overlaps it. Its element stays in #net-plates, hidden, with the
+     * name. False for a plate that shows or is hidden for another reason. For test tools.
+     */
+    plateCut(slot) {
+      return slots[slot]?.tag.cut === true;
     },
 
     dispose() {

@@ -451,6 +451,27 @@ Reference photographs are not shipped. They are only used for modelling and the 
 | `det-concrete.jpg` | https://ambientcg.com/view?id=Concrete042A | ambientCG (Lennart Demes) | CC0 |
 | `det-asphalt.jpg` | https://ambientcg.com/view?id=Asphalt026C | ambientCG (Lennart Demes) | CC0 |
 
+### athletics (from `docs/alt/athletics.md`)
+
+All references are photographs used for modelling reference only (not shipped as textures unless noted).
+
+| File | Source | Author | Licence |
+|---|---|---|---|
+| ross-ade/commons-c034.jpg | https://commons.wikimedia.org/wiki/File:NightBlockP.JPG | Ezipper | Public domain |
+| ross-ade/commons-c036.jpg | https://commons.wikimedia.org/wiki/File:Ross-Ade_Stadium.jpg | Lectrician2 | CC BY-SA 4.0 |
+| ross-ade/commons-c038.jpg | https://commons.wikimedia.org/wiki/File:RossAde.JPG | Tstuddud at English Wikipedia | Public domain |
+| ross-ade/commons-ross-01.jpg | https://commons.wikimedia.org/wiki/File:Ross-Ade_stadium.jpg | Qsthomson | CC BY-SA 3.0 |
+| ross-ade/ps-ross-p01…p17.jpg | https://purduesports.com/facilities/ross-ade-stadium | Purdue Athletics | needs-clearance |
+| mackey/commons-mackey-01.jpg, 02.jpg | https://commons.wikimedia.org/wiki/File:Mackey_Arena_Purdue_University_2016_01.jpg (and _02) | Julian Herzog | CC BY 4.0 |
+| mackey/commons-mackey-04.jpg | https://commons.wikimedia.org/wiki/File:MackeyA.jpg | Family guy85 at English Wikipedia | Public domain |
+| mackey/ps-mackey-p00…p24.jpg | https://purduesports.com/facilities/mackey-arena | Purdue Athletics | needs-clearance |
+| mackey/ps-holloway-p00.jpg | https://purduesports.com/facilities/holloway-gymnasium | Purdue Athletics | needs-clearance |
+| kozuch/ps-mollenkopf-p00.jpg | https://purduesports.com/facilities/mollenkopf-athletic-center | Purdue Athletics | needs-clearance |
+| lambert/commons-lambert-01.jpg | https://commons.wikimedia.org/wiki/File:Purdue_fieldhouse_and_gymnasium,_Purdue_University,_West_Lafayette,_Indiana_(77515).jpg | Tichnor Brothers | Public domain |
+| lambert/ps-lambert-p00.jpg, p01.jpg | https://purduesports.com/facilities/lambert-fieldhouse | Purdue Athletics | needs-clearance |
+
+Geometry and textures for the modules are generated in code (canvas textures); no external models or texture files are shipped yet.
+
 ### context (from `docs/alt/context.md`)
 
 | Asset | Source | Author | Licence |
@@ -760,6 +781,12 @@ w09 https://engineering.purdue.edu/ECN/WebCam/cam91/2025_09_16_08_30.jpg | needs
 22.jpg	https://commons.wikimedia.org/wiki/File:Purdue_Egrfountain_jc.jpg	Geek404	CC BY-SA 3.0	2722x1814
 ```
 
+### kozuch (1 files, 1 needs-clearance)
+
+```text
+ps-mollenkopf-p00.jpg | https://purduesports.com/facilities/mollenkopf-athletic-center | Purdue Athletics | needs-clearance
+```
+
 ### krach (7 files, 6 needs-clearance)
 
 ```text
@@ -777,6 +804,48 @@ sasaki-krach-lobby.jpg	https://www.sasaki.com/wp-content/uploads/2019/10/03-HR_K
 ```text
 01.jpg	https://commons.wikimedia.org/wiki/File:Krannert_School_of_Management.JPG	Amerique	CC BY 3.0	2592x1944
 02.jpg	https://commons.wikimedia.org/wiki/File:Purdue_5.JPG	User:Deepak	CC BY-SA 3.0	640x480
+```
+
+### lambert (3 files, 2 needs-clearance)
+
+```text
+commons-lambert-01.jpg | https://commons.wikimedia.org/wiki/File:Purdue_fieldhouse_and_gymnasium,_Purdue_University,_West_Lafayette,_Indiana_(77515).jpg | Tichnor Brothers, Publisher | Public domain
+ps-lambert-p00.jpg | https://purduesports.com/facilities/lambert-fieldhouse | Purdue Athletics | needs-clearance
+ps-lambert-p01.jpg | https://purduesports.com/facilities/lambert-fieldhouse | Purdue Athletics | needs-clearance
+```
+
+### mackey (29 files, 26 needs-clearance)
+
+```text
+commons-mackey-01.jpg | https://commons.wikimedia.org/wiki/File:Mackey_Arena_Purdue_University_2016_01.jpg | Julian Herzog (Website) | CC BY 4.0
+commons-mackey-02.jpg | https://commons.wikimedia.org/wiki/File:Mackey_Arena_Purdue_University_2016_02.jpg | Julian Herzog (Website) | CC BY 4.0
+commons-mackey-04.jpg | https://commons.wikimedia.org/wiki/File:MackeyA.jpg | Family guy85 at English Wikipedia | Public domain
+ps-holloway-p00.jpg | https://purduesports.com/facilities/holloway-gymnasium | Purdue Athletics | needs-clearance
+ps-mackey-p00.jpg | https://purduesports.com/facilities/mackey-arena | Purdue Athletics | needs-clearance
+ps-mackey-p01.jpg | https://purduesports.com/facilities/mackey-arena | Purdue Athletics | needs-clearance
+ps-mackey-p02.jpg | https://purduesports.com/facilities/mackey-arena | Purdue Athletics | needs-clearance
+ps-mackey-p03.jpg | https://purduesports.com/facilities/mackey-arena | Purdue Athletics | needs-clearance
+ps-mackey-p04.jpg | https://purduesports.com/facilities/mackey-arena | Purdue Athletics | needs-clearance
+ps-mackey-p05.jpg | https://purduesports.com/facilities/mackey-arena | Purdue Athletics | needs-clearance
+ps-mackey-p06.jpg | https://purduesports.com/facilities/mackey-arena | Purdue Athletics | needs-clearance
+ps-mackey-p07.jpg | https://purduesports.com/facilities/mackey-arena | Purdue Athletics | needs-clearance
+ps-mackey-p08.jpg | https://purduesports.com/facilities/mackey-arena | Purdue Athletics | needs-clearance
+ps-mackey-p09.jpg | https://purduesports.com/facilities/mackey-arena | Purdue Athletics | needs-clearance
+ps-mackey-p10.jpg | https://purduesports.com/facilities/mackey-arena | Purdue Athletics | needs-clearance
+ps-mackey-p11.jpg | https://purduesports.com/facilities/mackey-arena | Purdue Athletics | needs-clearance
+ps-mackey-p12.jpg | https://purduesports.com/facilities/mackey-arena | Purdue Athletics | needs-clearance
+ps-mackey-p13.jpg | https://purduesports.com/facilities/mackey-arena | Purdue Athletics | needs-clearance
+ps-mackey-p14.jpg | https://purduesports.com/facilities/mackey-arena | Purdue Athletics | needs-clearance
+ps-mackey-p15.jpg | https://purduesports.com/facilities/mackey-arena | Purdue Athletics | needs-clearance
+ps-mackey-p16.jpg | https://purduesports.com/facilities/mackey-arena | Purdue Athletics | needs-clearance
+ps-mackey-p17.jpg | https://purduesports.com/facilities/mackey-arena | Purdue Athletics | needs-clearance
+ps-mackey-p18.jpg | https://purduesports.com/facilities/mackey-arena | Purdue Athletics | needs-clearance
+ps-mackey-p19.jpg | https://purduesports.com/facilities/mackey-arena | Purdue Athletics | needs-clearance
+ps-mackey-p20.jpg | https://purduesports.com/facilities/mackey-arena | Purdue Athletics | needs-clearance
+ps-mackey-p21.jpg | https://purduesports.com/facilities/mackey-arena | Purdue Athletics | needs-clearance
+ps-mackey-p22.jpg | https://purduesports.com/facilities/mackey-arena | Purdue Athletics | needs-clearance
+ps-mackey-p23.jpg | https://purduesports.com/facilities/mackey-arena | Purdue Athletics | needs-clearance
+ps-mackey-p24.jpg | https://purduesports.com/facilities/mackey-arena | Purdue Athletics | needs-clearance
 ```
 
 ### me (19 files, 0 needs-clearance)
@@ -845,6 +914,26 @@ walc-ref-potter-sw-corner.jpg | copy of reference/hifi-v2/exteriors/walc/05-sout
 
 ```text
 01.jpg	https://commons.wikimedia.org/wiki/File:Rawls_Hall,_Purdue_University.png	Huw Williams (Huwmanbeing)	Public domain	2500x1500
+```
+
+### ross-ade (15 files, 11 needs-clearance)
+
+```text
+commons-c034.jpg | https://commons.wikimedia.org/wiki/File:NightBlockP.JPG | Ezipper | Public domain
+commons-c036.jpg | https://commons.wikimedia.org/wiki/File:Ross-Ade_Stadium.jpg | Lectrician2 | CC BY-SA 4.0
+commons-c038.jpg | https://commons.wikimedia.org/wiki/File:RossAde.JPG | Tstuddud at English Wi | Public domain
+commons-ross-01.jpg | https://commons.wikimedia.org/wiki/File:Ross-Ade_stadium.jpg | Qsthomson | CC BY-SA 3.0
+ps-ross-p01.jpg | https://purduesports.com/facilities/ross-ade-stadium | Purdue Athletics | needs-clearance
+ps-ross-p03.jpg | https://purduesports.com/facilities/ross-ade-stadium | Purdue Athletics | needs-clearance
+ps-ross-p04.jpg | https://purduesports.com/facilities/ross-ade-stadium | Purdue Athletics | needs-clearance
+ps-ross-p06.jpg | https://purduesports.com/facilities/ross-ade-stadium | Purdue Athletics | needs-clearance
+ps-ross-p09.jpg | https://purduesports.com/facilities/ross-ade-stadium | Purdue Athletics | needs-clearance
+ps-ross-p10.jpg | https://purduesports.com/facilities/ross-ade-stadium | Purdue Athletics | needs-clearance
+ps-ross-p12.jpg | https://purduesports.com/facilities/ross-ade-stadium | Purdue Athletics | needs-clearance
+ps-ross-p13.jpg | https://purduesports.com/facilities/ross-ade-stadium | Purdue Athletics | needs-clearance
+ps-ross-p14.jpg | https://purduesports.com/facilities/ross-ade-stadium | Purdue Athletics | needs-clearance
+ps-ross-p15.jpg | https://purduesports.com/facilities/ross-ade-stadium | Purdue Athletics | needs-clearance
+ps-ross-p17.jpg | https://purduesports.com/facilities/ross-ade-stadium | Purdue Athletics | needs-clearance
 ```
 
 ### schwartz-tennis (1 files, 1 needs-clearance)

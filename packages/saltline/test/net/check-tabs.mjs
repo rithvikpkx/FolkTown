@@ -12,15 +12,15 @@
 // nameplate for A must sit over A's head (an
 // opponent's plate shows within 40 m in clear line of sight, a teammate's within 120 m) or be
 // hidden when A is out of range or sight. A's tab closes, which must take A out of B's room, and
-// tab C creates a public free-for-all room through the lobby. Both tabs' round trips are sampled
-// 2.5 s after B's join and at the end: the lowest kept pong must be fast, and every pong over
-// 100 ms must sit behind a main-thread stall as long, as a pong is timed only once the main thread
-// handles it. Once a tab has gone 2 s without a long task after B's join, its smoothed round trip
-// must be fast too within 10 s more. Pongs handled late behind a stall stay out of it, but each tab
-// has its own browser context and so loads cold, and its first frames in the room can run slowly:
-// the netcode takes gaps that close together for a slow device's frame rate, so their pongs count,
-// and the smoothed round trip keeps 0.8 of itself at each pong (one a second). Exits 1 when a
-// check fails.
+// tab C creates a public free-for-all room through the lobby. B's and C's tabs then close as well,
+// so the server frees their seats and a later run on it starts clean. A's and B's round trips are
+// sampled 2.5 s after B's join and at the end: the lowest kept pong must be fast, and every pong
+// over 100 ms must sit behind a main-thread stall as long, as a pong is timed only once the main
+// thread handles it. Once a tab has gone 2 s without a long task after B's join, its smoothed
+// round trip must be fast too within 3 s more. Each tab has its own browser context and so loads
+// cold, and its first frames in the room can hold the join's pongs up: the smoothed round trip
+// starts at the lowest of them, then moves 0.2 of the way to each on-time pong (one a second), and
+// pongs handled late behind a stall stay out of it. Exits 1 when a check fails.
 //
 // With URL=<page>, for example a deployed preview, the tabs open that page instead of serving
 // DIST, and without ?server=, so they reach the game server the build was made for; the nav grid
@@ -40,7 +40,10 @@
 // until it is back, three minutes at most. It passes when the link dropped and came back by itself
 // after every drop; the report gives each drop's close code (1012 for a drain, 1006 for a cut),
 // what the tab showed, how long the rejoin took, whether it kept its room and seat, and its team
-// and score before and after (a restored room keeps them).
+// and score before and after (a restored room keeps them). With WATCH_AFTER=<seconds> the watch
+// ends that long after the tab's latest return instead. At the end the tab leaves as a closing tab
+// does: its pagehide handler sends leave and closes with 1000, and the report notes the phase it
+// left from and the phase it ended in.
 import { spawn } from 'node:child_process';
 import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { createServer } from 'node:http';
@@ -61,13 +64,16 @@ const REMOTE = process.env.URL ?? '';
 const RTT_FAST_MS = REMOTE ? 150 : 50;
 /**
  * How long past a tab's first 2 s without a long task its smoothed round trip may take to come
- * under RTT_FAST_MS, ms: at 0.8 kept per pong, one a second, a 600 ms pong fades below 50 ms.
+ * under RTT_FAST_MS, ms. It starts at the lowest of the join's pongs, so a cold join's slow ones
+ * don't hold it up; this is slack for an on-time pong held up shortly before (0.2 of it counts).
  */
-const RTT_SETTLE_MS = 10_000;
+const RTT_SETTLE_MS = 3_000;
 /** How long a tab may take to load to the lobby, ms. */
 const READY_MS = REMOTE ? 180_000 : 60_000;
 /** With WATCH, how many minutes one tab stays in its room while its link is logged. */
 const WATCH_MIN = Number(process.env.WATCH ?? 0);
+/** With WATCH, seconds the tab stays once back from a drop (0: until WATCH runs out). */
+const WATCH_AFTER_S = Number(process.env.WATCH_AFTER ?? 0);
 const HOLD_MS = 2500;
 const WIDTH = 1280;
 const HEIGHT = 720;
@@ -325,9 +331,10 @@ const NET_STATE = `JSON.stringify({
 const netState = async (tab) => JSON.parse(await tab.ev(NET_STATE));
 
 /**
- * JS giving the tab's round trip, ms: `rtt` is the smoothed one `__net.rtt` shows (seeded by the
- * first pong, then 0.2 of each new one), `minRtt` the lowest of the clock's kept pong samples (its
- * server-time estimate uses that sample) and `samples` the kept ones, oldest first.
+ * JS giving the tab's round trip, ms: `rtt` is the smoothed one `__net.rtt` shows (the lowest of
+ * the join's pongs, then 0.2 of the way to each on-time pong), `minRtt` the lowest of the clock's
+ * kept pong samples (its server-time estimate uses that sample) and `samples` the kept ones,
+ * oldest first.
  */
 const RTT_STATE = `JSON.stringify((() => {
   const c = window.__net?.session?.client?.clock;
@@ -352,9 +359,9 @@ const FAST_RTT = `(window.__net?.rtt ?? Infinity) < ${RTT_FAST_MS}`;
 /**
  * Waits (up to `ms`) until the tab has gone 2 s without a long task, then up to RTT_SETTLE_MS more
  * until its smoothed round trip is under RTT_FAST_MS, and gives its round trip with `settleMs`, how
- * long that second wait took (null if the round trip stayed slow). A pong handled late behind a
- * main-thread stall stays out of the smoothed one, but the pongs of a cold tab's slow first frames
- * count, and the smoothed one forgets them only gradually.
+ * long that second wait took (null if the round trip stayed slow). The smoothed round trip starts
+ * at the lowest of the join's pongs, so a cold tab's slow first frames don't hold it up, and past
+ * the join a pong handled late behind a main-thread stall doesn't move it.
  */
 async function quietRtt(tab, ms) {
   const quiet = Boolean(await until(tab, QUIET, ms));
@@ -789,14 +796,16 @@ async function runTabs(openTab, closeTab, base) {
     jc,
   );
   if (REMOTE) {
-    // Leave both rooms the way a player closing the tab does, not by the browser's exit.
     await sleep(3000);
     report.c.after = await netState(c);
     report.stats.b = await netStats(b);
     report.stats.c = await netStats(c);
-    await closeTab(b);
-    await closeTab(c);
   }
+  // Leave both rooms the way a player closing the tab does, not by the browser's exit (1001, which
+  // holds the seat for a resume), and give the leaves time to go out before Chrome stops.
+  await closeTab(b);
+  await closeTab(c);
+  await sleep(1000);
 }
 
 async function runPerf(openTab, base) {
@@ -944,9 +953,13 @@ async function runWatch(openTab, closeTab, base) {
   await a.ev('(window.__watchMark = 1), 1');
   process.stderr.write(`watching room ${ja.room} seat ${ja.id}\n`);
   const log = [];
-  report.watch = { minutes: WATCH_MIN, log };
+  report.watch = {
+    minutes: WATCH_MIN,
+    ...(WATCH_AFTER_S > 0 ? { after: WATCH_AFTER_S } : {}),
+    log,
+  };
   const t0 = Date.now();
-  const end = t0 + WATCH_MIN * 60_000;
+  let end = t0 + WATCH_MIN * 60_000;
   const down = ['connecting', 'reconnecting', 'unreadable'];
   let last = '';
   let phase = '';
@@ -968,6 +981,10 @@ async function runWatch(openTab, closeTab, base) {
       log.push(entry);
       process.stderr.write(`${JSON.stringify(entry)}\n`);
       if (s.phase !== phase) {
+        // Back from a drop: with WATCH_AFTER the watch ends that long from now.
+        if (s.phase === 'joined' && phase !== '' && WATCH_AFTER_S > 0) {
+          end = now + WATCH_AFTER_S * 1000;
+        }
         phase = s.phase;
         entry.shot = ++shots;
         try {
@@ -1018,7 +1035,19 @@ async function runWatch(openTab, closeTab, base) {
   } catch (err) {
     report.watch.endError = String(err?.message ?? err);
   }
-  // Leave the room the way a player closing the tab does.
+  // Leave the room as a player closing the tab does: the page's pagehide handler sends leave and
+  // closes the socket with 1000. The leave and the close go out before the tab and Chrome close.
+  try {
+    const t = new Date().toISOString();
+    await a.ev(
+      "window.dispatchEvent(new PageTransitionEvent('pagehide', { persisted: false })), 1",
+    );
+    await until(a, "window.__net?.phase !== 'joined'", 3000);
+    report.watch.left = { t, from: phase, phase: await a.ev('window.__net?.phase ?? null') };
+  } catch (err) {
+    report.watch.leftError = String(err?.message ?? err);
+  }
+  await sleep(1500);
   await closeTab(a);
 }
 

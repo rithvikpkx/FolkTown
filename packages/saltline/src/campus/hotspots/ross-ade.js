@@ -480,6 +480,18 @@ export async function build(G = {}, zone = {}) {
       solids.push({ poly: wpoly([[xb - 0.6, z - 0.9], [xb + 0.6, z - 0.9], [xb + 0.6, z + 0.9], [xb - 0.6, z + 0.9]]), topY: Y0 + yt, noProxy: false });
     }
     boxL(NB.steel, xt - 0.6, xt + 0.6, yt - 2.2, yt + 0.2, -60, 60, c.steel, 0.5, { bottom: true });
+    // lattice: horizontal ties at mid height and under the light bar, X bracing in the top bay (fpc photo, p01)
+    {
+      const xa = (y) => xb + (xt - xb) * (y / yt);
+      for (let i = 0; i < 7; i++) {
+        const za_ = -56 + 16 * i, zb_ = za_ + 16;
+        for (const yy of [yt * 0.5, yt - 9]) beam(NB.steel, [xa(yy), yy, za_], [xa(yy), yy, zb_], 0.4, 0.4, c.steel);
+        const ya = yt - 9, yb = yt - 2.2;
+        beam(NB.steel, [xa(ya), ya, za_], [xa(yb), yb, zb_], 0.25, 0.25, c.steel);
+        beam(NB.steel, [xa(yb), yb, za_], [xa(ya), ya, zb_], 0.25, 0.25, c.steel);
+        beam(NB.steel, [xa(yt * 0.5), yt * 0.5, za_], [xa(ya), ya, zb_], 0.22, 0.22, c.steel);
+      }
+    }
     boxL(FB.conc, xt - 0.6, xt + 0.6, yt - 2.2, yt + 0.2, -60, 60, c.steel);
     const r = SC.ledW, uv = uvR(r);
     for (let z = -59; z < 59; z += 4) qn(NB.screen, [xt - 0.62, yt - 2.0, z], [xt - 0.62, yt - 2.0, z + 3.4], [xt - 0.62, yt - 0.4, z + 3.4], [xt - 0.62, yt - 0.4, z], [-1, 0, 0], uv);

@@ -52,6 +52,10 @@ export async function build(G = {}) {
   const Y0 = T ? T.footprintBaseY(RAW) : 6.6;
   const ter = (x, z) => { if (!T) return -0.4; const [X, Z] = F.w(x, z); return T.heightAt(X, Z) - Y0; };
   const W = (p) => F.w(p[0], p[1]);
+  // entrance forecourt: the pavilion opens on a level plaza at floor height (ps-mollenkopf-p00), not under a berm
+  // west of local x -1 the ground belongs to the Boilermaker statue plaza (props-statue, lifted to its own base), so the court stops there
+  const COURT = [[-1, PAV.z1], [PAV.x1 + 6, PAV.z1], [PAV.x1 + 6, PAV.z1 + 16], [-1, PAV.z1 + 16]];
+  if (T && T.flattenPoly) T.flattenPoly(COURT.map(W), Y0, 6);
 
   const M = {
     panel: std({ map: panelTex('#c6ccd1', 0.6), vertexColors: true, roughness: 0.55, metalness: 0.15 }),
@@ -145,6 +149,7 @@ export async function build(G = {}) {
       for (let k = 0; k <= nm; k++) { const x = ba + ((bb - ba) * k) / nm; boxL(NB.char, x - 0.06, x + 0.06, 0.75, 4.6, z1 - 0.12, z1 - 0.02, c.cap, 0.25); }
       boxL(NB.char, ba, bb, 2.45, 2.55, z1 - 0.12, z1 - 0.02, c.cap, 0.25);
     }
+    fillRing(NB.conc, COURT, 0.03, c.w, false, 0.25); // forecourt paving
     // recessed doors in the west bay
     boxL(NB.glass, x0 + 2.6, x0 + 6.4, 0, 3.0, z1 - 0.3, z1 - 0.16, c.w, 0.5, { top: false });
     // west and east ends: brick lower, charcoal above
@@ -230,7 +235,7 @@ export async function build(G = {}) {
   const vx = -262, vz = -790, tx = -226, tz = -846;
   return {
     id: ID, group, terrainAware: true, solids,
-    clear: [RAW], footprints: [RAW], replaces: ['way/128488700'],
+    clear: [RAW, COURT.map(W)], footprints: [RAW], replaces: ['way/128488700'],
     view: { x: vx, z: vz, yaw: Math.atan2(-(tx - vx), -(tz - vz)) },
     update() {},
     stats: { tris: sumTris(NB), trisFar: sumTris(FB), draws: near.children.length, drawsFar: far.children.length, solids: solids.length, Y0, centre: C },

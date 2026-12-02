@@ -202,7 +202,7 @@ export async function build(G) {
   // ---------------------------------------------------------------- ground: lawn, drives, fillets, walks
   K.lawnPoly(CLEAR, { y: 0.03, cell: 2 });
   for (const [x0, x1, lo, hi] of DRIVES) gridFill(B.road, [[x0, lo(x0)], [x1, lo(x1)], [x1, hi(x1)], [x0, hi(x0)]], 0.06, { col: wroad, s: 0.25 });
-  gridFill(B.road, [[HX[0], 531.4], [HX[1], 531.4], [HX[1], 598.3], [HX[0], 598.3]], 0.06, { col: wroad, s: 0.25 }); // Hort Dr
+  gridFill(B.road, [[HX[0], 531.4], [HX[1], 531.4], [HX[1], 598.3], [-85.0, 598.3], [-85.0, 592.6], [HX[0], 590.8]], 0.06, { col: wroad, s: 0.25 }); // Hort Dr: narrows to -85.0..-75.4 south of the mall's south walk crossing (tree lawn x -90..-85), matching nelson.js
   gridFill(B.road, [[-30.3, zN(-30.3) - 0.3], [-24.3, zN(-24.3) - 0.3], [-24.3, en(-24.3)], [-30.3, en(-30.3)]], 0.06, { col: wroad, s: 0.25 }); // AGAD service drive
   const FIL = [[HX[0], WN[0], -1, -1, 3], [HX[0], WN[1], -1, 1, 4.5], [HX[0], WS[0], -1, -1, 4.5], [HX[0], WS[1], -1, 1, 3],
     [HX[1], en(HX[1]), 1, -1, 3], [HX[1], en(HX[1]) + ENW, 1, 1, 3], [HX[1], es(HX[1]), 1, -1, 3], [HX[1], es(HX[1]) + ESW, 1, 1, 3],
@@ -228,7 +228,7 @@ export async function build(G) {
     for (const f of [0.5, 0.25, 0.75]) for (let x = xa; x < xb - 4.6; x += 4.6) if (R() < (f === 0.5 ? 0.8 : 0.4)) { const z = (q) => lo(q) + (hi(q) - lo(q)) * f; seal([x, z(x)], [x + 4.6, z(x + 4.6)], 0.22); }
     for (let k = 0; k < 6; k++) { const x = xa + R() * (xb - xa - 6), z = lo(x) + 1 + R() * (hi(x) - lo(x) - 2); seal([x, z], [x + 2 + R() * 4, z + (R() - 0.5) * 3], 0.2); }
   }
-  for (let z = 532.5; z < ZS; z += 4.6) if (R() < 0.75) seal([HX[0] + 0.1, z], [HX[1] - 0.1, z]);
+  for (let z = 532.5; z < ZS - 1; z += 4.6) if (R() < 0.35) { const z2 = z + (R() - 0.5) * 2; seal([(z > 590.5 ? -85.0 : HX[0]) + 0.1, z], [HX[1] - 0.1, z2], 0.3); }
   seal([(HX[0] + HX[1]) / 2, 532], [(HX[0] + HX[1]) / 2, 597.5]);
   const zebra = (x, z0, z1) => { for (let z = z0 + 0.45; z + 0.5 < z1 - 0.2; z += 1.1) quadUp(B.paint, [x - 1.5, z], [x + 1.5, z], [x + 1.5, z + 0.5], [x - 1.5, z + 0.5], 0.075, 1, WH); };
   zebra(UX, WN[0], WN[1]); zebra(UX, WS[0], WS[1]); zebra(MX, en(MX), en(MX) + ENW); zebra(MX - 0.4, es(MX - 0.4), es(MX - 0.4) + ESW);
@@ -239,7 +239,7 @@ export async function build(G) {
   const rev = (a) => a.slice().reverse();
   curb([[-156.3, WN[0]], fil(0)[0]]); curb(fil(0), B.yellow); curb([fil(0).at(-1), [HX[0], 531.6]]);
   curb(rev(fil(8))); curb([fil(8)[0], fil(1)[0]]); curb(fil(1), B.yellow); curb([fil(1).at(-1), fil(2).at(-1)]); curb(rev(fil(2)), B.yellow); curb([fil(2)[0], fil(9)[0]]); curb(fil(9));
-  curb([[-156.3, WS[1]], fil(3)[0]]); curb(fil(3), B.yellow); curb([fil(3).at(-1), [HX[0], ZS + 0.3]]);
+  curb([[-156.3, WS[1]], fil(3)[0]]); curb(fil(3), B.yellow); curb([fil(3).at(-1), [HX[0], 590.8], [-85.0, 592.6], [-85.0, ZS + 0.3]]);
   curb([[HX[1], 531.6], fil(4).at(-1)]); curb(rev(fil(4)), B.yellow); curb([fil(4)[0], [-30.6, en(-30.6)]]); curb([[-24.0, en(-24.0)], [20.3, en(20.3)]]);
   curb([[-30.6, en(-30.6)], [-30.6, en(-30.6) - 0.6]]); curb([[-24.0, en(-24.0)], [-24.0, en(-24.0) - 0.6]]);
   curb([[20.3, en(20.3) + ENW], fil(5)[0]]); curb(fil(5), B.yellow); curb([fil(5).at(-1), fil(6).at(-1)]); curb(rev(fil(6)), B.yellow); curb([fil(6)[0], [20.3, es(20.3)]]);

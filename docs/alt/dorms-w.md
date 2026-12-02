@@ -38,7 +38,7 @@ Every module has a far LOD (FAR 250 m, under 600 tris), solids, a `view` for fas
 
 | id | world centre | view | near tris | far tris | draws (far) | replaces |
 |---|---|---|---|---|---|---|
-| `meredith` | (-783, 108) | (-700, 108) | 25.2k | 119 | 21 (4) | way/128488696 |
+| `meredith` | (-783, 108) | (-700, 108) | 27.7k | 119 | 21 (4) | way/128488696 |
 
 **What was built.**
 - **Plan.** The X plan follows the GIS ring: a hub C of three-storey bars around the one-storey dining block (1Bowl / Sushi Boss), plus four 13 m diagonal wings.
@@ -53,7 +53,29 @@ Every module has a far LOD (FAR 250 m, under 600 tris), solids, a `view` for fas
 - The west face of the hub, the dining block's west storefront and the NW and SW wing faces are known only from 1950s aerials, so they are built to the same rhythm.
 - Window counts per wing face are estimated.
 
-## Meredith South, First Street Towers, Fowler, Hanley
+## Meredith South (2020)
+
+| id | world centre | view | near tris | far tris | draws (far) | replaces |
+|---|---|---|---|---|---|---|
+| `meredith-south` | (-773, 190) | (-773, 236) | 33k | 155 | 23 (5) | way/859157050 |
+
+**What was built.**
+- **Massing.** A 148 m bar along First St in three height blocks: west G+7, middle G+6, east G+5. Ground floor 4.8 m, upper floors 3.05 m. The east block's north face angles to follow the OSM ring. A 7 m breezeway is open at grade under a seven-storey glass bridge, with a precast-framed glass stair/lounge tower east of it.
+- **Facades.** Dark red-brown running-bond brick with paired casements on 3.1 m centres, precast sills and corbelled darker brick heads. A precast cap band runs over a ground floor of banded brick and green-tinted storefronts. Silver metal coping.
+- **Strip windows.** Wide two-light strip windows run up the south faces either side of the breezeway (ms-12), with a narrow strip on the west end (ms-04).
+- **Glass bays.** Stacked glass lounge bays with white floor bands: SW corner, the east block's SW corner (a storey above it) and the SE end over the colonnade.
+- **SE corner.** The ground floor is recessed behind round white columns. A café plaza in front has tables, chairs, planters and benches.
+- **Roof.** White membrane with ribbed light-grey mechanical screens around rooftop units on each block (positions from the 2023 ortho), brick penthouses and vents.
+- **Grounds.** Two "MEREDITH RESIDENCE HALL SOUTH" monument signs, shrub beds, bike racks (SW cluster and breezeway) and lamps. Walks and trees are clipped to a rectangle so the module's bounding box stays under the loader's 160 m diagonal.
+
+**References.** `reference/alt/meredith-south/` holds 25 images (sources.txt, notes.md): the SE corner, the west end, the breezeway, sign, brick and window detail, north faces under construction and roof panoramas, plus the 2023 IndianaMap ortho in `data/raw/alt-dorms-w/`. The comparison rounds are `msouth-*.jpg`.
+
+**Gaps.**
+- The north face is known only from construction photos, so the finished doors and landscaping are assumed.
+- The middle block's storey count (G+6) and the east end above the colonnade are estimated.
+- The lounges seen through the glass have no interiors.
+
+## First Street Towers, Fowler, Hanley
 
 These are in progress. Notes will be added as each lands. The FST and Fowler/Hanley builders keep working notes in `docs/alt/dorms-w-fst.md` and `docs/alt/dorms-w-fh.md`.
 

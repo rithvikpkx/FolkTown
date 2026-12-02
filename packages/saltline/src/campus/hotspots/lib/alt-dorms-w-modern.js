@@ -58,7 +58,7 @@ export function facade(K, f, sp) {
   const fr = sp.frame ?? B.sash, tint = sp.win?.tint ?? [0.24, 0.28, 0.32];
   for (const [s0, y, s1, y1, bs] of wins) {
     const ww = s1 - s0, cols = bs ? 2 : sp.win?.cols ?? (ww > 1.4 ? 2 : 1), rows = bs ? [] : (sp.win?.rows ?? [0.5]).map((t) => y + (y1 - y) * t);
-    K.win(f, s0, y, s1, y1, { dep: sp.win?.dep ?? 0.16, reveal: sp.reveal ?? B.brick, frame: fr, fw: 0.07, fd: 0.04, cols, rows, flatFrame: true, tint, blinds: sp.win?.blinds ?? 0.45 });
+    K.win(f, s0, y, s1, y1, { dep: sp.win?.dep ?? 0.16, reveal: sp.reveal ?? B.brick, frame: fr, fw: sp.win?.fw ?? 0.07, fd: sp.win?.fd ?? 0.04, cols, rows, flatFrame: true, tint, blinds: sp.win?.blinds ?? 0.45 });
     if (sp.win?.sillStone !== false && !bs) K.blk(sp.sillBuf ?? B.precast, f, s0 - 0.05, y - 0.08, s1 + 0.05, y, -0.02, 0.06);
   }
   for (const [ya, yb2, o] of sp.bands ?? []) K.blk(sp.bandBuf ?? B.precast, f, -0.01, ya, L + 0.01, yb2, -0.02, o ?? 0.05);

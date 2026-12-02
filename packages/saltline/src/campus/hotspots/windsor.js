@@ -188,14 +188,15 @@ export async function build() {
     const cap = [Wp(U0, o1 - 0.05), Wp(11.2, o1 - 0.05), Wp(11.2, o2 + 0.05), Wp(U0, o2 + 0.05)].map(wq); K.prism(B.stone, cap, 0.55, 0.67, 1, 1, { bottom: true });
     const ang = Math.atan2(u[1], u[0]);
     for (let U = 0.3; U <= 11.0; U += 2.2) {
-      const p = Wp(U, (o1 + o2) / 2); K.obox(B.brick2, p[0], p[1], ang, 0.25, 0.25, 0.55, 1.05); K.obox(B.stone, p[0], p[1], ang, 0.3, 0.3, 1.05, 1.15);
-      K.cyl(B.stone, p[0], p[1], 0.29, 1.15, 1.42, 4, 0.03); // pyramidal cap
+      const p = Wp(U, (o1 + o2) / 2); K.obox(B.stone, p[0], p[1], ang, 0.24, 0.24, 0.55, 1.0); K.obox(B.stone, p[0], p[1], ang, 0.3, 0.3, 1.0, 1.12); // cast-stone post
+      K.cyl(B.stone, p[0], p[1], 0.4, 1.12, 1.5, 4, 0.03); // pyramidal finial cap (windsor-dining-arch)
       if (U + 2.2 <= 11.1) { const a = Wp(U + 0.3, (o1 + o2) / 2), b = Wp(U + 1.9, (o1 + o2) / 2); T.handrail([[a[0], 0.67, a[1]], [b[0], 0.67, b[1]]], 0.32); }
     }
     // the arch: brick piers with limestone caps and lanterns either side of the walk at U = 12, semicircular lettered iron band
     const UA = 12.0, pierAt = [0.15, 3.65], R0 = 1.75, yS = 3.05;
     for (const o of pierAt) {
-      const p = Wp(UA, o); K.obox(B.brick2, p[0], p[1], ang, 0.36, 0.36, 0, 2.4); K.obox(B.stone, p[0], p[1], ang, 0.4, 0.4, 2.4, 2.48); K.obox(B.stone, p[0], p[1], ang, 0.37, 0.37, 2.48, 2.9); K.obox(B.stone, p[0], p[1], ang, 0.42, 0.42, 2.9, 3.0);
+      const p = Wp(UA, o); K.obox(B.brick2, p[0], p[1], ang, 0.36, 0.36, 0, 1.95); K.obox(B.stone, p[0], p[1], ang, 0.41, 0.41, 1.95, 2.07); K.obox(B.stone, p[0], p[1], ang, 0.38, 0.38, 2.07, 2.8); // limestone cap block
+      K.obox(B.stone, p[0], p[1], ang, 0.43, 0.43, 2.8, 2.9); K.obox(B.stone, p[0], p[1], ang, 0.33, 0.33, 2.9, 3.0); K.obox(B.iron, p[0], p[1], ang, 0.12, 0.2, 3.0, 3.38); // iron springing shoe
       const q = Wp(UA + 0.48, o); K.obox(B.iron, q[0], q[1], ang, 0.13, 0.17, 1.55, 2.25); K.obox(B.lampglass, q[0], q[1], ang, 0.14, 0.14, 1.65, 2.15); K.cyl(B.iron, q[0], q[1], 0.2, 2.25, 2.4, 4, 0.04); // green-black lantern
     }
     const cU = UA, co = (pierAt[0] + pierAt[1]) / 2, r = (pierAt[1] - pierAt[0]) / 2, NS = 28;

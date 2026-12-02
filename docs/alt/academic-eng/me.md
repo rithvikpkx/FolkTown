@@ -1,32 +1,46 @@
-# me: Mechanical Engineering (WIP, research only, no module yet)
+# me: Mechanical Engineering (1930 building + Gatewood Wing 2011)
 
-OSM way/158307862, centre ~(106,-94), LiDAR 20.5 m. Old ME (1930) plus Gatewood Wing (2011).
+Module `packages/saltline/src/campus/hotspots/me.js`, helpers `lib/alt-academic-eng-me-kit.js` (polygon hip roof with a flat top
+cut, crease caps, gable roof, oblique frame). OSM way/158307862, loader centre ~(89.7, −111.7), base −0.24. Fast-travel view from
+the Engineering Mall walk at W(66,143) facing the 1930 arch entry. Status: at bar (3 rounds).
 
 ## Ring (world x,z)
 [[62.9,-112.6],[66.2,-108.5],[64.1,-106.8],[62.3,-109],[46.9,-96.3],[42.4,-92.7],[42.7,-74.9],[88.8,-66.8],[89.6,-71.1],[94.1,-70.4],[94.7,-74.7],[99.4,-73.9],[103.8,-73.2],[104.2,-76.8],[114.5,-85.1],[115.5,-83.8],[119.3,-86.9],[126.9,-77.6],[129.3,-79.5],[131.4,-76.9],[135.4,-80.1],[136.9,-77.5],[144.1,-78.8],[142.9,-90.7],[113.3,-127.9],[118,-131.7],[147.3,-94.7],[158.8,-104.2],[129.6,-141.3],[130.5,-142],[117.6,-157.6]]
 
-Axes: NW range along (-0.757,0.652) from (117.6,-157.6) to (46.9,-96.3); perpendicular U ~ (0.623,0.783).
-LiDAR x positions off by about 4 m: trust OSM+Esri for plan, LiDAR for heights. Ground 189.73.
+## What was built
+Frames: st (Stadium-Mall grid, U = NW, V = NE) for the 1930 ranges; GF along the Gatewood south front (~10° off world x).
+- OLD, the 1930 NW range on the Engineering Mall (s 30.8..46.8, t 120.2..191, 71 × 16 m): red-brown brick, 4 window rows, limestone
+  grade course, water table 3.2–3.6, stringcourse 11.4–11.7, frieze + modillion cornice at 15.2–16; 25 bays with pavilion pilasters;
+  limestone round-arch entry at bay 12 (springing 5.2, keystone, MECHANICAL ENGINEERING lintel, fanlight with radial bars, steps
+  and cheek walls), medallion above at floor 3; red tile hip roof (28°) to a flat dark top at 19.2 with copper ventilators and a stack.
+- Gatewood Wing: NW wing on the s = 44.4 line with the 2-storey limestone arch (imposts, transom lintel, brick tympanum with a
+  small window) and the "2011" stone; west block; big hip-ring block on the WALC walk. Brick with limestone base, 4.1–4.5 band,
+  floors 2–3 in recessed brick panels, sill band 12.1, top windows, dark metal cornice 15.6–16.4, terracotta hips round white wells.
+- MID: 3-storey connector/east entrance block (flat 13) with the Hollander atrium glass gable and the sloped glazing along the big
+  block's north side, rooftop units.
+- Shops: gable range (eave 12, ridge 15, steel sash windows), NE flat block (8 m, clerestory monitor to 10.6), link closing the
+  service alley, the 4 m low block.
+- Site: NW lawn, mall-side walk 6 m out with entry aprons, yew beds, Gatewood south planting strip and walk, west walk, east lane,
+  Purdue lanterns, benches, bins, bike racks, 11 summer trees via `buildWalkTrees`.
+- Far LOD (beyond 250 m): bay-atlas walls, same hip/gable roofs, cornice sweeps.
 
-## Masses (LiDAR)
-- Old NW range (1930): 4 storeys, eave ~16, red tile hips to flat dark top ~19.5 with round vents; NE end hips at (110-130, -148..-135).
-- Gatewood Wing (2011), SW block x 42-105, z -96..-67: terracotta hip ring around flat white wells (~18), ridge 20-23; west part (x 45-60) 17-18. Ring notch at (62-66,-112..-107) = junction with old ME. Long face looks SSW to WALC walk (WALC north face z ~ -55).
-- Atrium connector (likely Hollander Atrium, Heavilon clock) x 92-105, z -110..-100: flat ~13 with glass skylight.
-- Gable range (shops/labs) along U from ~(108,-122) to (126,-86): eave 12, ridge 15.
-- NE flat block x 120-160, z -140..-95: ~8 m with monitor 10-11.
-- Low block x 135-140, z -86..-78: ~4 m.
+## Rounds (photo vs render)
+1. First render: roofs, rings and wings joined without gaps; Gatewood camera sat inside the corner oak (moved), name lintel text
+   overflowed (fixed), 1930 roof too steep against the postcard (33° → 28°).
+2. Postcard 77514: arch too short; springing raised 4.6 → 5.2 so the arch reaches the top of the floor-2 windows as drawn. East
+   side, alley and in-game mall/entry/south views checked; the WALC and fountain modules meet the clear zones cleanly.
+3. Alh225 2024 photo: Gatewood glass read light grey (blind panes); tinted darker. `me-gatewood-sbs.jpg`, `me-postcard-sbs.jpg`.
 
-## Facades
-- Old ME: dark red-brown brick, limestone water table ~1.3 m with basement windows, 4 storeys, tall paired/grouped windows with patterned brick spandrels, slightly projecting corner pavilions, downspouts; limestone round-arch entries (keystone, carved MECHANICAL ENGINEERING lintel, fanlight, medallion above, stringcourse at first floor, barred side windows, steps).
-- Gatewood: brick with limestone bands, tall punched windows with limestone sills, 2-storey limestone arch entry, "2011" stone, dark metal cornice, projecting bay, black Purdue lamps, benches.
+## Stats
+near 32.2k tris / 31 draws; far 239 tris / 9 draws. Shared WALC/walk textures only, no new assets.
 
-## Neighbours / exclusions
-- American Railway Building (way/932253994, ring [[117,-80.3],[104.5,-69.8],[110,-63.2],[122.5,-73.7]], 9.2-9.8 m) stands ~5.5 m off ME's wall: separate building, not built here; keep it out of ME's clear zone.
-- Engineering Fountain ring (23.8,-150.9) r 32.8: do not touch. BHEE x 130-226, z -204..-96 (other helper). WALC x 41-101, z -55..33.
+## Gaps
+- The postcard shows the arch entry about a third of the way along the front; the Esri ortho apron puts it at the centre, which
+  is what is built.
+- Gatewood windows use the shared muntin atlas; the real ones are plain dark glass with a single mullion.
+- No interior; Hollander atrium only as a skylight. American Railway Building (way/932253994) is a separate building, not built.
+- Downspouts, roof gutters and the shops' rooftop clutter are not modelled.
 
-## Photo leads (Flickr ids, all needs-clearance, in scratch only so far)
-Old ME: 21822192799 (thousight), 3249510310 (antony.paul), 7981476539 (jkozik), 14809648590 (TheCharlieSu), 4176915752 (bellanox), 50643662031 (Charity Monroe), 1538048858 (p_motch), 4721251313 / 4721903752 (Chepner, mall view). RAIL: 46819928604 (Eridony), 64974700 (BoilerMap). Ignore 2384872300 (Armstrong), 2383876217/2383876695 (pre-Gatewood).
-Commons in reference/alt/me/: Gatewood 2011 photo, 1930s postcard.
-
-## Next
-Copy photos to reference/alt/me, Esri close crops (ortho.py, ppm 10), build me.js from potr.js template, poses file, 3 render-vs-photo rounds + air + far.
+## References
+`reference/alt/me/` (sources.txt): Alh225 2024 Gatewood photo (CC BY-SA 4.0), Tichnor Brothers postcard 77514 (public domain),
+EngineeringMall.jpg (public domain), Engineering Fountain set (Herzog CC BY 4.0, others). Esri ortho crops for plan (not committed).

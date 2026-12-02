@@ -1,0 +1,107 @@
+# dorms-sw: southwest residence halls (exteriors)
+
+Branch `alt/dorms-sw`. The modules live in `packages/saltline/src/campus/hotspots/` and the loader picks them up automatically. Each one has a far LOD, solids and a `view`.
+
+| id | building(s) | world centre [x, z] | view | tris near / far | draws near / far | status |
+|---|---|---|---|---|---|---|
+| `hillenbrand` | Hillenbrand Hall + Hillenbrand Dining Court | [-1066, 66] | (-1050.3, 4), looking north up the entrance walk | 74.6k / 681 | 33 / 10 | shipped |
+| `south-hall` | South Hall (2026) | [-1068, 150] | courtyard | 53.1k / 93 | 32 / 6 | shipped |
+| `earhart` | Earhart Hall + Earhart Dining Court | [-922, 162] | (-937, 211), looking north at the statue plaza | 39.4k / 178 | 33 / 17 | shipped |
+| `shreve` | Shreve Hall | about [-922, 60] | | | | to do |
+| `harrison` | Harrison Hall | about [-1075, 248] | | | | to do |
+| `mccutcheon` | McCutcheon Hall | about [-1185, 249] | | | | to do |
+
+The team's texture folder `public/campus/hifi/alt-dorms-sw/` holds 2.6 MB in total. Every other texture is drawn on a canvas at load time.
+
+## Shared code
+
+- `hotspots/lib/alt-dorms-sw-kit.js` is the kit. It builds walls with real window holes and reveals, a glass atlas with interior variety, storefronts, roofs with parapets and rooftop units, stalls, cars, lamps, bike racks, hedges, beds, `ringPlaza` paver annuli, far-LOD materials and `finish()`.
+- `hotspots/lib/alt-dorms-sw-site-hill.js` and `-site-es.js` hold the OSM and ortho site data: walks, parking, trees, bikes and misc.
+- `hotspots/lib/alt-dorms-sw-es.js` holds `buildTwin()`, the builder shared by the 1950s twins Earhart and Shreve.
+- `tools/alt-dorms-sw/` holds the data scripts. They handle the OSM parse, ring heights from LiDAR, ortho crops, site export, reference sheets and photo|render pairs (`pair.py`).
+- `tools/hifi-poses/alt-dorms-sw.json` holds the shot poses.
+
+## Hillenbrand Hall + Dining Court (`hillenbrand`)
+
+**What was built**
+- Three 8- to 10-storey brick slabs on the real OSM footprint (way/128487952 plus parts). Heights come from LiDAR.
+- Paired windows with uniform glass, faint soldier courses, and a parapet with coping and rooftop units.
+- Low base blocks in striped brick, with leaded diamond-lattice glazing and green standing-seam mansard octagons topped by clerestory lanterns.
+- The HILLENBRAND HALL sign, set over a dark bronze storefront entry.
+- Round brick planters with flowers, ringed by concentric concrete pavers (`ringPlaza`), and two limestone bollards.
+- The Dining Court, with its sign, a wide storefront and a grey paver plaza with tables.
+
+**Grounds:** OSM walks, the asphalt service yard with dumpsters, 19 lantern lamps, 82 trees from the ortho, shrub beds, benches and bike racks.
+
+**References:** `reference/alt/hillenbrand/` (14 photos). Pairs are in `docs/alt/shots/dorms-sw/hl-*.jpg`.
+
+**Gaps**
+- The brick still reads a little more orange than the photos in direct sun.
+- The octagon lanterns are simplified.
+- There are no interior lights at night.
+- Trees are generic species.
+
+**Polish (coordinator critique, 2 Dec):**
+- The octagon ground floors are now continuous dark storefront glazing with thin bronze mullions (`darkStore`). The low blocks keep the leaded lattice.
+- The tower brick is darker and browner. Windows are larger and sit in recessed vertical channels with precast sills. The parapets step up at the corners.
+
+## South Hall (`south-hall`)
+
+**What was built**
+- An 8-storey brick and white precast block, 26.3 m to the parapet, on way/1558636642.
+- Glass corner stair and lounge stacks, and a ground-floor storefront with canopy.
+- The SOUTH HALL monument sign.
+- The courtyard, with seating and planting.
+
+**References:** `reference/alt/south-hall/` (8 photos). Pairs are in `docs/alt/shots/dorms-sw/sh-*.jpg`.
+
+**Gaps**
+- The precast panel jointing is coarser than the real building.
+- The courtyard furniture is simplified.
+
+**Polish (2 Dec):** a larger paver plaza, 9 café tables with yellow and black chairs and umbrellas, 7 young street trees with grates, and white panel stair cores lifted so they read as in the photo.
+
+## Earhart Hall + Dining Court (`earhart`)
+
+**What was built**
+- Two 8-storey brick slabs (the 1950s Earhart and Shreve twin pattern, via `buildTwin()` in `lib/alt-dorms-sw-es.js`) on the OSM footprints, with heights from LiDAR.
+- Vertical window strips with mauve spandrel panels, a limestone base, rooftop penthouses and coping.
+- The low dining wing with the EARHART DINING COURT fascia, a deep flat canopy on square columns, and a glazed storefront.
+- The Amelia Earhart statue plaza: a round paver plaza, a limestone plinth and a bronze figure holding a propeller. The figure is procedural, built from smooth swept profiles.
+- Parking lot with poles, service dock, lamps, trees, shrub beds and benches.
+
+**References:** `reference/alt/earhart/` (12 photos, sources in `sources.txt`). Pairs are in `docs/alt/shots/dorms-sw/ea-*.jpg`.
+
+**Gaps**
+- The front edge of the dining wing is simplified to a straight line at z 187.1.
+- There are no photos of the rear dock, so it is generic.
+- The statue is a procedural stand-in, not a scan.
+
+## Assets
+
+**Textures:** ambientCG, CC0. Files are downscaled into `public/campus/hifi/alt-dorms-sw/`.
+
+| Texture | Source | Used as |
+|---|---|---|
+| Bricks059 | https://ambientcg.com/view?id=Bricks059 | `brick-red2` |
+| Bricks057 | https://ambientcg.com/view?id=Bricks057 | `brick-brown` |
+| Bricks101 | https://ambientcg.com/view?id=Bricks101 | `brick-orange` |
+| Concrete048 | https://ambientcg.com/view?id=Concrete048 | `limestone` |
+| Concrete034 | https://ambientcg.com/view?id=Concrete034 | `precast`, `cream` |
+| Concrete015 | https://ambientcg.com/view?id=Concrete015 | `walk` |
+| Asphalt025A | https://ambientcg.com/view?id=Asphalt025A | `asphalt` |
+| PavingStones123 | https://ambientcg.com/view?id=PavingStones123 | `pavers` |
+
+**Procedural textures (no attribution needed):** glass atlas, dining and lobby interiors, ceiling, seams, mulch, sand, lattice, diaper brick and concrete pavers.
+
+**Reference photos:** `reference/alt/<building>/sources.txt` gives file, page URL, image URL, author and licence for each photo. They come from Purdue Housing, the Purdue Newsroom, the Purdue Exponent and Flickr.
+- Nearly all are all-rights-reserved and marked `needs-clearance`. They are used only as reference and as the left half of the comparison shots.
+- One exception: McCutcheon 03 is CC BY-NC-ND 2.0.
+
+**Data sources**
+
+| Source | Licence status |
+|---|---|
+| OpenStreetMap footprints and site features | ODbL |
+| USGS 3DEP LiDAR (heights and terrain) | public domain |
+| Esri World Imagery ortho (layout reference only, not shipped) | `needs-clearance` |

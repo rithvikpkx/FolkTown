@@ -61,7 +61,10 @@ await withPage([], { uncapped: true }, async ({ send, ev, logs }) => {
   check(srch.length >= 1 && srch.length <= 4 && srch.some((s) => /Ross-Ade/.test(s)), `search "ross" -> ${JSON.stringify(srch)}`);
   await shot('1-search');
   check(await menuOpen(), 'typing T-less words keeps the menu open');
-  for (let i = 0; i < srch.indexOf('Ross-Ade Stadium'); i++) await press('ArrowDown');
+  // the street-level Ross-Ade entry (not the aerial overview that also matches)
+  const ri = srch.findIndex((t) => /^Ross-Ade Stadium$/.test(t));
+  check(ri >= 0, `search lists "Ross-Ade Stadium" by its full name`);
+  for (let i = 0; i < ri; i++) await press('ArrowDown');
   const sel = await ev(`document.querySelector('#ft-travel-menu .tm-r.sel .tm-l').textContent`);
   await press('Enter'); await sleep(1500);
   check(!(await menuOpen()), 'Enter closes the menu');

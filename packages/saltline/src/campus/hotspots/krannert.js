@@ -57,10 +57,12 @@ function mats() {
     metal: pbr(TX + 'metal', { metalness: 0.35, ns: 0.9 }),
     paving: pbr(TX + 'paving', { noNormal: true, noRough: true, roughness: 0.9 }),
     walk: pbr(TX + 'walk', { noNormal: true, noRough: true, roughness: 0.92 }),
-    glass: parallaxGlass({ color: 0xa3b2bf, room: [SW, FL, 5], lit: 0.08, blinds: 0.35, strength: 0.55, fresnel: 1.4, seed: 11, name: 'kran_glass' }),
+    glass: parallaxGlass({ color: 0xb8c9d8, room: [SW, FL, 5], lit: 0.05, blinds: 0.3, strength: 0.3, fresnel: 1.7, envMapIntensity: 2.4, seed: 11, name: 'kran_glass', metalness: 0.5 }),
     gglass: parallaxGlass({ color: 0x8e9ca6, room: [1.5, 3.4, 6], lit: 0.35, blinds: 0.15, strength: 0.8, seed: 5, name: 'kran_gglass' }),
     dglass: flat(0x1b2227, { roughness: 0.08, metalness: 0.7 }),
-    bglass: flat(0x41505b, { roughness: 0.05, metalness: 0.85 }),
+    bglass: new MeshStandardMaterial({ side: DoubleSide, color: 0x7f97a6, roughness: 0.06, metalness: 0.55, transparent: true, opacity: 0.42, depthWrite: false, envMapIntensity: 1.6 }),
+    truss: flat(0x8d9499, { roughness: 0.45, metalness: 0.6 }),
+    pwhite: flat(0xe4e5e2, { roughness: 0.5, metalness: 0.2 }),
     frame: flat(0xc4c8c9, { roughness: 0.35, metalness: 0.55 }),
     wframe: flat(0xe8e8e3, { roughness: 0.45, metalness: 0.15 }),
     roof: flat(0x9f9e99, { roughness: 0.95 }),
@@ -100,13 +102,31 @@ function mats() {
       g.font = '600 64px Georgia, "Times New Roman", serif'; g.fillText('KRANNERT', 256, 56);
       g.font = '600 46px Georgia, "Times New Roman", serif'; g.fillText('GRADUATE SCHOOL', 256, 140); g.fillText('OF MANAGEMENT', 256, 208);
     }, { alpha: true, metal: 0.6, rough: 0.4, fallback: 0x7a5a36 }),
-    banner: canvasMat(512, 256, (g) => {
-      g.fillStyle = '#16264a'; g.fillRect(0, 0, 512, 256);
-      g.fillStyle = '#ffffff'; g.textAlign = 'center'; g.textBaseline = 'middle';
-      g.font = 'bold 40px Helvetica, Arial, sans-serif'; g.fillText('100 YEARS', 256, 40);
-      g.fillStyle = '#c9a85c'; g.font = 'bold 120px Helvetica, Arial, sans-serif'; g.fillText('P', 256, 130);
-      g.fillStyle = '#ffffff'; g.font = 'bold 30px Helvetica, Arial, sans-serif'; g.fillText("PRESIDENT'S COUNCIL", 256, 222);
-    }, { fallback: 0x16264a }),
+    // vertical "DANIELS" banner on the tower's east face (2024 renaming: Mitchell E. Daniels, Jr. School of Business)
+    vbanner: canvasMat(96, 1024, (g, w, h) => {
+      g.fillStyle = '#1b2230'; g.fillRect(0, 0, w, h);
+      g.fillStyle = '#ffffff'; g.fillRect(6, 6, w - 12, 3); g.fillRect(6, 6, 3, 60); g.fillRect(w - 9, 6, 3, 30);
+      g.textAlign = 'center'; g.textBaseline = 'middle'; g.font = 'bold 74px Helvetica, Arial, sans-serif';
+      [...'DANIELS'].forEach((c, i) => g.fillText(c, w / 2, 130 + i * 108));
+      g.font = 'bold 13px Helvetica, Arial, sans-serif'; g.fillText('SCHOOL OF', w / 2, 905); g.fillText('BUSINESS', w / 2, 922);
+      g.fillStyle = '#cfb991'; g.font = 'bold 18px Georgia, serif'; g.fillText('PURDUE', w / 2, 985);
+    }, { fallback: 0x1b2230 }),
+    // poster beside it (portrait poster; the photo is approximated by a soft figure on a light panel)
+    poster: canvasMat(256, 1024, (g, w, h) => {
+      g.fillStyle = '#1b2230'; g.fillRect(0, 0, w, h);
+      const gr = g.createLinearGradient(0, 0, 0, 640); gr.addColorStop(0, '#e9e6df'); gr.addColorStop(1, '#c9c4ba');
+      g.fillStyle = gr; g.fillRect(10, 40, w - 20, 600);
+      g.fillStyle = '#2a2420'; g.beginPath(); g.ellipse(132, 230, 56, 72, 0, 0, Math.PI * 2); g.fill(); // hair
+      g.fillStyle = '#b07a5c'; g.beginPath(); g.ellipse(130, 245, 40, 52, 0, 0, Math.PI * 2); g.fill(); // face
+      g.fillStyle = '#5c7896'; g.beginPath(); g.moveTo(40, 640); g.quadraticCurveTo(60, 330, 130, 320); g.quadraticCurveTo(205, 330, 222, 640); g.fill(); // denim jacket
+      g.fillStyle = '#d9d2c4'; g.fillRect(100, 330, 60, 110);
+      for (let i = 0; i < 9; i++) { g.fillStyle = i % 2 ? '#1b2230' : '#d7d2c8'; g.fillRect(10 + (i % 3) * 22, 40 + Math.floor(i / 3) * 22, 22, 22); }
+      g.fillStyle = '#ffffff'; g.fillRect(40, 600, 176, 90); g.fillStyle = '#1b2230'; g.textAlign = 'center'; g.textBaseline = 'middle';
+      g.font = 'bold 20px Helvetica, Arial, sans-serif'; g.fillText('BUILDING', 128, 622); g.fillText('THE FUTURE', 128, 645); g.fillText('OF BUSINESS', 128, 668);
+      g.fillStyle = '#ffffff'; g.font = 'bold 52px Helvetica, Arial, sans-serif'; g.textAlign = 'left';
+      g.fillText('DANIELS', 22, 760); g.fillText('SCHOOL', 22, 820); g.font = 'bold 40px Helvetica, Arial, sans-serif'; g.fillText('OF BUSINESS', 22, 875);
+      g.fillStyle = '#cfb991'; g.font = 'bold 22px Georgia, serif'; g.fillText('PURDUE', 22, 980);
+    }, { fallback: 0x30384a }),
   };
   return M;
 }
@@ -128,7 +148,7 @@ function farMats() {
   }, { fallback: strip ? 0xb9b4aa : 0xd2cbbd });
   return {
     fstrip: bay(true), fblank: bay(false),
-    froof: flat(0x9f9e99), fmetal: flat(0xc7c9c8, { roughness: 0.5, metalness: 0.3 }), fglass: flat(0x41505b, { roughness: 0.1, metalness: 0.8 }),
+    froof: flat(0x9f9e99), fmetal: flat(0xc7c9c8, { roughness: 0.5, metalness: 0.3 }), fglass: flat(0x7d8f9c, { roughness: 0.1, metalness: 0.8 }),
     fgran: flat(0x76554f), fwhite: flat(0xeceae4),
   };
 }
@@ -218,7 +238,11 @@ function buildNear(M) {
   K.band('cop', TR, YT, YT + 0.12, 0.05, { top: false, bottom: true });
   K.ringWalls('cop', offsetRing(TR, -0.35), YT, YT + 0.12); ringStrip(K, 'cop', offsetRing(TR, 0.05), offsetRing(TR, -0.35), YT + 0.12);
   K.ringWalls('lime', TI, YTR, YT, 1 / 3.7); K.cap('roof', TI, YTR, 0.25);
-  { const x = TX1 + 0.025, zc = 397.2, yc = 23.3, r = 1.1; K.b('clock').q([x, yc - r, zc + r], [x, yc - r, zc - r], [x, yc + r, zc - r], [x, yc + r, zc + r], 1, 1, [[0, 0], [1, 0], [1, 1], [0, 1]]); }
+  { const x = TX1 + 0.025, zc = 397.4, yc = 23.4, r = 1.45; K.b('clock').q([x, yc - r, zc + r], [x, yc - r, zc - r], [x, yc + r, zc - r], [x, yc + r, zc + r], 1, 1, [[0, 0], [1, 0], [1, 1], [0, 1]]); }
+  // Daniels School banners on the east face, north of the clock (v4ccce43a, 2024)
+  const eastQuad = (mat, z0, z1, y0, y1, dx = 0.03) => { const x = TX1 + dx; K.b(mat).q([x, y0, z1], [x, y0, z0], [x, y1, z0], [x, y1, z1], 1, 1, [[0, 0], [1, 0], [1, 1], [0, 1]]); };
+  eastQuad('poster', 390.9, 393.7, 10.6, 21.8, 0.05);
+  eastQuad('vbanner', 386.9, 388.0, 10.2, 22.4, 0.05);
 
   // ---- mechanical penthouse (corrugated metal) ----
   const pent = (x0, z0, x1, z1, y0, y1) => {
@@ -227,19 +251,23 @@ function buildNear(M) {
     K.band('cop', rect(x0, z0, x1, z1), y1 - 0.18, y1 + 0.02, 0.04);
   };
   pent(245.6, 390.2, 260.6, 421.5, YR, 31.6);
-  pent(260.6, 389.6, 297.5, 403.3, YR, 32.4);
-  pent(271.0, 392.0, 287.0, 401.0, 32.4, 32.9);
+  pent(260.6, 389.6, 286.2, 403.3, YR, 32.4);
+  pent(271.0, 392.0, 284.0, 401.0, 32.4, 32.9);
+  // smooth white elevator / stair block at the east end of the penthouse (wb6a06a25, w5edbe7a2)
+  K.box('pwhite', 286.2, YR, 389.6, 297.5, 33.0, 403.3, { skip: ['bottom'] });
+  K.band('cop', rect(286.2, 389.6, 297.5, 403.3), 32.85, 33.05, 0.04);
   const louvre = (xc, z, y0, y1, nz) => { const L = K.b('louvre'), x0 = xc - 1.5, x1 = xc + 1.5, uv = [[0, 0], [1, 0], [1, 1], [0, 1]]; if (nz < 0) L.q([x1, y0, z], [x0, y0, z], [x0, y1, z], [x1, y1, z], 1, 1, uv); else L.q([x0, y0, z], [x1, y0, z], [x1, y1, z], [x0, y1, z], 1, 1, uv); };
-  for (const xc of [289.0, 278.5, 268.0]) louvre(xc, 389.6 - 0.03, 29.9, 32.05, -1);
-  louvre(279.0, 403.3 + 0.03, 29.9, 32.05, 1);
+  for (const xc of [281.0, 270.5]) louvre(xc, 389.6 - 0.03, 29.9, 32.05, -1);
+  louvre(291.5, 389.6 - 0.03, 30.4, 32.55, -1);
+  louvre(276.0, 403.3 + 0.03, 29.9, 32.05, 1);
   // small roof vents / hatches
   for (const [x, z] of [[242.0, 400.0], [252.0, 386.5], [290.0, 386.2], [264.0, 410.0]]) K.box('metal', x - 0.6, YR, z - 0.6, x + 0.6, YR + 0.9, z + 0.6, { s: 1 / 3, skip: ['bottom'] });
 
   // ---- north entrance canopy ----
-  K.band('granite', CAN, 4.42, 4.95, 0, { top: false, bottom: false, s: 1 / 3 });
-  K.band('wframe', CAN, 4.35, 4.42, 0.005, { top: false, bottom: true });
+  K.band('cop', CAN, 4.5, 4.95, 0, { top: false, bottom: false, s: 1 / 3 });
+  K.band('wframe', CAN, 4.35, 4.5, 0.005, { top: false, bottom: true });
   K.cap('roof', CAN, 4.95, 0.25); K.cap('soffit', CAN, 4.35, 0.5);
-  for (const [x, z] of CPIERS) K.box('granite', x - 0.35, 0, z - 0.35, x + 0.35, 4.35, z + 0.35, { s: 1 / 3, skip: ['bottom', 'top'] });
+  for (const [x, z] of CPIERS) K.box('wframe', x - 0.14, 0, z - 0.14, x + 0.14, 4.35, z + 0.14, { skip: ['bottom', 'top'] });
   for (let x = 261.0; x < 276; x += 2.4) for (let z = 378.4; z < 383.0; z += 1.8) if (inPoly(x, z, CAN)) quadY(K.b('light'), x - 0.15, z - 0.15, x + 0.15, z + 0.15, 4.34);
   // bronze letters on the granite east of the entrance
   { const z = ZN - 0.02, x0 = 293.3, x1 = 297.5, y0 = 1.7, y1 = 3.8; K.b('sign').q([x1, y0, z], [x0, y0, z], [x0, y1, z], [x1, y1, z], 1, 1, [[0, 0], [1, 0], [1, 1], [0, 1]]); }
@@ -276,24 +304,30 @@ function buildNear(M) {
   { const F = orient([227, 409], [XW, 409], [0, -1]); K.wall(F.a, F.b, { y0: 0, y1: 4.6, mat: 'lime', su: 1 / PITCH, sv: 1 / 3.78, normal: F.n, ops: [door(F, 231.2, 234.2, 3.0), { ...span(F, 228.2, 230.4), v0: 1.0, v1: 3.2, depth: 0.15, glass: 'gglass', frame: 'wframe', fw: 0.07 }] }); }
   K.band('cop', ANNEX, 4.6, 4.75, 0.04); K.cap('roof', ANNEX, 4.6, 0.25);
 
-  // ---- skybridge to Rawls ----
+  // ---- skybridge to Rawls: metal-panel base and fascia, see-through glass band, steel X-truss behind the glass ----
   K.box('bpanel', BX0, 15.0, BZ0, BX1, 16.3, BZ1, { skip: ['nx', 'px'] });
-  K.box('bpanel', BX0, 19.3, BZ0, BX1, 20.6, BZ1, { skip: ['nx', 'px', 'bottom'] });
-  K.box('white', BX0, 20.6, BZ0 - 0.06, BX1, 20.8, BZ1 + 0.06, { skip: ['nx', 'px'] });
-  for (const z of [BZ0, BZ1]) {
-    const nz = z === BZ0 ? -1 : 1, G = K.b('bglass'), zo = z + nz * 0.04;
-    if (nz < 0) G.q([BX1, 16.3, z], [BX0, 16.3, z], [BX0, 19.3, z], [BX1, 19.3, z]); else G.q([BX0, 16.3, z], [BX1, 16.3, z], [BX1, 19.3, z], [BX0, 19.3, z]);
-    const nb = 6, bw = (BX1 - BX0) / nb;
-    for (let i = 0; i <= nb; i++) { const x = BX0 + i * bw; K.box('white', x - 0.09, 16.3, Math.min(z, zo) - 0.03, x + 0.09, 19.3, Math.max(z, zo) + 0.03, { skip: ['top', 'bottom'] }); }
-    K.box('white', BX0, 16.25, Math.min(z, zo) - 0.03, BX1, 16.4, Math.max(z, zo) + 0.03, { skip: ['nx', 'px'] });
-    K.box('white', BX0, 19.2, Math.min(z, zo) - 0.03, BX1, 19.35, Math.max(z, zo) + 0.03, { skip: ['nx', 'px'] });
-    const Wt = K.b('white'), th = 0.08;
-    const diag = (x0, y0, x1, y1) => { const dx = x1 - x0, dy = y1 - y0, L = Math.hypot(dx, dy), px = (-dy / L) * th, py = (dx / L) * th; const zz = zo + nz * 0.01; Wt.q([x0 + px, y0 + py, zz], [x1 + px, y1 + py, zz], [x1 - px, y1 - py, zz], [x0 - px, y0 - py, zz]); };
-    for (let i = 0; i < nb; i++) { const x0 = BX0 + i * bw, x1 = x0 + bw; diag(x0, 16.4, x1, 19.2); diag(x0, 19.2, x1, 16.4); }
+  K.box('bpanel', BX0, 19.3, BZ0, BX1, 20.5, BZ1, { skip: ['nx', 'px', 'bottom'] });
+  K.box('white', BX0, 20.5, BZ0 - 0.12, BX1, 20.75, BZ1 + 0.12, { skip: ['nx', 'px'] });
+  K.box('soffit', BX0, 15.0 - 0.01, BZ0, BX1, 15.0, BZ1, { skip: ['nx', 'px', 'top'] });
+  { const L = BX1 - BX0, nb = 6, bw = L / nb, nm = 14, mw = L / nm;
+    for (const z of [BZ0, BZ1]) {
+      const nz = z === BZ0 ? -1 : 1, G = K.b('bglass');
+      if (nz < 0) G.q([BX1, 16.3, z], [BX0, 16.3, z], [BX0, 19.3, z], [BX1, 19.3, z]); else G.q([BX0, 16.3, z], [BX1, 16.3, z], [BX1, 19.3, z], [BX0, 19.3, z]);
+      // aluminium mullions + sill/head on the glass plane
+      for (let i = 0; i <= nm; i++) { const x = BX0 + i * mw; K.box('frame', x - 0.04, 16.3, z - 0.05, x + 0.04, 19.3, z + 0.05, { skip: ['top', 'bottom'] }); }
+      K.box('frame', BX0, 16.3, z - 0.07, BX1, 16.42, z + 0.07, { skip: ['nx', 'px'] });
+      K.box('frame', BX0, 19.18, z - 0.07, BX1, 19.3, z + 0.07, { skip: ['nx', 'px'] });
+      // truss plane 0.25 m inside the glass: chords, posts and X diagonals
+      const zt = z - nz * 0.25, th = 0.1, Tr = K.b('truss');
+      const diag = (x0, y0, x1, y1) => { const dx = x1 - x0, dy = y1 - y0, Ld = Math.hypot(dx, dy), px = (-dy / Ld) * th, py = (dx / Ld) * th; for (const s of [-0.06, 0.06]) Tr.q([x0 + px, y0 + py, zt + s], [x1 + px, y1 + py, zt + s], [x1 - px, y1 - py, zt + s], [x0 - px, y0 - py, zt + s]); };
+      for (let i = 0; i < nb; i++) { const x0 = BX0 + i * bw, x1 = x0 + bw; diag(x0, 16.45, x1, 19.15); diag(x0, 19.15, x1, 16.45); }
+      for (let i = 0; i <= nb; i++) { const x = BX0 + i * bw; K.box('truss', x - 0.12, 16.3, zt - 0.12, x + 0.12, 19.3, zt + 0.12, { skip: ['top', 'bottom'] }); }
+      K.box('truss', BX0, 16.3, zt - 0.12, BX1, 16.52, zt + 0.12, { skip: ['nx', 'px'] });
+      K.box('truss', BX0, 19.08, zt - 0.12, BX1, 19.3, zt + 0.12, { skip: ['nx', 'px'] });
+    }
   }
-  { const z = BZ0 - 0.07; K.b('banner').q([312.8, 16.45, z], [301.9, 16.45, z], [301.9, 19.15, z], [312.8, 19.15, z], 1, 1, [[0, 0], [1, 0], [1, 1], [0, 1]]); }
-  K.cyl('white', 306.3, 399.35, 0.65, 0, 14.2, 18, { caps: false });
-  K.box('white', 305.3, 14.2, 398.0, 307.3, 15.0, 400.7, { skip: [] });
+  K.cyl('white', 306.3, 399.35, 0.86, 0, 14.4, 20, { caps: false });
+  K.cyl('white', 306.3, 399.35, 1.0, 14.4, 15.0, 20, { caps: false });
 
   site(K);
   return K.group(ID + ':near');
@@ -375,8 +409,10 @@ function buildFar(M) {
   fface('fblank', [TX0, TZ0], [TX0, TZ1], [-1, 0], YP, YT);
   K.cap('froof', rect(TX0, TZ0, TX1, TZ1), YT, 0.1);
   K.box('fmetal', 245.6, YP, 390.2, 260.6, 31.6, 421.5, { skip: ['bottom'] });
-  K.box('fmetal', 260.6, YP, 389.6, 297.5, 32.4, 403.3, { skip: ['bottom'] });
-  K.box('fglass', BX0, 15.0, BZ0, BX1, 20.8, BZ1, { skip: ['nx', 'px'] });
+  K.box('fmetal', 260.6, YP, 389.6, 286.2, 32.4, 403.3, { skip: ['bottom'] });
+  K.box('fblank', 286.2, YP, 389.6, 297.5, 33.0, 403.3, { s: 1 / YP, skip: ['bottom'] });
+  K.box('fmetal', BX0, 15.0, BZ0, BX1, 16.3, BZ1, { skip: ['nx', 'px'] }); K.box('fmetal', BX0, 19.3, BZ0, BX1, 20.8, BZ1, { skip: ['nx', 'px', 'bottom'] });
+  K.box('fglass', BX0, 16.3, BZ0 + 0.1, BX1, 19.3, BZ1 - 0.1, { skip: ['nx', 'px', 'top', 'bottom'] });
   K.box('fwhite', 305.75, 0, 398.8, 306.85, 15.0, 399.9, { skip: ['bottom', 'top'] });
   K.box('fgran', 259.2, 4.35, 376.4, 276.9, 4.95, ZN, { skip: ['pz'] });
   K.box('fblank', 227, 0, 409, XW, 4.6, 421.5, { s: 1 / YP, skip: ['bottom', 'px'] });

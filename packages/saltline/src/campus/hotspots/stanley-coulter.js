@@ -27,7 +27,7 @@ const BZ = 86.0;                  // courtyard side of the south block
 const NX0 = -52.3, NX1 = -1.2, NZ0 = 57.3, NZ1 = 71.9, NZ1E = 70.8; // 1994 north addition
 const PC = -25.95;                // portal axis (middle of the 5 centre bays)
 // ---- heights ----
-const E = 10.3, FH = 0.3, OH = 1.5, SL = 0.36; // eave, fascia, overhang, roof slope (rise/run)
+const E = 10.3, FH = 0.45, OH = 1.5, SL = 0.36; // eave, fascia, overhang, roof slope (rise/run)
 const BASE = 1.85;                // limestone base top
 const BW = [0.35, 1.55], F1 = [3.0, 5.4], F2 = [6.6, 9.25];
 const COURSES = [[BASE, 2.0, 0.06], [2.35, 2.47, 0.03], [2.72, 2.84, 0.03], [6.22, 6.4, 0.05], [9.45, 9.57, 0.04], [9.86, 10.0, 0.05]];
@@ -65,15 +65,17 @@ function mulchTex() {
   return ctex(c);
 }
 
+const rep = (m, sx, sy = sx) => { for (const k of ['map', 'normalMap', 'roughnessMap']) if (m[k]) m[k].repeat.set(sx, sy); return m; };
 function mats() {
-  const brick = pbr('hifi/stanley-coulter/brick', { color: 0x8c5a4c, ns: 0.9 });
+  // shared academic-core red brick (Poly Haven), darkened to SC's deep red-brown with dark mortar (photos w01/w03)
+  const brick = rep(pbr('hifi/academic-core/brick', { color: 0xa8847c, ns: 0.9 }), 1 / 1.4);
   const Std = brick.constructor;
   return {
     brick,
     stone: pbr('hifi/stanley-coulter/stone', { color: 0xf0e6d0, ns: 0.4 }),
     tile: pbr('hifi/stanley-coulter/tile', { color: 0xb88272, ns: 0.85 }),
-    eave: flat(0x3a2a20, { roughness: 0.75 }),
-    fascia: flat(0x4a372a, { roughness: 0.6 }),
+    eave: flat(0x2c2019, { roughness: 0.75 }),
+    fascia: flat(0x33251c, { roughness: 0.6 }),
     roofG: flat(0x8d8c86, { roughness: 0.9 }),
     white: flat(0xf0eee6, { roughness: 0.6 }),
     capRed: flat(0x7c3a2c, { roughness: 0.7 }),
@@ -90,7 +92,7 @@ function mats() {
     mulch: hasDOM ? new Std({ map: mulchTex(), roughness: 1, side: 2, polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -1 }) : flat(0x4a3324),
     shrub: flat(0x34502a, { roughness: 0.96 }),
     shrub2: flat(0x2a4424, { roughness: 0.96 }),
-    flowers: flat(0x8a5a9a, { roughness: 0.9 }),
+    flowers: flat(0x7a7186, { roughness: 0.92 }),
     sign: hasDOM ? new Std({ map: signTex(), roughness: 0.8, side: 2 }) : flat(0xe6dcc6),
     farB: hasDOM ? new Std({ map: bayTexture({ wall: '#7a4136', win: '#28313a', frame: '#2a2c2e', wx: [0.2, 0.8], wy: [0.3, 0.85], band: { color: '#d9cfb8', y0: 0.0, y1: 0.08 } }), roughness: 0.9, side: 2 }) : flat(0x7a4136),
     farS: hasDOM ? new Std({ map: bayTexture({ wall: '#d9cfb8', win: '#28313a', frame: '#2a2c2e', wx: [0.2, 0.8], wy: [0.2, 0.8] }), roughness: 0.9, side: 2 }) : flat(0xd9cfb8),
@@ -161,7 +163,11 @@ function walls(K) {
     for (let i = 0; i < 5; i++) {
       const u = st * (i + 0.5);
       up.push(quad4(u, F2));
-      if (i === 2) continue;
+      if (i === 2) { // doorway behind the portal: open both the base and the brick so the recessed door glass shows
+        low.push({ u0: u - 1.0, u1: u + 1.0, v0: 7 * 0.17, v1: BASE, depth: 0.4, glass: null, frame: null });
+        up.push({ u0: u - 1.0, u1: u + 1.0, v0: BASE, v1: 4.5, depth: 0.4, glass: null, frame: null });
+        continue;
+      }
       up.push(pair(u, F1, { w: 2.1 })); low.push(base(u, { w: 2.1 }));
     }
     const W = facade(K, [WX1, SZ], [EX0, SZ], [0, 1], { up, low });
@@ -211,7 +217,25 @@ function portal(K) {
   const z = SZ, d = 0.38, x0 = PC - 2.15, x1 = PC + 2.15, top = 5.95, STEP_H = 0.17, STEP_T = 0.32, N = 7, Y = N * STEP_H;
   K.box('stone', x0, 0, z, x1, top, z + d, { skip: ['pz', 'nz', 'bottom'], s: 0.5 });
   K.wall([x0, z + d], [x1, z + d], { y0: 0, y1: top, mat: 'stone', su: 0.5, sv: 0.5, normal: [0, 1],
-    ops: [op(2.15, 1.9, Y, 4.45, { glass: 'gglass', d: 0.75, mull: [0.5], tran: [0.74], sill: false, noSill: true })] });
+    ops: [op(2.15, 1.9, Y, 4.45, { glass: 'gglass', d: 0.75, mull: [0.5], tran: [0.709], sill: false, noSill: true })] });
+  // round-arched door head (photo w03): stone spandrels outside a semicircle springing at 3.5, just in front of the door glass
+  {
+    const B = K.b('stone'), zf = z + d - 0.7, R = 0.95, yS = 3.5, N = 10;
+    const tri = (a, b, c) => { const n = (b[0] - a[0]) * (c[1] - a[1]) - (b[1] - a[1]) * (c[0] - a[0]); if (n < 0) [b, c] = [c, b]; B.q([a[0], a[1], zf], [b[0], b[1], zf], [c[0], c[1], zf], [c[0], c[1], zf], 1, 1); };
+    for (const sx of [-1, 1]) {
+      const corner = [PC + sx * R, 4.45];
+      for (let i = 0; i < N; i++) {
+        const t0 = (i / N) * Math.PI / 2, t1 = ((i + 1) / N) * Math.PI / 2;
+        tri(corner, [PC + sx * R * Math.cos(t0), yS + R * Math.sin(t0)], [PC + sx * R * Math.cos(t1), yS + R * Math.sin(t1)]);
+      }
+    }
+    // arch soffit band between the spandrels and the reveal face
+    for (let i = 0; i < 2 * N; i++) {
+      const t0 = (i / (2 * N)) * Math.PI, t1 = ((i + 1) / (2 * N)) * Math.PI;
+      const a = [PC + R * Math.cos(t0), yS + R * Math.sin(t0)], b = [PC + R * Math.cos(t1), yS + R * Math.sin(t1)];
+      B.q([a[0], a[1], zf], [a[0], a[1], z + d - 0.05], [b[0], b[1], z + d - 0.05], [b[0], b[1], zf], 1, 1);
+    }
+  }
   // recessed inner frame + arch-like transom bar
   K.box('stone', PC - 1.25, Y, z + d, PC - 0.95, 4.75, z + d + 0.05); K.box('stone', PC + 0.95, Y, z + d, PC + 1.25, 4.75, z + d + 0.05);
   K.box('stone', PC - 1.25, 4.45, z + d, PC + 1.25, 4.75, z + d + 0.05);
@@ -247,7 +271,21 @@ function portal(K) {
   for (const s of [-1, 1]) { const x = PC + s * 2.75; K.box('iron', x - 0.14, 3.2, z, x + 0.14, 3.75, z + 0.24); K.box('light', x - 0.11, 3.27, z + 0.24, x + 0.11, 3.68, z + 0.25); }
 }
 
+// paired-bay eave brackets under the deep soffit (photo w02): a short wall block and a long tapered-looking arm, at the bay lines
+function brackets(K, a, b, n, nb) {
+  const L = Math.hypot(b[0] - a[0], b[1] - a[1]), t = [(b[0] - a[0]) / L, (b[1] - a[1]) / L], yS = E - FH;
+  const bx = (p, w, d, y0, y1) => {
+    const A = [p[0] - t[0] * w, p[1] - t[1] * w], B = [p[0] + t[0] * w + n[0] * d, p[1] + t[1] * w + n[1] * d];
+    K.box('eave', Math.min(A[0], B[0]), y0, Math.min(A[1], B[1]), Math.max(A[0], B[0]), y1, Math.max(A[1], B[1]), { skip: ['top'] });
+  };
+  for (let i = 0; i <= nb; i++) {
+    const u = i === 0 ? 0.45 : i === nb ? L - 0.45 : (L * i) / nb, p = [a[0] + t[0] * u, a[1] + t[1] * u];
+    bx(p, 0.13, 0.32, yS - 0.75, yS); bx(p, 0.11, 0.85, yS - 0.32, yS); bx(p, 0.1, 1.3, yS - 0.14, yS);
+  }
+}
 function roofs(K) {
+  brackets(K, [WX0, NZ1], [WX0, WPZ], [-1, 0], 12); brackets(K, [WX0, WPZ], [WX1, WPZ], [0, 1], 3); brackets(K, [WX1, SZ], [EX0, SZ], [0, 1], 5);
+  brackets(K, [EX0, EPZ], [EX1, EPZ], [0, 1], 3); brackets(K, [EX1, EPZ], [EX1, NZ1E], [1, 0], 12);
   const o = { oh: OH, fascia: 'fascia', fh: FH, soffit: 'eave', s: 1 / 2.4 };
   K.hipRect('tile', WX0, BZ, EX1, SZ, E, SL, o);                                // south block (ridge along x, ~z 97)
   K.hipRect('tile', WX0, SZ - 11, WX1, WPZ, E, SL, o);                          // west pavilion cross hip

@@ -30,7 +30,7 @@ import { addRoofs } from '../env/roofs.js';
 import { build as buildLandmarks } from '../landmarks.js';
 import { BELLTOWER_HALF } from '../belltower.js';
 import { buildFarLayer } from './farlayer.js';
-import { loadAllHotspots, installHotspots, navFootprints, hotspotCovers, bbox2, carveNav, makeWalkFloor } from './hotspots.js';
+import { loadAllHotspots, installHotspots, navFootprints, hotspotCovers, hotspotNoGrass, bbox2, carveNav, makeWalkFloor } from './hotspots.js';
 import { buildStreet } from './street.js';
 import { buildRoads } from './roads.js';
 import { installViewpoints } from './viewpoints.js';
@@ -168,7 +168,7 @@ export async function buildHifi(G, zone, { walk = false } = {}) {
   if (ground.update) ground.update(G.camera, 1e9);
   const trees = zone.props.filter((p) => !covers(p.x, p.z) && !(plaza && plaza.mod.inPlaza(p.x, p.z, 1))).concat(plaza ? plaza.mod.plazaTrees() : [])
     .map((p) => ({ ...p, y: terrain.heightAt(p.x, p.z) }));
-  const grass = buildGrass(zone, { ...(walk ? { step: 0.17, far: 14 } : {}), terrain, covers }), treeG = buildTrees({ ...zone, props: trees }, { terrain, covers });
+  const grass = buildGrass(zone, { ...(walk ? { step: 0.17, far: 14 } : {}), terrain, covers, noGrass: hotspotNoGrass(hot, terrain) }), treeG = buildTrees({ ...zone, props: trees }, { terrain, covers });
   root.add(grass, treeG);
   (G.campusTick = G.campusTick || []).push((tt) => { grass.update(G.camera, tt); treeG.update(G.camera); });
   lap('ground', t);

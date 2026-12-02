@@ -1,0 +1,33 @@
+{
+ "afc-krach-corner": {
+  "h": "krach",
+  "cam": "-676,1.6,-4,-622,9,-26",
+  "fov": 64,
+  "size": 900
+ },
+ "afc-krach-stair": {
+  "h": "krach",
+  "cam": "-614,1.7,12,-613,8,-30",
+  "fov": 52,
+  "size": 900
+ },
+ "afc-krach-windsor": {
+  "h": "krach",
+  "cam": "-566,1.7,8,-603,10,-28",
+  "fov": 56,
+  "size": 900
+ },
+ "afc-krach-air": {
+  "h": "krach",
+  "cam": "-680,90,60,-607,0,-30",
+  "fov": 50,
+  "size": 900
+ },
+ "afc-krach-far": {
+  "h": "krach",
+  "cam": "-900,60,250,-607,10,-30",
+  "fov": 30,
+  "size": 640,
+  "q": "&far=1"
+ }
+}

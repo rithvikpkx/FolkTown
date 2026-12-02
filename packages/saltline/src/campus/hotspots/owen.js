@@ -64,8 +64,8 @@ export async function build(G = {}) {
   for (const [x, z] of [[-590.2, -527], [-585.5, -512], [-566, -500.6], [-547, -505], [-536.3, -500], [-600, -490.8], [-523, -490.8]]) H.lamp(x, z);
   H.callBox(-541, -511.6);
   H.picnic(-571, -518, 0.3); H.picnic(-556, -515, -0.2); H.picnic(-598.4, -525, 1.57);
-  // foundation shrubs along the block's south face and the wing ends
-  H.shrubs([[-578, -527.8], [-574, -527.6], [-570, -527.8], [-553, -527.8], [-549, -527.6], [-545.5, -527.8]], 0.7, 0.9);
+  for (const E of SITE.courtFeet) { const a = E.f.P(E.c, 0, E.out); H.walk([[a[0], a[2]], [a[0], -503.0]], 2.4); } // court entrance walk to the arc
+  // foundation shrubs at the wing ends (the block's court beds come from the hall generator)
   H.shrubs([[-603.5, -497.5], [-596, -497.5], [-529, -497.5], [-521, -497.5]], 0.65, 0.8);
 
   // ---------- trees: replant the campus trees the loader hides around the footprint, plus the aerial's south-court canopy ----------

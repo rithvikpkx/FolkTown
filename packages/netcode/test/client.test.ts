@@ -24,6 +24,7 @@ import {
   type LagOptions,
   type LagTransport,
   lagsim,
+  MAX_QUEUED_EVENTS,
   ManualClock,
   NetClient,
   rttLag,
@@ -597,6 +598,78 @@ describe('NetClient against a fake server', () => {
     }
   });
 
+  it('delivers no event over 1 s old when a hidden tab returns, and every message', () => {
+    const rig = new Rig({ lag: rttLag(80, 20, 25), mode: 'still' });
+    const { client, server } = rig;
+    rig.run(2000);
+    const events = rig.events.length;
+    // Hidden for 10 s: no updates, while the snapshots and messages keep coming.
+    client.away();
+    const hiddenAt = rig.clock.now();
+    server.hitOther(5, 30);
+    rig.clock.advanceTo(hiddenAt + 3000);
+    server.hitOwn(5, 10);
+    server.sendMatch({ phase: 'scoreboard', winner: 3 });
+    server.sendRoster();
+    rig.clock.advanceTo(hiddenAt + 9500);
+    server.hitOther(5, 20);
+    rig.clock.advanceTo(hiddenAt + 10_000);
+    client.back();
+    rig.frame();
+    // Only the hit from half a second ago is still news; the state the others reported came with
+    // the snapshots, and the messages are all delivered.
+    const fresh = [
+      expect.objectContaining({ type: EventType.HIT, actor: 3, target: 5, damage: 20 }),
+    ];
+    expect(rig.events.slice(events)).toEqual(fresh);
+    expect(rig.hits).toEqual(fresh);
+    expect(rig.damage).toEqual([]);
+    expect(client.state.health).toBe(server.player.health);
+    expect(rig.matches).toEqual([expect.objectContaining({ phase: 'scoreboard', winner: 3 })]);
+    expect(rig.rosters).toHaveLength(1);
+    rig.run(1000);
+    expect(rig.events.slice(events)).toEqual(fresh);
+
+    // A 600 ms main-thread hitch holds up the events that come in meanwhile: they are delivered.
+    server.hitOwn(5, 10);
+    rig.link.stall(600);
+    rig.clock.advanceTo(rig.clock.now() + 600);
+    rig.run(200);
+    expect(rig.damage).toEqual([expect.objectContaining({ actor: 5, target: 3, damage: 10 })]);
+  });
+
+  it('keeps the newest events, in order, when over 256 wait for an update', () => {
+    const rig = new Rig({ lag: rttLag(80, 20, 26), mode: 'still' });
+    const { client, server } = rig;
+    rig.run(2000);
+    const got: number[] = [];
+    client.events = { ...client.events, event: (ev, tick) => got.push(tick * 64 + ev.damage) };
+    // Hidden for 0.6 s while every snapshot carries 64 events: 960 of them, none stale.
+    const sent: number[] = [];
+    server.onTick = (tick) => {
+      if (tick % 2 !== 0) return;
+      for (let i = 0; i < 64; i++) {
+        server.push({ type: EventType.HIT, target: 5, actor: 3, damage: i });
+        sent.push(tick * 64 + i);
+      }
+    };
+    client.away();
+    const hiddenAt = rig.clock.now();
+    rig.clock.advanceTo(hiddenAt + 250);
+    server.sendMatch({ phase: 'scoreboard', winner: 3 });
+    rig.clock.advanceTo(hiddenAt + 500);
+    server.onTick = null;
+    rig.clock.advanceTo(hiddenAt + 600);
+    client.back();
+    rig.frame();
+    expect(sent.length).toBeGreaterThan(900);
+    expect(got.length).toBeGreaterThanOrEqual(MAX_QUEUED_EVENTS / 2);
+    expect(got.length).toBeLessThanOrEqual(MAX_QUEUED_EVENTS);
+    expect(got).toEqual(sent.slice(-got.length));
+    // The match message among the events dropped is delivered.
+    expect(rig.matches).toEqual([expect.objectContaining({ phase: 'scoreboard', winner: 3 })]);
+  });
+
   it('leaves: the server frees the seat and the client reports close 1000', () => {
     const rig = new Rig({ lag: rttLag(80, 20, 18) });
     const { client, server } = rig;
@@ -771,6 +844,39 @@ describe('NetClient against a fake server', () => {
       expect(r.rtt, kind).toBeLessThan(r.before.rtt + 15);
       // and the starvation it caused leaves the queue target at two.
       expect(r.target, kind).toBeCloseTo(2, 6);
+    }
+  });
+
+  it('refills the server queue after a hitch rather than send the ticks it held up', () => {
+    // The server's queue runs dry during the hitch, and the ticks it missed are gone: sent late,
+    // they would only queue up, delaying the input until the client skipped as many ticks again,
+    // the player standing still meanwhile.
+    for (const [kind, ms] of [
+      ['hitch', 150],
+      ['hitch', 600],
+      ['hitch, update first', 150],
+    ] as const) {
+      const rig = new Rig({ lag: rttLag(80, 20, 23), mode: 'walk' });
+      const { client, server } = rig;
+      rig.run(4500);
+      const prefill = client.clock.prefill;
+      const frames = server.frameSizes[0]?.length ?? 0;
+      const skipped = client.stats.skippedTicks;
+      const end = rig.clock.now() + ms;
+      rig.link.stall(ms);
+      if (kind === 'hitch') rig.clock.advanceTo(end);
+      else {
+        rig.clock.advanceTo(end - 1);
+        client.update(rig.clock.now());
+      }
+      let depth = 0;
+      rig.run(3000, () => {
+        depth = Math.max(depth, client.stats.inputQueueDepth);
+      });
+      const label = `${kind}, ${ms} ms`;
+      expect(Math.max(...(server.frameSizes[0] ?? []).slice(frames)), label).toBe(prefill);
+      expect(client.stats.skippedTicks, label).toBe(skipped);
+      expect(depth, label).toBeLessThanOrEqual(prefill + 2);
     }
   });
 

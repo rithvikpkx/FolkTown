@@ -10,16 +10,23 @@
  * tick (sped up or slowed by up to 3% to keep the server's queue at its target), predict each, and
  * send them in one frame; send a ping when due; refresh `stats`.
  *
+ * Events report what just happened; the snapshots, the match and the roster hold the state. An
+ * event whose snapshot is over 1 s behind the server's time at the update that would deliver it is
+ * dropped instead, and at most 256 wait for an update: a hidden tab stops the updates while the
+ * snapshots keep coming, and on its return their events would all fire in one frame. Welcome,
+ * match, roster and close are always delivered.
+ *
  * Command seqs start at 1 on every link (join and resume); the first snapshot after a welcome
  * carries teleport and re-bases the prediction.
  *
  * A main-thread hitch (over 100 ms with neither an update nor a frame: a long task or frame, such
  * as a shader compile) holds up the frames that arrive meanwhile, which are then handled in one
  * burst. Frames handled up to 100 ms after one are late: their arrival times stay out of the RTT,
- * the jitter and the interpolation offset. No commands went out during it either, so the
- * starvation the server reports for a round trip after it does not raise the queue target. Only a
- * gap after a second of smooth running is a hitch: gaps closer together are a slow device's frame
- * rate, which the samples and the queue target keep following.
+ * the jitter and the interpolation offset. No commands went out during it either: the next update
+ * refills the server's queue to its target rather than send the ticks missed, which would only
+ * queue up, and the starvation the server reports for a round trip after does not raise the queue
+ * target. Only a gap after a second of smooth running is a hitch: gaps closer together are a slow
+ * device's frame rate, which the samples and the queue target keep following.
  */
 
 import {
@@ -92,7 +99,10 @@ export interface NetClientEvents {
   welcome?(welcome: WelcomeMessage, resumed: boolean): void;
   match?(match: MatchInfo): void;
   roster?(roster: readonly RosterEntry[]): void;
-  /** Every snapshot event, in order. `ev` is valid during the call only. */
+  /**
+   * Every snapshot event, in order, unless over 1 s old by the update (`STALE_EVENT_MS`). `ev` is
+   * valid during the call only.
+   */
   event?(ev: Readonly<NetEvent>, tick: number): void;
   /** A HIT by this player (hit marker). */
   hit?(ev: Readonly<NetEvent>, tick: number): void;
@@ -144,6 +154,10 @@ const HITCH_MS = 100;
 const LATE_MS = 100;
 /** A gap counts as a hitch only after this long without one; closer ones are the frame rate, ms. */
 const SMOOTH_MS = 1000;
+/** An event whose snapshot is this far behind the server's time by the update is dropped, ms. */
+export const STALE_EVENT_MS = 1000;
+/** Most events queued for the next update: past it the stale ones go, then the oldest. */
+export const MAX_QUEUED_EVENTS = 256;
 
 type Notice =
   | { kind: 'welcome'; msg: WelcomeMessage; resumed: boolean }
@@ -229,6 +243,7 @@ export class NetClient {
   private readonly lastInput: Command = createCommand();
   private readonly correctionOut: Vec3 = { x: 0, y: 0, z: 0 };
   private notices: Notice[] = [];
+  private queuedEvents = 0;
   private seq = 0;
   // Ticks owed to the command stream, fractional (whole ticks stay exact after a refill).
   private acc = 0;
@@ -244,6 +259,8 @@ export class NetClient {
   private lastGap = Number.NEGATIVE_INFINITY;
   private lateUntil = Number.NEGATIVE_INFINITY;
   private excuseUntil = Number.NEGATIVE_INFINITY;
+  // A hitch held up the commands: the next produce refills the server's queue instead.
+  private hitched = false;
   // The newest own state, waiting for the next update.
   private readonly own = new Uint8Array(MAX_OWN_STATE_BYTES);
   private readonly ownView = new DataView(this.own.buffer);
@@ -331,7 +348,7 @@ export class NetClient {
   update(nowMs: number): void {
     const t0 = this.now();
     this.active(t0);
-    this.dispatch();
+    this.dispatch(t0);
     if (this.ownPending) {
       this.ownPending = false;
       const teleport = this.ownTeleport;
@@ -445,6 +462,7 @@ export class NetClient {
         this.lateUntil = t + LATE_MS;
         const rtt = this.clock.rttMs;
         this.excuseUntil = t + (Number.isNaN(rtt) ? 300 : rtt) + LATE_MS;
+        this.hitched = true;
       }
       this.lastGap = t;
     }
@@ -519,7 +537,9 @@ export class NetClient {
     for (let i = 0; i < s.eventCount; i++) {
       const ev = s.events[i] as NetEvent;
       if (ev.type === EventType.RESPAWN && ev.target < 32) respawned |= 1 << ev.target;
+      if (this.queuedEvents >= MAX_QUEUED_EVENTS) this.dropEvents(nowMs);
       this.notices.push({ kind: 'event', ev: copyEvent(ev), tick: s.tick });
+      this.queuedEvents++;
     }
     this.interpolation.push(s.tick, s.players, s.playerCount, respawned, nowMs, late);
     if (s.ownLength > 0) {
@@ -538,10 +558,40 @@ export class NetClient {
     }
   }
 
-  private dispatch(): void {
+  /** Events from snapshots before this tick are stale at `nowMs` (NaN until the clock starts). */
+  private staleBefore(nowMs: number): number {
+    return this.clock.serverTick(nowMs) - STALE_EVENT_MS / this.clock.tickMs;
+  }
+
+  /** Makes room in the full event queue: drops the stale events, then the oldest down to half. */
+  private dropEvents(nowMs: number): void {
+    const list = this.notices;
+    const before = this.staleBefore(nowMs);
+    let fresh = 0;
+    for (const n of list) if (n.kind === 'event' && !(n.tick < before)) fresh++;
+    const keep = Math.min(fresh, MAX_QUEUED_EVENTS / 2);
+    let skip = fresh - keep;
+    let w = 0;
+    for (const n of list) {
+      if (n.kind === 'event') {
+        if (n.tick < before) continue;
+        if (skip > 0) {
+          skip--;
+          continue;
+        }
+      }
+      list[w++] = n;
+    }
+    list.length = w;
+    this.queuedEvents = keep;
+  }
+
+  private dispatch(nowMs: number): void {
     if (this.notices.length === 0) return;
     const list = this.notices;
     this.notices = [];
+    this.queuedEvents = 0;
+    const before = this.staleBefore(nowMs);
     const ev = this.events;
     for (const n of list) {
       switch (n.kind) {
@@ -555,6 +605,7 @@ export class NetClient {
           ev.roster?.(n.roster);
           break;
         case 'event':
+          if (n.tick < before) break;
           ev.event?.(n.ev, n.tick);
           if (n.ev.type === EventType.HIT) {
             if (n.ev.actor === this.id) ev.hit?.(n.ev, n.tick);
@@ -578,6 +629,8 @@ export class NetClient {
     const last = this.lastUpdate;
     let dt = this.dtReset || Number.isNaN(last) ? 0 : Math.min(250, Math.max(0, nowMs - last));
     this.dtReset = false;
+    const hitched = this.hitched;
+    this.hitched = false;
     if (this.isAway) {
       this.acc = 0;
       return;
@@ -590,7 +643,9 @@ export class NetClient {
       this.stats.skippedTicks += dt / tickMs;
       return;
     }
-    if (this.stalled) {
+    if (this.stalled || hitched) {
+      // The server's queue ran dry meanwhile, and the ticks it missed are gone: refill it to the
+      // target rather than send them all at once.
       this.stalled = false;
       this.restartQueue(nowMs);
       this.dtReset = false;

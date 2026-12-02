@@ -2,6 +2,7 @@
 // (tools/google-roofs.py from the Google 3D tiles top-down mosaic; src/campus/roofs.json holds uv rects, classes, colours).
 import { BufferGeometry, Float32BufferAttribute, Group, Mesh, MeshStandardMaterial, SRGBColorSpace, ShapeUtils, TextureLoader, Vector2 } from 'three';
 import ROOFS from '../roofs.json';
+import { ctxRoofed } from './ctx-massing.js';
 
 /** Adds one mesh per atlas page to `root`; skip = building ids built elsewhere (hotspots, WALC). Returns triangle count.
  *  4th argument: atlas URL prefix (string) or campus/terrain.js terrain (object with liftBase) — then each cap is raised by the
@@ -12,6 +13,7 @@ export function addRoofs(zone, root, skip = [], base = import.meta.env.BASE_URL 
   for (const c of zone.colliders) {
     const r = ROOFS.buildings[c.id];
     if (!r || skip.includes(c.id) || c.poly.length < 3) continue;
+    const ctxForm = ctxRoofed.get(c.id); if (ctxForm && ctxForm !== 'flat') continue; // pitched roof drawn by the context tier
     const poly = c.poly.slice(), f = poly[0], l = poly[poly.length - 1];
     if (f[0] === l[0] && f[1] === l[1]) poly.pop();
     const lift = terrain ? terrain.liftBase(c.id, poly) : 0;

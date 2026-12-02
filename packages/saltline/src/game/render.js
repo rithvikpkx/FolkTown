@@ -371,8 +371,30 @@ uniform vec3 uCamPos, uSunRad, uAmb;
 uniform vec2 uTanHalf;
 uniform float uHasShadow, uMaxDist, uSigma, uFarZ, uFarHaze, uFlicker, uBoxDust;
 uniform vec3 uBoxMin, uBoxMax;
+// big outdoor maps (campus): uHazeH > 0 = aerosol scale height above uGroundY (the terrain under the camera), so the air thins
+// with altitude; uFogFar > 0 = camera far: geometry fogs fully before the far plane and the sky below the horizon becomes that fog,
+// so the world never ends in a line. uSkyOn: the fog colour is the sky dome's own horizon (tSkyH equirect, as campus/env/sky.js).
+uniform float uGroundY, uHazeH, uFogFar, uSkyOn, uSkyYaw, uSkyGain;
+uniform vec3 uSkyHaze;
+uniform sampler2D tSkyH;
 ${nv}
-float shape(float h){ return 0.30 + 0.70 * exp(-max(h, 0.0) / 5.5); }
+float shape(float h){
+  if (uHazeH <= 0.0) return 0.30 + 0.70 * exp(-max(h, 0.0) / 5.5);
+  float a = max(h - uGroundY, 0.0);
+  return 0.30 * exp(-a / uHazeH) + 0.70 * exp(-a / 5.5);
+}
+// integral of exp(-max(h - uGroundY, 0) / H) along a straight segment of length L from height hA to hB
+float odExp(float hA, float hB, float L, float H){
+  float a = max(hA - uGroundY, 0.0), b = max(hB - uGroundY, 0.0), dh = b - a;
+  if (abs(dh) < 1e-3 * H) return L * exp(-0.5 * (a + b) / H);
+  return L * H / dh * (exp(-a / H) - exp(-b / H));
+}
+vec3 skyHorizon(vec3 rd){
+  vec3 d = normalize(vec3(rd.x, 0.02, rd.z));
+  float u = (atan(d.z, d.x) - uSkyYaw) / 6.2831853 + 0.5, v = 0.5 + asin(d.y) / 3.14159265;
+  vec3 c = (texture2D(tSkyH, vec2(fract(u - 0.004), v)).rgb + texture2D(tSkyH, vec2(fract(u), v)).rgb + texture2D(tSkyH, vec2(fract(u + 0.004), v)).rgb) * (uSkyGain / 3.0);
+  return mix(c, uSkyHaze, exp(-0.02 * 9.0) * 0.45);
+}
 float hg(float mu, float g){ float g2 = g * g; return (1.0 - g2) / (12.566371 * pow(max(1.0 + g2 - 2.0 * g * mu, 1e-4), 1.5)); }
 float sunVis(vec3 p){
   vec4 sc = uShadowMatrix * vec4(p, 1.0);
@@ -411,13 +433,21 @@ void main(){
     T *= Ti; tPrev = t1;
   }
   // analytic continuation for far geometry (ship, cranes, skyline): fades into the horizon colour of that direction
+  vec3 hcol = uSkyOn > 0.5 ? skyHorizon(rd) : horizonColor(rd) * 0.50 + uAmb * 0.6;
   if (!isSky && dist > uMaxDist) {
     float h1 = uCamPos.y + rd.y * uMaxDist, h2 = uCamPos.y + rd.y * dist;
-    float tau = uSigma * uFarHaze * (dist - uMaxDist) * 0.5 * (shape(h1) + shape(h2));
+    float L = dist - uMaxDist;
+    float tau = uHazeH > 0.0 ? uSigma * uFarHaze * (0.30 * odExp(h1, h2, L, uHazeH) + 0.70 * odExp(h1, h2, L, 5.5))
+                             : uSigma * uFarHaze * L * 0.5 * (shape(h1) + shape(h2));
+    if (uFogFar > 0.0) tau += 7.0 * smoothstep(uFogFar * 0.5, uFogFar * 0.96, dist);
     float Tf = exp(-tau);
-    vec3 hc = horizonColor(rd) * 0.50 + uAmb * 0.6;
-    acc += T * hc * (1.0 - Tf);
+    acc += T * hcol * (1.0 - Tf);
     T *= Tf;
+  }
+  // below the horizon nothing was drawn (past the far plane): that is fully fogged ground, not sky
+  if (isSky && uFogFar > 0.0 && rd.y < 0.0) {
+    float w = smoothstep(0.0, -0.015, rd.y);
+    acc = mix(acc, hcol, w); T *= 1.0 - w;
   }
   gl_FragColor = vec4(acc, T);
 }`,
@@ -874,6 +904,14 @@ ${ge}`,
           uBoxDust: { value: 0 },
           uBoxMin: { value: new K(1e6, 1e6, 1e6) },
           uBoxMax: { value: new K(-1e6, -1e6, -1e6) },
+          uGroundY: { value: 0 },
+          uHazeH: { value: 0 },
+          uFogFar: { value: 0 },
+          uSkyOn: { value: 0 },
+          uSkyYaw: { value: 0 },
+          uSkyGain: { value: 1 },
+          uSkyHaze: { value: new K(0.7, 0.73, 0.8) },
+          tSkyH: { value: null },
           ...m(),
         },
         { defines: { VOL_STEPS: 16 } },
@@ -1073,7 +1111,15 @@ ${ge}`,
           Oe.uCamWorld.value.copy(ge.matrixWorld),
           Oe.uCamPos.value.setFromMatrixPosition(ge.matrixWorld),
           Oe.uTanHalf.value.set(ne, ye),
-          (Oe.uFarZ.value = ge.far));
+          (Oe.uFarZ.value = ge.far),
+          (Oe.uFarHaze.value = x.volFarHaze)); // per frame: the extended campus map thins the far haze with camera height
+        // big-map atmosphere (campus/hifi sets these; Saltline levels leave them unset = original behaviour)
+        Oe.uGroundY.value = x.volGroundY || 0;
+        Oe.uHazeH.value = x.volHazeH || 0;
+        Oe.uFogFar.value = x.volFogFar ? ge.far : 0;
+        let Sk = x.volSky;
+        Oe.uSkyOn.value = Sk && Sk.tex ? 1 : 0;
+        Sk && Sk.tex && ((Oe.tSkyH.value = Sk.tex), (Oe.uSkyYaw.value = Sk.yaw), (Oe.uSkyGain.value = Sk.gain), Oe.uSkyHaze.value.set(Sk.haze.r, Sk.haze.g, Sk.haze.b));
         let Ke = ce.intensity * x.volSunScale;
         Oe.uSunRad.value.set(ce.color.r * Ke, ce.color.g * Ke, ce.color.b * Ke);
         let Bt = x.volAmbient * (1 + Y * 1.5);

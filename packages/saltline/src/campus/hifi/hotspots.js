@@ -357,6 +357,20 @@ export const navFootprints = (hot) => hot.list.flatMap((l) => [
 
 /** true when (x,z) is inside a hotspot `clear` polygon or within `pad` m of a hotspot solid's box */
 export function hotspotCovers(hot, pad = 0.8) {
-  const boxes = hot.list.flatMap((l) => l.solids.map((s) => s.bb)), clears = hot.list.flatMap((l) => l.clear);
-  return (x, z) => boxes.some((b) => x > b[0] - pad && x < b[2] + pad && z > b[1] - pad && z < b[3] + pad) || clears.some((c) => x > c.bb[0] && x < c.bb[2] && z > c.bb[1] && z < c.bb[3] && inPoly(x, z, c.poly));
+  // 32 m cell grid over the padded solid boxes and clear-polygon boxes (called per vertex by the street/road layers)
+  const CS = 32, grid = new Map();
+  const add = (x0, z0, x1, z1, e) => { for (let i = Math.floor(x0 / CS); i <= Math.floor(x1 / CS); i++) for (let j = Math.floor(z0 / CS); j <= Math.floor(z1 / CS); j++) { const k = i * 8192 + j; (grid.get(k) || grid.set(k, []).get(k)).push(e); } };
+  for (const l of hot.list) {
+    for (const s of l.solids) add(s.bb[0] - pad, s.bb[1] - pad, s.bb[2] + pad, s.bb[3] + pad, { b: s.bb });
+    for (const c of l.clear) add(c.bb[0], c.bb[1], c.bb[2], c.bb[3], { c });
+  }
+  return (x, z) => {
+    const list = grid.get(Math.floor(x / CS) * 8192 + Math.floor(z / CS));
+    if (!list) return false;
+    for (const e of list) {
+      if (e.b) { const b = e.b; if (x > b[0] - pad && x < b[2] + pad && z > b[1] - pad && z < b[3] + pad) return true; }
+      else { const c = e.c; if (x > c.bb[0] && x < c.bb[2] && z > c.bb[1] && z < c.bb[3] && inPoly(x, z, c.poly)) return true; }
+    }
+    return false;
+  };
 }

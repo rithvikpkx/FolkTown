@@ -4,10 +4,12 @@
 // Resolve order per id: the module's own `view` {x,z,yaw} -> the table spot if walkable -> an automatic search around the
 // built group (16 directions at ~1.1x its radius, walkable, line of sight). Ids whose module is missing or failed still
 // travel (to the table spot, building in massing); the menu shows each id's status.
-// Keys: T opens the menu (arrows/W/S + Enter, click, Esc/T closes), [ and ] cycle through the built hotspots.
+// Keys: T opens the menu (campus/alt/travel-menu.js: grouped by category, type to search, arrows + Enter or click, Esc
+// closes; also lists context places without a hero module and aerial overviews in fly mode), [ and ] cycle the built hotspots.
 // URL: ?at=<id> starts there. Console: __travel(id), __viewpoints.
 import { Vector3 } from 'three';
 import TABLE from './viewpoints.json';
+import { installTravelMenu, labelFor, resolveAerials, resolvePlaces, flyAerial, aerialOf } from '../alt/travel-menu.js';
 
 const param = (k) => (typeof location !== 'undefined' ? new URLSearchParams(location.search).get(k) : null);
 const yawTo = (x, z, cx, cz) => Math.atan2(-(cx - x), -(cz - z));
@@ -21,7 +23,7 @@ export function resolveViewpoints(G, hot, nav) {
   const los = (x, z, cx, cz) => { try { return !G.physics?.lineOfSight || G.physics.lineOfSight(new Vector3(x, gy(x, z) + 1.7, z), new Vector3(cx, gy(cx, cz) + 4, cz)); } catch { return true; } };
   const byName = new Map(hot.list.map((l) => [l.name, l]));
   const ids = [...VIEW_IDS, ...hot.list.map((l) => l.name).filter((n) => !TABLE[n])]; // unknown new modules get an entry too
-  return ids.map((id) => {
+  const out = ids.map((id) => {
     const T = TABLE[id], l = byName.get(id) || hot.list.find((h) => h.id === id);
     const status = l ? 'built' : hot.failed.includes(id) ? 'failed' : 'massing';
     const c = T ? T.c : [l.centre.x, l.centre.z];
@@ -41,15 +43,30 @@ export function resolveViewpoints(G, hot, nav) {
     if (any) return any;
     return { id, label, status, c: [cx, cz], x: T ? T.x : cx, z: T ? T.z + 30 : cz + 30, yaw: T ? T.yaw : 0 };
   });
+  // modules the table does not know: their own view.label / view.category, else the zone building name under them
+  for (const v of out) {
+    const l = byName.get(v.id), lv = l && l.view;
+    if (lv && lv.label) v.label = String(lv.label); else if (!TABLE[v.id]) v.label = labelFor(G, v);
+    if (lv && lv.category) v.cat = String(lv.category);
+    v.r = l && isFinite(l.radius) ? l.radius : 40;
+  }
+  return out;
 }
 
 /**
  * Install fast travel. opts.walk: walk-mode player (pos/yaw/pitch/vel fields) instead of the shooter's reset().
  * Returns { list, start(id), travel(id) }; when ?at=<id> is set, list.start is that viewpoint ({pos-ish x,z,yaw}).
  */
-export function installViewpoints(G, hot, nav, { walk = false, onTravel } = {}) {
+export function installViewpoints(G, hot, nav, { walk = false, onTravel, zone = null } = {}) {
   const list = resolveViewpoints(G, hot, nav);
-  const find = (id) => list.find((v) => v.id === id);
+  // T menu extras (campus/alt/travel-menu.js): context places without a hero module, aerial overviews (fly mode)
+  let places = null, aerials = null;
+  const extras = () => {
+    if (!places) { try { places = resolvePlaces(G, zone || (G.level && G.level.campus && (G.level.campus.zone || G.level.campus)), nav, list); } catch (e) { console.warn('[viewpoints] places', e); places = []; } }
+    if (!aerials) { try { aerials = resolveAerials(G); } catch (e) { console.warn('[viewpoints] aerials', e); aerials = []; } }
+    return [...aerials, ...places];
+  };
+  const find = (id) => list.find((v) => v.id === id) || extras().find((v) => v.id === id);
   const cycle = list.filter((v) => v.status === 'built');
   const ring = cycle.length ? cycle : list;
   let idx = -1;
@@ -66,10 +83,18 @@ export function installViewpoints(G, hot, nav, { walk = false, onTravel } = {}) 
     clearTimeout(el._t); el._t = setTimeout(() => (el.style.opacity = 0), 2600);
   };
 
-  function travel(id, quiet = false) {
-    const v = find(id);
+  function travel(id, quiet = false, opts = {}) {
+    let v = find(id);
     if (!v) { console.warn('[viewpoints] unknown id', id); return false; }
     const p = G.player;
+    if (opts.aerial && !v.aerial && G.fly && G.fly.flyTo) v = aerialOf(G, v); // aerial view of a place (menu while flying)
+    if (v.aerial) {
+      if (!flyAerial(G, v)) { console.warn('[viewpoints] aerial needs fly mode (campus/alt/fly.js)'); return false; }
+      try { onTravel && onTravel(v.x, v.z, v); } catch (e) { console.warn('[viewpoints] onTravel', e); }
+      if (!quiet) toast(`${v.label} (aerial view: fly mode, Y to land)`);
+      return true;
+    }
+    if (G.fly && (G.fly.on || G.fly.landing) && G.fly.cancel) G.fly.cancel(); // ground travel ends a flight
     if (p) {
       if (walk || !p.reset) {
         p.pos.set(v.x, G.terrain ? G.terrain.heightAt(v.x, v.z) : 0, v.z); p.yaw = v.yaw; p.pitch = 0; p.vel && p.vel.set(0, 0, 0);
@@ -81,47 +106,17 @@ export function installViewpoints(G, hot, nav, { walk = false, onTravel } = {}) 
     }
     idx = ring.indexOf(v);
     try { onTravel && onTravel(v.x, v.z, v); } catch (e) { console.warn('[viewpoints] onTravel', e); }
-    if (!quiet) toast(`${v.label}${v.status === 'built' ? '' : v.status === 'failed' ? '  (module failed: massing)' : '  (massing)'}`);
+    if (!quiet) toast(`${v.label}${v.status === 'built' ? '' : v.status === 'failed' ? '  (module failed: massing)' : v.status === 'context' ? '  (context massing, no hero module yet)' : '  (massing)'}`);
     return true;
   }
 
-  // ---- menu ----
-  let menu = null, sel = 0;
-  const render = () => {
-    menu.innerHTML = `<div style="font:700 15px system-ui,sans-serif;letter-spacing:.12em;text-transform:uppercase;margin:0 0 8px">Fast travel</div>` +
-      list.map((v, i) => `<div data-i="${i}" style="padding:2px 8px;cursor:pointer;border-radius:3px;${i === sel ? 'background:#c8a85a;color:#111;' : ''}${v.status === 'built' ? '' : 'opacity:.6;'}">${v.label}<span style="float:right;margin-left:18px;font-size:11px;opacity:.75">${v.status}</span></div>`).join('') +
-      `<div style="margin-top:8px;font-size:11px;opacity:.6">↑/↓ or W/S · Enter travel · Esc close · [ ] cycle</div>`;
-    menu.children[sel + 1]?.scrollIntoView?.({ block: 'nearest' });
-  };
-  const open = () => {
-    if (!menu) {
-      menu = document.createElement('div'); menu.id = 'ft-travel-menu';
-      menu.style.cssText = 'position:fixed;right:18px;top:50%;transform:translateY(-50%);z-index:96;min-width:280px;max-height:82vh;overflow:auto;padding:12px 14px;background:rgba(14,15,16,.92);border:1px solid rgba(232,228,218,.25);color:#e8e4da;font:13px/1.45 system-ui,sans-serif';
-      menu.addEventListener('mousedown', (e) => { e.stopPropagation(); const d = e.target.closest('[data-i]'); if (d) { close(); travel(list[+d.dataset.i].id); } });
-      document.body.appendChild(menu);
-    }
-    sel = Math.max(0, idx >= 0 ? list.indexOf(ring[idx]) : 0);
-    render(); menu.hidden = false;
-    try { document.exitPointerLock && document.exitPointerLock(); } catch { /* */ }
-  };
-  const close = () => { if (menu) menu.hidden = true; };
-  const isOpen = () => menu && !menu.hidden;
-
+  // ---- menu (campus/alt/travel-menu.js): grouped, searchable, status per hotspot, places + aerials ----
+  const menu = installTravelMenu(G, { getEntries: () => [...list, ...extras()], travel, getCurrent: () => (idx >= 0 && ring[idx] ? ring[idx].id : null) });
+  const { open, close } = menu;
   const onKey = (e) => {
-    if (e.repeat && !isOpen()) return;
+    if (e.type !== 'keydown' || e.repeat || menu.isOpen()) return;
     const t = e.target; if (t && (t.tagName === 'INPUT' || t.tagName === 'TEXTAREA')) return;
-    if (isOpen()) {
-      const stop = () => { e.preventDefault(); e.stopImmediatePropagation(); };
-      if (e.code === 'ArrowDown' || e.code === 'KeyS') { stop(); sel = (sel + 1) % list.length; render(); }
-      else if (e.code === 'ArrowUp' || e.code === 'KeyW') { stop(); sel = (sel - 1 + list.length) % list.length; render(); }
-      else if (e.code === 'Enter' || e.code === 'Space') { stop(); close(); travel(list[sel].id); }
-      else if (e.code === 'Escape' || e.code === 'KeyT') { stop(); close(); }
-      else if (e.type === 'keydown') stop(); // swallow game keys while the menu is up
-      return;
-    }
-    if (e.type !== 'keydown') return;
-    if (e.code === 'KeyT') { e.preventDefault(); e.stopImmediatePropagation(); open(); }
-    else if (e.code === 'BracketRight' || e.code === 'BracketLeft') {
+    if (e.code === 'BracketRight' || e.code === 'BracketLeft') {
       e.preventDefault(); e.stopImmediatePropagation();
       idx = (idx + (e.code === 'BracketRight' ? 1 : -1) + ring.length) % ring.length;
       travel(ring[idx].id);
@@ -129,7 +124,7 @@ export function installViewpoints(G, hot, nav, { walk = false, onTravel } = {}) 
   };
   if (typeof window !== 'undefined') window.addEventListener('keydown', onKey, true);
 
-  const api = { list, travel, open, close, start: null };
+  const api = { list, travel, open, close, menu, get places() { extras(); return places; }, get aerials() { extras(); return aerials; }, start: null };
   const at = param('at');
   if (at) { const v = find(at); if (v) api.start = v; else console.warn('[viewpoints] ?at=', at, 'unknown; ids:', list.map((q) => q.id).join(',')); }
   if (typeof window !== 'undefined') { window.__travel = travel; window.__viewpoints = list; }

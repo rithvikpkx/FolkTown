@@ -1,0 +1,10 @@
+{
+ "wthr-front": { "h": "wetherill,stewart,memorial-mall", "cam": "81.9,1.7,172,81.9,9.5,122", "fov": 62, "size": 900, "q": "&season=summer" },
+ "wthr-steps": { "h": "wetherill,stewart,memorial-mall", "cam": "101,3.5,142,82,3,122", "fov": 55, "size": 900, "q": "&season=summer" },
+ "wthr-sw": { "h": "wetherill,stewart,memorial-mall", "cam": "30,1.7,141,75,10,110", "fov": 62, "size": 900, "q": "&season=summer" },
+ "wthr-swwing": { "h": "wetherill,stewart,memorial-mall", "cam": "40,1.7,138,58,7,118", "fov": 55, "size": 900, "q": "&season=summer" },
+ "wthr-sewing": { "h": "wetherill,stewart,memorial-mall", "cam": "116,2.2,131,104,6,119", "fov": 60, "size": 900, "q": "&season=summer" },
+ "wthr-nw": { "h": "wetherill,stewart,memorial-mall", "cam": "22,1.7,38,60,9,80", "fov": 55, "size": 900, "q": "&season=summer" },
+ "wthr-air": { "h": "wetherill,stewart,memorial-mall", "cam": "40,90,200,85,5,90", "fov": 50, "size": 900, "q": "&season=summer" },
+ "wthr-far": { "h": "wetherill,stewart,memorial-mall", "cam": "-260,40,330,82,10,90", "fov": 30, "size": 900, "q": "&season=summer&far=1" }
+}

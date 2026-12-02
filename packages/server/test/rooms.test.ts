@@ -807,6 +807,7 @@ describe('restarts', () => {
         mode: s.mode,
         seed: s.seed,
         botFill: 8,
+        snapshotStagger: false,
         now: expect.any(Function),
         log: silentLogger,
         restore: { tick: 1 + 600, match: s.match, seats: s.seats },

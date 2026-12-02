@@ -23,6 +23,9 @@ describe('loadConfig', () => {
     expect(c.trustedProxies).toEqual([]);
     expect(c.metricsToken).toBe('');
     expect(c.botFill).toBe(8);
+    expect(c.snapshotStagger).toBe(false);
+    expect(loadConfig({ SNAPSHOT_STAGGER: '1' }).snapshotStagger).toBe(true);
+    expect(loadConfig({ SNAPSHOT_STAGGER: '0' }).snapshotStagger).toBe(false);
     expect(c.awayTimeoutMs).toBe(AWAY_TIMEOUT_MS);
     expect(c.helloTimeoutMs).toBe(HELLO_TIMEOUT_MS);
     expect(c.keepaliveMs).toBe(15_000);
@@ -112,6 +115,7 @@ describe('loadConfig', () => {
     expect(() => loadConfig({ SERVER_PORT: 'abc' })).toThrow(ConfigError);
     expect(() => loadConfig({ SERVER_PORT: '70000' })).toThrow(ConfigError);
     expect(() => loadConfig({ BOT_FILL: '17' })).toThrow(ConfigError);
+    expect(() => loadConfig({ SNAPSHOT_STAGGER: '2' })).toThrow(ConfigError);
     expect(() => loadConfig({ ALLOWED_ORIGINS: 'folktown.rithvik.si' })).toThrow(ConfigError);
     expect(() => loadConfig({ TRUSTED_PROXIES: '10.0.0.0/33' })).toThrow(ConfigError);
     expect(() => loadConfig({ TRUSTED_PROXIES: 'proxy.example' })).toThrow(ConfigError);

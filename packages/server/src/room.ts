@@ -12,9 +12,12 @@
  *    attacker's view tick (lagcomp.ts), so two players can eliminate each other in one tick.
  * 4. The match steps: eliminations, respawns, the arena edge and the phase clock (match.ts).
  * 5. Match events go to the seats that should hear them, and every pose is recorded.
- * 6. `match` and `roster` messages go out when they changed, and snapshots to the half of the
- *    people whose turn it is: everyone gets one every second tick, even slots on even ticks and
- *    odd slots on odd ones (lagcomp.ts `snapshotPhase`), so the sends are spread over both ticks.
+ * 6. `match` and `roster` messages go out when they changed, and snapshots to the people whose
+ *    turn it is: everyone gets one every `SNAPSHOT_INTERVAL_TICKS` ticks at their slot's phase
+ *    (lagcomp.ts `snapshotPhase`). With `RoomOptions.snapshotStagger` off (the default) that is
+ *    the same ticks for everyone, the even ones; on, even slots go on even ticks and odd ones on
+ *    odd ticks, so the sends are spread over both, and a joining person takes a slot in the phase
+ *    with the fewest people (`joinSlot`).
  * 7. When people joined or left, `fillBots` tops the room up.
  *
  * Nothing is allocated per tick, except the JSON messages when the match or roster changes.
@@ -234,7 +237,7 @@ class Seat {
   readonly slot: number;
   used = false;
   bot: BotBrain | null = null;
-  /** When the bot was added (a room-wide count), so a joining person evicts the newest. */
+  /** When the bot was added (a room-wide count), so `botToEvict` can take the newest. */
   botOrder = 0;
   link: ClientLink | null = null;
   name = '';
@@ -267,7 +270,8 @@ class Seat {
   /**
    * Attacks made this tick and the tick before, for the attack effects others draw. Everyone gets
    * a snapshot every second tick, at their own phase, so the two add up to the attacks since that
-   * person's last snapshot, and each attack shows once for everyone.
+   * person's last snapshot, and each attack shows once for everyone. Two ticks are one snapshot
+   * interval only while `SNAPSHOT_INTERVAL_TICKS` is 2 (room.test.ts asserts it).
    */
   attacksNow = 0;
   attacksPrev = 0;
@@ -337,14 +341,16 @@ export class Room implements RoomHandle, RoomView {
   /** Slot-indexed, null for empty seats: what match.ts reads. */
   private readonly players: (PlayerState | null)[];
   private readonly stepEvents: (StepEvents | null)[];
-  private readonly lagComp = new LagComp();
+  private readonly lagComp: LagComp;
+  /** `RoomOptions.snapshotStagger`: each slot's snapshot phase (lagcomp.ts `snapshotPhase`). */
+  private readonly stagger: boolean;
   /** Rewound targets for one attacker, with the room tuning's eye heights. */
   private readonly poses: HitPose[];
   private readonly hit = createHitscanResult();
   private readonly rng = new Rng();
   private readonly writer = new Writer();
   private readonly snapshot = createSnapshot();
-  /** Every player others can see this snapshot round, in slot order. */
+  /** Every player others can see on this tick, in slot order. */
   private readonly remotes: RemotePlayer[] = Array.from(
     { length: MAX_PLAYERS },
     createRemotePlayer,
@@ -359,6 +365,8 @@ export class Room implements RoomHandle, RoomView {
 
   constructor(options: RoomOptions, deps: RoomFactoryDeps) {
     this.code = options.code;
+    this.stagger = options.snapshotStagger === true;
+    this.lagComp = new LagComp(this.stagger);
     this.isPrivate = options.isPrivate;
     this.botFill = Math.max(0, Math.min(MAX_PLAYERS, Math.floor(options.botFill) || 0));
     this.log = options.log;
@@ -455,7 +463,7 @@ export class Room implements RoomHandle, RoomView {
 
   join(link: ClientLink, request: SeatRequest): number {
     if (this.disposed) return -1;
-    let slot = this.freeSlot();
+    let slot = this.joinSlot();
     if (slot < 0) {
       slot = this.botToEvict();
       if (slot < 0) return -1;
@@ -960,7 +968,7 @@ export class Room implements RoomHandle, RoomView {
     let due = false;
     for (let i = 0; i < MAX_PLAYERS && !due; i++) {
       const link = (seats[i] as Seat).link;
-      due = link?.open === true && snapshotPhase(i) === phase;
+      due = link?.open === true && snapshotPhase(i, this.stagger) === phase;
     }
     if (!due) return 0;
 
@@ -978,7 +986,7 @@ export class Room implements RoomHandle, RoomView {
     for (let i = 0; i < MAX_PLAYERS; i++) {
       const seat = seats[i] as Seat;
       const link = seat.link;
-      if (link === null || !link.open || snapshotPhase(i) !== phase) continue;
+      if (link === null || !link.open || snapshotPhase(i, this.stagger) !== phase) continue;
       if (link.bufferedAmount > SNAPSHOT_SKIP_BYTES) {
         // Flags and events carry over to the next snapshot this client gets.
         this.stats.snapshotsSkipped++;
@@ -1042,8 +1050,41 @@ export class Room implements RoomHandle, RoomView {
   }
 
   /**
+   * The free slot a joining person takes, or -1 when none is free: the lowest free slot of the
+   * snapshot phase (lagcomp.ts `snapshotPhase`) with the fewest people, among the phases with one
+   * free, so each tick sends to about as many. Detached people count, as their slot waits for
+   * them; bots don't, as they get no snapshots. On a tie it is the lowest free slot, so a room
+   * without bots fills 0, 1, 2, …, and with the stagger off (one phase) it is always the lowest.
+   */
+  private joinSlot(): number {
+    let best = -1;
+    let fewest = MAX_PLAYERS + 1;
+    for (let i = 0; i < MAX_PLAYERS; i++) {
+      if ((this.seats[i] as Seat).used) continue;
+      const people = this.peopleInPhase(snapshotPhase(i, this.stagger));
+      if (people < fewest) {
+        best = i;
+        fewest = people;
+      }
+    }
+    return best;
+  }
+
+  /** People (linked or detached) in the slots whose snapshots go out at `phase`. */
+  private peopleInPhase(phase: number): number {
+    let n = 0;
+    for (let i = 0; i < MAX_PLAYERS; i++) {
+      if ((this.seats[i] as Seat).human && snapshotPhase(i, this.stagger) === phase) n++;
+    }
+    return n;
+  }
+
+  /**
    * The bot a joining person replaces, or -1 when no bot is seated: the newest bot on the bigger
-   * team (tdm), else the newest. bots.ts removes the same bot when the room has too many.
+   * team (tdm), else the newest. In a full room, where the person takes that bot's slot, a bot in
+   * the snapshot phase with fewer people goes before a newer one, as in `joinSlot` (only with the
+   * stagger on: off, there is one phase); the team still comes first. bots.ts removes the same bot
+   * when the room has too many.
    */
   botToEvict(): number {
     let team = -1;
@@ -1052,23 +1093,24 @@ export class Room implements RoomHandle, RoomView {
       const b = matchTeamSize(this.match, 1);
       if (a !== b) team = a > b ? 0 : 1;
     }
+    const full = this.freeSlot() < 0;
     let best = -1;
+    let bestRank = -1;
     let bestOrder = 0;
-    let newest = -1;
-    let newestOrder = 0;
     for (let i = 0; i < MAX_PLAYERS; i++) {
       const seat = this.seats[i] as Seat;
       if (!seat.used || seat.bot === null) continue;
-      if (seat.botOrder > newestOrder) {
-        newest = i;
-        newestOrder = seat.botOrder;
-      }
-      if ((team < 0 || seat.team === team) && seat.botOrder > bestOrder) {
+      // The team outranks the phase (a phase never has more than MAX_PLAYERS people); a tie
+      // goes to the newest.
+      let rank = team < 0 || seat.team === team ? 2 * MAX_PLAYERS : 0;
+      if (full) rank += MAX_PLAYERS - this.peopleInPhase(snapshotPhase(i, this.stagger));
+      if (rank > bestRank || (rank === bestRank && seat.botOrder > bestOrder)) {
         best = i;
+        bestRank = rank;
         bestOrder = seat.botOrder;
       }
     }
-    return best >= 0 ? best : newest;
+    return best;
   }
 
   /** Seats someone fresh in `seat`: a new name, empty queues, and joining the match. */

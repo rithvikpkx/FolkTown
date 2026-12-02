@@ -56,6 +56,12 @@ export interface Config {
   defaultMode: MatchMode;
   /** Rooms are topped up with server bots to this many players. */
   botFill: number;
+  /**
+   * SNAPSHOT_STAGGER=1 spreads the snapshots over the ticks by slot (lagcomp.ts `snapshotPhase`):
+   * even slots get theirs on even ticks and odd slots on odd ones. 0 (the default) sends everyone's
+   * on the same ticks, the even ones.
+   */
+  snapshotStagger: boolean;
   /** A seat away (or connected without sending commands) this long is closed with 4006. */
   awayTimeoutMs: number;
   /** A socket that hasn't sent its hello this long after opening is closed with 4000. */
@@ -229,6 +235,7 @@ export function loadConfig(
     publicRoomReserve: int(env, 'PUBLIC_ROOM_RESERVE', DEFAULT_PUBLIC_ROOM_RESERVE, 0, 1000),
     defaultMode: matchMode(env, 'DEFAULT_MODE', DEFAULT_MATCH_MODE),
     botFill: int(env, 'BOT_FILL', 8, 0, 16),
+    snapshotStagger: int(env, 'SNAPSHOT_STAGGER', 0, 0, 1) === 1,
     awayTimeoutMs: seconds(env, 'AWAY_TIMEOUT_S', AWAY_TIMEOUT_MS, 10, 86_400),
     // Shorter hello and keepalive times are for tests and abuse scripts; players need the defaults.
     helloTimeoutMs: seconds(env, 'HELLO_TIMEOUT_S', HELLO_TIMEOUT_MS, 1, 60),

@@ -4,7 +4,8 @@
  *
  * A client draws the other players between two of its snapshots and stamps each command with that
  * fractional `viewTick`. Each seat's snapshots go out on every `SNAPSHOT_INTERVAL_TICKS`th tick at
- * its own phase (`snapshotPhase` below: even slots on even ticks, odd slots on odd ones).
+ * its own phase (`snapshotPhase` below: with the stagger off, the default, every seat on the even
+ * ticks; on, even slots on even ticks and odd ones on odd ticks).
  * `rewind` puts every possible target back there: it blends the poses recorded at the same two
  * snapshot ticks of the attacker's, so the hit volumes sit where the attacker saw them. Rewinds
  * reach back at most `MAX_REWIND_MS` (older view ticks are treated as that old), never past the
@@ -18,14 +19,18 @@ import { createHitPose, type HitPose, TICK_RATE, type Vec3 } from '@folktown/sim
 
 /**
  * The snapshot schedule: seat `slot` gets its snapshot on the ticks where
- * `tick % SNAPSHOT_INTERVAL_TICKS === snapshotPhase(slot)` (room.ts sends them). Each seat still
- * gets one every `SNAPSHOT_INTERVAL_TICKS` ticks (30 a second), but even slots on even ticks and
- * odd slots on odd ones, so each tick sends to about half the people instead of every second
- * tick sending to all of them at once. Seats fill lowest slot first, so the halves stay about
- * even.
+ * `tick % SNAPSHOT_INTERVAL_TICKS === snapshotPhase(slot, stagger)` (room.ts sends them), one every
+ * `SNAPSHOT_INTERVAL_TICKS` ticks (30 a second).
+ * - `stagger` false (config SNAPSHOT_STAGGER=0, the default): phase 0 for every slot, so every
+ *   seat's snapshot goes out on the same ticks, the even ones.
+ * - `stagger` true: with the interval at 2, even slots go on even ticks and odd slots on odd ones,
+ *   so each tick sends to about half the people instead of every second tick sending to all of
+ *   them at once. To keep the halves about even, a joining person takes a free slot in the phase
+ *   with fewer people (room.ts `joinSlot`; in a full room, `Room.botToEvict` picks a bot from that
+ *   phase when the teams allow).
  */
-export function snapshotPhase(slot: number): number {
-  return slot % SNAPSHOT_INTERVAL_TICKS;
+export function snapshotPhase(slot: number, stagger: boolean): number {
+  return stagger ? slot % SNAPSHOT_INTERVAL_TICKS : 0;
 }
 
 /**
@@ -75,8 +80,11 @@ export class LagComp {
   private readonly rowTick: Float64Array;
   private newest = -1;
   private oldest = -1;
+  /** The room's snapshot stagger (`snapshotPhase`), which says what each attacker drew. */
+  readonly stagger: boolean;
 
-  constructor() {
+  constructor(stagger = false) {
+    this.stagger = stagger;
     this.ring = Array.from({ length: LAG_RING_TICKS }, () => createPoseBuffer());
     this.rowTick = new Float64Array(LAG_RING_TICKS).fill(-1);
   }
@@ -156,11 +164,19 @@ export class LagComp {
     if (this.newest < 0) return clearTail(out, 0);
     const v = this.clampView(viewTick, now);
     // The attacker's snapshot ticks on either side of v.
-    const phase = snapshotPhase(attacker);
-    let a = Math.floor((v - phase) / SNAPSHOT_INTERVAL_TICKS) * SNAPSHOT_INTERVAL_TICKS + phase;
+    const interval = SNAPSHOT_INTERVAL_TICKS;
+    const phase = snapshotPhase(attacker, this.stagger);
+    let a = Math.floor((v - phase) / interval) * interval + phase;
     const floor = this.floorTick();
-    if (a < floor) a = floor;
-    let b = a + SNAPSHOT_INTERVAL_TICKS;
+    if (a < floor) {
+      // Only when the view reaches the oldest tick held, which in a room (`now` is the newest tick
+      // plus one) means a ring younger than LAG_RING_TICKS: a new or restored room. The attacker's
+      // first phase tick from there, so the blend still uses ticks they drew, or the oldest tick
+      // when the ring holds none of theirs yet.
+      const up = floor + ((((phase - floor) % interval) + interval) % interval);
+      a = up <= this.newest ? up : floor;
+    }
+    let b = a + interval;
     if (b > this.newest) b = this.newest;
     let alpha = b > a ? (v - a) / (b - a) : 0;
     if (alpha < 0) alpha = 0;

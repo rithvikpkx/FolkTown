@@ -7,7 +7,9 @@
 //   wings |x| 7.5..22.35 (front z -10.2, rear 9.6), end pavilions |x| 22.35..35.5 projecting 1.1 / 0.9 m (z -11.3..10.5),
 //   rear bump |x| < 7.5 to z 10.45 with the 2-storey bridge to Elliott Hall over the walk. Red brick, limestone trim:
 //   base course, water table 2.2-2.55, stringcourse 9.95-10.75 + sill course, entablature 12.95-14.0 with dentils,
-//   hipped clay-tile roofs (eave 14.0, ridge 18.3 main / 16.9 pavilions). Bays 2.97 m (wings), 3.29 m (pavilion fronts),
+//   Roofs (Esri ortho): each side block a hipped barrel (Spanish) tile band 4.8 m deep (eave 14.0, pitch 0.47) round a
+//   flat membrane deck at 16.26 with rooftop units; centre a tile gable from the pediment (ridge 18.75) to a parapet
+//   gable at the rear; valleys at the pavilion steps. Bays 2.97 m (wings), 3.29 m (pavilion fronts),
 //   6 pilastered bays on the end faces. Hexastyle Corinthian portico (smooth shafts, D 1.1, 2.56 m c/c) on a porch at
 //   2.75 m reached by a 17-riser flight, pediment apex 18.75 with an anthemion acroterion; side flights along the facade.
 //   Forecourt: paver walk, limestone dwarf walls + hedges, four piers with lattice domes, begonia strips, crabapples.
@@ -16,6 +18,7 @@ import { buildWalkTrees } from '../env/trees.js';
 import { fillPoly, std, tex } from './lib/common.js';
 import { Kit, T, pbr, flat, glassMat, parallaxGlass, wallEdges, lodRoot, cv, ctex, hasDOM, strokeText3D, faceZ, slantBar } from './lib/g3-southwest-kit.js';
 import { column, dentilsX, dentilsZ, pediment, railing, handrail, domePier, lathe } from './lib/alt-academic-core-classical.js';
+import { tileBandRect, tileGable, capRoll, spanishTileTexture } from './lib/alt-academic-core-tile.js';
 
 const ID = 'hovde';
 const OSM = 'way/75498146';
@@ -29,11 +32,35 @@ const XP = 35.5, XC = 22.35, XS = 7.5, ZF = -10.2, ZB = 9.6, ZFP = -11.3, ZBP = 
 const RING = [[-XP, ZFP], [-XC, ZFP], [-XC, ZF], [-XS, ZF], [XS, ZF], [XC, ZF], [XC, ZFP], [XP, ZFP], [XP, ZBP], [XC, ZBP], [XC, ZB], [XS, ZB], [XS, ZBB], [-XS, ZBB], [-XS, ZB], [-XC, ZB], [-XC, ZBP], [-XP, ZBP]];
 const RO = [...RING.slice(4), ...RING.slice(0, 4)]; // open ring: every face except the portico back wall
 // ---- elevations ----
+const RS = 0.47; // clay-tile hip pitch (rise/run, ~25 deg; photo 04 shows a tall red band above the cornice)
 const EAVE = 14.0, BRICK_TOP = 12.95, PORCH = 2.75, CEIL = 13.25;
 const NR = 17, RISE = PORCH / NR, TREAD = 0.456, STAIR_Z0 = -22.3, STAIR_Z1 = STAIR_Z0 + NR * TREAD; // -14.55
 const SHW = 6.6, CHEEK = 7.3, PODW = 8.4, SIDE_X1 = 13.5, SIDE_Z0 = -12.5, SIDE_T = 0.3;
 const COLX = [-6.4, -3.84, -1.28, 1.28, 3.84, 6.4], COLZ = -13.55, COLD = 1.1;
 const PED_YB = 15.45, PED_HW = 7.55, PED_APEX = 18.75;
+// ---- roofs: hipped barrel-tile bands (run RR) round flat decks on the side blocks, tile gable over the centre ----
+const RR = 4.8, OH = 0.6, IN = 5.4, DECK_Y = EAVE + RS * RR; // deck 16.26; IN: band ends under the centre gable
+const BAR = { P: 0.3, A: 0.085, seg: 6 };
+function roofs(K, mat, barrel) {
+  const B = K.b(mat), deckB = K.b('roofF'), rolls = [];
+  for (const sg of [-1, 1]) {
+    const X = (a, b) => (sg < 0 ? [-b, -a] : [a, b]);
+    // wing band (open at both ends: inside the centre gable and inside the pavilion band) + full pavilion band;
+    // drawn overlapping, the visible upper envelope is the hipped band of the stepped plan (valleys at the 1.1 m steps)
+    const [wx0, wx1] = X(IN, XP + OH - RR - 0.01);
+    tileBandRect(B, { x0: wx0, z0: ZF - OH, x1: wx1, z1: ZB + OH, e: EAVE, s: RS, R: RR, sloped: { nx: false, px: false }, barrel });
+    const [px0, px1] = X(XC - OH, XP + OH);
+    const pav = tileBandRect(B, { x0: px0, z0: ZFP - OH, x1: px1, z1: ZBP + OH, e: EAVE, s: RS, R: RR, barrel });
+    rolls.push(...pav.hips);
+    const za = ZF - OH + RR, zb = ZB + OH - RR, xd = XC - OH + RR, xo = XP + OH - RR, zpa = ZFP - OH + RR, zpb = ZBP + OH - RR;
+    const ring = [[IN, za], [xd, za], [xd, zpa], [xo, zpa], [xo, zpb], [xd, zpb], [xd, zb], [IN, zb]].map(([x, z]) => [sg * x, z]);
+    fillPoly(deckB, ring, DECK_Y + 0.02, 0.5);
+    for (let i = 0; i + 1 < ring.length; i++) rolls.push([[ring[i][0], DECK_Y, ring[i][1]], [ring[i + 1][0], DECK_Y, ring[i + 1][1]]]);
+  }
+  const g = tileGable(B, { x0: -PED_HW, z0: -14.55, x1: PED_HW, z1: ZBB - 0.2, e: PED_YB + 0.03, s: (PED_APEX - PED_YB) / PED_HW, axis: 'z', barrel });
+  rolls.push(g.ridge);
+  if (barrel) for (const [a, b] of rolls) capRoll(B, a, b, 0.13);
+}
 
 const WING = [0, 1, 2, 3, 4].flatMap((k) => [8.985 + k * 2.97, -(8.985 + k * 2.97)]);
 const PAV = [0, 1, 2, 3].flatMap((k) => [23.99 + k * 3.29, -(23.99 + k * 3.29)]);
@@ -53,7 +80,7 @@ function begoniaTexture() {
   g.fillStyle = '#35502a'; g.fillRect(0, 0, 256, 256);
   let s = 7; const r = () => ((s = (s * 16807) % 2147483647) / 2147483647);
   for (let i = 0; i < 900; i++) { g.fillStyle = `hsl(${95 + r() * 30},${35 + r() * 20}%,${18 + r() * 14}%)`; g.beginPath(); g.arc(r() * 256, r() * 256, 3 + r() * 5, 0, 7); g.fill(); }
-  for (let i = 0; i < 1400; i++) { g.fillStyle = `hsl(${350 + r() * 14},${70 + r() * 20}%,${42 + r() * 18}%)`; g.beginPath(); g.arc(r() * 256, r() * 256, 1.5 + r() * 2.6, 0, 7); g.fill(); }
+  for (let i = 0; i < 2100; i++) { g.fillStyle = `hsl(${346 + r() * 18},${62 + r() * 22}%,${36 + r() * 22}%)`; g.beginPath(); g.arc(r() * 256, r() * 256, 1.6 + r() * 2.4, 0, 7); g.fill(); }
   return ctex(c);
 }
 function latticeTexture() {
@@ -98,7 +125,9 @@ export async function build(G, zone) {
     limeP: std({ map: limePT, roughness: 0.85, color: 0xf4f0e8 }),
     col: std({ map: limePT, roughness: 0.8, color: 0xf7f3ea }),
     step: std({ map: stepT, roughness: 0.9, color: 0xe4dfd4 }),
-    tile: rep(pbr('hifi/academic-core/tile', { ns: 0.8, color: 0xc98a78 }), 1 / 2.5),
+    tileB: std({ map: spanishTileTexture({ seed: 37 }), roughness: 0.72 }),
+    tileF: flat(0xa8532f, { roughness: 0.85 }),
+    metal: flat(0x8d9091, { roughness: 0.55, metalness: 0.3 }),
     glass: parallaxGlass({ color: 0x7f909c, room: [3.0, 3.6, 5.0], lit: 0.5, blinds: 0.8, fresnel: 1.2, seed: 37, name: 'hovd_glass' }),
     glassD: glassMat({ color: 0x1b2026, roughness: 0.1, metalness: 0.6 }),
     frame: flat(0xebe7dc, { roughness: 0.6 }),
@@ -113,6 +142,11 @@ export async function build(G, zone) {
     begonia: std({ map: begT, roughness: 0.95 }),
     mulch: std({ color: 0x3f2c20, roughness: 1, ...POFF }),
     pavers: std({ map: pavT, normalMap: pavN, roughness: 0.92, ...POFF }),
+    // warm grey-brown brick pavers of the front walk (photo 04)
+    pavW: std({ map: pavT, normalMap: pavN, roughness: 0.92, color: 0xd2b896, ...POFF }),   // warm grey-tan brick pavers (photo 04)
+    pavB: std({ map: pavT, normalMap: pavN, roughness: 0.92, color: 0x8e6c58, ...POFF }),   // darker soldier-course border
+    // porch back wall sits in the colonnade's shade (photos read it a tone darker than the shafts)
+    limeS: rep(pbr('hifi/academic-core/lime', { noRough: true, roughness: 0.9, ns: 0.6, color: 0xbdb6aa }), 1 / 3),
     farBrick: std({ map: farT, roughness: 0.95 }),
   };
   const K = new Kit(M), F = new Kit(M), GK = new Kit(M);
@@ -120,7 +154,7 @@ export async function build(G, zone) {
 
   // ================= brick facades =================
   const op = (u, f, o = {}) => ({
-    u0: u - f.w / 2, u1: u + f.w / 2, v0: f.v0, v1: f.v1, depth: 0.22, glass: 'glass', frame: 'frame', fw: 0.07, mull: f.mull, tran: f.tran,
+    u0: u - f.w / 2, u1: u + f.w / 2, v0: f.v0, v1: f.v1, depth: 0.36, glass: 'glass', frame: 'frame', fw: 0.07, mull: f.mull, tran: f.tran,
     sill: f.noSill ? undefined : { mat: 'limeP', h: 0.1, out: 0.07, ext: 0.08 }, head: f.head ? { mat: 'limeP', h: 0.32, out: 0.05, ext: 0.14 } : undefined, ...o,
   });
   // face-local box: along a0..a1 (x for z-faces, z for x-faces), out d0..d1 from the plane
@@ -190,32 +224,30 @@ export async function build(G, zone) {
   for (const s of [-1, 1]) K.box('limeP', s < 0 ? -XS : 6.9, BRICK_TOP, ZF - 0.66, s < 0 ? -6.9 : XS, EAVE, ZF);
 
   // ================= roofs =================
-  K.hipRect('tile', -28.0, ZF, 28.0, ZB, EAVE, 0.41, { oh: 0.6, s: 1 });
-  for (const s of [-1, 1]) K.hipRect('tile', s < 0 ? -XP : XC, ZFP, s < 0 ? -XC : XP, ZBP, EAVE, 0.41, { oh: 0.6, s: 1 });
-  K.box('roofF', -XS - 0.6, EAVE - 0.02, ZB + 0.5, XS + 0.6, EAVE + 0.04, ZBB + 0.66, { skip: ['bottom'] }); // rear bump top
+  // Esri ortho (docs/alt/academic-core.md): each side block is a hipped barrel-tile band ~4.8 m deep around a flat
+  // membrane deck; the centre (|x| < 7.5) is a tile gable running from the pediment to the rear wall.
+  roofs(K, 'tileB', BAR);
   // antefixes along the eaves (small upright palmette tiles)
   {
     const eaveRing = [[-28.6, ZF - 0.6], [28.6, ZF - 0.6]], fx = [];
     for (let x = -21.6; x <= 21.6; x += 1.5) if (Math.abs(x) > 7.9) fx.push([x, ZF - 0.62, -1]);
-    for (let x = -21.6; x <= 21.6; x += 1.5) fx.push([x, ZB + 0.62, 1]);
+    for (let x = -21.6; x <= 21.6; x += 1.5) if (Math.abs(x) > 7.9) fx.push([x, ZB + 0.62, 1]);
     for (const s of [-1, 1]) for (let x = 22.9; x <= 35.0; x += 1.5) { fx.push([s * x, ZFP - 0.62, -1]); fx.push([s * x, ZBP + 0.62, 1]); }
     for (const [x, z, n] of fx) K.box('limeP', x - 0.08, EAVE - 0.02, z - 0.025 * n - 0.02, x + 0.08, EAVE + 0.2, z - 0.025 * n + 0.02);
     for (const s of [-1, 1]) for (let z = ZFP + 0.4; z <= ZBP - 0.3; z += 1.5) K.box('limeP', s * (XP + 0.62) - 0.02, EAVE - 0.02, z - 0.08, s * (XP + 0.62) + 0.02, EAVE + 0.2, z + 0.08);
     void eaveRing;
   }
-  // hip / ridge cap rolls
-  {
-    const ridge = (a, b, r = 0.11) => { const dx = b[0] - a[0], dy = b[1] - a[1], dz = b[2] - a[2], Lr = Math.hypot(dx, dy, dz); void Lr; slantBarXYZ(K, 'tile', a, b, r); };
-    const hip = (x0, z0, x1, z1, slope, oh, alongX) => {
-      x0 -= oh; z0 -= oh; x1 += oh; z1 += oh;
-      const w = x1 - x0, d = z1 - z0, half = Math.min(w, d) / 2, rise = half * slope, run = half, Y = EAVE + rise;
-      const ia = [x0 + run, Y, z0 + run], ib = [x1 - run, Y, z0 + run], ic = [x1 - run, Y, z1 - run], id = [x0 + run, Y, z1 - run];
-      ridge([x0, EAVE, z0], ia); ridge([x1, EAVE, z0], ib); ridge([x1, EAVE, z1], ic); ridge([x0, EAVE, z1], id);
-      ridge(alongX ? ia : ia, alongX ? ib : id);
-    };
-    hip(-28.0, ZF, 28.0, ZB, 0.41, 0.6, true);
-    hip(-XP, ZFP, -XC, ZBP, 0.41, 0.6, false); hip(XC, ZFP, XP, ZBP, 0.41, 0.6, false);
+  // rooftop units on the decks (grey boxes seen in the ortho)
+  for (const [x, z, w, d, hgt] of [[-14.5, -1.5, 2.4, 1.6, 0.7], [16.0, 1.8, 1.8, 1.8, 0.6], [-29.0, -2.5, 1.4, 1.2, 0.6], [28.8, 2.0, 2.0, 1.4, 0.7]]) K.box('metal', x - w / 2, DECK_Y, z - d / 2, x + w / 2, DECK_Y + hgt, z + d / 2, { skip: ['bottom'] });
+  // centre attic (closes the gable eaves between the portico entablature and the rear wall) + rear parapet gable
+  // (ortho: pale coping round the rear end, no tile overhang there)
+  K.box('limeP', -XS, EAVE - 0.05, -7.0, XS, PED_YB, ZBB, { skip: ['bottom'] });
+  for (const zz of [ZBB + 0.02, ZBB - 0.35]) K.b('limeP').tri([-PED_HW, PED_YB, zz], [PED_HW, PED_YB, zz], [0, PED_APEX + 0.3, zz], [0, 0], [6, 0], [3, 1.3]);
+  for (const s of [-1, 1]) {
+    K.b('limeP').q([s * PED_HW, PED_YB, ZBB - 0.35], [s * PED_HW, PED_YB, ZBB + 0.02], [0, PED_APEX + 0.3, ZBB + 0.02], [0, PED_APEX + 0.3, ZBB - 0.35]);
+    capRoll(K.b('limeP'), [s * (PED_HW + 0.12), PED_YB + 0.12, ZBB - 0.16], [0, PED_APEX + 0.42, ZBB - 0.16], 0.22, 3);
   }
+  K.box('limeP', -XS - 0.12, PED_YB - 0.25, ZBB, XS + 0.12, PED_YB, ZBB + 0.18);
 
   // ================= portico =================
   // podium / porch
@@ -224,16 +256,16 @@ export async function build(G, zone) {
   {
     const fc = faces.find((f) => f.porch), ops = [];
     for (const x of [-2.56, 0, 2.56]) {
-      ops.push({ u0: fc.uOf(x) - 0.74, u1: fc.uOf(x) + 0.74, v0: PORCH, v1: 5.15, depth: 0.35, glass: 'glassD', frame: 'frame', fw: 0.1, mull: [0.5], recessMat: 'limeP', noSillFace: true });
-      ops.push({ u0: fc.uOf(x) - 0.74, u1: fc.uOf(x) + 0.74, v0: 5.27, v1: 5.85, depth: 0.3, glass: 'glassD', frame: 'bronze', fw: 0.06, mull: [1 / 6, 2 / 6, 3 / 6, 4 / 6, 5 / 6], tran: [0.5], recessMat: 'limeP' });
+      ops.push({ u0: fc.uOf(x) - 0.74, u1: fc.uOf(x) + 0.74, v0: PORCH, v1: 5.15, depth: 0.5, glass: 'glassD', frame: 'frame', fw: 0.1, mull: [0.5], recessMat: 'limeP', noSillFace: true });
+      ops.push({ u0: fc.uOf(x) - 0.74, u1: fc.uOf(x) + 0.74, v0: 5.27, v1: 5.85, depth: 0.45, glass: 'glassD', frame: 'bronze', fw: 0.06, mull: [1 / 6, 2 / 6, 3 / 6, 4 / 6, 5 / 6], tran: [0.5], recessMat: 'limeP' });
       K.box('granite', x - 0.8, PORCH, ZF - 0.04, x + 0.8, PORCH + 0.22, ZF + 0.02); // dark granite kick strip
     }
-    for (const x of [-5.12, 5.12]) ops.push({ u0: fc.uOf(x) - 0.65, u1: fc.uOf(x) + 0.65, v0: 3.3, v1: 6.1, depth: 0.28, glass: 'glass', frame: 'frame', fw: 0.07, mull: [0.5], tran: [0.75], recessMat: 'limeP', sill: { mat: 'limeP', h: 0.1, out: 0.06 } });
+    for (const x of [-5.12, 5.12]) ops.push({ u0: fc.uOf(x) - 0.65, u1: fc.uOf(x) + 0.65, v0: 3.3, v1: 6.1, depth: 0.42, glass: 'glass', frame: 'frame', fw: 0.07, mull: [0.5], tran: [0.75], recessMat: 'limeP', sill: { mat: 'limeP', h: 0.1, out: 0.06 } });
     for (const x of [-5.12, -2.56, 0, 2.56, 5.12]) {
-      ops.push({ u0: fc.uOf(x) - 0.8, u1: fc.uOf(x) + 0.8, v0: 6.95, v1: 9.3, depth: 0.28, glass: 'glass', frame: 'frame', fw: 0.07, mull: [0.5], tran: [0.36, 0.7], recessMat: 'limeP', sill: { mat: 'limeP', h: 0.1, out: 0.06 } });
-      ops.push({ u0: fc.uOf(x) - 0.8, u1: fc.uOf(x) + 0.8, v0: 10.7, v1: 12.1, depth: 0.28, glass: 'glass', frame: 'frame', fw: 0.07, mull: [0.5], tran: [0.5], recessMat: 'limeP', sill: { mat: 'limeP', h: 0.1, out: 0.06 } });
+      ops.push({ u0: fc.uOf(x) - 0.8, u1: fc.uOf(x) + 0.8, v0: 6.95, v1: 9.3, depth: 0.42, glass: 'glass', frame: 'frame', fw: 0.07, mull: [0.5], tran: [0.36, 0.7], recessMat: 'limeP', sill: { mat: 'limeP', h: 0.1, out: 0.06 } });
+      ops.push({ u0: fc.uOf(x) - 0.8, u1: fc.uOf(x) + 0.8, v0: 10.7, v1: 12.1, depth: 0.42, glass: 'glass', frame: 'frame', fw: 0.07, mull: [0.5], tran: [0.5], recessMat: 'limeP', sill: { mat: 'limeP', h: 0.1, out: 0.06 } });
     }
-    K.wall(fc.e.a, fc.e.b, { y0: PORCH, y1: CEIL + 0.02, ops, mat: 'lime', su: 1, sv: 1, normal: fc.e.n });
+    K.wall(fc.e.a, fc.e.b, { y0: PORCH, y1: CEIL + 0.02, ops, mat: 'limeS', su: 1, sv: 1, normal: fc.e.n });
     // door architraves + cornice hoods; small pediment over the centre door
     for (const x of [-2.56, 0, 2.56]) {
       for (const s of [-1, 1]) K.box('limeP', x + s * 0.86 - 0.12, PORCH, ZF - 0.1, x + s * 0.86 + 0.12, 6.42, ZF);
@@ -275,8 +307,6 @@ export async function build(G, zone) {
     const ys = []; for (let i = 0; i <= 10; i++) ys.push(PED_APEX + 0.22 + (0.95 * i) / 10);
     for (const zz of [zA - 0.06, zA + 0.06]) faceZ(K, 'limeP', zz, zz < zA ? -1 : 1, ys, (y) => -prof(y), (y) => prof(y), () => null, 1, 1);
   }
-  K.gableRect('tile', -7.5, -14.55, 7.5, 1.0, PED_YB + 0.03, PED_APEX + 0.03, 'z', { oh: 0.05, s: 1 });
-  K.b('tile').tri([-7.55, PED_YB, 1.05], [7.55, PED_YB, 1.05], [0, PED_APEX + 0.03, 1.05], [0, 0], [15, 0], [7.5, 3]);
 
   // ================= stairs, cheek walls, railings, side flights =================
   K.steps('step', [0, STAIR_Z0], [0, 1], SHW * 2, NR, RISE, TREAD);
@@ -322,30 +352,55 @@ export async function build(G, zone) {
 
   // ================= forecourt (local; ground pieces always drawn) =================
   const rect = (x0, z0, x1, z1) => [[x0, z0], [x1, z0], [x1, z1], [x0, z1]];
-  const WALK = rect(-4.0, -38.6, 4.0, STAIR_Z0 + 0.02), CROSS = rect(-15.5, -28.5, 14.0, -25.5), FORE = rect(-4.6, -25.5, 4.6, STAIR_Z0 + 0.02);
-  for (const p of [WALK, CROSS, FORE]) fillPoly(GK.b('pavers'), p, 0.035, 1);
-  fillPoly(GK.b('pavers'), rect(-PODW - 0.6, STAIR_Z0 - 0.4, PODW + 0.6, STAIR_Z0 + 0.02), 0.036, 1);
-  for (const s of [-1, 1]) fillPoly(GK.b('pavers'), rect(s < 0 ? -SIDE_X1 - 2.2 : PODW, ZF - 2.6, s < 0 ? -PODW : SIDE_X1 + 2.2, ZF), 0.036, 1);
-  // dwarf walls + hedges + begonia strips, both sides of the walk
+  // photos 04/06: one long warm grey-brown paver walk from the fountain ring to the stair (no cross walk), limestone
+  // curbs. The low limestone wall + hedge, the two pairs of lattice-dome piers and the begonia beds sit at the FOUNTAIN
+  // end of the walk (photo 04: beds in front of the wall on the Oval side, crabapples behind it; photo 06: piers in
+  // the foreground, a deep paved run to the stair). The beds curve because they follow the fountain ring.
+  const [FCX, FCZ] = L(23.83, -150.88), R_RING = 32.8, zRing = (x) => FCZ + Math.sqrt(Math.max(0, R_RING * R_RING - (x - FCX) * (x - FCX)));
+  const WZ = -37.0; // wall face (Oval side)
+  const WALK = rect(-4.0, -38.6, 4.0, STAIR_Z0 + 0.02), FORE = rect(-7.3, -26.0, 7.3, STAIR_Z0 + 0.02);
+  for (const p of [WALK, FORE]) fillPoly(GK.b('pavW'), p, 0.035, 1);
+  // darker paver border: 0.45 m bands inside the curbs and round the stair-foot apron
   for (const s of [-1, 1]) {
-    const xa = s < 0 ? -15.0 : 4.6, xb = s < 0 ? -4.6 : 15.0;
-    K.box('limeP', xa, -0.2, -25.5, xb, 0.52, -24.95, { skip: ['bottom'] });
-    K.box('limeP', xa - 0.04, 0.52, -25.55, xb + 0.04, 0.62, -24.9, { skip: ['bottom'] });
-    const ha = s < 0 ? -14.9 : 4.7, hb = s < 0 ? -4.7 : 14.9;
-    K.box('hedge', ha, 0, -24.9, hb, 1.05, -23.75, { skip: ['bottom'] });
-    solids.push({ poly: rect(xa, -25.55, xb, -23.75).map(([x, z]) => W(x, z)), topY: 1.1 });
-    const ba = s < 0 ? -13.0 : 4.3, bb = s < 0 ? -4.3 : 13.0;
-    fillPoly(GK.b('mulch'), rect(ba, -29.45, bb, -28.5), 0.04, 1);
-    K.box('begonia', ba + 0.1, 0.02, -29.35, bb - 0.1, 0.26, -28.6, { skip: ['bottom'] });
-    // dome piers at the walk mouth (pairs, as in the photos)
-    for (const [px, pz] of [[s * 4.75, -25.2], [s * 5.55, -26.7]]) {
+    fillPoly(GK.b('pavB'), rect(s < 0 ? -4.0 : 3.55, -38.6, s < 0 ? -3.55 : 4.0, -26.0), 0.037, 1);
+    fillPoly(GK.b('pavB'), rect(s < 0 ? -7.3 : 6.85, -26.0, s < 0 ? -6.85 : 7.3, STAIR_Z0 + 0.02), 0.037, 1);
+    fillPoly(GK.b('pavB'), rect(s < 0 ? -7.3 : 4.0, -26.0, s < 0 ? -4.0 : 7.3, -25.55), 0.037, 1);
+  }
+  fillPoly(GK.b('pavB'), rect(-3.55, -38.6, 3.55, -38.15), 0.037, 1);
+  fillPoly(GK.b('pavW'), rect(-PODW - 0.6, STAIR_Z0 - 0.4, PODW + 0.6, STAIR_Z0 + 0.02), 0.036, 1);
+  for (const s of [-1, 1]) fillPoly(GK.b('pavers'), rect(s < 0 ? -SIDE_X1 - 2.2 : PODW, ZF - 2.6, s < 0 ? -PODW : SIDE_X1 + 2.2, ZF), 0.036, 1);
+  for (const s of [-1, 1]) GK.box('limeP', s < 0 ? -4.25 : 4.0, -0.1, WZ + 0.6, s < 0 ? -4.0 : 4.25, 0.11, -26.0, { skip: ['bottom'] }); // walk curbs
+  const WALL_X = 20.0, B0 = 6.4, B1 = 19.0, bedClear = [];
+  for (const s of [-1, 1]) {
+    const xa = s < 0 ? -WALL_X : 4.6, xb = s < 0 ? -4.6 : WALL_X;
+    K.box('limeP', xa, -0.2, WZ, xb, 0.62, WZ + 0.55, { skip: ['bottom'] });
+    K.box('limeP', xa - 0.05, 0.62, WZ - 0.06, xb + 0.05, 0.74, WZ + 0.61, { skip: ['bottom'] });
+    K.box('limeP', s < 0 ? xa - 0.05 : xb - 0.55, -0.2, WZ - 0.06, s < 0 ? xa + 0.55 : xb + 0.05, 0.86, WZ + 0.61, { skip: ['bottom'] }); // end block
+    const ha = s < 0 ? -WALL_X + 0.1 : 4.7, hb = s < 0 ? -4.7 : WALL_X - 0.1;
+    K.box('hedge', ha, 0, WZ + 0.61, hb, 1.2, WZ + 1.9, { skip: ['bottom'] });
+    solids.push({ poly: rect(xa, WZ - 0.06, xb, WZ + 1.9).map(([x, z]) => W(x, z)), topY: 1.25 });
+    // begonia band following the ring, 0.5 m off its edge, 1.4 m deep; mounded crown, mulch apron
+    const N = 12, ax = (a0, a1, i) => a0 + ((a1 - a0) * i) / N;
+    const band = (d) => { const p = []; for (let i = 0; i <= N; i++) { const x = s * ax(B0 + d, B1 - d, i); p.push([x, zRing(x) + 0.5 + d]); } for (let i = N; i >= 0; i--) { const x = s * ax(B0 + d, B1 - d, i); p.push([x, Math.min(WZ - 0.4, zRing(x) + 1.9) - d]); } return p; };
+    const outer = band(0), lo = band(0.12), hi = band(0.32);
+    bedClear.push(outer);
+    let area = 0; for (let i = 0; i < lo.length; i++) { const u = lo[i], v = lo[(i + 1) % lo.length]; area += u[0] * v[1] - v[0] * u[1]; }
+    fillPoly(GK.b('mulch'), outer, 0.04, 1);
+    const B = K.b('begonia'), yT = 0.32;
+    fillPoly(B, hi, yT, 0.7);
+    for (let i = 0; i < lo.length; i++) { // skirt normals face out
+      let j = (i + 1) % lo.length, a = i; if (area > 0) [a, j] = [j, a];
+      B.q([lo[a][0], 0.04, lo[a][1]], [lo[j][0], 0.04, lo[j][1]], [hi[j][0], yT, hi[j][1]], [hi[a][0], yT, hi[a][1]], 0.7, 0.7);
+    }
+    // dome piers at the walk mouth: one at the wall end, one a step forward toward the fountain (photos 04/06)
+    for (const [px, pz] of [[s * 4.75, WZ + 0.3], [s * 5.55, WZ - 1.2]]) {
       domePier(K, 'limeP', 'dome', px, pz, -0.2, { s: 0.92, h: 0.95, dome: 0.4 });
       solids.push({ poly: rect(px - 0.55, pz - 0.55, px + 0.55, pz + 0.55).map(([x, z]) => W(x, z)), topY: 1.6 });
     }
   }
-  // lamp on a tall limestone pedestal at the foot of the stair (right side, photos 06)
-  {
-    const px = 9.4, pz = -21.6;
+  // lamps on tall limestone pedestals either side of the stair foot (photo 06 shows the right one; mirrored)
+  for (const px of [-9.4, 9.4]) {
+    const pz = -21.6;
     K.box('limeP', px - 0.45, -0.2, pz - 0.45, px + 0.45, 0.3, pz + 0.45, { skip: ['bottom'] });
     K.box('limeP', px - 0.36, 0.3, pz - 0.36, px + 0.36, 2.1, pz + 0.36, { skip: ['bottom'] });
     K.box('limeP', px - 0.44, 2.1, pz - 0.44, px + 0.44, 2.26, pz + 0.44, { skip: ['bottom'] });
@@ -366,8 +421,9 @@ export async function build(G, zone) {
   // ================= far LOD =================
   F.ringWalls('farBrick', RING.slice().reverse(), -0.3, BRICK_TOP, 1);
   F.band('limeP', RING, BRICK_TOP, EAVE, 0.5, { s: 1 });
-  F.hipRect('tile', -28.0, ZF, 28.0, ZB, EAVE, 0.41, { oh: 0.6, s: 1 });
-  for (const s of [-1, 1]) F.hipRect('tile', s < 0 ? -XP : XC, ZFP, s < 0 ? -XC : XP, ZBP, EAVE, 0.41, { oh: 0.6, s: 1 });
+  roofs(F, 'tileF', null);
+  F.box('limeP', -XS, EAVE - 0.05, -7.0, XS, PED_YB, ZBB, { skip: ['bottom'] });
+  F.b('limeP').tri([-PED_HW, PED_YB, ZBB + 0.01], [PED_HW, PED_YB, ZBB + 0.01], [0, PED_APEX + 0.3, ZBB + 0.01], [0, 0], [6, 0], [3, 1.3]);
   F.box('limeP', -PODW, -0.3, STAIR_Z1, PODW, PORCH, ZF);
   {
     const B = F.b('limeP'); B.q([-SHW, 0, STAIR_Z0], [SHW, 0, STAIR_Z0], [SHW, PORCH, STAIR_Z1], [-SHW, PORCH, STAIR_Z1]);
@@ -375,7 +431,6 @@ export async function build(G, zone) {
   for (const x of COLX) F.cyl('limeP', x, COLZ, COLD / 2 * 0.92, PORCH, CEIL, 8, { caps: false });
   F.box('limeP', -7.5, CEIL, -14.55, 7.5, PED_YB, ZF);
   faceZ(F, 'limeP', -14.3, -1, [PED_YB, PED_APEX], (y) => -PED_HW * (1 - (y - PED_YB) / (PED_APEX - PED_YB)), (y) => PED_HW * (1 - (y - PED_YB) / (PED_APEX - PED_YB)));
-  F.gableRect('tile', -7.5, -14.55, 7.5, 1.0, PED_YB + 0.03, PED_APEX + 0.03, 'z', { oh: 0.05, s: 1 });
   F.box('farBrick', -3.6, 3.4, ZBB, 3.8, 12.85, 19.3, { skip: ['pz', 'nz'] });
   F.box('limeP', -PODW, 0, ZF - 0.01, PODW, CEIL, ZF, { skip: ['pz', 'top', 'bottom', 'px', 'nx'] });
 
@@ -410,9 +465,9 @@ export async function build(G, zone) {
   for (const x of COLX) solids.push({ poly: rect(x - 0.62, COLZ - 0.62, x + 0.62, COLZ + 0.62).map(([a, b]) => W(a, b)), baseY: 0, topY: CEIL, noNav: true });
   for (const s of [-1, 1]) solids.push({ poly: rect(s * 6.95 - 0.5, ZF - 0.4, s * 6.95 + 0.5, ZF).map(([a, b]) => W(a, b)), topY: CEIL });
   const site = rect(-37, -38.6, 37, ZFP);
-  const clear = [site.map(([x, z]) => W(x, z)), ringW, rect(-3.6, ZBB, 3.8, 19.3).map(([x, z]) => W(x, z))];
+  const clear = [site.map(([x, z]) => W(x, z)), ringW, rect(-3.6, ZBB, 3.8, 19.3).map(([x, z]) => W(x, z)), ...bedClear.map((p) => p.map(([x, z]) => W(x, z)))];
   if (zone && Array.isArray(zone.areas) && !zone.areas.some((a) => a && a.src === ID)) {
-    [WALK, CROSS, FORE, rect(-PODW - 0.6, STAIR_Z0 - 0.4, PODW + 0.6, ZF)].forEach((p, i) => zone.areas.push({ kind: 'plaza', id: `${ID}/pave-${i}`, src: ID, poly: p.map(([x, z]) => W(x, z)) }));
+    [WALK, FORE, rect(-PODW - 0.6, STAIR_Z0 - 0.4, PODW + 0.6, ZF)].forEach((p, i) => zone.areas.push({ kind: 'plaza', id: `${ID}/pave-${i}`, src: ID, poly: p.map(([x, z]) => W(x, z)) }));
   }
   const floor = (X, Z) => {
     const [x, z] = L(X, Z), ax = Math.abs(x);
@@ -431,16 +486,4 @@ export async function build(G, zone) {
   };
 }
 
-// rounded-ish square roll (ridge / hip cap) from a to b ([x,y,z]), half-size r
-function slantBarXYZ(K, mat, a, b, r) {
-  const B = K.b(mat), d = [b[0] - a[0], b[1] - a[1], b[2] - a[2]], Ld = Math.hypot(...d) || 1, t = d.map((v) => v / Ld);
-  let s = [t[2], 0, -t[0]]; const ls = Math.hypot(...s) || 1; s = s.map((v) => (v / ls) * r);
-  const u = [t[1] * s[2] - t[2] * s[1], t[2] * s[0] - t[0] * s[2], t[0] * s[1] - t[1] * s[0]].map((v) => v / r * r);
-  const off = (p, k1, k2) => [p[0] + s[0] * k1 + u[0] * k2, p[1] + s[1] * k1 + u[1] * k2 + r * 0.6, p[2] + s[2] * k1 + u[2] * k2];
-  const ring = [[1, 0], [0, 1], [-1, 0]];
-  for (let i = 0; i + 1 < ring.length; i++) {
-    const [p, q] = [ring[i], ring[i + 1]];
-    B.q(off(a, p[0], p[1]), off(b, p[0], p[1]), off(b, q[0], q[1]), off(a, q[0], q[1]));
-  }
-}
 void slantBar;

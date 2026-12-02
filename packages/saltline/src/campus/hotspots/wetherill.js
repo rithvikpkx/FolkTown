@@ -12,6 +12,7 @@ import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js
 import { Kit, pbr, flat, parallaxGlass, offsetRing, lodRoot, cv, ctex, hasDOM, shrubCluster } from './lib/g3-southwest-kit.js';
 import { MATS, PROTO } from '../env/furniture.js';
 import { buildWalkTrees } from '../env/trees.js';
+import { tileBandRect, capRoll, spanishTileTexture } from './lib/alt-academic-core-tile.js';
 
 const ID = 'wetherill', FAR = 250;
 // rectified footprint (OSM way/117146489 squared up and symmetrised about the front steps)
@@ -20,11 +21,14 @@ const C = [82, 91];
 const FP = [[XW, ZN], [XNW, ZN], [XNW, ZR], [XNE, ZR], [XNE, ZN], [XE, ZN], [XE, ZS], [XP1, ZS], [XP1, ZP], [XP0, ZP], [XP0, ZS], [XW, ZS]];
 // verticals (m above the front plaza)
 const Y0 = 0.6, WT0 = 3.45, WT1 = 4.3, A0 = 4.85, A1 = 7.2, B0 = 8.95, B1 = 11.2, BD0 = 11.45, BD1 = 12.55, T0 = 12.8, T1 = 14.55, COR = 14.8, GUT = 15.88, LAND = 2.0;
-const RUN = 4.8, RISE = 2.35, OH = 0.55, EAVE_E = 16.13, TOP = EAVE_E + RISE; // tile skirt: eave 15.86, top 18.48
+// barrel clay-tile hip skirt: run RR (incl. the OH eave overhang) at RS rise/run (~29 deg: front photo shows a ~1 m red band
+// above the cornice from 40 m), eave just inside the copper gutter lip, flat deck at TOP 19.16 (LiDAR max 19.5)
+const RR = 6.0, RS = 0.55, OH = 0.55, EAVE = GUT - 0.02, TOP = EAVE + RS * RR;
+const BAR = { P: 0.3, A: 0.085, seg: 6 }, ZM = 90.0; // ZM: where the wing bands meet the south band
 const STEP_Z = 127.6, LAND_Z = 124.0, CHEEK0 = 6.9, CHEEK1 = 8.1;
 const WELLS = [[56.0, 92.5, 67.5, 108.0], [96.2, 92.5, 107.7, 108.0]];
 const SW_NAMES = ['FISCHER', 'GRIGNARD', 'GOMBERG', 'LAVOISIER', 'LEWIS', "VAN'T HOFF", 'WILLSTATTER']; // from the pavilion out
-const SE_NAMES = ['BUNSEN', 'DALTON', 'DAVY', 'FARADAY', 'GIBBS', 'PASTEUR', 'RAMSAY'];
+const SE_NAMES = ['BUNSEN', 'CURIE', 'DALTON', 'FARADAY', 'GIBBS', 'PASTEUR', 'RAMSAY'];
 const NAMES = [...SW_NAMES, ...SE_NAMES, 'PRIESTLEY', 'BERZELIUS'];
 const SPANDRELS = ['ANALYTICAL', 'BIOLOGICAL', 'INORGANIC', 'ORGANIC', 'PHYSICAL'];
 const FRIEZE = 'WETHERILL CHEMISTRY LABORATORY';
@@ -67,29 +71,31 @@ function cellText(g, cell, text, wm, hm, { cap = 0.62, engrave = true, maxW = 0.
 function carveAtlas() {
   const c = cv(AT.W, AT.H), g = c.getContext('2d');
   g.clearRect(0, 0, AT.W, AT.H);
-  cellText(g, CELL.frieze, FRIEZE, 15.2, 0.6, { cap: 0.5, track: 0.22, ink: 'rgba(118,106,86,0.85)', weight: '500' });
-  NAMES.forEach((n, i) => cellText(g, CELL.name(i), n, 1.35, 0.3, { cap: 0.5, track: 0.14, ink: 'rgba(104,94,76,0.9)' }));
-  // spandrels: sunk panel with border, small emblem and the branch name
+  cellText(g, CELL.frieze, FRIEZE, 8.4, 0.6, { cap: 0.5, track: 0.2, ink: 'rgba(118,106,86,0.8)', weight: '500', maxW: 0.98 });
+  NAMES.forEach((n, i) => cellText(g, CELL.name(i), n, 1.35, 0.3, { cap: 0.46, track: 0.14, ink: 'rgba(132,121,101,0.78)' }));
+  // spandrels: shallow carved relief panel (photo: low-contrast scrolls round a small emblem, the branch name below)
   SPANDRELS.forEach((n, i) => {
     const [cx, cy, cw, ch] = CELL.spandrel(i);
-    g.strokeStyle = 'rgba(70,62,50,0.9)'; g.lineWidth = 5; g.strokeRect(cx + 10, cy + 10, cw - 20, ch - 20);
-    g.strokeStyle = 'rgba(250,244,228,0.8)'; g.lineWidth = 3; g.strokeRect(cx + 15, cy + 15, cw - 30, ch - 30);
+    g.strokeStyle = 'rgba(128,117,96,0.7)'; g.lineWidth = 4; g.strokeRect(cx + 10, cy + 10, cw - 20, ch - 20);
+    g.strokeStyle = 'rgba(250,244,228,0.6)'; g.lineWidth = 3; g.strokeRect(cx + 15, cy + 15, cw - 30, ch - 30);
     // emblem: flask / retort silhouette
-    g.fillStyle = 'rgba(70,62,50,0.95)'; g.beginPath();
-    const ex = cx + cw / 2, ey = cy + 70;
-    if (i % 2) { g.arc(ex, ey + 8, 22, 0, Math.PI * 2); g.rect(ex - 6, ey - 34, 12, 26); } else { g.moveTo(ex - 8, ey - 34); g.lineTo(ex + 8, ey - 34); g.lineTo(ex + 8, ey - 12); g.lineTo(ex + 30, ey + 28); g.lineTo(ex - 30, ey + 28); g.lineTo(ex - 8, ey - 12); g.closePath(); }
+    g.fillStyle = 'rgba(126,114,94,0.8)'; g.beginPath();
+    const ex = cx + cw / 2, ey = cy + 74;
+    if (i % 2) { g.arc(ex, ey + 6, 16, 0, Math.PI * 2); g.rect(ex - 4, ey - 24, 8, 20); } else { g.moveTo(ex - 6, ey - 26); g.lineTo(ex + 6, ey - 26); g.lineTo(ex + 6, ey - 10); g.lineTo(ex + 22, ey + 20); g.lineTo(ex - 22, ey + 20); g.lineTo(ex - 6, ey - 10); g.closePath(); }
     g.fill();
-    g.strokeStyle = 'rgba(70,62,50,0.95)'; g.lineWidth = 4; g.beginPath(); g.moveTo(cx + 40, ey); g.quadraticCurveTo(cx + 70, ey - 30, ex - 40, ey); g.moveTo(cx + cw - 40, ey); g.quadraticCurveTo(cx + cw - 70, ey - 30, ex + 40, ey); g.stroke();
-    cellText(g, [cx + 18, cy + 112, cw - 36, 46], n, 1.7, 0.3, { cap: 0.6, track: 0.1 });
+    g.strokeStyle = 'rgba(126,114,94,0.8)'; g.lineWidth = 3; g.beginPath();
+    for (const sd of [-1, 1]) { const x0 = ex + sd * 34; g.moveTo(x0, ey + 6); g.bezierCurveTo(x0 + sd * 30, ey - 28, x0 + sd * 70, ey + 26, x0 + sd * 86, ey - 6); g.moveTo(x0 + sd * 50, ey + 2); g.arc(x0 + sd * 58, ey + 2, 8, 0, Math.PI * 2); }
+    g.stroke();
+    cellText(g, [cx + 18, cy + 112, cw - 36, 46], n, 1.7, 0.3, { cap: 0.5, track: 0.1, ink: 'rgba(124,113,94,0.8)' });
   });
   // alchemical symbol panels over the doors
   for (let i = 0; i < 4; i++) {
     const [cx, cy, cw, ch] = CELL.symbol(i);
-    g.strokeStyle = 'rgba(70,62,50,0.9)'; g.lineWidth = 4; g.strokeRect(cx + 6, cy + 6, cw - 12, ch - 12);
+    g.strokeStyle = 'rgba(126,115,95,0.75)'; g.lineWidth = 4; g.strokeRect(cx + 6, cy + 6, cw - 12, ch - 12);
     const n = 5, sp = (cw - 40) / n;
     for (let k = 0; k < n; k++) {
       const x = cx + 20 + sp * (k + 0.5), y = cy + ch / 2, r = 26, t = (k + i * 2) % 6;
-      g.lineWidth = 5; g.strokeStyle = 'rgba(64,56,44,0.95)'; g.beginPath();
+      g.lineWidth = 4; g.strokeStyle = 'rgba(120,109,90,0.85)'; g.beginPath();
       if (t === 0) { g.arc(x, y, r, 0, Math.PI * 2); g.moveTo(x + 4, y); g.arc(x, y, 4, 0, Math.PI * 2); }
       else if (t === 1) { g.moveTo(x, y - r); g.lineTo(x + r, y + r * 0.8); g.lineTo(x - r, y + r * 0.8); g.closePath(); }
       else if (t === 2) { g.moveTo(x, y + r); g.lineTo(x + r, y - r * 0.8); g.lineTo(x - r, y - r * 0.8); g.closePath(); }
@@ -127,10 +133,10 @@ function carveAtlas() {
 }
 function copperTex() {
   const c = cv(256, 256), g = c.getContext('2d');
-  g.fillStyle = '#58625f'; g.fillRect(0, 0, 256, 256);
+  g.fillStyle = '#5a7272'; g.fillRect(0, 0, 256, 256);
   for (let i = 0; i < 260; i++) {
     const x = rnd() * 256, w = 1 + rnd() * 5, l = 30 + rnd() * 200;
-    g.fillStyle = rnd() < 0.5 ? `rgba(30,48,40,${0.15 + rnd() * 0.3})` : `rgba(110,150,132,${0.08 + rnd() * 0.18})`;
+    g.fillStyle = rnd() < 0.5 ? `rgba(26,36,36,${0.15 + rnd() * 0.3})` : `rgba(92,122,114,${0.08 + rnd() * 0.18})`;
     g.fillRect(x, rnd() * 256 - 40, w, l);
   }
   return ctex(c);
@@ -151,7 +157,7 @@ function walkTex() {
 }
 
 // ------------------------------------------------------------------------------------------------ far atlas bookkeeping
-const FAR_COL = { brick: '#76574a', lime: '#d2c8b0', limep: '#d6ccb4', limeD: '#a1977f', glass: '#27303a', panel: '#4c4843', door: '#3a2a1f', grille: '#34312d', copper: '#56605d', copperD: '#26332d', frame: '#202426' };
+const FAR_COL = { brick: '#76574a', lime: '#d2c8b0', limep: '#d6ccb4', limeD: '#a1977f', glass: '#27303a', panel: '#4c4843', door: '#3a2a1f', grille: '#34312d', copper: '#587070', copperD: '#26332d', frame: '#202426' };
 const FAR_PX = 2048 / 80, FAR_RH = 128, FAR_V0 = -1.2, FAR_VH = 17.1;
 let REC = [];
 function rec(F, u0, u1, v0, v1, key) {
@@ -177,18 +183,19 @@ function mats() {
   const tex = (fn, o = {}) => (hasDOM ? new Std({ map: fn(), roughness: o.roughness ?? 0.9, metalness: o.metalness ?? 0, side: 2 }) : flat(o.fb ?? 0x888888));
   const M = {
     brick,
-    lime: pbr('hifi/wetherill/lime', { color: 0xf1e9d8, ns: 0.6 }),
-    limep: pbr('hifi/wetherill/limep', { color: 0xf3ecdc, noNormal: true, noRough: true, roughness: 0.88 }),
+    lime: pbr('hifi/wetherill/lime', { color: 0xd2cabb, ns: 0.6 }),
+    limep: pbr('hifi/wetherill/limep', { color: 0xd6cfc0, noNormal: true, noRough: true, roughness: 0.88 }),
     limeD: flat(0x8f8672, { roughness: 0.95 }),
-    tile: pbr('hifi/wetherill/tile', { color: 0xf4f4f4, ns: 0.9 }),
-    copper: tex(copperTex, { roughness: 0.55, metalness: 0.35, fb: 0x4c6e60 }),
+    tileB: hasDOM ? new Std({ map: spanishTileTexture({ seed: 41, hue: [354, 364], sat: [20, 32], lit: [36, 47] }), color: 0xd8cccc, roughness: 0.75, side: 2 }) : flat(0x86564c),
+    tileF: flat(0x84574c, { roughness: 0.85 }),
+    copper: tex(copperTex, { roughness: 0.55, metalness: 0.15, fb: 0x587070 }),
     copperD: flat(0x24302b, { roughness: 0.6, metalness: 0.3 }),
     frame: flat(0x1d2124, { roughness: 0.5, metalness: 0.4 }),
     glass: parallaxGlass({ color: 0x55697a, room: [3.0, 3.2, 5.0], lit: 0.45, blinds: 0.55, fresnel: 1.3, seed: 29, name: 'wthr_glass' }),
     panel: flat(0x4b4843, { roughness: 0.55, metalness: 0.35 }),
     door: flat(0x3a2a1f, { roughness: 0.55, metalness: 0.15 }),
     grille: flat(0x2b2a28, { roughness: 0.5, metalness: 0.6 }),
-    roof: flat(0x8a8b88, { roughness: 0.95 }),
+    roof: flat(0x7a7770, { roughness: 0.95 }),
     memb: flat(0xb9bab6, { roughness: 0.9 }),
     white: flat(0xe9e9e4, { roughness: 0.55, metalness: 0.2 }),
     metal: flat(0xb8bcbf, { roughness: 0.38, metalness: 0.7 }),
@@ -205,7 +212,7 @@ function mats() {
   if (hasDOM) M.carve = new Std({ map: carveAtlas(), alphaTest: 0.3, roughness: 0.9, side: 2, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 });
   return M;
 }
-const SOF = { brick: 0.8, lime: 1 / 2.4, limep: 0.5, tile: 1 / 1.8 };
+const SOF = { brick: 0.8, lime: 1 / 2.4, limep: 0.5 };
 const sOf = (m) => SOF[m] ?? 0.5;
 
 // ------------------------------------------------------------------------------------------------ face helpers
@@ -298,8 +305,9 @@ function pavilion(K, F) {
     decal(K, F, c, 8.05, 1.45, 0.3, 0.063, CELL.name(NAMES.indexOf(name)));
     maybeAC(F, c, B0, 0); maybeAC(F, c, T0, 0);
   }
+  // brick bays run up through the attic to the cornice (front photo), crossed only by the entablature band
   for (const [u0, u1] of [[4.4, uc - 8.1], [uc + 8.1, F.L - 4.4]]) {
-    sec(K, F, u0, u1, Y0, WT1, 'lime'); sec(K, F, u0, u1, WT1, BD1, 'brick'); sec(K, F, u0, u1, BD1, COR, 'lime');
+    sec(K, F, u0, u1, Y0, WT1, 'lime'); sec(K, F, u0, u1, WT1, COR, 'brick');
   }
   // colonnade wall
   const ops = [];
@@ -330,7 +338,7 @@ function pavilion(K, F) {
     slab(K, 'limep', F, u - 0.45, u + 0.45, 13.0, 14.45, 0, 0.06);
     decal(K, F, u, 12.77, 0.9, 0.4, 0.004, CELL.anthemion);
   }
-  decal(K, F, uc, 11.92, 15.2, 0.6, 0.104, CELL.frieze);
+  decal(K, F, uc, 11.92, 8.4, 0.6, 0.104, CELL.frieze);
   for (const u of bays) { maybeAC(F, u, B0, 0); maybeAC(F, u, T0, 0); }
 }
 // plain punched brick face: windows at `wins` (rows L0/A/B/attic), doors at grade replacing the L0 window, skip zone, corner pier
@@ -415,10 +423,8 @@ function nearKit(M) {
       K.box('copperD', Math.min(p[0], q[0]), 15.02, Math.min(p[1], q[1]), Math.max(p[0], q[0]), 15.24, Math.max(p[1], q[1]), { skip: ['top'] });
     }
   }
-  // ---- roof: clay-tile hip skirt, flat roof with light wells, fans, stacks, penthouse
-  const tile = K.hipRing('tile', FP, EAVE_E, RUN, RISE, { oh: OH, capMat: null, s: sOf('tile') });
-  K.band('metal', tile.inner, TOP - 0.05, TOP + 0.12, 0.02);
-  fillHoles(K.b('roof'), tile.inner, WELLS.map(([x0, z0, x1, z1]) => [[x0, z0], [x1, z0], [x1, z1], [x0, z1]]), TOP, 0.25);
+  // ---- roof: barrel clay-tile hip skirt, flat roof with light wells, fans, stacks, penthouse
+  roofs(K, 'tileB', 'roof', BAR);
   for (const [x0, z0, x1, z1] of WELLS) {
     const R = [[x0, z0], [x1, z0], [x1, z1], [x0, z1]];
     const wf = [face([x0, z0], [x1, z0], [0, 1], null), face([x1, z0], [x1, z1], [-1, 0], null), face([x1, z1], [x0, z1], [0, -1], null), face([x0, z1], [x0, z0], [1, 0], null)];
@@ -426,9 +432,20 @@ function nearKit(M) {
     K.cap('roof', R, WT1, 0.25);
     K.band('limep', R, TOP, TOP + 0.18, -0.05, { bottom: false });
   }
-  K.prism('memb', [[73.3, 84], [89.8, 84], [89.8, 101], [73.3, 101]], TOP, TOP + 1.1, { s: 0.25 });
-  K.prism('brick', [[109, 69], [114.5, 69], [114.5, 75.5], [109, 75.5]], TOP, TOP + 2.8, { s: sOf('brick'), top: 'roof' });
-  K.band('limep', [[109, 69], [114.5, 69], [114.5, 75.5], [109, 75.5]], TOP + 2.65, TOP + 2.85, 0.05);
+  // raised centre block (aerial: light membrane, north half higher) and the white mechanical penthouse (NE)
+  K.prism('memb', [[73.5, 84], [91, 84], [91, 96.5], [73.5, 96.5]], TOP, TOP + 1.6, { s: 0.25 });
+  K.prism('roof', [[73.5, 96.5], [91, 96.5], [91, 104], [73.5, 104]], TOP, TOP + 0.9, { s: 0.25 });
+  K.prism('white', [[100, 70], [105.5, 70], [105.5, 75.5], [100, 75.5]], TOP, TOP + 2.6, { s: 0.5 });
+  // white exhaust ductwork (aerial): runs 0.8 m wide, 0.6 m high
+  const DUCTS = [[51.3, 66.5, 52.1, 110], [52, 109.0, 76, 109.8], [89, 109.0, 113, 109.8], [56, 66.8, 112.5, 67.6], [60, 77.3, 76, 78.1], [83, 70.6, 98, 71.4], [111.6, 67, 112.4, 104], [66, 84, 66.8, 88.5], [70, 84, 70.8, 88.5], [62, 84, 62.8, 88.5], [58, 84, 58.8, 88.5]];
+  for (const [x0, z0, x1, z1] of DUCTS) K.box('white', x0, TOP, z0, x1, TOP + 0.6, z1, { skip: ['bottom'] });
+  // clusters of 4 lab exhaust fans (aerial) besides the front pair of rows
+  for (const [cx, cz] of [[68.3, 75.2], [73.8, 75.2], [80.6, 81.5], [96.4, 74.6]]) for (const dx of [-0.9, 0.9]) for (const dz of [-0.9, 0.9]) {
+    const x = cx + dx, z = cz + dz;
+    K.cyl('white', x, z, 0.36, TOP, TOP + 1.4, 10, { caps: false });
+    K.cyl('metal', x, z, 0.46, TOP + 1.4, TOP + 2.1, 10, { caps: false });
+    K.cyl('metal', x, z, 0.46, TOP + 2.1, TOP + 2.35, 10, { r1: 0.25 });
+  }
   for (const z of [104, 107, 110]) for (const x of [78.96, 81.06]) {
     K.box('metal', x - 0.7, TOP, z - 0.7, x + 0.7, TOP + 0.45, z + 0.7, { skip: ['bottom'] });
     K.cyl('white', x, z, 0.42, TOP + 0.45, TOP + 2.2, 12, { caps: false });
@@ -437,15 +454,35 @@ function nearKit(M) {
     K.cyl('white', x, z, 0.2, TOP + 3.3, TOP + 3.7, 8, { caps: false });
   }
   // white vent stubs round the inner ring, taller stacks on the wings
-  const ring = offsetRing(FP, -RUN - 0.6, true);
+  const ring = offsetRing(FP, -RR - 0.6, true);
   for (let i = 0; i < ring.length; i++) {
     const a = ring[i], b = ring[(i + 1) % ring.length], L = Math.hypot(b[0] - a[0], b[1] - a[1]);
-    for (let u = 2.2; u < L - 1.5; u += 4.4) { const x = a[0] + ((b[0] - a[0]) * u) / L, z = a[1] + ((b[1] - a[1]) * u) / L; K.cyl('white', x, z, 0.13, TOP - 0.1, TOP + 0.75, 8); }
+    for (let u = 2.2; u < L - 1.5; u += 3.4) { const x = a[0] + ((b[0] - a[0]) * u) / L, z = a[1] + ((b[1] - a[1]) * u) / L; K.cyl('white', x, z, 0.17, TOP - 0.1, TOP + (i % 2 ? 1.5 : 1.9), 8); }
   }
-  for (const [x, z] of [[60, 72], [66, 72], [98, 72], [104, 72], [52, 104], [112, 104], [70, 110], [93, 110], [76, 72], [88, 72], [56, 86], [108, 86]]) K.cyl('white', x, z, 0.22, TOP - 0.1, TOP + 2.0, 10);
+  for (const [x, z] of [[60, 72], [66, 72], [98, 72], [104, 72], [52, 104], [112, 104], [70, 110], [93, 110], [76, 72], [88, 72], [56, 86], [108, 86]]) K.cyl('white', x, z, 0.24, TOP - 0.1, TOP + 2.8, 10);
   // ---- site
   site(K);
   return K;
+}
+
+// tile skirt from five abutting / overlapping tileBandRect pieces (no coplanar overlaps): the two north wings (open
+// to the south), the recessed north centre (front slope only, valleys against the wings by the upper envelope),
+// the south block (open to the north) and the projecting pavilion (valleys against the south slope); one deck
+// polygon (FP offset in by RR - OH) with the two light wells cut out, cap rolls on the hips and the deck edge.
+function roofs(K, mat, deckMat, barrel) {
+  const B = K.b(mat), o = OH, R = RR, rolls = [];
+  const band = (x0, z0, x1, z1, sloped) => rolls.push(...tileBandRect(B, { x0, z0, x1, z1, e: EAVE, s: RS, R, sloped, barrel }).hips);
+  band(XW - o, ZN - o, XNW + o, ZM, { pz: false });
+  band(XNE - o, ZN - o, XE + o, ZM, { pz: false });
+  band(XNW + o - R, ZR - o, XNE - o + R, ZM, { nx: false, px: false, pz: false });
+  band(XW - o, ZM, XE + o, ZS + o, { nz: false });
+  band(XP0 - o, ZS + o - R - 0.01, XP1 + o, ZP + o, { nz: false });
+  const d = R - o;
+  const deck = [[XW + d, ZN + d], [XNW - d, ZN + d], [XNW - d, ZR + d], [XNE + d, ZR + d], [XNE + d, ZN + d], [XE - d, ZN + d], [XE - d, ZS - d], [XP1 - d, ZS - d], [XP1 - d, ZP - d], [XP0 + d, ZP - d], [XP0 + d, ZS - d], [XW + d, ZS - d]];
+  fillHoles(K.b(deckMat), deck, WELLS.map(([x0, z0, x1, z1]) => [[x0, z0], [x1, z0], [x1, z1], [x0, z1]]), TOP + 0.01, 0.25);
+  if (!barrel) return;
+  for (const [a, b] of rolls) capRoll(B, a, b, 0.13);
+  for (let i = 0; i < deck.length; i++) { const a = deck[i], b = deck[(i + 1) % deck.length]; capRoll(B, [a[0], TOP, a[1]], [b[0], TOP, b[1]], 0.12); }
 }
 
 // flat roof with holes (ShapeGeometry), normal up
@@ -530,9 +567,9 @@ function farKit(M) {
     B.q([a[0], y0, a[1]], [b[0], y0, b[1]], [b[0], y1, b[1]], [a[0], y1, a[1]], 1, 1, [[u0, farV(G.row, y0)], [u1, farV(G.row, y0)], [u1, farV(G.row, y1)], [u0, farV(G.row, y1)]]);
   }
   K.band('copper', FP, 15.25, GUT, 0.6, { s: 0.25, top: false });
-  K.hipRing('tile', FP, EAVE_E, RUN, RISE, { oh: OH, capMat: 'roof', s: sOf('tile') });
+  roofs(K, 'tileF', 'roof', null);
   K.box('limep', XC - CHEEK1, 0, ZP, XC + CHEEK1, LAND, STEP_Z, { skip: ['bottom'] });
-  K.box('memb', 73.3, TOP, 84, 89.8, TOP + 1.1, 101, { skip: ['bottom'] });
+  K.box('memb', 73.5, TOP, 84, 91, TOP + 1.6, 104, { skip: ['bottom'] });
   for (const z of [104, 107, 110]) for (const x of [78.96, 81.06]) K.cyl('metal', x, z, 0.5, TOP, TOP + 3.3, 6);
   return K;
 }
@@ -586,7 +623,7 @@ export async function build(G = {}, zone) {
   for (const m of [...inst(PROTO.lamp, lamps), ...inst(PROTO.bench, benches), ...inst(PROTO.bin, bins), ...inst(PROTO.rack, racks)]) near.add(m);
   const { root } = lodRoot(ID, near, far, C, FAR);
   const group = new Group(); group.name = ID; group.add(root);
-  const TREES = [[58, 135.5, 'linden', 1.15], [106, 135.5, 'linden', 1.15], [39.5, 66, 'linden', 1.0], [39.5, 99, 'linden', 1.0], [39.5, 121, 'linden', 0.95]];
+  const TREES = [[58, 135.5, 'linden', 1.15], [106, 135.5, 'linden', 1.15], [39.5, 66, 'linden', 1.0], [39.5, 99, 'linden', 1.0], [39.5, 121, 'linden', 0.55]];
   const trees = buildWalkTrees({ trees: TREES.map(([x, z, sp, scale]) => ({ x, z, y: 0, sp, scale })) });
   group.add(trees);
   const pump = new Mesh(new BoxGeometry(0.01, 0.01, 0.01), new MeshBasicMaterial({ colorWrite: false, depthWrite: false }));

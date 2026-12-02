@@ -26,6 +26,9 @@ import {
 } from 'three';
 import ROOFS from '../campus/roofs.json';
 import STREETS from '../campus/alt/streets.json';
+import { areasByClass, namedStreets } from './map-data.js';
+import { buildAtlas, drawAtlas, drawAtlasLabels, atlasXform, atlasToScreen, atlasToWorld, atlasPick } from './minimap-atlas.js';
+import { categoryOf } from '../campus/alt/travel-menu.js';
 
 const RANGES = [55, 95, 160, 280, 480]; // radar zoom levels: metres from the player to the bottom/top edge region
 const BIG_MIN = 60, BIG_MAX = 2600;
@@ -37,6 +40,13 @@ const PAL = {
   water: '#3fa2e8', waterEdge: '#2a7fc4', out: '#b4c3a5', edgeLine: 'rgba(255,255,255,.55)',
   hero: '#ffcb57', heroEdge: '#e2a72c', edge: '#2d2a33',
 };
+const AREA_FILL = {
+  residential: '#8fcb66', commercial: '#d9d3c5', farmland: '#c3d67c', construction: '#d8c8a2', cemetery: '#8cc878', golf: '#8ed46a',
+  park: '#6cc451', meadow: '#93cf62', scrub: '#69b04c', woods: '#3f9640', lawn: '#7fcc5c', golf_rough: '#7fc95c', fairway: '#9ade74',
+  tee: '#a8e480', golf_green: '#b2ea8a', bunker: '#efe2b4', dirt: '#cdb48c', track: '#d0674c', pitch: PAL.field, apron: '#c9cac6',
+  parking: PAL.parking, plaza: PAL.plaza, road: PAL.asphalt, pool: '#5cc8f2', water: PAL.water,
+};
+const AREA_EDGE = { parking: PAL.parkingLine, plaza: PAL.plazaEdge, apron: '#b4b5b0', water: PAL.waterEdge, pool: '#e8f6ff', pitch: 'rgba(255,255,255,.7)', bunker: '#d9c890', golf_green: '#c8f0a4' };
 const BRICK = '#c0644c', CONCRETE = '#e4ded2', LIMESTONE = '#eadfc4';
 
 const param = (k) => { try { return new URLSearchParams(location.search).get(k); } catch { return null; } };
@@ -107,6 +117,36 @@ function buildWorld(G, renderer) {
   g.globalAlpha = 0.18;
   for (let i = 0; i < (TW * TH) / 900; i++) { g.fillStyle = rnd() < 0.5 ? PAL.lawn2 : '#8fd66a'; g.beginPath(); g.arc(rnd() * TW, rnd() * TH, (4 + rnd() * 14) * ppm, 0, 6.283); g.fill(); }
   g.globalAlpha = 1;
+  // land use and surface areas by class (map-data.js), big land use first, then golf/sport/paved detail, water last
+  const inB = (poly) => { const bb = bboxOf(poly); return bb[2] > b.minX && bb[0] < b.maxX && bb[3] > b.minZ && bb[1] < b.maxZ; };
+  for (const [cls, list] of areasByClass(zone)) {
+    for (const a of list) {
+      if (!inB(a.poly)) continue;
+      g.save();
+      g.beginPath();
+      for (const ring of [a.poly, ...(a.holes || [])]) { ring.forEach((p, i) => (i ? g.lineTo(X(p[0]), Z(p[1])) : g.moveTo(X(p[0]), Z(p[1])))); g.closePath(); }
+      g.fillStyle = AREA_FILL[cls] || PAL.plaza; g.fill('evenodd');
+      if (cls === 'woods' || cls === 'scrub' || cls === 'fairway' || cls === 'track' || cls === 'water') {
+        g.clip('evenodd');
+        const bb = bboxOf(a.poly);
+        if (cls === 'woods' || cls === 'scrub') { // canopy blotches
+          const n = Math.min(2500, (bb[2] - bb[0]) * (bb[3] - bb[1]) / (cls === 'woods' ? 110 : 280));
+          for (let i = 0; i < n; i++) { g.fillStyle = rnd() < 0.5 ? '#2f7f33' : '#55a948'; g.globalAlpha = 0.55; g.beginPath(); g.arc(X(bb[0] + rnd() * (bb[2] - bb[0])), Z(bb[1] + rnd() * (bb[3] - bb[1])), (2.2 + rnd() * 3.5) * ppm, 0, 6.283); g.fill(); }
+          g.globalAlpha = 1;
+        } else if (cls === 'fairway') { // mowing stripes
+          g.strokeStyle = 'rgba(255,255,255,.13)'; g.lineWidth = 6 * ppm;
+          for (let x = bb[0] - 300; x < bb[2] + 300; x += 14) { g.beginPath(); g.moveTo(X(x), Z(bb[1] - 300)); g.lineTo(X(x + 300), Z(bb[3] + 300)); g.stroke(); }
+        } else if (cls === 'track') { // lane lines
+          g.lineWidth = Math.max(0.6, 0.25 * ppm); g.strokeStyle = 'rgba(255,255,255,.55)'; g.stroke();
+        } else if (cls === 'water') { // inner shading towards the shore
+          g.lineWidth = 7 * ppm; g.strokeStyle = 'rgba(120,200,255,.35)'; g.stroke();
+        }
+      }
+      g.restore();
+      const edge = AREA_EDGE[cls];
+      if (edge) { polyPath(a.poly); g.strokeStyle = edge; g.lineWidth = Math.max(1, (cls === 'water' ? 1.2 : 0.5) * ppm); g.stroke(); }
+    }
+  }
   // sports fields with mowing stripes
   for (const f of zone.fields || []) {
     if (!f.poly || f.poly.length < 3) continue;
@@ -116,14 +156,24 @@ function buildWorld(G, renderer) {
     g.restore();
     polyPath(f.poly); g.strokeStyle = 'rgba(255,255,255,.75)'; g.lineWidth = Math.max(1, 0.6 * ppm); g.stroke();
   }
-  // plazas + parking
-  for (const a of zone.areas || []) {
-    if (!a.poly || a.poly.length < 3 || a.kind === 'water') continue;
-    polyPath(a.poly);
-    g.fillStyle = a.kind === 'parking' ? PAL.parking : PAL.plaza; g.fill();
-    g.strokeStyle = a.kind === 'parking' ? PAL.parkingLine : PAL.plazaEdge; g.lineWidth = Math.max(1, 0.5 * ppm); g.stroke();
-  }
   g.lineCap = 'round'; g.lineJoin = 'round';
+  // rivers and streams (lines with a width)
+  for (const w of zone.waterways || []) {
+    if (!w.points || w.points.length < 2) continue;
+    path(w.points); g.strokeStyle = PAL.waterEdge; g.lineWidth = ((+w.width || 3) + 1.5) * ppm; g.stroke();
+    path(w.points); g.strokeStyle = PAL.water; g.lineWidth = (+w.width || 3) * ppm; g.stroke();
+  }
+  // airfield: runways and taxiways (concrete, edge lines, centre dashes / yellow taxi lines)
+  for (const a of zone.aeroways || []) {
+    if (!a.points || a.points.length < 2) continue;
+    const rwY = a.kind === 'runway', w = +a.width || (rwY ? 30 : 15);
+    path(a.points); g.strokeStyle = '#7d828b'; g.lineWidth = (w + 2) * ppm; g.lineCap = 'butt'; g.stroke();
+    path(a.points); g.strokeStyle = rwY ? '#8f949c' : '#a1a5ab'; g.lineWidth = w * ppm; g.stroke();
+    path(a.points);
+    if (rwY) { g.setLineDash([18 * ppm, 14 * ppm]); g.strokeStyle = '#ffffff'; g.lineWidth = Math.max(0.8, 0.9 * ppm); }
+    else { g.setLineDash([]); g.strokeStyle = '#ffd23f'; g.lineWidth = Math.max(0.7, 0.4 * ppm); }
+    g.stroke(); g.setLineDash([]); g.lineCap = 'round';
+  }
   const paths = zone.paths || [];
   const isRoad = (p) => p.kind === 'road' || p.kind === 'other';
   // footways / cycleways / paths
@@ -152,10 +202,11 @@ function buildWorld(G, renderer) {
     else { g.setLineDash([3 * ppm, 4 * ppm]); g.strokeStyle = 'rgba(255,255,255,.8)'; g.lineWidth = Math.max(0.7, 0.25 * ppm); g.stroke(); }
     g.setLineDash([]);
   }
-  // water
-  for (const a of zone.areas || []) {
-    if (a.kind !== 'water' || !a.poly || a.poly.length < 3) continue;
-    polyPath(a.poly); g.fillStyle = PAL.water; g.fill(); g.strokeStyle = PAL.waterEdge; g.lineWidth = Math.max(1, 1.2 * ppm); g.stroke();
+  // railways: dark bed with light ties
+  for (const r of zone.rails || []) {
+    if (!r.points || r.points.length < 2) continue;
+    path(r.points); g.strokeStyle = '#6b6158'; g.lineWidth = Math.max(1.2, 3 * ppm); g.stroke();
+    path(r.points); g.setLineDash([1 * ppm, 2 * ppm]); g.strokeStyle = '#cfc6b8'; g.lineWidth = Math.max(0.8, 2 * ppm); g.lineCap = 'butt'; g.stroke(); g.setLineDash([]); g.lineCap = 'round';
   }
   // the pad outside the playable zone fades to the muted "off map" colour
   {
@@ -197,14 +248,46 @@ function buildWorld(G, renderer) {
   if (hot && Array.isArray(hot.list))
     for (const l of hot.list) {
       if (/^props-/.test(l.name || '')) continue;
+      const mine = []; let topMax = -Infinity, baseMin = Infinity;
       for (const s of l.solids || []) {
         if (!s.poly || s.poly.length < 3 || !isFinite(s.top) || s.top - s.base < 2.5 || Math.abs(area(s.poly)) < 12) continue;
+        { const [mx, mz] = centroid(s.poly); mine.push([mx, mz, Math.abs(area(s.poly))]); } topMax = Math.max(topMax, s.top); baseMin = Math.min(baseMin, s.base);
         // colours from the collider it replaced, if any overlaps
         const [cx, cz] = centroid(s.poly);
         const src = bestOverlap(s.poly, cx, cz);
         blds.push({ id: l.name, name: (src && src.name) || vpLabel(l.name), code: (src && src.code) || '', poly: s.poly, holes: [], base: s.base, top: s.top, wall: src ? wallColour(src) : vivid(BRICK, 0.02, 0.05), roof: heroRoof(src ? roofColour(src) : '#8d929c'), hero: true, hot: l.name, c: [cx, cz] });
       }
+      // a hotspot whose solids are only thin walls / pieces (curved or mesh-only shells, e.g. Mackey's dome): draw its
+      // declared footprints as hero buildings where the solids cover little of them, so the map shows no hole
+      for (const f of l.footprints || []) {
+        const fp = Array.isArray(f) ? f : f && f.poly;
+        if (!Array.isArray(fp) || fp.length < 3 || Math.abs(area(fp)) < 150) continue;
+        const A = Math.abs(area(fp));
+        let cov = 0;
+        for (const [mx, mz, a] of mine) if (inPoly(fp, mx, mz)) cov += a;
+        if (cov > A * 0.35) continue;
+        const [cx, cz] = centroid(fp), src = bestOverlap(fp, cx, cz);
+        const base = isFinite(baseMin) ? baseMin : T ? T.footprintBaseY(fp) : 0, top = isFinite(topMax) ? topMax : base + 12;
+        blds.push({ id: l.name, name: (src && src.name) || vpLabel(l.name), code: (src && src.code) || '', poly: fp, holes: [], base, top, wall: src ? wallColour(src) : vivid(BRICK, 0.02, 0.05), roof: heroRoof(src ? roofColour(src) : '#8d929c'), hero: true, hot: l.name, c: [cx, cz], fp: true });
+      }
     }
+  // a replaced collider no hero solid stands on (a hotspot with curved / mesh-only geometry, e.g. Mackey's dome): keep
+  // its footprint as a hero building so the map never shows a hole where a landmark is
+  if (replaced.size) {
+    const heroes = blds.filter((b) => b.hero).map((b) => ({ b, bb: bboxOf(b.poly) }));
+    for (const c of zone.colliders || []) {
+      if (!replaced.has(c.id) || !c.poly || c.poly.length < 3 || Math.abs(area(c.poly)) < 150) continue;
+      const bb = bboxOf(c.poly), A = (bb[2] - bb[0]) * (bb[3] - bb[1]);
+      let cov = 0;
+      for (const h of heroes) { const ox = Math.min(bb[2], h.bb[2]) - Math.max(bb[0], h.bb[0]), oz = Math.min(bb[3], h.bb[3]) - Math.max(bb[1], h.bb[1]); if (ox > 0 && oz > 0) cov += ox * oz; }
+      if (cov > A * 0.2) continue;
+      const [cx, cz] = centroid(c.poly);
+      const v = vpl.find((q) => Array.isArray(q.c) && inPoly(c.poly, q.c[0], q.c[1]));
+      const base = T ? (T.baseFor ? T.baseFor(c.id, c.poly) : T.footprintBaseY(c.poly)) : 0;
+      const h = Math.max(2.5, (+c.topY || 8) - (+c.baseY || 0));
+      blds.push({ id: v ? v.id : c.id, name: c.name || (v && v.label) || '', code: c.code || '', poly: c.poly, holes: c.holes || [], base, top: base + h, wall: wallColour(c), roof: heroRoof(roofColour(c)), hero: true, hot: v ? v.id : undefined, c: [cx, cz] });
+    }
+  }
   // contact shadow (AO) under every building, blurred once
   {
     const sh = document.createElement('canvas'); sh.width = TW; sh.height = TH;
@@ -343,10 +426,19 @@ function buildWorld(G, renderer) {
     const c = Array.isArray(v.c) ? v.c : [v.x, v.z];
     if (isFinite(c[0])) labels.push({ id: v.id, text: v.label || v.id, x: +c[0], z: +c[1], vp: true, y: hgt(+c[0], +c[1]) + 12 });
   }
+  // unnamed footprints that hold a fast-travel place (e.g. Ross-Ade's stands) take the place's name
+  const vplaces = (level.hifi && level.hifi.viewpoints && level.hifi.viewpoints.places) || [];
+  for (const pl of vplaces) {
+    if (!pl || !Array.isArray(pl.c)) continue;
+    let hit = null, ha = 0;
+    for (const bl of blds) { if (bl.name) continue; const bb = bboxOf(bl.poly); if (pl.c[0] < bb[0] - 60 || pl.c[0] > bb[2] + 60 || pl.c[1] < bb[1] - 60 || pl.c[1] > bb[3] + 60) continue; const A = Math.abs(area(bl.poly)); if (A > ha && (inPoly(bl.poly, pl.c[0], pl.c[1]) || Math.hypot(bl.c[0] - pl.c[0], bl.c[1] - pl.c[1]) < 70)) { hit = bl; ha = A; } }
+    if (hit && ha > 800) hit.name = pl.label;
+  }
   for (const bl of blds) if (bl.name && !bl.hero && Math.abs(area(bl.poly)) > 500) labels.push({ id: bl.id, text: bl.name.replace(/\s*\([^)]*\)\s*/g, ' ').trim(), x: bl.c[0], z: bl.c[1], vp: false, y: bl.top });
 
   // streets (named OSM roads) within the map
-  const streets = (STREETS.roads || []).filter((r) => r.p.some(([x, z]) => x > b.minX && x < b.maxX && z > b.minZ && z < b.maxZ))
+  const zs = namedStreets(zone);
+  const streets = (zs.length ? zs : STREETS.roads || []).filter((r) => r.p.some(([x, z]) => x > b.minX && x < b.maxX && z > b.minZ && z < b.maxZ))
     .map((r) => ({ ...r, y: r.p.map(([x, z]) => hgt(x, z)) }));
 
   return { group, bounds: b, zoneBounds: zb, blds, owner, bmesh, labels, streets, tex, hgt, ppm };
@@ -368,16 +460,22 @@ export function createMinimap3D(G, opts = {}) {
   el.className = 'ft-mm';
   const wrap = document.createElement('div'); wrap.className = 'ft-mm-w';
   const canvas = document.createElement('canvas'); canvas.className = 'ft-mm-c';
+  const atlasCv = document.createElement('canvas'); atlasCv.className = 'ft-mm-a';
   const over = document.createElement('canvas'); over.className = 'ft-mm-o';
   const tag = document.createElement('div'); tag.className = 'ft-mm-k';
-  wrap.append(canvas, over); el.append(wrap, tag);
+  wrap.append(canvas, atlasCv, over); el.append(wrap, tag);
   if (!document.getElementById('ft-mm-css')) {
     const st = document.createElement('style'); st.id = 'ft-mm-css';
     st.textContent = `
 .ft-mm{position:absolute;top:calc(14px + var(--sat,0px));left:var(--gl,18px);z-index:1;transition:opacity .2s;pointer-events:auto;user-select:none}
 .ft-mm.off{opacity:0;pointer-events:none}
 .ft-mm-w{position:relative;width:var(--mm,200px);height:var(--mm,200px);border-radius:18px;overflow:hidden;box-shadow:0 0 0 2px rgba(207,185,145,.95),0 0 0 3.5px rgba(10,9,8,.8),0 6px 18px rgba(0,0,0,.45);background:#a9cf8f}
-.ft-mm-c,.ft-mm-o{position:absolute;inset:0;width:100%;height:100%;display:block}
+.ft-mm-c,.ft-mm-o,.ft-mm-a{position:absolute;inset:0;width:100%;height:100%;display:block}
+.ft-mm-a{display:none}
+.ft-mm.big.atlas .ft-mm-a{display:block}
+.ft-mm.big.atlas .ft-mm-c{visibility:hidden}
+.ft-mm.big.atlas .ft-mm-w{background:#dde3cc}
+.ft-mm.big.atlas.dark .ft-mm-w{background:#1d3f3c}
 .ft-mm-k{margin-top:6px;text-align:center;font:600 9px/1 ui-monospace,Menlo,monospace;letter-spacing:.16em;text-transform:uppercase;color:rgba(232,220,190,.9);text-shadow:0 1px 2px rgba(0,0,0,.8)}
 .ft-mm-k kbd{font:inherit;font-size:8px;padding:1px 3px;border:1px solid rgba(207,185,145,.6);border-radius:3px;color:#ffe2a6}
 .ft-mm.big{position:fixed;left:50%;top:50%;transform:translate(-50%,-50%);z-index:60}
@@ -413,6 +511,42 @@ export function createMinimap3D(G, opts = {}) {
   let world = null, sig = '', visible = true, big = false, zi = 1, acc = 1, lastBuildTry = -1e9, frame = 0;
   const bigView = { x: 0, z: 0, half: 500, rot: 0, tilt: false, cursor: null, drag: null, moved: 0, hover: null };
   let cssW = 200, cssH = 200, pxW = 0, pxH = 0, stats = { ms: 0, n: 0, last: 0 };
+  // big-map style: '3d' (default, the vibrant baked model), 'atlas' (flat Apple Maps style street atlas in day colours:
+  // pastel land use, white streets, category-tinted buildings) or 'dark' (the same atlas in Apple Maps dark mode, the
+  // owner's screenshot). B cycles; the switch picks.
+  const STYLES = ['3d', 'atlas', 'dark'], STYLE_NAMES = { '3d': '3D', atlas: 'LIGHT', dark: 'DARK' };
+  const lsGet = (k) => { try { return localStorage.getItem(k); } catch { return null; } };
+  const styleAlias = (s) => (s === 'light' ? 'atlas' : s);
+  let style = STYLES.find((s) => s === styleAlias(param('mmstyle') || lsGet('ft-mm-style'))) || '3d';
+  let atlas = null, AT = null, atlasKey = '', poiHits = [], switchBox = null;
+  const atlasCache = {}; // palette -> { world, A }
+  const flat = () => style !== '3d';
+  const isAtlas = () => big && flat() && !!atlas;
+  const nextStyle = () => STYLES[(STYLES.indexOf(style) + 1) % STYLES.length];
+  const applyClasses = () => { el.classList.toggle('atlas', flat()); el.classList.toggle('dark', style === 'dark'); };
+  applyClasses();
+  function ensureAtlas() {
+    if (!world || !flat()) return null;
+    const pal = style === 'dark' ? 'dark' : 'light', c = atlasCache[pal];
+    if (c && c.world === world && c.A) { if (atlas !== c.A) { atlas = c.A; atlasKey = ''; } return atlas; }
+    atlas = null; atlasKey = '';
+    try {
+      const vp = (G.level && G.level.hifi && G.level.hifi.viewpoints) || {};
+      const vps = [...(vp.list || []), ...(vp.places || [])];
+      atlas = buildAtlas(zoneOf(G.level), world, { vps, categoryOf, palette: pal });
+      atlasCache[pal] = { world, A: atlas };
+      if (typeof window !== 'undefined') window.__minimapAtlas = { palette: pal, ms: atlas.ms, pois: atlas.pois.length, streets: atlas.streets.length, ppm: atlas.ppm };
+    } catch (e) { console.warn('[minimap3d] atlas build failed', e); }
+    return atlas;
+  }
+  function setStyle(s) {
+    s = styleAlias(s); style = STYLES.includes(s) ? s : '3d';
+    try { localStorage.setItem('ft-mm-style', style); } catch { /* */ }
+    applyClasses();
+    if (flat()) ensureAtlas(); else atlas = null;
+    atlasKey = ''; bigView.hover = null; applyTag(); acc = 1;
+    return style;
+  }
 
   function signature() {
     const level = G.level, zone = zoneOf(level);
@@ -446,6 +580,8 @@ export function createMinimap3D(G, opts = {}) {
     cssW = w; cssH = h; pxW = pw; pxH = ph;
     renderer.setPixelRatio(1); renderer.setSize(pw, ph, false);
     over.width = Math.round(w * dpr); over.height = Math.round(h * dpr);
+    if (big) { const ak = Math.min(dpr, 1.5); atlasCv.width = Math.round(w * ak); atlasCv.height = Math.round(h * ak); } else { atlasCv.width = atlasCv.height = 1; }
+    atlasKey = '';
     cam.aspect = w / h; cam.updateProjectionMatrix();
   }
 
@@ -466,7 +602,7 @@ export function createMinimap3D(G, opts = {}) {
       cam.up.set(fx, 0, fz);
       cam.lookAt(tx, gy, tz);
       cam.up.set(0, 1, 0);
-      cam.far = D * 3 + 600; cam.near = Math.max(1, D * 0.05);
+      cam.far = D * 3 + 600; cam.near = Math.max(1, D * 0.05); cam.updateProjectionMatrix();
       scene.fog.near = D * 1.6; scene.fog.far = D * 3.2;
       return { tx, tz, gy, R };
     }
@@ -481,7 +617,7 @@ export function createMinimap3D(G, opts = {}) {
       cam.position.set(v.x, gy + D, v.z + 0.001);
       cam.up.set(fx, 0, fz); cam.lookAt(v.x, gy, v.z);
     }
-    cam.far = D * 3 + 1000; cam.near = Math.max(1, D * 0.03);
+    cam.far = D * 3 + 1000; cam.near = Math.max(1, D * 0.03); cam.updateProjectionMatrix();
     scene.fog.near = D * 2.5; scene.fog.far = D * 5;
     return { tx: v.x, tz: v.z, gy, R: v.half };
   }
@@ -499,6 +635,7 @@ export function createMinimap3D(G, opts = {}) {
 
   // project world -> overlay css px
   function toScreen(x, y, z, out) {
+    if (AT && isAtlas()) return atlasToScreen(AT, x, z, out);
     tmp.set(x, y, z).project(cam);
     out.x = (tmp.x * 0.5 + 0.5) * cssW; out.y = (-tmp.y * 0.5 + 0.5) * cssH; out.z = tmp.z;
     return out;
@@ -512,6 +649,18 @@ export function createMinimap3D(G, opts = {}) {
     ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
     ctx.lineJoin = 'round'; ctx.lineWidth = Math.max(2.5, px * 0.28); ctx.strokeStyle = halo; ctx.strokeText(t, 0, 0);
     ctx.fillStyle = fill; ctx.fillText(t, 0, 0);
+    ctx.restore();
+  }
+  /** hover tooltip: a dark rounded pill above the cursor, so it reads over the map labels */
+  function tip(t, x, y) {
+    ctx.save();
+    ctx.font = `700 13px "Saira Condensed","Arial Narrow",system-ui,sans-serif`;
+    const w = ctx.measureText(t).width + 18, h = 22, cx = clamp(x, w / 2 + 6, cssW - w / 2 - 6), cy = clamp(y, h / 2 + 40, cssH - h / 2 - 30);
+    ctx.shadowColor = 'rgba(0,0,0,.35)'; ctx.shadowBlur = 6; ctx.shadowOffsetY = 1;
+    ctx.beginPath(); ctx.roundRect ? ctx.roundRect(cx - w / 2, cy - h / 2, w, h, h / 2) : ctx.rect(cx - w / 2, cy - h / 2, w, h);
+    ctx.fillStyle = 'rgba(18,20,26,.92)'; ctx.fill(); ctx.shadowColor = 'transparent';
+    ctx.lineWidth = 1; ctx.strokeStyle = 'rgba(207,185,145,.8)'; ctx.stroke();
+    ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillStyle = '#ffffff'; ctx.fillText(t, cx, cy + 0.5);
     ctx.restore();
   }
   function sideOf(e) {
@@ -600,7 +749,7 @@ export function createMinimap3D(G, opts = {}) {
     toScreen(pos.x, groundAt(pos.x, pos.z), pos.z, S1);
     const ppx = S1.x, ppy = S1.y;
     boxes.push([ppx - 14, ppy - 14, 28, 28]);
-    if (big) boxes.push([0, cssH - 26, cssW, 26], [cssW / 2 - 70, 4, 140, 28]); // help line, title
+    if (big) boxes.push([0, cssH - 26, cssW, 26], [cssW / 2 - 70, 4, 140, 28], [cssW - 204, 4, 200, 36]); // help line, title, style switch
     else boxes.push([0, cssH - 20, 48, 20]); // scale readout
     // arena ring
     const a = arena();
@@ -610,8 +759,8 @@ export function createMinimap3D(G, opts = {}) {
       ctx.setLineDash([7, 5]); ctx.lineWidth = 2.2; ctx.strokeStyle = 'rgba(255,196,64,.95)'; ctx.stroke(); ctx.setLineDash([]);
       ctx.fillStyle = 'rgba(255,196,64,.10)'; ctx.fill();
     }
-    drawStreets(view);
-    drawLabels(view);
+    if (isAtlas()) poiHits = drawAtlasLabels(ctx, atlas, atlasView(), AT, free);
+    else { poiHits = []; drawStreets(view); drawLabels(view); }
     // bots / teammates
     const list = (G.enemies && G.enemies.list) || [];
     for (const e of list) {
@@ -657,19 +806,24 @@ export function createMinimap3D(G, opts = {}) {
     }
     // zoom / scale readout
     const scale = big ? Math.round(bigView.half * 2) : RANGES[zi];
-    text(big ? `${scale} m · ${bigView.tilt ? 'tilted' : 'top-down'}` : `${scale} m`, big ? 70 : 24, cssH - 11, big ? 11 : 9, '#ffffff', 'rgba(20,24,28,.75)', 600);
+    text(big ? `${scale} m · ${isAtlas() ? 'atlas' : bigView.tilt ? 'tilted' : 'top-down'}` : `${scale} m`, big ? 70 : 24, cssH - 11, big ? 11 : 9, '#ffffff', 'rgba(20,24,28,.75)', 600);
     if (big) drawBigUi();
   }
 
   function drawBigUi() {
     const v = bigView;
     text('CAMPUS MAP', cssW / 2, 18, 15, '#ffe2a6', 'rgba(20,16,8,.85)', 800);
-    text('drag / arrows pan · wheel or +/- zoom · V tilt · Q/E rotate · click a building to travel · M / Esc close', cssW / 2, cssH - 12, 11, '#ffffff', 'rgba(20,24,28,.8)', 500);
-    if (v.hover) {
+    text(`drag / arrows pan · wheel or +/- zoom · ${isAtlas() ? '' : 'V tilt · '}Q/E rotate · B ${STYLE_NAMES[nextStyle()].toLowerCase()} style · click a building or icon to travel · M / Esc close`, cssW / 2, cssH - 12, 11, '#ffffff', 'rgba(20,24,28,.8)', 500);
+    drawSwitch();
+    if (v.hoverPoi) {
+      const p = v.hoverPoi.poi;
+      const t = p.name + (p.travel && canTravel() ? '  ·  click to travel' : '');
+      tip(t, v.hoverPoi.x + 10, v.hoverPoi.y - 24);
+    } else if (v.hover) {
       const b = world && world.blds[v.hover.bi];
       if (b) {
         const t = (b.name || b.code || 'Building') + (canTravel() ? '  ·  click to travel' : '');
-        text(t, clamp(v.hover.x, 120, cssW - 120), v.hover.y - 18, 13, '#ffffff', 'rgba(10,10,14,.9)', 700);
+        tip(t, v.hover.x, v.hover.y - 24);
       }
     }
     if (v.cursor && document.pointerLockElement) {
@@ -679,11 +833,35 @@ export function createMinimap3D(G, opts = {}) {
     }
   }
 
+  function drawSwitch() {
+    const seg = 56, w = seg * STYLES.length + 4, h = 24, x = cssW - w - 14, y = 10;
+    switchBox = [x, y, w, h];
+    ctx.save();
+    const rr = (x0, y0, w0, h0, r) => { ctx.beginPath(); ctx.roundRect ? ctx.roundRect(x0, y0, w0, h0, r) : ctx.rect(x0, y0, w0, h0); };
+    rr(x, y, w, h, h / 2); ctx.fillStyle = 'rgba(16,20,26,.78)'; ctx.fill(); ctx.lineWidth = 1; ctx.strokeStyle = 'rgba(207,185,145,.75)'; ctx.stroke();
+    const on = STYLES.indexOf(style), ON = ['#e9c46a', '#f2efe6', '#3d7bea'], ONT = ['#1d1a14', '#23262d', '#ffffff'];
+    rr(x + 2 + on * seg, y + 2, seg, h - 4, (h - 4) / 2); ctx.fillStyle = ON[on]; ctx.fill();
+    ctx.font = `700 11px "Saira Condensed","Arial Narrow",system-ui,sans-serif`; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+    STYLES.forEach((s, i) => { ctx.fillStyle = i === on ? ONT[i] : 'rgba(255,255,255,.75)'; ctx.fillText(STYLE_NAMES[s], x + 2 + seg * (i + 0.5), y + h / 2 + 0.5); });
+    ctx.font = `600 9px ui-monospace,Menlo,monospace`; ctx.fillStyle = 'rgba(232,220,190,.85)'; ctx.fillText('B', x - 9, y + h / 2 + 0.5);
+    ctx.restore();
+  }
+  /** style under a click on the switch */
+  const switchPick = (cx) => STYLES[clamp(Math.floor((cx - switchBox[0] - 2) / 56), 0, STYLES.length - 1)];
+  const inBox = (b, x, y) => b && x >= b[0] && y >= b[1] && x <= b[0] + b[2] && y <= b[1] + b[3];
+  function atlasView() { return { cx: bigView.x, cz: bigView.z, half: bigView.half, rot: bigView.rot, w: cssW, h: cssH }; }
+  function poiAt(x, y) { for (let i = poiHits.length - 1; i >= 0; i--) { const h = poiHits[i]; if (inBox([h.x, h.y, h.w, h.h], x, y)) return { poi: h.poi, x, y }; } return null; }
+
   // ---------------- big map interaction ----------------
   const ray = new Raycaster(), ndc = new Vector2();
   const canTravel = () => typeof window !== 'undefined' && (typeof window.__travel === 'function' || !!G.player);
   function pick(x, y) {
     if (!world) return null;
+    if (isAtlas()) {
+      if (!AT) return null;
+      const [wx, wz] = atlasToWorld(AT, x, y), i = atlasPick(atlas, wx, wz);
+      return i >= 0 ? { bi: i, x, y } : null;
+    }
     ndc.set((x / cssW) * 2 - 1, -(y / cssH) * 2 + 1);
     ray.setFromCamera(ndc, cam);
     const hit = ray.intersectObject(world.bmesh, false)[0];
@@ -744,7 +922,8 @@ export function createMinimap3D(G, opts = {}) {
   }
   /** keep the map filling the big view where it can (north-up; rotated views only clamp the centre to the map) */
   function clampView() {
-    const b = world && world.zoneBounds;
+    // the atlas also shows the context just outside the map (the Wabash along its real course): let it pan there
+    const b = (isAtlas() && atlas.ctxBounds) || (world && world.zoneBounds);
     if (!b) return;
     const v = bigView, hz = v.half, hx = v.half * (cssW / Math.max(1, cssH));
     const rotated = Math.abs(Math.sin(v.rot)) > 0.02 || v.tilt;
@@ -777,6 +956,9 @@ export function createMinimap3D(G, opts = {}) {
     const v = bigView, was = v.drag; v.drag = null;
     if (was && v.moved < 5 && e.button === 0) {
       const c = v.cursor;
+      if (inBox(switchBox, c.x, c.y)) { setStyle(switchPick(c.x)); return; }
+      const ph = isAtlas() ? poiAt(c.x, c.y) : null;
+      if (ph && ph.poi.travel && typeof window.__travel === 'function') { window.__travel(ph.poi.travel); openBig(false); return; }
       if (c.x >= 0 && c.y >= 0 && c.x <= cssW && c.y <= cssH) { const h = pick(c.x, c.y); if (h && travelTo(h.bi)) openBig(false); }
     }
   }, true);
@@ -796,6 +978,7 @@ export function createMinimap3D(G, opts = {}) {
       if (c === 'KeyM' || c === 'Escape') { swallow(e); if (!e.repeat) openBig(false); return; }
       if (c === 'Equal' || c === 'NumpadAdd') { swallow(e); zoomBig(1 / 1.25); acc = 1; return; }
       if (c === 'Minus' || c === 'NumpadSubtract') { swallow(e); zoomBig(1.25); acc = 1; return; }
+      if (c === 'KeyB' && !e.repeat) { swallow(e); setStyle(nextStyle()); return; }
       if (c === 'KeyV' && !e.repeat) { swallow(e); bigView.tilt = !bigView.tilt; acc = 1; applyTag(); return; }
       if (/^Arrow/.test(c) || c === 'KeyQ' || c === 'KeyE') { swallow(e); held.add(c); return; }
       return;
@@ -819,7 +1002,7 @@ export function createMinimap3D(G, opts = {}) {
   }
 
   function applyTag() {
-    tag.innerHTML = big ? '<b>Campus map</b> · <kbd>M</kbd> close · <kbd>V</kbd> ' + (bigView.tilt ? 'top-down' : 'tilt') : `${RANGES[zi]} m · <kbd>+</kbd><kbd>−</kbd> zoom · <kbd>M</kbd> map`;
+    tag.innerHTML = big ? '<b>Campus map</b> · <kbd>M</kbd> close · <kbd>B</kbd> ' + STYLE_NAMES[nextStyle()].toLowerCase() + ' map' + (flat() ? '' : ' · <kbd>V</kbd> ' + (bigView.tilt ? 'top-down' : 'tilt')) : `${RANGES[zi]} m · <kbd>+</kbd><kbd>−</kbd> zoom · <kbd>M</kbd> map`;
   }
   applyTag();
 
@@ -834,6 +1017,9 @@ export function createMinimap3D(G, opts = {}) {
     get baked() { return world; },
     get labels() { return world ? world.labels : []; },
     get big() { return bigView; },
+    get style() { return style; },
+    get atlas() { return atlas; },
+    setStyle,
     get stats() { return { ...stats, build: world && world.buildMs, px: [pxW, pxH] }; },
     cycle() { openBig(!big); api.update(0, true); return api.mode; },
     setMode(id) { openBig(id === 'map'); },
@@ -855,8 +1041,19 @@ export function createMinimap3D(G, opts = {}) {
       resize();
       const view = placeCamera();
       if (world) placeSun(view);
-      if (big && bigView.cursor && !bigView.drag) { const h = pick(bigView.cursor.x, bigView.cursor.y); bigView.hover = h; }
-      renderer.render(scene, cam);
+      if (big && flat()) ensureAtlas();
+      if (isAtlas()) {
+        const V = atlasView();
+        AT = atlasXform(V);
+        if (bigView.cursor && !bigView.drag) { bigView.hoverPoi = poiAt(bigView.cursor.x, bigView.cursor.y); bigView.hover = bigView.hoverPoi ? null : pick(bigView.cursor.x, bigView.cursor.y); }
+        const hb = bigView.hover ? bigView.hover.bi : -1;
+        const key = [V.cx, V.cz, V.half, V.rot, V.w, V.h, hb].join(',');
+        if (key !== atlasKey) { atlasKey = key; drawAtlas(atlasCv.getContext('2d'), atlas, V, atlasCv.width / Math.max(1, cssW), hb); }
+      } else {
+        AT = null; bigView.hoverPoi = null;
+        if (big && bigView.cursor && !bigView.drag) { const h = pick(bigView.cursor.x, bigView.cursor.y); bigView.hover = h; }
+        renderer.render(scene, cam);
+      }
       drawOverlay(view);
       const ms = performance.now() - t0;
       stats.n++; stats.ms = stats.ms ? stats.ms * 0.9 + ms * 0.1 : ms; stats.last = ms;

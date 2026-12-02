@@ -7,8 +7,8 @@
  },
  "hv-06": {
   "h": "hovde,engineering-fountain,elliott",
-  "cam": "-7.96,1.6,-123.6,-22.5,8.0,-112.9",
-  "fov": 58,
+  "cam": "-8.98,1.60,-124.05,-24.04,8.50,-111.67",
+  "fov": 62,
   "size": 900
  },
  "hv-obl": {
@@ -106,6 +106,90 @@
   "h": "university-hall",
   "cam": "-55.51,1.9,182.1,-95.33,11,218.3",
   "fov": 55,
+  "size": 900
+ },
+ "hv-roof": {
+  "h": "hovde",
+  "cam": "-31.8,1.7,-185,-31.8,11,-110",
+  "fov": 30,
+  "size": 900
+ },
+ "hv-04t": {
+  "h": "hovde",
+  "cam": "30.0,1.7,-156.2,-22.5,9.5,-112.9",
+  "fov": 30,
+  "size": 900
+ },
+ "hv-top": {
+  "h": "hovde",
+  "cam": "-31.77,140,-104.3,-31.77,0,-105.32",
+  "fov": 40,
+  "size": 900
+ },
+ "hv-air2": {
+  "h": "hovde,elliott",
+  "cam": "-90,55,-40,-31.8,10,-105.3",
+  "fov": 45,
+  "size": 900
+ },
+ "hv-04f": {
+  "h": "hovde",
+  "cam": "53.2,1.7,-175.1,-24.0,10.5,-111.7",
+  "fov": 17,
+  "size": 900
+ },
+ "hv-app": {
+  "h": "hovde,engineering-fountain,elliott",
+  "cam": "16.14,1.70,-144.68,-22.50,7.00,-112.94",
+  "fov": 50,
+  "size": 900
+ },
+ "hv-piers": {
+  "h": "hovde,engineering-fountain,elliott",
+  "cam": "3.65,1.60,-135.45,-22.50,6.50,-112.94",
+  "fov": 62,
+  "size": 900
+ },
+ "hv-app1": {
+  "h": "hovde",
+  "cam": "16.14,1.70,-144.68,-22.50,7.00,-112.94",
+  "fov": 50,
+  "size": 900
+ },
+ "hv-apptop": {
+  "h": "hovde,engineering-fountain,elliott",
+  "cam": "0,70,-134,0,0,-135",
+  "fov": 50,
+  "size": 900
+ },
+ "sc-w01": {
+  "h": "stanley-coulter,cl50,belltower,memorial-mall,walc,math",
+  "cam": "-28,1.6,150,-30,7,105",
+  "fov": 66,
+  "size": 900
+ },
+ "sc-w02": {
+  "h": "stanley-coulter,cl50,belltower,memorial-mall,walc,math",
+  "cam": "-60,1.6,128,-40,6,102",
+  "fov": 60,
+  "size": 900
+ },
+ "sc-w06": {
+  "h": "stanley-coulter,cl50,belltower,memorial-mall,walc,math",
+  "cam": "12,1.6,92,-14,6,50",
+  "fov": 58,
+  "size": 900
+ },
+ "sc-w03": {
+  "h": "stanley-coulter,cl50,belltower,memorial-mall,walc,math",
+  "cam": "-25.9,1.6,124,-25.9,3.5,108",
+  "fov": 50,
+  "size": 900
+ },
+ "sc-w01b": {
+  "h": "stanley-coulter",
+  "cam": "-28,1.6,150,-30,7,105",
+  "fov": 66,
   "size": 900
  }
 }

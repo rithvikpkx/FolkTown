@@ -583,6 +583,8 @@ No new binary assets. Every texture is generated on canvas in code or is a share
 | kit `pbr('concrete034')` (existing) | First Street Towers limestone bays and trim | ambientCG concrete034 | ambientCG | CC0 |
 | brick, limestone, membrane, sign, glass and window textures | all modules | generated in code (`canvasTex`) | dorms-w | n/a |
 
+The Ag Mall reference photos (`reference/alt/agmall/sources.txt`, all `needs-clearance`) are reference only and appear only in the comparison shots.
+
 Reference photographs, which are not shipped in the build, are listed with URL, author and licence in each `reference/alt/<building>/sources.txt` (fowler and hanley: mostly `needs-clearance`, the Hanley commons photo is CC0; fst: 29 files, only `commons-meredith-s-view-fste-east.jpg` by Shocksingularity is CC0, the rest are `needs-clearance`). Files marked `needs-clearance` there are reference only and appear in the build only as side-by-side comparison shots in `docs/alt/shots/dorms-w/`.
 
 ### fields-corec (from `docs/alt/fields-corec.md`)
@@ -621,6 +623,27 @@ No external assets used so far.
 ## high-fidelity-alternate reference photos
 
 Working copies in `reference/alt/<id>/` (used for measuring and, where noted in the team report, for facade textures). One line per file: file, source URL, author, licence.
+
+### agad (6 files, 6 needs-clearance)
+
+```text
+arch96.jpg | https://collections.lib.purdue.edu/campus/buildings/96 | Purdue University (campus buildings database) | unknown (needs-clearance) | front (north) today: centre bay, ERECTED A.D. 1908 tablet, steps, cornice
+pb120.jpg | https://earchives.lib.purdue.edu/digital/collection/pbuildings/id/120 | Purdue University Libraries Archives and Special Collections | unknown (needs-clearance) | straight front elevation c.1913
+pb80.jpg | https://earchives.lib.purdue.edu/digital/collection/pbuildings/id/80 | Purdue University Libraries Archives and Special Collections | unknown (needs-clearance) | north-west view 1910s, west face
+pb129.jpg | https://earchives.lib.purdue.edu/digital/collection/pbuildings/id/129 | Purdue University Libraries Archives and Special Collections | unknown (needs-clearance) | north-west view with ivy, 1920s-30s
+pb79.jpg | https://earchives.lib.purdue.edu/digital/collection/pbuildings/id/79 | Purdue University Libraries Archives and Special Collections | unknown (needs-clearance) | north-west view c.1910
+fl-53919953823.jpg | https://www.flickr.com/photos/22742744@N05/53919953823/ | jaci starkey (flickr) | all rights reserved (needs-clearance) | north-west view today: west pavilion, salmon standing-seam roof, front walk
+```
+
+### agmall (5 files, 5 needs-clearance)
+
+```text
+transformation-corner.jpg | https://www.flickr.com/photos/97578613@N08/39174232524 | David441491 (Flickr) | CC BY-NC-ND 2.0 (needs-clearance) | Transformation (Faustino Aizkorbe, 2002) at Marsteller St / Agricultural Mall Dr, raised block planter, lamps, crosswalk (2017)
+transformation-planter.jpg | https://www.flickr.com/photos/97578613@N08/25018016497 | David441491 (Flickr) | CC BY-NC-ND 2.0 (needs-clearance) | sculpture from the SE: split-face block planter wall, grey river stone strip, Purdue post-top lantern, prairie grasses, Horticulture tile roof behind
+transformation-5.jpg | https://www.flickr.com/photos/97578613@N08/39857201232 | David441491 (Flickr) | CC BY-NC-ND 2.0 (needs-clearance) | sculpture, another side
+transformation-3.jpg | https://www.flickr.com/photos/97578613@N08/28109262709 | David441491 (Flickr) | CC BY-NC-ND 2.0 (needs-clearance) | sculpture, another side
+transformation-2005.jpg | https://www.flickr.com/photos/47797187@N00/9683304 | acaides (Flickr) | all rights reserved (needs-clearance) | sculpture top silhouette (2005)
+```
 
 ### airport-aircraft (23 files, 20 needs-clearance)
 
@@ -873,6 +896,12 @@ century-bhee.jpg | https://engineering.purdue.edu/ECE/News/2025/a-century-of-cir
 century-ee-web.jpg | https://engineering.purdue.edu/ECE/News/2025/a-century-of-circuits-and-community-purdues-electrical-engineering-building-turns-100 | Purdue ECE / Purdue archives (historic photo) | unknown, needs-clearance
 ```
 
+### biochem (1 files, 1 needs-clearance)
+
+```text
+cb70-0.jpg..cb70-4.jpg | Purdue campus buildings database, building 70 page https://collections.lib.purdue.edu/campus/buildings/70 (main image plus linked earchives pbuildings images) | Purdue University Libraries, Archives and Special Collections | unknown (needs-clearance) | cb70-0 east portal today (AGRICULTURAL CHEMISTRY frieze, pilasters, carved panels, lanterns, rails); cb70-1, cb70-3, cb70-4 east facade with cupola (1930s-50s); cb70-2 from the south-east (1938 south range, arched dormers)
+```
+
 ### bittinger (16 files, 16 needs-clearance)
 
 ```text
@@ -993,6 +1022,14 @@ fl-000-15589975381.jpg	https://www.flickr.com/photos/127125088@N05/15589975381/	
 fl-001-8683960758.jpg	https://www.flickr.com/photos/40960234@N02/8683960758/	Purdue Admissions	all rights reserved (needs-clearance)	France A Cordova Recreational Sports Center (CoRec)
 fl-029-29756365323.jpg	https://www.flickr.com/photos/127125088@N05/29756365323/	aia.columbus	all rights reserved (needs-clearance)	Purdue University France A. Cordova Recreational Sports Center Expansion & Renovation
 fl-039-8738798330.jpg	https://www.flickr.com/photos/75594234@N08/8738798330/	PurdueRecWell	all rights reserved (needs-clearance)	CoRec-Spring 2013 40
+```
+
+### discovery (3 files, 3 needs-clearance)
+
+```text
+glass-fountain-night.jpg | https://www.flickr.com/photos/e_morgan/5037453397 | the uncarnivore (Flickr) | all rights reserved (needs-clearance) | titled "Ag Mall Fountain" (2010) but it is the Discovery Park glass and stainless crescent fountain with lit cascade steps (matches the Discovery Park photos below)
+glass-fountain-detail.jpg | https://www.flickr.com/photos/144923468@N08/36905066663 | Danielator36 (Flickr) | all rights reserved (needs-clearance) | Discovery Park fountain: water sheet over the etched glass crescent, brushed steel rim
+glass-fountain-steel.jpg | https://www.flickr.com/photos/11199582@N03/16414372440 | c.harnish (Flickr) | all rights reserved (needs-clearance) | brushed stainless roller and etched base ring
 ```
 
 ### dsai (3 files, 1 needs-clearance)
@@ -1166,6 +1203,12 @@ yt-y4eUptrav3Q-playground-facade.jpg | https://www.youtube.com/watch?v=y4eUptrav
 yt-y4eUptrav3Q-fence-banner.jpg | https://www.youtube.com/watch?v=y4eUptrav3Q (thumbnail) | YouTube uploader | unknown (needs-clearance) | "Celebrating 100 years" MCDLS banner on the black playground fence; direction unverified
 ```
 
+### hansen (1 files, 1 needs-clearance)
+
+```text
+cb69-0.jpg | Purdue campus buildings database, building 69 page https://collections.lib.purdue.edu/campus/buildings/69 (main image) | Purdue University Libraries, Archives and Special Collections | unknown (needs-clearance) | Hansen Life Sciences Research Building: brick with bronze metal-panel stair towers
+```
+
 ### harrison (16 files, 16 needs-clearance)
 
 ```text
@@ -1240,6 +1283,19 @@ cso-court-dusk.jpg	https://www.csoinc.net/wp-content/uploads/2026/02/04_Honors.j
 cso-aerial.jpg	https://www.csoinc.net/wp-content/uploads/2026/02/11_Honors.jpg	CSO Architects	needs-clearance
 cso-gable-bikes.jpg	https://www.csoinc.net/wp-content/uploads/2026/02/16_Honors.jpg	CSO Architects	needs-clearance
 context-site-plan.jpg	http://context-design.com/wp-content/uploads/2023/12/PurdueHonor_img4-1.jpg	Context Design (landscape)	needs-clearance
+```
+
+### horticulture (8 files, 5 needs-clearance)
+
+```text
+hort-north-front.jpg | https://collections.lib.purdue.edu/campus/images/buildings/234-horticulture-building.jpeg (page https://collections.lib.purdue.edu/campus/buildings/234) | Purdue University Libraries, Campus Buildings DB | unknown (needs-clearance) | north (mall) front, recessed centre bay: limestone door surround with HORTICULTURE frieze, balcony, window groups, copper cornice, paver plaza and bioswale
+hort-east-wing-garden.jpg | https://ag.purdue.edu/department/hla/facilities/_media/garden1.jpg (page https://ag.purdue.edu/department/hla/facilities/janick-garden.html) | Purdue University College of Agriculture | unknown (needs-clearance) | east wing from the Jules Janick garden (SE): tile hip roof, chimney, paired windows, garden beds, timber arbours
+hort-garden-gate.jpg | https://ag.purdue.edu/department/hla/facilities/_media/garden2.jpg (page as above) | Purdue University College of Agriculture | unknown (needs-clearance) | brick gate piers with stone caps on the garden walk, pavilions behind
+hort-garden-pavilions.jpg | https://ag.purdue.edu/department/hla/_media/gardenheader1.jpg (page https://ag.purdue.edu/department/hla/index.html) | Purdue University College of Agriculture | unknown (needs-clearance) | garden panorama: tile-roofed pavilions, timber screens, greenhouses behind
+hort-courtyard-face.jpg | https://www.flickr.com/photos/45626861@N00/49581692501/ | jamesmeisler | all rights reserved (needs-clearance) | courtyard (south) face of HORT: brick, black windows with stone sills, downpipe, tile roof edge, benches and beds
+hgrh-headhouse.jpg | https://www.flickr.com/photos/97578613@N08/39464743994/ | David441491 | CC BY-NC-ND 2.0 | greenhouse head house behind HORT: dark brick, clay-tile hip roof, white arched triple window, double doors, glasshouse at left
+hort-garden-pergola.jpg | https://www.flickr.com/photos/97578613@N08/39304836635/ | David441491 | CC BY-NC-ND 2.0 | garden paver court, timber pergola gate and bench
+hgrh-headhouse-bench.jpg | https://www.flickr.com/photos/97578613@N08/39491582294/ | David441491 | CC BY-NC-ND 2.0 | head house wall, tile eave, bench and paver walk
 ```
 
 ### hovde (9 files, 1 needs-clearance)
@@ -1476,6 +1532,15 @@ msee_rear.jpg | https://engineering.purdue.edu/~ips/photos/msee_rear.jpg (from h
 msee-commons-2007.jpg | https://commons.wikimedia.org/wiki/File:Material_Science_and_Electrical_Engineering_Building,_Purdue_University_(2007).jpg | Jainrajat11 | CC BY-SA 3.0
 ```
 
+### nelson (4 files, 3 needs-clearance)
+
+```text
+nelson-north-entry.jpg | https://collections.lib.purdue.edu/campus/images/buildings/80-philip-e-nelson-hall-of-food-science.jpeg (page https://collections.lib.purdue.edu/campus/buildings/80) | Purdue University Libraries, Campus Buildings DB | unknown (needs-clearance) | north entrance pavilion from the NE: banded brick, stepped gable parapet, round brick columns, ribbon top floor, herringbone paver walk, cafe tables
+nelson-sign.jpg | https://ag.purdue.edu/news/2026/10/_media/phil-nelson-mobile.jpg (page https://ag.purdue.edu/department/foodsci/femi/index.html) | Purdue University College of Agriculture | unknown (needs-clearance) | monument sign (black panel, gold frame, brick base, limestone cap) and the north entrance behind
+nelson-letters.jpg | https://ag.purdue.edu/department/foodsci/femi/_media/femi.popcorn.seasoning.jpg (page as above) | Purdue University College of Agriculture | unknown (needs-clearance) | metal letters PHILIP E. NELSON HALL OF FOOD SCIENCE on the brick above the ground-floor limestone band
+nelson-north-entry-flipped.jpg: horizontal mirror of nelson-north-entry.jpg made locally (the source frame is mirrored: readable lettering in nelson-sign/nelson-letters puts the large 2x2-window wing on the west); compare renders against this copy.
+```
+
 ### owen (8 files, 8 needs-clearance)
 
 ```text
@@ -1487,6 +1552,19 @@ owen-wing-corner-sign-side-face-exponent.jpg | https://www.purdueexponent.org/ca
 owen-plaque-home-of-the-hussars-exponent.jpg | https://www.purdueexponent.org/campus-building-stock-photos-owen-hall/image_0de00968-ed75-11eb-b481-d392439775c0.html | https://bloximages.newyork1.vip.townnews.com/purdueexponent.org/content/tncms/assets/v3/editorial/0/de/0de00968-ed75-11eb-b481-d392439775c0/60fdab8876b72.image.jpg | Purdue Exponent (staff photographer) | unknown, needs-clearance ("Campus Building Stock Photos, Owen Hall")
 owen-aerial-esri.jpg | https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer | https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/19/{y}/{x} (z19 tiles stitched, cropped; bounds N 40.4330779 S 40.4314507 W -86.9217414 E -86.9197351; ~0.227 m/px, north up) | Esri, Maxar, Earthstar Geographics, GIS User Community | Esri World Imagery terms, needs-clearance
 owen-aerial-esri-grid.jpg | (derived from owen-aerial-esri.jpg) | same tiles with 10 m world grid overlay drawn using the OLD projection (x=(lon+86.91407)*111320*cos(40.42729deg), z=-(lat-40.42729)*110574); prefer recomputing from the lat/lon bounds | Esri, Maxar, Earthstar Geographics | Esri World Imagery terms, needs-clearance
+```
+
+### pfendler (8 files, 8 needs-clearance)
+
+```text
+arch28.jpg | https://collections.lib.purdue.edu/campus/buildings/28 | Purdue University (campus buildings database) | unknown (needs-clearance) | front (north) today: pedimented centre pavilion, 3-arch rusticated arcade, steps
+pb2553.jpg | https://earchives.lib.purdue.edu/digital/collection/pbuildings/id/2553 | Purdue University Libraries Archives and Special Collections | unknown (needs-clearance) | front, historic (Agricultural Hall / Entomology Hall)
+pb84.jpg | https://earchives.lib.purdue.edu/digital/collection/pbuildings/id/84 | Purdue University Libraries Archives and Special Collections | unknown (needs-clearance) | north-east view, historic
+pb87.jpg | https://earchives.lib.purdue.edu/digital/collection/pbuildings/id/87 | Purdue University Libraries Archives and Special Collections | unknown (needs-clearance) | historic view of Agricultural Hall
+pb2552.jpg | https://earchives.lib.purdue.edu/digital/collection/pbuildings/id/2552 | Purdue University Libraries Archives and Special Collections | unknown (needs-clearance) | 2004 addition rear, brick and tile hip roof
+fl-9405973252.jpg | https://www.flickr.com/photos/22742744@N05/9405973252/ | jaci starkey (flickr) | all rights reserved (needs-clearance) | front today with red tile hip roof
+fl-6060192532.jpg | https://www.flickr.com/photos/52939586@N06/6060192532/ | Schmidt Associates Photos (flickr) | all rights reserved (needs-clearance) | original building exterior, centre pavilion
+fl-6060192390.jpg | https://www.flickr.com/photos/52939586@N06/6060192390/ | Schmidt Associates Photos (flickr) | all rights reserved (needs-clearance) | west face, old wing and 2004 addition
 ```
 
 ### phys (8 files, 5 needs-clearance)
@@ -1565,6 +1643,15 @@ ps-ross-p17.jpg | https://purduesports.com/facilities/ross-ade-stadium | Purdue 
 08-courtyard-low-wing.jpg | https://www.housing.purdue.edu/my-housing/options/residence-halls/shreve.html | https://www.housing.purdue.edu/images/_hero/shreve-exterior.jpg | Purdue University Residences | unknown [needs-clearance] | Courtyard side: redbud tree, low wing with precast piers and ribbon windows, tower and penthouse behind, picnic area, steps (1600x900)
 09-glazed-wing-bikes.jpg | https://www.flickr.com/photos/studentlifeatpurdue/52617326591/ | https://live.staticflickr.com/65535/52617326591_0d071f40fd_b.jpg | Flickr studentlifeatpurdue Purdue Student Life | All rights reserved (Flickr) [needs-clearance] | Two-storey glazed wing with bike racks along the walk, tower behind (1023x681)
 10-interior-lobby-sign.jpg | https://commons.wikimedia.org/wiki/File:Shreve_Hall,_Purdue_University.JPG | https://upload.wikimedia.org/wikipedia/commons/5/57/Shreve_Hall%2C_Purdue_University.JPG | Lilfarmgal (English Wikipedia) | Public domain (PD-user) | INTERIOR lobby: 'SHREVE' stainless letters on textured wall; signage reference only (1600x1200)
+```
+
+### smith (4 files, 4 needs-clearance)
+
+```text
+cb211-0.jpg | https://collections.lib.purdue.edu/campus/images/buildings/211-smith-hall.jpeg (via https://collections.lib.purdue.edu/campus/buildings/211) | Purdue University Libraries, Archives and Special Collections | unknown (needs-clearance) | Smith Hall north entrance today: limestone surround with SMITH HALL lintel, recessed vestibule, terraces, bronze windows, east wing at left
+cb211-1.jpg | https://earchives.lib.purdue.edu/utils/ajaxhelper/?CISOROOT=pbuildings&action=2&CISOPTR=64&DMSCALE=93.896713615023&DMWIDTH=600&DMHEIGHT=600&DMX=0&DMY=0&DMROTATE=0 | Purdue University Libraries, Archives and Special Collections | unknown (needs-clearance) | Smith Hall during construction, 1912-1913
+cb211-2.jpg | https://earchives.lib.purdue.edu/utils/ajaxhelper/?CISOROOT=pbuildings&action=2&CISOPTR=68&DMSCALE=93.75&DMWIDTH=600&DMHEIGHT=600&DMX=0&DMY=0&DMROTATE=0 | Purdue University Libraries, Archives and Special Collections | unknown (needs-clearance) | Smith Hall during construction, 1912-1913 (rear creamery block)
+cb211-3.jpg | https://earchives.lib.purdue.edu/utils/ajaxhelper/?CISOROOT=pbuildings&action=2&CISOPTR=1302&DMSCALE=102.04081632653&DMWIDTH=600&DMHEIGHT=600&DMX=0&DMY=0&DMROTATE=0 | Purdue University Libraries, Archives and Special Collections | unknown (needs-clearance) | Smith Hall from the north-west in snow (catalogued 1913; the one-storey west wing is in view): bay rhythm, piers, eaves
 ```
 
 ### south-hall (8 files, 8 needs-clearance)

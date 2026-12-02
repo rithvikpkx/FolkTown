@@ -553,6 +553,8 @@ function setState(state, text) {
 
 function quickPlayAgain() {
   if (!live) {
+    // Show the panel so the progress and any error are visible.
+    openPanel(false);
     start({ kind: 'quick' });
     return;
   }
@@ -569,6 +571,7 @@ function retry() {
     return;
   }
   if (!live) {
+    openPanel(false);
     start(lastJoin);
     return;
   }
@@ -580,7 +583,8 @@ function exitToTitle() {
   if (!live) {
     status.hideStatus();
     setState('idle', '');
-    focusPanel(null);
+    if (panel.hidden) focusQuietly(openButton);
+    else focusPanel(null);
     return;
   }
   leave(null);

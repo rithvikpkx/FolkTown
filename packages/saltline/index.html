@@ -353,7 +353,7 @@ kbd { display: inline-block; font: 500 10px/1 var(--f-mono); color: var(--bone);
 .btn.net-open { border-color: var(--signal); color: var(--signal-hot); }
 .btn.net-open::before { content: ''; display: inline-block; width: 6px; height: 6px; margin: 0 10px 2px 0; background: var(--signal); vertical-align: middle; }
 .btn.net-open:hover, .btn.net-open[aria-expanded="true"] { border-color: var(--signal-hot); background: var(--gold-soft); color: var(--bone); }
-.net-lobby { position: absolute; top: 0; right: 0; bottom: 0; width: min(440px, 100vw); display: flex; flex-direction: column; background: rgba(10, 9, 8, .95); border-left: 1px solid var(--line);
+.net-lobby { position: absolute; top: 0; right: 0; bottom: 0; width: min(440px, 100vw); display: flex; flex-direction: column; background: var(--ink); border-left: 1px solid var(--line);
   padding: calc(10px + var(--sat)) 0 var(--sab); z-index: 6; }
 .net-lobby[hidden] { display: none; }
 .net-lobby:focus { outline: none; }
@@ -422,7 +422,7 @@ kbd { display: inline-block; font: 500 10px/1 var(--f-mono); color: var(--bone);
 .net-debug dd { margin: 0; text-align: right; font-variant-numeric: tabular-nums; white-space: nowrap; }
 .net-debug-f { margin-top: 6px; padding-top: 5px; border-top: 1px solid var(--line); font-size: 10px; color: var(--bone-faint); }
 .is-touch .net-debug { right: calc(64px + var(--sar)); }
-@media (max-width: 760px) { .net-open-w { display: none; } .btn.net-open::before { margin-right: 8px; } }
+@media (max-width: 760px) { .btn.net-open::before { margin-right: 8px; } }
 @media (prefers-reduced-motion: reduce) { .net-spin, .net-lobby[data-state="connecting"] .net-state::before { animation: none; } }
 
 /* ---- narrow screens (phones, portrait) ---- */
@@ -464,7 +464,7 @@ kbd { display: inline-block; font: 500 10px/1 var(--f-mono); color: var(--bone);
   <div id="ui"></div>
   <!-- Play online (src/net/lobby.js moves these into the title and pause screens once hud.js builds them) -->
   <div id="net-home" hidden>
-    <button type="button" class="btn net-open" id="net-open" aria-label="Play online" aria-haspopup="dialog" aria-controls="net-lobby" aria-expanded="false"><span class="net-open-w">Play </span>online</button>
+    <button type="button" class="btn net-open" id="net-open" aria-label="Play online" aria-haspopup="dialog" aria-controls="net-lobby" aria-expanded="false">Online</button>
     <aside class="net-lobby" id="net-lobby" role="dialog" aria-modal="true" aria-labelledby="net-lobby-h" tabindex="-1" data-state="idle" hidden>
       <header class="net-lobby-h">
         <h2 id="net-lobby-h">Play online</h2>
@@ -494,7 +494,7 @@ kbd { display: inline-block; font: 500 10px/1 var(--f-mono); color: var(--bone);
 
         <h3><label for="net-link">Invite link</label></h3>
         <div class="net-row">
-          <input class="net-in net-link" id="net-link" type="text" readonly placeholder="Enter or create a room first" aria-describedby="net-copy-msg">
+          <input class="net-in net-link" id="net-link" type="text" readonly placeholder="Enter or create a room" aria-describedby="net-copy-msg">
           <button type="button" class="btn" id="net-copy">Copy link</button>
         </div>
         <p class="net-msg" id="net-copy-msg" aria-live="polite"></p>

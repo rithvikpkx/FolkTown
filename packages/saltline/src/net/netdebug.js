@@ -2,22 +2,23 @@
  * The network overlay. F3 toggles it once online play has attached its stats, and `?netdebug`
  * opens it on load. It shows:
  * - RTT, jitter and the interpolation delay;
- * - the snapshot rate and prediction error;
- * - the server tick and input queue depth;
+ * - the snapshot rate and prediction error (with its p99 and the correction counters);
+ * - the server tick and input queue depth (with the queue target and time dilation);
  * - bytes per second and the netcode cost per frame (plus remote posing and player count);
  * - the rewind time of the last attack.
  *
- * It reads N's NetStats (with G1's frame timings) four times a second while open and never writes
- * to it. Nothing runs per frame, and nothing runs at import time. Missing or non-finite values show
- * as a dash. The styles live in index.html (the "online" section).
+ * It reads N's NetStats (`@folktown/netcode` stats.ts, with G1's frame timings) four times a
+ * second while open and never writes to it. Nothing runs per frame, and nothing runs at import
+ * time. Missing or non-finite values (NetStats uses NaN for "not known yet") show as a dash. The
+ * styles live in index.html (the "online" section).
  */
 
 const REFRESH_MS = 250;
 const DASH = '\u2014';
 
 /**
- * One row per stat: its label, the NetStats field it reads, and how to format it.
- * Rename fields here if N's NetStats names change.
+ * One row per stat: its label, the NetStats field it reads, and how to format it. The field
+ * names are N's NetStats, plus G1's `remoteMsPerFrame` and `remotePlayers`.
  * @type {ReadonlyArray<readonly [label: string, field: string, format: (v: number) => string]>}
  */
 const ROWS = [
@@ -26,8 +27,15 @@ const ROWS = [
   ['Interp delay', 'interpDelayMs', ms],
   ['Snapshots', 'snapshotRate', perSecond],
   ['Prediction error', 'predictionErrorM', metres],
+  ['Error p99', 'predictionErrorP99M', metres],
+  ['Corrections', 'corrections', whole],
+  ['Snaps', 'snaps', whole],
+  ['Underruns', 'underruns', whole],
   ['Server tick', 'serverTick', whole],
   ['Input queue', 'inputQueueDepth', whole],
+  ['Queue target', 'queueTarget', tenths],
+  ['Dilation', 'dilation', factor],
+  ['Skipped ticks', 'skippedTicks', whole],
   ['Bytes in', 'bytesInPerSec', bytesPerSecond],
   ['Bytes out', 'bytesOutPerSec', bytesPerSecond],
   ['Netcode / frame', 'netcodeMsPerFrame', fineMs],
@@ -47,6 +55,14 @@ function fineMs(v) {
 /** @param {number} v */
 function perSecond(v) {
   return `${v.toFixed(1)} /s`;
+}
+/** @param {number} v */
+function tenths(v) {
+  return v.toFixed(1);
+}
+/** @param {number} v */
+function factor(v) {
+  return `${v.toFixed(3)}\u00d7`;
 }
 /** @param {number} v */
 function metres(v) {

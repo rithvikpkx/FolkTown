@@ -1,6 +1,12 @@
 import { describe, expect, it } from 'vitest';
-// @ts-expect-error: plain JS module without types.
-import { closePolicy, createLink, reconnectDelay, SILENCE_MS } from '../../src/net/socket.js';
+import {
+  closePolicy,
+  createLink,
+  openSocket,
+  reconnectDelay,
+  SILENCE_MS,
+  // @ts-expect-error: plain JS module without types.
+} from '../../src/net/socket.js';
 
 /** A fake raw transport: records sends and closes, and lets the test emit frames and closes. */
 function fakeRaw() {
@@ -260,5 +266,92 @@ describe('createLink', () => {
     await s.c.advance(60_000);
     expect(s.transports).toHaveLength(0);
     expect(s.ends).toHaveLength(0);
+  });
+});
+
+/** A fake browser WebSocket the test opens, feeds and closes by hand. */
+class FakeSocket {
+  static last: FakeSocket | null = null;
+  url: string;
+  binaryType = 'blob';
+  readyState = 0;
+  bufferedAmount = 0;
+  sent: unknown[] = [];
+  closedWith: [number, string] | null = null;
+  onopen: (() => void) | null = null;
+  onmessage: ((e: { data: unknown }) => void) | null = null;
+  onclose: ((e: { code: number; reason: string }) => void) | null = null;
+  onerror: (() => void) | null = null;
+  constructor(url: string) {
+    this.url = url;
+    FakeSocket.last = this;
+  }
+  send(data: unknown) {
+    this.sent.push(data);
+  }
+  close(code = 1000, reason = '') {
+    this.closedWith = [code, reason];
+    this.readyState = 3;
+  }
+  open() {
+    this.readyState = 1;
+    this.onopen?.();
+  }
+  frame(data: unknown) {
+    this.onmessage?.({ data });
+  }
+  drop(code: number) {
+    this.readyState = 3;
+    this.onclose?.({ code, reason: '' });
+  }
+}
+
+describe('openSocket', () => {
+  async function opened() {
+    const p = openSocket('ws://x', { WebSocket: FakeSocket, timeoutMs: 50 });
+    const ws = FakeSocket.last as FakeSocket;
+    expect(ws.binaryType).toBe('arraybuffer');
+    ws.open();
+    return { t: await p, ws };
+  }
+
+  it('holds frames that arrive before a handler, then the close after them', async () => {
+    const { t, ws } = await opened();
+    ws.frame('a');
+    ws.frame('b');
+    ws.drop(1006);
+    const got: unknown[] = [];
+    t.onClose((code: number) => got.push(`close ${code}`));
+    await flush();
+    expect(got).toEqual([]);
+    t.onMessage((d: unknown) => got.push(d));
+    await flush();
+    expect(got).toEqual(['a', 'b', 'close 1006']);
+    t.onMessage((d: unknown) => got.push(d));
+    ws.frame('late');
+    await flush();
+    expect(got).toEqual(['a', 'b', 'close 1006']);
+  });
+
+  it('a local close is silent, and maps codes a page may not send to 1000', async () => {
+    const { t, ws } = await opened();
+    const got: unknown[] = [];
+    t.onMessage((d: unknown) => got.push(d));
+    t.onClose((code: number) => got.push(code));
+    ws.frame('a');
+    t.close(1006, 'bye');
+    ws.frame('b');
+    ws.drop(1006);
+    await flush();
+    expect(got).toEqual(['a']);
+    expect(ws.closedWith).toEqual([1000, 'bye']);
+    t.send('x');
+    expect(ws.sent).toEqual([]);
+  });
+
+  it('rejects when the socket closes before it opens', async () => {
+    const p = openSocket('ws://x', { WebSocket: FakeSocket, timeoutMs: 50 });
+    (FakeSocket.last as FakeSocket).drop(1006);
+    await expect(p).rejects.toEqual({ code: 1006, reason: '' });
   });
 });

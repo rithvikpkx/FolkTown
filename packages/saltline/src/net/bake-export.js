@@ -118,7 +118,19 @@ export function bakeData(G, { Kn, ARENAS }) {
   const heights = T.heights;
   if (!(heights instanceof Float32Array) || heights.length !== T.nx * T.nz)
     throw new Error('bake: terrain heights are not nx*nz Float32 nodes');
-  const terrain = { x0: T.x0, z0: T.z0, dx: T.dx, dz: T.dz, nx: T.nx, nz: T.nz, heights: heights.slice() };
+  // terrain.js decodes every node from a 16-bit code over [minY, maxY]; with that range the bake
+  // stores unflattened nodes as codes (TERRAIN_Q16), less than half the size of raw Float32s
+  const q16 = Number.isFinite(T.minY) && Number.isFinite(T.maxY) ? { minY: T.minY, maxY: T.maxY } : null;
+  const terrain = {
+    x0: T.x0,
+    z0: T.z0,
+    dx: T.dx,
+    dz: T.dz,
+    nx: T.nx,
+    nz: T.nz,
+    heights: heights.slice(),
+    q16,
+  };
 
   const g = H.nav._grid();
   const zone = { minX: b.min.x, minZ: b.min.z, maxX: b.max.x, maxZ: b.max.z };

@@ -1,7 +1,7 @@
 // Team world: CPU profile of the page load (V8 sampling profiler from attach to window.__ready), self time grouped by
 // function and by script. Build an unminified copy first for readable names:
 //   (cd packages/saltline && npx vite build --minify false --outDir dist-walk/world-dbg --emptyOutDir)
-//   DIST=packages/saltline/dist-walk/world-dbg node tools/alt-world-cpu.mjs        env: PAGE=..., OUT=..., AFTER=ms (keep sampling after ready)
+//   DIST=packages/saltline/dist-walk/world-dbg node tools/alt-world-cpu.mjs        env: PAGE=..., OUT=..., AFTER=ms (keep sampling after ready), FROM=levelBuilt (start at a __bootT mark)
 import { writeFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 process.env.DIST ??= 'packages/saltline/dist';
@@ -11,6 +11,8 @@ process.env.PAGE ??= 'index.html?walk=1&q=medium&noaudio=1';
 await withPage([], { uncapped: true }, async ({ send, ev }) => {
   await send('Profiler.enable');
   await send('Profiler.setSamplingInterval', { interval: 500 });
+  // FROM=levelBuilt (or any window.__bootT key): start sampling only once that boot mark exists
+  if (process.env.FROM) for (let i = 0; i < 2400; i++) { if (await ev(`!!(window.__bootT && window.__bootT[${JSON.stringify(process.env.FROM)}])`).catch(() => false)) break; await sleep(25); }
   await send('Profiler.start');
   let readyAt = 0;
   for (let i = 0; i < 480; i++) { readyAt = await ev('window.__ready === true ? performance.now() : 0').catch(() => 0); if (readyAt) break; await sleep(250); }
@@ -32,7 +34,8 @@ await withPage([], { uncapped: true }, async ({ send, ev }) => {
     for (let id = n.id; id != null; id = parent.get(id)) { const kk = name(nodes.get(id)); if (seen.has(kk)) continue; seen.add(kk); incl.set(kk, (incl.get(kk) || 0) + ms); }
   }
   const top = (m, k) => [...m].sort((a, b) => b[1] - a[1]).slice(0, k).map(([a, b]) => [Math.round(b), a]);
-  const res = { readyAt: Math.round(readyAt), byUrl: top(byUrl, 15), self: top(byFn, 40), incl: top(incl, 60) };
+  const bootT = await ev('window.__bootT').catch(() => null);
+  const res = { readyAt: Math.round(readyAt), bootT, byUrl: top(byUrl, 15), self: top(byFn, 40), incl: top(incl, 60) };
   console.log(JSON.stringify(res, null, 1));
   writeFileSync(root + (process.env.OUT || 'tools/shots/world/cpu.json'), JSON.stringify(res, null, 1));
 });

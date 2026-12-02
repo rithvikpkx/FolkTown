@@ -51,18 +51,21 @@ What the load does now:
 - **Enemies:** only spawn points within 260 m of the player are scored.
 - **Fonts:** the Google Fonts CSS no longer blocks DOMContentLoaded.
 
-| walk mode, union start | baseline 4ef2fd0 | 61561b9 | now |
+| union start (perf tool) | baseline 4ef2fd0 | 3df9c03 on ec15096 | 0e16df2 on ec15096 |
 |---|---|---|---|
-| page ready | 11.2 s | 7.1 s | 7.1 s at higher load, on a map with ~10 more hotspots (same load: 9.8 s before this round) |
-| onLevelReady | 4.5 s+ | 2.95 s | 2.85 s |
-| heap | 1.45–1.8 GB | 1.8 GB | 1.67 GB (2.5 GB before this round) |
-| hitches in the 4 s after ready | | | worst 60 ms, 6 frames over 50 ms |
+| page ready, walk | 11.2 s | 9.8 s | 7.1–7.8 s |
+| page ready, shooter default (saltline page) | 15.8 s | ~20 s (check: 20.08 s) | 11.6 s |
+| onLevelReady | 4.5 s+ | 4.5 s | 1.9–2.2 s |
+| heap | 1.45–1.8 GB | 2.5 GB | 1.65 GB |
+| hitches in the 4 s after ready | | | walk worst 245 ms (2 frames over 100 ms), shooter worst 94 ms |
+
+The map grew by about 15 hotspots between the baseline and ec15096, and the machine load varies ±30%. Shooter mode still spends about 2.3 s between `levelReady` and the first frame (first-frame shadow and viewmodel programs); that is the next target.
 
 fps (M5 Pro, uncapped, 1280×720): union about 120–250, mall 68–105, aerial 110–140, with 500–1,300 draw calls and 2.9–4.3 M triangles.
 
 Rules for other teams:
 
-- Late builds run on the main thread, so a deferred module must be fast (under 100 ms) or yield (`await new Promise(requestAnimationFrame)` between chunks). airport-field still takes about 1.4 s.
+- Late builds run on the main thread, so a deferred module must be fast (under 100 ms) or yield (`await new Promise(requestAnimationFrame)` or a `setTimeout(0)` every ~8 ms between chunks). airport-field now yields per row in its two big loops.
 - Distance tests must use the rendered camera. Shot tools and fly mode move the camera after `level.update`; `hifi/index.js` keeps it in `camSeen`.
 - Keep far meshes merged (one draw per material) and textures at 1K or less beyond 150 m.
 - Use `buildWalkTrees` rather than private tree geometry, so the geometry is shared.

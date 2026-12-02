@@ -53,7 +53,7 @@ The server does not use the mesh for hits. Each player has two fixed hit volumes
 
 The capsule covers 0 to 1.52 m standing and 0 to 0.89 m crouched. Its top leans 4 cm forward.
 Crouching lowers the top of the capsule as far as it lowers the eyes (0.63 m by default), so the
-head keeps the same small gap above the body. A room's tuning can change both eye heights.
+head keeps the same small gap above the body. A Room's tuning can change both eye heights.
 
 Players aim at what they see, so the drawn head must sit where the head sphere is. The checker finds
 the head centre: the middle of the box around every vertex weighted mostly to `Head` or a bone under
@@ -149,6 +149,7 @@ The game needs these 12 clips. Each is one Blender action, named exactly as belo
 - **Upper body.** Make `ads`, `attack` and `reload` standing. The game may play them over the legs of
   another clip, using the spine and the bones above it.
 - Extra clips are fine. The game ignores them.
+- **Speed.** A moving player (over 0.5 m/s) gets `crouch_walk` when crouched, `sprint` past halfway between the walk and sprint speeds (5.1 m/s by default) and `walk` otherwise. Each plays at the player's speed over its speed in the table, kept between 0.5× and 1.6×, so make each loop look right at that speed. A Room's tuning can change the speeds.
 
 ## Exporting from Blender
 

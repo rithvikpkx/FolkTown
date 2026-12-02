@@ -501,7 +501,7 @@ Flags that change the rules, the world or the clock refuse online play, and so d
 
 | What | Where | To change it |
 |---|---|---|
-| Movement and weapon tuning | `DEFAULT_TUNING` in `packages/sim/src/saltline/tuning.ts` | deploy the server; the `welcome` carries the tuning to browsers |
+| Movement and weapon tuning | `DEFAULT_TUNING` in `packages/sim/src/saltline/tuning.ts` | deploy the server; the `welcome` carries the tuning to browsers, and the remote figures follow it too: their clips and clip speeds, their eye heights, and the sprint pose past halfway between the walk and sprint speeds (5.1 m/s by default) |
 | Match rules: scores, times, respawn, Spawn protection, the Arena edge, spawns | `DEFAULT_MATCH_RULES` in `packages/sim/src/saltline/match.ts` | deploy the server. The match screens (`packages/saltline/src/net/match-ui.js`) assume a 3 s respawn and 2 s of Spawn protection, so change them together |
 | Bot behaviour | `BOT_TUNE` in `packages/sim/src/saltline/bots.ts` | deploy the server |
 | Wire limits and timings | `packages/shared/src/net/protocol.ts` | a wire change: bump `PROTOCOL_VERSION`, then deploy the server and the site together |
@@ -586,7 +586,7 @@ pnpm net:soak --rooms 1 --clients 8 --minutes 2 --lag 100 --jitter 20
 pnpm net:soak --server wss://folktown.duckdns.org:8624 --rooms 1 --clients 15 --minutes 15 --metrics-token <token>
 ```
 
-By default it starts a local server from source (`--bundle FILE` for the built bundle, `--port N`, `--bot-fill N`, default 0), trusts the loopback as a proxy so each bot gets its own address, and stops the server at the end. Against a running server, pass `--metrics-token` to check the budgets only the server can measure (Tick times, late Ticks and memory), and `--xff` only if the server trusts this machine as a proxy. Without it, every bot shares this machine's address: the tool paces its connections under the join limit and stops before starting when the run needs more sockets or Rooms than the limits allow. A soak against the live server takes a real Room, so keep it to one. Other options: `--build ID`, `--origin O`, `--warmup S` (15), `--mode tdm|ffa`, `--fps N` (60), `--no-fight`, `--seed N`, `--json` and `-v`; the comment at the top of the file has the full usage. Exit codes: 0 every check passed, 1 a check failed, 2 bad arguments or a run that can't fit the server's limits. The latest results are in `docs/build-status.md`. Against DanBot today, the Tick checks fail while every check players would notice passes (`docs/known-gaps.md`, row 103).
+By default it starts a local server from source (`--bundle FILE` for the built bundle, `--port N`, `--bot-fill N`, default 0), trusts the loopback as a proxy so each bot gets its own address, and stops the server at the end. Against a running server, pass `--metrics-token` to check the budgets only the server can measure (Tick times, late Ticks and memory), and `--xff` only if the server trusts this machine as a proxy. Without it, every bot shares this machine's address: the tool paces its connections under the join limit and stops before starting when the run needs more sockets or Rooms than the limits allow. A soak against the live server takes a real Room, so keep it to one. Other options: `--build ID`, `--origin O`, `--warmup S` (15), `--mode tdm|ffa`, `--fps N` (60), `--no-fight`, `--seed N`, `--json` and `-v`; the comment at the top of the file has the full usage. When the server's `/metrics` can be read (a local run, or `--metrics-token`), each minute's progress line is followed by the server's Tick phases (sim, bots, snapshots, sends and other: average, p99 and slow-Tick mean) and its event-loop delay and GC pauses, and the summary and `--json` give both for the whole run. They are information, not checks, and a server that doesn't report them gets one line saying so. Exit codes: 0 every check passed, 1 a check failed, 2 bad arguments or a run that can't fit the server's limits. The latest results are in `docs/build-status.md`. Against DanBot today, the Tick checks fail while every check players would notice passes (`docs/known-gaps.md`, row 103).
 
 ### `pnpm net:tabs`
 
@@ -669,7 +669,7 @@ Add `--mode ffa` for FFA. The budgets are set with `--fps`, `--fps-p5`, `--rigs-
 - `packages/sim/test/saltline`: the bake, Bots, determinism (the golden traces), hit volumes, hitscan, the Match, nav, the player, the random numbers, state, weapons and the world.
 - `packages/shared/test/net`: the protocol, the codec (with fuzzing) and names.
 - `packages/saltline/test/net`: the game's online modules.
-- `tools/net/*.test.ts`: the setup wizard and the deploy script, against a fake panel; the avatar check; and the client performance statistics.
+- `tools/net/*.test.ts`: the setup wizard and the deploy script, against a fake panel; the avatar check; the client performance statistics; and the soak's phase and runtime summaries.
 
 Outside `pnpm test`, three browser tools check the game end to end on a local server: [`pnpm net:checks`](#pnpm-netchecks) (lag, a dropped connection, Seat takeover and hostile names, in about 3 minutes), [`pnpm net:restart`](#pnpm-netrestart) (a tab riding out two server restarts, with and without the state file) and [`pnpm net:tabs`](#pnpm-nettabs) (up to 16 tabs playing in one Room).
 

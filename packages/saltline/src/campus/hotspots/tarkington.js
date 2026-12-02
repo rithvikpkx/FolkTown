@@ -13,7 +13,7 @@ const JOINT = -306.66; // shared wall plane with Wiley Hall's west wing
 export async function build(G = {}) {
   const ring = data.gis['291'].map(([x, z]) => [x, z > -306.8 ? JOINT : z]);
   const H = hall(G, {
-    id: ID, name: 'Tarkington Hall', seed: 291, brick: 0xeaa294, ring,
+    id: ID, name: 'Tarkington Hall', seed: 291, brick: 0xeaa294, ring, spandrel: 0xe47c68, hopper: 0.4,
     xW: -593.1, xE: -531.66, block: [-580.9, -395.35, -543.8, -347.1],
     links: [{ z0: -360.5, z1: -354.5, lobby: true }, { z0: -389.4, z1: -384.9, lobby: false }],
     annex: [{ x0: -566.7, z0: -347.1, x1: -557.6, z1: -345.0, top: 4.2, out: 1, doors: 2 }, { x0: -557.6, z0: -347.1, x1: -552.4, z1: -343.1, top: 4.6, out: 1, doors: 1 }],

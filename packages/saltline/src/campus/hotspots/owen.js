@@ -13,7 +13,7 @@ export async function build(G = {}) {
   // GIS draws the east wing's inner face at x -529.96; the aerial and the matching west wing put it at -531.6
   const ring = data.gis['38'].map(([x, z]) => [x > -530.3 && x < -529.6 ? -531.6 : x, z]);
   const H = hall(G, {
-    id: ID, name: 'Owen Hall', seed: 38, brick: 0xf4aa9c, ring,
+    id: ID, name: 'Owen Hall', seed: 38, brick: 0xf4aa9c, ring, spandrel: 0x7cc4c0, hopper: 0.35,
     xW: -591.74, xE: -531.6, block: [-580.34, -577.0, -543.6, -529.1],
     links: [{ z0: -569.75, z1: -564.0, lobby: true }, { z0: -539.5, z1: -535.1, lobby: false }],
     annex: [{ x0: -571, z0: -583, x1: -557, z1: -577.0, top: 4.2, out: -1, doors: 2 }, { x0: -543.6, z0: -535.1, x1: -531.6, z1: -527.3, top: 3.9, out: 1, style: 'glass', canopy: 2.2 }],

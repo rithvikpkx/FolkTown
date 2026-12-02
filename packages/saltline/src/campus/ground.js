@@ -262,33 +262,33 @@ const reliefAt = (R, u, v) => { // u, v in lattice cells
   return a * (1 - tv) + b * tv;
 };
 
-function chunkGeometry(terrain, x0, z0, step, rel) {
-  const n = Math.round(CH / step) + 1, sk = step * 0.6 + 1.5; // skirt depth hides cracks between LODs
-  const N = n * n + 4 * n, pos = new Float32Array(N * 3), nor = new Float32Array(N * 3), uv = new Float32Array(N * 2), ar = new Float32Array(N);
-  const H = new Float32Array(n * n);
+function chunkGeometry(terrain, x0, z0, step, rel, W = CH, D = CH) {
+  const nx = Math.round(W / step) + 1, nz = Math.round(D / step) + 1, sk = step * 0.6 + 1.5; // skirt depth hides cracks between LODs
+  const NN = nx * nz, N = NN + 2 * (nx + nz), pos = new Float32Array(N * 3), nor = new Float32Array(N * 3), uv = new Float32Array(N * 2), ar = new Float32Array(N);
   const e = Math.max(1, step);
-  const put = (k, x, y, z, nx, ny, nz) => { pos[k * 3] = x; pos[k * 3 + 1] = y; pos[k * 3 + 2] = z; nor[k * 3] = nx; nor[k * 3 + 1] = ny; nor[k * 3 + 2] = nz; uv[k * 2] = (x - x0) / CH; uv[k * 2 + 1] = 1 - (z - z0) / CH; ar[k] = rel ? reliefAt(rel, (x - x0) / RL, (z - z0) / RL) : 0; };
-  for (let j = 0; j < n; j++) for (let i = 0; i < n; i++) {
+  const put = (k, x, y, z, vx, vy, vz) => { pos[k * 3] = x; pos[k * 3 + 1] = y; pos[k * 3 + 2] = z; nor[k * 3] = vx; nor[k * 3 + 1] = vy; nor[k * 3 + 2] = vz; uv[k * 2] = (x - x0) / W; uv[k * 2 + 1] = 1 - (z - z0) / D; ar[k] = rel ? reliefAt(rel, (x - x0) / RL, (z - z0) / RL) : 0; };
+  for (let j = 0; j < nz; j++) for (let i = 0; i < nx; i++) {
     const x = x0 + i * step, z = z0 + j * step, y = terrain.heightAt(x, z);
     const hx = terrain.heightAt(x + e, z) - terrain.heightAt(x - e, z), hz = terrain.heightAt(x, z + e) - terrain.heightAt(x, z - e);
     const l = Math.hypot(hx, 2 * e, hz);
-    H[j * n + i] = y;
-    put(j * n + i, x, y, z, -hx / l, (2 * e) / l, -hz / l);
+    put(j * nx + i, x, y, z, -hx / l, (2 * e) / l, -hz / l);
   }
-  // skirt rings: 4 edges, n verts each, copied from the edge and dropped by sk
-  const edge = [[(t) => t, () => 0], [() => n - 1, (t) => t], [(t) => n - 1 - t, () => n - 1], [() => 0, (t) => n - 1 - t]];
+  // skirt rings: 4 edges, copied from the edge and dropped by sk
+  const edge = [[nx, (t) => t, () => 0], [nz, () => nx - 1, (t) => t], [nx, (t) => nx - 1 - t, () => nz - 1], [nz, () => 0, (t) => nz - 1 - t]];
   const idx = [];
-  for (let j = 0; j < n - 1; j++) for (let i = 0; i < n - 1; i++) {
-    const a = j * n + i, c = a + 1, d = a + n, f = d + 1;
+  for (let j = 0; j < nz - 1; j++) for (let i = 0; i < nx - 1; i++) {
+    const a = j * nx + i, c = a + 1, d = a + nx, f = d + 1;
     idx.push(a, d, c, c, d, f);
   }
-  edge.forEach(([fi, fj], s) => {
-    for (let t = 0; t < n; t++) {
-      const src = fj(t) * n + fi(t), k = n * n + s * n + t;
+  let base = NN;
+  for (const [len, fi, fj] of edge) {
+    for (let t = 0; t < len; t++) {
+      const src = fj(t) * nx + fi(t), k = base + t;
       put(k, pos[src * 3], pos[src * 3 + 1] - sk, pos[src * 3 + 2], nor[src * 3], nor[src * 3 + 1], nor[src * 3 + 2]);
-      if (t) { const a = fj(t - 1) * n + fi(t - 1), b = src, a2 = k - 1, b2 = k; idx.push(a, a2, b, b, a2, b2, a, b, a2, b, b2, a2); } // both windings: never culled
+      if (t) { const a = fj(t - 1) * nx + fi(t - 1), b = src, a2 = k - 1, b2 = k; idx.push(a, a2, b, b, a2, b2, a, b, a2, b, b2, a2); } // both windings: never culled
     }
-  });
+    base += len;
+  }
   const g = new BufferGeometry();
   g.setAttribute('position', new BufferAttribute(pos, 3));
   g.setAttribute('normal', new BufferAttribute(nor, 3));
@@ -352,6 +352,13 @@ export function chunkedTerrainGround(terrain, ring, mat) {
   const hz = new Mesh(horizonGeometry(terrain, gx0, gz0, gx1, gz1), mat);
   hz.name = 'ground_horizon'; hz.receiveShadow = false; hz.matrixAutoUpdate = false;
   g.add(hz);
+  // far blocks: 4x4 chunks as one mesh (step 16) once every chunk in them is at LOD 3 or coarser, so the far field costs
+  // a few draws instead of one per 256 m chunk
+  const BS = CH * 4, FAR_L = 3, blocks = [];
+  for (let z = gz0; z < gz1; z += BS) for (let x = gx0; x < gx1; x += BS) {
+    const w = Math.min(BS, gx1 - x), d = Math.min(BS, gz1 - z);
+    blocks.push({ x, z, w, d, mesh: null, chunks: chunks.filter((c) => c.x >= x && c.x < x + w && c.z >= z && c.z < z + d) });
+  }
   let frame = 0;
   const want = (c, p, gy) => {
     const dx = Math.max(c.x - p.x, 0, p.x - (c.x + CH)), dz = Math.max(c.z - p.z, 0, p.z - (c.z + CH));
@@ -364,7 +371,18 @@ export function chunkedTerrainGround(terrain, ring, mat) {
     const p = camera.position, gy = terrain.heightAt(p.x, p.z);
     if (frame++ % 4) return;
     const todo = [];
-    for (const c of chunks) { const l = want(c, p, gy); if (l !== c.lod) todo.push([l, c]); }
+    for (const b of blocks) {
+      const far = b.chunks.every((c) => want(c, p, gy) >= FAR_L);
+      if (far && !b.mesh && budget > 0) {
+        budget--;
+        b.mesh = new Mesh(chunkGeometry(terrain, b.x, b.z, LODS[FAR_L].step, null, b.w, b.d), mat);
+        b.mesh.name = 'ground_block'; b.mesh.receiveShadow = true; b.mesh.matrixAutoUpdate = false; b.mesh.visible = false;
+        g.add(b.mesh);
+      }
+      const on = far && !!b.mesh;
+      if (b.mesh) b.mesh.visible = on;
+      for (const c of b.chunks) { c.mesh.visible = !on; if (!far) { const l = want(c, p, gy); if (l !== c.lod) todo.push([l, c]); } }
+    }
     todo.sort((a, b) => a[0] - b[0]);
     for (const [l, c] of todo) {
       let geo = c.geos.get(l);
@@ -549,7 +567,7 @@ export function buildGround(zone, mats, opts = {}) {
           float ow = inb * smoothstep(uONear, uONear * 4.0, length(vWP - cameraPosition)) * ${X ? '0.8' : '0.85'};
           alb = mix(alb, oc * 0.95, ow); }` : ''}
         ${RLF ? `{ // land form: hollows lusher and darker, crests and embankment tops drier and paler (after the photo blends, so it reads at distance)
-          float rl = clamp(vRel, -1.0, 1.0), lwn = (1.0 - path) * (1.0 - road);
+          float rl = clamp(vRel, -1.0, 1.0) * (1.0 - smoothstep(700.0, 1100.0, length(vWP - cameraPosition))), lwn = (1.0 - path) * (1.0 - road); // far blocks carry no relief
           float hol = max(rl, 0.0), crs = max(-rl, 0.0);
           alb *= mix(1.0, 1.0 - 0.22 * hol + 0.12 * crs, lwn * 0.9 + 0.1);
           alb = mix(alb, alb * vec3(0.86, 1.04, 0.84), hol * lwn * 0.6);

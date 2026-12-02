@@ -14,6 +14,8 @@
 // Everything inside a hotspot (covers(x, z)) is left to the module.
 import { BufferGeometry, Color, Float32BufferAttribute, Group, Mesh, MeshBasicMaterial, MeshStandardMaterial, RepeatWrapping, SRGBColorSpace, ShapeUtils, TextureLoader, Vector2, Vector3 } from 'three';
 
+import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
+
 import { emit, protoFor } from './roadfurn.js';
 
 const TILE = 128;
@@ -658,27 +660,63 @@ export function buildRoads(G, zone, { terrain, covers = () => false, base } = {}
   }
 
   // ---------- streaming ----------
-  const stats = { tiles: 0, built: 0, tris: 0, roads: roads.length, junctions: junctions.length, signals: junctions.filter((n) => n.signal).length, furn };
+  // Tiles build one at a time (128 m, cheap) and, once all tiles of a 256 m block are up, merge per material into one
+  // mesh each (about a quarter of the draws); a merged block drops as a unit once its centre is past DROP + 64 m.
+  const stats = { tiles: 0, built: 0, tris: 0, roads: roads.length, junctions: junctions.length, signals: junctions.filter((n) => n.signal).length, furn, blocks: 0 };
   const tileList = [...tiles.values()];
   stats.tiles = tileList.length;
+  const BLK = TILE * 2, blocks = new Map();
+  for (const t of tileList) {
+    const k = Math.floor(t.cx / BLK) * 4096 + Math.floor(t.cz / BLK);
+    let b = blocks.get(k); if (!b) blocks.set(k, (b = { cx: (Math.floor(t.cx / BLK) + 0.5) * BLK, cz: (Math.floor(t.cz / BLK) + 0.5) * BLK, tiles: [], merged: null }));
+    b.tiles.push(t); t.block = b;
+  }
+  const blockList = [...blocks.values()];
+  function mergeBlock(b) {
+    const by = new Map();
+    for (const t of b.tiles) for (const m of t.built.children) { let e = by.get(m.name); if (!e) by.set(m.name, (e = { mat: m.material, geos: [], cast: m.castShadow })); e.geos.push(m.geometry); }
+    const g = new Group(); g.name = 'roads_block'; g.tris = 0;
+    const made = [];
+    for (const [name, e] of by) made.push([name, e, e.geos.length > 1 ? mergeGeometries(e.geos) : e.geos[0]]);
+    if (made.some((x) => !x[2])) { for (const [, e, geo] of made) if (geo && e.geos.length > 1) geo.dispose(); return null; } // attribute mismatch: keep the tiles
+    for (const [name, e, geo] of made) {
+      geo.computeBoundingSphere();
+      const m = new Mesh(geo, e.mat); m.name = name; m.receiveShadow = true; m.castShadow = e.cast; m.matrixAutoUpdate = false;
+      g.add(m); g.tris += geo.attributes.position.count / 3;
+    }
+    const keep = new Set(made.map((x) => x[2]));
+    for (const t of b.tiles) { out.remove(t.built); for (const m of t.built.children) if (!keep.has(m.geometry)) m.geometry.dispose(); t.built.children.length = 0; }
+    g.updateMatrixWorld(true); out.add(g); stats.blocks++;
+    return g;
+  }
+  function dropTile(t) {
+    if (t.block.merged) return;
+    out.remove(t.built); t.built.traverse((o) => o.geometry && o.geometry.dispose()); stats.tris -= t.built.tris || 0; t.built = null; stats.built--;
+  }
   let frame = 0;
   function update(camera, budget = 1) {
     if (!camera) return;
     if (budget < 1e6 && frame++ % 3) return;
     const cx = camera.position.x, cz = camera.position.z, agl = camera.position.y - hy(cx, cz);
     const near = agl > 300 ? 0 : NEAR; // aerial: the ground mask carries the roads
+    for (const b of blockList) if (b.merged && Math.hypot(b.cx - cx, b.cz - cz) > DROP + 64) {
+      out.remove(b.merged); b.merged.traverse((o) => o.geometry && o.geometry.dispose()); stats.blocks--;
+      for (const t of b.tiles) { stats.tris -= t.built.tris || 0; t.built = null; stats.built--; }
+      b.merged = null;
+    }
     const want = [];
     for (const t of tileList) {
       const d = Math.hypot(t.cx - cx, t.cz - cz);
-      if (t.built && d > DROP) { out.remove(t.built); t.built.traverse((o) => o.geometry && o.geometry.dispose()); stats.tris -= t.built.tris || 0; t.built = null; stats.built--; }
+      if (t.built && d > DROP) dropTile(t);
       else if (!t.built && d < near) want.push([d, t]);
     }
     want.sort((p, q) => p[0] - q[0]);
-    const t0 = performance.now();
+    const t0 = performance.now(), touched = new Set();
     for (const [, t] of want) {
-      t.built = buildTile(t); t.built.updateMatrixWorld(true); out.add(t.built); stats.built++;
+      t.built = buildTile(t); t.built.updateMatrixWorld(true); out.add(t.built); stats.built++; touched.add(t.block);
       if (--budget <= 0 || (budget < 1e6 && performance.now() - t0 > 6)) break;
     }
+    for (const b of touched) if (!b.merged && b.tiles.every((t) => t.built)) b.merged = mergeBlock(b);
   }
   out.update = update; out.stats = stats; out.near = near;
   stats.prepMs = Math.round(performance.now() - T0);

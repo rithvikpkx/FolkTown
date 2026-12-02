@@ -1,19 +1,31 @@
-// France A. Córdova Recreational Sports Center (CoRec, OSM way/128488703; 1957 brick Co-Rec, 2012 expansion by Moody Nolan / RDG), W side of N. Martin Jischke Dr.
-// build(G, zone) -> { id, group, solids, update, stats }.
-// Form (tour-Cordova.jpg from the E across Jischke Dr; Street View 2026 E and NE; Wikimedia Commons; aerial ortho):
-//   * entrance: a 3-storey glass box on the angled front (-655.3,-128.5)->(-665.6,-164.1), recessed glazed ground floor under the
-//     "FRANCE A. CÓRDOVA RECREATIONAL SPORTS CENTER" sign band, the rock-climbing wall seen through the glass, a cantilevered wedge roof
-//     with a white fascia and a soffit that slopes up to the outer edge, a white full-height pier at the north end;
-//   * south of it a 2-storey glazed wing (cream precast piers ~6 m, blue spandrel band at the floor line, cream fascia), then the old
-//     red-brick Co-Rec wall along Jischke Dr (z -46..-85); the same glazed wing wraps the south face on Stadium Ave;
-//   * north of it the red-brick north gym (13.5 m, tall slot windows); white precast middle block (16 m); raised central gym (14.5 m).
-// m: measured (OSM ring, aerial, Street View pixel offsets at known pano positions); g: guessed.
-import { CanvasTexture, SRGBColorSpace } from 'three';
-import { std } from './lib/common.js';
+// France A. Córdova Recreational Sports Center (CoRec, OSM way/128488703; 1957 brick Co-Rec, 2012 expansion by Moody Nolan / RDG),
+// W side of N. Martin Jischke Dr, plus its west drop-off plaza and the covered walk to the Boilermaker Aquatic Center.
+// build(G, zone) -> { id, group, solids, clear, view, replaces, update, stats }.
+// References (raw, data/raw/alt-fields-corec/web/flickr-corec + recwell, see docs/alt/fields-corec.md): architect photos (dusk east
+// entry, west entry + connector canopy, SE view, site plan, section), Purdue/Flickr east front, SE glass box close-ups, west plaza,
+// Commons 2016 (Herzog), ESRI ortho 8 px/m (west plaza, roofs), OSM ring + paths + trees.
+//   * east entrance: 3-storey glass box on the angled front (-655.3,-128.5)->(-665.6,-164.1): recessed storefront ground floor under a
+//     projecting light-grey sign canopy (raised letters, downlights), light-blue frit band at the 2nd floor slab, blue see-through upper
+//     glass (slim silver mullions, landscape panes) over a lit gym interior (cardio floor, running-track slab with glass rail, round
+//     columns, rock-climbing wall), white wedge roof with a soffit rising to the outer edge, white pier at the north end;
+//   * south of it the 2-storey glazed wing (cream precast piers ~6.2 m, blue spandrel band, deep fascia) wrapping the SE corner, a raised
+//     lawn terrace with a sloping concrete wall in front of it; the old red-brick Co-Rec beyond; raised central gym (14.5 m);
+//   * north: red-brick north gym (13.5 m, pilasters + tall slots, a precast bay next to the box), white precast middle block (16 m);
+//   * west: dark-mullioned glazed addition on the slanted west face (12.6 m), the tall west-lobby glass box with a white frame and wedge
+//     roof (15.5 m), a brick link (8 m) and the long connector canopy on silver posts to the Aquatic Center entrance;
+//   * site: square-slab concrete paving on both plazas (ambientCG PavingStones136), sidewalks (Concrete044A), the drop-off roundabout
+//     with its raised paved island, concrete bench-planters with gravel + junipers, black shoebox poles, bike racks + repair station.
+// m: measured (OSM ring/paths/trees, ortho, photo ratios against 2.1 m doors); g: guessed.
+import { CanvasTexture, Color, Euler, Float32BufferAttribute, InstancedMesh, Matrix4, Quaternion, SRGBColorSpace, Vector2, Vector3 } from 'three';
+import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
+import { std, tex } from './lib/common.js';
 import { cv, ctex, kit, pbr, simplify } from './lib/g5-farwest-kit.js';
+import { clearArchGlassMaterial, parallaxGlassMaterial } from './lib/glass.js';
+import { MATS, PROTO } from '../env/furniture.js';
 import data from './data/cordova.json';
 
 const SB = [1 / 1.9, 1 / 0.95]; // bricks085 tile 1.9 x 0.95 m
+const POFF = { polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 };
 // m: OSM ring with the jogged entrance vertices replaced by the clean glass-box front (SE corner (-655.3,-128.5))
 function mkRing() {
   const r = data.osm['way/128488703'].ring.map(([x, z]) => [+x.toFixed(2), +z.toFixed(2)]);
@@ -22,23 +34,45 @@ function mkRing() {
   return simplify(r, 0.45);
 }
 const RING = mkRing();
+const AQ = data.osm['way/128488697'].ring;
 const BOX_SE = [-655.3, -128.5], BOX_N = [-665.6, -164.1], BOX_SW = [-666.6, -128.5];
-// m: height bands by z (north is -z): north gym brick 13.5, middle white block 16.0, south part 11.5 (aerial shadows + SV)
-const CUTS = [-167, -128];
-const BANDS = [{ k: 'N', z0: -260, z1: -167, h: 13.5 }, { k: 'M', z0: -167, z1: -128, h: 16.0 }, { k: 'S', z0: -128, z1: 10, h: 11.5 }];
-const GLASS_TOP = 15.6, ROOF_TOP = 17.8, SOFFIT_OUT = 17.2, GF = 5.2; // m: SV/tour photo ratios against the 2.1 m doors
+const GLASS_TOP = 15.6, ROOF_TOP = 17.8, SOFFIT_OUT = 17.2, GF = 5.2; // m: photo ratios against the 2.1 m doors
+const XW = -747.45; // west additions | old building divider (N block west face x -746.5..-747.4)
+// m: zones (aerial roof breaks, photo storey counts); heights to the parapet top
+const ZONES = [
+  { k: 'N', b: [XW, -240, -640, -167], h: 13.5 },
+  { k: 'W1', b: [-775, -240, XW, -157.5], h: 12.6 },
+  { k: 'W2', b: [-775, -157.5, XW, -141], h: 15.5 },
+  { k: 'L', b: [-775, -141, XW, -128], h: 8.0 },
+  { k: 'M', b: [XW, -167, -640, -128], h: 16.0 },
+  { k: 'S', b: [-775, -128, -640, 10], h: 11.5 },
+];
+const GYM = [[-718, -127.6], [-690, -127.6], [-690, -72], [-718, -72]]; // raised central gym, 14.5 m (aerial beige roof)
+const RB = [-791, -178], RB_IN = 13.3, RB_OUT = 21; // m: OSM roundabout centre line r 18 + 7 m carriageway
 
-function clipZ(r, z0, z1) {
-  const clip = (pts, inside, z) => { const out = []; for (let i = 0; i < pts.length; i++) { const a = pts[i], b = pts[(i + 1) % pts.length], ia = inside(a), ib = inside(b); if (ia) out.push(a); if (ia !== ib) { const t = (z - a[1]) / (b[1] - a[1]); out.push([a[0] + (b[0] - a[0]) * t, z]); } } return out; };
-  const o = clip(clip(r, (p) => p[1] >= z0, z0), (p) => p[1] <= z1, z1);
+function clipBox(r, x0, z0, x1, z1) {
+  const cl = (pts, inside, cut) => { const o = []; for (let i = 0; i < pts.length; i++) { const a = pts[i], b = pts[(i + 1) % pts.length], ia = inside(a), ib = inside(b); if (ia) o.push(a); if (ia !== ib) o.push(cut(a, b)); } return o; };
+  const atX = (x) => (a, b) => [x, a[1] + ((b[1] - a[1]) * (x - a[0])) / (b[0] - a[0])], atZ = (z) => (a, b) => [a[0] + ((b[0] - a[0]) * (z - a[1])) / (b[1] - a[1]), z];
+  let o = cl(r, (p) => p[0] >= x0, atX(x0)); o = cl(o, (p) => p[0] <= x1, atX(x1)); o = cl(o, (p) => p[1] >= z0, atZ(z0)); o = cl(o, (p) => p[1] <= z1, atZ(z1));
   return o.filter((p, i) => { const q = o[(i + 1) % o.length]; return Math.hypot(p[0] - q[0], p[1] - q[1]) > 0.05; });
 }
-function signTex() {
-  const c = cv(2048, 96), g = c.getContext('2d');
-  g.fillStyle = '#4f78a3'; g.fillRect(0, 0, 2048, 96); g.fillStyle = '#f4f6f8'; g.font = '700 60px "Helvetica Neue", Helvetica, Arial, sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle';
-  g.fillText('FRANCE A. CÓRDOVA RECREATIONAL SPORTS CENTER', 1024, 50);
-  const t = new CanvasTexture(c); t.colorSpace = SRGBColorSpace; t.anisotropy = 8; return t;
-}
+const txt = (w, h, bg, draw) => { const c = cv(w, h), g = c.getContext('2d'); if (bg) { g.fillStyle = bg; g.fillRect(0, 0, w, h); } draw(g, w, h); const t = new CanvasTexture(c); t.colorSpace = SRGBColorSpace; t.anisotropy = 8; return t; };
+const NAME = 'FRANCE A. CÓRDOVA RECREATIONAL SPORTS CENTER';
+// projecting canopy sign: light-grey fascia, raised brushed-aluminium letters (photo: shadowed edges)
+const canopySignTex = () => txt(2048, 128, '#c9cccf', (g, w, h) => {
+  const gr = g.createLinearGradient(0, 0, 0, h); gr.addColorStop(0, 'rgba(255,255,255,0.22)'); gr.addColorStop(1, 'rgba(0,0,0,0.16)'); g.fillStyle = gr; g.fillRect(0, 0, w, h);
+  g.font = '700 100px "Avenir Next Condensed", "Helvetica Neue", Arial Narrow, Arial, sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle';
+  const sx = Math.min(1, (w * 0.94) / g.measureText(NAME).width); g.save(); g.translate(w / 2, h / 2); g.scale(sx, 1);
+  g.fillStyle = 'rgba(28,30,34,0.85)'; g.fillText(NAME, 5, 9); // cast shadow of the raised letters
+  g.fillStyle = '#5d6369'; g.fillText(NAME, 2, 4); // letter returns
+  const lg = g.createLinearGradient(0, -40, 0, 40); lg.addColorStop(0, '#f6f7f8'); lg.addColorStop(0.5, '#a9aeb3'); lg.addColorStop(1, '#7c8288'); g.fillStyle = lg; g.fillText(NAME, 0, 0);
+  g.restore();
+});
+// west entrance: black sign band standing on the connector canopy, white letters (fl-029)
+const westSignTex = () => txt(2048, 128, '#17191c', (g, w, h) => {
+  g.font = '700 84px "Avenir Next Condensed", "Helvetica Neue", Arial Narrow, Arial, sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle';
+  const sx = Math.min(1, (w * 0.95) / g.measureText(NAME).width); g.save(); g.translate(w / 2, h / 2 + 3); g.scale(sx, 1); g.fillStyle = '#f2f2f0'; g.fillText(NAME, 0, 0); g.restore();
+});
 function rockTex() { // climbing wall: sculpted beige/grey panels with coloured holds (g)
   const c = cv(256, 512), g = c.getContext('2d'); let s = 7; const R = () => ((s = (s * 16807) % 2147483647) / 2147483647);
   g.fillStyle = '#b8a283'; g.fillRect(0, 0, 256, 512);
@@ -46,43 +80,92 @@ function rockTex() { // climbing wall: sculpted beige/grey panels with coloured 
   for (let i = 0; i < 140; i++) { g.fillStyle = ['#d23a2a', '#2a7ad2', '#e8c227', '#36a852', '#e06fb0', '#202020'][i % 6]; g.beginPath(); g.arc(R() * 256, R() * 512, 2 + R() * 3, 0, 6.3); g.fill(); }
   return ctex(c);
 }
+function gravelTex() { // washed river gravel in the bench-planter beds (photo)
+  const c = cv(256, 256), g = c.getContext('2d'); let s = 11; const R = () => ((s = (s * 16807) % 2147483647) / 2147483647);
+  g.fillStyle = '#8e8a83'; g.fillRect(0, 0, 256, 256);
+  for (let i = 0; i < 2600; i++) { const l = 95 + R() * 120 | 0; g.fillStyle = `rgb(${l},${l * 0.97 | 0},${l * 0.92 | 0})`; g.beginPath(); g.ellipse(R() * 256, R() * 256, 1.5 + R() * 3, 1 + R() * 2.2, R() * 3, 0, 6.3); g.fill(); }
+  return ctex(c);
+}
+const ptex = (f, srgb = true) => tex('hifi/cordova/' + f, { srgb });
+function paveMat(name, color = 0xffffff) { const m = std({ map: ptex(name + '-c.jpg'), normalMap: ptex(name + '-n.jpg', false), normalScale: new Vector2(0.8, -0.8), color, roughness: 0.92, ...POFF }); return m; }
 
 export async function build(G, zone) {
   const K = kit('cordova', {
     brick: pbr('bricks085', { color: 0xd9a898, ns: 0.9 }),
+    glass: parallaxGlassMaterial({ room: [3.6, 4.4, 8], lit: 0.8, wall: [0.86, 0.85, 0.82], floor: [0.42, 0.33, 0.22], warm: [1, 0.92, 0.78], strength: 1.05, blinds: 0.15, color: 0x88a2ba, seed: 3 }),
+    bglass: clearArchGlassMaterial({ tint: 0x4f80b8, edge: [0.36, 0.56, 0.88], minAlpha: 0.58, maxAlpha: 0.94, power: 3.0, metalness: 0.15, envMapIntensity: 2.2, name: 'cordova_box_glass' }), // photos: deep sky-blue reflective glass, interior only faint
+    soffit: std({ color: 0xf2f0ea, emissive: 0x5e5d58, roughness: 0.6 }), // white metal soffit panels catch bounce light (fl-001)
+    cglass: clearArchGlassMaterial({ tint: 0xb6c8d2, minAlpha: 0.12, maxAlpha: 0.8, name: 'cordova_clear_glass' }),
+    frit: std({ color: 0x9cc4e6, roughness: 0.3, metalness: 0.25 }),
     blue: std({ color: 0x3d6894, roughness: 0.35, metalness: 0.4 }),
-    sign: std({ map: signTex(), roughness: 0.6 }),
-    rock: std({ map: rockTex(), roughness: 0.9 }),
-    clear: std({ color: 0xa9bccb, transparent: true, opacity: 0.28, roughness: 0.05, metalness: 0.6, depthWrite: false }),
+    canopy: std({ color: 0xc8cbcd, roughness: 0.45, metalness: 0.35 }),
+    sign: std({ map: canopySignTex(), roughness: 0.4, metalness: 0.35 }),
+    wsign: std({ map: westSignTex(), roughness: 0.5, emissive: 0x111111 }),
+    rock: std({ map: rockTex(), roughness: 0.9, emissive: 0x2a2620 }),
     louvre: std({ color: 0xa5a9ac, roughness: 0.5, metalness: 0.5 }),
     beige: std({ color: 0xcfc5ae, roughness: 0.95 }),
     fbrick: std({ color: 0x9a5444, roughness: 0.9 }),
     fglaz: std({ color: 0x5f7a92, roughness: 0.25, metalness: 0.5 }),
-    lit: std({ color: 0xf2eee4, emissive: 0x9a907a, roughness: 0.9 }), // bright interior seen through the box glass (photo)
+    fbox: std({ color: 0x6d93b8, roughness: 0.2, metalness: 0.4 }),
+    lit: std({ color: 0xf2eee4, emissive: 0x8f8574, roughness: 0.9 }), // bright interior back walls seen through the glass (photos)
+    ceil: std({ color: 0xf4f4f0, emissive: 0x77756e, roughness: 0.9 }),
+    strip: std({ color: 0xffffff, emissive: 0xfff6e6, roughness: 0.5 }),
+    floorI: std({ color: 0x8c6c4a, emissive: 0x2c2216, roughness: 0.6 }), // maple gym / cardio floor
+    lobby: std({ color: 0xd8d4cc, emissive: 0x3a3832, roughness: 0.5 }),
+    track: std({ color: 0x5b6d82, emissive: 0x1a1f26, roughness: 0.9 }),
+    machine: std({ color: 0x2a2d31, emissive: 0x0c0d0e, roughness: 0.5, metalness: 0.4 }),
+    rtu: std({ color: 0xb7bbbc, roughness: 0.55, metalness: 0.45 }),
+    pave: paveMat('plaza', 0xf2efe8),
+    walk: paveMat('walk', 0xf4f2ee),
+    gravel: std({ map: gravelTex(), roughness: 1, ...POFF }),
+    curb: pbr('concrete034', { color: 0xe4ded2, rough: 0.9, ns: 0.4 }),
+    lawn: std({ map: tex('walk/grass-albedo.jpg'), normalMap: tex('walk/grass-normal.jpg', { srgb: false }), color: 0xb8c49a, roughness: 1 }),
+    asph: std({ map: tex('walk/asphalt-albedo.jpg'), roughness: 0.95, polygonOffset: true, polygonOffsetFactor: -3, polygonOffsetUnits: -3 }),
+    mark: std({ color: 0xe6e4da, roughness: 0.9, polygonOffset: true, polygonOffsetFactor: -4, polygonOffsetUnits: -4 }),
+    bluepaint: std({ color: 0x2f5fa8, roughness: 0.9, polygonOffset: true, polygonOffsetFactor: -4, polygonOffsetUnits: -4 }),
   });
   const { B, F } = K;
   const near = (p, q, t = 0.3) => Math.hypot(p[0] - q[0], p[1] - q[1]) < t;
   const isEdge = (f, a, b) => (near(f.a, a) && near(f.b, b)) || (near(f.a, b) && near(f.b, a));
+  const P2 = (f, s, o = 0) => { const p = f.P(s, 0, o); return [p[0], p[2]]; };
+  const v3 = (p, y) => [p[0], y, p[1]];
+  const isect = (p, d, q, e) => { const den = d[0] * e[1] - d[1] * e[0], t = ((q[0] - p[0]) * e[1] - (q[1] - p[1]) * e[0]) / den; return [p[0] + d[0] * t, p[1] + d[1] * t]; };
   const gtint = [0.33, 0.42, 0.5];
 
+  // ---------- zones ----------
+  const zones = ZONES.map((z) => ({ ...z, poly: clipBox(RING, ...z.b) })).filter((z) => z.poly.length > 2);
+  const hAt = (x, z) => { const zn = zones.find((q) => K.inPoly(x, z, q.poly)); if (zn) return zn.k === 'S' && K.inPoly(x, z, GYM) ? 14.5 : zn.h; return K.inPoly(x, z, AQ) ? 20 : 0; };
+
   // ---------- façade styles ----------
-  const brickWall = (f, h, slots = false) => {
-    const holes = [], wins = [];
-    if (slots && f.L > 10) { const n = Math.floor((f.L - 4) / 9) + 1, st = f.L / 2 - ((n - 1) * 9) / 2; for (let i = 0; i < n; i++) { const c = st + i * 9; holes.push([c - 0.55, 1.2, c + 0.55, h - 2.2]); wins.push(c); } }
-    K.wall(B.precast, f, 0, 0, f.L, 0.5, holes, 0.5, 0.5);
-    K.wall(B.brick, f, 0, 0.5, f.L, h, holes, SB[0], SB[1]);
-    K.blk(B.precast, f, 0, h - 1.05, f.L, h - 0.8, 0, 0.05); // m: SV NE: thin cast-stone band under the coping
-    for (const c of wins) K.win(f, c - 0.55, 1.2, c + 0.55, h - 2.2, { cols: 1, rows: [4.5, 8.0], dep: 0.25, reveal: B.precast, frame: B.frame, sill: { h: 0.12, o: 0.06 }, tint: gtint, blinds: 0.2 });
-    K.quad(F.fbrick, f, 0, 0, f.L, h);
+  const brickWall = (f, h, slots = false, s0 = 0, s1 = f.L) => { // red brick, precast base + band, brick pilasters with tall slot windows between
+    const L = s1 - s0, holes = [], wins = [];
+    if (slots && L > 10) { const n = Math.floor((L - 4) / 9) + 1, st = s0 + L / 2 - ((n - 1) * 9) / 2; for (let i = 0; i < n; i++) { const c = st + i * 9; holes.push([c - 0.6, 1.2, c + 0.6, h - 2.4]); wins.push(c); } }
+    K.wall(B.precast, f, s0, 0, s1, 0.6, holes, 0.5, 0.5);
+    K.wall(B.brick, f, s0, 0.6, s1, h, holes, SB[0], SB[1]);
+    K.blk(B.precast, f, s0, 0, s1, 0.6, 0, 0.04, 0.5, 0.5);
+    K.blk(B.precast, f, s0, h - 1.15, s1, h - 0.8, 0, 0.06); // thin cast-stone band under the coping (SV NE)
+    for (const c of wins) {
+      K.win(f, c - 0.6, 1.2, c + 0.6, h - 2.4, { cols: 1, rows: [4.6, 8.2].filter((y) => y < h - 2.8), dep: 0.3, reveal: B.precast, frame: B.frame, sill: { h: 0.14, o: 0.08 }, tint: gtint, blinds: 0.2 });
+      for (const d of [-4.5, 4.5]) if (c + d - 0.45 > s0 + 0.3 && c + d + 0.45 < s1 - 0.3) K.blk(B.brick, f, c + d - 0.45, 0.6, c + d + 0.45, h - 1.15, 0, 0.22, SB[0], SB[1]); // pilasters
+    }
+    K.quad(F.fbrick, f, s0, 0, s1, h);
   };
-  const whiteWall = (f, h) => { // white precast panels with joints (tour photo right)
-    K.wall(B.precast, f, 0, 0, f.L, h, [], 0.4, 0.4);
-    for (let s = 3; s < f.L - 0.5; s += 3) K.blk(B.coping, f, s - 0.015, 0.2, s + 0.015, h - 0.2, 0, 0.01);
-    for (let y = 3.2; y < h - 0.5; y += 3.2) K.blk(B.coping, f, 0.1, y - 0.015, f.L - 0.1, y + 0.015, 0, 0.01);
-    K.quad(F.precast, f, 0, 0, f.L, h, 0, 0.4, 0.4);
+  const precastSlots = (f, h, s0, s1) => { // precast bay with tall narrow windows (NE photos: stone block north of the box)
+    const L = s1 - s0, n = Math.max(1, Math.floor(L / 4.2)), holes = [];
+    for (let i = 0; i < n; i++) { const c = s0 + ((i + 0.5) * L) / n; holes.push([c - 0.45, 1.0, c + 0.45, h - 1.8]); }
+    K.wall(B.precast, f, s0, 0, s1, h, holes, 0.4, 0.4);
+    for (const [a, , b] of holes) K.win(f, a, 1.0, b, h - 1.8, { cols: 1, rows: [4.6, 8.4], dep: 0.35, reveal: B.precast, frame: B.frame, tint: gtint, blinds: 0.1 });
+    for (let y = 3.2; y < h - 0.5; y += 3.2) K.blk(B.coping, f, s0 + 0.1, y - 0.015, s1 - 0.1, y + 0.015, 0, 0.01);
+    K.quad(F.precast, f, s0, 0, s1, h, 0, 0.4, 0.4);
   };
-  const glazedWing = (f, h) => { // m: tour photo left: piers ~6.2 m, glass to the fascia, blue spandrel at the 2nd floor line, cream fascia ~1.7 m
-    const n = Math.max(1, Math.round(f.L / 6.2)), ps = f.L / n, ft = h - 1.0; // coordinator review: taller glazing, thinner fascia
+  const whiteWall = (f, h, y0 = 0) => { // white precast panels with joints
+    K.wall(B.precast, f, 0, y0, f.L, h, [], 0.4, 0.4);
+    for (let s = 3; s < f.L - 0.5; s += 3) K.blk(B.coping, f, s - 0.015, y0 + 0.2, s + 0.015, h - 0.2, 0, 0.01);
+    for (let y = Math.ceil((y0 + 0.5) / 3.2) * 3.2; y < h - 0.5; y += 3.2) K.blk(B.coping, f, 0.1, y - 0.015, f.L - 0.1, y + 0.015, 0, 0.01);
+    K.quad(F.precast, f, 0, y0, f.L, h, 0, 0.4, 0.4);
+  };
+  const glazedWing = (f, h) => { // m: piers ~6.2 m, glass to the fascia, blue spandrel at the 2nd floor line, cream fascia
+    const n = Math.max(1, Math.round(f.L / 6.2)), ps = f.L / n, ft = h - 1.0;
     for (let i = 0; i <= n; i++) { const s = i * ps; K.blk(B.precast, f, Math.max(0, s - 0.4), 0, Math.min(f.L, s + 0.4), ft, -0.2, 0.3, 0.5, 0.5); }
     for (let i = 0; i < n; i++) {
       const a = i * ps + 0.4, b = (i + 1) * ps - 0.4; if (b - a < 0.8) continue;
@@ -92,106 +175,249 @@ export async function build(G, zone) {
     K.blk(B.precast, f, 0, 0, f.L, 0.15, -0.2, 0.05);
     K.quad(F.fglaz, f, 0, 0, f.L, ft); K.quad(F.precast, f, 0, ft, f.L, h, 0, 0.5, 0.5);
   };
+  const w1Wall = (f, h) => { // west addition: dark-grey mullion curtain wall, spandrels at the floor lines, grey metal coping band (west plaza photos)
+    if (f.L < 1.2) { K.quad(B.frame, f, 0, 0, f.L, h); return; }
+    K.curtain(f, 0, 0.2, f.L, h - 1.1, { dep: 0.12, bay: 1.55, rows: [3.9, 4.7, 8.2, 9.0].filter((y) => y < h - 1.5), spandrel: [1, 3], sbuf: B.frame, mbuf: B.frame, mw: 0.07, md: 0.16, reveal: B.coping, blinds: 0.06 });
+    K.blk(B.coping, f, -0.05, h - 1.1, f.L + 0.05, h, 0, 0.14); K.blk(B.precast, f, 0, 0, f.L, 0.2, 0, 0.05);
+    K.quad(F.fglaz, f, 0, 0, f.L, h - 1.1); K.quad(F.white, f, 0, h - 1.1, f.L, h);
+  };
+  const linkWall = (f, h) => { // brick link: storefront at grade, brick above, precast coping
+    if (f.L > 3) { K.wall(B.brick, f, 0, 3.4, f.L, h, [], SB[0], SB[1]); K.curtain(f, 0.3, 0.1, f.L - 0.3, 3.4, { dep: 0.15, bay: 1.6, rows: [2.5], mbuf: B.frame, mw: 0.07, md: 0.1, reveal: B.precast, blinds: 0 }); K.wall(B.precast, f, 0, 0, 0.3, 3.4, []); K.wall(B.precast, f, f.L - 0.3, 0, f.L, 3.4, []); }
+    else K.wall(B.brick, f, 0, 0, f.L, h, [], SB[0], SB[1]);
+    K.blk(B.precast, f, 0, h - 0.5, f.L, h, 0, 0.06); K.quad(F.fbrick, f, 0, 0, f.L, h);
+  };
+  const stepWall = (zn, f, hn) => { const brick = zn.k === 'N' || zn.k === 'L'; K.wall(brick ? B.brick : B.precast, f, 0, hn - 0.2, f.L, zn.h, [], brick ? SB[0] : 0.4, brick ? SB[1] : 0.4); K.quad(brick ? F.fbrick : F.precast, f, 0, hn, f.L, zn.h, 0, 0.4, 0.4); };
 
-  // ---------- bands ----------
-  const bandPolys = BANDS.map((b) => ({ ...b, poly: clipZ(RING, b.z0, b.z1) }));
-  const hAt = (z) => bandPolys.find((b) => z >= b.z0 && z <= b.z1)?.h ?? 0;
-  for (const b of bandPolys) {
-    const faces = K.ringFaces(b.poly, 0.05);
-    for (const f of faces) {
-      const mid = f.P(f.L / 2, 0), cut = CUTS.find((c) => Math.abs(f.a[1] - c) < 1e-6 && Math.abs(f.b[1] - c) < 1e-6);
-      if (cut !== undefined) { // step wall above the lower neighbour's roof
-        const hn = hAt(cut + f.n[1] * 0.5); if (b.h > hn) { (b.k === 'N' ? K.wall(B.brick, f, 0, hn - 0.2, f.L, b.h, [], SB[0], SB[1]) : K.wall(B.precast, f, 0, hn - 0.2, f.L, b.h, [], 0.4, 0.4)); K.quad(b.k === 'N' ? F.fbrick : F.precast, f, 0, hn, f.L, b.h, 0, 0.4, 0.4); }
-        continue;
-      }
+  // ---------- west lobby glass box (W2): white frame, see-through glass, wedge roof rising to the west (architect photos) ----------
+  const LOB_TOP = 13.4;
+  const lobbyBox = (f, h) => {
+    const xs = Array.from({ length: Math.max(2, Math.round(f.L / 1.75)) + 1 }, (_, i) => 0.5 + (i * (f.L - 1.0)) / Math.max(2, Math.round(f.L / 1.75)));
+    for (let i = 0; i + 1 < xs.length; i++) K.quad(B.bglass, f, xs[i], 0.1, xs[i + 1], LOB_TOP, 0);
+    for (const x of xs) K.blk(B.white, f, x - 0.05, 0.1, x + 0.05, LOB_TOP, -0.05, 0.16);
+    for (const y of [2.9, 4.6, 6.3, 8.0, 9.7, 11.5]) K.blk(B.white, f, 0.5, y - 0.035, f.L - 0.5, y + 0.035, -0.05, 0.1);
+    for (const [a, b] of [[0, 0.5], [f.L - 0.5, f.L]]) K.blk(B.white, f, a, 0, b, h, -0.3, 0.6); // thick white frame jambs
+    for (const s0 of [f.L / 2 - 2.3, f.L / 2 + 0.1]) { K.blk(B.frame, f, s0, 0, s0 + 2.2, 2.5, 0, 0.18); K.quad(B.cglass, f, s0 + 0.08, 0.05, s0 + 2.12, 2.4, 0.19); }
+    // interior: lit back wall, mezzanine + track slabs, stair
+    K.quad(B.lit, f, 0, 0, f.L, LOB_TOP, -8);
+    for (const [y, d] of [[5.0, 3.0], [10.0, 2.0]]) { K.blk(B.white, f, 0.5, y - 0.45, f.L - 0.5, y, -8, -d); K.quad(B.cglass, f, 0.5, y, f.L - 0.5, y + 1.07, -d); }
+    { const pts = [P2(f, 0.5, -0.4), P2(f, f.L - 0.5, -0.4), P2(f, f.L - 0.5, -8), P2(f, 0.5, -8)]; K.fillPoly(B.lobby, pts, 0.03, 0.5); K.fillPoly(B.ceil, pts, LOB_TOP - 0.05, 0.5); }
+    for (let i = 0; i < 14; i++) K.blk(B.white, f, f.L * 0.25, 0.36 * i, f.L * 0.25 + 1.8, 0.36 * (i + 1), -4.0 - i * 0.28, -3.7 - i * 0.28);
+    // wedge roof: soffit from the glass head up to the outer edge 2.6 m out, white fascia, top at h
+    const o = 2.6, ySO = h - 0.6, g0 = P2(f, -0.2), g1 = P2(f, f.L + 0.2), o0 = P2(f, -0.2, o), o1 = P2(f, f.L + 0.2, o), i0 = P2(f, -0.2, -3), i1 = P2(f, f.L + 0.2, -3);
+    for (const bf of [B.white, F.white]) { K.fillPoly(bf, [o0, o1, i1, i0], h, 0.5); (bf === B.white ? B.soffit : bf).q(v3(g0, LOB_TOP), v3(g1, LOB_TOP), v3(o1, ySO), v3(o0, ySO), 1, 1); K.wallQ(bf, o0, o1, ySO, h); }
+    for (const [g, oo, ii] of [[g0, o0, i0], [g1, o1, i1]]) { B.white.q(v3(g, LOB_TOP), v3(oo, ySO), v3(oo, h), v3(g, h), 1, 1); K.wallQ(B.white, ii, g, LOB_TOP, h); }
+    K.wallQ(B.coping, o0, o1, h, h + 0.08);
+    K.wall(B.white, f, 0.5, LOB_TOP, f.L - 0.5, h, []);
+    K.quad(F.fbox, f, 0, 0, f.L, LOB_TOP);
+  };
+
+  // ---------- zone shells ----------
+  for (const zn of zones) {
+    for (const f of K.ringFaces(zn.poly, 0.05)) {
       if (isEdge(f, BOX_SE, BOX_N) || isEdge(f, BOX_SW, BOX_SE)) continue; // entrance glass box, below
-      const east = f.n[0] > 0.6, south = f.n[1] > 0.6, north = f.n[1] < -0.6;
-      if (b.k === 'N') brickWall(f, b.h, east || north);
-      else if (b.k === 'M') whiteWall(f, b.h);
-      else if ((east && mid[2] < -88) || (south && mid[0] > -724) || (mid[0] > -687 && mid[2] > -47 && !(east && mid[0] < -675))) glazedWing(f, b.h);
-      else brickWall(f, b.h, false);
+      const pr = f.P(f.L / 2, 0, 0.35), hn = hAt(pr[0], pr[2]);
+      if (hn >= zn.h) continue;
+      if (hn > 0) { stepWall(zn, f, hn); continue; }
+      const mid = f.P(f.L / 2, 0), east = f.n[0] > 0.6, south = f.n[1] > 0.6, north = f.n[1] < -0.6, west = f.n[0] < -0.5;
+      if (zn.k === 'N') {
+        if (east && f.L > 30) { const sc = f.at(-666.3, -181); const pre = f.at(-666.6, -167.7) < sc ? [0, sc] : [sc, f.L]; const brk = pre[0] === 0 ? [sc, f.L] : [0, sc]; precastSlots(f, zn.h, ...pre); brickWall(f, zn.h, true, ...brk); }
+        else brickWall(f, zn.h, f.L > 10);
+      } else if (zn.k === 'W1') w1Wall(f, zn.h);
+      else if (zn.k === 'W2') { if (west && f.L > 6) lobbyBox(f, zn.h); else whiteWall(f, zn.h); }
+      else if (zn.k === 'L') linkWall(f, zn.h);
+      else if (zn.k === 'M') whiteWall(f, zn.h);
+      else if ((east && mid[2] < -88) || (south && mid[0] > -724) || (mid[0] > -687 && mid[2] > -47 && !(east && mid[0] < -675))) glazedWing(f, zn.h);
+      else brickWall(f, zn.h, north || east || west);
     }
-    K.flatRoof(b.poly, b.h - 0.9, { ph: 0.9, t: 0.3 });
+    K.flatRoof(zn.poly, zn.h - 0.9, { ph: 0.9, t: 0.3 });
   }
-  // raised central gym (m: aerial, beige roof x -718..-690, z -128..-72; g: 14.5 m, white panels)
-  { const r = [[-718, -127.6], [-690, -127.6], [-690, -72], [-718, -72]];
-    for (const f of K.ringFaces(r)) { K.wall(B.precast, f, 0, 11.2, f.L, 14.5, [], 0.4, 0.4); for (let s = 3; s < f.L - 0.5; s += 3) K.blk(B.coping, f, s - 0.015, 11.3, s + 0.015, 14.3, 0, 0.01); K.quad(F.precast, f, 0, 11.2, f.L, 14.5, 0, 0.4, 0.4); }
-    K.flatRoof(r, 13.9, { ph: 0.6, t: 0.25, roof: 'beige' }); }
+  // raised central gym (m: aerial, beige roof x -718..-690, z -128..-72; g: 14.5 m, white panels, clerestory band)
+  for (const f of K.ringFaces(GYM)) {
+    K.wall(B.precast, f, 0, 11.2, f.L, 14.5, [], 0.4, 0.4); for (let s = 3; s < f.L - 0.5; s += 3) K.blk(B.coping, f, s - 0.015, 11.3, s + 0.015, 14.3, 0, 0.01);
+    if (f.L > 25) K.curtain(f, 2, 11.9, f.L - 2, 13.2, { dep: 0.1, bay: 2, mbuf: B.white, mw: 0.08, md: 0.08, reveal: false, blinds: 0, tint: [0.3, 0.38, 0.45] });
+    K.quad(F.precast, f, 0, 11.2, f.L, 14.5, 0, 0.4, 0.4);
+  }
+  K.flatRoof(GYM, 13.9, { ph: 0.6, t: 0.25, roof: 'beige' });
+  // rooftop plant: RTUs, exhaust fans, hatches, walkway pads (ortho: grey boxes on every roof)
+  for (const [x, z, w, d, hh, y] of [[-704, -200, 4.2, 2.2, 1.7, 12.6], [-718, -205, 3.4, 2.0, 1.5, 12.6], [-731, -196, 3.4, 2.0, 1.5, 12.6], [-690, -192, 2.4, 2.4, 1.2, 12.6], [-702, -148, 4.6, 2.4, 1.9, 15.1], [-722, -150, 3.6, 2.2, 1.6, 15.1], [-737, -100, 3.4, 2.0, 1.5, 10.6], [-736, -64, 3.4, 2.0, 1.5, 10.6], [-705, -52, 4.0, 2.2, 1.6, 10.6], [-686, -58, 3.0, 2.0, 1.4, 10.6], [-680, -105, 2.4, 2.4, 1.2, 10.6], [-760, -170, 2.8, 1.8, 1.3, 11.7]]) {
+    K.box(B.rtu, x - w / 2, y, z - d / 2, x + w / 2, y + hh, z + d / 2, 0.5); K.box(B.frame, x - w / 2 + 0.3, y + hh, z - d / 2 + 0.3, x - w / 2 + 1.1, y + hh + 0.15, z + d / 2 - 0.3, 0.5); K.box(F.rtu, x - w / 2, y, z - d / 2, x + w / 2, y + hh, z + d / 2, 0.5);
+    K.cyl(B.steel, x + w / 2 - 0.5, z, 0.35, y + hh, y + hh + 0.5, 8);
+  }
 
   // ---------- entrance glass box ----------
   const fE = K.face(BOX_SE, BOX_N, [0.96, -0.28]), fS = K.face(BOX_SW, BOX_SE, [0, 1]); // fE: s=0 at the SE corner -> north; fS: s=0 at the SW end -> east (s=L at the SE corner)
-  const LE = fE.L, LS = fS.L, PIER = 2.2, REC = 2.0;
-  // recess corner: intersection of both faces offset inward by REC
-  const isect = (p, d, q, e) => { const den = d[0] * e[1] - d[1] * e[0], t = ((q[0] - p[0]) * e[1] - (q[1] - p[1]) * e[0]) / den; return [p[0] + d[0] * t, p[1] + d[1] * t]; };
-  const Q = isect([fE.P(0, 0, -REC)[0], fE.P(0, 0, -REC)[2]], fE.e, [fS.P(0, 0, -REC)[0], fS.P(0, 0, -REC)[2]], fS.e), sEq = fE.at(...Q), sSq = fS.at(...Q);
-  const xsE = Array.from({ length: 21 }, (_, i) => (i * (LE - PIER)) / 20), ROCK = [9, 14]; // 20 bays of ~1.74 m; rock wall behind bays 9..13 (tour photo)
+  const LE = fE.L, LS = fS.L, PIER = 2.2, REC = 2.0, LE1 = LE - PIER;
+  const Q = isect(P2(fE, 0, -REC), fE.e, P2(fS, 0, -REC), fS.e), sEq = fE.at(...Q), sSq = fS.at(...Q);
+  const xsE = Array.from({ length: 21 }, (_, i) => (i * LE1) / 20), ROCK = [9, 14]; // 20 bays of ~1.74 m; rock wall behind bays 9..13 (tour photo)
   const xsS = Array.from({ length: 7 }, (_, i) => (i * LS) / 6);
-  const upperRows = [8.9, 12.25], ugo = { dep: 0, mw: 0.09, md: 0.16, mbuf: B.white, reveal: false, blinds: 0.05, tint: [0.36, 0.47, 0.57], var: 0.05, rows: upperRows, spandrel: [0, 1, 2], sbuf: B.clear }; // see-through: clear panes over a lit interior
-  // upper glass (GF+0.9 .. GLASS_TOP) on both faces, blue frit band below it, clear panes in front of the rock wall
-  const rs0 = xsE[ROCK[0]], rs1 = xsE[ROCK[1]];
-  K.curtain(fE, 0, GF + 0.9, rs0, GLASS_TOP, { ...ugo, xs: xsE.slice(0, ROCK[0] + 1) });
-  K.curtain(fE, rs1, GF + 0.9, LE - PIER, GLASS_TOP, { ...ugo, xs: xsE.slice(ROCK[1]) });
-  K.curtain(fS, 0, GF + 0.9, LS, GLASS_TOP, { ...ugo, xs: xsS });
-  for (const f of [fE, fS]) { const L1 = f === fE ? LE - PIER : LS; K.quad(B.lit, f, 0, GF + 0.9, L1, GLASS_TOP, -9); K.blk(B.white, f, 0, 9.45, L1, 9.75, -9, -0.6); K.blk(B.white, f, 0, 12.85, L1, 13.1, -9, -0.6); for (let s = 1.5; s < L1 - 1; s += 3) K.blk(B.lit, f, s, GLASS_TOP - 0.25, s + 1.6, GLASS_TOP - 0.15, -8, -1); }
-  for (const f of [fE, fS]) { K.blk(B.blue, f, 0, GF, f === fE ? LE - PIER : LS, GF + 0.9, -0.3, 0.02); K.blk(B.white, f, 0, GF - 0.25, f === fE ? LE - PIER : LS, GF, -REC, 0.05); }
+  const rs0 = xsE[ROCK[0]], rs1 = xsE[ROCK[1]], Y0 = GF + 0.9;
+  const UROWS = [7.75, 9.4, 11.05, 12.7, 14.35]; // landscape panes ~1.65 m (photos: 5-6 joints in the upper glass)
+  const upGrid = (f, s0, s1, xs) => {
+    for (let i = 0; i + 1 < xs.length; i++) K.quad(B.bglass, f, xs[i], Y0, xs[i + 1], GLASS_TOP, 0);
+    for (const x of xs) K.blk(B.white, f, x - 0.04, Y0, x + 0.04, GLASS_TOP, -0.06, 0.13);
+    for (const y of UROWS) K.blk(B.white, f, s0, y - 0.03, s1, y + 0.03, -0.06, 0.07);
+    K.blk(B.white, f, s0, GLASS_TOP - 0.1, s1, GLASS_TOP, -0.2, 0.15);
+  };
+  upGrid(fE, 0, rs0, xsE.slice(0, ROCK[0] + 1)); upGrid(fE, rs1, LE1, xsE.slice(ROCK[1])); upGrid(fS, 0, LS, xsS);
+  // frit band (light blue, opaque, hides the 2nd floor slab edge) and the recess head
+  for (const f of [fE, fS]) { const L1 = f === fE ? LE1 : LS; K.blk(B.frit, f, 0, GF, L1, Y0, -0.3, 0.03); K.blk(B.white, f, 0, GF - 0.25, L1, GF, -REC, 0.05); }
+  // rock wall bays: clear glass full height in front of the climbing wall
   { const P = fE.P, d = 3.6;
-    K.quad(B.clear, fE, rs0, 0, rs1, GLASS_TOP, 0.01); K.quad(B.rock, fE, rs0, 0, rs1, GLASS_TOP, -d, 1 / (rs1 - rs0), 1 / GLASS_TOP);
+    K.quad(B.cglass, fE, rs0, 0, rs1, GLASS_TOP, 0.01); K.quad(B.rock, fE, rs0, 0, rs1, GLASS_TOP, -d, 1 / (rs1 - rs0), 1 / GLASS_TOP);
     for (const s of [rs0, rs1]) B.white.q(P(s, 0, -d), P(s, 0, 0), P(s, GLASS_TOP, 0), P(s, GLASS_TOP, -d), 1, 1);
-    B.white.q(P(rs0, GLASS_TOP, -d), P(rs1, GLASS_TOP, -d), P(rs1, GLASS_TOP, 0), P(rs0, GLASS_TOP, 0), 1, 1);
-    for (const x of xsE.slice(ROCK[0], ROCK[1] + 1)) K.blk(B.white, fE, x - 0.045, GF + 0.9, x + 0.045, GLASS_TOP, 0, 0.16);
-    for (const y of upperRows) K.blk(B.white, fE, rs0, y - 0.045, rs1, y + 0.045, 0, 0.1);
-    K.blk(B.white, fE, rs0, 9.6, rs1, 10.0, -d, -1.2); // 2nd-floor running track slab seen through the glass (tour photo)
+    for (const x of xsE.slice(ROCK[0], ROCK[1] + 1)) K.blk(B.white, fE, x - 0.045, 0, x + 0.045, GLASS_TOP, 0, 0.16);
+    for (const y of [GF, ...UROWS]) K.blk(B.white, fE, rs0, y - 0.04, rs1, y + 0.04, 0, 0.1);
   }
-  // ground floor: recessed storefront, doors under the sign, louvre panel near the north end, white columns under the box
+  // interior seen through the glass: lit back walls 12 m in, cardio floor on the 2nd floor slab, running track slab + glass rail, columns, ceiling + light strips
+  { const D = 12, C3 = (o) => isect(P2(fE, 0, o), fE.e, P2(fS, 0, o), fS.e), back = isect(P2(fE, 0, -D), fE.e, P2(fS, 0, -11), fS.e);
+    const ip = (o) => [P2(fS, 0, o), C3(o), P2(fE, LE1, o)];
+    const slabPoly = [P2(fS, 0, -0.3), C3(-0.3), P2(fE, rs0, -0.3), P2(fE, rs0, -3.7), P2(fE, rs1, -3.7), P2(fE, rs1, -0.3), P2(fE, LE1, -0.3), P2(fE, LE1, -D), back, P2(fS, 0, -11)];
+    K.fillPoly(B.floorI, slabPoly, Y0 - 0.05, 0.5);
+    K.fillPoly(B.lobby, [P2(fS, 0, -REC), Q, P2(fE, LE1, -REC), P2(fE, LE1, -D), back, P2(fS, 0, -11)], 0.03, 0.5);
+    K.fillPoly(B.ceil, [P2(fS, 0, 0), BOX_SE, P2(fE, LE1, 0), P2(fE, LE1, -D), back, P2(fS, 0, -11)], GLASS_TOP - 0.15, 0.5);
+    K.quad(B.lit, fE, fE.at(...back), 0, LE1, GLASS_TOP, -D); K.quad(B.lit, fS, 0, 0, fS.at(...back), GLASS_TOP, -11);
+    { const P = fE.P; B.lit.q(P(LE1, 0, 0), P(LE1, 0, -D), P(LE1, GLASS_TOP, -D), P(LE1, GLASS_TOP, 0), 1, 1); const Q2 = fS.P; B.lit.q(Q2(0, 0, -11), Q2(0, 0, 0), Q2(0, GLASS_TOP, 0), Q2(0, GLASS_TOP, -11), 1, 1); }
+    for (let k = 0; k < 4; k++) K.ribbon(B.strip, ip(-1.5 - k * 2.6), 0.18, GLASS_TOP - 0.17, 1);
+    // running track slab at 10.25 with white edge and glass rail (tour photo: white band behind the glass)
+    K.ribbon(B.track, ip(-2.9), 3.2, 10.25, 0.3); K.ribbon(B.white, ip(-2.9), 3.2, 9.8, 0.3);
+    for (const [f, s0, s1] of [[fS, 0, sSq + 1.2], [fE, 0, rs0], [fE, rs1, LE1]]) { K.blk(B.white, f, s0, 9.8, s1, 10.3, -1.35, -1.25); K.quad(B.cglass, f, s0, 10.3, s1, 11.37, -1.3); K.blk(B.steel, f, s0, 11.33, s1, 11.4, -1.34, -1.26); }
+    // cardio machines facing the glass (photo of the 2nd floor)
+    for (const [f, s0, s1] of [[fE, 1.2, rs0 - 0.8], [fE, rs1 + 0.8, LE1 - 1.5], [fS, 1.0, LS - 3]]) for (let s = s0; s + 0.75 < s1; s += 1.35) { K.blk(B.machine, f, s, Y0, s + 0.75, Y0 + 0.5, -3.6, -1.7); K.blk(B.machine, f, s + 0.1, Y0 + 0.5, s + 0.65, Y0 + 1.45, -1.95, -1.75); }
+    // ground floor: front desk + lounge blocks
+    K.blk(B.white, fE, 9.5, 0, 16, 1.1, -7.5, -6.6); K.blk(B.blue, fE, 20, 0, 24, 0.45, -6, -4.5);
+  }
+  // ground floor: recessed storefront, doors under the sign, louvre panel near the north end, round white columns full height just inside the glass
   const shift = (f, o) => { const a = f.P(0, 0, o), b = f.P(f.L, 0, o); return K.face([a[0], a[2]], [b[0], b[2]], f.n); }; // same s axis, moved o m out
   const fEr = shift(fE, -REC), fSr = shift(fS, -REC);
   { const go = { dep: 0, mw: 0.07, md: 0.1, mbuf: B.frame, reveal: false, blinds: 0.05, tint: [0.18, 0.22, 0.26], rows: [3.0] };
-    K.curtain(fEr, sEq, 0.1, rs0, GF - 0.25, { ...go, bay: 1.7 }); K.quad(B.clear, fEr, rs0, 0.1, rs1, GF - 0.25, 0.01);
+    K.curtain(fEr, sEq, 0.1, rs0, GF - 0.25, { ...go, bay: 1.7 }); K.quad(B.cglass, fEr, rs0, 0.1, rs1, GF - 0.25, 0.01);
     for (let i = 0; i <= 3; i++) { const s = rs0 + ((rs1 - rs0) * i) / 3; K.blk(B.frame, fEr, s - 0.04, 0.1, s + 0.04, GF - 0.25, 0, 0.1); }
-    K.curtain(fEr, rs1, 0.1, LE - PIER - 4.6, GF - 0.25, { ...go, bay: 1.7 });
+    K.curtain(fEr, rs1, 0.1, LE1 - 4.6, GF - 0.25, { ...go, bay: 1.7 });
     K.curtain(fSr, 0, 0.1, sSq, GF - 0.25, { ...go, bay: 1.6 });
   }
-  // louvre + doors + north pier + recess end wall
-  for (let y = 0.4; y < GF - 0.4; y += 0.22) K.blk(B.louvre, fEr, LE - PIER - 4.5, y, LE - PIER - 0.1, y + 0.1, 0, 0.12);
-  K.quad(B.louvre, fEr, LE - PIER - 4.5, 0.1, LE - PIER - 0.1, GF - 0.25, -0.05);
-  for (const s0 of [6.2, 8.6]) { K.blk(B.frame, fEr, s0, 0, s0 + 2.2, 2.5, 0.0, 0.18); K.quad(B.clear, fEr, s0 + 0.08, 0.05, s0 + 2.12, 2.4, 0.19); } // two pairs of entrance doors
-  K.blk(B.white, fE, LE - PIER, 0, LE + 0.25, SOFFIT_OUT, -REC - 0.5, 0.35); // north pier (tour photo right)
+  for (let y = 0.4; y < GF - 0.4; y += 0.22) K.blk(B.louvre, fEr, LE1 - 4.5, y, LE1 - 0.1, y + 0.1, 0, 0.12);
+  K.quad(B.louvre, fEr, LE1 - 4.5, 0.1, LE1 - 0.1, GF - 0.25, -0.05);
+  for (const s0 of [3.4, 5.8]) { K.blk(B.frame, fEr, s0, 0, s0 + 2.2, 2.5, 0.0, 0.18); K.quad(B.cglass, fEr, s0 + 0.08, 0.05, s0 + 2.12, 2.4, 0.19); } // two pairs of entrance doors under the sign
+  K.blk(B.white, fE, LE1, 0, LE + 0.25, SOFFIT_OUT, -REC - 0.5, 0.35); // north pier (photo right)
   { const P = fS.P; B.white.q(P(0, 0, -REC), P(0, 0, 0), P(0, GF, 0), P(0, GF, -REC), 1, 1); }
-  // sign band (m: SV E, starts just S of the box corner and runs ~17 m north), under the box
-  K.blk(B.blue, fE, -1.6, 4.1, 16.5, 5.1, -0.25, 0.12); { const P = fE.P; B.sign.q(P(-1.5, 4.15, 0.125), P(16.4, 4.15, 0.125), P(16.4, 5.05, 0.125), P(-1.5, 5.05, 0.125), 1, 1, [[0, 0], [1, 0], [1, 1], [0, 1]]); } // lettering on the blue band (photo)
-  for (const [f, s] of [[fE, 0.8], [fE, 9.4], [fE, 18.6], [fE, 27.6], [fS, LS - 5.5]]) { const p = f.P(s, 0, -0.9); K.cyl(B.white, p[0], p[2], 0.28, 0, GF - 0.25, 10); }
+  for (const [f, s] of [[fE, 0.8], [fE, 9.4], [fE, 18.6], [fE, 27.6], [fS, LS - 5.5]]) { const p = f.P(s, 0, -0.9); K.cyl(B.white, p[0], p[2], 0.28, 0, GLASS_TOP - 0.15, 12); }
+  // projecting sign canopy (photos: thick light-grey slab under the frit band, raised letters, round downlights in the soffit)
+  { const s0 = -1.6, s1 = 16.5, y0 = 3.95, y1 = 5.05, oo = 1.6;
+    K.blk(B.canopy, fE, s0, y0, s1, y1, -REC, oo); K.blk(F.white, fE, s0, y0, s1, y1, -REC, oo);
+    const P = fE.P; B.sign.q(P(s0 + 0.15, y0 + 0.08, oo + 0.01), P(s1 - 0.15, y0 + 0.08, oo + 0.01), P(s1 - 0.15, y1 - 0.06, oo + 0.01), P(s0 + 0.15, y1 - 0.06, oo + 0.01), 1, 1, [[0, 0], [1, 0], [1, 1], [0, 1]]);
+    for (let s = s0 + 1.2; s < s1 - 0.5; s += 2.2) for (const o of [-0.9, 0.6]) { const a = P(s - 0.12, y0 - 0.005, o - 0.12), b = P(s + 0.12, y0 - 0.005, o - 0.12), c = P(s + 0.12, y0 - 0.005, o + 0.12), d = P(s - 0.12, y0 - 0.005, o + 0.12); B.strip.q(a, b, c, d, 1, 1); }
+  }
   // wedge roof: top 17.8, white fascia, soffit rising from the glass head (15.6) to 17.2 at the outer edge; projects 2.8 m E and 3.2 m S (prow)
-  { const oE = 2.8, oS = 3.2, pE = fE.P(0, 0, oE), pS = fS.P(0, 0, oS), prow = isect([pE[0], pE[2]], fE.e, [pS[0], pS[2]], fS.e);
-    const A = [fE.P(LE + 0.25, 0, oE)[0], fE.P(LE + 0.25, 0, oE)[2]], Cc = [fS.P(-1.0, 0, oS)[0], fS.P(-1.0, 0, oS)[2]];
-    const gN = [fE.P(LE + 0.25, 0, 0)[0], fE.P(LE + 0.25, 0, 0)[2]], gC = BOX_SE, gW = [fS.P(-1.0, 0, 0)[0], fS.P(-1.0, 0, 0)[2]];
-    const D = [fS.P(-1.0, 0, -12)[0], fS.P(-1.0, 0, -12)[2]], E = [fE.P(LE + 0.25, 0, -12)[0], fE.P(LE + 0.25, 0, -12)[2]];
+  { const oE = 2.8, oS = 3.2, prow = isect(P2(fE, 0, oE), fE.e, P2(fS, 0, oS), fS.e);
+    const A = P2(fE, LE + 0.25, oE), Cc = P2(fS, -1.0, oS), gN = P2(fE, LE + 0.25), gC = BOX_SE, gW = P2(fS, -1.0), D = P2(fS, -1.0, -12), E = P2(fE, LE + 0.25, -12);
     const poly = [A, prow, Cc, D, E];
     K.fillPoly(B.white, poly, ROOF_TOP, 0.5); K.fillPoly(F.white, poly, ROOF_TOP, 0.5);
-    const v = (p, y) => [p[0], y, p[1]];
-    for (const [g0, g1, o0, o1] of [[gN, gC, A, prow], [gC, gW, prow, Cc]]) { B.white.q(v(g0, GLASS_TOP), v(g1, GLASS_TOP), v(o1, SOFFIT_OUT), v(o0, SOFFIT_OUT), 1, 1); F.white.q(v(g0, GLASS_TOP), v(g1, GLASS_TOP), v(o1, SOFFIT_OUT), v(o0, SOFFIT_OUT), 1, 1); }
+    for (const [g0, g1, o0, o1] of [[gN, gC, A, prow], [gC, gW, prow, Cc]]) for (const bf of [B.soffit, F.white]) bf.q(v3(g0, GLASS_TOP), v3(g1, GLASS_TOP), v3(o1, SOFFIT_OUT), v3(o0, SOFFIT_OUT), 1, 1);
     for (const [a, b, y0] of [[A, prow, SOFFIT_OUT], [prow, Cc, SOFFIT_OUT], [Cc, gW, GLASS_TOP], [gW, D, GLASS_TOP], [D, E, GLASS_TOP], [E, gN, GLASS_TOP], [gN, A, GLASS_TOP]]) { K.wallQ(B.white, a, b, y0, ROOF_TOP); K.wallQ(F.white, a, b, y0, ROOF_TOP); }
-    // side soffit triangles at the ends (glass head -> outer edge)
-    for (const [g, o] of [[gN, A], [gW, Cc]]) B.white.tri(v(g, GLASS_TOP), v(o, SOFFIT_OUT), v(o, ROOF_TOP), [0, 0], [1, 0], [1, 1]);
+    for (const [g, o] of [[gN, A], [gW, Cc]]) B.white.tri(v3(g, GLASS_TOP), v3(o, SOFFIT_OUT), v3(o, ROOF_TOP), [0, 0], [1, 0], [1, 1]);
     for (const [a, b] of [[A, prow], [prow, Cc]]) K.wallQ(B.coping, a, b, ROOF_TOP, ROOF_TOP + 0.08);
+    // soffit panel joints (photo: long white panels)
+    for (let t = 0.1; t < 0.95; t += 0.1) { const p0 = [gN[0] + (gC[0] - gN[0]) * t, gN[1] + (gC[1] - gN[1]) * t], p1 = [A[0] + (prow[0] - A[0]) * t, A[1] + (prow[1] - A[1]) * t]; const n0 = [p0[0] + 0.03, p0[1]], n1 = [p1[0] + 0.03, p1[1]]; B.coping.q(v3(p0, GLASS_TOP - 0.01), v3(n0, GLASS_TOP - 0.01), v3(n1, SOFFIT_OUT - 0.01), v3(p1, SOFFIT_OUT - 0.01), 1, 1); }
   }
-  K.quad(F.fglaz, fE, 0, 0, LE, GLASS_TOP); K.quad(F.fglaz, fS, 0, 0, LS, GLASS_TOP);
+  K.quad(F.fbox, fE, 0, GF, LE, GLASS_TOP); K.quad(F.fbox, fS, 0, GF, LS, GLASS_TOP); K.quad(F.fglaz, fEr, 0, 0, LE, GF); K.quad(F.fglaz, fSr, 0, 0, LS, GF);
+
+  // ---------- connector canopy to the Aquatic Center entrance (OSM way/936947563; architect photo "plaza and connector canopy") ----------
+  { const x0 = -778.5, x1 = -752.9, zO = -148.0, zI = -143.6, y0 = 3.45, y1 = 3.9;
+    K.box(B.white, x0, y0, zO, x1, y1, zI, 0.5); K.box(F.white, x0, y0, zO, x1, y1, zI, 0.5);
+    for (const [a, b] of [[[x0, zO - 0.02], [x1, zO - 0.02]], [[x0 - 0.02, zI], [x0 - 0.02, zO]]]) K.wallQ(B.steel, a, b, y0 + 0.05, y1 + 0.02);
+    for (let x = x0 + 0.8; x < x1 - 0.5; x += 6.35) { K.cyl(B.steel, x, zO + 0.6, 0.11, 0, y0, 10); K.cyl(B.steel, x, zO + 0.6, 0.2, 0, 0.08, 10); }
+    { const a = -768.6, b = -754.6, sy0 = y1, sy1 = y1 + 0.85, zf = zO + 0.25; K.box(B.frame, a, sy0, zf, b, sy1, zf + 0.2, 0.5); B.wsign.q([b, sy0 + 0.04, zf - 0.01], [a, sy0 + 0.04, zf - 0.01], [a, sy1 - 0.04, zf - 0.01], [b, sy1 - 0.04, zf - 0.01], 1, 1, [[0, 0], [1, 0], [1, 1], [0, 1]]); }
+    for (let x = x0 + 0.6; x < x1 - 0.3; x += 0.9) K.box(B.white, x, y0 - 0.12, zO + 0.1, x + 0.08, y0, zI - 0.1, 0.5); // slatted soffit (trellis canopy)
+    for (let x = x0 + 2; x < x1 - 1; x += 3.2) B.strip.q([x - 0.12, y0 - 0.005, -146.0], [x + 0.12, y0 - 0.005, -146.0], [x + 0.12, y0 - 0.005, -145.76], [x - 0.12, y0 - 0.005, -145.76], 1, 1);
+  }
 
   // ---------- site ----------
   const C = [-712, -131];
-  K.paths(data, C, 125);
+  const W_PLAZA = [[-812, -190], [-806, -199], [-790, -203], [-772, -205.5], [-746.6, -205.5], [-747.4, -187.3], [-758.6, -184.9], [-752.5, -157], [-755.6, -158], [-753.3, -148.3], [-778.6, -148.2], [-778.6, -143.6], [-805, -143.6], [-813, -150], [-816, -165], [-814, -174]];
+  K.paths(data, C, 125, { skip: (p) => p.hw === 'pedestrian' && p.points.every(([x, z]) => Math.hypot(x - RB[0], z - RB[1]) < 16) });
   const cxRoad = (z) => -644 - (z + 130) / 15; // m: Jischke Dr centre line near the entrance
-  const plaza = [[-648.7, -92], [cxRoad(-170) - 4.6, -170], [-665.8, -170], [-665.6, -164.1], fE.P(LE, 0, -REC - 0.5), fE.P(0, 0, -REC - 0.5), [-655.3, -128.5], [-667.4, -128.5], [-668.3, -92]].map((p) => p.length === 3 ? [p[0], p[2]] : p);
-  K.fillPoly(B.conc, plaza, 0.055, 0.3);
-  for (const zc of [-130, -145]) { const cx = cxRoad(zc); for (let x = cx - 4.5; x < cx + 4.3; x += 1.2) K.fillPoly(B.mark, [[x, zc - 1.6], [x + 0.6, zc - 1.6], [x + 0.6, zc + 1.6], [x, zc + 1.6]], 0.07, 1); }
-  // planters with junipers (SV E) and concrete benches
-  for (const [x0, z0, x1, z1] of [[-652.6, -142.2, -649.6, -131.8], [-653.4, -159.5, -650.2, -150], [-660.5, -125.5, -656.5, -110]]) {
-    K.box(B.precast, x0, 0, z0, x1, 0.45, z1, 0.5); K.fillPoly(B.mulch, [[x0 + 0.2, z0 + 0.2], [x1 - 0.2, z0 + 0.2], [x1 - 0.2, z1 - 0.2], [x0 + 0.2, z1 - 0.2]], 0.47, 0.5);
-    const pts = []; for (let z = z0 + 0.8; z < z1 - 0.6; z += 1.1) for (let x = x0 + 0.8; x < x1 - 0.5; x += 1.2) pts.push([x + (K.R() - 0.5) * 0.4, z]);
-    for (const p of pts) { const s = K.shrubs; s([p], 0.65, 0.7); } }
-  for (const [x, z] of [[-655.5, -147], [-656.8, -152]]) K.box(B.precast, x - 0.4, 0, z - 1.6, x + 0.4, 0.46, z + 1.6, 0.5);
-  // tall modern black light poles (tour photo)
-  for (const [x, z] of [[-650.6, -100], [-650.6, -122], [-650.8, -165], [-650.9, -185]]) { K.cyl(B.iron, x, z, 0.1, 0, 7.6, 6, 0.07); K.box(B.iron, x - 0.12, 7.5, z - 0.5, x + 0.12, 7.75, z + 0.5); }
-  // trees: OSM/LiDAR trees around the building, none on the entrance plaza (tour photo)
-  const trees = data.trees.filter(([x, z]) => Math.hypot(x - C[0], z - C[1]) < 120 && !(x > -668 && z > -172 && z < -86) && !K.inPoly(x, z, RING));
-  return K.finish({ solids: [RING], centre: C, trees, stats: {} });
+  // east entrance plaza (square slabs) + sidewalk strip along Jischke Dr
+  const E_PLAZA = [[-651.4, -92], [cxRoad(-170) - 6.4, -170], [-665.8, -170], [-665.6, -164.1], P2(fE, LE, -REC - 0.5), P2(fE, 0, -REC - 0.5), [-655.3, -128.5], [-660.2, -128.5], [-660.2, -92]];
+  K.fillPoly(B.pave, E_PLAZA, 0.06, 1 / 6); K.fillPoly(F.pave, E_PLAZA, 0.06, 1 / 6);
+  { const sw = [[cxRoad(-60) - 4.8, -60], [cxRoad(-230) - 4.8, -230]]; K.ribbon(B.walk, [[sw[0][0] - 1.0, sw[0][1]], [sw[1][0] - 1.0, sw[1][1]]], 2.2, 0.065, 1 / 4); K.ribbon(B.curb, [[sw[0][0] + 0.2, sw[0][1]], [sw[1][0] + 0.2, sw[1][1]]], 0.3, 0.14, 0.5); }
+  for (const zc of [-130, -145]) { const cx = cxRoad(zc); for (let x = cx - 4.5; x < cx + 4.3; x += 1.2) K.fillPoly(B.mark, [[x, zc - 1.6], [x + 0.6, zc - 1.6], [x + 0.6, zc + 1.6], [x, zc + 1.6]], 0.075, 1); }
+  // planters with junipers + low precast seat walls (east photos)
+  const planter = (x0, z0, x1, z1, hgt = 0.45) => {
+    K.box(B.precast, x0, 0, z0, x1, hgt, z1, 0.5); K.fillPoly(B.mulch, [[x0 + 0.2, z0 + 0.2], [x1 - 0.2, z0 + 0.2], [x1 - 0.2, z1 - 0.2], [x0 + 0.2, z1 - 0.2]], hgt + 0.02, 0.5);
+    for (let z = z0 + 0.8; z < z1 - 0.6; z += 1.1) for (let x = x0 + 0.8; x < x1 - 0.5; x += 1.2) K.shrubs([[x + (K.R() - 0.5) * 0.4, z]], 0.62, 0.7);
+  };
+  for (const r of [[-653.2, -142.2, -650.2, -131.8], [-654.0, -159.5, -650.8, -150]]) planter(...r);
+  for (const [x, z] of [[-656.0, -147], [-657.3, -152]]) K.box(B.precast, x - 0.4, 0, z - 1.6, x + 0.4, 0.46, z + 1.6, 0.5);
+  // SE lawn terrace: grass bed in front of the glazed wing, sloping concrete wall rising to the south (architect "view from southeast")
+  { const xa = -667.0, xb = -660.2, za = -126, zb = -93, hS = 0.95, hN = 0.2, yAt = (z) => hN + ((z - za) / (zb - za)) * (hS - hN);
+    for (let i = 0; i < 6; i++) { const z0 = za + ((zb - za) * i) / 6, z1 = za + ((zb - za) * (i + 1)) / 6; B.lawn.q([xb - 0.3, yAt(z0) - 0.06, z0], [xa, yAt(z0) - 0.06, z0], [xa, yAt(z1) - 0.06, z1], [xb - 0.3, yAt(z1) - 0.06, z1], 1, 1, [[0, z0 / 3], [2.2, z0 / 3], [2.2, z1 / 3], [0, z1 / 3]]); }
+    B.curb.q([xb, 0, za], [xb, 0, zb], [xb, hS, zb], [xb, hN, za], 1, 1); B.curb.q([xb - 0.3, hN, za], [xb - 0.3, hS, zb], [xb - 0.3, 0, zb], [xb - 0.3, 0, za], 1, 1);
+    B.curb.q([xb - 0.3, hN, za], [xb, hN, za], [xb, hS, zb], [xb - 0.3, hS, zb], 1, 1);
+    K.box(B.curb, xa, 0, zb, xb, hS, zb + 0.3, 0.5); K.shrubs([[-664, -97], [-662.5, -99], [-665.5, -101]], 0.6, 0.8);
+  }
+  // west plaza: square-slab paving, roundabout (asphalt ring, raised paved island with curb), north + west legs, accessible stalls on the service drive
+  K.fillPoly(B.pave, W_PLAZA, 0.06, 1 / 6); K.fillPoly(F.pave, W_PLAZA, 0.06, 1 / 6);
+  { const N = 48, ring = (r, i) => [RB[0] + Math.cos((i / N) * 6.2832) * r, RB[1] + Math.sin((i / N) * 6.2832) * r];
+    for (let i = 0; i < N; i++) { const a0 = ring(RB_IN, i), a1 = ring(RB_IN, i + 1), b0 = ring(RB_OUT, i), b1 = ring(RB_OUT, i + 1);
+      for (const bf of [B.asph, F.asph]) bf.q(v3(a0, 0.075), v3(b0, 0.075), v3(b1, 0.075), v3(a1, 0.075), 1, 1, [[a0[0] / 4, a0[1] / 4], [b0[0] / 4, b0[1] / 4], [b1[0] / 4, b1[1] / 4], [a1[0] / 4, a1[1] / 4]]);
+      const c0 = ring(RB_OUT + 0.3, i), c1 = ring(RB_OUT + 0.3, i + 1); B.curb.q(v3(b0, 0.15), v3(c0, 0.15), v3(c1, 0.15), v3(b1, 0.15), 1, 1); K.wallQ(B.curb, b1, b0, 0.07, 0.15);
+      K.wallQ(B.curb, a0, a1, 0.07, 0.2);
+      if (i % 2 === 0) { const m0 = ring(RB_IN + 0.35, i), m1 = ring(RB_IN + 0.35, i + 1), m2 = ring(RB_IN + 0.47, i + 1), m3 = ring(RB_IN + 0.47, i); B.mark.q(v3(m0, 0.08), v3(m1, 0.08), v3(m2, 0.08), v3(m3, 0.08), 1, 1); }
+    }
+    const isl = Array.from({ length: N }, (_, i) => ring(RB_IN, i)); K.fillPoly(B.pave, isl, 0.2, 1 / 6); K.fillPoly(F.pave, isl, 0.2, 1 / 6);
+    K.ribbon(B.asph, [[-795.4, -197], [-798.2, -210], [-800.4, -224], [-801.4, -231]], 8, 0.075, 0.25); K.ribbon(F.asph, [[-795.4, -197], [-801.4, -231]], 8, 0.075, 0.25);
+    K.ribbon(B.asph, [[-810.5, -180], [-842, -180]], 7.4, 0.075, 0.25);
+    for (const [pts, w] of [[[[-792.5, -197.5], [-797.6, -224]], 0.3], [[[-798.6, -197], [-804.8, -228]], 0.3], [[[-810, -176.2], [-842, -176.2]], 0.3], [[[-810, -183.8], [-842, -183.8]], 0.3]]) K.ribbon(B.curb, pts, w, 0.15, 0.5);
+    // accessible stalls + hatched aisles south of the service drive (ortho: blue hatching, z -229..-223 in OSM frame)
+    K.fillPoly(B.asph, [[-793, -229.6], [-751, -229.6], [-751, -223.4], [-793, -223.4]], 0.075, 0.25);
+    for (let x = -792, k = 0; x < -752; x += 2.6, k++) { K.fillPoly(B.mark, [[x - 0.06, -229.6], [x + 0.06, -229.6], [x + 0.06, -223.6], [x - 0.06, -223.6]], 0.08, 1); if (k % 2) for (let z = -229; z < -224; z += 0.9) K.fillPoly(B.bluepaint, [[x + 0.3, z], [x + 2.3, z + 0.6], [x + 2.3, z + 0.75], [x + 0.3, z + 0.15]], 0.08, 1); else K.fillPoly(B.bluepaint, [[x + 0.9, -225.6], [x + 1.7, -225.6], [x + 1.7, -224.8], [x + 0.9, -224.8]], 0.08, 1); }
+    K.ribbon(B.curb, [[-793, -223.2], [-751, -223.2]], 0.3, 0.15, 0.5);
+  }
+  // concrete bench-planters: 0.5 m precast seat block + gravel bed with junipers (west plaza photos), yaw from the ortho
+  const benchPlanter = (x, z, a, len = 6.4) => {
+    const c = Math.cos(a), s = Math.sin(a), at = (u, v) => [x + c * u - s * v, z + s * u + c * v];
+    K.obox(B.precast, x, z, a, len / 2, 0.42, 0.06, 0.5);
+    const g = at(0, 1.25); K.obox(B.curb, g[0], g[1], a, len / 2, 0.85, 0.06, 0.22);
+    K.fillPoly(B.gravel, [at(-len / 2 + 0.1, 0.5), at(len / 2 - 0.1, 0.5), at(len / 2 - 0.1, 2.0), at(-len / 2 + 0.1, 2.0)], 0.225, 1 / 2);
+    for (let u = -len / 2 + 0.9; u < len / 2 - 0.6; u += 1.5) { const p = at(u + (K.R() - 0.5) * 0.5, 1.25 + (K.R() - 0.5) * 0.4); K.shrubs([p], 0.48, 0.55); }
+  };
+  for (const [x, z, a] of [[-797, -183, 0.25], [-786.5, -186, 0.25], [-800.5, -172.5, 0.25], [-790, -175.5, 0.25], [-794, -166.5, 0.25], [-783, -176, 0.25]]) benchPlanter(x, z, a);
+  for (const [x, z, a] of [[-770.5, -199.5, 0.45], [-764, -196, 0.45], [-767.5, -168, 0.3], [-765, -161, 0.3], [-771.5, -154.5, 0.3], [-806.5, -158, 0.3], [-812, -166, 0.35]]) benchPlanter(x, z, a, 5.6);
+  // planting strip along the west curtain wall
+  { const a = [-758.0, -184.0], b = [-752.6, -159.6], d = [b[0] - a[0], b[1] - a[1]], L = Math.hypot(...d), n = [-d[1] / L, d[0] / L]; const off = (p, k) => [p[0] - n[0] * k, p[1] - n[1] * k];
+    K.fillPoly(B.mulch, [off(a, 0.3), off(b, 0.3), off(b, 2.3), off(a, 2.3)], 0.08, 0.5); K.ribbon(B.curb, [off(a, 2.45), off(b, 2.45)], 0.3, 0.2, 0.5);
+    for (let t = 0.04; t < 0.98; t += 0.055) { const p = off([a[0] + d[0] * t, a[1] + d[1] * t], 1.2 + (K.R() - 0.5) * 0.6); K.shrubs([p], 0.5, 0.75); }
+  }
+  // black shoebox poles (photos: tall slim poles on both plazas)
+  const pole = (x, z, h = 7.6, yaw = 0) => { K.cyl(B.iron, x, z, 0.1, 0, h, 8, 0.07); K.cyl(B.iron, x, z, 0.2, 0, 0.5, 8, 0.16); const c = Math.cos(yaw), s = Math.sin(yaw); K.obox(B.iron, x + c * 0.25, z + s * 0.25, yaw, 0.55, 0.16, h - 0.12, h + 0.1); K.obox(B.strip, x + c * 0.3, z + s * 0.3, yaw, 0.42, 0.11, h - 0.13, h - 0.12); };
+  for (const [x, z] of [[-650.9, -100], [-650.9, -122], [-651.1, -165], [-651.3, -185]]) pole(x, z, 7.6, Math.PI);
+  for (const [x, z, a] of [[-791, -199.8, 1.57], [-769.3, -184, 3.14], [-812.6, -178, 0], [-774, -162, 2.5], [-800, -158, 1.0], [-761.5, -150.5, 3.14], [-760, -201, 1.57], [-790, -150.5, -1.57], [-779.8, -201.5, 1.2]]) pole(x, z, 6.8, a);
+  // bike racks + bikes + repair station by the north end of the east plaza (photos: bikes along Jischke Dr)
+  const racks = [], bikes = [];
+  for (let z = -184; z <= -171; z += 1.0) { racks.push([-653.4, z]); if (K.R() < 0.55) bikes.push({ x: -653.35, z, yaw: Math.PI / 2, color: new Color().setHSL(K.R(), 0.45, 0.3) }); }
+  for (let x = -748, i = 0; i < 12; x -= 1.0, i++) { racks.push([x, -207.5, 0]); if (K.R() < 0.5) bikes.push({ x, z: -207.45, yaw: 0, color: new Color().setHSL(K.R(), 0.4, 0.32) }); }
+  for (const [x, z, a = Math.PI / 2] of racks) K.rack(x, z, a);
+  const inst = (proto, items) => {
+    const out = [], Qn = new Quaternion(), Eu = new Euler(), Mx = new Matrix4(), Pv = new Vector3(), Sv = new Vector3();
+    for (const [key, geos] of Object.entries(proto)) {
+      const geo = mergeGeometries(geos.map((g) => { const c = g.index ? g.toNonIndexed() : g.clone(); for (const a of Object.keys(c.attributes)) if (!['position', 'normal', 'uv'].includes(a)) c.deleteAttribute(a); if (!c.attributes.uv) c.setAttribute('uv', new Float32BufferAttribute(new Float32Array(c.attributes.position.count * 2), 2)); return c; }));
+      const m = new InstancedMesh(geo, MATS[key](), items.length); m.castShadow = m.receiveShadow = true;
+      items.forEach((it, i) => { Eu.set(0, it.yaw || 0, 0); Qn.setFromEuler(Eu); Mx.compose(Pv.set(it.x, it.y ?? 0, it.z), Qn, Sv.setScalar(it.s || 1)); m.setMatrixAt(i, Mx); if (key === 'tint') m.setColorAt(i, it.color || new Color(0x884422)); });
+      m.instanceMatrix.needsUpdate = true; out.push(m);
+    }
+    return out;
+  };
+  K.extraNear.add(...inst(PROTO.bike, bikes), ...inst(PROTO.repair, [{ x: -654.9, z: -166.1, yaw: Math.PI / 2 }]), ...inst(PROTO.bin, [{ x: -657.6, z: -133 }, { x: -770, z: -151 }]), ...inst(PROTO.recycle, [{ x: -657.6, z: -134 }]));
+
+  // trees: OSM/LiDAR trees in the module's ground (the loader removes region trees there), none on the entrance plaza or the carriageways
+  const solids = zones.map((z) => ({ poly: z.poly, topY: z.k === 'M' ? ROOF_TOP : z.k === 'S' ? 14.5 : z.h }));
+  const bbs = zones.map((z) => z.poly.reduce((b, [x, zz]) => [Math.min(b[0], x), Math.min(b[1], zz), Math.max(b[2], x), Math.max(b[3], zz)], [1e9, 1e9, -1e9, -1e9]));
+  const clear = [W_PLAZA, E_PLAZA];
+  const ours = (x, z) => bbs.some((b) => x > b[0] - 0.8 && x < b[2] + 0.8 && z > b[1] - 0.8 && z < b[3] + 0.8) || clear.some((c) => K.inPoly(x, z, c));
+  const trees = data.trees.filter(([x, z]) => ours(x, z) && !K.inPoly(x, z, RING) && !K.inPoly(x, z, AQ) && !(x > -668 && z > -172 && z < -86) && !(Math.hypot(x - RB[0], z - RB[1]) > RB_IN - 1 && Math.hypot(x - RB[0], z - RB[1]) < RB_OUT + 1) && !(z > -235 && z < -223 && x > -805 && x < -745));
+  const out = K.finish({ solids, centre: C, trees, stats: {} });
+  out.clear = clear;
+  out.replaces = ['way/128488703', 'way/936947563'];
+  out.view = { x: -622, z: -150, yaw: 1.77 };
+  return out;
 }

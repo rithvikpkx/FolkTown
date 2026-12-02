@@ -81,7 +81,10 @@ const ROADW = { motorway: 11, trunk: 10, primary: 8, secondary: 6.5, tertiary: 5
   primary_link: 4.5, secondary_link: 4.5, tertiary_link: 4, motorway_link: 5, trunk_link: 5, footway: 0.9, path: 0.8, cycleway: 1.1, pedestrian: 2.5, steps: 1, bridleway: 1 };
 const roads = makeIndex(), builds = makeIndex();
 const buildingPolys = [], blockPolys = [], woods = [], scrub = [], houses = [], resRoads = [];
-const osmTrees = [];
+const osmTrees = [], parkWoods = [], openPolys = [];
+// parks that are woodland on the ground but not mapped as natural=wood in OSM (aerials: Happy Hollow is a wooded ravine,
+// Stewart Woods an old-growth woodlot); filled like woods, leaving lawns around shelters, playgrounds and the dog park
+const WOODED_PARKS = /^(Happy Hollow Park|Stewart Woods)$/;
 for (const e of src.elements) {
   const t = e.tags || {};
   if (e.type === 'node') { if (t.natural === 'tree') osmTrees.push(e); continue; }
@@ -101,6 +104,8 @@ for (const e of src.elements) {
     }
     continue;
   }
+  if (WOODED_PARKS.test(t.name || '') && (t.leisure === 'park' || t.leisure === 'nature_reserve')) parkWoods.push(...polysOf(e));
+  if (t.leisure === 'playground' || t.leisure === 'dog_park' || t.leisure === 'picnic_site') openPolys.push(...polysOf(e));
   if (t.natural === 'wood' || t.landuse === 'forest') { woods.push(...polysOf(e)); continue; }
   if (t.natural === 'scrub') { scrub.push(...polysOf(e)); continue; }
   if (t.natural === 'water' || t.waterway === 'riverbank' || t.amenity === 'parking' || t.leisure === 'pitch' || t.leisure === 'track' || t.leisure === 'swimming_pool'
@@ -134,14 +139,14 @@ const nOsm = out.length;
 
 // cls 1: woods
 const WOODS = [['oak', 34], ['maple', 30], ['locust', 10], ['linden', 16], ['spruce', 4], ['pear', 6]];
-function fill(polys, step, jit, keep, cls, mix, s0, s1, roadPad) {
+function fill(polys, step, jit, keep, cls, mix, s0, s1, roadPad, bPad = 2.5, skip = null) {
   let n = 0;
   for (const p of polys) {
     const b = bbox(p.outer);
     for (let x = b.x0 + step * 0.5; x < b.x1; x += step) for (let z = b.z0 + step * 0.5; z < b.z1; z += step) {
       const q = [x + (R() - 0.5) * 2 * jit, z + (R() - 0.5) * 2 * jit];
       if (R() > keep || !pip(q, p.outer) || p.inner.some((h) => pip(q, h))) continue;
-      if (!clearOf(q, roadPad, 2.5) || nearTree(q, step * 0.45)) continue;
+      if (!clearOf(q, roadPad, bPad) || (skip && skip(q)) || nearTree(q, step * 0.45)) continue;
       place(q[0], q[1], pickW(mix), s0 + R() * (s1 - s0), cls); n++;
     }
   }
@@ -203,10 +208,14 @@ for (const h of houses) {
   }
 }
 
+// cls 1 again: wooded parks (after everything else so the other sets keep their random sequence)
+const inOpen = polyIndex(openPolys);
+const nPark = fill(parkWoods, 7.5, 2.8, 0.88, 1, WOODS, 0.95, 1.5, 2.2, 16, (q) => inOpen(q));
+
 const buf = Buffer.alloc(out.length * 8);
 out.forEach(([x, z, sp, s, cls], i) => {
   buf.writeInt16LE(Math.round(x * 4), i * 8); buf.writeInt16LE(Math.round(z * 4), i * 8 + 2);
   buf.writeUInt8(sp, i * 8 + 4); buf.writeUInt8(Math.min(255, Math.round(s * 100)), i * 8 + 5); buf.writeUInt8(cls, i * 8 + 6); buf.writeUInt8((R() * 256) | 0, i * 8 + 7);
 });
 writeFileSync('packages/saltline/public/campus/ctx/veg.bin', buf);
-console.log(JSON.stringify({ total: out.length, osm: nOsm, woods: nWood, scrub: nScrub, street: nStreet, yard: nYard, houses: houses.length, kb: (buf.length / 1024) | 0 }));
+console.log(JSON.stringify({ total: out.length, osm: nOsm, woods: nWood, parkWoods: nPark, scrub: nScrub, street: nStreet, yard: nYard, houses: houses.length, kb: (buf.length / 1024) | 0 }));

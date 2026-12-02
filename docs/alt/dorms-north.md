@@ -1,6 +1,6 @@
 # dorms-north (alt/dorms-north)
 
-Owen, Tarkington, Wiley Hall, Wiley Dining Court, Ford Dining Court, Cary Quadrangle and Hawkins Hall, built to the third-west/WALC bar.
+Owen, Tarkington, Wiley Hall, Wiley Dining Court, Ford Dining Court, Cary Quadrangle, Hawkins Hall and the Purdue Memorial Union with the Union Club Hotel, built to the third-west/WALC bar.
 
 Shared code:
 - `hotspots/lib/alt-dorms-north-hall.js` is the Owen/Tarkington/Wiley hall generator. It covers the wings, the stair towers, the lobby links, the centre block, the annexes and the site helpers.
@@ -30,6 +30,7 @@ All three halls (generator) share the court-side details added after the coordin
 | `ford-dining` | Ford Dining Court | (-468, -535) | (-468, -456.5), yaw 0 (from Stadium Avenue) | 15.4k | 604 |
 | `cary-quad` | Cary Quadrangle | (-330, -562) | (-329.9, -478), yaw 0 (south lawn, facing the gate tower) | 117.6k | 646 |
 | `hawkins` | Hawkins Hall | (205, 497) | (186, 556), yaw -0.42 (from the drop-off drive) | 44.5k | 126 |
+| `union` | Purdue Memorial Union + Union Club Hotel (upgraded, default spawn) | (250, 240) | (251, 342), yaw 0 (front lawn, facing the tower) | 62.8k | 272 far + 1,694 always-drawn masses = 1,966 |
 
 ### Wiley Hall (`wiley`)
 - **Generator:** the hall generator, as the z-mirror of Tarkington. Footprint: GIS 290, snapped to the shared joint at z -306.66.
@@ -108,6 +109,24 @@ All three halls (generator) share the court-side details added after the coordin
 - **Comparison rounds:** (1) massing, canopy and drive vs the Housing photo and the aerial. (2) brick lightened to the orange-salmon of the photo, thicker canopy fascia, thicker white window frames, the island given lawn, mulch and shrubs. (3) island shrub scale; all poses re-shot (photo, canopy, west, lot, aerial, 400 m, far LOD).
 - **Gaps:** no interiors (doors solid); window layout on the north and back faces follows the bay rule, not measured; only one usable eye-level photo was found.
 
+### Purdue Memorial Union + Union Club Hotel (`union`, upgraded)
+- **Scope:** the existing module (`hotspots/union.js`, the default spawn `?at=union`) brought up to the bar. Exterior only. The module is not deferred.
+- **References:** `reference/hifi-v2/exteriors/union/01-08` and their style sheet, `reference/hifi/union/` (Herzog 2016, Delso DD02/DD33, Amerique, postcards), and a new Esri aerial with a 10 m grid (`reference/alt/union/union-aerial-esri-grid.jpg`).
+- **Comparison rounds:**
+  1. Against photos 07 and 08: the south-west limestone porch with its balustrade, the pergola and the terrace planters. The north court is now herringbone brick with bollards and café tables, and the rear Great Hall windows are tall gridded units.
+  2. Against photo 01 and the aerial: cross gables and dormers on the south roofs, and the east terrace with umbrellas. The site layer (pavers, mulch, curbs, props) is now draped on the terrain. The loader lifts this sprawling module by one median, so the layer is draped against `heightAt - median`, clamped to ±1.5 m. Nothing floats or sinks on the slope.
+  3. Against photos 01 and 03 (east wing, front bay, door): east of the tower the hall windows became the real sequence of basement pairs on a limestone base, round-arched three-light windows and small square windows under the eave. The front-high bay gets the same arched windows over a stone base. The main doors are now warm taupe with raised panels, and the step lamps are five-globe candelabra like the real ones.
+- **Load time** (`SALT=1 WALK=1 tools/alt-world-perf.mjs union`, two runs each on a busy shared machine):
+  - Baseline (integration `union.js`): ready 9,358 / 7,229 ms. The union build was under 81 / 26 ms, too small to make the slowest-twelve list.
+  - After: ready 9,925 / 6,485 ms, union build 49 / 35 ms.
+  - The page is flat within noise. The module costs about 10 to 20 ms more to build.
+- **Tris:** 62.8k near (budget 150k). The far LOD is 272 tris plus 1,694 always-drawn masses (roofs, tower, porte-cochère), 1,966 in total, beyond 230 m.
+- **Gaps:**
+  - The tower's upper stone bands are fewer and thicker than the real thin, close-set bands.
+  - The relief statues on the tower piers are flat panels.
+  - The west wing west of the tower keeps the older tall gridded hall windows. It is mostly hidden by the porch and pergola from the lawn.
+  - The north service court roofs are simple boxes.
+
 ## Assets
 
 No new external files were added by this team so far. All textures are already in the repo and recorded in `docs/assets.md`:
@@ -125,3 +144,5 @@ Reference photographs are used for comparison only and are not shipped. The sour
 - `reference/alt/ford/sources.txt`: Scholer Corporation, Flickr (woody86, studentlifeatpurdue), Purdue Exponent, Esri. All needs-clearance.
 - `reference/alt/cary-quad/sources.txt`: Purdue Exponent, Flickr, Purdue Housing, Esri. Needs-clearance unless marked otherwise there.
 - `reference/alt/hawkins/sources.txt`: Purdue Housing hero photo (housing.purdue.edu) and Esri World Imagery aerial. Both needs-clearance.
+- `reference/alt/union/sources.txt`: Esri aerial (needs-clearance) and the repo's existing Union photos: Herzog CC BY 4.0, Delso CC BY-SA 4.0, Amerique CC BY 3.0, Junkyardsparkle postcards public domain, and the Flickr and Street View frames (needs-clearance).
+- The Union textures are unchanged and already recorded in `docs/assets.md`. The new door, limestone-base and lamp details reuse existing materials or flat colours.

@@ -32,7 +32,7 @@ const BAYS = [
   { id: 'west-pavilion', x0: 196.5, z0: 234, x1: 210.5, z1: 246.5, h: 14.8, omit: null, style: 'pavilion' },
   { id: 'west-bay', x0: 196.9, z0: 281.9, x1: 201.2, z1: 287.1, h: 6.2, omit: [1, 0] },
   { id: 'front-low', x0: 201.2, z0: 297, x1: 226.5, z1: 301.6, h: 3.6, omit: [0, -1], rows: 'porch', walls: 'stone', balustrade: true }, // photo 07: limestone porch, glazed doors, balustrade
-  { id: 'front-high', x0: 226.5, z0: 297, x1: 243.8, z1: 301.6, h: 7.6, omit: [0, -1], rows: 'arcade' },
+  { id: 'front-high', x0: 226.5, z0: 297, x1: 243.8, z1: 301.6, h: 7.6, omit: [0, -1], rows: 'tallArch', stoneBase: 1.55 },
   { id: 'tower', x0: 243.8, z0: 286, x1: 258, z1: 301.5, h: 21.5, omit: null, style: 'tower' },
   { id: 'se-bay-2', x0: 273.7, z0: 296.5, x1: 283.4, z1: 301.4, h: 4.6, omit: [0, -1] },
 ];
@@ -102,7 +102,8 @@ function materials() {
     // top-down orthophoto: the plateau membrane is light grey-white, the north strip and the Union Club flats dark grey
     flat: std({ map: membraneTexture('#a09f9a', '120,120,117', '180,180,176', 0.16, 32), roughness: 0.95 }), // alt/dorms-north: light grey with lap seams every 1 m (was near-white glare from the air)
     pave: std({ map: paverTexture(), roughness: 0.92 }), paveh: std({ map: herringTexture(), roughness: 0.92 }), farstone: std({ color: 0x9f9480, roughness: 0.9 }), mulch: std({ map: mulchTexture(), roughness: 1 }), flatd: std({ map: membraneTexture('#4a4d52', '20,22,24', '95,98,102'), roughness: 0.95 }),
-    dark: std({ color: 0x3a332d, roughness: 0.75 }), frame: std({ color: 0xd8cfb8, roughness: 0.55 }), wood: std({ color: 0x4a3324, roughness: 0.6 }), deck: std({ color: 0x9c7650, roughness: 0.9 }),
+    dark: std({ color: 0x3a332d, roughness: 0.75 }), door: std({ color: 0xb3a68f, roughness: 0.6 }), // alt/dorms-north: warm putty-taupe doors (photos 03 / wc)
+    frame: std({ color: 0xd8cfb8, roughness: 0.55 }), wood: std({ color: 0x4a3324, roughness: 0.6 }), deck: std({ color: 0x9c7650, roughness: 0.9 }),
     plate: std({ color: 0x2b3640, roughness: 0.6, metalness: 0.3 }), steel: std({ color: 0x777a7e, roughness: 0.4, metalness: 0.7 }), copper: std({ color: 0x5f8c78, roughness: 0.6, metalness: 0.4 }),
     glass: std({ vertexColors: true, color: 0xffffff, roughness: 0.05, metalness: 0.4, envMapIntensity: 0.9 }),
   };
@@ -113,7 +114,7 @@ export async function build(G, zone) {
   const bk = (k, mat, colored, sx = 1, sy = 1) => { if (!buckets.has(k)) { const b = new Bucket(mat, colored); b.sx = sx; b.sy = sy; buckets.set(k, b); } return buckets.get(k); };
   const W = bk('brick', M.brick, true, 1 / 3.6, 1 / 3.6), S = bk('stone', M.stone, false, 0.5, 0.5), SL = bk('slate', M.slate), FL = bk('flat', M.flat, false, 0.25, 0.25), CS = bk('cstone', M.stone, false, 0.5, 0.5),
     DK = bk('dark', M.dark), FR = bk('frame', M.frame), PL = bk('plate', M.plate), GL = bk('glass', M.glass, true), WD = bk('wood', M.wood), ST = bk('steel', M.steel), CU = bk('copper', M.copper), FW = bk('far', M.far), CW = bk('cbrick', M.brick, true, 1 / 3.6, 1 / 3.6),
-    FD = bk('flatd', M.flatd, false, 0.25, 0.25), HG = bk('hedge', M.hedge), DE = bk('deck', M.deck), SC = bk('slatec', M.slatec);
+    FD = bk('flatd', M.flatd, false, 0.25, 0.25), HG = bk('hedge', M.hedge), DE = bk('deck', M.deck), SC = bk('slatec', M.slatec), DR = bk('door', M.door);
   // alt/dorms-north: ground cover (pavers, mulch) and the far-only masses (frontispiece, porte-cochere, gables, court walls); every 'far*' bucket is drawn only beyond FAR
   const PV = bk('pave', M.pave, false, 0.5, 0.5), MU = bk('mulch', M.mulch, false, 0.5, 0.5), FS = bk('farstone', M.farstone), CB = bk('curb', M.stone, false, 0.5, 0.5), PH = bk('paveh', M.paveh, false, 0.5, 0.5);
   const ROOT = new Set(['slate', 'slatec', 'flat', 'flatd', 'pave', 'paveh', 'mulch']), far = new Group(), near = new Group(), root = new Group(), rect = [];
@@ -128,7 +129,9 @@ export async function build(G, zone) {
     const P = (u, y, o = 0) => [a[0] + ux * u + nx * o, y, a[1] + uz * u + nz * o];
     const uvf = (B, u, y) => [(u + uo) * B.sx, y * B.sy];
     const face = (B, u0, y0, u1, y1, o = 0, col) => B.q(P(u0, y0, o), P(u0, y1, o), P(u1, y1, o), P(u1, y0, o), col, [[u0, y0], [u0, y1], [u1, y1], [u1, y0]].map(([u, y]) => uvf(B, u, y)));
-    const wall = (u0, y0, u1, y1, o = 0) => { if (u1 - u0 > 0.02 && y1 - y0 > 0.02) face(st.stoneWalls ? S : W, u0, y0, u1, y1, o, tint()); };
+    const wall = (u0, y0, u1, y1, o = 0) => { if (!(u1 - u0 > 0.02 && y1 - y0 > 0.02)) return; const sb = st.stoneBase || 0; // alt/dorms-north: stoneBase = limestone base course (photos 01 / wc: basement windows in a buff stone band)
+      if (sb > y0 && !st.stoneWalls) { const ym = Math.min(sb, y1); face(S, u0, y0, u1, ym, o); if (y1 > sb + 0.02) face(W, u0, sb, u1, y1, o, tint()); return; }
+      face(st.stoneWalls ? S : W, u0, y0, u1, y1, o, tint()); };
     const bar = (B, u0, y0, u1, y1, o, d) => {
       face(B, u0, y0, u1, y1, o + d);
       B.q(P(u0, y0, o), P(u0, y1, o), P(u0, y1, o + d), P(u0, y0, o + d)); B.q(P(u1, y0, o + d), P(u1, y1, o + d), P(u1, y1, o), P(u1, y0, o)); B.q(P(u0, y1, o + d), P(u1, y1, o + d), P(u1, y1, o), P(u0, y1, o));
@@ -194,6 +197,10 @@ export async function build(G, zone) {
     hall: (L, b, t) => [pitchRow(L, 5.2, 3.4, b + 1.5, b + 6.3, { cols: 3, rows: 4 })],
     // alt/dorms-north, photo 08 (north face of the Great Hall wing): short 3-light ground-floor windows, stone belt at 3.0, tall 3-light hall windows with a transom above
     hallRear: (L, b, t) => [pitchRow(L, 5.2, 3.4, b + 0.95, b + 2.55, { cols: 3, rows: 2 }), pitchRow(L, 5.2, 3.4, b + 3.45, b + 7.45, { cols: 3, rows: 4 })],
+    // alt/dorms-north, photos 01 / wc (south front): basement pairs in the limestone base, round-arched 3-light windows, paired squares under the eave
+    south: (L, b, t) => [pitchRow(L, 4.6, 1.9, b + 0.35, b + 1.2, { cols: 2, rows: 1 }), pitchRow(L, 4.6, 2.4, b + 2.1, b + 5.7, { cols: 3, rows: 3, arch: true }), pitchRow(L, 4.6, 1.9, b + 6.3, b + 7.6, { cols: 2, rows: 2 })],
+    // front-high bay west of the tower (photo 01 left, wc): basement pairs, then tall round-arched 3-light windows to 6.9 m
+    tallArch: (L, b, t) => [pitchRow(L, 4.3, 1.9, b + 0.35, b + 1.2, { cols: 2, rows: 1 }), pitchRow(L, 4.3, 2.5, b + 1.95, b + 6.9, { cols: 3, rows: 4, arch: true })],
     punched: (L, b, t) => [pitchRow(L, 3.6, 1.5, b + 1.0, b + 3.4, { cols: 2, rows: 3 }), pitchRow(L, 3.6, 1.5, b + 5.3, b + 7.5, { cols: 2, rows: 3 })],
     arcade: (L, b, t) => [pitchRow(L, 3.6, 1.5, b + 1.2, b + 4.4, { cols: 2, rows: 3, arch: true }), pitchRow(L, 3.6, 1.5, b + 5.4, b + 7.6, { cols: 2, rows: 3 })],
     pavilion: (L, b, t) => [pitchRow(L, 3.2, 1.2, b + 1.1, Math.min(b + 2.9, t - 0.9), { cols: 2, rows: 2 })],
@@ -250,6 +257,13 @@ export async function build(G, zone) {
     // measured layouts on every face: the north wing's 3-light hall windows (long faces) or the east gable's arched triple + pairs (east and short faces)
     const east = nx > 0.9 && a[0] > 290, hall = !east && L >= 20, style = hall ? 'hall' : 'east';
     const rear = hall && -dx / L < -0.9; // north-facing long face (photo 08)
+    if (hall && -dx / L > 0.9 && a[0] > 258.5 && b[0] < 257.5) { // alt/dorms-north: south front, split at the tower; east of it the photo-01 rhythm (basement pairs, arches, squares)
+      const m = [258, a[1]], SE = [273.7, 283.4]; // se-bay-2 stands in front of u 13..23: drop the lower rows there
+      const southRows = (L2) => STYLES.south(L2, 0, EAVE).map((r, k) => (k < 2 ? { ...r, wins: r.wins.filter((w) => a[0] - w.u1 > SE[1] + 0.4 || a[0] - w.u0 < SE[0] - 0.4) } : r));
+      facade(a, m, 0, EAVE, { rows: southRows, belts: [1.55], stoneBase: 1.55, dormers: true, dormerPitch: 13.1 });
+      facade(m, b, 0, EAVE, { rows: STYLES.hall, belts: [6.6], dormers: true, dormerPitch: 13.1 });
+      coverage.push([`main edge ${i} south (split at the tower)`, L.toFixed(1)]); return;
+    }
     facade(a, b, 0, EAVE, { rows: rear ? STYLES.hallRear : hall ? STYLES.hall : east ? EASTROWS : PAIRS, belts: rear ? [3.0] : hall ? [6.6] : [], dormers: true, dormerPitch: 13.1 });
     coverage.push([`main edge ${i} ${style}${east ? ' (east gable, measured)' : ''}`, L.toFixed(1)]);
   });
@@ -261,7 +275,7 @@ export async function build(G, zone) {
       const b = Rb[(i + 1) % Rb.length], dx = b[0] - a[0], dz = b[1] - a[1], L = Math.hypot(dx, dz), nx = dz / L, nz = -dx / L;
       if ([bay.omit, bay.omit2].some((o) => o && Math.abs(nx - o[0]) < 0.1 && Math.abs(nz - o[1]) < 0.1)) return;
       const rows = isTower ? null : bay.rows ? STYLES[bay.rows] : bay.h > 10 ? (L2) => [...SIDE(L2), ...up(SIDE(L2), 8.3)] : bay.h >= 8 ? (L2) => (L2 >= 20 ? STYLES.hall(L2, 0, 8.2) : PAIRS(L2)) : STYLES.pavilion;
-      facade(a, b, 0, bay.h, { rows, belts: isTower ? TBELTS : bay.h > 10 ? [8.4] : bay.h >= 8 && L >= 20 ? [6.6] : [], cornice: true, stoneWalls: bay.walls === 'stone' });
+      facade(a, b, 0, bay.h, { rows, belts: isTower ? TBELTS : bay.stoneBase ? [bay.stoneBase] : bay.h > 10 ? [8.4] : bay.h >= 8 && L >= 20 ? [6.6] : [], cornice: true, stoneWalls: bay.walls === 'stone', stoneBase: bay.stoneBase });
     });
     cap(FL, Rb, bay.h);
     if (!isTower && !bay.balustrade) for (let i = 0; i < Rb.length; i++) { const j = (i + 1) % Rb.length; CW.q([Rb[i][0], bay.h, Rb[i][1]], [Rb[i][0], bay.h + 0.6, Rb[i][1]], [Rb[j][0], bay.h + 0.6, Rb[j][1]], [Rb[j][0], bay.h, Rb[j][1]], tint(), [[0, 0], [0, 0.6], [3, 0.6], [3, 0]]); }
@@ -303,7 +317,7 @@ export async function build(G, zone) {
     cap(FD, Rb, h); for (let i = 0; i < Rb.length; i++) { const j = (i + 1) % Rb.length; CW.q([Rb[i][0], h, Rb[i][1]], [Rb[i][0], h + 0.5, Rb[i][1]], [Rb[j][0], h + 0.5, Rb[j][1]], [Rb[j][0], h, Rb[j][1]], tint(), [[0, 0], [0, 0.5], [3, 0.5], [3, 0]]); }
   }
 
-  const FEAT = featureBuilders({ bk, S, CS, DK, WD, GL, PL, ST, CU, CW, FL, FR, glassCol, tint, SL, W, FD, HG, DE, M, FW, FS, PV, MU, CB, PH });
+  const FEAT = featureBuilders({ DR, bk, S, CS, DK, WD, GL, PL, ST, CU, CW, FL, FR, glassCol, tint, SL, W, FD, HG, DE, M, FW, FS, PV, MU, CB, PH });
   FEAT.tower(); FEAT.frontispiece(); FEAT.hedge(); FEAT.westPavilion(); FEAT.court(); FEAT.roofStuff(); FEAT.porte();
   FEAT.porch(); FEAT.gables(); FEAT.grounds(); FEAT.farMasses();
 
@@ -358,7 +372,7 @@ function capHoles(B, r, holes, y) {
 
 // ---------- hand-built features: tower, frontispiece with steps, PURDUE hedge, west pavilion entrance, plateau court, roof stuff, porte-cochere, props ----------
 function featureBuilders(K) {
-  const { S, CS, DK, WD, GL, PL, ST, CU, CW, FL, FR, glassCol, tint, SL, W, FD, HG, DE, M, FW, FS, PV, MU, CB, PH } = K, tri = (B, a, b, c, col) => B.q(a, b, c, c, col);
+  const { DR, S, CS, DK, WD, GL, PL, ST, CU, CW, FL, FR, glassCol, tint, SL, W, FD, HG, DE, M, FW, FS, PV, MU, CB, PH } = K, tri = (B, a, b, c, col) => B.q(a, b, c, c, col);
   const shrubs = [], clear = [], site = [], rectP = (x0, z0, x1, z1) => [[x0, z0], [x1, z0], [x1, z1], [x0, z1]];
   const box = (B, x0, y0, z0, x1, y1, z1) => {
     const sx = B.sx || 0.5, sy = B.sy || 0.5;
@@ -441,7 +455,7 @@ function featureBuilders(K) {
       for (let i = 0; i + 1 < D.pts.length; i++) { const [x0, y0] = D.pts[i], [x1, y1] = D.pts[i + 1], z = zP + 0.09; CS.q([x0, y0 + 0.08, z], [x1, y1 + 0.08, z], [x1, y1 + 0.34, z], [x0, y0 + 0.34, z]); CS.q([x0, y0 + 0.34, z], [x1, y1 + 0.34, z], [x1, y1 + 0.34, zP], [x0, y0 + 0.34, zP]); } // hood mould
       for (const x of [249.0, 252.9]) box(CS, x - 0.2, 3.7, zP, x + 0.2, 4.42, zP + 0.1); // label stops
       fz(CS, pL, 1.0, 249.0, 6.0, zP); fz(CS, 252.9, 1.0, pR, 6.0, zP); spandrel(CS, D.pts, 6.0, zP);
-      for (let i = 0; i < 4; i++) { const a = 249.0 + i * 0.975; box(WD, a + 0.03, 1.0, D.zb, a + 0.945, 4.25, D.zb + 0.08); fz(GL, a + 0.25, 3.0, a + 0.72, 3.75, D.zb + 0.1, [0.07, 0.1, 0.12]); box(ST, a + (i % 2 ? 0.08 : 0.8), 2.1, D.zb + 0.08, a + (i % 2 ? 0.14 : 0.86), 2.6, D.zb + 0.14); }
+      for (let i = 0; i < 4; i++) { const a = 249.0 + i * 0.975; box(DR, a + 0.03, 1.0, D.zb, a + 0.945, 4.25, D.zb + 0.08); box(DR, a + 0.12, 1.25, D.zb + 0.08, a + 0.855, 2.6, D.zb + 0.11); fz(GL, a + 0.25, 3.0, a + 0.72, 3.75, D.zb + 0.1, [0.07, 0.1, 0.12]); box(ST, a + (i % 2 ? 0.08 : 0.8), 2.1, D.zb + 0.08, a + (i % 2 ? 0.14 : 0.86), 2.6, D.zb + 0.14); }
       PL.q([249.0, 4.3, D.zb], [252.9, 4.3, D.zb], [252.9, 4.3, D.zb], [249.0, 4.3, D.zb]);
       for (let i = 0; i + 1 < D.pts.length; i++) { const [x0, y0] = D.pts[i], [x1, y1] = D.pts[i + 1]; tri(GL, [x0, Math.max(4.3, y0 - 0.04), D.zb + 0.02], [xc, 4.3, D.zb + 0.02], [x1, Math.max(4.3, y1 - 0.04), D.zb + 0.02], [0.12, 0.16, 0.17]); }
       box(FR, 249.0, 4.25, D.zb, 252.9, 4.38, D.zb + 0.1); for (const x of [249.6, 250.3, 250.95, 251.6, 252.3]) box(FR, x - 0.035, 4.3, D.zb + 0.02, x + 0.035, 4.3 + archY('tudor', (x - xc) / 1.95, 1.5) - 0.05, D.zb + 0.08);
@@ -600,7 +614,7 @@ function featureBuilders(K) {
       // three-globe cast-iron lamps on the step pedestals (tour photo / DD02): fluted post, cross arm, two side globes, top globe
       const post = new CylinderGeometry(0.07, 0.11, 2.9, 10).translate(0, 1.45, 0), base = new CylinderGeometry(0.2, 0.25, 0.35, 10).translate(0, 0.17, 0), arm = new BoxGeometry(0.95, 0.06, 0.06).translate(0, 2.35, 0);
       const g1 = new SphereGeometry(0.27, 14, 10), g2 = new SphereGeometry(0.2, 12, 8), cup = new CylinderGeometry(0.1, 0.06, 0.18, 8);
-      for (const [x, z] of [[247.25, 308.9], [254.65, 308.9]]) { add(base, dark, x, 1.75, z); add(post, dark, x, 1.75, z); add(arm, dark, x, 1.75, z); add(g1, lamp, x, 4.97, z); add(cup, dark, x, 4.67, z); for (const s of [-1, 1]) { add(g2, lamp, x + s * 0.45, 4.34, z); add(cup, dark, x + s * 0.45, 4.12, z); } }
+      for (const [x, z] of [[247.25, 308.9], [254.65, 308.9]]) { add(base, dark, x, 1.75, z); add(post, dark, x, 1.75, z); add(arm, dark, x, 1.75, z); add(g1, lamp, x, 4.97, z); add(cup, dark, x, 4.67, z); add(arm, dark, x, 1.75, z, 0, Math.PI / 2, 0); for (const s of [-1, 1]) { add(g2, lamp, x + s * 0.45, 4.34, z); add(cup, dark, x + s * 0.45, 4.12, z); add(g2, lamp, x, 4.34, z + s * 0.45); add(cup, dark, x, 4.12, z + s * 0.45); } } // alt/dorms-north: 5-globe candelabra (photo 03)
       const pole = new CylinderGeometry(0.05, 0.08, 4.2, 8).translate(0, 2.1, 0), glob = new SphereGeometry(0.2, 10, 8).translate(0, 4.4, 0), cone = new ConeGeometry(0.2, 0.3, 8).translate(0, 4.7, 0);
       for (const [x, z, sp] of [[236, 303.2, 1], [210, 303.2, 1], [309.6, 249.0], [309.6, 266.5]]) { tgt = sp ? sbins : bins; for (const [geo, mat] of [[pole, dark], [glob, lamp], [cone, dark]]) add(geo, mat, x, 0, z); } tgt = bins;
       // porte-cochere flags (DD33): Purdue (south), United States (centre, above the gable), Indiana (north), on poles leaning out from the east face

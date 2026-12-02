@@ -1,0 +1,7 @@
+{
+ "dw-ag-smith-a": { "h": "smith", "cam": "-229.5,1.6,388.5,-238.5,3.2,401.5", "fov": 72, "size": 900 },
+ "dw-ag-smith-b": { "h": "smith", "cam": "-266,1.7,366,-233,5.5,404", "fov": 50, "size": 900, "q": "&notrees=1" },
+ "dw-ag-smith-c": { "h": "smith", "cam": "-185,90,355,-238,0,428", "fov": 55, "size": 900 },
+ "dw-ag-smith-d": { "h": "smith", "cam": "-300,45,500,-238,0,428", "fov": 55, "size": 900 },
+ "dw-ag-smith-far": { "h": "smith", "cam": "-236,40,30,-236,8,428", "fov": 40, "size": 900 }
+}

@@ -1,0 +1,5 @@
+# west group (Smith, Biochemistry, Hansen) comparison shots: out-name | photo | render
+smith-front | reference/alt/smith/cb211-0.jpg | tools/shots/hs-dw-ag-smith-a.png
+smith-nw | reference/alt/smith/cb211-3.jpg | tools/shots/hs-dw-ag-smith-b.png
+smith-aerial | - | tools/shots/hs-dw-ag-smith-d.png
+smith-far | - | tools/shots/hs-dw-ag-smith-far.png

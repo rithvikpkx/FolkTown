@@ -290,7 +290,13 @@ export function buildTrees(zone, opts = {}) {
   if (vegMode.walk || TR) {
     const src = zone.trees?.length ? 'trees' : 'props';
     const g = buildWalkTrees(TR ? { ...zone, [src]: (zone[src] ?? []).map((t) => ({ ...t, y: yAt(t) })) } : zone);
-    if (TR && opts.context !== false) loadContextTrees(zone, zone[src] ?? [], opts).then((list) => { g.addTrees(list.map((t) => ({ ...t, y: yAt(t) }))); }).catch((e) => console.warn('[veg] context trees', e));
+    if (TR && opts.context !== false) {
+      loadContextTrees(zone, zone[src] ?? [], opts).then((list) => { g.addTrees(list.map((t) => ({ ...t, y: yAt(t) }))); }).catch((e) => console.warn('[veg] context trees', e));
+      // landscape furniture (fences, hedges, walls, golf flags, field goals/nets, playgrounds, towers): team context, ctx-landscape.js
+      if (!/[?&]land=0/.test(location.search)) import('./env/ctx-landscape.js').then((L) => L.buildLandscape(zone, { terrain: TR, covers: opts.covers, y0 })).then((land) => {
+        g.add(land); const up = g.update; g.update = (camera) => { up(camera); land.update(camera); }; g.land = land.stats;
+      }).catch((e) => console.error('[veg] landscape', e));
+    }
     return g;
   }
   const src = zone.trees?.length ? zone.trees : zone.props ?? [];

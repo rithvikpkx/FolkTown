@@ -67,6 +67,46 @@ facades for A/B).
   the near radius, so the whole extent's trees draw in a handful of calls. API unchanged
   for the hotspots that call it.
 
+## Coordinator feedback round (READY 3)
+
+* Season: new default `late` (summer green, leaf 0.06, dry 0.12) in `env/season.js`.
+  Every species has a green `late` palette; autumn accents are rare (20% of maples and
+  15% of honey locusts carry orange/red/yellow), bare trees about 1.5%.
+* Impostors: the atlas is now drawn in code as shaded canopies (dark silhouette mass plus
+  46 radial-gradient lobes lit from the upper left, ragged rim clumps, speckle; spruces as
+  10 drooping tiers), plus a ground-shade column. Each leafed impostor also emits a flat
+  ground-shade quad offset along the sun direction (found from the scene's shadow casting
+  light), so trees read as volumes with shadows from the air. Shader `ctx_tree_impostor_v3`
+  collapses impostors around the CPU LOD centre (`uLod`) rather than the render camera, so
+  aerial shots no longer leave holes.
+* Brick: the medium tier palette is darker red-brown with variation (11 tones), terra
+  cotta muted, the aerial photo colour blend reduced. Flat-roofed brick buildings over
+  5.5 m (collegiate, punched, residence, retail, utility) get a projecting limestone
+  cornice band (outer face, soffit and top), on top of the existing window rows and
+  limestone base.
+
+## Landscape (READY 3)
+
+* `tools/alt-context/build-ctx-land.mjs` bakes `public/campus/ctx/land.json` from the
+  cached OSM extent: 92 fences (77 chain link, 2 metal, 13 rail), 17 hedges, 19 walls
+  (12 limestone garden walls, 7 concrete retaining), 35 golf holes, 13 playgrounds, 7
+  towers.
+* `env/ctx-landscape.js` (loaded by `vegetation.js` after the trees; `?land=0` skips it)
+  builds per 256 m chunk and material merged meshes with distance culling (solid 700 m,
+  chain link 260 m, pickets 200 m, nets 220 m, hedges 800 m, paint 450 m):
+  * fences: chain link 1.9 m with posts every 3 m and top rail (dithered alpha mesh), black
+    metal pickets, post-and-rail; hedges swept 0.9 x 1.25 m with a leaf texture; walls.
+  * golf: flags on every pin (and green centroids with no pin), tee markers, ball washer,
+    hole sign.
+  * fields from the zone's `fields` by sport: soccer goals with nets (oversize or
+    untagged big pitches are tiled into marked 100 x 64 m pitches with goals), football
+    goalposts, baseball/softball backstop arcs and dugouts at the home corner, tennis nets
+    per court plus a 3 m perimeter fence on small court groups, basketball hoops,
+    volleyball nets.
+  * playgrounds (deck tower with pyramid roof, slide, swings), water towers (42 m), lattice
+    masts (45 m), brick chimneys (55 m).
+  * Probe at spawn: 117 meshes, 63k triangles total, all culled by chunk distance.
+
 ## Look rounds
 
 * Round 1: grey boxes replaced; palette too uniform. Round 2: NE houses read well, hip
@@ -75,8 +115,18 @@ facades for A/B).
   respaced), bare trees invisible from the air (twig stipple in the impostor atlas).
   Round 4 (`r4-*.jpg`): church spires, NE street and yard trees dense, impostor forest at
   range, all poses error free.
+  Round 5 (`r5-*`, `r5b-*`, full extent after world's zone): aerial trees green with few
+  accents, shaded impostors, darker brick. Round 6 (`r6-*`): tennis fences, IM soccer goals,
+  golf flags, baseball backstops/dugouts, water tower all render at the right places;
+  street trees in leaf.
 
-## Stats (today's zone, 466 colliders)
+## Stats (full extent, after world's zone, 5.4k buildings)
+
+* Context meshes 325, 548k triangles (massing + trees + landscape); whole frame at the
+  aerial poses 3.1 to 3.7 M triangles, 600 to 800 draw calls (all teams). Landscape 63k
+  triangles in 117 chunk meshes. Trees: 20,947 in the zone after filtering.
+
+## Stats (READY 1, original zone, 466 colliders)
 
 * 466 zone colliders, all non-hero ones rebuilt: 37 merged meshes (one draw each, one
   material), 43,670 triangles in total for the medium tier (walls are one quad per edge; all
@@ -102,9 +152,11 @@ facades for A/B).
   Street View photos.
 * Retail has storefronts and awnings but no signs. Today's zone has little State St
   retail; the extended zone brings it.
-* Landscape modules (golf flags and bunker lips, cart paths, fields furniture, farmland
-  rows, Horticulture and Pickett Park detail, hedges, fences) are next, on world's extended
-  zone.
+* Landscape still to do: baseball infield skins/mounds/bases (world draws outlines only),
+  farmland rows and windbreaks in the SW, Horticulture and Pickett Park detail, golf bunker
+  lips (OSM has no cart paths), foundation shrubs. Landscape furniture has no collision.
+* Whole-map triangle count (3.7 M at aerial) needs a far LOD / culling pass on the context
+  massing to be safe for M1 45 fps.
 
 ## Assets
 
@@ -118,4 +170,4 @@ facades for A/B).
 | CorrugatedSteel007A | https://ambientcg.com/view?id=CorrugatedSteel007A | ambientCG (Lennart Demes) | CC0 |
 | RoofingTiles003 | https://ambientcg.com/view?id=RoofingTiles003 | ambientCG (Lennart Demes) | CC0 |
 | Concrete031 | https://ambientcg.com/view?id=Concrete031 | ambientCG (Lennart Demes) | CC0 |
-| Building footprints and tags, trees, woods, roads (veg bake) | https://overpass-api.de (OpenStreetMap) | OSM contributors | ODbL |
+| Building footprints and tags, trees, woods, roads, barriers, golf, playgrounds, towers (veg and land bakes) | https://overpass-api.de (OpenStreetMap) | OSM contributors | ODbL |

@@ -9,10 +9,10 @@ Tooling: `tools/alt-athletics/world-shots.mjs` renders in-game poses from `tools
 | Building | Module id | World centre | State |
 |---|---|---|---|
 | Ross-Ade Stadium | `ross-ade` | (−368.1, −793.2) | hero built, round 5 |
-| Mackey Arena | `mackey` | (−178.1, −671.3) | existing module, round 1 (dome, view) |
+| Mackey Arena | `mackey` | (−178.1, −671.3) | existing module, round 2 |
 | Brees Academic Center | `brees` | (−212, −760) | built, round 2 |
-| Kozuch / Mollenkopf | `kozuch` | (−230, −930) | built, round 2 |
-| Holloway Gymnasium | | (−161, −693) | queued |
+| Kozuch / Mollenkopf | `kozuch` | (−230, −930) | built, round 3 |
+| Holloway Gymnasium | | (−161, −693) | in `mackey` (east wing) |
 | Lambert Fieldhouse | `lambert` | (−156, −544.5) | built, round 3 |
 
 ## Ross-Ade Stadium (`ross-ade.js`)
@@ -33,11 +33,15 @@ Round 4 (`ath-r6`, coordinator round 4): end-zone lettering checked against p14 
 
 Round 5 (`ath-br2`, coordinator round 5): the whole west street face of the tower (both wings and the centre bump, and the bump side returns) is now charcoal standing-seam metal with ribs every 0.9 m down to a 3.6 m brick plinth; the suite levels show as narrow recessed glass slots instead of pale bands; the Motion P outline is light silver with a blue-grey band and a thin dark keyline round the charcoal fill (p15); far LOD west face charcoal too. Pose `ra-sw-far` (400 m from the south-west).
 
-Gaps so far: board back plain; east light rack should be a lattice truss; approach plazas and stairs along the Wooden Dr climb still basic; tower south end face still pale.
+Round 6 (`ath-k3`): the east light rack is now a lattice truss (horizontal ties at mid height and under the light bar, X bracing in the top bay, diagonals in the mid bay; pose `ra-east-out`).
+
+Gaps so far: board back plain; approach plazas and stairs along the Wooden Dr climb still basic; tower south end face still pale.
 
 ## Mackey Arena (`mackey.js`)
 
-Round 1: dome toned to pale bronze to match the Commons photos; fast travel `view` at the SW plaza facing the Burke entrance (`mk-view`). Further upgrade (SW entrance recess, Holloway massing, slope plinths) queued.
+Round 1: dome toned to pale bronze to match the Commons photos; fast travel `view` at the SW plaza facing the Burke entrance (`mk-view`). 
+
+Round 2 (`ath-mk2`, against Commons 2016_02): the Burke south-west entrance recess now reads dark (deep soffit, dark anodised door frames, dark brick reveals in the portico bays); the 41 m blank west base wall and the other plain base segments got the window rhythm. Holloway Gymnasium is the module's east wing (pose `mk-hol`). Poses `mk-sw-c` (photo angle), `mk-nw`, `mk-air`, `mk-hol`, `mk-far`. The SW plaza paving, bollards and bike racks had been built facing into the arena (the chord across the portico arc flipped the face normal); they now face out, the plaza runs 17 m out and the eight bollards curve along its outer edge as in the photo (`ath-k5`, `mk-sw-top`). Side-by-side `mk-sbs-sw.jpg`; 400 m view `mk-far` from the south-east. Gaps: grass blades draw through hotspot paving (world grass mask, `vegetation.js`); the upper drum brick is a little too red; slope plinths near the SW plaza pad.
 
 ## Lambert Fieldhouse (`lambert.js`)
 
@@ -45,7 +49,7 @@ OSM way 128488701 (`data/athletics-bldgs.json`), flat site at 2.4 m, frame yaw 0
 
 ## Football Performance Complex (`kozuch.js`)
 
-OSM way 128488700 ("Purdue Football Performance Complex"), the L on the 6.6 m pad north-east of Ross-Ade; frame yaw 0.0517 at (−230, −930). Mollenkopf Athletic Center and the Kozuch complex from the purduesports Mollenkopf photo: the three-storey office and locker block in light grey vertical metal panel with two dark ribbon-window bands, the upper one shaded by a projecting top band, dark cap, concrete curb, rooftop air handlers; the low charcoal entrance pavilion on the south with dark red brick piers, brick sill walls, big dark glazing and white MOLLENKOPF / ATHLETIC CENTER caps; the indoor practice field to the north (124 × 55 m) under a light grey gabled metal roof (eave 15 m, ridge 26 m) with a translucent clerestory band and overhead doors on the east gable; a two-storey annex on the west. The stadium side and north side of the pad sit below the surrounding ground, so the walls run down to the lowest edge (plinth) and the hill buries them. Poses `fpc-pc` (photo angle), `fpc-w`, `fpc-air`, `fpc-far` (about 420 m). Gaps: only one reference photo; Kozuch's own facade (2017) is not documented in the references, so it shares the Mollenkopf treatment.
+OSM way 128488700 ("Purdue Football Performance Complex"), the L on the 6.6 m pad north-east of Ross-Ade; frame yaw 0.0517 at (−230, −930). Mollenkopf Athletic Center and the Kozuch complex from the purduesports Mollenkopf photo: the three-storey office and locker block in light grey vertical metal panel with two dark ribbon-window bands, the upper one shaded by a projecting top band, dark cap, concrete curb, rooftop air handlers; the low charcoal entrance pavilion on the south with dark red brick piers, brick sill walls, big dark glazing and white MOLLENKOPF / ATHLETIC CENTER caps; the indoor practice field to the north (124 × 55 m) under a light grey gabled metal roof (eave 15 m, ridge 26 m) with a translucent clerestory band and overhead doors on the east gable; a two-storey annex on the west. The stadium side and north side of the pad sit below the surrounding ground, so the walls run down to the lowest edge (plinth) and the hill buries them. Round 3 (`ath-k3`): the pavilion front sat under an 11 m berm in game, so the module now flattens a 16 m entrance forecourt in front of it (`T.flattenPoly`, concrete paving, cleared of trees) and `fpc-pc` stands on it; west of the pavilion centre the ground belongs to the Boilermaker statue plaza (`props-statue`, lifted on its own), so the court covers the east half. Side-by-side `fpc-sbs-pc.jpg`. Poses `fpc-pc` (photo angle), `fpc-w`, `fpc-air`, `fpc-far` (about 420 m). Gaps: only one reference photo; Kozuch's own facade (2017) is not documented in the references, so it shares the Mollenkopf treatment.
 
 ## Brees Student-Athlete Academic Center (`brees.js`)
 
@@ -53,7 +57,7 @@ OSM way 128488702 on the 4.0 m pad between Mackey (south) and the Football Perfo
 
 ## Shots (`docs/alt/shots/athletics/`)
 
-`ra-sbs-bowl.jpg`, `ra-sbs-tower.jpg`, `ra-sbs-air.jpg` (photo left, game right), `ath-air.jpg` (aerial over Mackey toward Ross-Ade), `ath-uphill-wooden.jpg` (the Wooden Dr climb), `mk-view.jpg` (Mackey fast travel view), `ra-sbs-wall.jpg` (p15 vs the west wall), `lb-sbs-pc.jpg` (Lambert postcard), `fpc-air.jpg`, `br-pc.jpg`, `br-e.jpg`.
+`ra-sbs-bowl.jpg`, `ra-sbs-tower.jpg`, `ra-sbs-air.jpg` (photo left, game right), `ath-air.jpg` (aerial over Mackey toward Ross-Ade), `ath-uphill-wooden.jpg` (the Wooden Dr climb), `mk-view.jpg` (Mackey fast travel view), `ra-sbs-wall.jpg` (p15 vs the west wall), `lb-sbs-pc.jpg` (Lambert postcard), `fpc-air.jpg`, `br-pc.jpg`, `br-e.jpg`, `mk-sbs-sw.jpg` (Commons Mackey 2016_02 vs `mk-sw-c`), `fpc-sbs-pc.jpg` (purduesports Mollenkopf vs `fpc-pc`).
 
 ## Assets
 

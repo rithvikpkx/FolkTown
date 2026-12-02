@@ -101,8 +101,8 @@ export async function build(G, zone) {
     }
     placed += here.length;
   }
-  // hide the whole fleet beyond 1 km (they are small; the far campus never needs them)
+  // hide the whole fleet beyond 700 m from the ramp centre (a few pixels by then; the far campus never needs them)
   const C = lod.centre;
-  group.add(pump((cam) => { const v = Math.hypot(cam.position.x - C[0], cam.position.z - C[1]) < 1000; for (const c of group.children) if (c.isInstancedMesh) c.visible = v; }));
+  group.add(pump((cam) => { const v = Math.hypot(cam.position.x - C[0], cam.position.z - C[1]) < 700; for (const c of group.children) if (c.isInstancedMesh) c.visible = v; }));
   return { id: ID, group, solids, stats: { tris: Math.round(tris), trisFar: 0, draws, placed, models: Object.keys(models) }, terrainAware: true };
 }

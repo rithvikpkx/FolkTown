@@ -1,0 +1,50 @@
+{
+ "dw-agm-air": {
+  "h": "ag-mall",
+  "cam": "-60,110,660,-60,0,565",
+  "fov": 60,
+  "size": 900
+ },
+ "dw-agm-corner": {
+  "h": "ag-mall",
+  "cam": "20,1.7,536,8,5,563",
+  "fov": 70,
+  "size": 900
+ },
+ "dw-agm-drive": {
+  "h": "ag-mall",
+  "cam": "-150,1.7,542,0,2,545",
+  "fov": 60,
+  "size": 900
+ },
+ "dw-agm-plant": {
+  "h": "ag-mall",
+  "cam": "-30,2.2,563,10,3,563",
+  "fov": 65,
+  "size": 900
+ },
+ "dw-agm-white": {
+  "h": "ag-mall",
+  "cam": "-130,2,550,-142,2,563",
+  "fov": 65,
+  "size": 900
+ },
+ "dw-agm-far": {
+  "h": "ag-mall",
+  "cam": "-68,60,980,-68,0,565",
+  "fov": 40,
+  "size": 900
+ },
+ "dw-agm-plant2": {
+  "h": "ag-mall",
+  "cam": "19.5,1.6,549,9,5.5,565",
+  "fov": 60,
+  "size": 900
+ },
+ "dw-agm-hort": {
+  "h": "ag-mall",
+  "cam": "-70,14,606,-82,0,588",
+  "fov": 60,
+  "size": 900
+ }
+}

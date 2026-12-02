@@ -1,0 +1,11 @@
+agad-front | reference/alt/agad/arch96.jpg | tools/shots/hs-dw-ag-agad-front.png
+agad-ne | reference/alt/agad/fl-53919953823.jpg | tools/shots/hs-dw-ag-agad-ne.png
+agad-nw | reference/alt/agad/pb80.jpg | tools/shots/hs-dw-ag-agad-nw.png
+agad-aerial | - | tools/shots/hs-dw-ag-agad-aerial2.png
+agad-far | - | tools/shots/hs-dw-ag-agad-far.png
+pfendler-front | reference/alt/pfendler/fl-9405973252.jpg | tools/shots/hs-dw-ag-pf-front.png
+pfendler-nw | reference/alt/pfendler/arch28.jpg | tools/shots/hs-dw-ag-pf-nw.png
+pfendler-ne | reference/alt/pfendler/pb2553.jpg | tools/shots/hs-dw-ag-pf-ne.png
+pfendler-west | reference/alt/pfendler/fl-6060192390.jpg | tools/shots/hs-dw-ag-pf-west.png
+pfendler-aerial | - | tools/shots/hs-dw-ag-pf-aerialn.png
+pfendler-far | - | tools/shots/hs-dw-ag-pf-far.png

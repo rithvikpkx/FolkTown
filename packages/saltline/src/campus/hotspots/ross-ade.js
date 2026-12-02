@@ -1,0 +1,617 @@
+// Ross-Ade Stadium (1924; 2003 West Tower, 2023 south end zone) — alt/athletics hero.
+// build(G, zone) -> { id, group, terrainAware, solids, floor, clear, replaces, footprints, view, stats }.
+// Built in a local frame aligned with Rohrman Field: origin = field centre, x across the field (east), z along it (south),
+// y = height above the playing surface (group.position.y = Y0, the field's terrain height).
+// The bowl is ONE row table shared by 52 pieces round a faceted rounded rectangle (front wall a 33 x b 64 m, corner r 14 m):
+// every piece draws treads, risers, bench planks, aisle steps, vomitory notches, a fascia / parapet at its rim and its
+// underside soffit (open concourse where the hill is lower than the stands). The terrain under the stands is carved below
+// the treads, the field is flattened. Physics: shooter = one prism per piece-row (steps <= 0.41 m, walkable);
+// walk mode (walk.js ignores solid heights) = a floor(x, z) hook instead. Refs: reference/alt/ross-ade (Commons 2021 aerial
+// by Lectrician2, purduesports.com facility photos). Footprints: OSM ways 614516704, 1193765873, 1122575972, 1095763307-315.
+import { DoubleSide, Group, MeshStandardMaterial } from 'three';
+import { Buf, inPoly, rng, std } from './lib/common.js';
+import { canvasTex, lodPump, sumTris, tube } from './lib/g7-extras-kit.js';
+import {
+  beam, blockText, boxL, brickTex, concreteTex, fillRing, flat4, frame, glassTex, hex, mix, motionP, panelTex, prismL, qn, shade, wall,
+} from './lib/alt-athletics-kit.js';
+import data from './data/ross-ade.json';
+
+const ID = 'ross-ade';
+const F = frame(data.C, data.yaw);
+const D2R = Math.PI / 180;
+const WALK = typeof location !== 'undefined' && /[?&]walk=1/.test(location.search);
+
+// ------------------------------------------------------------------ row table (shared by every piece)
+const CA = 21, NMAX = 64;
+const RH = [], RD = [];
+{ let h = 0.8, d = 0; for (let k = 0; k < NMAX; k++) { if (k) h += Math.min(0.41, 0.33 + 0.0016 * k); d += k === CA ? 2.2 : 0.85; RH[k] = h; RD[k] = d; } }
+const D0 = (k) => (k > 0 ? RD[k - 1] : 0);
+const rowAt = (d) => { let lo = 0, hi = NMAX - 1; while (lo < hi) { const m = (lo + hi) >> 1; if (RD[m] > d) hi = m; else lo = m + 1; } return lo; };
+// stair profile through the tread back edges (soffit = prof - 1.0, terrain carve = prof - 0.8)
+const PROF_K = [0, 6, 12, CA - 1, CA, 30, 40, 50, NMAX - 1];
+const prof = (d) => {
+  if (d <= 0) return 0;
+  let a = [0, 0];
+  for (const k of PROF_K) { const b = [RD[k], RH[k]]; if (d <= b[0]) return a[1] + ((b[1] - a[1]) * (d - a[0])) / (b[0] - a[0]); a = b; }
+  return a[1] + (d - a[0]) * 0.45;
+};
+const TER_N = 44, TER = RH[TER_N - 1]; // west stands end at the Tower club terrace
+const XT = -79.2; // Tower front face (local x)
+
+// ------------------------------------------------------------------ pieces
+const A = 33, B = 64, R0 = 14, OX = 19, OZ = 50;
+const PIECES = [], GROUP = {};
+function side(g, a0, a1, n, N) { const p = { g, A0: a0, A1: a1, n0: n, n1: n, N, corner: false }; return p; }
+function corner(g, ox, oz, f0, f1, N) {
+  const a0 = f0 * D2R, a1 = f1 * D2R, n0 = [Math.cos(a0), Math.sin(a0)], n1 = [Math.cos(a1), Math.sin(a1)];
+  return { g, O: [ox, oz], a0, a1, n0, n1, A0: [ox + R0 * n0[0], oz + R0 * n0[1]], A1: [ox + R0 * n1[0], oz + R0 * n1[1]], N, corner: true };
+}
+{
+  const add = (g, list) => { GROUP[g] = list; list.forEach((p, i) => { p.i = i; p.name = g + i; PIECES.push(p); }); };
+  add('E', Array.from({ length: 10 }, (_, i) => side('E', [A, -50 + 10 * i], [A, -40 + 10 * i], [1, 0], 62)));
+  add('SE', [60, 56, 50, 44, 36, 0].map((N, i) => corner('SE', OX, OZ, 15 * i, 15 * i + 15, N)));
+  add('S', Array.from({ length: 4 }, (_, i) => side('S', [OX - 9.5 * i, B], [OX - 9.5 * (i + 1), B], [0, 1], 28)));
+  add('SW', [0, 30, 34, 38, 41, 44].map((N, i) => corner('SW', -OX, OZ, 90 + 15 * i, 105 + 15 * i, N)));
+  add('W', Array.from({ length: 10 }, (_, i) => side('W', [-A, 50 - 10 * i], [-A, 40 - 10 * i], [-1, 0], TER_N)));
+  add('NW', [44, 50, 56, 56, 56, 56].map((N, i) => corner('NW', -OX, -OZ, 180 + 15 * i, 195 + 15 * i, N)));
+  add('N', Array.from({ length: 4 }, (_, i) => side('N', [-OX + 9.5 * i, -B], [-OX + 9.5 * (i + 1), -B], [0, -1], 56)));
+  add('NE', [56, 56, 58, 60, 62, 62].map((N, i) => corner('NE', OX, -OZ, 270 + 15 * i, 285 + 15 * i, N)));
+  for (const p of PIECES) {
+    p.P = (t, d) => [(p.A0[0] + d * p.n0[0]) * (1 - t) + (p.A1[0] + d * p.n1[0]) * t, (p.A0[1] + d * p.n0[1]) * (1 - t) + (p.A1[1] + d * p.n1[1]) * t];
+    p.L = (d) => { const a = p.P(0, d), b = p.P(1, d); return Math.hypot(b[0] - a[0], b[1] - a[1]); };
+    const L0 = p.L(0); p.u = [(p.A1[0] - p.A0[0]) / L0, (p.A1[1] - p.A0[1]) / L0];
+    p.nm = [(p.n0[0] + p.n1[0]) / 2, (p.n0[1] + p.n1[1]) / 2]; const l = Math.hypot(...p.nm); p.nm = [p.nm[0] / l, p.nm[1] / l];
+    p.terrace = p.g === 'W';
+    p.notches = [];
+  }
+  // vomitories (open notches through rows CA+1..CA+6 onto the cross aisle) and the Tiller Tunnel (NE corner, field level)
+  const vom = (p) => p.notches.push({ hw: 1.8, k0: CA + 1, k1: CA + 6, fy: RH[CA], kind: 'vom' });
+  [0, 2, 4, 6, 8].forEach((i) => vom(GROUP.E[i])); [2, 5, 8].forEach((i) => vom(GROUP.W[i]));
+  [0, 3].forEach((i) => vom(GROUP.N[i])); [1, 4].forEach((i) => { vom(GROUP.NE[i]); vom(GROUP.NW[i]); });
+  GROUP.NE[3].notches.push({ hw: 3.0, k0: 0, k1: 7, fy: 0, kind: 'tunnel' });
+}
+const FIELD_RING = PIECES.map((p) => p.A0);
+
+/** local (x, z) -> { field } | { p, t, d } */
+function locate(x, z) {
+  let p, t, d;
+  if (Math.abs(z) <= 50) {
+    d = Math.abs(x) - A; if (d < 0) return { field: true };
+    if (x > 0) { const i = Math.min(9, Math.max(0, Math.floor((z + 50) / 10))); p = GROUP.E[i]; t = (z + 50 - 10 * i) / 10; }
+    else { const i = Math.min(9, Math.max(0, Math.floor((50 - z) / 10))); p = GROUP.W[i]; t = (50 - z - 10 * i) / 10; }
+  } else if (Math.abs(x) <= OX) {
+    d = Math.abs(z) - B; if (d < 0) return { field: true };
+    if (z > 0) { const i = Math.min(3, Math.max(0, Math.floor((OX - x) / 9.5))); p = GROUP.S[i]; t = (OX - x - 9.5 * i) / 9.5; }
+    else { const i = Math.min(3, Math.max(0, Math.floor((x + OX) / 9.5))); p = GROUP.N[i]; t = (x + OX - 9.5 * i) / 9.5; }
+  } else {
+    const sx = Math.sign(x), sz = Math.sign(z), g = sz > 0 ? (sx > 0 ? 'SE' : 'SW') : (sx > 0 ? 'NE' : 'NW');
+    const ox = sx * OX, oz = sz * OZ; let f = Math.atan2(z - oz, x - ox); if (f < 0) f += Math.PI * 2;
+    const base = { SE: 0, SW: 90, NW: 180, NE: 270 }[g] * D2R;
+    const i = Math.min(5, Math.max(0, Math.floor((f - base) / (15 * D2R)))); p = GROUP[g][i];
+    const m = (p.a0 + p.a1) / 2, half = (p.a1 - p.a0) / 2;
+    d = ((x - ox) * Math.cos(m) + (z - oz) * Math.sin(m)) / Math.cos(half) - R0;
+    if (d < 0) return { field: true };
+    const q0 = p.P(0, d), q1 = p.P(1, d), ex = q1[0] - q0[0], ez = q1[1] - q0[1];
+    t = ((x - q0[0]) * ex + (z - q0[1]) * ez) / (ex * ex + ez * ez);
+  }
+  return { p, t, d };
+}
+function notchAt(p, t, d, k) {
+  for (const n of p.notches) if (k >= n.k0 && k <= n.k1 && Math.abs(t - 0.5) * p.L(d) < n.hw) return n;
+  return null;
+}
+const TERRACE = [[XT, -59.2], [XT, 52.3], [-71.5, 52.3], [-A - RD[TER_N - 1], 50], [-A - RD[TER_N - 1], -50], [-70.5, -59.2]];
+
+// ------------------------------------------------------------------ textures
+const PX = 16;
+function fieldTex() {
+  return canvasTex(66 * PX, 128 * PX, (g, W, H) => {
+    const X = (x) => (x + 33) * PX, Y = (z) => (z + 64) * PX, SL = 24.38, GL = 45.72, EL = 54.86, YD = 0.9144;
+    g.fillStyle = '#3d7a2a'; g.fillRect(0, 0, W, H);
+    for (let i = -14; i < 14; i++) { g.fillStyle = i % 2 ? '#3a7428' : '#468832'; g.fillRect(0, Y(i * 5 * YD), W, 5 * YD * PX + 1); }
+    const R = rng(9); for (let i = 0; i < 9000; i++) { g.fillStyle = `rgba(${R() < 0.5 ? '20,50,12' : '120,160,70'},0.08)`; g.fillRect(R() * W, R() * H, 2, 2); }
+    // end zones: black with gold / white wordmarks, readable from the field
+    g.fillStyle = '#121212'; g.fillRect(X(-SL), Y(-EL), 2 * SL * PX, (EL - GL) * PX); g.fillRect(X(-SL), Y(GL), 2 * SL * PX, (EL - GL) * PX);
+    const wm = { fill: '#cfb991', strokes: [['#ffffff', 18], ['#121212', 8]], spacing: 6 };
+    blockText(g, 'PURDUE', X(0), Y(-(GL + EL) / 2), 34 * PX, 5.6 * PX, wm);
+    g.save(); g.translate(X(0), Y((GL + EL) / 2)); g.rotate(Math.PI); blockText(g, 'BOILERMAKERS', 0, 0, 40 * PX, 4.6 * PX, wm); g.restore();
+    g.fillStyle = '#fff'; const line = (x0, z0, x1, z1) => g.fillRect(X(x0), Y(z0), (x1 - x0) * PX, (z1 - z0) * PX);
+    // boundaries (6 ft white border outside the sidelines / end lines), goal lines, yard lines, hashes
+    line(-SL - 1.83, -EL - 1.83, SL + 1.83, -EL); line(-SL - 1.83, EL, SL + 1.83, EL + 1.83);
+    line(-SL - 1.83, -EL, -SL, EL); line(SL, -EL, SL + 1.83, EL);
+    for (let i = 0; i <= 20; i++) { const z = -GL + i * 5 * YD, w = i === 0 || i === 20 ? 0.2 : 0.12; line(-SL, z - w / 2, SL, z + w / 2); }
+    for (let yd = 1; yd < 100; yd++) {
+      if (yd % 5 === 0) continue; const z = -GL + yd * YD;
+      for (const x of [-SL + 0.1, SL - 0.71, -6.1 - 0.3, 6.1 - 0.3]) line(x, z - 0.05, x + 0.61, z + 0.05);
+    }
+    // coaching boxes / team areas (dashed yellow limit lines between the 25s)
+    g.fillStyle = '#e8d24a'; for (const s of [-1, 1]) for (let z = -GL + 25 * YD; z < GL - 25 * YD; z += 1.2) g.fillRect(X(s * (SL + 1.83 + 1.83)) - 2, Y(z), 4, 0.6 * PX);
+    // numbers (1.83 m tall, tops 8.23 m in from the sideline, bottoms toward the sideline) + arrows toward the near goal line
+    g.fillStyle = '#fff';
+    const num = ['10', '20', '30', '40', '50', '40', '30', '20', '10'];
+    for (let j = 0; j < 9; j++) {
+      const z = -GL + (j + 1) * 10 * YD;
+      for (const s of [-1, 1]) {
+        const xc = s * (SL - 7.315);
+        g.save(); g.translate(X(xc), Y(z)); g.rotate(s > 0 ? -Math.PI / 2 : Math.PI / 2);
+        g.font = `900 ${2.4 * PX}px "Arial Black", "Helvetica Neue", Impact, sans-serif`; g.textAlign = 'center'; g.textBaseline = 'middle';
+        const [a, b] = num[j]; const sp = 1.25 * PX; g.fillText(a, -sp, 0); g.fillText(b, sp, 0);
+        if (j !== 4) { const dir = (j < 4 ? -1 : 1) * (s > 0 ? -1 : 1); g.beginPath(); g.moveTo(dir * 2.55 * PX, -0.75 * PX); g.lineTo(dir * 3.35 * PX, -0.55 * PX); g.lineTo(dir * 2.55 * PX, -0.35 * PX); g.fill(); }
+        g.restore();
+      }
+    }
+    // midfield Motion P and B1G logos at the 25s
+    g.save(); g.translate(X(0), Y(0)); g.rotate(Math.PI / 2); motionP(g, 0, 0, 9.2 * PX); g.restore();
+    for (const s of [-1, 1]) {
+      g.save(); g.translate(X(0), Y(s * (GL - 20 * YD))); g.rotate(Math.PI / 2);
+      blockText(g, 'B1G', 0, 0, 6 * PX, 2.6 * PX, { fill: '#ffffff', strokes: [['#1a1a1a', 10]] }); g.restore();
+    }
+    // sideline "PURDUE" wordmarks in the team-area surround
+    for (const s of [-1, 1]) {
+      g.save(); g.translate(X(s * (SL + 5.6)), Y(0)); g.rotate(s > 0 ? -Math.PI / 2 : Math.PI / 2);
+      blockText(g, 'BOILERMAKERS', 0, 0, 30 * PX, 2.0 * PX, { fill: '#cfb991', strokes: [['#121212', 8]] }); g.restore();
+    }
+  }, { repeat: false, aniso: 16 });
+}
+// alpha sign atlas 2048 x 1024; rects in px [x0, y0, x1, y1]
+const SG = {
+  rossade: [0, 0, 2048, 190], rohrman: [0, 200, 1024, 320], boiler: [1024, 200, 2048, 320], P: [0, 330, 290, 620],
+  tiller: [300, 330, 1290, 620], purdueW: [1300, 330, 2048, 620], tunnel: [0, 630, 1000, 760], purdueG: [1010, 630, 2048, 760],
+};
+function signTex() {
+  return canvasTex(2048, 1024, (g) => {
+    g.clearRect(0, 0, 2048, 1024);
+    const gold = { fill: '#cfb991', strokes: [], spacing: 4 };
+    blockText(g, 'ROSS-ADE STADIUM', 1024, 95, 1960, 150, gold);
+    blockText(g, 'ROHRMAN FIELD', 512, 260, 980, 96, gold);
+    blockText(g, 'BOILERMAKERS', 1536, 260, 980, 96, { fill: '#f3f0e6', strokes: [['#1b1b1b', 10]] });
+    motionP(g, 145, 475, 260);
+    blockText(g, 'TILLER', 795, 475, 960, 250, { fill: '#cfb991', strokes: [['#111', 16]] });
+    blockText(g, 'PURDUE', 1674, 475, 730, 250, { fill: '#f4f1e8', strokes: [['#c9b27e', 10]] });
+    blockText(g, 'TUNNEL', 500, 695, 960, 110, { fill: '#ffffff', strokes: [['#111', 10]] });
+    blockText(g, 'PURDUE', 1529, 695, 1000, 110, gold);
+  }, { repeat: false });
+}
+// emissive atlas: board screen, ribbon boards, LED strips
+const SC = { board: [0, 0, 1600, 600], ribbon: [0, 610, 2048, 700], ledW: [0, 720, 200, 800], ledG: [220, 720, 420, 800] };
+function screenTex() {
+  return canvasTex(2048, 1024, (g) => {
+    g.fillStyle = '#050505'; g.fillRect(0, 0, 2048, 1024);
+    // video board: game-day graphic
+    const gr = g.createLinearGradient(0, 0, 0, 600); gr.addColorStop(0, '#1d1a14'); gr.addColorStop(1, '#050505');
+    g.fillStyle = gr; g.fillRect(0, 0, 1600, 600);
+    g.fillStyle = '#cfb991'; g.fillRect(0, 0, 1600, 14); g.fillRect(0, 586, 1600, 14);
+    motionP(g, 300, 300, 400);
+    blockText(g, 'PURDUE', 1000, 230, 900, 230, { fill: '#cfb991', strokes: [['#ffffff', 6]] });
+    blockText(g, 'BOILERMAKERS', 1000, 410, 900, 90, { fill: '#ffffff' });
+    g.fillStyle = '#cfb991'; g.fillRect(560, 480, 880, 6);
+    // ribbon
+    g.fillStyle = '#0b0b0b'; g.fillRect(0, 610, 2048, 90);
+    for (let i = 0; i < 4; i++) blockText(g, i % 2 ? 'BOILER UP' : 'PURDUE', 256 + i * 512, 655, 380, 62, { fill: i % 2 ? '#ffffff' : '#cfb991' });
+    g.fillStyle = '#fff8e6'; g.fillRect(0, 720, 200, 80); g.fillStyle = '#e6c37a'; g.fillRect(220, 720, 200, 80);
+  }, { repeat: false });
+}
+const uvR = (r, W = 2048, H = 1024) => [[r[0] / W, 1 - r[3] / H], [r[2] / W, 1 - r[3] / H], [r[2] / W, 1 - r[1] / H], [r[0] / W, 1 - r[1] / H]];
+/** sign plane centred at (cx, cz) facing n ([x,z], toward the viewer), w wide, y0..y1; atlas rect r */
+function sign(buf, cx, cz, n, w, y0, y1, r, off = 0.06, W, H) {
+  const rt = [n[1], -n[0]], a = [cx - (rt[0] * w) / 2 + n[0] * off, cz - (rt[1] * w) / 2 + n[1] * off], b = [cx + (rt[0] * w) / 2 + n[0] * off, cz + (rt[1] * w) / 2 + n[1] * off];
+  qn(buf, [a[0], y0, a[1]], [b[0], y0, b[1]], [b[0], y1, b[1]], [a[0], y1, a[1]], [n[0], 0, n[1]], uvR(r, W, H));
+}
+
+// ------------------------------------------------------------------ build
+export async function build(G = {}, zone = {}) {
+  const T = G.terrain && !G.terrain.flat ? G.terrain : null;
+  const W2 = (p) => F.w(p[0], p[1]);
+  const pitchW = [[-24.4, -55], [24.4, -55], [24.4, 55], [-24.4, 55]].map(W2);
+  const Y0 = T ? T.footprintBaseY(pitchW) : 0;
+  const ter0 = (x, z) => { if (!T) return -0.6; const [X, Z] = F.w(x, z); return T.heightAt(X, Z) - Y0; };
+
+  // ---- terrain: carve under the stands, flatten the field, open corners ramp out, Tiller Tunnel floor at field level
+  if (T && T.heights) {
+    const Hh = T.heights, { x0, z0, dx, dz, nx, nz } = T;
+    const bb = [[-118, -128], [102, -128], [102, 108], [-118, 108]].map(W2);
+    const xs = bb.map((p) => p[0]), zs = bb.map((p) => p[1]);
+    const i0 = Math.max(0, Math.floor((Math.min(...xs) - x0) / dx)), i1 = Math.min(nx - 1, Math.ceil((Math.max(...xs) - x0) / dx));
+    const j0 = Math.max(0, Math.floor((Math.min(...zs) - z0) / dz)), j1 = Math.min(nz - 1, Math.ceil((Math.max(...zs) - z0) / dz));
+    for (let j = j0; j <= j1; j++) for (let i = i0; i <= i1; i++) {
+      const [lx, lz] = F.l(x0 + i * dx, z0 + j * dz);
+      if (lx < -118 || lx > 102 || lz < -128 || lz > 108) continue;
+      const k = j * nx + i, L = locate(lx, lz);
+      if (L.field) { Hh[k] = Y0; continue; }
+      const { p, d, t } = L; let h = Hh[k];
+      if (p.N === 0) { const w = Math.min(1, Math.max(0, (d - 2) / 26)); h = Y0 + (h - Y0) * w * w; }
+      else if (d < RD[p.N - 1] + 1.5) {
+        h = Math.min(h, Y0 + prof(Math.min(d, RD[p.N - 1])) - 0.8);
+        if (d < 4) h = Math.min(h, Y0 - 0.1);
+        for (const n of p.notches) if (n.kind === 'tunnel' && d < RD[n.k1] + 2 && Math.abs(t - 0.5) * p.L(d) < n.hw + 1.5) h = Y0 - 0.06;
+      }
+      if (inPoly(lx, lz, TERRACE)) h = Math.min(h, Y0 + TER - 0.8);
+      Hh[k] = h;
+    }
+    T.flattenPoly(FIELD_RING.map(W2), Y0, 0.01); // clears the footprint cache
+  }
+  const ter = (x, z) => { if (!T) return -0.6; const [X, Z] = F.w(x, z); return T.heightAt(X, Z) - Y0; };
+
+  // ---- materials
+  const conc = concreteTex(3), M = {
+    conc: std({ map: conc, vertexColors: true, roughness: 0.92 }),
+    bench: std({ vertexColors: true, roughness: 0.45, metalness: 0.55 }),
+    turf: new MeshStandardMaterial({ map: fieldTex(), roughness: 0.96 }),
+    steel: std({ vertexColors: true, roughness: 0.55, metalness: 0.6 }),
+    glass: std({ map: glassTex(3.0, 1, { tint: '#24303c', transom: 0.0 }), roughness: 0.12, metalness: 0.6, envMapIntensity: 1.2 }),
+    panel: std({ map: panelTex('#e8e8e4', 1.5), vertexColors: true, roughness: 0.55, metalness: 0.15 }),
+    brick: std({ map: brickTex(11, [146, 74, 54]), vertexColors: true, roughness: 0.9 }),
+    sign: new MeshStandardMaterial({ map: signTex(), transparent: true, alphaTest: 0.4, roughness: 0.5, metalness: 0.2, side: DoubleSide, emissive: 0x2a2416, emissiveIntensity: 0.6 }),
+  };
+  const scr = screenTex();
+  M.screen = new MeshStandardMaterial({ map: scr, emissiveMap: scr, emissive: 0xffffff, emissiveIntensity: 1.0, roughness: 0.4, side: DoubleSide });
+  M.sign.map.anisotropy = 8;
+  const NB = {}; for (const k of ['conc', 'bench', 'steel', 'panel', 'brick']) NB[k] = new Buf(M[k], true);
+  for (const k of ['turf', 'glass', 'sign', 'screen']) NB[k] = new Buf(M[k]);
+  const FB = { conc: new Buf(M.conc, true), turf: new Buf(M.turf), glass: new Buf(M.glass), screen: new Buf(M.screen), panel: new Buf(M.panel, true) };
+  const c = {
+    tread: hex('#aaa69d'), riser: hex('#8e8a83'), aisle: hex('#c9c5bb'), wallF: hex('#262626'), fascia: hex('#171717'), soffit: hex('#57554f'),
+    steel: hex('#34373a'), steelL: hex('#8d9196'), alu: hex('#b9bdc1'), tan: hex('#c8b185'), white: hex('#ecebe6'), white2: hex('#dedcd5'),
+    seat: hex('#232325'), dark: hex('#0d0d0e'), roof: hex('#e9e7e1'), brick: hex('#ffffff'), brick2: hex('#d9cfc8'), yellow: hex('#f2cc1a'),
+    tunnel: hex('#7b7f84'), conc2: hex('#bdb9b0'), pave: hex('#b5b0a6'),
+  };
+  const solids = [];
+  const wpoly = (ring) => ring.map(W2);
+  const P3 = (p, t, d, y) => { const q = p.P(t, d); return [q[0], y, q[1]]; };
+  const up = [0, 1, 0];
+
+  // ---- field
+  const fuv = (x, z) => [(x + 33) / 66, 1 - (z + 64) / 128];
+  fillRing(NB.turf, FIELD_RING, 0.03, undefined, false, 1, fuv);
+  fillRing(FB.turf, FIELD_RING, 0.03, undefined, false, 1, fuv);
+  // goal posts (yellow, gooseneck on the end line)
+  for (const s of [-1, 1]) {
+    const ze = s * 54.86, zb = s * (54.86 + 1.8);
+    tube(NB.steel, [0, 0, zb], [0, 3.05, zb], 0.17, 8, false, c.yellow);
+    tube(NB.steel, [0, 3.05, zb], [0, 3.05, ze], 0.15, 6, false, c.yellow);
+    tube(NB.steel, [-2.82, 3.05, ze], [2.82, 3.05, ze], 0.11, 6, false, c.yellow);
+    for (const x of [-2.82, 2.82]) tube(NB.steel, [x, 3.05, ze], [x, 12.2, ze], 0.08, 6, false, c.yellow);
+  }
+
+  // ---- bowl
+  const benchCol = (p, k) => ((p.g === 'E' || p.g === 'W') && p.i >= 2 && p.i <= 7 && k < 40 && k > 1 ? c.tan : c.alu);
+  for (let pi = 0; pi < PIECES.length; pi++) {
+    const p = PIECES[pi], N = p.N; if (!N) continue;
+    const prev = PIECES[(pi + PIECES.length - 1) % PIECES.length], next = PIECES[(pi + 1) % PIECES.length];
+    const wantU0 = [-p.u[0], 0, -p.u[1]], wantU1 = [p.u[0], 0, p.u[1]], inward = [-p.nm[0], 0, -p.nm[1]];
+    for (let k = 0; k < N; k++) {
+      const d0 = D0(k), d1 = RD[k], h = RH[k], hp = k ? RH[k - 1] : -0.3, dm = (d0 + d1) / 2, Lm = p.L(dm);
+      // segments of t minus notches
+      let segs = [[0, 1, 'a', 'a']];
+      for (const n of p.notches) if (k >= n.k0 && k <= n.k1) {
+        const hw = n.hw / Lm, out = [];
+        for (const s of segs) { if (s[0] < 0.5 - hw) out.push([s[0], 0.5 - hw, s[2], 'n']); if (s[1] > 0.5 + hw) out.push([0.5 + hw, s[1], 'n', s[3]]); }
+        segs = out;
+      }
+      for (const [ta, tb, ea, eb] of segs) {
+        qn(NB.conc, P3(p, ta, d0, h), P3(p, tb, d0, h), P3(p, tb, d1, h), P3(p, ta, d1, h), up, undefined, k === CA ? c.conc2 : c.tread);
+        qn(NB.conc, P3(p, ta, d0, hp), P3(p, tb, d0, hp), P3(p, tb, d0, h), P3(p, ta, d0, h), inward, undefined, k ? c.riser : c.wallF);
+        // bench plank (aisles at piece ends 0.6 m, notch edges 0.15 m)
+        if (k !== CA && k > 0) {
+          const ba = ta + (ea === 'a' ? 0.62 : 0.15) / Lm, bb = tb - (eb === 'a' ? 0.62 : 0.15) / Lm;
+          if (bb > ba) {
+            const y = h + 0.42, col = benchCol(p, k);
+            qn(NB.bench, P3(p, ba, d0 + 0.38, y), P3(p, bb, d0 + 0.38, y), P3(p, bb, d0 + 0.74, y), P3(p, ba, d0 + 0.74, y), up, undefined, col);
+            qn(NB.bench, P3(p, ba, d0 + 0.38, y - 0.12), P3(p, bb, d0 + 0.38, y - 0.12), P3(p, bb, d0 + 0.38, y), P3(p, ba, d0 + 0.38, y), inward, undefined, shade(col, 0.75));
+            if (col === c.tan) qn(NB.bench, P3(p, ba, d0 + 0.8, y + 0.02), P3(p, bb, d0 + 0.8, y + 0.02), P3(p, bb, d0 + 0.82, y + 0.42), P3(p, ba, d0 + 0.82, y + 0.42), inward, undefined, shade(col, 0.9));
+          }
+        }
+        // aisle half-step (back half of the tread below, at mid height) at piece ends
+        if (k > 0) for (const [e, t0, t1, want] of [[ea, ta, ta + 0.6 / Lm, wantU1], [eb, tb - 0.6 / Lm, tb, wantU0]]) {
+          if (e !== 'a') continue;
+          const ym = (hp + h) / 2, da = d0 - 0.42;
+          qn(NB.conc, P3(p, t0, da, ym), P3(p, t1, da, ym), P3(p, t1, d0, ym), P3(p, t0, d0, ym), up, undefined, c.aisle);
+          qn(NB.conc, P3(p, t0, da, hp), P3(p, t1, da, hp), P3(p, t1, da, ym), P3(p, t0, da, ym), inward, undefined, c.aisle);
+          const te = want === wantU1 ? t1 : t0;
+          qn(NB.conc, P3(p, te, da, hp), P3(p, te, d0, hp), P3(p, te, d0, ym), P3(p, te, da, ym), want, undefined, c.riser);
+        }
+        if (!WALK) solids.push({ poly: wpoly([p.P(ta, d0), p.P(tb, d0), p.P(tb, d1), p.P(ta, d1)]), baseY: Y0 + h - 1.2, topY: Y0 + h, noNav: true, noProxy: true });
+      }
+    }
+    // front aisle step blocks onto the field at both piece ends
+    for (const [t0, t1] of [[0, 0.6 / p.L(0)], [1 - 0.6 / p.L(0), 1]]) {
+      const isTunnel = p.notches.some((n) => n.kind === 'tunnel'); if (isTunnel && t0 > 0.3 && t1 < 0.7) continue;
+      boxStrip(p, t0, t1, -0.5, 0, -0.1, 0.4, c.aisle);
+      if (!WALK) solids.push({ poly: wpoly([p.P(t0, -0.5), p.P(t1, -0.5), p.P(t1, 0), p.P(t0, 0)]), baseY: Y0 + 0.31, topY: Y0 + 0.4, noNav: true, noProxy: true });
+    }
+    // notches: floors, side walls, dark mouths, tunnel portal
+    for (const n of p.notches) {
+      const dA = D0(n.k0), dB = RD[n.k1], L = p.L((dA + dB) / 2), hw = n.hw / L, t0 = 0.5 - hw, t1 = 0.5 + hw;
+      const wallC = n.kind === 'tunnel' ? c.tunnel : c.riser;
+      if (n.kind === 'vom') qn(NB.conc, P3(p, t0, dA, n.fy), P3(p, t1, dA, n.fy), P3(p, t1, dB, n.fy), P3(p, t0, dB, n.fy), up, undefined, c.conc2);
+      else qn(NB.conc, P3(p, t0, -0.2, 0.02), P3(p, t1, -0.2, 0.02), P3(p, t1, dB + 0.1, 0.02), P3(p, t0, dB + 0.1, 0.02), up, undefined, c.conc2);
+      for (let k = n.k0; k <= n.k1; k++) {
+        const d0 = D0(k), d1 = RD[k];
+        qn(NB.conc, P3(p, t0, d0, n.fy), P3(p, t0, d1, n.fy), P3(p, t0, d1, RH[k]), P3(p, t0, d0, RH[k]), wantU1, undefined, wallC);
+        qn(NB.conc, P3(p, t1, d0, n.fy), P3(p, t1, d1, n.fy), P3(p, t1, d1, RH[k]), P3(p, t1, d0, RH[k]), wantU0, undefined, wallC);
+      }
+      qn(NB.conc, P3(p, t0, dB, n.fy), P3(p, t1, dB, n.fy), P3(p, t1, dB, RH[n.k1]), P3(p, t0, dB, RH[n.k1]), inward, undefined, c.dark);
+      // safety rail along the vomitory sides
+      if (n.kind === 'vom') for (const t of [t0, t1]) beam(NB.steel, P3(p, t, dA, RH[n.k0] + 0.95), P3(p, t, dB, RH[n.k1] + 0.95), 0.06, 0.06, c.steelL);
+      const wpts = wpoly([p.P(t0, dB), p.P(t1, dB), p.P(t1, dB + 0.4), p.P(t0, dB + 0.4)]);
+      solids.push({ poly: wpts, topY: Y0 + RH[n.k1 + 1], noProxy: true });
+      if (n.kind === 'vom' && !WALK) solids.push({ poly: wpoly([p.P(t0, dA), p.P(t1, dA), p.P(t1, dB), p.P(t0, dB)]), baseY: Y0 + n.fy - 1.2, topY: Y0 + n.fy, noNav: true, noProxy: true });
+      if (n.kind === 'tunnel') {
+        // riveted grey portal frame + "TILLER / TUNNEL" over the mouth
+        const ym = RH[n.k1], cx = p.P(0.5, dB), nI = [-p.nm[0], -p.nm[1]];
+        for (const t of [t0 - 0.35 / L, t1 + 0.35 / L]) boxStrip(p, t - 0.3 / L, t + 0.3 / L, dB - 0.5, dB + 0.05, 0, ym + 3.2, c.tunnel);
+        boxStrip(p, t0 - 0.65 / L, t1 + 0.65 / L, dB - 0.5, dB + 0.05, ym, ym + 3.2, c.tunnel);
+        sign(NB.sign, cx[0] - p.nm[0] * 0.5, cx[1] - p.nm[1] * 0.5, nI, 7.2, ym + 1.05, ym + 3.0, SG.tiller);
+        sign(NB.sign, cx[0] - p.nm[0] * 0.5, cx[1] - p.nm[1] * 0.5, nI, 4.6, ym + 0.25, ym + 0.95, SG.tunnel);
+      }
+    }
+    // stepped end faces where the neighbour has fewer rows
+    for (const [nb, te, want] of [[prev, 0, wantU0], [next, 1, wantU1]]) {
+      for (let k = nb.N; k < N; k++) {
+        const d0 = D0(k), d1 = RD[k], b0 = Math.min(ter(...p.P(te, d0)), prof(d0) - 1.0) - 0.4, b1 = Math.min(ter(...p.P(te, d1)), prof(d1) - 1.0) - 0.4;
+        qn(NB.conc, P3(p, te, d0, b0), P3(p, te, d1, b1), P3(p, te, d1, RH[k]), P3(p, te, d0, RH[k]), want, undefined, c.riser);
+      }
+      if (nb.N < N) solids.push({ poly: wpoly([p.P(te, D0(nb.N)), p.P(te, RD[N - 1]), p.P(te + (te ? -1 : 1) * 0.3 / p.L(RD[N - 1]), RD[N - 1]), p.P(te + (te ? -1 : 1) * 0.3 / p.L(0), D0(nb.N))]), topY: Y0 + RH[N - 1] + 1.1, noProxy: true });
+    }
+    // rim: parapet / fascia / soffit / steel
+    const dr = RD[N - 1], hr = RH[N - 1];
+    if (p.terrace) {
+      beam(NB.steel, P3(p, 0, dr - 0.1, hr + 1.0), P3(p, 1, dr - 0.1, hr + 1.0), 0.07, 0.07, c.steelL);
+      for (const t of [0.25, 0.75]) beam(NB.steel, P3(p, t, dr - 0.1, hr), P3(p, t, dr - 0.1, hr + 1.0), 0.06, 0.06, c.steelL);
+    } else {
+      const top = hr + 1.1, fb = hr - 2.6;
+      qn(NB.conc, P3(p, 0, dr, hr), P3(p, 1, dr, hr), P3(p, 1, dr, top), P3(p, 0, dr, top), inward, undefined, c.fascia);
+      qn(NB.conc, P3(p, 0, dr, top), P3(p, 1, dr, top), P3(p, 1, dr + 0.4, top), P3(p, 0, dr + 0.4, top), up, undefined, c.fascia);
+      qn(NB.conc, P3(p, 0, dr + 0.4, fb), P3(p, 1, dr + 0.4, fb), P3(p, 1, dr + 0.4, top), P3(p, 0, dr + 0.4, top), [p.nm[0], 0, p.nm[1]], undefined, c.fascia);
+      qn(NB.conc, P3(p, 0, dr, fb), P3(p, 1, dr, fb), P3(p, 1, dr + 0.4, fb), P3(p, 0, dr + 0.4, fb), [0, -1, 0], undefined, c.fascia);
+      // soffit (underside of the stands) from the rim down to the field
+      qn(NB.conc, P3(p, 0, 2, prof(2) - 1.0), P3(p, 1, 2, prof(2) - 1.0), P3(p, 1, dr, fb), P3(p, 0, dr, fb), [0, -1, 0], undefined, c.soffit);
+      // steel: columns at both piece ends (+ mid for long chords), raker beams under the soffit, cross bracing
+      const Lr = p.L(dr), ts = Lr > 13 ? [0, 0.5] : [0];
+      for (const t of ts) {
+        const q = p.P(t, dr - 0.6), g0 = ter(q[0], q[1]);
+        if (fb - g0 > 1.5) {
+          beam(NB.steel, [q[0], g0 - 0.3, q[1]], [q[0], fb, q[1]], 0.55, 0.55, c.steel);
+          const ds = Math.max(4, dr * 0.45); beam(NB.steel, P3(p, t, ds, prof(ds) - 1.25), P3(p, t, dr - 0.3, fb - 0.2), 0.45, 0.7, c.steel);
+          const q2 = p.P(t, dr * 0.72), g2 = ter(q2[0], q2[1]), y2 = prof(dr * 0.72) - 1.3;
+          if (y2 - g2 > 3) { beam(NB.steel, [q2[0], g2 - 0.3, q2[1]], [q2[0], y2, q2[1]], 0.4, 0.4, c.steel); beam(NB.steel, [q[0], g0 + 1, q[1]], [q2[0], y2 - 0.3, q2[1]], 0.18, 0.18, c.steel); }
+        }
+      }
+      solids.push({ poly: wpoly([p.P(0, dr), p.P(1, dr), p.P(1, dr + 0.4), p.P(0, dr + 0.4)]), topY: Y0 + top });
+    }
+  }
+  function boxStrip(p, t0, t1, da, db, y0, y1, col) {
+    const a = [p.P(t0, da), p.P(t1, da), p.P(t1, db), p.P(t0, db)];
+    qn(NB.conc, [a[0][0], y1, a[0][1]], [a[1][0], y1, a[1][1]], [a[2][0], y1, a[2][1]], [a[3][0], y1, a[3][1]], up, undefined, col);
+    for (let i = 0; i < 4; i++) { const u = a[i], v = a[(i + 1) % 4], m = [(u[0] + v[0]) / 2, (u[1] + v[1]) / 2], ce = [(a[0][0] + a[2][0]) / 2, (a[0][1] + a[2][1]) / 2]; wall(NB.conc, u, v, y0, y1, [m[0] - ce[0], m[1] - ce[1]], 0.5, col); }
+  }
+
+  // ---- north fascia signage + inner ribbon boards
+  {
+    const n = [0, -1], dr = RD[55], hr = RH[55];
+    sign(NB.sign, 0, -B - dr - 0.4, n, 30, hr - 1.95, hr + 0.75, SG.rossade);
+    sign(NB.sign, 0, -B - dr - 0.4, n, 10.5, hr + 0.78, hr + 1.06, SG.rohrman, 0.07);
+    for (const p of [GROUP.NE[2], GROUP.NW[3]]) { const q = p.P(0.5, RD[p.N - 1] + 0.4); sign(NB.sign, q[0], q[1], p.nm, 3.1, RH[p.N - 1] - 2.0, RH[p.N - 1] + 0.9, SG.P); }
+    for (const p of [...GROUP.N, GROUP.NE[0], GROUP.NW[5], GROUP.S[1], GROUP.S[2]]) {
+      const dr2 = RD[p.N - 1] - 0.03, hr2 = RH[p.N - 1], r = SC.ribbon, L = p.L(dr2), u0 = (p.i * 0.37) % 1;
+      const uvs = [[u0 * 0.5, 1 - r[3] / 1024], [u0 * 0.5 + (L / 40) * 0.5, 1 - r[3] / 1024], [u0 * 0.5 + (L / 40) * 0.5, 1 - r[1] / 1024], [u0 * 0.5, 1 - r[1] / 1024]];
+      qn(NB.screen, P3(p, 0, dr2, hr2 + 0.15), P3(p, 1, dr2, hr2 + 0.15), P3(p, 1, dr2, hr2 + 1.0), P3(p, 0, dr2, hr2 + 1.0), [-p.nm[0], 0, -p.nm[1]], uvs);
+    }
+  }
+
+  // ---- west terrace (club concourse in front of the Tower)
+  {
+    fillRing(NB.conc, TERRACE, TER, c.conc2);
+    for (const [a, b, n] of [[TERRACE[5], TERRACE[0], [0, -1]], [TERRACE[1], TERRACE[2], [0, 1]]]) {
+      const ga = ter(...a), gb = ter(...b);
+      qn(NB.conc, [a[0], Math.min(ga, gb) - 0.5, a[1]], [b[0], Math.min(ga, gb) - 0.5, b[1]], [b[0], TER, b[1]], [a[0], TER, a[1]], [n[0], 0, n[1]], undefined, c.riser);
+    }
+    if (!WALK) solids.push({ poly: wpoly(TERRACE), baseY: Y0 + TER - 1.2, topY: Y0 + TER, noNav: true, noProxy: true });
+  }
+
+  // ---- West Tower (2003): club, two suite levels, loge, press box, upper level; brick base on the west face
+  const tw = buildTower(NB, FB, c, ter, TER);
+  solids.push({ poly: wpoly(data.polys['way/1193765873']), topY: Y0 + tw.top });
+
+  // ---- south video board + PURDUE letters
+  {
+    const zc = 103, w = 45.8, y0 = 14, y1 = 31.3, zf = zc - 0.75, zb = zc + 0.75;
+    boxL(NB.steel, -w / 2 - 0.4, w / 2 + 0.4, y0 - 0.4, y1 + 0.4, zf, zb, c.steel, 0.5, { bottom: true });
+    const r = SC.board, uv = uvR(r);
+    qn(NB.screen, [w / 2, y0, zf - 0.02], [-w / 2, y0, zf - 0.02], [-w / 2, y1, zf - 0.02], [w / 2, y1, zf - 0.02], [0, 0, -1], uv);
+    qn(FB.screen, [w / 2, y0, zf - 0.02], [-w / 2, y0, zf - 0.02], [-w / 2, y1, zf - 0.02], [w / 2, y1, zf - 0.02], [0, 0, -1], uv);
+    sign(NB.sign, 0, zc, [0, -1], 21, y1 + 0.5, y1 + 4.6, SG.purdueW, 0.08);
+    sign(NB.sign, 0, zc, [0, 1], 21, y1 + 0.5, y1 + 4.6, SG.purdueW, 0.08);
+    beam(NB.steel, [-10.5, y1 + 0.4, zc], [10.5, y1 + 0.4, zc], 0.3, 0.3, c.steel);
+    for (const x of [-13.5, 13.5]) {
+      const g = ter(x, zc + 2.2); boxL(NB.steel, x - 1.1, x + 1.1, g - 0.5, y0 - 0.4, zc + 1.0, zc + 3.4, c.steel);
+      solids.push({ poly: wpoly([[x - 1.1, zc + 1.0], [x + 1.1, zc + 1.0], [x + 1.1, zc + 3.4], [x - 1.1, zc + 3.4]]), topY: Y0 + y1 });
+      boxL(FB.conc, x - 1.1, x + 1.1, g - 0.5, y0, zc + 1.0, zc + 3.4, c.steel, 0.5);
+    }
+    const gm = ter(0, zc + 2.2);
+    for (let i = 0; i < 4; i++) { const x0 = -13.5 + i * 6.75, x1 = x0 + 6.75; beam(NB.steel, [x0, gm + 1, zc + 2.2], [x1, y0 - 0.6, zc + 2.2], 0.25, 0.25, c.steel); beam(NB.steel, [x1, gm + 1, zc + 2.2], [x0, y0 - 0.6, zc + 2.2], 0.25, 0.25, c.steel); }
+    beam(NB.steel, [-13.5, y0 - 0.6, zc + 2.2], [13.5, y0 - 0.6, zc + 2.2], 0.4, 0.4, c.steel);
+    boxL(FB.conc, -w / 2, w / 2, y0, y1, zf, zb, c.steel);
+  }
+
+  // ---- east light columns + continuous light bar, corner masts
+  {
+    const xb = 88.6, xt = 86.6, yt = 48;
+    for (let i = 0; i < 8; i++) {
+      const z = -56 + 16 * i, g = ter(xb, z);
+      taper(NB.steel, [xb, g - 0.5, z], [xt, yt, z], 1.0, 1.6, 0.8, 1.0, c.steel);
+      taper(FB.conc, [xb, g - 0.5, z], [xt, yt, z], 1.0, 1.6, 0.8, 1.0, c.steel);
+      solids.push({ poly: wpoly([[xb - 0.6, z - 0.9], [xb + 0.6, z - 0.9], [xb + 0.6, z + 0.9], [xb - 0.6, z + 0.9]]), topY: Y0 + yt, noProxy: false });
+    }
+    boxL(NB.steel, xt - 0.6, xt + 0.6, yt - 2.2, yt + 0.2, -60, 60, c.steel, 0.5, { bottom: true });
+    boxL(FB.conc, xt - 0.6, xt + 0.6, yt - 2.2, yt + 0.2, -60, 60, c.steel);
+    const r = SC.ledW, uv = uvR(r);
+    for (let z = -59; z < 59; z += 4) qn(NB.screen, [xt - 0.62, yt - 2.0, z], [xt - 0.62, yt - 2.0, z + 3.4], [xt - 0.62, yt - 0.4, z + 3.4], [xt - 0.62, yt - 0.4, z], [-1, 0, 0], uv);
+    for (const [x, z] of [[73, -104], [-73, -104], [57, 95], [-57, 95]]) {
+      const g = ter(x, z), yt2 = 45, to = [-x, -z], l = Math.hypot(...to), n = [to[0] / l, to[1] / l];
+      taper(NB.steel, [x, g - 0.5, z], [x, yt2, z], 0.9, 0.9, 0.55, 0.55, c.steel);
+      taper(FB.conc, [x, g - 0.5, z], [x, yt2, z], 0.9, 0.9, 0.55, 0.55, c.steel);
+      const rt = [n[1], -n[0]], hw = 3.2, a = [x - rt[0] * hw, z - rt[1] * hw], b = [x + rt[0] * hw, z + rt[1] * hw];
+      qn(NB.steel, [a[0], yt2 - 1.5, a[1]], [b[0], yt2 - 1.5, b[1]], [b[0], yt2 + 1.6, b[1]], [a[0], yt2 + 1.6, a[1]], [-n[0], 0, -n[1]], undefined, c.steel);
+      qn(NB.screen, [a[0] + n[0] * 0.05, yt2 - 1.3, a[1] + n[1] * 0.05], [b[0] + n[0] * 0.05, yt2 - 1.3, b[1] + n[1] * 0.05], [b[0] + n[0] * 0.05, yt2 + 1.4, b[1] + n[1] * 0.05], [a[0] + n[0] * 0.05, yt2 + 1.4, a[1] + n[1] * 0.05], [n[0], 0, n[1]], uv);
+      solids.push({ poly: wpoly([[x - 0.6, z - 0.6], [x + 0.6, z - 0.6], [x + 0.6, z + 0.6], [x - 0.6, z + 0.6]]), topY: Y0 + yt2 });
+    }
+  }
+
+  // ---- concourse buildings (OSM 1095763307-315): brick, white membrane roofs, HVAC, door bays; gate canopies
+  const BLD = [307, 308, 309, 310, 311, 312, 313, 314, 315].map((n) => 'way/1095763' + n);
+  for (const id of BLD) {
+    const ring = data.polys[id], hs = ring.map(([x, z]) => ter(x, z)), gmin = Math.min(...hs), gmed = hs.slice().sort((a, b) => a - b)[hs.length >> 1];
+    const top = gmed + (id.endsWith('309') ? 6.2 : 5.2);
+    prismL(NB.brick, ring, gmin - 0.4, top - 0.7, c.brick, 0.5, { top: false });
+    prismL(NB.panel, ring, top - 0.7, top, c.white2, 0.5, { top: false });
+    fillRing(NB.panel, ring, top - 0.15, c.roof, false, 0.25);
+    prismL(FB.conc, ring, gmin - 0.4, top, c.brick2, 0.5);
+    // HVAC units
+    const R = rng(id.length * 31 + +id.slice(-3)), cx = ring.reduce((s, q) => s + q[0], 0) / ring.length, cz = ring.reduce((s, q) => s + q[1], 0) / ring.length;
+    for (let i = 0; i < 3; i++) { const x = cx + (R() - 0.5) * 6, z = cz + (R() - 0.5) * 6; if (inPoly(x, z, ring)) boxL(NB.steel, x - 1.2, x + 1.2, top - 0.15, top + 1.1, z - 0.8, z + 0.8, c.steelL); }
+    // dark door bays on the longest edge facing away from the field
+    let best = 0, bi = 0; for (let i = 0; i < ring.length; i++) { const a = ring[i], b = ring[(i + 1) % ring.length], m = [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2], L = Math.hypot(b[0] - a[0], b[1] - a[1]) * (Math.hypot(...m) > Math.hypot(cx, cz) ? 1.4 : 0.6); if (L > best) { best = L; bi = i; } }
+    const a = ring[bi], b = ring[(bi + 1) % ring.length], L = Math.hypot(b[0] - a[0], b[1] - a[1]), u = [(b[0] - a[0]) / L, (b[1] - a[1]) / L];
+    let n = [u[1], -u[0]]; const m = [(a[0] + b[0]) / 2 + n[0] * 0.5, (a[1] + b[1]) / 2 + n[1] * 0.5]; if (inPoly(m[0], m[1], ring)) n = [-n[0], -n[1]];
+    for (let s = 3; s + 3 < L; s += 7) { const g = ter(a[0] + u[0] * s, a[1] + u[1] * s); const p0 = [a[0] + u[0] * s + n[0] * 0.05, a[1] + u[1] * s + n[1] * 0.05], p1 = [p0[0] + u[0] * 2.4, p0[1] + u[1] * 2.4]; wall(NB.steel, p0, p1, g, g + 2.5, n, 0.5, c.dark); }
+    solids.push({ poly: wpoly(ring), topY: Y0 + top });
+  }
+  // north gate: white tensile canopies (as photo) + BOILERMAKERS sign
+  {
+    for (const x of [-30, -16, 16, 30]) {
+      const z = -146, g = ter(x, z);
+      for (let i = 0; i < 6; i++) {
+        const a0 = (i / 6) * Math.PI, a1 = ((i + 1) / 6) * Math.PI, r = 4.2;
+        qn(NB.panel, [x - r * Math.cos(a0), g + 4.5 + Math.sin(a0) * 1.6, z - 3], [x - r * Math.cos(a1), g + 4.5 + Math.sin(a1) * 1.6, z - 3], [x - r * Math.cos(a1), g + 4.5 + Math.sin(a1) * 1.6, z + 3], [x - r * Math.cos(a0), g + 4.5 + Math.sin(a0) * 1.6, z + 3], up, undefined, c.roof);
+      }
+      for (const sx of [-4, 4]) for (const sz of [-2.8, 2.8]) beam(NB.steel, [x + sx, g, z + sz], [x + sx, g + 4.6, z + sz], 0.18, 0.18, c.steelL);
+    }
+    const g = ter(0, -141.5); sign(NB.sign, 0, -141.6, [0, -1], 16, g + 4.4, g + 5.9, SG.boiler);
+  }
+
+  // ---- ground masks: no grass on the field or stadium paving (zone.areas is read by ground.getMask after the hotspots)
+  if (zone && Array.isArray(zone.areas) && !zone.areas.some((a) => a && a.src === ID)) {
+    zone.areas.push({ kind: 'plaza', id: ID + '/outline', src: ID, poly: wpoly(data.polys['way/614516704']) });
+  }
+
+  // ---- assemble
+  const near = new Group(), far = new Group();
+  for (const b of Object.values(NB)) if (b.tris) near.add(b.mesh());
+  for (const b of Object.values(FB)) if (b.tris) { const m = b.mesh(); m.castShadow = false; far.add(m); }
+  // far bowl: one sloped quad + rim per piece (built into FB.conc above? no: here)
+  {
+    const fb = new Buf(M.conc, true);
+    for (const p of PIECES) {
+      if (!p.N) continue; const dr = RD[p.N - 1], hr = RH[p.N - 1];
+      qn(fb, P3(p, 0, 0, 0.8), P3(p, 1, 0, 0.8), P3(p, 1, dr, hr), P3(p, 0, dr, hr), up, undefined, p.g === 'E' || p.g === 'W' ? mix(c.alu, c.tan, 0.3) : c.alu);
+      if (!p.terrace) qn(fb, P3(p, 0, dr, Math.min(ter(...p.P(0, dr)), hr - 2.6)), P3(p, 1, dr, Math.min(ter(...p.P(1, dr)), hr - 2.6)), P3(p, 1, dr, hr + 1.1), P3(p, 0, dr, hr + 1.1), [p.nm[0], 0, p.nm[1]], undefined, c.fascia);
+    }
+    far.add(fb.mesh());
+    FB.bowl = fb;
+  }
+  far.visible = false;
+  const group = new Group(); group.name = ID;
+  const inner = new Group(); inner.position.set(data.C[0], Y0, data.C[1]); inner.rotation.y = data.yaw;
+  inner.add(near, far); group.add(inner);
+  group.add(lodPump(near, far, data.C, 330));
+
+  // ---- walk-mode floor: stepped rows, terrace, notch floors, field
+  const floor = (X, Z) => {
+    const [x, z] = F.l(X, Z);
+    if (x < -112 || x > 100 || z < -125 || z > 105) return undefined;
+    if (inPoly(x, z, TERRACE)) return Y0 + TER;
+    const L = locate(x, z);
+    if (L.field) return Y0 + 0.03;
+    const { p, t, d } = L; if (!p.N) return undefined;
+    const k = rowAt(d); if (k >= p.N) return undefined;
+    const n = notchAt(p, t, d, k); if (n) return Y0 + n.fy;
+    return Y0 + RH[k];
+  };
+
+  const outline = wpoly(data.polys['way/614516704']);
+  const trisNear = sumTris(NB), trisFar = sumTris(FB);
+  const [vx, vz] = F.w(0, -190);
+  return {
+    id: ID, group, terrainAware: true, solids, floor: WALK ? floor : undefined,
+    clear: [outline], footprints: [outline],
+    replaces: ['way/1193765873', 'way/1122575972', ...BLD],
+    view: { x: vx, z: vz, yaw: Math.atan2(-(data.C[0] - vx), -(data.C[1] - vz)) },
+    update() {},
+    stats: { tris: trisNear, trisFar, draws: near.children.length, drawsFar: far.children.length, solids: solids.length, Y0, centre: data.C },
+  };
+}
+
+/** tapered vertical-ish post from base centre a to top centre b; widths along local x (wx) and z (wz) */
+function taper(buf, a, b, wx1, wx0, wz1, wz0, col) {
+  const R = (p, wx, wz) => [[p[0] - wx / 2, p[1], p[2] - wz / 2], [p[0] + wx / 2, p[1], p[2] - wz / 2], [p[0] + wx / 2, p[1], p[2] + wz / 2], [p[0] - wx / 2, p[1], p[2] + wz / 2]];
+  const lo = R(a, wx0, wz0), hi = R(b, wx1, wz1), ns = [[0, 0, -1], [1, 0, 0], [0, 0, 1], [-1, 0, 0]];
+  for (let i = 0; i < 4; i++) { const j = (i + 1) % 4; qn(buf, lo[i], lo[j], hi[j], hi[i], ns[i], undefined, col); }
+  qn(buf, hi[0], hi[1], hi[2], hi[3], [0, 1, 0], undefined, col);
+}
+
+/** West Tower: front face at XT (facing +x, the field) from z -59.2 to 52.3, back at ~-100.7 */
+function buildTower(NB, FB, c, ter, TER) {
+  const z0 = -59.2, z1 = 52.3, za = -50, zb = 43.5, xb = -100.7, up = [0, 1, 0];
+  const top = TER + 26.0, par = TER + 27.2;
+  const gW = Math.min(ter(xb, -40), ter(xb, 0), ter(xb, 40)) - 0.6;
+  const LV = [
+    { y0: 0, y1: 4.6, set: 4.2, rows: 4 }, { y0: 4.6, y1: 8.8, set: 3.0, rows: 2 }, { y0: 8.8, y1: 13.0, set: 3.0, rows: 2 },
+    { y0: 13.0, y1: 17.2, set: 1.6, rows: 0 }, { y0: 17.2, y1: 21.8, set: -1.2, rows: 0 }, { y0: 21.8, y1: 26.0, set: 0.6, rows: 0 },
+  ];
+  const gq = (buf, x, y0, y1, za_, zb_, n, bay = 3.0, k = 1) => qn(buf, [x, y0, za_], [x, y0, zb_], [x, y1, zb_], [x, y1, za_], [n, 0, 0], [[za_ / bay, 0], [zb_ / bay, 0], [zb_ / bay, k], [za_ / bay, k]]);
+  for (const L of LV) {
+    const Y0 = TER + L.y0, Y1 = TER + L.y1, xf = L.set < 0 ? XT - L.set : XT, xg = XT - Math.max(0, L.set), slab = Y0 + 0.55;
+    // slab edge band
+    qn(NB.panel, [xf, Y0, za], [xf, Y0, zb], [xf, slab, zb], [xf, slab, za], [1, 0, 0], undefined, c.white);
+    qn(NB.panel, [xf, slab, za], [xf, slab, zb], [xg, slab, zb], [xg, slab, za], up, undefined, c.conc2);
+    // glass wall (two mullion rhythms: wide on suites, narrow on press)
+    gq(NB.glass, xg, slab, Y1, za, zb, 1, L.set < 0 ? 1.6 : 3.0);
+    if (L.set > 0) {
+      qn(NB.panel, [xf, Y1, za], [xf, Y1, zb], [xg, Y1, zb], [xg, Y1, za], [0, -1, 0], undefined, c.white2);
+      // stepped seating on the balconies (dark chairbacks)
+      for (let r = 0; r < L.rows; r++) {
+        const xr = xf - 0.35 - r * 0.85, yf = slab + r * 0.38;
+        if (r) qn(NB.conc, [xr + 0.85, yf - 0.38, za], [xr + 0.85, yf - 0.38, zb], [xr + 0.85, yf, zb], [xr + 0.85, yf, za], [1, 0, 0], undefined, c.riser);
+        if (r) qn(NB.conc, [xr + 0.85, yf, za], [xr + 0.85, yf, zb], [xr - 0.85 * (r === L.rows - 1 ? 3 : 0), yf, zb], [xr - 0.85 * (r === L.rows - 1 ? 3 : 0), yf, za], up, undefined, c.conc2);
+        qn(NB.bench, [xr, yf + 0.45, za + 0.6], [xr, yf + 0.45, zb - 0.6], [xr - 0.5, yf + 0.45, zb - 0.6], [xr - 0.5, yf + 0.45, za + 0.6], up, undefined, c.seat);
+        qn(NB.bench, [xr, yf, za + 0.6], [xr, yf, zb - 0.6], [xr, yf + 0.45, zb - 0.6], [xr, yf + 0.45, za + 0.6], [1, 0, 0], undefined, c.seat);
+        qn(NB.bench, [xr - 0.5, yf + 0.45, za + 0.6], [xr - 0.5, yf + 0.45, zb - 0.6], [xr - 0.6, yf + 1.0, zb - 0.6], [xr - 0.6, yf + 1.0, za + 0.6], [1, 0.3, 0], undefined, c.seat);
+      }
+      beam(NB.steel, [xf - 0.05, slab + 1.0, za], [xf - 0.05, slab + 1.0, zb], 0.06, 0.06, c.steelL);
+      for (let z = za + 3; z < zb; z += 6) beam(NB.steel, [xf - 0.05, slab, z], [xf - 0.05, slab + 1.0, z], 0.05, 0.05, c.steelL);
+    } else if (L.set < 0) {
+      qn(NB.panel, [XT, Y0, za], [XT, Y0, zb], [xf, Y0, zb], [xf, Y0, za], [0, -1, 0], undefined, c.white2);
+      qn(NB.panel, [XT, Y1, za], [XT, Y1, zb], [xf, Y1, zb], [xf, Y1, za], up, undefined, c.white);
+    }
+    gq(FB.glass, xg, slab, Y1, za, zb, 1);
+  }
+  // roof, parapet + LED strip
+  qn(NB.panel, [XT, TER + 26, za], [XT, TER + 26, zb], [XT, par, zb], [XT, par, za], [1, 0, 0], undefined, c.white);
+  qn(NB.screen, [XT + 0.03, TER + 26.3, za], [XT + 0.03, TER + 26.3, zb], [XT + 0.03, TER + 26.7, zb], [XT + 0.03, TER + 26.7, za], [1, 0, 0], uvR(SC.ledG));
+  fillRing(NB.panel, [[XT, z0], [XT, z1], [xb, z1], [xb, z0]], top, c.roof, false, 0.25);
+  for (const [x, z, w, d] of [[-88, -30, 6, 4], [-92, -5, 8, 6], [-87, 20, 5, 4]]) boxL(NB.steel, x - w / 2, x + w / 2, top, top + 2.2, z - d / 2, z + d / 2, c.steelL);
+  // end stair cores: white, dark vertical slot (north + south faces and the field face)
+  for (const [ca, cb, nz] of [[z0, za, -1], [zb, z1, 1]]) {
+    boxL(NB.panel, XT - 0.0, XT + 0.6, TER - 0.2, par + 0.6, ca, cb, c.white, 0.5, { sides: 'nsew' });
+    const zf = nz < 0 ? ca : cb, xs = XT - 4.5;
+    qn(NB.panel, [XT, gW, zf], [xb, gW, zf], [xb, par, zf], [XT, par, zf], [0, 0, nz], undefined, c.white);
+    qn(NB.conc, [xs - 1.6, TER - 2, zf + nz * 0.04], [xs, TER - 2, zf + nz * 0.04], [xs, par - 0.6, zf + nz * 0.04], [xs - 1.6, par - 0.6, zf + nz * 0.04], [0, 0, nz], undefined, c.dark);
+    // ribbon glass on the end faces
+    for (const L of LV) { const ya = TER + L.y0 + 1.2, yb = TER + L.y1 - 0.5, zz = zf + nz * 0.05; qn(NB.glass, [xs - 2.5, ya, zz], [xb + 2, ya, zz], [xb + 2, yb, zz], [xs - 2.5, yb, zz], [0, 0, nz], [[0, 0], [5, 0], [5, 1], [0, 1]]); }
+    // brick base on the end faces
+    qn(NB.brick, [XT, gW, zf + nz * 0.03], [xb, gW, zf + nz * 0.03], [xb, TER - 0.2, zf + nz * 0.03], [XT, TER - 0.2, zf + nz * 0.03], [0, 0, nz], undefined, c.brick);
+  }
+  // west face: brick to the club level, light panels with ribbon windows above; the bump between z -13.2 and 6.9
+  const wf = (x, za_, zb_) => {
+    qn(NB.brick, [x, gW, za_], [x, gW, zb_], [x, TER - 0.2, zb_], [x, TER - 0.2, za_], [-1, 0, 0], undefined, c.brick);
+    qn(NB.panel, [x, TER - 0.2, za_], [x, TER - 0.2, zb_], [x, par, zb_], [x, par, za_], [-1, 0, 0], undefined, c.white2);
+    for (const L of LV) gq(NB.glass, x - 0.04, TER + L.y0 + 1.1, TER + L.y1 - 0.6, za_, zb_, -1, 1.6);
+  };
+  wf(xb, z0, -13.2); wf(xb, 6.9, z1); wf(-105, -13.2, 6.9);
+  for (const [za_, nz] of [[-13.2, -1], [6.9, 1]]) qn(NB.brick, [xb, gW, za_], [-105, gW, za_], [-105, par, za_], [xb, par, za_], [0, 0, nz], undefined, c.brick);
+  fillRing(NB.panel, [[xb, -13.2], [xb, 6.9], [-105, 6.9], [-105, -13.2]], par, c.roof);
+  // far LOD tower
+  boxL(FB.panel, xb, XT, gW, par, z0, z1, c.white2);
+  return { top: par };
+}

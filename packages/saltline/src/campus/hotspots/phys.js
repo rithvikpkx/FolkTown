@@ -258,8 +258,12 @@ export async function build(G, zone) {
     stFill(B.memb, ring, 4.21, 0.3);
   }
 
+  // plinth below grade so sloped ground never opens a gap under the walls
+  for (const ring of [HR, LOW, ANX, ...PRJ.map(([s0, s1, t0, t1]) => [[s0, t0], [s1, t0], [s1, t1], [s0, t1]])]) sweep(B.brick, WR(ring), [[0, -1], [0, 0]], KB[0], KB[0]);
+
   // ---------------------------------------------------------------- site (st)
   const Y = 0.03;
+  stFill(B.lawn, [[155.4, 205.2], [272, 205.2], [272, 214.3], [155.4, 214.3]], 0.008, 0.25);
   stFill(B.lawn, [[148, 264.4], [233.7, 264.4], [233.7, 276], [148, 276]], 0.012, 0.25);
   // before the NW block: a brick-paver walk with the red pears in mulch beds (fl-3146706411), planting strip at the wall
   stFill(B.lawn, [[233.7, 264.4], [270, 264.4], [270, 266.3], [233.7, 266.3]], 0.012, 0.25);
@@ -332,7 +336,7 @@ export async function build(G, zone) {
   group.add(near, far, pump, trees);
   const tris = sumTris(B), trisFar = sumTris(F);
   const solids = [HR, LOW, ANX, ...PRJ.map(([s0, s1, t0, t1]) => [[s0, t0], [s1, t0], [s1, t1], [s0, t1]]), [[VEST[0], VEST[2]], [VEST[1], VEST[2]], [VEST[1], VEST[3]], [VEST[0], VEST[3]]]].map(WR);
-  const clear = [WR([[146, 203], [272, 203], [272, 280.6], [146, 280.6]])];
+  const clear = [WR([[146, 205.2], [272, 205.2], [272, 280.6], [146, 280.6]])];
   const vp = W(205, 277.6), tg = W(189.5, 264.4);
   return {
     id: ID, group, solids, clear, update() {},

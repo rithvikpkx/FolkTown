@@ -107,6 +107,8 @@ export interface ByteMeter {
   /** Bytes, summed. */
   total: number;
   max: number;
+  /** Each snapshot's tick, in the order they came. */
+  ticks: number[];
 }
 
 export interface TestClient {
@@ -134,6 +136,9 @@ function openLink(url: string, lag: LagOptions | undefined, seed: number, meter:
     meter.count++;
     meter.total += bytes.length;
     if (bytes.length > meter.max) meter.max = bytes.length;
+    meter.ticks.push(
+      new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength).getUint32(1, true),
+    );
   });
   const transport = lagsim(
     socketTransport(socket),
@@ -146,7 +151,7 @@ function openLink(url: string, lag: LagOptions | undefined, seed: number, meter:
 /** Opens a WebSocket to the server and starts a NetClient on it (the hello goes out at once). */
 export function connectClient(ts: TestServer, o: ClientOptions): TestClient {
   const world = o.world ?? ts.world;
-  const snapshots: ByteMeter = { count: 0, total: 0, max: 0 };
+  const snapshots: ByteMeter = { count: 0, total: 0, max: 0, ticks: [] };
   const { socket, transport } = openLink(ts.url, o.lag, o.seed, snapshots);
   const closes: { code: number; reason: string }[] = [];
   const client = new NetClient({

@@ -38,7 +38,7 @@ import { clientIp, ipKey, parseAddressList } from './ip.ts';
 import { type Logger, plural } from './log.ts';
 import { type Gauges, Metrics, type MetricsSnapshot } from './metrics.ts';
 import { type RestoreSummary, type RoomSummary, Rooms } from './rooms.ts';
-import { type RuntimeSource, startRuntimeSampler } from './runtime.ts';
+import { processCpuMs, type RuntimeSource, startRuntimeSampler } from './runtime.ts';
 import { takeStateFile, writeStateFile } from './statefile.ts';
 import { every, systemClock, Ticker, type TickerClock } from './ticker.ts';
 import { VERSION } from './version.ts';
@@ -84,8 +84,8 @@ export interface ServerOptions {
    */
   stateFile?: string | null;
   /**
-   * The event-loop delay and GC sampler behind `/metrics` and the metrics log. Default: runtime.ts's
-   * `startRuntimeSampler`. null: none. The server stops it on drain.
+   * The runtime sampler behind `/metrics` and the metrics log (event loop, GC, CPU waits). Default:
+   * runtime.ts's `startRuntimeSampler`. null: none. The server stops it on drain.
    */
   runtime?: RuntimeSource | null;
 }
@@ -265,7 +265,7 @@ export async function startServer(
   const stateFile = options.stateFile ?? null;
   const trusted = parseAddressList(config.trustedProxies);
 
-  const runtime = options.runtime === undefined ? startRuntimeSampler(now) : options.runtime;
+  const runtime = options.runtime === undefined ? startRuntimeSampler({ now }) : options.runtime;
   const metrics = new Metrics(now, runtime);
   const rooms = new Rooms({
     factory: options.roomFactory,
@@ -287,7 +287,8 @@ export async function startServer(
   const ticker = new Ticker({
     step: () => rooms.step(),
     clock,
-    onTick: (ms, late) => metrics.recordTick(ms, late, rooms.stepTimes),
+    cpu: processCpuMs,
+    onTick: (ms, late, cpuMs) => metrics.recordTick(ms, late, rooms.stepTimes, cpuMs),
     onSkip: (ticks) => metrics.recordSkip(ticks),
     onError: (err) => log.error(`tick failed: ${errorText(err)}`),
   });
@@ -376,7 +377,15 @@ export async function startServer(
       .end('FolkTown game server\n');
   }
 
-  const http = createHttp(config, onRequest);
+  let http: Server;
+  try {
+    http = createHttp(config, onRequest);
+  } catch (err) {
+    // A TLS file that can't be read, or a bad certificate or key: stop the sampler started
+    // above, as a failed listen does.
+    runtime?.stop();
+    throw err;
+  }
   http.headersTimeout = REQUEST_TIMEOUT_MS;
   http.requestTimeout = REQUEST_TIMEOUT_MS;
 

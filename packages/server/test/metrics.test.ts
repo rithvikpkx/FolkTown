@@ -13,7 +13,9 @@ const ZERO_PHASES = Object.fromEntries(
 );
 
 /** A runtime source whose window number goes up on each rotate. */
-function fakeRuntime(): RuntimeSource & { rotations: number; stopped: boolean } {
+function fakeRuntime(
+  parts: Partial<RuntimeStats> = {},
+): RuntimeSource & { rotations: number; stopped: boolean } {
   const source = {
     rotations: 0,
     stopped: false,
@@ -25,8 +27,22 @@ function fakeRuntime(): RuntimeSource & { rotations: number; stopped: boolean } 
       return {
         windowS: 60,
         eventLoop: { meanMs: 0.5, p50Ms: 0.25, p99Ms: 1.5 + n, maxMs: 12 },
+        elu: 0.25,
         gc: { count: 3, totalMs: 4.5, maxMs: 2 },
         gcSinceStart: { count: 3 * (n + 1), totalMs: 4.5 * (n + 1) },
+        sched: { runMs: 7500, waitMs: 250, slices: 9000 },
+        cgroup: {
+          version: 2,
+          usageMs: 9000,
+          periods: 600,
+          throttled: 3,
+          throttledMs: 12.5,
+          limitCpus: 2,
+        },
+        pressure: { someAvg10: 4.1, someAvg60: 2, someMs: 2400, fullAvg10: 0, fullMs: 0 },
+        hostPressure: { someAvg10: 1.5, someAvg60: 1, someMs: 800, fullAvg10: null, fullMs: null },
+        hostCpu: { steal: 0.012, irq: 0.001, softirq: 0.004, idle: 0.62 },
+        ...parts,
       };
     },
     stop() {
@@ -115,6 +131,30 @@ describe('Metrics', () => {
     expect(p.sim).toEqual({ avgMs: 0.5, p99Ms: 1, maxMs: 1, slowMs: 0 });
   });
 
+  it("reports each tick's CPU time, and the rest of the tick as off-CPU", () => {
+    const m = new Metrics(() => 0);
+    m.recordTick(1, false);
+    expect(m.cpuStats()).toBeNull();
+    expect(m.snapshot().ticks).toMatchObject({ cpu: null, offCpu: null });
+    // 48 more ticks of 1 ms with half of it on the CPU, then a 10 ms tick with only 2 ms on it: a
+    // thread that waited 8 ms for a CPU. The first tick had no CPU time, which counts as 0.
+    for (let i = 0; i < 48; i++) m.recordTick(1, false, undefined, 0.5);
+    m.recordTick(10, true, undefined, 2);
+    const c = m.cpuStats();
+    expect(c?.cpu).toEqual({ avgMs: 0.52, p99Ms: 2, maxMs: 2, slowMs: 2 });
+    expect(c?.offCpu).toEqual({ avgMs: 0.64, p99Ms: 8, maxMs: 8, slowMs: 8 });
+    expect(m.snapshot().ticks).toMatchObject({ cpu: c?.cpu, offCpu: c?.offCpu });
+    // Not a phase: the phases still add up to the tick.
+    expect(Object.keys(m.phaseStats())).toEqual([...TICK_PHASES]);
+    expect(m.logLine({ rooms: 1, players: 1, connections: 1 })).toContain(
+      '; cpu avg/p99/slow 0.52/2.00/2.00 ms, off-CPU 0.64/8.00/8.00 ms; rooms 1',
+    );
+    // CPU time read at a coarser resolution than the tick can come out above it: off-CPU is 0.
+    const coarse = new Metrics(() => 0);
+    coarse.recordTick(1, false, undefined, 1.25);
+    expect(coarse.cpuStats()?.offCpu).toEqual({ avgMs: 0, p99Ms: 0, maxMs: 0, slowMs: 0 });
+  });
+
   it('counts traffic, refusals, closes, room errors and reclaimed rooms', () => {
     let t = 0;
     const m = new Metrics(() => t);
@@ -148,6 +188,8 @@ describe('Metrics', () => {
         p99Ms: 0,
         maxMs: 0,
         phases: ZERO_PHASES,
+        cpu: null,
+        offCpu: null,
       },
       traffic: { bytesIn: 30, bytesOut: 100, framesIn: 2, framesOut: 1, dropped: 4 },
       connections: {
@@ -173,7 +215,7 @@ describe('Metrics', () => {
     expect(line).toContain('60.0/s');
     expect(line).toContain(
       'phases avg/slow ms: sim 0.00/0.00, bots 0.00/0.00, snapshots 0.00/0.00, ' +
-        'sends 0.00/0.00, other 0.50/0.50;',
+        'sends 0.00/0.00, other 0.50/0.50; cpu unavailable; rooms 2',
     );
     expect(line).toContain('rooms 2, players 5, connections 6');
     expect(line).toContain('in 10.0 KiB/s (10 frames/s)');
@@ -212,11 +254,60 @@ describe('Metrics', () => {
     timer.fn?.();
     expect(runtime.rotations).toBe(1);
     expect(lines[0]).toContain('sim 1.00/1.00, bots 0.50/0.50, snapshots 0.25/0.25');
-    expect(lines[0]).toMatch(
-      /; loop delay p99 2\.50 ms \(max 12\.00\); gc 3 pauses 4\.5 ms \(max 2\.0\) in 60 s$/,
+    expect(lines[0]).toContain(
+      '; loop delay p99 2.50 ms (max 12.00); gc 3 pauses 4.5 ms (max 2.0) in 60 s; elu 0.25; ' +
+        'main thread ran 7500 ms, waited 250 ms for a CPU; ' +
+        'cgroup v2, used 9000 ms, throttled 3 of 600 periods for 12.5 ms, quota 2 CPUs; ' +
+        'cpu pressure some 4.10 %, full 0.00 % (avg10), 2.4 s waited; ' +
+        'host cpu pressure some 1.50 % (avg10), 0.8 s waited; ' +
+        'host cpu steal 1.2 %, irq 0.1 %, softirq 0.4 %, idle 62.0 %',
     );
+    expect(lines[0]).toMatch(/idle 62\.0 %$/);
     expect(m.snapshot().runtime).toEqual(runtime.stats());
     stop();
+  });
+
+  it("logs what the runtime source can't read as unavailable", () => {
+    const runtime = fakeRuntime({
+      sched: null,
+      cgroup: null,
+      pressure: null,
+      hostPressure: null,
+      hostCpu: null,
+    });
+    const m = new Metrics(() => 0, runtime);
+    const tail =
+      'in 60 s; elu 0.25; main thread wait unavailable; cgroup unavailable; ' +
+      'cpu pressure unavailable; host cpu pressure unavailable; host cpu unavailable';
+    const line = m.logLine({ rooms: 0, players: 0, connections: 0 });
+    expect(line.slice(-tail.length)).toBe(tail);
+    // A cgroup v1 without cpuacct and without a quota, and a root cgroup without throttling.
+    const v1 = fakeRuntime({
+      cgroup: {
+        version: 1,
+        usageMs: null,
+        periods: 10,
+        throttled: 0,
+        throttledMs: 0,
+        limitCpus: null,
+      },
+    });
+    expect(new Metrics(() => 0, v1).logLine({ rooms: 0, players: 0, connections: 0 })).toContain(
+      '; cgroup v1, throttled 0 of 10 periods for 0.0 ms, no quota;',
+    );
+    const root = fakeRuntime({
+      cgroup: {
+        version: 2,
+        usageMs: 5,
+        periods: null,
+        throttled: null,
+        throttledMs: null,
+        limitCpus: null,
+      },
+    });
+    expect(new Metrics(() => 0, root).logLine({ rooms: 0, players: 0, connections: 0 })).toContain(
+      '; cgroup v2, used 5 ms, no quota;',
+    );
   });
 
   it('logs on an interval until stopped', () => {

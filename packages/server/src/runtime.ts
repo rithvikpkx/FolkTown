@@ -1,13 +1,29 @@
 /**
- * Runtime health for `/metrics` and the metrics log: event-loop delay (`monitorEventLoopDelay`)
- * and garbage-collection pauses (a `PerformanceObserver` on 'gc').
+ * Runtime health for `/metrics` and the metrics log: event-loop delay (`monitorEventLoopDelay`),
+ * event-loop utilisation, garbage-collection pauses (a `PerformanceObserver` on 'gc'), and, where
+ * Linux shows them, three views of waiting for a CPU:
+ * - the main thread's own wait (`/proc/thread-self/schedstat`);
+ * - the container's CPU quota (cgroup `cpu.stat`: periods that ran out of quota, and for how long
+ *   the container was paused);
+ * - CPU pressure (PSI) for the container's cgroup and for the whole machine.
+ * Together with the per-tick CPU time (`processCpuMs`, which metrics.ts records for each tick) they
+ * tell slow ticks caused by our own work apart from quota throttling and from other programs on
+ * the machine. Each of the three is null where it can't be read (macOS, an old kernel, PSI off).
+ * Where the whole machine's CPU time went (`/proc/stat`) adds the time a hypervisor took away
+ * (steal), which neither schedstat nor PSI can see, and interrupt time; null where unreadable too.
  *
  * Figures are kept per window. `rotate` closes the current window, and `stats` reports the closed
  * window until the next `rotate`; the metrics log rotates once a minute, so the log and `/metrics`
  * both show the last whole minute. Before the first `rotate` (or with the log off) `stats` reports
  * everything since the sampler started.
  */
-import { monitorEventLoopDelay, PerformanceObserver } from 'node:perf_hooks';
+import { readFileSync } from 'node:fs';
+import {
+  type EventLoopUtilization,
+  monitorEventLoopDelay,
+  PerformanceObserver,
+  performance,
+} from 'node:perf_hooks';
 
 /**
  * `monitorEventLoopDelay`'s sampling interval. Each sample is the time between two of its timer
@@ -15,15 +31,96 @@ import { monitorEventLoopDelay, PerformanceObserver } from 'node:perf_hooks';
  */
 export const LOOP_RESOLUTION_MS = 10;
 
+/**
+ * The process's CPU time (user + system, every thread) in milliseconds, from `process.cpuUsage()`.
+ * The ticker reads it around each tick. Process CPU rather than the main thread's: on Linux the
+ * thread clock (`process.threadCpuUsage`, RUSAGE_THREAD) only moves on at scheduler events, so a
+ * short tick would read too little CPU, while RUSAGE_SELF brings the calling thread up to date.
+ * It also counts GC and other helper threads that ran during the tick, so the tick's wall time
+ * minus this (metrics.ts's off-CPU time) is a lower bound on its time off a CPU.
+ */
+export function processCpuMs(): number {
+  const { user, system } = process.cpuUsage();
+  return (user + system) / 1000;
+}
+
+/** The main thread's time on and waiting for a CPU over the window (Linux schedstat). */
+export interface SchedStats {
+  /** Time it ran on a CPU. */
+  runMs: number;
+  /** Time it was ready to run but waited for a CPU: other programs, or the quota running out. */
+  waitMs: number;
+  /** Times it was given a CPU. */
+  slices: number;
+}
+
+/** The container's CPU accounting over the window (cgroup `cpu.stat`). */
+export interface CgroupCpu {
+  /** cgroup v2, or v1's `cpu,cpuacct` controllers. */
+  version: 1 | 2;
+  /** CPU time the container used, all threads. Each field is null if the kernel doesn't show it. */
+  usageMs: number | null;
+  /** Quota periods (usually 100 ms each). */
+  periods: number | null;
+  /** Periods that ran out of quota, so the container was paused until the next period began. */
+  throttled: number | null;
+  /** Time the container spent paused for quota. */
+  throttledMs: number | null;
+  /** The quota in CPUs (quota ÷ period) at the end of the window; null without a quota. */
+  limitCpus: number | null;
+}
+
+/** CPU pressure (Linux PSI): how much of the time tasks were ready to run but had no CPU. */
+export interface CpuPressure {
+  /** Percent of the time at least one task waited, averaged over 10 s and 60 s (as read last). */
+  someAvg10: number;
+  someAvg60: number;
+  /** Time at least one task waited, over the window. */
+  someMs: number;
+  /** The same for every task waiting at once; null where the kernel doesn't report it. */
+  fullAvg10: number | null;
+  fullMs: number | null;
+}
+
+/**
+ * Where the whole machine's CPU time went over the window, as shares (0 to 1) of the time of every
+ * CPU, from the first line of `/proc/stat`. It isn't per container: on a VM it is the whole VM.
+ */
+export interface HostCpu {
+  /**
+   * Taken by the hypervisor for other guests. Schedstat and PSI can't see it (the kernel thinks
+   * the task ran), so it shows only as off-CPU time.
+   */
+  steal: number;
+  /** Serving hardware interrupts. */
+  irq: number;
+  /** Serving software interrupts (network, timers). */
+  softirq: number;
+  /** Idle, not counting I/O wait. */
+  idle: number;
+}
+
 export interface RuntimeStats {
   /** Seconds the figures cover. */
   windowS: number;
   /** How late the event loop ran its timers, beyond the sampling interval. */
   eventLoop: { meanMs: number; p50Ms: number; p99Ms: number; maxMs: number };
+  /** The share of the window the event loop was busy (ticks, messages, timers), 0 to 1. */
+  elu: number;
   /** GC pauses in the window. */
   gc: { count: number; totalMs: number; maxMs: number };
   /** GC pauses since the sampler started. */
   gcSinceStart: { count: number; totalMs: number };
+  /** The main thread's scheduler figures; null where unreadable. */
+  sched: SchedStats | null;
+  /** The container's CPU use and quota throttling; null where unreadable. */
+  cgroup: CgroupCpu | null;
+  /** CPU pressure inside the container's cgroup; null where unreadable. */
+  pressure: CpuPressure | null;
+  /** CPU pressure on the whole machine (`/proc/pressure/cpu`); null where unreadable. */
+  hostPressure: CpuPressure | null;
+  /** Where the whole machine's CPU time went; null where unreadable or no clock tick passed. */
+  hostCpu: HostCpu | null;
 }
 
 export interface RuntimeSource {
@@ -34,16 +131,271 @@ export interface RuntimeSource {
   stop(): void;
 }
 
+export interface RuntimeSamplerOptions {
+  /** `now` in milliseconds; it only measures the window length. Default `performance.now`. */
+  now?: () => number;
+  /** Where the cgroup filesystem is mounted. Default '/sys/fs/cgroup'. */
+  cgroupDir?: string;
+  /** Where procfs is mounted. Default '/proc'. */
+  procDir?: string;
+}
+
+/** Cumulative counters as read from the kernel, which a window reports the change of. */
+interface SchedReading {
+  runNs: number;
+  waitNs: number;
+  slices: number;
+}
+
+interface CgroupReading {
+  version: 1 | 2;
+  usageUs: number | null;
+  periods: number | null;
+  throttled: number | null;
+  throttledUs: number | null;
+  limitCpus: number | null;
+}
+
+interface PressureReading {
+  someAvg10: number;
+  someAvg60: number;
+  someTotalUs: number;
+  fullAvg10: number | null;
+  fullTotalUs: number | null;
+}
+
+interface Readings {
+  elu: EventLoopUtilization;
+  sched: SchedReading | null;
+  cgroup: CgroupReading | null;
+  pressure: PressureReading | null;
+  hostPressure: PressureReading | null;
+  hostCpu: HostCpuReading | null;
+}
+
+/** `/proc/stat`'s first line, in clock ticks summed over every CPU. */
+interface HostCpuReading {
+  total: number;
+  idle: number;
+  irq: number;
+  softirq: number;
+  steal: number;
+}
+
 function round(n: number, places = 3): number {
   const f = 10 ** places;
   return Math.round(n * f) / f;
 }
 
-/** Starts sampling now. `now` is in milliseconds and only measures the window length. */
-export function startRuntimeSampler(now: () => number = () => performance.now()): RuntimeSource {
+function readText(path: string): string | null {
+  try {
+    return readFileSync(path, 'utf8');
+  } catch {
+    return null;
+  }
+}
+
+/** `key value` lines (cgroup `cpu.stat`), keeping the numeric values. */
+function keyValues(text: string): Map<string, number> {
+  const out = new Map<string, number>();
+  for (const line of text.split('\n')) {
+    const [key, value] = line.trim().split(/\s+/);
+    const n = Number(value);
+    if (key && value !== undefined && Number.isFinite(n)) out.set(key, n);
+  }
+  return out;
+}
+
+/** The first number in `text` (a one-value file such as `cpuacct.usage`), or null. */
+function firstNumber(text: string | null): number | null {
+  if (text === null) return null;
+  const n = Number(text.trim().split(/\s+/)[0]);
+  return Number.isFinite(n) ? n : null;
+}
+
+/** Quota ÷ period, or null when there is no quota (v2 `max`, v1 -1) or it can't be read. */
+function quotaCpus(quota: number | null, period: number | null): number | null {
+  if (quota === null || period === null || quota <= 0 || period <= 0) return null;
+  return round(quota / period, 2);
+}
+
+/** cgroup v2's `cpu.max` ('max 100000' or '150000 100000'). */
+function cpuMax(text: string | null): number | null {
+  if (text === null) return null;
+  const [quota, period] = text.trim().split(/\s+/);
+  if (quota === 'max') return null;
+  return quotaCpus(Number(quota), Number(period));
+}
+
+/** cgroup v2 at `dir`, else v1's `cpu,cpuacct` (or separate `cpu` and `cpuacct`) under it. */
+function readCgroup(dir: string): CgroupReading | null {
+  const v2 = readText(`${dir}/cpu.stat`);
+  if (v2 !== null) {
+    const kv = keyValues(v2);
+    if (kv.has('usage_usec')) {
+      return {
+        version: 2,
+        usageUs: kv.get('usage_usec') ?? null,
+        periods: kv.get('nr_periods') ?? null,
+        throttled: kv.get('nr_throttled') ?? null,
+        throttledUs: kv.get('throttled_usec') ?? null,
+        limitCpus: cpuMax(readText(`${dir}/cpu.max`)),
+      };
+    }
+  }
+  for (const controller of ['cpu,cpuacct', 'cpu']) {
+    const base = `${dir}/${controller}`;
+    const text = readText(`${base}/cpu.stat`);
+    if (text === null) continue;
+    const kv = keyValues(text);
+    const throttledNs = kv.get('throttled_time');
+    const usageNs = firstNumber(
+      readText(`${base}/cpuacct.usage`) ?? readText(`${dir}/cpuacct/cpuacct.usage`),
+    );
+    return {
+      version: 1,
+      usageUs: usageNs === null ? null : usageNs / 1000,
+      periods: kv.get('nr_periods') ?? null,
+      throttled: kv.get('nr_throttled') ?? null,
+      throttledUs: throttledNs === undefined ? null : throttledNs / 1000,
+      limitCpus: quotaCpus(
+        firstNumber(readText(`${base}/cpu.cfs_quota_us`)),
+        firstNumber(readText(`${base}/cpu.cfs_period_us`)),
+      ),
+    };
+  }
+  return null;
+}
+
+/** A PSI file: 'some avg10=1.00 avg60=0.50 avg300=0.10 total=12345' and maybe a 'full' line. */
+function readPressure(path: string): PressureReading | null {
+  const text = readText(path);
+  if (text === null) return null;
+  const lines = new Map<string, Map<string, number>>();
+  for (const line of text.split('\n')) {
+    const [kind, ...fields] = line.trim().split(/\s+/);
+    if (kind !== 'some' && kind !== 'full') continue;
+    const values = new Map<string, number>();
+    for (const field of fields) {
+      const eq = field.indexOf('=');
+      const n = Number(field.slice(eq + 1));
+      if (eq > 0 && Number.isFinite(n)) values.set(field.slice(0, eq), n);
+    }
+    lines.set(kind, values);
+  }
+  const some = lines.get('some');
+  const someAvg10 = some?.get('avg10');
+  const someAvg60 = some?.get('avg60');
+  const someTotalUs = some?.get('total');
+  if (someAvg10 === undefined || someAvg60 === undefined || someTotalUs === undefined) return null;
+  const full = lines.get('full');
+  return {
+    someAvg10,
+    someAvg60,
+    someTotalUs,
+    fullAvg10: full?.get('avg10') ?? null,
+    fullTotalUs: full?.get('total') ?? null,
+  };
+}
+
+/** The calling thread's schedstat: nanoseconds on a CPU, nanoseconds waiting, slices. */
+function readSched(procDir: string): SchedReading | null {
+  const text =
+    readText(`${procDir}/thread-self/schedstat`) ?? readText(`${procDir}/self/schedstat`);
+  if (text === null) return null;
+  const [runNs, waitNs, slices] = text.trim().split(/\s+/).map(Number);
+  if (![runNs, waitNs, slices].every((n) => Number.isFinite(n))) return null;
+  return { runNs: runNs as number, waitNs: waitNs as number, slices: slices as number };
+}
+
+/**
+ * The first line of `/proc/stat`: 'cpu  user nice system idle iowait irq softirq steal guest
+ * guest_nice'. The total leaves out guest and guest_nice, which user and nice already include.
+ * Null without the steal column (Linux before 2.6.11).
+ */
+function readHostCpu(procDir: string): HostCpuReading | null {
+  const text = readText(`${procDir}/stat`);
+  if (text === null) return null;
+  const [label, ...fields] = (text.split('\n')[0] ?? '').trim().split(/\s+/);
+  const n = fields.slice(0, 8).map(Number);
+  if (label !== 'cpu' || n.length < 8 || !n.every((v) => Number.isFinite(v))) return null;
+  const at = (i: number) => n[i] as number;
+  const total = n.reduce((sum, v) => sum + v, 0);
+  return { total, idle: at(3), irq: at(5), softirq: at(6), steal: at(7) };
+}
+
+/** The change in a counter over the window: null if either end is missing, never negative. */
+function change(from: number | null, to: number | null, scale = 1): number | null {
+  if (from === null || to === null) return null;
+  return round(Math.max(0, to - from) * scale);
+}
+
+function schedChange(from: SchedReading | null, to: SchedReading | null): SchedStats | null {
+  if (from === null || to === null) return null;
+  return {
+    runMs: change(from.runNs, to.runNs, 1e-6) as number,
+    waitMs: change(from.waitNs, to.waitNs, 1e-6) as number,
+    slices: change(from.slices, to.slices) as number,
+  };
+}
+
+function cgroupChange(from: CgroupReading | null, to: CgroupReading | null): CgroupCpu | null {
+  if (from === null || to === null || from.version !== to.version) return null;
+  return {
+    version: to.version,
+    usageMs: change(from.usageUs, to.usageUs, 1e-3),
+    periods: change(from.periods, to.periods),
+    throttled: change(from.throttled, to.throttled),
+    throttledMs: change(from.throttledUs, to.throttledUs, 1e-3),
+    limitCpus: to.limitCpus,
+  };
+}
+
+function pressureChange(
+  from: PressureReading | null,
+  to: PressureReading | null,
+): CpuPressure | null {
+  if (from === null || to === null) return null;
+  return {
+    someAvg10: to.someAvg10,
+    someAvg60: to.someAvg60,
+    someMs: change(from.someTotalUs, to.someTotalUs, 1e-3) as number,
+    fullAvg10: to.fullAvg10,
+    fullMs: change(from.fullTotalUs, to.fullTotalUs, 1e-3),
+  };
+}
+
+function hostCpuChange(from: HostCpuReading | null, to: HostCpuReading | null): HostCpu | null {
+  if (from === null || to === null) return null;
+  const total = to.total - from.total;
+  if (!(total > 0)) return null;
+  const share = (a: number, b: number) => round(Math.max(0, b - a) / total);
+  return {
+    steal: share(from.steal, to.steal),
+    irq: share(from.irq, to.irq),
+    softirq: share(from.softirq, to.softirq),
+    idle: share(from.idle, to.idle),
+  };
+}
+
+/** Starts sampling now. */
+export function startRuntimeSampler(options: RuntimeSamplerOptions = {}): RuntimeSource {
+  const now = options.now ?? (() => performance.now());
+  const cgroupDir = options.cgroupDir ?? '/sys/fs/cgroup';
+  const procDir = options.procDir ?? '/proc';
+  const read = (): Readings => ({
+    elu: performance.eventLoopUtilization(),
+    sched: readSched(procDir),
+    cgroup: readCgroup(cgroupDir),
+    pressure: readPressure(`${cgroupDir}/cpu.pressure`),
+    hostPressure: readPressure(`${procDir}/pressure/cpu`),
+    hostCpu: readHostCpu(procDir),
+  });
+
   const loop = monitorEventLoopDelay({ resolution: LOOP_RESOLUTION_MS });
   loop.enable();
   let windowStart = now();
+  let start = read();
   let gcCount = 0;
   let gcTotal = 0;
   let gcMax = 0;
@@ -66,8 +418,10 @@ export function startRuntimeSampler(now: () => number = () => performance.now())
   /** Histogram nanoseconds to milliseconds of delay beyond the sampling interval. */
   const delay = (ns: number) => round(Math.max(0, ns / 1e6 - LOOP_RESOLUTION_MS));
 
-  function current(): RuntimeStats {
+  /** The window from `start` to `end`. */
+  function measure(end: Readings): RuntimeStats {
     const sampled = loop.count > 0;
+    const elu = performance.eventLoopUtilization(end.elu, start.elu).utilization;
     return {
       windowS: round(Math.max(0, now() - windowStart) / 1000, 1),
       eventLoop: {
@@ -76,15 +430,23 @@ export function startRuntimeSampler(now: () => number = () => performance.now())
         p99Ms: sampled ? delay(loop.percentile(99)) : 0,
         maxMs: sampled ? delay(loop.max) : 0,
       },
+      elu: Number.isFinite(elu) ? round(elu) : 0,
       gc: { count: gcCount, totalMs: round(gcTotal), maxMs: round(gcMax) },
       gcSinceStart: { count: allCount, totalMs: round(allTotal) },
+      sched: schedChange(start.sched, end.sched),
+      cgroup: cgroupChange(start.cgroup, end.cgroup),
+      pressure: pressureChange(start.pressure, end.pressure),
+      hostPressure: pressureChange(start.hostPressure, end.hostPressure),
+      hostCpu: hostCpuChange(start.hostCpu, end.hostCpu),
     };
   }
 
   return {
     rotate() {
       if (stopped) return;
-      closed = current();
+      const end = read();
+      closed = measure(end);
+      start = end;
       loop.reset();
       gcCount = 0;
       gcTotal = 0;
@@ -92,11 +454,11 @@ export function startRuntimeSampler(now: () => number = () => performance.now())
       windowStart = now();
     },
     stats() {
-      return closed ?? current();
+      return closed ?? measure(read());
     },
     stop() {
       if (stopped) return;
-      closed ??= current();
+      closed ??= measure(read());
       stopped = true;
       loop.disable();
       observer.disconnect();

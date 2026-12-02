@@ -35,6 +35,7 @@ import {
   STUB_ARENA,
 } from '../src/contracts.ts';
 import { type Logger, silentLogger } from '../src/log.ts';
+import type { RuntimeSource } from '../src/runtime.ts';
 import { type RunningServer, type ServerOptions, startServer } from '../src/server.ts';
 import type { TickerClock } from '../src/ticker.ts';
 
@@ -148,7 +149,8 @@ async function rawUpgrade(
   socket.on('error', () => {});
   await once(socket, 'connect');
   socket.write(
-    `GET / HTTP/1.1\r\nHost: 127.0.0.1:${port}\r\nUpgrade: websocket\r\nConnection: Upgrade\r\n${headers}\r\n`,
+    `GET / HTTP/1.1\r\nHost: 127.0.0.1:${port}\r\nUpgrade: websocket\r\n` +
+      `Connection: Upgrade\r\n${headers}\r\n`,
   );
   const data = () => Buffer.concat(chunks);
   await vi.waitFor(() => expect(data().includes('\r\n\r\n')).toBe(true));
@@ -221,7 +223,8 @@ describe('http endpoints', () => {
     expect((await fetch(url, { headers: { authorization: 'Bearer nope' } })).status).toBe(404);
     const ok = await fetch(url, { headers: { authorization: 'Bearer sesame' } });
     expect(ok.status).toBe(200);
-    expect(await ok.json()).toMatchObject({
+    const body = (await ok.json()) as { ticks: object; runtime: object };
+    expect(body).toMatchObject({
       version: 'dev',
       world: WORLD,
       rssBytes: expect.any(Number),
@@ -237,6 +240,7 @@ describe('http endpoints', () => {
       runtime: {
         windowS: expect.any(Number),
         eventLoop: { p99Ms: expect.any(Number) },
+        elu: expect.any(Number),
         gc: { count: expect.any(Number), totalMs: expect.any(Number) },
         gcSinceStart: { count: expect.any(Number) },
       },
@@ -246,6 +250,11 @@ describe('http endpoints', () => {
       sockets: 0,
       rooms: [],
     });
+    // Null until a tick has run (and where the platform can't tell), but always there.
+    for (const key of ['cpu', 'offCpu']) expect(body.ticks).toHaveProperty(key);
+    for (const key of ['sched', 'cgroup', 'pressure', 'hostPressure', 'hostCpu']) {
+      expect(body.runtime).toHaveProperty(key);
+    }
   });
 
   it('keeps /metrics off when no token is set', async () => {
@@ -502,7 +511,7 @@ describe('restarts', () => {
       { slot: b.id, token: b.resume, name: 'Boris', team: 1, eliminations: 0, timesEliminated: 0 },
     ]);
 
-    // The next process takes the file before it listens and holds both seats.
+    // The next process takes the file before it handles any connection and holds both seats.
     lines.length = 0;
     const second = await start({}, { stateFile }, log);
     expect(second.restored).toEqual({ rooms: 1, seats: 2, skipped: 0 });
@@ -668,5 +677,34 @@ describe('tls', () => {
     await expect(
       start({ TLS_CERT_FILE: '/nonexistent/cert.pem', TLS_KEY_FILE: '/nonexistent/key.pem' }),
     ).rejects.toThrow(/TLS_CERT_FILE \/nonexistent\/cert\.pem can't be read/);
+  });
+
+  it('stops the runtime sampler when TLS fails to start', async () => {
+    let stops = 0;
+    const runtime: RuntimeSource = {
+      rotate() {},
+      stats() {
+        throw new Error('not read before the server is up');
+      },
+      stop() {
+        stops++;
+      },
+    };
+    const missing = {
+      TLS_CERT_FILE: '/nonexistent/cert.pem',
+      TLS_KEY_FILE: '/nonexistent/key.pem',
+    };
+    await expect(start(missing, { runtime })).rejects.toThrow(/can't be read/);
+    expect(stops).toBe(1);
+    const dir = mkdtempSync(join(tmpdir(), 'folktown-badtls-'));
+    try {
+      writeFileSync(join(dir, 'cert.pem'), 'not a certificate\n');
+      writeFileSync(join(dir, 'key.pem'), 'not a key\n');
+      const bad = { TLS_CERT_FILE: join(dir, 'cert.pem'), TLS_KEY_FILE: join(dir, 'key.pem') };
+      await expect(start(bad, { runtime })).rejects.toThrow();
+      expect(stops).toBe(2);
+    } finally {
+      rmSync(dir, { recursive: true, force: true });
+    }
   });
 });

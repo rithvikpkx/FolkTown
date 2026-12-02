@@ -47,12 +47,22 @@ export interface TickerOptions {
   hz?: number;
   /** Most overdue ticks run in one wake. Default 4. */
   maxCatchUp?: number;
-  /** After each tick: how long it took, and whether it started over half a period late. */
-  onTick?: (durationMs: number, late: boolean) => void;
+  /**
+   * After each tick: how long it took, whether it started over half a period late, and the
+   * process CPU time used during it (undefined without `cpu`).
+   */
+  onTick?: (durationMs: number, late: boolean, cpuMs: number | undefined) => void;
   /** Overdue ticks dropped after a stall. */
   onSkip?: (ticks: number) => void;
   onError?: (err: unknown) => void;
   clock?: TickerClock;
+  /**
+   * The process's CPU time in milliseconds (runtime.ts's `processCpuMs`), read just before and
+   * after each step for `onTick`'s `cpuMs`, outside the step's own clock readings so their cost
+   * stays out of the duration. A tick whose CPU time is well under its duration spent the rest
+   * off a CPU. Default: none.
+   */
+  cpu?: (() => number) | null;
 }
 
 /**
@@ -73,10 +83,11 @@ export class Ticker {
 
   private readonly step: () => void;
   private readonly maxCatchUp: number;
-  private readonly onTick: (durationMs: number, late: boolean) => void;
+  private readonly onTick: (durationMs: number, late: boolean, cpuMs: number | undefined) => void;
   private readonly onSkip: (ticks: number) => void;
   private readonly onError: (err: unknown) => void;
   private readonly clock: TickerClock;
+  private readonly cpu: (() => number) | null;
   private running = false;
   private timer: unknown = null;
   /** The schedule: tick slot n is due at `origin + n * periodMs`. */
@@ -96,6 +107,7 @@ export class Ticker {
     this.onSkip = options.onSkip ?? (() => {});
     this.onError = options.onError ?? (() => {});
     this.clock = options.clock ?? systemClock;
+    this.cpu = options.cpu ?? null;
   }
 
   get isRunning(): boolean {
@@ -142,19 +154,24 @@ export class Ticker {
     while (this.running && ran < this.maxCatchUp && now + EARLY_MS >= this.dueAt(this.slot)) {
       const due = this.dueAt(this.slot);
       const late = now - due > this.periodMs / 2;
-      const started = now;
+      // The wall clock is read inside the CPU readings, so their own cost stays out of the
+      // duration.
+      const cpu = this.cpu;
+      const cpuStart = cpu === null ? 0 : cpu();
+      const started = cpu === null ? now : this.clock.now();
       try {
         this.step();
       } catch (err) {
         this.onError(err);
       }
       now = this.clock.now();
+      const cpuMs = cpu === null ? undefined : cpu() - cpuStart;
       this.ticks++;
       if (late) this.lateTicks++;
       this.lastDueAt = due;
       this.slot++;
       ran++;
-      this.onTick(now - started, late);
+      this.onTick(now - started, late, cpuMs);
     }
     if (!this.running) return;
     const due = this.dueAt(this.slot);

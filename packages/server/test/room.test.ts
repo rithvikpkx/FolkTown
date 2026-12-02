@@ -40,6 +40,7 @@ import {
   SNAPSHOT_SKIP_BYTES,
   type StepTimes,
 } from '../src/contracts.ts';
+import { snapshotPhase } from '../src/lagcomp.ts';
 import { silentLogger } from '../src/log.ts';
 import {
   type BotBrain,
@@ -490,6 +491,8 @@ describe('Room: seats over time', () => {
       room.step();
       for (const slot of bots) room.removeBot(slot);
     }
+    // Boris's slot is odd: the last round's events (an even tick) go out on the next one.
+    room.step();
     const all = b.link.events();
     expect(all).toHaveLength(rounds * perRound);
     expect(all.every((e) => e.type === EventType.RESPAWN)).toBe(true);
@@ -542,6 +545,178 @@ describe('Room: seats over time', () => {
       bots: 1,
     });
     expect(['quad', 'mall']).toContain(room.match.arenaId);
+  });
+});
+
+describe('Room: snapshot schedule', () => {
+  it('sends each person a snapshot every second tick, even and odd slots in turn', () => {
+    const room = makeRoom();
+    const people = [
+      join(room, 'Anna'),
+      join(room, 'Boris'),
+      join(room, 'Cleo'),
+      join(room, 'Dara'),
+    ];
+    room.addBot('Robo', idleBrain);
+    expect(people.map((p) => p.slot)).toEqual([0, 1, 2, 3]);
+    expect(people.map((p) => snapshotPhase(p.slot))).toEqual([0, 1, 0, 1]);
+    for (let i = 0; i < 20; i++) {
+      const before = people.map((p) => p.link.snapshots().length);
+      room.step();
+      for (let k = 0; k < people.length; k++) {
+        const p = people[k] as Joined;
+        const snaps = p.link.snapshots();
+        const due = room.tick % 2 === p.slot % 2;
+        expect(snaps.length - (before[k] as number)).toBe(due ? 1 : 0);
+        if (due) expect(snaps[snaps.length - 1]?.tick).toBe(room.tick);
+      }
+    }
+    for (const p of people) {
+      const first = p.slot % 2 === 0 ? 2 : 1;
+      const ticks = Array.from({ length: 10 }, (_, k) => first + 2 * k);
+      expect(p.link.snapshots().map((s) => s.tick)).toEqual(ticks);
+    }
+  });
+
+  it('shows each attack once to everyone, whichever half they are in', () => {
+    const room = makeRoom({ deps: { rules: DUEL_RULES } });
+    const people = [
+      join(room, 'Anna'),
+      join(room, 'Boris'),
+      join(room, 'Cleo'),
+      join(room, 'Dara'),
+    ];
+    steps(room, 2);
+    // Anna (even) and Boris (odd) hold the attack button, aiming at the sky.
+    const attackers = people.slice(0, 2);
+    const attacked = attackers.map(() => new Set<number>());
+    for (let seq = 1; seq <= 40; seq++) {
+      for (const p of attackers) {
+        room.commands(p.slot, [wire(seq, { buttons: Btn.ATTACK, pitch: 1.4 })], 1);
+      }
+      room.step();
+      for (let k = 0; k < attackers.length; k++) {
+        const p = room.player((attackers[k] as Joined).slot) as PlayerState;
+        if (p.weapon.sinceAttack === 0) attacked[k]?.add(room.tick);
+      }
+    }
+    steps(room, 3);
+    for (let k = 0; k < attackers.length; k++) {
+      const x = attackers[k] as Joined;
+      const ticks = attacked[k] as Set<number>;
+      expect(ticks.size).toBeGreaterThan(3);
+      for (const viewer of people) {
+        if (viewer === x) continue;
+        // A snapshot shows the attacks since the viewer's last one: this tick and the one before.
+        let shown = 0;
+        for (const s of viewer.link.snapshots()) {
+          const attacks = s.players.find((r) => r.slot === x.slot)?.attacks ?? 0;
+          expect(attacks).toBe(Number(ticks.has(s.tick)) + Number(ticks.has(s.tick - 1)));
+          shown += attacks;
+        }
+        expect(shown).toBe(ticks.size);
+      }
+    }
+  });
+
+  it('sends every event once and in order across joins, takeovers and seat changes', () => {
+    const room = makeRoom();
+    // Every link the room sent to: its slot, the tick it was attached after, and the tick it was
+    // let go after (detach, takeover or leave).
+    interface Watched {
+      link: FakeLink;
+      slot: number;
+      from: number;
+      until: number;
+    }
+    const watched: Watched[] = [];
+    const current = new Map<number, Watched>();
+    const attach = (slot: number, link: FakeLink): void => {
+      const w = { link, slot, from: room.tick, until: Number.POSITIVE_INFINITY };
+      watched.push(w);
+      current.set(slot, w);
+    };
+    const letGo = (slot: number): void => {
+      const w = current.get(slot);
+      if (w) w.until = room.tick;
+      current.delete(slot);
+    };
+    const enter = (name: string): number => {
+      const j = join(room, name);
+      attach(j.slot, j.link);
+      return j.slot;
+    };
+    const takeOver = (slot: number): void => {
+      letGo(slot);
+      const link = new FakeLink();
+      room.reattach(slot, link, token());
+      attach(slot, link);
+    };
+
+    const anna = enter('Anna');
+    const boris = enter('Boris');
+    let cleo = -1;
+    let bot = -1;
+    // The slots that came into play in each tick, lowest first: each is a RESPAWN for everyone
+    // linked.
+    const spawned = new Map<number, number[]>();
+    while (room.tick < 30) {
+      const next = room.tick + 1;
+      // A bot comes and goes every tick, so every tick has an event for everyone.
+      if (bot >= 0) room.removeBot(bot);
+      bot = room.addBot('Robo', idleBrain);
+      if (next === 5) cleo = enter('Cleo');
+      if (next === 9) takeOver(boris);
+      if (next === 13) {
+        letGo(anna);
+        room.detach(anna);
+      }
+      if (next === 16) takeOver(anna);
+      if (next === 19) {
+        letGo(cleo);
+        room.leave(cleo);
+        expect(enter('Dara')).toBe(3);
+        cleo = enter('Cleo');
+        expect(cleo).toBe(4); // the other half now
+      }
+      const before: boolean[] = [];
+      for (let i = 0; i < MAX_PLAYERS; i++) before.push(room.inPlay(i));
+      room.step();
+      const now: number[] = [];
+      for (let i = 0; i < MAX_PLAYERS; i++) if (room.inPlay(i) && !before[i]) now.push(i);
+      spawned.set(room.tick, now);
+    }
+    expect(spawned.get(19)).toEqual([2, 3, 4]);
+
+    // Each link hears every event from the tick after it was attached, each in the first snapshot
+    // it gets after the event. Events queued after a link's last snapshot and before a detach,
+    // takeover or leave are dropped with it: a new link's welcome carries the state.
+    expect(watched).toHaveLength(7);
+    for (const w of watched) {
+      const label = `slot ${w.slot} from tick ${w.from}`;
+      const snaps = w.link.snapshots();
+      expect(snaps.length, label).toBeGreaterThan(1);
+      expect(snaps[0]?.teleport, label).toBe(true);
+      expect((snaps[0]?.tick ?? 0) - w.from, label).toBeLessThanOrEqual(2);
+      let prev = w.from;
+      for (const s of snaps) {
+        const at = `${label}, snapshot ${s.tick}`;
+        expect(s.tick % 2, at).toBe(snapshotPhase(w.slot));
+        if (prev !== w.from) expect(s.tick - prev, at).toBe(2);
+        expect(s.tick, at).toBeLessThanOrEqual(w.until);
+        const want: number[] = [];
+        for (let t = prev + 1; t <= s.tick; t++) want.push(...(spawned.get(t) ?? []));
+        expect(
+          s.events.every((e) => e.type === EventType.RESPAWN),
+          at,
+        ).toBe(true);
+        expect(
+          s.events.map((e) => e.target),
+          at,
+        ).toEqual(want);
+        prev = s.tick;
+      }
+    }
   });
 });
 
@@ -1197,7 +1372,7 @@ describe('Room: missing input', () => {
     ['disconnects', (room, slot) => room.detach(slot), null],
   ];
   for (const [way, quiet, starved] of quiets) {
-    it(`a player in the air who ${way} hangs ${STARVE_HOLD_TICKS} ticks at most, then falls`, () => {
+    it(`a mid-air player who ${way} hangs ${STARVE_HOLD_TICKS} ticks at most, then falls`, () => {
       const { room, a, p, at } = jumpThenQuiet(quiet);
       expect(at.onGround).toBe(false);
       expect(at.vel.y).toBeGreaterThan(0);
@@ -1372,7 +1547,9 @@ describe('Room: cost', () => {
     const synth = timeFullRoom(loaded, 1200);
     const real = realWorld ? timeFullRoom(realWorld, 1200) : null;
     const fmt = (r: typeof synth) =>
-      `avg ${(r.avg * 1000).toFixed(0)} µs, p99 ${(r.p99 * 1000).toFixed(0)} µs, max ${(r.max * 1000).toFixed(0)} µs, snapshot ${r.snapshotBytes.toFixed(0)} B, ${r.eliminations} eliminations`;
+      `avg ${(r.avg * 1000).toFixed(0)} µs, p99 ${(r.p99 * 1000).toFixed(0)} µs, ` +
+      `max ${(r.max * 1000).toFixed(0)} µs, snapshot ${r.snapshotBytes.toFixed(0)} B, ` +
+      `${r.eliminations} eliminations`;
     console.log(`16-seat room tick, synthetic bake: ${fmt(synth)}`);
     if (real) console.log(`16-seat room tick, real bake: ${fmt(real)}`);
     // Generous guards (other jobs share the machine); the budget is 1 ms average, 4 ms p99.

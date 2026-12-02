@@ -186,6 +186,51 @@ describe('Ticker', () => {
   it('rejects a bad rate', () => {
     expect(() => new Ticker({ step() {}, hz: 0 })).toThrow(RangeError);
   });
+
+  it("passes each step's CPU time to onTick, around the step only", () => {
+    const clock = new FakeClock();
+    let cpu = 100;
+    const ticks: [number, boolean, number | undefined][] = [];
+    let n = 0;
+    const ticker = new Ticker({
+      clock,
+      // Each reading takes 0.25 ms, which the step's duration leaves out.
+      cpu: () => {
+        clock.t += 0.25;
+        return cpu;
+      },
+      step: () => {
+        n++;
+        // 4 ms of wall time, of which 1.5 ms (or 3 ms in a throwing step) on the CPU.
+        clock.t += 4;
+        cpu += n === 2 ? 3 : 1.5;
+        if (n === 2) throw new Error('boom');
+      },
+      onTick: (ms, late, cpuMs) => {
+        ticks.push([ms, late, cpuMs]);
+        cpu += 50; // Work between ticks doesn't count.
+      },
+      onError: () => {},
+    });
+    ticker.start();
+    clock.advance(60);
+    expect(ticks).toEqual([
+      [4, false, 1.5],
+      [4, false, 3],
+      [4, false, 1.5],
+    ]);
+    // Without a CPU clock, onTick gets undefined.
+    const plain = setup(2);
+    const seen: (number | undefined)[] = [];
+    const bare = new Ticker({
+      clock: plain.clock,
+      step: () => {},
+      onTick: (_ms, _late, cpuMs) => seen.push(cpuMs),
+    });
+    bare.start();
+    plain.clock.advance(20);
+    expect(seen).toEqual([undefined]);
+  });
 });
 
 describe('every', () => {

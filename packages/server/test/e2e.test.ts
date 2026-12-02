@@ -2,7 +2,8 @@
  * End to end: the real server and the game's own netcode over real WebSockets, through the lag
  * simulator at 80 ± 20 ms round trip.
  *
- * M3 gate: two clients see each other move, and prediction error p99 stays under 0.25 m.
+ * M3 gate: two clients see each other move, and prediction error p99 stays under 0.25 m. Each
+ * gets a snapshot every second tick, the two on alternate ticks.
  * Runs on a synthetic bake, and on the committed campus bake when it is present.
  * M4: two clients play a scored match. Then the usual Quick Play room: one person and seven bots
  * on the campus bake.
@@ -189,6 +190,14 @@ async function movementGate(world: LoadedWorld, label: string): Promise<void> {
       expect(c.errors.p99).toBeLessThan(0.25);
     }
     expect(room?.stats.commandsDropped).toBe(0);
+    // Each gets a snapshot every second tick, Anna's slot on even ticks and Boris's on odd ones.
+    expect(a.client.id % 2).not.toBe(b.client.id % 2);
+    for (const c of clients) {
+      const ticks = c.snapshots.ticks;
+      expect(ticks.length).toBeGreaterThan(150);
+      expect(ticks.filter((t) => t % 2 !== c.client.id % 2)).toEqual([]);
+      expect(ticks.filter((t, i) => i > 0 && t - (ticks[i - 1] as number) !== 2)).toEqual([]);
+    }
   } finally {
     for (const c of clients) c.client.close();
     await ts.stop();
@@ -208,7 +217,7 @@ describe('e2e: two clients over WebSockets at 80 ± 20 ms', () => {
     30_000,
   );
 
-  it('play a scored match to the scoreboard, attacks landing through lag compensation', async () => {
+  it('play a scored match to the scoreboard; attacks land through lag compensation', async () => {
     await scoredMatch();
   }, 45_000);
 });
@@ -224,7 +233,7 @@ describe('e2e: one person and seven bots over WebSockets at 80 ± 20 ms', () => 
 });
 
 describe('e2e: a server restart', () => {
-  it('two people resume into their private room on the next server, with slots and scores', async () => {
+  it('two people resume into their private room, with their slots and scores', async () => {
     await restartRoom();
   }, 30_000);
 });
@@ -375,7 +384,8 @@ async function scoredMatch(): Promise<void> {
         `(${tally.attackTicks} attack ticks, ${late} at Boris out of play on the server), ` +
         `hit ${hits} (${((hits / Math.max(1, attacks)) * 100).toFixed(0)}%), ` +
         `Boris took ${damage} hits; feeds ${annaFeed}/${borisFeed}; ` +
-        `rewind ~${a.client.stats.lastRewindMs.toFixed(0)} ms; room ${JSON.stringify(ts.rooms[0]?.stats)}`,
+        `rewind ~${a.client.stats.lastRewindMs.toFixed(0)} ms; ` +
+        `room ${JSON.stringify(ts.rooms[0]?.stats)}`,
     );
     console.log(`e2e match ${describeClient('Anna', a.client)}`);
     console.log(`e2e match ${describeClient('Boris', b.client)}`);

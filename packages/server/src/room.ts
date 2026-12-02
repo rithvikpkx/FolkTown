@@ -12,7 +12,9 @@
  *    attacker's view tick (lagcomp.ts), so two players can eliminate each other in one tick.
  * 4. The match steps: eliminations, respawns, the arena edge and the phase clock (match.ts).
  * 5. Match events go to the seats that should hear them, and every pose is recorded.
- * 6. `match` and `roster` messages go out when they changed; on every second tick, snapshots.
+ * 6. `match` and `roster` messages go out when they changed, and snapshots to the half of the
+ *    people whose turn it is: everyone gets one every second tick, even slots on even ticks and
+ *    odd slots on odd ones (lagcomp.ts `snapshotPhase`), so the sends are spread over both ticks.
  * 7. When people joined or left, `fillBots` tops the room up.
  *
  * Nothing is allocated per tick, except the JSON messages when the match or roster changes.
@@ -113,7 +115,7 @@ import {
   SNAPSHOT_SKIP_BYTES,
   type StepTimes,
 } from './contracts.ts';
-import { createPoseBuffer, LagComp } from './lagcomp.ts';
+import { createPoseBuffer, LagComp, snapshotPhase } from './lagcomp.ts';
 import type { Logger } from './log.ts';
 import type { LoadedWorld } from './world.ts';
 
@@ -262,8 +264,13 @@ class Seat {
    * held spends one, a command applied earns one back. Only a fresh seat starts full again.
    */
   holdBudget = STARVE_HOLD_TICKS;
-  /** Attacks since the last snapshot round, for the attack effects others draw. */
-  attacks = 0;
+  /**
+   * Attacks made this tick and the tick before, for the attack effects others draw. Everyone gets
+   * a snapshot every second tick, at their own phase, so the two add up to the attacks since that
+   * person's last snapshot, and each attack shows once for everyone.
+   */
+  attacksNow = 0;
+  attacksPrev = 0;
   /** Events for the next snapshots, oldest first, like `queue`. */
   readonly events: NetEvent[] = Array.from({ length: EVENT_QUEUE_LENGTH }, createNetEvent);
   evHead = 0;
@@ -590,7 +597,9 @@ export class Room implements RoomHandle, RoomView {
     };
   }
 
-  /** Carries on from `saved` (see the file header). Throws a RangeError before changing anything. */
+  /**
+   * Carries on from `saved` (see the file header). Throws a RangeError before changing anything.
+   */
   private restore(saved: SavedRoomState): void {
     const problem = this.restoreProblem(saved);
     if (problem !== null) throw new RangeError(`room ${this.code} can't be restored: ${problem}`);
@@ -717,6 +726,8 @@ export class Room implements RoomHandle, RoomView {
     for (let i = 0; i < MAX_PLAYERS; i++) {
       const seat = seats[i] as Seat;
       if (!seat.used) continue;
+      seat.attacksPrev = seat.attacksNow;
+      seat.attacksNow = 0;
       const ev = seat.ev;
       if (this.matchSeat(i).state === MatchSeatState.JOINING) {
         clearStepEvents(ev);
@@ -749,7 +760,7 @@ export class Room implements RoomHandle, RoomView {
       const cmd = seat.cmd;
       stepPlayer(world, seat.player, cmd, t, ev);
       stepWeapon(seat.player, cmd, t, this.rng.seed(m.seed, i, cmd.seq), ev);
-      seat.attacks += ev.attackCount;
+      seat.attacksNow = ev.attackCount;
     }
 
     for (let i = 0; i < MAX_PLAYERS; i++) {
@@ -765,7 +776,7 @@ export class Room implements RoomHandle, RoomView {
     times.sim += t2 - t1;
 
     let sent = this.flushMessages();
-    if (tick % SNAPSHOT_INTERVAL_TICKS === 0) sent += this.sendSnapshots(tick);
+    sent += this.sendSnapshots(tick);
     const t3 = performance.now();
     times.snapshots += t3 - t2 - sent;
     times.sends += sent;
@@ -939,9 +950,20 @@ export class Room implements RoomHandle, RoomView {
     return performance.now() - start;
   }
 
-  /** Sends every linked person their snapshot; returns the milliseconds spent sending. */
+  /**
+   * Sends their snapshots to the linked people whose turn it is on `tick` (`snapshotPhase`);
+   * returns the milliseconds spent sending.
+   */
   private sendSnapshots(tick: number): number {
+    const phase = tick % SNAPSHOT_INTERVAL_TICKS;
     const seats = this.seats;
+    let due = false;
+    for (let i = 0; i < MAX_PLAYERS && !due; i++) {
+      const link = (seats[i] as Seat).link;
+      due = link?.open === true && snapshotPhase(i) === phase;
+    }
+    if (!due) return 0;
+
     const remotes = this.remotes;
     let sent = 0;
     let count = 0;
@@ -956,7 +978,7 @@ export class Room implements RoomHandle, RoomView {
     for (let i = 0; i < MAX_PLAYERS; i++) {
       const seat = seats[i] as Seat;
       const link = seat.link;
-      if (link === null || !link.open) continue;
+      if (link === null || !link.open || snapshotPhase(i) !== phase) continue;
       if (link.bufferedAmount > SNAPSHOT_SKIP_BYTES) {
         // Flags and events carry over to the next snapshot this client gets.
         this.stats.snapshotsSkipped++;
@@ -988,7 +1010,6 @@ export class Room implements RoomHandle, RoomView {
       seat.teleport = false;
       seat.starved = false;
     }
-    for (let i = 0; i < MAX_PLAYERS; i++) (seats[i] as Seat).attacks = 0;
     return sent;
   }
 
@@ -1070,7 +1091,8 @@ export class Room implements RoomHandle, RoomView {
     seat.teleport = true;
     seat.starved = false;
     seat.holdBudget = STARVE_HOLD_TICKS;
-    seat.attacks = 0;
+    seat.attacksNow = 0;
+    seat.attacksPrev = 0;
     seat.clearEvents();
     const p = seat.player;
     resetPlayer(p, 0, 0, 0, 0, this.tuning);
@@ -1102,7 +1124,8 @@ export class Room implements RoomHandle, RoomView {
     seat.clearEvents();
     seat.teleport = false;
     seat.starved = false;
-    seat.attacks = 0;
+    seat.attacksNow = 0;
+    seat.attacksPrev = 0;
     seat.player.alive = false;
     this.players[slot] = null;
     this.stepEvents[slot] = null;
@@ -1242,7 +1265,7 @@ function fillRemote(r: RemotePlayer, seat: Seat): void {
   r.ads = w.ads >= 0.5;
   r.weapon = w.slot === 1 ? 1 : 0;
   r.inPlay = p.alive;
-  r.attacks = seat.attacks;
+  r.attacks = seat.attacksPrev + seat.attacksNow;
   r.reloading = w.phase === WeaponPhase.RELOAD;
   r.protection = p.invulnerable;
 }

@@ -1,5 +1,8 @@
+import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { dirname, join } from 'node:path';
 import { afterEach, describe, expect, it } from 'vitest';
-import { type RuntimeSource, startRuntimeSampler } from '../src/runtime.ts';
+import { processCpuMs, type RuntimeSource, startRuntimeSampler } from '../src/runtime.ts';
 
 const sleep = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
 
@@ -23,16 +26,49 @@ function churn(): number {
 }
 
 let sampler: RuntimeSource | null = null;
+const dirs: string[] = [];
 
 afterEach(() => {
   sampler?.stop();
   sampler = null;
+  for (const dir of dirs.splice(0)) rmSync(dir, { recursive: true, force: true });
 });
 
+/** A stand-in for /sys/fs/cgroup and /proc in a temp dir, with a writer for its files. */
+function fakeLinux() {
+  const root = mkdtempSync(join(tmpdir(), 'folktown-runtime-'));
+  dirs.push(root);
+  return {
+    cgroupDir: join(root, 'cgroup'),
+    procDir: join(root, 'proc'),
+    write(path: string, text: string) {
+      const file = join(root, path);
+      mkdirSync(dirname(file), { recursive: true });
+      writeFileSync(file, text);
+    },
+  };
+}
+
+/** A cgroup v2 cpu.stat. */
+function cpuStat(usageUs: number, periods: number, throttled: number, throttledUs: number): string {
+  return (
+    `usage_usec ${usageUs}\nuser_usec 1\nsystem_usec 2\nnr_periods ${periods}\n` +
+    `nr_throttled ${throttled}\nthrottled_usec ${throttledUs}\nnr_bursts 0\nburst_usec 0\n`
+  );
+}
+
+/** A PSI file with both lines. */
+function psi(someAvg10: number, someTotalUs: number, fullTotalUs: number): string {
+  return (
+    `some avg10=${someAvg10.toFixed(2)} avg60=1.00 avg300=0.50 total=${someTotalUs}\n` +
+    `full avg10=0.00 avg60=0.00 avg300=0.00 total=${fullTotalUs}\n`
+  );
+}
+
 describe('startRuntimeSampler', () => {
-  it('measures event-loop delay and GC pauses, per window', async () => {
+  it('measures event-loop delay, utilisation and GC pauses, per window', async () => {
     let t = 0;
-    sampler = startRuntimeSampler(() => t);
+    sampler = startRuntimeSampler({ now: () => t });
     const empty = sampler.stats();
     expect(empty.eventLoop).toEqual({ meanMs: 0, p50Ms: 0, p99Ms: 0, maxMs: 0 });
     await sleep(40);
@@ -46,6 +82,9 @@ describe('startRuntimeSampler', () => {
     expect(first.eventLoop.maxMs).toBeGreaterThanOrEqual(100);
     expect(first.eventLoop.p99Ms).toBeGreaterThan(0);
     expect(first.eventLoop.p50Ms).toBeLessThanOrEqual(first.eventLoop.p99Ms);
+    // Busy for at least 150 of about 250 ms.
+    expect(first.elu).toBeGreaterThan(0.3);
+    expect(first.elu).toBeLessThanOrEqual(1);
     expect(first.gc.count).toBeGreaterThan(0);
     expect(first.gc.totalMs).toBeGreaterThan(0);
     expect(first.gc.maxMs).toBeLessThanOrEqual(first.gc.totalMs);
@@ -60,6 +99,7 @@ describe('startRuntimeSampler', () => {
     expect(second.windowS).toBe(60);
     // The 150 ms block was in the first window only.
     expect(second.eventLoop.maxMs).toBeLessThan(first.eventLoop.maxMs);
+    expect(second.elu).toBeLessThan(first.elu);
     expect(second.gcSinceStart.count).toBe(first.gc.count + second.gc.count);
   });
 
@@ -73,5 +113,173 @@ describe('startRuntimeSampler', () => {
     sampler.rotate();
     sampler.stop();
     expect(sampler.stats()).toEqual(frozen);
+  });
+
+  it("reads cgroup v2 CPU use, quota throttling and pressure, and the main thread's wait", () => {
+    const fs = fakeLinux();
+    fs.write('cgroup/cpu.stat', cpuStat(1_000_000, 100, 2, 5000));
+    fs.write('cgroup/cpu.max', '200000 100000\n');
+    fs.write('cgroup/cpu.pressure', psi(0.5, 10_000, 0));
+    // Kernels before 5.13 have no 'full' line for the whole machine's CPU.
+    fs.write('proc/pressure/cpu', 'some avg10=2.50 avg60=1.25 avg300=0.10 total=1000000\n');
+    fs.write('proc/thread-self/schedstat', '1000000000 2000000 50\n');
+    fs.write('proc/stat', 'cpu  1000 5 500 8000 100 10 40 50 7 0\ncpu0 1 2 3 4 5 6 7 8 9 0\n');
+    let t = 0;
+    sampler = startRuntimeSampler({ now: () => t, cgroupDir: fs.cgroupDir, procDir: fs.procDir });
+
+    fs.write('cgroup/cpu.stat', cpuStat(4_000_000, 700, 5, 17_500));
+    fs.write('cgroup/cpu.pressure', psi(4.1, 2_410_000, 1000));
+    fs.write('proc/pressure/cpu', 'some avg10=3.00 avg60=1.50 avg300=0.20 total=1800000\n');
+    fs.write('proc/thread-self/schedstat', '8500000000 252000000 9050\n');
+    fs.write('proc/stat', 'cpu  1600 5 700 9000 150 20 80 150 37 0\ncpu0 1 2 3 4 5 6 7 8 9 0\n');
+    t = 60_000;
+    sampler.rotate();
+    const s = sampler.stats();
+    expect(s.cgroup).toEqual({
+      version: 2,
+      usageMs: 3000,
+      periods: 600,
+      throttled: 3,
+      throttledMs: 12.5,
+      limitCpus: 2,
+    });
+    expect(s.pressure).toEqual({
+      someAvg10: 4.1,
+      someAvg60: 1,
+      someMs: 2400,
+      fullAvg10: 0,
+      fullMs: 1,
+    });
+    expect(s.hostPressure).toEqual({
+      someAvg10: 3,
+      someAvg60: 1.5,
+      someMs: 800,
+      fullAvg10: null,
+      fullMs: null,
+    });
+    expect(s.sched).toEqual({ runMs: 7500, waitMs: 250, slices: 9000 });
+    // 2000 clock ticks in the window (the guest column's 30 are inside user's 600).
+    expect(s.hostCpu).toEqual({ steal: 0.05, irq: 0.005, softirq: 0.02, idle: 0.5 });
+
+    // The closed window stays exactly as it was (soak counts each minute once by comparing them),
+    fs.write('cgroup/cpu.stat', cpuStat(5_000_000, 800, 5, 17_500));
+    fs.write('cgroup/cpu.max', 'max 100000\n');
+    expect(sampler.stats()).toEqual(s);
+    // and the next window starts where it ended, now without a quota.
+    t = 120_000;
+    sampler.rotate();
+    expect(sampler.stats().cgroup).toEqual({
+      version: 2,
+      usageMs: 1000,
+      periods: 100,
+      throttled: 0,
+      throttledMs: 0,
+      limitCpus: null,
+    });
+  });
+
+  it('falls back to cgroup v1 and to /proc/self/schedstat', () => {
+    const fs = fakeLinux();
+    const v1 = 'cgroup/cpu,cpuacct';
+    fs.write(`${v1}/cpu.stat`, 'nr_periods 10\nnr_throttled 1\nthrottled_time 3000000\n');
+    fs.write(`${v1}/cpuacct.usage`, '5000000000\n');
+    fs.write(`${v1}/cpu.cfs_quota_us`, '50000\n');
+    fs.write(`${v1}/cpu.cfs_period_us`, '100000\n');
+    fs.write('proc/self/schedstat', '100 200 3\n');
+    sampler = startRuntimeSampler({ cgroupDir: fs.cgroupDir, procDir: fs.procDir });
+    fs.write(`${v1}/cpu.stat`, 'nr_periods 70\nnr_throttled 4\nthrottled_time 9000000\n');
+    fs.write(`${v1}/cpuacct.usage`, '8000000000\n');
+    fs.write('proc/self/schedstat', '2000100 3000200 13\n');
+    sampler.rotate();
+    const s = sampler.stats();
+    expect(s.cgroup).toEqual({
+      version: 1,
+      usageMs: 3000,
+      periods: 60,
+      throttled: 3,
+      throttledMs: 6,
+      limitCpus: 0.5,
+    });
+    expect(s.sched).toEqual({ runMs: 2, waitMs: 3, slices: 10 });
+    expect(s.pressure).toBeNull();
+    expect(s.hostPressure).toBeNull();
+
+    // Separate cpu and cpuacct hierarchies, without a quota.
+    sampler.stop();
+    const split = fakeLinux();
+    split.write('cgroup/cpu/cpu.stat', 'nr_periods 0\nnr_throttled 0\nthrottled_time 0\n');
+    split.write('cgroup/cpu/cpu.cfs_quota_us', '-1\n');
+    split.write('cgroup/cpu/cpu.cfs_period_us', '100000\n');
+    split.write('cgroup/cpuacct/cpuacct.usage', '1000000\n');
+    sampler = startRuntimeSampler({ cgroupDir: split.cgroupDir, procDir: split.procDir });
+    split.write('cgroup/cpuacct/cpuacct.usage', '4000000\n');
+    sampler.rotate();
+    expect(sampler.stats().cgroup).toEqual({
+      version: 1,
+      usageMs: 3,
+      periods: 0,
+      throttled: 0,
+      throttledMs: 0,
+      limitCpus: null,
+    });
+  });
+
+  it("reports null for what it can't read, down to single fields", () => {
+    const none = fakeLinux();
+    sampler = startRuntimeSampler({ cgroupDir: none.cgroupDir, procDir: none.procDir });
+    sampler.rotate();
+    expect(sampler.stats()).toMatchObject({
+      sched: null,
+      cgroup: null,
+      pressure: null,
+      hostPressure: null,
+      hostCpu: null,
+    });
+    sampler.stop();
+
+    // /proc/stat without the steal column (before Linux 2.6.11), and with no clock tick between.
+    const old = fakeLinux();
+    old.write('proc/stat', 'cpu  1 2 3 4 5 6 7\n');
+    sampler = startRuntimeSampler({ cgroupDir: old.cgroupDir, procDir: old.procDir });
+    sampler.rotate();
+    expect(sampler.stats().hostCpu).toBeNull();
+    sampler.stop();
+    const still = fakeLinux();
+    still.write('proc/stat', 'cpu  1 2 3 4 5 6 7 8 0 0\n');
+    sampler = startRuntimeSampler({ cgroupDir: still.cgroupDir, procDir: still.procDir });
+    sampler.rotate();
+    expect(sampler.stats().hostCpu).toBeNull();
+    sampler.stop();
+
+    // A root cgroup counts usage but has no quota to throttle against.
+    const root = fakeLinux();
+    root.write('cgroup/cpu.stat', 'usage_usec 1000\nuser_usec 600\nsystem_usec 400\n');
+    root.write('proc/thread-self/schedstat', 'garbage\n');
+    sampler = startRuntimeSampler({ cgroupDir: root.cgroupDir, procDir: root.procDir });
+    root.write('cgroup/cpu.stat', 'usage_usec 3000\nuser_usec 1800\nsystem_usec 1200\n');
+    sampler.rotate();
+    expect(sampler.stats()).toMatchObject({
+      sched: null,
+      cgroup: {
+        version: 2,
+        usageMs: 2,
+        periods: null,
+        throttled: null,
+        throttledMs: null,
+        limitCpus: null,
+      },
+    });
+  });
+});
+
+describe('processCpuMs', () => {
+  it("counts the process's CPU time, in milliseconds", () => {
+    const before = processCpuMs();
+    block(30);
+    const used = processCpuMs() - before;
+    // Busy for 30 ms of wall time: close to 30 ms of CPU unless the process was descheduled.
+    // Helper threads (GC, the thread pool) may add a little.
+    expect(used).toBeGreaterThan(5);
+    expect(used).toBeLessThan(200);
   });
 });

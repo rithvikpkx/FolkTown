@@ -1,12 +1,20 @@
 /**
  * Server metrics: tick times (average, p50, p99 and max over the last minute of ticks) and where
- * the time goes (per phase of the tick, from the rooms' `StepTimes`), late and skipped ticks,
- * event-loop delay and GC pauses (runtime.ts), traffic, and refused connections by reason. Served
- * on `/metrics` and logged once a minute.
+ * the time goes (per phase of the tick, from the rooms' `StepTimes`; and on or off a CPU, from the
+ * process CPU time per tick), late and skipped ticks, the runtime figures (runtime.ts: event loop,
+ * GC, CPU waits and quota), traffic, and refused connections by reason. Served on `/metrics` and
+ * logged once a minute.
  */
 import type { StepTimes } from './contracts.ts';
 import type { Logger } from './log.ts';
-import type { RuntimeSource, RuntimeStats } from './runtime.ts';
+import type {
+  CgroupCpu,
+  CpuPressure,
+  HostCpu,
+  RuntimeSource,
+  RuntimeStats,
+  SchedStats,
+} from './runtime.ts';
 import { every, systemClock, type TickerClock } from './ticker.ts';
 
 /** Ticks kept for the tick-time statistics: one minute at 60 Hz. */
@@ -57,6 +65,14 @@ export interface MetricsSnapshot {
     skipped: number;
     /** The same window of ticks, split by phase. */
     phases: Record<TickPhase, PhaseStats>;
+    /**
+     * The same window again: `cpu`, the process CPU time used in each tick (every thread, so GC
+     * and helper threads add to it), and `offCpu`, the rest of each tick (at least 0), a lower
+     * bound on its time off a CPU (descheduled, throttled or blocked). Null if the ticker can't
+     * measure CPU time. Not phases: they overlap the phases rather than adding up with them.
+     */
+    cpu: PhaseStats | null;
+    offCpu: PhaseStats | null;
   };
   traffic: {
     bytesIn: number;
@@ -78,7 +94,10 @@ export interface MetricsSnapshot {
   roomErrors: number;
   /** Lonely private rooms closed to make space for a public room. */
   roomsReclaimed: number;
-  /** Event-loop delay and GC pauses over the last whole log interval; null without a sampler. */
+  /**
+   * Event-loop, GC and CPU-wait figures over the last whole log interval; null without a
+   * sampler.
+   */
   runtime: RuntimeStats | null;
 }
 
@@ -108,6 +127,45 @@ function quantile(sorted: Float64Array, q: number): number {
 
 const ZERO_PHASE: PhaseStats = { avgMs: 0, p99Ms: 0, maxMs: 0, slowMs: 0 };
 
+const ms2 = (n: number) => n.toFixed(2);
+
+/** 'avg/p99/slow' of `s`, in milliseconds to two places. */
+function triple(s: PhaseStats): string {
+  return `${ms2(s.avgMs)}/${ms2(s.p99Ms)}/${ms2(s.slowMs)}`;
+}
+
+function schedText(s: SchedStats | null): string {
+  if (s === null) return 'main thread wait unavailable';
+  return `main thread ran ${s.runMs.toFixed(0)} ms, waited ${s.waitMs.toFixed(0)} ms for a CPU`;
+}
+
+function cgroupText(c: CgroupCpu | null): string {
+  if (c === null) return 'cgroup unavailable';
+  const parts = [`cgroup v${c.version}`];
+  if (c.usageMs !== null) parts.push(`used ${c.usageMs.toFixed(0)} ms`);
+  if (c.periods !== null && c.throttled !== null) {
+    const ms = c.throttledMs === null ? '' : ` for ${c.throttledMs.toFixed(1)} ms`;
+    parts.push(`throttled ${c.throttled} of ${c.periods} periods${ms}`);
+  }
+  parts.push(c.limitCpus === null ? 'no quota' : `quota ${c.limitCpus} CPUs`);
+  return parts.join(', ');
+}
+
+function pressureText(p: CpuPressure | null): string {
+  if (p === null) return 'unavailable';
+  const full = p.fullAvg10 === null ? '' : `, full ${ms2(p.fullAvg10)} %`;
+  return `some ${ms2(p.someAvg10)} %${full} (avg10), ${(p.someMs / 1000).toFixed(1)} s waited`;
+}
+
+function hostCpuText(h: HostCpu | null): string {
+  if (h === null) return 'host cpu unavailable';
+  const pct = (share: number) => `${(share * 100).toFixed(1)} %`;
+  return (
+    `host cpu steal ${pct(h.steal)}, irq ${pct(h.irq)}, softirq ${pct(h.softirq)}, ` +
+    `idle ${pct(h.idle)}`
+  );
+}
+
 export class Metrics {
   ticks = 0;
   lateTicks = 0;
@@ -136,6 +194,11 @@ export class Metrics {
     other: new Float64Array(TICK_WINDOW),
   };
   private readonly sorted = new Float64Array(TICK_WINDOW);
+  /** Per tick in `durations`' ring, the process CPU time and the rest of the tick. */
+  private readonly cpu = new Float64Array(TICK_WINDOW);
+  private readonly offCpu = new Float64Array(TICK_WINDOW);
+  /** Ticks recorded with a CPU time. None: the ticker doesn't measure it. */
+  private cpuTicks = 0;
   private filled = 0;
   private head = 0;
   private last: Counters;
@@ -153,9 +216,10 @@ export class Metrics {
 
   /**
    * A tick took `durationMs`. `times` is how long its phases took (rooms.ts's `stepTimes`); the
-   * rest of the tick counts as `other`, all of it when `times` is missing.
+   * rest of the tick counts as `other`, all of it when `times` is missing. `cpuMs` is the process
+   * CPU time used during the tick; a tick without one counts as 0 on and off the CPU.
    */
-  recordTick(durationMs: number, late: boolean, times?: StepTimes): void {
+  recordTick(durationMs: number, late: boolean, times?: StepTimes, cpuMs?: number): void {
     this.ticks++;
     if (late) this.lateTicks++;
     const i = this.head;
@@ -170,6 +234,14 @@ export class Metrics {
     p.snapshots[i] = snapshots;
     p.sends[i] = sends;
     p.other[i] = Math.max(0, durationMs - sim - bots - snapshots - sends);
+    if (cpuMs === undefined) {
+      this.cpu[i] = 0;
+      this.offCpu[i] = 0;
+    } else {
+      this.cpu[i] = cpuMs;
+      this.offCpu[i] = Math.max(0, durationMs - cpuMs);
+      this.cpuTicks++;
+    }
     this.head = (i + 1) % TICK_WINDOW;
     if (this.filled < TICK_WINDOW) this.filled++;
   }
@@ -239,39 +311,27 @@ export class Metrics {
 
   /** Each phase over the same window as `tickStats`. */
   phaseStats(): Record<TickPhase, PhaseStats> {
-    const n = this.filled;
+    const threshold = this.slowThreshold();
     const out = {} as Record<TickPhase, PhaseStats>;
-    if (n === 0) {
-      for (const phase of TICK_PHASES) out[phase] = { ...ZERO_PHASE };
-      return out;
-    }
-    // The slow ticks: at or above the tick p99 (at least one tick).
-    const threshold = quantile(this.sortedWindow(this.durations), 0.99);
-    for (const phase of TICK_PHASES) {
-      const ring = this.phases[phase];
-      let sum = 0;
-      let slowSum = 0;
-      let slowCount = 0;
-      for (let i = 0; i < n; i++) {
-        const ms = ring[i] as number;
-        sum += ms;
-        if ((this.durations[i] as number) >= threshold) {
-          slowSum += ms;
-          slowCount++;
-        }
-      }
-      const window = this.sortedWindow(ring);
-      out[phase] = {
-        avgMs: round(sum / n),
-        p99Ms: round(quantile(window, 0.99)),
-        maxMs: round(window[n - 1] as number),
-        slowMs: round(slowCount > 0 ? slowSum / slowCount : 0),
-      };
-    }
+    for (const phase of TICK_PHASES) out[phase] = this.ringStats(this.phases[phase], threshold);
     return out;
   }
 
+  /**
+   * The process CPU time per tick and the rest of each tick, over the same window as
+   * `tickStats`; null if no tick came with a CPU time.
+   */
+  cpuStats(): { cpu: PhaseStats; offCpu: PhaseStats } | null {
+    if (this.cpuTicks === 0) return null;
+    const threshold = this.slowThreshold();
+    return {
+      cpu: this.ringStats(this.cpu, threshold),
+      offCpu: this.ringStats(this.offCpu, threshold),
+    };
+  }
+
   snapshot(): MetricsSnapshot {
+    const cpu = this.cpuStats();
     return {
       uptimeS: this.uptimeS(),
       ticks: {
@@ -280,6 +340,8 @@ export class Metrics {
         skipped: this.skippedTicks,
         ...this.tickStats(),
         phases: this.phaseStats(),
+        cpu: cpu?.cpu ?? null,
+        offCpu: cpu?.offCpu ?? null,
       },
       traffic: {
         bytesIn: this.bytesIn,
@@ -311,18 +373,24 @@ export class Metrics {
     const rate = (key: Exclude<keyof Counters, 'at'>) => (now[key] - prev[key]) / seconds;
     const t = this.tickStats();
     const ph = this.phaseStats();
-    const phases = TICK_PHASES.map(
-      (k) => `${k} ${ph[k].avgMs.toFixed(2)}/${ph[k].slowMs.toFixed(2)}`,
-    ).join(', ');
+    const phases = TICK_PHASES.map((k) => `${k} ${ms2(ph[k].avgMs)}/${ms2(ph[k].slowMs)}`).join(
+      ', ',
+    );
+    const c = this.cpuStats();
+    const cpu =
+      c === null
+        ? 'cpu unavailable'
+        : `cpu avg/p99/slow ${triple(c.cpu)} ms, off-CPU ${triple(c.offCpu)} ms`;
     const rejected = [...this.rejected.entries()].map(([k, v]) => `${k} ${v}`).join(', ');
     return (
       `metrics: tick avg ${t.avgMs.toFixed(2)} ms, p50 ${t.p50Ms.toFixed(2)} ms, ` +
       `p99 ${t.p99Ms.toFixed(2)} ms, ` +
       `max ${t.maxMs.toFixed(2)} ms, ${rate('ticks').toFixed(1)}/s, late ${this.lateTicks}, ` +
-      `skipped ${this.skippedTicks}; phases avg/slow ms: ${phases}; ` +
+      `skipped ${this.skippedTicks}; phases avg/slow ms: ${phases}; ${cpu}; ` +
       `rooms ${gauges.rooms}, players ${gauges.players}, ` +
       `connections ${gauges.connections}; in ${(rate('bytesIn') / 1024).toFixed(1)} KiB/s ` +
-      `(${rate('framesIn').toFixed(0)} frames/s), out ${(rate('bytesOut') / 1024).toFixed(1)} KiB/s ` +
+      `(${rate('framesIn').toFixed(0)} frames/s), ` +
+      `out ${(rate('bytesOut') / 1024).toFixed(1)} KiB/s ` +
       `(${rate('framesOut').toFixed(0)} frames/s); dropped ${this.dropped}; ` +
       `rejected ${rejected === '' ? 'none' : rejected}` +
       this.runtimeText()
@@ -350,10 +418,42 @@ export class Metrics {
     const r = this.runtime?.stats();
     if (!r) return '';
     return (
-      `; loop delay p99 ${r.eventLoop.p99Ms.toFixed(2)} ms (max ${r.eventLoop.maxMs.toFixed(2)}); ` +
+      `; loop delay p99 ${r.eventLoop.p99Ms.toFixed(2)} ms ` +
+      `(max ${r.eventLoop.maxMs.toFixed(2)}); ` +
       `gc ${r.gc.count} pauses ${r.gc.totalMs.toFixed(1)} ms (max ${r.gc.maxMs.toFixed(1)}) ` +
-      `in ${r.windowS.toFixed(0)} s`
+      `in ${r.windowS.toFixed(0)} s; elu ${r.elu.toFixed(2)}; ${schedText(r.sched)}; ` +
+      `${cgroupText(r.cgroup)}; cpu pressure ${pressureText(r.pressure)}; ` +
+      `host cpu pressure ${pressureText(r.hostPressure)}; ${hostCpuText(r.hostCpu)}`
     );
+  }
+
+  /** The tick time at or above which a tick counts as slow: the tick p99, so at least one tick. */
+  private slowThreshold(): number {
+    return this.filled === 0 ? 0 : quantile(this.sortedWindow(this.durations), 0.99);
+  }
+
+  /** `ring` over the window, with `slowMs` the mean over ticks at or above `threshold`. */
+  private ringStats(ring: Float64Array, threshold: number): PhaseStats {
+    const n = this.filled;
+    if (n === 0) return { ...ZERO_PHASE };
+    let sum = 0;
+    let slowSum = 0;
+    let slowCount = 0;
+    for (let i = 0; i < n; i++) {
+      const ms = ring[i] as number;
+      sum += ms;
+      if ((this.durations[i] as number) >= threshold) {
+        slowSum += ms;
+        slowCount++;
+      }
+    }
+    const window = this.sortedWindow(ring);
+    return {
+      avgMs: round(sum / n),
+      p99Ms: round(quantile(window, 0.99)),
+      maxMs: round(window[n - 1] as number),
+      slowMs: round(slowCount > 0 ? slowSum / slowCount : 0),
+    };
   }
 
   /** The window's samples of `ring`, sorted ascending, in the shared scratch array. */

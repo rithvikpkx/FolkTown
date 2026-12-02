@@ -2,18 +2,31 @@
  * Lag compensation: every seat's hit-volume pose for the last 32 ticks, so an attack is judged
  * against what its attacker was drawing.
  *
- * A client draws the other players between two snapshots (snapshots go out on every
- * `SNAPSHOT_INTERVAL_TICKS`th tick) and stamps each command with that fractional `viewTick`.
+ * A client draws the other players between two of its snapshots and stamps each command with that
+ * fractional `viewTick`. Each seat's snapshots go out on every `SNAPSHOT_INTERVAL_TICKS`th tick at
+ * its own phase (`snapshotPhase` below: even slots on even ticks, odd slots on odd ones).
  * `rewind` puts every possible target back there: it blends the poses recorded at the same two
- * snapshot ticks, so the hit volumes sit where the attacker saw them. Rewinds reach back at most
- * `MAX_REWIND_MS` (older view ticks are treated as that old), never past the newest recorded tick,
- * and only players in play now can take damage.
+ * snapshot ticks of the attacker's, so the hit volumes sit where the attacker saw them. Rewinds
+ * reach back at most `MAX_REWIND_MS` (older view ticks are treated as that old), never past the
+ * newest recorded tick, and only players in play now can take damage.
  *
  * No allocation after construction.
  */
 
 import { MAX_PLAYERS, MAX_REWIND_MS, SNAPSHOT_INTERVAL_TICKS } from '@folktown/shared/net';
 import { createHitPose, type HitPose, TICK_RATE, type Vec3 } from '@folktown/sim/saltline';
+
+/**
+ * The snapshot schedule: seat `slot` gets its snapshot on the ticks where
+ * `tick % SNAPSHOT_INTERVAL_TICKS === snapshotPhase(slot)` (room.ts sends them). Each seat still
+ * gets one every `SNAPSHOT_INTERVAL_TICKS` ticks (30 a second), but even slots on even ticks and
+ * odd slots on odd ones, so each tick sends to about half the people instead of every second
+ * tick sending to all of them at once. Seats fill lowest slot first, so the halves stay about
+ * even.
+ */
+export function snapshotPhase(slot: number): number {
+  return slot % SNAPSHOT_INTERVAL_TICKS;
+}
 
 /**
  * Ticks of history kept (about 0.53 s): the longest rewind plus the snapshot tick before it, with
@@ -142,7 +155,9 @@ export class LagComp {
   ): number {
     if (this.newest < 0) return clearTail(out, 0);
     const v = this.clampView(viewTick, now);
-    let a = Math.floor(v / SNAPSHOT_INTERVAL_TICKS) * SNAPSHOT_INTERVAL_TICKS;
+    // The attacker's snapshot ticks on either side of v.
+    const phase = snapshotPhase(attacker);
+    let a = Math.floor((v - phase) / SNAPSHOT_INTERVAL_TICKS) * SNAPSHOT_INTERVAL_TICKS + phase;
     const floor = this.floorTick();
     if (a < floor) a = floor;
     let b = a + SNAPSHOT_INTERVAL_TICKS;

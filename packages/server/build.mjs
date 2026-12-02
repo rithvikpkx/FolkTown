@@ -25,7 +25,9 @@ function gitVersion() {
   }
 }
 
-/** `import … from 'node:fs'` becomes `require('node:fs')`, which runs in order, after the banner. */
+/**
+ * `import … from 'node:fs'` becomes `require('node:fs')`, which runs in order, after the banner.
+ */
 const builtinsViaRequire = {
   name: 'builtins-via-require',
   setup(b) {
@@ -48,7 +50,8 @@ const banner = [
   '{',
   "  const [major, minor] = process.versions.node.split('.').map(Number);",
   `  if (major < ${minMajor} || (major === ${minMajor} && minor < ${minMinor})) {`,
-  `    console.error('The FolkTown game server needs Node ${MIN_NODE} or later; this is Node ' + process.version + '.');`,
+  `    console.error('The FolkTown game server needs Node ${MIN_NODE} or later; ' +`,
+  "      'this is Node ' + process.version + '.');",
   '    process.exit(1);',
   '  }',
   '}',

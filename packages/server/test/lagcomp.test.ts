@@ -13,6 +13,7 @@ import {
   LagComp,
   MAX_REWIND_TICKS,
   type PoseSource,
+  snapshotPhase,
 } from '../src/lagcomp.ts';
 
 interface FakeSeat extends PoseSource {
@@ -119,6 +120,25 @@ describe('LagComp', () => {
     // A quarter of the way from snapshot 100 to snapshot 102.
     lc.rewind(100.5, 103, 0, -1, seats, out);
     expect((poseOf(out, 1, 1) as HitPose).x).toBeCloseTo(0.5, 12);
+  });
+
+  it('blends an odd slot’s own snapshot ticks, which are the odd ones', () => {
+    expect([0, 1, 2, 14, 15].map(snapshotPhase)).toEqual([0, 1, 0, 0, 1]);
+    const lc = new LagComp();
+    const seats = makeSeats(2);
+    // Slot 1 attacks slot 0. x: 0 at tick 101, 3 at tick 102 (never sent to slot 1), 2 at 103.
+    const xs: Record<number, number> = { 100: 0, 101: 0, 102: 3, 103: 2 };
+    run(lc, seats, 100, 103, (t) => {
+      seat(seats, 0).player.pos.x = xs[t] ?? 0;
+    });
+    const out = createPoseBuffer();
+    lc.rewind(102, 104, 1, -1, seats, out);
+    expect((poseOf(out, 1, 0) as HitPose).x).toBeCloseTo(1, 12);
+    // A quarter of the way from snapshot 101 to snapshot 103.
+    lc.rewind(101.5, 104, 1, -1, seats, out);
+    expect((poseOf(out, 1, 0) as HitPose).x).toBeCloseTo(0.5, 12);
+    lc.rewind(103, 104, 1, -1, seats, out);
+    expect((poseOf(out, 1, 0) as HitPose).x).toBeCloseTo(2, 12);
   });
 
   it('puts a target back where the attacker saw it 150 ms ago', () => {

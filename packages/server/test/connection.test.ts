@@ -21,6 +21,8 @@ import {
   CLOSE_GRACE_MS,
   Connection,
   type ConnectionOptions,
+  DROP_GAP_MS,
+  FRAME_BURST,
   type WireSocket,
   worldMatches,
 } from '../src/connection.ts';
@@ -376,6 +378,7 @@ describe('frames after the hello', () => {
     const rest = COMMAND_BURST - whole;
     expect(session.seqs).toEqual([...seqs(1, whole), ...seqs(whole + 9 - rest, whole + 8)]);
     expect(metrics.dropped).toBe(sent - COMMAND_BURST);
+    expect(metrics.drops).toMatchObject({ commands: sent - COMMAND_BURST, frames: 0, afterGap: 0 });
     clock.advance(1000 / 60);
     binary(conn, cmdFrame(sent + 1, 2)); // one token: the newer of the two
     expect(session.seqs.slice(COMMAND_BURST)).toEqual([sent + 2]);
@@ -394,6 +397,7 @@ describe('frames after the hello', () => {
     expect(pong).toEqual({ clientTime: 1000, tick: 2, phase: 0.5 });
     expect((pongs[0] as Buffer)[0]).toBe(MsgType.PONG);
     expect(metrics.dropped).toBe(2);
+    expect(metrics.drops).toMatchObject({ pings: 2, frames: 0, afterGap: 0 });
   });
 
   it('passes away and back, rate limited, and never drops leave', () => {
@@ -472,6 +476,42 @@ describe('frames after the hello', () => {
     }
     expect(socket.closed).toBeNull();
     expect(session.seqs.at(-1)).toBe(seq - 1);
+  });
+
+  it('counts drops by limit, and those in the backlog a stall releases as afterGap', () => {
+    const { conn, socket, clock, metrics, session } = joined();
+    let seq = 1;
+    // A second of play at 60 frames a second, one command each, drops nothing.
+    for (let i = 0; i < 60; i++) {
+      binary(conn, cmdFrame(seq++));
+      clock.advance(1000 / 60);
+    }
+    expect(metrics.dropped).toBe(0);
+    // Then a second without frames, and its 60 frames in three reads 1 ms apart: the frame
+    // bucket (full again) passes the oldest FRAME_BURST of them.
+    clock.advance(1000);
+    for (let i = 0; i < 60; i++) {
+      if (i > 0 && i % 20 === 0) clock.advance(1);
+      binary(conn, cmdFrame(seq++));
+    }
+    const backlog = 60 - FRAME_BURST;
+    expect(metrics.drops).toEqual({
+      frames: backlog,
+      commands: 0,
+      pings: 0,
+      control: 0,
+      afterGap: backlog,
+    });
+    expect(session.seqs).toHaveLength(60 + FRAME_BURST);
+    // Steady frames for longer than DROP_GAP_MS, then a ping flood: not after a gap.
+    for (let t = 0; t <= DROP_GAP_MS; t += 50) {
+      clock.advance(50);
+      binary(conn, cmdFrame(seq++));
+    }
+    for (let i = 0; i < 10; i++) binary(conn, encodePing(writer, i));
+    expect(metrics.drops).toMatchObject({ frames: backlog, pings: 2, afterGap: backlog });
+    expect(metrics.dropped).toBe(backlog + 2);
+    expect(socket.closed).toBeNull();
   });
 });
 

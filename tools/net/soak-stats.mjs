@@ -366,13 +366,13 @@ function cpuParts(r, secondsOf) {
   ]
     .filter(([, p]) => isObject(p) && Number.isFinite(p.someMs))
     .map(([label, p]) => `${label} ${share(p.someMs, secondsOf(p))}`);
-  if (pressure.length > 0) parts.push(`cpu pressure: ${pressure.join(', ')}`);
+  if (pressure.length > 0) parts.push(`CPU pressure: ${pressure.join(', ')}`);
   const host = r.hostCpu;
   if (isObject(host)) {
     const bits = HOST_CPU.filter((key) => Number.isFinite(host[key])).map(
       (key) => `${key} ${fixed(host[key] * 100, 1)} %`,
     );
-    if (bits.length > 0) parts.push(`host cpu: ${bits.join(', ')}`);
+    if (bits.length > 0) parts.push(`host CPU: ${bits.join(', ')}`);
   }
   return parts;
 }

@@ -341,8 +341,8 @@ describe('serverCpuSummary', () => {
     const s = serverCpuSummary(strip(L0), [strip(L1), strip(L2)]);
     expect(s?.hostCpu).toBeNull();
     expect(s?.sched).toEqual({ seconds: 120, runMs: 35400, waitMs: 12000, slices: 17900 });
-    expect(serverCpuSummaryText(s)).not.toContain('host cpu');
-    expect(cpuText(strip(L1))).not.toContain('host cpu');
+    expect(serverCpuSummaryText(s)).not.toContain('host CPU');
+    expect(cpuText(strip(L1))).not.toContain('host CPU');
   });
 
   it("is not null when a minute has only the machine's CPU shares", () => {
@@ -355,7 +355,7 @@ describe('serverCpuSummary', () => {
       idle: 0.62,
     });
     expect(serverCpuSummaryText(s)).toBe(
-      'host cpu: steal 2.0 %, irq 0.2 %, softirq 0.6 %, idle 62.0 %',
+      'host CPU: steal 2.0 %, irq 0.2 %, softirq 0.6 %, idle 62.0 %',
     );
   });
 
@@ -381,7 +381,7 @@ describe('serverCpuSummary', () => {
       throttledMs: null,
       limitCpus: null,
     });
-    expect(cpuText(root)).toContain('; cgroup v2: used 0.33 CPUs; cpu pressure');
+    expect(cpuText(root)).toContain('; cgroup v2: used 0.33 CPUs; CPU pressure');
   });
 });
 
@@ -432,14 +432,14 @@ describe('texts', () => {
     expect(cpuText(L1)).toBe(
       'loop busy 32.0 %; main thread on CPU 31.0 %, waiting 12.0 %; ' +
         'cgroup v2: used 0.33 CPUs, quota 2 CPUs, throttled 3 of 600 periods (12.0 ms); ' +
-        'cpu pressure: container 12.0 %, machine 26.7 %; ' +
-        'host cpu: steal 2.0 %, irq 0.2 %, softirq 0.6 %, idle 62.0 %',
+        'CPU pressure: container 12.0 %, machine 26.7 %; ' +
+        'host CPU: steal 2.0 %, irq 0.2 %, softirq 0.6 %, idle 62.0 %',
     );
     expect(cpuText(mac(W1, 0.015))).toBe('loop busy 1.5 %');
     const partial = { ...L1, hostCpu: { ...L1.hostCpu, irq: null } };
-    expect(cpuText(partial)).toContain('; host cpu: steal 2.0 %, softirq 0.6 %, idle 62.0 %');
+    expect(cpuText(partial)).toContain('; host CPU: steal 2.0 %, softirq 0.6 %, idle 62.0 %');
     const unlimited = { ...L1.cgroup, periods: 0, throttled: 0, throttledMs: 0, limitCpus: null };
-    expect(cpuText({ ...L1, cgroup: unlimited })).toContain('; cgroup v2: used 0.33 CPUs; cpu');
+    expect(cpuText({ ...L1, cgroup: unlimited })).toContain('; cgroup v2: used 0.33 CPUs; CPU');
     const half = { ...L1.cgroup, limitCpus: 0.5 };
     expect(cpuText({ ...L1, cgroup: half })).toContain('used 0.33 CPUs, quota 0.5 CPUs, throttled');
     const one = { ...L1.cgroup, usageMs: 60000, limitCpus: 1 };
@@ -451,8 +451,8 @@ describe('texts', () => {
       'loop busy 30.0 % on average (busiest minute 32.0 %); ' +
         'main thread on CPU 29.5 %, waiting 10.0 %; ' +
         'cgroup v2: used 0.32 CPUs, quota 2 CPUs, throttled 4 of 1200 periods (16.5 ms); ' +
-        'cpu pressure: container 10.0 %, machine 25.0 %; ' +
-        'host cpu: steal 1.3 %, irq 0.2 %, softirq 0.4 %, idle 66.0 %',
+        'CPU pressure: container 10.0 %, machine 25.0 %; ' +
+        'host CPU: steal 1.3 %, irq 0.2 %, softirq 0.4 %, idle 66.0 %',
     );
   });
 });

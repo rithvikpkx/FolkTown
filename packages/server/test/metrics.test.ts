@@ -147,7 +147,7 @@ describe('Metrics', () => {
     // Not a phase: the phases still add up to the tick.
     expect(Object.keys(m.phaseStats())).toEqual([...TICK_PHASES]);
     expect(m.logLine({ rooms: 1, players: 1, connections: 1 })).toContain(
-      '; cpu avg/p99/slow 0.52/2.00/2.00 ms, off-CPU 0.64/8.00/8.00 ms; rooms 1',
+      '; on-CPU avg/p99/slow 0.52/2.00/2.00 ms, off-CPU 0.64/8.00/8.00 ms; rooms 1',
     );
     // CPU time read at a coarser resolution than the tick can come out above it: off-CPU is 0.
     const coarse = new Metrics(() => 0);
@@ -169,7 +169,8 @@ describe('Metrics', () => {
     m.closedWith(4007);
     m.closedWith(4007);
     m.closedWith('keepalive');
-    m.drop(4);
+    m.drop(3, 'frames', true);
+    m.drop(1, 'commands');
     m.roomError();
     m.roomReclaimed();
     m.roomReclaimed();
@@ -191,7 +192,14 @@ describe('Metrics', () => {
         cpu: null,
         offCpu: null,
       },
-      traffic: { bytesIn: 30, bytesOut: 100, framesIn: 2, framesOut: 1, dropped: 4 },
+      traffic: {
+        bytesIn: 30,
+        bytesOut: 100,
+        framesIn: 2,
+        framesOut: 1,
+        dropped: 4,
+        drops: { frames: 3, commands: 1, pings: 0, control: 0, afterGap: 3 },
+      },
       connections: {
         accepted: 5,
         rejected: { 'ip-sockets': 1, origin: 2 },
@@ -215,14 +223,19 @@ describe('Metrics', () => {
     expect(line).toContain('60.0/s');
     expect(line).toContain(
       'phases avg/slow ms: sim 0.00/0.00, bots 0.00/0.00, snapshots 0.00/0.00, ' +
-        'sends 0.00/0.00, other 0.50/0.50; cpu unavailable; rooms 2',
+        'sends 0.00/0.00, other 0.50/0.50; on-CPU unavailable; rooms 2',
     );
     expect(line).toContain('rooms 2, players 5, connections 6');
     expect(line).toContain('in 10.0 KiB/s (10 frames/s)');
-    expect(line).toContain('rejected origin 1');
+    expect(line).toContain('; dropped 0; rejected origin 1');
     expect(line).not.toContain('loop delay');
+    // The drops since start, by limit and how many came after a gap.
+    m.drop(3, 'frames', true);
+    m.drop(1, 'commands');
     t = 20_000;
-    expect(m.logLine({ rooms: 0, players: 0, connections: 0 })).toContain('0.0/s');
+    const next = m.logLine({ rooms: 0, players: 0, connections: 0 });
+    expect(next).toContain('0.0/s');
+    expect(next).toContain('; dropped 4 (frames 3, commands 1, after a gap 3); rejected origin 1');
   });
 
   it('reports the runtime source in /metrics and the log, rotating it once a line', () => {
@@ -258,9 +271,9 @@ describe('Metrics', () => {
       '; loop delay p99 2.50 ms (max 12.00); gc 3 pauses 4.5 ms (max 2.0) in 60 s; elu 0.25; ' +
         'main thread ran 7500 ms, waited 250 ms for a CPU; ' +
         'cgroup v2, used 9000 ms, throttled 3 of 600 periods for 12.5 ms, quota 2 CPUs; ' +
-        'cpu pressure some 4.10 %, full 0.00 % (avg10), 2.4 s waited; ' +
-        'host cpu pressure some 1.50 % (avg10), 0.8 s waited; ' +
-        'host cpu steal 1.2 %, irq 0.1 %, softirq 0.4 %, idle 62.0 %',
+        'CPU pressure some 4.10 %, full 0.00 % (avg10), 2.4 s waited; ' +
+        'host CPU pressure some 1.50 % (avg10), 0.8 s waited; ' +
+        'host CPU steal 1.2 %, irq 0.1 %, softirq 0.4 %, idle 62.0 %',
     );
     expect(lines[0]).toMatch(/idle 62\.0 %$/);
     expect(m.snapshot().runtime).toEqual(runtime.stats());
@@ -278,7 +291,7 @@ describe('Metrics', () => {
     const m = new Metrics(() => 0, runtime);
     const tail =
       'in 60 s; elu 0.25; main thread wait unavailable; cgroup unavailable; ' +
-      'cpu pressure unavailable; host cpu pressure unavailable; host cpu unavailable';
+      'CPU pressure unavailable; host CPU pressure unavailable; host CPU unavailable';
     const line = m.logLine({ rooms: 0, players: 0, connections: 0 });
     expect(line.slice(-tail.length)).toBe(tail);
     // A cgroup v1 without cpuacct and without a quota, and a root cgroup without throttling.

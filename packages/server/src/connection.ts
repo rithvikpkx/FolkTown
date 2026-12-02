@@ -14,7 +14,9 @@
  * - pings: 2 a second, bursts of 8; answered here with a pong;
  * - `away` and `back`: 2 a second, bursts of 10 (`leave` is never dropped).
  * More than 30 dropped items in each of 5 seconds running is a flood: 4007. A burst after a
- * network stall falls in one second or two, so it is only trimmed.
+ * network stall falls in one second or two, so it is only trimmed. `/metrics` counts the drops
+ * by limit (`traffic.drops`), and as `afterGap` those within `DROP_GAP_MS` of a frame that ended
+ * a silence of `DROP_GAP_MS` or more, as the backlog a stall held up does.
  *
  * A malformed frame closes with 1002, an oversize binary frame with 1009. The socket is cut
  * without a close frame when it misses two keepalive pings, or stops reading (more than
@@ -47,7 +49,7 @@ import {
 } from '@folktown/shared/net';
 import { type ClientLink, LINK_MAX_BUFFERED_BYTES } from './contracts.ts';
 import type { Logger } from './log.ts';
-import type { Metrics } from './metrics.ts';
+import type { DropKind, Metrics } from './metrics.ts';
 import type { Lobby, Session } from './rooms.ts';
 import type { TickerClock } from './ticker.ts';
 
@@ -58,6 +60,12 @@ export const FRAME_BURST = 30;
 export const FLOOD_DROPS_PER_SECOND = 30;
 /** …and this many flooding seconds in a row close the socket with 4007. */
 export const FLOOD_SECONDS = 5;
+/**
+ * Drops within this long of a frame that ended a silence of this long or more count as
+ * `afterGap`: a backlog a network stall held up arrives like that (the frame bucket is full by
+ * then, at 120 a second).
+ */
+export const DROP_GAP_MS = 250;
 /** A socket the server closed is cut if the close handshake hasn't finished after this long. */
 export const CLOSE_GRACE_MS = 3000;
 /** Keepalive pings a socket may leave unanswered; at the next keepalive it is cut. */
@@ -178,6 +186,12 @@ export class Connection implements ClientLink {
   private windowStart: number;
   private windowDrops = 0;
   private floodSeconds = 0;
+  /**
+   * When the last frame came (the socket's start until one does), and when the last frame that
+   * ended a silence of `DROP_GAP_MS` or more came.
+   */
+  private lastFrameAt: number;
+  private gapEndedAt = Number.NEGATIVE_INFINITY;
 
   /** The last command seq passed on; seqs restart at 1 on every socket. */
   private lastSeq = 0;
@@ -203,6 +217,7 @@ export class Connection implements ClientLink {
     this.pingTokens = new Bucket(PING_BURST, PINGS_PER_SECOND, now);
     this.controlTokens = new Bucket(CONTROL_BURST, CONTROL_PER_SECOND, now);
     this.windowStart = now;
+    this.lastFrameAt = now;
     this.helloTimer = this.clock.setTimeout(() => {
       this.helloTimer = null;
       if (this.state === 'hello') this.refuse(CloseCode.BAD_HELLO, 'no hello', 'hello-timeout');
@@ -395,9 +410,11 @@ export class Connection implements ClientLink {
   }
 
   private onFrame(data: Buffer, isBinary: boolean, now: number): void {
+    if (now - this.lastFrameAt >= DROP_GAP_MS) this.gapEndedAt = now;
+    this.lastFrameAt = now;
     this.rollWindow(now);
     if (this.frames.take(1, now) === 0) {
-      this.drop(1);
+      this.drop(1, 'frames', now);
       return;
     }
     if (isBinary) this.onBinary(data, now);
@@ -418,7 +435,7 @@ export class Connection implements ClientLink {
     }
     if (type === MsgType.PING) {
       if (this.pingTokens.take(1, now) === 0) {
-        this.drop(1);
+        this.drop(1, 'pings', now);
         return;
       }
       this.sendBinary(
@@ -434,7 +451,7 @@ export class Connection implements ClientLink {
     if (fresh <= 0) return;
     this.lastSeq = (cmds[count - 1] as WireCommand).seq;
     const granted = this.commandTokens.take(fresh, now);
-    if (granted < fresh) this.drop(fresh - granted);
+    if (granted < fresh) this.drop(fresh - granted, 'commands', now);
     if (granted <= 0) return;
     // Keep the newest commands.
     const start = count - granted;
@@ -467,7 +484,7 @@ export class Connection implements ClientLink {
       return;
     }
     if (this.controlTokens.take(1, now) === 0) {
-      this.drop(1);
+      this.drop(1, 'control', now);
       return;
     }
     if (t === 'away') session.away();
@@ -499,8 +516,8 @@ export class Connection implements ClientLink {
     return true;
   }
 
-  private drop(items: number): void {
-    this.metrics.drop(items);
+  private drop(items: number, kind: DropKind, now: number): void {
+    this.metrics.drop(items, kind, now - this.gapEndedAt < DROP_GAP_MS);
     this.windowDrops += items;
     if (this.windowDrops > FLOOD_DROPS_PER_SECOND && this.floodSeconds + 1 >= FLOOD_SECONDS) {
       this.close(CloseCode.RATE_LIMIT, 'rate limit');

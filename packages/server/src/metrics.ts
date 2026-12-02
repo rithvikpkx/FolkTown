@@ -57,6 +57,14 @@ export interface TickStats {
   maxMs: number;
 }
 
+/**
+ * The rate limit that dropped an item (connection.ts): `frames`, whole frames before decoding;
+ * `commands`, new commands; `pings`; `control`, `away` and `back`.
+ */
+export type DropKind = 'frames' | 'commands' | 'pings' | 'control';
+
+export type DropCounts = Record<DropKind | 'afterGap', number>;
+
 export interface MetricsSnapshot {
   uptimeS: number;
   ticks: TickStats & {
@@ -81,6 +89,12 @@ export interface MetricsSnapshot {
     framesOut: number;
     /** Items dropped by the rate limits. */
     dropped: number;
+    /**
+     * The same items by the limit that dropped them, and `afterGap`: how many of them (of every
+     * kind) came in a burst after a silence on their socket (connection.ts `DROP_GAP_MS`), as
+     * a backlog held up by a network stall does.
+     */
+    drops: DropCounts;
   };
   connections: {
     /** Upgrades accepted since start. */
@@ -158,12 +172,22 @@ function pressureText(p: CpuPressure | null): string {
 }
 
 function hostCpuText(h: HostCpu | null): string {
-  if (h === null) return 'host cpu unavailable';
+  if (h === null) return 'host CPU unavailable';
   const pct = (share: number) => `${(share * 100).toFixed(1)} %`;
   return (
-    `host cpu steal ${pct(h.steal)}, irq ${pct(h.irq)}, softirq ${pct(h.softirq)}, ` +
+    `host CPU steal ${pct(h.steal)}, irq ${pct(h.irq)}, softirq ${pct(h.softirq)}, ` +
     `idle ${pct(h.idle)}`
   );
+}
+
+/** ' (frames 3, commands 1, after a gap 4)': the nonzero drop counts, or '' when none. */
+function dropsText(d: DropCounts): string {
+  const parts: string[] = [];
+  for (const kind of ['frames', 'commands', 'pings', 'control'] as const) {
+    if (d[kind] > 0) parts.push(`${kind} ${d[kind]}`);
+  }
+  if (d.afterGap > 0) parts.push(`after a gap ${d.afterGap}`);
+  return parts.length === 0 ? '' : ` (${parts.join(', ')})`;
 }
 
 export class Metrics {
@@ -175,6 +199,7 @@ export class Metrics {
   framesIn = 0;
   framesOut = 0;
   dropped = 0;
+  readonly drops: DropCounts = { frames: 0, commands: 0, pings: 0, control: 0, afterGap: 0 };
   accepted = 0;
   roomErrors = 0;
   roomsReclaimed = 0;
@@ -276,9 +301,14 @@ export class Metrics {
     this.closed.set(key, (this.closed.get(key) ?? 0) + 1);
   }
 
-  /** Commands, pings, control messages or frames dropped by a rate limit. */
-  drop(items: number): void {
+  /**
+   * `items` dropped by the `kind` rate limit; `afterGap`: they came in a burst after a silence
+   * on their socket (connection.ts `DROP_GAP_MS`).
+   */
+  drop(items: number, kind: DropKind, afterGap = false): void {
     this.dropped += items;
+    this.drops[kind] += items;
+    if (afterGap) this.drops.afterGap += items;
   }
 
   roomError(): void {
@@ -349,6 +379,7 @@ export class Metrics {
         framesIn: this.framesIn,
         framesOut: this.framesOut,
         dropped: this.dropped,
+        drops: { ...this.drops },
       },
       connections: {
         accepted: this.accepted,
@@ -379,8 +410,8 @@ export class Metrics {
     const c = this.cpuStats();
     const cpu =
       c === null
-        ? 'cpu unavailable'
-        : `cpu avg/p99/slow ${triple(c.cpu)} ms, off-CPU ${triple(c.offCpu)} ms`;
+        ? 'on-CPU unavailable'
+        : `on-CPU avg/p99/slow ${triple(c.cpu)} ms, off-CPU ${triple(c.offCpu)} ms`;
     const rejected = [...this.rejected.entries()].map(([k, v]) => `${k} ${v}`).join(', ');
     return (
       `metrics: tick avg ${t.avgMs.toFixed(2)} ms, p50 ${t.p50Ms.toFixed(2)} ms, ` +
@@ -391,7 +422,8 @@ export class Metrics {
       `connections ${gauges.connections}; in ${(rate('bytesIn') / 1024).toFixed(1)} KiB/s ` +
       `(${rate('framesIn').toFixed(0)} frames/s), ` +
       `out ${(rate('bytesOut') / 1024).toFixed(1)} KiB/s ` +
-      `(${rate('framesOut').toFixed(0)} frames/s); dropped ${this.dropped}; ` +
+      `(${rate('framesOut').toFixed(0)} frames/s); ` +
+      `dropped ${this.dropped}${dropsText(this.drops)}; ` +
       `rejected ${rejected === '' ? 'none' : rejected}` +
       this.runtimeText()
     );
@@ -422,8 +454,8 @@ export class Metrics {
       `(max ${r.eventLoop.maxMs.toFixed(2)}); ` +
       `gc ${r.gc.count} pauses ${r.gc.totalMs.toFixed(1)} ms (max ${r.gc.maxMs.toFixed(1)}) ` +
       `in ${r.windowS.toFixed(0)} s; elu ${r.elu.toFixed(2)}; ${schedText(r.sched)}; ` +
-      `${cgroupText(r.cgroup)}; cpu pressure ${pressureText(r.pressure)}; ` +
-      `host cpu pressure ${pressureText(r.hostPressure)}; ${hostCpuText(r.hostCpu)}`
+      `${cgroupText(r.cgroup)}; CPU pressure ${pressureText(r.pressure)}; ` +
+      `host CPU pressure ${pressureText(r.hostPressure)}; ${hostCpuText(r.hostCpu)}`
     );
   }
 

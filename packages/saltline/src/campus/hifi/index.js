@@ -190,7 +190,7 @@ export async function buildHifi(G, zone, { walk = false } = {}) {
 
   // ground, grass, trees
   t = performance.now();
-  const ground = buildGround(zone, G.mats, { dir: 'walk/', aniso: walk ? 16 : 8, paveName: 'concrete', paveTile: 2.4, terrain });
+  const ground = buildGround(zone, G.mats, { dir: 'walk/', aniso: walk ? 16 : 8, paveName: 'concrete', paveTile: 2.4, terrain, texSfx: '-1k' });
   root.add(ground);
   if (ground.update) ground.update(G.camera, 1e9);
   const trees = zone.props.filter((p) => !covers(p.x, p.z) && !(plaza && plaza.mod.inPlaza(p.x, p.z, 1))).concat(plaza ? plaza.mod.plazaTrees() : [])

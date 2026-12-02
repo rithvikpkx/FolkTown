@@ -176,12 +176,12 @@ export function getDecals(zone) {
   return d;
 }
 
-function loadSet(name, aniso, tiles, dir = '', only) {
+function loadSet(name, aniso, tiles, dir = '', only, sfx = '') {
   const L = new TextureLoader();
   const out = {};
   for (const [k, cs] of [['albedo', SRGBColorSpace], ['normal', NoColorSpace], ['roughness', NoColorSpace]]) {
     if (only && !only.includes(k)) continue;
-    const t = L.load(`${BASE}${dir}${name}-${k}.jpg`);
+    const t = L.load(`${BASE}${dir}${name}-${k}${sfx}.jpg`);
     t.wrapS = t.wrapT = RepeatWrapping;
     t.colorSpace = cs;
     t.anisotropy = aniso;
@@ -400,7 +400,9 @@ export function buildGround(zone, mats, opts = {}) {
   const mask = getMask(zone);
   const aniso = Math.min(16, opts.aniso ?? 8);
   const tiles = [];
-  const grass = loadSet('grass', aniso, tiles, opts.dir, ['albedo', 'normal']), pave = loadSet(opts.paveName ?? 'pavers', aniso, tiles, opts.dir, ['albedo', 'normal']), asph = loadSet('asphalt', aniso, tiles, opts.dir, ['albedo']); // GPU samplers are scarce (16 per stage): roughness maps dropped
+  // opts.texSfx: '-1k' picks the 1024 px copies (hifi: the 2048 px set cost ~300 ms of synchronous upload on the first frame)
+  const sfx = opts.texSfx || '';
+  const grass = loadSet('grass', aniso, tiles, opts.dir, ['albedo', 'normal'], sfx), pave = loadSet(opts.paveName ?? 'pavers', aniso, tiles, opts.dir, ['albedo', 'normal'], sfx), asph = loadSet('asphalt', aniso, tiles, opts.dir, ['albedo'], sfx); // GPU samplers are scarce (16 per stage): roughness maps dropped
   const u = {
     uMask: { value: mask.texture }, uOrg: { value: mask.origin }, uSize: { value: mask.size },
     gA: { value: grass.albedo }, gN: { value: grass.normal },
@@ -456,6 +458,14 @@ export function buildGround(zone, mats, opts = {}) {
         vec3 aa = tex2(aA, ap, aw).rgb, ann = vec3(0.0, 0.0, 1.0); float ar_ = 0.88;
         aa *= 0.75 + 0.5 * n2;
         ga = mix(ga, ga * vec3(0.55, 0.5, 0.35), rim * 0.8);
+        ${TR ? `{ // slopes read from street level: mown bands along the contours (every ~0.75 m of rise) and a slightly deeper, cooler green on the slope
+          float sl = length(normalize(vWN).xz); // sin(slope): 0 flat, ~0.12 at 7 degrees (Slayter Hill), 0.42 at 25
+          float sw = smoothstep(0.04, 0.12, sl);
+          float hb = vWP.y / 0.75 + (n1 - 0.5) * 0.35, hf = fwidth(hb);
+          float band = smoothstep(0.25 - hf, 0.25 + hf, abs(fract(hb) - 0.5)) * (1.0 - smoothstep(0.25, 0.6, hf)); // fades out once bands go sub-pixel
+          ga *= mix(1.0, 0.87 + 0.22 * band, sw);
+          ga = mix(ga, ga * vec3(0.9, 0.96, 0.86), smoothstep(0.1, 0.35, sl) * 0.6);
+        }` : ''}
         ${LU ? `{ // landuse: meadow/scrub, woods floor, bare earth / farmland, sand, golf turf; far roads outside the fine mask
           vec4 lu = texture2D(uLand, (wp - uLO) / uLS);
           float wood = smoothstep(0.7, 0.95, lu.r), mead = smoothstep(0.3, 0.5, lu.r) * (1.0 - wood);

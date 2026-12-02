@@ -455,6 +455,7 @@ Reference photographs are not shipped. They are only used for modelling and the 
 | me | 19 | Commons: Alh225 CC BY-SA 4.0, Diego Delso CC BY-SA 3.0, Chris Light CC BY-SA 3.0, Jasari and Tichnor Brothers public domain, Amerique, Geek404 | 0 |
 | frny | 10 | Commons: Okla201919 CC BY-SA 4.0; Flickr all rights reserved (BoilerMap, Schmidt Associates, bellanox, Aim's Knitting) | 9 |
 | hamp | 11 | Flickr: artistmac BY-SA 2.0; the rest all rights reserved (BoilerMap, bellanox, JFeister, janedsh) | 10 |
+| wang | 4 | CSO Architects project photos and Purdue News Service photos (credit unknown) | 4 |
 | arms statue | 2 | Flickr David441491 BY-NC-ND 2.0 (see `academic-eng/arms-statue.md`) | both |
 
 ### airport (from `docs/alt/airport.md`)
@@ -1627,6 +1628,15 @@ vpsl-winifred.jpg	https://www.purdue.edu/vpsl/news/perspectives-stories/fall-202
 07.jpg	https://commons.wikimedia.org/wiki/File:University_Hall_Purdue_University_2016_02.jpg	Julian Herzog (Website)	CC BY 4.0	4731x3827
 08.jpg	https://commons.wikimedia.org/wiki/File:University_Hall_Purdue_University_2016_03.jpg	Julian Herzog (Website)	CC BY 4.0	4608x3570
 09.jpg	https://commons.wikimedia.org/wiki/File:UniversityHall.JPG	unknown	Public domain	2560x1920
+```
+
+### wang (4 files, 4 needs-clearance)
+
+```text
+cso-01.jpg | https://www.csoinc.net/wp-content/uploads/2026/02/01_Wang.jpg (project page https://www.csoinc.net/projects/seng-liang-wang-hall/) | CSO Architects (photographer not credited) | unknown (needs-clearance) | Seng-Liang Wang Hall from Northwestern Ave, NW corner | 1920x1080
+cso-02.jpg | https://www.csoinc.net/wp-content/uploads/2026/02/02_Wang.jpg | CSO Architects (photographer not credited) | unknown (needs-clearance) | aerial from the SE, silver tower and radome | 1920x1080
+ded-s.jpg | https://www.purdue.edu/uns/images/2014/wang-dedication.jpg (downscaled) | Purdue University News Service | unknown (needs-clearance) | street front with the entrance tower and canopy | 1000x681
+rib-s.jpg | Purdue University News Service ribbon-cutting photo, 2014 (downscaled) | Purdue University News Service | unknown (needs-clearance) | entrance canopy | small
 ```
 
 ### wetherill (10 files, 8 needs-clearance)

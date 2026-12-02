@@ -14,7 +14,7 @@ import { closeInfo } from '@folktown/shared/net';
 /** @typedef {import('@folktown/shared/net').CloseInfo} CloseInfo */
 /** @typedef {{ retry?: () => void, quickPlay?: () => void, exit?: () => void }} StatusActions */
 
-/** The line under the card's headline; the headline is C's closeInfo() message. */
+/** The line under the card's headline; the headline is closeInfo()'s message. */
 const DETAIL = {
   1000: 'The server ended the session.',
   1002: 'The server closed the connection.',

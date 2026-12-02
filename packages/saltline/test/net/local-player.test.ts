@@ -12,6 +12,7 @@ import {
   createPlayerState,
   DEFAULT_TUNING,
   Slot,
+  spawnYaw,
   TICK_DT,
 } from '@folktown/sim/saltline';
 import { describe, expect, it, vi } from 'vitest';
@@ -309,6 +310,7 @@ function fakeClient() {
     ready: false,
     state,
     tuning: DEFAULT_TUNING,
+    match: null as { arena: string } | null,
     input: (_cmd: unknown) => {},
     updates: 0,
     update() {
@@ -348,12 +350,40 @@ describe('online local player', () => {
     expect(lp.consumeFrame()).toBe(false);
   });
 
-  it('follows elimination and respawn', () => {
+  it('waits for the first spawn without reporting an elimination', () => {
     const { G, A } = fakeGame();
     const client = fakeClient();
     client.ready = true;
+    client.state.alive = false; // A new seat: the server spawns it on its next step.
     const lp = createLocalPlayer(G, { client, now: () => 0 });
+    expect(lp.move(1 / 60).died).toBe(false);
+    expect(A.alive).toBe(true);
+    expect(A.resets).toBe(0);
+    client.state.alive = true;
+    client.state.pos = { x: 12, y: 0, z: -4 };
+    const fx = lp.move(1 / 60);
+    expect(fx.died).toBe(false);
+    expect(A.resets).toBe(1);
+    expect(A.alive).toBe(true);
+    expect([A.pos.x, A.pos.z]).toEqual([12, -4]);
+  });
+
+  it('follows elimination and respawn, facing the arena centre', () => {
+    const { G, A } = fakeGame();
+    const client = fakeClient();
+    client.ready = true;
+    client.match = { arena: 'bell' };
+    const level = {
+      arenas: [
+        { id: 'mall', x: 0, z: 0 },
+        { id: 'bell', x: 30, z: 9 },
+      ],
+    };
+    const lp = createLocalPlayer(G, { client, world: { surface: '', level }, now: () => 0 });
+    client.state.pos = { x: 30, y: 0, z: 19 };
     lp.move(1 / 60);
+    expect(A.resets).toBe(1); // The first spawn, south of the arena: facing -z.
+    expect(A.yaw).toBeCloseTo(0, 9);
     client.state.alive = false;
     expect(lp.move(1 / 60).died).toBe(true);
     expect(A.alive).toBe(false);
@@ -364,10 +394,21 @@ describe('online local player', () => {
     client.state.health = 100;
     client.state.pos = { x: 40, y: 0, z: 9 };
     lp.move(1 / 60);
-    expect(A.resets).toBe(1);
+    expect(A.resets).toBe(2);
     expect(A.alive).toBe(true);
-    expect(A.yaw).toBe(2);
+    expect(A.yaw).toBeCloseTo(spawnYaw(40, 9, level.arenas[1]), 9);
+    expect(A.yaw).toBeCloseTo(Math.PI / 2, 9); // east of it: facing -x
     expect(A.pos.x).toBe(40);
+
+    // An arena the bake doesn't know keeps the view's yaw.
+    client.match = { arena: 'elsewhere' };
+    client.state.alive = false;
+    lp.move(1 / 60);
+    A.yaw = -1;
+    client.state.alive = true;
+    lp.move(1 / 60);
+    expect(A.resets).toBe(3);
+    expect(A.yaw).toBe(-1);
   });
 
   it('takes damage only from the server and kicks the view once per predicted tick', () => {
@@ -405,6 +446,41 @@ describe('online local player', () => {
     lp.dispose();
     expect(A.damage).toBe(damage);
     expect(A.addRecoil).toBe(recoil);
+  });
+
+  it('keeps the room share of each kick, with the view spring on the room tuning', () => {
+    const { G, A } = fakeGame();
+    const view = {
+      recoilKeep: 0.35,
+      recoilHold: 0.09,
+      recoilRecover: 6.5,
+      recoilApply: 34,
+      walk: 5,
+    };
+    const before = { ...view };
+    Object.assign(A, { viewTuning: view });
+    const recoil = A.addRecoil;
+    const client = fakeClient();
+    client.ready = true;
+    const room = (keep: number, hold: number) => ({
+      ...DEFAULT_TUNING,
+      weapons: { ...DEFAULT_TUNING.weapons, recoilKeep: keep, springHold: hold },
+    });
+    client.tuning = room(0.5, 0.2);
+    const lp = createLocalPlayer(G, { client, now: () => 0 });
+    expect(view).toEqual({ ...before, recoilKeep: 0.5, recoilHold: 0.2 });
+    lp.onPredicted({ kickPitch: 0.05, kickYaw: 0.01 }, client.state, createCommand());
+    expect(recoil.mock.calls[0][0]).toBeCloseTo(0.1, 9);
+    expect(recoil.mock.calls[0][1]).toBeCloseTo(0.02, 9);
+
+    // A resume's welcome brings a new tuning object: the next kick follows it.
+    client.tuning = room(0.25, 0.1);
+    lp.onPredicted({ kickPitch: 0.05, kickYaw: 0 }, client.state, createCommand());
+    expect(recoil.mock.calls[1][0]).toBeCloseTo(0.2, 9);
+    expect(view).toEqual({ ...before, recoilKeep: 0.25, recoilHold: 0.1 });
+
+    lp.dispose();
+    expect(view).toEqual(before);
   });
 
   it('turns input into the commands the client sends', () => {

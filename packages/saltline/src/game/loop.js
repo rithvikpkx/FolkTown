@@ -25,18 +25,22 @@ export function pT(n) {
           h(Y);
         },
         deploy() {
+          if (n.netMatch) return void a(n.netMatch, "menu", "deploy"); // net: online menus (net/match-ui.js)
           (a(n.audio, "resume"), r.requestLock(), G({}));
         },
         resume() {
           xe(!0);
         },
         restart() {
+          if (n.netMatch) return void a(n.netMatch, "menu", "restart"); // net:
           (a(n.audio, "resume"), r.requestLock(), g.retries++, G({ quick: !0, keepRetries: !0 }));
         },
         retry() {
+          if (n.netMatch) return void a(n.netMatch, "menu", "retry"); // net:
           (a(n.audio, "resume"), r.requestLock(), g.retries++, G({ quick: !0, keepRetries: !0 }));
         },
         redeploy() {
+          if (n.netMatch) return void a(n.netMatch, "menu", "redeploy"); // net:
           (a(n.audio, "resume"), r.requestLock(), G({ quick: !0 }));
         },
       });
@@ -61,7 +65,7 @@ export function pT(n) {
         Object.assign(xi, c(f.flow), c(he.flow || {})),
         (C.difficulty = lb[Y] ? Y : "hard"));
     }
-    let p = () => g.mode === "holdout",
+    let p = () => g.mode === "holdout" && !n.netMatch, // net: no holdout online
       d = (Y) => Math.round(Y).toLocaleString("en-US"),
       // who fights the player: "bots" (humanoid tactical operators, default) | "machines" (hounds + drones) | "off" (free roam)
       en = () => {
@@ -297,12 +301,12 @@ export function pT(n) {
         o.reset && o.reset(),
         (e.saturation = t),
         (e.flash = 0),
-        p())
+        p() || n.netMatch) // net: no beacons online
       ) {
         for (let Y of g.relays) W(Y.o, "cut");
         g.relays = [];
       }
-      (J(), o.setRelays && o.setRelays(0, g.relays.length), o.setTally && o.setTally(p() ? (en() === "off" ? "Free roam" : "Stand by") : null), p() || (MODES[g.mode] ? modes.start(g.mode, { bots: n.params.bots ?? l.settings.bots, time: n.params.time, killLimit: n.params.killlimit, enemies: en() }) : modes.stop(), MODES[g.mode] || ue()));
+      (J(), o.setRelays && o.setRelays(0, g.relays.length), o.setTally && o.setTally(p() ? (en() === "off" ? "Free roam" : "Stand by") : null), p() || n.netMatch || (MODES[g.mode] ? modes.start(g.mode, { bots: n.params.bots ?? l.settings.bots, time: n.params.time, killLimit: n.params.killlimit, enemies: en() }) : modes.stop(), MODES[g.mode] || ue())); // net: online, no modes or bots
     }
     function W(Y, he) {
       try {
@@ -351,6 +355,7 @@ export function pT(n) {
       ((i.enabled = !0), o.show(!0), r.setGameplay && r.setGameplay(!0), o.setObjective(oe()), A("playing"), ee(!0));
     }
     function oe() {
+      if (n.netMatch) return a(n.netMatch, "objective") || ""; // net: online objective (net/match-ui.js)
       if (modes.active) return modes.objective();
       if (p()) return en() === "off" ? "Free roam \u2014 no enemies" : g.waveOn ? "Hold the line" : g.wave ? "Catch your breath" : "Hostiles inbound";
       if (g.allCut) return "Get to the extraction point";
@@ -561,7 +566,7 @@ export function pT(n) {
               ne.cutting && ((ne.cutting = !1), W(ne.o, "live"), n.events.emit("objective:progress", { id: ne.id, t: 0 }))));
       he && !he.cut ? o.setPrompt && o.setPrompt("Cut beacon " + he.short, Is(he.t)) : o.setPrompt && o.setPrompt(null);
       let V = s.extraction;
-      if (V && V.pos) {
+      if (V && V.pos && !n.netMatch) { // net: no extraction online
         let ne = Math.hypot(V.pos.x - i.pos.x, V.pos.z - i.pos.z),
           ye = ne < (V.radius || 2.5) && Math.abs(V.pos.y - i.pos.y) < 3.5;
         (ye && g.allCut && i.alive && !p()
@@ -595,6 +600,7 @@ export function pT(n) {
       (i.enabled = !1, r.setGameplay && r.setGameplay(!1), r.exitLock(), o.setPrompt && o.setPrompt(null), o.show(!1), A("ended"));
     };
     n.events.on("player:dead", () => {
+      if (n.netMatch) return void a(n.netMatch, "dead"); // net: online elimination (net/match-ui.js)
       if (modes.active) return void (C.state === "playing" && modes.onPlayerDead());
       (C.state !== "playing" && C.state !== "paused") ||
         (r.setGameplay && r.setGameplay(!1),

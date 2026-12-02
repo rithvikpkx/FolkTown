@@ -380,6 +380,9 @@ kbd { display: inline-block; font: 500 10px/1 var(--f-mono); color: var(--bone);
 .net-lobby .net-msg.bad { color: #ffb4a8; }
 .net-lobby .net-note { margin-top: 8px; font: 400 11px/1.5 var(--f-mono); letter-spacing: .02em; color: var(--steel); }
 .net-wide { display: block; width: 100%; margin-top: 14px; }
+.net-pick { display: grid; grid-template-columns: 64px minmax(0, 1fr); align-items: center; gap: 8px 12px; margin-top: 14px; }
+.net-lobby h3 + .net-pick { margin-top: 0; }
+.net-pick-k { font: 500 11px/1 var(--f-label); letter-spacing: .24em; text-transform: uppercase; color: var(--steel); }
 .net-lobby .net-state { flex: none; padding: 13px max(20px, var(--sar)) 13px 22px; border-top: 1px solid var(--line); font: 500 12px/1.4 var(--f-mono); letter-spacing: .03em; color: var(--bone); }
 .net-lobby .net-state:empty { display: none; }
 .net-lobby[data-state="connecting"] .net-state { color: var(--signal); }
@@ -474,15 +477,31 @@ kbd { display: inline-block; font: 500 10px/1 var(--f-mono); color: var(--bone);
         <label class="net-label" for="net-name">Your name</label>
         <input class="net-in" id="net-name" type="text" maxlength="32" autocomplete="nickname" autocapitalize="off" spellcheck="false" enterkeyhint="go" aria-describedby="net-name-msg">
         <p class="net-msg" id="net-name-msg" aria-live="polite"></p>
+        <div class="net-pick">
+          <span class="net-pick-k" id="net-qmode-k">Mode</span>
+          <div class="seg" id="net-qmode" role="group" aria-labelledby="net-quick net-qmode-k">
+            <button type="button" data-mode="" aria-pressed="true">Any</button>
+            <button type="button" data-mode="ffa" aria-pressed="false">FFA</button>
+            <button type="button" data-mode="tdm" aria-pressed="false">TDM</button>
+          </div>
+        </div>
         <button type="button" class="btn primary net-wide" id="net-quick" aria-describedby="net-quick-note">Quick Play</button>
         <p class="net-note" id="net-quick-note">Joins the fullest public room with a free seat, or opens one</p>
 
         <h3 id="net-create-h">Create a room</h3>
-        <div class="seg" role="group" aria-labelledby="net-create-h">
-          <button type="button" id="net-private" aria-pressed="true">Private</button>
-          <button type="button" id="net-public" aria-pressed="false">Public</button>
+        <div class="net-pick">
+          <span class="net-pick-k" id="net-access-k">Access</span>
+          <div class="seg" role="group" aria-labelledby="net-create-h net-access-k">
+            <button type="button" id="net-private" aria-pressed="true">Private</button>
+            <button type="button" id="net-public" aria-pressed="false">Public</button>
+          </div>
+          <span class="net-pick-k" id="net-cmode-k">Mode</span>
+          <div class="seg" id="net-cmode" role="group" aria-labelledby="net-create-h net-cmode-k">
+            <button type="button" data-mode="ffa" aria-pressed="false">FFA</button>
+            <button type="button" data-mode="tdm" aria-pressed="true">TDM</button>
+          </div>
         </div>
-        <p class="net-note" id="net-create-note">Private rooms take players by code or link only</p>
+        <p class="net-note" id="net-create-note">A private Old Gold vs Black room: players join by code or link only</p>
         <button type="button" class="btn net-wide" id="net-create" aria-describedby="net-create-note">Create room</button>
 
         <h3><label for="net-code">Join with a code</label></h3>

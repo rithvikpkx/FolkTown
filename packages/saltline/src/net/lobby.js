@@ -1,7 +1,8 @@
 /**
- * The Play Online panel: name entry (kept in localStorage), Quick Play, Create Room (public or
- * private), join by code and the invite link. Reads `?room=` on load. Joins go through G1's
- * startOnline(), loaded with a dynamic import so single-player never evaluates the netcode.
+ * The Play Online panel: name entry (kept in localStorage), Quick Play (any mode, FFA or TDM),
+ * Create Room (public or private, FFA or TDM), join by code and the invite link. Reads `?room=` on
+ * load. Joins go through online.js's startOnline(), loaded with a dynamic import so single-player
+ * never evaluates the netcode.
  *
  * index.html holds the markup inside #net-home and loads this file after main.js. Once hud.js
  * has built the title menu, the Play online button moves beside Play and the panel moves into
@@ -12,6 +13,7 @@
 
 import {
   checkName,
+  isMatchMode,
   NAME_MAX_LENGTH,
   NAME_MIN_LENGTH,
   NAME_PROBLEM_TEXT,
@@ -23,8 +25,39 @@ import * as netdebug from './netdebug.js';
 import * as status from './status-ui.js';
 
 const NAME_KEY = 'folktown.net.name';
+const QUICK_MODE_KEY = 'folktown.net.quickMode';
+const CREATE_MODE_KEY = 'folktown.net.createMode';
 /** Set before a reload that should land on the panel with Quick Play focused. */
 const AFTER_KEY = 'folktown.net.after';
+/** A new room's mode until the player picks one: the server's default. */
+const DEFAULT_CREATE_MODE = 'tdm';
+
+/** @typedef {import('@folktown/shared/net').MatchMode} MatchMode */
+
+/** The modes as the match screens name them (match-ui.js), lower case mid-sentence. */
+const MODE_NAME = { ffa: 'free-for-all', tdm: 'Old Gold vs Black' };
+const QUICK_NOTE = {
+  any: 'Joins the fullest public room with a free seat, or opens one',
+  ffa: 'Joins the fullest free-for-all room with a free seat, or opens one',
+  tdm: 'Joins the fullest Old Gold vs Black room with a free seat, or opens one',
+};
+const QUICK_FINDING = {
+  any: 'Finding a room\u2026',
+  ffa: 'Finding a free-for-all room\u2026',
+  tdm: 'Finding an Old Gold vs Black room\u2026',
+};
+/** What to say when the server refuses a new room with 4008, by its close reason. */
+const CREATE_REFUSED = new Map([
+  ['room limit', 'Too many rooms are open from your network. Join one by code, or use Quick Play.'],
+  [
+    'private room limit',
+    'Too many private rooms are open from your network. Make a public room, or use Quick Play.',
+  ],
+  [
+    'private rooms full',
+    'No private rooms are free right now. Make a public room, or use Quick Play.',
+  ],
+]);
 
 /** Shown under an empty or unfinished name; checkName's problems replace it. */
 const NAME_HINT = `${NAME_MIN_LENGTH} to ${NAME_MAX_LENGTH} characters, shown to other players`;
@@ -47,6 +80,13 @@ const privateButton = /** @type {HTMLButtonElement} */ (byId('net-private'));
 const publicButton = /** @type {HTMLButtonElement} */ (byId('net-public'));
 const createButton = /** @type {HTMLButtonElement} */ (byId('net-create'));
 const createNote = byId('net-create-note');
+const quickNote = byId('net-quick-note');
+const quickModeButtons = /** @type {HTMLButtonElement[]} */ ([
+  ...document.querySelectorAll('#net-qmode button[data-mode]'),
+]);
+const createModeButtons = /** @type {HTMLButtonElement[]} */ ([
+  ...document.querySelectorAll('#net-cmode button[data-mode]'),
+]);
 const codeInput = /** @type {HTMLInputElement} */ (byId('net-code'));
 const codeMsg = byId('net-code-msg');
 const joinButton = /** @type {HTMLButtonElement} */ (byId('net-join'));
@@ -66,8 +106,14 @@ let busy = false;
 /** True once a join has reached a welcome: leaving then means a reload. */
 let live = false;
 let createPrivate = true;
+/** @type {MatchMode | null} Quick Play's mode; null takes any. */
+let quickMode = null;
+/** @type {MatchMode} */
+let createMode = DEFAULT_CREATE_MODE;
 /** @type {JoinRequest | null} */
 let lastJoin = null;
+/** @type {HTMLElement | null} The panel control focused when the current attempt started. */
+let attemptFocus = null;
 /** @type {string | null} */
 let room = null;
 let inviteTimer = 0;
@@ -94,11 +140,20 @@ function init() {
 
   wire();
   setPrivate(createPrivate);
+  setQuickMode(readMode(QUICK_MODE_KEY), false);
+  setCreateMode(readMode(CREATE_MODE_KEY) || DEFAULT_CREATE_MODE, false);
   status.setStatusActions({ quickPlay: quickPlayAgain, retry, exit: exitToTitle });
   netdebug.initNetDebug();
   if (params.has('netdebug')) {
     // A handle for test tools and debugging; only with ?netdebug. (online.js owns window.__net.)
-    /** @type {any} */ (window).__lobby = { openPanel, closePanel, start, status, netdebug };
+    /** @type {any} */ (window).__lobby = {
+      openPanel,
+      closePanel,
+      start,
+      status,
+      netdebug,
+      lastJoin: () => lastJoin,
+    };
   }
 
   const wantPanel = !!roomParam || after === 'quick';
@@ -199,14 +254,19 @@ function wire() {
     updateLink();
   });
 
-  quickButton.addEventListener('click', () => start({ kind: 'quick' }));
-  // A create must name its mode (C's codec rejects one without); the mode picker replaces 'tdm'.
+  quickButton.addEventListener('click', () => start(quickRequest()));
   createButton.addEventListener('click', () =>
-    start({ kind: 'create', private: createPrivate, mode: 'tdm' }),
+    start({ kind: 'create', private: createPrivate, mode: createMode }),
   );
   joinButton.addEventListener('click', join);
   privateButton.addEventListener('click', () => setPrivate(true));
   publicButton.addEventListener('click', () => setPrivate(false));
+  for (const button of quickModeButtons) {
+    button.addEventListener('click', () => setQuickMode(button.dataset.mode, true));
+  }
+  for (const button of createModeButtons) {
+    button.addEventListener('click', () => setCreateMode(button.dataset.mode, true));
+  }
   copyButton.addEventListener('click', () => copyLink(copyMsg));
   linkInput.addEventListener('focus', () => linkInput.select());
   inviteButton?.addEventListener('click', copyInvite);
@@ -291,9 +351,69 @@ function setPrivate(on) {
   createPrivate = on;
   privateButton.setAttribute('aria-pressed', String(on));
   publicButton.setAttribute('aria-pressed', String(!on));
-  createNote.textContent = on
-    ? 'Private rooms take players by code or link only'
-    : 'Public rooms also take Quick Play players';
+  showCreateNote();
+}
+
+/**
+ * @param {unknown} mode a match mode; anything else means any mode
+ * @param {boolean} save keep the choice in localStorage
+ */
+function setQuickMode(mode, save) {
+  quickMode = isMatchMode(mode) ? mode : null;
+  for (const button of quickModeButtons) {
+    button.setAttribute('aria-pressed', String((button.dataset.mode || null) === quickMode));
+  }
+  quickNote.textContent = QUICK_NOTE[quickMode || 'any'];
+  if (save) saveMode(QUICK_MODE_KEY, quickMode);
+}
+
+/**
+ * @param {unknown} mode a match mode; anything else is ignored
+ * @param {boolean} save keep the choice in localStorage
+ */
+function setCreateMode(mode, save) {
+  if (!isMatchMode(mode)) return;
+  createMode = mode;
+  for (const button of createModeButtons) {
+    button.setAttribute('aria-pressed', String(button.dataset.mode === mode));
+  }
+  showCreateNote();
+  if (save) saveMode(CREATE_MODE_KEY, mode);
+}
+
+function showCreateNote() {
+  createNote.textContent = createPrivate
+    ? `A private ${MODE_NAME[createMode]} room: players join by code or link only`
+    : `A public ${MODE_NAME[createMode]} room: Quick Play players can join too`;
+}
+
+/** @returns {JoinRequest} */
+function quickRequest() {
+  return quickMode ? { kind: 'quick', mode: quickMode } : { kind: 'quick' };
+}
+
+/**
+ * @param {string} key
+ * @returns {MatchMode | null}
+ */
+function readMode(key) {
+  try {
+    const mode = localStorage.getItem(key);
+    return isMatchMode(mode) ? mode : null;
+  } catch {
+    return null;
+  }
+}
+
+/**
+ * @param {string} key
+ * @param {MatchMode | null} mode null forgets the choice
+ */
+function saveMode(key, mode) {
+  try {
+    if (mode) localStorage.setItem(key, mode);
+    else localStorage.removeItem(key);
+  } catch {}
 }
 
 /**
@@ -308,8 +428,8 @@ function setMsg(el, text, tone) {
 }
 
 /**
- * Validates the name field with C's rules and shows the result. Not strict: an unfinished name
- * only shows the hint.
+ * Validates the name field with the shared name rules and shows the result. Not strict: an
+ * unfinished name only shows the hint.
  * @param {boolean} strict
  */
 function showNameCheck(strict) {
@@ -474,6 +594,8 @@ function start(request) {
   if (nameInput.value !== check.name) nameInput.value = check.name;
   saveName(check.name);
   lastJoin = request;
+  const active = document.activeElement;
+  attemptFocus = active instanceof HTMLElement && panel.contains(active) ? active : null;
   setBusy(true);
   setState('connecting', connectingText(request));
 
@@ -492,9 +614,10 @@ function start(request) {
 
 /** @param {JoinRequest} request */
 function connectingText(request) {
-  if (request.kind === 'quick') return 'Finding a room\u2026';
+  if (request.kind === 'quick') return QUICK_FINDING[request.mode || 'any'];
   if (request.kind === 'create') {
-    return request.private ? 'Creating a private room\u2026' : 'Creating a public room\u2026';
+    const mode = MODE_NAME[request.mode] || 'new';
+    return `Creating a ${request.private ? 'private' : 'public'} ${mode} room\u2026`;
   }
   return `Joining room ${request.code}\u2026`;
 }
@@ -503,6 +626,7 @@ function connectingText(request) {
 function joined(info) {
   setBusy(false);
   live = true;
+  attemptFocus = null;
   const code = info && typeof info.room === 'string' ? info.room : '';
   if (code) {
     room = code;
@@ -523,21 +647,30 @@ function failed(err) {
   setBusy(false);
   const code = err && typeof err.code === 'number' ? err.code : -1;
   if (code < 0) console.error('[lobby] startOnline failed', err);
+  const refusedCreate = code === 4008 && lastJoin?.kind === 'create';
+  const reason = err && typeof err.reason === 'string' ? err.reason : '';
   const message =
-    err && typeof err.message === 'string' && err.message
+    (refusedCreate && CREATE_REFUSED.get(reason)) ||
+    (err && typeof err.message === 'string' && err.message
       ? err.message
       : code >= 0
         ? status.showClosed(code).message
-        : "Couldn't connect. Try again.";
+        : "Couldn't connect. Try again.");
   setState('error', message);
-  if (code === 4004 || code === 4005) focusPanel(quickButton);
+  // Quick Play can still seat the player in a room with space when no new room can open.
+  if (code === 4004 || code === 4005 || refusedCreate) focusPanel(quickButton);
   else if (code === 4000) focusPanel(nameInput);
+  // Starting a join takes the pointer lock, which focuses the canvas: bring focus back so
+  // Escape and Tab work in the panel again.
+  else if (!panel.contains(document.activeElement)) focusPanel(attemptFocus);
+  attemptFocus = null;
 }
 
 /** @param {boolean} on */
 function setBusy(on) {
   busy = on;
-  for (const button of [quickButton, createButton, joinButton, privateButton, publicButton]) {
+  const buttons = [quickButton, createButton, joinButton, privateButton, publicButton];
+  for (const button of [...buttons, ...quickModeButtons, ...createModeButtons]) {
     button.disabled = on;
   }
 }
@@ -558,7 +691,7 @@ function quickPlayAgain() {
   if (!live) {
     // Show the panel so the progress and any error are visible.
     openPanel(false);
-    start({ kind: 'quick' });
+    start(quickRequest());
     return;
   }
   // The session is over and the page can't host a second one: reload onto the panel.

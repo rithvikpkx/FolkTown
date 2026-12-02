@@ -2533,7 +2533,7 @@ __late_level.x1(x1);
         setFov(J) {
           A.baseFov = Hn(+J || zi.fov, 55, 100);
         },
-        update: N,
+        update: (J) => (n.netMove ? netUpdate(J) : N(J)), viewTuning: Nt, // net: online and ?core=shared movement (net/local-player.js); online, Nt's recoil spring follows the room tuning
       };
     n.events.on("explosion", (J) => {
       if (!J || !J.pos) return;
@@ -2732,6 +2732,60 @@ __late_level.x1(x1);
       S = j0(S, G, 4, J);
       let te = t();
       ((te.damage = w), (te.lowHealth = S), (te.ads = A.ads));
+    }
+    // net: online and ?core=shared. The shared core moves the player (net/local-player.js writes
+    // position, velocity and stance into A); the view, feel and feedback follow N. Online, health
+    // and eliminations come from the server (fx.health), so damage here is feedback only.
+    function netUpdate(J) {
+      let inp = n.input,
+        wpn = n.weapon || {};
+      wpn.stub || typeof wpn.ads != "number" ? ((I = j0(I, A.enabled && inp.ads ? 1 : 0, 14, J)), (A.ads = I)) : (A.ads = Is(wpn.ads));
+      if (!A.alive) {
+        R += J;
+        if (n.net) {
+          n.netMove(J);
+          ((l = A.onGround), (A.speed = 0), (A.sprinting = !1), (h = j0(h, 0, 10, J)), (p *= 0.9), (d *= 0.9));
+        } else Z(J);
+        (Q(J), W(J));
+        return;
+      }
+      A.lookScale = u0(1, Nt.adsLook, A.ads);
+      A.enabled &&
+        ((A.yaw -= inp.look.dx * A.lookScale),
+        (A.pitch = Hn(A.pitch - inp.look.dy * A.lookScale, -Nt.pitchLimit, Nt.pitchLimit)),
+        (A.yaw > Math.PI * 4 || A.yaw < -Math.PI * 4) && (A.yaw = A.yaw % (Math.PI * 2)));
+      let fx = n.netMove(J) || {},
+        land = fx.landed || 0,
+        hurt = fx.damage || 0;
+      ((o = A.crouching ? Nt.crouchHeight : Nt.standHeight), fx.surface && (L = fx.surface));
+      land > 0 &&
+        ((x.v -= Math.min(land * Nt.landDip, 3.2)),
+        land > 7.5 && A.addShake(Math.min(0.5, (land - 7.5) * 0.06)),
+        n.events.emit("player:land", { speed: land, surface: H(), pos: A.pos }),
+        (f = 0.35));
+      fx.jumped && n.events.emit("player:jump", { pos: A.pos });
+      fx.rescued && ((M = 0.6), (A.yaw += Math.PI), n.events.emit("player:rescued", {}));
+      hurt > 0 &&
+        (fx.health
+          ? ((T = 0), (w = Math.min(1, w + 0.35 + hurt / 40)), A.addShake(0.22 + hurt / 70), n.events.emit("player:hit", { amount: hurt, fromPos: fx.from || null }))
+          : A.damage(hurt, null));
+      fx.died && ((R = 0), (A.sprinting = !1), n.events.emit("player:dead", {}));
+      (A.onGround ? ((c = 0), (u = 0), A.pos.x <= Kn.quayX - 1.2 && A.pos.y > -0.5 && C.copy(A.pos)) : ((c += J), (u = Math.max(u, -A.vel.y))), (l = A.onGround));
+      let stride = A.crouching ? Nt.stride.crouch : A.sprinting ? Nt.stride.sprint : Nt.stride.walk;
+      if (A.onGround && A.speed > 0.5) {
+        let was = f;
+        ((f += (A.speed * J) / stride),
+          Math.floor(f) > Math.floor(was) && n.events.emit("player:step", { surface: H(), sprint: A.sprinting, pos: A.pos }));
+      } else A.onGround && (f = j0(f, Math.round(f), 8, J));
+      let sy = Math.sin(A.yaw),
+        cy = Math.cos(A.yaw),
+        bob = A.onGround ? Is(A.speed / Nt.walk) * (A.sprinting ? Nt.bobSprint : 1) * u0(1, Nt.bobAds, A.ads) * (A.crouching ? 0.7 : 1) : 0;
+      ((h = j0(h, bob, 9, J)), (d = -Math.cos(f * Math.PI * 2) * Nt.bobY * h), (p = Math.sin(f * Math.PI) * Nt.bobX * h));
+      ((m = j0(m, (-(A.vel.x * cy - A.vel.z * sy) / Nt.sprint) * Nt.rollStrafe * u0(1, 0.4, A.ads), 8, J)),
+        (T += J),
+        !fx.health && T > Nt.regenDelay && A.health < A.maxHealth && (A.health = Math.min(A.maxHealth, A.health + Nt.regenRate * J)),
+        Q(J),
+        W(J));
     }
     return A;
   }

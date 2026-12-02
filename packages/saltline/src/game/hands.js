@@ -3200,6 +3200,17 @@ __late_props.sl(sl);
       n.events.on("player:land", (B) => {
         a.landEv = B && B.speed > 0 ? B.speed : 0;
       }));
+    let netQ = []; // net: online, the shared core's predicted weapon events (net/local-player.js), replayed by netSync()
+    n.events.on("net:predicted", (B) => {
+      if (!n.net || !B || !B.ev || netQ.length > 32 || (n.game && n.game.state !== "playing") || !(n.player && n.player.alive)) return;
+      let X = B.ev,
+        re = B.state && B.state.weapon;
+      for (let Y = 0; Y < X.attackCount; Y++) {
+        let he = X.attacks[Y];
+        netQ.push({ k: "a", w: he.weapon, o: { x: he.origin.x, y: he.origin.y, z: he.origin.z }, d: { x: he.dir.x, y: he.dir.y, z: he.dir.z } });
+      }
+      (X.dry && netQ.push({ k: "d" }), X.reloadStarted && netQ.push({ k: "r", e: !!(re && re.reloadEmpty) }), X.switchStarted && netQ.push({ k: "s", to: re ? re.switchTo : 0 }));
+    }); // net:
     let l = { freeze: !1, pause: !1, reloadT: null, empty: !1, flash: !1, noFire: !1, ads: !1, sprint: !1, noIdle: !1 };
     l.S = a;
     let c = { t: 0, T: 0, empty: !1, rig: null, seated: !1, fresh: !1, f: null },
@@ -3211,6 +3222,7 @@ __late_props.sl(sl);
       return (Y && Object.assign(he, Y), n.events.emit("weapon:reload", he), !0);
     }
     function h(B) {
+      if (n.net) return void (B.seated = !0); // net: online the shared core seats the rounds (netSync copies its ammo)
       let X = B.rig.slot,
         re = Math.min(X.magSize - X.ammo, X.reserve);
       ((X.ammo += re), (X.reserve -= re), (B.seated = !0));
@@ -3468,12 +3480,12 @@ __late_props.sl(sl);
       H = new Js(),
       N = new Js(),
       Z = new Js();
-    function Q() {
+    function Q(netA) {
       let B = n.player,
         X = n.camera,
         re = b,
         Y = re.def;
-      (re.slot.ammo--, a.burst++, (a.lastShot = a.t), (a.heat = Math.min(1.3, a.heat + 0.05)));
+      (netA || re.slot.ammo--, a.burst++, (a.lastShot = a.t), (a.heat = Math.min(1.3, a.heat + 0.05))); // net: netA = the shared core's attack (ammo from netSync)
       let he = E.spread,
         V = r() * Math.PI * 2,
         ne = Math.tan(he) * Math.sqrt(r());
@@ -3481,9 +3493,10 @@ __late_props.sl(sl);
         .normalize()
         .applyQuaternion(X.quaternion),
         Z.copy(B.eye || X.position));
+      netA && (C.set(netA.d.x, netA.d.y, netA.d.z), Z.set(netA.o.x, netA.o.y, netA.o.z)); // net: the shared core's ray (spread included)
       let ye = null;
       try {
-        ye = n.combat.playerShot(Z, C, { damage: Y.damage, range: Y.range });
+        ye = netA ? netRay(Z, C, Y.range) : n.combat.playerShot(Z, C, { damage: Y.damage, range: Y.range }); // net: online the server resolves hits
       } catch {}
       (ye && ye.point ? F.copy(ye.point) : F.copy(Z).addScaledVector(C, Y.range), S(A));
       let Te = n.fx;
@@ -3504,6 +3517,34 @@ __late_props.sl(sl);
       ((Ue.uSeed.value = r() * 100), (Ue.uJet.value = (0.6 + r() * 0.6) * (Y.auto ? 1 : 0.25)), (Re.rotation.z = (r() - 0.5) * 0.4));
       let Ve = (0.8 + r() * 0.5) * u0(1, 0.62, a.adsE) * Y.flashScale;
       (Re.scale.set(Ve, Ve, Ve * (0.8 + r() * 0.5)), re.shot(re.slot.ammo <= 0));
+    }
+    function netRay(B, X, re) {
+      // net: online tracer ray: stops at a player's hit volume (net/match-ui.js), marks the world only, damages nothing
+      let Y = n.physics.raycast(B, X, re),
+        he = n.netMatch && n.netMatch.rayPlayers ? n.netMatch.rayPlayers(B, X, Y ? Y.dist : re) : -1;
+      if (he >= 0) return { point: B.clone().addScaledVector(X, he), dist: he };
+      if (!Y) return null;
+      let V = { point: Y.point, normal: Y.normal, dist: Y.dist, surface: Y.surface, enemy: null, dir: X, from: "player" };
+      return (n.events.emit("impact", V), V);
+    }
+    function netSync() {
+      // net: online the shared core owns ammo, reloads, switches and attacks; the hands copy its ammo and replay its events
+      let B = n.netLocal && n.netLocal.state && n.netLocal.state.weapon;
+      B &&
+        ((m.slot.ammo = B.primaryAmmo),
+        (m.slot.reserve = B.primaryReserve < 0 ? 1 / 0 : B.primaryReserve),
+        (x.slot.ammo = B.sidearmAmmo),
+        (x.slot.reserve = B.sidearmReserve < 0 ? 1 / 0 : B.sidearmReserve));
+      for (let X of netQ)
+        X.k === "s"
+          ? U(X.to ? "pistol" : "rifle")
+          : X.k === "r"
+            ? a.reload || u.active || (R(X.e), n.events.emit("weapon:reload", { phase: "start", empty: X.e, weapon: b.id }))
+            : X.k === "d"
+              ? (n.events.emit("weapon:dry", { weapon: b.id }), (a.bump.v -= 0.08))
+              : (a.reload && I(), b !== (X.w ? x : m) && E.equip(X.w ? "pistol" : "rifle"), Q(X));
+      netQ.length = 0;
+      B && !u.active && B.action !== 3 && B.action !== 4 && b !== (B.slot ? x : m) && E.equip(B.slot ? "pistol" : "rifle");
     }
     let W = { active: !1, rig: null, t: 0, vel: new Js(), w: new Js(), rest: !1, sunk: !1, bounces: 0, qRest: new St(), heard: 0 },
       J = new St(),
@@ -3630,13 +3671,14 @@ __late_props.sl(sl);
       let X = n.player,
         re = n.input;
       if ((X && re && !X.alive && !l.pause && (W.active || oe(), le(B), xe(B)), !X || !re || !X.alive)) {
-        ((a.prevFire = !1), b.flash && (b.flash.visible = !1));
+        ((a.prevFire = !1), (netQ.length = 0), b.flash && (b.flash.visible = !1)); // net: (netQ)
         return;
       }
       if (l.pause) return;
       ((a.t += B),
-        re.pressed && (re.pressed("swap") ? E.swap() : re.pressed("weapon1") ? U("rifle") : re.pressed("weapon2") && U("pistol")),
-        u.active && k(B));
+        !n.net && re.pressed && (re.pressed("swap") ? E.swap() : re.pressed("weapon1") ? U("rifle") : re.pressed("weapon2") && U("pistol")), // net: online the shared core switches
+        u.active && k(B),
+        n.net && netSync()); // net: replay the shared core's weapon events
       let Y = b,
         he = Y.def,
         V = Y.slot,
@@ -3649,7 +3691,7 @@ __late_props.sl(sl);
         ((a.sprintT = j0(a.sprintT, Re ? 1 : 0, 9, B)),
         (a.spWant = Re),
         (a.urgent = !Re && (ye || !!re.ads || !!a.reload)),
-        re.pressed && re.pressed("reload") && z(),
+        !n.net && re.pressed && re.pressed("reload") && z(), // net: online the shared core reloads
         a.autoReload >= 0 && ((a.autoReload -= B), a.autoReload < 0 && z()),
         l.reloadT != null && !a.reload && R(l.empty),
         a.reload)
@@ -3669,7 +3711,9 @@ __late_props.sl(sl);
       } else ((a.reloadW = 0), (a.rackW = 0), (a.antYT = 0), (a.antRT = 0));
       a.cooldown -= B;
       let Ue = !a.reload && !ne && a.sprintT < 0.45;
-      if (he.auto) {
+      if (n.net) {
+        // net: online the shared core attacks; netSync replays them
+      } else if (he.auto) {
         if (ye && Ue)
           if (V.ammo > 0) {
             let $e = 0;

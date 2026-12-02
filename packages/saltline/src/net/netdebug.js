@@ -7,8 +7,8 @@
  * - bytes per second and the netcode cost per frame (plus remote posing and player count);
  * - the rewind time of the last attack.
  *
- * It reads N's NetStats (`@folktown/netcode` stats.ts, with G1's frame timings) four times a
- * second while open and never writes to it. Nothing runs per frame, and nothing runs at import
+ * It reads the netcode's NetStats (`@folktown/netcode` stats.ts, plus online.js's frame timings)
+ * four times a second while open and never writes to it. Nothing runs per frame, and nothing runs at import
  * time. Missing or non-finite values (NetStats uses NaN for "not known yet") show as a dash. The
  * styles live in index.html (the "online" section).
  */
@@ -18,7 +18,7 @@ const DASH = '\u2014';
 
 /**
  * One row per stat: its label, the NetStats field it reads, and how to format it. The field
- * names are N's NetStats, plus G1's `remoteMsPerFrame` and `remotePlayers`.
+ * names are NetStats', plus online.js's `remoteMsPerFrame` and `remotePlayers`.
  * @type {ReadonlyArray<readonly [label: string, field: string, format: (v: number) => string]>}
  */
 const ROWS = [
@@ -171,7 +171,7 @@ function bindKey() {
 }
 
 /**
- * Starts reading a stats source (N's NetStats plus G1's frame timings) and enables F3.
+ * Starts reading a stats source (NetStats plus online.js's frame timings) and enables F3.
  * @param {object | (() => object)} stats the stats object, or a function returning it
  */
 export function attachNetDebug(stats) {

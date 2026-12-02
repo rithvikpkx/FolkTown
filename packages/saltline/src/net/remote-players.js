@@ -1,7 +1,7 @@
 /**
  * Remote players: one puppet per seated player, posed every frame from NetClient's interpolated
- * views (`client.remotes[slot]`), with a team tint, a nameplate, muzzle flashes, tracers,
- * footsteps and flinches.
+ * views (`client.remotes[slot]`), with a team tint, a nameplate, shot effects, tracers, footsteps
+ * and flinches.
  *
  * Frame cost (15 remote players must fit the M1 budget):
  * - every root is placed every frame, but bones are re-posed every frame only within 25 m, every
@@ -10,6 +10,7 @@
  * - the line-of-sight test for opponents' nameplates runs for one slot per frame.
  * `msPerFrame` is the measured cost of `update`, smoothed.
  */
+import { DEFAULT_MOVE_TUNING } from '@folktown/sim/saltline';
 import { Frustum, Group, Matrix4, Sphere, Vector3 } from 'three';
 import { createAvatars } from './avatars.js';
 
@@ -22,8 +23,6 @@ const MID2 = 60 * 60;
 const STEP2 = 40 * 40;
 const PLATE_TEAM_M = 120;
 const PLATE_OTHER_M = 40;
-const STAND_EYE = 1.68;
-const CROUCH_EYE = 1.05;
 const HIT = 1;
 const RESPAWN = 3;
 
@@ -63,6 +62,7 @@ export function createRemotePlayers(G, options = {}) {
   const eye = new Vector3();
   const dir = new Vector3();
   const end = new Vector3();
+  let move = DEFAULT_MOVE_TUNING;
   let layer = null;
   let platesOn = true;
   let self = -1;
@@ -142,7 +142,8 @@ export function createRemotePlayers(G, options = {}) {
       s.shown = on;
       s.px = Number.NaN;
     }
-    if (on && (Math.abs(x - s.px) > 0.5 || Math.abs(y - s.py) > 0.5)) {
+    // Written as "not within half a pixel" so the NaN that follows a show or hide always writes.
+    if (on && !(Math.abs(x - s.px) <= 0.5 && Math.abs(y - s.py) <= 0.5)) {
       el.style.transform = `translate3d(${x.toFixed(1)}px,${y.toFixed(1)}px,0) translate(-50%,-100%)`;
       s.px = x;
       s.py = y;
@@ -157,7 +158,7 @@ export function createRemotePlayers(G, options = {}) {
     p.muzzle(s.muzzle);
     const cp = Math.cos(r.pitch);
     dir.set(-Math.sin(r.yaw) * cp, Math.sin(r.pitch), -Math.cos(r.yaw) * cp);
-    eye.set(r.x, r.y + (r.crouch ? CROUCH_EYE : STAND_EYE), r.z);
+    eye.set(r.x, r.y + (r.crouch ? move.crouchEye : move.standEye), r.z);
     const hit = G.physics?.raycast(eye, dir, 200);
     end.copy(eye).addScaledVector(dir, hit ? hit.dist : 120);
     fx.tracer?.(s.muzzle, end, { color: 16760944, speed: 300, width: 0.028 });
@@ -222,9 +223,19 @@ export function createRemotePlayers(G, options = {}) {
       else if (e.type === RESPAWN) s.p.has = false;
     },
 
-    /** Hide every nameplate (death camera, scoreboard). */
+    /** Hide every nameplate (out-of-play view, scoreboard). */
     setPlatesVisible(on) {
       platesOn = Boolean(on);
+    },
+
+    /**
+     * The room's tuning (`client.tuning`, from the welcome): shots are traced from its eye heights.
+     * Pass null for the defaults.
+     *
+     * @param {{ move: { standEye: number, crouchEye: number } } | null} tuning
+     */
+    setTuning(tuning) {
+      move = tuning?.move ?? DEFAULT_MOVE_TUNING;
     },
 
     /**

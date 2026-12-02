@@ -187,6 +187,7 @@ export function createMinimap(G, opts = {}) {
   }
 
   function sideOf(e) {
+    if (G.net && e && e.side) return e.side; // net: online dots carry their side (net/match-ui.js)
     const st = G.modes && G.modes.state;
     if (e && e.bot && st && st.id === 'tdm' && st.player && e.bot.team === st.player.team) return 'friend';
     return 'hostile';
@@ -282,7 +283,7 @@ export function createMinimap(G, opts = {}) {
       label(l.short, lx, ly, range > 200 ? 9 : 10, COLORS.goldHot);
     }
     // bots
-    const list = (G.enemies && G.enemies.list) || [];
+    const list = G.net ? (G.netMatch && G.netMatch.dots && G.netMatch.dots()) || [] : (G.enemies && G.enemies.list) || []; // net: online dots from net/match-ui.js
     let drawn = 0;
     for (const e of list) {
       if (!e || !e.alive || !e.pos) continue;
@@ -379,7 +380,7 @@ export function createMinimap(G, opts = {}) {
       if (lx < pad || ly < pad || lx > pad + M || ly > pad + M) continue;
       label(l.short, lx, ly, 10, COLORS.goldHot);
     }
-    const list = (G.enemies && G.enemies.list) || [];
+    const list = G.net ? (G.netMatch && G.netMatch.dots && G.netMatch.dots()) || [] : (G.enemies && G.enemies.list) || []; // net: online dots from net/match-ui.js
     for (const e of list) {
       if (!e || !e.alive || !e.pos) continue;
       const [ex, ey] = toS(e.pos.x, e.pos.z);

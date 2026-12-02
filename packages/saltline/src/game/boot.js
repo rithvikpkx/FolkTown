@@ -192,6 +192,13 @@ __late_audio.vT(vT); __late_audio.gT(gT);
       } catch (p) {
         ((window.__bakeError = String((p && p.stack) || p)), console.error("[boot] bake export failed: " + window.__bakeError));
       }
+    // net: ?core=shared runs single-player movement on the shared core (net/local-player.js)
+    if (n.core === "shared" && !n.walk && !n.bake)
+      try {
+        (await import("../net/local-player.js")).installSharedCore(t);
+      } catch (p) {
+        console.error("[boot] core=shared failed: " + ((p && p.stack) || p));
+      }
     let a = 0;
     if (
       ((window.__stats = () => ({
@@ -254,6 +261,7 @@ __late_audio.vT(vT); __late_audio.gT(gT);
               h.err.sc || ((h.err.sc = 1), console.error("[loop] showcase update threw: " + ((v && v.stack) || v)));
             }
         } else x && (h("player", m), h("weapon", m), h("enemies", m), h("explosives", m));
+        t.net && h("net", m); // net: online step after the player: client, remote players, match screens (net/online.js)
         if (t.weapon && t.weapon.setWetness && t.level && t.level.interiorBoxes && t.level.interiorBoxes[0]) {
           let v = t.level.interiorBoxes[0],
             y = t.camera.position,

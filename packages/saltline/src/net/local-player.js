@@ -20,6 +20,7 @@ import {
   createPlayerState,
   DEFAULT_TUNING,
   resetPlayer,
+  spawnYaw,
   stepPlayer,
   swapButton,
   TICK_DT,
@@ -30,6 +31,17 @@ import { Kn } from '../game/common.js';
 const LATCH_MS = 250;
 /** Distance of the damage source shown for a hit (only its direction is known), m. */
 const DAMAGE_FROM_M = 10;
+/**
+ * Online, the view's recoil constants (audio.js `Nt`, reached as `A.viewTuning`) follow these
+ * room tuning weapon fields: the view then keeps exactly the predicted kick and springs back at the
+ * predicted spring's rates.
+ */
+const VIEW_RECOIL = Object.freeze([
+  ['recoilKeep', 'recoilKeep'],
+  ['recoilHold', 'springHold'],
+  ['recoilRecover', 'springRecover'],
+  ['recoilApply', 'springApply'],
+]);
 
 const copy = (dst, src) => {
   dst.x = src.x;
@@ -209,6 +221,10 @@ export function surfaceWorld(world) {
     get quayX() {
       return world.quayX;
     },
+    /** The bake's level (nav, spawns, arenas), or null. */
+    get level() {
+      return world.level ?? null;
+    },
     moveCapsule(pos, vel, dt, radius, height, stepUp, out) {
       const r = world.moveCapsule(pos, vel, dt, radius, height, stepUp, out);
       if (r.surface) w.surface = r.surface;
@@ -320,15 +336,30 @@ export function installSharedCore(
 }
 
 /**
+ * The arena `id` names (`MatchInfo.arena`) among the bake level's arenas, or null.
+ *
+ * @param {{ level?: { arenas?: { id: string, x: number, z: number }[] } | null } | null} world
+ * @param {string | null | undefined} id
+ */
+function findArena(world, id) {
+  const arenas = world?.level?.arenas;
+  if (!arenas || !id) return null;
+  return arenas.find((a) => a.id === id) ?? null;
+}
+
+/**
  * Online: the local player predicted by NetClient. The caller sets `G.netMove = lp.move` once
  * seated, and routes the client's `predicted` and `damage` events here.
  *
  * Online this module owns the player's `addRecoil` and `damage`: other callers get no-ops.
- * Recoil comes from predicted kicks, damage only from server events.
+ * Recoil comes from predicted kicks, damage only from server events. While it runs, the view's
+ * recoil spring follows the room tuning (`VIEW_RECOIL`).
  *
  * @param {object} G the game (`window.__G`)
- * @param {{ client: object, world?: { surface: string } | null, now?: () => number }} options
- *   `client`: a NetClient; `world`: its collision world wrapped by `surfaceWorld` (footsteps)
+ * @param {{ client: object, world?: { surface: string, level?: object | null } | null,
+ *   now?: () => number }} options
+ *   `client`: a NetClient; `world`: its collision world wrapped by `surfaceWorld` (footsteps, and
+ *   the arenas spawns face)
  */
 export function createLocalPlayer(G, { client, world = null, now = () => performance.now() }) {
   const A = G.player;
@@ -343,6 +374,17 @@ export function createLocalPlayer(G, { client, world = null, now = () => perform
   client.input = (cmd) => {
     sampler.fill(cmd);
   };
+  const view = A.viewTuning ?? null;
+  const viewDefaults = view ? VIEW_RECOIL.map(([k]) => view[k]) : [];
+  let viewFrom = null;
+  /** Points the view's recoil constants at the room tuning (again after a resume brings a new one). */
+  const syncView = () => {
+    const wt = client.tuning?.weapons;
+    if (!view || !wt || wt === viewFrom) return;
+    viewFrom = wt;
+    for (const [k, t] of VIEW_RECOIL) if (Number.isFinite(wt[t])) view[k] = wt[t];
+  };
+  syncView();
   const spawn = { pos: { x: 0, y: 0, z: 0 }, yaw: 0 };
   const predictedEvent = { ev: null, state: null, cmd: null };
   let frame = false;
@@ -352,6 +394,7 @@ export function createLocalPlayer(G, { client, world = null, now = () => perform
   let jumped = false;
   let rescued = false;
   let disposed = false;
+  let spawned = false;
 
   const move = (_dt) => {
     clearFx(fx);
@@ -361,10 +404,18 @@ export function createLocalPlayer(G, { client, world = null, now = () => perform
     client.update(now());
     if (!client.ready) return fx;
     const s = client.state;
+    if (!spawned) {
+      // A new seat waits for its first spawn: no elimination for that, just the spawn below.
+      if (!s.alive) return fx;
+      spawned = true;
+      A.alive = false;
+    }
     if (s.alive && !A.alive) {
-      // Back in play: a fresh view at the spawn point (own state carries no yaw: keep the view's).
+      // Back in play: a fresh view at the spawn point, facing the arena centre as the server's
+      // spawn does. Own state carries no yaw (commands carry the view's), so the view sets it.
       client.renderPosition(spawn.pos);
-      spawn.yaw = A.yaw;
+      const arena = findArena(world, client.match?.arena);
+      spawn.yaw = arena ? spawnYaw(spawn.pos.x, spawn.pos.z, arena) : A.yaw;
       reset.call(A, spawn);
     }
     client.renderPosition(A.pos);
@@ -409,8 +460,13 @@ export function createLocalPlayer(G, { client, world = null, now = () => perform
     /** NetClient `predicted`: a new tick. Kicks the view once and re-emits `net:predicted`. */
     onPredicted(ev, state, cmd) {
       if (ev.kickPitch || ev.kickYaw) {
-        const keep = client.tuning?.weapons?.recoilKeep || 0.35;
-        addRecoil.call(A, ev.kickPitch / keep, ev.kickYaw / keep);
+        // The kick is the share of the raw kick the view keeps (× the room's recoilKeep). The view's
+        // spring keeps the same share (syncView): it keeps the kick and springs the rest.
+        const keep = client.tuning?.weapons?.recoilKeep;
+        if (keep > 0) {
+          syncView();
+          addRecoil.call(A, ev.kickPitch / keep, ev.kickYaw / keep);
+        }
       }
       if (ev.landed) landed = Math.max(landed, ev.landSpeed || 1e-3);
       if (ev.jumped) jumped = true;
@@ -452,6 +508,7 @@ export function createLocalPlayer(G, { client, world = null, now = () => perform
       disposed = true;
       A.addRecoil = addRecoil;
       A.damage = damage;
+      for (let i = 0; i < viewDefaults.length; i++) view[VIEW_RECOIL[i][0]] = viewDefaults[i];
       client.input = input;
       if (G.netMove === move) delete G.netMove;
     },

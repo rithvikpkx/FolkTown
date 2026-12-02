@@ -182,6 +182,7 @@ __late_weapon.rb(rb);
           (D = n.time.frame));
       }),
       n.events.on("match:kill", (he) => {
+        if (n.net) return; // net: online, net/match-ui.js writes the feed (player names via textContent)
         if (!he || !he.killer || he.killer === "You" || he.killer === he.victim) return;
         let V = String(he.victim === "You" ? "YOU" : he.victim || "").toUpperCase(),
           ne = he.victim === "You";
@@ -287,7 +288,8 @@ __late_weapon.rb(rb);
         ((S.textContent = he || ""), (fe = he ? V : 0), S.classList.toggle("on", !!he));
       },
       feed(he) {
-        let V = si("div", "h-fl", he);
+        let V = si("div", "h-fl", he && he.nodeType ? null : he);
+        he && he.nodeType && V.appendChild(he); // net: online feed lines arrive as DOM nodes (names as text)
         w.appendChild(V);
         let ne = { el: V, life: 4.2, weak: !1 };
         for (me.push(ne); me.length > 4;) me.shift().el.remove();
@@ -916,6 +918,8 @@ __late_enemies.sL(sL);
     }
     function N() {
       let W = document.activeElement;
+      if (W && W.closest && W.closest("#net-lobby") && (W.tagName === "TEXTAREA" || (W.tagName === "INPUT" && !/^(range|checkbox|radio|button|submit)$/.test(W.type))))
+        return void W.dispatchEvent(new KeyboardEvent("keydown", { key: "Enter", code: "Enter", bubbles: !0, cancelable: !0 })); // net: pad A in a lobby text field acts as Enter, not Play
       W && W.tagName === "BUTTON" && s.contains(W) && W.offsetParent !== null ? W.click() : H();
     }
     s.addEventListener(
@@ -936,7 +940,7 @@ __late_enemies.sL(sL);
         get panelOpen() {
           return !a.hidden;
         },
-        closePanel: S,
+        closePanel: () => S() || ((W) => !!(W && W.offsetParent !== null && (W.click(), !0)))(document.querySelector("#net-lobby:not([hidden]) #net-close")), // net: pad B also closes the Online drawer
         nav: A,
         adjust: F,
         accept: N,

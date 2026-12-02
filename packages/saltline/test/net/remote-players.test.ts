@@ -14,6 +14,7 @@ import {
   Scene,
   Skeleton,
   SkinnedMesh,
+  Vector3,
 } from 'three';
 import { describe, expect, it } from 'vitest';
 // @ts-expect-error: plain JS module without types.
@@ -82,6 +83,60 @@ function views(n: number, radius = 10): View[] {
 
 const roster = (n: number, team: (id: number) => number | null = () => null) =>
   Array.from({ length: n + 1 }, (_, id) => ({ id, name: `P${id}`, team: team(id) }));
+
+/** Avatars whose head sits `eye` m above the posed feet. */
+function headAvatars(eye = 1.68) {
+  return {
+    generation: 0,
+    create() {
+      const root = new Object3D();
+      const headPos = new Vector3();
+      return {
+        root,
+        headPos,
+        has: true,
+        setPose(s: View) {
+          root.position.set(s.x, s.y, s.z);
+          headPos.set(s.x, s.y + eye, s.z);
+        },
+        kick() {},
+        hit() {},
+        muzzle: (o: Vector3) => o.copy(root.position),
+        setTint() {},
+        dispose() {},
+      };
+    },
+    dispose() {},
+  };
+}
+
+interface FakeElement {
+  id: string;
+  style: Record<string, string>;
+  textContent: string;
+  children: FakeElement[];
+  appendChild(c: FakeElement): FakeElement;
+  remove(): void;
+}
+
+/** Just enough DOM for the nameplates. */
+function fakeDocument() {
+  const element = (): FakeElement => {
+    const e: FakeElement = {
+      id: '',
+      style: {},
+      textContent: '',
+      children: [],
+      appendChild(c) {
+        e.children.push(c);
+        return c;
+      },
+      remove() {},
+    };
+    return e;
+  };
+  return { body: element(), createElement: element };
+}
 
 describe('remote players', () => {
   it('draw one puppet per visible seated player, never our own slot', () => {
@@ -162,6 +217,74 @@ describe('remote players', () => {
     expect(calls.filter((c) => c[0] === 'tracer')).toHaveLength(1);
     expect(calls.filter((c) => c[0] === 'emit' && c[1] === 'enemy:fire')).toHaveLength(1);
     rp.dispose();
+  });
+
+  it('trace attacks from the room tuning eye heights', () => {
+    const { G, calls } = fakeGame();
+    const rp = createRemotePlayers(G, { document: null, avatars: headAvatars() });
+    rp.setSelf(0);
+    rp.setRoster(roster(1));
+    const vs = views(1);
+    const traceY = (crouch: boolean) => {
+      vs[1].crouch = crouch;
+      vs[1].attacks = 1;
+      rp.update(1 / 60, vs);
+      const tracers = calls.filter((c) => c[0] === 'tracer');
+      return (tracers[tracers.length - 1]?.[2] as Vector3 | undefined)?.y;
+    };
+    expect(traceY(false)).toBeCloseTo(1.68);
+    expect(traceY(true)).toBeCloseTo(1.05);
+    rp.setTuning({ move: { standEye: 1.5, crouchEye: 0.9 } });
+    expect(traceY(false)).toBeCloseTo(1.5);
+    expect(traceY(true)).toBeCloseTo(0.9);
+    rp.setTuning(null);
+    expect(traceY(false)).toBeCloseTo(1.68);
+    rp.dispose();
+  });
+
+  it('place a nameplate over the head when it first shows and after it hides', () => {
+    const { G } = fakeGame();
+    const doc = fakeDocument();
+    const g = globalThis as { innerWidth?: number; innerHeight?: number };
+    const size = { innerWidth: g.innerWidth, innerHeight: g.innerHeight };
+    Object.assign(g, { innerWidth: 1280, innerHeight: 720 });
+    try {
+      const rp = createRemotePlayers(G, { document: doc, avatars: headAvatars() });
+      rp.setSelf(0);
+      rp.setRoster([
+        { id: 0, name: 'Me', team: null },
+        { id: 1, name: 'Alpha', team: null },
+      ]);
+      const vs = views(1);
+      vs[1].x = 0;
+      vs[1].z = -8;
+      rp.update(1 / 60, vs);
+      const plate = doc.body.children[0]?.children[0] as FakeElement;
+      expect(plate.textContent).toBe('Alpha');
+      expect(plate.style.display).toBe('block');
+      // The head is straight ahead of the camera, a little below its height.
+      const at = /^translate3d\(([\d.]+)px,([\d.]+)px,0\)/.exec(plate.style.transform ?? '');
+      expect(Number(at?.[1])).toBeCloseTo(640, 0);
+      expect(Number(at?.[2])).toBeGreaterThan(360);
+      expect(Number(at?.[2])).toBeLessThan(380);
+
+      rp.setPlatesVisible(false);
+      rp.update(1 / 60, vs);
+      expect(plate.style.display).toBe('none');
+      plate.style.transform = '';
+      rp.setPlatesVisible(true);
+      rp.update(1 / 60, vs);
+      expect(plate.style.display).toBe('block');
+      expect(plate.style.transform).toMatch(/^translate3d\(640\.0px,/);
+
+      // Opponents' plates need a clear line of sight.
+      G.physics.raycast = () => ({ dist: 2 }) as never;
+      for (let i = 0; i < 16; i++) rp.update(1 / 60, vs);
+      expect(plate.style.display).toBe('none');
+      rp.dispose();
+    } finally {
+      Object.assign(g, size);
+    }
   });
 
   it('pose distant players less often', () => {

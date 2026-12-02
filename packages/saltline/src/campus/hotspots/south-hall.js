@@ -192,7 +192,7 @@ export async function build(G = {}, zone = {}) {
   // =========================================================== site
   const inPad = (x, z) => inPoly(x, z, PAD);
   const inB = (x, z, m = 0) => inPoly(x, z, RING) || (m > 0 && RING.some((q, i) => { const b = RING[(i + 1) % RING.length], f = makeFace(q, b); const s = (x - q[0]) * f.u[0] + (z - q[1]) * f.u[1], d = (x - q[0]) * f.n[0] + (z - q[1]) * f.n[1]; return s > -m && s < f.L + m && Math.abs(d) < m; }));
-  K.lawn(PAD, 0.02);
+  // no own lawn plane: the shared terrain grass shows through so the site blends into the campus (coordinator, 2 Dec)
   // service drive on the west (OSM 128487951) and the lane along z 133 (now paved), parking along the west arm (ortho)
   for (const s of SITE.service) {
     const pts = s.pts.filter(([x, z]) => inPad(x, z) && !inB(x, z, 3)); if (pts.length < 2) continue;
@@ -275,7 +275,6 @@ export async function build(G = {}, zone = {}) {
   fillPoly(B.conc, [[-1081.6, 124], [-1093, 131.5], [-1088.5, 136], [-1081.2, 131]], 0.05, 0.33);
 
   // =========================================================== far ground
-  fillPoly(K.farMat('sh-ground', B.lawn.mat), PAD, 0.03, 0.25);
 
   const solids = [{ poly: RING, top: TOP }, { poly: [[-1077.4, 160.9], [-1069.2, 160.9], [-1069.2, 161.7], [-1077.4, 161.7]], top: 1.45 }];
   const view = { x: -1078, z: 185, yaw: 0.35 };

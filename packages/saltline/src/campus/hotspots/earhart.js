@@ -5,7 +5,7 @@
 // slabs with narrow full-height window strips over mauve spandrels, limestone base storey, pink-beige cast-stone front with
 // piers and a continuous canopy, glass dining vestibule under a deep canopy with bronze "EARHART DINING COURT" letters, and
 // the 2009 bronze Amelia Earhart statue (propeller at her right side) on a round limestone plinth in a brick-paver circle.
-import { makeKit, makeFace, rBox, vCyl, tube, blob, fillPoly, ribbon, inPoly } from './lib/alt-dorms-sw-kit.js';
+import { makeKit, makeFace, fBox, rBox, vCyl, tube, blob, fillPoly, ribbon, inPoly } from './lib/alt-dorms-sw-kit.js';
 import { buildTwin, siteKit, SHARED_ES } from './lib/alt-dorms-sw-es.js';
 import SITE from './lib/alt-dorms-sw-site-es.js';
 
@@ -72,7 +72,7 @@ export async function build(G = {}, zone = {}) {
   // =========================================================== site
   const rings = [OUTLINE];
   const S = siteKit(K, { PAD, SITE, rings });
-  K.lawn(PAD, 0.02);
+  // no own lawn plane: the shared terrain grass shows through so the site blends into the campus (coordinator, 2 Dec)
   // parking between Earhart and Shreve (OSM lot, north half), service drive to the dock
   const LOT = clipZ(SITE.parking[0], 106);
   fillPoly(B.asph, LOT, 0.04, 0.25);
@@ -89,12 +89,30 @@ export async function build(G = {}, zone = {}) {
   // dining plaza: warm brick pavers in concentric courses round the statue (photos 02-05), apron up to the vestibule
   const oc = B.cpav.col; B.cpav.col = [1.0, 0.8, 0.68];
   fillPoly(B.cpav, [[-945.2, 187.2], [-928.8, 187.2], [-928.8, 196], [-945.2, 196]], 0.06, 1.25);
+  B.cpav.col = oc;
+  // the plaza is paved right up to the doors (photo 02): concrete apron round the paver circle, low limestone planter walls
+  fillPoly(B.conc, [[-947.6, 187.2], [-926.4, 187.2], [-926.4, 203.4], [-947.6, 203.4]], 0.055, 0.33);
+  for (const [x0, x1] of [[-950.6, -947.6], [-926.4, -923.4]]) {
+    const ring = [[x0, 189.0], [x1, 189.0], [x1, 202.4], [x0, 202.4]];
+    { const lc = B.lime.col; B.lime.col = [1.25, 1.22, 1.15]; K.lowWall([...ring, ring[0]], 0.55, 0.32, B.lime, B.lime); B.lime.col = lc; }
+    fillPoly(B.mulch, ring.map(([x, z], i) => [x + (i === 0 || i === 3 ? 0.2 : -0.2), z + (i < 2 ? 0.2 : -0.2)]), 0.45, 0.3);
+    for (let z = 189.8; z < 202; z += 0.9) for (let x = x0 + 0.6; x < x1 - 0.3; x += 0.9) { const r = 0.32 + R() * 0.25; blob(R() < 0.6 ? B.shrub : B.shrub2, [x + (R() - 0.5) * 0.3, 0.5 + r * 0.55, z + (R() - 0.5) * 0.3], r, r * 0.75, r, R); }
+  }
+  B.cpav.col = [1.0, 0.8, 0.68];
   K.ringPlaza(STATUE[0], STATUE[1], 0.75, 5.2, 0.068, 56);
   B.cpav.col = oc;
   // statue: limestone drum plinth with a bronze base, figure facing the street, propeller standing at her right (-x)
-  const [sx, sz] = STATUE, Y0 = 1.13;
-  { const lc = B.lime.col; B.lime.col = [1.3, 1.27, 1.2]; vCyl(B.lime, sx, sz, 0.9, 0, 0.92, 28); vCyl(B.lime, sx, sz, 0.92, 0.0, 0.08, 28); B.lime.col = lc; }
-  rBox(B.bronze, sx - 0.1, sz, 0.55, 0.42, 0, 0.92, Y0, 1);
+  const [sx, sz] = STATUE, Y0 = 1.2;
+  { // rounded limestone drum, ~1.6 m across and 1 m tall, with the bronze inscription plaque facing the doors' approach
+    const lc = B.lime.col; B.lime.col = [1.3, 1.27, 1.2];
+    vCyl(B.lime, sx, sz, 0.82, 0, 0.94, 32); vCyl(B.lime, sx, sz, 0.82, 0.94, 1.0, 32, undefined, 0.76); vCyl(B.lime, sx, sz, 0.84, 0.0, 0.06, 32);
+    B.lime.col = lc;
+    const pf = makeFace([sx + 0.32, sz + 0.775], [sx - 0.32, sz + 0.775]);
+    fBox(B.bronze, pf, 0.0, 0.64, -0.03, 0.015, 0.36, 0.72, 1);
+    K.sign(pf, 0.32, 0.6, 'AMELIA EARHART', 0.055, { o: 0.02, color: '#d8c49a', font: 'Georgia, serif', weight: '600', spacing: 0.12 });
+    K.sign(pf, 0.32, 0.46, '1897 - 1937', 0.045, { o: 0.02, color: '#d8c49a', font: 'Georgia, serif', weight: '500', spacing: 0.12 });
+  }
+  rBox(B.bronze, sx - 0.1, sz, 0.55, 0.42, 0, 1.0, Y0, 1);
   statue(B, sx, sz, Y0, R);
   // raised concrete planters either side of the vestibule, flowers (photos 02-05)
   const planter = (pts, fill) => { K.lowWall(pts, 0.55, 0.3, B.pre, B.pre); fillPoly(B.mulch, fill, 0.5, 0.3);
@@ -126,7 +144,6 @@ export async function build(G = {}, zone = {}) {
   const trees = S.trees((x, z) => Math.hypot(x - sx, z - sz) > 6);
 
   // =========================================================== far LOD ground
-  fillPoly(K.farMat('ea-ground', B.lawn.mat), PAD, 0.03, 0.25);
 
   const solids = [
     ...twinSolids,

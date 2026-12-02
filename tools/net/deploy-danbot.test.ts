@@ -32,7 +32,9 @@ import {
   checkCertPair,
   checkCollisionFiles,
   compareVersions,
+  DEFAULT_TIMINGS,
   DeployError,
+  drainPower,
   main,
   nsCheck,
   parseEnvText,
@@ -43,6 +45,7 @@ import {
   runDeploy,
   SERVER_DEFAULT_ORIGINS,
   siteDomain,
+  startPower,
   upsertEnvFile,
   versionFromBundle,
 } from './deploy-danbot.mjs';
@@ -59,6 +62,7 @@ const TIMINGS = {
   pollMs: 100,
   statePollMs: 50,
   drainWaitMs: 2000,
+  exitGraceMs: 600,
   blindDrainMs: 300,
   launchDelayMs: 50,
   startWaitMs: 5000,
@@ -214,7 +218,12 @@ function makeCert(
 }
 
 describe('deploy to an AIO server', () => {
-  it('sets STARTUP_CMD, uploads, writes .env and restarts; a redeploy drains and starts', async () => {
+  // Wings' "restart" never reaches node on the AIO image: 10 minutes of 'stopping', then a kill.
+  afterEach(() => {
+    expect(fake?.consoleLines ?? []).not.toContain('[Pterodactyl Daemon]: power restart');
+  });
+
+  it('sets STARTUP_CMD, uploads, writes .env, kills the bash prompt and starts; a redeploy drains and starts', async () => {
     const panel = await startPanel({ type: 'aio' });
     panel.power('start'); // a new AIO server sits at a bash prompt
     await panel.waitForState('running');
@@ -224,7 +233,7 @@ describe('deploy to an AIO server', () => {
       type: 'aio',
       entry: 'server.mjs',
       dir: '/',
-      action: 'restart',
+      action: 'kill-start',
       version: 'v1',
       url: `ws://127.0.0.1:${panel.gamePort}`,
       healthUrl: `http://127.0.0.1:${panel.gamePort}/healthz`,
@@ -310,12 +319,26 @@ describe('deploy to an AIO server', () => {
     expect((await healthOf(panel)).version).toBe('a2');
   });
 
-  it('kills and starts the server when the old process ignores drain and ^C', async () => {
+  it('sends "start" when the old process exits and the cached panel state hides Wings', async () => {
+    const panel = await startPanel({ type: 'aio' });
+    await deploy({ version: 'e1' });
+    panel.cacheResources(5000); // the panel still says running, with the old uptime
+    const { result, text } = await deploy({ version: 'e2' });
+    expect(result).toMatchObject({ action: 'start', version: 'e2' });
+    expect(text).toMatch(/\/healthz stopped answering after [\d.]+ s\n/);
+    expect(text).toContain(
+      'exited; no sign of Wings starting it again within 0.6 s, so sent "start"',
+    );
+    expect(count(panel, 'POST', '/power')).toBe(2); // each deploy's start
+    expect((await healthOf(panel)).version).toBe('e2');
+  });
+
+  it('kills and starts the server when the old process ignores drain', async () => {
     const panel = await startPanel({ type: 'aio' });
     await deploy({ version: 'i1', ignoreDrain: true });
     const { result, text } = await deploy({ version: 'i2' });
-    expect(result).toMatchObject({ action: 'restart', version: 'i2' });
-    expect(text).toContain('forcing it: kill, then start (last resort)');
+    expect(result).toMatchObject({ action: 'kill-start', version: 'i2' });
+    expect(text).toMatch(/still running after 2\.0 s\n\[6\/7\] Start\n {2}so it gets killed \(/);
     expect(panel.consoleLines).toContain('[Pterodactyl Daemon]: power kill');
     expect((await healthOf(panel)).version).toBe('i2');
   });
@@ -397,6 +420,183 @@ describe('deploy to a Node.js server', () => {
     expect(panel.variableValue).toBe('index.js');
     expect(panel.listFiles()).toContain('/index.js');
     expect((await healthOf(panel)).version).toBe('n3');
+  });
+
+  it('restarts the server when the old process ignores drain, and kills it when ^C fails too', async () => {
+    const panel = await startPanel({ type: 'nodejs' });
+    await deploy({ version: 'i1', ignoreDrain: true });
+    const { result, text } = await deploy({ version: 'i2' });
+    expect(result).toMatchObject({ action: 'restart', version: 'i2' });
+    expect(text).toContain('forcing it: kill, then start (last resort)');
+    expect(panel.consoleLines).toContain('[Pterodactyl Daemon]: power kill');
+    expect((await healthOf(panel)).version).toBe('i2');
+  });
+});
+
+// ── Power mode after `drain`, on a fake clock with the real timings ─────────────────────────────
+
+type Health = 'old' | 'draining' | 'gone' | 'new';
+type View = { state?: string; uptime?: number; health?: Health };
+type Script = (ms: number, sent: string[]) => View;
+
+/**
+ * A power-mode deploy context on a fake clock. `script(ms, sent)` says what the panel and /healthz
+ * show `ms` after `drain` was sent; `sent` lists what the deploy sent so far (`> drain`, `start`).
+ * The panel says running with an old uptime unless the script says otherwise, as its 20 s cache
+ * mostly does.
+ */
+function powerCtx(script: Script, type = 'aio') {
+  let now = 0;
+  let drainAt = 0;
+  const sent: string[] = [];
+  const lines: string[] = [];
+  const view = () => script(now - drainAt, sent);
+  const health = (h: Health = 'old') =>
+    h === 'gone'
+      ? { ok: false, error: 'connect ECONNREFUSED' }
+      : {
+          ok: true,
+          status: h === 'draining' ? 503 : 200,
+          json: {
+            ok: h !== 'draining',
+            version: h === 'new' ? 'v2' : 'v1',
+            startedAt: h === 'new' ? 2 : 1,
+          },
+        };
+  const ctx = {
+    clock: {
+      now: () => now,
+      sleep: async (ms: number) => {
+        now += ms;
+      },
+    },
+    t: { ...DEFAULT_TIMINGS },
+    log: (line: string) => lines.push(line),
+    warn: (line: string) => lines.push(`warning: ${line}`),
+    layout: { type },
+    dryRun: false,
+    version: 'v2',
+    before: { up: true, version: 'v1', startedAt: 1 },
+    readHealth: async () => health(view().health),
+    client: {
+      resources: async () => {
+        const v = view();
+        return { current_state: v.state ?? 'running', resources: { uptime: v.uptime ?? 600_000 } };
+      },
+      command: async (text: string) => {
+        sent.push(`> ${text}`);
+        if (text === 'drain') drainAt = now;
+        return true;
+      },
+      power: async (signal: string) => {
+        sent.push(signal);
+      },
+    },
+  };
+  return { ctx, sent, lines, elapsed: () => now - drainAt };
+}
+
+/** Steps 5 and 6 of a power-mode deploy: drain, then whatever start that leaves. */
+async function drainAndStart(script: Script, type = 'aio') {
+  const run = powerCtx(script, type);
+  const drained = await drainPower(run.ctx);
+  const action = await startPower(run.ctx, drained);
+  return { ...run, drained, action, text: run.lines.join('\n') };
+}
+
+describe('power mode after drain (fake clock)', () => {
+  it('sends nothing when Wings starts the new files by itself', async () => {
+    // The old process drains for 2 s, then /healthz goes away; one of these shows Wings at work.
+    const signs: Record<string, Script> = {
+      'a fresh build': (ms) => ({ health: ms < 2000 ? 'draining' : ms < 4000 ? 'gone' : 'new' }),
+      "the panel's 'starting'": (ms) => ({
+        health: ms < 2000 ? 'draining' : 'gone',
+        state: ms < 4000 ? 'running' : 'starting',
+      }),
+      'an uptime drop': (ms) => ({
+        health: ms < 2000 ? 'draining' : 'gone',
+        uptime: ms < 4000 ? 600_000 : 1500,
+      }),
+      'a fresh build just as the grace ends': (ms) => ({
+        health: ms < 2000 ? 'draining' : ms < 5000 ? 'gone' : 'new',
+      }),
+    };
+    for (const [sign, script] of Object.entries(signs)) {
+      const run = await drainAndStart(script);
+      expect(run.drained.how, sign).toBe('auto-restarted');
+      expect(run.action, sign).toBe('auto-restart');
+      expect(run.sent, sign).toEqual(['> drain']);
+      expect(run.text, sign).toContain('Wings started the new files by itself');
+    }
+  });
+
+  it('sends "start" exitGraceMs after the old process exits when Wings stays quiet', async () => {
+    const quiet =
+      (exitAt: number): Script =>
+      (ms) => ({ health: ms < exitAt ? 'draining' : 'gone' });
+    let run = await drainAndStart(quiet(2000));
+    expect(run.drained).toEqual({ state: 'running', how: 'exited' });
+    expect(run.action).toBe('start');
+    expect(run.sent).toEqual(['> drain', 'start']);
+    expect(run.elapsed()).toBe(5000); // seen gone at 2 s, plus the 3 s grace
+    expect(run.text).toContain('/healthz stopped answering after 2.0 s');
+    expect(run.text).toContain(
+      'exited; no sign of Wings starting it again within 3.0 s, so sent "start"',
+    );
+    // An exit at 9.5 s still gets its grace instead of being taken for an ignored drain.
+    run = await drainAndStart(quiet(9500));
+    expect(run.drained.how).toBe('exited');
+    expect(run.sent).toEqual(['> drain', 'start']);
+    expect(run.elapsed()).toBe(13_000);
+  });
+
+  it('kills and starts an AIO server that ignores drain, and restarts a Node.js one', async () => {
+    // It keeps answering, apart from one blip at 3 s, until it's killed.
+    const ignores: Script = (ms, sent) =>
+      sent.includes('kill')
+        ? { state: 'offline', health: 'gone' }
+        : { health: ms === 3000 ? 'gone' : 'old' };
+    const aio = await drainAndStart(ignores, 'aio');
+    expect(aio.drained).toEqual({ state: 'running', how: 'ignored' });
+    expect(aio.action).toBe('kill-start');
+    expect(aio.sent).toEqual(['> drain', 'kill', 'start']);
+    expect(aio.elapsed()).toBe(DEFAULT_TIMINGS.drainWaitMs);
+    expect(aio.text).toContain('/healthz stopped answering after 3.0 s\n  /healthz answers again');
+    expect(aio.text).toContain('still running after 10.0 s');
+    expect(aio.text).toContain('so it gets killed (last resort) and started');
+    const node = await drainAndStart(ignores, 'nodejs');
+    expect(node.drained).toEqual({ state: 'running', how: 'ignored' });
+    expect(node.action).toBe('restart');
+    expect(node.sent).toEqual(['> drain', 'restart']);
+  });
+
+  it('never sends "restart" to an AIO server', async () => {
+    const outcomes = [
+      { state: 'offline', how: 'offline' },
+      { state: 'offline', how: 'drained' },
+      { state: 'offline', how: 'was-stopping' },
+      { state: 'stopping', how: 'was-stopping' },
+      { state: 'running', how: 'console-offline' },
+      { state: 'starting', how: 'console-offline' },
+      { state: 'unknown', how: 'console-offline' },
+      { state: 'running', how: 'auto-restarted' },
+      { state: 'starting', how: 'exited' },
+      { state: 'running', how: 'exited' },
+      { state: 'running', how: 'ignored' },
+      { state: 'starting', how: 'ignored' },
+    ];
+    for (const drained of outcomes) {
+      const run = powerCtx((_ms, sent) => ({
+        state: sent.includes('kill') ? 'offline' : drained.state,
+      }));
+      await startPower(run.ctx, drained);
+      expect(run.sent, `${drained.how}, ${drained.state}`).not.toContain('restart');
+    }
+    // A Node.js server still gets "restart" when it's running and the drain didn't stop it.
+    const node = powerCtx(() => ({}), 'nodejs');
+    expect(await startPower(node.ctx, { state: 'running', how: 'console-offline' })).toBe(
+      'restart',
+    );
   });
 });
 

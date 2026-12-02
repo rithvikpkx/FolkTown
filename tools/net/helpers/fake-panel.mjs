@@ -154,6 +154,10 @@ export async function startFakePanel(opts = {}) {
   let shell = false;
   let restartPending = false;
   let lastAutoRestart = 0;
+  // The real panel caches /resources for 20 s; `cacheResources(ms)` turns that on here.
+  let statsCacheMs = 0;
+  /** @type {{ at: number, json: object } | null} */
+  let statsCache = null;
 
   const fileText = (rel) => {
     const file = join(root, rel);
@@ -519,24 +523,31 @@ export async function startFakePanel(opts = {}) {
       power(signal);
       noContent(res);
     } else if (route === 'GET /resources') {
-      sendJson(res, 200, {
-        object: 'stats',
-        attributes: {
-          current_state: state,
-          is_suspended: false,
-          resources: {
-            memory_bytes: child ? 50_000_000 : 0,
-            cpu_absolute: child ? 3.5 : 0,
-            disk_bytes: diskBytes(),
-            network_rx_bytes: 0,
-            network_tx_bytes: 0,
-            uptime: state === 'offline' ? 0 : Date.now() - startedAt,
-          },
-        },
-      });
+      if (!statsCache || Date.now() - statsCache.at >= statsCacheMs) {
+        statsCache = { at: Date.now(), json: stats() };
+      }
+      sendJson(res, 200, statsCache.json);
     } else {
       sendError(res, 404, 'NotFoundHttpException', `No route for ${route}.`);
     }
+  }
+
+  function stats() {
+    return {
+      object: 'stats',
+      attributes: {
+        current_state: state,
+        is_suspended: false,
+        resources: {
+          memory_bytes: child ? 50_000_000 : 0,
+          cpu_absolute: child ? 3.5 : 0,
+          disk_bytes: diskBytes(),
+          network_rx_bytes: 0,
+          network_tx_bytes: 0,
+          uptime: state === 'offline' ? 0 : Date.now() - startedAt,
+        },
+      },
+    };
   }
 
   function setVariable(res, { key, value }) {
@@ -662,6 +673,14 @@ export async function startFakePanel(opts = {}) {
     },
     /** Sends a power signal as the panel's buttons would. */
     power,
+    /**
+     * Answers /resources from a cache kept `ms` long, as the real panel does (20 s), so the state
+     * the deploy sees can be stale. 0 turns it off.
+     */
+    cacheResources(ms) {
+      statsCacheMs = ms;
+      statsCache = null;
+    },
     /** Waits until the panel state is `wanted`; throws after `timeoutMs`. */
     async waitForState(wanted, timeoutMs = 10_000) {
       const started = Date.now();

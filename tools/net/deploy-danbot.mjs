@@ -7,9 +7,17 @@
 //      name, and sets the startup variable when it's editable.
 //   3. Uploads the bundle and the collision files (plus package.json where the type needs one).
 //   4. Writes the server's .env: allowed origins, trusted proxies, metrics token and TLS files.
-//   5. Sends `drain` on the console and waits up to 10 s for the old process to exit.
-//   6. Starts the server, restarts it if it's still running, and kills it only as a last resort.
+//   5. Sends `drain` on the console and waits up to 10 s for the old process to exit. Wings then
+//      starts the server again by itself, as it counts a clean exit as a crash.
+//   6. Sends "start" if there's no sign of that 3 s after the exit (Wings ignores "start" unless
+//      the server is offline), and kills and starts an old process that ignores `drain`.
 //   7. Polls /healthz until it reports the new version on Node 20.12 or later.
+//
+// The AIO stop quirk: on DBH's AIO image bash is PID 1 and never passes on the SIGTERM a docker
+// stop sends, so the panel's Stop and Restart buttons wait up to 10 minutes and then kill the
+// server (no drain, rooms not saved). Update the server by deploying instead; typing `stop` in the
+// console saves the rooms and exits, and Wings starts it again. This tool never sends "restart"
+// to an AIO server.
 //
 // Settings come from .env.deploy at the repo root, which tools/net/danbot-setup.sh writes. The other
 // commands (check, info, probe, …) are small helpers for that script; see --help. The API key is
@@ -115,6 +123,7 @@ export const DEFAULT_TIMINGS = {
   pollMs: 2000, // between /healthz polls
   statePollMs: 1000, // between panel state polls
   drainWaitMs: 10_000, // how long `drain` gets
+  exitGraceMs: 3000, // power mode: how long Wings gets to start it again after the old one exits
   blindDrainMs: 6000, // console launch: wait after `drain` when /healthz can't be seen
   stopWaitMs: 30_000, // for a server that was already stopping
   killWaitMs: 15_000, // after `kill`
@@ -1363,8 +1372,18 @@ async function powerSignal(ctx, signal) {
   }
 }
 
-/** Power mode: `drain` on the console, then watch the panel state for up to drainWaitMs. */
-async function drainPower(ctx) {
+/**
+ * Power mode: `drain` on the console, then watch /healthz and the panel state. When the old process
+ * exits, Wings normally starts the server again by itself (it counts a clean exit as a crash; on
+ * the AIO image that takes about 10 s), so a fresh build, the panel's 'starting' or an uptime drop
+ * means there's nothing to send. /healthz is the signal that counts, as the panel caches its state
+ * for up to 20 s. drainWaitMs is the limit for an old process that still answers.
+ *
+ * @returns {Promise<{ state: string, how: string }>} `how` is offline, was-stopping,
+ *   console-offline, drained, auto-restarted, `exited` (/healthz went away and exitGraceMs passed
+ *   with no sign of Wings starting it again) or `ignored`.
+ */
+export async function drainPower(ctx) {
   const { clock, t, log } = ctx;
   const first = await currentState(ctx);
   if (first.state === 'offline') {
@@ -1381,57 +1400,92 @@ async function drainPower(ctx) {
     return { state, how: 'console-offline' };
   }
   log(`  sent "drain"; waiting up to ${secs(t.drainWaitMs)} for the old process to exit`);
+  // With no answer before the drain, there is nothing to watch go away or come back.
+  const watch = ctx.before?.up === true && !ctx.dryRun;
   const started = clock.now();
+  let goneAt = null;
   for (;;) {
     await clock.sleep(t.statePollMs);
+    const health = watch ? await ctx.readHealth(2000) : null;
     const now = await currentState(ctx);
-    if (now.state === 'offline') {
+    const fresh = watch && isNewBuild(health, ctx.version, ctx.before);
+    if (!fresh && now.state === 'offline') {
       log(`  stopped after ${secs(clock.now() - started)}`);
       return { state: 'offline', how: 'drained' };
     }
-    const restarted =
+    const uptimeDrop =
       typeof first.uptime === 'number' &&
       typeof now.uptime === 'number' &&
       now.uptime < first.uptime;
-    const fresh =
-      ctx.before?.up &&
-      !ctx.dryRun &&
-      isNewBuild(await ctx.readHealth(2000), ctx.version, ctx.before);
-    if (restarted || fresh) {
+    if (fresh || uptimeDrop || (now.state === 'starting' && first.state !== 'starting')) {
       log('  The old process exited and Wings started the new files by itself (it treats a clean');
       log('  exit as a crash and restarts the server).');
       return { state: now.state, how: 'auto-restarted' };
     }
-    if (clock.now() - started >= t.drainWaitMs) {
+    if (watch && answers(health)) {
+      if (goneAt !== null) log('  /healthz answers again');
+      goneAt = null; // still draining, or that was a blip
+    } else if (watch && goneAt === null) {
+      goneAt = clock.now();
+      log(`  /healthz stopped answering after ${secs(goneAt - started)}`);
+    }
+    if (goneAt !== null && clock.now() - goneAt >= t.exitGraceMs) {
+      return { state: now.state, how: 'exited' };
+    }
+    if (goneAt === null && clock.now() - started >= t.drainWaitMs) {
       log(`  still ${now.state} after ${secs(t.drainWaitMs)}`);
       return { state: now.state, how: 'ignored' };
     }
   }
 }
 
-async function startPower(ctx, drained) {
+/**
+ * Power mode: sends what the drain left the server needing. Never "restart" on AIO: Wings stops
+ * the container with SIGTERM, which bash (PID 1 on that image) doesn't pass on to node, so the
+ * panel sits in 'stopping' for 10 minutes and then Wings kills the server.
+ */
+export async function startPower(ctx, drained) {
   const { log, t } = ctx;
   if (drained.how === 'auto-restarted') {
     log('  nothing to do: the server is already starting with the new files');
     return 'auto-restart';
   }
-  let state = drained.state;
-  if (state === 'stopping') {
-    log('  it is stuck stopping, so it gets killed (last resort)');
-    await powerSignal(ctx, 'kill');
-    state = await waitForState(ctx, ['offline'], t.killWaitMs);
+  if (drained.how === 'exited') {
     await powerSignal(ctx, 'start');
-    log('  sent "start"');
-    return 'kill-start';
+    const grace = secs(t.exitGraceMs);
+    log(`  exited; no sign of Wings starting it again within ${grace}, so sent "start"`);
+    log('  (Wings ignores "start" unless the server is offline, so it never starts twice)');
+    return 'start';
   }
-  if (state === 'offline') {
+  if (drained.state === 'stopping') {
+    log('  it is stuck stopping, so it gets killed (last resort)');
+    return killAndStart(ctx);
+  }
+  if (drained.state === 'offline') {
     await powerSignal(ctx, 'start');
     log('  sent "start"');
     return 'start';
   }
+  if (ctx.layout.type === 'aio') {
+    if (drained.how === 'ignored') {
+      log('  so it gets killed (last resort) and started; "restart" can\'t reach node on AIO');
+      return killAndStart(ctx);
+    }
+    await powerSignal(ctx, 'start');
+    log(`  sent "start" (the panel said ${drained.state})`);
+    return 'start';
+  }
   await powerSignal(ctx, 'restart');
-  log(`  sent "restart" (it was still ${state})`);
+  log(`  sent "restart" (it was still ${drained.state})`);
   return 'restart';
+}
+
+async function killAndStart(ctx) {
+  await powerSignal(ctx, 'kill');
+  await waitForState(ctx, ['offline'], ctx.t.killWaitMs);
+  await powerSignal(ctx, 'start');
+  ctx.log('  sent "kill", then "start"');
+  return 'kill-start';
 }
 
 /**

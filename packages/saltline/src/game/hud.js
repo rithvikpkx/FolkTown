@@ -559,6 +559,7 @@ __late_weapon.ab(ab);
     <div><dt>Jump</dt><dd><kbd>Space</kbd></dd></div>
     <div><dt>Sprint</dt><dd><kbd>Shift</kbd></dd></div>
     <div><dt>Crouch</dt><dd><kbd>C</kbd> or <kbd>Ctrl</kbd></dd></div>
+    <div><dt>Fly</dt><dd><kbd>Y</kbd> or double-tap <kbd>Space</kbd> (Space up, Shift down, Ctrl fast, wheel speed)</dd></div>
     <div><dt>Melee</dt><dd><kbd>F</kbd></dd></div>
     <div><dt>Pause</dt><dd><kbd>Esc</kbd> or <kbd>P</kbd></dd></div>
   </dl>`,
@@ -612,11 +613,11 @@ __late_enemies.sL(sL);
           <label id="l-te">Enemies</label><div class="seg" role="group" aria-labelledby="l-te">${eOpts.map((W) => `<button data-e="${W[0]}" aria-pressed="false">${W[1]}</button>`).join("")}</div>
           <div class="m-pick-note" data-f="modenote"></div>
         </div>
-        <p class="m-note">Purdue West Lafayette \xB7 33 Campus Landmarks \xB7 Press [T] to Fast Travel \xB7 [M] Map</p>
+        <p class="m-note">Purdue West Lafayette \xB7 33 Campus Landmarks \xB7 Press [T] to Fast Travel \xB7 [M] Map \xB7 [Y] Fly</p>
       </div>
       <aside class="m-legend" aria-label="Controls at a glance">
         <div><span><kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd> Move</span><span><kbd>Mouse</kbd> Look</span><span><kbd>LMB</kbd> Fire</span><span><kbd>RMB</kbd> Aim</span><span><kbd>R</kbd> Reload</span></div>
-        <div><span><kbd>Q</kbd> Sidearm</span><span><kbd>Tab</kbd> Scores</span><span><kbd>Space</kbd> Jump</span><span><kbd>Shift</kbd> Sprint</span><span><kbd>C</kbd> Crouch</span><span><kbd>M</kbd> Map</span><span><kbd>Esc</kbd> Pause</span></div>
+        <div><span><kbd>Q</kbd> Sidearm</span><span><kbd>Tab</kbd> Scores</span><span><kbd>Space</kbd> Jump</span><span><kbd>Shift</kbd> Sprint</span><span><kbd>C</kbd> Crouch</span><span><kbd>M</kbd> Map</span><span><kbd>Y</kbd> Fly</span><span><kbd>Esc</kbd> Pause</span></div>
         <div class="lg-pad"><em>Controller</em><span>Sticks move and look</span><span><kbd>RT</kbd> Fire</span><span><kbd>LT</kbd> Aim</span><span><kbd>X</kbd> Reload / use</span><span><kbd>Y</kbd> Sidearm</span><span><kbd>A</kbd> Play</span></div>
         <div class="lg-touch"><em>Touch</em><span>Left thumb moves</span><span>Right thumb looks</span><span>Fire \xB7 Aim \xB7 Reload \xB7 Jump on screen</span></div>
       </aside>

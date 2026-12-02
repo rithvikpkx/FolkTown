@@ -8,6 +8,7 @@ import STYLES from './building-styles.json';
 import { fetchZone, loadCampus } from './index.js';
 import { hip } from './env/context.js';
 import { roofOf } from './env/roofs.js';
+import { ctxRoofed } from './env/ctx-massing.js';
 
 const modules = import.meta.glob('./hotspots/*.js'); // lazy: one chunk per hotspot, none present is fine
 const inPoly = (x, z, p) => { let c = false; for (let i = 0, j = p.length - 1; i < p.length; j = i++) if ((p[i][1] > z) !== (p[j][1] > z) && x < ((p[j][0] - p[i][0]) * (z - p[i][1])) / (p[j][1] - p[i][1]) + p[i][0]) c = !c; return c; };
@@ -57,7 +58,7 @@ export function massingOpts(zone, skip, far = 95) {
  *  terrain (campus/terrain.js, optional): each footprint is lifted onto its terrain base so the hip sits on the lifted wall top. */
 export function addHips(zone, root, skip, terrain = null) {
   const g = new Group(); g.name = 'region_hips';
-  const wanted = new Map(zone.colliders.filter((c) => c.hip && !skip.includes(c.id)).map((c) => [c.id, c.hip]));
+  const wanted = new Map(zone.colliders.filter((c) => c.hip && !skip.includes(c.id) && !ctxRoofed.has(c.id)).map((c) => [c.id, c.hip]));
   let tris = 0;
   for (const f of loadCampus({ ...zone, colliders: zone.colliders.filter((c) => wanted.has(c.id)), landmarks: {} }).footprints) {
     if (terrain) terrain.liftFootprint(f);

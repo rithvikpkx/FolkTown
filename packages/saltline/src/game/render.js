@@ -1073,7 +1073,8 @@ ${ge}`,
           Oe.uCamWorld.value.copy(ge.matrixWorld),
           Oe.uCamPos.value.setFromMatrixPosition(ge.matrixWorld),
           Oe.uTanHalf.value.set(ne, ye),
-          (Oe.uFarZ.value = ge.far));
+          (Oe.uFarZ.value = ge.far),
+          (Oe.uFarHaze.value = x.volFarHaze)); // per frame: the extended campus map thins the far haze with camera height
         let Ke = ce.intensity * x.volSunScale;
         Oe.uSunRad.value.set(ce.color.r * Ke, ce.color.g * Ke, ce.color.b * Ke);
         let Bt = x.volAmbient * (1 + Y * 1.5);

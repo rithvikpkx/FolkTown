@@ -5,6 +5,7 @@
 // Collision is untouched (it uses the footprints). Materials come from G.mats (Saltline's set); glass is a tinted metal-ish standard material.
 import { BufferGeometry, Float32BufferAttribute, Group, Mesh, MeshStandardMaterial, CanvasTexture, Color, ClampToEdgeWrapping, MirroredRepeatWrapping, RepeatWrapping, TextureLoader, SRGBColorSpace, Shape, ShapeGeometry } from 'three';
 import STYLES from './building-styles.json';
+import { buildMassing } from './env/ctx-massing.js';
 
 const CHUNK = 64, FAR = 150, BUDGET = 4000;
 
@@ -209,6 +210,8 @@ function farBuilding(f, get) {
 
 // ---------- everything ----------
 export function buildFacades(G, data, root, opts = {}) {
+  // hifi massing (noFar): the context tier (env/ctx-massing.js) draws every building; ?ctx=0 restores the old facades
+  if (opts.noFar && !(typeof location !== 'undefined' && new URLSearchParams(location.search).get('ctx') === '0')) return buildMassing(G, data, root, opts);
   const styles = opts.styles || STYLES, chunks = new Map(), matCache = new Map();
   const glassMat = new MeshStandardMaterial({ vertexColors: true, color: 0xffffff, roughness: 0.08, metalness: 0.35, envMapIntensity: 1.6 });
   const mat = (key, make) => (matCache.has(key) ? matCache.get(key) : (matCache.set(key, make()), matCache.get(key)));

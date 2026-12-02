@@ -402,6 +402,7 @@ describe('bots: sight and attacks', () => {
     const bot = room.addBot(0, 0, 0); // facing -z
     const target = room.add(15, 0, Math.PI / 2); // 15 m to its right, in the open
     let engagedAt = -1;
+    let engageYawOff = Number.NaN;
     let firstAttack = -1;
     let pressed = 0;
     let worstAim = 0;
@@ -414,21 +415,28 @@ describe('bots: sight and attacks', () => {
       worstAim = Math.max(worstAim, offAim(a, room.p(target)));
     };
     room.run(20 * S, () => {
-      if (engagedAt < 0 && bot.mode === BotMode.ENGAGE) engagedAt = room.tick;
+      if (engagedAt < 0 && bot.mode === BotMode.ENGAGE) {
+        engagedAt = room.tick;
+        const me = room.p(bot.slot);
+        const there = room.p(target);
+        const off = me.yaw - facing(me.pos.x, me.pos.z, there.pos.x, there.pos.z);
+        engageYawOff = Math.abs(Math.atan2(Math.sin(off), Math.cos(off)));
+      }
       return false;
     });
     const attacks = room.attacks[bot.slot] as number;
     const hits = room.hits[bot.slot] as number;
     console.info(
-      `bot vs a still target 15 m away, 20 s: engaged at tick ${engagedAt}, first attack at ` +
-        `${firstAttack}, ${hits}/${attacks} hits (${((100 * hits) / attacks).toFixed(0)}%), ` +
+      `bot vs a still target 15 m away, 20 s: engaged at tick ${engagedAt} ` +
+        `(${engageYawOff.toFixed(3)} rad off facing it), first attack at ${firstAttack}, ` +
+        `${hits}/${attacks} hits (${((100 * hits) / attacks).toFixed(0)}%), ` +
         `worst aim ${worstAim.toFixed(3)} rad`,
     );
-    // Engaged once the target stayed in sight for the reaction time (plans every 3 ticks).
+    // Engaged once the target stayed in sight for the reaction time (plans every 3 ticks). The
+    // roaming bot turned to face the target it saw meanwhile, rather than walk it out of view.
     expect(engagedAt).toBeGreaterThanOrEqual(BOT_TUNE.reaction * S - BOT_TUNE.thinkEvery);
-    // Loose bound: a roaming bot keeps facing its roam goal during the reaction window, so it
-    // can lose sight and wait for the target to come back into view (open issue, see B.md).
-    expect(engagedAt).toBeLessThan(6 * S);
+    expect(engagedAt).toBeLessThan((BOT_TUNE.reaction + 0.5) * S);
+    expect(engageYawOff).toBeLessThan(0.2);
     expect(bot.target).toBe(target);
     // Then it turned, raised and attacked, through stepWeapon: every attack spent a rifle round.
     expect(firstAttack - engagedAt).toBeGreaterThanOrEqual(

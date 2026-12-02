@@ -15,7 +15,8 @@
  *   `BotDirector` limits how many bots attack one target at once and rallies teammates.
  * - Online additions: real weapons (a burst is a held attack; reloads and the sidearm are buttons),
  *   staying inside the arena (goals and paths are kept off its edge, and a bot near the edge walks
- *   back in), roaming the whole arena instead of patrolling, and hunting toward recent gunfire.
+ *   back in), roaming the whole arena instead of patrolling, hunting toward recent gunfire, and
+ *   facing a target it sees during the reaction time instead of its walk.
  * - Deterministic: every random draw comes from the bot's own `Rng`, seeded from (seed, slot), in a
  *   fixed order; no clocks. Planning and steering don't allocate.
  */
@@ -778,6 +779,9 @@ export class Bot {
       const p = this.targetPlayer(view);
       if (p) this.fight(self, view, p, dt);
     }
+    // Reacting: a target in sight before the bot engages holds its eyes, so the reaction time can
+    // run out. (The original's patrol kept facing its walk, and could walk the target out of view.)
+    if (this.mode !== BotMode.ENGAGE && this.los && tp) this.face = Face.TARGET;
 
     if (this.strafing && arena) {
       // Don't strafe out of the arena.
@@ -1403,7 +1407,10 @@ export class Bot {
     const w = self.weapon;
     const px = self.pos.x;
     const pz = self.pos.z;
-    const tp = this.mode === BotMode.ENGAGE || this.firing ? this.targetPlayer(view) : null;
+    const tp =
+      this.mode === BotMode.ENGAGE || this.firing || this.face === Face.TARGET
+        ? this.targetPlayer(view)
+        : null;
 
     // The burst: count attacks, stop when done or when the weapon can't go on.
     if (this.firing) {

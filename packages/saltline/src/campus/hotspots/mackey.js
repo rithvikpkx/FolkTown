@@ -50,25 +50,19 @@ const domeIntY = (r) => 17.35 + 7.45 * Math.pow(Math.max(0, 1 - (r / 46.8) ** 2)
 
 // ---- procedural architectural & arena textures ----
 function swSignTex() {
+  // commons-mackey-02: raised dark bronze letters straight on the canopy's brick fascia, MACKEY ARENA over SOUTHWEST ENTRANCE
   const [c, g] = cnv(1024, 256);
   g.clearRect(0, 0, 1024, 256);
-  // brick frieze background strip (transparent edges blend cleanly)
-  g.fillStyle = 'rgba(130, 74, 56, 0.96)';
-  g.fillRect(0, 0, 1024, 165);
-  // limestone band for line 2
-  g.fillStyle = '#ddd3be';
-  g.fillRect(0, 165, 1024, 91);
   g.textAlign = 'center'; g.textBaseline = 'middle';
-  g.fillStyle = '#1f1d1b';
-  g.font = 'bold 84px "Times New Roman", Georgia, serif';
-  g.fillText('MACKEY ARENA', 512, 86);
-  g.fillStyle = '#f8f6f0';
-  g.fillRect(10, 174, 1004, 72);
-  g.fillStyle = '#1d1c1a';
-  g.fillRect(10, 174, 1004, 72);
-  g.fillStyle = '#ffffff';
-  g.font = 'bold 31px Arial, Helvetica, sans-serif';
-  g.fillText('MORGAN & KATE BURKE SOUTHWEST ENTRANCE', 512, 211);
+  g.lineJoin = 'round';
+  const line = (txt, y, font, sp) => {
+    g.font = font;
+    if ('letterSpacing' in g) g.letterSpacing = sp;
+    g.strokeStyle = 'rgba(214,200,176,0.9)'; g.lineWidth = 5; g.strokeText(txt, 512, y + 2); // lit lower edge of the raised letters
+    g.fillStyle = '#2a2420'; g.fillText(txt, 512, y);
+  };
+  line('MACKEY ARENA', 92, 'bold 104px "Times New Roman", Georgia, serif', '6px');
+  line('SOUTHWEST ENTRANCE', 196, 'bold 50px Arial, Helvetica, sans-serif', '5px');
   return ct(c);
 }
 
@@ -328,7 +322,7 @@ export async function build(G = {}, zone = {}) {
   const M = {
     brick: std({ map: brickT, normalMap: brickN, color: 0xd9ad98, roughness: 0.92 }),
     brickDark: std({ map: brickT, normalMap: brickN, color: 0xb68674, roughness: 0.94 }),
-    stone: std({ map: stoneT, color: 0xf3ead6, emissive: 0x26221c, roughness: 0.85 }),
+    stone: std({ map: stoneT, color: 0xffffff, emissive: 0x3c3830, roughness: 0.85 }), // pale cream limestone (commons-mackey-02)
     reveal: std({ color: 0xbdb3a0, roughness: 0.9 }),
     fascia: std({ color: 0xb8976f, emissive: 0x16110b, roughness: 0.65 }),
     soffit: std({ color: 0x6b665e, roughness: 0.82 }), // portico soffit reads dark in shade (commons-mackey-02)
@@ -347,12 +341,13 @@ export async function build(G = {}, zone = {}) {
     metal: std({ color: 0xbcc0c4, roughness: 0.42, metalness: 0.6 }),
     gold: std({ color: 0xcfb991, roughness: 0.48, metalness: 0.25 }),
     mech: std({ color: 0xa6a6a2, roughness: 0.7 }),
-    swSign: std({ map: swSignTex(), roughness: 0.65 }),
+    swSign: std({ map: swSignTex(), roughness: 0.55, metalness: 0.3, alphaTest: 0.35 }),
     swHeader: std({ map: swHeaderTex(), roughness: 0.55 }),
     pylon: std({ map: pylonTex(), roughness: 0.6 }),
     motionP: std({ map: motionPTex({ louvers: true }), roughness: 0.45, metalness: 0.35 }),
     plaqueP: std({ map: motionPTex({ bg: '#18191c', louvers: false, w: 256, h: 256 }), roughness: 0.5 }),
     plaza: std({ color: 0xd8cfc0, roughness: 0.92 }),
+    paver: std({ color: 0x8c4b3b, roughness: 0.92 }), // red brick paver band at the forecourt curb
     trunk: std({ color: 0x5a4a3c, roughness: 0.95 }),
     lawn: std({ map: lawnTex(), roughness: 0.95 }),
     mulch: std({ color: 0x4a3426, roughness: 1 }),
@@ -586,12 +581,23 @@ export async function build(G = {}, zone = {}) {
     ];
     fillPoly(B.plaza, plazaPoly, 0.05, 0.25);
     noGrass.push(plazaPoly); // team world
+    // commons-mackey-02: a deep open paved forecourt; the eight black bollards stand in one straight row along its street
+    // edge, from the left canopy pier to past the right end of the canopy, behind a red paver band at the curb
     for (let m = 0; m < 8; m++) {
-      const s = 0.5 + (m / 7) * (F.L - 1.0);
-      const curve = Math.sin((m / 7) * Math.PI) * 1.4;
-      const p = F.P(s, 0, 12.5 + curve);
+      const s = 0.2 * F.L + (m / 7) * (0.68 * F.L);
+      const p = F.P(s, 0, 15.6);
       cylY(B.dark, p[0], p[2], 0.11, 0, 1.08, 10, 0.105);
       cylY(B.metal, p[0], p[2], 0.115, 1.08, 1.14, 10, 0.08);
+      extColliders.push([[[p[0] - 0.13, p[2] - 0.13], [p[0] + 0.13, p[2] - 0.13], [p[0] + 0.13, p[2] + 0.13], [p[0] - 0.13, p[2] + 0.13]], -0.5, 1.1]);
+    }
+    {
+      const ring = (s0, s1, o0, o1) => [F.P(s0, 0, o0), F.P(s1, 0, o0), F.P(s1, 0, o1), F.P(s0, 0, o1)].map((p) => [p[0], p[2]]);
+      fillPoly(B.paver, ring(-1, F.L + 4, 16.3, 16.8), 0.08, 0.5);
+      // two dark granite planter cubes beside the left canopy pier
+      for (const s of [-1.2, 0.3]) {
+        const p = F.P(s, 0, 5.2), u = [F.du, F.dv];
+        obox(B.dark, [p[0], p[2]], u, 0.6, 0.45, 0, 0.62, 1);
+      }
     }
     // U-loop bike racks along west concourse walk (photo 07)
     for (let m = 0; m < 5; m++) {
@@ -611,15 +617,16 @@ export async function build(G = {}, zone = {}) {
       cylY(B.dark, q1[0], q1[2], 0.03, 0, 0.78, 6);
       beam(B.dark, [q0[0], 0.78, q0[2]], [q1[0], 0.78, q1[2]], 0.055);
     }
-    // mown grass beds with a mulch edge between the bollards and the street, a paved walk to the crosswalk in the middle
-    for (const [sa, sb] of [[-6.1, F.L / 2 - 2.6], [F.L / 2 + 2.6, F.L + 6.1]]) {
+    // mown grass beds with a mulch edge and stone curbs flanking the forecourt (commons-mackey-02): a long one in front of the
+    // base wall west of the plaza, a second east of it behind the last bollards
+    for (const [sa, sb, oa, ob] of [[-12, -2.2, 6.6, 16.9], [0.93 * F.L, F.L + 8, 9, 15.25]]) {
       const ring = (s0, s1, o0, o1) => [F.P(s0, 0, o0), F.P(s1, 0, o0), F.P(s1, 0, o1), F.P(s0, 0, o1)].map((p) => [p[0], p[2]]);
-      fillPoly(B.mulch, ring(sa, sb, 13.8, 16.9), 0.08, 0.5);
-      fillPoly(B.lawn, ring(sa + 0.4, sb - 0.4, 14.2, 16.9), 0.1, 0.25);
-      for (const [s0, s1, o0, o1] of [[sa, sb, 13.65, 13.8], [sa - 0.15, sa, 13.65, 16.9], [sb, sb + 0.15, 13.65, 16.9]]) fillPoly(B.stone, ring(s0, s1, o0, o1), 0.13, 1 / 2.7);
+      fillPoly(B.mulch, ring(sa, sb, oa, ob), 0.08, 0.5);
+      fillPoly(B.lawn, ring(sa + 0.4, sb - 0.4, oa + 0.4, ob - 0.3), 0.1, 0.25);
+      for (const [s0, s1, o0, o1] of [[sa, sb, oa - 0.15, oa], [sa, sb, ob, ob + 0.15], [sa - 0.15, sa, oa - 0.15, ob + 0.15], [sb, sb + 0.15, oa - 0.15, ob + 0.15]]) fillPoly(B.stone, ring(s0, s1, o0, o1), 0.13, 1 / 2.7);
     }
-    // young street trees (thin trunks, sparse canopies) at the plaza corners and along the walk
-    for (const [s, o, sc] of [[-6, 15.5, 1], [F.L + 6, 15.5, 0.9], [-12, 9, 1.1], [F.L + 12, 10, 1], [-3.5, 19.5, 0.85]]) {
+    // young street trees (thin trunks, sparse canopies): the big sapling in the west bed, two by the bike racks, one east
+    for (const [s, o, sc] of [[-6.8, 12.2, 1.15], [-14, 6.2, 0.9], [-19.5, 5.2, 0.85], [F.L + 6.5, 12, 1.05], [F.L + 12, 10, 1]]) {
       const p = F.P(s, 0, o);
       if (!clearOf(p[0], p[2], 2)) continue;
       cylY(B.trunk, p[0], p[2], 0.1 * sc, 0, 3.4 * sc, 7, 0.06 * sc);
@@ -1338,7 +1345,8 @@ export async function build(G = {}, zone = {}) {
     id: 'mackey',
     replaces: ['way/74144839', 'way/195521218'],
     footprints: [MACKEY_RING, BASE, WING],
-    clear: [MACKEY_RING, BASE, WING, plazaPoly],
+    // + the lawn strip between the west drive and the drum's SW base: commons-mackey-02 shows only saplings and bike racks there
+    clear: [MACKEY_RING, BASE, WING, plazaPoly, [[-221, -606], [-256, -652], [-250, -668], [-215, -640], [-205, -612]]],
     terrainAware: true,
     noGrass,
     group,

@@ -77,6 +77,8 @@ function mats() {
     shrub: flat(0x3f5d2d, { roughness: 0.9 }),
     shrubD: flat(0x2c4527, { roughness: 0.9 }),
     shrubR: flat(0x6e2c26, { roughness: 0.9 }),
+    shrubY: flat(0x6f7d32, { roughness: 0.9 }),
+    shrubB: flat(0x3b5648, { roughness: 0.9 }),
     grille: canvasMat(64, 64, (g, w) => {
       g.fillStyle = '#c3bdb0'; g.fillRect(0, 0, w, w);
       g.fillStyle = '#26221f'; g.beginPath(); g.arc(32, 32, 27, 0, Math.PI * 2); g.fill();
@@ -359,17 +361,24 @@ function site(K) {
   }
   // Grant Street foundation beds
   for (const [z0, z1] of [[TZ0, 391.0], [397.4 + 0.2, TZ1]]) { K.box('soil', TX1, 0, z0, 305.0, 0.09, z1, { skip: ['bottom'] }); for (let z = z0 + 0.7; z < z1 - 0.3; z += 1.3) shrubCluster(K, 'shrub', 303.3, z, 0.09, 0.8, 0.9, z); }
-  // raised granite planters in the courtyard
+  // raised granite planters in the courtyard: loose mounded plantings of mixed species and sizes with mulch gaps, a few big
+  // shrub masses, low red/golden edging, and clear rings round the canopy-tree trunks (w5edbe7a2)
+  const hsh = (x, z) => { const s = Math.sin(x * 127.1 + z * 311.7) * 43758.5453; return s - Math.floor(s); };
   BEDS.forEach((ring, bi) => {
-    const inner = offsetRing(ring, -0.3);
+    const inner = offsetRing(ring, -0.3), in2 = offsetRing(inner, -0.3), core = offsetRing(inner, -1.2);
     K.ringWalls('granite', ring, 0, 0.45, 1 / 3); K.ringWalls('granite', inner, 0.3, 0.45, 1 / 3);
     ringStrip(K, 'granite', ring, inner, 0.45, 1 / 3); K.cap('soil', inner, 0.38, 0.5);
     let xs = Infinity, xb = -Infinity, zs = Infinity, zb = -Infinity; for (const [x, z] of inner) { xs = Math.min(xs, x); xb = Math.max(xb, x); zs = Math.min(zs, z); zb = Math.max(zb, z); }
-    let i = 0;
-    for (let x = xs + 0.55; x < xb - 0.3; x += 1.15) for (let z = zs + 0.55; z < zb - 0.3; z += 1.15, i++) {
-      if (!inPoly(x, z, offsetRing(inner, -0.35))) continue;
-      const edge = !inPoly(x, z, offsetRing(inner, -1.4));
-      shrubCluster(K, edge && (i + bi) % 3 === 0 ? 'shrubR' : (i % 4 === 1 ? 'shrubD' : 'shrub'), x, z, 0.38, edge ? 0.62 : 0.75, edge ? 0.6 : 0.85, x * 1.7 + z);
+    for (let x = xs + 0.4; x < xb - 0.2; x += 0.85) for (let z = zs + 0.4; z < zb - 0.2; z += 0.85) {
+      const h = hsh(x + bi * 7.3, z), h2 = hsh(z, x + bi), h3 = hsh(x * 1.7, z * 0.3 + bi);
+      const px = x + (h - 0.5) * 0.75, pz = z + (h2 - 0.5) * 0.75;
+      if (!inPoly(px, pz, in2) || h3 < 0.12) continue;
+      if (TREES.some(([tx, tz]) => Math.hypot(tx - px, tz - pz) < 1.1)) continue;
+      const edge = !inPoly(px, pz, core), big = !edge && h3 > 0.84;
+      const mat = edge ? (h < 0.3 ? 'shrubR' : h < 0.5 ? 'shrubY' : h < 0.8 ? 'shrub' : 'shrubB') : (h2 < 0.28 ? 'shrubD' : h2 < 0.46 ? 'shrubB' : h2 < 0.56 ? 'shrubY' : 'shrub');
+      const rx = big ? 0.95 + h * 0.45 : edge ? 0.45 + h2 * 0.35 : 0.6 + h * 0.55;
+      const hh = big ? 1.25 + h2 * 0.55 : edge ? 0.35 + h * 0.45 : 0.6 + h2 * 0.8;
+      shrubCluster(K, mat, px, pz, 0.38, rx, hh, px * 1.7 + pz);
     }
   });
   // granite benches
@@ -422,8 +431,10 @@ function buildFar(M) {
 // ---------------------------------------------------------------------------------------------------------------------------
 const TREES = [
   [236.0, 373.4, 'linden', 0.45], [254.5, 373.4, 'locust', 0.42], [274.0, 373.4, 'linden', 0.45], [285.3, 373.4, 'locust', 0.42], [296.5, 373.4, 'linden', 0.45],
-  [303.5, 384.4, 'maple', 0.5], [277.6, 415.6, 'maple', 0.55], [281.2, 418.5, 'locust', 0.45], [295.4, 415.5, 'linden', 0.5],
-  [272.5, 407.0, 'pear', 0.42], [289.5, 407.0, 'linden', 0.45], [302.5, 414.0, 'pear', 0.42],
+  [303.5, 384.4, 'maple', 0.5],
+  // mature canopy trees in the courtyard beds (w5edbe7a2: one big maple in the oval bed, linden in the round bed, maple by the vestibule)
+  [282.6, 416.8, 'maple', 1.05], [293.8, 415.0, 'linden', 0.9], [272.5, 407.1, 'maple', 0.95],
+  [289.5, 407.0, 'linden', 0.45], [302.5, 414.0, 'pear', 0.5],
 ];
 
 function solids() {

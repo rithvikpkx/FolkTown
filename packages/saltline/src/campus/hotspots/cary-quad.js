@@ -13,12 +13,15 @@ import {
   archVault, bar, beam, box8, boxRing, cnv, crenels, crossGable, ct, cylY,
   dormer, drawCount, face, farWallTex, fband, fq, gableRoof, lodSwitch, obox, prism, wallHoles,
 } from './lib/g6-north-kit.js';
+import { bench, bikeRow, brickTex, mixTileMat, MIX_TILE_FAR_CARY, shrubLine, siteMats } from './lib/alt-dorms-north-kit.js';
 
 const DEG = Math.PI / 180;
 const E = 13.0, RIDGE = 19.8, FL = [1.0, 4.0, 7.0, 10.0], BAY = 3.4, CGW = 7.6, CGP = 0.45;
 const KB = 1 / 1.4, KS = 1 / 2.7;
 const LC = [-330, -562];
-const TX = -329.9, TN = -533.0, TS = -521.4, TH = 22.4, BH = 18.6, FH = 15.5;
+const TX = -329.9, TN = -533.0, TS = -521.4, TH = 22.4, BH = 18.6, FH = 14.0;
+// fast-travel view: W. Stadium Ave forecourt, looking north up the axis at the gate tower
+const VIEW = { x: -329.9, z: -478, yaw: 0 };
 const SALLY_DX = 10.9, SALLY_HW = 1.45, SALLY_H = 4.0, SALLY_ARCH = 1.15;
 
 const WINGS = [
@@ -98,37 +101,35 @@ export async function build(G = {}, zone = {}) {
   const pWin = parallaxGlassMaterial({
     name: 'cary_parallax_glass',
     room: [3.2, 3.0, 4.8],
-    lit: 0.48,
+    lit: 0.34,
     seed: 1928,
     color: 0x262b30,
     warm: [1.0, 0.78, 0.50],
     cool: [0.76, 0.86, 0.96],
     strength: 0.85,
+    params: { side: DoubleSide }, // some faces (north tower/flank) wind the other way: never let a pane cull and open a see-through hole,
   });
-  const pGoth = parallaxGlassMaterial({
-    name: 'cary_goth_glass',
-    room: [4.0, 4.8, 6.0],
-    lit: 0.65,
-    seed: 1938,
-    color: 0x22262b,
-    warm: [1.0, 0.80, 0.52],
-    strength: 0.95,
-  });
+  // gate tower: photos show near-black glass in the stone bay and the transomed lights, so a dimmer, less reflective pane
+  const pWinT = parallaxGlassMaterial({ name: 'cary_tower_glass', room: [3.0, 3.0, 4.2], lit: 0.18, seed: 1929, color: 0x16191c, warm: [0.9, 0.72, 0.5], cool: [0.6, 0.66, 0.74], strength: 0.6, fresnel: 0.2, envMapIntensity: 0.28, params: { side: DoubleSide } });
 
+  // dark multicolour slate blend (grey-green, dull red, purple, charcoal), roofs use uv 1/3 (1 uv = 3 m): tile 1.5x to keep 2 m per texture
+  const caryRoof = () => { const m = mixTileMat({ pal: 'cary', seed: 91, roughness: 0.82 }); for (const k of ['map', 'normalMap']) { const t = m[k].clone(); t.repeat.set(1.5, 1.5); t.needsUpdate = true; m[k] = t; } return m; };
   const M = {
-    brick: std({ map: tex('hifi/cary-quad/brick.jpg'), normalMap: tex('hifi/cary-quad/brick_n.jpg', { srgb: false }), color: 0xffc2c2, emissive: 0x3a1c18, roughness: 0.92 }),
+    // mixed red-brown face brick with darker and lighter units and American-bond header courses (photos); 1 uv = 1.4 m (KB)
+    brick: std({ map: brickTex({ seed: 1928, base: [132, 60, 50], jit: 34, dark: 0.3, light: 0.12, mortar: '#b2a998', bl: 0.2, ch: 0.07, tw: 1.4, th: 1.4, px: 512, headerEvery: 6 }), roughness: 0.9 }),
     stone: std({ map: tex('hifi/cary-quad/stone.jpg'), color: 0xffffff, emissive: 0x565249, roughness: 0.84 }),
     lozenge: std({ map: lozengeTex(), roughness: 0.84 }),
     shield: std({ map: shieldTex(), roughness: 0.82 }),
-    roof: std({ map: tex('hifi/cary-quad/roof.jpg'), normalMap: tex('hifi/cary-quad/roof_n.jpg', { srgb: false }), color: 0xb9a596, roughness: 0.8 }),
+    roof: caryRoof(),
     reveal: std({ color: 0xd4cbb8, roughness: 0.88 }),
     win: pWin,
-    goth: pGoth,
+    twin: pWinT,
     mullion: std({ color: 0x232629, roughness: 0.6, metalness: 0.25 }),
     door: std({ color: 0x3b2619, roughness: 0.72 }),
     pot: std({ color: 0xa4553a, roughness: 0.85 }),
     flat: std({ color: 0x77736c, roughness: 0.95 }),
     iron: std({ color: 0x161719, roughness: 0.45, metalness: 0.65 }),
+    pipe: std({ color: 0x3d4541, roughness: 0.55, metalness: 0.35 }), // painted copper-green downspouts (photos)
     lamp: new MeshStandardMaterial({ color: 0xfff4d6, emissive: 0xffe4a8, emissiveIntensity: 1.6, roughness: 0.3, side: DoubleSide }),
     plaque: std({ map: plaqueTex(), roughness: 0.85 }),
     conc: std({ color: 0xd8d3c8, roughness: 0.9 }),
@@ -145,9 +146,9 @@ export async function build(G = {}, zone = {}) {
 
   const WB = (glass = B.win, wall = B.brick) => ({ wall, reveal: B.reveal, glass, stone: B.stone, void: B.door });
   const winH = (c, f, w = 1.45) => ({ s0: c - w / 2, s1: c + w / 2, h0: f + 0.75, h1: f + 2.45, d: 0.22, frame: 0.19 });
-  const quoins = (F, s, dir, y0, y1, o = 0) => {
+  const quoins = (F, s, dir, y0, y1, o = 0, wl = 0.82, ws = 0.48) => {
     for (let y = y0, m = 0; y + 0.5 < y1; y += 0.62, m++) {
-      const w = m % 2 ? 0.48 : 0.82, a = dir > 0 ? s : s - w, b = dir > 0 ? s + w : s;
+      const w = m % 2 ? ws : wl, a = dir > 0 ? s : s - w, b = dir > 0 ? s + w : s;
       fband(B.stone, F, a, b, y, y + 0.55, o, o + 0.045, KS);
     }
   };
@@ -274,6 +275,7 @@ export async function build(G = {}, zone = {}) {
         addCasementBars(F, holes, CGP);
         for (const s of [s0, s1]) B.brick.q(F.P(s, 0, 0), F.P(s, 0, CGP), F.P(s, E, CGP), F.P(s, E, 0), KB, KB);
         quoins(F, s0, 1, 1.0, E - 0.45, CGP); quoins(F, s1, -1, 1.0, E - 0.45, CGP);
+        for (const sp of [s0 - 0.28, s1 + 0.28]) { fband(B.pipe, F, sp - 0.055, sp + 0.055, 0.15, E - 0.25, 0.03, 0.14, 1); fband(B.pipe, F, sp - 0.16, sp + 0.16, E - 0.45, E - 0.2, 0.03, 0.2, 1); } // downspouts + heads
         trims(F, s0, s1, CGP, door ? [[c - 1.5, c + 1.5]] : []);
         if (isOuterPorch) buildOuterTudorPorch(F, c, CGP);
         crossGable(B.roof, B.brick, B.stone, b, c, CGW, side, { E, t, p: CGP, parapet: 0.4, kw: KB });
@@ -301,7 +303,7 @@ export async function build(G = {}, zone = {}) {
 
   // ---------- 2. Central Crenellated Gate Tower (4 Turrets + BOTH North & South Carved-Lozenge Limestone Oriels!) ----------
   const tur = (cx, cz) => {
-    const h = 2.3, c = 0.55;
+    const h = 2.3, c = 1.35; // regular octagon (photos), 1.9 m faces
     return [[cx - h + c, cz - h], [cx + h - c, cz - h], [cx + h, cz - h + c], [cx + h, cz + h - c], [cx + h - c, cz + h], [cx - h + c, cz + h], [cx - h, cz + h - c], [cx - h, cz - h + c]];
   };
   const TF = [1.0, 4.0, 7.0, 10.0, 13.0, 16.0, 19.0];
@@ -310,17 +312,24 @@ export async function build(G = {}, zone = {}) {
       const ring = tur(cx, cz);
       for (let i = 0; i < 8; i++) {
         const F = face(ring[i], ring[(i + 1) % 8], [cx, cz]), L = F.L;
-        if (i % 2) { fq(B.stone, F, 0, L, -1.2, TH, 0, KS); continue; }
-        const nz = F.n[1], nx = F.n[0];
-        const outerZ = (cz === TN && nz < -0.5) || (cz === TS && nz > 0.5);
-        const outerX = Math.sign(nx) === Math.sign(cx - TX) && Math.abs(nx) > 0.5;
-        const floors = outerZ ? TF : outerX ? [16.0, 19.0] : [19.0];
-        const tholes = floors.map((f) => winH(L / 2, f, 1.1));
-        wallHoles(WB(), F, 0, L, 0, TH, tholes, { k: KB });
-        addCasementBars(F, tholes, 0);
-        if (outerZ) fband(B.stone, F, 0, L, -1.2, 1.05, 0, 0.08, KS);
+        if (i % 2) {
+          // diagonal faces: plain brick, limestone long-and-short quoins on both angles
+          fq(B.brick, F, 0, L, -1.2, TH, 0, KB);
+          quoins(F, 0, 1, 1.05, TH - 0.95, 0, 0.5, 0.3); quoins(F, L, -1, 1.05, TH - 0.95, 0, 0.5, 0.3);
+        } else {
+          const nz = F.n[1], nx = F.n[0];
+          const outerZ = (cz === TN && nz < -0.5) || (cz === TS && nz > 0.5);
+          const outerX = Math.sign(nx) === Math.sign(cx - TX) && Math.abs(nx) > 0.5;
+          const floors = outerZ ? TF : outerX ? [16.0, 19.0] : [19.0];
+          const tholes = floors.map((f) => ({ ...winH(L / 2, f, f < 19 ? 1.1 : 0.8), frame: 0.11 }));
+          wallHoles(WB(), F, 0, L, 0, TH, tholes, { k: KB });
+          addCasementBars(F, tholes, 0);
+          // quoin returns on the angles
+          quoins(F, 0, 1, 1.05, TH - 0.95, 0, 0.26, 0.15); quoins(F, L, -1, 1.05, TH - 0.95, 0, 0.26, 0.15);
+        }
+        fband(B.stone, F, 0, L, -1.2, 1.05, 0, 0.08, KS);
+        for (const y of [5.2, 16.0, 19.0]) fband(B.stone, F, -0.02, L + 0.02, y - 0.22, y, 0, 0.1, KS);
         fband(B.stone, F, 0, L, TH - 0.9, TH - 0.5, 0, 0.14, KS);
-        for (const f of [7.0, 13.0]) if (outerZ) fband(B.stone, F, 0, L, f - 0.2, f, 0, 0.07, KS);
       }
       fillPoly(B.flat, ring, TH - 0.05, 0.5);
       crenels(B.stone, ring, TH, { h: 0.9, mw: 0.82, gw: 0.52, th: 0.42 });
@@ -338,44 +347,35 @@ export async function build(G = {}, zone = {}) {
   }
   for (const zf of [-533.9, -520.3]) {
     const F = face([bx0, zf], [bx1, zf], [TX, -527]), L = F.L;
-    // Monumental 4-lancet pointed Gothic tracery hall window + 5th-floor paired windows
-    const tholes = [
-      { s0: 0.95, s1: 4.25, h0: 1.4, h1: 6.3, arch: 1.5, d: 0.38, frame: 0.26 },
-      winH(1.5, 16.0, 1.05),
-      winH(3.7, 16.0, 1.05),
-    ];
-    wallHoles(WB(B.goth), F, 0, L, 0, BH, tholes, { k: KB });
-    // Gothic stone lancet mullions inside the arched hall window
-    for (const mx of [1.78, 2.6, 3.42]) fq(B.stone, F, mx - 0.07, mx + 0.07, 1.4, 5.5, -0.25, KS);
-    fq(B.stone, F, 0.95, 4.25, 3.85, 4.02, -0.25, KS);
-    fband(B.stone, F, 0, L, -1.2, 1.05, 0, 0.08, KS);
-    fq(B.stone, F, 0.5, 4.7, 6.62, 7.4, 0.03, KS);
-
-    // Corbelled 3-storey carved-lozenge limestone oriel bay (photo 02 & 05!)
-    const W2 = (s, o) => { const p = F.P(s, 0, o); return [p[0], p[2]]; };
-    const inside = W2(2.6, -2);
-    const pts = [W2(0.35, 0), W2(1.2, 1.25), W2(4.0, 1.25), W2(4.85, 0)];
-    const OF = [1, 2, 3].map((i) => face(pts[i - 1], pts[i], inside));
-    for (const [i, Fo] of OF.entries()) {
-      const n = i === 1 ? 3 : 1, holes = [];
-      for (const f of [7.4, 10.4, 13.4]) {
-        const w = (Fo.L - 0.42) / n;
-        for (let m = 0; m < n; m++) {
-          holes.push({ s0: 0.21 + m * w + 0.07, s1: 0.21 + (m + 1) * w - 0.07, h0: f + 0.72, h1: f + 2.55, d: 0.14, frame: 0 });
-        }
-      }
-      wallHoles(WB(B.win, B.stone), Fo, 0, Fo.L, 7.4, 16.2, holes, { k: KS });
-      addCasementBars(Fo, holes, 0);
-      // Carved Tudor X-lozenge limestone spandrel panels between floors!
-      for (const fy of [7.42, 10.42, 13.42]) {
-        fq(B.lozenge, Fo, 0.08, Fo.L - 0.08, fy, fy + 0.68, 0.04, 1, [[0, 0], [i === 1 ? 1 : 0.45, 0], [i === 1 ? 1 : 0.45, 1], [0, 1]]);
-      }
+    // Photo design (same on both faces): a transomed 3-light window on the ground floor and a 3-light window above it, both
+    // in limestone surrounds on brick; then a flat limestone bay on a corbel shelf with two 3-light floors and carved lozenge
+    // panels, two single lights flanking a niche, the shield and the stepped parapet.
+    const m = L / 2, lights = (y0, y1, w) => { const a = m - w / 2, lw = w / 3; return [0, 1, 2].map((j) => ({ s0: a + j * lw + 0.07, s1: a + (j + 1) * lw - 0.07, h0: y0, h1: y1, d: 0.2, frame: 0, sill: false })); };
+    const low = [...lights(0.9, 3.7, 3.0), ...lights(4.75, 6.55, 2.9)];
+    wallHoles(WB(B.twin), F, 0, L, 0, 7.4, low, { k: KB });
+    addCasementBars(F, low, 0);
+    for (const [y0, y1, w] of [[0.9, 3.7, 3.0], [4.75, 6.55, 2.9]]) {
+      const a = m - w / 2, b2 = m + w / 2;
+      fband(B.stone, F, a - 0.22, b2 + 0.22, y1, y1 + 0.24, 0, 0.1, KS); // head
+      fband(B.stone, F, a - 0.28, b2 + 0.28, y0 - 0.16, y0, 0, 0.12, KS); // sill
+      fband(B.stone, F, a - 0.22, a + 0.07, y0, y1, 0, 0.06, KS); fband(B.stone, F, b2 - 0.07, b2 + 0.22, y0, y1, 0, 0.06, KS); // jambs
+      for (const j of [1, 2]) { const sm = a + (w / 3) * j; fband(B.stone, F, sm - 0.07, sm + 0.07, y0, y1, 0, 0.04, KS); } // stone mullions
     }
-    const y3 = (p, y) => [p[0], y, p[1]];
-    const mid = [W2(1.9, 0), W2(3.3, 0), W2(3.3, 0.35), W2(1.9, 0.35)];
-    box8(B.stone, mid.map((p) => y3(p, 5.95)), [pts[0], pts[3], pts[2], pts[1]].map((p) => y3(p, 7.4)), KS);
-    prism(B.stone, [W2(0.2, 0), W2(1.15, 1.38), W2(4.05, 1.38), W2(5.0, 0)], 16.2, 16.75, KS);
-    crenels(B.stone, [W2(1.15, 1.32), W2(4.05, 1.32)], 16.75, { closed: false, h: 0.6, mw: 0.5, gw: 0.38, th: 0.28 });
+    fband(B.stone, F, 0, L, 4.12, 4.32, 0, 0.07, KS);
+    fband(B.stone, F, 0, L, -1.2, 1.05, 0, 0.08, KS); // water table
+    // limestone bay 7.4 .. 16.4, standing 0.28 proud of the brick
+    const bw = 3.3, ba = m - bw / 2, bb = m + bw / 2, P0 = 0.28;
+    fq(B.brick, F, 0, ba, 7.4, BH, 0, KB); fq(B.brick, F, bb, L, 7.4, BH, 0, KB); fq(B.brick, F, ba, bb, 16.4, BH, 0, KB);
+    const up = [...lights(7.95, 9.85, 2.7), ...lights(10.95, 12.85, 2.7),
+      { s0: m - 1.2, s1: m - 0.5, h0: 13.95, h1: 15.75, d: 0.2, frame: 0, sill: false }, { s0: m + 0.5, s1: m + 1.2, h0: 13.95, h1: 15.75, d: 0.2, frame: 0, sill: false }];
+    wallHoles(WB(B.twin, B.stone), F, ba, bb, 7.4, 16.4, up, { o: P0, k: KS });
+    addCasementBars(F, up, P0);
+    for (const sx of [ba, bb]) B.stone.q(F.P(sx, 7.4, 0), F.P(sx, 7.4, P0), F.P(sx, 16.4, P0), F.P(sx, 16.4, 0), KS, KS);
+    for (const fy of [9.95, 12.95]) fq(B.lozenge, F, ba + 0.15, bb - 0.15, fy, fy + 0.85, P0 + 0.02, 1, [[0, 0], [1, 0], [1, 1], [0, 1]]);
+    fband(B.stone, F, m - 0.32, m + 0.32, 13.95, 15.75, P0, P0 + 0.12, KS); // niche pier between the singles
+    fband(B.stone, F, ba - 0.12, bb + 0.12, 7.0, 7.4, 0, P0 + 0.12, KS); // corbel shelf
+    for (let k = 0; k < 6; k++) { const sc = ba + 0.2 + k * ((bw - 0.4) / 5); fband(B.stone, F, sc - 0.1, sc + 0.1, 6.7, 7.0, 0, 0.22, KS); } // corbels
+    fband(B.stone, F, ba - 0.1, bb + 0.1, 16.4, 16.62, 0, P0 + 0.08, KS); // bay cornice
 
     // Stepped limestone central gable parapet + carved Purdue heraldic shield
     for (const [hw, y0, y1] of [[2.6, BH, BH + 0.85], [1.8, BH + 0.85, BH + 1.65], [1.0, BH + 1.65, BH + 2.45]]) {
@@ -389,21 +389,25 @@ export async function build(G = {}, zone = {}) {
   for (const [x0, x1, scx] of [[TX - 14.7, TX - 7.1, sallyCenters[0]], [TX + 7.1, TX + 14.7, sallyCenters[1]]]) {
     for (const zf of [-533.9, -520.3]) {
       const F = face([x0, zf], [x1, zf], [TX, -527]), L = F.L;
-      const ds = Math.hypot(scx - x0, 0);
-      const holes = [
-        { s0: ds - SALLY_HW, s1: ds + SALLY_HW, h0: 0, h1: SALLY_H, arch: SALLY_ARCH, d: 0.55, frame: 0.28, sill: false, open: true },
-      ];
-      const other = ds < L / 2 ? L - 1.55 : 1.55;
-      for (const f of [...FL, 12.9]) {
-        holes.push(winH(other, f, 1.25));
-        if (f > 1) holes.push(winH(ds, f, 1.25));
-      }
+      const ds = Math.hypot(scx - x0, 0), outerS = x0 < TX ? 0 : L;
+      // photo: the pointed arch sits in a limestone frontispiece (buttressed sides, carved band), one column of stone-mullioned
+      // 2-light windows above it, quoins on the outer angle, crenellated parapet
+      const arch = { s0: ds - SALLY_HW, s1: ds + SALLY_HW, h0: 0, h1: SALLY_H, arch: SALLY_ARCH, d: 0.55, frame: 0, sill: false, open: true };
+      const holes = [arch];
+      for (const f of [5.15, 7.95, 10.75]) holes.push({ s0: ds - 0.95, s1: ds + 0.95, h0: f, h1: f + 1.7, d: 0.22, frame: 0.17 });
       wallHoles(WB(), F, 0, L, 0, FH, holes, { k: KB });
       addCasementBars(F, holes, 0);
-      trims(F, 0, L, 0, [[ds - SALLY_HW - 0.35, ds + SALLY_HW + 0.35]], false);
+      for (const h of holes.slice(1)) fband(B.stone, F, ds - 0.07, ds + 0.07, h.h0, h.h1, -0.22, 0.02, KS);
+      trims(F, 0, L, 0, [[ds - 2.1, ds + 2.1]], false);
+      const FW = 2.05, FO = 0.22, FT = 4.95;
+      wallHoles(WB(B.win, B.stone), F, ds - FW, ds + FW, 0, FT, [{ ...arch, d: FO }], { o: FO, k: KS });
+      for (const sx of [ds - FW, ds + FW]) B.stone.q(F.P(sx, 0, 0), F.P(sx, 0, FO), F.P(sx, FT, FO), F.P(sx, FT, 0), KS, KS);
+      fq(B.lozenge, F, ds - FW + 0.45, ds + FW - 0.45, SALLY_H + 0.2, FT - 0.12, FO + 0.015, 1, [[0, 0], [1, 0], [1, 1], [0, 1]]);
+      fband(B.stone, F, ds - FW - 0.08, ds + FW + 0.08, FT, FT + 0.2, 0, FO + 0.12, KS); // cap
+      for (const sx of [ds - FW, ds + FW - 0.42]) { fband(B.stone, F, sx, sx + 0.42, 0, 3.0, FO, FO + 0.22, KS); fband(B.stone, F, sx + 0.04, sx + 0.38, 3.0, FT + 0.6, FO, FO + 0.12, KS); } // buttresses with a set-off
       fband(B.stone, F, 0, L, FH - 0.5, FH, 0, 0.12, KS);
       crenels(B.stone, [F.P(0, 0, 0), F.P(L, 0, 0)].map((p) => [p[0], p[2]]), FH, { closed: false, h: 0.8, mw: 0.8, gw: 0.55, th: 0.4 });
-      fq(B.stone, F, 0, 0.45, 1.0, FH - 0.5, 0.03, KS);
+      quoins(F, outerS, outerS ? -1 : 1, 1.05, FH - 0.5, 0, 0.62, 0.36);
     }
     fillPoly(B.flat, boxRing(x0, -533.9, x1, -520.3), FH - 0.15, 0.5);
 
@@ -423,31 +427,15 @@ export async function build(G = {}, zone = {}) {
 
   // ---------- 4. South Forecourt Pierced Limestone Gothic Balustrade Terrace & North Spitzer Court Terrace ----------
   // South Forecourt raised terrace & pierced Gothic limestone balustrade in front of Gate Tower (photo 02!)
+  // Low limestone plinth and step along the tower front with ball finials on short piers (photos; no balustrade)
   {
-    const tx0 = TX - 8.5, tx1 = TX + 8.5, tz0 = -520.3, tz1 = -516.7, deckH = 0.65;
-    prism(B.stone, boxRing(tx0, tz0, tx1, tz1), 0, deckH, KS);
-    // Low steps down on East/West terrace flanks toward the sally-port walkways
+    prism(B.stone, boxRing(TX - 7.1, -520.3, TX + 7.1, -519.2), 0, 0.42, KS);
+    prism(B.stone, boxRing(TX - 6.3, -519.2, TX + 6.3, -518.75), 0, 0.21, KS);
     for (const sx of [-1, 1]) {
-      const ex = sx < 0 ? tx0 : tx1;
-      for (let st = 0; st < 3; st++) {
-        const xA = ex + sx * (st * 0.32), xB = ex + sx * ((st + 1) * 0.32);
-        prism(B.stone, boxRing(Math.min(xA, xB), tz0 + 0.3, Math.max(xA, xB), tz1 - 0.3), 0, deckH * (1 - (st + 1) / 4), KS);
-      }
-    }
-    // Pierced Gothic balustrade along south edge (z = -516.95): base plinth, coping rail, piers, & openwork gothic balusters
-    const bz = tz1 - 0.22;
-    prism(B.stone, boxRing(tx0, bz - 0.18, tx1, bz + 0.18), deckH, deckH + 0.22, KS); // bottom rail
-    prism(B.stone, boxRing(tx0, bz - 0.22, tx1, bz + 0.22), deckH + 1.05, deckH + 1.24, KS); // top moulded coping
-    for (const px of [tx0 + 0.25, TX - 4.2, TX, TX + 4.2, tx1 - 0.25]) {
-      prism(B.stone, boxRing(px - 0.28, bz - 0.28, px + 0.28, bz + 0.28), 0, deckH + 1.42, KS);
-      prism(B.stone, boxRing(px - 0.34, bz - 0.34, px + 0.34, bz + 0.34), deckH + 1.42, deckH + 1.54, KS);
-    }
-    // Rhythmic pierced Gothic vertical stone mullions + pointed lancet tracery arches
-    for (let x = tx0 + 0.75; x < tx1 - 0.6; x += 0.55) {
-      if ([tx0 + 0.25, TX - 4.2, TX, TX + 4.2, tx1 - 0.25].some((px) => Math.abs(x - px) < 0.36)) continue;
-      prism(B.stone, boxRing(x - 0.08, bz - 0.12, x + 0.08, bz + 0.12), deckH + 0.22, deckH + 1.05, KS);
-      // Gothic trefoil/quatrefoil spandrel bar near top of opening
-      prism(B.stone, boxRing(x - 0.22, bz - 0.09, x + 0.22, bz + 0.09), deckH + 0.86, deckH + 0.96, KS);
+      const x = TX + sx * 6.75, z = -518.95;
+      prism(B.stone, boxRing(x - 0.3, z - 0.3, x + 0.3, z + 0.3), 0, 0.85, KS);
+      prism(B.stone, boxRing(x - 0.36, z - 0.36, x + 0.36, z + 0.36), 0.85, 0.95, KS);
+      cylY(B.stone, x, z, 0.12, 0.95, 1.06, 8, 0.24); cylY(B.stone, x, z, 0.24, 1.06, 1.3, 8, 0.24, false); cylY(B.stone, x, z, 0.24, 1.3, 1.48, 8, 0.05);
     }
   }
   // North Spitzer Court terrace (leaves both sally-port exits at TX ± 10.9 wide open!)
@@ -466,14 +454,14 @@ export async function build(G = {}, zone = {}) {
   for (const sx of sallyCenters) {
     ribbon(BG.plaza, [[sx, -512.0], [sx, -539.0]], 3.4, 0.052, 0.3);
   }
+  // aerial (esri): Spitzer Court is two full elliptical loops whose inner ends kiss the central walk (a figure eight), not D-shapes
   const loop = (sx) => {
-    const xi = TX + sx * 4.6, xc = TX + sx * 49.5, zc = -566.4, r = 25.4, p = [[xi, zc + r]];
-    for (let i = 0; i <= 24; i++) { const a = Math.PI / 2 - (i / 24) * Math.PI; p.push([xc + sx * r * Math.cos(a), zc + r * Math.sin(a)]); }
-    p.push([xi, zc - r]); return p;
+    const xc = TX + sx * 38.95, zc = -566.4, a = 35.95, r = 25.4, p = [];
+    for (let i = 0; i <= 48; i++) { const t = (i / 48) * Math.PI * 2; p.push([xc + a * Math.cos(t), zc + r * Math.sin(t)]); }
+    return p;
   };
   for (const sx of [-1, 1]) {
-    const p = loop(sx); ribbon(BG.walk, p, 2.4, 0.045, 0.25);
-    ribbon(BG.walk, [[TX + sx * 3, -594], [TX + sx * 12, -591.8]], 2.2, 0.045, 0.25);
+    ribbon(BG.walk, loop(sx), 2.4, 0.045, 0.25);
     ribbon(BG.walk, [[TX + sx * 3, -539], [TX + sx * 12, -541]], 2.2, 0.045, 0.25);
   }
   fillPoly(BG.plaza, boxRing(TX - 15, -520.2, TX + 15, -512.5), 0.05, 0.3);
@@ -537,6 +525,33 @@ export async function build(G = {}, zone = {}) {
     cylY(B.iron, x, z, 0.24, 4.1, 4.3, 6, 0.03);
   }
 
+  // ---------- 5b. Foundation planting on mulch beds along the wings, bike racks in the north passage, benches ----------
+  const SM = siteMats();
+  const SB = { shrub: new Buf(SM.shrub), shrub2: new Buf(SM.yew), wood: new Buf(SM.wood), black: new Buf(SM.black), metal: new Buf(SM.metal), bikeR: new Buf(SM.bikeR), bikeB: new Buf(SM.bikeB), bikeG: new Buf(SM.bikeG) };
+  BG.mulch = new Buf(SM.mulch);
+  const RS = rng(1931);
+  for (const wg of WINGS) {
+    const b = wg.b;
+    for (const side of [0, 1]) {
+      if (wg.id === 's' && side === 0) continue; // court cross-walk runs along this face
+      const cgs = wg.cg[side] || [], doors = wg.doors?.[side] || [], v = side ? b.D + 0.8 : -0.8;
+      for (const [u0, u1] of wg.walls[side] || []) {
+        const cuts = [...doors.map((d) => [d - 2.6, d + 2.6]), ...cgs.map((g) => [g - CGW / 2 - 0.4, g + CGW / 2 + 0.4])].sort((p, q) => p[0] - q[0]);
+        let a = u0 + 1.2; const runs = [];
+        for (const [c0, c1] of cuts) { if (c0 > a + 1.5) runs.push([a, Math.min(c0, u1 - 1.2)]); a = Math.max(a, c1); }
+        if (u1 - 1.2 > a + 1.5) runs.push([a, u1 - 1.2]);
+        for (const [r0, r1] of runs) {
+          if (r1 - r0 < 1.5) continue;
+          const pts = [b.W(r0, v), b.W(r1, v)];
+          ribbon(BG.mulch, pts, 1.3, 0.035, 0.5);
+          shrubLine(SB, pts, () => 0, RS, { gap: 1.3, r: 0.4 });
+        }
+      }
+    }
+  }
+  bikeRow(SB, -332.0, -606.5, -332.0, -598.5, () => 0, RS, 0.75);
+  bikeRow(SB, -327.1, -598.5, -327.1, -606.5, () => 0, RS, 0.75);
+  for (const x of [TX - 30, TX - 18, TX + 18, TX + 30]) bench(SB, x, 0, -539.0, 0, 1.8);
   // ---------- 6. Trees ----------
   const R = rng(41), tp = [];
   for (let z = -628; z <= -548; z += 10.5) {
@@ -544,16 +559,12 @@ export async function build(G = {}, zone = {}) {
     for (const sx of [-1, 1]) tp.push([TX + sx * (z < -600 ? 7.8 : 7.0), z + (R() - 0.5) * 1.4]);
   }
   for (let x = -398; x < -262; x += 11) if (Math.abs(x - TX) > 12) tp.push([x + (R() - 0.5) * 3, -621 + (R() - 0.5) * 3]);
-  const inLawn = (x, z, sx) => {
-    const xc = TX + sx * 49.5, dz = Math.abs(z + 566.4);
-    if (dz > 21.5) return false;
-    if ((x - TX) * sx > 9 && (xc - x) * sx >= 0) return true;
-    return Math.hypot(x - xc, z + 566.4) < 21.5;
-  };
+  // inside the elliptical loop (same ellipse as the walk) with ~2.6 m clearance from the path
+  const inLawn = (x, z, sx) => { const ex = (x - (TX + sx * 38.95)) / 35.95, ez = (z + 566.4) / 25.4; return ex * ex + ez * ez < 0.8; };
   for (const sx of [-1, 1]) {
     for (let i = 0; i < 14; i++) {
       const x = TX + sx * (10 + R() * 64), z = -588 + R() * 44;
-      if (inLawn(x, z, sx) && Math.abs(Math.hypot(x - (TX + sx * 49.5), z + 566.4) - 25.4) > 2.5) tp.push([x, z]);
+      if (inLawn(x, z, sx)) tp.push([x, z]);
     }
   }
   for (const [x, z] of [[-352, -495], [-308, -496], [-348, -511], [-312, -511]]) tp.push([x, z]);
@@ -563,11 +574,11 @@ export async function build(G = {}, zone = {}) {
   pump.onBeforeRender = (r, s, camera) => trees.update(camera);
   for (const [x, z] of tp) addSolid(boxRing(x - 0.45, z - 0.45, x + 0.45, z + 0.45), 0, 5.0);
 
-  let tris = 0; for (const b of Object.values(B)) if (b.tris) { near.add(b.mesh()); tris += b.tris; }
+  let tris = 0; for (const b of [...Object.values(B), ...Object.values(SB)]) if (b.tris) { near.add(b.mesh()); tris += b.tris; }
   let gtris = 0; for (const b of Object.values(BG)) if (b.tris) { const m = b.mesh(); m.castShadow = false; base.add(m); gtris += b.tris; }
 
   // ---------- 7. Far LOD ----------
-  const FM = { wall: std({ map: farWallTex({ brick: '#b8684f', stone: '#ece6d8' }), roughness: 1 }), roof: std({ color: 0x6f625a, roughness: 0.9 }), stone: std({ color: 0xd9d0bd, roughness: 0.9 }), brick: std({ color: 0xb8684f, roughness: 1 }) };
+  const FM = { wall: std({ map: farWallTex({ brick: '#94503f', stone: '#ddd5c2' }), roughness: 1 }), roof: std({ color: MIX_TILE_FAR_CARY, roughness: 0.9 }), stone: std({ color: 0xd9d0bd, roughness: 0.9 }), brick: std({ color: 0x94503f, roughness: 1 }) };
   const FB = Object.fromEntries(Object.entries(FM).map(([k, m]) => [k, new Buf(m)]));
   const farWall = (a, c, inside, y1, bay = BAY) => { const F = face(a, c, inside); FB.wall.q(F.P(0, 0), F.P(F.L, 0), F.P(F.L, y1), F.P(0, y1), 1, 1, [[0, -1 / 3], [F.L / bay, -1 / 3], [F.L / bay, (y1 - 1) / 3], [0, (y1 - 1) / 3]]); };
   for (const wg of WINGS) {
@@ -603,7 +614,7 @@ export async function build(G = {}, zone = {}) {
   addSolid(boxRing(sallyCenters[0] + SALLY_HW, -533.9, sallyCenters[1] - SALLY_HW, -520.3), -2, TH);
   addSolid(boxRing(sallyCenters[1] + SALLY_HW, -533.9, TX + 14.7, -520.3), -2, FH);
   // South balustrade terrace solid (between the two sally-ports, leaving both arches completely clear!)
-  addSolid(boxRing(TX - 8.5, -520.3, TX + 8.5, -516.7), 0, 1.9);
+  addSolid(boxRing(TX - 7.1, -520.3, TX + 7.1, -519.2), 0, 0.42);
   // Lintels ABOVE both open sally-port tunnels (y = 3.7..FH) + flush tunnel floor slabs + navOpen corridors!
   for (const scx of sallyCenters) {
     boxes.push({ min: [scx - SALLY_HW, baseY + 3.7, -533.9], max: [scx + SALLY_HW, baseY + FH, -520.3], surface: 'concrete', noNav: true });
@@ -620,6 +631,7 @@ export async function build(G = {}, zone = {}) {
 
   return {
     id: 'cary-quad',
+    view: VIEW,
     replaces: ['way/75498142', 'way/75498144', 'way/75498145', 'way/75498147', 'way/75498148'],
     footprints,
     clear: [court, fore, boxRing(TX - 15, -539, TX + 15, -512), boxRing(TX - 6, -628, TX + 6, -486)],

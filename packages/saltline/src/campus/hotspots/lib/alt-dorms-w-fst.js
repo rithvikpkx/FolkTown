@@ -20,15 +20,17 @@ import { slate } from './alt-dorms-w-tudor.js';
 import { modernMats, SU, SV } from './alt-dorms-w-modern.js';
 
 export const BRICK = [124, 82, 74]; // smooth mauve red-brown face brick (sampled from portal / flickr-48712066906: low saturation)
+const lift = (m, e) => { if (m.emissive) m.emissive.setHex(e); return m; }; // small emissive floor (sky bounce) on a material
 
 export function fstMats(o = {}) {
   return modernMats({ brick: o.brick ?? BRICK, seed: o.seed ?? 71, far: { wall: '#7c5048', win: '#3a4550', frame: '#d9d2bf', bay: 3.1, storey: o.storey ?? 3.0, ww: 1.36, wh: 2.0, sill: 0.8 } }, {
     roof: slate({ color: 0xf0ece6, rough: 0.82, ns: 0.8 }), // mid-grey slate-look shingles (meredith-s view, tower-review)
     bronze: std({ color: 0x3a3029, roughness: 0.55, metalness: 0.4 }), // dark bronze downspouts, sconces, door frames
     fascia: std({ color: 0x2f2d2b, roughness: 0.7 }),
-    stone: pbr('concrete034', { color: 0xfff3da, rough: 0.8, ns: 0.35 }), // pale buff limestone bays and trim (exponent-stock3: reads near-white)
+    stone: lift(pbr('concrete034', { color: 0xfff3da, rough: 0.8, ns: 0.35 }), 0x3a362c), // lifted so the shaded north bays still read near-white (stock3)
+    stoneR: pbr('concrete034', { color: 0xc4b8a2, rough: 0.85, ns: 0.35 }), // window reveals: the same limestone, darkened for the occlusion of a deep reveal // pale buff limestone bays and trim (exponent-stock3: reads near-white)
     farB: std({ color: 0x7a4e46, roughness: 0.95 }),
-    sign: std({ map: letters('First Street Towers'), color: 0xf2f2f0, alphaTest: 0.5, side: DoubleSide, roughness: 0.4, metalness: 0.15, emissive: 0x3a3a38, emissiveIntensity: 0.4 }),
+    sign: std({ map: letters('First Street Towers'), color: 0xf2f2f0, alphaTest: 0.5, side: DoubleSide, roughness: 0.4, metalness: 0.15, emissive: 0x8a8a88, emissiveIntensity: 0.6 }),
     warm: std({ color: 0x2c2620, emissive: 0x6e5532, emissiveIntensity: 0.55, roughness: 0.3, metalness: 0.2 }), // lit lobby glass
     ...(o.extra ?? {}),
   });
@@ -99,11 +101,11 @@ export function fstKit(K, P) {
   const punch = (f, c, F, holes, o = {}) => {
     const w = o.w ?? W.w, h = o.h ?? W.h, y = F + (o.sill ?? W.sill), s0 = c - w / 2, s1 = c + w / 2, y1 = y + h, fs = o.face ?? f;
     holes.push([s0, y, s1, y1]);
-    K.win(fs, s0, y, s1, y1, { dep: (o.dep ?? 0.12) + (o.lift ?? 0), reveal: B.stone, frame: B.sash, fw: 0.055, fd: 0.03, cols: o.cols ?? 2, rows: (o.rows ?? [0.36, 0.5, 0.7]).map((t) => y + h * t), flatFrame: true, tint: [0.2, 0.25, 0.3], blinds: 0.4 });
+    K.win(fs, s0, y, s1, y1, { dep: (o.dep ?? 0.22) + (o.lift ?? 0), reveal: B.stoneR, frame: B.sash, fw: 0.06, fd: 0.04, cols: o.cols ?? 2, rows: (o.rows ?? [0.36, 0.68]).map((t) => y + h * t), flatFrame: true, tint: [0.2, 0.25, 0.3], blinds: 0.4 });
     const j = o.jamb ?? 0.13, sb = B.stone, d = o.lift ?? 0;
-    K.blk(sb, fs, s0 - j, y, s0, y1, -0.02 - d, 0.035); K.blk(sb, fs, s1, y, s1 + j, y1, -0.02 - d, 0.035);
-    K.blk(sb, fs, s0 - j - 0.02, y1, s1 + j + 0.02, y1 + (o.head ?? 0.2), -0.02 - d, 0.05);
-    K.blk(sb, fs, s0 - j - 0.05, y - 0.13, s1 + j + 0.05, y, -0.02 - d, 0.07);
+    K.blk(sb, fs, s0 - j, y, s0, y1, -0.02 - d, 0.06); K.blk(sb, fs, s1, y, s1 + j, y1, -0.02 - d, 0.06);
+    K.blk(sb, fs, s0 - j - 0.03, y1, s1 + j + 0.03, y1 + (o.head ?? 0.26), -0.02 - d, 0.085); // limestone lintel
+    K.blk(sb, fs, s0 - j - 0.06, y - 0.14, s1 + j + 0.06, y, -0.02 - d, 0.11); // projecting sill
   };
   // glazed aluminium door set with transom (dark bronze frames)
   const door = (f, c, w, h, holes, o = {}) => {
@@ -151,7 +153,7 @@ export function fstKit(K, P) {
       for (const s of [c - hw, c + hw]) { const sg = s < c ? -1 : 1; qd(B.stone, f.P(s, y0, 0), f.P(s, y0, 0.1), f.P(s, top - 0.42, 0.1), f.P(s, top - 0.42, 0), [...[f.n[0] * 0 + f.e[0] * sg, 0, f.e[1] * sg]]); }
       for (const [s0, y, s1, y1] of sh) {
         holes.push([s0, y, s1, y1]);
-        K.win(fs, s0, y, s1, y1, { dep: 0.22, reveal: B.stone, frame: B.sash, fw: 0.055, fd: 0.03, cols: 2, rows: [y + 0.62, y + 1.35, y + 1.85], flatFrame: true, tint: [0.2, 0.25, 0.3], blinds: 0.35 });
+        K.win(fs, s0, y, s1, y1, { dep: 0.22, reveal: B.stoneR, frame: B.sash, fw: 0.055, fd: 0.03, cols: 2, rows: [y + 0.62, y + 1.35, y + 1.85], flatFrame: true, tint: [0.2, 0.25, 0.3], blinds: 0.35 });
         K.blk(B.stone, fs, s0 - 0.08, y - 0.14, s1 + 0.08, y, -0.02, 0.06); K.blk(B.stone, fs, s0 - 0.06, y1, s1 + 0.06, y1 + 0.12, -0.02, 0.03);
       }
       for (const [F0, j] of floors) if (j > 0) K.blk(B.stone, fs, c - hw - 0.02, F0 + 0.1, c + hw + 0.02, F0 + 0.3, -0.02, 0.05);
@@ -272,9 +274,9 @@ export function fstKit(K, P) {
           for (const s of [mg, mg + ww + mul]) {
             holes.push([s, ya, s + ww, yb]);
             if (isDoor) K.win(f, s, ya, s + ww, yb, { dep: 0.18, reveal: B.stone, frame: B.bronze, fw: 0.07, cols: 1, rows: [2.25], tint: [0.15, 0.17, 0.19], blinds: 0 });
-            else K.win(f, s, ya, s + ww, yb, { dep: 0.16, reveal: B.stone, frame: B.sash, fw: 0.05, fd: 0.03, cols: 2, rows: [ya + (yb - ya) * 0.34, ya + (yb - ya) * 0.75], flatFrame: true, tint: [0.2, 0.25, 0.3], blinds: 0.35 });
+            else K.win(f, s, ya, s + ww, yb, { dep: 0.32, reveal: B.stoneR, frame: B.sash, fw: 0.05, fd: 0.03, cols: 2, rows: [ya + (yb - ya) * 0.34, ya + (yb - ya) * 0.75], flatFrame: true, tint: [0.2, 0.25, 0.3], blinds: 0.35 });
           }
-          if (!isDoor) K.blk(B.stone, f, -0.02, F0 + 0.28, L + 0.02, F0 + 0.42, -0.02, 0.1);
+          if (!isDoor) { K.blk(B.stone, f, -0.02, F0 + 0.3, L + 0.02, F0 + 0.42, -0.02, 0.16); K.blk(B.stone, f, -0.02, F0 - 0.08, L + 0.02, F0 + 0.02, -0.02, 0.07); } // spandrel: sill drip + head band
           if (isDoor && bs.canopy !== false) { // flat canopy over the doors, two tie rods
             const cv = [f.P(-0.05, 0, 0), f.P(L + 0.05, 0, 0), f.P(L + 0.05, 0, 1.6), f.P(-0.05, 0, 1.6)].map((p) => [p[0], p[2]]);
             K.prism(B.coping, cv, 3.15, 3.38, 1, 1, { bottom: true });
@@ -283,7 +285,7 @@ export function fstKit(K, P) {
           }
         }
       } else if (typ === 'c' || typ === 'f') {
-        for (const F0 of floors) if (F0 > 0.5) K.blk(B.stone, f, -0.02, F0 + 0.28, L + 0.02, F0 + 0.42, -0.02, typ === 'c' ? 0.06 : 0.04);
+        for (const F0 of floors) if (F0 > 0.5) K.blk(B.stone, f, -0.02, F0 + 0.28, L + 0.02, F0 + 0.42, -0.02, typ === 'c' ? 0.11 : 0.08);
       }
       K.wall(B.stone, f, 0, y0, L, top, holes, 0.5, 0.5);
       if (y0 < 0.3) K.blk(B.stone, f, -0.03, y0, L + 0.03, 0.55, -0.02, 0.05);

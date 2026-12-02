@@ -220,6 +220,7 @@ export async function build(G = {}, zone = {}) {
   const MACKEY_RING = data.ring;
   const concourseWorldY = T ? T.footprintBaseY(MACKEY_RING) : 0;
 
+  const noGrass = []; // team world: paved polygons the grass tufts stay off (loader `noGrass`)
   // 1) Flatten outer arena pad + SW plaza + East Atrium to concourseWorldY so exterior doors meet grade flush
   if (T && T.flattenPoly) {
     const swPlazaPad = [
@@ -501,6 +502,7 @@ export async function build(G = {}, zone = {}) {
       F.P(-7, 0, 17).filter((_, k) => k !== 1),
     ];
     fillPoly(B.plaza, plazaPoly, 0.05, 0.25);
+    noGrass.push(plazaPoly); // team world
     for (let m = 0; m < 8; m++) {
       const s = 0.5 + (m / 7) * (F.L - 1.0);
       const curve = Math.sin((m / 7) * Math.PI) * 1.4;
@@ -1085,6 +1087,7 @@ export async function build(G = {}, zone = {}) {
     footprints: [MACKEY_RING, BASE, WING],
     clear: [MACKEY_RING, BASE, WING, plazaPoly],
     terrainAware: true,
+    noGrass,
     group,
     solids: fin.solids,
     boxes: fin.boxes,

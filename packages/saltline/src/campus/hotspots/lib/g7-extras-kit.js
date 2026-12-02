@@ -1,6 +1,9 @@
 // G7 extras shared helpers (third-west, props-drum, props-diversity-tree). Lives in lib/ so the hotspot glob skips it.
 import { BoxGeometry, CanvasTexture, LinearMipmapLinearFilter, Mesh, MeshBasicMaterial, RepeatWrapping, SRGBColorSpace } from 'three';
 import { inPoly } from './common.js';
+// team world: probe CubeCamera faces (local position 0,0,0) must not move LOD choices
+const auxCamera = (camera) => !camera || !camera.isPerspectiveCamera || (camera.parent && camera.parent.type === 'CubeCamera');
+
 
 // canvas texture: draw(ctx, w, h) paints it
 export function canvasTex(w, h, draw, { repeat = true, srgb = true, aniso = 8 } = {}) {
@@ -90,6 +93,7 @@ export function lodPump(near, far, C, FAR, extra) {
   const pump = new Mesh(new BoxGeometry(0.01, 0.01, 0.01), new MeshBasicMaterial({ colorWrite: false, depthWrite: false }));
   pump.frustumCulled = false; pump.position.set(C[0], 0.5, C[1]);
   pump.onBeforeRender = (r, sc, camera) => {
+    if (auxCamera(camera)) return; // team world: probe cube faces keep the main camera's choice
     const d = Math.hypot(camera.position.x - C[0], camera.position.z - C[1]), f = d > FAR + (far.visible ? -10 : 0);
     far.visible = f; near.visible = !f; if (extra) extra(camera, f);
   };

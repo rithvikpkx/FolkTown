@@ -217,5 +217,60 @@
   "cam": "-487,1.3,-475,-466,7.5,-497",
   "fov": 62,
   "size": 900
+ },
+ "dn-cary-tower": {
+  "h": "cary-quad",
+  "cam": "-329.9,1.7,-489,-329.9,11.5,-521",
+  "fov": 60,
+  "size": 900
+ },
+ "dn-cary-fore": {
+  "h": "cary-quad",
+  "cam": "-352,1.7,-468,-326,10,-524",
+  "fov": 58,
+  "size": 900
+ },
+ "dn-cary-passage": {
+  "h": "cary-quad",
+  "cam": "-329.6,1.7,-613,-329.6,4,-560",
+  "fov": 62,
+  "size": 900
+ },
+ "dn-cary-wing": {
+  "h": "cary-quad",
+  "cam": "-397,1.6,-544,-409,6,-588",
+  "fov": 60,
+  "size": 900
+ },
+ "dn-cary-court": {
+  "h": "cary-quad",
+  "cam": "-330,1.7,-578,-330,11,-533",
+  "fov": 62,
+  "size": 900
+ },
+ "dn-cary-aerial": {
+  "h": "cary-quad",
+  "cam": "-330,240,-430,-330,0,-560",
+  "fov": 50,
+  "size": 900
+ },
+ "dn-cary-far": {
+  "h": "cary-quad",
+  "cam": "-330,30,-160,-330,8,-560",
+  "fov": 22,
+  "size": 900
+ },
+ "dn-cary-farlod": {
+  "h": "cary-quad",
+  "cam": "-330,30,-160,-330,8,-560",
+  "fov": 22,
+  "size": 900,
+  "q": "&far=1"
+ },
+ "dn-cary-north": {
+  "h": "cary-quad",
+  "cam": "-330,1.7,-648,-330,9,-612",
+  "fov": 60,
+  "size": 900
  }
 }

@@ -341,16 +341,25 @@ export function membraneMat() {
   return std({ map: _membrane, roughness: 0.92 });
 }
 // multicolour blend roof tile (Ford, Cary: red, green, brown and purple-grey slate-shaped tiles laid at random, offset courses).
-// 512 px = 2 m square: 16 courses x 8 tiles. Canvas top = up-slope (three.js flipY: uv v grows toward the ridge), so each course
+// 512 px = 2 m square: 12 courses (16.7 cm exposure) x 8 tiles (25 cm). Canvas top = up-slope (three.js flipY: uv v grows toward the ridge), so each course
 // is shadowed just below the butt of the course above. Returns a material with a matching canvas normal map. Use uv 0.5 (1 uv = 2 m).
-let _mixTile = null;
-export function mixTileMat({ color = 0xffffff, roughness = 0.8, ns = 0.9 } = {}) {
-  if (!_mixTile) {
-    const N = 512, C = 16, T = 8, ch = N / C, tw = N / T, R = rng(77);
-    const pal = [[[150, 62, 46], 0.24], [[118, 46, 38], 0.14], [[72, 92, 58], 0.2], [[56, 74, 50], 0.08], [[98, 96, 58], 0.06], [[112, 78, 54], 0.12], [[92, 78, 86], 0.1], [[64, 62, 64], 0.06]];
-    const pick = () => { let r = R(); for (const [c, w] of pal) { if ((r -= w) < 0) return c; } return pal[0][0]; };
-    const tiles = Array.from({ length: C }, () => Array.from({ length: T + 1 }, () => { const c = pick(), j = 0.82 + R() * 0.32; return [c[0] * j, c[1] * j, c[2] * j, R() * 0.08 - 0.04]; }));
-    const H = new Float32Array(N * N), col = new Uint8ClampedArray(N * N * 4);
+const _mixTile = {};
+// palettes ([[r,g,b], weight]): ford = weathered red-brown / purple-brown / warm grey blend; cary = darker slate (grey-green,
+// dull red, purple, charcoal) as on the Cary photos
+export const MIX_PALETTES = {
+  ford: [[[116, 74, 62], 0.3], [[98, 72, 68], 0.2], [[86, 82, 79], 0.18], [[90, 87, 76], 0.1], [[74, 64, 66], 0.14], [[106, 86, 72], 0.08]],
+  cary: [[[80, 84, 76], 0.24], [[66, 74, 64], 0.14], [[98, 64, 56], 0.2], [[80, 68, 76], 0.2], [[60, 60, 62], 0.22]],
+};
+export function mixTileMat({ color = 0xffffff, roughness = 0.8, ns = 0.9, pal = 'ford', seed = 77 } = {}) {
+  const key = pal + seed;
+  if (!_mixTile[key]) {
+    const N = 512, C = 12, T = 8, ch = N / C, tw = N / T, R = rng(seed), P = MIX_PALETTES[pal] || MIX_PALETTES.ford;
+    // colours cluster in short runs and patches like a hand-laid blend instead of per-tile noise
+    const pick = () => { let r = R(); for (const [c, w] of P) { if ((r -= w) < 0) return c; } return P[0][0]; };
+    const base = Array.from({ length: C }, () => new Array(T).fill(null));
+    for (let r = 0; r < C; r++) for (let c = 0; c < T; c++) { const q = R(); base[r][c] = q < 0.3 && c ? base[r][c - 1] : q < 0.55 && r ? base[r - 1][c] : pick(); }
+    const tiles = base.map((row) => [...row, row[0]].map((c) => { const j = 0.93 + R() * 0.12; return [c[0] * j, c[1] * j, c[2] * j, R() * 0.08 - 0.04]; }));
+    const H = new Float32Array(N * N), col = new Uint8ClampedArray(N * N * 4), RN = rng(seed + 1);
     for (let y = 0; y < N; y++) {
       const r = (y / ch) | 0, v = (y - r * ch) / ch, off = r % 2 ? tw / 2 : 0;
       for (let x = 0; x < N; x++) {
@@ -358,7 +367,7 @@ export function mixTileMat({ color = 0xffffff, roughness = 0.8, ns = 0.9 } = {})
         const joint = u < 0.03 || u > 0.97, tip = v > 0.93; // vertical gaps; rounded butt corners
         let h = 0.25 + v * 0.75 + t[3]; if (joint) h = 0.05; if (tip && (u < 0.08 || u > 0.92)) h *= 0.6;
         H[y * N + x] = h;
-        const n = 0.9 + Math.random() * 0.16, sh = v < 0.12 ? 0.55 + (v / 0.12) * 0.45 : 1, k = (joint ? 0.45 : 1) * sh * n * (0.92 + v * 0.12), i = (y * N + x) * 4;
+        const n = 0.97 + RN() * 0.05, sh = v < 0.12 ? 0.55 + (v / 0.12) * 0.45 : 1, k = (joint ? 0.45 : 1) * sh * n * (0.92 + v * 0.12), i = (y * N + x) * 4;
         col[i] = t[0] * k; col[i + 1] = t[1] * k; col[i + 2] = t[2] * k; col[i + 3] = 255;
       }
     }
@@ -371,14 +380,14 @@ export function mixTileMat({ color = 0xffffff, roughness = 0.8, ns = 0.9 } = {})
       }
       g.putImageData(new ImageData(d, N, N), 0, 0);
     }, { srgb: false });
-    _mixTile = { map, normalMap };
+    _mixTile[key] = { map, normalMap };
   }
-  const m = std({ map: _mixTile.map, normalMap: _mixTile.normalMap, color, roughness });
+  const m = std({ map: _mixTile[key].map, normalMap: _mixTile[key].normalMap, color, roughness });
   m.normalScale.set(ns, ns);
   return m;
 }
 // far-LOD flat colour of the blend tile (average of the palette)
-export const MIX_TILE_FAR = 0x6e5444;
+export const MIX_TILE_FAR = 0x5f514c, MIX_TILE_FAR_CARY = 0x4c4a48;
 export const bufsOf = (M) => Object.fromEntries(Object.entries(M).map(([k, m]) => [k, new Buf(m)]));
 export function assemble(ID, B, F, C, FAR, extras = []) {
   const near = new Group(), far = new Group();

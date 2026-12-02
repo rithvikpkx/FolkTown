@@ -1,4 +1,4 @@
-// Campus reflection probes for the hifi level: five 128 px cube captures (WALC/Bell Tower, Memorial Mall, PMU, West/Bechtel,
+// Campus reflection probes for the hifi level: five 256 px cube captures (WALC/Bell Tower, Memorial Mall, PMU, West/Bechtel,
 // North/Mackey) filtered with PMREM, assigned per mesh to the nearest probe on glossy materials (roughness <= 0.35, not opted
 // out with material.userData.campusProbe === false) inside the hotspot groups, so glass and polished stone reflect the real
 // surrounding campus instead of the sky-only scene.environment.
@@ -54,7 +54,9 @@ export function assignProbes(groups, textures, probes = PROBES) {
   return n;
 }
 
-export function installProbes(G, groups, { terrain = G.terrain, size = 128, stats = {} } = {}) {
+// team world (perf): 256 px, the size of render.js' sky PMREM (scene.environment): the same cube-UV size gives the same shader
+// program key, so assigning a probe to ~200 glossy materials after ready does not recompile them in the next frame.
+export function installProbes(G, groups, { terrain = G.terrain, size = 256, stats = {} } = {}) {
   const R = G.render, gl = G.renderer;
   const q = typeof location !== 'undefined' ? new URLSearchParams(location.search) : null;
   if (!R || typeof R.onLevelReady !== 'function' || !gl || (q && q.get('probes') === '0')) return stats;

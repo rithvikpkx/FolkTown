@@ -38,15 +38,15 @@ const H = { base: 0.45, gw: [0.8, 2.9], gb: [3.1, 3.8], sb2: [7.0, 7.4], w2: [7.
 export async function build(G, zone) {
   const R = rng(1988);
   // ---------------------------------------------------------------- materials
-  const bt = brickTex({ seed: 21, flemish: false, units: 6, base: [146, 64, 50], vary: 38, mortar: '#aaa196' });
+  const bt = brickTex({ seed: 21, flemish: false, units: 6, base: [122, 60, 50], vary: 34, mortar: '#aaa196' });
   const M = {
     brick: std({ map: bt.col, normalMap: bt.nrm, normalScale: new Vector2(0.6, 0.6), roughness: 0.9 }),
     stone: std({ map: stoneTex({ seed: 23, base: [222, 214, 196], blockW: 1.5, blockH: 0.75 }), roughness: 0.8 }),
     tile: std({ map: tileTex({ seed: 25, base: [170, 66, 44] }), roughness: 0.7 }),
     membrane: std({ color: 0xc4c6c4, roughness: 0.92 }), well: std({ color: 0x6d6f70, roughness: 0.9 }), soffit: std({ color: 0x3a2c25, roughness: 0.8 }),
     fascia: std({ color: 0x4a3328, roughness: 0.6, metalness: 0.2 }), frame: std({ color: 0x2c2723, roughness: 0.5, metalness: 0.45 }),
-    glass: parallaxGlassMaterial({ room: [3.745, 5, 6], lit: 0.1, seed: 7, strength: 0.35, color: 0x3c4a56, envMapIntensity: 1.3 }),
-    glassA: std({ color: 0x7d93a6, roughness: 0.06, metalness: 0.75 }), glassD: std({ color: 0x20262c, roughness: 0.1, metalness: 0.6 }),
+    glass: parallaxGlassMaterial({ room: [3.745, 5, 6], lit: 0.1, seed: 7, strength: 0.3, color: 0x6a8292, envMapIntensity: 1.5 }),
+    glassA: std({ color: 0xb2c6d4, roughness: 0.04, metalness: 0.5, envMapIntensity: 1.6, emissive: 0x18222a, emissiveIntensity: 0.5 }), glassD: std({ color: 0x20262c, roughness: 0.1, metalness: 0.6 }),
     metal: std({ color: 0x9a9d9e, roughness: 0.6, metalness: 0.4 }), black: std({ color: 0x151617, roughness: 0.45, metalness: 0.5 }),
     pavers: std({ map: tex('walk/pavers-albedo.jpg'), color: 0xe8c8b8, roughness: 0.9 }), paversG: std({ map: tex('walk/pavers-albedo.jpg'), color: 0xd4d0cc, roughness: 0.9 }), conc: std({ map: tex('walk/concrete-albedo.jpg'), color: 0xe2ded6, roughness: 0.92 }),
     mulch: std({ color: 0x3b2a1e, roughness: 1 }), shrub: std({ color: 0x35512a, roughness: 0.9 }), shrub2: std({ color: 0x4f6c34, roughness: 0.9 }), red: std({ color: 0x7a2a22, roughness: 0.9 }),
@@ -100,7 +100,7 @@ export async function build(G, zone) {
     const arc = (t, rr = r) => [c + rr * Math.cos(t), ys + rr * Math.sin(t)];
     for (let k = 0; k < N; k++) {
       const t0 = (Math.PI * k) / N, t1 = (Math.PI * (k + 1)) / N, p0 = arc(t0), p1 = arc(t1), cs = t1 <= Math.PI / 2 + 1e-6 ? c + r : c - r;
-      B.brick.tri(f.P(cs, ap, 0), f.P(p0[0], p0[1], 0), f.P(p1[0], p1[1], 0), [cs * KB, ap * KB], [p0[0] * KB, p0[1] * KB], [p1[0] * KB, p1[1] * KB]); // spandrel
+      B.brick.tri(f.P(cs, ap, 0), f.P(p1[0], p1[1], 0), f.P(p0[0], p0[1], 0), [cs * KB, ap * KB], [p1[0] * KB, p1[1] * KB], [p0[0] * KB, p0[1] * KB]); // spandrel (CCW from outside, like the wall, so it shades the same)
       B.brick.q(f.P(p0[0], p0[1], 0), f.P(p1[0], p1[1], 0), f.P(p1[0], p1[1], -dep), f.P(p0[0], p0[1], -dep), KB, KB); // soffit
       B.glassA.tri(f.P(c, ys, -dep), f.P(p0[0], p0[1], -dep), f.P(p1[0], p1[1], -dep), [0, 0], [1, 0], [1, 1]);
       const q0 = arc(t0, r + 0.34), q1 = arc(t1, r + 0.34); // proud brick rowlock ring round the arch

@@ -178,12 +178,12 @@ export function winAtlas(fr = '#2b2622', seed = 11) {
 // glass block: 1 m tile, 5 x 5 blocks of 0.2 m
 export function glassBlockTex() {
   return canvasTex(512, 512, (g) => {
-    const R = rng(4); g.fillStyle = '#c8c3b6'; g.fillRect(0, 0, 512, 512); const b = 512 / 5;
+    const R = rng(4); g.fillStyle = '#56605f'; g.fillRect(0, 0, 512, 512); const b = 512 / 5; // dark teal-grey blocks (front photo: the strips read dark against the brick)
     for (let i = 0; i < 5; i++) for (let j = 0; j < 5; j++) {
       const x = i * b + 4, y = j * b + 4, s = b - 8, gr = g.createRadialGradient(x + s / 2, y + s / 2, 4, x + s / 2, y + s / 2, s * 0.7);
-      const k = R() * 14 | 0; gr.addColorStop(0, `rgb(${178 + k},${188 + k},${190 + k})`); gr.addColorStop(0.7, `rgb(${136 + k},${148 + k},${152 + k})`); gr.addColorStop(1, `rgb(${104 + k},${114 + k},${118 + k})`);
+      const k = R() * 14 | 0; gr.addColorStop(0, `rgb(${98 + k},${122 + k},${128 + k})`); gr.addColorStop(0.7, `rgb(${68 + k},${88 + k},${95 + k})`); gr.addColorStop(1, `rgb(${46 + k},${60 + k},${66 + k})`);
       g.fillStyle = gr; g.fillRect(x, y, s, s);
-      g.strokeStyle = 'rgba(255,255,255,.25)'; g.lineWidth = 2; for (let q = 1; q < 6; q++) { g.beginPath(); g.moveTo(x + (q * s) / 6, y + 3); g.lineTo(x + (q * s) / 6, y + s - 3); g.stroke(); }
+      g.strokeStyle = 'rgba(200,225,230,.14)'; g.lineWidth = 2; for (let q = 1; q < 6; q++) { g.beginPath(); g.moveTo(x + (q * s) / 6, y + 3); g.lineTo(x + (q * s) / 6, y + s - 3); g.stroke(); }
     }
   });
 }

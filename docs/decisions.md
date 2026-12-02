@@ -56,12 +56,18 @@ Current decisions only. Where a later choice replaced an earlier one, only the l
 | Stack | TypeScript, Three.js (WebGL renderer), Vite, Vitest, pnpm workspaces, Biome. Details in `docs/tech-stack.md` |
 | Collision | The player is a circle with a height range, collided against building footprint edges. Not boxes |
 | Packages | Created when they first get code, not up front. Stage 0 has `client` and `tools/` only |
-| Game server | One authoritative Node WebSocket server on Fly.io's smallest always-on machine. Hosted server only: no peer-to-peer, no LAN mode |
+| Game server | One authoritative Node WebSocket server in the owner's donator slot on DanBot Hosting's donator gaming node, an AIO or Node.js server set up by DanBot staff. Hosted server only: no peer-to-peer, no LAN mode |
+| Authority | The server decides what happens: movement, hits, damage and scores. Each client predicts only its own player and draws everyone else from server snapshots |
+| Transport | WebSocket over TLS on port 443, using the `ws` library behind a `Transport` interface. Cloudflare provides the TLS and holds the game domain's DNS; DanBot's Domains tab is the fallback |
+| Rates | Simulation and commands at 60 Hz; snapshots at 30 Hz |
+| Wire format | Binary commands and snapshots; JSON control messages. Both go through the codec in `shared` |
+| Server collision | A bake of Saltline's live physics world, made with `pnpm net:bake` and checked against that world to within 1 mm. Not map-tools output |
+| Server bots | Bots run on the server, through the same player and weapon code as people. A room is topped up to 8 players while anyone holds a seat (`BOT_FILL`); a bot leaves when a person joins |
 | Site | Vercel, at `folktown.rithvik.si`. Game server at `play.folktown.rithvik.si` |
-| Player data | SQLite and avatar images on a volume attached to the game server. No Supabase |
+| Player data | SQLite and avatar images on a volume attached to the game server. No Supabase. On DanBot, that volume would be the server's own disk plus panel backups. Needed from Stage 4; online play stores no player data yet |
 | Identity | A typed name plus a device token kept in the browser. No login provider |
 | Deferred problems | Moderation, privacy, likeness and capacity are tracked in `docs/refinements-backlog.md` and handled after the main implementation |
-| Cost | $0 until multiplayer, then about $2 to $4 a month. Small paid services are fine when they can be reused for other personal projects |
+| Cost | $0 until multiplayer. The game server runs in the owner's existing DanBot donator slot, which is already paid for, so online play adds no monthly bill. Small paid services are fine when they can be reused for other personal projects |
 
 ## Process
 

@@ -18,7 +18,7 @@ node tools/net/avatar-check.mjs path/to/avatar.glb
 | Item | Rule |
 |---|---|
 | File | One `.glb` per avatar, at most 2 MB (2,000,000 bytes). Everything embedded; no Draco. |
-| Texture | One texture atlas, at most 1024 × 1024, in WebP (preferred) or KTX2. |
+| Texture | One texture atlas, at most 1024 × 1024, in WebP. |
 | Units and axes | Metres, +Y up, facing +Z (the glTF convention). |
 | Height | 1.80 m standing, feet at y = 0, centred on the origin. |
 | Head line-up | Head centre at 1.68 m standing (`idle`) and 1.05 m crouched (`crouch_idle`), ± 6 cm. |
@@ -107,7 +107,8 @@ material. Everything else uses the other material. Both the full mesh and the fa
 ## Texture
 
 Use one texture atlas for everything, at most 1024 × 1024. Bake details into the base colour; there are
-no normal, roughness or metal maps. Export it as WebP. A PNG or JPEG fails the check.
+no normal, roughness or metal maps. Export it as WebP. PNG, JPEG and KTX2 fail the check. Don't convert
+the atlas to KTX2 to save space: the game has no KTX2 decoder.
 
 ## Triangles and the far version
 
@@ -195,7 +196,7 @@ clip:
 avatar-check: path/to/boilermaker.glb
   PASS  file         File: GLB, at most 2 MB                     1.24 MB
   PASS  extensions   Extensions the game can load                EXT_texture_webp
-  FAIL  texture      One texture atlas, <= 1024, WebP/KTX2       2048x2048 WebP: too big
+  FAIL  texture      One texture atlas, <= 1024, WebP            2048x2048 WebP: too big
         fix: Scale the atlas to 1024 x 1024 or smaller before export.
   PASS  skeleton     One skeleton, at most 64 bones              52 bones
   PASS  bones        Mixamo bone names                           all 16 required bones

@@ -7,6 +7,9 @@
     "build": "vite build"
   },
   "dependencies": {
+    "@folktown/netcode": "workspace:*",
+    "@folktown/shared": "workspace:*",
+    "@folktown/sim": "workspace:*",
     "three": "0.180.0"
   },
   "devDependencies": {

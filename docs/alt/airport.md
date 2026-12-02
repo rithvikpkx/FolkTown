@@ -68,6 +68,34 @@ Branch `alt/airport`. All modules live in `packages/saltline/src/campus/hotspots
 
 Shots: [aerial](shots/airport/af-aerial.jpg), [threshold 10](shots/airport/af-thr10.jpg), [hold short of 5/23](shots/airport/af-hold.jpg), [23 displaced threshold](shots/airport/af-23.jpg), [apron](shots/airport/af-apron.jpg).
 
+## airport-terminal
+
+**What it is:** the historic terminal and hangar block (TERM, OSM way/301915050) plus the Amelia Earhart Terminal (AET, opened August 2025), with the forecourt, the drop-off lane, the new Airport Parking lot over the old TH-1 hangar site and the TERM north lot. **Centre:** about (−1485, 1212). **View:** (−1440, 1300). Replaces way/301915050 and way/301915049 (TH-1, which has been demolished).
+
+- **TERM:** red-brown brick in two storeys. The south (apron) elevation is measured window by window off the 2016 apron photo and includes the black and gold "PURDUE UNIVERSITY AIRPORT / LAFAYETTE, INDIANA ELEV. 605" band, the yellow door, downspouts and window AC units. The set-back attic has red infill panels and a chimney. The barrel-roofed hangar hall spans between the wings. The north elevation has regular bays and the vestibule with its old canopy fascia sign.
+- **AET:** charcoal metal panel walls, a ribbed top band and a louvred rooftop screen. The cream entrance portal sits under a deep black canopy. The gold block P sign wall reads "AMELIA EARHART TERMINAL / PURDUE UNIVERSITY" over a planter. Bollards line the curb, with a "DROP OFF ONLY" lane marking, black picket fences on the airside line, lot lights and parked cars (instanced).
+- **Budget:** 23.3k tris near, 82 far, 13 draws, about 76 cars. All textures are canvas-generated apart from the shared brick (below).
+- **Gaps:**
+  - No interiors; parallax glass only.
+  - The TERM roof plant is simplified.
+  - The airside apron gate and jet bridge area of the AET is plain; the AET airside (south) face is modelled from the ortho and the render, not from a photo.
+
+Shots: [south facade](shots/airport/term-south.jpg), [sign wall](shots/airport/term-signwall.jpg), [entrance](shots/airport/term-entrance.jpg), [curb and parking](shots/airport/term-curb.jpg), [TERM landside](shots/airport/term-landside.jpg).
+
+## airport-tower
+
+**What it is:** today's air traffic control tower, not the 1940s cab. That cab, which once sat on the historic terminal, no longer exists. **Centre:** about (−1636, 1392). **View:** (−1585, 1345). Replaces way/301915047.
+
+- **Tower:** a white precast panel shaft (3 m panel joints, stair windows), a catwalk with rails, and an octagonal cab with outward-raked dark glazing, white fascia, a roof rail, masts, a radome and an obstruction light.
+- **Base building:** a flat-roofed link round the shaft foot, and a hip-roofed block set at 45° with lap siding, shutters, dark shingles and a front gable with warm wall lights on the apron side.
+- **Staff lot:** to the north-west, with lights and cars.
+- **Budget:** 3.3k tris near, 108 far, 11 draws.
+- **Gaps:**
+  - No cab interior consoles.
+  - The drive from the staff lot to the service road is approximate.
+
+Shots: [eye level, with hangar](shots/airport/tower-eye.jpg), [close at dusk](shots/airport/tower-close.jpg).
+
 ## Assets
 
 | Asset | Source | Author | Licence |
@@ -76,3 +104,10 @@ Shots: [aerial](shots/airport/af-aerial.jpg), [threshold 10](shots/airport/af-th
 | Ortho imagery (measurement, field mask) | IGIO / IndianaMap 2023 statewide orthoimagery | State of Indiana | public domain / CC0 |
 | `det-concrete.jpg` | https://ambientcg.com/view?id=Concrete042A | ambientCG (Lennart Demes) | CC0 |
 | `det-asphalt.jpg` | https://ambientcg.com/view?id=Asphalt026C | ambientCG (Lennart Demes) | CC0 |
+| `airport-common/brick-c.jpg`, `brick-n.jpg` | https://ambientcg.com/view?id=Bricks085 (recoloured/resized) | ambientCG | CC0 |
+| `airport-common/corr-n.jpg` | https://ambientcg.com/view?id=CorrugatedSteel005 (normal map, resized) | ambientCG | CC0 |
+| Canvas textures (signs, glass, glass block, ribbed metal, plaques) | generated in code | own work | own work |
+| Terminal reference photos (`reference/alt/airport-terminal/`, 19 files) | purdue.edu airport/newsroom pages; listed per file in `sources.txt` | Purdue University (incl. Kelsey Lefever) | unknown (needs-clearance) |
+| Terminal reference photos (Flickr) | flickr.com/photos/144923468@N08, flickr.com/photos/nina_pix; listed in `sources.txt` | Danielator36, Nina Haghighi | All Rights Reserved (needs-clearance) |
+| Tower reference photos (`reference/alt/airport-tower/`, 9 files) | purdue.edu airport pages + Flickr; listed in `sources.txt` | Purdue University; Danielator36 | unknown / All Rights Reserved (needs-clearance) |
+| Niswonger, SimCenter, hangar reference photos (`reference/alt/airport-*/`) | listed per file in each `sources.txt` | Purdue University and others | mostly needs-clearance |

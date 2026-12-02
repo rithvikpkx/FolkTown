@@ -8,8 +8,8 @@ Tooling: `tools/alt-athletics/world-shots.mjs` renders in-game poses from `tools
 
 | Building | Module id | World centre | State |
 |---|---|---|---|
-| Ross-Ade Stadium | `ross-ade` | (−368.1, −793.2) | hero built, round 2 |
-| Mackey Arena | `mackey` | (−178.1, −671.3) | existing module, upgrade queued |
+| Ross-Ade Stadium | `ross-ade` | (−368.1, −793.2) | hero built, round 3 |
+| Mackey Arena | `mackey` | (−178.1, −671.3) | existing module, round 1 (dome, view) |
 | Brees Academic Center | | (−223, −767) | queued |
 | Kozuch / Mollenkopf | | (−223, −912) | queued |
 | Holloway Gymnasium | | (−161, −693) | queued |
@@ -25,7 +25,19 @@ References: `reference/alt/ross-ade/` (Commons c034, c036, c038, ross-01; purdue
 
 Rounds: 1 (predecessor) massing, bowl rows, tower position against the c036 aerial; 2 in-game shots `ath-r1` (aerial, top, NE interior, gate, tower, east exterior) confirm bowl, markings, board and tower read correctly.
 
-Gaps so far: far LOD tower is a plain box; board back plain; east terrain lip under the light columns; north gate canopies read dark; approach plazas and stairs from the Mackey side still basic; no photos of the tower's west face.
+Round 3 (`ath-r2` to `ath-r4`, after the coordinator's critique): seat sections now gold and charcoal blocks with aisle breaks, row shading and gold nosing; a black 1.5 m wall round the field (with solids); the West Tower's suite levels are dark blue grey glass ribbons with a white top band carrying PURDUE UNIVERSITY and ROSS-ADE STADIUM wordmarks on the field face; the west face is charcoal vertical metal with the stacked ROSS-ADE STADIUM wordmark over the charcoal Motion P with white keyline and grey outer band (as in p15); concourse buildings got brick piers, door banks, canopies and GATE / TICKETS signs; the far LOD tower and concourse buildings now read red brick and charcoal, not cream. Side-by-sides: `ra-sbs-bowl` (p14), `ra-sbs-tower` (p15), `ra-sbs-air` (Commons c036, pose `ra-air-c036`).
+
+The uphill: the real climb is the John R. Wooden Drive cycleway north of Mackey, from about 2.6 m at (−236, −646) to 14.4 m at (−300, −880) on the 3DEP terrain, steepest (about 11 %) between z −726 and −765. Northwestern Ave is nearly flat (2.3 to 4.4 m); Steven Beering Dr climbs 5 m between z −674 and −715 and reaches 14.9 m at z −960. Poses `wooden-up`, `wooden-down`, `beering-up`, `nw-ave`; `ath-uphill-wooden.jpg` looks back down the hill past the Boilermaker statue to Mackey. Slayter Hill is at about (−760, −550), outside the athletics area, so it is for the world / context team.
+
+Gaps so far: board back plain; east light rack should be a lattice truss; approach plazas and stairs along the Wooden Dr climb still basic; tower south end face still pale.
+
+## Mackey Arena (`mackey.js`)
+
+Round 1: dome toned to pale bronze to match the Commons photos; fast travel `view` at the SW plaza facing the Burke entrance (`mk-view`). Further upgrade (SW entrance recess, Holloway massing, slope plinths) queued.
+
+## Shots (`docs/alt/shots/athletics/`)
+
+`ra-sbs-bowl.jpg`, `ra-sbs-tower.jpg`, `ra-sbs-air.jpg` (photo left, game right), `ath-air.jpg` (aerial over Mackey toward Ross-Ade), `ath-uphill-wooden.jpg` (the Wooden Dr climb), `mk-view.jpg` (Mackey fast travel view).
 
 ## Assets
 

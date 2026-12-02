@@ -263,7 +263,7 @@ export async function buildHifi(G, zone, { walk = false } = {}) {
 
   // arenas (shooter) + viewpoints
   const arena = walk ? null : createArenas(G, nav);
-  const vp = installViewpoints(G, hot, nav, { walk, onTravel: (x, z) => arena && arena.moveTo(x, z) });
+  const vp = installViewpoints(G, hot, nav, { walk, zone, onTravel: (x, z) => arena && arena.moveTo(x, z) });
   const s0 = zone.spawns[0] || { x: 8, z: 0, yaw: -Math.PI / 2 };
   const start = vp.start ? { x: vp.start.x, z: vp.start.z, yaw: vp.start.yaw } : { x: s0.x, z: s0.z, yaw: s0.yaw || 0 };
   if (vp.start && arena) arena.moveTo(start.x, start.z);

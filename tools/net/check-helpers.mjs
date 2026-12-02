@@ -139,11 +139,14 @@ export function dropSummary(samples, restoreAt) {
  * - t: ms after joining;
  * - rtt: NetStats' rttMs; panel: the net panel's RTT, ms. Either is null (or NaN) while unknown,
  *   closed or a dash;
- * - left: the join pongs still due; late: rttMs holds a pong handled late (ServerClock's
- *   joinPongsLeft and rttSeedLate; null when unknown).
+ * - left: the join pongs still due; late: rttMs holds only pongs handled late (ServerClock's
+ *   `joinPongsDue` and `rttSeedIsLate`; null when unknown).
  *
  * While join pongs are due, rttMs is the lowest of those in so far, so one held up by a
- * main-thread stall shows until the next arrives. The summary gives:
+ * main-thread stall shows until the next arrives. The clock's seed also takes the two regular
+ * pongs after them; they can only lower rttMs, never below the true round trip.
+ *
+ * The summary gives:
  * - the first rtt known, when, and whether it was late;
  * - the readings while join pongs were due: rtt's, and the panel's up to one refresh
  *   (`o.refreshMs`, 250) after the last came in;

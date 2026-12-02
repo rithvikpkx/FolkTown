@@ -19,7 +19,8 @@
  *   is near the lag (from when the join pongs are in, within 2 s of joining), the p99 correction
  *   while moving is under 0.25 m and a hit registers. What showed while the join pongs came in
  *   is reported, not judged: until the last is in, rttMs is the lowest so far, so one held up by
- *   a main-thread stall shows until the next arrives.
+ *   a main-thread stall shows until the next arrives. The clock's seed also takes the two regular
+ *   pongs after the join pongs; they can only lower rttMs, never below the true round trip.
  * - drop: a tab connects through a local TCP relay; a second tab watches the room. The first
  *   attacks bots (never the watcher) until it scores an elimination, so the score it must come
  *   back to isn't 0. Then its network is cut for 5 s: first with DevTools' offline mode; if the
@@ -395,10 +396,11 @@ function pageLagSampler() {
  * Set before the lag case's join. Once online.js is seated (`window.__net.phase` turns 'joined' in
  * the task that also binds F3), it opens the net panel with F3, then for `windowMs` reads every
  * 50 ms the round trip this tab shows: NetStats' rttMs (the panel's source), the panel's text,
- * and the clock's join pongs still due and whether rttMs holds a pong handled late. The readings,
- * `{ t, rtt, panel, left, late }` with t in ms after joining, land in `window.__early`. The poll
- * stops `windowMs` after the seat, and `joinMs + windowMs` after this call at the latest, so a tab
- * that is never seated stops too; either way `done` turns true.
+ * and ServerClock's `joinPongsDue` (the join pongs still due) and `rttSeedIsLate` (rttMs holds
+ * only pongs handled late). The readings, `{ t, rtt, panel, left, late }` with t in ms after
+ * joining, land in `window.__early`. The poll stops `windowMs` after the seat, and
+ * `joinMs + windowMs` after this call at the latest, so a tab that is never seated stops too;
+ * either way `done` turns true.
  */
 function pageEarlyRtt(windowMs, joinMs) {
   const E = { samples: [], done: false };
@@ -433,8 +435,8 @@ function pageEarlyRtt(windowMs, joinMs) {
       t: Math.round(t),
       rtt: Number.isFinite(rtt) ? rtt : null,
       panel: panel && !panel.hidden ? panel.textContent : null,
-      left: typeof clock?.joinPongsLeft === 'number' ? clock.joinPongsLeft : null,
-      late: typeof clock?.rttSeedLate === 'boolean' ? clock.rttSeedLate : null,
+      left: typeof clock?.joinPongsDue === 'number' ? clock.joinPongsDue : null,
+      late: typeof clock?.rttSeedIsLate === 'boolean' ? clock.rttSeedIsLate : null,
     });
     if (t >= windowMs) stop();
   }, 50);

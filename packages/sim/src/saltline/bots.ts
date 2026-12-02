@@ -9,6 +9,7 @@
  *   steers every tick in between from the latest plan.
  * - Perception: `BotWorld.lineOfSight` from the bot's eye to an opponent's eye, within a sight range
  *   and view cone; hearing reads opponents' `weapon.sinceAttack`; damage reveals the attacker.
+ *   Protected players (spawn protection) are never targets.
  * - Behaviour, as the original: roam on the nav grid, investigate sounds and damage, engage a target
  *   that stays in sight for the reaction time (move to a firing position, aim, raise, attack in
  *   bursts, strafe between bursts, relocate), search where the target was last seen. A
@@ -832,12 +833,10 @@ export class Bot {
   private sense(view: BotView): void {
     this.los = false;
     const cur = this.target;
-    if (cur >= 0) {
-      const p = view.player(cur);
-      if (p?.alive && this.isOpponent(view, cur) && this.inView(p) && this.lineTo(view, p)) {
-        this.los = true;
-        return;
-      }
+    const p = this.targetPlayer(view);
+    if (p && this.inView(p) && this.lineTo(view, p)) {
+      this.los = true;
+      return;
     }
     const n = this.nearest(view, cur);
     for (let i = 0; i < n; i++) {
@@ -1572,11 +1571,17 @@ export class Bot {
   // -------------------------------------------------------------------------------------------
   // Helpers
 
+  /**
+   * The target's player while it can be attacked: in play, an opponent and not protected. A
+   * protected target counts as out of play, as the original's dead player: an engaged bot stops
+   * attacking and searches, looks for another target meanwhile, and takes this one back once its
+   * protection ends.
+   */
   private targetPlayer(view: BotView): Readonly<PlayerState> | null {
     const s = this.target;
     if (s < 0 || s === this.slot) return null;
     const p = view.player(s);
-    return p?.alive && this.isOpponent(view, s) ? p : null;
+    return p?.alive && !p.invulnerable && this.isOpponent(view, s) ? p : null;
   }
 
   private isOpponent(view: BotView, slot: number): boolean {

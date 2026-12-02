@@ -505,6 +505,88 @@ describe('bots: sight and attacks', () => {
   });
 });
 
+describe('bots: spawn protection', () => {
+  it('drops a target that becomes protected, holds fire, and takes it back after', () => {
+    const room = new Arena();
+    const bot = room.addBot(0, 0, 0); // facing -z
+    const target = room.add(0, -14, 0); // 14 m ahead, in the open
+    let atProtected = 0;
+    room.onAttack = (slot) => {
+      if (slot === bot.slot && room.p(target).invulnerable) atProtected++;
+    };
+    room.run(10 * S, () => (room.attacks[bot.slot] as number) > 0);
+    expect(bot.mode).toBe(BotMode.ENGAGE);
+    expect(bot.target).toBe(target);
+    // Protected, as after a respawn: no more attacks, and out of ENGAGE at the bot's next plan.
+    room.p(target).invulnerable = true;
+    const before = room.attacks[bot.slot] as number;
+    const protectedAt = room.tick;
+    let leftAt = -1;
+    room.run(2 * S, () => {
+      if (leftAt < 0 && bot.mode !== BotMode.ENGAGE) leftAt = room.tick - protectedAt;
+      return false;
+    });
+    expect(atProtected).toBe(0);
+    expect(room.attacks[bot.slot]).toBe(before);
+    expect(leftAt).toBeGreaterThan(0);
+    expect(leftAt).toBeLessThanOrEqual(bot.every);
+    expect(bot.mode).not.toBe(BotMode.ENGAGE);
+    // Protection over: the same target again, engaged at once and attacked.
+    room.p(target).invulnerable = false;
+    const endedAt = room.tick;
+    let backAt = -1;
+    room.run(10 * S, () => {
+      if (backAt < 0 && bot.mode === BotMode.ENGAGE) backAt = room.tick - endedAt;
+      return (room.attacks[bot.slot] as number) > before;
+    });
+    const againAt = room.tick - endedAt;
+    console.info(
+      `protected target: left ENGAGE ${leftAt} ticks after protection began, re-engaged ` +
+        `${backAt} ticks after it ended, attacked again after ${againAt}`,
+    );
+    expect(bot.target).toBe(target);
+    expect(backAt).toBeGreaterThan(0);
+    expect(backAt).toBeLessThan(S / 2);
+    expect(room.attacks[bot.slot]).toBeGreaterThan(before);
+  });
+
+  it('turns on another opponent in view while its target is protected', () => {
+    const room = new Arena();
+    const bot = room.addBot(0, 0, 0); // facing -z
+    const near = room.add(0, -12, 0);
+    const far = room.add(9, -18, 0); // farther, also ahead
+    room.run(10 * S, () => (room.attacks[bot.slot] as number) > 0);
+    expect(bot.target).toBe(near);
+    room.p(near).invulnerable = true;
+    let atFar = 0;
+    let wrong = 0;
+    room.onAttack = (slot, a) => {
+      if (slot !== bot.slot) return;
+      if (bot.target === far && offAim(a, room.p(far)) < 0.2) atFar++;
+      else wrong++;
+    };
+    const protectedAt = room.tick;
+    let switchedAt = -1;
+    let engagedAt = -1;
+    room.run(10 * S, () => {
+      if (switchedAt < 0 && bot.target === far) switchedAt = room.tick - protectedAt;
+      if (engagedAt < 0 && switchedAt >= 0 && bot.mode === BotMode.ENGAGE) {
+        engagedAt = room.tick - protectedAt;
+      }
+      return atFar >= BOT_TUNE.burst;
+    });
+    console.info(
+      `protected target: switched to the other ${switchedAt} ticks after, engaged it after ` +
+        `${engagedAt}, ${atFar} attacks at it by tick ${room.tick - protectedAt}`,
+    );
+    expect(switchedAt).toBeGreaterThan(0);
+    expect(switchedAt).toBeLessThan(S / 2);
+    expect(engagedAt).toBeLessThan(S);
+    expect(wrong).toBe(0);
+    expect(atFar).toBeGreaterThanOrEqual(BOT_TUNE.burst);
+  });
+});
+
 describe('bots: roaming', () => {
   it('roams the arena on nav paths, replanning as it goes, inside the nav circle', () => {
     const r = 30;

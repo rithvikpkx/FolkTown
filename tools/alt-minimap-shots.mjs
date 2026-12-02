@@ -83,12 +83,22 @@ await withPage([], { uncapped: true }, async ({ send, ev, logs }) => {
       const bi = w.blds.findIndex((b) => b.name === name);
       if (bi < 0) { out.push({ name, missing: true }); continue; }
       const b = w.blds[bi];
-      mm.openBig(true); mm.big.x = b.c[0]; mm.big.z = b.c[1]; mm.big.half = 200; mm.update(0, true);
-      const r = mm.canvas.getBoundingClientRect(), h = mm.pick(r.width / 2, r.height / 2);
-      const ok = h && h.bi === bi && mm.travelTo(h.bi);
+      // the centroid of a winged / U-shaped hall can fall in its courtyard: also try points between ring vertices
+      const tries = [b.c], P = b.poly || [];
+      for (let k = 2; k < P.length; k++) tries.push([(P[0][0] + P[k][0] + P[k - 1][0]) / 3, (P[0][1] + P[k][1] + P[k - 1][1]) / 3]);
+      let h = null;
+      mm.openBig(true);
+      for (const [tx, tz] of tries.slice(0, 40)) {
+        mm.big.x = tx; mm.big.z = tz; mm.big.half = 200; mm.update(0, true);
+        const r = mm.canvas.getBoundingClientRect();
+        h = mm.pick(r.width / 2, r.height / 2);
+        if (h && w.blds[h.bi] && w.blds[h.bi].name === name) break;
+      }
+      const hit = !!(h && w.blds[h.bi] && w.blds[h.bi].name === name);
+      const ok = hit && mm.travelTo(h.bi);
       mm.openBig(false);
       const p = G.player.pos;
-      out.push({ name, picked: h && h.bi === bi, travelled: !!ok, dist: +Math.hypot(p.x - b.c[0], p.z - b.c[1]).toFixed(1), y: +p.y.toFixed(2) });
+      out.push({ name, picked: hit, travelled: !!ok, dist: +Math.hypot(p.x - b.c[0], p.z - b.c[1]).toFixed(1), y: +p.y.toFixed(2) });
     }
     return out;
   })()`);

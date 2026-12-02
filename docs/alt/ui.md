@@ -143,6 +143,11 @@ listed entry is skipped). While flying, T offers aerial views of every place (En
 eight aerial overviews start in fly mode (Y lands). Test: `tools/alt-travel-test.mjs` (also `MODE=walk`): every entry
 walkable, proper names, no duplicates.
 
+Name resolution for a module: its `view.label`, else the viewpoints.json TABLE, else `LABEL_OF`, else the PLACES entry with
+the same id (so a hero module that replaces a context place, e.g. `ross-ade`, `hillenbrand`, `wiley-dining`, keeps the
+place's full name and category), else the named zone footprint under or nearest its centre, else the id (2–4 letter
+ids read as building codes, e.g. `MSEE`). Teams can skip all of this by giving their `view` a `label`.
+
 ## Assets
 
 No external assets used so far.

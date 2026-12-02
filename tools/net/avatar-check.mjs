@@ -48,8 +48,8 @@ export const TINT_MATERIAL = 'tint';
 export const FAR_SUFFIX = '_far';
 /** Socket node name -> the bone it must sit under. */
 export const SOCKETS = Object.freeze({ hand_r: 'RightHand', head: 'Head' });
-/** Texture formats the contract allows (as named by `sniffImage`). */
-export const TEXTURE_FORMATS = Object.freeze(['WebP', 'KTX2']);
+/** Texture formats the contract allows (as named by `sniffImage`). The game has no KTX2 decoder. */
+export const TEXTURE_FORMATS = Object.freeze(['WebP']);
 
 export const REQUIRED_CLIPS = Object.freeze([
   'idle',
@@ -93,10 +93,11 @@ export const REQUIRED_BONES = Object.freeze([
 export const MIXAMO_PREFIX = /^mixamorig\d*:?/;
 
 const DRACO = 'KHR_draco_mesh_compression';
-/** Required extensions the game's GLTFLoader can satisfy (meshopt and KTX2 need its decoders). */
+const BASISU = 'KHR_texture_basisu';
+const NO_KTX2 = 'The game has no KTX2 decoder. Export the atlas as WebP instead.';
+/** Required extensions the game's GLTFLoader can satisfy (it sets the meshopt decoder). */
 const LOADABLE_REQUIRED = new Set([
   'EXT_texture_webp',
-  'KHR_texture_basisu',
   'EXT_meshopt_compression',
   'KHR_mesh_quantization',
   'KHR_texture_transform',
@@ -109,7 +110,7 @@ const IDENTITY = Object.freeze([1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1])
 const ROWS = [
   ['file', 'File: GLB, at most 2 MB'],
   ['extensions', 'Extensions the game can load'],
-  ['texture', 'One texture atlas, <= 1024, WebP/KTX2'],
+  ['texture', 'One texture atlas, <= 1024, WebP'],
   ['skeleton', 'One skeleton, at most 64 bones'],
   ['bones', 'Mixamo bone names'],
   ['height', 'Height 1.80 m (1.71 to 1.89)'],
@@ -303,7 +304,9 @@ function checkExtensions(json, report, info) {
   const unknown = required.filter((name) => name !== DRACO && !LOADABLE_REQUIRED.has(name));
   if (unknown.length > 0) {
     problems.push(`requires ${unknown.join(', ')}`);
-    hint ??= 'The game cannot load these. Turn off the export options that add them.';
+    hint ??= unknown.includes(BASISU)
+      ? NO_KTX2
+      : 'The game cannot load these. Turn off the export options that add them.';
   }
   if (problems.length > 0) {
     report.fail('extensions', problems.join('; '), hint);
@@ -328,18 +331,21 @@ function checkTexture(root, report, info) {
   if (textures.length > 1) {
     const formats = new Set(textures.map((image) => image.format));
     const fallback = formats.has('WebP') && (formats.has('PNG') || formats.has('JPEG'));
-    report.fail(
-      'texture',
-      `${textures.length} textures: ${names.join(', ')}`,
-      fallback
-        ? 'Turn off "WebP fallback" in the Blender exporter: it adds a PNG or JPEG copy.'
-        : 'Bake everything into one base-colour atlas; drop normal, roughness and metal maps.',
-    );
+    let hint = 'Bake everything into one base-colour atlas; drop normal, roughness and metal maps.';
+    if (formats.has('KTX2')) hint = NO_KTX2;
+    else if (fallback) {
+      hint = 'Turn off "WebP fallback" in the Blender exporter: it adds a PNG or JPEG copy.';
+    }
+    report.fail('texture', `${textures.length} textures: ${names.join(', ')}`, hint);
     return;
   }
   const [image] = textures;
   if (!TEXTURE_FORMATS.includes(image.format)) {
-    report.fail('texture', `${names[0]}: not WebP or KTX2`, 'Set Images to WebP in the exporter.');
+    report.fail(
+      'texture',
+      `${names[0]}: not WebP`,
+      image.format === 'KTX2' ? NO_KTX2 : 'Set Images to WebP in the exporter.',
+    );
     return;
   }
   const side = LIMITS.maxTextureSide;

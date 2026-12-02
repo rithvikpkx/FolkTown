@@ -192,7 +192,19 @@ export function makeProbes(data, world, { probes = 20000, walks = 500, seed = 1 
     const h = rnd();
     const height = h < 0.5 ? 1.8 : h < 0.75 ? 1.15 : U(0.8, 2);
     const stepUp = rnd() < 0.85 ? 1 : 0;
-    rec(PROBE_MOVE, p.x, p.y, p.z, s * Math.cos(a), vy, s * Math.sin(a), pick(DTS), radius, height, stepUp);
+    rec(
+      PROBE_MOVE,
+      p.x,
+      p.y,
+      p.z,
+      s * Math.cos(a),
+      vy,
+      s * Math.sin(a),
+      pick(DTS),
+      radius,
+      height,
+      stepUp,
+    );
   }
   for (let i = 0; i < nRay; i++) {
     const p = point();
@@ -242,7 +254,20 @@ export function makeProbes(data, world, { probes = 20000, walks = 500, seed = 1 
     const s = U(2, 9);
     const a = U(0, 2 * Math.PI);
     const height = rnd() < 0.8 ? 1.8 : 1.15;
-    rec(PROBE_WALK, p.x, y, p.z, s * Math.cos(a), 0, s * Math.sin(a), 1 / 60, 0.32, height, 1, WALK_STEPS);
+    rec(
+      PROBE_WALK,
+      p.x,
+      y,
+      p.z,
+      s * Math.cos(a),
+      0,
+      s * Math.sin(a),
+      1 / 60,
+      0.32,
+      height,
+      1,
+      WALK_STEPS,
+    );
   }
   const ODD = [
     [Number.NaN, 0],
@@ -366,8 +391,11 @@ export function diffBakes(a, b) {
     out.push(`boxes: ${differ.length} of ${n} differ by index; first #${i}:`);
     out.push(`    ${boxKey(a.boxes[i])}`, `    ${boxKey(b.boxes[i])}`);
     const tags = {};
-    for (const k of differ) tags[a.boxes[k].tag || '(none)'] = (tags[a.boxes[k].tag || '(none)'] ?? 0) + 1;
-    const top = Object.entries(tags).sort((p, q) => q[1] - p[1]).slice(0, 8);
+    for (const k of differ)
+      tags[a.boxes[k].tag || '(none)'] = (tags[a.boxes[k].tag || '(none)'] ?? 0) + 1;
+    const top = Object.entries(tags)
+      .sort((p, q) => q[1] - p[1])
+      .slice(0, 8);
     out.push(`    differing tags: ${top.map(([t, c]) => `${t} ×${c}`).join(', ')}`);
     const sa = a.boxes.map(boxKey).sort();
     const sb = b.boxes.map(boxKey).sort();
@@ -377,7 +405,8 @@ export function diffBakes(a, b) {
 
   const ta = a.terrain;
   const tb = b.terrain;
-  if (!ta !== !tb) out.push(`terrain: ${ta ? 'present' : 'absent'} vs ${tb ? 'present' : 'absent'}`);
+  if (!ta !== !tb)
+    out.push(`terrain: ${ta ? 'present' : 'absent'} vs ${tb ? 'present' : 'absent'}`);
   else if (ta) {
     for (const k of ['x0', 'z0', 'dx', 'dz', 'nx', 'nz']) cmp(`terrain.${k}`, ta[k], tb[k]);
     // the range is only stored by the q16 encoding: compare it when both bakes carry one
@@ -422,7 +451,8 @@ export function diffBakes(a, b) {
     if (!na !== !nb) out.push(`nav: ${na ? 'present' : 'absent'} vs ${nb ? 'present' : 'absent'}`);
     else if (na) {
       for (const k of ['minX', 'minZ', 'cell', 'w', 'h']) cmp(`nav.${k}`, na[k], nb[k]);
-      for (const k of ['minX', 'minZ', 'maxX', 'maxZ']) cmp(`nav.zone.${k}`, na.zone[k], nb.zone[k]);
+      for (const k of ['minX', 'minZ', 'maxX', 'maxZ'])
+        cmp(`nav.zone.${k}`, na.zone[k], nb.zone[k]);
       if (na.blocked.length === nb.blocked.length) {
         let count = 0;
         let first = -1;
@@ -477,12 +507,15 @@ function readCommitted(required) {
     if (json.version !== BAKE_VERSION)
       problems.push(`version ${json.version}, expected ${BAKE_VERSION}`);
     if (json.sha256 !== sha256(raw)) problems.push('sha256 does not match the unzipped bytes');
-    if (json.sizes?.raw !== raw.length) problems.push(`sizes.raw ${json.sizes?.raw} ≠ ${raw.length}`);
+    if (json.sizes?.raw !== raw.length)
+      problems.push(`sizes.raw ${json.sizes?.raw} ≠ ${raw.length}`);
     if (json.sizes?.gz !== gz.length) problems.push(`sizes.gz ${json.sizes?.gz} ≠ ${gz.length}`);
     if (!Object.hasOwn(ENCODINGS, json.terrainEncoding))
       problems.push(`terrainEncoding ${json.terrainEncoding}`);
     else if (encodingName(raw) !== json.terrainEncoding)
-      problems.push(`terrainEncoding ${json.terrainEncoding} but the file holds ${encodingName(raw)}`);
+      problems.push(
+        `terrainEncoding ${json.terrainEncoding} but the file holds ${encodingName(raw)}`,
+      );
     const counts = bakeCounts(decodeBake(raw));
     if (JSON.stringify(counts) !== JSON.stringify(json.counts))
       problems.push(`counts ${JSON.stringify(json.counts)} ≠ ${JSON.stringify(counts)}`);
@@ -625,7 +658,9 @@ function printDiff(lines) {
 
 function warnLogs(n, logs) {
   if (!logs.length) return;
-  console.warn(`session ${n}: ${logs.length} console errors, first: ${logs.slice(0, 3).join(' | ')}`);
+  console.warn(
+    `session ${n}: ${logs.length} console errors, first: ${logs.slice(0, 3).join(' | ')}`,
+  );
 }
 
 async function main(opts) {
@@ -655,7 +690,8 @@ async function main(opts) {
   );
   const exportedEncoding = encodingName(s1.raw);
   const reencoded = encodeBake(data, { terrainEncoding: ENCODINGS[exportedEncoding] });
-  if (!sameBytes(reencoded, s1.raw)) fail('encodeBake(decodeBake(bytes)) does not give the bytes back');
+  if (!sameBytes(reencoded, s1.raw))
+    fail('encodeBake(decodeBake(bytes)) does not give the bytes back');
 
   if (opts.check) {
     const enc = committed.json.terrainEncoding;
@@ -691,7 +727,10 @@ async function main(opts) {
     });
   for (const v of variants) {
     const back = decodeBake(v.raw);
-    if (diffBakes(data, back).length || !sameBytes(encodeBake(back, { terrainEncoding: ENCODINGS[v.name] }), v.raw))
+    if (
+      diffBakes(data, back).length ||
+      !sameBytes(encodeBake(back, { terrainEncoding: ENCODINGS[v.name] }), v.raw)
+    )
       fail(`the ${v.name} encoding does not round-trip`);
   }
   const pick = variants.reduce((p, q) => (q.gz.length < p.gz.length ? q : p));
@@ -714,7 +753,9 @@ async function main(opts) {
     };
     writeFileSync(GZ_PATH, pick.gz);
     writeFileSync(JSON_PATH, `${JSON.stringify(json, null, 2)}\n`);
-    console.log(`wrote ${rel(GZ_PATH)} (${num(pick.gz.length)} B) and ${rel(JSON_PATH)}; sha256 ${sha}`);
+    console.log(
+      `wrote ${rel(GZ_PATH)} (${num(pick.gz.length)} B) and ${rel(JSON_PATH)}; sha256 ${sha}`,
+    );
   }
   if (!probeStats) console.warn('warning: no probes were run (--probes=0 --walks=0)');
   console.log(`done in ${secs(performance.now() - t0)}`);

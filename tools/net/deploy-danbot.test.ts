@@ -1,0 +1,702 @@
+/**
+ * Tests for tools/net/deploy-danbot.mjs against tools/net/helpers/fake-panel.mjs: whole deploys to
+ * fake AIO and Node.js servers (editable, locked and hidden startup variables, a console-only
+ * shell, Wings' crash detection, an old process that ignores `drain`), retries, the command line
+ * and the helpers. The fake runs the uploaded stub bundle as a real process, so /healthz answers
+ * come from whatever was deployed.
+ */
+import { execFileSync } from 'node:child_process';
+import { createHash, generateKeyPairSync } from 'node:crypto';
+import {
+  existsSync,
+  mkdirSync,
+  mkdtempSync,
+  readFileSync,
+  rmSync,
+  statSync,
+  writeFileSync,
+} from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { parseEnv } from 'node:util';
+import { gzipSync } from 'node:zlib';
+import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import {
+  allowedOrigins,
+  buildServerEnv,
+  checkCertPair,
+  checkCollisionFiles,
+  compareVersions,
+  DeployError,
+  main,
+  parseEnvText,
+  planLayout,
+  runDeploy,
+  upsertEnvFile,
+  versionFromBundle,
+} from './deploy-danbot.mjs';
+import { FAKE_CLOUDFLARE_RANGES, startFakePanel, stubServerSource } from './helpers/fake-panel.mjs';
+import { ACCEPT, USER_AGENT } from './pterodactyl.mjs';
+
+type FakePanel = Awaited<ReturnType<typeof startFakePanel>>;
+type FakeOptions = NonNullable<Parameters<typeof startFakePanel>[0]>;
+type StubOptions = Parameters<typeof stubServerSource>[0];
+type DeployOptions = NonNullable<Parameters<typeof runDeploy>[0]>;
+
+// Short waits, so a whole deploy takes a second or two.
+const TIMINGS = {
+  pollMs: 100,
+  statePollMs: 50,
+  drainWaitMs: 2000,
+  blindDrainMs: 300,
+  launchDelayMs: 50,
+  startWaitMs: 5000,
+  killWaitMs: 3000,
+  stopWaitMs: 3000,
+  forceAfterMs: 3000,
+  healthTimeoutMs: 15_000,
+  crashGraceMs: 1500,
+  healthRequestMs: 2000,
+  retryBaseMs: 5,
+};
+
+let work = '';
+let envFile = '';
+let collisionDir = '';
+let fake: FakePanel | null = null;
+let bundles = 0;
+
+beforeEach(() => {
+  work = mkdtempSync(join(tmpdir(), 'ft-deploy-test-'));
+  envFile = join(work, '.env.deploy');
+  collisionDir = join(work, 'hifi');
+  mkdirSync(collisionDir);
+  writeCollision(collisionDir);
+});
+
+afterEach(async () => {
+  await fake?.close();
+  fake = null;
+  rmSync(work, { recursive: true, force: true });
+});
+
+/** Small collision files in the bake's format: gzip, and JSON with the unzipped SHA-256. */
+function writeCollision(dir: string, meta: Record<string, unknown> = {}): void {
+  const raw = Buffer.from('FTCB test collision data. '.repeat(64));
+  writeFileSync(join(dir, 'collision.bin.gz'), gzipSync(raw));
+  const sha256 = createHash('sha256').update(raw).digest('hex');
+  const json = { format: 'FTCB', version: 1, sha256, sizes: { raw: raw.length }, ...meta };
+  writeFileSync(join(dir, 'collision.json'), JSON.stringify(json));
+}
+
+function writeBundle(stub: StubOptions): string {
+  bundles++;
+  const file = join(work, `bundle-${bundles}.mjs`);
+  writeFileSync(file, stubServerSource(stub));
+  return file;
+}
+
+/** Starts the fake and writes .env.deploy for it, as the setup script would. */
+async function startPanel(
+  opts: FakeOptions = {},
+  extra: Record<string, string> = {},
+): Promise<FakePanel> {
+  const panel = await startFakePanel(opts);
+  fake = panel;
+  const settings: Record<string, string> = {
+    DBH_PANEL_URL: panel.url,
+    DBH_API_KEY: panel.apiKey,
+    DBH_SERVER_ID: panel.serverId,
+    CLOUDFLARE_IPS_URL: panel.cloudflareIpsUrl,
+    ...extra,
+  };
+  for (const [key, value] of Object.entries(settings)) upsertEnvFile(envFile, key, value);
+  return panel;
+}
+
+/** Deploys a stub bundle; a failure carries the deploy's log and the server's console. */
+async function deploy(stub: StubOptions, opts: DeployOptions = {}) {
+  const logs: string[] = [];
+  const warnings: string[] = [];
+  try {
+    const result = await runDeploy({
+      envFile,
+      env: {},
+      bundle: writeBundle(stub),
+      collisionDir,
+      timings: TIMINGS,
+      log: (line: string) => logs.push(line),
+      warn: (line: string) => warnings.push(line),
+      ...opts,
+    });
+    return { result, logs, warnings, text: [...logs, ...warnings].join('\n') };
+  } catch (e) {
+    const err = e as Error;
+    err.message +=
+      `\n--- deploy log ---\n${[...logs, ...warnings].join('\n')}` +
+      `\n--- server console ---\n${fake?.consoleLines.join('\n')}`;
+    throw err;
+  }
+}
+
+async function healthOf(panel: FakePanel): Promise<{ version: string; node: string }> {
+  const res = await fetch(`http://127.0.0.1:${panel.gamePort}/healthz`);
+  return res.json();
+}
+
+function serverEnv(panel: FakePanel, path = '/.env'): Record<string, string> {
+  return parseEnvText(panel.readFile(path) ?? '');
+}
+
+function count(panel: FakePanel, method: string, suffix: string): number {
+  return panel.requests.filter((r) => r.method === method && r.path.endsWith(suffix)).length;
+}
+
+/** A command-line run's io, collecting what it prints. */
+function capture() {
+  const seen = { out: '', err: '' };
+  const io = {
+    stdout: { write: (s: string) => (seen.out += s) },
+    stderr: { write: (s: string) => (seen.err += s) },
+    env: {},
+    timings: TIMINGS,
+  };
+  return { io, seen };
+}
+
+/** A self-signed stand-in for a Cloudflare origin certificate, or null without openssl. */
+function makeCert(dir: string): { cert: string; key: string } | null {
+  const cert = join(dir, 'origin-cert.pem');
+  const key = join(dir, 'origin-key.pem');
+  try {
+    execFileSync(
+      'openssl',
+      [
+        'req',
+        '-x509',
+        '-newkey',
+        'rsa:2048',
+        '-nodes',
+        '-keyout',
+        key,
+        '-out',
+        cert,
+        '-days',
+        '90',
+        '-subj',
+        '/O=CloudFlare, Inc./OU=CloudFlare Origin CA/CN=example.test',
+        '-addext',
+        'subjectAltName=DNS:*.example.test,DNS:example.test',
+      ],
+      { stdio: 'ignore' },
+    );
+    return { cert, key };
+  } catch {
+    return null;
+  }
+}
+
+describe('deploy to an AIO server', () => {
+  it('sets STARTUP_CMD, uploads, writes .env and restarts; a redeploy drains and starts', async () => {
+    const panel = await startPanel({ type: 'aio' });
+    panel.power('start'); // a new AIO server sits at a bash prompt
+    await panel.waitForState('running');
+
+    const first = await deploy({ version: 'v1' });
+    expect(first.result).toMatchObject({
+      type: 'aio',
+      entry: 'server.mjs',
+      dir: '/',
+      action: 'restart',
+      version: 'v1',
+      url: `ws://127.0.0.1:${panel.gamePort}`,
+      healthUrl: `http://127.0.0.1:${panel.gamePort}/healthz`,
+    });
+    expect(panel.variableValue).toBe('node server.mjs');
+    expect(panel.listFiles()).toEqual([
+      '/.env',
+      '/collision.bin.gz',
+      '/collision.json',
+      '/server.mjs',
+    ]);
+    const env = serverEnv(panel);
+    expect(env.ALLOWED_ORIGINS.split(',')).toContain('https://folktown.rithvik.si');
+    expect(env.TRUSTED_PROXIES).toBeUndefined(); // nothing sits in front of a plain ws:// server
+    const token = parseEnvText(readFileSync(envFile, 'utf8')).METRICS_TOKEN;
+    expect(token).toMatch(/^[A-Za-z0-9_-]{32}$/);
+    expect(env.METRICS_TOKEN).toBe(token);
+    expect((await healthOf(panel)).version).toBe('v1');
+
+    const second = await deploy({ version: 'v2' });
+    expect(second.result).toMatchObject({ action: 'start', version: 'v2' });
+    expect(second.text).toMatch(/sent "drain"[\s\S]*stopped after/);
+    expect(serverEnv(panel).METRICS_TOKEN).toBe(token); // generated once, then reused
+    expect((await healthOf(panel)).version).toBe('v2');
+    expect(count(panel, 'PUT', '/startup/variable')).toBe(1); // already right the second time
+
+    // Every panel call has DBH's User-Agent, the API's Accept header and the key; the signed
+    // Wings URL gets no key. The key is never printed.
+    const api = panel.requests.filter((r) => r.path.startsWith('/api/client'));
+    expect(api.length).toBeGreaterThan(10);
+    for (const r of api) {
+      expect(r).toMatchObject({
+        userAgent: USER_AGENT,
+        accept: ACCEPT,
+        authorization: `Bearer ${panel.apiKey}`,
+      });
+    }
+    const uploads = panel.requests.filter((r) => r.path === '/upload/file');
+    expect(uploads).toHaveLength(2);
+    for (const r of uploads) expect(r).toMatchObject({ userAgent: 'DBH', authorization: '' });
+    expect(first.text + second.text).not.toContain(panel.apiKey);
+
+    const c = capture();
+    expect(await main(['health', '--env-file', envFile], c.io)).toBe(0);
+    expect(c.seen.out).toMatch(/^ok: version v2, Node v\d+/);
+  });
+
+  it('types the start command on a locked bash console, and again after a redeploy', async () => {
+    const panel = await startPanel({ type: 'aio', value: 'bash', locked: true });
+    panel.power('start');
+    await panel.waitForState('running');
+
+    const first = await deploy({ version: 'c1' });
+    expect(first.result).toMatchObject({ action: 'console', entry: 'server.mjs', dir: '/' });
+    expect(first.text).toContain('types "node server.mjs" on the console');
+    const second = await deploy({ version: 'c2' });
+    expect(second.result).toMatchObject({ action: 'console', version: 'c2' });
+    expect(count(panel, 'PUT', '/startup/variable')).toBe(0);
+    expect(panel.consoleLines.filter((l) => l === '> drain')).toHaveLength(2);
+    expect(panel.consoleLines.filter((l) => l === '> node server.mjs')).toHaveLength(2);
+    expect((await healthOf(panel)).version).toBe('c2');
+  });
+
+  it('reads a locked, hidden STARTUP_CMD from the rendered startup command', async () => {
+    const panel = await startPanel({
+      type: 'aio',
+      value: 'node server.mjs',
+      locked: true,
+      hidden: true,
+    });
+    const { result } = await deploy({ version: 'h1' });
+    expect(result).toMatchObject({ entry: 'server.mjs', action: 'start', version: 'h1' });
+    expect(count(panel, 'PUT', '/startup/variable')).toBe(0);
+  });
+
+  it('notices when Wings restarts the drained server by itself', async () => {
+    const panel = await startPanel({ type: 'aio', autoRestart: true });
+    await deploy({ version: 'a1' });
+    const { result, text } = await deploy({ version: 'a2' });
+    expect(result).toMatchObject({ action: 'auto-restart', version: 'a2' });
+    expect(text).toContain('started the new files by itself');
+    expect(count(panel, 'POST', '/power')).toBe(1); // only the first deploy's start
+    expect((await healthOf(panel)).version).toBe('a2');
+  });
+
+  it('kills and starts the server when the old process ignores drain and ^C', async () => {
+    const panel = await startPanel({ type: 'aio' });
+    await deploy({ version: 'i1', ignoreDrain: true });
+    const { result, text } = await deploy({ version: 'i2' });
+    expect(result).toMatchObject({ action: 'restart', version: 'i2' });
+    expect(text).toContain('forcing it: kill, then start (last resort)');
+    expect(panel.consoleLines).toContain('[Pterodactyl Daemon]: power kill');
+    expect((await healthOf(panel)).version).toBe('i2');
+  });
+
+  it('fails when the new build exits at startup', async () => {
+    await startPanel({ type: 'aio' });
+    await expect(deploy({ version: 'x1', crash: true })).rejects.toThrow(
+      /stopped instead of starting/,
+    );
+  });
+
+  it('fails when the new build runs on Node older than 20.12', async () => {
+    await startPanel({ type: 'aio' });
+    await expect(deploy({ version: 'o1', reportNode: 'v20.11.1' })).rejects.toThrow(
+      /runs on Node v20\.11\.1; it needs 20\.12\.0/,
+    );
+  });
+
+  it('retries rate limits and server errors', async () => {
+    const panel = await startPanel({
+      type: 'aio',
+      failures: [
+        { method: 'GET', path: '/startup', status: 429, times: 2, retryAfter: '0' },
+        { method: 'GET', path: '/files/upload', status: 502, times: 1 },
+      ],
+    });
+    const { result } = await deploy({ version: 'r1' });
+    expect(result.version).toBe('r1');
+    expect(count(panel, 'GET', '/startup')).toBe(3);
+    expect(count(panel, 'GET', '/files/upload')).toBe(2);
+  });
+});
+
+describe('deploy to a Node.js server', () => {
+  it('sets BOT_JS_FILE, writes package.json and points out a newer image', async () => {
+    const panel = await startPanel({ type: 'nodejs' });
+    const { result, warnings } = await deploy({ version: 'n1' });
+    expect(result).toMatchObject({
+      type: 'nodejs',
+      entry: 'server.mjs',
+      dir: '/',
+      action: 'start',
+    });
+    expect(panel.variableValue).toBe('server.mjs');
+    expect(JSON.parse(panel.readFile('/package.json') ?? '{}')).toMatchObject({
+      private: true,
+      type: 'module',
+    });
+    expect(warnings.join('\n')).toContain('The panel offers Node.js 24 (Node 24)');
+    expect((await healthOf(panel)).version).toBe('n1');
+  });
+
+  it('puts everything beside a locked BOT_JS_FILE', async () => {
+    const panel = await startPanel({ type: 'nodejs', value: 'bot/index.js', locked: true });
+    const { result, text } = await deploy({ version: 'n2' });
+    expect(result).toMatchObject({ entry: 'bot/index.js', dir: '/bot', action: 'start' });
+    expect(count(panel, 'PUT', '/startup/variable')).toBe(0);
+    expect(panel.listFiles()).toEqual([
+      '/bot/.env',
+      '/bot/collision.bin.gz',
+      '/bot/collision.json',
+      '/bot/index.js',
+      '/bot/package.json',
+      '/package.json',
+    ]);
+    expect(text).toContain('BOT_JS_FILE is locked to "bot/index.js"');
+    expect(serverEnv(panel, '/bot/.env').METRICS_TOKEN).toBeTruthy();
+    expect((await healthOf(panel)).version).toBe('n2');
+  });
+
+  it('keeps the current BOT_JS_FILE when the panel refuses to change it', async () => {
+    const panel = await startPanel({
+      type: 'nodejs',
+      failures: [{ method: 'PUT', path: '/startup/variable', status: 400 }],
+    });
+    const { result, warnings } = await deploy({ version: 'n3' });
+    expect(result).toMatchObject({ entry: 'index.js', dir: '/', action: 'start' });
+    expect(warnings.join('\n')).toContain("won't change BOT_JS_FILE");
+    expect(panel.variableValue).toBe('index.js');
+    expect(panel.listFiles()).toContain('/index.js');
+    expect((await healthOf(panel)).version).toBe('n3');
+  });
+});
+
+describe('deploy with an origin certificate', () => {
+  it('uploads it, trusts Cloudflare, and checks /healthz over pinned https', async (ctx) => {
+    const certs = makeCert(work);
+    if (!certs) return ctx.skip();
+    const panel = await startPanel(
+      { type: 'aio' },
+      {
+        GAME_SERVER_HOST: 'play.example.test',
+        ORIGIN_CERT_PATH: certs.cert,
+        ORIGIN_KEY_PATH: certs.key,
+      },
+    );
+    const { result, text } = await deploy({ version: 't1' }, { direct: true });
+    expect(result).toMatchObject({
+      url: 'wss://play.example.test',
+      healthUrl: `https://127.0.0.1:${panel.gamePort}/healthz`,
+      version: 't1',
+    });
+    const env = serverEnv(panel);
+    expect(env).toMatchObject({ TLS_CERT_FILE: 'origin-cert.pem', TLS_KEY_FILE: 'origin-key.pem' });
+    expect(env.TRUSTED_PROXIES.split(',')).toEqual([
+      ...FAKE_CLOUDFLARE_RANGES.ipv4,
+      ...FAKE_CLOUDFLARE_RANGES.ipv6,
+    ]);
+    expect(env.ALLOWED_ORIGINS.split(',').slice(0, 2)).toEqual([
+      'https://example.test',
+      'https://www.example.test',
+    ]);
+    expect(panel.readFile('/origin-key.pem')).toBe(readFileSync(certs.key, 'utf8'));
+    expect(text).not.toContain('PRIVATE KEY');
+
+    const c = capture();
+    const args = ['cert-check', '--cert', certs.cert, '--key', certs.key, '--host'];
+    expect(await main([...args, 'play.example.test'], c.io)).toBe(0);
+    expect(c.seen.out).toMatch(/^ok: covers DNS:\*\.example\.test, DNS:example\.test/);
+    const bad = capture();
+    expect(await main([...args, 'play.other.test'], bad.io)).toBe(1);
+    expect(bad.seen.out).toContain("doesn't cover play.other.test");
+  });
+});
+
+describe('command line', () => {
+  it('fails clearly on a wrong API key, without printing it', async () => {
+    const wrongKey = 'ptlc_WrongKeyForTests9876543210zyxwvutsrqponmlkjih';
+    const panel = await startPanel({ type: 'aio' }, { DBH_API_KEY: wrongKey });
+    const c = capture();
+    const bundle = writeBundle({ version: 'k1' });
+    const code = await main(
+      ['--bundle', bundle, '--collision-dir', collisionDir, '--env-file', envFile],
+      c.io,
+    );
+    expect(code).toBe(1);
+    expect(c.seen.err).toContain('rejected the API key (401)');
+    expect(c.seen.out + c.seen.err).not.toContain(wrongKey);
+    expect(c.seen.out + c.seen.err).not.toContain(panel.apiKey);
+  });
+
+  it('--dry-run prints each request and sends nothing', async () => {
+    const noNetwork = () => {
+      throw new Error('the dry run used the network');
+    };
+    for (const type of ['aio', 'nodejs']) {
+      const c = capture();
+      const bundle = writeBundle({ version: 'd1' });
+      const code = await main(
+        ['--dry-run', '--bundle', bundle, '--collision-dir', collisionDir, '--type', type].concat([
+          '--env-file',
+          envFile,
+        ]),
+        { ...c.io, fetch: noNetwork },
+      );
+      expect(code, c.seen.err).toBe(0);
+      const out = c.seen.out;
+      expect(out).toContain('→ GET https://panel.danbot.host/api/client/servers/xxxxxxxx');
+      expect(out).toMatch(/→ PUT \S+\/startup\/variable/);
+      expect(out).toMatch(/→ POST \S+ multipart into \/: server\.mjs/);
+      expect(out).toMatch(/→ POST \S+\/files\/write\?file=%2F\.env \(\d+ bytes, contents hidden\)/);
+      expect(out).toContain('Dry run done: nothing was sent.');
+      if (type === 'nodejs') expect(out).toContain('files/write?file=%2Fpackage.json');
+    }
+    // With no bundle, collision files or settings at all, it still runs, on placeholders.
+    const c = capture();
+    const missing = join(work, 'missing');
+    const code = await main(
+      ['--dry-run', '--bundle', join(missing, 'server.mjs'), '--collision-dir', missing].concat([
+        '--env-file',
+        envFile,
+      ]),
+      { ...c.io, fetch: noNetwork },
+    );
+    expect(code, c.seen.err).toBe(0);
+    expect(c.seen.err).toContain('the dry run uploads a placeholder');
+    expect(existsSync(envFile)).toBe(false); // no METRICS_TOKEN saved
+  });
+
+  it('check, get, info and configure answer from the panel', async () => {
+    const panel = await startPanel({ type: 'nodejs' });
+    const run = async (...args: string[]) => {
+      const c = capture();
+      const code = await main([...args, '--env-file', envFile], c.io);
+      return { code, ...c.seen };
+    };
+    expect(await run('check')).toMatchObject({
+      code: 0,
+      out: `ok: "fake nodejs server" (${panel.serverId}) on node fake-node-1, offline\n`,
+    });
+    expect(await run('get', 'ws-url')).toMatchObject({
+      code: 0,
+      out: `ws://127.0.0.1:${panel.gamePort}\n`,
+    });
+    expect(await run('get', 'type')).toMatchObject({ code: 0, out: 'nodejs\n' });
+    expect(await run('get', 'port')).toMatchObject({ code: 0, out: `${panel.gamePort}\n` });
+    expect((await run('info')).out).toContain('limits:  RAM 2048 MB, CPU 200 %, disk 10240 MB');
+
+    const pending = await run('configure', '--check');
+    expect(pending.code).toBe(1);
+    expect(pending.out).toContain('change: BOT_JS_FILE from "index.js" to "server.mjs"');
+    expect(pending.out).toContain('to ghcr.io/parkervcp/yolks:nodejs_24 (Node.js 24)');
+    expect(panel.variableValue).toBe('index.js');
+
+    expect((await run('configure')).code).toBe(0);
+    expect(panel.variableValue).toBe('server.mjs');
+    expect(panel.image).toBe('ghcr.io/parkervcp/yolks:nodejs_24');
+    expect(await run('configure', '--check')).toMatchObject({
+      code: 0,
+      out: 'ok: the startup settings are already right\n',
+    });
+  });
+
+  it('configure skips an image DBH staff pinned', async () => {
+    const panel = await startPanel({ type: 'nodejs', value: 'server.mjs', imagePinned: true });
+    const c = capture();
+    expect(await main(['configure', '--env-file', envFile], c.io)).toBe(0);
+    expect(c.seen.out).toContain('skipped: DBH staff pinned the image');
+    expect(panel.image).toBe('ghcr.io/parkervcp/yolks:nodejs_20');
+  });
+
+  it('check explains a server ID the key cannot see', async () => {
+    await startPanel({ type: 'aio' }, { DBH_SERVER_ID: 'deadbeef' });
+    const c = capture();
+    expect(await main(['check', '--env-file', envFile], c.io)).toBe(1);
+    expect(c.seen.err).toContain(
+      "The API key works (account owner), but server deadbeef isn't on that account",
+    );
+  });
+
+  it('parses server IDs and rejects bad arguments', async () => {
+    const c = capture();
+    expect(await main(['parse-id', 'https://panel.danbot.host/server/1A2B3C4D/files'], c.io)).toBe(
+      0,
+    );
+    expect(c.seen.out).toBe('1a2b3c4d\n');
+    expect(await main(['parse-id', 'https://panel.danbot.host/'], capture().io)).toBe(1);
+    expect(await main(['bogus'], capture().io)).toBe(2);
+    expect(await main(['get'], capture().io)).toBe(2);
+    expect(await main(['--nope'], capture().io)).toBe(2);
+    expect(await main(['get', 'colour', '--env-file', envFile], capture().io)).toBe(2);
+    expect(await main(['--type', 'docker', '--dry-run'], capture().io)).toBe(2);
+  });
+});
+
+describe('helpers', () => {
+  it('round-trips .env.deploy values the way the setup script writes them', () => {
+    const file = join(work, 'round.env');
+    const values = {
+      A: "it's",
+      B: 'two words # not a comment',
+      C: 'a=b=c',
+      D: '$HOME `x` "q" \\n',
+      E: '',
+    };
+    for (const [key, value] of Object.entries(values)) upsertEnvFile(file, key, value);
+    upsertEnvFile(file, 'A', 'changed');
+    expect(parseEnvText(readFileSync(file, 'utf8'))).toEqual({ ...values, A: 'changed' });
+    expect(statSync(file).mode & 0o777).toBe(0o600);
+    expect(parseEnvText('export X="a\\nb"\n# note\nY=plain # trailing\n')).toEqual({
+      X: 'a\nb',
+      Y: 'plain',
+    });
+    expect(() => upsertEnvFile(file, 'BAD KEY', 'x')).toThrow();
+    expect(() => upsertEnvFile(file, 'F', 'two\nlines')).toThrow();
+  });
+
+  it('builds ALLOWED_ORIGINS from the play host, the defaults and extras', () => {
+    const list = allowedOrigins({
+      GAME_SERVER_HOST: 'play.example.test',
+      ALLOWED_ORIGINS_EXTRA: 'https://folktown-*-team.vercel.app',
+    });
+    expect(list.slice(0, 2)).toEqual(['https://example.test', 'https://www.example.test']);
+    expect(list).toContain('https://folktown.rithvik.si');
+    expect(list.at(-1)).toBe('https://folktown-*-team.vercel.app');
+    expect(allowedOrigins({ ALLOWED_ORIGINS: 'https://only.example/' })).toEqual([
+      'https://only.example',
+    ]);
+    expect(() => allowedOrigins({ ALLOWED_ORIGINS_EXTRA: 'https://x.example/path' })).toThrow(
+      DeployError,
+    );
+  });
+
+  it('writes a server .env that node:util parseEnv reads back', () => {
+    const none = buildServerEnv(
+      {
+        SERVER_ENV_BOT_FILL: '4',
+        SERVER_ENV_NOTE: "it's spaced",
+        SERVER_ENV_MOTD: 'two words',
+        EXTRA_TRUSTED_PROXIES: '10.0.0.0/8',
+      },
+      { route: 'none', cloudflareRanges: ['173.245.48.0/20'], metricsToken: 'tok-en_1' },
+    );
+    expect(none.keys).toEqual([
+      'ALLOWED_ORIGINS',
+      'TRUSTED_PROXIES',
+      'METRICS_TOKEN',
+      'BOT_FILL',
+      'NOTE',
+      'MOTD',
+    ]);
+    expect(parseEnv(none.text)).toEqual(Object.fromEntries(none.values));
+    expect(none.values.get('TRUSTED_PROXIES')).toBe('10.0.0.0/8'); // no Cloudflare on route none
+    const cf = buildServerEnv(
+      {},
+      { route: 'cloudflare', cloudflareRanges: ['173.245.48.0/20', '2400:cb00::/32'], tls: true },
+    );
+    expect(cf.values.get('TRUSTED_PROXIES')).toBe('173.245.48.0/20,2400:cb00::/32');
+    expect(cf.values.get('TLS_KEY_FILE')).toBe('origin-key.pem');
+    expect(parseEnv(cf.text)).toEqual(Object.fromEntries(cf.values));
+    expect(() => buildServerEnv({ EXTRA_TRUSTED_PROXIES: 'nope' }, { route: 'none' })).toThrow(
+      /aren't addresses/,
+    );
+  });
+
+  it('plans where the bundle goes for each startup setting', () => {
+    const aio = (value: string | undefined, editable = false) =>
+      planLayout({
+        type: 'aio',
+        variable: 'STARTUP_CMD',
+        value,
+        editable,
+        visible: true,
+        rules: '',
+      });
+    const node = (value: string | undefined, editable = false) =>
+      planLayout({
+        type: 'nodejs',
+        variable: 'BOT_JS_FILE',
+        value,
+        editable,
+        visible: true,
+        rules: '',
+      });
+    expect(aio('bash', true)).toMatchObject({
+      setVariable: { key: 'STARTUP_CMD', value: 'node server.mjs' },
+      launch: 'power',
+    });
+    expect(aio('node server.mjs', true).setVariable).toBeNull();
+    expect(aio('bash')).toMatchObject({ launch: 'console', launchCommand: 'node server.mjs' });
+    expect(aio('node app/main.js')).toMatchObject({
+      entry: 'app/main.js',
+      dir: '/app',
+      dirPackageJson: true,
+    });
+    expect(aio('npm start').packageJson).toMatchObject({ scripts: { start: 'node server.mjs' } });
+    expect(aio('node .').packageJson).toMatchObject({ main: 'server.mjs' });
+    expect(aio('bash start.sh').script).toEqual({
+      path: '/start.sh',
+      content: '#!/bin/bash\nexec node server.mjs\n',
+    });
+    expect(() => aio('python3 bot.py')).toThrow(DeployError);
+    expect(() => aio(undefined)).toThrow(/locked and hidden/);
+    expect(node('index.js', true).setVariable).toEqual({ key: 'BOT_JS_FILE', value: 'server.mjs' });
+    expect(node('/home/container/src/bot.js')).toMatchObject({
+      entry: 'src/bot.js',
+      dir: '/src',
+      dirPackageJson: true,
+    });
+    expect(node(undefined)).toMatchObject({ entry: 'index.js', dir: '/' });
+    expect(() => node('bot.py')).toThrow(/needs a \.mjs or \.js name/);
+    expect(() => node('../escape.js')).toThrow(DeployError);
+  });
+
+  it('checks the collision files against their JSON', () => {
+    const names = checkCollisionFiles(collisionDir).files.map((f: { name: string }) => f.name);
+    expect(names).toEqual(['collision.bin.gz', 'collision.json']);
+    writeCollision(collisionDir, { sha256: '0'.repeat(64) });
+    expect(() => checkCollisionFiles(collisionDir)).toThrow(/doesn't match collision\.json/);
+    writeCollision(collisionDir, { format: 'GLB' });
+    expect(() => checkCollisionFiles(collisionDir)).toThrow(/FTCB version 1/);
+    expect(() => checkCollisionFiles(join(work, 'nowhere'))).toThrow(/pnpm net:bake/);
+  });
+
+  it('reads build versions and compares Node versions', () => {
+    expect(versionFromBundle('const VERSION = "abc123-20261202";')).toBe('abc123-20261202');
+    expect(versionFromBundle('var VERSION = true ? "x1" : "dev";')).toBe('x1');
+    expect(versionFromBundle('nothing here')).toBeNull();
+    expect(compareVersions('v20.11.1', '20.12.0')).toBe(-1);
+    expect(compareVersions('v24.1.0', '20.12.0')).toBe(1);
+    expect(compareVersions('20.12.0', 'v20.12.0')).toBe(0);
+  });
+
+  it('checks an origin certificate and its key', (ctx) => {
+    const certs = makeCert(work);
+    if (!certs) return ctx.skip();
+    const certPem = readFileSync(certs.cert, 'utf8');
+    const keyPem = readFileSync(certs.key, 'utf8');
+    expect(checkCertPair(certPem, keyPem, 'play.example.test')).toMatchObject({
+      ok: true,
+      warnings: [],
+    });
+    const other = generateKeyPairSync('ec', { namedCurve: 'P-256' })
+      .privateKey.export({ type: 'pkcs8', format: 'pem' })
+      .toString();
+    expect(checkCertPair(certPem, other, 'play.example.test').problems).toContain(
+      "the key doesn't belong to the certificate",
+    );
+    expect(checkCertPair('not a cert', keyPem, 'play.example.test').ok).toBe(false);
+  });
+});

@@ -256,7 +256,9 @@ export async function startFakePanel(opts = {}) {
     let m = /^node\s+(\S+)$/.exec(value);
     if (m && (m[1] === '.' || m[1] === './')) {
       const pkg = fileJson('package.json');
-      return pkg ? { file: pkg.main ?? 'index.js' } : { error: "Cannot find module '/home/container'" };
+      return pkg
+        ? { file: pkg.main ?? 'index.js' }
+        : { error: "Cannot find module '/home/container'" };
     }
     if (m) return { file: m[1] };
     if (/^npm\s+(?:run\s+|run-script\s+)?start$/.test(value)) {
@@ -435,7 +437,10 @@ export async function startFakePanel(opts = {}) {
     if (url.pathname === '/client/v4/ips') {
       sendJson(res, 200, {
         success: true,
-        result: { ipv4_cidrs: FAKE_CLOUDFLARE_RANGES.ipv4, ipv6_cidrs: FAKE_CLOUDFLARE_RANGES.ipv6 },
+        result: {
+          ipv4_cidrs: FAKE_CLOUDFLARE_RANGES.ipv4,
+          ipv6_cidrs: FAKE_CLOUDFLARE_RANGES.ipv6,
+        },
       });
       return;
     }

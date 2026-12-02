@@ -595,7 +595,6 @@ describe('checkAvatar', () => {
         compress: true,
       },
     ],
-    ['with a KTX2 atlas', { images: ['ktx2'] }],
     [
       'when the skinned mesh node has a transform, which glTF ignores',
       { meshTranslation: [0, 0.5, 0] },
@@ -698,6 +697,19 @@ describe('checkAvatar', () => {
       detail: '2 textures: 64x64 WebP, 64x64 PNG',
     });
     expect(row(result, 'texture').hint).toMatch(/WebP fallback/);
+  });
+
+  it('fails a KTX2 atlas, which the game cannot decode', async () => {
+    const result = await check({ images: ['ktx2'] });
+    expect(failed(result), formatReport(result)).toEqual(['extensions', 'texture']);
+    expect(row(result, 'extensions')).toMatchObject({
+      detail: 'requires KHR_texture_basisu',
+      hint: expect.stringMatching(/no KTX2 decoder/),
+    });
+    expect(row(result, 'texture')).toMatchObject({
+      detail: '64x64 KTX2: not WebP',
+      hint: expect.stringMatching(/no KTX2 decoder/),
+    });
   });
 
   it('reports the size of a file over 2 MB', async () => {

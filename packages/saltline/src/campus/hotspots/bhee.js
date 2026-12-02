@@ -35,8 +35,8 @@ const RING = LRING.map(([a, b]) => fr.P(a, b));
 const C = fr.P(28, 49), FAR = 260;
 const KB = 1 / 1.22, KS = 1 / 1.5; // brick / stone uv scales
 // facade specs (heights above the mall grade, m): rows = [y0, y1, cols, rows, width]
-const MAIN = { base: 0.3, wt: [2.72, 3.05], pz: 3.05, cap: [11.7, 12.0], fr: [12.0, 13.4], mo: [13.4, 13.56], top: 15.45, cor: 15.85, eave: 16.15,
-  rows: [[0.55, 2.35, 2, 2, 1.72], [4.25, 7.0, 3, 4, 1.72], [8.7, 11.4, 3, 4, 1.72], [13.75, 15.3, 3, 2, 1.72]], fullFrieze: false };
+const MAIN = { base: 0.3, wt: [2.72, 3.05], pz: 3.05, cap: [11.7, 12.0], fr: [12.0, 13.4], mo: [13.4, 13.56], top: 15.4, cor: 15.88, eave: 16.6,
+  rows: [[0.55, 2.35, 2, 2, 1.72], [4.25, 7.0, 3, 4, 1.72], [8.7, 11.4, 3, 4, 1.72], [13.75, 15.2, 3, 2, 1.72]], fullFrieze: false };
 const W4S = { base: 0.3, wt: [2.72, 3.05], pz: 3.05, cap: [8.6, 8.9], fr: [8.9, 9.9], mo: [9.9, 10.05], top: 11.9, cor: 12.22, eave: 12.55,
   rows: [[0.55, 2.35, 2, 2, 1.72], [4.2, 7.9, 3, 4, 1.72], [10.3, 11.6, 3, 2, 1.72]], fullFrieze: true };
 
@@ -47,7 +47,7 @@ function louvreTex() {
 export async function build(G, zone) {
   const R = rng(1924);
   // ---------------------------------------------------------------- materials
-  const bt = brickTex({ seed: 3 }), b2 = brickTex({ seed: 8, flemish: false, base: [150, 74, 54], head: [120, 60, 44], vary: 22 });
+  const bt = brickTex({ seed: 3, vary: 44, head: [76, 38, 32] }), b2 = brickTex({ seed: 8, flemish: false, base: [150, 74, 54], head: [120, 60, 44], vary: 22 });
   const stoneMap = stoneTex({ seed: 5, base: [214, 207, 190] });
   const signT = textTex('MAX W AND MAILEEN BROWN FAMILY HALL', { font: '700 170px "Helvetica Neue", Arial, sans-serif', spacing: 18, incised: false, color: '#f4f2ee' });
   const incT = textTex('ELECTRICAL ENGINEERING', { font: '400 170px "Times New Roman", Georgia, serif', spacing: 150, incised: true });
@@ -60,14 +60,14 @@ export async function build(G, zone) {
     flat: std({ color: 0x3c3e41, roughness: 0.95 }), light: std({ color: 0xb9bbb9, roughness: 0.9 }), white: std({ color: 0xe9e9e4, roughness: 0.6 }),
     copper: std({ map: copperTex({ seed: 11 }), roughness: 0.6, metalness: 0.3 }), dentil: std({ map: copperTex({ seed: 12, dentil: true }), roughness: 0.6, metalness: 0.3 }),
     frame: std({ color: 0x1f2123, roughness: 0.5, metalness: 0.5 }),
-    glass: parallaxGlassMaterial({ room: [3.45, 4.4, 6], lit: 0.22, seed: 19, strength: 0.4, color: 0x2e363c, envMapIntensity: 0.8 }),
+    glass: parallaxGlassMaterial({ room: [3.45, 4.4, 6], lit: 0.12, seed: 19, strength: 0.4, color: 0x2e363c, envMapIntensity: 0.8 }),
     glassP: parallaxGlassMaterial({ room: [3.2, 4.6, 9], lit: 0.85, seed: 3, strength: 0.9 }),
     glassD: std({ color: 0x232a30, roughness: 0.1, metalness: 0.6 }),
     louvre: std({ map: louvreTex(), roughness: 0.6 }), door: std({ color: 0x3a3f44, roughness: 0.45, metalness: 0.55 }),
     metal: std({ color: 0x9a9d9e, roughness: 0.6, metalness: 0.4 }), black: std({ color: 0x151617, roughness: 0.45, metalness: 0.5 }),
     conc: std({ map: conc, color: 0xe2ded6, roughness: 0.92 }), mulch: std({ color: 0x3b2a1e, roughness: 1 }),
     shrub: std({ color: 0x35512a, roughness: 0.9 }), shrub2: std({ color: 0x4f6c34, roughness: 0.9 }), ever: std({ color: 0x1f3a22, roughness: 0.9 }), hydr: std({ color: 0xc9d6a4, roughness: 0.9 }),
-    sign: new MeshStandardMaterial({ map: signT, transparent: true, alphaTest: 0.4, roughness: 0.5, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 }),
+    sign: new MeshStandardMaterial({ map: signT, emissive: 0xffffff, emissiveMap: signT, emissiveIntensity: 0.35, transparent: true, alphaTest: 0.4, roughness: 0.5, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 }),
     inc: new MeshStandardMaterial({ map: incT, transparent: true, alphaTest: 0.25, roughness: 0.85, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 }),
   };
   const B = {}; for (const k of Object.keys(M)) B[k] = new Buf(M[k]);
@@ -157,11 +157,11 @@ export async function build(G, zone) {
     }
     band(B.stone, 0, 0.18, sp.mo[0], sp.mo[1], 0.18);
     band(B.dentil, 0, 0.38, sp.top, sp.cor + dy, 0.38, 1);
-    band(B.copper, 0, 0.8, sp.cor + dy, sp.eave, 0.8, 1);
+    band(B.copper, 0, 0.95, sp.cor + dy, sp.eave, 0.95, 1);
     if (entr) {
       const ca = cen(entr[0]), cb = cen(entr[entr.length - 1]);
       steps(f, ca - 1.7, cb + 1.7, 3, 1.5, 0.35, [ca - 1.45, ...entr.slice(1).map((i) => edge(i)), cb + 1.45]);
-      if (sign) textQuad(B.sign, f, (ca + cb) / 2, 8.6, 5.08, 5.56, 0.13);
+      if (sign) textQuad(B.sign, f, (ca + cb) / 2, 9.0, 5.04, 5.6, 0.13);
     }
     return { cen, edge, bw };
   }
@@ -195,7 +195,7 @@ export async function build(G, zone) {
   secondary(face(41, 16.5, 41, 44, W2), 0, 27.5, 7, MAIN.top, { rows: yard, eave: MAIN.eave });
   secondary(face(41, 44, 0, 44, W3), 0, 41, 7, MAIN.top, { rows: yard, eave: MAIN.eave });
   // U roof: one hip-on-flat over the whole U eave polygon (valleys at the inner corners)
-  const UE = [[-0.8, -0.8], [57.8, -0.8], [57.8, 70.2], [-0.8, 70.2], [-0.8, 43.2], [40.2, 43.2], [40.2, 17.3], [-0.8, 17.3]];
+  const UE = [[-1, -1], [58, -1], [58, 70.4], [-1, 70.4], [-1, 43], [40, 43], [40, 17.5], [-1, 17.5]];
   const uRoof = hipPoly(B.tile, B.flat, fr, UE, MAIN.eave, 18.6, { pitch: 0.46 });
   // rooftop mechanical (ortho): small boxes and vents on the flat tops
   for (const [a, b, wa, wb, h] of [[33, 7.5, 2.4, 1.8, 1.2], [52, 9, 1.4, 1.4, 0.8], [8, 8.5, 1.2, 1.2, 0.7], [48.5, 30, 2.2, 1.6, 1.1], [49, 52, 1.6, 1.6, 0.9], [20, 57, 2.6, 2, 1.3], [33, 60, 1.2, 1.2, 0.7], [46, 58, 1.2, 1.2, 0.7]])
@@ -262,7 +262,7 @@ export async function build(G, zone) {
   classical(face(6.2, 98.9, 6.2, 79.5, W4), W4S, { n: 4, cp: 2.5, ci: 6 });
   classical(face(43.4, 79.5, 43.4, 98.9, W4), W4S, { n: 4, cp: 2.5, ci: 7 });
   classical(face(6.2, 79.5, 43.4, 79.5, W4), W4S, { n: 9, cp: 2.5, skip: [[-0.2, -1, 22.1, 8.45]], ci: 8 });
-  const w4Roof = hipPoly(B.tile, B.flat, fr, [[5.45, 78.75], [44.15, 78.75], [44.15, 99.65], [5.45, 99.65]], W4S.eave, 15.0, { pitch: 0.46 });
+  const w4Roof = hipPoly(B.tile, B.flat, fr, [[5.2, 78.5], [44.4, 78.5], [44.4, 99.9], [5.2, 99.9]], W4S.eave, 15.0, { pitch: 0.46 });
   for (const [a, b] of [[18, 89], [32, 88]]) xBox(B.metal, rectL(a, a + 1.6, b, b + 1.4), w4Roof.top, w4Roof.top + 0.9, 0.5);
 
   // ---------------------------------------------------------------- site
@@ -327,7 +327,7 @@ export async function build(G, zone) {
   const bandF = (ring, y0, y1) => ring.forEach((A, i) => { const f = makeFace(A, ring[(i + 1) % ring.length], ring); fq(F.stone, f, 0, y0, f.L, y1, 0.06); });
   bandF(UO, 12.0, 13.56); bandF(W4, 8.9, 10.05);
   hipPoly(F.tile, F.flat, fr, UE, MAIN.eave, 18.6, { pitch: 0.46 });
-  hipPoly(F.tile, F.flat, fr, [[5.45, 78.75], [44.15, 78.75], [44.15, 99.65], [5.45, 99.65]], W4S.eave, 15.0, { pitch: 0.46 });
+  hipPoly(F.tile, F.flat, fr, [[5.2, 78.5], [44.4, 78.5], [44.4, 99.9], [5.2, 99.9]], W4S.eave, 15.0, { pitch: 0.46 });
   for (const [poly, y, b] of [[HV, 17.6, F.light], [AN, 5.2, F.light], [P1, 12.6, F.flat], [LK, 8.4, F.flat], [rectL(0, 41, 16.5, 44), 7, F.flat]]) fillPoly(b, poly, y, 0.25);
   { const pv = [[-3.8, 69.4], [0, 69.4], [0, 79.5], [6.2, 79.5], [6.2, 80.0], [3, 80], [-3.1, 75.2], [-6.2, 72.8], [-3.8, 69.7]].map(([a, b]) => fr.P(a, b)); prism(F.glass, pv, -0.6, 4.6, 99, 99); fillPoly(F.white, pv, 4.6, 0.25); }
   const far = new Group(); far.name = 'bhee_far'; addBufs(far, F);

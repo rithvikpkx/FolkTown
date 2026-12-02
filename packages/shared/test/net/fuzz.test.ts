@@ -479,7 +479,12 @@ describe('binary fuzzing', () => {
     // The fuzzer reaches past the first checks: thousands of frames decode.
     const n = fuzzer.accepted;
     expect(decoded).toBeGreaterThan(BINARY_CASES * 0.05);
-    for (const decoder of ['decodeCommands', 'decodePing', 'decodePong', 'decodeSnapshot'] as const) {
+    for (const decoder of [
+      'decodeCommands',
+      'decodePing',
+      'decodePong',
+      'decodeSnapshot',
+    ] as const) {
       expect(n[decoder], decoder).toBeGreaterThan(BINARY_CASES * 0.005);
     }
     // The dispatchers agree with the decoders they dispatch to (no command message or ping is
@@ -718,7 +723,10 @@ function places(value: unknown, out: Place[], objects: object[]): void {
   } else if (typeof value === 'object' && value !== null) {
     objects.push(value);
     for (const [key, child] of Object.entries(value)) {
-      out.push({ set: (v) => own(value, key, v), remove: () => Reflect.deleteProperty(value, key) });
+      out.push({
+        set: (v) => own(value, key, v),
+        remove: () => Reflect.deleteProperty(value, key),
+      });
       places(child, out, objects);
     }
   }

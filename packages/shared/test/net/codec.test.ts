@@ -38,9 +38,9 @@ import {
   MAX_SNAPSHOT_BYTES,
   MsgType,
   messageType,
+  type NetEvent,
   NO_SLOT,
   NO_WEAPON,
-  type NetEvent,
   PING_BYTES,
   PITCH_LIMIT,
   PONG_BYTES,
@@ -392,9 +392,7 @@ describe('ping and pong', () => {
     expect(codecError(() => decodePing(ping.subarray(0, 8))).code).toBe('truncated');
     expect(codecError(() => decodePing(concat(ping, [0]))).code).toBe('length');
     expect(codecError(() => decodePing(pong)).code).toBe('type');
-    expect(codecError(() => decodePong(pong.subarray(0, 13), createPong())).code).toBe(
-      'truncated',
-    );
+    expect(codecError(() => decodePong(pong.subarray(0, 13), createPong())).code).toBe('truncated');
     expect(codecError(() => decodePong(concat(pong, [0]), createPong())).code).toBe('length');
     expect(codecError(() => decodePong(ping, createPong())).code).toBe('type');
   });
@@ -427,9 +425,32 @@ describe('snapshots', () => {
     expect(out.eventCount).toBe(events.length);
     const reset = { ...createNetEvent(), actor: NO_SLOT, weapon: NO_WEAPON };
     expect(out.events.slice(0, events.length)).toEqual([
-      { ...reset, type: EventType.HIT, target: 0, actor: 3, damage: 35, dir: (41 * Math.PI) / 128, head: true },
-      { ...reset, type: EventType.HIT, target: 3, actor: 0, damage: 12, dir: (-102 * Math.PI) / 128, lethal: true },
-      { ...reset, type: EventType.ELIMINATION, target: 3, actor: 0, cause: ElimCause.ATTACK, weapon: 1 },
+      {
+        ...reset,
+        type: EventType.HIT,
+        target: 0,
+        actor: 3,
+        damage: 35,
+        dir: (41 * Math.PI) / 128,
+        head: true,
+      },
+      {
+        ...reset,
+        type: EventType.HIT,
+        target: 3,
+        actor: 0,
+        damage: 12,
+        dir: (-102 * Math.PI) / 128,
+        lethal: true,
+      },
+      {
+        ...reset,
+        type: EventType.ELIMINATION,
+        target: 3,
+        actor: 0,
+        cause: ElimCause.ATTACK,
+        weapon: 1,
+      },
       { ...reset, type: EventType.RESPAWN, target: 7 },
       { ...reset, type: EventType.ELIMINATION, target: 2, cause: ElimCause.FALL },
       { ...reset, type: EventType.PROTECTION_END, target: 9 },
@@ -553,14 +574,23 @@ describe('snapshots', () => {
   });
 
   it('reset event fields that the type does not use', () => {
-    const elimination = { type: EventType.ELIMINATION, target: 1, actor: 2, cause: ElimCause.OTHER };
+    const elimination = {
+      type: EventType.ELIMINATION,
+      target: 1,
+      actor: 2,
+      cause: ElimCause.OTHER,
+    };
     const out = decodeSnapshot(
       encodeSnapshot(new Writer(), busySnapshot(0, [elimination])),
       createSnapshot(),
     );
     const respawn = { type: EventType.RESPAWN, target: 5 };
     decodeSnapshot(encodeSnapshot(new Writer(), busySnapshot(0, [respawn])), out);
-    expect(item(out.events, 0)).toEqual({ ...createNetEvent(), type: EventType.RESPAWN, target: 5 });
+    expect(item(out.events, 0)).toEqual({
+      ...createNetEvent(),
+      type: EventType.RESPAWN,
+      target: 5,
+    });
   });
 
   it('reject malformed snapshots with CodecError', () => {
@@ -593,7 +623,11 @@ describe('snapshots', () => {
       ['elimination weapon 2', set(E + 10, 2), 'value'],
       ['unknown elimination flag', set(E + 11, 2), 'value'],
       ['trailing byte', concat(good, [0]), 'length'],
-      ['over 1024 B', edited(new Uint8Array(MAX_SNAPSHOT_BYTES + 1), (b) => b.fill(MsgType.SNAP, 0, 1)), 'length'],
+      [
+        'over 1024 B',
+        edited(new Uint8Array(MAX_SNAPSHOT_BYTES + 1), (b) => b.fill(MsgType.SNAP, 0, 1)),
+        'length',
+      ],
     ];
     for (const [what, bytes, code] of cases) {
       expect(codecError(() => decodeSnapshot(bytes, createSnapshot())).code, what).toBe(code);

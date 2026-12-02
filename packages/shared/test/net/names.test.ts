@@ -73,7 +73,11 @@ const EMOJI = '\u{1f600}';
 describe('cleanName', () => {
   it.each([
     ['trims the ends', '  Sam  ', 'Sam'],
-    ['makes any run of whitespace one space', 'Purdue \t\n\u00a0\u3000\u2028\u0085Pete', 'Purdue Pete'],
+    [
+      'makes any run of whitespace one space',
+      'Purdue \t\n\u00a0\u3000\u2028\u0085Pete',
+      'Purdue Pete',
+    ],
     ['removes zero-width characters', 'S\u200ba\u200cm\u200d\u2060\ufeff', 'Sam'],
     ['removes bidi controls', '\u202eSam\u202c \u2066Pete\u2069\u200f', 'Sam Pete'],
     ['removes control characters', 'S\u0000a\u0007m\u007f\u009f', 'Sam'],
@@ -117,7 +121,8 @@ describe('cleaning random text', () => {
   const UNITS = [
     ...'abcxyzABCXYZ019 !$@_()',
     ...'\t\n\u00a0\u3000\u2028\u0085',
-    ...'\u0000\u0007\u007f\u200b\u200d\u202e\u2066\ufeff\u00ad\u{e0041}\ue000\ud800\udfff',
+    ...'\u0000\u0007\u007f\u200b\u200d\u202e\u2066\ufeff\u00ad\u{e0041}\ue000',
+    ...['\ud800', '\udfff'],
     ...'\u0301\u0302\u0308\u0323\u0336\u20dd',
     ...'\u034f\u115f\u1160\u17b4\u2800\u3164\uffa0\ufe0f\u{e0100}',
     ...'\uff21\ufb01\u2460\u00b4\u02dc\u3392\u1100\u1161\u11a8',
@@ -125,20 +130,21 @@ describe('cleaning random text', () => {
   ];
   const FILLERS = new Set([0x034f, 0x115f, 0x1160, 0x17b4, 0x17b5, 0x2800, 0x3164, 0xffa0]);
 
+  function isFiller(cp: number): boolean {
+    return FILLERS.has(cp) || (cp >= 0xfe00 && cp <= 0xfe0f) || (cp >= 0xe0100 && cp <= 0xe01ef);
+  }
+
   function problems(clean: string): string[] {
     const found: string[] = [];
     if (clean.normalize('NFKC') !== clean) found.push('not NFKC');
     if (/[\p{Cc}\p{Cf}\p{Co}\p{Cs}]/u.test(clean)) found.push('control or format');
     if (/[^\P{White_Space} ]|^ | $| {2}/u.test(clean)) found.push('whitespace');
     if (/(?:^| )\p{M}|\p{M}{4}/u.test(clean)) found.push('marks');
-    for (const ch of clean) {
-      const cp = ch.codePointAt(0) ?? 0;
-      if (FILLERS.has(cp) || (cp >= 0xfe00 && cp <= 0xfe0f) || cp >= 0xe0100) found.push('filler');
-    }
+    if (Array.from(clean).some((ch) => isFiller(ch.codePointAt(0) ?? 0))) found.push('filler');
     return found;
   }
 
-  it('is idempotent and leaves nothing invisible, orphaned or towering (20,000 seeded cases)', () => {
+  it('is idempotent and leaves nothing invisible, orphaned or towering (20,000 cases)', () => {
     const pick = picker(0xc1ea);
     const lengths = Array.from({ length: 25 }, (_, i) => i);
     const failures: string[] = [];
@@ -203,7 +209,7 @@ describe('checkName', () => {
 // Word filter
 
 /** Blocked names, ROT13, each with what it tests. */
-const BLOCKED: readonly (readonly [string, string])[] = [
+const BLOCKED: [string, string][] = [
   ['Fuvg', 'a weak word'],
   ['Fu1g', 'leetspeak 1 for i'],
   ['$u!g', 'leetspeak $ and !'],
@@ -229,7 +235,7 @@ const BLOCKED: readonly (readonly [string, string])[] = [
   ['OvtShpxre', 'a strong word inside camel case'],
   ['Cra Vfynaq', 'a strong word across words'],
   ['sh\u0441x', 'a Cyrillic look-alike'],
-  ['Sh\u03c5px', 'a Greek look-alike'],
+  ['S\u03c5px', 'a Greek look-alike'],
   ['Süpx', 'an accent'],
   ['S\u0336h\u0336p\u0336x\u0336', 'combining marks'],
   ['a1tt3e', 'leetspeak in a slur'],
@@ -339,7 +345,15 @@ describe('word filter', () => {
 describe('nameKey', () => {
   it('folds cleaning, case, accents and look-alike letters', () => {
     const key = nameKey('Sam');
-    const same = ['SAM', 'sam', 'S\u00e1m', 'Sa\u0301m', '\u0405\u0430m', fullwidth('Sam'), ' Sam\u200b'];
+    const same = [
+      'SAM',
+      'sam',
+      'S\u00e1m',
+      'Sa\u0301m',
+      '\u0405\u0430m',
+      fullwidth('Sam'),
+      ' Sam\u200b',
+    ];
     for (const name of same) expect(nameKey(name), JSON.stringify(name)).toBe(key);
     expect(nameKey('Pam')).not.toBe(key);
     expect(nameKey('Sam (2)')).not.toBe(key);

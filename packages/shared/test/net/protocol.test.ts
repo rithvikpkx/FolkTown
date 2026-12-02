@@ -7,17 +7,17 @@ import { describe, expect, it } from 'vitest';
 import {
   AWAY_TIMEOUT_MS,
   CloseCode,
-  CodecError,
-  type CodecErrorCode,
   COMMAND_BURST,
   COMMANDS_PER_TICK,
   CONTROL_BURST,
   CONTROL_PER_SECOND,
+  CodecError,
+  type CodecErrorCode,
   closeInfo,
   encodeClientMessage,
   encodeServerMessage,
-  type HelloMessage,
   HELLO_TIMEOUT_MS,
+  type HelloMessage,
   isResumeToken,
   isRoomCode,
   MAX_CLIENT_BINARY_BYTES,
@@ -179,7 +179,9 @@ describe('message ids and limits', () => {
     expect(PROTOCOL_VERSION).toBe(1);
     expect(HELLO_TIMEOUT_MS).toBe(5000);
     expect([COMMANDS_PER_TICK, COMMAND_BURST]).toEqual([1, 15]);
-    expect([PINGS_PER_SECOND, PING_BURST, CONTROL_PER_SECOND, CONTROL_BURST]).toEqual([2, 8, 2, 10]);
+    expect([PINGS_PER_SECOND, PING_BURST, CONTROL_PER_SECOND, CONTROL_BURST]).toEqual([
+      2, 8, 2, 10,
+    ]);
     expect([SEAT_HOLD_MS, AWAY_TIMEOUT_MS, MAX_REWIND_MS]).toEqual([30_000, 120_000, 250]);
     expect(SNAPSHOT_INTERVAL_TICKS).toBe(2);
     expect(MAX_PLAYERS).toBeLessThan(NO_SLOT);
@@ -313,7 +315,10 @@ describe('client messages', () => {
 
   it('reject anything that is not a client message', () => {
     for (const value of [null, [], 'hello', 42, {}, { t: 'welcome' }, { t: 'HELLO' }]) {
-      expect(codeOf(() => validateClientMessage(value)), JSON.stringify(value)).toBe('shape');
+      expect(
+        codeOf(() => validateClientMessage(value)),
+        JSON.stringify(value),
+      ).toBe('shape');
     }
     expect(codeOf(() => parseClientMessage('{"t":"away"'))).toBe('json');
     expect(codeOf(() => parseClientMessage(''))).toBe('json');
@@ -374,7 +379,9 @@ describe('server messages', () => {
   });
 
   it('read a missing winner or team as null', () => {
-    const match = validateServerMessage(edited({ t: 'match', match: MATCH }, ['match', 'winner'], REMOVE));
+    const match = validateServerMessage(
+      edited({ t: 'match', match: MATCH }, ['match', 'winner'], REMOVE),
+    );
     expect(match).toEqual({ t: 'match', match: MATCH });
     const entry = edited({ t: 'roster', roster: [rosterEntry(1)] }, ['roster', 0, 'team'], REMOVE);
     expect(validateServerMessage(entry)).toEqual({
@@ -418,9 +425,18 @@ describe('server messages', () => {
       [['match', 'phaseEndTick'], 2 ** 32],
       [['match', 'scoreLimit'], 65_536],
       [['match', 'teamScores'], [1]],
-      [['match', 'teamScores'], [1, 2, 3]],
-      [['match', 'teamScores'], [1, '2']],
-      [['match', 'teamScores'], [-1, 0]],
+      [
+        ['match', 'teamScores'],
+        [1, 2, 3],
+      ],
+      [
+        ['match', 'teamScores'],
+        [1, '2'],
+      ],
+      [
+        ['match', 'teamScores'],
+        [-1, 0],
+      ],
       [['match', 'teamScores'], { 0: 1, 1: 2 }],
       [['match', 'winner'], MAX_PLAYERS],
       [['match', 'winner'], -1],
@@ -448,8 +464,19 @@ describe('server messages', () => {
   });
 
   it('reject anything that is not a server message', () => {
-    for (const value of [null, [], 'welcome', {}, { t: 'hello' }, { t: 'match' }, { t: 'roster' }]) {
-      expect(codeOf(() => validateServerMessage(value)), JSON.stringify(value)).toBe('shape');
+    for (const value of [
+      null,
+      [],
+      'welcome',
+      {},
+      { t: 'hello' },
+      { t: 'match' },
+      { t: 'roster' },
+    ]) {
+      expect(
+        codeOf(() => validateServerMessage(value)),
+        JSON.stringify(value),
+      ).toBe('shape');
     }
     expect(codeOf(() => parseServerMessage('{"t":'))).toBe('json');
     expect(codeOf(() => parseServerMessage(7 as unknown as string))).toBe('type');

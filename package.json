@@ -12,6 +12,7 @@
     "net:soak": "node tools/net/soak.mjs",
     "net:abuse": "node tools/net/abuse.mjs",
     "net:tabs": "node tools/net/tabs.mjs",
+    "avatar:check": "node tools/net/avatar-check.mjs",
     "saltline:walk-build": "node tools/saltline-walk-build.mjs",
     "build": "pnpm -r build",
     "bench": "node tools/bench.mjs",

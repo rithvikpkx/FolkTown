@@ -19,3 +19,10 @@ Building height, cladding colours, windscreen colour, outdoor seating. The 2005 
 01 2005 architect's rendering from Purdue News (low-res, ~ exterior perspective)
 
 Gap: no exterior or interior photos could be fetched in the time available (no Commons/Flickr results; purduesports facility page has only a 360 tour).
+
+## Photo 02 (purduesports facility page, summer 2025; from the top of the south bleachers looking west)
+- Hall south wall: light grey vertical-ribbed metal panels between slim pilasters, wall-pack lights at ~4 m; no clerestory visible.
+- West end: a two-storey red-brick block with a flag pole (annex), flat roof.
+- Aluminium bleachers (about 6 rows) with rails on the strip between the hall and the courts, facing south; beige concrete paving; courtside aluminium benches.
+- Courts: charcoal grey playing surface, light grey surround, white lines. Black chain link ~3 m with full-height black windscreens printed with white "BOILERMAKERS" and P logos.
+- Tall light poles around the courts (~12 m, two-head fixtures).

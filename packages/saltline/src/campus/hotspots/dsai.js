@@ -51,10 +51,18 @@ function paverTex() { // light concrete roof pavers 0.6 m, tile 2.4 m
     for (let i = 0; i < n; i++) for (let j = 0; j < n; j++) { const v = 196 + R() * 22 | 0; g.fillStyle = `rgb(${v},${v - 4},${v - 10})`; g.fillRect(i * c + 2, j * c + 2, c - 4, c - 4); for (let k = 0; k < 40; k++) { g.fillStyle = `rgba(${R() < 0.5 ? '60,55,50' : '255,255,250'},.08)`; g.fillRect(i * c + R() * c, j * c + R() * c, 3, 3); } }
   });
 }
+function concTex() { // light broom-finished site concrete, 2 m score joints, tile 4 m (fillPoly uv 0.25)
+  return canvasTex(512, 512, (g, w, h) => {
+    const R = rng(9); g.fillStyle = '#cfccc4'; g.fillRect(0, 0, w, h);
+    for (let i = 0; i < 9000; i++) { const v = 170 + R() * 70 | 0; g.fillStyle = `rgba(${v},${v - 2},${v - 6},.18)`; g.fillRect(R() * w, R() * h, 1 + R() * 3, 1); }
+    for (let i = 0; i < 30; i++) { g.fillStyle = 'rgba(120,115,105,.06)'; g.beginPath(); g.arc(R() * w, R() * h, 10 + R() * 40, 0, 6.283); g.fill(); }
+    g.fillStyle = 'rgba(95,92,86,.75)'; for (let k = 0; k < 2; k++) { const p = k * w / 2; g.fillRect(p, 0, 2, h); g.fillRect(0, p, w, 2); }
+  });
+}
 function sedumTex() { // sedum mat: greens with red / yellow flecks, tile 2 m
   return canvasTex(512, 512, (g, w, h) => {
-    const R = rng(12); g.fillStyle = '#5d6e34'; g.fillRect(0, 0, w, h);
-    const cols = ['#7f9440', '#4a5a2a', '#93a050', '#8a4a32', '#b0a048', '#6c7a3a', '#a8603c'];
+    const R = rng(12); g.fillStyle = '#4a4030'; g.fillRect(0, 0, w, h);
+    const cols = ['#8fb03a', '#a6c24a', '#7a9a30', '#b8cf5a', '#6f8c2c', '#9cba44', '#c2c860', '#5e7a28'];
     for (let i = 0; i < 5000; i++) { g.fillStyle = cols[(R() * cols.length) | 0]; const r = 2 + R() * 5; g.beginPath(); g.arc(R() * w, R() * h, r, 0, 6.283); g.fill(); }
   });
 }
@@ -95,15 +103,15 @@ export async function build(G, zone) {
   const tileMap = tex('walk/walc/roof-tile.jpg'), tileN = tex('walk/walc/roof-tile-n.jpg', { srgb: false });
   const sign = signTex();
   const M = {
-    brick: pbr('bricks085', { color: 0xa8786a, ns: 0.9 }),
+    brick: pbr('bricks085', { color: 0xbf8a76, ns: 0.9 }),
     stone: std({ map: tex('walk/walc/limestone-hifi.jpg'), color: 0xe8dcc6, roughness: 0.85 }),
     tile: std({ map: tileMap, normalMap: tileN, normalScale: { x: 1.2, y: 1.2 }, color: 0xd09684, roughness: 0.8 }),
     ridge: std({ map: tileMap, color: 0xb07a6a, roughness: 0.8 }),
     soffit: std({ color: 0x3a2a22, roughness: 0.8 }),
     bronze: std({ color: 0x5a3a28, roughness: 0.45, metalness: 0.6 }),
     wfr: std({ color: 0x1e1f21, roughness: 0.5, metalness: 0.3 }),
-    win: parallaxGlassMaterial({ color: 0x7f939f, room: [3.5, 4, 5], lit: 0.4, seed: 21, name: 'dsai_win' }),
-    sf: parallaxGlassMaterial({ color: 0x7d929c, room: [6, 4.2, 9], lit: 0.6, seed: 22, name: 'dsai_sf' }),
+    win: parallaxGlassMaterial({ color: 0x4c5a66, room: [3.5, 4, 5], lit: 0.18, blinds: 0.25, strength: 0.6, envMapIntensity: 1.3, seed: 21, name: 'dsai_win' }),
+    sf: parallaxGlassMaterial({ color: 0x4a5862, room: [6, 4.2, 9], lit: 0.3, blinds: 0, strength: 0.75, envMapIntensity: 1.3, seed: 22, name: 'dsai_sf' }),
     black: std({ color: 0x18191b, roughness: 0.55, metalness: 0.4 }),
     louvre: std({ color: 0x2a2c2f, roughness: 0.5, metalness: 0.5 }),
     white: std({ color: 0xeceae4, roughness: 0.6 }),
@@ -112,7 +120,7 @@ export async function build(G, zone) {
     pav: std({ map: paverTex(), roughness: 0.9, ...POFF }),
     sedum: std({ map: sedumTex(), roughness: 1, ...POFF }),
     rail: std({ color: 0x9c3f2c, roughness: 0.5, metalness: 0.4 }),
-    conc: std({ map: tex('walk/concrete-albedo.jpg'), roughness: 0.95, ...POFF }),
+    conc: std({ map: concTex(), roughness: 0.92, ...POFF }),
     cwall: std({ map: tex('walk/concrete-albedo.jpg'), color: 0xdcd8d0, roughness: 0.9 }),
     mulch: std({ map: mulchTex(), roughness: 1, ...POFF }),
     shrub: std({ color: 0x4d6b2e, roughness: 0.9 }),
@@ -120,7 +128,7 @@ export async function build(G, zone) {
     lamp: std({ color: 0xfff4d8, emissive: 0xfff0c8, emissiveIntensity: 0.6 }),
     bikeR: std({ color: 0x8e2a26, roughness: 0.5, metalness: 0.4 }),
     bikeB: std({ color: 0x2f4c78, roughness: 0.5, metalness: 0.4 }),
-    wood: std({ color: 0x8a8278, roughness: 0.9 }),
+    wood: std({ color: 0x5e5248, roughness: 0.9 }),
     accent: std({ color: 0x4a4f56, roughness: 0.6 }),
     sign: std({ map: sign.t, transparent: true, alphaTest: 0.35, roughness: 0.4, ...POFF }),
   };

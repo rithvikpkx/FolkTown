@@ -27,6 +27,8 @@ All three halls (generator) share the court-side details added after the coordin
 | `tarkington` | Tarkington Hall | (-562, -366) | (-563, -455) | 41.7k | 386 |
 | `wiley` | Wiley Hall | (-562, -262) | (-563, -177) | 46.3k | 381 |
 | `wiley-dining` | Wiley Dining Court | (-571, -137.5) | (-637, -137.5), yaw -π/2 (from the plaza) | 15.6k | 252 |
+| `ford-dining` | Ford Dining Court | (-468, -535) | (-468, -456.5), yaw 0 (from Stadium Avenue) | 15.4k | 604 |
+| `cary-quad` | Cary Quadrangle | (-330, -562) | (-329.9, -478), yaw 0 (south lawn, facing the gate tower) | 117.6k | 646 |
 
 ### Wiley Hall (`wiley`)
 - **Generator:** the hall generator, as the z-mirror of Tarkington. Footprint: GIS 290, snapped to the shared joint at z -306.66.
@@ -63,6 +65,35 @@ All three halls (generator) share the court-side details added after the coordin
   - The east block's two heights are inferred from one photo.
   - The roof shingle is a reused CC0 wood-shingle texture tinted dark grey.
   - The cars are low-poly stand-ins.
+
+### Ford Dining Court (`ford-dining`, new)
+- **Footprint:** GIS 40 for the east façade and the kitchen block; the hall, crossings, glass wing and sail are laid out from the Esri aerial (0.227 m/px).
+- **Hall:** a long gabled dining hall (eave 10 m, ridge 16 m) in a muted multicolour blend tile (`mixTileMat` palette `ford`: red-brown, purple-brown and warm greys, tiles clustered in runs so it reads as tonal variation, not pixel noise), four gablet vents a side, a ridge cap, a hipped north crossing and a hipped south crossing whose valley meets the hall's east slope; a flat strip between them on the east.
+- **South gable** (woody86, Scholer): brick parapet gable with a stone T vent, a 2x2 centre window with stone surround, two side windows, stone rake coping, kneelers and a finial; a downspout to the wing roof.
+- **Glass wing:** full-height curtain wall on the SE plaza face in dark champagne mullions, two door pairs near the east end, navy planters with palms (Student Life photo), a stone drip, a brick band and coping; the band's fin climbs to the prow; a clerestory monitor over the servery.
+- **Sail:** curved brick wall on the west (Catmull-Rom through the aerial edge), limestone base and water table, a limestone band that follows the rising top, a cap, and at the south end a canopy over the recessed glass entrance with downlights; a limestone pier at the prow.
+- **East (Beering Drive):** limestone base and cornice, tall slot windows in the GIS pilaster bays; the "FRED AND MARY FORD / DINING COURT" letters on the brick wall at the SE corner.
+- **North:** flat kitchen block with a belt course at the wing drip line, the glazed V-notch entrance, tall west windows, a loading dock with two overhead doors, rooftop units and stacks, a brick dumpster enclosure.
+- **Site:** brick-paver plaza crossed by concrete bands, the wide walk (OSM cycleway) and the walk hugging the sail, the Stadium Avenue and Beering walks, juniper beds, Purdue lamps, benches, cans, bike racks, the emergency-vehicles sign, campus trees and young trees.
+- **Comparison rounds:** SE entrance and letters (`dn-ford-se` vs Student Life), sail and prow (`dn-ford-scholer` vs Scholer), Stadium Avenue (`dn-ford-street` vs woody86), plaza (`dn-ford-plaza`), north entrance (`dn-ford-north`), aerial vs Esri, 400 m, far LOD. Fixes per round: brick darkened twice toward the photos' red-brown, mullions darkened to bronze, glass darkened, blinds off the SE curtain, roof blend muted and clustered, mullions dark bronze (coordinator), the plaza conifer with broken alpha and a young maple removed, letters white and legible, sail tip raised to 12.8 m with a steeper rise, juniper mounds softened, a young tree removed from the Scholer bed, wide walk widened.
+- **Gaps:**
+  - No interior; the glass is opaque tinted.
+  - The north block's elevations are inferred (no photos of the dock side); its rooftop penthouse is not modelled.
+  - The west light wells seen in the aerial are not modelled.
+  - The sail's top profile is fitted to two photos, not measured.
+
+### Cary Quadrangle (`cary-quad`, upgraded)
+- **References:** 34 photos plus the Esri aerial in `reference/alt/cary-quad/`.
+- **Gate tower** (same design on both faces, per the frontal and winter photos): regular octagonal turrets with long-and-short limestone quoins on the diagonal faces, quoined window surrounds, string courses and crenellations; a transomed 3-light ground window and a 3-light window above in stone surrounds; a flat limestone bay on a corbel shelf with two 3-light floors, carved lozenge panels, two singles flanking a niche pier and a cornice; the shield and the stepped parapet. Dark glass of its own (`cary_tower_glass`), since the photos show near-black panes.
+- **Flanking blocks:** a limestone frontispiece around each sally-port arch (lozenge band, cap, buttresses), a column of 2-light stone-mullioned windows above, quoined outer angles and a crenellated parapet. The arches stay open and walkable.
+- **Wings:** mixed red-brown face brick with darker units and header courses (`brickTex`), a multicolour slate blend roof (`mixTileMat` palette `cary`: grey-green, dark green, dull red, purple, charcoal, per the north-gables photo), limestone water table, quoins on the cross-gable bays, copper-green downspouts with heads either side of each bay.
+- **Site:** forecourt with a low stone plinth, step and ball-finial piers instead of the old balustrade (photos show none), iron post-and-rail fences and brick planters; Spitzer Court walks redrawn as the figure eight of two elliptical loops seen in the aerial; mulch ribbons and foundation shrubs along the wing faces, cut at doors and bays; bike racks along both walls of the north passage (photo); benches on the court walk.
+- **Comparison rounds:** (1) gate tower and forecourt vs the frontal and wide forecourt photos, passage vs the bike-rack photo: tower rebuilt to the photo design, balustrade removed, planting and racks added. (2) tower glass vs photos, wing brick vs the quoin detail photo, north gables vs the Ross-Ade photo: dark tower glass, darker brick, downspouts. (3) aerial vs Esri: court walks changed to two loops, lawn trees kept inside them; room lighting dimmed. Plus 400 m and far LOD (`dn-cary-far`, `dn-cary-farlod`).
+- **Gaps:**
+  - No interiors; wing doors are solid.
+  - The tower's roof between the turrets is a flat grey deck, unverified.
+  - Wing cross-gable count follows the old module, not re-measured against the aerial.
+  - The diagonal desire path across the east loop (aerial) and the north parking lot are not modelled.
 
 ## Assets
 

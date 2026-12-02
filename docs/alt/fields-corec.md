@@ -8,13 +8,26 @@ Stats come from the demo-page renderer (`tools/alt-fields-corec-shots.mjs`). Nea
 
 | module | world centre | state | tris near / far | draws near / far | solids |
 |---|---|---|---|---|---|
-| `cordova` (CoRec) | (−712, −131) | merged bb58984 | 20 481 / 569 | 41 / 11 | 6 |
+| `cordova` (CoRec) | (−712, −131) | round 4 (west entrance polish) | 20 675 / 577 | 42 / 12 | 6 |
 | `aquatic` (Morgan J. Burke Boilermaker Aquatic Center) | (−778, −92) | merged bb58984 | 7 367 / 228 | 17 / 6 | 5 |
-| `trec` (Turf Recreation Exercise Center) | (−864, −136) | round 1 | 3 722 / 30 | 22 / 6 | 2 |
-| `hull-band` (Hull Marching Band Complex + Hull Field) | (−915, −95) | building | | | |
-| `rankin` (Rankin Track and Field) | (−730, −346) | building | | | |
-| NW venues (Alexander, Bittinger, Folk, Schwartz) | see `fields-corec-nw.md` | helper | | | |
-| halls (krach, tss, honors, frieda-parker) | see `fields-corec-halls.md` | helper | | | |
+| `trec` (Turf Recreation Exercise Center) | (−864, −136) | round 1 | 7 367 / 228 | | |
+| `hull-band` (Hull Marching Band Complex + Hull Field) | (−915, −95) | round 1 | 6 313 / 135 | | |
+| `rankin` (Rankin Track and Field) | (−730, −346) | round 1 | 11 563 / 261 | | |
+| `alexander-field` (Alexander Field) | (−2308, −1155) | round 2 (coordinator critique fixed) | 32 565 / 614 | 43 / 13 | 50 |
+| `bittinger` (Bittinger Stadium, softball) | (−2205, −992) | round 1 | 16 674 / 281 | | |
+| `folk-field` (Folk Field, soccer) | (−2120, −1170) | round 1 | 11 688 / 220 | | |
+| `schwartz-tennis` (Schwartz Tennis Center) | (−2045, −1000) | round 1 | 9 486 / 152 | 41 / 13 | 26 |
+| halls (krach, tss, honors, frieda-parker) | | predecessor rounds | | | |
+
+## Alexander Field (`hotspots/alexander-field.js`)
+
+What was built: the brick grandstand with its clock tower rotunda and the wide twin entrance stairs. The stairs have a landing, cheek walls and handrails. The ribbon windows have four lights per façade bay. The canopy over the press box is deep: a 1.5 m fascia box, a soffit and purlins on tapered steel cantilever girders with struts. Also built: chairback seating (13 160 chairs, instanced), dugouts, the outfield wall with its 340 and 368 marks, the videoboard, light towers and bullpens. The turf is mowed in contrasting stripes, with a black "Purdue" script behind home plate and gold P panels on the wall. The 87 trees are summer green (oak, maple and linden set explicitly, so the late season does not turn them orange). The travel view is on the entrance plaza at (−2370.5, −1077.5), facing the clock tower, and the travel test confirms it is walkable. The far LOD is 614 tris.
+
+Reference: 18 photos in `reference/alt/alexander-field/` (see `sources.txt` and `facts.md`).
+
+Shots: `alexander-field-compare-entrance` (eye level, photo 05), `-compare-canopy` (photo 02), `-compare-home`, `-air`, `-under`.
+
+Gaps: the clock tower's metal spire cap and the P clock face are simplified. The chairs are one colour, and the berm has no people or blankets.
 
 ## CoRec (`hotspots/cordova.js`)
 
@@ -22,9 +35,21 @@ What was built: the east glass box with its folded wedge roof, the climbing wall
 
 Reference: 93 Flickr photos (`data/raw/alt-fields-corec/web/flickr-corec/`). I compared against them in three rounds. The curated set is in `reference/alt/cordova/`.
 
-Shots: `cordova-east`, `cordova-se`, `cordova-west`, `cordova-air`, `cordova-far`, `cordova-compare-west` (Flickr fl-029 next to the render).
+Shots: `cordova-east`, `cordova-se`, `cordova-west`, `cordova-air`, `cordova-far`, `cordova-compare-west` (Flickr fl-029 next to the round 4 render).
 
-Gaps: the north and south service elevations are simplified, and the roof equipment is generic.
+Round 4 (west entrance, from fl-029): the lobby box is now a cantilevered white picture-frame prow (deep white fascia, soffit and returns) over a two-storey curtain wall. W1 has white mullions under a deep fascia. The brick faces of the south zone facing the west plaza have a clerestory band. The plaza trees are explicit summer species (oak, maple, linden), so no late-season orange.
+
+Gaps: the north and south service elevations are simplified, and the roof equipment is generic. The grey volume behind the prow is plainer than the photo.
+
+## Schwartz Tennis Center (`hotspots/schwartz-tennis.js`, new)
+
+What was built: the indoor hall (95.6 × 41.7 m, OSM way/283069991), a low gable with a light grey standing-seam roof, ridge vents, and light grey vertical-ribbed panels down to a concrete curb, with slim pilasters, wall-pack lights and exit doors. The west service annex is dark metal with a flat roof. The SE entrance block is two-storey red brick with cast-stone bands, a storefront under a canopy, "PURDUE TENNIS" letters and a gold P. A gold P and the centre's name sit on the east gable, and a flag pole stands by the entrance. Outside are 12 courts in two banks of 3 + 3 either side of a central walk. The courts are charcoal in a light grey surround with white lines and nets, and each has player benches and a scoreboard. Each block has black chain link with a black windscreen printed with white P logos, and "BOILERMAKERS" runs on the north fence. Eight twin-head light poles stand on the outer edges. Along the hall's south side is a beige concrete terrace with two aluminium bleacher sets with guard rails, plus courtside benches, the east entrance plaza, racks, lamps, planting beds, the service shed north of the hall, and 13 trees. The far LOD is 152 tris.
+
+Reference: purduesports photo 02 (outdoor courts from the bleachers), the 2005 architect's rendering, the ESRI aerial and OSM. See `reference/alt/schwartz-tennis/` (facts.md, sources.txt).
+
+Shots: `schwartz-tennis-compare-bleachers` (photo 02 vs render), `-air`, `-eye` (eye level on the terrace).
+
+Gaps: no photo of the entrance block or the gables was found, so those follow the 2005 rendering. The annex colour is a guess from the aerial. The view is (−1995, −1006). The travel-menu entry needs the ui team.
 
 ## Aquatic Center (`hotspots/aquatic.js`)
 
@@ -49,4 +74,7 @@ Gaps: no photo shows the south and west elevations, so they are guessed from the
 | Aquatic Center photos (16) | reference | Flickr, per photo in `reference/alt/aquatic/sources.txt` | various | all rights reserved, needs-clearance |
 | TREC photos (19, interior) | reference | Flickr, per photo in `reference/alt/trec/sources.txt` | various | all rights reserved, needs-clearance |
 | Hull drone and band building photos | reference | https://www.purdue.edu/bands/facilities/ (https://www.purdue.edu/bands/wp-content/uploads/2023/07/Band-Camp-Hull-scaled.jpg, https://www.purdue.edu/bands/wp-content/uploads/2023/09/DSC_0055-scaled-e1709239222287.jpg) | Purdue Bands & Orchestras | needs-clearance |
+| Schwartz Tennis Center photo 02 | reference | https://purduesports.com/facilities/schwartz-tennis-center (image https://storage.googleapis.com/purduesports-com-prod/2025/07/03/ZUcg3RNiNpb7NCo7EntHcCnpTGCElMF3BQImH8OO.jpg) | Purdue Athletics | all rights reserved, needs-clearance |
+| Schwartz Tennis Center 2005 rendering | reference | https://www.purdue.edu/uns/x/2007a/070510BurkeTennis.html | Purdue University News Service | needs-clearance |
+| Schwartz windscreen P logos, BOILERMAKERS, PURDUE TENNIS letters, US flag | `schwartz-tennis` | drawn in code (canvas) | | n/a. Purdue marks, so needs-clearance |
 | Rankin photos | reference | Flickr `Rankin Track Purdue` (Purdue University account), per photo in `reference/alt/rankin/sources.txt` | Purdue University | all rights reserved, needs-clearance |

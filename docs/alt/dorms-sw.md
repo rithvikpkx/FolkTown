@@ -4,10 +4,10 @@ Branch `alt/dorms-sw`. The modules live in `packages/saltline/src/campus/hotspot
 
 | id | building(s) | world centre [x, z] | view | tris near / far | draws near / far | status |
 |---|---|---|---|---|---|---|
-| `hillenbrand` | Hillenbrand Hall + Hillenbrand Dining Court | [-1066, 66] | (-1050.3, 4), looking north up the entrance walk | 64.5k / 681 | 33 / 10 | shipped |
-| `south-hall` | South Hall (2026) | [-1068, 150] | courtyard | 49.8k / 93 | 31 / 6 | shipped |
-| `earhart` | Earhart Hall + Earhart Dining Court | about [-922, 162] | | | | next |
-| `shreve` | Shreve Hall | about [-922, 60] | | | | to do |
+| `hillenbrand` | Hillenbrand Hall + Hillenbrand Dining Court | [-1066, 66] | (-1050.3, 4), looking north up the entrance walk | 74.6k / 681 | 33 / 10 | shipped |
+| `south-hall` | South Hall (2026) | [-1068, 150] | courtyard | 53.1k / 93 | 32 / 6 | shipped |
+| `earhart` | Earhart Hall + Earhart Dining Court | [-922, 162] | (-937, 211), looking north at the statue plaza | 43.1k / 176 | 32 / 16 | shipped |
+| `shreve` | Shreve Hall | [-922, 55] | (-925, 2), looking south across the front lawn | 38.3k / 184 | 30 / 15 | shipped |
 | `harrison` | Harrison Hall | about [-1075, 248] | | | | to do |
 | `mccutcheon` | McCutcheon Hall | about [-1185, 249] | | | | to do |
 
@@ -18,6 +18,7 @@ The team's texture folder `public/campus/hifi/alt-dorms-sw/` holds 2.6 MB in tot
 - `hotspots/lib/alt-dorms-sw-kit.js` is the kit. It builds walls with real window holes and reveals, a glass atlas with interior variety, storefronts, roofs with parapets and rooftop units, stalls, cars, lamps, bike racks, hedges, beds, `ringPlaza` paver annuli, far-LOD materials and `finish()`.
 - `hotspots/lib/alt-dorms-sw-site-hill.js` and `-site-es.js` hold the OSM and ortho site data: walks, parking, trees, bikes and misc.
 - `hotspots/lib/alt-dorms-sw-es.js` holds `buildTwin()`, the builder shared by the 1950s twins Earhart and Shreve.
+- No module lays its own lawn plane or far ground: the shared terrain grass shows through the flattened pad, so each site blends into the world grass with no hard square edge (coordinator critique, 2 Dec). Walks, plazas, lots and beds sit on top.
 - `tools/alt-dorms-sw/` holds the data scripts. They handle the OSM parse, ring heights from LiDAR, ortho crops, site export, reference sheets and photo|render pairs (`pair.py`).
 - `tools/hifi-poses/alt-dorms-sw.json` holds the shot poses.
 
@@ -41,6 +42,10 @@ The team's texture folder `public/campus/hifi/alt-dorms-sw/` holds 2.6 MB in tot
 - There are no interior lights at night.
 - Trees are generic species.
 
+**Polish (coordinator critique, 2 Dec):**
+- The octagon ground floors are now continuous dark storefront glazing with thin bronze mullions (`darkStore`). The low blocks keep the leaded lattice.
+- The tower brick is darker and browner. Windows are larger and sit in recessed vertical channels with precast sills. The parapets step up at the corners.
+
 ## South Hall (`south-hall`)
 
 **What was built**
@@ -54,6 +59,43 @@ The team's texture folder `public/campus/hifi/alt-dorms-sw/` holds 2.6 MB in tot
 **Gaps**
 - The precast panel jointing is coarser than the real building.
 - The courtyard furniture is simplified.
+
+**Polish (2 Dec):** a larger paver plaza, 9 café tables with yellow and black chairs and umbrellas, 7 young street trees with grates, and white panel stair cores lifted so they read as in the photo.
+
+## Earhart Hall + Dining Court (`earhart`)
+
+**What was built**
+- Two 8-storey brick slabs (the 1950s Earhart and Shreve twin pattern, via `buildTwin()` in `lib/alt-dorms-sw-es.js`) on the OSM footprints, with heights from LiDAR.
+- Vertical window strips with mauve spandrel panels, a limestone base, rooftop penthouses and coping.
+- The low dining wing with the EARHART DINING COURT fascia, a deep flat canopy on square columns, and a glazed storefront.
+- The Amelia Earhart statue plaza: a round paver plaza, a limestone plinth and a bronze figure holding a propeller. The figure is procedural, built from smooth swept profiles.
+- Parking lot with poles, service dock, lamps, trees, shrub beds and benches.
+
+**References:** `reference/alt/earhart/` (12 photos, sources in `sources.txt`). Pairs are in `docs/alt/shots/dorms-sw/ea-*.jpg`.
+
+**Gaps**
+- The front edge of the dining wing is simplified to a straight line at z 187.1.
+- There are no photos of the rear dock, so it is generic.
+- The statue is a procedural stand-in, not a scan.
+
+**Polish (2 Dec):** the plaza is now paved concrete right to the doors over the paver ring, with low limestone planter walls and shrubs either side. The statue drum is 1.64 m across and 1.0 m tall with a tapered lip, a base ring and a bronze inscription plaque (AMELIA EARHART / 1897 - 1937); the figure stands on a 0.2 m bronze base above it.
+
+## Shreve Hall (`shreve`)
+
+**What was built**
+- Earhart's twin, mirrored (`buildTwin()`): two 8-storey brick slabs (20.7 m, LiDAR) with full-height window strips over pale mauve-grey spandrels, limestone base storey, ribbed penthouses (25.8 m), joined by the 2-storey cast-stone front wing whose front faces north onto the lawn between the tower ends.
+- Raised main entrance at x -947.4: 7 wide concrete risers with side and centre rails, a flat canopy on square columns, a glass storefront, and raised concrete planters of ornamental grasses either side.
+- SHREVE HALL in aluminium capitals on the blank brick south end of the west tower, beside its window strip, as in photos 01, 02 and 07.
+- Glazed storefront bays, a small vestibule box and a garden-door bay along the front wing; centre hall (7.9 m) and monitor lantern (11.4 m) behind; dock and low service blocks on the south side.
+
+**Grounds:** OSM walks, the south parking lot (clipped at z 106 where Earhart's pad starts) with stalls, cars, light poles, dumpsters and a bike rack; bike racks and benches on the front walk, hedges, three redbuds, lantern lamps and the OSM/ortho trees.
+
+**References:** `reference/alt/shreve/` (10 photos, sources in `sources.txt`). Pairs are in `docs/alt/shots/dorms-sw/sr-*.jpg`.
+
+**Gaps**
+- The front wing face is simplified to one plane at z 28.8 (OSM has the ends 1 m back), and its height is a uniform 7.0 m where LiDAR shows 5.0 to 7.0.
+- The tall precast-clad pier beside the entry (photos 02, 06) is omitted.
+- The dock and rear are generic (no photos); tower side-door positions are from OSM entrance nodes.
 
 ## Assets
 

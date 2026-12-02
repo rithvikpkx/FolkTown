@@ -11,9 +11,9 @@ Branch `alt/academic-eng`. The previous session stopped on 1 December 2026 when 
 | phys | 74340895 | at bar (3 rounds) | 41.5k / 24 | 206 / 5 | `academic-eng/phys.md`; SE bay 5 left for the skywalk |
 | bhee | 158307860 | at bar (3 rounds, `bhee-front-sbs.jpg`, aerial, far) | 41.3k / 33 | 146 / 7 | `academic-eng/bhee.md` |
 | msee | 158307858 | at bar (3 rounds, `msee-mall-sbs.jpg`, `msee-rear-sbs.jpg`, aerial, far) | 31.9k / 28 | 54 / 5 | `academic-eng/msee.md`; both skywalks (way/1033674919, 1033674918) included |
-| dsai | 117146492 | WIP module | n/a | n/a | refs + findings in `reference/alt/dsai/sources.txt` |
+| dsai | 117146492 | at bar (3 rounds, `dsai-photo-sbs.jpg`, `dsai-roof-sbs.jpg`, aerial) | 32.1k / 27 | 164 / 8 | `academic-eng/dsai.md`; 1930 wing + 1989 U + 2024 entrance + green roof |
 | me | 158307862 | at bar (3 rounds, `me-gatewood-sbs.jpg`, `me-postcard-sbs.jpg`, aerial, far) | 32.2k / 31 | 239 / 9 | `academic-eng/me.md`; 1930 range + Gatewood wing + shops; American Railway Building excluded |
-| frny | 117146497 | references only | n/a | n/a | `reference/alt/frny/` |
+| frny | 117146497 | at bar (3 rounds, `frny-arch-sbs.jpg`, `frny-ne-sbs.jpg`, `frny-mall-sbs.jpg`, aerial, far) | 27.5k / 32 | 246 / 8 | `academic-eng/frny.md`; 1939 L + 2004 addition + Engineering Mall walk with pedestals |
 | hamp | 117146495 | references only | n/a | n/a | `reference/alt/hamp/`; keep HAMP south of z ≈ −388 (ARMS owns the cycleway strip) |
 | wang | 301932787 | not started | n/a | n/a | |
 

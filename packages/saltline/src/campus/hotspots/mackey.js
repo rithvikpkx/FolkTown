@@ -20,6 +20,7 @@ import data from './data/mackey.json';
 
 const C = [-178.1, -671.3];
 const RW = 45.4, RF = 47.6, HB = 7.6, HW = 12.6, HD = 14.6, HF = 17.6, APEX = 25.4;
+const DOME_TOP = 29.6; // exterior roof crown: the copper-tan dome reads above the fascia from the SW plaza (commons-mackey-02)
 const COURT_Y = -5.2;
 const E = data.expansion;
 const BASE = [...E.slice(78, 93), ...E.slice(0, 24)];
@@ -42,8 +43,8 @@ function edgeFace(a, b, poly) {
 }
 const kFor = (L, t = 1.4) => Math.max(1, Math.round(L / t)) / L;
 const domeExtY = (r) => {
-  const r0 = RF - 0.3, rise = APEX - HF;
-  return HF + 0.35 + (rise - 0.35) * Math.pow(Math.max(0, 1 - (r / r0) ** 2), 0.75);
+  const r0 = RF - 0.3, rise = DOME_TOP - HF;
+  return HF + 0.35 + (rise - 0.35) * Math.pow(Math.max(0, 1 - (r / r0) ** 2), 0.9);
 };
 const domeIntY = (r) => 17.35 + 7.45 * Math.pow(Math.max(0, 1 - (r / 46.8) ** 2), 0.75);
 
@@ -243,18 +244,18 @@ export async function build(G = {}, zone = {}) {
   const pGlass = parallaxGlassMaterial({ name: 'mackey_parallax_glass', room: [4.2, 4.2, 5.5], lit: 0.62, seed: 55, color: 0x7c93a3 });
 
   const M = {
-    brick: std({ map: brickT, normalMap: brickN, color: 0xe2b6a4, roughness: 0.92 }),
+    brick: std({ map: brickT, normalMap: brickN, color: 0xd9ad98, roughness: 0.92 }),
     brickDark: std({ map: brickT, normalMap: brickN, color: 0xb68674, roughness: 0.94 }),
     stone: std({ map: stoneT, color: 0xf3ead6, emissive: 0x26221c, roughness: 0.85 }),
     reveal: std({ color: 0xbdb3a0, roughness: 0.9 }),
     fascia: std({ color: 0xb8976f, emissive: 0x16110b, roughness: 0.65 }),
-    soffit: std({ color: 0xd8d0c2, roughness: 0.82 }),
+    soffit: std({ color: 0x6b665e, roughness: 0.82 }), // portico soffit reads dark in shade (commons-mackey-02)
     dome: std({ map: seamTex({ base: '#c8a27c', seam: '#93734f', ribs: 12, seed: 7 }), color: 0xffffff, emissive: 0x1e160e, roughness: 0.46, metalness: 0.28 }),
     domeRib: std({ color: 0xc09c78, roughness: 0.38, metalness: 0.42 }),
     arc: std({ color: 0x4a4641, roughness: 0.95 }),
     lamp: new MeshStandardMaterial({ color: 0xffffff, emissive: 0xfff5dc, emissiveIntensity: 2.0, roughness: 0.3, side: DoubleSide }),
     slot: std({ map: louverSlotTex(), roughness: 0.55, metalness: 0.2 }),
-    doorFrame: std({ color: 0xebeae4, roughness: 0.4, metalness: 0.35 }),
+    doorFrame: std({ color: 0x5a5d61, roughness: 0.45, metalness: 0.4 }), // dark anodised frames (commons-mackey-02)
     curtain: pGlass,
     clearGlass,
     gravel: std({ color: 0x938f87, roughness: 1 }),
@@ -270,6 +271,8 @@ export async function build(G = {}, zone = {}) {
     motionP: std({ map: motionPTex({ louvers: true }), roughness: 0.45, metalness: 0.35 }),
     plaqueP: std({ map: motionPTex({ bg: '#18191c', louvers: false, w: 256, h: 256 }), roughness: 0.5 }),
     plaza: std({ color: 0xd8cfc0, roughness: 0.92 }),
+    trunk: std({ color: 0x5a4a3c, roughness: 0.95 }),
+    leaf: std({ color: 0x5c7a34, roughness: 0.9, flatShading: true }),
   };
 
   const B = Object.fromEntries(Object.entries(M).map(([k, m]) => [k, new Buf(m)]));
@@ -278,6 +281,7 @@ export async function build(G = {}, zone = {}) {
   const near = new Group(), far = new Group();
   near.name = 'mackey-near'; far.name = 'mackey-far';
   const WB = (glass) => ({ wall: B.brick, reveal: B.reveal, glass, stone: B.stone, void: B.void });
+  const WBp = (glass) => ({ ...WB(glass), reveal: B.brickDark }); // portico recesses: shaded brick returns
 
   // ============================================================================
   // PART 1: 360° EXTERIOR (DRUM + 3D RIBBED DOME + SW PORTICO + EAST WING + NE MOTION-P TOWER)
@@ -291,20 +295,18 @@ export async function build(G = {}, zone = {}) {
     const y0 = Math.min(...[a0 + 0.004, a0 + DA / 2, a1 - 0.004].map((a) => y0At(zoneAt(a))));
     const F = face(PR(RW, a0), PR(RW, a1), C), L = F.L, k = 3 / L, bay = Math.floor(i / 3), j = i % 3;
     const holes = [];
-    if (z !== 'W') {
-      // 5 vertical white louvered slot openings in recessed brick fluting channels (photo 08)
-      const slots = bay % 2 === 0 ? [-2.4, -1.2, 0, 1.2, 2.4] : [-2.0, -1.0, 0, 1.0, 2.0];
-      for (const d of slots) {
+    if (z !== 'W' && bay % 3 !== 0) {
+      // commons-mackey-02: bays run plain brick, slits, slits between the tan pilasters; each slit bay has 5 tall
+      // louvered glazing strips from just above the base roof to ~0.9 m under the fascia soffit (spaced to clear facet joints)
+      for (const d of [-2.6, -1.3, 0, 1.3, 2.6]) {
         const s = d - (j - 1) * L + L / 2;
         if (s - 0.3 < 0.05 || s + 0.3 > L - 0.05) continue;
-        holes.push({ s0: s - 0.28, s1: s + 0.28, h0: HB + 0.85, h1: HD - 2.2, d: 0.26, frame: 0 });
-        // vertical brick fluting recess continuing up to fascia soffit above each louver slot
-        fq(B.brickDark, F, s - 0.26, s + 0.26, HD - 2.2, HD - 0.05, -0.08, k);
+        holes.push({ s0: s - 0.3, s1: s + 0.3, h0: HB + 0.1, h1: HD - 0.9, d: 0.3, frame: 0 });
       }
     }
     if (z === 'N') holes.push({ s0: L / 2 - 0.55, s1: L / 2 + 0.55, h0: 2.2, h1: 3.3, d: 0.22, frame: 0.1 });
     wallHoles(WB(B.slot), F, 0, L, y0, HD, holes, { k });
-    if (z !== 'W') fband(B.stone, F, 0, L, HB + 0.55, HB + 0.88, 0, 0.1, 1 / 2.7);
+    if (z !== 'W' && bay % 3 === 0) fband(B.stone, F, 0, L, HB + 0.55, HB + 0.88, 0, 0.1, 1 / 2.7);
     if (z === 'N') {
       fband(B.stone, F, 0, L, -1.5, 0.9, 0, 0.1, 1 / 2.7);
       fband(B.stone, F, 0, L, HB - 0.35, HB, 0, 0.9, 1 / 2.7);
@@ -349,8 +351,8 @@ export async function build(G = {}, zone = {}) {
       beam(B.domeRib, P3(rA, a, domeExtY(rA) + 0.14), P3(rB, a, domeExtY(rB) + 0.14), 0.16, 0.26);
     }
   }
-  cylY(B.metal, C[0], C[1], 2.75, domeExtY(2.75) - 0.05, APEX + 0.65, 24, 2.4);
-  cylY(B.metal, C[0], C[1], 0.65, APEX + 0.65, APEX + 1.05, 10, 0.4);
+  cylY(B.metal, C[0], C[1], 2.75, domeExtY(2.75) - 0.05, DOME_TOP + 0.4, 24, 2.4);
+  cylY(B.metal, C[0], C[1], 0.65, DOME_TOP + 0.4, DOME_TOP + 0.8, 10, 0.4);
 
   // ---------- 1C. Lower Concourse Base Wrap & Hero Morgan & Kate Burke Southwest Main Entrance ----------
   fillPoly(B.gravel, BASE, HB - 0.35, 0.25);
@@ -408,6 +410,8 @@ export async function build(G = {}, zone = {}) {
     }
   };
 
+  const PO = 2.8; // SW portico canopy projection beyond the base wall (commons-mackey-02)
+  const extColliders = []; // world [[x,z]..] polys, y0, y1 -> K.collide once the interior kit exists
   for (let i = 0; i < 23; i++) {
     const a = E[i], b = E[i + 1], F = edgeFace(a, b, BASE), L = F.L;
     if (L < 0.2) continue;
@@ -416,7 +420,7 @@ export async function build(G = {}, zone = {}) {
     if (i === 13) {
       // SW Portico Bay 1 (left 7-leaf bank, open walk-in center)
       holes.push({ s0: 0.75, s1: L - 0.75, h0: 0, h1: 4.38, d: 3.4, frame: 0, open: true });
-      wallHoles(WB(glass), F, 0, L, 0, HB, holes, { k });
+      wallHoles(WBp(glass), F, 0, L, 0, HB, holes, { k });
       baseBands(F, L, HB, true);
       fband(B.stone, F, 0, 0.82, -1.2, 1.1, 0, 0.12, 1 / 2.7);
       fband(B.stone, F, L - 0.82, L, -1.2, 1.1, 0, 0.12, 1 / 2.7);
@@ -427,7 +431,7 @@ export async function build(G = {}, zone = {}) {
     } else if (i === 14) {
       // SW Portico Bay 2 (center hero entrance with 2-line sign + 6-leaf door bank + open walk-in center!)
       holes.push({ s0: 0.7, s1: L - 0.7, h0: 0, h1: 4.38, d: 4.0, frame: 0, open: true });
-      wallHoles(WB(glass), F, 0, L, 0, HB, holes, { k });
+      wallHoles(WBp(glass), F, 0, L, 0, HB, holes, { k });
       baseBands(F, L, HB, true);
       // Brick piers with limestone bases, necking band at y = 4.5 m, and vertical LED sconces!
       for (const [ps0, ps1, sx] of [[0, 0.75, 0.38], [L - 0.75, L, L - 0.38]]) {
@@ -435,14 +439,14 @@ export async function build(G = {}, zone = {}) {
         fband(B.stone, F, ps0, ps1, 4.42, 4.68, 0, 0.14, 1 / 2.7);
         fband(B.lamp, F, sx - 0.08, sx + 0.08, 1.65, 3.65, 0.06, 0.17, 1);
       }
-      // Two-line hero exterior sign: MACKEY ARENA / MORGAN & KATE BURKE SOUTHWEST ENTRANCE
-      fq(B.swSign, F, 0.55, L - 0.55, 4.65, 6.28, 0.08, 1, [[0, 0], [1, 0], [1, 1], [0, 1]]);
+      // Two-line hero exterior sign on the projecting canopy fascia: MACKEY ARENA / MORGAN & KATE BURKE SOUTHWEST ENTRANCE
+      fq(B.swSign, F, 0.55, L - 0.55, 4.95, 6.58, PO + 0.14, 1, [[0, 0], [1, 0], [1, 1], [0, 1]]);
       buildSwDoorBank(F, 0.78, L - 0.78, 3.9, 6, true);
       fledge(B.plaza, F, 0, L, 0.02, -4.8, 0.2, 0.5);
     } else if (i === 15) {
       // SW Portico Bay 3 (narrower right entry bay + open center double doors)
       holes.push({ s0: 0.45, s1: L - 0.45, h0: 0, h1: 4.38, d: 3.4, frame: 0, open: true });
-      wallHoles(WB(glass), F, 0, L, 0, HB, holes, { k });
+      wallHoles(WBp(glass), F, 0, L, 0, HB, holes, { k });
       baseBands(F, L, HB, true);
       fband(B.stone, F, L - 0.55, L, -1.2, 1.15, 0, 0.14, 1 / 2.7);
       fband(B.lamp, F, L - 0.34, L - 0.18, 1.65, 3.65, 0.06, 0.17, 1);
@@ -453,27 +457,53 @@ export async function build(G = {}, zone = {}) {
         // West curved concourse egress black double doors with Motion-P plaques (photo 06)
         holes.push({ s0: L / 2 - 1.0, s1: L / 2 + 1.0, h0: 0, h1: 2.55, d: 0.3, frame: 0.12, sill: false, glass: false });
         fq(B.plaqueP, F, L / 2 - 0.55, L / 2 + 0.55, 2.85, 3.85, 0.06, 1, [[0, 0], [1, 0], [1, 1], [0, 1]]);
-      } else if (i >= 17 && L > 5) {
+      } else if ((i >= 17 || i <= 6) && L > 5) { // window rhythm on the long west/north-west base walls too
         for (let s = 2.0; s + 1.6 < L - 1; s += 4.4) holes.push({ s0: s, s1: s + 1.6, h0: 1.35, h1: 4.05, d: 0.22, frame: 0.12 });
       }
       wallHoles(WB(glass), F, 0, L, 0, HB, holes, { k });
       baseBands(F, L, HB, false);
     }
   }
+  // SW portico canopy: a flat brick-faced canopy projecting PO m over the recessed door banks, carried on brick piers
+  // with limestone bases at each bay joint, deep dark soffit with downlights, limestone bands and coping (commons-mackey-02)
+  for (let i = 13; i <= 15; i++) {
+    const F = edgeFace(E[i], E[i + 1], BASE), L = F.L, k = kFor(L), yT = HB + 0.3;
+    fband(B.brick, F, 0, L, 4.4, yT, 0, PO, k);
+    fledge(B.soffit, F, 0, L, 4.37, 0, PO - 0.02, 0.5);
+    for (let m = 0; m < Math.max(1, Math.round(L / 3)); m++) {
+      const sp = (L * (m + 0.5)) / Math.max(1, Math.round(L / 3));
+      fledge(B.lamp, F, sp - 0.2, sp + 0.2, 4.35, PO * 0.5 - 0.2, PO * 0.5 + 0.2, 1);
+    }
+    fband(B.stone, F, -0.02, L + 0.02, 4.4, 4.72, PO, PO + 0.1, 1 / 2.7);
+    fband(B.stone, F, -0.02, L + 0.02, yT - 0.45, yT, PO - 0.05, PO + 0.18, 1 / 2.7);
+    fledge(B.gravel, F, 0, L, yT + 0.01, 0, PO - 0.05, 0.25);
+    if (i !== 14) for (const py of [5.25, 6.1]) fband(B.stone, F, 0, L, py, py + 0.11, PO, PO + 0.05, 1 / 2.7);
+    const piers = i === 15 ? [0, L] : [0];
+    for (const s of piers) {
+      const p = F.P(s, 0, PO - 0.45), c = [p[0], p[2]], u = [F.du, F.dv];
+      obox(B.brick, c, u, 0.48, 0.45, -1.2, 4.4, kFor(1));
+      obox(B.stone, c, u, 0.54, 0.51, -1.2, 1.05, 1 / 2.7);
+      obox(B.stone, c, u, 0.52, 0.49, 4.1, 4.4, 1 / 2.7);
+      fq(B.lamp, F, s - 0.07, s + 0.07, 1.7, 3.6, PO + 0.01, 1);
+      const w = [[-0.5, -0.47], [0.5, -0.47], [0.5, 0.47], [-0.5, 0.47]].map(([a, b]) => [c[0] + u[0] * a + F.n[0] * b, c[1] + u[1] * a + F.n[1] * b]);
+      extColliders.push([w, -0.5, 4.4]);
+    }
+  }
   // 8 black cylindrical steel security bollards in front of SW Portico (photo 07) + SW plaza paving + bike racks
   {
-    const F = edgeFace(E[13], E[16], BASE);
+    // chord across the convex portico arc: edgeFace would flip it inward, so orient straight off the arena centre
+    const F = face(E[13], E[16], C);
     const plazaPoly = [
       F.P(-3.5, 0, 0.1).filter((_, k) => k !== 1),
       F.P(F.L + 3.5, 0, 0.1).filter((_, k) => k !== 1),
-      F.P(F.L + 5.5, 0, 12.5).filter((_, k) => k !== 1),
-      F.P(-5.5, 0, 12.5).filter((_, k) => k !== 1),
+      F.P(F.L + 7, 0, 17).filter((_, k) => k !== 1),
+      F.P(-7, 0, 17).filter((_, k) => k !== 1),
     ];
-    fillPoly(B.plaza, plazaPoly, 0.015, 0.25);
+    fillPoly(B.plaza, plazaPoly, 0.05, 0.25);
     for (let m = 0; m < 8; m++) {
       const s = 0.5 + (m / 7) * (F.L - 1.0);
       const curve = Math.sin((m / 7) * Math.PI) * 1.4;
-      const p = F.P(s, 0, 8.2 + curve);
+      const p = F.P(s, 0, 12.5 + curve);
       cylY(B.dark, p[0], p[2], 0.11, 0, 1.08, 10, 0.105);
       cylY(B.metal, p[0], p[2], 0.115, 1.08, 1.14, 10, 0.08);
     }
@@ -483,6 +513,29 @@ export async function build(G = {}, zone = {}) {
       cylY(B.dark, p[0] - 0.25, p[2], 0.03, 0, 0.78, 6);
       cylY(B.dark, p[0] + 0.25, p[2], 0.03, 0, 0.78, 6);
       beam(B.dark, [p[0] - 0.25, 0.78, p[2]], [p[0] + 0.25, 0.78, p[2]], 0.055);
+    }
+    const clearOf = (x, z, r) => [[0, 0], [r, 0], [-r, 0], [0, r], [0, -r]].every(([dx, dz]) => !inPoly(x + dx, z + dz, BASE) && !inPoly(x + dx, z + dz, WING));
+    // second rack row along the plaza edge east of the portico (commons-mackey-02 shows bikes both sides)
+    for (let m = 0; m < 7; m++) {
+      const p = F.P(F.L * 0.5 + 3 + m * 1.1, 0, 15.6);
+      if (!clearOf(p[0], p[2], 0.8)) continue;
+      const q0 = F.P(F.L * 0.5 + 3 + m * 1.1, 0, 15.1), q1 = F.P(F.L * 0.5 + 3 + m * 1.1, 0, 16.1);
+      cylY(B.dark, q0[0], q0[2], 0.03, 0, 0.78, 6);
+      cylY(B.dark, q1[0], q1[2], 0.03, 0, 0.78, 6);
+      beam(B.dark, [q0[0], 0.78, q0[2]], [q1[0], 0.78, q1[2]], 0.055);
+    }
+    // young street trees (thin trunks, sparse canopies) at the plaza corners and along the walk
+    for (const [s, o, sc] of [[-6, 15.5, 1], [F.L + 6, 15.5, 0.9], [-12, 9, 1.1], [F.L + 12, 10, 1], [-3.5, 19.5, 0.85]]) {
+      const p = F.P(s, 0, o);
+      if (!clearOf(p[0], p[2], 2)) continue;
+      cylY(B.trunk, p[0], p[2], 0.1 * sc, 0, 3.4 * sc, 7, 0.06 * sc);
+      for (const [dy, a] of [[2.3, 0.9], [3.0, 2.6], [2.7, 4.4]]) beam(B.trunk, [p[0], dy * sc, p[2]], [p[0] + Math.cos(a) * 0.9 * sc, (dy + 1.1) * sc, p[2] + Math.sin(a) * 0.9 * sc], 0.05);
+      // sparse young canopy: a few small offset leaf clumps instead of one ball (commons-mackey-02 saplings)
+      for (const [dx, dz, cy, cr] of [[0, 0, 4.9, 0.85], [0.75, 0.3, 4.0, 0.7], [-0.6, 0.55, 4.3, 0.65], [0.1, -0.7, 3.8, 0.7], [-0.35, -0.2, 5.6, 0.55]]) {
+        const r = cr * sc;
+        lathe(B.leaf, p[0] + dx * sc, p[2] + dz * sc, [[0.02, (cy - cr) * sc], [r * 0.8, (cy - cr * 0.5) * sc], [r, cy * sc], [r * 0.75, (cy + cr * 0.55) * sc], [0.02, (cy + cr * 0.9) * sc]], 6, { ang: dx + dz });
+      }
+      extColliders.push([[[p[0] - 0.15, p[2] - 0.15], [p[0] + 0.15, p[2] - 0.15], [p[0] + 0.15, p[2] + 0.15], [p[0] - 0.15, p[2] + 0.15]], -0.5, 3]);
     }
   }
 
@@ -668,7 +721,7 @@ export async function build(G = {}, zone = {}) {
   cylY(FB.brick, C[0], C[1], RW, 0, HD, 32, RW, false);
   lathe(FB.fascia, C[0], C[1], [[RW, HD], [RF, HD]], 32);
   lathe(FB.fascia, C[0], C[1], [[RF, HD], [RF, HF]], 32);
-  lathe(FB.dome, C[0], C[1], [[RF, HF], [44, domeExtY(44)], [33, domeExtY(33)], [14, domeExtY(14)], [0, APEX + 0.5]], 32);
+  lathe(FB.dome, C[0], C[1], [[RF, HF], [44, domeExtY(44)], [33, domeExtY(33)], [14, domeExtY(14)], [0, DOME_TOP + 0.3]], 32);
   prism(FB.brick, BASE, 0, HB, 1, false); fillPoly(FB.roof, BASE, HB, 1);
   prism(FB.brick, WING, 0, HW, 1, false); fillPoly(FB.roof, WING, HW, 1);
   for (let i = 43; i <= 55; i++) { const F = edgeFace(E[i], E[i + 1], WING); fq(FB.glass, F, 0, F.L, 0.6, HW - 1, 0.03); }
@@ -1013,6 +1066,7 @@ export async function build(G = {}, zone = {}) {
   }
 
   // Register camera containment interiorBoxes (arena drum + SW vestibule + East Pavilion Atrium)
+  for (const [w, y0, y1] of extColliders) K.collide(w.map(([x, z]) => [x - C[0], z - C[1]]), y0, y1);
   K.interior({ x0: -46.5, z0: -46.5, x1: 46.5, z1: 46.5 }, COURT_Y - 0.5, APEX);
   K.interior({ x0: -35, z0: 42, x1: 10, z1: 58 }, -0.5, HB);
   K.interior({ x0: 36, z0: -32, x1: 66, z1: 55 }, -0.5, HW);

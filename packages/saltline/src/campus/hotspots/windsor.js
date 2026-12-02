@@ -61,7 +61,7 @@ export async function build() {
   const hw = T.hall({
     ring: wRing, pts: [[-593.14, 66.97], [-568.84, 91.12], [-558.03, 91.06], [-533.99, 66.64]], w: [13, 13.33, 12.99],
     eave: 11.7, ridge: 17.6, seed: 52, backDoor: true,
-    entry: { side: 'convex', style: 'oriel', gable: 'louvre2', top: 18.5 },
+    entry: { side: 'convex', style: 'oriel', gable: 'pairHigh', tiers: 3, shoulders: true, shrubs: true, top: 18.5 },
     chims: [[-542.2, 79.8], [-584.2, 79.1], [-556.5, 94.6, 0, 1.3]],
     bays: [{ seg: 0, d: 6, roof: 'copper' }],
   });

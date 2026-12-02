@@ -224,17 +224,59 @@ export async function build(G = {}, zone = {}) {
   const Y0 = T ? T.footprintBaseY(pitchW) : 0;
   const ter0 = (x, z) => { if (!T) return -0.6; const [X, Z] = F.w(x, z); return T.heightAt(X, Z) - Y0; };
 
+  // ---- SE student gate stairs (OSM steps 1087563871 / 1087563876): twin straight flights between the Wooden Dr sidewalk
+  // and the gate plaza (OSM 1087563885). Profile = flat segments [s0, s1, y] from the low end: landings + flights of <= 12 steps.
+  const SE_W = 2.4;
+  const SE_FL = [[[77.4, 105.7], [82.1, 83.0]], [[80.7, 106.5], [85.3, 83.9]]].map(([a, b]) => ({ a, b }));
+  {
+    const yA = (ter0(...SE_FL[0].a) + ter0(...SE_FL[1].a)) / 2, yB = (ter0(...SE_FL[0].b) + ter0(...SE_FL[1].b)) / 2;
+    for (const f of SE_FL) {
+      const lowA = yA <= yB, lo = lowA ? f.a : f.b, hi = lowA ? f.b : f.a, yLo = Math.min(yA, yB), yHi = Math.max(yA, yB);
+      const L = Math.hypot(hi[0] - lo[0], hi[1] - lo[1]), u = [(hi[0] - lo[0]) / L, (hi[1] - lo[1]) / L];
+      const R = yHi - yLo, n = Math.max(2, Math.round(R / 0.155)), rise = R / n;
+      let run = 0.36; if (n * run > L - 1) run = Math.max(0.26, (L - 1) / n);
+      const nFl = Math.ceil(n / 12), land = Math.max(0, (L - n * run) / (nFl + 1)), segs = [];
+      let s = 0, y = yLo, k = 0;
+      for (let fl = 0; fl < nFl; fl++) {
+        segs.push([s, s + land, y]); s += land;
+        const m = Math.min(12, n - k); for (let i = 0; i < m; i++) { y += rise; segs.push([s, s + run, y]); s += run; k++; }
+      }
+      segs.push([s, L, yHi]);
+      f.lo = lo; f.u = u; f.nrm = [-u[1], u[0]]; f.L = L; f.segs = segs; f.yLo = yLo; f.yHi = yHi;
+      f.yAt = (sq) => { for (const g of segs) if (sq <= g[1]) return g[2]; return yHi; };
+      f.P = (sq, t) => [lo[0] + u[0] * sq + f.nrm[0] * t, lo[1] + u[1] * sq + f.nrm[1] * t];
+      f.loc = (x, z) => { const dx = x - lo[0], dz = z - lo[1]; return [dx * u[0] + dz * u[1], dx * f.nrm[0] + dz * f.nrm[1]]; };
+    }
+  }
+
   // ---- terrain: carve under the stands, flatten the field, open corners ramp out, Tiller Tunnel floor at field level
   if (T && T.heights) {
     const Hh = T.heights, { x0, z0, dx, dz, nx, nz } = T;
-    const bb = [[-118, -128], [102, -128], [102, 108], [-118, 108]].map(W2);
+    // west apron: the DEM lumps along the Tower plinth (local x ~ -101) poked grass above the paved band; fit a straight
+    // line h(z) to the ground 3..9 m out from the face and lay the strip planar, blending back to the DEM 12..20 m out
+    const WA = { x: -101, z0: -60, z1: 66, a: 0, b: 0 };
+    {
+      let n = 0, sz = 0, sh = 0, szz = 0, szh = 0;
+      for (let z = WA.z0 + 2; z <= WA.z1 - 2; z += 2) for (const e of [3, 6, 9]) {
+        const h = ter0(WA.x - e, z); n++; sz += z; sh += h; szz += z * z; szh += z * h;
+      }
+      WA.b = (n * szh - sz * sh) / (n * szz - sz * sz); WA.a = (sh - WA.b * sz) / n;
+    }
+    const bb = [[-126, -128], [102, -128], [102, 108], [-126, 108]].map(W2);
     const xs = bb.map((p) => p[0]), zs = bb.map((p) => p[1]);
     const i0 = Math.max(0, Math.floor((Math.min(...xs) - x0) / dx)), i1 = Math.min(nx - 1, Math.ceil((Math.max(...xs) - x0) / dx));
     const j0 = Math.max(0, Math.floor((Math.min(...zs) - z0) / dz)), j1 = Math.min(nz - 1, Math.ceil((Math.max(...zs) - z0) / dz));
     for (let j = j0; j <= j1; j++) for (let i = i0; i <= i1; i++) {
       const [lx, lz] = F.l(x0 + i * dx, z0 + j * dz);
-      if (lx < -118 || lx > 102 || lz < -128 || lz > 108) continue;
-      const k = j * nx + i, L = locate(lx, lz);
+      if (lx < -126 || lx > 102 || lz < -128 || lz > 108) continue;
+      const k = j * nx + i;
+      if (lx < -99 && lz > WA.z0 - 8 && lz < WA.z1 + 8) {
+        const e = WA.x - lx, wz = Math.min(1, Math.max(0, Math.max(WA.z0 - lz, lz - WA.z1) / 8));
+        const w = Math.max(wz, Math.min(1, Math.max(0, (e - 12) / 8))), hp = Y0 + WA.a + WA.b * lz;
+        Hh[k] = hp * (1 - w) + Hh[k] * w;
+        if (lx < -118) continue;
+      } else if (lx < -118) continue;
+      const L = locate(lx, lz);
       if (L.field) { Hh[k] = Y0; continue; }
       const { p, d, t } = L; let h = Hh[k];
       if (p.N === 0) { const w = Math.min(1, Math.max(0, (d - 2) / 26)); h = Y0 + (h - Y0) * w * w; }
@@ -244,6 +286,10 @@ export async function build(G = {}, zone = {}) {
         for (const n of p.notches) if (n.kind === 'tunnel' && d < RD[n.k1] + 2 && Math.abs(t - 0.5) * p.L(d) < n.hw + 1.5) h = Y0 - 0.06;
       }
       if (inPoly(lx, lz, TERRACE)) h = Math.min(h, Y0 + TER - 0.8);
+      for (const f of SE_FL) { // keep the ground under the gate stairs below the treads (2 m grid, bilinear: slope margin)
+        const [sq, tq] = f.loc(lx, lz);
+        if (sq > -1.5 && sq < f.L + 1.5 && Math.abs(tq) < SE_W / 2 + 2) h = Math.min(h, Y0 + f.yAt(Math.min(f.L, Math.max(0, sq - 2.2))) - 0.25);
+      }
       Hh[k] = h;
     }
     T.flattenPoly(FIELD_RING.map(W2), Y0, 0.01); // clears the footprint cache
@@ -264,11 +310,13 @@ export async function build(G = {}, zone = {}) {
   const scr = screenTex();
   M.screen = new MeshStandardMaterial({ map: scr, emissiveMap: scr, emissive: 0xffffff, emissiveIntensity: 1.0, roughness: 0.4, side: DoubleSide });
   M.sign.map.anisotropy = 8;
+  // tensile fabric: double sided with a self-lit floor so the underside reads bright white (translucent membrane) from the plaza
+  M.tent = new MeshStandardMaterial({ color: 0xf3f1ea, roughness: 0.8, side: DoubleSide, emissive: 0x77746c, emissiveIntensity: 1.0 });
   const NB = {}; for (const k of ['conc', 'bench', 'steel', 'panel', 'brick']) NB[k] = new Buf(M[k], true);
-  for (const k of ['turf', 'glass', 'sign', 'screen']) NB[k] = new Buf(M[k]);
+  for (const k of ['turf', 'glass', 'sign', 'screen', 'tent']) NB[k] = new Buf(M[k]);
   const FB = { conc: new Buf(M.conc, true), turf: new Buf(M.turf), glass: new Buf(M.glass), screen: new Buf(M.screen), panel: new Buf(M.panel, true) };
   const c = {
-    tread: hex('#98948c'), riser: hex('#75726c'), aisle: hex('#c9c5bb'), wallF: hex('#262626'), fascia: hex('#171717'), soffit: hex('#57554f'),
+    tread: hex('#98948c'), riser: hex('#75726c'), aisle: hex('#c9c5bb'), wallF: hex('#262626'), fascia: hex('#171717'), soffit: hex('#c2beb4'),
     steel: hex('#34373a'), steelL: hex('#8d9196'), alu: hex('#aeb3b8'), tan: hex('#c7a659'), white: hex('#ecebe6'), white2: hex('#dedcd5'),
     seat: hex('#232325'), dark: hex('#0d0d0e'), roof: hex('#e9e7e1'), brick: hex('#ffffff'), brick2: hex('#94503d'), yellow: hex('#f2cc1a'),
     tunnel: hex('#7b7f84'), conc2: hex('#bdb9b0'), pave: hex('#b5b0a6'), metal: hex('#55595e'), metalD: hex('#3b3e42'),
@@ -577,18 +625,77 @@ export async function build(G = {}, zone = {}) {
   {
     for (const x of [-30, -16, 16, 30]) {
       const z = -146, g = ter(x, z);
-      for (let i = 0; i < 6; i++) {
-        const a0 = (i / 6) * Math.PI, a1 = ((i + 1) / 6) * Math.PI, r = 4.2;
-        qn(NB.panel, [x - r * Math.cos(a0), g + 4.5 + Math.sin(a0) * 1.6, z - 3], [x - r * Math.cos(a1), g + 4.5 + Math.sin(a1) * 1.6, z - 3], [x - r * Math.cos(a1), g + 4.5 + Math.sin(a1) * 1.6, z + 3], [x - r * Math.cos(a0), g + 4.5 + Math.sin(a0) * 1.6, z + 3], up, undefined, c.roof);
-      }
+      // saddle membrane: arched across x, dipping toward the middle along z (anticlastic), hems sag between the masts
+      const NI = 10, NJ = 4, r = 4.3, Pm = (i, j) => {
+        const a = (i / NI) * Math.PI, v = j / NJ * 2 - 1;
+        return [x - r * Math.cos(a), g + 4.4 + Math.sin(a) * 1.7 - (1 - v * v) * 0.45 * Math.sin(a) + v * v * 0.15, z + v * 3.3];
+      };
+      for (let i = 0; i < NI; i++) for (let j = 0; j < NJ; j++) qn(NB.tent, Pm(i, j), Pm(i + 1, j), Pm(i + 1, j + 1), Pm(i, j + 1), up, undefined);
       for (const sx of [-4, 4]) for (const sz of [-2.8, 2.8]) beam(NB.steel, [x + sx, g, z + sz], [x + sx, g + 4.6, z + sz], 0.18, 0.18, c.steelL);
     }
-    const g = ter(0, -141.5); sign(NB.sign, 0, -141.6, [0, -1], 16, g + 4.4, g + 5.9, SG.boiler);
+    // sign stands proud of the gate building face (that face bulges to z -142.6 mid-span and hid the middle letters)
+    const g = ter(0, -143.4); sign(NB.sign, 0, -143.4, [0, -1], 16, g + 4.4, g + 5.9, SG.boiler);
+    for (const sx of [-7.6, 7.6]) beam(NB.steel, [sx, g, -143.3], [sx, g + 6.0, -143.3], 0.14, 0.14, c.steelL);
+  }
+  // north gate forecourt: paved out to the street (zone area below), a security bollard row on the street edge,
+  // pedestrian lamps and low concrete planters with clipped shrubs; cleared of trees (`clear`)
+  const PLAZA_N = [[-70, -122.3], [-63.5, -134], [-56, -146], [-48, -167.3], [41.6, -167.3], [39.6, -157.7], [42.1, -156], [35.9, -139.4], [35, -136.5],
+    [22.4, -141.2], [9, -142.6], [8.7, -141.3], [-0.4, -142.2], [-10.3, -141.3], [-11.8, -141.1], [-12, -142.8], [-23.2, -141.2], [-35.6, -136.8],
+    [-34.8, -133.9], [-40.3, -132.1], [-43.5, -138.3], [-52, -134.3]];
+  {
+    for (let x = -43; x <= 37; x += 2.2) {
+      if (Math.abs(x + 23) < 2.5 || Math.abs(x - 23) < 2.5) continue; // two open lanes for service carts
+      const z = -158.2, g = ter(x, z);
+      tube(NB.steel, [x, g - 0.2, z], [x, g + 0.95, z], 0.12, 8, true, c.metalD);
+      tube(NB.steel, [x, g + 0.82, z], [x, g + 0.88, z], 0.125, 8, false, c.steelL);
+    }
+    for (const x of [-38, -8, 8, 30]) {
+      const z = -154, g = ter(x, z);
+      tube(NB.steel, [x, g - 0.2, z], [x, g + 5.6, z], 0.08, 8, false, c.metalD);
+      boxL(NB.steel, x - 0.28, x + 0.28, g + 0.0, g + 0.5, z - 0.28, z + 0.28, c.metalD); // base
+      boxL(NB.panel, x - 0.32, x + 0.32, g + 5.6, g + 5.85, z - 0.32, z + 0.32, c.white, 0.5, { bottom: true });
+    }
+    for (const x of [-30, -1, 16]) {
+      const z = -151.5, g = ter(x, z), y0 = g - 0.3;
+      boxL(NB.conc, x - 2.4, x + 2.4, y0, g + 0.55, z - 0.8, z + 0.8, c.conc2);
+      const R = rng(Math.round(x * 7 + 300));
+      for (let i = 0; i < 6; i++) { const cx = x - 2.0 + i * 0.8, h = 0.35 + R() * 0.2; boxL(NB.conc, cx - 0.42, cx + 0.42, g + 0.5, g + 0.55 + h, z - 0.6, z + 0.6, shade(hex('#4b6a33'), 0.85 + R() * 0.3)); }
+      solids.push({ poly: wpoly([[x - 2.4, z - 0.8], [x + 2.4, z - 0.8], [x + 2.4, z + 0.8], [x - 2.4, z + 0.8]]), topY: Y0 + g + 0.55 });
+    }
+  }
+  // SE student gate stairs: treads and risers as solid blocks, stepped cheek walls, steel handrails on posts
+  const stairClear = [];
+  for (const f of SE_FL) {
+    const hw = SE_W / 2, quad = (s0, s1, t0, t1) => [f.P(s0, t0), f.P(s1, t0), f.P(s1, t1), f.P(s0, t1)];
+    const blk = (s0, s1, t0, t1, y1, col) => {
+      const q = quad(s0, s1, t0, t1), y0 = Math.min(...q.map((p) => ter(...p))) - 0.3;
+      qn(NB.conc, [q[0][0], y1, q[0][1]], [q[1][0], y1, q[1][1]], [q[2][0], y1, q[2][1]], [q[3][0], y1, q[3][1]], up, undefined, col);
+      const sides = [[q[0], q[3], [-f.u[0], -f.u[1]]], [q[1], q[2], f.u], [q[0], q[1], [-f.nrm[0], -f.nrm[1]]], [q[3], q[2], f.nrm]];
+      for (const [a, b, n] of sides) wall(NB.conc, a, b, y0, y1, n, 0.5, col);
+    };
+    for (const [s0, s1, y] of f.segs) {
+      if (s1 - s0 < 0.02) continue;
+      blk(s0, s1, -hw, hw, y, c.conc2);
+      blk(s0, s1, -hw - 0.3, -hw, y + 0.32, c.pave); blk(s0, s1, hw, hw + 0.3, y + 0.32, c.pave);
+      solids.push({ poly: wpoly(quad(s0, s1, -hw - 0.3, hw + 0.3)), topY: Y0 + y, noProxy: true });
+    }
+    for (const t of [-hw + 0.12, hw - 0.12]) {
+      let prev = null;
+      for (const [s0, s1, y] of f.segs) {
+        if (s1 - s0 < 0.02) continue;
+        const sm = (s0 + s1) / 2, q = f.P(sm, t), p = [q[0], y + 0.95, q[1]];
+        if (prev) tube(NB.steel, prev, p, 0.025, 6, false, c.steelL);
+        prev = p;
+      }
+      for (let sq = 0.3; sq < f.L; sq += 3.2) { const q = f.P(sq, t), y = f.yAt(sq); tube(NB.steel, [q[0], y, q[1]], [q[0], y + 0.95, q[1]], 0.022, 6, false, c.steelL); }
+    }
+    stairClear.push(wpoly(quad(-1, f.L + 1, -hw - 1, hw + 1)));
   }
 
   // ---- ground masks: no grass on the field or stadium paving (zone.areas is read by ground.getMask after the hotspots)
   if (zone && Array.isArray(zone.areas) && !zone.areas.some((a) => a && a.src === ID)) {
     zone.areas.push({ kind: 'plaza', id: ID + '/outline', src: ID, poly: wpoly(data.polys['way/614516704']) });
+    zone.areas.push({ kind: 'plaza', id: ID + '/plaza-n', src: ID, poly: wpoly(PLAZA_N) });
   }
 
   // ---- assemble
@@ -630,7 +737,7 @@ export async function build(G = {}, zone = {}) {
   const [vx, vz] = F.w(0, -190);
   return {
     id: ID, group, terrainAware: true, solids, floor: WALK ? floor : undefined,
-    clear: [outline], footprints: [outline],
+    clear: [outline, wpoly(PLAZA_N), ...stairClear], footprints: [outline],
     replaces: ['way/1193765873', 'way/1122575972', ...BLD],
     view: { x: vx, z: vz, yaw: Math.atan2(-(data.C[0] - vx), -(data.C[1] - vz)) },
     update() {},

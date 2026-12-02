@@ -457,6 +457,7 @@ Reference photographs are not shipped. They are only used for modelling and the 
 | hamp | 11 | Flickr: artistmac BY-SA 2.0; the rest all rights reserved (BoilerMap, bellanox, JFeister, janedsh) | 10 |
 | wang | 4 | CSO Architects project photos and Purdue News Service photos (credit unknown) | 4 |
 | arms statue | 2 | Flickr David441491 BY-NC-ND 2.0 (see `academic-eng/arms-statue.md`) | both |
+| armory | 6 (+1 excluded: 06 is UW-Madison's Red Gym) | vaxomatic CC BY 2.0, artistmac CC BY-SA 2.0; Purdue newsroom/collections, courthouselover and BoilerMap all rights reserved (list in `reference/hifi/armory/SOURCES.md`) | 4 |
 
 ### airport (from `docs/alt/airport.md`)
 

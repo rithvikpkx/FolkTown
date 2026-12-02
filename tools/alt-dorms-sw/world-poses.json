@@ -1,8 +1,102 @@
 {
-  "w-sr-aerial": { "at": "shreve", "x": -860, "eye": 70, "z": -40, "tx": -922, "ty": 0, "tz": 50, "fov": 60 },
-  "w-sr-front": { "at": "shreve", "x": -921, "eye": 1.7, "z": -2, "tx": -921, "ty": 9, "tz": 30, "fov": 88 },
-  "w-sr-wing": { "at": "shreve", "x": -902, "eye": 1.6, "z": 13, "tx": -928, "ty": 4, "tz": 29, "fov": 60 },
-  "w-ea-aerial": { "at": "earhart", "x": -860, "eye": 80, "z": 100, "tx": -922, "ty": 0, "tz": 165, "fov": 60 },
-  "w-hl-aerial": { "at": "hillenbrand", "x": -1000, "eye": 80, "z": 20, "tx": -1066, "ty": 0, "tz": 90, "fov": 60 },
-  "w-sh-aerial": { "at": "south-hall", "x": -1010, "eye": 70, "z": 120, "tx": -1068, "ty": 0, "tz": 150, "fov": 60 }
+ "w-sr-aerial": {
+  "at": "shreve",
+  "x": -860,
+  "eye": 70,
+  "z": -40,
+  "tx": -922,
+  "ty": 0,
+  "tz": 50,
+  "fov": 60
+ },
+ "w-sr-front": {
+  "at": "shreve",
+  "x": -921,
+  "eye": 1.7,
+  "z": -6,
+  "tx": -921,
+  "ty": 8,
+  "tz": 30,
+  "fov": 62
+ },
+ "w-sr-wing": {
+  "at": "shreve",
+  "x": -902,
+  "eye": 1.6,
+  "z": 13,
+  "tx": -928,
+  "ty": 4,
+  "tz": 29,
+  "fov": 60
+ },
+ "w-ea-aerial": {
+  "at": "earhart",
+  "x": -860,
+  "eye": 80,
+  "z": 100,
+  "tx": -922,
+  "ty": 0,
+  "tz": 165,
+  "fov": 60
+ },
+ "w-hl-aerial": {
+  "at": "hillenbrand",
+  "x": -1000,
+  "eye": 80,
+  "z": 20,
+  "tx": -1066,
+  "ty": 0,
+  "tz": 90,
+  "fov": 60
+ },
+ "w-sh-aerial": {
+  "at": "south-hall",
+  "x": -1010,
+  "eye": 70,
+  "z": 120,
+  "tx": -1068,
+  "ty": 0,
+  "tz": 150,
+  "fov": 60
+ },
+ "w-ha-aerial": {
+  "at": "harrison",
+  "x": -1000,
+  "eye": 80,
+  "z": 180,
+  "tx": -1075,
+  "ty": 0,
+  "tz": 248,
+  "fov": 60
+ },
+ "w-ha-eye": {
+  "at": "harrison",
+  "x": -1012,
+  "eye": 1.7,
+  "z": 262,
+  "tx": -1045,
+  "ty": 6,
+  "tz": 250,
+  "fov": 75
+ },
+ "w-mc-aerial": {
+  "at": "mccutcheon",
+  "x": -1260,
+  "eye": 80,
+  "z": 180,
+  "tx": -1185,
+  "ty": 0,
+  "tz": 249,
+  "fov": 60
+ },
+ "w-mc-eye": {
+  "at": "mccutcheon",
+  "x": -1248,
+  "eye": 1.7,
+  "z": 262,
+  "tx": -1215,
+  "ty": 6,
+  "tz": 250,
+  "fov": 75
+ }
 }

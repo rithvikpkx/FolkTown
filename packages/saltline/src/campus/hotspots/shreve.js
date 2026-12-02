@@ -50,17 +50,17 @@ export async function build(G = {}, zone = {}) {
   void zone;
   const K = makeKit(1965), { B, R } = K;
   K.M.brick.color.setRGB(0.6, 0.37, 0.32); // red-brown slab brick (#8a3e30 in sun)
-  K.M.spandrel.color.set('#b4abb0'); // paler mauve-grey than Earhart
+  K.M.spandrel.color.set('#c2babd'); // paler mauve-grey than Earhart
   const baseY = K.base(G, SHARED_ES);
 
   // =========================================================== building (shared twin builder, mirrored)
   const frontFace = makeFace([-892.0, FZ], [-953.4, FZ], FRONT);
   const { solids: twinSolids } = buildTwin(K, {
-    parts: PARTS, cx: -922, lantTop: 11.4, spandrel: '#b4abb0', farBrick: '#86402f', inter: B.lobby,
+    parts: PARTS, cx: -922, lantTop: 11.4, spandrel: '#c2babd', endStripW: 1.45, endStripIn: 3.4, endStripLime: 0.22, farBrick: '#86402f', inter: B.lobby,
     dockFace: [[-916.0, 85.3], [-928.8, 85.4]], sideDoors: DOORS, frontFace,
     towerSign: { a: [-953.4, 18.7], b: [-965.7, 18.8], at: [-958.6, 18.74], y: 7.0, text: 'SHREVE HALL', h: 0.36, color: '#e4e4e2' },
     // grey metal panel wing with tall upper ribbon glazing (photo 09), not Earhart's pink-beige cast stone
-    wing: { tint: [0.74, 0.76, 0.8], pier: [0.8, 0.82, 0.85], win: [3.7, 6.1], nm: 1, far: '#a7a9ab' },
+    wing: { tint: [0.5, 0.52, 0.55], pier: [0.47, 0.48, 0.51], win: [3.7, 6.1], nm: 1, far: '#85878a', fr: 'frame' }, // darker grey precast, dark-framed glazing (photo 01)
     front: {
       edge: [[-892.0, FZ], [-953.4, FZ]],
       segs: [
@@ -94,7 +94,13 @@ export async function build(G = {}, zone = {}) {
   // front lawn: the OSM X of wide walks between the tower ends, plus the curving corner walks (ortho, photo 01)
   const WIDE = new Set(['way/301956798', 'way/301956799', 'way/301956800', 'way/301956801', 'way/301956805', 'way/481892256', 'way/481892257', 'way/936973420']);
   S.walks((w) => WIDE.has(w.id));
-  for (const w of SITE.paths) if (WIDE.has(w.id)) { const pts = smoothPts(S.clip(w.pts)); if (pts.length > 1) K.walk(pts, 2.9, B.conc, 0.07); }
+  // the wide walks swing across the lawn in gentle S-curves (photo 01); the strip each straight OSM line leaves is lawn
+  for (const w of SITE.paths) if (WIDE.has(w.id)) {
+    const p0 = S.clip(w.pts); if (p0.length < 2) continue;
+    K.walk(sBend(smoothPts(p0)), 2.9, B.conc, 0.07);
+    for (let i = 0; i + 1 < p0.length; i++) { const [ax, az] = p0[i], [bx, bz] = p0[i + 1], L = Math.hypot(bx - ax, bz - az); if (L < 0.5) continue;
+      const nx = (-(bz - az) / L) * 1.5, nz = ((bx - ax) / L) * 1.5; K.lawnPoly([[ax + nx, az + nz], [bx + nx, bz + nz], [bx - nx, bz - nz], [ax - nx, az - nz]], { y: 0.009 }); }
+  }
   // entry court: concrete apron under the main stair, raised planters of ornamental grass either side (photo 06)
   fillPoly(B.conc, [[-953.2, FZ - 0.1], [-941.6, FZ - 0.1], [-941.6, 22.4], [-953.2, 22.4]], 0.06, 0.33);
   const tw = (x, z) => { for (let q = 0; q < 6; q++) tube(B.straw, [x, 0.95, z], [x + (R() - 0.5) * 0.5, 1.8 + R() * 0.55, z + (R() - 0.5) * 0.5], 0.03, 3); };
@@ -124,7 +130,9 @@ export async function build(G = {}, zone = {}) {
   for (const [x, z] of [[-948.5, 79.5], [-899, 79.3], [-946, 88]]) { vRedbud(B, x, z, R); }
   const lamps = S.lamps([[-951.8, 21.6], [-905.0, 22.8], [-935.5, 22.5]]);
   // the row in front of the connector is young ornamentals in photo 01 (the connector glazing shows over them)
-  const trees = S.trees((x, z) => !(z > 74 && z < 92 && ((x > -950 && x < -944) || (x > -902 && x < -896))) && (z > 18 && z < 26 && x > -930 && x < -916 ? ['pear', 0.55] : true));
+  // front-lawn trees near the axis: tall, open, high-crowned locusts (photo 01: sparse, open crowns, the towers show through)
+  const trees = S.trees((x, z) => !(z > 74 && z < 92 && ((x > -950 && x < -944) || (x > -902 && x < -896))) && !(Math.abs(x + 941) < 0.5 && Math.abs(z - 10.1) < 0.5) &&
+    (z > 18 && z < 26 && x > -930 && x < -916 ? ['pear', 0.55] : z < 16 && x > -962 && x < -882 ? ['locust', 0.52] : true));
   S.lawns(); // after trees: shade patches under the crowns
 
 
@@ -141,6 +149,16 @@ export async function build(G = {}, zone = {}) {
 }
 
 // Chaikin-smoothed polyline (rounds the corners where the OSM walks kink)
+// S-curve a walk: resample at 1 m and push it sideways by one full sine period over its length (ends stay put)
+function sBend(pts, maxAmp = 2.2) {
+  const P = [pts[0]];
+  for (let i = 0; i + 1 < pts.length; i++) { const [ax, az] = pts[i], [bx, bz] = pts[i + 1], L = Math.hypot(bx - ax, bz - az), n = Math.max(1, Math.ceil(L)); for (let k = 1; k <= n; k++) P.push([ax + ((bx - ax) * k) / n, az + ((bz - az) * k) / n]); }
+  const acc = [0]; for (let i = 1; i < P.length; i++) acc.push(acc[i - 1] + Math.hypot(P[i][0] - P[i - 1][0], P[i][1] - P[i - 1][1]));
+  const L = acc[acc.length - 1]; if (L < 14) return pts;
+  const amp = Math.min(maxAmp, L * 0.06);
+  return P.map((p, i) => { const a = P[Math.max(0, i - 1)], b = P[Math.min(P.length - 1, i + 1)], d = Math.hypot(b[0] - a[0], b[1] - a[1]) || 1, o = amp * Math.sin((2 * Math.PI * acc[i]) / L);
+    return [p[0] - ((b[1] - a[1]) / d) * o, p[1] + ((b[0] - a[0]) / d) * o]; });
+}
 function smoothPts(pts, it = 2) {
   let p = pts;
   for (let k = 0; k < it; k++) {

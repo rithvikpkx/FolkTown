@@ -17,7 +17,10 @@
  *
  * Tab 1 creates a public room (--mode) through the Play Online panel. The other tabs open its
  * invite link (?room=CODE) together and press Join one at a time. Once every tab is in, each
- * holds W (unless --still) and the tool samples every tab once a second for --seconds.
+ * holds W (unless --still) and the tool samples every tab once a second for --seconds. Every tab
+ * has a browser context of its own (its own local storage and cache), as a player on another
+ * machine, so no tab resumes another's seat.
+
  *
  * Options:
  *   --tabs N            tabs in the room, 2 to 16, default 4
@@ -500,12 +503,20 @@ async function stopChrome(chrome) {
 // ---------------------------------------------------------------------------------------------
 // Tabs
 
+/**
+ * Opens a tab in a window of its own (so it keeps drawing) and in a browser context of its own, as
+ * a player on another machine. Tabs of one context share local storage, where the game files each
+ * room's resume token, so a second tab of the context that joins the room by its code would take
+ * the first one's seat over (4001).
+ */
 async function openTab(chrome, url, index) {
+  const { browserContextId } = await chrome.browser.send('Target.createBrowserContext');
   const { targetId } = await chrome.browser.send('Target.createTarget', {
     url: 'about:blank',
     newWindow: true,
     width: WIDTH,
     height: HEIGHT,
+    browserContextId,
   });
   const tab = await cdp(`ws://127.0.0.1:${chrome.port}/devtools/page/${targetId}`);
   Object.assign(tab, { index, name: `Tab ${index}`, targetId, loadMs: null, joinMs: null });

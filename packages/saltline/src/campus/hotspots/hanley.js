@@ -15,7 +15,7 @@ import { kit, farTex, pbr } from './lib/g5-farwest-kit.js';
 import { std } from './lib/common.js';
 import { brickTex } from './lib/alt-dorms-w-tudor.js';
 import { westSite, picnic, signTex, SU, SV } from './lib/alt-dorms-w-modern.js';
-import { clayTile, hipRoof, panelTex, picketMat, paverTex, cafeSet, shadeSail, vq, fernMat, ferns } from './lib/alt-dorms-w-fh.js';
+import { clayTile, hipRoof, panelTex, picketMat, paverTex, cafeSet, shadeSail, vq, fernMat, ferns, leafMat, leafyShrubs } from './lib/alt-dorms-w-fh.js';
 import { upN } from './lib/g5-farwest-kit.js';
 import data from './data/alt-dorms-w.json';
 
@@ -31,6 +31,7 @@ const TOPW = 12.32, WWT = 5.1;
 
 export async function build() {
   const K = kit('hanley', {
+    leaf: leafMat({ base: [58, 90, 42], seed: 10 }),
     brick: std({ map: brickTex(81, [100, 56, 42]), roughness: 0.9 }), // dark red-brown blend (arch163; sampled pier ~124,87,66 in sun)
     buff: pbr('concrete034', { color: 0xdccfae, rough: 0.85, ns: 0.4 }),
     farW: std({ map: farTex({ wall: '#6e3428', win: '#39444c', frame: '#c9c1aa', bay: 2.35, storey: 4.1, ww: 1.4, wh: 2.6, sill: 0.6 }), roughness: 0.9 }),
@@ -49,7 +50,7 @@ export async function build() {
     fence: picketMat(), redw: std({ color: 0xa8392c, roughness: 0.8 }), shedw: std({ color: 0x6b4a33, roughness: 0.85 }), seam: std({ color: 0x4c3b30, roughness: 0.5, metalness: 0.4 }),
     fern: fernMat({ base: [66, 104, 46], seed: 5 }), fern2: fernMat({ base: [92, 112, 52], seed: 9 }), // ostrich fern / sedge-type native planting (arch163)
     pavers: std({ map: paverTex(), roughness: 0.9, polygonOffset: true, polygonOffsetFactor: -3, polygonOffsetUnits: -3 }),
-  }, { FAR: 250 });
+  }, { FAR: 250 }); leafyShrubs(K);
   const { B, F } = K;
 
   // ---------------------------------------------------------------- helpers

@@ -15,6 +15,7 @@ import { DoubleSide } from 'three';
 import { canvasTex } from './g7-extras-kit.js';
 import { rng, std, tex } from './common.js';
 import { farTex, pbr, upN } from './g5-farwest-kit.js';
+import { leafMat } from './alt-dorms-w-fh.js';
 
 // ---------------------------------------------------------------- materials
 const BRK = [1.626, 1.084]; // brick tile: 8 bricks x 16 courses (203 x 68 mm modular)
@@ -62,6 +63,7 @@ export function tudorMats(extra = {}, o = {}) { // o.brick: base rgb of the bric
     bronze: std({ color: 0x4d3b27, roughness: 0.45, metalness: 0.8 }),
     louvre: std({ map: louvreTex(), roughness: 0.8 }),
     doorw: std({ color: 0x3a2618, roughness: 0.6 }), // stained oak doors
+    leaf: leafMat({ base: [50, 78, 38], seed: 4 }), // yew / boxwood foundation shrubs (leafyShrubs)
     ...extra,
   };
 }

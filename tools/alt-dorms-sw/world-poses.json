@@ -98,5 +98,95 @@
   "ty": 6,
   "tz": 250,
   "fov": 75
+ },
+ "w-bt-top": {
+  "at": "belltower",
+  "x": -118,
+  "eye": 1.7,
+  "z": -7.5,
+  "tx": 0,
+  "ty": 40,
+  "tz": 0.7,
+  "fov": 13
+ },
+ "w-bt-full": {
+  "at": "belltower",
+  "x": -95,
+  "eye": 1.7,
+  "z": -12,
+  "tx": 0,
+  "ty": 22,
+  "tz": 0.7,
+  "fov": 34
+ },
+ "w-bt-plaza": {
+  "at": "belltower",
+  "x": -22,
+  "eye": 1.7,
+  "z": 14,
+  "tx": 0,
+  "ty": 7,
+  "tz": 0.7,
+  "fov": 70
+ },
+ "w-bt-arch": {
+  "at": "belltower",
+  "x": -7,
+  "eye": 1.6,
+  "z": -6,
+  "tx": 0,
+  "ty": 3.5,
+  "tz": 0.7,
+  "fov": 75
+ },
+ "w-bt-aerial": {
+  "at": "belltower",
+  "x": 45,
+  "eye": 55,
+  "z": 55,
+  "tx": 0,
+  "ty": 18,
+  "tz": 0.7,
+  "fov": 50
+ },
+ "w-bt-walc": {
+  "at": "belltower",
+  "x": 28,
+  "eye": 1.7,
+  "z": -26,
+  "tx": 0,
+  "ty": 20,
+  "tz": 0.7,
+  "fov": 62
+ },
+ "w-bt-se": {
+  "at": "belltower",
+  "x": 10,
+  "eye": 1.7,
+  "z": 38,
+  "tx": 0,
+  "ty": 20,
+  "tz": 0.7,
+  "fov": 62
+ },
+ "w-bt-clock": {
+  "at": "belltower",
+  "x": -60,
+  "eye": 1.7,
+  "z": -5,
+  "tx": 0,
+  "ty": 35,
+  "tz": 0.7,
+  "fov": 9
+ },
+ "w-ha-screen": {
+  "at": "harrison",
+  "x": -1018,
+  "eye": 1.7,
+  "z": 240,
+  "tx": -1050,
+  "ty": 5,
+  "tz": 236,
+  "fov": 70
  }
 }

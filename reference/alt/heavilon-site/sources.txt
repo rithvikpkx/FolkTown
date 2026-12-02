@@ -1,0 +1,7 @@
+w01.jpg	https://bloximages.newyork1.vip.townnews.com/purdueexponent.org/content/tncms/assets/v3/editorial/2/08/208d5856-f46d-11ef-9cdd-036a13b4e356/67bf595ca6969.image.jpg	Purdue Exponent 2025-02 Heavilon green space	unknown (needs-clearance)	1763x1175
+w02.jpg	https://substackcdn.com/image/fetch/$s_!ypvN!,f_auto,q_auto:good,fl_progressive:steep/https://substack-post-media.s3.amazonaws.com/public/images/b3ce5545-deb9-48ef-8b50-520ee19ef429_4032x3024.jpeg	basedinlafayette Dave Bangert	unknown (needs-clearance)	4032x3024
+w03.jpg	https://photos.smugmug.com/2024-Photos/2024-Purdue/i-87nJXxd/0/KXWsXXFCCqtDKMk2XLfv2wcL4dwZ7fKcJJMMQKXfF/L/DAW08522-L.jpg	Dave Wegiel pinolaphoto 2024-11	unknown (needs-clearance)	800x534
+w04 https://engineering.purdue.edu/ECN/WebCam/cam91/2025_09_16_13_30.jpg | https://engineering.purdue.edu/ECN/WebCam/cam91/grid | ECN webcam cam91 2025_09_16_13_30 (needs-clearance)
+w05 https://engineering.purdue.edu/ECN/WebCam/cam91/2025_05_15_13_00.jpg | https://engineering.purdue.edu/ECN/WebCam/cam91/grid | ECN webcam cam91 2025_05_15_13_00 (needs-clearance)
+w06 https://engineering.purdue.edu/ECN/WebCam/cam91/2024_12_15_13_00.jpg | https://engineering.purdue.edu/ECN/WebCam/cam91/grid | ECN webcam cam91 2024_12_15_13_00 (needs-clearance)
+w09 https://engineering.purdue.edu/ECN/WebCam/cam91/2025_09_16_08_30.jpg | needs-clearance

@@ -3,7 +3,7 @@
  * Restart check: one player's tab rides out two restarts of a LOCAL game server (never the live
  * one), as a deploy or the panel's restart button does them.
  *
- *   tools/hifi/ft-lock.sh node tools/net/restart-check.mjs --dist dist/saltline-G3
+ *   tools/hifi/ft-lock.sh node tools/net/restart-check.mjs --dist dist/saltline-check
  *
  * It serves a Saltline build (make one with pnpm --filter @folktown/saltline build), starts the
  * game server (--bundle) and opens one headless tab with ?netdebug, which joins a room by Quick
@@ -46,7 +46,10 @@ const JOIN_MS = 30_000;
 const START_MS = 20_000;
 /** How long the drain may take after SIGTERM before SIGKILL (main.ts exits within 5 s). */
 const DRAIN_MS = 8000;
-/** How long the tab may take to be seated again after a restart (its client gives up at 20–40 s). */
+/**
+ * How long the tab may take to be seated again after a restart. Its client keeps trying for about
+ * 90 s, but a local restart is back within seconds, so a tab still out after 45 s is a failure.
+ */
 const BACK_MS = 45_000;
 /** How long a reconnect banner or status card may stay up once the tab is seated again. */
 const SETTLE_MS = 5000;

@@ -47,7 +47,7 @@ const SPEC = {
   walls: [{ a: [-893.55, 257.3], b: [-893.55, 269.5], n: [-1, 0], y0: 18.2, top: 20.6 }, { a: [-883.55, 257.3], b: [-883.55, 269.5], n: [1, 0], y0: 18.2, top: 20.6 }],
   vents: [...WEST.vents, ...EAST.vents, [-900.0, 260.5], [-877.0, 266.5]],
   // dark bronze downspouts: gable-face corners of all four heads, and one window bay out from either side of the north bay (flickr-48712066906, exponent-stock3)
-  pipes: [[-918.15, 239.9, T], [-908.6, 239.9, T], [-868.65, 239.95, T], [-859.08, 239.95, T], [-865.15, 277.5, T], [-874.65, 277.5, T], [-902.72, 277.5, T], [-912.25, 277.5, T], [-895.85, 257.15, 18.9], [-881.35, 257.15, 18.9]],
+  pipes: [[-918.15, 239.9, T], [-908.6, 239.9, T], [-868.65, 239.95, T], [-859.08, 239.95, T], [-865.15, 277.5, T], [-874.65, 277.5, T], [-902.72, 277.5, T], [-912.25, 277.5, T], [-893.5, 257.15, 18.9], [-883.6, 257.15, 18.9]],
 };
 const FSTC_SOLID = [[-912.69, 264.65], [-912.71, 277.31], [-905.61, 277.02], [-905.61, 277.33], [-901.52, 277.13], [-901.52, 276.41], [-902.27, 276.41], [-902.26, 273.47], [-894.74, 273.6], [-894.95, 277.14], [-882.41, 277.16], [-882.39, 273.5], [-875.09, 273.52], [-875.1, 276.46], [-875.85, 276.45], [-875.85, 277.18], [-871.75, 277.39], [-871.75, 277.08], [-864.66, 277.4], [-864.71, 264.53], [-861.01, 264.54], [-860.8, 260.9], [-851.58, 260.92], [-851.87, 253.8], [-851.56, 253.8], [-851.56, 250.44], [-859.6, 250.4], [-859.56, 249.35], [-858.65, 249.35], [-858.63, 240.15], [-865.73, 240.44], [-865.73, 240.13], [-869.07, 240.13], [-869.09, 253.3], [-869.92, 253.3], [-869.92, 253.9], [-869.1, 253.91], [-869.1, 257.38], [-882.09, 257.35], [-882.09, 256.95], [-884.4, 256.94], [-884.4, 255.57], [-885.26, 255.57], [-885.26, 256.63], [-888.71, 256.62], [-888.71, 255.56], [-892.76, 255.55], [-892.76, 256.93], [-895.19, 256.92], [-895.19, 257.33], [-908.18, 257.31], [-908.15, 240.06], [-918.59, 240.04], [-918.61, 249.24], [-917.66, 249.26], [-917.7, 250.32], [-925.71, 250.3], [-925.72, 253.66], [-925.41, 253.66], [-925.42, 257.43], [-925.73, 257.43], [-925.73, 260.79], [-916.3, 260.73], [-916.3, 264.44]];
 // the north community base (arcade + portal) is not in the GIS footprint (it is a canopy-level structure in the survey): own solids
@@ -91,7 +91,10 @@ function baseFace(K, S, f, { top, ops, oh = 3.5, warm = false }) {
 const F_FAR = new WeakSet();
 
 export async function build() {
-  const M = fstMats({ storey: 3.18, seed: 72, extra: { plum: fernMat({ base: [96, 44, 66], seed: 7 }), plum2: fernMat({ base: [70, 34, 50], seed: 11 }), lobby: std({ color: 0x8a7650, emissive: 0xc89a58, emissiveIntensity: 0.75, roughness: 0.25, metalness: 0.1 }), lobby2: std({ color: 0x4a3e30, emissive: 0x5a4428, emissiveIntensity: 0.5, roughness: 0.25, metalness: 0.1 }), brick2: std({ map: brickTex(73, [128, 64, 54]), roughness: 0.92 }), board: std({ map: signTex('First Street Towers', { sub: 'Purdue University Residences', font: 'bold 104px Georgia, "Times New Roman", serif' }), roughness: 0.6 }) } });
+  const M = fstMats({ storey: 3.18, seed: 72, extra: { plum: fernMat({ base: [96, 44, 66], seed: 7 }), plum2: fernMat({ base: [70, 34, 50], seed: 11 }), lobbyW: std({ color: 0xb8976a, emissive: 0x6a4a26, emissiveIntensity: 0.5, roughness: 0.8 }), lobbyC: std({ color: 0xf0e8da, emissive: 0x5a4c38, emissiveIntensity: 0.5, roughness: 0.8 }),
+      lobbyF: std({ color: 0x9a8670, emissive: 0x2e2418, roughness: 0.25, metalness: 0.1 }), lamp: std({ color: 0xfff2d8, emissive: 0xffe2b0, emissiveIntensity: 1.3 }),
+      desk: std({ color: 0x4a3426, roughness: 0.5 }), lobbyArt: std({ color: 0x6a7e8c, emissive: 0x1e262c, roughness: 0.6 }),
+      clear: std({ color: 0xa8b4ba, transparent: true, opacity: 0.16, roughness: 0.05, metalness: 0.4, depthWrite: false }), bush: fernMat({ base: [62, 92, 46], seed: 21 }), brick2: std({ map: brickTex(73, [128, 64, 54]), roughness: 0.92 }), board: std({ map: signTex('First Street Towers', { sub: 'Purdue University Residences', font: 'bold 104px Georgia, "Times New Roman", serif' }), roughness: 0.6 }) } });
   const K = kit('fst-central', M, { FAR: 250 }); F_FAR.add(K);
   const S = fstKit(K, { floors: FL, slope: 0.745, storey: 3.18 });
   const { B, F } = K;
@@ -123,12 +126,27 @@ export async function build() {
     // vestibule back wall: stone, door set (left) and window (right) with a frieze above (stock3, ratio-portal)
     const fb = S.shift(f, -D), dh = [c - hw + 0.55, 0, c - 0.35, 2.95], wh = [c + 0.45, 0.45, c + hw - 0.55, 2.95];
     S.faceShape(B.stone, fb, [[c - hw, y0], [c + hw, y0], [c + hw, ys], ...A.slice().reverse().map(([s, y]) => [s, y]), [c - hw, ys]], [S.rectHole(dh[0], dh[1], dh[2], dh[3]), S.rectHole(wh[0], wh[1], wh[2], wh[3])], 0, 0.5, 0.5);
-    K.win(fb, dh[0], dh[1], dh[2], dh[3], { dep: 0.15, reveal: B.stone, frame: B.bronze, fw: 0.08, fd: 0.05, cols: 3, rows: [2.3], tint: [0.5, 0.42, 0.3], blinds: 0 });
-    for (const s of [dh[0] + 1.0, dh[0] + 1.6]) K.blk(B.steel, fb, s - 0.18, 1.0, s + 0.18, 1.05, -0.12, -0.06);
-    K.win(fb, wh[0], wh[1], wh[2], wh[3], { dep: 0.15, reveal: B.stone, frame: B.bronze, fw: 0.07, fd: 0.05, cols: 2, rows: [2.3], tint: [0.46, 0.39, 0.29], blinds: 0 });
+    // clear storefront glazing (stock3): stone reveals, thin bronze frame, mullions and a transom, see-through glass onto the lit lobby
+    const clearWin = (r, cols, tr) => {
+      const [s0, y0w, s1, y1] = r, dep = 0.15, fw = 0.065, g0 = -dep, g1 = -dep + 0.06;
+      for (const q of [[s0 - 0.02, y0w, s0, y1], [s1, y0w, s1 + 0.02, y1], [s0, y1, s1, y1 + 0.02], [s0, y0w - 0.02, s1, y0w]]) K.blk(B.stone, fb, q[0], q[1], q[2], q[3], -dep, 0);
+      K.quad(B.clear, fb, s0, y0w, s1, y1, -dep + 0.02);
+      for (const q of [[s0, y0w, s0 + fw, y1], [s1 - fw, y0w, s1, y1], [s0, y1 - fw, s1, y1], [s0, y0w, s1, y0w + fw * 1.6], [s0, tr - fw / 2, s1, tr + fw / 2]]) K.blk(B.bronze, fb, q[0], q[1], q[2], q[3], g0, g1);
+      for (let i = 1; i < cols; i++) { const s = s0 + ((s1 - s0) * i) / cols; K.blk(B.bronze, fb, s - fw / 2, y0w, s + fw / 2, y1, g0, g1); }
+      for (let i = 1; i < cols + 1; i++) { const s = s0 + ((s1 - s0) * (i - 0.5)) / cols; K.blk(B.bronze, fb, s - 0.025, tr, s + 0.025, y1, g0, g1 - 0.02); } // transom splits
+    };
+    clearWin(dh, 3, 2.3); clearWin(wh, 2, 2.3);
+    for (const s of [dh[0] + 1.0, dh[0] + 1.6]) K.blk(B.steel, fb, s - 0.18, 1.0, s + 0.18, 1.05, -0.12, -0.06); // push bars
     K.blk(B.stone, fb, c - hw, 3.0, c + hw, 3.12, 0, 0.08);
-    // lit lobby seen through the vestibule glass (stock3: warm ceiling light in the transoms, dimmer below)
-    for (const r of [dh, wh]) { K.blk(B.lobby, fb, r[0], 2.3, r[2], r[3], -0.149, -0.145); K.blk(B.lobby2, fb, r[0], r[1], r[2], 2.3, -0.149, -0.145); }
+    // the lobby behind: polished floor, warm plaster walls, ceiling with light panels, reception desk, a second glazed door pair
+    { const a = c - hw + 0.2, b = c + hw - 0.2, LD = 5.2;
+      K.fillPoly(B.lobbyF, [fb.P(a, 0, -0.15), fb.P(b, 0, -0.15), fb.P(b, 0, -LD), fb.P(a, 0, -LD)].map((p) => [p[0], p[2]]), 0.02, 0.4);
+      K.blk(B.lobbyW, fb, a, 0, b, 3.4, -LD - 0.1, -LD); for (const s of [a, b]) K.blk(B.lobbyW, fb, s - 0.1, 0, s + 0.1, 3.4, -LD, -0.16);
+      K.blk(B.lobbyC, fb, a, 3.3, b, 3.4, -LD, -0.16);
+      for (let s = a + 0.9; s < b - 0.5; s += 1.6) for (const o of [-1.2, -3.0, -4.6]) K.blk(B.lamp, fb, s - 0.3, 3.27, s + 0.3, 3.3, o - 0.3, o + 0.3);
+      K.blk(B.desk, fb, c + 0.6, 0, c + 2.8, 1.05, -3.6, -2.9); K.blk(B.lobbyC, fb, c + 0.55, 1.05, c + 2.85, 1.1, -3.65, -2.85);
+      K.blk(B.lobbyArt, fb, c - 2.6, 1.2, c - 0.6, 2.4, -LD, -LD + 0.03); // framed art on the back wall
+    }
     K.fillPoly(B.stone, [f.P(c - hw, 0, 0), f.P(c + hw, 0, 0), f.P(c + hw, 0, -D), f.P(c - hw, 0, -D)].map((p) => [p[0], p[2]]), 0.05, 0.5);
     // "First Street Towers" individual metal letters on the brick above the arch, sconces either side of the arch
     B.sign.q(f.P(c - 3.35, 5.05, 0.04), f.P(c + 3.35, 5.05, 0.04), f.P(c + 3.35, 5.7, 0.04), f.P(c - 3.35, 5.7, 0.04), 1, 1, [[0, 0], [1, 0], [1, 1], [0, 1]]);
@@ -156,16 +174,18 @@ export async function build() {
     benches: [[-899, 281.3, 0], [-878.2, 281.3, 0], [-893.5, 247.3, Math.PI], [-883.7, 247.3, Math.PI]],
   });
   // hedge beds along the north arcade and the south base, round planter at the drive (arch142, exponent-stock2)
-  const bed = (x0, z0, x1, z1, gap = 1.2, h = 0.85) => { K.fillPoly(B.mulch, [[x0, z0], [x1, z0], [x1, z1], [x0, z1]], 0.04, 0.5); const pts = [], lx = x1 - x0 > z1 - z0; for (let t = (lx ? x0 : z0) + 0.6; t < (lx ? x1 : z1) - 0.3; t += gap) pts.push(lx ? [t, (z0 + z1) / 2] : [(x0 + x1) / 2, t]); K.shrubs(pts, 0.55, h); };
+  const bed = (x0, z0, x1, z1, gap = 1.2, h = 0.85) => { K.fillPoly(B.mulch, [[x0, z0], [x1, z0], [x1, z1], [x0, z1]], 0.04, 0.5); const pts = [], lx = x1 - x0 > z1 - z0; for (let t = (lx ? x0 : z0) + 0.6; t < (lx ? x1 : z1) - 0.3; t += gap) pts.push(lx ? [t, (z0 + z1) / 2] : [(x0 + x1) / 2, t]); ferns(B.bush, pts, { r: 0.7, h: h * 1.1, n: 11, w: 0.6 }); ferns(B.bush, pts.map(([x, z]) => (lx ? [x + gap / 2, z] : [x, z + gap / 2])), { r: 0.5, h: h * 0.75, n: 8, w: 0.55 }); };
   bed(-907.6, 250.4, -896.2, 251.9); bed(-881.0, 250.4, -869.6, 251.9); bed(-901.8, 278.4, -890.3, 279.6, 1.1, 0.7); bed(-886.9, 278.4, -875.5, 279.6, 1.1, 0.7);
-  { const cx = AX, cz = 245.0, ring = Array.from({ length: 16 }, (_, i) => [cx + Math.cos((i / 16) * 6.283) * 1.7, cz + Math.sin((i / 16) * 6.283) * 1.7]); K.prism(B.stone, ring, 0, 0.45, 0.5, 0.5); K.fillPoly(B.mulch, ring.map(([x, z]) => [cx + (x - cx) * 0.88, cz + (z - cz) * 0.88]), 0.46, 0.5); K.shrubs([[cx, cz], [cx - 0.8, cz], [cx + 0.8, cz]], 0.45, 1.1); }
-  for (const x of [-892.2, -885.0]) K.bollard(x, 249.6);
-  // plum-leaved shrubs (purple smokebush / ninebark) in beds before the portal piers (exponent-stock3): two layers of arching plum fronds
+  // paved forecourt and walk from the drive's round planter up to the portal doors (stock3, arch142: paving to the doors, beds either side)
+  K.fillPoly(B.conc, [[-892.3, 246.0], [-884.9, 246.0], [-884.9, 252.6], [-892.3, 252.6]], 0.035, 0.3);
+  K.fillPoly(B.conc, Array.from({ length: 20 }, (_, i) => [AX + Math.cos((i / 20) * 6.283) * 4.0, 245.0 + Math.sin((i / 20) * 6.283) * 4.0]), 0.035, 0.3);
+  { const cx = AX, cz = 245.0, ring = Array.from({ length: 16 }, (_, i) => [cx + Math.cos((i / 16) * 6.283) * 1.7, cz + Math.sin((i / 16) * 6.283) * 1.7]); K.prism(B.stone, ring, 0, 0.45, 0.5, 0.5); K.fillPoly(B.mulch, ring.map(([x, z]) => [cx + (x - cx) * 0.88, cz + (z - cz) * 0.88]), 0.46, 0.5);
+    ferns(B.plum, [[cx, cz]], { r: 1.0, h: 1.3, n: 12, w: 0.55, y: 0.42 }); ferns(B.bush, [[cx - 0.9, cz + 0.2], [cx + 0.9, cz - 0.2], [cx + 0.1, cz + 0.95], [cx - 0.1, cz - 0.95]], { r: 0.5, h: 0.6, n: 8, w: 0.55, y: 0.42 }); }  for (const x of [-892.2, -885.0]) K.bollard(x, 249.6);
+  // plum-leaved shrubs (purple smokebush / ninebark) in beds either side of the walk before the portal piers (exponent-stock3): two layers of arching plum fronds
   for (const [xa, xb] of [[-895.4, -892.3], [-884.9, -881.8]]) {
-    K.fillPoly(B.mulch, [[xa, 250.5], [xb, 250.5], [xb, 252.5], [xa, 252.5]], 0.045, 0.5);
-    const pts = [[xa + 0.7, 251.6], [(xa + xb) / 2, 251.3], [xb - 0.7, 251.7]];
+    K.fillPoly(B.mulch, [[xa, 249.4], [xb, 249.4], [xb, 252.5], [xa, 252.5]], 0.045, 0.5);
+    const pts = [[xa + 0.7, 251.7], [(xa + xb) / 2, 251.2], [xb - 0.7, 251.8], [xa + 0.8, 250.2], [xb - 0.8, 250.1]];
     ferns(B.plum2, pts, { r: 0.85, h: 1.0, n: 10, w: 0.55 }); ferns(B.plum, pts.map(([x, z]) => [x + 0.1, z - 0.05]), { r: 0.7, h: 1.45, n: 9, w: 0.5 });
-    K.shrubs([[xa + 0.45, 250.95], [xb - 0.45, 250.95]], 0.35, 0.45);
   }
   // free-standing black sign board on the north lawn (flickr-studentlife-48712066906)
   { const x = -873.5, z = 233.2, g = K.face([x + 1.4, z], [x - 1.4, z], [0, -1]);

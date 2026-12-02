@@ -186,12 +186,12 @@ export function fernTex({ base = [62, 98, 44], seed = 3 } = {}) {
 export function fernMat(o) { return std({ map: fernTex(o), alphaTest: 0.45, side: DoubleSide, roughness: 0.85 }); }
 
 // fern / perennial rosettes: n arching fronds from a crown (two segments each: rise then droop). buf uses fernMat.
-export function ferns(buf, pts, { r = 0.6, h = 0.55, n = 7, w = 0.32 } = {}) {
+export function ferns(buf, pts, { r = 0.6, h = 0.55, n = 7, w = 0.32, y = 0 } = {}) { // y: base level (planters)
   for (const [x, z] of pts) {
     const a0 = (x * 12.9898 + z * 78.233) % 6.283, rr = r * (0.85 + (Math.abs(Math.sin(x * 3.7 + z)) * 0.3));
     for (let i = 0; i < n; i++) {
       const a = a0 + (i / n) * 6.283, c = Math.cos(a), s = Math.sin(a), px = -s * w * rr * 0.5, pz = c * w * rr * 0.5;
-      const P0 = [x, 0.06, z], P1 = [x + c * rr * 0.55, h * (0.85 + (i % 3) * 0.08), z + s * rr * 0.55], P2 = [x + c * rr, h * 0.45, z + s * rr];
+      const P0 = [x, y + 0.06, z], P1 = [x + c * rr * 0.55, y + h * (0.85 + (i % 3) * 0.08), z + s * rr * 0.55], P2 = [x + c * rr, y + h * 0.45, z + s * rr];
       const seg = (A, B, v0, v1, k0, k1) => buf.q([A[0] - px * k0, A[1], A[2] - pz * k0], [A[0] + px * k0, A[1], A[2] + pz * k0], [B[0] + px * k1, B[1], B[2] + pz * k1], [B[0] - px * k1, B[1], B[2] - pz * k1], 1, 1, [[0, v0], [1, v0], [1, v1], [0, v1]]);
       seg(P0, P1, 0, 0.55, 0.35, 1); seg(P1, P2, 0.55, 1, 1, 0.6);
     }

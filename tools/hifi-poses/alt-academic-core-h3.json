@@ -1,9 +1,9 @@
 {
-  "k-01": { "h": "krannert", "cam": "322,1.7,322,262,15,392", "fov": 50, "size": 900, "q": "&season=summer" },
-  "k-nw": { "h": "krannert", "cam": "218,1.7,352,280,16,398", "fov": 60, "size": 900, "q": "&season=summer" },
-  "k-ne": { "h": "krannert", "cam": "318,1.6,368,288,15,392", "fov": 70, "size": 900, "q": "&season=summer" },
-  "k-se": { "h": "krannert", "cam": "322,22,452,280,10,404", "fov": 60, "size": 900, "q": "&season=summer" },
-  "k-front": { "h": "krannert", "cam": "268,1.7,360,268,6,384", "fov": 62, "size": 900, "q": "&season=summer" },
-  "k-air": { "h": "krannert", "cam": "268,190,318,272,0,402", "fov": 45, "size": 900, "q": "&season=summer" },
+  "k-p677": { "h": "krannert", "cam": "214,1.7,351,266,13,390", "fov": 58, "size": 900, "q": "&season=summer" },
+  "k-pv4c": { "h": "krannert", "cam": "313,1.6,375,299,17,394", "fov": 74, "size": 900, "q": "&season=summer" },
+  "k-p5ed": { "h": "krannert", "cam": "333,30,446,283,10,399", "fov": 58, "size": 900, "q": "&season=summer" },
+  "k-pb6a": { "h": "krannert", "cam": "347,24,442,300,17,397", "fov": 52, "size": 900, "q": "&season=summer" },
+  "k-pf64": { "h": "krannert", "cam": "268,1.7,350,268,14,384", "fov": 60, "size": 900, "q": "&season=summer" },
+  "k-air": { "h": "krannert", "cam": "205,150,470,272,0,402", "fov": 45, "size": 900, "q": "&season=summer" },
   "k-far": { "h": "krannert", "cam": "560,70,150,272,15,402", "fov": 40, "size": 900, "q": "&season=summer&far=1" }
 }

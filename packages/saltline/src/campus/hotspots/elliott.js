@@ -5,7 +5,7 @@
 // where noted `m:`; `g:` = guessed. Closed solids only (walls + roofs + soffits + caps, all DoubleSide), merged per material. Near detail / far box swap at 140 m.
 import { BoxGeometry, CanvasTexture, Group, Mesh, MeshBasicMaterial } from 'three';
 import { buildWalkTrees } from '../env/trees.js';
-import { Buf, distPath, fillPoly, ribbon, std, tex, rng } from './lib/common.js';
+import { Buf, distPath, fillPoly, inPoly, ribbon, std, tex, rng } from './lib/common.js';
 import data from './data/elliott.json';
 
 const O = [-72.7, -109.4], U = [-0.77272841, 0.6347368], V = [0.6347368, 0.77272841];
@@ -216,10 +216,21 @@ export async function build(G, zone) {
   }
   // ---------------- site: paving from OSM within 130 m ----------------
   const cx = W(40, 40);
+  // keep clear of the neighbours that pave their own ground: Hovde's forecourt (local x +-38, z -60..11) and the Engineering Fountain ring
+  const HOVDE_SITE = [[-9.5, -172.8], [38.7, -114.0], [-16.1, -69.0], [-64.4, -127.7]];
+  const own = (x, z) => Math.hypot(x - cx[0], z - cx[1]) < 130 && !inPoly(x, z, HOVDE_SITE) && Math.hypot(x - 23.83, z + 150.88) > 34;
   for (const p of data.paths) {
-    if (!p.points.some(([x, z]) => Math.hypot(x - cx[0], z - cx[1]) < 130) || p.hw === 'steps') continue;
+    if (p.hw === 'steps') continue;
     const road = p.kind === 'road' && p.hw !== 'pedestrian', w = p.hw === 'service' ? 5.5 : road ? 7 : p.hw === 'pedestrian' ? 4.5 : p.hw === 'cycleway' ? 2.6 : 2.4;
-    ribbon(road ? B.asph : B.conc, p.points, w, 0.05, 0.35);
+    let run = [];
+    const flush = () => { if (run.length > 1) ribbon(road ? B.asph : B.conc, run, w, 0.05, 0.35); run = []; };
+    for (let i = 0; i + 1 < p.points.length; i++) {
+      const [x0, z0] = p.points[i], [x1, z1] = p.points[i + 1];
+      if (!own((x0 + x1) / 2, (z0 + z1) / 2)) { flush(); continue; }
+      if (!run.length) run.push(p.points[i]);
+      run.push(p.points[i + 1]);
+    }
+    flush();
   }
 
   // ---------------- lot markings: white stall lines both sides of the service/parking aisles, a yellow curb dash at the SE entrance drive (m: Street View HwF h180, gd8 h90 show a striped lot and yellow curb beside the building) ----------------

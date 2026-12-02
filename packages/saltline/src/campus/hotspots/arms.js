@@ -29,7 +29,7 @@ const P = {
 };
 // roof frame: heights of the parallelogram corners (top of the slab) and slab thickness
 // the bands run flat just above the parapet and kick up over the last ~RK m to each tip (photos: steep red soffit triangle over the atrium)
-const HM = 34.0, HG = 29.0, HB = 19.2, RK = 28, SLAB = 0.6, BANDW = 4.5, CUT = 1, ATR_TOP = 21.0; // atrium glass stops at ATR_TOP: the "A" hole opens above it
+const HM = 34.0, HG = 29.0, HB = 19.2, RK = 28, SLAB = 0.6, BANDW = 4.5, CUT_M = 13, CUT_G = 5, ATR_TOP = 21.0; // atrium glass stops at ATR_TOP: the "A" hole opens above it
 const STATUE_AT = { x: -150.1, z: -429.4, yaw: -1.92 };
 
 const sub = (a, b) => [a[0] - b[0], a[1] - b[1]];
@@ -89,11 +89,11 @@ function seamTex() { // copper-red standing-seam roof of the frame, tile 4 x 4 m
     for (let k = 0; k < 8; k++) { const x = k * 64; g.fillStyle = 'rgba(0,0,0,.35)'; g.fillRect(x, 0, 3, h); g.fillStyle = 'rgba(255,190,150,.28)'; g.fillRect(x + 3, 0, 3, h); }
   });
 }
-function soffitTex() { // underside: smooth maroon panels 1.5 x 0.75 m with fine joints (tile 3 x 3 m)
+function soffitTex() { // underside: smooth maroon panels 3 x 1.5 m with dark joints (tile 6 x 6 m, aligned to the NW prow axis)
   return canvasTex(512, 512, (g, w, h) => {
     const R = rng(37); g.fillStyle = '#9a4232'; g.fillRect(0, 0, w, h);
-    for (let r = 0; r < 4; r++) for (let c = 0; c < 2; c++) { const v = R() * 0.08 - 0.04; g.fillStyle = v > 0 ? `rgba(255,200,170,${v})` : `rgba(0,0,0,${-v})`; g.fillRect(c * 256 + 2, r * 128 + 2, 252, 124); }
-    g.fillStyle = 'rgba(30,8,4,.55)'; for (let r = 0; r <= 4; r++) g.fillRect(0, r * 128 - 1, w, 2); for (let c = 0; c <= 2; c++) g.fillRect(c * 256 - 1, 0, 2, h);
+    for (let r = 0; r < 4; r++) for (let c = 0; c < 2; c++) { const v = R() * 0.14 - 0.07; g.fillStyle = v > 0 ? `rgba(255,200,170,${v})` : `rgba(0,0,0,${-v})`; g.fillRect(c * 256 + 3, r * 128 + 3, 250, 122); }
+    g.fillStyle = 'rgba(25,6,3,.75)'; for (let r = 0; r <= 4; r++) g.fillRect(0, r * 128 - 3, w, 6); for (let c = 0; c <= 2; c++) g.fillRect(c * 256 - 3, 0, 6, h);
   });
 }
 function kirkTex() { // Kirk Plaza: multicolour clay pavers 0.2 x 0.1 m, running bond, tile 4 x 4 m
@@ -456,7 +456,7 @@ export async function build(G, zone) {
     const kick = (p, t, ax) => Math.max(0, 1 - ((p[0] - t[0]) * ax[0] + (p[1] - t[1]) * ax[1]) / RK);
     const Hh = (p) => HB + (HM - HB) * kick(p, out[0], axM) + (HG - HB) * kick(p, out[2], axG);
     const [iM, iI, iG, iZ] = inn;
-    const aI = at(iM, iI, CUT), aZ = at(iM, iZ, CUT), gI = at(iG, iI, CUT), gZ = at(iG, iZ, CUT);
+    const aI = at(iM, iI, CUT_M), aZ = at(iM, iZ, CUT_M), gI = at(iG, iI, CUT_G), gZ = at(iG, iZ, CUT_G); // solid soffit triangle at each tip, the A hole opens behind it
     const hex = [aI, iI, gI, gZ, iZ, aZ];
     const oD = dens(out, step), hD = dens(hex, step), all = [...oD, ...hD];
     const tris = ShapeUtils.triangulateShape(oD.map((p) => new Vector2(p[0], p[1])), [hD.map((p) => new Vector2(p[0], p[1]))]);
@@ -464,15 +464,15 @@ export async function build(G, zone) {
       const pa = all[ia], pb = all[ib], pc = all[ic];
       const up = (pb[0] - pa[0]) * (pc[1] - pa[1]) - (pb[1] - pa[1]) * (pc[0] - pa[0]) < 0; // y of (b-a)x(c-a) > 0 ?
       const [a, b, c] = up ? [pa, pb, pc] : [pa, pc, pb];
-      const V = (p, d) => [p[0], Hh(p) - d, p[1]], uvw = (p) => [p[0] * 0.25, p[1] * 0.25], uvs = (p) => [p[0] / 3, p[1] / 3];
+      const V = (p, d) => [p[0], Hh(p) - d, p[1]], uvw = (p) => [p[0] * 0.25, p[1] * 0.25], uvs = (p) => [(p[0] * axM[0] + p[1] * axM[1]) / 6, (p[1] * axM[0] - p[0] * axM[1]) / 6];
       bt.tri(V(a, 0), V(b, 0), V(c, 0), uvw(a), uvw(b), uvw(c));
       bs.tri(V(a, SLAB), V(c, SLAB), V(b, SLAB), uvs(a), uvs(c), uvs(b));
     }
     const edge = (buf, ring) => ring.forEach((p, i) => { const q = ring[(i + 1) % ring.length]; buf.q([p[0], Hh(p) - SLAB, p[1]], [q[0], Hh(q) - SLAB, q[1]], [q[0], Hh(q), q[1]], [p[0], Hh(p), p[1]]); });
     edge(bf, oD); edge(br, hD);
     // red-orange planes falling from the band undersides into each "A" hole, with a raking strut from the hole apex
-    for (const [tip, e1, e2, yb] of [[iM, iI, iZ, ATR_TOP], [iG, iI, iZ, 18.6]]) {
-      const b1 = at(tip, e1, CUT + 7), b2 = at(tip, e2, CUT + 7), c1 = at(tip, e1, CUT + 16), c2 = at(tip, e2, CUT + 16);
+    for (const [tip, e1, e2, yb, CUT, b, c] of [[iM, iI, iZ, ATR_TOP, CUT_M, 5, 12], [iG, iI, iZ, 18.6, CUT_G, 6, 14]]) {
+      const b1 = at(tip, e1, CUT + b), b2 = at(tip, e2, CUT + b), c1 = at(tip, e1, CUT + c), c2 = at(tip, e2, CUT + c);
       br.q([b1[0], Hh(b1) - SLAB, b1[1]], [b2[0], Hh(b2) - SLAB, b2[1]], [c2[0], yb, c2[1]], [c1[0], yb, c1[1]]);
       if (step < 6) {
         const a1 = at(tip, e1, CUT), a2 = at(tip, e2, CUT), m0 = [(a1[0] + a2[0]) / 2, (a1[1] + a2[1]) / 2], m1 = [(b1[0] + b2[0] + c1[0] + c2[0]) / 4, (b1[1] + b2[1] + c1[1] + c2[1]) / 4];

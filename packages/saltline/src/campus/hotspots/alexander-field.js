@@ -48,7 +48,6 @@ const cYb = (th) => 13.8 + 4.6 * cT(th) ** 2, cYf = (th) => 14.1 + 8.2 * cT(th) 
 const cRb = (th) => RB(th) + 0.5 - (th > T3 ? 1.5 : 0);
 
 const FDP = 1.5; // canopy fascia depth (photo 02: deep grey metal fascia band)
-const TREE_SP = ['oak', 'maple', 'linden', 'oak', 'locust', 'maple']; // explicit species: summer green, no early-turning accents
 
 export async function build(G = {}) {
   const { baseY, low } = SP.site(G, SITE, 10);
@@ -322,12 +321,17 @@ export async function build(G = {}) {
   deck([E3[1], E3[0], ...[...B3n.backPts].reverse(), ...B3d.backPts, TB.backPts[TB.backPts.length - 1]], [E3[1], E3[0], B3n.backPts[1]]);
 
   // ================= low foul walls (brick + black chain link) =================
-  const foul3 = [[fx3(-1151), -1151], [-2345.2, -1203.3]], foul1 = [[-2311.7, fz1(-2311.7)], [-2259.7, -1115.2]];
+  // 3B side: brick + rail only along the bleachers; along the LF berm (photo 13) a knee-high pale concrete wall, no fence
+  const f3a = [fx3(-1151), -1151], f3b = [-2345.2, -1203.3], f3m = [f3a[0] + (f3b[0] - f3a[0]) * ((-1173 - f3a[1]) / (f3b[1] - f3a[1])), -1173];
+  const foul3 = [f3a, f3m], berm3 = [f3m, f3b], foul1 = [[-2311.7, fz1(-2311.7)], [-2259.7, -1115.2]];
+  const wsolid = (fw, h) => { const t = nrm(sub(fw[1], fw[0])), o = [-t[1] * 0.15, t[0] * 0.15]; S([[fw[0][0] + o[0], fw[0][1] + o[1]], [fw[1][0] + o[0], fw[1][1] + o[1]], [fw[1][0] - o[0], fw[1][1] - o[1]], [fw[0][0] - o[0], fw[0][1] - o[1]]], 0, h); };
   for (const fw of [foul3, foul1]) {
     SP.wallLine(K, B.brick, fw, FL, 1.0, { t: 0.3, cap: B.stone, su: BSU, sv: BSV, far: F.brick });
     SP.chainLink(K, fw, 1.25, { y0: 1.0, black: true, post: 3 });
-    const t = nrm(sub(fw[1], fw[0])), o = [-t[1] * 0.15, t[0] * 0.15]; S([[fw[0][0] + o[0], fw[0][1] + o[1]], [fw[1][0] + o[0], fw[1][1] + o[1]], [fw[1][0] - o[0], fw[1][1] - o[1]], [fw[0][0] - o[0], fw[0][1] - o[1]]], 0, 2.25);
+    wsolid(fw, 2.25);
   }
+  SP.wallLine(K, B.precast, berm3, FL, 0.78, { t: 0.32, cap: B.coping, far: F.precast });
+  wsolid(berm3, 0.95);
   // camera well / gaps between dugout and bowl are closed by the bowl wall; fence gate posts at the dugout ends
   // ================= bullpens =================
   const pen = (ring, homes, side) => {
@@ -488,10 +492,19 @@ export async function build(G = {}) {
 
   // tree belt north of the road beyond the outfield (aerial: z -1312..-1284), deterministic jitter
   const trees = []; { let sd = 7; const rnd = () => ((sd = (sd * 16807) % 2147483647) / 2147483647);
-    for (let x = -2418; x < -2205; x += 7.5) for (const z0 of [-1288, -1297, -1306]) trees.push([x + (rnd() - 0.5) * 5, z0 + (rnd() - 0.5) * 5, TREE_SP[Math.floor(rnd() * TREE_SP.length)], 0.9 + rnd() * 0.5]);
+    // mixed woodland edge: irregular spacing, spruce clumps, big oaks over small pears/lindens, scales 0.6..1.55 (no lollipop rows)
+    for (let x = -2418; x < -2205; x += 5 + rnd() * 5.5) for (const z0 of [-1287, -1296, -1305]) {
+      if (rnd() < 0.12) continue; const r = rnd(), clump = Math.sin(x * 0.045) > 0.55;
+      const sp = clump && r < 0.7 ? 'spruce' : r < 0.3 ? 'oak' : r < 0.5 ? 'maple' : r < 0.66 ? 'linden' : r < 0.8 ? 'locust' : r < 0.9 ? 'pear' : 'spruce';
+      const sc = sp === 'pear' ? 0.6 + rnd() * 0.3 : sp === 'oak' ? 0.95 + rnd() * 0.6 : 0.7 + rnd() * 0.65;
+      trees.push([x + (rnd() - 0.5) * 6, z0 + (rnd() - 0.5) * 6, sp, sc]);
+    }
     // beyond the LF/LCF wall (clear of the bullpen, light tower and videoboard) and along the SE walk (photo 07, aerial)
-    for (const [x, z] of [[-2353, -1240.5], [-2344, -1242.5], [-2334.5, -1241], [-2325.5, -1243], [-2317, -1241], [-2298.5, -1242.5], [-2391, -1241], [-2382, -1243.5], [-2372.5, -1240.5], [-2250, -1090], [-2242, -1093], [-2234, -1095.5], [-2227, -1098]])
-      trees.push([x + (rnd() - 0.5) * 1.5, z + (rnd() - 0.5) * 1.5, TREE_SP[Math.floor(rnd() * TREE_SP.length)], 0.8 + rnd() * 0.35]); }
+    const NEAR_SP = ['oak', 'maple', 'linden', 'spruce', 'locust', 'oak', 'pear', 'maple', 'spruce'];
+    for (const [x, z] of [[-2353, -1240.5], [-2344, -1242.5], [-2334.5, -1241], [-2325.5, -1243], [-2317, -1241], [-2298.5, -1242.5], [-2391, -1241], [-2382, -1243.5], [-2372.5, -1240.5], [-2250, -1090], [-2242, -1093], [-2234, -1095.5], [-2227, -1098]]) {
+      const sp = NEAR_SP[Math.floor(rnd() * NEAR_SP.length)];
+      trees.push([x + (rnd() - 0.5) * 1.5, z + (rnd() - 0.5) * 1.5, sp, sp === 'pear' ? 0.65 + rnd() * 0.25 : 0.7 + rnd() * 0.6]);
+    } }
   const res = K.finish({ solids, centre: [-2308, -1155], trees, stats: { chairs: chairTris } });
   res.stats.tris += chairTris;
   res.group.position.y = baseY;

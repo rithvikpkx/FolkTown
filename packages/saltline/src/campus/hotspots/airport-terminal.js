@@ -52,17 +52,17 @@ function signAtlas() {
     cx.letterSpacing = '5px'; cx.font = font('bold', 30); cx.fillText('LAFAYETTE, INDIANA        ELEV. 605', 910, 124);
     // B: Earhart sign wall letters (6 m x 2.5 m) 1024 x 427 at (0,160), transparent; brushed Purdue-gold block letters
     cx.save(); cx.translate(0, 160);
-    const gold = '#d9bb7a', sh = 'rgba(0,0,0,0.6)';
+    const gold = '#e8cc8e', sh = 'rgba(0,0,0,0.6)';
     // Purdue Motion P (wide, as on the photo): gold fill, dark keyline, gold rim, about a quarter of the text width
     {
-      const pg = cx.createLinearGradient(0, 40, 0, 220); pg.addColorStop(0, '#f2dc9e'); pg.addColorStop(0.5, '#d4b26a'); pg.addColorStop(1, '#a8884a');
+      const pg = cx.createLinearGradient(0, 40, 0, 220); pg.addColorStop(0, '#fae6b2'); pg.addColorStop(0.5, '#e2c27e'); pg.addColorStop(1, '#bf9e5c');
       motionPWide(cx, 518, 131, 128, { fill: sh, key: sh, rim: sh, rw: 16, kw: 1 });
       motionPWide(cx, 512, 125, 128, { fill: pg, key: '#141516', rim: '#e3c886', rw: 11, kw: 4.5 });
     }
     cx.font = font('bold', 80); cx.letterSpacing = '2px';
     for (const [t, y] of [['AMELIA EARHART TERMINAL', 316], ['PURDUE UNIVERSITY', 404]]) {
       cx.fillStyle = sh; cx.fillText(t, 516, y + 5, 1000);
-      const g = cx.createLinearGradient(0, y - 60, 0, y); g.addColorStop(0, '#f0d899'); g.addColorStop(0.55, gold); g.addColorStop(1, '#a8884a');
+      const g = cx.createLinearGradient(0, y - 60, 0, y); g.addColorStop(0, '#fae6b2'); g.addColorStop(0.55, gold); g.addColorStop(1, '#c2a160');
       cx.fillStyle = g; cx.fillText(t, 512, y, 1000);
     }
     cx.restore();
@@ -155,7 +155,7 @@ function signAtlas() {
       // L: magenta flower mound (impatiens / vinca) over small dark leaves
       for (let i = 0; i < 160; i++) { const x = 1300 + R() * 236, y = 860 + R() * 150 + Math.abs(x - 1418) * 0.35; leaf(x, y, (R() - 0.5) * 2.6, 22 + R() * 14, 14 + R() * 6, ['#4f7f2c', '#6a9a36', '#88b444'][i % 3], null, null); }
       const flower = (x, y, r, c) => { cx.fillStyle = c; for (let k = 0; k < 5; k++) { const a = k * 1.2566 + R(); cx.beginPath(); cx.arc(x + Math.cos(a) * r * 0.55, y + Math.sin(a) * r * 0.55, r * 0.55, 0, 6.2832); cx.fill(); } cx.fillStyle = '#f6d3e6'; cx.beginPath(); cx.arc(x, y, r * 0.22, 0, 6.2832); cx.fill(); };
-      for (let i = 0; i < 48; i++) { const x = 1306 + R() * 224, y = 870 + R() * 130 + Math.abs(x - 1418) * 0.3; flower(x, y, 9 + R() * 5, ['#e0368c', '#cf2a7c', '#ec5aa6', '#c41d6c'][i % 4]); }
+      for (let i = 0; i < 120; i++) { const x = 1306 + R() * 224, y = 868 + R() * 132 + Math.abs(x - 1418) * 0.3; flower(x, y, 10 + R() * 5, ['#ea3d96', '#d92c86', '#f25cae', '#cc1f78'][i % 4]); }
       // M: chartreuse elephant ear / sweet-potato vine (lime-yellow, paler veins)
       clump(1556, 770, 244, 250, 8, () => ({ fill: rad([[0, '#d8ec6a'], [0.7, '#bcd84a'], [1, '#93b532']]), rim: null, vein: '#e6f39a', vein2: '#a9c94a' }), '#8aa53a');
       // O: burgundy coleus / black-heart sweet potato (deep wine with a darker rim)
@@ -167,9 +167,9 @@ function signAtlas() {
       for (let sx = 1812; sx < 2040; sx += 13 + R() * 10) {
         const L = 80 + R() * 150; let x = sx;
         cx.strokeStyle = '#4c7a2a'; cx.lineWidth = 2; cx.beginPath(); cx.moveTo(sx, 820); cx.lineTo(sx + (R() - 0.5) * 20, 820 + L); cx.stroke();
-        for (let y = 830; y < 820 + L; y += 11) { x = sx + (R() - 0.5) * 12; leaf(x, y, (R() < 0.5 ? -1 : 1) * (1.6 + R() * 0.6), 18 + R() * 8, 11, ['#6a9e34', '#93bf48', '#b4d466'][Math.floor(R() * 3)], null, null); if (R() < 0.22) flower(x + (R() - 0.5) * 10, y + 4, 8 + R() * 3, ['#d4237e', '#c01a6c', '#e0499a'][Math.floor(R() * 3)]); }
+        for (let y = 830; y < 820 + L; y += 11) { x = sx + (R() - 0.5) * 12; leaf(x, y, (R() < 0.5 ? -1 : 1) * (1.6 + R() * 0.6), 18 + R() * 8, 11, ['#6a9e34', '#93bf48', '#b4d466'][Math.floor(R() * 3)], null, null); if (R() < 0.42) flower(x + (R() - 0.5) * 10, y + 4, 9 + R() * 3, ['#ea3d96', '#d92c86', '#f25cae'][Math.floor(R() * 3)]); }
       }
-      for (let i = 0; i < 28; i++) flower(1810 + R() * 228, 785 + R() * 75, 9 + R() * 4, ['#d4237e', '#c01a6c', '#e0499a', '#b3125e'][i % 4]);
+      for (let i = 0; i < 80; i++) flower(1810 + R() * 228, 782 + R() * 80, 10 + R() * 4, ['#ea3d96', '#d92c86', '#f25cae', '#cc1f78'][i % 4]);
     }
   }, { aniso: 8 });
 }
@@ -202,7 +202,7 @@ export async function build(G, zone) {
   const ribMat = new MeshStandardMaterial({ map: ribTex(), vertexColors: true, roughness: 0.5, metalness: 0.4 });
   const signMat = new MeshStandardMaterial({ map: signAtlas(), transparent: false, alphaTest: 0.35, roughness: 0.55, metalness: 0.1, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -4 });
   const B = new GB({ uv: true }), V = new GB(), MT = new GB(), RF = new GB({ uv: true }), GL = new GB({ color: false });
-  const PN = new GB({ uv: true }), RB = new GB({ uv: true }), SG = new GB({ color: false, uv: true }), LT = new GB({ color: false, uv: true }), GR = new GB({ uv: true }), PT = new GB(), FN = new GB({ color: false, uv: true });
+  const PN = new GB({ uv: true }), RB = new GB({ uv: true }), SG = new GB({ color: false, uv: true }), PG = new GB({ color: false, uv: true }), LT = new GB({ color: false, uv: true }), GR = new GB({ uv: true }), PT = new GB(), FN = new GB({ color: false, uv: true });
 
   // ================= TERM =================
   const tb = footing(T, h, rect(TM)).base + 0.05, Y = (v) => tb + v;
@@ -396,7 +396,7 @@ export async function build(G, zone) {
     const card = (p, w, ht, th, uv) => {
       const c = Math.cos(th) * w / 2, s = Math.sin(th) * w / 2;
       const a = [p[0] - c, p[1], p[2] - s], b = [p[0] + c, p[1], p[2] + s], b2 = [b[0], p[1] + ht, b[2]], a2 = [a[0], p[1] + ht, a[2]];
-      qn(SG, a, b, b2, a2, up, null, uv); qn(SG, b, a, a2, b2, up, null, [uv[1], uv[0], uv[3], uv[2]]);
+      qn(PG, a, b, b2, a2, up, null, uv); qn(PG, b, a, a2, b2, up, null, [uv[1], uv[0], uv[3], uv[2]]);
     };
     const CAL = atlasUV(1024, 770, 256, 250), FLW = atlasUV(1290, 770, 256, 250), CHA = atlasUV(1556, 770, 244, 250), SPL = atlasUV(1800, 770, 248, 250);
     const BUR = atlasUV(1544, 510, 250, 250), PNK = atlasUV(1796, 510, 250, 250);
@@ -413,8 +413,8 @@ export async function build(G, zone) {
       for (let k = 0; k < 3; k++) card(p, sz, sz * 0.9, th + k * Math.PI / 3, uv);
     }
     // front: pink flower mounds (green showing between the flowers), uneven heights, right up to the lip
-    for (let u = PL0 + 0.15; u < PL1 - 0.1; u += 0.3 + R() * 0.12) {
-      const p = A.N.P(u, ys, 0.84 + (R() - 0.5) * 0.08), th = R() * Math.PI, sz = 0.65 + R() * 0.3;
+    for (let u = PL0 + 0.1; u < PL1 - 0.1; u += 0.2 + R() * 0.1) {
+      const p = A.N.P(u, ys, (R() < 0.5 ? 0.72 : 0.88) + (R() - 0.5) * 0.06), th = R() * Math.PI, sz = 0.65 + R() * 0.3;
       for (let k = 0; k < 2; k++) card(p, sz, sz * (0.5 + R() * 0.2), th + k * Math.PI / 2, FLW);
     }
     // spill: trailing strands over the lip in loose clumps (gaps where the black box face shows), uneven lengths
@@ -423,12 +423,12 @@ export async function build(G, zone) {
       if (R() < 0.12) continue;
       const long = R() < 0.22 || u < PL0 + 0.6, w = 0.5 + R() * 0.3, top = YA(PTOP + 0.14 + R() * 0.08);
       const bot = long ? YA(-0.12 + R() * 0.1) : YA(PTOP - 0.35 - R() * 0.3), d = 1.02 + R() * 0.04;
-      qn(SG, A.N.P(u + w, bot, d), A.N.P(u, bot, d), A.N.P(u, top, d), A.N.P(u + w, top, d), A.N.N, null, SPL);
+      qn(PG, A.N.P(u + w, bot, d), A.N.P(u, bot, d), A.N.P(u, top, d), A.N.P(u + w, top, d), A.N.N, null, SPL);
     }
     // ends: runners trailing round the corners of the box
     for (const [F, u0] of [[A.N, PL0 - 0.02]]) {
       const d0 = 0.2;
-      for (let k = 0; k < 3; k++) { const dd = d0 + k * 0.28, top = YA(PTOP + 0.1), bot = YA(-0.05 - R() * 0.1); qn(SG, F.P(u0 - 0.03, bot, dd), F.P(u0 - 0.03, bot, dd + 0.4), F.P(u0 - 0.03, top, dd + 0.4), F.P(u0 - 0.03, top, dd), [-1, 0, 0], null, SPL); }
+      for (let k = 0; k < 3; k++) { const dd = d0 + k * 0.28, top = YA(PTOP + 0.1), bot = YA(-0.05 - R() * 0.1); qn(PG, F.P(u0 - 0.03, bot, dd), F.P(u0 - 0.03, bot, dd + 0.4), F.P(u0 - 0.03, top, dd + 0.4), F.P(u0 - 0.03, top, dd), [-1, 0, 0], null, SPL); }
     }
   }
   // canopy (deep, black) over the entrance and the walk east to the TERM gate
@@ -541,8 +541,10 @@ export async function build(G, zone) {
   add(B, M.brick); add(V, M.vc); add(MT, M.met); add(RF, M.roof); add(GL, M.glass, { cast: false });
   add(PN, panelMat); add(RB, ribMat); add(SG, signMat, { cast: false });
   // brushed-gold letters on the shaded north wall: a little self-light so they read like the photos (metal catching skylight)
-  const letterMat = signMat.clone(); letterMat.emissive.set(0xffffff); letterMat.emissiveMap = signMat.map; letterMat.emissiveIntensity = 0.32; letterMat.metalness = 0.35; letterMat.roughness = 0.4;
-  add(LT, letterMat, { cast: false }); add(GR, M.ground, { cast: false }); add(PT, M.paint, { cast: false }); add(FN, M.fence);
+  const letterMat = signMat.clone(); letterMat.emissive.set(0xffffff); letterMat.emissiveMap = signMat.map; letterMat.emissiveIntensity = 0.42; letterMat.metalness = 0.35; letterMat.roughness = 0.4;
+  add(LT, letterMat, { cast: false });
+  const plantMat = signMat.clone(); plantMat.emissive.set(0xffffff); plantMat.emissiveMap = signMat.map; plantMat.emissiveIntensity = 0.2; plantMat.roughness = 0.8; plantMat.metalness = 0;
+  add(PG, plantMat, { cast: false }); add(GR, M.ground, { cast: false }); add(PT, M.paint, { cast: false }); add(FN, M.fence);
   group.children.filter((c) => c.isInstancedMesh).forEach((c) => near.add(c));
   group.add(near, far);
   const C = [-1450, 1215], FARD = 300;

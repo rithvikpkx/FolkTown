@@ -28,7 +28,7 @@ const CLEAR = [rect(CX.x0 - 1.5, CX.z0 - 1, CX.x1 + 0.5, CX.z1 + 1), B51, quadOf
 export const lod = { defer: true, centre: [-1290, 1212], radius: 110, hide: 1400, replaces: ['way/256667242', 'way/301915051', 'way/301915052', 'way/301915053'], clear: CLEAR };
 
 // colours
-const BRN = col(0xe0a08a), BRA = col(0xd4927a), BRO = col(0xb0826f), BR51 = col(0xcdb497);
+const BRN = col(0xf4a585), BRA = col(0xe8977a), BRO = col(0xb0826f), BR51 = col(0xcdb497);
 const SILV = col(0xc4c7c9), SILV2 = col(0xb0b4b7), SOFF = col(0x9c958a), SOFF2 = col(0x948d82), LROOF = col(0xbfc1c1), DROOF = col(0x45474a);
 const CONC = col(0xbdb8ad), BLK = col(0x141516), DKC = col(0x3a3a38), GALV = col(0xa3a7a9), CREAM = col(0xe6e2d6), BLOCK = col(0xb9b3a7);
 const WHITE = col(0xffffff), FRAME = col(0x9ca2a6), STEEL = col(0x3c4044), ASPH = col(0x77756f), GRASS = col(0x6f8a4a), PCONC = col(0xd8d5cc);
@@ -96,7 +96,7 @@ export async function build(G, zone) {
   const S = new Surf(h, -1400, 1160, 240, 100, 3);
   const M = materials({ glass: { color: 0x51707f, lit: 0.35, seed: 21, room: [4.5, 3.6, 7] } });
   // reflective blue curtain wall (photo: sky-blue, almost mirror-like, no blinds) and the teal lobby glazing (reflects the lot)
-  const blueGlass = parallaxGlassMaterial({ color: 0x5fb2ea, room: [5, 3.4, 8], lit: 0.1, seed: 27, roughness: 0.02, metalness: 0.32, blinds: 0, strength: 0.45, fresnel: 1.8, envMapIntensity: 2.2 });
+  const blueGlass = parallaxGlassMaterial({ color: 0x3fa4f0, room: [5, 3.4, 8], lit: 0.1, seed: 27, roughness: 0.02, metalness: 0.2, blinds: 0, strength: 0.3, fresnel: 1.6, envMapIntensity: 1.8, probe: false });
   const lobbyGlass = parallaxGlassMaterial({ color: 0x5f9cb4, room: [3.2, 4.6, 9], lit: 0.6, seed: 5, roughness: 0.03, metalness: 0.4, blinds: 0, strength: 0.7, fresnel: 1.5, envMapIntensity: 1.9 });
   const gbMat = new MeshStandardMaterial({ map: glassBlockTex(), vertexColors: true, roughness: 0.2, metalness: 0.05 });
   const ribMat = new MeshStandardMaterial({ map: ribTex(), vertexColors: true, roughness: 0.5, metalness: 0.35 });

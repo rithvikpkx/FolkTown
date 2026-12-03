@@ -10,7 +10,7 @@
 //   slate mansard, 3-storey slate-hipped wings, porte-cochere on Grant St with "THE UNION CLUB" lettering and three flags.
 // Textures (public/campus/hotspots/union/): brick-pmu.jpg + limestone-buff.jpg baked by tools/g2-union-bake.py; north-wing.jpg (far LOD) rectified from Street View by tools/union-rectify.py; slate procedural; hedge = campus/walk/leaves (CC0).
 // LOD: near (windows, dormers, stone detail, props) / far (> FAR m: one textured quad per wall); roofs, tower and porte-cochere masses always drawn.
-import { BoxGeometry, CanvasTexture, Color, ConeGeometry, IcosahedronGeometry, MeshBasicMaterial, CylinderGeometry, DoubleSide, Euler, Group, Matrix4, Mesh, MeshStandardMaterial, Path, PlaneGeometry, RepeatWrapping, SRGBColorSpace, Shape, ShapeGeometry, SphereGeometry, TextureLoader, Vector3 } from 'three';
+import { BoxGeometry, CanvasTexture, Color, ConeGeometry, MeshBasicMaterial, CylinderGeometry, DoubleSide, Euler, Group, Matrix4, Mesh, MeshStandardMaterial, Path, PlaneGeometry, RepeatWrapping, SRGBColorSpace, Shape, ShapeGeometry, SphereGeometry, TextureLoader, Vector3 } from 'three';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { Bucket, cap, offset, ring } from '../facades.js';
 
@@ -37,8 +37,10 @@ const BAYS = [
   { id: 'se-bay-2', x0: 273.7, z0: 296.5, x1: 283.4, z1: 301.4, h: 4.6, omit: [0, -1] },
 ];
 const TOWER = { x0: 243.8, z0: 286, x1: 258, z1: 301.5, yt: 21.5 }, TBELTS = [16.25, 17.45, 18.65, 19.85];
-// porte-cochere (photos 05 / 06): four 1.0 m brick piers (min corners), drive under it runs north-south between x 300.95 and 306.95
-const PIERS = [[299.95, 253.85], [306.95, 253.85], [299.95, 260.15], [306.95, 260.15]], PORTE = { x0: 299.95, x1: 307.95, z0: 253.85, z1: 261.15, zc: 257.5, yF: 4.0, yC: 5.2, yE: 5.4, yR: 8.1 };
+// porte-cochere (photos 05 / 06, coordinator critique round 2): a projecting gabled brick mass over the north-south drive, four chunky 1.25 m brick piers (min corners), its east
+//   gable face out at the Grant St walk (x 308.4) behind the low planter wall; opening 3.75 m, limestone frieze 3.75..4.95 (THE UNION CLUB carved on the east and south faces),
+//   stone band 5.55, eave 6.75, gable band 8.3, apex 10.3 (photo 05 scaled by the ~9 m face)
+const PS = 1.25, PIERS = [[299.6, 253.0], [307.15, 253.0], [299.6, 260.75], [307.15, 260.75]], PORTE = { x0: 299.6, x1: 308.4, z0: 253.0, z1: 262.0, zc: 257.5, yF: 3.75, yB: 4.95, yE: 6.75, yG: 8.3, yR: 10.3 };
 let seed = 11;
 const rnd = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
 const cv = (w, h) => Object.assign(document.createElement('canvas'), { width: w, height: h });
@@ -83,9 +85,9 @@ function cobbleTexture() { // 2 m x 2 m of grey-brown concrete cobble pavers (~0
   return tx(c);
 }
 function mulchTexture() { const c = cv(128, 128), g = c.getContext('2d'); g.fillStyle = '#3d2a1e'; g.fillRect(0, 0, 128, 128); for (let i = 0; i < 900; i++) { const v = rnd(); g.fillStyle = v < 0.4 ? 'rgba(20,12,8,.5)' : v < 0.8 ? 'rgba(110,72,44,.45)' : 'rgba(150,110,70,.35)'; g.fillRect(rnd() * 128, rnd() * 128, 1 + rnd() * 4, 1 + rnd() * 2); } return tx(c); }
-function lettersTexture() { // "THE UNION CLUB" in raised dark-bronze capitals on the porte-cochere band (DD33)
-  const c = cv(1024, 96), g = c.getContext('2d'); g.clearRect(0, 0, 1024, 96); g.font = 'bold 66px Georgia, "Times New Roman", serif'; g.textAlign = 'center'; g.textBaseline = 'middle';
-  g.fillStyle = 'rgba(20,14,10,.55)'; g.fillText('THE  UNION  CLUB', 515, 52); g.fillStyle = '#3b3128'; g.fillText('THE  UNION  CLUB', 512, 49);
+function lettersTexture() { // "THE UNION CLUB" carved (V-cut) into the porte-cochere's limestone frieze (photo 05): dark shadowed capitals with a light lower lip, legible from across Grant St
+  const c = cv(1024, 104), g = c.getContext('2d'); g.clearRect(0, 0, 1024, 104); g.font = 'bold 74px Georgia, "Times New Roman", serif'; g.textAlign = 'center'; g.textBaseline = 'middle';
+  const s = 'T H E   U N I O N   C L U B'; g.fillStyle = 'rgba(235,228,212,.9)'; g.fillText(s, 514, 57); g.fillStyle = '#2e2620'; g.fillText(s, 512, 53); g.fillStyle = 'rgba(70,60,50,.9)'; g.fillText(s, 512, 55);
   const t = new CanvasTexture(c); t.colorSpace = SRGBColorSpace; t.anisotropy = 8; return t;
 }
 function flagsTexture() { // atlas of three 256x160 flags: United States, Purdue (gold field, black P motif), Indiana (blue, gold torch and stars)
@@ -102,9 +104,9 @@ function materials() {
   const std = (o) => new MeshStandardMaterial({ side: DoubleSide, ...o });
   const load = (m, file, tint, base = BASE, mul) => new TextureLoader().load(base + file, (t) => { t.wrapS = t.wrapT = RepeatWrapping; t.anisotropy = 8; t.colorSpace = SRGBColorSpace; m.map = t; m.color.set(tint && base !== BASE ? tint : 0xffffff); if (mul) m.color.setRGB(mul[0], mul[1], mul[2]); m.needsUpdate = true; }, undefined, () => m.color.set(tint));
   const brick = std({ color: 0x6e4a3e, roughness: 0.93, vertexColors: true }), stone = std({ color: 0xb4ad9f, roughness: 0.82 });
-  // alt/dorms-north (coordinator critique, photos 02/03): the baked brick read too bright red and the limestone too yellow-cream; the real brick is a darker brown tapestry
-  //   (photo 03 sample 87,69,59) and the stone a cool grey-buff (170,162,149), so both maps are multiplied (linear) after load
-  load(brick, 'brick-pmu.jpg', 0x6e4a3e, BASE, [0.64, 1.15, 1.12]); load(stone, 'limestone-buff.jpg', 0xb4ad9f, BASE, [0.66, 0.7, 0.88]); // tools/g2-union-bake.py: dark brown-red brick, grey mortar; smooth buff limestone
+  // alt/dorms-north (coordinator critiques, photos 01/05): the baked brick (mean 129,79,67) first read too bright red; the round-1 fix overshot to grey-brown. The real
+  //   Union brick is a warm red-orange-brown tapestry with light limestone trim, so the map keeps most of its red and loses a little blue; the stone is a light grey-buff
+  load(brick, 'brick-pmu.jpg', 0x6e4a3e, BASE, [1.08, 0.98, 0.8]); load(stone, 'limestone-buff.jpg', 0xb4ad9f, BASE, [0.66, 0.7, 0.88]); // tools/g2-union-bake.py: dark brown-red brick, grey mortar; smooth buff limestone
   const far = std({ map: farTexture(), roughness: 0.9 }); load(far, 'north-wing.jpg', 0xffffff); // far LOD: the measured, rectified north wing
   const hedge = std({ color: 0x5f8a45, roughness: 0.95 }); load(hedge, 'leaves-albedo.jpg', 0x6f9a50, import.meta.env.BASE_URL + 'campus/walk/');
   return {
@@ -359,9 +361,9 @@ export async function build(G, zone) {
   const group = new Group(); group.name = 'union'; group.add(root); group.userData.stats = { tris: Math.round(tris), trisFar: Math.round(trisFar), trisRoot: Math.round(trisRoot), farTotal: Math.round(trisRoot + trisFar), byBucket, coverage };
   if (typeof window !== 'undefined') window.__unionTris = group.userData.stats;
   const solids = [
-    FP.map((p) => [p[0], p[1]]), [[244.9, 301.5], [257.0, 301.5], [257.0, 309.6], [244.9, 309.6]], // PMU + entrance steps and lamp pedestals
+    FP.map((p) => [p[0], p[1]]), [[244.9, 301.5], [257.0, 301.5], [257.0, 307.2], [244.9, 307.2]], // PMU + entrance steps and lamp pedestals
     CLUB.map((p) => [p[0], p[1]]),
-    ...PIERS.map(([x, z]) => [[x - 0.05, z - 0.05], [x + 1.05, z - 0.05], [x + 1.05, z + 1.05], [x - 0.05, z + 1.05]]), // porte-cochere piers
+    ...PIERS.map(([x, z]) => [[x - 0.05, z - 0.05], [x + PS + 0.05, z - 0.05], [x + PS + 0.05, z + PS + 0.05], [x - 0.05, z + PS + 0.05]]), // porte-cochere piers
     [[309.15, 250.9], [309.8, 250.9], [309.8, 264.1], [309.15, 264.1]], // Grant St planter wall
     [[243.2, 316.4], [260.8, 316.4], [260.8, 320.6], [243.2, 320.6]], // PURDUE hedge
   ];
@@ -497,14 +499,19 @@ function featureBuilders(K) {
         for (const s of [-1, 1]) { const xo = xc + s * RW[j - 1], xi = xc + s * RW[j]; CS.q([xo, 1.0, za], [xo, 1.0, zb], [xo, ySp, zb], [xo, ySp, za]); fz(CS, Math.min(xo, xi), 1.0, Math.max(xo, xi), ySp, zb); }
         for (let i = 0; i < N; i++) { CS.q([A[i][0], A[i][1], za], [A[i + 1][0], A[i + 1][1], za], [A[i + 1][0], A[i + 1][1], zb], [A[i][0], A[i][1], zb]); CS.q([A[i][0], A[i][1], zb], [A[i + 1][0], A[i + 1][1], zb], [B[i + 1][0], B[i + 1][1], zb], [B[i][0], B[i][1], zb]); }
       }
-      const D = opening(xc - RW[3], xc + RW[3], 1.0, ySp, RR[3], 'ell', RZ[3], 0.36, 4, 1, { door: true, noSill: true }), zb = D.zb, dk = [0.06, 0.07, 0.08];
+      const D = opening(xc - RW[3], xc + RW[3], 1.0, ySp, RR[3], 'ell', RZ[3], 0.36, 4, 1, { door: true, noSill: true }), zb = D.zb, dk = [0.2, 0.24, 0.27], LD = K.bk('lead', new MeshStandardMaterial({ color: 0x1b1a19, roughness: 0.45, metalness: 0.5 }));
       for (let i = 0; i < 4; i++) { // panelled leaves: raised lower and top panels, a small round-headed gridded light, bronze pulls
         const a = xc - RW[3] + i * 0.975, l0 = a + 0.2, l1 = a + 0.775, lc = (l0 + l1) / 2;
         box(DR, a + 0.02, 1.0, zb, a + 0.955, 3.35, zb + 0.06); box(DR, a + 0.13, 1.18, zb + 0.06, a + 0.845, 1.95, zb + 0.09); box(DR, a + 0.13, 3.12, zb + 0.06, a + 0.845, 3.26, zb + 0.09);
         box(DR, l0 - 0.05, 2.0, zb + 0.06, l1 + 0.05, 2.07, zb + 0.1); fz(GL, l0, 2.07, l1, 2.85, zb + 0.065, dk);
         for (let k = 0; k < 6; k++) { const t0 = Math.PI - (k * Math.PI) / 6, t1 = Math.PI - ((k + 1) * Math.PI) / 6; tri(GL, [lc + 0.2875 * Math.cos(t0), 2.85 + 0.17 * Math.sin(t0), zb + 0.065], [lc, 2.85, zb + 0.065], [lc + 0.2875 * Math.cos(t1), 2.85 + 0.17 * Math.sin(t1), zb + 0.065], dk); }
-        for (const x of [l0 + 0.19, l0 + 0.385]) box(DK, x - 0.012, 2.07, zb + 0.065, x + 0.012, 2.99, zb + 0.08);
-        for (const y of [2.33, 2.59]) box(DK, l0, y - 0.012, zb + 0.065, l1, y + 0.012, zb + 0.08);
+        // small leaded lites (photo 03): a diamond lattice of lead cames over the light, clipped to its round-headed outline, and a lead border
+        { const yTop = (x) => 2.85 + 0.17 * Math.sqrt(Math.max(0, 1 - ((x - lc) / 0.2875) ** 2)), dxL = 0.115, m = 1.6, z = zb + 0.075;
+          for (const sg of [1, -1]) for (let k = -8; k <= 8; k++) { // lines y = 2.07 + sg * m * (x - x_k) clipped to l0..l1 and 2.07..yTop
+            const xk = lc + k * dxL, pts = []; for (let i = 0; i <= 12; i++) { const x = l0 + ((l1 - l0) * i) / 12, y = 2.07 + sg * m * (x - xk) + (sg < 0 ? 0 : 0); if (y >= 2.07 && y <= yTop(x)) pts.push([x, y]); }
+            for (let i = 0; i + 1 < pts.length; i++) fbar(LD, pts[i][0], pts[i][1], pts[i + 1][0], pts[i + 1][1], z, 0.014); }
+          fbar(LD, l0, 2.07, l0, 2.85, z, 0.03); fbar(LD, l1, 2.07, l1, 2.85, z, 0.03); fbar(LD, l0, 2.08, l1, 2.08, z, 0.03);
+          for (let i = 0; i < 8; i++) { const xa = l0 + ((l1 - l0) * i) / 8, xb = l0 + ((l1 - l0) * (i + 1)) / 8; fbar(LD, xa, yTop(xa), xb, yTop(xb), z, 0.03); } }
         box(ST, a + (i % 2 ? 0.08 : 0.83), 1.7, zb + 0.06, a + (i % 2 ? 0.13 : 0.88), 2.2, zb + 0.13);
       }
       box(CS, xc - RW[3], 3.35, zb, xc + RW[3], 3.45, zb + 0.12); // transom
@@ -541,13 +548,15 @@ function featureBuilders(K) {
         if (b0[1] > yS - 0.05 || b1[1] > yS - 0.05) CS.q([b0[0], b0[1], zP + 0.04], [b1[0], b1[1], zP + 0.04], [b1[0], b1[1], zT], [b0[0], b0[1], zT]);
         if (a0[1] > yS || a1[1] > yS) CS.q([a0[0], a0[1], B2.zb], [a1[0], a1[1], B2.zb], [a1[0], a1[1], zT], [a0[0], a0[1], zT]);
       }
-      // steps (photo 03): upper landing at 1.0, a 3-riser flight between the railings, a wide lower landing at 0.5 with a red brick tread band, three wide lower steps, lamp pedestals
-      const RB = K.bk('redband', new MeshStandardMaterial({ color: 0x7c3b2d, roughness: 0.9 }));
-      box(S, xL, 0, zT, xR, 1.0, 304.8);
-      for (let s = 0; s < 3; s++) box(S, 248.0, 0, 304.8 + s * 0.4, 253.9, 1.0 - (s + 1) * 0.167, 305.2 + s * 0.4);
-      box(S, 246.5, 0, 304.8, 255.4, 0.5, 308.4); for (const z of [307.1, 307.5]) box(RB, 246.9, 0.5, z, 255.0, 0.507, z + 0.14);
-      box(S, 246.5, 0, 308.4, 255.4, 0.375, 308.8); box(S, 246.5, 0, 308.8, 255.4, 0.25, 309.2); box(S, 246.5, 0, 309.2, 255.4, 0.125, 309.6);
-      for (const [a, b] of [[244.9, 246.5], [255.4, 257.0]]) { box(CS, a, 0, 306.0, b, 1.6, 309.6); box(CS, a - 0.06, 1.6, 305.94, b + 0.06, 1.75, 309.66); box(CS, a - 0.05, 0, 305.95, b + 0.05, 0.25, 309.65); box(CS, a - 0.03, 1.32, 305.97, b + 0.03, 1.4, 309.63); }
+      // steps (photo 03, critique round 2): a broad limestone flight of 8 risers (0.125 m): a narrow top landing at the doors, 3 steps between the cheek walls and railings to a
+      //   landing at 0.5 with red brick tread bands, then 4 broad steps, the lower two running on across the fronts of the tall lamp pedestals; red bands on the lower treads too
+      const RB = K.bk('redband', new MeshStandardMaterial({ color: 0x8a3f2e, roughness: 0.9 })), TD = 0.42;
+      box(S, xL, 0, zT, xR, 1.0, 304.0); box(S, 246.5, 0, 304.0, 248.0, 1.0, 305.26); box(S, 253.9, 0, 304.0, 255.4, 1.0, 305.26); // top landing, cheek walls
+      for (let s = 0; s < 3; s++) box(S, 248.0, 0, 304.0 + s * TD, 253.9, 0.875 - s * 0.125, 304.0 + (s + 1) * TD); // 3 steps between the railings
+      const zL1 = 306.7; box(S, 246.5, 0, 305.26, 255.4, 0.5, zL1); for (const z of [305.5, 306.42]) box(RB, 246.8, 0.5, z, 255.1, 0.506, z + 0.16); // landing at 0.5, red bands
+      const lower = [[246.5, 255.4, 0.375], [244.6, 257.3, 0.25], [244.3, 257.6, 0.125]];
+      for (let s = 0; s < 3; s++) { const [xa, xb, y] = lower[s], z0 = zL1 + s * TD; box(S, xa, 0, z0, xb, y, z0 + TD); if (s !== 1) box(RB, xa + 0.3, y, z0 + 0.2, xb - 0.3, y + 0.006, z0 + 0.34); }
+      for (const [a, b] of [[244.9, 246.5], [255.4, 257.0]]) { const p0 = 303.4, p1 = zL1 + TD; box(CS, a, 0, p0, b, 1.6, p1); box(CS, a - 0.06, 1.6, p0 - 0.06, b + 0.06, 1.75, p1 + 0.06); box(CS, a - 0.05, 0, p0 - 0.05, b + 0.05, 0.25, p1 + 0.05); box(CS, a - 0.03, 1.32, p0 - 0.03, b + 0.03, 1.4, p1 + 0.03); } // lamp pedestals
     },
     hedge() { // the PURDUE hedge (top-down orthophoto: capitals x 243..261, z 316.5..320.5), boxwood 0.85 m high, 3x5 cells of 0.8 m per letter
       const F = { P: ['111', '101', '111', '100', '100'], U: ['101', '101', '101', '101', '111'], R: ['111', '101', '111', '110', '101'], D: ['110', '101', '101', '101', '110'], E: ['111', '100', '111', '100', '111'] };
@@ -595,7 +604,11 @@ function featureBuilders(K) {
       const bed = (x0, z0, x1, z1, curb, rows = 2, step = 1.5) => { gq(MU, x0, z0, x1, z1, curb ? 0.32 : 0.09); clear.push(rectP(x0, z0, x1, z1));
         if (curb) { box(CB, x0 - 0.3, 0, z0 - 0.3, x1 + 0.3, 0.42, z0); box(CB, x0 - 0.3, 0, z1, x1 + 0.3, 0.42, z1 + 0.3); box(CB, x0 - 0.3, 0, z0, x0, 0.42, z1); box(CB, x1, 0, z0, x1 + 0.3, 0.42, z1); }
         const w = x1 - x0, d = z1 - z0, along = w >= d, L = along ? w : d, n = Math.max(1, Math.floor(L / step));
-        for (let r = 0; r < rows; r++) for (let i = 0; i < n; i++) { const t = (i + 0.5 + (r % 2) * 0.4) / n, o = (r + 0.5) / rows; if (t > 1) continue; const x = along ? x0 + t * w : x0 + o * w, z = along ? z0 + o * d : z0 + t * d; shrubs.push([x, z, 0.45 + rnd() * 0.3, curb ? 0.32 : 0.05]); }
+        // clipped box hedges (coordinator critique round 2): one squared strip per row along the bed, the rows broken into ~step*3 m lengths with small gaps
+        void n; const h = 0.55 + rnd() * 0.2, y0 = curb ? 0.32 : 0.05, hw = Math.min(0.42, (along ? d : w) / rows * 0.36), seg = Math.max(2.4, step * 3);
+        for (let r = 0; r < rows; r++) { const o = (r + 0.5) / rows, a0 = 0.3, a1 = L - 0.3, k = Math.max(1, Math.round((a1 - a0) / seg)), sl = (a1 - a0) / k;
+          for (let i = 0; i < k; i++) { const ua = a0 + i * sl + (i ? 0.12 : 0), ub = a0 + (i + 1) * sl - (i < k - 1 ? 0.12 : 0), c = along ? z0 + o * d : x0 + o * w;
+            shrubs.push(along ? [x0 + ua, c - hw, x0 + ub, c + hw, y0, h] : [c - hw, z0 + ua, c + hw, z0 + ub, y0, h]); } }
       };
       pave(201.2, 301.6, 246.4, 315.6); // SW terrace (red pavers, photo 07)
       bed(202.6, 308.6, 212.4, 313.8, true); bed(214.6, 308.6, 224.4, 313.8, true); bed(226.6, 308.6, 236.4, 313.8, true, 2, 1.7); bed(238.6, 309.2, 244.6, 313.8, true, 2, 1.7);
@@ -607,9 +620,9 @@ function featureBuilders(K) {
       bed(258.0, 258.6, 259.6, 275.6, false, 1, 1.8); bed(258.3, 221.0, 259.9, 244.4, false, 1, 1.8); bed(253.2, 203.5, 254.8, 219.5, false, 1, 1.8); // east side, along the courtyard walk
     },
     farMasses() { // alt/dorms-north: far-only stand-ins (the stone/brick detail buckets are near-only): frontispiece, panel, steps, porch attic, porte-cochere piers / fascia / gables, link, court walls
-      box(FS, 246.8, 0, 301.5, 255.1, 11.0, 303.6); box(FS, 247.75, 11.0, 301.5, 254.15, 14.3, 302.4); box(FS, 244.9, 0, 303.6, 257.0, 1.0, 309.6); box(FS, 201.2, 3.6, 297.2, 226.5, 4.45, 301.6);
-      for (const [px, pz] of PIERS) box(FS, px, 0, pz, px + 1, PORTE.yE, pz + 1);
-      box(FS, PORTE.x0, PORTE.yF, PORTE.z0, PORTE.x1, PORTE.yE, PORTE.z1); box(FS, 296.3, 2.95, 254.4, PORTE.x0, 3.35, 260.6);
+      box(FS, 246.8, 0, 301.5, 255.1, 11.0, 303.6); box(FS, 247.75, 11.0, 301.5, 254.15, 14.3, 302.4); box(FS, 244.9, 0, 303.6, 257.0, 1.0, 307.12); box(FS, 244.6, 0, 307.12, 257.3, 0.125, 307.96); box(FS, 201.2, 3.6, 297.2, 226.5, 4.45, 301.6);
+      for (const [px, pz] of PIERS) box(FS, px, 0, pz, px + PS, PORTE.yE, pz + PS);
+      box(FS, PORTE.x0, PORTE.yF, PORTE.z0, PORTE.x1, PORTE.yE, PORTE.z1); box(FS, 296.3, 3.35, 254.4, PORTE.x0, 3.75, 260.6);
       for (const xf of [PORTE.x0, PORTE.x1]) tri(FS, [xf, PORTE.yE, PORTE.z0], [xf, PORTE.yE, PORTE.z1], [xf, PORTE.yR, PORTE.zc]);
       box(FS, TOWER.x0 - 0.15, TOWER.yt - 0.15, TOWER.z0 - 0.15, TOWER.x1 + 0.15, TOWER.yt + 0.45, TOWER.z1 + 0.15);
       const { x0, z0, x1, z1 } = COURT, fq = (a, b, c, d, L, H) => FW.q(a, b, c, d, null, [[0, 0], [0, H / 9], [L / 37, H / 9], [L / 37, 0]]);
@@ -647,27 +660,28 @@ function featureBuilders(K) {
       for (const [a, b, c, d, y] of [[249.5, 223, 252.5, 229, 1.8], [254, 225.5, 257, 235.5, 1.2], [249.5, 233, 252, 240, 2.2], [254, 238, 256.6, 243, 1.5]]) { box(CW, a, 8.4, b, c, 8.4 + y, d); box(ST, a + 0.3, 8.4 + y, b + 0.3, c - 0.3, 8.4 + y + 0.25, d - 0.3); }
       void CU; void DK;
     },
-    porte() { // Union Club porte-cochere on Grant St (photos 05 / 06, coordinator critique): a drive-through canopy on four 1.0 m brick piers (limestone bases, impost bands, caps); deep limestone
-      //   fascias over the north-south drive (4.0..5.2, THE UNION CLUB lettered on the south one, two wall lanterns each, in props); brick east / west gables over lower stone lintels (2.95),
-      //   bronze lettering, stone bands, raked coping; slate gable roof, ridge 8.1 m east-west; flat link canopy to the club doors; cobble drive, walk, yellow curb, raised concrete strip
-      const { x0, x1, z0, z1, zc, yF, yC, yE, yR } = PORTE, xa = 296.3, iw0 = x0 + 1.0, iw1 = x1 - 1.0, hz = (z1 - z0) / 2, sx = 1 / 3.6;
-      for (const [px, pz] of PIERS) { box(CW, px, -1.5, pz, px + 1, yE, pz + 1); box(CS, px - 0.06, -1.5, pz - 0.06, px + 1.06, 0.55, pz + 1.06); box(CS, px - 0.06, 2.95, pz - 0.06, px + 1.06, 3.2, pz + 1.06); box(CS, px - 0.1, yE, pz - 0.1, px + 1.1, yE + 0.22, pz + 1.1); }
-      for (const [xo, xi] of [[x1, iw1], [x0, iw0]]) { const a = Math.min(xo, xi), b = Math.max(xo, xi); // east / west walls over the side openings
-        box(CW, a, 3.2, z0 + 1, b, yC, z1 - 1); box(CS, a - 0.03, 2.95, z0 + 0.94, b + 0.03, 3.2, z1 - 0.94); box(CS, a - 0.02, 4.45, z0 - 0.03, b + 0.02, 4.6, z1 + 0.03); }
-      for (const [za, zb, zo] of [[z0 + 0.05, z0 + 0.95, z0 + 0.05], [z1 - 0.95, z1 - 0.05, z1 - 0.05]]) { box(CS, iw0, yF, za, iw1, yC, zb); box(CS, iw0, yF - 0.1, Math.min(zo - 0.04, zo + (zo < zc ? 0.25 : -0.25)), iw1, yF, Math.max(zo + 0.04, zo + (zo < zc ? 0.25 : -0.25))); } // fascias with a drip moulding
-      box(CS, iw0, yF - 0.02, z0 + 0.95, iw1, yF + 0.02, z1 - 0.95); // soffit over the drive
-      box(CS, x0 - 0.12, yC, z0 - 0.12, x1 + 0.12, yE, z1 + 0.12); // cornice / eave band all round
-      for (const [xf, s] of [[x1, 1], [x0, -1]]) { // brick gables, stone band, raked coping, apex finial
-        const P = (y, z, o = 0) => [xf + s * o, y, z], uv = (p) => [p[2] * sx, p[1] * sx], g = [P(yE, z0), P(yE, z1), P(yR, zc)];
+    porte() { // Union Club porte-cochere on Grant St (photos 05 / 06, coordinator critique round 2): a projecting gabled brick mass straddling the north-south drive on four chunky
+      //   1.25 m brick piers (limestone base courses); a deep limestone frieze 3.75..4.95 all round (THE UNION CLUB carved on the east and south faces, in props), brick above with a
+      //   stone band at 5.55 and a stone eave band; brick east / west gables with a stone band at 8.3, raked coping, kneelers and a finial; slate gable roof, ridge 10.3 m east-west;
+      //   flat link canopy to the club doors; cobble drive, walk, yellow curb, raised concrete strip
+      const { x0, x1, z0, z1, zc, yF, yB, yE, yG, yR } = PORTE, xa = 296.3, iw0 = x0 + PS, iw1 = x1 - PS, hz = (z1 - z0) / 2, sx = 1 / 3.6;
+      const ringB = (B, y0, y1, o, t) => { box(B, x0 - o, y0, z0 - o, x1 + o, y1, z0 - o + t); box(B, x0 - o, y0, z1 + o - t, x1 + o, y1, z1 + o); box(B, x0 - o, y0, z0 - o + t, x0 - o + t, y1, z1 + o - t); box(B, x1 + o - t, y0, z0 - o + t, x1 + o, y1, z1 + o - t); };
+      for (const [px, pz] of PIERS) { box(CW, px, -1.5, pz, px + PS, yF, pz + PS); box(CS, px - 0.05, -1.5, pz - 0.05, px + PS + 0.05, 0.85, pz + PS + 0.05); box(CS, px - 0.07, 0.85, pz - 0.07, px + PS + 0.07, 0.97, pz + PS + 0.07); }
+      ringB(CS, yF, yB, 0.04, 0.55); box(CS, x0 - 0.08, yF - 0.02, z0 - 0.08, x1 + 0.08, yF + 0.1, z1 + 0.08); // limestone frieze with a soffit moulding
+      ringB(CW, yB, yE, 0, 0.5); ringB(CS, 5.55, 5.75, 0.05, 0.2); ringB(CS, yE - 0.12, yE + 0.12, 0.14, 0.3); // brick, stone band, eave band
+      box(CS, iw0 - 0.3, yF - 0.04, z0 + 0.5, iw1 + 0.3, yF, z1 - 0.5); // soffit over the drive
+      for (const [xf, s] of [[x1, 1], [x0, -1]]) { // brick gables, stone band, raked coping, kneelers, apex finial
+        const P = (y, z, o = 0) => [xf + s * o, y, z], uv = (p) => [p[2] * sx, p[1] * sx], g = [P(yE, z0), P(yE, z1), P(yR, zc)], hw = (y) => (hz * (yR - y)) / (yR - yE);
         CW.q(g[0], g[1], g[2], g[2], tint(), [g[0], g[1], g[2], g[2]].map(uv));
-        const hw = (y) => (hz * (yR - y)) / (yR - yE); bx(CS, xf - s * 0.02, 6.6, zc - hw(6.75), xf + s * 0.08, 6.75, zc + hw(6.75));
-        for (const t of [-1, 1]) { const zA = zc + t * (hz + 0.12), yA = yE + 0.02, yB = yR + 0.22, o = 0.12; CS.q(P(yA - 0.3, zA, o), P(yB - 0.3, zc, o), P(yB, zc, o), P(yA, zA, o)); CS.q(P(yA, zA, o), P(yB, zc, o), P(yB, zc, -0.45), P(yA, zA, -0.45)); }
-        bx(CS, xf - s * 0.1, yR + 0.15, zc - 0.16, xf + s * 0.14, yR + 0.6, zc + 0.16);
+        bx(CS, xf - s * 0.02, yG - 0.1, zc - hw(yG + 0.1), xf + s * 0.07, yG + 0.1, zc + hw(yG + 0.1)); // gable stone band
+        for (const t of [-1, 1]) { const zA = zc + t * (hz + 0.15), yA = yE + 0.05, yB2 = yR + 0.25, o = 0.12; CS.q(P(yA - 0.32, zA, o), P(yB2 - 0.32, zc, o), P(yB2, zc, o), P(yA, zA, o)); CS.q(P(yA, zA, o), P(yB2, zc, o), P(yB2, zc, -0.45), P(yA, zA, -0.45));
+          bx(CS, xf - s * 0.4, yE - 0.12, zc + t * (hz + 0.18), xf + s * 0.16, yE + 0.45, zc + t * (hz - 0.45)); } // rake coping (front + top) and kneeler
+        bx(CS, xf - s * 0.1, yR + 0.2, zc - 0.17, xf + s * 0.14, yR + 0.75, zc + 0.17); pyramid(CS, xf + s * 0.02, zc, 0.2, yR + 0.75, yR + 1.05); // finial
       }
-      for (const t of [-1, 1]) { const ze = zc + t * (hz + 0.38), L = Math.hypot(hz + 0.38, yR - yE); SL.q([x0 - 0.04, yE + 0.02, ze], [x1 + 0.04, yE + 0.02, ze], [x1 + 0.04, yR, zc], [x0 - 0.04, yR, zc], null, [[0, 0], [x1 - x0, 0], [x1 - x0, L], [0, L]]); DK.q([x0 - 0.04, yE, ze], [x1 + 0.04, yE, ze], [x1 + 0.04, yE, zc + t * (hz + 0.12)], [x0 - 0.04, yE, zc + t * (hz + 0.12)]); }
+      for (const t of [-1, 1]) { const ze = zc + t * (hz + 0.4), L = Math.hypot(hz + 0.4, yR - yE); SL.q([x0 - 0.06, yE + 0.1, ze], [x1 + 0.06, yE + 0.1, ze], [x1 + 0.06, yR, zc], [x0 - 0.06, yR, zc], null, [[0, 0], [x1 - x0, 0], [x1 - x0, L], [0, L]]); DK.q([x0 - 0.06, yE + 0.08, ze], [x1 + 0.06, yE + 0.08, ze], [x1 + 0.06, yE + 0.08, zc + t * (hz + 0.14)], [x0 - 0.06, yE + 0.08, zc + t * (hz + 0.14)]); }
       box(DK, x0, yR - 0.04, zc - 0.12, x1, yR + 0.1, zc + 0.12); // ridge
       // flat link canopy from the club doors to the porte, and the dark recessed glass entry on the low east block
-      box(CS, xa, 2.95, 254.4, x0, 3.35, 260.6); box(FL, xa, 3.35, 254.5, x0, 3.4, 260.5);
+      box(CS, xa, 3.35, 254.4, x0, 3.75, 260.6); box(FL, xa, 3.75, 254.5, x0, 3.8, 260.5);
       PL.q([296.34, 0, 260.7], [296.34, 0, 254.3], [296.34, 3.06, 254.3], [296.34, 3.06, 260.7]); for (let i = 0; i < 4; i++) GL.q([296.38, 0.05, 259.5 - i * 1.02], [296.38, 0.05, 258.56 - i * 1.02], [296.38, 2.8, 258.56 - i * 1.02], [296.38, 2.8, 259.5 - i * 1.02], [0.16, 0.2, 0.22]);
       for (let i = 0; i <= 4; i++) box(ST, 296.36, 0, 259.53 - i * 1.02 - 0.04, 296.44, 2.85, 259.53 - i * 1.02 + 0.04); box(ST, 296.36, 2.8, 255.4, 296.44, 2.88, 259.6);
       { // skylight on the low east wing's slate roof, south of the porte-cochere (DD33): a framed 5-pane strip on the east slope
@@ -693,41 +707,46 @@ function featureBuilders(K) {
       // three-globe cast-iron lamps on the step pedestals (tour photo / DD02): fluted post, cross arm, two side globes, top globe
       const post = new CylinderGeometry(0.07, 0.11, 2.9, 10).translate(0, 1.45, 0), base = new CylinderGeometry(0.2, 0.25, 0.35, 10).translate(0, 0.17, 0), arm = new BoxGeometry(0.95, 0.06, 0.06).translate(0, 2.35, 0);
       const g1 = new SphereGeometry(0.27, 14, 10), g2 = new SphereGeometry(0.2, 12, 8), cup = new CylinderGeometry(0.1, 0.06, 0.18, 8);
-      for (const [x, z] of [[245.7, 307.8], [256.2, 307.8]]) { add(base, dark, x, 1.75, z); add(post, dark, x, 1.75, z); add(arm, dark, x, 1.75, z); add(g1, lamp, x, 4.97, z); add(cup, dark, x, 4.67, z); add(arm, dark, x, 1.75, z, 0, Math.PI / 2, 0); for (const s of [-1, 1]) { add(g2, lamp, x + s * 0.45, 4.34, z); add(cup, dark, x + s * 0.45, 4.12, z); add(g2, lamp, x, 4.34, z + s * 0.45); add(cup, dark, x, 4.12, z + s * 0.45); } } // alt/dorms-north: 5-globe candelabra (photo 03)
+      for (const [x, z] of [[245.7, 305.27], [256.2, 305.27]]) { add(base, dark, x, 1.75, z); add(post, dark, x, 1.75, z); add(arm, dark, x, 1.75, z); add(g1, lamp, x, 4.97, z); add(cup, dark, x, 4.67, z); add(arm, dark, x, 1.75, z, 0, Math.PI / 2, 0); for (const s of [-1, 1]) { add(g2, lamp, x + s * 0.45, 4.34, z); add(cup, dark, x + s * 0.45, 4.12, z); add(g2, lamp, x, 4.34, z + s * 0.45); add(cup, dark, x, 4.12, z + s * 0.45); } } // alt/dorms-north: 5-globe candelabra (photo 03)
       const pole = new CylinderGeometry(0.05, 0.08, 4.2, 8).translate(0, 2.1, 0), glob = new SphereGeometry(0.2, 10, 8).translate(0, 4.4, 0), cone = new ConeGeometry(0.2, 0.3, 8).translate(0, 4.7, 0);
       for (const [x, z, sp] of [[236, 303.2, 1], [210, 303.2, 1], [309.6, 249.0], [309.6, 266.5]]) { tgt = sp ? sbins : bins; for (const [geo, mat] of [[pole, dark], [glob, lamp], [cone, dark]]) add(geo, mat, x, 0, z); } tgt = bins;
-      // porte-cochere flags (DD33): Purdue (south), United States (centre, above the gable), Indiana (north), on poles leaning out from the east face
-      const fm = new MeshStandardMaterial({ map: flagsTexture(), side: DoubleSide, roughness: 0.8 }), steel = new MeshStandardMaterial({ color: 0xb8b8b8, metalness: 0.8, roughness: 0.3 });
-      for (const [z, y0, len, row, lean] of [[254.6, 3.3, 5.2, 2, -0.25], [257.5, 4.7, 5.6, 0, 0], [260.4, 3.3, 5.2, 1, 0.25]]) {
-        const tip = new Vector3(0, len, 0).applyEuler(new Euler(lean, 0, -0.16)); add(new CylinderGeometry(0.03, 0.04, len, 6).translate(0, len / 2, 0), steel, 308.0, y0, z, lean, 0, -0.16);
+      // porte-cochere flags (DD33, photo 05): Purdue (south), United States (centre, mounted on the stone band and rising past the apex), Indiana (north), on poles leaning out from the east face
+      const fm = new MeshStandardMaterial({ map: flagsTexture(), side: DoubleSide, roughness: 0.8 }), steel = new MeshStandardMaterial({ color: 0xb8b8b8, metalness: 0.8, roughness: 0.3 }), xF = PORTE.x1 + 0.08;
+      for (const [z, y0, len, row, lean, tilt] of [[PORTE.zc - 3.3, 4.45, 5.0, 2, -0.2, -0.22], [PORTE.zc, 5.75, 6.6, 0, 0, -0.12], [PORTE.zc + 3.3, 4.45, 5.0, 1, 0.2, -0.22]]) {
+        const tip = new Vector3(0, len, 0).applyEuler(new Euler(lean, 0, tilt)); add(new CylinderGeometry(0.03, 0.045, len, 6).translate(0, len / 2, 0), steel, xF, y0, z, lean, 0, tilt);
+        add(new BoxGeometry(0.12, 0.3, 0.12), dark, xF, y0 + 0.1, z); add(new SphereGeometry(0.06, 8, 6), steel, xF + tip.x, y0 + tip.y + 0.05, z + tip.z);
         const fg = new PlaneGeometry(1.5, 0.95), uv = fg.attributes.uv; for (let i = 0; i < uv.count; i++) uv.setY(i, (2 - row) / 3 + uv.getY(i) / 3); fg.translate(0.78, -0.5, 0);
-        add(fg, fm, 308.0 + tip.x + 0.02, y0 + tip.y - 0.05, z + tip.z, 0, z < 257 ? Math.PI / 2 + 0.5 : z > 258 ? Math.PI / 2 - 0.5 : Math.PI / 2 + 0.1, 0);
+        add(fg, fm, xF + tip.x + 0.02, y0 + tip.y - 0.05, z + tip.z, 0, z < 257 ? Math.PI / 2 + 0.5 : z > 258 ? Math.PI / 2 - 0.5 : Math.PI / 2 + 0.1, 0);
       }
-      const ltm = new MeshStandardMaterial({ map: lettersTexture(), transparent: true, alphaTest: 0.3, roughness: 0.6, metalness: 0.3 });
-      add(new PlaneGeometry(4.4, 0.5), ltm, 307.97, 3.8, 257.5, 0, Math.PI / 2, 0); // east gable band (photo 05)
-      add(new PlaneGeometry(4.0, 0.55), ltm, 303.95, 4.6, 261.12, 0, 0, 0); // THE UNION CLUB on the deep south fascia over the drive (photo 06)
-      // wall lanterns on both fascias (photo 06): glowing glass body, dark cap, finial and wall bracket
-      { const lb = new BoxGeometry(0.26, 0.38, 0.26), lc = new ConeGeometry(0.22, 0.16, 4).rotateY(Math.PI / 4), lf = new BoxGeometry(0.3, 0.05, 0.3), lk = new BoxGeometry(0.05, 0.05, 0.3), lp = new BoxGeometry(0.035, 0.4, 0.035);
-        for (const [z, s] of [[261.3, 1], [253.7, -1]]) for (const x of [301.6, 306.3]) { add(lb, lamp, x, 4.55, z + s * 0.12); add(lf, dark, x, 4.34, z + s * 0.12); add(lc, dark, x, 4.82, z + s * 0.12); add(lk, dark, x, 4.6, z - s * 0.03); for (const [ox, oz] of [[-0.12, -0.12], [0.12, -0.12], [-0.12, 0.12], [0.12, 0.12]]) add(lp, dark, x + ox, 4.55, z + s * 0.12 + oz); } }
+      // THE UNION CLUB carved into the limestone frieze: east face to Grant St (photo 05) and the south face over the drive (photo 06)
+      const ltm = new MeshStandardMaterial({ map: lettersTexture(), transparent: true, alphaTest: 0.25, roughness: 0.85, polygonOffset: true, polygonOffsetFactor: -2 });
+      add(new PlaneGeometry(6.1, 0.62), ltm, PORTE.x1 + 0.055, 4.36, PORTE.zc, 0, Math.PI / 2, 0); add(new PlaneGeometry(5.6, 0.58), ltm, (PORTE.x0 + PORTE.x1) / 2, 4.36, PORTE.z1 + 0.055, 0, 0, 0);
+      // wall lanterns on the piers' drive faces (photo 06): glowing glass body, dark cap, finial and wall bracket
+      { const lb = new BoxGeometry(0.26, 0.38, 0.26), lc = new ConeGeometry(0.22, 0.16, 4).rotateY(Math.PI / 4), lf = new BoxGeometry(0.3, 0.05, 0.3), lk = new BoxGeometry(0.05, 0.05, 0.3), lp = new BoxGeometry(0.035, 0.4, 0.035), y = 3.0;
+        for (const [z, s] of [[PORTE.z1 + 0.05, 1], [PORTE.z0 - 0.05, -1]]) for (const x of [PORTE.x0 + PS / 2, PORTE.x1 - PS / 2]) { add(lb, lamp, x, y, z + s * 0.17); add(lf, dark, x, y - 0.21, z + s * 0.17); add(lc, dark, x, y + 0.27, z + s * 0.17); add(lk, dark, x, y + 0.05, z + s * 0.02); for (const [ox, oz] of [[-0.12, -0.12], [0.12, -0.12], [-0.12, 0.12], [0.12, 0.12]]) add(lp, dark, x + ox, y, z + s * 0.17 + oz); } }
       // low black picket rail along the drive's east edge (photo 05), continuous past the porte-cochere; site props so it drapes, one bay per segment
       const pick = (xa, ya, za, xb, yb, zb, h, sp) => { // straight picket rail: posts at the ends, top and bottom rails, vertical pickets
         const dx = xb - xa, dz = zb - za, dy = yb - ya, Lh = Math.hypot(dx, dz), L = Math.hypot(Lh, dy), ry = Math.atan2(-dz, dx), rz = Math.atan2(dy, Lh), mx = (xa + xb) / 2, my = (ya + yb) / 2, mz = (za + zb) / 2;
         add(new BoxGeometry(L, 0.05, 0.05), dark, mx, my + h, mz, 0, ry, rz); add(new BoxGeometry(L, 0.035, 0.035), dark, mx, my + 0.14, mz, 0, ry, rz);
         const n = Math.max(1, Math.round(Lh / sp)); for (let k = 1; k < n; k++) { const t = k / n; add(new BoxGeometry(0.022, h - 0.14, 0.022), dark, xa + dx * t, ya + dy * t + (h + 0.14) / 2, za + dz * t); } };
       const rpost = new BoxGeometry(0.07, 1, 0.07), rball = new SphereGeometry(0.05, 8, 6), rp = (x, y, z, h) => { add(rpost.clone().scale(1, h + 0.08, 1).translate(0, (h + 0.08) / 2, 0), dark, x, y, z); add(rball, dark, x, y + h + 0.12, z); };
-      tgt = sbins; for (let z = 229; z < 278 - 0.01; z += 1.6) { const zb = Math.min(278, z + 1.6); rp(308.55, 0.2, z, 0.75); pick(308.55, 0.2, z, 308.55, 0.2, zb, 0.75, 0.16); } rp(308.55, 0.2, 278, 0.75); tgt = bins;
+      tgt = sbins; for (let z = 229; z < 278 - 0.01; z += 1.6) { const zb = Math.min(278, z + 1.6); rp(308.8, 0.2, z, 0.75); pick(308.8, 0.2, z, 308.8, 0.2, zb, 0.75, 0.16); } rp(308.8, 0.2, 278, 0.75); tgt = bins;
       // black picket handrails down the entrance flight and round the upper landing's drop to the lower landing (photo 03)
-      for (const [x, xo] of [[248.15, 246.85], [253.75, 255.05]]) { rp(x, 1.0, 303.65, 0.9); rp(x, 1.0, 304.8, 0.9); rp(x, 0.5, 306.0, 0.9); rp(xo, 1.0, 304.75, 0.9);
-        pick(x, 1.0, 303.65, x, 1.0, 304.8, 0.9, 0.13); pick(x, 1.0, 304.8, x, 0.5, 306.0, 0.9, 0.13); pick(xo, 1.0, 304.75, x, 1.0, 304.75, 0.9, 0.13); }
+      for (const [x, xo] of [[248.15, 246.85], [253.75, 255.05]]) { rp(x, 1.0, 303.65, 0.9); rp(x, 1.0, 304.0, 0.9); rp(x, 0.5, 305.3, 0.9); rp(xo, 1.0, 305.1, 0.9);
+        pick(x, 1.0, 303.65, x, 1.0, 304.0, 0.9, 0.13); pick(x, 1.0, 304.0, x, 0.5, 305.3, 0.9, 0.13); pick(xo, 1.0, 305.1, x, 1.0, 305.1, 0.9, 0.13); }
       // ----- alt/dorms-north: terrace furniture, pergola, shrubs, bollards, bins (all site props) -----
       tgt = sbins;
       const leaf = M.hedge, metal = new MeshStandardMaterial({ color: 0x1d1f1e, roughness: 0.5, metalness: 0.5 }), canvas = new MeshStandardMaterial({ color: 0xd2bf98, roughness: 0.9, side: DoubleSide }), binm = new MeshStandardMaterial({ color: 0x23302a, roughness: 0.6 });
-      const blob = (() => { const g0 = new IcosahedronGeometry(1, 1).toNonIndexed(), p = g0.attributes.position; for (let i = 0; i < p.count; i++) { const x = p.getX(i), y = p.getY(i), z = p.getZ(i), n = 1 + 0.16 * Math.sin(x * 5.1 + z * 3.7) * Math.cos(y * 4.3 + x * 2.2); p.setXYZ(i, x * n, y * n, z * n); } g0.computeVertexNormals(); return g0; })();
-      const shrub = (x, z, r, y0, sy = 0.72) => { const q = blob.clone(); q.scale(r, r * sy, r); q.rotateY(x * 1.7 + z); q.translate(x, y0 + r * sy * 0.8, z); if (!tgt.has(leaf)) tgt.set(leaf, []); tgt.get(leaf).push(q); };
-      for (const [x, z, r, y0] of shrubs) shrub(x, z, r, y0);
+      // clipped box hedges and topiary (coordinator critique round 2, replacing the lumpy blobs): a squared body and a slightly inset crown, leaf texture on world-metre uvs
+      const hbox = (xa, ya, za, xb, yb, zb) => { const q = new BoxGeometry(xb - xa, yb - ya, zb - za).toNonIndexed(); q.translate((xa + xb) / 2, (ya + yb) / 2, (za + zb) / 2);
+        const p = q.attributes.position, nn = q.attributes.normal, uv = q.attributes.uv; for (let i = 0; i < p.count; i++) { const ax = Math.abs(nn.getX(i)), ay = Math.abs(nn.getY(i)); uv.setXY(i, ay > 0.5 ? p.getX(i) : ax > 0.5 ? p.getZ(i) : p.getX(i), ay > 0.5 ? p.getZ(i) : p.getY(i)); }
+        if (!tgt.has(leaf)) tgt.set(leaf, []); tgt.get(leaf).push(q); };
+      const clipped = (xa, za, xb, zb, y0, h) => { const k = Math.min(0.07, (xb - xa) / 6, (zb - za) / 6); hbox(xa, y0, za, xb, y0 + h - 0.09, zb); hbox(xa + k, y0 + h - 0.09, za + k, xb - k, y0 + h, zb - k); };
+      const shrub = (x, z, r, y0, sy = 0.9) => clipped(x - r, z - r, x + r, z + r, y0, r * 2 * sy);
+      for (const [xa, za, xb, zb, y0, h] of shrubs) clipped(xa, za, xb, zb, y0, h);
       // black steel pergola with vine-clad columns along front-high (photo 07: x 227..244, posts 4.6 m out from the wall)
       const zp = 306.2, px = [227.6, 230.3, 233.0, 235.7, 238.4, 241.1, 243.6];
-      for (const x of px) { add(new BoxGeometry(0.62, 3.3, 0.62), leaf, x, 1.65, zp); add(new BoxGeometry(0.1, 0.2, 4.7), metal, x, 3.5, zp - 2.3); shrub(x, zp, 0.55, 2.7, 1.0); shrub(x + 0.1, zp - 0.1, 0.5, 0.05, 1.3); }
+      for (const x of px) { add(new BoxGeometry(0.62, 3.3, 0.62), leaf, x, 1.65, zp); add(new BoxGeometry(0.1, 0.2, 4.7), metal, x, 3.5, zp - 2.3); clipped(x - 0.4, zp - 0.4, x + 0.4, zp + 0.4, 3.0, 0.5); clipped(x - 0.5, zp - 0.5, x + 0.5, zp + 0.5, 0.05, 0.62); }
       add(new BoxGeometry(px[px.length - 1] - px[0] + 0.6, 0.22, 0.14), metal, (px[0] + px[px.length - 1]) / 2, 3.42, zp);
       for (let x = 228.9; x < 243; x += 0.9) add(new BoxGeometry(0.05, 0.08, 4.6), metal, x, 3.64, zp - 2.3);
       // café tables (round tops, pedestal, chairs) on the terrace and the SE plaza; umbrellas out in the open
@@ -742,7 +761,7 @@ function featureBuilders(K) {
       // bollards round the north court (photo 08) and bins by the porch door
       const stoneM = new MeshStandardMaterial({ color: 0xc9bc9f, roughness: 0.85 }), boll = new CylinderGeometry(0.2, 0.2, 0.85, 10), bcap = new CylinderGeometry(0.24, 0.24, 0.12, 10), pot = new CylinderGeometry(0.55, 0.42, 0.7, 12); // photo 08: limestone bollards, round planters
       for (let x = 202.4; x < 246.5; x += 3.6) { add(boll, stoneM, x, 0.48, 190.4); add(bcap, stoneM, x, 0.96, 190.4); }
-      for (const [x, z] of [[214.5, 197.6], [223.2, 196.8], [233.6, 197.6], [243.4, 196.8]]) { add(pot, stoneM, x, 0.41, z); shrub(x, z, 0.5, 0.7); }
+      for (const [x, z] of [[214.5, 197.6], [223.2, 196.8], [233.6, 197.6], [243.4, 196.8]]) { add(pot, stoneM, x, 0.41, z); shrub(x, z, 0.36, 0.74, 0.8); }
       const bin = new CylinderGeometry(0.3, 0.3, 0.95, 12); for (const [x, z] of [[213.0, 302.5], [213.8, 302.5], [243.9, 308.5]]) add(bin, binm, x, 0.54, z);
       for (const [B, isSite] of [[bins, false], [sbins, true]]) for (const [mat, gs] of B) { const m = new Mesh(mergeGeometries(gs), mat); m.castShadow = mat === dark || mat === steel || mat === metal || mat === leaf; m.receiveShadow = true; g.add(m); if (isSite) site.push(m); }
       void Color; void FL;

@@ -15,7 +15,8 @@ import {
   Kit, pbr, flat, parallaxGlass, lodRoot, cv, ctex, hasDOM, shrubCluster, bayTexture, inPoly, offsetRing,
 } from './lib/g3-southwest-kit.js';
 import { buildWalkTrees } from '../env/trees.js';
-import { liftLeaves } from './lib/alt-academic-core-leaflift.js';
+import { liftLeaves, liftMaterial } from './lib/alt-academic-core-leaflift.js';
+import { conifers } from './lib/alt-academic-core-conifer.js';
 
 const ID = 'knoy', C = [252, -58], FAR = 250;
 const rect = (x0, z0, x1, z1) => [[x0, z0], [x1, z0], [x1, z1], [x0, z1]];
@@ -91,14 +92,16 @@ function ivyTex() {
 
 const rep = (m, sx, sy = sx) => { for (const k of ['map', 'normalMap', 'roughnessMap']) if (m[k]) m[k].repeat.set(sx, sy); return m; };
 function mats() {
-  // shared academic-core brick, tinted (cool) to Knoy's dark purple-brown mottled brick (coordinator R4 vs tower-ribbon-windows-autumn)
-  const brick = rep(pbr('hifi/academic-core/brick', { color: 0x857a8a, ns: 0.9 }), 1 / 1.4);
+  // shared academic-core brick, tinted to Knoy's red-brown mottled brick. R5 (coordinator: near-black at noon, the photo is a warm
+  // mid red-brown): albedo lifted ~35% and warmed (was 0x857a8a), and the shaded faces' indirect light raised so the east
+  // entrance block (in shade at noon) reads as the same brick as the rest rather than a dark slab
+  const brick = liftMaterial(rep(pbr('hifi/academic-core/brick', { color: 0xb8a09c, ns: 0.9 }), 1 / 1.4), { gain: 1.8, through: 0 });
   const Std = brick.constructor;
   const tx = (map, o = {}) => new Std({ map, roughness: o.r ?? 0.92, side: DoubleSide, ...(o.extra || {}) });
   return {
     brick,
     coping: flat(0x877c74, { roughness: 0.85 }),
-    cap: flat(0x5b4441, { roughness: 0.9 }),            // brick-coloured parapet caps (photo: no light edge on the flat roofs)
+    cap: flat(0x7a5c56, { roughness: 0.9 }),            // brick-coloured parapet caps (photo: no light edge on the flat roofs)
     roof: flat(0xd6d5ce, { roughness: 0.9 }),
     glass: parallaxGlass({ color: 0x6f8296, room: [3.0, 3.2, 6.0], lit: 0.08, blinds: 0.5, fresnel: 2.2, seed: 71, name: 'kn_glass' }),
     gglass: parallaxGlass({ color: 0x2c3540, room: [3.0, 3.4, 8.0], lit: 0.55, strength: 1.1, blinds: 0.0, fresnel: 1.3, seed: 72, name: 'kn_door' }),
@@ -108,20 +111,20 @@ function mats() {
     conc: hasDOM ? tx(concTex('#c8c3b8', '#aaa598', 5, 256)) : flat(0xc8c3b8),
     walk: hasDOM ? tx(concTex('#cdc9c0', '#9f9b92', 7, 128)) : flat(0xcdc9c0),
     ivy: hasDOM ? tx(ivyTex(), { r: 0.95, extra: { polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -1 } }) : flat(0x2e4a24),
-    ivyM: flat(0x30502a, { roughness: 0.96 }),
+    ivyM: flat(0x2a4426, { roughness: 0.96 }),
     shrub: flat(0x34502a, { roughness: 0.96 }),
     shrub2: flat(0x2a4424, { roughness: 0.96 }),
     jmaple: flat(0x6e1f22, { roughness: 0.9 }),
     flowers: flat(0xb4475a, { roughness: 0.9 }),
-    bark: flat(0x3a2e26, { roughness: 0.95 }),
+    bark: flat(0x6a5a4c, { roughness: 0.95 }),
     iron: flat(0x1b1c1e, { roughness: 0.5, metalness: 0.6 }),
     solar: flat(0x1d2836, { roughness: 0.3, metalness: 0.5 }),
     mech: flat(0xb9b8b2, { roughness: 0.6, metalness: 0.3 }),
     light: flat(0xfff5dc, { extra: { emissive: 0xffecc4, emissiveIntensity: 1.6 } }),
     pole: flat(0xd0d2d4, { roughness: 0.35, metalness: 0.7 }),
     sign: hasDOM ? tx(signTex(), { r: 0.85 }) : flat(0xd8d0bc),
-    farB: hasDOM ? tx(bayTexture({ wall: '#5a423e', win: '#2a3440', frame: '#3b3026', wx: [0, 1], wy: [0.37, 0.68] }), { r: 0.9 }) : flat(0x76402f),
-    farP: hasDOM ? tx(bayTexture({ wall: '#5a423e', win: null }), { r: 0.9 }) : flat(0x9a5a48),
+    farB: hasDOM ? tx(bayTexture({ wall: '#7a5a52', win: '#2a3440', frame: '#3b3026', wx: [0, 1], wy: [0.37, 0.68] }), { r: 0.9 }) : flat(0x76402f),
+    farP: hasDOM ? tx(bayTexture({ wall: '#7a5a52', win: null }), { r: 0.9 }) : flat(0x9a5a48),
   };
 }
 
@@ -471,17 +474,22 @@ export async function build(G = {}, zone) {
     [268.6, -37.4, 'spruce', 0.9],                                                        // hugging the east face (photo: 4-5 tall spruces)
     [274.0, -73.0, 'linden', 0.75], [266.0, -88.5, 'maple', 0.7],                      // Northwestern Ave side
   ];
+  // R5: the spruces are proper stacked-cone conifers (the shared walk-tree spruce read as flat teal sheets against the east face)
+  const DG = ['#2a4324', '#30492a', '#263d22'], darkPal = { late: DG, summer: DG, spring: DG, autumn: DG, winter: DG };
   const trees = buildWalkTrees({
-    trees: treePts.map(([x, z, sp, scale]) => ({ x, z, y: 0, sp, scale })),
-    species: { spruce: { crown: [2.4, 6.4, 2.6] } },
+    trees: treePts.filter((t) => t[2] !== 'spruce').map(([x, z, sp, scale]) => ({ x, z, y: 0, sp, scale })),
+    species: { pear: { pal: darkPal } }, // the small court trees: dark green like the photo, not lime
   });
-  liftLeaves(trees); // court trees seen against the sun read near-black on their shaded side
+  // court trees seen against the sun read near-black on their shaded side; trunks lifted from black sticks to grey-brown
+  liftLeaves(trees, { gain: 1.6, through: 0.02, wood: { gain: 1.8, tint: 1.6 } });
   group.add(trees);
+  const firs = conifers(treePts.filter((t) => t[2] === 'spruce').map(([x, z, , s]) => ({ x, z, y: 0, h: 13.5 * s, r: 2.7 * s })));
+  group.add(firs); // ~170 tris each, 2 draws, kept at all distances (the far LOD has no trees of its own)
   const pump = new Mesh(new BoxGeometry(0.01, 0.01, 0.01), new MeshBasicMaterial({ colorWrite: false, depthWrite: false }));
   pump.frustumCulled = false; pump.position.set(C[0], 0, C[1]);
   pump.onBeforeRender = (r, sc, camera) => { if (camera.isPerspectiveCamera) trees.update?.(camera); };
   group.add(pump);
-  const stats = { tris: near.userData.tris, draws: near.userData.draws, trisFar: far.userData.tris, drawsFar: far.userData.draws, trees: treePts.length };
+  const stats = { tris: near.userData.tris + firs.userData.tris, draws: near.userData.draws + 2, trisFar: far.userData.tris + firs.userData.tris, drawsFar: far.userData.draws + 2, trees: treePts.length };
   group.userData.stats = stats;
   const vx = 292.0, vz = -49.4;
   return {

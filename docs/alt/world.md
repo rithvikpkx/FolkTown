@@ -110,7 +110,7 @@ Page ready took 5.4 s before roads and 16.3 s on the last run, on a shared, load
 
 ## Shots
 
-`docs/alt/shots/world/`: union, mall, state-grant, northwestern, third-mccutcheon, us231-state, harrison-roundabout, airport-road, hill, aerial; vex15-beering-grade, vex15-stadium-grade and vex1-stadium-grade (the same pose at true scale), mackey-sw-apron (all `&tod=noon`). The shot tool stands the player under the camera so the minimap matches. To regenerate them: `tools/hifi/ft-lock.sh node tools/alt-world-shots.mjs [pose…]` (poses are in `tools/alt-world-poses.json`).
+`docs/alt/shots/world/`: union, mall, state-grant, northwestern, third-mccutcheon, us231-state, harrison-roundabout, airport-road, hill, aerial; vex15-beering-grade, vex15-stadium-grade and vex1-stadium-grade (the same pose at true scale), mackey-sw-apron (clipped to the cycleway edge, with STOP lettering) (all `&tod=noon`). The shot tool stands the player under the camera so the minimap matches. To regenerate them: `tools/hifi/ft-lock.sh node tools/alt-world-shots.mjs [pose…]` (poses are in `tools/alt-world-poses.json`).
 
 ## URL params
 
@@ -137,6 +137,14 @@ Page ready took 5.4 s before roads and 16.3 s on the last run, on a shared, load
 4. **Heights:** 3,995 buildings still use type defaults (DSM minus DEM would fix that).
 5. **Haze:** too white looking toward the sun, and there is a grey band at the apron edge in aerials.
 6. **Polish:** landuse edges, manholes, drains, hydrants, bollards, bike racks.
+
+### Open items at wrap-up (2 December 2026)
+
+- **Street signs:** `hifi/signs.js` letters every STOP sign and puts the cross-street name on stop and mast-arm blades (one atlas mesh, 88 names, 1 draw call). Nameless streets get no blade.
+- **Vex comparison:** the owner still has to choose between `vex` 1.5 (the default) and 2. The comparison poses are `cmp-stadium-low`, `cmp-slayter-below` and `cmp-hill-air`; a downhill view from Tower Dr is still missing (the first try landed inside the Ross-Ade massing) in `tools/alt-world-poses.json`. Mackey sits only 3 to 5 m above Northwestern, so the grade toward Mackey and Lambert can't read strongly at any vex.
+- **Shadow fill, not merged:** sun shadows on the ground are near-black. A drafted fix (indirect diffuse ×1.6 after `lights_fragment_end` in `campus/ground.js`, `?gfill=1` to turn it off, cache key v6) was never shot, so it was reverted. Re-apply it, shoot before and after at the default tod and at noon, and commit it on its own.
+- **Not started:** steep pad and carve faces (a slope scan found no clusters near the Mackey, Slayter or Ross-Ade pads); a shoulder tweak on Wooden Dr (lumpy left mound, beige rim patch); the Slayter lawn, which is uniformly saturated green (it needs mow bands and less saturation).
+- **Fireflies:** the yellow-green sparkles in noon shots don't come from world code (there are no particles in ground, terrain or streets). Gate them to dusk and night wherever they are emitted (game fx or env).
 
 ## Assets
 

@@ -13,12 +13,14 @@ const SRC = 'world-fix';
 const CORNER = arcLine([[-214.75, -594.0], [-214.75, -597.3]], [-217.75, -597.3], 3, 0, Math.PI / 2, 8);
 const AREAS = [
   { kind: 'road', id: SRC + '/mackey-sw-apron', poly: [[-214.7, -595.9], [-211.5, -595.9], [-208.8, -594.7], [-204.2, -594.7], [-201.0, -602.5], [-212.0, -602.8], [-217.75, -602.8], [-217.75, -600.25], [-216.6, -600.0], [-215.6, -599.35], [-214.95, -598.4], [-214.7, -597.3]] },
-  { kind: 'plaza', id: SRC + '/mackey-sw-corner', poly: [...CORNER, [-219.3, -600.3], [-219.3, -594.0]] },
+  // west edge on the Wooden Dr cycleway's east edge (OSM way 1315532360, 2.6 m: (-219.3,-593.2) -> (-221.9,-603.4)), so the two
+  // draped surfaces meet on one clean line instead of overlapping
+  { kind: 'plaza', id: SRC + '/mackey-sw-corner', poly: [...CORNER, [-219.72, -600.3], [-218.14, -594.0]] },
 ];
 
 // yellow-painted curb: north up the sidewalk's east edge, round the corner, west along the service road's south edge
 const CURBS = [
-  { color: 0xc9a227, pts: [[-214.75, -595.9], ...CORNER.slice(1), [-220.4, -600.3]] },
+  { color: 0xc9a227, pts: [[-214.75, -595.9], ...CORNER.slice(1), [-219.72, -600.3]] },
 ];
 
 function arcLine(head, c, r, a0, a1, n) {

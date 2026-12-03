@@ -13,7 +13,7 @@ Single-player plays as before. Every hook runs only online (`G.net`, `n.net`), o
 
 ## Merge order (a suggestion)
 
-1. Fast-forward. `multiplayer` already contains `high-fidelity-maps` (it is about 120 commits ahead) and `mvp`, so either branch moves to it without a merge: `git switch high-fidelity-maps && git merge --ff-only origin/multiplayer`. Vercel builds production from `mvp`, so pushing `mvp` deploys the site.
+1. Fast-forward. `multiplayer` already contains `high-fidelity-maps` (it is about 120 commits ahead) and `mvp`, so either branch moves to it without a merge: `git switch high-fidelity-maps && git merge --ff-only origin/multiplayer`. Vercel builds production from `mvp`, so pushing `mvp` deploys the site. Do every merge and check locally and push once at the end: each push to any branch uses up one of Vercel's daily deployments (see [Hazards](#hazards)).
 2. Merge `origin/high-fidelity-alternate`. It forked from high-fidelity-maps at b5ac4c2 and had 385 commits since at e137e6e, 154 of them merges.
 3. Merge `origin/personalize-game`, one commit on top of `mvp`.
 4. Merge any unpushed work.
@@ -93,7 +93,7 @@ Do these in order once the map branches are in. The server and the browser colli
        - The server accepts only the sites listed in `ALLOWED_ORIGINS`: production (`https://folktown.vercel.app`), `https://folktown.rithvik.si`, the `multiplayer` preview and local addresses. To play a combined branch's Vercel preview online before it reaches `mvp`, add that preview's address to `ALLOWED_ORIGINS` in `.env.deploy`, then deploy.
    2. Then let Vercel build the site from the merged branch (production builds from `mvp`).
 
-   Between the two deploys, players on the old site can't join, so run them back to back. A new bake also ends the Matches in progress, because the server won't restore Rooms saved on another world.
+   Between the two deploys, players on the old site can't join, so run them back to back. Start only when Vercel has deployments left (see [Hazards](#hazards)): if it can't build the site, online play stays down until it can. A new bake also ends the Matches in progress, because the server won't restore Rooms saved on another world.
 
 ## Checks on the merged code
 
@@ -133,6 +133,11 @@ For a fuller pass: `pnpm net:tabs`, `pnpm net:restart`, `pnpm net:bench`, `pnpm 
 - **`vercel.json`.** Keep `multiplayer`'s version.
   - Its build command is `VITE_GAME_SERVER_URL=${VITE_GAME_SERVER_URL:-wss://folktown.duckdns.org:8624} pnpm --filter @folktown/saltline build`, which bakes in the game server's address unless the Vercel dashboard sets one. Without it, the site says "Online play is not set up on this site."
   - It keeps `pnpm install --frozen-lockfile`, and it caches `/assets/` for a year (those file names change with their contents).
+- **Vercel's deploy limit.**
+  - Vercel builds a deployment for every push to every branch of this repo. The free (Hobby) plan allows 100 deployments a day, shared by everyone who pushes, and the team hit that limit on 2 December.
+  - Past the limit, pushes still reach GitHub, but Vercel builds nothing until the 24-hour window rolls over, so pushing `mvp` doesn't update the site.
+  - So push the merged result once, not each merge step, and push only the branches someone needs a site for.
+  - `vercel.json` can switch automatic deployments off per branch with `git.deploymentEnabled`. For example, `"git": { "deploymentEnabled": { "**": false, "mvp": true } }` builds only `mvp`: a branch builds when any rule it matches is `true`. It isn't set, because which branches get a preview is a team decision.
 - **Root `package.json`.** Keep `server`, `deploy:server`, `net:setup`, `net:bake`, `net:soak`, `net:abuse`, `net:tabs`, `net:bench`, `net:perf`, `net:checks`, `net:restart` and `avatar:check`. This guide and [multiplayer.md](multiplayer.md) use those names.
 - **`pnpm-workspace.yaml`.** Keep `allowBuilds: esbuild: true`: the server bundle is built with esbuild.
 - **Hit volumes.** `BOT_HIT_VOLUMES` in `game/enemies.js` must match `packages/sim/src/saltline/hitbox.ts`. `packages/saltline/test/net/hit-volumes.test.ts` fails if a merge changes only one of them.

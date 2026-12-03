@@ -329,7 +329,7 @@ Without `ALLOWED_ORIGINS`, the deploy would use the server's defaults, `ALLOWED_
 
 `vercel.json` builds the site with `VITE_GAME_SERVER_URL=${VITE_GAME_SERVER_URL:-wss://folktown.duckdns.org:8624} pnpm --filter @folktown/saltline build`. A `VITE_GAME_SERVER_URL` set in the Vercel dashboard, for Production and Preview, wins, and the DuckDNS address is only the default. Stage 7 of `pnpm net:setup` walks through setting that variable, so changing the address needs no code change: set the variable and redeploy the site. The production site ignores `?server=` on the page address (see [Page address flags](#page-address-flags)).
 
-Vercel builds production from the `mvp` branch and a preview from every branch. `vercel.json` also serves the hashed build files under `/assets/` with `Cache-Control: public, max-age=31536000, immutable`, so return visits take them from the browser's cache without asking again. Their names change whenever their contents do, and the page itself is still checked on every visit, so a new deploy shows at once.
+Vercel builds production from the `mvp` branch and a preview from every branch, one deployment per push. The free (Hobby) plan allows 100 deployments a day across all branches, so commit in logical steps and push them together (the Hazards in [merging-multiplayer.md](merging-multiplayer.md#hazards)). `vercel.json` also serves the hashed build files under `/assets/` with `Cache-Control: public, max-age=31536000, immutable`, so return visits take them from the browser's cache without asking again. Their names change whenever their contents do, and the page itself is still checked on every visit, so a new deploy shows at once.
 
 ### First-time setup: `pnpm net:setup`
 

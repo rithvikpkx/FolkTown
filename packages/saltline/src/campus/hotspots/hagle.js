@@ -38,7 +38,7 @@ export async function build(G = {}, zone = {}) {
   const S = (o) => new MeshStandardMaterial({ side: DoubleSide, ...o });
   const POFF = { polygonOffset: true, polygonOffsetFactor: -3, polygonOffsetUnits: -3 };
   // photo-sampled colours: sunlit brick ~ (145,104,86), shaded (118,85,70); limestone warm grey-buff
-  const BRK = brickRunTex({ key: 'hagle', seed: 41, mortar: [172, 166, 154], pal: [[160, 88, 60], [146, 82, 56], [172, 100, 70], [134, 76, 54], [154, 94, 66], [124, 72, 52], [176, 110, 78], [164, 90, 58], [142, 88, 64]] });
+  const BRK = brickRunTex({ key: 'hagle', seed: 41, mortar: [172, 166, 154], pal: [[170, 98, 66], [156, 92, 62], [182, 110, 76], [144, 86, 60], [164, 104, 72], [134, 82, 58], [186, 120, 84], [174, 100, 64], [152, 98, 70]] });
   const LIM = stoneTex({ key: 'hagleLime', base: [204, 198, 186], tile: 4.8, bw: 1.6, bh: 0.8, seed: 17 });
   const DRM = stoneTex({ key: 'hagleDrum', base: [206, 199, 186], tile: 4.8, bw: 1.6, bh: 0.96, seed: 19 });
   const SOF = seamPanelTex({ key: 'hagleSoffit', base: [134, 138, 143], tile: 4.8, pw: 0.6, ph: 2.4, seed: 23 });
@@ -54,8 +54,8 @@ export async function build(G = {}, zone = {}) {
     frame: S({ color: 0x2b2e32, metalness: 0.45, roughness: 0.45 }), // charcoal punched-window frames
     spandrel: S({ color: 0x2e3338, metalness: 0.35, roughness: 0.5 }),
     glass: glass({ color: 0x4c6a88, room: [3.2, 4.0, 5.0], lit: 0.22, warm: [1.0, 0.82, 0.55], wall: [0.5, 0.5, 0.5], seed: 53, name: 'hagle_win_parallax' }),
-    glassDrum: glass({ color: 0x3f6690, room: [3.4, 4.2, 6.0], lit: 0.25, warm: [1.0, 0.83, 0.55], wall: [0.55, 0.55, 0.54], strength: 0.9, fresnel: 1.4, seed: 51, name: 'hagle_drum_parallax' }),
-    glassStrip: glass({ color: 0x46647e, room: [3.0, 4.2, 5.0], lit: 0.3, warm: [1.0, 0.84, 0.58], wall: [0.55, 0.55, 0.54], seed: 57, name: 'hagle_strip_parallax' }),
+    glassDrum: glass({ color: 0x6aa6e8, params: { metalness: 0.4, emissive: 0x1a3352 }, envMapIntensity: 1.8, room: [3.4, 4.2, 6.0], lit: 0.22, warm: [1.0, 0.83, 0.55], wall: [0.55, 0.55, 0.54], strength: 0.9, fresnel: 1.4, seed: 51, name: 'hagle_drum_parallax' }),
+    glassStrip: glass({ color: 0x4f7fae, params: { metalness: 0.3 }, room: [3.0, 4.2, 5.0], lit: 0.3, warm: [1.0, 0.84, 0.58], wall: [0.55, 0.55, 0.54], seed: 57, name: 'hagle_strip_parallax' }),
     glassClere: glass({ color: 0x34495c, room: [3.6, 3.2, 5.5], lit: 0.3, warm: [1.0, 0.84, 0.56], wall: [0.5, 0.5, 0.5], strength: 0.9, fresnel: 1.4, seed: 59, name: 'hagle_clere_parallax' }),
     glassStore: glass({ color: 0x5d7283, room: [3.6, 3.4, 6.0], lit: 0.45, warm: [1.0, 0.82, 0.52], wall: [0.66, 0.62, 0.56], strength: 1.1, seed: 61, name: 'hagle_store_parallax' }),
     glassClear: clearArchGlassMaterial({ tint: 0xc4d6de, minAlpha: 0.12, maxAlpha: 0.72, envMapIntensity: 1.4, name: 'hagle_clear_glass' }),
@@ -67,7 +67,7 @@ export async function build(G = {}, zone = {}) {
     louvre: S({ map: louvreTex({ key: 'hagle' }), metalness: 0.4, roughness: 0.5 }),
     serviceDoor: S({ color: 0x9a9ea2, metalness: 0.35, roughness: 0.55 }),
     bronze: S({ color: 0x5e4a33, metalness: 0.65, roughness: 0.4 }),
-    tri: S({ map: triPaverTex({ key: 'hagle', W: 13.4, H: 14.8 }), roughness: 0.95, ...POFF }),
+    tri: S({ map: triPaverTex({ key: 'hagle', W: 13.4, H: 14.8, tri: 0.78 }), roughness: 0.95, ...POFF }),
     intFloor: S({ color: 0x8e8a84, roughness: 0.35, metalness: 0.05 }),
     intCeil: S({ color: 0xe6e2da, emissive: 0x4a463e, roughness: 0.9 }),
     intWall: S({ color: 0xd8cdb8, emissive: 0x2c261c, roughness: 0.85 }),
@@ -380,6 +380,10 @@ export async function build(G = {}, zone = {}) {
   k.flat('walk', [[-423.8, 20.9], [-421.9, 20.9], [-421.9, 38.6], [-423.8, 38.6]], 0.035, 0.25);
   k.flat('walk', [[-421.9, 34.4], [-420.4, 34.4], [-420.4, 38.6], [-421.9, 38.6]], 0.035, 0.25);
   k.flat('walk', [[-385.0, 38.8], [-384.0, 38.8], [-384.0, 13.0], [-384.6, 13.0]], 0.035, 0.25);
+  // photo 08: concrete service apron along the south face and round the SE corner (bollards, racks, blue-light phone)
+  k.flat('walk', [[-421.9, 38.6], [-379.0, 38.6], [-379.0, 45.0], [-421.9, 45.0]], 0.035, 0.25);
+  k.flat('walk', [[-384.0, 13.0], [-379.0, 13.0], [-379.0, 38.6], [-384.0, 38.6]], 0.035, 0.25);
+  for (const x of [-381.0, -383.5, -386.0, -388.5]) k.cyl('alum', x, 44.4, 0.1, 0, 0.95, 8);
   for (const [a, b] of [[-386.0, -389.4], [-393.4, -394.2], [-401.8, -404.8]]) {
     k.flat('mulch', [[a, 11.5], [b, 11.5], [b, 12.95], [a, 12.95]], 0.045, 0.3);
     for (let x = Math.max(a, b) - 0.5; x > Math.min(a, b) + 0.3; x -= 0.85) {
@@ -423,9 +427,9 @@ export async function build(G = {}, zone = {}) {
 
   const { group, tris, trisFar, draws, drawsFar } = k.finish(ID, [-402, 25], 250, (cam) => trees.update?.(cam));
   group.add(trees);
-  const vp = [-442, -10], tg = [-408, 21];
+  const vp = [-431, -7], tg = [-410, 14]; // photo 01 viewpoint across the triangle-paver intersection
   return {
-    id: ID, replaces: ['way/960201468'], group, solids: [RING], clear: [RING],
+    id: ID, replaces: ['way/960201468'], group, solids: [RING], clear: [RING, [[-422, 38.2], [-378.5, 38.2], [-378.5, 45.5], [-422, 45.5]], [[-385, 12.8], [-378.5, 12.8], [-378.5, 38.8], [-385, 38.8]]],
     stats: { tris, trisFar, draws, drawsFar, trees: 4 },
     view: { x: vp[0], z: vp[1], yaw: Math.atan2(-(tg[0] - vp[0]), -(tg[1] - vp[1])) },
     update() {},

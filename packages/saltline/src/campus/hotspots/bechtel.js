@@ -8,6 +8,7 @@ import { Kit, materials, brickRunTex, seamPanelTex, corrugTex } from './lib/alt-
 import { clearArchGlassMaterial, parallaxGlassMaterial } from './lib/glass.js';
 import { createInterior } from './lib/interior-kit.js';
 import { fillPoly } from './lib/common.js';
+import { buildWalkTrees } from '../env/trees.js';
 
 const ID = 'bechtel';
 const RING = [
@@ -20,9 +21,9 @@ const VP = [-432, 4], VT = [-402, -18]; // hero viewpoint (photo 01, SW across 3
 
 export async function build(G = {}, zone = {}) {
   void G; void zone;
-  const clearGlass = clearArchGlassMaterial({ tint: 0xcbe0da, minAlpha: 0.11, maxAlpha: 0.78, envMapIntensity: 1.6, name: 'bechtel_clear_glass' });
+  const clearGlass = clearArchGlassMaterial({ tint: 0xa9bcc6, minAlpha: 0.3, maxAlpha: 0.85, envMapIntensity: 2.1, name: 'bechtel_clear_glass' }) /* photo 06: daylight reads as reflective grey-blue */;
   const stairGlass = parallaxGlassMaterial({ color: 0x6f8798, room: [3.2, 3.6, 4.5], lit: 0.62, strength: 0.95, fresnel: 1.2, seed: 71, name: 'bechtel_stair_glass' });
-  const slotGlass = parallaxGlassMaterial({ color: 0x5c7282, room: [2.8, 3.8, 5.0], lit: 0.52, strength: 0.9, fresnel: 1.15, seed: 73, name: 'bechtel_slot_glass' });
+  const slotGlass = parallaxGlassMaterial({ color: 0x2a3138, room: [2.8, 3.8, 5.0], lit: 0.18, strength: 0.9, fresnel: 1.0, seed: 73, name: 'bechtel_slot_glass' }); // slots read charcoal in 03
 
   // photo-matched textures (02/03/04/05/06): bright silver composite rainscreen in 2.0 x 1.33 m panels with dark reveals,
   // charcoal grey pier panels, mid-grey horizontal-rib corrugated rooftop screen, red-brown modular brick with grey mortar
@@ -30,12 +31,13 @@ export async function build(G = {}, zone = {}) {
   const PIER = seamPanelTex({ key: 'bidcPier', base: [62, 66, 72], tile: 4, pw: 1, ph: 1, vary: 4, seed: 9 });
   const COR = corrugTex({ key: 'bidcScreen', base: [148, 154, 160], tile: 4, period: 0.16, horiz: true, lap: 1 });
   const ENC = corrugTex({ key: 'bidcEncl', base: [212, 216, 218], tile: 4, period: 0.12, horiz: true, lap: 2 });
-  const BRK = brickRunTex({ key: 'bidc', seed: 77, mortar: [150, 146, 140], pal: [[148, 72, 56], [134, 64, 50], [160, 82, 62], [124, 60, 48], [152, 78, 60], [140, 70, 54], [166, 90, 70], [118, 58, 46]] });
+  const BRK = brickRunTex({ key: 'bidc', seed: 77, mortar: [150, 146, 140], pal: [[166, 84, 62], [150, 76, 56], [178, 96, 70], [140, 72, 54], [170, 90, 66], [156, 82, 60], [184, 104, 78], [134, 68, 52]] });
   const M = materials({
+    redShrub: new MeshStandardMaterial({ color: 0x5e2c26, roughness: 1 }), // photo 03: red-leaf barberry bed
     brickDeep: new MeshStandardMaterial({ side: DoubleSide, map: BRK.map, normalMap: BRK.normal, roughness: 0.9 }),
     corrugated: new MeshStandardMaterial({ side: DoubleSide, map: COR.map, normalMap: COR.normal, metalness: 0.5, roughness: 0.42 }),
     encl: new MeshStandardMaterial({ side: DoubleSide, map: ENC.map, normalMap: ENC.normal, metalness: 0.35, roughness: 0.45 }),
-    panelBig: new MeshStandardMaterial({ side: DoubleSide, map: PAN.map, normalMap: PAN.normal, metalness: 0.45, roughness: 0.36 }),
+    panelBig: new MeshStandardMaterial({ side: DoubleSide, map: PAN.map, normalMap: PAN.normal, metalness: 0.18, roughness: 0.42 }), // matte-silver composite (photos 02/03 read near-white, not sky-blue)
     pier: new MeshStandardMaterial({ side: DoubleSide, map: PIER.map, normalMap: PIER.normal, metalness: 0.35, roughness: 0.5 }),
     fasc: new MeshStandardMaterial({ side: DoubleSide, color: 0xd0d5da, metalness: 0.42, roughness: 0.34 }),
     stairFrame: new MeshStandardMaterial({ side: DoubleSide, color: 0x3a3e44, metalness: 0.45, roughness: 0.45 }),
@@ -427,6 +429,16 @@ export async function build(G = {}, zone = {}) {
   }
   // SE corner bed + blue-light emergency phone & yellow fire hydrant (photo 05)
   k.flat('mulch', [[-386.6, -10.6], [-382.2, -10.6], [-382.2, -8.8], [-386.6, -8.8]], 0.025, 0.3);
+  // photos 01/06: the 3rd St sidewalk runs right up to the beds (street trees in grates), no grass verge
+  k.flat('walk', [[-411.5, -7.75], [-382.2, -7.75], [-382.2, -6.2], [-411.5, -6.2]], 0.03, 0.25);
+  k.flat('walk', [[-388.9, -9.3], [-386.6, -9.3], [-386.6, -7.75], [-388.9, -7.75]], 0.03, 0.25);
+  // photo 03: Russell St sidewalk + a low red-leaf shrub bed against the silver west wall
+  k.flat('walk', [[-424.0, -43.0], [-420.6, -43.0], [-420.6, -9.3], [-424.0, -9.3]], 0.03, 0.25);
+  k.flat('mulch', [[-420.6, -37.0], [-418.0, -37.0], [-418.0, -13.0], [-420.6, -13.0]], 0.025, 0.3);
+  for (let z = -36.4; z < -13.4; z += 0.9) {
+    const r = 0.36 + Math.abs(Math.sin(z * 3.1)) * 0.12, h = 0.5 + Math.abs(Math.cos(z * 2.3)) * 0.25, x = -419.3;
+    k.cyl('redShrub', x + Math.sin(z * 5.3) * 0.25, z, r + 0.12, 0.03, h, 7);
+  }
   k.blueLightPhone(-384.2, -8.7);
   k.hydrant(-385.5, -9.2);
   // Street lamps placed cleanly at bay piers (never blocking hero camera center or doorway!)
@@ -821,15 +833,20 @@ export async function build(G = {}, zone = {}) {
   }
   k.prism('glassStair', MON, HF, HF + 1.95, 1, { far: true });
 
+  // young street trees in grates (photos 01/03: thin ~5 m trees, not the mature canopy of the generic street rows)
+  const trees = buildWalkTrees({ trees: [[-408.6, -6.9], [-393.0, -6.9], [-421.6, -18.0], [-421.6, -31.0]].map(([x, z], i) => ({ x, z, sp: i < 2 ? 'locust' : 'linden', scale: 0.4 + i * 0.015 })) });
+  trees.name = 'bechtel_trees';
   const fin = K.finish();
-  const { group, near, tris, trisFar, draws, drawsFar } = k.finish(ID, [-400, -26]);
+  const { group, near, tris, trisFar, draws, drawsFar } = k.finish(ID, [-400, -26], 250, (cam) => trees.update?.(cam));
   near.add(K.group);
+  group.add(trees);
 
   return {
     id: ID,
     replaces: ['way/693623661'],
     footprints: [RING],
-    clear: [RING],
+    // own ground strips: 3rd St verge + Russell St verge (drops the generic mature street trees that hid the facades)
+    clear: [RING, [[-426, -9.3], [-380, -9.3], [-380, -1.5], [-426, -1.5]], [[-427, -45], [-418.7, -45], [-418.7, -9.3], [-427, -9.3]]],
     group,
     solids: fin.solids,
     boxes: fin.boxes,

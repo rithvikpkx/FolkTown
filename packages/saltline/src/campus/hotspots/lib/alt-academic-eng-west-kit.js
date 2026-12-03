@@ -442,12 +442,12 @@ export function triPaverTex({ key = 't', W = 13.4, H = 14.8, inset = 2.4, tri = 
     const R = rng(seed), c = cv(px, px), g = c.getContext('2d'), sx = px / W, sy = px / H;
     g.fillStyle = '#cbc2b2'; g.fillRect(0, 0, px, px); noise(g, px, px, R, 18, 2);
     for (let i = 0; i < 120; i++) { g.fillStyle = `rgba(${R() < 0.6 ? '120,112,98' : '240,236,226'},0.05)`; g.beginPath(); g.ellipse(R() * px, R() * px, 20 + R() * 80, 10 + R() * 50, R() * 3, 0, 7); g.fill(); }
-    const rh = tri * 0.866, m = 0.07;
+    const rh = tri * 0.866, m = 0.025;
     for (let r = 0; r * rh < H; r++) for (let i = 0; i * tri * 0.5 < W + tri; i++) {
       const x = i * tri * 0.5 - tri * 0.5, y = r * rh, up = (i + r) % 2 === 0, cx = x + tri / 2, cy = y + rh / 2;
       const dEdge = Math.min(cx, W - cx, cy, H - cy);
       const p = dEdge > inset ? 1 : dEdge > 0.35 ? 0.16 * (dEdge / inset) + (R() < 0.08 ? 0.3 : 0) : 0;
-      if (R() > p) continue;
+      if (up || R() > p) continue; // photo 01: only the down-pointing triangles are dark, touching at their corners
       g.fillStyle = `rgb(${clamp(74 + (R() - 0.5) * 12)},${clamp(73 + (R() - 0.5) * 12)},${clamp(72 + (R() - 0.5) * 12)})`;
       g.beginPath();
       if (up) { g.moveTo((x + m * 1.7) * sx, (y + rh - m) * sy); g.lineTo((x + tri - m * 1.7) * sx, (y + rh - m) * sy); g.lineTo(cx * sx, (y + m * 1.6) * sy); }

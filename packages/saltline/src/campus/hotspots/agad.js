@@ -16,15 +16,15 @@ const RING = [[-60.59, 440.95], [-59.37, 440.98], [-59.45, 444.87], [-44.95, 445
 
 // heights above grade (m)
 const TOP = 14.05; // soffit / top of the modillions
-const Y = { bot: -0.5, bw0: 0.35, bws: 1.7, bwc: 2.3, p0: 0.8, p1: 2.25, wt0: 2.55, wt1: 3.05, f0: 3.15, f1: 6.15, ftr: 5.3, s0: 7.7, sSp: 10.15, sC: 10.6, str: 9.55, sc0: 11.75, sc1: 12.05 };
+const Y = { bot: -0.5, bw0: 0.35, bws: 1.7, bwc: 2.3, p0: 0.8, p1: 2.25, wt0: 2.55, wt1: 3.05, f0: 3.15, f1: 6.6, ftr: 5.65, s0: 7.35, sSp: 10.62, sC: 10.92, str: 9.05, sc0: 11.75, sc1: 12.05 };
 const OV = 0.95, FH = 0.4, K_W = 0.686, K_M = 0.608;
 const W_W = TOP + FH + OV * K_W, W_M = TOP + FH + OV * K_M;
 
 export async function build() {
   const clear = std({ color: 0xa8b4ba, transparent: true, opacity: 0.16, roughness: 0.05, metalness: 0.4, depthWrite: false });
   const K = kit('agad', {
-    brick: std({ map: brickTex(96, [80, 44, 42], "#5a544e"), roughness: 0.92 }),
-    brickD: std({ map: brickTex(97, [68, 38, 34], "#48413c"), roughness: 0.92 }),
+    brick: std({ map: brickTex(96, [56, 37, 40], "#77706a"), roughness: 0.92 }), // dark brown-purple tapestry brick (arch96)
+    brickD: std({ map: brickTex(97, [48, 31, 34], "#5a534e"), roughness: 0.92 }),
     stone: pbr('concrete034', { color: 0xf4e6c8, rough: 0.85, ns: 0.5 }),
     cornice: std({ color: 0xbab6ad, roughness: 0.7 }),
     soffit: std({ color: 0xa9a59c, roughness: 0.8 }),
@@ -85,13 +85,13 @@ export async function build() {
     entab(f, 0, Lf);
   };
   const along = (f, a, b, us, vAx = false) => us.map((t) => (vAx ? S(f, a, t) : S(f, t, b))); // bay centres given in local u (or v) -> s
-  const NARROW = { w1: 1.25, w2: 1.25, wb: 1.15 };
+  const NARROW = { w1: 1.25, w2: 1.25, wb: 1.15 }, WIDE = { w1: 2.85, w2: 2.85, wb: 2.2 }; // front: wide paired 1-over-1 sashes (arch96)
 
   // front (north): pavilions, mid bays, pavilion and centre returns
-  { const f = F3([0, 0.15], [17.45, 0.15], [0, -1]); elev(f, along(f, 0, 0.15, [3.95, 8.75, 13.55])); }
-  { const f = F3([45.3, 0.15], [62.8, 0.15], [0, -1]); elev(f, along(f, 0, 0.15, [49.25, 54.05, 58.85])); }
-  { const f = F3([17.45, 1.7], [25.9, 1.7], [0, -1]); elev(f, along(f, 0, 1.7, [19.75, 23.65])); }
-  { const f = F3([37.5, 1.7], [45.3, 1.7], [0, -1]); elev(f, along(f, 0, 1.7, [39.45, 43.35])); }
+  { const f = F3([0, 0.15], [17.45, 0.15], [0, -1]); elev(f, along(f, 0, 0.15, [3.95, 8.75, 13.55]), WIDE); }
+  { const f = F3([45.3, 0.15], [62.8, 0.15], [0, -1]); elev(f, along(f, 0, 0.15, [49.25, 54.05, 58.85]), WIDE); }
+  { const f = F3([17.45, 1.7], [25.9, 1.7], [0, -1]); elev(f, along(f, 0, 1.7, [19.75, 23.65]), WIDE); }
+  { const f = F3([37.5, 1.7], [45.3, 1.7], [0, -1]); elev(f, along(f, 0, 1.7, [39.45, 43.35]), WIDE); }
   elev(F3([17.45, 0.15], [17.45, 1.7], [1, 0]), []); elev(F3([45.3, 0.15], [45.3, 1.7], [-1, 0]), []);
   elev(F3([25.9, 1.2], [25.9, 1.7], [-1, 0]), []); elev(F3([37.5, 1.2], [37.5, 1.7], [1, 0]), []);
   // sides and rear
@@ -106,22 +106,22 @@ export async function build() {
   // ---------- centre projection: stone surround, arched window, ERECTED tablet, bronze doors ----------
   const FC = F3([25.9, 1.2], [37.5, 1.2], [0, -1]);
   {
-    const f = FC, P = f.P, Lf = f.L, c = Lf / 2, hwO = 2.0, sw = 0.65, dp = 0.3;
+    const f = FC, P = f.P, Lf = f.L, c = Lf / 2, hwO = 2.3, sw = 0.55, dp = 0.3;
     const pan = [[0.55, Y.p0, c - hwO - sw - 0.5, Y.p1], [c + hwO + sw + 0.5, Y.p0, Lf - 0.55, Y.p1]];
     K.wall(B.stone, f, 0, Y.bot, Lf, Y.wt1, [...pan, [c - hwO, 1.5, c + hwO, Y.wt1]], 0.4, 0.4);
     for (const p of pan) recess(K, f, p[0], p[1], p[2], p[3], 0.07, B.brickD, B.stone, SU, SV);
     for (const [a, b] of [[-0.06, c - hwO - sw], [c + hwO + sw, Lf + 0.06]]) { K.blk(B.stone, f, a, Y.wt0, b, Y.wt1 - 0.12, 0, 0.06); K.blk(B.stone, f, a, Y.wt1 - 0.12, b, Y.wt1 + 0.04, 0, 0.12); }
     K.wall(B.brick, f, 0, Y.wt1, Lf, TOP, [[c - hwO - sw, Y.wt1, c + hwO + sw, Y.sc0]], SU, SV);
-    for (const [a, b] of [[c - hwO - sw, c - hwO], [c + hwO, c + hwO + sw]]) K.blk(B.stone, f, a, 1.5, b, 10.35, 0, 0.05); // surround jambs
-    const A = arcPts(c, hwO, 10.35, 10.95, 12), O = arcPts(c, hwO + sw, 10.35, 11.6, 12);
+    for (const [a, b] of [[c - hwO - sw, c - hwO], [c + hwO, c + hwO + sw]]) K.blk(B.stone, f, a, 1.5, b, 10.6, 0, 0.05); // surround jambs
+    const A = arcPts(c, hwO, 10.6, 11.2, 12), O = arcPts(c, hwO + sw, 10.6, 11.75, 12);
     for (let i = 0; i + 1 < A.length; i++) {
       B.stone.q(P(A[i][0], A[i][1], 0.05), P(A[i + 1][0], A[i + 1][1], 0.05), P(O[i + 1][0], O[i + 1][1], 0.05), P(O[i][0], O[i][1], 0.05), 1, 1);
       B.stone.q(P(O[i][0], O[i][1], 0), P(O[i + 1][0], O[i + 1][1], 0), P(O[i + 1][0], O[i + 1][1], 0.05), P(O[i][0], O[i][1], 0.05), 1, 1);
       const [sa, ya] = O[i], [sb, yb] = O[i + 1];
       B.brick.q(P(sa, ya, 0), P(sb, yb, 0), P(sb, Y.sc0, 0), P(sa, Y.sc0, 0), 1, 1, [[sa * SU, ya * SV], [sb * SU, yb * SV], [sb * SU, Y.sc0 * SV], [sa * SU, Y.sc0 * SV]]);
     }
-    K.blk(B.stone, f, c - 0.32, 10.8, c + 0.32, Y.sc0, 0, 0.14); // keystone
-    archWin(K, f, c - hwO, 6.6, c + hwO, 10.35, 10.95, { wall: B.stone, su: 0.4, sv: 0.4, reveal: B.stone, dep: dp, cols: 4, rows: [7.55, 8.5, 9.45], blinds: 0.12, fw: 0.08, n: 12 });
+    K.blk(B.stone, f, c - 0.32, 11.05, c + 0.32, Y.sc1, 0, 0.14); // keystone
+    archWin(K, f, c - hwO, 6.6, c + hwO, 10.6, 11.2, { wall: B.stone, su: 0.4, sv: 0.4, reveal: B.stone, dep: dp, cols: 4, rows: [7.6, 8.65, 9.7], blinds: 0.12, fw: 0.08, n: 12 });
     K.blk(B.stone, f, c - hwO - 0.1, 6.42, c + hwO + 0.1, 6.6, -0.02, 0.12); // sill
     // door bay: stone reveals, clear bronze doors with a transom, sidelights over stone panels, pilasters
     B.stone.q(P(c - hwO, 1.5, 0), P(c - hwO, 1.5, -dp), P(c - hwO, 4.05, -dp), P(c - hwO, 4.05, 0), 1, 1);

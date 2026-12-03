@@ -15,7 +15,7 @@ import { kit, farTex, upN } from './lib/g5-farwest-kit.js';
 import { std } from './lib/common.js';
 import { hipRoof, cafeSet, leafMat, leafyShrubs, ferns } from './lib/alt-dorms-w-fh.js';
 import { offLine } from './lib/g5-farwest-kit.js';
-import { pathPoly, bandBrickTex, NB_SU as SU, NB_SV as SV, herringTex, seamTex, louvreTex, lettersMat } from './lib/alt-dorms-w-ag-south.js';
+import { pathPoly, bandBrickTex, NB_SU as SU, NB_SV as SV, herringTex, seamTex, louvreTex, lettersMat, foliageMat, bushes, domeShrubs } from './lib/alt-dorms-w-ag-south.js';
 
 const NOTREES = typeof location !== 'undefined' && /[?&]notrees=1/.test(location.search);
 
@@ -36,6 +36,8 @@ const RECESS = { u0: 22.9, u1: 31.0, d: 2.4, h: 8.7 };
 export async function build() {
   const K = kit('nelson', {
     leaf: leafMat({ base: [62, 92, 44], seed: 21 }), red: leafMat({ base: [104, 40, 44], seed: 22 }),
+    lime: leafMat({ base: [156, 178, 60], seed: 23 }), bush: foliageMat({ base: [160, 182, 66], seed: 24 }), bushR: foliageMat({ base: [104, 38, 46], seed: 25 }),
+    wframe: std({ color: 0xe9e8e2, roughness: 0.5 }),
     brick: std({ map: bandBrickTex(80, [140, 72, 58], [116, 58, 48], '#a0978e'), roughness: 0.9 }),
     stone: std({ color: 0xdcd5c4, roughness: 0.85 }),
     frame: std({ color: 0x2a2826, roughness: 0.5, metalness: 0.4 }), alu: std({ color: 0xb9bcbc, roughness: 0.35, metalness: 0.7 }),
@@ -49,7 +51,7 @@ export async function build() {
     pave: std({ map: herringTex(), roughness: 0.95, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 }),
     farW: std({ map: farTex({ wall: '#a0584a', win: '#262c31', frame: '#1e1d1c', bay: 2.55, storey: 4.3, ww: 1.9, wh: 2.2, sill: 1.0 }), roughness: 0.9 }),
     farP: std({ map: seamTex({ base: '#93564a' }), roughness: 0.5 }),
-  }, { FAR: 250 }); leafyShrubs(K);
+  }, { FAR: 250 }); domeShrubs(K, 'bush', 'lime');
   const { B, F } = K;
 
   const fc = (u0, v0, u1, v1, d) => K.face(W(u0, v0), W(u1, v1), DIR[d]);
@@ -72,13 +74,15 @@ export async function build() {
     for (const c of cols) for (const [k, [a, b]] of lv) {
       if (c.floors && !c.floors.includes(k)) continue;
       const w = c.t === 'big' ? (k === 3 ? 3.4 : 2.6) : c.w ?? 1.0;
-      const nc = c.t === 'big' ? (k === 1 ? 2 : k === 2 ? 3 : 3) : c.nc ?? 1;
-      holes.push([c.s - w / 2, a, c.s + w / 2, b]); wins.push([c.s - w / 2, a, c.s + w / 2, b, nc, k]);
+      const nc = c.t === 'big' ? (k === 3 ? 3 : 2) : c.nc ?? 1; // nelson-north-entry: both lower floors are 2x2 white-mullioned lights
+      holes.push([c.s - w / 2, a, c.s + w / 2, b]); wins.push([c.s - w / 2, a, c.s + w / 2, b, nc, k, c.t]);
     }
     if (sp.hole) holes.push(sp.hole);
     K.wall(B.brick, f, 0, y0, Lf, top, holes, SU, SV);
     K.quad(F.farW, f, 0, Math.max(0, y0), Lf, top, 0, 1 / 2.55, 1 / 4.3);
-    for (const [a, y, b, y1, nc, k] of wins) K.win(f, a, y, b, y1, winOpt(nc, [(y + y1) / 2 + (k === 3 ? 0.15 : 0)]));
+    for (const [a, y, b, y1, nc, k, t] of wins) K.win(f, a, y, b, y1, winOpt(nc, [(y + y1) / 2 + (k === 3 ? 0.15 : 0)], t === 'big' && k < 3 ? { frame: B.wframe, fw: 0.1, tint: [0.4, 0.47, 0.53], blinds: 0.06 } : {}));
+    // the big lower windows sit in a dark outer frame with white sashes (2 rows x 2 lights)
+    for (const [a, y, b, y1, nc, k, t] of wins) if (t === 'big' && k < 3) for (const [s0, s1, q0, q1] of [[a, a + 0.06, y, y1], [b - 0.06, b, y, y1], [a, b, y, y + 0.06], [a, b, y1 - 0.06, y1]]) K.blk(B.frame, f, s0, q0, s1, q1, -0.1, -0.03);
     // limestone: base, bands (broken by the recess), third-floor ribbon panels, coping
     const gap = sp.hole ? [sp.hole[0], sp.hole[2]] : null, runs = (yy) => (gap && yy < sp.hole[3] ? [[0, gap[0]], [gap[1], Lf]] : [[0, Lf]]);
     const bands = [[-0.5, 0.6, 0.06], [3.9, 4.4, 0.07], [5.32, 5.5, 0.05], [8.7, 9.1, 0.07], [12.6, 12.9, 0.06]];
@@ -210,11 +214,11 @@ export async function build() {
   K.fillPoly(B.pave, PATIO, 0.04, 0.5);
   const bed = (u0, v0, u1, v1, pts, r = 0.8, h = 1.1, buf) => {
     K.fillPoly(B.mulch, [W(u0, v0), W(u1, v0), W(u1, v1), W(u0, v1)], 0.05, 0.5);
-    if (buf === 'red') ferns(B.red, pts.map(([u, v]) => W(u, v)), { r, h, n: 9, w: 0.7, y: 0.05 }); else K.shrubs(pts.map(([u, v]) => W(u, v)), r, h);
+    if (buf === 'red') bushes(B.bushR, B.red, pts.map(([u, v]) => W(u, v)), r, h, { y: 0.05 }); else K.shrubs(pts.map(([u, v]) => W(u, v)), r, h);
   };
-  bed(0, -2.4, 20.45, 0, Array.from({ length: 10 }, (_, i) => [1.2 + i * 2.0, -1.2]), 0.85, 1.3);
+  bed(0, -2.4, 20.45, 0, Array.from({ length: 13 }, (_, i) => [1.0 + i * 1.55, -1.2 + (i % 2) * 0.25]), 0.9, 1.25); // golden spirea mass (nelson-north-entry)
   bed(0, v598(0), 8.5, -2.4, [[2, -4.2], [5.5, -3.6], [3.5, v598(3) + 1]], 0.9, 1.2);
-  bed(33.21, -2.2, 53.55, 0, Array.from({ length: 9 }, (_, i) => [34.6 + i * 2.2, -1.1]), 0.7, 1.0);
+  bed(33.21, -2.2, 53.55, 0, Array.from({ length: 12 }, (_, i) => [34.4 + i * 1.65, -1.1]), 0.75, 0.95);
   bed(36, v598(36), 44, -2.2, Array.from({ length: 6 }, (_, i) => [37 + i * 1.3, -3.6 + (i % 2) * 0.6]), 0.55, 0.6, 'red');
   K.shrubs([[38.5, -4.6], [41.5, -4.2], [43, -3.0]].map(([u, v]) => W(u, v)), 0.6, 0.8);
   for (const [u, v] of [[11.0, -4.0], [14.4, -4.3], [17.6, -3.9]]) { const [x, z] = W(u, v); cafeSet(K, x, z, AN + 0.3); }
@@ -222,7 +226,8 @@ export async function build() {
   for (let i = 0; i < 4; i++) { const [x, z] = W(45 + i * 1.0, -3.2); K.rack(x, z, AN + Math.PI / 2); }
 
   // Hort Drive south of the Mall (way/5331462) between Nelson and HORT: asphalt with concrete curbs, a centre line, to z 676
-  const HD = [[-79.55, 598.0], [-79.7, 619.7], [-80.3, 647.5], [-81.0, 660.7], [-81.5, 671.2], [-81.7, 676.0]], HDW = 7.6;
+  // kerb lines from the 2023 ortho: x -85.0..-75.6, straight from the Mall (where ag-mall's drive narrows at z ~591) to z 676
+  const HD = [[-80.3, 598.0], [-80.3, 676.0]], HDW = 9.4;
   K.ribbon(B.asph, HD, HDW, 0.04, 0.3);
   for (const sd of [-1, 1]) K.ribbon(B.conc, offLine(HD, sd * (HDW / 2 + 0.15)), 0.3, 0.12, 1);
   for (let i = 0; i + 1 < HD.length; i++) { const [a, b] = [HD[i], HD[i + 1]], L = Math.hypot(b[0] - a[0], b[1] - a[1]); for (let t = 1; t + 3 < L; t += 6) { const p = (k) => [a[0] + (b[0] - a[0]) * k / L, a[1] + (b[1] - a[1]) * k / L]; K.ribbon(B.yel, [p(t), p(t + 3)], 0.12, 0.055, 1); } }

@@ -1,0 +1,155 @@
+{
+ "dw-horticulture-front": {
+  "x": -30.2,
+  "eye": 1.6,
+  "z": 579,
+  "tx": -30.2,
+  "ty": 6.2,
+  "tz": 601,
+  "fov": 66
+ },
+ "dw-horticulture-garden": {
+  "x": 14,
+  "eye": 1.7,
+  "z": 666,
+  "tx": -8,
+  "ty": 8,
+  "tz": 627,
+  "fov": 58
+ },
+ "dw-horticulture-court": {
+  "x": -31,
+  "eye": 1.7,
+  "z": 646,
+  "tx": -28,
+  "ty": 7,
+  "tz": 616,
+  "fov": 70
+ },
+ "dw-horticulture-aerial": {
+  "x": 35,
+  "eye": 70,
+  "z": 690,
+  "tx": -31,
+  "ty": 4,
+  "tz": 620,
+  "fov": 55
+ },
+ "dw-horticulture-far": {
+  "x": -31,
+  "eye": 40,
+  "z": 222,
+  "tx": -31,
+  "ty": 8,
+  "tz": 620,
+  "fov": 30
+ },
+ "dw-nelson-entry": {
+  "x": -139,
+  "eye": 1.5,
+  "z": 590,
+  "tx": -119,
+  "ty": 6.5,
+  "tz": 604.5,
+  "fov": 72
+ },
+ "dw-nelson-ne": {
+  "x": -78,
+  "eye": 1.8,
+  "z": 588,
+  "tx": -112,
+  "ty": 8,
+  "tz": 612,
+  "fov": 62
+ },
+ "dw-nelson-aerial": {
+  "x": -60,
+  "eye": 70,
+  "z": 575,
+  "tx": -121,
+  "ty": 8,
+  "tz": 636,
+  "fov": 55
+ },
+ "dw-nelson-far": {
+  "x": -121,
+  "eye": 40,
+  "z": 330,
+  "tx": -121,
+  "ty": 8,
+  "tz": 636,
+  "fov": 30
+ },
+ "dw-hort-greenhouse-headhouse": {
+  "x": -15,
+  "eye": 1.6,
+  "z": 644.5,
+  "tx": -15,
+  "ty": 4.6,
+  "tz": 665,
+  "fov": 52
+ },
+ "dw-hort-greenhouse-garden": {
+  "x": -14,
+  "eye": 1.7,
+  "z": 641,
+  "tx": -4,
+  "ty": 3.5,
+  "tz": 668,
+  "fov": 62
+ },
+ "dw-hort-greenhouse-gate": {
+  "x": 3.8,
+  "eye": 1.6,
+  "z": 671.2,
+  "tx": 15,
+  "ty": 1.9,
+  "tz": 668.6,
+  "fov": 62
+ },
+ "dw-hort-greenhouse-bench": {
+  "x": -21.2,
+  "eye": 1.6,
+  "z": 658.2,
+  "tx": -24.6,
+  "ty": 1.5,
+  "tz": 665,
+  "fov": 62
+ },
+ "dw-hort-greenhouse-ranges": {
+  "x": 20,
+  "eye": 2,
+  "z": 765,
+  "tx": -5,
+  "ty": 4,
+  "tz": 735,
+  "fov": 65
+ },
+ "dw-hort-greenhouse-aerial": {
+  "x": 40,
+  "eye": 70,
+  "z": 640,
+  "tx": -30,
+  "ty": 0,
+  "tz": 705,
+  "fov": 55
+ },
+ "dw-hort-greenhouse-far": {
+  "x": -32,
+  "eye": 40,
+  "z": 330,
+  "tx": -32,
+  "ty": 6,
+  "tz": 705,
+  "fov": 30
+ },
+ "dw-nelson-photo": {
+  "x": -133,
+  "eye": 1.5,
+  "z": 597.5,
+  "tx": -117,
+  "ty": 5,
+  "tz": 607,
+  "fov": 78
+ }
+}

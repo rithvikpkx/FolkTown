@@ -2,9 +2,10 @@
 // Built on the g5 kit (K = kit(id, mats)). pieceKit(K, pieces) gives a cover test (anything built against a face hides the wall and its
 // openings below the neighbour's top), a flat-roofed brick piece builder with typed openings, and a window grid; site helpers draw walks,
 // raised brick planters with limestone caps, hosta beds and the campus trees that a module's `clear` polygon removes.
+import { DoubleSide } from 'three';
 import { std } from './common.js';
+import { canvasTex } from './g7-extras-kit.js';
 import { SU, SV } from './alt-dorms-w-modern.js';
-import { fernMat, ferns } from './alt-dorms-w-fh.js';
 
 export { SU, SV };
 
@@ -35,11 +36,11 @@ export function pieceKit(K, pieces) {
   // brick walls of a flat-roofed piece + openings from spec.ops(face, idx, cover) -> [{s0,y0,s1,y1,t}]
   // t: 'win' punched window | 'grid' gridded steel | 'panel' window with an upper insulated panel | 'door' glazed door | 'steel' steel door | 'dock' overhead door | 'louvre'
   const plain = (ring, top, roofY, spec = {}) => {
-    const brick = B[spec.brick ?? 'brickN'], far = F[spec.far ?? 'farN'], fu = spec.fu ?? 3, fv = spec.fv ?? 4.2, rev = spec.reveal ?? brick;
+    const brick = B[spec.brick ?? 'brickN'], far = F[spec.far ?? 'farN'], fu = spec.fu ?? 3, fv = spec.fv ?? 4.2, rev = spec.reveal ?? brick, su = spec.su ?? SU, sv = spec.sv ?? SV;
     for (const [i, f] of K.ringFaces(ring, 0.3).entries()) {
       const c0 = coverAt(f, f.L / 2, ring); if (c0 >= top - 0.05) continue;
       const ops = (spec.ops?.(f, i, c0) ?? []).filter((o) => o.y0 >= c0 - 0.01);
-      K.wall(brick, f, 0, c0 > 0 ? c0 - 0.1 : -0.5, f.L, top, ops.map((o) => [o.s0, o.y0, o.s1, o.y1]), SU, SV);
+      K.wall(brick, f, 0, c0 > 0 ? c0 - 0.1 : -0.5, f.L, top, ops.map((o) => [o.s0, o.y0, o.s1, o.y1]), su, sv);
       K.quad(far, f, 0, -0.5, f.L, top, 0, 1 / fu, 1 / fv);
       for (const o of ops) opening(f, o, rev);
       if (spec.band) K.blk(B.stone, f, -0.01, -0.5, f.L + 0.01, spec.band, 0, 0.04);
@@ -67,19 +68,42 @@ export function pieceKit(K, pieces) {
 }
 
 // raised brick planter / terrace wall: ring at height h with a limestone cap of width cap; top filled with `fill` (mulch, paving) slightly below the cap
-export function planter(K, ring, h, { cap = 0.3, fill = 'mulch', brick = 'brick', drop = 0.08, walls = true } = {}) {
+export function planter(K, ring, h, { cap = 0.3, fill = 'mulch', brick = 'brick', drop = 0.08, walls = true, su = SU, sv = SV } = {}) {
   const { B } = K;
-  if (walls) for (const f of K.ringFaces(ring, 0.05)) { K.wall(B[brick], f, 0, -0.3, f.L, h - 0.1, [], SU, SV); K.blk(B.stone, f, -0.03, h - 0.1, f.L + 0.03, h, -cap, 0.03); }
+  if (walls) for (const f of K.ringFaces(ring, 0.05)) { K.wall(B[brick], f, 0, -0.3, f.L, h - 0.1, [], su, sv); K.blk(B.stone, f, -0.03, h - 0.1, f.L + 0.03, h, -cap, 0.03); }
   K.fillPoly(B[fill], K.offsetRing(ring, cap), h - drop, 0.5);
 }
 
-// hosta beds: broad low leaf clumps (fern cards with a wide leaf) scattered in a ring
-export function hostaMat(seed = 5) { return fernMat({ base: [74, 116, 66], seed }); }
-export function hostas(K, ring, { n = 12, y = 0, r = 0.5, h = 0.42, seed = 1, buf } = {}) {
+// hosta beds: rosettes of broad ovate leaves (cb211-0, cb69-0). One leaf card per leaf: a petiole rising from the crown, then the blade
+// arching out and down. Leaf texture: heart-based ovate blade with a pale midrib and curved parallel veins, alpha cut-out; `margin` paints
+// the cream edge of the variegated cultivars. Plain green, blue-green and variegated plants are mixed.
+export function hostaTex({ base = [70, 112, 62], margin = null, seed = 5 } = {}) {
+  return canvasTex(128, 256, (g, w, h) => {
+    let z = seed; const R = () => ((z = (z * 16807) % 2147483647) / 2147483647);
+    const lw = (v) => (v < 0.3 ? 0.035 : 0.035 + 0.43 * Math.pow(Math.sin(Math.PI * Math.min(1, (v - 0.3) / 0.7)), 0.75) * (v < 0.42 ? 0.8 + (v - 0.3) * 1.6 : 1)); // half-width (of w) at v (0 crown .. 1 tip)
+    const leaf = (k, fill) => { g.beginPath(); for (let i = 0; i <= 40; i++) { const v = i / 40; g.lineTo(w / 2 - lw(v) * w * k, h * (1 - v)); } for (let i = 40; i >= 0; i--) { const v = i / 40; g.lineTo(w / 2 + lw(v) * w * k, h * (1 - v)); } g.closePath(); g.fillStyle = fill; g.fill(); };
+    const c = (k) => `rgb(${base[0] * k | 0},${base[1] * k | 0},${base[2] * k | 0})`;
+    if (margin) { leaf(1, margin); leaf(0.72, c(1)); } else leaf(1, c(1));
+    for (let i = 0; i < 9; i++) { const vv = 0.36 + i * 0.07; for (const sd of [-1, 1]) { g.strokeStyle = 'rgba(20,40,20,.28)'; g.lineWidth = 2; g.beginPath(); g.moveTo(w / 2, h * (1 - vv)); g.quadraticCurveTo(w / 2 + sd * lw(vv + 0.08) * w * 0.7, h * (1 - vv - 0.08), w / 2 + sd * lw(vv + 0.2) * w * 0.55, h * (1 - Math.min(0.98, vv + 0.24))); g.stroke(); } }
+    g.fillStyle = 'rgba(230,240,210,.45)'; g.fillRect(w / 2 - 2, h * 0.05, 4, h * 0.95); // midrib and petiole
+    for (let i = 0; i < 70; i++) { g.fillStyle = R() < 0.5 ? 'rgba(0,0,0,.05)' : 'rgba(255,255,240,.06)'; g.fillRect(w * (0.2 + R() * 0.6), h * (0.05 + R() * 0.6), 6, 3); }
+  });
+}
+export function hostaMat(seed = 5, o = {}) { return std({ map: hostaTex({ seed, ...o }), alphaTest: 0.45, side: DoubleSide, roughness: 0.75 }); }
+export function hostas(K, ring, { n = 12, y = 0, r = 0.5, h = 0.4, seed = 1, buf } = {}) {
   let s = seed * 9301 + 49297; const rnd = () => ((s = (s * 9301 + 49297) % 233280) / 233280);
   let x0 = 1e9, x1 = -1e9, z0 = 1e9, z1 = -1e9; for (const [x, z] of ring) { x0 = Math.min(x0, x); x1 = Math.max(x1, x); z0 = Math.min(z0, z); z1 = Math.max(z1, z); }
-  const pts = []; for (let k = 0; k < n * 20 && pts.length < n; k++) { const x = x0 + rnd() * (x1 - x0), z = z0 + rnd() * (z1 - z0); if (K.inPoly(x, z, ring) && ringDist(x, z, ring) > r * 0.8) pts.push([x, z]); }
-  ferns(buf ?? K.B.hosta, pts, { r, h, n: 9, w: 0.42, y });
+  const pts = []; for (let k = 0; k < n * 20 && pts.length < n; k++) { const x = x0 + rnd() * (x1 - x0), z = z0 + rnd() * (z1 - z0); if (K.inPoly(x, z, ring) && ringDist(x, z, ring) > r * 0.8 && !pts.some(([a, b]) => Math.hypot(a - x, b - z) < r * 0.95)) pts.push([x, z]); }
+  const bufs = buf ? [buf] : [K.B.hosta, K.B.hostaB, K.B.hostaV];
+  for (const [x, z] of pts) {
+    const b = bufs[Math.floor(rnd() * bufs.length)], rr = r * (0.8 + rnd() * 0.4), hh = h * (0.85 + rnd() * 0.3), nl = 17 + Math.floor(rnd() * 6), a0 = rnd() * 6.283;
+    for (let i = 0; i < nl; i++) {
+      const inner = i % 3 === 0, a = a0 + (i / nl) * 6.283 + (rnd() - 0.5) * 0.4, c = Math.cos(a), sn = Math.sin(a), L = rr * (inner ? 0.7 : 1) * (0.85 + rnd() * 0.3), W = L * 0.74;
+      const px = -sn, pz = c, P0 = [x + c * 0.03, y + 0.03, z + sn * 0.03], P1 = [x + c * L * 0.38, y + hh * (inner ? 1.05 : 0.85), z + sn * L * 0.38], P2 = [x + c * L, y + hh * (inner ? 0.6 : 0.3), z + sn * L];
+      const seg = (A, Bp, v0, v1, w0, w1) => b.q([A[0] - px * w0, A[1], A[2] - pz * w0], [A[0] + px * w0, A[1], A[2] + pz * w0], [Bp[0] + px * w1, Bp[1], Bp[2] + pz * w1], [Bp[0] - px * w1, Bp[1], Bp[2] - pz * w1], 1, 1, [[0, v0], [1, v0], [1, v1], [0, v1]]);
+      seg(P0, P1, 0, 0.5, W / 2, W / 2); seg(P1, P2, 0.5, 1, W / 2, W / 2);
+    }
+  }
 }
 
 // concrete walk along a polyline, slightly above the terrain (width w)
@@ -99,5 +123,7 @@ export const agwMats = () => ({
   precastB: std({ color: 0xb4b0a6, roughness: 0.95 }),
   membrane: std({ color: 0xa8a7a2, roughness: 0.95 }), // weathered grey membrane (ortho), not the kit's near-white
   unit: std({ color: 0x9da09e, roughness: 0.6, metalness: 0.2 }), // rooftop air handlers
-  hosta: hostaMat(5),
+  hosta: hostaMat(5, { base: [66, 108, 56] }), // plain green
+  hostaB: hostaMat(9, { base: [74, 104, 92] }), // blue-green
+  hostaV: hostaMat(13, { base: [62, 104, 52], margin: 'rgb(196,198,150)' }), // cream-edged
 });

@@ -11,9 +11,10 @@ import { kit, farTex, pbr } from './lib/g5-farwest-kit.js';
 import { std } from './lib/common.js';
 import { brickTex } from './lib/alt-dorms-w-tudor.js';
 import { SU, SV } from './lib/alt-dorms-w-modern.js';
-import { hipRoof, railing, clayTile, leafMat, leafyShrubs } from './lib/alt-dorms-w-fh.js';
+import { hipRoof, railing, clayTile, leafMat } from './lib/alt-dorms-w-fh.js';
 import { canvasTex } from './lib/g7-extras-kit.js';
-import { frame, carvedLines, slab, archWin, archBand, blocks, gableRoof, lobby } from './lib/alt-dorms-w-ag-east.js';
+import { frame, carvedLines, slab, archWin, archBand, blocks, gableRoof, lobby, ironFence } from './lib/alt-dorms-w-ag-east.js';
+import { bushes, foliageMat, domeShrubs } from './lib/alt-dorms-w-ag-south.js';
 
 // GIS footprint (world), used as the collision solid
 const RING = [[-124.65, 441.52], [-109.1, 441.81], [-108.94, 441.8], [-108.91, 438.61], [-97.61, 438.7], [-97.41, 415.4], [-97.82, 415.4], [-97.81, 414.79], [-89.5, 415.0], [-89.33, 395.28], [-98.46, 395.2], [-98.46, 395.81], [-108.34, 395.72], [-108.32, 392.98], [-120.48, 392.87], [-120.51, 395.62], [-130.39, 395.53], [-130.39, 394.92], [-139.51, 394.85], [-139.79, 414.34], [-130.55, 414.46], [-130.55, 413.85], [-129.94, 413.85], [-129.98, 418.89], [-130.59, 418.88], [-130.76, 438.42], [-124.62, 438.47]];
@@ -21,8 +22,10 @@ const RING = [[-124.65, 441.52], [-109.1, 441.81], [-108.94, 441.8], [-108.91, 4
 const TOP = 14.75; // soffit / top of the crown moulding
 const Y = { bot: -0.5, b0: 0.35, b1: 1.7, wt0: 2.0, wt1: 2.4, f0: 3.05, f1: 6.65, l1: 7.15, sb0: 8.15, sb1: 8.45, s0: 8.45, s1: 11.35, l2: 11.8, cb: 13.15 };
 const GT = [0.3, 0.36, 0.42]; // sky-reflecting glass
-const OV = 0.8, FH = 0.35, KR = 0.42, KL = 0.6;
-const W_O = TOP + FH + OV * KR, INS = (19.2 - W_O) / KR, W_L = TOP + FH + OV * KL;
+// the 1902 hip is steep (about 30 degrees, fl-9405973252 / arch28): from the street it is the main silhouette, rising behind the pediment
+// to a narrow flat top a little above the pediment apex (LiDAR 19.2 is the smoothed top; the tile ridge is ~20.8)
+const OV = 0.8, FH = 0.35, KR = 0.58, KL = 0.6, RIDGE = 20.8;
+const W_O = TOP + FH + OV * KR, INS = (RIDGE - W_O) / KR, W_L = TOP + FH + OV * KL;
 
 // rusticated limestone: 0.45 m courses of 0.9 m blocks, deep horizontal joints (tile 1.8 m)
 const rustTex = () => canvasTex(512, 512, (g, w, h) => {
@@ -46,7 +49,7 @@ export async function build() {
     cornice: std({ color: 0xebe7dc, roughness: 0.75 }),
     soffit: std({ color: 0xcdc7b9, roughness: 0.8 }),
     fascia: std({ color: 0xd2ccbf, roughness: 0.7 }),
-    roof: clayTile(0xf0d8d0),
+    roof: clayTile(0xdeae94), // deep red-brown tile (fl-9405973252)
     sash: std({ color: 0xf1eee6, roughness: 0.5 }),
     door: std({ color: 0x4a2c1c, roughness: 0.55 }),
     bronze: std({ color: 0x3a2c22, roughness: 0.4, metalness: 0.6 }),
@@ -57,11 +60,12 @@ export async function build() {
     lamp: std({ color: 0xfff2d8, emissive: 0xffe2b0, emissiveIntensity: 1.3 }),
     frieze: std({ map: carvedLines(['AGRICULTURE'], { w: 1024, h: 128, px: 84, sp: 22, bg: '#ded8ca' }), roughness: 0.85 }),
     steps: std({ color: 0xc6c2b8, roughness: 0.92 }),
-    leaf: leafMat({ base: [44, 76, 36], seed: 28 }),
+    leaf: leafMat({ base: [44, 76, 36], seed: 28 }), bushG: foliageMat({ base: [62, 92, 44], seed: 27 }), bushL: foliageMat({ base: [96, 128, 58], seed: 29 }), leafL: leafMat({ base: [84, 118, 50], seed: 30 }),
+    flw: foliageMat({ base: [168, 52, 120], seed: 29 }), flwT: leafMat({ base: [182, 70, 150], seed: 30 }), // urn petunias
     farW: std({ map: farTex({ wall: '#a2543c', win: '#2a2e33', frame: '#e9e5db', bay: 1.5, storey: TOP / 3, ww: 1.1, wh: 2.7, sill: 0.8, seed: 28 }), roughness: 0.9 }),
   }, { FAR: 250 });
   const { B } = K;
-  leafyShrubs(K);
+  domeShrubs(K, 'bushG', 'leaf'); // clipped yew / boxwood domes along the beds (arch28), not leaf sprays
   const L = frame([-139.51, 394.85], 0.008569); // u east along the front, v south
   const F3 = (a, b, n) => K.face(L(...a), L(...b), L.n(...n));
 
@@ -225,18 +229,34 @@ export async function build() {
 
   // ---------- site: front beds and shrubs, entrance plaza, west bike pad ----------
   const flat = (buf, r, y = 0.03, s = 0.3) => K.fillPoly(buf, L.ring(r), y, s);
-  flat(B.mulch, [[-1.0, -1.9], [18.7, -1.9], [18.7, 0.6], [-1.0, 0.6]], 0.025);
-  flat(B.mulch, [[31.5, -1.9], [51.2, -1.9], [51.2, 0.6], [31.5, 0.6]], 0.025);
-  const sh = []; for (let u = 0.2; u < 18.4; u += 1.5) sh.push(L(u, u > 9.13 ? -0.6 : -1.0)); for (let u = 32.0; u < 50.6; u += 1.5) sh.push(L(u, u < 41.05 ? -0.6 : -1.0));
-  K.shrubs(sh, 0.55, 1.0);
-  K.shrubs([L(18.2, -1.3), L(32.0, -1.3)], 1.0, 2.6);
+  // foundation beds (arch28): a deep mulch bed, a near-continuous back row of clipped yews against the base, a lower front row of
+  // lighter mounding shrubs, and a big shrub either side of the steps
+  flat(B.mulch, [[-1.0, -2.9], [18.7, -2.9], [18.7, 0.6], [-1.0, 0.6]], 0.025);
+  flat(B.mulch, [[31.5, -2.9], [51.2, -2.9], [51.2, 0.6], [31.5, 0.6]], 0.025);
+  const sh = [], lo = []; for (let u = 0.3; u < 18.4; u += 1.15) sh.push(L(u, u > 9.13 ? -0.65 : -1.05)); for (let u = 32.0; u < 50.6; u += 1.15) sh.push(L(u, u < 41.05 ? -0.65 : -1.05));
+  for (let u = 0.9; u < 17.6; u += 1.9) lo.push(L(u + ((u * 7) % 0.6), -2.15)); for (let u = 32.8; u < 50.2; u += 1.9) lo.push(L(u + ((u * 7) % 0.6), -2.15));
+  K.shrubs(sh, 0.7, 1.15);
+  bushes(B.bushL, B.leafL, lo, 0.5, 0.5);
+  K.shrubs([L(17.6, -1.5), L(32.6, -1.5)], 1.25, 2.4);
   flat(B.conc, [[18.7, -4.12], [31.5, -4.12], [31.5, -7.0], [18.7, -7.0]], 0.04);
   flat(B.conc, [[-3.0, 21.0], [8.9, 21.0], [8.9, 33.0], [-3.0, 33.0]], 0.035);
   for (let v = 24.0; v < 32.5; v += 1.0) { const p = L(6.8, v); K.rack(p[0], p[1], Math.atan2(L.n(1, 0)[1], L.n(1, 0)[0])); }
   flat(B.conc, [[5.8, 37.8], [9.12, 37.8], [9.12, 42.8], [5.8, 42.8]], 0.04);
 
-  const h = K.finish({ solids: [RING], centre: [-115, 417], trees: [] });
+  // ---------- front lawn to Mitch Daniels Blvd (fl-9405973252): the straight mall walk from the street sidewalk to the steps, the black
+  // three-rail iron fence along the back of the sidewalk (open at the walk), two big shade trees either side and a planter urn at the curb.
+  const swZ = (x) => (x < -117.26 ? 363.17 + ((x + 148.58) / 31.32) * 0.58 : 363.75 + ((x + 117.26) / 35.17) * 1.1); // OSM footway centre
+  const fz = (x) => swZ(x) + 1.55;
+  const WU0 = 23.5, WU1 = 26.7, wv = (u) => { const x = L(u, 0)[0], z = fz(x) - 0.25; return -(x + 139.51) * Math.sin(0.008569) + (z - 394.85) * Math.cos(0.008569); }; // v of the fence line
+  flat(B.conc, [[WU0, wv(WU0)], [WU1, wv(WU1)], [WU1, -7.0], [WU0, -7.0]], 0.045);
+  const gx0 = L(WU0, -20)[0] - 0.15, gx1 = L(WU1, -20)[0] + 0.15, run = (x0, x1) => { const p = []; for (let x = x0; x < x1 - 0.01; x += 2.9) p.push([x, fz(x)]); p.push([x1, fz(x1)]); return p; };
+  ironFence(K, run(-146.0, gx0)); ironFence(K, run(gx1, -84.5));
+  { const x = -104.5, z = swZ(x) - 1.6; K.cyl(B.stone, x, z, 0.32, -0.5, 0.12, 12); K.cyl(B.stone, x, z, 0.2, 0.12, 0.3, 12); K.cyl(B.stone, x, z, 0.3, 0.3, 0.62, 12, 0.48); K.cyl(B.stone, x, z, 0.5, 0.62, 0.68, 12); bushes(B.flw, B.flwT, [[x, z]], 0.42, 0.28, { y: 0.6 }); }
+  const TREES = [[-123.3, 372.3, 'linden', 1.3], [-101.5, 372.7, 'locust', 1.55], [-96.0, 384.5, 'maple', 1.25]];
+  const TCLR = TREES.map(([x, z]) => [[x - 1.2, z - 1.2], [x + 1.2, z - 1.2], [x + 1.2, z + 1.2], [x - 1.2, z + 1.2]]);
+
+  const h = K.finish({ solids: [RING], centre: [-115, 417], trees: TREES });
   const vx = -114.4, vz = 372, tx = -114.4, tz = 405;
   const CLEAR = L.ring([[-3, -3], [18.5, -3], [18.5, -7], [31.7, -7], [31.7, -3], [53.2, -3], [53.2, 22.5], [45.3, 22.5], [45.3, 46.3], [15.0, 46.3], [15.0, 46.0], [5.8, 46.0], [5.8, 33.0], [-3, 33.0]]);
-  return { ...h, view: { x: vx, z: vz, yaw: Math.atan2(-(tx - vx), -(tz - vz)) }, clear: [CLEAR], replaces: ['way/117396619'] };
+  return { ...h, view: { x: vx, z: vz, yaw: Math.atan2(-(tx - vx), -(tz - vz)) }, clear: [CLEAR, ...TCLR], replaces: ['way/117396619'] };
 }

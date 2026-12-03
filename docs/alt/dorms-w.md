@@ -340,6 +340,27 @@ This module covers Agricultural Mall Drive from University St (x -157) to Marste
 - The sculpture's curved front face is approximated by a tapered box.
 - The lanterns use the kit's generic post-top lamp.
 
+## Ag Mall batch 1 critique: Pfendler, Smith, Nelson (December 2026)
+
+Every pair below is real photo on the left and an in-game `&tod=noon` shot on the right (real terrain, world trees, neighbours, minimap), made with `tools/alt-dorms-w-world-shots.mjs` and `tools/alt-dorms-w-sbs.sh`. Poses are in `tools/hifi-poses/world/alt-dorms-w-{east,west,south}.json`.
+
+**Pfendler (`pfendler`, centre (-115, 417)).**
+- The 1902 hip roof is now steep (slope 0.58, tile ridge 20.8 m) and warmer red, so from the street it rises behind the pediment as the main silhouette (`pfendler-aerial.jpg`, `pfendler-front.jpg`).
+- Front lawn to Mitch Daniels Blvd: a straight concrete mall walk from the sidewalk to the steps, a black three-rail iron fence with ball-finial posts along the back of the sidewalk (open at the walk, `ironFence` in `lib/alt-dorms-w-ag-east.js`), a stone urn of petunias at the curb, a linden and a tall honey locust either side of the walk and a maple to the east.
+- Foundation beds: deep mulch, a near-continuous back row of clipped yews, a lighter low front row and a big shrub either side of the steps (`pfendler-nw.jpg` against arch28).
+- Pairs: `pfendler-front.jpg` (fl-9405973252), `pfendler-nw.jpg` (arch28); `pfendler-aerial.jpg` in game.
+
+**Smith (`smith`).** Darker, less saturated red-brown brick at a finer course scale; dense broad-leaf hosta clumps (17 to 22 leaves each, mounded and overlapping) in the forecourt beds instead of blob shrubs; big locusts and maples over the forecourt. Pair: `smith-front.jpg` (cb211-0).
+
+**Nelson (`nelson`).** The big windows of floors 1 and 2 are 2×2 white-mullioned grids; the plaza beds are yellow-green spirea masses along the facade and the west bed, with the burgundy bed kept at the plaza's west end, instead of potted cones. Pair: `nelson-entry.jpg` (north entry photo, flipped to the true orientation).
+
+**Open items for whoever resumes.**
+- Pfendler: the street-side crowns render dark from below, and the front-photo framing is still a little tighter than the real lens; the yew row is the generic dome shrub.
+- Smith: the north face is in shade at noon, so the limestone surround reads grey; a sunlit-time pair would show the true cream.
+- Nelson: brick reads darker than the sunlit photo for the same reason; the burgundy bed sits outside the pair's frame.
+- Not yet brought to the new bar with in-game pairs: AGAD, Whistler, Biochem, Hansen, Horticulture, the Horticulture greenhouse and the Ag Mall strip (their shots in `docs/alt/shots/dorms-w/` are older harness renders).
+- Discovery Park (Birck WIP in `birck.js` and `lib/alt-dorms-w-disco.js`, Bindley) has not been started on this branch beyond that WIP.
+
 ## Assets
 
 No new binary assets. Every texture is generated on canvas in code or is a shared CC0 texture already in the repo.

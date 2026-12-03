@@ -2,8 +2,13 @@ import { existsSync, readFileSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { parseEnv } from 'node:util';
-import type { MatchMode } from '@folktown/shared';
-import { AWAY_TIMEOUT_MS, HELLO_TIMEOUT_MS, isBuildId, isMatchMode } from '@folktown/shared/net';
+import {
+  AWAY_TIMEOUT_MS,
+  HELLO_TIMEOUT_MS,
+  isBuildId,
+  isMatchMode,
+  type MatchMode,
+} from '@folktown/shared/net';
 import { parseAddressList } from './ip.ts';
 import {
   DEFAULT_MATCH_MODE,

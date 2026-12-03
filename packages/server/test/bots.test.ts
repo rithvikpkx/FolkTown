@@ -1,7 +1,6 @@
 import { existsSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
-import type { MatchMode } from '@folktown/shared';
-import { checkName, isBlockedName, MAX_PLAYERS } from '@folktown/shared/net';
+import { checkName, isBlockedName, MAX_PLAYERS, type MatchMode } from '@folktown/shared/net';
 import {
   type BakeArena,
   type BakeBox,

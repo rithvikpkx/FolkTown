@@ -21,7 +21,6 @@
  *
  * The bottom of the file holds a stub room for tests and for running the server without the sim.
  */
-import type { MatchMode, Team } from '@folktown/shared';
 import {
   createSnapshot,
   dedupeName,
@@ -29,11 +28,13 @@ import {
   encodeSnapshot,
   MAX_PLAYERS,
   type MatchInfo,
+  type MatchMode,
   type MatchPhase,
   PROTOCOL_VERSION,
   type RosterEntry,
   type ServerMessage,
   SNAPSHOT_INTERVAL_TICKS,
+  type Team,
   type WireCommand,
   Writer,
 } from '@folktown/shared/net';

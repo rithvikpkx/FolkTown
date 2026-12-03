@@ -42,17 +42,18 @@
  * sockets get 1011 and its seats are dropped.
  */
 import { randomBytes, randomInt } from 'node:crypto';
-import { type MatchMode, TICK_RATE } from '@folktown/shared';
 import {
   AWAY_TIMEOUT_MS,
   CloseCode,
   type JoinRequest,
+  type MatchMode,
   normalizeRoomCode,
   ROOM_CODE_ALPHABET,
   ROOM_CODE_LENGTH,
   SEAT_HOLD_MS,
   type WireCommand,
 } from '@folktown/shared/net';
+import { TICK_RATE } from '@folktown/sim/saltline';
 import type {
   ClientLink,
   RoomFactory,

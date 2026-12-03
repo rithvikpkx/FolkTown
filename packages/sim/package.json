@@ -2,16 +2,10 @@
   "name": "@folktown/sim",
   "private": true,
   "type": "module",
-  "main": "src/index.ts",
-  "types": "src/index.ts",
   "exports": {
-    ".": "./src/index.ts",
     "./saltline": "./src/saltline/index.ts"
   },
   "scripts": {
-    "typecheck": "tsc -p . && tsc -p tsconfig.saltline.json"
-  },
-  "dependencies": {
-    "@folktown/shared": "workspace:*"
+    "typecheck": "tsc -p ."
   }
 }

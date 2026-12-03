@@ -34,7 +34,6 @@
  * room.
  */
 
-import type { MatchMode, Team } from '@folktown/shared';
 import {
   checkName,
   createNetEvent,
@@ -49,6 +48,7 @@ import {
   MAX_EVENTS_PER_SNAPSHOT,
   MAX_PLAYERS,
   type MatchInfo,
+  type MatchMode,
   type MatchPhase,
   type NetEvent,
   NO_SLOT,
@@ -59,6 +59,7 @@ import {
   type RosterEntry,
   SNAPSHOT_INTERVAL_TICKS,
   seqAfter,
+  type Team,
   type WireCommand,
   Writer,
 } from '@folktown/shared/net';

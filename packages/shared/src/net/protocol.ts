@@ -12,7 +12,11 @@
  * Validators never trust the sender: they check every field's type and range, ignore unknown
  * keys, and return fresh objects holding only the known fields.
  */
-import type { MatchMode, Team } from '../types.ts';
+/** How a Match is scored: free-for-all, or team deathmatch between Old Gold and Black. */
+export type MatchMode = 'ffa' | 'tdm';
+
+/** A side in team deathmatch: 0 is Old Gold, 1 is Black. */
+export type Team = 0 | 1;
 
 /** Bumped whenever the wire format changes; a mismatch closes the socket with 4002. */
 export const PROTOCOL_VERSION = 1;

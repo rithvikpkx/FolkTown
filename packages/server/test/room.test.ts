@@ -1,11 +1,11 @@
 import { existsSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
-import type { MatchMode } from '@folktown/shared';
 import {
   createWireCommand,
   ElimCause,
   EventType,
   MAX_PLAYERS,
+  type MatchMode,
   type MatchPhase,
   type NetEvent,
   NO_SLOT,

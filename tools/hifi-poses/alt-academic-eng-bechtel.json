@@ -1,0 +1,10 @@
+{
+  "bechtel-sw": { "h": "bechtel", "cam": "-432,1.6,4,-402,6.5,-18", "fov": 70, "size": 900 },
+  "bechtel-s": { "h": "bechtel", "cam": "-400,1.7,10,-400,6,-12", "fov": 72, "size": 900 },
+  "bechtel-se": { "h": "bechtel", "cam": "-372,1.7,4,-390,6,-20", "fov": 70, "size": 900 },
+  "bechtel-west": { "h": "bechtel", "cam": "-436,1.7,-20,-417,6,-30", "fov": 70, "size": 900 },
+  "bechtel-north": { "h": "bechtel", "cam": "-420,1.7,-62,-402,6,-43", "fov": 72, "size": 900 },
+  "bechtel-ne": { "h": "bechtel", "cam": "-366,1.7,-58,-386,6,-32", "fov": 70, "size": 900 },
+  "bechtel-aerial": { "h": "bechtel", "cam": "-362,45,18,-400,5,-26", "fov": 55, "size": 900 },
+  "bechtel-far": { "h": "bechtel", "cam": "-362,45,18,-400,5,-26", "fov": 55, "size": 900, "q": "&far=1" }
+}

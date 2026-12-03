@@ -1,0 +1,10 @@
+file | URL / origin | author | licence | shows | bytes
+01-nw-corner-day-browningday.jpg | https://browningday.com/ (Purdue Hagle Hall project page; copied from reference/hifi-v2/exteriors/hagle/) | Browning Day | needs-clearance | hero NW corner across the 3rd & Russell triangle-paver intersection: drum, prow roof + clerestory, HAGLE HALL canopy, north brick wing | 662262
+02-nw-drum-evening-browningday.jpg | https://browningday.com/ (as above) | Browning Day | needs-clearance | NW drum at dusk: soffit downlights, clerestory, interior ring lights | 567570
+03-north-entrance-evening-browningday.jpg | https://browningday.com/wp-content/uploads/2023/03/Purdue-University-Hagle-Hall-Exterior-Evening-1-scaled.jpg (reference/hifi/hagle/bd-Exterior-Evening-1.jpg) | Browning Day | needs-clearance | north entry strip, HAGLE HALL canopy, limestone base | 441811
+04-browningday-day-alt.jpg | https://browningday.com/wp-content/uploads/2023/03/Purdue-University-Hagle-Hall-Exterior-Day-1-scaled.jpg (reference/hifi/hagle/bd-Exterior-Day-1.jpg) | Browning Day | needs-clearance | north wing window rhythm, drum west flank | 637340
+05-bands-dedication-exterior.jpg | Purdue Bands & Orchestras dedication photo (via reference/hifi-v2) | Purdue University | needs-clearance | ground-level north plaza, brick colour in sun | 393143
+06-nw-from-russell-2026.jpg | Google Street View still, N. Russell St, 2026-04 (via reference/hifi-v2) | Google | needs-clearance | NW corner from Russell St, west banner block line | 93475
+07-sw-russell-west-elevation-2026.jpg | Google Street View still, N. Russell St, 2026-04 (via reference/hifi-v2) | Google | needs-clearance | west face: banner block, carved bands panel, slot canopies | 143505
+08-se-south-east-elevation-2026.jpg | Google Street View still, SE parking, 2026-04 (via reference/hifi-v2) | Google | needs-clearance | S and E faces: limestone base, service doors, louvred enclosure, window rows | 127520
+tour-hagle-hall.jpeg | Purdue campus tour site (reference/purdue-photos/tour-hagle-hall.jpeg) | Purdue University | needs-clearance | NW corner overview | 115851

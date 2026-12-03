@@ -1,0 +1,69 @@
+{
+ "rc-se": {
+  "h": "recitation,memorial-mall,university-hall",
+  "cam": "-66.0,1.7,206.0,-93.0,8.5,176.0",
+  "fov": 60,
+  "size": 900
+ },
+ "rc-se0": {
+  "h": "recitation",
+  "cam": "-66.0,1.7,206.0,-93.0,8.5,176.0",
+  "fov": 60,
+  "size": 900
+ },
+ "rc-east": {
+  "h": "recitation,memorial-mall,university-hall",
+  "cam": "-52.0,1.7,174.0,-95.0,8,162.0",
+  "fov": 66,
+  "size": 900
+ },
+ "rc-east0": {
+  "h": "recitation",
+  "cam": "-52.0,1.7,174.0,-95.0,8,162.0",
+  "fov": 66,
+  "size": 900
+ },
+ "rc-porch": {
+  "h": "recitation,memorial-mall",
+  "cam": "-79.5,1.6,177.8,-87.7,3.4,177.5",
+  "fov": 55,
+  "size": 900
+ },
+ "rc-west": {
+  "h": "recitation,math,university-hall",
+  "cam": "-123.0,1.7,156.0,-105.0,7,171.0",
+  "fov": 62,
+  "size": 900
+ },
+ "rc-west0": {
+  "h": "recitation",
+  "cam": "-123.0,1.7,156.0,-105.0,7,171.0",
+  "fov": 62,
+  "size": 900
+ },
+ "rc-sw": {
+  "h": "recitation",
+  "cam": "-130.0,1.7,212.0,-100.0,7,175.0",
+  "fov": 60,
+  "size": 900
+ },
+ "rc-air": {
+  "h": "recitation,memorial-mall,university-hall,math",
+  "cam": "-96.5,140,164.7,-96.5,0,164.6",
+  "fov": 32,
+  "size": 900
+ },
+ "rc-obl": {
+  "h": "recitation,memorial-mall,university-hall,math",
+  "cam": "-40.0,60,215.0,-96.5,6,164.6",
+  "fov": 50,
+  "size": 900
+ },
+ "rc-far": {
+  "h": "recitation,memorial-mall,university-hall,math",
+  "cam": "190.0,95,440.0,-96.5,8,164.6",
+  "fov": 18,
+  "size": 900,
+  "q": "&far=1"
+ }
+}

@@ -116,8 +116,6 @@ export interface RoomsOptions {
   defaultMode?: MatchMode;
   /** Bot fill target passed to each room. */
   botFill: number;
-  /** `RoomOptions.snapshotStagger` for each room (config SNAPSHOT_STAGGER). Default false. */
-  snapshotStagger?: boolean;
   /** Monotonic milliseconds. Default `performance.now`. */
   now?: () => number;
   awayTimeoutMs?: number;
@@ -298,7 +296,6 @@ export class Rooms implements Lobby {
   private readonly publicRoomReserve: number;
   private readonly defaultMode: MatchMode;
   private readonly botFill: number;
-  private readonly snapshotStagger: boolean;
   private readonly awayTimeoutMs: number;
   private readonly seatHoldMs: number;
   private readonly emptyRoomMs: number;
@@ -325,7 +322,6 @@ export class Rooms implements Lobby {
     this.publicRoomReserve = options.publicRoomReserve ?? DEFAULT_PUBLIC_ROOM_RESERVE;
     this.defaultMode = options.defaultMode ?? DEFAULT_MATCH_MODE;
     this.botFill = options.botFill;
-    this.snapshotStagger = options.snapshotStagger === true;
     this.now = options.now ?? (() => performance.now());
     this.awayTimeoutMs = options.awayTimeoutMs ?? AWAY_TIMEOUT_MS;
     this.seatHoldMs = options.seatHoldMs ?? SEAT_HOLD_MS;
@@ -612,7 +608,6 @@ export class Rooms implements Lobby {
       isPrivate,
       mode,
       botFill: this.botFill,
-      snapshotStagger: this.snapshotStagger,
       seed,
       now: this.now,
       log: this.log,
@@ -676,7 +671,6 @@ export class Rooms implements Lobby {
         isPrivate: s.isPrivate,
         mode: s.mode,
         botFill: this.botFill,
-        snapshotStagger: this.snapshotStagger,
         seed: s.seed,
         now: this.now,
         log: this.log,

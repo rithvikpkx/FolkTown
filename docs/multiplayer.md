@@ -30,7 +30,7 @@ The server runs the only simulation that counts. A browser sends Commands, its i
 - The browser makes one Command per Tick: movement, yaw, pitch, buttons, and the view tick, which is the server time (to 1/256 of a Tick) of the other players it was drawing. It sends Commands as they are made, 1 to 8 in a message, numbered in sequence.
 - The server queues up to 32 Commands per Seat and applies one per Tick. The browser keeps that queue a few Commands deep. The target is clamp(2 + boost, 2, 6): every Snapshot that reports the Seat starved adds 0.5 to the boost, up to 3, and the boost falls by 0.25 a second. The browser reaches the target by running its clock up to 3% fast or slow, and it drops a backlog of 6 or more over the target by skipping ticks.
 - When a Seat's Commands stop coming, the server holds its player still for 12 Ticks (200 ms), then steps empty Commands, so the player falls and settles. Commands that arrive late are still applied in order, so a stall of up to about 230 ms leaves no trace. After a stall of about 0.5 s or more, the limit on frames (see [Limits](#limits)) drops part of the burst of late Commands, and the player snaps back (`docs/known-gaps.md`, row 107).
-- Each browser gets a Snapshot every second Tick, 30 a second. It holds the browser's own full state (for prediction), a compact pose of every other player, and the events since the last Snapshot. By default every Seat's Snapshot goes out on the same Ticks, the even ones. With `SNAPSHOT_STAGGER` on, Seats take turns by slot, even slots on even Ticks and odd slots on odd ones, so each Tick sends to about half the people in the Room; a joining person then takes the lowest free slot of the turn with fewer people (people who are away count, Bots don't, as they get no Snapshots), or the lowest free slot on a tie, so with one person in slot 0 and Bots in slots 1–7, the next person gets slot 9. The server skips a Snapshot for a socket whose send buffer is backed up.
+- Each browser gets a Snapshot every second Tick, 30 a second. It holds the browser's own full state (for prediction), a compact pose of every other player, and the events since the last Snapshot. Every Seat's Snapshot goes out on the same Ticks, the even ones. A joining person takes the lowest free slot. The server skips a Snapshot for a socket whose send buffer is backed up.
 
 ### Prediction
 
@@ -59,7 +59,7 @@ An attack is a hitscan ray. The server tests the world first, then the other pla
 3. Attacks resolve against targets rewound to each attacker's view tick.
 4. The Match steps: damage, Eliminations, respawns, Spawn protection, the Arena edge, scores and phases.
 5. Events are queued, and poses are recorded for lag compensation.
-6. `match` and `roster` messages go out when they have changed, and Snapshots go to the people whose turn it is: everyone on even Ticks, or about half of them on each Tick with `SNAPSHOT_STAGGER` on.
+6. `match` and `roster` messages go out when they have changed, and Snapshots go to everyone on the even Ticks.
 7. Bots are added or removed to keep the Room at its fill.
 
 ### Rooms, Seats and Quick Play
@@ -72,7 +72,7 @@ An attack is a hitscan ray. The server tests the world first, then the other pla
 
 ### Bots
 
-The server adds Bots until a Room has 8 players (`BOT_FILL`) and removes them as people join, so one person can play online alone. The Bot that goes is the newest one, from the bigger team in TDM. With `SNAPSHOT_STAGGER` on, a person who joins a full Room takes the Seat of a Bot on the Snapshot turn with fewer people; the bigger team still comes first. Bots send the same Commands as people, so the Room treats them the same way. Their brains are in the sim (`packages/sim/src/saltline/bots.ts`, tuned by `BOT_TUNE`), and the server runs them (`packages/server/src/bots.ts`). They react after about 0.45 s, take up positions 7–26 m from their target, attack in bursts of 3–4 rounds with 2–3 bursts per position, and crouch 35% of the time. They carry the names of Purdue halls.
+The server adds Bots until a Room has 8 players (`BOT_FILL`) and removes them as people join, so one person can play online alone. The Bot that goes is the newest one, from the bigger team in TDM. Bots send the same Commands as people, so the Room treats them the same way. Their brains are in the sim (`packages/sim/src/saltline/bots.ts`, tuned by `BOT_TUNE`), and the server runs them (`packages/server/src/bots.ts`). They react after about 0.45 s, take up positions 7–26 m from their target, attack in bursts of 3–4 rounds with 2–3 bursts per position, and crouch 35% of the time. They carry the names of Purdue halls.
 
 Bots find their way on the nav grid from the Collision bake. The server prepares it once at startup, in about 0.5 s, and bridges gaps one or two cells wide that a player's capsule can walk through both ways. That joins the campus's 159 separate nav areas into 37 and connects the WALC atrium and the HSSE Library rotunda in Stewart. Spawns use only the main area. Walled-in places, such as the softball field inside Bittinger Stadium, stay apart, so Bots can't reach them and nobody spawns there. A path between two areas that don't connect fails at once, without a search.
 
@@ -492,7 +492,6 @@ The server reads its settings from the environment, then from a `.env` file in i
 | `PUBLIC_ROOM_RESERVE` | 2 | Room places kept for public Rooms |
 | `DEFAULT_MODE` | `tdm` | the mode of a new Room when none was asked for (`ffa` or `tdm`): a Room that Quick Play opens for a player who chose Any, or one that a `hello` creates without naming a mode |
 | `BOT_FILL` | 8 | players a Room is topped up to with Bots (0–16) |
-| `SNAPSHOT_STAGGER` | 0 | 1 spreads the Snapshots over the Ticks by slot (see [Ticks, Commands and Snapshots](#ticks-commands-and-snapshots)); 0 sends everyone's on the even Ticks (0 or 1) |
 | `AWAY_TIMEOUT_S` | 120 | seconds away, or silent, before a Seat is freed (10–86400) |
 | `HELLO_TIMEOUT_S` | 5 | seconds a socket has to send its `hello` (1–60) |
 | `KEEPALIVE_S` | 15 | seconds between keepalive pings (1–300); a socket that misses two is cut |
@@ -501,7 +500,7 @@ The server reads its settings from the environment, then from a `.env` file in i
 | `STATE_FILE` | `rooms-state.json` in the base folder for the bundle; none from source | where a drain saves the Rooms for the next start to restore (see [Restarts](#restarts)); empty turns it off, and a relative path is taken from the base folder |
 | `TLS_CERT_FILE`, `TLS_KEY_FILE` | none | the certificate and key; set both to serve `wss://`, or neither for plain `ws://` |
 
-The default origins are `https://folktown.vercel.app`, `https://folktown.rithvik.si`, and `http://localhost` and `http://127.0.0.1` on ports 5173 and 4173. The shorter hello and keepalive times are for tests; players need the defaults. One address is an IPv4 address or an IPv6 /64, so many players behind one network address (a campus network, for example) share the per-address limits; raise them here if that bites. The live server allows 20 connections per address in any 10 s (`SERVER_ENV_MAX_JOINS_PER_IP` in `.env.deploy`), since many players on campus share one address. `SNAPSHOT_STAGGER` is off on the live server, and the startup log says which (`snapshot stagger off`). On DanBot the staggered sends cost about 20–25% more send time with no gain at the p99 (`docs/known-gaps.md`, row 103), while locally they cut the longest Tick by 63%, so a faster host may turn them on.
+The default origins are `https://folktown.vercel.app`, `https://folktown.rithvik.si`, and `http://localhost` and `http://127.0.0.1` on ports 5173 and 4173. The shorter hello and keepalive times are for tests; players need the defaults. One address is an IPv4 address or an IPv6 /64, so many players behind one network address (a campus network, for example) share the per-address limits; raise them here if that bites. The live server allows 20 connections per address in any 10 s (`SERVER_ENV_MAX_JOINS_PER_IP` in `.env.deploy`), since many players on campus share one address.
 
 ### Site build variables
 

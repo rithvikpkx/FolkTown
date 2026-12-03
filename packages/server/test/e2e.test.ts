@@ -20,7 +20,6 @@ import { Btn, createMatchRules, type MatchSeat } from '@folktown/sim/saltline';
 import { describe, expect, it } from 'vitest';
 import { BOT_NAMES, fillBots } from '../src/bots.ts';
 import type { SavedRoom, SavedRooms } from '../src/contracts.ts';
-import { snapshotPhase } from '../src/lagcomp.ts';
 import type { Room } from '../src/room.ts';
 import { buildCollisionWorld, type LoadedWorld, loadCollisionWorld } from '../src/world.ts';
 import {
@@ -133,8 +132,8 @@ function viewGap(viewer: NetClient, other: NetClient): number {
   return Math.hypot(r.x - p.x, r.y - p.y, r.z - p.z);
 }
 
-async function movementGate(world: LoadedWorld, label: string, stagger: boolean): Promise<void> {
-  const ts = await startTestServer(world, {}, stagger ? { SNAPSHOT_STAGGER: '1' } : {});
+async function movementGate(world: LoadedWorld, label: string): Promise<void> {
+  const ts = await startTestServer(world);
   const clients: TestClient[] = [];
   try {
     const a = connectClient(ts, { name: 'Anna', input: walker(1), seed: 1 });
@@ -191,15 +190,11 @@ async function movementGate(world: LoadedWorld, label: string, stagger: boolean)
       expect(c.errors.p99).toBeLessThan(0.25);
     }
     expect(room?.stats.commandsDropped).toBe(0);
-    // Each gets a snapshot every SNAPSHOT_INTERVAL_TICKS ticks at their slot's phase: with
-    // SNAPSHOT_STAGGER on, Anna's slot on even ticks and Boris's on odd ones; off, both on even.
-    const phases = [a.client.id, b.client.id].map((id) => snapshotPhase(id, stagger));
-    expect(phases).toEqual(stagger ? [0, 1] : [0, 0]);
+    // Each gets a snapshot every SNAPSHOT_INTERVAL_TICKS ticks, on the even ones.
     for (const c of clients) {
       const ticks = c.snapshots.ticks;
-      const phase = snapshotPhase(c.client.id, stagger);
       expect(ticks.length).toBeGreaterThan(150);
-      expect(ticks.filter((t) => t % SNAPSHOT_INTERVAL_TICKS !== phase)).toEqual([]);
+      expect(ticks.filter((t) => t % SNAPSHOT_INTERVAL_TICKS !== 0)).toEqual([]);
       const gaps = ticks.filter(
         (t, i) => i > 0 && t - (ticks[i - 1] as number) !== SNAPSHOT_INTERVAL_TICKS,
       );
@@ -212,14 +207,14 @@ async function movementGate(world: LoadedWorld, label: string, stagger: boolean)
 }
 
 describe('e2e: two clients over WebSockets at 80 ± 20 ms', () => {
-  it('see each other move, prediction error p99 under 0.25 m (synthetic, staggered)', async () => {
-    await movementGate(buildCollisionWorld(synthetic.gz, synthetic.metaText), 'synthetic', true);
+  it('see each other move, prediction error p99 under 0.25 m (synthetic)', async () => {
+    await movementGate(buildCollisionWorld(synthetic.gz, synthetic.metaText), 'synthetic');
   }, 30_000);
 
   it.skipIf(!hasReal)(
     'see each other move, with prediction error p99 under 0.25 m (campus bake)',
     async () => {
-      await movementGate(loadCollisionWorld(REAL_DIR), 'campus', false);
+      await movementGate(loadCollisionWorld(REAL_DIR), 'campus');
     },
     30_000,
   );

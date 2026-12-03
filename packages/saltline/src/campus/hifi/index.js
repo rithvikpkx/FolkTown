@@ -8,7 +8,7 @@
 //   street: hifi/street.js (OSM furniture, road/crosswalk/pitch markings, water)
 // Gameplay: physics prisms for massing + hotspot solids + trees; nav grid from the same; hifi/arena.js picks where bots fight;
 // hifi/viewpoints.js gives fast travel (T menu, [ ] cycle, ?at=<id>).
-// Terrain: USGS 3DEP bare-earth heightfield (campus/terrain.js, baked by map-tools/src/bake-terrain.py) under everything —
+// Terrain: USGS 3DEP bare-earth heightfield (campus/terrain.js, baked by map-tools/src/alt-bake-terrain.py) under everything —
 // ground mesh, grass/trees, street layer, massing (base = footprint median, 2 m plinth), hotspots (hifi/hotspots.js lift),
 // physics (Kn.terrain heightfield in mats.js: groundHeight, moveCapsule, raycast), spawns, viewpoints and walk mode.
 // Sky: env/sky.js daylight on both `/` and ?walk=1; hifi/probes.js reflection probes after level-ready.

@@ -29,11 +29,11 @@ You need Node 24 and pnpm 12.18.0 (`npx -y pnpm@12.18.0` works without installin
 
 ```sh
 pnpm install
-pnpm saltline    # the game, at http://localhost:5173 (add ?walk=1 for the campus walk)
+pnpm dev         # the game, at http://localhost:5173 (add ?walk=1 for the campus walk)
 pnpm server      # optional: a local game server at ws://localhost:8787
 ```
 
-To play against the local server, open `http://localhost:5173/?server=ws://localhost:8787`. `pnpm test` runs the tests and `pnpm -r typecheck` the type checks. Note that `pnpm dev` starts the old `packages/client` prototype, not the game.
+To play against the local server, open `http://localhost:5173/?server=ws://localhost:8787`. `pnpm test` runs the tests and `pnpm -r typecheck` the type checks.
 
 ## Branches
 
@@ -53,6 +53,6 @@ Work on a branch off `v1-release`, merge it into `dev`, test on dev's preview, t
 - [`docs/multiplayer.md`](docs/multiplayer.md): online play, the game server and deploying it.
 - [`docs/hifi-map.md`](docs/hifi-map.md) and [`docs/alt/HANDOFF.md`](docs/alt/HANDOFF.md): the campus map.
 - [`docs/known-gaps.md`](docs/known-gaps.md): known problems.
-- [`docs/implementation-plan.md`](docs/implementation-plan.md), [`docs/decisions.md`](docs/decisions.md) and [`docs/tech-stack.md`](docs/tech-stack.md): the plan, the decisions behind it and the stack.
+- [`docs/implementation-plan.md`](docs/implementation-plan.md), [`docs/decisions.md`](docs/decisions.md) and [`docs/tech-stack.md`](docs/tech-stack.md): what is built and what comes next, the decisions behind it and the stack.
 
 Map data from OpenStreetMap contributors.

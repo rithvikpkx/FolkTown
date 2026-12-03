@@ -20,7 +20,7 @@ detail.
 
 - `/` is the shooter on the `hifi-campus` zone. Bots spawn near the player and the fight arenas rotate.
 - `?walk=1` is walk mode: no bots, best for looking around.
-- `?zone=purdue-mall` is the old map. `?walk=1&zone=mall-union` is the old walk.
+- The two older maps (`?zone=purdue-mall`, `?walk=1&zone=mall-union`) were removed in December 2026.
 - Fast travel:
   - `T` opens the menu (arrows or W/S, Enter to travel, Esc to close);
   - `[` / `]` cycle through the buildings;
@@ -89,9 +89,7 @@ Per-team reports, with stats, ledgers and gaps: `docs/hifi/<team>*.md`. Render-v
 - Windsor: all 5 halls share one template, and dining-block heights are guesses.
 - Statue: a generic MakeHuman figure, not the actual sculpt; the plaque is blank.
 - Remaining shooter hitches come from the first fx, decal and enemy shader compiles (prewarming those needs game/fx code).
-- Further dist trimming:
-  - old-walk textures (`ground-far`, plaza brick) once `mall-union` is retired;
-  - `belltower-scan*` (0.8 MB, opt-in `?tower=scan` only).
+- Dist trimming: done in December 2026. The old-walk textures (`ground-far`, plaza brick, the unused full-size ground normals) and `belltower-scan*` went with the old maps.
 
 ## 7. Tooling and workflow (for any follow-up work)
 

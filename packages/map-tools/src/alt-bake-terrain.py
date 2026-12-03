@@ -7,7 +7,7 @@ terrain.json keeps level 0 at the top level (old readers keep working) and lists
 Heights are metres relative to the Bell Tower plaza (world (0, 1) == 0).
 
 Level 0 is conditioned for the game:
-  * building pads (zone colliders) flattened to their perimeter median, blended over 4 m (as the old bake-terrain.py);
+  * building pads (zone colliders) flattened to their perimeter median, blended over 4 m;
   * road corridors (zone paths, kind road, not bridges/tunnels) replaced by a longitudinally smoothed road profile, flat
     across the carriageway + 1 m, blended over 5 m; overlapping corridors average, so junctions agree.
 Run: nice uv run --with numpy --with scipy --with pillow --with rasterio python packages/map-tools/src/alt-bake-terrain.py

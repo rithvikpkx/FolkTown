@@ -122,7 +122,7 @@ function signAtlas() {
     const font = (w, s, f = '"Helvetica Neue", Arial, sans-serif') => `${w} ${s}px ${f}`;
     cx.textAlign = 'center'; cx.textBaseline = 'middle';
     // P (0,0,320,130): wide Motion P, black fill, light keyline, black rim (Hangar 4)
-    motionPWide(cx, 160, 65, 112, { fill: '#121314', key: '#dcdcd6', rim: '#121314', rw: 9, kw: 3.2 });
+    motionPWide(cx, 160, 65, 112, { fill: '#121314', key: '#e4e4de', rim: '#121314', rw: 7, kw: 2.4 });
     // plate (330,0,160,90): dark upper panel with white lettering over a pale lower strip (photo)
     cx.fillStyle = '#24272a'; cx.fillRect(330, 0, 160, 54); cx.fillStyle = '#cfd2d0'; cx.fillRect(330, 54, 160, 36);
     cx.fillStyle = '#eeeeea'; cx.font = font('bold', 17); cx.fillText('PURDUE UNIVERSITY', 410, 18, 150); cx.fillText('AIRPORT', 410, 39, 150);
@@ -280,8 +280,8 @@ export async function build(G) {
   // ================= Hangar 4: the P hangar =================
   {
     const S = shed(H4, {
-      eave: 10.2, rise: 2.4, wall: col(0xa3a6a4), roof: col(0xa9aeb2), ov: 0.5, jit: 0.08, streak: 0.1,
-      doors: { 2: [{ u0: 22.5, u1: 81.2, h: 8.6, n: 8, sub: 3, hb: 1.1, c: col(0x9fa3a3), sw: 0.16, sc: col(0x4a4e51), band: [0.74, 0.8], bc: col(0x8e9395) }] },
+      eave: 10.2, rise: 2.4, wall: col(0xcfcbc1), roof: col(0xa9aeb2), ov: 0.5, jit: 0.08, streak: 0.1,
+      doors: { 2: [{ u0: 22.5, u1: 81.2, h: 8.6, n: 8, sub: 3, hb: 1.1, c: col(0xc9c5bb), sw: 0.16, sc: col(0x5e5c57), band: [0.74, 0.8], bc: col(0xb0ada5) }] },
       pd: { 0: [12, 40, 70], 2: [17.5], 1: [8], 3: [30] },
       win: { 0: [{ u0: 4, u1: 9, v0: 2.6, v1: 3.6 }, { u0: 52, u1: 57, v0: 2.6, v1: 3.6 }] },
     });
@@ -300,6 +300,27 @@ export async function build(G) {
       MT.tube(B3, T3, 0.2, 6, STEEL); MT.tube(T3, F3, 0.16, 6, STEEL);
       if (prev) { MT.tube(prev.T3, T3, 0.2, 6, STEEL); MT.tube(prev.T3, F3, 0.13, 5, STEEL); MT.tube(prev.B3, B3, 0.12, 5, STEEL); }
       prev = { B3, T3, F3 };
+    }
+    // IGIO ortho: SE of the raised trusses the roof carries a low white tube lattice (about four cells across, one cell per
+    // truss station along, alternating diagonals) out to a smooth white roof band over the door header (last ~28 % of the width)
+    {
+      const WHT = col(0xeef0ee), s0 = 0.4, s1 = 0.72, nS = 4, lift = 0.55, R3 = (q, dy = lift) => [q[0], S.roofY(q[0], q[1]) + dy, q[1]];
+      const ss = Array.from({ length: nS + 1 }, (_, k) => s0 + (s1 - s0) * k / nS), as = [2 / L, ...st, (L - 1.5) / L];
+      for (const s of ss) for (let k = 0; k + 1 < as.length; k++) MT.tube(R3(pt(as[k], s)), R3(pt(as[k + 1], s)), 0.09, 5, WHT);
+      for (const a of as) for (let j = 0; j < nS; j++) MT.tube(R3(pt(a, ss[j])), R3(pt(a, ss[j + 1])), 0.09, 5, WHT);
+      for (let k = 0; k + 1 < as.length; k++) for (let j = 0; j < nS; j++) {
+        const fl = (k + j) % 2 === 0;
+        MT.tube(R3(pt(as[k], ss[fl ? j : j + 1])), R3(pt(as[k + 1], ss[fl ? j + 1 : j])), 0.07, 5, WHT);
+      }
+      // stub posts down to the roof at every node of the first and last rows
+      for (const a of as) for (const s of [ss[0], ss[nS]]) MT.tube(R3(pt(a, s), 0.08), R3(pt(a, s)), 0.07, 5, WHT);
+      // white membrane band on the door-header side of the roof, following the roof slope
+      const NB = 8;
+      for (let k = 0; k < NB; k++) {
+        const a0 = k / NB, a1 = (k + 1) / NB, sb = 0.72, se = 1.0;
+        const q = [pt(a0, sb), pt(a1, sb), pt(a1, se), pt(a0, se)].map((v) => R3(v, 0.12));
+        qn(V, q[0], q[3], q[2], q[1], [0, 1, 0], col(0xe9ebe8));
+      }
     }
     { const e = pt(1, 0.4); MT.tube(prev.T3, [e[0], S.eave + S.rise * 0.8, e[1]], 0.14, 6, STEEL); const e2 = pt(1, 0.08); MT.tube(prev.B3, [e2[0], S.roofY(e2[0], e2[1]) + 0.05, e2[1]], 0.1, 5, STEEL); }
     // NE annex: white flat-roofed block

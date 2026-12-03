@@ -80,7 +80,11 @@ if (ROOM_MODE && !PAGE.startsWith('http')) {
 const problems = [];
 try {
   await withPage([], { uncapped: false }, async ({ send, ev, logs }) => {
-    for (let i = 0; i < 80 && !(await ev('window.__ready === true')); i++) await sleep(250);
+    // READY_MS (default 20000) = how long to wait for window.__ready; the measured time is printed.
+    const readyMs = Number(process.env.READY_MS || 20000);
+    const t0 = Date.now();
+    while (Date.now() - t0 < readyMs && !(await ev('window.__ready === true'))) await sleep(250);
+    console.log(`ready after: ${Date.now() - t0} ms (limit ${readyMs})`);
     await sleep(2000);
     let net = null;
     if (await ev('window.__ready === true')) {

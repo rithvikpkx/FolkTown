@@ -1,0 +1,157 @@
+# Elliott Hall of Music (ELLT, OSM way/74151922)
+
+Module: `packages/saltline/src/campus/hotspots/elliott.js` (id `elliott`, replaces `way/74151922`, FAR 250). Helper H5. The old module had a flat block with brick piers every 3.2 m and three rows of windows, under a pinkish hipped canvas roof. This pass rewrites all the building code on the Kit (`lib/g3-southwest-kit.js`) with a `lodRoot` near/far split, the way `hovde.js` does. The site code is kept: the paths that skip Hovde's site polygon and the fountain (34 m), the 130 m radius, the lot markings and the trees.
+
+## What was built
+
+- **Plan frame:** kept as before. Origin (-72.7, -109.4), U = (-0.7727, 0.6347) and V = (0.6347, 0.7727), so local x = OSM v (0 at the NW face, 58.6 at the SE face) and local z = OSM u (0 at the NE end, 56.4 at the SW end). The Group has rotation.y = -0.8831, the same as Hovde.
+- **Main hall (58.6 × 56.4):**
+  - Limestone base from 0 to 3.95 m. Above it, plain dark red-brown brick to 17.0 m. The shared academic-core `red_brick` is tinted 0xa88a80 (one step lighter than round 2, to get the browner red in the photos). Shallow recessed vertical joints divide the long faces into bays.
+  - Some bays have columns of three small square windows in stone frames, with dotted vent panels on either side.
+  - Dentil cornice at 14.0–15.2 with small palmette acroteria on it. Above that, a brick frieze with square carved medallions (15.5–16.3, about 8.7 m apart, from se-statue-bay-elevation), then a metal coping and gutter to 17.6.
+  - Roof: hipped barrel-tile band (the lead's `tileBandRect` with `spanishTileTexture`, LiDAR pitch 33.7°) round a flat grey membrane deck at 22.5.
+  - The old piers and window rows are gone.
+- **SE statue bay:** centred on the long SE face (the old placement was off-centre).
+  - Projecting limestone podium to 5.35. Six flat pilasters, about 0.95 m wide on a 3.0 m period, run 5.35–11.8 with roundel capitals.
+  - Entablature with swag panels between the pilasters and palmettes over each one.
+  - Three niches (about 0.9 × 4 m) with draped standing figures, which are limestone lathe figures, and small carved panels above.
+  - Three podium doors with lanterns between them.
+  - A raised terrace (2.3 m) with a carved retaining wall, and a stair with metal rails at its NE end.
+  - A modern flat cantilevered canopy over the door on the low NE annex.
+- **NW bay:** the same order, with doors at grade. There are no NW photos, so it is kept modest.
+- **SW lobby drum (main entrance, 3rd St loop):**
+  - **Lower ring** at the OSM radius (R 21, centre local (29.1, 66.4), world about (-105.5, -44.8)):
+    - Limestone base storey 0–3.55 with paired windows in grouped chords.
+    - Brick band 3.75–6.1 with paired windows, four AC units and no windows beside the doorway.
+    - Stone coping to 6.45 and a pale membrane roof.
+  - **Upper drum**, set back to R 14:
+    - Brick 6.4–12.9.
+    - 15 limestone lesenes on a 12° period, one of them on the door axis as in the aerial, with carved square capitals and medallions.
+    - A stone band at capital height and paired vent slits between the strips.
+    - Dentil cornice to 13.75.
+    - Low terracotta tile half-dome (r 14.5, rising 13.75 → 17.35) with a bronze finial.
+  - **"PURDUE BANDS" Art Deco frontispiece** (entrance-deco-door, bands-sign):
+    - About 3.4 m wide and 5.6 m tall.
+    - Grooved stepped piers, a music-staff relief panel with rolled ribs, and "PURDUE BANDS" letters at 3.0 m.
+    - Glass double doors (1.8 × 2.3) in dark bronze.
+    - Lanterns on the pier faces.
+    - Four steps with metal rails, cheek blocks, and bronze busts on plinths either side.
+- **Auditorium box** behind the drum:
+  - Flat-topped brick, local x 13–45 (32 m wide), from the drum back to u 40, top 27.8.
+  - Stone coping, a stone cornice band 2.25–2.8 m below the top, and stone bands at 13.45–13.85 and 17.1–17.5.
+  - Groups of three vertical vent slits at four positions, projecting corner piers, and a small dark penthouse with a glazed band on top.
+  - The hall's red hip band shows lower on both sides.
+- **NE:** the low annex (OSM outline, 4.5 m) and the connector block that takes Hovde's bridge (to 12.85).
+- **Far LOD:** canvas atlas walls with bands, slits, medallion dots, pilaster and lesene strips, the frontispiece and window grids. Flat tile bands on the same hip geometry, a 4-ring tile dome for the drum, and the box. The far tile was darkened (0xa24527) to match the near clay tile, so it no longer reads salmon from 400 m.
+
+## Measurements
+
+| item | value | source |
+|---|---|---|
+| hall eave / coping | 17.5 / 17.6 | LiDAR, se-statue-bay-elevation scale (57.8 px/m) |
+| hall base storey | 3.95 | se-side-long, elevation |
+| dentil cornice / palmettes / medallions | 14.0–15.2 / 15.2–15.6 / 15.5–16.3 | elevation (13.6–14.7 / 14.7–15.1 / 15.0–15.7, scaled up slightly to the LiDAR eave) |
+| hip deck | 22.5 (LiDAR 22.8) | LiDAR planes, aerial red skirt round a grey deck |
+| statue bay pilasters | 6 × 0.95 m, 3.0 m period, 5.35–11.8 | elevation |
+| niches | about 0.9 × 4.0, 5.35–9.4 | elevation |
+| drum lower ring | R 21, base 3.55, band 3.75–6.1, coping 6.45 | OSM, drum-sw-front, entrance-deco-door (door 1.8 × 2.3 for scale) |
+| drum upper | R 14 (photo ratio ≈ 0.62–0.67; aerial tile ring ≈ 14.5 / 9.5), cornice 13.75, dome 16.1 | distant-sw-3rd-st-loop scaled by the hall eave (cornice ≈ 13.6, dome top 16–17), aerial |
+| box | 32 m wide (x 13–45), top 27.8 | distant photo (27–28 m, 30–32 m wide); the aerial suggests slightly wider |
+| frontispiece | ≈ 3.4 × 5.6, door 1.8 × 2.3, 4 steps | entrance-deco-door |
+
+## Stats
+
+| | tris | draws |
+|---|---|---|
+| near (< 250 m) | 46,717 | 31 |
+| far (`lodRoot`, ≥ 250 m) | 1,947 | 9 |
+
+These counts include the always-on group (paths, lot markings and trees). 45 trees, 11 solids (round 5; before it, 36,204 / 31 near and 1,802 / 9 far with 34 trees). No new texture files: the shared `hifi/academic-core/brick|lime|limep-col`, the walk concrete and asphalt, and runtime canvases (tile, relief, medallion, swag, panel, palmette, vent, lettering and the far atlas). Fast-travel `view`: W(29.1, 105.0) = world (-135.4, -20.3), yaw -0.883. That is on the 3rd St loop walk, 17.6 m in front of the drum door, facing it.
+
+## Photo comparison rounds
+
+Harness poses `el-*` are in `tools/hifi-poses/alt-academic-core-h5.json` (`h=elliott,hovde,engineering-fountain`, summer). In-game poses are in `tools/alt-core-world-poses-h5.json`.
+
+1. **First Kit build, compared with drum-sw-front, drum-sw-front-2, distant-sw-3rd-st-loop, se-statue-bay-elevation, entrance-deco-door and the aerial.**
+   - Upper drum too small (R 12.5).
+   - Box too wide (36 m) and too low (26 m).
+   - Lesenes on a 15° period with none on the door axis.
+   - Dome ring too low.
+   - Frontispiece too generic: plain piers and a transom.
+   - Statue pilasters too far apart.
+2. **Fixes from round 1:**
+   - Upper drum R 14; 15 lesenes on 12° with one on the axis.
+   - Paired slits; dome ring to 16.1.
+   - Box 32 m wide and 27.8 m tall, with re-measured bands and slit groups.
+   - Lower-ring windows paired per chord.
+   - Frontispiece rebuilt per entrance-deco-door: grooved stepped piers, relief with ribs, lettering, lanterns on the piers, no transom.
+   - Pilasters on a 3.0 m period.
+   - The bay matched se-statue-bay-elevation closely after this round.
+3. **Small corrections:**
+   - Removed the band windows beside the doorway (the photo shows plain brick there).
+   - Far tile darkened toward the near clay tile.
+   - Brick lightened a step toward the browner photo red.
+   - Lower-ring roof made a pale membrane, as in the aerial.
+4. **In-game shots** (`tools/alt-core-world.mjs`, real terrain, streets, lamp posts and neighbours):
+   - Moved the door pose off a street lamp.
+   - The SE walk is lined with trees, so the bay pose stands close at the terrace foot (about 14 m), looking up.
+   - Moved the 400 m view to the SW over the parking lots, where nothing blocks it.
+   - The SE recessed bay joints rendered as bright orange slivers in low sun. Their reveals are now dark, so they read as the shallow shadow seams in the photos.
+   - Hovde-front check: Elliott sits exactly behind Hovde. In Hovde's frame the hall covers x -29..29.5 and z 29..85.5, and Hovde is ±35.5 wide. So from Hovde's front walk at eye height nothing of Elliott shows: the 27.8 m box sits about 70–85 m behind Hovde's facade and stays below Hovde's roofline (`el-hovde`). From 40 m up on the same axis, the hall's hip band and the box read clearly behind Hovde (`el-hovde40`).
+   - The last run (all 11 poses) printed `logs []` and `errors: []`.
+5. **Coordinator critique, round 5:**
+   - **Dome:** the flat-topped tile ring became a low terracotta tile half-dome (quarter-ellipse from r 14.5 at 13.75 up to 17.35), carried back to the stage-house wall, with a bronze finial. The far LOD uses the same dome with 4 rings.
+   - **Stone:** the limestone base, door surround and statues were cooled from cream to a grey-buff (lime 0xe3e0d6, limeP 0xe8e5dc, and the atlas stone #c6c3b8).
+   - **Relief:** now real geometry. Seven bullnose ribs with staggered feet, and six stepped panels of raised five-line staves with note heads, stems and flags, set over a darker recessed-panel backing.
+   - **Lettering:** "PURDUE BANDS" is 3D stroke lettering (0.26 m tall, dark bronze). It sits clear of the lintel and reads in game.
+   - **Trees:** the module plants the OSM trees within 45 m, all in summer leaf, with crowns lifted (oak trunk 5.4 m). None stand in a 40° wedge in front of the door.
+   - **Context trees:** the yellow and orange trees came from the context-tree layer. It planted a second copy of each OSM tree with random late-season accents. A 1 m `clear` square on each of the module's tree nodes removes these copies. One orange context tree beside Hovde is outside the 45 m set and is still there.
+
+Final shots (`docs/alt/shots/academic-core/`, all in-game):
+
+- `elliott-drum.jpg`: drum-sw-front and drum-sw-front-2.
+- `elliott-door.jpg`: entrance-deco-door.
+- `elliott-distant.jpg`: distant-sw-3rd-st-loop.
+- `elliott-se.jpg`: se-side-long and se-statue-bay-elevation.
+- `elliott-hovde.jpg`: Hovde front at eye height and at 40 m.
+- `elliott-aerial-far.jpg`: Esri aerial vs a north-up top view, plus the 400 m far-LOD view from the SW.
+
+## Honest gaps
+
+- **NW face:** guessed (no photos). The NW bay copies the SE order with doors at grade.
+- **Box size:** the distant photo gives about 30–32 m wide and 27–28 m tall. The aerial suggests a slightly wider block. I used the photo values.
+- **Hip roof:** se-side-long shows no red hip from street level, only the metal coping. The LiDAR hip band is kept (the aerial shows the red skirt and the lead asked for it), but it may be shallower or set further back than modelled.
+- **Statues:** simple lathe figures, not draped sculpture. The SE carved panels and medallions are canvas decals, so they read flat at grazing angles. The doorway relief is geometry since round 5.
+- **Missing lettering:** the curved "PURDUE UNIVERSITY HALL OF MUSIC" lettering on the drum (night photo) is not modelled.
+- **Approximate positions:** the bust positions, the NE canopy, the green awning at the SW end of the SE face (not modelled) and the connector block.
+- **Lamp post:** the in-game street lamp on the door axis belongs to the roads layer, not to this module.
+- **Small windows:** no interiors; they use parallax glass with blinds.
+- **Lower drum ring:** drum-sw-front shows more windows and AC units in the brick band and a slightly lower stone base than modelled.
+- **SE bay shot:** the in-game shot is a close look-up, because street trees block a straight elevation. The flat-lawn harness pose `el-bay` gives the clean elevation.
+- **Lighting:** in-game, the SE and E views face into the low sun, so they read hazy.
+
+## Assets
+
+| asset | source | author | licence |
+|---|---|---|---|
+| brick (`hifi/academic-core/brick-*`, shared) | https://polyhaven.com/a/red_brick | Rob Tuytel / Poly Haven | CC0 |
+| limestone (`hifi/academic-core/lime-*`, `limep-col`, shared) | https://polyhaven.com/a/sandstone_blocks_04 | Poly Haven | CC0 |
+| walk concrete (`walk/concrete-albedo.jpg`) | https://polyhaven.com/a/concrete_pavement | Poly Haven | CC0 |
+| asphalt (`walk/asphalt-albedo.jpg`) | https://ambientcg.com (Asphalt031) | ambientCG | CC0 |
+| clay tile albedo | procedural, `lib/alt-academic-core-tile.js` `spanishTileTexture` | lead (code) | project code |
+| relief, medallion, swag, carved panel, palmette, vent, lettering, far atlas | procedural canvases in `elliott.js` | H5 (code) | project code |
+| ref: drum-sw-front.jpg | https://commons.wikimedia.org/wiki/File:Hall_of_Music,_Purdue.JPG | Amerique | CC BY 3.0 |
+| ref: se-statue-bay-elevation.jpg | https://commons.wikimedia.org/wiki/File:Purdue_University,_West_Lafayette,_Indiana,_Estados_Unidos,_2012-10-15,_DD_17.jpg | Diego Delso | CC BY-SA 3.0 |
+| ref: drum-night-belltower, entrance-deco-door, bands-sign | Flickr boilermakerwes 3609457566, 3608639287, 3608684285 | boilermakerWes | CC BY-NC-ND 2.0 (**needs-clearance** for derivatives) |
+| ref: distant-sw-3rd-st-loop | https://www.flickr.com/photos/sahans/1116815631/ | sahans | CC BY-NC-ND 2.0 (**needs-clearance**) |
+| ref: se-statue-bay-2, statue-single | Flickr david44149 39838705851, 38939887435 | David441491 | CC BY-NC-ND 2.0 (**needs-clearance**) |
+| ref: drum-sw-front-2, entrance-deco-door-2 | Flickr tracilawson 46268897, 46268929 | tracilawson | **needs-clearance** |
+| ref: drum-sw-autumn, se-statue-bay-oblique | Flickr 46322885@N00 65297692, 64945444 | BoilerMap | **needs-clearance** |
+| ref: drum-sw-banners, se-side-long | Flickr courthouselover 55092301469, 53920054134 | courthouselover | **needs-clearance** |
+| ref: statue-niches | Flickr 8405842@N02 8640150783 | jkozik | **needs-clearance** |
+| ref: statues-detail, carving-detail | Flickr walindsey 166501639, 166501630 | walindsey | **needs-clearance** |
+| ref: postcard-oblique-1930s | Wikimedia Commons (Boston Public Library, Tichnor Brothers) | Tichnor Brothers | public domain |
+| ref: skyline-from-hawkins-south | https://commons.wikimedia.org/wiki/File:Purdue_University_from_Hawkins_Hall.jpg | JMoga11 | CC BY-SA 4.0 |
+| ref: aerial-esri | Esri World Imagery (Maxar et al.) | Esri | reference only, **needs-clearance** |
+
+Reference photos are not shipped. Full URLs are in `reference/alt/elliott/sources.txt`. Caption corrections to that file: drum-sw-front is taken from the S/SE, not the W, and se-statue-bay-oblique is taken from the NE end looking SW.

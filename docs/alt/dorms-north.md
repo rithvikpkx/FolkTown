@@ -1,0 +1,162 @@
+# dorms-north (alt/dorms-north)
+
+Owen, Tarkington, Wiley Hall, Wiley Dining Court, Ford Dining Court, Cary Quadrangle, Hawkins Hall and the Purdue Memorial Union with the Union Club Hotel, built to the third-west/WALC bar.
+
+Shared code:
+- `hotspots/lib/alt-dorms-north-hall.js` is the Owen/Tarkington/Wiley hall generator. It covers the wings, the stair towers, the lobby links, the centre block, the annexes and the site helpers.
+- `hotspots/lib/alt-dorms-north-kit.js` holds the team's site materials, bikes, benches, dumpsters and parked cars.
+- Ford, Cary and Wiley Dining build on the G5 kit (`lib/g5-farwest-kit.js`, read only), which supplies walls, windows, bars, roofs and the far buffers.
+- Shot poses are in `tools/hifi-poses/alt-dorms-north.json` (prefix `dn-`). Comparison shots are in `docs/alt/shots/dorms-north/`.
+
+Each building has these LOD levels:
+- Near: full detail.
+- Far: kit F buffers from 250 m, under 5k tris.
+- Hidden: beyond 650 m (loader).
+
+## Buildings
+
+All three halls (generator) share the court-side details added after the coordinator's review of the eye-level court:
+- A recessed centre entrance on the court face of the centre block, under a precast canopy with downlights, steel posts and a landing slab, and a concrete walk out to the court walks.
+- Mulch beds with concrete mowing strips, foundation shrubs and yews either side of the entrance, two benches, a bike-rack pad and a trash can.
+- A precast water table at grade along every block, link and annex face, broken at ground-level openings.
+- Roof membrane (all team buildings) is light grey with darker lap seams and stains, instead of white.
+
+| id | building | world centre | view (fast travel) | near tris | far tris |
+|---|---|---|---|---|---|
+| `owen` | Owen Hall | (-562, -552) | (-560, -470) | 42.3k | 262 |
+| `tarkington` | Tarkington Hall | (-562, -366) | (-563, -455) | 41.7k | 386 |
+| `wiley` | Wiley Hall | (-562, -262) | (-563, -177) | 46.3k | 381 |
+| `wiley-dining` | Wiley Dining Court | (-571, -137.5) | (-637, -137.5), yaw -π/2 (from the plaza) | 15.6k | 252 |
+| `ford-dining` | Ford Dining Court | (-468, -535) | (-468, -456.5), yaw 0 (from Stadium Avenue) | 15.4k | 604 |
+| `cary-quad` | Cary Quadrangle | (-330, -562) | (-329.9, -478), yaw 0 (south lawn, facing the gate tower) | 117.6k | 646 |
+| `hawkins` | Hawkins Hall | (205, 497) | (186, 556), yaw -0.42 (from the drop-off drive) | 44.5k | 126 |
+| `union` | Purdue Memorial Union + Union Club Hotel (upgraded, default spawn) | (250, 240) | (251, 342), yaw 0 (front lawn, facing the tower) | 62.8k | 272 far + 1,694 always-drawn masses = 1,966 |
+
+### Wiley Hall (`wiley`)
+- **Generator:** the hall generator, as the z-mirror of Tarkington. Footprint: GIS 290, snapped to the shared joint at z -306.66.
+- **Building:** the stair flights run south. There are two lobby links: the lobby at z -258.4..-252.4 and the court link at -228..-223.4. Two one-storey annexes face the north lot.
+- **Site:**
+  - North parking court, shared with Tarkington, with stripes, curbs and dumpsters.
+  - Lobby walks with chain posts, a pole light, a trash can and 0.85-scale spruces either side (photo: center entrance).
+  - South court walks: the arc and the X crossing toward the dining court, with benches, lamps, picnic tables and a call box.
+  - Bike racks on Jischke Drive and the east lawn.
+- **Comparison rounds:** lobby (`dn-wiley-photo`), wing stair tower (`dn-wiley-wing`), centre block court face (`dn-wiley-court`, `dn-wiley-entry`), aerial, 400 m, far LOD.
+- **Gaps:**
+  - The centre-block interior is not modelled, so its doors are solid.
+  - The spruces are generic.
+
+### Wiley Dining Court (`wiley-dining`, new)
+- **Footprint:** GIS 282. The window positions come from the GIS pier bumps.
+- **Walls:** brick with a limestone base, pier bands, frieze and cornice.
+- **N and S gable bays:** each has a segmental arched window (four lights under an elliptical arch, a stone arch band and a keystone), tall side windows, and a parapet gable. The gable has stepped shoulders, two stone bands, a vent slot and a finial.
+- **West front:**
+  - A limestone bow: six piers, five windows and a tall stone frieze.
+  - Bronze door sections with sidelights and transoms, and low brick pavilions.
+  - A west parapet gable with the limestone cross ornament (photo: Russell Street gable).
+- **East:** a two-height service block with blind limestone panels and a dock with overhead doors.
+- **Roofs:** a dark-grey shingle hip ring around a flat mechanical well, gabled N/S/W arms, and rooftop units.
+- **Site:**
+  - A circular brick-paver plaza with a tan border, and tan paver walks to Russell Street.
+  - A mulched perennial bed between the west walks, with sedum and grasses.
+  - Dark shoebox pole lights, benches, trash cans and a call box.
+  - An east lot with parked cars.
+  - The court's lawn trees.
+- **Comparison rounds:** west plaza (`dn-wdc-west`), south gable (`dn-wdc-south`), NW winter (`dn-wdc-winter`), east dock (`dn-wdc-east`), aerial, 400 m, far LOD.
+- **Gaps:**
+  - No interior; the doors are solid.
+  - The east block's two heights are inferred from one photo.
+  - The roof shingle is a reused CC0 wood-shingle texture tinted dark grey.
+  - The cars are low-poly stand-ins.
+
+### Ford Dining Court (`ford-dining`, new)
+- **Footprint:** GIS 40 for the east façade and the kitchen block; the hall, crossings, glass wing and sail are laid out from the Esri aerial (0.227 m/px).
+- **Hall:** a long gabled dining hall (eave 10 m, ridge 16 m) in a muted multicolour blend tile (`mixTileMat` palette `ford`: red-brown, purple-brown and warm greys, tiles clustered in runs so it reads as tonal variation, not pixel noise), four gablet vents a side, a ridge cap, a hipped north crossing and a hipped south crossing whose valley meets the hall's east slope; a flat strip between them on the east.
+- **South gable** (woody86, Scholer): brick parapet gable with a stone T vent, a 2x2 centre window with stone surround, two side windows, stone rake coping, kneelers and a finial; a downspout to the wing roof.
+- **Glass wing:** full-height curtain wall on the SE plaza face in dark champagne mullions, two door pairs near the east end, navy planters with palms (Student Life photo), a stone drip, a brick band and coping; the band's fin climbs to the prow; a clerestory monitor over the servery.
+- **Sail:** curved brick wall on the west (Catmull-Rom through the aerial edge), limestone base and water table, a limestone band that follows the rising top, a cap, and at the south end a canopy over the recessed glass entrance with downlights; a limestone pier at the prow.
+- **East (Beering Drive):** limestone base and cornice, tall slot windows in the GIS pilaster bays; the "FRED AND MARY FORD / DINING COURT" letters on the brick wall at the SE corner.
+- **North:** flat kitchen block with a belt course at the wing drip line, the glazed V-notch entrance, tall west windows, a loading dock with two overhead doors, rooftop units and stacks, a brick dumpster enclosure.
+- **Site:** brick-paver plaza crossed by concrete bands, the wide walk (OSM cycleway) and the walk hugging the sail, the Stadium Avenue and Beering walks, juniper beds, Purdue lamps, benches, cans, bike racks, the emergency-vehicles sign, campus trees and young trees.
+- **Comparison rounds:** SE entrance and letters (`dn-ford-se` vs Student Life), sail and prow (`dn-ford-scholer` vs Scholer), Stadium Avenue (`dn-ford-street` vs woody86), plaza (`dn-ford-plaza`), north entrance (`dn-ford-north`), aerial vs Esri, 400 m, far LOD. Fixes per round: brick darkened twice toward the photos' red-brown, mullions darkened to bronze, glass darkened, blinds off the SE curtain, roof blend muted and clustered, mullions dark bronze (coordinator), the plaza conifer with broken alpha and a young maple removed, letters white and legible, sail tip raised to 12.8 m with a steeper rise, juniper mounds softened, a young tree removed from the Scholer bed, wide walk widened.
+- **Gaps:**
+  - No interior; the glass is opaque tinted.
+  - The north block's elevations are inferred (no photos of the dock side); its rooftop penthouse is not modelled.
+  - The west light wells seen in the aerial are not modelled.
+  - The sail's top profile is fitted to two photos, not measured.
+
+### Cary Quadrangle (`cary-quad`, upgraded)
+- **References:** 34 photos plus the Esri aerial in `reference/alt/cary-quad/`.
+- **Gate tower** (same design on both faces, per the frontal and winter photos): regular octagonal turrets with long-and-short limestone quoins on the diagonal faces, quoined window surrounds, string courses and crenellations; a transomed 3-light ground window and a 3-light window above in stone surrounds; a flat limestone bay on a corbel shelf with two 3-light floors, carved lozenge panels, two singles flanking a niche pier and a cornice; the shield and the stepped parapet. Dark glass of its own (`cary_tower_glass`), since the photos show near-black panes.
+- **Flanking blocks:** a limestone frontispiece around each sally-port arch (lozenge band, cap, buttresses), a column of 2-light stone-mullioned windows above, quoined outer angles and a crenellated parapet. The arches stay open and walkable.
+- **Wings:** mixed red-brown face brick with darker units and header courses (`brickTex`), a multicolour slate blend roof (`mixTileMat` palette `cary`: grey-green, dark green, dull red, purple, charcoal, per the north-gables photo), limestone water table, quoins on the cross-gable bays, copper-green downspouts with heads either side of each bay.
+- **Site:** forecourt with a low stone plinth, step and ball-finial piers instead of the old balustrade (photos show none), iron post-and-rail fences and brick planters; Spitzer Court walks redrawn as the figure eight of two elliptical loops seen in the aerial; mulch ribbons and foundation shrubs along the wing faces, cut at doors and bays; bike racks along both walls of the north passage (photo); benches on the court walk.
+- **Comparison rounds:** (1) gate tower and forecourt vs the frontal and wide forecourt photos, passage vs the bike-rack photo: tower rebuilt to the photo design, balustrade removed, planting and racks added. (2) tower glass vs photos, wing brick vs the quoin detail photo, north gables vs the Ross-Ade photo: dark tower glass, darker brick, downspouts. (3) aerial vs Esri: court walks changed to two loops, lawn trees kept inside them; room lighting dimmed. Plus 400 m and far LOD (`dn-cary-far`, `dn-cary-farlod`).
+- **Gaps:**
+  - No interiors; wing doors are solid.
+  - The tower's roof between the turrets is a flat grey deck, unverified.
+  - Wing cross-gable count follows the old module, not re-measured against the aerial.
+  - The diagonal desire path across the east loop (aerial) and the north parking lot are not modelled.
+
+### Hawkins Hall (`hawkins`, new)
+- **Facts:** graduate residence, 1968, 430 W. Wood St. OSM way/117396585 (14 levels, 42.7 m, dark grey roof). References: the Purdue Housing hero photo and the Esri aerial in `reference/alt/hawkins/`.
+- **Volumes** (g5 kit, ground floor 3.6 m, typical floor 2.72 m, 2.7 m bays):
+  - West slab x 181..198.3, z 449.5..496.1: 9 floors plus a louvred top floor, 31.6 m, light membrane roof with condensers and a roof hatch.
+  - Core x 198.3..214: 11 floors, 34.9 m, brick penthouse and condensers.
+  - East slab x 214..229.2, z 481.3..545.6: 13 floors plus the louvred top floor, 42.5 m, dark roof with exhaust fans.
+  - Glass entrance vestibule under the curved concrete canopy (OSM outline) on five flared columns.
+- **Facade:** orange-red brick, a precast water table and a ground-floor band, two belts under the louvre floor, brick pilasters at every bay line, two-pane sliders with thick white frames, white pyramid vent hoods on the top floor, secondary doors with hoods at both slab ends, a loading dock on the east slab north face. Shared walls are not drawn.
+- **Site:** horseshoe drop-off drive round a lawn island (oak in a mulch ring, a mulch-and-shrub arc on the drive side, a spruce, maple and linden), its arm to the south street, curbs, the concrete walk under the canopy, a service yard with dumpsters, walks to the west and south streets, mulch foundation beds with shrubs and yews, lamps, benches, cans, two bike rows, three cars and a brick monument sign.
+- **Comparison rounds:** (1) massing, canopy and drive vs the Housing photo and the aerial. (2) brick lightened to the orange-salmon of the photo, thicker canopy fascia, thicker white window frames, the island given lawn, mulch and shrubs. (3) island shrub scale; all poses re-shot (photo, canopy, west, lot, aerial, 400 m, far LOD).
+- **Gaps:** no interiors (doors solid); window layout on the north and back faces follows the bay rule, not measured; only one usable eye-level photo was found.
+
+### Purdue Memorial Union + Union Club Hotel (`union`, upgraded)
+- **Scope:** the existing module (`hotspots/union.js`, the default spawn `?at=union`) brought up to the bar. Exterior only. The module is not deferred.
+- **References:** `reference/hifi-v2/exteriors/union/01-08` and their style sheet, `reference/hifi/union/` (Herzog 2016, Delso DD02/DD33, Amerique, postcards), and a new Esri aerial with a 10 m grid (`reference/alt/union/union-aerial-esri-grid.jpg`).
+- **Comparison rounds:**
+  1. Against photos 07 and 08: the south-west limestone porch with its balustrade, the pergola and the terrace planters. The north court is now herringbone brick with bollards and café tables, and the rear Great Hall windows are tall gridded units.
+  2. Against photo 01 and the aerial: cross gables and dormers on the south roofs, and the east terrace with umbrellas. The site layer (pavers, mulch, curbs, props) is now draped on the terrain. The loader lifts this sprawling module by one median, so the layer is draped against `heightAt - median`, clamped to ±1.5 m. Nothing floats or sinks on the slope.
+  3. Against photos 01 and 03 (east wing, front bay, door): east of the tower the hall windows became the real sequence of basement pairs on a limestone base, round-arched three-light windows and small square windows under the eave. The front-high bay gets the same arched windows over a stone base. The main doors are now warm taupe with raised panels, and the step lamps are five-globe candelabra like the real ones.
+  4. Coordinator critique, against photos 01, 03, 05 and 06: the Union Club entrance is now a porte-cochère over a cobble drive, with a THE UNION CLUB fascia, lanterns and flags. The brick is a darker tapestry, the stone a grey-buff limestone. The tower parapet is ornate (stone strips and a gablet). The frontispiece is wider, with a wide round-arched door under tracery and panelled leaves.
+- **Shots:** all six Union shots are in-game at `tod=noon`, replacing the old harness renders: `union-photo`, `union-door`, `union-club` and `union-porte` (each a photo beside the shot), plus `union-aerial` and `union-far` (poses `dn-union-w-*`).
+- **Load time** (`SALT=1 WALK=1 tools/alt-world-perf.mjs union`, two runs each on a busy shared machine):
+  - Baseline (integration `union.js`): ready 9,358 / 7,229 ms. The union build was under 81 / 26 ms, too small to make the slowest-twelve list.
+  - After: ready 9,925 / 6,485 ms, union build 49 / 35 ms.
+  - The page is flat within noise. The module costs about 10 to 20 ms more to build.
+- **Tris:** 62.8k near (budget 150k). The far LOD is 272 tris plus 1,694 always-drawn masses (roofs, tower, porte-cochère), 1,966 in total, beyond 230 m.
+- **Gaps:**
+  - The tower's upper stone bands are fewer and thicker than the real thin, close-set bands.
+  - The relief statues on the tower piers are flat panels.
+  - The west wing west of the tower keeps the older tall gridded hall windows. It is mostly hidden by the porch and pergola from the lawn.
+  - The north service court roofs are simple boxes.
+
+### Owen Hall (`owen`): context fixes
+The coordinator flagged three objects from a camera at (-520, g+6, -560). That camera is inside the east wing (GIS x -531.6..-519.5), so two of the three are the building seen from within:
+- The grey slab at y 11.3 is the east wing's roof seen from below. It is not floating.
+- The grey door box at (-535, 4.8, -566) is the lobby vestibule (a 4.2 m recess in the lobby link), seen through the joint where the link meets the wing. From outside it reads as the glazed lobby.
+- The tree in the wall was real: the east lobby spruce stood 0.4 m off the wing's inner face. Each lobby spruce now steps in (5.6, 4.8, 4.0 m from the steps) until it is 2 m clear of every volume, or is skipped.
+- Checked at noon and with `vex=1.5`: `docs/alt/shots/dorms-north/owen-ctx.jpg` (the flagged view beside the north-lot view after the fix, pose `dn-owen-lot`). The old harness `owen-lobby.jpg` is gone.
+
+### Hilltop Apartments (`hilltop`, WIP)
+- `hotspots/hilltop.js`: 32 OSM buildings in five clusters, typed 1949, 1957 and 1969. Deferred and terrain-aware, with a far swap at 260 m. Fast travel (-523, -722).
+- Not yet compared in-game. Reference: `reference/alt/hilltop/`.
+
+## Assets
+
+No new external files were added by this team so far. All textures are already in the repo and recorded in `docs/assets.md`:
+- `hifi/g5-farwest/bricks085`, `concrete034`: ambientCG, CC0.
+- `hifi/cary-quad/roof.jpg` and `roof_n.jpg`: Poly Haven `roof_slates_02`, Rob Tuytel, CC0.
+- `walk/pavers`, `concrete`, `asphalt` and `grass` albedos: see `docs/assets.md`.
+- Mulch and far-LOD facade textures are drawn on a canvas in code.
+
+Reference photographs are used for comparison only and are not shipped. The source URL, author and licence of each are listed per building in:
+- `reference/alt/owen/sources.txt`: Purdue Housing, Purdue Exponent, Esri aerial. All needs-clearance.
+- `reference/alt/tarkington/sources.txt`: Purdue Housing, Purdue Exponent, Esri aerial. All needs-clearance.
+- `reference/alt/wiley/sources.txt`:
+  - Purdue Housing, Scholer Corporation, Purdue News Service, Purdue Exponent, Flickr (sajidmc) and Esri: needs-clearance.
+  - Flickr agius: CC BY 2.0.
+- `reference/alt/ford/sources.txt`: Scholer Corporation, Flickr (woody86, studentlifeatpurdue), Purdue Exponent, Esri. All needs-clearance.
+- `reference/alt/cary-quad/sources.txt`: Purdue Exponent, Flickr, Purdue Housing, Esri. Needs-clearance unless marked otherwise there.
+- `reference/alt/hawkins/sources.txt`: Purdue Housing hero photo (housing.purdue.edu) and Esri World Imagery aerial. Both needs-clearance.
+- `reference/alt/union/sources.txt`: Esri aerial (needs-clearance) and the repo's existing Union photos: Herzog CC BY 4.0, Delso CC BY-SA 4.0, Amerique CC BY 3.0, Junkyardsparkle postcards public domain, and the Flickr and Street View frames (needs-clearance).
+- `reference/alt/hilltop/sources.txt`: Purdue Housing hero photo and two Esri World Imagery aerials. All needs-clearance.
+- The Union textures are unchanged and already recorded in `docs/assets.md`. The new door, limestone-base and lamp details reuse existing materials or flat colours.

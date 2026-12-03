@@ -1,0 +1,247 @@
+{
+ "dw-duhme-front": {
+  "h": "duhme",
+  "cam": "-563,1.7,236,-563,9,200",
+  "fov": 60,
+  "size": 900
+ },
+ "dw-duhme-sw": {
+  "h": "duhme",
+  "cam": "-610,2,225,-570,8,190",
+  "fov": 60,
+  "size": 900
+ },
+ "dw-duhme-court": {
+  "h": "duhme",
+  "cam": "-563,1.7,160,-563,8,195",
+  "fov": 70,
+  "size": 900
+ },
+ "dw-duhme-air": {
+  "h": "duhme",
+  "cam": "-520,70,250,-563,5,185",
+  "fov": 55,
+  "size": 900
+ },
+ "dw-duhme-far": {
+  "h": "duhme",
+  "cam": "-563,40,590,-563,8,189",
+  "fov": 30,
+  "size": 900,
+  "q": "&far=1"
+ },
+ "dw-wood-circle": {
+  "h": "wood",
+  "cam": "-572,1.7,109,-625,9,109",
+  "fov": 60,
+  "size": 900
+ },
+ "dw-wood-terrace": {
+  "h": "wood",
+  "cam": "-598,2,124,-625,8,106",
+  "fov": 60,
+  "size": 900
+ },
+ "dw-wood-west": {
+  "h": "wood",
+  "cam": "-672,2,109,-630,8,109",
+  "fov": 60,
+  "size": 900
+ },
+ "dw-wood-sw": {
+  "h": "wood",
+  "cam": "-648,2,170,-622,4,145",
+  "fov": 60,
+  "size": 900
+ },
+ "dw-wood-air": {
+  "h": "wood",
+  "cam": "-560,70,150,-612,5,109",
+  "fov": 55,
+  "size": 900
+ },
+ "dw-wood-far": {
+  "h": "wood",
+  "cam": "-200,40,109,-612,8,109",
+  "fov": 30,
+  "size": 900,
+  "q": "&far=1"
+ },
+ "dw-shealy-front": {
+  "h": "shealy",
+  "cam": "-563,1.7,104,-563,9,135",
+  "fov": 60,
+  "size": 900
+ },
+ "dw-shealy-ne": {
+  "h": "shealy",
+  "cam": "-520,2,110,-555,8,135",
+  "fov": 60,
+  "size": 900
+ },
+ "dw-shealy-court": {
+  "h": "shealy",
+  "cam": "-563,1.7,165,-563,8,130",
+  "fov": 70,
+  "size": 900
+ },
+ "dw-shealy-air": {
+  "h": "shealy",
+  "cam": "-610,70,95,-563,5,140",
+  "fov": 55,
+  "size": 900
+ },
+ "dw-shealy-far": {
+  "h": "shealy",
+  "cam": "-563,40,-260,-563,8,140",
+  "fov": 30,
+  "size": 900,
+  "q": "&far=1"
+ },
+ "dw-windsor-street": {
+  "h": "windsor",
+  "cam": "-563,1.7,-15,-563,10,15",
+  "fov": 60,
+  "size": 900
+ },
+ "dw-windsor-warren": {
+  "h": "windsor",
+  "cam": "-563,1.7,120,-563,9,92",
+  "fov": 60,
+  "size": 900
+ },
+ "dw-windsor-arch": {
+  "h": "windsor",
+  "cam": "-575,1.7,13,-590,3,27",
+  "fov": 60,
+  "size": 900
+ },
+ "dw-windsor-court": {
+  "h": "windsor",
+  "cam": "-540,1.7,55,-566,6,55",
+  "fov": 60,
+  "size": 900
+ },
+ "dw-windsor-dock": {
+  "h": "windsor",
+  "cam": "-632,2,62,-610,2,54",
+  "fov": 60,
+  "size": 900
+ },
+ "dw-windsor-air": {
+  "h": "windsor",
+  "cam": "-500,80,-30,-570,5,50",
+  "fov": 50,
+  "size": 900
+ },
+ "dw-windsor-far": {
+  "h": "windsor",
+  "cam": "-563,40,-420,-570,8,50",
+  "fov": 30,
+  "size": 900
+ },
+ "dw-wood-statue": {
+  "h": "wood",
+  "cam": "-581.8,1.6,109.4,-620,9,109.4",
+  "fov": 78,
+  "size": 900
+ },
+ "dw-wood-statue-close": {
+  "h": "wood",
+  "cam": "-583.4,2.1,109.0,-585.9,1.45,109.4",
+  "fov": 50,
+  "size": 900
+ },
+ "dw-meredith-east": {
+  "h": "meredith",
+  "cam": "-712,1.7,108.5,-770,7,108.5",
+  "fov": 55,
+  "size": 900
+ },
+ "dw-meredith-porch": {
+  "h": "meredith",
+  "cam": "-748.6,1.5,114.2,-759,5.5,99.5",
+  "fov": 72,
+  "size": 900
+ },
+ "dw-meredith-wing": {
+  "h": "meredith",
+  "cam": "-722,1.7,148,-760,5,118",
+  "fov": 62,
+  "size": 900
+ },
+ "dw-meredith-nw": {
+  "h": "meredith",
+  "cam": "-860,1.8,40,-800,6,95",
+  "fov": 60,
+  "size": 900
+ },
+ "dw-meredith-sw": {
+  "h": "meredith",
+  "cam": "-850,2,190,-800,6,125",
+  "fov": 60,
+  "size": 900
+ },
+ "dw-meredith-air": {
+  "h": "meredith",
+  "cam": "-700,80,190,-783,4,108",
+  "fov": 55,
+  "size": 900
+ },
+ "dw-meredith-roof": {
+  "h": "meredith",
+  "cam": "-775,27,215,-783,8,110",
+  "fov": 60,
+  "size": 900
+ },
+ "dw-meredith-far": {
+  "h": "meredith",
+  "cam": "-783,45,-292,-783,8,108",
+  "fov": 30,
+  "q": "&far=1",
+  "size": 900
+ },
+ "dw-msouth-se": {
+  "h": "meredith-south",
+  "cam": "-672,1.7,238,-738,12,194",
+  "fov": 52,
+  "size": 900
+ },
+ "dw-msouth-sw": {
+  "h": "meredith-south",
+  "cam": "-884,1.7,232,-812,13,190",
+  "fov": 52,
+  "size": 900
+ },
+ "dw-msouth-breeze": {
+  "h": "meredith-south",
+  "cam": "-794,1.6,211,-794,13,186",
+  "fov": 70,
+  "size": 900
+ },
+ "dw-msouth-north": {
+  "h": "meredith-south",
+  "cam": "-800,1.7,160,-730,10,182",
+  "fov": 60,
+  "size": 900
+ },
+ "dw-msouth-air": {
+  "h": "meredith-south",
+  "cam": "-700,90,290,-773,10,190",
+  "fov": 55,
+  "size": 900
+ },
+ "dw-msouth-far": {
+  "h": "meredith-south",
+  "cam": "-773,45,610,-773,10,190",
+  "fov": 30,
+  "q": "&far=1",
+  "size": 900
+ },
+ "dw-msouth-street": {
+  "h": "meredith-south",
+  "cam": "-794,1.7,236,-794,12,192",
+  "fov": 60,
+  "size": 900
+ }
+}

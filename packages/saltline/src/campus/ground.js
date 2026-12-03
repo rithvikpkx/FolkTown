@@ -59,7 +59,7 @@ export function getMask(zone) {
     const hw = p.hw ?? p.highway ?? 'footway';
     if (!(hw in WIDTH)) continue;
     c.strokeStyle = ROAD.has(hw) ? '#0f0' : '#f00';
-    c.lineWidth = WIDTH[hw] * 2 * sx;
+    c.lineWidth = (p.width && ROAD.has(hw) ? p.width : WIDTH[hw] * 2) * sx; // hifi bake: OSM curb-to-curb width
     trace(p.points);
     c.stroke();
   }
@@ -176,12 +176,12 @@ export function getDecals(zone) {
   return d;
 }
 
-function loadSet(name, aniso, tiles, dir = '', only) {
+function loadSet(name, aniso, tiles, dir = '', only, sfx = '') {
   const L = new TextureLoader();
   const out = {};
   for (const [k, cs] of [['albedo', SRGBColorSpace], ['normal', NoColorSpace], ['roughness', NoColorSpace]]) {
     if (only && !only.includes(k)) continue;
-    const t = L.load(`${BASE}${dir}${name}-${k}.jpg`);
+    const t = L.load(`${BASE}${dir}${name}-${k}${sfx}.jpg`);
     t.wrapS = t.wrapT = RepeatWrapping;
     t.colorSpace = cs;
     t.anisotropy = aniso;
@@ -238,13 +238,211 @@ export function terrainGroundGeometry(b, terrain, step = TERRAIN_STEP, margin = 
   return geo;
 }
 
+// ---- chunked terrain (big zones with zone.ring): 256 m chunks over the ring, distance LOD, skirts, horizon apron ----
+const CH = 256;
+const LODS = [{ step: 2, d: 220 }, { step: 4, d: 520 }, { step: 8, d: 1100 }, { step: 16, d: 2400 }, { step: 32, d: Infinity }];
+
+// Relief (curvature) per vertex: + in hollows, - on crests and embankment tops. Laplacian of the heightfield at 8 m and 20 m,
+// on an 8 m lattice per chunk, bilinear to the vertices. The shader uses it to shade the land form (lusher, darker hollows;
+// drier, paler crests) so slopes and pads read from eye level, not only from the air.
+const RL = 8, RN = CH / RL + 1;
+function reliefLattice(terrain, x0, z0) {
+  const R = new Float32Array(RN * RN), h = (x, z) => terrain.heightAt(x, z);
+  for (let j = 0; j < RN; j++) for (let i = 0; i < RN; i++) {
+    const x = x0 + i * RL, z = z0 + j * RL, c = h(x, z);
+    const l8 = (h(x + 8, z) + h(x - 8, z) + h(x, z + 8) + h(x, z - 8)) / 4 - c;
+    const l20 = (h(x + 20, z) + h(x - 20, z) + h(x, z + 20) + h(x, z - 20)) / 4 - c;
+    R[j * RN + i] = Math.tanh(l8 / 0.6 + l20 / 1.6);
+  }
+  return R;
+}
+const reliefAt = (R, u, v) => { // u, v in lattice cells
+  const i = Math.min(RN - 2, Math.max(0, Math.floor(u))), j = Math.min(RN - 2, Math.max(0, Math.floor(v))), tu = u - i, tv = v - j;
+  const a = R[j * RN + i] * (1 - tu) + R[j * RN + i + 1] * tu, b = R[(j + 1) * RN + i] * (1 - tu) + R[(j + 1) * RN + i + 1] * tu;
+  return a * (1 - tv) + b * tv;
+};
+
+function chunkGeometry(terrain, x0, z0, step, rel, W = CH, D = CH) {
+  const nx = Math.round(W / step) + 1, nz = Math.round(D / step) + 1, sk = step * 0.6 + 1.5; // skirt depth hides cracks between LODs
+  const NN = nx * nz, N = NN + 2 * (nx + nz), pos = new Float32Array(N * 3), nor = new Float32Array(N * 3), uv = new Float32Array(N * 2), ar = new Float32Array(N);
+  const e = Math.max(1, step);
+  const put = (k, x, y, z, vx, vy, vz) => { pos[k * 3] = x; pos[k * 3 + 1] = y; pos[k * 3 + 2] = z; nor[k * 3] = vx; nor[k * 3 + 1] = vy; nor[k * 3 + 2] = vz; uv[k * 2] = (x - x0) / W; uv[k * 2 + 1] = 1 - (z - z0) / D; ar[k] = rel ? reliefAt(rel, (x - x0) / RL, (z - z0) / RL) : 0; };
+  for (let j = 0; j < nz; j++) for (let i = 0; i < nx; i++) {
+    const x = x0 + i * step, z = z0 + j * step, y = terrain.heightAt(x, z);
+    const hx = terrain.heightAt(x + e, z) - terrain.heightAt(x - e, z), hz = terrain.heightAt(x, z + e) - terrain.heightAt(x, z - e);
+    const l = Math.hypot(hx, 2 * e, hz);
+    put(j * nx + i, x, y, z, -hx / l, (2 * e) / l, -hz / l);
+  }
+  // skirt rings: 4 edges, copied from the edge and dropped by sk
+  const edge = [[nx, (t) => t, () => 0], [nz, () => nx - 1, (t) => t], [nx, (t) => nx - 1 - t, () => nz - 1], [nz, () => 0, (t) => nz - 1 - t]];
+  const idx = [];
+  for (let j = 0; j < nz - 1; j++) for (let i = 0; i < nx - 1; i++) {
+    const a = j * nx + i, c = a + 1, d = a + nx, f = d + 1;
+    idx.push(a, d, c, c, d, f);
+  }
+  let base = NN;
+  for (const [len, fi, fj] of edge) {
+    for (let t = 0; t < len; t++) {
+      const src = fj(t) * nx + fi(t), k = base + t;
+      put(k, pos[src * 3], pos[src * 3 + 1] - sk, pos[src * 3 + 2], nor[src * 3], nor[src * 3 + 1], nor[src * 3 + 2]);
+      if (t) { const a = fj(t - 1) * nx + fi(t - 1), b = src, a2 = k - 1, b2 = k; idx.push(a, a2, b, b, a2, b2, a, b, a2, b, b2, a2); } // both windings: never culled
+    }
+    base += len;
+  }
+  const g = new BufferGeometry();
+  g.setAttribute('position', new BufferAttribute(pos, 3));
+  g.setAttribute('normal', new BufferAttribute(nor, 3));
+  g.setAttribute('uv', new BufferAttribute(uv, 2));
+  g.setAttribute('aRel', new BufferAttribute(ar, 1));
+  g.setIndex(new BufferAttribute(N > 65535 ? new Uint32Array(idx) : new Uint16Array(idx), 1));
+  g.computeBoundingBox(); g.computeBoundingSphere();
+  return g;
+}
+
+/** Horizon apron: 512 m cells out to `far` m past the chunk grid (hole over the grid), heights clamp to the terrain edge. */
+function horizonGeometry(terrain, gx0, gz0, gx1, gz1, far = 26000) {
+  const S = 640, xs = [], zs = [];
+  for (let x = gx0 - Math.ceil(far / S) * S; x <= gx1 + far; x += S) xs.push(x);
+  for (let z = gz0 - Math.ceil(far / S) * S; z <= gz1 + far; z += S) zs.push(z);
+  const nx = xs.length, nz = zs.length, pos = new Float32Array(nx * nz * 3), uv = new Float32Array(nx * nz * 2);
+  const cx = Math.max(gx0, Math.min(gx1, 0)), cz = Math.max(gz0, Math.min(gz1, 0));
+  for (let j = 0; j < nz; j++) for (let i = 0; i < nx; i++) {
+    const x = xs[i], z = zs[j], k = j * nx + i;
+    const qx = Math.max(gx0, Math.min(gx1, x)), qz = Math.max(gz0, Math.min(gz1, z));
+    const out = Math.hypot(x - qx, z - qz);
+    // edge height fading toward the regional mean, with gentle swells so the far skyline is not a flat line
+    const yE = terrain.heightAt(qx, qz), w = Math.min(1, out / 4000);
+    const y = yE * (1 - w) + (terrain.heightAt(cx, cz) - 4) * w + Math.sin(x * 0.0011 + 1.3) * Math.sin(z * 0.0009) * 6 * w - (out > 0 ? 1.5 : 0);
+    pos[k * 3] = x; pos[k * 3 + 1] = y; pos[k * 3 + 2] = z;
+    uv[k * 2] = i / (nx - 1); uv[k * 2 + 1] = 1 - j / (nz - 1);
+  }
+  const idx = [];
+  for (let j = 0; j < nz - 1; j++) for (let i = 0; i < nx - 1; i++) {
+    const mx = (xs[i] + xs[i + 1]) / 2, mz = (zs[j] + zs[j + 1]) / 2;
+    if (mx > gx0 && mx < gx1 && mz > gz0 && mz < gz1) continue;
+    const a = j * nx + i, c = a + 1, d = a + nx, e = d + 1;
+    idx.push(a, d, c, c, d, e);
+  }
+  const g = new BufferGeometry();
+  g.setAttribute('position', new BufferAttribute(pos, 3));
+  g.setAttribute('uv', new BufferAttribute(uv, 2));
+  g.setAttribute('aRel', new BufferAttribute(new Float32Array(nx * nz), 1));
+  g.setIndex(idx);
+  g.computeVertexNormals(); g.computeBoundingBox(); g.computeBoundingSphere();
+  return g;
+}
+
+/**
+ * Terrain ground for zones with a `ring`: chunk meshes (shared material) whose grid step follows the camera distance,
+ * built lazily (a few per frame) and cached; coarse chunks everywhere at load; horizon apron to ~26 km (the far plane grows with camera height).
+ * group.update(camera) each frame.
+ */
+export function chunkedTerrainGround(terrain, ring, mat) {
+  const gx0 = Math.floor(ring.minX / CH) * CH, gz0 = Math.floor(ring.minZ / CH) * CH;
+  const gx1 = Math.ceil(ring.maxX / CH) * CH, gz1 = Math.ceil(ring.maxZ / CH) * CH;
+  const g = new Group(); g.name = 'campus_ground_chunks';
+  const chunks = [];
+  for (let z = gz0; z < gz1; z += CH) for (let x = gx0; x < gx1; x += CH) {
+    const m = new Mesh(chunkGeometry(terrain, x, z, LODS[LODS.length - 1].step), mat);
+    m.name = 'ground_chunk'; m.receiveShadow = true; m.matrixAutoUpdate = false;
+    const c = { x, z, mesh: m, lod: LODS.length - 1, geos: new Map([[LODS.length - 1, m.geometry]]), rel: null };
+    m.geometry = c.geos.get(c.lod);
+    chunks.push(c); g.add(m);
+  }
+  const hz = new Mesh(horizonGeometry(terrain, gx0, gz0, gx1, gz1), mat);
+  hz.name = 'ground_horizon'; hz.receiveShadow = false; hz.matrixAutoUpdate = false;
+  g.add(hz);
+  // far blocks: 4x4 chunks as one mesh (step 16) once every chunk in them is at LOD 3 or coarser, so the far field costs
+  // a few draws instead of one per 256 m chunk
+  const BS = CH * 4, FAR_L = 3, blocks = [];
+  for (let z = gz0; z < gz1; z += BS) for (let x = gx0; x < gx1; x += BS) {
+    const w = Math.min(BS, gx1 - x), d = Math.min(BS, gz1 - z);
+    blocks.push({ x, z, w, d, mesh: null, chunks: chunks.filter((c) => c.x >= x && c.x < x + w && c.z >= z && c.z < z + d) });
+  }
+  let frame = 0;
+  const want = (c, p, gy) => {
+    const dx = Math.max(c.x - p.x, 0, p.x - (c.x + CH)), dz = Math.max(c.z - p.z, 0, p.z - (c.z + CH));
+    const d = Math.hypot(dx, dz, Math.max(0, p.y - gy) * 0.8);
+    let l = 0; while (d > LODS[l].d) l++;
+    return l;
+  };
+  g.update = (camera, budget = 3) => {
+    if (!camera) return;
+    const p = camera.position, gy = terrain.heightAt(p.x, p.z);
+    if (frame++ % 4) return;
+    const todo = [];
+    for (const b of blocks) {
+      const far = b.chunks.every((c) => want(c, p, gy) >= FAR_L);
+      if (far && !b.mesh && budget > 0) {
+        budget--;
+        b.mesh = new Mesh(chunkGeometry(terrain, b.x, b.z, LODS[FAR_L].step, null, b.w, b.d), mat);
+        b.mesh.name = 'ground_block'; b.mesh.receiveShadow = true; b.mesh.matrixAutoUpdate = false; b.mesh.visible = false;
+        g.add(b.mesh);
+      }
+      const on = far && !!b.mesh;
+      if (b.mesh) b.mesh.visible = on;
+      for (const c of b.chunks) { c.mesh.visible = !on; if (!far) { const l = want(c, p, gy); if (l !== c.lod) todo.push([l, c]); } }
+    }
+    todo.sort((a, b) => a[0] - b[0]);
+    for (const [l, c] of todo) {
+      let geo = c.geos.get(l);
+      if (!geo) { if (budget-- <= 0) continue; c.rel ??= reliefLattice(terrain, c.x, c.z); geo = chunkGeometry(terrain, c.x, c.z, LODS[l].step, c.rel); c.geos.set(l, geo); }
+      c.mesh.geometry = geo; c.lod = l;
+      // drop fine geometries two levels finer than needed
+      for (const [k, gg] of c.geos) if (k < l - 1) { gg.dispose(); c.geos.delete(k); }
+    }
+  };
+  g.stats = () => { let tris = 0; for (const c of chunks) tris += c.mesh.geometry.index.count / 3; return { chunks: chunks.length, tris }; };
+  g.chunks = chunks;
+  return g;
+}
+
+const lands = new WeakMap();
+/**
+ * Landuse mask over zone.ring (~2.5 m/px): r woods 1 / scrub+meadow 0.5, g bare earth (farmland, dirt, construction) 1 /
+ * sand+bunker 0.5, b paved (roads, parking, aprons, runways: the far-field stand-in for the fine mask) 1 / golf turf 0.5.
+ */
+export function getLanduse(zone) {
+  if (lands.has(zone)) return lands.get(zone);
+  const R = zone.ring, w = R.maxX - R.minX, h = R.maxZ - R.minZ, k = Math.min(1 / 2.5, 4096 / Math.max(w, h));
+  const cv = document.createElement('canvas');
+  cv.width = Math.round(w * k); cv.height = Math.round(h * k);
+  const c = cv.getContext('2d');
+  c.fillStyle = '#000'; c.fillRect(0, 0, cv.width, cv.height);
+  c.setTransform(k, 0, 0, k, -R.minX * k, -R.minZ * k);
+  c.lineCap = c.lineJoin = 'round';
+  const fill = (poly, col) => { c.fillStyle = col; c.beginPath(); poly.forEach(([x, z], i) => (i ? c.lineTo(x, z) : c.moveTo(x, z))); c.closePath(); c.fill(); };
+  const KIND = { woods: '#ff0000', scrub: '#800000', meadow: '#800000', farmland: '#00ff00', dirt: '#00ff00', construction: '#00ff00', sand: '#008000', bunker: '#008000',
+    golf_fairway: '#000080', golf_green: '#000080', golf_tee: '#000080', parking: '#0000ff', apron: '#0000ff', road: '#0000ff', track: '#600000' };
+  const order = ['meadow', 'scrub', 'woods', 'farmland', 'construction', 'dirt', 'golf_fairway', 'golf_tee', 'golf_green', 'sand', 'bunker', 'parking', 'apron', 'road'];
+  for (const kind of order) for (const a of zone.areas ?? []) if (a.kind === kind && a.poly?.length > 2) fill(a.poly, KIND[kind]);
+  c.strokeStyle = '#0000ff';
+  for (const p of zone.paths ?? []) {
+    if (p.kind !== 'road' || !p.points || p.points.length < 2) continue;
+    c.lineWidth = Math.max(4, p.width || 7); c.beginPath(); p.points.forEach(([x, z], i) => (i ? c.lineTo(x, z) : c.moveTo(x, z))); c.stroke();
+  }
+  for (const a of zone.aeroways ?? []) {
+    if (!a.points || a.points.length < 2) continue;
+    c.lineWidth = a.width || (a.kind === 'runway' ? 30 : 15); c.beginPath(); a.points.forEach(([x, z], i) => (i ? c.lineTo(x, z) : c.moveTo(x, z))); c.stroke();
+  }
+  c.setTransform(1, 0, 0, 1, 0, 0);
+  const texture = new CanvasTexture(cv);
+  texture.flipY = false; texture.colorSpace = NoColorSpace; texture.wrapS = texture.wrapT = ClampToEdgeWrapping;
+  texture.minFilter = LinearMipmapLinearFilter; texture.magFilter = LinearFilter; texture.generateMipmaps = true;
+  const m = { texture, origin: new Vector2(R.minX, R.minZ), size: new Vector2(w, h), canvas: cv };
+  lands.set(zone, m);
+  return m;
+}
+
 /** Returns a Group (mesh = group.children[0]) with .mask, heightAt(x,z). opts.terrain: campus/terrain.js sampler. */
 export function buildGround(zone, mats, opts = {}) {
   const b = zone.bounds;
   const mask = getMask(zone);
   const aniso = Math.min(16, opts.aniso ?? 8);
   const tiles = [];
-  const grass = loadSet('grass', aniso, tiles, opts.dir, ['albedo', 'normal']), pave = loadSet(opts.paveName ?? 'pavers', aniso, tiles, opts.dir, ['albedo', 'normal']), asph = loadSet('asphalt', aniso, tiles, opts.dir, ['albedo']); // GPU samplers are scarce (16 per stage): roughness maps dropped
+  // opts.texSfx: '-1k' picks the 1024 px copies (hifi: the 2048 px set cost ~300 ms of synchronous upload on the first frame)
+  const sfx = opts.texSfx || '';
+  const grass = loadSet('grass', aniso, tiles, opts.dir, ['albedo', 'normal'], sfx), pave = loadSet(opts.paveName ?? 'pavers', aniso, tiles, opts.dir, ['albedo', 'normal'], sfx), asph = loadSet('asphalt', aniso, tiles, opts.dir, ['albedo'], sfx); // GPU samplers are scarce (16 per stage): roughness maps dropped
   const u = {
     uMask: { value: mask.texture }, uOrg: { value: mask.origin }, uSize: { value: mask.size },
     gA: { value: grass.albedo }, gN: { value: grass.normal },
@@ -265,18 +463,24 @@ export function buildGround(zone, mats, opts = {}) {
   if (F) Object.assign(u, { uFar: { value: F.texture }, uFB: { value: new Vector4(F.xMin, F.zMin, F.w, F.h) } }); // far-field photo albedo (walk): canopy-free mosaic of the whole region
   if (o) { u.uOrtho = { value: o.texture }; u.uOB = { value: new Vector4(o.xMin, o.zMin, o.w, o.h) }; u.uONear = { value: o.near ?? 7 }; }
   const T = opts.terrain, TR = !!(T && !T.flat); // terrain-following grid + slope-aware detail normals
+  const LX = Math.max(1, 1.8 / (T?.meta?.vex || 1)).toFixed(2); // light-only slope exaggeration left after the terrain's vex
+  const LU = !!zone.ring; // big zones: landuse mask over the ring, chunked terrain
+  if (LU) { const lm = getLanduse(zone); Object.assign(u, { uLand: { value: lm.texture }, uLO: { value: lm.origin }, uLS: { value: lm.size } }); }
   const mat = new MeshStandardMaterial({ color: 0xffffff, roughness: 1, metalness: 0 });
   mat.name = 'campus_ground';
   mat.onBeforeCompile = (s) => {
     Object.assign(s.uniforms, u);
+    const RLF = TR && LU; // relief attribute (chunked terrain only)
     s.vertexShader = s.vertexShader
-      .replace('#include <common>', '#include <common>\nvarying vec3 vWP;' + (TR ? '\nvarying vec3 vWN;' : ''))
-      .replace('#include <begin_vertex>', '#include <begin_vertex>\nvWP = (modelMatrix * vec4(transformed, 1.0)).xyz;' + (TR ? '\nvWN = normalize(mat3(modelMatrix) * objectNormal);' : ''));
+      .replace('#include <common>', '#include <common>\nvarying vec3 vWP;' + (TR ? '\nvarying vec3 vWN;' : '') + (RLF ? '\nattribute float aRel; varying float vRel;' : ''))
+      .replace('#include <begin_vertex>', '#include <begin_vertex>\nvWP = (modelMatrix * vec4(transformed, 1.0)).xyz;' + (TR ? '\nvWN = normalize(mat3(modelMatrix) * objectNormal);' : '') + (RLF ? '\nvRel = aRel;' : ''));
     s.fragmentShader = s.fragmentShader
-      .replace('#include <common>', `#include <common>\nvarying vec3 vWP;${TR ? '\nvarying vec3 vWN;' : ''}\nuniform sampler2D uMask,gA,gN,pA,pN,aA; uniform vec2 uOrg,uSize;\n${F ? 'uniform sampler2D uFar; uniform vec4 uFB;' : ''}${o ? 'uniform sampler2D uOrtho; uniform vec4 uOB; uniform float uONear;' : ''}${o && o.fit ? 'uniform mat3 uOM; uniform vec2 uOC, uOD;' : ''}${X ? 'uniform sampler2D uDecal,dA,lA; uniform vec2 uDO,uDS; uniform float uLeaf,uDry;' : ''}\n${GLSL_NOISE}`)
+      .replace('#include <common>', `#include <common>\nvarying vec3 vWP;${TR ? '\nvarying vec3 vWN;' : ''}${RLF ? '\nvarying float vRel;' : ''}\nuniform sampler2D uMask,gA,gN,pA,pN,aA; uniform vec2 uOrg,uSize;\n${LU ? 'uniform sampler2D uLand; uniform vec2 uLO, uLS;' : ''}\n${F ? 'uniform sampler2D uFar; uniform vec4 uFB;' : ''}${o ? 'uniform sampler2D uOrtho; uniform vec4 uOB; uniform float uONear;' : ''}${o && o.fit ? 'uniform mat3 uOM; uniform vec2 uOC, uOD;' : ''}${X ? 'uniform sampler2D uDecal,dA,lA; uniform vec2 uDO,uDS; uniform float uLeaf,uDry;' : ''}\n${GLSL_NOISE}`)
       .replace('#include <map_fragment>', /* glsl */ `
         vec2 wp = vWP.xz;
-        vec4 mk = texture2D(uMask, (wp - uOrg) / uSize);
+        vec2 muv = (wp - uOrg) / uSize;
+        float inM = step(0.0, muv.x) * step(muv.x, 1.0) * step(0.0, muv.y) * step(muv.y, 1.0);
+        vec4 mk = texture2D(uMask, muv) * inM; // clamp-to-edge would smear edge roads out to the horizon
         float n1 = vn(wp * 0.4), n2 = vn(wp * 0.05 + 7.0), n3 = vn(wp * 2.3), n4 = vn(wp * 0.011 + 3.0);
         float ej = (n1 - 0.5) * 0.35 + (n3 - 0.5) * 0.2;
         float road = smoothstep(0.40, 0.58, mk.g + ej * 0.5);
@@ -296,6 +500,34 @@ export function buildGround(zone, mats, opts = {}) {
         vec3 aa = tex2(aA, ap, aw).rgb, ann = vec3(0.0, 0.0, 1.0); float ar_ = 0.88;
         aa *= 0.75 + 0.5 * n2;
         ga = mix(ga, ga * vec3(0.55, 0.5, 0.35), rim * 0.8);
+        ${TR ? `{ // slopes read from street level: mown bands along the contours (every ~0.75 m of rise) and a slightly deeper, cooler green on the slope
+          float sl = length(normalize(vWN).xz); // sin(slope): 0 flat, ~0.12 at 7 degrees (Slayter Hill), 0.42 at 25
+          float sw = smoothstep(0.04, 0.12, sl);
+          float hb = vWP.y / 0.75 + (n1 - 0.5) * 0.35, hf = fwidth(hb);
+          float band = smoothstep(0.25 - hf, 0.25 + hf, abs(fract(hb) - 0.5)) * (1.0 - smoothstep(0.25, 0.6, hf)); // fades out once bands go sub-pixel
+          float bnear = 1.0 - smoothstep(35.0, 110.0, length(vWP - cameraPosition)); // a street-level cue only: from the air they read as terraces
+          ga *= mix(1.0, 0.92 + 0.13 * band, sw * bnear);
+          ga = mix(ga, ga * vec3(0.9, 0.96, 0.86), smoothstep(0.1, 0.35, sl) * 0.6);
+        }` : ''}
+        ${LU ? `{ // landuse: meadow/scrub, woods floor, bare earth / farmland, sand, golf turf; far roads outside the fine mask
+          vec4 lu = texture2D(uLand, (wp - uLO) / uLS);
+          float wood = smoothstep(0.7, 0.95, lu.r), mead = smoothstep(0.3, 0.5, lu.r) * (1.0 - wood);
+          float bare = smoothstep(0.7, 0.95, lu.g), sand = smoothstep(0.3, 0.5, lu.g) * (1.0 - bare);
+          float pav = smoothstep(0.7, 0.95, lu.b), turf = smoothstep(0.3, 0.5, lu.b) * (1.0 - pav);
+          ga = mix(ga, ga * vec3(1.3, 1.08, 0.62), mead * 0.75);
+          ga = mix(ga, ga * vec3(0.92, 1.18, 0.8) * (0.9 + 0.14 * step(0.5, fract((wp.x + wp.y) / 9.0))), turf);
+          ga = mix(ga, vec3(0.17, 0.135, 0.085) * (0.7 + 0.6 * n3) + ga * 0.3, wood * 0.85);
+          ga = mix(ga, vec3(0.35, 0.27, 0.18) * (0.75 + 0.45 * n1) * (0.88 + 0.12 * sin(wp.x * 1.6 + wp.y * 0.2)), bare * 0.9);
+          ga = mix(ga, vec3(0.80, 0.72, 0.54) * (0.9 + 0.2 * n3), sand);
+          road = max(road, pav * (1.0 - inM));
+        }` : ''}
+        ${TR ? `{ // steep paved faces: a carved pad or plaza edge on the 2 m grid can be a 15-40 degree face, and no real walk is steeper
+          // than ~10. Pavers stretched up such a ramp read as a sand dune, so walk/plaza paving gives way to a darker grass embankment
+          // from ~12 degrees (asphalt is left alone: pad aprons and drives keep their pavement)
+          float sl = length(normalize(vWN).xz);
+          float emb = smoothstep(0.2, 0.32, sl);
+          ga *= mix(1.0, 0.85, emb * path); path *= 1.0 - emb;
+        }` : ''}
         vec3 alb = mix(mix(ga, pa, path), aa, road);
         vec3 nn = mix(mix(gnn, pnn, path), ann, road);
         float rgh = mix(mix(gr, pr, path), ar_, road);
@@ -342,9 +574,17 @@ export function buildGround(zone, mats, opts = {}) {
           float dl = dot(alb, vec3(0.3, 0.59, 0.11)); oc *= clamp(0.85 + 0.9 * (dl - 0.2), 0.6, 1.35);` : ''}
           float ow = inb * smoothstep(uONear, uONear * 4.0, length(vWP - cameraPosition)) * ${X ? '0.8' : '0.85'};
           alb = mix(alb, oc * 0.95, ow); }` : ''}
+        ${RLF ? `{ // land form: hollows lusher and darker, crests and embankment tops drier and paler (after the photo blends, so it reads at distance)
+          float rl = clamp(vRel, -1.0, 1.0) * (1.0 - smoothstep(700.0, 1100.0, length(vWP - cameraPosition))), lwn = (1.0 - path) * (1.0 - road); // far blocks carry no relief
+          float hol = max(rl, 0.0), crs = max(-rl, 0.0);
+          alb *= mix(1.0, 1.0 - 0.22 * hol + 0.12 * crs, lwn * 0.9 + 0.1);
+          alb = mix(alb, alb * vec3(0.86, 1.04, 0.84), hol * lwn * 0.6);
+          alb = mix(alb, alb * vec3(1.1, 1.04, 0.8), crs * lwn * 0.55); }` : ''}
         gRough = clamp(rgh, 0.35, 1.0);
-        ${TR ? `{ // tilt the detail normal onto the terrain slope (tangent frame from the geometric world normal)
-          vec3 up = normalize(vWN); vec3 tx = normalize(vec3(up.y, -up.x, 0.0)); vec3 bz = normalize(cross(tx, up));
+        ${TR ? `{ // tilt the detail normal onto the terrain slope (tangent frame from the geometric world normal); the slope is
+          // exaggerated for the light so a 5 % street grade or Slayter's 10 degrees reads in the shading from eye level: x1.8 in
+          // total with the terrain's vertical exaggeration (x1.2 on top of the default vex 1.5, x1.8 at ?vex=1)
+          vec3 up = normalize(vWN); up = normalize(vec3(up.x * ${LX}, up.y, up.z * ${LX})); vec3 tx = normalize(vec3(up.y, -up.x, 0.0)); vec3 bz = normalize(cross(tx, up));
           gWN = normalize(tx * nn.x * 0.9 + up + bz * (-nn.y * 0.9)); }` : 'gWN = normalize(vec3(nn.x * 0.9, 1.0, -nn.y * 0.9));'}
         diffuseColor.rgb *= alb;
       `)
@@ -352,8 +592,16 @@ export function buildGround(zone, mats, opts = {}) {
       .replace('#include <roughnessmap_fragment>', 'float roughnessFactor = gRough;')
       .replace('#include <normal_fragment_maps>', '#include <normal_fragment_maps>\n  normal = normalize((viewMatrix * vec4(gWN, 0.0)).xyz);');
   };
-  mat.customProgramCacheKey = () => 'campus_ground_v2' + (o ? 'o' : '') + (F ? 'f' : '') + (X ? 'x' : '') + (TR ? 't' : '') + (opts.paveName ?? '');
+  mat.customProgramCacheKey = () => 'campus_ground_v5' + (o ? 'o' : '') + (F ? 'f' : '') + (X ? 'x' : '') + (TR ? 't' + LX : '') + (LU ? 'l' : '') + (opts.paveName ?? '');
 
+  if (TR && LU) {
+    const g = chunkedTerrainGround(T, zone.ring, mat);
+    g.name = 'campus_ground';
+    g.userData.heightAt = (x, z) => T.heightAt(x, z);
+    g.heightAt = g.userData.heightAt;
+    g.mask = mask; g.material = mat;
+    return g;
+  }
   let geo;
   if (TR) geo = terrainGroundGeometry(b, T);
   else {

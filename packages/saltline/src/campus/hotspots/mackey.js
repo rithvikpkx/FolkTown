@@ -1,6 +1,6 @@
 // Mackey Arena (1967; 2011 renovation and east wing) — Flagship #5 (360° Exterior + Seamless Walk-In Concourse & Sunken Keady Court).
 // build(G, zone) -> { id, group, terrainAware, footprints, replaces, solids, boxes, interiorBoxes, lights, navOpen, clear, update, stats }.
-// Exterior: 24-bay brick/limestone drum with 5-slot white louvered fluting bays, 72 true 3D raised standing-seam radial dome ribs,
+// Exterior: 24-bay brick/limestone drum with 5-slot white louvered fluting bays, 96 true 3D raised standing-seam radial dome ribs,
 // Morgan & Kate Burke Southwest Entrance (4-bay brick/limestone portico, vertical LED pier sconces, two-line exterior sign, 8 plaza bollards,
 // recessed white-framed door banks with open walk-in center doors), East Wing colonnade & curved glass pavilion, vertical MACKEY blade sign,
 // 3-storey NE "Motion P" glass entrance tower on Northwestern Ave, and North glass rotunda.
@@ -8,7 +8,8 @@
 // 16 walkable radial aisle stairs (stepH = 0.20 m) descending to sunken Keady Court (local y = -5.20 m) via G.terrain.flattenPoly,
 // regulation maple hardwood Keady Court with Block 'P' & basketball stanchions, Old Gold & Black lower/upper seating bowls,
 // 48 white radial steel dome ribs + 2 compression rings, suspended circular lighting catwalk, and 4-sided center-hung LED jumbotron.
-import { DoubleSide, Group, MeshStandardMaterial } from 'three';
+import { BoxGeometry, DoubleSide, Group, Mesh, MeshBasicMaterial, MeshStandardMaterial } from 'three';
+import { buildWalkTrees } from '../env/trees.js';
 import { Buf, fillPoly, inPoly, rng, std, tex } from './lib/common.js';
 import { clearArchGlassMaterial, parallaxGlassMaterial } from './lib/glass.js';
 import { createInterior } from './lib/interior-kit.js';
@@ -20,6 +21,7 @@ import data from './data/mackey.json';
 
 const C = [-178.1, -671.3];
 const RW = 45.4, RF = 47.6, HB = 7.6, HW = 12.6, HD = 14.6, HF = 17.6, APEX = 25.4;
+const DOME_TOP = 31.4; // exterior roof crown: the copper-tan dome reads above the fascia from the SW plaza (commons-mackey-02)
 const COURT_Y = -5.2;
 const E = data.expansion;
 const BASE = [...E.slice(78, 93), ...E.slice(0, 24)];
@@ -42,32 +44,26 @@ function edgeFace(a, b, poly) {
 }
 const kFor = (L, t = 1.4) => Math.max(1, Math.round(L / t)) / L;
 const domeExtY = (r) => {
-  const r0 = RF - 0.3, rise = APEX - HF;
-  return HF + 0.35 + (rise - 0.35) * Math.pow(Math.max(0, 1 - (r / r0) ** 2), 0.75);
+  const r0 = RF - 0.3, rise = DOME_TOP - HF;
+  return HF + 0.35 + (rise - 0.35) * Math.pow(Math.max(0, 1 - (r / r0) ** 2), 0.72);
 };
 const domeIntY = (r) => 17.35 + 7.45 * Math.pow(Math.max(0, 1 - (r / 46.8) ** 2), 0.75);
 
 // ---- procedural architectural & arena textures ----
 function swSignTex() {
+  // commons-mackey-02: raised dark bronze letters straight on the canopy's brick fascia, MACKEY ARENA over SOUTHWEST ENTRANCE
   const [c, g] = cnv(1024, 256);
   g.clearRect(0, 0, 1024, 256);
-  // brick frieze background strip (transparent edges blend cleanly)
-  g.fillStyle = 'rgba(130, 74, 56, 0.96)';
-  g.fillRect(0, 0, 1024, 165);
-  // limestone band for line 2
-  g.fillStyle = '#ddd3be';
-  g.fillRect(0, 165, 1024, 91);
   g.textAlign = 'center'; g.textBaseline = 'middle';
-  g.fillStyle = '#1f1d1b';
-  g.font = 'bold 84px "Times New Roman", Georgia, serif';
-  g.fillText('MACKEY ARENA', 512, 86);
-  g.fillStyle = '#f8f6f0';
-  g.fillRect(10, 174, 1004, 72);
-  g.fillStyle = '#1d1c1a';
-  g.fillRect(10, 174, 1004, 72);
-  g.fillStyle = '#ffffff';
-  g.font = 'bold 31px Arial, Helvetica, sans-serif';
-  g.fillText('MORGAN & KATE BURKE SOUTHWEST ENTRANCE', 512, 211);
+  g.lineJoin = 'round';
+  const line = (txt, y, font, sp) => {
+    g.font = font;
+    if ('letterSpacing' in g) g.letterSpacing = sp;
+    g.strokeStyle = 'rgba(214,200,176,0.9)'; g.lineWidth = 5; g.strokeText(txt, 512, y + 2); // lit lower edge of the raised letters
+    g.fillStyle = '#2a2420'; g.fillText(txt, 512, y);
+  };
+  line('MACKEY ARENA', 92, 'bold 104px "Times New Roman", Georgia, serif', '6px');
+  line('SOUTHWEST ENTRANCE', 196, 'bold 50px Arial, Helvetica, sans-serif', '5px');
   return ct(c);
 }
 
@@ -95,14 +91,29 @@ function pylonTex() {
   return ct(c);
 }
 
-function louverSlotTex() {
-  const [c, g] = cnv(64, 256);
-  g.fillStyle = '#d9d6ce'; g.fillRect(0, 0, 64, 256);
-  for (let y = 4; y < 256; y += 10) {
-    g.fillStyle = '#4a4d52'; g.fillRect(4, y, 56, 4);
-    g.fillStyle = '#f2f0ea'; g.fillRect(4, y + 4, 56, 4);
+function lawnTex() {
+  // mown turf: fine speckle, faint mowing stripes (uv 0.25 per metre)
+  const [c, g] = cnv(256, 256);
+  const R = rng(61);
+  g.fillStyle = '#56802f'; g.fillRect(0, 0, 256, 256);
+  for (let x = 0; x < 256; x += 64) { g.fillStyle = (x / 64) % 2 ? 'rgba(255,255,220,0.05)' : 'rgba(0,30,0,0.05)'; g.fillRect(x, 0, 64, 256); }
+  for (let i = 0; i < 9000; i++) {
+    const v = R();
+    g.fillStyle = v < 0.5 ? 'rgba(38,70,22,0.55)' : v < 0.85 ? 'rgba(110,150,60,0.5)' : 'rgba(150,170,90,0.45)';
+    g.fillRect(R() * 256, R() * 256, 1, 2);
   }
-  g.strokeStyle = '#9e9b93'; g.lineWidth = 4; g.strokeRect(2, 2, 60, 252);
+  return ct(c);
+}
+function louverSlotTex() {
+  // narrow dark-glass slit (commons-mackey-02): blue-grey glazing, sky sheen at the top, thin dark transoms
+  const [c, g] = cnv(64, 256);
+  const gr = g.createLinearGradient(0, 0, 0, 256);
+  gr.addColorStop(0, '#5d6b78'); gr.addColorStop(0.35, '#36404a'); gr.addColorStop(1, '#232a31');
+  g.fillStyle = gr; g.fillRect(0, 0, 64, 256);
+  g.fillStyle = 'rgba(255,255,255,0.06)'; g.fillRect(8, 0, 10, 256);
+  g.fillStyle = '#1a1d21';
+  for (const y of [62, 128, 194]) g.fillRect(0, y, 64, 3);
+  g.strokeStyle = '#1a1d21'; g.lineWidth = 6; g.strokeRect(0, 0, 64, 256);
   return ct(c);
 }
 
@@ -199,7 +210,7 @@ function concourseSignTex(label) {
   g.fillStyle = '#cfb991'; g.fillRect(0, 0, 512, 12); g.fillRect(0, 116, 512, 12);
   g.fillStyle = '#f2e2ba'; g.textAlign = 'center'; g.textBaseline = 'middle';
   g.font = 'bold 46px Arial, Helvetica, sans-serif';
-  g.fillText(label, 256, 66);
+  g.fillText(label, 256, 66, 476);
   return ct(c);
 }
 
@@ -213,12 +224,74 @@ function bannerTex(title, sub) {
   return ct(c);
 }
 
+// ---- Holloway Gymnasium (volleyball, ps-holloway-p00) ----
+// volleyball floor: 16 x 30 m charcoal-navy surround, 9 x 18 m maple court, white lines, gold PURDUE on both side surrounds.
+// mapped canvas right = local +x, canvas up = local -z; PURDUE reads from the east bleachers.
+function hollowayCourtTex() {
+  const W = 512, H = 1024, sx = W / 16, sz = H / 30;
+  const [c, g] = cnv(W, H);
+  const R = rng(57);
+  g.fillStyle = '#262a33'; g.fillRect(0, 0, W, H);
+  const cx0 = (16 - 9) / 2 * sx, cz0 = (30 - 18) / 2 * sz;
+  g.fillStyle = '#d9b47a'; g.fillRect(cx0, cz0, 9 * sx, 18 * sz);
+  for (let x = cx0; x < cx0 + 9 * sx; x += 6) {
+    const s = (R() - 0.5) * 18;
+    g.fillStyle = `rgb(${217 + s | 0},${180 + s * 0.85 | 0},${122 + s * 0.6 | 0})`; g.fillRect(x, cz0, 5, 18 * sz);
+  }
+  g.strokeStyle = '#f4f2ec'; g.lineWidth = 3;
+  g.strokeRect(cx0, cz0, 9 * sx, 18 * sz);
+  const mid = H / 2;
+  g.beginPath(); g.moveTo(cx0, mid); g.lineTo(cx0 + 9 * sx, mid);
+  for (const s of [-1, 1]) { g.moveTo(cx0, mid + s * 3 * sz); g.lineTo(cx0 + 9 * sx, mid + s * 3 * sz); }
+  g.stroke();
+  g.fillStyle = '#cfb991'; g.font = 'bold 150px Georgia, serif'; g.textAlign = 'center'; g.textBaseline = 'middle';
+  for (const x of [cx0 / 2, W - cx0 / 2]) { g.save(); g.translate(x, mid); g.rotate(-Math.PI / 2); g.scale(1, 0.62); g.fillText('PURDUE', 0, 0); g.restore(); }
+  return ct(c);
+}
+function mapleTex() {
+  const [c, g] = cnv(256, 256);
+  const R = rng(58);
+  for (let x = 0; x < 256; x += 16) {
+    const s = (R() - 0.5) * 22;
+    g.fillStyle = `rgb(${212 + s | 0},${172 + s * 0.85 | 0},${112 + s * 0.6 | 0})`; g.fillRect(x, 0, 16, 256);
+    g.fillStyle = 'rgba(110,74,34,0.18)'; g.fillRect(x + 15, 0, 1, 256);
+    const j = R() * 256; g.fillRect(x, j, 15, 1);
+  }
+  return ct(c);
+}
+function deckTex() {
+  const [c, g] = cnv(64, 64);
+  g.fillStyle = '#d9c69c'; g.fillRect(0, 0, 64, 64);
+  g.fillStyle = '#b9a477'; g.fillRect(0, 0, 64, 10);
+  g.fillStyle = '#e6d6b0'; g.fillRect(0, 30, 64, 6);
+  return ct(c);
+}
+function netTex() {
+  const [c, g] = cnv(64, 64);
+  g.clearRect(0, 0, 64, 64);
+  g.strokeStyle = 'rgba(20,20,24,0.9)'; g.lineWidth = 2;
+  for (let i = 0; i <= 64; i += 8) { g.beginPath(); g.moveTo(i, 0); g.lineTo(i, 64); g.moveTo(0, i); g.lineTo(64, i); g.stroke(); }
+  return ct(c);
+}
+function hollowayBoardTex() {
+  const [c, g] = cnv(512, 192);
+  g.fillStyle = '#0d0e12'; g.fillRect(0, 0, 512, 192);
+  g.fillStyle = '#cfb991'; g.fillRect(0, 0, 512, 8); g.fillRect(0, 184, 512, 8);
+  g.textAlign = 'center'; g.textBaseline = 'middle';
+  g.fillStyle = '#ffffff'; g.font = 'bold 30px Arial, Helvetica, sans-serif';
+  g.fillText('PURDUE   2   SET 3   1   GUEST', 256, 44);
+  g.fillStyle = '#cfb991'; g.font = 'bold 64px Georgia, serif'; g.fillText('P', 256, 108);
+  g.fillStyle = '#e8d4a2'; g.font = 'bold 24px Arial, Helvetica, sans-serif'; g.fillText('HOLLOWAY GYMNASIUM', 256, 160);
+  return ct(c);
+}
+
 export async function build(G = {}, zone = {}) {
   void zone;
   const T = G.terrain || null;
   const MACKEY_RING = data.ring;
   const concourseWorldY = T ? T.footprintBaseY(MACKEY_RING) : 0;
 
+  const noGrass = []; // team world: paved polygons the grass tufts stay off (loader `noGrass`)
   // 1) Flatten outer arena pad + SW plaza + East Atrium to concourseWorldY so exterior doors meet grade flush
   if (T && T.flattenPoly) {
     const swPlazaPad = [
@@ -230,6 +303,11 @@ export async function build(G = {}, zone = {}) {
     T.flattenPoly(BASE, concourseWorldY, 5);
     T.flattenPoly(WING, concourseWorldY, 5);
     T.flattenPoly(swPlazaPad, concourseWorldY, 5);
+    // Holloway hall + lobby floors sit at grade: sink the terrain under them so it can't z-fight the maple
+    T.flattenPoly([[-151, -756], [-121, -756], [-121, -702], [-132, -702], [-132, -714], [-151, -714]], concourseWorldY - 0.4, 0.8);
+    // East Atrium slab (world x -142..-112.6, z -701..-617) was z-fighting the flattened grade: sink it under the floor,
+    // inset 0.6 m so the blend stays under the slab and the doorways still meet grade
+    T.flattenPoly([[-141.4, -700.4], [-113.2, -700.4], [-113.2, -617.6], [-141.4, -617.6]], concourseWorldY - 0.4, 0.5);
     // 2) CRITICAL: Lower terrain inside the inner arena bowl below sunken Keady Court (-5.2 m)
     const INNER_BOWL_POLY = ngon(C[0], C[1], 30.8, 36);
     T.flattenPoly(INNER_BOWL_POLY, concourseWorldY - 5.3, 1.5);
@@ -243,18 +321,18 @@ export async function build(G = {}, zone = {}) {
   const pGlass = parallaxGlassMaterial({ name: 'mackey_parallax_glass', room: [4.2, 4.2, 5.5], lit: 0.62, seed: 55, color: 0x7c93a3 });
 
   const M = {
-    brick: std({ map: brickT, normalMap: brickN, color: 0xe2b6a4, roughness: 0.92 }),
+    brick: std({ map: brickT, normalMap: brickN, color: 0xd9ad98, roughness: 0.92 }),
     brickDark: std({ map: brickT, normalMap: brickN, color: 0xb68674, roughness: 0.94 }),
-    stone: std({ map: stoneT, color: 0xf3ead6, emissive: 0x26221c, roughness: 0.85 }),
+    stone: std({ map: stoneT, color: 0xffffff, emissive: 0x3c3830, roughness: 0.85 }), // pale cream limestone (commons-mackey-02)
     reveal: std({ color: 0xbdb3a0, roughness: 0.9 }),
     fascia: std({ color: 0xb8976f, emissive: 0x16110b, roughness: 0.65 }),
-    soffit: std({ color: 0xd8d0c2, roughness: 0.82 }),
-    dome: std({ map: seamTex({ base: '#cf9760', seam: '#8f6239', ribs: 12, seed: 7 }), color: 0xffffff, emissive: 0x26170c, roughness: 0.42, metalness: 0.32 }),
-    domeRib: std({ color: 0xbd8d5b, roughness: 0.38, metalness: 0.42 }),
+    soffit: std({ color: 0x6b665e, roughness: 0.82 }), // portico soffit reads dark in shade (commons-mackey-02)
+    dome: std({ map: seamTex({ base: '#bc9670', seam: '#8a6a48', ribs: 12, seed: 7 }), color: 0xffffff, emissive: 0x1e160e, roughness: 0.46, metalness: 0.28 }),
+    domeRib: std({ color: 0xead2ac, emissive: 0x241c12, roughness: 0.35, metalness: 0.35 }),
     arc: std({ color: 0x4a4641, roughness: 0.95 }),
     lamp: new MeshStandardMaterial({ color: 0xffffff, emissive: 0xfff5dc, emissiveIntensity: 2.0, roughness: 0.3, side: DoubleSide }),
-    slot: std({ map: louverSlotTex(), roughness: 0.55, metalness: 0.2 }),
-    doorFrame: std({ color: 0xebeae4, roughness: 0.4, metalness: 0.35 }),
+    slot: std({ map: louverSlotTex(), color: 0xb8c0c8, roughness: 0.9, metalness: 0, envMapIntensity: 0.15 }), // matte-ish so the SW sun doesn't wash the slits white
+    doorFrame: std({ color: 0x5a5d61, roughness: 0.45, metalness: 0.4 }), // dark anodised frames (commons-mackey-02)
     curtain: pGlass,
     clearGlass,
     gravel: std({ color: 0x938f87, roughness: 1 }),
@@ -264,12 +342,17 @@ export async function build(G = {}, zone = {}) {
     metal: std({ color: 0xbcc0c4, roughness: 0.42, metalness: 0.6 }),
     gold: std({ color: 0xcfb991, roughness: 0.48, metalness: 0.25 }),
     mech: std({ color: 0xa6a6a2, roughness: 0.7 }),
-    swSign: std({ map: swSignTex(), roughness: 0.65 }),
+    swSign: std({ map: swSignTex(), roughness: 0.55, metalness: 0.3, alphaTest: 0.35 }),
     swHeader: std({ map: swHeaderTex(), roughness: 0.55 }),
     pylon: std({ map: pylonTex(), roughness: 0.6 }),
     motionP: std({ map: motionPTex({ louvers: true }), roughness: 0.45, metalness: 0.35 }),
     plaqueP: std({ map: motionPTex({ bg: '#18191c', louvers: false, w: 256, h: 256 }), roughness: 0.5 }),
     plaza: std({ color: 0xd8cfc0, roughness: 0.92 }),
+    paver: std({ color: 0x8c4b3b, roughness: 0.92 }), // red brick paver band at the forecourt curb
+    trunk: std({ color: 0x5a4a3c, roughness: 0.95 }),
+    lawn: std({ map: lawnTex(), roughness: 0.95 }),
+    mulch: std({ color: 0x4a3426, roughness: 1 }),
+    leaf: std({ color: 0x5c7a34, roughness: 0.9, flatShading: true }),
   };
 
   const B = Object.fromEntries(Object.entries(M).map(([k, m]) => [k, new Buf(m)]));
@@ -278,6 +361,7 @@ export async function build(G = {}, zone = {}) {
   const near = new Group(), far = new Group();
   near.name = 'mackey-near'; far.name = 'mackey-far';
   const WB = (glass) => ({ wall: B.brick, reveal: B.reveal, glass, stone: B.stone, void: B.void });
+  const WBp = (glass) => ({ ...WB(glass), reveal: B.brickDark }); // portico recesses: shaded brick returns
 
   // ============================================================================
   // PART 1: 360° EXTERIOR (DRUM + 3D RIBBED DOME + SW PORTICO + EAST WING + NE MOTION-P TOWER)
@@ -291,20 +375,18 @@ export async function build(G = {}, zone = {}) {
     const y0 = Math.min(...[a0 + 0.004, a0 + DA / 2, a1 - 0.004].map((a) => y0At(zoneAt(a))));
     const F = face(PR(RW, a0), PR(RW, a1), C), L = F.L, k = 3 / L, bay = Math.floor(i / 3), j = i % 3;
     const holes = [];
-    if (z !== 'W') {
-      // 5 vertical white louvered slot openings in recessed brick fluting channels (photo 08)
-      const slots = bay % 2 === 0 ? [-2.4, -1.2, 0, 1.2, 2.4] : [-2.0, -1.0, 0, 1.0, 2.0];
-      for (const d of slots) {
+    if (z !== 'W' && bay % 3 !== 0) {
+      // commons-mackey-02: bays run plain brick, slits, slits between the tan pilasters; each slit bay has a dense group of
+      // 7 narrow dark-glass strips from just above the base roof to ~0.9 m under the fascia soffit (spaced to clear facet joints)
+      for (const d of [-2.25, -1.5, -0.75, 0, 0.75, 1.5, 2.25]) {
         const s = d - (j - 1) * L + L / 2;
-        if (s - 0.3 < 0.05 || s + 0.3 > L - 0.05) continue;
-        holes.push({ s0: s - 0.28, s1: s + 0.28, h0: HB + 0.85, h1: HD - 2.2, d: 0.26, frame: 0 });
-        // vertical brick fluting recess continuing up to fascia soffit above each louver slot
-        fq(B.brickDark, F, s - 0.26, s + 0.26, HD - 2.2, HD - 0.05, -0.08, k);
+        if (s - 0.18 < 0.05 || s + 0.18 > L - 0.05) continue;
+        holes.push({ s0: s - 0.18, s1: s + 0.18, h0: HB + 0.1, h1: HD - 0.9, d: 0.22, frame: 0 });
       }
     }
     if (z === 'N') holes.push({ s0: L / 2 - 0.55, s1: L / 2 + 0.55, h0: 2.2, h1: 3.3, d: 0.22, frame: 0.1 });
-    wallHoles(WB(B.slot), F, 0, L, y0, HD, holes, { k });
-    if (z !== 'W') fband(B.stone, F, 0, L, HB + 0.55, HB + 0.88, 0, 0.1, 1 / 2.7);
+    wallHoles({ ...WB(B.slot), reveal: B.brickDark }, F, 0, L, y0, HD, holes, { k });
+    if (z !== 'W' && bay % 3 === 0) fband(B.stone, F, 0, L, HB + 0.55, HB + 0.88, 0, 0.1, 1 / 2.7);
     if (z === 'N') {
       fband(B.stone, F, 0, L, -1.5, 0.9, 0, 0.1, 1 / 2.7);
       fband(B.stone, F, 0, L, HB - 0.35, HB, 0, 0.9, 1 / 2.7);
@@ -332,7 +414,7 @@ export async function build(G = {}, zone = {}) {
     obox(B.stone, PR(RW + 0.24, a), [-Math.sin(a), Math.cos(a)], 0.56, 0.34, y0, HD, 1 / 2.7);
   }
 
-  // ---------- 1B. Fascia Ring, Soffit, Dome Shell & 72 TRUE 3D Extruded Radial Exterior Dome Ribs ----------
+  // ---------- 1B. Fascia Ring, Soffit, Dome Shell & 96 TRUE 3D Extruded Radial Exterior Dome Ribs ----------
   lathe(B.soffit, C[0], C[1], [[RW - 0.3, HD], [RF, HD]], 96);
   lathe(B.fascia, C[0], C[1], [[RF, HD], [RF, HF]], 96, { ku: 24, kv: 0.3 });
   lathe(B.fascia, C[0], C[1], [[RF, HF], [RF - 0.45, HF]], 96);
@@ -340,17 +422,17 @@ export async function build(G = {}, zone = {}) {
   lathe(B.dark, C[0], C[1], [[RF - 0.45, HF], [RF - 0.3, HF + 0.35]], 96);
   const domeRadii = [47.3, 46.5, 45.2, 43.2, 40.5, 37.0, 32.5, 27.0, 21.0, 14.5, 8.5, 2.5];
   lathe(B.dome, C[0], C[1], domeRadii.map((r) => [r, domeExtY(r)]), 96, { ku: 36, kv: 0.25 });
-  // 72 crisp 3D standing-seam radial ribs converging to the central oculus ring
+  // 96 light standing-seam radial ribs (they read as fine pale lines on the tan dome in commons-mackey-02) converging to the central oculus ring
   const ribRadii = [47.1, 43.5, 38.0, 31.0, 23.0, 14.5, 6.5, 2.7];
-  for (let i = 0; i < 72; i++) {
-    const a = (i / 72) * Math.PI * 2;
+  for (let i = 0; i < 96; i++) {
+    const a = (i / 96) * Math.PI * 2;
     for (let s = 0; s + 1 < ribRadii.length; s++) {
       const rA = ribRadii[s], rB = ribRadii[s + 1];
       beam(B.domeRib, P3(rA, a, domeExtY(rA) + 0.14), P3(rB, a, domeExtY(rB) + 0.14), 0.16, 0.26);
     }
   }
-  cylY(B.metal, C[0], C[1], 2.75, domeExtY(2.75) - 0.05, APEX + 0.65, 24, 2.4);
-  cylY(B.metal, C[0], C[1], 0.65, APEX + 0.65, APEX + 1.05, 10, 0.4);
+  cylY(B.metal, C[0], C[1], 2.75, domeExtY(2.75) - 0.05, DOME_TOP + 0.4, 24, 2.4);
+  cylY(B.metal, C[0], C[1], 0.65, DOME_TOP + 0.4, DOME_TOP + 0.8, 10, 0.4);
 
   // ---------- 1C. Lower Concourse Base Wrap & Hero Morgan & Kate Burke Southwest Main Entrance ----------
   fillPoly(B.gravel, BASE, HB - 0.35, 0.25);
@@ -408,6 +490,9 @@ export async function build(G = {}, zone = {}) {
     }
   };
 
+  const PO = 2.8; // SW portico canopy projection beyond the base wall (commons-mackey-02)
+  let plazaPoly = null; // SW plaza paving (world [x,z]); also cleared of world trees
+  const extColliders = []; // world [[x,z]..] polys, y0, y1 -> K.collide once the interior kit exists
   for (let i = 0; i < 23; i++) {
     const a = E[i], b = E[i + 1], F = edgeFace(a, b, BASE), L = F.L;
     if (L < 0.2) continue;
@@ -416,7 +501,7 @@ export async function build(G = {}, zone = {}) {
     if (i === 13) {
       // SW Portico Bay 1 (left 7-leaf bank, open walk-in center)
       holes.push({ s0: 0.75, s1: L - 0.75, h0: 0, h1: 4.38, d: 3.4, frame: 0, open: true });
-      wallHoles(WB(glass), F, 0, L, 0, HB, holes, { k });
+      wallHoles(WBp(glass), F, 0, L, 0, HB, holes, { k });
       baseBands(F, L, HB, true);
       fband(B.stone, F, 0, 0.82, -1.2, 1.1, 0, 0.12, 1 / 2.7);
       fband(B.stone, F, L - 0.82, L, -1.2, 1.1, 0, 0.12, 1 / 2.7);
@@ -427,7 +512,7 @@ export async function build(G = {}, zone = {}) {
     } else if (i === 14) {
       // SW Portico Bay 2 (center hero entrance with 2-line sign + 6-leaf door bank + open walk-in center!)
       holes.push({ s0: 0.7, s1: L - 0.7, h0: 0, h1: 4.38, d: 4.0, frame: 0, open: true });
-      wallHoles(WB(glass), F, 0, L, 0, HB, holes, { k });
+      wallHoles(WBp(glass), F, 0, L, 0, HB, holes, { k });
       baseBands(F, L, HB, true);
       // Brick piers with limestone bases, necking band at y = 4.5 m, and vertical LED sconces!
       for (const [ps0, ps1, sx] of [[0, 0.75, 0.38], [L - 0.75, L, L - 0.38]]) {
@@ -435,14 +520,14 @@ export async function build(G = {}, zone = {}) {
         fband(B.stone, F, ps0, ps1, 4.42, 4.68, 0, 0.14, 1 / 2.7);
         fband(B.lamp, F, sx - 0.08, sx + 0.08, 1.65, 3.65, 0.06, 0.17, 1);
       }
-      // Two-line hero exterior sign: MACKEY ARENA / MORGAN & KATE BURKE SOUTHWEST ENTRANCE
-      fq(B.swSign, F, 0.55, L - 0.55, 4.65, 6.28, 0.08, 1, [[0, 0], [1, 0], [1, 1], [0, 1]]);
+      // Two-line hero exterior sign on the projecting canopy fascia: MACKEY ARENA / MORGAN & KATE BURKE SOUTHWEST ENTRANCE
+      fq(B.swSign, F, 0.55, L - 0.55, 4.95, 6.58, PO + 0.14, 1, [[0, 0], [1, 0], [1, 1], [0, 1]]);
       buildSwDoorBank(F, 0.78, L - 0.78, 3.9, 6, true);
       fledge(B.plaza, F, 0, L, 0.02, -4.8, 0.2, 0.5);
     } else if (i === 15) {
       // SW Portico Bay 3 (narrower right entry bay + open center double doors)
       holes.push({ s0: 0.45, s1: L - 0.45, h0: 0, h1: 4.38, d: 3.4, frame: 0, open: true });
-      wallHoles(WB(glass), F, 0, L, 0, HB, holes, { k });
+      wallHoles(WBp(glass), F, 0, L, 0, HB, holes, { k });
       baseBands(F, L, HB, true);
       fband(B.stone, F, L - 0.55, L, -1.2, 1.15, 0, 0.14, 1 / 2.7);
       fband(B.lamp, F, L - 0.34, L - 0.18, 1.65, 3.65, 0.06, 0.17, 1);
@@ -453,29 +538,67 @@ export async function build(G = {}, zone = {}) {
         // West curved concourse egress black double doors with Motion-P plaques (photo 06)
         holes.push({ s0: L / 2 - 1.0, s1: L / 2 + 1.0, h0: 0, h1: 2.55, d: 0.3, frame: 0.12, sill: false, glass: false });
         fq(B.plaqueP, F, L / 2 - 0.55, L / 2 + 0.55, 2.85, 3.85, 0.06, 1, [[0, 0], [1, 0], [1, 1], [0, 1]]);
-      } else if (i >= 17 && L > 5) {
+      } else if ((i >= 17 || i <= 6) && L > 5) { // window rhythm on the long west/north-west base walls too
         for (let s = 2.0; s + 1.6 < L - 1; s += 4.4) holes.push({ s0: s, s1: s + 1.6, h0: 1.35, h1: 4.05, d: 0.22, frame: 0.12 });
       }
       wallHoles(WB(glass), F, 0, L, 0, HB, holes, { k });
       baseBands(F, L, HB, false);
     }
   }
+  // SW portico canopy: a flat brick-faced canopy projecting PO m over the recessed door banks, carried on brick piers
+  // with limestone bases at each bay joint, deep dark soffit with downlights, limestone bands and coping (commons-mackey-02)
+  for (let i = 13; i <= 15; i++) {
+    const F = edgeFace(E[i], E[i + 1], BASE), L = F.L, k = kFor(L), yT = HB + 0.3;
+    fband(B.brick, F, 0, L, 4.4, yT, 0, PO, k);
+    fledge(B.soffit, F, 0, L, 4.37, 0, PO - 0.02, 0.5);
+    for (let m = 0; m < Math.max(1, Math.round(L / 3)); m++) {
+      const sp = (L * (m + 0.5)) / Math.max(1, Math.round(L / 3));
+      fledge(B.lamp, F, sp - 0.2, sp + 0.2, 4.35, PO * 0.5 - 0.2, PO * 0.5 + 0.2, 1);
+    }
+    fband(B.stone, F, -0.02, L + 0.02, 4.4, 4.72, PO, PO + 0.1, 1 / 2.7);
+    fband(B.stone, F, -0.02, L + 0.02, yT - 0.45, yT, PO - 0.05, PO + 0.18, 1 / 2.7);
+    fledge(B.gravel, F, 0, L, yT + 0.01, 0, PO - 0.05, 0.25);
+    if (i !== 14) for (const py of [5.25, 6.1]) fband(B.stone, F, 0, L, py, py + 0.11, PO, PO + 0.05, 1 / 2.7);
+    const piers = i === 15 ? [0, L] : [0];
+    for (const s of piers) {
+      const p = F.P(s, 0, PO - 0.45), c = [p[0], p[2]], u = [F.du, F.dv];
+      obox(B.brick, c, u, 0.48, 0.45, -1.2, 4.4, kFor(1));
+      obox(B.stone, c, u, 0.54, 0.51, -1.2, 1.05, 1 / 2.7);
+      obox(B.stone, c, u, 0.52, 0.49, 4.1, 4.4, 1 / 2.7);
+      fq(B.lamp, F, s - 0.07, s + 0.07, 1.7, 3.6, PO + 0.01, 1);
+      const w = [[-0.5, -0.47], [0.5, -0.47], [0.5, 0.47], [-0.5, 0.47]].map(([a, b]) => [c[0] + u[0] * a + F.n[0] * b, c[1] + u[1] * a + F.n[1] * b]);
+      extColliders.push([w, -0.5, 4.4]);
+    }
+  }
   // 8 black cylindrical steel security bollards in front of SW Portico (photo 07) + SW plaza paving + bike racks
   {
-    const F = edgeFace(E[13], E[16], BASE);
-    const plazaPoly = [
+    // chord across the convex portico arc: edgeFace would flip it inward, so orient straight off the arena centre
+    const F = face(E[13], E[16], C);
+    plazaPoly = [
       F.P(-3.5, 0, 0.1).filter((_, k) => k !== 1),
       F.P(F.L + 3.5, 0, 0.1).filter((_, k) => k !== 1),
-      F.P(F.L + 5.5, 0, 12.5).filter((_, k) => k !== 1),
-      F.P(-5.5, 0, 12.5).filter((_, k) => k !== 1),
+      F.P(F.L + 7, 0, 17).filter((_, k) => k !== 1),
+      F.P(-7, 0, 17).filter((_, k) => k !== 1),
     ];
-    fillPoly(B.plaza, plazaPoly, 0.015, 0.25);
+    fillPoly(B.plaza, plazaPoly, 0.05, 0.25);
+    noGrass.push(plazaPoly); // team world
+    // commons-mackey-02: a deep open paved forecourt; the eight black bollards stand in one straight row along its street
+    // edge, from the left canopy pier to past the right end of the canopy, behind a red paver band at the curb
     for (let m = 0; m < 8; m++) {
-      const s = 0.5 + (m / 7) * (F.L - 1.0);
-      const curve = Math.sin((m / 7) * Math.PI) * 1.4;
-      const p = F.P(s, 0, 8.2 + curve);
+      const s = 0.2 * F.L + (m / 7) * (0.68 * F.L);
+      const p = F.P(s, 0, 15.6);
       cylY(B.dark, p[0], p[2], 0.11, 0, 1.08, 10, 0.105);
       cylY(B.metal, p[0], p[2], 0.115, 1.08, 1.14, 10, 0.08);
+      extColliders.push([[[p[0] - 0.13, p[2] - 0.13], [p[0] + 0.13, p[2] - 0.13], [p[0] + 0.13, p[2] + 0.13], [p[0] - 0.13, p[2] + 0.13]], -0.5, 1.1]);
+    }
+    {
+      const ring = (s0, s1, o0, o1) => [F.P(s0, 0, o0), F.P(s1, 0, o0), F.P(s1, 0, o1), F.P(s0, 0, o1)].map((p) => [p[0], p[2]]);
+      fillPoly(B.paver, ring(-1, F.L + 4, 16.3, 16.8), 0.08, 0.5);
+      // two dark granite planter cubes beside the left canopy pier
+      for (const s of [-1.2, 0.3]) {
+        const p = F.P(s, 0, 5.2), u = [F.du, F.dv];
+        obox(B.dark, [p[0], p[2]], u, 0.6, 0.45, 0, 0.62, 1);
+      }
     }
     // U-loop bike racks along west concourse walk (photo 07)
     for (let m = 0; m < 5; m++) {
@@ -484,6 +607,38 @@ export async function build(G = {}, zone = {}) {
       cylY(B.dark, p[0] + 0.25, p[2], 0.03, 0, 0.78, 6);
       beam(B.dark, [p[0] - 0.25, 0.78, p[2]], [p[0] + 0.25, 0.78, p[2]], 0.055);
     }
+    const clearOf = (x, z, r) => [[0, 0], [r, 0], [-r, 0], [0, r], [0, -r]].every(([dx, dz]) => !inPoly(x + dx, z + dz, BASE) && !inPoly(x + dx, z + dz, WING));
+    // second rack row along the base wall east of the portico (commons-mackey-02 shows bikes both sides)
+    for (let m = 0; m < 6; m++) {
+      const s = F.L + 1.2 + m * 1.1;
+      const p = F.P(s, 0, 3.2);
+      if (!clearOf(p[0], p[2], 0.8)) continue;
+      const q0 = F.P(s, 0, 2.7), q1 = F.P(s, 0, 3.7);
+      cylY(B.dark, q0[0], q0[2], 0.03, 0, 0.78, 6);
+      cylY(B.dark, q1[0], q1[2], 0.03, 0, 0.78, 6);
+      beam(B.dark, [q0[0], 0.78, q0[2]], [q1[0], 0.78, q1[2]], 0.055);
+    }
+    // mown grass beds with a mulch edge and stone curbs flanking the forecourt (commons-mackey-02): a long one in front of the
+    // base wall west of the plaza, a second east of it behind the last bollards
+    for (const [sa, sb, oa, ob] of [[-12, -2.2, 6.6, 16.9], [0.93 * F.L, F.L + 8, 9, 15.25]]) {
+      const ring = (s0, s1, o0, o1) => [F.P(s0, 0, o0), F.P(s1, 0, o0), F.P(s1, 0, o1), F.P(s0, 0, o1)].map((p) => [p[0], p[2]]);
+      fillPoly(B.mulch, ring(sa, sb, oa, ob), 0.08, 0.5);
+      fillPoly(B.lawn, ring(sa + 0.4, sb - 0.4, oa + 0.4, ob - 0.3), 0.1, 0.25);
+      for (const [s0, s1, o0, o1] of [[sa, sb, oa - 0.15, oa], [sa, sb, ob, ob + 0.15], [sa - 0.15, sa, oa - 0.15, ob + 0.15], [sb, sb + 0.15, oa - 0.15, ob + 0.15]]) fillPoly(B.stone, ring(s0, s1, o0, o1), 0.13, 1 / 2.7);
+    }
+    // young street trees: the big sapling in the west bed, two by the bike racks, two east; the shared walk-tree species
+    // (small ornamental pears, forced in leaf) so they match the campus trees instead of low-poly balls
+    const young = [];
+    for (const [s, o, sc] of [[-6.8, 12.2, 0.95], [-14, 6.2, 0.8], [-19.5, 5.2, 0.75], [F.L + 6.5, 12, 0.9], [F.L + 12, 10, 0.85]]) {
+      const p = F.P(s, 0, o);
+      if (!clearOf(p[0], p[2], 2)) continue;
+      young.push({ x: p[0], z: p[2], y: 0, sp: 'pear', scale: sc });
+      extColliders.push([[[p[0] - 0.15, p[2] - 0.15], [p[0] + 0.15, p[2] - 0.15], [p[0] + 0.15, p[2] + 0.15], [p[0] - 0.15, p[2] + 0.15]], -0.5, 3]);
+    }
+    const tg = buildWalkTrees({ trees: young });
+    tg.name = 'mackey-young-trees'; extGroup.add(tg);
+    const pump = new Mesh(new BoxGeometry(0.01, 0.01, 0.01), new MeshBasicMaterial({ colorWrite: false, depthWrite: false }));
+    pump.frustumCulled = false; pump.onBeforeRender = (r, sc, camera) => tg.update(camera); extGroup.add(pump);
   }
 
   // ---------- 1D. East Wing (2-storey brick/limestone, open walk-in colonnade & pavilion, NE 3-storey Motion-P Tower, North Rotunda) ----------
@@ -661,14 +816,14 @@ export async function build(G = {}, zone = {}) {
   // ---------- Far LOD ----------
   const FM = {
     brick: std({ color: 0x7e4636, roughness: 1 }), fascia: std({ color: 0xc8a57a, roughness: 0.8 }),
-    dome: std({ color: 0xd69a62, roughness: 0.6 }), roof: std({ color: 0xcac8c2, roughness: 1 }),
+    dome: std({ color: 0xc6a07a, roughness: 0.6 }), roof: std({ color: 0xcac8c2, roughness: 1 }),
     glass: std({ color: 0x5f7684, roughness: 0.3 }),
   };
   const FB = Object.fromEntries(Object.entries(FM).map(([k, m]) => [k, new Buf(m)]));
   cylY(FB.brick, C[0], C[1], RW, 0, HD, 32, RW, false);
   lathe(FB.fascia, C[0], C[1], [[RW, HD], [RF, HD]], 32);
   lathe(FB.fascia, C[0], C[1], [[RF, HD], [RF, HF]], 32);
-  lathe(FB.dome, C[0], C[1], [[RF, HF], [44, domeExtY(44)], [33, domeExtY(33)], [14, domeExtY(14)], [0, APEX + 0.5]], 32);
+  lathe(FB.dome, C[0], C[1], [[RF, HF], [44, domeExtY(44)], [33, domeExtY(33)], [14, domeExtY(14)], [0, DOME_TOP + 0.3]], 32);
   prism(FB.brick, BASE, 0, HB, 1, false); fillPoly(FB.roof, BASE, HB, 1);
   prism(FB.brick, WING, 0, HW, 1, false); fillPoly(FB.roof, WING, HW, 1);
   for (let i = 43; i <= 55; i++) { const F = edgeFace(E[i], E[i + 1], WING); fq(FB.glass, F, 0, F.L, 0.6, HW - 1, 0.03); }
@@ -706,6 +861,23 @@ export async function build(G = {}, zone = {}) {
       bannerA: std({ map: bannerTex('BIG TEN', 'CHAMPIONS'), roughness: 0.75 }),
       bannerB: std({ map: bannerTex('1969', 'FINAL FOUR'), roughness: 0.75 }),
       glass: clearGlass,
+      // Holloway Gymnasium
+      holloCourt: std({ map: hollowayCourtTex(), roughness: 0.3 }),
+      maple: std({ map: mapleTex(), roughness: 0.3 }),
+      truss: std({ color: 0xcdb98e, roughness: 0.7, metalness: 0.1 }),
+      deck: std({ map: deckTex(), roughness: 0.8 }),
+      wainGold: std({ color: 0xc9a86c, roughness: 0.8 }),
+      bandBlack: std({ color: 0x17181b, roughness: 0.75 }),
+      duct: std({ color: 0xb8bcc0, roughness: 0.4, metalness: 0.6 }),
+      net: new MeshStandardMaterial({ map: netTex(), transparent: true, alphaTest: 0.3, side: DoubleSide, roughness: 0.9 }),
+      holloBoard: new MeshStandardMaterial({ map: hollowayBoardTex(), emissive: 0xffffff, emissiveMap: hollowayBoardTex(), emissiveIntensity: 0.9, roughness: 0.3, side: DoubleSide }),
+      holloSign: new MeshStandardMaterial({ map: concourseSignTex('HOLLOWAY GYMNASIUM'), emissive: 0x443a24, emissiveIntensity: 0.5, roughness: 0.5, side: DoubleSide }),
+      hb1: std({ map: bannerTex('NCAA', '2022'), roughness: 0.75 }),
+      hb2: std({ map: bannerTex('NCAA', '2023'), roughness: 0.75 }),
+      hb3: std({ map: bannerTex('16', 'ATKINSON'), roughness: 0.75 }),
+      hb4: std({ map: bannerTex('20', 'CLEVELAND'), roughness: 0.75 }),
+      hb5: std({ map: bannerTex('B1G', 'VOLLEYBALL'), roughness: 0.75 }),
+      lamp: new MeshStandardMaterial({ color: 0xffffff, emissive: 0xfff4e2, emissiveIntensity: 2.2, roughness: 0.4 }),
     },
   });
 
@@ -893,6 +1065,7 @@ export async function build(G = {}, zone = {}) {
   }
   // East Pavilion Atrium slab (world x in [-142, -112], z in [-702, -616] -> local x in [36, 66], z in [-31, 55], includes (-135, -640)!)
   K.slab({ x0: 36.0, z0: -30.0, x1: 65.5, z1: 54.0 }, 0, { thick: 0.35, mat: 'floor', soffit: 'ceiling', edge: 'trim' });
+  noGrass.push([[-142, -701], [-112.6, -701], [-112.6, -617], [-142, -617]]); // team world
   K.light(52, 8.5, 16, { color: 0xfff4e0, intensity: 16, distance: 26 });
   K.light(52, 8.5, -10, { color: 0xfff4e0, intensity: 16, distance: 26 });
 
@@ -930,7 +1103,151 @@ export async function build(G = {}, zone = {}) {
   }
   // Close north end of East Pavilion Atrium at z = -702 (separating from non-enterable North Practice Wing / Rotunda)
   const northWingPoly = [...E.slice(39, 68), [-161, -702], [-116.5, -702]];
-  K.collide(northWingPoly.map(toLoc), -2, HW, { surface: 'concrete' });
+  // ---------- 2E. Holloway Gymnasium (volleyball, ps-holloway-p00) in the north wing, reached from the East Atrium ----------
+  // hall world x -151..-121, z -756..-714; lobby world x -132..-121, z -714..-702. The rest of the north wing stays solid:
+  // northWingPoly clipped to the boxes around the hall and the lobby.
+  {
+    const clipHalf = (poly, f) => {
+      const out = [];
+      for (let i = 0; i < poly.length; i++) {
+        const a = poly[i], b = poly[(i + 1) % poly.length], fa = f(a), fb = f(b);
+        if (fa >= 0) out.push(a);
+        if ((fa >= 0) !== (fb >= 0)) { const t = fa / (fa - fb); out.push([a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t]); }
+      }
+      return out;
+    };
+    const clipBox = (poly, x0, x1, z0, z1) => [(p) => p[0] - x0, (p) => x1 - p[0], (p) => p[1] - z0, (p) => z1 - p[1]].reduce(clipHalf, poly);
+    const BIG = 1e4;
+    for (const piece of [
+      clipBox(northWingPoly, -BIG, BIG, -BIG, -756),
+      clipBox(northWingPoly, -BIG, -151, -756, -714),
+      clipBox(northWingPoly, -121, BIG, -756, -714),
+      clipBox(northWingPoly, -BIG, -132, -714, BIG),
+      clipBox(northWingPoly, -121, BIG, -714, BIG),
+    ]) if (piece.length >= 3) K.collide(piece.map(toLoc), -2, HW, { surface: 'concrete' });
+  }
+  {
+    const HX0 = -151 - C[0], HX1 = -121 - C[0], HZ0 = -756 - C[1], HZ1 = -714 - C[1]; // local hall rect
+    const LX0 = -132 - C[0], LZ0 = HZ1, LZ1 = -30.0; // lobby to the atrium slab
+    const HH = 11.3, LH = 4.6;
+    const hall = { x0: HX0, z0: HZ0, x1: HX1, z1: HZ1 };
+    // floors: maple everywhere, the volleyball surround on top
+    noGrass.push([[-151, -756], [-121, -756], [-121, -702], [-132, -702], [-132, -714], [-151, -714]]); // team world
+    K.slab(hall, 0, { thick: 0.3, mat: 'maple', soffit: 'dark', edge: 'trim', surface: 'wood' });
+    K.slab({ x0: LX0, z0: LZ0, x1: HX1, z1: LZ1 }, 0, { thick: 0.3, mat: 'floor', soffit: 'dark', edge: 'trim' });
+    const XB = HX1 - 10.4; // bleacher front (13 rows x 0.8 m rising east to the wall)
+    const CX = XB - 1.5 - 8, CZ = (HZ0 + HZ1) / 2; // surround centre
+    {
+      const x0 = CX - 8, x1 = CX + 8, z0 = CZ - 15, z1 = CZ + 15, y = 0.006;
+      K.buf('holloCourt').q([x0, y, z0], [x0, y, z1], [x1, y, z1], [x1, y, z0], 1, 1, [[0, 1], [0, 0], [1, 0], [1, 1]]);
+    }
+    // walls: white block, gold wainscot on the end and west walls, black band (photo), door to the lobby in the south wall
+    const doorU = (LX0 + HX1) / 2 - HX0;
+    K.wallWithOpenings([HX0, HZ1], [HX1, HZ1], { y1: HH, thick: 0.3, doors: [{ u: doorU, width: 6, y1: 3.6 }] });
+    K.wallWithOpenings([HX0, HZ0], [HX1, HZ0], { y1: HH, thick: 0.3 });
+    K.wallWithOpenings([HX0, HZ0], [HX0, HZ1], { y1: HH, thick: 0.3 });
+    K.wallWithOpenings([HX1, HZ0], [HX1, HZ1], { y1: HH, thick: 0.3 });
+    const Bwg = K.buf('wainGold'), Bbk = K.buf('bandBlack');
+    const inset = 0.17, Lx = HX1 - HX0, Lz = HZ1 - HZ0;
+    for (const [z, s] of [[HZ0 + inset, 1], [HZ1 - inset, -1]]) {
+      void s;
+      if (z > CZ) {
+        // south wall: wainscot either side of the door
+        const d0 = HX0 + doorU - 3.05, d1 = HX0 + doorU + 3.05;
+        K.box(Bwg, (HX0 + d0) / 2, 1.5, z, d0 - HX0, 3.0, 0.04);
+        K.box(Bwg, (d1 + HX1) / 2, 1.5, z, HX1 - d1, 3.0, 0.04);
+        K.box(Bbk, (HX0 + d0) / 2, 3.3, z, d0 - HX0, 0.6, 0.04);
+        K.box(Bbk, (d1 + HX1) / 2, 3.3, z, HX1 - d1, 0.6, 0.04);
+        K.box(Bbk, (HX0 + HX1) / 2, 4.3, z, Lx, 1.4, 0.04);
+      } else {
+        K.box(Bwg, (HX0 + HX1) / 2, 1.5, z, Lx, 3.0, 0.04);
+        K.box(Bbk, (HX0 + HX1) / 2, 4.6, z, Lx, 3.2, 0.04); // board + photo panel band
+      }
+    }
+    K.box(Bwg, HX0 + inset, 1.5, CZ, 0.04, 3.0, Lz);
+    K.box(Bbk, HX0 + inset, 3.6, CZ, 0.04, 1.2, Lz);
+    K.box(Bbk, HX1 - inset, 6.4, CZ, 0.04, 1.2, Lz); // band over the bleachers
+    // ceiling: tan corrugated deck on tan Warren trusses spanning east-west, two silver supply ducts, lamp rows
+    K.buf('deck').q([HX0, HH, HZ0], [HX1, HH, HZ0], [HX1, HH, HZ1], [HX0, HH, HZ1], 1, 1, [[0, 0], [0, Lx / 0.3], [Lz / 0.3, Lx / 0.3], [Lz / 0.3, 0]]);
+    K.trussBay(hall, HH - 2.0, { depth: 1.8, spacing: 6, mat: 'truss', member: 0.16 });
+    const Bdu = K.buf('duct'), Blp = K.buf('lamp');
+    for (const dx of [CX - 4, CX + 9]) K.box(Bdu, dx, HH - 2.6, CZ, 0.9, 0.9, Lz - 0.6);
+    for (let i = 0; i < 4; i++) for (let j = 0; j < 7; j++) {
+      const lx = HX0 + 4 + i * ((Lx - 8) / 3), lz = HZ0 + 3 + j * ((Lz - 6) / 6);
+      K.box(Blp, lx, HH - 2.15, lz, 1.2, 0.12, 0.5);
+    }
+    for (const [lx, lz] of [[CX - 6, CZ - 9], [CX + 6, CZ - 9], [CX - 6, CZ + 9], [CX + 6, CZ + 9]]) K.light(lx, HH - 3, lz, { color: 0xfff6e6, intensity: 30, distance: 30, decay: 1.3 });
+    // telescoping bleachers on the east wall: 13 rows x 0.42 m, two aisle stairs
+    const Bdr = K.buf('dark'), Bsp = K.buf('steel');
+    const segs = [[HZ0 + 4.7, CZ - 6.7], [CZ - 5.5, CZ + 6.7], [CZ + 7.9, HZ1 - 4.7]];
+    for (const [z0, z1] of segs) {
+      for (let r = 0; r < 13; r++) {
+        const xa = XB + r * 0.8, xb = xa + 0.8, top = (r + 1) * 0.42;
+        K.box(Bdr, (xa + xb) / 2, top / 2, (z0 + z1) / 2, 0.8, top, z1 - z0);
+        K.box(Bsp, xa + 0.22, top + 0.42, (z0 + z1) / 2, 0.32, 0.05, z1 - z0 - 0.1); // bench plank
+        K.box(Bsp, xa + 0.22, top + 0.2, (z0 + z1) / 2, 0.06, 0.4, z1 - z0 - 0.1);
+        K.collide([[xa, z0], [xb, z0], [xb, z1], [xa, z1]], 0, top, { surface: 'wood', noNav: true });
+      }
+      K.beam(Bsp, [HX1 - 0.4, 5.46 + 1.0, z0], [HX1 - 0.4, 5.46 + 1.0, z1], 0.06);
+    }
+    for (const az of [CZ - 6.1, CZ + 7.3]) {
+      K.stairs({ x: XB, z: az, dir: [1, 0], width: 1.2, y0: 0, rise: 5.46, tread: 0.4, maxStep: 0.21, rails: false, mat: 'steel', riserMat: 'dark', stringerMat: 'dark', surface: 'wood' });
+    }
+    // net, posts, antennas, referee stand, team chairs along the west sideline
+    {
+      const nx0 = CX - 4.75, nx1 = CX + 4.75;
+      K.buf('net').q([nx0, 1.43, CZ], [nx1, 1.43, CZ], [nx1, 2.43, CZ], [nx0, 2.43, CZ], 1, 1, [[0, 0], [9.5 * 1.25, 0], [9.5 * 1.25, 1.25], [0, 1.25]]);
+      K.box(K.buf('paint'), CX, 2.4, CZ, 9.5, 0.07, 0.02);
+      for (const px of [CX - 5.5, CX + 5.5]) {
+        K.box(Bsp, px, 1.3, CZ, 0.12, 2.6, 0.12);
+        K.box(Bdr, px, 0.6, CZ, 0.3, 1.2, 0.3); // padding
+        K.collide([[px - 0.2, CZ - 0.2], [px + 0.2, CZ - 0.2], [px + 0.2, CZ + 0.2], [px - 0.2, CZ + 0.2]], 0, 2.6, { noNav: true });
+      }
+      for (const ax of [CX - 4.5, CX + 4.5]) K.box(K.buf('orange'), ax, 2.83, CZ, 0.03, 0.8, 0.03);
+      const rx = CX - 6.1; // referee stand
+      K.box(Bsp, rx, 0.9, CZ, 0.7, 1.8, 0.7);
+      K.box(Bdr, rx, 1.85, CZ, 0.8, 0.1, 0.8);
+      K.collide([[rx - 0.4, CZ - 0.4], [rx + 0.4, CZ - 0.4], [rx + 0.4, CZ + 0.4], [rx - 0.4, CZ + 0.4]], 0, 1.9, { noNav: true });
+      for (let m = 0; m < 14; m++) {
+        const z = CZ + (m < 7 ? -3 - m * 0.7 : 3 + (m - 7) * 0.7);
+        K.box(Bdr, CX - 9.0, 0.45, z, 0.45, 0.06, 0.45);
+        K.box(Bdr, CX - 9.2, 0.7, z, 0.06, 0.5, 0.45);
+      }
+    }
+    // north end: video board on the black band between player panels (photo), banners above the bleachers
+    {
+      const z = HZ0 + inset + 0.04, y0 = 3.4, y1 = 6.0;
+      K.box(Bdr, CX, (y0 + y1) / 2, z, 7.4, y1 - y0 + 0.3, 0.1);
+      K.buf('holloBoard').q([CX - 3.5, y0, z + 0.06], [CX + 3.5, y0, z + 0.06], [CX + 3.5, y1, z + 0.06], [CX - 3.5, y1, z + 0.06], 1, 1, [[0, 0], [1, 0], [1, 1], [0, 1]]);
+      const keys = ['hb5', 'hb3', 'hb4', 'hb5'];
+      [-8.6, -6.0, 6.0, 8.6].forEach((dx, i) => {
+        const x = CX + dx;
+        K.buf(keys[i]).q([x - 1.1, 3.2, z + 0.03], [x + 1.1, 3.2, z + 0.03], [x + 1.1, 6.1, z + 0.03], [x - 1.1, 6.1, z + 0.03], 1, 1, [[0, 0], [1, 0], [1, 1], [0, 1]]);
+      });
+      const bk = ['hb1', 'hb2', 'hb3', 'hb4', 'hb5'];
+      for (let m = 0; m < 12; m++) {
+        const bz = HZ0 + 3 + m * ((Lz - 6) / 11), x = HX1 - inset - 0.05;
+        K.buf(bk[m % 5]).q([x, 7.2, bz - 0.8], [x, 7.2, bz + 0.8], [x, 10.2, bz + 0.8], [x, 10.2, bz - 0.8], 1, 1, [[0, 0], [1, 0], [1, 1], [0, 1]]);
+      }
+    }
+    // lobby: walls, ceiling, sign over the hall doors and over the atrium opening
+    K.wallWithOpenings([LX0, LZ1], [LX0, LZ0], { y1: LH, thick: 0.3 });
+    K.wallWithOpenings([HX1, LZ1], [HX1, LZ0], { y1: LH, thick: 0.3 });
+    K.buf('ceiling').q([LX0, LH, LZ0], [HX1, LH, LZ0], [HX1, LH, LZ1], [LX0, LH, LZ1], 0.25, 0.25);
+    K.box(K.buf('wall'), (LX0 + HX1) / 2, (LH + HW - 0.4) / 2, LZ1, HX1 - LX0, HW - 0.4 - LH, 0.3);
+    {
+      const sx0 = HX0 + doorU - 3.6, sx1 = HX0 + doorU + 3.6, sz = HZ1 + 0.2;
+      K.buf('holloSign').q([sx0, 3.7, sz], [sx1, 3.7, sz], [sx1, 4.5, sz], [sx0, 4.5, sz], 1, 1, [[0, 0], [1, 0], [1, 1], [0, 1]]);
+      const az = LZ1 + 0.18, ax0 = LX0 + 1.2, ax1 = HX1 - 1.2;
+      K.buf('holloSign').q([ax0, 3.75, az], [ax1, 3.75, az], [ax1, 4.55, az], [ax0, 4.55, az], 1, 1, [[0, 0], [1, 0], [1, 1], [0, 1]]);
+    }
+    K.light((LX0 + HX1) / 2, LH - 0.4, (LZ0 + LZ1) / 2, { color: 0xfff3de, intensity: 12, distance: 16 });
+    K.navDisc((LX0 + HX1) / 2, (LZ0 + LZ1) / 2, 4.5);
+    K.navDisc(CX, CZ, 12);
+    K.navDisc(CX, HZ1 - 2.5, 4);
+    K.interior(hall, -0.5, HH + 0.4);
+    K.interior({ x0: LX0, z0: LZ0, x1: HX1, z1: LZ1 }, -0.5, LH + 0.2);
+  }
 
   // ---------- 2D. Iconic Interior Dome Ceiling, 48 White Radial Steel Ribs, 2 Compression Rings, Catwalk & 4-Sided Jumbotron ----------
   // Cream acoustic interior dome shell
@@ -1013,6 +1330,7 @@ export async function build(G = {}, zone = {}) {
   }
 
   // Register camera containment interiorBoxes (arena drum + SW vestibule + East Pavilion Atrium)
+  for (const [w, y0, y1] of extColliders) K.collide(w.map(([x, z]) => [x - C[0], z - C[1]]), y0, y1);
   K.interior({ x0: -46.5, z0: -46.5, x1: 46.5, z1: 46.5 }, COURT_Y - 0.5, APEX);
   K.interior({ x0: -35, z0: 42, x1: 10, z1: 58 }, -0.5, HB);
   K.interior({ x0: 36, z0: -32, x1: 66, z1: 55 }, -0.5, HW);
@@ -1028,8 +1346,10 @@ export async function build(G = {}, zone = {}) {
     id: 'mackey',
     replaces: ['way/74144839', 'way/195521218'],
     footprints: [MACKEY_RING, BASE, WING],
-    clear: [MACKEY_RING, BASE, WING],
+    // + the lawn strip between the west drive and the drum's SW base: commons-mackey-02 shows only saplings and bike racks there
+    clear: [MACKEY_RING, BASE, WING, plazaPoly, [[-221, -606], [-256, -652], [-250, -668], [-215, -640], [-205, -612]]],
     terrainAware: true,
+    noGrass,
     group,
     solids: fin.solids,
     boxes: fin.boxes,
@@ -1037,6 +1357,8 @@ export async function build(G = {}, zone = {}) {
     lights: fin.lights,
     navOpen: fin.navOpen,
     update() {},
+    // fast travel: the SW plaza on John R. Wooden Dr, facing the Burke Southwest Entrance
+    view: { x: -226, z: -590, yaw: Math.atan2(-(-200 + 226), -(-624 + 590)) },
     stats: {
       tris: extTris + fin.tris,
       extTris,

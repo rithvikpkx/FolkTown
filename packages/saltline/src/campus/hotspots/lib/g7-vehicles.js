@@ -63,9 +63,7 @@ export class Atlas {
   }
   material(extra = {}) {
     const t = this.textures();
-    const m = new MeshStandardMaterial({ map: t.map, roughnessMap: t.orm, metalnessMap: t.orm, roughness: 1, metalness: 1, emissiveMap: t.em, emissive: 0xffffff, emissiveIntensity: 1, envMapIntensity: 1.4, ...extra });
-    m.userData.campusProbe = true;
-    return m;
+    return new MeshStandardMaterial({ map: t.map, roughnessMap: t.orm, metalnessMap: t.orm, roughness: 1, metalness: 1, emissiveMap: t.em, emissive: 0xffffff, emissiveIntensity: 1, envMapIntensity: 1.4, ...extra });
   }
 }
 
@@ -226,23 +224,6 @@ export function wheelFar(E, x, y, cz, side, R, width, uvFace, uvTyre) {
     const a = P(k, z0), b = P(k + 1, z0), c = P(k + 1, z1), d = P(k, z1);
     if (side > 0) { E.tri(a, c, b, uvTyre, uvTyre, uvTyre); E.tri(a, d, c, uvTyre, uvTyre, uvTyre); E.tri(C, a, b, uvFace, uvFace, uvFace); }
     else { E.tri(a, b, c, uvTyre, uvTyre, uvTyre); E.tri(a, c, d, uvTyre, uvTyre, uvTyre); E.tri(C, b, a, uvFace, uvFace, uvFace); }
-  }
-}
-
-// Subtle grounded underbody + tire contact AO shadow patches at y = 0.012 m so parked vehicles sit planted on asphalt
-export function contactShadows(E, L, W, axles, track, tyreW, uvDark) {
-  const y = 0.012;
-  const q = (x0, z0, x1, z1) => {
-    const a = [x0, y, z0], b = [x1, y, z0], c = [x1, y, z1], d = [x0, y, z1];
-    E.tri(a, c, b, uvDark, uvDark, uvDark);
-    E.tri(a, d, c, uvDark, uvDark, uvDark);
-  };
-  q(0.28, -(W * 0.78), L - 0.28, W * 0.78);
-  for (const ax of axles) {
-    for (const s of [-1, 1]) {
-      const zOut = s * track, zIn = s * (track - tyreW - 0.06);
-      q(ax - 0.28, Math.min(zOut, zIn), ax + 0.28, Math.max(zOut, zIn));
-    }
   }
 }
 

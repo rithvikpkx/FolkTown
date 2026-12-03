@@ -1,0 +1,181 @@
+{
+ "alex-air": {
+  "h": "alexander-field",
+  "cam": "-2300,170,-1060,-2305,0,-1150",
+  "fov": 60,
+  "size": 900
+ },
+ "alex-home": {
+  "h": "alexander-field",
+  "cam": "-2360.5,5.6,-1101.5,-2300,1,-1162",
+  "fov": 75,
+  "size": 900
+ },
+ "alex-1b": {
+  "h": "alexander-field",
+  "cam": "-2296,5.8,-1103,-2350,10,-1112",
+  "fov": 70,
+  "size": 900
+ },
+ "alex-sw": {
+  "h": "alexander-field",
+  "cam": "-2398,1.7,-1060,-2368,12,-1092",
+  "fov": 70,
+  "size": 900
+ },
+ "alex-cf": {
+  "h": "alexander-field",
+  "cam": "-2290,1.7,-1200,-2345,8,-1105",
+  "fov": 70,
+  "size": 900
+ },
+ "alex-far": {
+  "h": "alexander-field",
+  "cam": "-2050,90,-900,-2305,0,-1150",
+  "fov": 45,
+  "size": 900,
+  "q": "&far=1"
+ },
+ "alex-gs": {
+  "h": "alexander-field",
+  "cam": "-2300,60,-1120,-2350,8,-1105",
+  "fov": 60,
+  "size": 900
+ },
+ "alex-p01": {
+  "h": "alexander-field",
+  "cam": "-2362,7.6,-1162,-2346,11,-1105",
+  "fov": 75,
+  "size": 900
+ },
+ "alex-p02": {
+  "h": "alexander-field",
+  "cam": "-2364,5.6,-1166,-2350,11,-1112",
+  "fov": 65,
+  "size": 900
+ },
+ "alex-p13": {
+  "h": "alexander-field",
+  "cam": "-2352,2.2,-1200,-2318,7,-1108",
+  "fov": 65,
+  "size": 900
+ },
+ "alex-p12": {
+  "h": "alexander-field",
+  "cam": "-2325,1.5,-1112,-2362,3,-1135",
+  "fov": 65,
+  "size": 900
+ },
+ "alex-p07": {
+  "h": "alexander-field",
+  "cam": "-2358.2,10,-1103.4,-2304,0,-1158",
+  "fov": 62,
+  "size": 900
+ },
+ "bitt-air": {
+  "h": "bittinger",
+  "cam": "-2205,150,-900,-2210,0,-995",
+  "fov": 60,
+  "size": 900
+ },
+ "bitt-cf": {
+  "h": "bittinger",
+  "cam": "-2190,1.7,-962,-2243,9,-1022",
+  "fov": 60,
+  "size": 900
+ },
+ "bitt-rf": {
+  "h": "bittinger",
+  "cam": "-2222,1.7,-960,-2245,9,-1020",
+  "fov": 60,
+  "size": 900
+ },
+ "bitt-3b": {
+  "h": "bittinger",
+  "cam": "-2212,6.3,-1026,-2250,13,-1015",
+  "fov": 70,
+  "size": 900
+ },
+ "bitt-entr": {
+  "h": "bittinger",
+  "cam": "-2270,1.7,-1060,-2248,8,-1036",
+  "fov": 70,
+  "size": 900
+ },
+ "bitt-far": {
+  "h": "bittinger",
+  "cam": "-1980,90,-780,-2210,0,-995",
+  "fov": 45,
+  "size": 900,
+  "q": "&far=1"
+ },
+ "alex-under": {
+  "h": "alexander-field",
+  "cam": "-2357.0,5.6,-1097.9,-2360.0,15,-1113.6"
+ },
+ "alex-eye": {
+  "h": "alexander-field",
+  "cam": "-2370.5,1.7,-1077.5,-2366.85,7,-1091.3"
+ },
+ "folk-air": {
+  "h": "folk-field",
+  "cam": "-2020,140,-1060,-2110,0,-1170"
+ },
+ "folk-view": {
+  "h": "folk-field",
+  "cam": "-2062,1.7,-1118,-2100,6,-1170"
+ },
+ "folk-stand": {
+  "h": "folk-field",
+  "cam": "-2050,6,-1210,-2080,8,-1135"
+ },
+ "schw-air": {
+  "h": "schwartz-tennis",
+  "cam": "-1950,110,-915,-2045,0,-1010",
+  "fov": 60,
+  "size": 900
+ },
+ "schw-entr": {
+  "h": "schwartz-tennis",
+  "cam": "-1992,1.7,-1000,-1999,5,-1024",
+  "fov": 70,
+  "size": 900
+ },
+ "schw-se": {
+  "h": "schwartz-tennis",
+  "cam": "-1972,1.7,-990,-2030,6,-1042",
+  "fov": 70,
+  "size": 900
+ },
+ "schw-courts": {
+  "h": "schwartz-tennis",
+  "cam": "-2058.5,1.7,-973,-2035,3,-1030",
+  "fov": 70,
+  "size": 900
+ },
+ "schw-nw": {
+  "h": "schwartz-tennis",
+  "cam": "-2120,30,-1110,-2040,0,-1030",
+  "fov": 60,
+  "size": 900
+ },
+ "schw-far": {
+  "h": "schwartz-tennis",
+  "cam": "-1800,60,-900,-2045,5,-1000",
+  "fov": 40,
+  "size": 900,
+  "q": "&far=1"
+ },
+ "schw-photo": {
+  "h": "schwartz-tennis",
+  "cam": "-2095,4.4,-1021.2,-2040,0,-1004",
+  "fov": 88,
+  "size": 900
+ },
+ "schw-eye": {
+  "h": "schwartz-tennis",
+  "cam": "-2057,1.7,-1003,-2076,3.2,-1024",
+  "fov": 70,
+  "size": 900
+ }
+}

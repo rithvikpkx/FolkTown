@@ -14,6 +14,56 @@ const flatParam = () => {
   try { return typeof location !== 'undefined' && new URLSearchParams(location.search).get('flat') === '1' } catch { return false }
 }
 
+// Vertical exaggeration of the land form (owner decision 2 Dec 2026): 1.5 by default so the climbs to Mackey, Ross-Ade and
+// Slayter read from street level; ?vex=1 is the true-scale opt-out, ?vex=k (0.5 < k <= 3) any other factor.
+export const VEX_DEFAULT = 1.5
+const vexParam = () => {
+  try {
+    const s = typeof location !== 'undefined' ? new URLSearchParams(location.search).get('vex') : null
+    if (s == null || s === '') return VEX_DEFAULT
+    const v = +s; return v > 0.5 && v <= 3 ? v : VEX_DEFAULT
+  } catch { return VEX_DEFAULT }
+}
+
+/**
+ * Exaggerate the land form in place: h += (vex - 1) * lowpass(h). Only relief wider than ~50 m (hills, street grades,
+ * the Wabash bluff) is scaled; short features (berms against the stadium stands, ditches, curbs, DEM noise) keep their
+ * real height on top, so structures built to real dimensions still meet their own earthworks. About the Bell Tower datum
+ * (y 0). Low pass = block mean on a ~8 m grid, three box passes per axis (radius ~24 m), bilinear back onto the level.
+ */
+export function exaggerate(m, h, vex, R = 24) {
+  if (!(vex !== 1)) return
+  const { nx, nz } = m, f = Math.max(1, Math.round(8 / m.dx)), cx = Math.ceil(nx / f), cz = Math.ceil(nz / f)
+  const S = new Float32Array(cx * cz), N = new Float32Array(cx * cz)
+  for (let j = 0; j < nz; j++) { const J = ((j / f) | 0) * cx; for (let i = 0; i < nx; i++) { const k = J + ((i / f) | 0); S[k] += h[j * nx + i]; N[k]++ } }
+  for (let k = 0; k < S.length; k++) S[k] /= N[k] || 1
+  const r = Math.max(1, Math.round(R / (f * m.dx))), tmp = new Float32Array(Math.max(cx, cz))
+  const pass = (n, stride, count, step) => { // box blur of `count` lines of n samples, clamped edges
+    for (let l = 0; l < count; l++) {
+      const o = l * step
+      for (let a = 0; a < n; a++) tmp[a] = S[o + a * stride]
+      let acc = 0
+      for (let a = -r; a <= r; a++) acc += tmp[Math.min(n - 1, Math.max(0, a))]
+      for (let a = 0; a < n; a++) {
+        S[o + a * stride] = acc / (2 * r + 1)
+        acc += tmp[Math.min(n - 1, a + r + 1)] - tmp[Math.max(0, a - r)]
+      }
+    }
+  }
+  for (let p = 0; p < 3; p++) { pass(cx, 1, cz, cx); pass(cz, cx, cx, 1) }
+  const g = vex - 1, c = (f - 1) / 2
+  for (let j = 0; j < nz; j++) {
+    let v = (j - c) / f; if (v < 0) v = 0; else if (v > cz - 1) v = cz - 1
+    const J = Math.min(cz - 2, v | 0), tz = cz > 1 ? v - J : 0, J1 = Math.min(cz - 1, J + 1)
+    for (let i = 0; i < nx; i++) {
+      let u = (i - c) / f; if (u < 0) u = 0; else if (u > cx - 1) u = cx - 1
+      const I = Math.min(cx - 2, u | 0), tx = cx > 1 ? u - I : 0, I1 = Math.min(cx - 1, I + 1)
+      const a = S[J * cx + I] + (S[J * cx + I1] - S[J * cx + I]) * tx, b = S[J1 * cx + I] + (S[J1 * cx + I1] - S[J1 * cx + I]) * tx
+      h[j * nx + i] += g * (a + (b - a) * tz)
+    }
+  }
+}
+
 function median(a) {
   if (!a.length) return 0
   const s = Float64Array.from(a).sort()
@@ -33,19 +83,12 @@ export function decodeRG16(rgba, meta, channels = 4) {
   return out
 }
 
-/**
- * Build a terrain sampler from metadata + Float32 heights (row-major, nz rows of nx).
- * `opts.flat` forces heightAt() === 0 (used by ?flat=1).
- */
-export function createTerrain(meta, heights, opts = {}) {
+/** Bilinear sampler + in-place flatten over one regular grid level (heights row-major, nz rows of nx). */
+function gridLevel(meta, H) {
   const { x0, z0, dx, dz, nx, nz } = meta
-  const flat = !!opts.flat || !heights
-  const H = heights
   const idx = 1 / dx, idz = 1 / dz
-  const footCache = new Map()
-
+  const x1 = x0 + (nx - 1) * dx, z1 = z0 + (nz - 1) * dz
   function heightAt(x, z) {
-    if (flat) return 0
     let fx = (x - x0) * idx, fz = (z - z0) * idz
     if (!(fx > 0)) fx = 0; else if (fx > nx - 1) fx = nx - 1
     if (!(fz > 0)) fz = 0; else if (fz > nz - 1) fz = nz - 1
@@ -57,6 +100,63 @@ export function createTerrain(meta, heights, opts = {}) {
     const a = H[k] + (H[k + 1] - H[k]) * tx
     const b = H[k + nx] + (H[k + nx + 1] - H[k + nx]) * tx
     return a + (b - a) * tz
+  }
+  /** distance (m) from (x, z) to the nearest edge of this level, negative outside */
+  function inset(x, z) { return Math.min(x - x0, x1 - x, z - z0, z1 - z) }
+  function flatten(poly, y, blend) {
+    let x0p = Infinity, x1p = -Infinity, z0p = Infinity, z1p = -Infinity
+    for (const [px, pz] of poly) { x0p = Math.min(x0p, px); x1p = Math.max(x1p, px); z0p = Math.min(z0p, pz); z1p = Math.max(z1p, pz) }
+    const i0 = Math.max(0, Math.floor((x0p - blend - x0) * idx)), i1 = Math.min(nx - 1, Math.ceil((x1p + blend - x0) * idx))
+    const j0 = Math.max(0, Math.floor((z0p - blend - z0) * idz)), j1 = Math.min(nz - 1, Math.ceil((z1p + blend - z0) * idz))
+    for (let j = j0; j <= j1; j++) {
+      const pz = z0 + j * dz
+      for (let i = i0; i <= i1; i++) {
+        const px = x0 + i * dx
+        let inside = false, d2 = Infinity
+        for (let a = 0, b = poly.length - 1; a < poly.length; b = a++) {
+          const ax = poly[a][0], az = poly[a][1], bx = poly[b][0], bz = poly[b][1]
+          if ((az > pz) !== (bz > pz) && px < ((bx - ax) * (pz - az)) / (bz - az) + ax) inside = !inside
+          const ex = bx - ax, ez = bz - az, L = ex * ex + ez * ez
+          const t = L ? Math.max(0, Math.min(1, ((px - ax) * ex + (pz - az) * ez) / L)) : 0
+          const qx = ax + ex * t - px, qz = az + ez * t - pz
+          d2 = Math.min(d2, qx * qx + qz * qz)
+        }
+        let w = 1
+        if (!inside) { const t = 1 - Math.sqrt(d2) / blend; if (t <= 0) continue; w = t * t * (3 - 2 * t) }
+        const k = j * nx + i
+        H[k] = H[k] * (1 - w) + y * w
+      }
+    }
+  }
+  return { meta, H, heightAt, inset, flatten, x0, z0, x1, z1 }
+}
+
+/**
+ * Build a terrain sampler from metadata + Float32 heights (row-major, nz rows of nx).
+ * `opts.flat` forces heightAt() === 0 (used by ?flat=1).
+ * `opts.levels` = [{ meta, heights }, ...] coarser levels (finest first after this one): outside a finer level the
+ * next coarser one answers, blended (smoothstep) over `meta.blend` m inside the finer level's edge.
+ */
+export function createTerrain(meta, heights, opts = {}) {
+  const { x0, z0, dx, dz, nx, nz } = meta
+  const flat = !!opts.flat || !heights
+  const H = heights
+  const lv = flat ? [] : [gridLevel(meta, H), ...(opts.levels || []).map((l) => gridLevel(l.meta, l.heights))]
+  const blend = meta.blend || 60
+  const footCache = new Map()
+
+  function heightAt(x, z) {
+    if (flat) return 0
+    // finest level that contains the point; blend toward the next one near its edge
+    for (let i = 0; i < lv.length - 1; i++) {
+      const e = lv[i].inset(x, z)
+      if (e <= 0) continue
+      const h = lv[i].heightAt(x, z)
+      if (e >= blend) return h
+      const t = e / blend, w = t * t * (3 - 2 * t)
+      return lv[i + 1].heightAt(x, z) * (1 - w) + h * w
+    }
+    return lv[lv.length - 1].heightAt(x, z)
   }
 
   function normalAt(x, z, out) {
@@ -108,56 +208,55 @@ export function createTerrain(meta, heights, opts = {}) {
 
   /**
    * Idempotently lift a campus footprint ({ poly (flat [x,z...]), base, top }) onto the terrain:
-   * base/top shift by the footprint's terrain base, plinth = 2 m skirt below base.
+   * base/top shift by the footprint's terrain base, plinth = skirt below base down to the lowest terrain on the outline
+   * (at least 2 m, at most 14 m), so the downhill side of a building on a slope never floats.
    */
   function liftFootprint(f) {
     if (!f || f.lifted !== undefined) return f
     const b = liftBase(f.id ?? null, f.poly)
     f.base = (f.base || 0) + b
     f.top = (f.top || 0) + b
-    f.plinth = flat ? 0 : 2
+    f.plinth = flat ? 0 : Math.min(14, Math.max(2, b - footprintMinY(f.poly) + 0.4))
     f.lifted = b
     return f
+  }
+
+  /** Lowest terrain height on a polygon outline (same sampling as footprintBaseY). */
+  function footprintMinY(poly) {
+    if (flat || !poly || !poly.length) return 0
+    const flatPts = !Array.isArray(poly[0]), n = flatPts ? poly.length >> 1 : poly.length
+    const P = (i) => (flatPts ? [poly[2 * i], poly[2 * i + 1]] : poly[i])
+    let m = Infinity
+    for (let i = 0; i < n; i++) {
+      const a = P(i), b = P((i + 1) % n), L = Math.hypot(b[0] - a[0], b[1] - a[1])
+      const k = Math.max(1, Math.min(64, Math.floor(L / 2)))
+      for (let s = 0; s < k; s++) { const t = s / k, y = heightAt(a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t); if (y < m) m = y }
+    }
+    return m
   }
 
   /**
    * Flatten the heightfield under a polygon ([[x,z]...]) to `y`, blended (smoothstep) over `blend` m outside it.
    * Used at level build for hotspot pads so their ground meets the terrain flush. Clears the footprint cache.
+   * `opts.paved` records the polygon in `flats` (plaza/forecourt pads: the grass tufts stay off them). Not the default, since
+   * many pads (quads, sports fields, the loader's bbox flattens) are lawn.
    */
-  function flattenPoly(poly, y, blend = 4) {
+  const flats = []
+  function flattenPoly(poly, y, blend = 4, opts) {
     if (flat || !poly || poly.length < 3 || !isFinite(y)) return
-    let x0p = Infinity, x1p = -Infinity, z0p = Infinity, z1p = -Infinity
-    for (const [px, pz] of poly) { x0p = Math.min(x0p, px); x1p = Math.max(x1p, px); z0p = Math.min(z0p, pz); z1p = Math.max(z1p, pz) }
-    const i0 = Math.max(0, Math.floor((x0p - blend - x0) * idx)), i1 = Math.min(nx - 1, Math.ceil((x1p + blend - x0) * idx))
-    const j0 = Math.max(0, Math.floor((z0p - blend - z0) * idz)), j1 = Math.min(nz - 1, Math.ceil((z1p + blend - z0) * idz))
-    for (let j = j0; j <= j1; j++) {
-      const pz = z0 + j * dz
-      for (let i = i0; i <= i1; i++) {
-        const px = x0 + i * dx
-        let inside = false, d2 = Infinity
-        for (let a = 0, b = poly.length - 1; a < poly.length; b = a++) {
-          const ax = poly[a][0], az = poly[a][1], bx = poly[b][0], bz = poly[b][1]
-          if ((az > pz) !== (bz > pz) && px < ((bx - ax) * (pz - az)) / (bz - az) + ax) inside = !inside
-          const ex = bx - ax, ez = bz - az, L = ex * ex + ez * ez
-          const t = L ? Math.max(0, Math.min(1, ((px - ax) * ex + (pz - az) * ez) / L)) : 0
-          const qx = ax + ex * t - px, qz = az + ez * t - pz
-          d2 = Math.min(d2, qx * qx + qz * qz)
-        }
-        let w = 1
-        if (!inside) { const t = 1 - Math.sqrt(d2) / blend; if (t <= 0) continue; w = t * t * (3 - 2 * t) }
-        const k = j * nx + i
-        H[k] = H[k] * (1 - w) + y * w
-      }
-    }
+    for (const l of lv) l.flatten(poly, y, blend)
     footCache.clear()
+    if (opts?.paved) flats.push(poly.map((q) => [+q[0], +q[1]]))
   }
 
   return {
-    meta, heights: H, flat,
+    meta, heights: H, flat, levels: lv.map((l) => l.meta),
+    grids: lv.map((l) => ({ meta: l.meta, H: l.H })), // writable height grids, finest first (road grading); call invalidate() after
+    invalidate() { footCache.clear() },
     minY: flat ? 0 : meta.minY,
     maxY: flat ? 0 : meta.maxY,
-    x0, z0, dx, dz, nx, nz,
-    heightAt, normalAt, footprintBaseY, baseFor, liftBase, liftFootprint, flattenPoly,
+    x0, z0, dx, dz, nx, nz, flats,
+    heightAt, normalAt, footprintBaseY, footprintMinY, baseFor, liftBase, liftFootprint, flattenPoly,
   }
 }
 
@@ -165,29 +264,46 @@ export function flatTerrain() {
   return createTerrain({ x0: 0, z0: 0, dx: 1, dz: 1, nx: 2, nz: 2, minY: 0, maxY: 0 }, null, { flat: true })
 }
 
-/** Browser loader: `base` is the public URL prefix of the hifi folder (e.g. `${BASE_URL}campus/hifi/`). */
+async function fetchRG16(url, meta) {
+  let img
+  if (typeof createImageBitmap === 'function') {
+    // colorSpaceConversion 'none': the packed 16-bit bytes must reach getImageData untouched by colour management
+    const blob = await (await fetch(url)).blob()
+    img = await createImageBitmap(blob, { colorSpaceConversion: 'none', premultiplyAlpha: 'none' })
+  } else {
+    img = new Image()
+    img.decoding = 'async'
+    img.src = url
+    await (img.decode ? img.decode() : new Promise((res, rej) => { img.onload = res; img.onerror = rej }))
+  }
+  const cv = document.createElement('canvas')
+  cv.width = meta.nx; cv.height = meta.nz
+  const ctx = cv.getContext('2d', { willReadFrequently: true, colorSpace: 'srgb' })
+  ctx.drawImage(img, 0, 0)
+  const px = ctx.getImageData(0, 0, meta.nx, meta.nz).data
+  if (img.close) img.close()
+  return decodeRG16(px, meta, 4)
+}
+
+/**
+ * Browser loader: `base` is the public URL prefix of the hifi folder (e.g. `${BASE_URL}campus/hifi/`).
+ * terrain.json may carry `levels: [{ x0, z0, dx, dz, nx, nz, minY, maxY, file }, ...]` (finest first, e.g. a 2 m
+ * campus grid inside a 12 m ring); the top-level fields mirror level 0 for old readers.
+ */
 export async function loadTerrain(base, opts = {}) {
   if (opts.flat ?? flatParam()) return flatTerrain()
   try {
     const meta = await (await fetch(base + 'terrain.json')).json()
-    let img
-    if (typeof createImageBitmap === 'function') {
-      // colorSpaceConversion 'none': the packed 16-bit bytes must reach getImageData untouched by colour management
-      const blob = await (await fetch(base + 'terrain-rg16.png')).blob()
-      img = await createImageBitmap(blob, { colorSpaceConversion: 'none', premultiplyAlpha: 'none' })
-    } else {
-      img = new Image()
-      img.decoding = 'async'
-      img.src = base + 'terrain-rg16.png'
-      await (img.decode ? img.decode() : new Promise((res, rej) => { img.onload = res; img.onerror = rej }))
-    }
-    const cv = document.createElement('canvas')
-    cv.width = meta.nx; cv.height = meta.nz
-    // colorSpaceConversion: 'none' keeps the packed bytes exact (no colour management on the PNG)
-    const ctx = cv.getContext('2d', { willReadFrequently: true, colorSpace: 'srgb' })
-    ctx.drawImage(img, 0, 0)
-    const px = ctx.getImageData(0, 0, meta.nx, meta.nz).data
-    return createTerrain(meta, decodeRG16(px, meta, 4))
+    const lvs = meta.levels?.length ? meta.levels : [{ ...meta, file: 'terrain-rg16.png' }]
+    const hs = await Promise.all(lvs.map((l) => fetchRG16(base + (l.file || 'terrain-rg16.png'), l)))
+    // vertical exaggeration of the land form (default VEX_DEFAULT, ?vex=1 true scale), applied before any pad flattening
+    // so every consumer (heightAt, liftBase, flattenPoly, physics, minimap) sees the same field
+    const vex = opts.vex ?? vexParam()
+    let minY = Infinity, maxY = -Infinity
+    lvs.forEach((l, i) => { exaggerate(l, hs[i], vex); if (vex !== 1) { const h = hs[i]; for (let k = 0; k < h.length; k++) { const v = h[k]; if (v < minY) minY = v; if (v > maxY) maxY = v } } })
+    if (vex === 1) { minY = meta.minY ?? lvs[0].minY; maxY = meta.maxY ?? lvs[0].maxY }
+    const top = { ...lvs[0], blend: meta.blend, datumNAVD88: meta.datumNAVD88, minY, maxY, vex }
+    return createTerrain(top, hs[0], { levels: lvs.slice(1).map((m, i) => ({ meta: m, heights: hs[i + 1] })) })
   } catch (e) {
     console.warn('[terrain] load failed, using flat ground', e)
     return flatTerrain()

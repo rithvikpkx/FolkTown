@@ -11,13 +11,6 @@ function segDist2(px, pz, ax, az, bx, bz) {
   return x * x + z * z;
 }
 
-function inPoly(poly, x, z) {
-  let c = false;
-  for (let i = 0, j = poly.length - 2; i < poly.length; j = i, i += 2)
-    if ((poly[i + 1] > z) !== (poly[j + 1] > z) && x < ((poly[j] - poly[i]) * (z - poly[i + 1])) / (poly[j + 1] - poly[i + 1]) + poly[i]) c = !c;
-  return c;
-}
-
 // data = loadCampus(zone) result: {bounds, footprints:[{poly:[x,z,...]}], trees:[{x,z,radius}]}
 export function buildNav(data) {
   const { bounds: b } = data;
@@ -31,19 +24,50 @@ export function buildNav(data) {
   for (let i = 0; i < w; i++) blocked[i] = blocked[(h - 1) * w + i] = 1;
   for (let j = 0; j < h; j++) blocked[j * w] = blocked[j * w + w - 1] = 1;
   const cellRange = (min, max, o, n) => [Math.max(0, Math.floor((min - o) / CELL)), Math.min(n - 1, Math.floor((max - o) / CELL))];
-  for (const f of data.footprints) {
-    const [ax, bx] = cellRange(f.minX - FOOT_R, f.maxX + FOOT_R, x0, w), [cz0, cz1] = cellRange(f.minZ - FOOT_R, f.maxZ + FOOT_R, z0, h);
-    for (let cz = cz0; cz <= cz1; cz++)
-      for (let cx = ax; cx <= bx; cx++) {
-        const i = cz * w + cx;
-        if (blocked[i]) continue;
-        const px = cx2x(i), pz = cz2z(i);
-        let hit = inPoly(f.poly, px, pz);
-        for (let k = 0, j = f.poly.length - 2; !hit && k < f.poly.length; j = k, k += 2)
-          hit = segDist2(px, pz, f.poly[j], f.poly[j + 1], f.poly[k], f.poly[k + 1]) < FOOT_R * FOOT_R;
-        if (hit) blocked[i] = 1;
+  // footprints: scanline fill of the interior (cell centres) + a FOOT_R capsule around every edge. Linear in the cells
+  // covered and the edge lengths, so km-sized polygons (the river, extended-map zone) stay cheap.
+  const xs = [];
+  const block = (list) => { for (const f of list) {
+    const P = f.poly, n = P.length;
+    if (n < 6) continue;
+    const [cz0, cz1] = cellRange(f.minZ, f.maxZ, z0, h);
+    for (let cz = cz0; cz <= cz1; cz++) {
+      const pz = z0 + (cz + 0.5) * CELL;
+      xs.length = 0;
+      for (let k = 0, j = n - 2; k < n; j = k, k += 2) {
+        const za = P[j + 1], zb = P[k + 1];
+        if ((za > pz) !== (zb > pz)) xs.push(P[j] + ((pz - za) / (zb - za)) * (P[k] - P[j]));
       }
-  }
+      if (xs.length < 2) continue;
+      xs.sort((a, c) => a - c);
+      for (let q = 0; q + 1 < xs.length; q += 2) {
+        const a = Math.max(0, Math.ceil((xs[q] - x0) / CELL - 0.5)), c = Math.min(w - 1, Math.floor((xs[q + 1] - x0) / CELL - 0.5));
+        for (let cx = a; cx <= c; cx++) blocked[cz * w + cx] = 1;
+      }
+    }
+    for (let k = 0, j = n - 2; k < n; j = k, k += 2) {
+      const ax = P[j], az = P[j + 1], bx = P[k], bz = P[k + 1];
+      const [cx0, cx1] = cellRange(Math.min(ax, bx) - FOOT_R, Math.max(ax, bx) + FOOT_R, x0, w), [ez0, ez1] = cellRange(Math.min(az, bz) - FOOT_R, Math.max(az, bz) + FOOT_R, z0, h);
+      if ((cx1 - cx0 + 1) * (ez1 - ez0 + 1) > 4096) { // long diagonal edge: walk it in half-cell steps
+        const L = Math.hypot(bx - ax, bz - az), m = Math.ceil(L / (CELL * 0.5)), r = Math.ceil(FOOT_R / CELL) + 1;
+        for (let s = 0; s <= m; s++) {
+          const px = ax + ((bx - ax) * s) / m, pz = az + ((bz - az) * s) / m, ccx = Math.floor((px - x0) / CELL), ccz = Math.floor((pz - z0) / CELL);
+          for (let dz = -r; dz <= r; dz++) for (let dx = -r; dx <= r; dx++) {
+            const X = ccx + dx, Z = ccz + dz;
+            if (X < 0 || Z < 0 || X >= w || Z >= h) continue;
+            const i = Z * w + X;
+            if (!blocked[i] && (cx2x(i) - px) ** 2 + (cz2z(i) - pz) ** 2 < FOOT_R * FOOT_R) blocked[i] = 1;
+          }
+        }
+        continue;
+      }
+      for (let cz = ez0; cz <= ez1; cz++) for (let cx = cx0; cx <= cx1; cx++) {
+        const i = cz * w + cx;
+        if (!blocked[i] && segDist2(cx2x(i), cz2z(i), ax, az, bx, bz) < FOOT_R * FOOT_R) blocked[i] = 1;
+      }
+    }
+  } };
+  block(data.footprints);
   for (const t of data.trees) {
     const r = t.radius + TREE_R;
     const [ax, bx] = cellRange(t.x - r, t.x + r, x0, w), [cz0, cz1] = cellRange(t.z - r, t.z + r, z0, h);
@@ -80,7 +104,8 @@ export function buildNav(data) {
   };
 
   // A* (8-neighbour, no corner cutting) with a binary heap; stamps avoid clearing the arrays per query.
-  const g = new Float32Array(w * h), from = new Int32Array(w * h), seen = new Uint32Array(w * h), done = new Uint32Array(w * h);
+  // (allocated on the first query: ~16 bytes a cell, ~85 MB over the extended campus; most walk sessions never path)
+  let g = null, from = null, seen = null, done = null;
   let stamp = 0;
   const heap = [], hf = [];
   const push = (n, f) => {
@@ -105,6 +130,7 @@ export function buildNav(data) {
     return top;
   };
   const astar = (s, e) => {
+    if (!g) { g = new Float32Array(w * h); from = new Int32Array(w * h); seen = new Uint32Array(w * h); done = new Uint32Array(w * h); }
     stamp++; heap.length = hf.length = 0;
     const ex = e % w, ez = (e / w) | 0;
     const hh = (n) => { const dx = Math.abs((n % w) - ex), dz = Math.abs(((n / w) | 0) - ez); return dx + dz + (Math.SQRT2 - 2) * Math.min(dx, dz); };
@@ -164,5 +190,7 @@ export function buildNav(data) {
       return out;
     },
     _grid: () => ({ blocked, w, h, minX: x0, minZ: z0, cell: CELL }),
+    // block more footprints after the build (late hotspot modules): same {poly:[x,z,...], minX, minZ, maxX, maxZ} shape
+    block,
   };
 }

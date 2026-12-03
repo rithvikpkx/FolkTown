@@ -1,0 +1,6 @@
+msouth-se | reference/alt/meredith-south/ms-01-se-corner-day-purduenews2020.jpg | tools/shots/hs-dw-msouth-se.png
+msouth-sw | reference/alt/meredith-south/ms-04-west-end-south-face-msktd.jpg | tools/shots/hs-dw-msouth-sw.png
+msouth-breeze | reference/alt/meredith-south/ms-12-breezeway-from-south-mma.jpg | tools/shots/hs-dw-msouth-breeze.png
+msouth-north | reference/alt/meredith-south/ms-17-north-face-east-part-construction-flickr.jpg | tools/shots/hs-dw-msouth-north.png
+msouth-air | - | tools/shots/hs-dw-msouth-air.png
+msouth-far | - | tools/shots/hs-dw-msouth-far.png

@@ -371,8 +371,30 @@ uniform vec3 uCamPos, uSunRad, uAmb;
 uniform vec2 uTanHalf;
 uniform float uHasShadow, uMaxDist, uSigma, uFarZ, uFarHaze, uFlicker, uBoxDust;
 uniform vec3 uBoxMin, uBoxMax;
+// big outdoor maps (campus): uHazeH > 0 = aerosol scale height above uGroundY (the terrain under the camera), so the air thins
+// with altitude; uFogFar > 0 = camera far: geometry fogs fully before the far plane and the sky below the horizon becomes that fog,
+// so the world never ends in a line. uSkyOn: the fog colour is the sky dome's own horizon (tSkyH equirect, as campus/env/sky.js).
+uniform float uGroundY, uHazeH, uFogFar, uSkyOn, uSkyYaw, uSkyGain;
+uniform vec3 uSkyHaze;
+uniform sampler2D tSkyH;
 ${nv}
-float shape(float h){ return 0.30 + 0.70 * exp(-max(h, 0.0) / 5.5); }
+float shape(float h){
+  if (uHazeH <= 0.0) return 0.30 + 0.70 * exp(-max(h, 0.0) / 5.5);
+  float a = max(h - uGroundY, 0.0);
+  return 0.30 * exp(-a / uHazeH) + 0.70 * exp(-a / 5.5);
+}
+// integral of exp(-max(h - uGroundY, 0) / H) along a straight segment of length L from height hA to hB
+float odExp(float hA, float hB, float L, float H){
+  float a = max(hA - uGroundY, 0.0), b = max(hB - uGroundY, 0.0), dh = b - a;
+  if (abs(dh) < 1e-3 * H) return L * exp(-0.5 * (a + b) / H);
+  return L * H / dh * (exp(-a / H) - exp(-b / H));
+}
+vec3 skyHorizon(vec3 rd){
+  vec3 d = normalize(vec3(rd.x, 0.02, rd.z));
+  float u = (atan(d.z, d.x) - uSkyYaw) / 6.2831853 + 0.5, v = 0.5 + asin(d.y) / 3.14159265;
+  vec3 c = (texture2D(tSkyH, vec2(fract(u - 0.004), v)).rgb + texture2D(tSkyH, vec2(fract(u), v)).rgb + texture2D(tSkyH, vec2(fract(u + 0.004), v)).rgb) * (uSkyGain / 3.0);
+  return mix(c, uSkyHaze, exp(-0.02 * 9.0) * 0.45);
+}
 float hg(float mu, float g){ float g2 = g * g; return (1.0 - g2) / (12.566371 * pow(max(1.0 + g2 - 2.0 * g * mu, 1e-4), 1.5)); }
 float sunVis(vec3 p){
   vec4 sc = uShadowMatrix * vec4(p, 1.0);
@@ -411,13 +433,21 @@ void main(){
     T *= Ti; tPrev = t1;
   }
   // analytic continuation for far geometry (ship, cranes, skyline): fades into the horizon colour of that direction
+  vec3 hcol = uSkyOn > 0.5 ? skyHorizon(rd) : horizonColor(rd) * 0.50 + uAmb * 0.6;
   if (!isSky && dist > uMaxDist) {
     float h1 = uCamPos.y + rd.y * uMaxDist, h2 = uCamPos.y + rd.y * dist;
-    float tau = uSigma * uFarHaze * (dist - uMaxDist) * 0.5 * (shape(h1) + shape(h2));
+    float L = dist - uMaxDist;
+    float tau = uHazeH > 0.0 ? uSigma * uFarHaze * (0.30 * odExp(h1, h2, L, uHazeH) + 0.70 * odExp(h1, h2, L, 5.5))
+                             : uSigma * uFarHaze * L * 0.5 * (shape(h1) + shape(h2));
+    if (uFogFar > 0.0) tau += 7.0 * smoothstep(uFogFar * 0.5, uFogFar * 0.96, dist);
     float Tf = exp(-tau);
-    vec3 hc = horizonColor(rd) * 0.50 + uAmb * 0.6;
-    acc += T * hc * (1.0 - Tf);
+    acc += T * hcol * (1.0 - Tf);
     T *= Tf;
+  }
+  // below the horizon nothing was drawn (past the far plane): that is fully fogged ground, not sky
+  if (isSky && uFogFar > 0.0 && rd.y < 0.0) {
+    float w = smoothstep(0.0, -0.015, rd.y);
+    acc = mix(acc, hcol, w); T *= 1.0 - w;
   }
   gl_FragColor = vec4(acc, T);
 }`,
@@ -874,6 +904,14 @@ ${ge}`,
           uBoxDust: { value: 0 },
           uBoxMin: { value: new K(1e6, 1e6, 1e6) },
           uBoxMax: { value: new K(-1e6, -1e6, -1e6) },
+          uGroundY: { value: 0 },
+          uHazeH: { value: 0 },
+          uFogFar: { value: 0 },
+          uSkyOn: { value: 0 },
+          uSkyYaw: { value: 0 },
+          uSkyGain: { value: 1 },
+          uSkyHaze: { value: new K(0.7, 0.73, 0.8) },
+          tSkyH: { value: null },
           ...m(),
         },
         { defines: { VOL_STEPS: 16 } },
@@ -1073,7 +1111,15 @@ ${ge}`,
           Oe.uCamWorld.value.copy(ge.matrixWorld),
           Oe.uCamPos.value.setFromMatrixPosition(ge.matrixWorld),
           Oe.uTanHalf.value.set(ne, ye),
-          (Oe.uFarZ.value = ge.far));
+          (Oe.uFarZ.value = ge.far),
+          (Oe.uFarHaze.value = x.volFarHaze)); // per frame: the extended campus map thins the far haze with camera height
+        // big-map atmosphere (campus/hifi sets these; Saltline levels leave them unset = original behaviour)
+        Oe.uGroundY.value = x.volGroundY || 0;
+        Oe.uHazeH.value = x.volHazeH || 0;
+        Oe.uFogFar.value = x.volFogFar ? ge.far : 0;
+        let Sk = x.volSky;
+        Oe.uSkyOn.value = Sk && Sk.tex ? 1 : 0;
+        Sk && Sk.tex && ((Oe.tSkyH.value = Sk.tex), (Oe.uSkyYaw.value = Sk.yaw), (Oe.uSkyGain.value = Sk.gain), Oe.uSkyHaze.value.set(Sk.haze.r, Sk.haze.g, Sk.haze.b));
         let Ke = ce.intensity * x.volSunScale;
         Oe.uSunRad.value.set(ce.color.r * Ke, ce.color.g * Ke, ce.color.b * Ke);
         let Bt = x.volAmbient * (1 + Y * 1.5);
@@ -1577,19 +1623,36 @@ ${ge}`,
         },
         async onLevelReady() {
           i.shadowMap.needsUpdate = !0;
+          // team world: per-step timings for the load timeline (window.__bootT.lr)
+          const lr = (window.__bootT && (window.__bootT.lr = {})) || {}, t0 = performance.now();
+          // team world (perf): the interior cube capture (~1 s on the hifi map) only matters inside the interior; when the camera
+          // opens outside it (with a 30 m margin) it runs ~2.5 s after ready instead, and the interior-env programs are compiled
+          // in parallel then. ?interior=sync restores the old order.
+          const ib0 = n.level && n.level.interiorBoxes && n.level.interiorBoxes[0], cp0 = a.getWorldPosition(new K()),
+            deferJ = !!ib0 && !/[?&]interior=sync/.test(location.search) && !(cp0.x > ib0.min.x - 30 && cp0.x < ib0.max.x + 30 && cp0.z > ib0.min.z - 30 && cp0.z < ib0.max.z + 30);
+          if (deferJ)
+            setTimeout(() => {
+              const t2 = performance.now();
+              Jlate(lr)
+                .catch((G) => console.error("[render] interior probe failed: " + ((G && G.stack) || G)))
+                .finally(() => (lr.probeLate = Math.round(performance.now() - t2)));
+            }, 2500);
           try {
-            J();
+            deferJ || J();
           } catch (G) {
             console.error("[render] interior probe failed: " + ((G && G.stack) || G));
           }
+          lr.probe = Math.round(performance.now() - t0);
           try {
-            if ((M && i.setRenderTarget(g), await i.compileAsync(r, a), Q.interiorEnv)) {
+            if ((M && i.setRenderTarget(g), await i.compileAsync(r, a), (lr.compile = Math.round(performance.now() - t0) - lr.probe), Q.interiorEnv && !deferJ)) {
               let G = r.environment;
               r.environment = Q.interiorEnv;
+              const t1 = performance.now();
               try {
                 i.compile(r, l);
               } finally {
                 r.environment = G;
+                lr.interiorCompile = Math.round(performance.now() - t1);
               }
             }
           } catch {}
@@ -1705,6 +1768,75 @@ ${ge}`,
               j++);
       }),
         j && console.log(`[render] interior probe assigned to ${j} material(s)`));
+    }
+    // team world (perf): J() spread over frames for the deferred capture (onLevelReady, camera outside the interior): one cube
+    // face per frame reusing the frame's shadow map, PMREM in its own frame, then the interior-env programs compile in parallel
+    // and the materials switch only once they have linked, so play never sees a sync compile or a ~170 ms capture frame.
+    async function Jlate(lr) {
+      const G = n.level && n.level.interiorBoxes;
+      if (!G || !G.length) return;
+      const te = G[0],
+        nf = () => new Promise((q) => requestAnimationFrame(q));
+      if (!W) {
+        let q = new Lc(128, { type: ro, generateMipmaps: !1 });
+        ((W = { cubeRT: q, cam: new Dc(0.15, 300, q), pmrem: new Pa(i), out: null }), W.cam.layers.set(Ia));
+      }
+      const cc = W.cam;
+      (cc.position.set((te.min.x + te.max.x) / 2, te.min.y + Math.min(2.4, (te.max.y - te.min.y) * 0.4), (te.min.z + te.max.z) / 2), cc.updateMatrixWorld(!0));
+      cc.coordinateSystem !== i.coordinateSystem && ((cc.coordinateSystem = i.coordinateSystem), cc.updateCoordinateSystem());
+      let worst = 0;
+      for (let f = 0; f < 6; f++) {
+        await nf();
+        const t = performance.now(),
+          xe = i.toneMapping,
+          rt = i.getRenderTarget(),
+          xr = i.xr.enabled,
+          sn = i.shadowMap.needsUpdate;
+        ((i.toneMapping = Cs), (u.material.uniforms.uEnv.value = 1), (i.xr.enabled = !1), (i.shadowMap.needsUpdate = !1));
+        try {
+          (i.setRenderTarget(W.cubeRT, f), i.render(r, cc.children[f]));
+        } finally {
+          ((u.material.uniforms.uEnv.value = 0), (i.toneMapping = xe), (i.xr.enabled = xr), (i.shadowMap.needsUpdate = sn), i.setRenderTarget(rt));
+        }
+        worst = Math.max(worst, performance.now() - t);
+      }
+      await nf();
+      let t = performance.now();
+      const old = W.out;
+      ((W.cubeRT.texture.needsPMREMUpdate = !0), (W.out = W.pmrem.fromCubemap(W.cubeRT.texture)), i.setRenderTarget(null));
+      const env = W.out.texture;
+      worst = Math.max(worst, performance.now() - t);
+      // programs for the interior env (material.envMap and scene.environment give the same program key)
+      const pe = r.environment;
+      let pc = null;
+      r.environment = env;
+      try {
+        (M && i.setRenderTarget(g), (pc = i.compileAsync(r, l)));
+      } finally {
+        ((r.environment = pe), i.setRenderTarget(null));
+      }
+      try {
+        await pc;
+      } catch {}
+      await nf();
+      t = performance.now();
+      Q.interiorEnv = env;
+      let j = 0;
+      const O = new Set();
+      r.traverse((q) => {
+        const ue = q.material ? (Array.isArray(q.material) ? q.material : [q.material]) : null;
+        if (ue)
+          for (const de of ue)
+            !de ||
+              O.has(de) ||
+              !de.userData ||
+              de.userData.interior !== !0 ||
+              !("envMap" in de) ||
+              (O.add(de), (de.envMap = env), de.userData.keepEnvIntensity || (de.envMapIntensity = i_), (de.needsUpdate = !0), j++);
+      });
+      old && old.dispose();
+      lr.probeLateWorst = Math.round(Math.max(worst, performance.now() - t));
+      j && console.log(`[render] interior probe assigned to ${j} material(s) (deferred)`);
     }
     ((Q.captureInteriorProbe = J), Q.resize(), window.addEventListener("resize", () => Q.resize()));
     try {

@@ -1,0 +1,148 @@
+# Team world: map extent, terrain, streets
+
+Branch `alt/world`. Covers goals 1 to 3 of the world brief at a first level of quality. Streaming, furniture and polish come next.
+
+## What changed
+
+**Extent.** The `hifi-campus` zone now covers x −3350…+800, z −1460…+2450 (Bell Tower origin, z positive south) plus a ring of about 1 km. Old zone was about 1.8 × 1.3 km. The old file is kept at `data/raw/alt-world/hifi-campus-old.json` (gitignored).
+
+**Pipeline** (`packages/map-tools/src/`):
+- `alt-fetch-osm.py` fetches Overpass for the whole bbox and the ring, caching to `data/raw/alt-world/osm-extent.json`.
+- `alt-fetch-dem.py` pulls USGS 3DEP bare earth from the 3DEP ImageServer. It writes a 1 m grid over the detailed area and 6 m over the ring, resampled through each tile's geotransform so there are no seams.
+- `alt-bake-terrain.py 2.0` writes `public/campus/hifi/terrain-rg16.png` (2 m, 2136 × 2016), `terrain-ring-rg16.png` (12 m) and `terrain.json` (levels, 60 m blend, datum 189.95).
+- `alt-bake-zone.py` (run with `uv run --with shapely`) writes `data/zones/hifi-campus.json` (4.2 MB) with these counts:
+  - 5,412 buildings. Height comes from LiDAR `heightLidar` for 1,359, OSM levels × 3.6 m for 52, manual fixes for 5, OSM height for 1, and a type default for 3,995. Tiers: 1,400 medium, 4,012 low.
+  - 7,313 paths, 2,411 areas (48 water, clipped to the ring with holes kept), 2,567 street features, 5,488 trees.
+  - Each road carries hw, width, lanes/lanesF/lanesB, oneway, maxspeed, expressway, bridge, layer, junction, turn, sidewalk, ref and name.
+
+**Terrain** (`campus/terrain.js`, `campus/ground.js`). Terrain is multi-level: a fine 2 m grid near campus and a 12 m grid in the ring, blended at the edge and chunked. The climb to Slayter, Mackey and Ross-Ade, the drop to the Wabash, and the bluffs all read. The ground shader paints by landuse (lawn, woods, farmland, pitches, golf and so on). Building pads are flattened by the existing loader.
+
+**Vertical exaggeration** (owner decision: 1.5 is the default; `?vex=1` gives true scale, `?vex=k` any 0.5 < k ≤ 3). `loadTerrain` exaggerates the land form, not the noise: each level gets h += (vex − 1) · lowpass(h), with the low-pass an 8 m block mean and three ~24 m box passes. It runs before any pad flattening or carving, so every consumer reads the same exaggerated field through `heightAt` and `T.heights`: hotspot pads and carves, massing plinths, roads, walks, stairs, water, Ross-Ade's bowl, the player, bots, nav and the minimap. Massing plinths now reach down to the lowest corner of each footprint plus 0.4 m (2 to 14 m) so nothing floats on the steeper grade. The ground shader's light-only slope boost is now 1.8 / vex (×1.2 at the default), so total slope shading is unchanged. Beering Dr rises about 12 m from Stadium Ave to the Tower Dr crest; Stadium Ave rises about 14 m west from the Mackey low to Slayter.
+
+**Road grading** (new `hifi/grade.js`, `?grade=0` off). After the hotspot pads are cut and before the ground is meshed, every OSM road (not bridges, tunnels or areas) gets a level cross-section and a smoothed long profile (Gaussian, σ 7 to 12 m), stamped into the fine grid over the carriageway plus a 3.5 m shoulder fade. Overlapping roads average, the change is softly clamped to ±1.2 m and hotspot pads are left alone. Streets on a side slope no longer tilt sideways or ripple with the LiDAR noise.
+
+**Mackey SW corner** (`hifi/fixes.js`, per `reference/alt/mackey/commons-mackey-02.jpg`). The grass apron west of the Mackey lot (x −213.5…−205, z −598.5…−593.6) is asphalt now, with a concrete corner pad at Wooden Dr and the yellow curb sweeping round a 3 m return into the service road.
+
+**Water** (`hifi/street.js`). Big water areas (over 40,000 m²; the river, already hydro-flattened in 3DEP) are draped on the terrain. Ponds stay flat at their pad height. Holes are honoured.
+
+**Streets** (new `hifi/roads.js`, on by default, `?roads=0` falls back to the old flat lines). Roads are built in 128 m tiles that stream around the camera: built within 520 m, dropped beyond 700 m, one tile every third frame, with a 6 ms cap.
+- **Asphalt:** crowned ribbons at OSM width (lanes when width is missing) with a seven-vertex cross-section, CC0 asphalt PBR and a per-vertex wear tint. The crown flattens inside junctions.
+- **Curbs:** a concrete gutter pan and a 15 cm curb on urban streets of 40 mph or less. None on expressways or bridges.
+- **Walks:** concrete footways with scored 1.5 m joints, asphalt cycleways, and draped concrete plazas.
+- **Parking:** draped asphalt lots with 2.75 × 5.4 m stall lines.
+- **Markings** (worn paint): double yellow centre lines, dashed white lane lines from the lane tags, and white edge lines on uncurbed arterials. Stop bars at the 70 signalised junctions and at stop-sign approaches. Zebra, ladder or line crosswalks follow the OSM `crossing:markings` tags.
+- **Bridges:** the deck is interpolated between the abutments, with slab, parapets, and piers every 24 m.
+
+**Nav** (`modes/nav.js`). Footprints are now rasterised by scanline fill plus a foot-radius capsule along each edge. It gives exactly the same blocked-cell count on the old zone (118,627). On the new zone it builds in 32 ms instead of 62.7 s. Page ready fell from 90 s to about 5 s.
+
+**View distance and haze** (`hifi/index.js`, `game/render.js`). Camera far is now 6000. Far haze is per-frame `G.render.tune.volFarHaze = haze / (1 + agl/250)` (default `?haze=0.12`), so the skyline and the hill read from km away and aerials stay clear.
+
+## Performance and load time (perf lead)
+
+Where the load goes, walk mode, integrated map (`window.__bootT`, `window.__hifi.ms / warm / probes`, measured by `tools/alt-world-perf.mjs`):
+
+1. navigation, JS parse, three: about 0.3 s.
+2. `buildHifi` (`boot.level`): terrain, every hotspot module (lazy chunks fetched in parallel, built concurrently), ground, massing + facades, nav, roads prep, street, first road tiles. About 3.2 s; hotspots are 1.4 s of it.
+3. `render.onLevelReady`, wrapped as probes(prewarm(render.js)): texture decode + upload near the spawn, parallel shader compile, render.js interior cube probe. Was 4.5 s, now about 2.8 s (1.8 s once the interior probe is deferred).
+4. First two frames, then `__ready`.
+
+What the load does now:
+
+- **Deferred hotspots** (`lod.defer`, contract at the top of `campus/hifi/hotspots.js`): modules far from the core (the airport field) are built after `__ready`, one at a time, when the rendered camera comes within `buildAt`. Each gets the same post-processing as an eager module.
+- **Texture prewarm** (`hifi/prewarm.js`): every texture is ranked by distance from the spawn camera. Image textures are decoded off the main thread (`fetch` → `createImageBitmap(blob)`) for at most 800 ms, then the nearest are uploaded for 900 ms. The rest trickle in after ready, nearest to the current camera first, 3 ms a frame. Was about 3 s of synchronous decoding inside `texSubImage2D`.
+- **Shaders:** `compileAsync` with the main render target's state starts first, so programs link in parallel while textures decode. three's per-program `checkShaderErrors` (three synchronous GPU round trips per program, about 0.9 s) is off during the load. After ready, programs are checked a dozen at a time once they report completion, and link failures are still logged as console errors. `?glcheck=1` keeps three's check.
+- **Reflection probes** (`hifi/probes.js`): captured after ready, starting 120 frames in. One cube face every other frame, far plane 400 m. About 0.4 s of work in total, 60 ms worst step. The load used to spend 0.6 to 1.1 s on them. Probes are 256 px so their cube-UV size matches the sky PMREM: the program key is unchanged when a probe is assigned to the ~200 glossy materials, so assigning them no longer recompiles anything.
+- **Interior cube probe** (`game/render.js`, team world comment): when the camera opens more than 30 m outside the interior box, the capture runs 2.5 s after ready, one cube face per frame, then PMREM in its own frame, then `compileAsync` against the new environment; only after that are `interiorEnv` and the interior envMaps swapped. Worst step 27–90 ms (was one 220–250 ms frame). `?interior=sync` restores the old order.
+- **Texture trickle after ready** rescans the scene for new textures every 300 frames, incrementally at 2 ms a frame (was a full traverse with a forced `updateMatrixWorld` every 120 frames, about 100 ms each).
+- **Trees** (`env/trees.js`): crown and trunk geometries and the bark texture are built once per page and shared by the ~26 `buildWalkTrees` callers. Was 1.3 s of the load and 30 duplicate textures.
+- **Enemies:** only spawn points within 260 m of the player are scored.
+- **Fonts:** the Google Fonts CSS no longer blocks DOMContentLoaded.
+
+| union start (perf tool) | baseline 4ef2fd0 | 3df9c03 on ec15096 | 0e16df2 on ec15096 |
+|---|---|---|---|
+| page ready, walk | 11.2 s | 9.8 s | 7.1–7.8 s |
+| page ready, shooter default (saltline page) | 15.8 s | ~20 s (check: 20.08 s) | 11.6 s |
+| onLevelReady | 4.5 s+ | 4.5 s | 1.9–2.2 s |
+| heap | 1.45–1.8 GB | 2.5 GB | 1.65 GB |
+| hitches in the 4 s after ready | | | walk worst 245 ms (2 frames over 100 ms), shooter worst 94 ms |
+
+On 3704ad9 (stepped interior probe, incremental rescan, 256 px probes), same loaded machine: walk worst frame 368 → 162 ms (two frames over 100 ms), shooter 250 → 100–158 ms; ready 6.5–10 s depending on load (the coordinator's check on 50d1baa: default 6.5 s, walk 5.9 s).
+
+The shooter's `levelReady` → first frame gap (about 1 s) is GPU-bound: a CPU profile of it (`FROM=levelReady tools/alt-world-cpu.mjs`) shows the main thread mostly idle while the GPU process works through texture uploads, mip generation and first draws. Moving texture budget between before and after `levelReady` (`?warmtex=0…900`) does not change the total. The real fix is compressed (KTX2) or smaller far textures.
+
+The map grew by about 15 hotspots between the baseline and ec15096, and the machine load varies ±30%. Shooter mode spent about 2.3 s between `levelReady` and the first frame at 0e16df2; it is about 1 s now (see below).
+
+fps (M5 Pro, uncapped, 1280×720): union about 120–250, mall 68–105, aerial 110–140, with 500–1,300 draw calls and 2.9–4.3 M triangles.
+
+Rules for other teams:
+
+- Late builds run on the main thread, so a deferred module must be fast (under 100 ms) or yield (`await new Promise(requestAnimationFrame)` or a `setTimeout(0)` every ~8 ms between chunks). airport-field now yields per row in its two big loops.
+- Distance tests must use the rendered camera. Shot tools and fly mode move the camera after `level.update`; `hifi/index.js` keeps it in `camSeen`.
+- Keep far meshes merged (one draw per material) and textures at 1K or less beyond 150 m.
+- Use `buildWalkTrees` rather than private tree geometry, so the geometry is shared.
+- Grass tufts stay off every hotspot solid. For paving that is not a solid, return `noGrass: [[x,z]...][]` from `build()`, or flatten the pad with `G.terrain.flattenPoly(poly, y, blend, { paved: true })`. Mackey's SW plaza and the Kozuch/FPC forecourt use `noGrass`.
+- `onBeforeRender` runs for every render, including the reflection-probe cube faces, whose camera `.position` is the local origin (0, 0, 0). Any LOD pump must skip those cameras: `if (auxCamera(camera)) return;` with `auxCamera = (c) => !c || !c.isPerspectiveCamera || c.parent?.type === 'CubeCamera'` (context exports it from `env/trees.js`, which context owns; `hotspots/lib/g7-extras-kit.js` keeps a local copy). Before this guard, each probe capture moved the shared tree LOD bubble to the map origin, so trees near the real camera became flat impostors and black ground-shade ellipses (the "slab/blob near the camera" reports). `buildWalkTrees().update` and `lodPump` now guard; the other private pumps in 30 hotspot files only flicker for one frame per capture.
+- Playable area: `PLAY_LOBES` in `hifi/index.js` adds rectangles beyond `zone.bounds` (now the Celery Bog lobe x −2600…−1200, z −2600…−1400, and the Lilly Nature Center lobe x −2050…−1600 down to z −2900; trailhead travel point (−1680, −2125)). Physics bounds, the nav grid and `G.walkRegion` cover the enclosing rectangle, and the rest of it is walled off (nav, walk solids, player-only physics prisms). `zone.bounds` (ground mask, grass) is unchanged; north of z −1520 the terrain is the ring's 12 m grid, edge-clamped north of z −2520. The nav A* arrays are now allocated on the first path query.
+- props-statue is now `terrainAware`: it flattens a 10 m disc under the pedestal, gravel and bed, and drapes its walks and railings on the terrain, instead of the loader flattening its whole 30 m bbox to the pedestal height (which buried the west half of the FPC pavilion front).
+
+Tools:
+
+- `tools/alt-world-perf.mjs [pose…]`: ready time, timeline, hitches, fps, draws and heap per pose. Env: `WALK=0`, `EXTRA='&x=1'`, `OUT=`.
+- `tools/alt-world-cpu.mjs`: V8 CPU profile from attach to ready. Use it with an unminified build in `dist-walk/world-dbg`; see the file header.
+- `tools/alt-world-late.mjs`: deferred-module state at a pose.
+- `tools/alt-world-heap.mjs`: sampling heap profile.
+
+## Numbers before the perf work (this machine, headless Chrome, q=medium)
+
+| | ms |
+|---|---|
+| terrain | 85 |
+| hotspots | 1,358 |
+| ground | 177 |
+| massing | 126 |
+| nav | 37 |
+| roads prep | 911 |
+| first road tiles | 212 |
+| street | 359 |
+| total build | 3,331 |
+
+Page ready took 5.4 s before roads and 16.3 s on the last run, on a shared, loaded machine; this needs re-measuring. Every shot pose ran at 60 fps (vsync cap) with 2.2 to 3.3 M triangles and 350 to 1,130 draw calls.
+
+## Shots
+
+`docs/alt/shots/world/`: union, mall, state-grant, northwestern, third-mccutcheon, us231-state, harrison-roundabout, airport-road, hill, aerial; vex15-beering-grade, vex15-stadium-grade and vex1-stadium-grade (the same pose at true scale), mackey-sw-apron (all `&tod=noon`). The shot tool stands the player under the camera so the minimap matches. To regenerate them: `tools/hifi/ft-lock.sh node tools/alt-world-shots.mjs [pose…]` (poses are in `tools/alt-world-poses.json`).
+
+## URL params
+
+- `?vex=<k>`: vertical exaggeration (default 1.5, `?vex=1` true scale).
+- `?grade=0`: no road grading pass.
+- `?roads=0`: old flat road lines instead of `roads.js`.
+- `?haze=<n>`: far haze strength (default 0.12).
+- `?at=<id>` and the T menu are unchanged.
+- Perf switches:
+  - `?eager=1`: build deferred hotspots up front.
+  - `?warmtex=<ms>`: texture upload budget before ready (default 900).
+  - `?warmc=0`: no prewarm compile.
+  - `?bitmap=0`: no off-thread decode.
+  - `?bitmapms=<ms>`: decode wait (default 800).
+  - `?glcheck=1`: keep three's shader error check.
+  - `?probes=0`: no probes. `?probes=sync`: capture during the load. `?probewait=<frames>`: delay before capturing.
+  - `?interior=sync`: interior probe during the load.
+
+## Known gaps and next steps
+
+1. **Junctions:** no curb returns, corner fillets, turn arrows, medians, roundabout island curbs or driveway aprons yet. Bridge decks are visual only, with no walk floor.
+2. **Furniture:** acorn lamps, cobra-heads, signal mast arms, stop and name signs, bus shelters.
+3. **Streaming:** hotspots can be deferred or hidden (`lod`), and massing has the far layer (`hifi/farlayer.js`), but nothing is unloaded yet. Next steps: make the late airport build yield, stream the massing super-chunks, and cut the 1.4 s hotspot build stage.
+4. **Heights:** 3,995 buildings still use type defaults (DSM minus DEM would fix that).
+5. **Haze:** too white looking toward the sun, and there is a grey band at the apron edge in aerials.
+6. **Polish:** landuse edges, manholes, drains, hydrants, bollards, bike racks.
+
+## Assets
+
+| Asset | Source | Author | Licence |
+|---|---|---|---|
+| OSM extract (roads, buildings, landuse, water, trees) | https://overpass-api.de (OpenStreetMap) | OpenStreetMap contributors | ODbL 1.0 (attribution required) |
+| Bare-earth DEM | USGS 3DEP ImageServer, https://elevation.nationalmap.gov/arcgis/rest/services/3DEPElevation/ImageServer | USGS | Public domain |
+| Asphalt031 (1K colour, normal, roughness) | https://ambientcg.com/view?id=Asphalt031 | ambientCG (Lennart Demes) | CC0 |
+| Concrete034 (1K colour, normal, roughness) | https://ambientcg.com/view?id=Concrete034 | ambientCG (Lennart Demes) | CC0 |

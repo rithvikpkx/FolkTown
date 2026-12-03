@@ -16,6 +16,8 @@ import { BM, su, UM, Sr, ns, zi } from './common.js';
 import { gE, ey, cE, xE, yE } from './audio.js';
 import { sT } from './hud.js';
 import { pT } from './loop.js';
+import { installFly } from '../campus/alt/fly.js';
+import { createMinimap } from './minimap.js';
 import { __late as __late_audio } from './audio.js';
 
 export var mT = { mats: cv, level: Av, backdrop: zv, ground: Lv, fx: Wv, weapon: Zy, hands: zy, enemies: ib, props: hv, render: rv };
@@ -55,6 +57,7 @@ __late_audio.vT(vT); __late_audio.gT(gT);
     (xT && (xT.textContent = n), vT && (vT.style.width = Math.round(e * 100) + "%"), await lL());
   }
   export async function cL() {
+    (window.__bootT || (window.__bootT = {})).start = Math.round(performance.now());
     let n = Object.fromEntries(new URLSearchParams(location.search)),
       __w = (import.meta.env.VITE_WALK && n.walk == null && (n.walk = "1"), n.walk === "0" ? delete n.walk : n.walk && (n.noaudio = "1")),
       e = !!n.bench || location.hash === "#bench";
@@ -91,6 +94,7 @@ __late_audio.vT(vT); __late_audio.gT(gT);
         t[p] = Sr[p]();
       }
       let y = performance.now() - v;
+      ((window.__bootT || (window.__bootT = {}))[p] = Math.round(y)); // load timeline (tools/alt-world-perf.mjs)
       y > 150 && console.log(`[boot] ${p} ${y.toFixed(0)}ms`);
     }
     if (
@@ -178,13 +182,38 @@ __late_audio.vT(vT); __late_audio.gT(gT);
         await r("enemies", "enemies", () => (n.walk || n.bake ? Sr.enemies() : W5(t))), // net: no bots under ?bake=1
         await r("hud", "hud", () => (n.walk ? Sr.hud() : sT(t))),
         (t.game = n.walk ? t.game : pT(t)));
+      try {
+        installFly(t); // Y fly mode (campus/alt/fly.js)
+      } catch (p) {
+        console.error("[boot] fly failed: " + ((p && p.stack) || p));
+      }
+      if (n.walk)
+        try {
+          // walk mode has a stub HUD: give it the (3D) minimap too, driven from the stub's update
+          const mm = createMinimap(t, { root: document.getElementById("app") || document.body }),
+            hu = t.hud.update;
+          ((t.hud.minimap = mm),
+            (t.hud.update = (d) => {
+              (hu && hu.call(t.hud, d), mm.update(d));
+            }),
+            addEventListener("keydown", (e) => {
+              if (e.code !== "KeyM" || e.repeat || e.ctrlKey || e.metaKey || e.altKey) return;
+              let V = document.activeElement;
+              (V && (V.tagName === "INPUT" || V.tagName === "TEXTAREA" || V.isContentEditable)) || (mm.cycle(), e.preventDefault());
+            }));
+        } catch (p) {
+          console.error("[boot] walk minimap failed: " + ((p && p.stack) || p));
+        }
     }
     await fa("Waiting for golden hour", 0.92);
+    const __lr = performance.now();
+    (window.__bootT || (window.__bootT = {})).levelBuilt = Math.round(__lr);
     try {
       await t.render.onLevelReady();
     } catch (p) {
       console.error("[boot] render.onLevelReady failed: " + ((p && p.stack) || p));
     }
+    ((window.__bootT.onLevelReady = Math.round(performance.now() - __lr)), (window.__bootT.levelReadyAt = Math.round(performance.now())));
     // net: ?bake=1 exposes window.__bake() for tools/net/collision-bake.mjs (net/bake-export.js)
     if (n.bake)
       try {
@@ -286,7 +315,7 @@ __late_audio.vT(vT); __late_audio.gT(gT);
         } catch (v) {
           h.err.render || ((h.err.render = 1), console.error("[loop] render.frame threw: " + ((v && v.stack) || v)));
         }
-        (t.input.endFrame && t.input.endFrame(), window.__frames++, window.__frames === 2 && (window.__ready = !0));
+        (t.input.endFrame && t.input.endFrame(), window.__frames++, window.__frames <= 2 && (window.__bootT["frame" + window.__frames] = Math.round(performance.now())), window.__frames === 2 && (window.__ready = !0));
       }));
   }
   export function uL(n) {

@@ -9,19 +9,13 @@
 //   5-light window, carved band, big arched window) with long steps, stone pedestals and 3-globe iron lamps, and the PURDUE hedge. Union Club: 5-storey L-shaped north block with a
 //   slate mansard, 3-storey slate-hipped wings, porte-cochere on Grant St with "THE UNION CLUB" lettering and three flags.
 // Textures (public/campus/hotspots/union/): brick-pmu.jpg + limestone-buff.jpg baked by tools/g2-union-bake.py; north-wing.jpg (far LOD) rectified from Street View by tools/union-rectify.py; slate procedural; hedge = campus/walk/leaves (CC0).
-// LOD: near (windows, dormers, stone detail, props, interiors) / far (> FAR m: one textured quad per wall); roofs, tower and porte-cochere masses always drawn.
-// Walk-in (Flagship #2, reference/hifi-v2/interiors/union/layout-spec.md): the massing is a hollow shell (wall colliders only, cut at the portals by HOLES);
-//   1st floor at base+1.0 (Great Hall with coffered ceiling + chandeliers + campus model, East/West Main Lounges with fireplaces, concourse, west wing,
-//   North Ballroom, east room), Atlas Family Marketplace at base-2.8 (terrain flattened under it) with a stair down from the Great Hall and a walk-out
-//   South Terrace; Union Club lobby at grade behind the Grant St porte-cochere. Portals: PMU-S1 (Tudor arch), PMU-W1, PMU-N1, PMU-E1, PMU-S2.
-import { BoxGeometry, CanvasTexture, Color, ConeGeometry, MeshBasicMaterial, CylinderGeometry, DoubleSide, Euler, Group, Matrix4, Mesh, MeshStandardMaterial, Path, PlaneGeometry, RepeatWrapping, SRGBColorSpace, Shape, ShapeGeometry, SphereGeometry, TextureLoader, Vector3 } from 'three';
+// LOD: near (windows, dormers, stone detail, props) / far (> FAR m: one textured quad per wall); roofs, tower and porte-cochere masses always drawn.
+import { BoxGeometry, CanvasTexture, Color, ConeGeometry, IcosahedronGeometry, MeshBasicMaterial, CylinderGeometry, DoubleSide, Euler, Group, Matrix4, Mesh, MeshStandardMaterial, Path, PlaneGeometry, RepeatWrapping, SRGBColorSpace, Shape, ShapeGeometry, SphereGeometry, TextureLoader, Vector3 } from 'three';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { Bucket, cap, offset, ring } from '../facades.js';
-import { createInterior } from './lib/interior-kit.js';
-import { clearArchGlassMaterial, parallaxGlassMaterial } from './lib/glass.js';
 
 const BASE = import.meta.env.BASE_URL + 'campus/hotspots/union/';
-const FAR = 140, EAVE = 8.2, RIDGE = 13.2, DEP = 5.2, OH = 0.4, SLOPE = (RIDGE - EAVE + 0.3) / (DEP + OH);
+const FAR = 230, EAVE = 8.2, RIDGE = 13.2, DEP = 5.2, OH = 0.4, SLOPE = (RIDGE - EAVE + 0.3) / (DEP + OH);
 // OSM outline (merged), local metres x east / z south of the Bell Tower
 const FP = [[289.1, 298.3], [292.1, 298.3], [292.1, 297.7], [295.2, 297.7], [295.2, 296.6], [296.5, 296.6], [296.5, 271.3], [291.7, 271.3], [291.7, 267.2], [287.1, 267.2], [287.1, 263.8], [270.9, 263.8], [270.9, 276.3], [255.1, 276.3], [255.1, 273.4], [257.8, 273.3], [257.8, 257.8], [253.6, 257.9], [253.5, 244.9], [258.2, 244.9], [258.2, 220.5], [253.1, 220.5], [253.1, 202.2], [215.5, 202.2], [215.5, 197.0], [210.0, 197.0], [210.0, 202.8], [200.6, 202.8], [200.6, 211.3], [201.5, 211.3], [201.6, 230.4], [200.6, 230.4], [200.6, 234.5], [199.5, 234.5], [199.5, 237.1], [196.5, 237.1], [196.5, 243.4], [199.3, 243.4], [199.3, 246.2], [201.3, 246.2], [201.4, 253.7], [199.4, 255.3], [199.4, 257.9], [201.4, 259.3], [201.4, 281.9], [196.9, 281.9], [196.9, 287.1], [201.0, 287.1], [201.0, 301.7], [247.3, 301.5], [247.3, 305.1], [254.6, 305.1], [254.6, 301.8], [258.2, 301.8], [258.2, 296.5], [276.0, 296.5], [276.0, 298.9], [273.7, 298.9], [273.7, 301.2], [280.3, 302.1], [280.3, 301.3], [283.4, 301.3], [283.4, 298.3]];
 // Union Club Hotel (OSM way/117146483) without the porte-cochere bay (a drive-through, solid only at its piers)
@@ -37,31 +31,14 @@ const BAYS = [
   { id: 'east-court-low', x0: 246.5, z0: 258.5, x1: 257.8, z1: 276.3, h: 3.4, omit: [-1, 0], omit2: [0, 1], style: 'pavilion' },
   { id: 'west-pavilion', x0: 196.5, z0: 234, x1: 210.5, z1: 246.5, h: 14.8, omit: null, style: 'pavilion' },
   { id: 'west-bay', x0: 196.9, z0: 281.9, x1: 201.2, z1: 287.1, h: 6.2, omit: [1, 0] },
-  { id: 'front-low', x0: 201.2, z0: 297, x1: 226.5, z1: 301.6, h: 3.6, omit: [0, -1], style: 'pavilion' },
-  { id: 'front-high', x0: 226.5, z0: 297, x1: 243.8, z1: 301.6, h: 7.6, omit: [0, -1], rows: 'arcade' },
+  { id: 'front-low', x0: 201.2, z0: 297, x1: 226.5, z1: 301.6, h: 3.6, omit: [0, -1], rows: 'porch', walls: 'stone', balustrade: true }, // photo 07: limestone porch, glazed doors, balustrade
+  { id: 'front-high', x0: 226.5, z0: 297, x1: 243.8, z1: 301.6, h: 7.6, omit: [0, -1], rows: 'tallArch', stoneBase: 1.55 },
   { id: 'tower', x0: 243.8, z0: 286, x1: 258, z1: 301.5, h: 21.5, omit: null, style: 'tower' },
   { id: 'se-bay-2', x0: 273.7, z0: 296.5, x1: 283.4, z1: 301.4, h: 4.6, omit: [0, -1] },
 ];
 const TOWER = { x0: 243.8, z0: 286, x1: 258, z1: 301.5, yt: 21.5 }, TBELTS = [16.25, 17.45, 18.65, 19.85];
-// hollow shell: massing wall faces (axis-aligned) lying inside one of these boxes [x0, x1, z0, z1, y0, y1] (y = metres above the PMU base) are cut away
-// (drawing + collider): the portals and the faces that would otherwise stand inside the walk-in rooms
-const HOLES = [
-  [249.0, 252.9, 301.2, 301.8, 0.9, 5.8], // PMU-S1 Tudor-arch doorway through the tower's south face
-  [243.6, 244.0, 286, 297, -1, 13.2], [257.8, 258.2, 286, 297, -1, 13.2], [243.8, 258, 285.8, 286.2, -1, 13.2], // tower faces inside the Great Hall
-  [201.0, 201.4, 234, 246.5, -1, 13.2], [210.3, 210.7, 234, 246.5, -1, 13.2], [201.2, 210.5, 233.8, 234.2, -1, 13.2], [201.2, 210.5, 246.3, 246.7, -1, 13.2], // west pavilion <-> west wing
-  [210, 215.5, 202.0, 202.4, -1, 8.2], [210.9, 214.6, 196.8, 197.2, -1, 3.0], // north bay into the west wing, PMU-N1
-  [196.3, 196.7, 238.55, 241.95, 0.9, 5.15], // PMU-W1
-  [296.1, 296.5, 255.5, 259.5, -1, 3.0], [276, 281.6, 263.6, 264.0, -1, 4.4], [287.7, 288.1, 252, 262, -1, 3.4], // PMU-E1 (Union Club lobby), lobby -> PMU stair, lobby A/B
-  [226.5, 243.8, 296.8, 297.2, -1, 7.6], [243.8, 258, 296.8, 297.2, -1, 30], // front-high alcove into the East Lounge; Great Hall south wall (rebuilt as an interior wall)
-  [208, 223, 301.4, 301.8, -4, 0.0], // marketplace walk-out (PMU-S2) below the front-low bay
-];
-// walk-in rooms [x0, z0, x1, z1, y0, y1] (base-relative): windows looking into them get clear glass (and no dark backing plate)
-const ROOMS = [
-  [201.6, 278, 226.5, 296.8, 1, 7], [226.9, 278, 241, 297, 1, 6.6], [226.9, 297, 243.4, 301.2, 1, 6.6], [241, 276.7, 261, 297, 1, 10.2], [245.2, 297, 256.6, 301.5, 1, 6],
-  [201.6, 271.5, 246.1, 278, 1, 5.5], [201.6, 202.6, 216, 271.5, 1, 5.6], [196.9, 234.4, 201.6, 246.1, 1, 7], [216, 202.6, 252.7, 220.1, 1, 7.6], [261, 276.7, 296.1, 296.6, 1, 7],
-  [271.3, 263.8, 286.7, 276.7, 1, 6], [288.3, 250, 295.9, 263.6, 0, 3.6], [271.3, 250, 287.5, 263.4, 0, 3.4], [205.3, 250.3, 240.7, 296.8, -2.8, 0.7],
-];
-const inRoom = (x, y, z) => ROOMS.some((r) => x > r[0] && x < r[2] && z > r[1] && z < r[3] && y > r[4] && y < r[5]);
+// porte-cochere (photos 05 / 06): four 1.0 m brick piers (min corners), drive under it runs north-south between x 300.95 and 306.95
+const PIERS = [[299.95, 253.85], [306.95, 253.85], [299.95, 260.15], [306.95, 260.15]], PORTE = { x0: 299.95, x1: 307.95, z0: 253.85, z1: 261.15, zc: 257.5, yF: 4.0, yC: 5.2, yE: 5.4, yR: 8.1 };
 let seed = 11;
 const rnd = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
 const cv = (w, h) => Object.assign(document.createElement('canvas'), { width: w, height: h });
@@ -73,7 +50,8 @@ function slateTexture() { // 2 m x 2 m: 10 courses of 0.2 m, slates ~0.3 m wide,
   const c = cv(512, 512), g = c.getContext('2d'); g.fillStyle = '#23252b'; g.fillRect(0, 0, 512, 512);
   for (let r = 0; r < 10; r++) { const band = (rnd() - 0.5) * 14; for (let k = -1; k < 7; k++) {
     const q = rnd(), x = k * 76.8 - (r % 2 ? 38 : 0) + (rnd() - 0.5) * 3, v = 80 + q * 34 + band, w = rnd() < 0.12 ? 1.1 : rnd() < 0.1 ? 0.88 : 1;
-    g.fillStyle = `rgb(${(v + 4) * w | 0},${v * 0.92 * w | 0},${(v + 2 + rnd() * 6) * w | 0})`; g.fillRect(x + 1.5, r * 51.2 + 1, 73, 47);
+    // alt/dorms-north: blue-grey Vermont-style slate (photos 07/08 and the 2023 aerial read medium blue-grey, not purple)
+    g.fillStyle = `rgb(${v * 0.9 * w | 0},${v * 0.96 * w | 0},${(v * 1.05 + rnd() * 6) * w | 0})`; g.fillRect(x + 1.5, r * 51.2 + 1, 73, 47);
     g.fillStyle = 'rgba(0,0,0,.35)'; g.fillRect(x + 1.5, r * 51.2 + 41, 73, 7);
   } }
   const t = tx(c); t.repeat.set(0.5, 0.5); return t;
@@ -84,7 +62,27 @@ function farTexture() { // one bay x one storey of brick wall with a stone-frame
   g.fillStyle = '#d9cfb4'; g.fillRect(14, 30, 68, 96); g.fillStyle = '#566676'; g.fillRect(19, 35, 58, 86); g.fillStyle = '#d9cfb4'; g.fillRect(46, 35, 4, 86); g.fillRect(19, 76, 58, 4);
   return tx(c);
 }
-function membraneTexture(base, lo, hi) { const c = cv(128, 128), g = c.getContext('2d'); g.fillStyle = base; g.fillRect(0, 0, 128, 128); for (let i = 0; i < 400; i++) { g.fillStyle = `rgba(${rnd() < 0.5 ? lo : hi},.12)`; g.fillRect(rnd() * 128, rnd() * 128, 5 + rnd() * 18, 3 + rnd() * 10); } for (let x = 0; x < 128; x += 16) { g.fillStyle = 'rgba(0,0,0,.06)'; g.fillRect(x, 0, 1, 128); } return tx(c); }
+function membraneTexture(base, lo, hi, seam = 0.06, step = 16) { const c = cv(128, 128), g = c.getContext('2d'); g.fillStyle = base; g.fillRect(0, 0, 128, 128); for (let i = 0; i < 400; i++) { g.fillStyle = `rgba(${rnd() < 0.5 ? lo : hi},.12)`; g.fillRect(rnd() * 128, rnd() * 128, 5 + rnd() * 18, 3 + rnd() * 10); } for (let x = 0; x < 128; x += step) { g.fillStyle = `rgba(0,0,0,${seam})`; g.fillRect(x, 0, 2, 128); } return tx(c); }
+function paverTexture() { // 2 m x 2 m of red clay pavers (0.2 x 0.1 m, running bond, sand joints): the SW terrace and the north court (photos 07 / 08)
+  const c = cv(256, 256), g = c.getContext('2d'); g.fillStyle = '#9c8a72'; g.fillRect(0, 0, 256, 256);
+  for (let r = 0; r < 20; r++) for (let k = -1; k < 11; k++) { const v = 0.82 + rnd() * 0.3, x = k * 25.6 + (r % 2 ? 12.8 : 0); g.fillStyle = `rgb(${150 * v | 0},${72 * v | 0},${56 * v | 0})`; g.fillRect(x + 1, r * 12.8 + 1, 23.6, 10.8); }
+  for (let i = 0; i < 260; i++) { g.fillStyle = rnd() < 0.5 ? 'rgba(40,20,15,.12)' : 'rgba(220,190,160,.08)'; g.fillRect(rnd() * 256, rnd() * 256, 2 + rnd() * 6, 2 + rnd() * 4); }
+  return tx(c);
+}
+function herringTexture() { // 2 m x 2 m of 90-degree herringbone clay pavers (0.2 x 0.1 m): the north court drive (photo 08); H [0,2a]x[0,a] + V [0,a]x[a,3a] on the lattice (a,a),(2a,-2a)
+  const c = cv(256, 256), g = c.getContext('2d'), a = 12.8; g.fillStyle = '#a49078'; g.fillRect(0, 0, 256, 256);
+  const brick = (x, y, w, h) => { const v = 0.8 + rnd() * 0.32; g.fillStyle = `rgb(${168 * v | 0},${86 * v | 0},${62 * v | 0})`; for (const dx of [-256, 0, 256]) for (const dy of [-256, 0, 256]) g.fillRect(x + dx + 1, y + dy + 1, w - 2, h - 2); };
+  for (let m = -30; m <= 30; m++) for (let n = -12; n <= 12; n++) { const ox = (m + 2 * n) * a, oy = (m - 2 * n) * a; if (ox < -3 * a || ox > 256 || oy < -3 * a || oy > 256) continue; brick(ox, oy, 2 * a, a); brick(ox, oy + a, a, 2 * a); }
+  for (let i = 0; i < 300; i++) { g.fillStyle = rnd() < 0.5 ? 'rgba(40,20,15,.12)' : 'rgba(220,190,160,.08)'; g.fillRect(rnd() * 256, rnd() * 256, 2 + rnd() * 6, 2 + rnd() * 4); }
+  return tx(c);
+}
+function cobbleTexture() { // 2 m x 2 m of grey-brown concrete cobble pavers (~0.2 x 0.2 m, staggered courses, tumbled edges): the Union Club drive under the porte-cochere (photo 06)
+  const c = cv(256, 256), g = c.getContext('2d'); g.fillStyle = '#6f6a62'; g.fillRect(0, 0, 256, 256);
+  for (let r = 0; r < 10; r++) for (let k = -1; k < 11; k++) { const v = 0.78 + rnd() * 0.3, w = 22 + rnd() * 6, x = k * 25.6 + (r % 2 ? 12.8 : 0) + rnd() * 2; g.fillStyle = `rgb(${142 * v | 0},${134 * v | 0},${122 * v | 0})`; g.fillRect(x + 1.5, r * 25.6 + 1.5, w - 1, 22.6); g.fillStyle = 'rgba(0,0,0,.12)'; g.fillRect(x + 1.5, r * 25.6 + 20, w - 1, 4); }
+  for (let i = 0; i < 300; i++) { g.fillStyle = rnd() < 0.5 ? 'rgba(30,28,25,.14)' : 'rgba(210,205,195,.08)'; g.fillRect(rnd() * 256, rnd() * 256, 2 + rnd() * 7, 2 + rnd() * 5); }
+  return tx(c);
+}
+function mulchTexture() { const c = cv(128, 128), g = c.getContext('2d'); g.fillStyle = '#3d2a1e'; g.fillRect(0, 0, 128, 128); for (let i = 0; i < 900; i++) { const v = rnd(); g.fillStyle = v < 0.4 ? 'rgba(20,12,8,.5)' : v < 0.8 ? 'rgba(110,72,44,.45)' : 'rgba(150,110,70,.35)'; g.fillRect(rnd() * 128, rnd() * 128, 1 + rnd() * 4, 1 + rnd() * 2); } return tx(c); }
 function lettersTexture() { // "THE UNION CLUB" in raised dark-bronze capitals on the porte-cochere band (DD33)
   const c = cv(1024, 96), g = c.getContext('2d'); g.clearRect(0, 0, 1024, 96); g.font = 'bold 66px Georgia, "Times New Roman", serif'; g.textAlign = 'center'; g.textBaseline = 'middle';
   g.fillStyle = 'rgba(20,14,10,.55)'; g.fillText('THE  UNION  CLUB', 515, 52); g.fillStyle = '#3b3128'; g.fillText('THE  UNION  CLUB', 512, 49);
@@ -102,66 +100,36 @@ function flagsTexture() { // atlas of three 256x160 flags: United States, Purdue
 
 function materials() {
   const std = (o) => new MeshStandardMaterial({ side: DoubleSide, ...o });
-  const load = (m, file, tint, base = BASE) => new TextureLoader().load(base + file, (t) => { t.wrapS = t.wrapT = RepeatWrapping; t.anisotropy = 8; t.colorSpace = SRGBColorSpace; m.map = t; m.color.set(tint && base !== BASE ? tint : 0xffffff); m.needsUpdate = true; }, undefined, () => m.color.set(tint));
-  const brick = std({ color: 0x8c4c3c, roughness: 0.93, vertexColors: true }), stone = std({ color: 0xcdbfa2, roughness: 0.82 });
-  load(brick, 'brick-pmu.jpg', 0x8c4c3c); load(stone, 'limestone-buff.jpg', 0xcdbfa2); // tools/g2-union-bake.py: dark brown-red brick, grey mortar; smooth buff limestone
+  const load = (m, file, tint, base = BASE, mul) => new TextureLoader().load(base + file, (t) => { t.wrapS = t.wrapT = RepeatWrapping; t.anisotropy = 8; t.colorSpace = SRGBColorSpace; m.map = t; m.color.set(tint && base !== BASE ? tint : 0xffffff); if (mul) m.color.setRGB(mul[0], mul[1], mul[2]); m.needsUpdate = true; }, undefined, () => m.color.set(tint));
+  const brick = std({ color: 0x6e4a3e, roughness: 0.93, vertexColors: true }), stone = std({ color: 0xb4ad9f, roughness: 0.82 });
+  // alt/dorms-north (coordinator critique, photos 02/03): the baked brick read too bright red and the limestone too yellow-cream; the real brick is a darker brown tapestry
+  //   (photo 03 sample 87,69,59) and the stone a cool grey-buff (170,162,149), so both maps are multiplied (linear) after load
+  load(brick, 'brick-pmu.jpg', 0x6e4a3e, BASE, [0.64, 1.15, 1.12]); load(stone, 'limestone-buff.jpg', 0xb4ad9f, BASE, [0.66, 0.7, 0.88]); // tools/g2-union-bake.py: dark brown-red brick, grey mortar; smooth buff limestone
   const far = std({ map: farTexture(), roughness: 0.9 }); load(far, 'north-wing.jpg', 0xffffff); // far LOD: the measured, rectified north wing
   const hedge = std({ color: 0x5f8a45, roughness: 0.95 }); load(hedge, 'leaves-albedo.jpg', 0x6f9a50, import.meta.env.BASE_URL + 'campus/walk/');
   return {
     brick, stone, far, hedge, slate: std({ map: slateTexture(), roughness: 0.7 }), slatec: std({ map: slateTexture(), color: 0xc8ccd2, roughness: 0.7 }),
     // top-down orthophoto: the plateau membrane is light grey-white, the north strip and the Union Club flats dark grey
-    flat: std({ map: membraneTexture('#b3b2ac', '140,140,138', '205,205,200'), roughness: 0.95 }), flatd: std({ map: membraneTexture('#4a4d52', '20,22,24', '95,98,102'), roughness: 0.95 }),
-    dark: std({ color: 0x3a332d, roughness: 0.75 }), frame: std({ color: 0xd8cfb8, roughness: 0.55 }), wood: std({ color: 0x4a3324, roughness: 0.6 }), deck: std({ color: 0x9c7650, roughness: 0.9 }),
+    flat: std({ map: membraneTexture('#a09f9a', '120,120,117', '180,180,176', 0.16, 32), roughness: 0.95 }), // alt/dorms-north: light grey with lap seams every 1 m (was near-white glare from the air)
+    pave: std({ map: paverTexture(), roughness: 0.92 }), paveh: std({ map: herringTexture(), roughness: 0.92 }), farstone: std({ color: 0x96918a, roughness: 0.9 }), mulch: std({ map: mulchTexture(), roughness: 1 }), flatd: std({ map: membraneTexture('#4a4d52', '20,22,24', '95,98,102'), roughness: 0.95 }),
+    pavec: std({ map: cobbleTexture(), roughness: 0.95 }), curby: std({ color: 0xc8a032, roughness: 0.7 }), conc: std({ map: membraneTexture('#a3a19b', '120,118,112', '190,188,182', 0.1, 64), roughness: 0.95 }), // Union Club drive (photo 06)
+    dark: std({ color: 0x3a332d, roughness: 0.75 }), door: std({ color: 0xb3aa98, roughness: 0.6 }), // alt/dorms-north: grey-buff painted doors (photo 03)
+    frame: std({ color: 0xcfcbc0, roughness: 0.55 }), wood: std({ color: 0x4a3324, roughness: 0.6 }), deck: std({ color: 0x9c7650, roughness: 0.9 }),
     plate: std({ color: 0x2b3640, roughness: 0.6, metalness: 0.3 }), steel: std({ color: 0x777a7e, roughness: 0.4, metalness: 0.7 }), copper: std({ color: 0x5f8c78, roughness: 0.6, metalness: 0.4 }),
     glass: std({ vertexColors: true, color: 0xffffff, roughness: 0.05, metalness: 0.4, envMapIntensity: 0.9 }),
-    putty: std({ color: 0xb8ad99, roughness: 0.55 }), bsteel: std({ color: 0x18191b, roughness: 0.5, metalness: 0.55 }), // style sheet: warm putty-taupe door leaves; black steel pergolas
-    gclear: clearArchGlassMaterial(), gpar: parallaxGlassMaterial({ room: [3.4, 3.1, 5.5], seed: 7, lit: 0.5 }), // walk-in rooms / hotel wings
   };
-}
-function quarryTexture() { // 0.3 m red quarry tiles with slate-grey corner diamonds (PMU halls), 1.2 m repeat
-  const c = cv(256, 256), g = c.getContext('2d'); g.fillStyle = '#5e5852'; g.fillRect(0, 0, 256, 256);
-  for (let i = 0; i < 4; i++) for (let j = 0; j < 4; j++) { const v = 0.82 + rnd() * 0.3; g.fillStyle = `rgb(${143 * v | 0},${81 * v | 0},${61 * v | 0})`; g.fillRect(i * 64 + 2, j * 64 + 2, 60, 60); }
-  g.fillStyle = '#4f5255'; for (let i = 0; i <= 4; i++) for (let j = 0; j <= 4; j++) { g.beginPath(); g.moveTo(i * 64, j * 64 - 11); g.lineTo(i * 64 + 11, j * 64); g.lineTo(i * 64, j * 64 + 11); g.lineTo(i * 64 - 11, j * 64); g.fill(); }
-  const t = tx(c); t.repeat.set(1 / 1.2, 1 / 1.2); return t;
-}
-function terrazzoTexture() { // pale terrazzo with grey/ochre chips (Marketplace), 1 m repeat
-  const c = cv(256, 256), g = c.getContext('2d'); g.fillStyle = '#cbc4b6'; g.fillRect(0, 0, 256, 256);
-  for (let i = 0; i < 1400; i++) { const k = rnd(); g.fillStyle = k < 0.4 ? 'rgba(90,88,84,.55)' : k < 0.7 ? 'rgba(160,120,70,.45)' : k < 0.85 ? 'rgba(240,236,228,.7)' : 'rgba(40,40,42,.5)'; const s = 1 + rnd() * 3; g.fillRect(rnd() * 256, rnd() * 256, s, s * (0.6 + rnd() * 0.8)); }
-  return tx(c);
-}
-function interiorMaterials() { // shared palette for the walk-in floors (interior-kit keys + extras)
-  const std = (o) => new MeshStandardMaterial({ side: DoubleSide, ...o });
-  const load = (m, url, rep) => new TextureLoader().load(url, (t) => { t.wrapS = t.wrapT = RepeatWrapping; t.repeat.set(rep, rep); t.anisotropy = 8; t.colorSpace = SRGBColorSpace; m.map = t; m.needsUpdate = true; });
-  const plaster = std({ color: 0xe6dccb, roughness: 0.92 }), stone = std({ color: 0xe8dcc4, roughness: 0.8 }), quarry = std({ map: quarryTexture(), roughness: 0.6 });
-  load(stone, BASE + 'limestone-buff.jpg', 0.5);
-  const concrete = std({ color: 0x9c9992, roughness: 0.85 }); load(concrete, import.meta.env.BASE_URL + 'campus/walk/concrete-albedo.jpg', 0.25);
-  const M = {
-    plaster, stone, quarry, concrete, terrazzo: std({ map: terrazzoTexture(), roughness: 0.35 }),
-    oak: std({ color: 0x4a3222, roughness: 0.55 }), parquet: std({ color: 0x6b4a30, roughness: 0.5 }), coffer: std({ color: 0x7a2621, roughness: 0.8 }), gold: std({ color: 0xc89b3c, roughness: 0.4, metalness: 0.6 }),
-    fascia: std({ color: 0x28282b, roughness: 0.5 }), steel: std({ color: 0x18191b, roughness: 0.5, metalness: 0.55 }), fabric: std({ color: 0x6a2420, roughness: 0.95 }), brass: std({ color: 0xb08d57, roughness: 0.35, metalness: 0.8 }),
-    green: std({ color: 0x4f7a3a, roughness: 0.9 }), brick: std({ color: 0x8c4c3c, roughness: 0.9 }), carpet: std({ color: 0x5a2a2a, roughness: 0.98 }), dark: std({ color: 0x1d1a18, roughness: 0.8 }),
-    light: new MeshStandardMaterial({ color: 0xffffff, emissive: 0xffd9a0, emissiveIntensity: 2.4, roughness: 0.4 }), glass: clearArchGlassMaterial(),
-  };
-  M.kit = { wall: plaster, trim: stone, floor: quarry, ceiling: plaster, wood: M.oak, fabric: M.fabric, steel: M.steel, metal: M.brass, dark: M.dark, light: M.light, glass: M.glass, carpet: M.carpet, gold: M.gold };
-  return M;
 }
 
 export async function build(G, zone) {
-  // terrain-aware: the whole module sits on the PMU footprint base BY; the pad is levelled to BY and the Marketplace / South Terrace dug down to BY - 2.8
-  const T = G && G.terrain, BY = T && T.footprintBaseY ? T.footprintBaseY(FP) : 0;
-  const rp = (x0, z0, x1, z1) => [[x0, z0], [x1, z0], [x1, z1], [x0, z1]];
-  if (T && T.flattenPoly) {
-    T.flattenPoly(rp(189.5, 152.5, 310.5, 321.5), BY, 3);
-    T.flattenPoly(rp(203.5, 248.5, 242.5, 299.2), BY - 2.8, 0.01); // Atlas Family Marketplace
-    T.flattenPoly(rp(206.5, 299, 224.5, 308.2), BY - 2.8, 0.01); // South Terrace (walk-out)
-  }
-  const M = materials(), buckets = new Map(), FB = []; // FB: world collider boxes of the shell walls
+  const M = materials(), buckets = new Map();
   const bk = (k, mat, colored, sx = 1, sy = 1) => { if (!buckets.has(k)) { const b = new Bucket(mat, colored); b.sx = sx; b.sy = sy; buckets.set(k, b); } return buckets.get(k); };
   const W = bk('brick', M.brick, true, 1 / 3.6, 1 / 3.6), S = bk('stone', M.stone, false, 0.5, 0.5), SL = bk('slate', M.slate), FL = bk('flat', M.flat, false, 0.25, 0.25), CS = bk('cstone', M.stone, false, 0.5, 0.5),
     DK = bk('dark', M.dark), FR = bk('frame', M.frame), PL = bk('plate', M.plate), GL = bk('glass', M.glass, true), WD = bk('wood', M.wood), ST = bk('steel', M.steel), CU = bk('copper', M.copper), FW = bk('far', M.far), CW = bk('cbrick', M.brick, true, 1 / 3.6, 1 / 3.6),
-    FD = bk('flatd', M.flatd, false, 0.25, 0.25), HG = bk('hedge', M.hedge), DE = bk('deck', M.deck), SC = bk('slatec', M.slatec),
-    GC = bk('gclear', M.gclear, false), GP = bk('gpar', M.gpar, false), PT = bk('putty', M.putty), BS = bk('bsteel', M.bsteel);
-  const ROOT = new Set(['slate', 'slatec', 'flat', 'flatd', 'cstone', 'cbrick', 'copper']), far = new Group(), near = new Group(), root = new Group(), rect = [];
+    FD = bk('flatd', M.flatd, false, 0.25, 0.25), HG = bk('hedge', M.hedge), DE = bk('deck', M.deck), SC = bk('slatec', M.slatec), DR = bk('door', M.door);
+  // alt/dorms-north: ground cover (pavers, mulch) and the far-only masses (frontispiece, porte-cochere, gables, court walls); every 'far*' bucket is drawn only beyond FAR
+  const PV = bk('pave', M.pave, false, 0.5, 0.5), MU = bk('mulch', M.mulch, false, 0.5, 0.5), FS = bk('farstone', M.farstone), CB = bk('curb', M.stone, false, 0.5, 0.5), PH = bk('paveh', M.paveh, false, 0.5, 0.5);
+  const PC = bk('pavec', M.pavec, false, 0.5, 0.5), CY = bk('curby', M.curby), CN = bk('conc', M.conc, false, 0.25, 0.25), DRAPE = new Set(['pave', 'paveh', 'mulch', 'curb', 'pavec', 'curby', 'conc']);
+  const ROOT = new Set(['slate', 'slatec', 'flat', 'flatd', 'pave', 'paveh', 'mulch', 'pavec', 'conc']), far = new Group(), near = new Group(), root = new Group(), rect = [];
   const tint = () => { const v = 0.74 + rnd() * 0.16; return [v, v * (0.9 + rnd() * 0.06), v * (0.92 + rnd() * 0.08)]; };
   const glassCol = () => { const v = 0.9 + rnd() * 0.6; return [0.2 * v, 0.29 * v, 0.35 * v]; }; // Street View: pale sky-blue panes in cream frames
   const coverage = [];
@@ -173,28 +141,9 @@ export async function build(G, zone) {
     const P = (u, y, o = 0) => [a[0] + ux * u + nx * o, y, a[1] + uz * u + nz * o];
     const uvf = (B, u, y) => [(u + uo) * B.sx, y * B.sy];
     const face = (B, u0, y0, u1, y1, o = 0, col) => B.q(P(u0, y0, o), P(u0, y1, o), P(u1, y1, o), P(u1, y0, o), col, [[u0, y0], [u0, y1], [u1, y1], [u1, y0]].map(([u, y]) => uvf(B, u, y)));
-    // HOLES crossing this face -> [u0, u1, y0, y1]
-    const hs = [], alongX = Math.abs(uz) < 1e-6, alongZ = Math.abs(ux) < 1e-6;
-    if (alongX || alongZ) for (const h of HOLES) {
-      const c = alongX ? a[1] : a[0], [p0, p1, q0, q1] = alongX ? [h[2], h[3], h[0], h[1]] : [h[0], h[1], h[2], h[3]], s0 = alongX ? a[0] : a[1], dir = alongX ? ux : uz;
-      if (c <= p0 + 0.01 || c >= p1 - 0.01) continue;
-      const v0 = (q0 - s0) * dir, v1 = (q1 - s0) * dir, u0 = Math.max(0, Math.min(v0, v1)), u1 = Math.min(L, Math.max(v0, v1));
-      if (u1 - u0 > 0.05) hs.push([u0, u1, h[4], h[5]]);
-    }
-    const cut = (u0, y0, u1, y1, emit, k = 0) => { // rectangle minus holes -> emit(u0, y0, u1, y1) pieces
-      if (u1 - u0 <= 0.02 || y1 - y0 <= 0.02) return;
-      for (; k < hs.length; k++) {
-        const h = hs[k]; if (!(h[0] < u1 && h[1] > u0 && h[2] < y1 && h[3] > y0)) continue;
-        const a0 = Math.max(u0, h[0]), a1 = Math.min(u1, h[1]);
-        cut(u0, y0, a0, y1, emit, k + 1); cut(a1, y0, u1, y1, emit, k + 1); cut(a0, y0, a1, Math.max(y0, h[2]), emit, k + 1); cut(a0, Math.min(y1, h[3]), a1, y1, emit, k + 1);
-        return;
-      }
-      emit(u0, y0, u1, y1);
-    };
-    const free = (y0, y1) => { let iv = [[0, L]]; for (const h of hs) if (h[2] < y1 && h[3] > y0) iv = iv.flatMap(([p, q]) => (h[1] <= p || h[0] >= q ? [[p, q]] : [[p, Math.max(p, h[0])], [Math.min(q, h[1]), q]].filter(([x, y]) => y - x > 0.02))); return iv; };
-    const wall = (u0, y0, u1, y1, o = 0) => cut(u0, y0, u1, y1, (p, q, r, s) => face(st.stoneWalls ? S : W, p, q, r, s, o, tint()));
-    // collider: the wall 0.3 m thick inward, minus the holes (world boxes)
-    cut(0, -0.6, L, top, (u0, y0, u1, y1) => { const p = P(u0, 0, 0), q = P(u1, 0, -0.3); FB.push({ min: [Math.min(p[0], q[0]), BY + y0, Math.min(p[2], q[2])], max: [Math.max(p[0], q[0]), BY + y1, Math.max(p[2], q[2])], surface: 'concrete' }); });
+    const wall = (u0, y0, u1, y1, o = 0) => { if (!(u1 - u0 > 0.02 && y1 - y0 > 0.02)) return; const sb = st.stoneBase || 0; // alt/dorms-north: stoneBase = limestone base course (photos 01 / wc: basement windows in a buff stone band)
+      if (sb > y0 && !st.stoneWalls) { const ym = Math.min(sb, y1); face(S, u0, y0, u1, ym, o); if (y1 > sb + 0.02) face(W, u0, sb, u1, y1, o, tint()); return; }
+      face(st.stoneWalls ? S : W, u0, y0, u1, y1, o, tint()); };
     const bar = (B, u0, y0, u1, y1, o, d) => {
       face(B, u0, y0, u1, y1, o + d);
       B.q(P(u0, y0, o), P(u0, y1, o), P(u0, y1, o + d), P(u0, y0, o + d)); B.q(P(u1, y0, o + d), P(u1, y1, o + d), P(u1, y1, o), P(u1, y0, o)); B.q(P(u0, y1, o + d), P(u1, y1, o + d), P(u1, y1, o), P(u0, y1, o));
@@ -202,25 +151,24 @@ export async function build(G, zone) {
     const H = top - base, SB = st.stone || S;
     FW.q(P(0, base, 0), P(0, top, 0), P(L, top, 0), P(L, base, 0), null, [[0, 0], [0, H / 9], [L / 37, H / 9], [L / 37, 0]]); // far LOD: the rectified north-wing photo (37 x 9 m) on every face
     // plinth, belt course, cornice
-    if (!st.noPlinth) for (const [p, q] of free(base, base + 0.6)) { face(S, p, base, q, base + 0.6, 0.07); S.q(P(p, base + 0.6, 0.07), P(q, base + 0.6, 0.07), P(q, base + 0.6, 0), P(p, base + 0.6, 0)); }
-    for (const by of st.belts || []) for (const [p, q] of free(by - 0.15, by + 0.15)) { face(S, p, by - 0.15, q, by + 0.15, 0.1); S.q(P(p, by + 0.15, 0.1), P(q, by + 0.15, 0.1), P(q, by + 0.15, 0), P(p, by + 0.15, 0)); S.q(P(p, by - 0.15, 0), P(q, by - 0.15, 0), P(q, by - 0.15, 0.1), P(p, by - 0.15, 0.1)); }
-    if (st.cornice !== false) for (const [p, q] of free(top - 0.45, top - 0.1)) { // stone cornice + coping (roof bays) or eave band (under the slate)
-      face(CS, p, top - 0.45, q, top - 0.1, 0.18); CS.q(P(p, top - 0.1, 0.18), P(q, top - 0.1, 0.18), P(q, top - 0.1, 0), P(p, top - 0.1, 0)); CS.q(P(p, top - 0.45, 0), P(q, top - 0.45, 0), P(q, top - 0.45, 0.18), P(p, top - 0.45, 0.18));
+    if (!st.noPlinth) { face(S, 0, base, L, base + 0.6, 0.07); S.q(P(0, base + 0.6, 0.07), P(L, base + 0.6, 0.07), P(L, base + 0.6, 0), P(0, base + 0.6, 0)); }
+    for (const by of st.belts || []) { face(S, 0, by - 0.15, L, by + 0.15, 0.1); S.q(P(0, by + 0.15, 0.1), P(L, by + 0.15, 0.1), P(L, by + 0.15, 0), P(0, by + 0.15, 0)); S.q(P(0, by - 0.15, 0), P(L, by - 0.15, 0), P(L, by - 0.15, 0.1), P(0, by - 0.15, 0.1)); }
+    if (st.cornice !== false) { // stone cornice + coping (roof bays) or eave band (under the slate)
+      face(CS, 0, top - 0.45, L, top - 0.1, 0.18); CS.q(P(0, top - 0.1, 0.18), P(L, top - 0.1, 0.18), P(L, top - 0.1, 0), P(0, top - 0.1, 0)); CS.q(P(0, top - 0.45, 0), P(L, top - 0.45, 0), P(L, top - 0.45, 0.18), P(0, top - 0.45, 0.18));
     }
-    // frame + glass: openings are {u0,u1,ya,yb,cols,rows,arch,tr (transom y)}; glass looking into a walk-in room is clear (no backing plate), hotel floors parallax
+    // frame + glass: openings are {u0,u1,ya,yb,cols,rows,arch,tr (transom y)}
     const lights = (w, o) => {
       const { u0, u1, ya, yb } = w, cols = w.cols || 2, rows = w.rows || 3, spring = w.arch ? yb - (u1 - u0) / 2 : yb, gw = (u1 - u0) / cols, gh = (spring - ya) / rows, uc = (u0 + u1) / 2, r = (u1 - u0) / 2;
-      const pin = P(uc, ya + 0.4, -1.2), G = inRoom(pin[0], pin[1], pin[2]) ? GC : st.club && ya >= 3 ? GP : GL;
-      if (G === GL) face(PL, u0, ya, u1, spring, o);
-      for (let c = 0; c < cols; c++) for (let q = 0; q < rows; q++) face(G, u0 + c * gw + 0.04, ya + q * gh + 0.04, u0 + (c + 1) * gw - 0.04, ya + (q + 1) * gh - 0.04, o + 0.03, glassCol());
+      face(PL, u0, ya, u1, spring, o);
+      for (let c = 0; c < cols; c++) for (let q = 0; q < rows; q++) face(GL, u0 + c * gw + 0.04, ya + q * gh + 0.04, u0 + (c + 1) * gw - 0.04, ya + (q + 1) * gh - 0.04, o + 0.03, glassCol());
       for (let c = 1; c < cols; c++) bar(FR, u0 + c * gw - 0.04, ya, u0 + c * gw + 0.04, w.arch ? yb - 0.05 : spring, o, 0.11);
       for (let q = 1; q < rows; q++) bar(FR, u0, ya + q * gh - 0.035, u1, ya + q * gh + 0.035, o, 0.09);
       if (w.arch) { // semicircular head: dark plate fan + glass fan, ring of stone
         const N = 8; let prev = [uc - r, spring];
         for (let i = 1; i <= N; i++) {
           const th = Math.PI - (i * Math.PI) / N, cur = [uc + r * Math.cos(th), spring + r * Math.sin(th)];
-          if (G === GL) PL.q(P(prev[0], prev[1], o), P(uc, spring, o), P(uc, spring, o), P(cur[0], cur[1], o));
-          tri(G, P(prev[0] * 0.96 + uc * 0.04, prev[1] * 0.96 + spring * 0.04, o + 0.03), P(uc, spring + 0.02, o + 0.03), P(cur[0] * 0.96 + uc * 0.04, cur[1] * 0.96 + spring * 0.04, o + 0.03), glassCol());
+          PL.q(P(prev[0], prev[1], o), P(uc, spring, o), P(uc, spring, o), P(cur[0], cur[1], o));
+          tri(GL, P(prev[0] * 0.96 + uc * 0.04, prev[1] * 0.96 + spring * 0.04, o + 0.03), P(uc, spring + 0.02, o + 0.03), P(cur[0] * 0.96 + uc * 0.04, cur[1] * 0.96 + spring * 0.04, o + 0.03), glassCol());
           S.q(P(prev[0] * 1.08 - uc * 0.08, spring + (prev[1] - spring) * 1.08, o + 0.02), P(prev[0], prev[1], o + 0.02), P(cur[0], cur[1], o + 0.02), P(cur[0] * 1.08 - uc * 0.08, spring + (cur[1] - spring) * 1.08, o + 0.02));
           prev = cur;
         }
@@ -238,14 +186,13 @@ export async function build(G, zone) {
     };
     // layout: rows of openings; pieces of brick around them
     const rows = st.rows ? st.rows(L, base, top) : [];
-    const blocked = (w) => hs.some((h) => h[0] < w.u1 + 0.3 && h[1] > w.u0 - 0.3 && h[2] < w.yb && h[3] > w.ya);
     if (!rows.length || L < 2.4) { wall(0, base, L, top); }
     else {
       let prev = base;
       for (const row of rows) {
         const ws = row.wins.filter((w) => w.u0 >= 0.5 && w.u1 <= L - 0.5).sort((p, q) => p.u0 - q.u0);
         wall(0, prev, L, row.ya); let cur = 0;
-        for (const w of ws) { if (w.u0 < cur) continue; const o = { ya: row.ya, yb: row.yb, ...w }; if (blocked(o)) continue; wall(cur, row.ya, w.u0, row.yb); cur = w.u1; wall(w.u0, row.ya, w.u1, o.ya); wall(w.u0, o.yb, w.u1, row.yb); opening(o); }
+        for (const w of ws) { if (w.u0 < cur) continue; wall(cur, row.ya, w.u0, row.yb); cur = w.u1; const o = { ya: row.ya, yb: row.yb, ...w }; wall(w.u0, row.ya, w.u1, o.ya); wall(w.u0, o.yb, w.u1, row.yb); opening(o); }
         wall(cur, row.ya, L, row.yb); prev = row.yb;
       }
       wall(0, prev, L, top);
@@ -260,9 +207,16 @@ export async function build(G, zone) {
   const STYLES = {
     // tall 3-light stone-mullioned windows, 3.4 x 4.8 m at 5.2 m pitch (north wing, Street View 2009 fitted at 22 m from the wall)
     hall: (L, b, t) => [pitchRow(L, 5.2, 3.4, b + 1.5, b + 6.3, { cols: 3, rows: 4 })],
+    // alt/dorms-north, photo 08 (north face of the Great Hall wing): short 3-light ground-floor windows, stone belt at 3.0, tall 3-light hall windows with a transom above
+    hallRear: (L, b, t) => [pitchRow(L, 5.2, 3.4, b + 0.95, b + 2.55, { cols: 3, rows: 2 }), pitchRow(L, 5.2, 3.4, b + 3.45, b + 7.45, { cols: 3, rows: 4 })],
+    // alt/dorms-north, photos 01 / wc (south front): basement pairs in the limestone base, round-arched 3-light windows, paired squares under the eave
+    south: (L, b, t) => [pitchRow(L, 4.6, 1.9, b + 0.35, b + 1.2, { cols: 2, rows: 1 }), pitchRow(L, 4.6, 2.4, b + 2.1, b + 5.7, { cols: 3, rows: 3, arch: true }), pitchRow(L, 4.6, 1.9, b + 6.3, b + 7.6, { cols: 2, rows: 2 })],
+    // front-high bay west of the tower (photo 01 left, wc): basement pairs, then tall round-arched 3-light windows to 6.9 m
+    tallArch: (L, b, t) => [pitchRow(L, 4.3, 1.9, b + 0.35, b + 1.2, { cols: 2, rows: 1 }), pitchRow(L, 4.3, 2.5, b + 1.95, b + 6.9, { cols: 3, rows: 4, arch: true })],
     punched: (L, b, t) => [pitchRow(L, 3.6, 1.5, b + 1.0, b + 3.4, { cols: 2, rows: 3 }), pitchRow(L, 3.6, 1.5, b + 5.3, b + 7.5, { cols: 2, rows: 3 })],
     arcade: (L, b, t) => [pitchRow(L, 3.6, 1.5, b + 1.2, b + 4.4, { cols: 2, rows: 3, arch: true }), pitchRow(L, 3.6, 1.5, b + 5.4, b + 7.6, { cols: 2, rows: 3 })],
     pavilion: (L, b, t) => [pitchRow(L, 3.2, 1.2, b + 1.1, Math.min(b + 2.9, t - 0.9), { cols: 2, rows: 2 })],
+    porch: (L, b) => [pitchRow(L, 4.2, 1.9, b + 0.12, b + 2.85, { cols: 2, rows: 4, surround: false })],
     tower: (L, b, t) => [pitchRow(L, 3.4, 1.3, b + 14.2, b + 17.6, { cols: 2, rows: 3 })],
     none: () => [],
   };
@@ -307,17 +261,22 @@ export async function build(G, zone) {
   });
   capHoles(FL, Ri, [ring([COURT.x0, COURT.z0, COURT.x1, COURT.z0, COURT.x1, COURT.z1, COURT.x0, COURT.z1])], RIDGE); // plateau, open over the courtyard
   { const pr = RIDGE + 0.45; for (let i = 0; i < Ri.length; i++) { const j = (i + 1) % Ri.length; CW.q([Ri[i][0], RIDGE, Ri[i][1]], [Ri[i][0], pr, Ri[i][1]], [Ri[j][0], pr, Ri[j][1]], [Ri[j][0], RIDGE, Ri[j][1]], tint(), [[0, 0], [0, 0.4], [3, 0.4], [3, 0]]); } } // low parapet round the plateau
-  // (no closed floor caps: the shell is hollow; the walk-in floors are interior-kit slabs)
-  // brick infill above the slate where the hall / pavilion holes reach the plateau (the slate rises 7.9 -> 13.2 over 5.6 m from the wall line)
-  for (const x of [243.8, 258]) tri(CW, [x, 8.0, 297], [x, 13.2, 291.8], [x, 13.2, 297], tint());
-  for (const z of [234, 246.5]) tri(CW, [201.2, 8.0, z], [206.4, 13.2, z], [201.2, 13.2, z], tint());
+  cap(FL, ring(FP.flat()), 0.02); cap(FL, ring(CLUB.flat()), 0.02); // floors of both footprints (closed underside)
 
   // ----- main-body walls -----
   R.forEach((a, i) => {
     const b = R[(i + 1) % R.length], dx = b[0] - a[0], dz = b[1] - a[1], L = Math.hypot(dx, dz), nx = dz / L;
     // measured layouts on every face: the north wing's 3-light hall windows (long faces) or the east gable's arched triple + pairs (east and short faces)
     const east = nx > 0.9 && a[0] > 290, hall = !east && L >= 20, style = hall ? 'hall' : 'east';
-    facade(a, b, 0, EAVE, { rows: hall ? STYLES.hall : east ? EASTROWS : PAIRS, belts: hall ? [6.6] : [], dormers: true, dormerPitch: 13.1 });
+    const rear = hall && -dx / L < -0.9; // north-facing long face (photo 08)
+    if (hall && -dx / L > 0.9 && a[0] > 258.5 && b[0] < 257.5) { // alt/dorms-north: south front, split at the tower; east of it the photo-01 rhythm (basement pairs, arches, squares)
+      const m = [258, a[1]], SE = [273.7, 283.4]; // se-bay-2 stands in front of u 13..23: drop the lower rows there
+      const southRows = (L2) => STYLES.south(L2, 0, EAVE).map((r, k) => (k < 2 ? { ...r, wins: r.wins.filter((w) => a[0] - w.u1 > SE[1] + 0.4 || a[0] - w.u0 < SE[0] - 0.4) } : r));
+      facade(a, m, 0, EAVE, { rows: southRows, belts: [1.55], stoneBase: 1.55, dormers: true, dormerPitch: 13.1 });
+      facade(m, b, 0, EAVE, { rows: STYLES.hall, belts: [6.6], dormers: true, dormerPitch: 13.1 });
+      coverage.push([`main edge ${i} south (split at the tower)`, L.toFixed(1)]); return;
+    }
+    facade(a, b, 0, EAVE, { rows: rear ? STYLES.hallRear : hall ? STYLES.hall : east ? EASTROWS : PAIRS, belts: rear ? [3.0] : hall ? [6.6] : [], dormers: true, dormerPitch: 13.1 });
     coverage.push([`main edge ${i} ${style}${east ? ' (east gable, measured)' : ''}`, L.toFixed(1)]);
   });
   // ----- bays -----
@@ -328,10 +287,11 @@ export async function build(G, zone) {
       const b = Rb[(i + 1) % Rb.length], dx = b[0] - a[0], dz = b[1] - a[1], L = Math.hypot(dx, dz), nx = dz / L, nz = -dx / L;
       if ([bay.omit, bay.omit2].some((o) => o && Math.abs(nx - o[0]) < 0.1 && Math.abs(nz - o[1]) < 0.1)) return;
       const rows = isTower ? null : bay.rows ? STYLES[bay.rows] : bay.h > 10 ? (L2) => [...SIDE(L2), ...up(SIDE(L2), 8.3)] : bay.h >= 8 ? (L2) => (L2 >= 20 ? STYLES.hall(L2, 0, 8.2) : PAIRS(L2)) : STYLES.pavilion;
-      facade(a, b, 0, bay.h, { rows, belts: isTower ? TBELTS : bay.h > 10 ? [8.4] : bay.h >= 8 && L >= 20 ? [6.6] : [], cornice: true, stoneWalls: bay.walls === 'stone' });
+      facade(a, b, 0, bay.h, { rows, belts: isTower ? [] : bay.stoneBase ? [bay.stoneBase] : bay.h > 10 ? [8.4] : bay.h >= 8 && L >= 20 ? [6.6] : [], cornice: true, stoneWalls: bay.walls === 'stone', stoneBase: bay.stoneBase });
     });
     cap(FL, Rb, bay.h);
-    if (!isTower) for (let i = 0; i < Rb.length; i++) { const j = (i + 1) % Rb.length; CW.q([Rb[i][0], bay.h, Rb[i][1]], [Rb[i][0], bay.h + 0.6, Rb[i][1]], [Rb[j][0], bay.h + 0.6, Rb[j][1]], [Rb[j][0], bay.h, Rb[j][1]], tint(), [[0, 0], [0, 0.6], [3, 0.6], [3, 0]]); }
+    if (!isTower && !bay.balustrade) for (let i = 0; i < Rb.length; i++) { const j = (i + 1) % Rb.length; CW.q([Rb[i][0], bay.h, Rb[i][1]], [Rb[i][0], bay.h + 0.6, Rb[i][1]], [Rb[j][0], bay.h + 0.6, Rb[j][1]], [Rb[j][0], bay.h, Rb[j][1]], tint(), [[0, 0], [0, 0.6], [3, 0.6], [3, 0]]); }
+    cap(FL, Rb, 0.02);
   }
 
   // ----- Union Club Hotel: brick blocks with slate hip / mansard roofs and dark flat tops (DSM heights, OSM outline) -----
@@ -360,230 +320,58 @@ export async function build(G, zone) {
     { id: 'club-east-low', x0: 287.9, z0: 231.4, x1: 296.3, z1: 264, eave: 4.8, top: 6.6, ins: 2, fl: [1, 0.6, 3.0, 2.2] },
   ];
   for (const c of CLUBS) {
-    rectWalls(c.x0, c.z0, c.x1, c.z1, c.eave, { rows: floors(...c.fl), belts: c.eave > 12 ? [c.fl[1] + c.fl[2] - 0.2] : [], club: true }, c.omit);
+    rectWalls(c.x0, c.z0, c.x1, c.z1, c.eave, { rows: floors(...c.fl), belts: c.eave > 12 ? [c.fl[1] + c.fl[2] - 0.2] : [] }, c.omit);
     hip(c.x0, c.z0, c.x1, c.z1, c.eave, c.top, c.ins);
     coverage.push([c.id, `${(c.x1 - c.x0).toFixed(1)} x ${(c.z1 - c.z0).toFixed(1)} eave ${c.eave} top ${c.top}`]);
   }
   for (const [x0, z0, x1, z1, h] of [[274, 189, 283, 195.7, 21.4], [281.7, 168.4, 293.3, 195.5, 6], [290, 225, 296.5, 230.5, 15.2]]) { // stair tower, court fill, penthouse
-    const Rb = rectWalls(x0, z0, x1, z1, h, { rows: h > 7 ? floors(Math.floor(h / 3.1) - 1, 0.9, 3.0, 1.6) : STYLES.pavilion, cornice: true, club: true });
+    const Rb = rectWalls(x0, z0, x1, z1, h, { rows: h > 7 ? floors(Math.floor(h / 3.1) - 1, 0.9, 3.0, 1.6) : STYLES.pavilion, cornice: true });
     cap(FD, Rb, h); for (let i = 0; i < Rb.length; i++) { const j = (i + 1) % Rb.length; CW.q([Rb[i][0], h, Rb[i][1]], [Rb[i][0], h + 0.5, Rb[i][1]], [Rb[j][0], h + 0.5, Rb[j][1]], [Rb[j][0], h, Rb[j][1]], tint(), [[0, 0], [0, 0.5], [3, 0.5], [3, 0]]); }
   }
 
-  const FEAT = featureBuilders({ bk, S, CS, DK, WD, GL, PL, ST, CU, CW, FL, FR, glassCol, tint, SL, W, FD, HG, DE, GC, PT, BS });
-  FEAT.tower(); FEAT.frontispiece(); FEAT.hedge(); FEAT.westPavilion(); FEAT.court(); FEAT.roofStuff(); FEAT.porte(); FEAT.portals();
+  const FEAT = featureBuilders({ DR, bk, S, CS, DK, WD, GL, PL, ST, CU, CW, FL, FR, glassCol, tint, SL, W, FD, HG, DE, M, FW, FS, PV, MU, CB, PH, PC, CY, CN });
+  FEAT.tower(); FEAT.frontispiece(); FEAT.hedge(); FEAT.westPavilion(); FEAT.court(); FEAT.roofStuff(); FEAT.porte();
+  FEAT.porch(); FEAT.gables(); FEAT.grounds(); FEAT.farMasses();
 
   // ----- assemble -----
-  let tris = 0, trisFar = 0, trisRoot = 0;
+  let tris = 0, trisFar = 0, trisRoot = 0; const byBucket = {}, siteMeshes = [];
   for (const [k, b] of buckets) {
-    const m = b.mesh(), n = b.p.length / 9;
-    if (M[k] === M.gclear || k === 'gclear') m.renderOrder = 2;
-    if (k === 'far') { far.add(m); trisFar += n; } else { (ROOT.has(k) ? root : near).add(m); tris += n; if (ROOT.has(k)) trisRoot += n; }
+    const m = b.mesh(), n = b.p.length / 9; byBucket[k] = n; if (DRAPE.has(k)) siteMeshes.push(m);
+    if (k.startsWith('far')) { far.add(m); trisFar += n; } else { (ROOT.has(k) ? root : near).add(m); tris += n; if (ROOT.has(k)) trisRoot += n; }
+    if (k === 'pave' || k === 'paveh' || k === 'mulch' || k === 'pavec' || k === 'conc') m.castShadow = false;
   }
   const props = new Group(); props.name = 'props'; FEAT.props(props); near.add(props); M.slate.name = 'tile'; /* 'tile' = roof material tools/hotspot-holes.mjs looks for from below */ root.add(near, far);
-  root.position.y = BY; // terrain-aware: the shell sits on the footprint base
-  // walk-in floors (interior-kit, world y), drawn with the near LOD
-  const IN = buildInteriors(BY), inner = new Group(); inner.name = 'union-interiors'; for (const g of IN.groups) inner.add(g);
   // near/far swap driven by the render camera (onBeforeRender), so it works in any scene (G.camera may not exist); far = one textured quad per wall (> FAR m)
   const c = { x: 262, z: 235 }, upd = () => {}, pump = new Mesh(new BoxGeometry(0.01, 0.01, 0.01), new MeshBasicMaterial({ colorWrite: false, depthWrite: false })); pump.frustumCulled = false;
-  pump.onBeforeRender = (r, sc, camera) => { const d = Math.hypot(camera.position.x - c.x, camera.position.z - c.z) > FAR + (far.visible ? -10 : 0); near.visible = !d; far.visible = d; inner.visible = !d; };
+  pump.onBeforeRender = (r, sc, camera) => { const d = Math.hypot(camera.position.x - c.x, camera.position.z - c.z) > FAR + (far.visible ? -10 : 0); near.visible = !d; far.visible = d; };
   far.visible = false; root.add(pump);
-  const group = new Group(); group.name = 'union'; group.add(root, inner);
-  group.userData.stats = { tris: Math.round(tris), trisFar: Math.round(trisFar), trisRoot: Math.round(trisRoot), farTotal: Math.round(trisRoot + trisFar), trisInterior: IN.tris, lights: IN.lights.length, coverage };
+  // alt/dorms-north: the loader lifts this sprawling module (bbox diagonal > 160 m) by one median, T.footprintBaseY(bbox rect), and does not flatten the
+  // ground, so flat pavers at y 0.06 vanish under the lawn wherever the campus rises. Drape the site layer (pavers, beds, curbs, ground props) on the real
+  // terrain relative to that same median, clamped to +-1.5 m. The building itself stays on the one base.
+  const T = G && G.terrain && typeof G.terrain.heightAt === 'function' && typeof G.terrain.footprintBaseY === 'function' && !G.terrain.flat ? G.terrain : null;
+  if (T) {
+    let x0 = Infinity, z0 = Infinity, x1 = -Infinity, z1 = -Infinity; const sz = new Vector3(); root.updateMatrixWorld(true);
+    root.traverse((o) => { const g = o.geometry; if (!g || !g.attributes || !g.attributes.position) return; if (!g.boundingBox) g.computeBoundingBox(); const b = g.boundingBox.clone().applyMatrix4(o.matrixWorld); if (b.isEmpty() || b.getSize(sz).length() < 0.05) return; x0 = Math.min(x0, b.min.x); z0 = Math.min(z0, b.min.z); x1 = Math.max(x1, b.max.x); z1 = Math.max(z1, b.max.z); });
+    const med = T.footprintBaseY([[x0, z0], [x1, z0], [x1, z1], [x0, z1]]), hc = new Map();
+    const dy = (x, z) => { const X = Math.round(x * 2), Z = Math.round(z * 2), k = X * 100003 + Z; let v = hc.get(k); if (v === undefined) { v = Math.max(-1.5, Math.min(1.5, T.heightAt(X / 2, Z / 2) - med)); hc.set(k, v); } return v; };
+    if (isFinite(med)) for (const m of siteMeshes.concat(FEAT.site)) { const p = m.geometry.attributes.position; for (let i = 0; i < p.count; i++) p.setY(i, p.getY(i) + dy(p.getX(i), p.getZ(i))); p.needsUpdate = true; m.geometry.computeBoundingBox(); m.geometry.computeBoundingSphere(); }
+  }
+  const group = new Group(); group.name = 'union'; group.add(root); group.userData.stats = { tris: Math.round(tris), trisFar: Math.round(trisFar), trisRoot: Math.round(trisRoot), farTotal: Math.round(trisRoot + trisFar), byBucket, coverage };
   if (typeof window !== 'undefined') window.__unionTris = group.userData.stats;
-  // exterior colliders (world boxes): frontispiece, steps, pedestals, hedge, porte-cochere piers, planter, pavilion canopy + W1 steps, N1 jambs
-  const XB = [], xb = (x0, x1, z0, z1, y0, y1, surface = 'concrete') => XB.push({ min: [x0, BY + y0, z0], max: [x1, BY + y1, z1], surface });
-  xb(247.3, 248.6, 301.5, 303.7, 0, 11.4); xb(253.3, 254.6, 301.5, 303.7, 0, 11.4); xb(248.6, 249, 301.5, 302.4, 0, 6); xb(252.9, 253.3, 301.5, 302.4, 0, 6);
-  xb(247.3, 254.6, 301.5, 304.8, -0.6, 1.0);
-  xb(248, 253.9, 304.8, 305.2, -0.6, 0.833); xb(248, 253.9, 305.2, 305.6, -0.6, 0.667); xb(248, 253.9, 305.6, 306, -0.6, 0.5); xb(247.6, 254.3, 306, 308.4, -0.6, 0.5);
-  xb(246.4, 255.5, 308.4, 308.8, -0.6, 0.333); xb(246.4, 255.5, 308.8, 309.2, -0.6, 0.167);
-  for (const [a, b] of [[247.35, 247.85], [254.05, 254.55]]) { xb(a, b, 303.6, 306, 0, 1.35); xb(a, b, 306, 308.3, 0, 0.95); }
-  for (const x of [247.25, 254.65]) xb(x - 0.8, x + 0.8, 308.1, 309.7, 0, 1.8);
-  xb(243.2, 260.8, 316.4, 320.6, 0, 0.65, 'grass');
-  for (const [x, z] of [[300, 254], [306.8, 254], [300, 260], [306.8, 260]]) xb(x - 0.1, x + 1.1, z - 0.1, z + 1.1, 0, 3.1);
-  xb(309.15, 309.8, 250.9, 264.1, 0, 1.25);
-  for (const z of [236.5, 244.0]) xb(190.5, 191.1, z - 0.3, z + 0.3, 0, 3.5);
-  for (const z of [240.25 - 2.25, 240.25 + 2.25]) xb(196.25, 196.5, z - 0.25, z + 0.25, 0, 6.5);
-  [[193.5, 0.2], [194.1, 0.4], [194.7, 0.6], [195.3, 0.8]].forEach(([x, y]) => xb(x, x + 0.6, 238.0, 242.5, -0.6, y)); xb(195.9, 196.95, 238.0, 242.5, -0.6, 1.0);
-  xb(210.6, 210.9, 196.8, 197.1, 0, 3.4); xb(214.6, 214.9, 196.8, 197.1, 0, 3.4);
+  const solids = [
+    FP.map((p) => [p[0], p[1]]), [[244.9, 301.5], [257.0, 301.5], [257.0, 309.6], [244.9, 309.6]], // PMU + entrance steps and lamp pedestals
+    CLUB.map((p) => [p[0], p[1]]),
+    ...PIERS.map(([x, z]) => [[x - 0.05, z - 0.05], [x + 1.05, z - 0.05], [x + 1.05, z + 1.05], [x - 0.05, z + 1.05]]), // porte-cochere piers
+    [[309.15, 250.9], [309.8, 250.9], [309.8, 264.1], [309.15, 264.1]], // Grant St planter wall
+    [[243.2, 316.4], [260.8, 316.4], [260.8, 320.6], [243.2, 320.6]], // PURDUE hedge
+  ];
   // roof albedo hook (v6-roofs-ground): setRoofAlbedo({ slate, flat }, { slateRepeat, flatRepeat }) swaps the slate / membrane maps for Google-derived roof textures; also honours G.roofAlbedo at build time
   const setRoofAlbedo = (maps = {}, rep = {}) => { for (const [k, m] of [['slate', M.slate], ['flat', M.flat]]) if (maps[k]) { const t = maps[k]; t.wrapS = t.wrapT = RepeatWrapping; t.repeat.set(rep[k + 'Repeat'] ?? 1, rep[k + 'Repeat'] ?? 1); t.colorSpace = SRGBColorSpace; m.map = t; m.color.set(0xffffff); m.needsUpdate = true; } };
   if (G && G.roofAlbedo) setRoofAlbedo(G.roofAlbedo, G.roofAlbedo);
-  const fp = (p) => p.map((q) => [q[0], q[1]]);
-  // closed (non-enterable) massing as full solids, 0.3 m inside the shell walls: hotel blocks north of the lobby wall z 250, the stair tower /
-  // court fill / penthouse, and the PMU core between the ballroom, courtyard, concourse and marketplace (also drives the >650 m far proxy)
-  const SOLID = (x0, z0, x1, z1, top) => ({ poly: [[x0, z0], [x1, z0], [x1, z1], [x0, z1]], topY: BY + top });
-  const CLOSED = [
-    SOLID(273, 153.3, 300.8, 168.1, 18.4), SOLID(266.2, 157.3, 281.4, 195.4, 18.38), SOLID(280.9, 195.8, 296.4, 230, 13.2),
-    SOLID(271.2, 230.6, 287.6, 249.7, 13.1), SOLID(288.2, 231.7, 296, 249.7, 6.6),
-    SOLID(274.3, 189.3, 282.7, 195.4, 21.4), SOLID(282, 168.7, 293, 195.2, 6), SOLID(290.3, 225.3, 296.2, 230.2, 15.2),
-    SOLID(230.6, 220.8, 247.2, 249.8, 13.2), SOLID(247.8, 220.8, 257.9, 244.6, 8.4), SOLID(241.2, 250.5, 253.2, 271, 13.2),
-  ];
-  return {
-    id: 'union', group, solids: [...CLOSED, ...IN.solids], boxes: [...FB, ...XB, ...IN.boxes], footprints: [fp(FP), fp(CLUB)], replaces: ['way/117146490', 'way/117146483'],
-    interiorBoxes: IN.interiorBoxes, clear: [fp(FP), fp(CLUB)], lights: IN.lights, navOpen: IN.navOpen, terrainAware: true,
-    update: upd, setRoofAlbedo, stats: group.userData.stats,
-  };
+  return { id: 'union', group, solids, update: upd, setRoofAlbedo, stats: group.userData.stats, view: VIEW, clear: FEAT.clear };
 }
-
-// ---------- walk-in interiors (interior-kit; world x/z, local y above each level's floor) ----------
-//   K1: 1st floor at BY + 1.0 (Great Hall, lounges, concourse, west wing, ballroom, east room), KG: Atlas Family Marketplace at BY - 2.8 + South Terrace,
-//   KB: grade level (Union Club lobby behind PMU-E1, west dining terrace)
-function buildInteriors(BY) {
-  const IM = interiorMaterials(), KIT = IM.kit;
-  const K1 = createInterior({ baseY: BY + 1, materials: KIT, name: 'union-f1' });
-  const KG = createInterior({ baseY: BY - 2.8, materials: { ...KIT, floor: IM.terrazzo }, name: 'union-marketplace' });
-  const KB = createInterior({ baseY: BY, materials: KIT, name: 'union-grade' });
-  const R = (x0, z0, x1, z1) => ({ x0, z0, x1, z1 });
-  const col = (K, x0, z0, x1, z1, y0, y1, surface = 'concrete') => K.collide([[x0, z0], [x1, z0], [x1, z1], [x0, z1]], y0, y1, { surface });
-  const blk = (K, m, x0, y0, z0, x1, y1, z1, c) => { K.box(K.buf(m), (x0 + x1) / 2, (y0 + y1) / 2, (z0 + z1) / 2, Math.abs(x1 - x0), Math.abs(y1 - y0), Math.abs(z1 - z0)); if (c) col(K, Math.min(x0, x1), Math.min(z0, z1), Math.max(x0, x1), Math.max(z0, z1), Math.min(y0, y1), Math.max(y0, y1), c === true ? 'concrete' : c); };
-  const ceil = (K, x0, z0, x1, z1, y, m = IM.plaster) => blk(K, m, x0, y, z0, x1, y + 0.12, z1);
-  const quad = (K, m, a, b, c, d) => K.buf(m).q(a, b, c, d, 1, 1);
-  const wall = (K, a, b, y1, o = {}) => K.wallWithOpenings(a, b, { y1, thick: 0.3, ...o });
-  const stoneWall = (a, b, y1, doors = []) => wall(K1, a, b, y1, { thick: 0.4, mat: IM.stone, revealMat: IM.stone, doors });
-  // pointed (Collegiate Gothic) arch of square stone beams in a vertical plane: P(u, y) -> local point
-  const arch = (K, m, P, u0, u1, ySp, rise, w = 0.16) => { const N = 10; let prev = P(u0, ySp); for (let i = 1; i <= N; i++) { const t = -1 + (2 * i) / N, cur = P(u0 + ((t + 1) / 2) * (u1 - u0), ySp + rise * Math.pow(Math.max(0, 1 - Math.abs(t)), 0.45)); K.beam(K.buf(m), prev, cur, w); prev = cur; } };
-
-  // ===== K1: 1st floor (BY + 1.0) =====
-  K1.slab(R(201.6, 271.5, 246.1, 278), 0); // E-W concourse
-  K1.slab(R(201.6, 278, 241, 297), 0, { mat: IM.parquet, holes: [R(236.5, 279.6, 241, 282.4)] }); // West + East Main Lounges (Marketplace stair well)
-  K1.slab(R(226.9, 297, 243.5, 301.3), 0, { mat: IM.parquet }); // alcove in the front-high bay
-  K1.slab(R(241, 278, 261, 297), 0, { holes: [R(241, 279.6, 242.2, 282.4)] }); // Great Hall
-  K1.slab(R(246.1, 276.7, 261, 278), 0);
-  K1.slab(R(245.2, 297, 256.6, 301.7), 0); // tower vestibule behind PMU-S1
-  K1.slab(R(261, 276.7, 296.2, 296.7), 0, { mat: IM.carpet }); // east room
-  K1.slab(R(271, 263.4, 286.8, 276.7), 0, { mat: IM.carpet }); // lobby stair hall (from the Union Club lobby)
-  K1.slab(R(201.4, 202.6, 216, 271.5), 0); // west wing
-  K1.slab(R(196.5, 234.3, 201.4, 246.2), 0); // west pavilion lobby (PMU-W1)
-  K1.slab(R(216, 202.4, 253, 220.1), 0, { mat: IM.parquet }); // North Ballroom
-  K1.slab(R(210.3, 199.1, 215.2, 202.6), 0); // north bay (PMU-N1)
-  K1.slab(R(216, 250.3, 240.7, 271.5), 0, { mat: IM.plaster }); // closed: Marketplace roof under the light wells
-  // ceilings
-  ceil(K1, 201.6, 278, 226.7, 297, 6.0); ceil(K1, 226.7, 278, 241, 297, 5.6); ceil(K1, 226.9, 297, 243.5, 301.3, 5.6);
-  ceil(K1, 201.4, 202.6, 216, 278, 4.6); ceil(K1, 216, 271.5, 246.1, 278, 4.6); ceil(K1, 196.5, 234.3, 201.4, 246.2, 4.6); ceil(K1, 210.3, 197, 215.2, 202.6, 4.6);
-  ceil(K1, 216, 202.4, 253, 220.1, 6.6, IM.oak); ceil(K1, 261, 276.7, 296.2, 296.7, 6.0); ceil(K1, 271, 263.4, 286.8, 276.7, 5.0); ceil(K1, 245.2, 297, 256.6, 301.7, 5.0);
-  // walls (plaster rooms)
-  wall(K1, [216, 220.1], [216, 271.5], 4.6); // west wing | Marketplace light wells
-  wall(K1, [216, 202.6], [216, 220.1], 6.6, { doors: [2.2, 6.6, 11, 15.4].map((u) => ({ u, width: 2.6, y1: 3.6 })) }); // ballroom arcade
-  wall(K1, [216, 220.1], [253.1, 220.1], 6.6); // ballroom south
-  wall(K1, [216, 271.5], [246.1, 271.5], 4.6); wall(K1, [246.1, 271.5], [246.1, 276.7], 4.6); wall(K1, [246.1, 276.7], [246.1, 278], 8.8); // concourse north / east
-  wall(K1, [201.6, 278], [241, 278], 6.0, { doors: [[4.4, 10.4], [14.4, 20.4], [25.9, 29.9]].map(([u0, u1]) => ({ u0, u1, y1: 3.6 })) }); // concourse | lounges
-  wall(K1, [226.7, 278], [226.7, 297], 6.0, { doors: [{ u0: 3, u1: 7, y1: 3.6 }, { u0: 11, u1: 15, y1: 3.6 }] }); // West | East Main Lounge
-  wall(K1, [261, 276.7], [296.5, 276.7], 6.0, { doors: [{ u0: 15, u1: 20.6, y1: 3.6 }] }); wall(K1, [286.7, 271.3], [286.7, 276.7], 5.0);
-  // Great Hall: limestone walls, cased openings with pointed hoods
-  stoneWall([241, 278], [246.1, 278], 8.8, [{ u0: 0.6, u1: 4.6, y1: 4.0 }]);
-  stoneWall([246.1, 276.7], [261, 276.7], 9.4);
-  stoneWall([241, 278], [241, 297], 9.4, [{ u0: 1.6, u1: 4.4, y1: 5.2 }, { u0: 7.2, u1: 11.6, y1: 4.6 }, { u0: 12.6, u1: 16.6, y1: 4.6 }]);
-  stoneWall([261, 276.7], [261, 297], 9.4, [{ u0: 2.8, u1: 7.8, y1: 4.6 }, { u0: 9.8, u1: 14.8, y1: 4.6 }]);
-  stoneWall([241, 297], [261, 297], 9.4, [{ u0: 6.3, u1: 13.6, y1: 4.8 }]);
-  stoneWall([245.2, 297.2], [245.2, 301.5], 5.0); stoneWall([256.6, 297.2], [256.6, 301.5], 5.0);
-  { // hall decoration: pilasters, cap band, pointed hoods over the openings, blind arcade (north), coffered timber ceiling with coves, chandeliers, campus model
-    const S = IM.stone, fW = 241.2, fE = 260.8, fS = 296.8, fN = 276.9;
-    for (const z of [278.7, 283.8, 290.1, 295.8]) { blk(K1, S, fW, 0, z - 0.32, fW + 0.25, 7.3, z + 0.32); blk(K1, S, fW, 0, z - 0.4, fW + 0.32, 0.5, z + 0.4); }
-    for (const z of [278.7, 285.5, 292.8, 295.8]) { blk(K1, S, fE - 0.25, 0, z - 0.32, fE, 7.3, z + 0.32); blk(K1, S, fE - 0.32, 0, z - 0.4, fE, 0.5, z + 0.4); }
-    for (const x of [243.5, 258.5]) blk(K1, S, x - 0.32, 0, fS - 0.25, x + 0.32, 7.3, fS);
-    blk(K1, S, fW, 7.3, 278.2, fW + 0.3, 7.6, 296.8); blk(K1, S, fE - 0.3, 7.3, 276.9, fE, 7.6, 296.8); blk(K1, S, 241.2, 7.3, fS - 0.3, 260.8, 7.6, fS); blk(K1, S, 246.1, 7.3, fN, 260.8, 7.6, fN + 0.3); blk(K1, S, 241.2, 7.3, 278.2, 246.1, 7.6, 278.5); // cap band
-    arch(K1, S, (u, y) => [u, y, fS - 0.08], 247.3, 254.6, 4.8, 1.9, 0.22); arch(K1, S, (u, y) => [u, y, fS - 0.08], 247.3, 254.6, 4.8, 1.6, 0.12); // over the south doors
-    for (const [z0, z1, h] of [[279.6, 282.4, 5.2], [285.2, 289.6, 4.6], [290.6, 294.6, 4.6]]) arch(K1, S, (u, y) => [fW + 0.08, y, u], z0, z1, h, 1.2, 0.18);
-    for (const [z0, z1] of [[279.5, 284.5], [286.5, 291.5]]) arch(K1, S, (u, y) => [fE - 0.08, y, u], z0, z1, 4.6, 1.3, 0.18);
-    for (let k = 0; k < 6; k++) { const u0 = 247.2 + k * 2.2, u1 = u0 + 2.2; arch(K1, S, (u, y) => [u, y, fN + 0.1], u0, u1, 3.4, 1.1, 0.14); blk(K1, S, u0 - 0.09, 0.5, fN, u0 + 0.09, 3.4, fN + 0.18); }
-    blk(K1, S, 260.2, 0.5, fN, 260.4, 3.4, fN + 0.18); blk(K1, S, 246.4, 0, fN, 260.8, 0.5, fN + 0.22); // last colonette, blind-arcade dado
-    // coffered ceiling: red coffer field at 9.2 over oak beams, plaster coves down to the north (7.4) and south (6.9) walls
-    blk(K1, IM.coffer, 241, 9.2, 278.4, 261, 9.3, 294.6);
-    quad(K1, IM.plaster, [241, 9.2, 278.4], [261, 9.2, 278.4], [261, 7.4, 276.7], [241, 7.4, 276.7]); quad(K1, IM.plaster, [241, 9.2, 294.6], [241, 6.9, 297], [261, 6.9, 297], [261, 9.2, 294.6]);
-    for (let x = 243.5; x < 260; x += 2.5) blk(K1, IM.oak, x - 0.14, 8.8, 278.4, x + 0.14, 9.2, 294.6);
-    for (let z = 281.1; z < 294; z += 2.7) blk(K1, IM.oak, 241, 8.8, z - 0.14, 261, 9.2, z + 0.14);
-    blk(K1, IM.oak, 241, 8.7, 278.25, 261, 9.2, 278.55); blk(K1, IM.oak, 241, 8.7, 294.45, 261, 9.2, 294.75);
-    for (let x = 243.5; x < 260; x += 2.5) for (let z = 281.1; z < 294; z += 2.7) blk(K1, IM.gold, x - 0.2, 8.72, z - 0.2, x + 0.2, 8.8, z + 0.2);
-    // three warm chandeliers (style sheet: wrought-brass rings of candle bulbs)
-    for (const [x, z, yR] of [[251, 285.5, 5.9], [244.5, 285.5, 5.7], [257.5, 285.5, 5.7]]) {
-      const BR = K1.buf(IM.brass), LT = K1.buf(IM.light); K1.beam(BR, [x, 9.2, z], [x, yR + 0.5, z], 0.05); K1.box(BR, x, yR + 0.25, z, 0.28, 0.6, 0.28);
-      for (const [rr, yy, n] of [[0.95, yR, 10], [0.55, yR + 0.55, 6]]) for (let i = 0; i < n; i++) {
-        const a0 = (i / n) * Math.PI * 2, a1 = ((i + 1) / n) * Math.PI * 2, p = [x + Math.cos(a0) * rr, yy, z + Math.sin(a0) * rr];
-        K1.beam(BR, p, [x + Math.cos(a1) * rr, yy, z + Math.sin(a1) * rr], 0.05); if (i % 2 === 0) K1.beam(BR, p, [x, yR + 0.3, z], 0.03);
-        K1.box(BR, p[0], yy + 0.06, p[2], 0.06, 0.12, 0.06); K1.box(LT, p[0], yy + 0.2, p[2], 0.07, 0.16, 0.07);
-      }
-      K1.light(x, yR - 0.1, z, { color: 0xffcf88, intensity: 16, distance: 18 });
-    }
-    // Purdue campus scale model on an oak table
-    blk(K1, IM.oak, 249.4, 0, 282.5, 252.6, 0.85, 284.5); blk(K1, IM.green, 249.5, 0.85, 282.6, 252.5, 0.9, 284.4); col(K1, 249.4, 282.5, 252.6, 284.5, 0, 0.95, 'wood');
-    for (let i = 0; i < 30; i++) { const x = 249.6 + rnd() * 2.6, z = 282.75 + rnd() * 1.5, w = 0.08 + rnd() * 0.16, d = 0.06 + rnd() * 0.12; if (Math.abs(x - 251) < 0.2 && Math.abs(z - 283.5) < 0.2) continue; blk(K1, IM.brick, x - w / 2, 0.9, z - d / 2, x + w / 2, 0.93 + rnd() * 0.1, z + d / 2); }
-    blk(K1, IM.gold, 250.97, 0.9, 283.47, 251.03, 1.22, 283.53); blk(K1, IM.stone, 249.2, 0, 282.3, 252.8, 0.08, 284.7);
-  }
-  // Marketplace stair well: limestone balustrades round the hole (lounge + hall)
-  for (const z of [279.45, 282.4]) blk(K1, IM.stone, 236.5, 0, z, 242.2, 1.0, z + 0.15, true);
-  blk(K1, IM.stone, 236.35, 0, 279.45, 236.5, 1.0, 282.55, true);
-  // fireplaces: West Main Lounge (west wall, facing +x) and East Main Lounge (concourse wall, facing +z)
-  const fireplace = (cx, cz, dir) => {
-    const t = [-dir[1], dir[0]], P = (u, o) => [cx + t[0] * u + dir[0] * o, cz + t[1] * u + dir[1] * o];
-    const bb = (u0, u1, o0, o1, y0, y1, m) => { const a = P(u0, o0), b = P(u1, o1); blk(K1, m, a[0], y0, a[1], b[0], y1, b[1]); };
-    bb(-1.5, -1.0, 0, 0.55, 0, 1.3, IM.stone); bb(1.0, 1.5, 0, 0.55, 0, 1.3, IM.stone); bb(-1.0, 1.0, 0, 0.5, 0.95, 1.3, IM.stone);
-    bb(-1.65, 1.65, 0, 0.7, 1.3, 1.45, IM.stone); bb(-1.3, 1.3, 0, 0.22, 1.45, 3.2, IM.oak); bb(-1.4, 1.4, 0, 0.3, 3.2, 3.35, IM.stone);
-    bb(-1.0, 1.0, 0, 0.1, 0, 0.95, IM.dark); bb(-1.7, 1.7, 0.55, 1.15, 0, 0.04, IM.stone); bb(-0.9, 0.9, 0.12, 0.45, 0.05, 0.12, IM.brass);
-    const a = P(-1.65, 0), b = P(1.65, 0.7); col(K1, Math.min(a[0], b[0]), Math.min(a[1], b[1]), Math.max(a[0], b[0]), Math.max(a[1], b[1]), 0, 1.45);
-  };
-  fireplace(201.6, 290, [1, 0]); fireplace(233.3, 278.15, [0, 1]);
-  // seating
-  K1.loungeSeating(205.6, 290, { yaw: -Math.PI / 2 }); K1.loungeSeating(212.5, 284); K1.loungeSeating(220, 284); K1.loungeSeating(212.5, 292.5, { yaw: Math.PI }); K1.loungeSeating(220, 292.5, { yaw: Math.PI });
-  K1.loungeSeating(233.5, 288.5); K1.loungeSeating(233.5, 294.2, { yaw: Math.PI }); K1.loungeSeating(235, 299.4, { n: 1 });
-  K1.loungeSeating(208.5, 252); K1.loungeSeating(278.5, 286.5); K1.loungeSeating(274, 270, { n: 1 });
-  blk(K1, IM.oak, 250, 0, 203.2, 252.6, 0.6, 219.3, 'wood'); // ballroom stage
-  // north-bay entrance stair (PMU-N1: grade -> 1st floor)
-  K1.stairs({ x: 212.75, z: 197.6, dir: [0, 1], width: 3.4, y0: -1, rise: 1, mat: IM.stone, riserMat: IM.stone });
-  // lights
-  for (const [x, y, z] of [[251, 4.2, 299.5], [214, 5.0, 287.5], [234, 4.6, 289.5], [234.5, 5.6, 211], [208.5, 3.8, 240], [278.5, 5.0, 286.5], [223, 3.8, 275]]) K1.light(x, y, z, { color: 0xffe2b8, intensity: 10, distance: 16 });
-  for (const [r, y1] of [[R(201.6, 278, 226.7, 297), 6], [R(226.7, 278, 241, 297), 5.6], [R(226.9, 297, 243.5, 301.3), 5.6], [R(241, 276.7, 261, 297), 9.4], [R(245.2, 297, 256.6, 301.7), 5], [R(201.6, 271.5, 246.1, 278), 4.6],
-    [R(201.4, 202.6, 216, 271.5), 4.6], [R(196.5, 234.3, 201.4, 246.2), 4.6], [R(216, 202.4, 253, 220.1), 6.6], [R(261, 276.7, 296.2, 296.7), 6], [R(271, 263.4, 286.8, 276.7), 5], [R(210.3, 197, 215.2, 202.6), 4.6]]) K1.interior(r, -1, y1);
-
-  // ===== KB: grade (BY): Union Club lobby behind PMU-E1, stair up to the east room; west dining terrace =====
-  KB.slab(R(287.9, 250, 296.3, 264), 0.02, { thick: 0.02, mat: IM.terrazzo }); KB.slab(R(270.9, 250, 287.9, 263.8), 0.02, { thick: 0.02, mat: IM.carpet });
-  wall(KB, [270.9, 250], [296.3, 250], 3.6); ceil(KB, 287.9, 250, 296.3, 264, 3.6); ceil(KB, 270.9, 250, 287.9, 263.8, 3.4);
-  KB.stairs({ x: 278.8, z: 261.9, dir: [0, 1], width: 4.2, y0: 0, rise: 1.0, mat: IM.stone, riserMat: IM.stone });
-  blk(KB, IM.oak, 291, 0, 251.5, 294.5, 1.05, 252.3, 'wood'); blk(KB, IM.stone, 290.9, 1.05, 251.4, 294.6, 1.12, 252.4); // reception desk
-  KB.loungeSeating(280, 255.5); KB.light(285, 2.9, 256.5, { color: 0xffe2b8, intensity: 9, distance: 15 });
-  KB.interior(R(287.9, 250, 296.3, 264), 0, 3.6); KB.interior(R(270.9, 250, 287.9, 263.8), 0, 3.4);
-  { // west dining terrace: limestone paving, black-steel pergola, seat walls, tables
-    blk(KB, IM.stone, 191, 0, 259.5, 201.2, 0.04, 281.5);
-    const ST = KB.buf(IM.steel);
-    for (const x of [192, 200]) { for (let z = 260.5; z <= 280.6; z += 4) { blk(KB, IM.steel, x - 0.08, 0, z - 0.08, x + 0.08, 3.0, z + 0.08, 'metal'); } blk(KB, IM.steel, x - 0.1, 2.8, 260.4, x + 0.1, 3.0, 280.6); }
-    for (let z = 260.6; z < 280.5; z += 0.6) KB.beam(ST, [191.8, 3.06, z], [200.2, 3.06, z], 0.07);
-    for (const [z0, z1] of [[259.5, 266], [268, 274], [276, 281.5]]) blk(KB, IM.stone, 191, 0, z0, 191.45, 0.45, z1, true);
-    KB.studyTables(R(193.2, 262, 199, 279), { gapZ: 2.2 });
-  }
-
-  // ===== KG: Atlas Family Marketplace (BY - 2.8) + walk-out South Terrace (PMU-S2) =====
-  KG.slab(R(205.3, 250.3, 240.7, 296.8), 0.02, { thick: 0.02 }); KG.slab(R(211, 296.8, 221, 301.6), 0.02, { thick: 0.02 });
-  wall(KG, [205.3, 250.3], [205.3, 296.8], 3.5); wall(KG, [205.3, 250.3], [240.7, 250.3], 3.5);
-  wall(KG, [240.7, 250.3], [240.7, 296.8], 3.5, { doors: [{ u0: 29.3, u1: 32.1, y1: 3.5 }] });
-  wall(KG, [205.3, 296.8], [240.7, 296.8], 3.5, { doors: [{ u0: 5.7, u1: 15.7, y1: 2.8 }] });
-  wall(KG, [240.7, 279.45], [242.4, 279.45], 3.8, { thick: 0.15, mat: IM.stone }); wall(KG, [240.7, 282.55], [242.4, 282.55], 3.8, { thick: 0.15, mat: IM.stone });
-  KG.stairs({ x: 236.5, z: 281, dir: [1, 0], width: 2.8, y0: 0, rise: 3.8, mat: IM.oak, riserMat: IM.stone }); // up to the Great Hall (top x 242.2)
-  for (const r of [R(205.3, 250.3, 240.7, 279.6), R(205.3, 282.4, 240.7, 296.8), R(205.3, 279.6, 236.5, 282.4)]) KG.ceilingGrid(r, 3.45, { lights: false, tile: 1.2 });
-  for (const [x, z] of [[213, 262], [231, 268], [222, 288]]) KG.light(x, 3.1, z, { color: 0xfff1dc, intensity: 12, distance: 18 });
-  for (const x of [210.5, 220.5, 230.5]) for (const z of [256, 263, 270, 277, 286, 293]) KG.column(x, z, { size: 0.55, y1: 3.45, mat: IM.stone });
-  { // food-hall counters: dark fascia, terrazzo tops, lit menu boards (north wall + west wall), with colliders
-    for (const [x0, x1] of [[207.5, 214], [216, 223], [225, 232], [234, 239.5]]) { blk(KG, IM.fascia, x0, 0, 251.2, x1, 1.0, 252.4, true); blk(KG, IM.terrazzo, x0 - 0.05, 1.0, 251.15, x1 + 0.05, 1.06, 252.5); blk(KG, IM.light, x0 + 0.3, 2.2, 250.5, x1 - 0.3, 2.9, 250.56); blk(KG, IM.steel, x0, 0, 250.5, x1, 2.0, 250.6); }
-    for (const [z0, z1] of [[255, 263], [266, 274], [284, 292]]) { blk(KG, IM.fascia, 206.6, 0, z0, 207.8, 1.0, z1, true); blk(KG, IM.terrazzo, 206.5, 1.0, z0 - 0.05, 207.85, 1.06, z1 + 0.05); blk(KG, IM.light, 205.5, 2.2, z0 + 0.3, 205.56, 2.9, z1 - 0.3); }
-  }
-  KG.studyTables(R(211.5, 257, 219.5, 276)); KG.studyTables(R(221.5, 257, 229.5, 276)); KG.studyTables(R(222, 284.5, 229.8, 295.5)); KG.studyTables(R(231.2, 284.5, 239.5, 295.5));
-  { // vestibule, limestone foundation wall with glass doors, sunken South Terrace, steps up to the lawn
-    wall(KG, [211, 296.8], [211, 301.6], 3.5); wall(KG, [221, 296.8], [221, 301.6], 3.5); KG.slab(R(211, 296.8, 221, 301.6), 3.5, { thick: 0.15 });
-    wall(KG, [208, 301.6], [223, 301.6], 2.8, { thick: 0.4, mat: IM.stone, revealMat: IM.stone, doors: [{ u0: 6, u1: 9.6, y1: 2.6, glass: true }], windows: [{ u0: 3.4, u1: 5.6, y0: 0.6, y1: 2.4 }, { u0: 10.4, u1: 12.6, y0: 0.6, y1: 2.4 }] });
-    KG.slab(R(208, 301.8, 223, 305), 0.02, { thick: 0.02, mat: IM.stone });
-    KG.stairs({ x: 215.5, z: 305, dir: [0, 1], width: 15, y0: 0, rise: 2.8, mat: IM.stone, riserMat: IM.stone, rails: false });
-    blk(KG, IM.stone, 208, 0, 309.2, 223, 2.82, 310.8, true);
-    for (const [x0, x1] of [[204.6, 208], [223, 227.2]]) blk(KG, IM.stone, x0, 0, 301.6, x1, 2.82, 311, true);
-    for (const [x0, x1] of [[207.7, 208], [223, 223.3]]) blk(KG, IM.stone, x0, 2.82, 301.8, x1, 3.77, 309.2, true);
-    for (const [x0, x1] of [[208, 208.5], [222.5, 223]]) blk(KG, IM.stone, x0, 0, 302, x1, 0.45, 305, true);
-    const ST = KG.buf(IM.steel);
-    for (const x of [208.4, 222.6]) { for (const z of [302.2, 304.6]) blk(KG, IM.steel, x - 0.07, 0, z - 0.07, x + 0.07, 3.2, z + 0.07, 'metal'); KG.beam(ST, [x, 3.2, 302.1], [x, 3.2, 304.7], 0.12); }
-    for (let z = 302.2; z < 304.7; z += 0.5) KG.beam(ST, [208.3, 3.28, z], [222.7, 3.28, z], 0.06);
-    KG.studyTables(R(209, 302.3, 213.2, 304.9)); KG.studyTables(R(218.4, 302.3, 222, 304.9));
-  }
-  KG.interior(R(205.3, 250.3, 240.7, 296.8), 0, 3.5); KG.interior(R(211, 296.8, 221, 301.6), 0, 3.5);
-
-  const F = [K1.finish(), KG.finish(), KB.finish()];
-  return { groups: [K1.group, KG.group, KB.group], solids: F.flatMap((f) => f.solids), boxes: F.flatMap((f) => f.boxes), interiorBoxes: F.flatMap((f) => f.interiorBoxes), lights: F.flatMap((f) => f.lights), navOpen: F.flatMap((f) => f.navOpen), tris: F.reduce((s, f) => s + f.tris, 0) };
-}
+// fast-travel view (alt/dorms-north): on the south lawn below the PURDUE hedge, looking north at the entrance tower (yaw 0 = -z)
+const VIEW = { x: 251, z: 342, yaw: 0 };
 
 // plateau cap with holes (Shape + Path holes), same triangle / uv mapping as facades.cap
 function capHoles(B, r, holes, y) {
@@ -596,7 +384,8 @@ function capHoles(B, r, holes, y) {
 
 // ---------- hand-built features: tower, frontispiece with steps, PURDUE hedge, west pavilion entrance, plateau court, roof stuff, porte-cochere, props ----------
 function featureBuilders(K) {
-  const { S, CS, DK, WD, GL, PL, ST, CU, CW, FL, FR, glassCol, tint, SL, W, FD, HG, DE, GC, PT, BS } = K, tri = (B, a, b, c, col) => B.q(a, b, c, c, col);
+  const { DR, S, CS, DK, WD, GL, PL, ST, CU, CW, FL, FR, glassCol, tint, SL, W, FD, HG, DE, M, FW, FS, PV, MU, CB, PH, PC, CY, CN } = K, tri = (B, a, b, c, col) => B.q(a, b, c, c, col);
+  const shrubs = [], clear = [], site = [], rectP = (x0, z0, x1, z1) => [[x0, z0], [x1, z0], [x1, z1], [x0, z1]];
   const box = (B, x0, y0, z0, x1, y1, z1) => {
     const sx = B.sx || 0.5, sy = B.sy || 0.5;
     const q = (a, b, c, d) => { const ux = b[0] - a[0], uy = b[1] - a[1], uz = b[2] - a[2], vx = d[0] - a[0], vy = d[1] - a[1], vz = d[2] - a[2], nx = Math.abs(uy * vz - uz * vy), ny = Math.abs(uz * vx - ux * vz), nz = Math.abs(ux * vy - uy * vx);
@@ -638,101 +427,201 @@ function featureBuilders(K) {
     box(CS, x - 0.12 * s, y0 + h * 0.55, zf + 0.16, x + 0.12 * s, y0 + h * 0.63, zf + 0.26);
   };
   return {
-    tower() { // brick tower 14.2 x 15.5 m, flat top 21.5 m (DSM parapet ~21 m above grade): top-third limestone bands, drops, plaques, crenellated parapet, corner pinnacles, central gablets
+    tower() { // brick tower 14.2 x 15.5 m, flat top 21.5 m. Top third (photo 02 + tower-top crop, coordinator critique): thin limestone bands, an ornate band of carved vertical strips
+      //   (zigzag relief) alternating long / short with pendant drops, carved plaques on the stepped corner piers, a central gablet over a carved panel; flat coping stepping up over each strip
       const { x0, x1, z0, z1, yt } = TOWER;
-      for (const [px, pz, sx, sz] of [[x0, z0, -1, -1], [x1, z0, 1, -1], [x1, z1, 1, 1], [x0, z1, -1, 1]]) {
-        bx(CW, px + sx * 0.3, 12.6, pz + sz * 0.3, px - sx * 1.3, yt + 0.35, pz - sz * 1.3); bx(CS, px + sx * 0.42, 12.3, pz + sz * 0.42, px - sx * 1.42, 12.6, pz - sz * 1.42);
-        for (const by of TBELTS) bx(CS, px + sx * 0.4, by - 0.16, pz + sz * 0.4, px - sx * 1.4, by + 0.16, pz - sz * 1.4);
-        bx(CS, px + sx * 0.45, yt + 0.35, pz + sz * 0.45, px - sx * 1.45, yt + 0.6, pz - sz * 1.45);
-        const cx = px - sx * 0.5, cz = pz - sz * 0.5; box(CS, cx - 0.4, yt + 0.4, cz - 0.4, cx + 0.4, yt + 0.85, cz + 0.4); box(CS, cx - 0.46, yt + 0.85, cz - 0.46, cx + 0.46, yt + 0.95, cz + 0.46); pyramid(CS, cx, cz, 0.38, yt + 0.95, yt + 1.4); // small corner finials (parapet nearly flat)
+      // one carved strip on a face: stone bar with zigzag relief, pendant drop under it, a cap stepping up over the coping
+      const strip = (fb, u, yb, ytop, o = 0) => {
+        fb(CS, u - 0.14, u + 0.14, yb, ytop, o, o + 0.1);
+        for (let y = yb + 0.08, k = 0; y + 0.2 < ytop; y += 0.3, k++) fb(CS, u + (k % 2 ? -0.02 : -0.12), u + (k % 2 ? 0.12 : 0.02), y, y + 0.18, o + 0.1, o + 0.15);
+        fb(CS, u - 0.15, u + 0.15, yb - 0.32, yb, o, o + 0.12); fb(CS, u - 0.08, u + 0.08, yb - 0.56, yb - 0.32, o, o + 0.1); fb(CS, u - 0.035, u + 0.035, yb - 0.7, yb - 0.56, o, o + 0.08);
+      };
+      for (const [px, pz, sx, sz] of [[x0, z0, -1, -1], [x1, z0, 1, -1], [x1, z1, 1, 1], [x0, z1, -1, 1]]) { // stepped corner piers: thin bands, flat cap, carved plaque + paired strips on both outer faces
+        bx(CW, px + sx * 0.3, 12.6, pz + sz * 0.3, px - sx * 1.3, yt + 0.45, pz - sz * 1.3); bx(CS, px + sx * 0.42, 12.3, pz + sz * 0.42, px - sx * 1.42, 12.6, pz - sz * 1.42);
+        for (const by of TBELTS) bx(CS, px + sx * 0.38, by - 0.13, pz + sz * 0.38, px - sx * 1.38, by + 0.13, pz - sz * 1.38);
+        bx(CS, px + sx * 0.42, yt + 0.45, pz + sz * 0.42, px - sx * 1.42, yt + 0.65, pz - sz * 1.42);
+        // the two outer faces of this pier in face coordinates: origin at the pier's outer corner, u along the face into the pier, o outward
+        for (const [ax, az, dx, dz, nx, nz] of [[px + sx * 0.3, pz + sz * 0.3, 0, -sz, sx, 0], [px + sx * 0.3, pz + sz * 0.3, -sx, 0, 0, sz]]) {
+          const fb = (B, u0, u1, y0, y1, o0, o1) => bx(B, ax + dx * u0 + nx * o0, y0, az + dz * u0 + nz * o0, ax + dx * u1 + nx * o1, y1, az + dz * u1 + nz * o1);
+          fb(CS, 0.2, 1.4, TBELTS[3] + 0.2, yt + 0.4, 0, 0.1); // plaque
+          for (let r = 0; r < 2; r++) for (let c = 0; c < 3; c++) fb(CS, 0.3 + c * 0.38, 0.58 + c * 0.38, TBELTS[3] + 0.38 + r * 0.6, TBELTS[3] + 0.66 + r * 0.6, 0.1, 0.16); // carving
+          for (const u of [0.45, 1.15]) strip(fb, u, TBELTS[1] + 0.25, TBELTS[3] + 0.2);
+        }
       }
-      // the four faces as (start, direction, outward normal, length)
+      // the four faces as (start, direction, outward normal, length, front)
       const faces = [[[x0, z1], [1, 0], [0, 1], x1 - x0, true], [[x1, z0], [-1, 0], [0, -1], x1 - x0, true], [[x1, z1], [0, -1], [1, 0], z1 - z0, false], [[x0, z0], [0, 1], [-1, 0], z1 - z0, false]];
       for (const [a, d, n, L, front] of faces) {
         const fb = (B, u0, u1, y0, y1, o0, o1) => bx(B, a[0] + d[0] * u0 + n[0] * o0, y0, a[1] + d[1] * u0 + n[1] * o0, a[0] + d[0] * u1 + n[0] * o1, y1, a[1] + d[1] * u1 + n[1] * o1);
-        const us = front ? [2.2, 3.5, 5.0, 6.6, 7.6, 9.2, 10.7, 12.0] : [2.2, 3.6, 5.2, 6.9, 8.6, 10.3, 11.9, 13.3];
-        // top third (DD02 / tour photo): strong horizontal limestone bands alternating with brick courses, short pendant drops under the lowest band,
-        // small carved plaques between the top band and the coping, a crenellated parapet with small pinnacle bumps
-        for (const by of TBELTS) { fb(CS, -0.02, L + 0.02, by - 0.27, by + 0.27, 0, 0.13); fb(CS, -0.02, L + 0.02, by + 0.27, by + 0.33, 0, 0.06); }
-        for (const u of us) { if (front && u > 4.4 && u < 9.9) continue; fb(CS, u - 0.13, u + 0.13, TBELTS[0] - 0.95, TBELTS[0] - 0.27, 0, 0.1); fb(CS, u - 0.07, u + 0.07, TBELTS[0] - 1.2, TBELTS[0] - 0.95, 0, 0.08); }
-        for (let u = 2.0; u < L - 1.7; u += 1.6) { if (front && Math.abs(u - L / 2) < 1.2) continue; fb(S, u - 0.3, u + 0.3, TBELTS[3] + 0.45, yt - 0.35, 0, 0.09); fb(CS, u - 0.12, u + 0.12, TBELTS[3] + 0.62, yt - 0.52, 0.09, 0.14); }
-        const Pq = (u, o) => [a[0] + d[0] * u + n[0] * o, a[1] + d[1] * u + n[1] * o];
-        for (let u = 1.9; u < L - 1.6; u += 1.55) { if (front && Math.abs(u - L / 2) < 1.4) continue; fb(CS, u - 0.38, u + 0.38, yt + 0.2, yt + 0.49, -0.45, 0.12); const [cx, cz] = Pq(u, -0.16); pyramid(CS, cx, cz, 0.16, yt + 0.49, yt + 0.73); }
-        if (front) { // central gablet on the coping (front and back): stone triangle with a finial
-          const c = L / 2, P = (u, y, o) => [a[0] + d[0] * u + n[0] * o, y, a[1] + d[1] * u + n[1] * o];
-          for (const o of [0.16, -0.18]) tri(CS, P(c - 1.0, yt - 0.3, o), P(c + 1.0, yt - 0.3, o), P(c, yt + 0.85, o));
-          CS.q(P(c - 1.0, yt - 0.3, 0.16), P(c, yt + 0.85, 0.16), P(c, yt + 0.85, -0.18), P(c - 1.0, yt - 0.3, -0.18)); CS.q(P(c, yt + 0.85, 0.16), P(c + 1.0, yt - 0.3, 0.16), P(c + 1.0, yt - 0.3, -0.18), P(c, yt + 0.85, -0.18));
-          fb(CS, c - 0.1, c + 0.1, yt + 0.8, yt + 1.25, -0.08, 0.08);
+        const south = front && a[1] === z1, c = L / 2;
+        for (const by of TBELTS) fb(CS, -0.02, L + 0.02, by - 0.13, by + 0.13, 0, 0.1); // thin limestone bands
+        const ns = Math.round((L - 3.8) / 2.2), st = (L - 3.8) / ns;
+        for (let k = 0; k <= ns; k++) {
+          const u = 1.9 + k * st; if (front && Math.abs(u - c) < 1.2) continue; // the gablet panel takes the centre
+          strip(fb, u, k % 2 ? TBELTS[2] - 0.05 : TBELTS[0] + 0.05, yt - 0.15);
+          fb(CS, u - 0.2, u + 0.2, yt - 0.15, yt + 0.42, -0.05, 0.14); // coping steps up over the strip
+          if (k % 2 && !(south && Math.abs(u - c) < 2.7)) { fb(CS, u - 0.12, u + 0.12, TBELTS[0] - 0.5, TBELTS[0] - 0.13, 0, 0.1); fb(CS, u - 0.06, u + 0.06, TBELTS[0] - 0.72, TBELTS[0] - 0.5, 0, 0.08); } // pendant under the lowest band
+        }
+        if (front) { // central gablet on the coping (front and back) over a carved panel
+          const P = (u, y, o) => [a[0] + d[0] * u + n[0] * o, y, a[1] + d[1] * u + n[1] * o];
+          fb(CS, c - 0.95, c + 0.95, TBELTS[3] + 0.25, yt - 0.1, 0, 0.12);
+          for (let r = 0; r < 2; r++) for (let i = 0; i < 4; i++) fb(CS, c - 0.8 + i * 0.42, c - 0.52 + i * 0.42, TBELTS[3] + 0.42 + r * 0.5, TBELTS[3] + 0.7 + r * 0.5, 0.12, 0.18);
+          for (const o of [0.16, -0.18]) tri(CS, P(c - 1.0, yt - 0.3, o), P(c + 1.0, yt - 0.3, o), P(c, yt + 0.95, o));
+          CS.q(P(c - 1.0, yt - 0.3, 0.16), P(c, yt + 0.95, 0.16), P(c, yt + 0.95, -0.18), P(c - 1.0, yt - 0.3, -0.18)); CS.q(P(c, yt + 0.95, 0.16), P(c + 1.0, yt - 0.3, 0.16), P(c + 1.0, yt - 0.3, -0.18), P(c, yt + 0.95, -0.18));
+          fb(CS, c - 0.36, c + 0.36, yt + 0.05, yt + 0.55, 0.16, 0.2); // carved roundel in the gablet
+          fb(CS, c - 0.1, c + 0.1, yt + 0.9, yt + 1.3, -0.08, 0.08);
         }
       }
-      for (const [a0, b0, a1, b1] of [[x0 - 0.12, z0 - 0.12, x1 + 0.12, z0 + 0.5], [x0 - 0.12, z1 - 0.5, x1 + 0.12, z1 + 0.12], [x0 - 0.12, z0, x0 + 0.5, z1], [x1 - 0.5, z0, x1 + 0.12, z1]]) box(CS, a0, yt - 0.12, b0, a1, yt + 0.2, b1); // coping
+      for (const [a0, b0, a1, b1] of [[x0 - 0.12, z0 - 0.12, x1 + 0.12, z0 + 0.5], [x0 - 0.12, z1 - 0.5, x1 + 0.12, z1 + 0.12], [x0 - 0.12, z0, x0 + 0.5, z1], [x1 - 0.5, z0, x1 + 0.12, z1]]) box(CS, a0, yt - 0.12, b0, a1, yt + 0.2, b1); // flat coping
     },
-    frontispiece() { // limestone frontispiece x 247.3..254.6 (OSM), tower face z 301.5: statue piers to 11.4 m, panel to 15.2 m, Tudor-arch oak doors with hood mould, fluted band, 6-light lancet window, carved band, big arched lancet window
-      const xL = 247.3, xR = 254.6, pL = 248.6, pR = 253.3, zT = TOWER.z1, zP = 302.4, zR = 303.6, xc = (xL + xR) / 2;
-      box(CS, xL, 0, zT, pL, 11.4, zR); box(CS, pR, 0, zT, xR, 11.4, zR); // piers
-      for (const [a, b] of [[xL, pL], [pR, xR]]) { box(CS, a - 0.08, 0, zR - 0.1, b + 0.08, 0.9, zR + 0.08); box(CS, a + 0.12, 8.85, zR, b - 0.12, 9.05, zR + 0.12); box(CS, a + 0.05, 11.2, zR - 0.05, b - 0.05, 11.45, zR + 0.14); figure(a + (b - a) * 0.33, 9.05, zR, 2.1, 0.8); figure(a + (b - a) * 0.7, 9.05, zR, 2.05, 0.8); }
-      // door: Tudor arch 3.9 m wide, spring 4.3, crown 5.8, recessed 0.7 m; four dark oak leaves with small lights, tracery fanlight
-      fz(CS, pL, 0, pR, 1.0, zP);
-      const D = opening(249.0, 252.9, 1.0, 4.3, 1.5, 'tudor', zP, 0.7, 4, 1, { door: true, noSill: true });
+    frontispiece() { // limestone frontispiece (photos 02 / 03, coordinator critique): 8.3 m wide (x 246.8..255.1) on the tower face z 301.5. Piers 1.65 m wide carrying two carved robed figures each;
+      //   a wide round-headed door arch set back behind three stepped archivolt rings, fan tracery, four panelled leaves with small round-headed lights; a carved band of chevron strips
+      //   running down to the arch; 6-light lancet window; band of drops; upper panel with the big arched window; wide steps with a red brick tread band; lamp pedestals
+      const xL = 246.8, xR = 255.1, pL = 248.45, pR = 253.45, zT = TOWER.z1, zP = 302.4, zR = 303.6, xc = (xL + xR) / 2, ySp = 3.45, N = 16;
+      const arc = (w, rise) => Array.from({ length: N + 1 }, (_, i) => { const t = Math.PI - (i * Math.PI) / N; return [xc + w * Math.cos(t), ySp + rise * Math.sin(t)]; });
+      const fbar = (B, x0, y0, x1, y1, z, w) => { const L = Math.hypot(x1 - x0, y1 - y0) || 1, nx = (-(y1 - y0) / L) * w * 0.5, ny = ((x1 - x0) / L) * w * 0.5; B.q([x0 - nx, y0 - ny, z], [x1 - nx, y1 - ny, z], [x1 + nx, y1 + ny, z], [x0 + nx, y0 + ny, z]); };
       const lancets = (xa, xb, cols, yTop, zb, h) => { const gw = (xb - xa) / cols; for (let c = 0; c < cols; c++) { const l = xa + c * gw, r = l + gw, m = (l + r) / 2, z = zb + 0.11, k = 0.2 * gw; tri(FR, [l, yTop - h, z], [l + k, yTop - h * 0.35, z], [l, yTop, z]); tri(FR, [l + k, yTop - h * 0.35, z], [m, yTop, z], [l, yTop, z]); tri(FR, [r, yTop - h, z], [r, yTop, z], [r - k, yTop - h * 0.35, z]); tri(FR, [r - k, yTop - h * 0.35, z], [r, yTop, z], [m, yTop, z]); } };
-      for (let i = 0; i + 1 < D.pts.length; i++) { const [x0, y0] = D.pts[i], [x1, y1] = D.pts[i + 1], z = zP + 0.09; CS.q([x0, y0 + 0.08, z], [x1, y1 + 0.08, z], [x1, y1 + 0.34, z], [x0, y0 + 0.34, z]); CS.q([x0, y0 + 0.34, z], [x1, y1 + 0.34, z], [x1, y1 + 0.34, zP], [x0, y0 + 0.34, zP]); } // hood mould
-      for (const x of [249.0, 252.9]) box(CS, x - 0.2, 3.7, zP, x + 0.2, 4.42, zP + 0.1); // label stops
-      fz(CS, pL, 1.0, 249.0, 6.0, zP); fz(CS, 252.9, 1.0, pR, 6.0, zP); spandrel(CS, D.pts, 6.0, zP);
-      // style sheet: four warm putty-taupe (#B8AD99) leaves, swung OPEN into the vestibule and folded in pairs against the jambs (PMU-S1 is walk-in)
-      for (const [x0, x1] of [[249.0, 249.08], [249.1, 249.18], [252.72, 252.8], [252.82, 252.9]]) {
-        box(PT, x0, 1.0, D.zb - 0.95, x1, 4.25, D.zb - 0.02); const xo = x0 < 251 ? x1 + 0.005 : x0 - 0.005;
-        for (const [za, zb] of [[D.zb - 0.8, D.zb - 0.55], [D.zb - 0.42, D.zb - 0.17]]) GC.q([xo, 3.0, za], [xo, 3.0, zb], [xo, 3.75, zb], [xo, 3.75, za]);
-        box(ST, x0 < 251 ? x1 : x0 - 0.05, 2.1, D.zb - 0.9, x0 < 251 ? x1 + 0.05 : x0, 2.6, D.zb - 0.85);
+      // piers: plinth, ledge, stepped cap, two robed figures each standing on the ledge at 8.0
+      for (const [a, b] of [[xL, pL], [pR, xR]]) {
+        box(CS, a, 0, zT, b, 10.8, zR); box(CS, a - 0.08, 0, zR - 0.1, b + 0.08, 1.15, zR + 0.08);
+        box(CS, a - 0.04, 7.85, zR - 0.05, b + 0.04, 8.0, zR + 0.1);
+        box(CS, a + 0.04, 10.8, zR - 0.3, b - 0.04, 11.05, zR + 0.06); box(CS, a + 0.18, 11.05, zR - 0.6, b - 0.18, 11.25, zR - 0.25);
+        figure(a + (b - a) * 0.29, 8.0, zR, 2.55, 0.9); figure(a + (b - a) * 0.71, 8.0, zR, 2.5, 0.9);
       }
-      for (const [a, b] of [[248.6, 249.0], [252.9, 253.3]]) box(CS, a, 1.0, 301.0, b, 4.3, D.zb + 0.05); // inner reveals through the tower wall
-      spandrel(CS, D.pts, 5.85, TOWER.z1 - 0.01); spandrel(CS, D.pts, 5.85, 301.0); // inner head of the arch
-      for (let i = 0; i + 1 < D.pts.length; i++) { const [x0, y0] = D.pts[i], [x1, y1] = D.pts[i + 1]; tri(GC, [x0, Math.max(4.3, y0 - 0.04), D.zb + 0.02], [xc, 4.3, D.zb + 0.02], [x1, Math.max(4.3, y1 - 0.04), D.zb + 0.02]); } // leaded Gothic fanlight (clear)
-      box(FR, 249.0, 4.25, D.zb, 252.9, 4.38, D.zb + 0.1); for (const x of [249.6, 250.3, 250.95, 251.6, 252.3]) box(FR, x - 0.035, 4.3, D.zb + 0.02, x + 0.035, 4.3 + archY('tudor', (x - xc) / 1.95, 1.5) - 0.05, D.zb + 0.08);
-      lancets(249.0, 252.9, 6, 4.3 + 0.95, D.zb - 0.06, 0.5); // tracery heads in the fanlight
-      // carved fluted band 6.0..7.6
-      fz(CS, pL, 6.0, pR, 7.6, zP); for (let i = 0; i < 11; i++) { const x = 248.85 + i * 0.42; box(CS, x - 0.07, 6.15, zP, x + 0.07, 7.45, zP + 0.07); box(CS, x - 0.04, 5.95, zP, x + 0.04, 6.15, zP + 0.05); }
-      box(CS, pL, 7.55, zP - 0.02, pR, 7.75, zP + 0.1);
-      // 5-light, 3-row window 7.75..10.45
-      const W5 = opening(249.15, 252.75, 7.75, 10.45, 0, 'flat', zP, 0.25, 6, 3); lancets(249.15, 252.75, 6, 10.45, W5.zb, 0.42); lancets(249.15, 252.75, 6, 9.55, W5.zb, 0.3);
-      fz(CS, pL, 7.6, 249.15, 10.6, zP); fz(CS, 252.75, 7.6, pR, 10.6, zP); fz(CS, 249.15, 10.45, 252.75, 10.6, zP); fz(CS, 249.15, 7.6, 252.75, 7.75, zP);
-      // carved band 10.6..12.4 (full width above the piers), drops
-      fz(CS, pL, 10.6, pR, 11.4, zP); fz(CS, xL, 11.4, xR, 12.4, zP);
-      for (let i = 0; i < 9; i++) { const x = 248.0 + i * 0.74; box(CS, x - 0.12, 11.55, zP, x + 0.12, 12.2, zP + 0.08); box(CS, x - 0.06, 11.25, zP, x + 0.06, 11.55, zP + 0.06); }
-      // big window: 4.0 m wide, sill 12.4, spring 14.0, crown 15.6 (crown rises above the 15.2 m panel top into the brick, with a stone hood)
-      const B2 = opening(248.95, 252.95, 12.4, 14.0, 1.6, 'ell', zP, 0.25, 7, 2); lancets(248.95, 252.95, 7, 14.0, B2.zb, 0.5);
-      fz(CS, xL, 12.4, 248.95, 15.2, zP); fz(CS, 252.95, 12.4, xR, 15.2, zP); spandrel(CS, B2.pts, 15.2, zP); fz(CS, xL, 12.2, xR, 12.4, zP);
-      const yS = 15.2, half = 2.0 * Math.sqrt(1 - Math.pow((yS - 14.0) / 1.6, 2));
-      for (const [a, b] of [[xL, xc - half], [xc + half, xR]]) CS.q([a, yS, zT], [a, yS, zP], [b, yS, zP], [b, yS, zT]); // panel top
-      for (const [x, s] of [[xL, -1], [xR, 1]]) CS.q([x, 11.4, s < 0 ? zP : zT], [x, 11.4, s < 0 ? zT : zP], [x, yS, s < 0 ? zT : zP], [x, yS, s < 0 ? zP : zT]); // panel sides above the piers
-      for (let i = 0; i < 16; i++) { // stone hood round the arch: front ring + outer surface back to the tower face where it stands above the panel
-        const t0 = Math.PI - (i * Math.PI) / 16, t1 = Math.PI - ((i + 1) * Math.PI) / 16, p = (t, k) => [xc + (2.0 + k) * Math.cos(t), 14.0 + (1.6 + k) * Math.sin(t)];
-        const [a0, a1] = [p(t0, 0), p(t1, 0)], [b0, b1] = [p(t0, 0.32), p(t1, 0.32)];
+      // door: wide round-headed arch (half-width 1.95, spring 3.45, crown 4.95) 0.9 m back, behind three stepped rings; the outer ring meets the piers (crown 5.4) with a roll moulding
+      const RW = [2.4, 2.25, 2.1, 1.95], RR = [1.95, 1.8, 1.65, 1.5], RZ = [zP, zP - 0.18, zP - 0.36, zP - 0.54], outer = arc(RW[0], RR[0]), roll = arc(2.5, RR[0] + 0.12);
+      fz(CS, pL, 0, pR, 1.0, zP); fz(CS, pL, 1.0, xc - RW[0], ySp, zP); fz(CS, xc + RW[0], 1.0, pR, ySp, zP); spandrel(CS, roll, 7.15, zP);
+      for (let i = 0; i < N; i++) { const [p0, p1, q0, q1] = [outer[i], outer[i + 1], roll[i], roll[i + 1]]; CS.q([p0[0], p0[1], zP + 0.07], [p1[0], p1[1], zP + 0.07], [q1[0], q1[1], zP + 0.07], [q0[0], q0[1], zP + 0.07]); CS.q([q0[0], q0[1], zP], [q1[0], q1[1], zP], [q1[0], q1[1], zP + 0.07], [q0[0], q0[1], zP + 0.07]); CS.q([p0[0], p0[1], zP], [p1[0], p1[1], zP], [p1[0], p1[1], zP + 0.07], [p0[0], p0[1], zP + 0.07]); }
+      for (const s of [-1, 1]) box(CS, Math.min(xc + s * 2.4, xc + s * 2.5), 1.0, zP, Math.max(xc + s * 2.4, xc + s * 2.5), ySp, zP + 0.07); // roll down the jambs
+      for (let j = 1; j < 4; j++) {
+        const A = arc(RW[j - 1], RR[j - 1]), B = arc(RW[j], RR[j]), za = RZ[j - 1], zb = RZ[j];
+        for (const s of [-1, 1]) { const xo = xc + s * RW[j - 1], xi = xc + s * RW[j]; CS.q([xo, 1.0, za], [xo, 1.0, zb], [xo, ySp, zb], [xo, ySp, za]); fz(CS, Math.min(xo, xi), 1.0, Math.max(xo, xi), ySp, zb); }
+        for (let i = 0; i < N; i++) { CS.q([A[i][0], A[i][1], za], [A[i + 1][0], A[i + 1][1], za], [A[i + 1][0], A[i + 1][1], zb], [A[i][0], A[i][1], zb]); CS.q([A[i][0], A[i][1], zb], [A[i + 1][0], A[i + 1][1], zb], [B[i + 1][0], B[i + 1][1], zb], [B[i][0], B[i][1], zb]); }
+      }
+      const D = opening(xc - RW[3], xc + RW[3], 1.0, ySp, RR[3], 'ell', RZ[3], 0.36, 4, 1, { door: true, noSill: true }), zb = D.zb, dk = [0.06, 0.07, 0.08];
+      for (let i = 0; i < 4; i++) { // panelled leaves: raised lower and top panels, a small round-headed gridded light, bronze pulls
+        const a = xc - RW[3] + i * 0.975, l0 = a + 0.2, l1 = a + 0.775, lc = (l0 + l1) / 2;
+        box(DR, a + 0.02, 1.0, zb, a + 0.955, 3.35, zb + 0.06); box(DR, a + 0.13, 1.18, zb + 0.06, a + 0.845, 1.95, zb + 0.09); box(DR, a + 0.13, 3.12, zb + 0.06, a + 0.845, 3.26, zb + 0.09);
+        box(DR, l0 - 0.05, 2.0, zb + 0.06, l1 + 0.05, 2.07, zb + 0.1); fz(GL, l0, 2.07, l1, 2.85, zb + 0.065, dk);
+        for (let k = 0; k < 6; k++) { const t0 = Math.PI - (k * Math.PI) / 6, t1 = Math.PI - ((k + 1) * Math.PI) / 6; tri(GL, [lc + 0.2875 * Math.cos(t0), 2.85 + 0.17 * Math.sin(t0), zb + 0.065], [lc, 2.85, zb + 0.065], [lc + 0.2875 * Math.cos(t1), 2.85 + 0.17 * Math.sin(t1), zb + 0.065], dk); }
+        for (const x of [l0 + 0.19, l0 + 0.385]) box(DK, x - 0.012, 2.07, zb + 0.065, x + 0.012, 2.99, zb + 0.08);
+        for (const y of [2.33, 2.59]) box(DK, l0, y - 0.012, zb + 0.065, l1, y + 0.012, zb + 0.08);
+        box(ST, a + (i % 2 ? 0.08 : 0.83), 1.7, zb + 0.06, a + (i % 2 ? 0.13 : 0.88), 2.2, zb + 0.13);
+      }
+      box(CS, xc - RW[3], 3.35, zb, xc + RW[3], 3.45, zb + 0.12); // transom
+      { // fan tracery in the tympanum: glazing, outer ring, two concentric rings, radial bars, vertical mullions
+        const F = arc(RW[3], RR[3]), z = zb + 0.08;
+        for (let i = 0; i < N; i++) tri(GL, [F[i][0], F[i][1], zb + 0.02], [xc, ySp, zb + 0.02], [F[i + 1][0], F[i + 1][1], zb + 0.02], [0.1, 0.13, 0.15]);
+        for (const [f, w] of [[1, 0.1], [0.78, 0.05], [0.5, 0.06]]) { const R2 = arc(RW[3] * f - (f === 1 ? 0.05 : 0), RR[3] * f - (f === 1 ? 0.05 : 0)); for (let i = 0; i < N; i++) fbar(CS, R2[i][0], R2[i][1], R2[i + 1][0], R2[i + 1][1], z, w); }
+        for (let i = 1; i < 8; i++) { const t = Math.PI - (i * Math.PI) / 8; fbar(CS, xc + RW[3] * 0.5 * Math.cos(t), ySp + RR[3] * 0.5 * Math.sin(t), xc + RW[3] * Math.cos(t), ySp + RR[3] * Math.sin(t), z, 0.045); }
+        for (const k of [-2, -1, 0, 1, 2]) { const x = xc + k * 0.39, u = (x - xc) / RW[3], yt = ySp + RR[3] * Math.sqrt(Math.max(0, 1 - u * u)); fbar(CS, x, ySp, x, yt - 0.04, z, 0.05); }
+      }
+      // carved band from the arch to 7.15: nine vertical chevron strips running down to the roll moulding, then a moulding
+      for (let i = 0; i < 9; i++) { const x = pL + 0.32 + (i * (pR - pL - 0.64)) / 8, u = (x - xc) / 2.5, yb = ySp + (RR[0] + 0.12) * Math.sqrt(Math.max(0, 1 - u * u)) + 0.06;
+        box(CS, x - 0.08, yb, zP, x + 0.08, 7.15, zP + 0.06);
+        for (let y = yb + 0.06, k = 0; y + 0.16 < 7.1; y += 0.26, k++) box(CS, x + (k % 2 ? 0 : -0.11), y, zP + 0.06, x + (k % 2 ? 0.11 : 0), y + 0.16, zP + 0.11); }
+      box(CS, pL, 7.15, zP - 0.02, pR, 7.35, zP + 0.12);
+      // 6-light, 2-row lancet window 7.45..9.3
+      const W6 = opening(249.15, 252.75, 7.45, 9.3, 0, 'flat', zP, 0.25, 6, 2); lancets(249.15, 252.75, 6, 9.3, W6.zb, 0.32); lancets(249.15, 252.75, 6, 8.375, W6.zb, 0.24);
+      fz(CS, pL, 7.35, 249.15, 9.45, zP); fz(CS, 252.75, 7.35, pR, 9.45, zP); fz(CS, 249.15, 7.35, 252.75, 7.45, zP); fz(CS, 249.15, 9.3, 252.75, 9.45, zP);
+      // band of carved drops 9.45..10.8, moulding
+      fz(CS, pL, 9.45, pR, 10.8, zP);
+      for (let i = 0; i < 8; i++) { const x = 249.0 + (i * 3.9) / 7; box(CS, x - 0.1, 9.95, zP, x + 0.1, 10.65, zP + 0.08); box(CS, x - 0.05, 9.65, zP, x + 0.05, 9.95, zP + 0.07); box(CS, x - 0.025, 9.5, zP, x + 0.025, 9.65, zP + 0.05); }
+      box(CS, pL - 0.02, 10.8, zP - 0.02, pR + 0.02, 11.0, zP + 0.12);
+      // upper panel 11.0..14.3 with the big window (half-width 2.1, sill 11.3, spring 13.9, crown 15.8): its stone hood rises into the brick to just under the lowest tower band
+      const uL = 247.75, uR = 254.15, yS = 14.3, bS = 13.9, bR = 1.9, bW = 2.1;
+      const B2 = opening(xc - bW, xc + bW, 11.3, bS, bR, 'ell', zP, 0.25, 7, 2); lancets(xc - bW, xc + bW, 7, bS, B2.zb, 0.5); lancets(xc - bW, xc + bW, 7, (11.3 + bS) / 2, B2.zb, 0.3);
+      fz(CS, uL, 11.0, xc - bW, yS, zP); fz(CS, xc + bW, 11.0, uR, yS, zP); fz(CS, xc - bW, 11.0, xc + bW, 11.3, zP); spandrel(CS, B2.pts, yS, zP);
+      const half = bW * Math.sqrt(1 - Math.pow((yS - bS) / bR, 2));
+      for (const [a, b] of [[uL, xc - half], [xc + half, uR]]) CS.q([a, yS, zT], [a, yS, zP], [b, yS, zP], [b, yS, zT]); // panel top
+      for (const x of [uL, uR]) CS.q([x, 11.0, zP], [x, 11.0, zT], [x, yS, zT], [x, yS, zP]); // panel sides
+      for (let i = 0; i < 16; i++) { // hood: front ring + outer surface back to the tower face where it stands above the panel
+        const t0 = Math.PI - (i * Math.PI) / 16, t1 = Math.PI - ((i + 1) * Math.PI) / 16, p = (t, k) => [xc + (bW + k) * Math.cos(t), bS + (bR + k) * Math.sin(t)];
+        const [a0, a1] = [p(t0, 0), p(t1, 0)], [b0, b1] = [p(t0, 0.3), p(t1, 0.3)];
         CS.q([a0[0], a0[1], zP + 0.04], [a1[0], a1[1], zP + 0.04], [b1[0], b1[1], zP + 0.04], [b0[0], b0[1], zP + 0.04]);
         if (b0[1] > yS - 0.05 || b1[1] > yS - 0.05) CS.q([b0[0], b0[1], zP + 0.04], [b1[0], b1[1], zP + 0.04], [b1[0], b1[1], zT], [b0[0], b0[1], zT]);
-        if (a0[1] > yS || a1[1] > yS) CS.q([a0[0], Math.max(a0[1], yS), zP + 0.04], [b0[0], Math.max(b0[1], yS), zP + 0.04], [b1[0], Math.max(b1[1], yS), zP + 0.04], [a1[0], Math.max(a1[1], yS), zP + 0.04]);
+        if (a0[1] > yS || a1[1] > yS) CS.q([a0[0], a0[1], B2.zb], [a1[0], a1[1], B2.zb], [a1[0], a1[1], zT], [a0[0], a0[1], zT]);
       }
-      // landing, two flights, cheek walls, lamp pedestals
-      box(S, xL, 0, zT + 0.2, xR, 1.0, 304.8);
+      // steps (photo 03): upper landing at 1.0, a 3-riser flight between the railings, a wide lower landing at 0.5 with a red brick tread band, three wide lower steps, lamp pedestals
+      const RB = K.bk('redband', new MeshStandardMaterial({ color: 0x7c3b2d, roughness: 0.9 }));
+      box(S, xL, 0, zT, xR, 1.0, 304.8);
       for (let s = 0; s < 3; s++) box(S, 248.0, 0, 304.8 + s * 0.4, 253.9, 1.0 - (s + 1) * 0.167, 305.2 + s * 0.4);
-      box(S, 247.6, 0, 306.0, 254.3, 0.5, 308.4); box(S, 246.4, 0, 308.4, 255.5, 0.333, 308.8); box(S, 246.4, 0, 308.8, 255.5, 0.167, 309.2);
-      for (const [a, b] of [[247.35, 247.85], [254.05, 254.55]]) { box(CS, a, 0, zR, b, 1.35, 306.0); box(CS, a, 0, 306.0, b, 0.95, 308.3); }
-      for (const x of [247.25, 254.65]) for (const [h, y0, y1] of [[0.8, 0, 0.3], [0.7, 0.3, 1.45], [0.775, 1.45, 1.62], [0.6, 1.62, 1.8]]) box(CS, x - h, y0, 308.9 - h, x + h, y1, 308.9 + h); // stepped limestone lamp pedestals
+      box(S, 246.5, 0, 304.8, 255.4, 0.5, 308.4); for (const z of [307.1, 307.5]) box(RB, 246.9, 0.5, z, 255.0, 0.507, z + 0.14);
+      box(S, 246.5, 0, 308.4, 255.4, 0.375, 308.8); box(S, 246.5, 0, 308.8, 255.4, 0.25, 309.2); box(S, 246.5, 0, 309.2, 255.4, 0.125, 309.6);
+      for (const [a, b] of [[244.9, 246.5], [255.4, 257.0]]) { box(CS, a, 0, 306.0, b, 1.6, 309.6); box(CS, a - 0.06, 1.6, 305.94, b + 0.06, 1.75, 309.66); box(CS, a - 0.05, 0, 305.95, b + 0.05, 0.25, 309.65); box(CS, a - 0.03, 1.32, 305.97, b + 0.03, 1.4, 309.63); }
     },
     hedge() { // the PURDUE hedge (top-down orthophoto: capitals x 243..261, z 316.5..320.5), boxwood 0.85 m high, 3x5 cells of 0.8 m per letter
       const F = { P: ['111', '101', '111', '100', '100'], U: ['101', '101', '101', '101', '111'], R: ['111', '101', '111', '110', '101'], D: ['110', '101', '101', '101', '110'], E: ['111', '100', '111', '100', '111'] };
-      [...'PURDUE'].forEach((ch, li) => F[ch].forEach((row, r) => [...row].forEach((v, c) => { if (v !== '1') return; const x = 243.3 + li * 3.0 + c * 0.8, z = 316.5 + r * 0.8; box(HG, x - 0.04, 0, z - 0.04, x + 0.84, 0.62 - ((li * 7 + r * 3 + c) % 3) * 0.03, z + 0.84); })));
+      [...'PURDUE'].forEach((ch, li) => F[ch].forEach((row, r) => [...row].forEach((v, c) => { if (v !== '1') return; const x = 243.3 + li * 3.0 + c * 0.8, z = 316.5 + r * 0.8, t = 0.66 - ((li * 7 + r * 3 + c) % 3) * 0.04; box(HG, x - 0.06, 0, z - 0.06, x + 0.86, t - 0.14, z + 0.86); box(HG, x + 0.06, t - 0.14, z + 0.06, x + 0.74, t + 0.02, z + 0.74); }))); // clipped boxwood: square cells with a softened, inset crown
+    },
+    get clear() { return clear; },
+    get site() { return site; },
+    porch() { // alt/dorms-north: front-low (x 201.2..226.5, z 297..301.6, h 3.6) as the limestone porch of photo 07: projecting piers with caps, a balustrade on the south and west edges
+      const x0 = 201.2, x1 = 226.5, z1 = 301.6, z0 = 297, h = 3.6;
+      for (const x of [x0 + 0.38, 207.55, 215.95, 224.35]) { box(S, x - 0.38, 0, z1 - 0.05, x + 0.38, h + 1.0, z1 + 0.32); box(S, x - 0.46, h + 1.0, z1 - 0.12, x + 0.46, h + 1.16, z1 + 0.42); box(S, x - 0.45, 0, z1 - 0.05, x + 0.45, 0.5, z1 + 0.39); }
+      box(S, x0 - 0.32, 0, z0 + 0.2, x0 + 0.05, h + 1.0, z0 + 1.0); box(S, x0 - 0.42, h + 1.0, z0 + 0.1, x0 + 0.05, h + 1.16, z0 + 1.1);
+      const rail = (ax, az, L, alongX, s) => { // s: sign of the inward direction
+        const B = (u0, y0, u1, y1, o0, o1) => (alongX ? bx(S, ax + u0, y0, az + s * o0, ax + u1, y1, az + s * o1) : bx(S, ax + s * o0, y0, az + u0, ax + s * o1, y1, az + u1));
+        B(0, h, L, h + 0.14, -0.04, 0.34); B(0, h + 0.68, L, h + 0.82, -0.06, 0.36);
+        for (let u = 0.3; u < L - 0.15; u += 0.3) { B(u - 0.06, h + 0.14, u + 0.06, h + 0.68, 0.1, 0.22); B(u - 0.085, h + 0.3, u + 0.085, h + 0.46, 0.075, 0.245); }
+      };
+      rail(x0, z1, x1 - x0, true, -1); rail(x0, z0, z1 - z0, false, 1);
+      for (let x = 203.2; x < x1 - 1; x += 4.2) box(DK, x - 1.1, 2.97, z1 + 0.01, x + 1.1, 3.05, z1 + 0.06); // dark bronze door heads (photo 07)
+    },
+    gables() { // alt/dorms-north: two brick cross-gables on the south slope (photo 07: the west corner and over the porch's east end), apex 14.3 m, stone coping, tall arched window; slate gable roofs run back to the plateau
+      const zo = 297.04, zb = 297 - DEP, yA = 14.3, sx = 1 / 3.6;
+      for (const [xa, xb] of [[201.2, 208.8], [218.8, 226.4]]) {
+        const xc = (xa + xb) / 2, hw = (xb - xa) / 2, k = (yA - EAVE) / hw, uv = (p) => [p[0] * sx, p[1] * sx];
+        const qa = [xa, EAVE - 0.6, zo], qb = [xb, EAVE - 0.6, zo], qc = [xb, EAVE, zo], qd = [xa, EAVE, zo], ap = [xc, yA, zo];
+        W.q(qa, qb, qc, qd, tint(), [qa, qb, qc, qd].map(uv)); W.q(qd, qc, ap, ap, tint(), [qd, qc, ap, ap].map(uv));
+        FW.q(qd, qc, ap, ap, null, [[0, 0], [hw / 18, 0], [hw / 37, 0.6], [hw / 37, 0.6]]);
+        opening(xc - 1.05, xc + 1.05, 8.55, 11.1, 1.05, 'ell', zo, -0.09, 3, 3);
+        for (const s of [-1, 1]) { // rake coping (front + top) and the slate gable roof plane
+          const p0 = [xc + s * (hw + 0.22), EAVE - 0.05], p1 = [xc, yA + 0.22];
+          const f = (x, y, z) => [x, y, z], A = f(p0[0], p0[1] - 0.34, zo + 0.12), Bq = f(p1[0], p1[1] - 0.34, zo + 0.12), C = f(p1[0], p1[1], zo + 0.12), D = f(p0[0], p0[1], zo + 0.12);
+          S.q(A, Bq, C, D); S.q(D, C, f(p1[0], p1[1], zo - 0.45), f(p0[0], p0[1], zo - 0.45));
+          const ex = xc + s * (hw + 0.3), ey = yA - k * (hw + 0.3) - 0.05, L = Math.hypot(hw + 0.3, yA - ey);
+          SL.q([ex, ey, zo + 0.1], [xc, yA - 0.05, zo + 0.1], [xc, yA - 0.05, zb], [ex, ey, zb], null, [[0, 0], [L, 0], [L, zo - zb], [0, zo - zb]]);
+          box(S, p0[0] - 0.25, EAVE - 0.7, zo - 0.1, p0[0] + 0.25, EAVE - 0.05, zo + 0.18); // kneeler
+        }
+        const dx = (yA - RIDGE) / k; SL.q([xc - dx, RIDGE, zb], [xc + dx, RIDGE, zb], [xc, yA - 0.05, zb], [xc, yA - 0.05, zb]);
+        box(S, xc - 0.16, yA + 0.1, zo - 0.2, xc + 0.16, yA + 0.75, zo + 0.14); pyramid(S, xc, zo - 0.03, 0.2, yA + 0.75, yA + 1.05); // apex finial
+      }
+    },
+    grounds() { // alt/dorms-north: paved terraces (Esri aerial + photos 07/08), planting beds with limestone seat-wall curbs, foundation beds; shrubs go to props()
+      const gq = (B, x0, z0, x1, z1, y) => { const nx = Math.ceil((x1 - x0) / 2), nz = Math.ceil((z1 - z0) / 2); // <= 2 m cells so the layer can drape on the terrain
+        for (let i = 0; i < nx; i++) for (let j = 0; j < nz; j++) { const a = x0 + ((x1 - x0) * i) / nx, b = x0 + ((x1 - x0) * (i + 1)) / nx, c = z0 + ((z1 - z0) * j) / nz, d = z0 + ((z1 - z0) * (j + 1)) / nz;
+          B.q([a, y, d], [b, y, d], [b, y, c], [a, y, c], undefined, [[a * 0.5, d * 0.5], [b * 0.5, d * 0.5], [b * 0.5, c * 0.5], [a * 0.5, c * 0.5]]); } };
+      const pave = (x0, z0, x1, z1, B = PV) => { gq(B, x0, z0, x1, z1, 0.06); clear.push(rectP(x0, z0, x1, z1)); };
+      const bed = (x0, z0, x1, z1, curb, rows = 2, step = 1.5) => { gq(MU, x0, z0, x1, z1, curb ? 0.32 : 0.09); clear.push(rectP(x0, z0, x1, z1));
+        if (curb) { box(CB, x0 - 0.3, 0, z0 - 0.3, x1 + 0.3, 0.42, z0); box(CB, x0 - 0.3, 0, z1, x1 + 0.3, 0.42, z1 + 0.3); box(CB, x0 - 0.3, 0, z0, x0, 0.42, z1); box(CB, x1, 0, z0, x1 + 0.3, 0.42, z1); }
+        const w = x1 - x0, d = z1 - z0, along = w >= d, L = along ? w : d, n = Math.max(1, Math.floor(L / step));
+        for (let r = 0; r < rows; r++) for (let i = 0; i < n; i++) { const t = (i + 0.5 + (r % 2) * 0.4) / n, o = (r + 0.5) / rows; if (t > 1) continue; const x = along ? x0 + t * w : x0 + o * w, z = along ? z0 + o * d : z0 + t * d; shrubs.push([x, z, 0.45 + rnd() * 0.3, curb ? 0.32 : 0.05]); }
+      };
+      pave(201.2, 301.6, 246.4, 315.6); // SW terrace (red pavers, photo 07)
+      bed(202.6, 308.6, 212.4, 313.8, true); bed(214.6, 308.6, 224.4, 313.8, true); bed(226.6, 308.6, 236.4, 313.8, true, 2, 1.7); bed(238.6, 309.2, 244.6, 313.8, true, 2, 1.7);
+      pave(258.2, 297.0, 296.5, 311.0); // SE plaza with café tables (aerial x 262..300)
+      bed(262.0, 307.2, 272.0, 310.2, true, 1, 1.4); bed(282.0, 307.2, 292.0, 310.2, true, 1, 1.4);
+      pave(201.0, 190.0, 247.0, 202.6, PH); // north court (photo 08: brick court, bollards, umbrellas)
+      gq(MU, 242.6, 315.8, 261.6, 321.2, 0.08); clear.push(rectP(242.6, 315.8, 261.6, 321.2)); // mulch bed under the PURDUE hedge
+      bed(199.6, 260.0, 201.3, 281.5, false, 1, 1.6); bed(199.4, 288.0, 201.0, 296.6, false, 1, 1.6); bed(199.0, 204.0, 200.6, 229.5, false, 1, 1.6); // foundation beds on the Memorial Mall (west) side
+      bed(258.0, 258.6, 259.6, 275.6, false, 1, 1.8); bed(258.3, 221.0, 259.9, 244.4, false, 1, 1.8); bed(253.2, 203.5, 254.8, 219.5, false, 1, 1.8); // east side, along the courtyard walk
+    },
+    farMasses() { // alt/dorms-north: far-only stand-ins (the stone/brick detail buckets are near-only): frontispiece, panel, steps, porch attic, porte-cochere piers / fascia / gables, link, court walls
+      box(FS, 246.8, 0, 301.5, 255.1, 11.0, 303.6); box(FS, 247.75, 11.0, 301.5, 254.15, 14.3, 302.4); box(FS, 244.9, 0, 303.6, 257.0, 1.0, 309.6); box(FS, 201.2, 3.6, 297.2, 226.5, 4.45, 301.6);
+      for (const [px, pz] of PIERS) box(FS, px, 0, pz, px + 1, PORTE.yE, pz + 1);
+      box(FS, PORTE.x0, PORTE.yF, PORTE.z0, PORTE.x1, PORTE.yE, PORTE.z1); box(FS, 296.3, 2.95, 254.4, PORTE.x0, 3.35, 260.6);
+      for (const xf of [PORTE.x0, PORTE.x1]) tri(FS, [xf, PORTE.yE, PORTE.z0], [xf, PORTE.yE, PORTE.z1], [xf, PORTE.yR, PORTE.zc]);
+      box(FS, TOWER.x0 - 0.15, TOWER.yt - 0.15, TOWER.z0 - 0.15, TOWER.x1 + 0.15, TOWER.yt + 0.45, TOWER.z1 + 0.15);
+      const { x0, z0, x1, z1 } = COURT, fq = (a, b, c, d, L, H) => FW.q(a, b, c, d, null, [[0, 0], [0, H / 9], [L / 37, H / 9], [L / 37, 0]]);
+      fq([x0, 3.5, z1], [x0, RIDGE, z1], [x0, RIDGE, z0], [x0, 3.5, z0], z1 - z0, RIDGE - 3.5); fq([x0, 3.5, z0], [x0, RIDGE, z0], [x1, RIDGE, z0], [x1, 3.5, z0], x1 - x0, RIDGE - 3.5); fq([x1, 3.5, z1], [x1, RIDGE, z1], [x0, RIDGE, z1], [x0, 3.5, z1], x1 - x0, RIDGE - 3.5);
+      fq([224.5, 3.5, z0], [224.5, 10.3, z0], [224.5, 10.3, z1], [224.5, 3.5, z1], z1 - z0, 6.8);
     },
     westPavilion() { // 14.8 m box x 196.5..210.5, z 234..246.5: arched lobby door on the west face with a porte-cochere canopy on stone piers
-      const x0 = 196.5, zc = 240.25, r = 1.7, ySp = 3.4, xf = x0; // PMU-W1: open arched doorway (z 238.55..241.95, sill 1.0), clear fanlight
+      const x0 = 196.5, zc = 240.25, r = 1.2, ySp = 2.8, xf = x0;
       for (const s of [-1, 1]) box(S, xf - 0.25, 0.5, zc + s * (r + 0.55) - 0.25, xf, 6.5, zc + s * (r + 0.55) + 0.25);
-      box(CS, xf - 0.2, 6.5, zc - r - 0.8, xf, 7.1, zc + r + 0.8);
-      const N = 8; for (let i = 0; i < N; i++) { const t0 = Math.PI - (i * Math.PI) / N, t1 = Math.PI - ((i + 1) * Math.PI) / N, p0 = [ySp + r * Math.sin(t0), zc + r * Math.cos(t0)], p1 = [ySp + r * Math.sin(t1), zc + r * Math.cos(t1)];
-        tri(GC, [xf - 0.02, p0[0], p0[1]], [xf - 0.02, ySp, zc], [xf - 0.02, p1[0], p1[1]]);
-        W.q([xf - 0.02, p0[0], p0[1]], [xf - 0.02, p1[0], p1[1]], [xf - 0.02, 5.15, p1[1]], [xf - 0.02, 5.15, p0[1]], tint()); // brick spandrel up to the hole head
-        CS.q([xf, p0[0], p0[1]], [xf, p1[0], p1[1]], [xf + 0.45, p1[0], p1[1]], [xf + 0.45, p0[0], p0[1]]); }
-      box(FR, xf - 0.04, ySp - 0.05, zc - r, xf + 0.04, ySp + 0.05, zc + r);
-      for (const z of [zc - r, zc + r]) box(CS, xf, 1.0, z - (z < zc ? 0.06 : 0), xf + 0.45, ySp, z + (z < zc ? 0 : 0.06)); // reveals through the wall
-      [[193.5, 0.2], [194.1, 0.4], [194.7, 0.6], [195.3, 0.8], [195.9, 1.0]].forEach(([x, y], k) => box(S, x, 0, 238.0, k === 4 ? 196.95 : x + 0.6, y, 242.5)); // steps up to the sill
+      box(S, xf - 0.25, 0.5, zc - r - 0.3, xf, 0.9, zc + r + 0.3); box(CS, xf - 0.2, 6.5, zc - r - 0.8, xf, 7.1, zc + r + 0.8);
+      const N = 8; for (let i = 0; i < N; i++) { const t0 = Math.PI - (i * Math.PI) / N, t1 = Math.PI - ((i + 1) * Math.PI) / N; tri(GL, [xf - 0.02, ySp + r * Math.sin(t0), zc + r * Math.cos(t0)], [xf - 0.02, ySp, zc], [xf - 0.02, ySp + r * Math.sin(t1), zc + r * Math.cos(t1)], [0.1, 0.3, 0.34]); }
+      box(WD, xf - 0.05, 0.9, zc - r, xf - 0.02, ySp, zc + r);
       box(FL, x0 - 6.4, 3.5, 236.0, x0 - 0.2, 3.9, 244.5); box(S, x0 - 6.4, 3.9, 236.0, x0 - 6.2, 4.4, 244.5);
       for (const zz of [236.5, 244.0]) box(S, x0 - 6.0, 0, zz - 0.3, x0 - 5.4, 3.5, zz + 0.3);
       box(S, x0 - 6.4, 3.9, 236.0, x0 - 0.2, 4.0, 244.5);
@@ -758,61 +647,104 @@ function featureBuilders(K) {
       for (const [a, b, c, d, y] of [[249.5, 223, 252.5, 229, 1.8], [254, 225.5, 257, 235.5, 1.2], [249.5, 233, 252, 240, 2.2], [254, 238, 256.6, 243, 1.5]]) { box(CW, a, 8.4, b, c, 8.4 + y, d); box(ST, a + 0.3, 8.4 + y, b + 0.3, c - 0.3, 8.4 + y + 0.25, d - 0.3); }
       void CU; void DK;
     },
-    porte() { // Union Club porte-cochere on Grant St (DD33 + top-down): piers x 300..307.8, z 254..261, canopy back to the club wall at x 296.3; 4 brick piers (1.2 m, stone bases/caps) to 3.1 m, brick attic with stone bands and lettering, east gable to 8.3 m, slate roof, dark recessed glass entry, skylight on the low wing
-      const x0 = 300.0, x1 = 307.8, xa = 296.3, z0 = 254.0, z1 = 261.0, zc = 257.5, yA = 5.7, yP = 8.3;
-      for (const px of [x0, x1 - 1.0]) for (const pz of [z0, z1 - 1.0]) { box(CW, px - 0.1, 0, pz - 0.1, px + 1.1, 3.1, pz + 1.1); box(CS, px - 0.18, 0, pz - 0.18, px + 1.18, 0.5, pz + 1.18); box(CS, px - 0.2, 2.72, pz - 0.2, px + 1.2, 2.95, pz + 1.2); box(CS, px - 0.14, 2.95, pz - 0.14, px + 1.14, 3.1, pz + 1.14); } // 4 brick piers with stone bases and caps
-      box(CW, xa, 3.1, z0, x1, yA, z1); box(CS, xa, 3.1, z0 - 0.08, x1 + 0.08, 3.42, z1 + 0.08); box(CS, xa, 4.55, z0 - 0.06, x1 + 0.06, 4.72, z1 + 0.06); box(CS, xa, 5.45, z0 - 0.15, x1 + 0.15, yA, z1 + 0.15); // deep canopy attic, from the club wall to Grant St
-      DK.q([xa + 0.05, 3.08, z0 + 0.2], [x1 - 0.2, 3.08, z0 + 0.2], [x1 - 0.2, 3.08, z1 - 0.2], [xa + 0.05, 3.08, z1 - 0.2]); // ceiling
-      for (const x of [xa, x1]) { tri(CW, [x, yA, z0], [x, yA, z1], [x, yP, zc], tint()); for (const s of [-1, 1]) { const ze = s < 0 ? z0 - 0.15 : z1 + 0.15; CS.q([x + (x === x1 ? 0.12 : -0.12), yA, ze], [x + (x === x1 ? 0.12 : -0.12), yP + 0.12, zc], [x + (x === x1 ? -0.3 : 0.3), yP + 0.12, zc], [x + (x === x1 ? -0.3 : 0.3), yA, ze]); } }
-      for (const s of [-1, 1]) { const ze = s < 0 ? z0 - 0.35 : z1 + 0.35; SL.q([xa - 0.1, yA - 0.05, ze], [x1 + 0.1, yA - 0.05, ze], [x1 + 0.1, yP, zc], [xa - 0.1, yP, zc], null, [[0, 0], [11.7, 0], [11.7, 4.4], [0, 4.4]]); }
-      box(CS, x1 + 0.02, 7.1, zc - 0.45, x1 + 0.14, 7.25, zc + 0.45); // little stone band in the gable
-      for (const [za, zb] of [[z0 - 0.37, z0 - 0.1], [z1 + 0.1, z1 + 0.37]]) box(CS, xa - 0.12, yA - 0.11, za, x1 + 0.12, yA - 0.05, zb); // eave soffits under the slate overhang
-      // link canopy to the club doors and glass entrance on the low east block
-      box(CS, 296.3, 3.4, 254.3, x0, 3.85, 261.2); for (const z of [254.6, 260.9]) box(ST, 299.6, 0, z - 0.08, 299.75, 3.4, z + 0.08);
-      // PMU-E1: four clear glass leaves standing open (swung in, folded against the jambs), steel frames, clear transom
-      for (const z of [255.6, 255.7, 259.3, 259.4]) { GC.q([295.3, 0.05, z], [296.25, 0.05, z], [296.25, 2.8, z], [295.3, 2.8, z]); box(ST, 295.26, 0, z - 0.03, 296.28, 0.1, z + 0.03); box(ST, 295.26, 2.75, z - 0.03, 296.28, 2.85, z + 0.03); box(ST, 295.26, 0, z - 0.03, 295.32, 2.85, z + 0.03); }
-      for (const z of [255.45, 259.55]) box(ST, 296.3, 0, z - 0.05, 296.44, 3.06, z + 0.05); box(ST, 296.3, 2.8, 255.4, 296.44, 2.88, 259.6); GC.q([296.38, 2.88, 255.5], [296.38, 2.88, 259.5], [296.38, 3.0, 259.5], [296.38, 3.0, 255.5]);
+    porte() { // Union Club porte-cochere on Grant St (photos 05 / 06, coordinator critique): a drive-through canopy on four 1.0 m brick piers (limestone bases, impost bands, caps); deep limestone
+      //   fascias over the north-south drive (4.0..5.2, THE UNION CLUB lettered on the south one, two wall lanterns each, in props); brick east / west gables over lower stone lintels (2.95),
+      //   bronze lettering, stone bands, raked coping; slate gable roof, ridge 8.1 m east-west; flat link canopy to the club doors; cobble drive, walk, yellow curb, raised concrete strip
+      const { x0, x1, z0, z1, zc, yF, yC, yE, yR } = PORTE, xa = 296.3, iw0 = x0 + 1.0, iw1 = x1 - 1.0, hz = (z1 - z0) / 2, sx = 1 / 3.6;
+      for (const [px, pz] of PIERS) { box(CW, px, -1.5, pz, px + 1, yE, pz + 1); box(CS, px - 0.06, -1.5, pz - 0.06, px + 1.06, 0.55, pz + 1.06); box(CS, px - 0.06, 2.95, pz - 0.06, px + 1.06, 3.2, pz + 1.06); box(CS, px - 0.1, yE, pz - 0.1, px + 1.1, yE + 0.22, pz + 1.1); }
+      for (const [xo, xi] of [[x1, iw1], [x0, iw0]]) { const a = Math.min(xo, xi), b = Math.max(xo, xi); // east / west walls over the side openings
+        box(CW, a, 3.2, z0 + 1, b, yC, z1 - 1); box(CS, a - 0.03, 2.95, z0 + 0.94, b + 0.03, 3.2, z1 - 0.94); box(CS, a - 0.02, 4.45, z0 - 0.03, b + 0.02, 4.6, z1 + 0.03); }
+      for (const [za, zb, zo] of [[z0 + 0.05, z0 + 0.95, z0 + 0.05], [z1 - 0.95, z1 - 0.05, z1 - 0.05]]) { box(CS, iw0, yF, za, iw1, yC, zb); box(CS, iw0, yF - 0.1, Math.min(zo - 0.04, zo + (zo < zc ? 0.25 : -0.25)), iw1, yF, Math.max(zo + 0.04, zo + (zo < zc ? 0.25 : -0.25))); } // fascias with a drip moulding
+      box(CS, iw0, yF - 0.02, z0 + 0.95, iw1, yF + 0.02, z1 - 0.95); // soffit over the drive
+      box(CS, x0 - 0.12, yC, z0 - 0.12, x1 + 0.12, yE, z1 + 0.12); // cornice / eave band all round
+      for (const [xf, s] of [[x1, 1], [x0, -1]]) { // brick gables, stone band, raked coping, apex finial
+        const P = (y, z, o = 0) => [xf + s * o, y, z], uv = (p) => [p[2] * sx, p[1] * sx], g = [P(yE, z0), P(yE, z1), P(yR, zc)];
+        CW.q(g[0], g[1], g[2], g[2], tint(), [g[0], g[1], g[2], g[2]].map(uv));
+        const hw = (y) => (hz * (yR - y)) / (yR - yE); bx(CS, xf - s * 0.02, 6.6, zc - hw(6.75), xf + s * 0.08, 6.75, zc + hw(6.75));
+        for (const t of [-1, 1]) { const zA = zc + t * (hz + 0.12), yA = yE + 0.02, yB = yR + 0.22, o = 0.12; CS.q(P(yA - 0.3, zA, o), P(yB - 0.3, zc, o), P(yB, zc, o), P(yA, zA, o)); CS.q(P(yA, zA, o), P(yB, zc, o), P(yB, zc, -0.45), P(yA, zA, -0.45)); }
+        bx(CS, xf - s * 0.1, yR + 0.15, zc - 0.16, xf + s * 0.14, yR + 0.6, zc + 0.16);
+      }
+      for (const t of [-1, 1]) { const ze = zc + t * (hz + 0.38), L = Math.hypot(hz + 0.38, yR - yE); SL.q([x0 - 0.04, yE + 0.02, ze], [x1 + 0.04, yE + 0.02, ze], [x1 + 0.04, yR, zc], [x0 - 0.04, yR, zc], null, [[0, 0], [x1 - x0, 0], [x1 - x0, L], [0, L]]); DK.q([x0 - 0.04, yE, ze], [x1 + 0.04, yE, ze], [x1 + 0.04, yE, zc + t * (hz + 0.12)], [x0 - 0.04, yE, zc + t * (hz + 0.12)]); }
+      box(DK, x0, yR - 0.04, zc - 0.12, x1, yR + 0.1, zc + 0.12); // ridge
+      // flat link canopy from the club doors to the porte, and the dark recessed glass entry on the low east block
+      box(CS, xa, 2.95, 254.4, x0, 3.35, 260.6); box(FL, xa, 3.35, 254.5, x0, 3.4, 260.5);
+      PL.q([296.34, 0, 260.7], [296.34, 0, 254.3], [296.34, 3.06, 254.3], [296.34, 3.06, 260.7]); for (let i = 0; i < 4; i++) GL.q([296.38, 0.05, 259.5 - i * 1.02], [296.38, 0.05, 258.56 - i * 1.02], [296.38, 2.8, 258.56 - i * 1.02], [296.38, 2.8, 259.5 - i * 1.02], [0.16, 0.2, 0.22]);
+      for (let i = 0; i <= 4; i++) box(ST, 296.36, 0, 259.53 - i * 1.02 - 0.04, 296.44, 2.85, 259.53 - i * 1.02 + 0.04); box(ST, 296.36, 2.8, 255.4, 296.44, 2.88, 259.6);
       { // skylight on the low east wing's slate roof, south of the porte-cochere (DD33): a framed 5-pane strip on the east slope
         const sl = (t, z) => [296.75 - t * 2.45, 4.6 + t * 2.0, z], nO = (p, o) => [p[0] + 0.632 * o, p[1] + 0.775 * o, p[2]];
         const t0 = 0.3, t1 = 0.86, za = 244.2, zb = 250.6; PL.q(nO(sl(t0, za), 0.06), nO(sl(t1, za), 0.06), nO(sl(t1, zb), 0.06), nO(sl(t0, zb), 0.06));
         for (const [ta, tb, zz0, zz1] of [[t0, t0 + 0.04, za, zb], [t1 - 0.04, t1, za, zb]]) ST.q(nO(sl(ta, zz0), 0.12), nO(sl(tb, zz0), 0.12), nO(sl(tb, zz1), 0.12), nO(sl(ta, zz1), 0.12));
         for (let k = 0; k < 5; k++) { const zz0 = za + 0.12 + k * 1.26, zz1 = zz0 + 1.14; GL.q(nO(sl(t0 + 0.05, zz0), 0.1), nO(sl(t1 - 0.05, zz0), 0.1), nO(sl(t1 - 0.05, zz1), 0.1), nO(sl(t0 + 0.05, zz1), 0.1), glassCol()); }
       }
-      // concrete planter wall on the Grant St kerb with end posts
-      box(CS, 309.2, 0, 251.5, 309.75, 0.85, 263.5); for (const z of [251.2, 263.8]) box(CS, 309.15, 0, z - 0.28, 309.8, 1.25, z + 0.28);
-    },
-    portals() { // PMU-N1: limestone jambs + lintel round the north-bay doorway (x 210.9..214.6), small hood
-      box(CS, 210.6, 0, 196.8, 210.9, 3.4, 197.1); box(CS, 214.6, 0, 196.8, 214.9, 3.4, 197.1); box(CS, 210.9, 3.0, 196.8, 214.6, 3.4, 197.1); box(CS, 210.4, 3.4, 196.6, 215.1, 3.55, 197.15);
-      box(CS, 210.9, 0, 196.95, 214.6, 0.04, 197.6); void BS; void WD; void PL;
+      // concrete planter wall on the Grant St kerb with end posts (photo 05)
+      box(CN, 309.2, 0, 251.5, 309.75, 0.85, 263.5); for (const z of [251.2, 263.8]) box(CN, 309.15, 0, z - 0.28, 309.8, 1.25, z + 0.28);
+      // drive (photo 06): grey cobble pavers between the pier lines from the north court to the south, the walk to the club doors, yellow curb, raised concrete strip to the planter wall; all draped
+      const gq = (B, xA, zA, xB, zB, y) => { const nx = Math.ceil((xB - xA) / 2), nz = Math.ceil((zB - zA) / 2);
+        for (let i = 0; i < nx; i++) for (let j = 0; j < nz; j++) { const a = xA + ((xB - xA) * i) / nx, b = xA + ((xB - xA) * (i + 1)) / nx, c = zA + ((zB - zA) * j) / nz, d = zA + ((zB - zA) * (j + 1)) / nz;
+          B.q([a, y, d], [b, y, d], [b, y, c], [a, y, c], undefined, [[a * 0.5, d * 0.5], [b * 0.5, d * 0.5], [b * 0.5, c * 0.5], [a * 0.5, c * 0.5]]); } };
+      gq(PC, iw0, 228, iw1, 279, 0.05); gq(PC, xa + 0.1, 246, iw0, 266, 0.07); gq(CN, iw1 + 0.3, 228, 309.15, 279, 0.2);
+      for (let z = 228; z < 279 - 0.01; z += 2) box(CY, iw1, 0, z, iw1 + 0.3, 0.2, Math.min(279, z + 2));
+      clear.push(rectP(xa, 226, 309.8, 281));
     },
     props(g) {
       const lamp = new MeshStandardMaterial({ color: 0xfff6e4, emissive: 0xffe9c0, emissiveIntensity: 0.35, roughness: 0.3 }), dark = new MeshStandardMaterial({ color: 0x151515, roughness: 0.55, metalness: 0.4 });
-      const bins = new Map(); // one merged mesh per material (draw budget)
-      const add = (geo, mat, x, y, z, rx = 0, ry = 0, rz = 0) => { const q = geo.index ? geo.toNonIndexed() : geo.clone(); if (rx || ry || rz) q.applyMatrix4(new Matrix4().makeRotationFromEuler(new Euler(rx, ry, rz))); q.translate(x, y, z); if (!bins.has(mat)) bins.set(mat, []); bins.get(mat).push(q); };
-      // twin five-globe cast-iron candelabra on the stepped limestone pedestals (style sheet): fluted post, crossed arms, four side globes + crown globe
-      const post = new CylinderGeometry(0.07, 0.12, 2.75, 10).translate(0, 1.375, 0), base = new CylinderGeometry(0.2, 0.26, 0.35, 10).translate(0, 0.17, 0), arm = new BoxGeometry(1.06, 0.06, 0.06).translate(0, 2.1, 0);
-      const g1 = new SphereGeometry(0.3, 14, 10), g2 = new SphereGeometry(0.2, 12, 8), cup = new CylinderGeometry(0.1, 0.06, 0.18, 8);
-      for (const [x, z] of [[247.25, 308.9], [254.65, 308.9]]) {
-        add(base, dark, x, 1.8, z); add(post, dark, x, 1.8, z); add(arm, dark, x, 1.8, z); add(arm, dark, x, 1.8, z, 0, Math.PI / 2, 0); add(g1, lamp, x, 4.85, z); add(cup, dark, x, 4.5, z);
-        for (const [dx, dz] of [[0.5, 0], [-0.5, 0], [0, 0.5], [0, -0.5]]) { add(g2, lamp, x + dx, 4.15, z + dz); add(cup, dark, x + dx, 3.95, z + dz); }
-      }
+      const bins = new Map(), sbins = new Map(); let tgt = bins; // one merged mesh per material (draw budget); sbins = ground-standing site props, draped on the terrain in build()
+      const add = (geo, mat, x, y, z, rx = 0, ry = 0, rz = 0) => { const q = geo.index ? geo.toNonIndexed() : geo.clone(); if (rx || ry || rz) q.applyMatrix4(new Matrix4().makeRotationFromEuler(new Euler(rx, ry, rz))); q.translate(x, y, z); if (!tgt.has(mat)) tgt.set(mat, []); tgt.get(mat).push(q); };
+      // three-globe cast-iron lamps on the step pedestals (tour photo / DD02): fluted post, cross arm, two side globes, top globe
+      const post = new CylinderGeometry(0.07, 0.11, 2.9, 10).translate(0, 1.45, 0), base = new CylinderGeometry(0.2, 0.25, 0.35, 10).translate(0, 0.17, 0), arm = new BoxGeometry(0.95, 0.06, 0.06).translate(0, 2.35, 0);
+      const g1 = new SphereGeometry(0.27, 14, 10), g2 = new SphereGeometry(0.2, 12, 8), cup = new CylinderGeometry(0.1, 0.06, 0.18, 8);
+      for (const [x, z] of [[245.7, 307.8], [256.2, 307.8]]) { add(base, dark, x, 1.75, z); add(post, dark, x, 1.75, z); add(arm, dark, x, 1.75, z); add(g1, lamp, x, 4.97, z); add(cup, dark, x, 4.67, z); add(arm, dark, x, 1.75, z, 0, Math.PI / 2, 0); for (const s of [-1, 1]) { add(g2, lamp, x + s * 0.45, 4.34, z); add(cup, dark, x + s * 0.45, 4.12, z); add(g2, lamp, x, 4.34, z + s * 0.45); add(cup, dark, x, 4.12, z + s * 0.45); } } // alt/dorms-north: 5-globe candelabra (photo 03)
       const pole = new CylinderGeometry(0.05, 0.08, 4.2, 8).translate(0, 2.1, 0), glob = new SphereGeometry(0.2, 10, 8).translate(0, 4.4, 0), cone = new ConeGeometry(0.2, 0.3, 8).translate(0, 4.7, 0);
-      for (const [x, z] of [[236, 303.2], [205.5, 312.5], [309.6, 249.0], [309.6, 266.5]]) for (const [geo, mat] of [[pole, dark], [glob, lamp], [cone, dark]]) add(geo, mat, x, 0, z);
+      for (const [x, z, sp] of [[236, 303.2, 1], [210, 303.2, 1], [309.6, 249.0], [309.6, 266.5]]) { tgt = sp ? sbins : bins; for (const [geo, mat] of [[pole, dark], [glob, lamp], [cone, dark]]) add(geo, mat, x, 0, z); } tgt = bins;
       // porte-cochere flags (DD33): Purdue (south), United States (centre, above the gable), Indiana (north), on poles leaning out from the east face
       const fm = new MeshStandardMaterial({ map: flagsTexture(), side: DoubleSide, roughness: 0.8 }), steel = new MeshStandardMaterial({ color: 0xb8b8b8, metalness: 0.8, roughness: 0.3 });
-      for (const [z, y0, len, row, lean] of [[254.5, 3.9, 4.6, 2, -0.22], [257.5, 4.4, 5.6, 0, 0], [260.5, 3.9, 4.6, 1, 0.22]]) {
+      for (const [z, y0, len, row, lean] of [[254.6, 3.3, 5.2, 2, -0.25], [257.5, 4.7, 5.6, 0, 0], [260.4, 3.3, 5.2, 1, 0.25]]) {
         const tip = new Vector3(0, len, 0).applyEuler(new Euler(lean, 0, -0.16)); add(new CylinderGeometry(0.03, 0.04, len, 6).translate(0, len / 2, 0), steel, 308.0, y0, z, lean, 0, -0.16);
         const fg = new PlaneGeometry(1.5, 0.95), uv = fg.attributes.uv; for (let i = 0; i < uv.count; i++) uv.setY(i, (2 - row) / 3 + uv.getY(i) / 3); fg.translate(0.78, -0.5, 0);
         add(fg, fm, 308.0 + tip.x + 0.02, y0 + tip.y - 0.05, z + tip.z, 0, z < 257 ? Math.PI / 2 + 0.5 : z > 258 ? Math.PI / 2 - 0.5 : Math.PI / 2 + 0.1, 0);
       }
-      add(new PlaneGeometry(6.6, 0.66), new MeshStandardMaterial({ map: lettersTexture(), transparent: true, alphaTest: 0.3, roughness: 0.6, metalness: 0.3 }), 307.86, 4.0, 257.5, 0, Math.PI / 2, 0);
-      // black iron railings along the Grant St drive either side of the porte-cochere (DD33): posts with ball finials, two rails, pickets
-      for (const [za, zb] of [[248.8, 253.6], [261.4, 266.2]]) { const x = 308.5, L = zb - za; add(new BoxGeometry(0.05, 0.05, L), dark, x, 1.0, (za + zb) / 2); add(new BoxGeometry(0.04, 0.04, L), dark, x, 0.18, (za + zb) / 2);
-        for (let z = za; z <= zb + 0.01; z += L / 4) { add(new BoxGeometry(0.08, 1.1, 0.08), dark, x, 0.55, z); add(new SphereGeometry(0.06, 8, 6), dark, x, 1.16, z); }
-        for (let z = za + 0.14; z < zb - 0.07; z += 0.14) add(new BoxGeometry(0.02, 0.82, 0.02), dark, x, 0.59, z); }
-      // black handrails down the entrance flights (DD02): posts + sloped rail
-      for (const x of [248.4, 253.5]) { const z0 = 304.8, z1 = 309.2, y0 = 1.0, y1 = 0.17, L = Math.hypot(z1 - z0, y0 - y1); add(new BoxGeometry(0.05, 0.05, L), dark, x, (y0 + y1) / 2 + 0.9, (z0 + z1) / 2, Math.atan2(y0 - y1, z1 - z0), 0, 0); for (let k = 0; k <= 3; k++) { const t = k / 3, y = y0 + (y1 - y0) * t; add(new BoxGeometry(0.04, 0.9, 0.04), dark, x, y + 0.45, z0 + (z1 - z0) * t); } }
-      for (const [mat, gs] of bins) { const m = new Mesh(mergeGeometries(gs), mat); m.castShadow = mat === dark || mat === steel; m.receiveShadow = true; g.add(m); }
+      const ltm = new MeshStandardMaterial({ map: lettersTexture(), transparent: true, alphaTest: 0.3, roughness: 0.6, metalness: 0.3 });
+      add(new PlaneGeometry(4.4, 0.5), ltm, 307.97, 3.8, 257.5, 0, Math.PI / 2, 0); // east gable band (photo 05)
+      add(new PlaneGeometry(4.0, 0.55), ltm, 303.95, 4.6, 261.12, 0, 0, 0); // THE UNION CLUB on the deep south fascia over the drive (photo 06)
+      // wall lanterns on both fascias (photo 06): glowing glass body, dark cap, finial and wall bracket
+      { const lb = new BoxGeometry(0.26, 0.38, 0.26), lc = new ConeGeometry(0.22, 0.16, 4).rotateY(Math.PI / 4), lf = new BoxGeometry(0.3, 0.05, 0.3), lk = new BoxGeometry(0.05, 0.05, 0.3), lp = new BoxGeometry(0.035, 0.4, 0.035);
+        for (const [z, s] of [[261.3, 1], [253.7, -1]]) for (const x of [301.6, 306.3]) { add(lb, lamp, x, 4.55, z + s * 0.12); add(lf, dark, x, 4.34, z + s * 0.12); add(lc, dark, x, 4.82, z + s * 0.12); add(lk, dark, x, 4.6, z - s * 0.03); for (const [ox, oz] of [[-0.12, -0.12], [0.12, -0.12], [-0.12, 0.12], [0.12, 0.12]]) add(lp, dark, x + ox, 4.55, z + s * 0.12 + oz); } }
+      // low black picket rail along the drive's east edge (photo 05), continuous past the porte-cochere; site props so it drapes, one bay per segment
+      const pick = (xa, ya, za, xb, yb, zb, h, sp) => { // straight picket rail: posts at the ends, top and bottom rails, vertical pickets
+        const dx = xb - xa, dz = zb - za, dy = yb - ya, Lh = Math.hypot(dx, dz), L = Math.hypot(Lh, dy), ry = Math.atan2(-dz, dx), rz = Math.atan2(dy, Lh), mx = (xa + xb) / 2, my = (ya + yb) / 2, mz = (za + zb) / 2;
+        add(new BoxGeometry(L, 0.05, 0.05), dark, mx, my + h, mz, 0, ry, rz); add(new BoxGeometry(L, 0.035, 0.035), dark, mx, my + 0.14, mz, 0, ry, rz);
+        const n = Math.max(1, Math.round(Lh / sp)); for (let k = 1; k < n; k++) { const t = k / n; add(new BoxGeometry(0.022, h - 0.14, 0.022), dark, xa + dx * t, ya + dy * t + (h + 0.14) / 2, za + dz * t); } };
+      const rpost = new BoxGeometry(0.07, 1, 0.07), rball = new SphereGeometry(0.05, 8, 6), rp = (x, y, z, h) => { add(rpost.clone().scale(1, h + 0.08, 1).translate(0, (h + 0.08) / 2, 0), dark, x, y, z); add(rball, dark, x, y + h + 0.12, z); };
+      tgt = sbins; for (let z = 229; z < 278 - 0.01; z += 1.6) { const zb = Math.min(278, z + 1.6); rp(308.55, 0.2, z, 0.75); pick(308.55, 0.2, z, 308.55, 0.2, zb, 0.75, 0.16); } rp(308.55, 0.2, 278, 0.75); tgt = bins;
+      // black picket handrails down the entrance flight and round the upper landing's drop to the lower landing (photo 03)
+      for (const [x, xo] of [[248.15, 246.85], [253.75, 255.05]]) { rp(x, 1.0, 303.65, 0.9); rp(x, 1.0, 304.8, 0.9); rp(x, 0.5, 306.0, 0.9); rp(xo, 1.0, 304.75, 0.9);
+        pick(x, 1.0, 303.65, x, 1.0, 304.8, 0.9, 0.13); pick(x, 1.0, 304.8, x, 0.5, 306.0, 0.9, 0.13); pick(xo, 1.0, 304.75, x, 1.0, 304.75, 0.9, 0.13); }
+      // ----- alt/dorms-north: terrace furniture, pergola, shrubs, bollards, bins (all site props) -----
+      tgt = sbins;
+      const leaf = M.hedge, metal = new MeshStandardMaterial({ color: 0x1d1f1e, roughness: 0.5, metalness: 0.5 }), canvas = new MeshStandardMaterial({ color: 0xd2bf98, roughness: 0.9, side: DoubleSide }), binm = new MeshStandardMaterial({ color: 0x23302a, roughness: 0.6 });
+      const blob = (() => { const g0 = new IcosahedronGeometry(1, 1).toNonIndexed(), p = g0.attributes.position; for (let i = 0; i < p.count; i++) { const x = p.getX(i), y = p.getY(i), z = p.getZ(i), n = 1 + 0.16 * Math.sin(x * 5.1 + z * 3.7) * Math.cos(y * 4.3 + x * 2.2); p.setXYZ(i, x * n, y * n, z * n); } g0.computeVertexNormals(); return g0; })();
+      const shrub = (x, z, r, y0, sy = 0.72) => { const q = blob.clone(); q.scale(r, r * sy, r); q.rotateY(x * 1.7 + z); q.translate(x, y0 + r * sy * 0.8, z); if (!tgt.has(leaf)) tgt.set(leaf, []); tgt.get(leaf).push(q); };
+      for (const [x, z, r, y0] of shrubs) shrub(x, z, r, y0);
+      // black steel pergola with vine-clad columns along front-high (photo 07: x 227..244, posts 4.6 m out from the wall)
+      const zp = 306.2, px = [227.6, 230.3, 233.0, 235.7, 238.4, 241.1, 243.6];
+      for (const x of px) { add(new BoxGeometry(0.62, 3.3, 0.62), leaf, x, 1.65, zp); add(new BoxGeometry(0.1, 0.2, 4.7), metal, x, 3.5, zp - 2.3); shrub(x, zp, 0.55, 2.7, 1.0); shrub(x + 0.1, zp - 0.1, 0.5, 0.05, 1.3); }
+      add(new BoxGeometry(px[px.length - 1] - px[0] + 0.6, 0.22, 0.14), metal, (px[0] + px[px.length - 1]) / 2, 3.42, zp);
+      for (let x = 228.9; x < 243; x += 0.9) add(new BoxGeometry(0.05, 0.08, 4.6), metal, x, 3.64, zp - 2.3);
+      // café tables (round tops, pedestal, chairs) on the terrace and the SE plaza; umbrellas out in the open
+      const top = new CylinderGeometry(0.42, 0.42, 0.04, 14), stem = new CylinderGeometry(0.04, 0.04, 0.72, 6), foot = new CylinderGeometry(0.28, 0.3, 0.04, 10), seat = new BoxGeometry(0.44, 0.04, 0.44), back = new BoxGeometry(0.44, 0.42, 0.04), leg = new BoxGeometry(0.03, 0.45, 0.03);
+      const umb = new ConeGeometry(1.45, 0.5, 8, 1, true), upole = new CylinderGeometry(0.025, 0.025, 2.5, 6);
+      const table = (x, z, um, y0 = 0.06) => { add(top, metal, x, y0 + 0.74, z); add(stem, metal, x, y0 + 0.38, z); add(foot, metal, x, y0 + 0.02, z);
+        for (let i = 0; i < 3; i++) { const a = i * 2.1 + x, cx = x + Math.cos(a) * 0.72, cz = z + Math.sin(a) * 0.72; add(seat, metal, cx, y0 + 0.45, cz, 0, -a, 0); add(back, metal, cx + Math.cos(a) * 0.22, y0 + 0.68, cz + Math.sin(a) * 0.22, 0, Math.PI / 2 - a, 0); for (const [lx, lz] of [[-0.18, -0.18], [0.18, 0.18], [-0.18, 0.18], [0.18, -0.18]]) add(leg, metal, cx + lx, y0 + 0.22, cz + lz); }
+        if (um) { add(upole, metal, x, y0 + 1.25, z); add(umb, canvas, x, y0 + 2.45, z); } };
+      for (const [x, z] of [[229.2, 303.9], [232.4, 304.3], [239.4, 303.9], [242.2, 304.4]]) table(x, z, false);
+      for (const [x, z] of [[264.5, 303.6], [269.8, 304.6], [286.2, 304.2], [291.6, 303.4], [277.5, 305.6]]) table(x, z, true);
+      for (const [x, z] of [[218, 195.4], [228.5, 194.6], [238.6, 195.6]]) table(x, z, true);
+      // bollards round the north court (photo 08) and bins by the porch door
+      const stoneM = new MeshStandardMaterial({ color: 0xc9bc9f, roughness: 0.85 }), boll = new CylinderGeometry(0.2, 0.2, 0.85, 10), bcap = new CylinderGeometry(0.24, 0.24, 0.12, 10), pot = new CylinderGeometry(0.55, 0.42, 0.7, 12); // photo 08: limestone bollards, round planters
+      for (let x = 202.4; x < 246.5; x += 3.6) { add(boll, stoneM, x, 0.48, 190.4); add(bcap, stoneM, x, 0.96, 190.4); }
+      for (const [x, z] of [[214.5, 197.6], [223.2, 196.8], [233.6, 197.6], [243.4, 196.8]]) { add(pot, stoneM, x, 0.41, z); shrub(x, z, 0.5, 0.7); }
+      const bin = new CylinderGeometry(0.3, 0.3, 0.95, 12); for (const [x, z] of [[213.0, 302.5], [213.8, 302.5], [243.9, 308.5]]) add(bin, binm, x, 0.54, z);
+      for (const [B, isSite] of [[bins, false], [sbins, true]]) for (const [mat, gs] of B) { const m = new Mesh(mergeGeometries(gs), mat); m.castShadow = mat === dark || mat === steel || mat === metal || mat === leaf; m.receiveShadow = true; g.add(m); if (isSite) site.push(m); }
       void Color; void FL;
     },
   };

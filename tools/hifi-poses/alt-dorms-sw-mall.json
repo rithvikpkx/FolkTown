@@ -1,0 +1,19 @@
+{
+ "dm-hello-e": { "h": "memorial-mall", "cam": "-58,1.65,251.75,10,1.5,251.75", "fov": 60, "size": 900, "q": "&season=summer" },
+ "dm-hello-w": { "h": "memorial-mall", "cam": "8,1.65,251.75,-80,3,251.75", "fov": 60, "size": 900, "q": "&season=summer" },
+ "dm-lawn": { "h": "memorial-mall", "cam": "-70,1.7,300,0,3,240", "fov": 66, "size": 900, "q": "&season=summer" },
+ "dm-gate97": { "h": "memorial-mall", "cam": "-21.5,1.6,345,-21.5,1.2,330", "fov": 60, "size": 900, "q": "&season=summer" },
+ "dm-grave": { "h": "memorial-mall", "cam": "-37,1.6,226,-42.4,0.3,223.6", "fov": 60, "size": 900, "q": "&season=summer" },
+ "dm-fountain": { "h": "memorial-mall", "cam": "-64,1.7,236,-48,2.5,224", "fov": 62, "size": 900, "q": "&season=summer" },
+ "dm-ec": { "h": "memorial-mall", "cam": "-2,1.7,251.7,17.4,1.2,251.4", "fov": 62, "size": 900, "q": "&season=summer" },
+ "dm-aerial": { "h": "memorial-mall", "cam": "-20,150,345,-20,0,250", "fov": 55, "size": 900, "q": "&season=summer" },
+ "dm-top": { "h": "memorial-mall", "cam": "-20,330,260.01,-20,0,260", "fov": 50, "size": 900, "q": "&season=summer" },
+ "dm-far": { "h": "memorial-mall", "cam": "-20,150,345,-20,0,250", "fov": 55, "size": 900, "q": "&season=summer&far=1" },
+ "db-se": { "h": "bcc", "cam": "-435,1.6,0,-452,6.5,-18", "fov": 64, "size": 900, "q": "&season=summer" },
+ "db-portal": { "h": "bcc", "cam": "-460,1.6,-3,-460.5,3.5,-13", "fov": 62, "size": 900, "q": "&season=summer" },
+ "db-sw": { "h": "bcc", "cam": "-490,1.6,0,-466,5,-20", "fov": 64, "size": 900, "q": "&season=summer" },
+ "db-ne": { "h": "bcc", "cam": "-430,1.6,-50,-450,5,-30", "fov": 64, "size": 900, "q": "&season=summer" },
+ "db-n": { "h": "bcc", "cam": "-462,1.6,-58,-461,4,-38", "fov": 64, "size": 900, "q": "&season=summer" },
+ "db-air": { "h": "bcc", "cam": "-420,45,25,-461,5,-26", "fov": 50, "size": 900, "q": "&season=summer" },
+ "db-far": { "h": "bcc", "cam": "-420,45,25,-461,5,-26", "fov": 50, "size": 900, "q": "&season=summer&far=1" }
+}

@@ -1,0 +1,9 @@
+{
+  "af-aerial": { "h": "airport-field", "cam": "-1150,320,1050,-1800,0,1600", "fov": 60, "size": 800 },
+  "af-far": { "h": "airport-field", "cam": "-400,260,1250,-1900,0,1650", "fov": 45, "size": 800 },
+  "af-app10": { "h": "airport-field", "cam": "-3700,45,1390,-2700,0,1555", "fov": 45, "size": 800 },
+  "af-thr10": { "h": "airport-field", "cam": "-3140,8,1460,-2950,0,1505", "fov": 60, "size": 800 },
+  "af-apron": { "h": "airport-field", "cam": "-1420,2,1320,-1560,0.5,1500", "fov": 70, "size": 800 },
+  "af-hold": { "h": "airport-field", "cam": "-1330,3,1335,-1360,1,1420", "fov": 60, "size": 800 },
+  "af-23": { "h": "airport-field", "cam": "-1150,12,1270,-1330,0,1430", "fov": 60, "size": 800 }
+}

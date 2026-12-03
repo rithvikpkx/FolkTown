@@ -1,0 +1,166 @@
+# Handoff: `high-fidelity-alternate` coordinator (session 4, 2 Dec 2026, 01:50 ET)
+
+Replaces the session 2/3 handoff. The outgoing coordinator was **a364be23-144f-4363-8f6e-27239035c507**. Earlier coordinators were f53d4a63…, e2590313… and are gone.
+
+> [!NOTE]
+> **02:19 update:** the coordinator is now **bd9228d8-2cae-4100-8eb9-697d71597729**. ca6c47b passed both checks and was pushed (62ff173). The a364be23 team agents did not resume after the 01:50 server restart (no activity for 25 min, messages ignored), so all 10 were relaunched as subagents of bd9228d8 from `brain/bd9228d8-…/scratch/common.md`. The table below lists the **old** ids, which are now the predecessors. New ids: world 09594123-0dc4-4bb1-8f11-85e8c924e811 · dorms-north f35ce804-6ebd-4216-a402-9c625b058e98 · academic-core d2b86341-64e3-455a-a958-21ea4ffdcb2a · academic-eng 4ab73cec-9916-4004-8126-29c8df239bcf · athletics caca5d5f-4b8d-400e-ae71-eede74c7eaf4 · dorms-w 4a56bb00-e9e7-464a-a70f-8bec8396658b · dorms-sw d83ecfa0-dad5-4fc4-a6d4-83636fc0750a · fields-corec 6a5d11ba-6b7a-4eb6-999e-17c5cd005a4b · airport 1549ece4-db0d-4c3f-a971-b66d40a11fc3 · context 60bb760a-545a-431f-a7a7-1865064d98a4. Academic-core's unassigned work: Stewart, Hicks, Math, Recitation.
+
+## What we're building
+
+FolkTown is a three.js/Vite Purdue FPS (package "Saltline"). The owner is Ojas (deshpao@purdue.edu).
+- Repo: https://github.com/rithvikpkx/FolkTown
+- Branch: **`high-fidelity-alternate`**
+- Preview: https://folktown-git-high-fidelity-alternate-rithvikpkx-7614s-projects.vercel.app/?at=<hotspot-id>. Vercel deploys on every push.
+
+**Goal:** a proper version of the whole Purdue campus plus bits of the surroundings. Priorities, in order:
+1. Exteriors and real streets with elevation, including the uphill to Mackey and Ross-Ade.
+2. A 3D-ish, vibrant minimap. Done; the ui team is finished.
+3. Interiors, **only after the owner approves the exteriors**: WALC, Stewart, Elliott, two dorms, two dining halls.
+
+**Quality bar:** the `third-west.js` and `walc.js` hotspot modules.
+
+**Map extent:**
+- Detailed area: x −3350…+800, z −1460…+2450 m from the Bell Tower.
+- North lobes, added this session:
+  - Celery Bog: x −2600…−1200, out to z −2600.
+  - Lilly Nature Center: x −2050…−1600, out to z −2900.
+
+**Owner directive (session 3):** "you can start the dorms w team again. no holds barred now." Run as many teams as useful; 10 have been running.
+
+## Current state (01:50)
+
+**Integration worktree:** `/Users/ojas/Coding/FolkTown/.worktrees/high-fidelity-alternate`.
+- **origin = 7f1f36e** (Alexander aerial fill), pushed and live.
+- **Local HEAD = ca6c47b**: merge of athletics 8371cc6 (Holloway Gym hall, Mackey slits/beds/reshoot). Its checks were running at handoff, so it is **not pushed**. Re-run the checks (below); if they pass, run the ledger, commit this file and push.
+
+**Merged and pushed in session 3 (all checks passed):**
+- athletics: Mackey SW plaza, drum and canopy; FPC forecourt and pavilion; Lambert.
+- fields-corec: Alexander Field (fixes, then aerial fill); Krach; CoRec west and wedge prow; Schwartz tennis and tree belt.
+- dorms-sw: Shreve, Earhart plaza, Shreve polish.
+- dorms-w: First Street Towers (portal rounds through 7), Hanley, Meredith, leafy shrubs in all 11 modules. List 1 done.
+- academic-eng: Forney, Engineering Mall, Hampton (`hamp`).
+- dorms-north: Cary Quad, Ford Dining fixes, Hawkins (`hawkins`). List 1 done.
+- academic-core: Knoy, Rawls, Lilly, Wetherill polish, Brown Lab (`brown`).
+- world:
+  - North lobes.
+  - Lazy nav.
+  - `noGrass` on hotspot paving.
+  - Terrain-aware statue.
+  - Hitch cuts.
+
+**Owner:** has been told about everything up to 7f1f36e. Not yet told about the athletics merge in ca6c47b (Holloway, Mackey).
+
+## Team agents (all subagents of a364be23)
+
+> [!IMPORTANT]
+> These agents were spawned by a364be23 and send `READY alt/<team> <sha>: <one line>` **to a364be23**. A new coordinator won't receive those messages. First, check each one is alive by reading its transcript tail with read_file:
+> `/Users/ojas/.gemini/antigravity/brain/<id>/.system_generated/logs/transcript.jsonl`
+> Then `send_message` each live agent: "Coordinator is now <new id>; send READY and questions there." Relaunch dead ones with the template (below), passing the old id so they can read their predecessor's transcript. Never run two agents on one worktree.
+
+Each team works in `/Users/ojas/Coding/FolkTown/.worktrees/alt-<team>` on branch `alt/<team>`. "Ahead" = commits not yet in integration as of 01:48; those are WIP until the team sends READY.
+
+| Team | Agent id | Head (ahead / dirty) | Current work |
+|---|---|---|---|
+| world | 3705be03-76b7-48ce-b929-baf5d161844e | 04d2ebb (1 / 10) | Perf lead. Re-measure; levelReady→first-frame gap and hotspot staging; Slayter Hill surface; Wooden Dr / Stadium Ave uphill elevation pass |
+| dorms-north | 1fc32046-b035-4280-b8c2-253a068f2520 | 835d835 (1 / 2) | List 2: Union + Union Club Hotel exterior (default spawn, so keep load flat), then Hilltop Apartments / Purdue Village |
+| academic-core | 9a75440b-7647-43e5-94f2-c4fca5da317e | 7c54028 (0 / 23) | Elliott exterior (main entrance = SW drum, PURDUE BANDS Deco door, on the 3rd St loop). Critique to apply: Wetherill limestone warm buff #d8ceb4 and taller doors; Brown brick brown-purple, weathered concrete; Knoy darker purple-brown with deeper reveals; Knoy/Lilly/Rawls shots in game, not harness renders |
+| academic-eng | ef872a01-f8ee-4971-8b52-920d4fb5ef2a | 04959c7 (0 / 14) | Rest of list (WANG, POTR, etc.). Critique: light concrete mall walk; Hampton white frames and sculpted relief |
+| athletics | f146650e-9e86-4a73-9c11-7b4fea80ea5d | 8371cc6 (0 / 0) | Critique sent 01:47: no more interiors (Holloway hall kept); Mackey shot from the SW crosswalk with the drum filling the frame, nothing blocking, daytime sun, no orange tree. Then the remaining athletics exteriors |
+| dorms-w | 8ec6b287-191e-428f-8fc4-7cf3c9d4b5b7 | a3ccac8 (3 / 0) | List 2: Ag Mall cluster (PFEN, AGAD, Smith, Whistler, HORT, FS, Hansen, BCHM, mall walks/fountain), then Discovery Park (Birck, Bindley, Burton Morgan, Mann) if unowned |
+| dorms-sw | 29bd0cf7-6a3a-47d0-837c-021598dda2d9 | 6b8b37a (0 / 8) | Critique sent 01:35: Shreve front blocked by two near trees (thin or crown-lift them), connector too white (darker grey precast, dark glazing), curved S-walks. Then Harrison, McCutcheon |
+| fields-corec | 5d69c855-b52f-4819-b59f-111637795d1d | c899637 (0 / 0) | Critique sent 01:41: berm compare shot in game; low pale concrete LF wall without fence; continuous 3B bleachers; mixed trees. Then TREC, Hull, Rankin, NW venues, Bittinger, Folk |
+| airport | ded179b0-e2a2-4500-af3b-462039784e09 | c417ba7 (3 / 4) | Terminal + tower, Niswonger/SimCenter, hangars, aircraft. No READY in session 3 yet |
+| context | 5938edaf-c3f0-42d8-8d5d-3a131a495f18 | 8199c34 (8 / 29) | (1) horticulture-garden and celery-bog places walkable (owns those travel entries; Celery trailhead at −1680, −2125); (2) farms, golf, Happy Hollow, Wabash; (3) pale map / empty horizon east of x 800, low-detail West Lafayette and Lafayette; (4) Chauncey, New Chauncey/Levee, frat row; (5) perf help. Owns `campus/env/trees.js` (default species now summer green) |
+| ui | 9182c034-6f12-4f4c-a104-5ffab70facee | 5efe7be | FINISHED, idle |
+
+`alt/perf-lights` (57fc84c) is an old, fully merged branch with no agent.
+
+**Relaunch template:** `/Users/ojas/.gemini/antigravity/brain/a364be23-144f-4363-8f6e-27239035c507/scratch/common.md`.
+- Fill in `{TEAM}`, `{ID1}`, `{ID2}` (previous agent ids) and `{TASK}`.
+- Replace the coordinator id with your own.
+- Add this note: "the sandbox may be broken; if sandboxed commands fail with 'globs not supported', use BypassSandbox for the commands that need it and read_file/write_file for files".
+
+Session notes and the agent table: `.../a364be23-.../scratch/session3.md`.
+
+**Unowned work** for teams that finish: Stewart Center exterior, Hicks, Math, Recitation, Lawson, CL50, Armory, Bechtel, Hagle, vet school (Lynn Hall). Team ownership is in `docs/alt/PLAN.md`. Union is now dorms-north's. Griffin N/S became Frieda Parker / Winifred Parker (fields-corec: `frieda-parker.js`, `tss.js`).
+
+## Merge procedure
+
+1. Merge in the integration worktree, batching queued READYs:
+   ```sh
+   git merge --no-ff -q -m "Merge alt/<team>: <what>" <sha>
+   ```
+2. Run both checks, background, NotificationTimeoutSeconds 400. Never run two checks at once, and don't merge while a check is running:
+   ```sh
+   cd .worktrees/high-fidelity-alternate && export npm_config_cache=/tmp/ft-npm npm_config_prefer_offline=true && READY_MS=60000 tools/hifi/ft-lock.sh node tools/saltline-check.mjs 2>&1 | tail -5; echo EXIT1=$pipestatus[1]; READY_MS=60000 PAGE='index.html?walk=1' tools/hifi/ft-lock.sh node tools/saltline-check.mjs 2>&1 | tail -5; echo EXIT2=$pipestatus[1]; uptime
+   ```
+   - Both must exit 0 with `errors: []`.
+   - Ready time is 7–12 s at load ~5–7, and 15–21 s at load ~20.
+   - On a ready:false or timeout, rerun with READY_MS=90000 to tell machine contention from a regression. Send real regressions to world.
+3. Ledger and push:
+   ```sh
+   cd .worktrees/high-fidelity-alternate && python3 tools/alt-assets-ledger.py; git add docs/assets.md; git diff --cached --quiet || git commit -qm "Update alt asset ledger"; git push -q origin high-fidelity-alternate
+   ```
+4. Review the new shots against the photos and the WALC bar: `git diff --stat HEAD^1 HEAD | grep -E 'jpg|png'`, then open the side-by-side JPGs with read_file. Send the team a short, specific critique.
+5. Tell the owner briefly what's new, with `?at=<id>` links (`<id>` is the hotspot module filename).
+6. Re-arm a 15-minute `schedule` timer for periodic checks: `manage_subagents list` (or transcript tails), then revive errored or stalled agents with send_message.
+
+## Environment
+
+- **Sandbox broken since ~00:31 (1 Dec night).** Every sandboxed command fails with `sandbox configuration error: readwrite regex:.*: globs not supported`.
+  - Workaround: try sandboxed first; if it fails, use BypassSandbox for that single command (git reads too). Use read_file/write_file for files.
+  - Do not edit sandbox config. The owner has been told.
+- When the sandbox works:
+  - Builds need `export npm_config_cache=/tmp/ft-npm npm_config_prefer_offline=true`.
+  - Chrome checks, git writes and push always need BypassSandbox.
+  - Sandboxed `git merge-tree` fails.
+- **zsh:** unquoted globs that match nothing fail ("no matches found"); quote them.
+- **Machine:** M5 Pro, 24 GB. `tools/hifi/ft-lock.sh` is the heavy-job lock. Load has been 4–20 with 10 agents.
+- Some agents occasionally stall in waiting_for_input on file-read approvals; only the owner can clear those.
+- `gh` is not installed. Vercel status: `curl https://api.github.com/repos/rithvikpkx/FolkTown/commits/<sha>/statuses`.
+
+## Key technical facts
+
+- **Projection** (geo.ts), with origin lat 40.42728706, lon −86.91406754:
+  - `x = (lon + 86.91406754) * 84666.5`
+  - `z = -(lat - 40.42728706) * 111195.1`
+- **Hotspot modules** live at `packages/saltline/src/campus/hotspots/<id>.js` and are auto-discovered by `campus/hifi/hotspots.js`.
+  - The contract is in `docs/hifi-map.md`.
+  - A module's `view` sets its fast-travel spot.
+  - Interiors use `lib/interior-kit.js`.
+- **Tree slabs/blobs:** world found three root causes and the context team applied the fixes in `trees.js`:
+  - probe cube cameras dragged the tree LOD bubble;
+  - the impostor ground-shade quad was thrown long by the low sun;
+  - unspecified species defaulted to late-season colours.
+- Agent team rules: `docs/alt/BRIEF.md`. Plan and ownership: `docs/alt/PLAN.md`. Per-team notes, each with an Assets section: `docs/alt/<team>.md`. Shots: `docs/alt/shots/<team>/`.
+
+## Open items
+
+1. Check ca6c47b and push it. Tell the owner about Holloway and Mackey.
+2. Re-point every live agent to the new coordinator id, or relaunch it.
+3. Keep merging READYs, reviewing shots and sending critiques.
+4. Give finished teams unowned work from the list above.
+5. **Exterior review point:** when the exterior teams send final summaries, give the owner a review with links and ask for approval. Only then start interiors.
+6. At the end: update status in `docs/alt/PLAN.md` and this file. Optionally `git worktree remove` the team worktrees.
+7. Already raised with the owner: the branch's `AGENTS.md` says "do not maintain asset ledgers", which contradicts the owner's rule. The owner's rule is followed. Don't edit `AGENTS.md` unless asked.
+
+## Constraints (must keep)
+
+- **Branches:**
+  - Never modify or push `high-fidelity-maps`.
+  - Never touch the owner's main checkout `/Users/ojas/Coding/FolkTown` (on `v10-artifact` with uncommitted owner changes).
+  - Push only `high-fidelity-alternate`; `alt/*` stay local.
+- **Assets:**
+  - Any freely downloadable asset may be used. Record it (URL, author, licence or `needs-clearance`) in team docs, which feed `docs/assets.md` through the ledger script.
+  - No paywall, login, DRM or anti-scraping bypass. No ripping from games.
+  - No Blender; GLBs are fine.
+- **Access:** never edit permission or sandbox config, and never bypass access controls.
+- **Communication:** concise owner updates, one each time something new reaches the link, with `?at=` links. Don't ask the owner about basic git or grep.
+
+## PAUSED 2026-12-02 03:48 (owner request)
+
+All 10 team agents and their helpers were killed (coordinator bd9228d8 kill_all). Each team branch has a WIP snapshot commit "WIP: paused (coordinator snapshot, unreviewed)": academic-core f5341a4, academic-eng 7803ad6, airport 48c841a, athletics 6c257cf, context 55b04bd, dorms-north aab72d8, dorms-sw 6d1facf, dorms-w 2c8147e, fields-corec 7140395, world 2dd599f. Integration HEAD 4b3f5f1 has two UNCHECKED, UNPUSHED merges (dorms-w 0f855bb Ag Mall batch 1, academic-eng b527adb); origin is at d753521. On resume: run the check on 4b3f5f1 and push, then relaunch the teams from scratch/common.md with their worktrees and WIP. Pending owner decision already made: vex 1.5 default (world, not yet done). New rules: no /tmp anywhere, npm cache at .worktrees/.cache/ft-npm, scratch files in <worktree>/.scratch/, in-game shots only.
+
+## RESUMED 2026-12-02 18:27
+
+Teams relaunched from .worktrees/.cache/RESUME-BRIEF.md (no /tmp, no ~/.gemini reads, max 1 helper, in-game shots). New ids: world c409f514-87e7-41f5-8566-fad1ecb06935, dorms-north b9a1fae7-f9cc-4929-a0b6-0c9328527c64, academic-core c5953c31-9075-47b7-b822-4b7317e4a3fb, academic-eng e3355ed0-1ffb-403e-a4fa-790392ab197e, athletics d539f017-c122-4625-adba-0f18f9adac89, dorms-w 50c754c5-e8a4-4b3a-a2d4-00b9d18ddb1e, dorms-sw 05135943-3ebe-44bc-a3d4-b4075fda8186, fields-corec 1f4b2d25-de3d-4b55-8e15-ffad8094e21c, airport 7375744b-31a4-4bed-a4b2-d48b85f6a7d8, context 609cb20c-51ae-4c6b-a12d-8e67dd3f7129.

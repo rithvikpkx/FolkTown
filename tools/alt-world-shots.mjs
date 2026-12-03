@@ -7,7 +7,7 @@ import { fileURLToPath } from 'node:url';
 process.env.DIST ??= 'packages/saltline/dist';
 const { sleep, withPage } = await import('./chrome.mjs');
 const root = fileURLToPath(new URL('..', import.meta.url));
-const poses = JSON.parse(readFileSync(root + 'tools/alt-world-poses.json', 'utf8'));
+const poses = JSON.parse(readFileSync(root + (process.env.POSES || 'tools/alt-world-poses.json'), 'utf8')); // POSES=<repo-relative json> for another pose set
 const names = process.argv.slice(2).length ? process.argv.slice(2) : Object.keys(poses);
 const out = process.env.OUT ? root + process.env.OUT.replace(/\/?$/, '/') : root + 'tools/shots/world/';
 mkdirSync(out, { recursive: true });

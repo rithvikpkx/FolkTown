@@ -1,8 +1,9 @@
 # Plan: `high-fidelity-alternate`
 
-Branched from `high-fidelity-maps` at `b5ac4c2` on 2026-12-01. Live preview (auto-deploys on every push):
-https://folktown-git-high-fidelity-alternate-rithvikpkx-7614s-projects.vercel.app/?at=union
-(`?walk=1` for no bots, `T` fast travel, `Y` fly mode once merged).
+Branched from `high-fidelity-maps` (since deleted) at `b5ac4c2` on 2026-12-01, merged into `v1-release` (v1.0.0) on
+2026-12-02, and now based on v1. Live preview: the `dev` preview, https://folktown-git-dev-rithvikpkx-7614s-projects.vercel.app/?at=union. The old
+`high-fidelity-alternate` preview builds only when that branch is pushed (deploy budget).
+(`?walk=1` for no bots, `T` fast travel, `Y` fly mode.)
 
 ## Goal (owner brief)
 A proper version of the whole Purdue campus plus bits of the surrounding area. High quality like
@@ -40,7 +41,7 @@ Purdue University Airport (~ −1900, +1650), Harrison St / Ahlers Dr / S River 
 | `context` | medium/low tiers (`campus/facades.js`, `campus/env/*`, `campus/vegetation.js`, `hotspots/ctx-*.js`) | Medium-tier generator for every non-hero building; NE off-campus houses; golf course, Horticulture Park, fields, woods, river edge; airport grounds (runways, taxiways, apron) as context; tree species and seasons |
 | `ui` | `game/minimap.js`, `game/hud.js` (minimap parts), new `campus/alt/fly.js` | `Y` fly mode first; then a 3D-ish, vibrant, realistic minimap |
 | `academic-eng` | new modules | Neil Armstrong Hall (ARMS), Potter (POTR), Mechanical Engineering (ME), Brown Hall of EE (BHEE) + MSEE, Physics (PHYS), Forney (FRNY), Hampton (HAMP), Hall of Data Science and AI (DSAI), Wang Hall (WANG); claimed 2 Dec: upgrade existing `lawson` (LWSN), `armory` (ARMY), `cl50` (CL50), `bechtel` (BIDC), `hagle` (HAGL) exteriors; new vet school (Lynn Hall LYNN and neighbours); WANG Northwestern Ave bollard fence |
-| `academic-core` | new modules | Hovde (HOVD), University Hall (UNIV), Heavilon (HEAV), Stanley Coulter (SC), Beering (BRNG), Wetherill (WTHR), Brown Lab (BRWN), Krannert (KRAN, Parrish Library), Rawls (RAWL), Lilly Hall (LILY), Knoy (KNOY), Elliott (ELLT) upgrade; claimed 2 Dec: upgrade existing `stewart` (STEW), `hicks` (HIKS), `math` (MATH), `recitation` (REC) exteriors |
+| `academic-core` | new modules | Hovde (HOVD), University Hall (UNIV), Heavilon (HEAV), Stanley Coulter (SC), Beering (BRNG), Wetherill (WTHR), Brown Lab (BRWN), Krannert (KRAN, Parrish Library), Rawls (RAWL), Lilly Hall (LILY), Knoy (KNOY), Elliott (ELLT) upgrade; claimed 2 Dec: upgrade existing `hicks` (HIKS), `math` (MATH), `recitation` (REC) exteriors (`stewart` is Rithvik's in v1, not ours) |
 | `dorms-sw` | new modules | Hillenbrand Hall + Hillenbrand Dining Court, Earhart Hall + Earhart Dining Court, Shreve, Harrison, McCutcheon; claimed 2 Dec: upgrade existing `memorial-mall`, `belltower` (hero), `bcc`; new central exteriors Pao Hall (PAO), Matthews (MTHW), Peirce (PRCE), Stone (STON), Schleman (SCHM), Grissom (GRIS), Young (YONG), Freehafer (FREH) |
 | `dorms-w` | new modules | Meredith, Meredith South, First Street Towers (W/C/E), Fowler, Hanley, Shealy, Duhme; upgrade `windsor` (incl. Windsor Dining) |
 | `dorms-north` | new + existing `cary-quad`, `wiley` | Owen, Tarkington, Ford Dining Court, upgrade Cary Quad (all wings), Wiley Hall and Wiley Dining Court |
@@ -60,7 +61,17 @@ Sciences library (Lilly) come with their buildings. Existing modules not listed 
 3. Owner review of the exteriors.
 4. Interiors (WALC, Stewart, Elliott, 2 dorms, 2 dining halls).
 
-## Integration
+## Integration (from v1, 2 Dec 2026)
+`high-fidelity-alternate` is fast-forwarded onto `v1-release`, so v1 is the base (`docs/team/v1-handoff.md`).
 Each team commits on `alt/<team>` in `.worktrees/alt-<team>` and sends `READY <branch> <sha>`. The coordinator
-merges into `high-fidelity-alternate`, runs the build and both `saltline-check` runs, and pushes. The Vercel
-preview rebuilds in a few minutes.
+merges into `high-fidelity-alternate` and runs the build and both `saltline-check` runs. Then:
+- **Re-bake rule:** run `node tools/net/collision-bake.mjs --check`. If it fails, run `pnpm net:bake`, commit
+  `collision.bin.gz` and `collision.json` together, run `node tools/net/golden-traces.mjs campus` and then
+  `node tools/net/golden-traces.mjs --check`, and run `pnpm test`. Never hand-edit the bake files. A new world id means
+  Atharv must redeploy the game server right before the change reaches `main`.
+- **Finished work goes to `dev`**, never straight to `main`. Rithvik or Ojas merges `dev` into `main` after testing the
+  dev preview (https://folktown-git-dev-rithvikpkx-7614s-projects.vercel.app).
+- **Deploy budget:** Vercel's free plan allows 100 deployments per rolling 24 h for the whole repo, and every push to
+  any branch costs one. Batch commits, keep WIP local, and push only when someone needs a preview.
+- **Stewart Center (`hotspots/stewart.js`) is Rithvik's** (v1 merge decision). Keep v1's version in any conflict.
+- `?vex=` and `?flat=1` change only the client's terrain. Don't use them online.

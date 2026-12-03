@@ -1,0 +1,16 @@
+{
+ "arena-belltower-n": { "x": 30, "eye": 1.7, "z": -40, "tx": 30, "ty": 2, "tz": -140, "fov": 75 },
+ "arena-belltower-s": { "x": 30, "eye": 1.7, "z": -40, "tx": 30, "ty": 2, "tz": 60, "fov": 75 },
+ "arena-belltower-e": { "x": 30, "eye": 1.7, "z": -40, "tx": 130, "ty": 2, "tz": -40, "fov": 75 },
+ "arena-belltower-w": { "x": 30, "eye": 1.7, "z": -40, "tx": -70, "ty": 2, "tz": -40, "fov": 75 },
+ "arena-union": { "x": 180, "eye": 1.7, "z": 270, "tx": 280, "ty": 2, "tz": 300, "fov": 75 },
+ "arena-founders": { "x": -120, "eye": 1.7, "z": 170, "tx": -40, "ty": 2, "tz": 100, "fov": 75 },
+ "arena-lawson": { "x": -210, "eye": 1.7, "z": -60, "tx": -120, "ty": 2, "tz": -60, "fov": 75 },
+ "arena-honors": { "x": -440, "eye": 1.7, "z": 40, "tx": -360, "ty": 2, "tz": 40, "fov": 75 },
+ "arena-krach": { "x": -630, "eye": 1.7, "z": -40, "tx": -540, "ty": 2, "tz": -40, "fov": 75 },
+ "arena-stadium": { "x": -170, "eye": 1.7, "z": -520, "tx": -170, "ty": 4, "tz": -620, "fov": 75 },
+ "arena-cary": { "x": -330, "eye": 1.7, "z": -560, "tx": -250, "ty": 2, "tz": -560, "fov": 75 },
+ "arena-slayter": { "x": -718, "eye": 1.7, "z": -507, "tx": -640, "ty": 2, "tz": -507, "fov": 75 },
+ "arena-statue": { "x": -250, "eye": 1.7, "z": -780, "tx": -250, "ty": 2, "tz": -680, "fov": 75 },
+ "arena-third-west": { "x": -1322, "eye": 1.7, "z": 47, "tx": -1222, "ty": 2, "tz": 47, "fov": 75 }
+}

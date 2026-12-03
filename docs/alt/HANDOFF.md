@@ -1,4 +1,54 @@
-# Handoff: `high-fidelity-alternate` coordinator (session 4, 2 Dec 2026, 01:50 ET)
+# Handoff: `high-fidelity-alternate` coordinator
+
+> [!IMPORTANT]
+> **Current state (2 Dec 2026, 22:10 ET). Read this first; everything below "History" is older.**
+> - **Base is v1.** `high-fidelity-alternate` was fast-forwarded onto `v1-release` (4c03304). The rules for working from v1 are in `docs/team/v1-handoff.md` Part 3 and in the Integration section of `docs/alt/PLAN.md`: finished work goes to `dev`, re-bake when colliders change, the deploy budget, and Stewart is Rithvik's.
+> - **All nine unmerged `alt/*` WIP branches are merged onto v1:** academic-core, academic-eng, airport, athletics, context, dorms-north, dorms-sw, dorms-w and world. fields-corec was already in. The only conflict was `hotspots/stewart.js`, where v1's version (Rithvik's) was kept.
+> - **Re-baked:** the collision bake was stale after the merges, so it was re-baked. The new world id is `68d93502…` (old `7c470831…`). The campus golden trace was re-recorded. `golden-traces --check` and `pnpm test` (1500 tests) pass. **Atharv must redeploy the game server before this reaches `main`.**
+> - **Terrain exaggeration:** Ojas decided to **keep vex 1.5** (2 Dec 22:06, after vex 1/1.5/2 comparison shots). The decision is made.
+> - **No agents are running.** To resume, relaunch the teams fresh from `.worktrees/.cache/RESUME-BRIEF.md`, then tell them to `git merge high-fidelity-alternate` first. Open critiques per team are in `docs/alt/<team>.md`.
+> - **Tooling:** pnpm 12.18.0 is installed locally at `.worktrees/.cache/pnpm/node_modules/.bin`. Put it on PATH for `collision-bake.mjs` and `pnpm test`. The npm cache is `.worktrees/.cache/ft-npm`. Never use `/tmp`.
+> - **Perf (v1 handoff step 5):** `POSES=tools/alt-arena-perf-poses.json node tools/alt-world-shots.mjs` prints draw calls and triangles at each spawn Arena. The numbers are in the "Perf" section at the end.
+> - **Open question (don't act on it):** v1's `AGENTS.md` says not to keep asset ledgers, yet `docs/assets.md` and `tools/alt-assets-ledger.py` still exist. Leave both until Ojas and Rithvik agree.
+
+## Perf at the spawn Arenas (2 Dec 22:10, after the WIP merges, q=medium, 1280×720, headless Chrome on Ojas's Mac)
+
+Frame rate was 60 everywhere (vsync cap on this machine), so the table compares cost, not fps. Atharv is measuring the client side on an M1.
+
+| Arena (camera at centre, 1.7 m) | Draw calls | Triangles |
+|---|---|---|
+| belltower (N / S / E / W) | 798 / 1045 / 1039 / 1336 | 3.67 M / 4.30 M / 4.51 M / 4.66 M |
+| union | 516 | 3.51 M |
+| founders | 885 | 3.77 M |
+| lawson | 1079 | 4.33 M |
+| honors | 1303 | 4.72 M |
+| krach | 1443 | 4.67 M |
+| stadium | 577 | 3.63 M |
+| cary | 686 | 3.70 M |
+| slayter | 745 | 3.86 M |
+| statue | 924 | 4.16 M |
+| third-west | 897 | 3.87 M |
+
+Breakdown of the visible meshes at belltower-W and krach, before frustum culling:
+
+| Group | Triangles (belltower-W / krach) | Meshes |
+|---|---|---|
+| `hifi_street` (street furniture, kerbs, markings) | 1.62 M / 1.62 M | 69 |
+| `campus_ground` | 0.82 M / 0.86 M | 178 |
+| `campus_trees` | 0.79 M / 0.83 M | 259–264 |
+| `hifi_roads` | 0.62 M / 0.74 M | 90–117 |
+| `hifi_massing` | 0.51 M / 0.51 M | 104 |
+| the biggest hotspot module (`walc`, `honors`) | 0.25 M / 0.09 M | 84 / 22 |
+
+What this suggests:
+- The map-wide world layers cost far more than the hotspot modules. `hifi_street` is the same 1.62 M triangles wherever the camera stands, so it is probably loaded whole with no distance culling or LOD. That is the first place to look, before cutting detail from any building.
+- **Textures:** 1055–1083 are resident.
+- **Geometries:** these climb from 2281 to 4040 as the camera travels between Arenas, so nothing is released after a visit. That's worth checking for long online sessions.
+- These are numbers only. Nothing has been cut yet (the v1 handoff says to report before cutting).
+
+## History
+
+Session 4, 2 Dec 2026, 01:50 ET.
 
 Replaces the session 2/3 handoff. The outgoing coordinator was **a364be23-144f-4363-8f6e-27239035c507**. Earlier coordinators were f53d4a63…, e2590313… and are gone.
 

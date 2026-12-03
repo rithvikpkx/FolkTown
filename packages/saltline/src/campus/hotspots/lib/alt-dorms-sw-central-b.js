@@ -298,3 +298,68 @@ export function farBays(K, key, spec, f, s0, s1, c0, o = 0.02, y0 = 0) {
 }
 
 export { makeFace, fq, fBox, fRevS, fRevY, rBox, vCyl, tube, blob, fillPoly, inset, inPoly, rectPoly };
+
+// ---------------------------------------------------------------- Young Hall: 2020s glass curtain wall (x01)
+// 4 x 2 atlas, one cell = one 1.25 m module x one 2.62 m storey. 0..3 reflective pale green-blue spandrel / vision glass
+// (tone + streak variants, 3 with a faint ceiling strip), 4..7 darker blue uncoated vision panes in the upper part of the
+// module (plain, blinds part down, lit room, dark) over the reflective spandrel
+export const curtainTex = () => C('curtain', () => canvasTex(1024, 512, (g) => {
+  const R = rng(73);
+  for (let v = 0; v < 8; v++) {
+    const x = (v % 4) * 256, y = (v >> 2) * 256, base = [[150, 196, 200], [142, 190, 198], [156, 202, 196], [146, 192, 200]][v % 4];
+    const gr = g.createLinearGradient(x, y, x + 60, y + 256);
+    gr.addColorStop(0, `rgb(${base[0] + 18},${base[1] + 16},${base[2] + 14})`); gr.addColorStop(1, `rgb(${base[0] - 16},${base[1] - 12},${base[2] - 8})`);
+    g.fillStyle = gr; g.fillRect(x, y, 256, 256);
+    g.fillStyle = 'rgba(255,255,255,.10)'; g.beginPath(); g.moveTo(x, y + 200); g.lineTo(x + 256, y + 40); g.lineTo(x + 256, y + 90); g.lineTo(x, y + 250); g.fill();
+    g.fillStyle = 'rgba(40,70,80,.10)'; g.fillRect(x, y + 168, 256, 88); // spandrel slightly deeper below the sill line
+    if (v === 3) { g.fillStyle = 'rgba(230,240,240,.25)'; g.fillRect(x + 20, y + 14, 216, 6); }
+    if (v >= 4) {
+      const px = x + 22, py = y + 10, pw = 212, ph = 150;
+      const dg = g.createLinearGradient(0, py, 0, py + ph); dg.addColorStop(0, '#5d7cb0'); dg.addColorStop(1, '#2c406a');
+      g.fillStyle = dg; g.fillRect(px, py, pw, ph);
+      if (v === 5) { g.fillStyle = '#c9ccc8'; g.fillRect(px, py, pw, ph * 0.45); g.fillStyle = 'rgba(0,0,0,.18)'; for (let k = 0; k < ph * 0.45; k += 6) g.fillRect(px, py + k, pw, 2); }
+      if (v === 6) { g.fillStyle = 'rgba(255,240,205,.35)'; g.fillRect(px, py + 40, pw, ph - 40); g.fillStyle = 'rgba(255,250,235,.8)'; g.fillRect(px + 70, py + 4, 70, 6); }
+      if (v === 7) { g.fillStyle = 'rgba(10,20,40,.35)'; g.fillRect(px, py, pw, ph); }
+      g.fillStyle = 'rgba(255,255,255,.12)'; g.beginPath(); g.moveTo(px, py + ph); g.lineTo(px + pw, py + 20); g.lineTo(px + pw, py + 60); g.lineTo(px + 40, py + ph); g.fill();
+      g.fillStyle = 'rgba(60,66,70,.9)'; g.fillRect(px - 4, py + ph, pw + 8, 4);
+    }
+    for (let i = 0; i < 30; i++) { g.fillStyle = `rgba(255,255,255,${R() * 0.04})`; g.fillRect(x + R() * 256, y + R() * 256, 40, 2); }
+  }
+}, { repeat: false }));
+// stick curtain wall on a face s0..s1, floor lines at ys (ascending; ys[0] = sill of the wall, last = top): glass cells
+// in buf (curtainTex atlas), dark mullions every module + transoms at each floor line. Columns are typed (some columns carry
+// many dark panes, like x01), each cell tinted by height (greener low = trees reflected, paler high = sky). Returns n.
+export function curtainWall(K, buf, f, s0, s1, ys, { mod = 1.25, mull = K.B.dark, dark = 0.3, R = K.R, mw = 0.06, md = 0.09, endMull = [true, true] } = {}) {
+  const n = Math.max(1, Math.round((s1 - s0) / mod)), w = (s1 - s0) / n, yTop = ys[ys.length - 1], yb = ys[0];
+  for (let i = 0; i < n; i++) {
+    const a = s0 + i * w, b = a + w, dc = R() < dark, tj = 0.97 + R() * 0.05;
+    for (let j = 0; j + 1 < ys.length; j++) {
+      const y0 = ys[j], y1 = ys[j + 1], t = (y0 - yb) / Math.max(1, yTop - yb);
+      const dk = dc ? R() < 0.62 : R() < 0.06, v = dk ? 4 + ((R() * 4) | 0) : (R() * 4) | 0;
+      const u0 = (v % 4) / 4 + 0.004, u1 = u0 + 0.242, v0 = (v >> 2) / 2 + 0.004, v1 = v0 + 0.492;
+      const col = [(0.94 + 0.08 * t) * tj, (1.0 - 0.01 * t) * tj, (0.95 + 0.09 * t) * tj];
+      buf.q(f.P(a, y0, 0), f.P(b, y0, 0), f.P(b, y1, 0), f.P(a, y1, 0), 1, 1, [[u0, v0], [u1, v0], [u1, v1], [u0, v1]], col);
+    }
+  }
+  for (let i = 0; i <= n; i++) { if ((i === 0 && !endMull[0]) || (i === n && !endMull[1])) continue; const s = s0 + i * w; fBox(mull, f, s - mw / 2, s + mw / 2, 0, md, yb, yTop, 1); }
+  for (const y of ys) fBox(mull, f, s0, s1, 0, md * 0.8, y - 0.045, y + 0.045, 1);
+  return n;
+}
+// far-LOD tile for the curtain wall (one module x one storey)
+export const curtainFarTex = () => C('curtainFar', () => canvasTex(64, 128, (g, w, h) => {
+  g.fillStyle = '#8fbcc2'; g.fillRect(0, 0, w, h); g.fillStyle = '#4e6c90'; g.fillRect(6, 4, w - 12, h * 0.56);
+  g.fillStyle = '#4a4f54'; g.fillRect(0, 0, 3, h); g.fillRect(0, 0, w, 4);
+}));
+// wavy (scalloped) fascia strip along a polyline of [x,z] points at height y: n scallops per span, crest height a, band
+// depth th below; white painted metal (Young Hall porte cochere, x01). Double-sided material, so one strip + top lip.
+export function waveFascia(K, pts, y, { span = 2.4, a = 0.32, th = 0.3, buf = K.B.wfr, seg = 10 } = {}) {
+  for (let i = 0; i + 1 < pts.length; i++) {
+    const [x0, z0] = pts[i], [x1, z1] = pts[i + 1], L = Math.hypot(x1 - x0, z1 - z0); if (L < 0.05) continue;
+    const ns = Math.max(1, Math.round(L / span)), N = ns * seg;
+    for (let k = 0; k < N; k++) {
+      const t0 = k / N, t1 = (k + 1) / N, h = (t) => y + a * Math.pow(Math.abs(Math.sin(Math.PI * ns * t)), 0.6);
+      const p0 = [x0 + (x1 - x0) * t0, z0 + (z1 - z0) * t0], p1 = [x0 + (x1 - x0) * t1, z0 + (z1 - z0) * t1];
+      buf.q([p0[0], y - th, p0[1]], [p1[0], y - th, p1[1]], [p1[0], h(t1), p1[1]], [p0[0], h(t0), p0[1]], 1, 1);
+    }
+  }
+}

@@ -270,7 +270,7 @@ export async function build(G, zone) {
     steel: std({ color: 0x55585a, roughness: 0.6, metalness: 0.4 }),
     cap: std({ color: 0x5e1622, roughness: 0.28, metalness: 0.55, envMapIntensity: 1.0 }),
     silver: std({ color: 0xd8dadc, roughness: 0.35, metalness: 0.6 }),
-    pavers: std({ map: tex('hifi/belltower/pavers.jpg'), normalMap: tex('hifi/belltower/pavers-n.jpg', { srgb: false }), roughness: 0.95 }),
+    pavers: std({ map: tex('hifi/belltower/pavers-brick.jpg'), normalMap: tex('hifi/belltower/pavers-brick-n.jpg', { srgb: false }), roughness: 0.95 }),
     plaque: std({ map: tex('hifi/belltower/plaque.jpg', { aniso: 16 }), normalMap: tex('hifi/belltower/plaque-n.jpg', { srgb: false }), normalScale: new Vector2(0.8, 0.8), color: new Color(1.25, 1.2, 1.15), roughness: 0.48, metalness: 0.2 }), // cast bronze; round 6: clean 2048 px redraw (make-plaque.py), legible
     bronzeHi: std({ color: 0xb48a52, roughness: 0.3, metalness: 0.95 }), // polished bronze rim + relief crest
     lampE: std({ color: 0xfff4e0, emissive: 0xffcf8a, emissiveIntensity: 1.6, roughness: 0.4 }), // vault downlight lens
@@ -597,9 +597,10 @@ export async function build(G, zone) {
   const finMesh = new Mesh(fin[0], M.silver); finMesh.castShadow = true;
 
   // ================= plaza: tumbled pavers, limestone curb, plaque, lamps, benches =================
-  // The tower stands at the west edge of the WALC plaza (Apple Maps walc-w): flush grey tumbled cobbles under and round it
-  // (Street View under the arch), a N-S planting strip on the west with clipped hedges and pink begonias (Street View night
-  // frames), a tall dark square light/speaker post by the base.
+  // The tower stands at the west edge of the WALC plaza (Apple Maps walc-w). Round 7: the pavers under and round it are
+  // red-brown / brown / charcoal tumbled 0.2 x 0.1 m units in herringbone (time-capsule photo), not the grey cobbles of
+  // round 1-6 (texture: reference/hifi/belltower/make-pavers.py). A N-S planting strip on the west with clipped hedges and
+  // pink begonias (Street View night frames).
   const circ = (r, n = 64) => Array.from({ length: n }, (_, i) => { const a = (i / n) * Math.PI * 2; return [C[0] + Math.cos(a) * r, C[1] + Math.sin(a) * r]; });
   const PS = 6.5; fillPoly(B.pavers, [[-PS, -PS], [PS, -PS], [PS, PS], [-PS, PS]].map(([u, v]) => { const w = W(u, 0, v); return [w[0], w[2]]; }), 0.03, 1 / 2.4);
   const hedgeM = std({ map: hedgeTexture(), roughness: 0.95 }), bedM = std({ map: bedTexture(), roughness: 0.95 });

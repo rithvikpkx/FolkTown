@@ -11,8 +11,8 @@ Stats come from the demo-page renderer (`tools/alt-fields-corec-shots.mjs`). Nea
 | `cordova` (CoRec) | (−712, −131) | round 5 (wedge prow, west plaza) | 21 063 / 617 | 42 / 12 | 6 |
 | `aquatic` (Morgan J. Burke Boilermaker Aquatic Center) | (−778, −92) | merged bb58984 | 7 367 / 228 | 17 / 6 | 5 |
 | `trec` (Turf Recreation Exercise Center) | (−864, −136) | round 2 (south end from the drone photo, site) | 7 367 / 228 | | |
-| `hull-band` (Hull Marching Band Complex + Hull Field) | (−915, −95) | round 3 (band building 7.4 m, emblem at photo proportions) | 6 313 / 135 | | |
-| `rankin` (Rankin Track and Field) | (−730, −346) | round 1 | 11 563 / 261 | | |
+| `hull-band` (Hull Marching Band Complex + Hull Field) | (−915, −95) | round 4 (grey-violet walls, hedge, bollards, field marks as a tile) | 6 313 / 135 | | |
+| `rankin` (Rankin Track and Field) | (−730, −346) | round 3 (lane-line texture, brick red, kerb, arborvitae) | 11 563 / 261 | | |
 | `alexander-field` (Alexander Field) | (−2308, −1155) | round 5 (raised berm, lettering, press box, soffit, belt) | 33 302 / 634 | 44 / 13 | 52 |
 | `bittinger` (Bittinger Stadium, softball) | (−2205, −992) | round 1 | 16 674 / 281 | | |
 | `folk-field` (Folk Field, soccer) | (−2120, −1170) | round 1 | 11 688 / 220 | | |
@@ -102,9 +102,21 @@ Reference: the Purdue Bands drone photo (field, towers, band building south face
 
 Round 3 (coordinator: the building at TREC's south end lacked its Purdue sign): measured off the full 2560 px drone photo, the band building is much lower than rounds 1 and 2 had it. The light band (4.3 to 5.05 m in photo 003) sits about 65% up the south and west faces, so the wall is 7.4 m (OSM says two levels); the old 12 m came from LiDAR, which predates the 2023 building, and it made the band building tower over TREC's eave where the photo shows its roof just above TREC's brick. The rooftop units are gone (the photo shows a clean membrane). The emblem is redrawn at the photo's proportions and position: 5.4 × 3.4 m, centred 4.3 m in from the SW corner, the big white italic PURDUE just above the light band, the flag shield starting at the band's top, a gold crescent swoosh opening right, gold "All-American" script with a dark keyline across the shield, and MARCHING BAND below.
 
-Shots: `hull-band-compare-emblem` (drone crops next to in-game views: the emblem face from the SW, and TREC's south end from the field), `trec-compare-south`.
+Round 4 (coordinator review of round 3: walls lighter grey-violet, pale grey band, yellow bollards along the drive, a hedge at the base, a lighter faded practice lot): the panels are mid grey-violet with little metalness (the old charcoal mirrored the sky and read navy), the band pale grey, a clipped hedge runs along the base of the south face over a mulch strip, yellow pipe bollards line the apron's drive edge and the east drive, and the asphalt is a sun-bleached grey. The field markings were 10 cm ribbons that aliased into white speckles over the whole field beyond about 30 m; the 5-yard lines, hash marks, sideline ticks and sidelines are now one repeating 5-yard canvas tile (256 × 2048, mipmapped, anisotropic) that fades to a grey tint at distance, with ribbons only for the goal lines and sideline run-outs. The numbers sit in 5.2 × 3.0 m cells (digits about 2.5 m tall, drone photo), the midfield P is a path-drawn italic block P with a black keyline that fills the 19 × 10.5 m panel, and B1G fills its panel. The module now lists `noGrass` polygons (asphalt, walks, courts, sand, apron) so the near-camera tufts stay off the paving.
+
+Shots: `hull-band-compare-emblem` (drone crops next to in-game views: the emblem face from the SW, and TREC's south end from the field), `trec-compare-south`, `hull-band-compare-drone` (drone photo next to the same view in game), `hull-band-compare-wall` (photo 003 next to the south face at eye level).
 
 Gaps: the emblem is drawn, not the official artwork. The building height (7.4 m) is measured off the drone photo's proportions, not surveyed. The parking lot and white trailers east of the fence are outside the module. The director towers' cladding is a flat translucent panel.
+
+## Rankin Track and Field (`hotspots/rankin.js`)
+
+What was built (rounds 1 and 2): the 9-lane 400 m oval with west-straight extensions, tartan D's inside both curves, the striped grass infield, staggers, relay marks and lane numbers; shot put sectors, two long and triple jump runways with sand pits, the hammer and discus cage, the steeplechase water pit; the black chain link and windscreen perimeter with low inner fences; four aluminium bleachers; the white press box over the finish with its black diagonal "BOILERMAKER TRACK AND FIELD" fascia, spectator deck, roof rail and timber stair; the grey service building with its canopy, the X-braced storage shed, the scoreboard and a light tower (OSM, ESRI ortho, Flickr photos in `reference/alt/rankin/`).
+
+Round 3: the lane lines were 5 cm ribbons that aliased into white speckles over the far straights; they are now a mipmapped canvas texture across the lane band, so the track stays clean red at distance. The tartan is a darker brick red (fl-001 in sun; the old colour read salmon), the kerb is bright aluminium beside a tan-silver slot grate, a pale river-rock strip runs between the track and the press-box deck and west stands (fl-003), the bleachers' aluminium no longer mirrors the sky (it read navy), and the columnar arborvitae beside the press box are 8 m spindles about 2 m wide instead of the library spruce. The module lists `noGrass` (the oval, extensions, plaza, sectors, rock strip) so the near-camera tufts stay off.
+
+Shots: `rankin-compare-ps` (fl-001 next to the press-box view from the north curve).
+
+Gaps: the press box and stands are built from photos taken at track level and the ortho; the scoreboard face is guessed; the infield events are placed from OSM and the ortho.
 
 ## Assets
 
@@ -125,3 +137,11 @@ Gaps: the emblem is drawn, not the official artwork. The building height (7.4 m)
 | Schwartz Tennis Center 2005 rendering | reference | https://www.purdue.edu/uns/x/2007a/070510BurkeTennis.html | Purdue University News Service | needs-clearance |
 | Schwartz windscreen P logos, BOILERMAKERS, PURDUE TENNIS letters, US flag | `schwartz-tennis` | drawn in code (canvas) | | n/a. Purdue marks, so needs-clearance |
 | Rankin photos | reference | Flickr `Rankin Track Purdue` (Purdue University account), per photo in `reference/alt/rankin/sources.txt` | Purdue University | all rights reserved, needs-clearance |
+
+## Open items (wrap-up, 2 December 2026)
+
+- Hull: check the hedge and wall colour against photo 003 at eye level (round 4 changed both blind of a fresh coordinator review); the director-tower cladding is still a flat translucent panel; consider a compare shot from the south stands.
+- Rankin: the stands still read darker than the photos' silver aluminium at low sun angles; the scoreboard face and press-box lower level are guessed; no photo-paired aerial yet.
+- Alexander Field and Schwartz Tennis were next in the queue (NW venues); Bittinger and Folk Field are still round 1 and need 3+ photo-paired rounds each.
+- Other team modules with thin ribbon markings (soccer, softball, tennis lines in `lib/alt-fields-corec-sports.js`) likely alias into speckles at distance the same way Hull and Rankin did; the texture-tile fix in `hull-band.js` (`markTex`) and `rankin.js` (`laneLineTex`) is the pattern.
+- Every module with paving should return `noGrass` polygons (Hull and Rankin now do); the rest of the team's modules do not yet.

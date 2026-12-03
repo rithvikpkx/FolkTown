@@ -5,7 +5,6 @@ A Purdue-themed first-person shooter in the browser, with the West Lafayette cam
 ## Play
 
 - **https://folktown.vercel.app**: the latest release, deployed from `main`.
-- **https://folktown-git-dev-rithvikpkx-7614s-projects.vercel.app**: `dev`, where changes are tested before they reach `main`.
 
 Single-player starts from the title screen. **Online** connects to the game server at `wss://folktown.duckdns.org:8624`. From there you can use Quick Play, or share a Room by its code or an invite link.
 
@@ -37,15 +36,9 @@ To play against the local server, open `http://localhost:5173/?server=ws://local
 
 ## Branches
 
-| Branch | What it is |
-|---|---|
-| `main` | Production: what https://folktown.vercel.app serves |
-| `dev` | Testing: merge here first and check its preview |
-| `v1-release` | The v1 base (tag `v1.0.0`); start new work from it |
-| `multiplayer`, `high-fidelity-alternate` | Atharv's and Ojas's working branches |
-| `mvp` | The original Saltline base, kept as it was |
+`main` is the only long-lived branch, and it is production: every push to it rebuilds https://folktown.vercel.app. Work on a short-lived branch off `main`, merge it back with a pull request, and delete it. The tag `v1.0.0` marks the first release.
 
-Work on a branch off `v1-release`, merge it into `dev`, test on dev's preview, then merge `dev` into `main`. Every push builds a Vercel deployment, and the free plan allows 100 a day, so push finished work together.
+Every push to any branch builds a Vercel deployment, and the free plan allows 100 a day, so push finished work together. A change to the map's colliders needs a new Collision bake, and the game server has to be redeployed right before that change reaches `main` ([`docs/multiplayer.md`](docs/multiplayer.md)).
 
 ## Docs
 

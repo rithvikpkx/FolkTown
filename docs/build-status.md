@@ -4,13 +4,13 @@ The handoff file. Update it at the end of every work package, so a session that 
 
 ## v1.0.0 (2 December 2026): START HERE
 
-**Atharv and Ojas (and your agents):** what each of you needs to do after the release is in [team/v1-handoff.md](team/v1-handoff.md).
+**Atharv and Ojas (and your agents):** what each of you needs to do after the release is in [team/v1-handoff.md](team/v1-handoff.md); its branch workflow is superseded by the paragraph below.
 
-**Branches:** everyone's work is merged into **`v1-release`**, tagged `v1.0.0`. Work on a branch off `v1-release`, merge it into **`dev`** and test on dev's preview (`https://folktown-git-dev-rithvikpkx-7614s-projects.vercel.app`), then merge `dev` into **`main`**, which Vercel deploys to `https://folktown.vercel.app`. `high-fidelity-alternate` is kept; `multiplayer` and `mvp` (the old Saltline base) were deleted after the merge, since all of both is in `v1-release`. The sections below date from before the merge: their branch instructions (`v2-walk`, `mvp`, "don't merge to `main`") no longer apply.
+**Branches:** `main` is the only branch since 3 December, and it is production: Vercel deploys every push to it to `https://folktown.vercel.app`. Work on a short-lived branch off `main` and merge it back with a pull request. `v1-release`, `dev`, `high-fidelity-alternate`, `multiplayer` and `mvp` were deleted once `main` held all of their commits; the tag `v1.0.0` marks the release. The sections below date from before the merge: their branch instructions (`v2-walk`, `mvp`, `dev`, "don't merge to `main`") no longer apply.
 
-**What v1 holds:** Ojas's whole-campus map from `high-fidelity-alternate` (the 3D minimap, fast travel and flying), Rithvik's Stewart Center with its walk-in interior and the WALC and Armory interiors, Ojas's `personalize-game` (the Folk University ID card, skins, the hammer, Moonship enemies), and Atharv's online play from `multiplayer`. The Collision bake was ported to the map's two-level terrain (bake version 2) and re-baked: world id `7c470831…`.
+**What v1 holds:** Ojas's whole-campus map from `high-fidelity-alternate` (the 3D minimap, fast travel and flying), Rithvik's Stewart Center with its walk-in interior and the WALC and Armory interiors, Ojas's `personalize-game` (the Folk University ID card, skins, the hammer, Moonship enemies), and Atharv's online play from `multiplayer`. The Collision bake was ported to the map's two-level terrain (bake version 2) and re-baked: world id `7c470831…`. Ojas's map merges of 2 December re-baked it again, so the world id on `main` is `68d93502…`.
 
-**Before online play works on v1:** the game server must be deployed from `v1-release` (`pnpm deploy:server`, see `docs/multiplayer.md`), because the deployed one still runs the old world and refuses the v1 site (4003). Add the `dev` preview to `ALLOWED_ORIGINS` first.
+**Online play:** works on the site. The game server was deployed from `main` on 3 December (`pnpm deploy:server`, see `docs/multiplayer.md`), and `/healthz` reports world `68d93502…`, the same as the site. When the colliders change, re-bake, then deploy the server right before the site, or the server refuses clients with 4003.
 
 **Checks on v1 (2 December, on an M1 MacBook with 16 GB):**
 - `pnpm test` (78 files, 1500 passed, 3 skipped) and `pnpm -r typecheck` pass. The Collision bake's 22,500 probes agree with the game, and the golden traces are current.

@@ -10,6 +10,13 @@ The handoff file. Update it at the end of every work package, so a session that 
 
 **Before online play works on v1:** the game server must be deployed from `v1-release` (`pnpm deploy:server`, see `docs/multiplayer.md`), because the deployed one still runs the old world and refuses the v1 site (4003). Add the `dev` preview to `ALLOWED_ORIGINS` first.
 
+**Checks on v1 (2 December, on an M1 MacBook with 16 GB):**
+- `pnpm test` (78 files, 1500 passed, 3 skipped) and `pnpm -r typecheck` pass. The Collision bake's 22,500 probes agree with the game, and the golden traces are current.
+- The shooter and walk smoke checks load with no console errors.
+- `pnpm net:checks` passes all four cases: drop and takeover on the first run, lag and names on the second. On the first run the lag case stalled for 10 s after joining; the pre-merge `multiplayer` build also failed two of its checks on this machine. The names case flagged the head's non-blocking font sheet (it has an `onload`), so the check now looks only in the body.
+- The two-window check passes 18 of 21 on each of two runs; the pre-merge build passes 21 of 21 on the same machine. The two checks that fail both times time the second tab's frames. v1 draws 31–34 frames a second in each of the two tabs, against 41–44 for the pre-merge build, and less evenly (known gap 111).
+- A 1-minute soak of 4 Rooms of 16 Bots kept the Tick at 0.94 ms on average, with no late Ticks. Memory peaked at 275 MB (known gap 108).
+
 ## TAKING OVER MAP DEVELOPMENT? START HERE
 
 **Repo and branches:** https://github.com/rithvikpkx/FolkTown. Work on branch **`v2-walk`** (map/fidelity track, everything from this track is merged into it). `mvp` holds the Saltline game base only (what Vercel deploys); do not push or merge to `main`. When the walk scene is accepted, merge `v2-walk` into `mvp`.

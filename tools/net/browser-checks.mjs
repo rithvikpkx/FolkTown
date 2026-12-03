@@ -606,7 +606,9 @@ function pageTexts() {
     else if (el.closest('.h-fl')) where = 'feed';
     texts.push({ text: el.textContent, where });
   }
-  const bad = [...document.querySelectorAll('[onload],[onerror],img[src="x" i]')];
+  // The body only: names are drawn there, and the head's non-blocking font sheet has an onload of
+  // its own (index.html). The hook's observer still logs any such element added anywhere.
+  const bad = [...document.body.querySelectorAll('[onload],[onerror],img[src="x" i]')];
   return {
     texts,
     nameField: document.getElementById('net-name')?.value ?? null,

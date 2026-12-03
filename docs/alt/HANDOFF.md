@@ -97,9 +97,9 @@ Session notes and the agent table: `.../a364be23-.../scratch/session3.md`.
    - Both must exit 0 with `errors: []`.
    - Ready time is 7–12 s at load ~5–7, and 15–21 s at load ~20.
    - On a ready:false or timeout, rerun with READY_MS=90000 to tell machine contention from a regression. Send real regressions to world.
-3. Push (there is no asset ledger to update: `AGENTS.md` says not to keep one):
+3. Ledger and push:
    ```sh
-   cd .worktrees/high-fidelity-alternate && git push -q origin high-fidelity-alternate
+   cd .worktrees/high-fidelity-alternate && python3 tools/alt-assets-ledger.py; git add docs/assets.md; git diff --cached --quiet || git commit -qm "Update alt asset ledger"; git push -q origin high-fidelity-alternate
    ```
 4. Review the new shots against the photos and the WALC bar: `git diff --stat HEAD^1 HEAD | grep -E 'jpg|png'`, then open the side-by-side JPGs with read_file. Send the team a short, specific critique.
 5. Tell the owner briefly what's new, with `?at=<id>` links (`<id>` is the hotspot module filename).
@@ -151,7 +151,7 @@ Session notes and the agent table: `.../a364be23-.../scratch/session3.md`.
   - Never touch the owner's main checkout `/Users/ojas/Coding/FolkTown` (on `v10-artifact` with uncommitted owner changes).
   - Push only `high-fidelity-alternate`; `alt/*` stay local.
 - **Assets:**
-  - Any freely downloadable asset may be used. No licence tracking or asset ledger (`AGENTS.md`).
+  - Any freely downloadable asset may be used. Record it (URL, author, licence or `needs-clearance`) in team docs, which feed `docs/assets.md` through the ledger script.
   - No paywall, login, DRM or anti-scraping bypass. No ripping from games.
   - No Blender; GLBs are fine.
 - **Access:** never edit permission or sandbox config, and never bypass access controls.

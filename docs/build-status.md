@@ -40,7 +40,7 @@ The repository holds one game. The December simplification pass removed the firs
 
 **Secrets and big data are not in git.** `.env.local` in the repo root holds `GOOGLE_MAPS_API_KEY` and `MAPILLARY_TOKEN` for the map scripts. Raw downloads (`data/raw/`, `data/google/`) are gitignored and exist only on the machine that fetched them; the textures and tiles built from them are committed under `packages/saltline/public/campus/`.
 
-**Older reports** under `docs/hifi/`, `docs/alt/` and the findings files describe the project as it was when they were written. They mention removed things: `packages/client`, `?zone=purdue-mall`, `?walk=1&zone=mall-union`, `pnpm saltline:walk-build`, `pnpm map:bake-region` and `docs/assets.md`.
+**Older reports** under `docs/hifi/`, `docs/alt/` and the findings files describe the project as it was when they were written. They mention removed things: `packages/client`, `?zone=purdue-mall`, `?walk=1&zone=mall-union`, `pnpm saltline:walk-build` and `pnpm map:bake-region`.
 
 ## Online play (Stage 3, branch `multiplayer`, 2 December 2026)
 

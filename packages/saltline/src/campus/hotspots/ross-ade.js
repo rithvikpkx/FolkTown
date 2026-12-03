@@ -292,6 +292,48 @@ export async function build(G = {}, zone = {}) {
       }
       Hh[k] = h;
     }
+    // paved aprons inside the stadium outline but off the stands (the SW corner plaza south of the Tower, the open
+    // south corners by the board, the strips behind the stands): the raw DEM lumps there read as a bumpy grey hill
+    // (worse with vertical exaggeration), so relax them to a smooth membrane (Laplace, SOR) pinned to the
+    // surrounding ground and the stand carve
+    {
+      const OUT = data.polys["way/614516704"], cells = [];
+      for (let j = j0 + 1; j < j1; j++) for (let i = i0 + 1; i < i1; i++) {
+        const [lx, lz] = F.l(x0 + i * dx, z0 + j * dz);
+        if (!inPoly(lx, lz, OUT) || inPoly(lx, lz, TERRACE)) continue;
+        if (lx < XT + 1 && Math.abs(lz) < 54) continue; // under the Tower
+        const L = locate(lx, lz);
+        if (L.field) continue;
+        if (L.p.N > 0 && L.d < RD[L.p.N - 1] + 2.5) continue; // under a stand
+        let st = false;
+        for (const f of SE_FL) { const [sq, tq] = f.loc(lx, lz); if (sq > -4 && sq < f.L + 4 && Math.abs(tq) < SE_W / 2 + 4) st = true; }
+        if (st) continue;
+        cells.push(j * nx + i);
+      }
+      // the DEM grass mound just outside the SW corner (beside the corner plaza): relax the band <= 16 m outside the
+      // outline south of the Tower with it, so the plaza runs out level instead of into a 4 m hump
+      const segD = (x, z) => {
+        let m = 1e9;
+        for (let a = 0; a < OUT.length; a++) {
+          const [ax, az] = OUT[a], [bx, bz] = OUT[(a + 1) % OUT.length], ex = bx - ax, ez = bz - az;
+          const s = Math.max(0, Math.min(1, ((x - ax) * ex + (z - az) * ez) / (ex * ex + ez * ez || 1)));
+          m = Math.min(m, Math.hypot(x - ax - ex * s, z - az - ez * s));
+        }
+        return m;
+      };
+      const bm = [[-130, 50], [10, 50], [10, 128], [-130, 128]].map(W2), mx = bm.map((p) => p[0]), mz = bm.map((p) => p[1]);
+      const mi0 = Math.max(1, Math.floor((Math.min(...mx) - x0) / dx)), mi1 = Math.min(nx - 2, Math.ceil((Math.max(...mx) - x0) / dx));
+      const mj0 = Math.max(1, Math.floor((Math.min(...mz) - z0) / dz)), mj1 = Math.min(nz - 2, Math.ceil((Math.max(...mz) - z0) / dz));
+      for (let j = mj0; j <= mj1; j++) for (let i = mi0; i <= mi1; i++) {
+        const [lx, lz] = F.l(x0 + i * dx, z0 + j * dz);
+        if (lz < 55 || lx > 0 || inPoly(lx, lz, OUT) || segD(lx, lz) > 16) continue;
+        cells.push(j * nx + i);
+      }
+      for (let it = 0; it < 400; it++) for (const k of cells) {
+        const v = (Hh[k - 1] + Hh[k + 1] + Hh[k - nx] + Hh[k + nx]) / 4;
+        Hh[k] += 1.7 * (v - Hh[k]);
+      }
+    }
     T.flattenPoly(FIELD_RING.map(W2), Y0, 0.01); // clears the footprint cache
   }
   const ter = (x, z) => { if (!T) return -0.6; const [X, Z] = F.w(x, z); return T.heightAt(X, Z) - Y0; };

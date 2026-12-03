@@ -5,14 +5,16 @@
 // plaza / plaque / fountain / grave / gateway positions measured by hand on the same rasters (docs/hifi/g1-core-memorial-mall.md).
 // Photos: tour-Hello_Walk.jpg (looking east from the west plaza), Flickr/Commons set in reference/hifi/memorial-mall/.
 // v2 (reference/hifi-v2/exteriors/memorial-mall/style-sheet.md): flush bronze diamond inlays in scored concrete borders, Class of 1897
-// rock-faced limestone gateway at the State Street frontage, John Purdue's granite ledger with swag-chain bollards, curbed mulch
+// rock-faced limestone gateway at the State Street frontage, John Purdue's round-topped headstone and bronze plaque with swag-chain bollards, curbed mulch
 // beds with clipped box hedges instead of the grass-textured hedge pillows, flush edging on the OSM garden beds.
-import { CircleGeometry, ConeGeometry, CylinderGeometry, Group, IcosahedronGeometry, LatheGeometry, Mesh, MeshBasicMaterial, MeshStandardMaterial, PlaneGeometry, SphereGeometry, BoxGeometry, Vector2, DoubleSide } from 'three';
+import { CircleGeometry, ConeGeometry, CylinderGeometry, Group, LatheGeometry, Mesh, MeshBasicMaterial, MeshStandardMaterial, PlaneGeometry, SphereGeometry, BoxGeometry, Vector2, DoubleSide, CanvasTexture, SRGBColorSpace, Shape, ExtrudeGeometry } from 'three';
 import { buildWalkTrees } from '../env/trees.js';
 import { fillPoly, ribbon, std, tex, rng, inPoly, distPath } from './lib/common.js';
 import { Bin, upTri, offsetLine, band, arcBand, oBox, cylWall, instances, mergeParts, T, circlePoly, triCount, rockShaft, roundCap, rockBlock, catenary, diamondRing } from './lib/g1-core-mm-geo.js';
 import data from './data/mall.json';
 import measure from './data/memorial-mall-measure.json';
+import { plantMeshes, VARIETY } from './lib/alt-dorms-sw-mall-plants.js';
+import { drape } from './lib/alt-dorms-sw-mall-drape.js';
 
 const BOX = [-110, 70, 120, 400]; // x0 x1 z0 z1 of the area drawn (park plus its frontage walks and the drive)
 const inBox = (x, z, pad = 0) => x > BOX[0] - pad && x < BOX[1] + pad && z > BOX[2] - pad && z < BOX[3] + pad;
@@ -40,8 +42,35 @@ const FLAG = { x: -47.6, z: 230.6 };                                   // flagpo
 const HEDGES = [[-50.5, -46.6, 243.3, 249.6], [-50.5, -46.6, 253.7, 257.7]]; // clipped hedge masses flanking Hello Walk at the west plaza (inner faces ~1 m off the walk edge, mulch between)
 const GA = [12 * D2R, 40 * D2R];                                       // gateway: inner / outer pillar angles off the circle's west axis (m: Commons photo, equal apparent pillar heights => concentric walls)
 const FAR = 250, C = [-20, 258];
+// Bronze plaque in front of John Purdue's headstone (Commons photo John_purdue_grave.jpg): cast bronze, raised gold border and
+// lettering. Only the title and the dedication date are legible at game distance; the two body paragraphs are drawn as lines.
+let plaqueT = null;
+function plaqueTex() {
+  if (plaqueT) return plaqueT;
+  const W = 512, H = 400, cv = document.createElement('canvas'); cv.width = W; cv.height = H;
+  const g = cv.getContext('2d');
+  const gr = g.createLinearGradient(0, 0, W, H); gr.addColorStop(0, '#4a3520'); gr.addColorStop(0.5, '#5c4127'); gr.addColorStop(1, '#3e2b19');
+  g.fillStyle = gr; g.fillRect(0, 0, W, H);
+  g.strokeStyle = '#b8955a'; g.lineWidth = 10; g.strokeRect(14, 14, W - 28, H - 28); g.lineWidth = 3; g.strokeRect(30, 30, W - 60, H - 60);
+  g.fillStyle = '#c9a868'; g.textAlign = 'center';
+  g.font = 'bold 34px Georgia, serif'; g.fillText('Class of 1946 Memorial Gifts', W / 2, 74);
+  const lines = (y0, n) => { g.fillStyle = 'rgba(201,168,104,0.72)'; for (let i = 0; i < n; i++) { const w = i === n - 1 ? 250 : 420; g.fillRect(W / 2 - 210, y0 + i * 21, w, 8); } };
+  lines(96, 5);                                              // "To John Purdue - a man of vision ..." (photo)
+  g.fillStyle = '#c9a868'; g.font = 'bold 30px Georgia, serif'; g.fillText('Dedicated April 26, 1997', W / 2, 228);
+  lines(248, 6);                                             // Class of 1946 WWII scholarship text
+  plaqueT = new CanvasTexture(cv); plaqueT.colorSpace = SRGBColorSpace; plaqueT.anisotropy = 4;
+  return plaqueT;
+}
+// Round-topped slab outline: w wide, straight sides to hs, elliptical crown of rise ra.
+function arch(w, hs, ra) {
+  const s = new Shape(); s.moveTo(-w / 2, 0); s.lineTo(w / 2, 0); s.lineTo(w / 2, hs);
+  s.absellipse(0, hs, w / 2, ra, 0, Math.PI, false); s.lineTo(-w / 2, 0); return s;
+}
 
 export async function build(G, zone) {
+  // In the game the mall is draped onto the terrain (lib/alt-dorms-sw-mall-drape.js) and returned terrainAware; the shot harness
+  // has no terrain, so everything stays on y = 0 there.
+  const TER = G && G.terrain && !G.terrain.flat && G.terrain.heightAt ? G.terrain : null, hAt = (x, z) => (TER ? TER.heightAt(x, z) : 0);
   const POFF = (f) => ({ polygonOffset: true, polygonOffsetFactor: f, polygonOffsetUnits: f });
   const T_ = (p, o = {}) => tex('hifi/memorial-mall/' + p, o);
   const g97T = T_('gate-1897.jpg');
@@ -67,16 +96,19 @@ export async function build(G, zone) {
     gold: std({ color: 0xd4a84a, roughness: 0.3, metalness: 0.9 }),
     flags: std({ map: T_('flags.jpg'), roughness: 0.8 }),
     water: std({ color: 0x40545a, roughness: 0.08, metalness: 0.3, ...POFF(-2) }),
-    hedge: std({ map: tex('walk/leaves-albedo.jpg'), color: 0x587f3c, roughness: 0.95 }), // clipped boxwood: darker, denser than lawn
+    hedge: std({ map: tex('walk/leaves-albedo.jpg'), color: 0x86b052, roughness: 0.95 }), // clipped boxwood: darker, denser than lawn
     // v2
     groove: std({ color: 0x6a645a, roughness: 1, ...POFF(-7) }),                                         // saw-cut scoring lines
     edge: std({ map: T_('slab.jpg'), color: 0xc4beaf, roughness: 0.9, ...POFF(-3) }),                    // flush bed edging strips
     rock: std({ map: T_('limestone.jpg'), color: 0xdcd3bf, roughness: 0.96 }),                           // rock-faced Indiana limestone
     mortar: std({ color: 0x8c8679, roughness: 1 }),
-    carve: std({ map: g97T, roughness: 0.85 }),                                                          // carved "97" panel
+    carve: std({ map: g97T, color: 0xb9b9b4, roughness: 0.9 }),                                                         // carved "97" panel
     tablet: std({ map: g97T, roughness: 0.38, metalness: 0.6 }),                                         // bronze class tablet
-    granite: std({ map: T_('grave-ledger.jpg'), color: 0xf2f2f2, roughness: 0.32, metalness: 0.04 }),   // polished ledger top
-    granD: std({ map: T_('limestone.jpg'), color: 0x989b9d, roughness: 0.55 }),                          // ledger plinth
+    stone: std({ map: T_('limestone.jpg'), color: 0xd8d9d6, roughness: 0.95 }),                           // weathered 1876 headstone
+    plaque: std({ map: plaqueTex(), roughness: 0.42, metalness: 0.55 }),                                  // Class of 1946 bronze plaque
+    rockG: std({ map: T_('limestone.jpg'), color: 0xc4c3bc, roughness: 0.97 }),                          // gate: weathered grey rock face (photo 04)
+    limeG: std({ map: T_('limestone.jpg'), color: 0xcdccc5, roughness: 0.93 }),                          // gate: grey sawn caps / plinths
+    rockW: std({ map: T_('limestone.jpg'), color: 0xfff9ea, roughness: 0.97 }),                                                                               // east gateway: cream-white weathered shafts (photo 01)
   };
   const glassM = new MeshStandardMaterial({ color: 0xfff4dc, emissive: 0xffd9a0, emissiveIntensity: 0.55, roughness: 0.3 });
   const FLAT = ['lawn', 'mulch', 'slab', 'road', 'paint', 'pgrey', 'ptan', 'plaza', 'frame', 'bronze', 'water', 'groove', 'edge'];
@@ -153,27 +185,29 @@ export async function build(G, zone) {
   arcBand(B.plaza.buf, PLAQUES[1].x, PLAQUES[1].z, 0, 2.1, 0, Math.PI * 2, 0.083, 1 / 3.1, 24);    // Hello Walk round widening at the plaque (m: r 2.1)
 
   // ---------------- flower crescents: free arcs of the ring (no walk crossing) -> mulch + instanced bedding plants ----------------
-  const flowers = [], foliage = [], cannas = [];
-  const beds = (cx, cz, r0, r1, aFrom, aTo, gate) => {
+  const flowers = [], foliage = [], cannas = [], noGrass = [];   // noGrass: bed / plaza polygons the world's grass tufts stay off
+  const rectNG = (x0, x1, z0, z1) => noGrass.push([[x0, z0], [x1, z0], [x1, z1], [x0, z1]]);
+  const beds = (cx, cz, r0, r1, aFrom, aTo, gate, pal = [VARIETY.pink, VARIETY.mix]) => {
     const step = 2 * D2R, free = [];
     for (let a = aFrom; a < aTo - 1e-6; a += step) { const am = a + step / 2; free.push([r0 + 0.2, (r0 + r1) / 2, r1 - 0.1].every((r) => { const x = cx + Math.cos(am) * r, z = cz + Math.sin(am) * r; return !nearWalk(x, z, 0.25) && !nearRoad(x, z, 0.5); })); }
     const out = []; let s = -1;
     for (let i = 0; i <= free.length; i++) { if (i < free.length && free[i]) { if (s < 0) s = i; } else if (s >= 0) { if (i - s >= 3) out.push([aFrom + s * step, aFrom + i * step]); s = -1; } }
     for (const [a0, a1] of out) {
       arcBand(B.mulch.buf, cx, cz, r0, r1, a0, a1, 0.06, 0.5);
-      const n = Math.round(((a1 - a0) * (r0 + r1) / 2) * (r1 - r0) * 16);
+      { const k = Math.max(2, Math.ceil((a1 - a0) / (6 * D2R))), P = []; for (let i = 0; i <= k; i++) { const a = a0 + (a1 - a0) * i / k; P.push([cx + Math.cos(a) * (r1 + 0.1), cz + Math.sin(a) * (r1 + 0.1)]); } for (let i = k; i >= 0; i--) { const a = a0 + (a1 - a0) * i / k; P.push([cx + Math.cos(a) * (r0 - 0.05), cz + Math.sin(a) * (r0 - 0.05)]); } noGrass.push(P); }
+      const n = Math.round(((a1 - a0) * (r0 + r1) / 2) * (r1 - r0) * 6.5);
       for (let i = 0; i < n; i++) {
         const a = a0 + rr() * (a1 - a0), r = r0 + 0.15 + rr() * (r1 - r0 - 0.3), x = cx + Math.cos(a) * r, z = cz + Math.sin(a) * r;
         if (HEDGES.some(([hx0, hx1, hz0, hz1]) => x > hx0 - 0.9 && x < hx1 + 0.9 && z > hz0 - 0.9 && z < hz1 + 0.9)) continue; // the hedges own the crescent ends at Hello Walk
-        if (r > r1 - 0.7 && rr() < 0.3) foliage.push({ x, z, y: 0.1, yaw: rr() * 6, s: [0.2 + rr() * 0.08, 0.26, 0.2 + rr() * 0.08], col: rr() < 0.6 ? 0x4a2a44 : 0x5a3450 });
-        else flowers.push({ x, z, y: 0.08, yaw: rr() * 6, s: [0.12 + rr() * 0.05, 0.1 + rr() * 0.04, 0.12 + rr() * 0.05], col: [0xe0457a, 0xf0609a, 0xd8304a, 0xe6dede, 0xf07850, 0xc83c70][(rr() * 6) | 0] });
+        if (gate && r > r1 - 0.7 && rr() < 0.3) foliage.push({ x, z, y: 0.06, yaw: rr() * 6, s: [0.3 + rr() * 0.08, 0.3, 0.3 + rr() * 0.08], v: VARIETY.caladium });
+        else { const sc = 0.26 + rr() * 0.1; flowers.push({ x, z, y: 0.06, yaw: rr() * 6, s: [sc, 0.15 + rr() * 0.05, sc * (0.85 + rr() * 0.3)], v: pal[(rr() * pal.length) | 0], col: [0xffffff, 0xeeeeee, 0xdddddd][(rr() * 3) | 0] }); }
       }
-      if (gate) for (let a = a0 + 0.12; a < a1 - 0.05; a += 0.16) cannas.push({ x: cx + Math.cos(a) * (r1 - 0.45), z: cz + Math.sin(a) * (r1 - 0.45), yaw: rr() * 6, s: 0.8 + rr() * 0.4 });
+      if (gate) for (let a = a0 + 0.12; a < a1 - 0.05; a += 0.3) cannas.push({ x: cx + Math.cos(a) * (r1 - 0.45), z: cz + Math.sin(a) * (r1 - 0.45), yaw: rr() * 6, s: 0.8 + rr() * 0.4 });
     }
     return out;
   };
-  const wBeds = beds(WP.x, WP.z, WP.ring, WP.bed, -90 * D2R, 90 * D2R, false);
-  const eBeds = beds(EC.x, EC.z, EC.r, EC.bed, 0, Math.PI * 2, true);
+  const wBeds = beds(WP.x, WP.z, WP.ring, WP.bed, -90 * D2R, 90 * D2R, false, [VARIETY.pink, VARIETY.pink, VARIETY.mix]);
+  const eBeds = beds(EC.x, EC.z, EC.r, EC.bed, 0, Math.PI * 2, true, [VARIETY.orange, VARIETY.orange, VARIETY.mix]); // photo 01: orange / red with white-lilac and caladium
   // curbed mulch beds with low clipped box hedges flanking Hello Walk (v2: replaces the grass-textured hedge pillows, which read as
   // dirt mounds). Bed = hedge mass + 0.5 / 0.4 m, ringed by a 0.12 m concrete curb 8 cm proud of the lawn; the hedge (0.82 m, clipped
   // in ~1.2 m plant sections with a chamfered top) is set back 0.75 m on the walk side for a strip of bedding flowers.
@@ -195,17 +229,17 @@ export async function build(G, zone) {
       B.hedge.buf.q(P(-cw, -cd, y0), P(-cw, cd, y0), P(-cw + 0.06, cd - 0.06, y1), P(-cw + 0.06, -cd + 0.06, y1), 0.9, 0.9);
     }
   };
-  const bedFlowers = (x0, x1, z0, z1, dens, tall) => {
-    const n = Math.round((x1 - x0) * (z1 - z0) * dens);
+  const bedFlowers = (x0, x1, z0, z1, dens, tall, pal = [VARIETY.pink, VARIETY.mix]) => {
+    const n = Math.round((x1 - x0) * (z1 - z0) * dens * 0.36);
     for (let i = 0; i < n; i++) {
       const x = x0 + rr() * (x1 - x0), z = z0 + rr() * (z1 - z0);
-      if (tall && rr() < 0.18) foliage.push({ x, z, y: 0.1, yaw: rr() * 6, s: [0.18 + rr() * 0.06, 0.24, 0.18 + rr() * 0.06], col: rr() < 0.6 ? 0x4a2a44 : 0x5a3450 });
-      else flowers.push({ x, z, y: 0.09, yaw: rr() * 6, s: [0.11 + rr() * 0.05, 0.09 + rr() * 0.04, 0.11 + rr() * 0.05], col: [0xe0457a, 0xf0609a, 0xb04ab8, 0xe6dede, 0xf07850, 0xc83c70][(rr() * 6) | 0] });
+      if (tall && rr() < 0.1) foliage.push({ x, z, y: 0.08, yaw: rr() * 6, s: [0.26, 0.26, 0.26], v: VARIETY.caladium });
+      else { const sc = 0.24 + rr() * 0.08; flowers.push({ x, z, y: 0.08, yaw: rr() * 6, s: [sc, 0.14 + rr() * 0.04, sc * (0.85 + rr() * 0.3)], v: pal[(rr() * pal.length) | 0], col: [0xffffff, 0xeeeeee, 0xdddddd][(rr() * 3) | 0] }); }
     }
   };
   HEDGES.forEach(([x0, x1, z0, z1], k) => {
     const north = z1 < HW_Z, bx0 = x0 - 0.5, bx1 = x1 + 0.5, bz0 = z0 - 0.4, bz1 = z1 + 0.4, cw = 0.12;
-    fillPoly(B.mulch.buf, [[bx0, bz0], [bx1, bz0], [bx1, bz1], [bx0, bz1]], 0.062, 0.5);
+    fillPoly(B.mulch.buf, [[bx0, bz0], [bx1, bz0], [bx1, bz1], [bx0, bz1]], 0.062, 0.5); rectNG(bx0 - 0.1, bx1 + 0.1, bz0 - 0.1, bz1 + 0.1);
     curbRect(B.curb, bx0, bx1, bz0, bz1, cw, 0.11);
     const hx0 = bx0 + cw + 0.3, hx1 = bx1 - cw - 0.3, hz0 = north ? bz0 + cw + 0.3 : bz0 + cw + 0.75, hz1 = north ? bz1 - cw - 0.75 : bz1 - cw - 0.3;
     clipped(hx0, hx1, hz0, hz1, 0.82, 9 + k);
@@ -237,53 +271,54 @@ export async function build(G, zone) {
     fillPoly(B.pgrey.buf, [[gx - 1.65, 335.0], [gx + 1.65, 335.0], [gx + 1.65, 338.05], [gx - 1.65, 338.05]], 0.0735, 0.66); // cobble apron through the gate
     band(B.frame.buf, [[gx - 1.66, gz], [gx + 1.66, gz]], 0.44, 0.075, (a, f) => [a / 3.1, f * 0.14]);                              // limestone-coloured threshold strip
     for (const sd of [-1, 1]) {
-      // main pier
+      // main pier (photo 04): weathered grey rock-faced shaft on a low sawn plinth, plain sawn block cap, recessed panel with the carved
+      // "97" and a small bronze tablet on the street (+z) face
       const px = gx + sd * pier, pz = gz, PR = 0.37; // PR: recess plane (3 cm behind the 0.4 m face)
-      solids.push(oBox(B.lime.buf, px, 0, pz, 0.96, 0.25, 0.96, 0, 0.8));
+      solids.push(oBox(B.limeG.buf, px, 0, pz, 0.94, 0.2, 0.94, 0, 0.8));
       const inPanel = (f, u0, u1, ya, yb) => f === 1 && u0 > -0.221 && u1 < 0.221 && ya > 0.979 && yb < 1.861;
-      rockShaft(B.rock.buf, px, pz, 0.4, 0.25, 1.9, { cols: [-0.4, -0.31, -0.22, 0, 0.22, 0.31, 0.4], rows: [0.25, 0.44, 0.62, 0.8, 0.98, 1.24, 1.5, 1.68, 1.86, 1.9], joints: [0.62, 1.24], amp: 0.026, seed: 3 + sd, hole: inPanel });
+      rockShaft(B.rockG.buf, px, pz, 0.4, 0.2, 2.0, { cols: [-0.4, -0.31, -0.22, 0, 0.22, 0.31, 0.4], rows: [0.2, 0.44, 0.62, 0.8, 0.98, 1.24, 1.5, 1.68, 1.86, 2.0], joints: [0.62, 1.24, 1.86], amp: 0.03, seed: 3 + sd, hole: inPanel });
       const F = (dx, y, k = PR) => [px + dx, y, pz + k];
-      B.lime.buf.q(F(-0.22, 1.5), F(0.22, 1.5), F(0.22, 1.86), F(-0.22, 1.86), 0.8, 0.8);                                         // plain upper recess
+      B.limeG.buf.q(F(-0.22, 1.5), F(0.22, 1.5), F(0.22, 1.86), F(-0.22, 1.86), 0.8, 0.8);                                         // plain upper recess
       B.carve.buf.q(F(-0.22, 0.98), F(0.22, 0.98), F(0.22, 1.5), F(-0.22, 1.5), 1, 1, [[0, 0], [0.5, 0], [0.5, 1], [0, 1]]);      // carved "97"
       B.tablet.buf.q(F(-0.17, 1.59, PR + 0.006), F(0.17, 1.59, PR + 0.006), F(0.17, 1.77, PR + 0.006), F(-0.17, 1.77, PR + 0.006), 1, 1, [[0.5, 0.5], [1, 0.5], [1, 1], [0.5, 1]]);
       for (const [a, b] of [[F(-0.17, 1.59, PR), F(0.17, 1.59, PR)], [F(0.17, 1.77, PR), F(-0.17, 1.77, PR)]]) B.tablet.buf.q(a, b, [b[0], b[1], b[2] + 0.006], [a[0], a[1], a[2] + 0.006], 1, 1, [[0.6, 0.05], [0.9, 0.05], [0.9, 0.1], [0.6, 0.1]]);
-      B.lime.buf.q(F(-0.22, 0.98), F(-0.22, 0.98, 0.4), F(-0.22, 1.86, 0.4), F(-0.22, 1.86), 0.8, 0.8); B.lime.buf.q(F(0.22, 0.98, 0.4), F(0.22, 0.98), F(0.22, 1.86), F(0.22, 1.86, 0.4), 0.8, 0.8); // reveals
-      B.lime.buf.q(F(-0.22, 0.98), F(0.22, 0.98), F(0.22, 0.98, 0.4), F(-0.22, 0.98, 0.4), 0.8, 0.8); B.lime.buf.q(F(-0.22, 1.86, 0.4), F(0.22, 1.86, 0.4), F(0.22, 1.86), F(-0.22, 1.86), 0.8, 0.8);
-      oBox(B.lime.buf, px, 1.9, pz, 0.94, 0.12, 0.94, 0, 0.8);                    // sawn cornice
-      oBox(B.lime.buf, px, 1.86, pz, 0.86, 0.04, 0.86, 0, 0.8, false);            // bed moulding under it
-      B.lime.add(roundCap(20, 6), T(px, 2.02, pz, 0, 0, 0, 0.47, 0.18, 0.47));    // pillow cap -> 2.20 m
-      // terminal pier
+      B.limeG.buf.q(F(-0.22, 0.98), F(-0.22, 0.98, 0.4), F(-0.22, 1.86, 0.4), F(-0.22, 1.86), 0.8, 0.8); B.limeG.buf.q(F(0.22, 0.98, 0.4), F(0.22, 0.98), F(0.22, 1.86), F(0.22, 1.86, 0.4), 0.8, 0.8); // reveals
+      B.limeG.buf.q(F(-0.22, 0.98), F(0.22, 0.98), F(0.22, 0.98, 0.4), F(-0.22, 0.98, 0.4), 0.8, 0.8); B.limeG.buf.q(F(-0.22, 1.86, 0.4), F(0.22, 1.86, 0.4), F(0.22, 1.86), F(-0.22, 1.86), 0.8, 0.8);
+      oBox(B.limeG.buf, px, 2.0, pz, 0.9, 0.24, 0.9, 0, 0.8);                    // plain block cap -> 2.24 m
+      oBox(B.limeG.buf, px, 2.24, pz, 0.8, 0.03, 0.8, 0, 0.8);                   // eased top
+      // terminal pier: lower, same build, block cap -> 1.68 m
       const tx = gx + sd * term;
-      solids.push(oBox(B.lime.buf, tx, 0, pz, 0.78, 0.2, 0.78, 0, 0.8));
-      rockShaft(B.rock.buf, tx, pz, 0.32, 0.2, 1.27, { rows: [0.2, 0.46, 0.72, 1.0, 1.27], joints: [0.72], amp: 0.022, seed: 7 + sd });
-      oBox(B.lime.buf, tx, 1.27, pz, 0.76, 0.09, 0.76, 0, 0.8);
-      B.lime.add(roundCap(16, 5), T(tx, 1.36, pz, 0, 0, 0, 0.38, 0.14, 0.38));    // -> 1.50 m
-      // wing wall: mortar core, three rough courses of pitched blocks, sawn coping
-      const w0 = gx + sd * (pier + 0.4), w1 = gx + sd * (term - 0.32), wx0 = Math.min(w0, w1), wx1 = Math.max(w0, w1), wc = (wx0 + wx1) / 2, wl = wx1 - wx0;
-      oBox(B.mortar.buf, wc, 0, pz, wl, 0.78, 0.4, 0, 1, false);
-      for (let c = 0; c < 3; c++) {
-        const y0 = c * 0.26, y1 = y0 + 0.26; let a = wx0;
-        while (a < wx1 - 0.01) { let L = (a === wx0 && c % 2 ? 0.25 : 0.45) + rg() * 0.4; if (wx1 - a - L < 0.3) L = wx1 - a; rockBlock(B.rock.buf, a + L / 2, pz, L - 0.015, 0.44, y0 + 0.008, y1 - 0.008, 0, c * 31 + a * 7 + sd, 0.022); a += L; }
+      solids.push(oBox(B.limeG.buf, tx, 0, pz, 0.78, 0.18, 0.78, 0, 0.8));
+      rockShaft(B.rockG.buf, tx, pz, 0.34, 0.18, 1.46, { rows: [0.18, 0.46, 0.74, 1.0, 1.24, 1.46], joints: [0.74], amp: 0.028, seed: 7 + sd });
+      oBox(B.limeG.buf, tx, 1.46, pz, 0.8, 0.2, 0.8, 0, 0.8);
+      oBox(B.limeG.buf, tx, 1.66, pz, 0.7, 0.025, 0.7, 0, 0.8);
+      // wing wall: low (0.64 m) mortar core, two rough courses of pitched grey blocks, thin sawn coping
+      const w0 = gx + sd * (pier + 0.4), w1 = gx + sd * (term - 0.34), wx0 = Math.min(w0, w1), wx1 = Math.max(w0, w1), wc = (wx0 + wx1) / 2, wl = wx1 - wx0;
+      oBox(B.mortar.buf, wc, 0, pz, wl, 0.56, 0.4, 0, 1, false);
+      for (let c = 0; c < 2; c++) {
+        const y0 = c * 0.28, y1 = y0 + 0.28; let a = wx0;
+        while (a < wx1 - 0.01) { let L = (a === wx0 && c % 2 ? 0.25 : 0.45) + rg() * 0.45; if (wx1 - a - L < 0.3) L = wx1 - a; rockBlock(B.rockG.buf, a + L / 2, pz, L - 0.015, 0.44, y0 + 0.008, y1 - 0.008, 0, c * 31 + a * 7 + sd, 0.024); a += L; }
       }
-      oBox(B.lime.buf, wc, 0.78, pz, wl, 0.12, 0.52, 0, 0.8);
+      oBox(B.limeG.buf, wc, 0.56, pz, wl, 0.08, 0.5, 0, 0.8);
       solids.push([[wx0, pz - 0.27], [wx1, pz - 0.27], [wx1, pz + 0.27], [wx0, pz + 0.27]]);
-      // wrought-iron spearhead picket fence on the coping: end posts, two rails, 18 mm pickets at 125 mm with spear tips
-      const f0 = wx0 + 0.08, f1 = wx1 - 0.08;
-      for (const ex of [f0, f1]) { oBox(B.iron.buf, ex, 0.9, pz, 0.045, 1.02, 0.045); B.iron.buf.tri([ex - 0.035, 1.92, pz], [ex + 0.035, 1.92, pz], [ex, 2.0, pz], [0, 0], [1, 0], [0.5, 1]); B.iron.buf.tri([ex, 1.92, pz - 0.035], [ex, 1.92, pz + 0.035], [ex, 2.0, pz], [0, 0], [1, 0], [0.5, 1]); }
-      for (const y of [1.0, 1.72]) oBox(B.iron.buf, (f0 + f1) / 2, y, pz, f1 - f0, 0.035, 0.022);
+      // black spearhead picket fence on the lawn side BEHIND the wall (photo 04): posts, two rails, 16 mm pickets at 125 mm, top ~1.55 m
+      const fz = pz - 0.5, f0 = wx0 - 0.05, f1 = wx1 + 0.05, FT = 1.45;
+      for (const ex of [f0, f1]) { oBox(B.iron.buf, ex, 0.04, fz, 0.05, FT + 0.04, 0.05); B.iron.buf.tri([ex - 0.035, FT + 0.08, fz], [ex + 0.035, FT + 0.08, fz], [ex, FT + 0.16, fz], [0, 0], [1, 0], [0.5, 1]); B.iron.buf.tri([ex, FT + 0.08, fz - 0.035], [ex, FT + 0.08, fz + 0.035], [ex, FT + 0.16, fz], [0, 0], [1, 0], [0.5, 1]); }
+      for (const y of [0.14, FT - 0.12]) oBox(B.iron.buf, (f0 + f1) / 2, y, fz, f1 - f0, 0.03, 0.02);
       const np = Math.round((f1 - f0) / 0.125);
       for (let i = 1; i < np; i++) {
         const x = f0 + ((f1 - f0) * i) / np;
-        oBox(B.iron.buf, x, 0.9, pz, 0.018, 0.96, 0.018, 0, 1, false);
-        for (const [a, b] of [[[x - 0.028, 1.86, pz], [x + 0.028, 1.86, pz]], [[x, 1.86, pz - 0.028], [x, 1.86, pz + 0.028]]]) {
-          B.iron.buf.tri(a, b, [x, 1.97, pz], [0, 0], [1, 0], [0.5, 1]); B.iron.buf.tri(b, a, [x, 1.83, pz], [0, 0], [1, 0], [0.5, 1]); // spear lozenge
+        oBox(B.iron.buf, x, 0.04, fz, 0.016, FT - 0.04, 0.016, 0, 1, false);
+        for (const [a, b] of [[[x - 0.022, FT, fz], [x + 0.022, FT, fz]], [[x, FT, fz - 0.022], [x, FT, fz + 0.022]]]) {
+          B.iron.buf.tri(a, b, [x, FT + 0.09, fz], [0, 0], [1, 0], [0.5, 1]); B.iron.buf.tri(b, a, [x, FT - 0.03, fz], [0, 0], [1, 0], [0.5, 1]); // spear lozenge
         }
       }
+      solids.push([[f0, fz - 0.05], [f1, fz - 0.05], [f1, fz + 0.05], [f0, fz + 0.05]]);
       // flower bed between the wall and the State Street walk
       const bx0 = Math.min(gx + sd * (pier + 0.57), gx + sd * (term - 0.42)), bx1 = Math.max(gx + sd * (pier + 0.57), gx + sd * (term - 0.42)), bz0 = 336.75, bz1 = 337.98;
-      fillPoly(B.mulch.buf, [[bx0, bz0], [bx1, bz0], [bx1, bz1], [bx0, bz1]], 0.062, 0.5);
+      fillPoly(B.mulch.buf, [[bx0, bz0], [bx1, bz0], [bx1, bz1], [bx0, bz1]], 0.062, 0.5); rectNG(bx0 - 0.1, bx1 + 0.1, bz0 - 0.1, bz1 + 0.1);
       curbRect(B.curb, bx0, bx1, bz0, bz1, 0.1, 0.11);
-      bedFlowers(bx0 + 0.15, bx1 - 0.15, bz0 + 0.5, bz1 - 0.15, 22, true);
+      bedFlowers(bx0 + 0.15, bx1 - 0.15, bz0 + 0.2, bz1 - 0.15, 22, false, [VARIETY.pink]); // photo 04: pink impatiens
       for (let x = bx0 + 0.35; x < bx1 - 0.2; x += 0.55) cannas.push({ x, z: bz0 + 0.3, yaw: rg() * 6, s: 0.75 + rg() * 0.3 });
     }
   }
@@ -291,18 +326,17 @@ export async function build(G, zone) {
   // ---------------- limestone gateway: four pillars, low walls on the circle's west arc, iron fence ----------------
   for (const sd of [1, -1]) for (const ga of GA) {
     const a = Math.PI + sd * ga, x = EC.x + Math.cos(a) * EC.wall, z = EC.z + Math.sin(a) * EC.wall, yaw = -a;
-    oBox(B.lime.buf, x, 0, z, 0.98, 0.32, 0.98, yaw, 0.8);   // plinth
-    oBox(B.lime.buf, x, 0.32, z, 0.8, 1.78, 0.8, yaw, 0.8);  // rough-hewn shaft
-    oBox(B.lime.buf, x, 0.32, z, 0.86, 0.12, 0.86, yaw, 0.8); // base moulding
-    oBox(B.lime.buf, x, 2.04, z, 0.9, 0.08, 0.9, yaw, 0.8);   // necking
-    oBox(B.lime.buf, x, 2.12, z, 0.98, 0.16, 0.98, yaw, 0.8); // cornice
-    const c = Math.cos(a), s = Math.sin(a), ux = -s, uz = c, cap = 2.28, P0 = (u, v) => [x + ux * u + c * v, cap, z + uz * u + s * v];
-    B.lime.buf.tri(P0(-0.45, -0.45), P0(0.45, -0.45), [x, 2.5, z], [0, 0], [1, 0], [0.5, 0.5]); B.lime.buf.tri(P0(0.45, -0.45), P0(0.45, 0.45), [x, 2.5, z], [0, 0], [1, 0], [0.5, 0.5]); // low hipped cap
-    B.lime.buf.tri(P0(0.45, 0.45), P0(-0.45, 0.45), [x, 2.5, z], [0, 0], [1, 0], [0.5, 0.5]); B.lime.buf.tri(P0(-0.45, 0.45), P0(-0.45, -0.45), [x, 2.5, z], [0, 0], [1, 0], [0.5, 0.5]);
-    // carved class-year tablet + small bronze plate on the face toward the circle (m: Commons photo "97")
-    const fx = x - c * 0.405, fz = z - s * 0.405, F = (u, y, k = 0) => [fx + ux * u - c * k, y, fz + uz * u - s * k];
-    B.lime.buf.q(F(-0.22, 1.05), F(0.22, 1.05), F(0.22, 1.5), F(-0.22, 1.5), 0.4, 0.4);
-    B.plate.buf.q(F(-0.12, 1.66, 0.006), F(0.12, 1.66, 0.006), F(0.12, 1.8, 0.006), F(-0.12, 1.8, 0.006), 1, 1);
+    // photo 01: cream-white, heavily weathered rough-hewn shafts on a low plinth, plain block cap (no hipped top)
+    oBox(B.lime.buf, x, 0, z, 0.98, 0.3, 0.98, yaw, 0.8);   // plinth
+    const c = Math.cos(a), s = Math.sin(a), ux = -s, uz = c;
+    const R = (p) => { const dx = p[0] - x, dz = p[2] - z; return [x + dx * c - dz * s, p[1], z + dx * s + dz * c]; };
+    const rot = { tri: (A, Bq, Cq, u, v, w) => B.rockW.buf.tri(R(A), R(Bq), R(Cq), u, v, w) };
+    rockShaft(rot, x, z, 0.4, 0.3, 2.3, { cols: [-0.4, -0.27, -0.13, 0, 0.14, 0.28, 0.4], rows: [0.3, 0.52, 0.71, 0.95, 1.18, 1.36, 1.62, 1.85, 2.06, 2.3], joints: [1.18], amp: 0.045, seed: 11 + (sd > 0 ? 0 : 5) + ga * 10 });
+    oBox(B.rockW.buf, x, 2.3, z, 0.9, 0.2, 0.9, yaw, 0.8);   // plain block cap -> 2.50 m
+    oBox(B.rockW.buf, x, 2.5, z, 0.8, 0.03, 0.8, yaw, 0.8);
+    // small bronze class plate high on the face toward the circle (photo 01)
+    const fx = x - c * 0.455, fz = z - s * 0.455, F = (u, y, k = 0) => [fx + ux * u - c * k, y, fz + uz * u - s * k];
+    B.plate.buf.q(F(-0.13, 1.9, 0.006), F(0.13, 1.9, 0.006), F(0.13, 2.06, 0.006), F(-0.13, 2.06, 0.006), 1, 1);
     solids.push(oBox({ q() {} }, x, 0, z, 0.98, 1, 0.98, yaw));
   }
   for (const sd of [1, -1]) {
@@ -331,29 +365,27 @@ export async function build(G, zone) {
     B.water.add(new CircleGeometry(1.08, 20).rotateX(-Math.PI / 2), T(x, 1.47, z)); B.water.add(new CircleGeometry(0.5, 14).rotateX(-Math.PI / 2), T(x, 2.38, z));
     solids.push(circlePoly(x, z, pool + 0.05, 16));
   }
-  // ---------------- John Purdue's grave (v2): granite ledger in a curbed ivy bed, four iron bollards with swag chains ----------------
-  // Real grave: a raised, beveled light-grey granite ledger (~2.4 x 1.3 m, long axis N-S, inscription read from the mall side) on a
-  // low plinth, in a mulch / ivy bed edged with low limestone curbing, iron corner posts carrying draped black chains; paved loop round it.
+  // ---------------- John Purdue's grave: upright 1876 headstone in a curbed ground-cover bed, four iron bollards with swag chains ----------------
+  // Real grave (Commons John_purdue_grave.jpg): a weathered, round-topped white limestone/marble headstone on a low concrete base,
+  // facing the mall (east), with the Class of 1946 bronze plaque set flat in front of it and low evergreen ground cover round it;
+  // iron corner posts carry draped black chains and a paved loop runs round the bed.
   arcBand(B.plaza.buf, GRAVE.x, GRAVE.z, GRAVE.loop - 1.4, GRAVE.loop, 0, Math.PI * 2, 0.09, (a, f) => [a / 3, f * 0.5], 32);
   { const { x, z, bx, bz } = GRAVE, rg = rng(1876);
     arcBand(B.lawn.buf, x, z, 0, GRAVE.loop - 1.4, 0, Math.PI * 2, 0.066, 0.22, 24);
     curbRect(B.lime, x - bx, x + bx, z - bz, z + bz, 0.14, 0.16, 0.04);
-    fillPoly(B.mulch.buf, [[x - bx, z - bz], [x + bx, z - bz], [x + bx, z + bz], [x - bx, z + bz]], 0.085, 0.5);
-    for (let n = 0, k = 0; n < 90 && k < 600; k++) { // English ivy ground cover round the ledger
+    fillPoly(B.mulch.buf, [[x - bx, z - bz], [x + bx, z - bz], [x + bx, z + bz], [x - bx, z + bz]], 0.085, 0.5); rectNG(x - bx - 0.15, x + bx + 0.15, z - bz - 0.15, z + bz + 0.15);
+    for (let n = 0, k = 0; n < 90 && k < 600; k++) { // low juniper / ivy ground cover round the stone
       const ix = x + (rg() * 2 - 1) * (bx - 0.2), iz = z + (rg() * 2 - 1) * (bz - 0.2);
-      if (Math.abs(ix - x) < 0.82 && Math.abs(iz - z) < 1.37) continue; n++;
-      foliage.push({ x: ix, z: iz, y: 0.09, yaw: rg() * 6, s: [0.14 + rg() * 0.06, 0.05 + rg() * 0.03, 0.14 + rg() * 0.06], col: rg() < 0.55 ? 0x2f4a26 : 0x3a5a2c });
+      if (Math.abs(ix - x - 0.12) < 0.62 && Math.abs(iz - z) < 0.62) continue; n++;
+      foliage.push({ x: ix, z: iz, y: 0.085, yaw: rg() * 6, s: [0.22 + rg() * 0.08, 0.06 + rg() * 0.03, 0.22 + rg() * 0.08], v: VARIETY.ivy });
     }
-    oBox(B.granD.buf, x, 0.08, z, 1.5, 0.12, 2.6, 0, 0.8);                       // granite plinth
-    const X0 = x - 0.65, X1 = x + 0.65, Z0 = z - 1.2, Z1 = z + 1.2, x0 = x - 0.58, x1 = x + 0.58, z0 = z - 1.13, z1 = z + 1.13, ya = 0.2, yb = 0.3, yt = 0.36;
-    const m = [[0.006, 0.05], [0.06, 0.05], [0.06, 0.95], [0.006, 0.95]];        // sides / bevels sample the plain granite margin
-    const sides = [[[X0, Z0], [X1, Z0], [x1, z0], [x0, z0]], [[X1, Z0], [X1, Z1], [x1, z1], [x1, z0]], [[X1, Z1], [X0, Z1], [x0, z1], [x1, z1]], [[X0, Z1], [X0, Z0], [x0, z0], [x0, z1]]];
-    for (const [A, Bc, Cc, Dc] of sides) {
-      B.granite.buf.q([A[0], ya, A[1]], [Bc[0], ya, Bc[1]], [Bc[0], yb, Bc[1]], [A[0], yb, A[1]], 1, 1, m);   // vertical edge
-      B.granite.buf.q([A[0], yb, A[1]], [Bc[0], yb, Bc[1]], [Cc[0], yt, Cc[1]], [Dc[0], yt, Dc[1]], 1, 1, m); // bevel
-    }
-    const UV = (px, pz) => [(z1 - pz) / (z1 - z0), (x1 - px) / (x1 - x0)];        // read from the east (mall side): text runs north, top to the west
-    B.granite.buf.q([x0, yt, z0], [x1, yt, z0], [x1, yt, z1], [x0, yt, z1], 1, 1, [UV(x0, z0), UV(x1, z0), UV(x1, z1), UV(x0, z1)]);
+    oBox(B.curb.buf, x + 0.12, 0.06, z, 1.0, 0.09, 1.05, 0, 0.8);                    // concrete base
+    B.stone.add(new ExtrudeGeometry(arch(0.62, 0.64, 0.28), { depth: 0.26, bevelEnabled: false, curveSegments: 10 }).translate(0, 0, -0.13).rotateY(Math.PI / 2), T(x - 0.18, 0.15, z));
+    B.stone.add(new ExtrudeGeometry(arch(0.5, 0.58, 0.23), { depth: 0.025, bevelEnabled: false, curveSegments: 10 }).translate(0, 0.03, 0.13).rotateY(Math.PI / 2), T(x - 0.18, 0.15, z)); // sunk inscription panel
+    { const X0 = x + 0.2, X1 = x + 0.56, Z0 = z - 0.29, Z1 = z + 0.29, y = 0.156;  // bronze plaque, read from the east (mall side)
+      const U = (px, pz) => [(Z1 - pz) / (Z1 - Z0), (X1 - px) / (X1 - X0)];
+      B.plaque.buf.q([X0, y, Z0], [X1, y, Z0], [X1, y, Z1], [X0, y, Z1], 1, 1, [U(X0, Z0), U(X1, Z0), U(X1, Z1), U(X0, Z1)]);
+      oBox(B.bronze.buf, (X0 + X1) / 2, 0.105, z, X1 - X0 + 0.04, 0.05, Z1 - Z0 + 0.04, 0, 1, false); }
     const cx = bx + 0.07, cz = bz + 0.07, posts = [[x - cx, z - cz], [x + cx, z - cz], [x + cx, z + cz], [x - cx, z + cz]];
     for (const [px, pz] of posts) {
       oBox(B.iron.buf, px, 0.05, pz, 0.09, 0.75, 0.09, 0, 1, false);
@@ -463,10 +495,10 @@ export async function build(G, zone) {
   for (const [x, z, yaw] of benchAt) { const c = Math.cos(yaw), s = Math.sin(yaw), P = (u, v) => [x + u * c + v * s, z - u * s + v * c]; solids.push([P(-0.92, -0.32), P(0.92, -0.32), P(0.92, 0.28), P(-0.92, 0.28)]); }
 
   // ---------------- lawn polish: mown tone patches ----------------
-  const patchG = new Bin(std({ color: 0x4f7a2c, roughness: 1, transparent: true, opacity: 0.2, depthWrite: false, ...POFF(-2) }), { cast: false });
-  const patchT = new Bin(std({ color: 0xa89a58, roughness: 1, transparent: true, opacity: 0.16, depthWrite: false, ...POFF(-2) }), { cast: false });
+  const patchG = new Bin(std({ color: 0x4f7a2c, roughness: 1, transparent: true, opacity: 0.11, depthWrite: false, ...POFF(-2) }), { cast: false });
+  const patchT = new Bin(std({ color: 0xa89a58, roughness: 1, transparent: true, opacity: 0.09, depthWrite: false, ...POFF(-2) }), { cast: false });
   const rp = rng(41);
-  for (let n = 0, k = 0; n < 80 && k < 2000; k++) {
+  for (let n = 0, k = 0; n < 36 && k < 2000; k++) {
     const x = BOX[0] + rp() * (BOX[1] - BOX[0]), z = BOX[2] + rp() * (BOX[3] - BOX[2]); if (!inPoly(x, z, data.park)) continue;
     const r = 3 + rp() * 9, sx = 0.6 + rp() * 0.8, a0 = rp() * 3.14, Bn = rp() < 0.7 ? patchG : patchT, N = 12; n++;
     for (let i = 0; i < N; i++) { const t0 = (i / N) * 6.2832, t1 = ((i + 1) / N) * 6.2832, P = (t) => [x + Math.cos(t + a0) * r * sx, 0.036, z + Math.sin(t + a0) * r]; upTri(Bn.buf, [x, 0.036, z], P(t1), P(t0), [0, 0], [1, 0], [0, 1]); }
@@ -483,9 +515,9 @@ export async function build(G, zone) {
   const treePts = osm.filter((t) => !nearWalk(t.x, t.z, 0.4) && Math.hypot(t.x - FOUNTAIN.x, t.z - FOUNTAIN.z) > FOUNTAIN.pool + 0.8 && Math.hypot(t.x - FLAG.x, t.z - FLAG.z) > 1.5 && Math.hypot(t.x - GRAVE.x, t.z - GRAVE.z) > GRAVE.loop + 0.6 && !inGate(t.x, t.z, 1)).map((t) => {
     // Hello Walk is lined by small upright Callery pears (m: tour photo + OSM/canopy pairs at x -42.4 and x 0.5): snap them symmetric at
     // +-6.1 m off the walk centre, ~6.9 m tall; sx asks the shared tree system for a narrow oval crown (ignored if unsupported)
-    if (Math.abs(t.z - HW_Z) < 9 && t.x > -50 && t.x < 3) return { x: t.x, z: HW_Z + Math.sign(t.z - HW_Z) * 6.1, sp: 'pear', scale: 0.78, sx: 0.62 };
+    if (Math.abs(t.z - HW_Z) < 9 && t.x > -50 && t.x < 3) return { x: t.x, z: HW_Z + Math.sign(t.z - HW_Z) * 6.1, y: hAt(t.x, HW_Z + Math.sign(t.z - HW_Z) * 6.1), sp: 'pear', scale: 0.78, sx: 0.62 };
     const sp = t.r && t.r < 3.6 && t.h < 10.5 ? 'pear' : t.r > 7 ? 'oak' : hash(t.x, t.z) < 0.5 ? 'maple' : hash(t.z, t.x) < 0.6 ? 'linden' : 'oak';
-    return { x: t.x, z: t.z, sp, scale: t.h ? Math.max(0.6, Math.min(1.5, t.h / TOP[sp])) : undefined };
+    return { x: t.x, z: t.z, y: hAt(t.x, t.z), sp, scale: t.h ? Math.max(0.6, Math.min(1.5, t.h / TOP[sp])) : undefined };
   });
   const trees = buildWalkTrees({ trees: treePts });
   for (const t of treePts) solids.push(box4(t.x, t.z, 0.3 * (t.scale || 1) + 0.15));
@@ -503,17 +535,16 @@ export async function build(G, zone) {
   const near3 = new Group(), far3 = new Group(); near3.name = 'mm-near'; far3.name = 'mm-far';
   for (const b of [patchG, patchT, ...Object.values(B)]) { const m = b.mesh(); if (m) near3.add(m); }
   near3.add(instances(lampIron, M.iron, lampList), instances(lampGlass, glassM, lampList, { cast: false }), instances(benchG, M.iron, benchList));
-  const plantM = new MeshStandardMaterial({ roughness: 0.85 });
-  if (flowers.length) near3.add(instances(new IcosahedronGeometry(1, 0), plantM, flowers.concat(foliage), { cast: false, color: true }));
-  if (cannas.length) { const leaf = mergeParts([0, 1, 2, 3, 4].map((k) => [new PlaneGeometry(0.22, 1.0).translate(0, 0.5, 0).rotateX(0.3).rotateY(k * 1.256), null])); near3.add(instances(leaf, new MeshStandardMaterial({ color: 0x3e5a2c, roughness: 0.8, side: DoubleSide }), cannas, { cast: false })); }
+  for (const m of plantMeshes(flowers.concat(foliage), cannas)) near3.add(m);
   if (grasses.length) near3.add(instances(new ConeGeometry(0.4, 1.1, 7, 1, true).translate(0, 0.55, 0), new MeshStandardMaterial({ roughness: 0.9, side: DoubleSide }), grasses, { cast: false, color: true }));
   if (junipers.length) near3.add(instances(new SphereGeometry(1, 8, 5), new MeshStandardMaterial({ roughness: 0.95 }), junipers, { cast: false, color: true }));
   for (const b of Object.values(F)) { const m = b.mesh(); if (m) far3.add(m); }
+  if (TER) { drape(near3, hAt, { L: 2.5 }); drape(far3, hAt, { L: 12 }); }
   const group = new Group(); group.name = 'memorial-mall'; group.add(near3, far3, trees); far3.visible = false;
   const forceFar = typeof location !== 'undefined' && new URLSearchParams(location.search).get('far') === '1';
   const pump = new Mesh(new SphereGeometry(0.01), new MeshBasicMaterial({ colorWrite: false, depthWrite: false })); pump.frustumCulled = false;
   pump.onBeforeRender = (r, s, camera) => { trees.update(camera); const d = Math.hypot(camera.position.x - C[0], camera.position.z - C[1]), f = forceFar || d > FAR + (far3.visible ? -15 : 0); far3.visible = f; near3.visible = !f; };
   group.add(pump);
   const tris = triCount(near3), trisFar = triCount(far3);
-  return { id: 'memorial-mall', group, solids, stats: { tris, trisFar, drawsNear: near3.children.length, drawsFar: far3.children.length, trees: treePts.length, lamps: lampAt.length, benches: benchAt.length, gate: 1, grave: 1, flowers: flowers.length + foliage.length }, update() {} };
+  return { id: 'memorial-mall', group, solids, noGrass, terrainAware: !!TER, view: { x: -58, z: HW_Z, yaw: Math.atan2(-(10 + 58), 0) }, stats: { tris, trisFar, drawsNear: near3.children.length, drawsFar: far3.children.length, trees: treePts.length, lamps: lampAt.length, benches: benchAt.length, gate: 1, grave: 1, flowers: flowers.length + foliage.length }, update() {} };
 }

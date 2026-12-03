@@ -368,5 +368,55 @@
     "fov": 55,
     "size": 900,
     "q": "&far=1"
+  },
+  "dn-union-porte": {
+    "h": "union",
+    "cam": "303.5,1.7,274,303.5,3.5,250",
+    "fov": 55,
+    "size": 900,
+    "q": "&season=summer"
+  },
+  "dn-union-ttop": {
+    "h": "union",
+    "cam": "250.9,8,330,250.9,17,295",
+    "fov": 40,
+    "size": 900,
+    "q": "&season=summer"
+  },
+  "dn-hill-a": {
+    "h": "hilltop",
+    "cam": "-520,1.7,-725,-494,4,-733",
+    "fov": 62,
+    "size": 900
+  },
+  "dn-hill-aerial": {
+    "h": "hilltop",
+    "cam": "-760,170,-640,-615,0,-835",
+    "fov": 50,
+    "size": 900
+  },
+  "dn-hill-street": {
+    "h": "hilltop",
+    "cam": "-571,1.7,-790,-550,4,-770",
+    "fov": 62,
+    "size": 900
+  },
+  "dn-hill-west": {
+    "h": "hilltop",
+    "cam": "-700,1.7,-755,-725,4,-731",
+    "fov": 62,
+    "size": 900
+  },
+  "dn-hill-loop": {
+    "h": "hilltop",
+    "cam": "-580,1.7,-905,-560,4,-910",
+    "fov": 62,
+    "size": 900
+  },
+  "dn-hill-court": {
+    "h": "hilltop",
+    "cam": "-645,1.7,-745,-660,4,-768",
+    "fov": 62,
+    "size": 900
   }
 }

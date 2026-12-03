@@ -45,7 +45,7 @@ export function sportsMats() {
     chain: std({ map: t('chain.png'), color: 0x9a9fa3, metalness: 0.5, roughness: 0.5, transparent: true, alphaTest: 0.08, depthWrite: false }),
     chainBlk: std({ map: t('chain.png'), color: 0x2a2c2e, metalness: 0.3, roughness: 0.6, transparent: true, alphaTest: 0.08, depthWrite: false }),
     net: std({ map: t('chain.png'), color: 0x151617, roughness: 0.9, transparent: true, opacity: 0.75, alphaTest: 0.05, depthWrite: false }),
-    alu: std({ color: 0xc6cbd0, roughness: 0.35, metalness: 0.75 }),
+    alu: std({ color: 0xd2d6da, roughness: 0.45, metalness: 0.35 }), // bleacher aluminium: metalness 0.75 mirrored the sky and read navy (Rankin round 3)
     galv: std({ color: 0xa3a8ab, roughness: 0.45, metalness: 0.7 }),
     pad: std({ color: 0x23352a, roughness: 0.85 }),
     corr: nm(std({ map: t('corr-c.jpg'), normalMap: t('corr-n.jpg', false), color: 0xffffff, roughness: 0.5, metalness: 0.35 }), 1),

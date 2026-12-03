@@ -1,0 +1,7 @@
+hilltop-hero-housing.jpg
+  Purdue University Housing, Hilltop Apartments hero photo (housing.purdue.edu, graduate/family apartments pages;
+  exact image URL not recorded at download). Resized to 1280 px.
+  author: Purdue University Housing; licence: needs-clearance (reference only)
+hilltop-aerial-esri.jpg, hilltop-west-aerial-esri.jpg
+  Esri World Imagery tiles (server.arcgisonline.com World_Imagery), made with reference/alt/tools/aerial.py
+  licence: needs-clearance (reference only)

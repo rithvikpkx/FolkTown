@@ -15,7 +15,7 @@ All research, LiDAR DEM baking, GLB rigging, UI/minimap/bots/weapons code, shade
 | **Branches** | Work on `origin/cloud/<track>`, merge into `origin/cloud/hifi-v2` | Read `origin/cloud/hifi-v2`; promote certified SHAs to `origin/high-fidelity-maps` |
 | **Status files** | Only edit `docs/cloud-status.md` (never `docs/gpu-*`) | Only edit `docs/gpu-verify-report.md` and `docs/gpu-feedback.md` (on `origin/local/gpu-feedback`) |
 | **Blocking** | **Never wait for Local GPU.** Pass CPU gate (`pnpm verify:cloud`) and keep moving | Run anytime asynchronously (`pnpm verify:gpu` with `--use-angle=metal`) |
-| **Assets** | Read `AGENTS.md`: any freely downloadable asset is allowed; **do not** add licence ledgers or `needs-clearance`; never bypass paywalls/logins/DRM/CAPTCHAs | Visual inspection, render-vs-photo strips, and real M1 45 fps benchmarking |
+| **Assets** | Read `AGENTS.md`: any freely downloadable asset is allowed; **do not** track asset licences in repo files; never bypass paywalls/logins/DRM/CAPTCHAs | Visual inspection, render-vs-photo strips, and real M1 45 fps benchmarking |
 
 ---
 
@@ -86,21 +86,31 @@ All research, LiDAR DEM baking, GLB rigging, UI/minimap/bots/weapons code, shade
 
 ---
 
-## 5. Cloud Wave Tracker
+## 5. Pure-CPU Wave Tracker (`high-fidelity-maps`)
 
 | Wave / Track | Branch | Model | Status | Commit SHA | Notes |
 |---|---|---|---|---|---|
-| Workstream 0 | `high-fidelity-maps` | `gemini-4-carbon-high` | `done` | `a747c15` | Stripped `assets.md` & `needs-clearance` across 38 files |
-| Wave 1A Refinement | `cloud/refinement` | `claude-opus-5-5-high` | `queued` | — | UI, Minimap, Bots + Machines toggle, Weapons & Reloads |
-| Wave 1B-East Photos | `cloud/research-ext-east` | `gemini-4-neon-high` | `queued` | — | 14 Core/East/South hotspot photo packs + style sheets |
-| Wave 1B-West Photos | `cloud/research-ext-west` | `gemini-4-carbon-high` | `queued` | — | 19 West/North/Extras hotspot photo packs + style sheets |
-| Wave 1C Interiors Research | `cloud/research-int` | `gemini-4-neon-high` | `queued` | — | Floorplans & `(x,z)` blueprints for 6 flagships + lobbies |
-| Wave 1D Core Engine | `cloud/core-engine` | `claude-opus-5-5-high` | `queued` | — | LiDAR DEM, Sky/Probes/Glass, Interior Physics & Kit |
-| Wave 1 Integration | `cloud/hifi-v2` | `gemini-4-carbon-high` | `pending` | — | Merge 1A–1D + `pnpm verify:cloud` |
-| Wave 2 Exteriors & Interiors | `cloud/hifi-v2` | Mixed (`opus`/`neon`/`carbon`) | `pending` | — | 33 360° exteriors + 6 seamless walkable interiors |
+| Workstream 0 | `high-fidelity-maps` | `gemini-4-carbon-high` | `done` | `a747c15` | Stripped legacy licence-ledger tracking across 38 files |
+| Wave 1D Core Engine | `cpu/core-engine` | `claude-opus-5-5-high` | `done` | `9af6a97` | USGS 3DEP LiDAR DEM, HDRI Sky/Probes/Glass, Interior Physics & Kit, `cpu-check.mjs`, deferred `gpu-verify.mjs` |
+| Wave 1A Refinement | `cpu/refinement` | `claude-opus-5-5-high` | `done` | `9fbd80a` | Purdue Gold/Obsidian HUD, `minimap.js` (`M`), `'bot'` NPC + Machines toggle, 2K PBR weapons & fixed reloads/ADS |
+| Wave 1B-East + 1B-West + 1C Research | `high-fidelity-maps` | `gemini-4-neon-high` + `gemini-4-carbon-high` | `done` | `184df20` | 230 street-level exterior photos + 33 `style-sheet.md` specs + 64 interior CAD/photo refs + 6 flagship `layout-spec.md` blueprints |
+| Hollow Massing Fix | `high-fidelity-maps` | `claude-opus-5-5-high` | `done` | `5843006` | Ensure enterable hollow shells (`interiorBoxes`/`footprints`/`replaces`) suppress solid OSM massing blocks |
+| Wave 2 Shard 4 (G4 West) | `cpu/w2-4-west` | `gemini-4-neon-high` | `done` | `25b2862` | `bechtel` (360° + walk-in High Bay & mezzanine), `bcc`, `hagle`, `honors` |
+| Wave 2 Shard 3 (G3 Southwest) | `cpu/w2-3-sw` | `gemini-4-neon-high` | `done` | `4002920` | `armory` (360° + walk-in Drill Hall & ROTC gallery), `math`, `recitation`, `lawson`, `cl50` |
+| Wave 2 Shard 5 (G6 North) | `cpu/w2-5-north` | `gemini-4-neon-high` | `done` | `4ef51e7` | `mackey` (360° + walk-in concourse, vomitories & `-5.2 m` Keady Court), `cary-quad`, `slayter`, `stadium-mall` |
+| Wave 2 Shard 1 (G1 Core) | `cpu/w2-1-core` | `claude-opus-5-5-high` | `done` | `b5ac4c2` | `walc` (360° + walk-in Atrium, Reading Room 2001 & L3), `belltower`, `engineering-fountain`, `memorial-mall` |
+| Wave 2 Shard 2A (G2 SE: PMU) | `cpu/w2-2-se` | `claude-opus-5-5-high` | `done` | `f527140` | `union` (360° + walk-in Great Hall & `-2.78 m` Marketplace), `elliott`, `loeb-fountain` |
+| Wave 2 Shard 6 (G5 Far-West + G7) | `cpu/w2-6-farwest-extras` | `gemini-4-carbon-high` | `done` | `b67909b` | `krach`, `cordova`, `tss`, `wiley`, `windsor`, `third-west`, `props-statue` (`20 ms` solo), `props-drum`, `props-diversity-tree`, `props-police`, `props-citybus` |
+| Wave 2 Shard 2B (G2 SE: Stewart + Hicks) | `cpu/w2-2-se` | `claude-opus-5-5-high` | `done` | `c41c319` | `stewart` (360° + walk-in Mural Lobby, HSSE Rotunda & Grand Corridor) & `hicks` (360° + walk-in `-4.2 m` Reading Court `G950`) |
 
 ---
 
-## 6. Copy-Paste Cloud Coordinator Prompt (if resuming manually)
+## 6. Deferred Local M1 Air Hardware GPU Verification Pass
 
-> Read `AGENTS.md` and `docs/cloud-status.md`. Checkout `origin/cloud/hifi-v2`, check `origin/local/gpu-feedback` if present, execute the next `queued` or `pending` wave in `docs/cloud-status.md` using subagents in isolated `share` workspaces respecting the file ownership boundaries, verify with `npx -y pnpm@12.18.0 test && npx -y pnpm@12.18.0 --filter @folktown/saltline build` (and `node tools/cloud-check.mjs` once Wave 1D lands), merge into `cloud/hifi-v2`, update `docs/cloud-status.md`, and push `origin/cloud/hifi-v2`. Never run macOS GPU Chrome checks and never wait for Local GPU verification.
+All implementation waves above were built and verified strictly on pure CPU (`nice -n 15 npx -y pnpm@12.18.0 verify:cpu` — Vitest + Vite build + `tools/cpu-check.mjs`) with **zero GPU/WebGL processes launched**.
+
+When you are ready to run the hardware M1 GPU verification pass locally (render-vs-photo visual checks, WebGL shader compilation, and 45 fps frame-budget benchmarking), run:
+
+```bash
+npx -y pnpm@12.18.0 verify:gpu
+```

@@ -5,7 +5,6 @@ import { ar } from './ns.js';
 import { attachModel } from '../weapons/models.js';
 import { makeHammer } from '../weapons/hammer.js';
 import { createSkins, bindSkinUI } from '../weapons/skins.js';
-import { sightReport } from '../weapons/sights.js';
 import { ik, ao } from './render.js';
 import { Ro, Ia, u0, ev, Is, j0, Hn } from './common.js';
 import { st, at, jP } from './fx.js';
@@ -3241,7 +3240,6 @@ __late_props.sl(sl);
       __qm = { pending: !1, back: !1, prev: "rifle" };
     Promise.all(y.map((B) => attachModel(B, B.id, Ro))).then(() => __skins.refresh());
     bindSkinUI(n, __skins);
-    typeof window < "u" && (window.__sightReport = () => sightReport(n, m));
     for (let B of y)
       (B.root.traverse((X) => {
         X.layers.set(Ro);

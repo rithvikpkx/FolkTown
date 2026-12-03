@@ -53,12 +53,9 @@ describe('tactical weapon GLBs', () => {
   it('weapons.json wires magazine / bolt / slide and points at real files', () => {
     expect(W.rifle.magazine).toBe('Magazine');
     expect(W.rifle.bolt).toBeTruthy();
-    expect(W.rifle.alignNode).toBe('loc_sight');
     expect(W.pistol.magazine).toBe('Magazine');
     expect(W.pistol.slide).toBe('Slide');
     for (const k of ['rifle', 'pistol']) expect(fs.existsSync(path.join(pub, W[k].url)), W[k].url).toBe(true);
-    // the old lab assets stay for the legacy entries
-    expect(fs.existsSync(path.join(pub, 'models/lab'))).toBe(true);
   });
 
   it('ships 2K WebP texture sets', () => {

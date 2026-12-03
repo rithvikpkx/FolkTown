@@ -120,7 +120,7 @@ function materials() {
     diaper: std({ map: load('brick-diaper.jpg'), normalMap: bn, normalScale: ns(0.9), roughness: 0.93 }),
     stone: std({ map: load('limestone-hifi.jpg'), roughness: 0.82 }),
     roof: std({ map: rt, normalMap: rn, normalScale: ns(1.3), roughness: 0.8, name: 'tile' }),
-    ridge: std({ map: rt, color: 0xfff0e6, roughness: 0.8, name: 'tile-trim' }), // ridge / hip caps and eave tile ends (not 'tile': tools/walc-holes.mjs only tests roof planes)
+    ridge: std({ map: rt, color: 0xfff0e6, roughness: 0.8, name: 'tile-trim' }), // ridge / hip caps and eave tile ends
     flat: std({ map: flatTexture('#55585b', 0.05), roughness: 0.92 }), // dark grey membrane (Apple frames: 121,121,120 sunlit)
     gravel: std({ map: flatTexture('#8f857e', 0.16), roughness: 1 }), // ballasted lobe roof (154,143,137 sunlit)
     pave: std({ map: flatTexture('#b9b2a4', 0.07), roughness: 0.95 }),
@@ -487,13 +487,6 @@ export async function buildWalc(G) {
   root.add(near, far, props);
   // g1-core: LOD switching lives in hotspots/walc.js (camera-distance pump), not in G.campusTick
   root.userData.stats = { tris: Math.round(tris), trisFar: Math.round(trisFar + [...buckets].filter(([k]) => ROOT.has(k)).reduce((s, [, b]) => s + b.p.length / 9, 0)) };
-  if (typeof window !== 'undefined') {
-    window.__walcEdges = [...R.map((a, i) => [a, R[(i + 1) % R.length], 'wall', TOP]), [[IX, -27.6], [IX, 7.5], 'inner', TOP]]; // tools/walc-holes.mjs: footprint (last entry is not part of the ring)
-    // probe volumes for the hole checker, inside the measured plan (clear of the two roof notches, which are open air)
-    window.__walcVol = [['north pavilion', 46, 96, -51, -39.5, [2.5, 7.9, 13.7, 16.2, 17.8]], ['south pavilion', 46, 96, 11.5, 25, [2.5, 7.9, 13.7, 16.2, 17.8]], ['mid block', 52, 88, -30, 3, [2.5, 7.6, 13, 15.6]],
-      ['east wing', 91.5, 94.5, -20, 0, [2.5, 5.5]], ['south bulge', 49, 59, 29.5, 31, [2.5, 7, 12]], ['north stair tower', 99.2, 99.6, -35, -29, [3, 10, 15]], ['south stair tower', 99.2, 99.6, 9, 15, [3, 10, 15]], ['colonnade lobby', 51.5, 51.6, -26, 5, [1.5, 3.5]]];
-    window.__walcRoot = root; window.__walcTris = root.userData.stats; window.__walcSpecs = ['hifi: plan from Google mesh + LiDAR, facades from Apple Maps frames, north from the 2018 photo'];
-  }
   return root;
 }
 

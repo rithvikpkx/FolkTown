@@ -2,7 +2,9 @@
 // -> data/raw/streetview-tiles/selection.json + inventory table + tile estimate. Usage: node tools/sv-select.mjs [zoom=4]
 import fs from 'node:fs';
 import { DIR, toXZ } from './sv-common.mjs';
-const zone = JSON.parse(fs.readFileSync(new URL('../data/zones/mall-union.json', import.meta.url)));
+const REGION = { x0: -200, x1: 320, z0: -350, z1: 365 }; // the area the pano inventory covers
+const zone = JSON.parse(fs.readFileSync(new URL('../data/zones/hifi-campus.json', import.meta.url)));
+zone.colliders = zone.colliders.filter((c) => c.poly.some(([x, z]) => x >= REGION.x0 && x <= REGION.x1 && z >= REGION.z0 && z <= REGION.z1));
 const panos = Object.values(JSON.parse(fs.readFileSync(DIR + 'panos.json')));
 const HOT = new Set(['way/508846031', 'way/117146490', 'way/74151922', 'way/301837711']); // WALC, Union, Elliott, Bell Tower
 const ccw = (a, b, c) => (c[1] - a[1]) * (b[0] - a[0]) > (b[1] - a[1]) * (c[0] - a[0]);

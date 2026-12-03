@@ -1,4 +1,4 @@
-// Screenshots each Saltline gun at the hip and aiming down sights into tools/shots/sl-<gun>-<hip|ads>.png (build first).
+// Screenshots each gun at the hip and aiming down sights into tools/shots/sl-<gun>-<hip|ads>.png (build first).
 import { mkdirSync, writeFileSync } from 'node:fs';
 
 process.env.DIST = 'packages/saltline/dist';
@@ -8,7 +8,7 @@ const dir = new URL('shots/', import.meta.url);
 mkdirSync(dir, { recursive: true });
 await withPage([], { uncapped: false }, async ({ send, ev, logs }) => {
   for (let i = 0; i < 80 && !(await ev('window.__ready === true')); i++) await sleep(250);
-  await ev("[...document.querySelectorAll('button')].find((b) => /deploy/i.test(b.textContent))?.click()");
+  await send('Runtime.evaluate', { expression: `document.querySelector('#ui .menu .m-title [data-act="deploy"]').click()`, userGesture: true }); // the title screen's Play button
   await sleep(4000);
   for (const gun of ['rifle', 'pistol'])
     for (const ads of [false, true]) {

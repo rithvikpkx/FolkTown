@@ -40,6 +40,12 @@
     "x": 0,
     "rotationY": 0,
     "magazine": "Magazine",
+    "sights": {
+      "eyeY": 0.0785,
+      "hide": ["Sight_2"],
+      "front": { "z": -0.3715, "base": 0.064, "width": 0.0021, "depth": 0.003, "dot": 0.0027, "color": "gold", "glow": 1.4 },
+      "rear": { "z": -0.034, "inner": 0.0047, "outer": 0.0063, "edge": 0.0004, "stem": 0.0605, "stemWidth": 0.0035 }
+    },
     "maps": {
       "DefaultMaterial": { "map": "models/lab/m4a1_0.webp", "normal": "models/lab/m4a1_1.webp", "orm": "models/lab/m4a1_2.webp" }
     }
@@ -55,5 +61,5 @@
       "service_pistol": { "map": "models/lab/pistol_1.webp", "normal": "models/lab/pistol_0.webp", "orm": "models/lab/pistol_2.webp" }
     }
   },
-  "_notes": "Models swap by editing this file. native models are authored in the rig's gun space (metres, -z forward, y up) and carry loc_* locators; legacy entries (length/frontZ/topY) are fitted by bounds. Rebuild the native guns with: nice -n 15 node tools/build-tactical-weapons.mjs"
+  "_notes": "Models swap by editing this file. native models are authored in the rig's gun space (metres, -z forward, y up) and carry loc_* locators; legacy entries (length/frontZ/topY) are fitted by bounds. Rebuild the native guns with: nice -n 15 node tools/build-tactical-weapons.mjs. A `sights` block (see rifle_lab) adds the personalize-game iron-sight overlay (src/weapons/sights.js) to that model. Slot 3 is the rivet hammer (src/weapons/hammer.js, no manifest entry)."
 }

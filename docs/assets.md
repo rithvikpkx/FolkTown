@@ -2167,3 +2167,12 @@ x03-sunset-daniels-young-2023.jpg | https://www.purdueexponent.org/scenes-from-c
 ```
 
 <!-- alt-ledger:end -->
+
+## personalize-game (Saltline game details)
+
+| Asset | Used for | Source URL | Licence | Credit needed |
+|---|---|---|---|---|
+| DiceBear Notionists avatar style (`@dicebear/notionists` 9.4.2, generated offline from a seed; library `@dicebear/core` 9.4.2) | Random avatar on the Folk University ID card, `packages/saltline/src/ui/idcard.js` | https://heyzoish.gumroad.com/l/notionists (design, Zoish); https://www.dicebear.com/styles/notionists/ (code, Florian Körner) | Design CC0 1.0; code MIT | No |
+| Moonship robot (model, wheels, antenna flag, MOONSHIP decal) and its whir/chirp/zap/bump sounds | Enemy that replaces the robot dog, `packages/saltline/src/moonship/` | Generated in code (no suitable free delivery-robot model fitted Saltline's procedural style and draw-call budget) | Own work | No |
+| Rivet hammer (steel head, black and gold wrapped handle) | Melee weapon, `packages/saltline/src/weapons/hammer.js` | Generated in code | Own work | No |
+| Iron-sight overlay (front post with gold dot, rear aperture ring) and weapon skins (Default, Old Gold, Black & Gold) | Rifle ADS and weapon skins, `packages/saltline/src/weapons/sights.js`, `skins.js` | Generated in code | Own work | No |

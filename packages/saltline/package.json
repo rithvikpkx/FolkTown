@@ -7,6 +7,8 @@
     "build": "vite build"
   },
   "dependencies": {
+    "@dicebear/core": "9.4.2",
+    "@dicebear/notionists": "9.4.2",
     "@folktown/netcode": "workspace:*",
     "@folktown/shared": "workspace:*",
     "@folktown/sim": "workspace:*",

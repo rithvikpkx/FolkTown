@@ -4,8 +4,6 @@
 //   ground (ground.js mask: paths, roads, plazas, parking at 4096 px) + grass + trees (OSM positions)
 //   massing: every OSM building not replaced by a hotspot -> facades.js near geometry (lazy per 64 m chunk, inside FAR m)
 //            + hifi/farlayer.js far shells (one tinted box per building, merged per 256 m) + hip roofs + LiDAR roofs
-//   built-ins: the old code models (landmarks.js Bell Tower + Engineering Fountain, walc.js WALC, env/plaza.js) are used
-//            only while no hotspot module with that id exists (hotspots/belltower.js, engineering-fountain.js, walc.js)
 //   hotspots: hifi/hotspots.js (every src/campus/hotspots/*.js module, auto-discovered; a failing one keeps its massing)
 //   street: hifi/street.js (OSM furniture, road/crosswalk/pitch markings, water)
 // Gameplay: physics prisms for massing + hotspot solids + trees; nav grid from the same; hifi/arena.js picks where bots fight;
@@ -17,7 +15,7 @@
 // URL: ?massing=0 (hide massing), ?far=<m> (near/far facade distance), ?hide=<m> (hotspot proxy distance), ?hot=, ?stubs=1,
 //      ?arena=<id>|free, ?at=<id>, ?prewarm=0 (skip the texture/shader prewarm, hifi/prewarm.js), ?flat=1 (flat terrain),
 //      ?probes=0 (no reflection probes), ?tod= (sky preset).
-import { BufferGeometry, Group, Mesh, MeshBasicMaterial, TextureLoader, SRGBColorSpace, Vector3 } from 'three';
+import { BufferGeometry, Group, Mesh, MeshBasicMaterial, Vector3 } from 'three';
 import { Kn, Z0 } from '../../game/common.js';
 import { loadTerrain } from '../terrain.js';
 import { buildGround } from '../ground.js';
@@ -29,8 +27,6 @@ import { buildFacades, loadFacadePhotos } from '../facades.js';
 import { loadCampus, addCollision } from '../index.js';
 import { massingOpts, addHips } from '../region.js';
 import { addRoofs } from '../env/roofs.js';
-import { build as buildLandmarks } from '../landmarks.js';
-import { BELLTOWER_HALF } from '../belltower.js';
 import { buildFarLayer } from './farlayer.js';
 import { loadAllHotspots, installHotspots, navFootprints, hotspotCovers, hotspotNoGrass, bbox2, carveNav, makeWalkFloor } from './hotspots.js';
 import { buildStreet } from './street.js';
@@ -44,7 +40,6 @@ const BASE = import.meta.env.BASE_URL + 'campus/';
 const param = (k) => new URLSearchParams(location.search).get(k);
 const flat = (poly) => poly.flatMap((p) => p);
 const navFp = (poly, id = 'extra') => { const [minX, minZ, maxX, maxZ] = bbox2(poly); return { id, poly: flat(poly), base: 0, top: 3, minX, minZ, maxX, maxZ }; };
-const circle = (x, z, r, n = 16) => Array.from({ length: n }, (_, i) => [x + Math.cos((i / n) * 6.2832) * r, z + Math.sin((i / n) * 6.2832) * r]);
 // lobes of the playable area beyond zone.bounds (team world; requested by context: Celery Bog x -2440..-1390, z -3540..-2090,
 // and deeper for the Lilly Nature Center (-1868, -2790) and its boardwalk loops; the fine terrain ends at z -1520 and the
 // ring's 12 m terrain is edge-clamped north of z -2520)
@@ -172,39 +167,27 @@ export async function buildHifi(G, zone, { walk = false } = {}) {
   }
 
   vegMode.walk = walk;
-  if (walk) G.bellShaftTexture = await new Promise((r) => new TextureLoader().load(BASE + 'walk/tex/bell-shaft.jpg', (t) => { t.colorSpace = SRGBColorSpace; t.anisotropy = 8; r(t); }, undefined, () => r(null)));
 
   // hotspots (parallel lazy chunks); non-terrainAware ones are lifted onto the terrain and flatten it under their pads
   t = performance.now();
   const hot = await loadAllHotspots(G, zone);
   lap('hotspots', t);
   const has = (n) => hot.list.some((l) => l.name === n || l.id === n);
-  const old = { tower: !has('belltower') && !!L.bellTower, fountain: !has('engineering-fountain') && !!L.fountain, walc: !has('walc'), plaza: !has('walc') && !has('belltower') };
   const WALC_ID = (L.walc && L.walc.id) || 'way/508846031';
   const covers = hotspotCovers(hot);
-
-  // old built-ins first (WALC failure falls back to massing)
-  let walcMod = null, plaza = null;
-  if (old.walc) {
-    try { walcMod = await import('../walc.js'); root.add(await walcMod.buildWalc(G)); } catch (e) { console.warn('[hifi] old WALC failed, massing', e); walcMod = null; }
-  }
-  if (old.plaza && walcMod) {
-    try { const P = await import('../env/plaza.js'); plaza = { mod: P, group: P.buildPlaza(G, zone) }; root.add(plaza.group); } catch (e) { console.warn('[hifi] plaza failed', e); plaza = null; }
-  }
-  const skip = [...hot.replaced, ...(walcMod || has('walc') ? [WALC_ID] : [])];
+  const skip = [...hot.replaced, ...(has('walc') ? [WALC_ID] : [])];
   const skipSet = new Set(skip);
 
   // ground, grass, trees
   t = performance.now();
   areaFixes(zone); // hand fixes where the OSM areas miss real pavement (hifi/fixes.js)
-  const graded = gradeRoads(terrain, zone, (x, z) => covers(x, z) || !!(plaza && plaza.mod.inPlaza(x, z, 2))); // level, smooth street beds (hifi/grade.js)
+  const graded = gradeRoads(terrain, zone, covers); // level, smooth street beds (hifi/grade.js)
   if (graded) lap('grade', performance.now() - graded.ms);
   const ground = buildGround(zone, G.mats, { dir: 'walk/', aniso: walk ? 16 : 8, paveName: 'concrete', paveTile: 2.4, terrain, texSfx: '-1k' });
   root.add(ground);
   root.add(fixProps(terrain));
   if (ground.update) ground.update(G.camera, 1e9);
-  const trees = zone.props.filter((p) => !covers(p.x, p.z) && !(plaza && plaza.mod.inPlaza(p.x, p.z, 1))).concat(plaza ? plaza.mod.plazaTrees() : [])
-    .map((p) => ({ ...p, y: terrain.heightAt(p.x, p.z) }));
+  const trees = zone.props.filter((p) => !covers(p.x, p.z)).map((p) => ({ ...p, y: terrain.heightAt(p.x, p.z) }));
   const grass = buildGrass(zone, { ...(walk ? { step: 0.17, far: 14 } : {}), terrain, covers, noGrass: hotspotNoGrass(hot, terrain) }), treeG = buildTrees({ ...zone, props: trees }, { terrain, covers });
   root.add(grass, treeG);
   (G.campusTick = G.campusTick || []).push((tt) => { grass.update(G.camera, tt); treeG.update(G.camera); });
@@ -215,7 +198,7 @@ export async function buildHifi(G, zone, { walk = false } = {}) {
   const massing = param('massing') !== '0';
   const FAR = +param('far') || (walk ? 140 : 110);
   const mz = { ...zone, colliders: zone.colliders.filter((c) => !skipSet.has(c.id)) };
-  const data = loadCampus(mz); // skips the Bell Tower footprint (zone.landmarks.bellTower) — drawn by landmarks.js or the hotspot
+  const data = loadCampus(mz); // skips the Bell Tower footprint (zone.landmarks.bellTower): the belltower hotspot draws it
   for (const f of data.footprints) terrain.liftFootprint(f); // base = footprint median terrain, top = base + height, 2 m plinth
   const massRoot = new Group(); massRoot.name = 'hifi_massing'; massRoot.visible = massing;
   root.add(massRoot);
@@ -230,14 +213,11 @@ export async function buildHifi(G, zone, { walk = false } = {}) {
   }
   lap('massing', t);
 
-  // collision: massing prisms + trees; old landmarks; hotspot solids
+  // collision: massing prisms + trees; hotspot solids
   addCollision(G.physics, {
     footprints: massing ? data.footprints.map((f) => ({ ...f, base: f.base - (f.plinth || 0) })) : [],
     trees: trees.map((p) => ({ ...p, baseY: (p.baseY || 0) + p.y, topY: (p.topY || 0) + p.y })),
   });
-  buildLandmarks(G, { landmarks: { bellTower: old.tower ? L.bellTower : undefined, fountain: old.fountain ? L.fountain : undefined } }, root);
-  if (walcMod) for (const s of walcMod.WALC_SOLIDS) { const y = terrain.footprintBaseY(s); G.physics.addPrism(flat(s), y - 2, y + 12, { surface: 'concrete', noNav: true }); }
-  if (plaza) for (const s of plaza.group.solids) { const y = terrain.footprintBaseY(s); G.physics.addPrism(flat(s), y - 2, y + 0.8, { surface: 'concrete', noNav: true }); }
   for (const w of lobeWalls) G.physics.addPrism(flat(w), terrain.minY - 20, terrain.maxY + 200, { surface: 'concrete', noNav: true, playerOnly: true });
   const HIDE = +param('hide') || 650;
   // late (lod.defer) modules: block the nav grid, add walk solids / floors, give glossy materials their reflection probe
@@ -246,7 +226,7 @@ export async function buildHifi(G, zone, { walk = false } = {}) {
     if (nav && nav.block) { nav.block(navFootprints(one)); carveNav(nav, one); }
     if (walk && G.walkSolids) {
       G.walkSolids.push(...l.solids.map((s) => withBB(s.poly)));
-      G.walkFloor = makeWalkFloor(hot, terrain, [walcMod && walcMod.walcFloor, plaza && plaza.mod.plazaFloor].filter(Boolean));
+      G.walkFloor = makeWalkFloor(hot, terrain);
     }
     if (G.campusProbes) assignProbes([l.group], G.campusProbes.map((p) => p.texture));
   };
@@ -255,8 +235,7 @@ export async function buildHifi(G, zone, { walk = false } = {}) {
   // nav: everything solid + water
   t = performance.now();
   const water = (zone.areas || []).filter((a) => a.kind === 'water' && a.poly?.length > 2).map((a) => a.poly);
-  const towerSq = (h) => [[L.bellTower.x - h, L.bellTower.z - h], [L.bellTower.x + h, L.bellTower.z - h], [L.bellTower.x + h, L.bellTower.z + h], [L.bellTower.x - h, L.bellTower.z + h]];
-  const extra = [...(walcMod ? walcMod.WALC_SOLIDS : []), ...(old.tower ? [towerSq(BELLTOWER_HALF)] : []), ...(plaza ? plaza.group.solids : []), ...(old.fountain ? [circle(L.fountain.x, L.fountain.z, 7.5)] : []), ...water, ...lobeWalls];
+  const extra = [...water, ...lobeWalls];
   const nav = buildNav({ bounds: PB, footprints: [...(massing ? data.footprints : []), ...navFootprints(hot), ...extra.map((p) => navFp(p))], trees });
   carveNav(nav, hot); // hotspot navOpen doorways / lobbies
   G.physics.nav = nav;
@@ -279,14 +258,13 @@ export async function buildHifi(G, zone, { walk = false } = {}) {
   // street layer
   t = performance.now();
   let street = null;
-  const streetCovers = (x, z) => covers(x, z) || (plaza && plaza.mod.inPlaza(x, z, 2)) || (walcMod && walcMod.walcFloor(x, z) !== undefined);
   // roads.js (streamed street geometry + markings) replaces street.js road lines and crosswalks; ?roads=0 for the old ones
   let roads = null;
   if (param('roads') !== '0') {
-    try { roads = buildRoads(G, zone, { terrain, covers: streetCovers, base: BASE + 'hifi/streets/' }); root.add(roads); } catch (e) { console.error('[hifi] roads failed', e); roads = null; }
+    try { roads = buildRoads(G, zone, { terrain, covers, base: BASE + 'hifi/streets/' }); root.add(roads); } catch (e) { console.error('[hifi] roads failed', e); roads = null; }
   }
   lap('roads', t); t = performance.now();
-  try { street = buildStreet(G, zone, streetCovers, { terrain, noRoads: !!roads }); root.add(street); } catch (e) { console.error('[hifi] street failed', e); }
+  try { street = buildStreet(G, zone, covers, { terrain, noRoads: !!roads }); root.add(street); } catch (e) { console.error('[hifi] street failed', e); }
   lap('street', t);
 
   // walk-mode extras
@@ -297,9 +275,8 @@ export async function buildHifi(G, zone, { walk = false } = {}) {
     ].map(withBB);
     G.walkTrees = trees;
     // floors: hotspot floor(x, z) hooks (e.g. G1's walc.js terraces), hotspot boxes (stairs, slabs) within a step of the feet,
-    // the old WALC / plaza floors, else the terrain — walkPlayer calls G.walkFloor(x, z, feetY)
-    G.walkFloor = makeWalkFloor(hot, terrain, [walcMod && walcMod.walcFloor, plaza && plaza.mod.plazaFloor].filter(Boolean));
-    G.plazaExclude = plaza ? (x, z) => plaza.mod.inPlaza(x, z, 1.5) : null;
+    // else the terrain — walkPlayer calls G.walkFloor(x, z, feetY)
+    G.walkFloor = makeWalkFloor(hot, terrain);
     G.walkRegion = { minX: PB.minX, maxX: PB.maxX, minZ: PB.minZ, maxZ: PB.maxZ };
   }
 
@@ -343,7 +320,7 @@ export async function buildHifi(G, zone, { walk = false } = {}) {
     for (let i = 0; i < Math.min(4, list.length); i++) ib.push(list[i]);
   };
   const level = {
-    root, campus: data, terrain, hifi: { hot, old, nav, arena, viewpoints: vp, street, roads, far: farL, massing: massRoot, ms, warm, probes, terrain },
+    root, campus: data, terrain, hifi: { hot, nav, arena, viewpoints: vp, street, roads, far: farL, massing: massRoot, ms, warm, probes, terrain },
     playerStart: { pos: new Vector3(start.x, terrain.heightAt(start.x, start.z), start.z), yaw: start.yaw },
     spawns: zone.spawns, objectives: [], extraction: null, enemySpawns, zones: [], interiorBoxes: interiors.slice(0, 4),
     cinematicPath: TOUR, coverPoints: [], skylights: [], shedLights: [], placed: [], explosives: [],
@@ -363,7 +340,7 @@ export async function buildHifi(G, zone, { walk = false } = {}) {
     },
   };
   ms.total = Math.round(performance.now() - T0);
-  console.log('[hifi] built', JSON.stringify({ walk, ms, hotspots: hot.names, failed: hot.failed, replaced: hot.replaced.size, old, massing: { ...level.stats }, street: street && street.counts, arena: arena && arena.current.id, start }));
+  console.log('[hifi] built', JSON.stringify({ walk, ms, hotspots: hot.names, failed: hot.failed, replaced: hot.replaced.size, massing: { ...level.stats }, street: street && street.counts, arena: arena && arena.current.id, start }));
   if (typeof window !== 'undefined') window.__hifi = level.hifi;
   return level;
 }

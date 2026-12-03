@@ -18,7 +18,6 @@
     "net:checks": "node tools/net/browser-checks.mjs",
     "net:restart": "node tools/net/restart-check.mjs",
     "avatar:check": "node tools/net/avatar-check.mjs",
-    "saltline:walk-build": "node tools/saltline-walk-build.mjs",
     "build": "pnpm -r build",
     "test": "vitest run",
     "verify:cpu": "vitest run && pnpm --filter @folktown/saltline build && node tools/cpu-check.mjs",

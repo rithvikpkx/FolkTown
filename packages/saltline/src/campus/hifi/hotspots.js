@@ -249,9 +249,8 @@ export function carveNav(nav, hot) {
 /**
  * Walk-mode floor: hotspot floor(x, z) hooks, then any hotspot box / elevated-solid top within a step (0.45 m) of the feet
  * (slabs, stair treads, mezzanines from hotspots/lib/interior-kit.js), else the terrain.
- * extra: more legacy floor(x, z) functions (old WALC / plaza; flat y relative to the terrain under them).
  */
-export function makeWalkFloor(hot, terrain, extra = []) {
+export function makeWalkFloor(hot, terrain) {
   const ground = (x, z) => (terrain ? terrain.heightAt(x, z) : 0);
   const mods = hot.list.map((l) => {
     const polys = (l.solids || []).filter((s) => s.elevated);
@@ -271,7 +270,6 @@ export function makeWalkFloor(hot, terrain, extra = []) {
       for (const b of m.boxes) if (x >= b.min.x && x <= b.max.x && z >= b.min.z && z <= b.max.z && b.max.y <= lim && b.max.y > best) best = b.max.y;
       for (const p of m.polys) if (p.top <= lim && p.top > best && x >= p.bb[0] && x <= p.bb[2] && z >= p.bb[1] && z <= p.bb[3] && inPoly(x, z, p.poly)) best = p.top;
     }
-    for (const f of extra) { let y; try { y = f(x, z); } catch { y = undefined; } if (y !== undefined && y !== null) { const g = y + ground(x, z); if (g > best && g <= lim) best = g; } }
     return Math.max(best, ground(x, z));
   };
 }

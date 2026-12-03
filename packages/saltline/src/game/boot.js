@@ -59,7 +59,7 @@ __late_audio.vT(vT); __late_audio.gT(gT);
   export async function cL() {
     (window.__bootT || (window.__bootT = {})).start = Math.round(performance.now());
     let n = Object.fromEntries(new URLSearchParams(location.search)),
-      __w = (import.meta.env.VITE_WALK && n.walk == null && (n.walk = "1"), n.walk === "0" ? delete n.walk : n.walk && (n.noaudio = "1")),
+      __w = n.walk === "0" ? delete n.walk : n.walk && (n.noaudio = "1"),
       e = !!n.bench || location.hash === "#bench";
     e && ((n.noaudio = "1"), (n.autostart = "1"));
     n.bake && (n.noaudio = "1"); // net: ?bake=1 (collision bake export) runs without audio, bots or barrels

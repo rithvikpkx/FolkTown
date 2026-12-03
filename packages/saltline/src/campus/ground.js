@@ -28,9 +28,6 @@ const MASK_PX = 2048;
 const WIDTH = { footway: 1.3, path: 1, pedestrian: 2.2, cycleway: 1.3, track: 1.5, corridor: 1, service: 2.4, residential: 3.6, unclassified: 3.2, tertiary: 4, secondary: 4.5, primary: 5, primary_link: 3, secondary_link: 3, tertiary_link: 3 };
 const ROAD = new Set(['service', 'residential', 'unclassified', 'tertiary', 'secondary', 'primary', 'primary_link', 'secondary_link', 'tertiary_link']);
 
-/** Attach derived paths (from public/campus/mall-paths.json, a trim of data/campus.json) to a zone that has none. */
-export const withPaths = (zone, extra) => (zone.paths?.length ? zone : { ...zone, paths: extra.paths });
-
 const masks = new WeakMap();
 /** Shared by ground and grass: r path, g road, b building footprint. Cached per zone object. */
 export function getMask(zone) {

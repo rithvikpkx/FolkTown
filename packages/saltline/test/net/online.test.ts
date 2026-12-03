@@ -75,10 +75,10 @@ describe('worldRefusal', () => {
 
   it('passes the full hifi campus', () => {
     expect(worldRefusal(campus())).toBeNull();
-    expect(worldRefusal(campus({ zone: 'hifi-campus', seed: '7', core: 'shared' }))).toBeNull();
+    expect(worldRefusal(campus({ seed: '7', core: 'shared' }))).toBeNull();
   });
 
-  it('refuses walk mode, including a walk-only build that sets it without the address', () => {
+  it('refuses walk mode', () => {
     expect(worldRefusal(campus({ walk: '1' }))).toBe('Online play is off in walk mode.');
   });
 
@@ -86,7 +86,6 @@ describe('worldRefusal', () => {
     const refused = [
       campus({ level: 'harbour' }),
       { params: { level: 'harbour' }, level: { name: 'harbour' } },
-      campus({ zone: 'lawson' }),
       campus({ massing: '0' }),
       campus({ hot: 'pmu' }),
       campus({ stubs: '1' }),

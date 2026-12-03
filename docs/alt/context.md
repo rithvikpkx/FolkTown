@@ -107,6 +107,43 @@ facades for A/B).
     masts (45 m), brick chimneys (55 m).
   * Probe at spawn: 117 meshes, 63k triangles total, all culled by chunk distance.
 
+## Trees, woods and the outer hotspots (READY 4, resumed effort)
+
+* Near and mid crowns are leaf cards (`env/trees.js`): many small clusters (shell plus fill)
+  instead of a few big faceted blobs, the shadow side lifted to a soft green (never black),
+  and the leaf atlas upload bug fixed. Ground shades only paint near flat ground (slope and
+  height clip), so they no longer climb dorm walls (Owen).
+* Happy Hollow, Stewart Woods and the other wooded parks are woods in the veg bake (cls 1/2),
+  plus a new understory class (cls 5: young maple, pear, linden and locust under the
+  canopy, step 6.5 m, scale 0.28 to 0.52). `ctx/veg.bin` now 65,515 trees (woods 27,900,
+  park woods 5,652, understory 16,575), 511 KB. Beyond 72 m the existing impostor band is the
+  mid canopy.
+* Forest floor (`env/ctx-forest.js`, off with `?floor=0`): a draped, soft edged leaf
+  litter patch under every wood tree (kept clear of roads, paths and streams), and litter
+  shoulders 1.6 m wide on footways, cycleways, tracks and paths where they run through woods
+  (Trolley Line Trail, the Happy Hollow dirt trail). 256 m chunks, hidden beyond 420 m,
+  one material. Grass tufts stay off the litter and off ring trails through a no-grass
+  registry in `vegetation.js` (the old mask only covered the zone bounds, so tufts grew on
+  trails beyond them).
+* Celery Bog (`hotspots/ctx-celery-bog.js`): marsh and prairie plants are now shuffled per
+  cell and thinned with distance (full density to 40 % of the cell range, 30 % at its edge).
+* Also in this round: `env/ctx-farm.js` (corn and soy rows on the farmland), `env/ctx-far.js`
+  (far ring blocks and trees), `hotspots/ctx-hort-garden.js`.
+* Shots: `s4-hh-*` (Happy Hollow trail, wood, ravine, air), `s4-wabash-bank`, `s4-bog-*`.
+
+### Open items (for whoever resumes)
+
+* Forest floor is 889k triangles in total (47,761 decals at 18 tris); only chunks within 420 m
+  draw, but N = 2 decals or a bake into a per-chunk splat texture would cut it a lot.
+* Ring buildings without LiDAR use a 6.5 m default height (Hilton Garden Inn way/283273587 is
+  far too low); read OSM `building:levels` in the ctx-buildings bake.
+* Item 3 not finished: Horticulture corridor (black neighbour wall, round shrub blobs),
+  golf, the Levee, frat row and Chauncey detail; check bog and hort with `?walk=1`.
+* Near leaf-card crowns seen from below show flat camo patches; near trunks are 6 sided and
+  blocky with a hard black contact ring.
+* Not ours: Wabash bank sand way/966243348 renders flat near-white; grey blotchy grass
+  `level/campus_ground/ground_chunk` near (1184, 758); green particle dots at noon (bog, Chauncey).
+
 ## Look rounds
 
 * Round 1: grey boxes replaced; palette too uniform. Round 2: NE houses read well, hip
@@ -170,4 +207,6 @@ facades for A/B).
 | CorrugatedSteel007A | https://ambientcg.com/view?id=CorrugatedSteel007A | ambientCG (Lennart Demes) | CC0 |
 | RoofingTiles003 | https://ambientcg.com/view?id=RoofingTiles003 | ambientCG (Lennart Demes) | CC0 |
 | Concrete031 | https://ambientcg.com/view?id=Concrete031 | ambientCG (Lennart Demes) | CC0 |
+| forest_leaves_04 (1K, `ctx/litter-albedo.jpg`) | https://polyhaven.com/a/forest_leaves_04 | Poly Haven | CC0 |
+| brown_mud_leaves_01 (1K, `ctx/litter-green.jpg`) | https://polyhaven.com/a/brown_mud_leaves_01 | Poly Haven | CC0 |
 | Building footprints and tags, trees, woods, roads, barriers, golf, playgrounds, towers (veg and land bakes) | https://overpass-api.de (OpenStreetMap) | OSM contributors | ODbL |

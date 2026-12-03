@@ -67,6 +67,14 @@ describe('fixWorld', () => {
     expect(footprints).toHaveLength(3);
   });
 
+  it('reads the trunks of the woods from their flat list', () => {
+    // a trunk three cells by two at (43, 43), from 99.4 m for 9.6 m
+    const out = fixWorld(footprints, trees, { trees: { add: [172, 172, 3, 2, 994, 96] } });
+    expect(out.trunks).toEqual([{ x: 43.375, z: 43.25, radius: 0.375, min: { x: 43, y: 99.4, z: 43 }, max: { x: 43.75, y: 109, z: 43.5 } }]);
+    expect(out.stale).toBe(0);
+    expect(fixWorld(footprints, trees, fixes).trunks).toEqual([]);
+  });
+
   it('gives the bots only the shapes flagged for them', () => {
     const nav = fixNavFootprints(fixWorld(footprints, trees, fixes));
     expect(nav).toHaveLength(1);

@@ -229,6 +229,7 @@ export async function buildHifi(G, zone, { walk = false } = {}) {
   });
   for (const s of cfix?.solids || []) G.physics.addPrism(flat(s.poly), s.base, s.top, { surface: s.surface, noNav: true, tag: s.tag });
   for (const b of cfix?.boxes || []) G.physics.addBox([b.min.x, b.min.y, b.min.z], [b.max.x, b.max.y, b.max.z], { surface: b.surface, noNav: true, tag: b.tag });
+  for (const t of cfix?.trunks || []) G.physics.addBox([t.min.x, t.min.y, t.min.z], [t.max.x, t.max.y, t.max.z], { surface: 'wood', noNav: true, tag: 'fix' });
   for (const w of lobeWalls) G.physics.addPrism(flat(w), terrain.minY - 20, terrain.maxY + 200, { surface: 'concrete', noNav: true, playerOnly: true });
   const HIDE = +param('hide') || 650;
   // late (lod.defer) modules: block the nav grid, add walk solids / floors, give glossy materials their reflection probe
@@ -247,7 +248,7 @@ export async function buildHifi(G, zone, { walk = false } = {}) {
   t = performance.now();
   const water = (zone.areas || []).filter((a) => a.kind === 'water' && a.poly?.length > 2).map((a) => a.poly);
   const extra = [...water, ...lobeWalls];
-  const nav = buildNav({ bounds: PB, footprints: [...solidFp.filter((f) => f.raised === undefined), ...navFootprints(hot), ...extra.map((p) => navFp(p)), ...(cfix ? fixNavFootprints(cfix) : [])], trees: solidTrees });
+  const nav = buildNav({ bounds: PB, footprints: [...solidFp.filter((f) => f.raised === undefined), ...navFootprints(hot), ...extra.map((p) => navFp(p)), ...(cfix ? fixNavFootprints(cfix) : [])], trees: cfix ? [...solidTrees, ...cfix.trunks] : solidTrees });
   carveNav(nav, hot); // hotspot navOpen doorways / lobbies
   G.physics.nav = nav;
   lap('nav', t);

@@ -1,8 +1,16 @@
 {
-  "chain": ["ross-ade"],
-  "never": ["m:aquatic:s4"],
+  "chain": [
+    "ross-ade"
+  ],
+  "never": [
+    "m:aquatic:s4",
+    "m:loeb-fountain:s7",
+    "m:lawson:s1"
+  ],
   "why": {
     "chain": "Ross-Ade's stands are rows of step colliders that reach the ground, over a concourse drawn open: each row is found only once the one in front of it has given way.",
-    "m:aquatic:s4": "The aquatic centre draws a roof here and no walls under it (3 December 2026). Opening the collider would let the player walk on grass under a floating roof; the module needs its walls first."
+    "m:aquatic:s4": "The aquatic centre draws a roof here and no walls under it (3 December 2026). Opening the collider would let the player walk on grass under a floating roof; the module needs its walls first.",
+    "m:loeb-fountain:s7": "A clipped box hedge about a metre high under a collider 6.8 m high (3 December 2026). The audit takes low plants for no obstacle and would let the player walk through the hedge; the collider stays until hedges can be lowered to their own height.",
+    "m:lawson:s1": "Lawson's entrance: a canopy and the storeys over it stand above what is drawn low here (3 December 2026). Lowering the collider to the low part would open the building above it."
   }
 }

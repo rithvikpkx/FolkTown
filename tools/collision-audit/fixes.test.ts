@@ -111,6 +111,18 @@ describe('fit', () => {
     // thin: a point a metre to the side of the run is outside it
     expect(inside(out[0], 20 * CELL + 1, 20 * CELL - 1)).toBe(false);
   });
+  it('keeps a long fence a degree off the axis thin', () => {
+    // 100 m long, drifting 2 m sideways: its bounding box would be a wall 2 m thick
+    const run: Cell[] = [];
+    for (let i = 0; i < 400; i++) run.push({ x: i, z: Math.round(i * 0.02) });
+    const out = fit(run);
+    expect(out).toHaveLength(1);
+    expect(out[0]).toHaveLength(8);
+    const [ax, az, bx, bz, cx, cz] = out[0];
+    expect(Math.hypot(bx - ax, bz - az)).toBeGreaterThan(99);
+    expect(Math.hypot(cx - bx, cz - bz)).toBeLessThan(0.8);
+  });
+
   it('traces a corner of two walls as one prism that leaves the ground inside it open', () => {
     const corner = [...block(0, 0, 40, 2), ...block(0, 2, 2, 38)];
     const out = fit(corner);
@@ -182,6 +194,18 @@ describe('buildFixes', () => {
     expect(stats.trimmed).toBe(1);
   });
 
+  it('does not keep a sliver along the edge with nothing drawn in it', () => {
+    // the flood took all but one line of cells at the edge, under a roof (kept at 0: nothing drawn there)
+    const line = all.filter((c) => c.z === 128), rest = all.filter((c) => c.z !== 128);
+    let out = buildFixes(cols, [square({ carve: flat3(rest, 0, -32768), keep: flat3(line, 0, 0, 10000) })], ['bed']);
+    expect(out.fixes.modules.bed.drop).toHaveLength(1);
+    expect(out.fixes.modules.bed.add).toEqual([]);
+    // a block of such cells three thick is the inside of a building and stays
+    const thick = all.filter((c) => c.z <= 130), thin = all.filter((c) => c.z > 130);
+    out = buildFixes(cols, [square({ carve: flat3(thin, 0, -32768), keep: flat3(thick, 0, 0, 10000) })], ['bed']);
+    expect(out.fixes.modules.bed.add).toHaveLength(1);
+  });
+
   it('lowers a block that towers over a knee-high wall, though the flood never got in', () => {
     const rim = all.filter((c) => c.x === 128 || c.x === 135 || c.z === 128 || c.z === 131), mid = all.filter((c) => !rim.includes(c));
     const { fixes, stats } = buildFixes(cols, [square({ keep: flat3(rim, 0, 10060, 10000), sky: flat3(mid, 0) })], ['bed']);
@@ -228,19 +252,31 @@ describe('buildFixes', () => {
   it('gives the bare trunk of a campus tree a wooden box', () => {
     const who = { 1: { mod: 'campus_trees', path: 'campus_trees', mat: '#8f7d6f', metal: false } };
     const { fixes, stats } = buildFixes(cols, [square({ wall: block(300, 300, 3, 3).map((c) => [c.x, c.z, 10000, 10900, null, 1, [], 1]), who })], ['bed']);
-    // wooden, and in the bots' map as the trees with a collider of their own are
-    expect(fixes.world.add).toEqual([[4300, 4300, 4375, 4375, 9940, 10900, 6]]);
+    // in the trees' own list: the cells' box in quarter metres (cell 300 - 128 = 172, three by three), from 0.6 m
+    // under the feet (99.4 m) for 9.6 m, in tenths of a metre
+    expect(fixes.trees.add).toEqual([172, 172, 3, 3, 994, 96]);
+    expect(fixes.world.add).toEqual([]);
     expect(stats.trunks).toBe(1);
   });
 
   it('puts what no module owns in the world list, and skips thin posts whoever draws them', () => {
     const wallAt = (c: Cell, id: number) => [c.x, c.z, 10000, 10250, null, id, [], 1];
     const who = { 1: { mod: 'hifi_roads', path: 'hifi_roads/signs', mat: 'sign', metal: true }, 2: { mod: 'hifi_massing', path: 'hifi_massing/chunk', mat: 'brick', metal: false }, 3: { mod: 'bed', path: 'bed/porch', mat: 'wood', metal: false } };
-    const walls = [...block(140, 160, 2, 1).map((c) => wallAt(c, 1)), ...block(150, 170, 12, 1).map((c) => wallAt(c, 2)), ...block(180, 180, 1, 3).map((c) => wallAt(c, 3))];
+    // a sign post two cells long, a 3 m wall, and a porch column that covers two cells by two
+    const walls = [...block(140, 160, 2, 1).map((c) => wallAt(c, 1)), ...block(150, 170, 12, 1).map((c) => wallAt(c, 2)), ...block(180, 180, 2, 2).map((c) => wallAt(c, 3))];
     const { fixes, stats } = buildFixes(cols, [square({ wall: walls, who })], ['bed']);
     expect(fixes.world.add).toHaveLength(1);
     expect(fixes.world.add[0].slice(-1)).toEqual([2]);
     expect(fixes.modules).toEqual({});
-    expect(stats.skippedPosts).toBe(5);
+    expect(stats.skippedPosts).toBe(6);
+  });
+
+  it('gives a pier three cells long a collider, and a sapling too', () => {
+    const wallAt = (c: Cell, id: number) => [c.x, c.z, 10000, 10250, null, id, [], 1];
+    const who = { 1: { mod: 'bed', path: 'bed/pier', mat: 'brick', metal: false }, 2: { mod: 'campus_trees', path: 'campus_trees', mat: '#8f7d6f', metal: false } };
+    const { fixes, stats } = buildFixes(cols, [square({ wall: [...block(180, 180, 1, 3).map((c) => wallAt(c, 1)), wallAt({ x: 200, z: 200 }, 2)], who })], ['bed']);
+    expect(fixes.modules.bed.add).toHaveLength(1);
+    expect(fixes.trees.add).toEqual([72, 72, 1, 1, 994, 31]);
+    expect(stats.skippedPosts).toBe(0);
   });
 });

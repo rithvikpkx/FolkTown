@@ -3,7 +3,8 @@
 // One square of the map at a time:
 //   1. The player and the camera are put in the square, so every level of detail in it is the near one, and the
 //      visible meshes are voxelised (0.25 m cells, 0.25 m slabs, from 2 m under the lowest ground of the square to
-//      38 m above it) into SOLID (walls, fences, vehicles, trunks, glass) and PLANT (leaves, shrubs, grass).
+//      38 m above it, or 30 m above its highest ground where that is more) into SOLID (walls, fences, vehicles,
+//      trunks, glass) and PLANT (leaves, shrubs, grass).
 //   2. `now`: a flood of where the player can stand today (step 0.42 m, body 1.8 m, radius 0.3 m). It reports
 //        walk  standing places that drawn solid geometry cuts through (0.5 to 1.7 m above the feet), with how many
 //              slabs of it are in one piece (4 and more: a wall)
@@ -22,7 +23,7 @@
 // their own, and the declared doorways (navOpen) stay open whatever is drawn in them.
 (() => {
   const G = window.__G, H = window.__hifi, T = H.terrain, THREE = G.THREE;
-  const CELL = 0.25, BH = 0.25, NB = 160, NW = 5, STEP = 0.42, HEIGHT = 1.8, RAD = 0.3, LEV = 3;
+  const CELL = 0.25, BH = 0.25, NB0 = 160, STEP = 0.42, HEIGHT = 1.8, RAD = 0.3, LEV = 3;
   const CLEAR1 = 5, CLEAR2 = 1, MOP = 6; // cells: free radius to start carving, to finish it, and how far finishing goes
   const BARE_MIN = 8, BARE_PART = 0.25; // a collider may give way when 2 m, and a quarter, of the edge the flood touched is bare
   const A = (window.__A = { meshes: [], ids: new Map(), kinds: new Map(), carvable: new Set(), chain: new Set(), never: new Set(), pool: new Map() });
@@ -120,6 +121,9 @@
     const terr = arr('terr', Float32Array, N, 0);
     let tmin = Infinity, tmax = -Infinity;
     for (let r = 0; r < nz; r++) for (let c = 0; c < nx; c++) { const h = T.heightAt(x0 + (c + 0.5) * CELL, z0 + (r + 0.5) * CELL); terr[r * nx + c] = h; if (h < tmin) tmin = h; if (h > tmax) tmax = h; }
+    // the slabs, from 2 m under the lowest ground: 40 m of them, and more where the ground climbs (the bluff over the
+    // river), so that there are 30 m over the highest ground too. Without that a house up the slope is not seen at all
+    const NB = Math.max(NB0, Math.min(960, Math.ceil((tmax - tmin + 32) / BH / 32) * 32)), NW = NB / 32;
     const y0 = tmin - 2, yTop = y0 + NB * BH;
     const VS = arr('VS', Uint32Array, N * NW, 0), VP = arr('VP', Uint32Array, N * NW, 0);
     const who = arr('who', Uint16Array, N, 0), whoAny = arr('whoAny', Uint16Array, N, 0);
@@ -337,7 +341,9 @@
       const b0 = Math.max(0, Math.floor((lo - y0) / BH)), b1 = Math.min(NB - 1, Math.ceil((hi - y0) / BH) - 1);
       for (let b = b0; b <= b1; b++) mask[b >> 5] |= 1 << (b & 31);
     };
-    const hit = (v, i) => { const o = i * NW; return ((v[o] & mask[0]) | (v[o + 1] & mask[1]) | (v[o + 2] & mask[2]) | (v[o + 3] & mask[3]) | (v[o + 4] & mask[4])) !== 0; };
+    const hit = NW === 5
+      ? (v, i) => { const o = i * 5; return ((v[o] & mask[0]) | (v[o + 1] & mask[1]) | (v[o + 2] & mask[2]) | (v[o + 3] & mask[3]) | (v[o + 4] & mask[4])) !== 0; }
+      : (v, i) => { const o = i * NW; for (let w = 0; w < NW; w++) if (v[o + w] & mask[w]) return true; return false; };
     const bit = (v, i, b) => b >= 0 && b < NB && (v[i * NW + (b >> 5)] & (1 << (b & 31))) !== 0;
     // how much of a body's height the solid geometry at i fills in one piece, in slabs: 4 and more (a metre) is a wall, a
     // fence, the side of a car. Less is a bench or a low wall, and so are slabs drawn one over the other with air between
@@ -357,7 +363,8 @@
     const tallP = arr('tallP', Uint8Array, N, 0), plantTop = arr('plantTop', Float32Array, N, -Infinity);
     for (let i = 0; i < N; i++) {
       const o = i * NW;
-      if (!(VP[o] | VP[o + 1] | VP[o + 2] | VP[o + 3] | VP[o + 4])) continue;
+      let any = 0; for (let w = 0; w < NW; w++) any |= VP[o + w];
+      if (!any) continue;
       let n = 0;
       for (let q = 0; q < 4; q++) { setMask(terr[i] + 0.5 + q * 0.3, terr[i] + 0.8 + q * 0.3); if (hit(VP, i)) n++; }
       if (n >= 3) tallP[i] = 1;
@@ -591,7 +598,7 @@
     }
     const tEnd = performance.now();
     let reachWant = 0; for (let i = 0; i < N; i++) if (want.nlev[i]) reachWant++;
-    const res = { tx, tz, size, pad, nx, nz, x0, z0, y0: +y0.toFixed(2), meshes, tris, cols: near.length, reachNow, reachWant, waited, ms: [Math.round(tVox - t0), Math.round(tCol - tVox), Math.round(tEnd - tCol)],
+    const res = { tx, tz, size, pad, nx, nz, x0, z0, y0: +y0.toFixed(2), slabs: NB, meshes, tris, cols: near.length, reachNow, reachWant, waited, ms: [Math.round(tVox - t0), Math.round(tCol - tVox), Math.round(tEnd - tCol)],
       walk: walkOut, inv, wall, carve, keep, sky, expo: [...expo.values()].filter((a) => a[1]).flatMap((a) => [a[0], a[1], a[2]]), grown, rounds, heap: performance.memory ? Math.round(performance.memory.usedJSHeapSize / 1048576) : 0 };
     // what the drawn geometry is, for the meshes named in this square (mesh numbers do not last beyond the session)
     const ids = new Set(); for (let i = 5; i < walkOut.length; i += 6) ids.add(walkOut[i]); for (const w of wall) ids.add(w[5]);

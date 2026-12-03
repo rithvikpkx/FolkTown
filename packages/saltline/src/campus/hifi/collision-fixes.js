@@ -9,6 +9,8 @@
 //                           [[x0, z0, x1, z1, x2, z2, x3, z3, y0, y1, flags]] a four-cornered prism
 //   massing          drop / raise, by the building's id and box
 //   trees.drop       [[x, z]] the trunk colliders of trees that are not drawn
+//   trees.add        [x, z, w, d, y0, h, ...] one flat list: the trunks of drawn trees that had no collider (the woods).
+//                    x, z, w, d: the trunk's box in quarter metres; y0, h: its base and height in tenths of a metre
 //   world.add        boxes and prisms that belong to no module (street furniture, what is left of a massing collider)
 // flags: 1 metal, 4 wood (else concrete), 2 the bots' map takes it in.
 //
@@ -85,6 +87,7 @@ export function fixModule(name, record, fixes = FIXES) {
  * the terrain), trees: the trees with a trunk collider. Returns
  *   footprints  those that keep a collider; a raised one carries `raised`, the height of its new base
  *   trees       those that keep theirs
+ *   trunks      the trunks that get a collider: { x, z, radius } for the bots' map, like a tree, and the box { min, max }
  *   solids, boxes  the added shapes, as fixModule gives them
  *   stale       references that no longer match
  */
@@ -113,10 +116,15 @@ export function fixWorld(footprints, trees, fixes = FIXES) {
     if (q.solid) solids.push(q.solid);
     else boxes.push(q.box);
   }
+  const trunks = [], T = fixes?.trees?.add || [];
+  for (let i = 0; i + 5 < T.length; i += 6) {
+    const x0 = T[i] / 4, z0 = T[i + 1] / 4, x1 = x0 + T[i + 2] / 4, z1 = z0 + T[i + 3] / 4, y0 = T[i + 4] / 10;
+    trunks.push({ x: (x0 + x1) / 2, z: (z0 + z1) / 2, radius: Math.max(x1 - x0, z1 - z0) / 2, min: { x: x0, y: y0, z: z0 }, max: { x: x1, y: y0 + T[i + 5] / 10, z: z1 } });
+  }
   return {
     footprints: footprints.filter((f) => !drop.has(f)).map((f) => (raise.has(f) ? { ...f, raised: raise.get(f) } : f)),
     trees: keptTrees,
-    solids, boxes, stale,
+    trunks, solids, boxes, stale,
   };
 }
 

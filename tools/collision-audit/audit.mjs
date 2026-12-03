@@ -1,16 +1,20 @@
 // Collision against what is drawn, over the whole map, in headless Chrome. page.js does the work in the game page,
 // one 64 m square at a time (with 32 m of margin); this drives it and keeps the results.
 //
-//   node tools/collision-audit/audit.mjs [--out dir] [--squares all|modules|x0,z0,x1,z1] [--raw] [--png]
+//   node tools/collision-audit/audit.mjs [--out dir] [--squares all|colliders|modules|x0,z0,x1,z1] [--raw] [--png] [--resume]
 //
-//   --raw   the world without the corrections of collision-fixes.json: what fixes.mjs needs to make that file
-//           (without it: the world as the game ships it, to see what is left)
-//   --png   a map of every square next to its results
+//   --squares  all: every square of the map (the default: what is drawn where no collider is, a wood or a fence,
+//              needs looking at too); colliders: only the squares that hold a collider; modules: only those of the
+//              modules' colliders; or one rectangle
+//   --raw      the world without the corrections of collision-fixes.json: what fixes.mjs needs to make that file
+//              (without it: the world as the game ships it, to see what is left)
+//   --png      a map of every square next to its results
+//   --resume   keep the squares <out> already holds (from a run that stopped, or one over fewer squares) and run the rest
 //
-// It uses the last build (pnpm --filter saltline build) and takes about a second a square. A collider that stands
+// It uses the last build (pnpm --filter saltline build) and takes about a third of a second a square. A collider that stands
 // where nothing is drawn "may give way": the flood then goes through it and may find the next one behind it, so
 // squares are run again until no new one turns up. Results: <out>/t_<x>_<z>.json, cols.json, init.json, summary.json.
-import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { requireDist, sleep, withPage } from '../chrome.mjs';
 
@@ -18,7 +22,7 @@ const args = process.argv.slice(2);
 const arg = (name, def) => (args.includes(`--${name}`) ? args[args.indexOf(`--${name}`) + 1] : def);
 const out = arg('out', fileURLToPath(new URL('../../node_modules/.cache/collision-audit', import.meta.url)));
 const which = arg('squares', 'all');
-const raw = args.includes('--raw'), png = args.includes('--png');
+const raw = args.includes('--raw'), png = args.includes('--png'), resume = args.includes('--resume');
 const SIZE = 64, PAD = 32;
 const RESTART = +arg('restart', 600), HEAP_GROWTH = 2000; // squares, MB: Chrome is started afresh past either
 const BARE_MIN = 8, BARE_PART = 0.25; // as in page.js
@@ -42,6 +46,7 @@ const squareList = () => {
       for (let z = Math.floor(Math.max(z0, B[1]) / SIZE); z <= Math.floor(Math.min(z1, B[3]) / SIZE); z++) set.add(`${x * SIZE}_${z * SIZE}`);
   };
   if (/^-?[\d.]+,/.test(which)) add(...which.split(',').map(Number));
+  else if (which === 'all') add(...B);
   else {
     // every square with a collider (not the edge of the world), or with something a module draws
     const kinds = which === 'modules' ? /^m:/ : /^(m:|o:|tree|\?|fix)/;
@@ -112,11 +117,28 @@ const session = () => withPage([], { uncapped: true }, async ({ send, ev, logs }
       init = now;
       cols = [];
       for (let i = 0; i < init.cols; i += 2000) cols.push(...(await call(`window.__A.colsOut(${i}, 2000)`)));
+      const had = resume && existsSync(`${out}/summary.json`) ? JSON.parse(readFileSync(`${out}/summary.json`, 'utf8')) : null;
+      if (had) {
+        const before = JSON.parse(readFileSync(`${out}/init.json`, 'utf8'));
+        if (before.cols !== init.cols || before.sum !== init.sum || had.raw !== raw) throw new Error(`${out} holds an audit of other colliders: it cannot be resumed`);
+      }
       writeFileSync(`${out}/init.json`, JSON.stringify(init));
       writeFileSync(`${out}/cols.json`, JSON.stringify(cols));
       squares = squareList();
       pending = squares.slice();
-      console.log(`${init.cols} colliders ${JSON.stringify(init.kinds)}, ${squares.length} squares`);
+      if (had) {
+        // the squares that are there keep their results, and the colliders found to give way stay found
+        for (const k of had.carvable) carv.set(k, 0);
+        pass = 1;
+        pending = [];
+        for (const sq of squares) {
+          const key = `${sq[0]}_${sq[1]}`;
+          if (!had.perSquare[key] || !existsSync(`${out}/t_${key}.json`)) { pending.push(sq); continue; }
+          ranAt.set(key, 0); totals.set(key, had.perSquare[key]);
+          expoBy.set(key, JSON.parse(readFileSync(`${out}/t_${key}.json`, 'utf8')).expo);
+        }
+      }
+      console.log(`${init.cols} colliders ${JSON.stringify(init.kinds)}, ${squares.length} squares${had ? `, ${squares.length - pending.length} of them done before` : ''}`);
     } else if (now.cols !== init.cols || now.sum !== init.sum) throw new Error('the colliders differ from the first load');
     await call(`(() => { const A = window.__A; A.chain = new Set(${JSON.stringify(review.chain)}); A.never = new Set(${JSON.stringify(review.never)}); for (const k of ${JSON.stringify([...carv.keys()])}) A.carvable.add(k); })()`);
     let heap0 = 0;

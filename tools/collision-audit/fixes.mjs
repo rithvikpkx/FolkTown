@@ -196,8 +196,9 @@ export function fit(cells, loose = false, depth = 0) {
   let u0 = Infinity, u1 = -Infinity, v0 = Infinity, v1 = -Infinity;
   for (const c of cells) { const dx = c.x - mx, dz = c.z - mz, u = dx * ux + dz * uz, v = dz * ux - dx * uz; u0 = Math.min(u0, u); u1 = Math.max(u1, u); v0 = Math.min(v0, v); v1 = Math.max(v1, v); }
   const thin = v1 - v0 <= 2; // half a metre across: a wall or a fence
-  const square = Math.abs(ux) > 0.9986 || Math.abs(uz) > 0.9986; // within 3 degrees of an axis
-  if (thin && square) return [tightBox(cells)];
+  // along an axis: one box, as long as the box is no fatter than the run (a fence 100 m long and a degree off the
+  // axis drifts 2 m sideways, and its bounding box would be a wall 2 m thick)
+  if (thin && Math.min(w, h) <= 3) return [tightBox(cells)];
   if (thin || nearly((u1 - u0 + 1) * (v1 - v0 + 1))) {
     // centres of the cells; the drawn surface is somewhere inside each, so a thin run gets 0.1 m to either side
     const pv = thin && !loose ? 0.4 : 0.5, a0 = u0 - 0.5, a1 = u1 + 0.5, b0 = v0 - pv, b1 = v1 + pv;
@@ -252,7 +253,7 @@ export function buildFixes(cols, tiles, modules, never = []) {
       a.push({ x: ox + c, z: oz + r, f: f / 100, top: top / 100, ext: ext && ext.map((v) => v / 100), who: (t.who && t.who[who]) || {}, ks, ground });
     }
   }
-  const fixes = { version: 1, modules: {}, massing: { drop: [], raise: [] }, trees: { drop: [] }, world: { add: [] } };
+  const fixes = { version: 1, modules: {}, massing: { drop: [], raise: [] }, trees: { drop: [], add: [] }, world: { add: [] } };
   const stats = { squares, colliders: 0, dropped: 0, raised: 0, trimmed: 0, lowered: 0, untouched: 0, keptShapes: 0, wallCells: 0, wallShapes: 0, trunks: 0, skippedPosts: 0 };
   const detail = [];
   const modOf = (name) => (fixes.modules[name] ||= { drop: [], raise: [], add: [] });
@@ -304,6 +305,12 @@ export function buildFixes(cols, tiles, modules, never = []) {
     const owner = kind === 'm' ? org.split(':')[1] : 'world';
     for (const comp of components(keptCells)) {
       if (comp.length < 3) continue; // a cell or two left over at the rim
+      // a sliver with nothing drawn in it (a line of cells along the collider's edge that the flood stopped short of,
+      // nowhere three cells thick) would be an invisible wall of its own
+      if (comp.every((q) => q.t === 0)) {
+        const set = new Set(comp.map((q) => key(q.x, q.z)));
+        if (!comp.some((q) => set.has(key(q.x + 1, q.z)) && set.has(key(q.x - 1, q.z)) && set.has(key(q.x, q.z + 1)) && set.has(key(q.x, q.z - 1)))) continue;
+      }
       const bands = new Map();
       for (const q of comp) {
         keptKeys.add(key(q.x, q.z));
@@ -358,21 +365,32 @@ export function buildFixes(cols, tiles, modules, never = []) {
   }
   for (const [owner, set] of byOwner) {
     for (const comp of components(set)) {
-      // thin posts (a sign, a street lamp, a porch column, a sapling: under half a metre across) stay walk-through:
-      // they would only snag the player
-      if (comp.length < 4) { stats.skippedPosts += comp.length; continue; }
       let base = Infinity, top = -Infinity, low = Infinity, metal = 0, wood = 0, ground = 0;
+      let cx0 = Infinity, cz0 = Infinity, cx1 = -Infinity, cz1 = -Infinity;
       for (const w of comp) {
         base = Math.min(base, w.f); top = Math.max(top, w.top); low = Math.min(low, w.top);
+        cx0 = Math.min(cx0, w.x); cx1 = Math.max(cx1, w.x); cz0 = Math.min(cz0, w.z); cz1 = Math.max(cz1, w.z);
         if (w.who.metal) metal++;
         else if (w.who.path === 'campus_trees') wood++; // the trunk of a tree that has no collider of its own
         if (w.ground) ground++;
       }
-      if (wood * 2 > comp.length) stats.trunks++;
+      // thin posts (a sign, a street lamp, a porch column: what fits in two cells by two, so under half a metre across
+      // wherever it stands on the grid) stay walk-through: they would only snag the player. A tree's trunk blocks
+      // however thin it is, as the trees with a collider of their own do
+      if (cx1 - cx0 < 2 && cz1 - cz0 < 2 && wood * 2 <= comp.length) { stats.skippedPosts += comp.length; continue; }
+      const trunk = wood * 2 > comp.length;
+      if (trunk && owner === 'world') {
+        // a trunk is one box, from under the roots to the top of its limbs, in a list of its own (there are tens of
+        // thousands in the woods): the box of its cells in quarter metres, its base and height in tenths of a metre
+        const y0 = Math.floor((base - 0.6) * 10);
+        fixes.trees.add.push(cx0, cz0, cx1 - cx0 + 1, cz1 - cz0 + 1, y0, Math.ceil(top * 10) - y0);
+        stats.trunks++;
+        continue;
+      }
       const fill = holes(comp).map((q) => ({ ...q, top, f: base }));
-      // one height for the lot, unless it is a tall wall with a low one attached
+      // one height for the lot, unless it is a tall wall with a low one attached (a post or a column is too small for that)
       const groups = new Map();
-      if (top - low <= 1.5) groups.set(top, [...comp, ...fill]);
+      if (top - low <= 1.5 || comp.length <= 16) groups.set(top, [...comp, ...fill]);
       else {
         for (const w of [...comp, ...fill]) { const t = Math.min(top, Math.ceil(w.top)); let a = groups.get(t); if (!a) groups.set(t, (a = [])); a.push(w); }
       }
@@ -383,10 +401,9 @@ export function buildFixes(cols, tiles, modules, never = []) {
           if (s.length === 4) long = Math.max(long, s[2] - s[0], s[3] - s[1]);
           else for (let i = 2; i < s.length; i += 2) long = Math.max(long, Math.hypot(s[i] - s[0], s[i + 1] - s[1]));
         }
-        // the bots' map takes in what stands on the ground and is 2 m long, and every trunk, as it does the trees that
-        // had a collider all along; a bot that meets anything smaller is turned aside by its own unsticking
-        const trunk = wood * 2 > comp.length;
-        const flags = (metal * 2 > comp.length ? 1 : trunk ? 4 : 0) | (ground * 2 > comp.length && (long >= 2 || trunk) ? 2 : 0);
+        // the bots' map takes in what stands on the ground and is 2 m long; a bot that meets anything smaller is turned
+        // aside by its own unsticking
+        const flags = (metal * 2 > comp.length ? 1 : trunk ? 4 : 0) | (ground * 2 > comp.length && long >= 2 ? 2 : 0);
         put(owner, sh, +(base - 0.6).toFixed(2), Math.ceil(t * 4) / 4, flags);
         stats.wallShapes += sh.length;
       }
@@ -410,7 +427,7 @@ if (process.argv[1] === fileURLToPath(import.meta.url)) {
   console.log(JSON.stringify(stats));
   const per = Object.entries(fixes.modules).map(([n, m]) => [n, m.drop.length, m.raise.length, m.add.length]).sort((a, b) => b[3] + b[1] + b[2] - a[3] - a[1] - a[2]);
   console.log('by module (dropped, raised, added):', per.map((p) => `${p[0]} ${p[1]}/${p[2]}/${p[3]}`).join(', '));
-  console.log('world added', fixes.world.add.length, 'massing dropped', fixes.massing.drop.length, 'raised', fixes.massing.raise.length, 'trees dropped', fixes.trees.drop.length);
+  console.log('world added', fixes.world.add.length, 'massing dropped', fixes.massing.drop.length, 'raised', fixes.massing.raise.length, 'trees dropped', fixes.trees.drop.length, 'trunks added', fixes.trees.add.length / 6);
   if (args.includes('--list')) for (const d of detail.sort((a, b) => b.carved - a.carved)) console.log(d.what, d.org, 'box', d.bb.map((v) => v.toFixed(1)).join(','), 'y', d.y.map((v) => v.toFixed(1)).join('..'), d.to != null ? `to ${d.to}` : '', 'carved', d.carved, 'kept', d.kept, 'shapes', d.shapes ?? 0);
   if (out) { writeFileSync(out, JSON.stringify(fixes) + '\n'); console.log('wrote', out, Math.round(JSON.stringify(fixes).length / 1024) + ' kB'); }
 }

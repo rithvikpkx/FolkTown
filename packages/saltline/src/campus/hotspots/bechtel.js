@@ -22,6 +22,8 @@ const VP = [-432, 4], VT = [-402, -18]; // hero viewpoint (photo 01, SW across 3
 export async function build(G = {}, zone = {}) {
   void G; void zone;
   const clearGlass = clearArchGlassMaterial({ tint: 0xa9bcc6, minAlpha: 0.3, maxAlpha: 0.85, envMapIntensity: 2.1, name: 'bechtel_clear_glass' }) /* photo 06: daylight reads as reflective grey-blue */;
+  // ground-floor storefront: low-reflection clear glass so the lit makerspace reads through it (coordinator: not a dark slab)
+  const gfGlass = clearArchGlassMaterial({ tint: 0xe2eaee, minAlpha: 0.06, maxAlpha: 0.5, power: 4, envMapIntensity: 0.8, name: 'bechtel_gf_glass' });
   const stairGlass = parallaxGlassMaterial({ color: 0x6f8798, room: [3.2, 3.6, 4.5], lit: 0.62, strength: 0.95, fresnel: 1.2, seed: 71, name: 'bechtel_stair_glass' });
   const slotGlass = parallaxGlassMaterial({ color: 0x2a3138, room: [2.8, 3.8, 5.0], lit: 0.18, strength: 0.9, fresnel: 1.0, seed: 73, name: 'bechtel_slot_glass' }); // slots read charcoal in 03
 
@@ -42,6 +44,7 @@ export async function build(G = {}, zone = {}) {
     fasc: new MeshStandardMaterial({ side: DoubleSide, color: 0xd0d5da, metalness: 0.42, roughness: 0.34 }),
     stairFrame: new MeshStandardMaterial({ side: DoubleSide, color: 0x3a3e44, metalness: 0.45, roughness: 0.45 }),
     glassCw: clearGlass,
+    glassGf: gfGlass,
     glassStair: stairGlass,
     glassSlot: slotGlass,
     woodPier: new MeshStandardMaterial({ side: DoubleSide, color: 0xb67e46, roughness: 0.65 }),
@@ -76,7 +79,7 @@ export async function build(G = {}, zone = {}) {
     k.slab('fasc', S, d0 - 0.08, 0, d0 + 0.04, vH - 0.22, vOut - 0.08, vOut + 0.04, 1); // door jamb post
     k.slab('alum', S, d0, 3.05, d1, 3.13, vOut - 0.08, vOut + 0.04, 1); // door head transom bar
     // Left (west) fixed vestibule glass pane + transom glass above doorway (doorway 0..3.05 left OPEN!)
-    k.quad(k.b('glassCw'), S, vs0 + 0.14, 0.08, d0 - 0.08, vH - 0.22, vOut - 0.02);
+    k.quad(k.b('glassGf'), S, vs0 + 0.14, 0.08, d0 - 0.08, vH - 0.22, vOut - 0.02);
     k.quad(k.b('glassCw'), S, d0 + 0.04, 3.13, vs1 - 0.14, vH - 0.22, vOut - 0.02);
     k.slab('alum', S, vs0 + 0.14, 0.04, d0 - 0.08, 0.12, vOut - 0.06, vOut + 0.02, 1);
     // Side returns of projecting vestibule box (west and east cheeks)
@@ -84,7 +87,7 @@ export async function build(G = {}, zone = {}) {
       const pa = S.P(ss, 0, -0.05), pb = S.P(ss, 0, vOut);
       let sf = k.face([pa[0], pa[2]], [pb[0], pb[2]]);
       if (sf.n[0] * S.t[0] * sg + sf.n[1] * S.t[1] * sg < 0) sf = k.face([pb[0], pb[2]], [pa[0], pa[2]]);
-      k.quad(k.b('glassCw'), sf, 0.05, 0.08, sf.L - 0.05, vH - 0.22, 0);
+      k.quad(k.b('glassGf'), sf, 0.05, 0.08, sf.L - 0.05, vH - 0.22, 0);
       k.slab('alum', sf, 0, 0.04, sf.L, 0.12, -0.04, 0.04, 1);
       k.slab('alum', sf, 0, 3.05, sf.L, 3.13, -0.04, 0.04, 1);
     }
@@ -99,7 +102,7 @@ export async function build(G = {}, zone = {}) {
   // 5 Recessed clear-glass storefront bays east of vestibule (s: 7.1..29.4) — completely transparent into makerspace!
   const storeBay = (s0, s1, cols) => {
     const o = -0.55;
-    k.quad(k.b('glassCw'), S, s0, 0.06, s1, GB - 0.12, o);
+    k.quad(k.b('glassGf'), S, s0, 0.06, s1, GB - 0.12, o);
     const fr = (a0, b0, a1, b1) => k.slab('alum', S, a0, b0, a1, b1, o - 0.05, o + 0.07);
     fr(s0, 0.02, s1, 0.10);
     fr(s0, 2.85, s1, 2.94);
@@ -431,6 +434,8 @@ export async function build(G = {}, zone = {}) {
   k.flat('mulch', [[-386.6, -10.6], [-382.2, -10.6], [-382.2, -8.8], [-386.6, -8.8]], 0.025, 0.3);
   // photos 01/06: the 3rd St sidewalk runs right up to the beds (street trees in grates), no grass verge
   k.flat('walk', [[-411.5, -7.75], [-382.2, -7.75], [-382.2, -6.2], [-411.5, -6.2]], 0.03, 0.25);
+  // SW corner: the 3rd St sidewalk continues west past the vestibule apron to the Russell St crossing (was bare grass + tufts)
+  k.flat('walk', [[-437.2, -9.3], [-411.5, -9.3], [-411.5, -6.2], [-437.2, -6.2]], 0.028, 0.25);
   k.flat('walk', [[-388.9, -9.3], [-386.6, -9.3], [-386.6, -7.75], [-388.9, -7.75]], 0.03, 0.25);
   // photo 03: Russell St sidewalk + a low red-leaf shrub bed against the silver west wall
   k.flat('walk', [[-424.0, -43.0], [-420.6, -43.0], [-420.6, -9.3], [-424.0, -9.3]], 0.03, 0.25);
@@ -453,6 +458,7 @@ export async function build(G = {}, zone = {}) {
   const K = createInterior({
     baseY: 0, origin: [0, 0], yaw: 0, name: 'bechtel_interior',
     materials: {
+      ceiling: new MeshStandardMaterial({ side: DoubleSide, color: 0xf3ead8, emissive: 0x6a5236, emissiveIntensity: 0.55, roughness: 0.9 }), // lit soffits read warm through the glass
       floor: new MeshStandardMaterial({ side: DoubleSide, color: 0xb9bdbc, roughness: 0.38, metalness: 0.05 }), // sealed grey epoxy concrete
       carpet: new MeshStandardMaterial({ side: DoubleSide, color: 0x4b4f56, roughness: 0.94 }), // studio flecked charcoal carpet
       wall: new MeshStandardMaterial({ side: DoubleSide, color: 0xe8eaec, roughness: 0.88 }),
@@ -595,6 +601,11 @@ export async function build(G = {}, zone = {}) {
     K.slab({ x0: -406.2, z0: -21.8, x1: -404.8, z1: -20.15 }, 4.80, { thick: 0.30, mat: 'carpet', soffit: 'ceiling' });
   }
 
+  // warm LED strips under the mezzanine soffit (y 4.5): the lit ground floor seen through the 3rd St storefronts
+  for (const z of [-10.7, -13.5, -16.3, -19.1]) for (let x = -416.4; x < -384.5; x += 4.4) {
+    if (x > -413.5 && x < -403.8 && z < -11.5) continue; // stair atrium hole
+    K.box(K.buf('lightWarm'), x, 4.46, z, 2.6, 0.06, 0.32);
+  }
   // ---- 2nd-Floor Mezzanine Slab (y = 4.80 m) with High Bay Void + Central Stair Atrium Cutout ----
   // South Design Studio Mezzanine (z: -21.8..-9.5) with stair atrium hole (x: -412.3..-405.0, z: -20.2..-12.0)
   K.slab({ x0: -418.3, z0: -21.8, x1: -382.5, z1: -9.5 }, 4.80, {
@@ -846,7 +857,9 @@ export async function build(G = {}, zone = {}) {
     replaces: ['way/693623661'],
     footprints: [RING],
     // own ground strips: 3rd St verge + Russell St verge (drops the generic mature street trees that hid the facades)
-    clear: [RING, [[-426, -9.3], [-380, -9.3], [-380, -1.5], [-426, -1.5]], [[-427, -45], [-418.7, -45], [-418.7, -9.3], [-427, -9.3]]],
+    clear: [RING, [[-438, -9.6], [-380, -9.6], [-380, -1.5], [-438, -1.5]], [[-427, -45], [-418.7, -45], [-418.7, -9.3], [-427, -9.3]]],
+    // paving the near-camera grass tufts stay off: 3rd St sidewalk + vestibule apron, Russell St sidewalk, beds
+    noGrass: [[[-437.6, -11.0], [-380.0, -11.0], [-380.0, -5.9], [-437.6, -5.9]], [[-424.4, -43.4], [-418.0, -43.4], [-418.0, -9.0], [-424.4, -9.0]]],
     group,
     solids: fin.solids,
     boxes: fin.boxes,

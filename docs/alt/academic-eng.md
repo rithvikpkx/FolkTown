@@ -36,6 +36,11 @@ Branch `alt/academic-eng`. The previous session stopped on 1 December 2026 when 
    - the statue's bronze is slightly orange
 3. Check the Engineering Mall tie-in (`engineering-fountain` paths) for POTR, BHEE, MSEE, ME and PHYS.
 
+## Open items at wrap-up (2 Dec 2026)
+- **Lynn Hall + Brunner vet hospital** (`lynn.js`, `vet-hospital.js`): only the baseline in-game round has been shot (poses in `tools/alt-academic-eng/vet-world-poses.json`). The shared vet-kit pavers are now a running bond at true scale and the window glass is less reflective (it read green). Still to do: re-aim `w-lynn-ne`, `w-lynn-vpth`, `w-vet-addl` and `w-vet-entb` closer, as the photos are; add a `w-vet-link` pose; move the `[16,-10,'locust']` tree that blocks the NE view; clear the mature trees north of block A that block `w-vet-corner`; swap the garden lindens for young columnar trees; use finer shrubs.
+- **Lawson and CL50**: not started this round. Lawson's far LOD measured 0 tris in game, so check its far group first. The hifi-v2 refs and poses are in `reference/hifi-v2/exteriors/{lawson,cl50}` and `tools/hifi-poses/alt-academic-eng-{lawson,cl50}.json`.
+- **Hagle/Bechtel round 5** (coordinator notes): drum glass is brighter sky-blue with 16 silver mullion caps, the drum stone is creamier, the brick is warmer orange-red, `noGrass` now masks the paving on both modules and the Bechtel 3rd St sidewalk is extended west. The Bechtel ground floor has low-reflection glass, a warm soffit and LED strips. Re-shoot `h01` and `b01` against the photos to confirm the brightness.
+
 ## Assets
 
 Nothing new is downloaded into the game for these buildings except the statue GLBs. Every other surface reuses textures already in the repo and already recorded by their owners.

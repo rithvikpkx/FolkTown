@@ -176,7 +176,11 @@ export function buildGrass(zone, opts = {}) {
         vec2 rootOff = 0.07 * vec2(cos(bid * 1.3 + r.y * 6.28), sin(bid * 1.3 + r.y * 6.28));
         float sway = sin(uTime * 1.7 + wpos.x * 0.45 + wpos.y * 0.3) * 0.045 + sin(uTime * 3.1 + wpos.x * 1.3) * 0.012;
         float lean = (0.10 + 0.22 * r2.z) * t * t * hgt;
-        vec2 xz = wpos + rootOff + face * position.x * 0.019 * fade + vec2(face.y, -face.x) * (lean + sway * t * t * hgt * 4.0);
+        // a tuft with no height (paving, a building, thinned out with distance) collapses to one point. Left with its width it
+        // is a flat sliver, and under MSAA a sliver's varyings extrapolate to huge values: single white-hot pixels that bloom
+        // into sparkles on the ground.
+        float live = step(0.0005, hgt);
+        vec2 xz = wpos + rootOff + face * position.x * 0.019 * fade * live + vec2(face.y, -face.x) * (lean + sway * t * t * hgt * 4.0);
         vec3 transformed = vec3(xz.x, uY + terrainY(wpos) + t * hgt, xz.y);
         vT = t;
         vTint = mix(vec3(0.9, 1.0, 0.8), vec3(1.15, 1.0, 0.55), vnz(wpos * 0.04)) * (0.8 + 0.4 * r2.z);`);
@@ -185,9 +189,10 @@ export function buildGrass(zone, opts = {}) {
       .replace('#include <normal_fragment_begin>', ShaderChunk.normal_fragment_begin.replace('gl_FrontFacing ? 1.0 : - 1.0', '1.0'))
       .replace('#include <map_fragment>', `
         vec3 gBase = mix(vec3(0.030, 0.095, 0.014), vec3(0.09, 0.07, 0.02), ${(opts.dry ?? 0).toFixed(2)}), gTip = mix(vec3(0.19, 0.40, 0.075), vec3(0.42, 0.34, 0.14), ${(opts.dry ?? 0).toFixed(2)});
-        diffuseColor.rgb = mix(gBase, gTip, vT) * vTint * (0.65 + 0.35 * vT);`);
+        float gT = clamp(vT, 0.0, 1.0); // a blade thinner than a pixel is sampled outside its triangle under MSAA
+        diffuseColor.rgb = mix(gBase, gTip, gT) * min(vTint, vec3(1.6)) * (0.65 + 0.35 * gT);`);
   };
-  mat.customProgramCacheKey = () => 'campus_grass_v3' + (opts.dry ?? 0) + (hTex ? 't' : '') + (rTex ? 'r' : '') + (ng ? 'n' : '');
+  mat.customProgramCacheKey = () => 'campus_grass_v4' + (opts.dry ?? 0) + (hTex ? 't' : '') + (rTex ? 'r' : '') + (ng ? 'n' : '');
   const mesh = new Mesh(tuftGeometry(), mat);
   mesh.name = 'campus_grass';
   mesh.frustumCulled = false;

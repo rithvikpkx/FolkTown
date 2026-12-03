@@ -10,7 +10,7 @@ Terms in capitals (Room, Seat, Match, Tick, Command, Snapshot, Quick Play, Arena
 |---|---|
 | Game server | `wss://folktown.duckdns.org:8624` until FolkTown's own domain exists, then `wss://play.<domain>`. It runs on DanBot Hosting's donator node Dono-03 |
 | Health check | `https://folktown.duckdns.org:8624/healthz`: the deployed version, the world id and the player count |
-| Site | `https://folktown.vercel.app`, deployed from the `main` branch from v1.0.0 on. `main` is the only long-lived branch. Every branch has a preview at `https://folktown-git-<branch>-rithvikpkx-7614s-projects.vercel.app`; a preview plays online only when its address is on the server's [allowed origins](#allowed-origins) |
+| Site | `https://folktown.vercel.app`, deployed from the `main` branch from v1.0.0 on. `dev` is the branch for testing before `main`, at `https://folktown-git-dev-rithvikpkx-7614s-projects.vercel.app`. Every branch has a preview at `https://folktown-git-<branch>-rithvikpkx-7614s-projects.vercel.app`; a preview plays online only when its address is on the server's [allowed origins](#allowed-origins) |
 | Game server code | `packages/server`, bundled into one `server.mjs` |
 | Client netcode | `packages/netcode`: clock, prediction, interpolation, transport and a lag simulator |
 | Wire format | `packages/shared/src/net`: `protocol.ts` (messages, close codes, limits), `codec.ts` (binary layouts), `names.ts` (name rules) |
@@ -319,14 +319,14 @@ An `https` page can only open `wss://` connections, so the site needs `direct`, 
 The server accepts a WebSocket only from listed page origins; a request with no Origin header, as from a tool, is allowed. `.env.deploy` sets `ALLOWED_ORIGINS` explicitly:
 
 - `https://folktown.vercel.app`
-- `https://folktown-git-dev-rithvikpkx-7614s-projects.vercel.app` (the preview of the `dev` branch, which was deleted on 3 December)
+- `https://folktown-git-dev-rithvikpkx-7614s-projects.vercel.app` (the `dev` branch preview)
 - `https://folktown-git-multiplayer-rithvikpkx-7614s-projects.vercel.app` (the old `multiplayer` branch preview)
 - `https://folktown.rithvik.si`
 - `http://localhost:5173`, `http://127.0.0.1:5173`, `http://localhost:4173` and `http://127.0.0.1:4173`
 
-The `dev` and `multiplayer` branches are deleted: `main` is the only branch since 3 December. Their previews no longer update and run older worlds, so they can't play online, and both entries can come off the list at the next deploy.
+Online play is tested on the `dev` branch before it reaches `main`. The `multiplayer` branch was deleted after the merge, and its preview still runs an older world, so it can't play online; its entry can come off the list at the next deploy.
 
-Without `ALLOWED_ORIGINS`, the deploy would use the server's defaults, `ALLOWED_ORIGINS_EXTRA` and the site at the parent domain of `GAME_SERVER_HOST` (`https://<domain>` and `https://www.<domain>` for `play.<domain>`). A name under a shared dynamic-DNS or tunnel domain, such as `duckdns.org`, has no such site, so none is added; the list here is explicit so that it includes the branch preview. Other branches' previews and Vercel's per-commit preview addresses aren't on the list, so they are refused on purpose: test online play on the site, or locally against a local server. In an entry, `*` stands for a run of letters, digits and dashes. `pnpm net:setup` never writes `ALLOWED_ORIGINS`: given the Vercel project's address in stage 7, it adds `https://<project>-*-<team>.vercel.app` to `ALLOWED_ORIGINS_EXTRA`, which lets in every preview of the project, but also any Vercel address that fits, whoever owns it (`docs/known-gaps.md`, row 104).
+Without `ALLOWED_ORIGINS`, the deploy would use the server's defaults, `ALLOWED_ORIGINS_EXTRA` and the site at the parent domain of `GAME_SERVER_HOST` (`https://<domain>` and `https://www.<domain>` for `play.<domain>`). A name under a shared dynamic-DNS or tunnel domain, such as `duckdns.org`, has no such site, so none is added; the list here is explicit so that it includes the branch preview. Other branches' previews and Vercel's per-commit preview addresses aren't on the list, so they are refused on purpose: test online play at a listed branch preview (`dev`), or locally against a local server. In an entry, `*` stands for a run of letters, digits and dashes. `pnpm net:setup` never writes `ALLOWED_ORIGINS`: given the Vercel project's address in stage 7, it adds `https://<project>-*-<team>.vercel.app` to `ALLOWED_ORIGINS_EXTRA`, which lets in every preview of the project, but also any Vercel address that fits, whoever owns it (`docs/known-gaps.md`, row 104).
 
 ### The site build
 

@@ -2,7 +2,7 @@
 
 > [!IMPORTANT]
 > **Current state (2 Dec 2026, 22:10 ET). Read this first; everything below "History" is older.**
-> - **3 Dec 2026: `main` is the only branch.** `high-fidelity-alternate`, `dev` and `v1-release` were deleted from GitHub after `main` held all of their commits, and the game server was redeployed with world `68d93502…`. Below, read `dev` and `high-fidelity-alternate` as `main`: finished work reaches it through a pull request.
+> - **3 Dec 2026: the branches are `main` and `dev`.** `high-fidelity-alternate` and `v1-release` were deleted from GitHub after `main` held all of their commits, and the game server was redeployed with world `68d93502…`. Branch off `main`; finished work goes to `dev`, then `main`. Below, read `high-fidelity-alternate` as a local integration branch.
 > - **Base is v1.** `high-fidelity-alternate` was fast-forwarded onto `v1-release` (4c03304). The rules for working from v1 are in `docs/team/v1-handoff.md` Part 3 and in the Integration section of `docs/alt/PLAN.md`: finished work goes to `dev`, re-bake when colliders change, the deploy budget, and Stewart is Rithvik's.
 > - **All nine unmerged `alt/*` WIP branches are merged onto v1:** academic-core, academic-eng, airport, athletics, context, dorms-north, dorms-sw, dorms-w and world. fields-corec was already in. The only conflict was `hotspots/stewart.js`, where v1's version (Rithvik's) was kept.
 > - **Re-baked:** the collision bake was stale after the merges, so it was re-baked. The new world id is `68d93502…` (old `7c470831…`). The campus golden trace was re-recorded. `golden-traces --check` and `pnpm test` (1500 tests) pass. **Atharv must redeploy the game server before this reaches `main`.**

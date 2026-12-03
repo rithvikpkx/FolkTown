@@ -1,7 +1,8 @@
 # Plan: `high-fidelity-alternate`
 
 Branched from `high-fidelity-maps` (since deleted) at `b5ac4c2` on 2026-12-01, merged into `v1-release` (v1.0.0) on
-2026-12-02, and in `main` since 2026-12-03, when the branch was deleted from GitHub. Live: https://folktown.vercel.app/?at=union.
+2026-12-02, and in `main` since 2026-12-03, when the branch was deleted from GitHub. Live: https://folktown.vercel.app/?at=union;
+the `dev` preview is https://folktown-git-dev-rithvikpkx-7614s-projects.vercel.app/?at=union.
 (`?walk=1` for no bots, `T` fast travel, `Y` fly mode.)
 
 ## Goal (owner brief)
@@ -61,8 +62,8 @@ Sciences library (Lilly) come with their buildings. Existing modules not listed 
 4. Interiors (WALC, Stewart, Elliott, 2 dorms, 2 dining halls).
 
 ## Integration (from v1, 2 Dec 2026)
-Since 3 Dec 2026 `main` is the only branch on GitHub and the base for all work (`docs/build-status.md`):
-`high-fidelity-alternate`, `dev` and `v1-release` were deleted once `main` held all of their commits. Below, read
+Since 3 Dec 2026 `main` is the base for all work and `dev` is the testing branch (`docs/build-status.md`):
+`high-fidelity-alternate` and `v1-release` were deleted once `main` held all of their commits. Below, read
 `high-fidelity-alternate` as a local integration branch off `main`.
 Each team commits on `alt/<team>` in `.worktrees/alt-<team>` and sends `READY <branch> <sha>`. The coordinator
 merges into `high-fidelity-alternate` and runs the build and both `saltline-check` runs. Then:
@@ -70,7 +71,8 @@ merges into `high-fidelity-alternate` and runs the build and both `saltline-chec
   `collision.bin.gz` and `collision.json` together, run `node tools/net/golden-traces.mjs campus` and then
   `node tools/net/golden-traces.mjs --check`, and run `pnpm test`. Never hand-edit the bake files. A new world id means
   Atharv must redeploy the game server right before the change reaches `main`.
-- **Finished work goes to `main`** through a pull request, once the checks above pass. `main` is production.
+- **Finished work goes to `dev`**, never straight to `main`. `dev` is merged into `main` after testing the dev preview
+  (https://folktown-git-dev-rithvikpkx-7614s-projects.vercel.app).
 - **Deploy budget:** Vercel's free plan allows 100 deployments per rolling 24 h for the whole repo, and every push to
   any branch costs one. Batch commits, keep WIP local, and push only when someone needs a preview.
 - **Stewart Center (`hotspots/stewart.js`) is Rithvik's** (v1 merge decision). Keep v1's version in any conflict.

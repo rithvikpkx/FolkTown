@@ -21,7 +21,8 @@
 //  - `boxes`: [{ min: [x,y,z], max: [x,y,z], surface?, noNav? }] -> G.physics.addBox (slabs, mezzanines, lintels, stair steps
 //    <= 0.24 m, counters). Ground-level boxes 0.9 m+ tall without noNav also block the nav grid.
 //  - `interiorBoxes`: [{ min, max }] -> hifi/index.js puts the one containing the camera into level.interiorBoxes[0].
-//  - `lights`: PointLight[] (added to the group when parentless), visible only within 55 m of the camera.
+//  - `lights`: PointLight[] (added to the group when parentless). They describe the lights and are never shown themselves:
+//    hifi/lights.js keeps a fixed pool of real lights and gives them the values of the nearest ones within 55 m.
 //  - `navOpen`: [[x, z, r] | [x0, z0, x1, z1, width]] -> carved walkable on the nav grid (doorways, lobbies).
 //  - walk mode floor: `floor(x, z)` (+ baseY) and every box top within a step of the feet, else terrain.heightAt(x, z).
 // URL: ?hot=a,b (only these), ?hot=0 (none), ?stubs=1 (also load the integrator's test stubs from src/campus/hifi/stubs/).
@@ -46,6 +47,7 @@
 //    meshes by camera distance; keep far meshes merged (one draw per material) and textures ≤ 1K beyond 150 m.
 //  Status at runtime: window.__hifi.hot.late = { pending, built, ms }; hot.buildDeferred(name) forces one.
 import { Box3, ExtrudeGeometry, Frustum, Matrix4, Mesh, MeshStandardMaterial, Shape, Sphere, Vector2, Vector3 } from 'three';
+import { createLightPool, describeOnly } from './lights.js';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 
 const modules = import.meta.glob('../hotspots/*.js');
@@ -205,6 +207,7 @@ function postProcess(G, name, h) {
   });
   const lights = (h.lights || []).filter((q) => q && q.isLight);
   for (const lt of lights) if (!lt.parent) h.group.add(lt);
+  describeOnly(lights);
   const navOpen = (h.navOpen || []).filter((q) => Array.isArray(q) && (q.length === 3 || q.length === 5));
   const floor0 = typeof h.floor === 'function' ? h.floor : null;
   const floor = floor0 && !aware ? (x, z) => { const y = floor0(x, z); return y === undefined || y === null ? y : y + lift.baseAt(x, z); } : floor0;
@@ -453,7 +456,8 @@ export function installHotspots(G, root, hot, { physics = true, hide = HIDE, onL
   };
   hot.buildDeferred = (name) => { const i = pend.findIndex((q) => q.name === name); if (i < 0) return null; const d = pend.splice(i, 1)[0]; return lateBuild(d, G.camera ? G.camera.position : { x: 0, z: 0 }); };
 
-  const fr = new Frustum(), pm = new Matrix4(), sph = new Sphere(), cv = new Vector3(), lp = new Vector3(), LIGHT_D2 = 55 * 55;
+  const fr = new Frustum(), pm = new Matrix4(), sph = new Sphere(), cv = new Vector3();
+  const lightPool = G.scene ? createLightPool(G.scene) : null, lit = [];
   (G.campusTick = G.campusTick || []).push((t) => {
     const cam = G.camera;
     if (cam) {
@@ -461,6 +465,7 @@ export function installHotspots(G, root, hot, { physics = true, hide = HIDE, onL
       let p;
       if (seen && seen.pv) { fr.setFromProjectionMatrix(seen.pv); p = cv.copy(seen.position); }
       else { cam.updateMatrixWorld(); pm.multiplyMatrices(cam.projectionMatrix, cam.matrixWorldInverse); fr.setFromProjectionMatrix(pm); p = cam.getWorldPosition(cv); }
+      lit.length = 0;
       for (const l of hot.list) {
         const d = Math.hypot(p.x - l.centre.x, p.z - l.centre.z) - l.radius;
         const hb = (l.base || 0), ht = Math.max(1, l.top - hb);
@@ -469,8 +474,9 @@ export function installHotspots(G, root, hot, { physics = true, hide = HIDE, onL
         const hd = l.hide || hide;
         l.group.visible = inView && d < hd;
         if (l.proxy) l.proxy.visible = inView && d >= hd;
-        if (l.lights && l.lights.length) for (const lt of l.lights) { lt.getWorldPosition(lp); lt.visible = l.group.visible && lp.distanceToSquared(p) < LIGHT_D2; }
+        if (l.group.visible && l.lights && l.lights.length) lit.push(l.lights);
       }
+      if (lightPool) lightPool.update(p, lit);
       if (pend.length && !busy && ++frame % 15 === 0 && (typeof window === 'undefined' || window.__ready)) {
         const agl = G.terrain && G.terrain.heightAt ? p.y - G.terrain.heightAt(p.x, p.z) : 0;
         const i = pend.findIndex((q) => nearLod(q.lod, p.x, p.z, agl));

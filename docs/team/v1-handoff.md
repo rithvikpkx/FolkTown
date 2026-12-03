@@ -3,7 +3,7 @@
 From Rithvik, 2 Dec 2026, 21:10 EST. Give this whole file to your agent. Part 1 is for both agents. Then do **only your own part**: Part 2 is Atharv's, Part 3 is Ojas's. Part 4 says what to report back.
 
 > [!NOTE]
-> **Update from Atharv, 3 December 2026.** The branch workflow in Part 1 is superseded: `main` is now the only branch. `dev`, `v1-release` and `high-fidelity-alternate` were deleted after `main` held every commit of theirs, so work on a short-lived branch off `main` and merge it back with a pull request. Part 2's server deploy is done: the server runs `main` with world `68d93502…`, and online play works on the site. The rules on secrets, the Collision bake, the deploy budget and force-pushing still hold.
+> **Update from Atharv, 3 December 2026.** The branch workflow in Part 1 still holds with one change: `v1-release` and `high-fidelity-alternate` were deleted after `main` held every commit of theirs, so branch off `main`, merge into `dev`, test on the dev preview, then merge `dev` into `main`. Part 2's server deploy is done: the server runs `main` with world `68d93502…`, and online play works on the site. The rules on secrets, the Collision bake, the deploy budget and force-pushing still hold.
 
 Background reading in this folder, not instructions: [diagnosis-2026-12-01.md](diagnosis-2026-12-01.md) (why the project took longer than a weekend) and [zone1-plan-draft.md](zone1-plan-draft.md) (an unapproved plan from before the merge).
 

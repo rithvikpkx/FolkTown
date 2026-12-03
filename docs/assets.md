@@ -1255,6 +1255,25 @@ w06 https://engineering.purdue.edu/ECN/WebCam/cam91/2024_12_15_13_00.jpg | https
 w09 https://engineering.purdue.edu/ECN/WebCam/cam91/2025_09_16_08_30.jpg | needs-clearance
 ```
 
+### hicks (14 files, 12 needs-clearance)
+
+```text
+file	page URL	author	licence	facade / direction note
+side-east-door-window-wall.jpg	https://commons.wikimedia.org/wiki/File:Purdue_Undergraduate_Library.JPG	Amerique	CC BY 3.0	EAST face from the SE: double door (left), 4-bay window wall over a brick knee wall with rowlock sill, long SE ramp arm with the recessed slot, short NE arm right
+west-face-dusk-lamp.jpg	https://www.flickr.com/photos/88674757@N00/1538087996	Dan Cundiff	needs-clearance (Flickr all rights reserved)	WEST face at dusk: 4-bay windows, single door + decal sidelight, long SW arm with slot, ornamental grasses / daylilies / boulder bed, bin, black lantern lamp, grey penthouse over the roof
+face-ramps-walk.jpg	https://www.flickr.com/photos/69795809@N00/1796126230	Erica Minton	needs-clearance (Flickr all rights reserved)	WEST face from the curving walk: short NW arm left, long SW arm with slot right, window wall + door, ornamental grass bed, round lawn, black lantern lamp
+corner-ramp-stewart.jpg	https://www.flickr.com/photos/7892291@N07/3373401643	EmilyRS	needs-clearance (Flickr all rights reserved)	EAST face from the SE at low sun: long SE ramp arm with slot, hip round the SE corner, window wall right, bin; brick building north-east behind
+face-bikes-autumn.jpg	https://www.flickr.com/photos/46322885@N00/64952903	BoilerMap	needs-clearance (Flickr all rights reserved)	EAST face in autumn from the walk: long SE arm with slot left, door + window wall, bin, groundcover bed, bikes on the hoops
+oblique-autumn-walk.jpg	https://www.flickr.com/photos/46322885@N00/65320878	BoilerMap	needs-clearance (Flickr all rights reserved)	WEST face from the SW walk in autumn: short NW arm, opening, long SW arm with slot, grass bed, bin
+east-face-lamp-mulch.jpg	https://www.flickr.com/photos/68533579@N00/8247979	William	needs-clearance (Flickr all rights reserved)	EAST face (older): groundcover bed at the knee wall, bins by the door, slot back is recessed brick, light metal coping, lantern lamp
+corner-ramps-archives.jpg	Purdue University Archives (copied from reference/hifi-v2/exteriors/hicks/01)	Purdue University Archives	needs-clearance	SW corner: two ramp arms meeting in a hip, soldier course over the slot
+south-entrance-pano.jpg	Google Maps user photosphere (copied from reference/hifi-v2/exteriors/hicks/02)	Kaho Sakaue	needs-clearance	SOUTH entrance: 6-leaf bronze storefront recessed under a soffit, two bins at the left cheek, apron, mulch beds with grasses + boulders both sides
+lightwell-railing-state-st.jpg	Google Street View 2023 (copied from reference/hifi-v2/exteriors/hicks/04)	Google	needs-clearance	SUNKEN GARDEN from the State St sidewalk looking N: mulch strip, low brick parapet with light cap + brown 3-rail railing, trees in the court, far railing, concrete block bench
+lightwell-se-oblique.jpg	Google Street View (copied from reference/hifi-v2/exteriors/hicks/05)	Google	needs-clearance	SUNKEN GARDEN from the SE on State St: parapet and railing round the overlook notch, planting below
+state-st-walk-ne.jpg	Google Street View (copied from reference/hifi/hicks/sv-s1-ne.jpg)	Google	needs-clearance	State St sidewalk along the garden: brick parapet and brown railing, trees and spruce in the court, lamps
+aerial-esri.jpg	https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer	Esri, Maxar, Earthstar Geographics	needs-clearance (reference only)	Ortho crop, north up, x 50..180 z 270..370 local metres (data/raw/alt-academic-core/hicks/ortho20.jpg)
+```
+
 ### hillenbrand (14 files, 14 needs-clearance)
 
 ```text
@@ -1429,6 +1448,27 @@ ps-mackey-p21.jpg | https://purduesports.com/facilities/mackey-arena | Purdue At
 ps-mackey-p22.jpg | https://purduesports.com/facilities/mackey-arena | Purdue Athletics | needs-clearance
 ps-mackey-p23.jpg | https://purduesports.com/facilities/mackey-arena | Purdue Athletics | needs-clearance
 ps-mackey-p24.jpg | https://purduesports.com/facilities/mackey-arena | Purdue Athletics | needs-clearance
+```
+
+### math (16 files, 10 needs-clearance)
+
+```text
+file	page URL	author	licence	note
+01-ne-east-north-faces-entrance.jpg	https://collections.lib.purdue.edu/campus/buildings/64	Purdue University Libraries	needs-clearance	from NE looking SW: east face (left), north end face with corner punched column (right), stone NE lobby, glass entrance in connector under light canopy, curved north-wing lecture hall at right
+02-east-face-full-elevation-plaza.jpg	https://www.flickr.com/photos/68533579@N00/8247982/	walindsey (Flickr)	needs-clearance (All Rights Reserved)	frontal east long face from the plaza: 5 V-notch strip pairs, punched column near each end, ledge + attic panel band, pilotis
+03-west-face-university-st-snow.jpg	unknown Flickr page (copied from reference/hifi-v2/exteriors/math)	unknown	needs-clearance	west long face from University St in snow, penthouse visible, symmetric 5-notch face
+04-canopy-strips-closeup.jpg	https://www.flickr.com/photos/75458615@N05/17384407901/	Rob Slaven. (Flickr)	CC BY-NC-SA 2.0	canopy fascia with V-notches, strip pairs in brick V-notches, east face looking up
+05-undercroft-pilotis.jpg	https://www.flickr.com/photos/68533579@N00/133496397/	walindsey (Flickr)	needs-clearance (All Rights Reserved)	undercroft through-passage: square concrete columns, soffit with downlights, dark red brick paving
+06-east-face-pilotis-planters.jpg	https://www.flickr.com/photos/68533579@N00/8247983/	walindsey (Flickr)	needs-clearance (All Rights Reserved)	east face base: pilotis, canopy, brick planters with stone caps on the plaza
+07-elevated-penthouse.jpg	https://www.flickr.com/photos/9280188@N04/4062109632/	JFeister (Flickr)	needs-clearance (All Rights Reserved)	elevated view from the south-west: roof, attic band, brick penthouse with louvres
+08-elevated-with-beering.jpg	https://www.flickr.com/photos/9280188@N04/4066780490/	JFeister (Flickr)	needs-clearance (All Rights Reserved)	elevated view with Beering Hall, tower massing and low wings
+09-snow-street-penthouse.jpg	https://www.flickr.com/photos/21881956@N05/11612764305/	vaxomatic (Flickr)	CC BY 2.0	tower top in snow with penthouse and coping
+10-corner-evening-bikes.jpg	https://www.flickr.com/photos/21881956@N05/21005234994/	vaxomatic (Flickr)	CC BY 2.0	corner at evening: end-face punched windows, canopy, bike racks on the plaza
+11-broad-face-evening.jpg	https://www.flickr.com/photos/21881956@N05/21005235484/	vaxomatic (Flickr)	CC BY 2.0	long face at eye level in evening light, lit strips
+12-broad-face-plaza-neighbour.jpg	https://www.flickr.com/photos/82022259@N00/1131144281/	sarbruis (Flickr)	needs-clearance (All Rights Reserved)	long face from the plaza with the curved brick north wing
+13-canopy-soffit-bw.jpg	https://www.flickr.com/photos/25238129@N05/15099381431/	mat231 (Flickr)	needs-clearance (All Rights Reserved)	canopy soffit and fascia detail, black and white
+14-low-angle-corner-evening.jpg	https://www.flickr.com/photos/21881956@N05/21637001291/	vaxomatic (Flickr)	CC BY 2.0	low-angle corner looking up, bookend brick, coping
+aerial-esri.jpg	https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer	Esri, Maxar, Earthstar Geographics	needs-clearance (Esri World Imagery terms)	z20 ortho, north up, world x -200..-90, z 60..200, 0.1135 m/px
 ```
 
 ### mccutcheon (19 files, 18 needs-clearance)
@@ -1627,6 +1667,26 @@ raf6bd78f.jpg	https://fastly.4sqi.net/img/general/600x600/38906921_g2fjYb0l6NV9B
 r68b56369.jpg	https://frpinc.com/static/6cbbe74743f0f7c778c11bf79e08b07a/2f1b1/hec_purdue_krannert_04-min-scholer.jpg (page https://frpinc.com/projects/rawls-hall-krannert-school-of-management/)	unknown	needs-clearance (reference only)
 ```
 
+### recitation (15 files, 11 needs-clearance)
+
+```text
+file	page URL	author	licence	note
+se-corner-south-flank-east-face.jpg	https://www.flickr.com/photos/26329029@N06/27151728016/	artistmac	CC BY-SA 2.0	SE corner looking NW: south flank (left, 7 narrow bays, pier corbels), S pavilion east face (3 wide bays), south porch, hydrant, bike racks; Beering tower behind
+se-corner-east-facade-2023.jpg	not recorded (hifi-v2 set, Flickr per its style sheet)	unknown	needs-clearance	SE corner looking N along Oval Drive, spring 2023+: whole east facade, "HELEN B. SCHLEMAN HALL" sign on the south porch, north porch and pavilion in the distance, CL50 colonnade far right
+east-south-porch-pavilion.jpg	https://www.flickr.com/photos/26329029@N06/27089713822/	artistmac	CC BY-SA 2.0	East face looking W at the S pavilion (left) and south porch; bikes, mulch beds
+east-porch-closeup.jpg	https://www.flickr.com/photos/26329029@N06/26580278833/	artistmac	CC BY-SA 2.0	East porch close-up: columns, antae, RECITATION BVILDING frieze, wreaths, dentil pediment, olive doors and transom
+east-porch-inscription.jpg	https://www.flickr.com/photos/44953908@N03/4176186789/	bellanox (Lisa Pasquinelli Rickey)	needs-clearance (ARR)	East porch frontal in winter, inscription legible, 2F windows above
+east-porch-autumn-purdue.jpg	https://collections.lib.purdue.edu/campus/buildings/62	Purdue University	needs-clearance	Official photo of an east porch in autumn, stone shading and pediment depth
+east-facade-from-oval-drive.jpg	https://www.flickr.com/photos/99491151@N00/53918811577/	courthouselover	needs-clearance (ARR)	Long east facade from across Oval Drive, south on the left, both porches, hip roofs
+se-corner-oblique-street.jpg	https://www.flickr.com/photos/99491151@N00/53918811562/	courthouselover	needs-clearance (ARR)	SE corner oblique from the street, hip roofs, eave and frieze
+west-porch-balcony-arched-window.jpg	https://www.flickr.com/photos/68533579@N00/8247996/	walindsey	needs-clearance (ARR)	West face looking E: round-arched stair window over the balustraded porch, north step segment on the left
+west-porch-balustrade-above.jpg	https://www.flickr.com/photos/12738795@N00/46269346/	tracilawson (Traci Lawson)	needs-clearance (ARR)	West porch balustrade seen from above (from inside the stair window)
+window-bays-corbels-frieze.jpg	https://www.flickr.com/photos/30047287@N04/4046642768/	purduefan10045	needs-clearance (ARR)	Upper window bays, carved pier corbels, rosette frieze, dentils, dark soffit
+historic-east-facade-1950s.jpg	https://collections.lib.purdue.edu/campus/buildings/62	Purdue Libraries Archives and Special Collections	needs-clearance	Near-frontal east facade c. 1950s: pavilion/centre widths, 9 upper bays, roof monitors (historic)
+with-university-hall-from-south.jpg	https://www.flickr.com/photos/44953908@N03/4176187439/	bellanox (Lisa Pasquinelli Rickey)	needs-clearance (ARR)	Looking N up Oval Drive: University Hall (left) and Recitation's S pavilion behind (right)
+aerial-esri.jpg	https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer	Esri, Maxar, Earthstar Geographics	needs-clearance	Ortho crop, north up, world x -120..-70, z 128..202 (zoom 20, 0.114 m/px); tile ring and grey deck
+```
+
 ### ross-ade (15 files, 11 needs-clearance)
 
 ```text
@@ -1703,6 +1763,25 @@ w08.jpg	https://www.mensetmanus.net/inspiration/purdue-interaction-garden/bigima
 w09.jpg	https://www.mensetmanus.net/inspiration/purdue-interaction-garden/bigimages/sideright.jpg	https://www.mensetmanus.net/inspiration/purdue-interaction-garden/	unknown (needs-clearance)	600x479
 w10.jpg	https://mensetmanus.nfshost.com/inspiration/purdue-interaction-garden/bigimages/straightfront.jpg	https://mensetmanus.nfshost.com/inspiration/purdue-interaction-garden/	unknown (needs-clearance)	600x479
 w15.jpg	https://collections.lib.purdue.edu/timelines/storage/puhistorical/StanleyCoulterHall.jpg	https://collections.lib.purdue.edu/timelines/puhistorical	unknown (needs-clearance)	315x180
+```
+
+### stewart (14 files, 13 needs-clearance)
+
+```text
+file	page_url	author	licence	note
+west-portals-front.jpg	https://www.flickr.com/photos/46322885@N00/64978522	BoilerMap	needs-clearance (Flickr all rights reserved)	West lobby from the State St kerb: three tall limestone portals, 4x3 glazing, silver grille band, doors, broad granite stair with tube rails; main reference for the portals.
+west-lobby-street.jpg	https://www.google.com/maps/@?api=1&map_action=pano&pano=1oCxnoDPRMA9xs5nUJzouw	Google Street View (via reference/hifi-v2/exteriors/stewart/01)	needs-clearance	West lobby seen obliquely from State St, planter, banners, lamp post, NW block behind.
+west-portals-closeup.jpg	reference/hifi-v2/exteriors/stewart/02 (Purdue University Archives image, no URL recorded)	Purdue University Archives	needs-clearance	Close view of a portal: splayed limestone jambs, soffit downlights, door pairs, grille band.
+west-relief-panel.jpg	https://www.flickr.com/photos/97578613@N08/39816070672	David Ellis	CC BY-NC-ND 2.0 (needs-clearance for commercial use)	Limestone relief panel on the south part of the west lobby wall.
+west-lamp-planter.jpg	https://www.flickr.com/photos/97578613@N08/49601143513	David Ellis	CC BY-NC-ND 2.0 (needs-clearance for commercial use)	Long limestone planter with white flowers, fluted bollard lamps and small stone-framed windows south of the portals.
+nw-block-west.jpg	https://www.google.com/maps/@?api=1&map_action=pano&pano=wAIHN7NdJxoKqHXyH8FSMw	Google Street View (via reference/hifi-v2/exteriors/stewart/05)	needs-clearance	NW block west face: stone base, two blue doors on landings, banded panel, belt course, five square windows, frieze.
+south-facade.jpg	https://www.google.com/maps/@?api=1&map_action=pano&pano=vZePHDNffddr4Fnn5KufgQ	Google Street View (via reference/hifi-v2/exteriors/stewart/06)	needs-clearance	South face behind trees: 4-light window groups under the frieze, tile eave.
+east-plaza.jpg	reference/hifi-v2/exteriors/stewart/07 (Purdue Operations image, no URL recorded)	Purdue University Operations	needs-clearance	East side toward the Union plaza: brick, office windows, entrance canopy.
+air-from-se-mall.jpg	https://www.flickr.com/photos/40960234@N02/4427930020	Purdue University Admissions	needs-clearance (Flickr all rights reserved)	Elevated view looking NW over the Memorial Mall; Stewart SW corner, south face, tile skirts and flat decks at right.
+dogwood-wing.jpg	https://www.flickr.com/photos/49901944@N00/473629144	K P	needs-clearance (Flickr all rights reserved)	Three-storey brick wing with tall 4-light groups in stone surrounds and an entrance with aluminium grille; used for the NE block faces (face not certain).
+mall-axis-west.jpg	https://www.flickr.com/photos/11199582@N03/7528736514	Chris Harnish	needs-clearance (Flickr all rights reserved)	From Memorial Mall looking east at the lobby and portals.
+sv-west-ne.jpg	https://www.google.com/maps/@?api=1&map_action=pano&pano=wAIHN7NdJxoKqHXyH8FSMw	Google Street View (via reference/hifi/stewart/sv-w1-ne)	needs-clearance	State St looking NE: NW block corner and lobby north end.
+aerial-esri.jpg	https://services.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer	Esri, Maxar, Earthstar Geographics	needs-clearance (Esri World Imagery terms)	Ortho z19, bbox world x 35..195, z 190..300, 4.4 px/m, north up; roof plan reference (tall parts lean ~0.25 h north).
 ```
 
 ### tarkington (9 files, 9 needs-clearance)

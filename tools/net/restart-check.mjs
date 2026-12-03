@@ -11,9 +11,9 @@
  * (the drain: 1012 to every socket, then exit 0) and a new process on the same port:
  *
  * 1. With a state file. The drain must save the room to STATE_FILE, and the next server must take
- *    the file (moving it to <file>.used) and restore the room before it serves anyone. The tab must
- *    reconnect to the same room and seat (a resumed welcome, no 4005), and the lobby must still
- *    show that room.
+ *    the file (moving it to <file>.used, deleted once every room in it is open again) and restore
+ *    the room before it serves anyone. The tab must reconnect to the same room and seat (a resumed
+ *    welcome, no 4005), and the lobby must still show that room.
  * 2. Without one (STATE_FILE empty). The room is gone, so the tab's resume gets 4005 and Quick Play
  *    runs again: a welcome to a new room, not resumed. The lobby must show the new room wherever it
  *    shows one: ?room=, the code box, the state line, the invite link and the pause screen's Copy
@@ -391,10 +391,12 @@ async function main(o) {
     check('restart 1: the server drains and exits 0', exit1.code === 0, exitText(exit1));
     check('restart 1: the drain saves the room', existsSync(stateFile), `no ${stateFile}`);
     game = await startGame(o, run, stateFile);
+    // The server moves the file to <file>.used, restores the rooms and deletes <file>.used once
+    // every room in it is open again (server.ts restoreRooms), so a full restore leaves neither.
     check(
       'restart 1: the next server takes the state file',
-      existsSync(`${stateFile}.used`) && !existsSync(stateFile),
-      `${existsSync(stateFile) ? 'the file is still there' : 'no .used file'}`,
+      !existsSync(stateFile) && !existsSync(`${stateFile}.used`),
+      existsSync(stateFile) ? 'the file is still there' : 'the .used file is still there',
     );
     s = await waitFor(tab, (x) => welcomes(x.events.slice(mark)).length > 0, BACK_MS);
     let events = s.events.slice(mark);

@@ -126,7 +126,7 @@ float terrainY(vec2 p){ float e = min(min(p.x - uSFBox.x, uSFBox.z - p.x), min(p
 export function buildGrass(zone, opts = {}) {
   const mask = getMask(zone);
   const TR = opts.terrain, hTex = terrainHeightTexture(TR), rTex = hTex && ringHeightTexture(TR), rm = rTex?.userData.m;
-  const ng = opts.noGrass ? noGrassMask(opts.noGrass) : null;   // team world: hotspot paving
+  const ng = noGrassMask(opts.noGrass || (() => []));   // team world: hotspot paving; team context: ring trails, woodland litter (NG registry)
   const u = {
     uCam: { value: new Vector3() }, uTime: { value: 0 },
     uMask: { value: mask.texture }, uOrg: { value: mask.origin }, uSize: { value: mask.size },
@@ -203,12 +203,30 @@ export function buildGrass(zone, opts = {}) {
 
 // team world: camera-local "no grass" mask for hotspot paving (opts.noGrass() -> [[x,z]...] polygons, e.g. module plaza pads).
 // A 64 m window at 0.5 m/px, redrawn on a 2D canvas when the camera moves 8 m or the polygon list grows (deferred modules).
+// team context: ring-wide grass exclusions the ground mask does not know about (it only covers the zone bounds): trails and
+// roads beyond the bounds, and the litter floor under the woods. Grid-indexed; noGrassMask draws what falls in its window.
+const NG = { cell: 64, segs: new Map(), discs: new Map(), ver: 0, paths: false };
+const ngPut = (map, x0, z0, x1, z1, it) => {
+  for (let i = Math.floor(x0 / NG.cell); i <= Math.floor(x1 / NG.cell); i++) for (let j = Math.floor(z0 / NG.cell); j <= Math.floor(z1 / NG.cell); j++) { const k = i * 65536 + j; let l = map.get(k); if (!l) map.set(k, (l = [])); l.push(it); }
+};
+/** circles [{x, z, r}] the grass tufts stay off */
+export function addNoGrassDiscs(list) { for (const d of list) ngPut(NG.discs, d.x - d.r, d.z - d.r, d.x + d.r, d.z + d.r, d); NG.ver++; }
+/** every zone path outside the bounds (inside, the ground mask already keeps the tufts off paving) */
+export function addNoGrassPaths(zone) {
+  if (NG.paths) return; NG.paths = true;
+  const B = zone.bounds, out = (p) => !B || p[0] < B.minX || p[0] > B.maxX || p[1] < B.minZ || p[1] > B.maxZ;
+  for (const p of zone.paths || []) {
+    const w = (p.width ?? 3) + 0.4, pts = p.points || [];
+    for (let i = 1; i < pts.length; i++) { const a = pts[i - 1], b = pts[i]; if (!out(a) && !out(b)) continue; ngPut(NG.segs, Math.min(a[0], b[0]) - w, Math.min(a[1], b[1]) - w, Math.max(a[0], b[0]) + w, Math.max(a[1], b[1]) + w, { a, b, w }); }
+  }
+  NG.ver++;
+}
 function noGrassMask(list) {
   const N = 128, S = 64, cv = document.createElement('canvas'); cv.width = cv.height = N;
   const c = cv.getContext('2d'), tex = new CanvasTexture(cv);
   tex.flipY = false; tex.generateMipmaps = false; tex.minFilter = tex.magFilter = LinearFilter; tex.wrapS = tex.wrapT = ClampToEdgeWrapping;
   const org = new Vector2(1e9, 1e9), size = new Vector2(S, S);
-  let len = -1;
+  let len = -1, ver = -1;
   const draw = (cx, cz) => {
     const polys = list() || [];
     org.set(Math.round(cx) - S / 2, Math.round(cz) - S / 2); len = polys.length;
@@ -221,11 +239,19 @@ function noGrassMask(list) {
       if (e < org.x || a > org.x + S || f < org.y || b > org.y + S) continue;
       c.beginPath(); p.forEach((q, i) => c[i ? 'lineTo' : 'moveTo'](q[0], q[1])); c.closePath(); c.fill(); c.stroke();
     }
+    // team context: ring registry (trails beyond the bounds, woodland litter floor)
+    const seen = new Set(); c.lineCap = 'round';
+    for (let i = Math.floor(org.x / NG.cell); i <= Math.floor((org.x + S) / NG.cell); i++) for (let j = Math.floor(org.y / NG.cell); j <= Math.floor((org.y + S) / NG.cell); j++) {
+      const k = i * 65536 + j;
+      for (const d of NG.discs.get(k) || []) { if (seen.has(d)) continue; seen.add(d); c.beginPath(); c.arc(d.x, d.z, d.r, 0, 6.2832); c.fill(); }
+      for (const sg of NG.segs.get(k) || []) { if (seen.has(sg)) continue; seen.add(sg); c.lineWidth = sg.w; c.beginPath(); c.moveTo(sg.a[0], sg.a[1]); c.lineTo(sg.b[0], sg.b[1]); c.stroke(); }
+    }
+    ver = NG.ver;
     tex.needsUpdate = true;
   };
   return {
     tex, org, size,
-    update(p) { if (Math.abs(p.x - org.x - S / 2) > 8 || Math.abs(p.z - org.y - S / 2) > 8 || (list() || []).length !== len) draw(p.x, p.z); },
+    update(p) { if (Math.abs(p.x - org.x - S / 2) > 8 || Math.abs(p.z - org.y - S / 2) > 8 || (list() || []).length !== len || NG.ver !== ver) draw(p.x, p.z); },
   };
 }
 
@@ -362,7 +388,7 @@ export async function loadContextTrees(zone, have, opts = {}) {
     if (tooClose(x, z) || (opts.covers && opts.covers(x, z)) || blocked(x, z)) continue;
     // beyond the zone bounds: 1 km impostor chunks and no ground shades (draw calls; a ring of 256 m chunks was ~800 draws)
     const far = ZB && (x < ZB.minX || x > ZB.maxX || z < ZB.minZ || z > ZB.maxZ);
-    out.push({ x, z, scale: s, wood: cls === 1 || cls === 2, ...(far ? { far: true } : {}), ...(CTX_SP[sp] ? { kind: CTX_SP[sp] } : {}) });
+    out.push({ x, z, scale: s, wood: cls === 1 || cls === 2 || cls === 5, ...(cls === 5 ? { under: true } : {}), ...(far ? { far: true } : {}), ...(CTX_SP[sp] ? { kind: CTX_SP[sp] } : {}) });
   }
   return out;
 }
@@ -373,11 +399,23 @@ export function buildTrees(zone, opts = {}) {
   const TR = opts.terrain, y0 = zone.ground?.heights?.[0] ?? 0;
   const yAt = (t) => t.y ?? (TR ? TR.heightAt(t.x, t.z) + y0 : y0);
   if (vegMode.walk || TR) {
-    if (TR) setShadeGround(shadeGround(TR)); // far tree ground shades draped on the terrain
+    const SG = TR ? shadeGround(TR) : null;
+    if (TR) setShadeGround(SG); // far tree ground shades draped on the terrain
     const src = zone.trees?.length ? 'trees' : 'props';
     const g = buildWalkTrees(TR ? { ...zone, [src]: (zone[src] ?? []).map((t) => ({ ...t, y: yAt(t) })) } : zone);
     if (TR && opts.context !== false) {
-      loadContextTrees(zone, zone[src] ?? [], opts).then((list) => { g.addTrees(list.map((t) => ({ ...t, y: yAt(t) }))); }).catch((e) => console.warn('[veg] context trees', e));
+      loadContextTrees(zone, zone[src] ?? [], opts).then((list) => {
+        const ctx = list.map((t) => ({ ...t, y: yAt(t) }));
+        g.addTrees(ctx);
+        // forest floor: leaf-litter patches under the woods and litter shoulders on woodland trails (team context, env/ctx-forest.js)
+        if (!/[?&]floor=0/.test(location.search)) import('./env/ctx-forest.js').then((F) => {
+          const fl = F.buildForest(zone, ctx, { terrain: TR, ground: SG, covers: opts.covers, y0: zone.ground?.heights?.[0] ?? 0 });
+          g.add(fl); const up = g.update; g.update = (camera) => { up(camera); fl.update(camera); };
+          addNoGrassDiscs(F.forestNoGrass(ctx));
+          if (typeof window !== 'undefined') (window.__ctx = window.__ctx || {}).forest = fl.stats;
+        }).catch((e) => console.error('[veg] forest floor', e));
+      }).catch((e) => console.warn('[veg] context trees', e));
+      addNoGrassPaths(zone);
       // landscape furniture (fences, hedges, walls, golf flags, field goals/nets, playgrounds, towers): team context, ctx-landscape.js
       if (!/[?&]land=0/.test(location.search)) import('./env/ctx-landscape.js').then((L) => L.buildLandscape(zone, { terrain: TR, covers: opts.covers, y0 })).then((land) => {
         g.add(land); const up = g.update; g.update = (camera) => { up(camera); land.update(camera); }; g.land = land.stats;

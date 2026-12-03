@@ -5,6 +5,7 @@
 //   cls 2  natural=scrub, sparse small trees
 //   cls 3  street trees along residential streets (only where there are houses and no mapped trees nearby)
 //   cls 4  yard trees behind houses
+//   cls 5  understory saplings in woods and wooded parks
 // Record (8 bytes, little endian): int16 x*4, int16 z*4, uint8 species (index into env/trees.js SPECIES order,
 //   255 = pick at runtime), uint8 scale*100, uint8 cls, uint8 seed.
 // Projection = geo.ts. Usage: node tools/alt-context/build-ctx-veg.mjs
@@ -212,10 +213,28 @@ for (const h of houses) {
 const inOpen = polyIndex(openPolys);
 const nPark = fill(parkWoods, 7.5, 2.8, 0.88, 1, WOODS, 0.95, 1.5, 2.2, 16, (q) => inOpen(q));
 
+// cls 5: understory (saplings and small understorey trees: maple, redbud/dogwood-like pear, linden, locust) in the gaps of
+// the woods and wooded parks, so a wood reads as layered forest instead of an orchard of same-size trunks on a lawn
+const UNDER = [['maple', 4], ['pear', 4], ['linden', 2], ['locust', 1]];
+function under(polys, step, keep, roadPad, bPad, skip) {
+  let n = 0;
+  for (const p of polys) {
+    const b = bbox(p.outer);
+    for (let x = b.x0 + step * 0.5; x < b.x1; x += step) for (let z = b.z0 + step * 0.5; z < b.z1; z += step) {
+      const q = [x + (R() - 0.5) * step, z + (R() - 0.5) * step];
+      if (R() > keep || !pip(q, p.outer) || p.inner.some((h) => pip(q, h))) continue;
+      if (!clearOf(q, roadPad, bPad) || (skip && skip(q)) || nearTree(q, 2.6)) continue;
+      place(q[0], q[1], pickW(UNDER), 0.28 + R() * 0.24, 5); n++;
+    }
+  }
+  return n;
+}
+const nUnder = under(woods, 6.5, 0.6, 1.2, 2.5) + under(parkWoods, 6.5, 0.6, 1.8, 16, (q) => inOpen(q));
+
 const buf = Buffer.alloc(out.length * 8);
 out.forEach(([x, z, sp, s, cls], i) => {
   buf.writeInt16LE(Math.round(x * 4), i * 8); buf.writeInt16LE(Math.round(z * 4), i * 8 + 2);
   buf.writeUInt8(sp, i * 8 + 4); buf.writeUInt8(Math.min(255, Math.round(s * 100)), i * 8 + 5); buf.writeUInt8(cls, i * 8 + 6); buf.writeUInt8((R() * 256) | 0, i * 8 + 7);
 });
 writeFileSync('packages/saltline/public/campus/ctx/veg.bin', buf);
-console.log(JSON.stringify({ total: out.length, osm: nOsm, woods: nWood, parkWoods: nPark, scrub: nScrub, street: nStreet, yard: nYard, houses: houses.length, kb: (buf.length / 1024) | 0 }));
+console.log(JSON.stringify({ total: out.length, osm: nOsm, woods: nWood, parkWoods: nPark, under: nUnder, scrub: nScrub, street: nStreet, yard: nYard, houses: houses.length, kb: (buf.length / 1024) | 0 }));

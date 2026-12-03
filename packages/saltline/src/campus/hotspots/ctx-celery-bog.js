@@ -65,7 +65,18 @@ class Cells {
   }
   finish(group) {
     if (!this.n) return 0;
-    for (const b of this.map.values()) { b.m = new Float32Array(b.m); b.c = new Float32Array(b.c); }
+    // shuffle each cell's instances (deterministic) so a prefix of any length is an even thinning of the cell
+    let sd = 7 + this.n;
+    const rnd = () => ((sd = (sd * 16807) % 2147483647) / 2147483647);
+    for (const b of this.map.values()) {
+      const n = b.c.length / 3, m = new Float32Array(b.m), c = new Float32Array(b.c), tm = new Float32Array(16), tc = new Float32Array(3);
+      for (let i = n - 1; i > 0; i--) {
+        const j = Math.floor(rnd() * (i + 1)); if (j === i) continue;
+        tm.set(m.subarray(i * 16, i * 16 + 16)); m.copyWithin(i * 16, j * 16, j * 16 + 16); m.set(tm, j * 16);
+        tc.set(c.subarray(i * 3, i * 3 + 3)); c.copyWithin(i * 3, j * 3, j * 3 + 3); c.set(tc, j * 3);
+      }
+      b.m = m; b.c = c;
+    }
     const m = (this.mesh = new InstancedMesh(this.geo, this.mat, this.n));
     m.instanceColor = new InstancedBufferAttribute(new Float32Array(this.n * 3), 3);
     m.count = 0; m.visible = false; m.frustumCulled = false; m.castShadow = this.shadow; m.receiveShadow = true; m.name = 'bog_' + this.name;
@@ -75,10 +86,12 @@ class Cells {
   update(cx, cz) {
     const m = this.mesh; if (!m || Math.abs(cx - this.lx) + Math.abs(cz - this.lz) < 6) return;
     this.lx = cx; this.lz = cz;
-    const R = this.range + this.cell * 0.71, A = m.instanceMatrix.array, CA = m.instanceColor.array; let n = 0;
+    // perf: full density out to 40% of the range, then thinned to 30% at the edge (the clumps far off are a few pixels each)
+    const R = this.range + this.cell * 0.71, R0 = this.range * 0.4, A = m.instanceMatrix.array, CA = m.instanceColor.array; let n = 0;
     for (const b of this.map.values()) {
-      if (Math.hypot(b.cx - cx, b.cz - cz) > R) continue;
-      A.set(b.m, n * 16); CA.set(b.c, n * 3); n += b.c.length / 3;
+      const d = Math.hypot(b.cx - cx, b.cz - cz); if (d > R) continue;
+      const all = b.c.length / 3, k = d <= R0 ? all : Math.max(1, Math.round(all * (1 - 0.7 * Math.min(1, (d - R0) / (R - R0)))));
+      A.set(b.m.subarray(0, k * 16), n * 16); CA.set(b.c.subarray(0, k * 3), n * 3); n += k;
     }
     m.count = n; m.visible = n > 0; m.instanceMatrix.needsUpdate = true; m.instanceColor.needsUpdate = true;
   }

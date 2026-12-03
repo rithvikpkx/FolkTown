@@ -1,0 +1,12 @@
+BCC (Black Cultural Center) references used by alt/dorms-sw (mall-bcc helper), 2 Dec 2026.
+A Wikimedia Commons file search for "Purdue Black Cultural Center" returned no photographs of the building, so no new photos were
+downloaded. The upgrade was checked against the existing team reference set (sources and licences recorded in its style sheet):
+
+reference/hifi-v2/exteriors/bcc/01-se-rotunda-dusk.jpg           SE rotunda, banners, lantern, NE brick block
+reference/hifi-v2/exteriors/bcc/02-south-portal-and-notch.jpg    keyhole portal, medallions, planters + fish, notch, pink sedum bed (Google Street View frame, needs-clearance)
+reference/hifi-v2/exteriors/bcc/03-north-rear-from-russell-2026.jpg
+reference/hifi-v2/exteriors/bcc/04-se-rotunda-entrance-2026.jpg
+reference/hifi-v2/exteriors/bcc/05-south-3rd-st-portal.jpg       cast-stone pilaster strips, sloped water table, white sedum + grasses
+reference/hifi-v2/exteriors/bcc/06-sw-west-wing-3rd-st.jpg       diamond-net frieze, west stair shaft
+reference/hifi-v2/exteriors/bcc/07-ne-russell-brick-tower-2026.jpg  windowless diaper-brick NE block, Russell boxwoods, lamp, bike racks
+reference/hifi-v2/exteriors/bcc/style-sheet.md                   source URLs / authors / licences for the above

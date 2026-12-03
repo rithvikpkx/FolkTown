@@ -14,7 +14,7 @@
 //   SW lobby drum (main entrance, 3rd St loop): lower ring R 21 (limestone 0..3.55 and brick band 3.75..6.1 with grouped
 //   windows, coping to 6.45) with the "PURDUE BANDS" Art Deco frontispiece; upper drum R 14 (brick 6.4..12.9, 15
 //   limestone lesenes on a 12 deg period with carved capitals, paired vent slits, dentil cornice to 13.75) under a
-//   low red tile half-dome ring (to 16.1) with a flat centre. Behind it a tall flat-topped brick box (x 13..45,
+//   low terracotta tile half-dome (quarter-ellipse to 17.35) with a bronze finial. Behind it a tall flat-topped brick box (x 13..45,
 //   top 27.8) with stone bands, slit vents, corner piers and a small penthouse.
 //   NE: low annex (OSM outline, 4.5 m) and the connector block that takes Hovde's bridge (to 12.85).
 import { BoxGeometry, Color, Group, Mesh, MeshBasicMaterial } from 'three';
@@ -22,7 +22,7 @@ import { buildWalkTrees } from '../env/trees.js';
 import { distPath, fillPoly, inPoly, ribbon, std, tex } from './lib/common.js';
 import { Kit, T, pbr, flat, glassMat, parallaxGlass, wallEdges, lodRoot, cv, ctex, hasDOM, strokeText3D } from './lib/g3-southwest-kit.js';
 import { railing, handrail, lathe } from './lib/alt-academic-core-classical.js';
-import { tileBandRect, tileFace, capRoll, spanishTileTexture } from './lib/alt-academic-core-tile.js';
+import { tileBandRect, capRoll, spanishTileTexture } from './lib/alt-academic-core-tile.js';
 import data from './data/elliott.json';
 
 const ID = 'elliott';
@@ -39,7 +39,7 @@ const HX = 58.6, HZ = 56.4, HR = [[0, 0], [HX, 0], [HX, HZ], [0, HZ]];
 const BASE = 3.95, WALL = 17.0, EAVE = 17.6, RS = 0.667, RR = 7.3, ROH = 0.45;
 const DC = [29.1, 66.4], R1 = 21, R2 = 14.0, RING_TOP = 6.45, LES = 12; // upper drum radius (aerial tile ring ~14.5 m, distant photo ~13 m); lesene period in degrees, one on the axis
 const UD = { les1: 11.55, cap1: 12.15, slit0: 12.25, slit1: 12.75, corn0: 12.85, top: 13.75 };
-const CONE = { r0: 14.6, r1: 9.4, y0: 13.75, y1: 16.1 };
+const DOME = { r0: 14.5, y0: 13.75, H: 3.6, rings: 7 }; // low terracotta dome cap over the drum
 const BT = 27.8; // tall box top (distant photo scaled by the LiDAR hall eave: ~27-28 m)
 const BX0 = 13, BX1 = 45, BW = BX1 - BX0; // tall box, 32 m wide on the drum axis
 const BOX = [[BX0, 50.4], [BX1, 50.4], [BX1, 60.8], [BX1 + 0.35, 60.8], [BX1 + 0.35, 62.75], [BX1 - 1.6, 62.75], [BX1 - 1.6, 62.4], [BX0 + 1.6, 62.4], [BX0 + 1.6, 62.75], [BX0 - 0.35, 62.75], [BX0 - 0.35, 60.8], [BX0, 60.8]];
@@ -72,7 +72,7 @@ const rect = (x0, z0, x1, z1) => [[x0, z0], [x1, z0], [x1, z1], [x0, z1]];
 // ---- canvas textures ----
 let seedS = 1;
 const rnd = () => ((seedS = (seedS * 16807) % 2147483647) / 2147483647);
-const STONE = '#d4cab6', STONE_D = '#9a8f7b', STONE_L = '#efe8d9';
+const STONE = '#c6c3b8', STONE_D = '#8a877c', STONE_L = '#e2e0d8'; // cooler grey-buff (photo: Elliott's Indiana limestone reads grey, not cream)
 function palmTexture() {
   if (!hasDOM) return null;
   const c = cv(128, 128), g = c.getContext('2d');
@@ -95,10 +95,10 @@ function medalTexture() {
   g.strokeStyle = STONE_L; g.lineWidth = 3; g.strokeRect(16, 16, 96, 96);
   for (let i = 0; i < 8; i++) {
     g.save(); g.translate(64, 64); g.rotate((i * Math.PI) / 4);
-    g.fillStyle = i % 2 ? '#c3b8a2' : '#e2dac8'; g.strokeStyle = STONE_D; g.lineWidth = 2;
+    g.fillStyle = i % 2 ? '#b8b5aa' : '#dcdad2'; g.strokeStyle = STONE_D; g.lineWidth = 2;
     g.beginPath(); g.ellipse(0, -24, 10, 22, 0, 0, Math.PI * 2); g.fill(); g.stroke(); g.restore();
   }
-  g.fillStyle = '#b3a891'; g.beginPath(); g.arc(64, 64, 10, 0, 7); g.fill();
+  g.fillStyle = '#aaa79c'; g.beginPath(); g.arc(64, 64, 10, 0, 7); g.fill();
   return ctex(c);
 }
 function swagTexture() {
@@ -106,8 +106,8 @@ function swagTexture() {
   const c = cv(256, 64), g = c.getContext('2d');
   g.fillStyle = STONE; g.fillRect(0, 0, 256, 64);
   const garland = (col, w, dy) => { g.strokeStyle = col; g.lineWidth = w; g.beginPath(); g.moveTo(22, 14 + dy); g.quadraticCurveTo(128, 78 + dy, 234, 14 + dy); g.stroke(); };
-  garland(STONE_D, 12, 2); garland('#e4dccb', 8, -1);
-  for (let i = 0; i < 18; i++) { const t = (i + 0.5) / 18, x = 22 + 212 * t, y = 14 + 64 * 2 * t * (1 - t) * 0.98; g.fillStyle = i % 2 ? '#b9ae97' : STONE_L; g.beginPath(); g.arc(x, y, 3, 0, 7); g.fill(); }
+  garland(STONE_D, 12, 2); garland('#dedcd4', 8, -1);
+  for (let i = 0; i < 18; i++) { const t = (i + 0.5) / 18, x = 22 + 212 * t, y = 14 + 64 * 2 * t * (1 - t) * 0.98; g.fillStyle = i % 2 ? '#adaa9f' : STONE_L; g.beginPath(); g.arc(x, y, 3, 0, 7); g.fill(); }
   for (const x of [22, 234]) { g.fillStyle = STONE_D; g.fillRect(x - 3, 8, 6, 30); g.fillStyle = STONE_L; g.beginPath(); g.arc(x, 10, 6, 0, 7); g.fill(); }
   return ctex(c);
 }
@@ -121,24 +121,14 @@ function panelTexture() {
   g.fillStyle = STONE_L; g.beginPath(); g.arc(64, 32, 7, 0, 7); g.fill();
   return ctex(c);
 }
-// "Purdue Bands" doorway relief: music staves with notes and a lyre over the door (photo entrance-deco-door)
+// "Purdue Bands" doorway relief backing: panel shade behind the 3D staves (photo bands-sign)
 function reliefTexture() {
   if (!hasDOM) return null;
   const c = cv(512, 256), g = c.getContext('2d');
-  g.fillStyle = '#d6ccb6'; g.fillRect(0, 0, 512, 256);
+  g.fillStyle = '#c8c5ba'; g.fillRect(0, 0, 512, 256);
   g.strokeStyle = STONE_D; g.lineWidth = 8; g.strokeRect(6, 6, 500, 244);
-  const line = (y, dy) => { g.beginPath(); g.moveTo(24, y); g.bezierCurveTo(170, y - dy, 340, y + dy, 488, y); g.stroke(); };
-  for (const [y0, dy] of [[62, 16], [160, -14]]) {
-    for (let k = 0; k < 5; k++) { g.strokeStyle = '#8b806b'; g.lineWidth = 3; line(y0 + k * 9, dy); g.strokeStyle = STONE_L; g.lineWidth = 1; line(y0 + k * 9 + 2, dy); }
-    for (let i = 0; i < 9; i++) {
-      const x = 52 + i * 50, y = y0 + 6 + ((i * 37) % 30);
-      g.fillStyle = '#7d725e'; g.beginPath(); g.ellipse(x, y, 9, 6, -0.4, 0, 7); g.fill();
-      g.fillRect(x + 7, y - 34, 3, 34);
-      if (i % 3 === 1) { g.fillRect(x + 7, y - 34, 50, 5); }
-    }
-  }
-  g.strokeStyle = '#857a65'; g.lineWidth = 6; g.beginPath(); g.moveTo(236, 128); g.quadraticCurveTo(220, 80, 244, 60); g.moveTo(276, 128); g.quadraticCurveTo(292, 80, 268, 60); g.stroke();
-  g.lineWidth = 2; for (let k = 0; k < 4; k++) { g.beginPath(); g.moveTo(246 + k * 7, 68); g.lineTo(246 + k * 7, 124); g.stroke(); }
+  // staves and notes are real geometry now; the canvas only adds weathering streaks and the recessed-panel shade
+  for (let i = 0; i < 6; i++) { const x = 24 + i * 80; g.fillStyle = 'rgba(60,58,50,0.28)'; g.fillRect(x, 14, 72, 228); g.fillStyle = 'rgba(70,68,60,0.08)'; g.fillRect(x + 6, 200, 60, 40); }
   return ctex(c);
 }
 function ventTexture() { // dotted ventilation strip (cast stone grille): dots on transparent, alpha-tested
@@ -156,7 +146,7 @@ const AT = {
   E: [0, 1500, 256, 2040], F: [256, 1500, 512, 1800], F2: [512, 1500, 768, 1800], F3: [768, 1500, 1024, 1800],
   G: [256, 1800, 512, 2040], H: [512, 1800, 768, 2040], I: [768, 1800, 1024, 2040],
 };
-const BRICK_FAR = '#6e3b2f', LIME_FAR = '#c9bfa9', LIME_LT = '#d9d0bd', GLASS_FAR = '#2a3036', JOINT_FAR = '#552c22';
+const BRICK_FAR = '#6e3b2f', LIME_FAR = '#bdb9ac', LIME_LT = '#cdcac0', GLASS_FAR = '#2a3036', JOINT_FAR = '#552c22';
 function farAtlas() {
   if (!hasDOM) return null;
   const c = cv(1024, 2048), g = c.getContext('2d');
@@ -173,8 +163,8 @@ function farAtlas() {
   };
   const winCol = (r, cU) => { for (const y of [6.3, 8.4, 10.5]) { r.f(cU - 0.72, y - 0.17, cU + 0.72, y + 1.27, LIME_LT); r.f(cU - 0.55, y, cU + 0.55, y + 1.1, GLASS_FAR); } for (const s of [-1, 1]) r.f(cU + s * 1.0 - 0.12, 6.2, cU + s * 1.0 + 0.12, 11.7, '#4e2d24'); };
   const hallBands = (r) => {
-    r.f(0, 0, r.Lm, BASE, LIME_FAR); r.f(0, 0, r.Lm, 0.25, '#b3a993'); r.f(0, 3.75, r.Lm, BASE, LIME_LT);
-    r.f(0, 13.95, r.Lm, 15.2, LIME_LT); r.f(0, 14.3, r.Lm, 14.5, '#a49a86'); r.f(0, 14.95, r.Lm, 15.2, '#e2dac8');
+    r.f(0, 0, r.Lm, BASE, LIME_FAR); r.f(0, 0, r.Lm, 0.25, '#aaa79c'); r.f(0, 3.75, r.Lm, BASE, LIME_LT);
+    r.f(0, 13.95, r.Lm, 15.2, LIME_LT); r.f(0, 14.3, r.Lm, 14.5, '#9a978c'); r.f(0, 14.95, r.Lm, 15.2, '#dcdad2');
     r.f(0, 17.0, r.Lm, 17.6, '#8f8d86');
     const n = Math.floor(r.Lm / 8.8), st = (r.Lm - (n - 1) * 8.8) / 2;
     for (let i = 0; i < n; i++) r.f(st + i * 8.8 - 0.45, 15.45, st + i * 8.8 + 0.45, 16.35, LIME_LT);
@@ -188,9 +178,9 @@ function farAtlas() {
     for (const w of LONG.wins) winCol(r, w);
     r.f(BAY - 8.6, 0, BAY + 8.6, POD, LIME_FAR); r.f(BAY - 8.72, POD - 0.2, BAY + 8.72, POD, LIME_LT);
     for (const p of PIL) { r.f(BAY + p - 0.5, POD, BAY + p + 0.5, 11.8, LIME_LT); r.f(BAY + p - 0.25, 13.1, BAY + p + 0.25, 13.8, LIME_LT); }
-    r.f(BAY - 8.6, 11.8, BAY + 8.6, 13.1, LIME_LT); r.f(BAY - 8.6, 12.6, BAY + 8.6, 12.75, '#a49a86');
+    r.f(BAY - 8.6, 11.8, BAY + 8.6, 13.1, LIME_LT); r.f(BAY - 8.6, 12.6, BAY + 8.6, 12.75, '#9a978c');
     for (const n of NICHE) {
-      if (se) { r.f(BAY + n - 0.6, 5.4, BAY + n + 0.6, 10.0, LIME_LT); r.f(BAY + n - 0.45, 5.5, BAY + n + 0.45, 9.9, '#6b5b4c'); r.f(BAY + n - 0.2, 5.75, BAY + n + 0.2, 8.85, '#ddd5c4'); r.f(BAY + n - 0.11, 8.85, BAY + n + 0.11, 9.15, '#ddd5c4'); }
+      if (se) { r.f(BAY + n - 0.6, 5.4, BAY + n + 0.6, 10.0, LIME_LT); r.f(BAY + n - 0.45, 5.5, BAY + n + 0.45, 9.9, '#6b5b4c'); r.f(BAY + n - 0.2, 5.75, BAY + n + 0.2, 8.85, '#d6d4cc'); r.f(BAY + n - 0.11, 8.85, BAY + n + 0.11, 9.15, '#d6d4cc'); }
       r.f(BAY + n - 0.55, 10.8, BAY + n + 0.55, 11.4, LIME_LT);
       if (se) r.f(BAY + n - 0.7, 2.3, BAY + n + 0.7, 4.45, GLASS_FAR); else r.f(BAY + n - 0.75, 0, BAY + n + 0.75, 2.7, GLASS_FAR);
     }
@@ -212,7 +202,7 @@ function farAtlas() {
     const Hm = UD.top - 6.4, Lm = (R2 * Math.PI * LES) / 180, r = reg(AT.E, Lm, Hm), m = Lm / 2, y = (yy) => yy - 6.4; r.brick();
     r.f(m - 0.42, 0, m + 0.42, y(UD.les1), LIME_LT); r.f(m - 0.55, y(UD.les1), m + 0.55, y(UD.cap1), LIME_LT); r.f(0, y(11.45), Lm, y(11.6), LIME_LT);
     for (const s of [-0.2, 0.2]) r.f(s - 0.06, y(UD.slit0), s + 0.06, y(UD.slit1), '#2a201c'), r.f(Lm + s - 0.06, y(UD.slit0), Lm + s + 0.06, y(UD.slit1), '#2a201c');
-    r.f(0, y(UD.corn0), Lm, Hm, LIME_LT); r.f(0, y(13.05), Lm, y(13.2), '#a49a86');
+    r.f(0, y(UD.corn0), Lm, Hm, LIME_LT); r.f(0, y(13.05), Lm, y(13.2), '#9a978c');
   }
   for (const [key, win] of [['F', false], ['F2', true]]) { // lower drum chord (7.5 deg = 2.75 m)
     const r = reg(AT[key], 2.75, RING_TOP); r.f(0, 0, 2.75, 3.55, LIME_FAR); r.f(0, 3.55, 2.75, 3.75, LIME_LT); r.brick(3.75, 6.1); r.f(0, 6.1, 2.75, RING_TOP, LIME_LT);
@@ -222,7 +212,7 @@ function farAtlas() {
     const r = reg(AT.F3, 6.4, AN_H); r.brick(); r.f(0, 0, 6.4, 0.6, LIME_FAR); r.f(2.55, 1.2, 3.85, 2.9, GLASS_FAR); r.f(2.45, 1.08, 3.95, 1.2, LIME_LT); r.f(0, 3.9, 6.4, AN_H, LIME_LT);
   }
   { // G: frontispiece front, x 27.4..30.8, y 0..5.3
-    const r = reg(AT.G, 3.4, 5.3); r.f(0, 0, 3.4, 5.3, LIME_LT); r.f(0, 0, 3.4, ENT.y, '#bdb39e');
+    const r = reg(AT.G, 3.4, 5.3); r.f(0, 0, 3.4, 5.3, LIME_LT); r.f(0, 0, 3.4, ENT.y, '#b4b1a6');
     r.f(0.8, ENT.y, 2.6, 2.85, '#1d2228'); r.f(0.85, 2.98, 2.55, 3.24, '#6a5a48'); r.f(0.75, 3.4, 2.65, 5.2, '#c4b9a2');
     for (let k = 0; k < 7; k++) r.f(0.8 + k * 0.3 - 0.045, 3.4, 0.8 + k * 0.3 + 0.045, 5.28, '#e0d8c6');
     for (let k = 0; k < 4; k++) for (const x of [0.05, 2.7]) r.f(x, 4.55 + k * 0.17, x + 0.65, 4.58 + k * 0.17, '#8d8371');
@@ -239,23 +229,49 @@ const uvR = (rect, fu0 = 0, fv0 = 0, fu1 = 1, fv1 = 1) => {
   return [[u(fu0), v(fv0)], [u(fu1), v(fv0)], [u(fu1), v(fv1)], [u(fu0), v(fv1)]];
 };
 
-// low red-tile half cone over the upper drum (barrel-corrugated, ridged normals), θ from -90 (NW side) to +90 (SE side)
-function tileCone(B, { r0, r1, y0, y1 }, barrel) {
-  const run = r0 - r1, s = (y1 - y0) / run, slen = Math.hypot(run, y1 - y0), A = barrel ? barrel.A : 0;
-  const Lc = Math.PI * r0, Nc = Math.round(Lc / (barrel ? barrel.P : 1)), segs = barrel ? Nc * barrel.seg : 24;
+// low red-tile half-dome over the upper drum (barrel-corrugated, ridged normals), θ from -90 (NW side) to +90 (SE side).
+// Profile: quarter ellipse from the cornice (r0, y0) up to the apex at the drum centre (0, y0 + H), in `rings` rings; the
+// corrugation count is fixed from the base so the barrels converge toward the apex like real tile courses.
+function tileDome(B, { r0, y0, H, rings = 7 }, barrel) {
+  const A = barrel ? barrel.A : 0, Lc = Math.PI * r0, Nc = Math.round(Lc / (barrel ? barrel.P : 1));
   const put = (p, n, uv) => { B.p.push(p[0], p[1], p[2]); B.n.push(n[0], n[1], n[2]); B.uv.push(uv[0], uv[1]); };
-  const vert = (i, top) => {
-    const f = i / segs, th = (-90 + 180 * f) * D2R, sx = Math.sin(th), cz = Math.cos(th), r = top ? r1 : r0, y = top ? y1 : y0;
-    const N0 = [sx * s, 1, cz * s], nl = Math.hypot(...N0), N = N0.map((q) => q / nl), Tn = [cz, 0, -sx];
-    const ph = f * Nc, k = top ? r1 / r0 : 1, h = (A * k * (1 - Math.cos(2 * Math.PI * ph))) / 2, dh = barrel ? (A * Math.PI * Math.sin(2 * Math.PI * ph)) / barrel.P : 0;
-    const nn = [N[0] - dh * Tn[0], N[1], N[2] - dh * Tn[2]], l2 = Math.hypot(...nn);
-    return { p: [DC[0] + r * sx + N[0] * h, y + N[1] * h, DC[1] + r * cz + N[2] * h], n: nn.map((q) => q / l2), uv: [(f * Lc) / (0.3 * 8), top ? slen / (0.4 * 8) : 0] };
-  };
-  for (let i = 0; i < segs; i++) {
-    const a = vert(i, false), b = vert(i + 1, false), c = vert(i + 1, true), d = vert(i, true);
-    put(a.p, a.n, a.uv); put(b.p, b.n, b.uv); put(c.p, c.n, c.uv); B.tris++;
-    put(a.p, a.n, a.uv); put(c.p, c.n, c.uv); put(d.p, d.n, d.uv); B.tris++;
+  const prof = [], vs = [0];
+  for (let j = 0; j <= rings; j++) { const ph = (j / rings) * (Math.PI / 2) * 0.985; prof.push([r0 * Math.cos(ph), y0 + H * Math.sin(ph), Math.cos(ph) / r0, Math.sin(ph) / H]); }
+  for (let j = 1; j <= rings; j++) vs.push(vs[j - 1] + Math.hypot(prof[j][0] - prof[j - 1][0], prof[j][1] - prof[j - 1][1]));
+  for (let j = 0; j < rings; j++) {
+    const segs = barrel ? Nc * (prof[j][0] > r0 * 0.5 ? barrel.seg : 4) : 24;
+    const vert = (i, jj) => {
+      const [r, y, nr0, ny0] = prof[jj], nl0 = Math.hypot(nr0, ny0), nr = nr0 / nl0, ny = ny0 / nl0;
+      const f = i / segs, th = (-90 + 180 * f) * D2R, sx = Math.sin(th), cz = Math.cos(th);
+      const N = [sx * nr, ny, cz * nr], Tn = [cz, 0, -sx], k = r / r0;
+      const ph = f * Nc, h = (A * k * (1 - Math.cos(2 * Math.PI * ph))) / 2, dh = barrel ? (A * Math.PI * Math.sin(2 * Math.PI * ph)) / barrel.P : 0;
+      const nn = [N[0] - dh * Tn[0], N[1], N[2] - dh * Tn[2]], l2 = Math.hypot(...nn);
+      return { p: [DC[0] + r * sx + N[0] * h, y + N[1] * h, DC[1] + r * cz + N[2] * h], n: nn.map((q) => q / l2), uv: [(f * Lc * k) / (0.3 * 8), vs[jj] / (0.4 * 8)] };
+    };
+    for (let i = 0; i < segs; i++) {
+      const a = vert(i, j), b = vert(i + 1, j), c = vert(i + 1, j + 1), d = vert(i, j + 1);
+      put(a.p, a.n, a.uv); put(b.p, b.n, b.uv); put(c.p, c.n, c.uv); B.tris++;
+      put(a.p, a.n, a.uv); put(c.p, c.n, c.uv); put(d.p, d.n, d.uv); B.tris++;
+    }
   }
+  return prof;
+}
+// straight extension of the half-dome profile back to the stage-house wall (z 62.4 → DC z) on both flanks, plus an apex strip
+function domeExt(B, prof, z0 = 62.4) {
+  const put = (p, n, uv) => { B.p.push(p[0], p[1], p[2]); B.n.push(n[0], n[1], n[2]); B.uv.push(uv[0], uv[1]); };
+  const z1 = DC[1], quad = (a, b, c, d, n, ua) => { put(a, n, ua[0]); put(b, n, ua[1]); put(c, n, ua[2]); B.tris++; put(a, n, ua[0]); put(c, n, ua[2]); put(d, n, ua[3]); B.tris++; };
+  let v = 0;
+  for (let j = 0; j < prof.length - 1; j++) {
+    const [r0, y0, a0, b0] = prof[j], [r1, y1, a1, b1] = prof[j + 1], nr = (a0 + a1) / 2, ny = (b0 + b1) / 2, l = Math.hypot(nr, ny);
+    const dv = Math.hypot(r1 - r0, y1 - y0) / 3.2, uv = [[z0 / 2.4, v], [z1 / 2.4, v], [z1 / 2.4, v + dv], [z0 / 2.4, v + dv]];
+    for (const s of [-1, 1]) {
+      const n = [(s * nr) / l, ny / l, 0], A = [DC[0] + s * r0, y0, z0], Bp = [DC[0] + s * r0, y0, z1], C = [DC[0] + s * r1, y1, z1], D = [DC[0] + s * r1, y1, z0];
+      if (s < 0) quad(A, Bp, C, D, n, uv); else quad(Bp, A, D, C, n, uv);
+    }
+    v += dv;
+  }
+  const [ra, ya] = prof[prof.length - 1];
+  quad([DC[0] - ra, ya, z1 + ra], [DC[0] + ra, ya, z1 + ra], [DC[0] + ra, ya, z0], [DC[0] - ra, ya, z0], [0, 1, 0], [[0, v], [0.2, v], [0.2, v + 0.3], [0, v + 0.3]]);
 }
 // standing draped figure / bust / lantern profiles [r, y]
 const FIG = [[0.001, 0], [0.27, 0], [0.28, 0.12], [0.26, 0.5], [0.23, 1.0], [0.2, 1.4], [0.215, 1.75], [0.19, 2.05], [0.13, 2.25], [0.08, 2.31], [0.09, 2.39], [0.115, 2.5], [0.105, 2.63], [0.06, 2.72], [0.001, 2.74]];
@@ -270,10 +286,10 @@ export async function build(G, zone) {
   const at = farAtlas();
   const M = {
     brick: rep(pbr('hifi/academic-core/brick', { ns: 0.9, color: 0xa88a80 }), 1 / 1.4),
-    lime: rep(pbr('hifi/academic-core/lime', { noRough: true, roughness: 0.82, ns: 0.6, color: 0xeae2d2 }), 1 / 3),
-    limeP: std({ map: limePT, roughness: 0.85, color: 0xf2ece0 }),
-    statue: std({ map: limePT, roughness: 0.8, color: 0xe8e1d2 }),
-    step: std({ map: stepT, roughness: 0.9, color: 0xe2dccf }),
+    lime: rep(pbr('hifi/academic-core/lime', { noRough: true, roughness: 0.82, ns: 0.6, color: 0xe3e0d6 }), 1 / 3),
+    limeP: std({ map: limePT, roughness: 0.85, color: 0xe8e5dc }),
+    statue: std({ map: limePT, roughness: 0.8, color: 0xdedfda }),
+    step: std({ map: stepT, roughness: 0.9, color: 0xdadbd6 }),
     tileB: std({ map: spanishTileTexture({ seed: 41 }), roughness: 0.72 }),
     tileF: flat(0xa24527, { roughness: 0.85 }),
     roofF: flat(0x6b6862, { roughness: 0.95 }),
@@ -283,7 +299,7 @@ export async function build(G, zone) {
     glassD: glassMat({ color: 0x1b2026, roughness: 0.1, metalness: 0.6 }),
     bronze: flat(0x3d3128, { roughness: 0.45, metalness: 0.5 }),
     bust: flat(0x4a3a26, { roughness: 0.4, metalness: 0.6 }),
-    letters: flat(0x5a4a3a, { roughness: 0.5, metalness: 0.4 }),
+    letters: flat(0x3a332c, { roughness: 0.5, metalness: 0.4 }),
     rail: flat(0x2e2f30, { roughness: 0.5, metalness: 0.5 }),
     lamp: flat(0x2a2a28, { roughness: 0.5, metalness: 0.4 }),
     lampG: std({ color: 0xfff1d0, emissive: new Color(0x6a5a3a), roughness: 0.3 }),
@@ -459,13 +475,9 @@ export async function build(G, zone) {
     K.band('limeP', UR, 13.4, UD.top, 0.55, { closed: false });
     for (let deg = -88.5; deg <= 88.5; deg += 1.5) { const t = tang(deg), p = arcP(R2 + 0.1, deg); K.obox('limeP', [p[0] - t[0] * 0.07, p[1] - t[1] * 0.07], [p[0] + t[0] * 0.07, p[1] + t[1] * 0.07], 0.2, 13.0, 13.2); } // dentils
     const B = K.b('tileB');
-    tileCone(B, CONE, BAR);
-    const run = CONE.r0 - CONE.r1, s = (CONE.y1 - CONE.y0) / run;
-    tileFace(B, { S: [DC[0] - CONE.r0, 62.4], t: [0, 1], m: [1, 0], L: 4.0, e: CONE.y0, s, vmax: () => run, barrel: BAR });
-    tileFace(B, { S: [DC[0] + CONE.r0, 66.4], t: [0, -1], m: [-1, 0], L: 4.0, e: CONE.y0, s, vmax: () => run, barrel: BAR });
-    const capR = [[DC[0] - CONE.r1, 62.4], ...arc(CONE.r1, 7.5), [DC[0] + CONE.r1, 62.4]];
-    fillPoly(K.b('roofF'), capR, CONE.y1 + 0.02, 0.5);
-    K.band('metal', capR, CONE.y1 - 0.05, CONE.y1 + 0.18, 0.08, { closed: false });
+    const prof = tileDome(B, DOME, BAR);
+    domeExt(B, prof);
+    lathe(K.b('metal'), DC[0], 64.4, [[0.001, DOME.y0 + DOME.H - 0.05], [0.42, DOME.y0 + DOME.H - 0.05], [0.3, DOME.y0 + DOME.H + 0.12], [0.001, DOME.y0 + DOME.H + 0.16]], 10, { crease: 0.5 });
   }
 
   // ================= "PURDUE BANDS" frontispiece (drum centre, facing the 3rd St loop) =================
@@ -482,9 +494,24 @@ export async function build(G, zone) {
     K.wall([28.15, zf], [30.05, zf], { y0, y1: 5.3, mat: 'lime', su: 1, sv: 1, normal: [0, 1], ops: [{ u0: 0.05, u1: 1.85, v0: y0, v1: 2.85, depth: 0.3, glass: 'glassD', frame: 'bronze', fw: 0.07, mull: [0.5], recessMat: 'limeP', noSillFace: true }] });
     K.box('limeP', 28.05, 2.85, zf, 30.15, 2.95, zf + 0.08);
     K.box('limeP', 28.15, 3.32, zf, 30.05, 3.38, zf + 0.1);
-    strokeText3D(K, 'letters', 'PURDUE BANDS', (u) => ({ p: [DC[0] + u, 3.0, zf], t: [1, 0], n: [0, 1] }), { h: 0.24, w: 0.12, gap: 0.035, space: 0.14, thick: 0.035, depth: 0.03 });
-    K.b('relief').q([28.15, 3.4, zf + 0.01], [30.05, 3.4, zf + 0.01], [30.05, 5.2, zf + 0.01], [28.15, 5.2, zf + 0.01], 1, 1, [[0, 0], [1, 0], [1, 1], [0, 1]]);
-    for (let k = 0; k < 7; k++) { const x = 28.2 + k * 0.3; K.box('limeP', x - 0.045, 3.4 + (k % 2) * 0.25, zf, x + 0.045, 5.28, zf + 0.09); } // vertical rolled ribs over the staves
+    strokeText3D(K, 'letters', 'PURDUE BANDS', (u) => ({ p: [DC[0] + u, 3.135, zf], t: [1, 0], n: [0, 1] }), { h: 0.26, w: 0.13, gap: 0.03, space: 0.12, thick: 0.05, depth: 0.018 });
+    // music-staff relief (bands-sign): 7 rolled ribs with bullnose tops and staggered feet; between them, stepped panels with
+    // raised five-line staves, note heads and stems, all real geometry so it reads at grazing light
+    K.b('relief').q([28.15, 3.4, zf + 0.005], [30.05, 3.4, zf + 0.005], [30.05, 5.2, zf + 0.005], [28.15, 5.2, zf + 0.005], 1, 1, [[0, 0], [1, 0], [1, 1], [0, 1]]);
+    K.box('limeP', 28.15, 3.38, zf, 30.05, 3.46, zf + 0.07); // sill under the panels
+    const FEET = [3.46, 3.95, 3.6, 4.05, 3.5, 3.85, 3.46];
+    for (let k = 0; k < 7; k++) { const x = 28.2 + k * 0.3, y0r = FEET[k], y1r = 5.3; lathe(K.b('limeP'), x, zf + 0.01, [[0.001, y0r - 0.02], [0.04, y0r], [0.052, y0r + 0.05], [0.052, y1r - 0.06], [0.04, y1r - 0.015], [0.001, y1r]], 8, { crease: 0.6 }); }
+    const STAVE = [[3.55, 4.25], [4.1, 4.75], [3.7, 4.45], [4.2, 4.85], [3.6, 4.3], [4.0, 4.7]];
+    for (let k = 0; k < 6; k++) {
+      const xa = 28.2 + k * 0.3 + 0.06, xb = xa + 0.18;
+      for (const [si, ys] of STAVE[k].entries()) {
+        for (let l = 0; l < 5; l++) K.box('limeP', xa, ys + l * 0.05, zf, xb, ys + l * 0.05 + 0.016, zf + 0.03, { skip: ['bottom', 'nz'] });
+        const nx = xa + 0.05 + ((k + si) % 2) * 0.07, ny = ys + 0.05 * (1 + ((k * 3 + si) % 3));
+        K.box('limeP', nx - 0.034, ny - 0.02, zf, nx + 0.034, ny + 0.02, zf + 0.055, { skip: ['bottom', 'nz'] }); // note head
+        K.box('limeP', nx + 0.02, ny, zf, nx + 0.034, ny + 0.17, zf + 0.045, { skip: ['bottom', 'nz'] }); // stem
+        if ((k + si) % 2) K.box('limeP', nx + 0.02, ny + 0.145, zf, nx + 0.085, ny + 0.17, zf + 0.045, { skip: ['bottom', 'nz'] }); // flag/beam
+      }
+    }
     for (const x of [27.775, 30.425]) lantern(x, 88.12, 1.95, 1.1); // wall lanterns on the pier faces
     for (const x of [27.35, 30.85]) handrail(K, 'rail', [x, ENT.z1 + ENT.n * ENT.t - 0.1], [x, ENT.z1 + 0.05], ENT.h, y0 - ENT.h, { h: 0.9, th: 0.045, posts: 2 });
     for (const [x0, x1] of [[23.4, 25.9], [32.3, 34.8]]) { K.box('step', x0, -0.2, 88.2, x1, 0.62, 89.6, { skip: ['bottom'] }); K.box('limeP', x0 - 0.04, 0.62, 88.16, x1 + 0.04, 0.7, 89.64); solids.push({ poly: rect(x0, 88.2, x1, 89.6).map(([x, z]) => W(x, z)), topY: 0.7 }); }
@@ -578,11 +605,7 @@ export async function build(G, zone) {
       FA.q([e.a[0], 6.4, e.a[1]], [e.b[0], 6.4, e.b[1]], [e.b[0], UD.top, e.b[1]], [e.a[0], UD.top, e.a[1]], 1, 1, uvR(AT.E, fu0, 0, fu1, 1));
     }
     F.band('limeP', UR, 13.2, UD.top, 0.5, { closed: false, bottom: false });
-    tileCone(F.b('tileF'), CONE, null);
-    const run = CONE.r0 - CONE.r1, s = (CONE.y1 - CONE.y0) / run;
-    tileFace(F.b('tileF'), { S: [DC[0] - CONE.r0, 62.4], t: [0, 1], m: [1, 0], L: 4.0, e: CONE.y0, s, vmax: () => run });
-    tileFace(F.b('tileF'), { S: [DC[0] + CONE.r0, 66.4], t: [0, -1], m: [-1, 0], L: 4.0, e: CONE.y0, s, vmax: () => run });
-    fillPoly(F.b('roofF'), [[DC[0] - CONE.r1, 62.4], ...arc(CONE.r1, 15), [DC[0] + CONE.r1, 62.4]], CONE.y1 + 0.02, 0.5);
+    domeExt(F.b('tileF'), tileDome(F.b('tileF'), { ...DOME, rings: 4 }, null));
     // tall box
     for (const e of wallEdges(BOX)) {
       if (e.L < 1) { F.b('limeP').q([e.a[0], 6.4, e.a[1]], [e.b[0], 6.4, e.b[1]], [e.b[0], BT, e.b[1]], [e.a[0], BT, e.a[1]]); continue; }
@@ -658,10 +681,14 @@ export async function build(G, zone) {
   pump2.frustumCulled = false; pump2.name = ID + ':lod'; pump2.position.set(C[0], 0, C[1]);
   const forceFar = typeof location !== 'undefined' && /[?&]far=1/.test(location.search || '');
   near.visible = !forceFar; far.visible = forceFar;
-  // site trees: the OSM tree nodes within 28 m of the hall (a lime by the SE face, street trees along 3rd St)
+  // site trees: the OSM tree nodes within 45 m of the hall (a lime by the SE face, street trees along 3rd St)
   const ringW = data.ring.map(([x, z]) => [x, z]);
-  const treePts = data.trees.filter(([x, z]) => distPath(x, z, [...ringW, ringW[0]]) < 28 && !data.paths.some((p) => p.kind === 'road' && distPath(x, z, p.points) < 3.2)).slice(0, 40);
-  const trees = buildWalkTrees({ trees: treePts.map(([x, z]) => ({ x, z })) });
+  const treePts0 = data.trees.filter(([x, z]) => distPath(x, z, [...ringW, ringW[0]]) < 45 && !data.paths.some((p) => p.kind === 'road' && distPath(x, z, p.points) < 3.2)).slice(0, 70);
+  // the photos show the drum front and the Deco door clear: drop OSM trees inside a 40 deg wedge in front of the door
+  const treePts = treePts0.filter(([x, z]) => { const [lx, lz] = L(x, z), dx = lx - DC[0], dz = lz - DC[1]; return !(dz > 0 && Math.hypot(dx, dz) < R1 + 12 && Math.abs(Math.atan2(dx, dz)) < 40 * D2R); });
+  // summer greens (explicit species disable the late-season orange/yellow accents) with crowns lifted clear of the drum's limestone base
+  const SP = ['oak', 'linden', 'oak', 'maple'];
+  const trees = buildWalkTrees({ trees: treePts.map(([x, z], i) => ({ x, z, sp: SP[i % SP.length] })), species: { oak: { trunkH: 5.4, cy: 9.6 }, linden: { trunkH: 4.6, cy: 9.4 }, maple: { trunkH: 4.6, cy: 8.8 } } });
   trees.name = 'trees';
   pump2.onBeforeRender = (r, sc, camera) => {
     if (camera.isPerspectiveCamera && !forceFar) { const d = Math.hypot(camera.position.x - C[0], camera.position.z - C[1]), isFar = d > FAR + (far.visible ? -15 : 0); near.visible = !isFar; far.visible = isFar; }
@@ -673,7 +700,10 @@ export async function build(G, zone) {
   solids.push({ poly: ringW });
   const terrW = rect(HX, ST.z0, TERR.x1 + 0.5, TERR.z1 + 0.5).map(([x, z]) => W(x, z));
   const entW = rect(ENT.x0, ENT.z0, ENT.x1, ENT.z1 + ENT.n * ENT.t).map(([x, z]) => W(x, z));
-  const clear = [ringW, terrW, entW, rect(20.5, 86, 37.7, ENT.z1 + ENT.n * ENT.t + 3.0).map(([x, z]) => W(x, z)), rect(55.9, -4.4, 59.8, -0.4).map(([x, z]) => W(x, z))];
+  const clear = [ringW, terrW, entW, rect(20.5, 86, 37.7, ENT.z1 + ENT.n * ENT.t + 3.0).map(([x, z]) => W(x, z)), rect(55.9, -4.4, 59.8, -0.4).map(([x, z]) => W(x, z)),
+    // the shared context-tree layer plants the same OSM nodes (random species, late-season yellow/orange accents): a 1 m clear
+    // square on each node removes its copy so only this module's summer-green, crown-lifted tree (or none, in the door wedge) stands
+    ...treePts0.map(([x, z]) => rect(x - 0.5, z - 0.5, x + 0.5, z + 0.5))];
   const floor = (X, Z) => {
     const [x, z] = L(X, Z);
     if (x >= HX && x <= TERR.x1 && z >= TERR.z0 && z <= TERR.z1) return TERR.y;

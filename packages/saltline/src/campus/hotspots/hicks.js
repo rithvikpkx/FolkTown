@@ -1,159 +1,481 @@
-// Hicks Undergraduate Library (OSM way/158307900), Purdue, 1982: mostly underground. Exterior only, at its true Bell-Tower-local position (x 103.8..135, z 296.6..315.5).
-// Contract: export async function build(G, zone) -> { id: 'hicks', group, solids, stats, groundHoles }. Ground y = 0, metres, x east / z south.
-// Facts: OSM footprint (solids), LiDAR (pavilion ~4.9 m), Google top-down (white membrane roof, four corner skylight "hips", the sunken
-//   light-well band x 73..143 / z 326.6..330 and the round court), Street View user pano by Kaho Sakaue (south entrance: dark brown-red
-//   brick pavilion, thin metal coping, recessed 6-leaf storefront under a brick lintel, sloped brick ramps wrapping each corner with a
-//   dark clerestory slot above), Street View 2023 from State St (light well: low brick parapets with 3-rail brown pipe railings).
-// Ground layers (lawns from OSM landuse=grass, walks from OSM footways, cycleway pavers) sit at y 0.035 / 0.06 above the game ground.
-// The light well and court floors are built below y = 0; the game ground must be cut there to see them (groundHoles), otherwise only parapets and railings show.
-import { Kit, assemble, frame, mats, orient, P } from './lib/g2-southeast-sh-kit.js';
-import { fillPoly, ribbon } from './lib/common.js';
+// Hicks Undergraduate Library (OSM way/158307900, 1982), centre (119, 312). academic-core team (H7). Exterior only.
+// The library is underground; what shows above grade (reference/alt/hicks, notes.md):
+//  - a low square pavilion of dark purple-brown modular brick (x 106.6..132.2, z 299.5..312.8, wall top 4.75 m, thin light metal coping,
+//    white membrane roof with a grey penthouse unit), carried on four sloped brick "ramps" that wrap the corners (hips at the corners,
+//    vertical cheeks at the openings, courses running down the slope), a recessed horizontal slot over each long arm, a soldier course
+//    over every slot and opening, and light control joints at the slot / opening ends;
+//  - one opening per face between the arms: S main entrance (6-leaf bronze storefront under a soffit, recessed 1.4 m), E double door +
+//    4-bay window wall over a brick knee wall, W 4-bay windows + single door + decal sidelight, N 12-bay window wall;
+//  - south of the pavilion lawn, the sunken garden that lights the reading rooms (re-surveyed from the Esri ortho and the State St
+//    Street View: x 72.5..129.5, z 331.4..342): a glazed lit curtain wall on its north side, a planted terrace at -1.5 m on the west,
+//    a -4.2 m court with brick planters, trees, benches and ivy-covered walls, a semicircular overlook notch on State St, a small east
+//    well; brick parapets with light caps and brown 3-rail pipe railings all round; a shrub bed on the lawn just north of it.
+// The game terrain is not cut by anyone (groundHoles is exported for the record): the garden is drawn before the terrain (renderOrder
+// -2), then an invisible depth-only lid at y 0.12 over the garden outline (renderOrder -1), so the terrain (renderOrder 0) fails the
+// depth test there and the sunken floors show without z-fighting. Everything at or above grade renders normally.
+import { Group, Mesh, MeshBasicMaterial, BoxGeometry, DoubleSide, Color } from 'three';
+import {
+  Kit, Buf, T, flat, parallaxGlass, lodRoot, cv, ctex, hasDOM, shrubCluster, offsetRing, fillPoly, inPoly,
+} from './lib/g3-southwest-kit.js';
+import { buildWalkTrees } from '../env/trees.js';
 
-const FAR = 250, C = [119, 312];
+const ID = 'hicks', C = [119, 312], FAR = 250;
+const rect = (x0, z0, x1, z1) => [[x0, z0], [x1, z0], [x1, z1], [x0, z1]];
+const ell = (cx, cz, rx, rz, n = 16) => Array.from({ length: n }, (_, i) => [cx + rx * Math.cos((i / n) * 6.2832), cz + rz * Math.sin((i / n) * 6.2832)]);
+const arc = (cx, cz, r, a0, a1, n) => Array.from({ length: n + 1 }, (_, i) => { const a = a0 + ((a1 - a0) * i) / n; return [cx + r * Math.cos(a), cz + r * Math.sin(a)]; });
+
 const FP = [[103.8, 296.8], [103.8, 300.9], [106.6, 300.9], [106.6, 305.4], [106.6, 306.7], [106.6, 308.1], [103.9, 308.1], [104.0, 315.5], [114.1, 315.5], [115.7, 315.4], [115.7, 312.8], [117.4, 312.8], [121.1, 312.8], [122.9, 312.8], [122.9, 315.4], [124.6, 315.4], [135.0, 315.4], [135.0, 307.6], [132.2, 307.6], [132.2, 306.3], [132.2, 305.2], [132.2, 300.7], [134.8, 300.7], [134.8, 296.6], [128.0, 296.6], [128.0, 299.4], [110.8, 299.5], [110.8, 296.7]];
-const X0 = 106.6, X1 = 132.2, Z0 = 299.5, Z1 = 312.8, H = 4.65, RD = 2.8, RYH = 1.75, RYL = 0.12; // pavilion box, ramp depth / top / toe
-const PAV = orient([[X0, Z0], [X1, Z0], [X1, Z1], [X0, Z1]]);
-const WELL = { x0: 73, x1: 143, z0: 326.6, z1: 330, y: -4.2 };
-const COURT = { x: 115.3, z: 341.4, r: 4.3 };
-// OSM ground: lawns (landuse=grass) and walks (footway / cycleway), local metres
+const X0 = 106.6, X1 = 132.2, Z0 = 299.5, Z1 = 312.8;
+const H = 4.75, COP = 4.88, YO = 2.45, ST = 2.45, RY = 1.95, RT = 0.03, BR = 1.7067, SH = 0.213; // wall top, coping, opening head, slot top, ramp top / toe, brick tile, soldier
+const PAV = rect(X0, Z0, X1, Z1);
+// faces pre-oriented so that the outward normal is n = (-tz, tx) (Kit.wall never swaps); u runs from a. D = ramp depth.
+const FACES = [
+  { k: 'S', a: [X0, Z1], b: [X1, Z1], D: 2.65, arms: [[0, 9.1], [16.3, 25.6]], op: [9.1, 16.3], rec: 1.4, slots: [[2.2, 7.6], [18.0, 23.4]] },
+  { k: 'E', a: [X1, Z1], b: [X1, Z0], D: 2.7, arms: [[0, 5.2], [12.1, 13.3]], op: [5.2, 12.1], rec: 0.5, slots: [[1.3, 4.4]] },
+  { k: 'N', a: [X1, Z0], b: [X0, Z0], D: 2.8, arms: [[0, 4.2], [21.4, 25.6]], op: [4.2, 21.4], rec: 0.6, slots: [[1.0, 3.4], [22.2, 24.6]] },
+  { k: 'W', a: [X0, Z0], b: [X0, Z1], D: 2.8, arms: [[0, 1.4], [8.6, 13.3]], op: [1.4, 8.6], rec: 0.5, slots: [[9.4, 12.4]] },
+].map((f) => { const dx = f.b[0] - f.a[0], dz = f.b[1] - f.a[1], L = Math.hypot(dx, dz), t = [dx / L, dz / L]; return { ...f, L, t, n: [-t[1], t[0]] }; });
+const P = (f, u, y, d = 0) => [f.a[0] + f.t[0] * u + f.n[0] * d, y, f.a[1] + f.t[1] * u + f.n[1] * d];
+const P2 = (f, u, d = 0) => [f.a[0] + f.t[0] * u + f.n[0] * d, f.a[1] + f.t[1] * u + f.n[1] * d];
+
+// sunken garden (Esri ortho, ortho features ~1.6 m north of OSM corrected): west terrace at -1.5, court at -4.2, overlook notch on State St
+const YF = -4.2, YT = -1.5, PH = 0.45, CAPY = 0.53, RAILY = 1.4, LIDY = 0.12;
+const NOTCH = { x: 115.4, z: 342, r: 5.75 };
+const NARC = arc(NOTCH.x, NOTCH.z, NOTCH.r, 0, -Math.PI, 14);
+const GP = [[72.5, 331.4], [101, 331.4], [129.5, 331.4], [129.5, 342], ...NARC, [72.5, 342], [72.5, 335.6]];
+const MID = [[101, 331.4], [129.5, 331.4], [129.5, 342], ...NARC, [101, 342]];
+const SWL = rect(130.3, 331.6, 138.8, 333.8);
+const CLEAR = rect(70, 293.2, 147, 343.6);
+
+// OSM ground: lawns (landuse=grass) and walks (footways), local metres; north of z 293 belongs to Stewart Center
 const LAWNS = [
   [[103.9, 308.1], [99.2, 308], [96.8, 309.2], [95.3, 311.2], [94.8, 313.6], [94.9, 316.2], [95.8, 318.4], [97.6, 320], [100.1, 320.6], [109.4, 320.6], [111.4, 319.3], [113.2, 317.5], [114.1, 316.2], [114.1, 315.5], [104, 315.5]],
   [[106.6, 305.4], [106.6, 300.9], [103.8, 300.9], [103.8, 296.8], [110.8, 296.7], [110.8, 299.5], [128, 299.4], [128, 296.6], [134.8, 296.6], [134.8, 300.7], [132.2, 300.7], [132.2, 305.2], [140.4, 305.2], [142.5, 304.3], [144, 302], [144, 298.3], [142.4, 296.6], [140.4, 295.5], [98.9, 295.9], [96.6, 296.6], [95.3, 298.2], [94.6, 300.3], [95, 302.5], [96.7, 304.7], [99, 305.4]],
   [[124.6, 315.4], [124.7, 316.4], [125.7, 317.7], [127.9, 319.4], [130, 320.3], [139.3, 320.4], [141.4, 319.4], [143.3, 317.4], [144.1, 314.4], [143.7, 311.2], [141.8, 308.6], [139.5, 307.7], [135, 307.6], [135, 315.4]],
   [[91.5, 316.7], [92.4, 315.7], [92.4, 313.6], [90.8, 308.1], [88.5, 304.4], [85.3, 301.1], [81.5, 298.8], [76.9, 297.6], [69.5, 297.1], [68.4, 297.8], [67.7, 298.8], [68, 299.8], [90.2, 316.7]],
-  [[92.5, 291], [92.5, 291.9], [147.4, 291.6], [147.4, 290.9], [146.6, 290.9], [146.6, 287.5], [93.2, 287.7], [93.2, 291]],
+  rect(69.5, 323.0, 147.5, 344.1), // lawn round the sunken garden (hidden inside it by the lid)
 ];
-const GARDEN = [[115.5, 318.3], [115.1, 319.3], [115.6, 320.1], [116.4, 320.5], [122.3, 320.3], [123.1, 319.8], [123.3, 318.9], [122.9, 318], [122, 317.7], [116.3, 317.9]];
-const WALKS = [ // [width, points]
+const WALKS = [ // [width, points]; clipped to the hotspot clear area
   [3.0, [[145.5, 296.4], [145.3, 306.4], [145.3, 317], [144.3, 319.4], [142.4, 321.6], [127, 321.6], [112.1, 321.7], [98.1, 321.9], [93.6, 320.5], [89.7, 317.8], [62, 297.1]]],
-  [3.0, [[158, 304.9], [157.9, 297.1], [157, 296.4], [154.2, 296.4], [145.5, 296.4], [142.1, 294.4], [140.6, 294.1], [95.6, 294.3], [93, 295.5], [86.1, 295.3], [55, 295.4]]],
-  [2.4, [[132.2, 306.3], [145.3, 306.4], [155.8, 306.3], [156.5, 306.1], [158, 304.9], [170, 305]]],
-  [2.4, [[93.6, 320.5], [93.7, 306.6], [86.1, 295.3]]], [2.0, [[93.7, 306.6], [106.6, 306.7]]], [2.0, [[86.1, 295.3], [86, 291.1]]], [2.0, [[154.1, 290.8], [154.2, 296.4]]],
+  [3.0, [[158, 304.9], [157.9, 297.1], [157, 296.4], [154.2, 296.4], [145.5, 296.4], [142.1, 294.4]]],
+  [3.0, [[93, 295.5], [86.1, 295.3], [55, 295.4]]],
+  [2.4, [[132.9, 306.3], [145.3, 306.4], [155.8, 306.3]]],
+  [2.4, [[93.6, 320.5], [93.7, 306.6], [86.1, 295.3]]], [2.0, [[93.7, 306.6], [105.9, 306.7]]],
   [2.0, [[127, 321.6], [123.1, 316.7], [115.5, 316.7], [112.1, 321.7]]],
   [2.6, [[142.2, 346.5], [142.4, 321.6]]],
-  [3.0, [[164.8, 347.3], [159, 347.1], [145.6, 346.7], [142.2, 346.5], [119.9, 345.8], [110.5, 345.6], [50, 344.2]]],
-  [1.8, [[110.5, 345.6], [110.7, 341.4], [111.8, 339.6], [113.3, 338.5], [115.6, 338], [117.4, 338.6], [119, 339.7], [120, 341.6], [119.9, 345.8]]],
 ];
-const CYCLE = [[164.3, 354.1], [145.4, 353.3], [50, 349.9]];
+const PAVED = [
+  [[93, 293.0], [142.1, 293.0], [142.1, 295.9], [140.6, 295.6], [95.6, 295.8], [93, 297.0]], // walk between Stewart and Hicks (south half)
+  [[115.7, 312.8], [122.9, 312.8], [122.9, 315.4], [124.6, 315.4], [124.7, 316.4], [125.7, 317.7], [113.2, 317.6], [114.1, 316.2], [114.1, 315.5], [115.7, 315.4]], // S apron
+  [[132.2, 300.7], [134.8, 300.7], [134.8, 298.4], [139.5, 297.6], [142.6, 298.6], [143.8, 301], [143.8, 305.6], [132.2, 305.6]], // E patio (ortho)
+];
+const GARDEN = [[115.5, 318.3], [115.1, 319.3], [115.6, 320.1], [116.4, 320.5], [122.3, 320.3], [123.1, 319.8], [123.3, 318.9], [122.9, 318], [122, 317.7], [116.3, 317.9]];
 
-export async function build(G = {}, zone = {}) {
+// ---------------------------------------------------------------------------------------------------------------------------------
+// textures and materials
+const rnd = (seed) => { let s = seed >>> 0 || 1; return () => ((s = (Math.imul(s, 1664525) + 1013904223) >>> 0) / 4294967296); };
+function ivyTex() {
+  const c = cv(256, 256), g = c.getContext('2d'), r = rnd(11);
+  g.fillStyle = '#25391c'; g.fillRect(0, 0, 256, 256);
+  for (let i = 0; i < 2200; i++) { g.fillStyle = ['#3d6a2c', '#2f5524', '#4c7a34', '#1d3317', '#5a8a3e'][(r() * 5) | 0]; const x = r() * 256, y = r() * 256, w = 3 + r() * 5; g.beginPath(); g.ellipse(x, y, w, w * 0.8, r() * 6.28, 0, 6.28); g.fill(); }
+  return ctex(c);
+}
+function gcoverTex() { // pachysandra / euonymus groundcover seen from above
+  const c = cv(256, 256), g = c.getContext('2d'), r = rnd(23);
+  g.fillStyle = '#2b3d20'; g.fillRect(0, 0, 256, 256);
+  for (let i = 0; i < 2600; i++) { g.fillStyle = ['#3e5a2a', '#4a6a30', '#2f4622', '#56763a', '#3a2c20'][(r() * 5) | 0]; const x = r() * 256, y = r() * 256, w = 2 + r() * 4; g.beginPath(); g.ellipse(x, y, w, w * 0.6, r() * 6.28, 0, 6.28); g.fill(); }
+  return ctex(c);
+}
+function decalTex() { // door decal: gold Purdue mark + "Hicks Undergraduate Library" in white
+  const c = cv(512, 160), g = c.getContext('2d');
+  g.clearRect(0, 0, 512, 160);
+  g.fillStyle = '#cfb991'; g.beginPath(); g.moveTo(18, 30); g.lineTo(62, 30); g.lineTo(50, 78); g.lineTo(30, 78); g.closePath(); g.fill();
+  g.fillStyle = '#ffffff'; g.font = '600 36px Helvetica, Arial, sans-serif'; g.textBaseline = 'top';
+  g.fillText('Hicks', 80, 14); g.fillText('Undergraduate', 80, 58); g.fillText('Library', 80, 102);
+  const t = ctex(c); t.wrapS = t.wrapT = 1001; return t;
+}
+function farAtlas() { // 4 rows (S, E, N, W): u 0..L x y 0..COP of each face
+  const c = cv(1024, 1024), g = c.getContext('2d'), r = rnd(5);
+  FACES.forEach((f, row) => {
+    const sx = 1024 / f.L, sy = 256 / COP, X = (u) => u * sx, Y = (y) => row * 256 + (COP - y) * sy;
+    g.fillStyle = '#563c36'; g.fillRect(0, row * 256, 1024, 256);
+    for (let i = 0; i < 1600; i++) { g.fillStyle = r() < 0.5 ? 'rgba(30,18,20,0.18)' : 'rgba(120,80,70,0.16)'; g.fillRect(r() * 1024, row * 256 + r() * 256, 6, 2); }
+    g.fillStyle = '#aaa398'; g.fillRect(0, Y(COP), 1024, (COP - H) * sy + 1);
+    g.fillStyle = '#4a332e'; g.fillRect(X(f.op[0]), Y(YO + SH), X(f.op[1]) - X(f.op[0]), SH * sy);
+    for (const [s0, s1] of f.slots) { g.fillRect(X(s0), Y(ST + SH), X(s1) - X(s0), SH * sy); g.fillStyle = '#21181a'; g.fillRect(X(s0), Y(ST), X(s1) - X(s0), (ST - RY) * sy); g.fillStyle = '#4a332e'; }
+    const og = g.createLinearGradient(0, Y(YO), 0, Y(0)); og.addColorStop(0, '#1b2026'); og.addColorStop(1, '#2c343c');
+    g.fillStyle = og; g.fillRect(X(f.op[0]), Y(YO), X(f.op[1]) - X(f.op[0]), YO * sy);
+    g.fillStyle = '#3b3026'; const n = Math.max(2, Math.round((f.op[1] - f.op[0]) / 1.2));
+    for (let k = 0; k <= n; k++) g.fillRect(X(f.op[0] + ((f.op[1] - f.op[0]) * k) / n) - 1.5, Y(YO), 3, YO * sy);
+    g.fillStyle = '#c0b8ac'; for (const u of [f.op[0], f.op[1], ...f.slots.flat()]) g.fillRect(X(u) - 1, Y(H), 2, (H - ST - SH) * sy);
+  });
+  return ctex(c);
+}
+function farGardenTex() { // plan of the sunken garden, x 72.5..139 -> 0..1024, z 342 (top) .. 331.4 (bottom)
+  const c = cv(1024, 256), g = c.getContext('2d'), r = rnd(9), X = (x) => ((x - 72.5) / 66.5) * 1024, Y = (z) => ((342 - z) / 10.6) * 256;
+  const poly = (pts, col) => { g.fillStyle = col; g.beginPath(); pts.forEach(([x, z], i) => (i ? g.lineTo(X(x), Y(z)) : g.moveTo(X(x), Y(z)))); g.closePath(); g.fill(); };
+  g.fillStyle = '#26331d'; g.fillRect(0, 0, 1024, 256);
+  poly(rect(72.5, 331.4, 101, 335.6), '#3c5028');
+  poly(rect(72.5, 335.6, 101, 337.0), '#6a665e');
+  poly(MID, '#625e57'); poly(rect(101.8, 336.2, 107.8, 341.4), '#2c3c22'); poly(rect(122.8, 336.0, 128.8, 341.4), '#2c3c22');
+  poly(SWL, '#5c5850'); poly(rect(101, 331.4, 129.5, 332.2), '#3a3530');
+  for (let i = 0; i < 70; i++) { const x = 73 + r() * 65, z = 332 + r() * 9.5; g.fillStyle = r() < 0.5 ? 'rgba(40,62,28,0.85)' : 'rgba(58,82,38,0.8)'; g.beginPath(); g.arc(X(x), Y(z), 6 + r() * 12, 0, 6.28); g.fill(); }
+  return ctex(c);
+}
+
+function mats() {
+  const rep = (m, sx, sy = sx) => { for (const k of ['map', 'normalMap']) if (m[k]) m[k].repeat.set(sx, sy); return m; };
+  const tx = (url, s, o = {}) => { const m = flat(o.color ?? 0xffffff, { roughness: o.r ?? 0.95, extra: o.extra }); m.map = T(url); m.map.repeat.set(s, s); return m; };
+  const brick = new (flat(0xffffff).constructor)({ side: DoubleSide, map: T('hifi/hicks/brick-col.jpg'), normalMap: T('hifi/hicks/brick-nrm.jpg', false), roughness: 0.92, color: new Color(0xf2ece8) });
+  brick.normalScale.set(0.9, 0.9); rep(brick, 1 / BR);
+  const soldier = new (flat(0xffffff).constructor)({ side: DoubleSide, map: T('hifi/hicks/soldier-col.jpg'), roughness: 0.92, color: new Color(0xf2ece8), polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 });
+  rep(soldier, 1 / BR, 1 / SH);
+  const off = { polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 };
+  const canvasMat = (fn, o = {}) => { const m = flat(o.color ?? 0xffffff, { roughness: o.r ?? 0.95, extra: o.extra }); if (hasDOM) m.map = fn(); return m; };
+  const ivy = canvasMat(ivyTex, { extra: off }); if (ivy.map) ivy.map.repeat.set(1 / 2.5, 1 / 2.5);
+  const gcover = canvasMat(gcoverTex); if (gcover.map) gcover.map.repeat.set(1 / 2.2, 1 / 2.2);
+  const decal = canvasMat(decalTex, { r: 0.4, extra: { alphaTest: 0.5, ...off } });
+  const farA = canvasMat(farAtlas, { r: 0.9 }), farG = canvasMat(farGardenTex, { r: 1 });
+  if (farG.map) { farG.map.repeat.set(1 / 66.5, 1 / 10.6); farG.map.offset.set(-72.5 / 66.5, -331.4 / 10.6); }
+  return {
+    brick, soldier,
+    joint: flat(0xa8a298, { roughness: 0.8, extra: off }),
+    coping: flat(0xaaa396, { roughness: 0.5, metalness: 0.35 }),
+    roof: flat(0xdcdbd4, { roughness: 0.9 }),
+    mech: flat(0xbdbcb6, { roughness: 0.6, metalness: 0.3 }),
+    soffit: flat(0xd2ccc0, { roughness: 0.85 }),
+    wglass: parallaxGlass({ color: 0x4c5864, room: [4.0, 2.6, 6.0], lit: 0.3, blinds: 0.15, fresnel: 2.0, seed: 81, name: 'hk_win' }),
+    dglass: parallaxGlass({ color: 0x323b44, room: [6.0, 3.0, 9.0], lit: 0.65, strength: 1.1, blinds: 0, fresnel: 1.4, seed: 82, name: 'hk_door' }),
+    gglass: parallaxGlass({ color: 0x3e4a56, room: [5.0, 3.3, 9.0], lit: 0.6, strength: 1.05, blinds: 0.1, fresnel: 1.6, seed: 83, name: 'hk_well' }),
+    frame: flat(0x3a2e25, { roughness: 0.45, metalness: 0.4 }),
+    light: flat(0xfff5dc, { extra: { emissive: 0xffecc4, emissiveIntensity: 1.6 } }),
+    conc: tx('hifi/hicks/conc.jpg', 0.25, { color: 0xf4f2ee }),
+    grass: tx('hifi/hicks/grass.jpg', 0.2, { r: 1 }),
+    pavers: tx('hifi/hicks/pavers.jpg', 0.45, { color: 0xd8d4cc }),
+    cap: flat(0xbdb7ac, { roughness: 0.85 }),
+    mulch: flat(0x3d2b20, { roughness: 1 }),
+    gcover, ivy, decal,
+    shrub: flat(0x35512a, { roughness: 0.96 }),
+    shrub2: flat(0x4a4f2c, { roughness: 0.96 }),
+    ograss: flat(0x9a9a5c, { roughness: 0.95 }),
+    flower: flat(0xd97a2b, { roughness: 0.9 }),
+    rock: flat(0x8f877b, { roughness: 0.9 }),
+    rail: flat(0x4a3426, { roughness: 0.55, metalness: 0.35 }),
+    lampPole: flat(0x151618, { roughness: 0.5, metalness: 0.5 }),
+    lampGlass: flat(0xfff2d6, { roughness: 0.3, extra: { emissive: 0xffdf9e, emissiveIntensity: 0.9 } }),
+    bin: flat(0x3a3a38, { roughness: 0.6, metalness: 0.2 }),
+    binLid: flat(0xb8a27a, { roughness: 0.6 }),
+    bench: flat(0x6b4a30, { roughness: 0.8 }),
+    bike: flat(0x8d9196, { roughness: 0.4, metalness: 0.7 }),
+    lid: new MeshBasicMaterial({ colorWrite: false, depthWrite: true, side: DoubleSide }),
+    farA, farG,
+    farR: flat(0x5c423b, { roughness: 0.95 }),
+    farRoof: flat(0xcfcdc6, { roughness: 0.95 }),
+  };
+}
+
+// ---------------------------------------------------------------------------------------------------------------------------------
+// helpers
+function qn(B, a, b, c, d, want, uvs) { // quad with its normal turned towards `want`
+  const u = [b[0] - a[0], b[1] - a[1], b[2] - a[2]], v = [d[0] - a[0], d[1] - a[1], d[2] - a[2]];
+  const n = [u[1] * v[2] - u[2] * v[1], u[2] * v[0] - u[0] * v[2], u[0] * v[1] - u[1] * v[0]];
+  if (n[0] * want[0] + n[1] * want[1] + n[2] * want[2] >= 0) B.q(a, b, c, d, 1, 1, uvs);
+  else B.q(a, d, c, b, 1, 1, uvs && [uvs[0], uvs[3], uvs[2], uvs[1]]);
+}
+const wq = (B, a, b, y0, y1, u0 = 0) => { const L = Math.hypot(b[0] - a[0], b[1] - a[1]); B.q([a[0], y0, a[1]], [b[0], y0, b[1]], [b[0], y1, b[1]], [a[0], y1, a[1]], 1, 1, [[u0, y0], [u0 + L, y0], [u0 + L, y1], [u0, y1]]); return L; };
+function strip(B, ra, rb, y) { for (let i = 0; i < ra.length; i++) { const j = (i + 1) % ra.length; B.q([ra[i][0], y, ra[i][1]], [ra[j][0], y, ra[j][1]], [rb[j][0], y, rb[j][1]], [rb[i][0], y, rb[i][1]], 1, 1, [[ra[i][0], ra[i][1]], [ra[j][0], ra[j][1]], [rb[j][0], rb[j][1]], [rb[i][0], rb[i][1]]]); } }
+// ribbon with world-metre uvs (overlaps with other paving are invisible) and round joints
+function rib(B, pts, w, y) {
+  const h = w / 2, U = (p) => [p[0], p[2]];
+  for (let i = 0; i + 1 < pts.length; i++) {
+    const [x0, z0] = pts[i], [x1, z1] = pts[i + 1], L = Math.hypot(x1 - x0, z1 - z0); if (L < 1e-3) continue;
+    const nx = (-(z1 - z0) / L) * h, nz = ((x1 - x0) / L) * h;
+    const a = [x0 + nx, y, z0 + nz], b = [x0 - nx, y, z0 - nz], c = [x1 - nx, y, z1 - nz], d = [x1 + nx, y, z1 + nz];
+    B.tri(a, d, c, U(a), U(d), U(c)); B.tri(a, c, b, U(a), U(c), U(b));
+    if (i > 0) for (let k = 0; k < 10; k++) { const a0 = (k / 10) * 6.2832, a1 = ((k + 1) / 10) * 6.2832, p = [x0, y, z0], q = [x0 + Math.cos(a0) * h, y, z0 + Math.sin(a0) * h], r = [x0 + Math.cos(a1) * h, y, z0 + Math.sin(a1) * h]; B.tri(p, r, q, U(p), U(r), U(q)); }
+  }
+}
+function clipPath(pts, [x0, z0, x1, z1]) { // Liang-Barsky per segment; returns the inside pieces
+  const out = []; let cur = null;
+  for (let i = 0; i + 1 < pts.length; i++) {
+    const p = pts[i], q = pts[i + 1], dx = q[0] - p[0], dz = q[1] - p[1]; let t0 = 0, t1 = 1, ok = true;
+    for (const [pp, qq] of [[-dx, p[0] - x0], [dx, x1 - p[0]], [-dz, p[1] - z0], [dz, z1 - p[1]]]) {
+      if (Math.abs(pp) < 1e-9) { if (qq < 0) ok = false; continue; }
+      const t = qq / pp; if (pp < 0) t0 = Math.max(t0, t); else t1 = Math.min(t1, t);
+    }
+    if (!ok || t0 > t1) { if (cur) { out.push(cur); cur = null; } continue; }
+    const A = [p[0] + dx * t0, p[1] + dz * t0], B = [p[0] + dx * t1, p[1] + dz * t1];
+    if (!cur || t0 > 1e-6) { if (cur) out.push(cur); cur = [A]; }
+    cur.push(B); if (t1 < 1 - 1e-6) { out.push(cur); cur = null; }
+  }
+  if (cur) out.push(cur);
+  return out.filter((c) => c.length > 1);
+}
+function tuft(K, mat, x, z, r, h, y, n = 8, seed = 1) { // ornamental grass: fan of leaning blades
+  const B = K.b(mat), R = rnd(seed * 31 + 7);
+  for (let i = 0; i < n; i++) {
+    const a = (i / n) * 6.2832 + R() * 0.6, c = Math.cos(a), s = Math.sin(a), w = 0.08, rr = r * (0.7 + R() * 0.5), hh = h * (0.75 + R() * 0.4);
+    B.q([x - s * w, y, z + c * w], [x + s * w, y, z - c * w], [x + c * rr + s * w * 0.25, y + hh, z + s * rr - c * w * 0.25], [x + c * rr - s * w * 0.25, y + hh, z + s * rr + c * w * 0.25]);
+  }
+}
+function lamp(K, x, z) { // Purdue black lantern post (west-face-dusk-lamp, east-face-lamp-mulch)
+  K.cyl('lampPole', x, z, 0.2, 0, 0.55, 8, { r1: 0.12 }); K.cyl('lampPole', x, z, 0.065, 0.55, 3.35, 8, { caps: false });
+  K.cyl('lampPole', x, z, 0.14, 3.35, 3.5, 8); K.cyl('lampGlass', x, z, 0.15, 3.5, 4.05, 8, { r1: 0.21 });
+  K.cyl('lampPole', x, z, 0.27, 4.05, 4.17, 8, { r1: 0.1 }); K.cyl('lampPole', x, z, 0.05, 4.17, 4.4, 6, { r1: 0.01 });
+}
+function bin(K, x, z) { K.cyl('bin', x, z, 0.3, 0, 0.92, 10); K.cyl('binLid', x, z, 0.33, 0.92, 1.04, 10, { r1: 0.28 }); }
+function bench(K, x, z, yaw, y = 0, back = 0) { // wood slat seat on two concrete supports; back > 0 adds a backrest on the +n side
+  const c = Math.cos(yaw), s = Math.sin(yaw), at = (u, o = 0) => [x + c * u - s * o, z + s * u + c * o];
+  K.obox('bench', at(-0.95), at(0.95), 0.46, y + 0.4, y + 0.46);
+  for (const u of [-0.75, 0.75]) K.obox('conc', at(u - 0.07), at(u + 0.07), 0.42, y, y + 0.4);
+  if (back) K.obox('bench', at(-0.95, back * 0.22), at(0.95, back * 0.22), 0.05, y + 0.55, y + 0.88);
+}
+function hoop(K, x, z) { K.cyl('bike', x, z - 0.35, 0.03, 0, 0.82, 6, { caps: false }); K.cyl('bike', x, z + 0.35, 0.03, 0, 0.82, 6, { caps: false }); K.obox('bike', [x, z - 0.38], [x, z + 0.38], 0.06, 0.8, 0.86); }
+function railRing(K, ring, y0, y1, step = 1.8) { // brown 3-rail pipe railing along a closed ring
+  for (let i = 0; i < ring.length; i++) {
+    const a = ring[i], b = ring[(i + 1) % ring.length], L = Math.hypot(b[0] - a[0], b[1] - a[1]); if (L < 0.05) continue;
+    for (const y of [y0 + 0.1, (y0 + y1) / 2 + 0.05, y1 - 0.025]) K.obox('rail', a, b, 0.05, y - 0.025, y + 0.025);
+    const n = Math.max(1, Math.round(L / step));
+    for (let k = 0; k < n; k++) { const t = k / n, p = [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t], d = 0.03 / L; K.obox('rail', [p[0] - (b[0] - a[0]) * d, p[1] - (b[1] - a[1]) * d], [p[0] + (b[0] - a[0]) * d, p[1] + (b[1] - a[1]) * d], 0.06, y0, y1); }
+  }
+}
+function capRing(K, ring, inner, outer) { // parapet coping (light concrete) from offset inner..outer, y PH..CAPY
+  const ri = offsetRing(ring, inner), ro = offsetRing(ring, outer);
+  strip(K.b('cap'), ro, ri, CAPY); K.ringWalls('cap', ro, PH - 0.02, CAPY); K.ringWalls('cap', ri, PH - 0.02, CAPY);
+}
+
+// ---------------------------------------------------------------------------------------------------------------------------------
+// pavilion
+function ramps(K, mat, near) {
+  FACES.forEach((f, i) => {
+    const Dp = FACES[(i + 3) % 4].D, Dn = FACES[(i + 1) % 4].D, D = f.D, sl = Math.hypot(D, RY - RT), B = K.b(mat), up = [f.n[0], 1, f.n[1]];
+    for (const [u0, u1] of f.arms) {
+      const c0 = u0 < 1e-6, c1 = u1 > f.L - 1e-6, ua = c0 ? -Dp : u0, ub = c1 ? f.L + Dn : u1;
+      qn(B, P(f, u0, RY, 0), P(f, u1, RY, 0), P(f, ub, RT, D), P(f, ua, RT, D), up, [[0, u0], [0, u1], [sl, ub], [sl, ua]]);
+      qn(B, P(f, ua, -0.3, D), P(f, ub, -0.3, D), P(f, ub, RT, D), P(f, ua, RT, D), [f.n[0], 0, f.n[1]]);
+      for (const [free, u, e] of [[!c0, u0, -1], [!c1, u1, 1]]) {
+        if (!free) continue;
+        qn(B, P(f, u, -0.3, 0), P(f, u, -0.3, D), P(f, u, RT, D), P(f, u, RY, 0), [f.t[0] * e, 0, f.t[1] * e], [[0, -0.3], [D, -0.3], [D, RT], [0, RY]]);
+        if (!near) continue;
+        const fl = K.b('coping'), w = 0.1, o = 0.012;
+        qn(fl, P(f, u - e * w, RY + o, 0), P(f, u + e * o, RY + o, 0), P(f, u + e * o, RT + o, D), P(f, u - e * w, RT + o, D), up);
+        qn(fl, P(f, u + e * o, RY - 0.07, 0), P(f, u + e * o, RT - 0.07, D), P(f, u + e * o, RT + o, D), P(f, u + e * o, RY + o, 0), [f.t[0] * e, 0, f.t[1] * e]);
+      }
+    }
+  });
+}
+const FW = 0.065;
+function infillOps(f) {
+  const n = (k) => Array.from({ length: k - 1 }, (_, i) => (i + 1) / k);
+  const door = (u0, u1, leaves = 1) => ({ u0, u1, v0: 0, v1: 2.3, depth: 0.08, glass: 'dglass', frame: 'frame', fw: FW, mull: n(leaves), tran: [2.06 / 2.3], recessMat: 'frame', noSillFace: true });
+  const win = (u0, u1, bays, v0 = 0.65) => ({ u0, u1, v0, v1: 2.3, depth: 0.08, glass: 'wglass', frame: 'frame', fw: FW, mull: n(bays), recessMat: 'frame' });
+  if (f.k === 'S') return [{ u0: 0.15, u1: 7.05, v0: 0, v1: 2.35, depth: 0.1, glass: 'dglass', frame: 'frame', fw: 0.07, mull: n(6), tran: [2.04 / 2.35], recessMat: 'frame', noSillFace: true }];
+  if (f.k === 'E') return [door(0.1, 2.2, 2), win(2.32, 6.8, 4)];
+  if (f.k === 'W') return [win(0.15, 4.6, 4), door(4.75, 5.75), { ...door(5.85, 6.5), mull: [], glass: 'dglass' }];
+  return [win(0.3, 16.9, 12, 0.6)];
+}
+function pavilion(K) {
+  for (const f of FACES) {
+    const ops = [{ u0: f.op[0], u1: f.op[1], v0: 0, v1: YO, depth: f.rec, glass: null, recessMat: 'brick', noSillFace: true }];
+    for (const [s0, s1] of f.slots) ops.push({ u0: s0, u1: s1, v0: RY, v1: ST, depth: 0.55, glass: null, recessMat: 'brick' });
+    K.wall(f.a, f.b, { y0: 0, y1: H, mat: 'brick', normal: f.n, ops });
+    const out = [f.n[0], 0, f.n[1]];
+    for (const [s0, s1] of f.slots) qn(K.b('brick'), P(f, s0, RY, -0.55), P(f, s1, RY, -0.55), P(f, s1, ST, -0.55), P(f, s0, ST, -0.55), out, [[s0, RY], [s1, RY], [s1, ST], [s0, ST]]);
+    // soldier courses over the opening and the slots, light control joints at their ends
+    const sold = (u0, u1, y) => qn(K.b('soldier'), P(f, u0, y, 0.004), P(f, u1, y, 0.004), P(f, u1, y + SH, 0.004), P(f, u0, y + SH, 0.004), out, [[u0, 0], [u1, 0], [u1, SH], [u0, SH]]);
+    sold(f.op[0], f.op[1], YO); for (const [s0, s1] of f.slots) sold(s0, s1, ST);
+    for (const u of [f.op[0], f.op[1], ...f.slots.flat()]) qn(K.b('joint'), P(f, u - 0.008, ST + SH, 0.005), P(f, u + 0.008, ST + SH, 0.005), P(f, u + 0.008, H, 0.005), P(f, u - 0.008, H, 0.005), out);
+    // infill wall (doors / windows) at the back of the recess, floor of the recess
+    const ia = P2(f, f.op[0], -f.rec), ib = P2(f, f.op[1], -f.rec);
+    K.wall(ia, ib, { y0: 0, y1: YO, mat: 'brick', normal: f.n, ops: infillOps(f) });
+    fillPoly(K.b('conc'), [P2(f, f.op[0], 0.02), P2(f, f.op[1], 0.02), P2(f, f.op[1], -f.rec), P2(f, f.op[0], -f.rec)], 0.06, 1);
+    const I = (u, y, dd = 0) => P(f, f.op[0] + u, y, -f.rec + dd), dIn = -0.08 + 0.012;
+    const dec = (u0, u1, v0, v1) => qn(K.b('decal'), I(u0, v0, dIn), I(u1, v0, dIn), I(u1, v1, dIn), I(u0, v1, dIn), out, [[0, 0], [1, 0], [1, 1], [0, 1]]);
+    const pull = (u) => K.obox('frame', P2(f, f.op[0] + u - 0.012, -f.rec + 0.0), P2(f, f.op[0] + u + 0.012, -f.rec + 0.0), 0.03, 0.85, 1.55);
+    if (f.k === 'E') { dec(1.22, 2.1, 1.5, 1.79); pull(1.0); pull(1.3); sillBand(K, f, 2.32, 6.8); }
+    if (f.k === 'W') { dec(5.88, 6.47, 1.45, 1.65); pull(5.55); sillBand(K, f, 0.15, 4.6); }
+    if (f.k === 'N') sillBand(K, f, 0.3, 16.9, 0.6);
+    if (f.k === 'S') {
+      for (const k of [1, 4]) { const u = 0.15 + (k + 0.5) * 1.15; dec(u - 0.32, u + 0.32, 1.45, 1.67); }
+      for (const k of [1, 2, 3, 4]) pull(0.15 + (k + (k % 2 ? 1 : 0)) * 1.15 + (k % 2 ? -0.12 : 0.12));
+      // soffit with downlights
+      qn(K.b('soffit'), P(f, f.op[0], YO - 0.004, 0), P(f, f.op[1], YO - 0.004, 0), P(f, f.op[1], YO - 0.004, -f.rec), P(f, f.op[0], YO - 0.004, -f.rec), [0, -1, 0]);
+      for (const u of [1.4, 3.6, 5.8]) for (const d of [-0.45, -1.05]) { const p = P2(f, f.op[0] + u, d); K.cyl('light', p[0], p[1], 0.09, YO - 0.03, YO - 0.006, 8); }
+    }
+  }
+  // coping, parapet inner face, membrane roof, penthouse unit and hatch
+  const IN = offsetRing(PAV, -0.27), OUT = offsetRing(PAV, 0.03);
+  K.band('coping', PAV, H, COP, 0.03, { top: false, bottom: true });
+  strip(K.b('coping'), OUT, IN, COP); K.ringWalls('coping', IN, H, COP); K.ringWalls('brick', IN, H - 0.35, H);
+  K.cap('roof', IN, H - 0.35, 1);
+  K.box('mech', 117.6, H - 0.35, 302.6, 122.8, 5.55, 306.4); K.box('mech', 125.5, H - 0.35, 308.2, 127.3, 5.0, 309.8);
+  K.box('coping', 110.2, H - 0.35, 303.0, 111.2, H + 0.0, 304.0);
+  ramps(K, 'brick', true);
+}
+function sillBand(K, f, u0, u1, v = 0.65) { // brick rowlock sill under a window band (soldier texture, at the infill plane)
+  const out = [f.n[0], 0, f.n[1]], a = f.op[0] + u0, b = f.op[0] + u1, d = -f.rec + 0.004;
+  qn(K.b('soldier'), P(f, a, v - SH * 0.5, d), P(f, b, v - SH * 0.5, d), P(f, b, v, d), P(f, a, v, d), out, [[a, 0], [b, 0], [b, SH * 0.5], [a, SH * 0.5]]);
+}
+
+// ---------------------------------------------------------------------------------------------------------------------------------
+// site at grade (near)
+function site(K) {
+  // garden oval on the apron walk: concrete curb, mulch, ornamental grasses, boulder
+  K.ringWalls('conc', GARDEN, 0, 0.16); K.cap('conc', offsetRing(GARDEN, 0), 0.16, 1);
+  fillPoly(K.b('mulch'), offsetRing(GARDEN, -0.16), 0.165, 1);
+  [[117.0, 318.9], [118.3, 319.6], [120.4, 318.7], [121.9, 319.4]].forEach(([x, z], i) => tuft(K, 'ograss', x, z, 0.4, 0.55, 0.16, 9, i));
+  K.cyl('rock', 119.4, 318.8, 0.42, 0.16, 0.48, 6, { r1: 0.25 });
+  // mulch beds with grasses and boulders flanking the apron (south-entrance-pano)
+  for (const [cx, cz, rx, rz, sd] of [[109.4, 318.0, 2.4, 1.5, 3], [129.4, 318.3, 2.6, 1.6, 4]]) {
+    fillPoly(K.b('mulch'), ell(cx, cz, rx, rz, 16), 0.075, 1);
+    for (let k = 0; k < 4; k++) tuft(K, 'ograss', cx + rx * 0.55 * Math.cos(k * 1.7), cz + rz * 0.5 * Math.sin(k * 1.7), 0.38, 0.5, 0.075, 9, sd * 10 + k);
+    K.cyl('rock', cx + 0.4, cz - 0.2, 0.45, 0.07, 0.42, 6, { r1: 0.28 });
+  }
+  // W window bed: big ornamental grasses, daylilies, boulder (west-face-dusk-lamp)
+  fillPoly(K.b('mulch'), ell(103.6, 302.9, 2.5, 2.7, 18), 0.075, 1);
+  [[104.6, 302.2, 0.75, 1.45], [104.4, 304.0, 0.7, 1.35], [102.6, 301.6, 0.6, 1.1], [102.4, 303.6, 0.55, 1.0]].forEach(([x, z, r, h], i) => tuft(K, 'ograss', x, z, r, h, 0.075, 14, 40 + i));
+  for (let k = 0; k < 7; k++) { const x = 102.0 + (k % 3) * 1.0, z = 300.8 + k * 0.62; tuft(K, 'shrub', x, z, 0.3, 0.45, 0.075, 7, 60 + k); K.cyl('flower', x + 0.15, z, 0.05, 0.4, 0.5, 4); }
+  K.cyl('rock', 105.0, 305.2, 0.5, 0.07, 0.4, 6, { r1: 0.3 });
+  // E window wall: narrow groundcover bed at the knee wall (east-face-lamp-mulch); the rest of the forecourt is the ortho patio
+  fillPoly(K.b('gcover'), rect(132.25, 300.95, 133.15, 305.0), 0.075, 1);
+  for (let k = 0; k < 5; k++) shrubCluster(K, 'shrub', 132.7, 301.4 + k * 0.85, 0.07, 0.4, 0.45, 70 + k);
+  // bins, bike hoops, lamps, benches
+  bin(K, 116.2, 313.4); bin(K, 117.0, 313.4); bin(K, 133.6, 307.25); bin(K, 105.3, 307.5);
+  for (const x of [138, 139, 140, 141]) hoop(K, x, 308.6);
+  for (const [x, z] of [[100.5, 315.3], [139.6, 314.6], [100.2, 298.4], [139, 297.6], [96, 323.6], [128, 323.6]]) lamp(K, x, z);
+  bench(K, 106, 323.75, 0, 0, -1); bench(K, 124, 323.75, 0, 0, -1);
+  // shrub bed on the lawn north of the sunken garden (the striped band in the ortho)
+  fillPoly(K.b('mulch'), rect(73, 328.4, 129.5, 330.7), 0.075, 1);
+  for (let x = 74, k = 0; x < 129; x += 1.7, k++) shrubCluster(K, k % 3 ? 'shrub' : 'shrub2', x, 329.55 + ((k % 2) - 0.5) * 0.35, 0.07, 0.62, 0.8, 100 + k);
+  // State St side: mulch strips between the parapet and the sidewalk, dried shrubs, concrete block benches
+  for (const r of [rect(70.5, 342.45, 109.5, 344.05), rect(121.3, 342.45, 141.0, 344.05)]) fillPoly(K.b('mulch'), r, 0.075, 1);
+  for (const x of [80, 86, 92, 98, 104, 124, 130, 136]) shrubCluster(K, 'shrub2', x, 343.2, 0.07, 0.45, 0.55, x);
+  K.box('conc', 73.6, 0, 342.95, 75.2, 0.45, 343.5); K.box('conc', 76.4, 0, 342.95, 78.0, 0.45, 343.5);
+  // overlook notch (ortho): a paved half-disc reaching into the garden from the State St walk, one tree, benches against the parapet
+  fillPoly(K.b('conc'), [...arc(NOTCH.x, NOTCH.z, NOTCH.r + 0.1, Math.PI, 2 * Math.PI, 16), [NOTCH.x + NOTCH.r + 0.1, 344.3], [NOTCH.x - NOTCH.r - 0.1, 344.3]], 0.07, 1);
+  K.cyl('mulch', NOTCH.x, 340.2, 0.8, 0.07, 0.11, 12);
+  for (const a of [-0.28 * Math.PI, -0.72 * Math.PI]) { const x = NOTCH.x + Math.cos(a) * 5.0, z = NOTCH.z + Math.sin(a) * 5.0; bench(K, x, z, a + Math.PI / 2, 0, -1); }
+  // parapets (outer face, light caps) and railings round the garden and the east well
+  for (const ring of [GP, SWL]) { K.ringWalls('brick', offsetRing(ring, 0.35), -0.3, PH); capRing(K, ring, -0.03, 0.38); railRing(K, offsetRing(ring, 0.175), CAPY, RAILY); }
+}
+
+// ---------------------------------------------------------------------------------------------------------------------------------
+// sunken garden (drawn before the terrain)
+function well(K) {
+  // walls facing into the garden, floor -> parapet top (the curtain wall and the terrace front are Kit.walls below)
+  for (let i = 0; i < GP.length; i++) {
+    const a = GP[i], b = GP[(i + 1) % GP.length], mx = (a[0] + b[0]) / 2, mz = (a[1] + b[1]) / 2;
+    if (Math.abs(mz - 331.4) < 0.01 && mx > 101) continue;
+    const y0 = mx < 101 && mz < 335.6 ? YT : YF;
+    wq(K.b('brick'), a, b, y0, PH);
+    if (y0 === YF && (mz > 336 || mx > 129)) { // ivy on the south, drum and east walls
+      const L = Math.hypot(b[0] - a[0], b[1] - a[1]), n = Math.max(1, Math.round(L / 2.2)), R = rnd(i + 3);
+      let nx = -(b[1] - a[1]) / L, nz = (b[0] - a[0]) / L; if (!inPoly(mx + nx * 0.3, mz + nz * 0.3, GP)) { nx = -nx; nz = -nz; }
+      for (let k = 0; k < n; k++) { const t0 = k / n, t1 = (k + 1) / n, p = [a[0] + (b[0] - a[0]) * t0 + nx * 0.035, a[1] + (b[1] - a[1]) * t0 + nz * 0.035], q = [a[0] + (b[0] - a[0]) * t1 + nx * 0.035, a[1] + (b[1] - a[1]) * t1 + nz * 0.035]; wq(K.b('ivy'), p, q, YF, -2.4 + R() * 2.2); }
+    }
+  }
+  wq(K.b('brick'), [101, 331.4], [101, 335.6], YF, YT); // step between the terrace and the court
+  const bays = (L, w) => Array.from({ length: Math.round(L / w) - 1 }, (_, i) => (i + 1) / Math.round(L / w));
+  K.wall([101, 331.4], [129.5, 331.4], { y0: YF, y1: PH, mat: 'brick', normal: [0, 1], ops: [{ u0: 0.4, u1: 28.1, v0: -3.95, v1: -0.7, depth: 0.12, glass: 'gglass', frame: 'frame', fw: 0.07, mull: bays(27.7, 1.5), tran: [0.72], recessMat: 'frame' }] });
+  K.wall([72.5, 335.6], [101, 335.6], { y0: YF, y1: YT, mat: 'brick', normal: [0, 1], ops: [{ u0: 0.6, u1: 27.9, v0: -3.9, v1: -2.0, depth: 0.12, glass: 'gglass', frame: 'frame', fw: 0.07, mull: bays(27.3, 1.5), recessMat: 'frame' }] });
+  K.wall([130.3, 331.6], [138.8, 331.6], { y0: YF, y1: PH, mat: 'brick', normal: [0, 1], ops: [{ u0: 0.3, u1: 8.2, v0: -3.9, v1: -0.8, depth: 0.12, glass: 'gglass', frame: 'frame', fw: 0.07, mull: bays(7.9, 1.6), recessMat: 'frame' }] });
+  for (const [a, b] of [[[138.8, 331.6], [138.8, 333.8]], [[138.8, 333.8], [130.3, 333.8]], [[130.3, 333.8], [130.3, 331.6]]]) wq(K.b('brick'), a, b, YF, PH);
+  // floors
+  fillPoly(K.b('gcover'), rect(72.5, 331.4, 101, 335.6), YT, 1);
+  fillPoly(K.b('pavers'), rect(72.5, 335.6, 101, 337.0), YF, 1);
+  K.box('brick', 72.5, YF, 336.95, 101, YF + 0.3, 337.15, { skip: ['bottom'] });
+  fillPoly(K.b('gcover'), rect(72.5, 337.1, 101, 342), YF + 0.28, 1);
+  fillPoly(K.b('pavers'), MID, YF, 1); fillPoly(K.b('pavers'), SWL, YF, 1);
+  // raised brick planters with concrete caps, round planter, benches, plants
+  for (const r of [rect(101.8, 336.2, 107.8, 341.4), rect(122.8, 336.0, 128.8, 341.4)]) { K.ringWalls('brick', r, YF, YF + 0.5); capRing2(K, r, YF + 0.5); fillPoly(K.b('gcover'), offsetRing(r, -0.2), YF + 0.47, 1); }
+  K.cyl('brick', 111.0, 335.0, 1.3, YF, YF + 0.5, 14, { caps: false }); K.cyl('gcover', 111.0, 335.0, 1.2, YF + 0.47, YF + 0.48, 14);
+  for (const [x, z] of [[104.8, 335.55], [125.8, 335.35], [117.6, 334.3]]) bench(K, x, z, 0, YF, 1);
+  const R = rnd(77);
+  for (let k = 0; k < 8; k++) shrubCluster(K, k % 2 ? 'shrub' : 'shrub2', 102.6 + R() * 4.4, 336.9 + R() * 3.8, YF + 0.47, 0.55, 0.8, 300 + k);
+  for (let k = 0; k < 8; k++) shrubCluster(K, k % 2 ? 'shrub' : 'shrub2', 123.6 + R() * 4.4, 336.7 + R() * 3.9, YF + 0.47, 0.55, 0.8, 320 + k);
+  for (let k = 0; k < 14; k++) shrubCluster(K, k % 3 ? 'shrub' : 'shrub2', 74 + k * 1.95 + R() * 0.6, 338.2 + R() * 3.0, YF + 0.28, 0.6, 0.9, 340 + k);
+  for (let k = 0; k < 10; k++) tuft(K, 'ograss', 74 + k * 2.8, 332.4 + R() * 2.2, 0.45, 0.7, YT, 10, 360 + k);
+  for (let k = 0; k < 9; k++) shrubCluster(K, 'shrub', 75 + k * 3.0, 334.6, YT, 0.5, 0.7, 380 + k);
+  for (const [x, z] of [[131.5, 333.1], [134.5, 333.2], [137.6, 333.0]]) shrubCluster(K, 'shrub', x, z, YF, 0.55, 0.9, x * 3);
+  for (const [x, z] of [[101.6, 341.3], [129.0, 341.2], [129.0, 331.9]]) shrubCluster(K, 'shrub2', x, z, YF, 0.7, 1.1, x * 7);
+}
+function capRing2(K, r, y) { const ro = offsetRing(r, 0.03), ri = offsetRing(r, -0.25); strip(K.b('cap'), ro, ri, y + 0.06); K.ringWalls('cap', ro, y, y + 0.06); }
+
+// ---------------------------------------------------------------------------------------------------------------------------------
+// ground (both LODs) and far LOD
+function ground(K) {
+  for (const L of LAWNS) fillPoly(K.b('grass'), L, 0.035, 1);
+  const box = [69.5, 293.2, 147.5, 344.3];
+  for (const [w, pts] of WALKS) for (const piece of clipPath(pts, box)) rib(K.b('conc'), piece, w, 0.06);
+  for (const p of PAVED) fillPoly(K.b('conc'), p, 0.06, 1);
+}
+function farKit(Mt) {
+  const K = new Kit(Mt);
+  FACES.forEach((f, row) => { const v0 = 1 - (row + 1) / 4, v1 = 1 - row / 4; qn(K.b('farA'), P(f, 0, 0), P(f, f.L, 0), P(f, f.L, COP), P(f, 0, COP), [f.n[0], 0, f.n[1]], [[0, v0], [1, v0], [1, v1], [0, v1]]); });
+  K.cap('farRoof', PAV, COP, 1);
+  ramps(K, 'farR', false);
+  fillPoly(K.b('farG'), GP, 0.07, 1); fillPoly(K.b('farG'), SWL, 0.07, 1);
+  for (const ring of [GP, SWL]) { K.ringWalls('farR', offsetRing(ring, 0.35), -0.2, CAPY); strip(K.b('farRoof'), offsetRing(ring, 0.35), ring, CAPY); }
+  return K;
+}
+
+function solids() {
+  const out = [{ poly: PAV, baseY: 0, topY: COP, surface: 'concrete' }];
+  FACES.forEach((f, i) => {
+    const Dp = FACES[(i + 3) % 4].D, Dn = FACES[(i + 1) % 4].D;
+    for (const [u0, u1] of f.arms) {
+      const ua = u0 < 1e-6 ? -Dp : u0, ub = u1 > f.L - 1e-6 ? f.L + Dn : u1;
+      out.push({ poly: [P2(f, u0, 0), P2(f, u1, 0), P2(f, ub, f.D), P2(f, ua, f.D)], baseY: 0, topY: 1.1, surface: 'concrete' });
+    }
+  });
+  out.push({ poly: offsetRing(GP, 0.38), baseY: YF, topY: RAILY, surface: 'concrete' }, { poly: offsetRing(SWL, 0.38), baseY: YF, topY: RAILY, surface: 'concrete' });
+  for (const [x, z] of [[100.5, 315.3], [139.6, 314.6], [100.2, 298.4], [139, 297.6], [96, 323.6], [128, 323.6]]) out.push({ poly: rect(x - 0.2, z - 0.2, x + 0.2, z + 0.2), baseY: 0, topY: 4.2, surface: 'metal' });
+  return out;
+}
+
+export async function build(G = {}, zone) {
   void G; void zone;
-  const M = mats('hicks', {
-    brick: { map: 'brick.jpg', fb: 0x5e3a2e, rough: 0.92 },
-    coping: { color: 0x3a2e28, rough: 0.5, metal: 0.4 },
-    white: { color: 0xdcdcd6, rough: 0.85 },
-    glass: { color: 0x6f8494, rough: 0.1, metal: 0.15, emissive: 0x2a2620, ei: 0.6 }, // light reflective tint, warm lit interior
-    frame: { color: 0x2a2522, rough: 0.5, metal: 0.4 },
-    conc: { map: 'conc.jpg', fb: 0xa8a49c, rough: 0.95 },
-    pavers: { map: 'pavers.jpg', fb: 0x8c8882, rough: 0.95 },
-    grass: { map: 'grass.jpg', fb: 0x55702f, rough: 1 },
-    mulch: { color: 0x3d2b20, rough: 1 },
-    plant: { color: 0x7d8a45, rough: 1 },
-    rock: { color: 0x8a8278, rough: 0.9 },
-    rail: { color: 0x5b3b29, rough: 0.6, metal: 0.4 },
-    iron: { color: 0x151515, rough: 0.5, metal: 0.5 },
-    lampglass: { color: 0xfff4dc, emissive: 0xffe6b0, ei: 0.6, rough: 0.3 },
-    dark: { color: 0x2a2724, rough: 1 },
-    sglass: { color: 0xa3b5c2, rough: 0.05, metal: 0.2, emissive: 0x18222a, ei: 0.5, opacity: 0.55 },
-    lobby: { color: 0xc2b6a2, emissive: 0x5e5240, ei: 0.7, rough: 0.9 },
-    lobbyfl: { color: 0x8a8f94, rough: 0.7 },
+  const Mt = mats();
+  const KN = new Kit(Mt); pavilion(KN); site(KN);
+  const KW = new Kit(Mt); well(KW);
+  const KA = new Kit(Mt); ground(KA);
+  const KF = farKit(Mt);
+  const near = KN.group(ID + '-near'), far = KF.group(ID + '-far'), wellG = KW.group(ID + '-well'), always = KA.group(ID + '-ground');
+  for (const m of near.children) { m.castShadow = !/conc|mulch|gcover|joint|soldier|decal|light/.test(m.name); m.receiveShadow = true; }
+  for (const m of wellG.children) { m.renderOrder = -2; m.receiveShadow = true; m.castShadow = !/pavers|gcover|ivy/.test(m.name); }
+  for (const m of always.children) { m.castShadow = false; m.receiveShadow = true; }
+  for (const m of far.children) { m.castShadow = false; m.receiveShadow = true; }
+  // depth-only lid over the garden outline: the terrain (drawn after it) fails the depth test inside, the garden (drawn before) shows
+  const lidB = new Buf(Mt.lid); fillPoly(lidB, GP, LIDY, 1); fillPoly(lidB, SWL, LIDY, 1);
+  const lid = lidB.mesh(); lid.name = ID + ':lid'; lid.renderOrder = -1; lid.castShadow = lid.receiveShadow = false;
+  near.add(wellG, lid);
+  const { root } = lodRoot(ID, near, far, C, FAR, always);
+  const group = new Group(); group.name = ID; group.add(root);
+  const gradeTrees = [[138.5, 321.2, 'maple', 0.8], [90.5, 325.5, 'oak', 0.9], [100.5, 326, 'linden', 0.8], [140, 337, 'pear', 0.6], [133, 339, 'linden', 0.7], [78, 312, 'oak', 0.8], [82, 300.5, 'maple', 0.7], [115.4, 340.2, 'pear', 0.55], [144.5, 330, 'maple', 0.75], [76, 316.5, 'oak', 0.85], [71.5, 304.5, 'linden', 0.8], [146.5, 318.5, 'maple', 0.7]];
+  const wellTrees = [[111.0, 335.0, 'spruce', 0.9, YF + 0.5], [104.6, 338.6, 'maple', 0.65, YF + 0.5], [125.6, 338.4, 'linden', 0.65, YF + 0.5], [93.5, 339.6, 'pear', 0.6, YF + 0.28], [80, 339.4, 'pear', 0.55, YF + 0.28], [86.5, 333.4, 'pear', 0.45, YT]];
+  const trees = buildWalkTrees({
+    trees: [...gradeTrees.map(([x, z, sp, scale]) => ({ x, z, y: 0, sp, scale })), ...wellTrees.map(([x, z, sp, scale, y]) => ({ x, z, y, sp, scale }))],
   });
-  const S = { brick: 0.35, conc: 0.25, pavers: 0.45, grass: 0.2, white: 0.1 };
-  const N = new Kit(M, S), F = new Kit(M, S), R = new Kit(M, S);
-  // ornamental grass clump: fan of leaning blades (two-sided quads) round a centre
-  const tuft = (x, z, r, h, y) => { for (let i = 0; i < 9; i++) { const a = (i / 9) * Math.PI * 2, c = Math.cos(a), s = Math.sin(a), px = -s * 0.12, pz = c * 0.12; N.quad('plant', [x + px, y, z + pz], [x - px, y, z - pz], [x + c * r - px, y + h, z + s * r - pz], [x + c * r + px, y + h, z + s * r + pz]); } };
-
-  // ---------- pavilion walls ----------
-  // per face (my ring order: west, south, east, north): ramp arms [u0, u1, cornerAtStart, cornerAtEnd], extra holes
-  const slot = (u0, u1) => ({ u0: u0 + 0.3, u1: u1 - 0.3, y0: 1.95, y1: 2.35, dep: 0.4, mull: [Math.max(1, Math.round((u1 - u0) / 1.5)), 1] });
-  const door = (c) => ({ u0: c - 1.0, u1: c + 1.0, y0: 0, y1: 2.4, dep: 0.5, mull: [2, 1] });
-  const faces = PAV.map((p, i) => frame(p, PAV[(i + 1) % 4]));
-  const spec = faces.map((W) => {
-    if (W.nx < -0.9) return { arms: [[0, 1.4, 1, 0], [8.6, W.L, 0, 1]], holes: [door(7.2)] }; // west (u = z - 299.5)
-    if (W.nz > 0.9) return { arms: [[0, 9.1, 1, 0], [16.3, W.L, 0, 1]], holes: [], entrance: true }; // south (u = x - 106.6)
-    if (W.nx > 0.9) return { arms: [[0, 5.2, 1, 0], [12.1, W.L, 0, 1]], holes: [door(6.5)] }; // east (u = 312.8 - z)
-    return { arms: [[0, 4.2, 1, 0], [21.4, W.L, 0, 1]], holes: [] }; // north (u = 132.2 - x)
-  });
-  faces.forEach((W, i) => {
-    const sp = spec[i], holes = [...sp.holes, ...sp.arms.map(([a, b]) => slot(a, b))];
-    if (sp.entrance) holes.push({ u0: 9.1, u1: 16.3, y0: 0, y1: 3.0, dep: 0.6, glass: false });
-    N.fac('brick', W, 0, H, holes);
-    for (const h of holes) if (h.y0 > 1) N.wbox('brick', W, h.u0 - 0.1, h.u1 + 0.1, h.y1, h.y1 + 0.25, 0, 0.03, 'in'); // soldier-course lintel over each slot
-    F.wq('brick', W, 0, W.L, 0, H, 0); for (const h of holes) F.wq(h.glass === false ? 'dark' : 'glass', W, h.u0, h.u1, h.y0, h.y1, 0.03);
-    // ramps: sloped brick planes from the wall (y RYH) to the toe RD out (y RYL); hips at the corners, brick cheeks at free ends
-    for (const [u0, u1, c0, c1] of sp.arms) {
-      const a = c0 ? u0 - RD : u0, b = c1 ? u1 + RD : u1, sl = Math.hypot(RD, RYH - RYL), s = S.brick;
-      R.b('brick').q(P(W, u0, RYH, 0), P(W, a, RYL, RD), P(W, b, RYL, RD), P(W, u1, RYH, 0), 1, 1, [[u0 * s, sl * s], [a * s, 0], [b * s, 0], [u1 * s, sl * s]]);
-      R.quad('conc', P(W, a, 0, RD), P(W, b, 0, RD), P(W, b, RYL, RD), P(W, a, RYL, RD));
-      if (!c0) R.quad('brick', P(W, u0, 0, 0), P(W, u0, 0, RD), P(W, u0, RYL, RD), P(W, u0, RYH, 0));
-      if (!c1) R.quad('brick', P(W, u1, 0, RD), P(W, u1, 0, 0), P(W, u1, RYH, 0), P(W, u1, RYL, RD));
-    }
-    if (sp.entrance) { // recessed storefront: 6 glass leaves with dark frames, brick cheeks, lintel band, door pulls
-      const W2 = { ...W, ax: W.ax - W.nx * 0.6, az: W.az - W.nz * 0.6 };
-      N.fac('brick', W2, 0, 3.0, [{ u0: 9.35, u1: 16.05, y0: 0, y1: 2.6, dep: 0.5, mull: [6, 1], mt: 0.05, gk: 'sglass' }], { u0: 9.1, u1: 16.3 });
-      N.room('lobby', W2, 9.35, 16.05, 0, 2.6, -4.0, -0.51, 'lobbyfl'); // lit entrance hall behind the storefront
-      N.wbox('frame', W2, 9.35, 16.05, 2.12, 2.2, -0.5, -0.44, 'in'); N.wbox('frame', W2, 9.35, 16.05, 2.58, 2.66, -0.5, -0.4, 'in');
-      for (let k = 0; k < 6; k++) { const u = 9.35 + (k + 0.5) * (6.7 / 6); N.wbox('frame', W2, u + (k % 2 ? -0.32 : 0.28), u + (k % 2 ? -0.28 : 0.32), 0.9, 1.5, -0.45, -0.4, 'in'); }
-      N.wbox('brick', W, 8.9, 16.5, 3.0, 3.38, 0, 0.04, 'in');
-      F.wq('dark', W, 9.1, 16.3, 0, 3.0, 0.03);
-      fillPoly(N.b('conc'), [[115.7, 312.2], [122.9, 312.2], [122.9, 312.81], [115.7, 312.81]], 0.02, 0.25);
-    }
-  });
-  N.band('coping', PAV, H, H + 0.25, 0.08); F.band('coping', PAV, H, H + 0.25, 0.08, false, false);
-  fillPoly(R.b('white'), PAV, H + 0.2, 0.1);
-  for (const [x, z, w, d, h] of [[114, 303, 3.2, 2.4, 1.3], [125, 304.5, 2.4, 2.4, 1.0], [119, 309, 1.2, 1.2, 0.8]]) R.box('white', x, H + 0.15, z, x + w, H + 0.15 + h, z + d);
-  R.box('coping', 109, H + 0.15, 302, 110.5, H + 0.75, 303.5);
-
-  // ---------- ground: lawns, walks, entrance apron, garden oval, cycleway ----------
-  for (const L of LAWNS) fillPoly(R.b('grass'), L, 0.035, S.grass);
-  for (const [w, pts] of WALKS) ribbon(R.b('conc'), pts, w, 0.06, S.conc);
-  ribbon(R.b('pavers'), CYCLE, 3.4, 0.05, S.pavers);
-  fillPoly(R.b('conc'), [[115.7, 312.8], [122.9, 312.8], [122.9, 315.4], [124.6, 315.4], [124.7, 316.4], [125.7, 317.7], [113.2, 317.6], [114.1, 316.2], [114.1, 315.5], [115.7, 315.4]], 0.055, S.conc);
-  fillPoly(R.b('conc'), [[132.2, 300.7], [134.8, 300.7], [134.8, 298.4], [139.5, 297.6], [142.6, 298.6], [143.8, 301], [143.8, 305.6], [132.2, 305.6]], 0.05, S.conc); // east patio (top-down)
-  {
-    const g = GARDEN; for (let i = 0; i < g.length; i++) { const W = frame(g[(i + 1) % g.length], g[i]); N.wbox('conc', W, -0.05, W.L + 0.05, 0, 0.28, -0.18, 0.0); }
-    fillPoly(N.b('mulch'), g, 0.24, 0.3);
-    for (const [x, z, r, h] of [[117.0, 318.9, 0.4, 0.45], [118.3, 319.6, 0.35, 0.4], [120.4, 318.7, 0.42, 0.5], [121.9, 319.4, 0.35, 0.38]]) tuft(x, z, r, h, 0.24);
-    N.cyl('rock', 119.4, 318.8, 0.4, 0.22, 0.24, 0.52, 6, true);
-  }
-  // mulch beds with ornamental grasses and boulders flanking the apron (pano)
-  for (const [cx, cz, rx, rz] of [[109.4, 318.0, 2.4, 1.5], [129.4, 318.3, 2.6, 1.6]]) {
-    const ring = Array.from({ length: 14 }, (_, i) => [cx + rx * Math.cos((i / 14) * Math.PI * 2), cz + rz * Math.sin((i / 14) * Math.PI * 2)]);
-    fillPoly(N.b('mulch'), ring, 0.08, 0.3);
-    for (let k = 0; k < 4; k++) tuft(cx + rx * 0.55 * Math.cos(k * 1.7), cz + rz * 0.5 * Math.sin(k * 1.7), 0.38, 0.45, 0.08);
-    N.cyl('rock', cx + 0.4, cz - 0.2, 0.42, 0.24, 0.08, 0.42, 6, true);
-  }
-  // ---------- sunken light well (State St side): brick walls to y -4.2, glazed north wall, parapets with 3-rail brown pipe railings ----------
-  {
-    const { x0, x1, z0, z1, y } = WELL, t = 0.35, PY = 0.45;
-    const inner = [[x0, z0], [x1, z0], [x1, z1], [x0, z1]];
-    for (let i = 0; i < 4; i++) {
-      const a = inner[i], b = inner[(i + 1) % 4], W = frame(a, b); // walls facing into the well (w < 0 = outside)
-      const north = i === 0;
-      N.fac('brick', W, y, 0, north ? [{ u0: 1.5, u1: W.L - 1.5, y0: y + 0.6, y1: -0.8, dep: 0.15, mull: [Math.round((W.L - 3) / 2.2), 2] }] : []);
-      N.wbox('brick', W, -t, W.L + t, 0, PY, -t, 0, 'b'); N.wbox('conc', W, -t, W.L + t, PY, PY + 0.08, -t - 0.03, 0.03, 'b');
-      F.wbox('brick', W, -t, W.L + t, 0, PY, -t, 0, 'b');
-    }
-    fillPoly(N.b('conc'), inner, y, S.conc);
-    for (const z of [z0 - t / 2, z1 + t / 2]) N.railing('rail', [[x0 - t / 2, z], [x1 + t / 2, z]], PY + 0.08, 1.0, 3, 0.025);
-    for (const x of [x0 - t / 2, x1 + t / 2]) N.railing('rail', [[x, z0 - t / 2], [x, z1 + t / 2]], PY + 0.08, 1.0, 3, 0.025);
-    for (let x = x0 + 4; x < x1 - 2; x += 9) N.box('dark', x, y, z0 + 0.6, x + 1.4, y + 0.8, z0 + 1.4); // planters / grates on the well floor
-  }
-  // ---------- round court: paved disc, curved brick seat wall on the north side ----------
-  {
-    const { x, z, r } = COURT, n = 14, disc = Array.from({ length: 20 }, (_, i) => [x + r * Math.cos((i / 20) * Math.PI * 2), z + r * Math.sin((i / 20) * Math.PI * 2)]);
-    fillPoly(R.b('conc'), disc, 0.07, S.conc);
-    for (let i = 0; i < n; i++) {
-      const a0 = Math.PI * (1.08 + (0.84 * i) / n), a1 = Math.PI * (1.08 + (0.84 * (i + 1)) / n), rr = r + 0.25;
-      const W = frame([x + rr * Math.cos(a0), z + rr * Math.sin(a0)], [x + rr * Math.cos(a1), z + rr * Math.sin(a1)]);
-      N.wbox('brick', W, 0, W.L, 0, 0.48, -0.2, 0.2, 'b'); N.wbox('conc', W, -0.02, W.L + 0.02, 0.48, 0.55, -0.24, 0.24, 'b');
-    }
-  }
-  // ---------- lamps ----------
-  for (const [x, z] of [[96, 323.6], [128, 323.6], [146.8, 300], [70, 342.6], [100, 343.4], [130, 344.2]]) N.lamp(x, z);
-
-  const { group, stats } = assemble('hicks', R, N, F, C, FAR);
-  const solids = [FP.map((p) => [p[0], p[1]]), [[WELL.x0 - 0.35, WELL.z0 - 0.35], [WELL.x1 + 0.35, WELL.z0 - 0.35], [WELL.x1 + 0.35, WELL.z1 + 0.35], [WELL.x0 - 0.35, WELL.z1 + 0.35]]];
-  const groundHoles = [[[WELL.x0, WELL.z0], [WELL.x1, WELL.z0], [WELL.x1, WELL.z1], [WELL.x0, WELL.z1]]];
-  return { id: 'hicks', group, solids, stats, groundHoles };
+  group.add(trees);
+  // trees are drawn with the garden (before the lid) so the sunken trunks and lower crowns are not cut at grade
+  const pump = new Mesh(new BoxGeometry(0.01, 0.01, 0.01), new MeshBasicMaterial({ colorWrite: false, depthWrite: false })); pump.frustumCulled = false; pump.position.set(C[0], 0, C[1]);
+  pump.onBeforeRender = (r, sc, camera) => { if (camera.isPerspectiveCamera) trees.update?.(camera); trees.traverse((o) => { if (o.isMesh) o.renderOrder = -2; }); };
+  group.add(pump);
+  const stats = {
+    tris: near.userData.tris + wellG.userData.tris + always.userData.tris + lidB.tris, draws: near.userData.draws + wellG.userData.draws + always.userData.draws + 1,
+    trisFar: far.userData.tris + always.userData.tris, drawsFar: far.userData.draws + always.userData.draws, trees: gradeTrees.length + wellTrees.length,
+  };
+  group.userData.stats = stats;
+  return {
+    id: ID,
+    replaces: ['way/158307900'],
+    footprints: [FP],
+    clear: [CLEAR],
+    group,
+    solids: solids(),
+    view: { x: 119.3, z: 323.2, yaw: 0 },
+    stats,
+    groundHoles: [GP, SWL],
+    update() {},
+  };
 }

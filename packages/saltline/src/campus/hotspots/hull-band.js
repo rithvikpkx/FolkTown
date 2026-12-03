@@ -16,41 +16,69 @@ import { kit, cv } from './lib/g5-farwest-kit.js';
 import { std, tex } from './lib/common.js';
 import { ribMat } from './lib/alt-fields-corec-metal.js';
 import * as SP from './lib/alt-fields-corec-sports.js';
-import { CanvasTexture, SRGBColorSpace } from 'three';
+import { CanvasTexture, SRGBColorSpace, RepeatWrapping } from 'three';
 import data from './data/corec-west.json';
 
 const PO = (n) => ({ polygonOffset: true, polygonOffsetFactor: -n, polygonOffsetUnits: -n });
 const PS = [1 / 1.2, 1 / 1.2];
 const YD = 0.9144;
 const C = [-921.2, -67.3]; // m: field centre (ESRI ortho: 50-yard line, hash rows and sidelines), long axis E-W
-const HULL_H = 12.0; // g: between the photo (light band at 4.5 m on a much taller wall) and LiDAR (14.5 incl. roof units)
+const HULL_H = 7.4; // m: drone photo, the light band (4.3..5.05 in photo 003) sits ~65% up the south and west faces; OSM levels 2.
+// (LiDAR's 14.5 predates the 2023 building and was round 1-2's reason for 12 m: the drone photo shows the roof just above TREC's wainscot.)
 
 const canvasTex = (w, h, draw) => { const c = cv(w, h), g = c.getContext('2d'); draw(g, w, h); const t = new CanvasTexture(c); t.colorSpace = SRGBColorSpace; t.anisotropy = 8; return t; };
 // field numbers atlas: "10" "20" "30" "40" "50" in five cells, digits spread apart so the yard line runs between them
-const numTex = () => canvasTex(2560, 256, (g) => { // cells 512 x 256 = 4 x 2 m on the field: digits ~1.1 x 1.8 m
-  g.fillStyle = '#ffffff'; g.font = '700 250px "Helvetica Neue", Arial, sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle';
-  for (let i = 0; i < 5; i++) { const cx = i * 512 + 256; g.fillText(String(i + 1), cx - 92, 138); g.fillText('0', cx + 92, 138); }
+const numTex = () => canvasTex(2560, 256, (g) => { // cells 512 x 256 = 5.2 x 3.0 m on the field: digits ~1.9 x 2.5 m (drone photo)
+  g.fillStyle = '#ffffff'; g.font = '900 300px "Helvetica Neue", Arial, sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle';
+  for (let i = 0; i < 5; i++) { const cx = i * 512 + 256; g.fillText(String(i + 1), cx - 112, 140, 210); g.fillText('0', cx + 112, 140, 210); }
 });
-// Purdue motion "P": old gold, black outline (drone photo)
-const pTex = () => canvasTex(1024, 720, (g) => {
-  g.font = 'italic 900 760px "Arial Black", "Helvetica Neue", Arial, sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle';
-  g.lineJoin = 'miter'; g.lineWidth = 44; g.strokeStyle = '#141414'; g.strokeText('P', 512, 390);
-  g.fillStyle = '#c9ab72'; g.fillText('P', 512, 390);
+// Purdue Motion P: old gold, black keyline, fills the 19 x 10.5 m panel (ESRI ortho, drone photo: the P spans ~17 x 11 m between
+// the hash rows). Drawn as a path (a font P covered only half the panel): wide italic block P, round bowl, a top-left spur and a
+// foot serif either side of the stem.
+const pTex = () => canvasTex(1024, 560, (g) => {
+  g.translate(62, 20); g.transform(1, 0, -0.26, 1, 68, 0);
+  const P = () => { g.beginPath(); g.moveTo(90, 20); g.lineTo(745, 20); g.arc(745, 175, 155, -Math.PI / 2, Math.PI / 2); g.lineTo(330, 330); g.lineTo(330, 440); g.lineTo(410, 440); g.lineTo(410, 500);
+    g.lineTo(55, 500); g.lineTo(55, 440); g.lineTo(150, 440); g.lineTo(150, 80); g.lineTo(90, 80); g.closePath();
+    g.moveTo(330, 110); g.lineTo(720, 110); g.arc(720, 175, 65, -Math.PI / 2, Math.PI / 2); g.lineTo(330, 240); g.closePath(); };
+  g.lineJoin = 'miter'; g.lineWidth = 30; g.strokeStyle = '#141414'; P(); g.stroke();
+  g.fillStyle = '#cdb47e'; P(); g.fill('evenodd');
 });
+// field markings as one repeating 5-yard tile (u: 5 yd, v: sideline to sideline + 10 cm): the 5-yard line split across the tile edges,
+// 1-yard ticks on the hash rows and inside both sidelines, the sidelines. Round 1-3 drew them as 10 cm ribbons, which aliased into
+// white speckles over the whole field beyond ~30 m; the mipmapped tile fades to a grey tint instead.
+const markTex = () => { const t = canvasTex(256, 2048, (g, w, h) => {
+  const SLm = 24.38, pu = w / (5 * YD), pv = h / (2 * SLm + 0.2), lw = 0.1, V = (z) => (z + SLm + 0.1) * pv; g.clearRect(0, 0, w, h); g.fillStyle = '#f2f2ee';
+  g.fillRect(0, 0, (lw / 2) * pu, h); g.fillRect(w - (lw / 2) * pu, 0, (lw / 2) * pu, h);
+  for (const z of [-SLm, SLm]) g.fillRect(0, V(z) - (lw / 2) * pv, w, lw * pv);
+  for (let k = 1; k < 5; k++) { const x = k * YD * pu; for (const [a, b] of [[-6.4, -5.8], [5.8, 6.4], [-SLm + 0.3, -SLm + 0.9], [SLm - 0.9, SLm - 0.3]]) g.fillRect(x - (lw / 2) * pu, V(a), lw * pu, (b - a) * pv); }
+}); t.wrapS = RepeatWrapping; t.anisotropy = 16; return t; };
 const b1gTex = () => canvasTex(1024, 360, (g) => {
-  g.font = '900 330px "Arial Black", "Helvetica Neue", Arial, sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle';
-  g.fillStyle = '#f4f4f0'; g.fillText('B1G', 512, 190);
+  g.font = '900 360px "Arial Black", "Helvetica Neue", Arial, sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle';
+  g.fillStyle = '#f4f4f0'; g.fillText('B1G', 512, 196, 1000); // round 4: fills the panel (drone photo: ~4.7 m wide)
 });
-// All-American Marching Band emblem (drone photo: gold disc, black ring lettering, US-flag stripes) - drawn, not the official artwork
-const embTex = () => canvasTex(1024, 400, (g) => {
-  g.clearRect(0, 0, 1024, 400);
-  g.fillStyle = '#d4b46a'; g.font = '900 130px "Arial Black", "Helvetica Neue", Arial, sans-serif'; g.textAlign = 'left'; g.textBaseline = 'alphabetic'; g.fillText('PURDUE', 40, 180, 700); const tw = Math.min(700, g.measureText('PURDUE').width);
-  g.strokeStyle = '#d4b46a'; g.lineWidth = 16; g.lineCap = 'round'; g.beginPath(); g.moveTo(20, 270); g.quadraticCurveTo(420, 175, 1000, 235); g.stroke();
-  const sx = Math.min(40 + tw + 36, 1024 - 222), sy = 40, sw = 210, sh = 300, path = () => { g.beginPath(); g.moveTo(sx, sy); g.lineTo(sx + sw, sy); g.lineTo(sx + sw, sy + sh * 0.55); g.quadraticCurveTo(sx + sw, sy + sh * 0.9, sx + sw / 2, sy + sh); g.quadraticCurveTo(sx, sy + sh * 0.9, sx, sy + sh * 0.55); g.closePath(); };
-  g.save(); path(); g.fillStyle = '#f4f4f2'; g.fill(); g.clip(); for (let k = 0; k < 7; k++) { g.fillStyle = '#c0282e'; g.fillRect(sx + 6 + k * 30, sy + 90, 15, sh); }
-  g.fillStyle = '#233a7a'; g.fillRect(sx, sy, sw, 90); g.fillStyle = '#ffffff'; for (let k = 0; k < 9; k++) { g.beginPath(); g.arc(sx + 20 + (k % 5) * 42 + (k > 4 ? 21 : 0), sy + 25 + (k > 4 ? 35 : 0), 7, 0, Math.PI * 2); g.fill(); }
-  g.restore(); g.strokeStyle = '#d4b46a'; g.lineWidth = 10; path(); g.stroke();
-  g.fillStyle = '#e8e8e4'; g.font = '700 44px "Helvetica Neue", Arial, sans-serif'; g.fillText('ALL-AMERICAN MARCHING BAND', 40, 330, sx - 70);
+// All-American Marching Band emblem (drone photo crop, south face): white PURDUE over a flag shield (stars on blue, red and white
+// stripes), a gold elliptical swoosh round the shield, gold "All-American" script across it, small white MARCHING BAND below.
+// Drawn, not the official artwork. Round 3 layout measured off the 2560 px drone photo (emblem spans px 375..640 x 653..765,
+// south face 14.2 m = 710 px, wall 7.4 m): 5.4 x 3.4 m, wall y 2.65..6.05, PURDUE just above the light band (4.3..5.05),
+// the shield's top at the band's top. PURDUE is the big white italic wordmark over the shield (the read from the field).
+const EMB = { w: 5.4, h: 3.4, y0: 2.65, cx: -863.8 }; // cx: world x of the emblem centre (4.3 m in from the SW corner)
+const embTex = () => canvasTex(1024, 645, (g) => {
+  g.clearRect(0, 0, 1024, 645); g.scale(1, 645 / 834); g.textAlign = 'center'; g.textBaseline = 'middle'; // laid out on a 1024 x 834 grid, squeezed to the 5.4 x 3.4 m panel
+  // gold swoosh: a crescent opening right, thick on the left, tapering at the top (by the P) and the bottom
+  g.fillStyle = '#e0b440'; g.beginPath(); g.ellipse(624, 410, 612, 300, 0, 1.43 * Math.PI, 0.6 * Math.PI, true); g.ellipse(668, 404, 600, 284, 0, 0.6 * Math.PI, 1.43 * Math.PI, false); g.closePath(); g.fill();
+  // tail: a thin gold underline running right from the crescent's foot under the script
+  g.strokeStyle = '#e0b440'; g.lineWidth = 14; g.lineCap = 'round'; g.beginPath(); g.moveTo(330, 700); g.quadraticCurveTo(640, 640, 1004, 560); g.stroke();
+  // shield: blue chief with white stars, vertical red and white stripes, white border
+  const sx = 444, sy = 226, sw = 386, sh = 490, path = () => { g.beginPath(); g.moveTo(sx, sy); g.quadraticCurveTo(sx + sw / 2, sy + 22, sx + sw, sy); g.lineTo(sx + sw, sy + sh * 0.45); g.quadraticCurveTo(sx + sw, sy + sh * 0.84, sx + sw / 2, sy + sh); g.quadraticCurveTo(sx, sy + sh * 0.84, sx, sy + sh * 0.45); g.closePath(); };
+  g.save(); path(); g.fillStyle = '#f6f6f2'; g.fill(); g.clip(); for (let k = 0; k < 7; k++) { g.fillStyle = '#cc2630'; g.fillRect(sx + 14 + k * 54, sy + 130, 28, sh); }
+  g.fillStyle = '#21408f'; g.fillRect(sx, sy, sw, 130); g.fillStyle = '#ffffff'; for (let k = 0; k < 13; k++) { const r = k > 6 ? 1 : 0, i = r ? k - 7 : k; g.beginPath(); g.arc(sx + 34 + i * 53 + r * 26, sy + 40 + r * 52, 12, 0, Math.PI * 2); g.fill(); }
+  g.restore(); g.strokeStyle = '#f6f6f2'; g.lineWidth = 14; path(); g.stroke();
+  // PURDUE: heavy italic white caps, px 490..625 x 655..680 in the photo
+  g.save(); g.translate(705, 108); g.transform(1, 0, -0.2, 1, 0, 0); g.fillStyle = '#ffffff'; g.font = '900 236px "Arial Black", "Helvetica Neue", Arial, sans-serif'; g.fillText('PURDUE', 0, 0, 540); g.restore();
+  // gold "All-American" script across the shield, dark keyline so it reads over the stripes
+  g.font = 'italic 700 150px "Snell Roundhand", "Brush Script MT", "Apple Chancery", Georgia, serif'; g.lineJoin = 'round';
+  g.strokeStyle = '#2a2a2c'; g.lineWidth = 14; g.strokeText('All-American', 590, 500, 860); g.fillStyle = '#efc24a'; g.fillText('All-American', 590, 500, 860);
+  g.fillStyle = '#f2f2ee'; g.font = '800 60px "Helvetica Neue", Arial, sans-serif'; g.fillText('MARCHING BAND', 492, 792, 460);
 });
 
 // site: Hull Field + band building + courts (L-shaped, keeps clear of TREC to the NE); terrain there varies ~1 m, flattened to one base
@@ -60,16 +88,20 @@ export async function build(G = {}) {
   const { baseY } = SP.site(G, SITE, 8);
   const K = kit('hull-band', {
     ...SP.sportsMats(),
-    hpanel: ribMat(0x63676c, { rough: 0.5, metal: 0.35 }), // m: charcoal-grey ribbed panels (003 in shade, drone photo)
-    hband: ribMat(0xc9cccd, { rough: 0.5, metal: 0.3 }), // light-grey band
+    hpanel: ribMat(0x9a97a0, { rough: 0.6, metal: 0.15 }), // m: mid grey-violet ribbed panels (003; round 3's 0x63676c read navy-black)
+    hband: ribMat(0xdadcde, { rough: 0.5, metal: 0.25 }), // pale grey band (003)
     hroof: std({ color: 0xe4e5e2, roughness: 0.8 }),
     trim: std({ color: 0xf0f0ec, roughness: 0.5, metalness: 0.3 }),
     odoor: std({ color: 0x8c9094, roughness: 0.5, metalness: 0.4 }),
-    fasph: std({ map: tex('walk/asphalt-albedo.jpg'), color: 0x9ba1aa, roughness: 0.95, ...PO(2) }),
-    fnum: std({ map: numTex(), transparent: true, alphaTest: 0.4, roughness: 0.8, ...PO(5) }),
-    plogo: std({ map: pTex(), transparent: true, alphaTest: 0.4, roughness: 0.8, ...PO(5) }),
-    b1g: std({ map: b1gTex(), transparent: true, alphaTest: 0.4, roughness: 0.8, ...PO(5) }),
-    emb: std({ map: embTex(), transparent: true, alphaTest: 0.3, roughness: 0.6 }),
+    fasph: std({ map: tex('walk/asphalt-albedo.jpg'), color: 0xc8cacd, // faded, sun-bleached practice lot (drone photo: lighter than road asphalt)
+      roughness: 0.95, ...PO(2) }),
+    // ground and wall graphics blend instead of alpha-testing: with alphaTest the mipmapped alpha fell under the cutoff and the
+    // numbers, B1G and the emblem vanished beyond ~40 m (round 1 drone view)
+    fmark: std({ map: markTex(), transparent: true, depthWrite: false, roughness: 0.8, ...PO(4) }),
+    fnum: std({ map: numTex(), transparent: true, alphaTest: 0.04, depthWrite: false, roughness: 0.8, ...PO(5) }),
+    plogo: std({ map: pTex(), transparent: true, alphaTest: 0.04, depthWrite: false, roughness: 0.8, ...PO(5) }),
+    b1g: std({ map: b1gTex(), transparent: true, alphaTest: 0.04, depthWrite: false, roughness: 0.8, ...PO(5) }),
+    emb: std({ map: embTex(), transparent: true, alphaTest: 0.04, depthWrite: false, roughness: 0.6, ...PO(2) }),
     ctg: std({ color: 0x3b5e45, roughness: 0.85, ...PO(2) }), // tennis outer surface (dark green)
     ctp: std({ color: 0x5f9a58, roughness: 0.85, ...PO(3) }), // tennis playing surface (green)
     sand: std({ color: 0xd6c29a, roughness: 1, ...PO(1) }),
@@ -78,7 +110,8 @@ export async function build(G = {}) {
     scaf: std({ color: 0x6f7378, roughness: 0.5, metalness: 0.6 }),
     deck: std({ color: 0x4c5055, roughness: 0.7, metalness: 0.4 }),
     ytop: std({ color: 0xe8be22, roughness: 0.6 }),
-    hconc: std({ map: tex('hifi/cordova/walk-c.jpg'), color: 0xd6d6d2, roughness: 0.95, ...PO(1) }),
+    hedge: std({ map: tex('walk/grass-albedo-1k.jpg'), color: 0x8fae6a, roughness: 0.95 }), // clipped hedge (leaf texture read black in sun)
+    hconc: std({ map: tex('walk/concrete-albedo.jpg'), color: 0xf2f0ea, roughness: 0.95, ...PO(1) }), // light concrete (drone photo)
     tmesh: std({ color: 0x3c4146, roughness: 0.6, metalness: 0.3, transparent: true, opacity: 0.82 }), // tower cladding: dark perforated panels (drone photo)
   });
   const { B, F } = K;
@@ -90,13 +123,12 @@ export async function build(G = {}) {
   SP.fill(B.fasph, FR, 0.03, 0.12); K.fillPoly(F.fasph, FR, 0.03, 0.12);
   const SL = 24.38, LW = 0.1, y = 0.05; // sideline half-width (53 1/3 yd), line width
   const L = (pts) => SP.line(B.line, pts, LW, y);
-  L([[X(-52), Zc(-SL)], [X(52), Zc(-SL)]]); L([[X(-52), Zc(SL)], [X(52), Zc(SL)]]);
-  for (let yd = -50; yd <= 50; yd += 5) L([[X(yd * YD), Zc(-SL)], [X(yd * YD), Zc(SL)]]);
-  for (let yd = -49; yd <= 49; yd++) { if (yd % 5 === 0) continue; const x = X(yd * YD);
-    for (const v of [-6.1, 6.1]) L([[x, Zc(v - 0.3)], [x, Zc(v + 0.3)]]); // hash marks (college, 40 ft apart: m drone photo)
-    for (const v of [-SL + 0.3, SL - 0.9]) L([[x, Zc(v)], [x, Zc(v + 0.6)]]); } // sideline ticks
+  // 5-yard lines, hash marks (college, 40 ft apart: m drone photo), sideline ticks and sidelines: the repeating tile between the goal
+  // lines; ribbons only for the two goal lines and the sideline run-outs past them
+  { const e = 50 * YD; gq(B.fmark, X(-e), Zc(-SL - 0.1), X(e), Zc(SL + 0.1), 0.05, [[0, 0], [20, 0], [20, 1], [0, 1]]);
+    for (const sx of [-1, 1]) { L([[X(sx * e), Zc(-SL)], [X(sx * e), Zc(SL)]]); for (const v of [-SL, SL]) L([[X(sx * e), Zc(v)], [X(sx * 52), Zc(v)]]); } }
   // numbers: centre 7.3 m in from each sideline, 1.83 m tall, 2.7 m wide; arrows toward the nearer goal
-  for (let k = -4; k <= 4; k++) { const n = 5 - Math.abs(k), x = X(k * 10 * YD), u0 = (n - 1) / 5, u1 = n / 5, hw = 2.0, hh = 1.0;
+  for (let k = -4; k <= 4; k++) { const n = 5 - Math.abs(k), x = X(k * 10 * YD), u0 = (n - 1) / 5, u1 = n / 5, hw = 2.6, hh = 1.5; // drone photo: bold numbers ~2.5 m tall in a 5.2 x 3.0 m cell
     for (const side of [1, -1]) { const zc = Zc(side * (SL - 7.3)), z0 = zc - hh, z1 = zc + hh;
       if (side === 1) gq(B.fnum, x - hw, z0, x + hw, z1, 0.055, [[u0, 0], [u1, 0], [u1, 1], [u0, 1]]);
       else B.fnum.q([x + hw, 0.055, z0], [x - hw, 0.055, z0], [x - hw, 0.055, z1], [x + hw, 0.055, z1], 1, 1, [[u0, 0], [u1, 0], [u1, 1], [u0, 1]]);
@@ -121,16 +153,25 @@ export async function build(G = {}) {
     K.box(F.scaf, x0, 0, z0, x1, top + 1.1, z1, 0.5);
     if (!north) { for (const [a, b] of [[[x0, z0], [x1, z0]], [[x1, z0], [x1, z1]], [[x1, z1], [x0, z1]], [[x0, z1], [x0, z0]]]) B.tmesh.q([a[0], 0.5, a[1]], [b[0], 0.5, b[1]], [b[0], top, b[1]], [a[0], top, a[1]], 1, 1);
       SP.fill(B.hconc, [[x0 - 1.1, z0 - 1.1], [x1 + 1.1, z0 - 1.1], [x1 + 1.1, z1 + 1.1], [x0 - 1.1, z1 + 1.1]], 0.05); }
-    // stair flight up the back (south)
-    for (let s = 0; s < 8; s++) { const yy = (top * (s + 1)) / 8, zz = z1 + 0.2 + (8 - s) * 0.35; K.box(B.deck, x0 + 0.2, yy - 0.05, zz, x0 + 1.2, yy, zz + 0.3, 0.5); }
+    // access ladder up the back face (round 1 had floating stair treads with no stringers)
+    { const zb = north ? z0 - 0.25 : z1 + 0.25, lx = x0 + 0.35; for (const px of [lx, lx + 0.5]) K.box(B.scaf, px - 0.03, 0, zb - 0.03, px + 0.03, top + 1.1, zb + 0.03, 0.5);
+      for (let yy = 0.3; yy < top + 1; yy += 0.3) K.box(B.scaf, lx, yy, zb - 0.015, lx + 0.5, yy + 0.03, zb + 0.015, 0.5); }
     solids.push({ poly: [[x0 - 0.3, z0 - 0.3], [x1 + 0.3, z0 - 0.3], [x1 + 0.3, z1 + 0.3], [x0 - 0.3, z1 + 0.3]], topY: top + 0.12 });
   }
   // band equipment trailer at the NW corner (drone photo: brown box, white roof; ortho x -973..-965)
-  K.box(B.wood, -973.2, 0.45, -96.6, -965.2, 3.1, -93.4, 1); K.box(B.hroof, -973.3, 3.1, -96.7, -965.1, 3.2, -93.3, 1); K.box(B.dark, -972.4, 0, -96.2, -971.8, 0.6, -93.8, 0.5); K.box(B.dark, -967.0, 0, -96.2, -966.4, 0.6, -93.8, 0.5);
-  solids.push({ poly: [[-973.3, -96.7], [-965.1, -96.7], [-965.1, -93.3], [-973.3, -93.3]], topY: 3.2 });
+  { const y0 = 1.15, y1 = 3.75; K.box(B.wood, -973.2, y0, -96.6, -965.2, y1, -93.4, 1); K.box(B.hroof, -973.3, y1, -96.7, -965.1, y1 + 0.1, -93.3, 1);
+    K.box(B.dark, -973.0, y0 - 0.25, -96.4, -965.4, y0, -93.6, 0.5); // frame rails
+    for (const x of [-972.5, -971.35]) for (const [za, zb] of [[-96.45, -96.1], [-93.9, -93.55]]) { // tandem tyres: 10-sided wheels on a z axle
+      const r = 0.5, P = (i, z) => [x + Math.cos((i / 10) * 6.283) * r, 0.5 + Math.sin((i / 10) * 6.283) * r, z];
+      for (let i = 0; i < 10; i++) { B.dark.q(P(i, za), P(i + 1, za), P(i + 1, zb), P(i, zb), 1, 1); for (const z of [za, zb]) B.dark.tri([x, 0.5, z], P(i, z), P(i + 1, z), [0, 0], [1, 0], [0, 1]); }
+      K.cyl(B.galv, x, (za + zb) / 2, 0.04, 0.46, 0.54, 4); }
+    for (const z of [-96.2, -93.8]) K.box(B.steel, -966.9, 0, z - 0.08, -966.75, y0 - 0.25, z + 0.08, 0.5); // landing gear
+    for (let x = -972.6; x < -965.4; x += 1.2) for (const z of [-96.63, -93.37]) K.box(B.galv, x - 0.02, y0, z - 0.02, x + 0.02, y1, z + 0.02, 0.5); // corner posts and ribs
+    K.box(B.trim, -973.25, y0 + 0.1, -95.03, -973.2, y1 - 0.1, -94.97, 0.5); } // rear door split
+  solids.push({ poly: [[-973.3, -96.7], [-965.1, -96.7], [-965.1, -93.3], [-973.3, -93.3]], topY: 3.85 });
   // fence along the east edge (drone photo: chain link from the band building to the south walk) + light poles
   SP.chainLink(K, [[-864.6, -76.5], [-864.6, -40.0]], 2.4, { black: false, post: 3 });
-  for (const [x, z] of [[-866.0, -72.0], [-866.0, -45.0]]) { K.cyl(B.galv, x, z, 0.14, 0, 11, 8); K.box(B.galv, x - 0.9, 10.6, z - 0.15, x + 0.4, 11.0, z + 0.15, 0.5); K.box(B.lamp, x - 0.85, 10.5, z - 0.12, x + 0.35, 10.6, z + 0.12, 0.5); }
+  for (const [x, z] of [[-869.6, -78.6], [-866.0, -45.0]]) { K.cyl(B.galv, x, z, 0.14, 0, 11, 8); K.box(B.galv, x - 0.9, 10.6, z - 0.15, x + 0.4, 11.0, z + 0.15, 0.5); K.box(B.lamp, x - 0.85, 10.5, z - 0.12, x + 0.35, 10.6, z + 0.12, 0.5); }
 
   // ================= band building =================
   const HR = data.osm['way/1167600633'].ring.slice(0, -1);
@@ -139,29 +180,38 @@ export async function build(G = {}) {
     const Lf = f.L, west = f.n[0] < -0.6, south = f.n[1] > 0.6, north = f.n[1] < -0.6, holes = [];
     const doors = [], rolls = [];
     if (west && Lf > 10) { rolls.push([Lf * 0.55, Lf * 0.55 + 4.2, 2.8]); doors.push(Lf * 0.55 + 6.1); doors.push(Lf * 0.15); } // m: 003 (4.2 x 2.8 roll-up, double doors 6 m to its right)
-    else if (south && Lf > 8) { doors.push(Lf * 0.3); rolls.push([Lf * 0.55, Lf * 0.55 + 4.2, 3.6]); }
+    else if (south && Lf > 8) { /* plain: the emblem face (drone photo crop) */ }
     else if (north && Lf > 8) doors.push(Lf * 0.5 - 0.9);
     else if (Lf > 10) doors.push(Lf * 0.4);
     for (const s of doors) holes.push([s, 0, s + 1.8, 2.15]);
     for (const [a, b, h] of rolls) holes.push([a, 0, b, h]);
     K.wall(B.hpanel, f, 0, 0, Lf, 4.3, holes, PS[0], PS[1]);
-    K.wall(B.hband, f, 0, 4.3, Lf, 5.05, [], PS[0], PS[1]);
+    // emblem span on the south face (drone photo crop: centred 4.3 m in from the SW corner); the light band stops at it
+    const p0x = f.P(0, 0, 0)[0], eWest = p0x < f.P(Lf, 0, 0)[0], eC = Math.min(Lf - EMB.w / 2 - 0.3, Math.max(EMB.w / 2 + 0.3, eWest ? EMB.cx - p0x : p0x - EMB.cx)), e0 = eC - EMB.w / 2, e1 = eC + EMB.w / 2;
+    if (south && Lf > 8) { K.wall(B.hband, f, 0, 4.3, e0, 5.05, [], PS[0], PS[1]); K.wall(B.hpanel, f, e0, 4.3, e1, 5.05, [], PS[0], PS[1]); K.wall(B.hband, f, e1, 4.3, Lf, 5.05, [], PS[0], PS[1]); }
+    else K.wall(B.hband, f, 0, 4.3, Lf, 5.05, [], PS[0], PS[1]);
     K.wall(B.hpanel, f, 0, 5.05, Lf, HULL_H, [], PS[0], PS[1]);
     K.blk(B.trim, f, 0, HULL_H - 0.12, Lf, HULL_H + 0.06, -0.02, 0.05);
     K.blk(B.conc, f, 0, -0.1, Lf, 0.15, -0.02, 0.06);
     for (const s of doors) { K.blk(B.trim, f, s - 0.1, 0, s + 1.9, 2.25, -0.1, 0.04); K.blk(B.trim, f, s, 0, s + 1.8, 2.15, -0.12, -0.09); K.quad(B.glass, f, s + 0.2, 0.95, s + 0.75, 2.0, -0.085); K.quad(B.glass, f, s + 1.05, 0.95, s + 1.6, 2.0, -0.085); K.blk(B.odoor, f, s + 1.9, 2.35, s + 2.2, 2.6, 0, 0.12); }
     for (const [a, b, h] of rolls) { K.quad(B.odoor, f, a, 0, b, h, -0.15); for (let yy = 0.25; yy < h; yy += 0.25) K.blk(B.odoor, f, a, yy, b, yy + 0.03, -0.15, -0.12); K.blk(B.hpanel, f, a - 0.1, h, b + 0.1, h + 0.12, 0, 0.05); for (const s of [a - 0.35, b + 0.25]) { const p = f.P(s + 0.05, 0, 0.35); K.cyl(B.ytop, p[0], p[2], 0.11, 0, 1.15, 8); } }
-    // emblem on the south face toward the field, at its west end, sitting across the light band (drone photo)
-    if (south && Lf > 8) { const P = f.P, wEnd = P(0, 0, 0)[0] < P(Lf, 0, 0)[0], w = 7.4, s0 = wEnd ? 0.9 : Lf - 0.9 - w, s1 = s0 + w; B.emb.q(P(s0, 3.0, 0.06), P(s1, 3.0, 0.06), P(s1, 5.9, 0.06), P(s0, 5.9, 0.06), 1, 1, [[0, 0], [1, 0], [1, 1], [0, 1]]); }
+    if (south && Lf > 8) B.emb.q(f.P(e0, EMB.y0, 0.06), f.P(e1, EMB.y0, 0.06), f.P(e1, EMB.y0 + EMB.h, 0.06), f.P(e0, EMB.y0 + EMB.h, 0.06), 1, 1, [[0, 0], [1, 0], [1, 1], [0, 1]]);
     // wall packs
-    if (Lf > 8) for (const s of [Lf * 0.25, Lf * 0.75]) K.blk(B.odoor, f, s - 0.2, 3.3, s + 0.2, 3.6, 0, 0.18);
+    if (Lf > 8 && !south) for (const s of [Lf * 0.25, Lf * 0.75]) K.blk(B.odoor, f, s - 0.2, 3.3, s + 0.2, 3.6, 0, 0.18);
     K.quad(F.hpanel, f, 0, 0, Lf, HULL_H, 0, PS[0], PS[1]);
   }
   K.flatRoof(hb, HULL_H - 0.7, { ph: 0.7, t: 0.25, roof: 'hroof' }); K.fillPoly(F.hroof, hb, HULL_H, 0.5);
-  for (const [x, z] of [[-862, -90], [-859, -84]]) { K.box(B.steel, x - 1.6, HULL_H - 0.7, z - 1.1, x + 1.6, HULL_H + 0.9, z + 1.1, 0.5); }
+  // (no rooftop units: the drone photo shows a clean pale membrane roof)
   solids.push({ poly: hb, topY: HULL_H });
   // concrete apron + parking pad east of the field (drone photo)
   SP.fill(B.conc, [[-868.1, -77.4], [-853.9, -77.4], [-853.9, -72.0], [-868.1, -72.0]], 0.03);
+  // clipped hedge row along the base of the south face and yellow pipe bollards along the drive edge of the apron (003 bollards:
+  // ~1.15 m yellow steel pipes; coordinator review of the real site: hedge at the base, bollards along the drive)
+  for (const [x0, x1] of [[-867.7, -854.3]]) { const z0 = -77.3, z1 = -76.55, h = 0.85;
+    K.box(B.hedge, x0, 0, z0, x1, h, z1, 1); K.box(B.hedge, x0 + 0.12, h, z0 + 0.12, x1 - 0.12, h + 0.1, z1 - 0.12, 1); K.box(F.hedge, x0, 0, z0, x1, h, z1, 1);
+    K.box(B.mulch, x0 - 0.2, 0.02, z0, x1 + 0.2, 0.06, z1 + 0.25, 1); }
+  for (let x = -867.4; x <= -854.4; x += 2.6) { K.cyl(B.ytop, x, -72.35, 0.11, 0, 1.1, 8); K.cyl(B.ytop, x, -72.35, 0.11, 1.1, 1.17, 8, 0.03); }
+  for (const z of [-66.5, -60.5]) K.cyl(B.ytop, -853.6, z, 0.11, 0, 1.1, 8);
 
   // ================= small brick service building (way/301911805) =================
   { const r = (data.osm['way/301911805']?.ring ?? [[-970, -39.5], [-958, -39.5], [-958, -32.5], [-970, -32.5], [-970, -39.5]]).slice(0, -1), h = 3.6;
@@ -197,8 +247,13 @@ export async function build(G = {}) {
     K.prism(B.wood, sa, 0, 0.15, 1, 1, { top: false }); }
 
   const ws = solids.map((q) => ({ poly: q.poly, baseY: baseY + (q.baseY ?? 0), topY: baseY + q.topY }));
-  const out = K.finish({ solids: ws, centre: [-915, -95], trees: [], stats: {} });
+  // big trees west of the field and at the NW corner (drone photo), mixed summer species
+  const trees = [[-990.5, -101, 'oak', 1.35], [-996, -91, 'maple', 1.2], [-989.5, -80, 'linden', 1.25], [-997, -69, 'oak', 1.4], [-990, -57, 'maple', 1.15], [-996.5, -46, 'linden', 1.3], [-989, -36, 'oak', 1.1]];
+  const out = K.finish({ solids: ws, centre: [-915, -95], trees, stats: {} });
   out.group.position.y = baseY;
   const view = { x: -930, z: -20, yaw: Math.atan2(-(-890 + 930), -(-80 + 20)) };
-  return { ...out, terrainAware: true, replaces: ['way/1167600633', 'way/301911805'], clear: [SITE], view };
+  // team world: the near-camera grass tufts stay off the asphalt, walks, courts, sand and apron (they speckled the field white)
+  const noGrass = [FR, ...blocks.map(([x0, z0, x1, z1]) => [[x0, z0], [x1, z0], [x1, z1], [x0, z1]]), [[-980.5, -143.5], [-963.2, -143.5], [-963.2, -98.6], [-980.5, -98.6]],
+    [[-982.5, -97.6], [-865.6, -97.6], [-865.6, -92.2], [-982.5, -92.2]], [[-983.5, -97.6], [-977.8, -97.6], [-977.8, -39.3], [-983.5, -39.3]], [[-868.4, -77.6], [-853.6, -77.6], [-853.6, -71.8], [-868.4, -71.8]]];
+  return { ...out, terrainAware: true, replaces: ['way/1167600633', 'way/301911805'], clear: [SITE], noGrass, view };
 }

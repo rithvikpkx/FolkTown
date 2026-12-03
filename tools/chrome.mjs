@@ -90,9 +90,18 @@ export async function withPage(pose, { uncapped }, fn) {
     };
     const send = (method, params) =>
       new Promise((r, rej) => {
-        pend[++id] = r;
-        setTimeout(() => rej(new Error(`CDP ${method} timed out`)), 60_000); // a dead page used to hang forever
-        ws.send(JSON.stringify({ id, method, params }));
+        const callId = ++id;
+        // a dead page used to hang forever; the timer is cleared on reply so tools exit promptly
+        const timer = setTimeout(() => {
+          delete pend[callId];
+          rej(new Error(`CDP ${method} timed out`));
+        }, 60_000);
+        pend[callId] = (result) => {
+          clearTimeout(timer);
+          delete pend[callId];
+          r(result);
+        };
+        ws.send(JSON.stringify({ id: callId, method, params }));
       });
     const ev = async (expression) => {
       const r = await send('Runtime.evaluate', { expression, returnByValue: true });

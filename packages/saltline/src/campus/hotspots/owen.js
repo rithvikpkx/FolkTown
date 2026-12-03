@@ -77,7 +77,10 @@ export async function build(G = {}) {
     if (!H.inVol(x, z, 1.2)) trees.push([x, z, sp, s]);
   }
   // blue spruces flanking the lobby steps (housing photos)
-  for (const L of SITE.lobbyFeet) for (const sd of [-5.6, 5.6]) { const p = L.f.P(L.c + sd, 0, L.out - 0.6); trees.push([p[0], p[2], 'spruce', 0.62]); }
+  // (east one sat 0.4 m off the east wing's inner face, its crown through the brick: step in until clear of every volume, else skip)
+  for (const L of SITE.lobbyFeet) for (const sd of [-1, 1]) {
+    for (const off of [5.6, 4.8, 4.0]) { const p = L.f.P(L.c + sd * off, 0, L.out - 0.6); if (!H.inVol(p[0], p[2], 2.0)) { trees.push([p[0], p[2], 'spruce', 0.62]); break; } }
+  }
 
   return H.finish({ trees, view: VIEW, replaces: [], clear: [rectRing(-588.5, -612, -537.5, -583.6)] });
 }

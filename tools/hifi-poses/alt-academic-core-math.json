@@ -1,0 +1,10 @@
+{
+ "ma-ne": { "h": "math,cl50,recitation,beering", "cam": "-112,1.7,82,-140,12,112", "fov": 60, "size": 900, "q": "&season=summer" },
+ "ma-e": { "h": "math,cl50,recitation,beering", "cam": "-98,1.7,122,-144,14,122", "fov": 60, "size": 900, "q": "&season=summer" },
+ "ma-w": { "h": "math,cl50,recitation,beering", "cam": "-190,1.7,122,-144,14,122", "fov": 60, "size": 900, "q": "&season=summer" },
+ "ma-sw": { "h": "math,cl50,recitation,beering", "cam": "-185,1.7,170,-144,12,122", "fov": 60, "size": 900, "q": "&season=summer" },
+ "ma-under": { "h": "math,cl50,recitation,beering", "cam": "-126,1.7,124,-150,2.6,121", "fov": 70, "size": 900, "q": "&season=summer" },
+ "ma-elev": { "h": "math,cl50,recitation,beering", "cam": "-95,45,75,-144,20,122", "fov": 50, "size": 900, "q": "&season=summer" },
+ "ma-air": { "h": "math,cl50,recitation,beering", "cam": "-145,260,130.1,-145,0,130", "fov": 30, "size": 900, "q": "&season=summer" },
+ "ma-far": { "h": "math,cl50,recitation,beering", "cam": "160,60,380,-144,15,122", "fov": 25, "size": 900, "q": "&season=summer&far=1" }
+}

@@ -17,6 +17,12 @@ Branch `alt/world`. Covers goals 1 to 3 of the world brief at a first level of q
 
 **Terrain** (`campus/terrain.js`, `campus/ground.js`). Terrain is multi-level: a fine 2 m grid near campus and a 12 m grid in the ring, blended at the edge and chunked. The climb to Slayter, Mackey and Ross-Ade, the drop to the Wabash, and the bluffs all read. The ground shader paints by landuse (lawn, woods, farmland, pitches, golf and so on). Building pads are flattened by the existing loader.
 
+**Vertical exaggeration** (owner decision: 1.5 is the default; `?vex=1` gives true scale, `?vex=k` any 0.5 < k ≤ 3). `loadTerrain` exaggerates the land form, not the noise: each level gets h += (vex − 1) · lowpass(h), with the low-pass an 8 m block mean and three ~24 m box passes. It runs before any pad flattening or carving, so every consumer reads the same exaggerated field through `heightAt` and `T.heights`: hotspot pads and carves, massing plinths, roads, walks, stairs, water, Ross-Ade's bowl, the player, bots, nav and the minimap. Massing plinths now reach down to the lowest corner of each footprint plus 0.4 m (2 to 14 m) so nothing floats on the steeper grade. The ground shader's light-only slope boost is now 1.8 / vex (×1.2 at the default), so total slope shading is unchanged. Beering Dr rises about 12 m from Stadium Ave to the Tower Dr crest; Stadium Ave rises about 14 m west from the Mackey low to Slayter.
+
+**Road grading** (new `hifi/grade.js`, `?grade=0` off). After the hotspot pads are cut and before the ground is meshed, every OSM road (not bridges, tunnels or areas) gets a level cross-section and a smoothed long profile (Gaussian, σ 7 to 12 m), stamped into the fine grid over the carriageway plus a 3.5 m shoulder fade. Overlapping roads average, the change is softly clamped to ±1.2 m and hotspot pads are left alone. Streets on a side slope no longer tilt sideways or ripple with the LiDAR noise.
+
+**Mackey SW corner** (`hifi/fixes.js`, per `reference/alt/mackey/commons-mackey-02.jpg`). The grass apron west of the Mackey lot (x −213.5…−205, z −598.5…−593.6) is asphalt now, with a concrete corner pad at Wooden Dr and the yellow curb sweeping round a 3 m return into the service road.
+
 **Water** (`hifi/street.js`). Big water areas (over 40,000 m²; the river, already hydro-flattened in 3DEP) are draped on the terrain. Ponds stay flat at their pad height. Holes are honoured.
 
 **Streets** (new `hifi/roads.js`, on by default, `?roads=0` falls back to the old flat lines). Roads are built in 128 m tiles that stream around the camera: built within 520 m, dropped beyond 700 m, one tile every third frame, with a 6 ms cap.
@@ -104,10 +110,12 @@ Page ready took 5.4 s before roads and 16.3 s on the last run, on a shared, load
 
 ## Shots
 
-`docs/alt/shots/world/`: union, mall, state-grant, northwestern, third-mccutcheon, us231-state, harrison-roundabout, airport-road, hill, aerial. To regenerate them: `tools/hifi/ft-lock.sh node tools/alt-world-shots.mjs [pose…]` (poses are in `tools/alt-world-poses.json`).
+`docs/alt/shots/world/`: union, mall, state-grant, northwestern, third-mccutcheon, us231-state, harrison-roundabout, airport-road, hill, aerial; vex15-beering-grade, vex15-stadium-grade and vex1-stadium-grade (the same pose at true scale), mackey-sw-apron (all `&tod=noon`). The shot tool stands the player under the camera so the minimap matches. To regenerate them: `tools/hifi/ft-lock.sh node tools/alt-world-shots.mjs [pose…]` (poses are in `tools/alt-world-poses.json`).
 
 ## URL params
 
+- `?vex=<k>`: vertical exaggeration (default 1.5, `?vex=1` true scale).
+- `?grade=0`: no road grading pass.
 - `?roads=0`: old flat road lines instead of `roads.js`.
 - `?haze=<n>`: far haze strength (default 0.12).
 - `?at=<id>` and the T menu are unchanged.

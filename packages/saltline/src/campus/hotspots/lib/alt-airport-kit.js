@@ -177,3 +177,24 @@ export function maskPaved(zone, shapes, inset = 0.4) {
   });
   maskGrass(zone, (c) => { for (const p of polys) { c.beginPath(); p.forEach(([x, z], i) => (i ? c.lineTo(x, z) : c.moveTo(x, z))); c.closePath(); c.fill(); } });
 }
+
+/**
+ * Purdue Motion P as on Hangar 4 and the Earhart sign wall (photos): a wide slab-serif italic P about 2.4 : 1 overall, with a top-left serif, a
+ * big rounded bowl, a horizontal slot counter and a foot serif under the stem. Black fill, thin light keyline, black rim.
+ * Drawn in a 232 x 100 unit box (200 wide before the 0.32 italic skew), centred on (cx, cy), H = glyph height in px.
+ */
+export function motionPWide(g, cx, cy, H, { fill = '#121314', key = '#e9e9e6', rim = '#121314', rw = 10, kw = 3.5 } = {}) {
+  const k = H / 100, sk = 0.32;
+  const path = () => {
+    g.beginPath();
+    g.moveTo(6, 0); g.lineTo(158, 0); g.quadraticCurveTo(200, 0, 200, 31); g.quadraticCurveTo(200, 62, 158, 62);
+    g.lineTo(90, 62); g.lineTo(90, 83); g.lineTo(104, 83); g.lineTo(104, 100); g.lineTo(18, 100); g.lineTo(18, 83);
+    g.lineTo(34, 83); g.lineTo(34, 19); g.lineTo(6, 19); g.closePath();
+    g.moveTo(90, 20); g.lineTo(148, 20); g.quadraticCurveTo(163, 20, 163, 31); g.quadraticCurveTo(163, 42, 148, 42); g.lineTo(90, 42); g.closePath();
+  };
+  g.save(); g.translate(cx, cy); g.scale(k, k); g.transform(1, 0, -sk, 1, 0, 0); g.translate(-100 + sk * 50, -50); g.lineJoin = 'miter';
+  path(); g.lineWidth = rw / k; g.strokeStyle = rim; g.stroke();
+  path(); g.lineWidth = kw / k; g.strokeStyle = key; g.stroke();
+  path(); g.fillStyle = fill; g.fill('evenodd');
+  g.restore();
+}

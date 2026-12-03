@@ -57,7 +57,7 @@ export function createArenas(G, nav, { now = () => performance.now() / 1000 } = 
     /** player respawn: near the arena centre, far from live bots */
     playerRespawn(bots = []) {
       if (pending) { cur = pending; pending = null; since = now(); }
-      else if (!pin && usable.length > 1 && now() - since > ROTATE) { cur = usable[(usable.indexOf(cur) + 1) % usable.length]; since = now(); }
+      else if (!pin && !G.net && usable.length > 1 && now() - since > ROTATE) { cur = usable[(usable.indexOf(cur) + 1) % usable.length]; since = now(); } // net: online the server picks the arena
       let best = null, bs = -1;
       for (let k = 0; k < 40; k++) {
         const a = Math.random() * 6.2832, r = Math.sqrt(Math.random()) * RADIUS * 0.7, x = cur.x + Math.cos(a) * r, z = cur.z + Math.sin(a) * r;
@@ -70,6 +70,8 @@ export function createArenas(G, nav, { now = () => performance.now() / 1000 } = 
     },
     /** fast travel: the arena follows the player (immediately; bots are retired by the caller) */
     moveTo(x, z) { const a = nearest(x, z); if (a) { cur = a; since = now(); pending = null; } return cur; },
+    /** online: the arena the server picked (net/match-ui.js); null for an unknown id */
+    setCurrent(id) { const a = ARENAS.find((q) => q.id === id); if (a) { cur = a; since = now(); pending = null; } return a || null; }, // net:
     /** true when a bot at (x,z) is out of the fight (too far from the player) */
     leashed(bx, bz, px, pz) { return Math.hypot(bx - px, bz - pz) > api.botLeash; },
   };

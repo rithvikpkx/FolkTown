@@ -1,0 +1,15 @@
+{
+ "wm-hello-e": {"at": "memorial-mall", "x": -58, "eye": 1.7, "z": 251.75, "tx": 10, "ty": 1.5, "tz": 251.75, "fov": 66},
+ "wm-hello-w": {"at": "memorial-mall", "x": 8, "eye": 1.7, "z": 251.75, "tx": -80, "ty": 3, "tz": 251.75, "fov": 62},
+ "wm-lawn": {"at": "memorial-mall", "x": -70, "eye": 1.7, "z": 300, "tx": 0, "ty": 3, "tz": 240, "fov": 70},
+ "wm-gate": {"at": "memorial-mall", "x": -21.5, "eye": 1.7, "z": 345, "tx": -21.5, "ty": 1.4, "tz": 330, "fov": 62},
+ "wm-grave": {"at": "memorial-mall", "x": -37, "eye": 1.6, "z": 226, "tx": -42.4, "ty": 0.3, "tz": 223.6, "fov": 60},
+ "wm-ec": {"at": "memorial-mall", "x": -2, "eye": 1.7, "z": 251.7, "tx": 17.4, "ty": 1.2, "tz": 251.4, "fov": 62},
+ "wm-aerial": {"at": "memorial-mall", "x": -20, "eye": 120, "z": 360, "tx": -20, "ty": 0, "tz": 240, "fov": 60},
+ "wb-se": {"at": "bcc", "x": -435, "eye": 1.7, "z": 0, "tx": -452, "ty": 6, "tz": -18, "fov": 66},
+ "wb-portal": {"at": "bcc", "x": -460, "eye": 1.6, "z": -3, "tx": -460.5, "ty": 3.5, "tz": -13, "fov": 62},
+ "wb-sw": {"at": "bcc", "x": -490, "eye": 1.6, "z": 0, "tx": -466, "ty": 5, "tz": -20, "fov": 64},
+ "wb-ne": {"at": "bcc", "x": -438, "eye": 1.6, "z": -45, "tx": -452, "ty": 4, "tz": -31, "fov": 72},
+ "wb-n": {"at": "bcc", "x": -436, "eye": 1.6, "z": -18, "tx": -441, "ty": 3, "tz": -60, "fov": 72},
+ "wb-aerial": {"at": "bcc", "x": -410, "eye": 60, "z": 20, "tx": -461, "ty": 0, "tz": -26, "fov": 60}
+}

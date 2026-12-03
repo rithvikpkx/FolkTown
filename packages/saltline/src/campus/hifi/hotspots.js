@@ -48,6 +48,7 @@
 //  Status at runtime: window.__hifi.hot.late = { pending, built, ms }; hot.buildDeferred(name) forces one.
 import { Box3, ExtrudeGeometry, Frustum, Matrix4, Mesh, MeshStandardMaterial, Shape, Sphere, Vector2, Vector3 } from 'three';
 import { createLightPool, describeOnly } from './lights.js';
+import { compileForWorld } from './prewarm.js';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 
 const modules = import.meta.glob('../hotspots/*.js');
@@ -442,7 +443,7 @@ export function installHotspots(G, root, hot, { physics = true, hide = HIDE, onL
       st('compile');
       // compile its materials in parallel instead of on first sight (textures: prewarm.js re-scans the level root)
       const gl = G.renderer;
-      if (gl && gl.compileAsync && G.camera && G.scene) { try { await gl.compileAsync(l.group, G.camera, G.scene); } catch { /* not fatal */ } }
+      if (gl && gl.compileAsync && G.camera && G.scene) { try { await compileForWorld(gl, l.group, G.camera, G.scene); } catch { /* not fatal */ } }
       st('done');
       hot.late.built.push(d.name);
       hot.late.ms[d.name] = Math.round(performance.now() - ts);

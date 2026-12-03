@@ -29,6 +29,30 @@ Two bugs a player reported at WALC, both fixed.
 - **Not the cause:** distance-based loading. The map already defers far modules, swaps three levels of detail per building and hides groups outside the view; the frame is heavy everywhere (4–5 million triangles, 700–1,400 draw calls at quality high) but steady. That load is known gap 111.
 - Checks: `pnpm test` (56 files, 1,371 passed, 3 skipped), type checks, both builds, the Collision bake check (world id unchanged, `68d93502…`), the golden traces, both smoke checks and both Bot matches pass.
 
+## Stutters on a fresh load over a slow connection (3 December 2026)
+
+Found after the release, on the live site with an empty browser cache: frames of 50 to 175 ms for a minute after the game starts, and freezes of up to 2 s in its first seconds. Three causes are fixed; what is left is known gap 112.
+
+- **Where it shows.** A fresh load fetches about 400 files, 72 MB before compression, of which 49 MB are 205 JPEG textures. The game reports ready once the modules are built and does not wait for textures. This Mac got 2.9 Mbps from Vercel (6.5 Mbps from a Cloudflare test file): the live site was ready after 118 s and textures were still arriving 57 s later. A local build serves every file before ready, so it never showed. `Network.emulateNetworkConditions` at 4 Mbps and 80 ms on the local build reproduces it: ready after 55 s, then 146 JPEGs (30 MB) arriving over the next 66 s.
+- **Late textures were decoded on the main thread, once for each copy.** After ready, `prewarm.js` uploaded a texture as soon as its image had loaded, straight from the `<img>`: the browser decodes it inside the upload, 42 to 49 ms for a 2048 px JPEG. Materials load the same file separately, so one arriving file was that upload for every copy, in consecutive frames (on the live site, seven frames of about 56 ms in a row for `pavers-albedo.jpg`). The off-thread decode and the merging of copies that the prewarm already had ran only for images that had loaded before ready. `campus/hifi/latetex.js` now holds a late texture back (version 0, so three leaves it alone too), sends it through the same decode and merge, and uploads it afterwards within the frame budget. The decode reads the browser's cached copy (`cache: 'force-cache'`): campus files are served `max-age=0`, so a plain fetch asked the server again for every image.
+- **A hundred shader programs nothing uses were compiled 2.5 s after ready.** `render.js` (`Jlate`) captures the interior reflection then and compiles the programs the weapon camera needs for it, but passed the whole scene to `compileAsync`, which takes every object whatever its layer: 105 to 111 programs for the whole campus under the weapon camera's lights (2 directional, 6 point; the world has 1 and 14). It now passes the weapon rigs only: 6 to 12 programs.
+- **Modules built after ready compiled for the wrong output.** `hotspots.js` compiled a late-built module with the screen bound, so its programs were keyed for sRGB output; the world is drawn into a linear target, never used them and compiled its own on first sight. `compileForWorld` in `prewarm.js` binds the same kind of target the prewarm uses, for both, and does not count the lights of a module that is already in the scene twice.
+- **Measured** on the local build at 4 Mbps and 80 ms (shooter page, Bots off, quality high, headless Chrome, M1), for the 66 to 76 s after ready. The two runs before the fixes and the first run after used an unminified build; the last column is the build the site serves.
+
+  | | Before (two runs) | After | After, production build |
+  |---|---|---|---|
+  | Frames over 50 ms | 83 and 104 | 17 | 15 |
+  | The same, after the first 6 s | 74 and 95 | 8 | 8 |
+  | Worst frame | 201 and 2,065 ms | 127 ms | 178 ms |
+  | Worst frame after the first 6 s | 201 and 2,065 ms | 68 ms | 68 ms |
+  | Time in frames over 50 ms | 5.2 and 9.2 s | 1.2 s | 1.2 s |
+  | Texture uploads over 15 ms | 90 and 112 | 10 | 10 |
+  | Shader programs created after ready | 137 to 143 | 30 | 30 |
+
+  A screenshot at the end of each run after the fixes shows WALC fully textured. A longer run of the production build, to the end of the downloads 102 s after ready, had 20 frames over 50 ms (13 after the first 6 s, the worst 140 ms); at its end all 442 image textures in the scene were on the GPU and none was held back. The production build before the fixes, on the live site: 45 frames over 50 ms in the 66 s after ready, the worst 2,105 ms. The live site has not been measured with the fixes.
+- **What is left.** Each distinct 2048 px texture that arrives late still costs one upload of 40 to 60 ms (twelve in the longer run). Content that is built when its file arrives costs a frame of 100 to 130 ms each: the two modules deferred to after ready, the vegetation and forest data (all in the first 5 s) and the far facade atlas (130 ms, then 81 ms for its upload, whenever its normal map arrives). The loading time itself and the missing textures in the first minute are unchanged.
+- Checks: `pnpm test` (58 files, 1,381 passed, 3 skipped; the queue and `compileForWorld` have their own tests), type checks, both builds, the Collision bake check (world id unchanged, `68d93502…`), the golden traces, both smoke checks and both Bot matches pass. The script that measured this is not in the repository.
+
 ## Where the code is
 
 The repository holds one game. The December simplification pass removed the first prototype (`packages/client` and the Stage-1 rules in `packages/sim`), the two older maps and the tools that only served them; `git log` has them.

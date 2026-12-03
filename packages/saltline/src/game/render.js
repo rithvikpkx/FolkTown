@@ -1650,7 +1650,7 @@ ${ge}`,
               r.environment = Q.interiorEnv;
               const t1 = performance.now();
               try {
-                i.compile(r, l);
+                i.compile(viewRigs(), l, r); // the weapon rigs only, as in Jlate
               } finally {
                 r.environment = G;
                 lr.interiorCompile = Math.round(performance.now() - t1);
@@ -1773,6 +1773,12 @@ ${ge}`,
     // team world (perf): J() spread over frames for the deferred capture (onLevelReady, camera outside the interior): one cube
     // face per frame reusing the frame's shadow map, PMREM in its own frame, then the interior-env programs compile in parallel
     // and the materials switch only once they have linked, so play never sees a sync compile or a ~170 ms capture frame.
+    // What the view camera draws, as the "scene" of compile(scene, l, r): the objects that hang off the world camera `a`
+    // (hands.js adds every rig there). No lights: compile counts the lights of `r` and of this, and `a` is inside `r`, so
+    // the view key light under `a` would be counted twice and the programs would be for a light count nothing renders with.
+    function viewRigs() {
+      return { traverse: (fn) => a.traverse(fn), traverseVisible() {} };
+    }
     async function Jlate(lr) {
       const G = n.level && n.level.interiorBoxes;
       if (!G || !G.length) return;
@@ -1807,12 +1813,15 @@ ${ge}`,
       ((W.cubeRT.texture.needsPMREMUpdate = !0), (W.out = W.pmrem.fromCubemap(W.cubeRT.texture)), i.setRenderTarget(null));
       const env = W.out.texture;
       worst = Math.max(worst, performance.now() - t);
-      // programs for the interior env (material.envMap and scene.environment give the same program key)
+      // programs for the interior env (material.envMap and scene.environment give the same program key). The view pass draws
+      // the weapon rigs with it while the camera is inside, so only those are compiled: compile takes every object under the
+      // scene it is given, whatever its layer, and the whole campus for the view camera's lights was ~100 programs that
+      // nothing draws with, linked while the first seconds of play were running.
       const pe = r.environment;
       let pc = null;
       r.environment = env;
       try {
-        (M && i.setRenderTarget(g), (pc = i.compileAsync(r, l)));
+        (M && i.setRenderTarget(g), (pc = i.compileAsync(viewRigs(), l, r)));
       } finally {
         ((r.environment = pe), i.setRenderTarget(null));
       }

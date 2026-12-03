@@ -5,16 +5,20 @@
 // How: wraps G.render.onLevelReady once (installProbes wraps it again, outside this one).
 //  1. textures: every texture under `root` gets a priority = distance from the spawn camera to the nearest object using it;
 //     ready ones are uploaded with renderer.initTexture nearest-first until WARM_TEX_MS is spent (?warmtex=<ms>);
-//  2. shaders: renderer.compileAsync(scene, camera) with the main render target's output state (a 4 px half-float target
-//     when the post chain is on, as render.js renders into one), so programs link in parallel (KHR_parallel_shader_compile)
+//  2. shaders: renderer.compileAsync(scene, camera) with the main render target's output state (compileForWorld: a 4 px
+//     half-float target when the post chain is on, as render.js renders into one), so programs link in parallel (KHR_parallel_shader_compile)
 //     instead of one by one inside the first frames / render.js' interior cube capture. three r180 compile() walks every
 //     object, visible or not, so hidden LOD levels and culled hotspots are compiled too without un-hiding anything;
 //  3. the original onLevelReady (interior probe capture + its own compileAsync, now all cache hits).
 // After ready, G.campusTick uploads the pending textures, nearest to the current camera first, while a frame has spent less
-// than WARM_FRAME_MS on them (at least one per frame); lazily created textures are picked up by a re-scan every 120 frames.
+// than WARM_FRAME_MS on them (at least one per frame); lazily created textures are picked up by a re-scan every 300 frames.
+// An image that arrives after ready is decoded off the main thread and merged with its copies before it is uploaded
+// (latetex.js): on a slow connection most textures arrive after ready.
 // Measured on the integrated map (M5 Pro, loaded): the old "show everything + upload all + render.js compile" took 3.9 s (walk)
 // to 6.8 s (shooter) of the ready time.
 import { HalfFloatType, Vector3, WebGLRenderTarget } from 'three';
+
+import { createLateQueue } from './latetex.js';
 
 const texOf = (m) => {
   const out = [];
@@ -25,6 +29,25 @@ const texOf = (m) => {
 const matsOf = (o) => (o.material ? (Array.isArray(o.material) ? o.material : [o.material]) : []);
 const ready = (t) => t.version > 0 && !t.isRenderTargetTexture && (t.isCompressedTexture || t.isDataTexture || t.isCanvasTexture || (t.image && (t.image.width || t.image.videoWidth || t.image.length)));
 const param = (k) => (typeof location !== 'undefined' ? new URLSearchParams(location.search).get(k) : null);
+
+// render.js draws the world into a half-float target unless ?post=0, and a program is keyed by the output state of the target
+// it is compiled under. A compile for the world has to run with such a target bound, or it links programs the world never
+// draws with and the real ones compile on first sight.
+let worldRT = null;
+/** renderer.compileAsync for what the world camera draws. `object` may already be inside `scene`. */
+export function compileForWorld(gl, object, camera, scene = object) {
+  const post = param('post') !== '0';
+  if (post && !worldRT) worldRT = new WebGLRenderTarget(4, 4, { type: HalfFloatType });
+  // compile counts the lights of `scene` and of what it is given: the lights of something already in `scene` would count twice
+  const what = object === scene ? scene : { traverse: (fn) => object.traverse(fn), traverseVisible() {} };
+  const prev = gl.getRenderTarget();
+  try {
+    gl.setRenderTarget(post ? worldRT : null);
+    return gl.compileAsync(what, camera, scene);
+  } finally {
+    gl.setRenderTarget(prev);
+  }
+}
 
 export function installPrewarm(G, root, stats = {}) {
   const R = G.render, gl = G.renderer;
@@ -127,7 +150,9 @@ export function installPrewarm(G, root, stats = {}) {
       // decodes synchronously on the main thread (measured 1.9 s), so it is only the fallback for data:/blob: URLs.
       const opts = { imageOrientation: flip ? 'flipY' : 'from-image', premultiplyAlpha: pre ? 'premultiply' : 'none', colorSpaceConversion: raw ? 'none' : 'default' };
       const url = img.currentSrc || img.src;
-      const src = /^https?:/.test(url) ? fetch(url).then((r) => (r.ok ? r.blob() : Promise.reject(new Error(r.status)))).then((b) => createImageBitmap(b, opts)) : createImageBitmap(img, opts);
+      // force-cache: the <img> has just downloaded this file; campus files are served `max-age=0`, so a plain fetch would ask the
+      // server again for each one (and download it again from a server that sends no validator)
+      const src = /^https?:/.test(url) ? fetch(url, { cache: 'force-cache' }).then((r) => (r.ok ? r.blob() : Promise.reject(new Error(r.status)))).then((b) => createImageBitmap(b, opts)) : createImageBitmap(img, opts);
       jobs.push(src.then((bmp) => {
         converting.delete(sr);
         const tl = ts.filter((t) => !uploaded(t));
@@ -149,6 +174,11 @@ export function installPrewarm(G, root, stats = {}) {
     }
     return Promise.all(jobs);
   };
+  // an image an upload would decode on the main thread, and that toBitmaps can decode on a worker instead
+  const undecoded = (t) => {
+    const img = t.source && t.source.data;
+    return BMP && img instanceof HTMLImageElement && img.complete && !!img.naturalWidth && /^https?:/.test(img.currentSrc || img.src);
+  };
   const uploadNear = (t0, budget) => {
     let n = 0;
     for (let i = 0; i < pending.length; i++) {
@@ -165,11 +195,9 @@ export function installPrewarm(G, root, stats = {}) {
     const t0 = performance.now();
     const cam = G.camera;
     // shaders first: the programs compile on the GPU process while the textures decode and upload here
-    let rt = null, pc = null;
+    let pc = null;
     if (cam && G.scene && typeof gl.compileAsync === 'function' && param('warmc') !== '0') {
-      rt = param('post') === '0' ? null : new WebGLRenderTarget(4, 4, { type: HalfFloatType });
-      const prev = gl.getRenderTarget();
-      try { gl.setRenderTarget(rt); pc = gl.compileAsync(G.scene, cam); } catch (e) { console.warn('[hifi] prewarm compile', e); } finally { gl.setRenderTarget(prev); }
+      try { pc = compileForWorld(gl, G.scene, cam); } catch (e) { console.warn('[hifi] prewarm compile', e); }
     }
     stats.compileStartMs = Math.round(performance.now() - t0);
     // three reads each program's active uniforms/attributes (getProgramParameter + getActiveUniform, synchronous GPU-process
@@ -200,7 +228,6 @@ export function installPrewarm(G, root, stats = {}) {
     const t1 = performance.now();
     try { if (pc) await pc; } catch (e) { console.warn('[hifi] prewarm compile', e); }
     if (pumpT) { clearTimeout(pumpT); pumpT = 0; const tp = performance.now(); prime(true); stats.primeTailMs = Math.round(performance.now() - tp); }
-    if (rt) rt.dispose();
     stats.compileMs = Math.round(performance.now() - t1);
     stats.progsWarm = (gl.info.programs || []).length;
     const t2 = performance.now();
@@ -212,20 +239,14 @@ export function installPrewarm(G, root, stats = {}) {
       // after ready: nearest-first uploads within WARM_FRAME_MS per frame (always at least one); re-rank every 60 frames
       let frame = 0;
       stats.late = 0;
+      const queue = createLateQueue({ uploaded, ready, busy: (t) => converting.has(t.source), undecoded, upload, decode: toBitmaps });
       (G.campusTick = G.campusTick || []).push(() => {
         frame++;
         if (frame === 1 || frame === 30) stats['progsF' + frame] = (gl.info.programs || []).length;
-        if (scan || frame % 300 === 0) { if (scanStep(2)) toBitmaps(pending); else return; }
+        if (scan || frame % 300 === 0) scanStep(2);
         if (!pending.length) return;
         if (frame % 60 === 1 && G.camera) rank(G.camera.getWorldPosition(camP));
-        const f0 = performance.now();
-        for (let i = 0; i < pending.length; i++) {
-          const e = pending[i];
-          if (uploaded(e.t)) { pending.splice(i--, 1); continue; }
-          if (!ready(e.t) || converting.has(e.t.source)) continue; // decoding off-thread: upload the bitmap next frames
-          upload(e.t); pending.splice(i--, 1); stats.late++;
-          if (performance.now() - f0 > WARM_FRAME_MS) break;
-        }
+        stats.late += queue.step(pending, WARM_FRAME_MS);
         stats.pending = pending.length;
       });
       if (!GLCHECK) {

@@ -1,5 +1,8 @@
 # Merging the multiplayer branch
 
+> [!NOTE]
+> **Done on 2 December 2026.** `multiplayer` (779056f), `high-fidelity-alternate` (e137e6e) and `personalize-game` (7affe66) are merged into `v1-release`, tagged `v1.0.0`. During the merge the Collision bake was ported to the map's two-level terrain (a 2 m grid and a 12 m ring, bake version 2), the deferred hotspot modules were added to the bake, and the campus was re-baked: world id `7c470831…`. The server still has to be deployed from `v1-release` (step 5 below). The guide is kept for later merges from `multiplayer`. If the terrain's default height scale (`VEX_DEFAULT` in `campus/terrain.js`) changes, re-bake, re-record the golden traces and deploy again.
+
 How to fold `multiplayer` into the merged codebase and get online play working on it. The full reference for online play is [multiplayer.md](multiplayer.md). The conflict lists below come from trial merges on 2 December 2026 at 19:19 ET, with `origin/high-fidelity-alternate` at e137e6e and `origin/personalize-game` at 7affe66. High-fidelity-alternate is still moving, so preview again before you merge (below).
 
 ## What the branch adds
@@ -83,7 +86,7 @@ Do these in order once the map branches are in. The server and the browser colli
    - The bake stores the 11 Arenas from `ARENAS` in `campus/hifi/arena.js`, each marked usable or not by the live level, plus the level's spawn points. The server picks spawn points inside an Arena, on the main nav area and never inside a solid.
    - `pnpm test` covers the committed bake:
      - `packages/server/test/world.test.ts`: the bake loads and has at least one usable Arena.
-     - `bots.test.ts`: Bots play a TDM Match on the campus bake, and the WALC atrium and the Union's sunken court join the main nav area.
+     - `bots.test.ts`: Bots play a TDM Match on the campus bake, and the WALC atrium and the HSSE Library rotunda in Stewart join the main nav area.
      - `room.test.ts` and `e2e.test.ts`.
    - The bake's log prints the spawn and Arena counts. `pnpm net:checks` uses the `belltower` Arena by default (`--arena ID` changes it).
 5. **Deploy the server first, then the site.** The browser's `hello` carries its protocol version and the bake's sha256 (the world id). The server closes any other world with 4003 ("The map has been updated", and the page reloads), and any other version with 4002.

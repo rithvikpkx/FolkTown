@@ -37,7 +37,15 @@ Round 6 (`ath-k3`): the east light rack is now a lattice truss (horizontal ties 
 
 Round 7 (`ath-r7`, `ath-r8`): the tower's south and north end faces are white panel on the field half and charcoal ribbed metal on the street half, matching the west wall (far LOD too; pose `ra-tower-s`); the video board back has vertical ribs and three service catwalks with rails (pose `ra-board-back`); the east light rack is slimmer (tapered 0.5 to 0.6 m columns, one top chord and X bracing in the top bay only), so from the FPC forecourt it reads as a light frame behind the building.
 
-Gaps so far: approach plazas and stairs along the Wooden Dr climb still basic.
+Round 8 (resumed session, commits 63646ac to af6671f): SE student gate stairs (OSM steps 1087563871/1087563876) as twin straight flights with landings, stepped cheek walls and handrails, the ground carved under the treads (poses `ra-se-st-lo`, `ra-se-st-side`, `ra-se-st-hi`); north gate forecourt paved to the street with a bollard row, pedestrian lamps and planters (`ra-plan-n`); the west apron along the Tower is a fitted plane, and the Tower's brick plinth follows its slope (`gB(z)`), so it is no longer buried at the north end under `?vex=1.5`; the paved aprons inside the outline but off the stands (SW corner plaza, open south corners, strips behind the stands) are relaxed smooth (Laplace/SOR on the terrain grid), and the 4 m DEM mound just outside the SW corner is levelled with them (`ra-sw-corner`, `ra-sw-air`, `ra-plan-s`). Checked at `?vex=1.5&tod=noon`: Ross-Ade SE stairs, north forecourt, SW plaza, the Mackey SW plaza and pad (`mk-ph11e`, `mk-sw-plan`), the FPC forecourt, Brees, Lambert, Holloway and the Wooden Dr climb all sit on the ground (they sample `T.heightAt`/`T.footprintBaseY`/`T.flattenPoly`).
+
+Open items for whoever resumes:
+- South board plaza: paved, but plain grey with no joints, lamps or planters; the forecourt `slabTex` from `kozuch.js` would suit it. Also a retaining wall along the road west of the Tower (c036 right edge).
+- East side: `ra-east-out` looks into a steep grass bank against the east stand's back (about 20 m rise in 33 m at vex 1.5). A real photo of the Wooden Dr side would show whether it should be a retaining wall or concourse.
+- Possibly a road marking: a white arrow and steep paving at the top of the SE stairs (`ra-se-st-hi`).
+- Brees still has no reference photo, and Kozuch's own 2017 facade is undocumented (`fpc-w` reads as a plain grey box). Mackey still has grass blades drawing through its paving (world grass mask).
+
+Gaps so far: the approach plazas along the Wooden Dr climb are still basic apart from the SE stairs.
 
 ## Mackey Arena (`mackey.js`)
 

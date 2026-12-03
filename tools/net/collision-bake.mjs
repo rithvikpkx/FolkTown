@@ -45,8 +45,8 @@ const GZ_PATH = join(OUT_DIR, 'collision.bin.gz');
 const JSON_PATH = join(OUT_DIR, 'collision.json');
 /** Repo-relative: tools/chrome.mjs joins DIST onto the repo root. */
 const BUILD_DIR = 'node_modules/.cache/collision-bake';
-/** walk=0 also overrides a VITE_WALK build; prewarm=0 skips the GPU prewarm. */
-const PAGE = '?bake=1&walk=0&prewarm=0';
+/** prewarm=0 skips the GPU prewarm. */
+const PAGE = '?bake=1&prewarm=0';
 const WAIT_MS = 300_000;
 /** Characters per CDP round trip when moving base64 in and out of the page. */
 const CHUNK = 1 << 20;
@@ -543,7 +543,6 @@ function readCommitted(required) {
 
 function build() {
   const env = { ...process.env };
-  delete env.VITE_WALK;
   const t = performance.now();
   const r = spawnSync(
     'pnpm',

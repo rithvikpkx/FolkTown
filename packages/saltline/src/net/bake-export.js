@@ -53,7 +53,6 @@ export function bakeRefusals(G, { Kn }) {
   if (G.showcase) out.push(`showcase ?show=${G.showcase}`);
   if (p.walk) out.push('walk mode');
   if (p.level === 'harbour') out.push('harbour level');
-  if (p.zone && p.zone !== 'hifi-campus') out.push(`zone ${p.zone}`);
   if (p.massing === '0') out.push('?massing=0');
   if (p.hot) out.push(`?hot=${p.hot}`);
   if (p.stubs === '1') out.push('?stubs=1');

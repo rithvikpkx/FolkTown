@@ -56,7 +56,6 @@ export const REFUSED_FLAGS = Object.freeze([
   'hot',
   'stubs',
   'flat',
-  'zone',
   'level',
   'difficulty',
   'dt',
@@ -107,8 +106,7 @@ export function refusedFlag(search, hash = '') {
 /**
  * Why the loaded game can't play online, or null. The server and prediction use the collision
  * bake of the full hifi campus, so the page must be running that world: the checks bake-export.js
- * makes before a bake (`bakeRefusals`, without its asset checks). This also catches what the
- * address doesn't show, such as a walk-only build (`VITE_WALK`).
+ * makes before a bake (`bakeRefusals`, without its asset checks).
  *
  * @param {any} G  the game object (`window.__G`), loaded
  * @returns {string | null}  the message for the player
@@ -120,7 +118,6 @@ export function worldRefusal(G) {
   const other =
     G?.showcase ||
     p.level === 'harbour' ||
-    (p.zone && p.zone !== 'hifi-campus') ||
     p.massing === '0' ||
     p.hot ||
     p.stubs === '1' ||

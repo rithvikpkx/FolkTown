@@ -22,7 +22,6 @@
  * without a close frame when it misses two keepalive pings, or stops reading (more than
  * `LINK_MAX_BUFFERED_BYTES` queued); the client then resumes with its token.
  */
-import { TICK_RATE } from '@folktown/shared';
 import {
   CloseCode,
   COMMAND_BURST,
@@ -47,6 +46,7 @@ import {
   type WireCommand,
   Writer,
 } from '@folktown/shared/net';
+import { TICK_RATE } from '@folktown/sim/saltline';
 import { type ClientLink, LINK_MAX_BUFFERED_BYTES } from './contracts.ts';
 import type { Logger } from './log.ts';
 import type { DropKind, Metrics } from './metrics.ts';

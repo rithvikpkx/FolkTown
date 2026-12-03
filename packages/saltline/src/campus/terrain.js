@@ -1,4 +1,4 @@
-// Campus terrain: USGS 3DEP bare-earth heightfield baked by packages/map-tools/src/bake-terrain.py.
+// Campus terrain: USGS 3DEP bare-earth heightfield baked by packages/map-tools/src/alt-bake-terrain.py.
 // terrain.json = { x0, z0, dx, dz, nx, nz, minY, maxY }; terrain-rg16.png packs a 16-bit height per
 // grid node (R = hi byte, G = lo byte, linear over [minY, maxY]). Node (i, j) is world
 // (x0 + i*dx, z0 + j*dz); image column i, row j. Heights are metres relative to the Bell Tower plaza.

@@ -8,7 +8,9 @@ ROOT = os.path.join(os.path.dirname(os.path.abspath(__file__)), '..')
 SV = os.path.join(ROOT, 'data/raw/streetview-tiles') + '/'
 OUT = os.path.join(ROOT, 'packages/saltline/public/campus/facades') + '/'
 os.makedirs(OUT + 'photo', exist_ok=True)
-zone = json.load(open(os.path.join(ROOT, 'data/zones/mall-union.json')))
+REGION = (-200, 320, -350, 365)  # x min, x max, z min, z max: the area the Street View selection covers
+zone = json.load(open(os.path.join(ROOT, 'data/zones/hifi-campus.json')))
+zone['colliders'] = [c for c in zone['colliders'] if any(REGION[0] <= x <= REGION[1] and REGION[2] <= z <= REGION[3] for x, z in c['poly'])]
 panos = json.load(open(SV + 'panos.json')); sel = json.load(open(SV + 'selection.json'))
 R_E, rad = 6371008.8, math.pi / 180; LAT0, LON0 = 40.42728706, -86.91406754
 to_xz = lambda la, lo: (R_E * (lo - LON0) * rad * math.cos(LAT0 * rad), -R_E * (la - LAT0) * rad)

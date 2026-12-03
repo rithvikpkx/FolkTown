@@ -1,19 +1,12 @@
-// Street furniture, understory and small ground detail for the walk scene. Everything is instanced code geometry (no glb).
-// Real data: footway/cycleway/road polylines (OSM, mall-paths.json), WALC footprint, OSM tree positions (tree grates), crossings found by intersecting walkways with roads.
-// Guessed: which spots get benches, racks, bins, hydrants, planters, shrubs, flagpoles, utility boxes (none of these exist as OSM nodes in the area; ortho placement was not hand-read).
+// Street furniture prototypes (PROTO) and their materials (MATS), shared by hifi/street.js and the hotspot modules, and the
+// planter understory. Everything is instanced code geometry (no glb).
 import {
-  BoxGeometry, BufferGeometry, CatmullRomCurve3, Color, CylinderGeometry, DoubleSide, Float32BufferAttribute, Group, InstancedMesh, Matrix4, Mesh, MeshStandardMaterial, PlaneGeometry, Quaternion,
-  RingGeometry, SphereGeometry, TorusGeometry, TubeGeometry, Vector3, ConeGeometry, Euler,
+  BoxGeometry, BufferGeometry, CatmullRomCurve3, Color, CylinderGeometry, DoubleSide, Float32BufferAttribute, Group, InstancedMesh, Matrix4, MeshStandardMaterial, PlaneGeometry, Quaternion, RingGeometry, SphereGeometry, TorusGeometry, TubeGeometry, Vector3, ConeGeometry, Euler,
 } from 'three';
-import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { SEASON } from './season.js';
 import { windTime } from './trees.js';
 
 const rng = (seed) => () => ((seed = (Math.imul(seed ^ (seed >>> 15), 1 | seed) + 0x6d2b79f5) | 0), ((seed ^ (seed >>> 14)) >>> 0) / 4294967296);
-const inPoly = (x, z, poly) => { let r = false; for (let i = 0, j = poly.length - 1; i < poly.length; j = i++) { const [a, b] = poly[j], [c, d] = poly[i]; if ((b > z) !== (d > z) && x < ((c - a) * (z - b)) / (d - b) + a) r = !r; } return r; };
-const distSeg = (x, z, a, b) => { const dx = b[0] - a[0], dz = b[1] - a[1], t = Math.max(0, Math.min(1, ((x - a[0]) * dx + (z - a[1]) * dz) / (dx * dx + dz * dz || 1))); return Math.hypot(x - a[0] - dx * t, z - a[1] - dz * t); };
-const BOX = { minX: -50, maxX: 160, minZ: -70, maxZ: 50 };
-const inBox = (x, z) => x > BOX.minX + 2 && x < BOX.maxX - 2 && z > BOX.minZ + 2 && z < BOX.maxZ - 2;
 
 export const MATS = {
   dark: () => new MeshStandardMaterial({ color: 0x1b1c1e, roughness: 0.45, metalness: 0.7 }),
@@ -38,7 +31,6 @@ const limb = (a, b, r, seg = 6) => {
 };
 const V = (x, y, z) => new Vector3(x, y, z);
 const T = (g, x, y, z) => g.translate(x, y, z);
-const nonIdx = (g) => (g.index ? g.toNonIndexed() : g);
 
 // prototypes: name -> { matKey: [geometries] }; each is merged to one geometry per material
 export const PROTO = {
@@ -65,116 +57,6 @@ export const PROTO = {
   tactile: { yellow: [T(new BoxGeometry(1.2, 0.02, 0.6), 0, 0.012, 0)] },
 };
 
-export function buildFurniture(G, zone, paths, trees) {
-  const out = new Group(); out.name = 'walk_furniture';
-  const R = rng(4242), mats = {}, place = {}, Q = new Quaternion(), E = new Euler(), M = new Matrix4(), Sc = new Vector3(1, 1, 1), P = new Vector3();
-  const walc = zone.colliders.find((c) => c.id === 'way/508846031'), poly = walc && walc.poly;
-  const solids = [[[-4.6, -4.6], [4.6, -4.6], [4.6, 4.6], [-4.6, 4.6]], ...(poly ? [poly] : [])];
-  const free = (x, z, m = 0.6) => inBox(x, z) && !(G.plazaExclude && G.plazaExclude(x, z)) && !solids.some((s) => inPoly(x, z, s) || s.some((p, i) => distSeg(x, z, p, s[(i + 1) % s.length]) < m));
-  const on = (name, x, z, yaw = 0, s = 1, y = 0, color) => { (place[name] = place[name] || []).push({ x, z, yaw, s, y, color }); };
-  const walks = paths.filter((p) => ['footway', 'pedestrian', 'path', 'cycleway'].includes(p.hw));
-  const roads = paths.filter((p) => !['footway', 'pedestrian', 'path', 'cycleway', 'corridor', 'track', 'steps'].includes(p.hw));
-  const nearWalk = (x, z) => Math.min(...walks.flatMap((p) => p.points.slice(1).map((b, i) => distSeg(x, z, p.points[i], b))), 99);
-  const nearRoad = (x, z) => Math.min(...roads.flatMap((p) => p.points.slice(1).map((b, i) => distSeg(x, z, p.points[i], b))), 99);
-  const onPath = (x, z) => nearWalk(x, z) < 1.2 || nearRoad(x, z) < 3;
-
-  // 1. lamps, benches, bins along walkways (guessed spacing on real polylines)
-  let n = 0;
-  for (const p of walks) {
-    let acc = R() * 20;
-    for (let i = 0; i + 1 < p.points.length; i++) {
-      const [x0, z0] = p.points[i], [x1, z1] = p.points[i + 1], L = Math.hypot(x1 - x0, z1 - z0), nx = -(z1 - z0) / L, nz = (x1 - x0) / L;
-      for (let s = 0; s < L; s += 2) {
-        if ((acc += 2) < 26) continue;
-        acc = 0; n++;
-        const side = n % 2 ? 1 : -1, t = s / L, x = x0 + (x1 - x0) * t + nx * 2.7 * side, z = z0 + (z1 - z0) * t + nz * 2.7 * side, yaw = Math.atan2(-nx * side, -nz * side);
-        if (!free(x, z, 1) || nearWalk(x, z) < 1.8) continue;
-        const k = n % 6;
-        if (k < 3) on('lamp', x, z);
-        else if (k === 3) { on('bench', x, z, yaw); on('lamp', x + nx * side * -0.2 + (x1 - x0) / L * 2.6, z + (z1 - z0) / L * 2.6); }
-        else if (k === 4) { on('bin', x, z); on('recycle', x + (x1 - x0) / L * 0.7, z + (z1 - z0) / L * 0.7); }
-        else { on('bollard', x, z); on('bollard', x + (x1 - x0) / L * 3, z + (z1 - z0) / L * 3); }
-      }
-    }
-  }
-  // 2. WALC frontage: planters + seat walls, bike racks with parked bikes, flagpoles, fountain, utility boxes
-  if (poly) {
-    const cx = poly.reduce((a, p) => a + p[0], 0) / poly.length, cz = poly.reduce((a, p) => a + p[1], 0) / poly.length;
-    for (let i = 0; i < poly.length; i++) {
-      const a = poly[i], b = poly[(i + 1) % poly.length], L = Math.hypot(b[0] - a[0], b[1] - a[1]);
-      if (L < 8) continue;
-      const dx = (b[0] - a[0]) / L, dz = (b[1] - a[1]) / L; let nx = -dz, nz = dx;
-      if ((a[0] - cx) * nx + (a[1] - cz) * nz < 0) { nx = -nx; nz = -nz; }
-      const yaw = Math.atan2(-dz, dx); // local x along the edge
-      for (let s = 3; s < L - 3; s += 9 + R() * 4) { // planters every ~11 m
-        const x = a[0] + dx * s + nx * 2.3, z = a[1] + dz * s + nz * 2.3;
-        if (free(x, z, 0.8) && !onPath(x, z)) on('planter', x, z, yaw);
-      }
-      for (let s = 10 + R() * 8; s < L - 6; s += 24 + R() * 10) { // rack groups of 5-6
-        const rows = 5 + ((R() * 2) | 0);
-        for (let r = 0; r < rows; r++) {
-          const along = s + r * 0.9, x = a[0] + dx * along + nx * 5.2, z = a[1] + dz * along + nz * 5.2;
-          if (!free(x, z, 1) || onPath(x, z)) continue;
-          on('rack', x, z, yaw + Math.PI / 2 * 0 + 0);
-          for (const sd of [-1, 1]) if (R() < 0.38) on('bike', x + dx * sd * 0.0 + nx * 0.0, z, yaw, 1, 0, new Color().setHSL(R(), 0.5, 0.35));
-        }
-        const x = a[0] + dx * s + nx * 5.2, z = a[1] + dz * s + nz * 5.2;
-        if (free(x, z, 1) && !onPath(x, z)) on('repair', x - dx * 1.2, z - dz * 1.2, yaw);
-      }
-      for (let s = 6; s < L - 6; s += 30 + R() * 10) {
-        const x = a[0] + dx * s + nx * 3.4, z = a[1] + dz * s + nz * 3.4;
-        if (free(x, z, 1) && !onPath(x, z)) on(R() < 0.5 ? 'seatwall' : 'bench', x, z, yaw + (R() < 0.5 ? Math.PI : 0));
-      }
-      if (i === 0) { on('utility', a[0] + dx * 12 + nx * 1.0, a[1] + dz * 12 + nz * 1.0, yaw); on('fountain', a[0] + dx * (L * 0.6) + nx * 1.1, a[1] + dz * (L * 0.6) + nz * 1.1, yaw); }
-      if (i === 1) on('utility', a[0] + dx * 4 + nx * 1.0, a[1] + dz * 4 + nz * 1.0, yaw);
-      const fx = a[0] + dx * (L * 0.5) + nx * 8, fz = a[1] + dz * (L * 0.5) + nz * 8;
-      if (L > 30 && free(fx, fz, 1) && !onPath(fx, fz)) for (let k = -1; k <= 1; k++) on('flagpole', fx + dx * k * 2.4, fz + dz * k * 2.4, yaw);
-    }
-  }
-  // 3. roads: hydrants, manholes, storm drains at the kerb
-  for (const p of roads) {
-    const hw = { service: 2.4, residential: 3.6, unclassified: 3.2, tertiary: 4, secondary: 4.5, primary: 5 }[p.hw] ?? 3;
-    let acc = 30;
-    for (let i = 0; i + 1 < p.points.length; i++) {
-      const [x0, z0] = p.points[i], [x1, z1] = p.points[i + 1], L = Math.hypot(x1 - x0, z1 - z0), nx = -(z1 - z0) / L, nz = (x1 - x0) / L;
-      for (let s = 0; s < L; s += 2) {
-        if ((acc += 2) < 38) continue;
-        acc = 0; n++;
-        const t = s / L, bx = x0 + (x1 - x0) * t, bz = z0 + (z1 - z0) * t, side = n % 2 ? 1 : -1;
-        if (!inBox(bx, bz)) continue;
-        on('manhole', bx, bz, 0);
-        on('drain', bx + nx * (hw - 0.3) * side, bz + nz * (hw - 0.3) * side, Math.atan2(-(z1 - z0), x1 - x0));
-        if (n % 3 === 0 && free(bx + nx * (hw + 1.2) * side, bz + nz * (hw + 1.2) * side, 1)) on('hydrant', bx + nx * (hw + 1.2) * side, bz + nz * (hw + 1.2) * side);
-      }
-    }
-  }
-  // 4. tree grates where an OSM tree stands within 3.5 m of a walkway (real tree positions)
-  for (const t of trees) if (inBox(t.x, t.z) && nearWalk(t.x, t.z) < 3.5 && free(t.x, t.z, 0.2)) on('grate', t.x, t.z);
-  // 5. tactile paving pads at both ends of each crossing (real intersections, computed in ground.getDecals)
-  for (const c of G.walkCrossings || []) for (const sd of [-1, 1]) on('tactile', c.x + Math.cos(c.ang) * (c.hw + 0.6) * sd, c.z + Math.sin(c.ang) * (c.hw + 0.6) * sd, -c.ang);
-
-  // build instanced meshes
-  const counts = {};
-  for (const [name, items] of Object.entries(place)) {
-    counts[name] = items.length;
-    for (const [key, geos] of Object.entries(PROTO[name])) {
-      const geo = mergeGeometries(geos.map(nonIdx).map((g) => { const c = g.clone(); for (const a of Object.keys(c.attributes)) if (!['position', 'normal', 'uv'].includes(a)) c.deleteAttribute(a); if (!c.attributes.uv) c.setAttribute('uv', new Float32BufferAttribute(new Float32Array(c.attributes.position.count * 2), 2)); return c; }));
-      mats[key] = mats[key] || MATS[key]();
-      const m = new InstancedMesh(geo, mats[key], items.length);
-      m.castShadow = !['grate', 'manhole', 'drain', 'tactile'].includes(name); m.receiveShadow = true;
-      items.forEach((it, i) => {
-        E.set(0, it.yaw, 0); Q.setFromEuler(E); P.set(it.x, it.y, it.z); Sc.setScalar(it.s); M.compose(P, Q, Sc); m.setMatrixAt(i, M);
-        if (key === 'tint') m.setColorAt(i, it.color || new Color(0x884422));
-      });
-      m.instanceMatrix.needsUpdate = true;
-      out.add(m);
-    }
-  }
-  out.counts = counts; out.planters = place.planter || [];
-  return out;
-}
-
-// ---------------------------------------------------------------- understory: ornamental grasses + shrubs in/around the WALC planters
 function clumpGeometry(seed) {
   const R = rng(seed), pos = [], nor = [], col = [], idx = [];
   for (let b = 0; b < 46; b++) {

@@ -150,7 +150,7 @@ for e in osm:
     if e['type'] in ('way', 'relation') and 'building' in e.get('tags', {}):
         osm_tags['%s/%d' % (e['type'], e['id'])] = e['tags']
 
-# 1) campus.json buildings (LiDAR heights, layout fixes, ortho roof colours as in bake-region.py)
+# 1) campus.json buildings (LiDAR heights, layout fixes, ortho roof colours)
 for b in campus['buildings']:
     if b['id'] in FX['remove']: continue
     o = FX['poly'].get(b['id'], {}).get('poly') or b['outer']

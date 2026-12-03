@@ -1,13 +1,12 @@
 // Swaps Saltline's procedural gun meshes for the GLBs described in weapons.json. Any failure leaves the procedural gun untouched.
 //
-// "native" models (public/models/weapons/*) are authored directly in the rig's gun space (metres, -z forward, y up) and carry
+// The models (public/models/weapons/*) are authored directly in the rig's gun space (metres, -z forward, y up) and carry
 // Empty locators (loc_sight, loc_mag, loc_bolt, loc_grip, loc_fore, loc_muzzle, loc_eject, loc_slide). Their moving parts are
 // re-parented onto the rig's animated groups at the exact rest pivots, so magazines drop straight out of the magwell, bolts and
 // slides cycle, and the sight line stays dead centre for ADS.
-import { Box3, Vector3, Matrix4, TextureLoader, SRGBColorSpace } from 'three';
+import { Vector3, Matrix4, TextureLoader, SRGBColorSpace } from 'three';
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import manifest from './weapons.json';
-import { addIronSights } from './sights.js';
 
 const base = import.meta.env?.BASE_URL ?? '/';
 const texCache = new Map();
@@ -27,7 +26,7 @@ function loadTex(f, srgb) {
   return texCache.get(key);
 }
 
-async function applyMaps(model, maps, keepFactors) {
+async function applyMaps(model, maps) {
   const jobs = [];
   const done = new Set();
   model.traverse((c) => {
@@ -40,8 +39,7 @@ async function applyMaps(model, maps, keepFactors) {
         m.map = a;
         m.normalMap = n;
         m.roughnessMap = m.metalnessMap = m.aoMap = r;
-        // native models keep their authored per-part metal/roughness factors (the ORM map modulates them)
-        if (!keepFactors) m.roughness = m.metalness = 1;
+        // the authored per-part metal/roughness factors stay: the ORM map modulates them
         m.needsUpdate = true;
       }),
     );
@@ -50,7 +48,7 @@ async function applyMaps(model, maps, keepFactors) {
 }
 
 /**
- * Pure fit math (exported for tests). For native models: scale (default 1) and an offset that puts loc_sight on the rig's
+ * Pure fit math (exported for tests): scale (default 1) and an offset that puts loc_sight on the rig's
  * sight line (x = 0, y = rigSight[1]); optional alignZ slides the sight to a given z. sight is loc_sight in model space.
  */
 export function computeFit(d, sight, rigSight) {
@@ -88,33 +86,12 @@ export async function attachModel(rig, id, layer) {
   if (!d) return false;
   try {
     const model = (await new GLTFLoader().loadAsync(base + d.url)).scene;
-    await applyMaps(model, d.maps, !!d.native);
-    model.rotation.y = ((d.rotationY ?? 0) * Math.PI) / 180;
+    await applyMaps(model, d.maps);
     model.updateMatrixWorld(true);
     const sightNode = model.getObjectByName('loc_sight');
-    if (d.native) {
-      const sp = sightNode ? sightNode.getWorldPosition(new Vector3()).toArray() : null;
-      const fit = computeFit(d, sp, rig.sight);
-      model.scale.setScalar(fit.scale);
-      model.position.fromArray(fit.position);
-    } else {
-      // legacy fit: rotate, scale the longest horizontal extent to length, then front and top into the rig's gun space
-      let box = new Box3().setFromObject(model);
-      model.scale.setScalar(d.length / Math.max(box.max.x - box.min.x, box.max.z - box.min.z));
-      model.updateMatrixWorld(true);
-      box = new Box3().setFromObject(model);
-      const c = box.getCenter(new Vector3());
-      model.position.set(d.x - c.x, d.topY - box.max.y, d.frontZ - box.min.z);
-      const align = d.alignNode && model.getObjectByName(d.alignNode);
-      if (align) {
-        model.updateMatrixWorld(true);
-        model.position.z += d.alignZ - new Box3().setFromObject(align).getCenter(new Vector3()).z;
-      }
-      if (sightNode) {
-        model.updateMatrixWorld(true);
-        model.position.x -= sightNode.getWorldPosition(new Vector3()).x;
-      }
-    }
+    const fit = computeFit(d, sightNode ? sightNode.getWorldPosition(new Vector3()).toArray() : null, rig.sight);
+    model.scale.setScalar(fit.scale);
+    model.position.fromArray(fit.position);
     model.updateMatrixWorld(true);
     const L = locatorsOf(model);
     model.traverse((o) => {
@@ -143,8 +120,6 @@ export async function attachModel(rig, id, layer) {
       for (const o of list) reparent(o, group);
     }
     rig.root.add(model);
-    // personalize-game: iron-sight overlay for manifest entries with `sights` (the legacy lab M4A1; native guns carry their own sight)
-    if (d.sights) addIronSights(rig, model, d.sights, layer);
     rig.root.updateMatrixWorld(true);
     if (rig.applyWeaponMeta)
       rig.applyWeaponMeta({

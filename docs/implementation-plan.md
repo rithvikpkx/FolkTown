@@ -2,7 +2,18 @@
 
 FolkTown is a Purdue-themed first-person shooter that runs in a browser tab. The West Lafayette campus is the map. The first goal is that walking around it feels like the real campus; gunplay, multiplayer and everything else are built on top of that.
 
-This plan is written so a fresh session can start building from it without any other context. Supporting documents:
+## Where this plan stands (December 2026)
+
+The plan below was written before any code. This is how the build has differed from it, so read the rest with these changes in mind.
+
+- **The base changed.** Stages 0 to 2 were first built as written: FolkTown's own renderer in `packages/client` and its own rules in `packages/sim`. On 12 November the owner chose to fork Saltline, a finished browser shooter, as the base instead. Since then the game has been `packages/saltline`. The first build was never played again, and the December simplification pass removed it.
+- **Stage 1, the campus, changed shape.** There are no Zones to vote between. The whole campus is one map, `data/zones/hifi-campus.json`: every OpenStreetMap footprint as a simple building, and about a hundred hand-built modules for the buildings and places people know (`packages/saltline/src/campus/hotspots/`).
+- **Stage 2, single-player, is Saltline's own rules** with FolkTown's modes on top (`packages/saltline/src/modes/`): free-for-all, team deathmatch and a last-stand mode against bots.
+- **Stage 3, online play, is done.** The server and the browser's prediction run a TypeScript port of Saltline's rules, `packages/sim/src/saltline`.
+- **The rules exist twice, which section 6.2 was written to prevent.** Single-player runs Saltline's original code, whose names are minified, and online play runs the TypeScript port. Golden traces recorded from the original keep the port equal to it. Running single-player on the port as well would leave one set of rules, but it touches how the game feels, so it waits for the owner's decision.
+- Sections 3 to 5 still describe the targets. Stages 4 to 7 in section 7 are still the direction. Section 8 listed the first build's work packages and is closed.
+
+Supporting documents:
 
 - `docs/decisions.md`: every product and technical decision, stated as fact.
 - `docs/fidelity-findings.md`: what the rendering prototype proved, with measurements and the pitfalls it hit.
@@ -156,35 +167,34 @@ The prototype's facade code only handles axis-aligned rectangles. Real footprint
 ```
 folktown/
   packages/
-    shared/      types, constants, the network protocol and its binary codec
-    sim/         match rules. Pure TypeScript, no browser or Node APIs. src/saltline/ is the
-                 shared rules core that online play runs in the browser and on the server
+    saltline/    the game, forked from Saltline; Vercel builds it. src/game/ is Saltline's engine
+                 and single-player rules, src/campus/ the map, src/modes/ the single-player
+                 modes, src/net/ the online client
+    sim/         src/saltline/: Saltline's rules in TypeScript, with no browser or Node APIs.
+                 Online play runs them in the browser and on the server
+    shared/      src/net/: the network protocol, its binary codec and the name rules
     netcode/     client clock, prediction, interpolation, NetClient. No DOM or Node APIs
-    client/      rendering, input, audio, HUD, menus
-    saltline/    the playable game, forked from Saltline; Vercel builds it. Online mode in src/net/
-    server/      Node WebSocket game server on the shared rules core: rooms, lag compensation,
-                 server bots. Bundled into one server.mjs (added in Stage 3)
-    map-tools/   the campus pipeline; runs offline, writes baked Zone files
-  data/          raw map data, style sheets, baked Zones
-  tools/         benchmark and screenshot harness. tools/net/: collision bake, DanBot setup and
+    server/      Node WebSocket game server on the shared rules: rooms, lag compensation,
+                 server bots. Bundled into one server.mjs
+    map-tools/   the campus pipeline; runs offline, writes the baked zone and terrain
+  data/          projected map data and the baked zone, data/zones/hifi-campus.json
+  tools/         headless checks and screenshots. tools/net/: collision bake, DanBot setup and
                  deploy, soak and abuse tests, avatar check
 ```
 
-TypeScript throughout, Three.js for rendering, Vite for the client build, Vitest for tests.
-
-Packages are created when they first get code, not up front: `client` and `tools/` in Stage 0, `map-tools` with work package 6, `sim` with work package 12, `shared` when two packages first need the same type, `saltline` with the Saltline fork, `server` and `netcode` in Stage 3.
+TypeScript for everything outside the Saltline fork, Three.js for rendering, Vite for the client build, Vitest for tests.
 
 ### 6.2 The one structural rule
 
-**`sim` never imports from `client`.** It takes inputs and a time step and produces state. The client draws that state.
+**`sim` never imports from the game or the browser.** It takes inputs and a time step and produces state. The client draws that state. A test, `packages/sim/test/forbidden-imports.test.ts`, enforces it.
 
-This is what keeps later stages cheap: the same `sim` runs in the browser for single-player, in a background worker for 128 bots, and on the server for multiplayer. Breaking this rule is the main way the project could paint itself into a corner.
+This is what lets the same rules run on the server and in the browser's prediction for online play. Single-player does not use them yet: it runs Saltline's original code (see "Where this plan stands").
 
 ### 6.3 Simulation
 
 - Fixed time step, 60 per second, independent of frame rate. The client interpolates between steps.
-- Player controller: in the Stage-1 `sim`, a circle with a height range against building footprint edges. Walk, sprint, crouch, jump.
-- Collision data is baked, not taken from render meshes, so the server can load it. The Stage-1 `sim` uses footprint edges with heights, plus simple shapes for props, baked by `map-tools`. Online play uses a bake of Saltline's live physics world instead, made with `pnpm net:bake` and checked against that world to within 1 mm. The bake is deterministic: hotspots start building in a fixed order (the `union` and `mackey` pads first, then by module id), so the same source always gives the same bytes.
+- Player controller: Saltline's capsule against its physics world. Walk, sprint, crouch, jump.
+- Collision data for online play is baked, not taken from render meshes, so the server can load it. It is a bake of the game's live physics world, made with `pnpm net:bake` and checked against that world to within 1 mm. The bake is deterministic: hotspots start building in a fixed order (the `union` and `mackey` pads first, then by module id), so the same source always gives the same bytes.
 - Weapons: instant-hit with spread, recoil pattern and damage falloff. Thrown and launched projectiles with gravity and bounce.
 - Physics scope: character movement, projectiles, and light props that can be knocked over (cones, bins). No general rigid-body engine until something needs it.
 - Bots: a state machine (patrol, chase, attack, take cover) over a navigation graph baked from walkable areas.
@@ -276,24 +286,7 @@ Each stage ends deployed or runnable, benchmarked, and playable. Sizes are relat
 
 ## 8. First work packages
 
-Sized for one session each. Each lists what must exist at the end.
-
-| # | Package | Deliverable |
-|---|---|---|
-| 1 | Repository skeleton | pnpm workspace with `client` and `tools/`, lint, test and build commands, blank scene opens |
-| 2 | Batching helper | Typed port with tests for winding, normals and texture coordinates |
-| 3 | Generated textures | Materials generated on the GPU from Saltline's surface shaders, adapted for brick, limestone, pavers, asphalt, grass, bark, metal, polymer and fabric |
-| 4 | Effects chain | Saltline's chain adapted and typed, with soft shadows, light shafts and a mild flare. Presets, an on/off switch, the pixel budget and the start-up fallback |
-| 5 | Harness | `bench` and `shoot` commands; a saved baseline table |
-| 6 | Map fetch and projection | Raw campus data in `data/`, projected to metres, top-down debug render |
-| 7 | LiDAR heights | Download the height-above-ground model for campus, sample it per footprint, and check the results against known heights (Bell Tower 48.8 m, Armstrong Hall 16.5 m) |
-| 8 | Footprint facades | Facade generator on arbitrary polygons, with a test page of awkward shapes |
-| 9 | Engineering Mall bake | Zone file with buildings, ground, collision, spawns |
-| 10 | Bell Tower | Tier 1 landmark matched to a reference photo |
-| 11 | Engineering Fountain | Tier 1 landmark with static water |
-| 12 | Walkable Zone | Controller and collision in `sim`, driven by the client |
-
-Packages 6 and 7 can run before or alongside 1 to 5, and package 7 should be done early: it is the last unproven piece of the data pipeline.
+Closed. The twelve packages listed here built the first version of the game in `packages/client`, which the Saltline fork replaced (see "Where this plan stands"). Their numbers still appear in older notes.
 
 ## 9. Working method
 

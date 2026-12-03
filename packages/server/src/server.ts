@@ -286,7 +286,6 @@ export async function startServer(
     publicRoomReserve: config.publicRoomReserve,
     defaultMode: config.defaultMode,
     botFill: config.botFill,
-    snapshotStagger: config.snapshotStagger,
     now,
     awayTimeoutMs: config.awayTimeoutMs,
     seatHoldMs: options.seatHoldMs,

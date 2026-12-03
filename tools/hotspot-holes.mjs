@@ -1,4 +1,4 @@
-// Watertightness check for the generated hero hotspots (union, elliott); generalises tools/walc-holes.mjs. Serves packages/saltline with vite, opens demo-hotspot.html?h=<id> in headless Chrome and
+// Watertightness check for the generated hero hotspots (union, elliott). Serves packages/saltline with vite, opens demo-hotspot.html?h=<id> in headless Chrome and
 // raycasts the near-LOD mesh (window.__hsRoot; far LOD, trees and props are skipped) in the page:
 //  A) from probe points inside every enclosed volume, Fibonacci-sphere rays that reach 400 m (downward rays: the y=0 ground) without hitting the shell = hole;
 //  B) from ring points at 0.3 / 1.7 / 4 m around the building, segments to the probes that arrive unblocked = see-through (looking past the glazing at a point behind it);

@@ -1,6 +1,6 @@
-"""Builds the roof atlas, roof classes and far-field ground albedo from tools/google-topdown.mjs tiles.
+"""Builds the roof atlas and roof classes from tools/google-topdown.mjs tiles.
 Run: uv run --with pillow --with numpy --with scipy python tools/google-roofs.py [topdownDir]
-Writes: packages/saltline/public/campus/walk/roofs/atlas-N.webp, ground-far.jpg, src/campus/roofs.json,
+Writes: packages/saltline/public/campus/walk/roofs/atlas-N.webp, src/campus/roofs.json,
         data/google/derived/{height,canopy}.png (not bundled). Frame: x east, z south, image row 0 = minZ."""
 import json, sys, colorsys
 import numpy as np
@@ -17,7 +17,9 @@ for j in range(m['rows']):
         C[j*T:(j+1)*T, i*T:(i+1)*T] = np.array(Image.open(f'{D}/c_{i}_{j}.png').convert('RGB'))
         h = np.array(Image.open(f'{D}/h_{i}_{j}.png').convert('RGB')).astype(np.float32)
         H[j*T:(j+1)*T, i*T:(i+1)*T] = (h[..., 0] * 256 + h[..., 1]) / 65535 * 140 - 20
-zone = json.load(open('data/zones/mall-union.json'))
+REGION = (-200, 320, -350, 365)  # x min, x max, z min, z max: the area the Google mesh export covers
+zone = json.load(open('data/zones/hifi-campus.json'))
+zone['colliders'] = [c for c in zone['colliders'] if any(REGION[0] <= x <= REGION[1] and REGION[2] <= z <= REGION[3] for x, z in c['poly'])]
 px = lambda x, z: ((x - X0) / MPP, (z - Z0) / MPP)
 
 def raster(polys, grow_m=0.0):
@@ -68,31 +70,6 @@ print('lawn lum photo', round(pl, 3), 'pbr', round(gl, 3), 'gain', round(GAIN, 3
 def expose(a255):  # sRGB 0-255 -> sRGB 0-255, linear gain
     l = lin(a255 / 255) * GAIN
     return np.clip(np.where(l <= 0.0031308, l * 12.92, 1.055 * np.maximum(l, 0) ** (1 / 2.4) - 0.055), 0, 1) * 255
-
-# --- far-field ground albedo (region x -200..320, z -350..365)
-gx0, gz0, gw, gh = -200, -350, 520, 715
-gpx = 3072; gpy = round(gpx * gh / gw)
-bx, by = int((gx0 - X0) / MPP), int((gz0 - Z0) / MPP)
-bw, bh = int(gw / MPP), int(gh / MPP)
-sub = lambda a: a[by:by + bh, bx:bx + bw]
-Gc = np.array(Image.fromarray(sub(C)).resize((gpx, gpy), Image.LANCZOS)).astype(np.float32)
-size = (gpx, gpy)
-rs = lambda a: np.array(Image.fromarray((sub(a) * 255).astype(np.uint8)).resize(size, Image.BILINEAR)) > 127
-can = rs(canopy_d); tl = rs(tall); ft = rs(foot)
-gexg = 2 * Gc[..., 1] - Gc[..., 0] - Gc[..., 2]
-lawn_s = (gexg > 12) & ~can & ~tl & ~ft
-sig = 30 / (gw / gpx)  # ~30 m
-lawn_c, w = nconv(Gc, lawn_s, 5.0)
-lawn_c2, _ = nconv(Gc, lawn_s, 20.0)
-fill = np.where((w > 0.05)[..., None], lawn_c, lawn_c2)
-mix = np.clip(ndi.gaussian_filter(can.astype(np.float32), 1.2), 0, 1)[..., None]
-Gc = Gc * (1 - mix) + fill * mix
-# lift shadows cast by buildings/trees on the ground
-shadowzone = ndi.binary_dilation(tl | can, iterations=int(14 / (gw / gpx))) & ~tl
-Gc = np.where(shadowzone[..., None], lift(Gc, lum(Gc), ~tl & ~can & ~shadowzone, 6.0 / (gw / gpx) * 3, 0.75, 1.35), Gc)
-Gc = expose(Gc)
-Image.fromarray(Gc.astype(np.uint8)).save(PUB + 'ground-far.jpg', quality=84, optimize=True)
-json.dump({'xMin': gx0, 'zMin': gz0, 'w': gw, 'h': gh, 'gain': GAIN}, open(PUB + 'ground-far.json', 'w'))
 
 # --- roofs
 def classify(rgb):  # rgb 0-255 median of the (un-exposed) photo roof

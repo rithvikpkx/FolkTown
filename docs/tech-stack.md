@@ -6,13 +6,13 @@ The stack is fixed as below. Free-tier figures were read from each provider's ow
 
 | Layer | Choice | Why |
 |---|---|---|
-| Language | TypeScript everywhere | One language across client, match rules, server and tools |
-| Rendering | Three.js with its WebGL renderer | The prototype's whole pipeline is proven on it. The newer WebGPU renderer uses a different material system and is not needed |
+| Language | TypeScript for the online rules, protocol, netcode and server; JavaScript in the Saltline fork and the map modules | Saltline came as built JavaScript, and the map modules were written against it |
+| Rendering | Three.js with its WebGL renderer | Saltline's whole pipeline is built on it. The newer WebGPU renderer uses a different material system and is not needed |
 | Client build | Vite | Fast, minimal configuration |
 | Tests | Vitest | Same toolchain as Vite; runs the match rules with no browser |
-| Monorepo | pnpm workspaces | `shared`, `sim`, `netcode`, `client`, `saltline`, `server`, `map-tools` as separate packages |
+| Monorepo | pnpm workspaces | `saltline` (the game), `sim` (the rules online play shares), `shared` (the protocol), `netcode`, `server` and `map-tools` as separate packages |
 | Lint and format | Biome | One tool instead of two |
-| Physics | None to start: in the Stage-1 `sim`, the player is a circle with a height range, collided against building footprint edges. Online play collides against a bake of Saltline's physics world instead (`pnpm net:bake`) | Buildings are extruded footprints, so this is exact for angled walls and courtyards. Add an engine only when something needs it |
+| Physics | Saltline's own: a capsule against boxes, footprint prisms and a height field. Online play collides against a bake of that world (`pnpm net:bake`) | No general physics engine. Add one only when something needs it |
 | Game server | Node with the `ws` library, running the same `sim` package | Plain Node runs on every host listed below |
 | Protocol | Binary commands and snapshots, JSON control messages, behind a codec interface in `shared` | A 16-player snapshot is about 375 B, several times smaller than the same data in JSON, and decoding it creates no garbage. Control messages are rare, so they stay JSON and easy to debug |
 | Game server hosting | DanBot Hosting: the owner's donator slot on the donator gaming node | See below. Already paid for. Needed from Stage 3 |

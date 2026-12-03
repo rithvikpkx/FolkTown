@@ -1,11 +1,11 @@
 import { existsSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
-import type { MatchMode } from '@folktown/shared';
 import {
   createWireCommand,
   ElimCause,
   EventType,
   MAX_PLAYERS,
+  type MatchMode,
   type MatchPhase,
   type NetEvent,
   NO_SLOT,
@@ -41,7 +41,6 @@ import {
   SNAPSHOT_SKIP_BYTES,
   type StepTimes,
 } from '../src/contracts.ts';
-import { snapshotPhase } from '../src/lagcomp.ts';
 import { silentLogger } from '../src/log.ts';
 import {
   type BotBrain,
@@ -87,8 +86,6 @@ interface RoomSetup {
   deps?: Partial<RoomFactoryDeps>;
   /** `RoomOptions.restore`. */
   restore?: SavedRoomState;
-  /** `RoomOptions.snapshotStagger`. */
-  stagger?: boolean;
 }
 
 function makeRoom(o: RoomSetup = {}): Room {
@@ -102,7 +99,6 @@ function makeRoom(o: RoomSetup = {}): Room {
       log: silentLogger,
       mode: o.mode,
       restore: o.restore,
-      snapshotStagger: o.stagger,
     },
     { world: o.world ?? loaded, ...o.deps },
   );
@@ -585,47 +581,35 @@ describe('Room: seats over time', () => {
 });
 
 describe('Room: snapshot schedule', () => {
-  it.each([true, false])(
-    'sends each person a snapshot every second tick (stagger %s)',
-    (stagger) => {
-      // Staggered, even and odd slots take turns; else everyone gets theirs on the even ticks.
-      const room = makeRoom({ stagger });
-      const people = [
-        join(room, 'Anna'),
-        join(room, 'Boris'),
-        join(room, 'Cleo'),
-        join(room, 'Dara'),
-      ];
-      room.addBot('Robo', idleBrain);
-      expect(people.map((p) => p.slot)).toEqual([0, 1, 2, 3]);
-      expect(people.map((p) => snapshotPhase(p.slot, stagger))).toEqual(
-        stagger ? [0, 1, 0, 1] : [0, 0, 0, 0],
-      );
-      for (let i = 0; i < 20; i++) {
-        const before = people.map((p) => p.link.snapshots().length);
-        room.step();
-        for (let k = 0; k < people.length; k++) {
-          const p = people[k] as Joined;
-          const snaps = p.link.snapshots();
-          const due = room.tick % SNAPSHOT_INTERVAL_TICKS === snapshotPhase(p.slot, stagger);
-          expect(snaps.length - (before[k] as number)).toBe(due ? 1 : 0);
-          if (due) expect(snaps[snaps.length - 1]?.tick).toBe(room.tick);
-        }
+  it('sends everyone a snapshot every second tick, on the even ticks', () => {
+    const room = makeRoom();
+    const people = [
+      join(room, 'Anna'),
+      join(room, 'Boris'),
+      join(room, 'Cleo'),
+      join(room, 'Dara'),
+    ];
+    room.addBot('Robo', idleBrain);
+    expect(people.map((p) => p.slot)).toEqual([0, 1, 2, 3]);
+    for (let i = 0; i < 20; i++) {
+      const before = people.map((p) => p.link.snapshots().length);
+      room.step();
+      const due = room.tick % SNAPSHOT_INTERVAL_TICKS === 0;
+      for (let k = 0; k < people.length; k++) {
+        const snaps = (people[k] as Joined).link.snapshots();
+        expect(snaps.length - (before[k] as number)).toBe(due ? 1 : 0);
+        if (due) expect(snaps[snaps.length - 1]?.tick).toBe(room.tick);
       }
-      for (const p of people) {
-        const ticks: number[] = [];
-        for (let t = 1; t <= 20; t++) {
-          if (t % SNAPSHOT_INTERVAL_TICKS === snapshotPhase(p.slot, stagger)) ticks.push(t);
-        }
-        expect(p.link.snapshots().map((s) => s.tick)).toEqual(ticks);
-      }
-    },
-  );
+    }
+    const ticks: number[] = [];
+    for (let t = 1; t <= 20; t++) if (t % SNAPSHOT_INTERVAL_TICKS === 0) ticks.push(t);
+    for (const p of people) expect(p.link.snapshots().map((s) => s.tick)).toEqual(ticks);
+  });
 
-  it.each([true, false])('shows each attack once to everyone (stagger %s)', (stagger) => {
+  it('shows each attack once to everyone', () => {
     // room.ts sums a seat's attacks over two ticks (attacksPrev + attacksNow) for each snapshot.
     expect(SNAPSHOT_INTERVAL_TICKS, 'the attack window is one snapshot interval only at 2').toBe(2);
-    const room = makeRoom({ stagger, deps: { rules: DUEL_RULES } });
+    const room = makeRoom({ deps: { rules: DUEL_RULES } });
     const people = [
       join(room, 'Anna'),
       join(room, 'Boris'),
@@ -633,7 +617,7 @@ describe('Room: snapshot schedule', () => {
       join(room, 'Dara'),
     ];
     steps(room, 2);
-    // Anna (even) and Boris (odd) hold the attack button, aiming at the sky.
+    // Anna and Boris hold the attack button, aiming at the sky.
     const attackers = people.slice(0, 2);
     const attacked = attackers.map(() => new Set<number>());
     for (let seq = 1; seq <= 40; seq++) {
@@ -658,7 +642,7 @@ describe('Room: snapshot schedule', () => {
   });
 
   it('shows each attack at most once across mid-burst joins, takeovers and resumes', () => {
-    const room = makeRoom({ stagger: true, deps: { rules: DUEL_RULES } });
+    const room = makeRoom({ deps: { rules: DUEL_RULES } });
     const attackers = [join(room, 'Anna'), join(room, 'Boris')];
     // Every link each viewer's slot has had, oldest first.
     const links = new Map<number, FakeLink[]>();
@@ -686,7 +670,7 @@ describe('Room: snapshot schedule', () => {
       if (next === 18) relink(cleo);
       if (next === 21) relink(dara);
       if (next === 25) relink(eve);
-      if (next === 28) room.detach(finn);
+      if (next === 29) room.detach(finn);
       if (next === 31) gus = enter('Gus');
       if (next === 33) relink(finn);
       for (const p of attackers) {
@@ -698,7 +682,7 @@ describe('Room: snapshot schedule', () => {
       }
     }
     steps(room, 3);
-    // Each joiner takes the half with fewer people (Finn still counts while away).
+    // Each joiner takes the lowest free slot (Finn's waits for him while he is away).
     expect([cleo, dara, eve, finn, gus]).toEqual([2, 3, 4, 5, 6]);
     for (const [slot, list] of links) {
       let shown = 0;
@@ -715,9 +699,9 @@ describe('Room: snapshot schedule', () => {
       const first = Math.min(...covered);
       const last = Math.max(...covered);
       if (slot === finn) {
-        // Nothing went to Finn while away (after tick 27, back before tick 33).
-        expect([27, 32].every((t) => covered.has(t))).toBe(true);
-        expect([28, 29, 30, 31].some((t) => covered.has(t))).toBe(false);
+        // Nothing went to Finn while away (after tick 28, back before tick 33).
+        expect([28, 33].every((t) => covered.has(t))).toBe(true);
+        expect([29, 30, 31, 32].some((t) => covered.has(t))).toBe(false);
       } else {
         // A takeover link carries on where the one it replaced stopped: no gap, no repeat.
         expect(last - first + 1, `slot ${slot}`).toBe(covered.size);
@@ -726,10 +710,9 @@ describe('Room: snapshot schedule', () => {
     }
   });
 
-  it("shows a bot's attacks once to people in both halves", () => {
-    const room = makeRoom({ stagger: true, deps: { rules: DUEL_RULES } });
+  it("shows a bot's attacks once to everyone", () => {
+    const room = makeRoom({ deps: { rules: DUEL_RULES } });
     const viewers = [join(room, 'Anna'), join(room, 'Boris')];
-    expect(viewers.map((v) => snapshotPhase(v.slot, true))).toEqual([0, 1]);
     let firing = true;
     const bot = room.addBot('Robo', {
       think(_view, _slot, out) {
@@ -751,11 +734,10 @@ describe('Room: snapshot schedule', () => {
   });
 
   it('flags a respawn in the next snapshot when it falls on a tick the seat gets none', () => {
-    const room = makeRoom({ stagger: true, deps: { rules: DUEL_RULES } });
-    const people = [join(room, 'Anna'), join(room, 'Boris')];
+    const room = makeRoom({ deps: { rules: DUEL_RULES } });
+    const people = [join(room, 'Anna')];
     steps(room, 2);
-    // Out of play on ticks 3 and 4, so back half a second later: on an odd tick for even Anna
-    // and an even one for odd Boris.
+    // Out of play on tick 3, so back half a second later, on an odd tick.
     for (const p of people) {
       (room.player(p.slot) as PlayerState).alive = false;
       room.step();
@@ -773,7 +755,7 @@ describe('Room: snapshot schedule', () => {
       const r = back[k] as number;
       const label = `slot ${p.slot} back on tick ${r}`;
       expect(r, label).toBeGreaterThan(30);
-      expect(r % SNAPSHOT_INTERVAL_TICKS, label).not.toBe(snapshotPhase(p.slot, true));
+      expect(r % SNAPSHOT_INTERVAL_TICKS, label).not.toBe(0);
       const at = (t: number) => p.link.snapshots().find((s) => s.tick === t);
       expect(at(r + 1)?.teleport, label).toBe(true);
       const respawns = at(r + 1)?.events.filter((e) => e.type === EventType.RESPAWN);
@@ -786,158 +768,137 @@ describe('Room: snapshot schedule', () => {
     }
   });
 
-  it('seats a joining person in the half with fewer people, else the lowest free slot', () => {
-    // Bots get no snapshots, so they don't count. With the stagger off there is one phase.
-    for (const stagger of [true, false]) {
-      const filled = makeRoom({ stagger, botFill: 8, deps: { fillBots: idleFill } });
-      expect(join(filled, 'Anna').slot).toBe(0);
-      filled.step();
-      expect(filled.botCount()).toBe(7); // slots 1 to 7
-      expect(join(filled, 'Boris').slot).toBe(stagger ? 9 : 8);
-    }
+  it('seats a joining person in the lowest free slot', () => {
+    const filled = makeRoom({ botFill: 8, deps: { fillBots: idleFill } });
+    expect(join(filled, 'Anna').slot).toBe(0);
+    filled.step();
+    expect(filled.botCount()).toBe(7); // slots 1 to 7
+    expect(join(filled, 'Boris').slot).toBe(8);
 
-    // People who left don't count; a tie takes the lowest free slot.
-    const room = makeRoom({ stagger: true });
+    // A slot someone left is free again.
+    const room = makeRoom();
     const [anna, boris, cleo] = [join(room, 'Anna'), join(room, 'Boris'), join(room, 'Cleo')];
     expect([anna.slot, boris.slot, cleo.slot]).toEqual([0, 1, 2]);
     room.leave(anna.slot);
     room.leave(boris.slot);
-    expect(join(room, 'Dara').slot).toBe(1);
-    expect(join(room, 'Eve').slot).toBe(0);
+    expect(join(room, 'Dara').slot).toBe(0);
+    expect(join(room, 'Eve').slot).toBe(1);
   });
 
-  it('replaces a bot from the half with fewer people when the room is full', () => {
-    // With the stagger off there is one phase: the newest bot, as before.
-    const off = makeRoom({ mode: 'ffa' });
-    join(off, 'Anna');
-    for (let i = 1; i < MAX_PLAYERS; i++) off.addBot('Robo', idleBrain);
-    off.removeBot(2);
-    off.addBot('Robo', idleBrain);
-    expect(off.botToEvict()).toBe(2);
-
-    const room = makeRoom({ stagger: true, mode: 'ffa' });
+  it('replaces the newest bot when the room is full', () => {
+    const room = makeRoom({ mode: 'ffa' });
     expect(join(room, 'Anna').slot).toBe(0);
     for (let i = 1; i < MAX_PLAYERS; i++) expect(room.addBot('Robo', idleBrain)).toBe(i);
     room.removeBot(2);
     expect(room.addBot('Robo', idleBrain)).toBe(2); // now the newest bot
-    // Full: the newest bot in the odd half, which has no people, before the newer slot 2.
-    expect(room.botToEvict()).toBe(15);
-    // Not full, so a bot leaves as bots.ts trims: the newest.
-    room.removeBot(4);
     expect(room.botToEvict()).toBe(2);
+    expect(join(room, 'Boris').slot).toBe(2);
     // A free slot comes before any bot's.
-    expect(join(room, 'Boris').slot).toBe(4);
-    expect(join(room, 'Cleo').slot).toBe(15);
-    expect(join(room, 'Dara').slot).toBe(13);
-    // Two people in each half: the newest bot again.
-    expect(room.botToEvict()).toBe(2);
-    expect(join(room, 'Eve').slot).toBe(2);
-    expect(room.humanCount()).toBe(5);
-    expect(room.botCount()).toBe(MAX_PLAYERS - 5);
+    room.removeBot(4);
+    expect(join(room, 'Cleo').slot).toBe(4);
+    expect(room.humanCount()).toBe(3);
+    expect(room.botCount()).toBe(MAX_PLAYERS - 3);
   });
 
-  it.each([true, false])(
-    'sends every event once and in order across joins, takeovers and seat changes (stagger %s)',
-    (stagger) => {
-      const room = makeRoom({ stagger });
-      // Every link the room sent to: its slot, the tick it was attached after, and the tick it was
-      // let go after (detach, takeover or leave).
-      interface Watched {
-        link: FakeLink;
-        slot: number;
-        from: number;
-        until: number;
-      }
-      const watched: Watched[] = [];
-      const current = new Map<number, Watched>();
-      const attach = (slot: number, link: FakeLink): void => {
-        const w = { link, slot, from: room.tick, until: Number.POSITIVE_INFINITY };
-        watched.push(w);
-        current.set(slot, w);
-      };
-      const letGo = (slot: number): void => {
-        const w = current.get(slot);
-        if (w) w.until = room.tick;
-        current.delete(slot);
-      };
-      const enter = (name: string): number => {
-        const j = join(room, name);
-        attach(j.slot, j.link);
-        return j.slot;
-      };
-      const takeOver = (slot: number): void => {
-        letGo(slot);
-        const link = new FakeLink();
-        room.reattach(slot, link, token());
-        attach(slot, link);
-      };
+  it('sends every event once and in order across joins, takeovers and seat changes', () => {
+    const room = makeRoom();
+    // Every link the room sent to: its slot, the tick it was attached after, and the tick it was
+    // let go after (detach, takeover or leave).
+    interface Watched {
+      link: FakeLink;
+      slot: number;
+      from: number;
+      until: number;
+    }
+    const watched: Watched[] = [];
+    const current = new Map<number, Watched>();
+    const attach = (slot: number, link: FakeLink): void => {
+      const w = { link, slot, from: room.tick, until: Number.POSITIVE_INFINITY };
+      watched.push(w);
+      current.set(slot, w);
+    };
+    const letGo = (slot: number): void => {
+      const w = current.get(slot);
+      if (w) w.until = room.tick;
+      current.delete(slot);
+    };
+    const enter = (name: string): number => {
+      const j = join(room, name);
+      attach(j.slot, j.link);
+      return j.slot;
+    };
+    const takeOver = (slot: number): void => {
+      letGo(slot);
+      const link = new FakeLink();
+      room.reattach(slot, link, token());
+      attach(slot, link);
+    };
 
-      const anna = enter('Anna');
-      const boris = enter('Boris');
-      let cleo = -1;
-      let bot = -1;
-      // The slots that came into play in each tick, lowest first: each is a RESPAWN for everyone
-      // linked.
-      const spawned = new Map<number, number[]>();
-      while (room.tick < 30) {
-        const next = room.tick + 1;
-        // A bot comes and goes every tick, so every tick has an event for everyone.
-        if (bot >= 0) room.removeBot(bot);
-        bot = room.addBot('Robo', idleBrain);
-        if (next === 5) cleo = enter('Cleo');
-        if (next === 9) takeOver(boris);
-        if (next === 13) {
-          letGo(anna);
-          room.detach(anna);
-        }
-        if (next === 16) takeOver(anna);
-        if (next === 19) {
-          letGo(cleo);
-          room.leave(cleo);
-          expect(enter('Dara')).toBe(3);
-          cleo = enter('Cleo');
-          expect(cleo).toBe(4); // the other half now, when staggered
-        }
-        const before: boolean[] = [];
-        for (let i = 0; i < MAX_PLAYERS; i++) before.push(room.inPlay(i));
-        room.step();
-        const now: number[] = [];
-        for (let i = 0; i < MAX_PLAYERS; i++) if (room.inPlay(i) && !before[i]) now.push(i);
-        spawned.set(room.tick, now);
+    const anna = enter('Anna');
+    const boris = enter('Boris');
+    let cleo = -1;
+    let bot = -1;
+    // The slots that came into play in each tick, lowest first: each is a RESPAWN for everyone
+    // linked.
+    const spawned = new Map<number, number[]>();
+    while (room.tick < 30) {
+      const next = room.tick + 1;
+      // A bot comes and goes every tick, so every tick has an event for everyone.
+      if (bot >= 0) room.removeBot(bot);
+      bot = room.addBot('Robo', idleBrain);
+      if (next === 5) cleo = enter('Cleo');
+      if (next === 9) takeOver(boris);
+      if (next === 13) {
+        letGo(anna);
+        room.detach(anna);
       }
-      expect(spawned.get(19)).toEqual([2, 3, 4]);
+      if (next === 16) takeOver(anna);
+      if (next === 19) {
+        letGo(cleo);
+        room.leave(cleo);
+        expect(enter('Dara')).toBe(3);
+        cleo = enter('Cleo');
+        expect(cleo).toBe(4);
+      }
+      const before: boolean[] = [];
+      for (let i = 0; i < MAX_PLAYERS; i++) before.push(room.inPlay(i));
+      room.step();
+      const now: number[] = [];
+      for (let i = 0; i < MAX_PLAYERS; i++) if (room.inPlay(i) && !before[i]) now.push(i);
+      spawned.set(room.tick, now);
+    }
+    expect(spawned.get(19)).toEqual([2, 3, 4]);
 
-      // Each link hears every event from the tick after it was attached, each in the first snapshot
-      // it gets after the event. Events queued after a link's last snapshot and before a detach,
-      // takeover or leave are dropped with it: a new link's welcome carries the state.
-      expect(watched).toHaveLength(7);
-      for (const w of watched) {
-        const label = `slot ${w.slot} from tick ${w.from}`;
-        const snaps = w.link.snapshots();
-        expect(snaps.length, label).toBeGreaterThan(1);
-        expect(snaps[0]?.teleport, label).toBe(true);
-        expect((snaps[0]?.tick ?? 0) - w.from, label).toBeLessThanOrEqual(SNAPSHOT_INTERVAL_TICKS);
-        let prev = w.from;
-        for (const s of snaps) {
-          const at = `${label}, snapshot ${s.tick}`;
-          expect(s.tick % SNAPSHOT_INTERVAL_TICKS, at).toBe(snapshotPhase(w.slot, stagger));
-          if (prev !== w.from) expect(s.tick - prev, at).toBe(SNAPSHOT_INTERVAL_TICKS);
-          expect(s.tick, at).toBeLessThanOrEqual(w.until);
-          const want: number[] = [];
-          for (let t = prev + 1; t <= s.tick; t++) want.push(...(spawned.get(t) ?? []));
-          expect(
-            s.events.every((e) => e.type === EventType.RESPAWN),
-            at,
-          ).toBe(true);
-          expect(
-            s.events.map((e) => e.target),
-            at,
-          ).toEqual(want);
-          prev = s.tick;
-        }
+    // Each link hears every event from the tick after it was attached, each in the first snapshot
+    // it gets after the event. Events queued after a link's last snapshot and before a detach,
+    // takeover or leave are dropped with it: a new link's welcome carries the state.
+    expect(watched).toHaveLength(7);
+    for (const w of watched) {
+      const label = `slot ${w.slot} from tick ${w.from}`;
+      const snaps = w.link.snapshots();
+      expect(snaps.length, label).toBeGreaterThan(1);
+      expect(snaps[0]?.teleport, label).toBe(true);
+      expect((snaps[0]?.tick ?? 0) - w.from, label).toBeLessThanOrEqual(SNAPSHOT_INTERVAL_TICKS);
+      let prev = w.from;
+      for (const s of snaps) {
+        const at = `${label}, snapshot ${s.tick}`;
+        expect(s.tick % SNAPSHOT_INTERVAL_TICKS, at).toBe(0);
+        if (prev !== w.from) expect(s.tick - prev, at).toBe(SNAPSHOT_INTERVAL_TICKS);
+        expect(s.tick, at).toBeLessThanOrEqual(w.until);
+        const want: number[] = [];
+        for (let t = prev + 1; t <= s.tick; t++) want.push(...(spawned.get(t) ?? []));
+        expect(
+          s.events.every((e) => e.type === EventType.RESPAWN),
+          at,
+        ).toBe(true);
+        expect(
+          s.events.map((e) => e.target),
+          at,
+        ).toEqual(want);
+        prev = s.tick;
       }
-    },
-  );
+    }
+  });
 });
 
 describe('Room: bots', () => {

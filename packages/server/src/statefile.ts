@@ -31,17 +31,19 @@ import {
   writeFileSync,
 } from 'node:fs';
 import { basename, dirname, join } from 'node:path';
-import { type MatchMode, type Team, TICK_RATE } from '@folktown/shared';
 import {
   isArenaId,
   isMatchMode,
   isResumeToken,
   isRoomCode,
   MAX_PLAYERS,
+  type MatchMode,
   type MatchPhase,
   NAME_MAX_LENGTH,
   NAME_MIN_LENGTH,
+  type Team,
 } from '@folktown/shared/net';
+import { TICK_RATE } from '@folktown/sim/saltline';
 import {
   SAVED_ROOMS_FORMAT,
   type SavedMatch,

@@ -1,4 +1,5 @@
-// Headless Chrome driven over DevTools: serves packages/client/dist, opens a pose, hands a session to fn.
+// Headless Chrome driven over DevTools: serves the game's build (packages/saltline/dist, or DIST
+// relative to the repo root), opens PAGE (default index.html) and hands a session to fn.
 import { spawn } from 'node:child_process';
 import { existsSync, mkdtempSync, readFileSync, rmSync } from 'node:fs';
 import { createServer } from 'node:http';
@@ -7,22 +8,16 @@ import { extname, join, normalize } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 const root = fileURLToPath(new URL('..', import.meta.url));
-const dist = join(root, process.env.DIST ?? 'packages/client/dist'); // DIST=packages/saltline/dist for Saltline
+const dist = join(root, process.env.DIST ?? 'packages/saltline/dist');
 const types = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css' };
-export const poses = JSON.parse(readFileSync(join(root, 'tools/poses.json'), 'utf8'));
-// Poses named mall-* are cameras over the Purdue Mall zone in play.html; the rest are the plaza test scene.
-export function usePose(name, pose) {
-  if (name.startsWith('mall-'))
-    process.env.PAGE = `play.html?zone=purdue-mall&cam=${pose.join(',')}`;
-  else delete process.env.PAGE;
-}
 export const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 
 export function requireDist() {
-  if (!existsSync(join(dist, 'index.html'))) throw new Error('client build missing');
+  if (!existsSync(join(dist, 'index.html'))) throw new Error(`no build in ${dist}`);
 }
 
-// PAGE=play.html?bots=7 opens that page as-is (no ?cam=) instead of index.html with the pose.
+// PAGE is a page of the build with its query (index.html?walk=1) or a full http:// URL. A pose
+// ([x, y, z, lookX, lookY, lookZ]) pins the camera with ?cam= when no PAGE is set.
 export async function withPage(pose, { uncapped }, fn) {
   const server = createServer((req, res) => {
     const raw = normalize(new URL(req.url, 'http://x').pathname).replace(/^(\.\.[/\\])+/, '');
@@ -41,7 +36,9 @@ export async function withPage(pose, { uncapped }, fn) {
     ? process.env.PAGE
     : process.env.PAGE
       ? base + process.env.PAGE
-      : `${base}?cam=${pose.join(',')}`;
+      : pose.length
+        ? `${base}?cam=${pose.join(',')}`
+        : base;
   const prof = mkdtempSync(join(tmpdir(), 'ft-'));
   const port = 9300 + Math.floor(Math.random() * 600);
   const chrome = spawn(

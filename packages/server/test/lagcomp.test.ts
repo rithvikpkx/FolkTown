@@ -13,7 +13,6 @@ import {
   LagComp,
   MAX_REWIND_TICKS,
   type PoseSource,
-  snapshotPhase,
 } from '../src/lagcomp.ts';
 
 interface FakeSeat extends PoseSource {
@@ -122,29 +121,8 @@ describe('LagComp', () => {
     expect((poseOf(out, 1, 1) as HitPose).x).toBeCloseTo(0.5, 12);
   });
 
-  it('blends an odd slot’s own snapshot ticks, which are the odd ones', () => {
-    expect([0, 1, 2, 14, 15].map((s) => snapshotPhase(s, true))).toEqual([0, 1, 0, 0, 1]);
-    const lc = new LagComp(true);
-    const seats = makeSeats(2);
-    // Slot 1 attacks slot 0. x: 0 at tick 101, 3 at tick 102 (never sent to slot 1), 2 at 103.
-    const xs: Record<number, number> = { 100: 0, 101: 0, 102: 3, 103: 2 };
-    run(lc, seats, 100, 103, (t) => {
-      seat(seats, 0).player.pos.x = xs[t] ?? 0;
-    });
-    const out = createPoseBuffer();
-    lc.rewind(102, 104, 1, -1, seats, out);
-    expect((poseOf(out, 1, 0) as HitPose).x).toBeCloseTo(1, 12);
-    // A quarter of the way from snapshot 101 to snapshot 103.
-    lc.rewind(101.5, 104, 1, -1, seats, out);
-    expect((poseOf(out, 1, 0) as HitPose).x).toBeCloseTo(0.5, 12);
-    lc.rewind(103, 104, 1, -1, seats, out);
-    expect((poseOf(out, 1, 0) as HitPose).x).toBeCloseTo(2, 12);
-  });
-
-  it('with the stagger off, blends the even ticks for every attacker, as before', () => {
-    expect([0, 1, 2, 14, 15].map((s) => snapshotPhase(s, false))).toEqual([0, 0, 0, 0, 0]);
+  it('blends the even ticks for an attacker in an odd slot too', () => {
     const lc = new LagComp();
-    expect(lc.stagger).toBe(false);
     const seats = makeSeats(2);
     // Slot 1 attacks slot 0. x: 0 at tick 100, 3 at tick 101 (never sent), 2 at tick 102.
     const xs: Record<number, number> = { 99: 0, 100: 0, 101: 3, 102: 2 };
@@ -241,31 +219,29 @@ describe('LagComp', () => {
     expect(lc.clampView(0, 150)).toBe(200 - LAG_RING_TICKS + 1);
   });
 
-  it("uses the attacker's own snapshot ticks while the ring is young", () => {
+  it('starts from the first snapshot tick held while the ring is young', () => {
     const seats = makeSeats(2);
     const out = createPoseBuffer();
     const move = (t: number) => {
       seat(seats, 0).player.pos.x = t;
     };
     // Slot 1 attacks slot 0 in a room that recorded only ticks 10 to 15, so the view is clamped
-    // to tick 10. With the stagger on, slot 1 drew the odd ticks: its first one, 11.
-    for (const stagger of [true, false]) {
-      const lc = new LagComp(stagger);
-      run(lc, seats, 10, 15, move);
-      expect(lc.rewind(0, 16, 1, -1, seats, out)).toBe(1);
-      expect((poseOf(out, 1, 0) as HitPose).x).toBe(stagger ? 11 : 10);
-    }
-    // With the stagger off everyone drew the even ticks, so a ring from tick 11 starts at 12.
-    const off = new LagComp(false);
-    run(off, seats, 11, 15, move);
-    off.rewind(0, 16, 1, -1, seats, out);
+    // to tick 10, a snapshot tick.
+    const lc = new LagComp();
+    run(lc, seats, 10, 15, move);
+    expect(lc.rewind(0, 16, 1, -1, seats, out)).toBe(1);
+    expect((poseOf(out, 1, 0) as HitPose).x).toBe(10);
+    // Everyone drew the even ticks, so a ring from tick 11 starts at 12.
+    const odd = new LagComp();
+    run(odd, seats, 11, 15, move);
+    odd.rewind(0, 16, 1, -1, seats, out);
     expect((poseOf(out, 1, 0) as HitPose).x).toBe(12);
 
-    // A ring holding only tick 10 has none of slot 1's ticks yet: tick 10 it is.
-    const young = new LagComp(true);
-    run(young, seats, 10, 10, move);
-    expect(young.rewind(0, 11, 1, -1, seats, out)).toBe(1);
-    expect((poseOf(out, 1, 0) as HitPose).x).toBe(10);
+    // A ring holding only tick 11 has no snapshot tick yet: tick 11 it is.
+    const young = new LagComp();
+    run(young, seats, 11, 11, move);
+    expect(young.rewind(0, 12, 1, -1, seats, out)).toBe(1);
+    expect((poseOf(out, 1, 0) as HitPose).x).toBe(11);
   });
 
   it('leaves out the attacker, empty seats and players out of play now', () => {

@@ -1,24 +1,58 @@
 # FolkTown
 
-A Purdue-themed first-person shooter in the browser, with the West Lafayette campus as the map.
+A Purdue-themed first-person shooter in the browser, with the West Lafayette campus as the map. It is built on Saltline (Three.js) and plays single-player or online, up to 16 players with Bots.
 
-`docs/` and `reference/` are the design and reference material. The game is built in this repository alongside them. Run `pnpm install`, then `pnpm dev`, `pnpm test`, `pnpm lint` or `pnpm build`.
+## Play
 
-## Read in this order
+- **https://folktown.vercel.app**: the latest release, deployed from `main`.
+- **https://folktown-git-dev-rithvikpkx-7614s-projects.vercel.app**: `dev`, where changes are tested before they reach `main`.
 
-1. [`docs/implementation-plan.md`](docs/implementation-plan.md): what is being built and how, stage by stage.
-2. [`docs/decisions.md`](docs/decisions.md): the decisions behind it.
-3. [`docs/tech-stack.md`](docs/tech-stack.md): the stack and hosting tiers.
-4. [`docs/campus-data-research.md`](docs/campus-data-research.md) and [`docs/campus-building-list.md`](docs/campus-building-list.md): the map data.
-5. [`docs/fidelity-findings.md`](docs/fidelity-findings.md): what the rendering prototype proved.
+Single-player starts from the title screen. **Online** connects to the game server at `wss://folktown.duckdns.org:8624`. From there you can use Quick Play, or share a Room by its code or an invite link.
 
-## Try the prototype
+| Key | Action |
+|---|---|
+| W A S D, mouse | Move, look |
+| Left / right mouse | Fire / aim |
+| R | Reload |
+| Q | Sidearm |
+| 3 | Hammer |
+| F | Melee |
+| B | Skin |
+| Space / Shift / C | Jump / sprint / crouch |
+| Tab | Scores |
+| M / T / Y | Map / fast travel / fly (single-player) |
+| Esc | Pause |
 
-Open [`reference/fidelity-test.html`](reference/fidelity-test.html) in Chrome. It needs an internet connection the first time to load Three.js.
+## Run it locally
 
-- `W A S D` move, `Shift` sprint, `Space` jump, click to fire, `Esc` to release the mouse.
-- `R` resolution, `H` shadows, `P` effects, `T` time of day.
+You need Node 24 and pnpm 12.18.0 (`npx -y pnpm@12.18.0` works without installing pnpm):
 
-To benchmark it: `node reference/bench.js 2`
+```sh
+pnpm install
+pnpm saltline    # the game, at http://localhost:5173 (add ?walk=1 for the campus walk)
+pnpm server      # optional: a local game server at ws://localhost:8787
+```
 
-Map data used by the game will come from OpenStreetMap contributors.
+To play against the local server, open `http://localhost:5173/?server=ws://localhost:8787`. `pnpm test` runs the tests and `pnpm -r typecheck` the type checks. Note that `pnpm dev` starts the old `packages/client` prototype, not the game.
+
+## Branches
+
+| Branch | What it is |
+|---|---|
+| `main` | Production: what https://folktown.vercel.app serves |
+| `dev` | Testing: merge here first and check its preview |
+| `v1-release` | The v1 base (tag `v1.0.0`); start new work from it |
+| `multiplayer`, `high-fidelity-alternate` | Atharv's and Ojas's working branches |
+| `mvp` | The original Saltline base, kept as it was |
+
+Work on a branch off `v1-release`, merge it into `dev`, test on dev's preview, then merge `dev` into `main`. Every push builds a Vercel deployment, and the free plan allows 100 a day, so push finished work together.
+
+## Docs
+
+- [`docs/build-status.md`](docs/build-status.md): where things stand. Start here.
+- [`docs/multiplayer.md`](docs/multiplayer.md): online play, the game server and deploying it.
+- [`docs/hifi-map.md`](docs/hifi-map.md) and [`docs/alt/HANDOFF.md`](docs/alt/HANDOFF.md): the campus map.
+- [`docs/known-gaps.md`](docs/known-gaps.md): known problems.
+- [`docs/implementation-plan.md`](docs/implementation-plan.md), [`docs/decisions.md`](docs/decisions.md) and [`docs/tech-stack.md`](docs/tech-stack.md): the plan, the decisions behind it and the stack.
+
+Map data from OpenStreetMap contributors.

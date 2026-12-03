@@ -164,3 +164,24 @@ All 10 team agents and their helpers were killed (coordinator bd9228d8 kill_all)
 ## RESUMED 2026-12-02 18:27
 
 Teams relaunched from .worktrees/.cache/RESUME-BRIEF.md (no /tmp, no ~/.gemini reads, max 1 helper, in-game shots). New ids: world c409f514-87e7-41f5-8566-fad1ecb06935, dorms-north b9a1fae7-f9cc-4929-a0b6-0c9328527c64, academic-core c5953c31-9075-47b7-b822-4b7317e4a3fb, academic-eng e3355ed0-1ffb-403e-a4fa-790392ab197e, athletics d539f017-c122-4625-adba-0f18f9adac89, dorms-w 50c754c5-e8a4-4b3a-a2d4-00b9d18ddb1e, dorms-sw 05135943-3ebe-44bc-a3d4-b4075fda8186, fields-corec 1f4b2d25-de3d-4b55-8e15-ffad8094e21c, airport 7375744b-31a4-4bed-a4b2-d48b85f6a7d8, context 609cb20c-51ae-4c6b-a12d-8e67dd3f7129.
+
+## STOPPED 2026-12-02 19:10 (owner: release merge into v1-release)
+
+Every team agent has been killed and no processes are running. `high-fidelity-alternate` is pushed and both checks pass. It includes everything that had passed review: the academic-core Wetherill/Knoy/Elliott R5, the Bell Tower granite and plaque, Hagle and Bechtel, Hull R4 and Rankin R3.
+
+Unmerged work on local `alt/*` branches. Each tip is either a blind "WIP: wrap-up snapshot" commit or clean. None of it has been reviewed or merged. Review it before merging when we resume:
+
+| Team | Tip | State |
+|---|---|---|
+| academic-core | 253cadb | WIP (started on the Knoy fixes) |
+| academic-eng | e917844 | WIP (Hagle glass, grass-on-pavement) |
+| airport | ce35fb9 | clean |
+| athletics | a606f04 | clean |
+| context | bffbddd | WIP |
+| dorms-north | a4d5167 | WIP (Union round) |
+| dorms-sw | fe46972 | WIP (pavers, autumn tree) |
+| dorms-w | 516a44d | WIP (Ag Mall critique) |
+| fields-corec | 56b835f | merged |
+| world | bf78839 | WIP (vex 1/1.5/2 comparison owed) |
+
+To resume, relaunch the teams fresh with `.worktrees/.cache/RESUME-BRIEF.md`. The open critiques per team are in the team notes `docs/alt/<team>.md` and in the coordinator log. Also still pending: the owner's choice of vex 2 versus 1.5, and the owner's approval of the exteriors before interiors start.

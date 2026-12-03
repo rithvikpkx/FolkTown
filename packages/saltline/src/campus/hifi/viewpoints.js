@@ -84,6 +84,7 @@ export function installViewpoints(G, hot, nav, { walk = false, onTravel, zone = 
   };
 
   function travel(id, quiet = false, opts = {}) {
+    if (G.net) { if (!quiet) toast('Fast travel is unavailable online'); return false; } // net: the server places players
     let v = find(id);
     if (!v) { console.warn('[viewpoints] unknown id', id); return false; }
     const p = G.player;
@@ -116,6 +117,8 @@ export function installViewpoints(G, hot, nav, { walk = false, onTravel, zone = 
   const onKey = (e) => {
     if (e.type !== 'keydown' || e.repeat || menu.isOpen()) return;
     const t = e.target; if (t && (t.tagName === 'INPUT' || t.tagName === 'TEXTAREA')) return;
+    // net: the travel menu leaves T alone online (campus/alt/travel-menu.js), so it lands here with [ and ]
+    if (G.net && (e.code === 'KeyT' || e.code === 'BracketRight' || e.code === 'BracketLeft')) { e.preventDefault(); e.stopImmediatePropagation(); toast('Fast travel is unavailable online'); return; } // net:
     if (e.code === 'BracketRight' || e.code === 'BracketLeft') {
       e.preventDefault(); e.stopImmediatePropagation();
       idx = (idx + (e.code === 'BracketRight' ? 1 : -1) + ring.length) % ring.length;

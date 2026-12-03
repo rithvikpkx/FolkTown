@@ -438,7 +438,7 @@ describe.skipIf(!realWorld)('server bots: campus bake', () => {
     expect(nav.expanded).toBe(0);
   });
 
-  it('joins the WALC atrium and the sunken court to the main component, not the PMU pocket', () => {
+  it('joins the WALC atrium and the Stewart rotunda to the main component, not the Bittinger field', () => {
     const { world, level } = realWorld as LoadedWorld;
     const grid = level.nav as BakeNav;
     const plain = new Nav(grid);
@@ -465,17 +465,17 @@ describe.skipIf(!realWorld)('server bots: campus bake', () => {
     const path = createNavPath();
     expect(plain.findPath(65, -29, 65, -15, path)).toBe(false);
     expect(nav.findPath(65, -29, 65, -15, path)).toBe(true);
-    // Union's sunken court, behind cuts two cells wide, joins too.
-    expect(plain.component(213, 249)).toBe(plain.mainComponent);
-    expect(plain.component(229, 249)).not.toBe(plain.mainComponent);
-    expect(nav.spawnable(229, 249)).toBe(true);
-    expect(plain.findPath(213, 249, 229, 249, path)).toBe(false);
-    expect(nav.findPath(213, 249, 229, 249, path)).toBe(true);
-    expect(nav.isWalkable(215, 249) && nav.isWalkable(217, 249)).toBe(true);
-    expect(plain.isWalkable(215, 249) || plain.isWalkable(217, 249)).toBe(false);
-    // The PMU pocket behind a low wall stays apart.
-    expect(nav.component(255, 261)).toBeGreaterThan(0);
-    expect(nav.spawnable(255, 261)).toBe(false);
+    // The HSSE Library rotunda in Stewart, behind its ring of columns (cuts two cells wide), joins too.
+    expect(plain.component(91, 249)).toBe(plain.mainComponent);
+    expect(plain.component(101, 249)).not.toBe(plain.mainComponent);
+    expect(nav.spawnable(101, 249)).toBe(true);
+    expect(plain.findPath(91, 249, 101, 249, path)).toBe(false);
+    expect(nav.findPath(91, 249, 101, 249, path)).toBe(true);
+    expect(nav.isWalkable(93, 249) && nav.isWalkable(95, 249)).toBe(true);
+    expect(plain.isWalkable(93, 249) || plain.isWalkable(95, 249)).toBe(false);
+    // Bittinger Stadium's walled-in softball field stays apart.
+    expect(nav.component(-2207, -983)).toBeGreaterThan(0);
+    expect(nav.spawnable(-2207, -983)).toBe(false);
     // The bridge into the atrium is open in the nav, not in the bake's grid.
     expect(nav.isWalkable(65, -25)).toBe(true);
     expect(plain.isWalkable(65, -25)).toBe(false);

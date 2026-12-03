@@ -2,7 +2,7 @@ import { existsSync } from 'node:fs';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { gzipSync } from 'node:zlib';
-import { createRayHit } from '@folktown/sim/saltline';
+import { BAKE_VERSION, createRayHit } from '@folktown/sim/saltline';
 import { afterEach, describe, expect, it } from 'vitest';
 import { buildCollisionWorld, CollisionWorldError, loadCollisionWorld } from '../src/world.ts';
 import {
@@ -48,7 +48,7 @@ describe('loadCollisionWorld', () => {
     const loaded = loadCollisionWorld(d.dir);
     expect(loaded.hash).toBe(d.bake.hash);
     expect(loaded.hash).toMatch(/^[0-9a-f]{64}$/);
-    expect(loaded.version).toBe(1);
+    expect(loaded.version).toBe(BAKE_VERSION);
     expect(loaded.counts.boxes).toBe(d.bake.data.boxes.length);
     expect(loaded.counts.arenas).toBe(3);
     expect(loaded.level.arenas.filter((a) => a.usable).map((a) => a.id)).toEqual(['quad', 'mall']);
@@ -122,9 +122,9 @@ describe('loadCollisionWorld', () => {
     expectError(track(writeBakeDir({ gz: bake.gz, metaText: '{nope' })).dir, /not valid JSON/);
     expectError(
       withMeta((m) => {
-        m.version = 2;
+        m.version = BAKE_VERSION + 1;
       }),
-      /bake version 2, this server reads 1/,
+      new RegExp(`bake version ${BAKE_VERSION + 1}, this server reads ${BAKE_VERSION}`),
     );
     expectError(
       withMeta((m) => {

@@ -18,6 +18,7 @@ import {
   type BakeLevel,
   type BakeNav,
   type BakeTerrain,
+  type BakeTerrainLevel,
   BOX_PRISM,
   bakeCounts,
   decodeBake,
@@ -27,7 +28,13 @@ import {
   TERRAIN_Q16,
   TERRAIN_SHUFFLE,
 } from '../../src/saltline/bake.ts';
-import { createWorld, gridGeometryFor, loadBake, worldFromBake } from '../../src/saltline/world.ts';
+import {
+  createWorld,
+  gridGeometryFor,
+  LeveledHeightfield,
+  loadBake,
+  worldFromBake,
+} from '../../src/saltline/world.ts';
 import { mirrorWorld } from './helpers/original-world.ts';
 import { bakeDataFrom, type OriginalNav, syntheticLevel } from './helpers/world-bake.ts';
 import {
@@ -62,6 +69,13 @@ const terrainOf = createTerrain as (
   meta: TerrainMeta,
   heights: Float32Array,
 ) => { flattenPoly(poly: number[][], y: number, blend?: number): void };
+
+/** campus/terrain.js createTerrain over coarser grids too (`opts.levels`, finest first). */
+const leveledTerrainOf = createTerrain as (
+  meta: BakeTerrainLevel & { blend?: number },
+  heights: Float32Array,
+  opts: { levels: { meta: BakeTerrainLevel; heights: Float32Array }[] },
+) => { heightAt(x: number, z: number): number };
 
 const ENCODINGS = [
   ['shuffle', TERRAIN_SHUFFLE],
@@ -239,6 +253,35 @@ function tinyBake(): BakeData {
   };
 }
 
+/**
+ * tinyBake with two coarser terrain grids under its 5×4 one, as the whole-campus map's 2 m grid
+ * sits in a 12 m ring: each grid has its own 16-bit range, the ring an off-grid node of its own,
+ * and the blend is odd.
+ */
+function leveledBake(): BakeData {
+  const d = tinyBake();
+  const grid = (
+    x0: number,
+    z0: number,
+    dx: number,
+    dz: number,
+    nx: number,
+    nz: number,
+    q16: { minY: number; maxY: number },
+    seed: number,
+  ): BakeTerrainLevel => {
+    const span = (q16.maxY - q16.minY) / 65535;
+    const heights = new Float32Array(nx * nz);
+    for (let i = 0; i < heights.length; i++)
+      heights[i] = q16.minY + ((i * 104729 + seed) % 65536) * span;
+    return { x0, z0, dx, dz, nx, nz, heights, q16: { ...q16 } };
+  };
+  const ring = grid(-16, -14, 5, 6, 7, 5, { minY: -20, maxY: 30 }, 777);
+  ring.heights[9] = 2.5;
+  const outer = grid(-40, -38, 20, 19, 5, 5, { minY: -40, maxY: 40 }, 4242);
+  return { ...d, terrain: { ...(d.terrain as BakeTerrain), levels: [ring, outer], blend: 2.5 } };
+}
+
 const ODD = [
   -0,
   5e-324,
@@ -388,9 +431,23 @@ function boxPlain(b: BakeBox): unknown {
   };
 }
 
+/** One terrain grid as plain values: its geometry, and its heights as their bit patterns. */
+function gridPlain(g: BakeTerrainLevel): unknown {
+  return {
+    x0: g.x0,
+    z0: g.z0,
+    dx: g.dx,
+    dz: g.dz,
+    nx: g.nx,
+    nz: g.nz,
+    heights: Array.from(bitsOf(g.heights)),
+  };
+}
+
 /**
  * A bake as plain values for toEqual, which compares numbers with Object.is (so -0 and NaN
- * count); terrain heights as their bit patterns. The q16 range is checked on its own.
+ * count); terrain heights as their bit patterns, and the blend only with coarser levels (which
+ * alone store it). The q16 ranges are checked on their own.
  */
 function plain(d: BakeData): unknown {
   const t = d.terrain;
@@ -407,13 +464,9 @@ function plain(d: BakeData): unknown {
     grid: { ...d.grid },
     boxes: d.boxes.map(boxPlain),
     terrain: t && {
-      x0: t.x0,
-      z0: t.z0,
-      dx: t.dx,
-      dz: t.dz,
-      nx: t.nx,
-      nz: t.nz,
-      heights: Array.from(bitsOf(t.heights)),
+      top: gridPlain(t),
+      levels: (t.levels ?? []).map(gridPlain),
+      blend: t.levels?.length ? t.blend : null,
     },
     level: level && {
       nav: nav ? { ...nav, blocked: Array.from(nav.blocked), zone: { ...nav.zone } } : null,
@@ -504,6 +557,54 @@ describe('bake format', () => {
     expect(encodingOf(encodeBake({ ...d, terrain: null }))).toBe(0);
   });
 
+  it('round-trips coarser terrain levels exactly in every terrain encoding', () => {
+    const d = leveledBake();
+    const t = d.terrain as BakeTerrain;
+    const levels = t.levels as BakeTerrainLevel[];
+    for (const [name, enc] of ENCODINGS) {
+      const bytes = encodeBake(d, { terrainEncoding: enc });
+      expect(view(bytes).getUint32(68, true), name).toBe(2);
+      const back = decodeBake(bytes);
+      expect(plain(back), name).toEqual(plain(d));
+      expect(back.terrain?.blend, name).toBe(2.5);
+      expect(back.terrain?.q16, name).toEqual(enc === TERRAIN_Q16 ? t.q16 : null);
+      expect(
+        back.terrain?.levels?.map((l) => l.q16),
+        name,
+      ).toEqual(levels.map((l) => (enc === TERRAIN_Q16 ? l.q16 : null)));
+      expect(sameBytes(encodeBake(back, { terrainEncoding: enc }), bytes), name).toBe(true);
+      // every grid's heights read through any view
+      const viewed = levels.map((l) => {
+        const big = new Float32Array(l.heights.length + 6);
+        big.set(l.heights, 3);
+        return { ...l, heights: big.subarray(3, 3 + l.heights.length) };
+      });
+      const v = { ...d, terrain: { ...t, levels: viewed } };
+      expect(sameBytes(encodeBake(v, { terrainEncoding: enc }), bytes), name).toBe(true);
+      // one grid stores neither levels nor the blend: the bytes of the grid alone
+      const one = encodeBake({ ...d, terrain: { ...t, levels: [] } }, { terrainEncoding: enc });
+      expect(view(one).getUint32(68, true), name).toBe(0);
+      expect(sameBytes(one, encodeBake(tinyBake(), { terrainEncoding: enc })), name).toBe(true);
+      expect(decodeBake(one).terrain?.blend, name).toBeUndefined();
+      expect(decodeBake(one).terrain?.levels, name).toEqual([]);
+    }
+  });
+
+  it('defaults to TERRAIN_Q16 only when every terrain grid has its 16-bit range', () => {
+    const d = leveledBake();
+    const t = d.terrain as BakeTerrain;
+    const [ring, outer] = t.levels as [BakeTerrainLevel, BakeTerrainLevel];
+    const q16 = encodeBake(d);
+    expect(encodingOf(q16)).toBe(TERRAIN_Q16);
+    expect(sameBytes(encodeBake(decodeBake(q16)), q16)).toBe(true);
+    const noOuter = { ...d, terrain: { ...t, levels: [ring, { ...outer, q16: null }] } };
+    expect(encodingOf(encodeBake(noOuter))).toBe(TERRAIN_DELTA);
+    expect(encodingOf(encodeBake({ ...d, terrain: { ...t, q16: null } }))).toBe(TERRAIN_DELTA);
+    expect(() => encodeBake(noOuter, { terrainEncoding: TERRAIN_Q16 })).toThrow(
+      'bake: TERRAIN_Q16 needs terrain.levels[1].q16',
+    );
+  });
+
   it('TERRAIN_Q16 codes terrain.js 16-bit heights without exceptions, wrap-arounds included', () => {
     const heights = pixelTerrain(PIXEL_META, 5);
     const bytes = encodeBake(terrainOnly(PIXEL_META, heights), { terrainEncoding: TERRAIN_Q16 });
@@ -586,6 +687,10 @@ describe('bake format', () => {
     expect(counts.prisms).toBeGreaterThan(5);
     expect(bakeCounts(data)).toEqual(counts);
     expect(bakeCounts(decodeBake(encodeBake(data)))).toEqual(counts);
+    // the nodes of every terrain grid
+    const leveled = leveledBake();
+    expect(bakeCounts(leveled).terrainNodes).toBe(5 * 4 + 7 * 5 + 5 * 5);
+    expect(bakeCounts(decodeBake(encodeBake(leveled)))).toEqual(bakeCounts(leveled));
   });
 });
 
@@ -598,8 +703,13 @@ describe('bake decoder on bad input', () => {
     );
     const magic = patched(bytes, (dv) => dv.setUint32(0, BAKE_MAGIC ^ 1, true));
     expect(() => decodeBake(magic)).toThrow('bake: not an FTCB file');
-    const version = patched(bytes, (dv) => dv.setUint32(4, 2, true));
-    expect(() => decodeBake(version)).toThrow('bake: version 2, expected 1');
+    const version = patched(bytes, (dv) => dv.setUint32(4, BAKE_VERSION + 1, true));
+    expect(() => decodeBake(version)).toThrow(
+      `bake: version ${BAKE_VERSION + 1}, expected ${BAKE_VERSION}`,
+    );
+    // a version 1 bake (one terrain grid; byte 68 reserved) is no longer read
+    const v1 = patched(bytes, (dv) => dv.setUint32(4, 1, true));
+    expect(() => decodeBake(v1)).toThrow(`bake: version 1, expected ${BAKE_VERSION}`);
     expect(() => decodeBake(patched(bytes, () => {}, 1))).toThrow('bake: 1 trailing bytes');
     const encoding = patched(bytes, (dv) => dv.setUint32(64, 7, true));
     expect(() => decodeBake(encoding)).toThrow('bake: unknown terrain encoding 7');
@@ -612,6 +722,14 @@ describe('bake decoder on bad input', () => {
       const huge = patched(bytes, (dv) => dv.setUint32(o, 0xffffffff, true));
       expect(decodeError(huge), `count at byte ${o}`).toMatch(/^Error: bake: /);
     }
+    // and the coarser terrain level count, with and without a terrain
+    const flat = encodeBake({ ...tinyBake(), terrain: null });
+    for (const b of [bytes, encodeBake(leveledBake()), flat]) {
+      const huge = patched(b, (dv) => dv.setUint32(68, 0xffffffff, true));
+      expect(decodeError(huge), 'level count').toMatch(/^Error: bake: /);
+    }
+    const orphan = patched(flat, (dv) => dv.setUint32(68, 1, true));
+    expect(() => decodeBake(orphan)).toThrow('bake: terrain levels without terrain');
   });
 
   it('rejects bad strings', () => {
@@ -681,13 +799,17 @@ describe('bake decoder on bad input', () => {
 
   it('rejects every truncation, in every terrain encoding', () => {
     const bad: string[] = [];
-    for (const [name, enc] of ENCODINGS) {
-      const bytes = encodeBake(tinyBake(), { terrainEncoding: enc });
-      for (let n = 0; n < bytes.length; n++) {
-        const err = decodeError(bytes.subarray(0, n));
-        if (!/^Error: bake: /.test(err)) bad.push(`${name} ${n}/${bytes.length}: ${err}`);
+    for (const [what, d] of [
+      ['one grid', tinyBake()],
+      ['coarser levels', leveledBake()],
+    ] as const)
+      for (const [name, enc] of ENCODINGS) {
+        const bytes = encodeBake(d, { terrainEncoding: enc });
+        for (let n = 0; n < bytes.length; n++) {
+          const err = decodeError(bytes.subarray(0, n));
+          if (!/^Error: bake: /.test(err)) bad.push(`${what} ${name} ${n}/${bytes.length}: ${err}`);
+        }
       }
-    }
     expect(bad.slice(0, 5)).toEqual([]);
   });
 
@@ -695,7 +817,7 @@ describe('bake decoder on bad input', () => {
     const rng = makeRng(77);
     const bad: string[] = [];
     let decoded = 0;
-    for (const d of [tinyBake(), oddBake()])
+    for (const d of [tinyBake(), oddBake(), leveledBake()])
       for (const [name, enc] of ENCODINGS) {
         const bytes = encodeBake(d, { terrainEncoding: enc });
         for (let k = 0; k < 1500; k++) {
@@ -733,6 +855,19 @@ describe('bake encoder', () => {
     expect(() =>
       encodeBake({ ...d, terrain: { ...t, q16: null } }, { terrainEncoding: TERRAIN_Q16 }),
     ).toThrow('bake: TERRAIN_Q16 needs terrain.q16');
+    // coarser levels: they need the blend, and each its own nx * nz heights
+    const lv = leveledBake();
+    const lt = lv.terrain as BakeTerrain;
+    const [ring, outer] = lt.levels as [BakeTerrainLevel, BakeTerrainLevel];
+    expect(() => encodeBake({ ...lv, terrain: { ...lt, blend: undefined } })).toThrow(
+      'bake: terrain levels need terrain.blend',
+    );
+    expect(() =>
+      encodeBake({ ...lv, terrain: { ...lt, levels: [{ ...ring, nz: ring.nz + 1 }, outer] } }),
+    ).toThrow('bake: terrain.levels[0] heights length mismatch');
+    expect(() =>
+      encodeBake({ ...lv, terrain: { ...lt, levels: [ring, { ...outer, nx: 4 }] } }),
+    ).toThrow('bake: terrain.levels[1] heights length mismatch');
     // strings: at most 0xffff UTF-8 bytes each, at most 0xffff of them
     const first = d.boxes[0] as BakeBox;
     const longest = '€'.repeat(21845); // 65535 bytes
@@ -761,6 +896,55 @@ describe('worlds loaded from a bake', () => {
       const orig = mirrorWorld(world);
       expectClean(probe(loaded, orig, 70 + enc, 4_000, TERRAIN), 20_000);
       expectClean(walk(loaded, orig, 80 + enc, 20, 300, TERRAIN), 1_000);
+    },
+  );
+
+  it.each(ENCODINGS)(
+    'a world from a bake with coarser terrain levels (%s) samples like createTerrain',
+    (_, enc) => {
+      const d = leveledBake();
+      const t = d.terrain as BakeTerrain;
+      const levels = t.levels as BakeTerrainLevel[];
+      const loaded = loadBake(encodeBake(d, { terrainEncoding: enc }));
+      const port = loaded.terrain;
+      if (!(port instanceof LeveledHeightfield)) throw new Error('not a LeveledHeightfield');
+      expect([port.levels.length, port.blend]).toEqual([3, 2.5]);
+      const orig = leveledTerrainOf(t, t.heights, {
+        levels: levels.map((l) => ({ meta: l, heights: l.heights })),
+      });
+      // the finer grids' edges and `blend` inside them, and the outer grid's edges
+      const xs = [-6, 8, -3.5, 5.5, -16, 14, -13.5, 11.5, -40, 40];
+      const zs = [-5, 4, -2.5, 1.5, -14, 10, -11.5, 7.5, -38, 38];
+      const rng = makeRng(60 + enc);
+      const bad: string[] = [];
+      let blended0 = 0;
+      let blended1 = 0;
+      const check = (x: number, z: number): void => {
+        const a = port.heightAt(x, z);
+        const b = orig.heightAt(x, z);
+        if (!Object.is(a, b)) bad.push(`heightAt(${x}, ${z}): ${a} vs ${b}`);
+        const e0 = port.levels[0]?.inset(x, z) as number;
+        const e1 = port.levels[1]?.inset(x, z) as number;
+        if (e0 > 0 && e0 < 2.5) blended0++;
+        else if (!(e0 > 0) && e1 > 0 && e1 < 2.5) blended1++;
+      };
+      for (let i = 0; i < 20_000; i++)
+        check(
+          rng.chance(0.2) ? rng.pick(xs) : rng.range(-50, 50),
+          rng.chance(0.2) ? rng.pick(zs) : rng.range(-45, 45),
+        );
+      for (const x of xs) for (const z of zs) check(x, z);
+      for (const [x, z] of [
+        [Number.NaN, 0],
+        [0, Number.NaN],
+        [Number.POSITIVE_INFINITY, Number.NEGATIVE_INFINITY],
+        [-1e9, 1e9],
+      ] as const)
+        check(x, z);
+      expect(bad.slice(0, 5)).toEqual([]);
+      // points blended from each finer grid into the next
+      expect(blended0).toBeGreaterThan(100);
+      expect(blended1).toBeGreaterThan(100);
     },
   );
 

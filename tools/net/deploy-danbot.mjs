@@ -43,6 +43,7 @@ import { basename, dirname, isAbsolute, join, posix, relative, resolve, sep } fr
 import { fileURLToPath } from 'node:url';
 import { parseArgs } from 'node:util';
 import { gunzipSync } from 'node:zlib';
+import { BAKE_VERSION } from '../../packages/sim/src/saltline/bake.ts';
 import {
   createPanelClient,
   DEFAULT_PANEL_URL,
@@ -561,9 +562,9 @@ export function checkCollisionFiles(dir) {
   } catch (e) {
     throw new DeployError(`${shortPath(jsonPath)} isn't valid JSON: ${e.message}`);
   }
-  if (meta?.format !== 'FTCB' || meta?.version !== 1) {
+  if (meta?.format !== 'FTCB' || meta?.version !== BAKE_VERSION) {
     throw new DeployError(
-      `${shortPath(jsonPath)} doesn't describe FTCB version 1 collision data ` +
+      `${shortPath(jsonPath)} doesn't describe FTCB version ${BAKE_VERSION} collision data ` +
         `(format ${meta?.format}, version ${meta?.version}). Bake again with pnpm net:bake.`,
     );
   }

@@ -12,7 +12,10 @@
 //   prisms      u32 coordinate count per prism (in box order), then all footprints as f64
 //   terrain     nx*nz nodes in the encoding named at header byte 64 (TERRAIN_*): Float32 bit
 //               patterns byte-shuffled (byte plane 0 of every node, then plane 1, …), optionally
-//               delta-coded first; or 16-bit height codes plus an exception table (TERRAIN_Q16)
+//               delta-coded first; or 16-bit height codes plus an exception table (TERRAIN_Q16).
+//               When the u32 at header byte 68 counts coarser terrain levels: the blend as f64,
+//               then per level its geometry (f64 x0, z0, dx, dz, u32 nx, nz) and its nodes in the
+//               same encoding
 //   nav         w*h blocked bits, LSB first
 //   spawns      x, z, yaw (NaN when the spawn has none) as f64, each
 //   arenas      u16 id, u16 label, u8 usable, then x, z, radius as f64 columns
@@ -20,7 +23,8 @@ import type { Vec3 } from './types.ts';
 
 /** 'FTCB' read as a little-endian u32. */
 export const BAKE_MAGIC = 0x42435446;
-export const BAKE_VERSION = 1;
+/** 2: coarser terrain levels (the whole-campus map's 2 m grid inside a 12 m ring). */
+export const BAKE_VERSION = 2;
 export const BAKE_HEADER_BYTES = 264;
 
 export const BOX_NO_NAV = 1;
@@ -68,20 +72,33 @@ export interface BakeBox {
   poly?: ArrayLike<number> | null;
 }
 
-export interface BakeTerrain {
+/** One regular terrain grid: node (i, j) is at (x0 + i * dx, z0 + j * dz). */
+export interface BakeTerrainLevel {
   x0: number;
   z0: number;
   dx: number;
   dz: number;
   nx: number;
   nz: number;
-  /** Row-major, nz rows of nx nodes: terrain.js `heights` after every flattening. */
+  /** Row-major, nz rows of nx nodes: terrain.js `grids[k].H` after every flattening. */
   heights: Float32Array;
   /**
    * The range the heights were decoded from (terrain.json minY/maxY), which TERRAIN_Q16 needs;
    * decodeBake sets it for TERRAIN_Q16 bakes and leaves it null otherwise.
    */
   q16?: BakeQ16 | null;
+}
+
+/**
+ * The terrain (campus/terrain.js createTerrain): its finest grid, and any coarser grids under it.
+ * Outside a finer grid the next coarser one answers, blended (smoothstep) into it over `blend`
+ * metres inside the finer grid's edge.
+ */
+export interface BakeTerrain extends BakeTerrainLevel {
+  /** The coarser grids, finest first (terrain.js `grids.slice(1)`); absent or empty for one grid. */
+  levels?: readonly BakeTerrainLevel[];
+  /** terrain.js `meta.blend || 60`; needed with coarser levels, ignored without them. */
+  blend?: number;
 }
 
 /** terrain.js decodeRG16: 16-bit code c is the height minY + c * (maxY - minY) / 65535. */
@@ -167,8 +184,16 @@ export interface BakeCounts {
 }
 
 export interface EncodeOptions {
-  /** A TERRAIN_* value; TERRAIN_Q16 when the terrain has a q16 range, else TERRAIN_DELTA. */
+  /**
+   * A TERRAIN_* value, for every terrain level; TERRAIN_Q16 when every level has a q16 range,
+   * else TERRAIN_DELTA.
+   */
   terrainEncoding?: number;
+}
+
+/** Every grid of a terrain, finest first. */
+function terrainGrids(t: BakeTerrain): BakeTerrainLevel[] {
+  return t.levels?.length ? [t, ...t.levels] : [t];
 }
 
 export function bakeCounts(data: BakeData): BakeCounts {
@@ -180,12 +205,14 @@ export function bakeCounts(data: BakeData): BakeCounts {
       polyCoords += b.poly.length;
     }
   }
+  let terrainNodes = 0;
+  if (data.terrain) for (const g of terrainGrids(data.terrain)) terrainNodes += g.nx * g.nz;
   return {
     boxes: data.boxes.length,
     prisms,
     polyCoords,
     strings: collectStrings(data).length,
-    terrainNodes: data.terrain ? data.terrain.nx * data.terrain.nz : 0,
+    terrainNodes,
     navCells: data.level?.nav ? data.level.nav.w * data.level.nav.h : 0,
     spawns: data.level ? data.level.spawns.length : 0,
     arenas: data.level ? data.level.arenas.length : 0,
@@ -275,10 +302,10 @@ function q16Predict(codes: Uint16Array, i: number, nx: number): number {
   return (codes[i - 1] as number) + (codes[i - nx] as number) - (codes[i - nx - 1] as number);
 }
 
-/** The TERRAIN_Q16 terrain section (layout at TERRAIN_Q16). */
-function encodeQ16(t: BakeTerrain, nodes: number): Uint8Array {
+/** The TERRAIN_Q16 node section of one grid (layout at TERRAIN_Q16); `what` names it in errors. */
+function encodeQ16(t: BakeTerrainLevel, nodes: number, what: string): Uint8Array {
   const range = t.q16;
-  if (!range) throw new Error('bake: TERRAIN_Q16 needs terrain.q16 (the 16-bit height range)');
+  if (!range) throw new Error(`bake: TERRAIN_Q16 needs ${what}.q16 (the 16-bit height range)`);
   const minY = range.minY;
   const span = (range.maxY - minY) / Q16_MAX;
   const heights = t.heights;
@@ -363,9 +390,69 @@ function decodeQ16(
   return { heights, range: { minY, maxY }, end };
 }
 
+/** One grid's node section in `encoding` (layout at TERRAIN_*); `what` names the grid in errors. */
+function encodeNodes(g: BakeTerrainLevel, encoding: number, what: string): Uint8Array {
+  const nodes = g.nx * g.nz;
+  if (g.heights.length !== nodes) throw new Error(`bake: ${what} heights length mismatch`);
+  if (encoding === TERRAIN_Q16) return encodeQ16(g, nodes, what);
+  const out = new Uint8Array(4 * nodes);
+  const bits = new Uint32Array(g.heights.buffer, g.heights.byteOffset, nodes);
+  let prev = 0;
+  for (let i = 0; i < nodes; i++) {
+    const cur = bits[i] as number;
+    const v = encoding === TERRAIN_DELTA ? (cur - prev) >>> 0 : cur;
+    prev = cur;
+    out[i] = v & 255;
+    out[nodes + i] = (v >>> 8) & 255;
+    out[2 * nodes + i] = (v >>> 16) & 255;
+    out[3 * nodes + i] = v >>> 24;
+  }
+  return out;
+}
+
+/** Reads one grid's node section at byte `o`; returns its heights, q16 range and end offset. */
+function decodeNodes(
+  bytes: Uint8Array,
+  dv: DataView,
+  o: number,
+  encoding: number,
+  nx: number,
+  nz: number,
+): { heights: Float32Array; q16: BakeQ16 | null; end: number } {
+  const nodes = nx * nz;
+  if (encoding === TERRAIN_Q16) {
+    const q = decodeQ16(bytes, dv, o, nx, nodes);
+    return { heights: q.heights, q16: q.range, end: q.end };
+  }
+  if (encoding !== TERRAIN_SHUFFLE && encoding !== TERRAIN_DELTA)
+    throw new Error(`bake: unknown terrain encoding ${encoding}`);
+  if (o + nodes * 4 > bytes.length) throw new Error('bake: truncated');
+  const heights = new Float32Array(nodes);
+  const bits = new Uint32Array(heights.buffer);
+  let prev = 0;
+  for (let i = 0; i < nodes; i++) {
+    const v =
+      ((bytes[o + i] as number) |
+        ((bytes[o + nodes + i] as number) << 8) |
+        ((bytes[o + 2 * nodes + i] as number) << 16) |
+        ((bytes[o + 3 * nodes + i] as number) << 24)) >>>
+      0;
+    prev = encoding === TERRAIN_DELTA ? (prev + v) >>> 0 : v;
+    bits[i] = prev;
+  }
+  return { heights, q16: null, end: o + nodes * 4 };
+}
+
+/** Bytes of a coarser terrain level's geometry: f64 x0, z0, dx, dz, u32 nx, nz. */
+const LEVEL_HEAD_BYTES = 40;
+
 /** Serialises a world description to FTCB bytes (deterministic: same data, same bytes). */
 export function encodeBake(data: BakeData, opts: EncodeOptions = {}): Uint8Array {
-  const terrainEncoding = opts.terrainEncoding ?? (data.terrain?.q16 ? TERRAIN_Q16 : TERRAIN_DELTA);
+  const t = data.terrain;
+  const grids = t ? terrainGrids(t) : [];
+  const terrainEncoding =
+    opts.terrainEncoding ??
+    (grids.length > 0 && grids.every((g) => g.q16) ? TERRAIN_Q16 : TERRAIN_DELTA);
   if (
     terrainEncoding !== TERRAIN_SHUFFLE &&
     terrainEncoding !== TERRAIN_DELTA &&
@@ -392,21 +479,25 @@ export function encodeBake(data: BakeData, opts: EncodeOptions = {}): Uint8Array
       nPrism++;
       nCoord += b.poly.length;
     }
-  const t = data.terrain;
-  const nodes = t ? t.nx * t.nz : 0;
-  if (t && t.heights.length !== nodes) throw new Error('bake: terrain heights length mismatch');
+  const levels = t?.levels ?? [];
   const level = data.level;
   const nav = level ? level.nav : null;
   const cells = nav ? nav.w * nav.h : 0;
   if (nav && nav.blocked.length !== cells) throw new Error('bake: nav blocked length mismatch');
   const spawns = level ? level.spawns : [];
   const arenas = level ? level.arenas : [];
-  const q16 = t && terrainEncoding === TERRAIN_Q16 ? encodeQ16(t, nodes) : null;
+  const blend = t?.blend;
+  if (levels.length > 0 && typeof blend !== 'number')
+    throw new Error('bake: terrain levels need terrain.blend');
+  const terrainSections = grids.map((g, k) =>
+    encodeNodes(g, terrainEncoding, k === 0 ? 'terrain' : `terrain.levels[${k - 1}]`),
+  );
 
   let size = BAKE_HEADER_BYTES;
   for (const e of encoded) size += 2 + e.length;
   size += nBox * (48 + 2 + 2 + 1) + nPrism * 4 + nCoord * 8;
-  size += q16 ? q16.length : nodes * 4;
+  for (const s of terrainSections) size += s.length;
+  if (levels.length > 0) size += 8 + LEVEL_HEAD_BYTES * levels.length;
   size += Math.ceil(cells / 8) + spawns.length * 24 + arenas.length * 29;
 
   const out = new Uint8Array(size);
@@ -435,7 +526,7 @@ export function encodeBake(data: BakeData, opts: EncodeOptions = {}): Uint8Array
   u32(56, data.grid.h);
   u32(60, data.groundSurface !== null ? (index.get(data.groundSurface) as number) : 0xffffffff);
   u32(64, t ? terrainEncoding : 0);
-  u32(68, 0);
+  u32(68, levels.length);
   const bmin = data.bounds.min;
   const bmax = data.bounds.max;
   f64(72, bmin.x);
@@ -504,22 +595,24 @@ export function encodeBake(data: BakeData, opts: EncodeOptions = {}): Uint8Array
         f64(o, b.poly[i] as number);
         o += 8;
       }
-  if (q16) {
-    out.set(q16, o);
-    o += q16.length;
-  } else if (t) {
-    const bits = new Uint32Array(t.heights.buffer, t.heights.byteOffset, nodes);
-    let prev = 0;
-    for (let i = 0; i < nodes; i++) {
-      const cur = bits[i] as number;
-      const v = terrainEncoding === TERRAIN_DELTA ? (cur - prev) >>> 0 : cur;
-      prev = cur;
-      out[o + i] = v & 255;
-      out[o + nodes + i] = (v >>> 8) & 255;
-      out[o + 2 * nodes + i] = (v >>> 16) & 255;
-      out[o + 3 * nodes + i] = v >>> 24;
+  for (let k = 0; k < terrainSections.length; k++) {
+    if (k === 1) {
+      f64(o, blend as number);
+      o += 8;
     }
-    o += 4 * nodes;
+    if (k > 0) {
+      const g = levels[k - 1] as BakeTerrainLevel;
+      f64(o, g.x0);
+      f64(o + 8, g.z0);
+      f64(o + 16, g.dx);
+      f64(o + 24, g.dz);
+      u32(o + 32, g.nx);
+      u32(o + 36, g.nz);
+      o += LEVEL_HEAD_BYTES;
+    }
+    const s = terrainSections[k] as Uint8Array;
+    out.set(s, o);
+    o += s.length;
   }
   if (nav) {
     const blocked = nav.blocked;
@@ -582,6 +675,9 @@ export function decodeBake(bytes: Uint8Array): BakeData {
   const grid: BakeGrid = { x0: f64(160), z0: f64(168), w: u32(52), h: u32(56) };
   const groundIdx = u32(60);
   const terrainEncoding = u32(64);
+  const nLevels = u32(68);
+  if (nLevels > 0 && !(flags & HAS_TERRAIN))
+    throw new Error('bake: terrain levels without terrain');
 
   let o = BAKE_HEADER_BYTES;
   const need = (n: number): void => {
@@ -646,34 +742,41 @@ export function decodeBake(bytes: Uint8Array): BakeData {
 
   let terrain: BakeTerrain | null = null;
   if (flags & HAS_TERRAIN) {
-    const nodes = tnx * tnz;
-    const x0 = f64(176);
-    const z0 = f64(184);
-    const dx = f64(192);
-    const dz = f64(200);
-    if (terrainEncoding === TERRAIN_Q16) {
-      const q = decodeQ16(bytes, dv, o, tnx, nodes);
-      o = q.end;
-      terrain = { x0, z0, dx, dz, nx: tnx, nz: tnz, heights: q.heights, q16: q.range };
-    } else {
-      if (terrainEncoding !== TERRAIN_SHUFFLE && terrainEncoding !== TERRAIN_DELTA)
-        throw new Error(`bake: unknown terrain encoding ${terrainEncoding}`);
-      need(nodes * 4);
-      const heights = new Float32Array(nodes);
-      const bits = new Uint32Array(heights.buffer);
-      let prev = 0;
-      for (let i = 0; i < nodes; i++) {
-        const v =
-          ((bytes[o + i] as number) |
-            ((bytes[o + nodes + i] as number) << 8) |
-            ((bytes[o + 2 * nodes + i] as number) << 16) |
-            ((bytes[o + 3 * nodes + i] as number) << 24)) >>>
-          0;
-        prev = terrainEncoding === TERRAIN_DELTA ? (prev + v) >>> 0 : v;
-        bits[i] = prev;
+    const top = decodeNodes(bytes, dv, o, terrainEncoding, tnx, tnz);
+    o = top.end;
+    const levels: BakeTerrainLevel[] = [];
+    terrain = {
+      x0: f64(176),
+      z0: f64(184),
+      dx: f64(192),
+      dz: f64(200),
+      nx: tnx,
+      nz: tnz,
+      heights: top.heights,
+      q16: top.q16,
+      levels,
+    };
+    if (nLevels > 0) {
+      need(8 + LEVEL_HEAD_BYTES * nLevels);
+      terrain.blend = f64(o);
+      o += 8;
+      for (let k = 0; k < nLevels; k++) {
+        need(LEVEL_HEAD_BYTES);
+        const nx = u32(o + 32);
+        const nz = u32(o + 36);
+        const g = decodeNodes(bytes, dv, o + LEVEL_HEAD_BYTES, terrainEncoding, nx, nz);
+        levels.push({
+          x0: f64(o),
+          z0: f64(o + 8),
+          dx: f64(o + 16),
+          dz: f64(o + 24),
+          nx,
+          nz,
+          heights: g.heights,
+          q16: g.q16,
+        });
+        o = g.end;
       }
-      o += nodes * 4;
-      terrain = { x0, z0, dx, dz, nx: tnx, nz: tnz, heights, q16: null };
     }
   }
 

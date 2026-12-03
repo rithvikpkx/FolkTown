@@ -25,6 +25,7 @@ import { parseEnv } from 'node:util';
 import { gzipSync } from 'node:zlib';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { DEFAULT_ORIGINS } from '../../packages/server/src/config.ts';
+import { BAKE_VERSION } from '../../packages/sim/src/saltline/bake.ts';
 import {
   allowedOrigins,
   awaitNewBuild,
@@ -102,7 +103,13 @@ function writeCollision(dir: string, meta: Record<string, unknown> = {}): void {
   const raw = Buffer.from('FTCB test collision data. '.repeat(64));
   writeFileSync(join(dir, 'collision.bin.gz'), gzipSync(raw));
   const sha256 = createHash('sha256').update(raw).digest('hex');
-  const json = { format: 'FTCB', version: 1, sha256, sizes: { raw: raw.length }, ...meta };
+  const json = {
+    format: 'FTCB',
+    version: BAKE_VERSION,
+    sha256,
+    sizes: { raw: raw.length },
+    ...meta,
+  };
   writeFileSync(join(dir, 'collision.json'), JSON.stringify(json));
 }
 
@@ -1119,7 +1126,9 @@ describe('helpers', () => {
     writeCollision(collisionDir, { sha256: '0'.repeat(64) });
     expect(() => checkCollisionFiles(collisionDir)).toThrow(/doesn't match collision\.json/);
     writeCollision(collisionDir, { format: 'GLB' });
-    expect(() => checkCollisionFiles(collisionDir)).toThrow(/FTCB version 1/);
+    expect(() => checkCollisionFiles(collisionDir)).toThrow(`FTCB version ${BAKE_VERSION}`);
+    writeCollision(collisionDir, { version: BAKE_VERSION - 1 });
+    expect(() => checkCollisionFiles(collisionDir)).toThrow(`version ${BAKE_VERSION - 1})`);
     expect(() => checkCollisionFiles(join(work, 'nowhere'))).toThrow(/pnpm net:bake/);
   });
 

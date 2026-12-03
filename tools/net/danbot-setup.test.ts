@@ -30,6 +30,7 @@ import {
   DEFAULT_PUBLIC_ROOM_RESERVE,
 } from '../../packages/server/src/rooms.ts';
 import { DEFAULT_STATE_FILE } from '../../packages/server/src/statefile.ts';
+import { BAKE_VERSION } from '../../packages/sim/src/saltline/bake.ts';
 import { parseEnvText, REPO_ROOT, upsertEnvFile } from './deploy-danbot.mjs';
 import { FAKE_API_KEY, startFakePanel, stubServerSource } from './helpers/fake-panel.mjs';
 
@@ -71,7 +72,7 @@ function writeCollision(dir: string): void {
   const raw = Buffer.from('FTCB test collision data. '.repeat(64));
   writeFileSync(join(dir, 'collision.bin.gz'), gzipSync(raw));
   const sha256 = createHash('sha256').update(raw).digest('hex');
-  const json = { format: 'FTCB', version: 1, sha256, sizes: { raw: raw.length } };
+  const json = { format: 'FTCB', version: BAKE_VERSION, sha256, sizes: { raw: raw.length } };
   writeFileSync(join(dir, 'collision.json'), JSON.stringify(json));
 }
 

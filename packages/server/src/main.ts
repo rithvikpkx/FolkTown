@@ -75,7 +75,7 @@ log.info(
 );
 
 // Rooms top themselves up with bots to BOT_FILL players while anyone holds a seat. Making the
-// factory builds the bots' nav (40–70 ms) now, before listening, not in a room's first tick.
+// factory builds the bots' nav (about 0.5 s) now, before listening, not in a room's first tick.
 const roomFactory = createRoomFactory({ world, fillBots });
 
 let server: RunningServer;

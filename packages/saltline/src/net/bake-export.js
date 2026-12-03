@@ -66,7 +66,8 @@ export function bakeRefusals(G, { Kn }) {
   if (!G.terrain || G.terrain.flat || !Kn.terrain)
     out.push('flat terrain (?flat=1 or load failure)');
   if (H.hot.failed.length) out.push(`hotspots failed: ${H.hot.failed.join(', ')}`);
-  if (H.hot.deferred?.length) out.push(`hotspots deferred: ${H.hot.deferred.map((d) => d.name).join(', ')}`);
+  if (H.hot.deferred?.length)
+    out.push(`hotspots deferred: ${H.hot.deferred.map((d) => d.name).join(', ')}`);
   if (typeof H.nav?._grid !== 'function') out.push('no nav grid');
   if (!Array.isArray(L.spawns) || !L.spawns.length) out.push('no spawn points');
   if (!H.arena?.list.length) out.push('no usable arena');
@@ -139,23 +140,26 @@ export function bakeData(G, { Kn, ARENAS }) {
         throw new Error('bake: groundSurfaceAt is not constant');
   }
 
-  const heights = T.heights;
-  if (!(heights instanceof Float32Array) || heights.length !== T.nx * T.nz)
-    throw new Error('bake: terrain heights are not nx*nz Float32 nodes');
+  // terrain.js grids, finest first: the campus grid, then any coarser ring under it (its
+  // createTerrain blends from one into the next near the finer one's edge)
+  const grids = T.grids?.length ? T.grids : [{ meta: T, H: T.heights }];
+  if (grids[0].H !== T.heights) throw new Error('bake: terrain.grids[0] is not terrain.heights');
   // terrain.js decodes every node from a 16-bit code over [minY, maxY]; with that range the bake
-  // stores unflattened nodes as codes (TERRAIN_Q16), less than half the size of raw Float32s
-  const q16 =
-    Number.isFinite(T.minY) && Number.isFinite(T.maxY) ? { minY: T.minY, maxY: T.maxY } : null;
-  const terrain = {
-    x0: T.x0,
-    z0: T.z0,
-    dx: T.dx,
-    dz: T.dz,
-    nx: T.nx,
-    nz: T.nz,
-    heights: heights.slice(),
-    q16,
-  };
+  // stores unflattened nodes as codes (TERRAIN_Q16), less than half the size of raw Float32s. A
+  // vertical exaggeration (terrain.js `exaggerate`, ?vex) moves every node off its code: no range
+  const vex = T.meta?.vex ?? 1;
+  const levels = grids.map(({ meta, H }, k) => {
+    if (!(H instanceof Float32Array) || H.length !== meta.nx * meta.nz)
+      throw new Error(`bake: terrain level ${k} heights are not nx*nz Float32 nodes`);
+    const range = k === 0 ? T : meta;
+    const q16 =
+      vex === 1 && Number.isFinite(range.minY) && Number.isFinite(range.maxY)
+        ? { minY: range.minY, maxY: range.maxY }
+        : null;
+    const { x0, z0, dx, dz, nx, nz } = k === 0 ? T : meta;
+    return { x0, z0, dx, dz, nx, nz, heights: H.slice(), q16 };
+  });
+  const terrain = { ...levels[0], levels: levels.slice(1), blend: T.meta?.blend || 60 };
 
   const g = H.nav._grid();
   const zone = { minX: b.min.x, minZ: b.min.z, maxX: b.max.x, maxZ: b.max.z };

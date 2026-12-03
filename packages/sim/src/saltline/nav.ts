@@ -11,22 +11,22 @@
  * - Randomness comes from the caller's `Rng`, drawn in the original's order.
  * - Queries don't allocate. The search arrays are sized to the grid once; the heap, the cell list
  *   and `NavPath` buffers grow when a query needs more room, then get reused.
- * - The grid's four-connected components are labelled once, when a `Nav` is made (4–8 ms on the
+ * - The grid's four-connected components are labelled once, when a `Nav` is made (70–85 ms on the
  *   campus grid). The search's eight-neighbour moves never cut corners, so it reaches exactly the
  *   start's component: a query whose ends lie in different components fails at once, with the
  *   original's answer, instead of searching all of the start's component first.
  * - Given the collision world (`navFor(world)`, or `new Nav(grid, world)`), construction first
  *   bridges islands. The bake blocks every cell under a building footprint or a tree, which cuts
- *   some places people walk into (the WALC atrium, Union's sunken court) off from the rest of the
- *   campus. A run of one or two blocked cells between an island and the main component (the
- *   largest) opens when a standing capsule, moved by the world's `moveCapsule` at walking speed,
- *   walks from the island through the run's cell centres into the main component and back again.
- *   `moveCapsule` meets every box between step height and standing height, so a walk that passes
- *   has standing headroom, and low walls and one-way drops fail it. Rounds repeat while cells
- *   open, so an island behind a joined island joins too; walled-in pockets stay apart.
- *   `spawnable` then tells whether a point can reach the rest of the map. The bridged cells live
- *   in a copy: the bake's grid is unchanged. Bridging the campus takes 40–70 ms, once per
- *   process and capsule: `navFor` shares one `Nav` per grid and capsule.
+ *   some places people walk into (the WALC atrium, the HSSE Library rotunda in Stewart) off from
+ *   the rest of the campus. A run of one or two blocked cells between an island and the main
+ *   component (the largest) opens when a standing capsule, moved by the world's `moveCapsule` at
+ *   walking speed, walks from the island through the run's cell centres into the main component
+ *   and back again. `moveCapsule` meets every box between step height and standing height, so a
+ *   walk that passes has standing headroom, and low walls and one-way drops fail it. Rounds
+ *   repeat while cells open, so an island behind a joined island joins too; walled-in pockets
+ *   stay apart. `spawnable` then tells whether a point can reach the rest of the map. The
+ *   bridged cells live in a copy: the bake's grid is unchanged. Bridging the campus takes about
+ *   0.5 s, once per process and capsule: `navFor` shares one `Nav` per grid and capsule.
  *
  * Differences from the original:
  * - points are plain x/z numbers (no three.js `Vector3`, no y);

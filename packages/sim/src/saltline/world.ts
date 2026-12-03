@@ -5,7 +5,7 @@
 // results. Queries write into reusable out-objects instead of allocating. The global `Kn`
 // (common.js:10) that the original reads becomes per-world fields. `Math.hypot` becomes `hypot2`,
 // which gives V8's two-argument result bit for bit on every engine.
-import type { BakeData, BakeLevel } from './bake.ts';
+import type { BakeData, BakeLevel, BakeTerrain } from './bake.ts';
 import { decodeBake } from './bake.ts';
 import type { Vec3 } from './types.ts';
 import { hypot2 } from './vec.ts';
@@ -112,8 +112,9 @@ export interface HeightfieldMeta {
 }
 
 /**
- * The campus terrain sampler (`createTerrain(meta, heights).heightAt`, campus/terrain.js:47):
- * bilinear over Float32 nodes, clamped at the edges. Same float operations as the original.
+ * One campus terrain grid (campus/terrain.js `gridLevel`, which is all a single-grid
+ * `createTerrain(meta, heights).heightAt` samples): bilinear over Float32 nodes, clamped at the
+ * edges. Same float operations as the original.
  */
 export class Heightfield implements TerrainSampler {
   readonly x0: number;
@@ -122,6 +123,9 @@ export class Heightfield implements TerrainSampler {
   readonly dz: number;
   readonly nx: number;
   readonly nz: number;
+  /** The far edges: the last node column's x and the last node row's z (terrain.js `x1`, `z1`). */
+  readonly x1: number;
+  readonly z1: number;
   readonly heights: Float32Array;
   private readonly idx: number;
   private readonly idz: number;
@@ -135,9 +139,16 @@ export class Heightfield implements TerrainSampler {
     this.dz = meta.dz;
     this.nx = meta.nx;
     this.nz = meta.nz;
+    this.x1 = meta.x0 + (meta.nx - 1) * meta.dx;
+    this.z1 = meta.z0 + (meta.nz - 1) * meta.dz;
     this.heights = heights;
     this.idx = 1 / meta.dx;
     this.idz = 1 / meta.dz;
+  }
+
+  /** Distance in metres from (x, z) to the grid's nearest edge, negative outside (`inset`). */
+  inset(x: number, z: number): number {
+    return Math.min(x - this.x0, this.x1 - x, z - this.z0, this.z1 - z);
   }
 
   heightAt(x: number, z: number): number {
@@ -165,6 +176,48 @@ export class Heightfield implements TerrainSampler {
     const b = h01 + (h11 - h01) * tx;
     return a + (b - a) * tz;
   }
+}
+
+/**
+ * The campus terrain sampler over several grids, finest first (`createTerrain(meta, heights,
+ * { levels }).heightAt`, campus/terrain.js): the finest grid containing the point answers, and
+ * within `blend` metres of its edge it fades (smoothstep) into the next coarser grid. Same
+ * comparisons and float operations as the original, NaN included.
+ */
+export class LeveledHeightfield implements TerrainSampler {
+  readonly levels: readonly Heightfield[];
+  readonly blend: number;
+
+  constructor(levels: readonly Heightfield[], blend: number) {
+    if (levels.length === 0) throw new Error('heightfield: no levels');
+    this.levels = levels;
+    this.blend = blend;
+  }
+
+  heightAt(x: number, z: number): number {
+    const lv = this.levels;
+    const blend = this.blend;
+    for (let i = 0; i < lv.length - 1; i++) {
+      const l = lv[i] as Heightfield;
+      const e = l.inset(x, z);
+      if (e <= 0) continue;
+      const h = l.heightAt(x, z);
+      if (e >= blend) return h;
+      const t = e / blend;
+      const w = t * t * (3 - 2 * t);
+      return (lv[i + 1] as Heightfield).heightAt(x, z) * (1 - w) + h * w;
+    }
+    return (lv[lv.length - 1] as Heightfield).heightAt(x, z);
+  }
+}
+
+/** The sampler a bake's terrain describes: one Heightfield, or a LeveledHeightfield over them. */
+export function terrainFromBake(t: BakeTerrain): TerrainSampler {
+  const top = new Heightfield(t, t.heights);
+  if (!t.levels?.length) return top;
+  const levels = [top, ...t.levels.map((l) => new Heightfield(l, l.heights))];
+  // terrain.js createTerrain: `meta.blend || 60`
+  return new LeveledHeightfield(levels, t.blend || 60);
 }
 
 interface BoxLike {
@@ -1057,7 +1110,7 @@ export function worldFromBake(bake: BakeData): World {
     groundY: bake.groundY,
     seaY: bake.seaY,
     quayX: bake.quayX,
-    terrain: t ? new Heightfield(t, t.heights) : null,
+    terrain: t ? terrainFromBake(t) : null,
     terrainMinY: bake.terrainMinY,
     terrainMaxY: bake.terrainMaxY,
     groundSurfaceAt: surface === null ? null : () => surface,

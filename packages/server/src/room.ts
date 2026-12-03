@@ -222,7 +222,7 @@ export interface RoomFactoryDeps {
 
 /**
  * Room.ts's `RoomFactory`, for `startServer`. Builds the world's bridged nav for the rooms'
- * capsule (sim nav.ts `navFor`: 40–70 ms on the campus) now, so no room pays for it in its
+ * capsule (sim nav.ts `navFor`: about 0.5 s on the campus) now, so no room pays for it in its
  * first spawn or bot think. Every room made here shares it.
  */
 export function createRoomFactory(deps: RoomFactoryDeps): RoomFactory {

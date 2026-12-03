@@ -408,38 +408,48 @@ export function diffBakes(a, b) {
   if (!ta !== !tb)
     out.push(`terrain: ${ta ? 'present' : 'absent'} vs ${tb ? 'present' : 'absent'}`);
   else if (ta) {
-    for (const k of ['x0', 'z0', 'dx', 'dz', 'nx', 'nz']) cmp(`terrain.${k}`, ta[k], tb[k]);
-    // the range is only stored by the q16 encoding: compare it when both bakes carry one
-    if (ta.q16 && tb.q16) {
-      cmp('terrain.q16.minY', ta.q16.minY, tb.q16.minY);
-      cmp('terrain.q16.maxY', ta.q16.maxY, tb.q16.maxY);
-    }
-    if (ta.heights.length === tb.heights.length) {
+    // one grid: the terrain itself, or one of its coarser levels
+    const grid = (what, ga, gb) => {
+      for (const k of ['x0', 'z0', 'dx', 'dz', 'nx', 'nz']) cmp(`${what}.${k}`, ga[k], gb[k]);
+      // the range is only stored by the q16 encoding: compare it when both bakes carry one
+      if (ga.q16 && gb.q16) {
+        cmp(`${what}.q16.minY`, ga.q16.minY, gb.q16.minY);
+        cmp(`${what}.q16.maxY`, ga.q16.maxY, gb.q16.maxY);
+      }
+      if (ga.heights.length !== gb.heights.length) return;
       let count = 0;
       let max = 0;
       let i0 = Infinity;
       let i1 = -Infinity;
       let j0 = Infinity;
       let j1 = -Infinity;
-      for (let k = 0; k < ta.heights.length; k++) {
-        if (Object.is(ta.heights[k], tb.heights[k])) continue;
+      for (let k = 0; k < ga.heights.length; k++) {
+        if (Object.is(ga.heights[k], gb.heights[k])) continue;
         count++;
-        max = Math.max(max, Math.abs(ta.heights[k] - tb.heights[k]));
-        const i = k % ta.nx;
-        const j = Math.floor(k / ta.nx);
+        max = Math.max(max, Math.abs(ga.heights[k] - gb.heights[k]));
+        const i = k % ga.nx;
+        const j = Math.floor(k / ga.nx);
         i0 = Math.min(i0, i);
         i1 = Math.max(i1, i);
         j0 = Math.min(j0, j);
         j1 = Math.max(j1, j);
       }
       if (count) {
-        const X = (i) => ta.x0 + i * ta.dx;
-        const Z = (j) => ta.z0 + j * ta.dz;
+        const X = (i) => ga.x0 + i * ga.dx;
+        const Z = (j) => ga.z0 + j * ga.dz;
         out.push(
-          `terrain: ${count} nodes differ (max ${max.toFixed(3)} m) within x ${X(i0)}..${X(i1)}, z ${Z(j0)}..${Z(j1)}`,
+          `${what}: ${count} nodes differ (max ${max.toFixed(3)} m) within x ${X(i0)}..${X(i1)}, z ${Z(j0)}..${Z(j1)}`,
         );
       }
-    }
+    };
+    grid('terrain', ta, tb);
+    const va = ta.levels ?? [];
+    const vb = tb.levels ?? [];
+    cmp('terrain.levels count', va.length, vb.length);
+    // the blend only means something (and is only stored) with coarser levels
+    if (va.length && vb.length) cmp('terrain.blend', ta.blend, tb.blend);
+    for (let k = 0; k < Math.min(va.length, vb.length); k++)
+      grid(`terrain.levels[${k}]`, va[k], vb[k]);
   }
 
   const la = a.level;
@@ -719,8 +729,11 @@ async function main(opts) {
     console.log(`session 2: ready in ${secs(s2.loadMs)}; identical bytes`);
   }
 
+  // q16 stores every terrain grid as codes over its range: only when every grid has one
+  const q16able =
+    data.terrain?.q16 != null && (data.terrain.levels ?? []).every((l) => l.q16 != null);
   const variants = Object.entries(ENCODINGS)
-    .filter(([name]) => name !== 'q16' || data.terrain?.q16)
+    .filter(([name]) => name !== 'q16' || q16able)
     .map(([name, e]) => {
       const raw = encodeBake(data, { terrainEncoding: e });
       return { name, raw, gz: gzipSync(raw, { level: 9 }) };

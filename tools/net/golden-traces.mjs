@@ -213,9 +213,16 @@ const SOURCES = [
     from: 'export var Hn = ',
     to: 'export var a0 = ',
   },
+  // the terrain sampler: one grid's bilinear heightAt and its inset (gridLevel), and createTerrain's
+  // heightAt over the grids (the finest that holds the point, blended into the next near its edge)
   {
     file: 'packages/saltline/src/campus/terrain.js',
-    from: 'function heightAt(x, z) {',
+    from: 'function gridLevel(',
+    to: 'function flatten(',
+  },
+  {
+    file: 'packages/saltline/src/campus/terrain.js',
+    from: 'export function createTerrain(',
     to: 'function normalAt(',
   },
 ];
@@ -906,7 +913,12 @@ function originalFromBake(bake) {
     groundY: bake.groundY,
     seaY: bake.seaY,
     quayX: bake.quayX,
-    terrain: t ? createTerrain(t, t.heights) : null,
+    // the bake's terrain carries terrain.js's `blend` (meta.blend) and its coarser grids
+    terrain: t
+      ? createTerrain(t, t.heights, {
+          levels: (t.levels ?? []).map((l) => ({ meta: l, heights: l.heights })),
+        })
+      : null,
     terrainMinY: bake.terrainMinY,
     terrainMaxY: bake.terrainMaxY,
   });

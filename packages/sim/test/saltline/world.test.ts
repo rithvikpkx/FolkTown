@@ -13,6 +13,7 @@ import {
   gridGeometryFor,
   Heightfield,
   inPoly,
+  LeveledHeightfield,
   type World,
 } from '../../src/saltline/world.ts';
 import { mirrorWorld, type OriginalWorld } from './helpers/original-world.ts';
@@ -82,6 +83,63 @@ describe('helpers', () => {
       [-1e9, 1e9],
     ] as const)
       expect(Object.is(port.heightAt(x, z), orig.heightAt(x, z))).toBe(true);
+  });
+
+  it('LeveledHeightfield samples exactly like createTerrain with coarser levels', () => {
+    const { meta, heights } = terrainSetup();
+    const grid = (
+      x0: number,
+      z0: number,
+      dx: number,
+      dz: number,
+      nx: number,
+      nz: number,
+      f: (x: number, z: number) => number,
+    ) => {
+      const h = new Float32Array(nx * nz);
+      for (let j = 0; j < nz; j++)
+        for (let i = 0; i < nx; i++) h[j * nx + i] = f(x0 + i * dx, z0 + j * dz);
+      return { meta: { x0, z0, dx, dz, nx, nz }, heights: h };
+    };
+    // a 12 m ring under the 3 m grid, as campus terrain.json has under its 2 m one, and a third
+    const ring = grid(-150, -120, 12, 12, 26, 21, (x, z) => 3 * Math.sin(x * 0.02) - z * 0.01);
+    const outer = grid(-400, -300, 50, 40, 17, 16, (x, z) => 8 * Math.sin((x + z) * 0.004) - 5);
+    const rng = makeRng(3);
+    for (const blend of [20, undefined]) {
+      const b = blend ?? 60; // terrain.js: meta.blend || 60
+      const port = new LeveledHeightfield(
+        [
+          new Heightfield(meta, heights),
+          new Heightfield(ring.meta, ring.heights),
+          new Heightfield(outer.meta, outer.heights),
+        ],
+        b,
+      );
+      const orig = createTerrain({ ...meta, blend }, heights, { levels: [ring, outer] });
+      const check = (x: number, z: number): void => {
+        if (!Object.is(port.heightAt(x, z), orig.heightAt(x, z)))
+          throw new Error(`blend ${blend}: heightAt(${x}, ${z})`);
+      };
+      // the finer grids' edges, and `blend` inside them
+      const xs = [-90, 90, -90 + b, 90 - b, -150, 150, -150 + b, 150 - b];
+      const zs = [-69, 69, -69 + b, 69 - b, -120, 120, -120 + b, 120 - b];
+      for (let i = 0; i < 50_000; i++) {
+        const k = rng.int(10);
+        const x = k === 0 ? rng.pick(xs) : k === 1 ? -150 + rng.int(28) * 12 : rng.range(-450, 450);
+        const z = k === 0 ? rng.pick(zs) : k === 2 ? -69 + rng.int(49) * 3 : rng.range(-350, 350);
+        check(x, z);
+      }
+      for (const x of xs) for (const z of [...zs, 0, 33.3]) check(x, z);
+      for (const [x, z] of [
+        [NaN, 0],
+        [0, NaN],
+        [Infinity, -Infinity],
+        [-1e9, 1e9],
+        [100, NaN],
+      ] as const)
+        check(x, z);
+    }
+    expect(() => new LeveledHeightfield([], 60)).toThrow('heightfield: no levels');
   });
 
   it('inPoly is the even-odd rule', () => {

@@ -1,0 +1,7 @@
+file | URL / origin | author | licence | shows | bytes
+01-sw-main-facade-dusk.jpg | Purdue campus tour / BIDC page (copied from reference/hifi-v2/exteriors/bechtel/) | Purdue University | needs-clearance | hero SW: S curtain wall, glass vestibule + charcoal portal, sunshade louvres, sign band, canted silver cornice | 415870
+02-sw-corner-entrance-2026.jpg | Google Street View still, 3rd St & N. Russell St, 2026-04 (via reference/hifi-v2) | Google | needs-clearance | SW corner daylight: silver panels, charcoal pier box, W1 curtain wall | 123377
+03-west-russell-st-service-2026.jpg | Google Street View still, N. Russell St, 2026-04 (via reference/hifi-v2) | Google | needs-clearance | west rainscreen with staggered slots, clerestory ribbon, NW brick block | 125017
+04-nw-loading-north-rear-2026.jpg | Google Street View still, N. Russell St, 2026-04 (via reference/hifi-v2) | Google | needs-clearance | N/NW brick block, horizontal-rib corrugated screen, duct, enclosure, bike racks | 117915
+05-se-3rd-st-east-end.jpg | Google Street View still, 3rd St, 2026 (via reference/hifi-v2) | Google | needs-clearance | SE brick return with tall 9-tier stair window, E slots, hydrant, blue light | 149188
+06-south-curtain-wall-detail.jpg | Google Street View still, 3rd St, 2026 (via reference/hifi-v2) | Google | needs-clearance | S storefront bays, sign letters, slatted light shelves at upper transoms | 151974

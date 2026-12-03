@@ -15,6 +15,7 @@ import {
   Kit, pbr, flat, parallaxGlass, lodRoot, cv, ctex, hasDOM, shrubCluster, bayTexture, inPoly, offsetRing,
 } from './lib/g3-southwest-kit.js';
 import { buildWalkTrees } from '../env/trees.js';
+import { liftLeaves } from './lib/alt-academic-core-leaflift.js';
 
 const ID = 'knoy', C = [252, -58], FAR = 250;
 const rect = (x0, z0, x1, z1) => [[x0, z0], [x1, z0], [x1, z1], [x0, z1]];
@@ -474,6 +475,7 @@ export async function build(G = {}, zone) {
     trees: treePts.map(([x, z, sp, scale]) => ({ x, z, y: 0, sp, scale })),
     species: { spruce: { crown: [2.4, 6.4, 2.6] } },
   });
+  liftLeaves(trees); // court trees seen against the sun read near-black on their shaded side
   group.add(trees);
   const pump = new Mesh(new BoxGeometry(0.01, 0.01, 0.01), new MeshBasicMaterial({ colorWrite: false, depthWrite: false }));
   pump.frustumCulled = false; pump.position.set(C[0], 0, C[1]);

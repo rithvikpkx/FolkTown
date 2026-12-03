@@ -18,6 +18,8 @@ Branch `alt/academic-eng`. The previous session stopped on 1 December 2026 when 
 | wang | 301932787 | at bar (6 rounds, buff brick canvas texture, `wang-ded-sbs.jpg`, `wang-cso1-sbs.jpg`, `wang-cso2-sbs.jpg`, aerial, far) | 20.8k / 30 | 178 / 8 | `academic-eng/wang.md`; brick body + entrance tower with barrel roof + glazed slot + silver tower with radome + NE barrel bay |
 | wang-fence | (none, adds to wang) | at bar (round 5 critique, in-game `wang-cso1-sbs.jpg`) | 14.8k / 2 | 1.2k / 2 | `academic-eng/wang.md`; terrain-aware post-and-chain median fence on Northwestern Ave, raised median curb |
 | armory | (hotspot) | at bar, exterior only (4 rounds: sash parallax glass + interior inset, tile roof both slopes, louvred monitor, tapestry brick, shade trees, iron fence, hedge, `armory-*-sbs.jpg`, aerial) | 30.0k / 41 (9.7k interior; trees instanced) | 72 / 9 | `academic-eng/armory.md`; drill-hall interior unchanged |
+| hagle | 960201468 | at bar (4 in-game rounds: camera, paver pattern, brick, blue drum glass, SE service apron, `hagle-nw-sbs.jpg`, `hagle-russell-sbs.jpg`, `hagle-west-sbs.jpg`, `hagle-se-sbs.jpg`, aerial, far) | 13.2k | 105 | `academic-eng/hagle.md`; drum + prow roof + 3rd St wing + banner block + triangle-paver intersection |
+| bechtel | 693623661 | at bar, exterior (4 in-game rounds: matte silver rainscreen, charcoal slots, reflective curtain wall, young street trees, sidewalks, shrub bed, `bechtel-main-sbs.jpg`, `bechtel-west-sbs.jpg`, `bechtel-east-sbs.jpg`, `bechtel-wall-sbs.jpg`, aerial) | 14.8k (incl. interior) | 90 | `academic-eng/bechtel.md`; walk-in makerspace interior unchanged |
 
 ## Checks done
 - Merged `high-fidelity-alternate` (e0e2fc4). The build, `node tools/saltline-check.mjs` and the `?walk=1` check all passed with 0 console errors.
@@ -62,3 +64,5 @@ Reference photographs are not shipped. They are only used for modelling and the 
 | wang | 4 | CSO Architects project photos and Purdue News Service photos (credit unknown) | 4 |
 | arms statue | 2 | Flickr David441491 BY-NC-ND 2.0 (see `academic-eng/arms-statue.md`) | both |
 | armory | 6 (+1 excluded: 06 is UW-Madison's Red Gym) | vaxomatic CC BY 2.0, artistmac CC BY-SA 2.0; Purdue newsroom/collections, courthouselover and BoilerMap all rights reserved (list in `reference/hifi/armory/SOURCES.md`) | 4 |
+| hagle | 9 | Browning Day project photos, Purdue Bands, Google Street View stills 2026, Purdue tour (list in `reference/alt/hagle/sources.txt`) | 9 |
+| bechtel | 6 | Purdue tour photo, Google Street View stills 2026 (`reference/alt/bechtel/sources.txt`) | 6 |

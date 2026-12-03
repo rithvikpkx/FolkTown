@@ -13,6 +13,7 @@ import { Kit, pbr, flat, parallaxGlass, offsetRing, lodRoot, cv, ctex, hasDOM, s
 import { MATS, PROTO } from '../env/furniture.js';
 import { leafMat, hedge, bush, bushRow } from './lib/alt-academic-core-brown-plants.js';
 import { buildWalkTrees } from '../env/trees.js';
+import { liftLeaves } from './lib/alt-academic-core-leaflift.js';
 import { tileBandRect, capRoll, spanishTileTexture } from './lib/alt-academic-core-tile.js';
 
 const ID = 'wetherill', FAR = 250;
@@ -688,6 +689,8 @@ export async function build(G = {}, zone) {
   const group = new Group(); group.name = ID; group.add(root);
   const TREES = [[58, 135.5, 'linden', 1.15], [106, 135.5, 'linden', 1.15], [39.5, 66, 'linden', 1.0], [39.5, 99, 'linden', 1.0], [39.5, 121, 'linden', 0.55]];
   const trees = buildWalkTrees({ trees: TREES.map(([x, z, sp, scale]) => ({ x, z, y: 0, sp, scale })) });
+  // the east linden, seen from the plaza against the noon sun, had a near-black shaded half (see lib/alt-academic-core-leaflift.js)
+  liftLeaves(trees);
   group.add(trees);
   const pump = new Mesh(new BoxGeometry(0.01, 0.01, 0.01), new MeshBasicMaterial({ colorWrite: false, depthWrite: false }));
   pump.frustumCulled = false; pump.position.set(C[0], 0, C[1]);

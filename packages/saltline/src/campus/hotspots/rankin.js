@@ -13,7 +13,8 @@
 import { kit, cv } from './lib/g5-farwest-kit.js';
 import { std, tex } from './lib/common.js';
 import * as SP from './lib/alt-fields-corec-sports.js';
-import { CanvasTexture, SRGBColorSpace } from 'three';
+import { leafMat } from './lib/alt-academic-core-brown-plants.js';
+import { CanvasTexture, SRGBColorSpace, DoubleSide } from 'three';
 
 const PO = (n) => ({ polygonOffset: true, polygonOffsetFactor: -n, polygonOffsetUnits: -n });
 const ST = 'hifi/alt-fields-corec-sports/';
@@ -58,6 +59,9 @@ const laneTex = () => canvasTex(2304, 256, (g) => {
   g.fillStyle = '#ffffff'; g.font = '700 230px "Helvetica Neue", Arial, sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle';
   for (let i = 0; i < 9; i++) g.fillText(String(i + 1), i * 256 + 128, 140);
 });
+// lane lines as a texture across the lane band (u 0 = kerb, 1 = outside of lane 9), 5 cm lines: round 2's 5 cm ribbons aliased into
+// white speckles beyond ~30 m; a mipmapped texture fades to a faint pink tint at distance instead
+const laneLineTex = () => canvasTex(2048, 4, (g, w, h) => { g.clearRect(0, 0, w, h); g.fillStyle = '#f4f4f0'; for (let k = 1; k <= NL; k++) { const u = (k / NL) * w, lw = (0.05 / (NL * LW)) * w; g.fillRect(Math.min(w - lw, u - lw / 2), 0, lw, h); } });
 // press-box fascia: black band, diagonal lead-in, white caps (fl-001)
 const fasciaTex = () => canvasTex(2048, 128, (g, w, h) => {
   g.clearRect(0, 0, w, h); g.fillStyle = '#151515'; g.beginPath(); g.moveTo(0, 0); g.lineTo(w, 0); g.lineTo(w, h); g.lineTo(150, h); g.closePath(); g.fill();
@@ -78,16 +82,21 @@ export async function build(G = {}) {
   const K = kit('rankin', {
     ...SP.sportsMats(),
     rgrass: nmap(std({ map: tex(ST + 'grass-c.jpg'), normalMap: tex(ST + 'grass-n.jpg', { srgb: false }), color: 0xb9cc98, roughness: 0.95, ...PO(1) }), 0.6),
-    tartan: nmap(std({ map: tex(ST + 'gravel-c.jpg'), normalMap: tex(ST + 'gravel-n.jpg', { srgb: false }), color: 0xc0604a, roughness: 0.9, ...PO(3) }), 0.35),
-    tartanD: nmap(std({ map: tex(ST + 'gravel-c.jpg'), normalMap: tex(ST + 'gravel-n.jpg', { srgb: false }), color: 0xb85a46, roughness: 0.9, ...PO(3) }), 0.35),
-    rconc: std({ map: tex('hifi/cordova/walk-c.jpg'), color: 0xd8d6d0, roughness: 0.95, ...PO(2) }),
+    // round 2: plain brick red with the grain only in the normal map (the tinted gravel map read dark brown with white flecks)
+    tartan: nmap(std({ normalMap: tex(ST + 'gravel-n.jpg', { srgb: false }), color: 0xb04c3b, roughness: 0.9, ...PO(3) }), 0.3), // round 3: darker brick red (fl-001 in sun; 0xc85a42 read salmon)
+    tartanD: nmap(std({ normalMap: tex(ST + 'gravel-n.jpg', { srgb: false }), color: 0xa84838, roughness: 0.9, ...PO(3) }), 0.3),
+    rconc: std({ map: tex('walk/concrete-albedo.jpg'), color: 0xf2f0ea, roughness: 0.95, ...PO(2) }), // light concrete (ortho)
     tline: std({ color: 0xf4f4f0, roughness: 0.75, ...PO(6) }),
     tblue: std({ color: 0x2f5fb5, roughness: 0.8, ...PO(6) }),
+    llines: std({ map: laneLineTex(), transparent: true, depthWrite: false, roughness: 0.75, side: DoubleSide, ...PO(6) }),
     lnum: std({ map: laneTex(), transparent: true, alphaTest: 0.4, roughness: 0.8, ...PO(6) }),
-    grate: std({ color: 0x6d6a66, roughness: 0.6, metalness: 0.5, ...PO(5) }),
+    grate: std({ color: 0xa39a8a, roughness: 0.6, metalness: 0.5, ...PO(5) }), // fl-001: dull tan-silver slot grate
+    rock: std({ map: tex(ST + 'gravel-c.jpg'), color: 0xe8e2d8, roughness: 1, ...PO(2) }), // pale river-rock strip in front of the deck (fl-003)
+    arbor: leafMat(0x9cb07e, { seed: 41 }), // columnar arborvitae foliage
+    kerb: std({ color: 0xe2e3e0, roughness: 0.35, metalness: 0.45 }), // fl-001: bright aluminium kerb
     sand: std({ color: 0xd8c49a, roughness: 1, ...PO(5) }),
     water: std({ color: 0x3d6f8f, roughness: 0.15, metalness: 0.2, ...PO(5) }),
-    ring: std({ map: tex('hifi/cordova/walk-c.jpg'), color: 0xc9c7c2, roughness: 0.9, ...PO(5) }),
+    ring: std({ map: tex('walk/concrete-albedo.jpg'), color: 0xeeece6, roughness: 0.9, ...PO(5) }), // pale sectors (ortho)
     pwhite: std({ color: 0xeeeeea, roughness: 0.6 }),
     pglass: std({ color: 0x1e2429, roughness: 0.15, metalness: 0.6 }),
     fascia: std({ map: fasciaTex(), transparent: true, alphaTest: 0.3, roughness: 0.6 }),
@@ -126,8 +135,9 @@ export async function build(G = {}) {
 
   // ================= lines =================
   const y = 0.065;
-  for (let k = 1; k <= NL; k++) SP.line(B.tline, oval(R0 + k * LW, 40), 0.05, y);
-  for (const [s0, s1] of ext) for (let k = 1; k <= NL; k++) SP.line(B.tline, [LL(s0, -R0 - k * LW), LL(s1, -R0 - k * LW)], 0.05, y);
+  { const oi = oval(R0, 40), oo = oval(R1, 40); let v = 0; // lane lines (texture band over the tartan)
+    for (let i = 0; i + 1 < oi.length; i++) { const dv = Math.hypot(oi[i + 1][0] - oi[i][0], oi[i + 1][1] - oi[i][1]) / 4; B.llines.q(P3(oi[i], y), P3(oo[i], y), P3(oo[i + 1], y), P3(oi[i + 1], y), 1, 1, [[0, v], [1, v], [1, v + dv], [0, v + dv]]); v += dv; }
+    for (const [s0, s1] of ext) B.llines.q(P3(LL(s0, -R0), y), P3(LL(s0, -R1), y), P3(LL(s1, -R1), y), P3(LL(s1, -R0), y), 1, 1, [[0, 0], [1, 0], [1, 1], [0, 1]]); }
   // finish line (west straight, s = -H) + 100 m / 110 m H starts + run-out end
   const across = (s, w = 0.05, buf = B.tline) => SP.line(buf, [LL(s, -R0), LL(s, -R1)], w, y);
   across(-H, 0.08); across(H); across(H + 10); across(-H + 10 * 0 - 0.5, 0.03);
@@ -148,7 +158,7 @@ export async function build(G = {}) {
   }
   for (let k = 1; k <= NL; k++) { const ta = R0 + (k - 1) * LW, tb = ta + LW; for (const s of [-20, 10]) SP.line(B.tblue, [LL(s, ta), LL(s, tb)], 0.05, y); for (const s of [20, -10]) SP.line(B.tblue, [LL(s, -ta), LL(s, -tb)], 0.05, y); }
   // raised aluminium kerb (5 cm) + drain grate on the inside along the D's (fl-001)
-  SP.wallLine(K, B.alu, o0, 0.05, 0.11, { t: 0.06 });
+  SP.wallLine(K, B.kerb, o0, 0.05, 0.11, { t: 0.06 });
   { const gi = oval(R0 - 0.35, 32), go = oval(R0 - 0.08, 32); SP.band(B.grate, go, gi, 0.05, 1); }
 
   // ================= field events =================
@@ -193,7 +203,7 @@ export async function build(G = {}) {
 
   // ================= stands =================
   const stand = (front, rows, opt = {}) => {
-    const back = away(front), T = SP.tiers(K, front, back, rows, { d: 0.8, rise: 0.33, y0: 0.45, buf: B.alu, riserBuf: B.galv, under: 'open', ground: 0, legs: 2.5, farBuf: 'alu', ends: false, ...opt });
+    const back = away(front), T = SP.tiers(K, front, back, rows, { d: 0.8, rise: 0.33, y0: 0.45, buf: B.alu, riserBuf: B.alu, under: 'open', ground: 0, legs: 2.5, farBuf: 'alu', ends: false, ...opt });
     SP.benches(K, T, { seatH: 0.42 });
     // back rail + end rails (aluminium pipe)
     const bp = T.backPts, yt = T.top + 0.33;
@@ -208,6 +218,8 @@ export async function build(G = {}) {
   stand([[-688.6, -305], [-688.2, -284]], 5);
   stand([[-690.5, -428], [-689.6, -411]], 5);
 
+  // pale river-rock strip between the track's concrete band and the deck / west stands (fl-003)
+  { const r = [[-775.7, -381], [-773.75, -381], [-773.75, -279], [-775.7, -279]]; SP.fill(B.rock, r, 0.04, 0.6); }
   // ================= press box (west side, over the finish) =================
   { const x0 = -782, x1 = -777, z0 = -297, z1 = -282, yb = 3.3, yt = 6.3;
     // spectator deck: black front wall, white rails, slab
@@ -275,9 +287,19 @@ export async function build(G = {}) {
     solids.push({ poly: [[m[0] - 0.4, m[1] - 0.4], [m[0] + 0.4, m[1] - 0.4], [m[0] + 0.4, m[1] + 0.4], [m[0] - 0.4, m[1] + 0.4]], topY: 3.4 }); }
   SP.lightTower(K, -786, -247.5, 21, -735, -300, { rows: 2, cols: 3 });
 
+  // tall columnar arborvitae beside the press box (fl-000, fl-001: ~8 m, ~2 m wide, dense dark green): a lumpy 12-sided spindle
+  // (round 2's narrowed library spruce still read as a 5 m wide fir)
+  for (const [ax, az, sc] of [[-781.5, -276.5, 1.0], [-783.5, -273.0, 0.88], [-779.6, -277.8, 0.8]]) {
+    const prof = [[0.25, 0.0], [0.85, 0.5], [1.05, 1.6], [1.1, 3.0], [0.98, 4.6], [0.72, 6.1], [0.4, 7.3], [0.06, 8.3]].map(([r, h]) => [r * sc, h * sc]);
+    for (let i = 0; i + 1 < prof.length; i++) { const [r0, y0] = prof[i], [r1, y1] = prof[i + 1]; K.cyl(B.arbor, ax, az, r0, y0, y1, 12, r1); }
+    K.cyl(B.arbor, ax, az, 0.06 * sc, 8.3 * sc, 8.31 * sc, 6, 0.0); K.cyl(F.arbor, ax, az, 0.9 * sc, 0, 8.3 * sc, 6, 0.1); }
   const ws = solids.map((q) => ({ poly: q.poly, baseY: baseY + (q.baseY ?? 0), topY: baseY + q.topY }));
-  const out = K.finish({ solids: ws, centre: [C[0], C[1]], trees: [], stats: {} });
+  // trees (round 2): the tall columnar arborvitae beside the press box (fl-000, fl-001; spruce form, narrowed) and the NW corner trees (ortho)
+  const trees = [[-784, -446, 'oak', 1.2], [-773, -447.5, 'linden', 1.05], [-762, -447, 'maple', 0.95], [-788, -436, 'oak', 1.1]];
+  const out = K.finish({ solids: ws, centre: [C[0], C[1]], trees, stats: {}, species: { spruce: { crown: [0.85, 4.6, 0.85], cy: 4.9, cr: 0.55, clusters: 24 } } });
   out.group.position.y = baseY;
   const vx = -772, vz = -292, view = { x: vx, z: vz, yaw: Math.atan2(-(C[0] - vx), -(C[1] - vz)) };
-  return { ...out, terrainAware: true, replaces: ['way/1034030154', 'way/1095755980'], clear: [SITE], view };
+  // team world: no near-camera grass tufts on the tartan, concrete and pads (they speckled the track white); the whole oval incl. infield
+  const noGrass = [oC.slice(0, -1), ...ext.map(([s0, s1]) => [LL(s0, -R1 - 1.3), LL(s1, -R1 - 1.3), LL(s1, -R0), LL(s0, -R0)]), [[-735, -262], [-702, -262], [-702, -243], [-735, -244.5]], ...SHOT.map((o) => o.ring), HAMMER, ...STEEPLE, [[-775.7, -381], [-773.75, -381], [-773.75, -279], [-775.7, -279]]];
+  return { ...out, terrainAware: true, replaces: ['way/1034030154', 'way/1095755980'], clear: [SITE], noGrass, view };
 }

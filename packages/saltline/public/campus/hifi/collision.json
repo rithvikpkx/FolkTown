@@ -1,0 +1,20 @@
+{
+  "format": "FTCB",
+  "version": 2,
+  "sha256": "7c47083164692eefd5898259cbcb99c2c43620ce363a6ff4b4ad5654e2207994",
+  "terrainEncoding": "delta",
+  "counts": {
+    "boxes": 16341,
+    "prisms": 10842,
+    "polyCoords": 121210,
+    "strings": 29,
+    "terrainNodes": 4569245,
+    "navCells": 5550625,
+    "spawns": 1,
+    "arenas": 11
+  },
+  "sizes": {
+    "raw": 20850930,
+    "gz": 11073843
+  }
+}

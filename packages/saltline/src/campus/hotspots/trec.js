@@ -77,6 +77,8 @@ export async function build() {
   const res = K.bar(PTS, W, EAVE, RIDGE, { wallFn, roof: 'roofw', soffit: 'trim', gableBuf: 'panel', su: PS[0], sv: PS[1], ov: 0.35, gov: 0.3, rsu: 1 / 2.4, rsv: 0.5 });
   // gable: louvre high in the south end (drone photo: small light rectangle under the ridge)
   for (const e of res.ends) { const f = e.f; K.blk(B.trim, f, f.L / 2 - 1.4, 11.3, f.L / 2 + 1.4, 12.3, 0, 0.06); for (let y = 11.4; y < 12.25; y += 0.14) K.blk(B.dark, f, f.L / 2 - 1.3, y, f.L / 2 + 1.3, y + 0.05, 0.02, 0.08); }
+  // far LOD: gable triangles (both windings), the bar's far shell leaves the gables open
+  for (const e of res.ends) { const f = e.f, p = f.P(0, EAVE, 0), q = f.P(f.L, EAVE, 0), r = f.P(f.L / 2, RIDGE, 0); F.panel.tri(p, q, r, [0, 0], [1, 0], [0.5, 1]); F.panel.tri(q, p, r, [1, 0], [0, 0], [0.5, 1]); }
   // eave gutters + ridge cap
   { const hw = W / 2 + 0.35, yo = res.yo;
     for (const sd of [1, -1]) { const a = res.off(0, sd, hw), b = res.off(1, sd, hw), t = [b[0] - a[0], b[1] - a[1]], l = Math.hypot(...t), u = [t[0] / l, t[1] / l];

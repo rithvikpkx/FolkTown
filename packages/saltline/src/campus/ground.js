@@ -463,6 +463,7 @@ export function buildGround(zone, mats, opts = {}) {
   if (F) Object.assign(u, { uFar: { value: F.texture }, uFB: { value: new Vector4(F.xMin, F.zMin, F.w, F.h) } }); // far-field photo albedo (walk): canopy-free mosaic of the whole region
   if (o) { u.uOrtho = { value: o.texture }; u.uOB = { value: new Vector4(o.xMin, o.zMin, o.w, o.h) }; u.uONear = { value: o.near ?? 7 }; }
   const T = opts.terrain, TR = !!(T && !T.flat); // terrain-following grid + slope-aware detail normals
+  const LX = Math.max(1, 1.8 / (T?.meta?.vex || 1)).toFixed(2); // light-only slope exaggeration left after the terrain's vex
   const LU = !!zone.ring; // big zones: landuse mask over the ring, chunked terrain
   if (LU) { const lm = getLanduse(zone); Object.assign(u, { uLand: { value: lm.texture }, uLO: { value: lm.origin }, uLS: { value: lm.size } }); }
   const mat = new MeshStandardMaterial({ color: 0xffffff, roughness: 1, metalness: 0 });
@@ -520,6 +521,13 @@ export function buildGround(zone, mats, opts = {}) {
           ga = mix(ga, vec3(0.80, 0.72, 0.54) * (0.9 + 0.2 * n3), sand);
           road = max(road, pav * (1.0 - inM));
         }` : ''}
+        ${TR ? `{ // steep paved faces: a carved pad or plaza edge on the 2 m grid can be a 15-40 degree face, and no real walk is steeper
+          // than ~10. Pavers stretched up such a ramp read as a sand dune, so walk/plaza paving gives way to a darker grass embankment
+          // from ~12 degrees (asphalt is left alone: pad aprons and drives keep their pavement)
+          float sl = length(normalize(vWN).xz);
+          float emb = smoothstep(0.2, 0.32, sl);
+          ga *= mix(1.0, 0.85, emb * path); path *= 1.0 - emb;
+        }` : ''}
         vec3 alb = mix(mix(ga, pa, path), aa, road);
         vec3 nn = mix(mix(gnn, pnn, path), ann, road);
         float rgh = mix(mix(gr, pr, path), ar_, road);
@@ -574,8 +582,9 @@ export function buildGround(zone, mats, opts = {}) {
           alb = mix(alb, alb * vec3(1.1, 1.04, 0.8), crs * lwn * 0.55); }` : ''}
         gRough = clamp(rgh, 0.35, 1.0);
         ${TR ? `{ // tilt the detail normal onto the terrain slope (tangent frame from the geometric world normal); the slope is
-          // exaggerated x1.8 for the light so a 5 % street grade or Slayter's 10 degrees reads in the shading from eye level
-          vec3 up = normalize(vWN); up = normalize(vec3(up.x * 1.8, up.y, up.z * 1.8)); vec3 tx = normalize(vec3(up.y, -up.x, 0.0)); vec3 bz = normalize(cross(tx, up));
+          // exaggerated for the light so a 5 % street grade or Slayter's 10 degrees reads in the shading from eye level: x1.8 in
+          // total with the terrain's vertical exaggeration (x1.2 on top of the default vex 1.5, x1.8 at ?vex=1)
+          vec3 up = normalize(vWN); up = normalize(vec3(up.x * ${LX}, up.y, up.z * ${LX})); vec3 tx = normalize(vec3(up.y, -up.x, 0.0)); vec3 bz = normalize(cross(tx, up));
           gWN = normalize(tx * nn.x * 0.9 + up + bz * (-nn.y * 0.9)); }` : 'gWN = normalize(vec3(nn.x * 0.9, 1.0, -nn.y * 0.9));'}
         diffuseColor.rgb *= alb;
       `)
@@ -583,7 +592,7 @@ export function buildGround(zone, mats, opts = {}) {
       .replace('#include <roughnessmap_fragment>', 'float roughnessFactor = gRough;')
       .replace('#include <normal_fragment_maps>', '#include <normal_fragment_maps>\n  normal = normalize((viewMatrix * vec4(gWN, 0.0)).xyz);');
   };
-  mat.customProgramCacheKey = () => 'campus_ground_v4' + (o ? 'o' : '') + (F ? 'f' : '') + (X ? 'x' : '') + (TR ? 't' : '') + (LU ? 'l' : '') + (opts.paveName ?? '');
+  mat.customProgramCacheKey = () => 'campus_ground_v5' + (o ? 'o' : '') + (F ? 'f' : '') + (X ? 'x' : '') + (TR ? 't' + LX : '') + (LU ? 'l' : '') + (opts.paveName ?? '');
 
   if (TR && LU) {
     const g = chunkedTerrainGround(T, zone.ring, mat);

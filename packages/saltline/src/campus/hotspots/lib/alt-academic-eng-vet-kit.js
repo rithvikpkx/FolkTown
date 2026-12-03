@@ -42,17 +42,17 @@ export function lift(B, dy, fn) {
 }
 
 // ---------------------------------------------------------------- materials (shared, built once)
-function paverTex() { // red clay pavers, herringbone, tile 1.2 m
-  return canvasTex(512, 512, (g, w, h) => {
-    const R = rng(77); g.fillStyle = '#6e5a4c'; g.fillRect(0, 0, w, h);
-    const u = w / 12; // 0.1 m
-    for (let j = -12; j < 24; j++) for (let i = -12; i < 24; i++) {
-      const x = (i - j) * 2 * u, y = (i + j) * u * 1 + 0;
-      for (const [dx, dy, bw, bh] of [[0, 0, 2 * u, u], [2 * u, -u, u, 2 * u]]) {
-        const q = R(), c = [150 + q * 40, 64 + q * 22, 46 + q * 14].map((v) => v | 0);
-        g.fillStyle = `rgb(${c})`; g.fillRect(x + dx + 2, y + dy + 2, bw - 4, bh - 4);
-      }
+function paverTex() { // red clay pavers, running bond 0.2 x 0.1 m; tile spans 4 m (fillPoly / ribbon uv scale 0.25)
+  return canvasTex(1024, 1024, (g, w, h) => {
+    const R = rng(77); g.fillStyle = '#b3a593'; g.fillRect(0, 0, w, h);
+    const u = w / 40, bw = 2 * u, rows = 40, cols = 20; // u = 0.1 m
+    for (let j = 0; j < rows; j++) for (let i = -1; i < cols; i++) {
+      const x = i * bw + (j % 2 ? u : 0), y = j * u, q = R(), t = R() * 0.5 - 0.25;
+      const c = [152 + q * 26 + t * 20, 74 + q * 12, 62 + q * 10].map((v) => v | 0);
+      g.fillStyle = `rgb(${c})`; g.fillRect(x + 1.5, y + 1.5, bw - 3, u - 3);
+      g.fillStyle = 'rgba(40,20,15,.10)'; g.fillRect(x + 1.5, y + u - 4, bw - 3, 2.5);
     }
+    for (let i = 0; i < 2500; i++) { g.fillStyle = i % 2 ? 'rgba(30,20,15,.07)' : 'rgba(255,240,220,.06)'; g.fillRect(R() * w, R() * h, 2, 2); }
   });
 }
 function lynnSignTex() {
@@ -97,7 +97,7 @@ export function vetMats() {
     metal: std({ color: 0x9ea1a2, roughness: 0.55, metalness: 0.45 }), dmetal: std({ color: 0x3c3f42, roughness: 0.5, metalness: 0.5 }),
     black: std({ color: 0x161718, roughness: 0.45, metalness: 0.5 }), frame: std({ color: 0x1e2022, roughness: 0.5, metalness: 0.5 }),
     bronze: std({ color: 0x2b2824, roughness: 0.45, metalness: 0.55 }), white: std({ color: 0xe8e7e2, roughness: 0.55 }),
-    glass: parallaxGlassMaterial({ room: [3.2, 3.6, 6], lit: 0.15, seed: 41, strength: 0.45, color: 0x3a4650, envMapIntensity: 1.2 }),
+    glass: parallaxGlassMaterial({ room: [3.2, 3.6, 6], lit: 0.15, seed: 41, strength: 0.45, color: 0x323a44, envMapIntensity: 0.7 }),
     glassC: parallaxGlassMaterial({ room: [3.0, 4.6, 9], lit: 0.5, seed: 43, strength: 0.7, color: 0x4a5a66, envMapIntensity: 1.3 }),
     glassD: std({ color: 0x20272d, roughness: 0.1, metalness: 0.6 }),
     soffit: std({ color: 0x4a3428, roughness: 0.8 }), soffitW: std({ color: 0xe4e2dc, roughness: 0.7 }), fascia: std({ color: 0x5e2a20, roughness: 0.7 }),

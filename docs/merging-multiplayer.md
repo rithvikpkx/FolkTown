@@ -13,8 +13,8 @@ Single-player plays as before. Every hook runs only online (`G.net`, `n.net`), o
 
 ## Merge order (a suggestion)
 
-1. Fast-forward. `multiplayer` already contains `high-fidelity-maps` (it is 118 commits ahead) and `mvp`, so either branch moves to it without a merge: `git switch high-fidelity-maps && git merge --ff-only origin/multiplayer`. Vercel builds production from `mvp`, so pushing `mvp` deploys the site.
-2. Merge `origin/high-fidelity-alternate`. It forked from high-fidelity-maps at b5ac4c2 and has 366 commits since.
+1. Fast-forward. `multiplayer` already contains `high-fidelity-maps` (it is about 120 commits ahead) and `mvp`, so either branch moves to it without a merge: `git switch high-fidelity-maps && git merge --ff-only origin/multiplayer`. Vercel builds production from `mvp`, so pushing `mvp` deploys the site.
+2. Merge `origin/high-fidelity-alternate`. It forked from high-fidelity-maps at b5ac4c2 and had 385 commits since at e137e6e, 154 of them merges.
 3. Merge `origin/personalize-game`, one commit on top of `mvp`.
 4. Merge any unpushed work.
 5. Then do the steps in [After the map merge](#after-the-map-merge), once.

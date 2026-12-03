@@ -93,12 +93,12 @@ export function hostaMat(seed = 5, o = {}) { return std({ map: hostaTex({ seed, 
 export function hostas(K, ring, { n = 12, y = 0, r = 0.5, h = 0.4, seed = 1, buf } = {}) {
   let s = seed * 9301 + 49297; const rnd = () => ((s = (s * 9301 + 49297) % 233280) / 233280);
   let x0 = 1e9, x1 = -1e9, z0 = 1e9, z1 = -1e9; for (const [x, z] of ring) { x0 = Math.min(x0, x); x1 = Math.max(x1, x); z0 = Math.min(z0, z); z1 = Math.max(z1, z); }
-  const pts = []; for (let k = 0; k < n * 20 && pts.length < n; k++) { const x = x0 + rnd() * (x1 - x0), z = z0 + rnd() * (z1 - z0); if (K.inPoly(x, z, ring) && ringDist(x, z, ring) > r * 0.8 && !pts.some(([a, b]) => Math.hypot(a - x, b - z) < r * 1.1)) pts.push([x, z]); }
+  const pts = []; for (let k = 0; k < n * 20 && pts.length < n; k++) { const x = x0 + rnd() * (x1 - x0), z = z0 + rnd() * (z1 - z0); if (K.inPoly(x, z, ring) && ringDist(x, z, ring) > r * 0.8 && !pts.some(([a, b]) => Math.hypot(a - x, b - z) < r * 0.95)) pts.push([x, z]); }
   const bufs = buf ? [buf] : [K.B.hosta, K.B.hostaB, K.B.hostaV];
   for (const [x, z] of pts) {
-    const b = bufs[Math.floor(rnd() * bufs.length)], rr = r * (0.8 + rnd() * 0.4), hh = h * (0.85 + rnd() * 0.3), nl = 11 + Math.floor(rnd() * 5), a0 = rnd() * 6.283;
+    const b = bufs[Math.floor(rnd() * bufs.length)], rr = r * (0.8 + rnd() * 0.4), hh = h * (0.85 + rnd() * 0.3), nl = 17 + Math.floor(rnd() * 6), a0 = rnd() * 6.283;
     for (let i = 0; i < nl; i++) {
-      const inner = i % 3 === 0, a = a0 + (i / nl) * 6.283 + (rnd() - 0.5) * 0.4, c = Math.cos(a), sn = Math.sin(a), L = rr * (inner ? 0.7 : 1) * (0.85 + rnd() * 0.3), W = L * 0.62;
+      const inner = i % 3 === 0, a = a0 + (i / nl) * 6.283 + (rnd() - 0.5) * 0.4, c = Math.cos(a), sn = Math.sin(a), L = rr * (inner ? 0.7 : 1) * (0.85 + rnd() * 0.3), W = L * 0.74;
       const px = -sn, pz = c, P0 = [x + c * 0.03, y + 0.03, z + sn * 0.03], P1 = [x + c * L * 0.38, y + hh * (inner ? 1.05 : 0.85), z + sn * L * 0.38], P2 = [x + c * L, y + hh * (inner ? 0.6 : 0.3), z + sn * L];
       const seg = (A, Bp, v0, v1, w0, w1) => b.q([A[0] - px * w0, A[1], A[2] - pz * w0], [A[0] + px * w0, A[1], A[2] + pz * w0], [Bp[0] + px * w1, Bp[1], Bp[2] + pz * w1], [Bp[0] - px * w1, Bp[1], Bp[2] - pz * w1], 1, 1, [[0, v0], [1, v0], [1, v1], [0, v1]]);
       seg(P0, P1, 0, 0.5, W / 2, W / 2); seg(P1, P2, 0.5, 1, W / 2, W / 2);

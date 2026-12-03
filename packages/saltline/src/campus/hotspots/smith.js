@@ -36,7 +36,7 @@ const Y = { wt: 0.42, sb0: 1.22, sb1: 1.4, s1: 1.4, h1: 3.95, s2: 5.3, h2: 7.95,
 export async function build() {
   const K = kit('smith', {
     ...agwMats(),
-    brick: std({ map: brickTex(211, [104, 46, 38], '#9f9a92'), roughness: 0.92 }), // dark red-brown, pale grey mortar (cb211-0)
+    brick: std({ map: brickTex(211, [118, 52, 42], '#9f9a92'), roughness: 0.92 }), // dark red-brown, pale grey mortar (cb211-0)
     brickN: std({ map: brickTex(212, [108, 54, 43], '#a09a90'), roughness: 0.92 }), // 1950 wings
     brick72: std({ map: brickTex(213, [94, 50, 41], '#8a837a'), roughness: 0.93 }), // 1970s addition: darker, browner
     farW: std({ map: farTex({ wall: '#6c3a2f', win: '#2c3034', frame: '#cbc2ad', bay: 2.6, storey: 4.0, ww: 1.35, wh: 2.5, sill: 1.2 }), roughness: 0.9 }),
@@ -179,10 +179,10 @@ export async function build() {
     K.fillPoly(B.conc, [[-221.5, 393.5], [-217.4, 393.5], [-217.4, 398.5], [-221.5, 398.5]], 0.05, 0.3);
     blockBench(K, xd - 2.6, 394.7, 0.08, 2.1);
     bin(K, -219.2, 397.6);
-    hostas(K, [[-252.8, 392], [xd - 6, 392], [xd - 6, 394.4], [-252.8, 394.4]], { n: 14, seed: 3 });
-    hostas(K, [[xd + 2.5, 391.8], [-222, 391.8], [-222, 394.5], [xd + 3.0, 394.5]], { n: 12, seed: 7 });
-    hostas(K, [[-252.8, 397], [xd - 6, 396.8], [xd - 6, 401.6], [-252.8, 401.6]], { n: 12, seed: 11 });
-    hostas(K, [[xd + 7.4, 396.8], [-218, 396.8], [-218, 401.6], [xd + 7.4, 401.6]], { n: 6, seed: 13 });
+    hostas(K, [[-252.8, 392], [xd - 6, 392], [xd - 6, 394.4], [-252.8, 394.4]], { n: 40, r: 0.55, h: 0.48, seed: 3 });
+    hostas(K, [[xd + 2.5, 391.8], [-222, 391.8], [-222, 394.5], [xd + 3.0, 394.5]], { n: 28, r: 0.55, h: 0.48, seed: 7 });
+    hostas(K, [[-252.8, 397], [xd - 6, 396.8], [xd - 6, 401.6], [-252.8, 401.6]], { n: 20, seed: 11 });
+    hostas(K, [[xd + 7.4, 396.8], [-218, 396.8], [-218, 401.6], [xd + 7.4, 401.6]], { n: 10, seed: 13 });
   }
   // west walk to the 1972 addition, its south vestibule and racks; lamps along the service side
   walk(K, [[-264.8, 472.3], [-264.8, 477.5]], 3.0);

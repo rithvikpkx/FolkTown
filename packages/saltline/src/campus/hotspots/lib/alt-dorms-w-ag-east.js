@@ -3,7 +3,7 @@
 // textures, segmental / round arched windows cut into kit walls, recessed panels, modillion rows, gable-less roof slopes (for a bar whose
 // ends run into hipped cross wings), simple hip / gable prisms and the shallow lit lobby seen through clear entrance glass.
 import { std } from './common.js';
-import { canvasTex } from './g7-extras-kit.js';
+import { canvasTex, tube } from './g7-extras-kit.js';
 import { upN } from './g5-farwest-kit.js';
 
 // local plan frame: origin O [x,z], u axis rotated th radians from +x (east) towards +z (south); L(u, v) -> world [x, z]
@@ -150,4 +150,19 @@ export function lobby(K, f, s0, s1, y0, D = 4.5, h = 3.4) {
   const c = (a + b) / 2;
   for (const o of [-1.2, -2.6, -3.9]) if (o > -D + 0.3) K.blk(B.lamp, f, c - 0.35, y0 + h - 0.13, c + 0.35, y0 + h - 0.1, o - 0.3, o + 0.3);
   K.blk(B.bronze, f, c - 1.0, y0, c + 1.0, y0 + 2.5, -D + 0.02, -D + 0.06); K.blk(B.lobbyC, f, c - 0.85, y0 + 0.1, c + 0.85, y0 + 2.35, -D + 0.06, -D + 0.07);
+}
+
+// Purdue black iron mall fence (fl-9405973252): square posts with a ball finial every ~2.9 m, three round rails (low, middle, top).
+// pts [[x,z]...] along the line at ground y (module frame); buf defaults to the kit's iron.
+export function ironFence(K, pts, { h = 1.05, rails = [0.2, 0.62, 1.0], step = 2.9, y = 0, buf } = {}) {
+  const b = buf ?? K.B.iron;
+  for (let i = 0; i + 1 < pts.length; i++) {
+    const [ax, az] = pts[i], [cx, cz] = pts[i + 1], L = Math.hypot(cx - ax, cz - az), n = Math.max(1, Math.round(L / step)), a = Math.atan2(cz - az, cx - ax);
+    for (const r of rails) tube(b, [ax, y + r, az], [cx, y + r, cz], r === rails[rails.length - 1] ? 0.022 : 0.017, 5);
+    for (let k = i ? 1 : 0; k <= n; k++) {
+      const t = k / n, x = ax + (cx - ax) * t, z = az + (cz - az) * t;
+      K.obox(b, x, z, a, 0.04, 0.04, y, y + h + 0.06);
+      K.cyl(b, x, z, 0.055, y + h + 0.06, y + h + 0.1, 6); K.cyl(b, x, z, 0.05, y + h + 0.1, y + h + 0.17, 6, 0.012);
+    }
+  }
 }

@@ -272,7 +272,7 @@ Two more modes:
 To watch a deploy from a player's Seat, for example:
 
 ```sh
-URL=https://folktown-git-multiplayer-rithvikpkx-7614s-projects.vercel.app/ WATCH=10 tools/hifi/ft-lock.sh node packages/saltline/test/net/check-tabs.mjs
+URL=https://folktown-git-dev-rithvikpkx-7614s-projects.vercel.app/ WATCH=10 tools/hifi/ft-lock.sh node packages/saltline/test/net/check-tabs.mjs
 ```
 
 ## Deploying to DanBot Hosting
@@ -319,11 +319,12 @@ An `https` page can only open `wss://` connections, so the site needs `direct`, 
 The server accepts a WebSocket only from listed page origins; a request with no Origin header, as from a tool, is allowed. `.env.deploy` sets `ALLOWED_ORIGINS` explicitly:
 
 - `https://folktown.vercel.app`
-- `https://folktown-git-multiplayer-rithvikpkx-7614s-projects.vercel.app` (the branch preview)
+- `https://folktown-git-dev-rithvikpkx-7614s-projects.vercel.app` (the `dev` branch preview)
+- `https://folktown-git-multiplayer-rithvikpkx-7614s-projects.vercel.app` (the old `multiplayer` branch preview)
 - `https://folktown.rithvik.si`
 - `http://localhost:5173`, `http://127.0.0.1:5173`, `http://localhost:4173` and `http://127.0.0.1:4173`
 
-From v1.0.0, online play is tested on the `dev` branch before it reaches `main`, so add its preview, `https://folktown-git-dev-rithvikpkx-7614s-projects.vercel.app`, to `ALLOWED_ORIGINS` in `.env.deploy` before the next deploy. The `multiplayer` preview can stay on the list while that branch is still used.
+From v1.0.0, online play is tested on the `dev` branch before it reaches `main`; its preview was added for the v1 deploy on 2 December. The `multiplayer` branch was deleted after the merge, and its preview still runs the old world, so it can't play online; its entry can come off the list at the next deploy.
 
 Without `ALLOWED_ORIGINS`, the deploy would use the server's defaults, `ALLOWED_ORIGINS_EXTRA` and the site at the parent domain of `GAME_SERVER_HOST` (`https://<domain>` and `https://www.<domain>` for `play.<domain>`). A name under a shared dynamic-DNS or tunnel domain, such as `duckdns.org`, has no such site, so none is added; the list here is explicit so that it includes the branch preview. Other branches' previews and Vercel's per-commit preview addresses aren't on the list, so they are refused on purpose: test online play at a listed branch preview (`dev` from v1.0.0 on). In an entry, `*` stands for a run of letters, digits and dashes. `pnpm net:setup` never writes `ALLOWED_ORIGINS`: given the Vercel project's address in stage 7, it adds `https://<project>-*-<team>.vercel.app` to `ALLOWED_ORIGINS_EXTRA`, which lets in every preview of the project, but also any Vercel address that fits, whoever owns it (`docs/known-gaps.md`, row 104).
 

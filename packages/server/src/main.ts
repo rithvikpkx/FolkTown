@@ -52,7 +52,8 @@ if (fromDotEnv.length > 0) log.info(`settings from .env: ${fromDotEnv.join(', ')
 log.info(
   `rooms: at most ${config.maxRooms} (${config.publicRoomReserve} kept for public; an address ` +
     `may create ${config.maxRoomsPerIp}, ${config.maxPrivateRoomsPerIp} of them private), ` +
-    `default mode ${config.defaultMode}, bot fill ${config.botFill}`,
+    `default mode ${config.defaultMode}, bot fill ${config.botFill}, ` +
+    `snapshot stagger ${config.snapshotStagger ? 'on' : 'off'} (SNAPSHOT_STAGGER)`,
 );
 if (config.stateFile === null) log.info('state file off (STATE_FILE): a restart ends every match');
 else if (!existsSync(dirname(config.stateFile))) {

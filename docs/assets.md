@@ -537,6 +537,7 @@ Reference photographs are used for comparison only and are not shipped. The sour
 - `reference/alt/cary-quad/sources.txt`: Purdue Exponent, Flickr, Purdue Housing, Esri. Needs-clearance unless marked otherwise there.
 - `reference/alt/hawkins/sources.txt`: Purdue Housing hero photo (housing.purdue.edu) and Esri World Imagery aerial. Both needs-clearance.
 - `reference/alt/union/sources.txt`: Esri aerial (needs-clearance) and the repo's existing Union photos: Herzog CC BY 4.0, Delso CC BY-SA 4.0, Amerique CC BY 3.0, Junkyardsparkle postcards public domain, and the Flickr and Street View frames (needs-clearance).
+- `reference/alt/hilltop/sources.txt`: Purdue Housing hero photo and two Esri World Imagery aerials. All needs-clearance.
 - The Union textures are unchanged and already recorded in `docs/assets.md`. The new door, limestone-base and lamp details reuse existing materials or flat colours.
 
 ### dorms-sw (from `docs/alt/dorms-sw.md`)
@@ -1271,6 +1272,18 @@ w09 https://engineering.purdue.edu/ECN/WebCam/cam91/2025_09_16_08_30.jpg | needs
 12-towers-from-street.jpg | https://www.flickr.com/photos/pokuanglin/5186399986/ | https://live.staticflickr.com/4131/5186399986_b8d1e3beff_b.jpg | Flickr albert810 Po-Kuang Lin | All rights reserved (Flickr) [needs-clearance] | Both L-shaped tower wings seen from the street over trees: brown-red brick, punched windows, taller stair/elevator end bays, flat parapets, parked cars along street (1024x768)
 13-construction-1992-plan.jpg | https://www.flickr.com/photos/45009507@N04/5504272581/ | https://live.staticflickr.com/5099/5504272581_54cc1bab68_b.jpg | Flickr Dominic Morrone | All rights reserved (Flickr) [needs-clearance] | May 1992 construction view from McCutcheon (8th floor): octagon roof frames and the diagonal low block under construction, one tower in concrete frame; confirms plan geometry; water tower behind (1024x675)
 14-construction-1991-excavation.jpg | https://www.flickr.com/photos/45009507@N04/5504864612/ | https://live.staticflickr.com/5012/5504864612_4c0e0aab62_b.jpg | Flickr Dominic Morrone | All rights reserved (Flickr) [needs-clearance] | 28 Aug 1991 excavation for the hall, from McCutcheon 8th floor; water tower and campus behind (1024x700)
+```
+
+### hilltop (7 files, 2 needs-clearance)
+
+```text
+hilltop-hero-housing.jpg
+  Purdue University Housing, Hilltop Apartments hero photo (housing.purdue.edu, graduate/family apartments pages;
+  exact image URL not recorded at download). Resized to 1280 px.
+  author: Purdue University Housing; licence: needs-clearance (reference only)
+hilltop-aerial-esri.jpg, hilltop-west-aerial-esri.jpg
+  Esri World Imagery tiles (server.arcgisonline.com World_Imagery), made with reference/alt/tools/aerial.py
+  licence: needs-clearance (reference only)
 ```
 
 ### honors (7 files, 6 needs-clearance)

@@ -145,21 +145,44 @@ function quadN(b, P, N, U) {
   }
 }
 
-function graniteTexture() { // honed charcoal granite (pier plinths): dark ground, grey/black/white flecks, 1 m tile
+// Honed dark-grey granite (pier plinths), round 6 (coordinator: "pure black, make it dark grey granite ~#3a3a3c with
+// texture and roughness variation"). 1 m wide x 1.2 m tall tile (the plinth is 1.1 m, v = y / 1.2, canvas bottom = ground):
+// mid-grey ground with soft cloudy mottling, black biotite, grey quartz and white feldspar crystals, a faint splash-grime
+// darkening over the bottom 25 cm and a slightly paler, more weathered chamfered cap. The albedo is lighter than the
+// target so the mostly shaded vertical faces still read dark grey, not black.
+function graniteTexture() {
   if (typeof document === 'undefined') return null;
-  const S = 512, cv = document.createElement('canvas'); cv.width = cv.height = S; const g = cv.getContext('2d');
-  g.fillStyle = '#56595b'; g.fillRect(0, 0, S, S);
+  const W = 512, Hh = 614, cv = document.createElement('canvas'); cv.width = W; cv.height = Hh; const g = cv.getContext('2d');
+  g.fillStyle = '#6c6e71'; g.fillRect(0, 0, W, Hh);
   let sd = 11; const r = () => (sd = (sd * 16807) % 2147483647) / 2147483647;
-  for (let i = 0; i < 9000; i++) { const l = r(); g.fillStyle = l < 0.5 ? `rgba(34,35,37,${0.4 + r() * 0.5})` : l < 0.9 ? `rgba(${95 + r() * 40},${97 + r() * 40},${100 + r() * 40},0.7)` : 'rgba(220,218,212,0.8)'; g.fillRect(r() * S, r() * S, 1 + r() * 4, 1 + r() * 3); }
+  for (let i = 0; i < 140; i++) { // cloudy mottling (wraps horizontally)
+    const v = 80 + r() * 60 | 0, x = r() * W, y = r() * Hh, rr = 20 + r() * 70;
+    for (const ox of [-W, 0, W]) { const gr = g.createRadialGradient(x + ox, y, 0, x + ox, y, rr); gr.addColorStop(0, `rgba(${v},${v + 1},${v + 3},0.35)`); gr.addColorStop(1, `rgba(${v},${v + 1},${v + 3},0)`); g.fillStyle = gr; g.fillRect(x + ox - rr, y - rr, rr * 2, rr * 2); }
+  }
+  for (let i = 0; i < 16000; i++) { // crystals
+    const l = r(); g.fillStyle = l < 0.45 ? `rgba(28,29,31,${0.5 + r() * 0.5})` : l < 0.88 ? `rgba(${110 + r() * 50},${112 + r() * 50},${116 + r() * 50},0.75)` : `rgba(${205 + r() * 30},${202 + r() * 30},${196 + r() * 30},0.85)`;
+    g.fillRect(r() * W, r() * Hh, 1 + r() * 4, 1 + r() * 3);
+  }
+  const grime = g.createLinearGradient(0, Hh, 0, Hh - 0.3 * Hh / 1.2); grime.addColorStop(0, 'rgba(40,36,30,0.45)'); grime.addColorStop(1, 'rgba(40,36,30,0)');
+  g.fillStyle = grime; g.fillRect(0, 0, W, Hh);
+  const capY = Hh - (1.1 - 0.14) / 1.2 * Hh; g.fillStyle = 'rgba(190,190,186,0.12)'; g.fillRect(0, 0, W, capY); // weathered cap
   const t = new CanvasTexture(cv); t.wrapS = t.wrapT = 1000; t.colorSpace = SRGBColorSpace; t.anisotropy = 8; return t;
 }
 
 function graniteRough() { // mottled roughness for the honed granite: polished patches (sheen) and duller weathered areas
   if (typeof document === 'undefined') return null;
   const S = 256, cv = document.createElement('canvas'); cv.width = cv.height = S; const g = cv.getContext('2d');
-  g.fillStyle = 'rgb(120,120,120)'; g.fillRect(0, 0, S, S);
+  g.fillStyle = 'rgb(150,150,150)'; g.fillRect(0, 0, S, S);
   let sd = 5; const r = () => (sd = (sd * 16807) % 2147483647) / 2147483647;
-  for (let i = 0; i < 260; i++) { const v = 60 + r() * 150 | 0, x = r() * S, y = r() * S, rr = 6 + r() * 30, gr = g.createRadialGradient(x, y, 0, x, y, rr); gr.addColorStop(0, `rgba(${v},${v},${v},0.5)`); gr.addColorStop(1, `rgba(${v},${v},${v},0)`); g.fillStyle = gr; g.fillRect(x - rr, y - rr, rr * 2, rr * 2); }
+  for (let i = 0; i < 320; i++) { const v = 70 + r() * 170 | 0, x = r() * S, y = r() * S, rr = 6 + r() * 30, gr = g.createRadialGradient(x, y, 0, x, y, rr); gr.addColorStop(0, `rgba(${v},${v},${v},0.55)`); gr.addColorStop(1, `rgba(${v},${v},${v},0)`); g.fillStyle = gr; g.fillRect(x - rr, y - rr, rr * 2, rr * 2); }
+  const t = new CanvasTexture(cv); t.wrapS = t.wrapT = 1000; return t;
+}
+function graniteNormal() { // faint pitting and crystal relief so the honed faces are not dead flat under raking light
+  if (typeof document === 'undefined') return null;
+  const S = 256, cv = document.createElement('canvas'); cv.width = cv.height = S; const g = cv.getContext('2d');
+  g.fillStyle = 'rgb(128,128,255)'; g.fillRect(0, 0, S, S);
+  let sd = 17; const r = () => (sd = (sd * 16807) % 2147483647) / 2147483647;
+  for (let i = 0; i < 2600; i++) { const x = r() * S, y = r() * S, s = 1 + r() * 2.5, dx = (r() - 0.5) * 90 | 0, dy = (r() - 0.5) * 90 | 0; g.fillStyle = `rgb(${128 + dx},${128 + dy},245)`; g.fillRect(x, y, s, s); }
   const t = new CanvasTexture(cv); t.wrapS = t.wrapT = 1000; return t;
 }
 
@@ -222,6 +245,7 @@ function bedTexture() { // begonias: dark leaves with pink / red / white flowers
 // bell profile (radius, height) for LatheGeometry, unit height, mouth radius ~0.5
 const BELL = [[0.0, 1.0], [0.18, 1.0], [0.27, 0.97], [0.31, 0.9], [0.32, 0.78], [0.33, 0.62], [0.36, 0.45], [0.41, 0.3], [0.47, 0.16], [0.52, 0.06], [0.54, 0.0], [0.5, 0.0], [0.47, 0.06], [0.42, 0.15]].map(([r, h]) => new Vector2(r, h));
 
+const PLAQUE_PHI = (5 * Math.PI) / 4;
 export async function build(G, zone) {
   checkPlan();
   // hero pass (dorms-sw, Dec 2026): brick-diaper.jpg is a 3.2 m tile rebuilt from the full-res Herzog photo — orange-red
@@ -236,7 +260,7 @@ export async function build(G, zone) {
     // rusticated base: the joints are real V-grooves now, so each course samples the inside of one texture course
     rust: std({ map: tex('hifi/belltower/ashlar-rust.jpg'), normalMap: tex('hifi/belltower/ashlar-rust-n.jpg', { srgb: false }), normalScale: new Vector2(0.6, 0.6), color: new Color(1.22, 1.2, 1.14), roughness: 0.85 }),
     stone: std({ map: tex('hifi/belltower/stone.jpg'), color: new Color(1.3, 1.28, 1.22), roughness: 0.85 }),
-    granite: std({ map: graniteTexture(), roughnessMap: graniteRough(), color: new Color(1.0, 1.0, 1.0), roughness: 0.75, metalness: 0.05 }), // round 5: dark grey (~#3a3a3c lit), not black
+    granite: std({ map: graniteTexture(), roughnessMap: graniteRough(), normalMap: graniteNormal(), normalScale: new Vector2(0.35, 0.35), color: new Color(1.0, 1.0, 1.0), roughness: 0.8, metalness: 0.0 }), // round 6: dark grey (~#3a3a3c as seen), not black
     soffit: std({ color: 0xb0603a, roughness: 0.95 }), // terracotta-painted belfry soffits glow orange in the photos
     dial: std({ map: dialTexture(), roughness: 0.6 }),
     louvre: std({ map: louvreTexture(), roughness: 0.55, metalness: 0.45 }), // bronze-anodised grille under each dial
@@ -247,7 +271,7 @@ export async function build(G, zone) {
     cap: std({ color: 0x5e1622, roughness: 0.28, metalness: 0.55, envMapIntensity: 1.0 }),
     silver: std({ color: 0xd8dadc, roughness: 0.35, metalness: 0.6 }),
     pavers: std({ map: tex('hifi/belltower/pavers.jpg'), normalMap: tex('hifi/belltower/pavers-n.jpg', { srgb: false }), roughness: 0.95 }),
-    plaque: std({ map: tex('hifi/belltower/plaque.jpg', { aniso: 16 }), color: new Color(1.15, 1.06, 0.95), roughness: 0.5, metalness: 0.45 }), // cast bronze
+    plaque: std({ map: tex('hifi/belltower/plaque.jpg', { aniso: 16 }), normalMap: tex('hifi/belltower/plaque-n.jpg', { srgb: false }), normalScale: new Vector2(0.8, 0.8), color: new Color(1.25, 1.2, 1.15), roughness: 0.48, metalness: 0.2 }), // cast bronze; round 6: clean 2048 px redraw (make-plaque.py), legible
     bronzeHi: std({ color: 0xb48a52, roughness: 0.3, metalness: 0.95 }), // polished bronze rim + relief crest
     lampE: std({ color: 0xfff4e0, emissive: 0xffcf8a, emissiveIntensity: 1.6, roughness: 0.4 }), // vault downlight lens
     glass: std({ color: 0xf2ecd8, roughness: 0.2, emissive: 0x2a2416 }),
@@ -276,7 +300,7 @@ export async function build(G, zone) {
   });
   for (const r of piers) {
     // granite plinth: base fillet, honed shaft, chamfered cap
-    sweep(B.granite, r, [[0, PJ + 0.025], [0.07, PJ + 0.025], [0.07, PJ], [Y.plinth - 0.14, PJ], [Y.plinth, 0.004], [Y.plinth, -G0]], { su: 1, vy: (y) => y });
+    sweep(B.granite, r, [[0, PJ + 0.025], [0.07, PJ + 0.025], [0.07, PJ], [Y.plinth - 0.14, PJ], [Y.plinth, 0.004], [Y.plinth, -G0]], { su: 1, vy: (y) => y / 1.2 });
     lowC.forEach(([ya, yb], ci) => sweep(B.rust, r, vgroove(ya, yb), { su: sa, vy: rowMap(ci, ya, yb) }));
     // moulded impost band: bevelled bed, face, fillet, drip
     sweep(B.stone, r, [[IMP0, -G0], [IMP0, 0.01], [IMP0 + 0.07, 0.06], [IMP0 + 0.19, 0.06], [IMP0 + 0.19, 0.09], [SP - 0.025, 0.09], [SP, 0.065], [SP, 0]], { su: ss, vy: (y) => y * ss });
@@ -605,12 +629,13 @@ export async function build(G, zone) {
   // relief crest (tower between two trees on a ground line) and a fillet ring 4.5 mm — never more than 5 mm.
   {
     const y0 = 0.03, RM = 0.55, RD = 0.52, yD = y0 + 0.0025, yR = y0 + 0.004, yX = y0 + 0.0045, n = 64, KT = 0.49 / RM;
-    const cs = (i) => [Math.cos((i / n) * Math.PI * 2), Math.sin((i / n) * Math.PI * 2)];
+    const cs = (i, f = 0) => [Math.cos((i / n) * Math.PI * 2 + f), Math.sin((i / n) * Math.PI * 2 + f)];
     const up = [0, 1, 0];
+    const PH = PLAQUE_PHI; // round 6: texture turned so the lettering reads upright to someone standing south of it, facing north
     for (let i = 0; i < n; i++) {
-      const [c0, s0] = cs(i), [c1, s1] = cs(i + 1);
+      const [c0, s0] = cs(i), [c1, s1] = cs(i + 1), [tc0, ts0] = cs(i, PH), [tc1, ts1] = cs(i + 1, PH);
       // lettered disc (plaque.jpg; texture "up" = the tower's -v side), CCW from above
-      T(B.plaque, [0, yD, 0], [c1 * RD, yD, s1 * RD], [c0 * RD, yD, s0 * RD], [0.5, 0.5], [0.5 - c1 * RD * KT, 0.5 + s1 * RD * KT], [0.5 - c0 * RD * KT, 0.5 + s0 * RD * KT]); // u mirrored (round 5: the text read backwards)
+      T(B.plaque, [0, yD, 0], [c1 * RD, yD, s1 * RD], [c0 * RD, yD, s0 * RD], [0.5, 0.5], [0.5 - tc1 * RD * KT, 0.5 + ts1 * RD * KT], [0.5 - tc0 * RD * KT, 0.5 + ts0 * RD * KT]); // u mirrored (round 5: the text read backwards)
       // polished rim: top annulus + outer wall down to the pavers + inner wall down to the disc
       Q(B.bronzeHi, [c0 * RD, yR, s0 * RD], [c1 * RD, yR, s1 * RD], [c1 * RM, yR, s1 * RM], [c0 * RM, yR, s0 * RM], null, up);
       Q(B.bronzeHi, [c0 * RM, y0 - 0.002, s0 * RM], [c1 * RM, y0 - 0.002, s1 * RM], [c1 * RM, yR, s1 * RM], [c0 * RM, yR, s0 * RM], null, [(c0 + c1) / 2, 0, (s0 + s1) / 2]);

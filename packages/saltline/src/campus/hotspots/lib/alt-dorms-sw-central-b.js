@@ -163,7 +163,7 @@ export function winGroup(K, f, s0, y0, s1, y1, n = 1, { dep = 0.24, rev = K.B.br
     if (i) fBox(fr, f, a - mw, a, o, o + 0.08, y0, y1, 1);
   }
   if (sill) fBox(sill, f, s0 - 0.1, s1 + 0.1, -0.03, sillO, y0 - 0.16, y0, 1 / 2.5);
-  if (lintel) fBox(lintel, f, s0 - 0.14, s1 + 0.14, -0.02, 0.08, y1 + 0.02, y1 + lintel, 1 / 2.5);
+  if (lintel) fBox(B.lime, f, s0 - 0.14, s1 + 0.14, -0.02, 0.08, y1 + 0.02, y1 + lintel, 1 / 2.5); // lintel = height (m)
 }
 // paired entrance doors with glass lites + transom recessed dep into an opening s0..s1 x y0..yt
 export function doorSet(K, f, s0, s1, yt, { y0 = 0.02, dep = 0.35, door = K.B.wfr, transom = 0.6, rev = K.B.lime, n = 2, lite = 5 } = {}) {

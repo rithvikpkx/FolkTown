@@ -188,5 +188,35 @@
   "ty": 0,
   "tz": 0.7,
   "fov": 50
+ },
+ "w-bt-plaque-s": {
+  "at": "belltower",
+  "x": 0,
+  "eye": 1.55,
+  "z": 1.5,
+  "tx": 0,
+  "ty": 0,
+  "tz": 0.6,
+  "fov": 36
+ },
+ "w-bt-plinth": {
+  "at": "belltower",
+  "x": -5.5,
+  "eye": 1.6,
+  "z": -4.0,
+  "tx": -1.8,
+  "ty": 0.7,
+  "tz": -1.6,
+  "fov": 50
+ },
+ "w-bt-plinth-sun": {
+  "at": "belltower",
+  "x": -3.5,
+  "eye": 1.6,
+  "z": 6.5,
+  "tx": -1.8,
+  "ty": 0.7,
+  "tz": 2.4,
+  "fov": 50
  }
 }

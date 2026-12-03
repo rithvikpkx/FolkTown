@@ -349,6 +349,86 @@ kbd { display: inline-block; font: 500 10px/1 var(--f-mono); color: var(--bone);
 @keyframes locin { from { clip-path: inset(0 100% 0 0); } to { clip-path: inset(0 -2% 0 0); } }
 .loc-card.on { opacity: 1; } .loc-card.on b { animation: locin 1.1s steps(28, end) both; }
 
+/* ---- online: Play online drawer, connection status, net overlay (src/net: lobby.js, status-ui.js, netdebug.js) ---- */
+#net-home { display: none; }
+.btn.net-open { border-color: var(--signal); color: var(--signal-hot); }
+.btn.net-open::before { content: ''; display: inline-block; width: 6px; height: 6px; margin: 0 10px 2px 0; background: var(--signal); vertical-align: middle; }
+.btn.net-open:hover, .btn.net-open[aria-expanded="true"] { border-color: var(--signal-hot); background: var(--gold-soft); color: var(--bone); }
+.net-lobby { position: absolute; top: 0; right: 0; bottom: 0; width: min(440px, 100vw); display: flex; flex-direction: column; background: var(--ink); border-left: 1px solid var(--line);
+  padding: calc(10px + var(--sat)) 0 var(--sab); z-index: 6; }
+.net-lobby[hidden] { display: none; }
+.net-lobby:focus { outline: none; }
+.net-lobby-h { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 8px max(20px, var(--sar)) 0 22px; border-bottom: 1px solid var(--line); }
+.net-lobby .net-lobby-h h2 { font: 600 15px/1 var(--f-label); letter-spacing: .22em; text-transform: uppercase; color: var(--bone); padding: 14px 0 12px; border-bottom: 3px solid var(--signal); margin-bottom: -1px; }
+.net-lobby-b { flex: 1 1 auto; overflow-y: auto; padding: 18px max(20px, var(--sar)) 24px 22px; -webkit-overflow-scrolling: touch; }
+.net-lobby .net-lobby-b h3 { font: 600 11px/1 var(--f-label); letter-spacing: .26em; text-transform: uppercase; color: var(--steel); margin: 26px 0 10px; padding-bottom: 8px; border-bottom: 1px solid var(--line); }
+.net-lobby h3 label { cursor: pointer; }
+.net-label { display: block; margin-bottom: 10px; font: 600 13px/1 var(--f-label); letter-spacing: .2em; text-transform: uppercase; color: var(--bone); }
+.net-in { display: block; width: 100%; min-width: 0; min-height: 44px; padding: 2px 12px 0; font: 500 17px/1 var(--f-label); letter-spacing: .06em; color: var(--bone); background: rgba(232, 228, 218, .06);
+  border: 1px solid rgba(232, 228, 218, .35); border-radius: 0; -webkit-appearance: none; appearance: none; -webkit-user-select: text; user-select: text; }
+.net-in::placeholder { color: var(--bone-faint); }
+.net-in:hover { border-color: rgba(232, 228, 218, .6); }
+.net-in:focus { border-color: var(--signal); }
+.net-in[aria-invalid="true"] { border-color: var(--alarm); }
+.net-in.net-code { font: 500 19px/1 var(--f-mono); letter-spacing: .3em; text-transform: uppercase; }
+.net-in.net-code::placeholder { letter-spacing: .3em; }
+.net-in.net-link { font: 400 12px/1 var(--f-mono); letter-spacing: .02em; color: var(--bone-dim); text-overflow: ellipsis; }
+.net-row { display: flex; gap: 8px; }
+.net-row .net-in { flex: 1 1 auto; }
+.net-row .btn { flex: none; min-height: 44px; padding: 2px 16px 0; }
+.net-lobby .net-msg { min-height: 16px; margin-top: 7px; font: 400 11px/1.4 var(--f-mono); letter-spacing: .02em; color: var(--steel); }
+.net-lobby .net-msg.ok { color: var(--signal); }
+.net-lobby .net-msg.bad { color: #ffb4a8; }
+.net-lobby .net-note { margin-top: 8px; font: 400 11px/1.5 var(--f-mono); letter-spacing: .02em; color: var(--steel); }
+.net-wide { display: block; width: 100%; margin-top: 14px; }
+.net-pick { display: grid; grid-template-columns: 64px minmax(0, 1fr); align-items: center; gap: 8px 12px; margin-top: 14px; }
+.net-lobby h3 + .net-pick { margin-top: 0; }
+.net-pick-k { font: 500 11px/1 var(--f-label); letter-spacing: .24em; text-transform: uppercase; color: var(--steel); }
+.net-lobby .net-state { flex: none; padding: 13px max(20px, var(--sar)) 13px 22px; border-top: 1px solid var(--line); font: 500 12px/1.4 var(--f-mono); letter-spacing: .03em; color: var(--bone); }
+.net-lobby .net-state:empty { display: none; }
+.net-lobby[data-state="connecting"] .net-state { color: var(--signal); }
+.net-lobby[data-state="connecting"] .net-state::before { content: ''; display: inline-block; width: 10px; height: 10px; margin: 0 10px -1px 0; border: 2px solid var(--gold-line); border-top-color: var(--signal); border-radius: 50%; animation: netspin .8s linear infinite; }
+.net-lobby[data-state="error"] .net-state { color: #ffb4a8; border-top-color: rgba(229, 83, 61, .55); }
+.net-lobby .btn:disabled, .net-lobby .seg button:disabled { opacity: .45; cursor: default; pointer-events: none; }
+/* status: banner and away notice under the compass, close card over everything but boot */
+.net-toasts { position: absolute; left: 50%; top: calc(84px + var(--sat)); transform: translateX(-50%); width: max-content; max-width: calc(100vw - var(--gl) - var(--gr)); display: flex; flex-direction: column; align-items: center; gap: 8px; z-index: 30; pointer-events: none; }
+.net-toast { display: flex; align-items: center; gap: 12px; padding: 10px 16px 9px 14px; background: var(--plate-solid); border: 1px solid var(--gold-line); border-left: 3px solid var(--signal); color: var(--bone); }
+.net-toast[hidden], .net-toast [hidden] { display: none; }
+.net-toast b { font: 700 14px/1 var(--f-label); letter-spacing: .22em; text-transform: uppercase; white-space: nowrap; }
+.net-toast span { font: 500 11px/1.3 var(--f-mono); letter-spacing: .04em; color: var(--steel); }
+.net-away { border-left-color: var(--steel); }
+.net-away.warn { border-left-color: var(--alarm); }
+.net-away.warn span { color: #ffb4a8; }
+.net-spin { flex: none; width: 12px; height: 12px; border: 2px solid var(--gold-line); border-top-color: var(--signal); border-radius: 50%; animation: netspin .8s linear infinite; }
+@keyframes netspin { to { transform: rotate(360deg); } }
+.net-veil { position: absolute; inset: 0; display: grid; place-items: center; padding: calc(12px + var(--sat)) var(--gr) calc(12px + var(--sab)) var(--gl); background: rgba(6, 8, 10, .62); z-index: 40; }
+.net-veil[hidden] { display: none; }
+.net-card { width: min(430px, 100%); max-height: 100%; overflow: auto; padding: 26px 26px 24px; background: var(--plate-solid); border: 1px solid var(--line); border-top: 3px solid var(--alarm); color: var(--bone); }
+.net-card:focus { outline: none; }
+.net-card-k { font: 600 12px/1 var(--f-label); letter-spacing: .28em; text-transform: uppercase; color: var(--steel); }
+.net-card h2 { margin: 10px 0 12px; font: 900 clamp(30px, 8.6vw, 44px)/.9 var(--f-display); letter-spacing: .06em; text-transform: uppercase; color: var(--bone); }
+.net-card p { margin: 0; font: 400 12px/1.5 var(--f-mono); letter-spacing: .03em; color: var(--steel); }
+.net-card p[hidden], .net-card-a .btn[hidden] { display: none; }
+.net-card-a { display: flex; flex-direction: column; gap: 10px; margin-top: 22px; }
+.net-card-a .btn { text-align: left; padding-left: 18px; }
+.net-card .btn:focus-visible { outline: 2px solid var(--signal); outline-offset: 3px; }
+.net-card .btn.primary:focus-visible { outline-color: var(--bone); }
+/* net overlay (F3 or ?netdebug): top-right, clear of the event feed at 31% */
+.net-debug { position: absolute; top: calc(12px + var(--sat)); right: calc(12px + var(--sar)); z-index: 35; min-width: 216px; padding: 8px 10px 7px; background: rgba(10, 9, 8, .82); border: 1px solid var(--gold-line);
+  border-left: 3px solid var(--signal); font: 400 11px/1.4 var(--f-mono); color: var(--bone); pointer-events: none; }
+.net-debug[hidden] { display: none; }
+.net-debug-k { display: flex; justify-content: space-between; align-items: baseline; gap: 12px; padding-bottom: 6px; margin-bottom: 5px; border-bottom: 1px solid var(--line); font: 600 11px/1 var(--f-label); letter-spacing: .26em; text-transform: uppercase; color: var(--steel); }
+.net-debug-k b { font-weight: 600; color: var(--signal); }
+.net-debug.offline { border-left-color: var(--steel); }
+.net-debug.offline .net-debug-k span { color: #ffb4a8; }
+.net-debug dl { display: grid; grid-template-columns: auto auto; gap: 1px 18px; margin: 0; }
+.net-debug dt { margin: 0; color: var(--steel); }
+.net-debug dd { margin: 0; text-align: right; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.net-debug-f { margin-top: 6px; padding-top: 5px; border-top: 1px solid var(--line); font-size: 10px; color: var(--bone-faint); }
+.is-touch .net-debug { right: calc(64px + var(--sar)); }
+@media (max-width: 760px) { .btn.net-open::before { margin-right: 8px; } }
+@media (prefers-reduced-motion: reduce) { .net-spin, .net-lobby[data-state="connecting"] .net-state::before { animation: none; } }
+
 /* ---- narrow screens (phones, portrait) ---- */
 @media (max-width: 760px) {
   .h-map { transform: scale(.72); transform-origin: 0 0; }
@@ -386,6 +466,63 @@ kbd { display: inline-block; font: 500 10px/1 var(--f-mono); color: var(--bone);
 <div id="app">
   <canvas id="view" tabindex="0"></canvas>
   <div id="ui"></div>
+  <!-- Play online (src/net/lobby.js moves these into the title and pause screens once hud.js builds them) -->
+  <div id="net-home" hidden>
+    <button type="button" class="btn net-open" id="net-open" aria-label="Play online" aria-haspopup="dialog" aria-controls="net-lobby" aria-expanded="false">Online</button>
+    <aside class="net-lobby" id="net-lobby" role="dialog" aria-modal="true" aria-labelledby="net-lobby-h" tabindex="-1" data-state="idle" hidden>
+      <header class="net-lobby-h">
+        <h2 id="net-lobby-h">Play online</h2>
+        <button type="button" class="btn small" id="net-close">Close</button>
+      </header>
+      <div class="net-lobby-b">
+        <label class="net-label" for="net-name">Your name</label>
+        <input class="net-in" id="net-name" type="text" maxlength="32" autocomplete="nickname" autocapitalize="off" spellcheck="false" enterkeyhint="go" aria-describedby="net-name-msg">
+        <p class="net-msg" id="net-name-msg" aria-live="polite"></p>
+        <div class="net-pick">
+          <span class="net-pick-k" id="net-qmode-k">Mode</span>
+          <div class="seg" id="net-qmode" role="group" aria-labelledby="net-quick net-qmode-k">
+            <button type="button" data-mode="" aria-pressed="true">Any</button>
+            <button type="button" data-mode="ffa" aria-pressed="false">FFA</button>
+            <button type="button" data-mode="tdm" aria-pressed="false">TDM</button>
+          </div>
+        </div>
+        <button type="button" class="btn primary net-wide" id="net-quick" aria-describedby="net-quick-note">Quick Play</button>
+        <p class="net-note" id="net-quick-note">Joins the fullest public room with a free seat, or opens one</p>
+
+        <h3 id="net-create-h">Create a room</h3>
+        <div class="net-pick">
+          <span class="net-pick-k" id="net-access-k">Access</span>
+          <div class="seg" role="group" aria-labelledby="net-create-h net-access-k">
+            <button type="button" id="net-private" aria-pressed="true">Private</button>
+            <button type="button" id="net-public" aria-pressed="false">Public</button>
+          </div>
+          <span class="net-pick-k" id="net-cmode-k">Mode</span>
+          <div class="seg" id="net-cmode" role="group" aria-labelledby="net-create-h net-cmode-k">
+            <button type="button" data-mode="ffa" aria-pressed="false">FFA</button>
+            <button type="button" data-mode="tdm" aria-pressed="true">TDM</button>
+          </div>
+        </div>
+        <p class="net-note" id="net-create-note">A private Old Gold vs Black room: players join by code or link only</p>
+        <button type="button" class="btn net-wide" id="net-create" aria-describedby="net-create-note">Create room</button>
+
+        <h3><label for="net-code">Join with a code</label></h3>
+        <div class="net-row">
+          <input class="net-in net-code" id="net-code" type="text" autocomplete="off" autocapitalize="characters" spellcheck="false" enterkeyhint="go" placeholder="K7QX2M" aria-describedby="net-code-msg">
+          <button type="button" class="btn" id="net-join">Join</button>
+        </div>
+        <p class="net-msg" id="net-code-msg" aria-live="polite"></p>
+
+        <h3><label for="net-link">Invite link</label></h3>
+        <div class="net-row">
+          <input class="net-in net-link" id="net-link" type="text" readonly placeholder="Enter or create a room" aria-describedby="net-copy-msg">
+          <button type="button" class="btn" id="net-copy">Copy link</button>
+        </div>
+        <p class="net-msg" id="net-copy-msg" aria-live="polite"></p>
+      </div>
+      <p class="net-state" id="net-state" role="status" aria-live="polite"></p>
+    </aside>
+    <button type="button" class="btn" id="net-invite" hidden>Copy link</button>
+  </div>
   <div id="boot">
     <div class="boot-mark">FOLKTOWN</div>
     <div class="boot-sub" id="boot-msg">Opening the gates</div>
@@ -393,4 +530,5 @@ kbd { display: inline-block; font: 500 10px/1 var(--f-mono); color: var(--bone);
   </div>
 </div>
 <script type="module" src="/src/main.js"></script>
+<script type="module" src="/src/net/lobby.js"></script>
 </html>

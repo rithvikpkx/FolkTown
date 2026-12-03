@@ -16,6 +16,8 @@ await withPage([], { uncapped: false }, async ({ send, ev, logs }) => {
   for (let i = 0; i < 400 && !(await ev('window.__ready === true')); i++) await sleep(250);
   await sleep(3000);
   const scale = +(process.env.SCALE || 0.75), vh = await ev('innerHeight');
+  // HIDE='name1,parent/name2': hide scene objects by name (or parent name / name) before the shots (debugging which module draws what)
+  if (process.env.HIDE) await ev(`(() => { const H = new Set('${process.env.HIDE}'.split(',')), sc = window.__G?.render?.scene || window.__G?.scene; const f = () => sc?.traverse((o) => { if (H.has(o.name) || H.has((o.parent?.name || '') + '/' + o.name)) o.visible = false; }); f(); setInterval(f, 500); })()`);
   for (const n of names) {
     const p = split(poses[n]);
     // "g+N" for y or ty: N metres above the terrain at that point (G.terrain.heightAt); such poses also move the player (LODs)

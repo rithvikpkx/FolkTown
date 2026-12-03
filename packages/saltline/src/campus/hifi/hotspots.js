@@ -277,6 +277,11 @@ export function makeWalkFloor(hot, terrain, extra = []) {
 }
 
 const withTimeout = (p, ms, name) => Promise.race([p, new Promise((_, no) => setTimeout(() => no(new Error(`${name}: build timed out after ${ms / 1000}s`)), ms))]);
+// net: deterministic build order (collision bake). Hotspots whose flatten pads other hotspots sample, or
+// whose blend rings overlap, build first, in the order the shipped bake was made with: stewart's PMU
+// courtyard stair reads union's pad, and mackey's SW plaza pad shares a blend corner with cary-quad's
+// pad. The rest then build in module-id order.
+const BUILD_FIRST = ['union', 'mackey'];
 
 // LOD / streaming contract (see the header). Loader-side defaults for modules that have not adopted `export const lod` yet:
 // none — a module opts in itself, so its team owns the decision.
@@ -303,22 +308,23 @@ export async function loadAllHotspots(G, zone, { protect = [], filter = param('h
   const want = filter ? new Set(filter.split(',')) : null;
   const entries = Object.entries(modules).concat(param('stubs') === '1' ? Object.entries(stubs) : []);
   const t0 = performance.now();
+  // net: deterministic build order (collision bake)
+  // Every chunk is fetched at once, but the builds start one by one in a fixed order (BUILD_FIRST, then
+  // module-id order), not in arrival order: several builds flatten and read G.terrain before their first
+  // await, so the order they start in decides the heightfield, and the server's collision bake has to
+  // reproduce it. Results stay in module-id order (postProcess, lists, physics), as before.
+  // Deferred modules (lod.defer, see the LOD / streaming contract at the top) are skipped here, except under ?bake=1:
+  // the collision bake builds every module (in the same fixed order) so online players collide with the deferred
+  // buildings too, and bake-export.js refuses a page that still has deferred modules.
   const eye = startEye();
   const preIds = [];
-  const built = await Promise.all(entries.map(async ([path, load]) => {
-    const name = path.replace(/^.*\/|\.js$/g, '');
-    if (want && !want.has(name)) return null;
+  const fail = (name, e) => {
+    console.warn('[hotspots]', name, 'failed, keeping massing:', (e && e.message) || e);
+    out.failed.push(name);
+    return null;
+  };
+  const run = async (name, mod) => {
     try {
-      const mod = await load();
-      if (typeof mod.build !== 'function') return null; // a shared helper file at the top level, not a hotspot
-      const lod = lodOf(name, mod);
-      // deferred: built after __ready once the camera comes near (see the LOD / streaming contract at the top)
-      if (lod && lod.defer && !(want && want.has(name)) && param('eager') !== '1' && !(eye && nearLod(lod, eye.x, eye.z))) {
-        out.deferred.push({ name, mod, lod });
-        for (const p of lod.clear || []) if (Array.isArray(p) && p.length > 2) out.preClear.push({ poly: p, bb: bbox2(p) });
-        preIds.push(...(lod.replaces || []));
-        return null;
-      }
       const ts = performance.now();
       const p = Promise.resolve(mod.build(G, zone));
       const tSync = performance.now();
@@ -328,11 +334,36 @@ export async function loadAllHotspots(G, zone, { protect = [], filter = param('h
       (out.span = out.span || {})[name] = [Math.round(ts - t0), Math.round(tSync - ts), Math.round(performance.now() - t0)]; // [start, sync ms, end] since stage start
       return { name, h };
     } catch (e) {
-      console.warn('[hotspots]', name, 'failed, keeping massing:', (e && e.message) || e);
-      out.failed.push(name);
-      return null;
+      return fail(name, e);
     }
-  }));
+  };
+  const loads = entries.map(([path, load], i) => {
+    const name = path.replace(/^.*\/|\.js$/g, '');
+    if (want && !want.has(name)) return null;
+    const p = Promise.resolve().then(load);
+    p.catch(() => {}); // reported below, in order
+    return { name, p, i };
+  });
+  const rank = (l) => { const k = BUILD_FIRST.indexOf(l.name); return k < 0 ? BUILD_FIRST.length : k; };
+  const jobs = loads.map(() => null); // indexed like entries, so results stay in module-id order
+  for (const l of loads.filter(Boolean).sort((a, b) => rank(a) - rank(b))) { // stable: module-id order after BUILD_FIRST
+    try {
+      const mod = await l.p; // a failed load is reported and skipped; later builds still start
+      if (typeof mod.build !== 'function') continue; // a shared helper file at the top level, not a hotspot
+      const lod = lodOf(l.name, mod);
+      // deferred: built after __ready once the camera comes near (see the LOD / streaming contract at the top)
+      if (lod && lod.defer && !(want && want.has(l.name)) && param('eager') !== '1' && param('bake') !== '1' && !(eye && nearLod(lod, eye.x, eye.z))) {
+        out.deferred.push({ name: l.name, mod, lod });
+        for (const p of lod.clear || []) if (Array.isArray(p) && p.length > 2) out.preClear.push({ poly: p, bb: bbox2(p) });
+        preIds.push(...(lod.replaces || []));
+        continue;
+      }
+      jobs[l.i] = run(l.name, mod);
+    } catch (e) {
+      fail(l.name, e);
+    }
+  }
+  const built = await Promise.all(jobs);
   for (const r of built) {
     if (!r) continue;
     const { name, h } = r;

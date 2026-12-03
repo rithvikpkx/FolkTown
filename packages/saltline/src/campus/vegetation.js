@@ -382,6 +382,10 @@ export function buildTrees(zone, opts = {}) {
       if (!/[?&]land=0/.test(location.search)) import('./env/ctx-landscape.js').then((L) => L.buildLandscape(zone, { terrain: TR, covers: opts.covers, y0 })).then((land) => {
         g.add(land); const up = g.update; g.update = (camera) => { up(camera); land.update(camera); }; g.land = land.stats;
       }).catch((e) => console.error('[veg] landscape', e));
+      // standing crops on the farmland areas (corn / soybeans, late summer): team context, env/ctx-farm.js
+      import('./env/ctx-farm.js').then((F) => F.buildFarms(zone, { terrain: TR, covers: opts.covers, y0 })).then((farm) => {
+        g.add(farm); if (typeof window !== 'undefined') (window.__ctx = window.__ctx || {}).farm = farm.stats;
+      }).catch((e) => console.error('[veg] farms', e));
       // far layer east of the ring (low-detail West Lafayette and Lafayette on the horizon apron): team context, env/ctx-far.js
       if (zone.ring && !/[?&]far=0/.test(location.search)) import('./env/ctx-far.js').then((F) => F.buildFar(zone, { terrain: TR, trees: g })).then((far) => {
         g.add(far); g.far = far.stats; if (typeof window !== 'undefined') (window.__ctx = window.__ctx || {}).far = far.stats;

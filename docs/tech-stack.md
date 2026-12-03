@@ -10,16 +10,16 @@ The stack is fixed as below. Free-tier figures were read from each provider's ow
 | Rendering | Three.js with its WebGL renderer | The prototype's whole pipeline is proven on it. The newer WebGPU renderer uses a different material system and is not needed |
 | Client build | Vite | Fast, minimal configuration |
 | Tests | Vitest | Same toolchain as Vite; runs the match rules with no browser |
-| Monorepo | pnpm workspaces | `shared`, `sim`, `client`, `server`, `map-tools` as separate packages |
+| Monorepo | pnpm workspaces | `shared`, `sim`, `netcode`, `client`, `saltline`, `server`, `map-tools` as separate packages |
 | Lint and format | Biome | One tool instead of two |
-| Physics | None to start: the player is a circle with a height range, collided against building footprint edges, written in `sim` | Buildings are extruded footprints, so this is exact for angled walls and courtyards. Add an engine only when something needs it |
+| Physics | None to start: in the Stage-1 `sim`, the player is a circle with a height range, collided against building footprint edges. Online play collides against a bake of Saltline's physics world instead (`pnpm net:bake`) | Buildings are extruded footprints, so this is exact for angled walls and courtyards. Add an engine only when something needs it |
 | Game server | Node with the `ws` library, running the same `sim` package | Plain Node runs on every host listed below |
-| Protocol | JSON behind a codec interface, swapped for a binary format when profiling says so | Easy to debug first |
-| Game server hosting | Fly.io, one small always-on machine | See below. Not needed until Stage 3 |
-| Player data, leaderboards, avatars | A SQLite file and an image folder on a volume attached to the same Fly.io machine | No separate database service. Needed from Stage 4 |
+| Protocol | Binary commands and snapshots, JSON control messages, behind a codec interface in `shared` | A 16-player snapshot is about 375 B, several times smaller than the same data in JSON, and decoding it creates no garbage. Control messages are rare, so they stay JSON and easy to debug |
+| Game server hosting | DanBot Hosting: the owner's donator slot on the donator gaming node | See below. Already paid for. Needed from Stage 3 |
+| Player data, leaderboards, avatars | A SQLite file and an image folder on the game server's own disk. On DanBot, that means the server's disk plus panel backups | No separate database service. Needed from Stage 4 |
 | Identity | A typed name plus a random device token kept in the browser | No login provider to run. A proper login can be added later if it is ever needed |
 | Site hosting | Vercel (Hobby) | Static files only |
-| Addresses | `folktown.rithvik.si` for the site, `play.folktown.rithvik.si` for the game server | Two DNS records on the existing domain |
+| Addresses | `<domain>` for the site and `play.<domain>` for the game server. Until the domain exists, the site is at `https://folktown.vercel.app` and the game server at `wss://folktown.duckdns.org:8624` | A new domain for FolkTown, with DNS on Cloudflare. The owner buys it; it is not chosen yet. `rithvik.si` is not used |
 | Map tools | TypeScript scripts, plus one Python step for LiDAR heights | LiDAR rasters are far easier to read with Python's geospatial libraries |
 | Benchmark and screenshots | Headless Chrome driven over its debugging protocol | Already working in `reference/` |
 
@@ -32,10 +32,9 @@ Nothing with a bill attached is needed for Stages 0 to 2. Single-player runs ent
 | When | Monthly cost |
 |---|---|
 | Stages 0 to 2 | $0 |
-| Stage 3 onward | About $2.34: $2.19 for the machine plus $0.15 for a 1 GB volume. Fly.io currently waives bills under $5, so this may be $0 in practice |
-| If the server needs more memory | $3.69 for 512 MB, $6.70 for 1 GB |
+| Stage 3 onward | $0 extra. The game server runs in the owner's existing DanBot donator slot |
 
-Small paid services are acceptable where they can be reused for other personal projects. Fly.io fits: each project is its own app on the same account, a machine can be set to stop when idle (a stopped machine is billed only for its disk at $0.15 per GB a month), and the under-$5 waiver applies to the whole account's bill.
+Small paid services are acceptable where they can be reused for other personal projects.
 
 ## Hosting tiers, as checked
 
@@ -45,18 +44,27 @@ Small paid services are acceptable where they can be reused for other personal p
 - **Personal, non-commercial use only.** Fine for this project as it stands; it would need the paid plan if the game ever earned money.
 - Cannot hold open game connections. It serves the site and the baked campus files, nothing else.
 
-### Game server: Fly.io
+### Game server: DanBot Hosting
 
-- Smallest always-on machine: shared CPU with 256 MB for $2.19 a month. 512 MB is $3.69, 1 GB is $6.70.
-- Volumes: $0.15 per GB a month. Volume snapshots: first 10 GB free.
-- Outbound data: $0.02 per GB in North America. Shared IPv4 and the first 10 single-hostname certificates are free; a dedicated IPv4 is $2 a month and is not needed.
-- No free tier. A 7-day trial with $1 of credit, then a card is required. Bills under $5 a month are currently waived; treat that as a bonus, not a guarantee.
-- A single machine with a single volume has no redundancy. Snapshots cover the data; a few minutes of downtime during a restart is acceptable for this project.
+Checked on 1 December 2026. The server details are from the first deploys, on 2 December 2026.
+
+- The game server runs in the owner's donator slot on DanBot Hosting's donator gaming node: an AIO server named "AIO" on the Dono-03 node, at `dono-03.danbot.host:8624`. DanBot staff set it up by hand on their Pterodactyl panel. It runs the panel's Node 26 image with the startup command `node server.mjs`. The slot is already paid for.
+- Staff-made servers have no published limits, so the setup script reads them from the panel API. For comparison, DanBot's bot creates gaming servers with 6 GB RAM, no CPU cap and 5 ports. In the server bench (`pnpm net:bench`) on an Apple M5 Pro, four full Rooms of 8 people and 8 Bots used 65–116 MB of memory and 0.22 ms of CPU per Tick on average, well under one CPU thread.
+- The server listens on the port the panel allocates (`SERVER_PORT`). It is one bundle, `server.mjs`, for Node 20.12 or later, plus the two collision files.
+- `pnpm net:setup` (`tools/net/danbot-setup.sh`) is run once. It saves the server ID and a client API key in `.env.deploy`, sets the startup variable, reads the limits and the ping, and sets up TLS. After that, `pnpm deploy:server` deploys through the panel's client API. `docs/multiplayer.md` has the details.
+- TLS comes in stages, chosen by `TLS_ROUTE` in `.env.deploy`:
+  - The first deploy, `none`: plain `ws://dono-03.danbot.host:8624`. Browsers allow that only from `http` pages, such as local development, so the live site could not use it.
+  - Today, `direct`: the server serves `wss://folktown.duckdns.org:8624` itself. `folktown.duckdns.org` is a free DuckDNS name in the owner's account, pointing at the node (82.38.134.56). Its certificate is a free Let's Encrypt one, issued with `acme.sh` through a DNS challenge: DanBot gives the server only its allocated port, with no port 80 or 443, so the other ways of proving the name are impossible. It expires on 2 March 2027 and is renewed by hand; `docs/multiplayer.md` has the steps.
+  - The target, `cloudflare`: Cloudflare proxies `play.<domain>` on port 443 to the server's port, through an Origin Rule, with an origin certificate on the server. Cloudflare proxies WebSockets on every plan. The panel's Domains tab (`domains`) is the fallback.
+- No transfer limit is documented. Each person receives about 11.3 KB/s, so a full room of 16 people uses about 1.5 Mbit/s, or about 0.7 GB an hour.
+- The node's CPU is shared with other servers, and a Tick costs far more there: the core is slow, and the hypervisor gives 10–13% of the machine's CPU time to other guests (steal), which counts as the server's own CPU time. There is no CPU quota, so nothing is throttled. In the two latest 5-minute soaks against the live server, 15 bot clients gave an average Tick of 1.39–1.57 ms against the 1 ms budget, a p99 of 10.8–11.3 ms against 4 ms and 1.09–1.42% of Ticks late or skipped against under 0.1%, mostly in sending to the sockets (TLS writes), while everything players notice stayed within budget. Even with nobody playing, about 0.15% of Ticks start late there, so a different host, which is the owner's decision, is the likely fix rather than code (`docs/known-gaps.md`, row 103). DanBot's FAQ (updated 25 November 2026) still says the gaming nodes have "no ETA on their return", although this server exists and runs the game.
+- One server, no redundancy. A deploy restarts it, but the Rooms survive: the old process saves them as it drains, the new one restores them, and players come back to the same Room, Seat and score after about 12 s, most of it the panel starting the server again. A crash or a force-stop loses them, and on DanBot's AIO server the panel's Stop and Restart buttons end in a force-stop (`docs/known-gaps.md`, row 76).
 
 Alternatives looked at:
 
 | Host | Cost | Always on? | Why not first choice |
 |---|---|---|---|
+| Fly.io, smallest always-on machine | $2.19 a month for shared CPU and 256 MB; volumes $0.15 per GB a month. A card is required; bills under $5 a month are currently waived | Yes | Replaced by the DanBot slot at the owner's request. The fallback if the gaming node stays unusable: the server is one bundle plus two data files |
 | Render, free web service | $0, no card | No. Sleeps after 15 minutes idle; about a minute to wake | The wake-up delay, and Render says not to use it for production. A good zero-cost fallback: the server is plain Node, so moving is a configuration change |
 | Cloudflare Durable Objects, free plan | $0 | Yes | 100,000 requests a day with 20 incoming WebSocket messages counted as one: about 104 minutes of a full 16-player match a day. Different runtime from Node |
 | Railway | $5 a month on Hobby | Yes | Costs more than Fly.io for the same job |
@@ -81,6 +89,9 @@ Alternatives looked at:
 
 ## Sources
 
+- https://docs.danbot.host/faq/
+- https://github.com/DanBot-Hosting/Pterodactyl-Discord-Bot/blob/main/createData_Prem.js
+- https://developers.cloudflare.com/network/websockets/
 - https://render.com/docs/free
 - https://docs.fly.io/about/pricing
 - https://developers.cloudflare.com/durable-objects/platform/pricing/

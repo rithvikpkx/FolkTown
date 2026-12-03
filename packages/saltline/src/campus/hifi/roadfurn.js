@@ -38,13 +38,18 @@ const COBRA = [
   part(at(new BoxGeometry(0.62, 0.03, 0.26), 2.75, 8.88, 0), FC.glass, true),
 ];
 
-const STOP = [
+// name blades (lettered by signs.js): [0] runs along the approach (long in local z), [1] across it (long in local x)
+export const STOP_BLADES = [{ y: 2.78, len: 1.1, h: 0.2, t: 0.02 }, { y: 2.98, len: 1.1, h: 0.2, t: 0.02 }];
+const STOP_BASE = [
   part(at(new CylinderGeometry(0.03, 0.03, 3.05, 6), 0, 1.52, 0), FC.galv),
   part(at(new CylinderGeometry(0.4, 0.4, 0.015, 8).rotateX(Math.PI / 2).rotateZ(Math.PI / 8), 0, 2.15, -0.045), FC.white),
   part(at(new CylinderGeometry(0.37, 0.37, 0.015, 8).rotateX(Math.PI / 2).rotateZ(Math.PI / 8), 0, 2.15, -0.055), FC.red),
-  part(at(new BoxGeometry(0.02, 0.2, 1.1), 0, 2.78, 0), FC.green),
-  part(at(new BoxGeometry(1.1, 0.2, 0.02), 0, 2.98, 0), FC.green),
 ];
+const BLADE_A = part(at(new BoxGeometry(STOP_BLADES[0].t, STOP_BLADES[0].h, STOP_BLADES[0].len), 0, STOP_BLADES[0].y, 0), FC.green);
+const BLADE_B = part(at(new BoxGeometry(STOP_BLADES[1].len, STOP_BLADES[1].h, STOP_BLADES[1].t), 0, STOP_BLADES[1].y, 0), FC.green);
+// variants by which blades carry a name (bit 0: along, bit 1: across); a nameless street gets no blank blade
+const STOPS = [0, 1, 2, 3].map((b) => [...STOP_BASE, ...(b & 1 ? [BLADE_A] : []), ...(b & 2 ? [BLADE_B] : [])]);
+const STOP = STOPS[3];
 
 // signal head (3 lenses facing -z) at local (x, y): lit = 0 red, 1 amber, 2 green
 function head(x, y, lit) {
@@ -58,15 +63,17 @@ function head(x, y, lit) {
   return out;
 }
 const mastCache = new Map();
-function MAST(L, heads, lit) { // heads: distances from the pole along +x
-  const k = L.toFixed(1) + '|' + heads.map((h) => h.toFixed(1)).join(',') + '|' + lit;
+export const MAST_BLADE = { y: 7.0, len: 1.5, h: 0.32, t: 0.03 };
+export const mastBladeX = (L) => Math.min(L - 1, 2.6);
+function MAST(L, heads, lit, blade = true) { // heads: distances from the pole along +x
+  const k = L.toFixed(1) + '|' + heads.map((h) => h.toFixed(1)).join(',') + '|' + lit + '|' + blade;
   let m = mastCache.get(k);
   if (m) return m;
   m = [
     part(at(new CylinderGeometry(0.42, 0.42, 0.4, 10), 0, 0.2, 0), FC.conc),
     part(at(new CylinderGeometry(0.13, 0.18, 7.2, 10, 1, true), 0, 3.6, 0), FC.dark),
     part(at(new CylinderGeometry(0.06, 0.12, L, 8, 1, true).rotateZ(-Math.PI / 2), L / 2, 6.6, 0), FC.dark),
-    part(at(new BoxGeometry(1.5, 0.32, 0.03), Math.min(L - 1, 2.6), 7.0, 0), FC.green),
+    ...(blade ? [part(at(new BoxGeometry(MAST_BLADE.len, MAST_BLADE.h, MAST_BLADE.t), mastBladeX(L), MAST_BLADE.y, 0), FC.green)] : []),
     ...heads.flatMap((x) => head(x, 6.0, lit)),
     ...head(-0.32, 3.1, lit).map((p) => p), // pole-mounted head for the near lane
   ];
@@ -75,7 +82,7 @@ function MAST(L, heads, lit) { // heads: distances from the pole along +x
 }
 
 export const PROTOS = { acorn: ACORN, cobra: COBRA, stop: STOP };
-export function protoFor(f) { return f.kind === 'mast' ? MAST(f.len, f.heads, f.lit) : PROTOS[f.kind]; }
+export function protoFor(f) { return f.kind === 'mast' ? MAST(f.len, f.heads, f.lit, f.cross !== '') : f.kind === 'stop' && f.blades !== undefined ? STOPS[f.blades] : PROTOS[f.kind]; }
 
 const MX = new Matrix4(), VX = new Vector3(), VY = new Vector3(0, 1, 0), VZ = new Vector3();
 /** bake prototype `parts` at (x, y, z) with local +x = (dx, dz) into F (lit) / L (glow) Buf-like objects */

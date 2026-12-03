@@ -16,7 +16,8 @@ import { BufferGeometry, Color, Float32BufferAttribute, Group, Mesh, MeshBasicMa
 
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 
-import { emit, protoFor } from './roadfurn.js';
+import { emit, mastBladeX, protoFor } from './roadfurn.js';
+import { buildSignFaces, signName } from './signs.js';
 
 const TILE = 128;
 const NEAR = 520, DROP = 700;
@@ -337,6 +338,9 @@ export function buildRoads(G, zone, { terrain, covers = () => false, base } = {}
     }
   });
   // signal mast arms: far-right corner of every inbound approach, heads over the inbound lanes, facing the driver
+  // street names for the blades: the approach's own name, and the name of the other street at the junction
+  const signs = [];
+  const crossName = (n, r) => { const own = r.p.name; for (const q of n.refs) { const nm = roads[q.ri].p.name; if (nm && nm !== own) return signName(nm); } return ''; };
   const sampleAt = (r, s) => r.d.reduce((b, c) => (Math.abs(c.s - s) < Math.abs(b.s - s) ? c : b), r.d[0]);
   for (const n of junctions) {
     if (!n.signal) continue;
@@ -351,14 +355,18 @@ export function buildRoads(G, zone, { terrain, covers = () => false, base } = {}
       if (onRoad(x, z, 0.3) || inBldg(x, z, 0.4)) continue;
       const heads = []; for (let k = 0; k < inL; k++) heads.push(wp - (Wa - (k + 0.5) * laneW));
       const len = Math.max(3, Math.min(13, Math.max(...heads) + 0.7));
-      addF({ kind: 'mast', x, z, dx: -rx, dz: -rz, len, heads: heads.filter((h) => h < len - 0.3 && h > 0.8), lit: Math.abs(tx) > Math.abs(tz) ? 0 : 2 });
+      const f = { kind: 'mast', x, z, dx: -rx, dz: -rz, len, heads: heads.filter((h) => h < len - 0.3 && h > 0.8), lit: Math.abs(tx) > Math.abs(tz) ? 0 : 2, cross: crossName(n, r) };
+      if (addF(f) && f.cross) signs.push({ kind: 'mast', x, y: f.y, z, dx: f.dx, dz: f.dz, bx: mastBladeX(len), cross: f.cross });
     }
   }
   // stop signs on the right of each stop-controlled approach, just before the stop bar
   for (const { r, j, dir } of stopAt) {
     const q = sampleAt(r, j.s - dir * (j.R + 3)), rx = dir * q.nx, rz = dir * q.nz, off = r.W + 0.9;
     const x = q.x + rx * off, z = q.z + rz * off;
-    if (!onRoad(x, z, 0.3)) addF({ kind: 'stop', x, z, dx: -rx, dz: -rz });
+    if (onRoad(x, z, 0.3)) continue;
+    const names = [signName(r.p.name), crossName(j.n, r)];
+    const f = { kind: 'stop', x, z, dx: -rx, dz: -rz, blades: (names[0] ? 1 : 0) | (names[1] ? 2 : 0) };
+    if (addF(f)) signs.push({ kind: 'stop', x, y: f.y, z, dx: f.dx, dz: f.dz, names });
   }
 
   // ---------- tile builder ----------
@@ -699,6 +707,7 @@ export function buildRoads(G, zone, { terrain, covers = () => false, base } = {}
     if (budget < 1e6 && frame++ % 3) return;
     const cx = camera.position.x, cz = camera.position.z, agl = camera.position.y - hy(cx, cz);
     const near = agl > 300 ? 0 : NEAR; // aerial: the ground mask carries the roads
+    if (faces) faces.visible = agl < 300;
     for (const b of blockList) if (b.merged && Math.hypot(b.cx - cx, b.cz - cz) > DROP + 64) {
       out.remove(b.merged); b.merged.traverse((o) => o.geometry && o.geometry.dispose()); stats.blocks--;
       for (const t of b.tiles) { stats.tris -= t.built.tris || 0; t.built = null; stats.built--; }
@@ -718,6 +727,8 @@ export function buildRoads(G, zone, { terrain, covers = () => false, base } = {}
     }
     for (const b of touched) if (!b.merged && b.tiles.every((t) => t.built)) b.merged = mergeBlock(b);
   }
+  const faces = buildSignFaces(signs); // lettering for every sign on the map: one mesh, one draw
+  if (faces) { faces.updateMatrixWorld(true); out.add(faces); stats.signNames = faces.userData.names; }
   out.update = update; out.stats = stats; out.near = near;
   stats.prepMs = Math.round(performance.now() - T0);
   return out;

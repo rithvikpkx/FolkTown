@@ -66,6 +66,7 @@ export function bakeRefusals(G, { Kn }) {
   if (!G.terrain || G.terrain.flat || !Kn.terrain)
     out.push('flat terrain (?flat=1 or load failure)');
   if (H.hot.failed.length) out.push(`hotspots failed: ${H.hot.failed.join(', ')}`);
+  if (H.hot.deferred?.length) out.push(`hotspots deferred: ${H.hot.deferred.map((d) => d.name).join(', ')}`);
   if (typeof H.nav?._grid !== 'function') out.push('no nav grid');
   if (!Array.isArray(L.spawns) || !L.spawns.length) out.push('no spawn points');
   if (!H.arena?.list.length) out.push('no usable arena');

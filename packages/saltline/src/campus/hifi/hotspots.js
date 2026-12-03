@@ -313,9 +313,9 @@ export async function loadAllHotspots(G, zone, { protect = [], filter = param('h
   // module-id order), not in arrival order: several builds flatten and read G.terrain before their first
   // await, so the order they start in decides the heightfield, and the server's collision bake has to
   // reproduce it. Results stay in module-id order (postProcess, lists, physics), as before.
-  // Deferred modules (lod.defer, see the LOD / streaming contract at the top) are skipped here. Whether a module is
-  // deferred depends only on the module and the URL, so the bake (?bake=1, no ?eager or ?cam) always leaves out the
-  // same ones: the bake is the world as built at load. Late builds only add visuals, far from every Arena.
+  // Deferred modules (lod.defer, see the LOD / streaming contract at the top) are skipped here, except under ?bake=1:
+  // the collision bake builds every module (in the same fixed order) so online players collide with the deferred
+  // buildings too, and bake-export.js refuses a page that still has deferred modules.
   const eye = startEye();
   const preIds = [];
   const fail = (name, e) => {
@@ -352,7 +352,7 @@ export async function loadAllHotspots(G, zone, { protect = [], filter = param('h
       if (typeof mod.build !== 'function') continue; // a shared helper file at the top level, not a hotspot
       const lod = lodOf(l.name, mod);
       // deferred: built after __ready once the camera comes near (see the LOD / streaming contract at the top)
-      if (lod && lod.defer && !(want && want.has(l.name)) && param('eager') !== '1' && !(eye && nearLod(lod, eye.x, eye.z))) {
+      if (lod && lod.defer && !(want && want.has(l.name)) && param('eager') !== '1' && param('bake') !== '1' && !(eye && nearLod(lod, eye.x, eye.z))) {
         out.deferred.push({ name: l.name, mod, lod });
         for (const p of lod.clear || []) if (Array.isArray(p) && p.length > 2) out.preClear.push({ poly: p, bb: bbox2(p) });
         preIds.push(...(lod.replaces || []));

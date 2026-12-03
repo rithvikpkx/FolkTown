@@ -38,6 +38,8 @@ Poses `wthr-*` are in `tools/hifi-poses/alt-academic-core-h2.json`.
 
 Final shots (`docs/alt/shots/academic-core/`): `wetherill-front-sbs.jpg`, `wetherill-entrance-sbs.jpg`, `wetherill-steps.jpg`, `wetherill-air.jpg`, `wetherill-roof-vs-ortho.jpg`, `wetherill-far400m.jpg`.
 
+Resume round (black blob): the ground-shade blob on the plaza paving was fixed upstream by the world team (impostor ground shades are their own translucent mesh fading in from 60 m, and probe cube cameras no longer drive tree LOD). The dark mass left in the plaza view looking south-east (`wthr-rev`) was the east linden at (106, 135.5): its 3D crown's shaded half, lit only by the weak noon fill, read as a near-black dithered blob beside the evenly lit impostors. Probes showed it was neither the impostor layer nor received shadow. `liftLeaves(trees)` (`lib/alt-academic-core-leaflift.js`) now lifts the indirect light on Wetherill's own leaf material; the crown reads dark green with visible clusters.
+
 ## Honest gaps
 
 - Windows are parallax-glass panes with mullions. No real sash depth or AC-unit variety, and AC boxes are random.

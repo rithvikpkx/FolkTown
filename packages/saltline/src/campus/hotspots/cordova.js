@@ -121,7 +121,7 @@ export async function build(G, zone) {
     wpave: paveMat('plaza', 0xe2e8ee), // west plaza: the same slabs, cooler and lighter (fl-029 reads pale grey concrete)
     gravel: std({ map: gravelTex(), roughness: 1, ...POFF }),
     curb: pbr('concrete034', { color: 0xe4ded2, rough: 0.9, ns: 0.4 }),
-    lawn: std({ map: tex('walk/grass-albedo.jpg'), normalMap: tex('walk/grass-normal.jpg', { srgb: false }), color: 0xb8c49a, roughness: 1 }),
+    lawn: std({ map: tex('walk/grass-albedo-1k.jpg'), normalMap: tex('walk/grass-normal-1k.jpg', { srgb: false }), color: 0xb8c49a, roughness: 1 }),
     asph: std({ map: tex('walk/asphalt-albedo.jpg'), roughness: 0.95, polygonOffset: true, polygonOffsetFactor: -3, polygonOffsetUnits: -3 }),
     mark: std({ color: 0xe6e4da, roughness: 0.9, polygonOffset: true, polygonOffsetFactor: -4, polygonOffsetUnits: -4 }),
     bluepaint: std({ color: 0x2f5fa8, roughness: 0.9, polygonOffset: true, polygonOffsetFactor: -4, polygonOffsetUnits: -4 }),

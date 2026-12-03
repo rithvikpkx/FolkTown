@@ -150,12 +150,12 @@ __late_weapon.rb(rb);
       P = null,
       D = -1,
       hx = null;
-    // kill feed names: modes bots by callsign, otherwise by body type (HOUND / DRONE only for the machines)
+    // kill feed names: modes bots by callsign, otherwise by body type (MOONSHIP / DRONE only for the machines)
     const kn = (he, V) =>
       he && he.bot && he.bot.name
         ? String(he.bot.name).toUpperCase()
         : V === "hound"
-          ? "HOUND"
+          ? "MOONSHIP" // personalize-game: Moonships replace the hounds
           : V === "gull"
             ? "DRONE"
             : V === "bot"
@@ -182,6 +182,7 @@ __late_weapon.rb(rb);
           (D = n.time.frame));
       }),
       n.events.on("match:kill", (he) => {
+        if (n.net) return; // net: online, net/match-ui.js writes the feed (player names via textContent)
         if (!he || !he.killer || he.killer === "You" || he.killer === he.victim) return;
         let V = String(he.victim === "You" ? "YOU" : he.victim || "").toUpperCase(),
           ne = he.victim === "You";
@@ -287,7 +288,8 @@ __late_weapon.rb(rb);
         ((S.textContent = he || ""), (fe = he ? V : 0), S.classList.toggle("on", !!he));
       },
       feed(he) {
-        let V = si("div", "h-fl", he);
+        let V = si("div", "h-fl", he && he.nodeType ? null : he);
+        he && he.nodeType && V.appendChild(he); // net: online feed lines arrive as DOM nodes (names as text)
         w.appendChild(V);
         let ne = { el: V, life: 4.2, weak: !1 };
         for (me.push(ne); me.length > 4;) me.shift().el.remove();
@@ -407,7 +409,7 @@ __late_weapon.rb(rb);
           `<b>${$e.name || ""}</b> ${String(Math.max(0, $e.ammo | 0)).padStart(2, "0")} / ${$e.reserve === 1 / 0 ? "\u221E" : Math.max(0, $e.reserve | 0)}`;
       }
       je !== oe.alt && ((oe.alt = je), (H.innerHTML = je));
-      let Ze = Ne <= Math.ceil(_e * 0.27),
+      let Ze = !ne.melee && Ne <= Math.ceil(_e * 0.27),
         qe =
           ne.state === "reloading"
             ? "Reloading"
@@ -555,12 +557,14 @@ __late_weapon.ab(ab);
     <div><dt>Fire</dt><dd>Left button</dd></div>
     <div><dt>Aim</dt><dd>Right button</dd></div>
     <div><dt>Reload</dt><dd><kbd>R</kbd></dd></div>
-    <div><dt>Swap weapon</dt><dd><kbd>Q</kbd>, wheel, or <kbd>1</kbd> <kbd>2</kbd></dd></div>
+    <div><dt>Swap weapon</dt><dd><kbd>Q</kbd>, wheel, or <kbd>1</kbd> <kbd>2</kbd> <kbd>3</kbd></dd></div>
+    <div><dt>Rivet hammer</dt><dd><kbd>3</kbd></dd></div>
     <div><dt>Jump</dt><dd><kbd>Space</kbd></dd></div>
     <div><dt>Sprint</dt><dd><kbd>Shift</kbd></dd></div>
     <div><dt>Crouch</dt><dd><kbd>C</kbd> or <kbd>Ctrl</kbd></dd></div>
     <div><dt>Fly</dt><dd><kbd>Y</kbd> or double-tap <kbd>Space</kbd> (Space up, Shift down, Ctrl fast, wheel speed)</dd></div>
-    <div><dt>Melee</dt><dd><kbd>F</kbd></dd></div>
+    <div><dt>Melee</dt><dd><kbd>F</kbd>, <kbd>V</kbd> or middle button</dd></div>
+    <div><dt>Weapon skin</dt><dd><kbd>B</kbd></dd></div>
     <div><dt>Pause</dt><dd><kbd>Esc</kbd> or <kbd>P</kbd></dd></div>
   </dl>`,
     oL = `
@@ -617,7 +621,8 @@ __late_enemies.sL(sL);
       </div>
       <aside class="m-legend" aria-label="Controls at a glance">
         <div><span><kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd> Move</span><span><kbd>Mouse</kbd> Look</span><span><kbd>LMB</kbd> Fire</span><span><kbd>RMB</kbd> Aim</span><span><kbd>R</kbd> Reload</span></div>
-        <div><span><kbd>Q</kbd> Sidearm</span><span><kbd>Tab</kbd> Scores</span><span><kbd>Space</kbd> Jump</span><span><kbd>Shift</kbd> Sprint</span><span><kbd>C</kbd> Crouch</span><span><kbd>M</kbd> Map</span><span><kbd>Y</kbd> Fly</span><span><kbd>Esc</kbd> Pause</span></div>
+        <div><span><kbd>Q</kbd> Sidearm</span><span><kbd>3</kbd> Hammer</span><span><kbd>F</kbd> Melee</span><span><kbd>B</kbd> Skin</span><span><kbd>Tab</kbd> Scores</span></div>
+        <div><span><kbd>Space</kbd> Jump</span><span><kbd>Shift</kbd> Sprint</span><span><kbd>C</kbd> Crouch</span><span><kbd>M</kbd> Map</span><span><kbd>Y</kbd> Fly</span><span><kbd>Esc</kbd> Pause</span></div>
         <div class="lg-pad"><em>Controller</em><span>Sticks move and look</span><span><kbd>RT</kbd> Fire</span><span><kbd>LT</kbd> Aim</span><span><kbd>X</kbd> Reload / use</span><span><kbd>Y</kbd> Sidearm</span><span><kbd>A</kbd> Play</span></div>
         <div class="lg-touch"><em>Touch</em><span>Left thumb moves</span><span>Right thumb looks</span><span>Fire \xB7 Aim \xB7 Reload \xB7 Jump on screen</span></div>
       </aside>
@@ -917,6 +922,8 @@ __late_enemies.sL(sL);
     }
     function N() {
       let W = document.activeElement;
+      if (W && W.closest && W.closest("#net-lobby") && (W.tagName === "TEXTAREA" || (W.tagName === "INPUT" && !/^(range|checkbox|radio|button|submit)$/.test(W.type))))
+        return void W.dispatchEvent(new KeyboardEvent("keydown", { key: "Enter", code: "Enter", bubbles: !0, cancelable: !0 })); // net: pad A in a lobby text field acts as Enter, not Play
       W && W.tagName === "BUTTON" && s.contains(W) && W.offsetParent !== null ? W.click() : H();
     }
     s.addEventListener(
@@ -937,7 +944,7 @@ __late_enemies.sL(sL);
         get panelOpen() {
           return !a.hidden;
         },
-        closePanel: S,
+        closePanel: () => S() || ((W) => !!(W && W.offsetParent !== null && (W.click(), !0)))(document.querySelector("#net-lobby:not([hidden]) #net-close")), // net: pad B also closes the Online drawer
         nav: A,
         adjust: F,
         accept: N,

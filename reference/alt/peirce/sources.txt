@@ -1,0 +1,5 @@
+# file | page URL | image URL | author | licence
+01-west-facade-archive.jpg | https://collections.lib.purdue.edu/campus/buildings/196 | https://collections.lib.purdue.edu/campus/images/buildings/196-pierce-hall.jpeg | Purdue University Archives and Special Collections | unknown (needs-clearance)
+02-recessed-bay.jpg | https://www.flickr.com/photos/46322885@N00/64971521/ | https://live.staticflickr.com/32/64971521_91cea48165_c.jpg | BoilerMap | all rights reserved (needs-clearance)
+03-context-cl50-entrance-peirce-left.jpg | https://www.flickr.com/photos/46322885@N00/65276039/ | https://live.staticflickr.com/32/65276039_25e7d0ac33_c.jpg | BoilerMap | all rights reserved (needs-clearance)
+04-context-psych-sciences-north.jpg | https://www.flickr.com/photos/46322885@N00/64972106/ | https://live.staticflickr.com/34/64972106_d910184755_c.jpg | BoilerMap | all rights reserved (needs-clearance)

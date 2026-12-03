@@ -167,10 +167,54 @@ export class Kit {
       for (let s = 0; s <= n; s++) { if (s === n && i + 2 < pts.length) continue; const x = x0 + ((x1 - x0) * s) / n, z = z0 + ((z1 - z0) * s) / n; this.bar(k, [[x, y, z], [x + 1e-3, y + h, z]], t); }
     }
   }
-  // black cast-iron campus lamp: base, fluted pole, lantern (emissive glass), cap
-  lamp(x, z, dk = 'iron', gk = 'lampglass', h = 3.9) {
-    this.cyl(dk, x, z, 0.2, 0.16, 0, 0.55, 8, true); this.cyl(dk, x, z, 0.075, 0.06, 0.55, h - 0.1, 6);
-    this.cyl(dk, x, z, 0.12, 0.12, h - 0.1, h, 6, true); this.cyl(gk, x, z, 0.17, 0.2, h, h + 0.55, 6); this.cyl(dk, x, z, 0.24, 0.02, h + 0.55, h + 0.85, 6);
+  // black cast-iron campus lamp: base, fluted pole, lantern (emissive glass), cap. y0 lifts the whole lamp (sloped ground)
+  lamp(x, z, dk = 'iron', gk = 'lampglass', h = 3.9, y0 = 0) {
+    this.cyl(dk, x, z, 0.2, 0.16, y0, y0 + 0.55, 8, true); this.cyl(dk, x, z, 0.075, 0.06, y0 + 0.55, y0 + h - 0.1, 6);
+    this.cyl(dk, x, z, 0.12, 0.12, y0 + h - 0.1, y0 + h, 6, true); this.cyl(gk, x, z, 0.17, 0.2, y0 + h, y0 + h + 0.55, 6); this.cyl(dk, x, z, 0.24, 0.02, y0 + h + 0.55, y0 + h + 0.85, 6);
+  }
+  // closed 6-faced solid from 8 corners [x,y,z]: v[0..3] bottom ring, v[4..7] top ring in the same order (leaning fins, sloped blocks)
+  hexa(k, v) {
+    const q = (a, b, c, d) => this.quad(k, v[a], v[b], v[c], v[d]);
+    q(0, 1, 5, 4); q(1, 2, 6, 5); q(2, 3, 7, 6); q(3, 0, 4, 7); q(4, 5, 6, 7); q(3, 2, 1, 0);
+  }
+  // vertical prism over an [x,z] ring, y0..y1, optional top cap (fan round the centroid)
+  prism(k, ring, y0, y1, cap = true) {
+    const n = ring.length;
+    for (let i = 0; i < n; i++) { const a = ring[i], b = ring[(i + 1) % n]; this.quad(k, [a[0], y0, a[1]], [b[0], y0, b[1]], [b[0], y1, b[1]], [a[0], y1, a[1]]); }
+    if (cap) {
+      const cx = ring.reduce((s, p) => s + p[0], 0) / n, cz = ring.reduce((s, p) => s + p[1], 0) / n;
+      for (let i = 0; i < n; i++) { const a = ring[i], b = ring[(i + 1) % n]; this.tri(k, [cx, y1, cz], [b[0], y1, b[1]], [a[0], y1, a[1]]); }
+    }
+  }
+  // modernist fluted bollard lamp: 12-point star shaft, glowing band under a star cap
+  bollard(x, z, y0 = 0, sk = 'stone', gk = 'lampglass', h = 0.95) {
+    const star = (r) => Array.from({ length: 24 }, (_, i) => { const a = (i / 24) * Math.PI * 2, rr = i % 2 ? r * 0.84 : r; return [x + rr * Math.cos(a), z + rr * Math.sin(a)]; });
+    this.prism(sk, star(0.15), y0, y0 + h - 0.27, false);
+    this.prism(gk, star(0.125), y0 + h - 0.27, y0 + h - 0.1, false);
+    this.prism(sk, star(0.165), y0 + h - 0.1, y0 + h, true);
+  }
+  // natural tree: kind 'd' deciduous (tapered trunk, 3 limbs, 5 lens-shaped leaf masses) or 'e' evergreen (3 stacked cones). s = scale (1 ~ 7 m)
+  tree(bk, lk, x, z, s = 1, kind = 'd', y0 = 0) {
+    let seed = (Math.abs(Math.round(x * 131 + z * 71)) % 2147483646) + 1;
+    const rnd = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
+    if (kind === 'e') {
+      this.cyl(bk, x, z, 0.17 * s, 0.1 * s, y0, y0 + 1.8 * s, 6);
+      for (let i = 0; i < 3; i++) {
+        const yb = y0 + (0.8 + i * 1.75) * s, r = (2.1 - i * 0.6) * s, ht = (2.9 - i * 0.45) * s;
+        this.cyl(lk, x, z, r * 0.25, r, yb - 0.3 * s, yb, 9); this.cyl(lk, x, z, r, 0.03, yb, yb + ht, 9);
+      }
+      return;
+    }
+    const th = 3.0 * s;
+    this.cyl(bk, x, z, 0.21 * s, 0.12 * s, y0, y0 + th, 7);
+    const a0 = rnd() * Math.PI * 2;
+    for (let i = 0; i < 3; i++) { const a = a0 + i * 2.1; this.bar(bk, [[x, y0 + th * 0.72, z], [x + Math.cos(a) * 1.3 * s, y0 + th + 0.9 * s, z + Math.sin(a) * 1.3 * s]], 0.06 * s); }
+    const blobs = [[0, 0, 5.0, 2.2]];
+    for (let i = 0; i < 4; i++) { const a = a0 + i * 1.57 + rnd() * 0.5, d = 1.4 + rnd() * 0.5; blobs.push([Math.cos(a) * d, Math.sin(a) * d, 4.1 + rnd() * 0.8, 1.5 + rnd() * 0.4]); }
+    for (const [dx, dz, yc, r] of blobs) {
+      const cx = x + dx * s, cz = z + dz * s, y = y0 + yc * s, rr = r * s;
+      this.cyl(lk, cx, cz, rr * 0.3, rr, y - rr * 0.6, y, 8); this.cyl(lk, cx, cz, rr, rr * 0.72, y, y + rr * 0.45, 8); this.cyl(lk, cx, cz, rr * 0.72, 0.03, y + rr * 0.45, y + rr * 0.85, 8);
+    }
   }
   meshes(group) { for (const b of this.B.values()) if (b.tris) group.add(b.mesh()); return group; }
 }

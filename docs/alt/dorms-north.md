@@ -116,6 +116,8 @@ All three halls (generator) share the court-side details added after the coordin
   1. Against photos 07 and 08: the south-west limestone porch with its balustrade, the pergola and the terrace planters. The north court is now herringbone brick with bollards and café tables, and the rear Great Hall windows are tall gridded units.
   2. Against photo 01 and the aerial: cross gables and dormers on the south roofs, and the east terrace with umbrellas. The site layer (pavers, mulch, curbs, props) is now draped on the terrain. The loader lifts this sprawling module by one median, so the layer is draped against `heightAt - median`, clamped to ±1.5 m. Nothing floats or sinks on the slope.
   3. Against photos 01 and 03 (east wing, front bay, door): east of the tower the hall windows became the real sequence of basement pairs on a limestone base, round-arched three-light windows and small square windows under the eave. The front-high bay gets the same arched windows over a stone base. The main doors are now warm taupe with raised panels, and the step lamps are five-globe candelabra like the real ones.
+  4. Coordinator critique, against photos 01, 03, 05 and 06: the Union Club entrance is now a porte-cochère over a cobble drive, with a THE UNION CLUB fascia, lanterns and flags. The brick is a darker tapestry, the stone a grey-buff limestone. The tower parapet is ornate (stone strips and a gablet). The frontispiece is wider, with a wide round-arched door under tracery and panelled leaves.
+- **Shots:** all six Union shots are in-game at `tod=noon`, replacing the old harness renders: `union-photo`, `union-door`, `union-club` and `union-porte` (each a photo beside the shot), plus `union-aerial` and `union-far` (poses `dn-union-w-*`).
 - **Load time** (`SALT=1 WALK=1 tools/alt-world-perf.mjs union`, two runs each on a busy shared machine):
   - Baseline (integration `union.js`): ready 9,358 / 7,229 ms. The union build was under 81 / 26 ms, too small to make the slowest-twelve list.
   - After: ready 9,925 / 6,485 ms, union build 49 / 35 ms.
@@ -126,6 +128,17 @@ All three halls (generator) share the court-side details added after the coordin
   - The relief statues on the tower piers are flat panels.
   - The west wing west of the tower keeps the older tall gridded hall windows. It is mostly hidden by the porch and pergola from the lawn.
   - The north service court roofs are simple boxes.
+
+### Owen Hall (`owen`): context fixes
+The coordinator flagged three objects from a camera at (-520, g+6, -560). That camera is inside the east wing (GIS x -531.6..-519.5), so two of the three are the building seen from within:
+- The grey slab at y 11.3 is the east wing's roof seen from below. It is not floating.
+- The grey door box at (-535, 4.8, -566) is the lobby vestibule (a 4.2 m recess in the lobby link), seen through the joint where the link meets the wing. From outside it reads as the glazed lobby.
+- The tree in the wall was real: the east lobby spruce stood 0.4 m off the wing's inner face. Each lobby spruce now steps in (5.6, 4.8, 4.0 m from the steps) until it is 2 m clear of every volume, or is skipped.
+- Checked at noon and with `vex=1.5`: `docs/alt/shots/dorms-north/owen-ctx.jpg` (the flagged view beside the north-lot view after the fix, pose `dn-owen-lot`). The old harness `owen-lobby.jpg` is gone.
+
+### Hilltop Apartments (`hilltop`, WIP)
+- `hotspots/hilltop.js`: 32 OSM buildings in five clusters, typed 1949, 1957 and 1969. Deferred and terrain-aware, with a far swap at 260 m. Fast travel (-523, -722).
+- Not yet compared in-game. Reference: `reference/alt/hilltop/`.
 
 ## Assets
 
@@ -145,4 +158,5 @@ Reference photographs are used for comparison only and are not shipped. The sour
 - `reference/alt/cary-quad/sources.txt`: Purdue Exponent, Flickr, Purdue Housing, Esri. Needs-clearance unless marked otherwise there.
 - `reference/alt/hawkins/sources.txt`: Purdue Housing hero photo (housing.purdue.edu) and Esri World Imagery aerial. Both needs-clearance.
 - `reference/alt/union/sources.txt`: Esri aerial (needs-clearance) and the repo's existing Union photos: Herzog CC BY 4.0, Delso CC BY-SA 4.0, Amerique CC BY 3.0, Junkyardsparkle postcards public domain, and the Flickr and Street View frames (needs-clearance).
+- `reference/alt/hilltop/sources.txt`: Purdue Housing hero photo and two Esri World Imagery aerials. All needs-clearance.
 - The Union textures are unchanged and already recorded in `docs/assets.md`. The new door, limestone-base and lamp details reuse existing materials or flat colours.

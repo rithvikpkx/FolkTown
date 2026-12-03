@@ -29,7 +29,7 @@ Module: `packages/saltline/src/campus/hotspots/elliott.js` (id `elliott`, replac
     - 15 limestone lesenes on a 12° period, one of them on the door axis as in the aerial, with carved square capitals and medallions.
     - A stone band at capital height and paired vent slits between the strips.
     - Dentil cornice to 13.75.
-    - Low red tile half-dome ring (r 14.6 → 9.4, rising 13.75 → 16.1) with a flat centre.
+    - Low terracotta tile half-dome (r 14.5, rising 13.75 → 17.35) with a bronze finial.
   - **"PURDUE BANDS" Art Deco frontispiece** (entrance-deco-door, bands-sign):
     - About 3.4 m wide and 5.6 m tall.
     - Grooved stepped piers, a music-staff relief panel with rolled ribs, and "PURDUE BANDS" letters at 3.0 m.
@@ -42,7 +42,7 @@ Module: `packages/saltline/src/campus/hotspots/elliott.js` (id `elliott`, replac
   - Groups of three vertical vent slits at four positions, projecting corner piers, and a small dark penthouse with a glazed band on top.
   - The hall's red hip band shows lower on both sides.
 - **NE:** the low annex (OSM outline, 4.5 m) and the connector block that takes Hovde's bridge (to 12.85).
-- **Far LOD:** canvas atlas walls with bands, slits, medallion dots, pilaster and lesene strips, the frontispiece and window grids. Flat tile bands on the same hip geometry, a tile cone for the drum, and the box. The far tile was darkened (0xa24527) to match the near clay tile, so it no longer reads salmon from 400 m.
+- **Far LOD:** canvas atlas walls with bands, slits, medallion dots, pilaster and lesene strips, the frontispiece and window grids. Flat tile bands on the same hip geometry, a 4-ring tile dome for the drum, and the box. The far tile was darkened (0xa24527) to match the near clay tile, so it no longer reads salmon from 400 m.
 
 ## Measurements
 
@@ -63,10 +63,10 @@ Module: `packages/saltline/src/campus/hotspots/elliott.js` (id `elliott`, replac
 
 | | tris | draws |
 |---|---|---|
-| near (< 250 m) | 36,204 | 31 |
-| far (`lodRoot`, ≥ 250 m) | 1,802 | 9 |
+| near (< 250 m) | 46,717 | 31 |
+| far (`lodRoot`, ≥ 250 m) | 1,947 | 9 |
 
-These counts include the always-on group (paths, lot markings and trees). 34 trees, 11 solids. No new texture files: the shared `hifi/academic-core/brick|lime|limep-col`, the walk concrete and asphalt, and runtime canvases (tile, relief, medallion, swag, panel, palmette, vent, lettering and the far atlas). Fast-travel `view`: W(29.1, 105.0) = world (-135.4, -20.3), yaw -0.883. That is on the 3rd St loop walk, 17.6 m in front of the drum door, facing it.
+These counts include the always-on group (paths, lot markings and trees). 45 trees, 11 solids (round 5; before it, 36,204 / 31 near and 1,802 / 9 far with 34 trees). No new texture files: the shared `hifi/academic-core/brick|lime|limep-col`, the walk concrete and asphalt, and runtime canvases (tile, relief, medallion, swag, panel, palmette, vent, lettering and the far atlas). Fast-travel `view`: W(29.1, 105.0) = world (-135.4, -20.3), yaw -0.883. That is on the 3rd St loop walk, 17.6 m in front of the drum door, facing it.
 
 ## Photo comparison rounds
 
@@ -99,6 +99,13 @@ Harness poses `el-*` are in `tools/hifi-poses/alt-academic-core-h5.json` (`h=ell
    - The SE recessed bay joints rendered as bright orange slivers in low sun. Their reveals are now dark, so they read as the shallow shadow seams in the photos.
    - Hovde-front check: Elliott sits exactly behind Hovde. In Hovde's frame the hall covers x -29..29.5 and z 29..85.5, and Hovde is ±35.5 wide. So from Hovde's front walk at eye height nothing of Elliott shows: the 27.8 m box sits about 70–85 m behind Hovde's facade and stays below Hovde's roofline (`el-hovde`). From 40 m up on the same axis, the hall's hip band and the box read clearly behind Hovde (`el-hovde40`).
    - The last run (all 11 poses) printed `logs []` and `errors: []`.
+5. **Coordinator critique, round 5:**
+   - **Dome:** the flat-topped tile ring became a low terracotta tile half-dome (quarter-ellipse from r 14.5 at 13.75 up to 17.35), carried back to the stage-house wall, with a bronze finial. The far LOD uses the same dome with 4 rings.
+   - **Stone:** the limestone base, door surround and statues were cooled from cream to a grey-buff (lime 0xe3e0d6, limeP 0xe8e5dc, and the atlas stone #c6c3b8).
+   - **Relief:** now real geometry. Seven bullnose ribs with staggered feet, and six stepped panels of raised five-line staves with note heads, stems and flags, set over a darker recessed-panel backing.
+   - **Lettering:** "PURDUE BANDS" is 3D stroke lettering (0.26 m tall, dark bronze). It sits clear of the lintel and reads in game.
+   - **Trees:** the module plants the OSM trees within 45 m, all in summer leaf, with crowns lifted (oak trunk 5.4 m). None stand in a 40° wedge in front of the door.
+   - **Context trees:** the yellow and orange trees came from the context-tree layer. It planted a second copy of each OSM tree with random late-season accents. A 1 m `clear` square on each of the module's tree nodes removes these copies. One orange context tree beside Hovde is outside the 45 m set and is still there.
 
 Final shots (`docs/alt/shots/academic-core/`, all in-game):
 
@@ -114,7 +121,7 @@ Final shots (`docs/alt/shots/academic-core/`, all in-game):
 - **NW face:** guessed (no photos). The NW bay copies the SE order with doors at grade.
 - **Box size:** the distant photo gives about 30–32 m wide and 27–28 m tall. The aerial suggests a slightly wider block. I used the photo values.
 - **Hip roof:** se-side-long shows no red hip from street level, only the metal coping. The LiDAR hip band is kept (the aerial shows the red skirt and the lead asked for it), but it may be shallower or set further back than modelled.
-- **Statues:** simple lathe figures, not draped sculpture. The carved panels, relief and medallions are canvas decals, so they read flat at grazing angles.
+- **Statues:** simple lathe figures, not draped sculpture. The SE carved panels and medallions are canvas decals, so they read flat at grazing angles. The doorway relief is geometry since round 5.
 - **Missing lettering:** the curved "PURDUE UNIVERSITY HALL OF MUSIC" lettering on the drum (night photo) is not modelled.
 - **Approximate positions:** the bust positions, the NE canopy, the green awning at the SW end of the SE face (not modelled) and the connector block.
 - **Lamp post:** the in-game street lamp on the door axis belongs to the roads layer, not to this module.

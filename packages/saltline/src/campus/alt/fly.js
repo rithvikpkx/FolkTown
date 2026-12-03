@@ -138,6 +138,7 @@ export function installFly(G) {
   const travelOpen = () => { const m = document.getElementById('ft-travel-menu'); return !!(m && !m.hidden); };
   const typing = (e) => { const t = e && e.target; return !!(t && (t.tagName === 'INPUT' || t.tagName === 'TEXTAREA' || t.tagName === 'SELECT' || t.isContentEditable)); };
   const canAct = () => {
+    if (G.net) return false; // net: no fly mode online (the server moves the player; flying would only desync)
     if (travelOpen()) return false;
     if (walk) return true;
     const g = G.game;

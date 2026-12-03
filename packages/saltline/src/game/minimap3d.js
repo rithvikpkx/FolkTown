@@ -664,6 +664,7 @@ export function createMinimap3D(G, opts = {}) {
     ctx.restore();
   }
   function sideOf(e) {
+    if (G.net && e && e.side) return e.side; // net: online dots carry their side (net/match-ui.js)
     const st = G.modes && G.modes.state;
     if (e && e.bot && st && st.id === 'tdm' && st.player && e.bot.team === st.player.team) return 'friend';
     return 'hostile';
@@ -762,7 +763,7 @@ export function createMinimap3D(G, opts = {}) {
     if (isAtlas()) poiHits = drawAtlasLabels(ctx, atlas, atlasView(), AT, free);
     else { poiHits = []; drawStreets(view); drawLabels(view); }
     // bots / teammates
-    const list = (G.enemies && G.enemies.list) || [];
+    const list = G.net ? (G.netMatch && G.netMatch.dots && G.netMatch.dots()) || [] : (G.enemies && G.enemies.list) || []; // net: online dots from net/match-ui.js
     for (const e of list) {
       if (!e || !e.alive || !e.pos) continue;
       toScreen(e.pos.x, e.pos.y || groundAt(e.pos.x, e.pos.z), e.pos.z, S2);

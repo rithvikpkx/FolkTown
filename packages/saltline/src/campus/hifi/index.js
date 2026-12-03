@@ -21,6 +21,8 @@ import { BufferGeometry, Group, Mesh, MeshBasicMaterial, TextureLoader, SRGBColo
 import { Kn, Z0 } from '../../game/common.js';
 import { loadTerrain } from '../terrain.js';
 import { buildGround } from '../ground.js';
+import { areaFixes, fixProps } from './fixes.js';
+import { gradeRoads } from './grade.js';
 import { buildGrass, buildTrees, vegMode } from '../vegetation.js';
 import { buildNav } from '../../modes/nav.js';
 import { buildFacades, loadFacadePhotos } from '../facades.js';
@@ -194,8 +196,12 @@ export async function buildHifi(G, zone, { walk = false } = {}) {
 
   // ground, grass, trees
   t = performance.now();
+  areaFixes(zone); // hand fixes where the OSM areas miss real pavement (hifi/fixes.js)
+  const graded = gradeRoads(terrain, zone, (x, z) => covers(x, z) || !!(plaza && plaza.mod.inPlaza(x, z, 2))); // level, smooth street beds (hifi/grade.js)
+  if (graded) lap('grade', performance.now() - graded.ms);
   const ground = buildGround(zone, G.mats, { dir: 'walk/', aniso: walk ? 16 : 8, paveName: 'concrete', paveTile: 2.4, terrain, texSfx: '-1k' });
   root.add(ground);
+  root.add(fixProps(terrain));
   if (ground.update) ground.update(G.camera, 1e9);
   const trees = zone.props.filter((p) => !covers(p.x, p.z) && !(plaza && plaza.mod.inPlaza(p.x, p.z, 1))).concat(plaza ? plaza.mod.plazaTrees() : [])
     .map((p) => ({ ...p, y: terrain.heightAt(p.x, p.z) }));

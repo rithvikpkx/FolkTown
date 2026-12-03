@@ -298,7 +298,7 @@ export function installTravelMenu(G, { getEntries, travel, getCurrent }) {
   function onKey(e) {
     if (typing(e.target)) return;
     if (!isOpen()) {
-      if (e.type === 'keydown' && !e.repeat && e.code === 'KeyT' && !e.ctrlKey && !e.metaKey && !e.altKey) { e.preventDefault(); e.stopImmediatePropagation(); open(); }
+      if (e.type === 'keydown' && !e.repeat && e.code === 'KeyT' && !e.ctrlKey && !e.metaKey && !e.altKey && !G.net) { e.preventDefault(); e.stopImmediatePropagation(); open(); } // net: no fast travel online (viewpoints.js says so)
       return;
     }
     e.preventDefault(); e.stopImmediatePropagation(); // the menu owns the keyboard while it is up

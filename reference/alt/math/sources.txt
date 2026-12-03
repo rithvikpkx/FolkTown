@@ -1,0 +1,16 @@
+file	page URL	author	licence	note
+01-ne-east-north-faces-entrance.jpg	https://collections.lib.purdue.edu/campus/buildings/64	Purdue University Libraries	needs-clearance	from NE looking SW: east face (left), north end face with corner punched column (right), stone NE lobby, glass entrance in connector under light canopy, curved north-wing lecture hall at right
+02-east-face-full-elevation-plaza.jpg	https://www.flickr.com/photos/68533579@N00/8247982/	walindsey (Flickr)	needs-clearance (All Rights Reserved)	frontal east long face from the plaza: 5 V-notch strip pairs, punched column near each end, ledge + attic panel band, pilotis
+03-west-face-university-st-snow.jpg	unknown Flickr page (copied from reference/hifi-v2/exteriors/math)	unknown	needs-clearance	west long face from University St in snow, penthouse visible, symmetric 5-notch face
+04-canopy-strips-closeup.jpg	https://www.flickr.com/photos/75458615@N05/17384407901/	Rob Slaven. (Flickr)	CC BY-NC-SA 2.0	canopy fascia with V-notches, strip pairs in brick V-notches, east face looking up
+05-undercroft-pilotis.jpg	https://www.flickr.com/photos/68533579@N00/133496397/	walindsey (Flickr)	needs-clearance (All Rights Reserved)	undercroft through-passage: square concrete columns, soffit with downlights, dark red brick paving
+06-east-face-pilotis-planters.jpg	https://www.flickr.com/photos/68533579@N00/8247983/	walindsey (Flickr)	needs-clearance (All Rights Reserved)	east face base: pilotis, canopy, brick planters with stone caps on the plaza
+07-elevated-penthouse.jpg	https://www.flickr.com/photos/9280188@N04/4062109632/	JFeister (Flickr)	needs-clearance (All Rights Reserved)	elevated view from the south-west: roof, attic band, brick penthouse with louvres
+08-elevated-with-beering.jpg	https://www.flickr.com/photos/9280188@N04/4066780490/	JFeister (Flickr)	needs-clearance (All Rights Reserved)	elevated view with Beering Hall, tower massing and low wings
+09-snow-street-penthouse.jpg	https://www.flickr.com/photos/21881956@N05/11612764305/	vaxomatic (Flickr)	CC BY 2.0	tower top in snow with penthouse and coping
+10-corner-evening-bikes.jpg	https://www.flickr.com/photos/21881956@N05/21005234994/	vaxomatic (Flickr)	CC BY 2.0	corner at evening: end-face punched windows, canopy, bike racks on the plaza
+11-broad-face-evening.jpg	https://www.flickr.com/photos/21881956@N05/21005235484/	vaxomatic (Flickr)	CC BY 2.0	long face at eye level in evening light, lit strips
+12-broad-face-plaza-neighbour.jpg	https://www.flickr.com/photos/82022259@N00/1131144281/	sarbruis (Flickr)	needs-clearance (All Rights Reserved)	long face from the plaza with the curved brick north wing
+13-canopy-soffit-bw.jpg	https://www.flickr.com/photos/25238129@N05/15099381431/	mat231 (Flickr)	needs-clearance (All Rights Reserved)	canopy soffit and fascia detail, black and white
+14-low-angle-corner-evening.jpg	https://www.flickr.com/photos/21881956@N05/21637001291/	vaxomatic (Flickr)	CC BY 2.0	low-angle corner looking up, bookend brick, coping
+aerial-esri.jpg	https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer	Esri, Maxar, Earthstar Geographics	needs-clearance (Esri World Imagery terms)	z20 ortho, north up, world x -200..-90, z 60..200, 0.1135 m/px

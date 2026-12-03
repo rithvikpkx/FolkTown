@@ -1,0 +1,22 @@
+{
+  "name": "@folktown/server",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev": "node --watch src/main.ts",
+    "build": "node build.mjs",
+    "start": "node dist/server.mjs",
+    "typecheck": "tsc -p ."
+  },
+  "dependencies": {
+    "@folktown/netcode": "workspace:*",
+    "@folktown/shared": "workspace:*",
+    "@folktown/sim": "workspace:*",
+    "ws": "8.23.1"
+  },
+  "devDependencies": {
+    "@types/node": "24.19.4",
+    "@types/ws": "8.18.2",
+    "esbuild": "0.28.2"
+  }
+}

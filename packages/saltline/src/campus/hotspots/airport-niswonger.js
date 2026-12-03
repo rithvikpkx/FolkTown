@@ -96,7 +96,7 @@ export async function build(G, zone) {
   const S = new Surf(h, -1400, 1160, 240, 100, 3);
   const M = materials({ glass: { color: 0x51707f, lit: 0.35, seed: 21, room: [4.5, 3.6, 7] } });
   // reflective blue curtain wall (photo: sky-blue, almost mirror-like, no blinds) and the teal lobby glazing (reflects the lot)
-  const blueGlass = parallaxGlassMaterial({ color: 0x4a9ad0, room: [5, 3.4, 8], lit: 0.1, seed: 27, roughness: 0.02, metalness: 0.55, blinds: 0, strength: 0.45, fresnel: 1.8, envMapIntensity: 2.2 });
+  const blueGlass = parallaxGlassMaterial({ color: 0x5fb2ea, room: [5, 3.4, 8], lit: 0.1, seed: 27, roughness: 0.02, metalness: 0.32, blinds: 0, strength: 0.45, fresnel: 1.8, envMapIntensity: 2.2 });
   const lobbyGlass = parallaxGlassMaterial({ color: 0x5f9cb4, room: [3.2, 4.6, 9], lit: 0.6, seed: 5, roughness: 0.03, metalness: 0.4, blinds: 0, strength: 0.7, fresnel: 1.5, envMapIntensity: 1.9 });
   const gbMat = new MeshStandardMaterial({ map: glassBlockTex(), vertexColors: true, roughness: 0.2, metalness: 0.05 });
   const ribMat = new MeshStandardMaterial({ map: ribTex(), vertexColors: true, roughness: 0.5, metalness: 0.35 });
@@ -450,7 +450,7 @@ export async function build(G, zone) {
   fenceRun(FN, V, S, [[-1332.2, 1201.6], [-1344, 1201.6], [-1344, 1206]], 2.5);
   // mulch bed + boxwoods along the plaza side of the airside fence (entrance photo)
   drapeRect(GR, S, -1343.8, 1200.2, -1332.4, 1201.5, 0.13, col(0x4a3426), 2);
-  { const R2 = rng(91); for (let x = -1343.2; x < -1332.8; x += 1.05 + R2() * 0.3) shrub(V, x, S.at(x, 1200.85) + 0.1, 1200.85 + (R2() - 0.5) * 0.25, 0.42 + R2() * 0.12, col(0x34502a), 200 + x); }
+  { const R2 = rng(91); for (let x = -1343.2; x < -1332.8; x += 1.05 + R2() * 0.3) shrub(V, x, S.at(x, 1200.85) + 0.1, 1200.85 + (R2() - 0.5) * 0.25, 0.4 + R2() * 0.1, col(0x41602e), 200 + x); }
   await y();
 
   // ================= far LOD =================

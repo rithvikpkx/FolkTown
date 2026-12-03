@@ -73,7 +73,7 @@ Shots: [aerial](shots/airport/af-aerial.jpg), [threshold 10](shots/airport/af-th
 **What it is:** the historic terminal and hangar block (TERM, OSM way/301915050) plus the Amelia Earhart Terminal (AET, opened August 2025), with the forecourt, the drop-off lane, the new Airport Parking lot over the old TH-1 hangar site and the TERM north lot. **Centre:** about (−1485, 1212). **View:** (−1440, 1300). Replaces way/301915050 and way/301915049 (TH-1, which has been demolished).
 
 - **TERM:** red-brown brick in two storeys. The south (apron) elevation is measured window by window off the 2016 apron photo and includes the black and gold "PURDUE UNIVERSITY AIRPORT / LAFAYETTE, INDIANA ELEV. 605" band, the yellow door, downspouts and window AC units. The set-back attic has red infill panels and a chimney. The barrel-roofed hangar hall spans between the wings. The north elevation has regular bays and the vestibule with its old canopy fascia sign.
-- **AET:** charcoal metal panel walls, a ribbed top band and a louvred rooftop screen. The cream entrance portal sits under a deep black canopy. The sign wall carries a bold Purdue Motion P (gold gradient, black keyline, about as wide as "AMELIA") over "AMELIA EARHART TERMINAL / PURDUE UNIVERSITY" in Purdue gold. Below it is a raised dark planter: a back row of ferns, caladium and hosta/coleus clumps, a magenta flower rim and trailing foliage spilling over the front. To the right of the sign wall, vertical-ribbed dark metal cladding wraps the corner. The drop-off lane is painted (white edge lines, dashed centre, DROP OFF text, arrow) with a dark tactile strip at the curb. Bollards, black picket fences on the airside line, lot lights and parked cars (instanced).
+- **AET:** charcoal metal panel walls, a ribbed top band and a louvred rooftop screen. The cream entrance portal sits under a deep black canopy. The sign wall carries the wide slab-serif Purdue Motion P (gold gradient, black keyline, gold rim; the same glyph as Hangar 4, shared from `alt-airport-kit.js`) over "AMELIA EARHART TERMINAL / PURDUE UNIVERSITY" in Purdue gold. Below it is a raised dark planter (2026 photo): big broad-leaf clumps in four leaf colours (white caladium, chartreuse elephant ear, burgundy coleus, rose caladium), tall at the back, a band of pink flowers along the front, and light-green runners with flowers spilling over the lip, some down to the walk. Buff/tan tile cladding frames the entrance portal on the left of the black wall. To the right of the sign wall, vertical-ribbed dark metal cladding wraps the corner. The drop-off lane is painted (white edge lines, dashed centre, DROP OFF text, arrow) with a dark tactile strip at the curb. Bollards, black picket fences on the airside line, lot lights and parked cars (instanced).
 - **Budget:** 24.4k tris near, 82 far, 14 draws, 76 cars. All textures are canvas-generated apart from the shared brick (below).
 - **Gaps:**
   - No interiors; parallax glass only.
@@ -112,19 +112,19 @@ Shots: [eye level, with hangar](shots/airport/tower-eye.jpg), [close, noon](shot
 
 **What it is:** the hangars and airside buildings west of the terminal. **Centre:** about (−1730, 1320). **View:** (−1540, 1400). Replaces 14 OSM ways (Hangar 4, Hangars 5 and 6, the SimCenter, the T-hangar rows, the FBO).
 
-- **Hangar 4 (the "P" hangar):** light-grey corrugated cladding (ribbed texture plus the shared corrugated normal map), an eight-leaf sliding door wall facing the apron, the black Motion P on the solid bay, the white annex, and the exposed zig-zag gable truss frame above the roof, as in the photos and the ortho lattice.
+- **Hangar 4 (the "P" hangar):** weathered grey corrugated cladding (ribbed texture plus the shared corrugated normal map; per-sheet tone jitter, splash grime at the foot, drip streaks of random length under the eave), an eight-leaf sliding door wall facing the apron with three sheets and vertical seams per leaf and a horizontal band, the wide black Motion P (about 3.8 m × 8.8 m, about 0.35 of the wall height, as in the photo) with the plate under its right half on the solid bay, the white annex, and the exposed zig-zag gable truss frame above the roof, as in the photos and the ortho lattice.
 - **Hangars 5, 6, 6W and 6E,** and the low block behind 6.
-- **Holleman-Niswonger Simulator Center (SIML):** a metal gable hangar with a brick block, its north wing and the dark link to 6W.
+- **Holleman-Niswonger Simulator Center (SIML):** a metal gable hangar, the dark link to 6W, and the brick office wing on its west side: face brick on a split-face block base, punched windows in 0.2 m reveals with bronze frames and transoms, a precast sill band, a soldier course over the window heads, brick pilasters between the openings, a precast belt and deep coping, bronze downspouts, and a storefront entrance with a flat canopy on posts, downlights, a pad and bollards.
 - **Six T-hangar and box-hangar rows** west of the fleet ramp: maroon and grey roofs, sliding door leaves, T labels on the gable ends. Two loose hangars stand south of the rows.
 - **FBO hangar 7 (Purdue Aviation):** beige corrugated walls, maroon PURDUE AVIATION lettering and the "7" on the lot face above the office lean-to (where the photo shows the old Lafayette Aviation lettering), the tan annex with its white overhead door, and the apron door wall.
 - One far mesh (merged boxes) shows beyond 420 m.
 - **Budget:** 8.9k tris near, 444 far, 6 draws; canvas atlas plus the shared corrugated normal map.
 - **Gaps:**
-  - The SIML walls and entrance, the link block and the T-label numbering are assumed (no photo). The SIML brick is a flat colour.
+  - The SIML walls and entrance, the link block and the T-label numbering are assumed: no exterior photo of the SimCenter could be found (only interior photos), so the brick wing detailing is generic.
   - No interiors.
   - Hangar 4's truss lattice covers the roof ridge band, not the full width.
 
-Shots: [P hangar elevation](shots/airport/hangar-p.jpg), [P hangar apron](shots/airport/hangar-p-apron.jpg), [rows and fleet ramp](shots/airport/hangar-rows.jpg), [aerial](shots/airport/hangars-aerial.jpg).
+Shots: [P hangar elevation](shots/airport/hangar-p.jpg), [P hangar apron, closer](shots/airport/hangar-p-apron.jpg), [SimCenter brick wing (no photo)](shots/airport/siml.jpg), [rows and fleet ramp](shots/airport/hangar-rows.jpg), [aerial](shots/airport/hangars-aerial.jpg).
 
 ## airport-aircraft
 

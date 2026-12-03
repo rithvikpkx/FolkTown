@@ -7,6 +7,7 @@
 import { Box3, Vector3, Matrix4, TextureLoader, SRGBColorSpace } from 'three';
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import manifest from './weapons.json';
+import { addIronSights } from './sights.js';
 
 const base = import.meta.env?.BASE_URL ?? '/';
 const texCache = new Map();
@@ -142,6 +143,8 @@ export async function attachModel(rig, id, layer) {
       for (const o of list) reparent(o, group);
     }
     rig.root.add(model);
+    // personalize-game: iron-sight overlay for manifest entries with `sights` (the legacy lab M4A1; native guns carry their own sight)
+    if (d.sights) addIronSights(rig, model, d.sights, layer);
     rig.root.updateMatrixWorld(true);
     if (rig.applyWeaponMeta)
       rig.applyWeaponMeta({

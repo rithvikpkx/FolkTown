@@ -3,7 +3,7 @@
 // around the camera; everything further is a GPU impostor in static per-chunk meshes (no per-frame CPU), so the whole extent has trees.
 import {
   BufferAttribute, BufferGeometry, CanvasTexture, Color, CylinderGeometry, DoubleSide, Float32BufferAttribute, Group, IcosahedronGeometry, InstancedMesh, Matrix4, Mesh, MeshBasicMaterial, MeshStandardMaterial,
-  PlaneGeometry, Quaternion, RepeatWrapping, ShaderChunk, SRGBColorSpace, Vector3, LinearMipmapLinearFilter,
+  PlaneGeometry, Quaternion, RepeatWrapping, DataTexture, RGBAFormat, LinearFilter, ShaderChunk, SRGBColorSpace, Vector3, LinearMipmapLinearFilter,
 } from 'three';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { SEASON, S } from './season.js';
@@ -84,9 +84,115 @@ function trunkGeometry(sp, seed, seg) {
   return g;
 }
 
+// Leaf-card atlas: left half a broadleaf spray (pointed leaves on twigs), right half a conifer spray (needles on branchlets).
+// Grey-white so the vertex colour carries the species/season hue. Built as a DataTexture from two canvases (colour on an opaque
+// mid-grey ground, coverage separately) so mip levels never bleed black into the leaf edges.
+let LEAFTEX = null;
+function leafTexture() {
+  if (LEAFTEX) return LEAFTEX;
+  const W = 1024, H = 512, R = rng(77);
+  const mk = () => { const cv = document.createElement('canvas'); cv.width = W; cv.height = H; return [cv, cv.getContext('2d')]; };
+  const [cc, c] = mk(), [ac, a] = mk();
+  c.fillStyle = '#a8aca0'; c.fillRect(0, 0, W, H); a.fillStyle = '#000'; a.fillRect(0, 0, W, H);
+  const both = (fn) => { fn(c, false); fn(a, true); };
+  const leaf = (g, x, y, L, w, rot) => { g.save(); g.translate(x, y); g.rotate(rot); g.beginPath(); g.moveTo(-L, 0); g.quadraticCurveTo(0, -w * 1.7, L, 0); g.quadraticCurveTo(0, w * 1.7, -L, 0); g.fill(); g.restore(); };
+  // broadleaf: twigs, then leaves (lighter toward the top, a few dark ones underneath)
+  const twigs = [];
+  for (let i = 0; i < 8; i++) twigs.push([256 + (R() - 0.5) * 60, 500, 256 + (R() - 0.5) * 220, 300, 256 + (R() - 0.5) * 400, 50 + R() * 220]);
+  both((g, al) => { g.strokeStyle = al ? '#fff' : '#5a5046'; g.lineCap = 'round'; for (const t of twigs) { g.lineWidth = al ? 3 : 2.5; g.beginPath(); g.moveTo(t[0], t[1]); g.quadraticCurveTo(t[2], t[3], t[4], t[5]); g.stroke(); } });
+  for (let i = 0; i < 400; i++) {
+    const ang = R() * 6.2832, rr = Math.sqrt(R()) * 220, x = 256 + Math.cos(ang) * rr, y = 250 + Math.sin(ang) * rr * 0.92;
+    const L = 15 + R() * 15, w = L * (0.42 + R() * 0.18), rot = R() * 6.2832, top = 1 - y / H, v = Math.min(255, (150 + top * 60 + R() * 55) | 0);
+    c.fillStyle = `rgb(${(v * 0.95) | 0},${v},${(v * 0.86) | 0})`; leaf(c, x, y, L, w, rot);
+    a.fillStyle = '#fff'; leaf(a, x, y, L, w, rot);
+    c.strokeStyle = 'rgba(255,255,250,0.22)'; c.lineWidth = 1; c.save(); c.translate(x, y); c.rotate(rot); c.beginPath(); c.moveTo(-L * 0.85, 0); c.lineTo(L * 0.85, 0); c.stroke(); c.restore();
+  }
+  // conifer: drooping branchlets with needles on both sides
+  for (let b = 0; b < 26; b++) {
+    const x0 = 768 + (R() - 0.5) * 120, y0 = 60 + R() * 380, ang = (R() < 0.5 ? Math.PI : 0) + (R() - 0.5) * 0.9, len = 90 + R() * 130;
+    const segs = [];
+    for (let s = 0; s < len; s += 5) {
+      const px = x0 + Math.cos(ang) * s, py = y0 + Math.sin(ang) * s + (s * s) * 0.0012;
+      for (const side of [-1, 1]) { const na = ang + side * (0.9 + R() * 0.4), nl = 10 + R() * 9 * (1 - s / len * 0.5); segs.push([px, py, px + Math.cos(na) * nl, py + Math.sin(na) * nl, (130 + R() * 100) | 0]); }
+    }
+    for (const [x1, y1, x2, y2, v] of segs) {
+      c.strokeStyle = `rgb(${(v * 0.9) | 0},${v},${(v * 0.9) | 0})`; c.lineWidth = 2.4; c.beginPath(); c.moveTo(x1, y1); c.lineTo(x2, y2); c.stroke();
+      a.strokeStyle = '#fff'; a.lineWidth = 2.8; a.beginPath(); a.moveTo(x1, y1); a.lineTo(x2, y2); a.stroke();
+    }
+  }
+  const col_ = c.getImageData(0, 0, W, H).data, cov = a.getImageData(0, 0, W, H).data, d = new Uint8Array(W * H * 4);
+  for (let i = 0; i < W * H; i++) { const k = i * 4, o = ((H - 1 - Math.floor(i / W)) * W + (i % W)) * 4; d[o] = col_[k]; d[o + 1] = col_[k + 1]; d[o + 2] = col_[k + 2]; d[o + 3] = cov[k]; }
+  const t = new DataTexture(d, W, H, RGBAFormat);
+  // hand-built mip chain that keeps the alpha-tested coverage of level 0 (plain box mips average the sparse leaf alpha below the
+  // cutoff, and whole crowns vanish a few metres out): each level's alpha is scaled so the same share of texels passes 0.45
+  const TH = 0.45 * 255, cover = (a, s) => { let n = 0; for (let i = 3; i < a.length; i += 4) if (a[i] * s > TH) n++; return n / (a.length / 4); };
+  const c0 = cover(d, 1), mips = [{ data: d, width: W, height: H }];
+  for (let src = mips[0]; src.width > 1 || src.height > 1;) {
+    const sw = src.width, sh = src.height, w = Math.max(1, sw >> 1), h = Math.max(1, sh >> 1), o = new Uint8Array(w * h * 4), sd = src.data;
+    for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) for (let ch = 0; ch < 4; ch++) {
+      const x0 = Math.min(2 * x, sw - 1), x1 = Math.min(2 * x + 1, sw - 1), y0 = Math.min(2 * y, sh - 1), y1 = Math.min(2 * y + 1, sh - 1);
+      o[(y * w + x) * 4 + ch] = (sd[(y0 * sw + x0) * 4 + ch] + sd[(y0 * sw + x1) * 4 + ch] + sd[(y1 * sw + x0) * 4 + ch] + sd[(y1 * sw + x1) * 4 + ch] + 2) >> 2;
+    }
+    const raw = o.slice(); let lo = 1, hi = 8;
+    for (let it = 0; it < 14; it++) { const m = (lo + hi) / 2; if (cover(raw, m) < c0) lo = m; else hi = m; }
+    for (let i = 3; i < o.length; i += 4) o[i] = Math.min(255, Math.round(raw[i] * hi));
+    src = { data: o, width: w, height: h }; mips.push(src);
+  }
+  t.mipmaps = mips;
+  // linear multiplier on the vertex colour (no sRGB decode: keeps the cards as bright as the mid crowns)
+  t.generateMipmaps = false; t.minFilter = LinearMipmapLinearFilter; t.magFilter = LinearFilter; t.anisotropy = 4; t.needsUpdate = true;
+  return (LEAFTEX = t);
+}
+
+// Crown of crossed leaf cards (2 per cluster) textured from the atlas. Normals point out of the crown ellipsoid (tipped up),
+// so light falls off smoothly over the whole crown instead of per lump, and the shaded side stays a lit mid green.
+// detail 1 (near): many small clusters, most on the crown shell, some inside so it never looks hollow; detail 0 (mid, to 150 m):
+// fewer, larger clusters of the same cards, so the switch is a soft change rather than cards to faceted lumps.
+function cardCrownGeometry(sp, seed, detail = 1) {
+  const R = rng(seed), [rx, ry, rz] = sp.crown, C = new Vector3(0, sp.cy, 0), pal = palOf(sp).map(col), avg = pal.reduce((a, c) => a.add(c), new Color(0, 0, 0)).multiplyScalar(1 / pal.length);
+  const near = detail > 0, n = Math.round(sp.clusters * (near ? (sp.cone ? 6.5 : 5.5) : (sp.cone ? 2.4 : 2.0))), u0 = sp.cone ? 0.5 : 0;
+  const P = [], N = [], UV = [], CO = [], I = [];
+  const q = new Quaternion(), e = new Vector3(), v = new Vector3(), nn = new Vector3(), corner = [[-1, -1, 0, 0], [1, -1, 1, 0], [1, 1, 1, 1], [-1, 1, 0, 1]], RAD = new Vector3(rx, ry, rz);
+  for (let i = 0; i < n; i++) {
+    let p;
+    if (sp.cone) { const t = Math.pow(R(), 0.8), a = R() * 6.2832, rr = (1 - t) * rx * (0.5 + R() * 0.55); p = new Vector3(Math.cos(a) * rr, sp.cy - ry + t * ry * 2, Math.sin(a) * rr); }
+    else {
+      do p = new Vector3(R() * 2 - 1, R() * 2 - 1, R() * 2 - 1); while (p.lengthSq() > 1 || p.lengthSq() < 1e-4);
+      // 75% on a shell (0.72..1.0 of the radius), the rest filling the inside
+      const L = R() < 0.75 ? 0.72 + R() * 0.28 : 0.3 + R() * 0.45;
+      p.setLength(L * 0.97).multiply(RAD).add(C);
+      if (p.y < sp.trunkH + 0.9) { i--; continue; }
+    }
+    const s = sp.cr * (near ? 0.46 + R() * 0.3 : 0.78 + R() * 0.4) * (sp.cone ? 0.85 : 1), cc = pal[(R() * pal.length) | 0].clone().lerp(avg, 0.3);
+    const rel = p.clone().sub(C).divide(RAD), hh = Math.min(1, Math.max(0, (p.y - (sp.cy - ry)) / (2 * ry))), dist = Math.min(1, rel.length());
+    // gentle self-shading only (bottom/inside ~0.72 of the top/outside): the lighting does the rest, never a black side
+    const shade = (0.8 + 0.2 * hh) * (0.86 + 0.14 * dist) * (0.92 + R() * 0.16);
+    cc.multiplyScalar(shade * 1.12);
+    for (let k = 0; k < 2; k++) {
+      // card k: random tilt, the second roughly crossed with the first
+      e.set(R() * 2 - 1, R() * 2 - 1, R() * 2 - 1).normalize();
+      q.setFromAxisAngle(e, R() * 6.2832);
+      const b = P.length / 3, sw = s * (sp.cone ? 1.15 : 1), sh = s * (sp.cone ? 0.7 : 1);
+      for (const [cx, cy, uu, vv] of corner) {
+        v.set(cx * sw, cy * sh, 0).applyQuaternion(q).add(p);
+        P.push(v.x, v.y, v.z);
+        if (sp.cone) nn.set(v.x / rx, 0.6, v.z / rz); else nn.copy(v).sub(C).divide(RAD).add(new Vector3(0, 0.4, 0));
+        nn.normalize(); N.push(nn.x, nn.y, nn.z);
+        UV.push(u0 + uu * 0.5, vv); CO.push(cc.r, cc.g, cc.b);
+      }
+      I.push(b, b + 1, b + 2, b, b + 2, b + 3);
+    }
+  }
+  const g = new BufferGeometry();
+  g.setAttribute('position', new Float32BufferAttribute(P, 3)); g.setAttribute('normal', new Float32BufferAttribute(N, 3));
+  g.setAttribute('uv', new Float32BufferAttribute(UV, 2)); g.setAttribute('color', new Float32BufferAttribute(CO, 3)); g.setIndex(I);
+  return g.toNonIndexed();
+}
+
 function crownGeometry(sp, seed, detail) {
+  if (detail >= 0) return cardCrownGeometry(sp, seed, detail);
   const R = rng(seed), parts = [], [rx, ry, rz] = sp.crown, C = new Vector3(0, sp.cy, 0), pal = palOf(sp).map(col), avg = pal.reduce((a, c) => a.add(c), new Color(0, 0, 0)).multiplyScalar(1 / pal.length);
-  const n = detail ? Math.round(sp.clusters * 1.9) : Math.ceil(sp.clusters * 0.5);
+  const n = Math.ceil(sp.clusters * 0.8);
   for (let i = 0; i < n; i++) {
     let p;
     if (sp.cone) { // tiers: wide low, narrow high
@@ -97,25 +203,22 @@ function crownGeometry(sp, seed, detail) {
       p.setLength(Math.max(0.3, Math.cbrt(p.length())) * 1.02).multiply(new Vector3(rx, ry, rz)).add(C);
       if (p.y < sp.trunkH + 1.2) { i--; continue; }
     }
-    const r = sp.cr * (0.75 + R() * 0.5) * (detail ? 0.62 : 1.3);
-    const g = new IcosahedronGeometry(1, detail ? 1 : 0);
+    const r = sp.cr * (0.75 + R() * 0.5);
+    const g = new IcosahedronGeometry(1, 0);
     const pos = g.attributes.position, nrm = new Float32Array(pos.count * 3), cc = pal[(R() * pal.length) | 0].clone().lerp(avg, 0.45);
     const sd = R() * 6.28, flat = sp.cone ? 0.55 : 0.78, m = new Matrix4().makeRotationY(R() * 6.28);
-    const out = p.clone().sub(C); out.y *= 0.6; out.normalize();
-    const v = new Vector3(), n0 = new Vector3(), colr = new Float32Array(pos.count * 3);
-    // each triangle is displaced as a unit (flat-ish facets), then shaded by height within the crown and distance from the centre
-    for (let f = 0; f < pos.count; f += 3) {
-      for (let j = 0; j < 3; j++) {
-        v.fromBufferAttribute(pos, f + j).normalize();
-        const k = 1 + 0.26 * Math.sin(v.x * 5.3 + sd) * Math.cos(v.y * 4.7 + v.z * 3.1 + sd * 1.7); // per-vertex so shared corners stay joined
-        n0.copy(v).lerp(out, 0.85).normalize();
-        v.multiplyScalar(r * k).applyMatrix4(m); v.y *= flat;
-        pos.setXYZ(f + j, v.x + p.x, v.y + p.y, v.z + p.z);
-        nrm.set([n0.x, n0.y * 0.85 + 0.15, n0.z], (f + j) * 3);
-      }
-      const hh = Math.min(1, Math.max(0, (p.y - (sp.cy - ry)) / (2 * ry))), dist = p.clone().sub(C).divide(new Vector3(rx, ry, rz)).length();
-      const shade = (0.5 + 0.5 * hh) * (0.7 + 0.3 * Math.min(1, dist)) * (0.85 + R() * 0.3);
-      for (let j = 0; j < 3; j++) colr.set([cc.r * shade, cc.g * shade, cc.b * shade], (f + j) * 3);
+    const v = new Vector3(), n0 = new Vector3(), colr = new Float32Array(pos.count * 3), RAD = new Vector3(rx, ry, rz);
+    const hh = Math.min(1, Math.max(0, (p.y - (sp.cy - ry)) / (2 * ry))), dist = p.clone().sub(C).divide(RAD).length();
+    const shade = (0.66 + 0.34 * hh) * (0.78 + 0.22 * Math.min(1, dist)) * (0.9 + R() * 0.2);
+    // per-vertex displacement (corners stay joined); normals from the crown ellipsoid so the whole crown shades smoothly, one colour per lump
+    for (let f = 0; f < pos.count; f++) {
+      v.fromBufferAttribute(pos, f).normalize();
+      const k = 1 + 0.26 * Math.sin(v.x * 5.3 + sd) * Math.cos(v.y * 4.7 + v.z * 3.1 + sd * 1.7);
+      v.multiplyScalar(r * k).applyMatrix4(m); v.y *= flat; v.add(p);
+      pos.setXYZ(f, v.x, v.y, v.z);
+      if (sp.cone) n0.set(v.x / rx, 0.45, v.z / rz); else n0.copy(v).sub(C).divide(RAD).add(new Vector3(0, 0.25, 0));
+      n0.normalize(); nrm.set([n0.x, n0.y, n0.z], f * 3);
+      colr.set([cc.r * shade, cc.g * shade, cc.b * shade], f * 3);
     }
     g.setAttribute('normal', new Float32BufferAttribute(nrm, 3));
     g.setAttribute('color', new Float32BufferAttribute(colr, 3));
@@ -150,13 +253,16 @@ function patch(m, leaf) {
         .replace('#include <normal_fragment_begin>', ShaderChunk.normal_fragment_begin.replace('gl_FrontFacing ? 1.0 : - 1.0', '1.0'))
         .replace('#include <map_fragment>', `#include <map_fragment>
         diffuseColor.rgb *= 0.8 + 0.5 * lf(vLP * 9.0 + 4.0);`)
-        .replace('#include <normal_fragment_maps>', `#include <normal_fragment_maps>
+        .replace('#include <normal_fragment_maps>', `#include <normal_fragment_maps>` + (leaf === 'card' ? '' : `
         { float fr = abs(dot(normalize(normal), normalize(vViewPosition)));
           float lm = lf(vLP * 7.0) * 0.55 + lf(vLP * 19.0) * 0.45;   // leaf-scale holes, more of them toward the silhouette: ragged edge, light through the crown
-          if (lm < 0.2 + 0.34 * pow(1.0 - fr, 1.4)) discard; }`);
+          if (lm < 0.2 + 0.34 * pow(1.0 - fr, 1.4)) discard; }`))
+        // the shaded side of a crown is never black: a little of the leaf colour as light scattered through the foliage
+        .replace('#include <emissivemap_fragment>', `#include <emissivemap_fragment>
+        totalEmissiveRadiance += diffuseColor.rgb * ${leaf === 'card' ? '0.3' : '0.16'};`);
     }
   };
-  m.customProgramCacheKey = () => 'walk_tree_' + (leaf ? 'leaf' : 'wood');
+  m.customProgramCacheKey = () => 'walk_tree_' + (leaf === 'card' ? 'card3' : leaf ? 'leaf2' : 'wood');
   return m;
 }
 
@@ -311,7 +417,7 @@ let shadeMat = null, shadeGround = null;
 export function setShadeGround(g) { shadeGround = g; } // read when the shade program compiles
 function shadeMaterial() {
   if (shadeMat) return shadeMat;
-  const m = new MeshBasicMaterial({ map: impostorAtlas(), color: 0x000000, transparent: true, opacity: 0.5, depthWrite: false, side: DoubleSide, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 });
+  const m = new MeshBasicMaterial({ map: impostorAtlas(), color: 0x000000, transparent: true, opacity: 0.5, depthWrite: false, side: DoubleSide, polygonOffset: true, polygonOffsetFactor: 0, polygonOffsetUnits: -3 }); // no slope factor: at grazing angles it pulled the decal through walls
   m.onBeforeCompile = (s) => {
     const D = shadeGround;
     Object.assign(s.uniforms, impU, D ? D.uniforms : {});
@@ -324,15 +430,26 @@ function shadeMaterial() {
         float impD = min(length(uLod.xz - impBase.xz), length(uLod.xz - impBase.xz - cen) - aImp.y);
         float r0 = max(aImp.z, 60.0);
         vShade = smoothstep(r0, r0 + 30.0, impD);
-        vec3 transformed = position + step(0.001, vShade) * vec3(off.x, 0.12, off.y);
-        ${D ? 'transformed.y += terrainY(impBase.xz + off) - impBase.y; // draped: 0.12 m over the terrain at each corner' : ''}`)
+        ${D ? `{ // only on near-horizontal ground (normal.y > ~0.8): sample the quad's corners and centre; if the ground under it is
+          // steeper than 0.75 anywhere (an embankment, a building pad edge) or far off the tree's own base, drop the shade, so it
+          // can never stand up a wall or a bank
+          vec2 ha = sa * 0.5 * aImp.y * min(1.0 / sy, 1.5), hb = sb * 0.5 * aImp.x, c0 = impBase.xz + cen;
+          float y0 = terrainY(c0), y1 = terrainY(c0 + ha + hb), y2 = terrainY(c0 + ha - hb), y3 = terrainY(c0 - ha + hb), y4 = terrainY(c0 - ha - hb);
+          float rr = max(length(ha + hb), 0.5);
+          float sl = max(max(abs(y1 - y0), abs(y2 - y0)), max(abs(y3 - y0), abs(y4 - y0))) / rr;
+          sl = max(sl, max(abs(y1 - y4), abs(y2 - y3)) / (2.0 * rr));
+          vShade *= 1.0 - smoothstep(0.55, 0.75, sl);
+          vShade *= 1.0 - smoothstep(1.5, 3.0, abs(y0 - impBase.y));
+        }` : ''}
+        vec3 transformed = position + step(0.001, vShade) * vec3(off.x, 0.15, off.y);
+        ${D ? 'transformed.y += terrainY(impBase.xz + off) - impBase.y; // draped: 0.15 m over the terrain at each corner' : ''}`)
       .replace('#include <project_vertex>', `
         vec4 mvPosition = viewMatrix * vec4(impBase + (transformed - position), 1.0);
         gl_Position = projectionMatrix * mvPosition;`);
     s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nvarying float vShade;')
       .replace('#include <map_fragment>', '#include <map_fragment>\n diffuseColor.rgb = vec3(0.0); diffuseColor.a *= vShade;');
   };
-  m.customProgramCacheKey = () => 'ctx_tree_shade_v2' + (shadeGround ? 'd' : '');
+  m.customProgramCacheKey = () => 'ctx_tree_shade_v3' + (shadeGround ? 'd' : '');
   return (shadeMat = m);
 }
 
@@ -408,6 +525,8 @@ export function buildWalkTrees(zone) {
   const ck = (i, j) => i * 65536 + j;
   const leafM = patch(new MeshStandardMaterial({ vertexColors: true, roughness: 0.78, side: DoubleSide }), true);
   leafM.userData.uTime = time;
+  const cardM = patch(new MeshStandardMaterial({ vertexColors: true, map: leafTexture(), alphaTest: 0.45, roughness: 0.8, side: DoubleSide }), 'card');
+  cardM.userData.uTime = time;
   const inst = (geo, mat, shadow, cap) => {
     const m = new InstancedMesh(geo, mat, cap); m.count = 0; m.visible = false; m.frustumCulled = false; m.castShadow = shadow; m.receiveShadow = true;
     m.setColorAt(0, new Color()); return m;
@@ -427,10 +546,10 @@ export function buildWalkTrees(zone) {
       wm.userData.uTime = time; wm.color = col(sp.bark).multiplyScalar(4); wm.customProgramCacheKey = () => 'walk_tree_wood';
       // team world (perf): the crown/trunk geometries are deterministic per species + seed, and ~26 modules call buildWalkTrees,
       // so they are built once per page and shared (was ~1.3 s of the load); never dispose them
-      const ov = zone.species?.[k] ? JSON.stringify(zone.species[k]) : '', G_ = (kind, seed, d, f) => { const key = `${k}|${ov}|${kind}|${seed}|${d}`; let v = GEO_CACHE.get(key); if (!v) GEO_CACHE.set(key, (v = f())); return v; };
+      const ov = zone.species?.[k] ? JSON.stringify(zone.species[k]) : '', G_ = (kind, seed, d, f) => { const key = `${k}|${ov}|${kind}|${seed}|${d}|v3`; let v = GEO_CACHE.get(key); if (!v) GEO_CACHE.set(key, (v = f())); return v; };
       set[k] = {
-        nearW: inst(G_('w', 5 + i, 8, () => trunkGeometry(sp, 5 + i, 8)), wm, true, capNear), nearL: inst(G_('l', 7 + i, 1, () => crownGeometry(sp, 7 + i, 1)), leafM, true, capNear),
-        midW: inst(G_('w', 5 + i, 5, () => trunkGeometry(sp, 5 + i, 5)), wm, false, capMid), midL: inst(G_('l', 9 + i, 0, () => crownGeometry(sp, 9 + i, 0)), leafM, false, capMid),
+        nearW: inst(G_('w', 5 + i, 8, () => trunkGeometry(sp, 5 + i, 8)), wm, true, capNear), nearL: inst(G_('l', 7 + i, 1, () => crownGeometry(sp, 7 + i, 1)), cardM, true, capNear),
+        midW: inst(G_('w', 5 + i, 5, () => trunkGeometry(sp, 5 + i, 5)), wm, false, capMid), midL: inst(G_('l', 9 + i, 0, () => crownGeometry(sp, 9 + i, 0)), cardM, false, capMid),
       };
       g.add(...Object.values(set[k]));
     }

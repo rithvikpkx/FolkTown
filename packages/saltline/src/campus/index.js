@@ -34,6 +34,47 @@ export function loadCampus(zone) {
   };
 }
 
+/**
+ * OSM maps some buildings twice: an outline, and inside it the parts the building is made of (building:part), each
+ * with its own height. The zone keeps both, so the outline and its parts would be drawn, and collide, in the same
+ * place. Returns the ids of the outlines: buildings at least 70% covered by two or more others that lie inside them.
+ * The parts are the better model (their heights are measured), so the outline is the one to leave out.
+ */
+export function outlinesWithParts(colliders) {
+  const B = colliders.filter((c) => c.poly && c.poly.length >= 3).map((c) => {
+    let x0 = Infinity, x1 = -Infinity, z0 = Infinity, z1 = -Infinity, a = 0;
+    c.poly.forEach(([x, z], i) => {
+      const [nx, nz] = c.poly[(i + 1) % c.poly.length];
+      a += x * nz - nx * z;
+      x0 = Math.min(x0, x); x1 = Math.max(x1, x); z0 = Math.min(z0, z); z1 = Math.max(z1, z);
+    });
+    return { c, x0, x1, z0, z1, area: Math.abs(a) / 2 };
+  });
+  const PAD = 0.5; // a part may poke this far out of its outline
+  const within = (p, [x, z]) => {
+    let inside = false;
+    for (let i = 0, j = p.length - 1; i < p.length; j = i++) {
+      const [ax, az] = p[j], [bx, bz] = p[i];
+      if ((az > z) !== (bz > z) && x < ((bx - ax) * (z - az)) / (bz - az) + ax) inside = !inside;
+      const dx = bx - ax, dz = bz - az, l = dx * dx + dz * dz, t = l ? Math.max(0, Math.min(1, ((x - ax) * dx + (z - az) * dz) / l)) : 0;
+      if (Math.hypot(ax + dx * t - x, az + dz * t - z) <= PAD) return true;
+    }
+    return inside;
+  };
+  const out = [];
+  for (const o of B) {
+    if (o.area < 50) continue;
+    let covered = 0, parts = 0;
+    for (const q of B) {
+      if (q === o || q.area >= o.area || q.x0 < o.x0 - PAD || q.x1 > o.x1 + PAD || q.z0 < o.z0 - PAD || q.z1 > o.z1 + PAD) continue;
+      if (!q.c.poly.every((v) => within(o.c.poly, v))) continue;
+      covered += q.area; parts++;
+    }
+    if (parts >= 2 && covered >= 0.7 * o.area) out.push(o.c.id);
+  }
+  return out;
+}
+
 export function addCollision(physics, data) {
   for (const f of data.footprints) physics.addPrism(f.poly, f.base, f.top, { surface: 'concrete', noNav: true });
   for (const t of data.trees) {

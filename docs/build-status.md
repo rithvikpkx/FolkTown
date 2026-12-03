@@ -19,6 +19,37 @@ The handoff file. Update it at the end of every work package, so a session that 
 - The two-window check passes 18 of 21 on each of two runs; the pre-merge build passes 21 of 21 on the same machine. The two checks that fail both times time the second tab's frames. v1 draws 31–34 frames a second in each of the two tabs, against 41–44 for the pre-merge build, and less evenly (known gap 111).
 - A 1-minute soak of 4 Rooms of 16 Bots kept the Tick at 0.94 ms on average, with no late Ticks. Memory peaked at 275 MB (known gap 108).
 
+## IN PROGRESS, not committed: walk-through walls, invisible walls, two buildings in one place (3 December 2026)
+
+Handoff for work that stopped partway. Everything is uncommitted in the worktree `.claude/worktrees/purdue-shooter-simplify-7d3aa1` (branch `claude/purdue-shooter-simplify-7d3aa1`). **The game is unchanged so far:** `collision-fixes.json` is still empty, nothing was re-baked, and the world id is still `68d93502…`.
+
+**The request (Atharv):** many buildings have walls you can walk through; there is an invisible wall in front of WALC and one near Ross-Ade; go through every building; one place loads two buildings on top of each other.
+
+**What was found**
+- **Two buildings in one place:** the parking garage on McCutcheon Drive. OSM `relation/14483073` (the outline, drawn 10 m tall) was drawn and collided together with its nine building parts (`way/1087987720`–`28`). It is the only such case on the map. Fixed in code: `outlinesWithParts` (`campus/index.js`) puts an outline that is covered by its own parts on the massing skip list (`campus/hifi/index.js`). Has a test; an "after" screenshot was not taken.
+- **WALC invisible wall:** the planting strip, tree beds, planters and benches in front of WALC have colliders up to 16.6 m tall (`walc:s22–s31`, `s40`, `s44–s63`).
+- **Ross-Ade invisible walls:** the west pavilion collider `ross-ade:s2816` (48 × 113 m) closes off a concourse under the west stands that is fully drawn, and the stands' step colliders reach the ground over it.
+- **Whole map, before any correction** (2,271 squares of 64 m, 0.25 m cells): 127,410 standing places cut by a drawn wall of a metre or more; 21,894 places where a collider stops the player with nothing drawn within 0.75 m (16,286 with nothing within 2 m); 305 colliders stand where nothing is drawn. Outside the detailed buildings the walk-through geometry is mostly chain-link fences, parked cars, farm walls and the trunks of trees that are not OSM trees (only the 4,452 OSM trees have a collider).
+
+**What is built**
+- `tools/collision-audit/`: `page.js` (runs in the game page and compares colliders with what is drawn), `audit.mjs` (the driver), `fixes.mjs` (turns an audit into `collision-fixes.json`; 26 tests), `review.json` (decisions a person made: colliders may give way one behind the other only in `ross-ade`; `m:aquatic:s4` stays).
+- `packages/saltline/src/campus/hifi/collision-fixes.js` (8 tests) applies the file: per module in `hotspots.js` (`record.phys`), for massing buildings, trees and added shapes in `hifi/index.js`. The file loads as its own chunk (`loadFixes()`), and the campus waits for it before the first module. `?colfix=0` turns the corrections off; the bake and online play refuse that flag, and the bake refuses a stale file.
+- The whole-map audit of the uncorrected game is finished and kept in `node_modules/.cache/collision-audit/raw-2026-12-03/` (not in git; `cols.json`, `init.json`, `summary.json`, one `t_<x>_<z>.json` and `.png` per square).
+
+**What is left, in order**
+1. `node tools/collision-audit/fixes.mjs node_modules/.cache/collision-audit/raw-2026-12-03 --list --out packages/saltline/src/campus/hifi/collision-fixes.json`. Read the list: check the largest drops and raises, and the massing and tree changes, against the squares' PNGs; put anything wrong in `review.json` under `never` and run it again. Check the file's size and the number of shapes. This step has not been run on the whole-map audit; the last two rule changes in `fixes.mjs` (thin posts under four cells are skipped whoever draws them; trunks go on the bots' map) have tests but have not been seen on real data.
+2. `cd packages/saltline && npx vite build`, then `node tools/collision-audit/audit.mjs --squares all --out <dir>` (without `--raw`, about 10 minutes) to see what is left with the corrections in place, and that no reference is stale. `dist` is currently built from before the own-chunk change, with the empty file.
+3. Look at it in the game: the garage (camera at −1140, 60 looking at −1196, 80 from 14 m up), the WALC strip, the Ross-Ade west concourse (from −510, −790 towards −455, −770). No human has played with the corrections.
+4. `pnpm test`, `pnpm -r typecheck`, `node tools/net/collision-bake.mjs` (new world id), `node tools/net/golden-traces.mjs campus`, both smoke checks and both Bot matches.
+5. Release only with Atharv's go-ahead: the world id changes, so deploy the server right before the site (`node tools/net/deploy-danbot.mjs --env-file <main checkout>/.env.deploy`).
+
+**To decide or report before release**
+- Opening the Ross-Ade west concourse adds playable space; it has not been agreed.
+- Seen in an earlier run on the detailed buildings only (the numbers will differ on the whole map): 101 colliders dropped, 91 raised, about 8,400 added wall shapes, a 639 kB file.
+- Not fixed, by design: geometry lower than about a metre (benches, low walls, car bonnets) and thin posts stay walk-through; a large building that had no collider gets walls but no roof.
+- Separate defects, not touched: Krach, Windsor, TSS and Cordova draw their streets as flat slabs 0.4–2 m above the real road; the aquatic centre draws a roof with no walls on one side. Neither has a known-gaps row yet (the next free number is 113).
+- One docs commit (`9d3f5e9`) is local and unpushed.
+
 ## Freezes near lit buildings and sparkles on the ground (3 December 2026)
 
 Two bugs a player reported at WALC, both fixed.

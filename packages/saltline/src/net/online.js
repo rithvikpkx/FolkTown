@@ -55,6 +55,7 @@ export const REFUSED_FLAGS = Object.freeze([
   'massing',
   'hot',
   'stubs',
+  'colfix',
   'flat',
   'level',
   'difficulty',
@@ -119,6 +120,7 @@ export function worldRefusal(G) {
     G?.showcase ||
     p.level === 'harbour' ||
     p.massing === '0' ||
+    p.colfix === '0' ||
     p.hot ||
     p.stubs === '1' ||
     p.arena === 'free';

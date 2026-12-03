@@ -24,10 +24,11 @@ import { gradeRoads } from './grade.js';
 import { buildGrass, buildTrees, vegMode } from '../vegetation.js';
 import { buildNav } from '../../modes/nav.js';
 import { buildFacades, loadFacadePhotos } from '../facades.js';
-import { loadCampus, addCollision } from '../index.js';
+import { loadCampus, addCollision, outlinesWithParts } from '../index.js';
 import { massingOpts, addHips } from '../region.js';
 import { addRoofs } from '../env/roofs.js';
 import { buildFarLayer } from './farlayer.js';
+import { fixWorld, fixNavFootprints, loadFixes } from './collision-fixes.js';
 import { loadAllHotspots, installHotspots, navFootprints, hotspotCovers, hotspotNoGrass, bbox2, carveNav, makeWalkFloor } from './hotspots.js';
 import { buildStreet } from './street.js';
 import { buildRoads } from './roads.js';
@@ -107,6 +108,7 @@ export async function buildHifi(G, zone, { walk = false } = {}) {
   // facade photos for the massing stage, and the GLTF loader + meshopt WASM the statue GLBs (arms, props-statue) chain on
   const photosP = walk && param('massing') !== '0' && param('facades') !== '0' ? loadFacadePhotos(BASE + 'facades/').catch(() => ({})) : null;
   if (param('glbwarm') !== '0') Promise.all([import('three/examples/jsm/loaders/GLTFLoader.js'), import('three/examples/jsm/libs/meshopt_decoder.module.js').then((m) => m.MeshoptDecoder.ready)]).catch(() => {});
+  const fixesP = param('colfix') === '0' ? null : loadFixes(); // the collision corrections: every module needs them as it is put together
   const terrain = await loadTerrain(BASE + 'hifi/');
   G.terrain = terrain;
   lap('terrain', t);
@@ -170,12 +172,15 @@ export async function buildHifi(G, zone, { walk = false } = {}) {
 
   // hotspots (parallel lazy chunks); non-terrainAware ones are lifted onto the terrain and flatten it under their pads
   t = performance.now();
+  await fixesP;
   const hot = await loadAllHotspots(G, zone);
   lap('hotspots', t);
   const has = (n) => hot.list.some((l) => l.name === n || l.id === n);
   const WALC_ID = (L.walc && L.walc.id) || 'way/508846031';
   const covers = hotspotCovers(hot);
-  const skip = [...hot.replaced, ...(has('walc') ? [WALC_ID] : [])];
+  // a building OSM maps as an outline plus its parts is in the zone as both (the parking garage on McCutcheon Drive):
+  // two buildings drawn and collided in one place. The parts carry the measured heights, so the outline is left out
+  const skip = [...hot.replaced, ...(has('walc') ? [WALC_ID] : []), ...outlinesWithParts(zone.colliders)];
   const skipSet = new Set(skip);
 
   // ground, grass, trees
@@ -213,11 +218,17 @@ export async function buildHifi(G, zone, { walk = false } = {}) {
   }
   lap('massing', t);
 
-  // collision: massing prisms + trees; hotspot solids
+  // collision: massing prisms + trees; hotspot solids. The collision audit's corrections (collision-fixes.js) take
+  // out or raise the massing and tree colliders that stand where nothing is drawn and add the ones that were missing
+  const cfix = param('colfix') === '0' ? null : fixWorld(massing ? data.footprints : [], trees);
+  if (cfix?.stale) console.warn('[hifi] the map changed since the collision audit:', cfix.stale, 'corrections skipped (tools/collision-audit)');
+  const solidFp = cfix ? cfix.footprints : massing ? data.footprints : [], solidTrees = cfix ? cfix.trees : trees;
   addCollision(G.physics, {
-    footprints: massing ? data.footprints.map((f) => ({ ...f, base: f.base - (f.plinth || 0) })) : [],
-    trees: trees.map((p) => ({ ...p, baseY: (p.baseY || 0) + p.y, topY: (p.topY || 0) + p.y })),
+    footprints: solidFp.map((f) => ({ ...f, base: f.raised ?? f.base - (f.plinth || 0) })),
+    trees: solidTrees.map((p) => ({ ...p, baseY: (p.baseY || 0) + p.y, topY: (p.topY || 0) + p.y })),
   });
+  for (const s of cfix?.solids || []) G.physics.addPrism(flat(s.poly), s.base, s.top, { surface: s.surface, noNav: true, tag: s.tag });
+  for (const b of cfix?.boxes || []) G.physics.addBox([b.min.x, b.min.y, b.min.z], [b.max.x, b.max.y, b.max.z], { surface: b.surface, noNav: true, tag: b.tag });
   for (const w of lobeWalls) G.physics.addPrism(flat(w), terrain.minY - 20, terrain.maxY + 200, { surface: 'concrete', noNav: true, playerOnly: true });
   const HIDE = +param('hide') || 650;
   // late (lod.defer) modules: block the nav grid, add walk solids / floors, give glossy materials their reflection probe
@@ -236,7 +247,7 @@ export async function buildHifi(G, zone, { walk = false } = {}) {
   t = performance.now();
   const water = (zone.areas || []).filter((a) => a.kind === 'water' && a.poly?.length > 2).map((a) => a.poly);
   const extra = [...water, ...lobeWalls];
-  const nav = buildNav({ bounds: PB, footprints: [...(massing ? data.footprints : []), ...navFootprints(hot), ...extra.map((p) => navFp(p))], trees });
+  const nav = buildNav({ bounds: PB, footprints: [...solidFp.filter((f) => f.raised === undefined), ...navFootprints(hot), ...extra.map((p) => navFp(p)), ...(cfix ? fixNavFootprints(cfix) : [])], trees: solidTrees });
   carveNav(nav, hot); // hotspot navOpen doorways / lobbies
   G.physics.nav = nav;
   lap('nav', t);
@@ -320,7 +331,7 @@ export async function buildHifi(G, zone, { walk = false } = {}) {
     for (let i = 0; i < Math.min(4, list.length); i++) ib.push(list[i]);
   };
   const level = {
-    root, campus: data, terrain, hifi: { hot, nav, arena, viewpoints: vp, street, roads, far: farL, massing: massRoot, ms, warm, probes, terrain },
+    root, campus: data, terrain, hifi: { hot, nav, arena, viewpoints: vp, street, roads, far: farL, massing: massRoot, ms, warm, probes, terrain, collisionFixes: cfix },
     playerStart: { pos: new Vector3(start.x, terrain.heightAt(start.x, start.z), start.z), yaw: start.yaw },
     spawns: zone.spawns, objectives: [], extraction: null, enemySpawns, zones: [], interiorBoxes: interiors.slice(0, 4),
     cinematicPath: TOUR, coverPoints: [], skylights: [], shedLights: [], placed: [], explosives: [],

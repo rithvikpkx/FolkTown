@@ -54,6 +54,7 @@ export function bakeRefusals(G, { Kn }) {
   if (p.walk) out.push('walk mode');
   if (p.level === 'harbour') out.push('harbour level');
   if (p.massing === '0') out.push('?massing=0');
+  if (p.colfix === '0') out.push('?colfix=0');
   if (p.hot) out.push(`?hot=${p.hot}`);
   if (p.stubs === '1') out.push('?stubs=1');
   if (p.arena === 'free') out.push('?arena=free');
@@ -65,6 +66,11 @@ export function bakeRefusals(G, { Kn }) {
   if (!G.terrain || G.terrain.flat || !Kn.terrain)
     out.push('flat terrain (?flat=1 or load failure)');
   if (H.hot.failed.length) out.push(`hotspots failed: ${H.hot.failed.join(', ')}`);
+  // the audit's corrections name colliders by their place and box: a module edited since has to be audited again
+  const stale = H.hot.list.filter((l) => l.phys?.stale).map((l) => l.name);
+  if (H.collisionFixes?.stale) stale.push('the map');
+  if (stale.length)
+    out.push(`collision fixes are stale for ${stale.join(', ')} (tools/collision-audit)`);
   if (H.hot.deferred?.length)
     out.push(`hotspots deferred: ${H.hot.deferred.map((d) => d.name).join(', ')}`);
   if (typeof H.nav?._grid !== 'function') out.push('no nav grid');

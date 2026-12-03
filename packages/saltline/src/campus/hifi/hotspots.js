@@ -49,6 +49,7 @@
 import { Box3, ExtrudeGeometry, Frustum, Matrix4, Mesh, MeshStandardMaterial, Shape, Sphere, Vector2, Vector3 } from 'three';
 import { createLightPool, describeOnly } from './lights.js';
 import { compileForWorld } from './prewarm.js';
+import { fixModule } from './collision-fixes.js';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 
 const modules = import.meta.glob('../hotspots/*.js');
@@ -214,7 +215,7 @@ function postProcess(G, name, h) {
   const floor = floor0 && !aware ? (x, z) => { const y = floor0(x, z); return y === undefined || y === null ? y : y + lift.baseAt(x, z); } : floor0;
   const c = isFinite(box.min.x) ? box.getCenter(new Vector3()) : new Vector3();
   const radius = isFinite(box.min.x) ? Math.hypot(box.max.x - box.min.x, box.max.z - box.min.z) / 2 : 50;
-  return {
+  const record = {
     name, id: h.id || name, replaces: Array.isArray(h.replaces) ? h.replaces : [],
     footprints: (h.footprints || []).filter((p) => Array.isArray(p) && p.length > 2).map((p) => ({ poly: p, bb: bbox2(p) })),
     group: h.group, solids, clear: (h.clear || []).map((p) => ({ poly: p, bb: bbox2(p) })), view: h.view,
@@ -222,6 +223,14 @@ function postProcess(G, name, h) {
     floor, centre: { x: c.x, z: c.z }, radius, top: gTop0 + lift.baseY, base: lift.baseY, stats: h.stats, update: h.update,
     terrainAware: aware, boxes, interiorBoxes, lights, navOpen,
   };
+  // what the physics and the bots' map get: the lists above with the audit's corrections (collision-fixes.js).
+  // ?colfix=0 leaves them out, which is how the audit sees the module as it was written
+  const phys = param('colfix') === '0' ? null : fixModule(name, record);
+  if (phys) {
+    record.phys = phys;
+    if (phys.stale) console.warn('[hotspots]', name, 'changed since the collision audit:', phys.stale, 'corrections skipped (tools/collision-audit)');
+  }
+  return record;
 }
 
 /** Carve hotspot navOpen corridors/discs into a buildNav() grid (needs nav._grid()). */
@@ -398,12 +407,13 @@ export function installHotspots(G, root, hot, { physics = true, hide = HIDE, onL
   const installOne = (l) => {
     root.add(l.group);
     if (physics && G.physics) {
-      for (const s of l.solids) {
+      const P = l.phys || l; // with the collision audit's corrections
+      for (const s of P.solids) {
         const flat = s.poly.flatMap((p) => p);
-        try { G.physics.addPrism(flat, s.base ?? 0, s.top, { surface: s.surface || 'concrete', noNav: true }); } catch (e) { console.warn('[hotspots] bad solid in', l.name, e); }
+        try { G.physics.addPrism(flat, s.base ?? 0, s.top, { surface: s.surface || 'concrete', noNav: true, tag: s.tag }); } catch (e) { console.warn('[hotspots] bad solid in', l.name, e); }
       }
-      for (const b of l.boxes || []) {
-        try { G.physics.addBox([b.min.x, b.min.y, b.min.z], [b.max.x, b.max.y, b.max.z], { surface: b.surface, noNav: true }); } catch (e) { console.warn('[hotspots] bad box in', l.name, e); }
+      for (const b of P.boxes || []) {
+        try { G.physics.addBox([b.min.x, b.min.y, b.min.z], [b.max.x, b.max.y, b.max.z], { surface: b.surface, noNav: true, tag: b.tag }); } catch (e) { console.warn('[hotspots] bad box in', l.name, e); }
       }
     }
     try { // far proxy: only solids taller than 2.5 m (piers, walls, buildings), not benches
@@ -489,7 +499,7 @@ export function installHotspots(G, root, hot, { physics = true, hide = HIDE, onL
 }
 
 /** nav-grid footprints for the solids (loadCampus-shaped) */
-export const navFootprints = (hot) => hot.list.flatMap((l) => [
+export const navFootprints = (hot) => hot.list.map((l) => l.phys || l).flatMap((l) => [
   ...l.solids.filter((s) => !s.elevated && !s.noNav).map((s) => ({ id: l.id, poly: s.poly.flatMap((p) => p), base: s.base ?? 0, top: s.top, minX: s.bb[0], minZ: s.bb[1], maxX: s.bb[2], maxZ: s.bb[3] })),
   ...(l.boxes || []).filter((b) => !b.noNav && b.min.y <= b.ground + 0.3 && b.max.y >= b.ground + 0.9).map((b) => ({ id: l.id, poly: [b.min.x, b.min.z, b.max.x, b.min.z, b.max.x, b.max.z, b.min.x, b.max.z], base: b.min.y, top: b.max.y, minX: b.min.x, minZ: b.min.z, maxX: b.max.x, maxZ: b.max.z })),
 ]);

@@ -27,6 +27,7 @@ import { Kit, T, pbr, flat, glassMat, parallaxGlass, lodRoot, cv, ctex, hasDOM, 
 import { handrail, lathe } from './lib/alt-academic-core-classical.js';
 import { tileBandRect, capRoll, spanishTileTexture } from './lib/alt-academic-core-tile.js';
 import { ringSkirt, tileRegion } from './lib/alt-academic-core-stewart-roof.js';
+import { liftMaterial, liftLeaves } from './lib/alt-academic-core-leaflift.js';
 
 const ID = 'stewart';
 const OSM = 'way/117146484';
@@ -199,10 +200,10 @@ export async function build(G, zone) {
   const flT = flowerTexture(); if (flT) flT.repeat.set(0.7, 0.7);
   const atlas = farAtlas();
   const M = {
-    brick: rep(pbr('hifi/academic-core/brick', { ns: 0.9, color: 0x9c7b74 }), 1 / 1.3),
-    brickF: flat(0x80493b, { roughness: 0.95 }),
-    lime: rep(pbr('hifi/academic-core/lime', { noRough: true, roughness: 0.82, ns: 0.6 }), 1 / 3),
-    limeP: std({ map: limePT, roughness: 0.85, color: 0xf0ebe0 }),
+    brick: liftMaterial(rep(pbr('hifi/academic-core/brick', { ns: 0.9, color: 0xc49a8a }), 1 / 1.3), { gain: 1.8, through: 0 }),
+    brickF: flat(0x94553f, { roughness: 0.95 }),
+    lime: liftMaterial(rep(pbr('hifi/academic-core/lime', { noRough: true, roughness: 0.82, ns: 0.6 }), 1 / 3), { gain: 1.5, through: 0 }),
+    limeP: liftMaterial(std({ map: limePT, roughness: 0.85, color: 0xf0ebe0 }), { gain: 1.5, through: 0 }),
     soffit: flat(0xcfc8b8, { roughness: 0.9 }),
     tileB: std({ map: spanishTileTexture({ seed: 58 }), color: 0xe6cfc6, roughness: 0.72, name: 'tile' }),
     tileF: flat(0xa5502f, { roughness: 0.85 }),
@@ -212,11 +213,11 @@ export async function build(G, zone) {
     sky: glassMat({ color: 0x9fb2bb, roughness: 0.2, metalness: 0.4 }),
     metal: flat(0x8d9091, { roughness: 0.55, metalness: 0.3 }),
     glass: parallaxGlass({ color: 0x7d8c96, room: [3.0, 3.2, 5.0], lit: 0.45, blinds: 0.6, fresnel: 1.2, seed: 58, name: 'stew_glass' }),
-    glassL: parallaxGlass({ color: 0x8796a0, room: [6.0, 7.0, 12.0], lit: 0.8, blinds: 0, fresnel: 1.0, seed: 59, name: 'stew_lobby' }),
+    glassL: parallaxGlass({ color: 0x6d808e, room: [6.0, 7.0, 12.0], lit: 0.25, strength: 0.45, blinds: 0, fresnel: 1.9, seed: 59, name: 'stew_lobby' }),
     frame: flat(0xc9ccce, { roughness: 0.35, metalness: 0.6 }),
     door: flat(0x66748e, { roughness: 0.5, metalness: 0.2 }),
     grille: std({ map: grilleTexture(), roughness: 0.4, metalness: 0.4 }),
-    granite: std({ map: grT, roughness: 0.6, color: 0xd8d8d6 }),
+    granite: liftMaterial(std({ map: grT, roughness: 0.6, color: 0xd8d8d6 }), { gain: 1.8, through: 0 }),
     rail: flat(0xdfe1e2, { roughness: 0.25, metalness: 0.8 }),
     relief: std({ map: reliefTexture(), roughness: 0.85, ...POFF }),
     banner: std({ map: bannerTexture(), roughness: 0.8, side: 2, ...POFF }),
@@ -601,7 +602,7 @@ export async function build(G, zone) {
   const { root } = lodRoot(ID, near, far, C, FAR, always);
   const group = new Group(); group.name = ID; group.position.y = baseY; group.add(root);
   const trees = buildWalkTrees({ trees: [[43, 214.3], [43, 225.7]].map(([x, z], i) => ({ x, z, y: 0, sp: 'pear', scale: 0.92 + i * 0.05 })) });
-  trees.name = 'trees';
+  trees.name = 'trees'; liftLeaves(trees);
   const pump = root.children.find((c) => c.name === ID + ':lod');
   if (pump) { const chk = pump.onBeforeRender; pump.onBeforeRender = (r, sc, cam, ...rest) => { chk(r, sc, cam, ...rest); trees.update(cam); }; }
   group.add(trees);

@@ -26,14 +26,14 @@ All three halls (generator) share the court-side details added after the coordin
 | `owen` | Owen Hall | (-562, -552) | (-560, -470) | 42.3k | 262 |
 | `tarkington` | Tarkington Hall | (-562, -366) | (-563, -455) | 41.7k | 386 |
 | `wiley` | Wiley Hall | (-562, -262) | (-563, -177) | 46.3k | 381 |
-| `wiley-dining` | Wiley Dining Court | (-571, -137.5) | (-637, -137.5), yaw -π/2 (from the plaza) | 15.6k | 252 |
+| `wiley-dining` | Wiley Dining Court | (-571, -137.5) | (-637, -137.5), yaw -π/2 (from the plaza) | 18.6k | 252 |
 | `ford-dining` | Ford Dining Court | (-468, -535) | (-468, -456.5), yaw 0 (from Stadium Avenue) | 15.4k | 604 |
 | `cary-quad` | Cary Quadrangle | (-330, -562) | (-329.9, -478), yaw 0 (south lawn, facing the gate tower) | 117.6k | 646 |
-| `hawkins` | Hawkins Hall | (205, 497) | (186, 556), yaw -0.42 (from the drop-off drive) | 48.8k | 126 |
-| `union` | Purdue Memorial Union + Union Club Hotel (upgraded, default spawn) | (250, 240) | (251, 342), yaw 0 (front lawn, facing the tower) | 71.0k | 306 far + 2,076 always-drawn masses = 2,382 |
-| `hilltop` | Hilltop Apartments (32 buildings) | (-615, -835) | (-523, -722), yaw -1.3 | 134.8k (34.4k of it props) | 1,328 |
+| `hawkins` | Hawkins Hall | (205, 497) | (186, 556), yaw -0.42 (from the drop-off drive) | 49.4k | 126 |
+| `union` | Purdue Memorial Union + Union Club Hotel (upgraded, default spawn) | (250, 240) | (251, 342), yaw 0 (front lawn, facing the tower) | 71.3k | 306 far + 2,076 always-drawn masses = 2,382 |
+| `hilltop` | Hilltop Apartments (32 buildings) | (-615, -835) | (-523, -722), yaw -1.3 | 172.5k (63.3k of it props, mostly cars) | 1,328 |
 
-The kit car (`car()` in `lib/alt-dorms-north-kit.js`) is now a lofted sedan of about 200 tris, up from about 108, so `wiley-dining` (16.6k) and `hawkins` (48.8k) gained a few thousand tris without any change to their geometry or colliders.
+The kit car (`car()` in `lib/alt-dorms-north-kit.js`) is a detailed procedural sedan: a lower body with a shoulder crease, a greenhouse, trim bumpers and sill, dark wheel arches, 10-sided tyres, 6-sided hubs, mirrors and tail lamps, in glossy paints picked by `carPaint()` (white, silver, grey, black, blue, red, green, beige). It is shared by `hilltop`, `wiley-dining` and `hawkins`, which gained tris without any change to their geometry or colliders. Kenney's free car pack returns 403 to scripted downloads, so no external car model is used.
 
 ### Wiley Hall (`wiley`)
 - **Generator:** the hall generator, as the z-mirror of Tarkington. Footprint: GIS 290, snapped to the shared joint at z -306.66.
@@ -128,20 +128,21 @@ The kit car (`car()` in `lib/alt-dorms-north-kit.js`) is now a lofted sedan of a
      - Hedges: clipped box hedges (0.95 m) either side of the flight, each in a mulch bed with a low limestone curb. A pergola post and a café table that stood there were removed.
      - The black slab: it was the shadowed west face of OSM's `se-bay-2` bump (x 273.7..283.4, 4.6 m), which read as a freestanding slab by the umbrellas. The bump is gone. The main south wall now runs straight with its full window rows. The solid and floor use the outline without the bump (`FPS`).
      - The porte-cochère is unchanged.
+  7. Tower bands, against Delso DD02: the stone bands are thinner (±0.09 m) and close-set, with a thinner intermediate band 0.6 m above each. Two lower bands at 14.75 and 15.35 m break around the hood of the big south window. The corner piers carry their own staggered bands (14.45 to 19.25 m every 1.2 m). Shot `union-tower`.
 - **Shots:** six Union shots, all in-game at `tod=noon`:
-  - `union-photo` (photo 01), `union-door` (photo 03, round 6) and `union-club` (photo 05), each a photo beside the in-game shot.
+  - `union-photo` (photo 01), `union-door` (photo 03, round 6), `union-club` (photo 05) and `union-tower` (DD02, round 7), each a photo beside the in-game shot.
   - `union-aerial` (round 3).
-  - `union-porte` and `union-far` (round 1).
+  - `union-porte` (round 1).
+  - The old round-1 `union-far` was dropped to stay within six.
 - **Load time** (`SALT=1 WALK=1 tools/alt-world-perf.mjs union`, two runs each on a busy shared machine):
   - Baseline (integration `union.js`): ready 9,358 / 7,229 ms. The union build was under 81 / 26 ms, too small to make the slowest-twelve list.
   - After: ready 9,925 / 6,485 ms, union build 49 / 35 ms.
   - The page is flat within noise. The module costs about 10 to 20 ms more to build.
-- **Tris:** 71.0k near (budget 150k). The far LOD is 306 tris plus 2,076 always-drawn masses (roofs, tower, porte-cochère), 2,382 in total, beyond 230 m.
+- **Tris:** 71.3k near (budget 150k). The far LOD is 306 tris plus 2,076 always-drawn masses (roofs, tower, porte-cochère), 2,382 in total, beyond 230 m.
 - **Open items (for whoever resumes):**
   - Colliders: solid 0 lost the `se-bay-2` bump. Its bounding box is unchanged, so the existing corrections still match, but the bake needs a refresh for the wall line at x 273.7..283.4.
   - The world's concrete walk south of the steps used to show lawn tufts through it. A `clear` rectangle over the terrace and walk (x 244.2..257.7, z 301.4..308.05) now keeps them off.
 - **Gaps:**
-  - The tower's upper stone bands are fewer and thicker than the real thin, close-set bands.
   - The relief statues on the tower piers are flat panels.
   - The west wing west of the tower keeps the older tall gridded hall windows. It is mostly hidden by the porch and pergola from the lawn.
   - The north service court roofs are simple boxes.
@@ -160,13 +161,18 @@ The coordinator flagged three objects from a camera at (-520, g+6, -560). That c
   - Brick: the shaded walls read dark grey-brown (60, 51, 53) against the photo's orange-red. The three brick materials are now tinted warm (A 1.9/1.35/1.0, B 1.6/1.25/1.0, C 1.5/1.2/1.0) and read red-orange at noon.
   - Belt course and sills: the `concrete034` map read as dark slate. They are now a flat light limestone (0xe6dcc6).
   - Cars: the box cars are replaced by a lofted sedan (body, greenhouse, roof, pillars, bumpers, capped wheels, lamps), shared with Wiley Dining and Hawkins.
-- **Shots:** `hilltop-photo` (hero photo beside `dn-hill-w-street`), `hilltop-court` (the hero photo beside the inner court) and `hilltop-aerial` (Esri beside `dn-hill-w-air`, taken before the brick tint).
+- **Comparison round 2** (coordinator critique, hero photo vs `dn-hill-w-street`, `dn-hill-w-cars` and `dn-hill-w-court`):
+  - Roofs: the 1949 type was already flat with the deep white fascia (0.8 m overhang, 0.65 m tall). The 1957 hips stay, because the Esri aerial shows them (coordinator agreed).
+  - Entries: the flat white canopy on thin posts stays. The door is now a white panelled leaf with a glazed top and muntin cross. The wide 1949 entries add glazed sidelights in white frames.
+  - Windows: white 6-over-6 sash units (two sashes of 3 × 2 lites, meeting rail, white frame) on the limestone sills.
+  - Cars: the white boxes are replaced by the detailed kit sedan in a mixed glossy paint palette (see above).
+- **Shots:** `hilltop-photo` (hero photo beside `dn-hill-w-street`, round 2), `hilltop-court` (round 2) (the hero photo beside the inner court) and `hilltop-aerial` (Esri beside `dn-hill-w-air`, taken before the brick tint).
 - **Colliders:** unchanged.
 - **Gaps:**
   - The white fascia, frames and belt read blue-grey on the shaded faces, because that is how the sky light falls on them. The materials themselves are white or limestone.
-  - The photo's windows are white multi-pane casements. Ours read darker, because the glass is dark and the frames thin.
+  - The window glass is dark, so the 6/6 sashes read darker overall than the photo's.
   - There is one eye-level photo, so the 1957 and 1969 types are inferred from the aerial and OSM levels.
-  - The cars are still low poly, and the wheels are 8-sided.
+  - The cars are procedural, and they make up most of the module's props tris.
 
 ### Purdue Village: not modelled
 Purdue Village (family housing, opened 1958) closed in December 2022 and has been demolished; the Discovery Park District now covers the site. The coordinator agreed to skip it. The one remaining OSM building, `way/283274993` "Purdue Village Administration Building" at about (-837, 786), stays as world massing with its existing collider.

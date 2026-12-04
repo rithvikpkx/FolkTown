@@ -8,9 +8,9 @@ The handoff file. Update it at the end of every work package, so a session that 
 
 **Branches:** two long-lived branches since 3 December. `main` is production: Vercel deploys every push to it to `https://folktown.vercel.app`. `dev` is for testing: merge finished work into it, check its preview (`https://folktown-git-dev-rithvikpkx-7614s-projects.vercel.app`), then merge `dev` into `main`. Work on a short-lived branch off `main`. `v1-release`, `high-fidelity-alternate`, `multiplayer` and `mvp` were deleted once `main` held all of their commits; the tag `v1.0.0` marks the release. The sections below date from before the merge: their branch instructions (`v2-walk`, `mvp`, "don't merge to `main`") no longer apply.
 
-**What v1 holds:** Ojas's whole-campus map from `high-fidelity-alternate` (the 3D minimap, fast travel and flying), Rithvik's Stewart Center with its walk-in interior and the WALC and Armory interiors, Ojas's `personalize-game` (the Folk University ID card, skins, the hammer, Moonship enemies), and Atharv's online play from `multiplayer`. The Collision bake was ported to the map's two-level terrain (bake version 2) and re-baked: world id `7c470831…`. Ojas's map merges of 2 December re-baked it again, so the world id on `main` is `68d93502…`.
+**What v1 holds:** Ojas's whole-campus map from `high-fidelity-alternate` (the 3D minimap, fast travel and flying), Rithvik's Stewart Center with its walk-in interior and the WALC and Armory interiors, Ojas's `personalize-game` (the Folk University ID card, skins, the hammer, Moonship enemies), and Atharv's online play from `multiplayer`. The Collision bake was ported to the map's two-level terrain (bake version 2) and re-baked: world id `7c470831…`. Ojas's map merges of 2 December re-baked it again (`68d93502…`), and the collision corrections of 3 December once more: the world id on `main` is `05e6bb4c…`.
 
-**Online play:** works on the site. The game server was deployed from `main` on 3 December (`pnpm deploy:server`, see `docs/multiplayer.md`), and `/healthz` reports world `68d93502…`, the same as the site. When the colliders change, re-bake, then deploy the server right before the site, or the server refuses clients with 4003.
+**Online play:** works on the site. The game server was last deployed on 3 December with the collision corrections (`pnpm deploy:server`, see `docs/multiplayer.md`), and `/healthz` reports world `05e6bb4c…`, the same as the site. When the colliders change, re-bake, then deploy the server right before the site, or the server refuses clients with 4003.
 
 **Checks on v1 (2 December, on an M1 MacBook with 16 GB):**
 - `pnpm test` (78 files, 1500 passed, 3 skipped) and `pnpm -r typecheck` pass. The Collision bake's 22,500 probes agree with the game, and the golden traces are current.
@@ -19,9 +19,9 @@ The handoff file. Update it at the end of every work package, so a session that 
 - The two-window check passes 18 of 21 on each of two runs; the pre-merge build passes 21 of 21 on the same machine. The two checks that fail both times time the second tab's frames. v1 draws 31–34 frames a second in each of the two tabs, against 41–44 for the pre-merge build, and less evenly (known gap 111).
 - A 1-minute soak of 4 Rooms of 16 Bots kept the Tick at 0.94 ms on average, with no late Ticks. Memory peaked at 275 MB (known gap 108).
 
-## Walk-through walls, invisible walls and a building drawn twice (3 December 2026): ON THE DEV PREVIEW, NOT RELEASED
+## Walk-through walls, invisible walls and a building drawn twice (3 December 2026): RELEASED
 
-On `dev` (the preview) and the branch `claude/purdue-shooter-simplify-7d3aa1`, not on `main`. **It changes the colliders, so the Collision bake was regenerated: the branch's world id is `05e6bb4c…`, while the site and the game server still run `68d93502…`. To release it, deploy the server right before the site (`node tools/net/deploy-danbot.mjs --env-file <main checkout>/.env.deploy`), or the server refuses clients with 4003.**
+On `main` and `dev` since 3 December (evening). It changes the colliders, so the Collision bake was regenerated: the world id is `05e6bb4c…`. The game server was deployed from the same commit right before the site (`node tools/net/deploy-danbot.mjs --env-file <main checkout>/.env.deploy`), and `/healthz` reports that world.
 
 A player reported walls you can walk through at many buildings, an invisible wall in front of WALC and one near Ross-Ade, and one place where two buildings load on top of each other.
 

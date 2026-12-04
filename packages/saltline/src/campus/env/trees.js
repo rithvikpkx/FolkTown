@@ -194,8 +194,11 @@ function cardCrownGeometry(sp, seed, detail = 1) {
 // of SEG rim points up to an apex, with a shallow dark underside back to the trunk. Vertex colour: dark blue-green hollows, lighter
 // rims with ~30% fresh yellow-green tips; outer faces blend the face normal with the crown's radial normal so tiers stay legible
 // without black facets. ~200 tris near, ~84 mid (the card crowns were ~880 / ~330).
-function coneCrownGeometry(sp, seed, detail) {
-  const R = rng(seed), rx = sp.crown[0], ry = sp.crown[1], near = detail > 0, SEG = near ? 11 : 7, layers = near ? 9 : 6;
+// v (0..2): three builds per species so a stand is not a row of identical Christmas trees: tier count (near 9 / 7 / 11, mid 6 / 5 / 7),
+// a lean that grows towards the top (the per-tree yaw turns it), taper and tier spacing
+const CONE_V = [{ ln: 9, lm: 6, lean: 0.05, tp: 1.0 }, { ln: 7, lm: 5, lean: 0.11, tp: 0.9 }, { ln: 11, lm: 7, lean: 0.075, tp: 1.12 }];
+function coneCrownGeometry(sp, seed, detail, v = 0) {
+  const V = CONE_V[v] || CONE_V[0], R = rng(seed), rx = sp.crown[0], ry = sp.crown[1], near = detail > 0, SEG = near ? 11 : 7, layers = near ? V.ln : V.lm;
   const pal = palOf(sp).map(col), avg = pal.reduce((a, c) => a.add(c), new Color(0, 0, 0)).multiplyScalar(1 / pal.length);
   const dark = avg.clone().multiplyScalar(0.52), light = avg.clone().multiplyScalar(1.2), tipC = avg.clone().lerp(col('#6f8a4a'), 0.4).multiplyScalar(1.05);
   const y0 = sp.cy - ry + 0.3, span = sp.cy + ry - y0, P = [], N = [], CO = [];
@@ -208,12 +211,13 @@ function coneCrownGeometry(sp, seed, detail) {
     }
   };
   for (let i = 0; i < layers; i++) {
-    const f = i / (layers - 1), yb = y0 + span * f * 0.86, rb = rx * (1 - f * 0.86) * (0.92 + R() * 0.16);
-    const top = yb + span * (i === layers - 1 ? 0.16 : 0.24), apex = [(R() - 0.5) * 0.15, top, (R() - 0.5) * 0.15], mid = [0, yb + (top - yb) * 0.28, 0];
+    const f = Math.min(1, Math.max(0, (i + (i && i < layers - 1 ? (R() - 0.5) * 0.5 : 0)) / (layers - 1))), yb = y0 + span * f * 0.86, rb = rx * (1 - Math.pow(f, V.tp) * 0.86) * (0.9 + R() * 0.2);
+    const lx = V.lean * span * f * f, tg = 0.24 * 9 / Math.max(layers, 7); // lean offset of this tier; taller skirts when there are fewer tiers
+    const top = yb + span * (i === layers - 1 ? 0.16 : tg), apex = [lx + (R() - 0.5) * 0.15, top, (R() - 0.5) * 0.15], mid = [lx, yb + (top - yb) * 0.28, 0];
     const rot = R() * 6.2832, ring = [], rc = [];
     for (let k = 0; k < SEG; k++) {
       const a = rot + (k / SEG) * 6.2832, jr = rb * (0.82 + R() * 0.3), droop = (R() - 0.3) * 0.35 * rb / rx;
-      ring.push([Math.cos(a) * jr, yb - droop, Math.sin(a) * jr]);
+      ring.push([lx + Math.cos(a) * jr, yb - droop, Math.sin(a) * jr]);
       rc.push(R() < 0.3 ? tipC.clone().multiplyScalar(0.85 + R() * 0.3) : dark.clone().lerp(light, 0.2 + R() * 0.25));
     }
     const cTop = dark.clone().lerp(light, 0.45 + f * 0.35), cBelly = dark.clone().multiplyScalar(0.7);
@@ -562,7 +566,7 @@ export function buildWalkTrees(zone) {
     const h = hash2(t.x, t.z), h2 = hash2(t.z, t.x), sp0 = t.sp && SPECIES[t.sp] ? t.sp : t.kind && SPECIES[t.kind] ? t.kind : speciesFromTags(t), sp1 = sp0 || pick(h2 * 0.999), ac = SEASON === 'late' && !t.sp && ACCENT[sp1], sp = ac && hash2(t.x + 3.7, t.z - 1.3) < ac[1] ? ac[0] : sp1, s = SPECIES[sp];
     const hold = h < (s.evergreen ? 2 : SEASON === 'late' ? 0.985 : S.cover * s.hold + (SEASON === 'summer' || SEASON === 'spring' ? 1 : 0));
     const [r0, r1] = t.wood ? LODS.wood : LODS.def;
-    return { x: t.x, z: t.z, y: t.y ?? y0, sp, s: t.scale ?? 0.75 + h * 0.5, sx: t.sx ?? 0.85 + hash2(t.x + 9, t.z) * 0.35, yaw: (h * 25.13) % 6.2832, leaves: t.sp ? true : hold, tint: new Color().setHSL(0, 0, 0.85 + h2 * 0.3), r0, r1, far: !!t.far };
+    return { x: t.x, z: t.z, y: t.y ?? y0, sp, s: t.scale ?? 0.75 + h * 0.5, sx: t.sx ?? 0.85 + hash2(t.x + 9, t.z) * 0.35, yaw: (h * 25.13) % 6.2832, leaves: t.sp ? true : hold, tint: new Color().setHSL(0, 0, 0.85 + h2 * 0.3), r0, r1, far: !!t.far, cv: Math.floor(hash2(t.x + 5.1, t.z - 2.3) * 2.999) };
   };
   const trees = [], grid = new Map();
   const ck = (i, j) => i * 65536 + j;
@@ -578,7 +582,7 @@ export function buildWalkTrees(zone) {
   };
   const g = new Group(); g.name = 'campus_trees';
   const imp = new Group(); imp.name = 'tree_impostors'; g.add(imp);
-  const set = {};
+  const set = {}, VAR = {};
   const cap = (n) => Math.max(1, Math.min(n, CAP_MID));
   let capNear = 1, capMid = 1;
   function ensureSets(n) { // instanced meshes sized to what can be in range at once (rebuilt if more trees arrive)
@@ -596,6 +600,12 @@ export function buildWalkTrees(zone) {
         nearW: inst(G_('w', 5 + i, 8, () => trunkGeometry(sp, 5 + i, 8)), wm, true, capNear), nearL: inst(G_('l', 7 + i, 1, () => crownGeometry(sp, 7 + i, 1)), sp.cone ? coneM : cardM, true, capNear),
         midW: inst(G_('w', 5 + i, 5, () => trunkGeometry(sp, 5 + i, 5)), wm, false, capMid), midL: inst(G_('l', 9 + i, 0, () => crownGeometry(sp, 9 + i, 0)), sp.cone ? coneM : cardM, false, capMid),
       };
+      // conifers: two more crown builds (tier count, lean, taper); each tree picks one (t.cv), so near / mid crowns come in three draws
+      if (sp.cone) for (const v of [1, 2]) {
+        set[k]['nearL' + v] = inst(G_('l', 7 + i + 100 * v, 1, () => coneCrownGeometry(sp, 7 + i + 100 * v, 1, v)), coneM, true, capNear);
+        set[k]['midL' + v] = inst(G_('l', 9 + i + 100 * v, 0, () => coneCrownGeometry(sp, 9 + i + 100 * v, 0, v)), coneM, false, capMid);
+      }
+      VAR[k] = { near: [set[k].nearL, set[k].nearL1, set[k].nearL2].filter(Boolean), mid: [set[k].midL, set[k].midL1, set[k].midL2].filter(Boolean) };
       g.add(...Object.values(set[k]));
     }
   }
@@ -627,7 +637,7 @@ export function buildWalkTrees(zone) {
     }
     if (Math.abs(cx - lastX) + Math.abs(cz - lastZ) < 0.5) return;
     lastX = cx; lastZ = cz;
-    const cnt = {}; for (const k of NAMES) cnt[k] = { nw: 0, nl: 0, mw: 0, ml: 0 };
+    const cnt = {}; for (const k of NAMES) cnt[k] = { nw: 0, nl: [0, 0, 0], mw: 0, ml: [0, 0, 0] };
     let a = 0, b = 0;
     const i0 = Math.floor((cx - maxR) / CELL) + 32768, i1 = Math.floor((cx + maxR) / CELL) + 32768, j0 = Math.floor((cz - maxR) / CELL) + 32768, j1 = Math.floor((cz + maxR) / CELL) + 32768;
     for (let i = i0; i <= i1; i++) for (let j = j0; j <= j1; j++) {
@@ -638,18 +648,18 @@ export function buildWalkTrees(zone) {
         P.set(t.x, t.y, t.z); Q.setFromAxisAngle(Y, t.yaw); Sc.set(t.s * t.sx, t.s, t.s * t.sx); M.compose(P, Q, Sc);
         if (d < t.r0 && n.nw < capNear) {
           S_.nearW.setMatrixAt(n.nw, M); S_.nearW.setColorAt(n.nw++, t.tint);
-          if (t.leaves) { S_.nearL.setMatrixAt(n.nl, M); S_.nearL.setColorAt(n.nl++, t.tint); }
+          if (t.leaves) { const L = VAR[t.sp].near, v = t.cv % L.length; L[v].setMatrixAt(n.nl[v], M); L[v].setColorAt(n.nl[v]++, t.tint); }
           a++;
         } else if (n.mw < capMid) {
           S_.midW.setMatrixAt(n.mw, M); S_.midW.setColorAt(n.mw++, t.tint);
-          if (t.leaves) { S_.midL.setMatrixAt(n.ml, M); S_.midL.setColorAt(n.ml++, t.tint); }
+          if (t.leaves) { const L = VAR[t.sp].mid, v = t.cv % L.length; L[v].setMatrixAt(n.ml[v], M); L[v].setColorAt(n.ml[v]++, t.tint); }
           b++;
         }
       }
     }
     for (const k of NAMES) {
       const S_ = set[k], n = cnt[k];
-      S_.nearW.count = n.nw; S_.nearL.count = n.nl; S_.midW.count = n.mw; S_.midL.count = n.ml;
+      S_.nearW.count = n.nw; S_.midW.count = n.mw; VAR[k].near.forEach((m, j) => { m.count = n.nl[j]; }); VAR[k].mid.forEach((m, j) => { m.count = n.ml[j]; });
       for (const m of Object.values(S_)) m.visible = m.count > 0;
       for (const m of Object.values(S_)) { m.instanceMatrix.needsUpdate = true; if (m.instanceColor) m.instanceColor.needsUpdate = true; }
     }

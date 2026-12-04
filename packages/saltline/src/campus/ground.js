@@ -530,8 +530,14 @@ export function buildGround(zone, mats, opts = {}) {
           // sand (0.5 in the mask): a crisp, slightly ragged edge at the half-way contour (the mask is ~2.5 m/px, so the old 0.3..0.5
           // ramp was a wide soft blend), anti-aliased by its own derivative; a narrow darker turf lip just outside it
           float sgm = lu.g + (n1 - 0.5) * 0.08, sw_ = max(fwidth(sgm) * 0.75, 0.01);
-          float sand = smoothstep(0.25 - sw_, 0.25 + sw_, sgm) * (1.0 - smoothstep(0.56, 0.66, lu.g));
-          float slip = smoothstep(0.1, 0.22, sgm) * (1.0 - sand) * (1.0 - smoothstep(0.5, 0.6, lu.g));
+          // the edge of bare earth (g 1) also passes through 0.25..0.5 in the filtered mask: gate sand and lip off wherever bare earth
+          // lies within ~3.5 m (four taps), so farmland keeps a plain edge and only real sand areas (0.5 plateaus) get the tan
+          vec2 luv = (wp - uLO) / uLS, lo = 3.5 / uLS;
+          float nb = max(max(texture2D(uLand, luv + vec2(lo.x, 0.0)).g, texture2D(uLand, luv - vec2(lo.x, 0.0)).g),
+                         max(texture2D(uLand, luv + vec2(0.0, lo.y)).g, texture2D(uLand, luv - vec2(0.0, lo.y)).g));
+          float sgate = 1.0 - smoothstep(0.66, 0.85, max(nb, lu.g));
+          float sand = smoothstep(0.25 - sw_, 0.25 + sw_, sgm) * sgate;
+          float slip = smoothstep(0.1, 0.22, sgm) * (1.0 - sand) * (1.0 - smoothstep(0.5, 0.6, lu.g)) * sgate;
           float pav = smoothstep(0.7, 0.95, lu.b), turf = smoothstep(0.3, 0.5, lu.b) * (1.0 - pav);
           ga = mix(ga, ga * vec3(1.3, 1.08, 0.62), mead * 0.75);
           // golf mowing stripes, 4.5 m: box-filtered by their own derivative and faded to the mean once sub-pixel (a hard step aliased)

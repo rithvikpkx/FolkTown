@@ -111,9 +111,9 @@ function mats() {
     conc: hasDOM ? tx(concTex('#c8c3b8', '#aaa598', 5, 256)) : flat(0xc8c3b8),
     walk: hasDOM ? tx(concTex('#cdc9c0', '#9f9b92', 7, 128)) : flat(0xcdc9c0),
     ivy: hasDOM ? tx(ivyTex(), { r: 0.95, extra: { polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -1 } }) : flat(0x2e4a24),
-    ivyM: flat(0x2a4426, { roughness: 0.96 }),
-    shrub: flat(0x34502a, { roughness: 0.96 }),
-    shrub2: flat(0x2a4424, { roughness: 0.96 }),
+    ivyM: flat(0x233a20, { roughness: 0.96 }),
+    shrub: flat(0x243c20, { roughness: 0.96 }),          // R6: dark yew/boxwood green (were lime-leaning at noon)
+    shrub2: flat(0x1f331c, { roughness: 0.96 }),
     jmaple: flat(0x6e1f22, { roughness: 0.9 }),
     flowers: flat(0xb4475a, { roughness: 0.9 }),
     bark: flat(0x6a5a4c, { roughness: 0.95 }),
@@ -497,6 +497,7 @@ export async function build(G = {}, zone) {
     replaces: ['way/117146487'],
     footprints: [FP],
     clear: [offsetRing(FP, 2.0), rect(258.5, -57.5, 280.5, -42.5)],
+    noGrass: [rect(BX0 - 0.2, EP[4][1], 263.2, EP[0][1]), rect(262.8, -51.4, 280.4, -47.4)], // court walk: keep the grass tufts off the paving
     group,
     solids: solids(),
     view: { x: vx, z: vz, yaw: Math.atan2(-(258.7 - vx), -(DZ - vz)) },

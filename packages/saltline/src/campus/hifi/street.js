@@ -13,6 +13,7 @@ const WALKS = new Set(['footway', 'pedestrian', 'path', 'cycleway']);
 const HALF = { service: 2.4, residential: 3.6, unclassified: 3.2, tertiary: 4, secondary: 4.5, primary: 5, primary_link: 3, secondary_link: 3, tertiary_link: 3 };
 const CENTRE = new Set(['residential', 'unclassified', 'tertiary', 'secondary', 'primary']);
 const G16 = 16;
+const WATER_TOL = 0.05, WATER_TILE = 256; // big draped water: max height error of a triangle (m), culling tile size (m)
 const T = (g, x, y, z) => g.translate(x, y, z);
 
 // prototypes not in env/furniture.js
@@ -174,6 +175,7 @@ function buildMarkings(zone, near, covers, TR = null, noRoads = false) {
   const grp = new Group(); grp.add(mesh);
   // water
   const wm = new MeshStandardMaterial({ color: 0x2c4350, roughness: 0.08, metalness: 0.6, envMapIntensity: 1.2, polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -2 });
+  let wtris = 0;
   for (const a of zone.areas || []) {
     if (a.kind !== 'water' || !a.poly || a.poly.length < 3) continue;
     try {
@@ -181,15 +183,42 @@ function buildMarkings(zone, near, covers, TR = null, noRoads = false) {
       const tri = ShapeUtils.triangulateShape(a.poly.map(([x, z]) => new Vector2(x, z)), holes.map((h) => h.map(([x, z]) => new Vector2(x, z)))), wp = [];
       let ar = 0; for (let i = 0, j = a.poly.length - 1; i < a.poly.length; j = i++) ar += (a.poly[j][0] - a.poly[i][0]) * (a.poly[j][1] + a.poly[i][1]);
       if (TR && Math.abs(ar) / 2 > 40000) {
-        // rivers / big lakes: the 3DEP bare earth is hydro-flattened, so the surface follows the terrain (split to <= 12 m)
-        const put = (p) => wp.push(p[0], TR.heightAt(p[0], p[1]) + 0.12, p[1]);
+        // rivers / big lakes: the 3DEP bare earth is hydro-flattened, so the surface follows the terrain. Triangles are split
+        // only where the terrain bends away from them (more than WATER_TOL at an edge midpoint or the centroid), down to the
+        // 12 m floor that used to be applied everywhere, and never left longer than 64 m. The open river is nearly planar, so
+        // it keeps big triangles and the banks keep the fine ones (the Wabash went from 1.31 M triangles to a few tens of
+        // thousands). Triangles are then binned into WATER_TILE tiles so the frustum culls the parts out of view.
+        const h = (p) => (p[2] ??= TR.heightAt(p[0], p[1]));
+        const bins = new Map();
+        const put = (p, q, r) => {
+          const k = Math.floor((p[0] + q[0] + r[0]) / 3 / WATER_TILE) * 4096 + Math.floor((p[1] + q[1] + r[1]) / 3 / WATER_TILE);
+          let b = bins.get(k); if (!b) bins.set(k, (b = []));
+          for (const s of [p, q, r]) b.push(s[0], h(s) + 0.12, s[1]);
+        };
+        const m = (s, t) => [(s[0] + t[0]) / 2, (s[1] + t[1]) / 2];
         const sub = (p, q, r, d = 0) => {
           const e = Math.max(Math.hypot(q[0] - p[0], q[1] - p[1]), Math.hypot(r[0] - q[0], r[1] - q[1]), Math.hypot(p[0] - r[0], p[1] - r[1]));
-          if (e < 12 || d > 8) { put(p); put(q); put(r); return; }
-          const m = (s, t) => [(s[0] + t[0]) / 2, (s[1] + t[1]) / 2], pq = m(p, q), qr = m(q, r), rp = m(r, p);
+          const pq = m(p, q), qr = m(q, r), rp = m(r, p);
+          let split = e >= 64;
+          if (!split && e >= 12 && d <= 8) {
+            const c = [(p[0] + q[0] + r[0]) / 3, (p[1] + q[1] + r[1]) / 3];
+            split = Math.abs(h(pq) - (h(p) + h(q)) / 2) > WATER_TOL || Math.abs(h(qr) - (h(q) + h(r)) / 2) > WATER_TOL
+              || Math.abs(h(rp) - (h(r) + h(p)) / 2) > WATER_TOL || Math.abs(h(c) - (h(p) + h(q) + h(r)) / 3) > WATER_TOL;
+          }
+          if (!split || d > 12) { put(p, q, r); return; }
           sub(p, pq, rp, d + 1); sub(pq, q, qr, d + 1); sub(rp, qr, r, d + 1); sub(pq, qr, rp, d + 1);
         };
-        for (const t of tri) sub(all[t[0]], all[t[1]], all[t[2]]);
+        const pts = all.map((p) => [p[0], p[1]]); // shared corners: sampled once
+        for (const t of tri) sub(pts[t[0]], pts[t[1]], pts[t[2]]);
+        for (const b of bins.values()) {
+          const wg = new BufferGeometry(); wg.setAttribute('position', new Float32BufferAttribute(b, 3)); wg.computeVertexNormals();
+          const n = wg.attributes.normal.array; for (let i = 1; i < n.length; i += 3) n[i] = Math.abs(n[i]);
+          wg.computeBoundingSphere();
+          const wmesh = new Mesh(wg, wm); wmesh.material.side = 2; wmesh.name = 'hifi_water'; wmesh.receiveShadow = true; grp.add(wmesh);
+          wtris += b.length / 9;
+        }
+        counts.water++;
+        continue;
       } else {
         const wy = (TR ? TR.footprintBaseY(a.poly) : 0) + 0.06; // ponds are level: one surface height per pond
         for (const t of tri) for (const k of t) wp.push(all[k][0], wy, all[k][1]);
@@ -199,6 +228,6 @@ function buildMarkings(zone, near, covers, TR = null, noRoads = false) {
       const wmesh = new Mesh(wg, wm); wmesh.material.side = 2; wmesh.name = 'hifi_water'; wmesh.receiveShadow = true; grp.add(wmesh); counts.water++;
     } catch { /* bad ring */ }
   }
-  grp.tris = pos.length / 9; grp.counts = counts;
+  grp.tris = pos.length / 9 + wtris; grp.counts = counts;
   return grp;
 }

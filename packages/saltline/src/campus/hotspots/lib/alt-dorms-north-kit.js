@@ -282,7 +282,7 @@ export function condenser(B, x, y, z, w = 1.1, d = 1.1, h = 1.0) { aBox(B.metal,
 // dumpster with lid
 // parked car stand-in: body, glazed cabin, roof, wheels, lights. yaw = heading of the car's length (x + cos, z + sin)
 // pick a paint buffer for car(): silver, white, grey and black dominate, as in a real lot
-export const carPaint = (B, R) => { const ks = ['carSilver', 'carWhite', 'carGrey', 'carBlack', 'carSilver', 'carWhite', 'carBlue', 'carRed', 'carGrey', 'carGreen', 'carBeige', 'carBlack']; return B[ks[(R() * ks.length) | 0]] ?? B.metal; };
+export const carPaint = (B, R) => { const ks = ['carSilver', 'carWhite', 'carGrey', 'carBlack', 'carSilver', 'carWhite', 'carBlue', 'carRed', 'carGrey', 'carNavy', 'carMaroon', 'carBlack']; /* no olive / khaki (coordinator) */ return B[ks[(R() * ks.length) | 0]] ?? B.metal; };
 export function car(B, x, y, z, yaw, col, glass = B.carGlass ?? B.black) { // round 3 (Hilltop review): a lofted sedan instead of stacked boxes; round 4: shoulder crease, wheel arches, mirrors, hubs, tail lamps, glossy paint
   const c = Math.cos(yaw), s = Math.sin(yaw), P = (u, h, w) => [x + c * u - s * w, y + h, z + s * u + c * w];
   const prism = (buf, poly, w0, w1) => { // poly: (u, h) counter-clockwise seen from +w (convex), extruded from w0 to w1
@@ -290,12 +290,27 @@ export function car(B, x, y, z, yaw, col, glass = B.carGlass ?? B.black) { // ro
     for (let i = 1; i + 1 < n; i++) { buf.tri(P(...poly[0], w1), P(...poly[i], w1), P(...poly[i + 1], w1), [0, 0], [0, 0], [0, 0]); buf.tri(P(...poly[0], w0), P(...poly[i + 1], w0), P(...poly[i], w0), [0, 0], [0, 0], [0, 0]); }
     for (let i = 0; i < n; i++) { const a = poly[i], b = poly[(i + 1) % n]; buf.q(P(...a, w0), P(...b, w0), P(...b, w1), P(...a, w1), 1, 1); }
   };
+  // loft: like prism, but each side face sits at w = wA(h) / wB(h), so the section narrows with height (chamfered shoulders, tumblehome)
+  const loft = (buf, poly, wA, wB) => {
+    const n = poly.length, A = (p) => P(p[0], p[1], wA(p[1])), Bv = (p) => P(p[0], p[1], wB(p[1]));
+    for (let i = 1; i + 1 < n; i++) { buf.tri(Bv(poly[0]), Bv(poly[i]), Bv(poly[i + 1]), [0, 0], [0, 0], [0, 0]); buf.tri(A(poly[0]), A(poly[i + 1]), A(poly[i]), [0, 0], [0, 0], [0, 0]); }
+    for (let i = 0; i < n; i++) { const a = poly[i], b = poly[(i + 1) % n]; buf.q(A(a), A(b), Bv(b), Bv(a), 1, 1); }
+  };
   const trim = B.carTrim ?? B.black;
+  // round 5 (coordinator: hood and roof read as one olive slab, no cabin): chamfered body, a clearly separate greenhouse with tumblehome, raked glass, painted A/B/C pillars
   prism(col, [[-2.25, 0.3], [2.2, 0.3], [2.3, 0.58], [2.281, 0.62], [-2.286, 0.62], [-2.3, 0.57]], -0.88, 0.88); // lower body
-  prism(col, [[-2.286, 0.62], [2.281, 0.62], [2.2, 0.79], [1.05, 0.9], [-1.7, 0.93], [-2.22, 0.86]], -0.84, 0.84); // upper body, stepped in: the shoulder crease
-  prism(glass, [[1.02, 0.89], [0.16, 1.33], [-1.0, 1.36], [-1.66, 0.92]], -0.74, 0.74); // greenhouse
-  prism(col, [[-1.04, 1.34], [0.2, 1.31], [0.15, 1.38], [-1.04, 1.4]], -0.76, 0.76); // roof panel
-  prism(col, [[-0.43, 0.9], [-0.29, 0.9], [-0.29, 1.34], [-0.43, 1.34]], -0.755, 0.755); // B pillars
+  const wb = (h) => 0.84 - Math.max(0, h - 0.66) * 0.4; // shoulder chamfer above the crease
+  loft(col, [[-2.286, 0.62], [2.281, 0.62], [2.24, 0.74], [2.12, 0.8], [1.12, 0.875], [-1.72, 0.9], [-2.2, 0.84]], (h) => -wb(h), wb); // upper body, stepped in: the shoulder crease
+  const wg = (h) => 0.74 - (h - 0.88) * 0.34, gp = [[1.12, 0.875], [0.12, 1.31], [-0.98, 1.33], [-1.74, 0.9]]; // greenhouse: 0.74 at the belt, 0.59 at the roof
+  loft(glass, gp, (h) => -wg(h), wg);
+  loft(col, [[-1.0, 1.32], [0.16, 1.3], [0.1, 1.37], [-1.0, 1.385]], (h) => -wg(h) - 0.01, (h) => wg(h) + 0.01); // roof panel
+  for (const sd of [-1, 1]) { // pillars, proud of the side glass only
+    const i0 = (h) => sd * (wg(h) - 0.02), o0 = (h) => sd * (wg(h) + 0.015), lo = sd > 0 ? i0 : o0, hi = sd > 0 ? o0 : i0;
+    loft(col, [[1.12, 0.875], [1.0, 0.875], [0.02, 1.31], [0.12, 1.31]].reverse(), lo, hi); // A pillar along the windscreen
+    loft(col, [[-0.46, 0.88], [-0.3, 0.88], [-0.3, 1.32], [-0.46, 1.32]], lo, hi); // B pillar
+    loft(col, [[-1.74, 0.9], [-1.5, 0.9], [-0.84, 1.33], [-0.98, 1.33]], lo, hi); // C pillar
+    loft(trim, [[-1.6, 0.875], [0.98, 0.875], [0.98, 0.9], [-1.6, 0.9]], lo, hi); // black belt moulding under the side glass
+  }
   for (const u of [2.18, -2.3]) prism(trim, [[u, 0.3], [u + 0.14, 0.3], [u + 0.15, 0.5], [u + 0.01, 0.5]], -0.86, 0.86); // bumpers
   prism(trim, [[-2.2, 0.26], [2.15, 0.26], [2.15, 0.33], [-2.2, 0.33]], -0.7, 0.7); // sill / underbody shadow line
   const arc = (u) => Array.from({ length: 7 }, (_, i) => { const t = Math.PI - (i * Math.PI) / 6; return [u + 0.46 * Math.cos(t), 0.3 + 0.32 * Math.sin(t)]; });
@@ -346,9 +361,9 @@ export function siteMats() {
     carBlack: std({ color: 0x18191b, roughness: 0.25, metalness: 0.5 }),
     carBlue: std({ color: 0x1f3a66, roughness: 0.3, metalness: 0.55 }),
     carRed: std({ color: 0x7e1a1a, roughness: 0.3, metalness: 0.5 }),
-    carGreen: std({ color: 0x2f4a3c, roughness: 0.32, metalness: 0.5 }),
-    carBeige: std({ color: 0xb8a684, roughness: 0.32, metalness: 0.45 }),
-    carGlass: std({ color: 0x1b2229, roughness: 0.08, metalness: 0.6 }),
+    carNavy: std({ color: 0x1a2440, roughness: 0.28, metalness: 0.55 }),
+    carMaroon: std({ color: 0x4a1620, roughness: 0.3, metalness: 0.5 }),
+    carGlass: std({ color: 0x3b4a58, roughness: 0.1, metalness: 0.2 }), // lighter blue-grey tint so the cabin reads apart from the paint
     carTrim: std({ color: 0x232426, roughness: 0.7, metalness: 0.1 }),
     carTail: std({ color: 0x8a1410, emissive: 0x3a0604, roughness: 0.3 }),
     carHub: std({ color: 0xb4b7ba, roughness: 0.3, metalness: 0.8 }),

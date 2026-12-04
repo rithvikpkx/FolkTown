@@ -18,6 +18,7 @@ import {
   Kit, Buf, T, flat, parallaxGlass, lodRoot, cv, ctex, hasDOM, shrubCluster, offsetRing, fillPoly, inPoly,
 } from './lib/g3-southwest-kit.js';
 import { buildWalkTrees } from '../env/trees.js';
+import { coniferSolids, conifers, walkTreeSolids } from './lib/alt-academic-core-conifer.js';
 
 const ID = 'hicks', C = [119, 312], FAR = 250;
 const rect = (x0, z0, x1, z1) => [[x0, z0], [x1, z0], [x1, z1], [x0, z1]];
@@ -453,16 +454,19 @@ export async function build(G = {}, zone) {
   const group = new Group(); group.name = ID; group.add(root);
   const gradeTrees = [[138.5, 321.2, 'maple', 0.8], [90.5, 325.5, 'oak', 0.9], [100.5, 326, 'linden', 0.8], [140, 337, 'pear', 0.6], [133, 339, 'linden', 0.7], [78, 312, 'oak', 0.8], [82, 300.5, 'maple', 0.7], [115.4, 340.2, 'pear', 0.55], [144.5, 330, 'maple', 0.75], [76, 316.5, 'oak', 0.85], [71.5, 304.5, 'linden', 0.8], [146.5, 318.5, 'maple', 0.7]];
   const wellTrees = [[111.0, 335.0, 'spruce', 0.9, YF + 0.5], [104.6, 338.6, 'maple', 0.65, YF + 0.5], [125.6, 338.4, 'linden', 0.65, YF + 0.5], [93.5, 339.6, 'pear', 0.6, YF + 0.28], [80, 339.4, 'pear', 0.55, YF + 0.28], [86.5, 333.4, 'pear', 0.45, YT]];
-  const trees = buildWalkTrees({
-    trees: [...gradeTrees.map(([x, z, sp, scale]) => ({ x, z, y: 0, sp, scale })), ...wellTrees.map(([x, z, sp, scale, y]) => ({ x, z, y, sp, scale }))],
-  });
+  const walkPts = [...gradeTrees.map(([x, z, sp, scale]) => ({ x, z, y: 0, sp, scale })), ...wellTrees.filter((t) => t[2] !== 'spruce').map(([x, z, sp, scale, y]) => ({ x, z, y, sp, scale }))];
+  const firPts = wellTrees.filter((t) => t[2] === 'spruce').map(([x, z, , s, y]) => ({ x, z, y, h: 13.5 * s, r: 2.7 * s }));
+  const trees = buildWalkTrees({ trees: walkPts });
   group.add(trees);
+  // the well spruce is a stacked-cone conifer (the shared walk-tree spruce reads as a flat teal cutout)
+  const firs = conifers(firPts); firs.traverse((o) => { if (o.isMesh) o.renderOrder = -2; });
+  group.add(firs);
   // trees are drawn with the garden (before the lid) so the sunken trunks and lower crowns are not cut at grade
   const pump = new Mesh(new BoxGeometry(0.01, 0.01, 0.01), new MeshBasicMaterial({ colorWrite: false, depthWrite: false })); pump.frustumCulled = false; pump.position.set(C[0], 0, C[1]);
   pump.onBeforeRender = (r, sc, camera) => { if (camera.isPerspectiveCamera) trees.update?.(camera); trees.traverse((o) => { if (o.isMesh) o.renderOrder = -2; }); };
   group.add(pump);
   const stats = {
-    tris: near.userData.tris + wellG.userData.tris + always.userData.tris + lidB.tris, draws: near.userData.draws + wellG.userData.draws + always.userData.draws + 1,
+    tris: near.userData.tris + wellG.userData.tris + always.userData.tris + lidB.tris + firs.userData.tris, draws: near.userData.draws + wellG.userData.draws + always.userData.draws + 3,
     trisFar: far.userData.tris + always.userData.tris, drawsFar: far.userData.draws + always.userData.draws, trees: gradeTrees.length + wellTrees.length,
   };
   group.userData.stats = stats;
@@ -472,7 +476,7 @@ export async function build(G = {}, zone) {
     footprints: [FP],
     clear: [CLEAR],
     group,
-    solids: solids(),
+    solids: [...solids(), ...walkTreeSolids(walkPts), ...coniferSolids(firPts)], // trunk colliders appended
     view: { x: 119.3, z: 323.2, yaw: 0 },
     stats,
     groundHoles: [GP, SWL],

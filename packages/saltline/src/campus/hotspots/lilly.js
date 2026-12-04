@@ -8,6 +8,7 @@ import { DoubleSide, MeshStandardMaterial, Group, Color } from 'three';
 import { Kit, pbr, flat, parallaxGlass, cv, ctex, hasDOM, shrubCluster, inPoly } from './lib/g3-southwest-kit.js';
 import { lodPump } from './lib/g7-extras-kit.js';
 import { buildWalkTrees } from '../env/trees.js';
+import { coniferSolids, conifers, walkTreeSolids } from './lib/alt-academic-core-conifer.js';
 
 const ID = 'lilly', C = [-355, 445], FAR = 250, TX = 'hifi/lilly/';
 const YW = 13.0, YD = 12.4, YP = 18.6, YPD = 18.0; // wing parapet top / deck, pavilion parapet top / deck
@@ -426,15 +427,19 @@ function solids(ZB) {
 export async function build() {
   const M = { ...mats(), ...farMats() };
   const near = buildNear(M), far = buildFar(M), ZB = ZL - TR * 6;
-  const trees = buildWalkTrees({ trees: TREES.map(([x, z, sp, scale]) => ({ x, z, sp, scale })) });
+  // spruces as stacked-cone conifers (the shared walk-tree spruce reads as a flat teal cutout)
+  const walkPts = TREES.filter((t) => t[2] !== 'spruce').map(([x, z, sp, scale]) => ({ x, z, sp, scale }));
+  const firPts = TREES.filter((t) => t[2] === 'spruce').map(([x, z, , s]) => ({ x, z, y: 0, h: 13.5 * s, r: 2.7 * s }));
+  const trees = buildWalkTrees({ trees: walkPts });
   trees.name = ID + ':trees';
+  const firs = conifers(firPts);
   const LK = new Kit(M); lawn(LK); const lawnG = LK.group(ID + ':lawn');
-  const ground = new Group(); ground.name = ID + ':ground'; ground.add(lawnG, trees); // one lift + one flattened lawn
+  const ground = new Group(); ground.name = ID + ':ground'; ground.add(lawnG, trees, firs); // one lift + one flattened lawn
   const forceFar = typeof location !== 'undefined' && /[?&]far=1/.test(location.search || '');
   near.visible = !forceFar; far.visible = forceFar;
   const pump = lodPump(near, far, C, forceFar ? -1e9 : FAR, (camera) => trees.update?.(camera));
   const group = new Group(); group.name = ID; group.add(near, far, pump, ground);
-  const stats = { tris: near.userData.tris, draws: near.userData.draws, trisFar: far.userData.tris, drawsFar: far.userData.draws, trisLawn: lawnG.userData.tris, drawsLawn: lawnG.userData.draws, trees: TREES.length };
+  const stats = { tris: near.userData.tris, draws: near.userData.draws, trisFar: far.userData.tris, drawsFar: far.userData.draws, trisLawn: lawnG.userData.tris + firs.userData.tris, drawsLawn: lawnG.userData.draws + 2, trees: TREES.length };
   group.userData.stats = stats;
   const vx = -335, vz = 362, tx = -325, tz = 400;
   return {
@@ -443,7 +448,7 @@ export async function build() {
     footprints: [FP],
     clear: [[[-421, 396.5], [-342.5, 396.5], [-342.5, 384.4], [-308, 384.4], [-308, 398.5], [-287.5, 405.5], [-287.5, 440], [-305.5, 440], [-306, 495], [-313, 495], [-313, 508], [-319, 508], [-319, 499], [-337.5, 499], [-345.5, 494], [-345, 442], [-421, 438]], ...corridors()],
     group,
-    solids: solids(ZB),
+    solids: [...solids(ZB), ...walkTreeSolids(walkPts), ...coniferSolids(firPts)], // trunk colliders appended
     boxes: [],
     view: { x: vx, z: vz, yaw: Math.atan2(-(tx - vx), -(tz - vz)) },
     stats,

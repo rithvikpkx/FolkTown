@@ -19,6 +19,7 @@
 //   NE: low annex (OSM outline, 4.5 m) and the connector block that takes Hovde's bridge (to 12.85).
 import { BoxGeometry, Color, Group, Mesh, MeshBasicMaterial } from 'three';
 import { buildWalkTrees } from '../env/trees.js';
+import { walkTreeSolids } from './lib/alt-academic-core-conifer.js';
 import { distPath, fillPoly, inPoly, ribbon, std, tex } from './lib/common.js';
 import { Kit, T, pbr, flat, glassMat, parallaxGlass, wallEdges, lodRoot, cv, ctex, hasDOM, strokeText3D } from './lib/g3-southwest-kit.js';
 import { railing, handrail, lathe } from './lib/alt-academic-core-classical.js';
@@ -698,7 +699,8 @@ export async function build(G, zone) {
   const treePts = treePts0.filter(([x, z]) => { const [lx, lz] = L(x, z), dx = lx - DC[0], dz = lz - DC[1]; return !(dz > 0 && Math.hypot(dx, dz) < R1 + 12 && Math.abs(Math.atan2(dx, dz)) < 40 * D2R); });
   // summer greens (explicit species disable the late-season orange/yellow accents) with crowns lifted clear of the drum's limestone base
   const SP = ['oak', 'linden', 'oak', 'maple'];
-  const trees = buildWalkTrees({ trees: treePts.map(([x, z], i) => ({ x, z, sp: SP[i % SP.length] })), species: { oak: { trunkH: 5.4, cy: 9.6 }, linden: { trunkH: 4.6, cy: 9.4 }, maple: { trunkH: 4.6, cy: 8.8 } } });
+  const walkPts = treePts.map(([x, z], i) => ({ x, z, sp: SP[i % SP.length] }));
+  const trees = buildWalkTrees({ trees: walkPts, species: { oak: { trunkH: 5.4, cy: 9.6 }, linden: { trunkH: 4.6, cy: 9.4 }, maple: { trunkH: 4.6, cy: 8.8 } } });
   trees.name = 'trees';
   pump2.onBeforeRender = (r, sc, camera) => {
     if (camera.isPerspectiveCamera && !forceFar) { const d = Math.hypot(camera.position.x - C[0], camera.position.z - C[1]), isFar = d > FAR + (far.visible ? -15 : 0); near.visible = !isFar; far.visible = isFar; }
@@ -727,5 +729,6 @@ export async function build(G, zone) {
   const view = { x: vx, z: vz, yaw: Math.atan2(-(door[0] - vx), -(door[1] - vz)) };
   const stats = { tris: near.userData.tris + always.userData.tris, draws: near.userData.draws + always.userData.draws, trisFar: far.userData.tris + always.userData.tris, drawsFar: far.userData.draws + always.userData.draws, trees: treePts.length };
   void G; void zone;
+  solids.push(...walkTreeSolids(walkPts)); // trunk colliders appended
   return { id: ID, group, solids, clear, noGrass, replaces: [OSM], footprints: [ringW], floor, view, stats };
 }

@@ -16,7 +16,7 @@ import {
 } from './lib/g3-southwest-kit.js';
 import { buildWalkTrees } from '../env/trees.js';
 import { liftLeaves, liftMaterial } from './lib/alt-academic-core-leaflift.js';
-import { conifers } from './lib/alt-academic-core-conifer.js';
+import { coniferSolids, conifers, walkTreeSolids } from './lib/alt-academic-core-conifer.js';
 
 const ID = 'knoy', C = [252, -58], FAR = 250;
 const rect = (x0, z0, x1, z1) => [[x0, z0], [x1, z0], [x1, z1], [x0, z1]];
@@ -476,14 +476,16 @@ export async function build(G = {}, zone) {
   ];
   // R5: the spruces are proper stacked-cone conifers (the shared walk-tree spruce read as flat teal sheets against the east face)
   const DG = ['#2a4324', '#30492a', '#263d22'], darkPal = { late: DG, summer: DG, spring: DG, autumn: DG, winter: DG };
+  const walkPts = treePts.filter((t) => t[2] !== 'spruce').map(([x, z, sp, scale]) => ({ x, z, y: 0, sp, scale }));
+  const firPts = treePts.filter((t) => t[2] === 'spruce').map(([x, z, , s]) => ({ x, z, y: 0, h: 13.5 * s, r: 2.7 * s }));
   const trees = buildWalkTrees({
-    trees: treePts.filter((t) => t[2] !== 'spruce').map(([x, z, sp, scale]) => ({ x, z, y: 0, sp, scale })),
+    trees: walkPts,
     species: { pear: { pal: darkPal } }, // the small court trees: dark green like the photo, not lime
   });
   // court trees seen against the sun read near-black on their shaded side; trunks lifted from black sticks to grey-brown
   liftLeaves(trees, { gain: 1.6, through: 0.02, wood: { gain: 1.8, tint: 1.6 } });
   group.add(trees);
-  const firs = conifers(treePts.filter((t) => t[2] === 'spruce').map(([x, z, , s]) => ({ x, z, y: 0, h: 13.5 * s, r: 2.7 * s })));
+  const firs = conifers(firPts);
   group.add(firs); // ~170 tris each, 2 draws, kept at all distances (the far LOD has no trees of its own)
   const pump = new Mesh(new BoxGeometry(0.01, 0.01, 0.01), new MeshBasicMaterial({ colorWrite: false, depthWrite: false }));
   pump.frustumCulled = false; pump.position.set(C[0], 0, C[1]);
@@ -499,7 +501,7 @@ export async function build(G = {}, zone) {
     clear: [offsetRing(FP, 2.0), rect(258.5, -57.5, 280.5, -42.5)],
     noGrass: [rect(BX0 - 0.2, EP[4][1], 263.2, EP[0][1]), rect(262.8, -51.4, 280.4, -47.4)], // court walk: keep the grass tufts off the paving
     group,
-    solids: solids(),
+    solids: [...solids(), ...walkTreeSolids(walkPts), ...coniferSolids(firPts)], // trunk colliders appended (R6)
     view: { x: vx, z: vz, yaw: Math.atan2(-(258.7 - vx), -(DZ - vz)) },
     stats,
     update() {},

@@ -8,6 +8,7 @@ import { Color, DoubleSide, MeshStandardMaterial, Group } from 'three';
 import { Kit, pbr, flat, parallaxGlass, cv, ctex, hasDOM, shrubCluster, inPoly } from './lib/g3-southwest-kit.js';
 import { lodPump } from './lib/g7-extras-kit.js';
 import { buildWalkTrees } from '../env/trees.js';
+import { walkTreeSolids } from './lib/alt-academic-core-conifer.js';
 
 const ID = 'rawls', C = [362, 398], FAR = 250, TX = 'hifi/rawls/';
 const YG = 4.9, FL = 3.92, YR = 20.6, YP = 21.3; // ground storey top, floor pitch, main roof deck, parapet top
@@ -466,7 +467,8 @@ function solids() {
 export async function build() {
   const M = { ...mats(), ...farMats() };
   const near = buildNear(M), far = buildFar(M);
-  const trees = buildWalkTrees({ trees: TREES.map(([x, z, sp, scale]) => ({ x, z, sp, scale })) });
+  const walkPts = TREES.map(([x, z, sp, scale]) => ({ x, z, sp, scale }));
+  const trees = buildWalkTrees({ trees: walkPts });
   trees.name = ID + ':trees';
   const forceFar = typeof location !== 'undefined' && /[?&]far=1/.test(location.search || '');
   near.visible = !forceFar; far.visible = forceFar;
@@ -481,7 +483,7 @@ export async function build() {
     footprints: [FP],
     clear: [[[318.5, 373], [404.5, 373], [404.5, 397], [398, 403.5], [360, 416], [351, 423.2], [318.5, 423.2]]],
     group,
-    solids: solids(),
+    solids: [...solids(), ...walkTreeSolids(walkPts)], // trunk colliders appended
     boxes: [{ min: [XW - 1.9, 3.3, ER[0] - 0.4], max: [XW, 4.1, ER[1] + 0.4], surface: 'metal', noNav: true }],
     view: { x: vx, z: vz, yaw: Math.atan2(-(tx - vx), -(tz - vz)) },
     stats,

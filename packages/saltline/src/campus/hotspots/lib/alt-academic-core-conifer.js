@@ -61,3 +61,21 @@ export function conifers(list, o = {}) {
   g.userData.tris = (P.length + TP.length) / 9;
   return g;
 }
+
+/** Trunk colliders matching conifers(): one square post per tree (the drawn trunk is a tapered hexagon, radius max(0.12, r*0.09)). */
+export function coniferSolids(list) {
+  return list.map((t) => {
+    const y0 = t.y ?? 0, tr = Math.max(0.12, t.r * 0.09) * 0.9;
+    return { poly: [[t.x - tr, t.z - tr], [t.x + tr, t.z - tr], [t.x + tr, t.z + tr], [t.x - tr, t.z + tr]], baseY: y0, topY: y0 + t.h * 0.45, surface: 'wood' };
+  });
+}
+
+// trunk radius / height of the shared walk-tree species (env/trees.js), used for their colliders
+const WALK = { oak: [0.34, 4.2], maple: [0.3, 3.4], locust: [0.24, 4.6], linden: [0.28, 3.0], pear: [0.16, 2.4], spruce: [0.26, 2.0] };
+/** Trunk colliders for buildWalkTrees() entries: [{ x, z, y?, sp, scale }]. */
+export function walkTreeSolids(list) {
+  return list.map((t) => {
+    const [r, h] = WALK[t.sp] || WALK.maple, s = t.scale ?? 1, tr = r * s, y0 = t.y ?? 0;
+    return { poly: [[t.x - tr, t.z - tr], [t.x + tr, t.z - tr], [t.x + tr, t.z + tr], [t.x - tr, t.z + tr]], baseY: y0, topY: y0 + h * s + 0.6, surface: 'wood' };
+  });
+}

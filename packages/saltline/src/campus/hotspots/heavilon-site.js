@@ -9,6 +9,7 @@ import { Group, Mesh, BoxGeometry, MeshBasicMaterial } from 'three';
 import { Kit, pbr, flat, lodRoot, inPoly, cv, ctex, hasDOM } from './lib/g3-southwest-kit.js';
 import { leafMat, hedge } from './lib/alt-academic-core-brown-plants.js';
 import { buildWalkTrees } from '../env/trees.js';
+import { walkTreeSolids } from './lib/alt-academic-core-conifer.js';
 
 const ID = 'heavilon-site', C = [185, 117], FAR = 230;
 const rect = (x0, z0, x1, z1) => [[x0, z0], [x1, z0], [x1, z1], [x0, z1]];
@@ -226,7 +227,8 @@ export async function build(G = {}, zone) {
   const { root } = lodRoot(ID, near, far, C, FAR);
   const group = new Group(); group.name = ID; group.add(root);
   // young trees planted in 2025 (webcam: 4-6 m, slim crowns); pears = ornamental trees in the beds
-  const trees = buildWalkTrees({ trees: TREES.map(([x, z, sp, scale]) => ({ x, z, y: 0, sp, scale })) });
+  const walkPts = TREES.map(([x, z, sp, scale]) => ({ x, z, y: 0, sp, scale }));
+  const trees = buildWalkTrees({ trees: walkPts });
   group.add(trees);
   const pump = new Mesh(new BoxGeometry(0.01, 0.01, 0.01), new MeshBasicMaterial({ colorWrite: false, depthWrite: false }));
   pump.frustumCulled = false; pump.position.set(C[0], 0, C[1]);
@@ -240,7 +242,7 @@ export async function build(G = {}, zone) {
     replaces: [],
     clear: [rect(130.8, BROWN_Z, 239.6, 135.2)],
     group,
-    solids: solids(),
+    solids: [...solids(), ...walkTreeSolids(walkPts)], // trunk colliders appended
     view: { x: vx, z: vz, yaw: Math.atan2(-(185.0 - vx), -(100.0 - vz)) },
     stats,
     update() {},

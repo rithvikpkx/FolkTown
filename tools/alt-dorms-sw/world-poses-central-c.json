@@ -6,5 +6,13 @@
   "pc-aerial": { "at": "peirce", "x": -150, "z": 20, "eye": 60, "tx": -88, "ty": 0, "tz": 72, "fov": 55 },
   "pc-aerial-se": { "at": "peirce", "x": -30, "z": 120, "eye": 55, "tx": -88, "ty": 0, "tz": 70, "fov": 55 },
   "pc-east": { "at": "peirce", "x": -58.5, "z": 56, "eye": 1.7, "tx": -66, "ty": 5, "tz": 74, "fov": 65 },
-  "pc-far": { "x": -330, "z": 60, "eye": 30, "tx": -84, "ty": 5, "tz": 73, "fov": 30, "js": "const r = window.__G.renderer.info.render; return JSON.stringify({ calls: r.calls, tris: r.triangles });" }
+  "pc-far": { "x": -330, "z": 60, "eye": 30, "tx": -84, "ty": 5, "tz": 73, "fov": 30, "js": "const r = window.__G.renderer.info.render; return JSON.stringify({ calls: r.calls, tris: r.triangles });" },
+  "yg-east": { "at": "young-hall", "x": 317, "z": 471, "eye": 1.6, "tx": 292, "ty": 10, "tz": 508, "fov": 68, "js": "const h = window.__hifi.hot; const m = h.list.find((l) => l.id === 'young-hall'); return JSON.stringify({ failed: h.failed, st: m && m.stats, late: h.late });" },
+  "yg-sign": { "at": "young-hall", "x": 298.5, "z": 485, "eye": 1.5, "tx": 292.5, "ty": 2.4, "tz": 479.5, "fov": 50 },
+  "yg-se": { "at": "young-hall", "x": 318, "z": 578, "eye": 1.7, "tx": 286, "ty": 12, "tz": 525, "fov": 60 },
+  "yg-west": { "at": "young-hall", "x": 258, "z": 468, "eye": 1.7, "tx": 277, "ty": 9, "tz": 500, "fov": 65 },
+  "yg-north": { "at": "young-hall", "x": 309, "z": 412, "eye": 1.7, "tx": 285, "ty": 10, "tz": 445, "fov": 65 },
+  "yg-aerial": { "at": "young-hall", "x": 345, "z": 600, "eye": 70, "tx": 285, "ty": 0, "tz": 493, "fov": 55 },
+  "yg-far": { "x": 560, "z": 493, "eye": 30, "tx": 285, "ty": 12, "tz": 493, "fov": 30 },
+  "pa-probe": { "x": 90, "z": 600, "eye": 40, "tx": 90, "ty": 0, "tz": 530, "fov": 60, "js": "const h = window.__hifi.hot; const X0 = 15, Z0 = 460, X1 = 170, Z1 = 605; const hit = (b) => b[0] < X1 && b[2] > X0 && b[1] < Z1 && b[3] > Z0; const r = h.list.filter((l) => (l.clear || []).some((c) => hit(c.bb)) || (l.solids || []).some((s) => hit(s.bb))).map((l) => ({ id: l.id, clear: (l.clear || []).filter((c) => hit(c.bb)).map((c) => c.bb.map((v) => Math.round(v))), ns: (l.solids || []).filter((s) => hit(s.bb)).length })); return JSON.stringify({ r, pre: (h.preClear || []).filter((c) => hit(c.bb)).map((c) => c.bb.map((v) => Math.round(v))) });" }
 }

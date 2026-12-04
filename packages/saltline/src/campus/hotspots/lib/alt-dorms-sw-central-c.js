@@ -28,6 +28,36 @@ export const ventTex = () => C('vent', () => canvasTex(128, 256, (g, w, h) => {
   g.strokeStyle = '#d0d0cc'; g.lineWidth = 10; g.strokeRect(5, 5, w - 10, h - 10);
 }));
 
+// smooth limestone cladding panels (Young Hall ground floor and end walls, x02 / x03): one tile = 2 x 2 panels, each a
+// slightly different cream tone with fine speckle, thin dark joints on the left and bottom edge of each panel
+export const limePanelTex = () => C('limeP', () => canvasTex(256, 256, (g, w, h) => {
+  const tones = ['#e3d9c5', '#ddd2bd', '#e6dccb', '#d8ccb6'];
+  for (let i = 0; i < 4; i++) {
+    const x = (i % 2) * 128, y = (i >> 1) * 128;
+    g.fillStyle = tones[i]; g.fillRect(x, y, 128, 128);
+    for (let k = 0; k < 260; k++) { g.fillStyle = `rgba(${k % 2 ? '255,255,250' : '90,80,70'},${0.03 + ((k * 37) % 7) * 0.006})`; g.fillRect(x + ((k * 53) % 128), y + ((k * 97) % 128), 2, 2); }
+    const gr = g.createLinearGradient(x, y, x, y + 128); gr.addColorStop(0, 'rgba(255,255,255,.05)'); gr.addColorStop(1, 'rgba(0,0,0,.05)');
+    g.fillStyle = gr; g.fillRect(x, y, 128, 128);
+    g.fillStyle = 'rgba(70,64,58,.75)'; g.fillRect(x, y, 2, 128); g.fillRect(x, y + 126, 128, 2);
+    g.fillStyle = 'rgba(255,255,250,.35)'; g.fillRect(x + 2, y, 1, 126); g.fillRect(x + 2, y + 125, 126, 1);
+  }
+}));
+// grey corrugated metal siding (penthouses, x03): one tile = 0.6 m wide (4 ribs) x 2.4 m, light streaking
+export const corrTex = () => C('corr', () => canvasTex(128, 128, (g, w, h) => {
+  for (let i = 0; i < 4; i++) {
+    const x = i * 32, gr = g.createLinearGradient(x, 0, x + 32, 0);
+    gr.addColorStop(0, '#6f7476'); gr.addColorStop(0.3, '#a6abac'); gr.addColorStop(0.55, '#c3c7c6'); gr.addColorStop(0.8, '#8c9192'); gr.addColorStop(1, '#666b6d');
+    g.fillStyle = gr; g.fillRect(x, 0, 32, h);
+  }
+  for (let k = 0; k < 40; k++) { g.fillStyle = `rgba(60,58,52,${0.03 + (k % 5) * 0.01})`; g.fillRect((k * 29) % w, 0, 2, h); }
+}));
+export function addCorr(K) { return addMat(K, 'corr', std({ map: corrTex(), roughness: 0.5, metalness: 0.45 }), [1 / 0.6, 1 / 2.4]); }
+export function addLimeP(K) { return addMat(K, 'limeP', std({ map: limePanelTex(), roughness: 0.82 }), [1 / 2.5, 1 / 1.7]); }
+// limestone panel wall on face f with holes; panels pw x ph (joints line up from s = 0 and y = 0 of the face)
+export function limeWall(K, f, s0, s1, y0, y1, holes = [], { pw = 1.25, ph = 0.85, o = 0, bands = [] } = {}) {
+  K.wall(addLimeP(K), f, s0, s1, y0, y1, holes, { o, bands, k: [1 / (2 * pw), 1 / (2 * ph)] });
+}
+
 export function addLouvre(K) { return addMat(K, 'louvre', std({ map: louvreTex(), roughness: 0.55, metalness: 0.35 }), [1, 1 / 0.6]); }
 export function addVent(K) { return addMat(K, 'vent', std({ map: ventTex(), roughness: 0.6 })); }
 
@@ -119,6 +149,16 @@ export function juniper(K, x, z, r = 0.9) {
   const { B, R } = K;
   // low spreading clump: several small flattened blobs, mostly the dark green
   for (let i = 0; i < 7; i++) { const a = R() * Math.PI * 2, d = R() * r * 0.6, rr = r * (0.3 + R() * 0.18); blob(R() < 0.85 ? B.shrub : B.shrub2, [x + Math.cos(a) * d, rr * 0.4, z + Math.sin(a) * d], rr, rr * 0.55, rr, R); }
+}
+// blue spruce / conifer: stacked tapering tiers of dark needles, a short trunk
+export function spruce(K, x, z, h = 7, r = 1.8) {
+  const { B, R } = K, n = 7;
+  const nd = addMat(K, 'spruce', std({ color: 0x3c5a40, roughness: 0.95 })), nd2 = addMat(K, 'spruce2', std({ color: 0x324d37, roughness: 0.95 }));
+  vCyl(B.wood || B.dark, x, z, 0.14, 0, h * 0.2, 6);
+  for (let i = 0; i < n; i++) {
+    const t = i / n, y0 = h * (0.1 + t * 0.78), y1 = y0 + h * 0.24, rr = r * (1 - t * 0.85) * (0.92 + R() * 0.16);
+    vCyl(i % 2 ? nd2 : nd, x + (R() - 0.5) * 0.12, z + (R() - 0.5) * 0.12, rr, y0, Math.min(y1, h), 11, undefined, rr * 0.18);
+  }
 }
 // grey steel utility / generator enclosure on a concrete pad
 export function utilityBox(K, x, z, hx, hz, h, yaw = 0) {

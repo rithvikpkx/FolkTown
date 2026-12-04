@@ -14,6 +14,7 @@ const HALF = { service: 2.4, residential: 3.6, unclassified: 3.2, tertiary: 4, s
 const CENTRE = new Set(['residential', 'unclassified', 'tertiary', 'secondary', 'primary']);
 const G16 = 16;
 const WATER_TOL = 0.05, WATER_TILE = 256; // big draped water: max height error of a triangle (m), culling tile size (m)
+const FURN_TILE = 512; // street furniture instancing cell (m)
 const T = (g, x, y, z) => g.translate(x, y, z);
 
 // prototypes not in env/furniture.js
@@ -70,20 +71,25 @@ export function buildStreet(G, zone, covers = () => false, opts = {}) {
       for (let i = -2; i <= 2; i++) on('rack', s.x + ax * i * 0.9, s.z + az * i * 0.9, yaw);
     } else on(KIND[s.k][0], s.x, s.z, yaw);
   }
-  // instancing: one InstancedMesh per prototype material
+  // instancing: one InstancedMesh per prototype material and FURN_TILE cell, so the camera and the shadow cascades cull
+  // the cells out of view (one map-wide mesh per material was drawn everywhere, in every shadow pass)
   const M = new Matrix4(), Q = new Quaternion(), P = new Vector3(), S1 = new Vector3(1, 1, 1), up = new Vector3(0, 1, 0);
   let tris = 0;
-  for (const [name, list] of Object.entries(place)) {
+  for (const [name, all] of Object.entries(place)) {
     const proto = PROTO[name] || EXTRA[name];
     if (!proto) continue;
+    const cells = new Map();
+    for (const it of all) { const k = Math.floor(it.x / FURN_TILE) * 4096 + Math.floor(it.z / FURN_TILE); let c = cells.get(k); if (!c) cells.set(k, (c = [])); c.push(it); }
     for (const [mk, geos] of Object.entries(proto)) {
       const g = mergeGeometries(geos.map((q) => { const c = q.index ? q.toNonIndexed() : q.clone(); for (const a of Object.keys(c.attributes)) if (!['position', 'normal'].includes(a)) c.deleteAttribute(a); return c; }));
       if (!g) continue;
-      const im = new InstancedMesh(g, matOf(mk), list.length);
-      list.forEach((it, i) => { im.setMatrixAt(i, M.compose(P.set(it.x, hy(it.x, it.z), it.z), Q.setFromAxisAngle(up, it.yaw), S1)); });
-      im.instanceMatrix.needsUpdate = true; im.computeBoundingSphere?.();
-      im.castShadow = name !== 'hydrant'; im.receiveShadow = true; im.name = 'street_' + name;
-      out.add(im); tris += (g.attributes.position.count / 3) * list.length;
+      for (const list of cells.values()) {
+        const im = new InstancedMesh(g, matOf(mk), list.length);
+        list.forEach((it, i) => { im.setMatrixAt(i, M.compose(P.set(it.x, hy(it.x, it.z), it.z), Q.setFromAxisAngle(up, it.yaw), S1)); });
+        im.instanceMatrix.needsUpdate = true; im.computeBoundingSphere?.();
+        im.castShadow = name !== 'hydrant'; im.receiveShadow = true; im.name = 'street_' + name;
+        out.add(im); tris += (g.attributes.position.count / 3) * list.length;
+      }
     }
   }
   const mk = buildMarkings(zone, near, covers, TR, opts.noRoads);

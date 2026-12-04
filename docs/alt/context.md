@@ -153,8 +153,11 @@ facades for A/B).
   macro tone comes only from soft world-space noise (hue at ~90 m, value at ~30 m and ~9 m,
   small amplitudes; fine noise fades out before it is sub-pixel, no new shimmer). Relief
   darkening softened. Ground cache key `campus_ground_v6`.
-* Sand (Wabash bars, bunkers): a mid tan linear albedo (0.42, 0.32, 0.20) with grain from the
-  grass tile luminance and 9 to 30 m silt patches; was near-white.
+* Sand (Wabash bars, bunkers): a warm light tan linear albedo (0.54, 0.41, 0.21), ~#cdb98f lit at
+  noon, with grain from the grass tile luminance and 9 to 30 m silt patches (was near-white, then
+  too muddy). Crisp edge at the mask's half-way contour (slightly ragged, AA by its derivative)
+  with a narrow darker turf lip outside and a touch of shade just inside. `r5-sand-tan.jpg`
+  (muddy | tan, bunker close-up, air).
 * Golf mowing stripes: box-filtered by their own derivative and faded to the mean once
   sub-pixel (the hard step aliased into moire from the air).
 * Shots: `r5-grass-*.jpg` (before | after).
@@ -165,7 +168,9 @@ facades for A/B).
   a flat teal cutout. It now uses stacked jagged needle tiers (the build of academic-core's
   conifers at Knoy) in dark blue-green (palette mean ~#2f4a3a), lighter rims with ~30%
   yellow-green tips, a dark belly under each tier and the same shaded-side lift (indirect x1.7).
-  About 200 triangles near, 84 mid (cards were ~880 and ~330). Shots `r5-spruce-*.jpg`.
+  About 200 triangles near, 84 mid (cards were ~880 and ~330). Shots `r5-spruce-hawk.jpg`
+  (cards | tiers, Hawkins) and `r5-spruce-vs-knoy.jpg` (shared spruce | Knoy's conifers).
+  Impostors use the updated palette. No collider change.
 
 ## Look rounds
 

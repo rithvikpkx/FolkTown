@@ -195,6 +195,17 @@ float vn(vec2 p){ vec2 i = floor(p), f = fract(p); f = f*f*(3.0-2.0*f);
 mat2 rot(float a){ float c = cos(a), s = sin(a); return mat2(c, -s, s, c); }
 // anti-tiling: two lookups at different scale/rotation blended by low-frequency noise
 vec4 tex2(sampler2D t, vec2 p, float w){ return mix(texture2D(t, p), texture2D(t, rot(0.9) * p * 0.43 + vec2(0.37, 0.71)), w); }
+// team context: texture variation without repetition (after Inigo Quilez, "texture repetition", technique 3). A smooth
+// index k picks one of 8 offsets of the tile; two neighbouring offsets are blended across each step of the index, with
+// gradients taken from the unshifted uv so the steps leave no mip seams (no shimmer). Albedo and normal share k.
+void noTile2(sampler2D tA, sampler2D tN, vec2 uv, float k, out vec4 ca, out vec4 cn){
+  vec2 dx = dFdx(uv), dy = dFdy(uv);
+  float l = k * 8.0, f = fract(l), ia = floor(l), ib = ia + 1.0;
+  vec2 oa = sin(vec2(3.0, 7.0) * ia) * vec2(0.73, 0.61), ob = sin(vec2(3.0, 7.0) * ib) * vec2(0.73, 0.61);
+  vec4 a = textureGrad(tA, uv + oa, dx, dy), b = textureGrad(tA, uv + ob, dx, dy);
+  float w = smoothstep(0.2, 0.8, f - 0.1 * dot(a.rgb - b.rgb, vec3(1.0)));
+  ca = mix(a, b, w); cn = mix(textureGrad(tN, uv + oa, dx, dy), textureGrad(tN, uv + ob, dx, dy), w);
+}
 `;
 
 const TERRAIN_STEP = 3.5; // m, terrain-following ground grid
@@ -439,7 +450,8 @@ export function buildGround(zone, mats, opts = {}) {
   const tiles = [];
   // opts.texSfx: '-1k' picks the 1024 px copies (hifi: the 2048 px set cost ~300 ms of synchronous upload on the first frame)
   const sfx = opts.texSfx || '';
-  const grass = loadSet('grass', aniso, tiles, opts.dir, ['albedo', 'normal'], sfx), pave = loadSet(opts.paveName ?? 'pavers', aniso, tiles, opts.dir, ['albedo', 'normal'], sfx), asph = loadSet('asphalt', aniso, tiles, opts.dir, ['albedo'], sfx); // GPU samplers are scarce (16 per stage): roughness maps dropped
+  const grass = loadSet('grass', aniso, tiles, opts.dir, sfx === '-1k' ? ['normal'] : ['albedo', 'normal'], sfx), pave = loadSet(opts.paveName ?? 'pavers', aniso, tiles, opts.dir, ['albedo', 'normal'], sfx), asph = loadSet('asphalt', aniso, tiles, opts.dir, ['albedo'], sfx); // GPU samplers are scarce (16 per stage): roughness maps dropped
+  if (sfx === '-1k') grass.albedo = loadSet('grassflat', aniso, tiles, opts.dir, ['albedo'], sfx).albedo; // team context: low-frequency tone baked out (tools/alt-context/grass-highpass.py)
   const u = {
     uMask: { value: mask.texture }, uOrg: { value: mask.origin }, uSize: { value: mask.size },
     gA: { value: grass.albedo }, gN: { value: grass.normal },
@@ -484,11 +496,16 @@ export function buildGround(zone, mats, opts = {}) {
         float path = smoothstep(0.40, 0.58, mk.r + ej) * (1.0 - road);
         float rim = smoothstep(0.15, 0.42, max(mk.r, mk.g) + ej) * (1.0 - max(path, road)); // lip of dirt/overgrowth at edges
         float aw = smoothstep(0.25, 0.75, n2);
-        // grass: 2.6 m tile, anti-tiled, macro hue/value patches at 20-90 m
+        // grass: 2.6 m tile without repetition (noTile2: the offset changes over ~12 m cells of a smooth index), the tile's own
+        // low-frequency tone baked out (grassflat-albedo), then a soft non-repeating macro tone: hue drift at ~90 m, value at
+        // ~30 m and ~9 m with small amplitudes (big value swings read as blotches), fine 0.4 m noise only where it is
+        // larger than a pixel (fades with its own derivative, so it never shimmers)
         vec2 gp = wp / 2.6;
-        vec3 ga = tex2(gA, gp, aw).rgb, gnn = tex2(gN, gp, aw).xyz * 2.0 - 1.0; float gr = 0.92;
-        vec3 lush = vec3(0.62, 1.12, 0.42), dry = vec3(0.92, 1.08, 0.50);
-        ga *= mix(lush, dry, smoothstep(0.35, 0.8, n4)) * (0.82 + 0.36 * n2) * (0.9 + 0.2 * n3);
+        vec4 gaT, gnT; noTile2(gA, gN, gp, vn(wp * 0.083 + 11.0) * 0.6 + vn(wp * 0.021 + 5.0) * 0.4, gaT, gnT);
+        vec3 ga = gaT.rgb, gnn = gnT.xyz * 2.0 - 1.0; float gr = 0.92;
+        float n5 = vn(wp * 0.11 + 17.0), n6 = vn(wp * 0.033 + 23.0), fq = 1.0 - smoothstep(0.25, 0.6, fwidth(wp.x * 2.3) + fwidth(wp.y * 2.3));
+        vec3 lush = vec3(0.66, 1.1, 0.44), dry = vec3(0.86, 1.08, 0.5);
+        ga *= mix(lush, dry, smoothstep(0.3, 0.85, n4 * 0.75 + n6 * 0.25)) * (0.9 + 0.12 * n6 + 0.07 * n5) * (1.0 + 0.12 * (n3 - 0.5) * fq);
         // pavers 1.2 m, asphalt 2 m
         vec2 pp = wp / ${(opts.paveTile ?? 1.2).toFixed(2)}, ap = wp / 2.0;
         float pw = smoothstep(0.3, 0.7, n1);
@@ -512,10 +529,16 @@ export function buildGround(zone, mats, opts = {}) {
           float bare = smoothstep(0.7, 0.95, lu.g), sand = smoothstep(0.3, 0.5, lu.g) * (1.0 - bare);
           float pav = smoothstep(0.7, 0.95, lu.b), turf = smoothstep(0.3, 0.5, lu.b) * (1.0 - pav);
           ga = mix(ga, ga * vec3(1.3, 1.08, 0.62), mead * 0.75);
-          ga = mix(ga, ga * vec3(0.92, 1.18, 0.8) * (0.9 + 0.14 * step(0.5, fract((wp.x + wp.y) / 9.0))), turf);
+          // golf mowing stripes, 4.5 m: box-filtered by their own derivative and faded to the mean once sub-pixel (a hard step aliased)
+          float tt = (wp.x + wp.y) / 9.0, tw = fwidth(tt);
+          float tst = mix(clamp((abs(fract(tt) - 0.5) - 0.25) / max(2.0 * tw, 1e-4) + 0.5, 0.0, 1.0), 0.5, smoothstep(0.12, 0.35, tw));
+          ga = mix(ga, ga * vec3(0.92, 1.18, 0.8) * (0.9 + 0.14 * tst), turf);
           ga = mix(ga, vec3(0.17, 0.135, 0.085) * (0.7 + 0.6 * n3) + ga * 0.3, wood * 0.85);
           ga = mix(ga, vec3(0.35, 0.27, 0.18) * (0.75 + 0.45 * n1) * (0.88 + 0.12 * sin(wp.x * 1.6 + wp.y * 0.2)), bare * 0.9);
-          ga = mix(ga, vec3(0.80, 0.72, 0.54) * (0.9 + 0.2 * n3), sand);
+          // sand: river bars and bunkers; a mid tan (linear albedo, ~#9c8a6b in sRGB; was 0.80/0.72/0.54, read near-white at noon)
+          // with grain from the grass tile's luminance and soft 9-30 m silt patches
+          float sg = dot(gaT.rgb, vec3(0.35, 0.5, 0.15));
+          ga = mix(ga, vec3(0.42, 0.32, 0.2) * (0.86 + 0.18 * n3) * (0.92 + 0.1 * n6) * (0.75 + 0.7 * sg), sand);
           road = max(road, pav * (1.0 - inM));
         }` : ''}
         ${TR ? `{ // steep paved faces: a carved pad or plaza edge on the 2 m grid can be a 15-40 degree face, and no real walk is steeper
@@ -574,7 +597,7 @@ export function buildGround(zone, mats, opts = {}) {
         ${RLF ? `{ // land form: hollows lusher and darker, crests and embankment tops drier and paler (after the photo blends, so it reads at distance)
           float rl = clamp(vRel, -1.0, 1.0) * (1.0 - smoothstep(700.0, 1100.0, length(vWP - cameraPosition))), lwn = (1.0 - path) * (1.0 - road); // far blocks carry no relief
           float hol = max(rl, 0.0), crs = max(-rl, 0.0);
-          alb *= mix(1.0, 1.0 - 0.22 * hol + 0.12 * crs, lwn * 0.9 + 0.1);
+          alb *= mix(1.0, 1.0 - 0.15 * hol + 0.08 * crs, lwn * 0.9 + 0.1); // team context: was 0.22 / 0.12, read as dark blotches on open lawns
           alb = mix(alb, alb * vec3(0.86, 1.04, 0.84), hol * lwn * 0.6);
           alb = mix(alb, alb * vec3(1.1, 1.04, 0.8), crs * lwn * 0.55); }` : ''}
         gRough = clamp(rgh, 0.35, 1.0);
@@ -589,7 +612,7 @@ export function buildGround(zone, mats, opts = {}) {
       .replace('#include <roughnessmap_fragment>', 'float roughnessFactor = gRough;')
       .replace('#include <normal_fragment_maps>', '#include <normal_fragment_maps>\n  normal = normalize((viewMatrix * vec4(gWN, 0.0)).xyz);');
   };
-  mat.customProgramCacheKey = () => 'campus_ground_v5' + (o ? 'o' : '') + (F ? 'f' : '') + (X ? 'x' : '') + (TR ? 't' + LX : '') + (LU ? 'l' : '') + (opts.paveName ?? '');
+  mat.customProgramCacheKey = () => 'campus_ground_v6' + (o ? 'o' : '') + (F ? 'f' : '') + (X ? 'x' : '') + (TR ? 't' + LX : '') + (LU ? 'l' : '') + (opts.paveName ?? '');
 
   if (TR && LU) {
     const g = chunkedTerrainGround(T, zone.ring, mat);

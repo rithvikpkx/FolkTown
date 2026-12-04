@@ -1,15 +1,17 @@
 #!/bin/zsh
 # Usage: ft-lock.sh <command...>
-# Runs the command while holding one of 6 shared slots (Chrome/Vite/vite-build jobs across all
-# FolkTown hifi teams). A new job only starts while system memory free >= 12% (~90% usage cap).
+# Runs the command while holding one of 2 shared slots (Chrome/Vite/vite-build jobs across all
+# FolkTown hifi teams). A new job only starts while system memory free >= 30%.
+# The coordinator's watchdog (.worktrees/.cache/ft-watchdog.sh) kills headless Chrome jobs if free
+# memory falls below 15%; a job killed that way exits non-zero: wait a few minutes before retrying.
 while true; do
   free=$(memory_pressure 2>/dev/null | awk -F': ' '/free percentage/ {gsub("%","",$2); print $2}')
-  if [ -z "$free" ] || [ "$free" -ge 12 ]; then
-    for slot in 1 2 3 4 5 6; do
+  if [ -z "$free" ] || [ "$free" -ge 30 ]; then
+    for slot in 1 2; do
       lockf -s -t 0 /tmp/folktown-heavy-$slot.lock "$@"
       rc=$?
       if [ $rc -ne 75 ]; then exit $rc; fi
     done
   fi
-  sleep 5
+  sleep 10
 done

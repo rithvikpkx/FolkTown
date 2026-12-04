@@ -72,8 +72,8 @@ const NZ = 0;
 // campus roams at random, so which movement rules it meets depends on the seed and on the bake. The determinism test
 // wants buffered jumps and 20 ticks of blocked uncrouching from it: after a re-bake that leaves the roam short of
 // either, take the next seed (20261203 until the collision corrections of 3 December 2026: its roam then no longer
-// went under a low ceiling; 6 of the next 12 seeds do).
-const SEEDS = { course: 20261201, harbour: 20261202, campus: 20261204 };
+// went under a low ceiling; 6 of the next 12 seeds do; 20261204 until the re-bake of 4 December 2026, world id ca2e7c44).
+const SEEDS = { course: 20261201, harbour: 20261202, campus: 20261205 };
 
 class TraceFailure extends Error {}
 const fail = (msg) => {

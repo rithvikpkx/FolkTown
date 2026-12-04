@@ -228,9 +228,9 @@ export async function build(G = {}) {
   for (const [x, z] of [[197.4, 503.1], [206.1, 516.4], [188.2, 503.8], [221.6, 552.9]]) trashCan(B, x, yAt(x, z) + 0.1, z);
   bikeRow(B, 182, 497.6, 187.6, 497.6, (x, z) => yAt(x, z) + 0.07, R, 0.75);
   drapePoly(B.conc, rect(211, 525, 214, 532), hW, baseY, 0.075, 0.3); bikeRow(B, 212.6, 525.5, 212.6, 531.5, (x, z) => yAt(x, z) + 0.08, R, 0.6);
-  car(B, 196.5, yAt(196.5, 508.6) + 0.05, 508.6, 0.2, B.white);
-  car(B, 186.2, yAt(186.2, 509.6) + 0.05, 509.6, -0.45, B.bikeB);
-  car(B, DC[0] - DR, yAt(DC[0] - DR, 547) + 0.05, 547, -Math.PI / 2, B.white);
+  car(B, 196.5, yAt(196.5, 508.6) + 0.05, 508.6, 0.2, B.carWhite);
+  car(B, 186.2, yAt(186.2, 509.6) + 0.05, 509.6, -0.45, B.carBlue);
+  car(B, DC[0] - DR, yAt(DC[0] - DR, 547) + 0.05, 547, -Math.PI / 2, B.carSilver);
   { const x = 186.6, z = 559, y = yAt(x, z); K.box(B.brick, x - 1.4, y - 0.3, z - 0.3, x + 1.4, y + 1.25, z + 0.3, SB[0]); K.box(B.precast, x - 1.5, y + 1.25, z - 0.35, x + 1.5, y + 1.35, z + 0.35, 1);
     const f = K.face([x - 1.3, z + 0.31], [x + 1.3, z + 0.31], [0, 1]); signQuad(B.letters, f, 0, y + 0.2, 2.6, y + 1.15, 0); }
 

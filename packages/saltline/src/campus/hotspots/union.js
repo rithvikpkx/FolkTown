@@ -37,7 +37,7 @@ const BAYS = [
 ];
 // alt/dorms-north round 3: OSM's se-bay-2 bump (x 273.7..283.4) is dropped; from the lawn its shadowed west face read as a stray black slab by the terrace umbrellas (owner review)
 const FPS = FP.slice(0, FP.findIndex((p) => p[0] === 258.2 && p[1] === 296.5)).concat([[258.2, 297.0], [283.4, 297.0], [283.4, 298.3]]); // solid / floor outline without the bump
-const TOWER = { x0: 243.8, z0: 286, x1: 258, z1: 301.5, yt: 21.5 }, TBELTS = [16.25, 17.45, 18.65, 19.85];
+const TOWER = { x0: 243.8, z0: 286, x1: 258, z1: 301.5, yt: 21.5 }, TBELTS = [16.25, 17.45, 18.65, 19.85], PBELTS = [14.45, 15.65, 16.85, 18.05, 19.25];
 // porte-cochere (photos 05 / 06, coordinator critique round 2): a projecting gabled brick mass over the north-south drive, four chunky 1.25 m brick piers (min corners), its east
 //   gable face out at the Grant St walk (x 308.4) behind the low planter wall; opening 3.75 m, limestone frieze 3.75..4.95 (THE UNION CLUB carved on the east and south faces),
 //   stone band 5.55, eave 6.75, gable band 8.3, apex 10.3 (photo 05 scaled by the ~9 m face)
@@ -441,7 +441,7 @@ function featureBuilders(K) {
       };
       for (const [px, pz, sx, sz] of [[x0, z0, -1, -1], [x1, z0, 1, -1], [x1, z1, 1, 1], [x0, z1, -1, 1]]) { // stepped corner piers: thin bands, flat cap, carved plaque + paired strips on both outer faces
         bx(CW, px + sx * 0.3, 12.6, pz + sz * 0.3, px - sx * 1.3, yt + 0.45, pz - sz * 1.3); bx(CS, px + sx * 0.42, 12.3, pz + sz * 0.42, px - sx * 1.42, 12.6, pz - sz * 1.42);
-        for (const by of TBELTS) bx(CS, px + sx * 0.38, by - 0.13, pz + sz * 0.38, px - sx * 1.38, by + 0.13, pz - sz * 1.38);
+        for (const by of PBELTS) bx(CS, px + sx * 0.38, by - 0.09, pz + sz * 0.38, px - sx * 1.38, by + 0.09, pz - sz * 1.38); // staggered against the wall bands (DD02)
         bx(CS, px + sx * 0.42, yt + 0.45, pz + sz * 0.42, px - sx * 1.42, yt + 0.65, pz - sz * 1.42);
         // the two outer faces of this pier in face coordinates: origin at the pier's outer corner, u along the face into the pier, o outward
         for (const [ax, az, dx, dz, nx, nz] of [[px + sx * 0.3, pz + sz * 0.3, 0, -sz, sx, 0], [px + sx * 0.3, pz + sz * 0.3, -sx, 0, 0, sz]]) {
@@ -456,7 +456,14 @@ function featureBuilders(K) {
       for (const [a, d, n, L, front] of faces) {
         const fb = (B, u0, u1, y0, y1, o0, o1) => bx(B, a[0] + d[0] * u0 + n[0] * o0, y0, a[1] + d[1] * u0 + n[1] * o0, a[0] + d[0] * u1 + n[0] * o1, y1, a[1] + d[1] * u1 + n[1] * o1);
         const south = front && a[1] === z1, c = L / 2;
-        for (const by of TBELTS) fb(CS, -0.02, L + 0.02, by - 0.13, by + 0.13, 0, 0.1); // thin limestone bands
+        for (const by of TBELTS) fb(CS, -0.02, L + 0.02, by - 0.09, by + 0.09, 0, 0.1); // thin limestone bands
+        // round 7 (DD02 tower photo): thinner, close-set bands; intermediates between the main ones, and two more below them that stop at the big window's hood on the south face
+        for (const by of TBELTS) if (by + 0.6 < yt - 0.4) fb(CS, -0.02, L + 0.02, by + 0.6 - 0.065, by + 0.6 + 0.065, 0, 0.07);
+        for (const by of [14.75, 15.35]) {
+          if (!south) { fb(CS, -0.02, L + 0.02, by - 0.065, by + 0.065, 0, 0.07); continue; }
+          const hw = 2.4 * Math.sqrt(Math.max(0, 1 - Math.pow((by + 0.065 - 13.9) / 2.2, 2))) + 0.04;
+          fb(CS, -0.02, c - hw, by - 0.065, by + 0.065, 0, 0.07); fb(CS, c + hw, L + 0.02, by - 0.065, by + 0.065, 0, 0.07);
+        }
         const ns = Math.round((L - 3.8) / 2.2), st = (L - 3.8) / ns;
         for (let k = 0; k <= ns; k++) {
           const u = 1.9 + k * st; if (front && Math.abs(u - c) < 1.2) continue; // the gablet panel takes the centre

@@ -56,7 +56,8 @@ export function getMask(zone) {
     const hw = p.hw ?? p.highway ?? 'footway';
     if (!(hw in WIDTH)) continue;
     c.strokeStyle = ROAD.has(hw) ? '#0f0' : '#f00';
-    c.lineWidth = (p.width && ROAD.has(hw) ? p.width : WIDTH[hw] * 2) * sx; // hifi bake: OSM curb-to-curb width
+    // hifi bake: OSM curb-to-curb width for roads; footways never narrower than the walk roads.js draws (else grass tufts land on wide walks)
+    c.lineWidth = (p.width ? (ROAD.has(hw) ? p.width : Math.max(p.width, WIDTH[hw] * 2)) : WIDTH[hw] * 2) * sx;
     trace(p.points);
     c.stroke();
   }

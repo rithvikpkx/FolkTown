@@ -45,6 +45,8 @@ const NR = [[-233.5, -97.5], [-261.5, -97.4], [-261.5, -60], [-233.5, -60]];
 const CW = { c: [-256.4, -47.2], r: 24.7, a: 0.395 };
 // clear: lawns and walks round the building; the S street sidewalk, University St sidewalk and the W parking stay world's
 const CLEAR = [[-265.5, -101], [-229.6, -101], [-229.6, -8.5], [-232.5, -6.0], [-265.5, -6.0]];
+// SE corner plaza + the tree lawns either side of it: the photos (01, 02, 05) show no mature street trees in front of the pavilion
+const CORNER = [[-246, -6.0], [-232.5, -6.0], [-229.6, -8.5], [-229.6, -34], [-226.8, -34], [-226.8, -2.4], [-246, -2.4]];
 
 export async function build(G, zone) {
   void G; void zone;
@@ -59,18 +61,18 @@ export async function build(G, zone) {
     cwg: std({ map: darkGlassTex(), roughness: 0.05, metalness: 0.45, envMapIntensity: 1.7 }),
     bayG: std({ color: 0x7d93a0, roughness: 0.06, metalness: 0.45, envMapIntensity: 1.4 }),
     bayD: std({ color: 0x27313a, roughness: 0.08, metalness: 0.5, envMapIntensity: 1.3 }),
-    store: std({ color: 0x5a6b76, roughness: 0.06, metalness: 0.55, envMapIntensity: 1.4 }),
-    frame: std({ color: 0xc9cdd0, roughness: 0.35, metalness: 0.55 }),
+    store: std({ color: 0x9cb0bb, roughness: 0.05, metalness: 0.35, envMapIntensity: 1.6, emissive: 0x4a4334 }), // lit Kurz atrium behind the storefront
+    frame: std({ color: 0xe2e5e7, roughness: 0.3, metalness: 0.45 }),
     white: std({ color: 0xeeefeb, roughness: 0.45 }),
     panel: std({ color: 0xcfd1d0, roughness: 0.5, metalness: 0.2 }),
-    door: std({ map: doorTex('#c3c7ca'), roughness: 0.15, metalness: 0.45 }),
+    door: std({ map: doorTex('#e0e3e5'), roughness: 0.15, metalness: 0.35, emissive: 0x2e2a22 }),
     soff: std({ color: 0xdedbd3, roughness: 0.9 }),
     soffD: std({ color: 0x77746e, roughness: 0.95 }),
     dark: std({ color: 0x1c1d1f, roughness: 0.5, metalness: 0.45 }),
     metal: std({ color: 0xa4a8ab, roughness: 0.45, metalness: 0.5 }),
     mpan: std({ color: 0xb4b7b6, roughness: 0.55, metalness: 0.3 }),
     lampG: std({ color: 0xfff6e0, emissive: 0xfff0c8, emissiveIntensity: 0.6, roughness: 0.2 }),
-    sign: std({ map: signLetters('LAWSON COMPUTER SCIENCE BUILDING', 6.6, 0.4, { font: '"Helvetica Neue", Arial, sans-serif', weight: '700', col: '#f1f3f4', shade: '#5c5f62', track: 0.04 }), alphaTest: 0.5, roughness: 0.3, metalness: 0.6, ...POFF }),
+    sign: std({ map: signLetters('LAWSON COMPUTER SCIENCE BUILDING', 6.6, 0.4, { font: '"Helvetica Neue", Arial, sans-serif', weight: '700', col: '#f1f3f4', shade: '#5c5f62', track: 0.04 }), alphaTest: 0.5, roughness: 0.3, metalness: 0.25, emissive: 0x6a6c6e, ...POFF }),
     conc: std({ map: lightConcTex(), roughness: 0.92, ...POFF }),
     paver: std({ map: paverTex(), roughness: 0.9, ...POFF }),
     asph: std({ color: 0x55575a, roughness: 0.95, ...POFF }),
@@ -425,7 +427,7 @@ export async function build(G, zone) {
   const solids = [FP, [Lp(-6.5, -0.8), Lp(6.0, -0.8), Lp(6.0, 4.6), Lp(-6.5, 4.6)], [Lp(-7.5, 2.6), Lp(-3.6, 2.6), Lp(-3.6, 4.6), Lp(-7.5, 4.6)], [Lp(3.6, 2.6), Lp(6.8, 2.6), Lp(6.8, 4.6), Lp(3.6, 4.6)], arcPts(CW.c, CW.r, CW.a, -CW.a, 8)];
   const vp = [-216.5, -2.5], tg = [-236, -18];
   return {
-    id: ID, group, solids, clear: [CLEAR], update() {},
+    id: ID, group, solids, clear: [CLEAR, CORNER], update() {},
     stats: { tris, trisFar, draws: near.children.length, drawsFar: far.children.length, trees: TR.length },
     view: { x: vp[0], z: vp[1], yaw: Math.atan2(-(tg[0] - vp[0]), -(tg[1] - vp[1])) },
     replaces: ['way/159752222'], footprints: [FP],

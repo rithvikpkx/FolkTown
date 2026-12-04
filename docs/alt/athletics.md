@@ -49,6 +49,8 @@ Gaps so far: the approach plazas along the Wooden Dr climb are still basic apart
 
 ## Mackey Arena (`mackey.js`)
 
+World team change (Dec 2026, athletics on hold): the `swPlazaPad` road-side vertices were moved about 9 m east of the Wooden Dr centreline (`[-230,-630]` became `[-225.2,-629.4]`, `[-216.5,-613]`), so the pad's 5 m blend no longer lifts the street into a mound. Terrain change only, so the collision bake needs a rebake.
+
 Round 1: dome toned to pale bronze to match the Commons photos; fast travel `view` at the SW plaza facing the Burke entrance (`mk-view`). 
 
 Round 2 (`ath-mk2`, against Commons 2016_02): the Burke south-west entrance recess now reads dark (deep soffit, dark anodised door frames, dark brick reveals in the portico bays); the 41 m blank west base wall and the other plain base segments got the window rhythm. Holloway Gymnasium is the module's east wing (pose `mk-hol`). Poses `mk-sw-c` (photo angle), `mk-nw`, `mk-air`, `mk-hol`, `mk-far`. The SW plaza paving, bollards and bike racks had been built facing into the arena (the chord across the portico arc flipped the face normal); they now face out, the plaza runs 17 m out and the eight bollards curve along its outer edge as in the photo (`ath-k5`, `mk-sw-top`). Side-by-side `mk-sbs-sw.jpg`; 400 m view `mk-far` from the south-east. Gaps: grass blades draw through hotspot paving (world grass mask, `vegetation.js`); slope plinths near the SW plaza pad.

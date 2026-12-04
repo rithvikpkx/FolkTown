@@ -143,11 +143,11 @@ Page ready took 5.4 s before roads and 16.3 s on the last run, on a shared, load
 ## Known gaps and next steps
 
 1. **Junctions:** no curb returns, corner fillets, turn arrows, medians, roundabout island curbs or driveway aprons yet. Bridge decks are visual only, with no walk floor.
-2. **Furniture:** acorn lamps, cobra-heads, signal mast arms, stop and name signs, bus shelters.
+2. **Furniture:** done. Acorn lamps (1,720), cobra-heads (2,768), signal mast arms (160), stop signs (108) with street-name blades, bus shelters, hydrants, bike racks, benches and bins are all in `street.js`/`roads.js`/`signs.js`.
 3. **Streaming:** hotspots can be deferred or hidden (`lod`), and massing has the far layer (`hifi/farlayer.js`), but nothing is unloaded yet. Next steps: make the late airport build yield, stream the massing super-chunks, and cut the 1.4 s hotspot build stage.
 4. **Heights:** 3,995 buildings still use type defaults (DSM minus DEM would fix that).
-5. **Haze:** too white looking toward the sun, and there is a grey band at the apron edge in aerials.
-6. **Polish:** landuse edges, manholes, drains, hydrants, bollards, bike racks.
+5. **Haze:** the grey band at the apron edge is gone (re-shot `aerial`, `hill`, `cmp-hill-air`, `slayter-air` on 4 December 2026: the ground fades into the sky). Not yet checked: whether it reads too white looking toward the sun.
+6. **Polish:** landuse edges, manholes, drains, street bollards.
 
 ### Open items at wrap-up (2 December 2026)
 

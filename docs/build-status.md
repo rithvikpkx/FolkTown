@@ -19,6 +19,15 @@ The handoff file. Update it at the end of every work package, so a session that 
 - The two-window check passes 18 of 21 on each of two runs; the pre-merge build passes 21 of 21 on the same machine. The two checks that fail both times time the second tab's frames. v1 draws 31–34 frames a second in each of the two tabs, against 41–44 for the pre-merge build, and less evenly (known gap 111).
 - A 1-minute soak of 4 Rooms of 16 Bots kept the Tick at 0.94 ms on average, with no late Ticks. Memory peaked at 275 MB (known gap 108).
 
+## Map refinements of 4 December 2026 (Ojas's teams, branch `ojas/map-refine`): ON DEV, NOT ON MAIN
+
+On `dev` since 4 December (evening), for a preview. It holds the building and map rounds of 4 December: Hilltop and the Union (rounds 7 and 8, cars), the Bell Tower plaza, Peirce, Young Hall and Pao Hall (work in progress), Hicks, Recitation and the Knoy conifers, Hagle, Lawson, CL50, Lynn and the Armory pier, Bechtel's lit interior, grass anti-tiling, sand and golf stripes, spruce, water cracks and shadow fill. It also holds `main` up to `7b7cab9` (the bench fix).
+
+**It changes the colliders: the Collision bake has world id `d7e1dae1…`** (sha256 `d7e1dae1876e7fe582cecf73d7c3c6a928b05fd235f086992bee0724da6ddae6`). The server still runs `dfca46d7…`, so online play on the preview is refused with 4003; single-player and Bots work. **When `dev` goes to `main`, deploy the server from that commit right before the site.**
+
+- The collision corrections come from a fresh whole-map raw audit (5,610 squares) with the bench fix's firm-plant rules, then `fixes.mjs`, `pnpm net:bake` (22,500 probes exact) and the campus golden trace. Its seed moved to 20261207: 20261205 and 20261206 no longer go under a low ceiling (`tools/net/golden-traces.mjs`).
+- Checks: `pnpm test` (62 files, 1,435 passed, 3 skipped), `pnpm -r typecheck`, the build, the Collision bake check, the golden traces, and both smoke checks (shooter and `?walk=1`: no errors) pass.
+
 ## Benches that could not be jumped and a long invisible wall in front of WALC (4 December 2026): RELEASED
 
 On `dev` since 3 December (night) and on `main` since 4 December, after a player tried the preview. It changes the colliders again: the Collision bake has world id `dfca46d7…`. The game server was deployed from the same commit right before the site (`node tools/net/deploy-danbot.mjs --env-file <main checkout>/.env.deploy`), and `/healthz` reports that world.

@@ -19,6 +19,7 @@ import { Kit, T, pbr, flat, glassMat, parallaxGlass, wallEdges, lodRoot, cv, cte
 import { lathe, column } from './lib/alt-academic-core-classical.js';
 import { spanishTileTexture, capRoll } from './lib/alt-academic-core-tile.js';
 import { tileRing, prismX } from './lib/alt-academic-core-recitation-roof.js';
+import { liftMaterial } from './lib/alt-academic-core-leaflift.js';
 
 const ID = 'recitation';
 const OSM = 'way/117147167';
@@ -116,7 +117,8 @@ export async function build(G, zone) {
   const farT = farFacadeTexture(); if (farT) { farT.repeat.set(1 / 2.85, 1 / 14.6); farT.offset.set(0, 0.3 / 14.6); }
   const frzT = friezeTexture(); if (frzT) { frzT.repeat.set(1 / 1.41, 1 / (FRZ1 - FRZ0)); frzT.offset.set(0, -FRZ0 / (FRZ1 - FRZ0)); }
   const M = {
-    brick: rep(pbr('hifi/academic-core/brick', { ns: 0.9, color: 0x8ebbcc }), 1 / 1.4),
+    // the photos show a mid red-brown brick; without the lift the shaded faces read near-black brown
+    brick: liftMaterial(rep(pbr('hifi/academic-core/brick', { ns: 0.9, color: 0xa8b4bc }), 1 / 1.4), { gain: 1.7, through: 0 }),
     limeP: std({ map: limePT, roughness: 0.85, color: 0xe8e2d4 }),
     frz: std({ map: frzT, roughness: 0.85 }),
     insc: std({ map: inscTexture(), roughness: 0.85 }),

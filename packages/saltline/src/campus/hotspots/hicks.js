@@ -161,7 +161,7 @@ function mats() {
     ograss: flat(0x9a9a5c, { roughness: 0.95 }),
     flower: flat(0xd97a2b, { roughness: 0.9 }),
     rock: flat(0x8f877b, { roughness: 0.9 }),
-    rail: flat(0x4a3426, { roughness: 0.55, metalness: 0.35 }),
+    rail: flat(0x7a5a44, { roughness: 0.6, metalness: 0.15 }), // photo: weathered mid-brown pipe rail, not near-black
     lampPole: flat(0x151618, { roughness: 0.5, metalness: 0.5 }),
     lampGlass: flat(0xfff2d6, { roughness: 0.3, extra: { emissive: 0xffdf9e, emissiveIntensity: 0.9 } }),
     bin: flat(0x3a3a38, { roughness: 0.6, metalness: 0.2 }),

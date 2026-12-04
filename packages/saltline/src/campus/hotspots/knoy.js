@@ -95,13 +95,13 @@ function mats() {
   // shared academic-core brick, tinted to Knoy's red-brown mottled brick. R5 (coordinator: near-black at noon, the photo is a warm
   // mid red-brown): albedo lifted ~35% and warmed (was 0x857a8a), and the shaded faces' indirect light raised so the east
   // entrance block (in shade at noon) reads as the same brick as the rest rather than a dark slab
-  const brick = liftMaterial(rep(pbr('hifi/academic-core/brick', { color: 0xb8a09c, ns: 0.9 }), 1 / 1.4), { gain: 1.8, through: 0 });
+  const brick = liftMaterial(rep(pbr('hifi/academic-core/brick', { color: 0xdcb6a6, ns: 0.9 }), 1 / 1.4), { gain: 2.0, through: 0 }); // R6: lighter and warmer again (sbs-tower photo: orange-red)
   const Std = brick.constructor;
   const tx = (map, o = {}) => new Std({ map, roughness: o.r ?? 0.92, side: DoubleSide, ...(o.extra || {}) });
   return {
     brick,
     coping: flat(0x877c74, { roughness: 0.85 }),
-    cap: flat(0x7a5c56, { roughness: 0.9 }),            // brick-coloured parapet caps (photo: no light edge on the flat roofs)
+    cap: flat(0x8e6a5e, { roughness: 0.9 }),            // brick-coloured parapet caps (photo: no light edge on the flat roofs)
     roof: flat(0xd6d5ce, { roughness: 0.9 }),
     glass: parallaxGlass({ color: 0x6f8296, room: [3.0, 3.2, 6.0], lit: 0.08, blinds: 0.5, fresnel: 2.2, seed: 71, name: 'kn_glass' }),
     gglass: parallaxGlass({ color: 0x2c3540, room: [3.0, 3.4, 8.0], lit: 0.55, strength: 1.1, blinds: 0.0, fresnel: 1.3, seed: 72, name: 'kn_door' }),
@@ -123,8 +123,8 @@ function mats() {
     light: flat(0xfff5dc, { extra: { emissive: 0xffecc4, emissiveIntensity: 1.6 } }),
     pole: flat(0xd0d2d4, { roughness: 0.35, metalness: 0.7 }),
     sign: hasDOM ? tx(signTex(), { r: 0.85 }) : flat(0xd8d0bc),
-    farB: hasDOM ? tx(bayTexture({ wall: '#7a5a52', win: '#2a3440', frame: '#3b3026', wx: [0, 1], wy: [0.37, 0.68] }), { r: 0.9 }) : flat(0x76402f),
-    farP: hasDOM ? tx(bayTexture({ wall: '#7a5a52', win: null }), { r: 0.9 }) : flat(0x9a5a48),
+    farB: hasDOM ? tx(bayTexture({ wall: '#8e5e50', win: '#2a3440', frame: '#3b3026', wx: [0, 1], wy: [0.37, 0.68] }), { r: 0.9 }) : flat(0x76402f),
+    farP: hasDOM ? tx(bayTexture({ wall: '#8e5e50', win: null }), { r: 0.9 }) : flat(0x9a5a48),
   };
 }
 

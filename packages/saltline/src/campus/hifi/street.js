@@ -191,11 +191,13 @@ function buildMarkings(zone, near, covers, TR = null, noRoads = false) {
       const tri = ShapeUtils.triangulateShape(a.poly.map(([x, z]) => new Vector2(x, z)), holes.map((h) => h.map(([x, z]) => new Vector2(x, z)))), wp = [];
       let ar = 0; for (let i = 0, j = a.poly.length - 1; i < a.poly.length; j = i++) ar += (a.poly[j][0] - a.poly[i][0]) * (a.poly[j][1] + a.poly[i][1]);
       if (TR && Math.abs(ar) / 2 > 40000) {
-        // rivers / big lakes: the 3DEP bare earth is hydro-flattened, so the surface follows the terrain. Triangles are split
-        // only where the terrain bends away from them (more than WATER_TOL at an edge midpoint or the centroid), down to the
+        // rivers / big lakes: the 3DEP bare earth is hydro-flattened, so the surface follows the terrain. Edges are split
+        // only where the terrain bends away from them (more than WATER_TOL at the midpoint or a quarter point), down to the
         // 12 m floor that used to be applied everywhere, and never left longer than 64 m. The open river is nearly planar, so
         // it keeps big triangles and the banks keep the fine ones (the Wabash went from 1.31 M triangles to a few tens of
-        // thousands). Triangles are then binned into WATER_TILE tiles so the frustum culls the parts out of view.
+        // thousands). The split is decided per edge, from the edge alone, so both triangles on an edge agree and the mesh has
+        // no T-junction cracks (deciding per triangle left hairline gaps that showed the ground through the water as thin
+        // green lines). Triangles are then binned into WATER_TILE tiles so the frustum culls the parts out of view.
         const h = (p) => (p[2] ??= TR.heightAt(p[0], p[1]));
         const bins = new Map();
         const put = (p, q, r) => {
@@ -203,18 +205,27 @@ function buildMarkings(zone, near, covers, TR = null, noRoads = false) {
           let b = bins.get(k); if (!b) bins.set(k, (b = []));
           for (const s of [p, q, r]) b.push(s[0], h(s) + 0.12, s[1]);
         };
-        const m = (s, t) => [(s[0] + t[0]) / 2, (s[1] + t[1]) / 2];
+        const m = (s, t) => [(s[0] + t[0]) / 2, (s[1] + t[1]) / 2]; // symmetric in s, t: both sides get the same midpoint
+        const at = (s, t, f) => [s[0] + (t[0] - s[0]) * f, s[1] + (t[1] - s[1]) * f];
+        const cut = (s, t) => { // depends only on the edge (either direction)
+          const L = Math.hypot(t[0] - s[0], t[1] - s[1]);
+          if (L >= 64) return true;
+          if (L < 12) return false;
+          const hs = h(s), ht = h(t), dev = (f) => Math.abs(TR.heightAt(...at(s, t, f)) - (hs + (ht - hs) * f));
+          return dev(0.5) > WATER_TOL || dev(0.25) > WATER_TOL || dev(0.75) > WATER_TOL;
+        };
         const sub = (p, q, r, d = 0) => {
-          const e = Math.max(Math.hypot(q[0] - p[0], q[1] - p[1]), Math.hypot(r[0] - q[0], r[1] - q[1]), Math.hypot(p[0] - r[0], p[1] - r[1]));
-          const pq = m(p, q), qr = m(q, r), rp = m(r, p);
-          let split = e >= 64;
-          if (!split && e >= 12 && d <= 8) {
-            const c = [(p[0] + q[0] + r[0]) / 3, (p[1] + q[1] + r[1]) / 3];
-            split = Math.abs(h(pq) - (h(p) + h(q)) / 2) > WATER_TOL || Math.abs(h(qr) - (h(q) + h(r)) / 2) > WATER_TOL
-              || Math.abs(h(rp) - (h(r) + h(p)) / 2) > WATER_TOL || Math.abs(h(c) - (h(p) + h(q) + h(r)) / 3) > WATER_TOL;
+          const a = d < 40 && cut(p, q), b = d < 40 && cut(q, r), c = d < 40 && cut(r, p), n = a + b + c, e = d + 1;
+          if (!n) { put(p, q, r); return; }
+          if (n === 3) { const pq = m(p, q), qr = m(q, r), rp = m(r, p); sub(p, pq, rp, e); sub(pq, q, qr, e); sub(rp, qr, r, e); sub(pq, qr, rp, e); return; }
+          if (n === 1) { // bisect the one cut edge
+            if (a) { const x = m(p, q); sub(p, x, r, e); sub(x, q, r, e); } else if (b) { const x = m(q, r); sub(q, x, p, e); sub(x, r, p, e); } else { const x = m(r, p); sub(r, x, q, e); sub(x, p, q, e); }
+            return;
           }
-          if (!split || d > 12) { put(p, q, r); return; }
-          sub(p, pq, rp, d + 1); sub(pq, q, qr, d + 1); sub(rp, qr, r, d + 1); sub(pq, qr, rp, d + 1);
+          // two cut edges: rotate so they are p-q and q-r, then a corner triangle at q and the rest as two triangles
+          const [P, Q, R] = !c ? [p, q, r] : !a ? [q, r, p] : [r, p, q];
+          const x = m(P, Q), y = m(Q, R);
+          sub(x, Q, y, e); sub(P, x, y, e); sub(P, y, R, e);
         };
         const pts = all.map((p) => [p[0], p[1]]); // shared corners: sampled once
         for (const t of tri) sub(pts[t[0]], pts[t[1]], pts[t[2]]);

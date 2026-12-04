@@ -281,16 +281,20 @@ export function bikeRow(B, x0, z0, x1, z1, yAt, R, fill = 0.7, cols = null) {
 export function condenser(B, x, y, z, w = 1.1, d = 1.1, h = 1.0) { aBox(B.metal, x - w / 2, y, z - d / 2, x + w / 2, y + h, z + d / 2, 1); vCyl(B.black, x, z, Math.min(w, d) * 0.38, y + h, y + h + 0.02, 10); }
 // dumpster with lid
 // parked car stand-in: body, glazed cabin, roof, wheels, lights. yaw = heading of the car's length (x + cos, z + sin)
-export function car(B, x, y, z, yaw, col, glass = B.black) {
-  const c = Math.cos(yaw), s = Math.sin(yaw), at = (u) => [x + c * u, z + s * u];
-  const box = (buf, u, hx, hz, y0, y1) => { const [px, pz] = at(u); rBox(buf, px, pz, hx, hz, -yaw, y + y0, y + y1, 1); };
-  box(col, 0, 2.25, 0.89, 0.3, 0.82); // body
-  box(col, 1.55, 0.7, 0.86, 0.82, 0.9); box(col, -1.75, 0.5, 0.86, 0.82, 0.92); // hood, trunk lip
-  box(glass, -0.15, 1.15, 0.8, 0.82, 1.3); // cabin glass
-  box(col, -0.2, 0.95, 0.76, 1.3, 1.4); // roof
-  for (const u of [-1.42, 1.38]) box(B.black, u, 0.34, 0.91, 0.0, 0.64); // wheels
-  box(B.black, 0, 2.27, 0.9, 0.3, 0.4); // rocker / bumpers
-  if (B.lamp) for (const sd of [-0.62, 0.62]) { const [px, pz] = at(2.255); rBox(B.lamp, px - s * sd, pz + c * sd, 0.02, 0.17, -yaw, y + 0.62, y + 0.74, 1); }
+export function car(B, x, y, z, yaw, col, glass = B.black) { // round 3 (Hilltop review): a lofted sedan instead of stacked boxes: sloped hood, raked screens, greenhouse, round wheels
+  const c = Math.cos(yaw), s = Math.sin(yaw), P = (u, h, w) => [x + c * u - s * w, y + h, z + s * u + c * w];
+  const prism = (buf, poly, w0, w1) => { // poly: (u, h) counter-clockwise seen from +w (convex), extruded from w0 to w1
+    const n = poly.length;
+    for (let i = 1; i + 1 < n; i++) { buf.tri(P(...poly[0], w1), P(...poly[i], w1), P(...poly[i + 1], w1), [0, 0], [0, 0], [0, 0]); buf.tri(P(...poly[0], w0), P(...poly[i + 1], w0), P(...poly[i], w0), [0, 0], [0, 0], [0, 0]); }
+    for (let i = 0; i < n; i++) { const a = poly[i], b = poly[(i + 1) % n]; buf.q(P(...a, w0), P(...b, w0), P(...b, w1), P(...a, w1), 1, 1); }
+  };
+  prism(col, [[-2.25, 0.3], [2.2, 0.3], [2.3, 0.58], [2.2, 0.79], [1.05, 0.9], [-1.7, 0.93], [-2.22, 0.86], [-2.3, 0.57]], -0.88, 0.88); // body
+  prism(glass, [[1.02, 0.89], [0.16, 1.33], [-1.0, 1.36], [-1.66, 0.92]], -0.74, 0.74); // greenhouse
+  prism(col, [[-1.04, 1.34], [0.2, 1.31], [0.15, 1.38], [-1.04, 1.4]], -0.76, 0.76); // roof panel
+  prism(col, [[-0.43, 0.9], [-0.29, 0.9], [-0.29, 1.34], [-0.43, 1.34]], -0.755, 0.755); // B pillars
+  for (const u of [2.18, -2.3]) prism(B.black, [[u, 0.3], [u + 0.14, 0.3], [u + 0.15, 0.5], [u + 0.01, 0.5]], -0.86, 0.86); // bumpers
+  for (const u of [-1.42, 1.38]) for (const sd of [-1, 1]) tube(B.black, P(u, 0.33, sd * 0.91), P(u, 0.33, sd * 0.66), 0.33, 8, true); // wheels
+  if (B.lamp) for (const sd of [-0.62, 0.62]) { const p = P(2.27, 0, sd); rBox(B.lamp, p[0], p[2], 0.02, 0.17, -yaw, y + 0.6, y + 0.72, 1); }
 }
 export function dumpster(B, x, y, z, yaw, col) { rBox(col, x, z, 0.95, 0.75, -yaw, y + 0.15, y + 1.3, 1); rBox(B.black, x, z, 0.98, 0.78, -yaw, y + 1.3, y + 1.38, 1); }
 // shrubs along a polyline (foundation planting), offset by `off` metres

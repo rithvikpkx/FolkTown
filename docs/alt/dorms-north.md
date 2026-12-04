@@ -29,8 +29,11 @@ All three halls (generator) share the court-side details added after the coordin
 | `wiley-dining` | Wiley Dining Court | (-571, -137.5) | (-637, -137.5), yaw -π/2 (from the plaza) | 15.6k | 252 |
 | `ford-dining` | Ford Dining Court | (-468, -535) | (-468, -456.5), yaw 0 (from Stadium Avenue) | 15.4k | 604 |
 | `cary-quad` | Cary Quadrangle | (-330, -562) | (-329.9, -478), yaw 0 (south lawn, facing the gate tower) | 117.6k | 646 |
-| `hawkins` | Hawkins Hall | (205, 497) | (186, 556), yaw -0.42 (from the drop-off drive) | 44.5k | 126 |
-| `union` | Purdue Memorial Union + Union Club Hotel (upgraded, default spawn) | (250, 240) | (251, 342), yaw 0 (front lawn, facing the tower) | 62.8k | 272 far + 1,694 always-drawn masses = 1,966 |
+| `hawkins` | Hawkins Hall | (205, 497) | (186, 556), yaw -0.42 (from the drop-off drive) | 48.8k | 126 |
+| `union` | Purdue Memorial Union + Union Club Hotel (upgraded, default spawn) | (250, 240) | (251, 342), yaw 0 (front lawn, facing the tower) | 71.0k | 306 far + 2,076 always-drawn masses = 2,382 |
+| `hilltop` | Hilltop Apartments (32 buildings) | (-615, -835) | (-523, -722), yaw -1.3 | 134.8k (34.4k of it props) | 1,328 |
+
+The kit car (`car()` in `lib/alt-dorms-north-kit.js`) is now a lofted sedan of about 200 tris, up from about 108, so `wiley-dining` (16.6k) and `hawkins` (48.8k) gained a few thousand tris without any change to their geometry or colliders.
 
 ### Wiley Hall (`wiley`)
 - **Generator:** the hall generator, as the z-mirror of Tarkington. Footprint: GIS 290, snapped to the shared joint at z -306.66.
@@ -118,16 +121,25 @@ All three halls (generator) share the court-side details added after the coordin
   3. Against photos 01 and 03 (east wing, front bay, door): east of the tower the hall windows became the real sequence of basement pairs on a limestone base, round-arched three-light windows and small square windows under the eave. The front-high bay gets the same arched windows over a stone base. The main doors are now warm taupe with raised panels, and the step lamps are five-globe candelabra like the real ones.
   4. Coordinator critique, against photos 01, 03, 05 and 06: the Union Club entrance is now a porte-cochère over a cobble drive, with a THE UNION CLUB fascia, lanterns and flags. The brick is a darker tapestry, the stone a grey-buff limestone. The tower parapet is ornate (stone strips and a gablet). The frontispiece is wider, with a wide round-arched door under tracery and panelled leaves.
   5. Coordinator critique round 2 (code only, cut short by the wrap-up): the brick multiplier went from a grey-brown [0.64, 1.15, 1.12] to a warm [1.08, 0.98, 0.8]. The porte-cochère is rebuilt as a projecting gabled brick mass (piers 1.25 m, opening 3.75, limestone frieze 3.75..4.95 with THE UNION CLUB carved on the east and south faces, stone bands at 5.55 and the eave, gable band 8.3, apex 10.3, kneelers, finial), with the flags on the face and the centre pole past the apex. The door leaves have leaded diamond lites. The steps are now 8 risers of 0.125 m with red tread bands, the lower two running across the pedestal fronts. The lumpy blob shrubs are clipped box hedges (bed rows, pergola, pots).
-- **Shots:** all six Union shots are in-game at `tod=noon`, replacing the old harness renders: `union-photo`, `union-door`, `union-club` and `union-porte` (each a photo beside the shot), plus `union-aerial` and `union-far` (poses `dn-union-w-*`).
+  6. Owner review, 3 Dec (photos 01 and 03):
+     - Brick: the multiplier went from [1.08, 0.98, 0.8] to [2.65, 1.85, 1.03]. The noon wall now reads (174, 104, 79) instead of (123, 91, 83), a warm red-orange about 20% lighter. The far-LOD north-wing texture is lifted to match.
+     - Main door: the diamond lattice is replaced by square leaded lites (4 × 5 panes under the round head) in light weathered-lead cames, with a raised paint moulding, as in photo 03.
+     - Steps: 8 risers with red tread bands (round 2). Each tread now has a bullnose lip, so every riser throws a shadow line. Lawn tufts are cleared off the lower treads.
+     - Hedges: clipped box hedges (0.95 m) either side of the flight, each in a mulch bed with a low limestone curb. A pergola post and a café table that stood there were removed.
+     - The black slab: it was the shadowed west face of OSM's `se-bay-2` bump (x 273.7..283.4, 4.6 m), which read as a freestanding slab by the umbrellas. The bump is gone. The main south wall now runs straight with its full window rows. The solid and floor use the outline without the bump (`FPS`).
+     - The porte-cochère is unchanged.
+- **Shots:** six Union shots, all in-game at `tod=noon`:
+  - `union-photo` (photo 01), `union-door` (photo 03, round 6) and `union-club` (photo 05), each a photo beside the in-game shot.
+  - `union-aerial` (round 3).
+  - `union-porte` and `union-far` (round 1).
 - **Load time** (`SALT=1 WALK=1 tools/alt-world-perf.mjs union`, two runs each on a busy shared machine):
   - Baseline (integration `union.js`): ready 9,358 / 7,229 ms. The union build was under 81 / 26 ms, too small to make the slowest-twelve list.
   - After: ready 9,925 / 6,485 ms, union build 49 / 35 ms.
   - The page is flat within noise. The module costs about 10 to 20 ms more to build.
-- **Tris:** 62.8k near (budget 150k). The far LOD is 272 tris plus 1,694 always-drawn masses (roofs, tower, porte-cochère), 1,966 in total, beyond 230 m.
+- **Tris:** 71.0k near (budget 150k). The far LOD is 306 tris plus 2,076 always-drawn masses (roofs, tower, porte-cochère), 2,382 in total, beyond 230 m.
 - **Open items (for whoever resumes):**
-  - The round-2 changes above have verification shots in `.scratch/u2` only; the committed side-by-sides (`union-club`, `union-door`, `union-photo`) still show round 1. Re-shoot with poses `dn-union-w-club2` (photo 05 framing, street trees partly block it), `dn-union-w-door`, `dn-union-w-front`.
-  - The tall black slab right of the tower in `union-photo` (about x 273.7..276, z 297..301, 6 m, slanted top) is not identified. It is not a union.js wall (see `dn-union-w-slab`, `dn-union-w-slab2`); probe with a bbox query in the page (a scratch `probe.mjs` approach) and remove it or give it brick.
-  - Hilltop (`hotspots/hilltop.js`) has first in-game shots but no comparison rounds, no side-by-sides and no tris row. Purdue Village is not started.
+  - Colliders: solid 0 lost the `se-bay-2` bump. Its bounding box is unchanged, so the existing corrections still match, but the bake needs a refresh for the wall line at x 273.7..283.4.
+  - The world's concrete walk south of the steps used to show lawn tufts through it. A `clear` rectangle over the terrace and walk (x 244.2..257.7, z 301.4..308.05) now keeps them off.
 - **Gaps:**
   - The tower's upper stone bands are fewer and thicker than the real thin, close-set bands.
   - The relief statues on the tower piers are flat panels.
@@ -141,9 +153,23 @@ The coordinator flagged three objects from a camera at (-520, g+6, -560). That c
 - The tree in the wall was real: the east lobby spruce stood 0.4 m off the wing's inner face. Each lobby spruce now steps in (5.6, 4.8, 4.0 m from the steps) until it is 2 m clear of every volume, or is skipped.
 - Checked at noon and with `vex=1.5`: `docs/alt/shots/dorms-north/owen-ctx.jpg` (the flagged view beside the north-lot view after the fix, pose `dn-owen-lot`). The old harness `owen-lobby.jpg` is gone.
 
-### Hilltop Apartments (`hilltop`, WIP)
+### Hilltop Apartments (`hilltop`, new)
 - `hotspots/hilltop.js`: 32 OSM buildings in five clusters, typed 1949, 1957 and 1969. Deferred and terrain-aware, with a far swap at 260 m. Fast travel (-523, -722).
-- Not yet compared in-game. Reference: `reference/alt/hilltop/`.
+- **Reference:** `reference/alt/hilltop/` (the Purdue Housing hero photo and two Esri aerials).
+- **Comparison round 1** (hero photo vs `dn-hill-w-street` and `dn-hill-w-cars`; the earlier shots are the r3 set):
+  - Brick: the shaded walls read dark grey-brown (60, 51, 53) against the photo's orange-red. The three brick materials are now tinted warm (A 1.9/1.35/1.0, B 1.6/1.25/1.0, C 1.5/1.2/1.0) and read red-orange at noon.
+  - Belt course and sills: the `concrete034` map read as dark slate. They are now a flat light limestone (0xe6dcc6).
+  - Cars: the box cars are replaced by a lofted sedan (body, greenhouse, roof, pillars, bumpers, capped wheels, lamps), shared with Wiley Dining and Hawkins.
+- **Shots:** `hilltop-photo` (hero photo beside `dn-hill-w-street`), `hilltop-court` (the hero photo beside the inner court) and `hilltop-aerial` (Esri beside `dn-hill-w-air`, taken before the brick tint).
+- **Colliders:** unchanged.
+- **Gaps:**
+  - The white fascia, frames and belt read blue-grey on the shaded faces, because that is how the sky light falls on them. The materials themselves are white or limestone.
+  - The photo's windows are white multi-pane casements. Ours read darker, because the glass is dark and the frames thin.
+  - There is one eye-level photo, so the 1957 and 1969 types are inferred from the aerial and OSM levels.
+  - The cars are still low poly, and the wheels are 8-sided.
+
+### Purdue Village: not modelled
+Purdue Village (family housing, opened 1958) closed in December 2022 and has been demolished; the Discovery Park District now covers the site. The coordinator agreed to skip it. The one remaining OSM building, `way/283274993` "Purdue Village Administration Building" at about (-837, 786), stays as world massing with its existing collider.
 
 ## Assets
 

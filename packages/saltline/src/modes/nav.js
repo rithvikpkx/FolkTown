@@ -1,5 +1,6 @@
 // Campus nav grid: blocked cells = building footprints + trees + zone bounds, with the same interface as the
 // harbour's physics.nav (cell, isWalkable, findPath, randomPoint, clearLine, _grid) so the enemies module is unchanged.
+// The campus's own: reachable, findPathNear (the enemies module plans with it where there is one), expanded and label.
 import { Vector3 } from 'three';
 
 const CELL = 2, FOOT_R = 1.4, TREE_R = 1.0;
@@ -103,10 +104,53 @@ export function buildNav(data) {
     return true;
   };
 
+  // The parts of the grid. The search below never cuts a corner, so from its start it reaches exactly the cells joined
+  // to it by steps to the four neighbours: a part. A goal in another part has no way to it, and the search only finds
+  // that out by looking at every cell of the start's part first: 0.4 s on the campus, for every bot, every 0.6 s. So
+  // the parts are numbered once (label), again after the grid changes (block, or a write through _grid), and findPath
+  // compares the two ends before it searches. The answers are the same as without.
+  let part = null;
+  const label = () => {
+    part = new Int32Array(w * h);
+    const stack = new Int32Array(w * h);
+    let n = 0;
+    for (let i0 = 0; i0 < w * h; i0++) {
+      if (blocked[i0] || part[i0]) continue;
+      n++;
+      let sp = 0;
+      stack[sp++] = i0; part[i0] = n;
+      while (sp) {
+        const i = stack[--sp], x = i % w;
+        if (x > 0 && !blocked[i - 1] && !part[i - 1]) { part[i - 1] = n; stack[sp++] = i - 1; }
+        if (x < w - 1 && !blocked[i + 1] && !part[i + 1]) { part[i + 1] = n; stack[sp++] = i + 1; }
+        if (i >= w && !blocked[i - w] && !part[i - w]) { part[i - w] = n; stack[sp++] = i - w; }
+        if (i + w < w * h && !blocked[i + w] && !part[i + w]) { part[i + w] = n; stack[sp++] = i + w; }
+      }
+    }
+    return part;
+  };
+  const parts = () => part || label();
+  // the cell of part p nearest to cell e, within the 12 rings snap looks through (-1: none)
+  const nearIn = (e, p) => {
+    const cx = e % w, cz = (e / w) | 0, P = parts();
+    for (let s = 1; s <= 12; s++) {
+      let best = -1, bd = 1e9;
+      for (let dz = -s; dz <= s; dz++)
+        for (let dx = -s; dx <= s; dx++) {
+          if (Math.max(Math.abs(dx), Math.abs(dz)) !== s) continue;
+          const X = cx + dx, Z = cz + dz;
+          if (X < 0 || Z < 0 || X >= w || Z >= h || P[Z * w + X] !== p) continue;
+          if (dx * dx + dz * dz < bd) { bd = dx * dx + dz * dz; best = Z * w + X; }
+        }
+      if (best >= 0) return best;
+    }
+    return -1;
+  };
+
   // A* (8-neighbour, no corner cutting) with a binary heap; stamps avoid clearing the arrays per query.
   // (allocated on the first query: ~16 bytes a cell, ~85 MB over the extended campus; most walk sessions never path)
   let g = null, from = null, seen = null, done = null;
-  let stamp = 0;
+  let stamp = 0, expanded = 0; // expanded: the cells the last search took off its heap (0 when it did not have to search)
   const heap = [], hf = [];
   const push = (n, f) => {
     let i = heap.length;
@@ -138,7 +182,7 @@ export function buildNav(data) {
     while (heap.length) {
       const n = pop();
       if (done[n] === stamp) continue;
-      done[n] = stamp;
+      done[n] = stamp; expanded++;
       if (n === e) { const p = []; for (let k = e; k >= 0; k = from[k]) p.push(k); return p.reverse(); }
       const nx = n % w, nz = (n / w) | 0;
       for (let dz = -1; dz <= 1; dz++)
@@ -155,26 +199,57 @@ export function buildNav(data) {
     return null;
   };
 
-  return {
+  // string-pull a search's cells: jump to the farthest cell still in line of sight
+  const pull = (cells) => {
+    if (!cells) return null;
+    const pts = cells.map(toV), out = [];
+    let i = 0;
+    while (i < pts.length - 1) {
+      let j = i + 1;
+      for (let k = pts.length - 1; k > i + 1; k--) if (clearLine(pts[i], pts[k])) { j = k; break; }
+      out.push(pts[j]); i = j;
+    }
+    return out;
+  };
+
+  const nav = {
     cell: CELL,
     isWalkable,
     clearLine,
     findPath(a, c) {
+      expanded = 0;
       const s = snap(a.x, a.z), e = snap(c.x, c.z);
       if (s < 0 || e < 0) return null;
       if (s === e) return [new Vector3(c.x, 0, c.z)];
-      const cells = astar(s, e);
-      if (!cells) return null;
-      const pts = cells.map(toV), out = [];
-      let i = 0; // string-pull: jump to the farthest cell still in line of sight
-      while (i < pts.length - 1) {
-        let j = i + 1;
-        for (let k = pts.length - 1; k > i + 1; k--) if (clearLine(pts[i], pts[k])) { j = k; break; }
-        out.push(pts[j]); i = j;
-      }
-      if (isWalkable(c.x, c.z) && out.length) out[out.length - 1].set(c.x, 0, c.z);
+      if (parts()[s] !== part[e]) return null; // no way between two parts: don't search the whole of the start's for one
+      const out = pull(astar(s, e));
+      if (out && isWalkable(c.x, c.z) && out.length) out[out.length - 1].set(c.x, 0, c.z);
       return out;
     },
+    // Is there a way from a to c? The ends snap to open cells as in findPath
+    reachable(a, c) {
+      const s = snap(a.x, a.z), e = snap(c.x, c.z);
+      return s >= 0 && e >= 0 && parts()[s] === part[e];
+    },
+    // findPath for a goal that may have no way to it (an open place the footprints' margins close off, such as the base
+    // of the Bell Tower between its piers): the way to the cell nearest the goal that a can reach, then the goal itself
+    // as the last point, so a bot gets as near as the map lets it and walks straight at the goal from there. With a
+    // way to the goal it is findPath; null when no cell near the goal can be reached either.
+    findPathNear(a, c) {
+      expanded = 0;
+      const s = snap(a.x, a.z), e = snap(c.x, c.z);
+      if (s < 0 || e < 0) return null;
+      if (parts()[s] === part[e]) return nav.findPath(a, c);
+      const n = nearIn(e, part[s]);
+      if (n < 0) return null;
+      const out = n === s ? [] : pull(astar(s, n));
+      if (!out) return null;
+      out.push(new Vector3(c.x, 0, c.z));
+      return out;
+    },
+    get expanded() { return expanded; },
+    // number the parts now, not at the next search: 60 to 90 ms on the campus grid, so after loading, not in play
+    label: () => { label(); },
     randomPoint(m, r) {
       for (let i = 0; i < 24; i++) {
         const a = Math.random() * 6.2832, d = Math.sqrt(Math.random()) * r, x = m.x + Math.cos(a) * d, z = m.z + Math.sin(a) * d;
@@ -189,8 +264,10 @@ export function buildNav(data) {
       for (let z = z0 + step / 2; z < b.maxZ; z += step) for (let x = x0 + step / 2; x < b.maxX; x += step) if (isWalkable(x, z)) out.push(new Vector3(x, 0, z));
       return out;
     },
-    _grid: () => ({ blocked, w, h, minX: x0, minZ: z0, cell: CELL }),
+    // the grid itself. Whoever takes it may write to it (carveNav opens doorways), so the parts are numbered again
+    _grid: () => { part = null; return { blocked, w, h, minX: x0, minZ: z0, cell: CELL }; },
     // block more footprints after the build (late hotspot modules): same {poly:[x,z,...], minX, minZ, maxX, maxZ} shape
-    block,
+    block: (list) => { part = null; block(list); },
   };
+  return nav;
 }

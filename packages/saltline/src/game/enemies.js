@@ -1047,7 +1047,7 @@ __late_weapon.tb(tb);
       g.planT = c0.replan + o() * 0.15;
       let k = null;
       try {
-        k = s.physics.nav.findPath(g.pos, g.goal);
+        k = s.physics.nav.findPathNear ? s.physics.nav.findPathNear(g.pos, g.goal) : s.physics.nav.findPath(g.pos, g.goal); // Near: a goal the map can't reach gets the way to the nearest place it can (modes/nav.js)
       } catch {
         k = null;
       }
@@ -1772,7 +1772,7 @@ __late_weapon.tb(tb);
       g.planT = c0.replan + o() * 0.15;
       let k = null;
       try {
-        k = s.physics.nav.findPath(g.pos, g.goal);
+        k = s.physics.nav.findPathNear ? s.physics.nav.findPathNear(g.pos, g.goal) : s.physics.nav.findPath(g.pos, g.goal); // Near: a goal the map can't reach gets the way to the nearest place it can (modes/nav.js)
       } catch {
         k = null;
       }

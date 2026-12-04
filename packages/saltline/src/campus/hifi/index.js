@@ -235,7 +235,7 @@ export async function buildHifi(G, zone, { walk = false } = {}) {
   // late (lod.defer) modules: block the nav grid, add walk solids / floors, give glossy materials their reflection probe
   const onLate = (l) => {
     const one = { list: [l] };
-    if (nav && nav.block) { nav.block(navFootprints(one)); carveNav(nav, one); }
+    if (nav && nav.block) { nav.block(navFootprints(one)); carveNav(nav, one); if (!walk) nav.label(); } // label: in this frame, which builds a module, not at the bots' next search
     if (walk && G.walkSolids) {
       G.walkSolids.push(...l.solids.map((s) => withBB(s.poly)));
       G.walkFloor = makeWalkFloor(hot, terrain);
@@ -250,6 +250,7 @@ export async function buildHifi(G, zone, { walk = false } = {}) {
   const extra = [...water, ...lobeWalls];
   const nav = buildNav({ bounds: PB, footprints: [...solidFp.filter((f) => f.raised === undefined), ...navFootprints(hot), ...extra.map((p) => navFp(p)), ...(cfix ? fixNavFootprints(cfix) : [])], trees: cfix ? [...solidTrees, ...cfix.trunks] : solidTrees });
   carveNav(nav, hot); // hotspot navOpen doorways / lobbies
+  if (!walk) nav.label(); // the parts of the map that have no way between them (modes/nav.js), numbered while loading
   G.physics.nav = nav;
   lap('nav', t);
   const spawnPos = (p) => ({ pos: new Vector3(p.x, terrain.heightAt(p.x, p.z), p.z), type: 'ground' });

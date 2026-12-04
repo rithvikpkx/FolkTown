@@ -525,6 +525,7 @@ Geometry and textures for the modules are generated in code (canvas textures); n
 | Concrete031 | https://ambientcg.com/view?id=Concrete031 | ambientCG (Lennart Demes) | CC0 |
 | forest_leaves_04 (1K, `ctx/litter-albedo.jpg`) | https://polyhaven.com/a/forest_leaves_04 | Poly Haven | CC0 |
 | brown_mud_leaves_01 (1K, `ctx/litter-green.jpg`) | https://polyhaven.com/a/brown_mud_leaves_01 | Poly Haven | CC0 |
+| `walk/grassflat-albedo-1k.jpg` (high-passed copy of `walk/grass-albedo-1k.jpg`) | https://ambientcg.com/view?id=Grass004 | ambientCG (Lennart Demes) | CC0 |
 | Building footprints and tags, trees, woods, roads, barriers, golf, playgrounds, towers (veg and land bakes) | https://overpass-api.de (OpenStreetMap) | OSM contributors | ODbL |
 
 ### dorms-north (from `docs/alt/dorms-north.md`)

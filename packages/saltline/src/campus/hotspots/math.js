@@ -201,9 +201,10 @@ export async function build(G = {}, zone) {
   const soffitT = soffitTexture(); if (soffitT) soffitT.offset.set(0, (((-112.7 / 6.1) % 0.5) + 0.5) % 0.5);
   const M = {
     // R2: the photos (02, 03, 12) show a bright orange-red brick; the shaded faces read near-maroon without the lift
-    brick: liftMaterial(rep(pbr('hifi/academic-core/brick', { ns: 0.9, color: 0xe2b8a2 }), 1 / 1.4), { gain: 1.8, through: 0 }),
-    conc: rep(pbr('hifi/math/concrete', { ns: 0.45, color: 0xe6e2d8 }), 1 / 3),
-    stone: std({ map: limePT, roughness: 0.85, color: 0xece8de }),
+    brick: liftMaterial(rep(pbr('hifi/academic-core/brick', { ns: 0.9, color: 0xe2b8a2 }), 1 / 1.4), { gain: 2.0, through: 0 }),
+    // R3: photo 01 shows near-white canopy / base concrete and light stone lobbies; lifted so the undercroft does not read grey
+    conc: liftMaterial(rep(pbr('hifi/math/concrete', { ns: 0.45, color: 0xf6f4ee }), 1 / 3), { gain: 1.7, through: 0 }),
+    stone: liftMaterial(std({ map: limePT, roughness: 0.85, color: 0xfaf6ee }), { gain: 1.7, through: 0 }),
     attic: flat(0xa7afb6, { roughness: 0.5, metalness: 0.35 }),
     rib: flat(0xd8dbdb, { roughness: 0.5, metalness: 0.2 }),
     alum: flat(0xe8e9e5, { roughness: 0.45, metalness: 0.15 }),
@@ -212,7 +213,7 @@ export async function build(G = {}, zone) {
     paneL: flat(0xcfcbc0, { roughness: 0.7 }),
     glassD: glassMat({ color: 0x1b2026, roughness: 0.1, metalness: 0.6 }),
     bronze: flat(0x3d3128, { roughness: 0.45, metalness: 0.5 }),
-    soffit: std({ map: soffitT, roughness: 0.9, color: 0xe4e1da }),
+    soffit: liftMaterial(std({ map: soffitT, roughness: 0.9, color: 0xf2efe8 }), { gain: 1.8, through: 0 }),
     groove: flat(0x77736c, { roughness: 0.9 }),
     light: std({ color: 0xfff6e0, emissive: new Color(0x8f8670), roughness: 0.4 }),
     roof: flat(0x4f4f4d, { roughness: 0.95 }),
@@ -421,5 +422,5 @@ export async function build(G = {}, zone) {
   const view = { x: vx, z: vz, yaw: Math.atan2(-(tx - vx), -(tz - vz)) };
   const stats = { tris: near.userData.tris + always.userData.tris, draws: near.userData.draws + always.userData.draws, trisFar: far.userData.tris + always.userData.tris, drawsFar: far.userData.draws + always.userData.draws };
   group.userData.stats = stats;
-  return { id: ID, group, solids, clear, footprints: [FP], replaces: [OSM], boxes, navOpen, view, stats };
+  return { id: ID, group, solids, clear, footprints: [FP], replaces: [OSM], boxes, navOpen, view, stats, noGrass: [...PAVE, rect(-156.9, PZ0, -131.0, PZ1)] };
 }

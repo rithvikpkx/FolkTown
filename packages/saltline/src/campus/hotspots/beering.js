@@ -13,6 +13,8 @@ import { buildWalkTrees } from '../env/trees.js';
 import { SEASON } from '../env/season.js';
 import { coniferSolids, conifers, walkTreeSolids } from './lib/alt-academic-core-conifer.js';
 
+import { trackPaving } from './lib/alt-academic-core-nograss.js';
+let PAVED = []; // this module's thin paving footprints (world), set in site(): loader `noGrass`
 const ID = 'beering', C = [-170, 190], FAR = 250;
 const FP = [
   [-176.7, 226.8], [-171.2, 226.8], [-167.3, 225.4], [-164.6, 223.6], [-162.4, 221.4], [-160.5, 218.2], [-159.7, 215.0], [-159.1, 211.6],
@@ -380,6 +382,7 @@ const strip = (p, q, w) => { const dx = q[0] - p[0], dz = q[1] - p[1], L = Math.
 function cone(K, mat, x, z, r, h, y0 = 0.06) { K.cyl(mat, x, z, r * 0.95, y0, y0 + 0.35, 7, { caps: false, r1: r }); K.cyl(mat, x, z, r, y0 + 0.35, y0 + h, 7, { r1: 0.05 }); }
 
 function site(K) {
+  PAVED = trackPaving(K, ['paving']); // grass tufts stay off the paving
   // ---- paving (world UVs; stacked heights avoid z-fighting where walks cross) ----
   const pave = (ring, y = 0.035) => K.cap('paving', ring, y, 1 / 3);
   pave(rect(-165.25, 193.2, -119.0, 196.3));                 // walk along the TW, past the pencil lawn
@@ -512,6 +515,7 @@ export async function build(G = {}, zone) {
     footprints: [FP],
     clear: [offsetRing(FP, 2.6), rect(-166, 189, -118, 235.3), rect(-215, 150, -205, 231), rect(-206, 228, -150, 235.3)],
     group,
+    noGrass: PAVED,
     solids: [...solids(), ...walkTreeSolids(walkPts), ...coniferSolids(firPts)], // trunk colliders appended
     view: { x: vx, z: vz, yaw: Math.atan2(-(-158 - vx), -(196 - vz)) },
     stats,

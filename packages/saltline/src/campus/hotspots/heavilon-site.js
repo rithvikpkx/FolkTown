@@ -11,6 +11,8 @@ import { leafMat, hedge } from './lib/alt-academic-core-brown-plants.js';
 import { buildWalkTrees } from '../env/trees.js';
 import { walkTreeSolids } from './lib/alt-academic-core-conifer.js';
 
+import { trackPaving } from './lib/alt-academic-core-nograss.js';
+let PAVED = []; // this module's thin paving footprints (world), set in site(): loader `noGrass`
 const ID = 'heavilon-site', C = [185, 117], FAR = 230;
 const rect = (x0, z0, x1, z1) => [[x0, z0], [x1, z0], [x1, z1], [x0, z1]];
 const strip = (p, q, w, ext = 0) => {
@@ -152,6 +154,7 @@ function plant(K, cell, x, z, w, h, rot) {
 }
 
 function site(K) {
+  PAVED = trackPaving(K, ['conc', 'concB']); // grass tufts stay off the paving
   // lawns: the base Academy Park / OSM grass polygons already cover the panels; concrete walks on stacked heights so crossings do not z-fight
   const pave = (ring, y, m = 'conc') => K.cap(m, ring, y, 1 / 3);
   pave(rect(130.8, BROWN_Z, 235.0, WALK_S), 0.05);                               // walk along Brown's south face (way/1426753172, 1426753171)
@@ -242,6 +245,7 @@ export async function build(G = {}, zone) {
     replaces: [],
     clear: [rect(130.8, BROWN_Z, 239.6, 135.2)],
     group,
+    noGrass: PAVED,
     solids: [...solids(), ...walkTreeSolids(walkPts)], // trunk colliders appended
     view: { x: vx, z: vz, yaw: Math.atan2(-(185.0 - vx), -(100.0 - vz)) },
     stats,

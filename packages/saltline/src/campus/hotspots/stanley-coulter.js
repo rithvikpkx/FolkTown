@@ -14,6 +14,8 @@ import {
 import { buildWalkTrees } from '../env/trees.js';
 import { coniferSolids, conifers, walkTreeSolids } from './lib/alt-academic-core-conifer.js';
 
+import { trackPaving } from './lib/alt-academic-core-nograss.js';
+let PAVED = []; // this module's thin paving footprints (world), set in site(): loader `noGrass`
 const ID = 'stanley-coulter', C = [-26, 84], FAR = 250;
 const rect = (x0, z0, x1, z1) => [[x0, z0], [x1, z0], [x1, z1], [x0, z1]];
 const FP = [[-52.1, 71.9], [-54.4, 71.9], [-53.8, 111.6], [-40.0, 111.4], [-40.0, 108.7], [-11.9, 108.3], [-11.9, 110.9], [1.8, 110.7],
@@ -360,6 +362,7 @@ function bed(K, ring, step, mats = ['shrub', 'shrub2'], seed = 1, r = 0.6, h = 0
   }
 }
 function site(K) {
+  PAVED = trackPaving(K, ['paving']); // grass tufts stay off the paving
   const pave = (ring, y = 0.035) => K.cap('paving', ring, y, 1 / 3);
   // south: entrance walk on the portal axis, bench pads, foundation beds
   pave(rect(PC - 3.4, SZ + 0.38 + 7 * 0.32, PC + 3.4, 120.4), 0.04);
@@ -477,6 +480,7 @@ export async function build(G = {}, zone) {
     footprints: [FP],
     clear: [rect(-58.2, 46.5, 17.2, 120.4)],
     group,
+    noGrass: PAVED,
     solids: [...solids(), ...walkTreeSolids(walkPts), ...coniferSolids(firPts)], // trunk colliders appended
     view: { x: vx, z: vz, yaw: Math.atan2(-(PC - vx), -(100 - vz)) },
     stats,

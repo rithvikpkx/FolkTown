@@ -17,6 +17,8 @@ import { walkTreeSolids } from './lib/alt-academic-core-conifer.js';
 import { liftLeaves } from './lib/alt-academic-core-leaflift.js';
 import { tileBandRect, capRoll, spanishTileTexture } from './lib/alt-academic-core-tile.js';
 
+import { trackPaving } from './lib/alt-academic-core-nograss.js';
+let PAVED = []; // this module's thin paving footprints (world), set in site(): loader `noGrass`
 const ID = 'wetherill', FAR = 250;
 // rectified footprint (OSM way/117146489 squared up and symmetrised about the front steps)
 const XW = 44.0, XE = 120.36, ZN = 59.9, ZR = 62.52, ZS = 119.5, ZP = 122.15, XNW = 64.25, XNE = 99.21, XP0 = 67.355, XP1 = 96.355, XC = 81.855;
@@ -568,6 +570,7 @@ function rail(K, mat, x, zA, yA, zB, yB, t = 0.05) {
 }
 
 function site(K) {
+  PAVED = trackPaving(K, ['paver', 'walk', 'pave']); // grass tufts stay off the paving
   // front landing, 12 steps, cheek walls
   K.box('limep', XC - CHEEK1, 0, ZP, XC + CHEEK1, LAND, LAND_Z, { s: 0.5, skip: ['bottom'] });
   K.steps('limep', [XC, STEP_Z], [0, -1], CHEEK0 * 2, 12, LAND / 12, (STEP_Z - LAND_Z) / 12);
@@ -708,6 +711,7 @@ export async function build(G = {}, zone) {
     footprints: [FP],
     clear: [[[38, 55.5], [121.6, 55.5], [121.6, 137.0], [38, 137.0]]],
     group,
+    noGrass: PAVED,
     solids: [...solids(), ...walkTreeSolids(walkPts)], // trunk colliders appended
     boxes: boxes(),
     floor,

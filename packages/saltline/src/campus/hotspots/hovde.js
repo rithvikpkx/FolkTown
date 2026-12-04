@@ -486,6 +486,7 @@ export async function build(G, zone) {
   return {
     id: ID, group, solids, clear, replaces: [OSM], footprints: [ringW], floor,
     view: { x: W(0, -34)[0], z: W(0, -34)[1] }, stats,
+    noGrass: [WALK, FORE].map((p) => p.map(([x, z]) => W(x, z))), // paving: no grass tufts
   };
 }
 

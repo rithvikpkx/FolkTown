@@ -10,6 +10,8 @@ import { lodPump } from './lib/g7-extras-kit.js';
 import { buildWalkTrees } from '../env/trees.js';
 import { coniferSolids, conifers, walkTreeSolids } from './lib/alt-academic-core-conifer.js';
 
+import { trackPaving, walkNoGrass } from './lib/alt-academic-core-nograss.js';
+let PAVED = []; // this module's thin paving footprints (world), set in site(): loader `noGrass`
 const ID = 'lilly', C = [-355, 445], FAR = 250, TX = 'hifi/lilly/';
 const YW = 13.0, YD = 12.4, YP = 18.6, YPD = 18.0; // wing parapet top / deck, pavilion parapet top / deck
 const PX0 = -339.0, PX1 = -311.2, PZ = 397.1, PZ1 = 419.0; // entrance pavilion
@@ -270,6 +272,7 @@ function buildNear(M) {
 
 // ---------------------------------------------------------------------------------------------------------------------------
 function site(K, ZB) {
+  PAVED = trackPaving(K, ['walk']); // grass tufts stay off the paving
   // forecourt between the front walk and the stair, central planting bed (8ade1217), side walks
   K.box('walk', -342.5, 0, 384.6, -308.0, 0.03, ZB, { s: 1 / 3, skip: ['bottom'] });
   K.box('walk', SX0 - 2.9, 0, ZB, SX1 + 2.9, 0.03, ZB + 0.2, { s: 1 / 3, skip: ['bottom'] });
@@ -448,6 +451,7 @@ export async function build() {
     footprints: [FP],
     clear: [[[-421, 396.5], [-342.5, 396.5], [-342.5, 384.4], [-308, 384.4], [-308, 398.5], [-287.5, 405.5], [-287.5, 440], [-305.5, 440], [-306, 495], [-313, 495], [-313, 508], [-319, 508], [-319, 499], [-337.5, 499], [-345.5, 494], [-345, 442], [-421, 438]], ...corridors()],
     group,
+    noGrass: [...PAVED, ...walkNoGrass(LAWN.map((l) => [l.w * 2, l.p]))],
     solids: [...solids(ZB), ...walkTreeSolids(walkPts), ...coniferSolids(firPts)], // trunk colliders appended
     boxes: [],
     view: { x: vx, z: vz, yaw: Math.atan2(-(tx - vx), -(tz - vz)) },

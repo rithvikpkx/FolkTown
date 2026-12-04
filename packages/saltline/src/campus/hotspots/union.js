@@ -34,8 +34,9 @@ const BAYS = [
   { id: 'front-low', x0: 201.2, z0: 297, x1: 226.5, z1: 301.6, h: 3.6, omit: [0, -1], rows: 'porch', walls: 'stone', balustrade: true }, // photo 07: limestone porch, glazed doors, balustrade
   { id: 'front-high', x0: 226.5, z0: 297, x1: 243.8, z1: 301.6, h: 7.6, omit: [0, -1], rows: 'tallArch', stoneBase: 1.55 },
   { id: 'tower', x0: 243.8, z0: 286, x1: 258, z1: 301.5, h: 21.5, omit: null, style: 'tower' },
-  { id: 'se-bay-2', x0: 273.7, z0: 296.5, x1: 283.4, z1: 301.4, h: 4.6, omit: [0, -1] },
 ];
+// alt/dorms-north round 3: OSM's se-bay-2 bump (x 273.7..283.4) is dropped; from the lawn its shadowed west face read as a stray black slab by the terrace umbrellas (owner review)
+const FPS = FP.slice(0, FP.findIndex((p) => p[0] === 258.2 && p[1] === 296.5)).concat([[258.2, 297.0], [283.4, 297.0], [283.4, 298.3]]); // solid / floor outline without the bump
 const TOWER = { x0: 243.8, z0: 286, x1: 258, z1: 301.5, yt: 21.5 }, TBELTS = [16.25, 17.45, 18.65, 19.85];
 // porte-cochere (photos 05 / 06, coordinator critique round 2): a projecting gabled brick mass over the north-south drive, four chunky 1.25 m brick piers (min corners), its east
 //   gable face out at the Grant St walk (x 308.4) behind the low planter wall; opening 3.75 m, limestone frieze 3.75..4.95 (THE UNION CLUB carved on the east and south faces),
@@ -106,7 +107,8 @@ function materials() {
   const brick = std({ color: 0x6e4a3e, roughness: 0.93, vertexColors: true }), stone = std({ color: 0xb4ad9f, roughness: 0.82 });
   // alt/dorms-north (coordinator critiques, photos 01/05): the baked brick (mean 129,79,67) first read too bright red; the round-1 fix overshot to grey-brown. The real
   //   Union brick is a warm red-orange-brown tapestry with light limestone trim, so the map keeps most of its red and loses a little blue; the stone is a light grey-buff
-  load(brick, 'brick-pmu.jpg', 0x6e4a3e, BASE, [1.08, 0.98, 0.8]); load(stone, 'limestone-buff.jpg', 0xb4ad9f, BASE, [0.66, 0.7, 0.88]); // tools/g2-union-bake.py: dark brown-red brick, grey mortar; smooth buff limestone
+  //   Owner review (3 Dec): warm red-orange and about 20% lighter on screen; in-game the round-2 wall read (123, 91, 83) at noon, so red is lifted most and blue trimmed
+  load(brick, 'brick-pmu.jpg', 0x6e4a3e, BASE, [2.65, 1.85, 1.03]); load(stone, 'limestone-buff.jpg', 0xb4ad9f, BASE, [0.66, 0.7, 0.88]); // tools/g2-union-bake.py: dark brown-red brick, grey mortar; smooth buff limestone
   const far = std({ map: farTexture(), roughness: 0.9 }); load(far, 'north-wing.jpg', 0xffffff); // far LOD: the measured, rectified north wing
   const hedge = std({ color: 0x5f8a45, roughness: 0.95 }); load(hedge, 'leaves-albedo.jpg', 0x6f9a50, import.meta.env.BASE_URL + 'campus/walk/');
   return {
@@ -263,7 +265,7 @@ export async function build(G, zone) {
   });
   capHoles(FL, Ri, [ring([COURT.x0, COURT.z0, COURT.x1, COURT.z0, COURT.x1, COURT.z1, COURT.x0, COURT.z1])], RIDGE); // plateau, open over the courtyard
   { const pr = RIDGE + 0.45; for (let i = 0; i < Ri.length; i++) { const j = (i + 1) % Ri.length; CW.q([Ri[i][0], RIDGE, Ri[i][1]], [Ri[i][0], pr, Ri[i][1]], [Ri[j][0], pr, Ri[j][1]], [Ri[j][0], RIDGE, Ri[j][1]], tint(), [[0, 0], [0, 0.4], [3, 0.4], [3, 0]]); } } // low parapet round the plateau
-  cap(FL, ring(FP.flat()), 0.02); cap(FL, ring(CLUB.flat()), 0.02); // floors of both footprints (closed underside)
+  cap(FL, ring(FPS.flat()), 0.02); cap(FL, ring(CLUB.flat()), 0.02); // floors of both footprints (closed underside)
 
   // ----- main-body walls -----
   R.forEach((a, i) => {
@@ -272,9 +274,8 @@ export async function build(G, zone) {
     const east = nx > 0.9 && a[0] > 290, hall = !east && L >= 20, style = hall ? 'hall' : 'east';
     const rear = hall && -dx / L < -0.9; // north-facing long face (photo 08)
     if (hall && -dx / L > 0.9 && a[0] > 258.5 && b[0] < 257.5) { // alt/dorms-north: south front, split at the tower; east of it the photo-01 rhythm (basement pairs, arches, squares)
-      const m = [258, a[1]], SE = [273.7, 283.4]; // se-bay-2 stands in front of u 13..23: drop the lower rows there
-      const southRows = (L2) => STYLES.south(L2, 0, EAVE).map((r, k) => (k < 2 ? { ...r, wins: r.wins.filter((w) => a[0] - w.u1 > SE[1] + 0.4 || a[0] - w.u0 < SE[0] - 0.4) } : r));
-      facade(a, m, 0, EAVE, { rows: southRows, belts: [1.55], stoneBase: 1.55, dormers: true, dormerPitch: 13.1 });
+      const m = [258, a[1]];
+      facade(a, m, 0, EAVE, { rows: STYLES.south, belts: [1.55], stoneBase: 1.55, dormers: true, dormerPitch: 13.1 });
       facade(m, b, 0, EAVE, { rows: STYLES.hall, belts: [6.6], dormers: true, dormerPitch: 13.1 });
       coverage.push([`main edge ${i} south (split at the tower)`, L.toFixed(1)]); return;
     }
@@ -361,7 +362,7 @@ export async function build(G, zone) {
   const group = new Group(); group.name = 'union'; group.add(root); group.userData.stats = { tris: Math.round(tris), trisFar: Math.round(trisFar), trisRoot: Math.round(trisRoot), farTotal: Math.round(trisRoot + trisFar), byBucket, coverage };
   if (typeof window !== 'undefined') window.__unionTris = group.userData.stats;
   const solids = [
-    FP.map((p) => [p[0], p[1]]), [[244.9, 301.5], [257.0, 301.5], [257.0, 307.2], [244.9, 307.2]], // PMU + entrance steps and lamp pedestals
+    FPS.map((p) => [p[0], p[1]]), [[244.9, 301.5], [257.0, 301.5], [257.0, 307.2], [244.9, 307.2]], // PMU + entrance steps and lamp pedestals
     CLUB.map((p) => [p[0], p[1]]),
     ...PIERS.map(([x, z]) => [[x - 0.05, z - 0.05], [x + PS + 0.05, z - 0.05], [x + PS + 0.05, z + PS + 0.05], [x - 0.05, z + PS + 0.05]]), // porte-cochere piers
     [[309.15, 250.9], [309.8, 250.9], [309.8, 264.1], [309.15, 264.1]], // Grant St planter wall
@@ -499,19 +500,20 @@ function featureBuilders(K) {
         for (const s of [-1, 1]) { const xo = xc + s * RW[j - 1], xi = xc + s * RW[j]; CS.q([xo, 1.0, za], [xo, 1.0, zb], [xo, ySp, zb], [xo, ySp, za]); fz(CS, Math.min(xo, xi), 1.0, Math.max(xo, xi), ySp, zb); }
         for (let i = 0; i < N; i++) { CS.q([A[i][0], A[i][1], za], [A[i + 1][0], A[i + 1][1], za], [A[i + 1][0], A[i + 1][1], zb], [A[i][0], A[i][1], zb]); CS.q([A[i][0], A[i][1], zb], [A[i + 1][0], A[i + 1][1], zb], [B[i + 1][0], B[i + 1][1], zb], [B[i][0], B[i][1], zb]); }
       }
-      const D = opening(xc - RW[3], xc + RW[3], 1.0, ySp, RR[3], 'ell', RZ[3], 0.36, 4, 1, { door: true, noSill: true }), zb = D.zb, dk = [0.2, 0.24, 0.27], LD = K.bk('lead', new MeshStandardMaterial({ color: 0x1b1a19, roughness: 0.45, metalness: 0.5 }));
+      const D = opening(xc - RW[3], xc + RW[3], 1.0, ySp, RR[3], 'ell', RZ[3], 0.36, 4, 1, { door: true, noSill: true }), zb = D.zb, dk = [0.11, 0.13, 0.15], LD = K.bk('lead', new MeshStandardMaterial({ color: 0x8f8b82, roughness: 0.5, metalness: 0.35 }));
       for (let i = 0; i < 4; i++) { // panelled leaves: raised lower and top panels, a small round-headed gridded light, bronze pulls
         const a = xc - RW[3] + i * 0.975, l0 = a + 0.2, l1 = a + 0.775, lc = (l0 + l1) / 2;
         box(DR, a + 0.02, 1.0, zb, a + 0.955, 3.35, zb + 0.06); box(DR, a + 0.13, 1.18, zb + 0.06, a + 0.845, 1.95, zb + 0.09); box(DR, a + 0.13, 3.12, zb + 0.06, a + 0.845, 3.26, zb + 0.09);
         box(DR, l0 - 0.05, 2.0, zb + 0.06, l1 + 0.05, 2.07, zb + 0.1); fz(GL, l0, 2.07, l1, 2.85, zb + 0.065, dk);
         for (let k = 0; k < 6; k++) { const t0 = Math.PI - (k * Math.PI) / 6, t1 = Math.PI - ((k + 1) * Math.PI) / 6; tri(GL, [lc + 0.2875 * Math.cos(t0), 2.85 + 0.17 * Math.sin(t0), zb + 0.065], [lc, 2.85, zb + 0.065], [lc + 0.2875 * Math.cos(t1), 2.85 + 0.17 * Math.sin(t1), zb + 0.065], dk); }
-        // small leaded lites (photo 03): a diamond lattice of lead cames over the light, clipped to its round-headed outline, and a lead border
-        { const yTop = (x) => 2.85 + 0.17 * Math.sqrt(Math.max(0, 1 - ((x - lc) / 0.2875) ** 2)), dxL = 0.115, m = 1.6, z = zb + 0.075;
-          for (const sg of [1, -1]) for (let k = -8; k <= 8; k++) { // lines y = 2.07 + sg * m * (x - x_k) clipped to l0..l1 and 2.07..yTop
-            const xk = lc + k * dxL, pts = []; for (let i = 0; i <= 12; i++) { const x = l0 + ((l1 - l0) * i) / 12, y = 2.07 + sg * m * (x - xk) + (sg < 0 ? 0 : 0); if (y >= 2.07 && y <= yTop(x)) pts.push([x, y]); }
-            for (let i = 0; i + 1 < pts.length; i++) fbar(LD, pts[i][0], pts[i][1], pts[i + 1][0], pts[i + 1][1], z, 0.014); }
-          fbar(LD, l0, 2.07, l0, 2.85, z, 0.03); fbar(LD, l1, 2.07, l1, 2.85, z, 0.03); fbar(LD, l0, 2.08, l1, 2.08, z, 0.03);
-          for (let i = 0; i < 8; i++) { const xa = l0 + ((l1 - l0) * i) / 8, xb = l0 + ((l1 - l0) * (i + 1)) / 8; fbar(LD, xa, yTop(xa), xb, yTop(xb), z, 0.03); } }
+        // leaded glass lites (photo 03, owner review 3 Dec): a grid of small leaded panes, 4 across and 5 high under the round head, in light weathered-lead cames that
+        //   read against the dark glass from the lawn, a second came following the head, and a raised moulding of the leaf's paint round the light
+        { const yTop = (x, k = 0) => 2.85 + (0.17 - k) * Math.sqrt(Math.max(0, 1 - ((x - lc) / (0.2875 - k)) ** 2)), z = zb + 0.075;
+          for (let c = 1; c < 4; c++) { const x = l0 + ((l1 - l0) * c) / 4; fbar(LD, x, 2.07, x, yTop(x) - 0.01, z, 0.022); }
+          for (let r = 1; r < 5; r++) { const y = 2.07 + (0.78 * r) / 5; fbar(LD, l0, y, l1, y, z, 0.022); }
+          for (let i = 0; i < 10; i++) { const xa = lc - 0.2 + (0.4 * i) / 10, xb = lc - 0.2 + (0.4 * (i + 1)) / 10; fbar(LD, xa, yTop(xa, 0.085) - 0.0, xb, yTop(xb, 0.085), z, 0.018); }
+          box(DR, l0 - 0.045, 2.03, zb + 0.06, l0, 2.85, zb + 0.105); box(DR, l1, 2.03, zb + 0.06, l1 + 0.045, 2.85, zb + 0.105); box(DR, l0 - 0.045, 2.03, zb + 0.06, l1 + 0.045, 2.07, zb + 0.105);
+          for (let i = 0; i < 10; i++) { const xa = l0 + ((l1 - l0) * i) / 10, xb = l0 + ((l1 - l0) * (i + 1)) / 10; fbar(DR, xa, yTop(xa) + 0.02, xb, yTop(xb) + 0.02, zb + 0.085, 0.045); } }
         box(ST, a + (i % 2 ? 0.08 : 0.83), 1.7, zb + 0.06, a + (i % 2 ? 0.13 : 0.88), 2.2, zb + 0.13);
       }
       box(CS, xc - RW[3], 3.35, zb, xc + RW[3], 3.45, zb + 0.12); // transom
@@ -556,6 +558,10 @@ function featureBuilders(K) {
       const zL1 = 306.7; box(S, 246.5, 0, 305.26, 255.4, 0.5, zL1); for (const z of [305.5, 306.42]) box(RB, 246.8, 0.5, z, 255.1, 0.506, z + 0.16); // landing at 0.5, red bands
       const lower = [[246.5, 255.4, 0.375], [244.6, 257.3, 0.25], [244.3, 257.6, 0.125]];
       for (let s = 0; s < 3; s++) { const [xa, xb, y] = lower[s], z0 = zL1 + s * TD; box(S, xa, 0, z0, xb, y, z0 + TD); if (s !== 1) box(RB, xa + 0.3, y, z0 + 0.2, xb - 0.3, y + 0.006, z0 + 0.34); }
+      // round 3: bullnose lips (0.035 m proud, 0.045 deep) on every tread edge so each riser throws a shadow line and the flight reads as 8 steps from the lawn
+      const nose = (xa, xb, y, z) => box(S, xa, y - 0.045, z, xb, y, z + 0.035);
+      for (let s = 0; s < 3; s++) nose(248.0, 253.9, 0.875 - s * 0.125, 304.0 + (s + 1) * TD);
+      nose(246.5, 255.4, 0.5, zL1); for (let s = 0; s < 3; s++) { const [xa, xb, y] = lower[s]; nose(xa, xb, y, zL1 + (s + 1) * TD); }
       for (const [a, b] of [[244.9, 246.5], [255.4, 257.0]]) { const p0 = 303.4, p1 = zL1 + TD; box(CS, a, 0, p0, b, 1.6, p1); box(CS, a - 0.06, 1.6, p0 - 0.06, b + 0.06, 1.75, p1 + 0.06); box(CS, a - 0.05, 0, p0 - 0.05, b + 0.05, 0.25, p1 + 0.05); box(CS, a - 0.03, 1.32, p0 - 0.03, b + 0.03, 1.4, p1 + 0.03); } // lamp pedestals
     },
     hedge() { // the PURDUE hedge (top-down orthophoto: capitals x 243..261, z 316.5..320.5), boxwood 0.85 m high, 3x5 cells of 0.8 m per letter
@@ -611,11 +617,14 @@ function featureBuilders(K) {
             shrubs.push(along ? [x0 + ua, c - hw, x0 + ub, c + hw, y0, h] : [c - hw, z0 + ua, c + hw, z0 + ub, y0, h]); } }
       };
       pave(201.2, 301.6, 246.4, 315.6); // SW terrace (red pavers, photo 07)
+      clear.push(rectP(244.2, 301.4, 257.7, 308.05)); // the entrance flight: no lawn tufts over the lower treads (the steps solid stops at 307.2)
       bed(202.6, 308.6, 212.4, 313.8, true); bed(214.6, 308.6, 224.4, 313.8, true); bed(226.6, 308.6, 236.4, 313.8, true, 2, 1.7); bed(238.6, 309.2, 244.6, 313.8, true, 2, 1.7);
       pave(258.2, 297.0, 296.5, 311.0); // SE plaza with café tables (aerial x 262..300)
       bed(262.0, 307.2, 272.0, 310.2, true, 1, 1.4); bed(282.0, 307.2, 292.0, 310.2, true, 1, 1.4);
       pave(201.0, 190.0, 247.0, 202.6, PH); // north court (photo 08: brick court, bollards, umbrellas)
       gq(MU, 242.6, 315.8, 261.6, 321.2, 0.08); clear.push(rectP(242.6, 315.8, 261.6, 321.2)); // mulch bed under the PURDUE hedge
+      for (const [x0, x1] of [[241.75, 244.85], [257.05, 260.15]]) { gq(MU, x0, 302.85, x1, 307.1, 0.075); clear.push(rectP(x0 - 0.12, 302.73, x1 + 0.12, 307.22)); // mulch beds under the step hedges, low limestone curbs
+        box(CB, x0 - 0.12, 0, 302.73, x1 + 0.12, 0.16, 302.85); box(CB, x0 - 0.12, 0, 307.1, x1 + 0.12, 0.16, 307.22); box(CB, x0 - 0.12, 0, 302.85, x0, 0.16, 307.1); box(CB, x1, 0, 302.85, x1 + 0.12, 0.16, 307.1); }
       bed(199.6, 260.0, 201.3, 281.5, false, 1, 1.6); bed(199.4, 288.0, 201.0, 296.6, false, 1, 1.6); bed(199.0, 204.0, 200.6, 229.5, false, 1, 1.6); // foundation beds on the Memorial Mall (west) side
       bed(258.0, 258.6, 259.6, 275.6, false, 1, 1.8); bed(258.3, 221.0, 259.9, 244.4, false, 1, 1.8); bed(253.2, 203.5, 254.8, 219.5, false, 1, 1.8); // east side, along the courtyard walk
     },
@@ -745,17 +754,19 @@ function featureBuilders(K) {
       const shrub = (x, z, r, y0, sy = 0.9) => clipped(x - r, z - r, x + r, z + r, y0, r * 2 * sy);
       for (const [xa, za, xb, zb, y0, h] of shrubs) clipped(xa, za, xb, zb, y0, h);
       // black steel pergola with vine-clad columns along front-high (photo 07: x 227..244, posts 4.6 m out from the wall)
-      const zp = 306.2, px = [227.6, 230.3, 233.0, 235.7, 238.4, 241.1, 243.6];
+      const zp = 306.2, px = [227.6, 230.3, 233.0, 235.7, 238.4, 241.1]; // owner review 3 Dec: the post at 243.6 is dropped so the step hedge has room
       for (const x of px) { add(new BoxGeometry(0.62, 3.3, 0.62), leaf, x, 1.65, zp); add(new BoxGeometry(0.1, 0.2, 4.7), metal, x, 3.5, zp - 2.3); clipped(x - 0.4, zp - 0.4, x + 0.4, zp + 0.4, 3.0, 0.5); clipped(x - 0.5, zp - 0.5, x + 0.5, zp + 0.5, 0.05, 0.62); }
       add(new BoxGeometry(px[px.length - 1] - px[0] + 0.6, 0.22, 0.14), metal, (px[0] + px[px.length - 1]) / 2, 3.42, zp);
-      for (let x = 228.9; x < 243; x += 0.9) add(new BoxGeometry(0.05, 0.08, 4.6), metal, x, 3.64, zp - 2.3);
+      for (let x = 228.9; x < px[px.length - 1]; x += 0.9) add(new BoxGeometry(0.05, 0.08, 4.6), metal, x, 3.64, zp - 2.3);
+      // clipped box hedges either side of the main entrance flight (owner review 3 Dec), beside the lamp pedestals, about 0.95 m high, each in a mulch bed with a stone curb
+      for (const [xa, xb] of [[241.9, 244.75], [257.15, 260.0]]) clipped(xa, 303.0, xb, 306.95, 0.075, 0.95);
       // café tables (round tops, pedestal, chairs) on the terrace and the SE plaza; umbrellas out in the open
       const top = new CylinderGeometry(0.42, 0.42, 0.04, 14), stem = new CylinderGeometry(0.04, 0.04, 0.72, 6), foot = new CylinderGeometry(0.28, 0.3, 0.04, 10), seat = new BoxGeometry(0.44, 0.04, 0.44), back = new BoxGeometry(0.44, 0.42, 0.04), leg = new BoxGeometry(0.03, 0.45, 0.03);
       const umb = new ConeGeometry(1.45, 0.5, 8, 1, true), upole = new CylinderGeometry(0.025, 0.025, 2.5, 6);
       const table = (x, z, um, y0 = 0.06) => { add(top, metal, x, y0 + 0.74, z); add(stem, metal, x, y0 + 0.38, z); add(foot, metal, x, y0 + 0.02, z);
         for (let i = 0; i < 3; i++) { const a = i * 2.1 + x, cx = x + Math.cos(a) * 0.72, cz = z + Math.sin(a) * 0.72; add(seat, metal, cx, y0 + 0.45, cz, 0, -a, 0); add(back, metal, cx + Math.cos(a) * 0.22, y0 + 0.68, cz + Math.sin(a) * 0.22, 0, Math.PI / 2 - a, 0); for (const [lx, lz] of [[-0.18, -0.18], [0.18, 0.18], [-0.18, 0.18], [0.18, -0.18]]) add(leg, metal, cx + lx, y0 + 0.22, cz + lz); }
         if (um) { add(upole, metal, x, y0 + 1.25, z); add(umb, canvas, x, y0 + 2.45, z); } };
-      for (const [x, z] of [[229.2, 303.9], [232.4, 304.3], [239.4, 303.9], [242.2, 304.4]]) table(x, z, false);
+      for (const [x, z] of [[229.2, 303.9], [232.4, 304.3], [239.4, 303.9]]) table(x, z, false); // (the table at 242.2 went: the step hedge stands there now)
       for (const [x, z] of [[264.5, 303.6], [269.8, 304.6], [286.2, 304.2], [291.6, 303.4], [277.5, 305.6]]) table(x, z, true);
       for (const [x, z] of [[218, 195.4], [228.5, 194.6], [238.6, 195.6]]) table(x, z, true);
       // bollards round the north court (photo 08) and bins by the porch door

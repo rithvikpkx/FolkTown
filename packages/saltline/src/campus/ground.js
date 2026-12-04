@@ -535,10 +535,10 @@ export function buildGround(zone, mats, opts = {}) {
           ga = mix(ga, ga * vec3(0.92, 1.18, 0.8) * (0.9 + 0.14 * tst), turf);
           ga = mix(ga, vec3(0.17, 0.135, 0.085) * (0.7 + 0.6 * n3) + ga * 0.3, wood * 0.85);
           ga = mix(ga, vec3(0.35, 0.27, 0.18) * (0.75 + 0.45 * n1) * (0.88 + 0.12 * sin(wp.x * 1.6 + wp.y * 0.2)), bare * 0.9);
-          // sand: river bars and bunkers; a mid tan (was 0.80/0.72/0.54, read near-white at noon) with grain from the grass tile's
-          // luminance and soft 9-30 m silt patches
+          // sand: river bars and bunkers; a mid tan (linear albedo, ~#9c8a6b in sRGB; was 0.80/0.72/0.54, read near-white at noon)
+          // with grain from the grass tile's luminance and soft 9-30 m silt patches
           float sg = dot(gaT.rgb, vec3(0.35, 0.5, 0.15));
-          ga = mix(ga, vec3(0.62, 0.55, 0.42) * (0.86 + 0.18 * n3) * (0.92 + 0.1 * n6) * (0.8 + 0.9 * sg), sand);
+          ga = mix(ga, vec3(0.42, 0.32, 0.2) * (0.86 + 0.18 * n3) * (0.92 + 0.1 * n6) * (0.75 + 0.7 * sg), sand);
           road = max(road, pav * (1.0 - inM));
         }` : ''}
         ${TR ? `{ // steep paved faces: a carved pad or plaza edge on the 2 m grid can be a 15-40 degree face, and no real walk is steeper

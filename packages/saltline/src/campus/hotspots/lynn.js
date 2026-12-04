@@ -71,6 +71,8 @@ const COURT = [[-75.4, 23], [-75.4, 51.5], [-25.9, 51.4], [-25.9, 35.5], [-29.3,
 
 export async function build(G) {
   const R = rng(1959);
+  // finer shrub: a tight cluster of 4 small blobs (leafy, lumpy silhouette instead of one faceted rock)
+  const bush = (buf, x, z, r) => { for (let i = 0; i < 4; i++) { const t = R() * 6.283, d = r * 0.42 * R(), s = r * (0.5 + R() * 0.16); blob(buf, [x + Math.cos(t) * d, s * 0.8 + r * 0.18 * (i % 2), z + Math.sin(t) * d], s, s * 0.85, s, R); } };
   const T = G && G.terrain && !G.terrain.flat ? G.terrain : null;
   const H = (x, z) => (T ? T.heightAt(x, z) : 0);
   const W = (ring) => ring.map(([a, b]) => fr.P(a, b));
@@ -305,7 +307,7 @@ export async function build(G) {
     for (let a = -23.5; a < 11; a += 1.3 + R() * 0.6) { const p = fr.P(a, -2.3 - R() * 1.6 + (a > 0 ? 0.6 : 0)), r = 0.45 + R() * 0.25; blob(R() < 0.6 ? B.flower : B.flower2, [p[0], r * 0.6, p[1]], r, r * 0.6, r, R); }
     // NW front bed + VEST
     const nw = site(RI(-81.6, -36, -1.8, 2.3)); fillPoly(B.mulch, densify(nw, 1.5, true), 0.07, 0.25);
-    for (let a = -80.5; a < -37; a += 1.2 + R() * 0.4) { const p = fr.P(a, 0.4 + (R() - 0.5) * 0.6), r = 0.42 + R() * 0.2; blob(R() < 0.5 ? B.shrub : B.shrub2, [p[0], r * 0.7, p[1]], r, r * 0.8, r, R); }
+    for (let a = -80.5; a < -37; a += 0.8 + R() * 0.3) { const p = fr.P(a, 0.4 + (R() - 0.5) * 0.6), r = 0.36 + R() * 0.12; bush(R() < 0.5 ? B.shrub : B.shrub2, p[0], p[1], r); }
     for (const a of [-70, -52]) { const p = fr.P(a, 0.6); cone(B.ever, p[0], p[1], 0.9, 4.2, 0); }
     // sign on the NE lawn: brick base, limestone cap, black panel with gold bands
     const sgA = 7.5, sgB = -12, th = Math.atan2(0.45, 0.89), ux = Math.cos(th), uz = Math.sin(th), hw = 1.7;
@@ -333,14 +335,14 @@ export async function build(G) {
   const yawB = Math.atan2(-(fr.P(0, 1)[1] - fr.P(0, 0)[1]), fr.P(0, 1)[0] - fr.P(0, 0)[0]);
   lamps.push(L(-35.2, -6.5), L(-25.2, -6.5), L(-89.5, -5), L(-80, -5), L(-60, -7.5), L(-45, -7.5), L(14.8, 8), L(14.8, 30), L(14.8, 58), L(14.8, 86), L(-108.6, -12), L(-60, 37), L(-40, 46));
   for (const [a, b, y] of [[-52.5, 32.6, 0], [-47.5, 32.6, 0], [-55, 37.5, Math.PI / 2], [-45, 37.5, Math.PI / 2]]) benches.push(L(a, b, { yaw: yawB + y }));
-  TREES.push([-75, -13, 'oak'], [-55, -13, 'maple'], [-120, -16, 'oak'], [16, -10, 'locust'], [19.5, 28, 'linden'], [19.5, 52, 'linden'], [19.5, 76, 'linden'], [19.5, 104, 'linden'],
+  TREES.push([-75, -13, 'oak'], [-55, -13, 'maple'], [-120, -16, 'oak'], [0, -13, 'locust', 0.55], [19.5, 28, 'linden'], [19.5, 52, 'linden'], [19.5, 76, 'linden'], [19.5, 104, 'linden'],
     [-66, 31, 'maple'], [-41, 34, 'pear'], [-62, 41, 'oak'], [-35, 45, 'locust'], [-70, 49, 'pear'], [-146, 40, 'maple'], [-150, 75, 'oak']);
   const near = new Group(); near.name = 'lynn_near';
   addBufs(near, B);
   for (const m of near.children) if ([M.conc, M.mulch, M.lsign, M.glass, M.glassC, M.soffit, M.soffitW].includes(m.material)) m.castShadow = false;
   const props = new Group(); props.name = 'lynn_props';
   props.add(...inst(PROTO, MATS, PROTO.lamp, lamps), ...inst(PROTO, MATS, PROTO.bench, benches));
-  const trees = buildWalkTrees({ props: TREES.map(([a, b, sp]) => { const q = L(a, b); return { x: q.x, z: q.z, y: q.y, sp, scale: 0.85 + R() * 0.3 }; }) });
+  const trees = buildWalkTrees({ props: TREES.map(([a, b, sp, s]) => { const q = L(a, b), d = 0.85 + R() * 0.3; return { x: q.x, z: q.z, y: q.y, sp, scale: s ?? d }; }) });
   props.add(trees); near.add(props);
   for (const q of [...lamps, ...TREES.map(([a, b]) => L(a, b))]) solids.push({ poly: [[q.x - 0.25, q.z - 0.25], [q.x + 0.25, q.z - 0.25], [q.x + 0.25, q.z + 0.25], [q.x - 0.25, q.z + 0.25]], baseY: q.y - 0.5, topY: q.y + 3 });
 

@@ -7,10 +7,17 @@
 //   mast    signal mast arm: pole + arm of length L with a 3-lens head over each inbound lane (+ a name blade)
 //   stop    R1-1 stop sign with two street name blades
 import { BoxGeometry, Color, CylinderGeometry, LatheGeometry, Matrix4, Vector2, Vector3 } from 'three';
+import { TOD } from '../env/sky.js';
+
+// Street lamps are lit only at dusk (?tod=sunset; the map has no night preset). By day their glass is a lit, frosted
+// surface instead of an unlit full-white glow. ?lamps=1 / ?lamps=0 force them on / off. Signal lenses stay lit by day, as
+// real ones are.
+const LQ = typeof location === 'undefined' ? null : new URLSearchParams(location.search).get('lamps');
+export const LAMPS_ON = LQ === '1' || (LQ !== '0' && TOD === 'sunset');
 
 export const FC = {
   black: new Color(0.03, 0.03, 0.035), dark: new Color(0.1, 0.1, 0.11), galv: new Color(0.55, 0.56, 0.56), conc: new Color(0.62, 0.6, 0.56),
-  red: new Color(0.6, 0.03, 0.03), white: new Color(0.92, 0.92, 0.9), green: new Color(0.02, 0.32, 0.14), glass: new Color(1.0, 0.95, 0.84),
+  red: new Color(0.6, 0.03, 0.03), white: new Color(0.92, 0.92, 0.9), green: new Color(0.02, 0.32, 0.14), glass: new Color(1.0, 0.95, 0.84), frost: new Color(0.7, 0.69, 0.65),
   lensR: new Color(1.0, 0.12, 0.05), lensY: new Color(1.0, 0.62, 0.05), lensG: new Color(0.1, 1.0, 0.55),
   offR: new Color(0.18, 0.03, 0.02), offY: new Color(0.2, 0.13, 0.02), offG: new Color(0.02, 0.14, 0.08),
 };
@@ -25,7 +32,7 @@ const ACORN = (() => {
     part(at(new CylinderGeometry(0.17, 0.24, 0.75, 10), 0, 0.375, 0), FC.black),
     part(at(new CylinderGeometry(0.06, 0.075, 3.3, 8, 1, true), 0, 2.4, 0), FC.black),
     part(at(new CylinderGeometry(0.15, 0.09, 0.2, 10), 0, 4.15, 0), FC.black),
-    part(at(globe, 0, 4.25, 0), FC.glass, true),
+    part(at(globe, 0, 4.25, 0), LAMPS_ON ? FC.glass : FC.frost, LAMPS_ON),
     part(at(new CylinderGeometry(0.03, 0.16, 0.16, 10), 0, 5.14, 0), FC.black),
   ];
 })();
@@ -35,7 +42,7 @@ const COBRA = [
   part(at(new CylinderGeometry(0.08, 0.13, 9, 8, 1, true), 0, 4.5, 0), FC.galv),
   part(at(new BoxGeometry(2.5, 0.07, 0.07).rotateZ(0.08), 1.25, 8.85, 0), FC.galv),
   part(at(new BoxGeometry(0.85, 0.17, 0.36), 2.75, 8.98, 0), FC.galv),
-  part(at(new BoxGeometry(0.62, 0.03, 0.26), 2.75, 8.88, 0), FC.glass, true),
+  part(at(new BoxGeometry(0.62, 0.03, 0.26), 2.75, 8.88, 0), LAMPS_ON ? FC.glass : FC.frost, LAMPS_ON),
 ];
 
 // name blades (lettered by signs.js): [0] runs along the approach (long in local z), [1] across it (long in local x)

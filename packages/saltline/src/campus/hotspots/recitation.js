@@ -19,6 +19,7 @@ import { Kit, T, pbr, flat, glassMat, parallaxGlass, wallEdges, lodRoot, cv, cte
 import { lathe, column } from './lib/alt-academic-core-classical.js';
 import { spanishTileTexture, capRoll } from './lib/alt-academic-core-tile.js';
 import { tileRing, prismX } from './lib/alt-academic-core-recitation-roof.js';
+import { liftMaterial } from './lib/alt-academic-core-leaflift.js';
 
 const ID = 'recitation';
 const OSM = 'way/117147167';
@@ -116,7 +117,8 @@ export async function build(G, zone) {
   const farT = farFacadeTexture(); if (farT) { farT.repeat.set(1 / 2.85, 1 / 14.6); farT.offset.set(0, 0.3 / 14.6); }
   const frzT = friezeTexture(); if (frzT) { frzT.repeat.set(1 / 1.41, 1 / (FRZ1 - FRZ0)); frzT.offset.set(0, -FRZ0 / (FRZ1 - FRZ0)); }
   const M = {
-    brick: rep(pbr('hifi/academic-core/brick', { ns: 0.9, color: 0x8ebbcc }), 1 / 1.4),
+    // the photos show a mid red-brown brick; without the lift the shaded faces read near-black brown
+    brick: liftMaterial(rep(pbr('hifi/academic-core/brick', { ns: 0.9, color: 0xa8b4bc }), 1 / 1.4), { gain: 1.7, through: 0 }),
     limeP: std({ map: limePT, roughness: 0.85, color: 0xe8e2d4 }),
     frz: std({ map: frzT, roughness: 0.85 }),
     insc: std({ map: inscTexture(), roughness: 0.85 }),
@@ -124,7 +126,7 @@ export async function build(G, zone) {
     glass: parallaxGlass({ color: 0x7d8a92, room: [2.8, 3.4, 5.0], lit: 0.4, blinds: 0.6, fresnel: 1.2, seed: 71, name: 'rc_glass' }),
     glassD: glassMat({ color: 0x1b2026, roughness: 0.1, metalness: 0.6 }),
     frame: flat(0x6b6448, { roughness: 0.6, metalness: 0.15 }),
-    frameD: flat(0x8c7a52, { roughness: 0.45, metalness: 0.45 }),
+    frameD: flat(0x9a8660, { roughness: 0.55, metalness: 0.2 }),
     louvre: flat(0x8c8c88, { roughness: 0.7 }),
     tileB: std({ map: spanishTileTexture({ seed: 41, hue: [6, 16], sat: [40, 54], lit: [36, 48] }), roughness: 0.8 }),
     deck: flat(0x9d9b95, { roughness: 0.95 }),
@@ -211,7 +213,8 @@ export async function build(G, zone) {
       const u = fc.uOf(o.c), hw = o.w / 2, H = o.v1 - o.v0;
       if (o.kind === 'door') {
         const dt = o.v0 + 2.29;
-        ops.push({ u0: u - hw, u1: u + hw, v0: o.v0, v1: o.v1, depth: 0.32, glass: 'glassD', frame: 'frameD', fw: 0.08, mull: [0.25, 0.5, 0.75], tran: [0.18, 0.36, 0.53, (dt - o.v0) / H], recessMat: 'limeP', noSillFace: true });
+        // bronze double door under one large transom light (east-porch photos), kick plates at the foot of the leaves
+        ops.push({ u0: u - hw, u1: u + hw, v0: o.v0, v1: o.v1, depth: 0.32, glass: 'glassD', frame: 'frameD', fw: 0.1, mull: [0.5], tran: [0.32, 0.32 + (dt - o.v0 - 0.32) / 3, 0.32 + (2 * (dt - o.v0 - 0.32)) / 3, dt - o.v0].map((v) => v / H), recessMat: 'limeP', noSillFace: true, overlay: [{ mat: 'frameD', v0: o.v0, v1: o.v0 + 0.32, d: 0.02 }] });
         gaps.push([o.c - hw - 0.02, o.c + hw + 0.02]);
       } else if (o.kind === 'arch') {
         const vs = 10.9, rise = 1.0;
@@ -453,6 +456,7 @@ export async function build(G, zone) {
   return {
     id: ID, group, solids, clear, replaces: [OSM], footprints: [ringW], floor,
     view: { x: vx, z: vz, yaw: Math.atan2(-(tx - vx), -(tz - vz)) }, stats,
+    noGrass: [...PADS, ...BEDS].map(Wr), // paving and mulch beds: no grass tufts
   };
 }
 

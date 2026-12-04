@@ -14,6 +14,8 @@ import { Kit, pbr, flat, parallaxGlass, offsetRing, lodRoot, cv, ctex, hasDOM, s
 import { MATS, PROTO } from '../env/furniture.js';
 import { leafMat, hedge, bushRow } from './lib/alt-academic-core-brown-plants.js';
 
+import { trackPaving } from './lib/alt-academic-core-nograss.js';
+let PAVED = []; // this module's thin paving footprints (world), set in site(): loader `noGrass`
 const ID = 'brown', FAR = 250;
 const C = [180, 78];
 // rectified footprint (OSM way/117146480 squared up; ~0.5 deg skew removed)
@@ -364,6 +366,7 @@ function fan(K, x, z) {
 
 // ------------------------------------------------------------------------------------------------ site (north of z 99 only)
 function site(K) {
+  PAVED = trackPaving(K, ['walk']); // grass tufts stay off the paving
   // entrance forecourt and the link passage (concrete walks), hedged mulch beds along the arcade
   K.box('walk', TC - 7.2, 0, ZS, TC + 7.2, 0.045, 99.0, { s: 0.25, skip: ['bottom'] });
   K.box('walk', LX0, 0, LZ1, LX1 + 0.01, 0.045, 99.0, { s: 0.25, skip: ['bottom'] });
@@ -478,6 +481,7 @@ export async function build(G = {}, zone) {
     footprints: [FP],
     clear: [[[LX0, 57.5], [236.2, 57.5], [236.2, 99.0], [LX0, 99.0]]],
     group,
+    noGrass: PAVED,
     solids: solids(),
     view: { x: TC, z: 128, yaw: 0 },
     stats,

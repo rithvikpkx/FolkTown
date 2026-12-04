@@ -8,7 +8,10 @@ import { Color, DoubleSide, MeshStandardMaterial, Group } from 'three';
 import { Kit, pbr, flat, parallaxGlass, cv, ctex, hasDOM, shrubCluster, inPoly } from './lib/g3-southwest-kit.js';
 import { lodPump } from './lib/g7-extras-kit.js';
 import { buildWalkTrees } from '../env/trees.js';
+import { walkTreeSolids } from './lib/alt-academic-core-conifer.js';
 
+import { trackPaving } from './lib/alt-academic-core-nograss.js';
+let PAVED = []; // this module's thin paving footprints (world), set in site(): loader `noGrass`
 const ID = 'rawls', C = [362, 398], FAR = 250, TX = 'hifi/rawls/';
 const YG = 4.9, FL = 3.92, YR = 20.6, YP = 21.3; // ground storey top, floor pitch, main roof deck, parapet top
 const ZN = 378.4, XW = 331.7, XE = 387.0, ZNE = 379.65, XEE = 400.4; // State Street block
@@ -343,6 +346,7 @@ function buildNear(M) {
 // ---------------------------------------------------------------------------------------------------------------------------
 const PLANTERS = [[330.2, 377.0], [339.5, 377.2], [355.0, 377.2]];
 function site(K) {
+  PAVED = trackPaving(K, ['walk', 'paving']); // grass tufts stay off the paving
   K.box('walk', 318.5, 0, 373.0, 404.5, 0.03, ZN, { s: 1 / 3, skip: ['bottom'] }); // State Street sidewalk
   K.box('walk', 318.5, 0, ZN, GX, 0.03, 424.0, { s: 1 / 3, skip: ['bottom'] }); // Grant Street sidewalk
   K.box('paving', GX, 0, ZN, XW, 0.035, GZ0, { s: 1 / 3.4, skip: ['bottom'] }); // entrance apron
@@ -466,7 +470,8 @@ function solids() {
 export async function build() {
   const M = { ...mats(), ...farMats() };
   const near = buildNear(M), far = buildFar(M);
-  const trees = buildWalkTrees({ trees: TREES.map(([x, z, sp, scale]) => ({ x, z, sp, scale })) });
+  const walkPts = TREES.map(([x, z, sp, scale]) => ({ x, z, sp, scale }));
+  const trees = buildWalkTrees({ trees: walkPts });
   trees.name = ID + ':trees';
   const forceFar = typeof location !== 'undefined' && /[?&]far=1/.test(location.search || '');
   near.visible = !forceFar; far.visible = forceFar;
@@ -481,7 +486,8 @@ export async function build() {
     footprints: [FP],
     clear: [[[318.5, 373], [404.5, 373], [404.5, 397], [398, 403.5], [360, 416], [351, 423.2], [318.5, 423.2]]],
     group,
-    solids: solids(),
+    noGrass: PAVED,
+    solids: [...solids(), ...walkTreeSolids(walkPts)], // trunk colliders appended
     boxes: [{ min: [XW - 1.9, 3.3, ER[0] - 0.4], max: [XW, 4.1, ER[1] + 0.4], surface: 'metal', noNav: true }],
     view: { x: vx, z: vz, yaw: Math.atan2(-(tx - vx), -(tz - vz)) },
     stats,

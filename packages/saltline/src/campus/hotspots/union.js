@@ -108,8 +108,9 @@ function materials() {
   // alt/dorms-north (coordinator critiques, photos 01/05): the baked brick (mean 129,79,67) first read too bright red; the round-1 fix overshot to grey-brown. The real
   //   Union brick is a warm red-orange-brown tapestry with light limestone trim, so the map keeps most of its red and loses a little blue; the stone is a light grey-buff
   //   Owner review (3 Dec): warm red-orange and about 20% lighter on screen; in-game the round-2 wall read (123, 91, 83) at noon, so red is lifted most and blue trimmed
-  load(brick, 'brick-pmu.jpg', 0x6e4a3e, BASE, [2.65, 1.85, 1.03]); load(stone, 'limestone-buff.jpg', 0xb4ad9f, BASE, [0.66, 0.7, 0.88]); // tools/g2-union-bake.py: dark brown-red brick, grey mortar; smooth buff limestone
-  const far = std({ map: farTexture(), roughness: 0.9 }); load(far, 'north-wing.jpg', 0xffffff, BASE, [1.3, 1.12, 1.0]); /* round 3: lifted with the near brick */ // far LOD: the measured, rectified north wing
+  //   Coordinator (4 Dec): too orange and saturated beside the photo; pulled to a darker brown-red, about #8a4a3a in sun (round 7 sunlit tower read (183, 115, 88))
+  load(brick, 'brick-pmu.jpg', 0x6e4a3e, BASE, [1.45, 0.68, 0.36]); load(stone, 'limestone-buff.jpg', 0xb4ad9f, BASE, [0.66, 0.7, 0.88]); // tools/g2-union-bake.py: dark brown-red brick, grey mortar; smooth buff limestone
+  const far = std({ map: farTexture(), roughness: 0.9 }); load(far, 'north-wing.jpg', 0xffffff, BASE, [0.75, 0.5, 0.48]); /* follows the near brick (round 8) */ // far LOD: the measured, rectified north wing
   const hedge = std({ color: 0x5f8a45, roughness: 0.95 }); load(hedge, 'leaves-albedo.jpg', 0x6f9a50, import.meta.env.BASE_URL + 'campus/walk/');
   return {
     brick, stone, far, hedge, slate: std({ map: slateTexture(), roughness: 0.7 }), slatec: std({ map: slateTexture(), color: 0xc8ccd2, roughness: 0.7 }),
@@ -423,11 +424,33 @@ function featureBuilders(K) {
   }
   // face pieces between an arch and a horizontal line yTop (spandrel), at z = zf
   const spandrel = (B, pts, yTop, zf) => { for (let i = 0; i + 1 < pts.length; i++) { const [x0, y0] = pts[i], [x1, y1] = pts[i + 1]; if (Math.min(y0, y1) >= yTop) continue; B.q([x0, Math.min(y0, yTop), zf], [x1, Math.min(y1, yTop), zf], [x1, yTop, zf], [x0, yTop, zf]); } };
-  // a carved relief figure (robed, standing) on a south face: head, shoulders, tapering robe with folds, hands; all limestone
-  const figure = (x, y0, zf, h, s = 1) => {
-    box(CS, x - 0.26 * s, y0, zf, x + 0.26 * s, y0 + h * 0.62, zf + 0.16); box(CS, x - 0.2 * s, y0 + h * 0.62, zf, x + 0.2 * s, y0 + h * 0.82, zf + 0.2);
-    box(CS, x - 0.11 * s, y0 + h * 0.84, zf + 0.02, x + 0.11 * s, y0 + h, zf + 0.22); for (const k of [-0.15, 0, 0.15]) box(CS, x + k * s - 0.03, y0 + 0.05, zf + 0.16, x + k * s + 0.03, y0 + h * 0.55, zf + 0.2);
-    box(CS, x - 0.12 * s, y0 + h * 0.55, zf + 0.16, x + 0.12 * s, y0 + h * 0.63, zf + 0.26);
+  // a carved relief figure (standing) in half-round relief (photo 04): lathed half-sections (front half only; the back sits on the panel), so the head, shoulders,
+  //   waist and hem read as rounded forms in the low sun instead of stacked slabs. P(u, y, o) maps face coordinates (u along the face, o outward) to world;
+  //   kind 'm' (man: straight coat, arms down, near arm across to his partner) or 'w' (woman: fitted bodice, flared skirt); dir = side the partner stands on
+  const lathe = (B, P, cu, rings, N = 7) => { // rings: [y, half-width, depth] bottom to top
+    for (let r = 0; r + 1 < rings.length; r++) {
+      const [y0, w0, d0] = rings[r], [y1, w1, d1] = rings[r + 1];
+      for (let i = 0; i < N; i++) {
+        const t0 = (i * Math.PI) / N, t1 = ((i + 1) * Math.PI) / N; // t1 is further toward -u
+        B.q(P(cu + w0 * Math.cos(t1), y0, d0 * Math.sin(t1)), P(cu + w0 * Math.cos(t0), y0, d0 * Math.sin(t0)), P(cu + w1 * Math.cos(t0), y1, d1 * Math.sin(t0)), P(cu + w1 * Math.cos(t1), y1, d1 * Math.sin(t1)));
+      }
+    }
+  };
+  const southP = (zf) => (u, y, o) => [u, y, zf + o];
+  const figure = (x, y0, zf, h, s = 1, kind = 'm', dir = 1, P = southP(zf)) => {
+    const H = (f) => y0 + h * f, W = (v) => v * s;
+    const body = kind === 'w'
+      ? [[0, 0.25, 0.1], [0.04, 0.26, 0.13], [0.25, 0.23, 0.15], [0.48, 0.17, 0.15], [0.56, 0.14, 0.13], [0.64, 0.16, 0.16], [0.7, 0.17, 0.17], [0.78, 0.2, 0.12], [0.8, 0.18, 0.1]]
+      : [[0, 0.21, 0.1], [0.04, 0.22, 0.13], [0.3, 0.2, 0.13], [0.52, 0.19, 0.14], [0.58, 0.2, 0.15], [0.7, 0.23, 0.16], [0.78, 0.25, 0.13], [0.8, 0.22, 0.1]];
+    lathe(CS, P, x, body.map(([f, w, d]) => [H(f), W(w), W(d)]));
+    lathe(CS, P, x, [[0.8, 0.06, 0.06], [0.84, 0.065, 0.07], [0.855, 0.105, 0.12], [0.9, 0.12, 0.14], [0.95, 0.11, 0.13], [0.985, 0.06, 0.09], [1.0, 0.02, 0.03]].map(([f, w, d]) => [H(f), W(w), W(d)])); // neck and head
+    if (kind === 'w') lathe(CS, P, x - dir * W(0.03), [[0.9, 0.11, 0.1], [0.95, 0.12, 0.12], [1.005, 0.08, 0.08], [1.02, 0.02, 0.02]].map(([f, w, d]) => [H(f), W(w), W(d)])); // hair swept back
+    for (const sd of [-1, 1]) { // arms: shoulder to hand; the man's arm toward his partner bends across at the waist
+      const across = kind === 'm' && sd === dir, ua = x + sd * W(0.25);
+      lathe(CS, P, ua, [[H(0.78), W(0.055), W(0.08)], [H(0.66), W(0.05), W(0.09)], [H(across ? 0.6 : 0.52), W(0.045), W(0.08)], [H(across ? 0.58 : 0.46), W(0.035), W(0.06)]], 5);
+      if (across) { const y = H(0.585); lathe(CS, (u, yy, o) => P(u, yy, o + W(0.1)), x + sd * W(0.32), [[y - W(0.04), W(0.2), W(0.04)], [y + W(0.04), W(0.2), W(0.05)]], 5); } // forearm and joined hands
+    }
+    for (const k of kind === 'w' ? [-0.12, 0, 0.12] : [-0.07, 0.07]) lathe(CS, P, x + W(k), [[H(0.03), W(0.03), W(0.15)], [H(kind === 'w' ? 0.45 : 0.5), W(0.025), W(0.14)]], 4); // drapery folds / coat edge
   };
   return {
     tower() { // brick tower 14.2 x 15.5 m, flat top 21.5 m. Top third (photo 02 + tower-top crop, coordinator critique): thin limestone bands, an ornate band of carved vertical strips
@@ -490,12 +513,17 @@ function featureBuilders(K) {
       const arc = (w, rise) => Array.from({ length: N + 1 }, (_, i) => { const t = Math.PI - (i * Math.PI) / N; return [xc + w * Math.cos(t), ySp + rise * Math.sin(t)]; });
       const fbar = (B, x0, y0, x1, y1, z, w) => { const L = Math.hypot(x1 - x0, y1 - y0) || 1, nx = (-(y1 - y0) / L) * w * 0.5, ny = ((x1 - x0) / L) * w * 0.5; B.q([x0 - nx, y0 - ny, z], [x1 - nx, y1 - ny, z], [x1 + nx, y1 + ny, z], [x0 + nx, y0 + ny, z]); };
       const lancets = (xa, xb, cols, yTop, zb, h) => { const gw = (xb - xa) / cols; for (let c = 0; c < cols; c++) { const l = xa + c * gw, r = l + gw, m = (l + r) / 2, z = zb + 0.11, k = 0.2 * gw; tri(FR, [l, yTop - h, z], [l + k, yTop - h * 0.35, z], [l, yTop, z]); tri(FR, [l + k, yTop - h * 0.35, z], [m, yTop, z], [l, yTop, z]); tri(FR, [r, yTop - h, z], [r, yTop, z], [r - k, yTop - h * 0.35, z]); tri(FR, [r - k, yTop - h * 0.35, z], [r, yTop, z], [m, yTop, z]); } };
-      // piers: plinth, ledge, stepped cap, two robed figures each standing on the ledge at 8.0
+      // piers: plinth, ledge, stepped cap; above the ledge a sunk panel (raised margins) with a man and a woman in half-round relief on the front (photo 04),
+      //   and a single figure on each outer side face near the front
       for (const [a, b] of [[xL, pL], [pR, xR]]) {
         box(CS, a, 0, zT, b, 10.8, zR); box(CS, a - 0.08, 0, zR - 0.1, b + 0.08, 1.15, zR + 0.08);
         box(CS, a - 0.04, 7.85, zR - 0.05, b + 0.04, 8.0, zR + 0.1);
         box(CS, a + 0.04, 10.8, zR - 0.3, b - 0.04, 11.05, zR + 0.06); box(CS, a + 0.18, 11.05, zR - 0.6, b - 0.18, 11.25, zR - 0.25);
-        figure(a + (b - a) * 0.29, 8.0, zR, 2.55, 0.9); figure(a + (b - a) * 0.71, 8.0, zR, 2.5, 0.9);
+        box(CS, a, 8.0, zR, a + 0.1, 10.8, zR + 0.15); box(CS, b - 0.1, 8.0, zR, b, 10.8, zR + 0.15); box(CS, a, 10.5, zR, b, 10.8, zR + 0.15); box(CS, a + 0.1, 8.0, zR, b - 0.1, 8.06, zR + 0.15); // panel margins
+        figure(a + (b - a) * 0.29, 8.06, zR, 2.4, 1.02, 'm', 1); figure(a + (b - a) * 0.71, 8.06, zR, 2.32, 1.0, 'w', -1);
+        const west = a === xL, xs = west ? a : b, sg = west ? -1 : 1; // outer side face: o along sg * x, u chosen so (u, y, o) stays right-handed
+        const SP = (u, y, o) => [xs + sg * o, y, west ? u : -u];
+        figure(west ? zR - 0.55 : -(zR - 0.55), 8.06, 0, 2.36, 0.95, west ? 'w' : 'm', 0, SP); // dir 0: no partner, arms down
       }
       // door: wide round-headed arch (half-width 1.95, spring 3.45, crown 4.95) 0.9 m back, behind three stepped rings; the outer ring meets the piers (crown 5.4) with a roll moulding
       const RW = [2.4, 2.25, 2.1, 1.95], RR = [1.95, 1.8, 1.65, 1.5], RZ = [zP, zP - 0.18, zP - 0.36, zP - 0.54], outer = arc(RW[0], RR[0]), roll = arc(2.5, RR[0] + 0.12);

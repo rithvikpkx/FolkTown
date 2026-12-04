@@ -526,7 +526,12 @@ export function buildGround(zone, mats, opts = {}) {
         ${LU ? `{ // landuse: meadow/scrub, woods floor, bare earth / farmland, sand, golf turf; far roads outside the fine mask
           vec4 lu = texture2D(uLand, (wp - uLO) / uLS);
           float wood = smoothstep(0.7, 0.95, lu.r), mead = smoothstep(0.3, 0.5, lu.r) * (1.0 - wood);
-          float bare = smoothstep(0.7, 0.95, lu.g), sand = smoothstep(0.3, 0.5, lu.g) * (1.0 - bare);
+          float bare = smoothstep(0.7, 0.95, lu.g);
+          // sand (0.5 in the mask): a crisp, slightly ragged edge at the half-way contour (the mask is ~2.5 m/px, so the old 0.3..0.5
+          // ramp was a wide soft blend), anti-aliased by its own derivative; a narrow darker turf lip just outside it
+          float sgm = lu.g + (n1 - 0.5) * 0.08, sw_ = max(fwidth(sgm) * 0.75, 0.01);
+          float sand = smoothstep(0.25 - sw_, 0.25 + sw_, sgm) * (1.0 - smoothstep(0.56, 0.66, lu.g));
+          float slip = smoothstep(0.1, 0.22, sgm) * (1.0 - sand) * (1.0 - smoothstep(0.5, 0.6, lu.g));
           float pav = smoothstep(0.7, 0.95, lu.b), turf = smoothstep(0.3, 0.5, lu.b) * (1.0 - pav);
           ga = mix(ga, ga * vec3(1.3, 1.08, 0.62), mead * 0.75);
           // golf mowing stripes, 4.5 m: box-filtered by their own derivative and faded to the mean once sub-pixel (a hard step aliased)
@@ -535,10 +540,11 @@ export function buildGround(zone, mats, opts = {}) {
           ga = mix(ga, ga * vec3(0.92, 1.18, 0.8) * (0.9 + 0.14 * tst), turf);
           ga = mix(ga, vec3(0.17, 0.135, 0.085) * (0.7 + 0.6 * n3) + ga * 0.3, wood * 0.85);
           ga = mix(ga, vec3(0.35, 0.27, 0.18) * (0.75 + 0.45 * n1) * (0.88 + 0.12 * sin(wp.x * 1.6 + wp.y * 0.2)), bare * 0.9);
-          // sand: river bars and bunkers; a mid tan (linear albedo, ~#9c8a6b in sRGB; was 0.80/0.72/0.54, read near-white at noon)
-          // with grain from the grass tile's luminance and soft 9-30 m silt patches
+          // sand: river bars and bunkers; a warm light tan (linear albedo, ~#cdb98f lit at noon) with grain from the grass tile's
+          // luminance and soft 9-30 m silt patches, a touch darker just inside the edge
           float sg = dot(gaT.rgb, vec3(0.35, 0.5, 0.15));
-          ga = mix(ga, vec3(0.42, 0.32, 0.2) * (0.86 + 0.18 * n3) * (0.92 + 0.1 * n6) * (0.75 + 0.7 * sg), sand);
+          ga = mix(ga, ga * vec3(0.68, 0.76, 0.58), slip * 0.85);
+          ga = mix(ga, vec3(0.54, 0.41, 0.21) * (0.86 + 0.18 * n3) * (0.92 + 0.1 * n6) * (0.75 + 0.7 * sg) * (0.88 + 0.12 * smoothstep(0.25, 0.42, sgm)), sand);
           road = max(road, pav * (1.0 - inM));
         }` : ''}
         ${TR ? `{ // steep paved faces: a carved pad or plaza edge on the 2 m grid can be a 15-40 degree face, and no real walk is steeper

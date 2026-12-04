@@ -19,9 +19,9 @@ The handoff file. Update it at the end of every work package, so a session that 
 - The two-window check passes 18 of 21 on each of two runs; the pre-merge build passes 21 of 21 on the same machine. The two checks that fail both times time the second tab's frames. v1 draws 31–34 frames a second in each of the two tabs, against 41–44 for the pre-merge build, and less evenly (known gap 111).
 - A 1-minute soak of 4 Rooms of 16 Bots kept the Tick at 0.94 ms on average, with no late Ticks. Memory peaked at 275 MB (known gap 108).
 
-## Benches that could not be jumped and a long invisible wall in front of WALC (3 December 2026): NOT RELEASED
+## Benches that could not be jumped and a long invisible wall in front of WALC (3 December 2026): ON `dev`, NOT ON `main`
 
-On the branch `claude/purdue-shooter-simplify-7d3aa1` only. It changes the colliders again: the Collision bake on this branch has world id `dfca46d7…`, while `main`, `dev` and the game server are on `05e6bb4c…`. **To release it, deploy the server from this commit right before the site** (`node tools/net/deploy-danbot.mjs --env-file <main checkout>/.env.deploy`), as for any collider change.
+On `dev` since 3 December (night), for a player to try on the preview; not on `main`. It changes the colliders again: the Collision bake on `dev` has world id `dfca46d7…`, while `main` and the game server are on `05e6bb4c…`. **Online play does not connect from the preview** (the server refuses the other world with 4003); single-player and free roam work. **To release it, deploy the server from this commit right before the site** (`node tools/net/deploy-danbot.mjs --env-file <main checkout>/.env.deploy`), as for any collider change.
 
 A player reported, on the released build, that the small benches in front of WALC could no longer be jumped and that a long invisible wall ran there. Both came from how the collision corrections (the section below) decided the height of what stays of a collider:
 

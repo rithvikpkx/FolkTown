@@ -462,6 +462,10 @@ export function buildGround(zone, mats, opts = {}) {
   const T = opts.terrain, TR = !!(T && !T.flat); // terrain-following grid + slope-aware detail normals
   const LX = Math.max(1, 1.8 / (T?.meta?.vex || 1)).toFixed(2); // light-only slope exaggeration left after the terrain's vex
   const LU = !!zone.ring; // big zones: landuse mask over the ring, chunked terrain
+  // shadow fill (hifi terrain only): the sky's indirect diffuse on the ground x GF, so cast shadows on lawns and streets read as
+  // shade, not near-black holes; sunlit ground brightens only a little (the sun dominates there). ?gfill=1 turns it off.
+  const gq = typeof location === 'undefined' ? null : new URLSearchParams(location.search).get('gfill');
+  const GF = TR && LU ? Math.max(0, Math.min(4, gq !== null && isFinite(+gq) ? +gq : 1.6)) : 1;
   if (LU) { const lm = getLanduse(zone); Object.assign(u, { uLand: { value: lm.texture }, uLO: { value: lm.origin }, uLS: { value: lm.size } }); }
   const mat = new MeshStandardMaterial({ color: 0xffffff, roughness: 1, metalness: 0 });
   mat.name = 'campus_ground';
@@ -587,9 +591,10 @@ export function buildGround(zone, mats, opts = {}) {
       `)
       .replace('void main() {', 'float gRough; vec3 gWN;\nvoid main() {')
       .replace('#include <roughnessmap_fragment>', 'float roughnessFactor = gRough;')
-      .replace('#include <normal_fragment_maps>', '#include <normal_fragment_maps>\n  normal = normalize((viewMatrix * vec4(gWN, 0.0)).xyz);');
+      .replace('#include <normal_fragment_maps>', '#include <normal_fragment_maps>\n  normal = normalize((viewMatrix * vec4(gWN, 0.0)).xyz);')
+      .replace('#include <lights_fragment_end>', '#include <lights_fragment_end>' + (GF !== 1 ? `\n  reflectedLight.indirectDiffuse *= ${GF.toFixed(2)};` : ''));
   };
-  mat.customProgramCacheKey = () => 'campus_ground_v5' + (o ? 'o' : '') + (F ? 'f' : '') + (X ? 'x' : '') + (TR ? 't' + LX : '') + (LU ? 'l' : '') + (opts.paveName ?? '');
+  mat.customProgramCacheKey = () => 'campus_ground_v6' + (GF !== 1 ? 'g' + GF.toFixed(2) : '') + (o ? 'o' : '') + (F ? 'f' : '') + (X ? 'x' : '') + (TR ? 't' + LX : '') + (LU ? 'l' : '') + (opts.paveName ?? '');
 
   if (TR && LU) {
     const g = chunkedTerrainGround(T, zone.ring, mat);

@@ -1,0 +1,10 @@
+{
+  "pc-west": { "at": "peirce", "x": -127, "z": 70.5, "eye": 1.6, "tx": -103, "ty": 5.2, "tz": 70.8, "fov": 55, "js": "const h = window.__hifi.hot; const m = h.list.find((l) => l.id === 'peirce'); return JSON.stringify({ failed: h.failed, st: m && m.stats, late: h.late });" },
+  "pc-court": { "at": "peirce", "x": -60, "z": 83.3, "eye": 1.6, "tx": -80, "ty": 6, "tz": 83.2, "fov": 60 },
+  "pc-sw": { "at": "peirce", "x": -128, "z": 88, "eye": 1.7, "tx": -100, "ty": 5, "tz": 72, "fov": 60 },
+  "pc-yard": { "at": "peirce", "x": -119, "z": 90, "eye": 1.6, "tx": -98, "ty": 3.5, "tz": 87.5, "fov": 58 },
+  "pc-aerial": { "at": "peirce", "x": -150, "z": 20, "eye": 60, "tx": -88, "ty": 0, "tz": 72, "fov": 55 },
+  "pc-aerial-se": { "at": "peirce", "x": -30, "z": 120, "eye": 55, "tx": -88, "ty": 0, "tz": 70, "fov": 55 },
+  "pc-east": { "at": "peirce", "x": -58.5, "z": 56, "eye": 1.7, "tx": -66, "ty": 5, "tz": 74, "fov": 65 },
+  "pc-far": { "x": -330, "z": 60, "eye": 30, "tx": -84, "ty": 5, "tz": 73, "fov": 30, "js": "const r = window.__G.renderer.info.render; return JSON.stringify({ calls: r.calls, tris: r.triangles });" }
+}

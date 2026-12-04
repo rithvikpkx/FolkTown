@@ -134,7 +134,8 @@ function mats() {
   const soldier = new (flat(0xffffff).constructor)({ side: DoubleSide, map: T('hifi/hicks/soldier-col.jpg'), roughness: 0.92, color: new Color(0xf2ece8), polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 });
   rep(soldier, 1 / BR, 1 / SH);
   // the pavilion is mostly seen on its shaded faces: lift the indirect light so the brick reads mid purple-brown, not near-black
-  brick.color.set(0xffdcc6); soldier.color.set(0xffdcc6); // warm toward the photos' brown-red liftMaterial(brick, { gain: 2.0, through: 0 }); liftMaterial(soldier, { gain: 2.0, through: 0 });
+  brick.color.set(0xffdcc6); soldier.color.set(0xffdcc6); // warm toward the photos' brown-red
+  liftMaterial(brick, { gain: 2.0, through: 0 }); liftMaterial(soldier, { gain: 2.0, through: 0 });
   const off = { polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 };
   const canvasMat = (fn, o = {}) => { const m = flat(o.color ?? 0xffffff, { roughness: o.r ?? 0.95, extra: o.extra }); if (hasDOM) m.map = fn(); return m; };
   const ivy = canvasMat(ivyTex, { extra: off }); if (ivy.map) ivy.map.repeat.set(1 / 2.5, 1 / 2.5);
@@ -148,11 +149,11 @@ function mats() {
     coping: flat(0xaaa396, { roughness: 0.5, metalness: 0.35 }),
     roof: flat(0xdcdbd4, { roughness: 0.9 }),
     mech: flat(0xbdbcb6, { roughness: 0.6, metalness: 0.3 }),
-    soffit: flat(0xd2ccc0, { roughness: 0.85 }),
+    soffit: liftMaterial(flat(0xe2ddd2, { roughness: 0.85 }), { gain: 2.0, through: 0 }),
     wglass: parallaxGlass({ color: 0x4c5864, room: [4.0, 2.6, 6.0], lit: 0.3, blinds: 0.15, fresnel: 2.0, seed: 81, name: 'hk_win' }),
-    dglass: parallaxGlass({ color: 0x323b44, room: [6.0, 3.0, 9.0], lit: 0.65, strength: 1.1, blinds: 0, fresnel: 1.4, seed: 82, name: 'hk_door' }),
+    dglass: parallaxGlass({ color: 0x4a5866, room: [6.0, 3.0, 9.0], lit: 0.95, strength: 1.2, blinds: 0, fresnel: 1.4, seed: 82, name: 'hk_door' }),
     gglass: parallaxGlass({ color: 0x3e4a56, room: [5.0, 3.3, 9.0], lit: 0.6, strength: 1.05, blinds: 0.1, fresnel: 1.6, seed: 83, name: 'hk_well' }),
-    frame: flat(0x3a2e25, { roughness: 0.45, metalness: 0.4 }),
+    frame: liftMaterial(flat(0x5c4836, { roughness: 0.45, metalness: 0.35 }), { gain: 1.8, through: 0 }), // bronze storefront, legible in the shaded recess
     light: flat(0xfff5dc, { extra: { emissive: 0xffecc4, emissiveIntensity: 1.6 } }),
     conc: tx('hifi/hicks/conc.jpg', 0.25, { color: 0xf4f2ee }),
     grass: tx('hifi/hicks/grass.jpg', 0.2, { r: 1 }),

@@ -35,7 +35,7 @@ const RING = [[XWP, -ZN], [XE, -ZN], [XE, -ZP], [XC, -ZP], [XC, ZP], [XE, ZP], [
 const OH = 1.2, EAVE_Y = 14.45, RUN = 6.6, SLOPE = 4.0 / 6.6;
 // ---- elevations ----
 const BASE = 1.2, BELT0 = 4.3, BELT1 = 4.95, ARC0 = 12.75, FRZ0 = 13.05, FRZ1 = 13.75, DEN1 = 14.0, COR1 = 14.3;
-const GF = [1.4, 3.95], F2 = [5.5, 8.3], F3 = [9.5, 12.3];
+const GF = [1.35, 4.0], F2 = [5.4, 8.4], F3 = [9.4, 12.35]; // R2: windows enlarged to the photos (coordinator: larger sash)
 const BAYS = [-12.69, -9.87, -7.05, -4.23, -1.41, 1.41, 4.23, 7.05, 9.87, 12.69];
 const EP = [-12.69, 12.69], WPZ = 4.0; // east porch centres (z), west porch centre (z)
 const BAR = { P: 0.3, A: 0.085, seg: 6 };
@@ -89,6 +89,14 @@ function signTexture() {
   g.font = '400 13px Helvetica, Arial, sans-serif'; g.fillStyle = '#c9b77a'; g.fillText('PURDUE UNIVERSITY', w / 2, 166);
   return ctex(c);
 }
+function decalTexture() { // door sticker: white panel, dark text (east-porch-closeup)
+  if (!hasDOM) return null;
+  const w = 256, h = 100, c = cv(w, h), g = c.getContext('2d');
+  g.fillStyle = '#f4f2ec'; g.fillRect(0, 0, w, h);
+  g.fillStyle = '#1d1d1f'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.font = '700 30px Helvetica, Arial, sans-serif';
+  g.fillText('Recitation Building', w / 2, h / 2);
+  return ctex(c);
+}
 // far LOD facade: one 2.85 m bay per u tile, -0.3..14.3 per v tile
 function farFacadeTexture() {
   if (!hasDOM) return null;
@@ -101,11 +109,11 @@ function farFacadeTexture() {
   const win = (w, v0, v1) => {
     const ww = (w / 2.85) * px, x0 = (px - ww) / 2;
     g.fillStyle = '#ded7c6'; g.fillRect(x0 - 2, Y(v0), ww + 4, 3);
-    g.fillStyle = '#6b6448'; g.fillRect(x0, Y(v1), ww, Y(v0) - Y(v1));
+    g.fillStyle = '#d6d2c4'; g.fillRect(x0, Y(v1), ww, Y(v0) - Y(v1));
     g.fillStyle = '#34404a'; const n = 4, m = 5, gw = (ww - 2) / n, gh = (Y(v0) - Y(v1) - 2) / m;
     for (let i = 0; i < n; i++) for (let j = 0; j < m; j++) g.fillRect(x0 + 1.5 + i * gw, Y(v1) + 1.5 + j * gh, gw - 1.2, gh - 1.2);
   };
-  win(1.9, ...GF); win(1.9, ...F2); win(1.9, ...F3);
+  win(2.0, ...GF); win(2.0, ...F2); win(2.0, ...F3);
   return ctex(c);
 }
 
@@ -119,13 +127,16 @@ export async function build(G, zone) {
   const M = {
     // the photos show a mid red-brown brick; without the lift the shaded faces read near-black brown
     brick: liftMaterial(rep(pbr('hifi/academic-core/brick', { ns: 0.9, color: 0xa8b4bc }), 1 / 1.4), { gain: 1.7, through: 0 }),
-    limeP: std({ map: limePT, roughness: 0.85, color: 0xe8e2d4 }),
-    frz: std({ map: frzT, roughness: 0.85 }),
+    // the photos show a warm cream Bedford limestone; unlifted the porch read grey-green
+    limeP: liftMaterial(std({ map: limePT, roughness: 0.85, color: 0xfaeedb }), { gain: 1.45, through: 0 }),
+    frz: liftMaterial(std({ map: frzT, roughness: 0.85, color: 0xfff6e8 }), { gain: 1.3, through: 0 }),
     insc: std({ map: inscTexture(), roughness: 0.85 }),
     sign: std({ map: signTexture(), roughness: 0.45, metalness: 0.1 }),
-    glass: parallaxGlass({ color: 0x7d8a92, room: [2.8, 3.4, 5.0], lit: 0.4, blinds: 0.6, fresnel: 1.2, seed: 71, name: 'rc_glass' }),
+    decal: std({ map: decalTexture(), roughness: 0.4, ...POFF }),
+    glass: parallaxGlass({ color: 0x7d8a92, room: [2.8, 3.4, 5.0], lit: 0.4, blinds: 0.35, fresnel: 1.2, seed: 71, name: 'rc_glass' }),
+    sash: liftMaterial(flat(0xe6e2d6, { roughness: 0.55 }), { gain: 1.5, through: 0 }), // light painted muntins
     glassD: glassMat({ color: 0x1b2026, roughness: 0.1, metalness: 0.6 }),
-    frame: flat(0x6b6448, { roughness: 0.6, metalness: 0.15 }),
+    frame: liftMaterial(flat(0x948e74, { roughness: 0.6, metalness: 0.1 }), { gain: 1.5, through: 0 }), // lighter olive-bronze outer frame
     frameD: flat(0x9a8660, { roughness: 0.55, metalness: 0.2 }),
     louvre: flat(0x8c8c88, { roughness: 0.7 }),
     tileB: std({ map: spanishTileTexture({ seed: 41, hue: [6, 16], sat: [40, 54], lit: [36, 48] }), roughness: 0.8 }),
@@ -178,26 +189,26 @@ export async function build(G, zone) {
     const all3 = (c, w, o = {}) => { for (const [v0, v1] of [GF, F2, F3]) fc.O.push({ c, w, v0, v1, ...o }); };
     const sg = Math.sign(fc.mid);
     switch (fc.sec) {
-      case 'pavE': case 'pavW': for (const k of [-2.85, 0, 2.85]) all3(sg * 20.645 + k, 2.05); break;
+      case 'pavE': case 'pavW': for (const k of [-2.85, 0, 2.85]) all3(sg * 20.645 + k, 2.2); break;
       case 'retE': for (const [v0, v1] of [F2, F3]) fc.O.push({ c: 10.35, w: 0.8, v0, v1 }); break;
       case 'cenE':
         for (const b of BAYS) {
-          fc.O.push({ c: b, w: 1.85, v0: F3[0], v1: F3[1] });
-          fc.O.push(Math.abs(b) > 12 ? { c: b, w: 1.85, v0: 6.55, v1: F2[1] } : { c: b, w: 1.85, v0: F2[0], v1: F2[1] });
-          if (Math.abs(b) < 8) fc.O.push({ c: b, w: 1.85, v0: GF[0], v1: GF[1] });
-          else if (Math.abs(b) < 11) fc.O.push({ c: Math.sign(b) * 9.52, w: 1.0, v0: GF[0], v1: GF[1] });
+          fc.O.push({ c: b, w: 2.0, v0: F3[0], v1: F3[1] });
+          fc.O.push(Math.abs(b) > 12 ? { c: b, w: 2.0, v0: 6.55, v1: F2[1] } : { c: b, w: 2.0, v0: F2[0], v1: F2[1] });
+          if (Math.abs(b) < 8) fc.O.push({ c: b, w: 2.0, v0: GF[0], v1: GF[1] });
+          else if (Math.abs(b) < 11) fc.O.push({ c: Math.sign(b) * 9.52, w: 1.1, v0: GF[0], v1: GF[1] });
           else fc.O.push({ c: b, w: 2.0, v0: 0.39, v1: 3.66, kind: 'door' });
         }
         for (let i = 0; i + 1 < BAYS.length; i++) fc.corb.push((BAYS[i] + BAYS[i + 1]) / 2);
         fc.corb.push(-ZP + 0.3, ZP - 0.3);
         break;
-      case 'flank': for (const c of [-2.5, 0, 2.5]) all3(c, 1.2); fc.pil = [-3.75, -1.25, 1.25, 3.75]; break;
+      case 'flank': for (const c of [-2.5, 0, 2.5]) all3(c, 1.3); fc.pil = [-3.75, -1.25, 1.25, 3.75]; break;
       case 'step':
-        for (const c of [10.45, 13.35]) for (const [v0, v1] of [GF, F2, F3]) fc.O.push({ c: sg * c, w: 1.85, v0, v1, kind: sg > 0 && c < 11 && v0 === GF[0] ? 'louvre' : undefined });
+        for (const c of [10.45, 13.35]) for (const [v0, v1] of [GF, F2, F3]) fc.O.push({ c: sg * c, w: 2.0, v0, v1, kind: sg > 0 && c < 11 && v0 === GF[0] ? 'louvre' : undefined });
         fc.corb = [8.9, 11.9, 14.9].map((c) => sg * c);
         break;
       case 'cenW':
-        for (const c of [-6.3, -3.5, -0.7]) all3(c, 1.85);
+        for (const c of [-6.3, -3.5, -0.7]) all3(c, 2.0);
         all3(7.2, 1.2);
         fc.O.push({ c: WPZ, w: 1.8, v0: 0.2, v1: 3.3, kind: 'door' }, { c: WPZ, w: 2.0, v0: 5.25, v1: 11.9, kind: 'arch' });
         fc.corb = [-8.15, -4.9, -2.1, 8.15]; fc.pil = [WPZ - 1.6, WPZ + 1.6];
@@ -208,7 +219,7 @@ export async function build(G, zone) {
   }
   let nWin = 0;
   for (const fc of faces) {
-    const { e } = fc, ops = [], arches = [], gaps = [];
+    const { e } = fc, ops = [], arches = [], gaps = [], sashBars = [], doorBars = [];
     for (const o of fc.O) {
       const u = fc.uOf(o.c), hw = o.w / 2, H = o.v1 - o.v0;
       if (o.kind === 'door') {
@@ -216,19 +227,37 @@ export async function build(G, zone) {
         // bronze double door under one large transom light (east-porch photos), kick plates at the foot of the leaves
         ops.push({ u0: u - hw, u1: u + hw, v0: o.v0, v1: o.v1, depth: 0.32, glass: 'glassD', frame: 'frameD', fw: 0.1, mull: [0.5], tran: [0.32, 0.32 + (dt - o.v0 - 0.32) / 3, 0.32 + (2 * (dt - o.v0 - 0.32)) / 3, dt - o.v0].map((v) => v / H), recessMat: 'limeP', noSillFace: true, overlay: [{ mat: 'frameD', v0: o.v0, v1: o.v0 + 0.32, d: 0.02 }] });
         gaps.push([o.c - hw - 0.02, o.c + hw + 0.02]);
+        doorBars.push({ u0: u - hw, u1: u + hw, v0: o.v0 + 0.32, v1: dt });
       } else if (o.kind === 'arch') {
         const vs = 10.9, rise = 1.0;
         ops.push({ u0: u - hw, u1: u + hw, v0: o.v0, v1: o.v1, depth: 0.24, glass: 'glass', frame: 'frame', fw: 0.05, mull: [0.2, 0.4, 0.6, 0.8], tran: [6.2, 7.2, 8.25, 8.65, 9.55, 10.25, vs].map((v) => (v - o.v0) / H), recessMat: 'limeP', overlay: [{ mat: 'frame', v0: 8.25, v1: 8.65, d: 0.02 }] });
         arches.push({ u0: u - hw, u1: u + hw, vs, rise, key: 0.34, tw: 0.28, depth: 0.24, c: o.c, v0: o.v0 });
       } else {
-        const big = o.w > 1.5;
-        ops.push({ u0: u - hw, u1: u + hw, v0: o.v0, v1: o.v1, depth: 0.22, glass: o.kind === 'louvre' ? 'louvre' : 'glass', frame: 'frame', fw: 0.05,
-          mull: o.kind === 'louvre' ? [] : big ? [0.25, 0.5, 0.75] : [0.5], tran: o.kind === 'louvre' ? [0.1, 0.2, 0.3, 0.4, 0.5, 0.6, 0.7, 0.8, 0.9] : [0.2, 0.4, 0.6, 0.8],
+        // multi-light steel sash (window-bays-corbels-frieze): light muntins, 3 rows of lights over 2, a heavier olive-bronze
+        // outer frame, centre mullion and meeting rail drawn in front of the muntins (sashBars below)
+        const big = o.w > 1.5, lv = o.kind === 'louvre';
+        ops.push({ u0: u - hw, u1: u + hw, v0: o.v0, v1: o.v1, depth: 0.22, glass: lv ? 'louvre' : 'glass', frame: lv ? 'frame' : 'sash', fw: lv ? 0.05 : 0.035,
+          mull: lv ? [] : big ? [0.25, 0.5, 0.75] : [0.5], tran: lv ? [0.1, 0.2, 0.3, 0.4, 0.5, 0.6, 0.7, 0.8, 0.9] : [0.2, 0.4, 0.6, 0.8],
           recessMat: 'brick', sill: { mat: 'limeP', h: 0.12, out: 0.06, ext: 0.1 } });
+        if (!lv) sashBars.push({ u0: u - hw, u1: u + hw, v0: o.v0, v1: o.v1, big });
         nWin++;
       }
     }
     const Wret = K.wall(e.a, e.b, { y0: -0.3, y1: ARC0, ops, mat: 'brick', su: 1, sv: 1, normal: e.n });
+    { const F = K.b('frame'), d = -0.175, fw = 0.075;
+      const bar = (u0, v0, u1, v1) => F.q(Wret.P(u0, v0, d), Wret.P(u1, v0, d), Wret.P(u1, v1, d), Wret.P(u0, v1, d));
+      for (const s of sashBars) {
+        bar(s.u0, s.v0, s.u1, s.v0 + fw); bar(s.u0, s.v1 - fw, s.u1, s.v1); bar(s.u0, s.v0, s.u0 + fw, s.v1); bar(s.u1 - fw, s.v0, s.u1, s.v1);
+        const vm = s.v0 + (s.v1 - s.v0) * 0.4; bar(s.u0, vm - 0.04, s.u1, vm + 0.04); // meeting rail: 3 rows of lights over 2
+        if (s.big) { const um = (s.u0 + s.u1) / 2; bar(um - 0.045, s.v0, um + 0.045, s.v1); }
+      } }
+    // door leaves: 2 columns of lites per leaf (east-porch-closeup) and the white "Recitation Building" decal on the right leaf
+    for (const s of doorBars) {
+      const F = K.b('frameD'), d = -0.275, w = s.u1 - s.u0;
+      for (const f of [0.25, 0.75]) { const um = s.u0 + w * f; F.q(Wret.P(um - 0.025, s.v0, d), Wret.P(um + 0.025, s.v0, d), Wret.P(um + 0.025, s.v1, d), Wret.P(um - 0.025, s.v1, d)); }
+      const D = K.b('decal'), u0 = s.u0 + w * 0.56, u1 = s.u0 + w * 0.94, v0 = 1.95, v1 = 2.1, dd = -0.29;
+      D.q(Wret.P(u0, v0, dd), Wret.P(u1, v0, dd), Wret.P(u1, v1, dd), Wret.P(u0, v1, dd), 1, 1, [[0, 0], [1, 0], [1, 1], [0, 1]]);
+    }
     for (const a of arches) {
       archHead(K, Wret, { ...a, mat: 'brick', trim: 'limeP', tout: 0.08, sv: 1, su: 1 });
       fanMuntins(K, Wret, { u0: a.u0, u1: a.u1, vs: a.vs, rise: a.rise, d: -0.2, mat: 'frame', fw: 0.04, rays: 6 });

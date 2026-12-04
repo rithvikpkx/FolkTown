@@ -14,6 +14,9 @@ const ID = 'cl50', C = [-84, 104], FAR = 250;
 const O = [-83.6, 76.6], R = 46.9, XW = -105.3, XE = -62.2, ZB = 95.5;
 const Y_ROOF = 10.3, Y_ARC0 = 8.0, Y_ARC1 = 8.45, Y_COP0 = 10.45, Y_COP1 = 10.75, Y_SOFF = 4.0;
 const D_PIER = 0.6, D_GLASS = 1.6, D_GF = 4.5, N_PIER = 10, NSEG = 32;
+// Plaza paving height above the module base. memorial-mall levels its pad to ~0.15 m west of x = -84 (over the west half of
+// this plaza), which buried the old flat 0.03 m paving, so the paving rises 0.13 m across x -82..-87 (imperceptible).
+const plzY = (x) => { const t = Math.min(1, Math.max(0, (-82 - x) / 5)); return 0.04 + 0.13 * t * t * (3 - 2 * t); };
 const SB = 1 / 1.74, SVB = 1 / 0.87;
 const ap = (th, r = R) => [O[0] + r * Math.sin(th), O[1] + r * Math.cos(th)];
 const thL = (r) => Math.asin((XW - O[0]) / r), thR = (r) => Math.asin((XE - O[0]) / r);
@@ -41,20 +44,20 @@ function brickBorderTex() {
 }
 
 function mats() {
-  const brick = pbr('hifi/math/brick-dark', { color: 0xb2624c, ns: 0.9 });
+  const brick = pbr('hifi/math/brick-dark', { color: 0xc46a4c, ns: 0.9 });
   const Std = brick.constructor;
   return {
     brick,
-    brickD: pbr('hifi/math/brick-dark', { color: 0x8f4e3d, ns: 0.9 }), // warm red-brown brick under arcade (photo 02)
+    brickD: pbr('hifi/math/brick-dark', { color: 0xa45a40, ns: 0.9 }), // warm red-brown brick under arcade (photo 02)
     stone: pbr('hifi/math/concrete', { color: 0xefe6d3, ns: 0.28 }),
     stoneCarved: pbr('hifi/math/concrete', { color: 0xf4ecdc, ns: 0.35 }),
     // Mirror-blue sky-reflecting 2nd-floor architectural curtain glass (photo 02!)
     glass: parallaxGlass({
-      color: 0x3b8ec4, roughness: 0.025, metalness: 0.26, envMapIntensity: 2.0,
-      room: [3.2, 3.6, 6.0], lit: 0.48,
+      color: 0x3b8ec4, roughness: 0.02, metalness: 0.4, envMapIntensity: 2.6,
+      room: [3.2, 3.6, 6.0], lit: 0.22,
       warm: [0.95, 0.85, 0.72], cool: [0.52, 0.84, 1.0],
-      wall: [0.68, 0.74, 0.80], floor: [0.22, 0.24, 0.28],
-      strength: 0.90, blinds: 0.20, fresnel: 2.05, seed: 41, name: 'cl50_curtain_glass',
+      wall: [0.34, 0.42, 0.52], floor: [0.14, 0.16, 0.20],
+      strength: 0.62, blinds: 0.20, fresnel: 2.7, seed: 41, name: 'cl50_curtain_glass',
     }),
     // Warmly lit recessed ground-floor entrance lobby vestibules (photo 02!)
     door: parallaxGlass({
@@ -70,7 +73,7 @@ function mats() {
     soffit: flat(0xedeae2, { roughness: 0.80 }),                 // BRIGHT off-white plastered arcade soffit!
     downlight: flat(0xffffff, { extra: { emissive: 0xfff3d8, emissiveIntensity: 2.2 } }),
     roof: flat(0xb3b4b0, { roughness: 0.95 }),
-    pave: flat(0xd2cbc0, { roughness: 0.92 }),
+    pave: flat(0xc8bfb2, { roughness: 0.92 }),
     brickBorder: hasDOM ? new Std({ map: brickBorderTex(), roughness: 0.88, side: 2 }) : flat(0x9b5a48, { roughness: 0.92 }),
     farBrick: flat(0x8e4c3a, { roughness: 0.9 }), farStone: flat(0xdcd4c3),
     farGlass: flat(0x2e6488, { roughness: 0.2 }), farDark: flat(0x4a3631), farDeck: flat(0xa9aaa6, { roughness: 0.95 }),
@@ -83,9 +86,9 @@ function vq(K, mat, a, b, y0, y1, acc = 0, su = 1, sv = 1) {
   return L;
 }
 function hstrip(K, mat, A, B, y, s = 1) {
-  const M = K.b(mat);
+  const M = K.b(mat), Y = typeof y === 'function' ? y : () => y;
   for (let i = 0; i + 1 < A.length; i++) {
-    M.q([A[i][0], y, A[i][1]], [A[i + 1][0], y, A[i + 1][1]], [B[i + 1][0], y, B[i + 1][1]], [B[i][0], y, B[i][1]], 1, 1, [[A[i][0] * s, A[i][1] * s], [A[i + 1][0] * s, A[i + 1][1] * s], [B[i + 1][0] * s, B[i + 1][1] * s], [B[i][0] * s, B[i][1] * s]]);
+    M.q([A[i][0], Y(A[i][0]), A[i][1]], [A[i + 1][0], Y(A[i + 1][0]), A[i + 1][1]], [B[i + 1][0], Y(B[i + 1][0]), B[i + 1][1]], [B[i][0], Y(B[i][0]), B[i][1]], 1, 1, [[A[i][0] * s, A[i][1] * s], [A[i + 1][0] * s, A[i + 1][1] * s], [B[i + 1][0] * s, B[i + 1][1] * s], [B[i][0] * s, B[i][1] * s]]);
   }
 }
 function arcFace(K, mat, pts, y0, y1, su = 1, sv = 1) {
@@ -155,8 +158,8 @@ function nearKit(M) {
     // Dark steel park benches tucked neatly along the curved brick wall between the entrance doors (photo 02!)
     for (const th of [-0.07, 0.03]) {
       const [bx, bz] = ap(th, r + 0.52), t = [Math.cos(th), -Math.sin(th)];
-      K.obox('bench', [bx - t[0] * 0.95, bz - t[1] * 0.95], [bx + t[0] * 0.95, bz + t[1] * 0.95], 0.50, 0.42, 0.48);
-      for (const s of [-0.75, 0.75]) K.box('bench', bx + t[0] * s - 0.05, 0.03, bz + t[1] * s - 0.05, bx + t[0] * s + 0.05, 0.42, bz + t[1] * s + 0.05);
+      K.obox('bench', [bx - t[0] * 0.95, bz - t[1] * 0.95], [bx + t[0] * 0.95, bz + t[1] * 0.95], 0.50, plzY(bx) + 0.39, plzY(bx) + 0.45);
+      for (const s of [-0.75, 0.75]) K.box('bench', bx + t[0] * s - 0.05, plzY(bx), bz + t[1] * s - 0.05, bx + t[0] * s + 0.05, plzY(bx) + 0.39, bz + t[1] * s + 0.05);
     }
   }
 
@@ -237,9 +240,13 @@ function nearKit(M) {
   // Rooftop mechanical units
   for (const [x, z] of [[-90, 104], [-78, 108], [-96, 112]]) K.box('roof', x - 1.2, Y_ROOF, z - 0.8, x + 1.2, Y_ROOF + 1.1, z + 0.8, { skip: ['bottom'] });
   // Hardscape curved concrete plaza & red-brick walkway border bands (photo 02!)
-  hstrip(K, 'pave', arcPts(R + 0.9), gf, 0.03, 0.4);
-  hstrip(K, 'pave', arcPts(R + 9.2), arcPts(R + 0.9), 0.03, 0.35);
-  hstrip(K, 'brickBorder', arcPts(R + 11.4), arcPts(R + 9.2), 0.035, 0.65);
+  hstrip(K, 'pave', arcPts(R + 0.9), gf, plzY, 0.4);
+  hstrip(K, 'pave', arcPts(R + 9.2), arcPts(R + 0.9), plzY, 0.35);
+  hstrip(K, 'brickBorder', arcPts(R + 11.4), arcPts(R + 9.2), (x) => plzY(x) + 0.005, 0.65);
+  // Low limestone curb skirt round the raised plaza edge (both faces, so it reads from any side)
+  const cq = (a, b) => K.b('stone').q([a[0], -0.3, a[1]], [b[0], -0.3, b[1]], [b[0], plzY(b[0]) + 0.005, b[1]], [a[0], plzY(a[0]) + 0.005, a[1]]);
+  const edge = [arcPts(R, NSEG)[0], ...arcPts(R + 11.4), arcPts(R, NSEG)[NSEG]];
+  for (let i = 0; i + 1 < edge.length; i++) { cq(edge[i], edge[i + 1]); cq(edge[i + 1], edge[i]); }
   return K;
 }
 
@@ -278,6 +285,13 @@ function solids() {
   return S;
 }
 
+// Walk-mode floor on the raised plaza ring (module-base relative; the loader adds baseY)
+function plazaFloor(x, z) {
+  if (x < XW || x > XE || z < O[1]) return undefined;
+  const d = Math.hypot(x - O[0], z - O[1]);
+  return d >= R - D_GF && d <= R + 11.4 ? plzY(x) + 0.005 : undefined;
+}
+
 export async function build(G = {}, zone) {
   void G; void zone;
   const M = mats();
@@ -295,9 +309,11 @@ export async function build(G = {}, zone) {
     replaces: ['way/309492283'],
     footprints: [[...arcPts(R, 14), [XE, 85.7], [XW, 86.3]]],
     clear: [[...arcPts(R + 11.4, 14), ...arcPts(R - D_GF, 14).reverse()]],
+    noGrass: [[...arcPts(R + 11.8, 14), ...arcPts(R - D_GF - 0.5, 14).reverse()]], // grass tufts stay off the plaza (clear does not mask tufts)
     group,
     solids: solids(),
     navOpen,
+    floor: plazaFloor, // walk mode: stand on the raised plaza paving
     stats,
     update() {},
   };

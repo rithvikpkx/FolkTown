@@ -20,7 +20,7 @@ import { buildWalkTrees } from '../env/trees.js';
 import { triCount, drawCount, addBufs, inst, rng, hipRoof, textQuad } from './lib/alt-academic-eng-bhee-kit.js';
 import {
   vframe, rfaces, lface, lbox, lift, drape, densify, vetMats, bufsFor, vetFarMats, storefront, canopy, stairs, rail, downpipe, hipRect, ringRoof,
-  membrane, rooftop, massing, cone, KB, KS, fq, fBox, tube, vCyl, blob, fillPoly, makeFace, steelWindow, holey, reveals,
+  membrane, rooftop, massing, KB, KS, fq, fBox, tube, vCyl, blob, fillPoly, makeFace, steelWindow, holey, reveals,
 } from './lib/alt-academic-eng-vet-kit.js';
 
 const ID = 'lynn';
@@ -72,6 +72,8 @@ const COURT = [[-75.4, 23], [-75.4, 51.5], [-25.9, 51.4], [-25.9, 35.5], [-29.3,
 export async function build(G) {
   const R = rng(1959);
   // finer shrub: a tight cluster of 4 small blobs (leafy, lumpy silhouette instead of one faceted rock)
+  // weeping evergreen (photo lynn-north-entrance): a tapering stack of lumpy blobs instead of a hard cone
+  const weep = (x, z, h, r0) => { const n = 7; for (let i = 0; i < n; i++) { const t = i / (n - 1), rr = r0 * (1 - t * 0.78); blob(B.ever, [x + (R() - 0.5) * 0.25, 0.7 + t * (h - 1.3), z + (R() - 0.5) * 0.25], rr, Math.max(0.55, h / n * 0.85), rr, R); } };
   const bush = (buf, x, z, r) => { for (let i = 0; i < 4; i++) { const t = R() * 6.283, d = r * 0.42 * R(), s = r * (0.5 + R() * 0.16); blob(buf, [x + Math.cos(t) * d, s * 0.8 + r * 0.18 * (i % 2), z + Math.sin(t) * d], s, s * 0.85, s, R); } };
   const T = G && G.terrain && !G.terrain.flat ? G.terrain : null;
   const H = (x, z) => (T ? T.heightAt(x, z) : 0);
@@ -303,12 +305,12 @@ export async function build(G) {
     // NE bed: mulch, weeping evergreens, azaleas, boxwood
     const bedR = [[-25.2, 2.3], [12.4, 2.3], [12.6, -1.6], [8, -3.4], [2, -4.6], [-6, -4.2], [-14, -5.0], [-21, -3.6], [-25.2, -2.4]];
     const bw = site(bedR); fillPoly(B.mulch, densify(bw, 1.5, true), 0.07, 0.25);
-    for (const a of [-21, -13.5, -5.5, 3, 9.5]) { const p = fr.P(a + (R() - 0.5), -0.6 - R()); cone(B.ever, p[0], p[1], 1.5, 6.4 + R() * 1.6, 0); cone(B.ever, p[0], p[1], 1.0, 7.6 + R(), 2.0); }
-    for (let a = -23.5; a < 11; a += 1.3 + R() * 0.6) { const p = fr.P(a, -2.3 - R() * 1.6 + (a > 0 ? 0.6 : 0)), r = 0.45 + R() * 0.25; blob(R() < 0.6 ? B.flower : B.flower2, [p[0], r * 0.6, p[1]], r, r * 0.6, r, R); }
+    for (const a of [-21, -13.5, -5.5, 3, 9.5]) { const p = fr.P(a + (R() - 0.5), -0.6 - R()); weep(p[0], p[1], 6.6 + R() * 1.6, 1.45); }
+    for (let a = -23.5; a < 11; a += 1.3 + R() * 0.6) { const p = fr.P(a, -2.3 - R() * 1.6 + (a > 0 ? 0.6 : 0)), r = 0.4 + R() * 0.2; bush(R() < 0.6 ? B.flower : B.flower2, p[0], p[1], r); }
     // NW front bed + VEST
     const nw = site(RI(-81.6, -36, -1.8, 2.3)); fillPoly(B.mulch, densify(nw, 1.5, true), 0.07, 0.25);
     for (let a = -80.5; a < -37; a += 0.8 + R() * 0.3) { const p = fr.P(a, 0.4 + (R() - 0.5) * 0.6), r = 0.36 + R() * 0.12; bush(R() < 0.5 ? B.shrub : B.shrub2, p[0], p[1], r); }
-    for (const a of [-70, -52]) { const p = fr.P(a, 0.6); cone(B.ever, p[0], p[1], 0.9, 4.2, 0); }
+    for (const a of [-70, -52]) { const p = fr.P(a, 0.6); weep(p[0], p[1], 4.2, 0.9); }
     // sign on the NE lawn: brick base, limestone cap, black panel with gold bands
     const sgA = 7.5, sgB = -12, th = Math.atan2(0.45, 0.89), ux = Math.cos(th), uz = Math.sin(th), hw = 1.7;
     const A = fr.P(sgA - ux * hw, sgB - uz * hw), Bq = fr.P(sgA + ux * hw, sgB + uz * hw), back = [-uz, ux]; // back = into the lawn (south-west)
@@ -318,7 +320,7 @@ export async function build(G) {
     fBox(B.black, fS, 0.15, 2 * hw - 0.15, -0.55, -0.2, gs + 1.12, gs + 3.05); fBox(B.gold, fS, 0.1, 2 * hw - 0.1, -0.58, -0.17, gs + 3.05, gs + 3.17);
     textQuad(B.lsign, fS, hw, 2 * hw - 0.3, gs + 1.15, gs + 3.02, -0.195);
     const sb = site(RI(sgA - 3, sgA + 3, sgB - 1, sgB + 2.2)); fillPoly(B.mulch, densify(sb, 1.2, true), 0.07, 0.25);
-    for (let s = 0.2; s < 2 * hw; s += 0.7) { const p = fS.P(s, 0, 0.6), r = 0.4 + R() * 0.12; blob(B.shrub, [p[0], r * 0.75, p[2]], r, r * 0.8, r, R); }
+    for (let s = 0.2; s < 2 * hw; s += 0.7) { const p = fS.P(s, 0, 0.6), r = 0.4 + R() * 0.12; bush(B.shrub, p[0], p[2], r); }
     // courtyard: two walks, beds, benches (paved strips keep the grass off)
     const cw = [[-30, 49.5], [-50, 37.5], [-70, 26]], cw2 = [[-50, 23.6], [-50, 51]];
     for (const pts of [cw, cw2]) { const d = densify(pts.map(([a, b]) => fr.P(a, b)), 2); for (let i = 0; i + 1 < d.length; i++) { const [x0, z0] = d[i], [x1, z1] = d[i + 1], L = Math.hypot(x1 - x0, z1 - z0), nx = (-(z1 - z0) / L) * 1.2, nz = ((x1 - x0) / L) * 1.2; const q = [[x0 + nx, z0 + nz], [x1 + nx, z1 + nz], [x1 - nx, z1 - nz], [x0 - nx, z0 - nz]]; fillPoly(B.conc, q, 0.05, 0.25); } noGrass.push([...pts.map(([a, b]) => fr.P(a - 1.3, b)), ...pts.slice().reverse().map(([a, b]) => fr.P(a + 1.3, b))]); }

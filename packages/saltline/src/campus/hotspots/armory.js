@@ -30,7 +30,7 @@ const SB = 1 / 1.74, SVB = 1 / 0.87;
 const WR = 5.0, WY0 = 6.8, WYS = 9.6;
 // Front-block bays: symmetric offsets from XM
 const FB_BAYS = [5.2, 9.3, 13.4, 17.5], FB_END = 22.0;
-const POLE = [-189.5, -31], PILLAR_Z = -22.5, PILLAR_DX = 2.4;
+const POLE = [-189.5, -31], PILLAR_Z = -22.5, PILLAR_DX = 2.4, PIER_HW = 0.46; // gate pier plinth half-width (drawn + collider)
 // East vestibule bounds (bay 4-5, centered at z = -98.0)
 const VX = X1 + 2.8, VZ0 = -100.0, VZ1 = -96.0, VZC = -98.0;
 // OSM outer footprint (passed in `footprints` so hifi/hotspots.js drops OSM massing even with open doorways)
@@ -469,16 +469,19 @@ function nearKit(M) {
   ]);
   for (const s of [-1, 1]) {
     const x = XM + s * PILLAR_DX, z = PILLAR_Z;
-    K.box('stone', x - 0.58, 0, z - 0.58, x + 0.58, 0.44, z + 0.58, { s: 0.5, skip: ['bottom'] });
-    K.box('brick', x - 0.46, 0.44, z - 0.46, x + 0.46, 2.08, z + 0.46, { s: SB, skip: ['bottom', 'top'] });
-    K.box('stone', x - 0.55, 2.08, z - 0.55, x + 0.55, 2.28, z + 0.55, { s: 0.5 });
-    K.box('stoneCarved', x - 0.38, 2.28, z - 0.38, x + 0.38, 2.40, z + 0.38, { s: 0.5 });
-    K.box('stoneCarved', x - 0.43, 1.66, z + 0.45, x + 0.43, 1.98, z + 0.48, { s: 0.5 });
-    lab(s < 0 ? 0 : 1, x - 0.41, x + 0.41, 1.68, 1.96, z + 0.485);
-    K.box('bronze', x - 0.25, 0.98, z + 0.45, x + 0.25, 1.50, z + 0.48);
+    // slim brick gate pier (photo 03): tall limestone plinth, ~0.7 m brick shaft, limestone cap slab + carved cap stone
+    const PB = PIER_HW, PS = PB - 0.11, PC = PB - 0.03;
+    K.box('stone', x - PB, 0, z - PB, x + PB, 0.52, z + PB, { s: 0.5, skip: ['bottom'] });
+    K.box('stone', x - PB + 0.04, 0.52, z - PB + 0.04, x + PB - 0.04, 0.6, z + PB - 0.04, { s: 0.5, skip: ['bottom'] }); // plinth wash
+    K.box('brick', x - PS, 0.6, z - PS, x + PS, 2.12, z + PS, { s: SB, skip: ['bottom', 'top'] });
+    K.box('stone', x - PC, 2.12, z - PC, x + PC, 2.3, z + PC, { s: 0.5 });
+    K.box('stoneCarved', x - PS + 0.06, 2.3, z - PS + 0.06, x + PS - 0.06, 2.4, z + PS - 0.06, { s: 0.5 });
+    K.box('stoneCarved', x - PS + 0.03, 1.7, z + PS - 0.01, x + PS - 0.03, 1.98, z + PS + 0.02, { s: 0.5 });
+    lab(s < 0 ? 0 : 1, x - PS + 0.05, x + PS - 0.05, 1.72, 1.96, z + PS + 0.025);
+    K.box('bronze', x - 0.2, 1.02, z + PS - 0.01, x + 0.2, 1.48, z + PS + 0.02);
     // Decorative black iron lawn fence (photo 03): square posts with collar + ball finial every 2.4 m, top/bottom rails,
     // round pickets every 0.16 m with small spear tips
-    const xa = x + s * 0.62, xb = XM + s * 16.5, lo = Math.min(xa, xb), hi = Math.max(xa, xb);
+    const xa = x + s * (PIER_HW + 0.04), xb = XM + s * 16.5, lo = Math.min(xa, xb), hi = Math.max(xa, xb);
     const np = Math.round((hi - lo) / 2.4);
     for (let i = 0; i <= np; i++) {
       const xx = lo + ((hi - lo) * i) / np;
@@ -864,7 +867,7 @@ function siteSolids() {
   const S = [];
   for (const s of [-1, 1]) {
     const x = XM + s * PILLAR_DX;
-    S.push(R(x - 0.58, PILLAR_Z - 0.58, x + 0.58, PILLAR_Z + 0.58, 2.4));
+    S.push(R(x - PIER_HW, PILLAR_Z - PIER_HW, x + PIER_HW, PILLAR_Z + PIER_HW, 2.4));
   }
   S.push(R(POLE[0] - 0.78, POLE[1] - 0.78, POLE[0] + 0.78, POLE[1] + 0.78, 0.7));
   return S;

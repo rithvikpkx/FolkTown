@@ -49,7 +49,7 @@ export async function build(G = {}, zone = {}) {
     revB: S({ color: 0xa8684a, roughness: 0.9 }),
     lime: S({ map: LIM.map, normalMap: LIM.normal, normalScale: new Vector2(0.8, 0.8), roughness: 0.82, emissive: 0x16110a }),
     // a faint warm self-light keeps the shaded drum cream instead of sky-blue grey
-    drumStone: S({ map: DRM.map, normalMap: DRM.normal, normalScale: new Vector2(0.7, 0.7), color: 0xfff6e6, roughness: 0.8, emissive: 0x2c2418 }),
+    drumStone: S({ map: DRM.map, normalMap: DRM.normal, normalScale: new Vector2(0.7, 0.7), color: 0xfff6e6, roughness: 0.8, emissive: 0x50422a, emissiveMap: DRM.map }),
     limeTrim: S({ color: 0xe0d4ba, roughness: 0.8 }),
     mull: S({ color: 0xc8ced4, metalness: 0.55, roughness: 0.28 }), // silver curtain-wall frames (drum)
     mullD: S({ color: 0x41474d, metalness: 0.5, roughness: 0.4 }), // darker strip / clerestory frames

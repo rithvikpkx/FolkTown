@@ -217,8 +217,11 @@ function buildMarkings(zone, near, covers, TR = null, noRoads = false) {
         const pts = all.map((p) => [p[0], p[1]]); // shared corners: sampled once
         for (const t of tri) sub(pts[t[0]], pts[t[1]], pts[t[2]]);
         for (const b of bins.values()) {
-          const wg = new BufferGeometry(); wg.setAttribute('position', new Float32BufferAttribute(b, 3)); wg.computeVertexNormals();
-          const n = wg.attributes.normal.array; for (let i = 1; i < n.length; i += 3) n[i] = Math.abs(n[i]);
+          // normals straight up: the river falls a few metres over kilometres, and per-facet normals (each draped triangle
+          // tilted a little differently) mirrored the sky as stripes across the water
+          const wg = new BufferGeometry(); wg.setAttribute('position', new Float32BufferAttribute(b, 3));
+          const n = new Float32Array(b.length); for (let i = 1; i < n.length; i += 3) n[i] = 1;
+          wg.setAttribute('normal', new Float32BufferAttribute(n, 3));
           wg.computeBoundingSphere();
           const wmesh = new Mesh(wg, wm); wmesh.material.side = 2; wmesh.name = 'hifi_water'; wmesh.receiveShadow = true; grp.add(wmesh);
           wtris += b.length / 9;

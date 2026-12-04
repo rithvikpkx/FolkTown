@@ -6,7 +6,8 @@
 //   drop    nothing is drawn above it either
 //   raise   something is drawn above head height (a canopy, the underside of a grandstand): its base goes up to there
 //   and, for the part of it that still has drawn geometry behind it, shapes take its place ("kept"), as high as what
-//   is drawn: a bench under a 4.5 m block becomes a bench-high one
+//   is drawn: a bench under a 4.5 m block becomes a bench-high one. What is low is as high as the firm things there (a
+//   kerb, a seat wall, a hedge): a bed of grasses is as high as its kerb, so it can be stepped on and jumped over
 // For every drawn wall cell that no collider blocks: shapes fitted to runs of cells ("wall").
 // A shape is a box, or a prism over a traced outline: a diagonal fence is one collider and not a staircase of them.
 //
@@ -17,6 +18,8 @@ import { fileURLToPath } from 'node:url';
 
 export const CELL = 0.25;
 const HEIGHT = 1.8;
+const FIRM_NONE = -100000; // page.js: nothing firm is drawn at a kept cell
+const OVER = 0.5; // page.js: a collider this far over the low firm thing it stands on is too high for it
 const SPAN = 1048576; // cells: the map is well inside +-524 288 cells of the origin
 export const key = (x, z) => (x + SPAN / 2) * SPAN + (z + SPAN / 2);
 export const unkey = (k) => [Math.floor(k / SPAN) - SPAN / 2, (k % SPAN) - SPAN / 2];
@@ -245,7 +248,9 @@ export function buildFixes(cols, tiles, modules, never = []) {
     const ox = Math.round(t.x0 / CELL), oz = Math.round(t.z0 / CELL);
     for (let i = 0; i < t.carve.length; i += 4) cellsOf(carve, t.carve[i + 2]).set(key(ox + t.carve[i], oz + t.carve[i + 1]), t.carve[i + 3] === -32768 ? NaN : t.carve[i + 3] / 100);
     for (let i = 0; i < t.sky.length; i += 3) cellsOf(sky, t.sky[i + 2]).set(key(ox + t.sky[i], oz + t.sky[i + 1]), NaN);
-    for (let i = 0; i < t.keep.length; i += 5) cellsOf(keep, t.keep[i + 2]).set(key(ox + t.keep[i], oz + t.keep[i + 1]), [t.keep[i + 3] / 100, t.keep[i + 4] / 100]);
+    // keep: the top of what is drawn, the ground and, from keepN 6 on, the top of what is firm there (FIRM_NONE: nothing)
+    const kn = t.keepN || 5;
+    for (let i = 0; i < t.keep.length; i += kn) cellsOf(keep, t.keep[i + 2]).set(key(ox + t.keep[i], oz + t.keep[i + 1]), [t.keep[i + 3] / 100, t.keep[i + 4] / 100, kn < 6 ? undefined : t.keep[i + 5] === FIRM_NONE ? null : t.keep[i + 5] / 100]);
     for (const [c, r, f, top, ext, who, ks, ground] of t.wall) {
       const k = key(ox + c, oz + r);
       let a = walls.get(k);
@@ -254,7 +259,7 @@ export function buildFixes(cols, tiles, modules, never = []) {
     }
   }
   const fixes = { version: 1, modules: {}, massing: { drop: [], raise: [] }, trees: { drop: [], add: [] }, world: { add: [] } };
-  const stats = { squares, colliders: 0, dropped: 0, raised: 0, trimmed: 0, lowered: 0, untouched: 0, keptShapes: 0, wallCells: 0, wallShapes: 0, trunks: 0, skippedPosts: 0 };
+  const stats = { squares, colliders: 0, dropped: 0, raised: 0, trimmed: 0, lowered: 0, untouched: 0, keptShapes: 0, keptPosts: 0, wallCells: 0, wallShapes: 0, trunks: 0, skippedPosts: 0 };
   const detail = [];
   const modOf = (name) => (fixes.modules[name] ||= { drop: [], raise: [], add: [] });
   // a shape with its heights and flags; flags: 1 metal, 4 wood (else concrete), 2 the bots' map takes it in
@@ -272,10 +277,12 @@ export function buildFixes(cols, tiles, modules, never = []) {
     const reached = carve.get(k) || new Map(), kept = keep.get(k) || new Map(), open = sky.get(k) || new Map();
     const all = reached.size + kept.size + open.size, part = reached.size / Math.max(1, all);
     // it changes when the player gets somewhere new (more than a couple of cells at a corner), or when what is drawn
-    // along it is low and it stands far over that (a bed behind a knee-high wall: you could not jump on it, or shoot over)
+    // along it is low and it stands far over that (a bed behind a knee-high wall, a bench under a block twice its
+    // height: you could not jump on it, or shoot over). Far: 1.5 m over what is drawn, or, where the square says what
+    // is firm, half a metre over that
     const takes = reached.size >= 4 || (reached.size > 0 && part >= 0.5);
     let low = 0, drawn = 0;
-    for (const [t, ground] of kept.values()) if (t > 0) { drawn++; if (t <= ground + 2 && y1 - t >= 1.5) low++; }
+    for (const [t, ground, firm] of kept.values()) if (t > 0) { drawn++; if (t <= ground + 2 && (firm === undefined ? y1 - t >= 1.5 : y1 - (firm ?? ground) >= OVER)) low++; }
     const lowers = !/:b\d+$/.test(org) && drawn >= 8 && low >= 0.5 * drawn; // not the boxes modules place by hand (steps, slabs)
     if (!takes && !(lowers && org !== 'tree')) { stats.untouched++; continue; }
     const cells = new Map([...open, ...reached]);
@@ -294,11 +301,16 @@ export function buildFixes(cols, tiles, modules, never = []) {
     const base = over !== null && over > y0 + 0.5 ? +over.toFixed(2) : null;
     // what stays near the ground: its cells that were not carved. Cells that touch are taken together and cut by
     // height: what is drawn low (2 m at most: a seat wall, a bench, a hedge) in bands of half a metre, each as high as
-    // its highest cell, so a wall you can jump on or shoot over stays one; everything else keeps the collider's height
+    // its highest cell, so a wall you can jump on or shoot over stays one; everything else keeps the collider's height.
+    // What is low is as high as the firm things drawn there. Grasses, flowers and shrubs do not hold a body up or
+    // back: a bed of them is as high as its kerb and its soil, and where nothing firm is drawn nothing stays (with
+    // the grass's height the beds in front of WALC were blocks 1.5 m high that could not be jumped on)
     const keptCells = new Map();
-    for (const [kk, [t, ground]] of kept) {
-      const [x, z] = unkey(kk), rel = t - ground, low = t !== 0 && rel <= 2 && t < y1 - 1;
-      keptCells.set(kk, { x, z, t, band: low ? `low${Math.floor(rel / 0.5)}` : 'full' });
+    for (const [kk, [t, ground, firm]] of kept) {
+      const [x, z] = unkey(kk), low = t !== 0 && t - ground <= 2 && (firm === undefined ? t < y1 - 1 : (firm ?? ground) < y1 - OVER);
+      if (low && firm !== undefined && (firm === null || firm < ground + 0.05)) continue;
+      const h = low && firm !== undefined ? Math.min(t, firm) : t;
+      keptCells.set(kk, { x, z, t: h, band: low ? `low${Math.floor((h - ground) / 0.5)}` : 'full' });
     }
     const keptKeys = new Set();
     let shapes = 0;
@@ -313,12 +325,29 @@ export function buildFixes(cols, tiles, modules, never = []) {
       }
       const bands = new Map();
       for (const q of comp) {
-        keptKeys.add(key(q.x, q.z));
         let a = bands.get(q.band);
         if (!a) bands.set(q.band, (a = []));
         a.push(q);
       }
-      for (const [band, list] of bands) {
+      for (const [band, all] of bands) {
+        // a post that stands at its rim (a lamp beside a bed: a few cells that reach far up) would stay as a sliver as
+        // high as the old block: a kept cell has the top of what is drawn in it and in the cells around it, so the
+        // post shows inside the collider though it stands outside. Slivers under 0.3 m are not kept, and the drawn
+        // walls below decide about their cells as they do anywhere else (a lamp stays walk-through, the trunk of a
+        // tree gets a box of its own). What stands well inside (a trunk in a bed, a column) keeps its block
+        let list = all;
+        if (band === 'full' && all.some((q) => q.t !== 0)) {
+          list = [];
+          for (const part of components(new Map(all.map((q) => [key(q.x, q.z), q])))) {
+            let px0 = Infinity, px1 = -Infinity, pz0 = Infinity, pz1 = -Infinity;
+            for (const q of part) { px0 = Math.min(px0, q.x); px1 = Math.max(px1, q.x); pz0 = Math.min(pz0, q.z); pz1 = Math.max(pz1, q.z); }
+            const thin = Math.min(Math.min((px1 + 1) * CELL, x1) - Math.max(px0 * CELL, x0), Math.min((pz1 + 1) * CELL, z1) - Math.max(pz0 * CELL, z0));
+            if (px1 - px0 < 4 && pz1 - pz0 < 4 && thin < 0.3 && part.every((q) => q.t !== 0)) { stats.keptPosts += part.length; continue; }
+            list.push(...part);
+          }
+          if (!list.length) continue;
+        }
+        for (const q of list) keptKeys.add(key(q.x, q.z));
         let top = y1;
         if (band !== 'full') { top = -Infinity; for (const q of list) top = Math.max(top, q.t); top = Math.min(y1, Math.ceil(top * 20) / 20); }
         const sh = fit(list, true).map((q) => (q.length === 4 ? [Math.max(q[0], x0), Math.max(q[1], z0), Math.min(q[2], x1), Math.min(q[3], z1)] : q)).filter((q) => q.length !== 4 || (q[2] - q[0] > 0.02 && q[3] - q[1] > 0.02));

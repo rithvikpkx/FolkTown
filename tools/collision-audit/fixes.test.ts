@@ -279,4 +279,79 @@ describe('buildFixes', () => {
     expect(fixes.trees.add).toEqual([72, 72, 1, 1, 994, 31]);
     expect(stats.skippedPosts).toBe(0);
   });
+
+  // Squares that say what is firm at each kept cell (keepN: 6): the top of what is drawn, the ground, the top of what
+  // is firm (solid geometry or a hedge; -100000: nothing firm)
+  const NONE = -100000;
+  const tops = (a: number[][]) => a.map((q) => q[q.length - 2]);
+
+  it('makes what stays of a planting bed as high as its kerb, not as high as the grass in it', () => {
+    // grass 1.5 m high all over a bed whose kerb and soil are 0.25 m: under a 6.5 m block, as in front of WALC
+    const { fixes, stats } = buildFixes(cols, [square({ keepN: 6, keep: flat3(all, 0, 10150, 10000, 10025) })], ['bed']);
+    expect(stats.lowered).toBe(1);
+    expect(fixes.modules.bed.drop).toHaveLength(1);
+    expect(fixes.modules.bed.add.length).toBeGreaterThan(0);
+    expect(new Set(tops(fixes.modules.bed.add))).toEqual(new Set([10025])); // a step up, not a wall to jump at
+  });
+
+  it('keeps nothing where only grass and flowers are drawn', () => {
+    const kerb = all.filter((c) => c.x < 132), grass = all.filter((c) => c.x >= 132);
+    const { fixes } = buildFixes(cols, [square({ keepN: 6, keep: [...flat3(kerb, 0, 10150, 10000, 10025), ...flat3(grass, 0, 10150, 10000, NONE)] })], ['bed']);
+    expect(fixes.modules.bed.drop).toHaveLength(1);
+    expect(fixes.modules.bed.add).toEqual([[0, 0, 100, 100, 9800, 10025, 2]]);
+  });
+
+  it('keeps a hedge as high as the hedge', () => {
+    const { fixes } = buildFixes(cols, [square({ keepN: 6, keep: flat3(all, 0, 10120, 10000, 10120) })], ['bed']);
+    expect(new Set(tops(fixes.modules.bed.add))).toEqual(new Set([10120]));
+  });
+
+  it('leaves no sliver as high as the old block for a lamp post that stands at the rim of the bed', () => {
+    // the post's cells reach the top of what is drawn far above (the lamp): three cells at the bed's rim
+    const post = all.filter((c) => c.x === 135 && c.z <= 130), bed = all.filter((c) => !post.includes(c));
+    let out = buildFixes(cols, [square({ keepN: 6, keep: [...flat3(bed, 0, 10150, 10000, 10025), ...flat3(post, 0, 10450, 10000, 10450)] })], ['bed']);
+    expect(new Set(tops(out.fixes.modules.bed.add))).toEqual(new Set([10025]));
+    expect(out.stats.keptPosts).toBe(3);
+    // the same post well inside the bed (three cells by three) keeps its block: only a sliver at the rim goes
+    const inside = all.filter((c) => c.x >= 131 && c.x <= 133 && c.z >= 129), around = all.filter((c) => !inside.includes(c));
+    out = buildFixes(cols, [square({ keepN: 6, keep: [...flat3(around, 0, 10150, 10000, 10025), ...flat3(inside, 0, 10450, 10000, 10450)] })], ['bed']);
+    expect(new Set(tops(out.fixes.modules.bed.add))).toEqual(new Set([10025, 10450]));
+    expect(out.stats.keptPosts).toBe(0);
+    // a pier is no post (five cells across, and a kept cell also has what is drawn in the cells around it): it stays
+    // as high as the block was
+    const pier = all.filter((c) => c.x >= 131), rest = all.filter((c) => c.x > 128 && c.x < 131), open = all.filter((c) => c.x === 128);
+    out = buildFixes(cols, [square({ keepN: 6, carve: flat3(open, 0, -32768), keep: [...flat3(rest, 0, 10150, 10000, 10025), ...flat3(pier, 0, 10450, 10000, 10450)] })], ['bed']);
+    expect(new Set(tops(out.fixes.modules.bed.add))).toEqual(new Set([10025, 10450]));
+  });
+
+  it('lets the trunk of a tree at the rim have its own box: a sliver that goes is not counted as kept', () => {
+    // the same three cells, drawn by a tree this time (Loeb fountain's beds): the old block covered them, and when it
+    // gives way the trunk must not be taken for something the block still stops
+    const post = all.filter((c) => c.x === 135 && c.z <= 130), bed = all.filter((c) => !post.includes(c));
+    const who = { 1: { mod: 'campus_trees', path: 'campus_trees', mat: '#8f7d6f', metal: false } };
+    const { fixes, stats } = buildFixes(cols, [square({ keepN: 6, keep: [...flat3(bed, 0, 10150, 10000, 10025), ...flat3(post, 0, 10450, 10000, 10450)], wall: post.map((c) => [c.x, c.z, 10000, 10900, null, 1, [0], 1]), who })], ['bed']);
+    expect(stats.keptPosts).toBe(3);
+    expect(new Set(tops(fixes.modules.bed.add))).toEqual(new Set([10025]));
+    expect(fixes.trees.add).toEqual([7, 0, 1, 3, 994, 96]);
+    expect(stats.trunks).toBe(1);
+  });
+
+  it('cuts a block twice as high as its bench down to the bench, and leaves one that fits alone', () => {
+    // WALC's bench blocks: 0.53 m of limestone under a collider 1.2 m high, which nobody can jump over
+    const bench = [['m:bed:s3', 0, 0, 2, 1, 98, 101.2, null]];
+    let out = buildFixes(bench, [square({ keepN: 6, keep: flat3(all, 0, 10053, 10000, 10053) })], ['bed']);
+    expect(out.stats.lowered).toBe(1);
+    expect(out.fixes.modules.bed.drop).toHaveLength(1);
+    expect(new Set(tops(out.fixes.modules.bed.add))).toEqual(new Set([10055]));
+    // 0.3 m over the bench is near enough
+    const fits = [['m:bed:s3', 0, 0, 2, 1, 98, 100.83, null]];
+    out = buildFixes(fits, [square({ keepN: 6, keep: flat3(all, 0, 10053, 10000, 10053) })], ['bed']);
+    expect(out.stats.untouched).toBe(1);
+    expect(out.fixes.modules.bed).toBeUndefined();
+  });
+
+  it('reads squares written before the firm top was recorded as before: as high as what is drawn', () => {
+    const { fixes } = buildFixes(cols, [square({ keep: flat3(all, 0, 10150, 10000) })], ['bed']);
+    expect(new Set(tops(fixes.modules.bed.add))).toEqual(new Set([10150]));
+  });
 });

@@ -109,7 +109,7 @@ function materials() {
   //   Union brick is a warm red-orange-brown tapestry with light limestone trim, so the map keeps most of its red and loses a little blue; the stone is a light grey-buff
   //   Owner review (3 Dec): warm red-orange and about 20% lighter on screen; in-game the round-2 wall read (123, 91, 83) at noon, so red is lifted most and blue trimmed
   load(brick, 'brick-pmu.jpg', 0x6e4a3e, BASE, [2.65, 1.85, 1.03]); load(stone, 'limestone-buff.jpg', 0xb4ad9f, BASE, [0.66, 0.7, 0.88]); // tools/g2-union-bake.py: dark brown-red brick, grey mortar; smooth buff limestone
-  const far = std({ map: farTexture(), roughness: 0.9 }); load(far, 'north-wing.jpg', 0xffffff); // far LOD: the measured, rectified north wing
+  const far = std({ map: farTexture(), roughness: 0.9 }); load(far, 'north-wing.jpg', 0xffffff, BASE, [1.3, 1.12, 1.0]); /* round 3: lifted with the near brick */ // far LOD: the measured, rectified north wing
   const hedge = std({ color: 0x5f8a45, roughness: 0.95 }); load(hedge, 'leaves-albedo.jpg', 0x6f9a50, import.meta.env.BASE_URL + 'campus/walk/');
   return {
     brick, stone, far, hedge, slate: std({ map: slateTexture(), roughness: 0.7 }), slatec: std({ map: slateTexture(), color: 0xc8ccd2, roughness: 0.7 }),

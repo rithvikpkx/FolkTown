@@ -128,12 +128,13 @@ export async function build(G = {}, zone = null) {
   const TT = terrainOf(G), hW = TT.h;
   const site = siteMats();
   const brickA = std({ map: brickTex({ seed: 1949, base: [184, 94, 68], jit: 18, dark: 0.1, light: 0.07, mortar: '#c9bdae' }), roughness: 0.88 });
+  brickA.color.setRGB(1.9, 1.35, 1.0); const tintM = (m, r, g, b) => (m.color.setRGB(r, g, b), m);
   const K = kit(ID, {
     ...site,
     brickA,
-    brickB: std({ map: brickTex({ seed: 1957, base: [150, 78, 60], jit: 22, dark: 0.18, light: 0.05, mortar: '#b8ad9f' }), roughness: 0.88 }),
-    brickC: std({ map: brickTex({ seed: 1969, base: [128, 72, 58], jit: 18, dark: 0.2, light: 0.05, mortar: '#a89e92' }), roughness: 0.9 }),
-    stone: pbr('concrete034', { color: 0xe4dac4, rough: 0.85, ns: 0.4 }),
+    brickB: tintM(std({ map: brickTex({ seed: 1957, base: [150, 78, 60], jit: 22, dark: 0.18, light: 0.05, mortar: '#b8ad9f' }), roughness: 0.88 }), 1.6, 1.25, 1.0),
+    brickC: tintM(std({ map: brickTex({ seed: 1969, base: [128, 72, 58], jit: 18, dark: 0.2, light: 0.05, mortar: '#a89e92' }), roughness: 0.9 }), 1.5, 1.2, 1.0),
+    stone: std({ color: 0xe6dcc6, roughness: 0.85 }), // round 3: a flat light limestone (the concrete034 map read slate-grey at the belt and sills)
     cconc: pbr('concrete034', { color: 0xd2cdc2, rough: 0.9, ns: 0.5 }),
     fascia: std({ color: 0xeeefeb, roughness: 0.45, metalness: 0.05 }),
     soffit: std({ color: 0xe2e3df, roughness: 0.6, metalness: 0.02 }),
@@ -147,6 +148,7 @@ export async function build(G = {}, zone = null) {
     farC: std({ map: farTex({ wall: '#7e4c3e', win: '#4c5862', frame: '#dcdad2', bay: 3.2, storey: 2.75, ww: 1.4, wh: 1.4, sill: 0.9, seed: 7 }), roughness: 0.9 }),
     farBr: std({ color: 0x8e5242, roughness: 0.9 }),
   }, { FAR: FARD });
+  // round 3 (hero photo): the bricks above are lifted with material colour multipliers (A 1.9/1.35/1.0, B and C less); the brick read dark and grey-brown in-game (shaded wall 60,51,53 against the photo's 101,73,54): lift and warm it, the 1957 / 1969 bricks less
   const { B, F, R } = K;
   const allBufs = () => [...Object.values(K.B), ...Object.values(K.F)];
   const mark = () => new Map(allBufs().map((b) => [b, b.p.length]));

@@ -65,13 +65,15 @@ export function conifers(list, o = {}) {
     const tri = (a, b, c) => { V(...a); V(...b); V(...c); };
     const quad = (a, b, c, d) => { tri(a, b, c); tri(a, c, d); };
     const tiers = Math.min(12, Math.max(8, Math.round(H / 1.15))), crown0 = H * 0.09, top = H * 0.93, span = top - crown0;
+    // optional lean (t.lean, radians, toward t.leanDir or a seeded direction): tier centres drift with height
+    const la = t.leanDir ?? hash(seed * 3.3) * 6.283, ls = Math.tan(t.lean ?? 0), leanX = Math.cos(la) * ls, leanZ = Math.sin(la) * ls;
     const step = span / tiers;
     for (let i = 0; i < tiers; i++) {
       const f = i / (tiers - 1);
       const yb = y0 + crown0 + span * (i / tiers) + (hash(seed + i * 1.3) - 0.5) * step * 0.3;
-      const rb = Math.max(0.18, R * Math.pow(1 - f * 0.94, 1.05) * (0.9 + hash(seed + i) * 0.2));
+      const rb = Math.max(0.18, R * Math.pow(1 - f * 0.94, 1.05) * (0.84 + hash(seed + i) * 0.32));
       const th = step * (2.4 + hash(seed + i * 2.1) * 0.5) + rb * 0.2, droop = rb * (0.2 + hash(seed + i * 4.7) * 0.12);
-      const lx = (hash(seed + i * 3) - 0.5) * 0.12, lz = (hash(seed + i * 5) - 0.5) * 0.12;
+      const lx = (hash(seed + i * 3) - 0.5) * 0.12 + leanX * (yb - y0), lz = (hash(seed + i * 5) - 0.5) * 0.12 + leanZ * (yb - y0);
       const cx = t.x + lx, cz = t.z + lz, rot = hash(seed * 2 + i) * 6.283, rep = Math.max(3, Math.round((6.283 * rb) / 1.0));
       const ring = (k, rr, y) => { const a = rot + (k / SEG) * 6.283; return [cx + Math.cos(a) * rr, y, cz + Math.sin(a) * rr]; };
       const jr = [], jd = [];
@@ -102,10 +104,10 @@ export function conifers(list, o = {}) {
       }
     }
     // leader: thin spire above the last tier
-    const ly = y0 + top, cL = col(0.55);
+    const ly = y0 + top, cL = col(0.55), tx0 = t.x + leanX * top, tz0 = t.z + leanZ * top, tx1 = t.x + leanX * H, tz1 = t.z + leanZ * H;
     for (let k = 0; k < 6; k++) {
       const a0 = (k / 6) * 6.283, a1 = ((k + 1) / 6) * 6.283, rr = Math.max(0.06, R * 0.05);
-      tri([[t.x + Math.cos(a0) * rr, ly - step, t.z + Math.sin(a0) * rr], cL, [k / 6, 0.2]], [[t.x, y0 + H, t.z], cL, [(k + 0.5) / 6, 0]], [[t.x + Math.cos(a1) * rr, ly - step, t.z + Math.sin(a1) * rr], cL, [(k + 1) / 6, 0.2]]);
+      tri([[tx0 + Math.cos(a0) * rr, ly - step, tz0 + Math.sin(a0) * rr], cL, [k / 6, 0.2]], [[tx1, y0 + H, tz1], cL, [(k + 0.5) / 6, 0]], [[tx0 + Math.cos(a1) * rr, ly - step, tz0 + Math.sin(a1) * rr], cL, [(k + 1) / 6, 0.2]]);
     }
     // trunk: tapered hexagonal post up into the crown
     const tr = Math.max(0.12, t.r * 0.09), th = H * 0.45, S6 = 6;

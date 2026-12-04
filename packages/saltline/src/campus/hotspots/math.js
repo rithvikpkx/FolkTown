@@ -203,7 +203,7 @@ export async function build(G = {}, zone) {
     // R2: the photos (02, 03, 12) show a bright orange-red brick; the shaded faces read near-maroon without the lift
     brick: liftMaterial(rep(pbr('hifi/academic-core/brick', { ns: 0.9, color: 0xe2b8a2 }), 1 / 1.4), { gain: 2.0, through: 0 }),
     // R3: photo 01 shows near-white canopy / base concrete and light stone lobbies; lifted so the undercroft does not read grey
-    conc: liftMaterial(rep(pbr('hifi/math/concrete', { ns: 0.45, color: 0xf6f4ee }), 1 / 3), { gain: 1.7, through: 0 }),
+    conc: liftMaterial(rep(pbr('hifi/math/concrete', { ns: 0.45, color: 0xfaf0e2 }), 1 / 3), { gain: 1.7, through: 0 }),
     stone: liftMaterial(std({ map: limePT, roughness: 0.85, color: 0xfaf6ee }), { gain: 1.7, through: 0 }),
     attic: flat(0xa7afb6, { roughness: 0.5, metalness: 0.35 }),
     rib: flat(0xd8dbdb, { roughness: 0.5, metalness: 0.2 }),
@@ -213,7 +213,8 @@ export async function build(G = {}, zone) {
     paneL: flat(0xcfcbc0, { roughness: 0.7 }),
     glassD: glassMat({ color: 0x1b2026, roughness: 0.1, metalness: 0.6 }),
     bronze: flat(0x3d3128, { roughness: 0.45, metalness: 0.5 }),
-    soffit: liftMaterial(std({ map: soffitT, roughness: 0.9, color: 0xf2efe8 }), { gain: 1.8, through: 0 }),
+    // R7: the lifted sky light under the canopy read mint / blue-grey; photo 05 shows a warm grey-brown soffit and warm columns
+    soffit: liftMaterial(std({ map: soffitT, roughness: 0.9, color: 0xecc6a6 }), { gain: 1.5, through: 0 }),
     groove: flat(0x77736c, { roughness: 0.9 }),
     light: std({ color: 0xfff6e0, emissive: new Color(0x8f8670), roughness: 0.4 }),
     roof: flat(0x4f4f4d, { roughness: 0.95 }),
@@ -229,7 +230,8 @@ export async function build(G = {}, zone) {
     shrub: flat(0x3d5a2a, { roughness: 0.9 }),
     far: std({ map: farAtlas(), roughness: 0.95 }),
     pave: std({ map: paveTexture(), color: 0xffffff, roughness: 0.95, ...POFF }),
-    pavB: std({ map: paverTexture(), roughness: 0.95, ...POFF }),
+    // R7: photo 05's shaded pavers are a mid red-brown, ours went near purple-black
+    pavB: liftMaterial(std({ map: paverTexture(), color: 0xffe8dc, roughness: 0.95, ...POFF }), { gain: 1.5, through: 0 }),
     grass: std({ map: tex('walk/grass-albedo.jpg'), roughness: 1, ...POFF }),
   };
   const K = new Kit(M), F = new Kit(M), GK = new Kit(M);

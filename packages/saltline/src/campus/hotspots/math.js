@@ -205,6 +205,9 @@ export async function build(G = {}, zone) {
     // R3: photo 01 shows near-white canopy / base concrete and light stone lobbies; lifted so the undercroft does not read grey
     conc: liftMaterial(rep(pbr('hifi/math/concrete', { ns: 0.45, color: 0xfaf0e2 }), 1 / 3), { gain: 1.7, through: 0 }),
     stone: liftMaterial(std({ map: limePT, roughness: 0.85, color: 0xfaf6ee }), { gain: 1.7, through: 0 }),
+    // R9 (coordinator: undercroft columns read as white marble, photo 05 is warm grey-brown concrete; side walls too white)
+    col: liftMaterial(rep(pbr('hifi/math/concrete', { ns: 0.6, color: 0xb88868 }), 1 / 2), { gain: 1.15, through: 0.03 }),
+    stoneU: liftMaterial(std({ map: limePT, roughness: 0.88, color: 0xefcda7 }), { gain: 1.3, through: 0.02 }),
     attic: flat(0xa7afb6, { roughness: 0.5, metalness: 0.35 }),
     rib: flat(0xd8dbdb, { roughness: 0.5, metalness: 0.2 }),
     alum: flat(0xe8e9e5, { roughness: 0.45, metalness: 0.15 }),
@@ -312,15 +315,15 @@ export async function build(G = {}, zone) {
   };
   for (const x of [-151.55, -143.8, -136.05]) for (let k = 0; k < 8; k++) disc(x, 111.175 + 3.05 * k);
   for (const z of NZ) { disc(XE + 0.75, z); if (z < 129) disc(XW - 0.6, z); }
-  for (const x of COLX) for (const z of PIER) K.box('conc', x - 0.4, -0.8, z - 0.4, x + 0.4, SOF, z + 0.4, { skip: ['top', 'bottom'] });
+  for (const x of COLX) for (const z of PIER) K.box('col', x - 0.4, -0.8, z - 0.4, x + 0.4, SOF, z + 0.4, { skip: ['top', 'bottom'] });
   // stone lobbies at both ends of the undercroft: bronze storefronts toward it, a tall narrow window in the NE lobby's east wall (01)
   const store = () => [[-149.5, -146.0, [0.5]], [-145.6, -142.0, [0.25, 0.5, 0.75]], [-141.6, -138.1, [0.5]]].map(([c0, c1, mull]) => ({ c0, c1, v0: 0, v1: 3.1, depth: 0.12, glass: 'glassD', frame: 'bronze', fw: 0.06, mull, tran: [0.75], recessMat: 'bronze' }));
-  wallA(K, [LX0, PZ0], [LX1, PZ0], [0, 1], { y0: -0.8, y1: SOF, mat: 'stone', ops: store(), align: true });
-  wallA(K, [LX1, 102.6], [LX1, PZ0], [1, 0], { y0: -0.8, y1: SOF, mat: 'stone', ops: [{ c0: 104.6, c1: 105.4, v0: 0.5, v1: 3.0, depth: 0.15, glass: 'glassD', frame: 'bronze', fw: 0.05 }], align: true });
-  wallA(K, [LX0, 102.6], [LX0, PZ0], [-1, 0], { y0: -0.8, y1: SOF, mat: 'stone', align: true });
-  wallA(K, [LX0, PZ1], [LX1, PZ1], [0, -1], { y0: -0.8, y1: SOF, mat: 'stone', ops: store(), align: true });
-  wallA(K, [LX1, PZ1], [LX1, 141.1], [1, 0], { y0: -0.8, y1: SOF, mat: 'stone', align: true });
-  wallA(K, [LX0, PZ1], [LX0, 141.1], [-1, 0], { y0: -0.8, y1: SOF, mat: 'stone', align: true });
+  wallA(K, [LX0, PZ0], [LX1, PZ0], [0, 1], { y0: -0.8, y1: SOF, mat: 'stoneU', ops: store(), align: true });
+  wallA(K, [LX1, 102.6], [LX1, PZ0], [1, 0], { y0: -0.8, y1: SOF, mat: 'stoneU', ops: [{ c0: 104.6, c1: 105.4, v0: 0.5, v1: 3.0, depth: 0.15, glass: 'glassD', frame: 'bronze', fw: 0.05 }], align: true });
+  wallA(K, [LX0, 102.6], [LX0, PZ0], [-1, 0], { y0: -0.8, y1: SOF, mat: 'stoneU', align: true });
+  wallA(K, [LX0, PZ1], [LX1, PZ1], [0, -1], { y0: -0.8, y1: SOF, mat: 'stoneU', ops: store(), align: true });
+  wallA(K, [LX1, PZ1], [LX1, 141.1], [1, 0], { y0: -0.8, y1: SOF, mat: 'stoneU', align: true });
+  wallA(K, [LX0, PZ1], [LX0, 141.1], [-1, 0], { y0: -0.8, y1: SOF, mat: 'stoneU', align: true });
   // connector with the glass east entrance (01) and a west door (OSM footway ends at it), light entrance canopy
   ringWallsA(K, CONN, -0.8, FAS - 0.35, 'stone', (i, a, b) => {
     if (a[0] === -134.8 && b[0] === -134.8) return [{ c0: 97.0, c1: 100.8, v0: 0, v1: 3.2, depth: 0.15, glass: 'glassD', frame: 'bronze', fw: 0.06, mull: [0.2, 0.45, 0.7], tran: [0.68], recessMat: 'bronze' }];

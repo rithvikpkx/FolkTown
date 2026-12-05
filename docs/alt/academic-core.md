@@ -105,12 +105,22 @@ R7 (windows, porch): windows enlarged (ground floor 1.35 to 4.0 m, second 5.4 to
 - Math undercroft: pavers lifted to a mid red-brown (`paverTexture` tinted 0xffe8dc, gain 1.5), the concrete warmed (0xfaf0e2), the soffit warmed toward the grey-brown of photo 05. Shot `math-sbs-w05`.
 - Hicks: the at-grade mulch bed north of the lightwell and both State St mulch strips are now `noGrass` along with the garden and lightwell rings (tufts grew through the shrub bed). Shot `hicks-sbs-well`.
 
+## R9 (coordinator notes after f9fb120)
+
+- Recitation porch: the door opening is about 27 % wider (2.0 → 2.55 m, the doors and transom now nearly fill the bay between the antae; surround and landing follow), the transom is one big sheet per side (single centre bar), the 2 × 4 leaf lites keep a centre muntin below the transom bar only, door glass darker and less lit from inside (0x56616a, lit 0.05). Limestone warmed to cream: the indirect gain was turning the texture olive under the blue sky, so `limeP` / `frz` now use less sky gain and a neutral fill (`through` 0.2) with a red-leaning tint. A limestone threshold slab fills the door recess (grass showed through at the sill). Shot `recitation-sbs-porch`.
+- Knoy spring entry: the walk is plain warm broom-finished concrete (canvas `broomTex`: faint broom streaks across the walk, one tooled control joint per 2 m), not grey square pavers. Ivy groundcover now fills both court beds out to the lamps (x 263 → 278.6, also `noGrass`); the planter ivy mounds are flat mats; the two round shrubs in the beds are gone; a fourth Japanese maple, all maples a deeper red. Brick: the shared texture is itself a saturated orange (mean 147, 86, 69), so Knoy's tint now leans blue-green (0xd9f6ff, gain 2.35) to pull it to a darker brown-red with the grey mortar visible; far-LOD walls and caps follow (#7c625a, 0x7e6660). Shot `knoy-sbs-spring`.
+- Knoy tower conifers: darker blue-green (0x13241c / 0x34544a), two of the east-face spruces about 12 % taller (they reach the 3rd ribbon band), and a staggered second row of five smaller firs between and behind them so the group reads as one dense overlapping cluster. Shot `knoy-sbs-tower`.
+- Math undercroft: columns are a new warm grey-brown concrete (`col`, darker, low gain), not the canopy's near-white; the undercroft side and lobby walls use a toned-down warm stone (`stoneU`). Board-form texture not added (the photo is too dark to read the board marks). Shot `math-sbs-w05`.
+- Hicks well: the foreground walk with the brick paver strip in the photo lies south of the module's extent (camera z 350, `noGrass` ends at z 344.3), in shared paving/terrain, so it is left as is.
+- Knoy link to Nuclear Engineering: skipped; no photo or aerial pins its position.
+- Colliders changed in R9: five fir trunk colliders appended after the court-wall runs (existing collider order and sizes unchanged).
+
 ## Open items
 
 - Hicks: the sunken-garden curtain wall and skylights have no reference photos (the lightwell photos show only the street parapet, rail, shrubs and trees); window-wall reflections.
 - Math: west wing facades (ortho only); the lifted soffit still leans slightly olive in deep shade.
 - Knoy: NE link to Nuclear Engineering (alley-nuclear-eng shows a side door with a brick-cheeked stair; its place on the footprint is uncertain); the court wall's exact line is from the photo, not surveyed.
-- Colliders changed in R8: six Knoy court-wall runs appended; run the bake check after merge.
+- Colliders changed in R8: six Knoy court-wall runs appended; R9: five Knoy fir trunks appended. Run the bake check after merge.
 - Stanley Coulter: memorial-mall summer canopies hide the front in the winter photo pose (memorial-mall is another team's).
 - Teal cutout spruces outside academic-core modules (shared `env/trees.js` spruce): routed to the coordinator.
 - Colliders changed in this pass: run the collision bake check after merge (never baked here).

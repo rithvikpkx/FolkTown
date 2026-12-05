@@ -22,8 +22,10 @@
 import { packPlain } from './lib/alt-academic-core-pack.js';
 import { Group, Mesh, MeshBasicMaterial, BoxGeometry, DoubleSide, Color } from 'three';
 import {
-  Kit, Buf, T, flat, parallaxGlass, lodRoot, cv, ctex, hasDOM, shrubCluster, offsetRing, fillPoly, inPoly,
+  Kit, Buf, T, flat, parallaxGlass, lodRoot, cv, ctex, hasDOM, shrubCluster, offsetRing, fillPoly, inPoly, clearGlass,
 } from './lib/g3-southwest-kit.js';
+import { createInterior } from './lib/interior-kit.js';
+import { std } from './lib/common.js';
 import { buildWalkTrees } from '../env/trees.js';
 import { coniferSolids, conifers, walkTreeSolids } from './lib/alt-academic-core-conifer.js';
 import { liftMaterial } from './lib/alt-academic-core-leaflift.js';
@@ -393,9 +395,9 @@ function well(K) {
   }
   wq(K.b('brick'), [101, 331.4], [101, 335.6], YF, YT); // step between the terrace and the court
   const bays = (L, w) => Array.from({ length: Math.round(L / w) - 1 }, (_, i) => (i + 1) / Math.round(L / w));
-  K.wall([101, 331.4], [129.5, 331.4], { y0: YF, y1: PH, mat: 'brick', normal: [0, 1], ops: [{ u0: 0.4, u1: 28.1, v0: -3.95, v1: -0.7, depth: 0.12, glass: 'gglass', frame: 'frame', fw: 0.07, mull: bays(27.7, 1.5), tran: [0.72], recessMat: 'frame' }] });
+  K.wall([101, 331.4], [129.5, 331.4], { y0: YF, y1: PH, mat: 'brick', normal: [0, 1], ops: [{ u0: 0.4, u1: 28.1, v0: -3.95, v1: -0.7, depth: 0.12, glass: 'clear', frame: 'frame', fw: 0.07, mull: bays(27.7, 1.5), tran: [0.72], recessMat: 'frame' }] });
   K.wall([72.5, 335.6], [101, 335.6], { y0: YF, y1: YT, mat: 'brick', normal: [0, 1], ops: [{ u0: 0.6, u1: 27.9, v0: -3.9, v1: -2.0, depth: 0.12, glass: 'gglass', frame: 'frame', fw: 0.07, mull: bays(27.3, 1.5), recessMat: 'frame' }] });
-  K.wall([130.3, 331.6], [138.8, 331.6], { y0: YF, y1: PH, mat: 'brick', normal: [0, 1], ops: [{ u0: 0.3, u1: 8.2, v0: -3.9, v1: -0.8, depth: 0.12, glass: 'gglass', frame: 'frame', fw: 0.07, mull: bays(7.9, 1.6), recessMat: 'frame' }] });
+  K.wall([130.3, 331.6], [138.8, 331.6], { y0: YF, y1: PH, mat: 'brick', normal: [0, 1], ops: [{ u0: 0.3, u1: 8.2, v0: -3.9, v1: -0.8, depth: 0.12, glass: 'clear', frame: 'frame', fw: 0.07, mull: bays(7.9, 1.6), recessMat: 'frame' }] });
   for (const [a, b] of [[[138.8, 331.6], [138.8, 333.8]], [[138.8, 333.8], [130.3, 333.8]], [[130.3, 333.8], [130.3, 331.6]]]) wq(K.b('brick'), a, b, YF, PH);
   // floors
   fillPoly(K.b('gcover'), rect(72.5, 331.4, 101, 335.6), YT, 1);
@@ -432,27 +434,181 @@ function farKit(Mt) {
   K.cap('farRoof', PAV, COP, 1);
   ramps(K, 'farR', false);
   fillPoly(K.b('farG'), GP, 0.07, 1); fillPoly(K.b('farG'), SWL, 0.07, 1);
+  fillPoly(K.b('farRoof'), arc(NOTCH.x, NOTCH.z, NOTCH.r, Math.PI * 2, Math.PI, 12), 0.075, 1); // overlook notch
   for (const ring of [GP, SWL]) { K.ringWalls('farR', offsetRing(ring, 0.35), -0.2, CAPY); strip(K.b('farRoof'), offsetRing(ring, 0.35), ring, CAPY); }
   return K;
 }
 
-function solids() {
-  const out = [{ poly: PAV, baseY: 0, topY: COP, surface: 'concrete' }];
+// ---------------------------------------------------------------------------------------------------------------------------------
+// H8 interior (layout-spec.md, Hicks part). Every interior kit runs in the HALL frame: kit y 0 = the reading-court floor
+// (world B - 4.2), x/z world. Hall ceiling 3.7, roof slab underside 3.9 (its top is the lawn, B), lobby floor 4.25 (B + 0.05),
+// lobby ceiling 8.55 (under the membrane roof).
+const HY = -4.2, CEIL = 3.7, LOB = 4.25, LCEIL = 8.55, LA = LOB + 2.4;
+const VOID = [112, 302, 126.8, 309.5], GPR = [72.5, 331.4, 129.5, 342], SWLR = [130.3, 331.6, 138.8, 333.8];
+const PIT = rect(74, 300, 142, 333.4); // hidden sink: the hall + 2 m, so the grid's interpolation slope stays outside the walls
+const R4 = (x0, z0, x1, z1) => ({ x0, z0, x1, z1 });
+const bx = (K, m, x0, y0, z0, x1, y1, z1, col = false, o) => {
+  K.box(K.buf(m), (x0 + x1) / 2, (y0 + y1) / 2, (z0 + z1) / 2, x1 - x0, y1 - y0, z1 - z0);
+  if (col) K.collide(rect(x0, z0, x1, z1), y0, y1, o);
+};
+
+function imats(Mt) {
+  const m = (color, roughness, o = {}) => { const s = std({ color, roughness, ...o }); s.userData.interior = true; return s; };
+  return {
+    carpet: m(0x4a443f, 0.95), floor: m(0x9b8262, 0.65), ceiling: m(0xdfddd6, 0.95), wood: m(0xb89c74, 0.6), fabric: m(0xb58c38, 0.95),
+    conc: m(0x93918b, 0.85), part: m(0xb9b8b3, 0.8), pattern: m(0x5d6170, 0.95), terrazzo: m(0xcfc8bb, 0.45), wall: m(0xe4e1da, 0.92),
+    trim: m(0xbdb8ad, 0.8), brick: Mt.brick, glass: Mt.clear,
+  };
+}
+
+// what is seen from outside (storefront, curtain wall, down the stair void): drawn with the near LOD, colliders via the dry kit
+function shellPlan(K) {
+  // reading court: carpet slab, lay-in ceiling with linear LED strips, fascia round the stair void
+  K.slab(R4(76, 302, 140, 331.4), 0, { thick: 0.25, mat: 'carpet' });
+  for (const a of [R4(76, 302, 112, 331.4), R4(126.8, 302, 140, 331.4), R4(112, 309.5, 126.8, 331.4)]) K.ceilingGrid(a, CEIL, { tile: 1.2, every: 1e3, lights: false });
+  for (let z = 303.2; z < 331; z += 2.4) for (let x = 77; x + 3.6 <= 139.5; x += 4.8) {
+    if (z < 309.8 && x + 3.6 > 111.8 && x < 127) continue;
+    K.fixtureStrip([x, z], [x + 3.6, z], CEIL, { housing: false, w: 0.12 });
+  }
+  bx(K, 'wall', 111.9, CEIL, 302, 112, 3.9, 309.5); bx(K, 'wall', 126.8, CEIL, 302, 126.9, 3.9, 309.5); bx(K, 'wall', 112, CEIL, 309.5, 126.8, 3.9, 309.6);
+  // perimeter: N / W / E walls, S wall (brick behind the terrace, the east well window), brick piers at the curtain wall
+  K.wallWithOpenings([76, 302], [140, 302], { y1: 3.9, thick: 0.3 });
+  K.wallWithOpenings([76, 331.4], [76, 302], { y1: 3.9, thick: 0.3 });
+  K.wallWithOpenings([140, 302], [140, 331.4], { y1: 3.9, thick: 0.3 });
+  K.wallWithOpenings([76, 331.25], [101, 331.25], { y1: 3.9, thick: 0.3, mat: 'brick' });
+  K.wallWithOpenings([129.5, 331.25], [140, 331.25], { y1: 3.9, thick: 0.3, windows: [{ u0: 1.1, u1: 9.0, y0: 0.3, y1: 3.4, glass: 'glass' }] });
+  for (const x of [106.6, 112.6, 124.6]) bx(K, 'brick', x - 0.375, 0, 330.9, x + 0.375, CEIL, 331.3, true);
+  // entrance lobby (the pavilion): terrazzo floor round the stair void, lay-in ceiling, brick lining under the window bands
+  K.slab(R4(106.65, 299.55, 132.15, 311.4), LOB, { thick: 0.35, holes: [R4(...VOID)], mat: 'terrazzo' });
+  K.slab(R4(106.65, 311.4, 115.7, 312.75), LOB, { thick: 0.35, mat: 'terrazzo' });
+  K.slab(R4(122.9, 311.4, 132.15, 312.75), LOB, { thick: 0.35, mat: 'terrazzo' });
+  K.ceilingGrid(R4(107.2, 300.1, 131.6, 312.14), LCEIL, { tile: 1.2, every: 2.4, lights: false });
+  const lin = (x0, z0, x1, z1, y0 = LOB) => bx(K, 'brick', x0, y0, z0, x1, LCEIL, z1);
+  lin(107.1, 300.1, 107.22, 300.9); lin(107.1, 300.9, 107.22, 308.1, LA); lin(107.1, 308.1, 107.22, 312.14);
+  lin(131.58, 300.1, 131.7, 300.7); lin(131.58, 300.7, 131.7, 307.6, LA); lin(131.58, 307.6, 131.7, 312.14);
+  lin(107.2, 300.1, 110.8, 300.16); lin(110.8, 300.1, 128, 300.16, LA); lin(128, 300.1, 131.6, 300.16);
+  lin(107.2, 312.14, 115.4, 312.2); lin(123.2, 312.14, 131.6, 312.2);
+  lin(115.34, 311.4, 115.4, 312.14); lin(123.2, 311.4, 123.26, 312.14); lin(115.4, 311.34, 123.2, 311.4, LA);
+  // twin elevator cores rising through the void (steel doors on both levels)
+  for (const x0 of [115.4, 121.2]) {
+    bx(K, 'conc', x0, 0, 307.3, x0 + 2.2, LCEIL, 309.5, true);
+    for (const y of [0, LOB]) bx(K, 'steel', x0 + 0.6, y, 309.5, x0 + 1.6, y + 2.1, 309.52);
+  }
+  // the open storefront pair and the open east double door
+  K.doubleGlassDoors([118.15, 311.4], [120.45, 311.4], { y0: LOB, y1: LOB + 2.35, thick: 0.1 });
+  K.doubleGlassDoors([131.7, 307.5], [131.7, 305.4], { y0: LOB, y1: LOB + 2.3, thick: 0.1 });
+  K.interior(R4(107, 300, 132, 312.5), 3.9, 8.6);
+  K.interior(R4(76, 302, 140, 331.4), 0, 3.9);
+}
+
+function armchair(K, x, z, yaw, y = 0) { // mustard high-backed lounge chair (reference: local-hicks-reading-room.jpg)
+  const c = Math.cos(yaw), s = Math.sin(yaw), P = (u, v) => [x + u * c + v * s, z - u * s + v * c], F = K.buf('fabric'), Pt = K.buf('pattern');
+  let p = P(0, 0); K.box(F, p[0], y + 0.22, p[1], 0.78, 0.44, 0.74, yaw);
+  p = P(0, 0.31); K.box(Pt, p[0], y + 0.75, p[1], 0.78, 0.9, 0.12, yaw);
+  for (const u of [-0.34, 0.34]) { p = P(u, 0.02); K.box(Pt, p[0], y + 0.55, p[1], 0.1, 0.22, 0.7, yaw); }
+  K.collide([P(-0.39, -0.37), P(0.39, -0.37), P(0.39, 0.37), P(-0.39, 0.37)], y, y + 0.75, { surface: 'wood' });
+}
+function pod(K, x, z, L) { // booth pod: grey divider, patterned panels, an armchair + side table in each bay on both sides
+  bx(K, 'part', x - 0.04, 0, z - L / 2, x + 0.04, 1.55, z + L / 2, true, { surface: 'wood' });
+  for (const s of [-1, 1]) for (const dz of [-L * 0.228, L * 0.228]) {
+    const f = x + s * 0.04;
+    bx(K, 'pattern', Math.min(f, f + s * 0.02), 0.7, z + dz - L * 0.2, Math.max(f, f + s * 0.02), 1.5, z + dz + L * 0.2);
+    armchair(K, x + s * 0.5, z + dz, s > 0 ? -Math.PI / 2 : Math.PI / 2);
+    K.table(x + s * 1.3, z + dz, { r: 0.4, chairs: 0, seg: 10 });
+  }
+}
+function column(K, x, z) { // round concrete column with two leaning oak fins (a V opening upwards)
+  K.column(x, z, { r: 0.3, y1: CEIL, mat: 'conc', seg: 10 });
+  const W = K.buf('wood');
+  for (const s of [-1, 1]) {
+    const c = (e, top, dz) => [x + s * (top ? 0.77 : 0.32) + e, top ? CEIL : 0, z + dz];
+    for (const e of [-0.035, 0.035]) qn(W, c(e, 0, -0.175), c(e, 0, 0.175), c(e, 1, 0.175), c(e, 1, -0.175), [Math.sign(e), 0, 0]);
+    for (const dz of [-0.175, 0.175]) qn(W, c(-0.035, 0, dz), c(0.035, 0, dz), c(0.035, 1, dz), c(-0.035, 1, dz), [0, 0, Math.sign(dz)]);
+  }
+  K.collide(rect(x - 0.55, z - 0.2, x + 0.55, z + 0.2), 0, CEIL, { surface: 'wood' });
+}
+
+// contents: built lazily on approach (meshes), colliders eager through the dry kit
+function contentPlan(K) {
+  // twin grand stairs, back to back from the court floor up to the lobby (22 risers of 0.193 m)
+  for (const [x, dir] of [[119.04, -Math.PI / 2], [119.76, Math.PI / 2]]) K.stairs({ x, z: 305.5, dir, width: 2.8, rise: LOB, tread: 0.32, mat: 'floor', railMat: 'steel' });
+  const rail = (a, b) => K.railing(a, b, { y0: LOB, glass: true, mat: 'steel' });
+  rail([112, 302], [126.8, 302]); rail([112, 309.5], [115.4, 309.5]); rail([117.6, 309.5], [121.2, 309.5]); rail([123.4, 309.5], [126.8, 309.5]);
+  rail([112, 302], [112, 304.1]); rail([112, 306.9], [112, 309.5]); rail([126.8, 302], [126.8, 304.1]); rail([126.8, 306.9], [126.8, 309.5]);
+  // columns with oak fins, the oak walkway from the stair foot to the curtain wall
+  for (const x of [80, 87.6, 95.2, 102.8, 110.4, 125.6, 133.2]) for (const z of [310.5, 318.1, 325.6]) if (!(x === 133.2 && z < 320)) column(K, x, z);
+  bx(K, 'floor', 117.6, 0, 309.5, 121.2, 0.012, 331);
+  // stacks (north-west), study tables (west), booth pods (centre, along the curtain wall)
+  for (const [a, b] of [[77, 82], [83.5, 88.5]]) {
+    const sh = (p, q) => K.bookshelves(p, q, { h: 2.1, depth: 0.4, shelves: 5 });
+    sh([a, 303.0], [b, 303.0]); sh([b, 305.98], [a, 305.98]); sh([a, 306.0], [b, 306.0]); sh([b, 309.0], [a, 309.0]);
+  }
+  for (const x of [77.8, 83.8, 89.9]) for (const z of [312.6, 315.2, 320.6, 323.2, 328.2]) K.table(x, z, { w: 1.6, d: 0.8, chairs: 2, chairMat: 'pattern' });
+  for (const x of [99, 106.6, 114]) for (const z of [314.3, 321.85, 328.3]) pod(K, x, z, 4.6);
+  for (const z of [314.3, 321.85, 328.3]) pod(K, 123, z, 3.6);
+  pod(K, 131.5, 328.3, 3.6); pod(K, 137.2, 328.3, 3.6);
+  // glass group-study rooms on the east
+  K.wallWithOpenings([128, 302], [128, 322], {
+    y1: CEIL, thick: 0.15, mat: 'part',
+    doors: [0, 1, 2, 3].map((r) => ({ u: r * 5 + 1.2, width: 1.2, y1: 2.2 })),
+    windows: [0, 1, 2, 3].map((r) => ({ u0: r * 5 + 2.2, u1: r * 5 + 4.6, y0: 0.9, y1: 2.9, glass: 'glass' })),
+  });
+  for (const z of [307, 312, 317, 322]) K.wallWithOpenings([128.08, z], [139.85, z], { y1: CEIL, thick: 0.12, mat: 'part' });
+  for (const z of [304.5, 309.5, 314.5, 319.5]) { K.table(134.5, z, { w: 2.4, d: 1.0, chairs: 3, chairMat: 'pattern' }); bx(K, 'paint', 139.8, 0.9, z - 1.5, 139.84, 2.1, z + 1.5); }
+  // lobby: info desk, two lounge groups
+  bx(K, 'wood', 107.6, LOB, 300.4, 110.4, LOB + 1.0, 301.1, true, { surface: 'wood' }); bx(K, 'trim', 107.55, LOB + 1.0, 300.35, 110.45, LOB + 1.05, 301.15);
+  for (const [z, yaw, tz] of [[301.0, Math.PI, 302.2], [310.6, 0, 309.8]]) {
+    for (const x of [128.6, 130.4]) armchair(K, x, z, yaw, LOB);
+    bx(K, 'wood', 129.2, LOB + 0.43, tz - 0.3, 129.8, LOB + 0.47, tz + 0.3); bx(K, 'steel', 129.47, LOB, tz - 0.03, 129.53, LOB + 0.43, tz + 0.03);
+    K.collide(rect(129.2, tz - 0.3, 129.8, tz + 0.3), LOB, LOB + 0.5, { surface: 'wood' });
+  }
+  // lights: 8 (cool daylight along the curtain wall, warm over the court, one over the void)
+  for (const x of [106, 116, 126]) K.light(x, 3.0, 328.5, { color: 0xdcebff, intensity: 10, distance: 14 });
+  for (const [x, z] of [[98, 316], [113, 318], [133, 314], [84, 312]]) K.light(x, 3.2, z, { intensity: 10, distance: 14 });
+  K.light(119.4, 7.8, 305.8, { intensity: 12, distance: 16 });
+  for (let x = 102; x <= 128; x += 4) K.lightPool(x, 329.2, 2.2, { color: 0xdcebff, intensity: 0.25 });
+  for (const [x, z] of [[98, 316], [113, 318], [133, 314], [84, 312], [119.4, 313]]) K.lightPool(x, z, 3, { intensity: 0.3 });
+  for (const x of [110, 129]) K.lightPool(x, 306, 2.6, { y: LOB + 0.012, intensity: 0.3 });
+}
+
+function solids(B) {
+  const out = [];
   FACES.forEach((f, i) => {
     const Dp = FACES[(i + 3) % 4].D, Dn = FACES[(i + 1) % 4].D;
     for (const [u0, u1] of f.arms) {
       const ua = u0 < 1e-6 ? -Dp : u0, ub = u1 > f.L - 1e-6 ? f.L + Dn : u1;
-      out.push({ poly: [P2(f, u0, 0), P2(f, u1, 0), P2(f, ub, f.D), P2(f, ua, f.D)], baseY: 0, topY: 1.1, surface: 'concrete' });
+      out.push({ poly: [P2(f, u0, 0), P2(f, u1, 0), P2(f, ub, f.D), P2(f, ua, f.D)], baseY: B, topY: B + 1.1, surface: 'concrete' });
     }
   });
-  out.push({ poly: offsetRing(GP, 0.38), baseY: YF, topY: RAILY, surface: 'concrete' }, { poly: offsetRing(SWL, 0.38), baseY: YF, topY: RAILY, surface: 'concrete' });
-  for (const [x, z] of [[100.5, 315.3], [139.6, 314.6], [100.2, 298.4], [139, 297.6], [96, 323.6], [128, 323.6]]) out.push({ poly: rect(x - 0.2, z - 0.2, x + 0.2, z + 0.2), baseY: 0, topY: 4.2, surface: 'metal' });
+  out.push({ poly: offsetRing(GP, 0.38), baseY: B + YF, topY: B + RAILY, surface: 'concrete' }, { poly: offsetRing(SWL, 0.38), baseY: B + YF, topY: B + RAILY, surface: 'concrete' });
+  for (const [x, z] of [[100.5, 315.3], [139.6, 314.6], [100.2, 298.4], [139, 297.6], [96, 323.6], [128, 323.6]]) out.push({ poly: rect(x - 0.2, z - 0.2, x + 0.2, z + 0.2), baseY: B, topY: B + 4.2, surface: 'metal' });
   return out;
+}
+// world boxes: the pavilion's walls (open S doorway and E door), its roof, and the roof slabs that carry the lawn over the sink
+function boxes(B) {
+  const o = [], b = (x0, z0, x1, z1, y0, y1, noNav = false) => o.push({ min: [x0, B + y0, z0], max: [x1, B + y1, z1], surface: 'concrete', noNav });
+  b(106.6, 299.5, 107.2, 312.8, 0, COP); b(106.6, 299.5, 132.2, 300.1, 0, COP);
+  b(131.6, 299.5, 132.2, 305.4, 0, COP); b(131.6, 307.5, 132.2, 312.8, 0, COP); b(131.6, 305.4, 132.2, 307.5, 2.3, COP, true);
+  b(106.6, 312.2, 115.7, 312.8, 0, COP); b(122.9, 312.2, 132.2, 312.8, 0, COP);
+  b(115.4, 311.2, 115.7, 312.8, 0, COP); b(122.9, 311.2, 123.2, 312.8, 0, COP);
+  b(115.7, 311.2, 118.15, 311.5, 0, COP); b(120.45, 311.2, 122.9, 311.5, 0, COP); b(115.7, 311.2, 122.9, 312.8, 2.4, COP, true);
+  b(106.6, 299.5, 132.2, 312.8, 4.35, COP, true);
+  for (const [x0, x1, z0, z1] of [[72, 144, 298, 300.1], [72, 106.65, 300.1, 331], [132.15, 144, 300.1, 331], [106.65, 132.15, 312.75, 331], [115.7, 122.9, 311.4, 312.75],
+    [129.5, 130.4, 331, 335.4], [138.7, 144, 331, 335.4], [130.4, 138.7, 333.8, 335.4], [71.5, 72.5, 331, 335.4]]) b(x0, z0, x1, z1, -0.3, 0, true);
+  return o;
 }
 
 export async function build(G = {}, zone) {
-  void G; void zone;
-  const Mt = mats();
+  void zone;
+  // terrain: lift like the loader did, then dig the hidden sink under the reading court (header)
+  const TR = G.terrain, sunk = !!(TR && !TR.flat && TR.flattenPoly && TR.footprintBaseY && TR.renderHeightAt);
+  let B = 0;
+  if (TR && !TR.flat && TR.footprintBaseY) {
+    B = TR.footprintBaseY(CLEAR);
+    if (TR.flattenPoly) TR.flattenPoly(rect(69.5, 292.7, 147.5, 344.1), B, 5);
+    if (sunk) TR.flattenPoly(PIT, B - 4.45, 0.05, { hidden: true, holes: [VOID, GPR, SWLR] });
+  }
+  const Mt = mats(), IM = imats(Mt);
   const KN = new Kit(Mt); pavilion(KN); site(KN);
   const KW = new Kit(Mt); well(KW);
   const KA = new Kit(Mt); ground(KA);
@@ -460,42 +616,68 @@ export async function build(G = {}, zone) {
   packPlain(KN, KF, KW, KA, /conc|mulch|gcover|joint|soldier|decal|light|pavers|ivy/);
   const near = KN.group(ID + '-near'), far = KF.group(ID + '-far'), wellG = KW.group(ID + '-well'), always = KA.group(ID + '-ground');
   for (const m of near.children) { m.castShadow = !/conc|mulch|gcover|joint|soldier|decal|light/.test(m.name); m.receiveShadow = true; }
-  for (const m of wellG.children) { m.renderOrder = -2; m.receiveShadow = true; m.castShadow = !/pavers|gcover|ivy/.test(m.name); }
+  for (const m of wellG.children) { if (!sunk) m.renderOrder = -2; m.receiveShadow = true; m.castShadow = !/pavers|gcover|ivy/.test(m.name); }
   for (const m of always.children) { m.castShadow = false; m.receiveShadow = true; }
   for (const m of far.children) { m.castShadow = false; m.receiveShadow = true; }
-  // depth-only lid over the garden outline: the terrain (drawn after it) fails the depth test inside, the garden (drawn before) shows
-  const lidB = new Buf(Mt.lid); fillPoly(lidB, GP, LIDY, 1); fillPoly(lidB, SWL, LIDY, 1);
-  const lid = lidB.mesh(); lid.name = ID + ':lid'; lid.renderOrder = -1; lid.castShadow = lid.receiveShadow = false;
-  near.add(wellG, lid);
+  near.add(wellG);
+  let lidTris = 0;
+  if (!sunk) { // no sink possible (flat terrain): depth-only lid over the garden; the terrain (drawn after it) fails the depth test inside
+    const lidB = new Buf(Mt.lid); fillPoly(lidB, GP, LIDY, 1); fillPoly(lidB, SWL, LIDY, 1);
+    const lid = lidB.mesh(); lid.name = ID + ':lid'; lid.renderOrder = -1; lid.castShadow = lid.receiveShadow = false;
+    near.add(lid); lidTris = lidB.tris;
+  }
+  // interior shell (near LOD, site frame): court slab, ceilings, perimeter, lobby, cores
+  const SK = createInterior({ baseY: HY, meshOnly: true, materials: IM, name: ID + '-shell' });
+  shellPlan(SK); const sk = SK.finish();
+  near.add(SK.group);
   const { root } = lodRoot(ID, near, far, C, FAR, always);
-  const group = new Group(); group.name = ID; group.add(root);
+  const siteG = new Group(); siteG.name = ID + '-site'; siteG.position.y = B; siteG.add(root);
+  const group = new Group(); group.name = ID; group.add(siteG);
   const gradeTrees = [[138.5, 321.2, 'maple', 0.8], [90.5, 325.5, 'oak', 0.9], [100.5, 326, 'linden', 0.8], [140, 337, 'pear', 0.6], [133, 339, 'linden', 0.7], [78, 312, 'oak', 0.8], [82, 300.5, 'maple', 0.7], [115.4, 340.2, 'pear', 0.55], [144.5, 330, 'maple', 0.75], [76, 316.5, 'oak', 0.85], [71.5, 304.5, 'linden', 0.8], [146.5, 318.5, 'maple', 0.7]];
   const wellTrees = [[111.0, 335.0, 'spruce', 0.9, YF + 0.5], [104.6, 338.6, 'maple', 0.65, YF + 0.5], [125.6, 338.4, 'linden', 0.65, YF + 0.5], [93.5, 339.6, 'pear', 0.6, YF + 0.28], [80, 339.4, 'pear', 0.55, YF + 0.28], [86.5, 333.4, 'pear', 0.45, YT]];
   const walkPts = [...gradeTrees.map(([x, z, sp, scale]) => ({ x, z, y: 0, sp, scale })), ...wellTrees.filter((t) => t[2] !== 'spruce').map(([x, z, sp, scale, y]) => ({ x, z, y, sp, scale }))];
   const firPts = wellTrees.filter((t) => t[2] === 'spruce').map(([x, z, , s, y]) => ({ x, z, y, h: 13.5 * s, r: 2.7 * s }));
   const trees = buildWalkTrees({ trees: walkPts });
-  group.add(trees);
+  siteG.add(trees);
   // the well spruce is a stacked-cone conifer (the shared walk-tree spruce reads as a flat teal cutout)
-  const firs = conifers(firPts); firs.traverse((o) => { if (o.isMesh) o.renderOrder = -2; });
-  group.add(firs);
-  // trees are drawn with the garden (before the lid) so the sunken trunks and lower crowns are not cut at grade
+  const firs = conifers(firPts); if (!sunk) firs.traverse((o) => { if (o.isMesh) o.renderOrder = -2; });
+  siteG.add(firs);
+  // flat-terrain fallback: trees are drawn with the garden (before the lid) so the sunken trunks and lower crowns are not cut at grade
   const pump = new Mesh(new BoxGeometry(0.01, 0.01, 0.01), new MeshBasicMaterial({ colorWrite: false, depthWrite: false })); pump.frustumCulled = false; pump.position.set(C[0], 0, C[1]);
-  pump.onBeforeRender = (r, sc, camera) => { if (camera.isPerspectiveCamera) trees.update?.(camera); trees.traverse((o) => { if (o.isMesh) o.renderOrder = -2; }); };
-  group.add(pump);
-  const stats = {
-    tris: near.userData.tris + wellG.userData.tris + always.userData.tris + lidB.tris + firs.userData.tris, draws: near.userData.draws + wellG.userData.draws + always.userData.draws + 3,
-    trisFar: far.userData.tris + always.userData.tris, drawsFar: far.userData.draws + always.userData.draws, trees: gradeTrees.length + wellTrees.length,
+  pump.onBeforeRender = (r, sc, camera) => { if (camera.isPerspectiveCamera) trees.update?.(camera); if (!sunk) trees.traverse((o) => { if (o.isMesh) o.renderOrder = -2; }); };
+  siteG.add(pump);
+  // colliders, interior boxes, lights, nav corridors: one dry pass of both plans in world y
+  const DK = createInterior({ baseY: B + HY, dry: true });
+  shellPlan(DK); contentPlan(DK);
+  const dk = DK.finish();
+  const ibuild = () => {
+    const K = createInterior({ baseY: B + HY, meshOnly: true, materials: IM, name: ID + '-interior' });
+    contentPlan(K); const { tris } = K.finish(); K.group.userData.tris = tris;
+    return { group: K.group };
   };
-  group.userData.stats = stats;
+  const wy = (p) => ({ ...p, y: p.y + B });
+  const stats = {
+    tris: near.userData.tris + wellG.userData.tris + always.userData.tris + lidTris + firs.userData.tris + sk.tris, draws: near.userData.draws + wellG.userData.draws + always.userData.draws + SK.group.children.length + 2 + (sunk ? 0 : 1),
+    trisFar: far.userData.tris + always.userData.tris, drawsFar: far.userData.draws + always.userData.draws, trees: gradeTrees.length + wellTrees.length,
+    shellTris: sk.tris, shellDraws: SK.group.children.length, B, sunk,
+  };
+  group.userData.stats = stats; group.userData.B = B;
+  if (typeof console !== 'undefined') console.info('[hicks] base', B.toFixed(2), sunk ? 'hidden sink to ' + (B - 4.45).toFixed(2) : 'no sink (flat terrain)');
   return {
     id: ID,
     replaces: ['way/158307900'],
     footprints: [FP],
     clear: [CLEAR],
     group,
-    solids: [...solids(), ...walkTreeSolids(walkPts), ...coniferSolids(firPts)], // trunk colliders appended
+    terrainAware: true,
+    solids: [...solids(B), ...walkTreeSolids(walkPts.map(wy)), ...coniferSolids(firPts.map(wy)), ...dk.solids], // trunk colliders appended
+    boxes: [...boxes(B), ...dk.boxes],
+    interiorBoxes: dk.interiorBoxes,
+    lights: dk.lights,
+    navOpen: [...dk.navOpen, [119.3, 309.8, 119.3, 315, 2.3], [130, 306.45, 134, 306.45, 2.1]],
+    interior: { anchor: [119, 316], radius: 120, show: 60, entrances: [[119.3, 311.4, B + 1.5], [131.7, 306.45, B + 1.5], [115, 331.4, B - 2.5]], build: ibuild },
     // paving: no grass tufts; R7 adds the sunken garden and east well outlines (+ parapets): grade-level tufts floated over the hole
-    noGrass: [...PAVED, ...walkNoGrass(WALKS.flatMap(([w, pts]) => clipPath(pts, [69.5, 293.2, 147.5, 344.3]).map((p) => [w, p]))), offsetRing(GP, 0.45), offsetRing(SWL, 0.45), rect(73, 328.4, 129.5, 330.7), rect(70.5, 342.45, 109.5, 344.05), rect(121.3, 342.45, 141.0, 344.05)],
+    noGrass: [PAV, ...PAVED, ...walkNoGrass(WALKS.flatMap(([w, pts]) => clipPath(pts, [69.5, 293.2, 147.5, 344.3]).map((p) => [w, p]))), offsetRing(GP, 0.45), offsetRing(SWL, 0.45), rect(73, 328.4, 129.5, 330.7), rect(70.5, 342.45, 109.5, 344.05), rect(121.3, 342.45, 141.0, 344.05)],
     view: { x: 119.3, z: 323.2, yaw: 0 },
     stats,
     groundHoles: [GP, SWL],

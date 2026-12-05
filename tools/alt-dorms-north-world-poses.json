@@ -48,5 +48,14 @@
   "dn-cv-midrise": {"x": 603, "eye": 1.7, "z": 374, "tx": 660, "ty": 10, "tz": 338, "fov": 66},
   "dn-cv-sidest": {"x": 470, "eye": 1.7, "z": 236, "tx": 495, "ty": 6, "tz": 262, "fov": 66},
   "dn-cv-eastapts": {"x": 748, "eye": 1.7, "z": 266, "tx": 778, "ty": 6, "tz": 232, "fov": 66},
-  "dn-cv-downtown-air": {"x": 610, "eye": 75, "z": 470, "tx": 570, "ty": 0, "tz": 300, "fov": 55}
+  "dn-cv-downtown-air": {"x": 610, "eye": 75, "z": 470, "tx": 570, "ty": 0, "tz": 300, "fov": 55},
+  "dn-cv-fowlerw": {"x": 498, "eye": 1.7, "z": -84, "tx": 462, "ty": 5, "tz": -106, "fov": 66},
+  "dn-cv-fowlere": {"x": 596, "eye": 1.7, "z": -33, "tx": 628, "ty": 7, "tz": -58, "fov": 66},
+  "dn-cv-fowlermid": {"x": 530, "eye": 1.7, "z": -33, "tx": 572, "ty": 5, "tz": -58, "fov": 66},
+  "dn-cv-vinest": {"x": 499, "eye": 1.7, "z": 26, "tx": 474, "ty": 4, "tz": -2, "fov": 66},
+  "dn-cv-diag": {"x": 384, "eye": 1.7, "z": 30, "tx": 410, "ty": 6, "tz": 0, "fov": 66},
+  "dn-cv-fowlers": {"x": 628, "eye": 1.7, "z": -32, "tx": 645, "ty": 3, "tz": -4, "fov": 66},
+  "dn-cv-chevron": {"x": 420, "eye": 1.7, "z": 40, "tx": 388, "ty": 5, "tz": 63, "fov": 66},
+  "dn-cv-hivines": {"x": 556, "eye": 1.7, "z": 66, "tx": 562, "ty": 5, "tz": 92, "fov": 66},
+  "dn-cv-northapts-air": {"x": 520, "eye": 80, "z": 150, "tx": 520, "ty": 0, "tz": -30, "fov": 60}
 }

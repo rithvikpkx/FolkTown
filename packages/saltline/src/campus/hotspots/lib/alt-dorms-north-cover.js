@@ -15,8 +15,10 @@ import { BoxGeometry, Group, Mesh, MeshBasicMaterial } from 'three';
 import { buildWalkTrees } from '../../env/trees.js';
 import { std, fillPoly } from './common.js';
 import { kit, pbr, farTex, FORCE_FAR } from './g5-farwest-kit.js';
-import { siteMats, membraneMat, brickTex, terrainOf, drapeRibbon, campusLamp, car, carPaint, shrubLine, canvasTex, rng } from './alt-dorms-north-kit.js';
+import { siteMats, membraneMat, brickTex, terrainOf, drapeRibbon, drapePoly, campusLamp, car, carPaint, shrubLine, canvasTex, rng } from './alt-dorms-north-kit.js';
 import DATA from '../data/alt-dorms-north-cover.json';
+// hardscape cells per module (tools/alt-dorms-north-pave.py): r [[x0, z0, x1, z1, 0 concrete | 1 asphalt]], lamps, trees
+import PAVE from '../data/alt-dorms-north-pave.json';
 
 export { DATA };
 // ---------- plan helpers ----------
@@ -354,7 +356,10 @@ export function coverModule(cfg) {
   for (const p of plans) { let cl = CL.find((c) => Math.hypot(c.c[0] - p.c[0], c.c[1] - p.c[1]) < (cfg.clusterR ?? 110)); if (!cl) { cl = { c: p.c.slice(), list: [] }; CL.push(cl); } cl.list.push(p); }
   for (const cl of CL) { cl.c = [cl.list.reduce((a, p) => a + p.c[0], 0) / cl.list.length, cl.list.reduce((a, p) => a + p.c[1], 0) / cl.list.length]; }
   const all = plans.flatMap((p) => p.raw), bb = bboxOf(all), centre = [(bb[0] + bb[2]) / 2, (bb[1] + bb[3]) / 2];
-  const CLEAR = plans.map((p) => outRing(p.ring, 1.2));
+  // cfg.pave: curb-to-face paving and lots from PAVE[ID]; its cells join the clear polygons (no OSM fences, lawn trees,
+  // street-layer walks or grass tufts inside) and get their own lamps and street trees
+  const PV = cfg.pave ? PAVE[ID] : null, PR = PV ? PV.r.map(([x0, z0, x1, z1]) => [[x0, z0], [x1, z0], [x1, z1], [x0, z1]]) : [];
+  const CLEAR = plans.map((p) => outRing(p.ring, 1.2)).concat(PR, PV?.fx ?? []);
   const lod = { defer: true, centre, radius: Math.hypot(bb[2] - bb[0], bb[3] - bb[1]) / 2, replaces: plans.map((p) => p.s.id), clear: CLEAR };
 
   async function build(G = {}, zone = null) {
@@ -407,7 +412,14 @@ export function coverModule(cfg) {
     }
     // site extras (cars, lamps, plazas) in one more batch
     const extra = { c: centre, near: new Group(), far: new Group(), tris: 0, trisFar: 0 };
-    if (cfg.site) { await yieldF(); cfg.site({ K, B, R, hW, inAnyClear, nearest, trees, car: (x, z, yaw) => { if (!inAnyClear(x, z)) car(B, x, hW(x, z) + 0.02, z, yaw, carPaint(B, R)); }, lamp: (x, z) => { if (!inAnyClear(x, z)) campusLamp(B, x, hW(x, z), z); } }); flush(extra); root.add(extra.near); }
+    if (PV) {
+      await yieldF();
+      PV.r.forEach(([x0, z0, x1, z1, m], i) => drapePoly(m ? B.asph : B.conc, PR[i], hW, 0, m ? 0.03 : 0.045, m ? 0.12 : 0.25, 3.5));
+      for (const [x, z] of PV.lamps) campusLamp(B, x, hW(x, z), z);
+      PV.trees.forEach(([x, z], i) => trees.push([x, z, i % 3 ? 'pear' : 'linden', 0.55 + ((i * 37) % 10) * 0.03]));
+    }
+    if (cfg.site) { await yieldF(); cfg.site({ K, B, R, hW, inAnyClear, nearest, trees, car: (x, z, yaw) => { if (!inAnyClear(x, z)) car(B, x, hW(x, z) + 0.02, z, yaw, carPaint(B, R)); }, lamp: (x, z) => { if (!inAnyClear(x, z)) campusLamp(B, x, hW(x, z), z); } }); }
+    if (cfg.site || PV) { flush(extra); root.add(extra.near); }
     const tg = trees.length ? buildWalkTrees({ trees: trees.map(([x, z, sp, scale]) => ({ x, z, y: hW(x, z), sp, scale })) }) : null;
     if (tg) { tg.name = 'props'; root.add(tg); }
     const pump = new Mesh(new BoxGeometry(0.01, 0.01, 0.01), new MeshBasicMaterial({ colorWrite: false, depthWrite: false })); pump.frustumCulled = false;
@@ -419,7 +431,7 @@ export function coverModule(cfg) {
     root.add(pump);
     const tris = clusters.reduce((s, c) => s + c.tris, 0) + extra.tris, trisFar = clusters.reduce((s, c) => s + c.trisFar, 0);
     return {
-      id: ID, group: root, solids, boxes: [], terrainAware: true, view: cfg.view, clear: CLEAR, replaces: lod.replaces, update() {},
+      id: ID, group: root, solids, boxes: [], terrainAware: true, view: cfg.view, clear: CLEAR, noGrass: PR, replaces: lod.replaces, update() {},
       stats: { tris, trisFar, draws: clusters.reduce((s, c) => s + c.near.children.length, 0) + extra.near.children.length, drawsFar: clusters.reduce((s, c) => s + c.far.children.length, 0), buildings: plans.length, clusters: clusters.map((c) => [c.list.join(' '), c.tris, c.trisFar, c.near.children.length]), props: extra.tris, per },
     };
   }

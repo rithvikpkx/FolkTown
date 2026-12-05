@@ -558,6 +558,8 @@ Reference photographs are used for comparison only and are not shipped. The sour
   - `reference/alt/statest/sources.txt` and `reference/alt/northrow/sources.txt`: Esri World Imagery aerials, needs-clearance.
 - Coverage batch 3 (West Lafayette village, 17 footprints): no new shipped files. Reference only:
   - `reference/alt/downtown/sources.txt`: Esri World Imagery aerial, needs-clearance.
+- Coverage batch 4 (north apartment row, 10 footprints; downtown hardscape): no new shipped files. The paving reuses the existing `walk/concrete` and `walk/asphalt` textures. Reference only:
+  - `reference/alt/northapts/sources.txt`: Esri World Imagery aerial, needs-clearance.
 
 ### dorms-sw-mall (from `docs/alt/dorms-sw-mall.md`)
 

@@ -294,3 +294,37 @@ Kit changes:
 References are aerial only (`reference/alt/downtown`, Esri, about 100 m crops in the side-by-sides). None of these buildings has a free photo, so the walls are generic choices that match the roof colour and type in the aerial.
 
 Shots: cv-statest, cv-vons, cv-midrise, cv-sidest, cv-eastapts, cv-downtown-air. Hotstats: 119213 tris, 627 far, 73 draws, 22 far.
+
+#### Downtown hardscape (batch 4)
+
+The coordinator noticed that downtown State Street read as lawn: grass strips in front of the shops, wooden post-and-rail fences along the curb, and grassed lots. The fences were OSM barriers. They come from `land.json` and are drawn by `env/ctx-landscape.js` (world's layer), not by the cover kit. That layer skips anything inside a module's clear polygons, so the fix sits entirely in the kit:
+
+- `tools/alt-dorms-north-pave.py` writes `hotspots/data/alt-dorms-north-pave.json` from the zone roads, the colliders and the cover data. The script works on a 1.5 m grid.
+  - A cell is paved when its nearest cover building belongs to the module and lies within that spec's `paveD`. Retail and mid-rise blocks get 40 m. House specs get 0, so their lawns stay.
+  - Paved cells stay clear of every carriageway (OSM width / 2 + 0.35 m) and outside every footprint.
+  - Cells within 3.6 m of a road edge or 3 m of a building face are concrete. The rest are asphalt.
+  - Cells are merged into rectangles (755 for downtown).
+  - The script also places lamps every 26 m and street trees every 13 m along the non-service roads inside the paving. It is needed because the roads layer drops its own furniture inside clear polygons.
+  - It also writes thin clear-only strips around the OSM fences at the curb (31 for downtown). Those fences sit on the road edge, outside the paved cells.
+- `coverModule({ pave: true })` reads that file. It drapes the rectangles (concrete / asphalt), adds them to `clear` and `noGrass`, adds the fence strips to `clear`, and draws the lamps and trees.
+- To regenerate after changing a module's buildings, run `python3 tools/alt-dorms-north-pave.py`. The module list and `paveD` table are at the top of the script.
+- The drape uses 3.5 m cells. At 1.5 m the paving alone cost about 150k tris. Downtown hotstats with paving, lamps and trees: 149131 tris (29918 of them paving and props), 627 far, 77 draws, 22 far. Re-shot pair: cv-statest.
+
+### Batch 4 (`dn-cover-northapts`, between Northwestern Ave and Vine St)
+
+| Building | OSM | Spec | Notes |
+|---|---|---|---|
+| Houses on an L lot | way/860901807 | HOUSE, 2 rects | grey siding and red brick gables |
+| One-storey house | way/860901804 | HOUSE, 2 rects | brown brick, 1 floor, low gable |
+| U-plan apartments | way/970736949 | APT | brown brick with tan panel bays, flat roof (white in the aerial), S entry |
+| Apartments | way/860901802 | APT | red brick, white sash, flat |
+| Hall | way/860901801 | hip, clay tile | tan brick, stone surround entry facing Fowler |
+| Two-storey block | way/860901803 | APT, 2 floors | brick with grey siding jogs. The aerial is newer than the OSM / lidar and shows a large new block here. The footprint and height follow the collider. |
+| Apartments | way/860903232 | APT | grey panels over a brown brick base, rotated plan |
+| Two-storey block | way/970736973 | APT, 2 floors | tan brick |
+| Chevron house block | way/860826641 | HOUSE, hipish roof | tan siding over brick, next to Bailey Hall |
+| Brick house | way/860910542 | `FRAT` | brown brick, hip roof, portico facing the street |
+
+Reference: `reference/alt/northapts` (Esri aerial, x 355–685, z −130..110, 3 px/m). Shots with pairs: cv-fowlerw, cv-fowlermid, cv-fowlere, cv-vinest and cv-diag. I also took in-game poses without pairs (dn-cv-fowlers, dn-cv-chevron, dn-cv-hivines and dn-cv-northapts-air in the poses file) to stay at six pairs per round. Hotstats: 42428 tris, 311 far, 62 draws, 19 far.
+
+With batch 4, every footprint in the dorms-north section of `docs/alt/coverage.md` with z > −140 is covered. The section's z < −140 entries moved to academic-eng.

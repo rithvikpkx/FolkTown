@@ -65,6 +65,10 @@
 //    inside one of the module's interiorBoxes, or within `show` m of their footprint (of `anchor` when there are none), and
 //    hidden otherwise. With `floors` (y0..y1 in the interiorBoxes' frame), a camera inside the building sees only the floor
 //    its eye is on (plus floors flagged `always: true`, e.g. an atrium); from outside every floor is shown.
+//  - Optional `entrances: [[x, z] | [x, z, y], ...]` (doors, glass fronts; y in the interiorBoxes' frame, default the
+//    lowest interiorBox floor + 1.5 m) and `see` (m, default 90): beyond `show`, the interior is also shown while the
+//    camera is within `see` m of an entrance and that entrance (a 4 m sphere) is in the view frustum, so a lobby seen
+//    through its doors from across the street is not empty. Hidden again as soon as no entrance is in view.
 //  - `interior: { group, anchor, show }` with an already-built group (no build) only hands its visibility to the loader.
 //  - The loader sets `interior.owned = true` on the module's object synchronously when it takes the field (postProcess;
 //    not in bake mode or with ?interiors=0, where it leaves interiors alone), so a module's own interior pump can step
@@ -215,7 +219,12 @@ function interiorOf(h, lift, interiorBoxes, centre) {
   for (const b of interiorBoxes) rect = rect ? [Math.min(rect[0], b.min.x), Math.min(rect[1], b.min.z), Math.max(rect[2], b.max.x), Math.max(rect[3], b.max.z)] : [b.min.x, b.min.z, b.max.x, b.max.z];
   if (!anchor) anchor = rect ? [(rect[0] + rect[2]) / 2, (rect[1] + rect[3]) / 2] : [centre.x, centre.z];
   const sh = lift.baseAt(anchor[0], anchor[1]);
+  let y0 = Infinity; for (const b of interiorBoxes) y0 = Math.min(y0, b.min.y);
+  if (!isFinite(y0)) y0 = sh;
+  const entrances = (Array.isArray(i.entrances) ? i.entrances : []).filter((e) => Array.isArray(e) && isFinite(e[0]) && isFinite(e[1]))
+    .map((e) => new Sphere(new Vector3(+e[0], isFinite(e[2]) ? +e[2] + sh : y0 + 1.5, +e[1]), 4));
   return {
+    entrances, see: i.see > 0 ? +i.see : 90,
     anchor, rect: rect || [anchor[0], anchor[1], anchor[0], anchor[1]], radius: i.radius > 0 ? +i.radius : 120, show: i.show > 0 ? +i.show : 40,
     build: typeof i.build === 'function' ? i.build : null, group: i.group && i.group.isObject3D ? i.group : null,
     sh, lift: i.lift === false ? 0 : lift.sprawl ? sh : 0, state: 'pending', floors: [], shown: null,
@@ -253,7 +262,7 @@ function postProcess(G, name, h) {
   const interiorBoxes = (h.interiorBoxes || []).filter((q) => q && q.min && q.max).map((q) => {
     const min = v3(q.min), max = v3(q.max), sh = lift.baseAt((min.x + max.x) / 2, (min.z + max.z) / 2);
     min.y += sh; max.y += sh;
-    return { min, max };
+    return { min, max, key: name }; // key: the module (hifi/index.js re-captures the interior env probe when it changes)
   });
   const lights = (h.lights || []).filter((q) => q && q.isLight);
   for (const lt of lights) if (!lt.parent) h.group.add(lt);
@@ -573,7 +582,7 @@ export function installHotspots(G, root, hot, { physics = true, hide = HIDE, onL
   if (!intOff && param('interiors') === 'eager') { (async () => { for (const l of intList()) await buildInterior(l); })(); }
   intStatus();
   const ibox = (p, b, pad) => p.x >= b.min.x - pad && p.x <= b.max.x + pad && p.z >= b.min.z - pad && p.z <= b.max.z + pad && p.y >= b.min.y - pad && p.y <= b.max.y + pad;
-  const tickInteriors = (p) => {
+  const tickInteriors = (p, fr) => {
     let changed = false;
     if (hot.list.length !== iN) { iN = hot.list.length; iL = intList(); } // (late modules may bring interiors)
     for (const l of iL) {
@@ -590,7 +599,8 @@ export function installHotspots(G, root, hot, { physics = true, hide = HIDE, onL
       let inside = false;
       for (const b of l.interiorBoxes) if (ibox(p, b, 0.5)) { inside = true; break; }
       const r = it.rect, dx = Math.max(r[0] - p.x, 0, p.x - r[2]), dz = Math.max(r[1] - p.z, 0, p.z - r[3]);
-      const show = inside || Math.hypot(dx, dz) < it.show;
+      let show = inside || Math.hypot(dx, dz) < it.show;
+      if (!show && fr) for (const e of it.entrances) if (Math.hypot(p.x - e.center.x, p.z - e.center.z) < it.see && fr.intersectsSphere(e)) { show = true; break; }
       if (show !== it.shown) { it.shown = show; it.group.visible = show; changed = true; }
       if (show && it.floors.length) for (const f of it.floors) { const v = !inside || f.always || (p.y >= f.y0 && p.y < f.y1); if (f.group.visible !== v) f.group.visible = v; }
     }
@@ -663,7 +673,7 @@ export function installHotspots(G, root, hot, { physics = true, hide = HIDE, onL
         if (l.group.visible && l.lights && l.lights.length) lit.push(l.lights);
       }
       for (const b of blocks.values()) if (b.dirty) refreshBlock(b);
-      tickInteriors(p);
+      tickInteriors(p, fr);
       if (lightPool) lightPool.update(p, lit);
       if (pend.length && !busy && ++frame % 15 === 0 && (typeof window === 'undefined' || window.__ready)) {
         const agl = G.terrain && G.terrain.heightAt ? p.y - G.terrain.heightAt(p.x, p.z) : 0;

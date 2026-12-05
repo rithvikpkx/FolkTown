@@ -436,11 +436,12 @@ Per-team asset lists, copied from each team report in `docs/alt/`. Anything mark
 | Stanley Coulter reference photos w01–w15 (not shipped) | `reference/alt/stanley-coulter/sources.txt` | various | needs-clearance |
 | Reference photos (not shipped) | `reference/alt/*/sources.txt` | various (listed above) | CC BY / CC BY-SA / PD; others needs-clearance |
 | Coverage reference photos (not shipped) | `reference/alt/cov-*/sources.txt`, also in `docs/assets.md` | Flickr users, BSA LifeStructures, Ennead | needs-clearance unless listed there |
+| House kit (`alt-academic-core-houses.js`): geometry, colours, shader patterns | generated in code; footprints from OSM, heights from the lidar DSM already in the repo; Esri World Imagery ortho used as reference only (not shipped) | FolkTown / OSM contributors / Esri, Maxar | n/a / ODbL / needs-clearance (reference use only) |
 | Coverage textures | reuse of the textures above (`hifi/academic-core/*`, `hifi/wetherill/brick`, `hifi/hicks/brick`, `hifi/beering/brick`, `hifi/brown/*`); greenhouse glazing is a canvas texture generated in code | as above / FolkTown | as above / n/a |
 
 ### academic-eng (from `docs/alt/academic-eng.md`)
 
-Nothing new is downloaded into the game for these buildings except the statue GLBs. Every other surface reuses textures already in the repo and already recorded by their owners.
+Nothing new is downloaded into the game for these buildings except the statue GLBs and the four ambientCG interior textures below. Every other surface reuses textures already in the repo and already recorded by their owners.
 
 | shipped asset | used by | source | author | licence |
 |---|---|---|---|---|
@@ -449,6 +450,11 @@ Nothing new is downloaded into the game for these buildings except the statue GL
 | `walk/walc/limestone-hifi.jpg`, `brick-hifi.jpg`, `brick-n.jpg`, `roof-tile*.jpg`, `hifi/walc/pavers.jpg` | arms, phys, dsai, me | reused from the WALC module, recorded in its notes | see WALC | see WALC |
 | `walk/concrete-albedo.jpg`, `pavers-albedo.jpg`, `grass-albedo.jpg` | all | reused from the base walk scene, recorded in `docs/assets.md` | see there | see there |
 | procedural canvas textures (far-LOD bay atlases, signs, glass, soffit panels) | all | generated in code | n/a | n/a |
+| `public/campus/hotspots/academic-eng/maple.jpg` (1024², recoloured to pale maple) | lawson interior (fascia, stair, doors, wall panels) | https://ambientcg.com/view?id=Wood063 | ambientCG | CC0 |
+| `public/campus/hotspots/academic-eng/terrazzo.jpg` (1024²) | lawson interior floor | https://ambientcg.com/view?id=Terrazzo013 | ambientCG | CC0 |
+| `public/campus/hotspots/academic-eng/walnut.jpg` (1024²) | cl50 interior (Hall 224 desks) | https://ambientcg.com/view?id=Wood066 | ambientCG | CC0 |
+| `public/campus/hotspots/academic-eng/carpet-blue.jpg` (512²) | lawson / cl50 interior carpet | https://ambientcg.com/view?id=Carpet012 | ambientCG | CC0 |
+| interior canvas textures (acoustic tile grid, pebble carpet pattern, bulletin boards) | lawson interior | generated in code | n/a | n/a |
 
 Reference photographs are not shipped. They are only used for modelling and the side-by-side shots in `docs/alt/shots/academic-eng/`. Each file's URL, author, licence and size is listed in `reference/alt/<id>/sources.txt`:
 
@@ -538,7 +544,7 @@ Geometry and textures for the modules are generated in code (canvas textures); n
 
 ### dorms-north (from `docs/alt/dorms-north.md`)
 
-New shipped file: `public/campus/hifi/dn-signage/atlas.webp`, the storefront sign atlas (2048×1024), made by `tools/alt-dorms-north-signs.py`. The McDonald's pylon cell `mcdsq` reuses the same McDonald's logo listed below, so it adds no new source. Every logo in it is a trademark, so the whole atlas is **needs-clearance** whatever the file licence says. The source PNGs are in `data/raw/alt-dorms-north/sign/` (gitignored), and the same list is in its `meta.json`:
+New shipped file: `public/campus/hifi/dn-signage/atlas.webp`, the storefront sign atlas (2048×1024), made by `tools/alt-dorms-north-signs.py`. Every logo in it is a trademark, so the whole atlas is **needs-clearance** whatever the file licence says. The source PNGs are in `data/raw/alt-dorms-north/sign/` (gitignored), and the same list is in its `meta.json`:
 
 | Cell | Source | File licence |
 |---|---|---|
@@ -1051,6 +1057,13 @@ fl-3943407452.jpg | https://www.flickr.com/photos/25238129@N05/3943407452 | mat2
 14-dugout-interior-rail.jpg | https://www.stadiumjourney.com/stadiums/bittinger-stadium-purdue-boilermakers (image: https://static.wixstatic.com/media/ca8cc2_c602a36406f94b158fb46d37eddab43b~mv2.jpg/v1/fit/w_1280,h_1280,q_85/ca8cc2_c602a36406f94b158fb46d37eddab43b~mv2.jpg) | Marc Viquez (or Stadium Journey staff), Stadium Journey | unknown needs-clearance
 15-concourse-train-car-scoreboard.jpg | https://www.stadiumjourney.com/stadiums/bittinger-stadium-purdue-boilermakers (image: https://static.wixstatic.com/media/ca8cc2_e4941d52ee114c129c96136544c34d01~mv2.jpg/v1/fit/w_1280,h_1280,q_85/ca8cc2_e4941d52ee114c129c96136544c34d01~mv2.jpg) | Marc Viquez (or Stadium Journey staff), Stadium Journey | unknown needs-clearance
 16-indoor-batting-cages.jpg | https://cdfl.com/purdue-university-bittinger-stadium (image: https://images.squarespace-cdn.com/content/v1/5e5d7e27c9d384390620df61/0caa3ed5-2666-45ef-9d33-5bccfb9dc7a6/Bittinger+Resized+6.jpg?format=1500w) | Jeffrey Jacobs Photography for CDFL Architects | unknown needs-clearance
+```
+
+### book-store (2 files, 2 needs-clearance)
+
+```text
+flickr-admissions-4427165647.jpg	https://www.flickr.com/photos/40960234@N02/4427165647 (image https://live.staticflickr.com/4035/4427165647_6df726bc4e_c.jpg)	Purdue Admissions (Flickr)	unknown, all rights reserved per search (needs-clearance)
+aerial-esri.jpg	Esri World Imagery (Esri, Maxar, Earthstar Geographics) via reference/alt/tools/aerial.py	Esri	reference only (needs-clearance)
 ```
 
 ### brown (6 files, 4 needs-clearance)
@@ -1761,6 +1774,13 @@ ps-mackey-p23.jpg | https://purduesports.com/facilities/mackey-arena | Purdue At
 ps-mackey-p24.jpg | https://purduesports.com/facilities/mackey-arena | Purdue Athletics | needs-clearance
 ```
 
+### marriott (2 files, 2 needs-clearance)
+
+```text
+cso-08-exterior.jpg	https://www.csoinc.net/projects/marriott-hall/ (image https://www.csoinc.net/wp-content/uploads/2026/02/08_Marriott_Hall.jpg)	CSO Architects	unknown (needs-clearance)
+aerial-esri.jpg	Esri World Imagery (Esri, Maxar, Earthstar Geographics) via reference/alt/tools/aerial.py	Esri	reference only (needs-clearance)
+```
+
 ### math (16 files, 10 needs-clearance)
 
 ```text
@@ -2271,6 +2291,13 @@ Already in the repo, reused for comparison:
 09.jpg	https://commons.wikimedia.org/wiki/File:UniversityHall.JPG	unknown	Public domain	2560x1920
 ```
 
+### univ-church (2 files, 1 needs-clearance)
+
+```text
+University-Church---panoramio.jpg	https://commons.wikimedia.org/wiki/File:University_Church_-_panoramio.jpg	Bohao Zhao	CC BY 3.0
+aerial-esri.jpg	Esri World Imagery (Esri, Maxar, Earthstar Geographics) via reference/alt/tools/aerial.py	Esri	reference only (needs-clearance)
+```
+
 ### wabash-landing (4 files, 1 needs-clearance)
 
 ```text
@@ -2445,3 +2472,5 @@ x03-sunset-daniels-young-2023.jpg | https://www.purdueexponent.org/scenes-from-c
 | Iron-sight overlay (front post with gold dot, rear aperture ring) and weapon skins (Default, Old Gold, Black & Gold) | Rifle ADS and weapon skins, `packages/saltline/src/weapons/sights.js`, `skins.js` | Generated in code | Own work | No |
 
 - Tippecanoe County Courthouse reference photos (team context, `ctx-l-courthouse.js`; reference only, not shipped, no texture taken): https://commons.wikimedia.org/wiki/File:Corte_del_Condado_de_Tippecanoe,_Lafayette,_Indiana,_Estados_Unidos,_2012-10-15,_DD_01.jpg (Diego Delso, CC BY-SA 3.0) and https://commons.wikimedia.org/wiki/File:Tippecanoe_courthouse_7-2004.jpg (Blross, public domain). Both are used in the comparison shot `docs/alt/shots/context/c27-courthouse.jpg`, so credit "Diego Delso, CC BY-SA 3.0, via Wikimedia Commons".
+- Honors College and Residences interior references (team context, `hotspots/honors.js` interior; reference only, no texture taken): `reference/hifi-v2/interiors/honors/honors-web-1..6.jpg`, CSO Architects project photography (licence unknown, needs-clearance). Pointer in `reference/alt/honors/interior/README.md`. Used in comparison shots `docs/alt/shots/context/int-honors-*`.
+- Ford Dining Court interior references (team context, `hotspots/ford-dining.js` interior; reference only, no texture taken): Scholer Corporation portfolio photos 0201-24/33/39/65 from http://www.scholer.com/portfolio/education/colleges_universities/pu_wl/ford_dining.html (licence unknown, needs-clearance). Listed in `reference/alt/ford-dining/interior/sources.txt`. Used in comparison shots `docs/alt/shots/context/int-ford-*`.

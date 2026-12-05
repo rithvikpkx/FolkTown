@@ -248,7 +248,16 @@ export async function buildHifi(G, zone, { walk = false } = {}) {
     if (G.campusProbes) assignProbes([l.group], G.campusProbes.map((p) => p.texture));
   };
   // lazy interiors (hotspots.js header): env probes for the late meshes (lamp/glass patching + compile are the loader's)
-  const onInterior = (l, group) => { if (G.campusProbes) assignProbes([group], G.campusProbes.map((p) => p.texture)); };
+  // Materials flagged userData.interior (interior-kit's palette) take render.js' interior env probe instead (before the
+  // loader's compile: the 256 px probe has the sky env's program key, so no new programs either way).
+  const onInterior = (l, group) => {
+    if (G.campusProbes) assignProbes([group], G.campusProbes.map((p) => p.texture));
+    const env = G.render && G.render.interiorEnv;
+    if (env) group.traverse((o) => { if (!o.isMesh) return; for (const m of Array.isArray(o.material) ? o.material : [o.material]) if (m && m.userData && m.userData.interior === true && 'envMap' in m && m.envMap !== env) { m.envMap = env; m.needsUpdate = true; } });
+    // a probe captured in this module before its meshes existed saw an empty shell: forget it, so pickInterior re-captures
+    const P = G.render && G.render.interiorProbe;
+    if (P && P.key === l.name) P.key = null;
+  };
   installHotspots(G, root, hot, { hide: HIDE, onLate, onInterior, seen: camSeen });
 
   // nav: everything solid + water
@@ -345,7 +354,8 @@ export async function buildHifi(G, zone, { walk = false } = {}) {
   const pickInterior = () => {
     if (hot.list.length !== intN) { intN = hot.list.length; interiors = hot.list.flatMap((l) => l.interiorBoxes || []); }
     if (!interiors.length || !G.camera) return;
-    G.camera.getWorldPosition(camP);
+    // the camera as last rendered (shot / fly overrides move G.camera after level.update), like the hotspot culling
+    if (camSeen.frame > 0) camP.copy(camSeen.position); else G.camera.getWorldPosition(camP);
     const inside = (q) => camP.x > q.min.x && camP.x < q.max.x && camP.z > q.min.z && camP.z < q.max.z && camP.y > q.min.y - 0.5 && camP.y < q.max.y;
     const d2 = (q) => (inside(q) ? -1 : Math.max(q.min.x - camP.x, 0, camP.x - q.max.x) ** 2 + Math.max(q.min.z - camP.z, 0, camP.z - q.max.z) ** 2);
     pickD.fill(Infinity); pickB.fill(null);
@@ -358,7 +368,24 @@ export async function buildHifi(G, zone, { walk = false } = {}) {
     const ib = level.interiorBoxes;
     ib.length = 0;
     for (let i = 0; i < 4; i++) if (pickB[i]) ib.push(pickB[i]);
+    // interior env probe (render.js): re-captured, amortised over ~7 frames, when the camera is inside a box of another
+    // module than the last capture (render.js interiorProbe.key/at: the load-time capture counts), or of the same module but
+    // 20 m or more from it (big buildings); at most every 1.5 s, and never while one is running
+    const R = G.render, b0 = pickB[0];
+    if (b0 && pickD[0] < 0 && R && R.recaptureInteriorProbe && R.interiorEnv && R.interiorProbe && !R.interiorProbe.busy && performance.now() - probeT > 1500) {
+      const P = R.interiorProbe, cx = (b0.min.x + b0.max.x) / 2, cz = (b0.min.z + b0.max.z) / 2;
+      if (b0.key !== P.key || !P.at || Math.hypot(cx - P.at[0], cz - P.at[1]) >= 20) {
+        probeT = performance.now();
+        // a lazy interior still being built would be captured empty (and never again): retry in 0.5 s instead
+        const m = hot.list.find((l) => l.name === b0.key), it = m && m.interior;
+        if (it && (it.state === 'pending' || it.state === 'building')) probeT -= 1000;
+        else R.recaptureInteriorProbe(b0);
+      }
+    }
   };
+  let probeT = 0;
+  const probeOnce = typeof location !== 'undefined' && /[?&]probe=once\b/.test(location.search); // A/B: the load-time capture only
+  if (probeOnce) probeT = Infinity;
   const level = {
     root, campus: data, terrain, hifi: { hot, nav, arena, viewpoints: vp, street, roads, far: farL, massing: massRoot, ms, warm, probes, terrain, collisionFixes: cfix, night: { lamps: lampStats, glass: ngStats } },
     playerStart: { pos: new Vector3(start.x, terrain.heightAt(start.x, start.z), start.z), yaw: start.yaw },

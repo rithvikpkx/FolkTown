@@ -1,0 +1,4 @@
+# Lawson CS interior references (team alt/academic-eng). Reference only; no texture taken.
+local-lawson-commons-atrium.jpg | copied from reference/hifi-v2/interiors/lawson/ (original source not recorded there) | unknown | needs-clearance | CS Commons atrium: maple fascia, stainless columns, blue wavy cove, glazed lab over
+flickr-theresamat-5624898718.jpg | https://www.flickr.com/photos/theresamat/5624898718 (via Openverse) | theresamat | CC BY-ND 2.0 | Commons interior: yellow-maple wall, round cafe table, curtain wall to the SE
+flickr-theresamat-5624311123.jpg | https://www.flickr.com/photos/theresamat/5624311123 (via Openverse) | theresamat | CC BY-ND 2.0 | SE entrance from outside: glazed double doors, steps and ramp, limestone pavilion

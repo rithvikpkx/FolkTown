@@ -234,6 +234,35 @@ facades for A/B).
   block's house style. LiDAR predates all five except Dauch, so heights come from storey counts.
   Dauch's north street trees were thinned to two pears so the facade shows.
 
+## Chauncey buildings batch 2 (READY 8)
+
+* Kit additions in `ctx-apt-kit.js`:
+  * pitched roofs: `roof: { pitch, mat: 'shingle', gable, over }` on 4-point rings (shingle helper
+    on `shingleTex`);
+  * `pod.store` may be a function of the face, so storefronts go on the street faces only;
+  * `curtain.y0`: curtain glass from y0 up, punched (arched) windows below.
+* Dauch fix: the NW block of the Wood St face and the whole west face now carry full-height
+  curtain-wall bays above the ground floor (y0 4.75 m), with the arched ground windows kept, as
+  in the photo.
+* Modules (non-deferred, collider replaced by id):
+
+| Module | Building | Replaces | Design | Tris | Draws |
+|---|---|---|---|---|---|
+| `ctx-b-state-st-towers.js` | State Street Towers | way/116427251 | 22.3 m, red brick, precast bands, 4.5 m retail podium on River Rd and the north face, lobby on the north | 17.5k | 17 |
+| `ctx-b-univ-terrace.js` | University Terrace | way/301931864 | 4 storeys, tan brick, stacked balconies | 8.4k | 14 |
+| `ctx-b-crossing.js` | Crossing at Chauncey Hill | way/886359912 | 14.3 m, red-brick base, grey, white and charcoal panels, balconies on Chauncey | 7.6k | 16 |
+| `ctx-b-arches.js` | The Arches | way/886359913 | 2 storeys, red brick, arched ground windows | 4.8k | 11 |
+| `ctx-b-arches-2.js` | The Arches II | way/886359914 | 3 storeys, arched top floor, stone bands, entrance on Salisbury | 6.0k | 12 |
+| `ctx-b-riverbend.js` | Riverbend | way/283273591 | gable roof (eave 8.6 m, rise 2.5 m), 16 townhouse doors on River Rd | 9.2k | 10 |
+
+* Colliders: the six massing boxes are replaced by the mass rings. No new solids outside the old
+  polys. The bake is stale (terrain flattened under the new modules); not baked.
+* Shots `c7-dauch-glass` (photo | game), `c8-state-st-towers`, `c9-univ-terrace`, `c10-crossing`,
+  `c11-arches`, `c12-riverbend` (game only).
+* Gaps: no usable photos of the six new buildings (web and Commons searches came up empty), so the
+  walls follow listings and the block's house style. Crossing's LiDAR predates it, so its height
+  comes from the storey count. Riverbend's roof form is assumed.
+
 ## Look rounds
 
 * Round 1: grey boxes replaced; palette too uniform. Round 2: NE houses read well, hip

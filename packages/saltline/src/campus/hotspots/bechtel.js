@@ -180,13 +180,14 @@ export async function build(G = {}, zone = {}) {
   k.quad(k.b('glassStair'), S, L - 0.55, 0.05, L, H + 0.4, -0.18);
   for (let y = 0.05; y <= H + 0.4; y += 2.2) k.slab('alum', S, L - 0.55, y - 0.04, L, y + 0.04, -0.22, -0.06);
 
-  // Thick canted brushed-silver aluminum cornice fascia frame
+  // Thick brushed-silver aluminium cornice fascia frame: a plumb 1.1 m band standing 0.45 m proud of the glass (photos: a flat
+  // "picture frame" edge, not a canted one; the old 0.6 m outward cant read as a mansard from the street)
   const fascia = (f, s0, s1, ext = [0, 0]) => {
-    const B = k.b('fasc'), P = f.P, a = s0 - ext[0], b = s1 + ext[1];
-    B.q(P(a, H, 0.32), P(b, H, 0.32), P(b, HF, 0.92), P(a, HF, 0.92)); // canted front
-    B.q(P(a, HF, 0.92), P(b, HF, 0.92), P(b, HF, -0.4), P(a, HF, -0.4)); // cap
-    B.q(P(a, H, -0.05), P(b, H, -0.05), P(b, H, 0.32), P(a, H, 0.32)); // soffit
-    for (const s of [a, b]) B.q(P(s, H, -0.05), P(s, H, 0.32), P(s, HF, 0.92), P(s, HF, -0.4));
+    const B = k.b('fasc'), P = f.P, a = s0 - ext[0], b = s1 + ext[1], o = 0.45;
+    B.q(P(a, H, o), P(b, H, o), P(b, HF, o), P(a, HF, o)); // plumb front
+    B.q(P(a, HF, o), P(b, HF, o), P(b, HF, -0.4), P(a, HF, -0.4)); // cap
+    B.q(P(a, H, -0.05), P(b, H, -0.05), P(b, H, o), P(a, H, o)); // soffit
+    for (const s of [a, b]) B.q(P(s, H, -0.05), P(s, H, o), P(s, HF, o), P(s, HF, -0.4));
   };
   fascia(S, -0.75, L - 0.55, [0, 0]);
 

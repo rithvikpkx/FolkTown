@@ -30,7 +30,7 @@ const P = {
 // roof frame: heights of the parallelogram corners (top of the slab) and slab thickness
 // the bands run flat just above the parapet and kick up over the last ~RK m to each tip (photos: steep red soffit triangle over the atrium)
 const HM = 34.0, HG = 29.0, HB = 19.2, RK = 28, SLAB = 0.6, BANDW = 4.5, CUT_M = 10, CUT_G = 5, ATR_TOP = 16.6; // atrium glass stops at ATR_TOP (photos: level with the wing cornice) under a light cap band to the bar top; the "A" hole opens above it
-const STATUE_AT = { x: -150.1, z: -429.4, yaw: -1.92 };
+const STATUE_AT = { x: -150.1, z: -429.4, yaw: -2.46 }; // in front of the atrium glass by the wing corner, facing out square to the wing's Kirk face (photos add7fe, dadc9b)
 
 const sub = (a, b) => [a[0] - b[0], a[1] - b[1]];
 const at = (a, b, t) => { const d = sub(b, a), l = Math.hypot(d[0], d[1]); return [a[0] + (d[0] / l) * t, a[1] + (d[1] / l) * t]; };
@@ -96,16 +96,17 @@ function soffitTex() { // underside: smooth maroon panels 3 x 1.5 m with dark jo
     g.fillStyle = 'rgba(25,6,3,.75)'; for (let r = 0; r <= 4; r++) g.fillRect(0, r * 128 - 3, w, 6); for (let c = 0; c <= 2; c++) g.fillRect(c * 256 - 3, 0, 6, h);
   });
 }
-function kirkTex() { // Kirk Plaza: multicolour clay pavers 0.2 x 0.1 m, running bond, tile 4 x 4 m
+function kirkTex() { // Kirk Plaza: light-grey poured concrete slabs ~1.33 m square with thin sawn joints (photos add7fe, 764715), tile 4 x 4 m
   return canvasTex(1024, 1024, (g, w, h) => {
-    const R = rng(69); g.fillStyle = '#8d8274'; g.fillRect(0, 0, w, h);
-    const cols = [[138, 62, 48], [118, 52, 44], [78, 70, 68], [96, 86, 82], [168, 132, 104], [112, 76, 58], [150, 100, 84], [64, 58, 58]];
-    const bw = w / 20, bh = h / 40;
-    for (let r = 0; r < 40; r++) for (let k = -1; k < 21; k++) {
-      const x = k * bw + (r % 2 ? bw / 2 : 0), c = cols[(R() * cols.length) | 0], q = 0.85 + R() * 0.3;
-      g.fillStyle = `rgb(${(c[0] * q) | 0},${(c[1] * q) | 0},${(c[2] * q) | 0})`; g.fillRect(x + 1.5, r * bh + 1.5, bw - 3, bh - 3);
-      g.fillStyle = 'rgba(0,0,0,.10)'; g.fillRect(x + 1.5, r * bh + bh - 4, bw - 3, 2.5);
+    const R = rng(69); g.fillStyle = '#a9a9a5'; g.fillRect(0, 0, w, h);
+    const n = 3, sw = w / n;
+    for (let r = 0; r < n; r++) for (let k = 0; k < n; k++) { // per-slab tone, a soft cure mottle
+      const q = 0.95 + R() * 0.08; g.fillStyle = `rgb(${(182 * q) | 0},${(182 * q) | 0},${(178 * q) | 0})`; g.fillRect(k * sw, r * sw, sw, sw);
+      for (let i = 0; i < 40; i++) { const v = R(); g.fillStyle = `rgba(${v < 0.5 ? '60,60,58' : '235,235,230'},.035)`; const rr = 10 + R() * 50; g.beginPath(); g.arc(k * sw + R() * sw, r * sw + R() * sw, rr, 0, Math.PI * 2); g.fill(); }
     }
+    for (let i = 0; i < 9000; i++) { const v = R(); g.fillStyle = `rgba(${v < 0.5 ? '70,70,68' : '225,225,220'},.10)`; g.fillRect(R() * w, R() * h, 1.5, 1.5); } // aggregate speckle
+    g.fillStyle = 'rgba(55,55,54,.6)'; for (let k = 0; k <= n; k++) { g.fillRect(k * sw - 1.5, 0, 3, h); g.fillRect(0, k * sw - 1.5, w, 3); }
+    g.fillStyle = 'rgba(55,55,54,.35)'; g.save(); g.beginPath(); g.moveTo(0, h); g.lineTo(w, 0); g.lineWidth = 2.5; g.strokeStyle = 'rgba(55,55,54,.4)'; g.stroke(); g.restore(); // one diagonal control joint per tile (photo add7fe)
   });
 }
 function mulchTex() { return canvasTex(256, 256, (g) => { const R = rng(5); g.fillStyle = '#4a3326'; g.fillRect(0, 0, 256, 256); for (let i = 0; i < 1600; i++) { const v = R(); g.fillStyle = `rgb(${(60 + v * 50) | 0},${(40 + v * 30) | 0},${(28 + v * 20) | 0})`; g.fillRect(R() * 256, R() * 256, 2 + R() * 6, 1 + R() * 2); } }); }
@@ -183,13 +184,14 @@ export async function build(G, zone) {
     red: std({ color: 0xb4432c, roughness: 0.55, metalness: 0.2 }), // red-orange planes inside the "A" holes
     roof: std({ color: 0x9c9a94, roughness: 0.95 }),
     mech: std({ color: 0xa7abae, roughness: 0.6, metalness: 0.3 }),
-    sign: std({ map: sign.t, emissiveMap: sign.t, emissive: 0x5c5c5c, transparent: true, alphaTest: 0.35, roughness: 0.3, metalness: 0.7, ...POFF }), // faint self-light so the brushed letters still read on the shaded face
+    sign: std({ map: sign.t, emissiveMap: sign.t, emissive: 0x8c8c8c, transparent: true, alphaTest: 0.35, roughness: 0.3, metalness: 0.7, ...POFF }), // faint self-light so the brushed letters still read on the shaded face
     kirk: std({ map: kirkTex(), roughness: 0.9, ...POFF }),
     pav: std({ map: tex('hifi/walc/pavers.jpg'), roughness: 0.9, ...POFF }),
     conc: std({ map: tex('walk/concrete-albedo.jpg'), roughness: 0.95, ...POFF }),
     mulch: std({ map: mulchTex(), roughness: 1, ...POFF }),
     boot: std({ map: bootTex(), transparent: true, alphaTest: 0.3, roughness: 0.95, polygonOffset: true, polygonOffsetFactor: -4, polygonOffsetUnits: -4 }),
     dkwall: std({ color: 0x3a3936, roughness: 0.8 }), // dark low planter walls (courtyard)
+    gran: std({ color: 0x5a5b5c, roughness: 0.55, ...POFF }), // dark granite trajectory band
     shrub: std({ color: 0x4d6b2e, roughness: 0.9 }),
     grass: std({ color: 0x9c9a62, roughness: 0.95 }), // ornamental grasses
     black: std({ color: 0x1c1d1f, roughness: 0.5, metalness: 0.5 }),
@@ -347,7 +349,7 @@ export async function build(G, zone) {
     }
     // a door bay is a 2-storey glazed bay whose bottom 3 m is the entrance (doors + transom), the sill dropped to the ground
     const dh = doors.map((c) => [c - 1.4, 0, c + 1.4, 0.8]);
-    wall(f, s0, s1, 0, 9.8, [...holes, ...dh], [[0, 0.6], [4.6, 4.9]]);
+    wall(f, s0, s1, 0, 9.8, [...holes, ...dh], o.bands ?? [[0, 0.6], [4.6, 4.9]]);
     for (const h of wins) punch(f, h[0], h[1], h[2], h[3]);
     for (const c of talls) {
       if (doors.includes(c)) {
@@ -431,7 +433,7 @@ export async function build(G, zone) {
   fw.forEach((f, i) => {
     const a = WCHAIN[i], b = WCHAIN[i + 1];
     let o = {};
-    if (a === P.O) o = { pat: ['-', '-', 'u', 't'] }; // Kirk Plaza face: sign, one upper window, tall glazed bay at the P corner
+    if (a === P.O) o = { pat: ['-', '-', 'u', 't'], bands: [[0, 0.6], [1.0, 1.25]] }; // Kirk Plaza face: sign, one upper window, tall glazed bay at the P corner; stone band at sill height, none at 4.6 m (photo add7fe)
     else if (a === P.S) o = { pat: ['w', 'd', 'w', 'w', 't', 'w', 'w'] }; // west face: entrance near S (OSM steps)
     else if (a === P.X) o = { pat: ['w', 't', 'w', 'w'] };
     else if (a === P.U || a === P.W) o = { pat: ['t', 'w', 'w', 't'] };
@@ -502,14 +504,10 @@ export async function build(G, zone) {
   // ---------------------------------------------------------------- site (local y: 0 = flattened grade)
   const KIRK = [[-146.6, -433.0], [-161, -433.0], [-166.5, -425.5], [-163.5, -414.5], [-158.8, -409.7], [-146.9, -419.3]];
   fillPoly(B.kirk, KIRK, 0.03, 0.25);
-  { // the statue sits on a pad of large grey concrete slabs (statue photos), not on the clay pavers
-    const c = Math.cos(STATUE_AT.yaw), s = Math.sin(STATUE_AT.yaw), q = (x, z) => [STATUE_AT.x + x * c + z * s, 0.034, STATUE_AT.z - x * s + z * c];
-    B.conc.q(q(-3.4, -2.4), q(-3.4, 2.6), q(3.4, 2.6), q(3.4, -2.4), 0.5, 0.5);
-  }
-  { // flush light-stone ellipse ("trajectory") in the pavers
+  { // flush dark-granite ellipse ("trajectory", incised lettering) in the slabs (photo add7fe)
     const cx = -154, cz = -426, a = 7.5, b = 3.5, th = Math.PI / 4, n = 56, ring = (r) => Array.from({ length: n + 1 }, (_, i) => { const q = (i / n) * Math.PI * 2, x = Math.cos(q) * (a + r), z = Math.sin(q) * (b + r); return [cx + x * Math.cos(th) - z * Math.sin(th), cz + x * Math.sin(th) + z * Math.cos(th)]; });
     const r0 = ring(-0.18), r1 = ring(0.18);
-    for (let i = 0; i < n; i++) B.stone.q([r0[i][0], 0.036, r0[i][1]], [r1[i][0], 0.036, r1[i][1]], [r1[i + 1][0], 0.036, r1[i + 1][1]], [r0[i + 1][0], 0.036, r0[i + 1][1]], 0.5, 0.5);
+    for (let i = 0; i < n; i++) B.gran.q([r0[i][0], 0.036, r0[i][1]], [r1[i][0], 0.036, r1[i][1]], [r1[i + 1][0], 0.036, r1[i + 1][1]], [r0[i + 1][0], 0.036, r0[i + 1][1]], 0.5, 0.5);
   }
   // walk from the plaza to the sidewalk with a trail of boot prints
   const WALK = [[-146.5, -433.6], [-154, -440.2]];
@@ -518,15 +516,18 @@ export async function build(G, zone) {
     for (let i = 0; i < 18; i++) { const t = 0.5 + i * 0.55, sd = i % 2 ? 0.13 : -0.13, c = [b[0] + u[0] * t + n[0] * sd, b[1] + u[1] * t + n[1] * sd], hw = 0.07, hl = 0.165;
       const p = (x, y) => [c[0] + n[0] * x + u[0] * y, 0.04, c[1] + n[1] * x + u[1] * y];
       B.boot.q(p(-hw, -hl), p(hw, -hl), p(hw, hl), p(-hw, hl), 1, 1, [[0, 0], [1, 0], [1, 1], [0, 1]]); } }
-  // raised cast-stone planter with grasses along the wing's Kirk Plaza face, black benches + trash can in front
-  const fOP = fw[0];
-  { const s0 = 0.8, s1 = fOP.L - 0.6, o0 = 0.15, o1 = 2.45, h = 0.5, t = 0.22;
+  // raised cast-stone planter with shrubs under the sign on the wing's Kirk Plaza face; slabs run to the wall by the atrium corner,
+  // lawn with ornamental grasses toward the P corner (photo add7fe); trash can by the atrium doors
+  const fOP = fw[0], PL0 = 2.2, PL1 = 9.6;
+  B.kirk.q(fOP.P(-0.2, 0.03, 0), fOP.P(PL0, 0.03, 0), fOP.P(PL0, 0.03, 2.6), fOP.P(-0.2, 0.03, 2.6), 0.25, 0.25);
+  for (let s = PL1 + 0.8; s < fOP.L - 0.6; s += 0.9) for (const o of [0.6, 1.5]) { const r = 0.24 + R() * 0.1; blob(B.grass, fOP.P(s + (R() - 0.5) * 0.4, r * 0.7, o + (R() - 0.5) * 0.3), r, r * 2.0, r, R); }
+  { const s0 = PL0, s1 = PL1, o0 = 0.15, o1 = 2.45, h = 0.5, t = 0.22;
     fBox(B.stone, fOP, s0, s1, o1 - t, o1, 0, h, 0.4); fBox(B.stone, fOP, s0, s1, o0, o0 + t, 0, h, 0.4); fBox(B.stone, fOP, s0, s0 + t, o0, o1, 0, h, 0.4); fBox(B.stone, fOP, s1 - t, s1, o0, o1, 0, h, 0.4);
     B.mulch.q(fOP.P(s0, h - 0.06, o0), fOP.P(s1, h - 0.06, o0), fOP.P(s1, h - 0.06, o1), fOP.P(s0, h - 0.06, o1), 0.3, 0.3);
-    for (let s = s0 + 0.5; s < s1 - 0.3; s += 0.55) for (const o of [0.7, 1.3, 1.9]) { const r = 0.2 + R() * 0.12, p = fOP.P(s + (R() - 0.5) * 0.3, h + r * 0.6, o + (R() - 0.5) * 0.2); blob(R() < 0.7 ? B.grass : B.shrub, p, r, r * 1.6, r, R); }
+    for (let s = s0 + 0.5; s < s1 - 0.3; s += 0.55) for (const o of [0.7, 1.3, 1.9]) { const r = 0.2 + R() * 0.12, p = fOP.P(s + (R() - 0.5) * 0.3, h + r * 0.6, o + (R() - 0.5) * 0.2); blob(R() < 0.15 ? B.grass : B.shrub, p, r * 1.15, r * 1.1, r * 1.15, R); }
     const bench = (s, o) => { fBox(B.black, fOP, s - 1.2, s + 1.2, o - 0.24, o + 0.24, 0.42, 0.47, 1); for (const e of [s - 1.0, s + 1.0]) fBox(B.black, fOP, e - 0.04, e + 0.04, o - 0.2, o + 0.2, 0, 0.42, 1); };
-    bench(4.5, 3.6); bench(9.5, 3.6);
-    const tc = fOP.P(7.0, 0, 3.6); vCyl(B.black, tc[0], tc[2], 0.3, 0, 0.95, 12); vCyl(B.dark, tc[0], tc[2], 0.32, 0.95, 1.05, 12);
+    void bench;
+    const tc = fOP.P(0.9, 0, 1.2); vCyl(B.black, tc[0], tc[2], 0.3, 0, 0.95, 12); vCyl(B.dark, tc[0], tc[2], 0.32, 0.95, 1.05, 12);
   }
   // concrete aprons at the atrium doors and the west entrance
   { const fOL = fb[11], m = fOL.L / 2; B.conc.q(fOL.P(m - 6, 0.028, 0), fOL.P(m + 6, 0.028, 0), fOL.P(m + 6, 0.028, 3.5), fOL.P(m - 6, 0.028, 3.5), 0.25, 0.25); }
@@ -614,7 +615,7 @@ export async function build(G, zone) {
     { poly: BAR, baseY, topY: baseY + BAR_TOP + 0.3 },
     { poly: WRING, baseY, topY: baseY + WING_TOP },
     { poly: SRING, baseY, topY: baseY + WING_TOP },
-    { poly: [fOP.P(0.8, 0, 0.15), fOP.P(fOP.L - 0.6, 0, 0.15), fOP.P(fOP.L - 0.6, 0, 2.45), fOP.P(0.8, 0, 2.45)].map((p) => [p[0], p[2]]), baseY, topY: baseY + 0.5 },
+    { poly: [fOP.P(PL0, 0, 0.15), fOP.P(PL1, 0, 0.15), fOP.P(PL1, 0, 2.45), fOP.P(PL0, 0, 2.45)].map((p) => [p[0], p[2]]), baseY, topY: baseY + 0.5 },
     { poly: [[BOSQ[0], BOSQ[1]], [BOSQ[2], BOSQ[1]], [BOSQ[2], BOSQ[3]], [BOSQ[0], BOSQ[3]]], baseY, topY: baseY + 0.5 },
     ...extraSolids,
   ];
@@ -624,7 +625,7 @@ export async function build(G, zone) {
     [fDC.P(2, 0, 2.2), fDC.P(fDC.L - 2.5, 0, 2.2), fDC.P(fDC.L - 2.5, 0, 6.5), fDC.P(2, 0, 6.5)].map((p) => [p[0], p[2]]),
   ];
   // grass tufts stay off Kirk Plaza pavers and the walk to the sidewalk (`clear` does not mask the near-camera tufts)
-  const noGrass = [KIRK, (() => { const [a, b] = WALK, L = Math.hypot(b[0] - a[0], b[1] - a[1]), n = [-(b[1] - a[1]) / L * 1.5, (b[0] - a[0]) / L * 1.5]; return [[a[0] + n[0], a[1] + n[1]], [b[0] + n[0], b[1] + n[1]], [b[0] - n[0], b[1] - n[1]], [a[0] - n[0], a[1] - n[1]]]; })()];
+  const noGrass = [KIRK, [fOP.P(-0.2, 0, 0), fOP.P(PL1, 0, 0), fOP.P(PL1, 0, 2.6), fOP.P(-0.2, 0, 2.6)].map((p) => [p[0], p[2]]), (() => { const [a, b] = WALK, L = Math.hypot(b[0] - a[0], b[1] - a[1]), n = [-(b[1] - a[1]) / L * 1.5, (b[0] - a[0]) / L * 1.5]; return [[a[0] + n[0], a[1] + n[1]], [b[0] + n[0], b[1] + n[1]], [b[0] - n[0], b[1] - n[1]], [a[0] - n[0], a[1] - n[1]]]; })()];
   const view = { x: -192, z: -462 }; view.yaw = Math.atan2(-(-130 - view.x), -(-420 - view.z));
   void FR; void zone;
   return {

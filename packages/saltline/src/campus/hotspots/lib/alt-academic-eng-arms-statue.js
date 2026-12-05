@@ -23,8 +23,8 @@ import { canvasTex } from './g7-extras-kit.js';
 // left so it overhangs the lower block's +x end by ~0.2 m (the lower block runs ~0.3 m past its -x end), seat at 1.12 m.
 export const ARMS_PLINTH = {
   band: { x: [-1.1, 1.03], y: [-0.6, 0.08], z: [-0.45, 0.38] },
-  lower: { x: [-1.15, 1.08], y: [0.08, 0.82], z: [-0.5, 0.42] },
-  upper: { x: [-0.85, 1.3], y: [0.82, 1.12], z: [-0.4, 0.43] },
+  lower: { x: [-1.15, 1.08], y: [0.08, 0.82], z: [-0.5, 0.47] },
+  upper: { x: [-0.85, 1.3], y: [0.82, 1.12], z: [-0.36, 0.37] },   // front face set back 0.1 m behind the lower block's; the knees (z 0.54) overhang it (photos 764715, add7fe)
   grooves: [0.12, 0.27, 0.48],   // m from the -x (figure's right) end of each block
 };
 
@@ -39,18 +39,19 @@ const hn = (a, b, c = 0) => { const s = Math.sin(a * 127.1 + b * 311.7 + c * 74.
 
 // one limestone block. Front (+z) face carries the drill grooves near the -x end (half-round channels from the top edge down
 // `gLen` metres); the two end faces (+-x) are rough split faces (displaced grid). Vertex colours: soiling toward the ground.
-function block(buf, b, gLen, grooves = ARMS_PLINTH.grooves, r = 0.022) {
+function block(buf, b, gLen, grooves = ARMS_PLINTH.grooves, r = 0.032) {
   const [x0, x1] = b.x, [y0, y1] = b.y, [z0, z1] = b.z;
   const soil = (y) => { const t = Math.min(1, Math.max(0, (y - 0.0) / 0.9)); const k = 0.8 + 0.2 * t; return [k, k * 0.985, k * 0.96]; };
   const Q = (a, bb, c, d, su = 0.6, sv = 0.6) => {
     const ys = [a[1], bb[1], c[1], d[1]], col = soil(ys.reduce((p, q) => p + q, 0) / 4);
     buf.q(a, bb, c, d, su, sv, undefined, col);
   };
-  // top + back + bottom-free
-  Q([x0, y1, z1], [x1, y1, z1], [x1, y1, z0], [x0, y1, z0]);
+  // top (notched open over each channel so the chisel slots read from above) + back
+  const gx = grooves.map((d) => x0 + d), yg = y1 - gLen;
+  Q([x0, y1, z1 - r], [x1, y1, z1 - r], [x1, y1, z0], [x0, y1, z0]);
+  { let xa = x0; for (const c of gx) { Q([xa, y1, z1], [c - r, y1, z1], [c - r, y1, z1 - r], [xa, y1, z1 - r]); xa = c + r; } Q([xa, y1, z1], [x1, y1, z1], [x1, y1, z1 - r], [xa, y1, z1 - r]); }
   Q([x1, y0, z0], [x0, y0, z0], [x0, y1, z0], [x1, y1, z0]);
   // front face split into columns around the grooves
-  const gx = grooves.map((d) => x0 + d), yg = y1 - gLen;
   let xa = x0;
   for (const c of gx) {
     Q([xa, y0, z1], [c - r, y0, z1], [c - r, y1, z1], [xa, y1, z1]);
@@ -60,9 +61,9 @@ function block(buf, b, gLen, grooves = ARMS_PLINTH.grooves, r = 0.022) {
     for (let i = 0; i <= N; i++) {
       const t = Math.PI * (i / N), px = c - Math.cos(t) * r, pz = z1 - Math.sin(t) * r;
       if (pp) {
-        const dk = 0.72 + 0.1 * Math.abs(Math.cos(t));
+        const dk = 0.66 + 0.1 * Math.abs(Math.cos(t));
         buf.q([pp[0], yg, pp[1]], [px, yg, pz], [px, y1, pz], [pp[0], y1, pp[1]], 0.6, 0.6, undefined, [dk, dk * 0.98, dk * 0.95]);
-        buf.tri([pp[0], yg, pp[1]], [c, yg, z1], [px, yg, pz], [0, 0], [0, 0], [0, 0], [0.7, 0.69, 0.66]);   // channel floor (faces up)
+        buf.tri([pp[0], yg, pp[1]], [c, yg, z1], [px, yg, pz], [0, 0], [0, 0], [0, 0], [0.64, 0.63, 0.6]);   // channel floor (faces up)
       }
       pp = [px, pz];
     }
@@ -121,16 +122,16 @@ export async function buildArmstrongStatue(G = {}, { x = 0, z = 0, y = 0, yaw = 
   const near = new Group(), far = new Group(); near.name = 'arms-statue-near'; far.name = 'arms-statue-far';
   group.add(near);
 
-  // the real blocks are smooth sawn cream Indiana limestone: no speckled map, just a cream base with vertex soiling/variation
-  const lime = std({ color: 0xe9dcc2, roughness: 0.88, vertexColors: true, name: 'arms_limestone' });
+  // the real blocks are smooth sawn warm-cream Indiana limestone: no speckled map, just a cream base with vertex soiling/variation
+  const lime = std({ color: 0xe6d3b2, roughness: 0.88, vertexColors: true, name: 'arms_limestone' });
   const steel = std({ color: 0x2c2a27, roughness: 0.6, metalness: 0.35, name: 'arms_plinth_band' });
   const bronze = bronzeMaterial();
   const P = ARMS_PLINTH;
 
   // --- near plinth
   const bl = new Buf(lime, true);
-  block(bl, P.lower, 0.16);
-  block(bl, P.upper, 0.22);
+  block(bl, P.lower, 0.3);
+  block(bl, P.upper, 0.3);
   const bs = new Buf(steel); boxBuf(bs, P.band, undefined, false);
   const mL = bl.mesh(), mS = bs.mesh(); mL.name = 'arms-plinth'; mS.name = 'arms-plinth-band';
   near.add(mL, mS, inscription());

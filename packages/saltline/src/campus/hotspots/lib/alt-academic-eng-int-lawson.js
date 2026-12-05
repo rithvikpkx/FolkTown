@@ -66,7 +66,7 @@ function materials() {
     cork: std({ color: 0xb08d60, roughness: 0.95 }),
     paper: std({ color: 0xe9e6dc, roughness: 0.9 }),
     labg: std({ color: 0x2a3640, roughness: 0.08, metalness: 0.45, emissive: 0x1a232c, envMapIntensity: 1.2 }),
-    light: new MeshStandardMaterial({ name: 'lawson_downlight', color: 0xffffff, emissive: 0xfff3e0, emissiveIntensity: 2.0, roughness: 0.4 }),
+    light: new MeshStandardMaterial({ name: 'lawson_downlight', color: 0xffffff, emissive: 0xfff3e0, emissiveIntensity: 3.2, roughness: 0.4 }),
     cove: new MeshStandardMaterial({ name: 'lawson_cove', color: 0x6ab8ff, emissive: 0x3d9bff, emissiveIntensity: 4.5, roughness: 0.5, side: DoubleSide }),
     gguard: clearArchGlassMaterial({ name: 'lawson_guard_glass', tint: 0x9cb6b4, minAlpha: 0.22, maxAlpha: 0.7 }),
     glass: clearArchGlassMaterial({ name: 'lawson_clear_glass' }),
@@ -133,6 +133,7 @@ export function lawsonInterior(ctx) {
       plan(K, false, ctx);
       const { tris } = K.finish();
       K.group.userData.tris = tris;
+      K.group.traverse((m) => { if (m.isMesh) m.castShadow = false; }); // the shell shades it; interior meshes in the sun cascades only cost draws outside
       interior.built = K.group;
       return { group: K.group };
     },
@@ -233,7 +234,8 @@ function plan(K, dry, ctx) {
     for (let i = 0; i + 1 < curve.length; i++) {
       const a = curve[i], b = curve[i + 1], dx = b[0] - a[0], dz = b[1] - a[1], l = Math.hypot(dx, dz), n = [-dz / l, dx / l]; // +z side
       const sgn = n[1] > 0 ? 1 : -1, nx = n[0] * sgn, nz = n[1] * sgn, w = 2.2, y = CEIL - 0.01, yf = DROP + 0.1;
-      const a2 = [a[0] + nx * w, a[1] + nz * w], b2 = [b[0] + nx * w, b[1] + nz * w];
+      // straight +z offset: the sine's radius of curvature (~1.5 m) is below w, so normal offsets would cross into fans
+      const a2 = [a[0], a[1] + w], b2 = [b[0], b[1] + w];
       P.push(a[0], y, a[1], b[0], y, b[1], b2[0], y, b2[1], a[0], y, a[1], b2[0], y, b2[1], a2[0], y, a2[1]);
       C.push(...blue, ...blue, 0, 0, 0, ...blue, 0, 0, 0, 0, 0, 0);
       // fascia face glow fading downwards (just proud of the fascia, S side)
@@ -251,9 +253,9 @@ function plan(K, dry, ctx) {
     const Lt = B('light'), disc = (x, z, y, r = 0.13) => { for (let i = 0; i < 8; i++) { const a0 = (i / 8) * Math.PI * 2, a1 = ((i + 1) / 8) * Math.PI * 2; Lt.tri([x, y, z], [x + Math.sin(a0) * r, y, z + Math.cos(a0) * r], [x + Math.sin(a1) * r, y, z + Math.cos(a1) * r], [0, 0], [0, 0], [0, 0]); } };
     for (let x = -249.9; x < -234.3; x += 1.7) for (let z = -23.0; z > -43.6; z -= 1.7) { // dense recessed cans (the photo)
       const north = x > CX0 && x < CX1 && z < curveZ(Math.min(x, -234)) - 0.4, south = z > curveZ(Math.min(Math.max(x, CX0), -234)) + 0.6 || x < CX0;
-      if (north) disc(x, z, DROP - 0.006, 0.12); else if (south) disc(x, z, CEIL - 0.006, 0.12);
+      if (north) disc(x, z, DROP - 0.006, 0.15); else if (south) disc(x, z, CEIL - 0.006, 0.15);
     }
-    for (let x = -237.2; x < -234.5; x += 1.7) for (let z = -45.6; z > -56; z -= 1.7) disc(x, z, CEIL - 0.006, 0.12);
+    for (let x = -237.2; x < -234.5; x += 1.7) for (let z = -45.6; z > -56; z -= 1.7) disc(x, z, CEIL - 0.006, 0.15);
     for (let x = -246.9; x < -233.5; x += 2.4) for (let z = -16.6; z > -21.6; z -= 2.4) if (inPoly(x, z, LOBBY_SOF) && inPoly(x + 0.4, z - 0.4, LOBBY_SOF) && inPoly(x - 0.4, z + 0.4, LOBBY_SOF)) disc(x, z, SOF - 0.006, 0.11);
     for (let x = -246.9; x < -234; x += 2.4) disc(x, -24, SOF - 0.006, 0.11);
   }

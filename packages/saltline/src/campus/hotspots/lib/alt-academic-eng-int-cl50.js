@@ -89,9 +89,9 @@ function spaceTex() { // three framed panels, left to right: spiral galaxy, Eart
 function floorTex() { // sealed concrete: faint trowel mottle, canvas = 3 x 3 m (cheap: ~260 soft blobs)
   return canvasTex(256, 256, (g, w, h) => {
     const R = rng(51);
-    g.fillStyle = '#c4c4c4'; g.fillRect(0, 0, w, h);
+    g.fillStyle = '#e2e2e2'; g.fillRect(0, 0, w, h);
     for (let i = 0; i < 260; i++) {
-      const x = R() * w, y = R() * h, r = 8 + R() * 34, l = R() < 0.5 ? 150 : 215;
+      const x = R() * w, y = R() * h, r = 8 + R() * 34, l = R() < 0.5 ? 175 : 245;
       g.fillStyle = `rgba(${l},${l},${l},${0.05 + R() * 0.06})`;
       for (const [ox, oy] of [[0, 0], [w, 0], [-w, 0], [0, h], [0, -h]]) { g.beginPath(); g.ellipse(x + ox, y + oy, r, r * (0.5 + R() * 0.5), R() * 3, 0, Math.PI * 2); g.fill(); }
     }
@@ -111,7 +111,7 @@ function signTex() {
     // hanging signs: charcoal, white text, Purdue gold arrows
     for (const [x0, l, r] of [[0, '\u25C0  STAIRS', 'HALL 224  \u25B2'], [512, 'HALL 224  \u25B2', 'STAIRS  \u25B6']]) {
       g.fillStyle = '#26292e'; g.fillRect(x0, 128, 512, 128); g.fillStyle = '#cfb991'; g.fillRect(x0, 236, 512, 8);
-      txt(l, x0 + 24, 186, 44, '#ffffff', 'left'); txt(r, x0 + 488, 186, 44, '#ffffff', 'right');
+      txt(l, x0 + 22, 186, 34, '#ffffff', 'left'); txt(r, x0 + 490, 186, 34, '#ffffff', 'right');
     }
     g.fillStyle = '#26292e'; g.fillRect(0, 256, 512, 128); g.fillStyle = '#cfb991'; g.fillRect(0, 364, 512, 8);
     txt('\u25B2  EXIT  \u00B7  ROOMS 121\u2013129', 256, 314, 40, '#ffffff');
@@ -130,14 +130,14 @@ function materials() {
   const fl = rep(floorTex(), 1 / 3), sp = spaceTex(), sg = signTex();
   const bm = rep(tex('walk/walc/brick-hifi.jpg'), 1 / 2.438), bn = rep(tex('walk/walc/brick-n.jpg', { srgb: false }), 1 / 2.438);
   return {
-    floor: std({ map: fl, color: 0xaaa497, roughness: 0.24, envMapIntensity: 0.9 }), // concourse + upper lobby: sealed light-taupe concrete
-    hfloor: std({ map: fl, color: 0xc2ad86, roughness: 0.2, envMapIntensity: 1.0 }), // hall: smooth tan sealed concrete (the photo)
+    floor: std({ map: fl, color: 0xd2c6b2, roughness: 0.26, envMapIntensity: 0.5, emissive: 0x16120c }), // concourse + upper lobby: sealed light-taupe concrete
+    hfloor: std({ map: fl, color: 0xcdb48a, roughness: 0.22, envMapIntensity: 0.6, emissive: 0x18130b }), // hall: smooth tan sealed concrete (the photo)
     brick: std({ map: bm, normalMap: bn, color: 0xf2d6c8, roughness: 0.9, emissive: 0x1e140f }),
     sign: std({ map: sg, emissiveMap: sg, emissive: 0xffffff, emissiveIntensity: 0.35, roughness: 0.5 }),
     desk: std({ map: rep(tex('hotspots/academic-eng/walnut.jpg'), 0.9), color: 0x8a5a3e, roughness: 0.42 }),
     cmu: std({ map: rep(cmuTex(), 1 / 0.8), color: 0xf2e9d8, roughness: 0.95, emissive: 0x15120d }),
     plaster: std({ color: 0xf0e4d0, roughness: 0.92, emissive: 0x2c261d }),
-    ceiling: std({ color: 0xf3f2ee, roughness: 0.95, emissive: 0x3a3936 }),
+    ceiling: std({ color: 0xf6f1e8, roughness: 0.95, emissive: 0x4a443a }),
     trim: std({ color: 0xb4ab9b, roughness: 0.8 }),
     walnut: std({ map: rep(tex('hotspots/academic-eng/walnut.jpg'), 0.9), color: 0xc29a7c, roughness: 0.5 }),
     wood: std({ color: 0x4a3324, roughness: 0.55 }),
@@ -191,6 +191,7 @@ export function cl50Interior(ctx) {
       plan(K, false, ctx);
       const { tris } = K.finish();
       K.group.userData.tris = tris;
+      K.group.traverse((m) => { if (m.isMesh) m.castShadow = false; }); // the shell shades it; interior meshes in the sun cascades only cost draws outside
       interior.built = K.group;
       return { group: K.group };
     },

@@ -173,6 +173,7 @@ export function armsInterior(ctx) {
       const cm = new Mesh(lg, K.mat('capsule')); cm.name = 'arms_int_capsule';
       K.group.add(cm);
       K.group.userData.tris = tris + lg.index.count / 3;
+      K.group.traverse((m) => { if (m.isMesh) m.castShadow = false; }); // the shell shades it; interior meshes in the sun cascades only cost draws outside
       interior.built = K.group;
       return { group: K.group };
     },

@@ -465,7 +465,7 @@ Reference photographs are not shipped. They are only used for modelling and the 
 | armory | 6 (+1 excluded: 06 is UW-Madison's Red Gym) | vaxomatic CC BY 2.0, artistmac CC BY-SA 2.0; Purdue newsroom/collections, courthouselover and BoilerMap all rights reserved (list in `reference/hifi/armory/SOURCES.md`) | 4 |
 | hagle | 9 | Browning Day project photos, Purdue Bands, Google Street View stills 2026, Purdue tour (list in `reference/alt/hagle/sources.txt`) | 9 |
 | bechtel | 6 | Purdue tour photo, Google Street View stills 2026 (`reference/alt/bechtel/sources.txt`) | 6 |
-| dp (Discovery Park / west research coverage, `hotspots/dp-*.js`) | 10 | Commons: Naanirok CC BY-SA 4.0 (Jischke). Flickr: David441491 BY-NC-ND 2.0, rexp2 all rights reserved, c.harnish, dcheath8, vaxomatic (licence not checked) (`reference/alt/dp/sources.txt`) | 9 |
+| dp (Discovery Park / west research coverage, `hotspots/dp-*.js`) | 12 | Commons: Naanirok CC BY-SA 4.0 (Jischke). Flickr: David441491 BY-NC-ND 2.0, rexp2, RickM2007, danonbike all rights reserved, c.harnish, dcheath8, vaxomatic (licence not checked) (`reference/alt/dp/sources.txt`) | 9 |
 
 ### airport (from `docs/alt/airport.md`)
 

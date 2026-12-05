@@ -111,6 +111,23 @@ export function hipRoof({ K, B, F, ring }, eave, rise, d, o = {}) {
   for (let i = 0; i < ring.length; i++) { const j = (i + 1) % ring.length; B[o.soffit ?? 'white'].q([out[i][0], y0, out[i][1]], [out[j][0], y0, out[j][1]], [ring[j][0], y0, ring[j][1]], [ring[i][0], y0, ring[i][1]], 1, 1); }
 }
 
+// gabled roof over a 4-point ring (o.ring overrides the spec ring): ridge along the long axis, slopes in o.mat, gable
+// triangles in o.gmat (the wall material). Any other ring falls back to hipRoof.
+export function gableRoof(c, eave, rise, o = {}) {
+  const { K, B, F } = c, r0 = ccw(o.ring ?? c.ring);
+  if (r0.length !== 4) return hipRoof(c, eave, rise, 3, o);
+  const len = (r, i) => Math.hypot(r[(i + 1) % 4][0] - r[i][0], r[(i + 1) % 4][1] - r[i][1]);
+  const s = len(r0, 0) + len(r0, 2) < len(r0, 1) + len(r0, 3) ? 0 : 1, q = [0, 1, 2, 3].map((k) => r0[(k + s) % 4]); // q0q1, q2q3 short
+  const mid = (a, b) => [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2], A = mid(q[0], q[1]), C = mid(q[2], q[3]);
+  const al = Math.hypot(C[0] - A[0], C[1] - A[1]), u = [(C[0] - A[0]) / al, (C[1] - A[1]) / al], w = (len(q, 0) + len(q, 2)) / 4;
+  const ov = o.ov ?? 0.5, m = o.mat ?? 'shingle', g = o.gmat ?? 'white', out = K.offsetRing(q, -ov), y1 = eave + rise, y0 = eave - ov * (rise / w);
+  const A2 = [A[0] - u[0] * ov, y1, A[1] - u[1] * ov], C2 = [C[0] + u[0] * ov, y1, C[1] + u[1] * ov], P = (p, y) => [p[0], y, p[1]];
+  const [gu, gv] = UV[g] ?? [0.5, 0.5];
+  for (const buf of [B[m], F[m]]) { buf.q(A2, C2, P(out[2], y0), P(out[1], y0), 0.5, 0.5); buf.q(C2, A2, P(out[0], y0), P(out[3], y0), 0.5, 0.5); }
+  for (const buf of [B[g], F[g]]) { buf.q(P(A, y1), P(A, y1), P(q[1], eave), P(q[0], eave), gu, gv); buf.q(P(C, y1), P(C, y1), P(q[3], eave), P(q[2], eave), gu, gv); }
+  B[o.soffit ?? 'white'].q(P(out[1], y0), P(out[2], y0), P(q[2], y0), P(q[1], y0), 1, 1); B[o.soffit ?? 'white'].q(P(out[3], y0), P(out[0], y0), P(q[0], y0), P(q[3], y0), 1, 1);
+}
+
 // parametric brick house / fraternity (Tower Acres, south-west rows): front = longest edge (or o.front = [x,z] near the street
 // face), punched white-trim windows, hipped roof over the whole ring (hipRoof), white-columned porch with a walk out front.
 // o: { wall, roof (material key), walls (palette by k), top, rise, porch: false }

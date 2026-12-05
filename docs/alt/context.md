@@ -193,6 +193,9 @@ facades for A/B).
   473, sedge 4,125, shrub 163, meadow 2,049, flower heads 1,281, rock 449. Views 300 to 920 draw
   calls, 1.5 to 2.5M scene triangles, 60 fps. Shared streamed instancing moved to `ctx-kit.js`
   (`Cells`, prefix option); the bog is unchanged.
+* Gap: the creek's far bank still reads as a dark kerb-like face at eye level. With the bank and
+  water meshes hidden the drawn ground there is nearly flat, so `terrain.heightAt` and the drawn
+  ground seem to disagree along the channel; not traced further (priority change).
 * Shots `r8-hort-*.jpg`.
 
 ## Farmland edge and spruce variety (READY 6)

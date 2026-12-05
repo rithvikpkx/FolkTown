@@ -19,9 +19,10 @@ import { std, tex, rng } from './common.js';
 import { clearArchGlassMaterial } from './glass.js';
 import { canvasTex } from './g7-extras-kit.js';
 
-// heights (module ground 0): concourse floor + ceiling, exterior arcade soffit, upper lobby floor + ceiling, stage soffit, hall
+// heights (module ground 0; FL clears the memorial-mall pad, which lifts the terrain 0.28 m over the module base in the
+// west half): concourse floor + ceiling, exterior arcade soffit, upper lobby floor + ceiling, stage soffit, hall
 // ceiling, roof top (cl50.js Y_COP0)
-const FL = 0.12, CC = 3.7, SOFF = 4.0, UP = 4.6, UC = 7.9, SOFT = 7.8, HC = 9.4, TOP = 10.45;
+const FL = 0.34, CC = 3.7, SOFF = 4.0, UP = 4.6, UC = 7.9, SOFT = 7.8, HC = 9.4, TOP = 10.45;
 // radii about the colonnade centre O: ground storefront (cl50.js R - D_GF), its inner face, office front, upper glass
 const RG = 42.4, RI = 42.08, RO = 38.2, RU = 45.2, RUC = 45.15;
 const XWI = -105.0, XEI = -62.5; // inner faces of the exterior side walls (XW -105.3, XE -62.2)
@@ -206,6 +207,7 @@ function plan(K, dry, c) {
       vq(Pl, P(0, -0.32), P(L, -0.32), 3.45, CC); vq(Pl, P(0, -0.32), P(0.05, -0.32), FL, 3.45); vq(Pl, P(L - 0.05, -0.32), P(L, -0.32), FL, 3.45);
       vq(B('glass'), P(0.05, -0.3), P(L - 0.05, -0.3), 2.56, 3.45); // clear transom (the opaque parallax pane is in cl50.js's veil)
       const th = [P(0.05, -0.32), P(L - 0.05, -0.32), P(L - 0.05, 0), P(0.05, 0)]; // threshold at floor level
+      vq(B('floor'), P(0.05, 0), P(L - 0.05, 0), 0, FL); // threshold riser up from the plaza paving
       B('floor').q([th[0][0], FL, th[0][1]], [th[1][0], FL, th[1][1]], [th[2][0], FL, th[2][1]], [th[3][0], FL, th[3][1]], 1, 1, th.map((p) => [p[0], p[1]]));
     }
     K.doubleGlassDoors(P(0.08, -0.2), P(L - 0.08, -0.2), { y0: FL, y1: 2.5, thick: 0.12, frameMat: 'bronze' });

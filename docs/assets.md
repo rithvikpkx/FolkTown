@@ -426,6 +426,8 @@ Per-team asset lists, copied from each team report in `docs/alt/`. Anything mark
 | Knoy Esri ortho `reference/alt/knoy/aerial-esri.jpg` (reference only) | https://services.arcgisonline.com/arcgis/rest/services/World_Imagery/MapServer | Esri, Maxar et al. | needs-clearance (reference use only) |
 | Elliott reference photos (not shipped) `reference/alt/elliott/` | `reference/alt/elliott/sources.txt` | various | needs-clearance unless listed |
 | Hicks / Math / Recitation reference photos (not shipped) | `reference/alt/hicks/sources.txt`, `reference/alt/math/sources.txt`, `reference/alt/recitation/sources.txt` | various | needs-clearance unless listed there |
+| Hicks reading-room floor `hifi/hicks/oak-floor.jpg` | https://polyhaven.com/a/laminate_floor_02 | Poly Haven | CC0 |
+| Hicks booth-chair pattern, carpet (canvas) | generated in code | FolkTown | n/a |
 | Hicks / Math / Recitation textures (`hifi/hicks/*`, `hifi/math/*`, `hifi/recitation/*`) | see `docs/assets.md` (Poly Haven / ambientCG) | Poly Haven, ambientCG | CC0 |
 | Conifers (geometry and canvas needle texture), trunk colliders, noGrass polygons | generated in code | FolkTown | n/a |
 | Recitation door decal (canvas) | generated in code | FolkTown | n/a |

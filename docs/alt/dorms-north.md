@@ -355,3 +355,20 @@ All of them keep `solidParts: true`, so each part gets its own collider solid. A
 Reference: `reference/alt/greek` (Esri aerials, see `sources.txt`). No free photos of these houses were found. The photo half of the pair uses academic-core's kit photo `reference/alt/cov-greek/01-pi-beta-phi-kit.jpg` (Flickr, needs-clearance) as a stand-in for the colonial look. The Esri aerial is newer than OSM and the lidar here: around Fowler Ave and Northwestern it shows building sites and a large new U-plan block, and the Alpha Chi Sigma lot looks cleared. Footprints and heights follow the collider data. Shots with pairs: gk-east (aerial), gk-pkp (kit photo), gk-pdt (aerial), gk-triangle (aerial). Poses: dn-gk-pdt, dn-gk-pkp, dn-gk-shoe, dn-gk-pkt, dn-gk-acs, dn-gk-triangle, dn-gk-east-air.
 
 Hotstats: greek-east 12305 tris, 132 far, 28 draws, 6 far. greek-pdt 10125 tris, 62 far, 13 draws, 3 far. greek-west 7638 tris, 58 far, 14 draws, 3 far. fps at noon, medium: 52 to 60.
+
+### Batch 2 (`dn-cover-greek-grant`, N Grant St)
+
+The eight large houses along N Grant St between Stadium Ave and Northwestern Ave have no names in OSM. They are treated as chapter houses / large residential, using the FRAT variants.
+
+| Building | OSM | Spec | Notes |
+|---|---|---|---|
+| Block west of Grant St | way/301932789 | `FRAT_BLOCK` | brown brick, flat, three floors |
+| House west of Grant St | way/301932790 | `FRAT` | red brick, hip roof |
+| House west of Grant St | way/301932786 | `FRAT_COLONIAL` | rect from the ring, portico on Grant St |
+| Two-storey block | way/301932785 | `FRAT_BLOCK`, 2 floors, tan brick, 2 parts | the white flat roof shows in the aerial |
+| House east of Grant St | way/301932792 | `FRAT_TUDOR`, rise 3.8 | half-timbered upper floor |
+| House east of Grant St | way/301932791 | `FRAT_COLONIAL` | quoins, brown brick |
+| House east of Grant St | way/301932793 | `FRAT`, brown brick | hip roof |
+| Block east of Grant St | way/301932794 | `FRAT_BLOCK`, red brick | flat porch |
+
+Reference: `reference/alt/greek/grant-aerial-esri.jpg`. Pairs: gk-grant-air (aerial), gk-grant-tudor (academic-core's Tudor kit photo, `reference/alt/cov-greek/02-alpha-xi-delta-tudor.jpg`), gk-grant-colonial (colonial kit photo). Poses: dn-gk-grant-w, dn-gk-grant-sw, dn-gk-grant-e, dn-gk-grant-s, dn-gk-grant-air. Hotstats: 27168 tris, 182 far, 34 draws, 10 far. fps 60.

@@ -13,6 +13,7 @@
 //   porches under bays 1 and 10 (Ionic columns, "RECITATION BVILDING" frieze between wreath shields, dentils, low pediment,
 //   attic block); the south porch carries the HELEN B. SCHLEMAN HALL panel. Flanks: 3 narrow bays between 4 brick pilaster strips.
 //   West: flat-topped porch with a stone urn-baluster balcony under the tall round-arched stair window (keystone, tablet).
+import { packPlain } from './lib/alt-academic-core-pack.js';
 import { BoxGeometry, Color, Group, Mesh, MeshBasicMaterial } from 'three';
 import { fillPoly, std, tex } from './lib/common.js';
 import { Kit, T, pbr, flat, glassMat, parallaxGlass, wallEdges, lodRoot, cv, ctex, hasDOM, archHead, fanMuntins, shrubCluster, offsetRing } from './lib/g3-southwest-kit.js';
@@ -465,6 +466,7 @@ export async function build(G, zone) {
   F.box('corn', XWC - 1.95, -0.3, WPZ - 2.1, XWC, BELT1 + 1.0, WPZ + 2.1, { skip: ['bottom'] });
 
   // ================= assemble =================
+  packPlain(K, F, GK);
   const near = K.group(ID + ':near'), far = F.group(ID + ':far'), always = GK.group(ID + ':ground');
   for (const m of always.children) m.castShadow = false;
   const inner = new Group(); inner.name = ID + ':local'; inner.position.set(C0, 0, C1); inner.rotation.y = TH;

@@ -5,7 +5,7 @@
 //    brick block east of it, a three-bay ridge-and-furrow glasshouse to the south-west and a single glass range in the middle.
 //  - way/117396588 flat-roofed three-storey brick block (lidar 12.3 m) facing the service road on its east side.
 // Sources: Esri ortho (.scratch/aer/ag.jpg, reference only) and the lidar; no freely downloadable ground photos were found.
-import { covGroup, rect } from './lib/alt-academic-core-cov.js';
+import { covMerged, rect } from './lib/alt-academic-core-cov.js';
 
 const glassRoof = (ridge, o = {}) => ({ type: 'gable', mat: 'ghRoof', gableMat: 'ghWall', ridge, oh: 0.12, ohEnd: 0.05, fascia: 'frameW', ...o });
 const KNEE = { mat: 'brick', h: 0.75, out: 0.05 };
@@ -66,5 +66,5 @@ const FPRD = {
 };
 
 export async function build() {
-  return covGroup('cov-ag-forestry', [FORS, EEL, FPRD], { x: -40, z: 528, tx: -55, tz: 500 });
+  return covMerged('cov-ag-forestry', [[FORS, EEL, FPRD]], {}, { x: -40, z: 528, tx: -55, tz: 500 }, { loaderLift: true });
 }

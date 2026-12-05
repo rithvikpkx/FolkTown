@@ -8,6 +8,7 @@
 // Roof: membrane deck with a central mechanical penthouse, eight grey air handlers with rows of lab exhaust fans.
 // Frame: x east, z south, y up; y = 0 is the (flat) grade. The site south of z 99 belongs to heavilon-site.js.
 // Measurements: docs/alt/academic-core/brown.md.
+import { packPlain } from './lib/alt-academic-core-pack.js';
 import { Group, Mesh, BoxGeometry, MeshBasicMaterial, InstancedMesh, Matrix4, Quaternion, Euler, Vector3, Color, Float32BufferAttribute } from 'three';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { Kit, pbr, flat, parallaxGlass, offsetRing, lodRoot, cv, ctex, hasDOM, shrubCluster } from './lib/g3-southwest-kit.js';
@@ -460,6 +461,7 @@ export async function build(G = {}, zone) {
   void G; void zone; FARS = []; seed = 11;
   const M = mats();
   const nearK = nearKit(M), farK = farKit(farMats(M));
+  packPlain(nearK, farK, /mulch|walk|light/);
   const near = nearK.group(ID + '-near'), far = farK.group(ID + '-far');
   for (const m of near.children) { m.receiveShadow = true; m.castShadow = !/mulch|walk|light/.test(m.name); }
   const racks = []; for (let x = 127.0; x <= 137.5; x += 0.9) racks.push({ x, z: 68.6, yaw: 0 });

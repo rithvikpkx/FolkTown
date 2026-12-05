@@ -7,6 +7,7 @@
 //    columns in antis, inscription "STANLEY COULTER HALL", 7 steps; upper floor of the centre = 4-light groups between brick piers;
 //  - low (~20 deg) brown-red clay-tile hip roofs with a deep (~1.5 m) dark-brown boxed eave, white cupola on the south roof;
 //  - site: south lawn with the entrance walk, benches, lamps, bike racks, big spruce at the SW; east Interaction Garden plaza.
+import { packPlain } from './lib/alt-academic-core-pack.js';
 import { Group, Mesh, BoxGeometry, MeshBasicMaterial } from 'three';
 import {
   Kit, pbr, flat, parallaxGlass, lodRoot, cv, ctex, hasDOM, shrubCluster, bayTexture, inPoly,
@@ -447,6 +448,7 @@ export async function build(G = {}, zone) {
   void G; void zone;
   const M = mats();
   const nearK = nearKit(M), farK = farKit(M);
+  packPlain(nearK, farK, /paving|mulch/);
   const near = nearK.group(ID + '-near'), far = farK.group(ID + '-far');
   for (const m of near.children) { m.castShadow = !/paving|mulch/.test(m.name); m.receiveShadow = true; }
   for (const m of far.children) m.receiveShadow = true;

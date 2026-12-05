@@ -10,6 +10,7 @@
 //  - main entrance on the EAST: single-storey pavilion with a projecting brick band carrying "KNOY HALL OF TECHNOLOGY" in raised
 //    metal letters over a recessed dark storefront; court with a concrete walk between raised ivy planters (brick walls, concrete caps,
 //    black rails), Japanese maples, dogwoods, a big pine.
+import { packPlain } from './lib/alt-academic-core-pack.js';
 import { Group, Mesh, BoxGeometry, MeshBasicMaterial, DoubleSide, PlaneGeometry } from 'three';
 import {
   Kit, pbr, flat, parallaxGlass, lodRoot, cv, ctex, hasDOM, shrubCluster, bayTexture, inPoly, offsetRing,
@@ -518,6 +519,7 @@ export async function build(G = {}, zone) {
   void G; void zone;
   const Mt = mats();
   const { K: nearK, flagAt } = nearKit(Mt), farK = farKit(Mt);
+  packPlain(nearK, farK, /walk|ivy|conc/);
   const near = nearK.group(ID + '-near'), far = farK.group(ID + '-far');
   for (const m of near.children) { m.castShadow = !/walk|ivy|conc/.test(m.name); m.receiveShadow = true; }
   for (const m of far.children) m.receiveShadow = true;

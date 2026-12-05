@@ -116,6 +116,51 @@ R7 (windows, porch): windows enlarged (ground floor 1.35 to 4.0 m, second 5.4 to
 - Colliders changed in R9: five fir trunk colliders appended after the court-wall runs (existing collider order and sizes unchanged).
 - R9 final tweaks (after 4eb973c): Knoy brick tint back to a warm red-brown (0xffbd8d, gain 2.25; the blue-green tint read dusty mauve), daylight average about (111, 58, 50) against the #7a4334 target; Knoy firs lifted toward dark green (0x1b3226 / 0x46695a); Recitation limestone a hair more neutral (0xffe9dd, frieze 0xffeee6; reads about 127, 124, 114). Hicks window and lightwell glass more reflective (fresnel 2.6–2.8, envMapIntensity 2.0–2.1, metalness 0.3, less interior light).
 
+## Perf pass (5 Dec): draw calls
+
+No visual change intended, and none seen; tris and colliders are unchanged.
+
+- `lib/alt-academic-core-pack.js` `packPlain(...kits[, skipRegExp])`, called right before `Kit.group()` in all 15 named modules and inside the coverage kit. Every bucket whose material is a plain untextured `MeshStandardMaterial` (no maps, not transparent, not emissive, no shader hook or extra defines, no glass/lamp/lit name) joins the other plain buckets that share its render state (side, envMapIntensity, polygon offset, depth flags). Each group becomes one mesh: colour goes into vertex colours, roughness and metalness into a per-vertex `acRM` attribute that a small `onBeforeCompile` hook reads in place of the uniforms. Every surface keeps its exact colour and finish. Buckets named by a module's no-shadow rule (for example Wetherill `lawn|mulch|paver|court|walk|carve`, Hicks `conc|mulch|gcover|…`) are passed as the skip pattern, so the castShadow rules that run after `group()` still apply.
+- Bug found while verifying: three adds `defines = { STANDARD: '' }` to every `MeshStandardMaterial`, so the first version rejected every material and packed nothing. `plain()` now ignores that key.
+- Coverage kit (`lib/alt-academic-core-cov.js`, all 12 `cov-*` modules): the "always" kit (roofs, parapets, cornices) is folded into both the near and the far kit (`packedGroups`), so a material used by walls and roof is one draw. The roof tris are stored twice but drawn once. The kit then runs `packPlain`. This replaces the first draft's three fixed vertex-colour finishes, which shifted roughness and metalness by up to 0.15.
+- `cov-ag-forestry` is one `covMerged` cluster with `{ loaderLift: true }` (one LOD root instead of three; the loader still lifts it as before). Its 7 solids are unchanged.
+- Colliders: none changed (solids counts and order are identical in every module).
+
+Isolated module stats (`tools/alt-core-shots.mjs`, `window.__stats`; logs `docs/alt/academic-core-perf-before.log` / `-after.log`):
+
+| Module | Near tris | Near draws | Far draws | Solids |
+|---|---|---|---|---|
+| `cov-haas` | 11,682 | 12 → 7 | 6 → 6 | 2 |
+| `cov-tel` | 1,062 | 11 → 7 | 7 → 4 | 1 |
+| `cov-crtn` | 11,202 | 16 → 7 | 17 → 9 | 8 |
+| `cov-lyle` | 12,368 | 15 → 9 | 11 → 8 | 3 |
+| `cov-chas` | 6,678 | 12 → 8 | 8 → 5 | 1 |
+| `cov-lsr` | 3,138 | 17 → 8 | 13 → 8 | 17 |
+| `cov-ag-forestry` | 13,518 | 37 → 10 | 25 → 12 | 7 |
+| `cov-west-greek` | 39,887 | 33 → 21 | 28 → 22 | 49 |
+| `cov-stadium-health` | 29,170 | 35 → 21 | 32 → 24 | 41 |
+| `cov-far-sw` | 128,961 | 42 → 33 | 44 → 42 | 36 |
+| `cov-far-west` | 10,914 | 27 → 17 | 18 → 13 | 11 |
+| `cov-far-singles` | 36,257 | 32 → 20 | 26 → 21 | 17 |
+| `hovde` | 49,284 | 25 → 19 | 9 → 8 | 36 |
+| `university-hall` | 25,760 | 18 → 11 | 9 → 6 | 7 |
+| `beering` | 40,352 | 30 → 14 | 9 → 7 | 24 |
+| `heavilon-site` | 4,238 | 8 → 7 | 2 → 2 | 41 |
+| `stanley-coulter` | 30,490 | 24 → 12 | 7 → 6 | 29 |
+| `wetherill` | 57,158 | 33 → 22 | 7 → 4 | 12 |
+| `brown` | 39,940 | 28 → 19 | 5 → 2 | 21 |
+| `krannert` | 35,587 | 33 → 16 | 7 → 3 | 33 |
+| `rawls` | 17,915 | 31 → 12 | 9 → 4 | 18 |
+| `lilly` | 18,886 | 27 → 8 (lawn 12 → 4) | 6 → 3 | 19 |
+| `knoy` | 25,823 | 26 → 12 | 5 → 5 | 43 |
+| `elliott` | 46,717 | 31 → 19 | 9 → 6 | 56 |
+| `hicks` | 20,062 | 45 → 27 | 6 → 5 | 35 |
+| `math` | 9,517 | 30 → 17 | 4 → 4 | 34 |
+| `recitation` | 41,968 | 26 → 17 | 8 → 3 | 20 |
+| **total** | | **704 → 400** | **337 → 242** | |
+
+In-world A/B (`tools/alt-world-shots.mjs`, `.scratch/p31.json`): the baseline (e5dfea44) and this commit were built and shot one after the other, with the same per-hotspot visible-mesh probe. Draws of the visible hotspot meshes (the 40 biggest visible hotspots per pose) went from 822 to 735 (warm), 816 to 713 (pA), 664 to 585 (pB), 773 to 686 (gA) and 805 to 725 (gB), about 11 to 13 % of all hotspot draws in view. Visible hotspot tris were identical; the only exception is `cov-ag-forestry`, 24 tris fewer from the two LOD-pump boxes that are gone. The renderer's whole-frame `calls` / `tris` are not usable for A/B here: two runs of the same baseline build gave pB 1002 calls / 2.17 M tris and then 1158 / 2.55 M, because non-hotspot layers stream in with timing. Headless fps is equally noisy (37 to 60 between identical runs). Close-ups of 15 named modules (`alt-core-shots`, base vs after, ImageMagick compare): the building pixels are identical, and the only differences are wind-animated tree leaves.
+
 ## Open items
 
 - Hicks: the sunken-garden curtain wall and skylights have no reference photos (the lightwell photos show only the street parapet, rail, shrubs and trees); window-wall reflections.

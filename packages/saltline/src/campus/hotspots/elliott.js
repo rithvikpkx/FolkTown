@@ -17,6 +17,7 @@
 //   low terracotta tile half-dome (quarter-ellipse to 17.35) with a bronze finial. Behind it a tall flat-topped brick box (x 13..45,
 //   top 27.8) with stone bands, slit vents, corner piers and a small penthouse.
 //   NE: low annex (OSM outline, 4.5 m) and the connector block that takes Hovde's bridge (to 12.85).
+import { packPlain } from './lib/alt-academic-core-pack.js';
 import { BoxGeometry, Color, Group, Mesh, MeshBasicMaterial } from 'three';
 import { buildWalkTrees } from '../env/trees.js';
 import { walkTreeSolids } from './lib/alt-academic-core-conifer.js';
@@ -680,6 +681,7 @@ export async function build(G, zone) {
   }
 
   // ================= assemble =================
+  packPlain(K, F, GK);
   const near = K.group(ID + ':near'), far = F.group(ID + ':far'), always = GK.group(ID + ':ground');
   for (const m of always.children) m.castShadow = false;
   const inner = new Group(); inner.name = ID + ':local'; inner.position.set(O[0], 0, O[1]); inner.rotation.y = TH;

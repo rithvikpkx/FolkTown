@@ -372,3 +372,16 @@ The eight large houses along N Grant St between Stadium Ave and Northwestern Ave
 | Block east of Grant St | way/301932794 | `FRAT_BLOCK`, red brick | flat porch |
 
 Reference: `reference/alt/greek/grant-aerial-esri.jpg`. Pairs: gk-grant-air (aerial), gk-grant-tudor (academic-core's Tudor kit photo, `reference/alt/cov-greek/02-alpha-xi-delta-tudor.jpg`), gk-grant-colonial (colonial kit photo). Poses: dn-gk-grant-w, dn-gk-grant-sw, dn-gk-grant-e, dn-gk-grant-s, dn-gk-grant-air. Hotstats: 27168 tris, 182 far, 34 draws, 10 far. fps 60.
+
+### Batch 3 (added to `dn-cover-greek-west`)
+
+| Building | OSM | Spec | Notes |
+|---|---|---|---|
+| Alpha Chi Rho | way/301921258 | `FRAT_TUDOR`, rise 4.2, L plan in 2 parts | dark gable roofs in the aerial, half-timbered upper floor, Russell St |
+| Twin Pines Cooperative | way/301934836 | `FRAT`, tan brick, 2 parts | light grey hip roof, two-storey rear wing |
+| Chapter house by Russell St | way/301840873 | `FRAT_BLOCK`, red brick | 12.9 m, three floors, flat porch |
+| Tall cross-gabled house | way/301934833 | `FRAT_COLONIAL`, 3 floors, rise 5, 3 parts | 16.5 m with roof. Main hipped range, a gabled north wing (top 14.5 m) and a flat one-storey east bay |
+
+Reference: `reference/alt/greek/westc-aerial-esri.jpg` (x −485..−270, z −210..270, 2 px/m). Pairs: gk-westc-air (aerial), gk-acr (Tudor kit photo), gk-833 (colonial kit photo). Poses: dn-gk-acr, dn-gk-twinpines, dn-gk-873, dn-gk-833, dn-gk-westc-air. Hotstats for the whole module (Triangle plus these four): 27196 tris, 226 far, 45 draws, 10 far. fps 60.
+
+With batch 3, every house on the confirmed Greek row list (A, B and the four from C) is built. Not built here: the six Stadium Ave / University St school houses (academic-core), way/970455222 (context), and the unnamed single-family houses (world's HOUSE upgrade).

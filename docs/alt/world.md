@@ -145,7 +145,15 @@ Page ready took 5.4 s before roads and 16.3 s on the last run, on a shared, load
 - **Roads were inside-out** (`hifi/roads.js`). The asphalt ribbons and the straight curbs (gutter, face, top, back) were wound facing down, so front-face culling dropped them on every road. What showed was the ground's far road paint, and the only dark asphalt was the junction fans and parking lots. With the winding fixed, every road has real asphalt, gutters and curb faces, and the junction fans, curb returns and roundabout islands join up with it. Asphalt is ×1.3 (linear) so it matches the far paint at the 520 m hand-off. Triangles and draw calls are about the same.
 - **Turn arrows:** 73 per-lane arrows from OSM `turn:lanes` on one-way approaches to a junction, two sets per approach (5 m and 35 m back from the junction), slid back off crosswalks and bent along curves.
 - Before and after (left and right): `roads-rb-harrison`, `roads-tl-oval-arrows`, `roads-tl-nw-curbs`, `roads-rb-1136` in `docs/alt/shots/world/`.
-- Seen but not changed: looking toward a low sun, asphalt shows a strong specular sheen and reads near-white.
+- Seen but not changed: looking toward a low sun, asphalt shows a strong specular sheen and reads near-white (fixed in round 3b below).
+
+### Round 3b (5 December 2026): road critique fixes
+
+- **Dark band across Northwestern Ave** (`roads-tl-nw-band`): not a ribbon gap. `hotspotCovers` tested a hotspot solid's padded axis-aligned box, and Wang Hall's footprint is rotated 45°, so its box took in about 100 m of Northwestern Ave. Roads skip covered samples, so the ground's far paint showed through there, ending in a hard edge where the ribbon resumed. `hotspotCovers(hot, pad, { tight: true })` now tests within `pad` of the solid's polygon instead of its whole box. Roads use it for carriageways, junction fans and crosswalks over streets. Service drives, walks, furniture, trees and grass keep the box (module sites draw their own drives). About 580 road samples (2 m each) come back. Most are Northwestern Ave beside Wang; the rest are short stretches of Ross Ade Dr, N Steven Beering Dr and Cary Dr next to rotated hotspot boxes. `out.uncov` lists them.
+- **Pale slivers at the roundabouts** (`roads-rb-harrison`): straight curb sides and junction curb returns whose back (0.4 m outside) lies on another road's carriageway are skipped (diverging one-way pairs, splitter islands).
+- **Tone and sheen:** the asphalt is now a neutral to slightly warm mid-grey, `color (0.93, 0.905, 0.86)` (it was ×1.3 and read blue-grey). Roughness is ×1.75 over the map (about 0.9), so there is no low-sun sheen. Paint roughness is 0.8. The far road paint in `ground.js` was brought down to match (×0.715 warm, the near colour over 1.3) instead of pushing the near asphalt up, so there is still no seam at the 520 m hand-off. `render.js` is untouched.
+- Dropped for now (owner priority, 5 December 2026): haze toward the sun (A/B showed `volSunScale` 0.45 clearly better than 0.85), manholes, curb inlets and bollards. The code is saved as a patch for later, not merged.
+- Before and after: `roads-tl-nw-band`, `roads-rb-harrison-slivers`, `roads-tone-tl-oval`, `roads-sheen-airport` in `docs/alt/shots/world/`.
 
 ## Known gaps and next steps
 
@@ -154,7 +162,7 @@ Page ready took 5.4 s before roads and 16.3 s on the last run, on a shared, load
 3. **Streaming:** hotspots can be deferred or hidden (`lod`), and massing has the far layer (`hifi/farlayer.js`), but nothing is unloaded yet. Next steps: make the late airport build yield, stream the massing super-chunks, and cut the 1.4 s hotspot build stage.
 4. **Heights:** 3,995 buildings still use type defaults (DSM minus DEM would fix that).
 5. **Haze:** the grey band at the apron edge is gone (re-shot `aerial`, `hill`, `cmp-hill-air`, `slayter-air` on 4 December 2026: the ground fades into the sky). Not yet checked: whether it reads too white looking toward the sun.
-6. **Polish:** landuse edges, manholes, drains, street bollards.
+6. **Polish:** landuse edges. Manholes, drains, street bollards and haze toward the sun were written and shot, then dropped for now (round 3b).
 
 ### Open items at wrap-up (2 December 2026)
 

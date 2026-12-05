@@ -30,7 +30,7 @@ All three halls (generator) share the court-side details added after the coordin
 | `ford-dining` | Ford Dining Court | (-468, -535) | (-468, -456.5), yaw 0 (from Stadium Avenue) | 15.4k | 604 |
 | `cary-quad` | Cary Quadrangle | (-330, -562) | (-329.9, -478), yaw 0 (south lawn, facing the gate tower) | 117.6k | 646 |
 | `hawkins` | Hawkins Hall | (205, 497) | (186, 556), yaw -0.42 (from the drop-off drive) | 49.7k | 126 |
-| `union` | Purdue Memorial Union + Union Club Hotel (upgraded, default spawn) | (250, 240) | (251, 342), yaw 0 (front lawn, facing the tower) | 76.0k | 306 far + 2,076 always-drawn masses = 2,382 |
+| `union` | Purdue Memorial Union + Union Club Hotel (upgraded, default spawn) | (250, 240) | (251, 342), yaw 0 (front lawn, facing the tower) | 84.0k | 306 far + 2,076 always-drawn masses = 2,382 |
 | `hilltop` | Hilltop Apartments (32 buildings) | (-615, -835) | (-523, -722), yaw -1.3 | 184.0k (74.8k of it props, mostly cars) | 1,328 |
 
 The kit car (`car()` in `lib/alt-dorms-north-kit.js`) is a detailed procedural sedan: a lower body with a shoulder crease, a greenhouse, trim bumpers and sill, dark wheel arches, 10-sided tyres, 6-sided hubs, mirrors and tail lamps, with a chamfered shoulder, a separate tumblehome greenhouse with lighter tinted glass and painted A/B/C pillars, in glossy paints picked by `carPaint()` (white, silver, grey, black, blue, red, navy, maroon). It is shared by `hilltop`, `wiley-dining` and `hawkins`, which gained tris without any change to their geometry or colliders. Kenney's free car pack returns 403 to scripted downloads, so no external car model is used.
@@ -136,20 +136,27 @@ The kit car (`car()` in `lib/alt-dorms-north-kit.js`) is a detailed procedural s
      - Brick: the cause was the tint, not the texture. `brick-pmu.jpg` is already brown-red (brick units about (138, 70, 54), grey mortar, mean (128, 79, 66)). The strong per-channel multiplier [1.45, 0.68, 0.36] also dyed the grey mortar orange, so the wall read as one flat orange. The multiplier is now a near-neutral warm lift, [1.3, 1.08, 1.02]: the mortar stays light grey and the texture carries the hue. The sunlit tower reads (128, 88, 83), brown-red by eye beside photo 04 and DD02. The far-LOD texture follows ([1.0, 0.93, 0.9]).
      - West wing (photo 07): the south front west of the tower drops the tall gridded hall windows. It now has 3-light rectangles (2.2 m) at ground level behind the porch, and round-arched 3-light windows (2.4 m, 4.6 to 7.5 m) above the porch roof at a 4.6 m pitch, with the belt at 4.35 m. Shot `union-west`. Photo 07's third row (rectangles above the arches) has no room under the 8.2 m eave.
      - North and east service roofs: limestone coping on the 0.6 m parapets of `east-court-roof`, `east-court-low` and `north-bay`. On the 8.4 m roof, the plain boxes are replaced by two packaged rooftop units (grey-beige casings, louvre bands, dark fan discs in steel rings, steel curbs), a supply duct on stands, a condenser, a roof hatch and three vent stacks. On the 3.4 m pavilion there are two small condensers and vent pipes; on the north bay, an exhaust fan and a hatch. About 3k tris more. All of it is visual only, with no collider change.
+  10. Coordinator critique, 5 Dec, from the round 9 side-by-sides:
+     - Tower crown (DD02): the many evenly spaced pale stripes are gone. Two thin limestone bands remain (16.25 and 19.85 m), and only those run round the corner piers. Between and below them are patterned brick courses in a darker brick: a projecting soldier course with a dentil row (17.45, 18.65 and 15.3 m, the last broken round the window hood). The tower brick is darker than the wings: a 0.8 vertex tint, and 0.6 for the patterned courses. The crown is stepped: a raised brick parapet with its own coping over the middle 6.4 m of each face. There is a corbel table under the coping and a small finial on every coping step.
+     - Main tower window: broader (5.1 m, was 4.2) under a flatter four-centred head (spring 13.6, rise 1.5). Denser tracery: 11 narrow lancets in 3 tiers, with three arched tracery rings in the head. The hood follows the new head. The big window and the 6-light lancet window use a new `glasslit` material that glows warm (emissive 0xffb45e, 0.9) at `tod=sunset` and matches the other glass by day.
+     - Entry plinths: the lamp pedestals are now tall square limestone plinths (1.6 × 1.7 m, top 2.25 m with a two-step cap to 2.49 m). Each has a base course, a sunk front panel and a necking band. Behind each plinth the cheek runs back at landing height. The candelabra stand on the plinth centres, raised 0.74 m.
+     - West wing third row: kept as a known gap (see Gaps). Raising the 8.2 m eave there would break the continuous slate skirt round the main body.
+     - About 8k tris more (76.0k to 84.0k).
 - **Shots:** six Union shots, all in-game at `tod=noon`, each a photo beside the in-game shot:
-  - `union-photo` (photo 01, round 9), `union-door` (photo 03, round 8), `union-tower` (DD02, round 9), `union-statue` (photo 04, round 9), `union-west` (photo 07, round 9), `union-club` (photo 05).
+  - `union-photo` (photo 01, round 9), `union-door` (photo 03, round 10), `union-tower` (DD02 beside noon and sunset, round 10), `union-statue` (photo 04, round 9), `union-west` (photo 07, round 9), `union-club` (photo 05).
   - The round-1 `union-far` and `union-porte` and the round-3 `union-aerial` were dropped to stay within six. The porte-cochère is still in `union-club`.
 - **Load time** (`SALT=1 WALK=1 tools/alt-world-perf.mjs union`, two runs each on a busy shared machine):
   - Baseline (integration `union.js`): ready 9,358 / 7,229 ms. The union build was under 81 / 26 ms, too small to make the slowest-twelve list.
   - After: ready 9,925 / 6,485 ms, union build 49 / 35 ms.
   - The page is flat within noise. The module costs about 10 to 20 ms more to build.
-- **Tris:** 76.0k near (budget 150k). The far LOD is 306 tris plus 2,076 always-drawn masses (roofs, tower, porte-cochère), 2,382 in total, beyond 230 m.
+- **Tris:** 84.0k near (budget 150k). The far LOD is 306 tris plus 2,076 always-drawn masses (roofs, tower, porte-cochère), 2,382 in total, beyond 230 m.
 - **Open items (for whoever resumes):**
   - Colliders: solid 0 lost the `se-bay-2` bump. Its bounding box is unchanged, so the existing corrections still match, but the bake needs a refresh for the wall line at x 273.7..283.4.
   - The world's concrete walk south of the steps used to show lawn tufts through it. A `clear` rectangle over the terrace and walk (x 244.2..257.7, z 301.4..308.05) now keeps them off.
 - **Gaps:**
   - The statue figures are simplified, stylised forms, not portraits. Their faces and hands are not carved.
-  - The west wing has two window rows, not photo 07's three: the eave height leaves no room for the top row of rectangles.
+  - The west wing has two window rows, not photo 07's three. The top row of rectangles needs the eave raised above 8.2 m, which would break the continuous slate skirt round the main body. This is a known gap (coordinator agreed).
+  - The tower's patterned brick is a soldier course and dentils in darker brick, not the real diaper and basket-weave panels. The dusk glow lights the frontispiece windows only; the rest of the Union stays unlit at sunset.
   - The rooftop plant is generic (procedural units placed from the DSM bumps), not a survey of the real equipment.
 
 ### Owen Hall (`owen`): context fixes
@@ -172,10 +179,11 @@ The coordinator flagged three objects from a camera at (-520, g+6, -560). That c
   - Windows: white 6-over-6 sash units (two sashes of 3 × 2 lites, meeting rail, white frame) on the limestone sills.
   - Cars: the white boxes are replaced by the detailed kit sedan in a mixed glossy paint palette (see above).
 - **Comparison round 3** (coordinator: the near car still read as an olive slab): the car body is chamfered above the shoulder crease. The greenhouse is a separate, narrower volume with tumblehome (0.74 m half-width at the belt, 0.59 at the roof), a raked windscreen and lighter blue-grey glass. Painted A, B and C pillars and a black belt moulding stand proud of the side glass. Olive green and khaki are out of the palette, replaced by navy and maroon. Shot `hilltop-cars` (the hero photo beside the lot, `dn-hill-w-lot`).
-- **Shots:** `hilltop-photo` (hero photo beside `dn-hill-w-street`, round 3), `hilltop-cars` (round 3), `hilltop-court` (round 2) (the hero photo beside the inner court) and `hilltop-aerial` (Esri beside `dn-hill-w-air`, taken before the brick tint).
+- **Comparison round 4** (coordinator: the whites read blue-grey in shade): the fascia, soffit, window frames and doors are warmed slightly in albedo (0xf1ede2, 0xe8e3d6, 0xf3efe3, 0xf6f2e7). They also carry a faint warm emissive bounce term (0x463826), and the limestone a smaller one (0x3a2e1e). Faces lit only by the blue sky now read warm off-white, as in the photo. The kit car hubs drop from metalness 0.8 to 0.35, because they mirrored the lawn and read green.
+- **Shots:** `hilltop-photo` (hero photo beside `dn-hill-w-street`, round 4), `hilltop-cars` (round 3), `hilltop-court` (round 2) (the hero photo beside the inner court) and `hilltop-aerial` (Esri beside `dn-hill-w-air`, taken before the brick tint).
 - **Colliders:** unchanged.
 - **Gaps:**
-  - The white fascia, frames and belt read blue-grey on the shaded faces, because that is how the sky light falls on them. The materials themselves are white or limestone.
+  - The warm term is a constant, so the whites read slightly lifted in deep shade (under the canopies, inside the courts). There is no real bounce light.
   - The window glass is dark, so the 6/6 sashes read darker overall than the photo's.
   - There is one eye-level photo, so the 1957 and 1969 types are inferred from the aerial and OSM levels.
   - The cars are procedural, and they make up most of the module's props tris.
@@ -203,3 +211,37 @@ Reference photographs are used for comparison only and are not shipped. The sour
 - `reference/alt/union/sources.txt`: Esri aerial (needs-clearance) and the repo's existing Union photos: Herzog CC BY 4.0, Delso CC BY-SA 4.0, Amerique CC BY 3.0, Junkyardsparkle postcards public domain, and the Flickr and Street View frames (needs-clearance).
 - `reference/alt/hilltop/sources.txt`: Purdue Housing hero photo and two Esri World Imagery aerials. All needs-clearance.
 - The Union textures are unchanged and already recorded in `docs/assets.md`. The new door, limestone-base and lamp details reuse existing materials or flat colours.
+
+## Handoff (5 Dec, branch `ojas/dorms-north`)
+
+**State:** every assigned item is done and merged into `ojas/map-refine`, apart from this last round. Union: brick (texture-led brown-red with grey mortar), main door, flight and hedges, the stray slab, statues, west-wing windows, service roofs, tower crown, big window with dusk glow, tall lamp plinths. Hilltop rounds 1 to 4. Purdue Village was skipped (demolished). The porte-cochère (`porte()`) is untouched since the owner approved it.
+
+**Colliders:** no module's colliders changed since 5fc8204. Everything after that is visual only. Solids are footprints, and the steps-and-plinth rectangle is unchanged. `collision-bake.mjs --check` passed against d7e1dae1 after the rebake.
+
+**Hotspots** (id, world centre, near tris, draws):
+- union (250, 240): 84.0k, far 2,382
+- hilltop (-615, -835): 184k (74.8k props), far 1,328
+- owen (-562, -552): 42.3k, 44 draws
+- tarkington (-562, -366): 41.7k, 44 draws
+- wiley (-562, -262): 46.3k, 44 draws
+- wiley-dining (-571, -137.5): 19.1k, 38 draws
+- ford-dining (-468, -535): 15.4k, 30 draws
+- cary-quad (-330, -562): 117.6k, 29 draws
+- hawkins (205, 497): 49.7k, 33 draws
+
+The scene in the team's shots ran at 60 fps, with 320 to 920 draw calls and 1.4 to 2.5M tris.
+
+**How to iterate:**
+- Poses: `tools/alt-dorms-north-world-poses.json`.
+- Shots: `EXTRA='&tod=noon' OUT=<dir> tools/hifi/ft-lock.sh node tools/alt-dorms-north-world-shots.mjs <poses>`. This prints fps, draw calls and per-hotspot `hotstats`.
+- Checks: both `tools/saltline-check.mjs` runs (title and `?walk=1`).
+- Useful Union poses: `dn-union-w-tower`, `-door`, `-statue`, `-sw`, `-north`, `-air`. Hilltop: `dn-hill-w-street`, `-court`, `-lot`.
+
+**Open for whoever resumes (in priority order):**
+1. Union west wing third window row (needs a local eave lift and a slate skirt break).
+2. Real diaper brick panels on the tower crown (a texture or relief).
+3. Carved faces and hands on the statue figures.
+4. A dusk/night glow for the rest of the Union's windows.
+5. A second eye-level Hilltop photo, to check the 1957 and 1969 types.
+6. A free low-poly car GLB, if one can be fetched legitimately; it would replace most of Hilltop's 74.8k prop tris.
+

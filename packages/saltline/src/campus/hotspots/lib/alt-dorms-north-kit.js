@@ -366,7 +366,7 @@ export function siteMats() {
     carGlass: std({ color: 0x3b4a58, roughness: 0.1, metalness: 0.2 }), // lighter blue-grey tint so the cabin reads apart from the paint
     carTrim: std({ color: 0x232426, roughness: 0.7, metalness: 0.1 }),
     carTail: std({ color: 0x8a1410, emissive: 0x3a0604, roughness: 0.3 }),
-    carHub: std({ color: 0xb4b7ba, roughness: 0.3, metalness: 0.8 }),
+    carHub: std({ color: 0xc4c6c8, roughness: 0.45, metalness: 0.35 }), // round 5: less mirror-like (at 0.8 the hubs picked up the lawn and read green)
     membrane: membraneMat(),
   };
 }

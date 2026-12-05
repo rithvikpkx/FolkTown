@@ -134,12 +134,14 @@ export async function build(G = {}, zone = null) {
     brickA,
     brickB: tintM(std({ map: brickTex({ seed: 1957, base: [150, 78, 60], jit: 22, dark: 0.18, light: 0.05, mortar: '#b8ad9f' }), roughness: 0.88 }), 1.6, 1.25, 1.0),
     brickC: tintM(std({ map: brickTex({ seed: 1969, base: [128, 72, 58], jit: 18, dark: 0.2, light: 0.05, mortar: '#a89e92' }), roughness: 0.9 }), 1.5, 1.2, 1.0),
-    stone: std({ color: 0xe6dcc6, roughness: 0.85 }), // round 3: a flat light limestone (the concrete034 map read slate-grey at the belt and sills)
+    // round 5 (coordinator: the whites read blue-grey in shade): the albedos are warmed a touch and carry a faint warm emissive "bounce" term, so faces lit only
+    //   by the blue sky read warm off-white like the photo instead of blue-grey (the sunlit faces barely change)
+    stone: std({ color: 0xe8dcc2, roughness: 0.85, emissive: 0x3a2e1e, emissiveIntensity: 1 }), // round 3: a flat light limestone (the concrete034 map read slate-grey at the belt and sills)
     cconc: pbr('concrete034', { color: 0xd2cdc2, rough: 0.9, ns: 0.5 }),
-    fascia: std({ color: 0xeeefeb, roughness: 0.45, metalness: 0.05 }),
-    soffit: std({ color: 0xe2e3df, roughness: 0.6, metalness: 0.02 }),
-    wframe: std({ color: 0xf1f0ea, roughness: 0.5 }),
-    door: std({ color: 0xf6f4ee, roughness: 0.5 }),
+    fascia: std({ color: 0xf1ede2, roughness: 0.45, metalness: 0.05, emissive: 0x463826, emissiveIntensity: 1 }),
+    soffit: std({ color: 0xe8e3d6, roughness: 0.6, metalness: 0.02, emissive: 0x463826, emissiveIntensity: 1 }),
+    wframe: std({ color: 0xf3efe3, roughness: 0.5, emissive: 0x463826, emissiveIntensity: 1 }),
+    door: std({ color: 0xf6f2e7, roughness: 0.5, emissive: 0x463826, emissiveIntensity: 1 }),
     shingle: std({ map: shingleTex(), roughness: 0.92 }),
     glass: parallaxGlassMaterial({ name: 'hilltop_glass', room: [3, 2.6, 4], lit: 0.35, seed: 1949, color: 0x8b9aa6, envMapIntensity: 1.0, params: { side: DoubleSide } }),
     membrane: membraneMat(),

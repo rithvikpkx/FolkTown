@@ -1,4 +1,6 @@
-# dorms-north storefront signage: resume notes (WIP, nothing built yet)
+# dorms-north storefront signage: plan notes (done)
+
+Built on 2026-12-05 as `dn-signage.js`. See "Storefront signage" in `docs/alt/dorms-north.md` for what shipped. The notes below are the plan as approved.
 
 The coordinator approved the list (A + B + C + D). Positions come from OSM POIs via Overpass on 2026-12-05 (`.scratch/sign/poi.json`, `.scratch/sign/poi.py`), projected with LAT0 40.42728706, LON0 −86.91406754, KX 84666.5, KZ 111195.1.
 

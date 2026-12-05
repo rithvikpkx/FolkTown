@@ -579,6 +579,7 @@ export async function build(G = {}, zone = {}) {
   // the open north door into the interior: both leaves swung out flat against the reveal ends, a dark tympanum in the arch head
   for (const [x0, x1] of [[-355.83, -355.77], [-353.83, -353.77]]) { prism(B.door, boxRing(x0, -534.9, x1, -533.9), 0, 2.35, 1); addSolid(boxRing(x0, -534.9, x1, -533.9), 0, 2.35, { surface: 'wood', noNav: true }); }
   prism(B.door, boxRing(-355.8, -533.7, -353.8, -533.62), 2.35, 3.1, 1);
+  ribbon(BG.plaza, [[-354.8, -533.95], [-354.8, -538.4]], 2.6, 0.05, 0.3); // paved apron from the door out to the court walk
 
   let tris = 0; for (const b of [...Object.values(B), ...Object.values(SB)]) if (b.tris) { near.add(b.mesh()); tris += b.tris; }
   let gtris = 0; for (const b of Object.values(BG)) if (b.tris) { const m = b.mesh(); m.castShadow = false; base.add(m); gtris += b.tris; }

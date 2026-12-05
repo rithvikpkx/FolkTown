@@ -18,7 +18,9 @@
 //    flattened under every lifted footprint (blended over 5 m) so its ground meets the module flush. A sprawling module's
 //    child with `userData.liftWith = sibling` takes that sibling's lift instead (no flatten of its own), and so do the module's
 //    colliders inside its bbox (unless inside an own-lift child's): e.g. a site layer spanning more than 160 m that must stay
-//    level with the building it surrounds (krach).
+//    level with the building it surrounds (krach, which then drapes the outer site on the terrain in afterLift).
+//  - `afterLift({ terrain, baseY, baseAt })`: called once right after the loader's lift (and its terrain flattening), before
+//    the colliders are placed; for a module that drapes part of its geometry on the final terrain itself (krach's site layer).
 //  - `solids`: legacy [[x,z]...][] or { poly: [[x,z]...], baseY?, topY?, surface? } (y relative to the module's base unless
 //    terrainAware). Legacy prisms span [baseY - 2, baseY + top] (2 m plinth skirt below the slope).
 //    Optional per-solid `noProxy: true` keeps a solid out of the far proxy; `proxyFrom: y` (same frame as baseY) puts an
@@ -252,6 +254,7 @@ function postProcess(G, name, h) {
   const raw = (h.solids || []).map((p) => ({ src: p, poly: polyOf(p) })).filter((q) => q.poly && q.poly.length > 2);
   raw.forEach((q) => { q.poly = q.poly.map((r) => [+r[0], +r[1]]); });
   const lift = aware ? { baseY: 0, baseAt: () => 0, parts: [] } : liftModule(T, h, box, raw.map((q) => q.poly));
+  if (typeof h.afterLift === 'function' && T && !T.flat) { try { h.afterLift({ terrain: T, baseY: lift.baseY, baseAt: lift.baseAt }); } catch (e) { console.warn('[hotspots] afterLift failed', name, e); } }
   const solids = raw.map(({ src, poly }) => {
     const area = Math.abs(poly.reduce((a, q, i) => { const n = poly[(i + 1) % poly.length]; return a + q[0] * n[1] - n[0] * q[1]; }, 0)) / 2;
     const bb = bbox2(poly), cx = (bb[0] + bb[2]) / 2, cz = (bb[1] + bb[3]) / 2;

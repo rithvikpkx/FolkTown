@@ -7,7 +7,8 @@
 //   curtain-wall stair hall (5 bays between light precast fins, white zig-zag stairs inside); the east block, three storeys of brick (2-storey
 //   4-light window, pairs) with the 4th floor set back 0.9 m behind a continuous white-framed window band. White louvred penthouse (LiDAR 23.7 m).
 // m: measured (OSM ring, photo pixel ratios at known widths, Street View); g: guessed.
-import { std, rng } from './lib/common.js';
+import { Vector3, Matrix4 } from 'three';
+import { std, rng, inPoly } from './lib/common.js';
 import { farTex, pbr } from './lib/g5-farwest-kit.js';
 import { hallKit, pgGlass, signTex } from './lib/alt-fields-corec-halls.js';
 import { canvasTex } from './lib/g7-extras-kit.js';
@@ -302,10 +303,31 @@ export async function build(G, zone) {
     { anchor: [-625, -25], show: 40, see: 90, entrances: [[-633.1, -18.6, 1.4], [-627.7, -18.6, 1.4], [-642.5, -21.8, 1.4], [-615.3, -21.6, 2.5]] });
   const out = K.finishH({ solids: [...SOL, ...lz.solids], centre: C, trees, stats: {} });
   Object.assign(out, { boxes: lz.boxes, interiorBoxes: lz.interiorBoxes, lights: lz.lights, navOpen: [...NAV, ...lz.navOpen], interior: lz.interior, footprints: [RING], covers: [RING], noGrass: [RING] }); // covers/noGrass: the world layers see the one footprint solid they saw before the lobby split it
-  // team world: the site layer (krach-near spans > 160 m with the walks) and the props followed the module median (0.72 m above the
-  // building's lifted pad), while the colliders, far LOD and lazy interior follow the building: keep them all on the building's lift
+  // team world: krach-near (building + site, > 160 m with the walks) and the props took the module median, 0.72 m above the
+  // building's lifted pad, while the colliders, far LOD and lazy interior follow the building: keep them all on the building's lift,
+  // then drape the site (everything 2.2 m or more outside the ring: walks, plaza, beds, lamps, benches, trees) onto the terrain
+  // after the loader lifts the module (afterLift), since the ground around the pad falls 0.4-0.8 m west/north and rises 0.3 m east.
   const far = out.group.children.find((c) => c.name === 'krach-far');
-  if (far) for (const c of out.group.children) if (c !== far && (c.name === 'krach-near' || c.name === 'props')) c.userData.liftWith = far;
+  const site = out.group.children.filter((c) => c !== far && (c.name === 'krach-near' || c.name === 'props'));
+  if (far) for (const c of site) c.userData.liftWith = far;
+  out.afterLift = ({ terrain: T }) => {
+    const keep = (x, z) => { if (inPoly(x, z, RING)) return true; for (let i = 0, j = RING.length - 1; i < RING.length; j = i++) { const [ax, az] = RING[j], dx = RING[i][0] - ax, dz = RING[i][1] - az, t = Math.max(0, Math.min(1, ((x - ax) * dx + (z - az) * dz) / (dx * dx + dz * dz))); if (Math.hypot(x - ax - dx * t, z - az - dz * t) < 2.2) return true; } return false; };
+    const w = new Vector3(), inv = new Matrix4(), m4 = new Matrix4(), base = new Vector3();
+    for (const c of site) {
+      c.updateMatrixWorld(true); c.getWorldPosition(base); // base.y: the lift the site was designed on (site y 0 = ground)
+      c.traverse((m) => {
+        if (!m.isMesh || !m.geometry?.attributes?.position) return;
+        if (m.isInstancedMesh) {
+          for (let i = 0; i < m.count; i++) { m.getMatrixAt(i, m4); w.setFromMatrixPosition(m4).applyMatrix4(m.matrixWorld); if (keep(w.x, w.z)) continue; const dy = T.heightAt(w.x, w.z) - base.y; m4.elements[13] += dy / (m.matrixWorld.elements[5] || 1); m.setMatrixAt(i, m4); }
+          m.instanceMatrix.needsUpdate = true; m.computeBoundingSphere?.(); return;
+        }
+        const g = m.geometry.clone(), P = g.attributes.position; inv.copy(m.matrixWorld).invert(); let n = 0;
+        for (let i = 0; i < P.count; i++) { w.fromBufferAttribute(P, i).applyMatrix4(m.matrixWorld); if (keep(w.x, w.z)) continue; w.y += T.heightAt(w.x, w.z) - base.y; w.applyMatrix4(inv); P.setXYZ(i, w.x, w.y, w.z); n++; }
+        if (n) { g.computeBoundingSphere(); g.computeBoundingBox(); m.geometry = g; } else g.dispose();
+      });
+    }
+  };
+  out.group.traverse((m) => { if (m.isMesh && m.material?.userData?.interior) m.castShadow = false; }); // eager lobby shell: no sun-cascade draws (the brick shell shades it)
   out.view = { x: -662, z: 4, yaw: Math.atan2(-(C[0] + 662), -(C[1] - 4)) };
   return out;
 }

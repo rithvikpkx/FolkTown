@@ -65,7 +65,9 @@ const poolMaterial = () => POOL || (POOL = new MeshBasicMaterial({ name: 'interi
  * kit calls you would make on createInterior(o); it runs twice: now on a DRY kit (colliders, interiorBoxes, navOpen and
  * light descriptors only, no geometry) and later, on first approach, on a MESH-ONLY kit (geometry only). So plan() must be
  * deterministic (no Math.random; use a seeded rng). Returns build-result fields to spread into the module's result:
- *   return { id, group, ...lazyInterior((K) => { ... }, { baseY, origin, yaw, materials }, { anchor, radius, show }) };
+ *   return { id, group, ...lazyInterior((K) => { ... }, { baseY, origin, yaw, materials }, { anchor, radius, show, entrances }) };
+ * `entrances` here are in the KIT's local frame ([u, v] or [u, v, y] metres, y above the kit floor) and are converted to
+ * world for the loader (entrance-in-view visibility, hotspots.js header).
  * (merge `solids` / `boxes` with the module's own lists if it has them). The lazy group is one group in the kit's frame;
  * for per-floor groups (loader `floors`), write your own interior.build with one meshOnly kit per floor.
  */
@@ -77,6 +79,7 @@ export function lazyInterior(plan, o = {}, lazy = {}) {
     solids, boxes, interiorBoxes, lights, navOpen,
     interior: {
       ...lazy,
+      entrances: (lazy.entrances || []).map((e) => { const w = D.toW(e[0], e[1]); return [w[0], w[1], (o.baseY || 0) + (isFinite(e[2]) ? +e[2] : 1.5)]; }),
       build: () => { const K = createInterior({ ...o, meshOnly: true }); plan(K); const { tris } = K.finish(); K.group.userData.tris = tris; return { group: K.group }; },
     },
   };

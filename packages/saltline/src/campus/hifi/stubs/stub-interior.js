@@ -29,6 +29,6 @@ export async function build(G) {
     for (const [x, z] of [[4, 6.8], [9, 6.6], [9.8, 1.5]]) K.lightPool(x, z, 2.2, { intensity: 0.3 });
     K.bookshelves([12.8, 0.6], [12.8, 8.4]);
     K.interior({ x0: 0, z0: 0, x1: W, z1: D }, -0.5, H);
-  }, { origin: O, baseY, yaw: 0.5 }, { radius: 120 }); // rotated: y-ranged solids (lintel, slabs) for the walk-mode test
+  }, { origin: O, baseY, yaw: 0.5 }, { radius: 120, entrances: [[7, D + 0.5]] }); // rotated: y-ranged solids (lintel, slabs) for the walk-mode test
   return { id: 'stub-interior', group, terrainAware: true, ...lazy, view: { x: -60, z: 315 }, stats: { lazy: true } };
 }

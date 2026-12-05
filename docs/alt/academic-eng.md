@@ -42,10 +42,10 @@ Branch `alt/academic-eng`. The previous session stopped on 1 December 2026 when 
 
 ## Open items (4 Dec 2026)
 - **Grass on paving** (Hagle/Bechtel plazas): fixed in `ground.js` (shared world file): the footway mask now uses the OSM width. CL50 now returns `noGrass` for its plaza, because `clear` does not mask the near-camera tufts.
-- **Bechtel**: the roof reads as a slight mansard slope in some shots. Cause not found; low priority.
-- **ARMS polish**: the sign letters have a faint emissive so they read on the shaded face, and the statue bronze is less orange (0x6e6556). Kirk Plaza now returns `noGrass` (tufts were growing on the pavers), `arms-statue-kirk-sbs.jpg`. The `w-arms-kirk` pose at (-60, -362) now lands inside a courtyard and needs re-aiming. The wing O→P face still needs its tall bays and steps checked against photos.
+- **Bechtel**: the mansard look came from the canted `fascia()` cornice. It is now a plumb 1.1 m band, 0.45 m proud of the glass, so the top reads as a flat frame.
+- **ARMS polish**: the sign letters have a faint emissive so they read on the shaded face, and the statue bronze is less orange (0x6e6556). Kirk Plaza now returns `noGrass` (tufts were growing on the pavers), `arms-statue-kirk-sbs.jpg`. Round 2: Kirk Plaza is grey poured-concrete slabs. The statue plinth has two warm limestone tiers (the upper one is set back 0.1 m) with notches. The statue faces out square from the wing (yaw -2.46). Photos add7fe and dadc9b confirm the statue stands in front of the atrium glass near the wing corner, so its position was kept. The Kirk face has a stone band at about 1 m, a shorter planter under the sign, and ornamental grasses toward P (`arms-kirk-add7fe-sbs.jpg`, `arms-statue-front-sbs.jpg`). The `w-arms-kirk` pose has been re-aimed. Known gaps: the notches render as dark slots, and the slab joints are simplified.
 - **Vet hospital**: the shrub clusters are built from the shared faceted `blob()` and still look lumpy up close. The Brunner link glazing reads dark.
-- **Engineering Mall tie-in** (`engineering-fountain` paths) for POTR, BHEE, MSEE, ME and PHYS: not checked yet.
+- **Engineering Mall tie-in** (`engineering-fountain` paths) for POTR, BHEE, MSEE, ME and PHYS: aerials (em-aerial-s, em-top) show no obvious gaps. A ground-level check was not done (deprioritised).
 
 ## Assets
 

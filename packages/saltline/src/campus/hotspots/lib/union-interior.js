@@ -5,7 +5,7 @@
 // References: reference/hifi-v2/interiors/union/ (layout-spec.md; Wikimedia Great Hall photo, Atlas Tipton photos). Vendor list
 //   from Purdue Dining (2026): Sol Toro, Aatish, BBQ District, Chef Bill Kim's, Fresh Fare, Pizza & Parm Shop, Sushi Boss, Zen,
 //   Starbucks. All textures are canvas-drawn here (no files).
-import { CanvasTexture, Color, DoubleSide, MeshStandardMaterial, RepeatWrapping, SRGBColorSpace } from 'three';
+import { CanvasTexture, DoubleSide, MeshStandardMaterial, RepeatWrapping, SRGBColorSpace } from 'three';
 import { createInterior } from './interior-kit.js';
 import { currentTod } from '../../env/sky.js';
 
@@ -396,3 +396,152 @@ function plan(K) {
   K.light(250.9, 8.6, 281.5, { intensity: 12, distance: 16, color: 0xffdcb0 });
   K.lightPool(250.9, 283.5, 4.5, { y: F + 0.012, color: 0xffd8a8, intensity: 0.18 }); K.lightPool(250.9, 277.5, 4, { y: 3.42, color: 0xffd8a8, intensity: 0.15 });
   K.interior({ x0: 244.15, z0: 276.6, x1: 257.65, z1: 285.6 }, F - 0.5, 12.85);
+
+  // box in a wall's frame: along u, d0..d1 out from the face plane c in the room direction s
+  const wb = (k, ax, c, s, u0, u1, d0, d1, y0, y1, o) => { const a = P(ax, u0, 0, c + s * d0), b = P(ax, u1, 0, c + s * d1); (o ? sbx : bx)(k, Math.min(a[0], b[0]), y0, Math.min(a[2], b[2]), Math.max(a[0], b[0]), y1, Math.max(a[2], b[2]), o); };
+  // limestone fireplace on a wall face: hearth, jambs, lintel, oak mantel, overmantel panel, firebox and embers
+  function fireplace(ax, c, s, u, y) {
+    wb('marble', ax, c, s, u - 1.6, u + 1.6, 0, 1.1, y, y + 0.05);
+    wb('ashlar', ax, c, s, u - 1.4, u - 0.8, 0, 0.5, y, y + 1.5); wb('ashlar', ax, c, s, u + 0.8, u + 1.4, 0, 0.5, y, y + 1.5);
+    wb('ashlar', ax, c, s, u - 0.8, u + 0.8, 0, 0.5, y + 1.1, y + 1.5); wb('oak', ax, c, s, u - 1.6, u + 1.6, 0, 0.62, y + 1.5, y + 1.62);
+    wb('ashlar', ax, c, s, u - 1.1, u + 1.1, 0, 0.22, y + 1.62, y + 3.5); wb('timber', ax, c, s, u - 0.85, u + 0.85, 0.22, 0.25, y + 1.95, y + 3.15);
+    wb('black', ax, c, s, u - 0.8, u + 0.8, 0, 0.08, y, y + 1.1); wb('timber', ax, c, s, u - 0.5, u + 0.5, 0.15, 0.35, y + 0.05, y + 0.2); wb('ember', ax, c, s, u - 0.4, u + 0.4, 0.17, 0.33, y + 0.2, y + 0.32);
+    const q = rectAt(ax, u - 1.4, u + 1.4, Math.min(c, c + s * 0.5), Math.max(c, c + s * 0.5)); solid(q[0], q[1], q[2], q[3], y, y + 1.62, { surface: 'stone' });
+    const p = P(ax, u, 0, c + s * 1.0); K.lightPool(p[0], p[2], 2.2, { y: y + 0.013, color: 0xff8a40, intensity: 0.28 });
+  }
+  // a hanging iron lantern (emissive, no light) from ceiling yc
+  const lantern = (x, z, y, yc) => { bx('iron', x - 0.28, y, z - 0.28, x + 0.28, y + 0.75, z + 0.28); bx('light', x - 0.22, y + 0.08, z - 0.22, x + 0.22, y + 0.66, z + 0.22); K.beam(B('iron'), [x, y + 0.75, z], [x, yc, z], 0.025); };
+
+  // ================================================================ East Main Lounge (x 226.5..243.5, z 286.8..301.0 with the south bay; ceiling 7.2)
+  const EL = { x0: 226.5, z0: 286.8, x1: 243.5, z1: 301.0 }, YC = 7.2;
+  K.slab(EL, F, { thick: 0.45, mat: 'carpet', soffit: 'black', edge: 'ashlar' });
+  archWall({ ax: 'x', c0: 286.5, c1: 286.8, a0: 226.5, a1: 243.5, y0: F, y1: YC, mPos: 'plaster', ops: [{ u0: 229.0, u1: 231.0, y0: F, sp: 3.4, cr: 3.9, fill: 'doors' }, { u0: 239.0, u1: 241.0, y0: F, sp: 3.4, cr: 3.9, fill: 'doors' }] });
+  archWall({ ax: 'z', c0: 226.2, c1: 226.8, a0: 286.8, a1: 296.7, y0: F, y1: YC, mPos: 'plaster', mNeg: 'plaster', ops: [{ u0: 288.2, u1: 291.2, y0: F, sp: 3.8, cr: 4.6 }, { u0: 292.4, u1: 295.4, y0: F, sp: 3.8, cr: 4.6 }] });
+  archWall({ ax: 'z', c0: 226.2, c1: 226.8, a0: 296.7, a1: 301.3, y0: F, y1: YC, mPos: 'plaster' });
+  const EW = [228.95, 233.25, 237.55, 241.85];
+  archWall({ ax: 'x', c0: 301.0, c1: 301.3, a0: 226.8, a1: 243.5, y0: F, y1: YC, mNeg: 'plaster', ops: EW.map((c) => ({ u0: c - 1.1, u1: c + 1.1, y0: F + 1.0, sp: 5.3, cr: 6.1, fill: 'day' })) });
+  bx('ashlar', 226.8, 6.3, 296.75, 243.5, YC, 297.25); // cased header where the main block opens into the south bay
+  hplane('plaster', 226.8, 286.8, 243.5, 301.0, YC, true);
+  for (let x = 228.2; x < 243.4; x += 2.8) bx('timber', x - 0.14, YC - 0.36, 286.8, x + 0.14, YC, 301.0);
+  bx('timber', 226.8, YC - 0.3, 286.8, 243.5, YC, 287.05); bx('timber', 226.8, YC - 0.3, 300.75, 243.5, YC, 301.0);
+  wains('x', 286.8, 1, 226.8, 243.5, [[229.0, 231.0], [239.0, 241.0], [233.4, 236.6]]); wains('x', 301.0, -1, 226.8, 243.5);
+  wains('z', 243.5, -1, 286.8, 301.0, [[287.2, 290.2]]); wains('z', 226.8, 1, 286.8, 301.0, [[288.2, 291.2], [292.4, 295.4]]);
+  fireplace('x', 286.8, 1, 235.0, F);
+  lounge(230.6, 291.6, F); lounge(239.4, 291.6, F); lounge(230.6, 298.2, F, PI); lounge(239.4, 298.2, F, PI);
+  table(235.0, 297.6, F, { w: 1.6, d: 0.9, mat: 'oak' });
+  for (const x of [230.6, 239.4]) { lantern(x, 294.9, 4.6, YC); K.lightPool(x, 294.9, 3.2, { y: F + 0.013, color: 0xffd39a, intensity: 0.2 }); }
+  for (const c of EW) K.lightPool(c, 299.6, 2.2, { y: F + 0.013, color: 0xdfe9f2, intensity: 0.12, sz: 0.6 });
+  K.light(235.0, 5.6, 294.0, { intensity: 10, distance: 18, color: 0xffd9a8 });
+  K.interior(EL, F - 0.5, YC);
+
+  // ================================================================ West Main Lounge (x 201.8..226.2, z 286.8..296.7; grand fireplace on the west wall)
+  const WL = { x0: 201.8, z0: 286.8, x1: 226.5, z1: 296.7 };
+  K.slab(WL, F, { thick: 0.45, mat: 'carpet', soffit: 'black', edge: 'ashlar' });
+  archWall({ ax: 'x', c0: 286.5, c1: 286.8, a0: 201.8, a1: 226.2, y0: F, y1: YC, mPos: 'plaster', ops: [{ u0: 209.5, u1: 211.5, y0: F, sp: 3.4, cr: 3.9, fill: 'doors' }, { u0: 218.5, u1: 220.5, y0: F, sp: 3.4, cr: 3.9, fill: 'doors' }] });
+  archWall({ ax: 'z', c0: 201.2, c1: 201.8, a0: 286.8, a1: 296.7, y0: F, y1: YC, mPos: 'plaster' });
+  const WW = [205.0, 209.8, 214.6, 219.4, 224.0];
+  archWall({ ax: 'x', c0: 296.7, c1: 297.0, a0: 201.8, a1: 226.2, y0: F, y1: YC, mNeg: 'plaster', ops: WW.map((c) => ({ u0: c - 1.0, u1: c + 1.0, y0: 3.9, sp: 5.9, cr: 6.5, fill: 'day' })) });
+  hplane('plaster', 201.8, 286.8, 226.2, 296.7, YC, true);
+  for (let x = 203.4; x < 226; x += 2.7) bx('timber', x - 0.15, YC - 0.4, 286.8, x + 0.15, YC, 296.7);
+  for (const z of [289.9, 293.6]) bx('timber', 201.8, YC - 0.32, z - 0.12, 226.2, YC - 0.05, z + 0.12);
+  wains('x', 286.8, 1, 201.8, 226.2, [[209.5, 211.5], [218.5, 220.5]]); wains('x', 296.7, -1, 201.8, 226.2);
+  wains('z', 201.8, 1, 286.8, 296.7, [[290.15, 293.35]]); wains('z', 226.2, -1, 286.8, 296.7, [[288.2, 291.2], [292.4, 295.4]]);
+  fireplace('z', 201.8, 1, 291.75, F);
+  lounge(206.6, 291.75, F, -PI / 2); lounge(214.2, 290.0, F); lounge(221.0, 290.0, F);
+  for (const x of [214.2, 220.6]) table(x, 294.6, F, { w: 1.8, d: 0.9, mat: 'oak' });
+  for (const [x, z] of [[214.2, 294.6], [220.6, 294.6]]) K.lamp(x, z, { y: F + 0.76, h: 0.5, mat: 'brass', lightMat: 'light' });
+  for (const x of [210.0, 218.0]) { lantern(x, 291.75, 4.6, YC); K.lightPool(x, 291.75, 3.2, { y: F + 0.013, color: 0xffd39a, intensity: 0.2 }); }
+  K.light(213.5, 5.6, 291.75, { intensity: 10, distance: 18, color: 0xffd9a8 });
+  K.interior(WL, F - 0.5, YC);
+
+  // ================================================================ lower lobby (under the Great Hall) and the Atlas Family Marketplace, floor G, ceiling 0.55
+  const CY = 0.54;
+  K.slab({ x0: 203, z0: 265, x1: 245, z1: 297 }, G, { thick: 0.3, mat: 'terrazzo', soffit: 'concrete', edge: 'concrete', surface: 'stone' });
+  K.slab({ x0: 245, z0: 285, x1: 257.65, z1: 297 }, G, { thick: 0.3, mat: 'terrazzo', soffit: 'concrete', edge: 'concrete', surface: 'stone' });
+  for (const [x0, z0, x1, z1] of [[203, 265, 244.15, 297], [244.15, 265, 245, 285], [244.15, 285, 257.65, 291], [246.25, 291, 255.55, 297]]) hplane('black', x0, z0, x1, z1, CY, true);
+  const pw = (k, ax, c, s, u0, u1) => { vquad(k, ax, c, u0, u1, G, CY, s); const q = rectAt(ax, u0, u1, Math.min(c, c - s * 0.3), Math.max(c, c - s * 0.3)); solid(q[0], q[1], q[2], q[3], G - 0.3, CY, { surface: 'stone' }); };
+  pw('brick', 'x', 265, 1, 203, 245); pw('brick', 'z', 245, -1, 265, 285); pw('ashlar', 'x', 285, 1, 245, 257.65); pw('ashlar', 'z', 257.65, -1, 285, 297);
+  pw('brick', 'x', 297, -1, 203, 244.15); pw('ashlar', 'x', 297, -1, 244.15, 257.65); pw('brick', 'z', 203, 1, 265, 297);
+  for (const [x0, x1] of [[203, 244.15], [244.15, 257.65]]) bx('concrete', x0, G, 296.85, x1, G + 0.12, 297); // base
+  // columns (0.55 m board-formed concrete) on the 5.5 x 6 m grid
+  for (const x of [212, 217.5, 223, 228.5, 234, 239.5]) for (const z of [272, 278, 284, 290]) sbx('concrete', x - 0.275, G, z - 0.275, x + 0.275, CY, z + 0.275, { surface: 'stone' });
+  // exposed ducts, cable trays and LED bars under the black deck
+  for (const z of [270.4, 282.0, 293.6]) { bx('duct', 203, CY - 0.5, z - 0.35, 244.1, CY - 0.06, z + 0.35); for (let x = 205; x < 244; x += 6) bx('duct', x - 0.05, CY - 0.54, z - 0.4, x + 0.05, CY - 0.46, z + 0.4); }
+  for (const z of [276, 288]) for (let x = 206; x < 243; x += 6.5) K.fixtureStrip([x, z], [x + 4.2, z], CY - 0.25, { mat: 'led', housingMat: 'black', w: 0.08 });
+  // vendor stalls along the north wall: steel back counter, terrazzo front counter, black partitions, fascia with the brand sign, menu board
+  for (let i = 0; i < 9; i++) {
+    const x0 = 204 + i * 4.4, x1 = x0 + 4.4, xc = (x0 + x1) / 2;
+    sbx('black', x0, G, 265, x0 + 0.12, CY, 268.7, { surface: 'metal' });
+    bx('steel', x0 + 0.3, G, 265.05, x1 - 0.2, G + 0.92, 265.75); bx('marble', x0 + 0.3, G + 0.92, 265.02, x1 - 0.2, G + 0.96, 265.8);
+    sbx('terrazzo', x0 + 0.3, G, 268.0, x1 - 0.3, G + 1.0, 268.7, { surface: 'stone' }); bx('marble', x0 + 0.25, G + 1.0, 267.9, x1 - 0.25, G + 1.05, 268.8); bx('black', x0 + 0.32, G, 268.68, x1 - 0.32, G + 0.12, 268.72);
+    bx('black', x0, G + 2.6, 265, x1, CY, 268.9); hplane('led', x0 + 0.3, 265.6, x1 - 0.2, 265.8, G + 2.59, true);
+    sign(i, 'x', 268.92, 1, x0 + 0.4, x1 - 0.4, G + 2.72, G + 3.25);
+    sign(11, 'x', 265.03, 1, xc - 1.3, xc + 1.3, G + 1.55, G + 2.15);
+    K.lightPool(xc, 267.6, 2.4, { y: G + 0.013, color: 0xfff2df, intensity: 0.2, sx: 1, sz: 0.7 });
+  }
+  sbx('black', 243.6, G, 265, 245, CY, 268.7, { surface: 'metal' });
+  // ATLAS sign on a bulkhead over the opening from the lower lobby
+  bx('black', 244.85, CY - 0.62, 285, 245.15, CY, 297); sign(9, 'z', 245.16, 1, 288.0, 294.0, CY - 0.58, CY - 0.06);
+  // dining: oak tables and bistro chairs between the columns; a fireplace lounge in the south-east corner
+  for (const x of [207.5, 214.75, 220.25, 225.75, 231.25, 236.75, 242.2]) for (const z of [275, 281, 287, 293]) {
+    if (x > 228 && z === 293) continue;
+    table(x, z, G, { w: 1.6, d: 0.9, mat: 'oak' });
+  }
+  fireplace('x', 297, -1, 234.0, G); lounge(231.25, 292.4, G, 0); lounge(236.75, 292.4, G, 0);
+  // west terrace doors (blind daylight glazing in steel frames)
+  vquad('day', 'x', 296.98, 213.6, 218.0, G, G + 2.7, -1);
+  for (const x of [213.6, 214.7, 215.8, 216.9, 218.0]) bx('steel', x - 0.04, G, 296.9, x + 0.04, G + 2.7, 296.98);
+  bx('steel', 213.56, G + 2.7, 296.9, 218.04, G + 2.82, 296.98); bx('steel', 213.56, G + 2.1, 296.9, 218.04, G + 2.15, 296.98);
+  K.lightPool(215.8, 295.6, 2.5, { y: G + 0.013, color: 0xdfe9f2, intensity: 0.12, sz: 0.6 });
+  K.pendants({ x0: 204.75, z0: 272, x1: 243, z1: 296 }, CY, { every: 5.5, drop: 1.0, mat: 'black', lightMat: 'light' });
+  for (const x of [207.5, 214.75, 220.25, 225.75, 231.25, 236.75, 242.2]) for (const z of [275, 281, 287]) K.lightPool(x, z, 2.2, { y: G + 0.013, color: 0xffe6c4, intensity: 0.16 });
+  K.light(216.0, -0.7, 281.0, { intensity: 14, distance: 24, color: 0xfff0dc });
+  K.light(236.0, -0.7, 284.0, { intensity: 12, distance: 22, color: 0xffe2c0 });
+  // lower lobby: oak benches along the east wall, light pools at the stair feet
+  for (const z of [287.0, 290.5]) sbx('oak', 256.95, G, z, 257.6, G + 0.45, z + 2.6, { surface: 'wood' });
+  for (const x of [245.3, 256.5]) K.lightPool(x, 290.6, 2.2, { y: G + 0.013, color: 0xffe0b8, intensity: 0.16 });
+  K.lightPool(250.9, 288.5, 3.5, { y: G + 0.013, color: 0xffe0b8, intensity: 0.14 });
+  K.interior({ x0: 203, z0: 265, x1: 245, z1: 297 }, G - 0.2, CY);
+  K.interior({ x0: 245, z0: 285, x1: 257.65, z1: 297 }, G - 0.2, CY);
+
+  // ================================================================ colliders for the parts of the PMU block the interior replaces (union.js drops its footprint
+  //   solid over x 201.2..259, z 265..301.6): masses round the rooms, the porch, roof caps, the front-door lintel. Module-local y.
+  const Y0 = -4.9, YR = 13.2, mass = (x0, z0, x1, z1, y0, y1) => solid(x0, z0, x1, z1, y0, y1, { surface: 'stone', noProxy: true });
+  mass(203, 265, 243.5, 286.5, CY, YR); mass(201.2, 265, 203, 286.5, Y0, YR); mass(201.2, 286.5, 203, 297, Y0, F - 0.45);
+  mass(245, 265, 259, 276.35, Y0, YR); mass(243.5, 265, 245, 276.35, CY, YR); mass(257.95, 276.35, 259, 297, Y0, YR);
+  mass(201.2, 297, 226.2, 301.6, Y0, 3.6); mass(226.2, 301.3, 243.8, 301.6, Y0, 7.6);
+  mass(201.2, 286.5, 243.8, 297, YC, YR); mass(226.2, 297, 243.8, 301.6, YC, 7.6); mass(243.5, 276.35, 258, 286.4, 12.9, 21.5); mass(243.8, 286.4, 258, 301.5, 11.7, 21.5);
+  solid(249.975, 301.1, 251.925, 302.5, 3.34, 21.5, { surface: 'stone', noNav: true, noProxy: true });
+}
+
+// ---------------------------------------------------------------- module hook (union.js)
+/**
+ * The PMU interior for union.js: colliders, interiorBoxes, navOpen and light descriptors now (dry kit), meshes and materials in
+ * interior.build() (meshOnly kit). Coordinates are world x/z and module-local y, like the rest of union.js.
+ */
+export function unionInterior() {
+  const D = createInterior({ dry: true, name: 'pmu-interior' });
+  plan(D);
+  const { solids, boxes, interiorBoxes, lights, navOpen } = D.finish();
+  let pump = null;
+  return {
+    solids, boxes, interiorBoxes, lights, navOpen,
+    interior: {
+      anchor: [242, 288], radius: 120, show: 30,
+      build: () => {
+        const M = materials(), K = createInterior({ materials: M, meshOnly: true, name: 'pmu-interior' });
+        plan(K);
+        const { tris } = K.finish();
+        K.group.userData.tris = tris; pump = todPump(M); pump();
+        return { group: K.group };
+      },
+    },
+    update: () => { if (pump) pump(); },
+  };
+}
+/** extra exterior carving for the lounges and the basement (FL floor caps at 0.02 run through the Atlas) */
+export const CARVE_LOW = [
+  { x0: 201.8, x1: 226.6, z0: 286.8, z1: 296.95, y0: 0.5, y1: 7.3 },
+  { x0: 202.9, x1: 245.1, z0: 264.9, z1: 297.05, y0: -3.6, y1: 0.56 },
+  { x0: 244.1, x1: 257.7, z0: 284.9, z1: 297.05, y0: -3.6, y1: 0.56 },
+];

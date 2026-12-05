@@ -277,9 +277,10 @@ facades for A/B).
     non-aware modules is the axis-aligned bbox of the whole group, and on the Chauncey hillside the rotated blocks' pads
     overlapped and cascaded (State St Towers flattened its bbox to -37.7 m, University Terrace then sampled that and
     flattened again), cutting a 12 m pit into Salisbury St between hub and University Terrace. Now each building samples
-    the median ground round its own walls, flattens only its hull plus apron + 1.5 m (4 m blend; the construction site
+    the median ground round its own walls, flattens only its hull plus apron + 0.3 m (2.5 m blend; the construction site
     also levels its fenced yard via `pad`), gets a concrete plinth skirt down to the lowest ground under its walls, and
     plants its trees on the terrain. Ground on Salisbury is now within 1 to 3 m of the bare-earth heights (was up to 12 m).
+    Hub and University Terrace no longer plant street trees on their Salisbury St faces (they stood in the road).
 * Modules (non-deferred, collider replaced by id):
 
 | Module | Building | Replaces | Design | Tris | Draws |
@@ -299,7 +300,9 @@ facades for A/B).
   the construction height is a guess and the available aerial predates the work (it still shows
   the L-shaped mall); the annex vacancy comes from web news; no crane and no fence colliders.
 * Rise ground fix shots (owner report: crumpled concrete and grass wall by the curving road east of Rise):
-  `c19-rise-wall-before` (day over night, HEAD before the fix) and `c20-rise-wall-after` (same poses).
+  `c19-rise-wall-before` and `c20-rise-wall-after`, each a 2x2 of the same two poses (top: S Salisbury St at (700, 569)
+  looking north to the State St crosswalk; bottom: W State St at (675, 490) looking east down the curve), day left, `?tod=night` right.
+  Before: the street sits in a 12 m pit with the crumpled road bank and the hub hanging over it. After: the street follows the hill.
 
 ## Chauncey core list batch 4 (READY 9, generic kit)
 

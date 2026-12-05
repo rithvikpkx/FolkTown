@@ -377,8 +377,9 @@ export async function build(G, zone) {
     const dy = (x, z) => { const X = Math.round(x * 2), Z = Math.round(z * 2), k = X * 100003 + Z; let v = hc.get(k); if (v === undefined) { v = Math.max(-1.5, Math.min(1.5, T.heightAt(X / 2, Z / 2) - med)); hc.set(k, v); } return v; };
     if (isFinite(med)) for (const m of siteMeshes.concat(FEAT.site)) { const p = m.geometry.attributes.position; for (let i = 0; i < p.count; i++) p.setY(i, p.getY(i) + dy(p.getX(i), p.getZ(i))); p.needsUpdate = true; m.geometry.computeBoundingBox(); m.geometry.computeBoundingSphere(); }
     // PMU interior: sink the ground under the Atlas basement (floor -2.8) so the terrain does not run through it; 0.6 m below the floor
-    //   for slack in the loader's later median, blend kept inside the building footprint
-    if (isFinite(med) && T.flattenPoly) for (const [x0, z0, x1, z1] of [[203, 265, 245, 297], [245, 285, 257.65, 297]]) T.flattenPoly([[x0, z0], [x1, z0], [x1, z1], [x0, z1]], med - 3.4, 0.5);
+    //   for slack in the loader's later median, blend kept inside the building footprint. The rectangles reach one 2 m terrain cell past
+    //   the basement walls (west wall moved to x 204 so the cell edge at 202..204 stays inside the 201.2 wall), else the cell ramps up through the floor
+    if (isFinite(med) && T.flattenPoly) for (const [x0, z0, x1, z1] of [[203, 263.6, 246.4, 298.4], [244, 283.6, 258.4, 298.4]]) T.flattenPoly([[x0, z0], [x1, z0], [x1, z1], [x0, z1]], med - 3.4, 0.5);
   }
   const group = new Group(); group.name = 'union'; group.add(root); group.userData.stats = { tris: Math.round(tris), trisFar: Math.round(trisFar), trisRoot: Math.round(trisRoot), farTotal: Math.round(trisRoot + trisFar), byBucket, coverage };
   if (typeof window !== 'undefined') window.__unionTris = group.userData.stats;

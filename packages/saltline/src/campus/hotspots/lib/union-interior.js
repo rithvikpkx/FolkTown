@@ -78,7 +78,7 @@ export const CARVE = [
   { x0: 243.3, x1: 244.4, z0: 286.9, z1: 290.5, y0: 0.5, y1: 5.6 }, // hall west arch through the tower's west face
   { x0: 250.12, x1: 251.78, z0: 301.2, z1: 301.52, y0: 1.0, y1: 3.34 }, // front door: tower wall behind the open leaves
 ];
-export const PIT = [[203, 265], [245, 265], [245, 285], [259, 285], [259, 297], [203, 297]];
+export const PIT = [[204, 265], [245, 265], [245, 285], [259, 285], [259, 297], [204, 297]];
 
 // ---------------------------------------------------------------- canvas textures (built lazily, in build())
 const cv = (w, h) => Object.assign(document.createElement('canvas'), { width: w, height: h });
@@ -456,17 +456,18 @@ function plan(K) {
 
   // ================================================================ lower lobby (under the Great Hall) and the Atlas Family Marketplace, floor G, ceiling 0.55
   const CY = 0.54;
-  K.slab({ x0: 203, z0: 265, x1: 245, z1: 297 }, G, { thick: 0.3, mat: 'terrazzo', soffit: 'concrete', edge: 'concrete', surface: 'stone' });
+  K.slab({ x0: 204, z0: 265, x1: 245, z1: 297 }, G, { thick: 0.3, mat: 'terrazzo', soffit: 'concrete', edge: 'concrete', surface: 'stone' });
   K.slab({ x0: 245, z0: 285, x1: 257.65, z1: 297 }, G, { thick: 0.3, mat: 'terrazzo', soffit: 'concrete', edge: 'concrete', surface: 'stone' });
-  for (const [x0, z0, x1, z1] of [[203, 265, 244.15, 297], [244.15, 265, 245, 285], [244.15, 285, 257.65, 291], [246.25, 291, 255.55, 297]]) hplane('black', x0, z0, x1, z1, CY, true);
+  for (const [x0, z0, x1, z1] of [[204, 265, 244.15, 297], [244.15, 265, 245, 285]]) hplane('black', x0, z0, x1, z1, CY, true);
+  for (const [x0, z0, x1, z1] of [[244.15, 285, 257.65, 291], [246.25, 291, 255.55, 297]]) hplane('plaster', x0, z0, x1, z1, CY, true); // lower lobby: plaster ceiling
   const pw = (k, ax, c, s, u0, u1) => { vquad(k, ax, c, u0, u1, G, CY, s); const q = rectAt(ax, u0, u1, Math.min(c, c - s * 0.3), Math.max(c, c - s * 0.3)); solid(q[0], q[1], q[2], q[3], G - 0.3, CY, { surface: 'stone' }); };
-  pw('brick', 'x', 265, 1, 203, 245); pw('brick', 'z', 245, -1, 265, 285); pw('ashlar', 'x', 285, 1, 245, 257.65); pw('ashlar', 'z', 257.65, -1, 285, 297);
-  pw('brick', 'x', 297, -1, 203, 244.15); pw('ashlar', 'x', 297, -1, 244.15, 257.65); pw('brick', 'z', 203, 1, 265, 297);
-  for (const [x0, x1] of [[203, 244.15], [244.15, 257.65]]) bx('concrete', x0, G, 296.85, x1, G + 0.12, 297); // base
+  pw('brick', 'x', 265, 1, 204, 245); pw('brick', 'z', 245, -1, 265, 285); pw('ashlar', 'x', 285, 1, 245, 257.65); pw('ashlar', 'z', 257.65, -1, 285, 297);
+  pw('brick', 'x', 297, -1, 204, 244.15); pw('ashlar', 'x', 297, -1, 244.15, 257.65); pw('brick', 'z', 204, 1, 265, 297);
+  for (const [x0, x1] of [[204, 244.15], [244.15, 257.65]]) bx('concrete', x0, G, 296.85, x1, G + 0.12, 297); // base
   // columns (0.55 m board-formed concrete) on the 5.5 x 6 m grid
   for (const x of [212, 217.5, 223, 228.5, 234, 239.5]) for (const z of [272, 278, 284, 290]) sbx('concrete', x - 0.275, G, z - 0.275, x + 0.275, CY, z + 0.275, { surface: 'stone' });
   // exposed ducts, cable trays and LED bars under the black deck
-  for (const z of [270.4, 282.0, 293.6]) { bx('duct', 203, CY - 0.5, z - 0.35, 244.1, CY - 0.06, z + 0.35); for (let x = 205; x < 244; x += 6) bx('duct', x - 0.05, CY - 0.54, z - 0.4, x + 0.05, CY - 0.46, z + 0.4); }
+  for (const z of [270.4, 282.0, 293.6]) { bx('duct', 204, CY - 0.5, z - 0.35, 244.1, CY - 0.06, z + 0.35); for (let x = 205; x < 244; x += 6) bx('duct', x - 0.05, CY - 0.54, z - 0.4, x + 0.05, CY - 0.46, z + 0.4); }
   for (const z of [276, 288]) for (let x = 206; x < 243; x += 6.5) K.fixtureStrip([x, z], [x + 4.2, z], CY - 0.25, { mat: 'led', housingMat: 'black', w: 0.08 });
   // vendor stalls along the north wall: steel back counter, terrazzo front counter, black partitions, fascia with the brand sign, menu board
   for (let i = 0; i < 9; i++) {
@@ -499,15 +500,23 @@ function plan(K) {
   K.light(236.0, -0.7, 284.0, { intensity: 12, distance: 22, color: 0xffe2c0 });
   // lower lobby: oak benches along the east wall, light pools at the stair feet
   for (const z of [287.0, 290.5]) sbx('oak', 256.95, G, z, 257.6, G + 0.45, z + 2.6, { surface: 'wood' });
+  // north wall: an oak and glass display case of Union history between two framed boards; recessed downlights in the plaster
+  sbx('oak', 249.0, G, 285.0, 252.8, G + 0.9, 285.6, { surface: 'wood' }); bx('brass', 249.0, G + 0.9, 285.0, 252.8, G + 0.94, 285.62);
+  bx('glass', 249.05, G + 0.94, 285.05, 252.75, G + 2.2, 285.58); bx('oak', 249.0, G + 2.2, 285.0, 252.8, G + 2.32, 285.62);
+  for (const y of [G + 1.35, G + 1.8]) bx('brass', 249.1, y - 0.01, 285.05, 252.7, y + 0.01, 285.5);
+  for (let i = 0; i < 9; i++) { const x = 249.35 + i * 0.4; bx('model', x - 0.1, G + 0.94, 285.2, x + 0.1, G + 1.15 + (i % 4) * 0.06, 285.4, i % 3 ? [0.62, 0.5, 0.36] : [0.42, 0.3, 0.18]); } // trophies and bound volumes
+  for (const x0 of [246.6, 253.8]) { bx('timber', x0, G + 0.9, 285.0, x0 + 1.5, G + 2.3, 285.06); vquad('ashlar', 'x', 285.07, x0 + 0.08, x0 + 1.42, G + 0.98, G + 2.22, 1); bx('brass', x0 + 0.65, G + 2.32, 285.0, x0 + 0.85, G + 2.36, 285.12); }
+  for (const [x, z] of [[248.5, 287.5], [253.3, 287.5], [250.9, 294.5]]) hplane('light', x - 0.25, z - 0.25, x + 0.25, z + 0.25, CY - 0.01, true);
+  K.lightPool(250.9, 286.6, 2.6, { y: G + 0.013, color: 0xfff0d8, intensity: 0.16, sz: 0.6 });
   for (const x of [245.3, 256.5]) K.lightPool(x, 290.6, 2.2, { y: G + 0.013, color: 0xffe0b8, intensity: 0.16 });
   K.lightPool(250.9, 288.5, 3.5, { y: G + 0.013, color: 0xffe0b8, intensity: 0.14 });
-  K.interior({ x0: 203, z0: 265, x1: 245, z1: 297 }, G - 0.2, CY);
+  K.interior({ x0: 204, z0: 265, x1: 245, z1: 297 }, G - 0.2, CY);
   K.interior({ x0: 245, z0: 285, x1: 257.65, z1: 297 }, G - 0.2, CY);
 
   // ================================================================ colliders for the parts of the PMU block the interior replaces (union.js drops its footprint
   //   solid over x 201.2..259, z 265..301.6): masses round the rooms, the porch, roof caps, the front-door lintel. Module-local y.
   const Y0 = -4.9, YR = 13.2, mass = (x0, z0, x1, z1, y0, y1) => solid(x0, z0, x1, z1, y0, y1, { surface: 'stone', noProxy: true });
-  mass(203, 265, 243.5, 286.5, CY, YR); mass(201.2, 265, 203, 286.5, Y0, YR); mass(201.2, 286.5, 203, 297, Y0, F - 0.45);
+  mass(204, 265, 243.5, 286.5, CY, YR); mass(201.2, 265, 204, 286.5, Y0, YR); mass(201.2, 286.5, 204, 297, Y0, F - 0.45);
   mass(245, 265, 259, 276.35, Y0, YR); mass(243.5, 265, 245, 276.35, CY, YR); mass(257.95, 276.35, 259, 297, Y0, YR);
   mass(201.2, 297, 226.2, 301.6, Y0, 3.6); mass(226.2, 301.3, 243.8, 301.6, Y0, 7.6);
   mass(201.2, 286.5, 243.8, 297, YC, YR); mass(226.2, 297, 243.8, 301.6, YC, 7.6); mass(243.5, 276.35, 258, 286.4, 12.9, 21.5); mass(243.8, 286.4, 258, 301.5, 11.7, 21.5);
@@ -528,6 +537,7 @@ export function unionInterior() {
     solids, boxes, interiorBoxes, lights, navOpen,
     interior: {
       anchor: [242, 288], radius: 120, show: 30,
+      entrances: [[250.95, 301.6, 2.6]], see: 70, // the open front-door leaves: the Great Hall shows through them from the lawn
       build: () => {
         const M = materials(), K = createInterior({ materials: M, meshOnly: true, name: 'pmu-interior' });
         plan(K);

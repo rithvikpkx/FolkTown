@@ -12,6 +12,7 @@ import { BoxGeometry, CanvasTexture, Group, Mesh, MeshBasicMaterial, RepeatWrapp
 import { buildWalkTrees } from '../../env/trees.js';
 import { Buf, distPath, fillPoly, inPoly, rng, ribbon, std, tex } from './common.js';
 import { nightFarFacade, nightPaneGlass } from './glass.js'; // team world: night lit panes / far windows (uniform only)
+import { lampLit } from '../../hifi/night.js'; // team world: street lamps light the near walls at night (uniform only)
 
 export const FORCE_FAR = typeof location !== 'undefined' && new URLSearchParams(location.search).get('far') === '1';
 const POFF = { polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 };
@@ -243,7 +244,7 @@ export function kit(id, mats = {}, { FAR = 170 } = {}) {
   // ---------- assemble ----------
   const finish = ({ solids, centre, trees = [], stats = {}, FARD = FAR, species }) => {
     const near = new Group(), far = new Group();
-    for (const b of Object.values(B_all())) if (b.p.length) near.add(b.mesh());
+    for (const b of Object.values(B_all())) if (b.p.length) { const m = b.mesh(); lampLit(m.material); near.add(m); } // lampLit: team world
     for (const b of Object.values(Fb)) if (b.p.length) { const m = b.mesh(); m.castShadow = true; nightFarFacade(m.material, id); far.add(m); }
     near.add(extraNear); far.add(extraFar);
     const group = new Group(); group.name = id; group.add(near, far); near.name = id + '-near'; far.name = id + '-far';

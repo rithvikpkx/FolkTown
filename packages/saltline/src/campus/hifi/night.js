@@ -12,7 +12,7 @@
 //     visible source; kept well under the bloom threshold (only the emissive heads bloom). Same draw-range toggle as the pools.
 // Colour: West Lafayette / Purdue street lights are LED, so the lamps are a neutral warm white (~3800 K, low saturation)
 // against the cool blue moon fill (env/sky.js night preset); each lamp's pool and halo vary +-10% by a position hash.
-import { AddEquation, AdditiveBlending, BufferGeometry, CanvasTexture, CustomBlending, DstColorFactor, OneFactor, ZeroFactor, Color, Float32BufferAttribute, MeshBasicMaterial, MeshStandardMaterial, PointsMaterial, SRGBColorSpace } from 'three';
+import { AddEquation, AdditiveBlending, BufferGeometry, CanvasTexture, CustomBlending, DstColorFactor, OneFactor, ZeroFactor, Color, Float32BufferAttribute, MeshBasicMaterial, MeshStandardMaterial, PointsMaterial, SRGBColorSpace, DataTexture, RGBAFormat, FloatType, Vector2, Vector4 } from 'three';
 
 const q = typeof location === 'undefined' ? null : new URLSearchParams(location.search);
 const LQ = q ? q.get('lamps') : null;
@@ -23,7 +23,7 @@ export const lampsFor = (tod) => (LAMPS_FORCED !== null ? LAMPS_FORCED : tod ===
 export const state = { lamps: lampsFor(TODQ), night: TODQ === 'night' };
 
 const WARM = new Color(1.0, 0.86, 0.7); // LED ~3800 K, desaturated (was 1, 0.8, 0.55: read as yellow blobs)
-export const TUNE = { lamp: 5.0, pool: 8.5, poolDusk: 0.7, halo: 0.55, haloDusk: 0.25 };
+export const TUNE = { lamp: 5.0, pool: 1.6, poolDusk: 0.2, halo: 0.55, haloDusk: 0.25 };
 /** per-lamp intensity, 0.9..1.1 from the position */
 export const lampVary = (x, z) => { const s = Math.sin(x * 12.9898 + z * 78.233) * 43758.5453; return 0.9 + 0.2 * (s - Math.floor(s)); };
 const lampMats = new Set();
@@ -132,7 +132,147 @@ export function registerPool(g) {
 /** flip the lamps (globes + pools): uniforms and draw ranges only */
 export function setLamps(on, night = state.night) {
   state.lamps = !!on; state.night = !!night;
-  applyPool();
+  applyPool(); applyLight();
   for (const m of lampMats) applyLamp(m);
   for (const g of pools) g.setDrawRange(0, state.lamps ? Infinity : 0);
+}
+
+// ---------- lamp light on surfaces ----------
+// Lamps light the world, not only the ground discs: every lamp head is registered here (roads.js furniture, street.js OSM
+// lamps) and packed into two small float textures, a lamp list (x, y, z, h = head height over the ground) and a 16 m grid whose
+// cells hold the (up to) 12 nearest lamps that reach them. lampLit(material) patches a lit material (ground, roads, facades,
+// kit walls, street furniture) with a diffuse term: per lamp, h^2 / (r^2 + h^2 / 4) x a smooth cutoff at R = 2.6 h x
+// max(N.L, 0) x the lamp colour, so walls, curbs, poles and trunks catch light from the side. The patch is in the program from
+// load; the toggle only sets uLampOn / the colour (the textures are uniforms too: swapping them never recompiles). By day the
+// whole term is skipped by a uniform branch.
+const LAMP_W = 1024, CELL = 16, PER = 12;
+const lampList = [];
+const blankTex = () => { const t = new DataTexture(new Float32Array(4), 1, 1, RGBAFormat, FloatType); t.needsUpdate = true; return t; };
+const LU = {
+  uLampOn: { value: 0 }, uLampCol: { value: new Color() },
+  uLampData: { value: blankTex() }, uLampGrid: { value: blankTex() },
+  uLampG: { value: new Vector4(0, 0, 1 / CELL, 0) }, uLampGN: { value: new Vector2(0, 0) },
+};
+TUNE.light = 1.3; TUNE.lightDusk = 0.4;
+function applyLight() {
+  LU.uLampOn.value = state.lamps ? 1 : 0;
+  LU.uLampCol.value.copy(WARM).multiplyScalar(state.night ? TUNE.light : TUNE.lightDusk);
+}
+applyLight();
+let rebuild = 0;
+/** register lamp heads [{ x, y (head, world), z, h (head over ground) }]; the textures are rebuilt on the next frame */
+export function addLampLights(list) {
+  for (const l of list) if (isFinite(l.x) && isFinite(l.y) && isFinite(l.z) && l.h > 0.5) lampList.push(l);
+  if (!rebuild) rebuild = (typeof requestAnimationFrame === 'undefined' ? setTimeout : requestAnimationFrame)(buildLampTex);
+}
+function buildLampTex() {
+  rebuild = 0;
+  const n = lampList.length; if (!n) return;
+  const rows = Math.ceil(n / LAMP_W), data = new Float32Array(LAMP_W * rows * 4);
+  let x0 = 1e9, z0 = 1e9, x1 = -1e9, z1 = -1e9;
+  lampList.forEach((l, i) => { data.set([l.x, l.y, l.z, l.h], i * 4); x0 = Math.min(x0, l.x); z0 = Math.min(z0, l.z); x1 = Math.max(x1, l.x); z1 = Math.max(z1, l.z); });
+  const pad = 30; x0 -= pad; z0 -= pad; x1 += pad; z1 += pad;
+  const nx = Math.ceil((x1 - x0) / CELL), nz = Math.ceil((z1 - z0) / CELL), TX = PER / 4;
+  const cells = Array.from({ length: nx * nz }, () => []);
+  lampList.forEach((l, i) => {
+    const R = 2.6 * l.h;
+    const i0 = Math.max(0, Math.floor((l.x - R - x0) / CELL)), i1 = Math.min(nx - 1, Math.floor((l.x + R - x0) / CELL));
+    const j0 = Math.max(0, Math.floor((l.z - R - z0) / CELL)), j1 = Math.min(nz - 1, Math.floor((l.z + R - z0) / CELL));
+    for (let ci = i0; ci <= i1; ci++) for (let cj = j0; cj <= j1; cj++) {
+      const cx = x0 + (ci + 0.5) * CELL, cz = z0 + (cj + 0.5) * CELL;
+      const dx = Math.max(0, Math.abs(l.x - cx) - CELL / 2), dz = Math.max(0, Math.abs(l.z - cz) - CELL / 2);
+      if (dx * dx + dz * dz < R * R) cells[cj * nx + ci].push([Math.hypot(l.x - cx, l.z - cz) / R, i]);
+    }
+  });
+  const grid = new Float32Array(nx * TX * nz * 4);
+  let full = 0;
+  cells.forEach((c, k) => {
+    if (c.length > PER) { c.sort((a, b) => a[0] - b[0]); full++; }
+    const ci = k % nx, cj = (k / nx) | 0;
+    for (let s = 0; s < Math.min(PER, c.length); s++) grid[(cj * nx * TX + ci * TX) * 4 + s] = c[s][1] + 1;
+  });
+  const dt = new DataTexture(data, LAMP_W, rows, RGBAFormat, FloatType); dt.needsUpdate = true;
+  const gt = new DataTexture(grid, nx * TX, nz, RGBAFormat, FloatType); gt.needsUpdate = true;
+  LU.uLampData.value.dispose(); LU.uLampGrid.value.dispose();
+  LU.uLampData.value = dt; LU.uLampGrid.value = gt;
+  LU.uLampG.value.set(x0, z0, 1 / CELL, 0); LU.uLampGN.value.set(nx, nz);
+  lampStats.lamps = n; lampStats.grid = [nx, nz]; lampStats.fullCells = full;
+}
+export const lampStats = { lamps: 0, grid: [0, 0], fullCells: 0, patched: 0 };
+if (typeof window !== 'undefined') window.__lamps = { stats: lampStats, list: lampList, U: LU, TUNE };
+
+const LAMP_VERT_HEAD = 'varying vec3 vLmpWP;\n';
+const LAMP_VERT = `
+{ vec4 lmpP = vec4(transformed, 1.0);
+#ifdef USE_INSTANCING
+  lmpP = instanceMatrix * lmpP;
+#endif
+#ifdef USE_BATCHING
+  lmpP = batchingMatrix * lmpP;
+#endif
+  vLmpWP = (modelMatrix * lmpP).xyz; }`;
+const LAMP_FRAG_HEAD = /* glsl */ `
+varying vec3 vLmpWP;
+uniform float uLampOn; uniform vec3 uLampCol; uniform sampler2D uLampData, uLampGrid; uniform vec4 uLampG; uniform vec2 uLampGN;
+vec3 lampLight(vec3 wp, vec3 wn) {
+  ivec2 c = ivec2(floor((wp.xz - uLampG.xy) * uLampG.z));
+  if (c.x < 0 || c.y < 0 || c.x >= int(uLampGN.x) || c.y >= int(uLampGN.y)) return vec3(0.0);
+  float acc = 0.0;
+  for (int t = 0; t < ${PER / 4}; t++) {
+    vec4 ids = texelFetch(uLampGrid, ivec2(c.x * ${PER / 4} + t, c.y), 0);
+    for (int k = 0; k < 4; k++) {
+      float id = ids[k]; if (id < 0.5) return vec3(acc);
+      int ii = int(id) - 1;
+      vec4 L = texelFetch(uLampData, ivec2(ii % ${LAMP_W}, ii / ${LAMP_W}), 0);
+      vec3 d = L.xyz - wp; float r2 = dot(d, d), h2 = L.w * L.w, R2 = 6.76 * h2;
+      if (r2 >= R2) continue;
+      float w = 1.0 - r2 / R2; w *= w;
+      float vary = 0.9 + 0.2 * fract(sin(L.x * 12.9898 + L.z * 78.233) * 43758.5453);
+      acc += vary * w * h2 / (r2 + 0.25 * h2) * max(dot(wn, d * inversesqrt(r2 + 1e-4)), 0.0);
+    }
+  }
+  return vec3(acc);
+}`;
+const LAMP_FRAG = `
+if (uLampOn > 0.0) reflectedLight.directDiffuse += uLampCol * lampLight(vLmpWP, inverseTransformDirection(normal, viewMatrix)) * BRDF_Lambert(material.diffuseColor);`;
+/** patch a lit (standard / physical / lambert) material with the lamp light term; call before its first render. Returns m. */
+export function lampLit(m) {
+  if (!m || m.userData.lampLit) return m;
+  m.userData.lampLit = true;
+  const prev = m.onBeforeCompile, prevKey = m.customProgramCacheKey;
+  const patched = function (s, r) {
+    if (prev) prev.call(this, s, r);
+    Object.assign(s.uniforms, LU);
+    let vs = s.vertexShader;
+    const va = ['#include <fog_vertex>', '#include <worldpos_vertex>', '#include <project_vertex>'].find((a) => vs.includes(a));
+    const C = '#include <common>';
+    if (!va || !vs.includes(C)) return;
+    vs = vs.replace(C, C + '\n' + LAMP_VERT_HEAD + '\n').replace(va, va + LAMP_VERT + '\n');
+    let fs = s.fragmentShader;
+    if (!fs.includes(C) || !fs.includes('#include <lights_fragment_end>')) return;
+    fs = fs.replace(C, C + '\n' + LAMP_FRAG_HEAD + '\n').replace('#include <lights_fragment_end>', '#include <lights_fragment_end>' + LAMP_FRAG + '\n');
+    s.vertexShader = vs; s.fragmentShader = fs;
+  };
+  m.onBeforeCompile = patched;
+  // keep the material's own key (three's default key is the onBeforeCompile source, so keep that for unkeyed patches); if
+  // a module later replaces onBeforeCompile, fall back to three's default so different patches never share a program
+  const own = Object.prototype.hasOwnProperty.call(m, 'customProgramCacheKey') ? prevKey : null, src = prev ? prev.toString() : '';
+  m.customProgramCacheKey = function () {
+    if (this.onBeforeCompile !== patched) return own ? own.call(this) : this.onBeforeCompile.toString();
+    return (own ? own.call(this) : src) + '|lamp1';
+  };
+  return m;
+}
+/** lampLit every lit mesh material under root not patched yet (hotspots, trees: no per-module edits); call before prewarm */
+export function lampLitTree(root) {
+  let n = 0;
+  root.traverse((o) => {
+    if (!o.isMesh) return;
+    for (const m of Array.isArray(o.material) ? o.material : [o.material]) {
+      if (!m || m.userData.lampLit || !(m.isMeshStandardMaterial || m.isMeshLambertMaterial || m.isMeshPhongMaterial)) continue;
+      lampLit(m); m.needsUpdate = true; n++;
+    }
+  });
+  lampStats.patched += n;
+  return n;
 }

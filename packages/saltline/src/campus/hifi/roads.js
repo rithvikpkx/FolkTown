@@ -18,7 +18,7 @@ import { BufferGeometry, Color, Float32BufferAttribute, Group, Mesh, MeshBasicMa
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 
 import { emit, haloSpot, mastBladeX, poolSpot, protoFor } from './roadfurn.js';
-import { haloGeometry, haloMaterial, lampMaterial, poolGeometry, poolMaterial, registerPool } from './night.js';
+import { addLampLights, haloGeometry, haloMaterial, lampLit, lampMaterial, poolGeometry, poolMaterial, registerPool } from './night.js';
 import { buildSignFaces, signName } from './signs.js';
 
 const TILE = 128;
@@ -107,6 +107,7 @@ function makeMaterials(base) {
   const deck = new MeshStandardMaterial({ map: concrete.map, color: 0xc4c0b8, roughness: 0.9, metalness: 0 });
   const furn = new MeshStandardMaterial({ vertexColors: true, roughness: 0.5, metalness: 0.35 });
   const glow = new MeshBasicMaterial({ vertexColors: true });
+  for (const m of [asphalt, concrete, paint, deck, furn]) lampLit(m); // street lamps light the paving, curbs and poles at night
   return { asphalt, concrete, paint, deck, furn, glow, lamp: lampMaterial(true), pool: poolMaterial(), halo: haloMaterial() };
 }
 
@@ -397,6 +398,8 @@ export function buildRoads(G, zone, { terrain, covers = () => false, roadCovers 
       if (tryLamp('acorn', x, z, -side * q.nx, -side * q.nz, 12)) { n++; next = q.s + 28; } else next = q.s + 5;
     }
   });
+  // lamp heads for the surface light term (night.js lampLit)
+  { const L = []; for (const t of tiles.values()) for (const f of t.furn) { const h = haloSpot(f); if (h) L.push({ x: h.x, y: h.y, z: h.z, h: h.y - f.y }); } addLampLights(L); }
   // signal mast arms: far-right corner of every inbound approach, heads over the inbound lanes, facing the driver
   // street names for the blades: the approach's own name, and the name of the other street at the junction
   const signs = [];

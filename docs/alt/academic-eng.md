@@ -6,7 +6,7 @@ Branch `alt/academic-eng`. The previous session stopped on 1 December 2026 when 
 
 | id | way | state | near tris / draws | far tris / draws | notes |
 |---|---|---|---|---|---|
-| arms | 117146481 | at bar (8 demo rounds + walk-scene check; round 8 lowered the atrium to 16.6 m and made the NW "A" hole triangular, `arms-prow.jpg`) | 61.2k / 29 (statue incl.) | 2.4k / 10 | frame, atrium "A", wings, Kirk Plaza, statue (`lib/alt-academic-eng-arms-statue.js`, GLBs 0.24 MB) |
+| arms | 117146481 | at bar (8 demo rounds + walk-scene check; round 8 lowered the atrium to 16.6 m and made the NW "A" hole triangular, `arms-prow.jpg`) | 61.2k / 29 (statue incl.) | 2.4k / 10 | frame, atrium "A", wings, Kirk Plaza, statue (`lib/alt-academic-eng-arms-statue.js`, GLBs 0.24 MB); walk-in main atrium (Apollo CM replica, open stair to the NE landing), `lib/alt-academic-eng-int-arms.js`, see `academic-eng/interiors.md` |
 | potr | 117147170 | at bar (3 rounds) | 19.5k / 34 | 314 / 3 | `academic-eng/potr.md` |
 | phys | 74340895 | at bar (3 rounds) | 41.5k / 24 | 206 / 5 | `academic-eng/phys.md`; SE bay 5 left for the skywalk |
 | bhee | 158307860 | at bar (3 rounds, `bhee-front-sbs.jpg`, aerial, far) | 41.3k / 33 | 146 / 7 | `academic-eng/bhee.md` |
@@ -66,6 +66,8 @@ Nothing new is downloaded into the game for these buildings except the statue GL
 | interior canvas textures (split-face CMU block, galaxy / Earth / Shuttle panels) | cl50 interior | generated in code | n/a | n/a |
 | `public/campus/hotspots/academic-eng/carpet-blue.jpg` (512²) | lawson / cl50 interior carpet | https://ambientcg.com/view?id=Carpet012 | ambientCG | CC0 |
 | interior canvas textures (acoustic tile grid, pebble carpet pattern, bulletin boards) | lawson interior | generated in code | n/a | n/a |
+| interior canvas textures (Apollo CM skin with UNITED STATES lettering and flag, white wall panels, polished concrete mottle) | arms interior | generated in code | n/a | n/a |
+| `public/campus/hotspots/academic-eng/maple.jpg` (reused, no new file) | arms interior (bench) | see the rows above | ambientCG | CC0 |
 
 Reference photographs are not shipped. They are only used for modelling and the side-by-side shots in `docs/alt/shots/academic-eng/`. Each file's URL, author, licence and size is listed in `reference/alt/<id>/sources.txt`:
 

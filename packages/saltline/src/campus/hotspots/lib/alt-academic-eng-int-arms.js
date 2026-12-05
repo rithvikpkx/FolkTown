@@ -79,14 +79,14 @@ function materials() {
   const rep = (t, x, y = x) => { t.repeat.set(x, y); return t; };
   const pt = panelTex();
   return {
-    floor: std({ map: rep(concreteTex(), 1 / 6), color: 0xc6c8ca, roughness: 0.1, metalness: 0.05, envMapIntensity: 0.8 }),
+    floor: std({ map: rep(concreteTex(), 1 / 6), color: 0xc6c8ca, roughness: 0.16, metalness: 0.05, envMapIntensity: 0.8, emissive: 0x242526 }),
     panel: std({ map: rep(pt, 1 / 2.4, 1 / 3.0), roughness: 0.6, emissive: 0x2c2c2a }),
-    vest: std({ map: rep(pt.clone(), 1 / 2.4, 1 / 3.0), color: 0xc4c2bc, roughness: 0.6, metalness: 0.05, emissive: 0x1e1d1b }),
+    vest: std({ map: rep(pt.clone(), 1 / 2.4, 1 / 3.0), color: 0xc4c2bc, roughness: 0.6, metalness: 0.05, emissive: 0x3c3b38 }),
     glaze: parallaxGlassMaterial({ color: 0x7c9698, room: [4, 4.4, 6], lit: 0.5, seed: 21, strength: 0.4, fresnel: 2.4, metalness: 0.55, envMapIntensity: 2.4, roughness: 0.03, name: 'arms_int_glaze' }),
     glass: clearArchGlassMaterial({ name: 'arms_int_glass' }),
     steel: std({ color: 0xe2e4e4, roughness: 0.45, metalness: 0.35 }),
     dark: std({ color: 0x2a2d31, roughness: 0.55, metalness: 0.35 }),
-    capsule: (() => { const t = capsuleTex(); return std({ map: t, emissiveMap: t, roughness: 0.45, metalness: 0.1, envMapIntensity: 1.0, emissive: 0x606060 }); })(), // emissive: the underside reads light grey in shade, as in the photos
+    capsule: (() => { const t = capsuleTex(); return std({ map: t, emissiveMap: t, roughness: 0.45, metalness: 0.1, envMapIntensity: 1.0, emissive: 0xffffff, emissiveIntensity: 0.4 }); })(), // emissive: the underside reads light grey in shade, as in the photos
     ceiling: std({ color: 0xd6d8d8, roughness: 0.9, emissive: 0x262626 }),
     light: new MeshStandardMaterial({ name: 'arms_int_downlight', color: 0xffffff, emissive: 0xfff3e0, emissiveIntensity: 2.0, roughness: 0.4 }),
     wood: std({ map: rep(tex('hotspots/academic-eng/maple.jpg'), 0.8), color: 0xd9b48a, roughness: 0.5 }),

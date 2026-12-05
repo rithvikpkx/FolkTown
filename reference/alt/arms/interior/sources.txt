@@ -3,3 +3,4 @@ commons-armstrong-interior-capsule.jpg | https://commons.wikimedia.org/wiki/File
 flickr-david441491-atrium-1.jpg | https://www.flickr.com/photos/david441491/28049519039 (via Openverse) | David441491 | CC BY-NC-ND 2.0 | capsule against the curtain wall, white panel wall, upper walkway
 flickr-david441491-atrium-2.jpg | https://www.flickr.com/photos/david441491/39118473844 (via Openverse) | David441491 | CC BY-NC-ND 2.0 | capsule under the red prow soffit, steel truss mullions
 # facts: full-scale Apollo 1 CM replica on loan from the Kansas Cosmosphere, installed Oct 2007 in the 3-storey glass atrium (Purdue news / web search)
+# facts: the Kurz atrium is about 53 ft (16 m) tall, with open stairs and walkways between floors (Purdue Armstrong Hall pages / web search). The stair position (NE corner) in the model is inferred; no floor plan found.

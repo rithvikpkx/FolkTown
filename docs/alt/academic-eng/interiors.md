@@ -103,3 +103,47 @@ Gaps
 
 Shots: `docs/alt/shots/academic-eng/int-cl50-*.jpg` (photo pair, hall from the rear, SW lobby, upper lobby, entry day,
 entry night).
+
+## Neil Armstrong Hall, main atrium (`arms`)
+
+Lib: `lib/alt-academic-eng-int-arms.js`, called from `arms.js` with the atrium door positions on the west glass. Atrium
+about (-137, -425), floor y 0.15 above the module base, glass top 16.6, ceiling deck 17.9, NE landing 4.8.
+
+Spaces
+- The NW glass atrium under the red "A" prow. A full-size Apollo command module replica (lathe mesh with a canvas skin:
+  light grey heat shield, panel lines, windows, UNITED STATES and the flag on the north face) hangs on four cables at
+  mid-height (heat shield at 7.2 m) under the skylight.
+- The west and north faces are clear glass with white ladder trusses. The two west doors are kit double glass doors that
+  swing inward, with navOpen through both. The east side is the reflective office glazing with dark spandrels and a
+  decorative landing door. The south side is a white panel wall with a louvre strip and the light grey vestibule (glass
+  doors, exit sign). There is a bench by the west glass and a plaque stand.
+- An open steel stair (23 steps of 0.20 m, thin treads, open risers, a glass guard on the open side) climbs north along
+  the east glazing to a glass-railed landing in the NE corner on two steel columns.
+- Floor: polished grey concrete with faint saw-cut joints.
+
+Exterior changes (`arms.js`)
+- The atrium's parallax glass, mullions and roof soffit moved into an `arms-veil` group, which hides while the interior
+  is shown. The atrium doors are now real leaves in a grid with no mullion across the doors.
+- The atrium prism collider was replaced by the interior's own walls, stair steps, guards, landing slab and columns.
+  Collision changed, so the bake is stale for `arms`.
+
+Numbers (`tools/hifi/interior-perf.mjs arms`)
+- Interior: 14 meshes, 8.4k tris, 8 lights, lazy.
+- Inside: 952 calls, 2.57M tris (whole scene), 91 fps (headless, uncapped).
+- Approach walk: worst frame 16.4 ms, 0 frames over 50 ms, 1 new shader program.
+- Far-pack: the 14 interior meshes are never in a pack (the only pack is `arms_far:pack`). At (-200, -470), about 77 m
+  out, the interior is still shown. At (-245, -525) it is hidden (group invisible) and the veil is back.
+
+References
+- `reference/alt/arms/interior/commons-armstrong-interior-capsule.jpg` (CC0, the photo matched in `int-arms-photo.jpg`)
+  and two David441491 Flickr photos (BY-NC-ND, reference only). Facts are in `sources.txt`.
+
+Textures: no new files. The capsule skin, wall panels and concrete are canvas generated, and the bench reuses maple.
+
+Gaps
+- No floor plan was found, so the stair and landing position (NE corner) are inferred.
+- The lower-level well behind the glass guard in the CC0 photo is not modelled, and neither is the upper walkway.
+- The capsule decals are painted in code.
+- The landing door and the vestibule lead nowhere (decorative).
+
+Shots: `docs/alt/shots/academic-eng/int-arms-*.jpg` (photo pair, stair, landing, skylight, entry day, entry night).

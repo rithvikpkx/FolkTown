@@ -1159,6 +1159,12 @@ fl-3412343650.jpg | https://www.flickr.com/photos/27216268@N03/3412343650 | theo
 (see also reference/alt/bindley/fl-8250654943.jpg: fountain with Bindley behind)
 ```
 
+### downtown (1 files, 1 needs-clearance)
+
+```text
+downtown-aerial-esri.jpg | Esri World Imagery (https://services.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer, Esri, Maxar, Earthstar Geographics) | needs-clearance | made with reference/alt/tools/aerial.py, reference only
+```
+
 ### dp (12 files, 11 needs-clearance)
 
 ```text

@@ -35,7 +35,8 @@ import { buildRoads } from './roads.js';
 import { installViewpoints } from './viewpoints.js';
 import { createArenas } from './arena.js';
 import { installPrewarm } from './prewarm.js';
-import { lampLitTree } from './night.js';
+import { lampLitTree, lampStats } from './night.js';
+import { nightGlassTree, ngStats } from '../hotspots/lib/glass.js';
 import { installProbes, assignProbes } from './probes.js';
 
 const BASE = import.meta.env.BASE_URL + 'campus/';
@@ -64,6 +65,9 @@ function lobeWallPolys(b, PB, lobes) {
   return out;
 }
 const withBB = (poly) => { poly.bb = bbox2(poly); return poly; };
+// walk mode: a hotspot solid's world y-range rides on its poly (y0 base, y1 top) so walk.js / alt/fly.js can let the
+// player under lintels and slabs and over steps (interior-kit solids of rotated interiors); massing polys stay infinite
+const ySolid = (s) => { s.poly.y0 = s.base ?? -Infinity; s.poly.y1 = s.top ?? Infinity; return s.poly; };
 
 // camera tour for ?bench=1 (main mall south -> north, Founders Park, Union)
 const TOUR = [
@@ -238,12 +242,14 @@ export async function buildHifi(G, zone, { walk = false } = {}) {
     const one = { list: [l] };
     if (nav && nav.block) { nav.block(navFootprints(one)); carveNav(nav, one); if (!walk) nav.label(); } // label: in this frame, which builds a module, not at the bots' next search
     if (walk && G.walkSolids) {
-      G.walkSolids.push(...l.solids.map((s) => withBB(s.poly)));
+      G.walkSolids.push(...l.solids.map((s) => withBB(ySolid(s))));
       G.walkFloor = makeWalkFloor(hot, terrain);
     }
     if (G.campusProbes) assignProbes([l.group], G.campusProbes.map((p) => p.texture));
   };
-  installHotspots(G, root, hot, { hide: HIDE, onLate, seen: camSeen });
+  // lazy interiors (hotspots.js header): env probes for the late meshes (lamp/glass patching + compile are the loader's)
+  const onInterior = (l, group) => { if (G.campusProbes) assignProbes([group], G.campusProbes.map((p) => p.texture)); };
+  installHotspots(G, root, hot, { hide: HIDE, onLate, onInterior, seen: camSeen });
 
   // nav: everything solid + water
   t = performance.now();
@@ -285,7 +291,7 @@ export async function buildHifi(G, zone, { walk = false } = {}) {
   if (walk) {
     G.walkSolids = [
       ...(massing ? mz.colliders.filter((c) => c.poly.length > 2 && !(L.bellTower && c.id === L.bellTower.id)).map((c) => c.poly) : []),
-      ...hot.solids, ...extra,
+      ...hot.list.flatMap((l) => l.solids.map(ySolid)), ...extra,
     ].map(withBB);
     G.walkTrees = trees;
     // floors: hotspot floor(x, z) hooks (e.g. G1's walc.js terraces), hotspot boxes (stairs, slabs) within a step of the feet,
@@ -307,8 +313,9 @@ export async function buildHifi(G, zone, { walk = false } = {}) {
   nearSpawns(start.x, start.z);
   let spF = 0;
 
-  // street lamps light every lit surface at night (night.js: a uniform-gated term in the program from load, no toggle compiles)
-  if (param('lamplight') !== '0') try { lampLitTree(root); } catch (e) { console.warn('[hifi] lamp light', e); }
+  // street lamps light every lit surface at night (night.js: a uniform-gated term in the program from load, no toggle compiles);
+  // lampLitTree also hooks the plain hotspot glass for night windows (glass.js nightGlassTree)
+  try { if (param('lamplight') !== '0') lampLitTree(root); else nightGlassTree(root); } catch (e) { console.warn('[hifi] lamp light', e); }
   // prewarm: upload textures + compile materials of the whole level (hidden LODs and culled hotspots too) behind the loading screen
   const warm = param('prewarm') === '0' ? null : installPrewarm(G, root);
   const probes = installProbes(G, () => hot.list.map((l) => l.group), { terrain });
@@ -330,22 +337,30 @@ export async function buildHifi(G, zone, { walk = false } = {}) {
     addEventListener('keydown', window.__todKey);
   }
   const follow = sunFollow(G, 21);
-  // enterable interiors: the box containing the camera (else the nearest) goes first for render.js / rain masks
-  const interiors = hot.list.flatMap((l) => l.interiorBoxes || []);
-  const camP = new Vector3();
+  // enterable interiors: the box containing the camera (else the nearest) goes first for render.js / rain masks.
+  // Many interiors (20+ modules, each with several boxes): the 4 nearest are picked without sorting or allocating, and
+  // the list is refreshed when a deferred module brings its own boxes
+  let interiors = hot.list.flatMap((l) => l.interiorBoxes || []), intN = hot.list.length;
+  const camP = new Vector3(), pickD = [Infinity, Infinity, Infinity, Infinity], pickB = [null, null, null, null];
   const pickInterior = () => {
+    if (hot.list.length !== intN) { intN = hot.list.length; interiors = hot.list.flatMap((l) => l.interiorBoxes || []); }
     if (!interiors.length || !G.camera) return;
     G.camera.getWorldPosition(camP);
     const inside = (q) => camP.x > q.min.x && camP.x < q.max.x && camP.z > q.min.z && camP.z < q.max.z && camP.y > q.min.y - 0.5 && camP.y < q.max.y;
     const d2 = (q) => (inside(q) ? -1 : Math.max(q.min.x - camP.x, 0, camP.x - q.max.x) ** 2 + Math.max(q.min.z - camP.z, 0, camP.z - q.max.z) ** 2);
-    const list = interiors.slice();
-    list.sort((a, c) => d2(a) - d2(c));
+    pickD.fill(Infinity); pickB.fill(null);
+    for (const q of interiors) {
+      const d = d2(q);
+      if (d >= pickD[3]) continue;
+      let i = 3; while (i > 0 && pickD[i - 1] > d) { pickD[i] = pickD[i - 1]; pickB[i] = pickB[i - 1]; i--; }
+      pickD[i] = d; pickB[i] = q;
+    }
     const ib = level.interiorBoxes;
     ib.length = 0;
-    for (let i = 0; i < Math.min(4, list.length); i++) ib.push(list[i]);
+    for (let i = 0; i < 4; i++) if (pickB[i]) ib.push(pickB[i]);
   };
   const level = {
-    root, campus: data, terrain, hifi: { hot, nav, arena, viewpoints: vp, street, roads, far: farL, massing: massRoot, ms, warm, probes, terrain, collisionFixes: cfix },
+    root, campus: data, terrain, hifi: { hot, nav, arena, viewpoints: vp, street, roads, far: farL, massing: massRoot, ms, warm, probes, terrain, collisionFixes: cfix, night: { lamps: lampStats, glass: ngStats } },
     playerStart: { pos: new Vector3(start.x, terrain.heightAt(start.x, start.z), start.z), yaw: start.yaw },
     spawns: zone.spawns, objectives: [], extraction: null, enemySpawns, zones: [], interiorBoxes: interiors.slice(0, 4),
     cinematicPath: TOUR, coverPoints: [], skylights: [], shedLights: [], placed: [], explosives: [],

@@ -86,7 +86,10 @@ export function walkPlayer(G) {
       else if (p.onGround && p.vel.y <= 0 && p.pos.y - fl < 0.45) { p.pos.y = fl; p.vel.y = 0; } // follow slopes / steps down
       else p.onGround = false;
       for (let k = 0; k < 2; k++) {
-        for (const poly of G.walkSolids || []) pushOut(p.pos, poly);
+        // y-ranged hotspot solids (poly.y0/y1, hifi/index.js ySolid): walk under ones based above head height and over
+        // ones topped within a step (makeWalkFloor lifts the feet onto elevated tops); everything else is a full-height wall
+        const fy = p.pos.y;
+        for (const poly of G.walkSolids || []) if (!(poly.y1 <= fy + 0.45 || poly.y0 >= fy + 1.9)) pushOut(p.pos, poly);
         for (const t of G.walkTrees || []) {
           const dx = p.pos.x - t.x, dz = p.pos.z - t.z, d = Math.hypot(dx, dz), m = R + (t.radius || 0.3);
           if (d < m) { p.pos.x = t.x + (dx / (d || 1)) * m; p.pos.z = t.z + (dz / (d || 1)) * m; }

@@ -2,7 +2,7 @@
 // (400, 200, 100, 50, 20 m from the interior box, then inside) measured twice: as shipped, and with the interior's meshes
 // hidden (what drawing interiors only when near would save there). Then one moving approach from 300 m to inside at
 // 12 m/s, as shipped: worst frame, frames over 50 ms, shader programs created on the way (hitches).
-// Usage: tools/hifi/ft-lock.sh node tools/hifi/interior-perf.mjs [module[@x,y,z,tx,ty,tz] ...]   env: Q=high, WALK=1, OUT=file.json
+// Usage: tools/hifi/ft-lock.sh node tools/hifi/interior-perf.mjs [module[@x,y,z,tx,ty,tz] ...]   env: Q=high, WALK=1, OUT=file.json, EXTRA='&stubs=1' (more page params; &interiors=0 = the pre-hook baseline)
 // (@...: the inside pose, world metres, y absolute; default the centre of the module's first interiorBox, eye 1.7 m.)
 // Lazy interiors (hifi/hotspots.js `interior.build`) are built first (hot.buildInterior), and their build ms reported;
 // note the loader shows them only within `show` m, so 'shipped' far poses already have them hidden.
@@ -10,7 +10,7 @@ import { writeFileSync } from 'node:fs';
 process.env.DIST ??= 'packages/saltline/dist';
 const args = process.argv.slice(2).length ? process.argv.slice(2) : ['walc', 'mackey'];
 const names = args.map((a) => a.split('@')[0]), insideAt = Object.fromEntries(args.map((a) => [a.split('@')[0], a.split('@')[1] || null]));
-process.env.PAGE = `index.html?${process.env.WALK === '0' ? 'autostart=1&' : 'walk=1&'}q=${process.env.Q || 'high'}&noaudio=1&eager=1&cam=0,300,0,0,0,1`;
+process.env.PAGE = `index.html?${process.env.WALK === '0' ? 'autostart=1&' : 'walk=1&'}q=${process.env.Q || 'high'}&noaudio=1&eager=1&cam=0,300,0,0,0,1${process.env.EXTRA || ''}`;
 const { sleep, withPage } = await import('../chrome.mjs');
 const INT = /interior|walc_int_|stewart-(foyers|main)/i;
 const res = { page: process.env.PAGE, modules: {} };

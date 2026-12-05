@@ -303,6 +303,20 @@ Older named modules (walc, potr, me and others) make their own glass materials, 
 - **Shots** (before `?nightglass=0`, after): `night-glass-mall`, `night-glass-union`, `night-glass-engmall`.
 - **Gaps.** Glass with opacity below 0.3 is left alone, horizontal glass (skylights) stays dark, and the room cells cut some windows half lit.
 
+### Round 9 (5 December 2026): interior infrastructure
+
+The contract is documented at the top of `hifi/hotspots.js` ("Lazy interiors"). Colliders are eager and meshes are lazy.
+
+- **Hook.** A module returns `interior: { anchor, radius, show, see, entrances, build }`. Solids, boxes, interiorBoxes, navOpen and light descriptors stay in the eager result, so physics, nav and the bake see the same colliders. `build()` runs once, when the camera first comes within `radius` (120 m), on the late path: lamp and night glass, then env probes, then a parallel compile while hidden. `?interiors=eager|0`, `hot.interiors`, `hot.buildInterior(name)`.
+- **Visibility.** The loader shows the group inside the module's interiorBoxes or within `show` m (40) of them. Beyond that it is also shown while an entrance (a 4 m sphere) is within `see` m (90) and in the view frustum. Optional `floors` hide the other floors while the camera is inside. WALC is converted (geometry unmoved, `show: 60`). Armory, Bechtel and Mackey are left for their owners, because Armory's exterior ribbon glass belongs to its interior kit.
+- **WALC saving** at 100 m from the interior (same session and pose): 1163 draws and 3.17 M tris with the interior shown (the pre-hook behaviour, shown within 140 m), 1093 draws and 2.94 M tris hidden. That is 70 draws and 229k tris saved.
+- **interior-kit.** `lazyInterior(plan, o, lazy)` runs the plan twice, on a dry kit (colliders and data) at load and on a mesh-only kit in build(). `lazy.entrances` are given in the kit's local frame. There is a merged furniture library (chair, table, tableGrid, chairRows, seatRows, counter, railing, fixtureStrip, pendants, lamp, bookshelves) and additive vertex-colour `lightPool`s (one draw per kit).
+- **Walk mode.** Hotspot solids keep their world y-range (`hifi/index.js` ySolid). `walk.js` pushOut and `alt/fly.js` walkBlocked skip a solid topped within 0.45 m of the feet or based 1.9 m or more above them, and makeWalkFloor uses solid tops within a step. Rotated interiors (lintels, slabs, steps) can be entered with `?walk=1`.
+- **Masks with many interiors.** There are 22 interiorBoxes over 6 modules with `?stubs=1`. `level.interiorBoxes` holds the 4 nearest, with the box containing the camera first, picked without sorting or allocating, from the camera as last rendered (so shot overrides count). The camera was placed inside each module's first box, and that box came first every time. Rain, ground and render masks read those 4.
+- **Perf tool.** `tools/hifi/interior-perf.mjs module[@inside pose]` (env `EXTRA` for more page params). WALC: 35 meshes, 114k tris. A moving approach from 300 m gives 0 new programs and 2 frames over 50 ms under machine load.
+- **Stub.** `?stubs=1` adds `stub-interior` near (-60, 300): a rotated room with a furniture smoke and an entrance.
+- **Gap.** render.js's interior env probe is captured once, from the box nearest at load, and shared by every `userData.interior` material.
+
 ## Known gaps and next steps
 
 1. **Junctions:** curb returns, corner fillets, roundabout island edges and turn arrows are in (round 3). No driveway aprons; service-road junctions get asphalt fans but no curb returns. Medians aren't needed so far (OSM maps dual carriageways as separate ways). Bridge decks are visual only, with no walk floor.

@@ -474,10 +474,13 @@ Spaces, all reachable on foot from the north portal (navOpen through the portal 
   a brick feature wall with the "John Martinson Honors College" wordmark, a reception
   counter, lift doors, and a cased opening south into the Great Hall.
 * **Great Hall.** The Collegiate Gothic hall from honors-web-4: dark mahogany curved
-  ceiling ribs springing from piers, a flat pale ceiling between them, ring chandeliers
-  with candle lamps, wall sconces, mahogany wainscot, library shelving along one wall,
-  rows of dark study tables and chairs, and the full-height courtyard glass wall
-  (mullioned, with doors) looking onto the courtyard and the residence wings.
+  ceiling ribs springing from slim pilasters with the brick piers showing either side, a
+  flat pale ceiling between them, ring chandeliers with candle lamps, wall sconces,
+  mahogany wainscot, library shelving along one wall, a warm travertine tile floor, framed
+  campus landscapes with picture lights on both end walls, rows of dark study tables and
+  chairs with gaps between tables and a wide cross aisle (42 tables), and the full-height
+  courtyard glass wall (mullioned, with doors) looking onto the courtyard and the
+  residence wings.
 * **Residence corridor stub.** A short double-loaded corridor with navy carpet, mahogany
   room doors with number plates and handles, and ceiling panels, ending at a closed door.
 
@@ -495,15 +498,21 @@ Notes:
 * Solids under the interior are carved so the colliders match what is drawn; the
   interior adds wall and furniture colliders (`colliders: yes: honors`).
 
-Numbers: interior 19 meshes, 69,592 triangles, 8 lights, 18 materials, 102 collider boxes,
-7 solids. Frame at the inside pose (−452, 1.84, 66 → −470, 3.74, 45): 879 calls, 2.43 M
+Polish pass (coordinator notes): hall floor warmer and darker, tables thinned 54 → 42,
+brick piers lit with their own interior brick material beside narrower pilasters, end-wall
+art, and interior meshes no longer cast sun shadows (the 20 m draw gap below was 19
+meshes × 3 cascades).
+
+Numbers: interior 21 meshes, 63,424 triangles, 8 lights, 21 materials, 91 collider boxes,
+7 solids. Numbers before the polish: Frame at the inside pose (−452, 1.84, 66 → −470, 3.74, 45): 879 calls, 2.43 M
 triangles, 186 programs, 77.5 fps. At 20 m out 874 calls / 2.62 M (no-interior baseline 797 /
 2.43 M), 50 m 929 / 2.54 M, 400 m 959 / 2.48 M, street pose 1103 / 3.13 M / 176 programs. Walking
 in: no frame over 50 ms, no new programs, worst frame 34.9 ms.
 
 Shots (`docs/alt/shots/context/`): `int-honors-hall-vs-ref.jpg` (honors-web-4 left, render
 right), `int-honors-hall.jpg`, `int-honors-lobby.jpg`, `int-honors-corridor.jpg`,
-`int-honors-entrance-daynight.jpg` (portal and courtyard, day top, night bottom),
+`int-honors-hall-south.jpg` (south end wall), `int-honors-entrance-daynight.jpg`
+(portal and courtyard, day top, night bottom),
 `int-honors-walkin.jpg`.
 
 Gaps: the hall is one storey (no upper gallery); chairs and tables are kit boxes; the
@@ -529,8 +538,11 @@ Spaces, all reachable on foot from the SE glass entrance (double doors in the cu
   blocks each side of a 3 m cross aisle, plus the long communal table.
 * **Thyme Square servery.** Through two openings in the hall's west wall: an acoustic tile
   ceiling, the round soffit with the blue cove ring and blue glass pendants over the
-  salad island on a purple terrazzo ring, and wall stations with tile backsplashes and signs
-  (Pizza, Deli, …).
+  salad island, glossy white terrazzo with a magenta terrazzo band hugging the island,
+  steel pans heaped with salad under angled sneeze guards (front glass, glass shelf, steel
+  rails), the "thyme square" name on a green produce backdrop over the salad/deli station,
+  beige stone tile to 2.4 m on the station walls and warm plaster above, and wall
+  stations with signs (Grill, Pizza, Desserts).
 
 Hero glass: the gable windows, the hall's east slots, the SE curtain wall and its east return
 use their own glass mesh. While the interior is shown it swaps to clear glass
@@ -548,18 +560,24 @@ east aisle) still blocks the east third of the dining room, and `raise ["s",3]` 
 The walk test (`&colfix=0`) is clear on these paths: outside → doors → lobby,
 lobby → hall → south end, the cross aisle, and hall → servery.
 
-Numbers: interior 28 meshes, 32,408 triangles, 8 lights. Frames inside are 671 to 1212 calls
+Polish pass: servery as above; the dining room light, pendant pools and lamp glow are
+warmer, the lattice and plaster warmer, and the carpet is the photo's grey-blue small
+diamond tread. Interior meshes do not cast sun shadows.
+
+Numbers: interior 30 meshes, 37,346 triangles, 8 lights (before the polish 28 meshes,
+32,408 triangles). Frames inside are 671 to 1212 calls
 and 2.2 to 3.2 M triangles; at the entrance from outside, 693 calls.
 
 Shots (`docs/alt/shots/context/`): `int-ford-dining-vs-ref.jpg` (scholer-0201-39 left,
-render right), `int-ford-servery-vs-ref.jpg` (scholer-0201-65 left), `int-ford-dining.jpg`,
+render right), `int-ford-servery-vs-ref.jpg` (scholer-0201-65 left),
+`int-ford-servery-thyme.jpg` (island and the Thyme Square backdrop), `int-ford-dining.jpg`,
 `int-ford-mezzanine.jpg`, `int-ford-servery.jpg`, `int-ford-lobby.jpg`,
 `int-ford-entrance-daynight.jpg` (entrance and east side, day top, night bottom),
 `int-ford-walkin.jpg` (outside, doors, lobby, into the hall).
 
-Gaps: the mezzanine is a walk-under stub (no stair up); servery stations have no food or
-sneeze-guard detail; the dining room is cooler and darker than the photo; chairs and tables
-are kit boxes.
+Gaps: the mezzanine is a walk-under stub (no stair up); food is coloured boxes; the island
+front has no plate shelves or perforated panels; the dining room is still darker than the
+daylit photo; chairs and tables are kit boxes.
 
 | Asset | Source | Author | Licence |
 |---|---|---|---|

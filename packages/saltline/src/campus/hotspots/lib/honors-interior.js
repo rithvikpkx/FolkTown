@@ -1,7 +1,7 @@
 // Honors College and Residences North (HCRN) interior: the north limestone portal lobby (cherry beam grid, limestone tile,
 // reception desk, lounges, elevator core), the Collegiate Gothic Great Hall (brick piers between the 4 courtyard glass bays,
-// 5 dark mahogany pilaster + curved bracket ribs, ring chandeliers, built-in bookcases, 54 tables / 216 slat-back chairs)
-// and one residence corridor stub into the NW wing (closed dorm doors). References: reference/hifi-v2/interiors/honors/
+// 5 dark mahogany pilaster + curved bracket ribs, ring chandeliers, built-in bookcases, travertine floor, framed landscapes
+// on the end walls, 42 tables / 168 slat-back chairs) and one residence corridor stub into the NW wing (closed dorm doors). References: reference/hifi-v2/interiors/honors/
 // (honors-web-3.jpg dusk courtyard, honors-web-4.jpg Great Hall) and lobby-notes.md.
 //
 // Lazy (hifi/hotspots.js "Lazy interiors": colliders eager, meshes lazy): plan() runs on a dry interior kit at load
@@ -10,6 +10,8 @@
 import { DoubleSide, MeshStandardMaterial } from 'three';
 import { createInterior } from './interior-kit.js';
 import { ashlarTex, textTex } from './g4-west-kit.js';
+import { cv, ctex } from './g5-farwest-kit.js';
+import { rng } from './common.js';
 
 const S = (o) => new MeshStandardMaterial({ side: DoubleSide, ...o });
 /** material map whose entries are only created when the mesh pass first asks for them (nothing at load) */
@@ -41,12 +43,50 @@ const BK = 1 / 1.5;
 const LI = 0.22, LZN = LZ0 + LI, LXW = X0 + LI, LXE = X1 - LI; // plaster linings 0.22 m inside the facade planes (glass at 0.18)
 const SIGN = { font: 'bold 64px "Trajan Pro", Georgia, serif', color: '#d8c49a', spacing: 8, h: 96 };
 
+// five campus landscapes in oils for the hall's end walls (3 x 2 cells of 512 x 352), drawn in code
+function artTex() {
+  const c = cv(1536, 704), g = c.getContext('2d'), R = rng(404);
+  const P = [ // sky top, sky low, lawn, far lawn, brick, roof, tree
+    ['#6f8fb8', '#e8d7b0', '#5e7a38', '#8a9a5a', '#8a4a34', '#4a3c38', '#2f4a26'],
+    ['#3a4a78', '#e8a060', '#4a5a2c', '#6a6a3a', '#7a3e2c', '#3a302c', '#3a3a1e'],
+    ['#8aa8c8', '#f0e6cc', '#6a8a3e', '#9aae64', '#94523a', '#504440', '#3e6a2e'],
+    ['#9aa6b4', '#e6e2da', '#e8ecef', '#cfd6dc', '#7e4636', '#e6e8ea', '#4a4a44'],
+    ['#7a98c0', '#f2d8a0', '#7a6a2a', '#a08a3a', '#8e4c36', '#463a36', '#a8521e'],
+  ];
+  for (let k = 0; k < 6; k++) {
+    const ox = (k % 3) * 512, oy = Math.floor(k / 3) * 352, p = P[k % 5], H = 352, hz = oy + H * (0.5 + R() * 0.1);
+    g.save(); g.beginPath(); g.rect(ox, oy, 512, H); g.clip();
+    let gr = g.createLinearGradient(0, oy, 0, hz); gr.addColorStop(0, p[0]); gr.addColorStop(1, p[1]); g.fillStyle = gr; g.fillRect(ox, oy, 512, hz - oy);
+    for (let i = 0; i < 7; i++) { g.globalAlpha = 0.25; g.fillStyle = '#ffffff'; g.beginPath(); g.ellipse(ox + R() * 512, oy + 30 + R() * (hz - oy) * 0.5, 40 + R() * 70, 10 + R() * 14, 0, 0, 7); g.fill(); }
+    g.globalAlpha = 1;
+    // brick halls with gables and window rows along the horizon
+    for (let x = ox - 20; x < ox + 512;) {
+      const w = 70 + R() * 90, h = 50 + R() * 60, top = hz - h;
+      g.fillStyle = p[4]; g.fillRect(x, top, w, h + 4);
+      g.fillStyle = p[5]; g.beginPath(); g.moveTo(x - 4, top); g.lineTo(x + w / 2, top - 18 - R() * 22); g.lineTo(x + w + 4, top); g.fill();
+      g.fillStyle = 'rgba(240,226,190,0.55)'; for (let yy = top + 10; yy < hz - 10; yy += 16) for (let xx = x + 8; xx < x + w - 8; xx += 13) g.fillRect(xx, yy, 6, 9);
+      x += w + R() * 30;
+    }
+    gr = g.createLinearGradient(0, hz, 0, oy + H); gr.addColorStop(0, p[3]); gr.addColorStop(1, p[2]); g.fillStyle = gr; g.fillRect(ox, hz, 512, oy + H - hz);
+    g.strokeStyle = 'rgba(225,210,180,0.8)'; g.lineWidth = 10; g.beginPath(); g.moveTo(ox + 256 + (R() - 0.5) * 200, oy + H); g.quadraticCurveTo(ox + 256, hz + 30, ox + 200 + R() * 120, hz + 2); g.stroke();
+    for (let i = 0; i < 9; i++) { // trees: trunk + stippled crown
+      const tx = ox + R() * 512, ty = hz + 6 + R() * 40, r = 18 + R() * 26;
+      g.fillStyle = '#3a2a1e'; g.fillRect(tx - 2, ty - r * 0.6, 4, r * 0.9);
+      for (let j = 0; j < 26; j++) { g.globalAlpha = 0.5 + R() * 0.4; g.fillStyle = j % 3 ? p[6] : p[3]; g.beginPath(); g.arc(tx + (R() - 0.5) * r * 1.4, ty - r * 0.9 + (R() - 0.5) * r * 1.1, 4 + R() * 7, 0, 7); g.fill(); }
+      g.globalAlpha = 1;
+    }
+    for (let i = 0; i < 2500; i++) { g.globalAlpha = 0.07; g.fillStyle = R() < 0.5 ? '#000000' : '#ffffff'; g.fillRect(ox + R() * 512, oy + R() * H, 2 + R() * 6, 1 + R() * 2); }
+    g.globalAlpha = 1; g.restore();
+  }
+  return ctex(c);
+}
+
 function plan(K, live, wins) {
   const bx = (k, x0, y0, z0, x1, y1, z1) => K.box(K.buf(k), (x0 + x1) / 2, (y0 + y1) / 2, (z0 + z1) / 2, x1 - x0, y1 - y0, z1 - z0);
   const ceil = (k, x0, z0, x1, z1, y) => K.buf(k).q([x0, y, z0], [x1, y, z0], [x1, y, z1], [x0, y, z1]);
   const C = (x0, z0, x1, z1, y0, y1, o) => K.collide([[x0, z0], [x1, z0], [x1, z1], [x0, z1]], y0, y1, o);
   const brickBox = (x0, y0, z0, x1, y1, z1) => { // exterior brick (1.5 m texture repeat) on the 3 visible faces
-    const B = K.buf('brick');
+    const B = K.buf('brickInt');
     B.q([x1, y0, z0], [x1, y0, z1], [x1, y1, z1], [x1, y1, z0], BK, BK);
     B.q([x0, y0, z0], [x1, y0, z0], [x1, y1, z0], [x0, y1, z0], BK, BK);
     B.q([x1, y0, z1], [x0, y0, z1], [x0, y1, z1], [x1, y1, z1], BK, BK);
@@ -79,7 +119,8 @@ function plan(K, live, wins) {
   const onW = wins.filter((w) => Math.abs(w.x0 - X0) < 0.3 && w.z1 < PZ).map((w) => [w.z0, w.z1, w.y0, w.y1]);
 
   // ================= floors, ceilings =================
-  K.slab({ x0: X0, z0: LZ0, x1: X1, z1: HZ1 }, FY, { thick: 0.02, mat: 'floor' });          // limestone tile, lobby + hall
+  K.slab({ x0: X0, z0: LZ0, x1: X1, z1: PZ }, FY, { thick: 0.02, mat: 'floor' });            // limestone tile, lobby
+  K.slab({ x0: X0, z0: PZ, x1: X1, z1: HZ1 }, FY, { thick: 0.02, mat: 'hallFloor' });        // warm travertine, Great Hall
   K.slab({ x0: -463.05, z0: 13.37, x1: -458.45, z1: LZ0 }, FY, { thick: 0.02, mat: 'floor' }); // portal porch
   K.slab({ x0: CX0, z0: CZ0, x1: X0, z1: CZ1 }, FY, { thick: 0.02, mat: 'carpet' });
   ceil('ceiling', X0, LZ0, X1, 38.45, LH);
@@ -151,6 +192,19 @@ function plan(K, live, wins) {
 
   // ================= GREAT HALL =================
   for (const [z0, z1] of PIERS) brickBox(X0, FY, z0, HX0, HH, z1);
+  // framed campus landscapes over the end walls' wainscot (2 on the partition either side of the opening, 3 on the south
+  // wall), each with a bronze picture light
+  const art = (cell, xc, zf, sg, w, h, y0) => { // sg: +1 faces +z (north partition), -1 faces -z (south wall)
+    bx('wood', xc - w / 2 - 0.12, y0 - 0.12, Math.min(zf, zf + sg * 0.08), xc + w / 2 + 0.12, y0 + h + 0.12, Math.max(zf, zf + sg * 0.08));
+    bx('bronze', xc - w / 2 - 0.03, y0 - 0.03, Math.min(zf, zf + sg * 0.09), xc + w / 2 + 0.03, y0 + h + 0.03, Math.max(zf, zf + sg * 0.09));
+    const z = zf + sg * 0.095, u0 = (cell % 3) / 3, v1 = 1 - Math.floor(cell / 3) * 0.5;
+    if (live) K.buf('art').q([xc - sg * w / 2, y0, z], [xc + sg * w / 2, y0, z], [xc + sg * w / 2, y0 + h, z], [xc - sg * w / 2, y0 + h, z], 1, 1, [[u0, v1 - 0.5], [u0 + 1 / 3, v1 - 0.5], [u0 + 1 / 3, v1], [u0, v1]]);
+    bx('bronze', xc - 0.03, y0 + h + 0.14, Math.min(zf, zf + sg * 0.3), xc + 0.03, y0 + h + 0.2, Math.max(zf, zf + sg * 0.3));
+    bx('bronze', xc - w * 0.3, y0 + h + 0.12, Math.min(zf + sg * 0.26, zf + sg * 0.36), xc + w * 0.3, y0 + h + 0.2, Math.max(zf + sg * 0.26, zf + sg * 0.36));
+    bx('candle', xc - w * 0.29, y0 + h + 0.1, Math.min(zf + sg * 0.27, zf + sg * 0.35), xc + w * 0.29, y0 + h + 0.12, Math.max(zf + sg * 0.27, zf + sg * 0.35));
+  };
+  art(0, -467.3, 38.75, 1, 3.2, 2.2, 3.3); art(1, -454.8, 38.75, 1, 3.2, 2.2, 3.3);
+  art(3, -467.6, 67.8, -1, 2.9, 2.0, 3.4); art(2, -461.1, 67.8, -1, 3.8, 2.6, 3.1); art(4, -454.6, 67.8, -1, 2.9, 2.0, 3.4);
   // east bookcase lining, south paneled wall, north face of the partition
   K.wallWithOpenings([-450.45, 38.75], [-450.45, HZ1], { y1: HH, thick: 0.3, mat: 'wall', caps: false });
   K.wallWithOpenings([X0, 67.925], [-450.3, 67.925], { y1: HH, thick: 0.25, mat: 'wall', caps: false });
@@ -165,9 +219,10 @@ function plan(K, live, wins) {
   const xp = [HX0 + 0.175, HX1 - 0.175], W = K.buf('wood');
   for (const z of RIBS) {
     for (const [xc, sg] of [[xp[0], 1], [xp[1], -1]]) {
-      bx('wood', xc - 0.175, FY, z - 0.2, xc + 0.175, 4.6, z + 0.2);
-      bx('wood', xc - 0.24, FY, z - 0.26, xc + 0.24, 0.5, z + 0.26);
-      bx('wood', xc - 0.23, 4.42, z - 0.25, xc + 0.23, 4.64, z + 0.25);
+      const hw = sg > 0 ? 0.14 : 0.2, hb = hw + 0.05; // the west pilasters are slimmer so the brick piers read either side
+      bx('wood', xc - 0.175, FY, z - hw, xc + 0.175, 4.6, z + hw);
+      bx('wood', xc - 0.24, FY, z - hb - 0.01, xc + 0.24, 0.5, z + hb + 0.01);
+      bx('wood', xc - 0.23, 4.42, z - hb, xc + 0.23, 4.64, z + hb);
       const R = 2.4, cx = xc + sg * R, n = 10;
       for (let i = 0; i < n; i++) {
         const a0 = (i / n) * Math.PI / 2, a1 = ((i + 1) / n) * Math.PI / 2;
@@ -211,9 +266,9 @@ function plan(K, live, wins) {
     bx('bronze', x1 - 0.3, 1.0, z - 0.03, x1 - 0.12, 1.04, z + 0.03);
     K.buf('glass').q([x0 + 0.07, FY + 0.22, z], [x1 - 0.07, FY + 0.22, z], [x1 - 0.07, W1[2] - 0.12, z], [x0 + 0.07, W1[2] - 0.12, z]);
   }
-  // dark espresso tables (1.8 x 0.9) with 4 slat-back chairs each; cross aisle to the courtyard doors kept clear
-  const TX = [-469.2, -466.5, -463.8, -458.2, -455.5, -452.8], TZ = [];
-  for (let z = 41.2; z < 66.2; z += 2.4) if (Math.abs(z - 57.5) > 2) TZ.push(z);
+  // dark espresso tables (1.8 x 0.9) with 4 slat-back chairs each, rows thinned with gaps between the tables and a wide
+  // cross aisle to the courtyard doors (42 tables)
+  const TX = [-469.2, -466.5, -463.8, -458.2, -455.5, -452.8], TZ = [41.6, 44.5, 47.4, 50.3, 53.2, 61.0, 63.9];
   const Dw = K.buf('darkwood');
   const chair = (x, z, yaw) => {
     const c = Math.cos(yaw), s = Math.sin(yaw);
@@ -291,6 +346,9 @@ function plan(K, live, wins) {
 export function honorsInterior({ brick, glass, wins = [] }) {
   const materials = lazyMats({
     floor: () => S({ map: ashlarTex({ base: [210, 204, 192], tile: 1, bw: 0.5, bh: 0.5, bond: 0, joint: 0.006, vary: 7, seed: 91 }), roughness: 0.36, name: 'honors_int_limestone' }),
+    hallFloor: () => S({ map: ashlarTex({ base: [148, 118, 86], tile: 1, bw: 0.5, bh: 0.5, bond: 0, joint: 0.008, vary: 14, seed: 93 }), roughness: 0.4, name: 'honors_int_travertine' }),
+    brickInt: () => S({ map: brick.map, normalMap: brick.normalMap, color: 0xffffff, roughness: 0.82, name: 'honors_int_brick' }),
+    art: () => S({ map: artTex(), roughness: 0.6, name: 'honors_int_art' }),
     wall: () => S({ color: 0xece6da, roughness: 0.9, name: 'honors_int_plaster' }),
     ceiling: () => S({ color: 0xedeae3, roughness: 0.95, name: 'honors_int_ceiling' }),
     wood: () => S({ color: 0x7a3f27, roughness: 0.5, name: 'honors_int_mahogany' }),
@@ -321,6 +379,8 @@ export function honorsInterior({ brick, glass, wins = [] }) {
       const K = createInterior({ ...o, meshOnly: true });
       plan(K, true, wins);
       const { tris } = K.finish();
+      // no sun-shadow casting: the shell shades the rooms, and 19 meshes in the cascades were +58 draws outside
+      K.group.traverse((m) => { if (m.isMesh) m.castShadow = false; });
       K.group.userData.tris = tris;
       out.group = K.group; out.tris = tris; out.draws = K.group.children.length;
       return { group: K.group };

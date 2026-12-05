@@ -72,6 +72,8 @@ export function terrainHeightTexture(terrain) {
   if (t) return t;
   const { nx, nz, heights } = terrain, h = new Uint16Array(nx * nz);
   for (let k = 0; k < h.length; k++) h[k] = DataUtils.toHalfFloat(heights[k]);
+  // hidden sinks (terrain.js flattenPoly opts.hidden): blades stay on the rendered grade, not the sunk physics grid
+  for (const s of terrain.hidden || []) for (const [k, v] of s.over[0]) h[k] = DataUtils.toHalfFloat(v);
   t = new DataTexture(h, nx, nz, RedFormat, HalfFloatType);
   t.magFilter = t.minFilter = LinearFilter;
   t.wrapS = t.wrapT = ClampToEdgeWrapping;
@@ -93,7 +95,7 @@ function ringHeightTexture(terrain) {
   for (let j = 0; j < m.nz; j++) for (let i = 0; i < m.nx; i++) {
     const x = m.x0 + i * m.dx, z = m.z0 + j * m.dz;
     if (Math.min(x - f.x0, fx1 - x, z - f.z0, fz1 - z) > deep) continue; // the fine texture answers there
-    h[j * m.nx + i] = DataUtils.toHalfFloat(terrain.heightAt(x, z));
+    h[j * m.nx + i] = DataUtils.toHalfFloat(terrain.renderHeightAt ? terrain.renderHeightAt(x, z) : terrain.heightAt(x, z));
   }
   t = new DataTexture(h, m.nx, m.nz, RedFormat, HalfFloatType);
   t.magFilter = t.minFilter = LinearFilter;

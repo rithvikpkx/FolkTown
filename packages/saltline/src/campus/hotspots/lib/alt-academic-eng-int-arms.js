@@ -327,7 +327,7 @@ function plan(K, dry, c) {
 
   // ---------------------------------------------------------------- downlights (landing soffit, deck rim), lights (8), pools
   if (!dry) {
-    const Lt = B('light'), disc = (x, z, y, r = 0.13) => { for (let i = 0; i < 8; i++) { const a0 = (i / 8) * Math.PI * 2, a1 = ((i + 1) / 8) * Math.PI * 2; Lt.tri([x, y, z], [x + Math.sin(a0) * r, y, z + Math.cos(a0) * r], [x + Math.sin(a1) * r, y, z + Math.cos(a1) * r], [0, 0], [0, 0], [0, 0]); } };
+    const Lt = B('light'), disc = (x, z, y, r = 0.13) => { for (let i = 0; i < 8; i++) { const a1 = (i / 8) * Math.PI * 2, a0 = ((i + 1) / 8) * Math.PI * 2; Lt.tri([x, y, z], [x + Math.sin(a0) * r, y, z + Math.cos(a0) * r], [x + Math.sin(a1) * r, y, z + Math.cos(a1) * r], [0, 0], [0, 0], [0, 0]); } };
     for (const x of [-131.0, -129.6]) for (const z of [-431.2, -429.9, -428.8]) disc(x, z, LAND - 0.356);
     for (let x = -143.5; x < -128.5; x += 2.5) for (const z of [-430.9, -419.0]) if (x < -131.5 || z > -425) disc(x, z, DECK - 0.006, 0.16);
     for (const z of [-428.5, -426, -423.5, -421]) disc(-133.0, z, DECK - 0.006, 0.16);

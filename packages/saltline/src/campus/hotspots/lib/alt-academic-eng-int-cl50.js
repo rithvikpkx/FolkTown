@@ -130,14 +130,15 @@ function materials() {
   const fl = rep(floorTex(), 1 / 3), sp = spaceTex(), sg = signTex();
   const bm = rep(tex('walk/walc/brick-hifi.jpg'), 1 / 2.438), bn = rep(tex('walk/walc/brick-n.jpg', { srgb: false }), 1 / 2.438);
   return {
-    floor: std({ map: fl, color: 0xd2c6b2, roughness: 0.26, envMapIntensity: 0.5, emissive: 0x16120c }), // concourse + upper lobby: sealed light-taupe concrete
+    floor: std({ map: fl, color: 0xdcc6a2, roughness: 0.3, envMapIntensity: 0.4, emissive: 0x20170c }), // concourse + upper lobby: sealed light-taupe concrete
     hfloor: std({ map: fl, color: 0xcdb48a, roughness: 0.22, envMapIntensity: 0.6, emissive: 0x18130b }), // hall: smooth tan sealed concrete (the photo)
     brick: std({ map: bm, normalMap: bn, color: 0xf2d6c8, roughness: 0.9, emissive: 0x1e140f }),
     sign: std({ map: sg, emissiveMap: sg, emissive: 0xffffff, emissiveIntensity: 0.35, roughness: 0.5 }),
-    desk: std({ map: rep(tex('hotspots/academic-eng/walnut.jpg'), 0.9), color: 0x8a5a3e, roughness: 0.42 }),
+    desk: std({ map: rep(tex('hotspots/academic-eng/walnut.jpg'), 0.9), color: 0x8e5236, roughness: 0.62, envMapIntensity: 0.35, emissive: 0x140804 }),
     cmu: std({ map: rep(cmuTex(), 1 / 0.8), color: 0xf2e9d8, roughness: 0.95, emissive: 0x15120d }),
     plaster: std({ color: 0xf0e4d0, roughness: 0.92, emissive: 0x2c261d }),
-    ceiling: std({ color: 0xf6f1e8, roughness: 0.95, emissive: 0x4a443a }),
+    ceiling: std({ color: 0xf8f0e2, roughness: 0.95, emissive: 0x5a4c3c }),
+    cceil: std({ color: 0xfaf0e0, roughness: 0.95, emissive: 0x8c7658 }), // concourse + upper lobby ceilings: warm bounce from the cans
     trim: std({ color: 0xb4ab9b, roughness: 0.8 }),
     walnut: std({ map: rep(tex('hotspots/academic-eng/walnut.jpg'), 0.9), color: 0xc29a7c, roughness: 0.5 }),
     wood: std({ color: 0x4a3324, roughness: 0.55 }),
@@ -233,7 +234,7 @@ function plan(K, dry, c) {
   if (!dry) {
     fillShape(B('floor'), ground(false), [], FL);
     fillShape(B('hfloor'), HALLF, [], FL);
-    fillShape(B('ceiling'), CEILG, [], CC, true);
+    fillShape(B('cceil'), CEILG, [], CC, true);
   }
   K.collide([[XWI - 0.3, 95.5], [XEI + 0.3, 95.5], ...arcT(RG, thX(XEI + 0.3, RG), thX(XWI - 0.3, RG), 16)], -0.3, FL, fl);
   box(-97, 91, -76, 95.5, -0.3, FL, fl);
@@ -320,7 +321,7 @@ function plan(K, dry, c) {
   const tWu = thX(XWI, RU), tEu = thX(XEI, RU);
   const UPR = [[XWI, 110.9], [XEI, 110.9], ...arcT(RU, tEu, tWu, 18)];
   if (!dry) {
-    fillShape(B('floor'), UPR, [], UP); fillShape(B('ceiling'), UPR, [], UC, true);
+    fillShape(B('floor'), UPR, [], UP); fillShape(B('cceil'), UPR, [], UC, true);
     const G = arcT(RU, tWu, tEu, 18);
     vstrip(B('glass'), G, 4.82, UC); vstrip(B('bronze'), G, UP, 4.82);
   }
@@ -410,7 +411,7 @@ function plan(K, dry, c) {
   if (!dry) {
     fillShape(B('ceiling'), HCP, [COF], HC - 0.5, true); fillShape(B('ceiling'), COF, [], HC, true);
     vstrip(B('plaster'), [...COF, COF[0]], HC - 0.5, HC);
-    const Lt = B('light'), disc = (x, z, y, r = 0.14) => { for (let i = 0; i < 8; i++) { const a0 = (i / 8) * Math.PI * 2, a1 = ((i + 1) / 8) * Math.PI * 2; Lt.tri([x, y, z], [x + Math.sin(a0) * r, y, z + Math.cos(a0) * r], [x + Math.sin(a1) * r, y, z + Math.cos(a1) * r], [0, 0], [0, 0], [0, 0]); } };
+    const Lt = B('light'), disc = (x, z, y, r = 0.14) => { for (let i = 0; i < 8; i++) { const a1 = (i / 8) * Math.PI * 2, a0 = ((i + 1) / 8) * Math.PI * 2; Lt.tri([x, y, z], [x + Math.sin(a0) * r, y, z + Math.cos(a0) * r], [x + Math.sin(a1) * r, y, z + Math.cos(a1) * r], [0, 0], [0, 0], [0, 0]); } };
     // rows of recessed cans: a 1.6 m grid in the coffer, a ring of them round it on the lower ceiling
     for (let x = -97.3; x < -71.2; x += 1.6) for (let z = 97.3; z < 110.4; z += 1.6) {
       if (!inPoly(x, z, HCP)) continue;
@@ -419,7 +420,7 @@ function plan(K, dry, c) {
     }
     for (let x = -95.4; x < -77; x += 2.3) { disc(x, 93.3, SOFT - 0.006); disc(x, 95.4, SOFT - 0.006); }
     // concourse + upper lobby downlights
-    for (let x = -104.2; x < -63; x += 2.4) for (let z = 96.9; z < 118.6; z += 2.4) {
+    for (let x = -104.2; x < -63; x += 1.8) for (let z = 96.9; z < 118.6; z += 1.8) {
       if (inPoly(x, z, CEILG) && inPoly(x + 0.5, z + 0.5, CEILG) && inPoly(x - 0.5, z - 0.5, CEILG)) disc(x, z, CC - 0.006, 0.12);
       if (z > 111.6 && inPoly(x, z, UPR) && inPoly(x + 0.6, z + 0.6, UPR) && inPoly(x - 0.6, z + 0.6, UPR)) disc(x, z, UC - 0.006, 0.12);
     }
@@ -460,7 +461,7 @@ function plan(K, dry, c) {
   const WARM = 0xffdcb2; // concourse + upper lobby: warm 3000 K cans
   lt(-95.2, CC - 0.4, 113.8, 16, 14, WARM); lt(-74.4, CC - 0.4, 114.0, 16, 14, WARM);
   lt(-94.5, UC - 0.5, 114.6, 15, 15, WARM); lt(-74.5, UC - 0.5, 114.6, 15, 15, WARM);
-  for (const [x, z, r] of [[-101.85, 98.6, 2.6], [-101.85, 103.6, 2.6], [-66.85, 98.6, 2.6], [-66.85, 103.6, 2.6], [-84.6, 113.0, 3.0], [-100.6, 111.9, 2.0], [-68.4, 111.9, 2.0]]) K.lightPool(x, z, r, { y: FL + 0.012, intensity: 0.26, color: WARM });
+  for (const [x, z, r] of [[-101.85, 98.6, 2.6], [-101.85, 103.6, 2.6], [-66.85, 98.6, 2.6], [-66.85, 103.6, 2.6], [-84.6, 113.0, 3.0], [-90.6, 112.8, 2.2], [-78.6, 112.8, 2.2], [-100.6, 111.9, 2.0], [-68.4, 111.9, 2.0]]) K.lightPool(x, z, r, { y: FL + 0.012, intensity: 0.26, color: WARM });
   for (const x of [-100, -91, -84, -77, -68]) K.lightPool(x, 113.4, 2.6, { y: UP + 0.012, intensity: 0.22, color: WARM });
   for (const x of [-92.5, -86.5, -80.5]) K.lightPool(x, 94.4, 2.2, { y: FL + 0.012, intensity: 0.2, sz: 0.6 }); // cans over the front floor
 

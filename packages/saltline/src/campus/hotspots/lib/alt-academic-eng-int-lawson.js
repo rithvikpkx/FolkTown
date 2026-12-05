@@ -250,7 +250,7 @@ function plan(K, dry, ctx) {
     const g = new BufferGeometry(); g.setAttribute('position', new BufferAttribute(new Float32Array(P), 3)); g.setAttribute('color', new BufferAttribute(new Float32Array(C), 3)); g.computeBoundingSphere();
     const m = new Mesh(g, washMaterial()); m.name = 'lawson_cove_wash'; m.renderOrder = 1; m.castShadow = m.receiveShadow = false; K.group.add(m);
     // recessed downlights (emissive discs) on the ceilings and the lobby soffit
-    const Lt = B('light'), disc = (x, z, y, r = 0.13) => { for (let i = 0; i < 8; i++) { const a0 = (i / 8) * Math.PI * 2, a1 = ((i + 1) / 8) * Math.PI * 2; Lt.tri([x, y, z], [x + Math.sin(a0) * r, y, z + Math.cos(a0) * r], [x + Math.sin(a1) * r, y, z + Math.cos(a1) * r], [0, 0], [0, 0], [0, 0]); } };
+    const Lt = B('light'), disc = (x, z, y, r = 0.13) => { for (let i = 0; i < 8; i++) { const a1 = (i / 8) * Math.PI * 2, a0 = ((i + 1) / 8) * Math.PI * 2; Lt.tri([x, y, z], [x + Math.sin(a0) * r, y, z + Math.cos(a0) * r], [x + Math.sin(a1) * r, y, z + Math.cos(a1) * r], [0, 0], [0, 0], [0, 0]); } };
     for (let x = -249.9; x < -234.3; x += 1.7) for (let z = -23.0; z > -43.6; z -= 1.7) { // dense recessed cans (the photo)
       const north = x > CX0 && x < CX1 && z < curveZ(Math.min(x, -234)) - 0.4, south = z > curveZ(Math.min(Math.max(x, CX0), -234)) + 0.6 || x < CX0;
       if (north) disc(x, z, DROP - 0.006, 0.15); else if (south) disc(x, z, CEIL - 0.006, 0.15);

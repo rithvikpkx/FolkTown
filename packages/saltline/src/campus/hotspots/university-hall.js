@@ -10,6 +10,7 @@
 //   bracketed cream cornice (eave 17.65). Slate mansard over the centre with arched dormers, bell-curved mansard on the NE
 //   pavilion, and the SE tower: brick shaft with paired lancets, crossed gables, slate spire with four lucarnes and a vane.
 //   Entrances: east doors in both pavilions (landing + flight descending north along the facade), west door in the north pavilion.
+import { packPlain } from './lib/alt-academic-core-pack.js';
 import { BoxGeometry, Color, Group, Mesh, MeshBasicMaterial } from 'three';
 import { fillPoly, std, tex } from './lib/common.js';
 import { Kit, T, pbr, flat, glassMat, parallaxGlass, wallEdges, lodRoot, cv, ctex, hasDOM, archHead, shrubCluster } from './lib/g3-southwest-kit.js';
@@ -382,6 +383,7 @@ export async function build(G, zone) {
   for (const S of STAIRS) F.box('step', S.land[0], -0.3, S.land[1], S.land[2], FL1, S.land[3], { skip: ['bottom'] });
 
   // ================= assemble =================
+  packPlain(K, F, GK);
   const near = K.group(ID + ':near'), far = F.group(ID + ':far'), always = GK.group(ID + ':ground');
   for (const m of always.children) m.castShadow = false;
   const inner = new Group(); inner.name = ID + ':local'; inner.position.set(C0, 0, C1); inner.rotation.y = TH;

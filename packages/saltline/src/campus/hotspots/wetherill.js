@@ -7,6 +7,7 @@
 // curbs, roses, benches, sign pillars, a paver court, walks, lamps, west hedge, door stoops.
 // Frame: x east, z south, y up; y = 0 is the front plaza (the loader lifts the module onto the terrain median, which the site
 // clear box flattens). Measurements: docs/alt/academic-core/wetherill.md.
+import { packPlain } from './lib/alt-academic-core-pack.js';
 import { Group, Mesh, BoxGeometry, MeshBasicMaterial, InstancedMesh, Matrix4, Quaternion, Euler, Vector3, Color, Float32BufferAttribute, Shape, Path, ShapeGeometry } from 'three';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { Kit, pbr, flat, parallaxGlass, offsetRing, lodRoot, cv, ctex, hasDOM, shrubCluster } from './lib/g3-southwest-kit.js';
@@ -681,6 +682,7 @@ export async function build(G = {}, zone) {
   void zone; REC = []; ACS.length = 0; seed = 7;
   const M = mats();
   const nearK = nearKit(M), farK = farKit(farMats(M));
+  packPlain(nearK, farK);
   const near = nearK.group(ID + '-near'), far = farK.group(ID + '-far');
   for (const m of near.children) { m.receiveShadow = true; m.castShadow = !/lawn|mulch|paver|court|walk|carve/.test(m.name); }
   // furniture

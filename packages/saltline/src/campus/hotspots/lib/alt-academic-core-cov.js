@@ -7,7 +7,7 @@
 import { Group, MeshStandardMaterial, DoubleSide, CanvasTexture, RepeatWrapping, SRGBColorSpace } from 'three';
 import { liftMaterial } from './alt-academic-core-leaflift.js';
 import { std } from './common.js';
-import { Kit, T, pbr, flat, glassMat, parallaxGlass, bayTexture, lodRoot, wallEdges, edges, offsetRing, archHead } from './g3-southwest-kit.js';
+import { Kit, Buf, T, pbr, flat, glassMat, parallaxGlass, bayTexture, lodRoot, wallEdges, edges, offsetRing, archHead } from './g3-southwest-kit.js';
 
 const L1 = (m, gain = 1.6) => liftMaterial(m, { gain, through: 0 });
 const rep = (m, sx, sy = sx) => { for (const k of ['map', 'normalMap', 'roughnessMap']) if (m[k]) m[k].repeat.set(sx, sy); return m; };
@@ -285,11 +285,50 @@ function buildInto(spec, K, F, GK, M) {
   solids.push(...(spec.solids || []).map((o) => (Array.isArray(o) ? { poly: o } : { ...o })));
   return { out, solids };
 }
+// ---------------------------------------------------------------- draw-call packing (perf pass)
+// 1) the "always" kit (roofs, parapets, cornices) is folded into both the near and the far kit, so a material used by both
+//    is one draw instead of two (the always tris are stored twice, drawn once). 2) Plain untextured materials (frames, metal,
+//    membranes, soffits; no map, no lift shader, not glass) are packed into three vertex-coloured materials by finish, so a
+//    building draws one mesh for all its frame and trim colours. Glass, textured and lifted materials are untouched.
+const VC = {
+  matteHi: { r: 0.9, m: 0, keys: ['membrane', 'membraneDk', 'shrub', 'soffit', 'soffitDk'] },
+  matte: { r: 0.66, m: 0, keys: ['frameW', 'wood', 'soffitWood'] },
+  metal: { r: 0.52, m: 0.35, keys: ['metalRoof', 'metalGrey', 'mech', 'frameDk', 'frameAl', 'frameBr', 'metalLt', 'metalGreen', 'bayDoor'] },
+};
+const VCM = new Map();
+function vcMat(k) {
+  if (!VCM.has(k)) VCM.set(k, new MeshStandardMaterial({ side: DoubleSide, vertexColors: true, roughness: VC[k].r, metalness: VC[k].m, name: 'cov_vc_' + k }));
+  return VCM.get(k);
+}
+function appendBuf(dst, src, col) {
+  for (let i = 0; i < src.p.length; i++) dst.p.push(src.p[i]);
+  for (let i = 0; i < src.n.length; i++) dst.n.push(src.n[i]);
+  for (let i = 0; i < src.uv.length; i++) dst.uv.push(src.uv[i]);
+  if (dst.c) { const nv = src.p.length / 3; for (let i = 0; i < nv; i++) dst.c.push(col[0], col[1], col[2]); }
+  dst.tris += src.tris;
+}
+function packKit(kit) {
+  for (const k of Object.keys(VC)) {
+    let dst = null;
+    for (const name of VC[k].keys) {
+      const b = kit.B[name]; if (!b || !b.tris) continue;
+      if (!dst) dst = kit.B['vc:' + k] = new Buf(vcMat(k), true);
+      const c = b.mat.color; appendBuf(dst, b, [c.r, c.g, c.b]); delete kit.B[name];
+    }
+  }
+}
+/** near + far groups with the always kit folded in and plain materials packed; returns { near, far } */
+export function packedGroups(name, K, F, GK) {
+  for (const [n, b] of Object.entries(GK.B)) if (b.tris) for (const k of [K, F]) appendBuf(k.b(n), b);
+  packKit(K); packKit(F);
+  return { near: K.group(name + ':near'), far: F.group(name + ':far') };
+}
+
 export function covBuild(spec) {
   const M = palette(), K = new Kit(M), F = new Kit(M), GK = new Kit(M);
   const { solids } = buildInto(spec, K, F, GK, M);
-  const near = K.group(spec.id + ':near'), far = F.group(spec.id + ':far'), always = GK.group(spec.id + ':always');
-  const { root } = lodRoot(spec.id, near, far, spec.c, spec.far ?? 220, always);
+  const { near, far } = packedGroups(spec.id, K, F, GK), always = { userData: { tris: 0, draws: 0 } };
+  const { root } = lodRoot(spec.id, near, far, spec.c, spec.far ?? 220);
   const v = spec.view || { x: spec.c[0] + 40, z: spec.c[1] + 40, tx: spec.c[0], tz: spec.c[1] };
   const stats = { tris: near.userData.tris + always.userData.tris, draws: near.userData.draws + always.userData.draws, trisFar: far.userData.tris + always.userData.tris, drawsFar: far.userData.draws + always.userData.draws };
   root.userData.stats = stats;
@@ -317,9 +356,9 @@ export function covGroup(id, specs, view) {
  * are shifted to that base before the cluster buffers are closed. clusters: [[spec, ...], ...].
  */
 export function covMerged(id, clusters, G = {}, view, opts = {}) {
-  const Tr = G && G.terrain && !G.terrain.flat ? G.terrain : null, M = palette();
+  const Tr = !opts.loaderLift && G && G.terrain && !G.terrain.flat ? G.terrain : null, M = palette(); // loaderLift: compact group, the loader lifts it as one (no own terrain work)
   const group = new Group(); group.name = id;
-  const r = { id, group, terrainAware: true, solids: [], footprints: [], replaces: [], noGrass: [], stats: { tris: 0, draws: 0, trisFar: 0, drawsFar: 0 } };
+  const r = { id, group, terrainAware: !opts.loaderLift, solids: [], footprints: [], replaces: [], noGrass: [], stats: { tris: 0, draws: 0, trisFar: 0, drawsFar: 0 } };
   clusters.forEach((specs, ci) => {
     const K = new Kit(M), F = new Kit(M), GK = new Kit(M), kits = [K, F, GK], cs = [];
     for (const s of specs) {
@@ -336,9 +375,9 @@ export function covMerged(id, clusters, G = {}, view, opts = {}) {
     }
     const c = [cs.reduce((a, q) => a + q[0], 0) / cs.length, cs.reduce((a, q) => a + q[1], 0) / cs.length];
     const rad = Math.max(...cs.map((q) => Math.hypot(q[0] - c[0], q[1] - c[1])));
-    const near = K.group(`${id}:c${ci}:near`), far = F.group(`${id}:c${ci}:far`), always = GK.group(`${id}:c${ci}:always`);
+    const { near, far } = packedGroups(`${id}:c${ci}`, K, F, GK), always = { userData: { tris: 0, draws: 0 } };
     const fd = Array.isArray(opts.farDist) ? opts.farDist[ci] : opts.farDist; // farDist: switch distance per cluster (spread-out low-tri clusters stay near)
-    const { root } = lodRoot(`${id}:c${ci}`, near, far, c, fd ?? 220 + rad * 0.5, always);
+    const { root } = lodRoot(`${id}:c${ci}`, near, far, c, fd ?? 220 + rad * 0.5);
     group.add(root);
     const st = { tris: near.userData.tris + always.userData.tris, draws: near.userData.draws + always.userData.draws, trisFar: far.userData.tris + always.userData.tris, drawsFar: far.userData.draws + always.userData.draws };
     for (const k in r.stats) r.stats[k] += st[k];

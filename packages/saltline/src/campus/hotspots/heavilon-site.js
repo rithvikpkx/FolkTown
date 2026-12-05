@@ -5,6 +5,7 @@
 // them, young street trees in the lawns and Purdue black post lanterns along the new walk on Brown's south face.
 // Layout = the OSM survey of the new green (paths way/1426753167..1426753175, lawns/gardens way/1426753176..1426753185).
 // Seam with Brown Lab (helper ed8c7c22): this module draws everything south of z 99.0, including the walk along Brown's south face.
+import { packPlain } from './lib/alt-academic-core-pack.js';
 import { Group, Mesh, BoxGeometry, MeshBasicMaterial } from 'three';
 import { Kit, pbr, flat, lodRoot, inPoly, cv, ctex, hasDOM } from './lib/g3-southwest-kit.js';
 import { leafMat, hedge } from './lib/alt-academic-core-brown-plants.js';
@@ -224,6 +225,7 @@ export async function build(G = {}, zone) {
   farK.cap('farConc', rect(179.0, 107.0, 181.2, 133.4), 0.056, 1); farK.cap('farConc', rect(189.1, 107.0, 191.2, 133.4), 0.056, 1);
   farK.cap('farConc', rect(178.0, WALK_S - 0.2, 192.0, 107.1), 0.054, 1);
   for (const bed of BEDS) farK.cap('mulch', bed, 0.04, 0.5);
+  packPlain(nearK, farK);
   const near = nearK.group(ID + '-near'), far = farK.group(ID + '-far');
   for (const m of near.children) { m.receiveShadow = true; m.castShadow = !/conc|mulch|plants/.test(m.name); }
   for (const m of far.children) m.receiveShadow = true;

@@ -5,6 +5,7 @@
 //    corner crowned by a white colonnaded drum;
 //  - West stair tower with a louvred lantern and pyramidal tile roof; NE block with rooftop penthouse;
 //  - Lecture-hall drum (south-east of the WB) with a deep cream cornice and the east porch facing the yellow pencil sculpture.
+import { packPlain } from './lib/alt-academic-core-pack.js';
 import { Group, Mesh, BoxGeometry, MeshBasicMaterial } from 'three';
 import {
   Kit, pbr, flat, parallaxGlass, offsetRing, lodRoot, cv, ctex, hasDOM, shrubCluster, bayTexture,
@@ -485,6 +486,7 @@ export async function build(G = {}, zone) {
   void G; void zone;
   const M = mats();
   const nearK = nearKit(M), farK = farKit(M);
+  packPlain(nearK, farK);
   const near = nearK.group('beering-near'), far = farK.group('beering-far');
   for (const m of near.children) { m.castShadow = true; m.receiveShadow = true; }
   const { root } = lodRoot(ID, near, far, C, FAR);

@@ -13,6 +13,7 @@
 //   6 pilastered bays on the end faces. Hexastyle Corinthian portico (smooth shafts, D 1.1, 2.56 m c/c) on a porch at
 //   2.75 m reached by a 17-riser flight, pediment apex 18.75 with an anthemion acroterion; side flights along the facade.
 //   Forecourt: paver walk, limestone dwarf walls + hedges, four piers with lattice domes, begonia strips, crabapples.
+import { packPlain } from './lib/alt-academic-core-pack.js';
 import { BoxGeometry, Color, Group, Mesh, MeshBasicMaterial } from 'three';
 import { buildWalkTrees } from '../env/trees.js';
 import { walkTreeSolids } from './lib/alt-academic-core-conifer.js';
@@ -436,6 +437,7 @@ export async function build(G, zone) {
   F.box('limeP', -PODW, 0, ZF - 0.01, PODW, CEIL, ZF, { skip: ['pz', 'top', 'bottom', 'px', 'nx'] });
 
   // ================= assemble =================
+  packPlain(K, F, GK);
   const near = K.group(ID + ':near'), far = F.group(ID + ':far'), always = GK.group(ID + ':ground');
   for (const m of always.children) m.castShadow = false;
   const inner = new Group(); inner.name = ID + ':local'; inner.position.set(C0, 0, C1); inner.rotation.y = TH;

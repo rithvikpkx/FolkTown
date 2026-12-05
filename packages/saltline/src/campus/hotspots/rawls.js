@@ -4,6 +4,7 @@
 // Grant Street corner, tan brick with paired dark brick bands behind, and the signature curved "wave" roof: a silver standing-
 // seam barrel that rises from a low north eave to a high south crest and curls into a cantilevered tip over a glass clerestory.
 // The Krannert skybridge lands on the west brick wall (owned by krannert.js). World metres, x east, z south, y up, y=0 grade.
+import { packPlain } from './lib/alt-academic-core-pack.js';
 import { Color, DoubleSide, MeshStandardMaterial, Group } from 'three';
 import { Kit, pbr, flat, parallaxGlass, cv, ctex, hasDOM, shrubCluster, inPoly } from './lib/g3-southwest-kit.js';
 import { lodPump } from './lib/g7-extras-kit.js';
@@ -340,7 +341,7 @@ function buildNear(M) {
   K.box('mech', 381.0, YR, 397.5, 386.0, YR + 1.2, 401.0, { skip: ['bottom'] });
 
   site(K);
-  return K.group(ID + ':near');
+  packPlain(K); return K.group(ID + ':near');
 }
 
 // ---------------------------------------------------------------------------------------------------------------------------
@@ -443,7 +444,7 @@ function buildFar(M) {
   const n = (a, b) => outN(SWB, a, b);
   for (const [a, b] of [[[SX0, BZ1], [SX0, SZ1]], [[SX0, SZ1], [SX1, SZ1]], [[SX1, SZ1], [SX1, 411.0]]]) fface('fbrick', a, b, n(a, b), 0, YS, 5.0, null);
   K.cap('froof', SWB, YS, 0.1);
-  return K.group(ID + ':far');
+  packPlain(K); return K.group(ID + ':far');
 }
 
 // ---------------------------------------------------------------------------------------------------------------------------

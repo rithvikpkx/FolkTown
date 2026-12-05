@@ -3,6 +3,7 @@
 // 1967 eight-storey slab: mauve granite ground floor, buff Indiana limestone panels with 1.3 m vertical window strips at a 3.65 m
 // pitch (white vent pairs at every floor), corrugated-metal mechanical penthouse with three dark louvres, blank clock tower on the
 // east end with the 2000s glass skybridge to Rawls on a single white column. World metres, x east, z south, y up, y=0 local grade.
+import { packPlain } from './lib/alt-academic-core-pack.js';
 import { Color, DoubleSide, MeshStandardMaterial } from 'three';
 import { Group } from 'three';
 import { Kit, pbr, flat, parallaxGlass, offsetRing, cv, ctex, hasDOM, shrubCluster, inPoly } from './lib/g3-southwest-kit.js';
@@ -335,7 +336,7 @@ function buildNear(M) {
   K.cyl('white', 306.3, 399.35, 1.0, 14.4, 15.0, 20, { caps: false });
 
   site(K);
-  return K.group(ID + ':near');
+  packPlain(K); return K.group(ID + ':near');
 }
 
 // ---------------------------------------------------------------------------------------------------------------------------
@@ -429,7 +430,7 @@ function buildFar(M) {
   K.box('fwhite', 305.75, 0, 398.8, 306.85, 15.0, 399.9, { skip: ['bottom', 'top'] });
   K.box('fgran', 259.2, 4.35, 376.4, 276.9, 4.95, ZN, { skip: ['pz'] });
   K.box('fblank', 227, 0, 409, XW, 4.6, 421.5, { s: 1 / YP, skip: ['bottom', 'px'] });
-  return K.group(ID + ':far');
+  packPlain(K); return K.group(ID + ':far');
 }
 
 // ---------------------------------------------------------------------------------------------------------------------------

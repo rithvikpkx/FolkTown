@@ -4,6 +4,7 @@
 // spandrel panels), a brick parapet and a broad limestone stair; long three-storey wings run west, east and south with
 // continuous aluminium ribbon windows on limestone sill and head bands. The north-west wing has a dark roof with four
 // rooftop housings; the other roofs are pale membrane with exhaust stacks. World metres, x east, z south, y up, y=0 grade.
+import { packPlain } from './lib/alt-academic-core-pack.js';
 import { DoubleSide, MeshStandardMaterial, Group, Color } from 'three';
 import { Kit, pbr, flat, parallaxGlass, cv, ctex, hasDOM, shrubCluster, inPoly } from './lib/g3-southwest-kit.js';
 import { lodPump } from './lib/g7-extras-kit.js';
@@ -267,7 +268,7 @@ function buildNear(M) {
   K.box('mechD', -330.0, YPD, 405.0, -326.0, YPD + 1.4, 409.0, { skip: ['bottom'] });
 
   site(K, ZB);
-  return K.group(ID + ':near');
+  packPlain(K); return K.group(ID + ':near');
 }
 
 // ---------------------------------------------------------------------------------------------------------------------------
@@ -405,7 +406,7 @@ function buildFar(M) {
   }
   K.cap('froofL', PAV, YP, 0.1);
   K.box('fstone', SX0 - 2.9, 0, ZL - TR * 6, SX1 + 2.9, YS, ZF, { skip: ['bottom', 'pz'] });
-  return K.group(ID + ':far');
+  packPlain(K); return K.group(ID + ':far');
 }
 
 // ---------------------------------------------------------------------------------------------------------------------------
@@ -436,7 +437,7 @@ export async function build() {
   const trees = buildWalkTrees({ trees: walkPts });
   trees.name = ID + ':trees';
   const firs = conifers(firPts);
-  const LK = new Kit(M); lawn(LK); const lawnG = LK.group(ID + ':lawn');
+  const LK = new Kit(M); lawn(LK); packPlain(LK); const lawnG = LK.group(ID + ':lawn');
   const ground = new Group(); ground.name = ID + ':ground'; ground.add(lawnG, trees, firs); // one lift + one flattened lawn
   const forceFar = typeof location !== 'undefined' && /[?&]far=1/.test(location.search || '');
   near.visible = !forceFar; far.visible = forceFar;

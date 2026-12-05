@@ -18,6 +18,7 @@
 //  - North: one-storey stone connector (entrance), and the curved brick lecture-hall wing with a stone band and a FLAT roof (01, 12; the old
 //    header's clay-tile hip is wrong). South: two flat-roofed brick annexes; west: two low brick wings (ortho; their facades are unverified).
 //  - Plaza: jointed concrete, at-grade lawn beds with low curbs (OSM beds, 01; 02's raised brick planters are older), lamps, benches.
+import { packPlain } from './lib/alt-academic-core-pack.js';
 import { Color, Group, ShapeUtils, Vector2 } from 'three';
 import { buildWalkTrees } from '../env/trees.js';
 import { walkTreeSolids } from './lib/alt-academic-core-conifer.js';
@@ -398,6 +399,7 @@ export async function build(G = {}, zone) {
   for (const [ring, h] of [[NWING, 6.0], [WEST_A, 4.4], [WEST_B, 4.6], [ANNEX_A, 5.4], [ANNEX_B, 4.2]]) { fwalls(ring, -0.8, h, REG.wing); fcap(ring, h, REG.roof); }
 
   // ================= assemble =================
+  packPlain(K, F, GK);
   const near = K.group(ID + ':near'), far = F.group(ID + ':far'), always = GK.group(ID + ':ground');
   for (const m of always.children) m.castShadow = false;
   const { root } = lodRoot(ID, near, far, C, FAR, always);

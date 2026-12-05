@@ -13,6 +13,7 @@
 // The game terrain is not cut by anyone (groundHoles is exported for the record): the garden is drawn before the terrain (renderOrder
 // -2), then an invisible depth-only lid at y 0.12 over the garden outline (renderOrder -1), so the terrain (renderOrder 0) fails the
 // depth test there and the sunken floors show without z-fighting. Everything at or above grade renders normally.
+import { packPlain } from './lib/alt-academic-core-pack.js';
 import { Group, Mesh, MeshBasicMaterial, BoxGeometry, DoubleSide, Color } from 'three';
 import {
   Kit, Buf, T, flat, parallaxGlass, lodRoot, cv, ctex, hasDOM, shrubCluster, offsetRing, fillPoly, inPoly,
@@ -446,6 +447,7 @@ export async function build(G = {}, zone) {
   const KW = new Kit(Mt); well(KW);
   const KA = new Kit(Mt); ground(KA);
   const KF = farKit(Mt);
+  packPlain(KN, KF, KW, KA);
   const near = KN.group(ID + '-near'), far = KF.group(ID + '-far'), wellG = KW.group(ID + '-well'), always = KA.group(ID + '-ground');
   for (const m of near.children) { m.castShadow = !/conc|mulch|gcover|joint|soldier|decal|light/.test(m.name); m.receiveShadow = true; }
   for (const m of wellG.children) { m.renderOrder = -2; m.receiveShadow = true; m.castShadow = !/pavers|gcover|ivy/.test(m.name); }

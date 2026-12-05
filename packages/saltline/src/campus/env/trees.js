@@ -25,7 +25,7 @@ const SPECIES = {
   pear:   { w: 0.06, trunkH: 2.4, trunkR: 0.16, forks: 3, crown: [2.6, 3.8, 2.6], cy: 5.0, clusters: 26, cr: 1.1, hold: 0.75, bark: '#6a6258',
             pal: { late: ['#3a6230', '#46703a', '#355a2c'], autumn: ['#8a2a26', '#a63a2a', '#6a2a30'], summer: ['#3a6a30'], spring: ['#e8e4e0', '#d9d4d0'], winter: ['#6a5a50'] } },
   spruce: { w: 0.12, trunkH: 2.0, trunkR: 0.26, forks: 0, crown: [2.9, 6.5, 2.9], cy: 7.4, clusters: 34, cr: 1.4, hold: 1, evergreen: true, cone: true, bark: '#4a3a30',
-            pal: { late: ['#1f3d2c', '#27493a'], autumn: ['#1f3d2c', '#27493a'], summer: ['#1f3d2c', '#27493a'], spring: ['#24442f'], winter: ['#1f3d2c', '#27493a'] } },
+            pal: { late: ['#2a4536', '#344f3e'], autumn: ['#2a4536', '#344f3e'], summer: ['#2a4536', '#344f3e'], spring: ['#35523f'], winter: ['#2a4536', '#344f3e'] } }, // dark blue-green, ~#2f4a3a
 };
 // late-summer accents: a rare early-turning maple (muted rust-orange) or honey locust (yellow-green); w 0 = never picked directly.
 // The default look is summer green: unnamed trees turn only ~3% of maples / locusts (modules can still ask for mapleA / locustA).
@@ -189,8 +189,47 @@ function cardCrownGeometry(sp, seed, detail = 1) {
   return g.toNonIndexed();
 }
 
+// Spruce crown as stacked, jagged needle tiers: the same build as academic-core's conifers (hotspots/lib/alt-academic-core-conifer.js,
+// Knoy's east face) so the two read as one species. The leaf-card crown read as a flat teal cutout. Each tier is a drooping skirt
+// of SEG rim points up to an apex, with a shallow dark underside back to the trunk. Vertex colour: dark blue-green hollows, lighter
+// rims with ~30% fresh yellow-green tips; outer faces blend the face normal with the crown's radial normal so tiers stay legible
+// without black facets. ~200 tris near, ~84 mid (the card crowns were ~880 / ~330).
+function coneCrownGeometry(sp, seed, detail) {
+  const R = rng(seed), rx = sp.crown[0], ry = sp.crown[1], near = detail > 0, SEG = near ? 11 : 7, layers = near ? 9 : 6;
+  const pal = palOf(sp).map(col), avg = pal.reduce((a, c) => a.add(c), new Color(0, 0, 0)).multiplyScalar(1 / pal.length);
+  const dark = avg.clone().multiplyScalar(0.52), light = avg.clone().multiplyScalar(1.2), tipC = avg.clone().lerp(col('#6f8a4a'), 0.4).multiplyScalar(1.05);
+  const y0 = sp.cy - ry + 0.3, span = sp.cy + ry - y0, P = [], N = [], CO = [];
+  const fn = new Vector3(), rn = new Vector3(), u = new Vector3(), w = new Vector3();
+  const tri = (A, B, C, ca, cb, cc, radial) => {
+    u.set(B[0] - A[0], B[1] - A[1], B[2] - A[2]); w.set(C[0] - A[0], C[1] - A[1], C[2] - A[2]); fn.crossVectors(u, w).normalize();
+    for (const [p, c] of [[A, ca], [B, cb], [C, cc]]) {
+      P.push(p[0], p[1], p[2]); CO.push(c.r, c.g, c.b);
+      if (radial) { rn.set(p[0] / rx, 0.55, p[2] / rx).normalize().lerp(fn, 0.45).normalize(); N.push(rn.x, rn.y, rn.z); } else N.push(fn.x, fn.y, fn.z);
+    }
+  };
+  for (let i = 0; i < layers; i++) {
+    const f = i / (layers - 1), yb = y0 + span * f * 0.86, rb = rx * (1 - f * 0.86) * (0.92 + R() * 0.16);
+    const top = yb + span * (i === layers - 1 ? 0.16 : 0.24), apex = [(R() - 0.5) * 0.15, top, (R() - 0.5) * 0.15], mid = [0, yb + (top - yb) * 0.28, 0];
+    const rot = R() * 6.2832, ring = [], rc = [];
+    for (let k = 0; k < SEG; k++) {
+      const a = rot + (k / SEG) * 6.2832, jr = rb * (0.82 + R() * 0.3), droop = (R() - 0.3) * 0.35 * rb / rx;
+      ring.push([Math.cos(a) * jr, yb - droop, Math.sin(a) * jr]);
+      rc.push(R() < 0.3 ? tipC.clone().multiplyScalar(0.85 + R() * 0.3) : dark.clone().lerp(light, 0.2 + R() * 0.25));
+    }
+    const cTop = dark.clone().lerp(light, 0.45 + f * 0.35), cBelly = dark.clone().multiplyScalar(0.7);
+    for (let k = 0; k < SEG; k++) {
+      const k2 = (k + 1) % SEG;
+      tri(ring[k2], ring[k], apex, rc[k2], rc[k], cTop, true); // outer skirt (outward and up)
+      tri(ring[k], ring[k2], mid, rc[k], rc[k2], cBelly, false); // dark belly
+    }
+  }
+  const g = new BufferGeometry();
+  g.setAttribute('position', new Float32BufferAttribute(P, 3)); g.setAttribute('normal', new Float32BufferAttribute(N, 3)); g.setAttribute('color', new Float32BufferAttribute(CO, 3));
+  return g;
+}
+
 function crownGeometry(sp, seed, detail) {
-  if (detail >= 0) return cardCrownGeometry(sp, seed, detail);
+  if (detail >= 0) return sp.cone ? coneCrownGeometry(sp, seed, detail) : cardCrownGeometry(sp, seed, detail);
   const R = rng(seed), parts = [], [rx, ry, rz] = sp.crown, C = new Vector3(0, sp.cy, 0), pal = palOf(sp).map(col), avg = pal.reduce((a, c) => a.add(c), new Color(0, 0, 0)).multiplyScalar(1 / pal.length);
   const n = Math.ceil(sp.clusters * 0.8);
   for (let i = 0; i < n; i++) {
@@ -259,10 +298,14 @@ function patch(m, leaf) {
           if (lm < 0.2 + 0.34 * pow(1.0 - fr, 1.4)) discard; }`))
         // the shaded side of a crown is never black: a little of the leaf colour as light scattered through the foliage
         .replace('#include <emissivemap_fragment>', `#include <emissivemap_fragment>
-        totalEmissiveRadiance += diffuseColor.rgb * ${leaf === 'card' ? '0.3' : '0.16'};`);
+        totalEmissiveRadiance += diffuseColor.rgb * ${leaf === 'card' ? '0.3' : leaf === 'cone' ? '0.06' : '0.16'};`);
+      // cone (spruce tiers): the same shaded-side lift as academic-core's conifers (liftMaterial gain 1.7, through 0.03)
+      if (leaf === 'cone') s.fragmentShader = s.fragmentShader.replace('#include <aomap_fragment>',
+        'reflectedLight.indirectDiffuse = reflectedLight.indirectDiffuse * 1.7 + diffuseColor.rgb * 0.03;\n#include <aomap_fragment>');
     }
   };
-  m.customProgramCacheKey = () => 'walk_tree_' + (leaf === 'card' ? 'card3' : leaf ? 'leaf2' : 'wood');
+  if (leaf === 'cone') m.userData.acLift = true; // already lifted: hotspots' liftLeaves() must not lift it twice
+  m.customProgramCacheKey = () => 'walk_tree_' + (leaf === 'card' ? 'card3' : leaf === 'cone' ? 'cone1' : leaf ? 'leaf2' : 'wood');
   return m;
 }
 
@@ -527,6 +570,8 @@ export function buildWalkTrees(zone) {
   leafM.userData.uTime = time;
   const cardM = patch(new MeshStandardMaterial({ vertexColors: true, map: leafTexture(), alphaTest: 0.45, roughness: 0.8, side: DoubleSide }), 'card');
   cardM.userData.uTime = time;
+  const coneM = patch(new MeshStandardMaterial({ vertexColors: true, roughness: 0.9, side: DoubleSide }), 'cone');
+  coneM.userData.uTime = time;
   const inst = (geo, mat, shadow, cap) => {
     const m = new InstancedMesh(geo, mat, cap); m.count = 0; m.visible = false; m.frustumCulled = false; m.castShadow = shadow; m.receiveShadow = true;
     m.setColorAt(0, new Color()); return m;
@@ -546,10 +591,10 @@ export function buildWalkTrees(zone) {
       wm.userData.uTime = time; wm.color = col(sp.bark).multiplyScalar(4); wm.customProgramCacheKey = () => 'walk_tree_wood';
       // team world (perf): the crown/trunk geometries are deterministic per species + seed, and ~26 modules call buildWalkTrees,
       // so they are built once per page and shared (was ~1.3 s of the load); never dispose them
-      const ov = zone.species?.[k] ? JSON.stringify(zone.species[k]) : '', G_ = (kind, seed, d, f) => { const key = `${k}|${ov}|${kind}|${seed}|${d}|v3`; let v = GEO_CACHE.get(key); if (!v) GEO_CACHE.set(key, (v = f())); return v; };
+      const ov = zone.species?.[k] ? JSON.stringify(zone.species[k]) : '', G_ = (kind, seed, d, f) => { const key = `${k}|${ov}|${kind}|${seed}|${d}|v4`; let v = GEO_CACHE.get(key); if (!v) GEO_CACHE.set(key, (v = f())); return v; };
       set[k] = {
-        nearW: inst(G_('w', 5 + i, 8, () => trunkGeometry(sp, 5 + i, 8)), wm, true, capNear), nearL: inst(G_('l', 7 + i, 1, () => crownGeometry(sp, 7 + i, 1)), cardM, true, capNear),
-        midW: inst(G_('w', 5 + i, 5, () => trunkGeometry(sp, 5 + i, 5)), wm, false, capMid), midL: inst(G_('l', 9 + i, 0, () => crownGeometry(sp, 9 + i, 0)), cardM, false, capMid),
+        nearW: inst(G_('w', 5 + i, 8, () => trunkGeometry(sp, 5 + i, 8)), wm, true, capNear), nearL: inst(G_('l', 7 + i, 1, () => crownGeometry(sp, 7 + i, 1)), sp.cone ? coneM : cardM, true, capNear),
+        midW: inst(G_('w', 5 + i, 5, () => trunkGeometry(sp, 5 + i, 5)), wm, false, capMid), midL: inst(G_('l', 9 + i, 0, () => crownGeometry(sp, 9 + i, 0)), sp.cone ? coneM : cardM, false, capMid),
       };
       g.add(...Object.values(set[k]));
     }

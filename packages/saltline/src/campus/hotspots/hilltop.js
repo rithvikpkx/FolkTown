@@ -19,7 +19,7 @@ import { buildWalkTrees } from '../env/trees.js';
 import { std, fillPoly } from './lib/common.js';
 import { kit, pbr, farTex, FORCE_FAR } from './lib/g5-farwest-kit.js';
 import { parallaxGlassMaterial } from './lib/glass.js';
-import { siteMats, membraneMat, brickTex, terrainOf, drapeRibbon, campusLamp, car, shrubLine, canvasTex, rng } from './lib/alt-dorms-north-kit.js';
+import { siteMats, membraneMat, brickTex, terrainOf, drapeRibbon, campusLamp, car, carPaint, shrubLine, canvasTex, rng } from './lib/alt-dorms-north-kit.js';
 
 export const ID = 'hilltop';
 const VIEW = { x: -523, z: -722, yaw: -1.3 };
@@ -128,17 +128,18 @@ export async function build(G = {}, zone = null) {
   const TT = terrainOf(G), hW = TT.h;
   const site = siteMats();
   const brickA = std({ map: brickTex({ seed: 1949, base: [184, 94, 68], jit: 18, dark: 0.1, light: 0.07, mortar: '#c9bdae' }), roughness: 0.88 });
+  brickA.color.setRGB(1.9, 1.35, 1.0); const tintM = (m, r, g, b) => (m.color.setRGB(r, g, b), m);
   const K = kit(ID, {
     ...site,
     brickA,
-    brickB: std({ map: brickTex({ seed: 1957, base: [150, 78, 60], jit: 22, dark: 0.18, light: 0.05, mortar: '#b8ad9f' }), roughness: 0.88 }),
-    brickC: std({ map: brickTex({ seed: 1969, base: [128, 72, 58], jit: 18, dark: 0.2, light: 0.05, mortar: '#a89e92' }), roughness: 0.9 }),
-    stone: pbr('concrete034', { color: 0xe4dac4, rough: 0.85, ns: 0.4 }),
+    brickB: tintM(std({ map: brickTex({ seed: 1957, base: [150, 78, 60], jit: 22, dark: 0.18, light: 0.05, mortar: '#b8ad9f' }), roughness: 0.88 }), 1.6, 1.25, 1.0),
+    brickC: tintM(std({ map: brickTex({ seed: 1969, base: [128, 72, 58], jit: 18, dark: 0.2, light: 0.05, mortar: '#a89e92' }), roughness: 0.9 }), 1.5, 1.2, 1.0),
+    stone: std({ color: 0xe6dcc6, roughness: 0.85 }), // round 3: a flat light limestone (the concrete034 map read slate-grey at the belt and sills)
     cconc: pbr('concrete034', { color: 0xd2cdc2, rough: 0.9, ns: 0.5 }),
     fascia: std({ color: 0xeeefeb, roughness: 0.45, metalness: 0.05 }),
     soffit: std({ color: 0xe2e3df, roughness: 0.6, metalness: 0.02 }),
     wframe: std({ color: 0xf1f0ea, roughness: 0.5 }),
-    door: std({ color: 0xe8e5da, roughness: 0.55 }),
+    door: std({ color: 0xf6f4ee, roughness: 0.5 }),
     shingle: std({ map: shingleTex(), roughness: 0.92 }),
     glass: parallaxGlassMaterial({ name: 'hilltop_glass', room: [3, 2.6, 4], lit: 0.35, seed: 1949, color: 0x8b9aa6, envMapIntensity: 1.0, params: { side: DoubleSide } }),
     membrane: membraneMat(),
@@ -147,6 +148,7 @@ export async function build(G = {}, zone = null) {
     farC: std({ map: farTex({ wall: '#7e4c3e', win: '#4c5862', frame: '#dcdad2', bay: 3.2, storey: 2.75, ww: 1.4, wh: 1.4, sill: 0.9, seed: 7 }), roughness: 0.9 }),
     farBr: std({ color: 0x8e5242, roughness: 0.9 }),
   }, { FAR: FARD });
+  // round 3 (hero photo): the bricks above are lifted with material colour multipliers (A 1.9/1.35/1.0, B and C less); the brick read dark and grey-brown in-game (shaded wall 60,51,53 against the photo's 101,73,54): lift and warm it, the 1957 / 1969 bricks less
   const { B, F, R } = K;
   const allBufs = () => [...Object.values(K.B), ...Object.values(K.F)];
   const mark = () => new Map(allBufs().map((b) => [b, b.p.length]));
@@ -166,13 +168,15 @@ export async function build(G = {}, zone = null) {
   };
   const inAnyClear = (x, z) => CLEAR.some((r) => K.inPoly(x, z, r));
 
-  // ---------- window: white frame, multi-pane muntins, limestone sill ----------
+  // ---------- window: white 6-over-6 sash units, limestone sill (round 4, coordinator: the photo's windows are white 6/6 sashes) ----------
+  // each leaf is a double-hung unit: a white mullion between units, a meeting rail at mid height, 3 x 2 panes per sash
   const pane = (f, s0, y0, s1, y1, leaves, rows, sill = true) => {
-    K.win(f, s0, y0, s1, y1, { dep: 0.13, reveal: B.cconc, frame: B.wframe, cols: 1, rows: [], fw: 0.07, flatFrame: true, blinds: 0.3, sill: sill ? { buf: B.stone, h: 0.1, ext: 0.07, o: 0.06 } : undefined });
-    const o = -0.13 + 0.02 + 0.055, lw = (s1 - s0) / leaves;
-    for (let i = 1; i < leaves; i++) K.quad(B.wframe, f, s0 + lw * i - 0.045, y0, s0 + lw * i + 0.045, y1, o);
-    for (let i = 0; i < leaves; i++) K.quad(B.wframe, f, s0 + lw * (i + 0.5) - 0.016, y0, s0 + lw * (i + 0.5) + 0.016, y1, o + 0.002);
-    for (let j = 1; j < rows; j++) { const y = y0 + ((y1 - y0) * j) / rows; K.quad(B.wframe, f, s0, y - 0.016, s1, y + 0.016, o + 0.004); }
+    K.win(f, s0, y0, s1, y1, { dep: 0.13, reveal: B.cconc, frame: B.wframe, cols: 1, rows: [], fw: 0.09, flatFrame: true, blinds: 0.15, sill: sill ? { buf: B.stone, h: 0.1, ext: 0.07, o: 0.06 } : undefined });
+    const o = -0.13 + 0.02 + 0.055, lw = (s1 - s0) / leaves, ym = (y0 + y1) / 2;
+    for (let i = 1; i < leaves; i++) K.quad(B.wframe, f, s0 + lw * i - 0.05, y0, s0 + lw * i + 0.05, y1, o + 0.006); // mullion
+    K.quad(B.wframe, f, s0, ym - 0.035, s1, ym + 0.035, o + 0.006); // meeting rails
+    for (let i = 0; i < leaves; i++) for (const k of [1, 2]) { const s = s0 + lw * i + (lw * k) / 3; K.quad(B.wframe, f, s - 0.014, y0, s + 0.014, y1, o + 0.002); } // muntins: 3 columns
+    for (const y of [(y0 + ym) / 2, (ym + y1) / 2]) K.quad(B.wframe, f, s0, y - 0.014, s1, y + 0.014, o + 0.004); // 2 rows per sash
   };
   // stoop + steps in front of a door at s (face f), local floor 0; gl(x, z) = local ground
   const stoop = (f, s, w, dep, gl, buf = B.cconc) => {
@@ -183,14 +187,21 @@ export async function build(G = {}, zone = null) {
     for (let i = 0; i < n; i++) { const y1 = -0.02 - (drop * (i + 1)) / (n + 1), o0 = dep + i * 0.3; K.blk(buf, f, s - w / 2 + 0.15, Math.min(yb, y1 - 0.5), s + w / 2 - 0.15, y1, o0, o0 + 0.3); }
     return f.P(s, 0, dep + n * 0.3 + 0.2);
   };
+  // round 4 (coordinator, hero photo): a white panelled door with a glazed top, between glazed sidelights on wide openings
   const doorLeaves = (f, c, w, h) => {
     K.wall(B.cconc, f, c - w / 2, 0, c + w / 2, h, [], 1, 1, -0.14); // jamb back
-    for (const sd of [-1, 1]) {
-      const s0 = sd < 0 ? c - w / 2 + 0.04 : c + 0.01, s1 = sd < 0 ? c - 0.01 : c + w / 2 - 0.04;
-      K.quad(B.door, f, s0, 0.02, s1, h - 0.04, -0.12);
-      const m = (s0 + s1) / 2; K.quad(B.glass, f, m - 0.11, h * 0.62, m + 0.11, h * 0.85, -0.115, 1, 1, [0.25, 0.28, 0.32]); // small lights
-      K.blk(B.metal, f, sd < 0 ? s1 - 0.12 : s0 + 0.04, 1.0, sd < 0 ? s1 - 0.04 : s0 + 0.12, 1.06, -0.12, -0.07);
+    const side = w >= 1.4, lw = side ? Math.min(0.92, w - 0.7) : w - 0.08, d0 = c - lw / 2, d1 = c + lw / 2;
+    K.quad(B.door, f, d0, 0.02, d1, h - 0.04, -0.12); // leaf
+    K.quad(B.glass, f, d0 + 0.14, h * 0.6, d1 - 0.14, h - 0.2, -0.115, 1, 1, [0.25, 0.28, 0.32]); // glazed top
+    K.quad(B.wframe, f, c - 0.015, h * 0.6, c + 0.015, h - 0.2, -0.11); K.quad(B.wframe, f, d0 + 0.14, (h * 0.6 + h - 0.2) / 2 - 0.015, d1 - 0.14, (h * 0.6 + h - 0.2) / 2 + 0.015, -0.11);
+    for (const [y0, y1] of [[0.18, h * 0.3], [h * 0.34, h * 0.54]]) K.blk(B.door, f, d0 + 0.14, y0, d1 - 0.14, y1, -0.12, -0.1); // raised panels
+    K.blk(B.metal, f, d1 - 0.16, 1.0, d1 - 0.08, 1.06, -0.12, -0.07); // handle
+    if (side) for (const [a, b] of [[c - w / 2 + 0.05, d0 - 0.06], [d1 + 0.06, c + w / 2 - 0.05]]) { // sidelights: white frame, glass over a low panel
+      K.quad(B.wframe, f, a, 0.02, b, h - 0.04, -0.125);
+      K.quad(B.glass, f, a + 0.05, 0.75, b - 0.05, h - 0.12, -0.12, 1, 1, [0.25, 0.28, 0.32]);
+      for (let y = 0.75 + (h - 0.87) / 4; y < h - 0.2; y += (h - 0.87) / 4) K.quad(B.wframe, f, a + 0.05, y - 0.014, b - 0.05, y + 0.014, -0.115);
     }
+    if (side) for (const s of [d0 - 0.06, d1]) K.quad(B.wframe, f, s, 0.02, s + 0.06, h - 0.04, -0.118); // door frame posts
     // reveal
     const P = f.P; B.cconc.q(P(c - w / 2, 0, 0), P(c - w / 2, 0, -0.14), P(c - w / 2, h, -0.14), P(c - w / 2, h, 0), 1, 1); B.cconc.q(P(c + w / 2, 0, -0.14), P(c + w / 2, 0, 0), P(c + w / 2, h, 0), P(c + w / 2, h, -0.14), 1, 1);
     B.cconc.q(P(c - w / 2, h, 0), P(c - w / 2, h, -0.14), P(c + w / 2, h, -0.14), P(c + w / 2, h, 0), 1, 1);
@@ -382,8 +393,8 @@ export async function build(G = {}, zone = null) {
 
   // ---------- parked cars, lamps (one more batch) ----------
   await yieldF();
-  const carCols = [B.white, B.bikeB, B.metal, B.black, B.bikeR, B.white, B.metal, B.bikeG];
-  const carAt = (x, z, yaw) => { if (inAnyClear(x, z)) return; const y = hW(x, z); car(B, x, y + 0.02, z, yaw, carCols[(R() * carCols.length) | 0]); };
+  // round 4: glossy car paints from the kit (silver, white, grey and black dominate)
+  const carAt = (x, z, yaw) => { if (inAnyClear(x, z)) return; const y = hW(x, z); car(B, x, y + 0.02, z, yaw, carPaint(B, R)); };
   const extra = { c: [-620, -800], near: new Group(), far: new Group(), tris: 0, trisFar: 0 };
   // Hilltop Drive lot (west of the 1949 loop): four rows heading east-west
   for (const x of [-655.5, -641.2, -636.6, -626.4]) for (let z = -852; z <= -804; z += 2.7) if (R() < 0.82) carAt(x, z, R() < 0.5 ? 0 : Math.PI);

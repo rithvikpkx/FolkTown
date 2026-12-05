@@ -297,7 +297,9 @@ export async function build(G = {}, zone = {}) {
     const swPlazaPad = [
       ...E.slice(10, 26),
       [-110, -614], [-110, -708], [-155, -720],
-      [-216, -714], [-238, -680], [-230, -630], [-212, -603], [-178, -598],
+      // road side held ~9 m east of the Wooden Dr centreline (OSM way 1315532361) so the 5 m blend falls on the plaza side
+      // and the street keeps its graded bed (team world, Dec 2026; was [-230,-630] on the carriageway)
+      [-216, -714], [-238, -680], [-225.2, -629.4], [-216.5, -613], [-212, -603], [-178, -598],
     ];
     T.flattenPoly(MACKEY_RING, concourseWorldY, 5);
     T.flattenPoly(BASE, concourseWorldY, 5);

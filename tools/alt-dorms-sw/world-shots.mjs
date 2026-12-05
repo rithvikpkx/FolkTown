@@ -1,13 +1,13 @@
 // Team world shots in the full game (built dist): one page load, then __setShot per pose; camera heights are relative to
 // the terrain (eye above ground at the camera, target height above ground at the target).
-// Usage: node tools/alt-dorms-sw/world-shots.mjs [name ...]  (copy of tools/alt-world-shots.mjs with the dorms-sw pose file)
+// Usage: node tools/alt-dorms-sw/world-shots.mjs [name ...]  (copy of tools/alt-world-shots.mjs; a pose's `at` fast-travels there first; poses: POSES or tools/alt-dorms-sw/world-poses.json; env Q=medium, WALK=1, OUT=dir, W/H)
 // Writes <OUT>/<name>.jpg (default tools/shots/world/) and prints fps + stats per pose.
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 process.env.DIST ??= 'packages/saltline/dist';
 const { sleep, withPage } = await import('../chrome.mjs');
 const root = fileURLToPath(new URL('../..', import.meta.url));
-const poses = JSON.parse(readFileSync(root + 'tools/alt-dorms-sw/world-poses.json', 'utf8'));
+const poses = JSON.parse(readFileSync(root + (process.env.POSES || 'tools/alt-dorms-sw/world-poses.json'), 'utf8')); // POSES=<repo-relative json> for another pose set
 const names = process.argv.slice(2).length ? process.argv.slice(2) : Object.keys(poses);
 const out = process.env.OUT ? root + process.env.OUT.replace(/\/?$/, '/') : root + 'tools/shots/world/';
 mkdirSync(out, { recursive: true });
@@ -22,15 +22,19 @@ await withPage([], { uncapped: false }, async ({ send, ev, logs }) => {
   console.log('ready after', ((Date.now() - t0) / 1000).toFixed(1), 's');
   await sleep(3000);
   console.log('ready', await ev('JSON.stringify({fatal: window.__fatal, errors: (window.__errors||[]).slice(0,5), ms: window.__hifi && window.__hifi.ms, roads: window.__hifi && window.__hifi.roads && window.__hifi.roads.stats})'));
-  console.log('hot', await ev('JSON.stringify({names: window.__hifi && window.__hifi.hot.names.filter((n) => /hillen|south-hall|earhart|shreve|harrison|mccut/.test(n)), failed: window.__hifi && window.__hifi.hot.failed})'));
   for (const name of names) {
     const p = poses[name];
     if (!p) { console.error('no pose', name); continue; }
     if (p.at) { await ev(`window.__travel && window.__travel('${p.at}', true)`); await sleep(1500); }
     const cam = await ev(`(() => { const T = window.__G.terrain, h = (x, z) => (T ? T.heightAt(x, z) : 0);
       const c = [${p.x}, h(${p.x}, ${p.z}) + ${p.eye ?? 1.7}, ${p.z}, ${p.tx}, h(${p.tx}, ${p.tz}) + ${p.ty ?? 2}, ${p.tz}];
+      if (${!!p.level}) c[4] = c[1]; // level: look horizontally, as a player walking up the street does
+      const P = window.__G.player; // the minimap follows the player: stand it under the shot camera, facing the target
+      if (P && P.pos) { P.pos.set(c[0], c[1] - ${p.eye ?? 1.7}, c[2]); if (P.vel && P.vel.set) P.vel.set(0, 0, 0); P.yaw = Math.atan2(-(c[3] - c[0]), -(c[5] - c[2])); }
       window.__setShot({ cam: c.join(','), fov: ${p.fov ?? 70} }); return c.map((v) => v.toFixed(1)).join(','); })()`);
     await sleep(p.wait ?? 6000); // lazy chunks, facades, hotspots, textures
+    if (process.env.JS || p.js) { console.log('js', await ev(`(() => { try { return String((() => { ${process.env.JS || p.js} })()); } catch (e) { return 'ERR ' + e.message; } })()`)); await sleep(1500); }
+    if (process.env.JS2) console.log('js2', await ev(`(() => { try { return String((() => { ${process.env.JS2} })()); } catch (e) { return 'ERR ' + e.message; } })()`));
     const f0 = await ev('window.__frames'), t0 = Date.now();
     await sleep(2000);
     const fps = ((await ev('window.__frames')) - f0) / ((Date.now() - t0) / 1000);

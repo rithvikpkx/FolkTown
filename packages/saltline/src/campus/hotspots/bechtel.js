@@ -458,12 +458,12 @@ export async function build(G = {}, zone = {}) {
   const K = createInterior({
     baseY: 0, origin: [0, 0], yaw: 0, name: 'bechtel_interior',
     materials: {
-      ceiling: new MeshStandardMaterial({ side: DoubleSide, color: 0xf3ead8, emissive: 0x6a5236, emissiveIntensity: 0.55, roughness: 0.9 }), // lit soffits read warm through the glass
-      floor: new MeshStandardMaterial({ side: DoubleSide, color: 0xb9bdbc, roughness: 0.38, metalness: 0.05 }), // sealed grey epoxy concrete
+      ceiling: new MeshStandardMaterial({ side: DoubleSide, color: 0xf3ead8, emissive: 0x9a7448, emissiveIntensity: 0.85, roughness: 0.9 }), // lit soffits read warm through the glass
+      floor: new MeshStandardMaterial({ side: DoubleSide, color: 0xb9bdbc, emissive: 0x2c2820, roughness: 0.38, metalness: 0.05 }), // sealed grey epoxy concrete
       carpet: new MeshStandardMaterial({ side: DoubleSide, color: 0x4b4f56, roughness: 0.94 }), // studio flecked charcoal carpet
-      wall: new MeshStandardMaterial({ side: DoubleSide, color: 0xe8eaec, roughness: 0.88 }),
-      teal: new MeshStandardMaterial({ side: DoubleSide, color: 0x0c8fa3, roughness: 0.82 }), // signature teal acoustic CMU / vestibule accent
-      oak: new MeshStandardMaterial({ side: DoubleSide, color: 0xb47f47, roughness: 0.65 }), // reclaimed oak portal cladding
+      wall: new MeshStandardMaterial({ side: DoubleSide, color: 0xe8eaec, emissive: 0x4a4236, roughness: 0.88 }), // faked lit interior: no live lights reach it
+      teal: new MeshStandardMaterial({ side: DoubleSide, color: 0x0c8fa3, emissive: 0x06505c, roughness: 0.82 }), // signature teal acoustic CMU / vestibule accent
+      oak: new MeshStandardMaterial({ side: DoubleSide, color: 0xb47f47, emissive: 0x4a2a10, roughness: 0.65 }), // reclaimed oak portal cladding
       steel: new MeshStandardMaterial({ side: DoubleSide, color: 0x484f56, metalness: 0.62, roughness: 0.44 }), // raw hot-rolled steel columns
       crane: new MeshStandardMaterial({ side: DoubleSide, color: 0xeab818, metalness: 0.45, roughness: 0.36 }), // iconic safety-yellow gantry crane
       duct: new MeshStandardMaterial({ side: DoubleSide, color: 0xc2c6ca, metalness: 0.65, roughness: 0.32 }), // exposed galvanized spiral HVAC

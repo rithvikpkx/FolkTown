@@ -141,8 +141,36 @@ facades for A/B).
   golf, the Levee, frat row and Chauncey detail; check bog and hort with `?walk=1`.
 * Near leaf-card crowns seen from below show flat camo patches; near trunks are 6 sided and
   blocky with a hard black contact ring.
-* Not ours: Wabash bank sand way/966243348 renders flat near-white; grey blotchy grass
-  `level/campus_ground/ground_chunk` near (1184, 758); green particle dots at noon (bog, Chauncey).
+* Green particle dots at noon (bog, Chauncey).
+
+## Ground surface colour (READY 5, ground.js surface blocks only)
+
+* Grass tiling: the 2.6 m grass tile is sampled through `noTile2` (Inigo Quilez's
+  texture-repetition technique 3: a value-noise index picks between 8 offset copies of the
+  tile, `textureGrad` keeps mips right), so open lawns no longer show a repeating grid. The
+  lawn uses `walk/grassflat-albedo-1k.jpg`, the existing Grass004 1K albedo with its
+  low-frequency tone removed (`tools/alt-context/grass-highpass.py`, same mean), so the
+  macro tone comes only from soft world-space noise (hue at ~90 m, value at ~30 m and ~9 m,
+  small amplitudes; fine noise fades out before it is sub-pixel, no new shimmer). Relief
+  darkening softened. Ground cache key `campus_ground_v6`.
+* Sand (Wabash bars, bunkers): a warm light tan linear albedo (0.54, 0.41, 0.21), ~#cdb98f lit at
+  noon, with grain from the grass tile luminance and 9 to 30 m silt patches (was near-white, then
+  too muddy). Crisp edge at the mask's half-way contour (slightly ragged, AA by its derivative)
+  with a narrow darker turf lip outside and a touch of shade just inside. `r5-sand-tan.jpg`
+  (muddy | tan, bunker close-up, air).
+* Golf mowing stripes: box-filtered by their own derivative and faded to the mean once
+  sub-pixel (the hard step aliased into moire from the air).
+* Shots: `r5-grass-*.jpg` (before | after).
+
+## Spruce (READY 5)
+
+* The shared spruce in `env/trees.js` drew its near and mid crowns from leaf cards and read as
+  a flat teal cutout. It now uses stacked jagged needle tiers (the build of academic-core's
+  conifers at Knoy) in dark blue-green (palette mean ~#2f4a3a), lighter rims with ~30%
+  yellow-green tips, a dark belly under each tier and the same shaded-side lift (indirect x1.7).
+  About 200 triangles near, 84 mid (cards were ~880 and ~330). Shots `r5-spruce-hawk.jpg`
+  (cards | tiers, Hawkins) and `r5-spruce-vs-knoy.jpg` (shared spruce | Knoy's conifers).
+  Impostors use the updated palette. No collider change.
 
 ## Look rounds
 
@@ -209,4 +237,5 @@ facades for A/B).
 | Concrete031 | https://ambientcg.com/view?id=Concrete031 | ambientCG (Lennart Demes) | CC0 |
 | forest_leaves_04 (1K, `ctx/litter-albedo.jpg`) | https://polyhaven.com/a/forest_leaves_04 | Poly Haven | CC0 |
 | brown_mud_leaves_01 (1K, `ctx/litter-green.jpg`) | https://polyhaven.com/a/brown_mud_leaves_01 | Poly Haven | CC0 |
+| `walk/grassflat-albedo-1k.jpg` (high-passed copy of `walk/grass-albedo-1k.jpg`) | https://ambientcg.com/view?id=Grass004 | ambientCG (Lennart Demes) | CC0 |
 | Building footprints and tags, trees, woods, roads, barriers, golf, playgrounds, towers (veg and land bakes) | https://overpass-api.de (OpenStreetMap) | OSM contributors | ODbL |

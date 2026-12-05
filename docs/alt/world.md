@@ -129,22 +129,33 @@ Page ready took 5.4 s before roads and 16.3 s on the last run, on a shared, load
   - `?probes=0`: no probes. `?probes=sync`: capture during the load. `?probewait=<frames>`: delay before capturing.
   - `?interior=sync`: interior probe during the load.
 
+## Round 2 (3 to 4 December 2026)
+
+- **`hifi_street` triangles** (known gap 111): 1.62 M constant, no culling, down to 254 K. The Wabash surface is an adaptive mesh: a triangle is split only where its edge is 64 m or longer, or where the terrain under it departs from flat by more than the tolerance, and each edge is decided once, so neighbours always agree and there are no T-junction cracks (those had shown the ground as thin green lines across the river). Water is 120 meshes and 99 K triangles. Water normals point straight up, so the draped facets no longer mirror the sky as stripes and dark streaks along the bank.
+- **Street furniture:** one InstancedMesh per material and per 512 m cell, so the camera and shadow passes cull the cells out of view. Instance order and colliders unchanged.
+- **Rendered triangles** at the arena perf poses (`tools/alt-arena-perf-poses.json`), before and after: belltower-n 4.40 to 2.92 M, belltower-s 4.30 to 2.85 M, belltower-e 4.51 to 2.44 M, belltower-w 4.66 to 3.07 M, union 3.51 to 2.18 M, founders 4.34 to 2.46 M.
+- **Street lamps** are lit only at dusk (`?tod=sunset`; `?lamps=1` or `?lamps=0` forces them). By day the globes are frosted glass, not an unlit white glow. That was most of the noon "fireflies"; the sunlit leaf specks that remain belong to context.
+- **Shadow fill** (`campus/ground.js`): the sky's indirect diffuse on hifi terrain ×1.6, so cast shadows on lawns and streets read as shade rather than near-black. In the A/B shots, shadowed ground got 9 to 13% brighter and sunlit ground 1 to 4%. `?gfill=1` turns it off; `?gfill=<k>` sets the factor.
+- **Mackey SW plaza pad off Wooden Dr** (`hotspots/mackey.js`, `swPlazaPad` only, athletics on hold): the road-side edge is held about 9 m east of the street centreline, so the pad's 5 m blend no longer lifts the street's east lane into a mound (z −618: 4.1 m down to 3.4 m at x −225; z −626: 3.9 m down to 3.4 m at x −231). The cycleway beside it now reads as a concrete walk instead of a beige smear. This is a terrain change, so the collision bake needs a rebake.
+- **Steep pad faces, triaged:** 8 of the 12 steep clusters are hidden (inside the Mackey bowl, under the Brees/Kozuch fieldhouse, the Ross-Ade field and stands, under a building at (−618, −618)). The vet hospital (148, 974), (522, 1158) and Slayter read as grass embankments. No change.
+- **Vex pose:** `cmp-towerdr-down` (from Tower Dr, looking down the hill toward Ross-Ade) added to `tools/alt-world-poses.json`.
+
 ## Known gaps and next steps
 
 1. **Junctions:** no curb returns, corner fillets, turn arrows, medians, roundabout island curbs or driveway aprons yet. Bridge decks are visual only, with no walk floor.
-2. **Furniture:** acorn lamps, cobra-heads, signal mast arms, stop and name signs, bus shelters.
+2. **Furniture:** done. Acorn lamps (1,720), cobra-heads (2,768), signal mast arms (160), stop signs (108) with street-name blades, bus shelters, hydrants, bike racks, benches and bins are all in `street.js`/`roads.js`/`signs.js`.
 3. **Streaming:** hotspots can be deferred or hidden (`lod`), and massing has the far layer (`hifi/farlayer.js`), but nothing is unloaded yet. Next steps: make the late airport build yield, stream the massing super-chunks, and cut the 1.4 s hotspot build stage.
 4. **Heights:** 3,995 buildings still use type defaults (DSM minus DEM would fix that).
-5. **Haze:** too white looking toward the sun, and there is a grey band at the apron edge in aerials.
-6. **Polish:** landuse edges, manholes, drains, hydrants, bollards, bike racks.
+5. **Haze:** the grey band at the apron edge is gone (re-shot `aerial`, `hill`, `cmp-hill-air`, `slayter-air` on 4 December 2026: the ground fades into the sky). Not yet checked: whether it reads too white looking toward the sun.
+6. **Polish:** landuse edges, manholes, drains, street bollards.
 
 ### Open items at wrap-up (2 December 2026)
 
 - **Street signs:** `hifi/signs.js` letters every STOP sign and puts the cross-street name on stop and mast-arm blades (one atlas mesh, 88 names, 1 draw call). Nameless streets get no blade.
-- **Vex comparison:** the owner still has to choose between `vex` 1.5 (the default) and 2. The comparison poses are `cmp-stadium-low`, `cmp-slayter-below` and `cmp-hill-air`; a downhill view from Tower Dr is still missing (the first try landed inside the Ross-Ade massing) in `tools/alt-world-poses.json`. Mackey sits only 3 to 5 m above Northwestern, so the grade toward Mackey and Lambert can't read strongly at any vex.
-- **Shadow fill, not merged:** sun shadows on the ground are near-black. A drafted fix (indirect diffuse ×1.6 after `lights_fragment_end` in `campus/ground.js`, `?gfill=1` to turn it off, cache key v6) was never shot, so it was reverted. Re-apply it, shoot before and after at the default tod and at noon, and commit it on its own.
-- **Not started:** steep pad and carve faces (a slope scan found no clusters near the Mackey, Slayter or Ross-Ade pads); a shoulder tweak on Wooden Dr (lumpy left mound, beige rim patch); the Slayter lawn, which is uniformly saturated green (it needs mow bands and less saturation).
-- **Fireflies:** the yellow-green sparkles in noon shots don't come from world code (there are no particles in ground, terrain or streets). Gate them to dusk and night wherever they are emitted (game fx or env).
+- **Vex comparison:** the owner still has to choose between `vex` 1.5 (the default) and 2. The comparison poses are `cmp-stadium-low`, `cmp-slayter-below`, `cmp-hill-air` and `cmp-towerdr-down` (the downhill view from Tower Dr), all in `tools/alt-world-poses.json`. Mackey sits only 3 to 5 m above Northwestern, so the grade toward Mackey and Lambert can't read strongly at any vex.
+- **Done in round 2 (see above):** shadow fill, the Wooden Dr mound, pad-face triage, lamp gating, the Tower Dr vex pose.
+- **Context's:** the Slayter lawn colour and mow bands (grass blocks in `ground.js`), the sunlit leaf specks, and grass blades drawing through the `mall` footpath (seen in the shadow-fill A/B).
+- **Still open:** a slight green tint where the Wooden Dr cycleway meets the Mackey plaza bank (the steep-face rule), and the `union` shot pose now stands against a wall.
 
 ## Assets
 

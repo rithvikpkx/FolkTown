@@ -14,6 +14,7 @@ import { BoxGeometry, CanvasTexture, Color, ConeGeometry, MeshBasicMaterial, Cyl
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { Bucket, cap, offset, ring } from '../facades.js';
 import { TOD } from '../env/sky.js';
+import { unionInterior, clipBuckets, clipHalf, swingProxy, CARVE, CARVE_LOW } from './lib/union-interior.js';
 
 const BASE = import.meta.env.BASE_URL + 'campus/hotspots/union/';
 const FAR = 230, EAVE = 8.2, RIDGE = 13.2, DEP = 5.2, OH = 0.4, SLOPE = (RIDGE - EAVE + 0.3) / (DEP + OH);
@@ -349,6 +350,10 @@ export async function build(G, zone) {
   FEAT.tower(); FEAT.frontispiece(); FEAT.hedge(); FEAT.westPavilion(); FEAT.court(); FEAT.roofStuff(); FEAT.porte();
   FEAT.porch(); FEAT.gables(); FEAT.grounds(); FEAT.farMasses();
 
+  // PMU interior (interiors phase): open the tower, the lounges and the basement in the exterior buckets (not the far stand-ins, not the swung door leaves)
+  const KEEP = new Set(['door', 'lead', 'glass_sw', 'steel_sw']);
+  clipBuckets(buckets, [...CARVE, ...CARVE_LOW], (k) => k.startsWith('far') || KEEP.has(k));
+  const I = unionInterior();
   // ----- assemble -----
   let tris = 0, trisFar = 0, trisRoot = 0; const byBucket = {}, siteMeshes = [];
   for (const [k, b] of buckets) {
@@ -371,20 +376,34 @@ export async function build(G, zone) {
     const med = T.footprintBaseY([[x0, z0], [x1, z0], [x1, z1], [x0, z1]]), hc = new Map();
     const dy = (x, z) => { const X = Math.round(x * 2), Z = Math.round(z * 2), k = X * 100003 + Z; let v = hc.get(k); if (v === undefined) { v = Math.max(-1.5, Math.min(1.5, T.heightAt(X / 2, Z / 2) - med)); hc.set(k, v); } return v; };
     if (isFinite(med)) for (const m of siteMeshes.concat(FEAT.site)) { const p = m.geometry.attributes.position; for (let i = 0; i < p.count; i++) p.setY(i, p.getY(i) + dy(p.getX(i), p.getZ(i))); p.needsUpdate = true; m.geometry.computeBoundingBox(); m.geometry.computeBoundingSphere(); }
+    // PMU interior: sink the ground under the Atlas basement (floor -2.8) so the terrain does not run through it; 0.6 m below the floor
+    //   for slack in the loader's later median, blend kept inside the building footprint. The rectangles reach one 2 m terrain cell past
+    //   the basement walls (west wall moved to x 204 so the cell edge at 202..204 stays inside the 201.2 wall), else the cell ramps up through the floor
+    if (isFinite(med) && T.flattenPoly) for (const [x0, z0, x1, z1] of [[203, 263.6, 246.4, 298.4], [244, 283.6, 258.4, 298.4]]) T.flattenPoly([[x0, z0], [x1, z0], [x1, z1], [x0, z1]], med - 3.4, 0.5);
   }
   const group = new Group(); group.name = 'union'; group.add(root); group.userData.stats = { tris: Math.round(tris), trisFar: Math.round(trisFar), trisRoot: Math.round(trisRoot), farTotal: Math.round(trisRoot + trisFar), byBucket, coverage };
   if (typeof window !== 'undefined') window.__unionTris = group.userData.stats;
   const solids = [
-    FPS.map((p) => [p[0], p[1]]), [[244.9, 301.5], [257.0, 301.5], [257.0, 307.2], [244.9, 307.2]], // PMU + entrance steps and lamp pedestals
+    // PMU (north of the interior); then the entrance top landing (was a full-height prism over the whole flight, which shut the open front door:
+    //   the flight, piers and plinths are now step-height boxes from union-interior.js, so this slot is just the landing, kept to hold indices 2..8)
+    clipHalf(FPS, 0, 1, 265), { poly: [[246.8, 302.4], [255.1, 302.4], [255.1, 304.0], [246.8, 304.0]], baseY: -1, topY: 1.0, surface: 'stone' },
     CLUB.map((p) => [p[0], p[1]]),
     ...PIERS.map(([x, z]) => [[x - 0.05, z - 0.05], [x + PS + 0.05, z - 0.05], [x + PS + 0.05, z + PS + 0.05], [x - 0.05, z + PS + 0.05]]), // porte-cochere piers
     [[309.15, 250.9], [309.8, 250.9], [309.8, 264.1], [309.15, 264.1]], // Grant St planter wall
     [[243.2, 316.4], [260.8, 316.4], [260.8, 320.6], [243.2, 320.6]], // PURDUE hedge
+    // (indices 0..8 above are referenced by collision-fixes.json) the PMU block either side of the interior strip x 201.2..259, z 265..301.6;
+    //   inside it the interior's own walls, slabs and masses (union-interior.js) stand in for the footprint solid
+    clipHalf(clipHalf(FPS, 0, -1, -265), 1, 0, 201.2), clipHalf(clipHalf(FPS, 0, -1, -265), -1, 0, -259),
+    ...I.solids,
   ];
+  for (const l of I.lights) root.add(l); // lifted with root (the loader lifts this sprawling module per direct child)
   // roof albedo hook (v6-roofs-ground): setRoofAlbedo({ slate, flat }, { slateRepeat, flatRepeat }) swaps the slate / membrane maps for Google-derived roof textures; also honours G.roofAlbedo at build time
   const setRoofAlbedo = (maps = {}, rep = {}) => { for (const [k, m] of [['slate', M.slate], ['flat', M.flat]]) if (maps[k]) { const t = maps[k]; t.wrapS = t.wrapT = RepeatWrapping; t.repeat.set(rep[k + 'Repeat'] ?? 1, rep[k + 'Repeat'] ?? 1); t.colorSpace = SRGBColorSpace; m.map = t; m.color.set(0xffffff); m.needsUpdate = true; } };
   if (G && G.roofAlbedo) setRoofAlbedo(G.roofAlbedo, G.roofAlbedo);
-  return { id: 'union', group, solids, update: upd, setRoofAlbedo, stats: group.userData.stats, view: VIEW, clear: FEAT.clear };
+  return {
+    id: 'union', group, solids, boxes: I.boxes, interiorBoxes: I.interiorBoxes, lights: I.lights, navOpen: I.navOpen, interior: I.interior,
+    update: (t) => { upd(t); I.update(); }, setRoofAlbedo, stats: group.userData.stats, view: VIEW, clear: FEAT.clear,
+  };
 }
 // fast-travel view (alt/dorms-north): on the south lawn below the PURDUE hedge, looking north at the entrance tower (yaw 0 = -z)
 const VIEW = { x: 251, z: 342, yaw: 0 };
@@ -559,18 +578,21 @@ function featureBuilders(K) {
       const D = opening(xc - RW[3], xc + RW[3], 1.0, ySp, RR[3], 'ell', RZ[3], 0.36, 4, 1, { door: true, noSill: true }), zb = D.zb, dk = [0.11, 0.13, 0.15], LD = K.bk('lead', new MeshStandardMaterial({ color: 0x8f8b82, roughness: 0.5, metalness: 0.35 }));
       for (let i = 0; i < 4; i++) { // panelled leaves: raised lower and top panels, a small round-headed gridded light, bronze pulls
         const a = xc - RW[3] + i * 0.975, l0 = a + 0.2, l1 = a + 0.775, lc = (l0 + l1) / 2;
-        box(DR, a + 0.02, 1.0, zb, a + 0.955, 3.35, zb + 0.06); box(DR, a + 0.13, 1.18, zb + 0.06, a + 0.845, 1.95, zb + 0.09); box(DR, a + 0.13, 3.12, zb + 0.06, a + 0.845, 3.26, zb + 0.09);
-        box(DR, l0 - 0.05, 2.0, zb + 0.06, l1 + 0.05, 2.07, zb + 0.1); fz(GL, l0, 2.07, l1, 2.85, zb + 0.065, dk);
-        for (let k = 0; k < 6; k++) { const t0 = Math.PI - (k * Math.PI) / 6, t1 = Math.PI - ((k + 1) * Math.PI) / 6; tri(GL, [lc + 0.2875 * Math.cos(t0), 2.85 + 0.17 * Math.sin(t0), zb + 0.065], [lc, 2.85, zb + 0.065], [lc + 0.2875 * Math.cos(t1), 2.85 + 0.17 * Math.sin(t1), zb + 0.065], dk); }
+        // PMU interior: the middle pair stands open, swung in on their outer hinges (own glass / steel buckets, kept out of the interior carve)
+        const sw = i === 1 || i === 2, pr = (B) => (sw ? swingProxy(B, i === 1 ? a : a + 0.975, zb, i === 1 ? 1 : -1) : B);
+        const dr = pr(DR), ld = pr(LD), gl = sw ? pr(K.bk('glass_sw', GL.mat, true)) : GL, st = sw ? pr(K.bk('steel_sw', ST.mat)) : ST;
+        box(dr, a + 0.02, 1.0, zb, a + 0.955, 3.35, zb + 0.06); box(dr, a + 0.13, 1.18, zb + 0.06, a + 0.845, 1.95, zb + 0.09); box(dr, a + 0.13, 3.12, zb + 0.06, a + 0.845, 3.26, zb + 0.09);
+        box(dr, l0 - 0.05, 2.0, zb + 0.06, l1 + 0.05, 2.07, zb + 0.1); fz(gl, l0, 2.07, l1, 2.85, zb + 0.065, dk);
+        for (let k = 0; k < 6; k++) { const t0 = Math.PI - (k * Math.PI) / 6, t1 = Math.PI - ((k + 1) * Math.PI) / 6; tri(gl, [lc + 0.2875 * Math.cos(t0), 2.85 + 0.17 * Math.sin(t0), zb + 0.065], [lc, 2.85, zb + 0.065], [lc + 0.2875 * Math.cos(t1), 2.85 + 0.17 * Math.sin(t1), zb + 0.065], dk); }
         // leaded glass lites (photo 03, owner review 3 Dec): a grid of small leaded panes, 4 across and 5 high under the round head, in light weathered-lead cames that
         //   read against the dark glass from the lawn, a second came following the head, and a raised moulding of the leaf's paint round the light
         { const yTop = (x, k = 0) => 2.85 + (0.17 - k) * Math.sqrt(Math.max(0, 1 - ((x - lc) / (0.2875 - k)) ** 2)), z = zb + 0.075;
-          for (let c = 1; c < 4; c++) { const x = l0 + ((l1 - l0) * c) / 4; fbar(LD, x, 2.07, x, yTop(x) - 0.01, z, 0.022); }
-          for (let r = 1; r < 5; r++) { const y = 2.07 + (0.78 * r) / 5; fbar(LD, l0, y, l1, y, z, 0.022); }
-          for (let i = 0; i < 10; i++) { const xa = lc - 0.2 + (0.4 * i) / 10, xb = lc - 0.2 + (0.4 * (i + 1)) / 10; fbar(LD, xa, yTop(xa, 0.085) - 0.0, xb, yTop(xb, 0.085), z, 0.018); }
-          box(DR, l0 - 0.045, 2.03, zb + 0.06, l0, 2.85, zb + 0.105); box(DR, l1, 2.03, zb + 0.06, l1 + 0.045, 2.85, zb + 0.105); box(DR, l0 - 0.045, 2.03, zb + 0.06, l1 + 0.045, 2.07, zb + 0.105);
-          for (let i = 0; i < 10; i++) { const xa = l0 + ((l1 - l0) * i) / 10, xb = l0 + ((l1 - l0) * (i + 1)) / 10; fbar(DR, xa, yTop(xa) + 0.02, xb, yTop(xb) + 0.02, zb + 0.085, 0.045); } }
-        box(ST, a + (i % 2 ? 0.08 : 0.83), 1.7, zb + 0.06, a + (i % 2 ? 0.13 : 0.88), 2.2, zb + 0.13);
+          for (let c = 1; c < 4; c++) { const x = l0 + ((l1 - l0) * c) / 4; fbar(ld, x, 2.07, x, yTop(x) - 0.01, z, 0.022); }
+          for (let r = 1; r < 5; r++) { const y = 2.07 + (0.78 * r) / 5; fbar(ld, l0, y, l1, y, z, 0.022); }
+          for (let i = 0; i < 10; i++) { const xa = lc - 0.2 + (0.4 * i) / 10, xb = lc - 0.2 + (0.4 * (i + 1)) / 10; fbar(ld, xa, yTop(xa, 0.085) - 0.0, xb, yTop(xb, 0.085), z, 0.018); }
+          box(dr, l0 - 0.045, 2.03, zb + 0.06, l0, 2.85, zb + 0.105); box(dr, l1, 2.03, zb + 0.06, l1 + 0.045, 2.85, zb + 0.105); box(dr, l0 - 0.045, 2.03, zb + 0.06, l1 + 0.045, 2.07, zb + 0.105);
+          for (let i = 0; i < 10; i++) { const xa = l0 + ((l1 - l0) * i) / 10, xb = l0 + ((l1 - l0) * (i + 1)) / 10; fbar(dr, xa, yTop(xa) + 0.02, xb, yTop(xb) + 0.02, zb + 0.085, 0.045); } }
+        box(st, a + (i % 2 ? 0.08 : 0.83), 1.7, zb + 0.06, a + (i % 2 ? 0.13 : 0.88), 2.2, zb + 0.13);
       }
       box(CS, xc - RW[3], 3.35, zb, xc + RW[3], 3.45, zb + 0.12); // transom
       { // fan tracery in the tympanum: glazing, outer ring, two concentric rings, radial bars, vertical mullions

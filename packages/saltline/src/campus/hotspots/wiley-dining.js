@@ -17,6 +17,7 @@ import { std, tex, inPoly, rng } from './lib/common.js';
 import { kit, pbr, farTex, simplify } from './lib/g5-farwest-kit.js';
 import { siteMats, POFF, bikeRow, car, canvasTex } from './lib/alt-dorms-north-kit.js';
 import { clipX, rectRing } from './lib/alt-dorms-north-hall.js';
+import { wileyInterior } from './lib/wiley-interior.js';
 
 export const ID = 'wiley-dining';
 const VIEW = { x: -637, z: -137.5, yaw: -Math.PI / 2 };
@@ -37,6 +38,7 @@ export async function build(G = {}) {
   const T = G?.terrain && typeof G.terrain.heightAt === 'function' && !G.terrain.flat ? G.terrain : null;
   const baseY = T ? T.liftBase('alt-dn-wdc', PAD) : 0;
   if (T) T.flattenPoly(PAD, baseY, 4);
+  const WI = wileyInterior(baseY); // the ground-floor interior (colliders now, meshes lazily)
   const yAt = (x, z) => (T ? T.heightAt(x, z) - baseY : 0);
   const site = siteMats(); delete site.shrub;
   const pv = tex('walk/pavers-albedo.jpg');
@@ -81,7 +83,7 @@ export async function build(G = {}) {
       for (const [h0, h1] of [...cut, [f.L, f.L]]) { if (h0 - s > 0.05) K.blk(B.stone, f, s, b0, h0, b1, 0, o); s = Math.max(s, h1); }
     }
     for (const [s0, s1, wy0, wy1, o] of wins) K.win(f, s0, wy0, s1, wy1, { ...winO, rows: [wy1 - 0.62], sill: { buf: B.stone, h: 0.12, o: 0.08, ext: 0.06 }, ...(o || {}) });
-    for (const [s0, s1, y1] of doors) door(f, s0, s1, y1);
+    for (const [s0, s1, y1, open] of doors) door(f, s0, s1, y1, open);
     for (const [s0, s1, p0, p1] of panels) { // limestone frame proud of the brick, brick field inside (photo: east block)
       const t = 0.22; K.blk(B.stone, f, s0, p0, s1, p0 + t, 0, 0.07); K.blk(B.stone, f, s0, p1 - t, s1, p1, 0, 0.07);
       K.blk(B.stone, f, s0, p0 + t, s0 + t, p1 - t, 0, 0.07); K.blk(B.stone, f, s1 - t, p0 + t, s1, p1 - t, 0, 0.07);
@@ -89,10 +91,29 @@ export async function build(G = {}) {
     K.quad(far, f, 0, y0, f.L, top, 0, 1 / 3.64, 1 / EAVE);
   };
   // bronze double doors with sidelights and a transom in a stone surround (photo: west door sections)
-  const door = (f, s0, s1, y1) => {
+  // open: the two leaves stand swung 90 degrees out against the reveals (the interior, lib/wiley-interior.js, is behind them)
+  const leafSolids = [];
+  const door = (f, s0, s1, y1, open = false) => {
     const w = s1 - s0, c = (s0 + s1) / 2, yt = y1 - 0.7;
-    K.curtain(f, s0, 0.02, s1, y1, { dep: 0.3, xs: w > 2.6 ? [s0, c - 0.95, c, c + 0.95, s1] : [s0, c, s1], rows: [yt], mbuf: B.bronze, mw: 0.09, md: 0.1, reveal: B.stone, blinds: 0, tint: [0.14, 0.17, 0.18] });
-    for (const sd of [-0.48, 0.48]) K.blk(B.steel, f, c + sd - 0.02, 0.95, c + sd + 0.02, 1.05, -0.3, -0.16);
+    if (!open) {
+      K.curtain(f, s0, 0.02, s1, y1, { dep: 0.3, xs: w > 2.6 ? [s0, c - 0.95, c, c + 0.95, s1] : [s0, c, s1], rows: [yt], mbuf: B.bronze, mw: 0.09, md: 0.1, reveal: B.stone, blinds: 0, tint: [0.14, 0.17, 0.18] });
+      for (const sd of [-0.48, 0.48]) K.blk(B.steel, f, c + sd - 0.02, 0.95, c + sd + 0.02, 1.05, -0.3, -0.16);
+    } else {
+      const P = f.P, dep = 0.3;
+      K.curtain(f, s0, yt, s1, y1, { dep, xs: [s0, c, s1], rows: [], mbuf: B.bronze, mw: 0.09, md: 0.1, reveal: B.stone, blinds: 0, tint: [0.14, 0.17, 0.18] });
+      B.stone.q(P(s0, 0.02, 0), P(s0, 0.02, -dep), P(s0, yt, -dep), P(s0, yt, 0), 1, 1); B.stone.q(P(s1, 0.02, -dep), P(s1, 0.02, 0), P(s1, yt, 0), P(s1, yt, -dep), 1, 1);
+      K.blk(B.stone, f, s0, 0, s1, 0.1, -dep, 0.05); // threshold up to the lobby floor
+      for (const [a, b] of [[s0 + 0.05, s0 + 0.1], [s1 - 0.1, s1 - 0.05]]) { // bronze leaf: stiles, rails, glass in the plane s = const
+        const o0 = -0.25, o1 = 0.95, sm = (a + b) / 2, col = K.gcol([0.14, 0.17, 0.18]);
+        K.blk(B.bronze, f, a, 0.02, b, yt, o0, o0 + 0.1); K.blk(B.bronze, f, a, 0.02, b, yt, o1 - 0.1, o1);
+        K.blk(B.bronze, f, a, 0.02, b, 0.3, o0 + 0.1, o1 - 0.1); K.blk(B.bronze, f, a, yt - 0.12, b, yt, o0 + 0.1, o1 - 0.1);
+        K.blk(B.steel, f, a - 0.04, 0.95, b + 0.04, 1.05, o1 - 0.2, o1 - 0.16);
+        B.glass.q(P(sm, 0.3, o0 + 0.1), P(sm, 0.3, o1 - 0.1), P(sm, yt - 0.12, o1 - 0.1), P(sm, yt - 0.12, o0 + 0.1), 1, 1, undefined, col);
+        B.glass.q(P(sm, 0.3, o1 - 0.1), P(sm, 0.3, o0 + 0.1), P(sm, yt - 0.12, o0 + 0.1), P(sm, yt - 0.12, o1 - 0.1), 1, 1, undefined, col);
+        const q = [P(a - 0.02, 0, o0), P(b + 0.02, 0, o0), P(b + 0.02, 0, o1), P(a - 0.02, 0, o1)].map((p) => [p[0], p[2]]);
+        leafSolids.push({ poly: q, baseY: baseY, topY: baseY + yt, surface: 'metal', noNav: true });
+      }
+    }
     K.blk(B.stone, f, s0 - 0.25, y1, s1 + 0.25, y1 + 0.3, 0, 0.08);
     for (const s of [s0 - 0.25, s1]) K.blk(B.stone, f, s, 0, s + 0.25, y1, 0, 0.06);
     const a = f.P(s0 - 0.6, 0, 0), b = f.P(s1 + 0.6, 0, 1.6); // landing slab
@@ -219,7 +240,7 @@ export async function build(G = {}) {
   }
   for (const [zA, zB, sd] of [[-150.1, -146.36, -1], [-128.66, -124.9, 1]]) { // door sections
     const zo = sd < 0 ? zA : zB, f = faceAt([-602.7, zA], [-602.7, zB], [-1, 0]);
-    brickFace(f, 6.1, { doors: [[f.L / 2 - 1.25, f.L / 2 + 1.25, 3.25]], bands: [[3.55, 3.8, 0.07], [4.6, 4.72, 0.04]], frieze: 0.55 });
+    brickFace(f, 6.1, { doors: [[f.L / 2 - 1.25, f.L / 2 + 1.25, 3.25, true]], bands: [[3.55, 3.8, 0.07], [4.6, 4.72, 0.04]], frieze: 0.55 });
     const g = faceAt([-602.7, zo], [-598.9, zo], [0, sd]); brickFace(g, 6.1, { bands: [[3.55, 3.8, 0.07], [4.6, 4.72, 0.04]], frieze: 0.55 });
     K.flatRoof(rectRing(-602.7, zA, HX0, zB), 5.7, { ph: 0.4, t: 0.3 });
     // quoin bump at the outer corner (GIS): a brick pier with a stone cap
@@ -382,7 +403,10 @@ export async function build(G = {}) {
     pump.onBeforeRender = (r, sc, camera) => tg.update(camera); group.add(pump);
   }
   const S = (poly, top, surface = 'brick') => ({ poly, baseY: baseY - 1.5, topY: baseY + top, surface });
-  const solids = [S(rectRing(HX0, HZ0, HX1, HZ1), RTOP), S(rectRing(...NB), 11.9), S(rectRing(...SBY), 11.9), S(rectRing(-598.9, -155.7, HX0, -150.1), 5.0), S(rectRing(-598.9, -124.9, HX0, -120.9), 5.0),
-    S(rectRing(-602.7, -150.1, HX0, -124.9), WRIDGE), S([[bowX(-146.36), -146.36], [-605.84, -137.5], [bowX(-128.66), -128.66], [-602.7, -128.66], [-602.7, -146.36]], 5.85, 'concrete'), S(E1, E1T), S(E2, E2T)];
-  return { id: ID, group, solids, boxes, terrainAware: true, view: VIEW, clear: [circ(P0, PR + 0.6, 16), bedW, LOT], update() {}, stats: { ...res.stats, trees: trees.length, baseY: +baseY.toFixed(2) } };
+  const S2 = (poly, y0, top, surface = 'brick') => ({ poly, baseY: baseY + y0, topY: baseY + top, surface }); // above the interior (its own walls below)
+  const solids = [S2(rectRing(HX0, HZ0, HX1, HZ1), 5.3, RTOP), S(rectRing(...NB), 11.9), S(rectRing(...SBY), 11.9), S(rectRing(-598.9, -155.7, HX0, -150.1), 5.0), S(rectRing(-598.9, -124.9, HX0, -120.9), 5.0),
+    S2(rectRing(-602.7, -150.1, HX0, -124.9), 4.4, WRIDGE), S2([[bowX(-146.36), -146.36], [-605.84, -137.5], [bowX(-128.66), -128.66], [-602.7, -128.66], [-602.7, -146.36]], 4.4, 5.85, 'concrete'), S(E1, E1T), S(E2, E2T),
+    ...leafSolids, ...WI.solids];
+  boxes.push(...WI.boxes);
+  return { id: ID, group, solids, boxes, terrainAware: true, view: VIEW, clear: [circ(P0, PR + 0.6, 16), bedW, LOT], navOpen: WI.navOpen, interiorBoxes: WI.interiorBoxes, lights: WI.lights, interior: WI.interior, update() { WI.update(); }, stats: { ...res.stats, trees: trees.length, baseY: +baseY.toFixed(2) } };
 }

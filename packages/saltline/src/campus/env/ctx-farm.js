@@ -2,7 +2,9 @@
 // crops for the default late-summer season. Corn is a 2.3 m canopy with a stalk wall along the field edge, soybeans a
 // 0.7 m canopy; rows run along the field's longest edge (0.76 m apart, Indiana practice) and fade to an average colour with
 // distance. Tops are the field polygon (inset 2 m) triangulated and subdivided to <= 8 m edges so they follow the terrain;
-// triangles over roads, paths, buildings, parking or a hero hotspot are dropped. Merged per 1 km chunk (two draws each:
+// triangles over roads, paths, buildings, parking, a hole or a hero hotspot, and strips narrower than about 12 m (a field
+// tip, a sliver beside a road) are dropped, and every canopy edge left open gets a stalk wall down to the ground, so no
+// canopy floats. Merged per 1 km chunk (two draws each:
 // canopy, edge walls), static, no per-frame work. Winter shows the bare earth underneath (no layer). ?farm=0 turns it off.
 import { BufferGeometry, Color, DoubleSide, FrontSide, Float32BufferAttribute, Group, Mesh, MeshStandardMaterial, ShapeUtils, Vector2 } from 'three';
 import { SEASON } from './season.js';
@@ -33,6 +35,35 @@ function inset(r, d) {
   return out;
 }
 const inside = (x, z, r) => { let c = false; for (let i = 0, j = r.length - 1; i < r.length; j = i++) { const a = r[i], b = r[j]; if ((a[1] > z) !== (b[1] > z) && x < ((b[0] - a[0]) * (z - a[1])) / (b[1] - a[1]) + a[0]) c = !c; } return c; };
+
+const MC = 2, MO = 3; // field mask: 2 m cells, opened by 3 cells (crop strips narrower than about 12 m are dropped)
+/** rings (even-odd: field, then holes) rasterised on MC cells minus blocked(x, z), opened by MO cells; returns (x, z) => bool */
+function fieldMask(rings, blocked) {
+  let x0 = 1e9, x1 = -1e9, z0 = 1e9, z1 = -1e9;
+  for (const [x, z] of rings[0]) { x0 = Math.min(x0, x); x1 = Math.max(x1, x); z0 = Math.min(z0, z); z1 = Math.max(z1, z); }
+  const pad = MC * (MO + 1); x0 -= pad; z0 -= pad;
+  const nx = Math.ceil((x1 + pad - x0) / MC), nz = Math.ceil((z1 + pad - z0) / MC), m = new Uint8Array(nx * nz), t = new Uint8Array(nx * nz);
+  const xs = [];
+  for (let j = 0; j < nz; j++) { // scanline fill through the cell centres
+    const zc = z0 + (j + 0.5) * MC; xs.length = 0;
+    for (const r of rings) for (let i = 0, k = r.length - 1; i < r.length; k = i++) { const a = r[i], b = r[k]; if ((a[1] > zc) !== (b[1] > zc)) xs.push(a[0] + ((zc - a[1]) * (b[0] - a[0])) / (b[1] - a[1])); }
+    xs.sort((p, q) => p - q);
+    for (let s = 0; s + 1 < xs.length; s += 2) {
+      for (let i = Math.max(0, Math.ceil((xs[s] - x0) / MC - 0.5)); i < nx && x0 + (i + 0.5) * MC <= xs[s + 1]; i++) if (!blocked(x0 + (i + 0.5) * MC, zc)) m[j * nx + i] = 1;
+    }
+  }
+  // separable square min (erode) then max (dilate) filters
+  const pass = (src, dst, horiz, op) => {
+    for (let j = 0; j < nz; j++) for (let i = 0; i < nx; i++) {
+      let v = op; for (let d = -MO; d <= MO; d++) { const ii = horiz ? i + d : i, jj = horiz ? j : j + d; const s = ii < 0 || jj < 0 || ii >= nx || jj >= nz ? 0 : src[jj * nx + ii]; v = op ? v & s : v | s; }
+      dst[j * nx + i] = v;
+    }
+  };
+  pass(m, t, true, 1); const e = new Uint8Array(nx * nz); pass(t, e, false, 1);
+  pass(e, t, true, 0); const o = new Uint8Array(nx * nz); pass(t, o, false, 0);
+  for (let k = 0; k < o.length; k++) o[k] &= m[k];
+  return (x, z) => { const i = Math.floor((x - x0) / MC), j = Math.floor((z - z0) / MC); return i >= 0 && j >= 0 && i < nx && j < nz && o[j * nx + i] === 1; };
+}
 
 function material(kind) {
   const m = new MeshStandardMaterial({ color: 0xffffff, vertexColors: true, roughness: 0.92, metalness: 0, side: kind === 'wall' ? DoubleSide : FrontSide });
@@ -114,10 +145,32 @@ export function buildFarms(zone, opts = {}) {
     for (let i = 0; i < r2.length; i++) { const p = r2[i], q = r2[(i + 1) % r2.length], l = Math.hypot(q[0] - p[0], q[1] - p[1]); if (l > best) { best = l; dx = (q[0] - p[0]) / l; dz = (q[1] - p[1]) / l; } }
     const C = chunk(cx, cz), pc = pal[crop], tint = new Color(pc[0]).lerp(new Color(pc[1]), hash(cx + 3, cz) * 0.35), wc = new Color(pc[2]);
     let tri; try { tri = ShapeUtils.triangulateShape(r2.map(([x, z]) => new Vector2(x, z)), []); } catch { continue; }
+    // where the crop may stand: the inset field minus its holes (grown by the inset) and the blockers, on a 2 m grid, then
+    // opened (eroded and dilated by MO cells) so a narrow tip or a sliver between the field edge and a road is left as bare
+    // earth instead of a 2.3 m slab standing out of the grass
+    const holes = (a.holes || []).filter((r) => r.length > 2).map((r) => { const g1 = inset(r, INSET), g2 = inset(r, -INSET); return Math.abs(area(g1)) > Math.abs(area(g2)) ? g1 : g2; });
+    const open = fieldMask([r2, ...holes], blocked);
+    const keep = (x, z) => open(x, z) && !blocked(x, z);
     let n = 0;
-    const emit = (a_, b_, c_) => {
+    const wall = (p, q) => { // stalk wall under a canopy edge, ground to the canopy top (same corners, so it meets the canopy exactly)
+      const L = Math.hypot(q[0] - p[0], q[1] - p[1]); if (L < 0.05) return;
+      const u0 = hash(p[0] + q[0], p[1] + q[1]) * 50, u1 = u0 + L, g0 = H(p[0], p[1]), g1 = H(q[0], q[1]);
+      const Q = [[p[0], g0 - 0.3, p[1], u0, 0], [q[0], g1 - 0.3, q[1], u1, 0], [q[0], g1 + Hc, q[1], u1, 1], [p[0], g0 + Hc, p[1], u0, 1]];
+      for (const id of [0, 1, 2, 0, 2, 3]) { const [x, y, z, uu, v] = Q[id]; C.wall.p.push(x, y, z); C.wall.c.push(wc.r, wc.g, wc.b); C.wall.r.push(uu, v, Hc, h); }
+    };
+    const emit = (a_, b_, c_, e0, e1, e2) => {
       const mx = (a_[0] + b_[0] + c_[0]) / 3, mz = (a_[1] + b_[1] + c_[1]) / 3;
-      if (blocked(mx, mz)) return;
+      if (!keep(mx, mz)) return;
+      // walls on every canopy edge that is the field edge or borders ground left bare (a blocker, a hole, an opened-off tip):
+      // the test point is 0.75 m outside the edge, on the side away from this triangle
+      for (const [p, q, e] of [[a_, b_, e0], [b_, c_, e1], [c_, a_, e2]]) {
+        if (!e) {
+          const ex = q[0] - p[0], ez = q[1] - p[1], L = Math.hypot(ex, ez) || 1, ox = (p[0] + q[0]) / 2, oz = (p[1] + q[1]) / 2;
+          let nx = -ez / L, nz = ex / L; if (nx * (ox - mx) + nz * (oz - mz) < 0) { nx = -nx; nz = -nz; }
+          if (keep(ox + nx * 0.75, oz + nz * 0.75)) continue;
+        }
+        wall(p, q);
+      }
       // counter-clockwise seen from +y (front face up)
       const cr = (b_[0] - a_[0]) * (c_[1] - a_[1]) - (b_[1] - a_[1]) * (c_[0] - a_[0]), V = cr < 0 ? [a_, b_, c_] : [a_, c_, b_];
       for (const [x, z] of V) {
@@ -126,28 +179,17 @@ export function buildFarms(zone, opts = {}) {
       }
       n++;
     };
-    const sub = (a_, b_, c_, d) => {
+    // e0..e2: edge a-b, b-c, c-a lies on the field ring (halves of a split edge keep the flag, new inner edges are not)
+    const sub = (a_, b_, c_, d, e0, e1, e2) => {
       const l0 = (a_[0] - b_[0]) ** 2 + (a_[1] - b_[1]) ** 2, l1 = (b_[0] - c_[0]) ** 2 + (b_[1] - c_[1]) ** 2, l2 = (c_[0] - a_[0]) ** 2 + (c_[1] - a_[1]) ** 2, L = Math.max(l0, l1, l2);
-      if (L <= EDGE * EDGE || d > 18) return emit(a_, b_, c_);
-      if (L === l0) { const m = [(a_[0] + b_[0]) / 2, (a_[1] + b_[1]) / 2]; sub(a_, m, c_, d + 1); sub(m, b_, c_, d + 1); }
-      else if (L === l1) { const m = [(b_[0] + c_[0]) / 2, (b_[1] + c_[1]) / 2]; sub(a_, b_, m, d + 1); sub(a_, m, c_, d + 1); }
-      else { const m = [(c_[0] + a_[0]) / 2, (c_[1] + a_[1]) / 2]; sub(a_, b_, m, d + 1); sub(m, b_, c_, d + 1); }
+      if (L <= EDGE * EDGE || d > 18) return emit(a_, b_, c_, e0, e1, e2);
+      if (L === l0) { const m = [(a_[0] + b_[0]) / 2, (a_[1] + b_[1]) / 2]; sub(a_, m, c_, d + 1, e0, false, e2); sub(m, b_, c_, d + 1, e0, e1, false); }
+      else if (L === l1) { const m = [(b_[0] + c_[0]) / 2, (b_[1] + c_[1]) / 2]; sub(a_, b_, m, d + 1, e0, e1, false); sub(a_, m, c_, d + 1, false, e1, e2); }
+      else { const m = [(c_[0] + a_[0]) / 2, (c_[1] + a_[1]) / 2]; sub(a_, b_, m, d + 1, e0, false, e2); sub(m, b_, c_, d + 1, false, e1, e2); }
     };
-    for (const [i, j, k] of tri) sub(r2[i], r2[j], r2[k], 0);
+    const N = r2.length, ringEdge = (i, j) => { const d = (j - i + N) % N; return d === 1 || d === N - 1; };
+    for (const [i, j, k] of tri) sub(r2[i], r2[j], r2[k], 0, ringEdge(i, j), ringEdge(j, k), ringEdge(k, i));
     if (!n) continue;
-    // edge wall (stalks), split every 4 m, left out where the edge runs over a blocker
-    let u = 0;
-    for (let i = 0; i < r2.length; i++) {
-      const p = r2[i], q = r2[(i + 1) % r2.length], L = Math.hypot(q[0] - p[0], q[1] - p[1]), m = Math.max(1, Math.ceil(L / 4));
-      for (let s = 0; s < m; s++) {
-        const t0_ = s / m, t1 = (s + 1) / m, x0 = p[0] + (q[0] - p[0]) * t0_, z0 = p[1] + (q[1] - p[1]) * t0_, x1 = p[0] + (q[0] - p[0]) * t1, z1 = p[1] + (q[1] - p[1]) * t1;
-        const u0 = u + L * t0_, u1 = u + L * t1;
-        if (blocked((x0 + x1) / 2, (z0 + z1) / 2)) continue;
-        const g0 = H(x0, z0), g1 = H(x1, z1), Q = [[x0, g0 - 0.3, z0, u0, 0], [x1, g1 - 0.3, z1, u1, 0], [x1, g1 + Hc, z1, u1, 1], [x0, g0 + Hc, z0, u0, 1]];
-        for (const id of [0, 1, 2, 0, 2, 3]) { const [x, y, z, uu, v] = Q[id]; C.wall.p.push(x, y, z); C.wall.c.push(wc.r, wc.g, wc.b); C.wall.r.push(uu, v, Hc, h); }
-      }
-      u += L;
-    }
     g.stats.fields++; (g.stats.list ||= []).push([Math.round(cx), Math.round(cz), Math.round(A), crop]);
   }
   const mats = { top: material('top'), wall: material('wall') };

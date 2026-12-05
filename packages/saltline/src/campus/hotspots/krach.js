@@ -7,9 +7,11 @@
 //   curtain-wall stair hall (5 bays between light precast fins, white zig-zag stairs inside); the east block, three storeys of brick (2-storey
 //   4-light window, pairs) with the 4th floor set back 0.9 m behind a continuous white-framed window band. White louvred penthouse (LiDAR 23.7 m).
 // m: measured (OSM ring, photo pixel ratios at known widths, Street View); g: guessed.
-import { std } from './lib/common.js';
+import { std, rng } from './lib/common.js';
 import { farTex, pbr } from './lib/g5-farwest-kit.js';
 import { hallKit, pgGlass, signTex } from './lib/alt-fields-corec-halls.js';
+import { canvasTex } from './lib/g7-extras-kit.js';
+import { lazyInterior } from './lib/interior-kit.js';
 import data from './data/krach.json';
 
 const FL = [0, 5.0, 9.3, 13.6], ROOF = 17.9, TOP = 19.2; // m: floor lines (ground 5 m, then 4.3 m); m: parapet 1.3 m (stair photo brick header)
@@ -19,6 +21,16 @@ const SET = 0.9; // m: 4th-floor setback of the east block (stair photo, Windsor
 const RROOF = [...RING.slice(0, 4), [-607.1, -21.2 - SET], [-575.3, -21.2 - SET], [-575.3, -21.2], ...RING.slice(4)]; // roof/parapet ring follows the setback
 const SB = [1 / 1.9, 1 / 0.95]; // bricks085 tile = 1.9 x 0.95 m (14 courses)
 const C = [-607, -30];
+// ---- enterable lobby (team world, round 9d; refs reference/hifi-v2/interiors/krach/: Sasaki lobby + front-stair photos, 1st-floor plan)
+const FLR = 0.16, CEIL = 4.69, SCEIL = 4.25; // m: lobby floor line, lobby + mezzanine soffit, storefront zone ceiling (store glass head)
+const inMat = (m) => { m.userData.interior = true; return m; }; // render.js interior env probe
+// g: speckled cream terrazzo (photo), 4 m tile; vertical honey-oak boards 0.1 m (photo), 2 m tile; patterned ottoman fabric
+const terrTex = () => canvasTex(512, 512, (g, w, h) => { const R = rng(41); g.fillStyle = '#dcd8cf'; g.fillRect(0, 0, w, h); for (let i = 0; i < 9000; i++) { const v = R(), s = 1 + R() * 2.4; g.fillStyle = v < 0.4 ? 'rgba(96,90,82,.32)' : v < 0.75 ? 'rgba(255,255,250,.5)' : 'rgba(170,148,120,.35)'; g.fillRect(R() * w, R() * h, s, s); } });
+const oakTex = () => canvasTex(512, 512, (g, w, h) => { const R = rng(43), n = 20, bw = w / n; for (let i = 0; i < n; i++) { const k = 0.86 + R() * 0.22; g.fillStyle = `rgb(${(214 * k) | 0},${(160 * k) | 0},${(100 * k) | 0})`; g.fillRect(i * bw, 0, bw, h); for (let j = 0; j < 14; j++) { g.fillStyle = `rgba(110,64,26,${0.05 + R() * 0.09})`; g.fillRect(i * bw + R() * bw, 0, 1 + R() * 2, h); } g.fillStyle = 'rgba(50,30,12,.4)'; g.fillRect(i * bw, 0, 2, h); } });
+const poufTex = () => canvasTex(256, 256, (g, w, h) => { const pal = ['#5d6a72', '#c9c2b4', '#d08a3c', '#3f4d57']; for (let y = 0; y < 8; y++) for (let x = 0; x < 8; x++) { g.fillStyle = pal[(x * 3 + y * 5 + ((x * y) % 3)) % 4]; g.beginPath(); g.moveTo(x * 32, y * 32 + 16); g.lineTo(x * 32 + 16, y * 32); g.lineTo(x * 32 + 32, y * 32 + 16); g.lineTo(x * 32 + 16, y * 32 + 32); g.fill(); } });
+const plaqueTex = () => canvasTex(512, 320, (g, w, h) => { const R = rng(47); g.fillStyle = '#f4f3ef'; g.fillRect(0, 0, w, h); g.fillStyle = '#4a4f55'; g.font = '600 30px Helvetica, Arial, sans-serif'; g.textAlign = 'center'; g.fillText('KRACH LEADERSHIP CENTER', w / 2, 52); g.font = '400 16px Helvetica, Arial, sans-serif'; g.fillText('made possible through the generosity of', w / 2, 82); g.fillStyle = '#80868c'; for (let r = 0; r < 9; r++) for (let c = 0; c < 3; c++) g.fillRect(40 + c * 150 + R() * 14, 110 + r * 21, 90 + R() * 30, 6); }, { repeat: false });
+// materials built on first access (the lazy pass), never by the dry collider pass
+const lazyMats = (defs) => { const o = {}; for (const [k, fn] of Object.entries(defs)) Object.defineProperty(o, k, { configurable: true, enumerable: true, get() { const v = fn(); Object.defineProperty(o, k, { value: v, enumerable: true }); return v; } }); return o; };
 
 export async function build(G, zone) {
   const K = hallKit('krach', {
@@ -63,10 +75,10 @@ export async function build(G, zone) {
          for (const y of [FL[2], FL[3]]) fr(s0, y - 0.3, s1, y + 0.05, -0.3, 0.02); // mullion + floor transoms (m: photo, at the floor lines)
         for (const [a, b] of [[s0, sm - 0.26], [sm + 0.26, s1]]) for (const y of [FL[2] + 2.7, FL[3] + 2.7, FL[1] + 3.1]) K.blk(B.white, f, a, y - 0.035, b, y + 0.035, -0.3, -0.25); // thin transoms
       } });
-      store(3.6, f.L, { dI: 5.0, ends: [true, false], doors: [6.0], tex: 'lounge', back: true });
+      store(3.6, f.L, { dI: 5.0, ends: [false, false], doors: [6.0], tex: 'lounge', back: false, furn: 'none', floor: false, ceilQ: false, openDoors: true }); // team world: opens into the modelled lobby
     } else if (f === F_SW) { // m: corner photo: three window pairs over the lobby storefront under the canopy
       pairs(2.0, 17.6, 5.2, 1.1, 0.42);
-      store(0, 18.6, { dI: 6.0, ends: [false, true], doors: [9.3, 14.7], tex: 'lobby' });
+      store(0, 18.6, { dI: 6.0, ends: [false, false], doors: [9.3, 14.7], tex: 'lobby', back: false, furn: 'none', floor: false, openDoors: true }); // team world: opens into the modelled lobby
     } else if (f === F_SE) { // m: stair photo + SV 2019: 2-storey 4-light window; pairs; ground windows; 4th floor set back (drawn below)
       W(2.2, 6.6, FL[1] + 0.6, FL[3] - 0.5, { cols: 4, rows: [FL[2] - 0.15, FL[2] + 0.15, FL[1] + 3.2], fw: 0.1, fd: 0.1, dep: 0.3, blinds: 0.15, lintel: { h: 0.35, o: 0.04, ext: 0.15 } });
       for (const c of [11.4, 17.5, 23.6]) for (const fl of [1, 2]) { const [a, b] = upper(fl); W(c - 1.58, c - 0.23, a, b); W(c + 0.23, c + 1.58, a, b); }
@@ -110,7 +122,8 @@ export async function build(G, zone) {
     K.wall(B.brick, f, 0, 0, s0, TOP, [], SB[0], SB[1]); K.wall(B.brick, f, s1, 0, L, TOP, [], SB[0], SB[1]);
     K.blk(B.brick, f, s0, gy1, s1, TOP, -dep, 0, SB[0], SB[1]); cornice(f, 0, L);
     for (const s of [s0, s1]) B.white.q(f.P(s, gy0, 0), f.P(s, gy0, -dep), f.P(s, gy1, -dep), f.P(s, gy1, 0), 1, 1);
-    K.stairHall(f, s0, s1, gy0, gy1, [FL[1], FL[2], FL[3]], { dep, dI: 7.5, single: true, dS: 0.9, wS: 1.6, sa: s0 + bw * 1.05, sb: s1 - bw * 1.05,
+    // team world: the ground-floor flight is the modelled switchback below (from: 1); back + west end open into the lobby under CEIL
+    K.stairHall(f, s0, s1, gy0, gy1, [FL[1], FL[2], FL[3]], { dep, dI: 7.5, single: true, dS: 1.2, wS: 1.45, sa: s0 + bw * 1.05, sb: s1 - bw * 1.05, from: 1, backY0: CEIL, endY0: [CEIL, gy0], floor: false,
       slabs: [[s0, s0 + bw, -dep - 0.05], [s1 - bw, s1, -dep - 0.05], [s0 + bw, s1 - bw, -dep - 2.7]] });
     const xs = []; for (let i = 0; i < nb; i++) { const a = s0 + i * bw; xs.push(a + 0.2, a + 0.2 + (bw - 0.4) * 0.64); }
     for (const x of xs.slice(1).filter((_, i) => i % 2 === 0)) K.blk(B.white, f, x - 0.04, gy0, x + 0.04, gy1, -dep, -dep + 0.12); // mullion between wide + narrow light
@@ -119,6 +132,42 @@ export async function build(G, zone) {
     for (const y of [FL[1] + 0.9, FL[2] + 0.9, FL[3] + 0.9, 2.9]) K.blk(B.white, f, s0, y - 0.035, s1, y + 0.035, -dep, -dep + 0.1); // thin transoms
     for (const s of [s0 + bw * 2.5]) K.store(f, s - 1.1, s + 1.1, gy0, 2.6, { dep: dep - 0.02, dI: 1, doors: [s], floor: false, ceilQ: false, back: false, ends: [false, false], furn: false, reveal: false, frame: B.white }); // entrance pair (stair photo bay 3)
     K.quad(F.farW, f, 0, 0, L, TOP, 0, 1 / 3.05, 1 / 4.3);
+  }
+
+  // ---- enterable lobby, eager shell (team world round 9d; reference/hifi-v2/interiors/krach/lobby-notes.md, Sasaki lobby + front-stair photos):
+  //   speckled terrazzo, white tile ceiling (4.69) with the lower storefront zone (4.25) and its bulkheads, the honey-oak north wall, plaster
+  //   returns, and the cantilevered switchback in the stair hall up to the FL1 mezzanine (grey steel stringers + soffits, pale treads,
+  //   frosted-glass balustrades with a steel cap rail). Seen through the storefront, so eager; furniture and lights are the lazy plan below.
+  const OAK = inMat(std({ map: oakTex(), roughness: 0.55 }));
+  const TR = K.addMat('kTerr', inMat(std({ map: terrTex(), roughness: 0.22 }))), OKB = K.addMat('kOak', OAK), PL = K.addMat('kPlaster', inMat(std({ color: 0xe9e6e0, roughness: 0.9 })));
+  const TD = K.addMat('kTread', inMat(std({ color: 0xe4e6e6, roughness: 0.6, metalness: 0, emissive: 0x34363a }))), SG = K.addMat('kStringer', inMat(std({ color: 0x96a0a8, roughness: 0.45, metalness: 0.3, emissive: 0x14161a })));
+  const FRO = K.addMat('kFrost', inMat(std({ color: 0xc5d4dc, transparent: true, opacity: 0.55, depthWrite: false, roughness: 0.3 })));
+  const L0 = [[-642.05, -18.85], [-623.85, -18.85], [-623.85, -21.3], [-622.85, -21.23], [-607.75, -22.07], [-608.11, -28.65], [-608.1, -31.0], [-641.4, -31.0], [-642.6, -27.8], [-642.36, -24.2]]; // lobby + stair hall floor
+  const cw = { s0: 0.6, s1: F_CW.L - 0.6 }; cw.bw = (cw.s1 - cw.s0) / 5; cw.sA = cw.s0 + cw.bw; cw.sB = cw.s1 - cw.bw;
+  {
+    K.fillPoly(TR, L0, FLR, 0.25);
+    K.fillPoly(B.ceil, [[-642.4, -24.5], [-623.0, -24.5], [-623.21, -27.82], [-608.11, -28.65], [-608.1, -31], [-641.4, -31], [-642.6, -27.8]], CEIL, 0.4);
+    B.ceil.q([-623.85, SCEIL, -21.3], [-622.85, SCEIL, -21.3], [-622.85, SCEIL, -24.5], [-623.85, SCEIL, -24.5], 1, 1); // storefront zone between the SW store and the stair hall
+    K.wallQ(PL, [-642.4, -24.5], [-622.85, -24.5], SCEIL, CEIL); K.wallQ(PL, [-622.85, -21.23], [-622.85, -24.5], SCEIL, CEIL); // bulkheads
+    K.wallQ(OKB, [-641.4, -31], [-608.1, -31], FLR, CEIL, 0.5, 0.5); // oak north wall
+    K.wallQ(PL, [-608.1, -31], [-608.11, -28.65], FLR, CEIL); K.wallQ(PL, [-642.36, -24.2], [-642.6, -27.8], FLR, CEIL); K.wallQ(PL, [-642.6, -27.8], [-641.4, -31], FLR, CEIL);
+    K.quad(PL, F_W, 3.6, SCEIL, F_W.L, CEIL, -0.36); // over the west storefront
+    K.prism(PL, [[-623.85, -18.85], [-623.45, -18.85], [-623.45, -20.38], [-622.86, -20.40], [-622.86, -21.23], [-623.85, -21.3]], FLR, SCEIL, 1, 1, { top: false }); // jog pier
+    // switchback on F_CW: flight A (east-going, inner band) to a landing at the east, flight B back west along the curtain to FL1
+    const f = F_CW, P = f.P, { sA, sB } = cw;
+    const para = (buf, a, ya, b, yb, lo, hi, o) => buf.q(P(a, ya + lo, o), P(b, yb + lo, o), P(b, yb + hi, o), P(a, ya + hi, o), 1, 1);
+    const flight = (a, b, ya, yb, oL, oH, n) => {
+      const ds = (b - a) / n, dr = (yb - ya) / n;
+      for (let i = 0; i < n; i++) { const p = a + ds * i, q = p + ds, t = ya + dr * (i + 1); K.blk(TD, f, Math.min(p, q), t - dr - 0.03, Math.max(p, q), t, oL + 0.03, oH - 0.03); }
+      for (const o of [oL, oH]) { para(SG, a, ya, b, yb, -0.3, 0.15, o); para(FRO, a, ya, b, yb, 0.15, 1.05, o); K.tube(B.rail, P(a, ya + 1.08, o), P(b, yb + 1.08, o), 0.025, 6); }
+      SG.q(P(a, ya - 0.3, oL), P(b, yb - 0.3, oL), P(b, yb - 0.3, oH), P(a, ya - 0.3, oH), 1, 1); // soffit
+    };
+    const glassRail = (sa, oa, sb, ob, y) => { FRO.q(P(sa, y, oa), P(sb, y, ob), P(sb, y + 1.02, ob), P(sa, y + 1.02, oa), 1, 1); K.tube(B.rail, P(sa, y + 1.05, oa), P(sb, y + 1.05, ob), 0.025, 6); };
+    flight(3.9, 8.3, FLR, 2.6, -3.55, -2.1, 14);
+    K.blk(TD, f, 8.3, 2.54, 9.7, 2.6, -3.55, -0.97); K.blk(SG, f, 8.3, 2.3, 9.7, 2.54, -3.55, -0.97); K.quad(SG, f, 9.7, 2.3, 8.3, 2.6, -3.55); // landing
+    glassRail(9.7, -3.55, 9.7, -0.97, 2.6); glassRail(8.3, -3.55, 9.7, -3.55, 2.6); glassRail(8.3, -0.97, 9.7, -0.97, 2.6);
+    flight(8.3, 3.62, 2.6, FL[1], -2.05, -0.97, 14);
+    glassRail(sA, -3.63, sB, -3.63, FL[1]); glassRail(3.6, -2.05, 3.6, -3.6, FL[1]); glassRail(12.7, -0.95, 12.7, -3.6, FL[1]); // FL1 mezzanine edges
   }
 
   // ---- canopy wrapping the SW corner over the lobby (m: photos; thin white slab ~1.9 m deep, lettered fascia on 3rd St, hanger rods)
@@ -162,7 +211,101 @@ export async function build(G, zone) {
   for (const [x, z] of [[-640, -9.0], [-607.5, -13.0], [-578, -13.0], [-566, -33]]) K.trash(x, z);
   K.box(B.red, -614.2, 0, -14.1, -614.0, 0.9, -13.9); // red standpipe (stair photo)
   const trees = [[-628, -9.8, 'linden', 0.8], [-598, -10.5, 'linden', 0.75], [-582, -11, 'oak', 0.8], [-568, -11.5, 'linden', 0.8], [-665, -20, 'oak', 0.9], [-664, -35, 'oak', 0.9], [-617.5, -16.4, 'linden', 0.42], [-612.2, -16.6, 'linden', 0.38], [-608.6, -16.7, 'linden', 0.42], [-560, -50, 'oak'], [-590, -55, 'oak'], [-625, -58, 'linden']]; // m: stair photo: three young street trees in front of the stair hall
-  const out = K.finishH({ solids: [RING], centre: C, trees, stats: {} });
+  // ---------- lobby: colliders (module frame), nav, the lazy furniture plan ----------
+  const SOL = [], pp = (f, s, o) => { const p = f.P(s, 0, o); return [p[0], p[2]]; }, strip = (f, a, b, o0, o1) => [pp(f, a, o0), pp(f, b, o0), pp(f, b, o1), pp(f, a, o1)];
+  const sol = (poly, baseY, topY, x = {}) => SOL.push({ poly, ...(baseY === null ? {} : { baseY }), topY, ...x });
+  const IN = { noNav: true, noProxy: true }, { s0: c0, s1: c1, bw, sA, sB } = cw;
+  { // the rest of the building stays one solid mass; the lobby is open below its ceiling (proxyFrom: the far proxy still runs from the ground)
+    sol([[-641.7, -31], [-574.4, -31], [-574.4, -31.2], [-572.2, -31.2], [-572.2, -40.7], [-613.7, -40.7], [-613.7, -48.6], [-632, -48.6], [-632, -44.4], [-638.1, -44.4], [-638.1, -40.6]], null, TOP);
+    sol([[-607.71, -21.17], [-607.1, -21.2], [-574.4, -21.2], [-574.4, -31], [-608.1, -31], [-608.11, -28.65], [-607.75, -22.07]], null, TOP);
+    sol([[-642.4, -18.5], [-623.4, -18.5], [-623.4, -20.3], [-622.80, -20.33], [-623.21, -27.82], [-608.11, -28.65], [-608.1, -31], [-641.7, -31], [-642.9, -27.8]], CEIL, TOP, { proxyFrom: 0 });
+    sol(strip(F_CW, c0, c1, 0, -7.5), 9.0, TOP, { proxyFrom: 0 });
+    // storefront walls between the open doors, lintels over them, the jog pier, stair-hall fins and glass
+    for (const [f, a, b, o] of [[F_W, 0, 5, -0.35], [F_W, 7, F_W.L, -0.35], [F_NW, 10.25, F_NW.L, -0.3], [F_SW, 0, 8.3, -0.35], [F_SW, 10.3, 13.7, -0.35], [F_SW, 15.7, F_SW.L, -0.35]]) sol(strip(f, a, b, 0, o), null, CEIL);
+    for (const [f, a, b] of [[F_SW, 8.3, 10.3], [F_SW, 13.7, 15.7], [F_W, 5, 7]]) sol(strip(f, a, b, 0, -0.35), 2.6, CEIL, IN);
+    sol([[-623.85, -18.5], [-623.4, -18.5], [-623.4, -20.3], [-622.80, -20.33], [-622.86, -21.23], [-623.85, -21.3]], null, CEIL);
+    for (let i = 0; i <= 5; i++) { const s = c0 + i * bw; sol(strip(F_CW, s - 0.2, s + 0.2, 0.25, -0.95), null, ROOF); }
+    sol(strip(F_CW, c0, c1, -0.7, -0.95), null, 9.0);
+    sol(L0, -0.3, FLR, IN); // terrazzo slab (the plinth would leave the floor at ground level)
+    for (const sd of [9.3, 14.7]) sol(strip(F_SW, sd - 2.2, sd + 2.2, 0, 2.65), -0.3, FLR, { noNav: true }); // entrance aprons, flush with the lobby floor
+    // stair: FL1 slabs, flight A treads (solid to the floor), landing, flight B treads (0.45 m deep), divider, glass balustrades
+    for (const [a, b, o0] of [[c0, sA, -0.95], [sB, c1, -0.95], [sA, sB, -3.6]]) sol(strip(F_CW, a, b, o0, -7.5), 4.7, FL[1], IN);
+    const steps = (a, b, ya, yb, o0, o1, n, deep) => { const ds = (b - a) / n, dr = (yb - ya) / n; for (let i = 0; i < n; i++) { const p = a + ds * i, t = ya + dr * (i + 1); sol(strip(F_CW, Math.min(p, p + ds), Math.max(p, p + ds), o0, o1), deep ? t - 0.45 : 0, t, IN); } };
+    steps(3.9, 8.3, FLR, 2.6, -2.1, -3.55, 14, false);
+    sol(strip(F_CW, 8.3, 9.7, -0.97, -3.55), 0, 2.6, IN);
+    steps(8.3, 3.62, 2.6, FL[1], -0.97, -2.05, 14, true);
+    sol(strip(F_CW, 3.62, 8.3, -2.05, -2.1), null, FL[1] + 1.05, { noProxy: true });
+    sol(strip(F_CW, 3.9, 9.7, -3.55, -3.62), 0, 3.65, IN); sol(strip(F_CW, 9.7, 9.75, -0.97, -3.62), 2.6, 3.65, IN);
+    sol(strip(F_CW, sA, sB, -3.6, -3.66), FL[1], FL[1] + 1.05, IN); sol(strip(F_CW, sA - 0.05, sA, -2.05, -3.6), FL[1], FL[1] + 1.05, IN); sol(strip(F_CW, sB, sB + 0.05, -0.95, -3.6), FL[1], FL[1] + 1.05, IN);
+  }
+  const NAV = [[-633.1, -15.5, -633.1, -22.85, 1.8], [-627.7, -15.5, -627.7, -22.85, 1.8], [-645.6, -21.8, -638.4, -21.8, 1.8]]; // the three storefront doors
+  const IM = lazyMats({
+    stripe: () => inMat(std({ color: 0x3d4044, roughness: 0.25, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 })), charcoal: () => inMat(std({ color: 0x34373b, roughness: 0.6 })),
+    yellow: () => inMat(std({ color: 0xe8b62a, roughness: 0.55 })), tan: () => inMat(std({ color: 0xb59a78, roughness: 0.85 })), grey: () => inMat(std({ color: 0x7d8186, roughness: 0.85 })),
+    col: () => inMat(std({ color: 0x6a7178, roughness: 0.45, metalness: 0.4 })), walnut: () => inMat(std({ color: 0x5a3b26, roughness: 0.6 })), pouf: () => inMat(std({ map: poufTex(), roughness: 0.9 })),
+    white: () => inMat(std({ color: 0xf1efea, roughness: 0.4 })), plaque: () => inMat(std({ map: plaqueTex(), roughness: 0.5 })), oak: () => OAK,
+    led: () => std({ color: 0xffffff, emissive: 0xf7f9fc, emissiveIntensity: 2 }), drum: () => std({ color: 0xffe2b8, emissive: 0xffe2b8, emissiveIntensity: 1.4, roughness: 0.6 }),
+  });
+  const LC = CEIL - FLR, LS = SCEIL - FLR, lp = (s, o) => pp(F_CW, s, o); // kit y = module y - FLR
+  const plan = (I) => {
+    const rect = (x0, x1, z0, z1) => [[x0, z0], [x1, z0], [x1, z1], [x0, z1]];
+    const up = (Bf, x0, x1, z0, z1, y, uvs) => Bf.q([x0, y, z1], [x1, y, z1], [x1, y, z0], [x0, y, z0], 1, 1, uvs);
+    { const S = I.buf('stripe'); for (const [x0, x1, z0, z1] of [[-641, -608.5, -30.75, -30.55], [-641, -611, -26.6, -26.2], [-641.5, -625, -22.35, -22.0], [-634, -609, -28.55, -28.3], [-638, -629, -24.35, -24.0], [-627, -619, -27.55, -27.3]]) up(S, x0, x1, z0, z1, 0.004); } // the dark terrazzo spine stripes
+    for (const [x, z] of [[-620.2, -27.99], [-617.2, -28.15], [-614.2, -28.32], [-611.2, -28.49]]) I.column(x, z, { r: 0.3, seg: 16, y1: LC, mat: 'col' }); // grey steel columns (photo)
+    for (const [x, z] of [[-636, -24.5], [-629.5, -24.5]]) I.column(x, z, { r: 0.3, seg: 16, y1: LS, mat: 'col' });
+    // SW window lounge: yellow chairs facing in, small white tables
+    for (const x of [-641.0, -639.3, -637.4, -636.0]) I.chair(x, -20.0 + (x === -639.3 ? 0.1 : x === -636.0 ? 0.05 : 0), { yaw: 0, mat: 'yellow', legMat: 'charcoal' });
+    for (const x of [-640.15, -636.7]) I.table(x, -20, { r: 0.28, h: 0.5, chairs: 0, mat: 'white', legMat: 'charcoal' });
+    I.table(-630.4, -20.3, { r: 0.3, chairs: 0, mat: 'white', legMat: 'charcoal' }); I.chair(-631.0, -20.3, { yaw: -Math.PI / 2, mat: 'yellow', legMat: 'charcoal' }); I.chair(-629.8, -20.3, { yaw: Math.PI / 2, mat: 'yellow', legMat: 'charcoal' });
+    // box-bench run (tan / grey upholstered blocks) and patterned poufs
+    [[-639.5, -25.625], [-637.5, -25.625], [-639.5, -26.875], [-637.5, -26.875]].forEach(([x, z], i) => I.box(I.buf(i === 0 || i === 3 ? 'tan' : 'grey'), x, 0.225, z, 2.0, 0.45, 1.25));
+    I.collide(rect(-640.5, -636.5, -27.5, -25), 0, 0.45, { surface: 'wood' });
+    for (const [x, z] of [[-637.2, -23.6], [-636.3, -23.0]]) { I.column(x, z, { r: 0.32, seg: 12, y1: 0.42, mat: 'pouf' }); const T = I.buf('pouf'); for (let i = 0; i < 12; i++) { const a0 = (i / 12) * Math.PI * 2, a1 = ((i + 1) / 12) * Math.PI * 2; T.q([x, 0.42, z], [x + Math.sin(a1) * 0.32, 0.42, z + Math.cos(a1) * 0.32], [x + Math.sin(a0) * 0.32, 0.42, z + Math.cos(a0) * 0.32], [x, 0.42, z], 1, 1); } }
+    I.box(I.buf('walnut'), -639.5, 0.225, -30.2, 2.2, 0.45, 0.5); I.collide(rect(-640.6, -638.4, -30.45, -29.95), 0, 0.45, { surface: 'wood' });
+    I.loungeSeating(-627.5, -28.9, { n: 3, mat: 'grey', tableMat: 'walnut' });
+    I.table(-633.5, -28.2, { r: 0.35, chairs: 0, mat: 'white', legMat: 'charcoal' }); I.chair(-634.4, -28.2, { yaw: -Math.PI / 2, mat: 'yellow', legMat: 'charcoal' }); I.chair(-632.6, -28.2, { yaw: Math.PI / 2, mat: 'yellow', legMat: 'charcoal' });
+    // Dean's Commons (east, under the mezzanine edge): oak round tables, a long table, the banquette run with two-tops
+    const dc = { mat: 'oak', legMat: 'charcoal', chairMat: 'charcoal' };
+    for (const [x, z] of [[-618.7, -26.4], [-615.7, -26.6], [-612.7, -26.8]]) I.table(x, z, { r: 0.45, chairs: 4, ...dc });
+    I.table(-611.0, -24.6, { w: 2.4, d: 1.0, chairs: 3, ...dc });
+    I.box(I.buf('grey'), -616.2, 0.22, -30.65, 9.6, 0.44, 0.6); I.box(I.buf('grey'), -616.2, 0.67, -30.875, 9.6, 0.46, 0.15); I.collide(rect(-621, -611.4, -30.95, -30.35), 0, 0.9, { surface: 'wood' });
+    for (const x of [-619.9, -617.5, -615.1, -612.7]) { I.table(x, -29.85, { w: 0.7, d: 0.7, chairs: 0, ...dc }); I.chair(x, -29.05, { yaw: 0, mat: 'yellow', legMat: 'charcoal' }); }
+    // drum pendants over the tables and lounges
+    { const Dm = I.buf('drum'), Cd = I.buf('charcoal');
+      for (const [x, z] of [[-618.7, -26.4], [-615.7, -26.6], [-612.7, -26.8], [-611.0, -24.6], [-627.5, -28.9], [-633.5, -28.2]]) {
+        for (let i = 0; i < 12; i++) { const a0 = (i / 12) * Math.PI * 2, a1 = ((i + 1) / 12) * Math.PI * 2, e0 = [x + Math.sin(a0) * 0.3, z + Math.cos(a0) * 0.3], e1 = [x + Math.sin(a1) * 0.3, z + Math.cos(a1) * 0.3];
+          Dm.q([e0[0], 2.72, e0[1]], [e1[0], 2.72, e1[1]], [e1[0], 3.0, e1[1]], [e0[0], 3.0, e0[1]], 1, 1); Dm.q([x, 2.72, z], [e0[0], 2.72, e0[1]], [e1[0], 2.72, e1[1]], [x, 2.72, z], 1, 1); }
+        I.beam(Cd, [x, 3.0, z], [x, LC, z], 0.012);
+      } }
+    // LED slot lights in the tile ceilings and the mezzanine soffits
+    const led = (a, b, y) => I.fixtureStrip(a, b, y, { w: 0.06, mat: 'led', housing: false });
+    for (const z of [-25.6, -27.4, -29.4]) led([-641.5, z], [-623.6, z], LC - 0.01);
+    for (const z of [-20.2, -22.6]) led([-641.6, z], [-624.2, z], LS - 0.01);
+    led(lp(4, -5.5), lp(12, -5.5), LC - 0.01); for (const o of [-2, -5.5]) led(lp(13.2, o), lp(15.2, o), LC - 0.01); led(lp(1, -4), lp(3.3, -4), LC - 0.01);
+    // north wall: two door portals (charcoal panel in an oak frame), the display case, the donor plaque
+    { const Ch = I.buf('charcoal'), Ok = I.buf('oak');
+      for (const [x, w] of [[-632.5, 1.9], [-609.9, 1.5]]) {
+        I.box(Ch, x, 1.35, -30.97, w, 2.7, 0.04);
+        for (const d of [-1, 1]) I.box(Ok, x + d * (w / 2 + 0.06), 1.41, -30.8, 0.12, 2.82, 0.4);
+        I.box(Ok, x, 2.82, -30.8, w + 0.24, 0.12, 0.4); I.collide(rect(x - w / 2 - 0.12, x + w / 2 + 0.12, -31, -30.6), 0, 2.88);
+      }
+      I.box(Ok, -624.5, 0.45, -30.75, 1.2, 0.9, 0.5); I.box(I.buf('glass'), -624.5, 1.45, -30.75, 1.2, 1.1, 0.5); I.box(Ok, -624.5, 2.03, -30.75, 1.24, 0.06, 0.54); I.collide(rect(-625.12, -623.88, -31, -30.5), 0, 2.06);
+      I.buf('plaque').q([-628.92, 1.3, -30.95], [-627.48, 1.3, -30.95], [-627.48, 2.2, -30.95], [-628.92, 2.2, -30.95], 1, 1, [[0, 0], [1, 0], [1, 1], [0, 1]]);
+      I.box(I.buf('white'), -628.2, 1.75, -30.975, 1.54, 1.0, 0.04);
+    }
+    for (const [x, z, r] of [[-639, -23, 3], [-630, -22, 3], [-616, -26.5, 3.5], [-613, -29.8, 3], [-627.5, -28.9, 2.5], [-620, -22, 2.5], [-611, -24.6, 3]]) I.lightPool(x, z, r, { intensity: 0.3 });
+    for (const [x, y, z] of [[-637, 3.7, -26], [-628, 3.7, -27], [-616, 4.0, -25.5], [-612, 3.7, -29.5]]) I.light(x, y, z, { intensity: 9, distance: 13 });
+    I.interior({ x0: -642.3, x1: -623.4, z0: -31, z1: -18.85 }, 0, LC); I.interior({ x0: -623.4, x1: -608.1, z0: -31, z1: -22.05 }, 0, 8.84);
+    for (const [x, z] of [[-633.1, -20], [-627.7, -20], [-640.8, -21.8]]) I.navDisc(x, z, 1.2);
+  };
+  const lz = lazyInterior(plan, { baseY: FLR, origin: [0, 0], yaw: 0, materials: IM, name: 'krach-interior' },
+    { anchor: [-625, -25], show: 40, see: 90, entrances: [[-633.1, -18.6, 1.4], [-627.7, -18.6, 1.4], [-642.5, -21.8, 1.4], [-615.3, -21.6, 2.5]] });
+  const out = K.finishH({ solids: [...SOL, ...lz.solids], centre: C, trees, stats: {} });
+  Object.assign(out, { boxes: lz.boxes, interiorBoxes: lz.interiorBoxes, lights: lz.lights, navOpen: [...NAV, ...lz.navOpen], interior: lz.interior, footprints: [RING] });
+  // team world: the site layer (krach-near spans > 160 m with the walks) and the props followed the module median (0.72 m above the
+  // building's lifted pad), while the colliders, far LOD and lazy interior follow the building: keep them all on the building's lift
+  const far = out.group.children.find((c) => c.name === 'krach-far');
+  if (far) for (const c of out.group.children) if (c !== far && (c.name === 'krach-near' || c.name === 'props')) c.userData.liftWith = far;
   out.view = { x: -662, z: 4, yaw: Math.atan2(-(C[0] + 662), -(C[1] - 4)) };
   return out;
 }

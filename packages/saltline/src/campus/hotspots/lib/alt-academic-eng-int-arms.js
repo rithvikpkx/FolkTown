@@ -19,32 +19,42 @@ import { canvasTex } from './g7-extras-kit.js';
 // heights above the module ground: floor, glass top (arms.js ATR_TOP), ceiling deck, roof collider top, stair landing
 const FL = 0.15, TOP = 16.6, DECK = 17.9, ROOF = 18.3, LAND = 4.8;
 const SKY = [-141.5, -428.5, -130.5, -418.5]; // skylight under the roof frame's NW "A" hole (red plane + soffit above)
-const CAP = [-137.6, 10.4, -424.6], TILT = 0.12; // command module: heat-shield centre, tilt about x
+const CAP = [-137.6, 7.2, -424.6], TILT = 0.12; // command module: heat-shield centre, tilt about x
 // open stair along the east glazing, climbing north (-z) to the NE landing
 const SX0 = -130.05, SX1 = -128.05, NST = 23, SH = (LAND - FL) / NST, TR = 0.29, ZB = -421.53, ZT = ZB - NST * TR;
 const LX0 = -131.8, LZ0 = -431.95;
 
 // ---------------------------------------------------------------- materials (build only: no textures load before)
-function panelTex() { // white metal panels 1.2 x 0.8 m with shadow joints; canvas = 2.4 x 1.6 m
+function panelTex() { // white metal panels 1.2 x 1.5 m with fine shadow joints; canvas = 2.4 x 3.0 m
   return canvasTex(512, 512, (g, w, h) => {
     const R = rng(2007);
     g.fillStyle = '#eceeed'; g.fillRect(0, 0, w, h);
     for (let i = 0; i < 2; i++) for (let j = 0; j < 2; j++) {
-      const x = i * 256, y = j * 256, l = 232 + R() * 10;
-      const gr = g.createLinearGradient(x, y, x + 256, y + 256); gr.addColorStop(0, `rgb(${l},${l + 1},${l})`); gr.addColorStop(1, `rgb(${l - 9},${l - 8},${l - 9})`);
+      const x = i * 256, y = j * 256, l = 236 + R() * 8;
+      const gr = g.createLinearGradient(x, y, x + 256, y + 256); gr.addColorStop(0, `rgb(${l},${l + 1},${l})`); gr.addColorStop(1, `rgb(${l - 5},${l - 4},${l - 5})`);
       g.fillStyle = gr; g.fillRect(x + 3, y + 3, 250, 250);
     }
-    g.fillStyle = '#9a9e9e'; for (const p of [0, 256]) { g.fillRect(p, 0, 4, h); g.fillRect(0, p, w, 4); }
-    g.fillStyle = 'rgba(255,255,255,0.6)'; for (const p of [4, 260]) { g.fillRect(p, 0, 1, h); g.fillRect(0, p, w, 1); }
+    g.fillStyle = '#b4b8b8'; for (const p of [0, 256]) { g.fillRect(p, 0, 2, h); g.fillRect(0, p, w, 2); }
+    g.fillStyle = 'rgba(255,255,255,0.6)'; for (const p of [2, 258]) { g.fillRect(p, 0, 1, h); g.fillRect(0, p, w, 1); }
+  });
+}
+function concreteTex() { // polished grey concrete: soft large mottle + faint saw-cut joints; canvas = 6 x 6 m (joints every 3 m)
+  return canvasTex(512, 512, (g, w, h) => {
+    const R = rng(1930);
+    g.fillStyle = '#c8c9c9'; g.fillRect(0, 0, w, h);
+    for (let i = 0; i < 90; i++) { const x = R() * w, y = R() * h, r = 30 + R() * 90, l = 186 + R() * 30, gr = g.createRadialGradient(x, y, 0, x, y, r);
+      gr.addColorStop(0, `rgba(${l},${l + 1},${l + 2},0.22)`); gr.addColorStop(1, `rgba(${l},${l + 1},${l + 2},0)`); g.fillStyle = gr; g.fillRect(x - r, y - r, 2 * r, 2 * r); }
+    for (let i = 0; i < 2500; i++) { const l = 150 + R() * 80; g.fillStyle = `rgba(${l},${l},${l},0.12)`; g.fillRect(R() * w, R() * h, 1, 1); }
+    g.fillStyle = 'rgba(110,112,112,0.45)'; for (const p of [0, 256]) { g.fillRect(p, 0, 1.5, h); g.fillRect(0, p, w, 1.5); }
   });
 }
 function capsuleTex() { // Apollo CM replica skin: u around (0.5 faces north), v = profile arc fraction (0 heat shield .. 1 apex)
   return canvasTex(1024, 1024, (g, w, h) => {
     const R = rng(1969), Y = (v) => (1 - v) * h;
     g.fillStyle = '#c4c6c6'; g.fillRect(0, 0, w, h);
-    const sh = g.createLinearGradient(0, Y(0), 0, Y(0.38)); sh.addColorStop(0, '#6f6a62'); sh.addColorStop(1, '#8b877e'); // heat shield
+    const sh = g.createLinearGradient(0, Y(0), 0, Y(0.38)); sh.addColorStop(0, '#9a9a95'); sh.addColorStop(1, '#a9aaa6'); // heat shield
     g.fillStyle = sh; g.fillRect(0, Y(0.38), w, Y(0) - Y(0.38));
-    for (let i = 0; i < 400; i++) { g.fillStyle = `rgba(40,36,30,${0.05 + R() * 0.08})`; g.fillRect(R() * w, Y(0.38) + R() * (Y(0) - Y(0.38)), 2 + R() * 10, 1 + R() * 4); }
+    for (let i = 0; i < 400; i++) { g.fillStyle = `rgba(60,58,52,${0.03 + R() * 0.05})`; g.fillRect(R() * w, Y(0.38) + R() * (Y(0) - Y(0.38)), 2 + R() * 10, 1 + R() * 4); }
     g.fillStyle = '#9fa2a2'; g.fillRect(0, Y(0.415), w, 5); // shoulder ring
     g.strokeStyle = 'rgba(80,84,86,0.55)'; g.lineWidth = 2; // radial panel lines on the cone + rings
     for (let k = 0; k < 12; k++) { const x = (k / 12) * w + 0.5; g.beginPath(); g.moveTo(x, Y(0.42)); g.lineTo(x, Y(0.9)); g.stroke(); }
@@ -69,14 +79,14 @@ function materials() {
   const rep = (t, x, y = x) => { t.repeat.set(x, y); return t; };
   const pt = panelTex();
   return {
-    floor: std({ map: rep(tex('hotspots/academic-eng/terrazzo.jpg'), 0.25), color: 0xb4b6b7, roughness: 0.12, envMapIntensity: 0.9 }),
-    panel: std({ map: rep(pt, 1 / 2.4, 1 / 1.6), roughness: 0.6, emissive: 0x2c2c2a }),
-    vest: std({ map: rep(pt.clone(), 1 / 2.4, 1 / 1.6), color: 0x8f9494, roughness: 0.55, metalness: 0.2 }),
+    floor: std({ map: rep(concreteTex(), 1 / 6), color: 0xc6c8ca, roughness: 0.1, metalness: 0.05, envMapIntensity: 0.8 }),
+    panel: std({ map: rep(pt, 1 / 2.4, 1 / 3.0), roughness: 0.6, emissive: 0x2c2c2a }),
+    vest: std({ map: rep(pt.clone(), 1 / 2.4, 1 / 3.0), color: 0xc4c2bc, roughness: 0.6, metalness: 0.05, emissive: 0x1e1d1b }),
     glaze: parallaxGlassMaterial({ color: 0x7c9698, room: [4, 4.4, 6], lit: 0.5, seed: 21, strength: 0.4, fresnel: 2.4, metalness: 0.55, envMapIntensity: 2.4, roughness: 0.03, name: 'arms_int_glaze' }),
     glass: clearArchGlassMaterial({ name: 'arms_int_glass' }),
     steel: std({ color: 0xe2e4e4, roughness: 0.45, metalness: 0.35 }),
     dark: std({ color: 0x2a2d31, roughness: 0.55, metalness: 0.35 }),
-    capsule: std({ map: capsuleTex(), roughness: 0.42, metalness: 0.35, envMapIntensity: 1.2 }),
+    capsule: (() => { const t = capsuleTex(); return std({ map: t, emissiveMap: t, roughness: 0.45, metalness: 0.1, envMapIntensity: 1.0, emissive: 0x606060 }); })(), // emissive: the underside reads light grey in shade, as in the photos
     ceiling: std({ color: 0xd6d8d8, roughness: 0.9, emissive: 0x262626 }),
     light: new MeshStandardMaterial({ name: 'arms_int_downlight', color: 0xffffff, emissive: 0xfff3e0, emissiveIntensity: 2.0, roughness: 0.4 }),
     wood: std({ map: rep(tex('hotspots/academic-eng/maple.jpg'), 0.8), color: 0xd9b48a, roughness: 0.5 }),
@@ -323,7 +333,7 @@ function plan(K, dry, c) {
     disc(-138.4, -419.0, FL + 2.99);
   }
   const lt = (x, y, z, i, d, col = 0xfff2e2) => K.light(x, y, z, { intensity: i, distance: d, color: col, decay: 1.6 });
-  lt(-137.6, 15.5, -424.6, 30, 24);
+  lt(-137.6, 12.5, -424.6, 30, 24);
   lt(-143, 14, -429, 20, 22); lt(-143, 14, -420, 20, 22); lt(-132, 14, -429, 20, 22); lt(-132, 14, -420, 20, 22);
   lt(-130, 3.9, -430, 8, 8); lt(-139.2, 2.8, -419.0, 10, 8); lt(-130, 7.5, -430, 12, 12);
   for (const [x, z, r] of [[-137.6, -424.6, 4.5], [-142.5, -428.5, 3], [-142.5, -420.5, 3], [-133, -421, 3], [-130.4, -430.1, 2.2], [-139, -418.9, 2]]) K.lightPool(x, z, r, { y: FL + 0.012, intensity: 0.2 });

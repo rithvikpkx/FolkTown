@@ -486,24 +486,28 @@ export function buildGround(zone, mats, opts = {}) {
   if (LU) { const lm = getLanduse(zone); Object.assign(u, { uLand: { value: lm.texture }, uLO: { value: lm.origin }, uLS: { value: lm.size } }); }
   const mat = new MeshStandardMaterial({ color: 0xffffff, roughness: 1, metalness: 0 });
   mat.name = 'campus_ground';
-  // holes (terrain.js flattenPoly opts.hidden + opts.holes): rects of ground cut away over an underground room's open stair
-  // void; read live from terrain.hidden (a sink added after this material is built still counts). None: no fragment discarded.
+  // holes (terrain.js flattenPoly opts.hidden + opts.holes): up to 8 rects of ground cut away over an underground room's
+  // stair void / sunken court; read live from terrain.hidden. The cut is compiled in only while a hole exists (HO, in the
+  // program cache key; the chunked ground's update recompiles when the count changes), so with no hidden sink the shader is
+  // exactly the old one (no discard: early-z intact).
+  const holes = () => (TR ? (T.hidden || []).flatMap((s) => s.holes || []).slice(0, 8) : []);
   if (TR) {
-    const HV = [0, 1, 2, 3].map(() => new Vector4()), hs = () => (T.hidden || []).flatMap((s) => s.holes || []).slice(0, 4);
-    u.uHoles = { get value() { hs().forEach((r, i) => HV[i].set(r[0], r[1], r[2], r[3])); return HV; } };
-    u.uHoleN = { get value() { return hs().length; } };
+    const HV = Array.from({ length: 8 }, () => new Vector4());
+    u.uHoles = { get value() { holes().forEach((r, i) => HV[i].set(r[0], r[1], r[2], r[3])); return HV; } };
+    u.uHoleN = { get value() { return holes().length; } };
   }
   mat.onBeforeCompile = (s) => {
     Object.assign(s.uniforms, u);
     const RLF = TR && LU; // relief attribute (chunked terrain only)
+    const HO = holes().length > 0;
     s.vertexShader = s.vertexShader
       .replace('#include <common>', '#include <common>\nvarying vec3 vWP;' + (TR ? '\nvarying vec3 vWN;' : '') + (RLF ? '\nattribute float aRel; varying float vRel;' : ''))
       .replace('#include <begin_vertex>', '#include <begin_vertex>\nvWP = (modelMatrix * vec4(transformed, 1.0)).xyz;' + (TR ? '\nvWN = normalize(mat3(modelMatrix) * objectNormal);' : '') + (RLF ? '\nvRel = aRel;' : ''));
     s.fragmentShader = s.fragmentShader
-      .replace('#include <common>', `#include <common>\nvarying vec3 vWP;${TR ? '\nvarying vec3 vWN;' : ''}${RLF ? '\nvarying float vRel;' : ''}\nuniform sampler2D uMask,gA,gN,pA,pN,aA; uniform vec2 uOrg,uSize;\n${TR ? 'uniform vec4 uHoles[4]; uniform int uHoleN;\n' : ''}${LU ? 'uniform sampler2D uLand; uniform vec2 uLO, uLS;' : ''}\n${F ? 'uniform sampler2D uFar; uniform vec4 uFB;' : ''}${o ? 'uniform sampler2D uOrtho; uniform vec4 uOB; uniform float uONear;' : ''}${o && o.fit ? 'uniform mat3 uOM; uniform vec2 uOC, uOD;' : ''}${X ? 'uniform sampler2D uDecal,dA,lA; uniform vec2 uDO,uDS; uniform float uLeaf,uDry;' : ''}\n${GLSL_NOISE}`)
+      .replace('#include <common>', `#include <common>\nvarying vec3 vWP;${TR ? '\nvarying vec3 vWN;' : ''}${RLF ? '\nvarying float vRel;' : ''}\nuniform sampler2D uMask,gA,gN,pA,pN,aA; uniform vec2 uOrg,uSize;\n${HO ? 'uniform vec4 uHoles[8]; uniform int uHoleN;\n' : ''}${LU ? 'uniform sampler2D uLand; uniform vec2 uLO, uLS;' : ''}\n${F ? 'uniform sampler2D uFar; uniform vec4 uFB;' : ''}${o ? 'uniform sampler2D uOrtho; uniform vec4 uOB; uniform float uONear;' : ''}${o && o.fit ? 'uniform mat3 uOM; uniform vec2 uOC, uOD;' : ''}${X ? 'uniform sampler2D uDecal,dA,lA; uniform vec2 uDO,uDS; uniform float uLeaf,uDry;' : ''}\n${GLSL_NOISE}`)
       .replace('#include <map_fragment>', /* glsl */ `
         vec2 wp = vWP.xz;
-        ${TR ? 'if (distance(vWP, cameraPosition) < 300.0) for (int i = 0; i < 4; i++) { if (i >= uHoleN) break; vec4 hr = uHoles[i]; if (wp.x > hr.x && wp.x < hr.z && wp.y > hr.y && wp.y < hr.w) discard; }' : ''}
+        ${HO ? 'if (distance(vWP, cameraPosition) < 300.0) for (int i = 0; i < 8; i++) { if (i >= uHoleN) break; vec4 hr = uHoles[i]; if (wp.x > hr.x && wp.x < hr.z && wp.y > hr.y && wp.y < hr.w) discard; }' : ''}
         vec2 muv = (wp - uOrg) / uSize;
         float inM = step(0.0, muv.x) * step(muv.x, 1.0) * step(0.0, muv.y) * step(muv.y, 1.0);
         vec4 mk = texture2D(uMask, muv) * inM; // clamp-to-edge would smear edge roads out to the horizon
@@ -642,12 +646,15 @@ export function buildGround(zone, mats, opts = {}) {
       .replace('#include <normal_fragment_maps>', '#include <normal_fragment_maps>\n  normal = normalize((viewMatrix * vec4(gWN, 0.0)).xyz);')
       .replace('#include <lights_fragment_end>', '#include <lights_fragment_end>' + (GF !== 1 ? `\n  reflectedLight.indirectDiffuse *= ${GF.toFixed(2)};` : ''));
   };
-  mat.customProgramCacheKey = () => 'campus_ground_v6' + (GF !== 1 ? 'g' + GF.toFixed(2) : '') + (o ? 'o' : '') + (F ? 'f' : '') + (X ? 'x' : '') + (TR ? 't' + LX : '') + (LU ? 'l' : '') + (opts.paveName ?? '');
+  mat.customProgramCacheKey = () => 'campus_ground_v6' + (GF !== 1 ? 'g' + GF.toFixed(2) : '') + (o ? 'o' : '') + (F ? 'f' : '') + (X ? 'x' : '') + (TR ? 't' + LX : '') + (LU ? 'l' : '') + (opts.paveName ?? '') + (holes().length ? 'h' : '');
   lampLit(mat); // team world (night): street lamps light the ground; a uniform-gated term, compiled at load
 
   if (TR && LU) {
     const g = chunkedTerrainGround(T, zone.ring, mat);
     g.name = 'campus_ground';
+    // a hidden sink with holes added (or the last removed) after the material compiled: recompile with / without the cut
+    const up = g.update; let hn = holes().length;
+    g.update = (camera, budget) => { const n = holes().length; if (n !== hn) { hn = n; mat.needsUpdate = true; } return up(camera, budget); };
     g.userData.heightAt = (x, z) => T.heightAt(x, z);
     g.heightAt = g.userData.heightAt;
     g.mask = mask; g.material = mat;

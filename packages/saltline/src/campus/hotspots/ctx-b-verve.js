@@ -5,14 +5,15 @@
 //    light-grey fibre-cement panels with proud dark-grey bays; flat roof, thin coping;
 //  - lower-case "verve" in stacked serif letters up the corner bay; corner entrance under a canopy; residents' lobby on Wood Street.
 // LiDAR predates the building: height from the storey count (7 x ~3.1 m + parapet = 24.8 m). Kit: lib/ctx-apt-kit.js.
-import { building, brick, panel, edgePts } from './lib/ctx-apt-kit.js';
+import { building, useTerrain, brick, panel, edgePts } from './lib/ctx-apt-kit.js';
 
 const RING = [[574.9, 577.3], [654.8, 645.9], [676.1, 600], [591.2, 528.3]]; // 0 = Chauncey/Wood corner, 0-1 Wood St, 3-0 Chauncey
 const d = (p, q) => Math.hypot(p[0] - q[0], p[1] - q[1]);
 // on the Wood St face (0-1): distance from the line through RING[0] and RING[1]
 const onWood = ([x, z]) => { const [a, b] = RING, L = d(a, b); return Math.abs(((x - a[0]) * (b[1] - a[1]) - (z - a[1]) * (b[0] - a[0])) / L) < 1; };
 
-export async function build() {
+export async function build(G) {
+  useTerrain(G);
   return building('ctx-verve', {
     mats: {
       orange: brick([176, 102, 66], { seed: 3, mortar: '#a8a096' }), char: brick([70, 68, 66], { seed: 5, mortar: '#5e5b58' }),

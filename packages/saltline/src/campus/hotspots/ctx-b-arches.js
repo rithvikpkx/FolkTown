@@ -3,11 +3,12 @@
 // OSM way/886359913 (collider replaced). No usable photograph was found; the exterior follows the name and the brick walk-ups of the
 // block: red brick, arched ground windows with stone sills, square windows above, a limestone band and coping, flat roof.
 // LiDAR top 8.1 m = 2 x 3.4 m + parapet. Kit: lib/ctx-apt-kit.js.
-import { building, brick, edgePts } from './lib/ctx-apt-kit.js';
+import { building, useTerrain, brick, edgePts } from './lib/ctx-apt-kit.js';
 
 const RING = [[566.5, 671.5], [581.1, 676.8], [584.7, 667.1], [586.2, 667.6], [587, 665.3], [585.9, 664.9], [592.8, 645.6], [594.1, 646.1], [595.2, 643.1], [593.7, 642.5], [597.1, 633.2], [582.3, 627.8]];
 
-export async function build() {
+export async function build(G) {
+  useTerrain(G);
   return building('ctx-arches', {
     mats: { brick: brick([142, 64, 48], { seed: 61, mortar: '#aaa194' }) },
     far: { wall: '#874434', win: '#2f3a44', frame: '#e6e2d8', bay: 3.0, storey: 3.4, ww: 1.2, wh: 1.7, sill: 0.8 },

@@ -5,11 +5,12 @@
 //  - red brick with beige fibre-cement panel corners and proud dark-grey bays every fifth bay; flat roof, thin coping;
 //  - the courtyard amenity deck sits on the podium; street trees in the Pierce St tree lawn.
 // LiDAR predates the building: heights from the storey count. Kit: lib/ctx-apt-kit.js.
-import { building, brick, panel, edgePts } from './lib/ctx-apt-kit.js';
+import { building, useTerrain, brick, panel, edgePts } from './lib/ctx-apt-kit.js';
 
 const RING = [[422.9, 550.9], [423, 567.2], [461, 566.9], [460.1, 493.2], [421.9, 477.4]]; // 4-0 Pierce St (west), 1-2 south, 3-4 the alley
 
-export async function build() {
+export async function build(G) {
+  useTerrain(G);
   return building('ctx-campus-edge', {
     mats: {
       red: brick([150, 74, 54], { seed: 21, mortar: '#a69c90' }), char: brick([68, 66, 64], { seed: 23, mortar: '#57534f' }),

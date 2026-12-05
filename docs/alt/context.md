@@ -263,6 +263,42 @@ facades for A/B).
   walls follow listings and the block's house style. Crossing's LiDAR predates it, so its height
   comes from the storey count. Riverbend's roof form is assumed.
 
+## Chauncey buildings batch 3 (READY 9)
+
+* Kit (`ctx-apt-kit.js`):
+  * `S.extra(K, {B, F, uv})` hook runs before finish, for per-building props (signs, fences, yards);
+  * collider fix: solids now follow the drawn masses. Each mass is its own solid at its own top
+    (plus roof pitch), so no mass takes a taller neighbour's LiDAR top. A courtyard mass becomes a
+    podium solid up to the deck (only if the podium is taller than 0.3 m) plus two band pieces
+    around the hole (`bandPieces`: split at the hole centre along the longer axis), so the court
+    above the deck is open. Hub, Verve and Campus Edge now have 3 solids each, Rise 4 (one per
+    mass at its own top). This fixes the `m:ctx-b-hub:s0` block the spot-check found.
+  * terrain fix: all 17 kit modules are now `terrainAware` (`build(G)` calls `useTerrain(G)`). The loader's pad for
+    non-aware modules is the axis-aligned bbox of the whole group, and on the Chauncey hillside the rotated blocks' pads
+    overlapped and cascaded (State St Towers flattened its bbox to -37.7 m, University Terrace then sampled that and
+    flattened again), cutting a 12 m pit into Salisbury St between hub and University Terrace. Now each building samples
+    the median ground round its own walls, flattens only its hull plus apron + 1.5 m (4 m blend; the construction site
+    also levels its fenced yard via `pad`), gets a concrete plinth skirt down to the lowest ground under its walls, and
+    plants its trees on the terrain. Ground on Salisbury is now within 1 to 3 m of the bare-earth heights (was up to 12 m).
+* Modules (non-deferred, collider replaced by id):
+
+| Module | Building | Replaces | Design | Tris | Draws |
+|---|---|---|---|---|---|
+| `ctx-b-grant-st-station.js` | Grant Street Station, 320 S Grant St | way/970455221 | L plan, 23.4 m, red-brown brick with charcoal bays, 4.4 m podium with storefronts on Grant and Harrison, lobby and sign at the corner chamfer, second door on Grant | 22.3k | 17 |
+| `ctx-b-frat-grant.js` | fraternity house on Grant St (chapter unnamed) | way/970455222 | 3 storeys, red brick, hip roof (eave 11.2 m, rise 5.6 m), ridge chimneys, white portico entrance | 4.7k | 12 |
+| `ctx-b-salisbury-apts.js` | apartments on Salisbury (unnamed) | way/301931866 | 4 storeys, cream brick, balconies on the stepped east face, lobby on Salisbury | 5.4k | 13 |
+| `ctx-b-wood-river-apts.js` | apartments at Wood St and River Rd (unnamed) | way/301931873 | 4 storeys, red-brown brick, west-face balconies, entrance on Wood St | 9.3k | 13 |
+| `ctx-b-chauncey-annex.js` | one-storey retail strip on Chauncey | way/71497499 | 7.1 m, tan brick, storefronts on the street faces, dark band, "FOR LEASE" sign (vacant per local news), 3 doors | 1.2k | 12 |
+| `ctx-construction.js` | construction site on the old Chauncey Hill Mall lot | way/344865995 | concrete podium plus a wrapped frame to 18 m with dark open bays, dirt yard, gravel pad, dark green screen fence with gate, site sign, lumber stack, trailer | 12.3k | 16 |
+
+* Colliders: the six massing boxes are replaced by the mass rings; no new solids outside the old
+  polys. Kit buildings now have per-mass solids (above). The bake is stale; not baked.
+* Shots `c13-grant-st-station`, `c14-frat-grant`, `c15-salisbury-apts`, `c16-wood-river-apts`,
+  `c17-chauncey-annex`, `c18-construction` (game only).
+* Gaps: no photos of any of the six; the frat chapter is unnamed in OSM so it carries no letters;
+  the construction height is a guess and the available aerial predates the work (it still shows
+  the L-shaped mall); the annex vacancy comes from web news; no crane and no fence colliders.
+
 ## Look rounds
 
 * Round 1: grey boxes replaced; palette too uniform. Round 2: NE houses read well, hip

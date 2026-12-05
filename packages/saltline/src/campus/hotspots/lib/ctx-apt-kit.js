@@ -17,15 +17,32 @@
 // pod.store may be a function (f) => bool (storefront glazing on some podium faces only, f.n = outward normal).
 // curtain.y0: glass only from y0 up; below it the bay is wall with the bay's `wins` (y1 < y0) punched in (arches allowed).
 // roof: { pitch: rise, mat: 'shingle', gable: bool, over: 0.45 } puts a hip (or gable) roof on a 4-point ring.
-import { Path, Shape, ShapeGeometry, Vector2 } from 'three';
+// extra(K, { B, F, uv }) runs before finish for free-form geometry (S.mats entries are available as B.<name> / F.<name>).
+// Terrain: modules call useTerrain(G) right before building(); the building then places itself (terrainAware): base = median
+// terrain round the mass rings, a pad (hull of the masses + apron + 1.5 m, plus any S.pad polygons) is flattened to it with a
+// 4 m blend, a concrete plinth skirt runs down to the lowest ground under the walls, and trees sit on the terrain. This replaces
+// the loader's axis-aligned bbox pad, which cut pits and cliffs into the Chauncey hillside where rotated blocks overlapped.
+import { Path, Shape, ShapeGeometry, ShapeUtils, Vector2 } from 'three';
 import { kit, farTex, upN } from './g5-farwest-kit.js';
 import { DoubleSide } from 'three';
 import { shingleTex } from './g4-west-kit.js';
 import { std, inPoly, distSeg } from './common.js';
 import { brickTex } from './alt-dorms-w-tudor.js';
+import { buildWalkTrees } from '../../env/trees.js';
+import { BoxGeometry, Mesh, MeshBasicMaterial } from 'three';
 import { panelTex } from './alt-dorms-w-fh.js';
 import { canvasTex } from './g7-extras-kit.js';
 
+let TERR = null;
+/** hand the module's G to the next building() call (build(G) { useTerrain(G); return building(...) }) */
+export const useTerrain = (G) => { TERR = G?.terrain ?? null; };
+const hull = (pts) => {
+  const p = [...pts].sort((a, b) => a[0] - b[0] || a[1] - b[1]), cr = (o, a, b) => (a[0] - o[0]) * (b[1] - o[1]) - (a[1] - o[1]) * (b[0] - o[0]);
+  const lo = [], up = [];
+  for (const q of p) { while (lo.length >= 2 && cr(lo[lo.length - 2], lo[lo.length - 1], q) <= 0) lo.pop(); lo.push(q); }
+  for (const q of p.reverse()) { while (up.length >= 2 && cr(up[up.length - 2], up[up.length - 1], q) <= 0) up.pop(); up.push(q); }
+  return lo.slice(0, -1).concat(up.slice(0, -1));
+};
 const MEMO = new Map();
 const memo = (k, f) => { if (!MEMO.has(k)) MEMO.set(k, f()); return MEMO.get(k); };
 
@@ -72,6 +89,25 @@ export function edgePts(ring, i, { step = 10, off = 5, t0 = 5, t1 = 5, sp } = {}
   return out;
 }
 
+// the band between an outer ring and a hole as hole-free polygons: triangulate, split the triangles at the hole's centre along
+// the longer axis, and walk each half's boundary edges into loops
+function bandPieces(outer, hole) {
+  const P = [...outer, ...hole], tris = ShapeUtils.triangulateShape(outer.map(([x, z]) => new Vector2(x, z)), [hole.map(([x, z]) => new Vector2(x, z))]);
+  const xs = hole.map((p) => p[0]), zs = hole.map((p) => p[1]), ax = Math.max(...xs) - Math.min(...xs) >= Math.max(...zs) - Math.min(...zs) ? 0 : 1;
+  const cut = (ax ? Math.max(...zs) + Math.min(...zs) : Math.max(...xs) + Math.min(...xs)) / 2, out = [];
+  for (const side of [0, 1]) {
+    const grp = tris.filter((t) => ((P[t[0]][ax] + P[t[1]][ax] + P[t[2]][ax]) / 3 < cut ? 0 : 1) === side), cnt = new Map(), nxt = new Map();
+    for (const t of grp) for (let k = 0; k < 3; k++) { const a = t[k], b = t[(k + 1) % 3], key = Math.min(a, b) + ',' + Math.max(a, b); cnt.set(key, (cnt.get(key) || 0) + 1); }
+    for (const t of grp) for (let k = 0; k < 3; k++) { const a = t[k], b = t[(k + 1) % 3]; if (cnt.get(Math.min(a, b) + ',' + Math.max(a, b)) === 1) (nxt.get(a) ?? nxt.set(a, []).get(a)).push(b); }
+    for (const [s0, l0] of nxt) while (l0.length) {
+      const loop = [s0]; let v = l0.pop();
+      while (v !== s0 && loop.length < 500) { loop.push(v); const l = nxt.get(v); if (!l || !l.length) break; v = l.pop(); }
+      if (loop.length > 2) out.push(loop.map((i) => [P[i][0], P[i][1]]));
+    }
+  }
+  return out;
+}
+
 export function building(id, S) {
   const mats = {}, UV = {};
   for (const [k, v] of Object.entries(S.mats || {})) { mats[k] = v.m; UV[k] = [v.su, v.sv]; }
@@ -89,6 +125,23 @@ export function building(id, S) {
     return r;
   });
   const stats = { windows: 0 };
+  // terrain: sample the ground round the walls before anything flattens it here
+  const T = TERR && !TERR.flat && TERR.heightAt ? TERR : null; TERR = null;
+  let baseY = 0, drop = 0;
+  if (T) {
+    const hs = [];
+    for (const m of masses) for (let i = 0; i < m.ring.length; i++) {
+      const a = m.ring[i], b = m.ring[(i + 1) % m.ring.length], L = Math.hypot(b[0] - a[0], b[1] - a[1]), n = Math.max(1, Math.min(64, Math.floor(L / 2)));
+      for (let k = 0; k < n; k++) hs.push(T.heightAt(a[0] + ((b[0] - a[0]) * k) / n, a[1] + ((b[1] - a[1]) * k) / n));
+    }
+    hs.sort((a, b) => a - b); baseY = hs[hs.length >> 1]; drop = Math.max(0, baseY - hs[0]);
+    if (T.flattenPoly) {
+      let hr = hull(masses.flatMap((m) => m.ring)); if (area(hr) < 0) hr = hr.reverse();
+      T.flattenPoly(K.offsetRing(hr, -((S.site?.apron ?? 2.5) + 1.5)), baseY, 4);
+      for (const p of S.pad || []) T.flattenPoly(p, baseY, 4);
+    }
+    stats.baseY = +baseY.toFixed(2); stats.drop = +drop.toFixed(2);
+  }
 
   // faces of a ring; flip = normals pointing into the ring (courtyard walls)
   const faces = (ring, flip) => {
@@ -348,8 +401,35 @@ export function building(id, S) {
     const f = best.f, c = f.at(s.at[0], s.at[1]), P = f.P, o = s.o ?? 0.08;
     B['wsign' + k].q(P(c - s.w / 2, s.y0, o), P(c + s.w / 2, s.y0, o), P(c + s.w / 2, s.y0 + s.h, o), P(c - s.w / 2, s.y0 + s.h, o), 1, 1, [[0, 0], [1, 0], [1, 1], [0, 1]]);
   });
+  // colliders follow what is drawn: each mass is a prism to its own top (parapet or ridge), never to a taller neighbour's; a
+  // courtyard mass is its podium (to the deck) plus the ring band round the court split in two pieces, so the court stays open
+  function solidsOf(m) {
+    const topY = m.top + (m.roof?.pitch ?? 0);
+    if (!m.courtyard) return [{ poly: m.ring, topY }];
+    const inner = Array.isArray(m.courtyard) ? m.courtyard : K.offsetRing(m.ring, m.courtyard), yd = m.pod?.h ?? 0;
+    return [...(yd > 0.3 ? [{ poly: m.ring, topY: yd + 0.05 }] : []), ...bandPieces(m.ring, inner).map((poly) => ({ poly, topY }))];
+  }
+  if (S.extra) S.extra(K, { B, F, uv }); // free-form extras (construction fence, crane ...), near buffers B and far buffers F
   const all = masses.flatMap((m) => m.ring), xs = all.map((p) => p[0]), zs = all.map((p) => p[1]);
   const centre = [(Math.min(...xs) + Math.max(...xs)) / 2, (Math.min(...zs) + Math.max(...zs)) / 2];
-  const h = K.finish({ solids: masses.filter((m) => !m.noSolid).map((m) => m.ring), centre, trees: site.trees || [], stats });
-  return { ...h, replaces: S.replaces || [], ...(S.view ? { view: S.view } : {}) };
+  if (!T) {
+    const h = K.finish({ solids: masses.filter((m) => !m.noSolid).flatMap(solidsOf), centre, trees: site.trees || [], stats });
+    return { ...h, replaces: S.replaces || [], ...(S.view ? { view: S.view } : {}) };
+  }
+  // plinth skirt down to the lowest ground under the walls (+0.6 m), near and far, in case a road bed or a neighbour's pad
+  // later cuts below the base
+  if (drop > 0.05) for (const m of masses) for (const f of faces(m.ring)) { K.quad(B.conc, f, 0, -drop - 0.6, f.L, 0.02, 0, 0.3, 0.3); K.quad(F.farW, f, 0, -drop - 0.6, f.L, 0.02, 0, 0, 0); }
+  const solids = masses.filter((m) => !m.noSolid).flatMap(solidsOf).map((s) => ({ ...s, topY: s.topY + baseY, baseY: baseY - drop - 2 }));
+  const h = K.finish({ solids, centre, trees: [], stats });
+  h.group.position.y = baseY;
+  const trees = site.trees || [];
+  if (trees.length) {
+    const tg = buildWalkTrees({ trees: trees.map(([x, z, sp, scale]) => ({ x, z, y: T.heightAt(x, z) - baseY, ...(sp ? { sp } : {}), ...(scale ? { scale } : {}) })) });
+    if (tg) {
+      tg.name = 'props'; h.group.add(tg); h.stats.trees = trees.length;
+      const pump = new Mesh(new BoxGeometry(0.01, 0.01, 0.01), new MeshBasicMaterial({ colorWrite: false, depthWrite: false })); pump.frustumCulled = false;
+      pump.onBeforeRender = (r, sc, camera) => tg.update(camera); h.group.add(pump);
+    }
+  }
+  return { ...h, terrainAware: true, replaces: S.replaces || [], ...(S.view ? { view: S.view } : {}) };
 }

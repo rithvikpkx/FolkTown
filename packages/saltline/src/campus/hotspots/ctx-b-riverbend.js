@@ -3,13 +3,14 @@
 // OSM way/283273591 (collider replaced). No usable photograph was found; the exterior follows the listing: one 5.85 m townhouse
 // per bay, each with its own door and stoop canopy on River Rd and two windows a floor, brick walls, an asphalt-shingle gable roof
 // over the row. LiDAR top 11.1 m = eave 8.6 m (3 x 2.8 m) + 2.5 m roof rise. Kit: lib/ctx-apt-kit.js (pitched roof).
-import { building, brick, shingles, edgePts } from './lib/ctx-apt-kit.js';
+import { building, useTerrain, brick, shingles, edgePts } from './lib/ctx-apt-kit.js';
 
 const RING = [[759.2, 779.2], [721.2, 864.9], [733, 870.1], [771.6, 784.7]]; // 0-1 River Rd (west), 2-3 the back (east)
 const N = 16, lerp = (a, b, t) => [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t];
 const DOORS = Array.from({ length: N }, (_, k) => lerp(RING[0], RING[1], (k + 0.5) / N));
 
-export async function build() {
+export async function build(G) {
+  useTerrain(G);
   return building('ctx-riverbend', {
     mats: { brick: brick([156, 92, 66], { seed: 71, mortar: '#b2a899' }), shingle: shingles([74, 70, 66], { seed: 73 }) },
     far: { wall: '#93593f', win: '#2f3a44', frame: '#e6e2d8', bay: 2.9, storey: 2.8, ww: 1.1, wh: 1.4, sill: 0.8 },

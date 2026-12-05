@@ -6,7 +6,7 @@
 //    by white panel bays; yellow panel accents at the inner corner over the deck;
 //  - the notch between the north and north-east wings is a green podium deck (amenity terrace) at 8 m; the lobby faces State St.
 // LiDAR predates the tower: heights from the storey count (2 podium + 13-14 floors). Kit: lib/ctx-apt-kit.js.
-import { building, brick, panel, flat, edgePts } from './lib/ctx-apt-kit.js';
+import { building, useTerrain, brick, panel, flat, edgePts } from './lib/ctx-apt-kit.js';
 
 const P = [[599.2, 504.6], [597.9, 508.5], [596.5, 508.1], [590.6, 516], [631.4, 549.6], [643.6, 533], [636, 526.2], [656, 503], [649.8, 497.4], [652.5, 492.5], [645.6, 487.7], [625.8, 513.5], [630.9, 517.6], [628.7, 520.2], [622.3, 515.2], [617.3, 510.9], [618.9, 506.1], [628.1, 478.1], [622.4, 476], [621.8, 478], [617.2, 476.7], [616.9, 477.5], [609, 475], [608.1, 478.1], [606.3, 477.5], [604.2, 484.1], [605.8, 484.6], [605, 487], [603.5, 486.5], [597.9, 504.2]];
 const R = (...ix) => ix.map((i) => P[i]);
@@ -24,7 +24,8 @@ const style = (c) => {
 };
 const tower = (ring, top, mech) => ({ ring, top, fh: 3.1, bay: 3.3, mat: 'brick', pod: POD, win: { n: 2, w: 0.95, h: 1.8, sill: 0.7, gap: 0.4, frame: 'dark' }, style, roof: { ph: 1.2, mech } });
 
-export async function build() {
+export async function build(G) {
+  useTerrain(G);
   return building('ctx-rise', {
     mats: {
       brick: brick([104, 102, 104], { seed: 9, mortar: '#8a8886' }), whitep: panel('#e8e8e4', { n: 2, pw: 1.6, ph: 1.55 }),

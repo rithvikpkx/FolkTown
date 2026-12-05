@@ -1,7 +1,9 @@
 #!/usr/bin/env python3
 """alt/dorms-north: storefront sign atlas for dn-signage.js (State Street, Chauncey, Wabash Landing) and the batch-2 retail.
 
-One 2048 x 1024 atlas of 512 x 128 cells (4 x 8; wide fronts take two cells, 1024 x 128). Chain logos are the en.wikipedia /
+One 2048 x 1024 atlas of 512 x 128 cells (4 x 8; wide fronts take two cells, 1024 x 128; 128 x 128 quarter tiles hold the
+pylon panel and the flat pole / board-back colours). Every cell is drawn at full size, shrunk into its slot less a G px gutter
+and the gutter filled by extruding the edge pixels, so low mips never pick up the neighbouring cell (UVs are the inner rect). Chain logos are the en.wikipedia /
 Commons PNG thumbs fetched into data/raw/alt-dorms-north/sign (gitignored; sources in that folder's meta.json and in
 docs/alt/dorms-north.md, all needs-clearance as trademarks). Local names are set in macOS system fonts.
 Cells with a panel colour are opaque; cells with bg None are cut-out letters (alpha, the module uses alphaTest).
@@ -76,7 +78,7 @@ CELLS = [
     ('panera', 1, '#f3eedf', [('logo', 'panera', (40, 12, 472, 116))]),
     ('canes', 1, None, [('logo', 'canes', (60, 2, 452, 126))]),
     ('ampm', 1, '#ffffff', [('logo', 'ampm', (40, 10, 472, 118))]),
-    ('target', 1, None, [('logo', 'target', (8, 6, 124, 122), (0, 0, 1, 0.74)), ('text', 'TARGET', 'arialb', (140, 22, 504, 106), '#cc0000')]),
+    ('target', 2, '#cc0000', [('logo', 'target', (170, 10, 278, 118), (0, 0, 1, 0.74), '#ffffff'), ('text', 'TARGET', 'arialb', (300, 18, 860, 110), '#ffffff')]),
     ('mcd', 1, '#c8102e', [('logo', 'mcd', (M, 12, 140, 116)), ('text', "McDonald's", 'arialb', (150, 30, 502, 98), '#ffffff')]),
     ('chase', 1, '#ffffff', [('logo', 'chase', (24, 26, 488, 102))]),
     ('jj', 1, '#141414', [('logo', 'jj', (M, M, 118, 118)), ('text', "JIMMY JOHN'S", 'black', (128, 38, 502, 90), '#ffffff')]),
@@ -94,16 +96,32 @@ CELLS = [
     ('boilerupcycle', 1, '#2b2b2b', [('text', 'BOILER UPCYCLE', 'arialb', (18, 18, 494, 80), '#cfb991'), ('text', 'REUSE  ·  REPURPOSE', 'arialb', (18, 86, 494, 112), '#ffffff')]),
     ('williamsburg', 2, '#20402c', [('text', 'WILLIAMSBURG ON THE WABASH', 'georgiab', (24, 20, 1000, 82), '#f1ece0'), ('text', 'CLUBHOUSE', 'arialb', (24, 86, 1000, 114), '#d8c79a')]),
     ('leasing', 1, '#20402c', [('text', 'LEASING OFFICE', 'arialb', (18, 30, 494, 98), '#f1ece0')]),
+    # quarter tiles (128 x 128): McDonald's pylon panel, flat colours for poles and board backs
+    ('mcdsq', 0.25, '#c8102e', [('logo', 'mcd', (14, 16, 114, 112))]),
+    ('pole', 0.25, '#5b5e61', []),
+    ('back', 0.25, '#2a2a2a', []),
 ]
+G = 6  # gutter px round every cell
 
 
 def main():
     atlas = Image.new('RGBA', (W, H), (0, 0, 0, 0))
-    out, col, row = {}, 0, 0
-    for name, span, bg, items in CELLS:
-        if col + span > W // CW:
-            col, row = 0, row + 1
-        cw = span * CW
+    QW, used, out, row = 128, set(), {}, 0
+    cols = W // QW
+
+    def place(n):  # first fit, n quarter units in one row
+        for r in range(H // CH):
+            for c in range(cols - n + 1):
+                if all((r, c + i) not in used for i in range(n)):
+                    for i in range(n):
+                        used.add((r, c + i))
+                    return r, c
+        raise SystemExit('atlas full')
+    order = sorted(CELLS, key=lambda c: -c[1])  # wide first
+    for name, span, bg, items in order:
+        n = int(span * 4)
+        row, col = place(n)
+        cw = n * QW
         cell = Image.new('RGBA', (cw, CH), (0, 0, 0, 0) if bg is None else bg)
         d = ImageDraw.Draw(cell)
         if bg is not None:  # thin darker frame, reads as a fascia panel edge
@@ -113,6 +131,8 @@ def main():
                 if not os.path.exists(os.path.join(RAW, it[1] + '.png')):
                     print('missing logo', it[1]); continue
                 im = fit(logo(it[1], it[3] if len(it) > 3 else None), it[2][2] - it[2][0], it[2][3] - it[2][1])
+                if len(it) > 4:  # recolour (keep alpha)
+                    im = Image.composite(Image.new('RGBA', im.size, it[4]), Image.new('RGBA', im.size, (0, 0, 0, 0)), im.getchannel('A'))
                 x = it[2][0] + (it[2][2] - it[2][0] - im.width) // 2
                 y = it[2][1] + (it[2][3] - it[2][1] - im.height) // 2
                 cell.alpha_composite(im, (x, y))
@@ -120,18 +140,26 @@ def main():
                 draw_text(d, it[1], it[2], it[3], it[4])
             elif it[0] == 'dot':
                 d.ellipse(it[2], fill=it[1])
-        x0, y0 = col * CW, row * CH
-        atlas.alpha_composite(cell, (x0, y0))
-        # uv rect (v up), inset half a texel
-        out[name] = [round((x0 + 0.5) / W, 5), round(1 - (y0 + CH - 0.5) / H, 5), round((x0 + cw - 0.5) / W, 5), round(1 - (y0 + 0.5) / H, 5), span * 4, 1 if bg is None else 0]
-        col += span
+        x0, y0 = col * QW, row * CH
+        iw, ih = cw - 2 * G, CH - 2 * G
+        inner = cell.resize((iw, ih), Image.LANCZOS)
+        slot = Image.new('RGBA', (cw, CH), (0, 0, 0, 0))
+        slot.paste(inner, (G, G))
+        for i in range(G):  # extrude the edges into the gutter
+            slot.paste(inner.crop((0, 0, iw, 1)), (G, i)); slot.paste(inner.crop((0, ih - 1, iw, ih)), (G, CH - 1 - i))
+        for i in range(G):
+            slot.paste(slot.crop((G, 0, G + 1, CH)), (i, 0)); slot.paste(slot.crop((G + iw - 1, 0, G + iw, CH)), (cw - 1 - i, 0))
+        atlas.paste(slot, (x0, y0))
+        # uv rect of the inner image (v up), inset half a texel; aspect = the drawing's own (span * 4)
+        out[name] = [round((x0 + G + 0.5) / W, 5), round(1 - (y0 + G + ih - 0.5) / H, 5), round((x0 + G + iw - 0.5) / W, 5), round(1 - (y0 + G + 0.5) / H, 5), span * 4, 1 if bg is None else 0]
+    out = {c[0]: out[c[0]] for c in CELLS}
     os.makedirs(OUTD, exist_ok=True)
     png = os.path.join(ROOT, 'data/raw/alt-dorms-north/sign/atlas.png')
     atlas.save(png)
     webp = os.path.join(OUTD, 'atlas.webp')
     subprocess.run(['cwebp', '-quiet', '-q', '88', '-alpha_q', '100', '-exact', png, '-o', webp], check=True)
     open(JS, 'w').write('{\n' + ',\n'.join(f'"{k}":{json.dumps(v, separators=(",", ":"))}' for k, v in out.items()) + '\n}\n')
-    print('cells', len(out), 'rows used', row + 1, webp, os.path.getsize(webp))
+    print('cells', len(out), 'slots used', len(used), '/', (H // CH) * cols, webp, os.path.getsize(webp))
 
 
 if __name__ == '__main__':

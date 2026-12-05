@@ -88,6 +88,45 @@ G2's module (pavilion with corner ramps, sunken garden court on State St). Resum
 
 R7 (entrance): the coordinator read the south-entrance pano as a curved brick half-dome; face-ramps-walk, corner-ramps-archives and side-east-door-window-wall all show a flat rectangular pavilion, so the curve is the equirectangular projection and the box stays (agreed with the coordinator). Fixed instead: the brick / soldier `liftMaterial` calls had been swallowed into a comment, so the upper wall rendered unlifted and near-black (now on their own line, gain 2.0); the entrance soffit is a lifted light concrete 0xe2ddd2; the storefront glass is lighter (0x4a5866, interior visible) in lifted bronze frames 0x5c4836, so the door wall reads as glazed doors instead of a dark slot. Sloped side wings and planter unchanged. Gaps: the skylight / lightwell glazing is the existing parallax glass, not re-checked against photos in this pass; the window walls read dark at noon where the photos show reflections of the trees.
 
+### Hicks H8 interior (underground reading room)
+
+References: `reference/hifi-v2/interiors/stewart-hicks/layout-spec.md` (Hicks part), `local-hicks-reading-room.jpg`, `reference/alt/hicks/interior`.
+
+Spaces: the pavilion is the entrance lobby (S storefront 2.3×2.35 m and E double door 2.1×2.3 m open, `navOpen`; terrazzo floor round a stair void at B+0.05). Twin grand stairs drop 4.25 m to the reading court G950 (x 76..140, z 302..331.4, floor B−4.2, ceiling B−0.5). The court has charcoal carpet, an oak walkway, concrete columns with leaning oak V-fins, linear LED strips, grey booth pods with mustard armchairs, stacks on the west and glass group rooms on the east. On the south, the lit curtain wall looks onto the sunken garden. There is no tunnel to Stewart, and `hotspots/stewart.js` is untouched. The interior is a lazy `interior` hook (anchor [119,316], radius 120, show 60): 14 meshes, 59.6k tris, 8 lights.
+
+**TERRAIN/COLLIDER CHANGE (terrain.js, ground.js, vegetation.js), hidden sink:** `terrain.flattenPoly(poly, y, blend, { hidden: true, holes: [[x0,z0,x1,z1], …] })`.
+- Physics `heightAt` takes the sunk height inside the poly. `renderHeightAt`, the chunk geometry and normals, `reliefLattice` and the grass height texture stay at grade.
+- `holes` (at most 8 in total across all sinks) cut the rendered ground away over the stair void, the sunken garden and the east well. The cut is compiled into the ground shader only while a hole exists.
+- Hicks sinks PIT 74..142 × 300..333.4 to B−4.45. Roof-slab boxes at B carry the lawn.
+- Proof (`.scratch/proof/sink-proof-real.mjs`, real campus terrain, old 9016bc9b vs new, 6.06M samples):
+  - With no hidden poly: 0 diffs in every output.
+  - With the sink: only physics `heightAt` differs, at 1540 samples (max 4.45 m), all inside the PIT bbox plus the 0.05 m blend.
+  - `renderHeightAt`, 156 chunks / 388k verts, the terrain ground geometry, 4.3M fine grass texels and 263k ring texels: 0 diffs.
+
+Walk-in (scripted, real physics), ALL OK:
+- lawn to lobby (0.05);
+- down the W stair to the court floor (B−4.20);
+- across the court S to z 329.9 and W to x 91.6;
+- a jump keeps the head at −1.41, below the ceiling at −0.5;
+- back up, out to the lawn (0.00);
+- E door (0.05);
+- the lawn over the room walks at grade (0.00, x 139.5→86.6).
+
+Perf (`tools/hifi/interior-perf.mjs`):
+- Within 100 m, the interior adds 14 to 16 draws and about 60k tris. At 400 m it adds nothing.
+- Inside: 860 calls, 2.57M tris, 88 fps.
+- Approach: 69.9 fps, worst frame 47.3 ms, 0 frames over 50 ms, 0 new programs.
+- At 200 m, shipped vs no-interior differed by 85 calls. This was not investigated and may be shadow variance.
+
+Smokes `saltline-check` (day and `walk=1&tod=night`): errors [].
+
+Shots: `int-hicks-ref` (reference vs render), `int-hicks-walkin-1..3`, and `int-hicks-entrance`, `-entrance-night`, `-court`, `-court-night`, `-top`, `-top-night`, `-aerial`, `-aerial-night`, `-lawn-eye`, `-lawn-eye-night`, `-lawn-e`, `-lawn-w`, `-street`, `-garden`. In the day and night views from above and from eye height there is no pit, crest halo or seam, and nothing floats.
+
+![Hicks ref vs render](shots/academic-core/int-hicks-ref.jpg)
+![Hicks walk-in](shots/academic-core/int-hicks-walkin-2.jpg)
+![Hicks top night](shots/academic-core/int-hicks-top-night.jpg)
+![Hicks lawn eye](shots/academic-core/int-hicks-lawn-eye.jpg)
+
 ## Mathematical Sciences Building (`math.js`)
 
 H8's module (tower with V-notch strips, pilotis undercroft, stone lobbies, low wings, east plaza). Resume pass against `reference/alt/math/` 01, 02, 03, 05: brick tint 0xe2b8a2 with `liftMaterial` gain 2.0 (orange-red as in 02, the north wing no longer near-maroon), far atlas brick lightened; canopy and base concrete 0xf6f4ee, stone lobbies 0xfaf6ee and the soffit 0xf2efe8, all lifted (gain 1.7–1.8), so the NE corner reads white as in 01; plaza and undercroft pavers `noGrass`; trunk colliders appended. Shots `math-sbs-w01`, `-w02`, `-w03`, `-w05`. Gaps: the undercroft floor reads darker than photo 05; the west wings' facades are unverified (ortho only).
@@ -220,6 +259,7 @@ East (Chauncey, New Chauncey, the village) and south:
 
 - House kit: small `yes` buildings in the village core (sw) may be shops and get a house treatment; window glass can look maroon in low sun (env reflection, same glass settings as the g5 kit); no far LOD (the whole module hides past 650 m); porch boxes only on axis-aligned fronts.
 - Hicks: the sunken-garden curtain wall and skylights have no reference photos (the lightwell photos show only the street parapet, rail, shrubs and trees); window-wall reflections.
+- Hicks H8: no Stewart/PMU tunnel (by design); the garden night pose is blocked by a tree, so no garden-night shot; ground holes are capped at 8 in total across all hidden sinks (shared with PMU's Atlas level); colliders changed in hicks.
 - Math: west wing facades (ortho only); the lifted soffit still leans slightly olive in deep shade.
 - Knoy: NE link to Nuclear Engineering (alley-nuclear-eng shows a side door with a brick-cheeked stair; its place on the footprint is uncertain); the court wall's exact line is from the photo, not surveyed.
 - Colliders changed in R8: six Knoy court-wall runs appended; R9: five Knoy fir trunks appended. Run the bake check after merge.

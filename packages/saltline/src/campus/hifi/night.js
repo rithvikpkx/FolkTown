@@ -2,11 +2,13 @@
 // uniforms only, so switching never recompiles a shader or changes the light count.
 //   - lampMaterial(): the street lamp globes / cobra lenses (roads.js tiles, street.js OSM lamps). A lit MeshStandardMaterial
 //     whose emissive colour goes warm at night (emissive is a uniform: no define changes).
-//   - poolGeometry() + poolMaterial(): cheap light pools under each lamp, soft draped discs drawn additively (no real light per
-//     lamp). By day their draw range is 0 (the mesh still binds its program each frame, so it is compiled at load, not at the
+//   - poolGeometry() + poolMaterial(): cheap light pools under each lamp, soft draped discs (no real light per lamp). They
+//     blend multiplicatively, out = dst * (1 + pool), so the pool brightens what is already there in proportion to its
+//     albedo: pale paving lights up, dark grass stays dark grass with its texture (an additive cream disc read flat on grass).
+//     At night the pool gain is high (the moonlit scene is dim); at sunset it is low. By day their draw range is 0 (the mesh still binds its program each frame, so it is compiled at load, not at the
 //     toggle).
 // URL: ?lamps=1 / ?lamps=0 force the lamps on / off whatever the time of day (otherwise on at ?tod=sunset and ?tod=night).
-import { AdditiveBlending, BufferGeometry, Color, Float32BufferAttribute, MeshBasicMaterial, MeshStandardMaterial } from 'three';
+import { AddEquation, BufferGeometry, CustomBlending, DstColorFactor, OneFactor, ZeroFactor, Color, Float32BufferAttribute, MeshBasicMaterial, MeshStandardMaterial } from 'three';
 
 const q = typeof location === 'undefined' ? null : new URLSearchParams(location.search);
 const LQ = q ? q.get('lamps') : null;
@@ -17,7 +19,7 @@ export const lampsFor = (tod) => (LAMPS_FORCED !== null ? LAMPS_FORCED : tod ===
 export const state = { lamps: lampsFor(TODQ), night: TODQ === 'night' };
 
 const WARM = new Color(1.0, 0.8, 0.55);
-export const TUNE = { lamp: 5.0, pool: 0.28 };
+export const TUNE = { lamp: 5.0, pool: 11.0, poolDusk: 0.8 };
 const lampMats = new Set();
 const pools = new Set();
 let poolMat = null;
@@ -41,13 +43,17 @@ export function lampMaterial(vertexColors = false) {
 
 export function poolMaterial() {
   if (poolMat) return poolMat;
-  poolMat = new MeshBasicMaterial({ vertexColors: true, transparent: true, blending: AdditiveBlending, depthWrite: false, fog: false, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -8 });
+  poolMat = new MeshBasicMaterial({ vertexColors: true, transparent: true, blending: CustomBlending, blendEquation: AddEquation,
+    blendSrc: DstColorFactor, blendDst: OneFactor, blendSrcAlpha: ZeroFactor, blendDstAlpha: OneFactor,
+    depthWrite: false, fog: false, toneMapped: false, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -8 });
   poolMat.name = 'campus_lamp_pool';
-  poolMat.color.copy(WARM).multiplyScalar(TUNE.pool);
+  applyPool();
   return poolMat;
 }
+function applyPool() { if (poolMat) poolMat.color.copy(WARM).multiplyScalar(state.night ? TUNE.pool : TUNE.poolDusk); }
 
-const SEG = 16, RING = [0, 0.28, 0.58, 1], FALL = [1, 0.7, 0.28, 0], LIFT = 0.22;
+// falloff (1 - r^2)^2 over six rings: no visible ring edge, a long soft tail
+const SEG = 16, RING = [0, 0.15, 0.32, 0.5, 0.68, 0.85, 1], FALL = RING.map((r) => (1 - r * r) ** 2), LIFT = 0.22;
 /**
  * Draped soft discs, one per spot { x, z, r, k? } (k scales the centre brightness), following hy(x, z) + a small lift.
  * @returns BufferGeometry (indexed) registered for the toggle, or null when there are no spots
@@ -83,8 +89,9 @@ export function registerPool(g) {
 }
 
 /** flip the lamps (globes + pools): uniforms and draw ranges only */
-export function setLamps(on) {
-  state.lamps = !!on;
+export function setLamps(on, night = state.night) {
+  state.lamps = !!on; state.night = !!night;
+  applyPool();
   for (const m of lampMats) applyLamp(m);
   for (const g of pools) g.setDrawRange(0, state.lamps ? Infinity : 0);
 }

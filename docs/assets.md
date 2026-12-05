@@ -1168,6 +1168,8 @@ Lilly greenhouses (`cov-lsr`), Forestry Building, EEL greenhouse range and FPRD 
 
 Stadium Ave chapter-house-sized "school" buildings in `cov-stadium-health` (501, 503, 519, 525, 607, 608 Stadium Ave / University St): no ground photos found; massing, roofs and entries from the Esri ortho, reference only (needs-clearance). Glass block on the PUSH stair tower is a flat colour in code.
 
+Far-ring coverage kits (`cov-far-sw`, `cov-far-west`, `cov-far-singles`: far south-west apartment complexes, West Lafayette Christian Church, the x -760 semidetached row, the Klondike library, Northview Church, the far-west sheds and 17 scattered singletons): no ground photos; footprints are the OSM collider rings and roofs, colours and entries are read from the Esri World Imagery ortho (https://services.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer, Esri, Maxar and contributors), reference only, nothing shipped (needs-clearance). Siding, metal and shingle colours are flat colours in code or tints of the textures above.
+
 ### discovery (7 files, 6 needs-clearance)
 
 ```text

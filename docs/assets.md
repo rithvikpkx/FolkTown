@@ -1156,6 +1156,18 @@ West Greek row (`cov-west-greek`: Zeta Tau Alpha, FarmHouse, Chi Omega, Hillel, 
 
 Lilly greenhouses (`cov-lsr`), Forestry Building, EEL greenhouse range and FPRD (`cov-ag-forestry`): no ground photos found; built from the Esri ortho, reference only (needs-clearance). Greenhouse glazing is a canvas texture generated in code.
 
+### cov-health (5 files, 5 needs-clearance)
+
+```text
+01-heine-se-entrance.jpg	https://www.flickr.com/photos/46322885@N00/64976464	BoilerMap	all rights reserved (needs-clearance)	Heine Pharmacy Building
+02-jnsn-pass-through.jpg	https://www.flickr.com/photos/46322885@N00/65321763	BoilerMap	all rights reserved (needs-clearance)	Johnson Hall of Nursing
+03-jnsn-cantilever.jpg	https://www.flickr.com/photos/46322885@N00/64954461	BoilerMap	all rights reserved (needs-clearance)	Johnson Hall of Nursing
+04-push-urgent-care.jpg	https://www.flickr.com/photos/46322885@N00/64973279	BoilerMap	all rights reserved (needs-clearance)	Purdue University Student Health Center
+05-push-annex.jpg	https://www.flickr.com/photos/46322885@N00/64973053	BoilerMap	all rights reserved (needs-clearance)	Purdue University Student Health Center
+```
+
+Stadium Ave chapter-house-sized "school" buildings in `cov-stadium-health` (501, 503, 519, 525, 607, 608 Stadium Ave / University St): no ground photos found; massing, roofs and entries from the Esri ortho, reference only (needs-clearance). Glass block on the PUSH stair tower is a flat colour in code.
+
 ### discovery (7 files, 6 needs-clearance)
 
 ```text

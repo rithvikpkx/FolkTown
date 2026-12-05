@@ -934,34 +934,39 @@ export async function build(G = {}, zone = {}) {
   const Bfl = K.buf('floor'), Bce = K.buf('ceiling'), Btr = K.buf('trim'), Bgd = K.buf('gold'), Bdk = K.buf('dark');
   const Bgl = K.buf('glass'), Bst = K.buf('steel'), Bvc = K.buf('vomSign'), Bcn = K.buf('concession');
   const openOuterSections = new Set([0, 1, 4, 5, 15]); // SW Vestibule (4, 5) + East Pavilion Atrium (15, 0, 1)
+  // team world (loader visibility): the concourse bays behind the open entrances are seen from outside through the SW doors
+  // and the East atrium glass, so their floor, soffit, walls and column go in the always-drawn shell layer (K.shell); the
+  // bowl, court, dome, Holloway and the closed bays are contents (K.group), which the loader hides at range.
+  const [SBfl, SBce] = K.inShell(() => [K.buf('floor'), K.buf('ceiling')]);
 
   for (let k = 0; k < NSEC; k++) {
     const a0 = k * SEC_DA, a1 = (k + 1) * SEC_DA, am = (a0 + a1) * 0.5;
+    const open = openOuterSections.has(k), inS = open ? K.inShell : (fn) => fn();
     // Concourse + Vomitory + Mid-Bowl Walkway floor wedge (r = 28.75..45.55, local y = 0.0 m)
     const wIn0 = LXY(28.75, a0), wIn1 = LXY(28.75, a1), wOut1 = LXY(45.55, a1), wOut0 = LXY(45.55, a0);
-    Bfl.q([wIn0[0], 0, wIn0[1]], [wOut0[0], 0, wOut0[1]], [wOut1[0], 0, wOut1[1]], [wIn1[0], 0, wIn1[1]], 0.25, 0.25);
+    (open ? SBfl : Bfl).q([wIn0[0], 0, wIn0[1]], [wOut0[0], 0, wOut0[1]], [wOut1[0], 0, wOut1[1]], [wIn1[0], 0, wIn1[1]], 0.25, 0.25);
     K.collide([wIn0, wOut0, wOut1, wIn1], -0.35, 0.0, { surface: 'concrete', noNav: true, noProxy: true });
 
     // Concourse ceiling soffit under Upper Seating Bowl (r = 35.8..45.4, y = 4.45 m)
     const cIn0 = LXY(35.8, a0), cIn1 = LXY(35.8, a1), cOut1 = LXY(45.4, a1), cOut0 = LXY(45.4, a0);
-    Bce.q([cIn0[0], 4.45, cIn0[1]], [cIn1[0], 4.45, cIn1[1]], [cOut1[0], 4.45, cOut1[1]], [cOut0[0], 4.45, cOut0[1]], 0.25, 0.25);
+    (open ? SBce : Bce).q([cIn0[0], 4.45, cIn0[1]], [cIn1[0], 4.45, cIn1[1]], [cOut1[0], 4.45, cOut1[1]], [cOut0[0], 4.45, cOut0[1]], 0.25, 0.25);
 
     // Outer drum interior wall (r = 45.2 m) with wide open portals into SW Vestibule & East Atrium
     const oA = LXY(45.2, a0), oB = LXY(45.2, a1);
     const oDoors = openOuterSections.has(k) ? [{ u: Math.hypot(oB[0] - oA[0], oB[1] - oA[1]) / 2, width: 7.4, y0: 0, y1: 4.1 }] : [];
-    K.wallWithOpenings(oA, oB, { y0: 0, y1: 4.5, thick: 0.45, mat: 'brickInt', doors: oDoors });
+    inS(() => K.wallWithOpenings(oA, oB, { y0: 0, y1: 4.5, thick: 0.45, mat: 'brickInt', doors: oDoors }));
 
     // Inner concourse drum wall (r = 36.2 m) with open 3.2 m Vomitory Portal on EVERY section!
     const iA = LXY(36.2, a0), iB = LXY(36.2, a1);
     const iLen = Math.hypot(iB[0] - iA[0], iB[1] - iA[1]);
-    K.wallWithOpenings(iA, iB, { y0: 0, y1: 4.45, thick: 0.5, mat: 'wall', doors: [{ u: iLen / 2, width: 3.2, y0: 0, y1: 3.25 }] });
+    inS(() => K.wallWithOpenings(iA, iB, { y0: 0, y1: 4.45, thick: 0.5, mat: 'wall', doors: [{ u: iLen / 2, width: 3.2, y0: 0, y1: 3.25 }] }));
     // Gold/Black Vomitory header sign above portal on concourse side
     const vs0 = LXY(36.52, am - 0.045), vs1 = LXY(36.52, am + 0.045);
     Bvc.q([vs0[0], 3.3, vs0[1]], [vs1[0], 3.3, vs1[1]], [vs1[0], 4.1, vs1[1]], [vs0[0], 4.1, vs0[1]], 1, 1, [[0, 0], [1, 0], [1, 1], [0, 1]]);
 
     // Structural concrete concourse column at r = 44.6 m
     const cp = LXY(44.5, a0);
-    K.column(cp[0], cp[1], { size: 0.7, y0: 0, y1: 4.45, mat: 'wall' });
+    inS(() => K.column(cp[0], cp[1], { size: 0.7, y0: 0, y1: 4.45, mat: 'wall' }));
 
     // Concession counters & menu boards on non-entry outer concourse bays (even closed sections)
     if (!openOuterSections.has(k) && k % 2 === 0) {
@@ -1048,8 +1053,10 @@ export async function build(G = {}, zone = {}) {
   }
 
   // ---------- 2C. SW Entrance Vestibule & East Pavilion Atrium (Walkable Floors, Open Perimeter Walls, Trophy Cases) ----------
-  // SW Entrance Vestibule slab & ceiling (covers E[12..17] -> Outer Concourse Ring)
+  // SW Entrance Vestibule slab & ceiling (covers E[12..17] -> Outer Concourse Ring); all of 2C is shell (seen through glass)
+  K.layer('shell');
   {
+    const Bfl = SBfl, Bce = SBce, Bdk = K.buf('dark'), Bgl = K.buf('glass'), Bgd = K.buf('gold');
     const swPoly = [LXY(44.6, 1.5), LXY(44.6, 2.35), LXY(57.0, 2.35), LXY(57.0, 1.5)];
     Bfl.q([swPoly[0][0], 0, swPoly[0][1]], [swPoly[1][0], 0, swPoly[1][1]], [swPoly[2][0], 0, swPoly[2][1]], [swPoly[3][0], 0, swPoly[3][1]], 0.25, 0.25);
     K.collide(swPoly, -0.35, 0.0, { surface: 'concrete', noNav: true, noProxy: true });
@@ -1070,6 +1077,7 @@ export async function build(G = {}, zone = {}) {
   noGrass.push([[-142, -701], [-112.6, -701], [-112.6, -617], [-142, -617]]); // team world
   K.light(52, 8.5, 16, { color: 0xfff4e0, intensity: 16, distance: 26 });
   K.light(52, 8.5, -10, { color: 0xfff4e0, intensity: 16, distance: 26 });
+  K.layer('');
 
   // Perimeter physics walls for BASE (E[0..23]) and enterable East Atrium (E[23..39]), leaving ALL main entrances wide open!
   const wallSkipOpen = {
@@ -1341,8 +1349,13 @@ export async function build(G = {}, zone = {}) {
 
   const group = new Group();
   group.name = 'mackey';
-  group.add(extGroup, K.group);
-  lodSwitch(group, near, far, C, 340, (_cam, isFar) => { K.group.visible = !isFar; });
+  group.add(extGroup, K.shell, K.group);
+  // team world: the loader owns K.group's visibility when it takes `interior` (interior.owned); the shell follows the LOD
+  const interior = {
+    group: K.group, show: 25, see: 35, // see: the doorway bays are shell, so the bowl only shows through a vomitory up close
+    entrances: [13, 14, 15, 24, 30, 34, 38].map((i) => [(E[i][0] + E[i + 1][0]) / 2, (E[i][1] + E[i + 1][1]) / 2]),
+  };
+  lodSwitch(group, near, far, C, 340, (_cam, isFar) => { if (!interior.owned) K.group.visible = !isFar; K.shell.visible = !isFar; });
 
   return {
     id: 'mackey',
@@ -1359,14 +1372,16 @@ export async function build(G = {}, zone = {}) {
     lights: fin.lights,
     navOpen: fin.navOpen,
     update() {},
+    interior,
     // fast travel: the SW plaza on John R. Wooden Dr, facing the Burke Southwest Entrance
     view: { x: -226, z: -590, yaw: Math.atan2(-(-200 + 226), -(-624 + 590)) },
     stats: {
       tris: extTris + fin.tris,
       extTris,
-      intTris: fin.tris,
+      intTris: fin.tris - fin.shellTris,
+      shellTris: fin.shellTris,
       farTris,
-      drawsNear: drawCount(near) + drawCount(K.group),
+      drawsNear: drawCount(near) + drawCount(K.shell) + drawCount(K.group),
       drawsFar: drawCount(far),
       centre: C,
       concourseWorldY,

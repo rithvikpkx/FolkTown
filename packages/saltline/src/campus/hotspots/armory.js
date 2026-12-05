@@ -539,6 +539,11 @@ function buildInterior(M) {
     },
   });
 
+  // Exterior-visible parts go to the 'shell' layer (K.shell, always drawn with the near LOD): floors and threshold steps,
+  // the perimeter walls with their ribbon-window glass, the gable faces, the lobby wall seen through the south door, the
+  // ceilings and the lit pendants (seen through the north arch window at night). The rest (K.group) is shown by the
+  // loader only near the building (`interior: { group, show }`). Collider order is unchanged.
+  K.layer('shell');
   // ---- 1. Ground Floor Slab (y = 0.30 m) + Smooth Entry Step Aprons ----
   K.slab({ x0: X0 + 0.18, z0: ZN + 0.18, x1: X1 - 0.18, z1: ZS - 0.18 }, Y_FL1, { thick: 0.30, mat: 'floor', edge: 'trim' });
   // South exterior steps collision (0.0 -> 0.15 -> 0.30, stepH 0.15 m << 0.42 m moveCapsule step-up)
@@ -640,6 +645,7 @@ function buildInterior(M) {
       { u: -168.5 - IX0, width: 2.8, y0: Y_FL1, y1: 3.65 }, // East Gallery Stair access
     ],
   });
+  K.layer('');
   // Flanking Lobby-to-ROTC wing partitions (x = -195.5 and -178.5, open central corridor doors)
   for (const px of [-195.5, -178.5]) {
     K.wallWithOpenings([px, ZF + 0.16], [px, IZS - 0.16], {
@@ -657,9 +663,9 @@ function buildInterior(M) {
   // 2nd-Floor South ROTC Gallery & Balcony Slab (y = 4.50 m, projecting north to z = -54.5 with stair well cutouts)
   const holeW = { x0: -206.75, z0: -51.6, x1: -204.25, z1: -51.2 + stW.length - 0.02 };
   const holeE = { x0: -169.75, z0: -51.6, x1: -167.25, z1: -51.2 + stE.length - 0.02 };
-  K.slab({ x0: IX0 + 0.14, z0: -54.5, x1: IX1 - 0.14, z1: IZS - 0.14 }, Y_FL2, {
+  K.inShell(() => K.slab({ x0: IX0 + 0.14, z0: -54.5, x1: IX1 - 0.14, z1: IZS - 0.14 }, Y_FL2, {
     thick: 0.30, mat: 'trim', soffit: 'ceiling', edge: 'trim', holes: [holeW, holeE],
-  });
+  }));
   // Balcony Parapet Railing (z = -54.45, y = 4.50..5.60) + Stairwell Guardrails (open at top z = -44.9!)
   const Dk = K.buf('dark'), Tr = K.buf('trim');
   K.box(Tr, XM, Y_FL2 + 0.42, -54.42, IX1 - IX0 - 0.3, 0.84, 0.16);
@@ -693,7 +699,8 @@ function buildInterior(M) {
   }
 
   // ---- 4. 11 Full-Span White Painted Steel Gable Roof Trusses + Wood Roof Sheathing Underside ----
-  const ST = K.buf('steel'), WD = K.buf('deckWood'), GL = K.buf('light');
+  // shell: the trusses, purlins, lamps and roof underside read through the north arch window from 100 m (before/after shots)
+  const [ST, WD, GL, DK] = K.inShell(() => [K.buf('steel'), K.buf('deckWood'), K.buf('light'), K.buf('dark')]);
   const topY = (x) => roofY(x) - 0.35;
   const Y_CHORD = 10.6;
   const trussZs = [];
@@ -720,7 +727,7 @@ function buildInterior(M) {
     K.beam(ST, [XM, Y_CHORD, z], [XM, topY(XM), z], 0.15);
     // High-bay industrial pendant lamps hanging along the nave chord
     for (const lx of [-197.0, -177.0]) {
-      K.beam(K.buf('dark'), [lx, Y_CHORD, z], [lx, Y_CHORD - 0.45, z], 0.05);
+      K.beam(DK, [lx, Y_CHORD, z], [lx, Y_CHORD - 0.45, z], 0.05);
       K.box(GL, lx, Y_CHORD - 0.52, z, 0.55, 0.14, 0.55);
     }
   }
@@ -880,7 +887,7 @@ export async function build(G = {}, zone) {
   const intK = buildInterior(M);
   const intFin = intK.finish();
   const near = new Group(); near.name = 'armory-near';
-  near.add(nearExt, intK.group);
+  near.add(nearExt, intK.shell, intK.group);
   const far = farKit(M).group('armory-far');
   const { root } = lodRoot(ID, near, far, C, FAR);
   const group = new Group(); group.name = ID; group.add(root);
@@ -895,10 +902,11 @@ export async function build(G = {}, zone) {
   group.add(trees, tpump);
   const stats = {
     tris: nearExt.userData.tris + intFin.tris,
-    draws: nearExt.userData.draws + intK.group.children.filter((c) => c.isMesh).length,
+    draws: nearExt.userData.draws + intK.shell.children.length + intK.group.children.filter((c) => c.isMesh).length,
     trisFar: far.userData.tris,
     drawsFar: far.userData.draws,
-    interiorTris: intFin.tris,
+    interiorTris: intFin.tris - intFin.shellTris, // contents only (hidden beyond `show`); shell: intFin.shellTris
+    shellTris: intFin.shellTris,
   };
   group.userData.stats = stats;
   return {
@@ -912,6 +920,8 @@ export async function build(G = {}, zone) {
     interiorBoxes: intFin.interiorBoxes,
     lights: intFin.lights,
     navOpen: intFin.navOpen,
+    // contents shown by the loader within 60 m of the interior boxes, or through an open portal within 80 m (hotspots.js)
+    interior: { group: intK.group, show: 60, see: 80, entrances: [[XM, ZS], [VX, VZC], [X0, VZC], [XM, ZN]] },
     stats,
     update() {},
   };

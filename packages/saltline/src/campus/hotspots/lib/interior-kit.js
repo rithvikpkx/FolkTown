@@ -125,7 +125,7 @@ export function createInterior(o = {}) {
   // always drawn and hand only K.group (the contents) to the loader's interior visibility. Colliders are unaffected.
   let layer = '';
   const shell = new Group();
-  shell.name = group.name + '-shell';
+  shell.name = (group.name.replace(/[-_]?interior/i, '') || 'kit') + '-shell'; // no 'interior' in it: tools treat those as contents
   shell.position.copy(group.position);
   shell.rotation.y = yaw;
   const solids = [], boxes = [], interiorBoxes = [], lights = [], navOpen = [];

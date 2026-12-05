@@ -517,7 +517,7 @@ export function buildGround(zone, mats, opts = {}) {
         vec3 pa = tex2(pA, pp, ${opts.paveName ? '0.0' : 'pw'}).rgb, pnn = tex2(pN, pp, ${opts.paveName ? '0.0' : 'pw'}).xyz * 2.0 - 1.0; float pr = 0.8;
         pa = mix(vec3(dot(pa, vec3(0.333))), pa, ${opts.paveName ? '0.85' : '0.45'}) * (0.95 + 0.3 * n2) * mix(0.95, 1.12, n3); pnn.xy *= ${opts.paveName ? '0.8' : '0.45'}; // smooth concrete-ish walk, not cobbles
         vec3 aa = tex2(aA, ap, aw).rgb, ann = vec3(0.0, 0.0, 1.0); float ar_ = 0.88;
-        aa *= 0.75 + 0.5 * n2;
+        aa *= (0.75 + 0.5 * n2)${LU ? ' * vec3(0.715, 0.696, 0.662)' : ''}; // big zones: hifi/roads.js asphalt colour / 1.3 (same tone as the near ribbons, warm mid-grey)
         ga = mix(ga, ga * vec3(0.55, 0.5, 0.35), rim * 0.8);
         ${TR ? `{ // slopes read from street level: mown bands along the contours (every ~0.75 m of rise) and a slightly deeper, cooler green on the slope
           float sl = length(normalize(vWN).xz); // sin(slope): 0 flat, ~0.12 at 7 degrees (Slayter Hill), 0.42 at 25

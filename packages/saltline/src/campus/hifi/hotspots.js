@@ -518,12 +518,15 @@ export function hotspotNoGrass(hot, T) {
   };
 }
 
-export function hotspotCovers(hot, pad = 0.8) {
-  // 32 m cell grid over the padded solid boxes and clear-polygon boxes (called per vertex by the street/road layers)
+export function hotspotCovers(hot, pad = 0.8, { tight = false } = {}) {
+  // 32 m cell grid over the padded solid boxes and clear-polygon boxes (called per vertex by the street/road layers).
+  // tight: a solid covers only within `pad` of its polygon, not its whole box (a rotated footprint's box can take in
+  // a street the module leaves to the world: wang's box spans Northwestern Ave); used for the road carriageways.
+  const near = (x, z, p) => { if (inPoly(x, z, p)) return true; for (let i = 0, j = p.length - 1; i < p.length; j = i++) { const ax = p[j][0], az = p[j][1], dx = p[i][0] - ax, dz = p[i][1] - az, L = dx * dx + dz * dz || 1, t = Math.max(0, Math.min(1, ((x - ax) * dx + (z - az) * dz) / L)); if (Math.hypot(x - ax - dx * t, z - az - dz * t) < pad) return true; } return false; };
   const CS = 32, grid = new Map();
   const add = (x0, z0, x1, z1, e) => { for (let i = Math.floor(x0 / CS); i <= Math.floor(x1 / CS); i++) for (let j = Math.floor(z0 / CS); j <= Math.floor(z1 / CS); j++) { const k = i * 8192 + j; (grid.get(k) || grid.set(k, []).get(k)).push(e); } };
   for (const l of hot.list) {
-    for (const s of l.solids) add(s.bb[0] - pad, s.bb[1] - pad, s.bb[2] + pad, s.bb[3] + pad, { b: s.bb });
+    for (const s of l.solids) add(s.bb[0] - pad, s.bb[1] - pad, s.bb[2] + pad, s.bb[3] + pad, { b: s.bb, p: tight ? s.poly : null });
     for (const c of l.clear) add(c.bb[0], c.bb[1], c.bb[2], c.bb[3], { c });
   }
   for (const c of hot.preClear || []) add(c.bb[0], c.bb[1], c.bb[2], c.bb[3], { c }); // deferred modules' static lod.clear
@@ -531,7 +534,7 @@ export function hotspotCovers(hot, pad = 0.8) {
     const list = grid.get(Math.floor(x / CS) * 8192 + Math.floor(z / CS));
     if (!list) return false;
     for (const e of list) {
-      if (e.b) { const b = e.b; if (x > b[0] - pad && x < b[2] + pad && z > b[1] - pad && z < b[3] + pad) return true; }
+      if (e.b) { const b = e.b; if (x > b[0] - pad && x < b[2] + pad && z > b[1] - pad && z < b[3] + pad && (!e.p || near(x, z, e.p))) return true; }
       else { const c = e.c; if (x > c.bb[0] && x < c.bb[2] && z > c.bb[1] && z < c.bb[3] && inPoly(x, z, c.poly)) return true; }
     }
     return false;

@@ -274,7 +274,7 @@ export async function buildHifi(G, zone, { walk = false } = {}) {
   // roads.js (streamed street geometry + markings) replaces street.js road lines and crosswalks; ?roads=0 for the old ones
   let roads = null;
   if (param('roads') !== '0') {
-    try { roads = buildRoads(G, zone, { terrain, covers, base: BASE + 'hifi/streets/' }); root.add(roads); } catch (e) { console.error('[hifi] roads failed', e); roads = null; }
+    try { roads = buildRoads(G, zone, { terrain, covers, roadCovers: hotspotCovers(hot, 0.8, { tight: true }), base: BASE + 'hifi/streets/' }); root.add(roads); } catch (e) { console.error('[hifi] roads failed', e); roads = null; }
   }
   lap('roads', t); t = performance.now();
   try { street = buildStreet(G, zone, covers, { terrain, noRoads: !!roads }); root.add(street); } catch (e) { console.error('[hifi] street failed', e); }

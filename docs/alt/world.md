@@ -214,6 +214,25 @@ Owner feedback: "the lighting in Chauncey feels dim" and the lamps read as "a bu
 - Shots: `night-ch-chauncey`, `night-ch-state`, `night-ch-air` in `docs/alt/shots/world/`. Before is on the left, after is on the right.
 - **Next (follow-up):** lamps that light the world, not only the ground. A small grid texture of lamp positions read in the ground, facade and kit materials (smooth falloff × N·L × night), compiled at load.
 
+### Round 6b2 (5 December 2026): neutral, dimmer night fill
+
+Owner: "it weirdly feels too bright in Chauncey now. The blue tint doesn't look as good." The halos, lit shop floors, lamp colour, lit windows and lamp density stay as in 6b.
+
+- **Fill, about halfway back:** moon 0.34 → 0.27, sky light ×1.8 → ×1.4, exposure 1.15 → 1.07, clamp 1.85 → 1.7.
+- **Near-neutral, very slightly cool grey instead of blue:**
+  - moon colour (0.5, 0.64, 1) → (0.75, 0.8, 0.9)
+  - ground bounce → (0.029, 0.03, 0.033)
+  - haze → (0.026, 0.029, 0.035)
+  - The night sky image is itself blue, so the sky shader has a new `uSat` uniform. It is 1 for the visible sky. The night preset's `envSat: 0.3` desaturates the image only for the image-based-lighting capture, so the sky still looks like a night sky but the light it casts is grey. The uniform is compiled into the sky program at install, so the toggle is unchanged.
+- **Toggle:** 0.9 to 1.2 ms. Programs went 144 → 145 on the first toggle and 145 → 145 → 146 over day → night. The only new program each time was a shadow depth variant (`:depth,...`) for a streamed caster, as in 6b.
+- **Night draw calls (perf probe: +230 draws and +0.75M triangles at spawn):**
+  - Pools and halos used to be built per 128 m road tile: two draws per built tile, about 110 tiles in range. `roads.js` now builds them once per 256 m block (`buildNight`) when the block's first tile streams in, and drops them with the block. That is two draws per block.
+  - A pool disc is now 10 sides × 4 rings (70 triangles), down from 16 × 6 (176). Its outer ring is black, so the polygon never shows.
+  - Day → night at the mall pose went from 988 → 1141 calls and 2.45 → 2.96M triangles to 983 → 991 calls and 2.45 → 2.58M triangles. At Chauncey it went from 657 → 737 to 651 → 651.
+- **FPS** (headless, vsync 60), day/night: mall 60.0/60.0, Chauncey 59.9/59.9, State 60.0/60.0, Chauncey aerial 59.9/60.0, State St west 59.9/60.0.
+- **Pools** still read as light against the darker surroundings. Edges are unchanged.
+- Shots: `night-neutral-chauncey`, `night-neutral-state`, `night-neutral-air`. Left is c9354449 (blue fill), right is neutral.
+
 ## Known gaps and next steps
 
 1. **Junctions:** curb returns, corner fillets, roundabout island edges and turn arrows are in (round 3). No driveway aprons; service-road junctions get asphalt fans but no curb returns. Medians aren't needed so far (OSM maps dual carriageways as separate ways). Bridge decks are visual only, with no walk floor.

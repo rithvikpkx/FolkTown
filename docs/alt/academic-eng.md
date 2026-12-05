@@ -77,3 +77,10 @@ Reference photographs are not shipped. They are only used for modelling and the 
 | armory | 6 (+1 excluded: 06 is UW-Madison's Red Gym) | vaxomatic CC BY 2.0, artistmac CC BY-SA 2.0; Purdue newsroom/collections, courthouselover and BoilerMap all rights reserved (list in `reference/hifi/armory/SOURCES.md`) | 4 |
 | hagle | 9 | Browning Day project photos, Purdue Bands, Google Street View stills 2026, Purdue tour (list in `reference/alt/hagle/sources.txt`) | 9 |
 | bechtel | 6 | Purdue tour photo, Google Street View stills 2026 (`reference/alt/bechtel/sources.txt`) | 6 |
+| dp | 10 | Commons Jischke photo; Flickr David441491 BY-NC-ND 2.0, rexp2 all rights reserved, c.harnish, dcheath8, vaxomatic (licence unknown); list in `reference/alt/dp/sources.txt` | 9 |
+
+## West research area and Discovery Park (coverage pass, Dec 2026)
+
+Owner priority: a decent exterior on every unmodelled footprint, one round each. Shared kit `lib/alt-academic-eng-dp-kit.js` turns a spec (footprint ring from `data/alt-academic-eng-dp.json`, height, wall/window style per face, doors, canopies, signs, penthouses) into a building with one solid per footprint ring.
+
+Batch 1 (`hotspots/dp-research.js`): Jischke BME, Old Herrick (hip shingle roof, cross gable, dormers, cupola, front canopy), New Herrick, Hockmeyer, DLR. Shots `dp-*` in `docs/alt/shots/academic-eng/`. Gaps: Hockmeyer's curved brick plaza wall and the deep glass atrium are not modelled. DLR's north rotunda is outside its footprint and is skipped. Window rhythm is generic panels.

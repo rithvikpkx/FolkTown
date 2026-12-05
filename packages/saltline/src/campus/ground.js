@@ -229,7 +229,7 @@ export function terrainGroundGeometry(b, terrain, step = TERRAIN_STEP, margin = 
   const pos = new Float32Array(nx * nz * 3), uv = new Float32Array(nx * nz * 2);
   for (let j = 0; j < nz; j++) for (let i = 0; i < nx; i++) {
     const k = j * nx + i, x = xs[i], z = zs[j];
-    pos[k * 3] = x; pos[k * 3 + 1] = terrain.heightAt(x, z); pos[k * 3 + 2] = z;
+    pos[k * 3] = x; pos[k * 3 + 1] = visH(terrain)(x, z); pos[k * 3 + 2] = z;
     uv[k * 2] = i / (nx - 1); uv[k * 2 + 1] = 1 - j / (nz - 1);
   }
   const idx = new Uint32Array((nx - 1) * (nz - 1) * 6);
@@ -256,8 +256,11 @@ const LODS = [{ step: 2, d: 220 }, { step: 4, d: 520 }, { step: 8, d: 1100 }, { 
 // on an 8 m lattice per chunk, bilinear to the vertices. The shader uses it to shade the land form (lusher, darker hollows;
 // drier, paler crests) so slopes and pads read from eye level, not only from the air.
 const RL = 8, RN = CH / RL + 1;
+// rendered height: terrain.renderHeightAt keeps the ground at grade over hidden sinks (terrain.js flattenPoly opts.hidden:
+// underground rooms); identical to heightAt everywhere else
+const visH = (terrain) => terrain.renderHeightAt || terrain.heightAt;
 function reliefLattice(terrain, x0, z0) {
-  const R = new Float32Array(RN * RN), h = (x, z) => terrain.heightAt(x, z);
+  const R = new Float32Array(RN * RN), h = visH(terrain);
   for (let j = 0; j < RN; j++) for (let i = 0; i < RN; i++) {
     const x = x0 + i * RL, z = z0 + j * RL, c = h(x, z);
     const l8 = (h(x + 8, z) + h(x - 8, z) + h(x, z + 8) + h(x, z - 8)) / 4 - c;
@@ -275,11 +278,11 @@ const reliefAt = (R, u, v) => { // u, v in lattice cells
 function chunkGeometry(terrain, x0, z0, step, rel, W = CH, D = CH) {
   const nx = Math.round(W / step) + 1, nz = Math.round(D / step) + 1, sk = step * 0.6 + 1.5; // skirt depth hides cracks between LODs
   const NN = nx * nz, N = NN + 2 * (nx + nz), pos = new Float32Array(N * 3), nor = new Float32Array(N * 3), uv = new Float32Array(N * 2), ar = new Float32Array(N);
-  const e = Math.max(1, step);
+  const e = Math.max(1, step), H = visH(terrain);
   const put = (k, x, y, z, vx, vy, vz) => { pos[k * 3] = x; pos[k * 3 + 1] = y; pos[k * 3 + 2] = z; nor[k * 3] = vx; nor[k * 3 + 1] = vy; nor[k * 3 + 2] = vz; uv[k * 2] = (x - x0) / W; uv[k * 2 + 1] = 1 - (z - z0) / D; ar[k] = rel ? reliefAt(rel, (x - x0) / RL, (z - z0) / RL) : 0; };
   for (let j = 0; j < nz; j++) for (let i = 0; i < nx; i++) {
-    const x = x0 + i * step, z = z0 + j * step, y = terrain.heightAt(x, z);
-    const hx = terrain.heightAt(x + e, z) - terrain.heightAt(x - e, z), hz = terrain.heightAt(x, z + e) - terrain.heightAt(x, z - e);
+    const x = x0 + i * step, z = z0 + j * step, y = H(x, z);
+    const hx = H(x + e, z) - H(x - e, z), hz = H(x, z + e) - H(x, z - e);
     const l = Math.hypot(hx, 2 * e, hz);
     put(j * nx + i, x, y, z, -hx / l, (2 * e) / l, -hz / l);
   }
@@ -483,6 +486,13 @@ export function buildGround(zone, mats, opts = {}) {
   if (LU) { const lm = getLanduse(zone); Object.assign(u, { uLand: { value: lm.texture }, uLO: { value: lm.origin }, uLS: { value: lm.size } }); }
   const mat = new MeshStandardMaterial({ color: 0xffffff, roughness: 1, metalness: 0 });
   mat.name = 'campus_ground';
+  // holes (terrain.js flattenPoly opts.hidden + opts.holes): rects of ground cut away over an underground room's open stair
+  // void; read live from terrain.hidden (a sink added after this material is built still counts). None: no fragment discarded.
+  if (TR) {
+    const HV = [0, 1, 2, 3].map(() => new Vector4()), hs = () => (T.hidden || []).flatMap((s) => s.holes || []).slice(0, 4);
+    u.uHoles = { get value() { hs().forEach((r, i) => HV[i].set(r[0], r[1], r[2], r[3])); return HV; } };
+    u.uHoleN = { get value() { return hs().length; } };
+  }
   mat.onBeforeCompile = (s) => {
     Object.assign(s.uniforms, u);
     const RLF = TR && LU; // relief attribute (chunked terrain only)
@@ -490,9 +500,10 @@ export function buildGround(zone, mats, opts = {}) {
       .replace('#include <common>', '#include <common>\nvarying vec3 vWP;' + (TR ? '\nvarying vec3 vWN;' : '') + (RLF ? '\nattribute float aRel; varying float vRel;' : ''))
       .replace('#include <begin_vertex>', '#include <begin_vertex>\nvWP = (modelMatrix * vec4(transformed, 1.0)).xyz;' + (TR ? '\nvWN = normalize(mat3(modelMatrix) * objectNormal);' : '') + (RLF ? '\nvRel = aRel;' : ''));
     s.fragmentShader = s.fragmentShader
-      .replace('#include <common>', `#include <common>\nvarying vec3 vWP;${TR ? '\nvarying vec3 vWN;' : ''}${RLF ? '\nvarying float vRel;' : ''}\nuniform sampler2D uMask,gA,gN,pA,pN,aA; uniform vec2 uOrg,uSize;\n${LU ? 'uniform sampler2D uLand; uniform vec2 uLO, uLS;' : ''}\n${F ? 'uniform sampler2D uFar; uniform vec4 uFB;' : ''}${o ? 'uniform sampler2D uOrtho; uniform vec4 uOB; uniform float uONear;' : ''}${o && o.fit ? 'uniform mat3 uOM; uniform vec2 uOC, uOD;' : ''}${X ? 'uniform sampler2D uDecal,dA,lA; uniform vec2 uDO,uDS; uniform float uLeaf,uDry;' : ''}\n${GLSL_NOISE}`)
+      .replace('#include <common>', `#include <common>\nvarying vec3 vWP;${TR ? '\nvarying vec3 vWN;' : ''}${RLF ? '\nvarying float vRel;' : ''}\nuniform sampler2D uMask,gA,gN,pA,pN,aA; uniform vec2 uOrg,uSize;\n${TR ? 'uniform vec4 uHoles[4]; uniform int uHoleN;\n' : ''}${LU ? 'uniform sampler2D uLand; uniform vec2 uLO, uLS;' : ''}\n${F ? 'uniform sampler2D uFar; uniform vec4 uFB;' : ''}${o ? 'uniform sampler2D uOrtho; uniform vec4 uOB; uniform float uONear;' : ''}${o && o.fit ? 'uniform mat3 uOM; uniform vec2 uOC, uOD;' : ''}${X ? 'uniform sampler2D uDecal,dA,lA; uniform vec2 uDO,uDS; uniform float uLeaf,uDry;' : ''}\n${GLSL_NOISE}`)
       .replace('#include <map_fragment>', /* glsl */ `
         vec2 wp = vWP.xz;
+        ${TR ? 'if (distance(vWP, cameraPosition) < 300.0) for (int i = 0; i < 4; i++) { if (i >= uHoleN) break; vec4 hr = uHoles[i]; if (wp.x > hr.x && wp.x < hr.z && wp.y > hr.y && wp.y < hr.w) discard; }' : ''}
         vec2 muv = (wp - uOrg) / uSize;
         float inM = step(0.0, muv.x) * step(muv.x, 1.0) * step(0.0, muv.y) * step(muv.y, 1.0);
         vec4 mk = texture2D(uMask, muv) * inM; // clamp-to-edge would smear edge roads out to the horizon

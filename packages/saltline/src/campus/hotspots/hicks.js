@@ -1,4 +1,4 @@
-// Hicks Undergraduate Library (OSM way/158307900, 1982), centre (119, 312). academic-core team (H7). Exterior only.
+// Hicks Undergraduate Library (OSM way/158307900, 1982), centre (119, 312). academic-core team (H7 exterior, H8 interior).
 // The library is underground; what shows above grade (reference/alt/hicks, notes.md):
 //  - a low square pavilion of dark purple-brown modular brick (x 106.6..132.2, z 299.5..312.8, wall top 4.75 m, thin light metal coping,
 //    white membrane roof with a grey penthouse unit), carried on four sloped brick "ramps" that wrap the corners (hips at the corners,
@@ -10,9 +10,15 @@
 //    Street View: x 72.5..129.5, z 331.4..342): a glazed lit curtain wall on its north side, a planted terrace at -1.5 m on the west,
 //    a -4.2 m court with brick planters, trees, benches and ivy-covered walls, a semicircular overlook notch on State St, a small east
 //    well; brick parapets with light caps and brown 3-rail pipe railings all round; a shrub bed on the lawn just north of it.
-// The game terrain is not cut by anyone (groundHoles is exported for the record): the garden is drawn before the terrain (renderOrder
-// -2), then an invisible depth-only lid at y 0.12 over the garden outline (renderOrder -1), so the terrain (renderOrder 0) fails the
-// depth test there and the sunken floors show without z-fighting. Everything at or above grade renders normally.
+// Interior (H8, reference/hifi-v2/interiors/stewart-hicks/layout-spec.md, Hicks part; reference/alt/hicks/interior): the pavilion is
+// the entrance lobby (S storefront and E double door open, terrazzo floor round a stair void), twin grand stairs drop 4.25 m to the
+// underground reading court G950 (x 76..140, z 302..331.4, floor B-4.2): charcoal carpet, oak walkway, concrete columns with leaning
+// oak V-fins, linear LED strips, grey high-backed booth pods with mustard armchairs, stacks on the west, glass group rooms on the
+// east, the lit curtain wall onto the sunken garden (the south lightwell) on the south. No tunnel to Stewart.
+// Terrain: the module is terrainAware. It lifts itself like the loader did (B = footprintBaseY(CLEAR), flatten the site), then digs a
+// HIDDEN sink (terrain.js flattenPoly opts.hidden) under the hall: physics heightAt drops to B-4.45 there while the rendered ground
+// stays at grade, and the lawn is walkable on roof-slab boxes at B. The ground is cut away (opts.holes) over the stair void, the
+// sunken garden and the east well. Flat terrain (no sink possible): the old depth-lid trick hides the ground over the garden.
 import { packPlain } from './lib/alt-academic-core-pack.js';
 import { Group, Mesh, MeshBasicMaterial, BoxGeometry, DoubleSide, Color } from 'three';
 import {
@@ -57,7 +63,9 @@ const LAWNS = [
   [[106.6, 305.4], [106.6, 300.9], [103.8, 300.9], [103.8, 296.8], [110.8, 296.7], [110.8, 299.5], [128, 299.4], [128, 296.6], [134.8, 296.6], [134.8, 300.7], [132.2, 300.7], [132.2, 305.2], [140.4, 305.2], [142.5, 304.3], [144, 302], [144, 298.3], [142.4, 296.6], [140.4, 295.5], [98.9, 295.9], [96.6, 296.6], [95.3, 298.2], [94.6, 300.3], [95, 302.5], [96.7, 304.7], [99, 305.4]],
   [[124.6, 315.4], [124.7, 316.4], [125.7, 317.7], [127.9, 319.4], [130, 320.3], [139.3, 320.4], [141.4, 319.4], [143.3, 317.4], [144.1, 314.4], [143.7, 311.2], [141.8, 308.6], [139.5, 307.7], [135, 307.6], [135, 315.4]],
   [[91.5, 316.7], [92.4, 315.7], [92.4, 313.6], [90.8, 308.1], [88.5, 304.4], [85.3, 301.1], [81.5, 298.8], [76.9, 297.6], [69.5, 297.1], [68.4, 297.8], [67.7, 298.8], [68, 299.8], [90.2, 316.7]],
-  rect(69.5, 323.0, 147.5, 344.1), // lawn round the sunken garden (hidden inside it by the lid)
+  // lawn round the sunken garden, leaving the ground holes over the garden and the east well open
+  rect(69.5, 323.0, 147.5, 331.05), rect(69.5, 331.05, 72.15, 344.1), rect(129.85, 331.05, 147.5, 331.25), rect(139.15, 331.25, 147.5, 334.15),
+  rect(129.85, 334.15, 147.5, 344.1), rect(72.15, 342.35, 129.85, 344.1),
 ];
 const WALKS = [ // [width, points]; clipped to the hotspot clear area
   [3.0, [[145.5, 296.4], [145.3, 306.4], [145.3, 317], [144.3, 319.4], [142.4, 321.6], [127, 321.6], [112.1, 321.7], [98.1, 321.9], [93.6, 320.5], [89.7, 317.8], [62, 297.1]]],
@@ -175,6 +183,7 @@ function mats() {
     bench: flat(0x6b4a30, { roughness: 0.8 }),
     bike: flat(0x8d9196, { roughness: 0.4, metalness: 0.7 }),
     lid: new MeshBasicMaterial({ colorWrite: false, depthWrite: true, side: DoubleSide }),
+    clear: clearGlass({ name: 'hk_clear' }), // H8: the pavilion glazing and the curtain wall look into the lobby / reading court
     farA, farG,
     farR: flat(0x5c423b, { roughness: 0.95 }),
     farRoof: flat(0xcfcdc6, { roughness: 0.95 }),
@@ -274,11 +283,12 @@ function ramps(K, mat, near) {
 const FW = 0.065;
 function infillOps(f) {
   const n = (k) => Array.from({ length: k - 1 }, (_, i) => (i + 1) / k);
-  const door = (u0, u1, leaves = 1) => ({ u0, u1, v0: 0, v1: 2.3, depth: 0.08, glass: 'dglass', frame: 'frame', fw: FW, mull: n(leaves), tran: [2.06 / 2.3], recessMat: 'frame', noSillFace: true });
-  const win = (u0, u1, bays, v0 = 0.65) => ({ u0, u1, v0, v1: 2.3, depth: 0.08, glass: 'wglass', frame: 'frame', fw: FW, mull: n(bays), recessMat: 'frame' });
-  if (f.k === 'S') return [{ u0: 0.15, u1: 7.05, v0: 0, v1: 2.35, depth: 0.1, glass: 'dglass', frame: 'frame', fw: 0.07, mull: n(6), tran: [2.04 / 2.35], recessMat: 'frame', noSillFace: true }];
-  if (f.k === 'E') return [door(0.1, 2.2, 2), win(2.32, 6.8, 4)];
-  if (f.k === 'W') return [win(0.15, 4.6, 4), door(4.75, 5.75), { ...door(5.85, 6.5), mull: [], glass: 'dglass' }];
+  const door = (u0, u1, leaves = 1) => ({ u0, u1, v0: 0, v1: 2.3, depth: 0.08, glass: 'clear', frame: 'frame', fw: FW, mull: n(leaves), tran: [2.06 / 2.3], recessMat: 'frame', noSillFace: true });
+  const win = (u0, u1, bays, v0 = 0.65) => ({ u0, u1, v0, v1: 2.3, depth: 0.08, glass: 'clear', frame: 'frame', fw: FW, mull: n(bays), recessMat: 'frame' });
+  const open = (u0, u1, v1) => ({ u0, u1, v0: 0, v1, depth: 0.08, glass: null, recessMat: 'frame', noSillFace: true }); // doorway (leaves stand open: interior kit)
+  if (f.k === 'S') { const g = (u0, u1) => ({ u0, u1, v0: 0, v1: 2.35, depth: 0.1, glass: 'clear', frame: 'frame', fw: 0.07, mull: n(2), tran: [2.04 / 2.35], recessMat: 'frame', noSillFace: true }); return [g(0.15, 2.45), open(2.45, 4.75, 2.35), g(4.75, 7.05)]; }
+  if (f.k === 'E') return [open(0.1, 2.2, 2.3), win(2.32, 6.8, 4)];
+  if (f.k === 'W') return [win(0.15, 4.6, 4), door(4.75, 5.75), { ...door(5.85, 6.5), mull: [], glass: 'clear' }];
   return [win(0.3, 16.9, 12, 0.6)];
 }
 function pavilion(K) {
@@ -299,12 +309,12 @@ function pavilion(K) {
     const I = (u, y, dd = 0) => P(f, f.op[0] + u, y, -f.rec + dd), dIn = -0.08 + 0.012;
     const dec = (u0, u1, v0, v1) => qn(K.b('decal'), I(u0, v0, dIn), I(u1, v0, dIn), I(u1, v1, dIn), I(u0, v1, dIn), out, [[0, 0], [1, 0], [1, 1], [0, 1]]);
     const pull = (u) => K.obox('frame', P2(f, f.op[0] + u - 0.012, -f.rec + 0.0), P2(f, f.op[0] + u + 0.012, -f.rec + 0.0), 0.03, 0.85, 1.55);
-    if (f.k === 'E') { dec(1.22, 2.1, 1.5, 1.79); pull(1.0); pull(1.3); sillBand(K, f, 2.32, 6.8); }
+    if (f.k === 'E') sillBand(K, f, 2.32, 6.8); // (the double door stands open: no decal / pulls)
     if (f.k === 'W') { dec(5.88, 6.47, 1.45, 1.65); pull(5.55); sillBand(K, f, 0.15, 4.6); }
     if (f.k === 'N') sillBand(K, f, 0.3, 16.9, 0.6);
     if (f.k === 'S') {
       for (const k of [1, 4]) { const u = 0.15 + (k + 0.5) * 1.15; dec(u - 0.32, u + 0.32, 1.45, 1.67); }
-      for (const k of [1, 2, 3, 4]) pull(0.15 + (k + (k % 2 ? 1 : 0)) * 1.15 + (k % 2 ? -0.12 : 0.12));
+      for (const k of [1, 4]) pull(0.15 + (k + (k % 2 ? 1 : 0)) * 1.15 + (k % 2 ? -0.12 : 0.12)); // middle pair: open doorway
       // soffit with downlights
       qn(K.b('soffit'), P(f, f.op[0], YO - 0.004, 0), P(f, f.op[1], YO - 0.004, 0), P(f, f.op[1], YO - 0.004, -f.rec), P(f, f.op[0], YO - 0.004, -f.rec), [0, -1, 0]);
       for (const u of [1.4, 3.6, 5.8]) for (const d of [-0.45, -1.05]) { const p = P2(f, f.op[0] + u, d); K.cyl('light', p[0], p[1], 0.09, YO - 0.03, YO - 0.006, 8); }

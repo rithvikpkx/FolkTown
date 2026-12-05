@@ -409,7 +409,7 @@ function plan(K) {
   // the court's name, paintings, card-swipe podiums
   bx('dwood', -600.4, F + 2.55, ZLN, -596.2, F + 3.15, ZLN + 0.05); fpanel('prints', LN, -600.35 - XL, -596.25 - XL, F + 2.6, F + 3.1, 0.055, UV.name);
   for (const [f, s, i] of [[LN, 2.1, 0], [LN, 6.5, 1], [LS, 2.1, 2], [LS, 6.5, 0]]) { fbox('dwood', f, s - 0.65, s + 0.65, F + 1.35, F + 2.45, 0, 0.04); fpanel('prints', f, s - 0.6, s + 0.6, F + 1.4, F + 2.4, 0.045, UV.art[i]); }
-  for (const z of [-141.2, -135.8]) { sbx('dwood', -595.55, F, z - 0.25, -595.05, F + 1.05, z + 0.25, { surface: 'wood' }); bx('frame', -595.6, F + 1.05, z - 0.2, -595.1, F + 1.12, z + 0.2); qn(B('screens'), [-595.605, F + 0.8, z + 0.17], [-595.605, F + 0.8, z - 0.17], [-595.605, F + 1.02, z - 0.17], [-595.605, F + 1.02, z + 0.17], [-1, 0, 0], UV.swipe); }
+  for (const z of [-141.2, -135.8]) { sbx('veneer', -595.55, F, z - 0.25, -595.05, F + 1.05, z + 0.25, { surface: 'wood' }); bx('frame', -595.6, F + 1.05, z - 0.2, -595.1, F + 1.12, z + 0.2); qn(B('screens'), [-595.605, F + 0.8, z + 0.17], [-595.605, F + 0.8, z - 0.17], [-595.605, F + 1.02, z - 0.17], [-595.605, F + 1.02, z + 0.17], [-1, 0, 0], UV.swipe); }
 
   // ================================================================ bow: walls with windows, booths
   const out = BOW.map((s) => [bowX(s.za), s.za]).concat([[bowX(BOW[BOW.length - 1].zb), BOW[BOW.length - 1].zb]]);

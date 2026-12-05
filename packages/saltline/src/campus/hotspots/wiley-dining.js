@@ -10,7 +10,7 @@
 //     walls with a limestone base, pier stripes, head band and cornice; dark shingle hips rising behind the cornice.
 //   * east: the kitchen block, red brick with limestone-framed blind panels and a frieze, a recessed south door, dock to the lot.
 // Units: metres, local y = 0 at the pad grade (the group sits at the terrain base). m: measured (GIS / aerial), g: guessed (photos).
-import { BoxGeometry, Mesh, MeshBasicMaterial } from 'three';
+import { BoxGeometry, FrontSide, Mesh, MeshBasicMaterial } from 'three';
 import { buildWalkTrees } from '../env/trees.js';
 import data from './data/alt-dorms-north.json';
 import { std, tex, inPoly, rng } from './lib/common.js';
@@ -46,7 +46,7 @@ export async function build(G = {}) {
     ...site,
     brick: pbr('bricks085', { color: 0xd8907e, ns: 0.9 }),
     stone: pbr('concrete034', { color: 0xf4ecda, rough: 0.8, ns: 0.45 }),
-    roof: (() => { const m = std({ map: tex('hifi/cary-quad/roof.jpg'), normalMap: tex('hifi/cary-quad/roof_n.jpg', { srgb: false }), color: 0x6a6b6e, roughness: 0.92 }); m.normalScale.set(0.6, -0.6); return m; })(), // dark grey shingle (photo)
+    roof: (() => { const m = std({ map: tex('hifi/cary-quad/roof.jpg'), normalMap: tex('hifi/cary-quad/roof_n.jpg', { srgb: false }), color: 0x6a6b6e, roughness: 0.92, side: FrontSide }); m.normalScale.set(0.6, -0.6); return m; })(), // dark grey shingle (photo); single-sided so the gabled arms' undersides don't show inside the dining hall
     bronze: std({ color: 0x2f2c25, roughness: 0.45, metalness: 0.55 }),
     pavR: std({ map: pv, color: 0xd29684, roughness: 0.9, ...POFF }),
     pavT: std({ map: pv, color: 0xf2dcc0, roughness: 0.9, ...POFF }),
@@ -75,7 +75,7 @@ export async function build(G = {}) {
     K.wall(B.stone, f, 0, top - frieze, f.L, top, holes, 0.5, 0.5);
     K.blk(B.stone, f, -0.1, top - 0.3, f.L + 0.1, top, 0, 0.16); // cornice
     K.blk(B.stone, f, 0, top - frieze - 0.08, f.L, top - frieze, 0, 0.05);
-    K.blk(B.stone, f, -0.04, BASE - 0.06, f.L + 0.04, BASE, 0, 0.05); // water table
+    { let s = -0.04; for (const [d0, d1] of [...doors.map((d) => [d[0], d[1]]).sort((a, b) => a[0] - b[0]), [f.L + 0.04, f.L + 0.04]]) { if (d0 - s > 0.05) K.blk(B.stone, f, s, BASE - 0.06, d0, BASE, 0, 0.05); s = Math.max(s, d1); } } // water table (stops at the doors)
     for (const [b0, b1, o] of bands) {
       if (b1 < y0 || b0 > top - frieze) continue;
       const cut = holes.filter((h) => h[1] < b1 && h[3] > b0).map((h) => [h[0], h[2]]).sort((a, b) => a[0] - b[0]);
@@ -325,7 +325,7 @@ export async function build(G = {}) {
     const yo = EAVE - ov * ((RTOP - EAVE) / 7);
     for (let i = 0; i < 4; i++) {
       const j = (i + 1) % 4, a = outer[i], b = outer[j], c = inner[j], d = inner[i], L = Math.hypot(b[0] - a[0], b[1] - a[1]), sl = Math.hypot(7 + ov, RTOP - yo);
-      for (const bf of [B.roof, F.roof]) bf.q([a[0], yo, a[1]], [b[0], yo, b[1]], [c[0], RTOP, c[1]], [d[0], RTOP, d[1]], 1, 1, [[0, 0], [L * 0.5, 0], [L * 0.5 - 3.5, sl * 0.5], [3.5, sl * 0.5]]);
+      for (const bf of [B.roof, F.roof]) bf.q([a[0], yo, a[1]], [d[0], RTOP, d[1]], [c[0], RTOP, c[1]], [b[0], yo, b[1]], 1, 1, [[0, 0], [3.5, sl * 0.5], [L * 0.5 - 3.5, sl * 0.5], [L * 0.5, 0]]); // wound to face up (the roof is single-sided)
     }
     K.fillPoly(B.membrane, inner, RTOP - 0.02, 0.5); K.fillPoly(F.membrane, inner, RTOP - 0.02, 0.5);
     // well: low parapet, mechanical units, exhaust stacks (aerial)

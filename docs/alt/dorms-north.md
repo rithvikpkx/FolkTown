@@ -433,39 +433,41 @@ Paving: `tools/alt-dorms-north-pave.py` has a new module entry, and its table ke
 
 Pairs: rf-air (Esri aerial), rf-landing (Wabash Landing shop fronts), rf-crew (boathouse), rf-hilton (skyline photo). Poses: dn-rf-landing, dn-rf-hilton, dn-rf-crew, dn-rf-levee, dn-rf-bwm, dn-rf-air, dn-rf-air2. Hotstats: 93045 tris (about 51k of them paving, lamps and trees), 918 far, 104 draws, 18 far. fps 60 at noon.
 
+Wabash Landing plinth (sizing round, 5 Dec): the NE tip part (x ≥ 1114) used to stand its brick base band about 1 m above grade on its low side, because the kit puts the floor at pct(ring, 0.6) + 0.25. A cover part can now set its own floor with `flPct` / `flUp` (in `lib/alt-dorms-north-cover.js`). The part is built at that floor, its buffers are lifted by the difference, and `g` is reduced by the same amount so the roof and the solids top stay at the plan height. The NE tip uses `flPct: 0.15, flUp: 0.05, base: 0.3`. Shot `wl-plinth` (pose dn-wl-plinth, near (1120, 610)). The cinema part to the west still shows about 1.2 m of red base on its low side. That part was out of scope and is left as is.
+
 ## Storefront signage (`dn-signage`)
 
 Real shop signs on the State Street, Chauncey and Wabash Landing fronts and on the batch 5 retail below. The coordinator approved lists A to D in `docs/alt/dorms-north-signage-wip.md`. Vienna Coffee House is left out because it has closed. Positions come from OSM POIs (Overpass, 2026-12-05), checked against the frontage in the shots.
 
 How it is built:
 
-- One atlas, `public/campus/hifi/dn-signage/atlas.webp`, 2048×1024 with 512×128 cells (wide fronts take two cells). `tools/alt-dorms-north-signs.py` makes it and writes the cell UVs to `data/alt-dorms-north-signs.json`. Chain logos are en.wikipedia or Commons PNG thumbs (listed under Assets). Local names (Harry's, Von's, Mad Mushroom, Greyhouse, Fiesta, Maru, Triple XXX, Boiler Upcycle, Williamsburg, Leasing) are set in macOS system fonts on painted panels.
-- Each sign is one quad 2 cm proud of the drawn face, 4 cm on The Rise. On cover-kit buildings it sits 14 cm proud, on the shop band (band top g−0.25). Faces come from the drawn geometry, not the OSM ring:
+- One atlas, `public/campus/hifi/dn-signage/atlas.webp`, 2048×1024, 29 cells on a 128 px quarter grid. Each cell has a 6 px gutter filled by extruding its edge pixels, so mips do not bleed between cells. Wide fronts (Target, Harry's) take two cell widths. Target is the red fascia panel with the bullseye. `mcdsq` (the arches on red, for the pylon) reuses the McDonald's logo. `pole` and `back` are flat grey cells for posts and the backs of slabs. `tools/alt-dorms-north-signs.py` makes it and writes the cell UVs to `data/alt-dorms-north-signs.json`. Chain logos are en.wikipedia or Commons PNG thumbs (listed under Assets). Local names (Harry's, Von's, Mad Mushroom, Greyhouse, Fiesta, Maru, Triple XXX, Boiler Upcycle, Williamsburg, Leasing) are set in macOS system fonts on painted panels.
+- Each wall sign is one quad 2 cm proud of the drawn face, 4 cm on The Rise. On cover-kit buildings it sits 14 cm proud and is centred on the shop band (band top g−0.25). Sizes follow real fascia letter heights from the photos: anchors (Harry's, Von's, Target, Triple XXX, McDonald's) are 0.9–1.1 m tall and 4–9 m wide; the others are 0.6–0.9 m. Harry's blade is 2.8 m tall. Faces come from the drawn geometry, not the OSM ring:
   - cover-kit plans exported by `dn-cover-downtown`, `dn-cover-riverfront` and `dn-cover-fringe`;
   - the ctx-massing collider ring, with `topY` and `baseY`, for generic-massing footprints;
   - the ctx-b-rise footprint for Raising Cane's;
   - the Speedway canopy fascia from `CANOPY`.
 - A sign on a massing wall is clamped to sit 0.3 m below the wall top, so none pokes above a parapet. McDonald's north sign used to.
-- Signs merge into one mesh and one material per block: west, chauncey, village, east, landing, fringe and wburg. Each block hides beyond 330 m. There are no colliders, because the signs sit flat on walls that already have them.
-- Night: `nightSign(m, k)` in `lib/glass.js` adds the atlas as emission scaled by the shared `uKgNight` uniform, with `NIGHT_K` 0.35. It is dim on purpose, because the owner found night too bright before. It shares the KG_NIGHT update, so the time-of-day toggle needs no recompile.
+- Signs merge into one mesh and one material per block: west, chauncey, village, east, landing, fringe and wburg. Each block hides beyond 330 m. Wall signs have no colliders, because they sit flat on walls that already have them. Two free-standing signs were added in the sizing round. The McDonald's pylon (at (778, 538.3), 8.6 m, a 2.4 m arches panel over a 2.8 × 0.7 m name board) has a pole solid (0.36 m square, metal) in the module's `solids`. The Triple XXX roof sign (8.6 × 1.08 m, two-sided, 2 m above the roof on two posts) is above head height and has no collider.
+- Night: `nightSign(m, k)` in `lib/glass.js` adds the atlas as emission scaled by the shared `uKgNight` uniform, with `NIGHT_K` 0.35. A per-vertex `aSignK` attribute multiplies it: 1.7 on the anchor logos (about 0.6 effective), 1 elsewhere. Even the anchors stay below the lit shop windows. It is dim on purpose, because the owner found night too bright before. It shares the KG_NIGHT update, so the time-of-day toggle needs no recompile.
 - One more draw comes from a colorWrite-off pump that updates the block uniforms.
 - To hide the signs in a pose, set `material.visible = false` on the `dn_signs_*` meshes. Setting `group.visible` does nothing, because the hotspot loader sets it every frame.
 
 | Block | Signs |
 |---|---|
 | west | Harry's Chocolate Shop (wall sign and blade), Von's, Mad Mushroom, Target ×2 (S and E of the Muinzer Building), Greyhouse Coffee, Einstein Bros., Jimmy John's, Potbelly, Panda Express, ampm, Maru Sushi, Fiesta, Noodles & Company ×2, Chase, Chipotle ×2 |
-| chauncey | Raising Cane's (north face of The Rise podium) |
-| village | Triple XXX ×2, McDonald's ×2 |
+| chauncey | Raising Cane's (on the spandrel of The Rise podium's west face, toward Chauncey) |
+| village | Triple XXX ×2 and roof sign, McDonald's ×2 and pylon |
 | east | Starbucks |
 | landing | Panera Bread (Wabash Landing tower) |
 | fringe | Wendy's ×2, Speedway store, Speedway canopy ×2 fascias, Boiler Upcycle |
 | wburg | Williamsburg on the Wabash (clubhouse), Leasing |
 
-Stats: 34 signs, 70 tris, 7 draws plus the pump, 0 missing. The whole-frame renderer counts in the shots move with streaming (±40 calls between identical frames), so the module stats are the reliable before/after number: signage adds at most 7 draws near and none beyond 330 m.
+Stats: 36 signs, 142 tris (was 70 before the sizing round, because of the slabs and posts), 7 draws plus the pump, 0 missing. The whole-frame renderer counts in the shots move with streaming (±40 calls between identical frames), so the module stats are the reliable before/after number: signage adds at most 7 draws near and none beyond 330 m.
 
-The Muinzer Building (300 W State St, `dn/muinzer` in `dn-cover-downtown`) was added so Target has a real front. It is not in OSM. The footprint is traced from the Esri aerial: the white roof between way/116427249 and Northwestern Ave. It uses `MID` panelWhite, four floors, top 15.3 m, with shops on the S and E faces. Its collider is drawn like the other cover buildings. The pave table has a matching entry, and only the downtown cells changed.
+The Muinzer Building (300 W State St, `dn/muinzer` in `dn-cover-downtown`) was added so Target has a real front. It is not in OSM. The footprint is traced from the Esri aerial: the white roof between way/116427249 and Northwestern Ave. It uses `MID` panelWhite, four floors, top 15.3 m, with shops on the S and E faces. The S entry has no canopy, so the TARGET fascia over the door is not hidden. Its collider is drawn like the other cover buildings. The pave table has a matching entry, and only the downtown cells changed.
 
-Poses: dn-sg-chauncey, dn-sg-canes, dn-sg-canes-hi (Cane's sits 3.5 m up over the shop glass; the State St street trees hide it from both poses, so it reads only from under the trees on the sidewalk), dn-sg-village, dn-sg-triple, dn-sg-target, dn-sg-harrys, dn-sg-panera, plus `-off` (signs hidden) and `-night` variants. Shots in `docs/alt/shots/dorms-north/`: sg-chauncey (day, night, off), sg-village (Triple XXX and McDonald's corner, day, night, off), sg-triple, sg-target, sg-harrys, sg-panera.
+Poses: dn-sg-chauncey, dn-sg-canes (Cane's moved off the north face, which sits below the State St walk behind trees; it is now on the white spandrel of the west face, 8.3 m above the podium base, seen from Chauncey Ave), dn-sg-village, dn-sg-triple, dn-sg-roof, dn-sg-pylon, dn-sg-target-s, dn-sg-target-e, dn-sg-target, dn-sg-harrys, dn-sg-panera, plus `-off` (signs hidden) and `-night` variants. Night shots use `EXTRA='&tod=night'`. Shots in `docs/alt/shots/dorms-north/`: sg-chauncey (day, night, off), sg-village (Triple XXX and McDonald's corner, day, night, off), sg-roof and sg-pylon (day, night), sg-canes, sg-triple, sg-target (S face, day and night), sg-target-e, sg-harrys (day, night), sg-panera. Known gap: a street tree partly covers Target E from the State St walk.
 
 ## Coverage batch 5 (`dn-cover-fringe`, the cheap seven)
 

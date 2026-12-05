@@ -165,7 +165,7 @@ In-world A/B (`tools/alt-world-shots.mjs`, `.scratch/p31.json`): the baseline (e
 
 Assignment D from the coordinator. The coverage tooling only counts footprints of 500 m² or more, so the small houses around campus were still generic massing.
 
-**Selection.** `.scratch/coverage-dump.mjs` dumps the runtime replaced set; `.scratch/houses.py` keeps OSM footprints with `building` = house / detached / residential / yes / semidetached_house (plus garage / shed outbuildings, and anything under 40 m²) under 500 m², inside the campus zone, not replaced by any module and not east of the Wabash (x > 1460 for z −1100..700). Result: 854 houses plus 64 outbuildings (house + detached + residential alone is 436; the rest are `yes`). The ids are in `hotspots/data/ac-houses.json`, split into three areas: north (z < −640) 310, east (x > 0, −640 ≤ z < 256: Chauncey, New Chauncey, the village) 521, sw (the rest, mostly south of campus) 87.
+**Selection.** `.scratch/coverage-dump.mjs` dumps the runtime replaced set; `.scratch/houses.py` keeps OSM footprints with `building` = house / detached / residential / yes / semidetached_house (plus garage / shed outbuildings, and anything under 40 m²) under 500 m², inside the campus zone, not replaced by any module and not east of the Wabash (x > 1460 for z −1100..700). Result: 854 houses plus 64 outbuildings (house + detached + residential alone is 436; the rest are `yes`). The ids are in `hotspots/data/ac-houses.json`, split into three areas: north (z < −640) 310, east (x > 0, −640 ≤ z < 256: Chauncey, New Chauncey, the village) 521, sw (the rest, mostly south of campus and the village core) 87, cut to 74 after the overlap check below. Shipped: 905 buildings.
 
 **Kit** (`hotspots/lib/alt-academic-core-houses.js`, `buildHouses`). Per footprint:
 - body fitted to the OSM ring at its local terrain floor (terrainAware: floor at the shared `footprintBaseY`, foundation band down to the lowest ring sample);
@@ -181,6 +181,13 @@ No textures: everything is vertex colour plus procedural shader patterns.
 | Area | Houses | Tris | Tris / house | Draws | Collider boxes |
 |---|---|---|---|---|---|
 | north (`ac-houses-north`) | 310 | 54,691 | 176 | 30 | 470 |
+| east (`ac-houses-east`) | 521 | 93,045 | 179 | 28 | 873 |
+| sw (`ac-houses-sw`) | 74 | 18,797 | 254 | 18 | 98 |
+| **total** | **905** | **166,533** | 184 | 76 | 1,441 |
+
+House counts include the outbuildings (sheds, garages) of each area. sw has more tris per house because more of its buildings are the larger flat brick variant.
+
+**Overlap check** (`.scratch/hk-overlap.mjs`, runtime with every deferred module built): every one of the 918 house prisms (before the sw cut) was tested against every other module's solids, footprints and boxes taller than 1.5 m, including the dorms-north `dn-cover-*` and context `ctx-*` modules around Chauncey and the village. Nothing overlaps. The only hit in the first run was a 55 m² `yes` building beside Lilly touching the Lilly footprint corner. It and the other 12 isolated campus-west `yes` buildings of the sw list (x < −100: farm and utility sheds, not houses) were dropped and stay generic massing, so sw went from 87 to 74.
 
 **Colliders.** One prism per building on the drawn ring, from just below the floor to the eave (parapet top for flat roofs). Porch decks and stoop steps get walkable `boxes` only when the front edge is within about 4° of a world axis, since `boxes` are axis aligned; on skewed houses the porch is not walkable but still drawn and has no invisible wall. noGrass under porch slabs.
 
@@ -191,6 +198,23 @@ No textures: everything is vertex colour plus procedural shader patterns.
 ![Leslie Ave](shots/academic-core/houses-n-leslie.jpg)
 ![Ravinia Rd](shots/academic-core/houses-n-ravinia.jpg)
 ![Leslie Ave at night](shots/academic-core/houses-n-leslie-night.jpg)
+
+East (Chauncey, New Chauncey, the village) and south:
+
+![east aerial vs ortho](shots/academic-core/houses-east-air-vs-ortho.jpg)
+![east oblique](shots/academic-core/houses-e-obl.jpg)
+![east street](shots/academic-core/houses-e-st2.jpg)
+![east lawn](shots/academic-core/houses-e-lawn.jpg)
+![DeHart St](shots/academic-core/houses-e-dehart.jpg)
+![east lawn at night](shots/academic-core/houses-e-lawn-night.jpg)
+![east oblique at night](shots/academic-core/houses-e-obl-night.jpg)
+![south aerial vs ortho (village core, mostly other massing)](shots/academic-core/houses-south-air-vs-ortho.jpg)
+![south street](shots/academic-core/houses-s-south.jpg)
+![Andrew Pl](shots/academic-core/houses-s-andrew.jpg)
+![Chauncey street](shots/academic-core/houses-v-chauncey-st.jpg)
+![Chauncey oblique](shots/academic-core/houses-v-chauncey-obl.jpg)
+![village street](shots/academic-core/houses-v-village-st.jpg)
+![village street 2](shots/academic-core/houses-v-village-st2.jpg)
 
 ## Open items
 

@@ -67,7 +67,8 @@ const specs = [
     parts: [
       { ring: cinema, wall: 'stucco', floors: 1, g: 10.6, ph: 1.4, lower: { mat: 'brickTan', h: 5.2, trim: 'stone' }, belts: [8.4], cornice: { h: 0.45, o: 0.25, mat: 'brownTrim' },
         faces: () => 'blank', entries: [] },
-      { ring: neTip, ...SHOP, wall: 'brickTan', entries: [] },
+      // the NE tip stands on the low side of the plan: own floor (lower percentile) so its brick base is not a 1 m plinth
+      { ring: neTip, ...SHOP, wall: 'brickTan', entries: [], flPct: 0.15, flUp: 0.05, base: 0.3 },
       { ring: shops, ...SHOP, entries: [AWN('S', 0.25), AWN('S', 0.55), AWN('S', 0.85), AWN('W', 0.5), { dir: 'E', at: 0.4, w: 2.0, h: 2.7, cdep: 1.4, cmat: 'awning' }] },
       { ring: southEnd, ...SHOP, wall: 'brickTan', ph: 2.2, entries: [AWN('W', 0.3), { dir: 'S', at: 0.5, w: 2.4, h: 2.7, cdep: 1.8, cmat: 'signBg' }, { dir: 'E', at: 0.5, w: 2.0, h: 2.7 }] },
     ],

@@ -31,7 +31,7 @@ export const MUINZER_RING = [[484.8, 314], [502.5, 314], [502.5, 352.5], [501.2,
 const MUINZER = { name: 'The Muinzer Building', ring: MUINZER_RING, top: 15.3,
   ...MID('panelWhite', null, { floors: 4, lower: { mat: 'brickRed', h: 4.6, trim: 'stone' }, alt: undefined,
     faces: (f) => ((f.n[1] > 0.8 || f.n[0] > 0.8) && f.L > 8 ? 'shop' : 'punch'),
-    entries: [{ dir: 'S', at: 0.5, w: 2.4, h: 2.8, cdep: 1.6 }, { dir: 'E', at: 0.85, w: 2.0, h: 2.6 }, { dir: 'N', at: 0.5, w: 2.0, h: 2.6 }] }) };
+    entries: [{ dir: 'S', at: 0.5, w: 2.4, h: 2.8, canopy: false }, /* no canopy: the TARGET fascia sits over the door */ { dir: 'E', at: 0.85, w: 2.0, h: 2.6 }, { dir: 'N', at: 0.5, w: 2.0, h: 2.6 }] }) };
 
 const specs = [
   // State Street, north side (west to east)

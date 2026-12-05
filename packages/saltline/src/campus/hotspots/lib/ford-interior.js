@@ -541,7 +541,7 @@ export function fordInterior({ baseY, brick, se, east }) {
     food: () => S({ vertexColors: true, roughness: 0.6, name: 'ford_int_food' }),
     blueBand: () => S({ color: 0x2f6cff, emissive: 0x2f6cff, emissiveIntensity: 1.5, roughness: 0.4, name: 'ford_int_blue_band' }),
     blueGlass: () => S({ color: 0x2a5fc0, emissive: 0x1b48a8, emissiveIntensity: 1.3, roughness: 0.2, metalness: 0.1, name: 'ford_int_blue_glass' }),
-    tile: () => S({ map: ashlarTex({ base: [214, 196, 160], tile: 1, bw: 0.3, bh: 0.3, bond: 0, joint: 0.008, vary: 8, seed: 17 }), roughness: 0.4, name: 'ford_int_tile' }),
+    tile: () => S({ map: ashlarTex({ base: [200, 176, 136], tile: 1, bw: 0.3, bh: 0.3, bond: 0, joint: 0.008, vary: 8, seed: 17 }), roughness: 0.4, name: 'ford_int_tile' }),
     ceiling: () => S({ color: 0xf1efe9, roughness: 0.95, name: 'ford_int_ceiling' }),
     champ: () => S({ color: 0x463e33, roughness: 0.42, metalness: 0.5, name: 'ford_int_champagne' }),
   });

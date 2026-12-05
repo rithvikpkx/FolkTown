@@ -112,7 +112,7 @@ function inscription() {
 
 export function bronzeMaterial() {
   // base colour = the lightest (rubbed) bronze; the GLB vertex colours (0.15..1) darken folds and the general patina
-  return new MeshStandardMaterial({ color: 0x7c6a58, vertexColors: true, metalness: 0.55, roughness: 0.3, envMapIntensity: 1.0, side: DoubleSide, name: 'arms_bronze' });
+  return new MeshStandardMaterial({ color: 0x6e6556, vertexColors: true, metalness: 0.55, roughness: 0.3, envMapIntensity: 1.0, side: DoubleSide, name: 'arms_bronze' });
 }
 
 export async function buildArmstrongStatue(G = {}, { x = 0, z = 0, y = 0, yaw = 0, farDist = 120 } = {}) {

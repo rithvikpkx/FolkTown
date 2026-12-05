@@ -71,7 +71,7 @@ R4 (coordinator critique: darker purple-brown brick, deeper reveals, in-game com
 
 R5 (resume): all Knoy comparison shots re-taken in game at `tod=noon` (`knoy-sbs-spring`, `-stepped`, `-street` now paired with `entrance-court-flag`, `-tower`, `knoy-air-far`). At noon the east entrance and the north faces are in shade, so the brick reads darker than in the earlier morning shots. The court trees' 3D crowns went near-black on the side away from the sun; `lib/alt-academic-core-leaflift.js` (`liftLeaves`) doubles the indirect diffuse and adds a little leaf transmission on this module's own leaf material (own program key, other modules untouched). The same fix cleared the Wetherill plaza blob.
 
-Gaps: the brick is the shared Poly Haven texture tinted, so its mottling is not Knoy's own; the north and west faces are inferred from the aerials (few ground photos); the curved low brick wall in front of the court and the link to the Nuclear Engineering building are not modelled; the fence has two rails where the real one has three; the planters are stepped boxes rather than the ramped walk of entrance-court-spring.
+Gaps: the brick is the shared Poly Haven texture tinted, so its mottling is not Knoy's own; the north and west faces are inferred from the aerials (few ground photos); the curved low brick wall in front of the court and the link to the Nuclear Engineering building are not modelled. (The two-rail fence and the stepped planters were fixed in R8.)
 
 R6 (resume, December): brick about 35 % lighter and warmer (tint 0xdcb6a6 with `liftMaterial` gain 2.0 so the shaded faces do not go maroon-black), the entry block in the same brick, caps 0x8e6a5e, far walls #8e5e50; shrubs and ivy toned from lime to dark green (0x243c20 / 0x1f331c / ivy 0x233a20); the south-face spruces are stacked-cone conifers with grey-brown trunks (`lib/alt-academic-core-conifer.js`); court walk `noGrass`; trunk colliders appended. Shots `knoy-sbs-tower`, `-spring`, `-stepped`, `-street` re-taken at noon.
 
@@ -98,12 +98,19 @@ G3's module (1903 brick block with two Ionic east porches and the west balcony p
 
 R7 (windows, porch): windows enlarged (ground floor 1.35 to 4.0 m, second 5.4 to 8.4, third 9.4 to 12.35; bays 2.0 to 2.2 m wide) with light painted muntins (0xe6e2d6, lifted) inside a lighter olive-bronze outer frame (0x948e74) with a meeting rail and centre mullion, so they read as white multi-pane sash as in window-bays-corbels-frieze; fewer blinds; the far texture uses the same light muntins. Porch door leaves now have two columns of lites each and a white "Recitation Building" decal on the right leaf. The porch, base, belts and trim limestone is a warm cream (0xfaeedb, lifted gain 1.45; frieze lifted too) instead of the grey-green it read at noon. Shots `recitation-sbs-porch`, `-east`, new `-win` (window-bays-corbels-frieze); `hicks-sbs-ent` and `knoy-sbs-tower` (conifers) re-taken. Gaps: no door pull hardware; the cream still greys slightly in full shade.
 
+## R8 (coordinator notes after 5004fab)
+
+- Recitation porch door: a bronze double door with 2 × 4 lites per leaf (heavier stiles, 0.3 m bottom rail, top rail) under a 0.16 m transom bar and a tall four-light glazed transom (about 0.8 m, the transom-to-leaf ratio of east-porch-closeup); door glass now uses the windows' reflective sky tint (parallax glass 0x7d8a92, no blinds) instead of the dark storefront glass; brushed metal vertical pulls on the meeting stiles. Shot `recitation-sbs-porch`.
+- Knoy conifers: about 15 % narrower (radius 2.3 × scale, ±10 % jitter), height ±16 % per tree, and a per-tree lean of 1 to 3.5° in a random direction (`lean` / `leanDir` in `conifer.js`; tiers and leader drift with height), tier radius jitter widened. Colliders keep the R6 sizes (`firSolidPts`). The stepped court planters are replaced by one ramped planter per side (sloped brick wall and cap following the walk, ivy, pipe rail) as in entrance-court-spring; collider rects unchanged. The Grant St fence has three rails. New low curved court wall (entrance-court-spring, right of the walk): 0.55 m brick with a concrete cap and black pipe rail, leaving the south planter's door end and bending away along the lawn (a quadratic curve in six straight runs); the six runs are appended as colliders (0.65 m). Shots `knoy-sbs-spring` (from a little further back so the court reads), `-tower`.
+- Math undercroft: pavers lifted to a mid red-brown (`paverTexture` tinted 0xffe8dc, gain 1.5), the concrete warmed (0xfaf0e2), the soffit warmed toward the grey-brown of photo 05. Shot `math-sbs-w05`.
+- Hicks: the at-grade mulch bed north of the lightwell and both State St mulch strips are now `noGrass` along with the garden and lightwell rings (tufts grew through the shrub bed). Shot `hicks-sbs-well`.
+
 ## Open items
 
-- Hicks: re-check the sunken-garden curtain wall and lightwell skylights against the lightwell photos; window-wall reflections.
-- Math: undercroft floor tone (photo 05 is lighter); west wing facades.
-- Recitation: door pull hardware.
-- Knoy: curved low court wall, NE link, three-rail fence, ramped planters (R5 gaps).
+- Hicks: the sunken-garden curtain wall and skylights have no reference photos (the lightwell photos show only the street parapet, rail, shrubs and trees); window-wall reflections.
+- Math: west wing facades (ortho only); the lifted soffit still leans slightly olive in deep shade.
+- Knoy: NE link to Nuclear Engineering (alley-nuclear-eng shows a side door with a brick-cheeked stair; its place on the footprint is uncertain); the court wall's exact line is from the photo, not surveyed.
+- Colliders changed in R8: six Knoy court-wall runs appended; run the bake check after merge.
 - Stanley Coulter: memorial-mall summer canopies hide the front in the winter photo pose (memorial-mall is another team's).
 - Teal cutout spruces outside academic-core modules (shared `env/trees.js` spruce): routed to the coordinator.
 - Colliders changed in this pass: run the collision bake check after merge (never baked here).

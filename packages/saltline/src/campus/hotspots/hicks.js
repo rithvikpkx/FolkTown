@@ -482,7 +482,8 @@ export async function build(G = {}, zone) {
     clear: [CLEAR],
     group,
     solids: [...solids(), ...walkTreeSolids(walkPts), ...coniferSolids(firPts)], // trunk colliders appended
-    noGrass: [...PAVED, ...walkNoGrass(WALKS.flatMap(([w, pts]) => clipPath(pts, [69.5, 293.2, 147.5, 344.3]).map((p) => [w, p])))], // paving: no grass tufts
+    // paving: no grass tufts; R7 adds the sunken garden and east well outlines (+ parapets): grade-level tufts floated over the hole
+    noGrass: [...PAVED, ...walkNoGrass(WALKS.flatMap(([w, pts]) => clipPath(pts, [69.5, 293.2, 147.5, 344.3]).map((p) => [w, p]))), offsetRing(GP, 0.45), offsetRing(SWL, 0.45), rect(73, 328.4, 129.5, 330.7), rect(70.5, 342.45, 109.5, 344.05), rect(121.3, 342.45, 141.0, 344.05)],
     view: { x: 119.3, z: 323.2, yaw: 0 },
     stats,
     groundHoles: [GP, SWL],

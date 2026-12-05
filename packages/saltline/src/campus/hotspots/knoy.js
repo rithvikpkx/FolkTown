@@ -334,19 +334,67 @@ function lamp(K, x, z) {
   K.cyl('light', x, z, 0.19, 3.86, 4.44, 8, { caps: false, r1: 0.23 });
   K.cyl('iron', x, z, 0.28, 4.44, 4.66, 8, { r1: 0.06 });
 }
-// raised ivy planter: brick walls (top `h`), concrete cap, ivy surface, optional rail along one long side
-function planter(K, x0, z0, x1, z1, h, railZ = null) {
-  const t = 0.3;
-  K.box('brick', x0, 0, z0, x1, h, z1, { skip: ['bottom', 'top'] });
-  K.cap('ivy', rect(x0 + t, z0 + t, x1 - t, z1 - t), h - 0.08, 0.6);
-  for (const [a, b, c, d] of [[x0, z0, x1, z0 + t], [x0, z1 - t, x1, z1], [x0, z0, x0 + t, z1], [x1 - t, z0, x1, z1]]) K.box('conc', a - 0.03, h, b - 0.03, c + 0.03, h + 0.1, d + 0.03, { skip: ['bottom'] });
-  if (railZ !== null) {
-    const y = h + 0.1, top = y + 0.85;
-    for (let x = x0 + 0.4; x <= x1 - 0.2; x += 1.6) K.box('iron', x - 0.03, y, railZ - 0.03, x + 0.03, top, railZ + 0.03);
-    K.box('iron', x0 + 0.37, top - 0.03, railZ - 0.03, x1 - 0.2, top + 0.02, railZ + 0.03);
+// R7: ramped planter (entrance-court-spring): the brick cheek walls, concrete caps, ivy and rail slope down from hA at x0 to hB at x1
+function rampPlanter(K, x0, z0, x1, z1, hA, hB, railZ = null) {
+  const t = 0.3, h = (x) => hA + ((hB - hA) * (x - x0)) / (x1 - x0), Bk = K.b('brick'), C = K.b('conc');
+  const side = (B, z, xa, xb, ya0, yb0, ya1, yb1) => B.q([xa, ya0, z], [xb, yb0, z], [xb, yb1, z], [xa, ya1, z], 1, 1, [[xa, ya0], [xb, yb0], [xb, yb1], [xa, ya1]]);
+  side(Bk, z0, x0, x1, 0, 0, hA, hB); side(Bk, z1, x0, x1, 0, 0, hA, hB);
+  K.box('brick', x0, 0, z0, x0 + 0.01, hA, z1, { skip: ['bottom', 'top', 'px'] }); K.box('brick', x1 - 0.01, 0, z0, x1, hB, z1, { skip: ['bottom', 'top', 'nx'] });
+  // ivy surface just under the caps
+  K.b('ivy').q([x0 + t, hA - 0.08, z1 - t], [x1 - t, h(x1 - t) - 0.08, z1 - t], [x1 - t, h(x1 - t) - 0.08, z0 + t], [x0 + t, hA - 0.08, z0 + t], 0.6, 0.6, [[x0 * 0.6, 0], [x1 * 0.6, 0], [x1 * 0.6, (z1 - z0) * 0.6], [x0 * 0.6, (z1 - z0) * 0.6]]);
+  // sloped caps on the long walls (top + both faces), flat caps on the ends
+  for (const [za, zb] of [[z0 - 0.03, z0 + t + 0.03], [z1 - t - 0.03, z1 + 0.03]]) {
+    const xa = x0 - 0.03, xb = x1 + 0.03, ya = h(xa), yb = h(xb);
+    C.q([xa, ya + 0.1, zb], [xb, yb + 0.1, zb], [xb, yb + 0.1, za], [xa, ya + 0.1, za], 1, 1);
+    side(C, za, xa, xb, ya, yb, ya + 0.1, yb + 0.1); side(C, zb, xa, xb, ya, yb, ya + 0.1, yb + 0.1);
   }
-  // spill-over ivy mounds
-  for (let x = x0 + 0.9, k = 0; x < x1 - 0.5; x += 1.3, k++) shrubCluster(K, 'ivyM', x, (z0 + z1) / 2 + ((k % 3) - 1) * 0.8, h - 0.1, 0.55, 0.32, x + z0);
+  K.box('conc', x0 - 0.03, hA, z0 - 0.03, x0 + t, hA + 0.1, z1 + 0.03, { skip: ['bottom'] }); K.box('conc', x1 - t, hB, z0 - 0.03, x1 + 0.03, hB + 0.1, z1 + 0.03, { skip: ['bottom'] });
+  if (railZ !== null) { // black pipe handrail: posts every 1.6 m, a sloped top rail
+    const I = K.b('iron'), xa = x0 + 0.37, xb = x1 - 0.2, ya = h(xa) + 0.95, yb = h(xb) + 0.95, r = 0.03;
+    for (let x = x0 + 0.4; x <= x1 - 0.2; x += 1.6) K.box('iron', x - r, h(x) + 0.1, railZ - r, x + r, h(x) + 0.95, railZ + r);
+    for (const [dy0, dz0, dy1, dz1] of [[r, -r, r, r], [-r, r, -r, -r], [r, r, -r, r], [-r, -r, r, -r]]) I.q([xa, ya + dy0, railZ + dz0], [xb, yb + dy0, railZ + dz0], [xb, yb + dy1, railZ + dz1], [xa, ya + dy1, railZ + dz1], 1, 1);
+  }
+  for (let x = x0 + 0.9, k = 0; x < x1 - 0.5; x += 1.3, k++) shrubCluster(K, 'ivyM', x, (z0 + z1) / 2 + ((k % 3) - 1) * 0.8, h(x) - 0.1, 0.55, 0.32, x + z0);
+}
+// R8: low curved court wall (entrance-court-spring, right of the walk): brick, concrete cap, black pipe rail on top; it leaves the
+// south planter's door end and bends away along the lawn. Quadratic curve sampled into straight runs (also the collider runs).
+const CW_H = 0.55, CW_T = 0.15;
+function courtWallPts() {
+  const A = [263.25, -54.7], C = [262.9, -60.5], B = [266.0, -63.6], out = [];
+  for (let k = 0; k <= 6; k++) { const t = k / 6, u = 1 - t; out.push([u * u * A[0] + 2 * u * t * C[0] + t * t * B[0], u * u * A[1] + 2 * u * t * C[1] + t * t * B[1]]); }
+  return out;
+}
+function segQuad(a, b, t, ext = 0) {
+  const dx = b[0] - a[0], dz = b[1] - a[1], L = Math.hypot(dx, dz), ux = dx / L, uz = dz / L, nx = -uz * t, nz = ux * t;
+  const a2 = [a[0] - ux * ext, a[1] - uz * ext], b2 = [b[0] + ux * ext, b[1] + uz * ext];
+  return [[a2[0] + nx, a2[1] + nz], [b2[0] + nx, b2[1] + nz], [b2[0] - nx, b2[1] - nz], [a2[0] - nx, a2[1] - nz]];
+}
+function courtWall(K) {
+  const P = courtWallPts(), Bk = K.b('brick'), C = K.b('conc'), I = K.b('iron'), ht = CW_H, ct = 0.1, r = 0.03;
+  const face = (B, p, q, y0, y1, s0) => { const L = Math.hypot(q[0] - p[0], q[1] - p[1]); B.q([p[0], y0, p[1]], [q[0], y0, q[1]], [q[0], y1, q[1]], [p[0], y1, p[1]], 1, 1, [[s0, y0], [s0 + L, y0], [s0 + L, y1], [s0, y1]]); };
+  let s = 0;
+  for (let i = 0; i < P.length - 1; i++) {
+    const w = segQuad(P[i], P[i + 1], CW_T, 0.08), c = segQuad(P[i], P[i + 1], CW_T + 0.04, 0.1), L = Math.hypot(P[i + 1][0] - P[i][0], P[i + 1][1] - P[i][1]);
+    face(Bk, w[0], w[1], 0, ht, s); face(Bk, w[2], w[3], 0, ht, s);
+    C.q([c[0][0], ht + ct, c[0][1]], [c[1][0], ht + ct, c[1][1]], [c[2][0], ht + ct, c[2][1]], [c[3][0], ht + ct, c[3][1]], 1, 1);
+    face(C, c[0], c[1], ht, ht + ct, s); face(C, c[2], c[3], ht, ht + ct, s);
+    // rail: posts at the run starts, a square top tube along each run
+    const a = P[i], b = P[i + 1], y = ht + ct + 0.85;
+    K.box('iron', a[0] - r, ht + ct, a[1] - r, a[0] + r, y, a[1] + r);
+    for (const [dy0, dn0, dy1, dn1] of [[r, -r, r, r], [-r, r, -r, -r], [r, r, -r, r], [-r, -r, r, -r]]) {
+      const n = [-(b[1] - a[1]) / L, (b[0] - a[0]) / L];
+      I.q([a[0] + n[0] * dn0, y + dy0, a[1] + n[1] * dn0], [b[0] + n[0] * dn0, y + dy0, b[1] + n[1] * dn0], [b[0] + n[0] * dn1, y + dy1, b[1] + n[1] * dn1], [a[0] + n[0] * dn1, y + dy1, a[1] + n[1] * dn1], 1, 1);
+    }
+    s += L;
+  }
+  const e = P[P.length - 1]; K.box('iron', e[0] - r, ht + ct, e[1] - r, e[0] + r, ht + ct + 0.85, e[1] + r);
+  // end faces
+  for (const [p, q] of [[P[0], P[1]], [P[P.length - 1], P[P.length - 2]]]) { const w = segQuad(p, q, CW_T, 0.08); face(Bk, w[3], w[0], 0, ht, 0); }
+}
+function courtWallSolids() {
+  const P = courtWallPts(), out = [];
+  for (let i = 0; i < P.length - 1; i++) out.push({ poly: segQuad(P[i], P[i + 1], CW_T + 0.04, 0.08), baseY: 0, topY: CW_H + 0.1, surface: 'concrete' });
+  return out;
 }
 function jmaple(K, x, z, r = 1.3, hh = 2.1, seed = 1) {
   // low, wide, layered dome on a short forked trunk (entrance-stepped-facade), not a cone
@@ -363,9 +411,11 @@ function site(K) {
   K.cap('walk', rect(263.0, -51.2, 280.0, -47.6), B0, 0.5);
   K.cap('ivy', rect(263.0, -57.5, 275.5, -51.2), 0.02, 0.6);
   K.cap('ivy', rect(263.0, -47.6, 275.5, -43.0), 0.02, 0.6);
-  // raised planters lining the walk (photo entrance-court-spring): highest at the door, stepping down eastwards
-  planter(K, 263.2, -54.6, 268.6, -51.25, 0.95, -51.45); planter(K, 268.6, -54.6, 274.2, -51.25, 0.7, -51.45);
-  planter(K, 264.6, -47.55, 269.4, -44.4, 0.95, -47.35); planter(K, 269.4, -47.55, 274.2, -44.4, 0.6, -47.35);
+  // raised planters lining the walk (photo entrance-court-spring): R7 one ramped planter per side, highest at the door, sloping down
+  // eastwards with the walk (were stepped boxes); collider footprints and heights unchanged
+  rampPlanter(K, 263.2, -54.6, 274.2, -51.25, 0.95, 0.5, -51.45);
+  rampPlanter(K, 264.6, -47.55, 274.2, -44.4, 0.95, 0.45, -47.35);
+  courtWall(K);
   // concrete block benches + round flower planters at the storefront
   K.box('conc', 261.0, 0, -54.2, 262.6, 0.48, -53.0, { skip: ['bottom'] }); K.box('conc', 261.0, 0, -45.7, 262.6, 0.48, -44.5, { skip: ['bottom'] });
   for (const z of [-52.3, -46.4]) { K.cyl('conc', 260.4, z, 0.55, 0, 0.55, 12, { r1: 0.62 }); shrubCluster(K, 'flowers', 260.4, z, 0.5, 0.42, 0.3, z); }
@@ -376,7 +426,7 @@ function site(K) {
   K.cap('ivy', rect(266.3, -35.3, 270.4, T2.z0 - 0.2), 0.02, 0.6);
   K.cap('ivy', [[265.9, -35.5], [258.6, -43.6], [259.7, -44.7], [267.0, -36.6]], 0.021, 0.6);
   K.cap('ivy', rect(233.0, -12.0, T2.x0, -10.4), 0.02, 0.6);
-  for (const [x, z] of [[264.5, -58.2], [269.0, -62.6], [262.0, -66.0], [256.0, -70.5]]) shrubCluster(K, 'shrub2', x, z, 0.02, 0.9, 1.1, x * 0.7 + z);
+  for (const [x, z] of [[265.2, -58.4], [269.0, -62.6], [262.0, -66.0], [256.0, -70.5]]) shrubCluster(K, 'shrub2', x, z, 0.02, 0.9, 1.1, x * 0.7 + z);
   for (const [x, z] of [[277.4, -52.8], [277.4, -45.8], [266.8, -40.0], [271.2, -9.6]]) lamp(K, x, z);
   // walk round the SE stair tower (tower-ribbon-windows-autumn): round flower planters and a block bench by the tower foot
   for (const [x, z] of [[269.6, -10.4], [272.8, -8.6], [275.6, -8.2]]) { K.cyl('conc', x, z, 0.5, 0, 0.5, 12, { r1: 0.58 }); shrubCluster(K, 'flowers', x, z, 0.46, 0.4, 0.3, x); }
@@ -393,7 +443,7 @@ function site(K) {
   for (const [za, zb] of [[-104.0, -66.5], [-59.5, -53.0], [-45.5, -16.0]]) {
     const xf = 302.6, n = Math.max(1, Math.round((zb - za) / 2.4)), dz = (zb - za) / n;
     for (let k = 0; k <= n; k++) { const z = za + k * dz; K.box('iron', xf - 0.04, 0, z - 0.04, xf + 0.04, 1.1, z + 0.04, { skip: ['bottom'] }); }
-    for (const y of [0.25, 0.98]) K.box('iron', xf - 0.02, y, za, xf + 0.02, y + 0.05, zb, { skip: ['bottom'] });
+    for (const y of [0.25, 0.62, 0.98]) K.box('iron', xf - 0.02, y, za, xf + 0.02, y + 0.05, zb, { skip: ['bottom'] }); // R7: three rails
   }
 }
 
@@ -477,7 +527,12 @@ export async function build(G = {}, zone) {
   // R5: the spruces are proper stacked-cone conifers (the shared walk-tree spruce read as flat teal sheets against the east face)
   const DG = ['#2a4324', '#30492a', '#263d22'], darkPal = { late: DG, summer: DG, spring: DG, autumn: DG, winter: DG };
   const walkPts = treePts.filter((t) => t[2] !== 'spruce').map(([x, z, sp, scale]) => ({ x, z, y: 0, sp, scale }));
-  const firPts = treePts.filter((t) => t[2] === 'spruce').map(([x, z, , s]) => ({ x, z, y: 0, h: 13.5 * s, r: 2.7 * s }));
+  // R7: ~15 % narrower, uneven heights and a slight lean so the group is not a row of identical cones
+  const firSolidPts = treePts.filter((t) => t[2] === 'spruce').map(([x, z, , s]) => ({ x, z, y: 0, h: 13.5 * s, r: 2.7 * s })); // collider sizes as R6
+  const firPts = treePts.filter((t) => t[2] === 'spruce').map(([x, z, , s], i) => {
+    const j = (k) => { const v = Math.sin((x * 12.9898 + z * 78.233 + k * 37.719) * 0.5) * 43758.5453; return v - Math.floor(v); };
+    return { x, z, y: 0, h: 13.5 * s * (0.82 + j(1) * 0.32), r: 2.3 * s * (0.9 + j(2) * 0.2), lean: 0.015 + j(3) * 0.045, seed: i * 5.17 + 3 };
+  });
   const trees = buildWalkTrees({
     trees: walkPts,
     species: { pear: { pal: darkPal } }, // the small court trees: dark green like the photo, not lime
@@ -501,7 +556,7 @@ export async function build(G = {}, zone) {
     clear: [offsetRing(FP, 2.0), rect(258.5, -57.5, 280.5, -42.5)],
     noGrass: [rect(BX0 - 0.2, EP[4][1], 263.2, EP[0][1]), rect(262.8, -51.4, 280.4, -47.4)], // court walk: keep the grass tufts off the paving
     group,
-    solids: [...solids(), ...walkTreeSolids(walkPts), ...coniferSolids(firPts)], // trunk colliders appended (R6)
+    solids: [...solids(), ...walkTreeSolids(walkPts), ...coniferSolids(firSolidPts), ...courtWallSolids()], // trunk colliders appended (R6; R7 keeps the R6 trunk sizes); R8 court wall runs appended
     view: { x: vx, z: vz, yaw: Math.atan2(-(258.7 - vx), -(DZ - vz)) },
     stats,
     update() {},

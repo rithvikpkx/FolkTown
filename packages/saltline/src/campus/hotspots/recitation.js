@@ -136,12 +136,15 @@ export async function build(G, zone) {
     glass: parallaxGlass({ color: 0x7d8a92, room: [2.8, 3.4, 5.0], lit: 0.4, blinds: 0.35, fresnel: 1.2, seed: 71, name: 'rc_glass' }),
     sash: liftMaterial(flat(0xe6e2d6, { roughness: 0.55 }), { gain: 1.5, through: 0 }), // light painted muntins
     glassD: glassMat({ color: 0x1b2026, roughness: 0.1, metalness: 0.6 }),
+    // door and transom glass: the windows' sky-reflecting tint, no blinds (east-porch-closeup)
+    glassDoor: parallaxGlass({ color: 0x7d8a92, room: [2.4, 3.4, 6.0], lit: 0.25, blinds: 0, fresnel: 1.4, seed: 73, name: 'rc_doorglass' }),
     frame: liftMaterial(flat(0x948e74, { roughness: 0.6, metalness: 0.1 }), { gain: 1.5, through: 0 }), // lighter olive-bronze outer frame
     frameD: flat(0x9a8660, { roughness: 0.55, metalness: 0.2 }),
     louvre: flat(0x8c8c88, { roughness: 0.7 }),
     tileB: std({ map: spanishTileTexture({ seed: 41, hue: [6, 16], sat: [40, 54], lit: [36, 48] }), roughness: 0.8 }),
     deck: flat(0x9d9b95, { roughness: 0.95 }),
     metal: flat(0x8d9092, { roughness: 0.5, metalness: 0.5 }),
+    pull: liftMaterial(flat(0xd8d4c8, { roughness: 0.35, metalness: 0.3 }), { gain: 1.6, through: 0 }), // brushed door pulls
     skyG: glassMat({ color: 0x2a3138, roughness: 0.15, metalness: 0.5 }),
     copper: flat(0x3d2e27, { roughness: 0.6, metalness: 0.2 }),
     soffit: flat(0x3b2f27, { roughness: 0.9 }),
@@ -223,11 +226,13 @@ export async function build(G, zone) {
     for (const o of fc.O) {
       const u = fc.uOf(o.c), hw = o.w / 2, H = o.v1 - o.v0;
       if (o.kind === 'door') {
-        const dt = o.v0 + 2.29;
-        // bronze double door under one large transom light (east-porch photos), kick plates at the foot of the leaves
-        ops.push({ u0: u - hw, u1: u + hw, v0: o.v0, v1: o.v1, depth: 0.32, glass: 'glassD', frame: 'frameD', fw: 0.1, mull: [0.5], tran: [0.32, 0.32 + (dt - o.v0 - 0.32) / 3, 0.32 + (2 * (dt - o.v0 - 0.32)) / 3, dt - o.v0].map((v) => v / H), recessMat: 'limeP', noSillFace: true, overlay: [{ mat: 'frameD', v0: o.v0, v1: o.v0 + 0.32, d: 0.02 }] });
+        const dt = o.v0 + 2.29, lo = 0.3, hi = dt - o.v0 - 0.12, row = (hi - lo) / 4;
+        // bronze double door, 2 x 4 lites per leaf, under a transom bar and one tall glazed transom (east-porch-closeup):
+        // thin muntins from the wall op, stiles / rails / transom bar drawn heavier in front (doorBars below)
+        ops.push({ u0: u - hw, u1: u + hw, v0: o.v0, v1: o.v1, depth: 0.32, glass: 'glassDoor', frame: 'frameD', fw: 0.03, mull: [0.25, 0.5, 0.75],
+          tran: [lo, lo + row, lo + 2 * row, lo + 3 * row, hi, dt - o.v0 + 0.08].map((v) => v / H), recessMat: 'limeP', noSillFace: true, overlay: [{ mat: 'frameD', v0: o.v0, v1: o.v0 + 0.32, d: 0.02 }] });
         gaps.push([o.c - hw - 0.02, o.c + hw + 0.02]);
-        doorBars.push({ u0: u - hw, u1: u + hw, v0: o.v0 + 0.32, v1: dt });
+        doorBars.push({ u0: u - hw, u1: u + hw, v0: o.v0, v1: o.v1, dt });
       } else if (o.kind === 'arch') {
         const vs = 10.9, rise = 1.0;
         ops.push({ u0: u - hw, u1: u + hw, v0: o.v0, v1: o.v1, depth: 0.24, glass: 'glass', frame: 'frame', fw: 0.05, mull: [0.2, 0.4, 0.6, 0.8], tran: [6.2, 7.2, 8.25, 8.65, 9.55, 10.25, vs].map((v) => (v - o.v0) / H), recessMat: 'limeP', overlay: [{ mat: 'frame', v0: 8.25, v1: 8.65, d: 0.02 }] });
@@ -251,11 +256,23 @@ export async function build(G, zone) {
         const vm = s.v0 + (s.v1 - s.v0) * 0.4; bar(s.u0, vm - 0.04, s.u1, vm + 0.04); // meeting rail: 3 rows of lights over 2
         if (s.big) { const um = (s.u0 + s.u1) / 2; bar(um - 0.045, s.v0, um + 0.045, s.v1); }
       } }
-    // door leaves: 2 columns of lites per leaf (east-porch-closeup) and the white "Recitation Building" decal on the right leaf
+    // door leaves: stiles, rails, meeting stiles and the transom bar in front of the thin muntins; white "Recitation Building" decal on the right leaf
     for (const s of doorBars) {
-      const F = K.b('frameD'), d = -0.275, w = s.u1 - s.u0;
-      for (const f of [0.25, 0.75]) { const um = s.u0 + w * f; F.q(Wret.P(um - 0.025, s.v0, d), Wret.P(um + 0.025, s.v0, d), Wret.P(um + 0.025, s.v1, d), Wret.P(um - 0.025, s.v1, d)); }
-      const D = K.b('decal'), u0 = s.u0 + w * 0.56, u1 = s.u0 + w * 0.94, v0 = 1.95, v1 = 2.1, dd = -0.29;
+      const F = K.b('frameD'), d = -0.275, um = (s.u0 + s.u1) / 2, st = 0.11, of = 0.07;
+      const bar = (u0, v0, u1, v1) => F.q(Wret.P(u0, v0, d), Wret.P(u1, v0, d), Wret.P(u1, v1, d), Wret.P(u0, v1, d));
+      bar(s.u0, s.v0, s.u0 + of, s.v1); bar(s.u1 - of, s.v0, s.u1, s.v1); bar(s.u0, s.v1 - of, s.u1, s.v1); // opening frame
+      for (const [a, b] of [[s.u0 + of, um], [um, s.u1 - of]]) { bar(a, s.v0, a + st, s.dt); bar(b - st, s.v0, b, s.dt); } // leaf stiles
+      bar(s.u0 + of, s.v0, s.u1 - of, s.v0 + 0.3); bar(s.u0 + of, s.dt - 0.12, s.u1 - of, s.dt); // bottom and top rails
+      bar(s.u0 + of, s.dt, s.u1 - of, s.dt + 0.16); // transom bar
+      { // brushed-metal vertical pull handles on the meeting stiles, standing 6 cm proud
+        const M = K.b('pull'), pv0 = s.v0 + 0.85, pv1 = s.v0 + 1.85, df = -0.215, w = 0.04; // d is along the outward normal: the leaves sit at -0.275, so the pulls stand out at -0.215
+        for (const pu of [um - st / 2 - w / 2, um + st / 2 - w / 2]) {
+          M.q(Wret.P(pu, pv0, df), Wret.P(pu + w, pv0, df), Wret.P(pu + w, pv1, df), Wret.P(pu, pv1, df));
+          for (const su of [pu, pu + w]) M.q(Wret.P(su, pv0, d), Wret.P(su, pv0, df), Wret.P(su, pv1, df), Wret.P(su, pv1, d));
+          for (const sv of [pv0, pv1 - 0.03]) M.q(Wret.P(pu, sv, d), Wret.P(pu + w, sv, d), Wret.P(pu + w, sv, df), Wret.P(pu, sv, df));
+        }
+      }
+      const D = K.b('decal'), u0 = um + st + 0.03, u1 = s.u1 - of - st - 0.03, v0 = 1.95, v1 = 2.1, dd = -0.29;
       D.q(Wret.P(u0, v0, dd), Wret.P(u1, v0, dd), Wret.P(u1, v1, dd), Wret.P(u0, v1, dd), 1, 1, [[0, 0], [1, 0], [1, 1], [0, 1]]);
     }
     for (const a of arches) {

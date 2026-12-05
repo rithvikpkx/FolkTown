@@ -35,7 +35,7 @@ export async function build(G) {
     entrances: [{ at: [670.6, 503.7], w: 3.6, sign: 'hub', signW: 4.5, signOpt: { bg: null, fg: '#f4f1ea', font: 'bold 200px Helvetica, Arial, sans-serif' }, canopyMat: 'dark', depth: 2.4 }],
     site: {
       apron: 2.5,
-      trees: [...edgePts(RING, 11, { step: 9, off: 6, t0: 5, t1: 3, sp: 'linden' }), ...edgePts(RING, 9, { step: 9, off: 5, t0: 4, t1: 4, sp: 'linden' }), ...edgePts(RING, 7, { step: 10, off: 6, t0: 6, t1: 6, sp: 'maple' })],
+      trees: [...edgePts(RING, 11, { step: 9, off: 6, t0: 5, t1: 3, sp: 'linden' }), ...edgePts(RING, 9, { step: 9, off: 5, t0: 4, t1: 4, sp: 'linden' })], // no trees on the Salisbury St face (edge 7): the street runs right along it
       lamps: [[676, 497], [697, 518]],
     },
     replaces: ['way/843163261'],

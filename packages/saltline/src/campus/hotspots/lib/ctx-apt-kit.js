@@ -19,8 +19,8 @@
 // roof: { pitch: rise, mat: 'shingle', gable: bool, over: 0.45 } puts a hip (or gable) roof on a 4-point ring.
 // extra(K, { B, F, uv }) runs before finish for free-form geometry (S.mats entries are available as B.<name> / F.<name>).
 // Terrain: modules call useTerrain(G) right before building(); the building then places itself (terrainAware): base = median
-// terrain round the mass rings, a pad (hull of the masses + apron + 1.5 m, plus any S.pad polygons) is flattened to it with a
-// 4 m blend, a concrete plinth skirt runs down to the lowest ground under the walls, and trees sit on the terrain. This replaces
+// terrain round the mass rings, a pad (hull of the masses + apron + 0.3 m, plus any S.pad polygons) is flattened to it with a
+// 2.5 m blend, a concrete plinth skirt runs down to the lowest ground under the walls, and trees sit on the terrain. This replaces
 // the loader's axis-aligned bbox pad, which cut pits and cliffs into the Chauncey hillside where rotated blocks overlapped.
 import { Path, Shape, ShapeGeometry, ShapeUtils, Vector2 } from 'three';
 import { kit, farTex, upN } from './g5-farwest-kit.js';
@@ -137,8 +137,8 @@ export function building(id, S) {
     hs.sort((a, b) => a - b); baseY = hs[hs.length >> 1]; drop = Math.max(0, baseY - hs[0]);
     if (T.flattenPoly) {
       let hr = hull(masses.flatMap((m) => m.ring)); if (area(hr) < 0) hr = hr.reverse();
-      T.flattenPoly(K.offsetRing(hr, -((S.site?.apron ?? 2.5) + 1.5)), baseY, 4);
-      for (const p of S.pad || []) T.flattenPoly(p, baseY, 4);
+      T.flattenPoly(K.offsetRing(hr, -((S.site?.apron ?? 2.5) + 0.3)), baseY, 2.5);
+      for (const p of S.pad || []) T.flattenPoly(p, baseY, 2.5);
     }
     stats.baseY = +baseY.toFixed(2); stats.drop = +drop.toFixed(2);
   }

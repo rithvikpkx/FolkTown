@@ -26,7 +26,7 @@ export async function build(G) {
     entrances: [{ at: [732.3, 541.55], w: 2.6, sign: 'UNIVERSITY TERRACE', signW: 6.5, signOpt: { bg: '#31302e', fg: '#efe9dc', font: 'bold 96px Helvetica, Arial, sans-serif' }, canopyMat: 'precast', depth: 1.6, walk: 3 }],
     site: {
       apron: 1.6,
-      trees: [...edgePts(RING, 21, { step: 9, off: 6, t0: 3, t1: 3, sp: 'linden' }), ...edgePts(RING, 0, { step: 10, off: 5, t0: 5, t1: 5, sp: 'maple' })],
+      trees: [...edgePts(RING, 21, { step: 9, off: 6, t0: 3, t1: 3, sp: 'linden' })], // none on the Salisbury St face (edge 0)
       lamps: [[726, 532]],
     },
     replaces: ['way/301931864'],

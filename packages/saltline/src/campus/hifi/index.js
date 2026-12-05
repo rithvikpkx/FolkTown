@@ -35,7 +35,8 @@ import { buildRoads } from './roads.js';
 import { installViewpoints } from './viewpoints.js';
 import { createArenas } from './arena.js';
 import { installPrewarm } from './prewarm.js';
-import { lampLitTree } from './night.js';
+import { lampLitTree, lampStats } from './night.js';
+import { nightGlassTree, ngStats } from '../hotspots/lib/glass.js';
 import { installProbes, assignProbes } from './probes.js';
 
 const BASE = import.meta.env.BASE_URL + 'campus/';
@@ -307,8 +308,9 @@ export async function buildHifi(G, zone, { walk = false } = {}) {
   nearSpawns(start.x, start.z);
   let spF = 0;
 
-  // street lamps light every lit surface at night (night.js: a uniform-gated term in the program from load, no toggle compiles)
-  if (param('lamplight') !== '0') try { lampLitTree(root); } catch (e) { console.warn('[hifi] lamp light', e); }
+  // street lamps light every lit surface at night (night.js: a uniform-gated term in the program from load, no toggle compiles);
+  // lampLitTree also hooks the plain hotspot glass for night windows (glass.js nightGlassTree)
+  try { if (param('lamplight') !== '0') lampLitTree(root); else nightGlassTree(root); } catch (e) { console.warn('[hifi] lamp light', e); }
   // prewarm: upload textures + compile materials of the whole level (hidden LODs and culled hotspots too) behind the loading screen
   const warm = param('prewarm') === '0' ? null : installPrewarm(G, root);
   const probes = installProbes(G, () => hot.list.map((l) => l.group), { terrain });
@@ -345,7 +347,7 @@ export async function buildHifi(G, zone, { walk = false } = {}) {
     for (let i = 0; i < Math.min(4, list.length); i++) ib.push(list[i]);
   };
   const level = {
-    root, campus: data, terrain, hifi: { hot, nav, arena, viewpoints: vp, street, roads, far: farL, massing: massRoot, ms, warm, probes, terrain, collisionFixes: cfix },
+    root, campus: data, terrain, hifi: { hot, nav, arena, viewpoints: vp, street, roads, far: farL, massing: massRoot, ms, warm, probes, terrain, collisionFixes: cfix, night: { lamps: lampStats, glass: ngStats } },
     playerStart: { pos: new Vector3(start.x, terrain.heightAt(start.x, start.z), start.z), yaw: start.yaw },
     spawns: zone.spawns, objectives: [], extraction: null, enemySpawns, zones: [], interiorBoxes: interiors.slice(0, 4),
     cinematicPath: TOUR, coverPoints: [], skylights: [], shedLights: [], placed: [], explosives: [],

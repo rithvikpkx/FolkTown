@@ -10,6 +10,7 @@
 //     has a visible source; kept well under the bloom threshold (only the emissive heads bloom). By day their draw range is 0.
 // Colour: West Lafayette / Purdue street lights are LED, so the lamps are a neutral warm white (~3800 K, low saturation)
 // against the near-neutral moon fill (env/sky.js night preset); each lamp's light and halo vary +-10% by a position hash.
+import { nightGlassTree } from '../hotspots/lib/glass.js';
 import { AdditiveBlending, BufferGeometry, CanvasTexture, Color, Float32BufferAttribute, MeshStandardMaterial, PointsMaterial, SRGBColorSpace, DataTexture, RGBAFormat, FloatType, Vector2, Vector4 } from 'three';
 
 const q = typeof location === 'undefined' ? null : new URLSearchParams(location.search);
@@ -245,6 +246,7 @@ export function lampLit(m, { tree = false, flat = /^campus_ground/.test(m?.name 
 const isTree = (o, m) => m.userData.uTime !== undefined || /tree|leaf|leaves|canop|foliage|shrub|hedge/i.test(o.name || '') || /tree|leaf|leaves|canop|foliage/i.test(m.name || '');
 /** lampLit every lit mesh material under root not patched yet (hotspots, trees: no per-module edits); call before prewarm */
 export function lampLitTree(root) {
+  nightGlassTree(root); // plain hotspot glass: night windows (glass.js), patched first so lampLit chains on top
   let n = 0;
   root.traverse((o) => {
     if (!o.isMesh) return;

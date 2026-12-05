@@ -237,16 +237,103 @@ export function nightSign(m, k = 0.35) {
   if (!m || m.userData.kgNight) return m;
   const U = { uKgNight: KG_NIGHT, uSignK: { value: k } };
   m.userData.kgNight = U;
-  const prev = m.onBeforeCompile;
-  m.onBeforeCompile = (s, r) => {
-    if (prev) prev(s, r);
+  chainPatch(m, (s) => {
     Object.assign(s.uniforms, U);
     s.fragmentShader = s.fragmentShader
       .replace('#include <common>', '#include <common>\nuniform float uKgNight, uSignK;')
       .replace('#include <emissivemap_fragment>', SG_FRAG);
-  };
-  m.customProgramCacheKey = () => 'campus_sign_night_v1';
+  }, 'campus_sign_night_v1');
   return m;
+}
+
+// Night windows for every other building glass (round 8): the older hotspot modules (me, walc, union, wang, ...) draw their
+// windows with their own plain MeshStandardMaterials, which none of the patches above reach, so at night those buildings
+// sat dark beside the glowing kit blocks. nightGlassTree(root) finds them at scene level (lampLitTree calls it, so late
+// modules ride along) by name (glass / window / win / glaz / pane) or, for unnamed ones, by look (polished: roughness <=
+// 0.15, metalness 0.1..0.8, opaque, not bright) and patches each with one shared term: the facade is cut into rooms in
+// WORLD space (3.4 m along the wall x 3.8 m storeys, the wall picked by the normal so each face of a building has its own
+// draw), ~25-45 % of the rooms (per material) glow warm or neutral white at a hashed level, a softer top-to-bottom ramp
+// inside each room; horizontal glass (skylights) stays dark. Same shared night uniform: the patch compiles at load with one
+// fixed key suffix, so the toggle never recompiles and every hooked glass shares programs with its own kind.
+const NG_VERT_HEAD = 'varying vec3 vNgW;\n';
+const NG_VERT = `
+{ vec4 ngP = vec4(transformed, 1.0);
+#ifdef USE_INSTANCING
+  ngP = instanceMatrix * ngP;
+#endif
+#ifdef USE_BATCHING
+  ngP = batchingMatrix * ngP;
+#endif
+  vNgW = (modelMatrix * ngP).xyz; }`;
+const NG_FRAG = /* glsl */ `
+#include <emissivemap_fragment>
+if (uKgNight > 0.0) {
+  vec3 ngN = normalize(inverseTransformDirection(normal, viewMatrix));
+  float ngV = 1.0 - smoothstep(0.55, 0.8, abs(ngN.y));
+  vec2 ngH = normalize(ngN.xz + vec2(1e-4));
+  float ngU = dot(vNgW.xz, vec2(-ngH.y, ngH.x)), ngD = floor(dot(vNgW.xz, ngH) * 0.5);
+  vec2 ngC = floor(vec2(ngU / 3.4, vNgW.y / 3.8));
+  float ngR = fract(sin(dot(ngC + vec2(ngD * 0.37, ngD * 1.13 + uNgSeed * 9.1), vec2(127.1, 311.7))) * 43758.5453);
+  float ngR2 = fract(ngR * 57.31 + uNgSeed);
+  float ngF = fract(vNgW.y / 3.8);
+  vec3 ngW = mix(vec3(1.0, 0.76, 0.5), vec3(0.98, 0.93, 0.84), step(0.7, ngR2));
+#ifdef USE_MAP
+  // a window atlas: its frames / muntins are its darkest texels (but so is the foot of its glass gradient): dim them a little
+  // only, a hard dark-only mask drew lit X shapes (the atlas glare streak)
+  float ngM = mix(0.55, 1.0, smoothstep(0.01, 0.06, dot(sampledDiffuseColor.rgb, vec3(0.2126, 0.7152, 0.0722))));
+#else
+  float ngM = 1.0 - smoothstep(0.35, 0.7, dot(diffuseColor.rgb, vec3(0.2126, 0.7152, 0.0722))); // light vertex-colour frames stay unlit
+#endif
+  totalEmissiveRadiance += uKgNight * ngV * ngM * step(ngR, uNgLit) * ngW * (0.3 + 0.4 * ngR2) * (0.7 + 0.3 * smoothstep(0.0, 0.8, ngF)) * uNgK;
+}`;
+const NG_NAME = /glass|window|glaz|pane|(^|[_\-\s])g?win([_\-\s]|$)/i;
+const NG_SKIP = /lamp|light|bulb|globe|lantern|water|pond|pool|fountain|halo|sign|screen|mirror|vehicle|aircraft|airplane|(^|[_\-\s])(car|cars|bus|truck)([_\-\s\d]|$)/i;
+/** true for a building-glass material none of the night patches reach (see above) */
+export function isPlainGlass(m, o) {
+  if (!m || !m.isMeshStandardMaterial || m.userData.kgNight || m.userData.parallaxGlass || m.userData.clearGlass || m.userData.ngGlass) return false;
+  if (m.emissiveMap || m.emissive.r + m.emissive.g + m.emissive.b > 0.02 || NG_SKIP.test(m.name || '') || NG_SKIP.test((o && o.name) || '')) return false;
+  if (m.transparent && m.opacity < 0.3) return false; // see-through glazing over a real interior (or nothing): leave it
+  if (NG_NAME.test(m.name || '')) return m.roughness <= 0.5; // (the parked aircraft's matte 'glass' is not a building's)
+  if (m.name || m.roughness > 0.15 || m.metalness < 0.1 || m.metalness > 0.9) return false;
+  // polished and (unless a map / vertex colours carry the look) not white: window glass (unnamed std({...}) in old modules);
+  // the shader keeps only the dark texels lit, so atlas frames and light tints stay unlit
+  return !!(m.map || m.vertexColors) || m.color.r + m.color.g + m.color.b < 2.4;
+}
+/** patch a plain glass material so a hashed share of its rooms light up at night (call before its first render) */
+export function nightPlainGlass(m, k = 1) {
+  if (!m || m.userData.ngGlass) return m;
+  const id = (m.name || '') + '#' + m.color.getHexString() + m.roughness.toFixed(2) + m.metalness.toFixed(2);
+  const U = { uKgNight: KG_NIGHT, uNgSeed: { value: strHash(id) }, uNgLit: { value: 0.25 + 0.2 * strHash(id + '#lit') }, uNgK: { value: k } };
+  m.userData.ngGlass = U;
+  chainPatch(m, (s) => {
+    const C = '#include <common>', va = ['#include <worldpos_vertex>', '#include <project_vertex>'].find((a) => s.vertexShader.includes(a));
+    if (!va || !s.fragmentShader.includes('#include <emissivemap_fragment>')) return;
+    Object.assign(s.uniforms, U);
+    s.vertexShader = s.vertexShader.replace(C, C + '\n' + NG_VERT_HEAD).replace(va, va + NG_VERT + '\n');
+    s.fragmentShader = s.fragmentShader
+      .replace(C, C + '\nuniform float uKgNight, uNgSeed, uNgLit, uNgK;\n' + NG_VERT_HEAD)
+      .replace('#include <emissivemap_fragment>', NG_FRAG);
+  }, 'campus_plain_glass_night_v1');
+  return m;
+}
+export const ngStats = { patched: 0, names: [] };
+/** hook every plain glass material under root (idempotent; lampLitTree runs it). Returns the number newly patched */
+const NG_OFF = typeof location !== 'undefined' && new URLSearchParams(location.search).get('nightglass') === '0'; // A/B
+export function nightGlassTree(root) {
+  let n = 0;
+  if (NG_OFF) return 0;
+  const visit = (o, skip) => {
+    skip = skip || NG_SKIP.test(o.name || ''); // vehicles, aircraft, fountains, lamps: by object / group name too
+    if (o.isMesh && !skip) for (const m of Array.isArray(o.material) ? o.material : [o.material]) {
+      if (!isPlainGlass(m, o)) continue;
+      nightPlainGlass(m); m.needsUpdate = true; n++;
+      if (ngStats.names.length < 400) ngStats.names.push(m.name || '?' + m.color.getHexString());
+    }
+    for (const c of o.children) visit(c, skip);
+  };
+  visit(root, false);
+  ngStats.patched += n;
+  return n;
 }
 
 export function parallaxGlassMaterial(opts = {}) {

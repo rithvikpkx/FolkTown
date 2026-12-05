@@ -262,7 +262,7 @@ function postProcess(G, name, h) {
   const interiorBoxes = (h.interiorBoxes || []).filter((q) => q && q.min && q.max).map((q) => {
     const min = v3(q.min), max = v3(q.max), sh = lift.baseAt((min.x + max.x) / 2, (min.z + max.z) / 2);
     min.y += sh; max.y += sh;
-    return { min, max };
+    return { min, max, key: name }; // key: the module (hifi/index.js re-captures the interior env probe when it changes)
   });
   const lights = (h.lights || []).filter((q) => q && q.isLight);
   for (const lt of lights) if (!lt.parent) h.group.add(lt);

@@ -150,9 +150,9 @@ function mats() {
     roof: flat(0xdcdbd4, { roughness: 0.9 }),
     mech: flat(0xbdbcb6, { roughness: 0.6, metalness: 0.3 }),
     soffit: liftMaterial(flat(0xe2ddd2, { roughness: 0.85 }), { gain: 2.0, through: 0 }),
-    wglass: parallaxGlass({ color: 0x4c5864, room: [4.0, 2.6, 6.0], lit: 0.3, blinds: 0.15, fresnel: 2.0, seed: 81, name: 'hk_win' }),
+    wglass: parallaxGlass({ color: 0x4c5864, room: [4.0, 2.6, 6.0], lit: 0.22, blinds: 0.15, fresnel: 2.8, metalness: 0.3, envMapIntensity: 2.1, seed: 81, name: 'hk_win' }), // R9: stronger sky / tree reflections
     dglass: parallaxGlass({ color: 0x4a5866, room: [6.0, 3.0, 9.0], lit: 0.95, strength: 1.2, blinds: 0, fresnel: 1.4, seed: 82, name: 'hk_door' }),
-    gglass: parallaxGlass({ color: 0x3e4a56, room: [5.0, 3.3, 9.0], lit: 0.6, strength: 1.05, blinds: 0.1, fresnel: 1.6, seed: 83, name: 'hk_well' }),
+    gglass: parallaxGlass({ color: 0x3e4a56, room: [5.0, 3.3, 9.0], lit: 0.4, strength: 1.0, blinds: 0.1, fresnel: 2.6, metalness: 0.3, envMapIntensity: 2.0, seed: 83, name: 'hk_well' }), // R9: reflective curtain wall
     frame: liftMaterial(flat(0x5c4836, { roughness: 0.45, metalness: 0.35 }), { gain: 1.8, through: 0 }), // bronze storefront, legible in the shaded recess
     light: flat(0xfff5dc, { extra: { emissive: 0xffecc4, emissiveIntensity: 1.6 } }),
     conc: tx('hifi/hicks/conc.jpg', 0.25, { color: 0xf4f2ee }),

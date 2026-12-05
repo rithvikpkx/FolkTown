@@ -128,8 +128,8 @@ export async function build(G, zone) {
     // the photos show a mid red-brown brick; without the lift the shaded faces read near-black brown
     brick: liftMaterial(rep(pbr('hifi/academic-core/brick', { ns: 0.9, color: 0xa8b4bc }), 1 / 1.4), { gain: 1.7, through: 0 }),
     // the photos show a warm cream Bedford limestone; unlifted the porch read grey-green
-    limeP: liftMaterial(std({ map: limePT, roughness: 0.85, color: 0xffe4d0 }), { gain: 1.3, through: 0.22 }), // R9: less sky gain, more neutral fill: warm cream (#d9d2c0) not green-grey
-    frz: liftMaterial(std({ map: frzT, roughness: 0.85, color: 0xffeadc }), { gain: 1.25, through: 0.2 }),
+    limeP: liftMaterial(std({ map: limePT, roughness: 0.85, color: 0xffe9dd }), { gain: 1.3, through: 0.22 }), // R9: less sky gain, more neutral fill: warm cream (#d9d2c0) not green-grey
+    frz: liftMaterial(std({ map: frzT, roughness: 0.85, color: 0xffeee6 }), { gain: 1.25, through: 0.2 }),
     insc: std({ map: inscTexture(), roughness: 0.85 }),
     sign: std({ map: signTexture(), roughness: 0.45, metalness: 0.1 }),
     decal: std({ map: decalTexture(), roughness: 0.4, ...POFF }),

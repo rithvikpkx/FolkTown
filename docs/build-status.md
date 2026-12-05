@@ -19,6 +19,16 @@ The handoff file. Update it at the end of every work package, so a session that 
 - The two-window check passes 18 of 21 on each of two runs; the pre-merge build passes 21 of 21 on the same machine. The two checks that fail both times time the second tab's frames. v1 draws 31–34 frames a second in each of the two tabs, against 41–44 for the pre-merge build, and less evenly (known gap 111).
 - A 1-minute soak of 4 Rooms of 16 Bots kept the Tick at 0.94 ms on average, with no late Ticks. Memory peaked at 275 MB (known gap 108).
 
+## Interiors of 5 December 2026 (Ojas's teams, branch `ojas/map-refine`): ON DEV, NOT ON MAIN
+
+On `dev` since 5 December (evening). It holds everything in the 4 December section below, plus the first walk-in interiors, built to the WALC bar and loaded lazily (meshes are built only near the building and hidden from outside; colliders are always present): Honors College, Lawson, CL50, the Armstrong (ARMS) atrium, the Union (PMU), Ford Dining, the Hicks underground reading room (with a hidden terrain sink under the lawn), and Cary Quad (Knight Spot grill and lounge). The Armory, Bechtel and Mackey moved to the same loader. Interior meshes cast no sun shadows. Debug: `?interiors=eager|0`, `&colfix=0`; `?at=<hotspot>` jumps to a building.
+
+**It changes the colliders again: the Collision bake has world id `bac211ac…`** (sha256 `bac211accfac4791050681e3d424585d12c427521572a82d168d9fec1f9ae663`). The server still runs `dfca46d7…`, so online play on the preview is refused with 4003; single-player and Bots work. **When `dev` goes to `main`, deploy the server from that commit right before the site.**
+
+- The collision corrections come from a fresh whole-map raw audit (5,610 squares), then `fixes.mjs`, `pnpm net:bake` (22,500 probes exact) and the golden traces. The campus trace kept seed 20261207. The course and harbour traces were re-recorded because they follow `terrain.js`, which the Hicks sink changed; their worlds do not use the campus terrain.
+- The stale corrections that blocked the Union's front door and filled Ford's east dining room are gone; a capsule walk with the corrections on goes through both doors.
+- Checks: `pnpm test` (63 files, 1,438 passed, 3 skipped), the build, the Collision bake check, the golden traces, and both smoke checks (shooter and `?walk=1&tod=night`: no errors) pass.
+
 ## Map refinements of 4 December 2026 (Ojas's teams, branch `ojas/map-refine`): ON DEV, NOT ON MAIN
 
 On `dev` since 4 December (evening), for a preview. It holds the building and map rounds of 4 December: Hilltop and the Union (rounds 7 and 8, cars), the Bell Tower plaza, Peirce, Young Hall and Pao Hall (work in progress), Hicks, Recitation and the Knoy conifers, Hagle, Lawson, CL50, Lynn and the Armory pier, Bechtel's lit interior, grass anti-tiling, sand and golf stripes, spruce, water cracks and shadow fill. It also holds `main` up to `7b7cab9` (the bench fix).

@@ -529,6 +529,9 @@ Geometry and textures for the modules are generated in code (canvas textures); n
 | brown_mud_leaves_01 (1K, `ctx/litter-green.jpg`) | https://polyhaven.com/a/brown_mud_leaves_01 | Poly Haven | CC0 |
 | `walk/grassflat-albedo-1k.jpg` (high-passed copy of `walk/grass-albedo-1k.jpg`) | https://ambientcg.com/view?id=Grass004 | ambientCG (Lennart Demes) | CC0 |
 | Building footprints and tags, trees, woods, roads, barriers, golf, playgrounds, towers (veg and land bakes) | https://overpass-api.de (OpenStreetMap) | OSM contributors | ODbL |
+| Dauch Alumni Center photo (reference, `reference/alt/chauncey/`) | https://www.flickr.com/photos/79578372@N00/3180770877 | thoth188 | CC BY-NC-SA 2.0 |
+| Rise on Chauncey photos (reference) | brinkmannconstructors.com, mkskstudios.com (see `reference/alt/chauncey/sources.txt`) | Brinkmann Constructors / SkyView Aerial Imaging, MKSK | needs-clearance |
+| Verve photo (reference) | https://www.wdgarch.com/storage/upload/projects/cover/11215-13_LoRes.JPG | WDG Architecture | needs-clearance |
 
 ### dorms-north (from `docs/alt/dorms-north.md`)
 

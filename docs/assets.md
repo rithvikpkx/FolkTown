@@ -1145,6 +1145,17 @@ fl-039-8738798330.jpg	https://www.flickr.com/photos/75594234@N08/8738798330/	Pur
 
 Lyles-Porter Hall (`cov-lyle`): no ground photo stored (fawilhelm.com sits behind an anti-bot challenge, not bypassed); built from the Esri ortho, reference only (needs-clearance), via data/raw/alt-academic-core/aerial.py.
 
+### cov-greek (2 files, 2 needs-clearance)
+
+```text
+01-pi-beta-phi-kit.jpg	https://www.flickr.com/photos/57744973@N00/3898299671	Kathy Nobles	all rights reserved (needs-clearance)	Pi Beta Phi House (frat-kit look reference)
+02-alpha-xi-delta-tudor.jpg	https://www.flickr.com/photos/99491151@N00/53920054044	courthouselover	all rights reserved (needs-clearance)	Alpha Xi Delta Fraternity House (West Lafayette, Indiana)
+```
+
+West Greek row (`cov-west-greek`: Zeta Tau Alpha, FarmHouse, Chi Omega, Hillel, LDS chapel, Alpha Kappa Lambda, six unnamed lots): no photo of these exact lots was found; massing, roofs and entries from the Esri ortho of each lot, reference only (needs-clearance).
+
+Lilly greenhouses (`cov-lsr`), Forestry Building, EEL greenhouse range and FPRD (`cov-ag-forestry`): no ground photos found; built from the Esri ortho, reference only (needs-clearance). Greenhouse glazing is a canvas texture generated in code.
+
 ### discovery (7 files, 6 needs-clearance)
 
 ```text

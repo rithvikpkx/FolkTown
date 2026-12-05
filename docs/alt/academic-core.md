@@ -161,6 +161,9 @@ The academic-core list in `docs/alt/coverage.md`: footprints that were still gen
 | Creighton Hall of Animal Sciences | `cov-crtn` | way/886346925 | 11,202 / 16 | 436 / 17 | 8 | BSA photo of the north entrance, ortho |
 | Lyles-Porter Hall | `cov-lyle` | way/886348186 | 12,368 / 15 | 706 / 11 | 3 | ortho only (pair is aerial vs top view) |
 | Chaney-Hale Hall of Science | `cov-chas` | way/866802210 | 6,678 / 12 | 92 / 8 | 1 | Ennead photos, ortho |
+| Lilly greenhouses + older range building | `cov-lsr` | way/587549840, way/159752239 | 3,138 / 17 | 646 / 13 | 17 | ortho only |
+| Forestry, EEL greenhouse range, FPRD | `cov-ag-forestry` | way/117396612, way/301958646, way/117396588 | 13,518 / 37 | 412 / 25 | 7 | ortho only |
+| West Greek row (12 lots, frat kit) | `cov-west-greek` | 12 ways (see below) | 39,887 / 127 | 2,433 / 67 | 49 | ortho per lot, Pi Beta Phi photo for the kit look |
 
 Per building:
 
@@ -169,6 +172,9 @@ Per building:
 - **Creighton** (2021): 4-storey brick north bar, 2-storey limestone entrance frame with the glass lantern and recessed glass bays, cantilevered canopy, south lab wing, link, hip-roofed pavilion with skylight ridge. Gap: the photo is a dusk shot; the lantern does not project from the frame.
 - **Lyles-Porter** (2012): brick wings round two courts under nine tile hip roofs (roof-only parts, no extra solids), low south porch block, glazed west bump. No ground photo could be found (the architect's site sits behind an anti-bot page, not bypassed).
 - **Chaney-Hale** (2021): glazed ground floor + four brick floors (eave 18.8 m from the photo; the 13.1 m lidar predates completion), full-height glass at both arm ends, thin upturned metal roof over a wood soffit. Gap: windows simplified to pairs.
+- **Lilly greenhouses**: brick headhouse (7.2 m, flat), glass spine corridor, 5 west + 6 east glass gable ranges (eave 3, ridge 6.2), the south ridge-and-furrow block, the older west brick range building, benches of plants inside. Glass is a canvas mullion texture. Gap: no ground photo; vents and fans not modelled.
+- **Forestry / EEL / FPRD**: Forestry is two brick parts under tile hip roofs (eave 11 m, three window rows, arched south door); EEL is a tile-gabled head part, a flat east block and a three-bay glasshouse plus a single range; FPRD is a flat 12.3 m brick block. Gap: no ground photos; window rhythm guessed from the kit.
+- **West Greek row** (`cov-west-greek`, ids `cov-greek-*`): Zeta Tau Alpha (way/301921255), FarmHouse (way/301923755, the 2016 rebuild, from the ortho), Chi Omega (way/301841245), Hillel (way/301838026, flat 5.4 m), LDS chapel (way/301838025, low 0.18 hip), Alpha Kappa Lambda (way/301841244 hip south part + flat north annex), unnamed lots way/301836574, 301840869, 301840871, 301838781, 301840870, 301836568. One kit: brick walls on the OSM ring, white sash windows by storey on limestone sills and heads, limestone base, a grey shingle cross-hip roof (the simplified ring is covered by overlapping wing rectangles, one hip each, eave solved from the lidar top at slope 0.62), and a white columned porch with a pediment on the south entry. Gaps: generic Georgian look for every lot (Tudor houses like Alpha Xi Delta are not on this list but the style is not in the kit); no dormers, chimneys or shutters.
 
 ## Assets
 

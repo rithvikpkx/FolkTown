@@ -140,9 +140,16 @@ Page ready took 5.4 s before roads and 16.3 s on the last run, on a shared, load
 - **Steep pad faces, triaged:** 8 of the 12 steep clusters are hidden (inside the Mackey bowl, under the Brees/Kozuch fieldhouse, the Ross-Ade field and stands, under a building at (−618, −618)). The vet hospital (148, 974), (522, 1158) and Slayter read as grass embankments. No change.
 - **Vex pose:** `cmp-towerdr-down` (from Tower Dr, looking down the hill toward Ross-Ade) added to `tools/alt-world-poses.json`.
 
+## Round 3 (4 to 5 December 2026)
+
+- **Roads were inside-out** (`hifi/roads.js`). The asphalt ribbons and the straight curbs (gutter, face, top, back) were wound facing down, so front-face culling dropped them on every road. What showed was the ground's far road paint, and the only dark asphalt was the junction fans and parking lots. With the winding fixed, every road has real asphalt, gutters and curb faces, and the junction fans, curb returns and roundabout islands join up with it. Asphalt is ×1.3 (linear) so it matches the far paint at the 520 m hand-off. Triangles and draw calls are about the same.
+- **Turn arrows:** 73 per-lane arrows from OSM `turn:lanes` on one-way approaches to a junction, two sets per approach (5 m and 35 m back from the junction), slid back off crosswalks and bent along curves.
+- Before and after (left and right): `roads-rb-harrison`, `roads-tl-oval-arrows`, `roads-tl-nw-curbs`, `roads-rb-1136` in `docs/alt/shots/world/`.
+- Seen but not changed: looking toward a low sun, asphalt shows a strong specular sheen and reads near-white.
+
 ## Known gaps and next steps
 
-1. **Junctions:** no curb returns, corner fillets, turn arrows, medians, roundabout island curbs or driveway aprons yet. Bridge decks are visual only, with no walk floor.
+1. **Junctions:** curb returns, corner fillets, roundabout island edges and turn arrows are in (round 3). No driveway aprons; service-road junctions get asphalt fans but no curb returns. Medians aren't needed so far (OSM maps dual carriageways as separate ways). Bridge decks are visual only, with no walk floor.
 2. **Furniture:** done. Acorn lamps (1,720), cobra-heads (2,768), signal mast arms (160), stop signs (108) with street-name blades, bus shelters, hydrants, bike racks, benches and bins are all in `street.js`/`roads.js`/`signs.js`.
 3. **Streaming:** hotspots can be deferred or hidden (`lod`), and massing has the far layer (`hifi/farlayer.js`), but nothing is unloaded yet. Next steps: make the late airport build yield, stream the massing super-chunks, and cut the 1.4 s hotspot build stage.
 4. **Heights:** 3,995 buildings still use type defaults (DSM minus DEM would fix that).

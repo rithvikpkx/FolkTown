@@ -594,6 +594,14 @@ export async function build(G = {}, zone = {}) {
   // interior: lazy meshes, eager colliders. RN's prism is split around the lobby, the Great Hall and the corridor slot, whose
   // shells (walls, upper floors) the interior's colliders carry; footprints keeps the OSM massing dropped.
   const int = honorsInterior({ brick: M.brickDeep, glass: heroClear, wins: heroWins });
+  // the loader lifts this sprawling module by the median terrain on its bbox outline and does not flatten under it; the ground
+  // around HCRN stands ~0.2 m above the ground floor, so sink the terrain under the interior rooms below their floor slab
+  const T = G.terrain;
+  if (T && T.flattenPoly && !T.flat) for (const p of int.pads) {
+    let lo = Infinity; const xs = p.map((q) => q[0]), zs = p.map((q) => q[1]);
+    for (let x = Math.min(...xs); x <= Math.max(...xs); x += 1) for (let z = Math.min(...zs); z <= Math.max(...zs); z += 1) lo = Math.min(lo, T.heightAt(x, z));
+    T.flattenPoly(p, lo - 0.6, 0.25);
+  }
   const NW = [...RN.slice(0, 8), [-472.2, 33.85], [-472.2, 28.0], [-486.2, 28.0], [-486.2, 25.5], [-472.2, 25.5], [-472.2, 19.6], ...RN.slice(67)];
   const SW = [[-472.2, 76.0], ...RN.slice(15, 28), [-472.2, 87.7]];
   const BAR_S = [[-472.2, 68.05], [-472.2, 93.8], [-465.4, 93.8], [-465.4, 99.4], [-455.2, 99.4], [-455.2, 93.8], [-450.0, 93.8], [-450.0, 85.3], [-449.1, 85.3], [-449.1, 78.9], [-450.0, 78.9], [-450.0, 68.05]];

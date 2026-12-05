@@ -143,7 +143,7 @@ function plan(K, live, wins) {
   K.counter([-454.2, 30.0], [-454.2, 25.4], { h: 1.05, depth: 0.75, mat: 'wood', topMat: 'floor', kickMat: 'dark' });
   K.counter([-452.0, 29.6], [-452.0, 25.8], { h: 0.76, depth: 0.6, mat: 'wood', topMat: 'wood', kickMat: 'dark' }); // back credenza
   // two lounges on blue rugs, floor lamps
-  for (const [lx, lz, yaw] of [[-466.6, 21.9, 0], [-466.6, 32.6, Math.PI]]) {
+  for (const [lx, lz, yaw] of [[-466.6, 21.9, 0], [-466.6, 32.6, Math.PI], [-455.6, 20.4, 0]]) {
     bx('carpet', lx - 2.7, FY, lz - 2.2, lx + 2.7, FY + 0.012, lz + 2.2);
     K.loungeSeating(lx, lz, { yaw, mat: 'fabric', tableMat: 'wood' });
     for (const sx of [-1, 1]) K.lamp(lx + sx * 2.35, lz + (yaw ? 1.5 : -1.5), { h: 1.55, mat: 'bronze', lightMat: 'candle' });
@@ -293,8 +293,8 @@ export function honorsInterior({ brick, glass, wins = [] }) {
     floor: () => S({ map: ashlarTex({ base: [210, 204, 192], tile: 1, bw: 0.5, bh: 0.5, bond: 0, joint: 0.006, vary: 7, seed: 91 }), roughness: 0.36, name: 'honors_int_limestone' }),
     wall: () => S({ color: 0xece6da, roughness: 0.9, name: 'honors_int_plaster' }),
     ceiling: () => S({ color: 0xedeae3, roughness: 0.95, name: 'honors_int_ceiling' }),
-    wood: () => S({ color: 0x5c3322, roughness: 0.55, name: 'honors_int_mahogany' }),
-    darkwood: () => S({ color: 0x2f1e15, roughness: 0.6, name: 'honors_int_espresso' }),
+    wood: () => S({ color: 0x7a3f27, roughness: 0.5, name: 'honors_int_mahogany' }),
+    darkwood: () => S({ color: 0x553522, roughness: 0.55, name: 'honors_int_espresso' }),
     brick: () => brick,
     bronze: () => S({ color: 0x4a4038, metalness: 0.6, roughness: 0.4, name: 'honors_int_bronze' }),
     candle: () => S({ color: 0xfff6e4, emissive: 0xffd9a0, emissiveIntensity: 1.8, roughness: 0.4, name: 'honors_int_candle' }),
@@ -326,6 +326,13 @@ export function honorsInterior({ brick, glass, wins = [] }) {
       return { group: K.group };
     },
   };
+  // terrain sunk under the rooms (honors.js flattens these just below the floor)
+  out.pads = [
+    [[-462.9, 13.75], [-458.6, 13.75], [-458.6, 16.6], [-462.9, 16.6]],
+    [[X0 + 0.35, 16.5], [X1 - 0.35, 16.5], [X1 - 0.35, HZ1 - 0.2], [X0 + 0.35, HZ1 - 0.2]],
+    // the wing around the stub is solid building, so the pad runs a grid cell past the corridor walls
+    [[CX0 + 0.2, CZ0 - 1.1], [X0 + 0.35, CZ0 - 1.1], [X0 + 0.35, CZ1 + 1.1], [CX0 + 0.2, CZ1 + 1.1]],
+  ];
   out.noGrass = [
     [[X0, 13.4], [X1, 13.4], [X1, 68], [X0, 68]],
     [[CX0, CZ0], [X0, CZ0], [X0, CZ1], [CX0, CZ1]],

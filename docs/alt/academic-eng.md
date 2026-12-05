@@ -137,3 +137,16 @@ These are the coordinator's list 5 clusters a and b. Clusters c and d (the far-S
 - `hotspots/ae-l5-wwtp.js`: the West Lafayette wastewater plant: aeration basins (low concrete box), covered clarifiers, and the control building. Shot `ae-wwtp-air`.
 
 Gaps: no photos were used, so walls and entries come from the aerial and are guesses. The wastewater basins are solid low boxes, not open tanks. The cooling tower has no louvres. The storefront fronts were chosen from the parking side on the aerial.
+
+## List 6: across from campus, z < 700 (coverage pass, 5 Dec 2026)
+
+These are the unnamed generic footprints with x ≥ 1000 on the west bank, plus every footprint east of the Wabash (named or not) in the same z band. The owner wants only cheap massing east of the river, so those blocks are flat-roofed `smallCom` boxes with the OSM height and a guessed wall colour. The west-bank ones follow the aerial at the normal one-round bar.
+
+- `hotspots/ae-l6-tapa.js`: six three-storey apartment rows on the river road (way/283273627..632). Shots `ae-tapa`, `ae-tapa-air`.
+- `hotspots/ae-l6-terr.js`: two two-storey terrace rows (way/860840032, 033). Shot `ae-terr-air`.
+- `hotspots/ae-l6-brown.js`: the eleven-bar apartment complex way/283273634..644, the bar way/581739533, and the hip-roofed building way/970743900. Shots `ae-brown`, `ae-brown-air`.
+- `hotspots/ae-l6-landing.js`: four apartment bars (way/283273606..609), the diagonal bar and its neighbour (283273602, 603), the shopping plaza (283273599, 230052563, 283273598), the box 283273593, and the four-storey block 860684567. Shots `ae-plaza`, `ae-landing-air`.
+- `hotspots/ae-l6-laf-s.js` (east bank): the CityBus garage and offices, and three commercial boxes. Shot `ae-laf-s-air`.
+- `hotspots/ae-l6-laf-n.js` (east bank): Clear River Church (two buildings), Jane's Gourmet Catering, Lafayette Urban Ministry, four unnamed blocks, and a flat-roofed apartment block. Shot `ae-laf-n-air`.
+
+Gaps: no photos were used. East-bank buildings are deliberately generic. The west-bank roofs and walls are guesses from the aerial, and the heights come from OSM levels or defaults (no lidar there).

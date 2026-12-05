@@ -21,8 +21,10 @@ export const LAMPS_FORCED = LQ === '1' ? true : LQ === '0' ? false : null;
 export const lampsFor = (tod) => (LAMPS_FORCED !== null ? LAMPS_FORCED : tod === 'sunset' || tod === 'night');
 export const state = { lamps: lampsFor(TODQ), night: TODQ === 'night' };
 
-const WARM = new Color(1.0, 0.86, 0.7); // LED ~3800 K, desaturated (was 1, 0.8, 0.55: read as yellow blobs)
-export const TUNE = { lamp: 5.0, halo: 0.55, haloDusk: 0.25, light: 1.8, lightDusk: 0.55, tree: 0.25 };
+const WARM = new Color(1.0, 0.83, 0.64); // LED ~3500 K, desaturated (was 1, 0.8, 0.55: read as yellow blobs; 1, 0.86, 0.7 a bit cold)
+// amb: night ambient (sky + moon + reflections) kept on the ground and road paving while the lamps are on, so the gaps
+// between the pools go dark (round 6c2: the street read as evenly floodlit)
+export const TUNE = { lamp: 5.0, halo: 0.55, haloDusk: 0.25, light: 3.6, lightDusk: 0.9, tree: 0.25, amb: 0.62 };
 /** per-lamp intensity, 0.9..1.1 from the position */
 export const lampVary = (x, z) => { const s = Math.sin(x * 12.9898 + z * 78.233) * 43758.5453; return 0.9 + 0.2 * (s - Math.floor(s)); };
 const lampMats = new Set();
@@ -99,31 +101,35 @@ export function setLamps(on, night = state.night) {
 // two small float textures, a lamp list (x, y, z, h = head height over the ground) and a 16 m grid whose cells hold the (up
 // to) 12 nearest lamps that reach them. lampLit(material) patches a lit material (ground, roads, facades, kit walls, street
 // furniture, trees) with a diffuse term per lamp:
-//   h^2 / (r^2 + s h^2)            inverse square, normalised so the ground right under every lamp gets the same light
-//   x N.L x profile                profile = cos^P from straight down (P = SHAPE 0.3, a slightly downward luminaire) and
-//                                  nothing above the head (full cutoff: no lit eaves, no lit canopies from below); on
-//                                  the ground that is ~ cos^3.3: 1 under the lamp, 0.35 at one head height out, 0.08 at
-//                                  two, so each lamp makes its own pool and the gaps between lamps stay night-dark
-//                                  (round 6c first tried a 1/cos batwing: the pools merged into a daylight-lit street)
-//   x (1 - r^2 / R^2)^2            a smooth end at R = REACH x h, so the pool never shows an edge
+//   exp(-rho^2 / 2 sg^2)           a gaussian in the horizontal distance rho from the pole, sg = SIG0 + SIGH x h (2.85 m
+//                                  for a 4.2 m post top, 3.5 m for a 9 m cobra): a bright core ~6-7 m across that is
+//                                  down to 1/10 at ~7 m and ~0 by ~10 m, the same at every lamp height, so each lamp
+//                                  makes its own pool and the gaps between lamps go night-dark (round 6c tried a 1/cos
+//                                  batwing, then cos^3.3 over the head height: both read as an evenly floodlit street)
+//   x N.L x cutoff                 lit from the head (walls, curbs, poles, trunks catch it from the side); nothing above
+//                                  the head (full cutoff: no lit eaves, no lit canopies from below)
+//   x (1 - rho^2 / R^2)^2          a smooth end at R = 3 sg, so the pool never shows an edge
 //   x the lamp colour x a per-material factor (trees 0.25: a full share read as bright green canopies round every lamp)
-// so walls, curbs, poles and trunks catch light from the side and the ground gets natural pools that fade into the moonlight.
+// Ground and road paving also dim their night ambient (TUNE.amb) while the lamps are on, so the pools read against the
+// dark between them.
 // The patch is in the program from load; the toggle only sets uLampOn / the colour (the textures are uniforms too: swapping
 // them never recompiles). By day the whole term is skipped by a uniform branch.
-const LAMP_W = 1024, CELL = 16, PER = 12, REACH = 2.6, SOFT = 0.15, SHAPE = 0.3;
+const LAMP_W = 1024, CELL = 16, PER = 12, SIG0 = 2.3, SIGH = 0.13;
+const reachOf = (h) => 3 * (SIG0 + SIGH * h);
 const lampList = [];
 const blankTex = () => { const t = new DataTexture(new Float32Array(4), 1, 1, RGBAFormat, FloatType); t.needsUpdate = true; return t; };
 const LU = {
   uLampOn: { value: 0 }, uLampCol: { value: new Color() },
   uLampData: { value: blankTex() }, uLampGrid: { value: blankTex() },
   uLampG: { value: new Vector4(0, 0, 1 / CELL, 0) }, uLampGN: { value: new Vector2(0, 0) },
-  uLampF: { value: new Vector4(REACH, SOFT, SHAPE, 0) },
+  uLampF: { value: new Vector4(SIG0, SIGH, 0, 0) },
 };
-const K_ONE = { value: 1 }, K_TREE = { value: TUNE.tree };
+const K_ONE = { value: 1 }, K_TREE = { value: TUNE.tree }, A_ONE = { value: 1 }, A_FLAT = { value: 1 };
 function applyLight() {
   LU.uLampOn.value = state.lamps ? 1 : 0;
   LU.uLampCol.value.copy(WARM).multiplyScalar(state.night ? TUNE.light : TUNE.lightDusk);
   K_TREE.value = TUNE.tree;
+  A_FLAT.value = state.night ? TUNE.amb : 1;
 }
 applyLight();
 let rebuild = 0;
@@ -142,7 +148,7 @@ function buildLampTex() {
   const nx = Math.ceil((x1 - x0) / CELL), nz = Math.ceil((z1 - z0) / CELL), TX = PER / 4;
   const cells = Array.from({ length: nx * nz }, () => []);
   lampList.forEach((l, i) => {
-    const R = REACH * l.h;
+    const R = reachOf(l.h);
     const i0 = Math.max(0, Math.floor((l.x - R - x0) / CELL)), i1 = Math.min(nx - 1, Math.floor((l.x + R - x0) / CELL));
     const j0 = Math.max(0, Math.floor((l.z - R - z0) / CELL)), j1 = Math.min(nz - 1, Math.floor((l.z + R - z0) / CELL));
     for (let ci = i0; ci <= i1; ci++) for (let cj = j0; cj <= j1; cj++) {
@@ -179,7 +185,7 @@ const LAMP_VERT = `
   vLmpWP = (modelMatrix * lmpP).xyz; }`;
 const LAMP_FRAG_HEAD = /* glsl */ `
 varying vec3 vLmpWP;
-uniform float uLampOn, uLampK; uniform vec3 uLampCol; uniform sampler2D uLampData, uLampGrid; uniform vec4 uLampG, uLampF; uniform vec2 uLampGN;
+uniform float uLampOn, uLampK, uLampA; uniform vec3 uLampCol; uniform sampler2D uLampData, uLampGrid; uniform vec4 uLampG, uLampF; uniform vec2 uLampGN;
 vec3 lampLight(vec3 wp, vec3 wn) {
   ivec2 c = ivec2(floor((wp.xz - uLampG.xy) * uLampG.z));
   if (c.x < 0 || c.y < 0 || c.x >= int(uLampGN.x) || c.y >= int(uLampGN.y)) return vec3(0.0);
@@ -190,30 +196,31 @@ vec3 lampLight(vec3 wp, vec3 wn) {
       float id = ids[k]; if (id < 0.5) return vec3(acc);
       int ii = int(id) - 1;
       vec4 L = texelFetch(uLampData, ivec2(ii % ${LAMP_W}, ii / ${LAMP_W}), 0);
-      vec3 d = L.xyz - wp; float r2 = dot(d, d), h2 = L.w * L.w, R2 = uLampF.x * uLampF.x * h2;
-      if (r2 >= R2) continue;
-      float w = 1.0 - r2 / R2; w *= w;
-      float ir = inversesqrt(r2 + 1e-4), cy = d.y * ir; // cy: cosine of the angle from straight down at the lamp
-      float prof = smoothstep(-0.05, 0.25, cy) * pow(max(cy, 0.2), uLampF.z);
+      vec3 d = L.xyz - wp; float rho2 = dot(d.xz, d.xz), sg = uLampF.x + uLampF.y * L.w, R2 = 9.0 * sg * sg;
+      if (rho2 >= R2) continue;
+      float w = 1.0 - rho2 / R2; w *= w;
+      float ir = inversesqrt(rho2 + d.y * d.y + 1e-4), cy = d.y * ir; // cy: cosine of the angle from straight down at the lamp
       float vary = 0.9 + 0.2 * fract(sin(L.x * 12.9898 + L.z * 78.233) * 43758.5453);
-      acc += vary * w * h2 / (r2 + uLampF.y * h2) * max(dot(wn, d * ir), 0.0) * prof;
+      acc += vary * w * exp(-0.5 * rho2 / (sg * sg)) * max(dot(wn, d * ir), 0.0) * smoothstep(-0.05, 0.25, cy);
     }
   }
   return vec3(acc);
 }`;
 const LAMP_FRAG = `
+if (uLampOn > 0.0) { reflectedLight.directDiffuse *= uLampA; reflectedLight.indirectDiffuse *= uLampA; reflectedLight.indirectSpecular *= uLampA; }
 if (uLampOn > 0.0) reflectedLight.directDiffuse += uLampK * uLampCol * lampLight(vLmpWP, inverseTransformDirection(normal, viewMatrix)) * BRDF_Lambert(material.diffuseColor);`;
 /**
  * Patch a lit (standard / physical / lambert) material with the lamp light term; call before its first render.
- * tree: true for canopies / trunks (a reduced share, TUNE.tree). Returns m.
+ * tree: true for canopies / trunks (a reduced share, TUNE.tree). flat: true for ground / road paving (night ambient x
+ * TUNE.amb while the lamps are on; the context ground material 'campus_ground*' is flat by name). Returns m.
  */
-export function lampLit(m, { tree = false } = {}) {
+export function lampLit(m, { tree = false, flat = /^campus_ground/.test(m?.name || '') } = {}) {
   if (!m || m.userData.lampLit || LL_OFF) return m;
   m.userData.lampLit = true;
-  const prev = m.onBeforeCompile, prevKey = m.customProgramCacheKey, K = tree ? K_TREE : K_ONE;
+  const prev = m.onBeforeCompile, prevKey = m.customProgramCacheKey, K = tree ? K_TREE : K_ONE, A = flat ? A_FLAT : A_ONE;
   const patched = function (s, r) {
     if (prev) prev.call(this, s, r);
-    Object.assign(s.uniforms, LU); s.uniforms.uLampK = K;
+    Object.assign(s.uniforms, LU); s.uniforms.uLampK = K; s.uniforms.uLampA = A;
     let vs = s.vertexShader;
     const va = ['#include <fog_vertex>', '#include <worldpos_vertex>', '#include <project_vertex>'].find((a) => vs.includes(a));
     const C = '#include <common>';
@@ -230,7 +237,7 @@ export function lampLit(m, { tree = false } = {}) {
   const own = Object.prototype.hasOwnProperty.call(m, 'customProgramCacheKey') ? prevKey : null, src = prev ? prev.toString() : '';
   m.customProgramCacheKey = function () {
     if (this.onBeforeCompile !== patched) return own ? own.call(this) : this.onBeforeCompile.toString();
-    return (own ? own.call(this) : src) + '|lamp2';
+    return (own ? own.call(this) : src) + '|lamp3';
   };
   return m;
 }

@@ -107,7 +107,8 @@ function makeMaterials(base) {
   const deck = new MeshStandardMaterial({ map: concrete.map, color: 0xc4c0b8, roughness: 0.9, metalness: 0 });
   const furn = new MeshStandardMaterial({ vertexColors: true, roughness: 0.5, metalness: 0.35 });
   const glow = new MeshBasicMaterial({ vertexColors: true });
-  for (const m of [asphalt, concrete, paint, deck, furn]) lampLit(m); // street lamps light the paving, curbs and poles at night
+  for (const m of [asphalt, concrete, paint, deck]) lampLit(m, { flat: true }); // street lamps light the paving and curbs at night
+  lampLit(furn); // and the poles / furniture (full night ambient: only the paving dims between the pools)
   return { asphalt, concrete, paint, deck, furn, glow, lamp: lampMaterial(true), halo: haloMaterial() };
 }
 

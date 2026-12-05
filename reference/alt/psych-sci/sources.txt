@@ -1,0 +1,5 @@
+commons-mickrine-sign.jpg	https://commons.wikimedia.org/wiki/File:Purdue_Psychological_Sciences_Sign.JPG	Mickrine	CC BY-SA 3.0
+commons-mickrine-door.jpg	https://commons.wikimedia.org/wiki/File:Psychological_Sciences_Building_Door.JPG	Mickrine	CC BY-SA 3.0
+flickr-iamtheslime-3772699739.jpg	https://www.flickr.com/photos/34809973@N02/3772699739/	iamtheslime	all rights reserved (needs-clearance)
+boilermap-64972106-stair-tower.jpg	https://www.flickr.com/photos/46322885@N00/64972106/	BoilerMap	all rights reserved (needs-clearance)
+aerial-esri.jpg	Esri World Imagery (Esri, Maxar, Earthstar Geographics) via reference/alt/tools/aerial.py	Esri	reference only (needs-clearance)

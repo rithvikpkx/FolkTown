@@ -197,6 +197,7 @@ void ctxShade() {
     if (uNight > 0.0) { // lit windows by coverage; sub-pixel windows fade to the building's mean lit fraction (no sparkle)
       float sub = smoothstep(0.35, 1.2, max(fw.x / max(bay, 0.5), fw.y / max(fh, 0.5)));
       float lf = mix(nightLit(cell, seed), uNightLit * (0.45 + 1.1 * fract(seed * 23.17)), sub);
+      if (style == 9 && floorK == 0.0) lf = 1.0; // shops stay lit after dark
       cEmit = uNight * cov * lf * NIGHT_WARM * (open ? 0.25 : 0.5);
     }
     return;
@@ -252,7 +253,7 @@ void ctxShade() {
   if (!door && (pb.y - R.y) / (R.w - R.y) > 1.0 - blind) inC = vec3(0.78, 0.74, 0.66) * (0.8 + 0.2 * fract(pb.y * 12.0));
   cAlb = gTint * 0.05; cRough = 0.06; cMetal = 0.15; cN = N;
   cEmit = inC * gTint * uInterior * (style == 8 ? 1.4 : 1.0);
-  if (uNight > 0.0) cEmit *= mix(vec3(1.0), nightLit(cell, seed) > 0.5 ? NIGHT_WARM * 7.0 : vec3(0.06), uNight);
+  if (uNight > 0.0) cEmit *= mix(vec3(1.0), (nightLit(cell, seed) > 0.5 || (style == 9 && floorK == 0.0)) ? NIGHT_WARM * 7.0 : vec3(0.06), uNight);
 }
 `;
 

@@ -190,6 +190,30 @@ Night is opt-in: `?tod=night` starts at night, and the N key in walk mode (or `w
 - Nothing was borrowed from the Stanford simulator (stanfordsimulator.com/world): no code and no specific technique.
 - Shots: `night-mall`, `night-street`, `night-union` and `night-pair-*` in `docs/alt/shots/world/`.
 
+### Round 6b (5 December 2026): Chauncey night fill, kit night windows, LED lamps
+
+Owner feedback: "the lighting in Chauncey feels dim" and the lamps read as "a bunch of yellow blobs spread out".
+
+- **Why Chauncey was black.** The Chauncey apartment blocks (`ctx-b-*` through `ctx-apt-kit` and `g5-farwest-kit`) glaze with a plain vertex-coloured standard material, so they had no night windows at all, and their far LOD is a baked texture.
+  - `glass.js` `nightPaneGlass(m, id)`: one shared night uniform and an emissive term. At night 18 to 42 % of panes (per building) glow warm, picked by a hash of each pane's random tint. Panes with the blind down glow as lit blinds.
+  - `glass.js` `nightFarFacade(m, id)`: lit windows on the far facade texture (the window rect is stashed in `map.userData.farWin`), box-filtered so sub-pixel windows fade to the mean.
+  - Hook lines in `g5-farwest-kit.js` (approved; owner team held): the import of `nightFarFacade, nightPaneGlass` from `./glass.js`; `const glass = nightPaneGlass(std({...}), id)`; `farTex` returns the texture with `userData.farWin`; and `finish` calls `nightFarFacade(m.material, id)` on each far mesh.
+- **Shop windows.** Generic retail massing (`ctx-material.js` style 9) has its ground-floor windows always lit at night.
+- **Fill.** Moon power 0.22 → 0.34, sky light ×1.1 → ×1.8, ground bounce 0.012 → 0.025, 0.031, 0.042 (bluish). Moon colour 0.5, 0.64, 1. Exposure 1.0 → 1.15, clamp 1.7 → 1.85.
+- **Lamps.**
+  - Colour: LED, about 3800 K and low saturation, `(1, 0.86, 0.7)`, was `(1, 0.8, 0.55)`. The cool moon gives the pools a hue contrast as well as a brightness one.
+  - Each lamp's pool and halo vary ±10 % from a position hash.
+  - Each lamp head gets a soft additive halo sprite (one `Points` per tile/block, the same draw-range toggle as the pools). Halos are kept under the bloom threshold, so only the emissive heads bloom.
+  - Pools are bigger so neighbours overlap along a street: acorn radius 7 → 9 m, cobra 11 → 15 m. The gain is 11 → 8.5. Off the paving (more than 2.8 m from a carriageway edge and off walks) a pool vertex is ×0.25, because a full pool on a lawn read neon green.
+  - Density: in Chauncey (x 330..830, z 250..720), cobras every 30 m on arterials and 34 m elsewhere, staggered on both sides, plus pedestrian acorns along the sidewalks of every street (15 m). Elsewhere in town, cobras every 38 m on arterials (was 46) and 60 m on residential streets (was 80).
+- **Lamp counts:** acorn 1,692 → 1,765, cobra 2,767 → 3,405. Lamps have no colliders.
+- **Toggle:** still uniforms and draw ranges only, 1.0 to 1.6 ms in script. At the Chauncey pose, programs went 144 → 145 on the first toggle, then 145 → 145 → 146 over day → night. The only new program on the last step was a shadow depth variant (`:depth,highp,...`), compiled when a streamed caster came into view, so the toggle itself caused none.
+- **FPS** (headless, vsync 60), day/night: spawn 60.0/60.1, Chauncey street 60.2/60.0, State St 59.9/59.9, Chauncey aerial 60.0/59.9, mall 60.2/60.1.
+- **By day,** Chauncey facades read normally. No module there is dark by day.
+- Nothing was borrowed from the Stanford simulator.
+- Shots: `night-ch-chauncey`, `night-ch-state`, `night-ch-air` in `docs/alt/shots/world/`. Before is on the left, after is on the right.
+- **Next (follow-up):** lamps that light the world, not only the ground. A small grid texture of lamp positions read in the ground, facade and kit materials (smooth falloff × N·L × night), compiled at load.
+
 ## Known gaps and next steps
 
 1. **Junctions:** curb returns, corner fillets, roundabout island edges and turn arrows are in (round 3). No driveway aprons; service-road junctions get asphalt fans but no curb returns. Medians aren't needed so far (OSM maps dual carriageways as separate ways). Bridge decks are visual only, with no walk floor.

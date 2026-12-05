@@ -11,6 +11,7 @@
 import { BoxGeometry, CanvasTexture, Group, Mesh, MeshBasicMaterial, RepeatWrapping, SRGBColorSpace } from 'three';
 import { buildWalkTrees } from '../../env/trees.js';
 import { Buf, distPath, fillPoly, inPoly, rng, ribbon, std, tex } from './common.js';
+import { nightFarFacade, nightPaneGlass } from './glass.js'; // team world: night lit panes / far windows (uniform only)
 
 export const FORCE_FAR = typeof location !== 'undefined' && new URLSearchParams(location.search).get('far') === '1';
 const POFF = { polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 };
@@ -29,11 +30,11 @@ export function farTex({ wall = '#8a4334', win = '#3a4652', frame = '#d8d4c8', b
   g.scale(2, 2); g.fillStyle = wall; g.fillRect(0, 0, w, h);
   if (speckle) for (let i = 0; i < 80; i++) { g.fillStyle = R() < 0.5 ? 'rgba(0,0,0,.08)' : 'rgba(255,255,255,.06)'; g.fillRect(R() * w, R() * h, 3, 1); }
   if (ww > 0) { const x = (bay - ww) / 2 * s, y = h - (sill + wh) * s; g.fillStyle = frame; g.fillRect(x - 1, y - 1, ww * s + 2, wh * s + 2); g.fillStyle = win; g.fillRect(x, y, ww * s, wh * s); }
-  return ctex(c);
+  return Object.assign(ctex(c), { userData: ww > 0 ? { farWin: [(bay - ww) / 2 / bay, sill / storey, (bay + ww) / 2 / bay, (sill + wh) / storey] } : {} }); // farWin: team world night windows (glass.js nightFarFacade)
 }
 
 export function kit(id, mats = {}, { FAR = 170 } = {}) {
-  const glass = std({ vertexColors: true, roughness: 0.12, metalness: 0.65, envMapIntensity: 1.0 });
+  const glass = nightPaneGlass(std({ vertexColors: true, roughness: 0.12, metalness: 0.65, envMapIntensity: 1.0 }), id);
   const M = {
     glass, // vertex-coloured, see K.gcol
     frame: std({ color: 0x34383c, roughness: 0.45, metalness: 0.6 }), // dark anodised aluminium
@@ -243,7 +244,7 @@ export function kit(id, mats = {}, { FAR = 170 } = {}) {
   const finish = ({ solids, centre, trees = [], stats = {}, FARD = FAR, species }) => {
     const near = new Group(), far = new Group();
     for (const b of Object.values(B_all())) if (b.p.length) near.add(b.mesh());
-    for (const b of Object.values(Fb)) if (b.p.length) { const m = b.mesh(); m.castShadow = true; far.add(m); }
+    for (const b of Object.values(Fb)) if (b.p.length) { const m = b.mesh(); m.castShadow = true; nightFarFacade(m.material, id); far.add(m); }
     near.add(extraNear); far.add(extraFar);
     const group = new Group(); group.name = id; group.add(near, far); near.name = id + '-near'; far.name = id + '-far';
     far.visible = FORCE_FAR; near.visible = !FORCE_FAR;

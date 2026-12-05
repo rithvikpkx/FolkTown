@@ -34,9 +34,12 @@ export const PRESETS = {
   // moonlight from the south-east (the image has no moon); hdriAz turns the image's town glow (u ~ 0.62) to the east, where
   // Lafayette is
   night: {
-    file: 'qwantani_night_puresky', az: 150, el: 38, hdriAz: 103.2, sun: [0.55, 0.66, 1.0], power: 0.22, exp: 1.0, env: 1.1,
-    haze: [0.022, 0.028, 0.045], gain: 1.0, zenith: [0.01, 0.015, 0.03], ground: [0.012, 0.013, 0.014], hazeK: 2.2, viewKey: 0.25, night: true,
-    tune: { volSigma: 0.006, volAmbient: 0.5, volSunScale: 0.6, bloom: 0.16, bloomMix: 0.7, flare: 0, streak: 0.05, maxExposure: 1.7, minExposure: 0.6 },
+    // fill (owner, Chauncey felt dim): moon 0.34, sky light x1.8 and a brighter ground bounce so streets and facades read;
+    // the moon and ground bounce lean blue so the (neutral-warm LED) lamp pools contrast in hue, not only brightness, and
+    // exposure is up a little so the step from pool to surroundings is smaller
+    file: 'qwantani_night_puresky', az: 150, el: 38, hdriAz: 103.2, sun: [0.5, 0.64, 1.0], power: 0.34, exp: 1.15, env: 1.8,
+    haze: [0.022, 0.028, 0.045], gain: 1.0, zenith: [0.01, 0.015, 0.03], ground: [0.025, 0.031, 0.042], hazeK: 2.2, viewKey: 0.25, night: true,
+    tune: { volSigma: 0.006, volAmbient: 0.5, volSunScale: 0.6, bloom: 0.16, bloomMix: 0.7, flare: 0, streak: 0.05, maxExposure: 1.85, minExposure: 0.6 },
   },
 };
 const DAY_GROUND = [0.3, 0.32, 0.27], DAY_ZENITH = [0.16, 0.34, 0.66];

@@ -170,3 +170,217 @@ Generated 4 Dec 2026 from the running game (`window.__hifi.hot.replaced`), campu
 | - | yes | 502,276 | 518 | way/71497489 |
 | - | yes | 535,194 | 507 | way/301838021 |
 | - | apartments | 387,65 | 507 | way/860826641 |
+
+## generic floor (world survey) (505)
+
+Generated 4 December from the running game (`__G.level.campus.footprints`, the generic massing that no hotspot module replaces). Filter: footprints of at least 60 m² within 450 m of the walk spawn or within 30 m of an arterial (trunk, primary, secondary, tertiary). Sorted by distance to spawn. Lambertus and Psychological Sciences are left out (world modules, round 6), and so are 0 ids already listed in a team section above. dorms-north owns the named Greek houses with x ≥ 0 (plus Phi Delta Theta and Triangle); academic-core owns the Stadium Ave health cluster; world (D, house kit) covers the unnamed single-family houses, summarised per street at the end. Rows marked (world B) are already in world's module queue.
+
+### academic and retail (56)
+
+| Name | OSM building tag | Centre x,z | Footprint m² | Collider id |
+|---|---|---|---|---|
+| American Railway Building | university | 114,-72 | 140 | way/932253994 |
+| Helen R. Johnson Hall of Nursing | university | -121,-234 | 1003 | way/117146488 |
+| (unnamed) | university | -301,-60 | 244 | way/301934834 |
+| Robert E. Heine Pharmacy Building | school | -163,-269 | 2607 | way/117146482 |
+| Native American Educational and Cultural Center (NACC) | university | -248,-202 | 139 | way/301934125 |
+| Latino Cultural Center (LCC) | university | -301,-191 | 210 | way/301934126 |
+| (unnamed) | university | -359,-27 | 678 | way/301840872 |
+| (unnamed) | university | -359,38 | 303 | way/301836571 |
+| (unnamed) | university | -358,50 | 309 | way/301836572 |
+| Asian American and Asian Resource and Cultural Center (AACC) | university | -304,-203 | 118 | way/301934124 |
+| (unnamed) | school | -254,-269 | 530 | way/301841248 |
+| Purdue University Student Health Center | school | -173,-341 | 1271 | way/117146486 |
+| Marriot Hall (world B) | university | -243,294 | 2193 | way/159752224 |
+| (unnamed) | university | -352,144 | 438 | way/301836569 |
+| (unnamed) | school | -254,-298 | 424 | way/301841254 |
+| (unnamed) | university | -355,167 | 195 | way/301921257 |
+| (unnamed) | university | -349,196 | 169 | way/301921256 |
+| (unnamed) | university | -407,67 | 94 | way/301934830 |
+| (unnamed) | commercial | 433,105 | 188 | way/860903225 |
+| (unnamed) | school | -250,-356 | 687 | way/301841253 |
+| (unnamed) | school | -355,-256 | 173 | way/301841246 |
+| University Book Store (world B) | yes | 341,340 | 1002 | way/117396621 |
+| (unnamed) | retail | 92,-475 | 149 | way/305920203 |
+| Circle K | retail | 6,-502 | 223 | way/345144282 |
+| (unnamed) | yes | -24,-530 | 473 | way/1034040098 |
+| (unnamed) | yes | -7,-538 | 349 | way/1089874449 |
+| (unnamed) | yes | 480,-374 | 337 | way/1089873440 |
+| Jimmy John's | yes | 479,390 | 209 | way/116427223 |
+| Chase | yes | 547,387 | 327 | way/116427263 |
+| Chipotle | yes | 583,407 | 234 | way/71497490 |
+| (unnamed) | university | 49,739 | 176 | way/302407521 |
+| (unnamed) | university | 81,749 | 180 | way/302407525 |
+| (unnamed) | university | 47,753 | 143 | way/302407523 |
+| (unnamed) | commercial | 739,452 | 222 | way/955677961 |
+| Triple XXX Family Restaurant | yes | 730,508 | 126 | way/116427250 |
+| McDonald's | yes | 785,522 | 314 | way/116427228 |
+| (unnamed) | commercial | 835,491 | 113 | way/955677959 |
+| (unnamed) | yes | 402,942 | 384 | way/970455264 |
+| O'Bryan's Nine Irish Brothers | yes | 913,477 | 364 | way/116427243 |
+| Campus Inn | yes | 878,565 | 132 | way/116427244 |
+| Campus Inn | yes | 910,519 | 894 | way/116427245 |
+| (unnamed) | yes | 348,1001 | 463 | way/938230644 |
+| (unnamed) | yes | 396,1024 | 716 | way/938230643 |
+| (unnamed) | commercial | 932,607 | 240 | way/283273592 |
+| (unnamed) | yes | 473,1035 | 795 | way/938230642 |
+| Wendy's | yes | 1001,634 | 346 | way/116427259 |
+| (unnamed) | yes | 557,1054 | 818 | way/1203330956 |
+| (unnamed) | yes | 530,1093 | 351 | way/1203330954 |
+| (unnamed) | yes | 523,1109 | 364 | way/1203330953 |
+| (unnamed) | yes | 722,-1016 | 252 | way/886048189 |
+| Speedway | retail | 1029,721 | 266 | way/860777066 |
+| Wabash Landing Mall | yes | 1117,673 | 7988 | relation/13928949#1 |
+| Hampton Inn & Suites West Lafayette | hotel | 1088,847 | 2204 | way/555857540 |
+| Old National Bank | yes | 1549,976 | 882 | way/283537205 |
+| (unnamed) | office | 1547,1026 | 440 | way/283537206 |
+| Sgt Preston's of the North | yes | 1553,1066 | 518 | way/283537207 |
+
+### apartments (46)
+
+| Name | OSM building tag | Centre x,z | Footprint m² | Collider id |
+|---|---|---|---|---|
+| (unnamed) | house | -298,-17 | 478 | way/301934833 |
+| (unnamed) | apartments | 377,-153 | 368 | way/301932791 |
+| (unnamed) | residential | 371,-199 | 379 | way/301932792 |
+| (unnamed) | apartments | 412,91 | 320 | way/860826640 |
+| (unnamed) | residential | 285,-328 | 344 | way/301932790 |
+| (unnamed) | residential | 398,-199 | 369 | way/301932793 |
+| (unnamed) | residential | 282,-362 | 425 | way/301932789 |
+| (unnamed) | apartments | 474,37 | 350 | way/860903229 |
+| (unnamed) | apartments | 477,102 | 274 | way/860903226 |
+| (unnamed) | apartments | 385,334 | 852 | way/117396625 |
+| (unnamed) | apartments | 544,46 | 466 | way/970736993 |
+| (unnamed) | apartments | 641,47 | 316 | way/970736974 |
+| (unnamed) | apartments | 667,102 | 326 | way/860910550 |
+| (unnamed) | apartments | 739,301 | 399 | way/955889852 |
+| (unnamed) | apartments | 809,119 | 463 | way/955677974 |
+| (unnamed) | apartments | 821,151 | 724 | way/955677975 |
+| (unnamed) | apartments | 744,402 | 322 | way/955677966 |
+| (unnamed) | apartments | 927,79 | 987 | way/581700404 |
+| (unnamed) | residential | 927,191 | 560 | way/955677973 |
+| Aspire at Discovery Park | apartments | -871,411 | 8908 | relation/12037689 |
+| (unnamed) | yes | 884,-419 | 387 | way/1117015019 |
+| (unnamed) | apartments | 987,84 | 1222 | way/581739532 |
+| (unnamed) | apartments | 693,754 | 365 | way/968223046 |
+| (unnamed) | apartments | 644,846 | 326 | way/968223043 |
+| (unnamed) | apartments | 644,858 | 326 | way/968223042 |
+| (unnamed) | apartments | 635,873 | 492 | way/968223041 |
+| River Market Apartments | apartments | 865,687 | 4541 | way/116427242 |
+| (unnamed) | apartments | 577,955 | 421 | way/968223039 |
+| (unnamed) | apartments | 1140,-54 | 554 | way/283273638 |
+| (unnamed) | apartments | 1161,-113 | 520 | way/283273634 |
+| (unnamed) | apartments | 1187,-183 | 436 | way/299012567 |
+| (unnamed) | apartments | 1194,-219 | 436 | way/299012566 |
+| (unnamed) | apartments | 1202,-255 | 348 | way/299012565 |
+| Williamsburg Clubhouse | apartments | 1211,-296 | 304 | way/283273633 |
+| (unnamed) | apartments | 1226,-325 | 1070 | way/283273632 |
+| (unnamed) | apartments | 1251,-405 | 1271 | way/283273631 |
+| (unnamed) | apartments | 1280,-479 | 1273 | way/283273630 |
+| (unnamed) | apartments | 1305,-557 | 1059 | way/283273627 |
+| Provenance Apartments | residential | -1422,420 | 1267 | way/1101856211 |
+| Provenance Apartments | residential | -1449,365 | 1272 | way/1101856210 |
+| Provenance Apartments | residential | -1420,514 | 957 | way/1101856214 |
+| Provenance Apartments | residential | -1419,582 | 998 | way/1101856213 |
+| Provenance Apartments | residential | -1517,365 | 1234 | way/1101856209 |
+| Provenance Apartments | residential | -1584,391 | 1243 | way/1101856208 |
+| (unnamed) | terrace | 1277,-1106 | 505 | way/860840032 |
+| MARQ | apartments | 1546,956 | 2483 | way/888185694 |
+
+### church, residence, utility (8)
+
+| Name | OSM building tag | Centre x,z | Footprint m² | Collider id |
+|---|---|---|---|---|
+| University Lutheran Church | church | 252,-182 | 521 | way/301932784 |
+| Twin Pines Cooperative | house | -297,-86 | 291 | way/301934836 |
+| University Church (world B) | church | 346,127 | 1315 | way/300547969 |
+| Shoemaker Cooperative | residential | 377,38 | 303 | way/860826642 |
+| Purdue Lutheran Ministry | church | 376,-59 | 101 | way/860901812 |
+| Baptist Student Foundation | yes | -403,90 | 401 | way/301934831 |
+| (unnamed) | industrial | 1311,-771 | 446 | way/953407547 |
+| (unnamed) | industrial | 1286,-829 | 143 | way/953407548 |
+
+### garages and sheds (owner: garages last) (9)
+
+| Name | OSM building tag | Centre x,z | Footprint m² | Collider id |
+|---|---|---|---|---|
+| University Street Parking Garage (PGU) | parking | -273,66 | 7200 | way/75498205 |
+| Northwestern Avenue Parking Garage |  | 248,-238 | 3328 | way/1418955365 |
+| Northwestern Avenue Parking Garage |  | 238,-285 | 4826 | way/1418954764 |
+| Grant Street Parking Garage (PGG) | parking | 353,226 | 6769 | way/158307997 |
+| (unnamed) | roof | 5,-486 | 159 | way/1034040095 |
+| (unnamed) | parking | 658,296 | 2473 | way/302408405 |
+| Harrison Street Parking Garage | parking | -300,684 | 4571 | way/520127810 |
+| (unnamed) | roof | 733,494 | 213 | way/955677964 |
+| David and Bonnie Brunner Farm Animal Hospital | university | 258,1013 | 2849 | way/1106726514 |
+
+### greek (dorms-north lane if x >= 0) (5)
+
+| Name | OSM building tag | Centre x,z | Footprint m² | Collider id |
+|---|---|---|---|---|
+| Triangle Fraternity | yes | -247,209 | 846 | way/159752228 |
+| Pi Kappa Phi | yes | 341,65 | 367 | way/860826643 |
+| Phi Delta Theta | yes | 124,393 | 639 | way/117396592 |
+| Phi Kappa Tau | yes | 477,83 | 243 | way/860903228 |
+| Alpha Chi Sigma - Beta Nu chapter | house | 534,-14 | 166 | way/558268041 |
+
+### houses (381), count per nearest named street
+
+| Street | Houses |
+|---|---|
+| North Salisbury Street | 84 |
+| West Stadium Avenue | 45 |
+| North Grant Street | 41 |
+| Robinson Street | 31 |
+| East Stadium Avenue | 18 |
+| Fowler Avenue | 12 |
+| Northwestern Avenue | 9 |
+| Happy Hollow Road | 9 |
+| Sylvia Street | 7 |
+| Hayes Street | 7 |
+| Wiggins Street | 7 |
+| Chauncey Avenue | 7 |
+| Dehart Street | 7 |
+| Connolly Street | 6 |
+| Vine Street | 5 |
+| West Lutz Avenue | 4 |
+| Pearl Street | 4 |
+| Meridian Street | 4 |
+| Littleton Street | 4 |
+| East Oak Street | 4 |
+| Oak Lane | 4 |
+| Forest Hill Drive | 4 |
+| Williams Street | 3 |
+| South Salisbury Street | 3 |
+| East Leslie Avenue | 3 |
+| North River Road | 3 |
+| 5th Street | 2 |
+| Garfield Street | 2 |
+| West Oak Street | 2 |
+| Evergreen Street | 2 |
+| Lawn Avenue | 2 |
+| Dodge Street | 2 |
+| Quincy Street | 2 |
+| East Lutz Avenue | 2 |
+| Crum Court | 2 |
+| West State Street | 2 |
+| Smiley Street | 2 |
+| Rose Street | 2 |
+| East State Street | 2 |
+| Lincoln Street | 2 |
+| Tuckaho Lane | 2 |
+| Wiley Drive | 2 |
+| Mathews Hall | 1 |
+| Waldron Street | 1 |
+| Rusk Street | 1 |
+| East Columbia Street | 1 |
+| Chelsea Road | 1 |
+| Steely Street | 1 |
+| Maple Street | 1 |
+| Bexley Road | 1 |
+| Jefferson Drive | 1 |
+| South Chauncey Avenue | 1 |
+| West Leslie Avenue | 1 |
+| South River Road | 1 |
+| Spinning Wheel Court | 1 |
+| Catherwood Drive | 1 |

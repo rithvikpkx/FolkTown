@@ -1661,6 +1661,18 @@ ps-lambert-p00.jpg | https://purduesports.com/facilities/lambert-fieldhouse | Pu
 ps-lambert-p01.jpg | https://purduesports.com/facilities/lambert-fieldhouse | Purdue Athletics | needs-clearance
 ```
 
+### lambertus (7 files, 7 needs-clearance)
+
+```text
+ennead-front.jpg	https://ennead.com/work/purdue-university-dudley-and-lambertus-hall/ (image https://ennead.com/wp-content/uploads/2023/05/Ennead-1922-Purdue-Gateway-01-FinalExtPhoto-0007_medium-1-1024x767.jpg)	Ennead Architects	unknown (needs-clearance)
+bsa-n307.jpg	https://www.bsadesign.com/project/dudley-hall-and-lambertus-hall/ (image https://www.bsadesign.com/wp-content/uploads/2022/12/03590127_01A_N307_websitefull.jpg)	BSA LifeStructures	unknown (needs-clearance)
+bsa-n313.jpg	https://www.bsadesign.com/project/dudley-hall-and-lambertus-hall/ (image https://www.bsadesign.com/wp-content/uploads/2022/12/03590127_01A_N313_large-scaled.jpg)	BSA LifeStructures	unknown (needs-clearance)
+brickworks-gateway-render.jpg	https://www.brickworkssupply.com/inspiration-resources/articles/purdue-university-dudley-hall-lambertus-hall (image https://www.brickworkssupply.com/sites/default/files/migration/brickworks_media/Media/hdvjywg1/1021-gatewaycomplex-a.jpeg)	Brickworks Supply	unknown (needs-clearance)
+brickworks-brick.jpg	https://www.brickworkssupply.com/inspiration-resources/articles/purdue-university-dudley-hall-lambertus-hall (image https://www.brickworkssupply.com/sites/default/files/styles/bw_1300/public/migration/brickworks_media/Media/b1sp1ayc/160m.jpg?itok=Fvrsp0-y)	Brickworks Supply	unknown (needs-clearance)
+purdue-dedication.jpg	https://www.purdue.edu/newsroom/archive/purduetoday/releases/2023/Q2/dudley-and-lambertus-halls-dedication-set-for-today.html (image https://www.purdue.edu/uns/images/2023/pt-dudley-lambertus-800x450.jpg)	Purdue University	unknown (needs-clearance)
+aerial-esri.jpg	Esri World Imagery (Esri, Maxar, Earthstar Geographics) via reference/alt/tools/aerial.py	Esri	reference only (needs-clearance)
+```
+
 ### lawson (1 files, 0 needs-clearance)
 
 ```text
@@ -1987,6 +1999,16 @@ flickr-jkozik-potter-se-2009.jpg | https://www.flickr.com/photos/8405842@N02/396
 flickr-boilermap-potter-se.jpg | https://www.flickr.com/photos/46322885@N00/64971232/ | BoilerMap | all rights reserved (needs-clearance) | SE corner, fall
 walc-ref-potter-sw-corner.jpg | copy of reference/hifi-v2/exteriors/walc/05-south-wing-elevation.jpg (see that folder's sources) | BSA LifeStructures / photographer | needs-clearance | Potter SW wing at right edge
 (scratch only, not committed) Esri World Imagery crops via tools/alt-academic-eng/ortho.py; IndianaMap 2023 ortho (CC0); USGS 3DEP LiDAR roof raster data/pilot/roofs.json
+```
+
+### psych-sci (5 files, 3 needs-clearance)
+
+```text
+commons-mickrine-sign.jpg	https://commons.wikimedia.org/wiki/File:Purdue_Psychological_Sciences_Sign.JPG	Mickrine	CC BY-SA 3.0
+commons-mickrine-door.jpg	https://commons.wikimedia.org/wiki/File:Psychological_Sciences_Building_Door.JPG	Mickrine	CC BY-SA 3.0
+flickr-iamtheslime-3772699739.jpg	https://www.flickr.com/photos/34809973@N02/3772699739/	iamtheslime	all rights reserved (needs-clearance)
+boilermap-64972106-stair-tower.jpg	https://www.flickr.com/photos/46322885@N00/64972106/	BoilerMap	all rights reserved (needs-clearance)
+aerial-esri.jpg	Esri World Imagery (Esri, Maxar, Earthstar Geographics) via reference/alt/tools/aerial.py	Esri	reference only (needs-clearance)
 ```
 
 ### rankin (6 files, 6 needs-clearance)

@@ -353,7 +353,8 @@ function building(G, T, shared, spec, merge = false) {
 // merge (default): buildings are built exactly as before, each in its own kit, then their buffers are merged per material
 // into spatial clusters (bbox half-diagonal <= clusterR m), one near/far pair per cluster. The cluster swaps to far at
 // FARD = far + (largest building-centre offset from the cluster centre), so no building goes far nearer than it did alone.
-export async function dpModule(G, ID, specs, { view, lod, merge = true, clusterR = 100 } = {}) {
+// pack (default, merge only): plain untextured materials of one finish share one vertex-colour mesh (packPlain).
+export async function dpModule(G, ID, specs, { view, lod, merge = true, clusterR = 100, pack = true } = {}) {
   const T = terrainOf(G), shared = kit(ID + '-mats', dpMats()).M, root = new Group(); root.name = ID;
   const solids = [], noGrass = [], stats = {}, built = [];
   for (const s of specs) {
@@ -361,7 +362,8 @@ export async function dpModule(G, ID, specs, { view, lod, merge = true, clusterR
     if (merge) built.push(b); else { root.add(b.group); stats[s.id] = [b.stats.tris, b.stats.trisFar, b.stats.draws, b.stats.drawsFar]; }
     await new Promise((r) => setTimeout(r, 0));
   }
-  if (merge) for (const [i, c] of clusters(built, clusterR).entries()) { const r = mergeCluster(ID + '-c' + i, c); root.add(r.group); stats[r.id] = r.stats; }
+  const packs = PACKS; // finish key -> one vertex-colour material shared by every dp module (see packPlain)
+  if (merge) for (const [i, c] of clusters(built, clusterR).entries()) { const r = mergeCluster(ID + '-c' + i, c, pack ? packs : null); root.add(r.group); stats[r.id] = r.stats; }
   return { id: ID, group: root, solids, boxes: [], terrainAware: true, view, clear: lod ? lod.clear : noGrass, noGrass, replaces: specs.map((s) => s.id), stats, update() {} };
 }
 // greedy spatial clustering of built buildings (same far distance only), in spec order
@@ -378,24 +380,77 @@ function clusters(items, R) {
   }
   return cl;
 }
-// one merged mesh per material from many Bufs, each lifted by its building's base
+// Plain-material packing (same approach as academic-core's lib/alt-academic-core-pack.js packPlain): a plain untextured
+// MeshStandardMaterial (no maps, opaque, not emissive, no shader hooks, not glass/lamp, not glossy enough for a reflection
+// probe) is grouped with the others of the same finish (side, polygon offset, env intensity ...; roughness and metalness move
+// per vertex, see packMat), and each group draws as one mesh whose material is a white
+// clone with vertexColors. The colour moves into the vertices: material.color is already linear (three's colour management
+// converts the sRGB hex on set) and vertex colours are read as linear, so white x vertex colour = the old colour exactly.
+const own = (m, k) => Object.prototype.hasOwnProperty.call(m, k);
+function plain(m) {
+  if (!m || !m.isMeshStandardMaterial || m.isMeshPhysicalMaterial || m.vertexColors || m.transparent || m.opacity !== 1 || m.alphaTest) return false;
+  for (const k of ['map', 'normalMap', 'roughnessMap', 'metalnessMap', 'aoMap', 'alphaMap', 'emissiveMap', 'bumpMap', 'displacementMap', 'envMap', 'lightMap']) if (m[k]) return false;
+  if (m.emissive && m.emissive.getHex() !== 0) return false;
+  if (own(m, 'onBeforeCompile') || own(m, 'customProgramCacheKey') || (m.defines && Object.keys(m.defines).some((d) => d !== 'STANDARD'))) return false; // every MeshStandardMaterial defines STANDARD
+  if (/glass|lamp|light|lit/i.test(m.name || '') || m.userData?.noPack || m.userData?.campusProbe || m.wireframe || m.flatShading) return false;
+  if (m.roughness <= 0.35) return false; // probes.js gives glossy materials a per-material env probe: keep those as they were
+  return true;
+}
+const finishKey = (m) => [m.side, m.envMapIntensity, m.polygonOffset, m.polygonOffsetFactor, m.polygonOffsetUnits, m.depthWrite, m.depthTest, m.fog, m.toneMapped, m.shadowSide, m.dithering].join('|');
+// The dp materials almost never share roughness AND metalness (frame 0.45/0.6, white 0.5/0.3, membrane 0.95/0, coping 0.5/0.5,
+// iron 0.5/0.6, steel 0.4/0.8 ...), so exact-finish groups barely merge. The packed material therefore also takes roughness
+// and metalness per vertex (attribute rm, flat per triangle, so the interpolated value is the material's value): the shader
+// is MeshStandardMaterial's with only roughnessFactor/metalnessFactor read from the varying (packed materials have no maps).
+// Its own roughness is 1 so probes.js (roughness <= 0.35) leaves it alone, as it left the plain materials.
+const RM_KEY = 'ae-dp-pack-rm';
+const PACKS = new Map();
+// The hook is set once, when the material is made (before any scene assembly), with a fixed customProgramCacheKey: a later
+// scene-level hook (night / lamp lighting) can wrap it (prev = m.onBeforeCompile; call prev(s, r) first) and extend the key.
+function packMat(src, i) {
+  const m = src.clone(); m.color.setRGB(1, 1, 1); m.vertexColors = true; m.roughness = 1; m.metalness = 0; m.name = 'ae_dp_pack_' + i; m.userData.campusProbe = false;
+  m.onBeforeCompile = (s) => {
+    s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nattribute vec2 rm;\nvarying vec2 vRM;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvRM = rm;');
+    s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec2 vRM;').replace('#include <roughnessmap_fragment>', 'float roughnessFactor = vRM.x;').replace('#include <metalnessmap_fragment>', 'float metalnessFactor = vRM.y;');
+  };
+  m.customProgramCacheKey = () => RM_KEY;
+  return m;
+}
+// Map(material -> parts) -> same, with plain materials of one finish folded into a packed material (parts carry their colour)
+function packPlain(byMat, packs) {
+  const groups = new Map(), out = new Map();
+  for (const [mat, parts] of byMat) {
+    if (!plain(mat) || parts.some(({ b }) => b.c)) { out.set(mat, parts); continue; }
+    const k = finishKey(mat); if (!groups.has(k)) groups.set(k, []); groups.get(k).push([mat, parts]);
+  }
+  for (const [k, list] of groups) {
+    if (list.length < 2) { out.set(list[0][0], list[0][1]); continue; }
+    if (!packs.has(k)) packs.set(k, packMat(list[0][0], packs.size));
+    out.set(packs.get(k), list.flatMap(([mat, parts]) => parts.map((p) => ({ ...p, col: [mat.color.r, mat.color.g, mat.color.b], rm: [mat.roughness, mat.metalness] }))));
+  }
+  return out;
+}
+// one merged mesh per material from many Bufs, each lifted by its building's base (col: per-part vertex colour, packed meshes)
 function mergedMesh(mat, parts) {
   let n = 0, tris = 0; for (const { b } of parts) { n += b.p.length; tris += b.tris; }
-  const colored = parts.some(({ b }) => b.c), P = new Float32Array(n), N = new Float32Array(n), U = new Float32Array((n / 3) * 2), C = colored ? new Float32Array(n) : null;
+  const colored = parts.some(({ b, col }) => b.c || col), packed = parts.some(({ rm }) => rm), P = new Float32Array(n), N = new Float32Array(n), U = new Float32Array((n / 3) * 2), C = colored ? new Float32Array(n) : null, RM = packed ? new Float32Array((n / 3) * 2) : null;
   let o = 0, ou = 0;
-  for (const { b, dy } of parts) {
+  for (const { b, dy, col, rm } of parts) {
     const p = b.p; for (let i = 0; i < p.length; i += 3) { P[o + i] = p[i]; P[o + i + 1] = p[i + 1] + dy; P[o + i + 2] = p[i + 2]; }
-    N.set(b.n, o); U.set(b.uv, ou); if (C) { if (b.c) C.set(b.c, o); else C.fill(1, o, o + p.length); }
+    N.set(b.n, o); U.set(b.uv, ou);
+    if (RM) for (let i = ou; i < ou + b.uv.length; i += 2) { RM[i] = rm[0]; RM[i + 1] = rm[1]; }
+    if (C) { if (b.c) C.set(b.c, o); else if (col) for (let i = 0; i < p.length; i += 3) { C[o + i] = col[0]; C[o + i + 1] = col[1]; C[o + i + 2] = col[2]; } else C.fill(1, o, o + p.length); }
     o += p.length; ou += b.uv.length;
   }
   const g = new BufferGeometry();
   g.setAttribute('position', new BufferAttribute(P, 3)); g.setAttribute('normal', new BufferAttribute(N, 3)); g.setAttribute('uv', new BufferAttribute(U, 2));
   if (C) g.setAttribute('color', new BufferAttribute(C, 3));
+  if (RM) g.setAttribute('rm', new BufferAttribute(RM, 2));
   g.computeBoundingSphere();
   const m = new Mesh(g, mat); m.castShadow = m.receiveShadow = true; return { m, tris };
 }
-function mergeCluster(id, c) {
-  const near = new Group(), far = new Group(), byN = new Map(), byF = new Map();
+function mergeCluster(id, c, packs) {
+  const near = new Group(), far = new Group();
+  let byN = new Map(), byF = new Map();
   const add = (map, b, dy) => { if (!b.p.length) return; if (!map.has(b.mat)) map.set(b.mat, []); map.get(b.mat).push({ b, dy }); };
   for (const it of c.items) {
     for (const k of Object.keys(it.K.B)) add(byN, it.K.B[k], it.base);
@@ -403,6 +458,7 @@ function mergeCluster(id, c) {
     for (const [x, grp] of [[it.K.extraNear, near], [it.K.extraFar, far]]) if (x.children.length) { x.position.y = it.base; grp.add(x); }
   }
   let tris = 0, trisFar = 0;
+  if (packs) { byN = packPlain(byN, packs); byF = packPlain(byF, packs); }
   for (const [mat, parts] of byN) { const r = mergedMesh(mat, parts); near.add(r.m); tris += r.tris; }
   for (const [mat, parts] of byF) { const r = mergedMesh(mat, parts); far.add(r.m); trisFar += r.tris; }
   const centre = [(c.bb[0] + c.bb[2]) / 2, (c.bb[1] + c.bb[3]) / 2], FARD = c.far + Math.max(...c.items.map((it) => Math.hypot(it.centre[0] - centre[0], it.centre[1] - centre[1])));

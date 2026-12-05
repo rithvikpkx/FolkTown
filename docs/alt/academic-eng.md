@@ -184,4 +184,25 @@ In-game, 1280×720, `q=medium`, `tod=noon`, uncapped headless Chrome. For each p
 
 The whole-scene saving is small (about 2 to 13 % of draw calls), because the dp buildings are only part of each view. Roads, massing and trees dominate. Shots look identical to the old build (compared by eye) at `w-dp-herrick` and `w-ae-rivn-mid`. With `far=1`, every cluster shows its far LOD correctly.
 
-Open: draws per cluster are now bounded by distinct materials (about 10 to 20), and clusters are rarely frustum-culled because they are larger. A shared atlas for the per-building wall and trim colours would be the next step.
+### Plain-material packing (5 Dec 2026)
+
+Within each cluster, plain untextured materials are now packed into vertex-colour meshes (`packPlain` in the dp kit, `pack: true` by default). The approach is academic-core's `lib/alt-academic-core-pack.js`. A material is packed if it has no maps, is opaque, is not emissive, has no shader hooks, is not glass, lamp or vertex-coloured, and has roughness above 0.35. Glossy materials keep their per-material reflection probe from `probes.js`. Glass, textured materials (brick, panels, shingle, far façades, signs) and emissive materials stay separate.
+
+- Two changes were needed beyond the academic-core code. First, every three.js `MeshStandardMaterial` carries `defines = { STANDARD: '' }`, so the "no defines" test rejected everything. It now ignores that key. Second, the dp plain materials almost never share both roughness and metalness (frame 0.45/0.6, white 0.5/0.3, membrane 0.95/0, coping 0.5/0.5, iron 0.5/0.6, steel 0.4/0.8). Exact-finish groups therefore barely merged, so the packed material takes roughness and metalness per vertex.
+- How the per-vertex values work: the values sit in attribute `rm`, which is constant across each triangle. A small `onBeforeCompile` swaps only `roughnessFactor` and `metalnessFactor` for the varying. The hook is set when the material is made and has a fixed `customProgramCacheKey`, so a later scene-level hook (night or lamp lighting) can wrap it.
+- Material count: there is one packed material per finish key (side, polygon offset, env intensity, ...), shared by all 39 modules. In practice that means only a few materials (with and without polygon offset), and they share one program cache key.
+- Colour: `material.color` is already linear and vertex colours are read as linear, so white × vertex colour gives the same value. Colliders and triangles are unchanged.
+
+Mesh counts across the 39 modules (all force-loaded):
+
+| | near meshes | far meshes |
+|---|---|---|
+| before the perf pass | 2,134 | 569 |
+| clusters (0e712a1f) | 1,320 | 431 |
+| clusters + packing | 1,019 (−23 % vs clusters, −52 % vs before) | 361 (−16 %, −37 %) |
+
+Scene draw calls at the same poses (clusters → clusters + packing; two runs each where available): w-dp-aerial 412–462 → 436, w-dp-herrick 477 → 456, w-ae-rivn-air 706–737 → 691–728, w-ae-rivn-mid 1,017–1,018 → 1,007–1,008. With `far=1`: aerial 377 → 396 and herrick 440 → 428. These differ by which clusters are in near LOD at capture time. fps stays within noise (65 to 110 for both builds).
+
+Colour check: the same poses were shot from the cluster-only build (`.scratch/dist-merge`) and the packed build. The pixel RMSE between the two equals the run-to-run noise of one build (Herrick 0.027 vs 0.029, river street 0.017 vs 0.011, mostly tree and grass shimmer). The 6 % fuzz diff of the aerial shows only scattered edge pixels, 0.14 % of the frame and spread across non-dp areas too. Mean colour over the Herrick brick and glass differs by under 1 of 255.
+
+Open: the remaining draws per cluster are the textured materials (four brick tints that share one texture set, three seam-panel colours, shingles, far façades, signs). Packing the brick tints into one vertex-coloured brick material would be the next real cut, but it changes textured materials, so it needs the coordinator's approval first.

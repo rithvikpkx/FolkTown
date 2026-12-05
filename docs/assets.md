@@ -425,6 +425,7 @@ Per-team asset lists, copied from each team report in `docs/alt/`. Anything mark
 | Knoy reference photos (not shipped) `reference/alt/knoy/` | Flickr, listed in `reference/alt/knoy/sources.txt` | boilermakerWes (CC BY-NC-ND 2.0, 3 photos), artistmac (CC BY-SA 2.0, 2 photos), BoilerMap, sarbruis, shlake, Purdue Polytechnic | CC BY-NC-ND / CC BY-SA; the rest needs-clearance |
 | Knoy Esri ortho `reference/alt/knoy/aerial-esri.jpg` (reference only) | https://services.arcgisonline.com/arcgis/rest/services/World_Imagery/MapServer | Esri, Maxar et al. | needs-clearance (reference use only) |
 | Elliott reference photos (not shipped) `reference/alt/elliott/` | `reference/alt/elliott/sources.txt` | various | needs-clearance unless listed |
+| Hicks and Elliott interior reference photos and plans (not shipped) `reference/alt/hicks/interior/`, `reference/alt/elliott/interior/` | `reference/alt/*/interior/sources.txt` (Purdue photo tour, Purdue CAD plans, Purdue Convocations) | Purdue University | needs-clearance |
 | Hicks / Math / Recitation reference photos (not shipped) | `reference/alt/hicks/sources.txt`, `reference/alt/math/sources.txt`, `reference/alt/recitation/sources.txt` | various | needs-clearance unless listed there |
 | Hicks / Math / Recitation textures (`hifi/hicks/*`, `hifi/math/*`, `hifi/recitation/*`) | see `docs/assets.md` (Poly Haven / ambientCG) | Poly Haven, ambientCG | CC0 |
 | Conifers (geometry and canvas needle texture), trunk colliders, noGrass polygons | generated in code | FolkTown | n/a |

@@ -1,0 +1,8 @@
+Hicks Undergraduate Library interior references (not shipped, reference use only)
+Copied from reference/hifi-v2/interiors/stewart-hicks/ (see layout-spec.md there for the original notes).
+
+local-hicks-reading-room.jpg  Purdue campus photo tour image "tour-HIKS.jpg" (Purdue University), G950 reading court. Licence: needs-clearance.
+plan-hicks-ground.png         Purdue University official floor plan (CAD), Hicks ground floor. Licence: needs-clearance.
+plan-hicks-basement.png       Purdue University official floor plan (CAD), Hicks basement. Licence: needs-clearance.
+
+Searched with no free interior photo found (Dec 2026): Wikimedia Commons (search and category), en.wikipedia, lib.purdue.edu.

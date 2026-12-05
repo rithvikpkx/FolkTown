@@ -155,12 +155,30 @@ Page ready took 5.4 s before roads and 16.3 s on the last run, on a shared, load
 - Dropped for now (owner priority, 5 December 2026): haze toward the sun (A/B showed `volSunScale` 0.45 clearly better than 0.85), manholes, curb inlets and bollards. The code is saved as a patch for later, not merged.
 - Before and after: `roads-tl-nw-band`, `roads-rb-harrison-slivers`, `roads-tone-tl-oval`, `roads-sheen-airport` in `docs/alt/shots/world/`.
 
+### Round 4 (5 December 2026): heights and materials for generic massing
+
+Owner priority: coverage over polish. The aim is to raise the floor for every building no team has reached yet.
+
+- **Heights from 3DEP LiDAR.** New `tools/alt-world/bldg-lidar.py` reuses the dorms-sw EPT reader. For each footprint it takes the non-ground returns inside the polygon (shrunk 0.75 m) minus the median ground return in a 4 to 20 m ring outside, and reports p50/p90/p98 and `cover` (the share of 1 m cells with a return over 2 m). It checks itself against 11 buildings that already have `heightLidar`: p90 matches to 0.3 m (Wang 23.8 vs 23.9, Lyles-Porter 17.0 vs 17.2, FUSE 20.0 vs 20.2, Dauch 14.9 vs 14.8).
+  - Coverage: every collider in the campus box (x -1350..340, z -900..760) whose height was a type default, OSM levels or OSM height, 68 buildings.
+  - Skipped: the 32 that a hotspot replaces at runtime (`__hifi.hot.replaced`), because those belong to the building teams.
+  - Rules: p90; for houses and small buildings where trees over the roof push p90 (p98 more than 2.5 m over p90, or p90 over 10.5 m), p50 + 1.5 m, with houses kept to 4 to 9.5 m. Footprints with `cover` under 0.5 are newer than the 2017 flight and keep their levels height (Continuum). Aspire at Discovery Park (no returns at all) is set by hand to 4 storeys, 13.5 m.
+  - 34 changes of 0.5 m or more went into `footprint-fixes.json` `height` (with `was` and `why`). `alt-bake-zone.py` now applies height fixes to OSM-only buildings too (loop 2). The zone re-bake keeps collider count and order (5,412, all ids in the same slots); only `topY` and `hsrc` change on those 34.
+- **Materials and roofs** (`env/ctx-massing.js`, which world now owns). These are render-only. A collision bake check with the zone held fixed gives a result identical to the tree without the change, so no collider top moves.
+  - All new picks use their own random stream, so the existing picks, and the roof pitch, eave and collider top that `buildMassing` derives from them, stay as they were.
+  - `building:material` and `building:colour` are used first (brick, stone, concrete, glass, wood or vinyl, metal), then `roof:material` on pitched roofs (metal, copper, tile, slate).
+  - Colour tags go through a parser that accepts `dark_grey` style names. Unknown names used to fall back to white in three's `Color`.
+  - By use: buildings tagged university, college or school (or operated by Purdue) are Purdue brick, 12 % limestone. They use collegiate, punched or ribbon windows, never precast or a curtain wall unless tagged.
+  - Apartments get mixed cladding: 60 % of the brick ones have siding or fibre-cement panels above a brick ground floor, split on the floor line. Those skip the limestone cornice.
+  - Houses are 80 % siding (was 68 %) and 75 % gabled (was 56 %).
+- Before and after (aerials): `gen-ne-houses`, `gen-village`, `gen-frat-west` in `docs/alt/shots/world/`.
+
 ## Known gaps and next steps
 
 1. **Junctions:** curb returns, corner fillets, roundabout island edges and turn arrows are in (round 3). No driveway aprons; service-road junctions get asphalt fans but no curb returns. Medians aren't needed so far (OSM maps dual carriageways as separate ways). Bridge decks are visual only, with no walk floor.
 2. **Furniture:** done. Acorn lamps (1,720), cobra-heads (2,768), signal mast arms (160), stop signs (108) with street-name blades, bus shelters, hydrants, bike racks, benches and bins are all in `street.js`/`roads.js`/`signs.js`.
 3. **Streaming:** hotspots can be deferred or hidden (`lod`), and massing has the far layer (`hifi/farlayer.js`), but nothing is unloaded yet. Next steps: make the late airport build yield, stream the massing super-chunks, and cut the 1.4 s hotspot build stage.
-4. **Heights:** 3,995 buildings still use type defaults (DSM minus DEM would fix that).
+4. **Heights:** every non-hotspot building in the campus box now has a LiDAR or storey height (round 4). Outside the box, about 3,900 buildings still use type defaults; `bldg-lidar.py` takes any box, so the same pass can run there. Named apartment complexes that are tagged `building=yes` (Crosswalk Commons) are still classed academic; reclassing them would change their roof form and collider top, so that is left to the building teams.
 5. **Haze:** the grey band at the apron edge is gone (re-shot `aerial`, `hill`, `cmp-hill-air`, `slayter-air` on 4 December 2026: the ground fades into the sky). Not yet checked: whether it reads too white looking toward the sun.
 6. **Polish:** landuse edges. Manholes, drains, street bollards and haze toward the sun were written and shot, then dropped for now (round 3b).
 
@@ -178,5 +196,6 @@ Page ready took 5.4 s before roads and 16.3 s on the last run, on a shared, load
 |---|---|---|---|
 | OSM extract (roads, buildings, landuse, water, trees) | https://overpass-api.de (OpenStreetMap) | OpenStreetMap contributors | ODbL 1.0 (attribution required) |
 | Bare-earth DEM | USGS 3DEP ImageServer, https://elevation.nationalmap.gov/arcgis/rest/services/3DEPElevation/ImageServer | USGS | Public domain |
+| Building heights (point cloud) | USGS 3DEP Indiana Statewide 2017 QL2 LiDAR, EPT https://usgs-lidar-public.s3.amazonaws.com/IN_Statewide_Opt2_B2_2017/ | USGS | Public domain |
 | Asphalt031 (1K colour, normal, roughness) | https://ambientcg.com/view?id=Asphalt031 | ambientCG (Lennart Demes) | CC0 |
 | Concrete034 (1K colour, normal, roughness) | https://ambientcg.com/view?id=Concrete034 | ambientCG (Lennart Demes) | CC0 |

@@ -205,6 +205,7 @@ for e in osm:
         kind = t.get('building', 'yes')
         if kind in ('no', 'demolished', 'proposed', 'construction') and 'height' not in t: continue
         top, src = osm_height(t, kind)
+        if k == 0 and FX['height'].get(bid, {}).get('topY'): top, src = FX['height'][bid]['topY'], 'fix'  # e.g. 3DEP LiDAR (tools/alt-world/bldg-lidar.py)
         cx, cz = centroid(poly)
         housey = kind in HOUSEY or (kind == 'yes' and area(poly) < 260 and not inbox(cx, cz, dict(minX=-1450, maxX=420, minZ=-900, maxZ=700)))
         mat, wall = (HOUSE_WALLS if housey else WALLS)[h8(bid, len(HOUSE_WALLS if housey else WALLS))]

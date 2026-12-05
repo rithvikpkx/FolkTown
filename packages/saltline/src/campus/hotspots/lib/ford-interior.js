@@ -509,6 +509,9 @@ export function fordInterior({ baseY, brick, se, east }) {
       const K = createInterior({ ...o, baseY: FLOOR_Y, meshOnly: true }); // group is parented to the module group
       plan(K, true, ctx);
       const { tris } = K.finish();
+      // the shell already shades the rooms; interior meshes casting into the sun cascades cost ~2 extra draws each for
+      // furniture shadows that only the glass bays would show
+      K.group.traverse((m) => { if (m.isMesh) m.castShadow = false; });
       K.group.userData.tris = tris;
       out.group = K.group; out.tris = tris; out.draws = K.group.children.length;
       return { group: K.group };

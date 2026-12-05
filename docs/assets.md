@@ -554,6 +554,8 @@ Reference photographs are used for comparison only and are not shipped. The sour
   - `reference/alt/st-thomas/sources.txt`: Commons "St. Tom's Bell Tower.jpg", Communications535, CC BY-SA 4.0; Esri aerial, needs-clearance.
   - `reference/alt/city-hall/sources.txt`: Commons "Morton School, West Lafayette.jpg", Nyttend, public domain; Esri aerial, needs-clearance.
   - `reference/alt/dudley`, `bailey`, `fuse` `/sources.txt`: Esri World Imagery aerials only. All needs-clearance.
+- Coverage batch 2 (Hi Vine, Granite, Kappa Sigma, Delta Tau Delta, Our Saviour Lutheran): no new shipped files. Reference only:
+  - `reference/alt/statest/sources.txt` and `reference/alt/northrow/sources.txt`: Esri World Imagery aerials, needs-clearance.
 
 ### dorms-sw-mall (from `docs/alt/dorms-sw-mall.md`)
 

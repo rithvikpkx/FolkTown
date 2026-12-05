@@ -125,6 +125,7 @@ export function coverMats() {
     bronze: std({ color: 0x4a3c30, roughness: 0.45, metalness: 0.5 }),
     whiteFrame: std({ color: 0xefece4, roughness: 0.5, ...warm }),
     teal: std({ color: 0x4f8a86, roughness: 0.6 }),
+    timber: std({ color: 0x3b2b20, roughness: 0.85 }),
     door: std({ color: 0x2c2e30, roughness: 0.5, metalness: 0.4 }),
     soffit: std({ color: 0xe0dbd0, roughness: 0.7 }),
     fascia: std({ color: 0xece8de, roughness: 0.5 }),
@@ -255,6 +256,11 @@ export function makeCover(K) {
     // trims
     if (b.base) band(B[b.baseMat ?? 'stone'], f, -0.02, L + 0.02, yLow, b.base, 0.05, holes.slice(0, doors.length));
     for (const y of b.belts ?? []) if (y < yTop - 0.3) band(B.stone, f, -0.03, L + 0.03, y, y + 0.22, 0.05, holes.filter((h) => !(y + 0.22 <= h[1] || y >= h[3])));
+    if (b.timber && b.lower && L > 3) { // Tudor half-timbering on the upper storeys: beams at the floor lines and under the eave, posts at the corners and window jambs
+      const tb = B.timber, y0 = b.lower.h + 0.1, ys = [y0]; for (let k = 1; k < b.floors; k++) { const y = b.g + (k - 1) * b.storey; if (y > y0 + 0.5) ys.push(y); } ys.push(yTop - 0.25);
+      for (const y of ys) band(tb, f, 0, L, y, y + 0.2, 0.04, holes.filter((h) => !(y + 0.2 <= h[1] || y >= h[3])));
+      for (let i = 1; i < ys.length; i++) { const ya = ys[i - 1] + 0.2, yb = ys[i]; if (yb - ya < 0.4) continue; const xs = [0.05, L - 0.27]; for (const w of wins) if (w[1] < yb && w[3] > ya) xs.push(w[0] - 0.24, w[2] + 0.02); for (const x of xs) K.blk(tb, f, x, ya, x + 0.22, yb, 0, 0.04); }
+    }
     if (b.cornice && !b.pitched) { const c = b.cornice === true ? { h: 0.4, o: 0.14 } : b.cornice; K.blk(B[c.mat ?? 'stone'], f, -c.o, yTop - b.ph - c.h, L + c.o, yTop - b.ph, 0, c.o); }
     if (b.quoins && L > 3) for (const s of [0, L]) for (let y = Math.max(0, yLow) + 0.2, i = 0; y < yTop - 0.6; y += 0.62, i++) { const w = i % 2 ? 0.45 : 0.75, s0 = s === 0 ? 0 : L - w; K.blk(B.stone, f, s0, y, s0 + w, y + 0.52, 0, 0.05); }
     if (b.crenel && !b.pitched && L > 4) { const n = Math.max(2, Math.round(L / 3.2)); for (let i = 0; i < n; i++) { const c = (L * (i + 0.5)) / n; K.blk(B[wallKey], f, c - 0.7, yTop, c + 0.7, yTop + 0.5, -0.3, 0); K.blk(B.stone, f, c - 0.78, yTop + 0.5, c + 0.78, yTop + 0.62, -0.36, 0.06); } }

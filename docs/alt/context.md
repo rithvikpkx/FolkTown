@@ -514,6 +514,58 @@ library shelves are a canvas texture; only one corridor stub, no rooms.
 | All interior surfaces, wordmark and book spines | generated in code (ashlar and `textTex` canvas textures, kit geometry) | own work | own |
 | Honors interior photos (reference only) | https://www.csoinc.net/projects/honors-college-and-residences/ | CSO Architects | needs-clearance |
 
+## Interiors: Ford Dining Court (`hotspots/ford-dining.js`, `hotspots/lib/ford-interior.js`)
+
+Spaces, all reachable on foot from the SE glass entrance (double doors in the curtain wall):
+
+* **Entrance lobby.** The SE glass wing: champagne mullions with interior mullions in line
+  with the exterior, terrazzo floor, steel round columns, downlights, a host counter, a
+  "Today at Ford" menu board and the FORD DINING COURT sign over a 10 m opening into the hall.
+* **Main dining room.** The gabled hall from scholer-0201-39: a timber lattice ceiling hung
+  under dark steel girders, white drum pendants on long cords, a brick east wall with the
+  tall slot windows and wall sconces, two murals on the end wall, and the curved mezzanine
+  (white parapet, glass rail, steel columns, navy banquette under it with tables). Kit
+  furniture: maple four-tops (west field) and round four-seat tables (east fields) in two
+  blocks each side of a 3 m cross aisle, plus the long communal table.
+* **Thyme Square servery.** Through two openings in the hall's west wall: an acoustic tile
+  ceiling, the round soffit with the blue cove ring and blue glass pendants over the
+  salad island on a purple terrazzo ring, and wall stations with tile backsplashes and signs
+  (Pizza, Deli, …).
+
+Hero glass: the gable windows, the hall's east slots, the SE curtain wall and its east return
+use their own glass mesh. While the interior is shown it swaps to clear glass
+(`update()`), so you can see in from outside, and at night the lit room shows through.
+
+References: `reference/alt/ford-dining/interior/` (scholer-0201-24, -33, -39, -65; see
+`sources.txt`). Reference only, nothing taken as a texture.
+
+Colliders: **changed.** The shell solids are hollow now. The glass-wing prism is cut around
+the servery and the lobby, the dining room, servery and lobby keep only the roofs above
+their ceilings, and the SE curtain wall is strips with a door gap and a door-head collider.
+The interior adds walls, mezzanine slab and furniture (80 boxes, 63 solids in the record).
+Until the next re-audit, `collision-fixes.json` `ford-dining.add[0]` (an old plug over the
+east aisle) still blocks the east third of the dining room, and `raise ["s",3]` is stale.
+The walk test (`&colfix=0`) is clear on these paths: outside → doors → lobby,
+lobby → hall → south end, the cross aisle, and hall → servery.
+
+Numbers: interior 28 meshes, 32,408 triangles, 8 lights. Frames inside are 671 to 1212 calls
+and 2.2 to 3.2 M triangles; at the entrance from outside, 693 calls.
+
+Shots (`docs/alt/shots/context/`): `int-ford-dining-vs-ref.jpg` (scholer-0201-39 left,
+render right), `int-ford-servery-vs-ref.jpg` (scholer-0201-65 left), `int-ford-dining.jpg`,
+`int-ford-mezzanine.jpg`, `int-ford-servery.jpg`, `int-ford-lobby.jpg`,
+`int-ford-entrance-daynight.jpg` (entrance and east side, day top, night bottom),
+`int-ford-walkin.jpg` (outside, doors, lobby, into the hall).
+
+Gaps: the mezzanine is a walk-under stub (no stair up); servery stations have no food or
+sneeze-guard detail; the dining room is cooler and darker than the photo; chairs and tables
+are kit boxes.
+
+| Asset | Source | Author | Licence |
+|---|---|---|---|
+| All interior surfaces, signs, murals | generated in code (canvas textures, kit geometry) | own work | own |
+| Ford interior photos (reference only) | see `reference/alt/ford-dining/interior/sources.txt` | Scholer Corporation | needs-clearance |
+
 ## Look rounds
 
 * Round 1: grey boxes replaced; palette too uniform. Round 2: NE houses read well, hip

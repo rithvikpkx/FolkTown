@@ -424,6 +424,47 @@ Shot `c28-westbank-fixes.jpg`: before on the left, after on the right. Rows: S S
   * the island at (1300,−273)
   * the tree ring round pond way/283273622
 
+## Perf #4 / #5 and slope bands (READY 12)
+
+Shot `c29-perf-and-bands.jpg`. Rows 1–2 are perf before and after (spawn bus stop, Memorial Mall):
+they look the same. Rows 3–5 are the north edge before and after the band fade.
+
+Main-pass draws / tris at noon (`.scratch/breakdown.mjs`). Before is bc9f695b. After is this
+commit, on top of map-refine 5f99284b, so the totals also include world's new modules.
+
+| pose | total | campus tree impostors | impostor + shade, all owners | street furniture | hifi_street water |
+|---|---|---|---|---|---|
+| spawn | 909/2273k → 855/2444k | 68/127k → 22/231k | 136 → 93 | 63/62k → 19/67k | 22 → 11 |
+| campus-air | 1341/2730k → 1208/2877k | 87/171k → 33/255k | 208 → 165 | 93/92k → 29/96k | 53 → 27 |
+| chauncey | 548/1951k → 561/2089k | 52/113k → 17/209k | 67 → 34 | 46/18k → 12/25k | 25 → 12 |
+| rivn-mid | 964/2207k → 814/2420k | 124/176k → 37/262k | 150 → 66 | 132/105k → 38/103k | 48 → 30 |
+
+* **Tree impostors (`env/trees.js`).** They were already 2 tris per tree. The draws came from every
+  `addTrees` batch (zone trees, ctx trees, the ctx-far ring) building its own overlapping chunk set,
+  with small chunks. Now each trees instance keeps one chunk registry. A batch rebuilds only the
+  chunks it touches. Chunks are 4096 m (far), 2048 m (shade) and 1024 m (impostors); before they were
+  2048, 1024 and 512. Bigger chunks draw about 100k more cheap quad tris and save 45–87 draws.
+  Materials, wind, the near/mid InstancedMeshes and trunk colliders are unchanged.
+* **Street furniture (`hifi/street.js`, furniture part).** Each prototype part is transformed in
+  place and merged per `FURN_TILE` cell into three meshes:
+  * `street_furniture`: casts shadows. It uses one packed material with vertex colours, and
+    per-vertex roughness/metalness/emissive (`furnPackMaterial`, wrapped in `lampLit`).
+  * a no-shadow bin: hydrants.
+  * `street_lamp_globes`: lamp glass.
+
+  World's lamp halos and lights are untouched.
+* **Water (the unnamed `hifi_street>Group`).** River, lake and pond triangles share one tile grid.
+  `WATER_TILE` is 512 m (was 256), so there is one `hifi_water` mesh per tile instead of overlapping
+  per-polygon tiles plus one mesh per pond. World's draped ponds are kept.
+* **Slope bands (`ground.js` TR block).** Mown bands now fade out between sin(slope) 0.2 and 0.35, which
+  removes the stair-step stripes on the north-edge banks. Slayter Hill (≈0.12) keeps its bands. The
+  fix was traced by world.
+* **Left as is:**
+  * ~50–70 impostor/shade draws from hotspot modules' own `buildWalkTrees`. Those are hidden with
+    their hotspot past its draw distance, so a shared registry would change what shows.
+  * ~125 unnamed hotspot-child draws at rivn-mid.
+* Colliders: none changed.
+
 ## Look rounds
 
 * Round 1: grey boxes replaced; palette too uniform. Round 2: NE houses read well, hip

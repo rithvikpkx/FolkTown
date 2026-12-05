@@ -364,7 +364,8 @@ one-round bar.
 
 | Module | Where | Design | Tris | Draws |
 |---|---|---|---|---|
-| `ctx-l-downtown.js` | east bank, courthouse square to the rail yards (34 footprints) | flat roofs, red, brown, tan, buff, limestone, grey and metal walls; downtown storeys 4.0 m; courthouse 22 m limestone with a drum and dome to about 62 m | 4.7k | 11 |
+| `ctx-l-downtown.js` | east bank, courthouse square to the rail yards (33 footprints) | flat roofs, red, brown, tan, buff, limestone, grey and metal walls; downtown storeys 4.0 m | 3.8k | 10 |
+| `ctx-l-courthouse.js` | Tippecanoe County Courthouse (way/283273584), owner's one exception east of the river | Second Empire limestone on the Greek-cross footprint: rusticated base to 5 m, two storeys of arched windows to a 22 m cornice, attic to 23.2 m; a four-column pedimented portico on a podium centred on each arm end; slate mansards with dormers and chimneys on the four corner pavilions of the east and west arms; square tower base, clock drum with colonnettes and four faces, ribbed white bell dome, lantern, finial and Justice statue at 64.6 m (212 ft) | 2.6k | 10 |
 | `ctx-g-283273589.js` | one-storey shops next to the Hilton (west bank) | 4.4 m, brown brick, storefronts on the parking face | 3.4k | 10 |
 | `ctx-g-968223045.js` | off S River Rd, next to 968223044 | LiDAR 10.3 m, red brick, three wings under hip roofs | 3.6k | 10 |
 
@@ -373,7 +374,8 @@ one-round bar.
     and from known storey counts (Nova Tower 5 storeys; courthouse dome and statue 212 ft).
   * The rest are storey counts judged from the Esri aerial.
 * Colliders: every listed way is replaced by one solid on its ring (968223045 has three, one per
-  wing). No new solids sit outside the old polygons. The bake is stale and has not been rebaked.
+  wing). The courthouse adds a podium solid under each of its four porticoes (5.6 m tall, reaching
+  2.6 m out past the ring) and a roof solid for the tower; otherwise no new solids sit outside the old polygons. The bake is stale and has not been rebaked.
 * Skipped: the Hilton Garden Inn (283273587) and Hampton Inn (555857540) are built in more detail by
   dorms-north. Lafayette Sanitation (955895146), Cartesian (1204056895), Buckles Feed (955895162) and Bauer
   (476470905) are drawn by academic-eng in ae-l7-n0. Footprints in the band smaller than 500 m² stay with world's generic massing. No garages
@@ -384,7 +386,8 @@ one-round bar.
   * The Esri aerials used for reference stay in `.scratch` and are not committed.
 * Shots: `c24-laf-downtown.jpg` (aerial, courthouse square, Main St, Levee), `c25-levee-968.jpg`
   (Levee hotels, since dropped for dorms-north, and 968223045 against its aerial), `c26-laf-aerial-pair.jpg` (downtown in game next
-  to the Esri aerial).
+  to the Esri aerial), `c27-courthouse.jpg` (courthouse from the corner of 3rd and Main next to the
+  2004 photo, and from the air next to Diego Delso's 2012 photo).
 
 ## Look rounds
 

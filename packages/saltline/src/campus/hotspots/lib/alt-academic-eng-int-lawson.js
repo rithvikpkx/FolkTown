@@ -46,16 +46,17 @@ function materials() {
     for (let i = 0; i < 2600; i++) { g.fillStyle = R() < 0.5 ? 'rgba(0,0,0,0.05)' : 'rgba(255,255,255,0.25)'; g.fillRect(R() * w, R() * h, 1.5, 1.5); }
     g.fillStyle = '#c4c3bd'; for (const p of [0, w / 2]) { g.fillRect(p, 0, 3, h); g.fillRect(0, p, w, 3); }
   });
-  const ceil = std({ map: rep(tiles, 1 / 1.22), roughness: 0.95 });
+  // small emissive floor on the big white planes stands in for bounce light (the room has 8 real lights only)
+  const ceil = std({ map: rep(tiles, 1 / 1.22), roughness: 0.95, emissive: 0x3a3936 });
   const stainless = std({ color: 0xd2d6da, roughness: 0.3, metalness: 0.85, envMapIntensity: 1.3 });
   const maple = std({ map: rep(tex('hotspots/academic-eng/maple.jpg'), 0.45), color: 0xf2e2c8, roughness: 0.5 });
   return {
     floor: std({ map: rep(tex('hotspots/academic-eng/terrazzo.jpg'), 0.4), color: 0xdcd8d0, roughness: 0.3, envMapIntensity: 0.8 }),
     carpet: std({ map: rep(pebbleTex(), 0.33), roughness: 0.97 }),
-    galc: std({ color: 0x5b636b, roughness: 0.97 }),
-    wall: std({ color: 0xecebe6, roughness: 0.9 }),
+    galc: std({ map: rep(tex('hotspots/academic-eng/carpet-blue.jpg'), 0.5), color: 0xc4ccd6, roughness: 0.95, emissive: 0x15181c }),
+    wall: std({ color: 0xecebe6, roughness: 0.9, emissive: 0x2a2926 }),
     ceiling: ceil,
-    plaster: std({ color: 0xf3f2ee, roughness: 0.95 }),
+    plaster: std({ color: 0xf3f2ee, roughness: 0.95, emissive: 0x3a3936 }),
     trim: std({ color: 0xdcdad4, roughness: 0.7 }),
     white: std({ color: 0xf4f4f1, roughness: 0.55 }),
     wood: maple, steel: stainless, metal: stainless,
@@ -267,9 +268,9 @@ function plan(K, dry, ctx) {
   guard([-247.88, -26.4], [-247.88, -44], F1);
 
   // ---------------------------------------------------------------- curved maple open stair: two runs + half-round landing
-  const st = { width: 1.5, tread: 0.42, maxStep: 0.21, rails: false, mat: 'wood', riserMat: 'wood', stringerMat: 'white', surface: 'wood' };
+  const st = { width: 1.5, tread: 0.42, maxStep: 0.21, rails: false, mat: 'wood', riserMat: 'wood', stringerMat: 'wood', surface: 'wood', solidUnder: false };
   K.stairs({ ...st, x: -244.1, z: -26.4, dir: Math.PI, y0: 0, rise: 2.05 });
-  K.stairs({ ...st, x: -247.1, z: -30.6, dir: 0, y0: 2.05, rise: 2.05, solidUnder: false });
+  K.stairs({ ...st, x: -247.1, z: -30.6, dir: 0, y0: 2.05, rise: 2.05 });
   const LC = [-245.6, -31], LR = 2.25, LY = 2.05, LT = 0.3;
   const half = arc(LC, LR, Math.PI, 2 * Math.PI, 16); // x -247.85 -> -243.35 via z -33.25 (angles measured from +x toward +z)
   const LAND = [[-247.85, -30.6], [-243.35, -30.6], [-243.35, -31], ...half.slice().reverse().slice(1, -1), [-247.85, -31]];

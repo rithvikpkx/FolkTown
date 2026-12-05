@@ -9,7 +9,9 @@
 // - the S wing's curved third-floor glass bay, framed ground-floor windows and limestone-surround second-floor windows;
 // - the E curtain-wall atrium (dark glass, silver mullions, white frame), the E pier with its three limestone bars;
 // - site: raised S terrace walk with ramp and railing, the S planting bed, the red/grey paver plaza at the corner, lawns,
-//   E walk, lanterns, bikes, the W service drive and brick enclosure.
+//   E walk, lanterns, bikes, the W service drive and brick enclosure;
+// - walk-in interior (lib/alt-academic-eng-int-lawson.js, lazy): SE lobby, double-height CS Commons, galleries and the
+//   maple open stair; the storefront/curtain glass sits in a veil group hidden while the interior is shown.
 // References: reference/hifi/lawson/ (12 photos, see SOURCES.md), reference/alt/lawson/ (Wikimedia Commons, CC BY-SA 4.0);
 // heights from the 2018 Indiana LiDAR DSM; see docs/alt/academic-eng/lawson.md.
 import { Group } from 'three';

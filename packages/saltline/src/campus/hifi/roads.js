@@ -494,20 +494,28 @@ export function buildRoads(G, zone, { terrain, covers = () => false, roadCovers 
       const p = (o, l) => { const x = q.x + q.nx * o + q.tx * l, z = q.z + q.nz * o + q.tz * l; return [x, surf(r, q, x, z, o) + WOFF, z]; };
       quadP(P, p(o0, -w), p(o1, -w), p(o1, w), p(o0, w), WHITE);
     }
-    const F = new Buf(true), L = new Buf(true), Lm = new Buf(true), spots = [], halos = [];
-    for (const f of t.furn) { emit(F, L, protoFor(f), f.x, f.y, f.z, f.dx, f.dz, Lm); const sp = poolSpot(f); if (sp) spots.push(sp); const hs = haloSpot(f); if (hs) halos.push(hs); }
+    const F = new Buf(true), L = new Buf(true), Lm = new Buf(true);
+    for (const f of t.furn) emit(F, L, protoFor(f), f.x, f.y, f.z, f.dx, f.dz, Lm);
     const g = new Group(); g.name = 'roads_tile';
     for (const [buf, mat, name] of [[A, M.asphalt, 'asphalt'], [C, M.concrete, 'concrete'], [P, M.paint, 'markings'], [D, M.deck, 'deck'], [F, M.furn, 'furn'], [L, M.glow, 'glow'], [Lm, M.lamp, 'lamp']]) {
       const geo = buf.geo(); if (!geo) continue;
       const m = new Mesh(geo, mat); m.name = 'roads_' + name; m.receiveShadow = true; m.castShadow = name === 'deck' || name === 'furn'; m.matrixAutoUpdate = false;
       g.add(m); g.tris = (g.tris || 0) + buf.p.length / 9;
     }
-    // night light pools under the lamps (night.js: drawn only while the lamps are on); a quarter strength off the paving
-    const pg = poolGeometry(spots, hy, poolWt);
+    stats.tris += g.tris || 0;
+    return g;
+  }
+  // night light pools + halos for a whole 256 m block (night.js: drawn only while the lamps are on), built when the block's
+  // first tile streams in: two draws per block instead of two per tile (perf probe: night was +230 draws at spawn)
+  function buildNight(b) {
+    const spots = [], halos = [];
+    for (const t of b.tiles) for (const f of t.furn) { const sp = poolSpot(f); if (sp) spots.push(sp); const hs = haloSpot(f); if (hs) halos.push(hs); }
+    const g = new Group(); g.name = 'roads_night';
+    const pg = poolGeometry(spots, hy, poolWt); // a reduced strength off the paving
     if (pg) { const m = new Mesh(pg, M.pool); m.name = 'roads_pools'; m.renderOrder = 3; m.matrixAutoUpdate = false; g.add(m); }
     const hg = haloGeometry(halos);
     if (hg) { const m = new Points(hg, M.halo); m.name = 'roads_halo'; m.renderOrder = 4; m.matrixAutoUpdate = false; g.add(m); }
-    stats.tris += g.tris || 0;
+    g.updateMatrixWorld(true); out.add(g);
     return g;
   }
 
@@ -815,6 +823,9 @@ export function buildRoads(G, zone, { terrain, covers = () => false, roadCovers 
     const cx = camera.position.x, cz = camera.position.z, agl = camera.position.y - hy(cx, cz);
     const near = agl > 300 ? 0 : NEAR; // aerial: the ground mask carries the roads
     if (faces) faces.visible = agl < 300;
+    for (const b of blockList) if (b.night && b.tiles.every((t) => !t.built) && Math.hypot(b.cx - cx, b.cz - cz) > DROP + 64) {
+      out.remove(b.night); b.night.traverse((o) => o.geometry && o.geometry.dispose()); b.night = null;
+    }
     for (const b of blockList) if (b.merged && Math.hypot(b.cx - cx, b.cz - cz) > DROP + 64) {
       out.remove(b.merged); b.merged.traverse((o) => o.geometry && o.geometry.dispose()); stats.blocks--;
       for (const t of b.tiles) { stats.tris -= t.built.tris || 0; t.built = null; stats.built--; }
@@ -832,7 +843,7 @@ export function buildRoads(G, zone, { terrain, covers = () => false, roadCovers 
       t.built = buildTile(t); t.built.updateMatrixWorld(true); out.add(t.built); stats.built++; touched.add(t.block);
       if (--budget <= 0 || (budget < 1e6 && performance.now() - t0 > 6)) break;
     }
-    for (const b of touched) if (!b.merged && b.tiles.every((t) => t.built)) b.merged = mergeBlock(b);
+    for (const b of touched) { if (!b.night) b.night = buildNight(b); if (!b.merged && b.tiles.every((t) => t.built)) b.merged = mergeBlock(b); }
   }
   const faces = buildSignFaces(signs); // lettering for every sign on the map: one mesh, one draw
   if (faces) { faces.updateMatrixWorld(true); out.add(faces); stats.signNames = faces.userData.names; }

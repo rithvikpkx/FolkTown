@@ -384,7 +384,9 @@ export async function build(G, zone) {
   const group = new Group(); group.name = 'union'; group.add(root); group.userData.stats = { tris: Math.round(tris), trisFar: Math.round(trisFar), trisRoot: Math.round(trisRoot), farTotal: Math.round(trisRoot + trisFar), byBucket, coverage };
   if (typeof window !== 'undefined') window.__unionTris = group.userData.stats;
   const solids = [
-    clipHalf(FPS, 0, 1, 265), [[244.9, 301.5], [257.0, 301.5], [257.0, 307.2], [244.9, 307.2]], // PMU (north of the interior) + entrance steps and lamp pedestals
+    // PMU (north of the interior); then the entrance top landing (was a full-height prism over the whole flight, which shut the open front door:
+    //   the flight, piers and plinths are now step-height boxes from union-interior.js, so this slot is just the landing, kept to hold indices 2..8)
+    clipHalf(FPS, 0, 1, 265), { poly: [[246.8, 302.4], [255.1, 302.4], [255.1, 304.0], [246.8, 304.0]], baseY: -1, topY: 1.0, surface: 'stone' },
     CLUB.map((p) => [p[0], p[1]]),
     ...PIERS.map(([x, z]) => [[x - 0.05, z - 0.05], [x + PS + 0.05, z - 0.05], [x + PS + 0.05, z + PS + 0.05], [x - 0.05, z + PS + 0.05]]), // porte-cochere piers
     [[309.15, 250.9], [309.8, 250.9], [309.8, 264.1], [309.15, 264.1]], // Grant St planter wall

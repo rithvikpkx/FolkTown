@@ -521,6 +521,17 @@ function plan(K) {
   mass(201.2, 297, 226.2, 301.6, Y0, 3.6); mass(226.2, 301.3, 243.8, 301.6, Y0, 7.6);
   mass(201.2, 286.5, 243.8, 297, YC, YR); mass(226.2, 297, 243.8, 301.6, YC, 7.6); mass(243.5, 276.35, 258, 286.4, 12.9, 21.5); mass(243.8, 286.4, 258, 301.5, 11.7, 21.5);
   solid(249.975, 301.1, 251.925, 302.5, 3.34, 21.5, { surface: 'stone', noNav: true, noProxy: true });
+  // the front door from the lawn, matching union.js frontispiece(): piers, the jambs either side of the open middle leaves (1.95 x 2.34 m clear),
+  //   the wall over the arch, then the flight of 0.125 m steps (top landing 1.0, landing 0.5) and the lamp plinths with their cheeks
+  const st = (x0, z0, x1, z1, y1) => solid(x0, z0, x1, z1, -1, y1, { surface: 'stone', noProxy: true });
+  for (const [a, b] of [[246.8, 248.45], [253.45, 255.1]]) solid(a, 301.5, b, 303.6, -1, 11.25, { surface: 'stone', noNav: true, noProxy: true });
+  for (const [a, b] of [[248.45, 249.975], [251.925, 253.45]]) solid(a, 301.5, b, 302.4, F, 3.45, { surface: 'stone', noNav: true, noProxy: true });
+  solid(248.45, 301.5, 253.45, 302.4, 3.34, 11, { surface: 'stone', noNav: true, noProxy: true });
+  st(246.8, 301.5, 255.1, 304, F); st(246.5, 304, 248, 305.26, F); st(253.9, 304, 255.4, 305.26, F);
+  for (let s = 0; s < 3; s++) st(248, 304 + s * 0.42, 253.9, 304 + (s + 1) * 0.42, 0.875 - s * 0.125);
+  st(246.5, 305.26, 255.4, 306.7, 0.5);
+  for (const [s, xa, xb, y] of [[0, 246.5, 255.4, 0.375], [1, 244.6, 257.3, 0.25], [2, 244.3, 257.6, 0.125]]) st(xa, 306.7 + s * 0.42, xb, 307.12 + s * 0.42, y);
+  for (const [a, b] of [[244.9, 246.5], [255.4, 257]]) { st(a, 303.4, b, 305.42, 1.08); solid(a, 305.42, b, 307.12, -1, 2.49, { surface: 'stone', noNav: true, noProxy: true }); }
 }
 
 // ---------------------------------------------------------------- module hook (union.js)

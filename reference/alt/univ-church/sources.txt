@@ -1,0 +1,2 @@
+University-Church---panoramio.jpg	https://commons.wikimedia.org/wiki/File:University_Church_-_panoramio.jpg	Bohao Zhao	CC BY 3.0
+aerial-esri.jpg	Esri World Imagery (Esri, Maxar, Earthstar Geographics) via reference/alt/tools/aerial.py	Esri	reference only (needs-clearance)

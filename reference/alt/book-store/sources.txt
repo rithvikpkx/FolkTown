@@ -1,0 +1,2 @@
+flickr-admissions-4427165647.jpg	https://www.flickr.com/photos/40960234@N02/4427165647 (image https://live.staticflickr.com/4035/4427165647_6df726bc4e_c.jpg)	Purdue Admissions (Flickr)	unknown, all rights reserved per search (needs-clearance)
+aerial-esri.jpg	Esri World Imagery (Esri, Maxar, Earthstar Geographics) via reference/alt/tools/aerial.py	Esri	reference only (needs-clearance)

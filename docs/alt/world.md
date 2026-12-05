@@ -272,6 +272,26 @@ Coordinator review of 6c: the street read as a uniform grey wash, evenly floodli
 - **Shots** (left 6c, right 6c2): `night-light2-spawn`, `night-light2-chstate`, `night-light2-mall`, `night-light2-res`, and the long streets `night-light2-street` (N Russell St) and `night-light2-street2` (W Stadium Ave). The cobra on Chauncey State St now throws a clear pool with dark road either side of it. Down Russell St, each acorn lights its own patch of curb, grass and road.
 - **FPS / calls** (same headless runs): spawn night 60.0 / 907, Chauncey 60.3 / 420, mall 46.7 / 987, residential 59.9 / 367, Stadium Ave 56.9 / 770, Russell St 57.5 / 1,066. That is within the run-to-run noise of 6c (57.4 / 907, 59.9 / 387, 39.7 / 1,135, 60.0 / 367, 59.9 / 794, 60.6 / 1,066).
 
+### Round 7 (5 December 2026): B buildings, pond fix
+
+Three new hero modules built with `lib/ctx-apt-kit.js`. Kit extras (piers, porticoes, awnings) go through a new helper, `hotspots/lib/world-extras.js` (`withExtras`), which adds near and far geometry and extra solids to a kit building. Each module replaces its OSM collider. Each also has a `view` (fast-travel spot, label, category), so the minimap and the T menu name it properly and not "World Book Store". Lambertus and Psych Sci get label-only views ("Lambertus Hall", "Psychological Sciences Building").
+
+| module | replaces | centre (x, z) | tris near / far | draws near / far | solids |
+|---|---|---|---|---|---|
+| `world-marriott` (Marriott Hall) | way/159752224 | (−250, 298) | 6,844 / 48 | 17 / 4 | 3 (pavilion, brick wing, west wing) |
+| `world-univ-church` (University Church) | way/300547969 | (350, 125) | 4,869 / 56 | 14 / 4 | 14 (5 masses, portico floor, 4 steps, 4 columns) |
+| `world-book-store` (University Book Store) | way/117396621 | (338, 337) | 3,369 / 25 | 17 / 3 | 1 |
+
+- **Marriott Hall.** A glass pavilion between brick piers with limestone bases, bands and capitals, under a red standing-seam hip roof with 2.2 m eaves and cream brackets. A two-storey brick wing to the north carries the sign, and there is a one-storey west wing. The ridge is 15.4 m, above the 13.2 m LiDAR figure: at 13.2 the roof was edge-on from the street and did not read as the hip in CSO's photo. My site trees are gone. The mature street trees in front of the east face come from the base tree data (the photo, from 2013, shows saplings).
+- **University Church.** A brick nave with a slate gable roof, round-arched side windows and a pedimented stone portico (four columns, an oculus in the pediment, three doors with transoms). A brick tower with louvre grids, a stone belfry with urns, a copper drum, a spire and a cross. A stone arcade wing with a hip roof, and a brick east wing. Two of my site trees that blocked the view from State St were removed.
+- **University Book Store.** A red brick shop floor with storefronts on Grant St and State St under tan standing-seam awnings. Above that, a tan stucco band with stucco pilasters and a stepped cornice. The State St sign frame now has a darker bronze field behind bigger white letters, because the round-1 letters were unreadable (the photo has the same tan field, so this is a legibility trade).
+- **Lambertus west** (fixed pose): the old `lmbs-west` poses stood inside Potter (x 115–167). The new pose stands on the walk between Potter and Lambertus at (171, 6). Psych Sci is unchanged.
+- **Shots** (photo left, render right): `lmbs-west`, `psyc-north`, `marriott`, `univ-church`, `book-store`.
+- **Ponds** (`hifi/street.js`, the water code only). A small pond was drawn level at its footprint's median terrain height. Where the terrain under it is not level (the 3DEP DEM is hydro-flattened only for big water), it floated, up to 2.7 m at way/283273622 (1263, 53). Now any pond whose terrain spans more than 0.35 m (corners plus about 60 interior samples) is draped like the big water, with edges of at most 6 m so the interior follows the terrain too. Level ponds stay level. Checked in the page: every water vertex within 60 m of (1263, 53) sits 0.12 m above the terrain. The worst vertex anywhere on the map is +0.21 m, a level pond under the 0.35 m tolerance.
+- **Night hitch check** (coordinator probe poses, run twice): there are no shader compiles at night campus-air (programs unchanged during the window, 0 new on a day→night toggle). One run had a single 890 ms frame on first arrival and the other had none, so it is a one-off upload or GC under machine load (load average about 9).
+- **Not done (context-owned):** the stair-step stripes on the north hillsides come from the contour mow bands in `ground.js` (the TR block, `band`). Fading them on steeper slopes would be a change to the `sw * bnear` factor there, which is context's file.
+- **Honest gaps.** Dudley's silver cantilever box in the Lambertus photo belongs to `dn-cover-gateway`, not to me. The church's east wing and arcade proportions come from the aerial and one photo. Book Store window posters and door hardware are not modelled. No interiors.
+
 ## Known gaps and next steps
 
 1. **Junctions:** curb returns, corner fillets, roundabout island edges and turn arrows are in (round 3). No driveway aprons; service-road junctions get asphalt fans but no curb returns. Medians aren't needed so far (OSM maps dual carriageways as separate ways). Bridge decks are visual only, with no walk floor.

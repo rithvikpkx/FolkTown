@@ -328,3 +328,30 @@ The coordinator noticed that downtown State Street read as lawn: grass strips in
 Reference: `reference/alt/northapts` (Esri aerial, x 355–685, z −130..110, 3 px/m). Shots with pairs: cv-fowlerw, cv-fowlermid, cv-fowlere, cv-vinest and cv-diag. I also took in-game poses without pairs (dn-cv-fowlers, dn-cv-chevron, dn-cv-hivines and dn-cv-northapts-air in the poses file) to stay at six pairs per round. Hotstats: 42428 tris, 311 far, 62 draws, 19 far.
 
 With batch 4, every footprint in the dorms-north section of `docs/alt/coverage.md` with z > −140 is covered. The section's z < −140 entries moved to academic-eng.
+
+## Greek row (chapter houses → FRAT variants)
+
+The second coverage list: named fraternity, sorority and co-op houses that were still generic massing, plus the Grant St chapter-house blocks and four houses west of campus. Unnamed single-family houses are left to world's HOUSE upgrade in ctx-massing.
+
+New exports in `hotspots/lib/alt-dorms-north-cover.js`, added after `FRAT` (the `FRAT` spec and its API are unchanged):
+
+- `FRAT_COLONIAL`: brown brick, stone quoins, and a two-storey white pedimented portico (8 m wide, 3 m deep, 4 columns) on the street face.
+- `FRAT_TUDOR`: stucco upper floor with dark half-timbering over a 3.6 m brown brick lower storey, steep gable (rise 5 m), three-column window groups, no canopy.
+- `FRAT_BLOCK`: three-storey flat-roofed brick block with a stone cornice, a belt course at 3.5 m and a flat-topped columned porch (no pediment).
+
+All of them keep `solidParts: true`, so each part gets its own collider solid. An entry with `dir: 'road'` goes on the face nearest a street. A part can override it with an explicit `dir`.
+
+### Batch 1 (`dn-cover-greek-east`, `dn-cover-greek-pdt`, `dn-cover-greek-west`)
+
+| Building | OSM | Spec | Notes |
+|---|---|---|---|
+| Phi Delta Theta | way/117396592 | `FRAT_COLONIAL`, 3 parts | two joined three-storey brick ranges under hip roofs and a flat one-storey vestibule on the south. Portico forced to the north face, on State St |
+| Triangle Fraternity | way/159752228 | `FRAT_BLOCK` + `FRAT` wing | flat-roofed brick block (white roof in the aerial), two-storey hipped wing to the north-west and a two-storey flat link to the east, porch towards University St |
+| Pi Kappa Phi | way/860826643 | `FRAT`, 2 rects | red brick, hip roof, pedimented portico facing Grant St |
+| Shoemaker Cooperative | way/860826642 | `FRAT`, tan brick, 2 rotated parts | small two-column portico. The two parts overlap a little and the seam shows as a faint vertical strip |
+| Phi Kappa Tau | way/860903228 | `FRAT_TUDOR` | half-timbered upper floor over brick, gable roof |
+| Alpha Chi Sigma | way/558268041 | `FRAT`, 3 floors | three-storey red brick, hip roof, portico on the street |
+
+Reference: `reference/alt/greek` (Esri aerials, see `sources.txt`). No free photos of these houses were found. The photo half of the pair uses academic-core's kit photo `reference/alt/cov-greek/01-pi-beta-phi-kit.jpg` (Flickr, needs-clearance) as a stand-in for the colonial look. The Esri aerial is newer than OSM and the lidar here: around Fowler Ave and Northwestern it shows building sites and a large new U-plan block, and the Alpha Chi Sigma lot looks cleared. Footprints and heights follow the collider data. Shots with pairs: gk-east (aerial), gk-pkp (kit photo), gk-pdt (aerial), gk-triangle (aerial). Poses: dn-gk-pdt, dn-gk-pkp, dn-gk-shoe, dn-gk-pkt, dn-gk-acs, dn-gk-triangle, dn-gk-east-air.
+
+Hotstats: greek-east 12305 tris, 132 far, 28 draws, 6 far. greek-pdt 10125 tris, 62 far, 13 draws, 3 far. greek-west 7638 tris, 58 far, 14 draws, 3 far. fps at noon, medium: 52 to 60.

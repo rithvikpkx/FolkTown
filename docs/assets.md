@@ -1379,6 +1379,16 @@ yt-uYk-SKck2n0-timelapse3.jpg | https://www.youtube.com/watch?v=uYk-SKck2n0 | Yo
 fuse-aerial-esri.jpg | Esri World Imagery (https://services.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer, Esri, Maxar, Earthstar Geographics) | needs-clearance | made with reference/alt/tools/aerial.py, reference only
 ```
 
+### greek (5 files, 5 needs-clearance)
+
+```text
+pdt-aerial-esri.jpg | Esri World Imagery (https://services.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer, Esri, Maxar, Earthstar Geographics) | needs-clearance | made with reference/alt/tools/aerial.py, reference only, x 70-180 z 340..450 at 3 px/m
+triangle-aerial-esri.jpg | Esri World Imagery (same service and authors) | needs-clearance | aerial.py, reference only, x -305..-190 z 150..265 at 3 px/m
+east-aerial-esri.jpg | Esri World Imagery (same service and authors) | needs-clearance | aerial.py, reference only, x 310-570 z -50..110 at 3 px/m
+grant-aerial-esri.jpg | Esri World Imagery (same service and authors) | needs-clearance | aerial.py, reference only, x 250-450 z -385..-125 at 3 px/m
+westc-aerial-esri.jpg | Esri World Imagery (same service and authors) | needs-clearance | aerial.py, reference only, x -485..-270 z -210..270 at 2 px/m
+```
+
 ### grissom (14 files, 14 needs-clearance)
 
 ```text

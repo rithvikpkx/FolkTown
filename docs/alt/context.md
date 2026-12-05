@@ -137,8 +137,9 @@ facades for A/B).
   draw, but N = 2 decals or a bake into a per-chunk splat texture would cut it a lot.
 * Ring buildings without LiDAR use a 6.5 m default height (Hilton Garden Inn way/283273587 is
   far too low); read OSM `building:levels` in the ctx-buildings bake.
-* Item 3 not finished: Horticulture corridor (black neighbour wall, round shrub blobs),
-  golf, the Levee, frat row and Chauncey detail; check bog and hort with `?walk=1`.
+* Item 3: Horticulture corridor (black neighbour wall, round shrub blobs) resolved (r7
+  `hortg-corridor` reads clean; Horticulture Park built in READY 6). Still open: golf, the Levee,
+  frat row and Chauncey detail; check the bog with `?walk=1`.
 * Near leaf-card crowns seen from below show flat camo patches; near trunks are 6 sided and
   blocky with a hard black contact ring.
 * Green particle dots at noon (bog, Chauncey).
@@ -171,6 +172,36 @@ facades for A/B).
   About 200 triangles near, 84 mid (cards were ~880 and ~330). Shots `r5-spruce-hawk.jpg`
   (cards | tiers, Hawkins) and `r5-spruce-vs-knoy.jpg` (shared spruce | Knoy's conifers).
   Impostors use the updated palette. No collider change.
+
+## Horticulture Park (READY 6, `hotspots/ctx-hort-park.js`)
+
+* Deferred hotspot `horticulture-park`, centre (-1640, 110), radius 270, builds within 420 m,
+  hides past 460 m. Travel menu entry "Purdue Horticulture Park" (Landmarks).
+* Todd's Creek: the OSM centreline (two runs) Chaikin smoothed and densified to 1.5 m, a
+  1.9 to 3.3 m dark water ribbon in the DEM channel, mud banks (wet, mud, olive edge) and a
+  dark sedge-green skirt draped up the channel wall to where it flattens (the bare wall read as
+  a pale grey kerb). Cattail and rush at the edge, a sedge shelf up the bank, shrubs, limestone
+  riprap on the outside of bends and at the two culvert headwalls on the gravel road (x ~ -1680).
+* Meadow strips with flower heads along the corridor, two overlook decks off the cycleway near
+  (-1573, 81) and (-1450, 49) with boardwalk, rails, bench and a "TODD'S CREEK" panel (walkable
+  via `floor`, navOpen), five cycleway benches, bluebird boxes and bat houses, the monument sign
+  at (-1419, -36).
+* Arboretum genus groves on the lawn (32 m grid, 3 to 6 trees each): 121 trees (oak 44, spruce
+  34, maple 18, pear 12, locust 8, linden 5), bbox x -1864..-1410, z -103..322. Positions are in
+  `window.__ctx.hortParkTrees`. They have no colliders until the tree audit is re-run.
+* No collision boxes (`solids: []`). Module 254k triangles; instanced cells cattail 1,135, rush
+  473, sedge 4,125, shrub 163, meadow 2,049, flower heads 1,281, rock 449. Views 300 to 920 draw
+  calls, 1.5 to 2.5M scene triangles, 60 fps. Shared streamed instancing moved to `ctx-kit.js`
+  (`Cells`, prefix option); the bog is unchanged.
+* Shots `r8-hort-*.jpg`.
+
+## Farmland edge and spruce variety (READY 6)
+
+* The sand lip and tan in the ground landuse block are gated by the sand mask only: a 4 tap
+  (+-3.5 m) max of the bare-earth channel switches them off next to farmland, so ploughed edges
+  no longer get a tan ring. `r8-farm-edge.jpg`.
+* Spruce: three variants hashed per tree (9/6, 7/5 or 11/7 tiers near/mid, lean 0.05 to 0.11,
+  taper 0.9 to 1.12), so stands no longer read as identical Christmas trees. `r8-spruce-hawk.jpg`.
 
 ## Look rounds
 

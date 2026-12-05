@@ -316,6 +316,29 @@ The contract is documented at the top of `hifi/hotspots.js` ("Lazy interiors"). 
 - **Perf tool.** `tools/hifi/interior-perf.mjs module[@inside pose]` (env `EXTRA` for more page params). WALC: 35 meshes, 114k tris. A moving approach from 300 m gives 0 new programs and 2 frames over 50 ms under machine load.
 - **Stub.** `?stubs=1` adds `stub-interior` near (-60, 300): a rotated room with a furniture smoke and an entrance.
 - **Interior env probe** (`game/render.js`, `Q.recaptureInteriorProbe(box)`, driven from `hifi/index.js` pickInterior). It is re-captured when the camera enters an interior box of a different module from the last capture, or of the same module 20 m or more away, at most once every 1.5 s. The capture runs one cube face per frame, then the PMREM in its own frame, written into the same target, so materials keep the same texture: no material update, no program and no scene traversal. The cube is now 256 px (it was 128), the sky PMREM's size, so it shares the sky env's program keys. interior-kit's default palette materials are flagged `userData.interior` (opt out with `probe: false`; glass, lights and `materials` overrides are not flagged). Lazy interiors get the env before their compile. Measured inside each of the six interiors under load: the worst single frame was 5 to 27 ms, 143 to 710 ms in total over about 8 frames, and the program count did not change (183 to 188, as before). Shot: `interior-probe-stub` (before left: sky-lit bluish ambient; after: warm ambient from the room's own fixtures). Armory, Bechtel and Mackey use `materials` overrides, so only their view-model reflections change.
+- **Probe, round 9b (finished).** The probe's identity now lives in render.js (`Q.interiorProbe.key / at`), seeded by the load-time capture, so walking into the room captured at load costs nothing. pickInterior skips a module whose lazy interior is still `pending` or `building` (retries in 0.5 s), and `onInterior` clears the key when the interior built after its capture, so the env is never of an empty shell. Exactly one re-capture per change of nearest interior, never per frame. Re-measured (`.scratch/int/probe-test.mjs`, walking stub → each interior): worst single frame 6 to 9 ms; totals armory 197 ms, bechtel 178, mackey 148, stewart 297, walc 202, stub 135 (spread over ~8 frames); programs unchanged by the probe; errors []. `?probe=once` keeps only the load capture (A/B). Shots: `interior-probe-walc` (left: WALC lit by the stub's probe, as before; right: WALC's own probe; the glass and floor reflections change, nothing else); `interior-probe-stub` unchanged (sky env vs the stub's own probe).
+
+### Round 9c (5 December 2026): loader visibility for Armory, Bechtel and Mackey
+
+The three interiors now use `interior: { group, show, see, entrances }`. Their teams have stopped, so world took the files over.
+
+- **The shell layer.** Exterior-visible parts moved out of the interior group so hiding it changes nothing from outside. interior-kit gained `K.layer('shell')` / `K.inShell(fn)`: geometry drawn there merges into `K.shell`, which stays with the exterior. Moved to the shell:
+  - Armory: the floors and threshold steps, the perimeter walls with their ribbon-window glass, the gable faces, the lobby wall seen through the south door, the ceilings and lit pendants, the FL2 slab, and the trusses, purlins, lamps and roof underside seen through the north arch window.
+  - Bechtel: everything seen through the storefronts, the showcase curtain wall and the clerestory: slabs, accent walls, partitions, the stair, LED strips, the crane, trusses, ducts, acoustic clouds and light bars. The loose equipment and furniture (makerspace and onward) stays in the group.
+  - Mackey: the concourse bays behind the open entrances (floor, soffit, walls, column) and all of the SW vestibule and East atrium block (2C). The bowl, court, dome, Holloway and the closed bays stay in the group.
+- **Group size, before → after.** Armory: 16 → 13 meshes, 9.7k → 4.1k tris. Bechtel: 24 → 14 meshes, 8.9k → 3.6k tris. Mackey: 36 → 36 meshes, 24.7k → 24.3k tris.
+- **show and see.** Armory and Bechtel use `show: 60, see: 80`. Mackey uses `show: 25, see: 35`: the doorway bays are shell, so the bowl only shows through a vomitory up close.
+- **Saving.** Measured at a true 100 m from the union of the interiorBoxes (`.scratch/int/vis100.mjs`). The loader's state was compared with the group forced visible in the same pose:
+
+  | Module | Hidden at 100 m | Draws saved | Tris saved |
+  |---|---|---|---|
+  | Armory | yes | 13 | 4.1k |
+  | Bechtel | yes | 15 | 3.6k |
+  | Mackey | yes (also at 60 and 40 m) | 38 | 24.3k |
+
+  These are the honest numbers. The renderer alternates by about 107 draws and 257k tris between frames, whatever the camera does. That is where the earlier, larger shipped-vs-noInterior differences came from. Approach worst frames did not change measurably under machine load.
+- **No visual change.** 11 exterior poses, day and night, before (15f0790c) vs after: RMSE 0.007 to 0.04, and at most 0.5% of pixels differ at 8% fuzz. All of those differences are foliage sway and sky edges.
+- **Shots** (left before, right after): `loader-vis-armory-{day,night}`, `loader-vis-bechtel-{day,night}`, `loader-vis-mackey-{day,night}` (top: an entrance bay at 10 m; bottom: 110 m).
 
 ## Known gaps and next steps
 

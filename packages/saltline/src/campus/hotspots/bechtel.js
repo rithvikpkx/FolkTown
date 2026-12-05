@@ -480,6 +480,10 @@ export async function build(G = {}, zone = {}) {
     },
   });
 
+  // Shell layer (K.shell, always drawn with the near LOD): everything seen through the storefronts, the showcase curtain
+  // wall and the clerestory (slabs, accent walls, partitions, stair, LED strips, crane, trusses, ducts, clouds, light bars).
+  // The loose equipment and furniture (HERO 4 onward) is K.group, shown by the loader near the building. Colliders unchanged.
+  K.layer('shell');
   // ---- Ground-floor walkable slab (y = 0.03 m, seamless flush threshold through SW vestibule!) ----
   K.slab({ x0: -418.4, z0: -42.8, x1: -382.4, z1: -9.4 }, 0.03, { thick: 0.30, mat: 'floor', soffit: 'dark' });
   // Vestibule apron slab extending out to z = -8.45 so SW walk-in has 0 gap
@@ -724,6 +728,7 @@ export async function build(G = {}, zone = {}) {
   addCloud(-410.0, -14.2, 4.1, 8.45, 0.42);
   addCloud(-396.2, -14.2, 4.3, 8.45, 0.42);
 
+  K.layer('');
   // ---- HERO 4: MAKERSPACE WORKBENCHES, CNC ROUTER, 3D PRINTERS, LASER CUTTERS & SHOP EQUIPMENT ----
   // Rows of interior-kit makerspaceBench workbenches in Gene Haas Manufacturing (103) — generous aisles >= 2.5 m!
   K.makerspaceBench(-407.0, -25.8, { yaw: 0, len: 2.6 });
@@ -810,7 +815,7 @@ export async function build(G = {}, zone = {}) {
     [-409.5, 8.65, -24.5, 6.0], [-398.5, 8.65, -24.5, 6.0],
     [-409.5, 8.65, -35.5, 6.0], [-398.5, 8.65, -35.5, 6.0],
   ]) {
-    K.box(K.buf('light'), lx, ly, lz, len, 0.08, 0.14);
+    K.inShell(() => K.box(K.buf('light'), lx, ly, lz, len, 0.08, 0.14));
   }
   // Balanced interior lighting (visible within 55 m via hifi/hotspots.js)
   K.light(-414.2, 3.8, -11.8, { color: 0xfff2dc, intensity: 12, distance: 16 }); // SW vestibule warm entry glow
@@ -850,7 +855,7 @@ export async function build(G = {}, zone = {}) {
   trees.name = 'bechtel_trees';
   const fin = K.finish();
   const { group, near, tris, trisFar, draws, drawsFar } = k.finish(ID, [-400, -26], 250, (cam) => trees.update?.(cam));
-  near.add(K.group);
+  near.add(K.shell, K.group);
   group.add(trees);
 
   return {
@@ -867,7 +872,9 @@ export async function build(G = {}, zone = {}) {
     interiorBoxes: fin.interiorBoxes,
     lights: fin.lights,
     navOpen: fin.navOpen,
-    stats: { tris: tris + fin.tris, trisFar, draws: draws + K.group.children.length, drawsFar },
+    stats: { tris: tris + fin.tris, trisFar, draws: draws + K.shell.children.length + K.group.children.length, drawsFar, interiorTris: fin.tris - fin.shellTris, shellTris: fin.shellTris },
+    // loose equipment shown by the loader within 60 m, or through the SW vestibule / north roll-up door within 80 m
+    interior: { group: K.group, show: 60, see: 80, entrances: [[-414.2, -8.55], [-408.75, -43.0]] },
     view: { x: VP[0], z: VP[1], yaw: Math.atan2(-(VT[0] - VP[0]), -(VT[1] - VP[1])) },
     update() {},
   };

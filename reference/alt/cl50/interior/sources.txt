@@ -1,0 +1,4 @@
+# CL50 interior references (team alt/academic-eng). Reference only; no texture taken.
+local-cl50-lecture-hall-224.jpg | copied from reference/hifi-v2/interiors/cl50/ (original source not recorded there) | unknown | needs-clearance | Hall 224: tiered dark desk rows, navy chairs, split-face block walls, space panels
+plan-cl50-exits.png | copied from reference/hifi-v2/interiors/cl50/ (Purdue evacuation plan, source not recorded) | Purdue University | needs-clearance | 1st-floor exits plan (north is left): stage at north, 1H02 U-concourse
+flickr-english106-lecture-hall.jpg | https://www.flickr.com/photos/english106/4357006535 (via Openverse) | English106 | CC BY 2.0 | Purdue tiered lecture hall: long desks on aisle steps, split-face block, troffers

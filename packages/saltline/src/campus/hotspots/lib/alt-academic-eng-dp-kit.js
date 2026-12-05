@@ -3,11 +3,11 @@
 //   { id, top?, ph?, storey, ground?, wall, win, faces?(e) -> face style, doors?, piers?, pent?, rtu?, stacks?, roof?, extra?(ctx) }
 // A face style is { strata: [{ y1, wall, win }], zones: [{ p: [[x,z],[x,z]], ...style }] }; or the short form { wall, win, gwall?, gwin? }
 // (gwall/gwin: ground floor). Window types: punched { bay, w, h, sill, cols }, ribbon { h, sill, m }, curtain { bay, tint }, none.
-// Every building is its own g5 kit (shared materials), with a near/far pump; terrainAware: each sits on the median terrain under
-// its footprint, walls skirt down to the lowest ground. Solids = the footprint ring from below grade to the parapet.
-import { Group, Shape, ShapeGeometry } from 'three';
+// Every building is built in its own g5 kit (shared materials), then merged per material into spatial clusters with one near/far
+// pump each (see dpModule); terrainAware: each sits on the median terrain under its footprint, walls skirt down to the lowest ground. Solids = the footprint ring from below grade to the parapet.
+import { BoxGeometry, BufferAttribute, BufferGeometry, Group, Mesh, MeshBasicMaterial, Shape, ShapeGeometry } from 'three';
 import { std, rng, inPoly } from './common.js';
-import { kit, pbr, farTex } from './g5-farwest-kit.js';
+import { kit, pbr, farTex, FORCE_FAR } from './g5-farwest-kit.js';
 import { seamPanelTex, shingleTex, corrugTex, textTex } from './alt-academic-eng-west-kit.js';
 import { terrainOf, drapePoly, drapeRibbon } from './alt-dorms-north-kit.js';
 import DATA from '../data/alt-academic-eng-dp.json';
@@ -71,7 +71,16 @@ export function dpMats() {
   return MATS;
 }
 // letters on a transparent quad (sign) — returns the material, aspect
-export function signMat(text, o = {}) { const { t, aspect } = textTex(text, { font: o.font ?? 'bold 110px Helvetica, Arial, sans-serif', color: o.color ?? '#f2f0ea', h: 150, pad: 10, spacing: o.spacing ?? 4 }); return { m: std({ map: t, transparent: true, alphaTest: 0.4, roughness: 0.5, metalness: 0.3 }), aspect }; }
+// (cached by text + style: identical signs share one material, so merged clusters draw them in one call)
+const SIGNS = new Map();
+export function signMat(text, o = {}) {
+  const font = o.font ?? 'bold 110px Helvetica, Arial, sans-serif', color = o.color ?? '#f2f0ea', spacing = o.spacing ?? 4, key = [text, font, color, spacing].join('|');
+  if (!SIGNS.has(key)) { const { t, aspect } = textTex(text, { font, color, h: 150, pad: 10, spacing }); SIGNS.set(key, { m: std({ map: t, transparent: true, alphaTest: 0.4, roughness: 0.5, metalness: 0.3 }), aspect }); }
+  return SIGNS.get(key);
+}
+// far-LOD façade material, cached by its farTex parameters (farTex is deterministic in them)
+const FARW = new Map();
+const farMat = (o) => { const key = JSON.stringify(o); if (!FARW.has(key)) FARW.set(key, std({ map: farTex(o), roughness: 0.9 })); return FARW.get(key); };
 
 // polygon with holes as a flat cap (Shape), y up
 export function fillHoles(buf, ring, holes, y, s = 0.5) {
@@ -209,7 +218,7 @@ export function dpHouse(id, k, o = {}) {
 }
 
 // ---------------------------------------------------------------- one building
-function building(G, T, shared, spec) {
+function building(G, T, shared, spec, merge = false) {
   const d = DATA[spec.id], ring = ccw(spec.ring ?? d.ring), holes = (spec.holes ?? d.holes ?? []).map(cw), top = spec.top ?? d.top, ph = spec.ph ?? 0.9;
   const K = kit(spec.id, shared), { B, F } = K, R = rng((spec.seed ?? 7) + spec.id.length * 131);
   const hAt = T.h, base = spec.baseY ?? T.pct(ring, 0.5), yb = Math.min(-1.5, T.min(ring) - base - 0.4), wallTop = top + ph;
@@ -218,7 +227,7 @@ function building(G, T, shared, spec) {
   const fTop = (k) => (k + 1 < floors.length ? floors[k + 1] : top);
   const W0 = spec.win ?? { t: 'punched' };
   const fw = W0.w ?? 1.6, fh = W0.h ?? 2.0;
-  K.M.farW = std({ map: farTex({ wall: FARC[spec.wall] ?? '#8c4838', win: '#2a3238', frame: '#c4c4be', bay: W0.bay ?? 3.2, storey: st, ww: W0.t === 'none' ? 0 : W0.t === 'ribbon' ? (W0.bay ?? 3.2) * 0.9 : fw, wh: W0.t === 'ribbon' ? W0.h ?? 1.6 : fh, sill: W0.sill ?? 0.9, seed: spec.id.length }), roughness: 0.9 });
+  K.M.farW = farMat({ wall: FARC[spec.wall] ?? '#8c4838', win: '#2a3238', frame: '#c4c4be', bay: W0.bay ?? 3.2, storey: st, ww: W0.t === 'none' ? 0 : W0.t === 'ribbon' ? (W0.bay ?? 3.2) * 0.9 : fw, wh: W0.t === 'ribbon' ? W0.h ?? 1.6 : fh, sill: W0.sill ?? 0.9, seed: spec.id.length });
   const doors = (spec.doors || []).map((dd) => ({ w: 3.6, h: 3.1, ...dd, ne: nearestEdge(ring, dd.at) }));
   const solids = [{ poly: ring, baseY: base + yb, topY: base + wallTop, surface: spec.wall?.startsWith('brick') ? 'brick' : 'metal' }];
   const tint = spec.tint ?? [0.2, 0.27, 0.3];
@@ -334,18 +343,73 @@ function building(G, T, shared, spec) {
   const ctx = { K, B, F, ring, holes, top, ph, wallTop, base, yb, st, g0, floors, hAt, R, solids, face: (i) => { const a = ring[i], b = ring[(i + 1) % ring.length], L = Math.hypot(b[0] - a[0], b[1] - a[1]); return K.face(a, b, [(b[1] - a[1]) / L, -(b[0] - a[0]) / L]); } };
   if (spec.extra) spec.extra(ctx);
   const [x0, z0, x1, z1] = bboxOf(ring), centre = [(x0 + x1) / 2, (z0 + z1) / 2];
+  if (merge) return { K, solids, pads, base, centre, bb: [x0, z0, x1, z1], far: spec.far ?? 190 }; // geometry stays in K's buffers (y relative to base)
   const res = K.finish({ solids, centre, FARD: spec.far ?? 190 });
   res.group.position.y = base;
   return { ...res, pads, base };
 }
 
 // a whole module: specs -> hotspot result (terrainAware, world coordinates; each building's group sits at its own base)
-export async function dpModule(G, ID, specs, { view, lod } = {}) {
+// merge (default): buildings are built exactly as before, each in its own kit, then their buffers are merged per material
+// into spatial clusters (bbox half-diagonal <= clusterR m), one near/far pair per cluster. The cluster swaps to far at
+// FARD = far + (largest building-centre offset from the cluster centre), so no building goes far nearer than it did alone.
+export async function dpModule(G, ID, specs, { view, lod, merge = true, clusterR = 100 } = {}) {
   const T = terrainOf(G), shared = kit(ID + '-mats', dpMats()).M, root = new Group(); root.name = ID;
-  const solids = [], noGrass = [], stats = {};
+  const solids = [], noGrass = [], stats = {}, built = [];
   for (const s of specs) {
-    const b = building(G, T, shared, s); root.add(b.group); solids.push(...b.solids); noGrass.push(...b.pads); stats[s.id] = [b.stats.tris, b.stats.trisFar, b.stats.draws];
+    const b = building(G, T, shared, s, merge); solids.push(...b.solids); noGrass.push(...b.pads);
+    if (merge) built.push(b); else { root.add(b.group); stats[s.id] = [b.stats.tris, b.stats.trisFar, b.stats.draws, b.stats.drawsFar]; }
     await new Promise((r) => setTimeout(r, 0));
   }
+  if (merge) for (const [i, c] of clusters(built, clusterR).entries()) { const r = mergeCluster(ID + '-c' + i, c); root.add(r.group); stats[r.id] = r.stats; }
   return { id: ID, group: root, solids, boxes: [], terrainAware: true, view, clear: lod ? lod.clear : noGrass, noGrass, replaces: specs.map((s) => s.id), stats, update() {} };
+}
+// greedy spatial clustering of built buildings (same far distance only), in spec order
+function clusters(items, R) {
+  const cl = [];
+  for (const it of items) {
+    let best = null, bd = Infinity;
+    for (const c of cl) {
+      if (c.far !== it.far) continue;
+      const bb = [Math.min(c.bb[0], it.bb[0]), Math.min(c.bb[1], it.bb[1]), Math.max(c.bb[2], it.bb[2]), Math.max(c.bb[3], it.bb[3])], h = Math.hypot(bb[2] - bb[0], bb[3] - bb[1]) / 2;
+      if (h <= R && h < bd) { bd = h; best = c; best.nbb = bb; }
+    }
+    if (best) { best.bb = best.nbb; best.items.push(it); } else cl.push({ far: it.far, bb: it.bb.slice(), items: [it] });
+  }
+  return cl;
+}
+// one merged mesh per material from many Bufs, each lifted by its building's base
+function mergedMesh(mat, parts) {
+  let n = 0, tris = 0; for (const { b } of parts) { n += b.p.length; tris += b.tris; }
+  const colored = parts.some(({ b }) => b.c), P = new Float32Array(n), N = new Float32Array(n), U = new Float32Array((n / 3) * 2), C = colored ? new Float32Array(n) : null;
+  let o = 0, ou = 0;
+  for (const { b, dy } of parts) {
+    const p = b.p; for (let i = 0; i < p.length; i += 3) { P[o + i] = p[i]; P[o + i + 1] = p[i + 1] + dy; P[o + i + 2] = p[i + 2]; }
+    N.set(b.n, o); U.set(b.uv, ou); if (C) { if (b.c) C.set(b.c, o); else C.fill(1, o, o + p.length); }
+    o += p.length; ou += b.uv.length;
+  }
+  const g = new BufferGeometry();
+  g.setAttribute('position', new BufferAttribute(P, 3)); g.setAttribute('normal', new BufferAttribute(N, 3)); g.setAttribute('uv', new BufferAttribute(U, 2));
+  if (C) g.setAttribute('color', new BufferAttribute(C, 3));
+  g.computeBoundingSphere();
+  const m = new Mesh(g, mat); m.castShadow = m.receiveShadow = true; return { m, tris };
+}
+function mergeCluster(id, c) {
+  const near = new Group(), far = new Group(), byN = new Map(), byF = new Map();
+  const add = (map, b, dy) => { if (!b.p.length) return; if (!map.has(b.mat)) map.set(b.mat, []); map.get(b.mat).push({ b, dy }); };
+  for (const it of c.items) {
+    for (const k of Object.keys(it.K.B)) add(byN, it.K.B[k], it.base);
+    for (const k of Object.keys(it.K.F)) add(byF, it.K.F[k], it.base);
+    for (const [x, grp] of [[it.K.extraNear, near], [it.K.extraFar, far]]) if (x.children.length) { x.position.y = it.base; grp.add(x); }
+  }
+  let tris = 0, trisFar = 0;
+  for (const [mat, parts] of byN) { const r = mergedMesh(mat, parts); near.add(r.m); tris += r.tris; }
+  for (const [mat, parts] of byF) { const r = mergedMesh(mat, parts); far.add(r.m); trisFar += r.tris; }
+  const centre = [(c.bb[0] + c.bb[2]) / 2, (c.bb[1] + c.bb[3]) / 2], FARD = c.far + Math.max(...c.items.map((it) => Math.hypot(it.centre[0] - centre[0], it.centre[1] - centre[1])));
+  const group = new Group(); group.name = id; near.name = id + '-near'; far.name = id + '-far'; group.add(near, far);
+  far.visible = FORCE_FAR; near.visible = !FORCE_FAR;
+  const pump = new Mesh(new BoxGeometry(0.01, 0.01, 0.01), new MeshBasicMaterial({ colorWrite: false, depthWrite: false })); pump.frustumCulled = false;
+  pump.onBeforeRender = (r, sc, camera) => { if (FORCE_FAR) return; const d = Math.hypot(camera.position.x - centre[0], camera.position.z - centre[1]), f = d > FARD + (far.visible ? -12 : 0); far.visible = f; near.visible = !f; };
+  group.add(pump);
+  return { id, group, stats: [tris, trisFar, near.children.length, far.children.length, c.items.length] };
 }

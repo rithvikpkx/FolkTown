@@ -465,6 +465,55 @@ commit, on top of map-refine 5f99284b, so the totals also include world's new mo
   * ~125 unnamed hotspot-child draws at rivn-mid.
 * Colliders: none changed.
 
+## Interiors: Honors College and Residences (`hotspots/honors.js`, `hotspots/lib/honors-interior.js`)
+
+Spaces, all reachable on foot from the north portal (navOpen through the portal doors):
+
+* **North limestone portal lobby.** Double glass doors in the limestone portal, a coffered
+  mahogany beam ceiling with downlights, terrazzo-grey tile, navy rugs with lounge seating,
+  a brick feature wall with the "John Martinson Honors College" wordmark, a reception
+  counter, lift doors, and a cased opening south into the Great Hall.
+* **Great Hall.** The Collegiate Gothic hall from honors-web-4: dark mahogany curved
+  ceiling ribs springing from piers, a flat pale ceiling between them, ring chandeliers
+  with candle lamps, wall sconces, mahogany wainscot, library shelving along one wall,
+  rows of dark study tables and chairs, and the full-height courtyard glass wall
+  (mullioned, with doors) looking onto the courtyard and the residence wings.
+* **Residence corridor stub.** A short double-loaded corridor with navy carpet, mahogany
+  room doors with number plates and handles, and ceiling panels, ending at a closed door.
+
+References: `reference/hifi-v2/interiors/honors/lobby-notes.md` and honors-web-1..6
+(CSO Architects project photography; web-4 is the Great Hall looking west at a bay,
+web-3 the courtyard at dusk). Reference only, nothing taken as a texture.
+
+Notes:
+
+* Honors is a sprawling module lifted by the median of the terrain, so the terrain poked
+  through the interior floors. The interior now returns `pads` (lobby, hall, corridor), and
+  `honors.js` flattens each pad to its local 1 m grid minimum − 0.6 with a 0.25 blend. The
+  corridor pad is one grid cell wider than the walls, otherwise the 1 m grid interpolates a
+  grass strip into the corridor.
+* Solids under the interior are carved so the colliders match what is drawn; the
+  interior adds wall and furniture colliders (`colliders: yes: honors`).
+
+Numbers: interior 19 meshes, 69,592 triangles, 8 lights, 18 materials, 102 collider boxes,
+7 solids. Frame at the inside pose (−452, 1.84, 66 → −470, 3.74, 45): 879 calls, 2.43 M
+triangles, 186 programs, 77.5 fps. At 20 m out 874 calls / 2.62 M (no-interior baseline 797 /
+2.43 M), 50 m 929 / 2.54 M, 400 m 959 / 2.48 M, street pose 1103 / 3.13 M / 176 programs. Walking
+in: no frame over 50 ms, no new programs, worst frame 34.9 ms.
+
+Shots (`docs/alt/shots/context/`): `int-honors-hall-vs-ref.jpg` (honors-web-4 left, render
+right), `int-honors-hall.jpg`, `int-honors-lobby.jpg`, `int-honors-corridor.jpg`,
+`int-honors-entrance-daynight.jpg` (portal and courtyard, day top, night bottom),
+`int-honors-walkin.jpg`.
+
+Gaps: the hall is one storey (no upper gallery); chairs and tables are kit boxes; the
+library shelves are a canvas texture; only one corridor stub, no rooms.
+
+| Asset | Source | Author | Licence |
+|---|---|---|---|
+| All interior surfaces, wordmark and book spines | generated in code (ashlar and `textTex` canvas textures, kit geometry) | own work | own |
+| Honors interior photos (reference only) | https://www.csoinc.net/projects/honors-college-and-residences/ | CSO Architects | needs-clearance |
+
 ## Look rounds
 
 * Round 1: grey boxes replaced; palette too uniform. Round 2: NE houses read well, hip

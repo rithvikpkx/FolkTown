@@ -10,6 +10,7 @@
 //     balc: true,               // stacked balconies in alternate bays of the long faces
 //     store: true,              // one-storey storefront glazing on the door face
 //     frame: 'white' | 'frame' | 'dark', seed,
+//     parts: [ring, ...],       // optional: the footprint as overlapping 4-point wings, each with its own hip / gable roof
 //   }); }
 //
 // Storeys come from the height: flat roofs keep 0.9 m of parapet, pitched roofs a rise of min(2.8, top / 4).
@@ -36,7 +37,8 @@ function onWall(ring, p) {
 
 export function generic(id, way, ring0, o) {
   const ring = area(ring0) > 0 ? ring0 : [...ring0].reverse();
-  const pitched = (o.roof === 'hip' || o.roof === 'gable') && ring.length === 4;
+  const parts = (o.parts || [ring]).map((r) => (area(r) > 0 ? r : [...r].reverse()));
+  const pitched = (o.roof === 'hip' || o.roof === 'gable') && parts.every((r) => r.length === 4);
   const rise = pitched ? Math.min(2.8, o.top / 4) : 0, wallTop = pitched ? o.top - rise : o.top;
   const n = Math.max(1, Math.round((wallTop - (pitched ? 0.3 : 0.9)) / 3.1)), fh = (wallTop - (pitched ? 0.3 : 0.9)) / n;
   const [rgb, mortar, farHex] = Array.isArray(o.wall) ? [o.wall, '#b1a89c', '#8a5a46'] : BRICKS[o.wall || 'red'];
@@ -49,7 +51,7 @@ export function generic(id, way, ring0, o) {
   // the long faces (balconies) are those at least 0.7 x the longest
   const Lmax = Math.max(...ring.map((p, i) => len(p, ring[(i + 1) % ring.length])));
   let cx = 0, cz = 0; for (const p of ring) { cx += p[0] / ring.length; cz += p[1] / ring.length; }
-  const mass = {
+  const massOf = (ring) => ({
     ring, top: wallTop, fh, bay: o.bay ?? 3.0, mat: o.siding ? 'siding' : 'brick', cap: pitched ? 'white' : (o.cap || 'precast'),
     win: { w: o.ww ?? 1.2, h: 1.5, sill: 0.9, frame, ...(o.siding ? {} : { sillBuf: 'stone' }) },
     roof: pitched ? { pitch: rise, mat: 'shingle', gable: o.roof === 'gable', over: 0.45 } : { ph: 0.9, mech: o.mech === false ? [] : [[cx, cz, 2.6, 2.2, 1.4, 0]] },
@@ -60,11 +62,11 @@ export function generic(id, way, ring0, o) {
       if (o.balc && c.L >= 0.7 * Lmax && c.n >= 3 && c.i % 2 === 1 && !doorFaces.has(faceIdx(c.f))) return { balc: { d: 1.2, slab: 'precast', rail: 'iron' } };
       return {};
     },
-  };
+  });
   return building(id, {
     mats,
     far: { wall: o.siding || farHex, win: '#2f3a44', frame: frame === 'white' ? '#ecebe4' : '#4a3a2c', bay: o.bay ?? 3.0, storey: fh, ww: o.ww ?? 1.2, wh: 1.5, sill: 0.9 },
-    masses: [mass],
+    masses: parts.map(massOf),
     entrances: doors.map((d) => ({ at: d.at, w: o.doorW ?? 2.0, canopyMat: frame === 'white' ? 'white' : 'dark', depth: 1.2, walk: o.walk ?? 2.5 })),
     site: { apron: o.apron ?? 1.4, ...(o.trees ? { trees: o.trees } : {}), ...(o.lamps ? { lamps: o.lamps } : {}) },
     replaces: [way],

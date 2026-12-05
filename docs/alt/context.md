@@ -341,6 +341,54 @@ facades for A/B).
 * Gaps: no photos or names for any of the 16; wall colours, roof forms and balconies are guesses; the
   four university blocks carry no signage because OSM gives no name.
 
+## Lafayette band, 700 ≤ z < 1600 (READY 10)
+
+The owner decided (5 December 2026) that nothing east of the Wabash needs detail. The coordinator's
+band is x ≥ 1000, 700 ≤ z < 1600, taken from the list of still-generic footprints of at least 500 m².
+Footprints on the east bank, named ones included, get the cheapest massing that still has the right
+height, roof form and wall colour. Footprints on the west bank (the Levee) are held to the usual
+one-round bar.
+
+* `lib/ctx-laf.js`, `cluster(id, G, items)`:
+  * One prism per footprint, faced with a one-bay by one-storey window texture (`farTex`).
+  * A flat roof with parapet and coping, or a hip or gable roof. Pitched roofs go on four-point
+    rings, or on the oriented bounding box when it fits the ring at 78 % or better.
+  * An optional drum, elongated dome and lantern (used for the courthouse).
+  * The whole cluster is merged per material: one draw per wall colour, plus membrane, coping,
+    shingle, plinth and dome.
+  * Each footprint stands on the median ground round its walls. There is no flattening, so a
+    downtown row steps with the street grade. A concrete plinth runs down to the lowest ground.
+  * One solid per footprint, with a single LOD.
+* `lib/ctx-generic.js` gains `parts`: the footprint can be given as overlapping four-point wings,
+  each with its own hip or gable roof.
+
+| Module | Where | Design | Tris | Draws |
+|---|---|---|---|---|
+| `ctx-l-downtown.js` | east bank, courthouse square to the rail yards (34 footprints) | flat roofs, red, brown, tan, buff, limestone, grey and metal walls; downtown storeys 4.0 m; courthouse 22 m limestone with a drum and dome to about 62 m | 4.7k | 11 |
+| `ctx-g-555857540.js` | Hampton Inn & Suites, Levee (west bank) | four storeys (15.5 m), red brick, flat roof, entrance facing the roundabout | 16.4k | 13 |
+| `ctx-g-283273587.js` | Hilton Garden Inn, Wabash Landing (west bank) | six floors (21 m), buff brick, flat roof, entrance on the south face | 10.5k | 13 |
+| `ctx-g-283273589.js` | one-storey shops next to the Hilton (west bank) | 4.4 m, brown brick, storefronts on the parking face | 3.4k | 10 |
+| `ctx-g-968223045.js` | off S River Rd, next to 968223044 | LiDAR 10.3 m, red brick, three wings under hip roofs | 3.6k | 10 |
+
+* Heights:
+  * The east bank has no LiDAR. Heights come from OSM levels where tagged (283537202 has 4 levels)
+    and from known storey counts (Nova Tower 5 storeys; courthouse dome and statue 212 ft).
+  * The rest are storey counts judged from the Esri aerial.
+  * The hotels use published floor counts.
+* Colliders: every listed way is replaced by one solid on its ring (968223045 has three, one per
+  wing). No new solids sit outside the old polygons. The bake is stale and has not been rebaked.
+* Skipped: Lafayette Sanitation (955895146), Cartesian (1204056895), Buckles Feed (955895162) and Bauer
+  (476470905) are drawn by academic-eng in ae-l7-n0. Footprints in the band smaller than 500 m² stay with world's generic massing. No garages
+  were in the band.
+* Gaps:
+  * The east bank has no shop windows, cornices, doors or signage (owner decision).
+  * Wall colours and storey counts are guesses from the aerial.
+  * The Hampton Inn storey count is unconfirmed.
+  * The Esri aerials used for reference stay in `.scratch` and are not committed.
+* Shots: `c24-laf-downtown.jpg` (aerial, courthouse square, Main St, Levee), `c25-levee-968.jpg`
+  (Levee hotels, 968223045 against its aerial), `c26-laf-aerial-pair.jpg` (downtown in game next
+  to the Esri aerial).
+
 ## Look rounds
 
 * Round 1: grey boxes replaced; palette too uniform. Round 2: NE houses read well, hip

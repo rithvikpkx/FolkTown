@@ -191,6 +191,176 @@
    "topY": 24.2,
    "was": 10.9,
    "why": "Google mesh p90/median disagree with LiDAR by >4 m"
+  },
+  "way/301841331": {
+   "topY": 11.6,
+   "was": 9,
+   "why": "USGS 3DEP IN 2017 LiDAR p50+1.5 (trees over the roof push p90) above ring ground (tools/alt-world/bldg-lidar.py)"
+  },
+  "way/1089876347": {
+   "topY": 9.5,
+   "was": 7.5,
+   "why": "USGS 3DEP IN 2017 LiDAR p50+1.5 (trees over the roof push p90) above ring ground (tools/alt-world/bldg-lidar.py)"
+  },
+  "way/1089876348": {
+   "topY": 8.7,
+   "was": 7.5,
+   "why": "USGS 3DEP IN 2017 LiDAR p50+1.5 (trees over the roof push p90) above ring ground (tools/alt-world/bldg-lidar.py)"
+  },
+  "way/231217849": {
+   "topY": 12.6,
+   "was": 6.5,
+   "why": "USGS 3DEP IN 2017 LiDAR p90 above ring ground (tools/alt-world/bldg-lidar.py)"
+  },
+  "way/301841334": {
+   "topY": 9.7,
+   "was": 9,
+   "why": "USGS 3DEP IN 2017 LiDAR p50+1.5 (trees over the roof push p90) above ring ground (tools/alt-world/bldg-lidar.py)"
+  },
+  "way/301841600": {
+   "topY": 10.3,
+   "was": 9,
+   "why": "USGS 3DEP IN 2017 LiDAR p50+1.5 (trees over the roof push p90) above ring ground (tools/alt-world/bldg-lidar.py)"
+  },
+  "way/301841602": {
+   "topY": 11.4,
+   "was": 9,
+   "why": "USGS 3DEP IN 2017 LiDAR p90 above ring ground (tools/alt-world/bldg-lidar.py)"
+  },
+  "way/301841603": {
+   "topY": 11.2,
+   "was": 9,
+   "why": "USGS 3DEP IN 2017 LiDAR p50+1.5 (trees over the roof push p90) above ring ground (tools/alt-world/bldg-lidar.py)"
+  },
+  "way/301841609": {
+   "topY": 7,
+   "was": 9,
+   "why": "USGS 3DEP IN 2017 LiDAR p50+1.5 (trees over the roof push p90) above ring ground (tools/alt-world/bldg-lidar.py)"
+  },
+  "way/1089875813": {
+   "topY": 9,
+   "was": 7.5,
+   "why": "USGS 3DEP IN 2017 LiDAR p90 above ring ground (tools/alt-world/bldg-lidar.py)"
+  },
+  "way/1089875814": {
+   "topY": 8,
+   "was": 7.5,
+   "why": "USGS 3DEP IN 2017 LiDAR p90 above ring ground (tools/alt-world/bldg-lidar.py)"
+  },
+  "way/1089875815": {
+   "topY": 8.5,
+   "was": 7.5,
+   "why": "USGS 3DEP IN 2017 LiDAR p50+1.5 (trees over the roof push p90) above ring ground (tools/alt-world/bldg-lidar.py)"
+  },
+  "way/1089875816": {
+   "topY": 9.8,
+   "was": 7.5,
+   "why": "USGS 3DEP IN 2017 LiDAR p90 above ring ground (tools/alt-world/bldg-lidar.py)"
+  },
+  "way/1089875817": {
+   "topY": 8.2,
+   "was": 7.5,
+   "why": "USGS 3DEP IN 2017 LiDAR p90 above ring ground (tools/alt-world/bldg-lidar.py)"
+  },
+  "way/1089876337": {
+   "topY": 8.2,
+   "was": 7.5,
+   "why": "USGS 3DEP IN 2017 LiDAR p50+1.5 (trees over the roof push p90) above ring ground (tools/alt-world/bldg-lidar.py)"
+  },
+  "way/1089876338": {
+   "topY": 8.3,
+   "was": 7.5,
+   "why": "USGS 3DEP IN 2017 LiDAR p90 above ring ground (tools/alt-world/bldg-lidar.py)"
+  },
+  "way/1089876339": {
+   "topY": 8.2,
+   "was": 7.5,
+   "why": "USGS 3DEP IN 2017 LiDAR p50+1.5 (trees over the roof push p90) above ring ground (tools/alt-world/bldg-lidar.py)"
+  },
+  "way/1089876341": {
+   "topY": 8.3,
+   "was": 7.5,
+   "why": "USGS 3DEP IN 2017 LiDAR p90 above ring ground (tools/alt-world/bldg-lidar.py)"
+  },
+  "way/869993661": {
+   "topY": 9.8,
+   "was": 12,
+   "why": "USGS 3DEP IN 2017 LiDAR p50+1.5 (trees over the roof push p90) above ring ground (tools/alt-world/bldg-lidar.py)"
+  },
+  "way/886028270": {
+   "topY": 6.5,
+   "was": 7.5,
+   "why": "USGS 3DEP IN 2017 LiDAR p50+1.5 (trees over the roof push p90) above ring ground (tools/alt-world/bldg-lidar.py)"
+  },
+  "way/886028273": {
+   "topY": 8.4,
+   "was": 7.5,
+   "why": "USGS 3DEP IN 2017 LiDAR p90 above ring ground (tools/alt-world/bldg-lidar.py)"
+  },
+  "way/886028275": {
+   "topY": 8.9,
+   "was": 7.5,
+   "why": "USGS 3DEP IN 2017 LiDAR p50+1.5 (trees over the roof push p90) above ring ground (tools/alt-world/bldg-lidar.py)"
+  },
+  "way/886028276": {
+   "topY": 5,
+   "was": 7.5,
+   "why": "USGS 3DEP IN 2017 LiDAR p90 above ring ground (tools/alt-world/bldg-lidar.py)"
+  },
+  "way/886028277": {
+   "topY": 5.8,
+   "was": 7.5,
+   "why": "USGS 3DEP IN 2017 LiDAR p50+1.5 (trees over the roof push p90) above ring ground (tools/alt-world/bldg-lidar.py)"
+  },
+  "way/886028280": {
+   "topY": 6.6,
+   "was": 7.5,
+   "why": "USGS 3DEP IN 2017 LiDAR p50+1.5 (trees over the roof push p90) above ring ground (tools/alt-world/bldg-lidar.py)"
+  },
+  "way/1089875818": {
+   "topY": 3.4,
+   "was": 6.5,
+   "why": "USGS 3DEP IN 2017 LiDAR p90 above ring ground (tools/alt-world/bldg-lidar.py)"
+  },
+  "way/1089875819": {
+   "topY": 5.4,
+   "was": 7.5,
+   "why": "USGS 3DEP IN 2017 LiDAR p50+1.5 (trees over the roof push p90) above ring ground (tools/alt-world/bldg-lidar.py)"
+  },
+  "way/1089876346": {
+   "topY": 8,
+   "was": 7.5,
+   "why": "USGS 3DEP IN 2017 LiDAR p50+1.5 (trees over the roof push p90) above ring ground (tools/alt-world/bldg-lidar.py)"
+  },
+  "way/1089876349": {
+   "topY": 6.8,
+   "was": 7.5,
+   "why": "USGS 3DEP IN 2017 LiDAR p50+1.5 (trees over the roof push p90) above ring ground (tools/alt-world/bldg-lidar.py)"
+  },
+  "way/1089876351": {
+   "topY": 4.6,
+   "was": 6.5,
+   "why": "USGS 3DEP IN 2017 LiDAR p90 above ring ground (tools/alt-world/bldg-lidar.py)"
+  },
+  "relation/14483073": {
+   "topY": 12,
+   "was": 10,
+   "why": "USGS 3DEP IN 2017 LiDAR p90 above ring ground (tools/alt-world/bldg-lidar.py)"
+  },
+  "relation/12037636": {
+   "topY": 13.5,
+   "was": 12,
+   "why": "built after the 2017 LiDAR flight: ~4 storeys x 3.2 m + parapet (Aspire at Discovery Park)"
+  },
+  "relation/12037689": {
+   "topY": 13.5,
+   "was": 12,
+   "why": "built after the 2017 LiDAR flight: ~4 storeys x 3.2 m + parapet (Aspire at Discovery Park)"
+  },
+  "relation/7091598": {
+   "topY": 11.1,
+   "was": 14,
+   "why": "USGS 3DEP IN 2017 LiDAR p90 above ring ground (tools/alt-world/bldg-lidar.py)"
   }
  },
  "holes": {

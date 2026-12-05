@@ -346,7 +346,7 @@ function plan(K, dry, c) {
     for (let i = 6; i < 14; i++) { desk(-96.8, -93.3, i, FL); desk(-76.1, -72.6, i, FL); }
   }
 
-  // ---------------------------------------------------------------- hall ceiling: coffer + downlights; space panels on the W wall
+  // ---------------------------------------------------------------- hall ceiling: coffer + downlights; space panels on the E wall
   const HCP = [[-97.1, 96.6], [-75.15, 96.6], [-71.0, 99.23], [-71.0, 110.6], [-98.4, 110.6], [-98.4, 99.17]];
   const COF = [[-94.5, 99.6], [-75.0, 99.6], [-75.0, 109.4], [-94.5, 109.4]];
   if (!dry) {
@@ -364,10 +364,11 @@ function plan(K, dry, c) {
       if (inPoly(x, z, CEILG) && inPoly(x + 0.5, z + 0.5, CEILG) && inPoly(x - 0.5, z - 0.5, CEILG)) disc(x, z, CC - 0.006, 0.12);
       if (z > 111.6 && inPoly(x, z, UPR) && inPoly(x + 0.6, z + 0.6, UPR) && inPoly(x - 0.6, z + 0.6, UPR)) disc(x, z, UC - 0.006, 0.12);
     }
-    // galaxy / Earth / shuttle panels (atlas thirds), u running towards -z as seen from the hall
-    const Sp = B('space'), xw = -98.385;
-    [[110.2, 107.5], [107.0, 104.3], [103.8, 101.1]].forEach(([za, zb], k) => {
-      Sp.q([xw, 6.0, za], [xw, 6.0, zb], [xw, 8.25, zb], [xw, 8.25, za], 1, 1, [[k / 3, 0], [(k + 1) / 3, 0], [(k + 1) / 3, 1], [k / 3, 1]]);
+    // galaxy / Earth / shuttle panels (atlas thirds) on the E wall, front to back and stepping down (the photo, taken from the
+    // front-east corner looking SSW: the panel wall is on its left); u runs towards +z as seen from the hall
+    const Sp = B('space'), xe = -71.015;
+    [[99.9, 102.6, 6.35], [103.0, 105.7, 5.95], [106.1, 108.8, 5.55]].forEach(([za, zb, y0], k) => {
+      Sp.q([xe, y0, za], [xe, y0, zb], [xe, y0 + 2.25, zb], [xe, y0 + 2.25, za], 1, 1, [[k / 3, 0], [(k + 1) / 3, 0], [(k + 1) / 3, 1], [k / 3, 1]]);
     });
   }
 

@@ -31,7 +31,7 @@ All three halls (generator) share the court-side details added after the coordin
 | `cary-quad` | Cary Quadrangle | (-330, -562) | (-329.9, -478), yaw 0 (south lawn, facing the gate tower) | 117.6k | 646 |
 | `hawkins` | Hawkins Hall | (205, 497) | (186, 556), yaw -0.42 (from the drop-off drive) | 49.7k | 126 |
 | `union` | Purdue Memorial Union + Union Club Hotel (upgraded, default spawn) | (250, 240) | (251, 342), yaw 0 (front lawn, facing the tower) | 84.0k | 306 far + 2,076 always-drawn masses = 2,382 |
-| `hilltop` | Hilltop Apartments (32 buildings) | (-615, -835) | (-523, -722), yaw -1.3 | 184.0k (74.8k of it props, mostly cars) | 1,328 |
+| `hilltop` | Hilltop Apartments (32 buildings) | (-615, -835) | (-523, -722), yaw -1.3 | 197.1k (87.9k of it props, mostly cars) | 1,328 |
 
 The kit car (`car()` in `lib/alt-dorms-north-kit.js`) is a detailed procedural sedan: a lower body with a shoulder crease, a greenhouse, trim bumpers and sill, dark wheel arches, 10-sided tyres, 6-sided hubs, mirrors and tail lamps, with a chamfered shoulder, a separate tumblehome greenhouse with lighter tinted glass and painted A/B/C pillars, in glossy paints picked by `carPaint()` (white, silver, grey, black, blue, red, navy, maroon). It is shared by `hilltop`, `wiley-dining` and `hawkins`, which gained tris without any change to their geometry or colliders. Kenney's free car pack returns 403 to scripted downloads, so no external car model is used.
 
@@ -180,7 +180,8 @@ The coordinator flagged three objects from a camera at (-520, g+6, -560). That c
   - Cars: the white boxes are replaced by the detailed kit sedan in a mixed glossy paint palette (see above).
 - **Comparison round 3** (coordinator: the near car still read as an olive slab): the car body is chamfered above the shoulder crease. The greenhouse is a separate, narrower volume with tumblehome (0.74 m half-width at the belt, 0.59 at the roof), a raked windscreen and lighter blue-grey glass. Painted A, B and C pillars and a black belt moulding stand proud of the side glass. Olive green and khaki are out of the palette, replaced by navy and maroon. Shot `hilltop-cars` (the hero photo beside the lot, `dn-hill-w-lot`).
 - **Comparison round 4** (coordinator: the whites read blue-grey in shade): the fascia, soffit, window frames and doors are warmed slightly in albedo (0xf1ede2, 0xe8e3d6, 0xf3efe3, 0xf6f2e7). They also carry a faint warm emissive bounce term (0x463826), and the limestone a smaller one (0x3a2e1e). Faces lit only by the blue sky now read warm off-white, as in the photo. The kit car hubs drop from metalness 0.8 to 0.35, because they mirrored the lawn and read green.
-- **Shots:** `hilltop-photo` (hero photo beside `dn-hill-w-street`, round 4), `hilltop-cars` (round 3), `hilltop-court` (round 2) (the hero photo beside the inner court) and `hilltop-aerial` (Esri beside `dn-hill-w-air`, taken before the brick tint).
+- **Comparison round 5** (coordinator: the wheels read hexagonal and the body a hard box): the kit car's lower and upper body now taper in plan past |u| 1.85 m, so the four corners round off. The lower body tucks under at the sill, and the bumpers follow the taper. The tyres are 16-sided, in a matte near-black (`carTyre`), with a lighter 12-sided hub disc and a dark centre. The tyres are open inboard and the outer faces are single discs, so each car costs about 100 tris more (Hilltop 184k to 197k, props 87.9k).
+- **Shots:** `hilltop-photo` (hero photo beside `dn-hill-w-street`, round 5), `hilltop-cars` (round 3), `hilltop-court` (round 2) (the hero photo beside the inner court) and `hilltop-aerial` (Esri beside `dn-hill-w-air`, taken before the brick tint).
 - **Colliders:** unchanged.
 - **Gaps:**
   - The warm term is a constant, so the whites read slightly lifted in deep shade (under the canopies, inside the courts). There is no real bounce light.
@@ -220,7 +221,7 @@ Reference photographs are used for comparison only and are not shipped. The sour
 
 **Hotspots** (id, world centre, near tris, draws):
 - union (250, 240): 84.0k, far 2,382
-- hilltop (-615, -835): 184k (74.8k props), far 1,328
+- hilltop (-615, -835): 197k (87.9k props), far 1,328
 - owen (-562, -552): 42.3k, 44 draws
 - tarkington (-562, -366): 41.7k, 44 draws
 - wiley (-562, -262): 46.3k, 44 draws

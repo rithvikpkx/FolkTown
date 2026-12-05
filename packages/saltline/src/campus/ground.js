@@ -526,7 +526,7 @@ export function buildGround(zone, mats, opts = {}) {
           float hb = vWP.y / 0.75 + (n1 - 0.5) * 0.35, hf = fwidth(hb);
           float band = smoothstep(0.25 - hf, 0.25 + hf, abs(fract(hb) - 0.5)) * (1.0 - smoothstep(0.25, 0.6, hf)); // fades out once bands go sub-pixel
           float bnear = 1.0 - smoothstep(35.0, 110.0, length(vWP - cameraPosition)); // a street-level cue only: from the air they read as terraces
-          ga *= mix(1.0, 0.92 + 0.13 * band, sw * bnear);
+          ga *= mix(1.0, 0.92 + 0.13 * band, sw * bnear * (1.0 - smoothstep(0.2, 0.35, sl))); // team world: none on steep banks (stair-step stripes at the north edge)
           ga = mix(ga, ga * vec3(0.9, 0.96, 0.86), smoothstep(0.1, 0.35, sl) * 0.6);
         }` : ''}
         ${LU ? `{ // landuse: meadow/scrub, woods floor, bare earth / farmland, sand, golf turf; far roads outside the fine mask

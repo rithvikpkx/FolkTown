@@ -506,17 +506,20 @@ function shadeMaterial() {
   return (shadeMat = m);
 }
 
-function buildImpostorChunks(trees) {
-  const out = [];
-  const NC = NAMES.length + 2, BARE = NAMES.length, BLOB = NAMES.length + 1;
-  // team world: the ground shades are their own translucent meshes (1 km chunks, few draws) instead of opaque near-black
-  // alpha-tested quads in the tree mesh, which read as black holes on asphalt where they fell close to the camera
-  for (const blob of [0, 1]) {
-  // 512 m impostor chunks (was 256: ~140 draws for the campus set; the quads are 2 tris each, so bigger chunks cost little)
-  const chunks = new Map(), S = blob ? 1024 : 512, M = blob ? 40 : 12;
-  // far-layer trees (env/ctx-far.js, kilometres out, and ring trees beyond the zone bounds): 2 km chunks so the whole town is a few dozen draws, and no ground shades
-  for (const t of trees) { if (blob && (!t.leaves || t.far)) continue; const s_ = t.far ? 2048 : S, k = (t.far ? 1 << 30 : 0) + Math.floor(t.x / s_) * 4096 + Math.floor(t.z / s_); let l = chunks.get(k); if (!l) chunks.set(k, (l = [])); l.push(t); }
-  for (const list of chunks.values()) {
+// team world: the ground shades are their own translucent meshes (1 km chunks, few draws) instead of opaque near-black
+// alpha-tested quads in the tree mesh, which read as black holes on asphalt where they fell close to the camera.
+// 1 km impostor chunks and 2 km shade chunks (were 256 / 512 m, then 512 m / 1 km: the quads are 2 tris each, so bigger
+// chunks cost little in triangles and save draws); far-layer trees (env/ctx-far.js, kilometres out, and ring trees beyond
+// the zone bounds): 4 km chunks, and no ground shades. Returns the chunk key, or -1 for no quad (shade of a bare or far tree).
+function impostorChunkKey(t, blob) {
+  if (blob && (!t.leaves || t.far)) return -1;
+  const s_ = t.far ? 4096 : blob ? 2048 : 1024;
+  return (blob ? 1 << 29 : 0) + (t.far ? 1 << 30 : 0) + (Math.floor(t.x / s_) + 2048) * 4096 + Math.floor(t.z / s_) + 2048;
+}
+
+/** one chunk's merged quads: impostors (blob 0) or ground shades (blob 1) */
+function impostorChunkGeometry(list, blob) {
+  const NC = NAMES.length + 2, BARE = NAMES.length, BLOB = NAMES.length + 1, M = blob ? 40 : 12;
     const n = list.length, pos = new Float32Array(n * 12), cor = new Float32Array(n * 8), imp = new Float32Array(n * 16), uv = new Float32Array(n * 8), colr = new Float32Array(n * 12), idx = new Uint32Array(n * 6);
     let minY = 1e9, maxY = -1e9, x0 = 1e9, x1 = -1e9, z0 = 1e9, z1 = -1e9;
     list.forEach((t, i) => {
@@ -537,10 +540,25 @@ function buildImpostorChunks(trees) {
     g.setAttribute('color', new Float32BufferAttribute(colr, 3)); g.setIndex(new BufferAttribute(idx, 1));
     g.computeBoundingBox(); g.boundingBox.min.set(x0 - M, minY - 1, z0 - M); g.boundingBox.max.set(x1 + M, maxY + 2, z1 + M);
     g.computeBoundingSphere(); g.boundingBox.getBoundingSphere(g.boundingSphere);
-    const m = new Mesh(g, blob ? shadeMaterial() : impostorMaterial()); m.name = blob ? 'tree_shades' : 'tree_impostors'; m.castShadow = false; m.receiveShadow = !blob; m.matrixAutoUpdate = false;
-    if (blob) m.renderOrder = 1; // after the opaque ground and roads
-    out.push(m);
+    return g;
+}
+
+/** context perf: one mesh per chunk key for the whole buildWalkTrees group. Each addTrees batch (zone trees, context woods,
+ *  the far ring) used to build its own chunk set, so the batches' chunks overlapped and each cost its own draws; a batch now
+ *  rebuilds the chunks it touches from all of their trees. Returns the meshes that are new (to be added to the group). */
+function updateImpostorChunks(reg, fresh) {
+  const dirty = new Set(), out = [];
+  for (const blob of [0, 1]) for (const t of fresh) {
+    const k = impostorChunkKey(t, blob); if (k < 0) continue;
+    let c = reg.get(k); if (!c) reg.set(k, (c = { list: [], blob, mesh: null }));
+    c.list.push(t); dirty.add(c);
   }
+  for (const c of dirty) {
+    const g = impostorChunkGeometry(c.list, c.blob);
+    if (c.mesh) { c.mesh.geometry.dispose(); c.mesh.geometry = g; continue; }
+    const m = new Mesh(g, c.blob ? shadeMaterial() : impostorMaterial()); m.name = c.blob ? 'tree_shades' : 'tree_impostors'; m.castShadow = false; m.receiveShadow = !c.blob; m.matrixAutoUpdate = false;
+    if (c.blob) m.renderOrder = 1; // after the opaque ground and roads
+    c.mesh = m; out.push(m);
   }
   return out;
 }
@@ -590,6 +608,7 @@ export function buildWalkTrees(zone) {
   };
   const g = new Group(); g.name = 'campus_trees';
   const imp = new Group(); imp.name = 'tree_impostors'; g.add(imp);
+  const impReg = new Map(); // impostor / shade chunk key -> { list, blob, mesh }
   const set = {}, VAR = {};
   const cap = (n) => Math.max(1, Math.min(n, CAP_MID));
   let capNear = 1, capMid = 1;
@@ -625,7 +644,7 @@ export function buildWalkTrees(zone) {
       const k = ck(Math.floor(t.x / CELL) + 32768, Math.floor(t.z / CELL) + 32768); let l = grid.get(k); if (!l) grid.set(k, (l = [])); l.push(t);
     }
     ensureSets(trees.length);
-    imp.add(...buildImpostorChunks(fresh));
+    const nu = updateImpostorChunks(impReg, fresh); if (nu.length) imp.add(...nu);
     lastX = 1e9;
   }
   const M = new Matrix4(), Q = new Quaternion(), Y = new Vector3(0, 1, 0), P = new Vector3(), Sc = new Vector3();

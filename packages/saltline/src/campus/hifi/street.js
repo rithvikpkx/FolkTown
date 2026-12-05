@@ -14,7 +14,7 @@ const WALKS = new Set(['footway', 'pedestrian', 'path', 'cycleway']);
 const HALF = { service: 2.4, residential: 3.6, unclassified: 3.2, tertiary: 4, secondary: 4.5, primary: 5, primary_link: 3, secondary_link: 3, tertiary_link: 3 };
 const CENTRE = new Set(['residential', 'unclassified', 'tertiary', 'secondary', 'primary']);
 const G16 = 16;
-const WATER_TOL = 0.05, WATER_TILE = 256; // big draped water: max height error of a triangle (m), culling tile size (m)
+const WATER_TOL = 0.05, WATER_TILE = 512; // big draped water: max height error of a triangle (m), culling tile size (m; was 256)
 const POND_TOL = 0.35; // a pond whose terrain spans more than this (m) is draped instead of drawn level
 
 // terrain height range under a ring: its corners plus a grid of interior points (about 60 samples)
@@ -91,24 +91,27 @@ export function buildStreet(G, zone, covers = () => false, opts = {}) {
       for (let i = -2; i <= 2; i++) on('rack', s.x + ax * i * 0.9, s.z + az * i * 0.9, yaw);
     } else on(KIND[s.k][0], s.x, s.z, yaw);
   }
-  // instancing: one InstancedMesh per prototype material and FURN_TILE cell, so the camera and the shadow cascades cull
-  // the cells out of view (one map-wide mesh per material was drawn everywhere, in every shadow pass)
+  // context perf: furniture is merged per FURN_TILE cell into static meshes: one with a packed material for the shadow
+  // casters, one for the hydrants (no shadow) and one for the lamp globes (night.js lampMaterial), so a cell costs 1-3 draws
+  // instead of one InstancedMesh per prototype, material and cell (~130 draws on the river walk). The cells still let the
+  // camera and the shadow cascades cull what is out of view.
   const M = new Matrix4(), Q = new Quaternion(), P = new Vector3(), S1 = new Vector3(1, 1, 1), up = new Vector3(0, 1, 0);
   let tris = 0;
+  const bins = new Map(), bin = (cell, kind) => { const k = cell + '|' + kind; let b = bins.get(k); if (!b) bins.set(k, (b = [])); return b; };
   for (const [name, all] of Object.entries(place)) {
     const proto = PROTO[name] || EXTRA[name];
     if (!proto) continue;
     const cells = new Map();
     for (const it of all) { const k = Math.floor(it.x / FURN_TILE) * 4096 + Math.floor(it.z / FURN_TILE); let c = cells.get(k); if (!c) cells.set(k, (c = [])); c.push(it); }
     for (const [mk, geos] of Object.entries(proto)) {
-      const g = mergeGeometries(geos.map((q) => { const c = q.index ? q.toNonIndexed() : q.clone(); for (const a of Object.keys(c.attributes)) if (!['position', 'normal'].includes(a)) c.deleteAttribute(a); return c; }));
+      const ix = geos.every((q) => q.index), globe = name === 'lamp' && mk === 'glass';
+      const g = mergeGeometries(geos.map((q) => { const c = ix || !q.index ? q.clone() : q.toNonIndexed(); for (const a of Object.keys(c.attributes)) if (!['position', 'normal'].includes(a)) c.deleteAttribute(a); return c; }));
       if (!g) continue;
-      for (const list of cells.values()) {
-        const im = new InstancedMesh(g, name === 'lamp' && mk === 'glass' ? lampMaterial(false) : matOf(mk), list.length);
-        list.forEach((it, i) => { im.setMatrixAt(i, M.compose(P.set(it.x, hy(it.x, it.z), it.z), Q.setFromAxisAngle(up, it.yaw), S1)); });
-        im.instanceMatrix.needsUpdate = true; im.computeBoundingSphere?.();
-        im.castShadow = name !== 'hydrant'; im.receiveShadow = true; im.name = 'street_' + name;
-        out.add(im); tris += (g.attributes.position.count / 3) * list.length;
+      const pg = packGeometry(g, globe ? null : matOf(mk), mk === 'flag');
+      for (const [ck, list] of cells) {
+        const b = bin(ck, globe ? 'globe' : name === 'hydrant' ? 'noshadow' : 'cast');
+        for (const it of list) b.push(pg.clone().applyMatrix4(M.compose(P.set(it.x, hy(it.x, it.z), it.z), Q.setFromAxisAngle(up, it.yaw), S1)));
+        tris += (pg.index.count / 3) * list.length;
       }
     }
     if (name === 'lamp') for (const list of cells.values()) { // night halos (drawn only while the lamps are on) + lamp heads for the lampLit surface light
@@ -117,11 +120,55 @@ export function buildStreet(G, zone, covers = () => false, opts = {}) {
       addLampLights(list.map((it) => ({ x: it.x, y: hy(it.x, it.z) + 4.75, z: it.z, h: 4.75 })));
     }
   }
+  for (const [k, geos] of bins) {
+    const kind = k.split('|')[1], g = mergeGeometries(geos); geos.forEach((q) => q.dispose());
+    if (!g) continue;
+    g.computeBoundingSphere();
+    const m = new Mesh(g, kind === 'globe' ? lampMaterial(false) : furnPackMaterial());
+    m.castShadow = kind !== 'noshadow'; m.receiveShadow = true; m.matrixAutoUpdate = false; m.name = kind === 'globe' ? 'street_lamp_globes' : 'street_furniture';
+    out.add(m);
+  }
   const mk = buildMarkings(zone, near, covers, TR, opts.noRoads);
   out.add(mk); tris += mk.tris;
   out.counts = { ...counts, markings: mk.counts };
   out.tris = Math.round(tris);
   return out;
+}
+
+// ---------- furniture packing ----------
+// context perf: one material for all merged furniture, with the colour, roughness, metalness and emissive of each part's
+// MATS material carried per vertex, so the look matches the per-material InstancedMeshes it replaces
+let packMat = null;
+function furnPackMaterial() {
+  if (packMat) return packMat;
+  const m = new MeshStandardMaterial({ vertexColors: true, roughness: 1, metalness: 1 });
+  m.onBeforeCompile = (s) => {
+    s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nattribute vec2 aRM;\nattribute vec3 aEm;\nvarying vec2 vRM;\nvarying vec3 vEm;')
+      .replace('#include <begin_vertex>', '#include <begin_vertex>\nvRM = aRM; vEm = aEm;');
+    s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec2 vRM;\nvarying vec3 vEm;')
+      .replace('#include <roughnessmap_fragment>', 'float roughnessFactor = vRM.x;')
+      .replace('#include <metalnessmap_fragment>', 'float metalnessFactor = vRM.y;')
+      .replace('vec3 totalEmissiveRadiance = emissive;', 'vec3 totalEmissiveRadiance = vEm;');
+  };
+  m.customProgramCacheKey = () => 'ctx_street_furn_pack';
+  return (packMat = lampLit(m)); // night.js: lamp light on the furniture, as the per-material ones had (matOf)
+}
+/** indexed copy of a prototype part; mat: its material (colour, roughness, metalness, emissive per vertex), or null (the
+ *  lamp globes keep their own material); double: add back faces (the flag material is DoubleSide) */
+function packGeometry(g, mat, double) {
+  if (!g.index) g.setIndex([...Array(g.attributes.position.count).keys()]);
+  if (double) {
+    const b = g.clone(), ia = b.index.array, na = b.attributes.normal.array;
+    for (let i = 0; i < ia.length; i += 3) { const t = ia[i + 1]; ia[i + 1] = ia[i + 2]; ia[i + 2] = t; }
+    for (let i = 0; i < na.length; i++) na[i] = -na[i];
+    g = mergeGeometries([g, b]);
+  }
+  if (!mat) return g;
+  const n = g.attributes.position.count, c = new Float32Array(n * 3), rm = new Float32Array(n * 2), em = new Float32Array(n * 3);
+  const e = mat.emissive ? mat.emissive.clone().multiplyScalar(mat.emissiveIntensity ?? 1) : new Color(0, 0, 0);
+  for (let i = 0; i < n; i++) { c.set([mat.color.r, mat.color.g, mat.color.b], i * 3); rm.set([mat.roughness, mat.metalness], i * 2); em.set([e.r, e.g, e.b], i * 3); }
+  g.setAttribute('color', new Float32BufferAttribute(c, 3)); g.setAttribute('aRM', new Float32BufferAttribute(rm, 2)); g.setAttribute('aEm', new Float32BufferAttribute(em, 3));
+  return g;
 }
 
 // ---------- markings (one vertex-coloured mesh) + pitch surfaces + water ----------
@@ -207,6 +254,10 @@ function buildMarkings(zone, near, covers, TR = null, noRoads = false) {
   // water
   const wm = new MeshStandardMaterial({ color: 0x2c4350, roughness: 0.08, metalness: 0.6, envMapIntensity: 1.2, polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -2 });
   let wtris = 0;
+  // context perf: one mesh per WATER_TILE tile for all water (rivers and ponds), instead of a tile set per river polygon
+  // (the Wabash polygons overlapped each other's tiles) and a mesh per pond; every water surface is flat or nearly so,
+  // so all of it takes straight-up normals
+  const bins = new Map(), wbin = (x, z) => { const k = Math.floor(x / WATER_TILE) * 4096 + Math.floor(z / WATER_TILE); let b = bins.get(k); if (!b) bins.set(k, (b = [])); return b; };
   for (const a of zone.areas || []) {
     if (a.kind !== 'water' || !a.poly || a.poly.length < 3) continue;
     try {
@@ -225,10 +276,8 @@ function buildMarkings(zone, near, covers, TR = null, noRoads = false) {
         // green lines). Triangles are then binned into WATER_TILE tiles so the frustum culls the parts out of view.
         const big = Math.abs(ar) / 2 > 40000;
         const h = (p) => (p[2] ??= TR.heightAt(p[0], p[1]));
-        const bins = new Map();
         const put = (p, q, r) => {
-          const k = Math.floor((p[0] + q[0] + r[0]) / 3 / WATER_TILE) * 4096 + Math.floor((p[1] + q[1] + r[1]) / 3 / WATER_TILE);
-          let b = bins.get(k); if (!b) bins.set(k, (b = []));
+          const b = wbin((p[0] + q[0] + r[0]) / 3, (p[1] + q[1] + r[1]) / 3);
           for (const s of [p, q, r]) b.push(s[0], h(s) + 0.12, s[1]);
         };
         const m = (s, t) => [(s[0] + t[0]) / 2, (s[1] + t[1]) / 2]; // symmetric in s, t: both sides get the same midpoint
@@ -255,26 +304,24 @@ function buildMarkings(zone, near, covers, TR = null, noRoads = false) {
         };
         const pts = all.map((p) => [p[0], p[1]]); // shared corners: sampled once
         for (const t of tri) sub(pts[t[0]], pts[t[1]], pts[t[2]]);
-        for (const b of bins.values()) {
-          // normals straight up: the river falls a few metres over kilometres, and per-facet normals (each draped triangle
-          // tilted a little differently) mirrored the sky as stripes across the water
-          const wg = new BufferGeometry(); wg.setAttribute('position', new Float32BufferAttribute(b, 3));
-          const n = new Float32Array(b.length); for (let i = 1; i < n.length; i += 3) n[i] = 1;
-          wg.setAttribute('normal', new Float32BufferAttribute(n, 3));
-          wg.computeBoundingSphere();
-          const wmesh = new Mesh(wg, wm); wmesh.material.side = 2; wmesh.name = 'hifi_water'; wmesh.receiveShadow = true; grp.add(wmesh);
-          wtris += b.length / 9;
-        }
         counts.water++; if (!big) counts.pondsDraped = (counts.pondsDraped || 0) + 1;
         continue;
       } else {
         const wy = (TR ? TR.footprintBaseY(a.poly) : 0) + 0.06; // ponds are level: one surface height per pond
-        for (const t of tri) for (const k of t) wp.push(all[k][0], wy, all[k][1]);
+        for (const t of tri) { const b = wbin((all[t[0]][0] + all[t[1]][0] + all[t[2]][0]) / 3, (all[t[0]][1] + all[t[1]][1] + all[t[2]][1]) / 3); for (const k of t) b.push(all[k][0], wy, all[k][1]); }
       }
-      const wg = new BufferGeometry(); wg.setAttribute('position', new Float32BufferAttribute(wp, 3)); wg.computeVertexNormals();
-      if (wg.attributes.normal.array[1] < 0) for (let i = 1; i < wg.attributes.normal.array.length; i += 3) wg.attributes.normal.array[i] = Math.abs(wg.attributes.normal.array[i]);
-      const wmesh = new Mesh(wg, wm); wmesh.material.side = 2; wmesh.name = 'hifi_water'; wmesh.receiveShadow = true; grp.add(wmesh); counts.water++;
+      counts.water++;
     } catch { /* bad ring */ }
+  }
+  for (const b of bins.values()) {
+    // normals straight up: the river falls a few metres over kilometres, and per-facet normals (each draped triangle
+    // tilted a little differently) mirrored the sky as stripes across the water
+    const wg = new BufferGeometry(); wg.setAttribute('position', new Float32BufferAttribute(b, 3));
+    const n = new Float32Array(b.length); for (let i = 1; i < n.length; i += 3) n[i] = 1;
+    wg.setAttribute('normal', new Float32BufferAttribute(n, 3));
+    wg.computeBoundingSphere();
+    const wmesh = new Mesh(wg, wm); wmesh.material.side = 2; wmesh.name = 'hifi_water'; wmesh.receiveShadow = true; grp.add(wmesh);
+    wtris += b.length / 9;
   }
   grp.tris = pos.length / 9 + wtris; grp.counts = counts;
   return grp;

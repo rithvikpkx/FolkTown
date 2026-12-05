@@ -1,0 +1,2 @@
+cso-08-exterior.jpg	https://www.csoinc.net/projects/marriott-hall/ (image https://www.csoinc.net/wp-content/uploads/2026/02/08_Marriott_Hall.jpg)	CSO Architects	unknown (needs-clearance)
+aerial-esri.jpg	Esri World Imagery (Esri, Maxar, Earthstar Geographics) via reference/alt/tools/aerial.py	Esri	reference only (needs-clearance)

@@ -15,6 +15,24 @@ const HALF = { service: 2.4, residential: 3.6, unclassified: 3.2, tertiary: 4, s
 const CENTRE = new Set(['residential', 'unclassified', 'tertiary', 'secondary', 'primary']);
 const G16 = 16;
 const WATER_TOL = 0.05, WATER_TILE = 256; // big draped water: max height error of a triangle (m), culling tile size (m)
+const POND_TOL = 0.35; // a pond whose terrain spans more than this (m) is draped instead of drawn level
+
+// terrain height range under a ring: its corners plus a grid of interior points (about 60 samples)
+function pondSpread(TR, ring) {
+  let x0 = Infinity, x1 = -Infinity, z0 = Infinity, z1 = -Infinity, lo = Infinity, hi = -Infinity;
+  const add = (x, z) => { const y = TR.heightAt(x, z); if (y < lo) lo = y; if (y > hi) hi = y; };
+  for (const [x, z] of ring) { x0 = Math.min(x0, x); x1 = Math.max(x1, x); z0 = Math.min(z0, z); z1 = Math.max(z1, z); add(x, z); }
+  const st = Math.max(2, Math.sqrt(((x1 - x0) * (z1 - z0)) / 60));
+  for (let x = x0 + st / 2; x < x1; x += st) for (let z = z0 + st / 2; z < z1; z += st) {
+    let inside = false;
+    for (let i = 0, j = ring.length - 1; i < ring.length; j = i++) {
+      const [xi, zi] = ring[i], [xj, zj] = ring[j];
+      if ((zi > z) !== (zj > z) && x < ((xj - xi) * (z - zi)) / (zj - zi) + xi) inside = !inside;
+    }
+    if (inside) add(x, z);
+  }
+  return hi - lo;
+}
 const FURN_TILE = 512; // street furniture instancing cell (m)
 const T = (g, x, y, z) => g.translate(x, y, z);
 
@@ -195,7 +213,9 @@ function buildMarkings(zone, near, covers, TR = null, noRoads = false) {
       const holes = (a.holes || []).filter((h) => h.length > 2), all = [a.poly, ...holes].flat();
       const tri = ShapeUtils.triangulateShape(a.poly.map(([x, z]) => new Vector2(x, z)), holes.map((h) => h.map(([x, z]) => new Vector2(x, z)))), wp = [];
       let ar = 0; for (let i = 0, j = a.poly.length - 1; i < a.poly.length; j = i++) ar += (a.poly[j][0] - a.poly[i][0]) * (a.poly[j][1] + a.poly[i][1]);
-      if (TR && Math.abs(ar) / 2 > 40000) {
+      // a small pond is drawn level unless the terrain under it is not (the 3DEP bare earth is hydro-flattened only for big
+      // water; way/283273622 at (1263, 53) floated 2.7 m over its low end at the median height): those get draped too
+      if (TR && (Math.abs(ar) / 2 > 40000 || pondSpread(TR, a.poly) > POND_TOL)) {
         // rivers / big lakes: the 3DEP bare earth is hydro-flattened, so the surface follows the terrain. Edges are split
         // only where the terrain bends away from them (more than WATER_TOL at the midpoint or a quarter point), down to the
         // 12 m floor that used to be applied everywhere, and never left longer than 64 m. The open river is nearly planar, so
@@ -203,6 +223,7 @@ function buildMarkings(zone, near, covers, TR = null, noRoads = false) {
         // thousands). The split is decided per edge, from the edge alone, so both triangles on an edge agree and the mesh has
         // no T-junction cracks (deciding per triangle left hairline gaps that showed the ground through the water as thin
         // green lines). Triangles are then binned into WATER_TILE tiles so the frustum culls the parts out of view.
+        const big = Math.abs(ar) / 2 > 40000;
         const h = (p) => (p[2] ??= TR.heightAt(p[0], p[1]));
         const bins = new Map();
         const put = (p, q, r) => {
@@ -214,8 +235,8 @@ function buildMarkings(zone, near, covers, TR = null, noRoads = false) {
         const at = (s, t, f) => [s[0] + (t[0] - s[0]) * f, s[1] + (t[1] - s[1]) * f];
         const cut = (s, t) => { // depends only on the edge (either direction)
           const L = Math.hypot(t[0] - s[0], t[1] - s[1]);
-          if (L >= 64) return true;
-          if (L < 12) return false;
+          if (L >= (big ? 64 : 6)) return true; // ponds: short edges everywhere, so the interior follows the terrain too
+          if (L < (big ? 12 : 2)) return false;
           const hs = h(s), ht = h(t), dev = (f) => Math.abs(TR.heightAt(...at(s, t, f)) - (hs + (ht - hs) * f));
           return dev(0.5) > WATER_TOL || dev(0.25) > WATER_TOL || dev(0.75) > WATER_TOL;
         };
@@ -244,7 +265,7 @@ function buildMarkings(zone, near, covers, TR = null, noRoads = false) {
           const wmesh = new Mesh(wg, wm); wmesh.material.side = 2; wmesh.name = 'hifi_water'; wmesh.receiveShadow = true; grp.add(wmesh);
           wtris += b.length / 9;
         }
-        counts.water++;
+        counts.water++; if (!big) counts.pondsDraped = (counts.pondsDraped || 0) + 1;
         continue;
       } else {
         const wy = (TR ? TR.footprintBaseY(a.poly) : 0) + 0.06; // ponds are level: one surface height per pond

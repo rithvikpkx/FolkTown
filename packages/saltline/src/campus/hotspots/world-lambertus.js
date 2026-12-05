@@ -49,6 +49,7 @@ export async function build() {
       trees: [...edgePts(RING, 1, { step: 13, off: 7, t0: 10, t1: 12, sp: 'maple' })],
       lamps: [[186, -20], [186, -45], [199, -77]],
     },
+    view: { label: 'Lambertus Hall', category: 'Academic' },
     replaces: ['way/1383852532'],
   });
 }

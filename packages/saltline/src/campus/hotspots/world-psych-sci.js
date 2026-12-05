@@ -54,6 +54,7 @@ export async function build() {
       trees: [...edgePts(MAIN, 3, { step: 14, off: 8, t0: 8, t1: 8, sp: 'maple' })],
       lamps: [],
     },
+    view: { label: 'Psychological Sciences Building', category: 'Academic' },
     replaces: ['way/117147173'],
   });
 }

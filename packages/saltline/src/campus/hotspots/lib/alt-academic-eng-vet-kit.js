@@ -104,7 +104,7 @@ export function vetMats() {
     louvre: std({ map: louvreTex(), roughness: 0.7 }), door: std({ color: 0x3a3532, roughness: 0.5, metalness: 0.4 }),
     conc: std({ map: conc, color: 0xe0dcd4, roughness: 0.92 }), paver: std({ map: paverTex(), roughness: 0.9 }), asph: std({ color: 0x3d3e40, roughness: 0.95 }),
     mulch: std({ color: 0x3b2a1e, roughness: 1 }), gravel: std({ color: 0xcfc8ba, roughness: 1 }),
-    shrub: std({ color: 0x33502a, roughness: 0.9 }), shrub2: std({ color: 0x4c6a32, roughness: 0.9 }), ever: std({ color: 0x1f3a24, roughness: 0.9 }),
+    shrub: std({ color: 0x33502a, roughness: 0.9 }), shrub2: std({ color: 0x4c6a32, roughness: 0.9 }), ever: std({ color: 0x2b4a2e, roughness: 0.9 }),
     flower: std({ color: 0x8c5fae, roughness: 0.9 }), flower2: std({ color: 0xd06a8e, roughness: 0.9 }),
     lsign: sign(lynnSignTex()),
     gold: std({ color: 0xc4a465, roughness: 0.5, metalness: 0.3 }),

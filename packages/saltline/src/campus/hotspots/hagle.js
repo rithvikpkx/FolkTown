@@ -38,24 +38,27 @@ export async function build(G = {}, zone = {}) {
   const S = (o) => new MeshStandardMaterial({ side: DoubleSide, ...o });
   const POFF = { polygonOffset: true, polygonOffsetFactor: -3, polygonOffsetUnits: -3 };
   // photo-sampled colours: sunlit brick ~ (145,104,86), shaded (118,85,70); limestone warm grey-buff
-  const BRK = brickRunTex({ key: 'hagle', seed: 41, mortar: [172, 166, 154], pal: [[188, 92, 56], [174, 84, 52], [198, 106, 64], [160, 78, 50], [182, 98, 60], [150, 74, 48], [204, 116, 72], [192, 96, 56], [168, 90, 58]] });
-  const LIM = stoneTex({ key: 'hagleLime', base: [204, 198, 186], tile: 4.8, bw: 1.6, bh: 0.8, seed: 17 });
-  const DRM = stoneTex({ key: 'hagleDrum', base: [230, 222, 202], tile: 4.8, bw: 1.6, bh: 0.96, seed: 19 });
+  // round 6 (owner): warmer orange-red brick, cream limestone drum (the shaded NW faces read grey-blue under the noon sky)
+  const BRK = brickRunTex({ key: 'hagle6b', seed: 41, mortar: [196, 186, 170], pal: [[216, 112, 64], [204, 102, 58], [226, 128, 74], [194, 96, 56], [212, 120, 70], [186, 92, 54], [230, 140, 88], [218, 108, 62], [200, 114, 70]] });
+  const LIM = stoneTex({ key: 'hagleLime6', base: [224, 212, 188], tile: 4.8, bw: 1.6, bh: 0.8, seed: 17 });
+  const DRM = stoneTex({ key: 'hagleDrum6b', base: [240, 230, 208], tile: 4.8, bw: 1.6, bh: 0.96, vary: 7, seed: 19 });
   const SOF = seamPanelTex({ key: 'hagleSoffit', base: [134, 138, 143], tile: 4.8, pw: 0.6, ph: 2.4, seed: 23 });
   const glass = (o) => parallaxGlassMaterial({ strength: 1.05, fresnel: 1.2, ...o });
   const M = materials({
-    brick: S({ map: BRK.map, normalMap: BRK.normal, normalScale: new Vector2(0.9, 0.9), roughness: 0.9 }),
-    revB: S({ color: 0x9a6a50, roughness: 0.9 }),
-    lime: S({ map: LIM.map, normalMap: LIM.normal, normalScale: new Vector2(0.8, 0.8), roughness: 0.82 }),
-    drumStone: S({ map: DRM.map, normalMap: DRM.normal, normalScale: new Vector2(0.8, 0.8), roughness: 0.82 }),
-    limeTrim: S({ color: 0xd2c9b6, roughness: 0.8 }),
+    brick: S({ map: BRK.map, normalMap: BRK.normal, normalScale: new Vector2(0.9, 0.9), roughness: 0.9, emissive: 0x1c0a04 }),
+    revB: S({ color: 0xa8684a, roughness: 0.9 }),
+    lime: S({ map: LIM.map, normalMap: LIM.normal, normalScale: new Vector2(0.8, 0.8), roughness: 0.82, emissive: 0x16110a }),
+    // a faint warm self-light keeps the shaded drum cream instead of sky-blue grey
+    drumStone: S({ map: DRM.map, normalMap: DRM.normal, normalScale: new Vector2(0.7, 0.7), color: 0xfff6e6, roughness: 0.8, emissive: 0x50422a, emissiveMap: DRM.map }),
+    limeTrim: S({ color: 0xe0d4ba, roughness: 0.8 }),
     mull: S({ color: 0xc8ced4, metalness: 0.55, roughness: 0.28 }), // silver curtain-wall frames (drum)
     mullD: S({ color: 0x41474d, metalness: 0.5, roughness: 0.4 }), // darker strip / clerestory frames
     frame: S({ color: 0x2b2e32, metalness: 0.45, roughness: 0.45 }), // charcoal punched-window frames
     spandrel: S({ color: 0x2e3338, metalness: 0.35, roughness: 0.5 }),
     glass: glass({ color: 0x4c6a88, room: [3.2, 4.0, 5.0], lit: 0.22, warm: [1.0, 0.82, 0.55], wall: [0.5, 0.5, 0.5], seed: 53, name: 'hagle_win_parallax' }),
-    glassDrum: glass({ color: 0x8cc8ff, params: { metalness: 0.35, roughness: 0.03, emissive: 0x2a5d90 }, envMapIntensity: 2.4, room: [3.4, 4.2, 6.0], lit: 0.3, warm: [1.0, 0.83, 0.55], wall: [0.6, 0.62, 0.64], strength: 0.45, fresnel: 1.6, seed: 51, name: 'hagle_drum_parallax' }),
-    glassStrip: glass({ color: 0x4f7fae, params: { metalness: 0.3 }, room: [3.0, 4.2, 5.0], lit: 0.3, warm: [1.0, 0.84, 0.58], wall: [0.55, 0.55, 0.54], seed: 57, name: 'hagle_strip_parallax' }),
+    // round 6 (owner): brighter, more mirror-like sky-blue drum glass; the interior only glimmers through
+    glassDrum: glass({ color: 0xa8d8ff, params: { metalness: 0.62, roughness: 0.02, emissive: 0x3d78b4 }, envMapIntensity: 3.4, room: [3.4, 4.2, 6.0], lit: 0.25, warm: [1.0, 0.83, 0.55], wall: [0.42, 0.46, 0.52], floor: [0.1, 0.11, 0.13], strength: 0.22, fresnel: 2.4, seed: 51, name: 'hagle_drum_parallax' }),
+    glassStrip: glass({ color: 0x6f9fd0, params: { metalness: 0.5, roughness: 0.03, emissive: 0x1f4670 }, envMapIntensity: 2.6, room: [3.0, 4.2, 5.0], lit: 0.3, warm: [1.0, 0.84, 0.58], wall: [0.45, 0.47, 0.5], strength: 0.45, fresnel: 2.0, seed: 57, name: 'hagle_strip_parallax' }),
     glassClere: glass({ color: 0x34495c, room: [3.6, 3.2, 5.5], lit: 0.3, warm: [1.0, 0.84, 0.56], wall: [0.5, 0.5, 0.5], strength: 0.9, fresnel: 1.4, seed: 59, name: 'hagle_clere_parallax' }),
     glassStore: glass({ color: 0x5d7283, room: [3.6, 3.4, 6.0], lit: 0.45, warm: [1.0, 0.82, 0.52], wall: [0.66, 0.62, 0.56], strength: 1.1, seed: 61, name: 'hagle_store_parallax' }),
     glassClear: clearArchGlassMaterial({ tint: 0xc4d6de, minAlpha: 0.12, maxAlpha: 0.72, envMapIntensity: 1.4, name: 'hagle_clear_glass' }),

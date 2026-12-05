@@ -73,6 +73,8 @@ const SOL_AH = [RI(-26.9, 11, 145.5, 174.4), RI(-30, 11, 174.4, 180.2), RI(-12.8
 
 export async function build(G) {
   const R = rng(2022);
+  // finer shrub: a tight cluster of 4 small blobs (leafy, lumpy silhouette instead of one faceted rock)
+  const bush = (buf, x, z, r) => { for (let i = 0; i < 4; i++) { const t = R() * 6.283, d = r * 0.42 * R(), s = r * (0.5 + R() * 0.16); blob(buf, [x + Math.cos(t) * d, s * 0.8 + r * 0.18 * (i % 2), z + Math.sin(t) * d], s, s * 0.85, s, R); } };
   const T = G && G.terrain && !G.terrain.flat ? G.terrain : null;
   const H = (x, z) => (T ? T.heightAt(x, z) : 0);
   const W = (ring) => ring.map(([a, b]) => fr.P(a, b));
@@ -222,7 +224,7 @@ export async function build(G) {
     for (const r of [RI(23, 28.6, 74, 79.3), RI(31.4, 43, 74, 79.3), RI(23, 28.6, 84, 90), RI(31.4, 43, 84, 90), RI(57, 62, 72.5, 79.3)]) {
       pave(r, B.mulch, 0.045);
       const [a0, a1, b0, b1] = [r[0][0], r[1][0], r[0][1], r[2][1]];
-      for (let a = a0 + 0.7; a < a1 - 0.4; a += 1.1 + R() * 0.5) for (const b of [b0 + 0.8, b1 - 0.8]) { const p = fr.P(a, b + (R() - 0.5) * 0.5), rr = 0.38 + R() * 0.22; blob(R() < 0.6 ? B.shrub : B.shrub2, [p[0], rr * 0.7, p[1]], rr, rr * 0.75, rr, R); }
+      for (let a = a0 + 0.7; a < a1 - 0.4; a += 0.75 + R() * 0.3) for (const b of [b0 + 0.8, b1 - 0.8]) { const p = fr.P(a, b + (R() - 0.5) * 0.5), rr = 0.34 + R() * 0.14; bush(R() < 0.6 ? B.shrub : B.shrub2, p[0], p[1], rr); }
       for (let k = 0; k < 4; k++) { const p = fr.P(a0 + 1 + R() * (a1 - a0 - 2), (b0 + b1) / 2 + (R() - 0.5)), rr = 0.35 + R() * 0.15; blob(R() < 0.5 ? B.flower : B.flower2, [p[0], rr * 0.55, p[1]], rr, rr * 0.55, rr, R); }
     }
     // pergola (black steel) over the gravel court, memorial pier
@@ -233,7 +235,7 @@ export async function build(G) {
     // walk + lamps along the limestone parking face of B, foundation bed along A north, walk to Entrance A
     site(RI(61.6, 65.3, 19.4, 71.1)); pave(RI(61.6, 65.3, 19.4, 71.1), B.conc, 0.05);
     site(RI(50.1, 88.1, -0.6, 1.8)); pave(RI(50.1, 88.1, -0.6, 1.8), B.mulch, 0.05);
-    for (let a = 51; a < 87.5; a += 1.15 + R() * 0.4) { if (Math.abs(a - 56.6) < 2.6) continue; const p = fr.P(a, 0.6 + (R() - 0.5) * 0.4), rr = 0.42 + R() * 0.18; blob(R() < 0.55 ? B.shrub : B.shrub2, [p[0], rr * 0.7, p[1]], rr, rr * 0.8, rr, R); }
+    for (let a = 51; a < 87.5; a += 0.8 + R() * 0.3) { if (Math.abs(a - 56.6) < 2.6) continue; const p = fr.P(a, 0.6 + (R() - 0.5) * 0.4), rr = 0.36 + R() * 0.12; bush(R() < 0.55 ? B.shrub : B.shrub2, p[0], p[1], rr); }
     site(RI(54.2, 59.0, -7, 1.8)); pave(RI(54.2, 59.0, -7, 1.8), B.conc, 0.06);
     // ADDL entrance walk + beds
     site(RI(-155, -151.6, 141, 180.4)); pave(RI(-155, -151.6, 141, 180.4), B.conc, 0.05);
@@ -242,7 +244,7 @@ export async function build(G) {
       lbox(B.lbrick, fr, -162.2, -157.8, 158.6, 159.3, -0.3, 0.55, KB); lbox(B.stone, fr, -162.3, -157.7, 158.5, 159.4, 0.55, 0.65, KS);
       lbox(B.stone, fr, -162.0, -158.0, 158.75, 159.15, 0.65, 1.35, KS); textQuad(B.sAddl, fS, fS.L / 2, 3.9, 0.72, 1.28, -0.14);
       site(RI(-163, -157, 157.8, 160.2)); pave(RI(-163, -157, 157.8, 160.2), B.mulch, 0.05); }
-    for (const r of [RI(-162, -158, 176, 183.7), RI(-148.6, -144.5, 176, 183.7)]) { site(r); pave(r, B.mulch, 0.05); for (let k = 0; k < 9; k++) { const p = fr.P(r[0][0] + 0.6 + R() * 2.8, r[0][1] + 0.6 + R() * 6.4), rr = 0.4 + R() * 0.2; blob(B.shrub2, [p[0], rr * 0.6, p[1]], rr, rr * 0.6, rr, R); } }
+    for (const r of [RI(-162, -158, 176, 183.7), RI(-148.6, -144.5, 176, 183.7)]) { site(r); pave(r, B.mulch, 0.05); for (let k = 0; k < 15; k++) { const p = fr.P(r[0][0] + 0.6 + R() * 2.8, r[0][1] + 0.6 + R() * 6.4), rr = 0.34 + R() * 0.12; bush(B.shrub2, p[0], p[1], rr); } }
   });
   // furniture + trees (world y from the terrain)
   const L = (a, b, extra = {}) => { const p = fr.P(a, b); return { x: p[0], z: p[1], y: H(p[0], p[1]), ...extra }; };
@@ -251,15 +253,16 @@ export async function build(G) {
   for (let b = 28; b <= 66; b += 12.5) lamps.push(L(62.3, b));
   lamps.push(L(53.6, -6), L(59.6, -6), L(-156, 160), L(-150.6, 160));
   for (const [a, b, y] of [[46, 76.0, 0], [52, 76.0, 0], [46, 87.2, Math.PI], [36, 79.0, 0], [36, 84.2, Math.PI]]) benches.push(L(a, b, { yaw: yawA + y }));
-  TREES.push([25, 76.6, 'linden'], [41, 76.6, 'linden'], [25, 87, 'linden'], [41, 87, 'linden'], [59.5, 76, 'linden'], [18, 72, 'maple'], [18, 92, 'oak'],
-    [52, -6.5, 'oak'], [70, -6.5, 'maple'], [84, -6.5, 'oak'], [98.5, 32, 'linden'], [98.5, 52, 'linden'], [98.5, 72, 'pear'],
+  // young columnar garden trees and young street trees north of block A (photos: brunner-entrance-plaza, brunner-corner-dusk)
+  TREES.push([25, 76.6, 'pear', 0.72], [41, 76.6, 'pear', 0.72], [25, 87, 'pear', 0.72], [41, 87, 'pear', 0.72], [59.5, 76, 'pear', 0.72], [18, 72, 'maple'], [18, 92, 'oak'],
+    [52, -6.5, 'pear', 0.6], [70, -6.5, 'linden', 0.42], [84, -6.5, 'pear', 0.6], [98.5, 32, 'linden'], [98.5, 52, 'linden'], [98.5, 72, 'pear'],
     [-165, 168, 'maple'], [-140, 172, 'oak'], [-133, 200, 'locust'], [-110, 220, 'oak'], [-40, 160, 'maple'], [18, 160, 'oak']);
   const near = new Group(); near.name = 'vet_hospital_near';
   addBufs(near, B);
   for (const m of near.children) if ([M.conc, M.mulch, M.paver, M.gravel, M.glass, M.glassC, M.soffit, M.soffitW, M.sEntB, M.sEntA, M.sBrun, M.sAddl].includes(m.material)) m.castShadow = false;
   const props = new Group(); props.name = 'vet_hospital_props';
   props.add(...inst(PROTO, MATS, PROTO.lamp, lamps), ...inst(PROTO, MATS, PROTO.bench, benches));
-  const trees = buildWalkTrees({ props: TREES.map(([a, b, sp]) => { const q = L(a, b); return { x: q.x, z: q.z, y: q.y, sp, scale: sp === 'linden' ? 0.55 : 0.85 + R() * 0.3 }; }) });
+  const trees = buildWalkTrees({ props: TREES.map(([a, b, sp, s]) => { const q = L(a, b), d = sp === 'linden' ? 0.55 : 0.85 + R() * 0.3; return { x: q.x, z: q.z, y: q.y, sp, scale: s ?? d }; }) });
   props.add(trees); near.add(props);
   for (const q of [...lamps, ...TREES.map(([a, b]) => L(a, b))]) solids.push({ poly: [[q.x - 0.25, q.z - 0.25], [q.x + 0.25, q.z - 0.25], [q.x + 0.25, q.z + 0.25], [q.x - 0.25, q.z + 0.25]], baseY: q.y - 0.5, topY: q.y + 3 });
 

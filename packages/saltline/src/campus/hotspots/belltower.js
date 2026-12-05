@@ -602,7 +602,21 @@ export async function build(G, zone) {
   // round 1-6 (texture: reference/hifi/belltower/make-pavers.py). A N-S planting strip on the west with clipped hedges and
   // pink begonias (Street View night frames).
   const circ = (r, n = 64) => Array.from({ length: n }, (_, i) => { const a = (i / n) * Math.PI * 2; return [C[0] + Math.cos(a) * r, C[1] + Math.sin(a) * r]; });
-  const PS = 6.5; fillPoly(B.pavers, [[-PS, -PS], [PS, -PS], [PS, PS], [-PS, PS]].map(([u, v]) => { const w = W(u, 0, v); return [w[0], w[2]]; }), 0.03, 1 / 2.4);
+  // Round 8 (3 Dec, coordinator): the brick paving is a round plaza (r 7.8 m) that takes in the four lamps and benches,
+  // flat on the west where it meets the planting strip, edged by a flush limestone band. noGrass keeps the walk-mode tufts
+  // off it (they grew through the old square).
+  const PR = 7.8, PX = -6.3, PN = 72;
+  const plazaPoly = Array.from({ length: PN }, (_, i) => { const a = (i / PN) * Math.PI * 2; return [Math.max(PX, C[0] + Math.cos(a) * PR), C[1] + Math.sin(a) * PR]; });
+  fillPoly(B.pavers, plazaPoly, 0.03, 1 / 2.4);
+  for (let i = 0; i < PN; i++) { // limestone edge band on the arc (not along the flat west chord)
+    const a0 = (i / PN) * Math.PI * 2, a1 = ((i + 1) / PN) * Math.PI * 2;
+    const P = (a, r) => [C[0] + Math.cos(a) * r, 0.034, C[1] + Math.sin(a) * r];
+    if (P(a0, PR)[0] < PX + 0.05 || P(a1, PR)[0] < PX + 0.05) continue;
+    B.stone.q(P(a0, PR - 0.3), P(a1, PR - 0.3), P(a1, PR), P(a0, PR), 1 / 2.4, 1 / 2.4);
+  }
+  const noGrass = [plazaPoly];
+  // clear: the world's path layer drew a concrete ring walk (OSM footway) over the brick; it now stops at the plaza edge
+  const clear = [circ(PR + 0.4, 48)];
   const hedgeM = std({ map: hedgeTexture(), roughness: 0.95 }), bedM = std({ map: bedTexture(), roughness: 0.95 });
   B.hedge = new Buf(hedgeM); B.bed = new Buf(bedM);
   const wbox = (b, x0, z0, x1, z1, y0, y1, sc = 1) => { // axis-aligned box (campus frame), sides + top
@@ -621,7 +635,8 @@ export async function build(G, zone) {
       wbox(B.hedge, -10.05, za + 0.1, -9.05, zb - 0.1, 0.68, 0.8, 1 / 1.5);
     }
     wbox(B.bed, -8.9, z0 + 0.2, -6.6, z1 - 0.2, 0.15, 0.3, 1 / 1.2);
-    site.push([[-10.4, z0], [-6.4, z0], [-6.4, z1], [-10.4, z1]]);
+    // collider = the clipped hedge only (0.8 m); the 0.15 m curb and 0.3 m bed are steps (round 8: was a module-height prism)
+    site.push({ poly: [[-10.15, z0 + 0.2], [-8.95, z0 + 0.2], [-8.95, z1 - 0.2], [-10.15, z1 - 0.2]], baseY: 0, topY: 0.8 });
   }
   // (round 5: the tall dark square post by the NW corner was removed. The coordinator review found nothing like it in the plaza.)
   // bronze time-capsule plaque in the paving under the tower (dedicated 14 Oct 1995; "time capsule below to be opened in 2095")
@@ -657,7 +672,7 @@ export async function build(G, zone) {
       const fin2 = new CylinderGeometry(0.0, 0.05, 0.25, 6); fin2.translate(x, 4.28, z); lampG.push(fin2.toNonIndexed());
       const base2 = new CylinderGeometry(0.17, 0.12, 0.1, 8); base2.translate(x, 3.45, z); lampG.push(base2.toNonIndexed());
       const gl = new CylinderGeometry(0.2, 0.13, 0.5, 8); gl.translate(x, 3.72, z); const glm = gl.toNonIndexed(); glm.userData.glass = true; lampG.push(glm);
-      solids.push(circ(0.25, 8).map(([px, pz]) => [px - C[0] + x, pz - C[1] + z]));
+      solids.push({ poly: circ(0.25, 8).map(([px, pz]) => [px - C[0] + x, pz - C[1] + z]), baseY: 0, topY: 4.3 });
     }
     // benches: plain Indiana-limestone blocks, tangent to the plaza ring, between the lamps
     for (let i = 0; i < 4; i++) {
@@ -666,7 +681,7 @@ export async function build(G, zone) {
       const pts = [[-L, -Dp], [L, -Dp], [L, Dp], [-L, Dp]].map(([l, d]) => [cx + tx * l + nx * d, cz + tz * l + nz * d]);
       for (let j = 0; j < 4; j++) { const [x0, z0] = pts[j], [x1, z1] = pts[(j + 1) % 4]; B.stone.q([x0, 0, z0], [x1, 0, z1], [x1, hh, z1], [x0, hh, z0]); }
       B.stone.q([pts[0][0], hh, pts[0][1]], [pts[3][0], hh, pts[3][1]], [pts[2][0], hh, pts[2][1]], [pts[1][0], hh, pts[1][1]]);
-      solids.push(pts);
+      solids.push({ poly: pts, baseY: 0, topY: hh }); // round 8: explicit top (the audit found these 45 m tall)
     }
   }
   const lampMesh = new Mesh(mergeGeometries(lampG.filter((g) => !g.userData.glass).map((g) => { g.deleteAttribute('uv'); return g; })), M.black);
@@ -741,12 +756,14 @@ export async function build(G, zone) {
   // the OSM ring (5.4 m square) — the loader drops the OSM massing block it covers
   const footprint = sq(PLAN.side / 2);
   // keep the generated nav open through both diagonals of the arcade
-  const navOpen = [Wd(0, 0, -1), Wd(-1, 0, 0)].map(([dx, , dz]) => [C[0] - dx * 5, C[1] - dz * 5, C[0] + dx * 5, C[1] + dz * 5, 1.4]);
+  // round 8: 3 m wide (a 4-connected lane on the 2 m nav grid at this 49 deg angle) and 12 m each way, past the lamp and
+  // bench margins; the old 1.4 m x 5 m lanes left the base between the piers closed on the bots' map
+  const navOpen = [Wd(0, 0, -1), Wd(-1, 0, 0)].map(([dx, , dz]) => [C[0] - dx * 12, C[1] - dz * 12, C[0] + dx * 12, C[1] + dz * 12, 3.0]);
   const tris = Object.values(B).reduce((s, b) => s + b.tris, 0) + bellMesh.geometry.attributes.position.count / 3 + finMesh.geometry.index.count / 3 + lampMesh.geometry.attributes.position.count / 3 + glassMesh.geometry.attributes.position.count / 3 + hands.geometry.attributes.position.count / 3;
   const trisFar = Object.values(F).reduce((s, b) => s + b.tris, 0);
   near3.add(hands);
   return {
-    id: 'belltower', group, solids, footprints: [footprint], replaces: ['way/301837711'], lights: [downlight], navOpen,
+    id: 'belltower', group, solids, footprints: [footprint], replaces: ['way/301837711'], lights: [downlight], navOpen, noGrass, clear,
     stats: { tris: Math.round(tris), trisFar, drawsNear: near3.children.length, drawsFar: far3.children.length },
     update() { updateHands(); },
   };

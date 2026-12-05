@@ -15,6 +15,7 @@
 //   Forecourt: paver walk, limestone dwarf walls + hedges, four piers with lattice domes, begonia strips, crabapples.
 import { BoxGeometry, Color, Group, Mesh, MeshBasicMaterial } from 'three';
 import { buildWalkTrees } from '../env/trees.js';
+import { walkTreeSolids } from './lib/alt-academic-core-conifer.js';
 import { fillPoly, std, tex } from './lib/common.js';
 import { Kit, T, pbr, flat, glassMat, parallaxGlass, wallEdges, lodRoot, cv, ctex, hasDOM, strokeText3D, faceZ, slantBar } from './lib/g3-southwest-kit.js';
 import { column, dentilsX, dentilsZ, pediment, railing, handrail, domePier, lathe } from './lib/alt-academic-core-classical.js';
@@ -449,7 +450,8 @@ export async function build(G, zone) {
   near.visible = !forceFar; far.visible = forceFar;
   // trees: the crabapples on the front lawn (OSM natural=tree), planted in world coords
   const TREES = [[-19.34, -38.13], [-12.48, -34.66], [11.2, -34.92], [17.71, -39.14], [-32.58, -15.52], [-21.92, -20.98], [-9.86, -20.08], [11.81, -19.35], [22.03, -20.24], [29.06, -30.19], [35.27, -30.6]];
-  const trees = buildWalkTrees({ trees: TREES.map(([x, z], i) => { const [X, Z] = W(x, z); return { x: X, z: Z, sp: 'pear', scale: 0.85 + (i % 3) * 0.08 }; }),
+  const walkPts = TREES.map(([x, z], i) => { const [X, Z] = W(x, z); return { x: X, z: Z, sp: 'pear', scale: 0.85 + (i % 3) * 0.08 }; });
+  const trees = buildWalkTrees({ trees: walkPts,
     // purple-leaf crabapples (photo 04): broader crowns, dark wine/bronze-green foliage
     species: { pear: { crown: [3.3, 3.5, 3.3], cy: 4.6, pal: { autumn: ['#5c2a2e', '#74363a', '#4e3a2a', '#6a4a32'], summer: ['#5a2e34', '#4a4430', '#3e4a2c'], spring: ['#c88aa0', '#e0b8c4'], winter: ['#5a4a42'] } } } });
   trees.name = 'trees';
@@ -480,9 +482,11 @@ export async function build(G, zone) {
 
   const stats = { tris: near.userData.tris + always.userData.tris, draws: near.userData.draws + always.userData.draws, trisFar: far.userData.tris + always.userData.tris, drawsFar: far.userData.draws + always.userData.draws };
   void G;
+  solids.push(...walkTreeSolids(walkPts)); // trunk colliders appended
   return {
     id: ID, group, solids, clear, replaces: [OSM], footprints: [ringW], floor,
     view: { x: W(0, -34)[0], z: W(0, -34)[1] }, stats,
+    noGrass: [WALK, FORE].map((p) => p.map(([x, z]) => W(x, z))), // paving: no grass tufts
   };
 }
 

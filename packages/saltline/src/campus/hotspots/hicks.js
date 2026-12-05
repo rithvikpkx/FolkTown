@@ -18,6 +18,9 @@ import {
   Kit, Buf, T, flat, parallaxGlass, lodRoot, cv, ctex, hasDOM, shrubCluster, offsetRing, fillPoly, inPoly,
 } from './lib/g3-southwest-kit.js';
 import { buildWalkTrees } from '../env/trees.js';
+import { coniferSolids, conifers, walkTreeSolids } from './lib/alt-academic-core-conifer.js';
+import { liftMaterial } from './lib/alt-academic-core-leaflift.js';
+import { walkNoGrass } from './lib/alt-academic-core-nograss.js';
 
 const ID = 'hicks', C = [119, 312], FAR = 250;
 const rect = (x0, z0, x1, z1) => [[x0, z0], [x1, z0], [x1, z1], [x0, z1]];
@@ -98,7 +101,7 @@ function farAtlas() { // 4 rows (S, E, N, W): u 0..L x y 0..COP of each face
   const c = cv(1024, 1024), g = c.getContext('2d'), r = rnd(5);
   FACES.forEach((f, row) => {
     const sx = 1024 / f.L, sy = 256 / COP, X = (u) => u * sx, Y = (y) => row * 256 + (COP - y) * sy;
-    g.fillStyle = '#563c36'; g.fillRect(0, row * 256, 1024, 256);
+    g.fillStyle = '#6c4c44'; g.fillRect(0, row * 256, 1024, 256);
     for (let i = 0; i < 1600; i++) { g.fillStyle = r() < 0.5 ? 'rgba(30,18,20,0.18)' : 'rgba(120,80,70,0.16)'; g.fillRect(r() * 1024, row * 256 + r() * 256, 6, 2); }
     g.fillStyle = '#aaa398'; g.fillRect(0, Y(COP), 1024, (COP - H) * sy + 1);
     g.fillStyle = '#4a332e'; g.fillRect(X(f.op[0]), Y(YO + SH), X(f.op[1]) - X(f.op[0]), SH * sy);
@@ -130,6 +133,9 @@ function mats() {
   brick.normalScale.set(0.9, 0.9); rep(brick, 1 / BR);
   const soldier = new (flat(0xffffff).constructor)({ side: DoubleSide, map: T('hifi/hicks/soldier-col.jpg'), roughness: 0.92, color: new Color(0xf2ece8), polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 });
   rep(soldier, 1 / BR, 1 / SH);
+  // the pavilion is mostly seen on its shaded faces: lift the indirect light so the brick reads mid purple-brown, not near-black
+  brick.color.set(0xffdcc6); soldier.color.set(0xffdcc6); // warm toward the photos' brown-red
+  liftMaterial(brick, { gain: 2.0, through: 0 }); liftMaterial(soldier, { gain: 2.0, through: 0 });
   const off = { polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 };
   const canvasMat = (fn, o = {}) => { const m = flat(o.color ?? 0xffffff, { roughness: o.r ?? 0.95, extra: o.extra }); if (hasDOM) m.map = fn(); return m; };
   const ivy = canvasMat(ivyTex, { extra: off }); if (ivy.map) ivy.map.repeat.set(1 / 2.5, 1 / 2.5);
@@ -143,11 +149,11 @@ function mats() {
     coping: flat(0xaaa396, { roughness: 0.5, metalness: 0.35 }),
     roof: flat(0xdcdbd4, { roughness: 0.9 }),
     mech: flat(0xbdbcb6, { roughness: 0.6, metalness: 0.3 }),
-    soffit: flat(0xd2ccc0, { roughness: 0.85 }),
+    soffit: liftMaterial(flat(0xe2ddd2, { roughness: 0.85 }), { gain: 2.0, through: 0 }),
     wglass: parallaxGlass({ color: 0x4c5864, room: [4.0, 2.6, 6.0], lit: 0.3, blinds: 0.15, fresnel: 2.0, seed: 81, name: 'hk_win' }),
-    dglass: parallaxGlass({ color: 0x323b44, room: [6.0, 3.0, 9.0], lit: 0.65, strength: 1.1, blinds: 0, fresnel: 1.4, seed: 82, name: 'hk_door' }),
+    dglass: parallaxGlass({ color: 0x4a5866, room: [6.0, 3.0, 9.0], lit: 0.95, strength: 1.2, blinds: 0, fresnel: 1.4, seed: 82, name: 'hk_door' }),
     gglass: parallaxGlass({ color: 0x3e4a56, room: [5.0, 3.3, 9.0], lit: 0.6, strength: 1.05, blinds: 0.1, fresnel: 1.6, seed: 83, name: 'hk_well' }),
-    frame: flat(0x3a2e25, { roughness: 0.45, metalness: 0.4 }),
+    frame: liftMaterial(flat(0x5c4836, { roughness: 0.45, metalness: 0.35 }), { gain: 1.8, through: 0 }), // bronze storefront, legible in the shaded recess
     light: flat(0xfff5dc, { extra: { emissive: 0xffecc4, emissiveIntensity: 1.6 } }),
     conc: tx('hifi/hicks/conc.jpg', 0.25, { color: 0xf4f2ee }),
     grass: tx('hifi/hicks/grass.jpg', 0.2, { r: 1 }),
@@ -160,7 +166,7 @@ function mats() {
     ograss: flat(0x9a9a5c, { roughness: 0.95 }),
     flower: flat(0xd97a2b, { roughness: 0.9 }),
     rock: flat(0x8f877b, { roughness: 0.9 }),
-    rail: flat(0x4a3426, { roughness: 0.55, metalness: 0.35 }),
+    rail: flat(0x7a5a44, { roughness: 0.6, metalness: 0.15 }), // photo: weathered mid-brown pipe rail, not near-black
     lampPole: flat(0x151618, { roughness: 0.5, metalness: 0.5 }),
     lampGlass: flat(0xfff2d6, { roughness: 0.3, extra: { emissive: 0xffdf9e, emissiveIntensity: 0.9 } }),
     bin: flat(0x3a3a38, { roughness: 0.6, metalness: 0.2 }),
@@ -453,16 +459,19 @@ export async function build(G = {}, zone) {
   const group = new Group(); group.name = ID; group.add(root);
   const gradeTrees = [[138.5, 321.2, 'maple', 0.8], [90.5, 325.5, 'oak', 0.9], [100.5, 326, 'linden', 0.8], [140, 337, 'pear', 0.6], [133, 339, 'linden', 0.7], [78, 312, 'oak', 0.8], [82, 300.5, 'maple', 0.7], [115.4, 340.2, 'pear', 0.55], [144.5, 330, 'maple', 0.75], [76, 316.5, 'oak', 0.85], [71.5, 304.5, 'linden', 0.8], [146.5, 318.5, 'maple', 0.7]];
   const wellTrees = [[111.0, 335.0, 'spruce', 0.9, YF + 0.5], [104.6, 338.6, 'maple', 0.65, YF + 0.5], [125.6, 338.4, 'linden', 0.65, YF + 0.5], [93.5, 339.6, 'pear', 0.6, YF + 0.28], [80, 339.4, 'pear', 0.55, YF + 0.28], [86.5, 333.4, 'pear', 0.45, YT]];
-  const trees = buildWalkTrees({
-    trees: [...gradeTrees.map(([x, z, sp, scale]) => ({ x, z, y: 0, sp, scale })), ...wellTrees.map(([x, z, sp, scale, y]) => ({ x, z, y, sp, scale }))],
-  });
+  const walkPts = [...gradeTrees.map(([x, z, sp, scale]) => ({ x, z, y: 0, sp, scale })), ...wellTrees.filter((t) => t[2] !== 'spruce').map(([x, z, sp, scale, y]) => ({ x, z, y, sp, scale }))];
+  const firPts = wellTrees.filter((t) => t[2] === 'spruce').map(([x, z, , s, y]) => ({ x, z, y, h: 13.5 * s, r: 2.7 * s }));
+  const trees = buildWalkTrees({ trees: walkPts });
   group.add(trees);
+  // the well spruce is a stacked-cone conifer (the shared walk-tree spruce reads as a flat teal cutout)
+  const firs = conifers(firPts); firs.traverse((o) => { if (o.isMesh) o.renderOrder = -2; });
+  group.add(firs);
   // trees are drawn with the garden (before the lid) so the sunken trunks and lower crowns are not cut at grade
   const pump = new Mesh(new BoxGeometry(0.01, 0.01, 0.01), new MeshBasicMaterial({ colorWrite: false, depthWrite: false })); pump.frustumCulled = false; pump.position.set(C[0], 0, C[1]);
   pump.onBeforeRender = (r, sc, camera) => { if (camera.isPerspectiveCamera) trees.update?.(camera); trees.traverse((o) => { if (o.isMesh) o.renderOrder = -2; }); };
   group.add(pump);
   const stats = {
-    tris: near.userData.tris + wellG.userData.tris + always.userData.tris + lidB.tris, draws: near.userData.draws + wellG.userData.draws + always.userData.draws + 1,
+    tris: near.userData.tris + wellG.userData.tris + always.userData.tris + lidB.tris + firs.userData.tris, draws: near.userData.draws + wellG.userData.draws + always.userData.draws + 3,
     trisFar: far.userData.tris + always.userData.tris, drawsFar: far.userData.draws + always.userData.draws, trees: gradeTrees.length + wellTrees.length,
   };
   group.userData.stats = stats;
@@ -472,7 +481,9 @@ export async function build(G = {}, zone) {
     footprints: [FP],
     clear: [CLEAR],
     group,
-    solids: solids(),
+    solids: [...solids(), ...walkTreeSolids(walkPts), ...coniferSolids(firPts)], // trunk colliders appended
+    // paving: no grass tufts; R7 adds the sunken garden and east well outlines (+ parapets): grade-level tufts floated over the hole
+    noGrass: [...PAVED, ...walkNoGrass(WALKS.flatMap(([w, pts]) => clipPath(pts, [69.5, 293.2, 147.5, 344.3]).map((p) => [w, p]))), offsetRing(GP, 0.45), offsetRing(SWL, 0.45), rect(73, 328.4, 129.5, 330.7), rect(70.5, 342.45, 109.5, 344.05), rect(121.3, 342.45, 141.0, 344.05)],
     view: { x: 119.3, z: 323.2, yaw: 0 },
     stats,
     groundHoles: [GP, SWL],

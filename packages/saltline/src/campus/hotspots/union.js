@@ -34,9 +34,10 @@ const BAYS = [
   { id: 'front-low', x0: 201.2, z0: 297, x1: 226.5, z1: 301.6, h: 3.6, omit: [0, -1], rows: 'porch', walls: 'stone', balustrade: true }, // photo 07: limestone porch, glazed doors, balustrade
   { id: 'front-high', x0: 226.5, z0: 297, x1: 243.8, z1: 301.6, h: 7.6, omit: [0, -1], rows: 'tallArch', stoneBase: 1.55 },
   { id: 'tower', x0: 243.8, z0: 286, x1: 258, z1: 301.5, h: 21.5, omit: null, style: 'tower' },
-  { id: 'se-bay-2', x0: 273.7, z0: 296.5, x1: 283.4, z1: 301.4, h: 4.6, omit: [0, -1] },
 ];
-const TOWER = { x0: 243.8, z0: 286, x1: 258, z1: 301.5, yt: 21.5 }, TBELTS = [16.25, 17.45, 18.65, 19.85];
+// alt/dorms-north round 3: OSM's se-bay-2 bump (x 273.7..283.4) is dropped; from the lawn its shadowed west face read as a stray black slab by the terrace umbrellas (owner review)
+const FPS = FP.slice(0, FP.findIndex((p) => p[0] === 258.2 && p[1] === 296.5)).concat([[258.2, 297.0], [283.4, 297.0], [283.4, 298.3]]); // solid / floor outline without the bump
+const TOWER = { x0: 243.8, z0: 286, x1: 258, z1: 301.5, yt: 21.5 }, TBELTS = [16.25, 17.45, 18.65, 19.85], PBELTS = [14.45, 15.65, 16.85, 18.05, 19.25];
 // porte-cochere (photos 05 / 06, coordinator critique round 2): a projecting gabled brick mass over the north-south drive, four chunky 1.25 m brick piers (min corners), its east
 //   gable face out at the Grant St walk (x 308.4) behind the low planter wall; opening 3.75 m, limestone frieze 3.75..4.95 (THE UNION CLUB carved on the east and south faces),
 //   stone band 5.55, eave 6.75, gable band 8.3, apex 10.3 (photo 05 scaled by the ~9 m face)
@@ -106,8 +107,12 @@ function materials() {
   const brick = std({ color: 0x6e4a3e, roughness: 0.93, vertexColors: true }), stone = std({ color: 0xb4ad9f, roughness: 0.82 });
   // alt/dorms-north (coordinator critiques, photos 01/05): the baked brick (mean 129,79,67) first read too bright red; the round-1 fix overshot to grey-brown. The real
   //   Union brick is a warm red-orange-brown tapestry with light limestone trim, so the map keeps most of its red and loses a little blue; the stone is a light grey-buff
-  load(brick, 'brick-pmu.jpg', 0x6e4a3e, BASE, [1.08, 0.98, 0.8]); load(stone, 'limestone-buff.jpg', 0xb4ad9f, BASE, [0.66, 0.7, 0.88]); // tools/g2-union-bake.py: dark brown-red brick, grey mortar; smooth buff limestone
-  const far = std({ map: farTexture(), roughness: 0.9 }); load(far, 'north-wing.jpg', 0xffffff); // far LOD: the measured, rectified north wing
+  //   Owner review (3 Dec): warm red-orange and about 20% lighter on screen; in-game the round-2 wall read (123, 91, 83) at noon, so red is lifted most and blue trimmed
+  //   Coordinator (4 Dec): too orange and saturated beside the photo; pulled to a darker brown-red, about #8a4a3a in sun (round 7 sunlit tower read (183, 115, 88))
+  //   Round 9 (coordinator: still orange at close range): the map itself is already brown-red (units ~138,70,54, grey mortar); the per-channel tint was dyeing the mortar
+  //   orange so the wall read as one flat orange. A near-neutral warm lift keeps the mortar light grey and lets the texture carry the hue
+  load(brick, 'brick-pmu.jpg', 0x6e4a3e, BASE, [1.3, 1.08, 1.02]); load(stone, 'limestone-buff.jpg', 0xb4ad9f, BASE, [0.66, 0.7, 0.88]); // tools/g2-union-bake.py: dark brown-red brick, grey mortar; smooth buff limestone
+  const far = std({ map: farTexture(), roughness: 0.9 }); load(far, 'north-wing.jpg', 0xffffff, BASE, [1.0, 0.93, 0.9]); /* follows the near brick (round 9) */ // far LOD: the measured, rectified north wing
   const hedge = std({ color: 0x5f8a45, roughness: 0.95 }); load(hedge, 'leaves-albedo.jpg', 0x6f9a50, import.meta.env.BASE_URL + 'campus/walk/');
   return {
     brick, stone, far, hedge, slate: std({ map: slateTexture(), roughness: 0.7 }), slatec: std({ map: slateTexture(), color: 0xc8ccd2, roughness: 0.7 }),
@@ -215,6 +220,9 @@ export async function build(G, zone) {
     south: (L, b, t) => [pitchRow(L, 4.6, 1.9, b + 0.35, b + 1.2, { cols: 2, rows: 1 }), pitchRow(L, 4.6, 2.4, b + 2.1, b + 5.7, { cols: 3, rows: 3, arch: true }), pitchRow(L, 4.6, 1.9, b + 6.3, b + 7.6, { cols: 2, rows: 2 })],
     // front-high bay west of the tower (photo 01 left, wc): basement pairs, then tall round-arched 3-light windows to 6.9 m
     tallArch: (L, b, t) => [pitchRow(L, 4.3, 1.9, b + 0.35, b + 1.2, { cols: 2, rows: 1 }), pitchRow(L, 4.3, 2.5, b + 1.95, b + 6.9, { cols: 3, rows: 4, arch: true })],
+    // alt/dorms-north round 9, photo 07 (wing west of the tower, behind the porch): 3-light rectangular windows at ground level, a stone sill course, then round-arched
+    //   3-light windows standing just above the porch balustrade (the old tall gridded hall windows came from the north wing)
+    westFront: (L, b, t) => [pitchRow(L, 4.6, 2.2, b + 1.0, b + 3.0, { cols: 3, rows: 2 }), pitchRow(L, 4.6, 2.4, b + 4.6, b + 7.5, { cols: 3, rows: 3, arch: true })],
     punched: (L, b, t) => [pitchRow(L, 3.6, 1.5, b + 1.0, b + 3.4, { cols: 2, rows: 3 }), pitchRow(L, 3.6, 1.5, b + 5.3, b + 7.5, { cols: 2, rows: 3 })],
     arcade: (L, b, t) => [pitchRow(L, 3.6, 1.5, b + 1.2, b + 4.4, { cols: 2, rows: 3, arch: true }), pitchRow(L, 3.6, 1.5, b + 5.4, b + 7.6, { cols: 2, rows: 3 })],
     pavilion: (L, b, t) => [pitchRow(L, 3.2, 1.2, b + 1.1, Math.min(b + 2.9, t - 0.9), { cols: 2, rows: 2 })],
@@ -263,7 +271,7 @@ export async function build(G, zone) {
   });
   capHoles(FL, Ri, [ring([COURT.x0, COURT.z0, COURT.x1, COURT.z0, COURT.x1, COURT.z1, COURT.x0, COURT.z1])], RIDGE); // plateau, open over the courtyard
   { const pr = RIDGE + 0.45; for (let i = 0; i < Ri.length; i++) { const j = (i + 1) % Ri.length; CW.q([Ri[i][0], RIDGE, Ri[i][1]], [Ri[i][0], pr, Ri[i][1]], [Ri[j][0], pr, Ri[j][1]], [Ri[j][0], RIDGE, Ri[j][1]], tint(), [[0, 0], [0, 0.4], [3, 0.4], [3, 0]]); } } // low parapet round the plateau
-  cap(FL, ring(FP.flat()), 0.02); cap(FL, ring(CLUB.flat()), 0.02); // floors of both footprints (closed underside)
+  cap(FL, ring(FPS.flat()), 0.02); cap(FL, ring(CLUB.flat()), 0.02); // floors of both footprints (closed underside)
 
   // ----- main-body walls -----
   R.forEach((a, i) => {
@@ -272,10 +280,9 @@ export async function build(G, zone) {
     const east = nx > 0.9 && a[0] > 290, hall = !east && L >= 20, style = hall ? 'hall' : 'east';
     const rear = hall && -dx / L < -0.9; // north-facing long face (photo 08)
     if (hall && -dx / L > 0.9 && a[0] > 258.5 && b[0] < 257.5) { // alt/dorms-north: south front, split at the tower; east of it the photo-01 rhythm (basement pairs, arches, squares)
-      const m = [258, a[1]], SE = [273.7, 283.4]; // se-bay-2 stands in front of u 13..23: drop the lower rows there
-      const southRows = (L2) => STYLES.south(L2, 0, EAVE).map((r, k) => (k < 2 ? { ...r, wins: r.wins.filter((w) => a[0] - w.u1 > SE[1] + 0.4 || a[0] - w.u0 < SE[0] - 0.4) } : r));
-      facade(a, m, 0, EAVE, { rows: southRows, belts: [1.55], stoneBase: 1.55, dormers: true, dormerPitch: 13.1 });
-      facade(m, b, 0, EAVE, { rows: STYLES.hall, belts: [6.6], dormers: true, dormerPitch: 13.1 });
+      const m = [258, a[1]];
+      facade(a, m, 0, EAVE, { rows: STYLES.south, belts: [1.55], stoneBase: 1.55, dormers: true, dormerPitch: 13.1 });
+      facade(m, b, 0, EAVE, { rows: STYLES.westFront, belts: [4.35], dormers: true, dormerPitch: 13.1 });
       coverage.push([`main edge ${i} south (split at the tower)`, L.toFixed(1)]); return;
     }
     facade(a, b, 0, EAVE, { rows: rear ? STYLES.hallRear : hall ? STYLES.hall : east ? EASTROWS : PAIRS, belts: rear ? [3.0] : hall ? [6.6] : [], dormers: true, dormerPitch: 13.1 });
@@ -361,7 +368,7 @@ export async function build(G, zone) {
   const group = new Group(); group.name = 'union'; group.add(root); group.userData.stats = { tris: Math.round(tris), trisFar: Math.round(trisFar), trisRoot: Math.round(trisRoot), farTotal: Math.round(trisRoot + trisFar), byBucket, coverage };
   if (typeof window !== 'undefined') window.__unionTris = group.userData.stats;
   const solids = [
-    FP.map((p) => [p[0], p[1]]), [[244.9, 301.5], [257.0, 301.5], [257.0, 307.2], [244.9, 307.2]], // PMU + entrance steps and lamp pedestals
+    FPS.map((p) => [p[0], p[1]]), [[244.9, 301.5], [257.0, 301.5], [257.0, 307.2], [244.9, 307.2]], // PMU + entrance steps and lamp pedestals
     CLUB.map((p) => [p[0], p[1]]),
     ...PIERS.map(([x, z]) => [[x - 0.05, z - 0.05], [x + PS + 0.05, z - 0.05], [x + PS + 0.05, z + PS + 0.05], [x - 0.05, z + PS + 0.05]]), // porte-cochere piers
     [[309.15, 250.9], [309.8, 250.9], [309.8, 264.1], [309.15, 264.1]], // Grant St planter wall
@@ -422,11 +429,33 @@ function featureBuilders(K) {
   }
   // face pieces between an arch and a horizontal line yTop (spandrel), at z = zf
   const spandrel = (B, pts, yTop, zf) => { for (let i = 0; i + 1 < pts.length; i++) { const [x0, y0] = pts[i], [x1, y1] = pts[i + 1]; if (Math.min(y0, y1) >= yTop) continue; B.q([x0, Math.min(y0, yTop), zf], [x1, Math.min(y1, yTop), zf], [x1, yTop, zf], [x0, yTop, zf]); } };
-  // a carved relief figure (robed, standing) on a south face: head, shoulders, tapering robe with folds, hands; all limestone
-  const figure = (x, y0, zf, h, s = 1) => {
-    box(CS, x - 0.26 * s, y0, zf, x + 0.26 * s, y0 + h * 0.62, zf + 0.16); box(CS, x - 0.2 * s, y0 + h * 0.62, zf, x + 0.2 * s, y0 + h * 0.82, zf + 0.2);
-    box(CS, x - 0.11 * s, y0 + h * 0.84, zf + 0.02, x + 0.11 * s, y0 + h, zf + 0.22); for (const k of [-0.15, 0, 0.15]) box(CS, x + k * s - 0.03, y0 + 0.05, zf + 0.16, x + k * s + 0.03, y0 + h * 0.55, zf + 0.2);
-    box(CS, x - 0.12 * s, y0 + h * 0.55, zf + 0.16, x + 0.12 * s, y0 + h * 0.63, zf + 0.26);
+  // a carved relief figure (standing) in half-round relief (photo 04): lathed half-sections (front half only; the back sits on the panel), so the head, shoulders,
+  //   waist and hem read as rounded forms in the low sun instead of stacked slabs. P(u, y, o) maps face coordinates (u along the face, o outward) to world;
+  //   kind 'm' (man: straight coat, arms down, near arm across to his partner) or 'w' (woman: fitted bodice, flared skirt); dir = side the partner stands on
+  const lathe = (B, P, cu, rings, N = 7) => { // rings: [y, half-width, depth] bottom to top
+    for (let r = 0; r + 1 < rings.length; r++) {
+      const [y0, w0, d0] = rings[r], [y1, w1, d1] = rings[r + 1];
+      for (let i = 0; i < N; i++) {
+        const t0 = (i * Math.PI) / N, t1 = ((i + 1) * Math.PI) / N; // t1 is further toward -u
+        B.q(P(cu + w0 * Math.cos(t1), y0, d0 * Math.sin(t1)), P(cu + w0 * Math.cos(t0), y0, d0 * Math.sin(t0)), P(cu + w1 * Math.cos(t0), y1, d1 * Math.sin(t0)), P(cu + w1 * Math.cos(t1), y1, d1 * Math.sin(t1)));
+      }
+    }
+  };
+  const southP = (zf) => (u, y, o) => [u, y, zf + o];
+  const figure = (x, y0, zf, h, s = 1, kind = 'm', dir = 1, P = southP(zf)) => {
+    const H = (f) => y0 + h * f, W = (v) => v * s;
+    const body = kind === 'w'
+      ? [[0, 0.25, 0.1], [0.04, 0.26, 0.13], [0.25, 0.23, 0.15], [0.48, 0.17, 0.15], [0.56, 0.14, 0.13], [0.64, 0.16, 0.16], [0.7, 0.17, 0.17], [0.78, 0.2, 0.12], [0.8, 0.18, 0.1]]
+      : [[0, 0.21, 0.1], [0.04, 0.22, 0.13], [0.3, 0.2, 0.13], [0.52, 0.19, 0.14], [0.58, 0.2, 0.15], [0.7, 0.23, 0.16], [0.78, 0.25, 0.13], [0.8, 0.22, 0.1]];
+    lathe(CS, P, x, body.map(([f, w, d]) => [H(f), W(w), W(d)]));
+    lathe(CS, P, x, [[0.8, 0.06, 0.06], [0.84, 0.065, 0.07], [0.855, 0.105, 0.12], [0.9, 0.12, 0.14], [0.95, 0.11, 0.13], [0.985, 0.06, 0.09], [1.0, 0.02, 0.03]].map(([f, w, d]) => [H(f), W(w), W(d)])); // neck and head
+    if (kind === 'w') lathe(CS, P, x - dir * W(0.03), [[0.9, 0.11, 0.1], [0.95, 0.12, 0.12], [1.005, 0.08, 0.08], [1.02, 0.02, 0.02]].map(([f, w, d]) => [H(f), W(w), W(d)])); // hair swept back
+    for (const sd of [-1, 1]) { // arms: shoulder to hand; the man's arm toward his partner bends across at the waist
+      const across = kind === 'm' && sd === dir, ua = x + sd * W(0.25);
+      lathe(CS, P, ua, [[H(0.78), W(0.055), W(0.08)], [H(0.66), W(0.05), W(0.09)], [H(across ? 0.6 : 0.52), W(0.045), W(0.08)], [H(across ? 0.58 : 0.46), W(0.035), W(0.06)]], 5);
+      if (across) { const y = H(0.585); lathe(CS, (u, yy, o) => P(u, yy, o + W(0.1)), x + sd * W(0.32), [[y - W(0.04), W(0.2), W(0.04)], [y + W(0.04), W(0.2), W(0.05)]], 5); } // forearm and joined hands
+    }
+    for (const k of kind === 'w' ? [-0.12, 0, 0.12] : [-0.07, 0.07]) lathe(CS, P, x + W(k), [[H(0.03), W(0.03), W(0.15)], [H(kind === 'w' ? 0.45 : 0.5), W(0.025), W(0.14)]], 4); // drapery folds / coat edge
   };
   return {
     tower() { // brick tower 14.2 x 15.5 m, flat top 21.5 m. Top third (photo 02 + tower-top crop, coordinator critique): thin limestone bands, an ornate band of carved vertical strips
@@ -440,7 +469,7 @@ function featureBuilders(K) {
       };
       for (const [px, pz, sx, sz] of [[x0, z0, -1, -1], [x1, z0, 1, -1], [x1, z1, 1, 1], [x0, z1, -1, 1]]) { // stepped corner piers: thin bands, flat cap, carved plaque + paired strips on both outer faces
         bx(CW, px + sx * 0.3, 12.6, pz + sz * 0.3, px - sx * 1.3, yt + 0.45, pz - sz * 1.3); bx(CS, px + sx * 0.42, 12.3, pz + sz * 0.42, px - sx * 1.42, 12.6, pz - sz * 1.42);
-        for (const by of TBELTS) bx(CS, px + sx * 0.38, by - 0.13, pz + sz * 0.38, px - sx * 1.38, by + 0.13, pz - sz * 1.38);
+        for (const by of PBELTS) bx(CS, px + sx * 0.38, by - 0.09, pz + sz * 0.38, px - sx * 1.38, by + 0.09, pz - sz * 1.38); // staggered against the wall bands (DD02)
         bx(CS, px + sx * 0.42, yt + 0.45, pz + sz * 0.42, px - sx * 1.42, yt + 0.65, pz - sz * 1.42);
         // the two outer faces of this pier in face coordinates: origin at the pier's outer corner, u along the face into the pier, o outward
         for (const [ax, az, dx, dz, nx, nz] of [[px + sx * 0.3, pz + sz * 0.3, 0, -sz, sx, 0], [px + sx * 0.3, pz + sz * 0.3, -sx, 0, 0, sz]]) {
@@ -455,7 +484,14 @@ function featureBuilders(K) {
       for (const [a, d, n, L, front] of faces) {
         const fb = (B, u0, u1, y0, y1, o0, o1) => bx(B, a[0] + d[0] * u0 + n[0] * o0, y0, a[1] + d[1] * u0 + n[1] * o0, a[0] + d[0] * u1 + n[0] * o1, y1, a[1] + d[1] * u1 + n[1] * o1);
         const south = front && a[1] === z1, c = L / 2;
-        for (const by of TBELTS) fb(CS, -0.02, L + 0.02, by - 0.13, by + 0.13, 0, 0.1); // thin limestone bands
+        for (const by of TBELTS) fb(CS, -0.02, L + 0.02, by - 0.09, by + 0.09, 0, 0.1); // thin limestone bands
+        // round 7 (DD02 tower photo): thinner, close-set bands; intermediates between the main ones, and two more below them that stop at the big window's hood on the south face
+        for (const by of TBELTS) if (by + 0.6 < yt - 0.4) fb(CS, -0.02, L + 0.02, by + 0.6 - 0.065, by + 0.6 + 0.065, 0, 0.07);
+        for (const by of [14.75, 15.35]) {
+          if (!south) { fb(CS, -0.02, L + 0.02, by - 0.065, by + 0.065, 0, 0.07); continue; }
+          const hw = 2.4 * Math.sqrt(Math.max(0, 1 - Math.pow((by + 0.065 - 13.9) / 2.2, 2))) + 0.04;
+          fb(CS, -0.02, c - hw, by - 0.065, by + 0.065, 0, 0.07); fb(CS, c + hw, L + 0.02, by - 0.065, by + 0.065, 0, 0.07);
+        }
         const ns = Math.round((L - 3.8) / 2.2), st = (L - 3.8) / ns;
         for (let k = 0; k <= ns; k++) {
           const u = 1.9 + k * st; if (front && Math.abs(u - c) < 1.2) continue; // the gablet panel takes the centre
@@ -482,12 +518,17 @@ function featureBuilders(K) {
       const arc = (w, rise) => Array.from({ length: N + 1 }, (_, i) => { const t = Math.PI - (i * Math.PI) / N; return [xc + w * Math.cos(t), ySp + rise * Math.sin(t)]; });
       const fbar = (B, x0, y0, x1, y1, z, w) => { const L = Math.hypot(x1 - x0, y1 - y0) || 1, nx = (-(y1 - y0) / L) * w * 0.5, ny = ((x1 - x0) / L) * w * 0.5; B.q([x0 - nx, y0 - ny, z], [x1 - nx, y1 - ny, z], [x1 + nx, y1 + ny, z], [x0 + nx, y0 + ny, z]); };
       const lancets = (xa, xb, cols, yTop, zb, h) => { const gw = (xb - xa) / cols; for (let c = 0; c < cols; c++) { const l = xa + c * gw, r = l + gw, m = (l + r) / 2, z = zb + 0.11, k = 0.2 * gw; tri(FR, [l, yTop - h, z], [l + k, yTop - h * 0.35, z], [l, yTop, z]); tri(FR, [l + k, yTop - h * 0.35, z], [m, yTop, z], [l, yTop, z]); tri(FR, [r, yTop - h, z], [r, yTop, z], [r - k, yTop - h * 0.35, z]); tri(FR, [r - k, yTop - h * 0.35, z], [r, yTop, z], [m, yTop, z]); } };
-      // piers: plinth, ledge, stepped cap, two robed figures each standing on the ledge at 8.0
+      // piers: plinth, ledge, stepped cap; above the ledge a sunk panel (raised margins) with a man and a woman in half-round relief on the front (photo 04),
+      //   and a single figure on each outer side face near the front
       for (const [a, b] of [[xL, pL], [pR, xR]]) {
         box(CS, a, 0, zT, b, 10.8, zR); box(CS, a - 0.08, 0, zR - 0.1, b + 0.08, 1.15, zR + 0.08);
         box(CS, a - 0.04, 7.85, zR - 0.05, b + 0.04, 8.0, zR + 0.1);
         box(CS, a + 0.04, 10.8, zR - 0.3, b - 0.04, 11.05, zR + 0.06); box(CS, a + 0.18, 11.05, zR - 0.6, b - 0.18, 11.25, zR - 0.25);
-        figure(a + (b - a) * 0.29, 8.0, zR, 2.55, 0.9); figure(a + (b - a) * 0.71, 8.0, zR, 2.5, 0.9);
+        box(CS, a, 8.0, zR, a + 0.1, 10.8, zR + 0.15); box(CS, b - 0.1, 8.0, zR, b, 10.8, zR + 0.15); box(CS, a, 10.5, zR, b, 10.8, zR + 0.15); box(CS, a + 0.1, 8.0, zR, b - 0.1, 8.06, zR + 0.15); // panel margins
+        figure(a + (b - a) * 0.29, 8.06, zR, 2.4, 1.02, 'm', 1); figure(a + (b - a) * 0.71, 8.06, zR, 2.32, 1.0, 'w', -1);
+        const west = a === xL, xs = west ? a : b, sg = west ? -1 : 1; // outer side face: o along sg * x, u chosen so (u, y, o) stays right-handed
+        const SP = (u, y, o) => [xs + sg * o, y, west ? u : -u];
+        figure(west ? zR - 0.55 : -(zR - 0.55), 8.06, 0, 2.36, 0.95, west ? 'w' : 'm', 0, SP); // dir 0: no partner, arms down
       }
       // door: wide round-headed arch (half-width 1.95, spring 3.45, crown 4.95) 0.9 m back, behind three stepped rings; the outer ring meets the piers (crown 5.4) with a roll moulding
       const RW = [2.4, 2.25, 2.1, 1.95], RR = [1.95, 1.8, 1.65, 1.5], RZ = [zP, zP - 0.18, zP - 0.36, zP - 0.54], outer = arc(RW[0], RR[0]), roll = arc(2.5, RR[0] + 0.12);
@@ -499,19 +540,20 @@ function featureBuilders(K) {
         for (const s of [-1, 1]) { const xo = xc + s * RW[j - 1], xi = xc + s * RW[j]; CS.q([xo, 1.0, za], [xo, 1.0, zb], [xo, ySp, zb], [xo, ySp, za]); fz(CS, Math.min(xo, xi), 1.0, Math.max(xo, xi), ySp, zb); }
         for (let i = 0; i < N; i++) { CS.q([A[i][0], A[i][1], za], [A[i + 1][0], A[i + 1][1], za], [A[i + 1][0], A[i + 1][1], zb], [A[i][0], A[i][1], zb]); CS.q([A[i][0], A[i][1], zb], [A[i + 1][0], A[i + 1][1], zb], [B[i + 1][0], B[i + 1][1], zb], [B[i][0], B[i][1], zb]); }
       }
-      const D = opening(xc - RW[3], xc + RW[3], 1.0, ySp, RR[3], 'ell', RZ[3], 0.36, 4, 1, { door: true, noSill: true }), zb = D.zb, dk = [0.2, 0.24, 0.27], LD = K.bk('lead', new MeshStandardMaterial({ color: 0x1b1a19, roughness: 0.45, metalness: 0.5 }));
+      const D = opening(xc - RW[3], xc + RW[3], 1.0, ySp, RR[3], 'ell', RZ[3], 0.36, 4, 1, { door: true, noSill: true }), zb = D.zb, dk = [0.11, 0.13, 0.15], LD = K.bk('lead', new MeshStandardMaterial({ color: 0x8f8b82, roughness: 0.5, metalness: 0.35 }));
       for (let i = 0; i < 4; i++) { // panelled leaves: raised lower and top panels, a small round-headed gridded light, bronze pulls
         const a = xc - RW[3] + i * 0.975, l0 = a + 0.2, l1 = a + 0.775, lc = (l0 + l1) / 2;
         box(DR, a + 0.02, 1.0, zb, a + 0.955, 3.35, zb + 0.06); box(DR, a + 0.13, 1.18, zb + 0.06, a + 0.845, 1.95, zb + 0.09); box(DR, a + 0.13, 3.12, zb + 0.06, a + 0.845, 3.26, zb + 0.09);
         box(DR, l0 - 0.05, 2.0, zb + 0.06, l1 + 0.05, 2.07, zb + 0.1); fz(GL, l0, 2.07, l1, 2.85, zb + 0.065, dk);
         for (let k = 0; k < 6; k++) { const t0 = Math.PI - (k * Math.PI) / 6, t1 = Math.PI - ((k + 1) * Math.PI) / 6; tri(GL, [lc + 0.2875 * Math.cos(t0), 2.85 + 0.17 * Math.sin(t0), zb + 0.065], [lc, 2.85, zb + 0.065], [lc + 0.2875 * Math.cos(t1), 2.85 + 0.17 * Math.sin(t1), zb + 0.065], dk); }
-        // small leaded lites (photo 03): a diamond lattice of lead cames over the light, clipped to its round-headed outline, and a lead border
-        { const yTop = (x) => 2.85 + 0.17 * Math.sqrt(Math.max(0, 1 - ((x - lc) / 0.2875) ** 2)), dxL = 0.115, m = 1.6, z = zb + 0.075;
-          for (const sg of [1, -1]) for (let k = -8; k <= 8; k++) { // lines y = 2.07 + sg * m * (x - x_k) clipped to l0..l1 and 2.07..yTop
-            const xk = lc + k * dxL, pts = []; for (let i = 0; i <= 12; i++) { const x = l0 + ((l1 - l0) * i) / 12, y = 2.07 + sg * m * (x - xk) + (sg < 0 ? 0 : 0); if (y >= 2.07 && y <= yTop(x)) pts.push([x, y]); }
-            for (let i = 0; i + 1 < pts.length; i++) fbar(LD, pts[i][0], pts[i][1], pts[i + 1][0], pts[i + 1][1], z, 0.014); }
-          fbar(LD, l0, 2.07, l0, 2.85, z, 0.03); fbar(LD, l1, 2.07, l1, 2.85, z, 0.03); fbar(LD, l0, 2.08, l1, 2.08, z, 0.03);
-          for (let i = 0; i < 8; i++) { const xa = l0 + ((l1 - l0) * i) / 8, xb = l0 + ((l1 - l0) * (i + 1)) / 8; fbar(LD, xa, yTop(xa), xb, yTop(xb), z, 0.03); } }
+        // leaded glass lites (photo 03, owner review 3 Dec): a grid of small leaded panes, 4 across and 5 high under the round head, in light weathered-lead cames that
+        //   read against the dark glass from the lawn, a second came following the head, and a raised moulding of the leaf's paint round the light
+        { const yTop = (x, k = 0) => 2.85 + (0.17 - k) * Math.sqrt(Math.max(0, 1 - ((x - lc) / (0.2875 - k)) ** 2)), z = zb + 0.075;
+          for (let c = 1; c < 4; c++) { const x = l0 + ((l1 - l0) * c) / 4; fbar(LD, x, 2.07, x, yTop(x) - 0.01, z, 0.022); }
+          for (let r = 1; r < 5; r++) { const y = 2.07 + (0.78 * r) / 5; fbar(LD, l0, y, l1, y, z, 0.022); }
+          for (let i = 0; i < 10; i++) { const xa = lc - 0.2 + (0.4 * i) / 10, xb = lc - 0.2 + (0.4 * (i + 1)) / 10; fbar(LD, xa, yTop(xa, 0.085) - 0.0, xb, yTop(xb, 0.085), z, 0.018); }
+          box(DR, l0 - 0.045, 2.03, zb + 0.06, l0, 2.85, zb + 0.105); box(DR, l1, 2.03, zb + 0.06, l1 + 0.045, 2.85, zb + 0.105); box(DR, l0 - 0.045, 2.03, zb + 0.06, l1 + 0.045, 2.07, zb + 0.105);
+          for (let i = 0; i < 10; i++) { const xa = l0 + ((l1 - l0) * i) / 10, xb = l0 + ((l1 - l0) * (i + 1)) / 10; fbar(DR, xa, yTop(xa) + 0.02, xb, yTop(xb) + 0.02, zb + 0.085, 0.045); } }
         box(ST, a + (i % 2 ? 0.08 : 0.83), 1.7, zb + 0.06, a + (i % 2 ? 0.13 : 0.88), 2.2, zb + 0.13);
       }
       box(CS, xc - RW[3], 3.35, zb, xc + RW[3], 3.45, zb + 0.12); // transom
@@ -556,6 +598,10 @@ function featureBuilders(K) {
       const zL1 = 306.7; box(S, 246.5, 0, 305.26, 255.4, 0.5, zL1); for (const z of [305.5, 306.42]) box(RB, 246.8, 0.5, z, 255.1, 0.506, z + 0.16); // landing at 0.5, red bands
       const lower = [[246.5, 255.4, 0.375], [244.6, 257.3, 0.25], [244.3, 257.6, 0.125]];
       for (let s = 0; s < 3; s++) { const [xa, xb, y] = lower[s], z0 = zL1 + s * TD; box(S, xa, 0, z0, xb, y, z0 + TD); if (s !== 1) box(RB, xa + 0.3, y, z0 + 0.2, xb - 0.3, y + 0.006, z0 + 0.34); }
+      // round 3: bullnose lips (0.035 m proud, 0.045 deep) on every tread edge so each riser throws a shadow line and the flight reads as 8 steps from the lawn
+      const nose = (xa, xb, y, z) => box(S, xa, y - 0.045, z, xb, y, z + 0.035);
+      for (let s = 0; s < 3; s++) nose(248.0, 253.9, 0.875 - s * 0.125, 304.0 + (s + 1) * TD);
+      nose(246.5, 255.4, 0.5, zL1); for (let s = 0; s < 3; s++) { const [xa, xb, y] = lower[s]; nose(xa, xb, y, zL1 + (s + 1) * TD); }
       for (const [a, b] of [[244.9, 246.5], [255.4, 257.0]]) { const p0 = 303.4, p1 = zL1 + TD; box(CS, a, 0, p0, b, 1.6, p1); box(CS, a - 0.06, 1.6, p0 - 0.06, b + 0.06, 1.75, p1 + 0.06); box(CS, a - 0.05, 0, p0 - 0.05, b + 0.05, 0.25, p1 + 0.05); box(CS, a - 0.03, 1.32, p0 - 0.03, b + 0.03, 1.4, p1 + 0.03); } // lamp pedestals
     },
     hedge() { // the PURDUE hedge (top-down orthophoto: capitals x 243..261, z 316.5..320.5), boxwood 0.85 m high, 3x5 cells of 0.8 m per letter
@@ -611,11 +657,14 @@ function featureBuilders(K) {
             shrubs.push(along ? [x0 + ua, c - hw, x0 + ub, c + hw, y0, h] : [c - hw, z0 + ua, c + hw, z0 + ub, y0, h]); } }
       };
       pave(201.2, 301.6, 246.4, 315.6); // SW terrace (red pavers, photo 07)
+      clear.push(rectP(244.2, 301.4, 257.7, 308.05)); // the entrance flight: no lawn tufts over the lower treads (the steps solid stops at 307.2)
       bed(202.6, 308.6, 212.4, 313.8, true); bed(214.6, 308.6, 224.4, 313.8, true); bed(226.6, 308.6, 236.4, 313.8, true, 2, 1.7); bed(238.6, 309.2, 244.6, 313.8, true, 2, 1.7);
       pave(258.2, 297.0, 296.5, 311.0); // SE plaza with café tables (aerial x 262..300)
       bed(262.0, 307.2, 272.0, 310.2, true, 1, 1.4); bed(282.0, 307.2, 292.0, 310.2, true, 1, 1.4);
       pave(201.0, 190.0, 247.0, 202.6, PH); // north court (photo 08: brick court, bollards, umbrellas)
       gq(MU, 242.6, 315.8, 261.6, 321.2, 0.08); clear.push(rectP(242.6, 315.8, 261.6, 321.2)); // mulch bed under the PURDUE hedge
+      for (const [x0, x1] of [[241.75, 244.85], [257.05, 260.15]]) { gq(MU, x0, 302.85, x1, 307.1, 0.075); clear.push(rectP(x0 - 0.12, 302.73, x1 + 0.12, 307.22)); // mulch beds under the step hedges, low limestone curbs
+        box(CB, x0 - 0.12, 0, 302.73, x1 + 0.12, 0.16, 302.85); box(CB, x0 - 0.12, 0, 307.1, x1 + 0.12, 0.16, 307.22); box(CB, x0 - 0.12, 0, 302.85, x0, 0.16, 307.1); box(CB, x1, 0, 302.85, x1 + 0.12, 0.16, 307.1); }
       bed(199.6, 260.0, 201.3, 281.5, false, 1, 1.6); bed(199.4, 288.0, 201.0, 296.6, false, 1, 1.6); bed(199.0, 204.0, 200.6, 229.5, false, 1, 1.6); // foundation beds on the Memorial Mall (west) side
       bed(258.0, 258.6, 259.6, 275.6, false, 1, 1.8); bed(258.3, 221.0, 259.9, 244.4, false, 1, 1.8); bed(253.2, 203.5, 254.8, 219.5, false, 1, 1.8); // east side, along the courtyard walk
     },
@@ -657,8 +706,26 @@ function featureBuilders(K) {
       pyramid(GL, 225.6, 254.5, 1.1, RIDGE + 0.5, RIDGE + 1.6); box(CS, 224.3, RIDGE, 253.2, 226.9, RIDGE + 0.5, 255.8);
       FD.q([213, RIDGE + 0.03, 207.6], [213, RIDGE + 0.03, 219.6], [242, RIDGE + 0.03, 219.6], [242, RIDGE + 0.03, 207.6], null, [[0, 0], [0, 3], [7, 3], [7, 0]]);
       FD.q([242, RIDGE + 0.03, 207.6], [242, RIDGE + 0.03, 215.2], [247.8, RIDGE + 0.03, 215.2], [247.8, RIDGE + 0.03, 207.6], null, [[0, 0], [0, 2], [1.5, 2], [1.5, 0]]);
-      for (const [a, b, c, d, y] of [[249.5, 223, 252.5, 229, 1.8], [254, 225.5, 257, 235.5, 1.2], [249.5, 233, 252, 240, 2.2], [254, 238, 256.6, 243, 1.5]]) { box(CW, a, 8.4, b, c, 8.4 + y, d); box(ST, a + 0.3, 8.4 + y, b + 0.3, c - 0.3, 8.4 + y + 0.25, d - 0.3); }
-      void CU; void DK;
+      // alt/dorms-north round 9 (photo 08, top-down): the north / east service roofs. Limestone coping on the 0.6 m parapets; on the 8.4 m east court roof two packaged
+      //   rooftop units (grey-beige casings, louvre bands, dark fan discs in steel rings) on steel curbs, a supply duct on stands between them, a condenser, a roof hatch and
+      //   vent stacks; on the 3.4 m pavilion two small condensers and vent pipes; on the north bay an exhaust fan and hatch
+      const cyl = (B, cx, cz, r, y0, y1, n = 10, top = true) => { for (let i = 0; i < n; i++) { const a0 = (i / n) * Math.PI * 2, a1 = ((i + 1) / n) * Math.PI * 2, p = [cx + Math.cos(a0) * r, cz + Math.sin(a0) * r], q = [cx + Math.cos(a1) * r, cz + Math.sin(a1) * r];
+        B.q([p[0], y0, p[1]], [p[0], y1, p[1]], [q[0], y1, q[1]], [q[0], y0, q[1]], B.c ? tint() : undefined, [[i / n, 0], [i / n, 1], [(i + 1) / n, 1], [(i + 1) / n, 0]]); if (top) B.q([cx, y1, cz], [q[0], y1, q[1]], [p[0], y1, p[1]], [p[0], y1, p[1]], B.c ? tint() : undefined); } };
+      for (const id of ['east-court-roof', 'east-court-low', 'north-bay']) { const b = BAYS.find((q) => q.id === id), y = b.h + 0.6, w = 0.17;
+        box(CS, b.x0 - w, y, b.z0 - w, b.x1 + w, y + 0.12, b.z0 + w); box(CS, b.x0 - w, y, b.z1 - w, b.x1 + w, y + 0.12, b.z1 + w); box(CS, b.x0 - w, y, b.z0 + w, b.x0 + w, y + 0.12, b.z1 - w); box(CS, b.x1 - w, y, b.z0 + w, b.x1 + w, y + 0.12, b.z1 - w); }
+      const rtu = (x0, z0, x1, z1, h, fans) => { const y = 8.4; box(ST, x0 - 0.1, y, z0 - 0.1, x1 + 0.1, y + 0.35, z1 + 0.1); box(FR, x0, y + 0.35, z0, x1, y + h, z1); box(FR, x0 - 0.04, y + h, z0 - 0.04, x1 + 0.04, y + h + 0.06, z1 + 0.04);
+        for (const yy of [0.6, 0.85, 1.1]) if (yy < h - 0.2) { box(DK, x0 - 0.02, y + yy, z0 + 0.25, x0, y + yy + 0.1, z1 - 0.25); box(DK, x1, y + yy, z0 + 0.25, x1 + 0.02, y + yy + 0.1, z1 - 0.25); } // louvre bands
+        for (const [fx, fz] of fans) { cyl(ST, fx, fz, 0.62, y + h + 0.06, y + h + 0.2, 12, false); cyl(DK, fx, fz, 0.55, y + h + 0.06, y + h + 0.12, 12); box(ST, fx - 0.04, y + h + 0.13, fz - 0.56, fx + 0.04, y + h + 0.17, fz + 0.56); box(ST, fx - 0.56, y + h + 0.13, fz - 0.04, fx + 0.56, y + h + 0.17, fz + 0.04); } };
+      rtu(249.5, 223, 252.5, 229, 1.5, [[251, 224.6], [251, 227.4]]); rtu(249.5, 233, 252.2, 240, 1.7, [[250.85, 235], [250.85, 238]]);
+      box(ST, 254.2, 8.4, 226, 256.8, 9.5, 227.4); cyl(DK, 255.5, 226.7, 0.5, 9.5, 9.56, 12); cyl(ST, 255.5, 226.7, 0.56, 9.5, 9.62, 12, false); // condenser
+      box(ST, 250.6, 9.95, 229, 251.4, 10.45, 233); for (const z of [230, 232]) box(ST, 250.9, 8.4, z - 0.05, 251.1, 9.95, z + 0.05); // supply duct on stands
+      box(FR, 254.4, 8.4, 238.4, 255.4, 8.75, 239.4); box(DK, 254.45, 8.75, 238.45, 255.35, 8.8, 239.35); // roof hatch
+      for (const [x, z, h] of [[256.4, 231, 1.1], [253.2, 242.6, 0.9], [248.6, 231.5, 1.3]]) { cyl(ST, x, z, 0.09, 8.4, 8.4 + h, 8); cyl(ST, x, z, 0.2, 8.4 + h, 8.4 + h + 0.08, 8); }
+      for (const [x, z] of [[249.6, 268], [249.6, 271.4]]) { box(ST, x - 0.6, 3.4, z - 0.6, x + 0.6, 4.25, z + 0.6); cyl(DK, x, z, 0.45, 4.25, 4.3, 10); } // pavilion condensers
+      for (const [x, z] of [[255.2, 262], [255.8, 273]]) { cyl(ST, x, z, 0.07, 3.4, 4.3, 8); cyl(ST, x, z, 0.16, 4.3, 4.36, 8); }
+      box(ST, 211.8, 8.2, 199, 213.2, 8.65, 200.4); cyl(ST, 212.5, 199.7, 0.45, 8.65, 9.1, 10); cyl(DK, 212.5, 199.7, 0.5, 9.1, 9.16, 10); // north bay exhaust fan
+      box(FR, 213.8, 8.2, 200.4, 214.7, 8.5, 201.3); box(DK, 213.85, 8.5, 200.45, 214.65, 8.54, 201.25);
+      void CU;
     },
     porte() { // Union Club porte-cochere on Grant St (photos 05 / 06, coordinator critique round 2): a projecting gabled brick mass straddling the north-south drive on four chunky
       //   1.25 m brick piers (limestone base courses); a deep limestone frieze 3.75..4.95 all round (THE UNION CLUB carved on the east and south faces, in props), brick above with a
@@ -745,17 +812,19 @@ function featureBuilders(K) {
       const shrub = (x, z, r, y0, sy = 0.9) => clipped(x - r, z - r, x + r, z + r, y0, r * 2 * sy);
       for (const [xa, za, xb, zb, y0, h] of shrubs) clipped(xa, za, xb, zb, y0, h);
       // black steel pergola with vine-clad columns along front-high (photo 07: x 227..244, posts 4.6 m out from the wall)
-      const zp = 306.2, px = [227.6, 230.3, 233.0, 235.7, 238.4, 241.1, 243.6];
+      const zp = 306.2, px = [227.6, 230.3, 233.0, 235.7, 238.4, 241.1]; // owner review 3 Dec: the post at 243.6 is dropped so the step hedge has room
       for (const x of px) { add(new BoxGeometry(0.62, 3.3, 0.62), leaf, x, 1.65, zp); add(new BoxGeometry(0.1, 0.2, 4.7), metal, x, 3.5, zp - 2.3); clipped(x - 0.4, zp - 0.4, x + 0.4, zp + 0.4, 3.0, 0.5); clipped(x - 0.5, zp - 0.5, x + 0.5, zp + 0.5, 0.05, 0.62); }
       add(new BoxGeometry(px[px.length - 1] - px[0] + 0.6, 0.22, 0.14), metal, (px[0] + px[px.length - 1]) / 2, 3.42, zp);
-      for (let x = 228.9; x < 243; x += 0.9) add(new BoxGeometry(0.05, 0.08, 4.6), metal, x, 3.64, zp - 2.3);
+      for (let x = 228.9; x < px[px.length - 1]; x += 0.9) add(new BoxGeometry(0.05, 0.08, 4.6), metal, x, 3.64, zp - 2.3);
+      // clipped box hedges either side of the main entrance flight (owner review 3 Dec), beside the lamp pedestals, about 0.95 m high, each in a mulch bed with a stone curb
+      for (const [xa, xb] of [[241.9, 244.75], [257.15, 260.0]]) clipped(xa, 303.0, xb, 306.95, 0.075, 0.95);
       // café tables (round tops, pedestal, chairs) on the terrace and the SE plaza; umbrellas out in the open
       const top = new CylinderGeometry(0.42, 0.42, 0.04, 14), stem = new CylinderGeometry(0.04, 0.04, 0.72, 6), foot = new CylinderGeometry(0.28, 0.3, 0.04, 10), seat = new BoxGeometry(0.44, 0.04, 0.44), back = new BoxGeometry(0.44, 0.42, 0.04), leg = new BoxGeometry(0.03, 0.45, 0.03);
       const umb = new ConeGeometry(1.45, 0.5, 8, 1, true), upole = new CylinderGeometry(0.025, 0.025, 2.5, 6);
       const table = (x, z, um, y0 = 0.06) => { add(top, metal, x, y0 + 0.74, z); add(stem, metal, x, y0 + 0.38, z); add(foot, metal, x, y0 + 0.02, z);
         for (let i = 0; i < 3; i++) { const a = i * 2.1 + x, cx = x + Math.cos(a) * 0.72, cz = z + Math.sin(a) * 0.72; add(seat, metal, cx, y0 + 0.45, cz, 0, -a, 0); add(back, metal, cx + Math.cos(a) * 0.22, y0 + 0.68, cz + Math.sin(a) * 0.22, 0, Math.PI / 2 - a, 0); for (const [lx, lz] of [[-0.18, -0.18], [0.18, 0.18], [-0.18, 0.18], [0.18, -0.18]]) add(leg, metal, cx + lx, y0 + 0.22, cz + lz); }
         if (um) { add(upole, metal, x, y0 + 1.25, z); add(umb, canvas, x, y0 + 2.45, z); } };
-      for (const [x, z] of [[229.2, 303.9], [232.4, 304.3], [239.4, 303.9], [242.2, 304.4]]) table(x, z, false);
+      for (const [x, z] of [[229.2, 303.9], [232.4, 304.3], [239.4, 303.9]]) table(x, z, false); // (the table at 242.2 went: the step hedge stands there now)
       for (const [x, z] of [[264.5, 303.6], [269.8, 304.6], [286.2, 304.2], [291.6, 303.4], [277.5, 305.6]]) table(x, z, true);
       for (const [x, z] of [[218, 195.4], [228.5, 194.6], [238.6, 195.6]]) table(x, z, true);
       // bollards round the north court (photo 08) and bins by the porch door

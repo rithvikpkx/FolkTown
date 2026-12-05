@@ -19,6 +19,7 @@
 //   NE: low annex (OSM outline, 4.5 m) and the connector block that takes Hovde's bridge (to 12.85).
 import { BoxGeometry, Color, Group, Mesh, MeshBasicMaterial } from 'three';
 import { buildWalkTrees } from '../env/trees.js';
+import { walkTreeSolids } from './lib/alt-academic-core-conifer.js';
 import { distPath, fillPoly, inPoly, ribbon, std, tex } from './lib/common.js';
 import { Kit, T, pbr, flat, glassMat, parallaxGlass, wallEdges, lodRoot, cv, ctex, hasDOM, strokeText3D } from './lib/g3-southwest-kit.js';
 import { railing, handrail, lathe } from './lib/alt-academic-core-classical.js';
@@ -638,11 +639,20 @@ export async function build(G, zone) {
   const HOVDE_SITE = [[-9.5, -172.8], [38.7, -114.0], [-16.1, -69.0], [-64.4, -127.7]];
   const own = (x, z) => Math.hypot(x - cx[0], z - cx[1]) < 130 && !inPoly(x, z, HOVDE_SITE) && Math.hypot(x - 23.83, z + 150.88) > 34;
   const loc = (pts) => pts.map(([X, Z]) => L(X, Z));
+  const noGrass = []; // world polygons of this module's paving (loader `noGrass`: the grass tufts stay off them)
+  const segPoly = (a, b, hw) => { const dx = b[0] - a[0], dz = b[1] - a[1], l = Math.hypot(dx, dz) || 1, nx = (-dz / l) * hw, nz = (dx / l) * hw, ex = (dx / l) * hw, ez = (dz / l) * hw;
+    return [[a[0] + nx - ex, a[1] + nz - ez], [b[0] + nx + ex, b[1] + nz + ez], [b[0] - nx + ex, b[1] - nz + ez], [a[0] - nx - ex, a[1] - nz - ez]]; };
   for (const p of data.paths) {
     if (p.hw === 'steps') continue;
     const road = p.kind === 'road' && p.hw !== 'pedestrian', w = p.hw === 'service' ? 5.5 : road ? 7 : p.hw === 'pedestrian' ? 4.5 : p.hw === 'cycleway' ? 2.6 : 2.4;
     let run = [];
-    const flush = () => { if (run.length > 1) ribbon(GK.b(road ? 'asph' : 'concG'), loc(run), w, 0.05, 0.35); run = []; };
+    const flush = () => {
+      if (run.length > 1) {
+        ribbon(GK.b(road ? 'asph' : 'concG'), loc(run), w, 0.05, 0.35);
+        if (!road) for (let k = 1; k < run.length; k++) noGrass.push(segPoly(run[k - 1], run[k], w / 2 + 0.25)); // paving: no grass tufts
+      }
+      run = [];
+    };
     for (let i = 0; i + 1 < p.points.length; i++) {
       const [x0, z0] = p.points[i], [x1, z1] = p.points[i + 1];
       if (!own((x0 + x1) / 2, (z0 + z1) / 2)) { flush(); continue; }
@@ -652,6 +662,7 @@ export async function build(G, zone) {
     flush();
   }
   fillPoly(GK.b('concG'), rect(20.5, ENT.z1, 37.7, ENT.z1 + ENT.n * ENT.t + 3.0), 0.045, 0.35); // entrance apron
+  noGrass.push(rect(20.3, ENT.z1 - 0.3, 37.9, ENT.z1 + ENT.n * ENT.t + 3.2).map(([x, z]) => W(x, z)));
   // lot markings: white stall lines both sides of the service/parking aisles, a yellow curb line (Street View)
   for (const p of data.paths) {
     if (p.kind !== 'road' || p.hw !== 'service' || !p.points.some(([x, z]) => Math.hypot(x - cx[0], z - cx[1]) < 60)) continue;
@@ -688,7 +699,8 @@ export async function build(G, zone) {
   const treePts = treePts0.filter(([x, z]) => { const [lx, lz] = L(x, z), dx = lx - DC[0], dz = lz - DC[1]; return !(dz > 0 && Math.hypot(dx, dz) < R1 + 12 && Math.abs(Math.atan2(dx, dz)) < 40 * D2R); });
   // summer greens (explicit species disable the late-season orange/yellow accents) with crowns lifted clear of the drum's limestone base
   const SP = ['oak', 'linden', 'oak', 'maple'];
-  const trees = buildWalkTrees({ trees: treePts.map(([x, z], i) => ({ x, z, sp: SP[i % SP.length] })), species: { oak: { trunkH: 5.4, cy: 9.6 }, linden: { trunkH: 4.6, cy: 9.4 }, maple: { trunkH: 4.6, cy: 8.8 } } });
+  const walkPts = treePts.map(([x, z], i) => ({ x, z, sp: SP[i % SP.length] }));
+  const trees = buildWalkTrees({ trees: walkPts, species: { oak: { trunkH: 5.4, cy: 9.6 }, linden: { trunkH: 4.6, cy: 9.4 }, maple: { trunkH: 4.6, cy: 8.8 } } });
   trees.name = 'trees';
   pump2.onBeforeRender = (r, sc, camera) => {
     if (camera.isPerspectiveCamera && !forceFar) { const d = Math.hypot(camera.position.x - C[0], camera.position.z - C[1]), isFar = d > FAR + (far.visible ? -15 : 0); near.visible = !isFar; far.visible = isFar; }
@@ -717,5 +729,6 @@ export async function build(G, zone) {
   const view = { x: vx, z: vz, yaw: Math.atan2(-(door[0] - vx), -(door[1] - vz)) };
   const stats = { tris: near.userData.tris + always.userData.tris, draws: near.userData.draws + always.userData.draws, trisFar: far.userData.tris + always.userData.tris, drawsFar: far.userData.draws + always.userData.draws, trees: treePts.length };
   void G; void zone;
-  return { id: ID, group, solids, clear, replaces: [OSM], footprints: [ringW], floor, view, stats };
+  solids.push(...walkTreeSolids(walkPts)); // trunk colliders appended
+  return { id: ID, group, solids, clear, noGrass, replaces: [OSM], footprints: [ringW], floor, view, stats };
 }

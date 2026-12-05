@@ -9,7 +9,8 @@
 //              parking lots as draped polygons; parking stall lines laid out along each lot's long axis
 //   markings   double yellow centre lines, white dashed lane lines (lanes / lanes:forward / lanes:backward), white
 //              edge lines on rural arterials, stop bars at signalised and stop-controlled approaches, crosswalks
-//              (OSM footway=crossing ways + crossing nodes; zebra / ladder / lines styles from crossing:markings)
+//              (OSM footway=crossing ways + crossing nodes; zebra / ladder / lines styles from crossing:markings),
+//              turn arrows per lane from turn:lanes on oneway approaches (clear of crosswalks)
 //   bridges    decks interpolated between the bridge ends, slab, parapets and piers (US-231 / IN-26 overpasses)
 // Everything inside a hotspot (covers(x, z)) is left to the module.
 import { BufferGeometry, Color, Float32BufferAttribute, Group, Mesh, MeshBasicMaterial, MeshStandardMaterial, RepeatWrapping, SRGBColorSpace, ShapeUtils, TextureLoader, Vector2, Vector3 } from 'three';
@@ -78,6 +79,7 @@ function makeMaterials(base) {
     color: 0xb8b8b8, roughness: 1, metalness: 0, vertexColors: true, polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -2,
   });
   asphalt.normalScale.set(0.6, 0.6);
+  asphalt.color.setScalar(1.3); // linear, above 1: the asphalt map is dark; this matches the ground's far road paint (no seam at NEAR)
   const concrete = new MeshStandardMaterial({
     map: loadTex(base + 'concrete-c.jpg', true), normalMap: loadTex(base + 'concrete-n.jpg'), roughnessMap: loadTex(base + 'concrete-r.jpg'),
     color: 0xd8d4cc, roughness: 1, metalness: 0, vertexColors: true, polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -2,
@@ -206,7 +208,7 @@ export function buildRoads(G, zone, { terrain, covers = () => false, base } = {}
 
   // tile index: road segment -> tile of its midpoint
   const tiles = new Map(), tk = (x, z) => Math.floor(x / TILE) * 4096 + Math.floor(z / TILE);
-  const T = (x, z) => { const k = tk(x, z); let t = tiles.get(k); if (!t) tiles.set(k, (t = { k, cx: (Math.floor(x / TILE) + 0.5) * TILE, cz: (Math.floor(z / TILE) + 0.5) * TILE, segs: [], walks: [], areas: [], xw: [], bars: [], furn: [], jx: [], built: null })); return t; };
+  const T = (x, z) => { const k = tk(x, z); let t = tiles.get(k); if (!t) tiles.set(k, (t = { k, cx: (Math.floor(x / TILE) + 0.5) * TILE, cz: (Math.floor(z / TILE) + 0.5) * TILE, segs: [], walks: [], areas: [], xw: [], bars: [], furn: [], jx: [], arrows: [], built: null })); return t; };
   roads.forEach((r) => { for (let i = 0; i + 1 < r.d.length; i++) { const a = r.d[i], b = r.d[i + 1]; if (a.cov && b.cov) continue; T((a.x + b.x) / 2, (a.z + b.z) / 2).segs.push([r, i]); } });
 
   // walks
@@ -289,6 +291,41 @@ export function buildRoads(G, zone, { terrain, covers = () => false, base } = {}
   }
 
   for (const n of junctions) if (!covers(n.x, n.z)) T(n.x, n.z).jx.push(n);
+
+  // turn arrows: OSM turn:lanes on oneway approaches, one glyph per lane (left to right), heads ~5 m short of the
+  // junction radius (behind any stop bar) and a second set 30 m upstream on long approaches
+  const TURN = { left: 'L', slight_left: 'L', sharp_left: 'L', through: 'T', right: 'R', slight_right: 'R', sharp_right: 'R' };
+  let nArrows = 0;
+  const xwG = new Map(), XG = 16; // crosswalks by 16 m cell (arrows keep clear of them)
+  for (const t of tiles.values()) for (const x of t.xw) {
+    for (let i = Math.floor(Math.min(x.ax, x.bx) / XG); i <= Math.floor(Math.max(x.ax, x.bx) / XG); i++) for (let k = Math.floor(Math.min(x.az, x.bz) / XG); k <= Math.floor(Math.max(x.az, x.bz) / XG); k++) { const c = i * 8192 + k; (xwG.get(c) || xwG.set(c, []).get(c)).push(x); }
+  }
+  const onXw = (px, pz) => (xwG.get(Math.floor(px / XG) * 8192 + Math.floor(pz / XG)) || []).some((x) => {
+    const dx = x.bx - x.ax, dz = x.bz - x.az, L = dx * dx + dz * dz || 1, t = Math.max(0, Math.min(1, ((px - x.ax) * dx + (pz - x.az) * dz) / L));
+    return Math.hypot(px - x.ax - dx * t, pz - x.az - dz * t) < x.w / 2 + 0.8;
+  });
+  const nearS = (r, s) => r.d.reduce((b, c) => (Math.abs(c.s - s) < Math.abs(b.s - s) ? c : b), r.d[0]);
+  for (const r of roads) {
+    if (!r.p.turn || !r.oneway || r.bridge || r.hw === 'service') continue;
+    const j = r.js.find((jj) => jj.s > r.len - 0.5); if (!j) continue;
+    const lanes = String(r.p.turn).split('|'), Wa = r.curb ? r.W - 0.45 : r.W, laneW = (2 * Wa) / lanes.length;
+    if (laneW < 2.4) continue;
+    const j0 = r.js.filter((jj) => jj.s < j.s - 1).reduce((m, jj) => Math.max(m, jj.s + jj.R), 0);
+    let prev = 1e9;
+    for (let tip of [j.s - j.R - 5, j.s - j.R - 35]) {
+      tip = Math.min(tip, prev - 26);
+      // slide upstream off any crosswalk (checked every metre along the glyph)
+      for (let g = 0; g < 30; g++) { let hit = false; for (let u = -0.5; u <= 8; u += 1) { const q = nearS(r, tip - u); if (onXw(q.x, q.z)) { hit = true; break; } } if (!hit) break; tip -= 1; }
+      if (tip - 8 < j0 + 4) break;
+      prev = tip;
+      lanes.forEach((ln, k) => {
+        const set = new Set(ln.split(';').map((t) => TURN[t]).filter(Boolean)); if (!set.size) return;
+        const o = -Wa + (k + 0.5) * laneW, q = nearS(r, tip - 3.6);
+        if (q.cov || q.jd < 1) return;
+        T(q.x, q.z).arrows.push({ r, tip, o, hw: laneW / 2, L: set.has('L'), T: set.has('T'), R: set.has('R') }); nArrows++;
+      });
+    }
+  }
 
   // ---------- furniture placement (baked into tiles; see roadfurn.js) ----------
   const CAMPUS = (x, z) => x > -1350 && x < 340 && z > -900 && z < 760; // main campus: acorn lamps
@@ -382,7 +419,7 @@ export function buildRoads(G, zone, { terrain, covers = () => false, base } = {}
       const row = (q) => sec.map((o) => { const x = q.x + q.nx * o, z = q.z + q.nz * o, n = tn(x, z); return [x, surf(r, q, x, z, o), z, n.x, n.y, n.z]; });
       const ra = row(a), rb = row(b);
       for (let k = 0; k + 1 < sec.length; k++) {
-        for (const v of [ra[k], rb[k], rb[k + 1], ra[k], rb[k + 1], ra[k + 1]]) A.v(v[0], v[1], v[2], v[3], v[4], v[5], v[0] / 3.2, v[2] / 3.2, tint(v[0], v[2]));
+        for (const v of [ra[k], rb[k + 1], rb[k], ra[k], ra[k + 1], rb[k + 1]]) A.v(v[0], v[1], v[2], v[3], v[4], v[5], v[0] / 3.2, v[2] / 3.2, tint(v[0], v[2]));
       }
       if (r.bridge) { bridgeSeg(D, C, r, a, b); continue; }
       if (!r.curb || a.jd < 0.5 || b.jd < 0.5) continue;
@@ -395,7 +432,7 @@ export function buildRoads(G, zone, { terrain, covers = () => false, base } = {}
           const p0 = pt(a, o0, y0), p1 = pt(b, o0, y0), p2 = pt(b, o1, y1), p3 = pt(a, o1, y1);
           let nx, ny, nz;
           if (kind === 1 || kind === 2) { const s2 = kind === 1 ? -sd : sd; nx = a.nx * s2; ny = 0; nz = a.nz * s2; } else { nx = 0; ny = 1; nz = 0; }
-          const quad = sd > 0 ? [p0, p1, p2, p0, p2, p3] : [p0, p2, p1, p0, p3, p2];
+          const quad = sd > 0 ? [p0, p2, p1, p0, p3, p2] : [p0, p1, p2, p0, p2, p3]; // front faces: tops up, curb face toward the road
           const shade = kind === 0 && k === 0 ? 0.92 : 1;
           for (const v of quad) C.v(v[0], v[1], v[2], nx, ny, nz, v[0] / 2, v[2] / 2, { r: shade, g: shade, b: shade });
         }
@@ -418,6 +455,7 @@ export function buildRoads(G, zone, { terrain, covers = () => false, base } = {}
     // markings
     for (const [r, i] of t.segs) lines(P, r, i);
     for (const x of t.xw) crosswalk(P, x);
+    for (const a of t.arrows) arrow(P, a);
     for (const bar of t.bars) {
       const { r, q, o0, o1 } = bar, w = 0.3;
       const p = (o, l) => { const x = q.x + q.nx * o + q.tx * l, z = q.z + q.nz * o + q.tz * l; return [x, surf(r, q, x, z, o) + WOFF, z]; };
@@ -475,6 +513,34 @@ export function buildRoads(G, zone, { terrain, covers = () => false, base } = {}
     // winding: up-facing
     const ux = b[0] - a[0], uz = b[2] - a[2], vx = d[0] - a[0], vz = d[2] - a[2], up = uz * vx - ux * vz > 0;
     for (const v of up ? [a, b, c, a, c, d] : [a, c, b, a, d, c]) B.v(v[0], v[1], v[2], 0, 1, 0, 0, 0, col);
+  }
+  function triP(B, a, b, c, col) {
+    const ux = b[0] - a[0], uz = b[2] - a[2], vx = c[0] - a[0], vz = c[2] - a[2], up = uz * vx - ux * vz > 0;
+    for (const v of up ? [a, b, c] : [a, c, b]) B.v(v[0], v[1], v[2], 0, 1, 0, 0, 0, col);
+  }
+  // turn arrow in lane-local coordinates (u metres along travel from the tail, v right of the lane centre), draped on
+  // the crowned surface and following the road's curve: shaft + head for through, a 45-degree arm + head per turn
+  function arrow(B, a) {
+    const { r } = a, d = r.d, s0 = a.tip - 7.2, kv = Math.min(1, (a.hw - 0.12) / 1.55);
+    const at = (u, v) => {
+      const s = s0 + u; let lo = 0, hi = d.length - 1;
+      while (hi - lo > 1) { const m = (lo + hi) >> 1; if (d[m].s <= s) lo = m; else hi = m; }
+      const p = d[lo], q = d[hi], t = Math.max(0, Math.min(1, (s - p.s) / (q.s - p.s || 1)));
+      const o = a.o + v * kv, x = p.x + (q.x - p.x) * t + (p.nx + (q.nx - p.nx) * t) * o, z = p.z + (q.z - p.z) * t + (p.nz + (q.nz - p.nz) * t) * o;
+      return [x, surf(r, t < 0.5 ? p : q, x, z, o) + WOFF, z];
+    };
+    const quad = (u0, v0, u1, v1, u2, v2, u3, v3) => quadP(B, at(u0, v0), at(u1, v1), at(u2, v2), at(u3, v3), WHITE);
+    const head = (bu, bv, du, dv, len, hw) => triP(B, at(bu - dv * hw, bv + du * hw), at(bu + dv * hw, bv - du * hw), at(bu + du * len, bv + dv * len), WHITE);
+    const sw = 0.14, turns = (a.L ? 1 : 0) + (a.R ? 1 : 0), sh = a.T || turns !== 1 ? 0 : a.L ? 0.45 : -0.45; // a lone turn arrow sits away from its turn
+    const end = a.T ? 4.8 : 4.72; // a lone turn's shaft stops at its arm (no stub past the bend)
+    for (let u = 0; u < end - 1e-3; u += 1.2) { const u1 = Math.min(end, u + 1.2); quad(u, sh - sw, u1, sh - sw, u1, sh + sw, u, sh + sw); }
+    if (a.T) head(4.8, sh, 1, 0, 2.4, 0.5);
+    for (const sd of [a.L ? -1 : 0, a.R ? 1 : 0]) {
+      if (!sd) continue;
+      const c = Math.SQRT1_2, u0 = a.T ? 2.4 : 4.6, u1 = u0 + 0.75, v1 = sh + sd * 0.75, pu = -sd * c * sw, pv = c * sw;
+      quad(u0 - 0.1 + pu, sh + pv, u1 + pu, v1 + pv, u1 - pu, v1 - pv, u0 - 0.1 - pu, sh - pv);
+      head(u1, v1, c, sd * c, 1.3, 0.5);
+    }
   }
   function stripe(B, r, a, b, o, w, col, dash) { // along segment a->b at offset o (dash: [on, period] in metres of s)
     const pieces = [];
@@ -670,7 +736,7 @@ export function buildRoads(G, zone, { terrain, covers = () => false, base } = {}
   // ---------- streaming ----------
   // Tiles build one at a time (128 m, cheap) and, once all tiles of a 256 m block are up, merge per material into one
   // mesh each (about a quarter of the draws); a merged block drops as a unit once its centre is past DROP + 64 m.
-  const stats = { tiles: 0, built: 0, tris: 0, roads: roads.length, junctions: junctions.length, signals: junctions.filter((n) => n.signal).length, furn, blocks: 0 };
+  const stats = { tiles: 0, built: 0, tris: 0, roads: roads.length, junctions: junctions.length, signals: junctions.filter((n) => n.signal).length, arrows: nArrows, furn, blocks: 0 };
   const tileList = [...tiles.values()];
   stats.tiles = tileList.length;
   const BLK = TILE * 2, blocks = new Map();

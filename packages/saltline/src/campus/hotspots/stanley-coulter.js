@@ -12,7 +12,10 @@ import {
   Kit, pbr, flat, parallaxGlass, lodRoot, cv, ctex, hasDOM, shrubCluster, bayTexture, inPoly,
 } from './lib/g3-southwest-kit.js';
 import { buildWalkTrees } from '../env/trees.js';
+import { coniferSolids, conifers, walkTreeSolids } from './lib/alt-academic-core-conifer.js';
 
+import { trackPaving } from './lib/alt-academic-core-nograss.js';
+let PAVED = []; // this module's thin paving footprints (world), set in site(): loader `noGrass`
 const ID = 'stanley-coulter', C = [-26, 84], FAR = 250;
 const rect = (x0, z0, x1, z1) => [[x0, z0], [x1, z0], [x1, z1], [x0, z1]];
 const FP = [[-52.1, 71.9], [-54.4, 71.9], [-53.8, 111.6], [-40.0, 111.4], [-40.0, 108.7], [-11.9, 108.3], [-11.9, 110.9], [1.8, 110.7],
@@ -359,6 +362,7 @@ function bed(K, ring, step, mats = ['shrub', 'shrub2'], seed = 1, r = 0.6, h = 0
   }
 }
 function site(K) {
+  PAVED = trackPaving(K, ['paving']); // grass tufts stay off the paving
   const pave = (ring, y = 0.035) => K.cap('paving', ring, y, 1 / 3);
   // south: entrance walk on the portal axis, bench pads, foundation beds
   pave(rect(PC - 3.4, SZ + 0.38 + 7 * 0.32, PC + 3.4, 120.4), 0.04);
@@ -457,16 +461,17 @@ export async function build(G = {}, zone) {
     [8.5, 62.0, 'locust', 0.9], [11.8, 51.0, 'linden', 0.7], [11.8, 72.6, 'linden', 0.7], // Interaction Garden
     [-57.4, 77.0, 'maple', 0.75], [-57.4, 95.0, 'linden', 0.7],                        // west strip
   ];
-  const trees = buildWalkTrees({
-    trees: treePts.map(([x, z, sp, scale]) => ({ x, z, y: 0, sp, scale })),
-    species: { spruce: { crown: [2.9, 7.6, 2.9] } },
-  });
+  // the spruces are stacked-cone conifers (the shared walk-tree spruce reads as a flat teal cutout)
+  const walkPts = treePts.filter((t) => t[2] !== 'spruce').map(([x, z, sp, scale]) => ({ x, z, y: 0, sp, scale }));
+  const firPts = treePts.filter((t) => t[2] === 'spruce').map(([x, z, , s]) => ({ x, z, y: 0, h: 12.5 * s, r: 2.8 * s }));
+  const trees = buildWalkTrees({ trees: walkPts });
   group.add(trees);
+  const firs = conifers(firPts); group.add(firs);
   const pump = new Mesh(new BoxGeometry(0.01, 0.01, 0.01), new MeshBasicMaterial({ colorWrite: false, depthWrite: false }));
   pump.frustumCulled = false; pump.position.set(C[0], 0, C[1]);
   pump.onBeforeRender = (r, sc, camera) => { if (camera.isPerspectiveCamera) trees.update?.(camera); };
   group.add(pump);
-  const stats = { tris: near.userData.tris, draws: near.userData.draws, trisFar: far.userData.tris, drawsFar: far.userData.draws, trees: treePts.length };
+  const stats = { tris: near.userData.tris + firs.userData.tris, draws: near.userData.draws + 2, trisFar: far.userData.tris + firs.userData.tris, drawsFar: far.userData.draws + 2, trees: treePts.length };
   group.userData.stats = stats;
   const vx = -22.0, vz = 132.0;
   return {
@@ -475,7 +480,8 @@ export async function build(G = {}, zone) {
     footprints: [FP],
     clear: [rect(-58.2, 46.5, 17.2, 120.4)],
     group,
-    solids: solids(),
+    noGrass: PAVED,
+    solids: [...solids(), ...walkTreeSolids(walkPts), ...coniferSolids(firPts)], // trunk colliders appended
     view: { x: vx, z: vz, yaw: Math.atan2(-(PC - vx), -(100 - vz)) },
     stats,
     update() {},

@@ -233,6 +233,35 @@ Owner: "it weirdly feels too bright in Chauncey now. The blue tint doesn't look 
 - **Pools** still read as light against the darker surroundings. Edges are unchanged.
 - Shots: `night-neutral-chauncey`, `night-neutral-state`, `night-neutral-air`. Left is c9354449 (blue fill), right is neutral.
 
+### Round 6c (5 December 2026): street lamps light surfaces
+
+The 6b follow-up. The lamps now light the ground, paving, facades and near kit walls. The flat pool discs are gone. Halos, lit shop floors, lamp colour and density stay as in 6b2.
+
+- **Data.** All 5,312 lamp heads (road furniture from `roads.js` plus `street.js` lamps, registered at load) go into a float texture (x, y, z, h). A 16 m grid (389 × 374 cells) lists up to 12 lamps per cell. No cell overflowed. Both textures are uniforms, built once on the frame after registration.
+- **Term.** The lamp term is added to `directDiffuse` through `onBeforeCompile` (`night.js` `lampLit`). It is compiled at load and gated by `uLampOn`, so the toggle only sets uniforms. For each lamp in the fragment's cell the term is h² / (r² + 0.15 h²) × N·L × profile × (1 − r²/R²)², with R = 2.6 h. The profile is cos^0.3 from straight down, faded to zero just above the horizontal. On the ground this is roughly cos^3.3, so pools fall off softly and stay separate. Walls get light up to about head height of the lamp and very little above it.
+- **Abandoned.** A batwing profile (1/cos) gave nearly even light along a whole street, which read as daylight, not pools.
+- **Gain.** light 1.8 at night, 0.55 at dusk. Canopies and trunks get ×0.25 so trees don't glow. Lamp heads stay at emissive 5 and halos at 0.55.
+- **Retired.** Pool discs in `roads.js` (per block), `street.js` (`street_lamp_pools`) and `roadfurn.js` (`poolSpot`). Halos stay, drawn only while the lamps are on.
+- **Patched materials:** 3,436 at spawn. The terrain ground, road asphalt, concrete, paint, decks and furniture, street.js furniture, generic massing facades (`ctx-material.js`), the near walls of the g5 kit, and everything under the hifi root (`lampLitTree`). Programs stay at 148 across day → night → day. The toggle is 1.3 ms.
+- **`?lamplight=0`** turns the term off (A/B and perf).
+- **FPS and draws** (headless, vsync 60). Before is 4e823484 (pool discs); after is this round. Calls at spawn swing 904 to 1,183 between runs as tiles and LODs stream, so read these as noisy.
+
+| pose | before fps / calls | after fps / calls |
+|---|---|---|
+| spawn, day | 54.1 / 917 | 58.0 / 1,183 |
+| spawn, night | 59.0 / 1,124 | 59.9 / 904 |
+| Chauncey State St, night | 59.9 / 427 | 59.9 / 384 |
+| mall, night | 47.3 / 1,143 | 54.9 / 1,132 |
+| residential street, night | 59.9 / 351 | 59.9 / 342 |
+
+  Night no longer adds draws for pool discs: spawn night was +207 calls over day before, and is 0 now (904 day, 904 night in one run).
+- **Shots:** `night-light-spawn`, `night-light-chstate`, `night-light-mall`, `night-light-res`. Left is before (pool discs), right is after.
+- **Hook lines in context-owned files** (one line each plus an import):
+  - `ground.js`: `import { lampLit } from './hifi/night.js'` and `lampLit(mat)` on the ground material.
+  - `env/ctx-material.js`: `import { lampLit } from '../hifi/night.js'` and `lampLit(m)` on the facade material.
+  - `hotspots/lib/g5-farwest-kit.js`: the import, and `lampLit(m.material)` in the near loop of `finish`.
+- **Open.** The pools are deliberately subtle. On Chauncey State St the pool under a cobra is faint, because the cream walls and canopies are already lit by fill and emissive. If the owner wants stronger pools, raise `TUNE.light` (2.5 is about the limit before it reads as daylight). Kit hotspots built with `ctx-apt-kit` are covered by `lampLitTree`. Lamps cast no shadows.
+
 ## Known gaps and next steps
 
 1. **Junctions:** curb returns, corner fillets, roundabout island edges and turn arrows are in (round 3). No driveway aprons; service-road junctions get asphalt fans but no curb returns. Medians aren't needed so far (OSM maps dual carriageways as separate ways). Bridge decks are visual only, with no walk floor.

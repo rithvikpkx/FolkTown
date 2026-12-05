@@ -19,6 +19,7 @@ import {
   Vector2,
   Vector4,
 } from 'three';
+import { lampLit } from './hifi/night.js';
 
 const BASE = (import.meta.env?.BASE_URL ?? '/') + 'campus/';
 const MARGIN = 60; // mask covers bounds + this; beyond it the ground is plain grass
@@ -631,6 +632,7 @@ export function buildGround(zone, mats, opts = {}) {
       .replace('#include <lights_fragment_end>', '#include <lights_fragment_end>' + (GF !== 1 ? `\n  reflectedLight.indirectDiffuse *= ${GF.toFixed(2)};` : ''));
   };
   mat.customProgramCacheKey = () => 'campus_ground_v6' + (GF !== 1 ? 'g' + GF.toFixed(2) : '') + (o ? 'o' : '') + (F ? 'f' : '') + (X ? 'x' : '') + (TR ? 't' + LX : '') + (LU ? 'l' : '') + (opts.paveName ?? '');
+  lampLit(mat); // team world (night): street lamps light the ground; a uniform-gated term, compiled at load
 
   if (TR && LU) {
     const g = chunkedTerrainGround(T, zone.ring, mat);

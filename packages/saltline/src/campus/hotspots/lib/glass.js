@@ -169,21 +169,26 @@ if (uKgNight > 0.0) {
   totalEmissiveRadiance += uKgNight * kgLit * kgW * mix(vec3(0.95), 1.5 * vColor.rgb, kgB);
 }
 #endif`;
+// chain onto a material that may already carry another team's onBeforeCompile (e.g. per-vertex roughness): run the previous
+// patch first, and fold its program key (or three's default, its source) into ours so different patch stacks never share a program
+function chainPatch(m, patch, key) {
+  const prev = m.onBeforeCompile, own = Object.prototype.hasOwnProperty.call(m, 'customProgramCacheKey') ? m.customProgramCacheKey : null;
+  const src = prev ? prev.toString() : '';
+  m.onBeforeCompile = function (s, r) { if (prev) prev.call(this, s, r); patch(s, r); };
+  m.customProgramCacheKey = function () { return (own ? own.call(this) : src) + '|' + key; };
+}
 const strHash = (s) => { let h = 2166136261; for (const ch of String(s)) h = Math.imul(h ^ ch.charCodeAt(0), 16777619); return (h >>> 0) / 4294967296; };
 /** patch a vertex-coloured kit glass material so its panes light up at night (call once, before first render) */
 export function nightPaneGlass(m, id = '') {
   if (!m || m.userData.kgNight) return m;
   const seed = strHash(id), U = { uKgNight: KG_NIGHT, uKgSeed: { value: seed }, uKgLit: { value: 0.18 + 0.24 * strHash(id + '#lit') } };
   m.userData.kgNight = U;
-  const prev = m.onBeforeCompile;
-  m.onBeforeCompile = (s, r) => {
-    if (prev) prev(s, r);
+  chainPatch(m, (s) => {
     Object.assign(s.uniforms, U);
     s.fragmentShader = s.fragmentShader
       .replace('#include <common>', '#include <common>\nuniform float uKgNight, uKgSeed, uKgLit;')
       .replace('#include <emissivemap_fragment>', KG_FRAG);
-  };
-  m.customProgramCacheKey = () => 'campus_kit_glass_night_v1';
+  }, 'campus_kit_glass_night_v1');
   return m;
 }
 
@@ -210,15 +215,12 @@ export function nightFarFacade(m, id = '') {
   if (!r || m.userData.kgNight) return m;
   const U = { uKgNight: KG_NIGHT, uKgSeed: { value: strHash(id) }, uKgLit: { value: 0.18 + 0.24 * strHash(id + '#lit') }, uFwRect: { value: new Vector4(...r) } };
   m.userData.kgNight = U;
-  const prev = m.onBeforeCompile;
-  m.onBeforeCompile = (s, rr) => {
-    if (prev) prev(s, rr);
+  chainPatch(m, (s) => {
     Object.assign(s.uniforms, U);
     s.fragmentShader = s.fragmentShader
       .replace('#include <common>', '#include <common>\nuniform float uKgNight, uKgSeed, uKgLit; uniform vec4 uFwRect;')
       .replace('#include <emissivemap_fragment>', FW_FRAG);
-  };
-  m.customProgramCacheKey = () => 'campus_far_facade_night_v1';
+  }, 'campus_far_facade_night_v1');
   return m;
 }
 

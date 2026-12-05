@@ -35,6 +35,7 @@ import { buildRoads } from './roads.js';
 import { installViewpoints } from './viewpoints.js';
 import { createArenas } from './arena.js';
 import { installPrewarm } from './prewarm.js';
+import { lampLitTree } from './night.js';
 import { installProbes, assignProbes } from './probes.js';
 
 const BASE = import.meta.env.BASE_URL + 'campus/';
@@ -306,6 +307,8 @@ export async function buildHifi(G, zone, { walk = false } = {}) {
   nearSpawns(start.x, start.z);
   let spF = 0;
 
+  // street lamps light every lit surface at night (night.js: a uniform-gated term in the program from load, no toggle compiles)
+  if (param('lamplight') !== '0') try { lampLitTree(root); } catch (e) { console.warn('[hifi] lamp light', e); }
   // prewarm: upload textures + compile materials of the whole level (hidden LODs and culled hotspots too) behind the loading screen
   const warm = param('prewarm') === '0' ? null : installPrewarm(G, root);
   const probes = installProbes(G, () => hot.list.map((l) => l.group), { terrain });

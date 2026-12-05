@@ -12,6 +12,7 @@
 //         10 church, 11 barn/utility, 12 house (siding, trim boards)
 import { MeshStandardMaterial, Color, Vector2, Vector3 } from 'three';
 import { facadeTextures, TILE, MEAN, ROUGH } from './ctx-tex.js';
+import { lampLit } from '../hifi/night.js';
 
 export const STYLE = { plain: 0, punched: 1, collegiate: 2, ribbon: 3, curtain: 4, residence: 5, house: 6, garage: 7, greenhouse: 8, retail: 9, church: 10, barn: 11, siding: 12 };
 
@@ -293,6 +294,7 @@ export function facadeMaterial() {
       .replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\ntotalEmissiveRadiance += cEmit;');
   };
   m.customProgramCacheKey = () => 'ctx_facade_v1';
+  lampLit(m); // team world: street lamps light the facades at night
   shared = m;
   return m;
 }

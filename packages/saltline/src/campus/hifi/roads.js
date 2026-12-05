@@ -17,8 +17,8 @@ import { BufferGeometry, Color, Float32BufferAttribute, Group, Mesh, MeshBasicMa
 
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 
-import { emit, haloSpot, mastBladeX, poolSpot, protoFor } from './roadfurn.js';
-import { haloGeometry, haloMaterial, lampMaterial, poolGeometry, poolMaterial, registerPool } from './night.js';
+import { emit, haloSpot, mastBladeX, protoFor } from './roadfurn.js';
+import { addLampLights, haloGeometry, haloMaterial, lampLit, lampMaterial, registerHalo } from './night.js';
 import { buildSignFaces, signName } from './signs.js';
 
 const TILE = 128;
@@ -107,7 +107,8 @@ function makeMaterials(base) {
   const deck = new MeshStandardMaterial({ map: concrete.map, color: 0xc4c0b8, roughness: 0.9, metalness: 0 });
   const furn = new MeshStandardMaterial({ vertexColors: true, roughness: 0.5, metalness: 0.35 });
   const glow = new MeshBasicMaterial({ vertexColors: true });
-  return { asphalt, concrete, paint, deck, furn, glow, lamp: lampMaterial(true), pool: poolMaterial(), halo: haloMaterial() };
+  for (const m of [asphalt, concrete, paint, deck, furn]) lampLit(m); // street lamps light the paving, curbs and poles at night
+  return { asphalt, concrete, paint, deck, furn, glow, lamp: lampMaterial(true), halo: haloMaterial() };
 }
 
 // ---------- preprocessing ----------
@@ -397,6 +398,8 @@ export function buildRoads(G, zone, { terrain, covers = () => false, roadCovers 
       if (tryLamp('acorn', x, z, -side * q.nx, -side * q.nz, 12)) { n++; next = q.s + 28; } else next = q.s + 5;
     }
   });
+  // lamp heads for the surface light term (night.js lampLit)
+  { const L = []; for (const t of tiles.values()) for (const f of t.furn) { const h = haloSpot(f); if (h) L.push({ x: h.x, y: h.y, z: h.z, h: h.y - f.y }); } addLampLights(L); }
   // signal mast arms: far-right corner of every inbound approach, heads over the inbound lanes, facing the driver
   // street names for the blades: the approach's own name, and the name of the other street at the junction
   const signs = [];
@@ -433,13 +436,6 @@ export function buildRoads(G, zone, { terrain, covers = () => false, roadCovers 
   // a curb side whose back (0.4 m outside the edge) lies on another road's carriageway, at either end of the piece
   function onOther(r, a, b, sd) { return [a, b].some((q) => { const o = sd * (r.W + 0.4), nr = near(q.x + q.nx * o, q.z + q.nz * o); return nr && nr.r !== r && nr.d < nr.r.W - 0.3; }); }
   const WOFF = 0.012;
-  // pool weight: 1 on a carriageway + its sidewalk band or a walk, 0.25 on grass / soil (multiplied up, lawn read neon green)
-  let nearWalk = null;
-  const poolWt = (x, z) => {
-    const r = near(x, z); if (r && r.d < r.r.W + 2.8) return 1;
-    nearWalk = nearWalk || roadGrid(walks);
-    const w = nearWalk(x, z); return w && w.d < w.r.W + 0.5 ? 1 : 0.45;
-  };
   function buildTile(t) {
     const A = new Buf(true), C = new Buf(true, true), P = new Buf(true), D = new Buf();
     const tint = (x, z, base = 1) => { const n = vnoise(x / 9, z / 9) * 0.6 + vnoise(x / 2.3, z / 2.3) * 0.4; const v = base * (0.84 + 0.2 * n); return { r: v, g: v, b: v * 0.99 }; };
@@ -505,14 +501,12 @@ export function buildRoads(G, zone, { terrain, covers = () => false, roadCovers 
     stats.tris += g.tris || 0;
     return g;
   }
-  // night light pools + halos for a whole 256 m block (night.js: drawn only while the lamps are on), built when the block's
-  // first tile streams in: two draws per block instead of two per tile (perf probe: night was +230 draws at spawn)
+  // night halos for a whole 256 m block (night.js: drawn only while the lamps are on; the light itself is the lampLit
+  // surface term), built when the block's first tile streams in: one draw per block instead of one per tile
   function buildNight(b) {
-    const spots = [], halos = [];
-    for (const t of b.tiles) for (const f of t.furn) { const sp = poolSpot(f); if (sp) spots.push(sp); const hs = haloSpot(f); if (hs) halos.push(hs); }
+    const halos = [];
+    for (const t of b.tiles) for (const f of t.furn) { const hs = haloSpot(f); if (hs) halos.push(hs); }
     const g = new Group(); g.name = 'roads_night';
-    const pg = poolGeometry(spots, hy, poolWt); // a reduced strength off the paving
-    if (pg) { const m = new Mesh(pg, M.pool); m.name = 'roads_pools'; m.renderOrder = 3; m.matrixAutoUpdate = false; g.add(m); }
     const hg = haloGeometry(halos);
     if (hg) { const m = new Points(hg, M.halo); m.name = 'roads_halo'; m.renderOrder = 4; m.matrixAutoUpdate = false; g.add(m); }
     g.updateMatrixWorld(true); out.add(g);
@@ -803,8 +797,7 @@ export function buildRoads(G, zone, { terrain, covers = () => false, roadCovers 
     for (const [name, e, geo] of made) {
       geo.computeBoundingSphere();
       const m = name === 'roads_halo' ? new Points(geo, e.mat) : new Mesh(geo, e.mat); m.name = name; m.receiveShadow = true; m.castShadow = e.cast; m.matrixAutoUpdate = false;
-      if (name === 'roads_pools') { registerPool(geo); m.renderOrder = 3; m.receiveShadow = false; }
-      if (name === 'roads_halo') { registerPool(geo); m.renderOrder = 4; m.receiveShadow = false; }
+      if (name === 'roads_halo') { registerHalo(geo); m.renderOrder = 4; m.receiveShadow = false; }
       g.add(m); g.tris += geo.attributes.position.count / 3;
     }
     const keep = new Set(made.map((x) => x[2]));

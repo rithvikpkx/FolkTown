@@ -101,7 +101,7 @@ R7 (windows, porch): windows enlarged (ground floor 1.35 to 4.0 m, second 5.4 to
 ## R8 (coordinator notes after 5004fab)
 
 - Recitation porch door: a bronze double door with 2 × 4 lites per leaf (heavier stiles, 0.3 m bottom rail, top rail) under a 0.16 m transom bar and a tall four-light glazed transom (about 0.8 m, the transom-to-leaf ratio of east-porch-closeup); door glass now uses the windows' reflective sky tint (parallax glass 0x7d8a92, no blinds) instead of the dark storefront glass; brushed metal vertical pulls on the meeting stiles. Shot `recitation-sbs-porch`.
-- Knoy conifers: about 15 % narrower (radius 2.3 × scale, ±10 % jitter), height ±16 % per tree, and a per-tree lean of 1 to 3.5° in a random direction (`lean` / `leanDir` in `conifer.js`; tiers and leader drift with height), tier radius jitter widened. Colliders keep the R6 sizes (`firSolidPts`). The stepped court planters are replaced by one ramped planter per side (sloped brick wall and cap following the walk, ivy, pipe rail) as in entrance-court-spring; collider rects unchanged. The Grant St fence has three rails. Shots `knoy-sbs-spring`, `-tower`.
+- Knoy conifers: about 15 % narrower (radius 2.3 × scale, ±10 % jitter), height ±16 % per tree, and a per-tree lean of 1 to 3.5° in a random direction (`lean` / `leanDir` in `conifer.js`; tiers and leader drift with height), tier radius jitter widened. Colliders keep the R6 sizes (`firSolidPts`). The stepped court planters are replaced by one ramped planter per side (sloped brick wall and cap following the walk, ivy, pipe rail) as in entrance-court-spring; collider rects unchanged. The Grant St fence has three rails. New low curved court wall (entrance-court-spring, right of the walk): 0.55 m brick with a concrete cap and black pipe rail, leaving the south planter's door end and bending away along the lawn (a quadratic curve in six straight runs); the six runs are appended as colliders (0.65 m). Shots `knoy-sbs-spring` (from a little further back so the court reads), `-tower`.
 - Math undercroft: pavers lifted to a mid red-brown (`paverTexture` tinted 0xffe8dc, gain 1.5), the concrete warmed (0xfaf0e2), the soffit warmed toward the grey-brown of photo 05. Shot `math-sbs-w05`.
 - Hicks: the at-grade mulch bed north of the lightwell and both State St mulch strips are now `noGrass` along with the garden and lightwell rings (tufts grew through the shrub bed). Shot `hicks-sbs-well`.
 
@@ -109,7 +109,8 @@ R7 (windows, porch): windows enlarged (ground floor 1.35 to 4.0 m, second 5.4 to
 
 - Hicks: the sunken-garden curtain wall and skylights have no reference photos (the lightwell photos show only the street parapet, rail, shrubs and trees); window-wall reflections.
 - Math: west wing facades (ortho only); the lifted soffit still leans slightly olive in deep shade.
-- Knoy: curved low court wall, NE link to Nuclear Engineering.
+- Knoy: NE link to Nuclear Engineering (alley-nuclear-eng shows a side door with a brick-cheeked stair; its place on the footprint is uncertain); the court wall's exact line is from the photo, not surveyed.
+- Colliders changed in R8: six Knoy court-wall runs appended; run the bake check after merge.
 - Stanley Coulter: memorial-mall summer canopies hide the front in the winter photo pose (memorial-mall is another team's).
 - Teal cutout spruces outside academic-core modules (shared `env/trees.js` spruce): routed to the coordinator.
 - Colliders changed in this pass: run the collision bake check after merge (never baked here).

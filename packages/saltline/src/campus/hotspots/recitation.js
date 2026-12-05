@@ -265,7 +265,7 @@ export async function build(G, zone) {
       bar(s.u0 + of, s.v0, s.u1 - of, s.v0 + 0.3); bar(s.u0 + of, s.dt - 0.12, s.u1 - of, s.dt); // bottom and top rails
       bar(s.u0 + of, s.dt, s.u1 - of, s.dt + 0.16); // transom bar
       { // brushed-metal vertical pull handles on the meeting stiles, standing 6 cm proud
-        const M = K.b('pull'), pv0 = s.v0 + 0.85, pv1 = s.v0 + 1.85, df = -0.335, w = 0.04;
+        const M = K.b('pull'), pv0 = s.v0 + 0.85, pv1 = s.v0 + 1.85, df = -0.215, w = 0.04; // d is along the outward normal: the leaves sit at -0.275, so the pulls stand out at -0.215
         for (const pu of [um - st / 2 - w / 2, um + st / 2 - w / 2]) {
           M.q(Wret.P(pu, pv0, df), Wret.P(pu + w, pv0, df), Wret.P(pu + w, pv1, df), Wret.P(pu, pv1, df));
           for (const su of [pu, pu + w]) M.q(Wret.P(su, pv0, d), Wret.P(su, pv0, df), Wret.P(su, pv1, df), Wret.P(su, pv1, d));

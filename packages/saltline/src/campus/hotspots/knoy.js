@@ -356,6 +356,46 @@ function rampPlanter(K, x0, z0, x1, z1, hA, hB, railZ = null) {
   }
   for (let x = x0 + 0.9, k = 0; x < x1 - 0.5; x += 1.3, k++) shrubCluster(K, 'ivyM', x, (z0 + z1) / 2 + ((k % 3) - 1) * 0.8, h(x) - 0.1, 0.55, 0.32, x + z0);
 }
+// R8: low curved court wall (entrance-court-spring, right of the walk): brick, concrete cap, black pipe rail on top; it leaves the
+// south planter's door end and bends away along the lawn. Quadratic curve sampled into straight runs (also the collider runs).
+const CW_H = 0.55, CW_T = 0.15;
+function courtWallPts() {
+  const A = [263.25, -54.7], C = [262.9, -60.5], B = [266.0, -63.6], out = [];
+  for (let k = 0; k <= 6; k++) { const t = k / 6, u = 1 - t; out.push([u * u * A[0] + 2 * u * t * C[0] + t * t * B[0], u * u * A[1] + 2 * u * t * C[1] + t * t * B[1]]); }
+  return out;
+}
+function segQuad(a, b, t, ext = 0) {
+  const dx = b[0] - a[0], dz = b[1] - a[1], L = Math.hypot(dx, dz), ux = dx / L, uz = dz / L, nx = -uz * t, nz = ux * t;
+  const a2 = [a[0] - ux * ext, a[1] - uz * ext], b2 = [b[0] + ux * ext, b[1] + uz * ext];
+  return [[a2[0] + nx, a2[1] + nz], [b2[0] + nx, b2[1] + nz], [b2[0] - nx, b2[1] - nz], [a2[0] - nx, a2[1] - nz]];
+}
+function courtWall(K) {
+  const P = courtWallPts(), Bk = K.b('brick'), C = K.b('conc'), I = K.b('iron'), ht = CW_H, ct = 0.1, r = 0.03;
+  const face = (B, p, q, y0, y1, s0) => { const L = Math.hypot(q[0] - p[0], q[1] - p[1]); B.q([p[0], y0, p[1]], [q[0], y0, q[1]], [q[0], y1, q[1]], [p[0], y1, p[1]], 1, 1, [[s0, y0], [s0 + L, y0], [s0 + L, y1], [s0, y1]]); };
+  let s = 0;
+  for (let i = 0; i < P.length - 1; i++) {
+    const w = segQuad(P[i], P[i + 1], CW_T, 0.08), c = segQuad(P[i], P[i + 1], CW_T + 0.04, 0.1), L = Math.hypot(P[i + 1][0] - P[i][0], P[i + 1][1] - P[i][1]);
+    face(Bk, w[0], w[1], 0, ht, s); face(Bk, w[2], w[3], 0, ht, s);
+    C.q([c[0][0], ht + ct, c[0][1]], [c[1][0], ht + ct, c[1][1]], [c[2][0], ht + ct, c[2][1]], [c[3][0], ht + ct, c[3][1]], 1, 1);
+    face(C, c[0], c[1], ht, ht + ct, s); face(C, c[2], c[3], ht, ht + ct, s);
+    // rail: posts at the run starts, a square top tube along each run
+    const a = P[i], b = P[i + 1], y = ht + ct + 0.85;
+    K.box('iron', a[0] - r, ht + ct, a[1] - r, a[0] + r, y, a[1] + r);
+    for (const [dy0, dn0, dy1, dn1] of [[r, -r, r, r], [-r, r, -r, -r], [r, r, -r, r], [-r, -r, r, -r]]) {
+      const n = [-(b[1] - a[1]) / L, (b[0] - a[0]) / L];
+      I.q([a[0] + n[0] * dn0, y + dy0, a[1] + n[1] * dn0], [b[0] + n[0] * dn0, y + dy0, b[1] + n[1] * dn0], [b[0] + n[0] * dn1, y + dy1, b[1] + n[1] * dn1], [a[0] + n[0] * dn1, y + dy1, a[1] + n[1] * dn1], 1, 1);
+    }
+    s += L;
+  }
+  const e = P[P.length - 1]; K.box('iron', e[0] - r, ht + ct, e[1] - r, e[0] + r, ht + ct + 0.85, e[1] + r);
+  // end faces
+  for (const [p, q] of [[P[0], P[1]], [P[P.length - 1], P[P.length - 2]]]) { const w = segQuad(p, q, CW_T, 0.08); face(Bk, w[3], w[0], 0, ht, 0); }
+}
+function courtWallSolids() {
+  const P = courtWallPts(), out = [];
+  for (let i = 0; i < P.length - 1; i++) out.push({ poly: segQuad(P[i], P[i + 1], CW_T + 0.04, 0.08), baseY: 0, topY: CW_H + 0.1, surface: 'concrete' });
+  return out;
+}
 function jmaple(K, x, z, r = 1.3, hh = 2.1, seed = 1) {
   // low, wide, layered dome on a short forked trunk (entrance-stepped-facade), not a cone
   K.cyl('bark', x, z, 0.08, 0, 0.9, 6, { caps: false, r1: 0.05 });
@@ -375,6 +415,7 @@ function site(K) {
   // eastwards with the walk (were stepped boxes); collider footprints and heights unchanged
   rampPlanter(K, 263.2, -54.6, 274.2, -51.25, 0.95, 0.5, -51.45);
   rampPlanter(K, 264.6, -47.55, 274.2, -44.4, 0.95, 0.45, -47.35);
+  courtWall(K);
   // concrete block benches + round flower planters at the storefront
   K.box('conc', 261.0, 0, -54.2, 262.6, 0.48, -53.0, { skip: ['bottom'] }); K.box('conc', 261.0, 0, -45.7, 262.6, 0.48, -44.5, { skip: ['bottom'] });
   for (const z of [-52.3, -46.4]) { K.cyl('conc', 260.4, z, 0.55, 0, 0.55, 12, { r1: 0.62 }); shrubCluster(K, 'flowers', 260.4, z, 0.5, 0.42, 0.3, z); }
@@ -385,7 +426,7 @@ function site(K) {
   K.cap('ivy', rect(266.3, -35.3, 270.4, T2.z0 - 0.2), 0.02, 0.6);
   K.cap('ivy', [[265.9, -35.5], [258.6, -43.6], [259.7, -44.7], [267.0, -36.6]], 0.021, 0.6);
   K.cap('ivy', rect(233.0, -12.0, T2.x0, -10.4), 0.02, 0.6);
-  for (const [x, z] of [[264.5, -58.2], [269.0, -62.6], [262.0, -66.0], [256.0, -70.5]]) shrubCluster(K, 'shrub2', x, z, 0.02, 0.9, 1.1, x * 0.7 + z);
+  for (const [x, z] of [[265.2, -58.4], [269.0, -62.6], [262.0, -66.0], [256.0, -70.5]]) shrubCluster(K, 'shrub2', x, z, 0.02, 0.9, 1.1, x * 0.7 + z);
   for (const [x, z] of [[277.4, -52.8], [277.4, -45.8], [266.8, -40.0], [271.2, -9.6]]) lamp(K, x, z);
   // walk round the SE stair tower (tower-ribbon-windows-autumn): round flower planters and a block bench by the tower foot
   for (const [x, z] of [[269.6, -10.4], [272.8, -8.6], [275.6, -8.2]]) { K.cyl('conc', x, z, 0.5, 0, 0.5, 12, { r1: 0.58 }); shrubCluster(K, 'flowers', x, z, 0.46, 0.4, 0.3, x); }
@@ -515,7 +556,7 @@ export async function build(G = {}, zone) {
     clear: [offsetRing(FP, 2.0), rect(258.5, -57.5, 280.5, -42.5)],
     noGrass: [rect(BX0 - 0.2, EP[4][1], 263.2, EP[0][1]), rect(262.8, -51.4, 280.4, -47.4)], // court walk: keep the grass tufts off the paving
     group,
-    solids: [...solids(), ...walkTreeSolids(walkPts), ...coniferSolids(firSolidPts)], // trunk colliders appended (R6; R7 keeps the R6 trunk sizes)
+    solids: [...solids(), ...walkTreeSolids(walkPts), ...coniferSolids(firSolidPts), ...courtWallSolids()], // trunk colliders appended (R6; R7 keeps the R6 trunk sizes); R8 court wall runs appended
     view: { x: vx, z: vz, yaw: Math.atan2(-(258.7 - vx), -(DZ - vz)) },
     stats,
     update() {},

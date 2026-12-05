@@ -550,6 +550,11 @@ Reference photographs are used for comparison only and are not shipped. The sour
 - `reference/alt/union/sources.txt`: Esri aerial (needs-clearance) and the repo's existing Union photos: Herzog CC BY 4.0, Delso CC BY-SA 4.0, Amerique CC BY 3.0, Junkyardsparkle postcards public domain, and the Flickr and Street View frames (needs-clearance).
 - `reference/alt/hilltop/sources.txt`: Purdue Housing hero photo and two Esri World Imagery aerials. All needs-clearance.
 - The Union textures are unchanged and already recorded in `docs/assets.md`. The new door, limestone-base and lamp details reuse existing materials or flat colours.
+- Coverage batch 1 (Dudley, Bailey, Library, City Hall, St. Thomas Aquinas, FUSE): no new shipped files. The brick, shingle, clay tile, standing-seam, siding and panel textures of `lib/alt-dorms-north-cover.js` are drawn on a canvas in code. Reference photos only:
+  - `reference/alt/wl-library/sources.txt`: Commons "West Lafayette Public Library.jpg", Moon motif, CC BY-SA 3.0; Commons "West Lafayette, Indiana Public Library and urban spread.jpg", Qsthomson, CC BY-SA 3.0.
+  - `reference/alt/st-thomas/sources.txt`: Commons "St. Tom's Bell Tower.jpg", Communications535, CC BY-SA 4.0; Esri aerial, needs-clearance.
+  - `reference/alt/city-hall/sources.txt`: Commons "Morton School, West Lafayette.jpg", Nyttend, public domain; Esri aerial, needs-clearance.
+  - `reference/alt/dudley`, `bailey`, `fuse` `/sources.txt`: Esri World Imagery aerials only. All needs-clearance.
 
 ### dorms-sw-mall (from `docs/alt/dorms-sw-mall.md`)
 

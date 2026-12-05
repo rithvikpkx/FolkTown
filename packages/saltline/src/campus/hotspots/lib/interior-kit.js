@@ -7,6 +7,14 @@
 //   K.slab({ x0, z0, x1, z1 }, 4.2, { holes: [{ x0: 1, z0: 3, x1: 3.2, z1: 11 }] });   // second floor with the stair hole
 //   ...
 //   return { id, group: K.group, ...K.finish() };                    // -> { solids, boxes, interiorBoxes, lights, navOpen }
+//   (lazy meshes: return { id, group, ...lazyInterior((K) => { ...same calls... }, { baseY, origin, yaw }) } instead)
+//
+// Pieces: structure (wallWithOpenings, slab, stairs, column, doubleGlassDoors, ceilingGrid, trussBay), sports
+// (bleacherTier, courtMarkings), furniture (chair, table [rect | round, with chairs], tableGrid, chairRows, studyTables,
+// seatRows [stepped auditorium], bookshelves, loungeSeating, makerspaceBench, counter, railing) and fake lighting
+// (fixtureStrip, pendants, lamp: emissive, no lights; lightPool: additive vertex-colour floor pools, one draw per kit).
+// Everything merges into one mesh per material, so never build a Mesh per item; real PointLights only via K.light /
+// ceilingGrid (at most 8 per building; they go to the hifi/lights.js pool).
 //
 // Coordinates: every kit call takes LOCAL metres (x, z in the interior frame, y above the interior's floor 0). The frame is
 // `origin` + rotation `yaw` (three.js rotation.y convention) in the xz plane and `baseY` vertically: K.group carries that
@@ -22,7 +30,7 @@
 //     collider from door.y1 to the wall top, so a 1.8 m capsule walks through a 2.1 m+ door;
 //   - stairs emit one collider per step with stepH <= 0.22 m (< the 0.42 m step-up of moveCapsule) plus treads, risers,
 //     stringers and handrails; the last tread is flush with `y0 + rise` so it meets the upper slab.
-import { Color, Group, MeshStandardMaterial, PointLight } from 'three';
+import { AdditiveBlending, BufferAttribute, BufferGeometry, Color, DoubleSide, Group, Mesh, MeshBasicMaterial, MeshStandardMaterial, PointLight } from 'three';
 import { Buf, std } from './common.js';
 import { clearArchGlassMaterial } from './glass.js';
 
@@ -46,6 +54,34 @@ const DEF = {
   glass: () => clearArchGlassMaterial(),
 };
 
+// dry-mode bucket: swallows geometry (see createInterior's `dry`)
+const DRY = { p: [], tris: 0, q() {}, tri() {}, mesh() { return null; } };
+// one shared material for every kit's light pools (K.lightPool): additive, unlit, so black rims add nothing
+let POOL = null;
+const poolMaterial = () => POOL || (POOL = new MeshBasicMaterial({ name: 'interior_light_pool', vertexColors: true, transparent: true, blending: AdditiveBlending, depthWrite: false, side: DoubleSide, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 }));
+
+/**
+ * Lazy interior in one call (hifi/hotspots.js "Lazy interiors": colliders eager, meshes lazy). `plan(K)` makes the same
+ * kit calls you would make on createInterior(o); it runs twice: now on a DRY kit (colliders, interiorBoxes, navOpen and
+ * light descriptors only, no geometry) and later, on first approach, on a MESH-ONLY kit (geometry only). So plan() must be
+ * deterministic (no Math.random; use a seeded rng). Returns build-result fields to spread into the module's result:
+ *   return { id, group, ...lazyInterior((K) => { ... }, { baseY, origin, yaw, materials }, { anchor, radius, show }) };
+ * (merge `solids` / `boxes` with the module's own lists if it has them). The lazy group is one group in the kit's frame;
+ * for per-floor groups (loader `floors`), write your own interior.build with one meshOnly kit per floor.
+ */
+export function lazyInterior(plan, o = {}, lazy = {}) {
+  const D = createInterior({ ...o, dry: true });
+  plan(D);
+  const { solids, boxes, interiorBoxes, lights, navOpen } = D.finish();
+  return {
+    solids, boxes, interiorBoxes, lights, navOpen,
+    interior: {
+      ...lazy,
+      build: () => { const K = createInterior({ ...o, meshOnly: true }); plan(K); const { tris } = K.finish(); K.group.userData.tris = tris; return { group: K.group }; },
+    },
+  };
+}
+
 const sub = (a, b) => [a[0] - b[0], a[1] - b[1], a[2] - b[2]];
 const crs = (a, b) => [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]];
 const dot = (a, b) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2];
@@ -59,6 +95,8 @@ const dot = (a, b) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2];
  *              steel, dark, fabric, court, paint, gold, rubber, books, light, glass)
  *   surface    default physics surface ('concrete')
  *   name       group name
+ *   dry        colliders + data only: no geometry or materials (the eager pass of a lazy interior, see lazyInterior)
+ *   meshOnly   geometry only: colliders, interiorBoxes, navOpen and lights are dropped (the lazy pass)
  */
 export function createInterior(o = {}) {
   const baseY = o.baseY ?? 0, origin = o.origin ?? [0, 0], yaw = o.yaw ?? 0;
@@ -68,12 +106,14 @@ export function createInterior(o = {}) {
   group.name = o.name ?? 'interior';
   group.position.set(origin[0], baseY, origin[1]);
   group.rotation.y = yaw;
-  const mats = new Map(), bufs = new Map();
+  const mats = new Map(), bufs = new Map(), pools = []; // pools: lightPool vertices [[x,y,z], [r,g,b]] (one additive mesh)
   const solids = [], boxes = [], interiorBoxes = [], lights = [], navOpen = [];
   const SURF = o.surface ?? 'concrete';
 
   /** local (x, z) -> world [x, z] (three.js Ry: x' = x cos + z sin, z' = -x sin + z cos) */
   const toW = (x, z) => [origin[0] + x * cy + z * sy, origin[1] - x * sy + z * cy];
+  // dry: colliders + data only (no geometry, no materials); meshOnly: geometry only (colliders, lights, boxes dropped)
+  const dry = !!o.dry, meshOnly = !!o.meshOnly;
   const mat = (k) => {
     if (k && typeof k === 'object') return k;
     if (!mats.has(k)) mats.set(k, o.materials?.[k] ?? (DEF[k] ? DEF[k]() : DEF.wall()));
@@ -81,6 +121,7 @@ export function createInterior(o = {}) {
   };
   /** merged-geometry bucket for a material key or Material (colored: per-vertex colours) */
   const buf = (k = 'wall', colored = false) => {
+    if (dry) return DRY;
     const m = mat(k), key = m.uuid + (colored ? 'c' : '');
     if (!bufs.has(key)) bufs.set(key, new Buf(m, colored));
     return bufs.get(key);
@@ -127,7 +168,7 @@ export function createInterior(o = {}) {
    * opts: surface, noNav, noProxy
    */
   const collide = (poly, y0, y1, opts = {}) => {
-    if (!(y1 > y0) || poly.length < 3) return;
+    if (meshOnly || !(y1 > y0) || poly.length < 3) return;
     const W = poly.map(([x, z]) => toW(x, z));
     const isRect = W.length === 4 && W.every((p, i) => { const q = W[(i + 1) % 4]; return Math.abs(p[0] - q[0]) < 1e-6 || Math.abs(p[1] - q[1]) < 1e-6; });
     const surface = opts.surface ?? SURF, noNav = !!opts.noNav;
@@ -140,7 +181,7 @@ export function createInterior(o = {}) {
   };
   const rectPoly = (r) => [[r.x0, r.z0], [r.x1, r.z0], [r.x1, r.z1], [r.x0, r.z1]];
   const normRect = (r) => ({ x0: Math.min(r.x0, r.x1), z0: Math.min(r.z0, r.z1), x1: Math.max(r.x0, r.x1), z1: Math.max(r.z0, r.z1) });
-  const navW = (ax, az, bx, bz, w) => { const a = toW(ax, az), b = toW(bx, bz); navOpen.push([a[0], a[1], b[0], b[1], w]); };
+  const navW = (ax, az, bx, bz, w) => { if (meshOnly) return; const a = toW(ax, az), b = toW(bx, bz); navOpen.push([a[0], a[1], b[0], b[1], w]); };
 
   const K = {
     group, baseY, origin, yaw, toW, mat, buf, box, beam, collide, solids, boxes, interiorBoxes, lights, navOpen,
@@ -320,7 +361,10 @@ export function createInterior(o = {}) {
     light(x, y, z, l = {}) {
       const pl = new PointLight(new Color(l.color ?? 0xfff1dc), l.intensity ?? 10, l.distance ?? 12, l.decay ?? 1.6);
       pl.position.set(x, y, z); pl.castShadow = false; pl.name = 'interior_light';
-      group.add(pl); lights.push(pl);
+      if (meshOnly) return pl; // the lazy mesh pass: the eager (dry) pass already described this light
+      if (dry) { const w = toW(x, z); pl.position.set(w[0], baseY + y, w[1]); } // parentless, module frame: the loader parents it
+      else group.add(pl);
+      lights.push(pl);
       return pl;
     },
 
@@ -541,18 +585,206 @@ export function createInterior(o = {}) {
       return n + 1;
     },
 
+    // ---------------- furniture library (round 9): everything merges into the per-material buckets above, so a room of
+    // 300 chairs is still one draw per material. Colliders are emitted only where a player would bump (tables, counters,
+    // railings, seat-row risers), never per chair. Each piece takes local x,z and an optional yaw (radians, local frame).
+
+    /** one chair (seat, back, 4 legs) at local x,z facing local yaw (0 = facing -z, the back on +z); no collider */
+    chair(x, z, c = {}) {
+      const ry = c.yaw ?? 0, S = buf(c.mat ?? 'fabric'), L = buf(c.legMat ?? 'steel'), cs = Math.cos(ry), sn = Math.sin(ry);
+      const P = (u, v) => [x + u * cs + v * sn, z - u * sn + v * cs], sh = c.seatH ?? 0.45, w = c.w ?? 0.46;
+      let p = P(0, 0); box(S, p[0], sh, p[1], w, 0.06, 0.44, ry);
+      p = P(0, 0.2); box(S, p[0], sh + 0.3, p[1], w, 0.5, 0.05, ry);
+      for (const [u, v] of [[-1, -1], [1, -1], [1, 1], [-1, 1]]) { p = P(u * (w / 2 - 0.03), v * 0.19); box(L, p[0], sh / 2 - 0.02, p[1], 0.025, sh - 0.04, 0.025, ry); }
+    },
+
+    /** table at local x,z: rectangular (w x d) or round (r); h (0.74); chairs: n per long side (0 = none) or 'round' count */
+    table(x, z, t = {}) {
+      const ry = t.yaw ?? 0, h = t.h ?? 0.74, T = buf(t.mat ?? 'wood'), L = buf(t.legMat ?? 'steel'), cs = Math.cos(ry), sn = Math.sin(ry);
+      const P = (u, v) => [x + u * cs + v * sn, z - u * sn + v * cs];
+      if (t.r) {
+        const r = t.r, seg = t.seg ?? 12;
+        for (let i = 0; i < seg; i++) { // top as a fan of quads (centre, edge, edge, centre)
+          const a0 = (i / seg) * Math.PI * 2, a1 = ((i + 1) / seg) * Math.PI * 2;
+          const e0 = [x + Math.sin(a0) * r, z + Math.cos(a0) * r], e1 = [x + Math.sin(a1) * r, z + Math.cos(a1) * r];
+          qn(T, [x, h, z], [e0[0], h, e0[1]], [e1[0], h, e1[1]], [x, h, z], [0, 1, 0]);
+          qn(T, [e0[0], h - 0.04, e0[1]], [e1[0], h - 0.04, e1[1]], [e1[0], h, e1[1]], [e0[0], h, e0[1]], [Math.sin((a0 + a1) / 2), 0, Math.cos((a0 + a1) / 2)]);
+        }
+        box(L, x, h / 2, z, 0.08, h, 0.08); box(L, x, 0.02, z, r * 0.9, 0.04, r * 0.9);
+        const n = t.chairs ?? 4;
+        for (let i = 0; i < n; i++) { const a = (i / n) * Math.PI * 2 + ry; K.chair(x + Math.sin(a) * (r + 0.35), z + Math.cos(a) * (r + 0.35), { yaw: a + Math.PI, mat: t.chairMat, legMat: t.legMat }); }
+        collide([[x - r, z - r], [x + r, z - r], [x + r, z + r], [x - r, z + r]], 0, h + 0.02, { surface: 'wood' });
+        return;
+      }
+      const w = t.w ?? 1.6, d = t.d ?? 0.8;
+      let p = P(0, 0); box(T, p[0], h - 0.02, p[1], w, 0.04, d, ry);
+      for (const [u, v] of [[-1, -1], [1, -1], [1, 1], [-1, 1]]) { p = P(u * (w / 2 - 0.06), v * (d / 2 - 0.06)); box(L, p[0], (h - 0.04) / 2, p[1], 0.04, h - 0.04, 0.04, ry); }
+      const n = t.chairs ?? 0;
+      for (let i = 0; i < n; i++) for (const sv of [-1, 1]) {
+        const u = -w / 2 + (w / n) * (i + 0.5), q = P(u, sv * (d / 2 + 0.36));
+        K.chair(q[0], q[1], { yaw: ry + (sv < 0 ? Math.PI : 0), mat: t.chairMat, legMat: t.legMat });
+      }
+      collide([[-w / 2, -d / 2], [w / 2, -d / 2], [w / 2, d / 2], [-w / 2, d / 2]].map(([u, v]) => P(u, v)), 0, h + 0.02, { surface: 'wood' });
+    },
+
+    /** grid of tables filling a local rect (dining hall, classroom): table() options + gapX (1.4), gapZ (1.6); returns count */
+    tableGrid(area, t = {}) {
+      const r = normRect(area), tw = t.r ? t.r * 2 : t.w ?? 1.6, td = t.r ? t.r * 2 : t.d ?? 0.8, gx = t.gapX ?? 1.4, gz = t.gapZ ?? 1.6;
+      const cols = Math.max(1, Math.floor((r.x1 - r.x0 + gx) / (tw + gx))), rows = Math.max(1, Math.floor((r.z1 - r.z0 + gz) / (td + gz)));
+      const ox = (r.x0 + r.x1) / 2 - ((cols - 1) * (tw + gx)) / 2, oz = (r.z0 + r.z1) / 2 - ((rows - 1) * (td + gz)) / 2;
+      for (let i = 0; i < cols; i++) for (let j = 0; j < rows; j++) K.table(ox + i * (tw + gx), oz + j * (td + gz), t);
+      return cols * rows;
+    },
+
+    /** rows of loose chairs filling a local rect, all facing `yaw` (classroom / meeting room); spacing sx (0.6), sz (0.95) */
+    chairRows(area, c = {}) {
+      const r = normRect(area), sx = c.sx ?? 0.6, sz = c.sz ?? 0.95;
+      let n = 0;
+      for (let x = r.x0 + sx / 2; x <= r.x1 - sx / 2 + 1e-6; x += sx) for (let z = r.z0 + sz / 2; z <= r.z1 - sz / 2 + 1e-6; z += sz) { K.chair(x, z, c); n++; }
+      return n;
+    },
+
+    /**
+     * Stepped auditorium / lecture-hall seat rows. area: local rect; dir: '+z' | '-z' | '+x' | '-x' (rising direction, away
+     * from the stage); rise (0.3), tread (0.95), y0 (0), seat pitch (0.55), aisles: [s] centre offsets along the span from the
+     * low edge (default one centred aisle) of width aisle (1.1), with half-height steps (<= 0.2 m). Tiers are solid risers
+     * (colliders, noNav above the first); seats are merged fold-down seats with backs, arm dividers and a front modesty panel.
+     * Returns { rows, seats, top }.
+     */
+    seatRows(area, s = {}) {
+      const r = normRect(area), dir = s.dir ?? '+z', rise = s.rise ?? 0.3, tread = s.tread ?? 0.95, y0 = s.y0 ?? 0, pitch = s.pitch ?? 0.55, aw = s.aisle ?? 1.1;
+      const alongX = dir === '+z' || dir === '-z', depth = alongX ? r.z1 - r.z0 : r.x1 - r.x0, span = alongX ? r.x1 - r.x0 : r.z1 - r.z0;
+      const rows = s.rows ?? Math.max(1, Math.floor(depth / tread)), sgn = dir[0] === '+' ? 1 : -1;
+      const C = buf(s.mat ?? 'carpet'), Ri = buf(s.riserMat ?? 'trim'), St = buf(s.seatMat ?? 'fabric'), Fr = buf(s.frameMat ?? 'dark');
+      const W = (sp, d) => { // span offset, depth from the low edge -> local [x, z]
+        const D = sgn > 0 ? (alongX ? r.z0 : r.x0) + d : (alongX ? r.z1 : r.x1) - d, S = (alongX ? r.x0 : r.z0) + sp;
+        return alongX ? [S, D] : [D, S];
+      };
+      const R = (s0, s1, d0, d1) => { const a = W(s0, d0), b = W(s1, d1); return normRect({ x0: a[0], z0: a[1], x1: b[0], z1: b[1] }); };
+      const facing = alongX ? (sgn > 0 ? 0 : Math.PI) : (sgn > 0 ? -Math.PI / 2 : Math.PI / 2); // chair yaw: back towards the rise
+      const ais = (s.aisles ?? [span / 2]).map((c) => [c - aw / 2, c + aw / 2]).sort((a, b) => a[0] - b[0]);
+      const runs = []; let at = 0;
+      for (const [a0, a1] of ais) { if (a0 - at > pitch) runs.push([at, a0]); at = Math.max(at, a1); }
+      if (span - at > pitch) runs.push([at, span]);
+      let seats = 0;
+      for (let i = 0; i < rows; i++) {
+        const top = y0 + i * rise, d0 = i * tread, d1 = (i + 1) * tread;
+        if (i > 0) for (const [s0, s1] of [[0, span]]) { // tier: carpeted top + riser face, collider
+          const q = R(s0, s1, d0, d1), cy = (y0 + top) / 2;
+          box(C, (q.x0 + q.x1) / 2, top - 0.01, (q.z0 + q.z1) / 2, q.x1 - q.x0, 0.02, q.z1 - q.z0);
+          box(Ri, (q.x0 + q.x1) / 2, cy, (q.z0 + q.z1) / 2, q.x1 - q.x0, top - y0 - 0.02, q.z1 - q.z0);
+          collide(rectPoly(q), y0, top, { surface: 'concrete', noNav: i > 1 });
+        }
+        for (const [a0, a1] of ais) { // aisle half step up to the next tier
+          if (i + 1 >= rows) break;
+          const q = R(a0, a1, d1 - tread / 2, d1), ty = top + rise / 2;
+          box(Ri, (q.x0 + q.x1) / 2, (y0 + ty) / 2, (q.z0 + q.z1) / 2, q.x1 - q.x0, ty - y0, q.z1 - q.z0);
+          collide(rectPoly(q), y0, ty, { surface: 'concrete', noNav: true });
+        }
+        for (const [s0, s1] of runs) {
+          const n = Math.floor((s1 - s0) / pitch), off = s0 + (s1 - s0 - n * pitch) / 2;
+          const panel = R(s0, s1, d0 + 0.08, d0 + 0.12); // modesty panel in front of the row
+          box(Fr, (panel.x0 + panel.x1) / 2, top + 0.42, (panel.z0 + panel.z1) / 2, panel.x1 - panel.x0, 0.84, panel.z1 - panel.z0);
+          for (let k = 0; k <= n; k++) { // seats + arm dividers between them (and at both ends)
+            const p = W(off + (k + 0.5) * pitch, d0 + tread * 0.55);
+            const cs = Math.cos(facing), sn = Math.sin(facing), P = (u, v) => [p[0] + u * cs + v * sn, p[1] - u * sn + v * cs];
+            let q = P(-pitch / 2, 0.05); box(Fr, q[0], top + 0.32, q[1], 0.05, 0.64, 0.56, facing);
+            if (k === n) break;
+            q = P(0, -0.02); box(St, q[0], top + 0.44, q[1], pitch - 0.06, 0.08, 0.46, facing);
+            q = P(0, 0.24); box(St, q[0], top + 0.78, q[1], pitch - 0.06, 0.62, 0.07, facing);
+            seats++;
+          }
+        }
+      }
+      return { rows, seats, top: y0 + (rows - 1) * rise };
+    },
+
+    /** service counter from local a to b (front on the left of a->b): kick, body, overhanging top; collider 0..h */
+    counter(a, b, c = {}) {
+      const h = c.h ?? 1.05, dep = c.depth ?? 0.7, L = Math.hypot(b[0] - a[0], b[1] - a[1]); if (L < 0.3) return;
+      const ux = (b[0] - a[0]) / L, uz = (b[1] - a[1]) / L, nx = -uz, nz = ux, ry = Math.atan2(ux, uz) - Math.PI / 2;
+      const Bd = buf(c.mat ?? 'wood'), Tp = buf(c.topMat ?? 'trim'), Kk = buf(c.kickMat ?? 'dark');
+      const at = (u, o) => [a[0] + ux * u + nx * o, a[1] + uz * u + nz * o];
+      let p = at(L / 2, dep / 2); box(Bd, p[0], (h - 0.04) / 2 + 0.05, p[1], L, h - 0.09, dep - 0.06, ry);
+      p = at(L / 2, dep / 2 - 0.04); box(Kk, p[0], 0.05, p[1], L, 0.1, dep - 0.14, ry);
+      p = at(L / 2, dep / 2 + 0.03); box(Tp, p[0], h - 0.02, p[1], L + 0.04, 0.04, dep + 0.06, ry);
+      if (c.glassGuard) { const G = buf('glass'); p = at(L / 2, 0.02); qn(G, [p[0] - ux * L / 2, h, p[1] - uz * L / 2], [p[0] + ux * L / 2, h, p[1] + uz * L / 2], [p[0] + ux * L / 2, h + 0.5, p[1] + uz * L / 2], [p[0] - ux * L / 2, h + 0.5, p[1] - uz * L / 2], [-nx, 0, -nz]); }
+      collide([at(0, 0), at(L, 0), at(L, dep), at(0, dep)], 0, h, { surface: 'wood' });
+    },
+
+    /** railing from local a to b at y0: posts every (1.2), top rail, mid rails or a glass infill (glass: true); thin collider */
+    railing(a, b, rl = {}) {
+      const y0 = rl.y0 ?? 0, h = rl.h ?? 1.07, every = rl.every ?? 1.2, M = buf(rl.mat ?? 'steel'), L = Math.hypot(b[0] - a[0], b[1] - a[1]); if (L < 0.1) return;
+      const n = Math.max(1, Math.round(L / every));
+      for (let i = 0; i <= n; i++) { const t = i / n, x = a[0] + (b[0] - a[0]) * t, z = a[1] + (b[1] - a[1]) * t; beam(M, [x, y0, z], [x, y0 + h, z], 0.045); }
+      beam(M, [a[0], y0 + h, a[1]], [b[0], y0 + h, b[1]], 0.06);
+      if (rl.glass) { const G = buf('glass'), nx = -(b[1] - a[1]) / L, nz = (b[0] - a[0]) / L; qn(G, [a[0], y0 + 0.08, a[1]], [b[0], y0 + 0.08, b[1]], [b[0], y0 + h - 0.06, b[1]], [a[0], y0 + h - 0.06, a[1]], [nx, 0, nz]); }
+      else for (const f of [0.35, 0.65]) beam(M, [a[0], y0 + h * f, a[1]], [b[0], y0 + h * f, b[1]], 0.03);
+      const nx = (-(b[1] - a[1]) / L) * 0.05, nz = ((b[0] - a[0]) / L) * 0.05;
+      if (rl.collide !== false) collide([[a[0] + nx, a[1] + nz], [b[0] + nx, b[1] + nz], [b[0] - nx, b[1] - nz], [a[0] - nx, a[1] - nz]], y0, y0 + h, { surface: 'metal', noNav: !!rl.noNav });
+    },
+
+    /** emissive linear fixture (LED strip / slot light) from local a to b at height y, facing down; w (0.1); no light */
+    fixtureStrip(a, b, y, f = {}) {
+      const w = f.w ?? 0.1, Lm = buf(f.mat ?? 'light'), Hs = buf(f.housingMat ?? 'trim'), L = Math.hypot(b[0] - a[0], b[1] - a[1]); if (L < 0.05) return;
+      const nx = (-(b[1] - a[1]) / L) * (w / 2), nz = ((b[0] - a[0]) / L) * (w / 2), ry = Math.atan2(b[0] - a[0], b[1] - a[1]) - Math.PI / 2;
+      qn(Lm, [a[0] + nx, y - 0.005, a[1] + nz], [b[0] + nx, y - 0.005, b[1] + nz], [b[0] - nx, y - 0.005, b[1] - nz], [a[0] - nx, y - 0.005, a[1] - nz], [0, -1, 0]);
+      if (f.housing !== false) box(Hs, (a[0] + b[0]) / 2, y + 0.03, (a[1] + b[1]) / 2, L + 0.02, 0.05, w + 0.04, ry);
+    },
+
+    /** pendant lamps over a local rect every (2.4) m: cord + emissive shade; hang from ceiling y to drop (0.9) below; no lights */
+    pendants(area, y, p = {}) {
+      const r = normRect(area), every = p.every ?? 2.4, drop = p.drop ?? 0.9, Sh = buf(p.mat ?? 'dark'), Lm = buf(p.lightMat ?? 'light');
+      let n = 0;
+      for (let x = r.x0 + every / 2; x < r.x1; x += every) for (let z = r.z0 + every / 2; z < r.z1; z += every) {
+        beam(Sh, [x, y, z], [x, y - drop, z], 0.012);
+        box(Sh, x, y - drop - 0.1, z, 0.36, 0.2, 0.36);
+        qn(Lm, [x - 0.15, y - drop - 0.205, z - 0.15], [x + 0.15, y - drop - 0.205, z - 0.15], [x + 0.15, y - drop - 0.205, z + 0.15], [x - 0.15, y - drop - 0.205, z + 0.15], [0, -1, 0]);
+        n++;
+      }
+      return n;
+    },
+
+    /** floor / desk lamp at local x,z: stem + glowing shade (h 1.5 floor lamp, 0.5 on a desk at y) */
+    lamp(x, z, l = {}) {
+      const y = l.y ?? 0, h = l.h ?? 1.5, M = buf(l.mat ?? 'dark'), Lm = buf(l.lightMat ?? 'light');
+      box(M, x, y + 0.02, z, 0.28, 0.04, 0.28); beam(M, [x, y, z], [x, y + h - 0.15, z], 0.03);
+      box(Lm, x, y + h - 0.08, z, 0.32, 0.22, 0.32);
+    },
+
+    /**
+     * Fake light: a soft additive pool of colour on a floor (or any level) at local x,z, radius r, at local y (0.012 above the
+     * floor), peak colour `color` scaled by `intensity` (0.35), fading to nothing at the rim. One shared additive vertex-colour
+     * mesh per kit (one draw for every pool), so rooms read as lit without spending the 8-light budget. Optional sx/sz stretch.
+     */
+    lightPool(x, z, r = 2.5, p = {}) {
+      if (dry) return;
+      const y = p.y ?? 0.012, col = new Color(p.color ?? 0xfff1dc).multiplyScalar(p.intensity ?? 0.35), seg = p.seg ?? 16, sx = p.sx ?? 1, sz = p.sz ?? 1;
+      const c = [col.r, col.g, col.b];
+      for (let i = 0; i < seg; i++) {
+        const a0 = (i / seg) * Math.PI * 2, a1 = ((i + 1) / seg) * Math.PI * 2;
+        const e0 = [x + Math.sin(a0) * r * sx, y, z + Math.cos(a0) * r * sz], e1 = [x + Math.sin(a1) * r * sx, y, z + Math.cos(a1) * r * sz];
+        const m0 = [x + Math.sin(a0) * r * sx * 0.45, y, z + Math.cos(a0) * r * sz * 0.45], m1 = [x + Math.sin(a1) * r * sx * 0.45, y, z + Math.cos(a1) * r * sz * 0.45];
+        const half = [c[0] * 0.55, c[1] * 0.55, c[2] * 0.55];
+        pools.push([[x, y, z], c], [m1, half], [m0, half]); // centre -> inner ring
+        pools.push([m0, half], [m1, half], [e1, [0, 0, 0]], [m0, half], [e1, [0, 0, 0]], [e0, [0, 0, 0]]); // inner ring -> rim
+      }
+    },
+
     /** register a camera-containment box (local rect, y0..y1) for render.js interior env / rain masking */
     interior(area, y0 = 0, y1 = 4) {
+      if (meshOnly) return;
       const r = normRect(area), c = rectPoly(r).map(([x, z]) => toW(x, z)), xs = c.map((p) => p[0]), zs = c.map((p) => p[1]);
       interiorBoxes.push({ min: [Math.min(...xs), baseY + y0, Math.min(...zs)], max: [Math.max(...xs), baseY + y1, Math.max(...zs)] });
     },
 
     /** extra navOpen disc at local x,z */
-    navDisc(x, z, rad) { const p = toW(x, z); navOpen.push([p[0], p[1], rad]); },
+    navDisc(x, z, rad) { if (meshOnly) return; const p = toW(x, z); navOpen.push([p[0], p[1], rad]); },
 
     /** build the merged meshes into the group; returns the hotspot contract fields */
     finish() {
       let tris = 0;
+      if (meshOnly) { solids.length = 0; boxes.length = 0; interiorBoxes.length = 0; lights.length = 0; navOpen.length = 0; }
       for (const B of bufs.values()) {
         if (!B.p.length) continue;
         const m = B.mesh(); m.name = 'interior_' + (B.mat.name || 'mat');
@@ -561,6 +793,13 @@ export function createInterior(o = {}) {
         group.add(m); tris += B.tris;
       }
       bufs.clear();
+      if (pools.length) { // fake light pools: one additive vertex-colour mesh (no lighting, no depth write)
+        const g = new BufferGeometry(), P = new Float32Array(pools.length * 3), C = new Float32Array(pools.length * 3);
+        pools.forEach(([p, c], i) => { P.set(p, i * 3); C.set(c, i * 3); });
+        g.setAttribute('position', new BufferAttribute(P, 3)); g.setAttribute('color', new BufferAttribute(C, 3)); g.computeBoundingSphere();
+        const m = new Mesh(g, poolMaterial()); m.name = 'interior_light_pools'; m.renderOrder = 1; m.castShadow = m.receiveShadow = false;
+        group.add(m); tris += pools.length / 3; pools.length = 0;
+      }
       group.userData.tris = tris;
       return { solids, boxes, interiorBoxes, lights, navOpen, tris };
     },

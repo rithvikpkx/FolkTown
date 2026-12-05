@@ -46,11 +46,41 @@
 //  - In-module LOD stays the module's job: THREE.LOD or a `pump` (hotspots/lib/alt-airport-kit.js) that swaps near/far
 //    meshes by camera distance; keep far meshes merged (one draw per material) and textures ≤ 1K beyond 150 m.
 //  Status at runtime: window.__hifi.hot.late = { pending, built, ms }; hot.buildDeferred(name) forces one.
+//
+// Lazy interiors (interior infrastructure, world team; decided 5 Dec 2026: COLLIDERS EAGER, MESHES LAZY). A module's build
+// result may carry
+//   interior: { anchor: [x, z], radius = 120, show = 40, build: () => ({ group, floors?: [{ y0, y1, group, always? }] }) }
+//  - Everything physical stays in the normal (eager) result: solids, boxes, interiorBoxes, navOpen and the `lights`
+//    descriptors. They go to physics, nav, walk floor and lights.js at load exactly as before, so the collision bake (which
+//    never builds interior meshes: ?bake=1) and the audit see the same colliders whether or not the meshes exist.
+//  - build() (sync or async; it may also return the group itself) runs ONCE, the first time the camera comes within `radius`
+//    m of `anchor` (x/z in the same frame as the module's interiorBoxes), one interior at a time, on the late path: lamp /
+//    night-glass patching (night.js lampLitTree), env-probe assignment, then a parallel compile (prewarm.js) while the group
+//    is still hidden, then it is added under the module's group (so it inherits the module's terrain lift and culling).
+//    Build the group in the module's own frame, like the rest of the module. Sprawling modules (bbox diagonal > 160 m, lifted
+//    per direct child, so a late child is not lifted) get group.position.y += the module lift at `anchor` (the same
+//    lift.baseAt the solids get); set `interior.lift: false` to position the group yourself. Keep build() cheap (~50-100 ms) or yield
+//    (await new Promise(requestAnimationFrame)) between chunks.
+//  - Visibility is the loader's from then on (do not toggle the returned group yourself): it is shown while the camera is
+//    inside one of the module's interiorBoxes, or within `show` m of their footprint (of `anchor` when there are none), and
+//    hidden otherwise. With `floors` (y0..y1 in the interiorBoxes' frame), a camera inside the building sees only the floor
+//    its eye is on (plus floors flagged `always: true`, e.g. an atrium); from outside every floor is shown.
+//  - `interior: { group, anchor, show }` with an already-built group (no build) only hands its visibility to the loader.
+//  - The loader sets `interior.owned = true` on the module's object synchronously when it takes the field (postProcess;
+//    not in bake mode or with ?interiors=0, where it leaves interiors alone), so a module's own interior pump can step
+//    aside: walc.js keeps `if (!interior.owned) int.group.visible = ...` in its LOD pump.
+//  - Shot tools: ?interiors=eager builds every interior during the load (and ?cam= within an interior's radius builds it
+//    first thing after __ready); ?interiors=0 never builds them (A/B perf); bake mode never builds them.
+//  Status: window.__hifi.hot.interiors = { pending, built, shown, ms }; hot.buildInterior(name) forces one (a Promise).
+//  Walk mode (?walk=1, walk.js / alt/fly.js): hotspot solids keep their world y-range (hifi/index.js ySolid), so the player
+//  walks under a solid based 1.9 m or more above the feet (lintels, upper slabs) and over one topped within 0.45 m (steps,
+//  slabs), whose top makeWalkFloor then uses as the floor; the shooter's capsule physics already worked this way.
 import { Box3, BufferAttribute, BufferGeometry, DynamicDrawUsage, ExtrudeGeometry, Frustum, Matrix4, Mesh, MeshStandardMaterial, Shape, Sphere, Vector2, Vector3 } from 'three';
 import { createLightPool, describeOnly } from './lights.js';
 import { compileForWorld } from './prewarm.js';
 import { fixModule } from './collision-fixes.js';
 import { lampLitTree } from './night.js';
+import { nightGlassTree } from '../hotspots/lib/glass.js';
 import { createPumpDriver, findPumps, packFarGroups } from './far-pack.js';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 
@@ -154,7 +184,7 @@ function liftModule(T, h, box, solidPolys) {
     const baseY = T.footprintBaseY(ring);
     h.group.position.y += baseY;
     if (T.flattenPoly) T.flattenPoly(rectPoly(bbox2(ring.concat(rectPoly([box.min.x, box.min.z, box.max.x, box.max.z], -Math.min(4, diag * 0.1)))), 0.5), baseY, FLAT_BLEND);
-    return { baseY, baseAt: () => baseY, parts: [] };
+    return { baseY, baseAt: () => baseY, parts: [] }; // (the group itself is lifted: children added later ride along)
   }
   // sprawling: one lift per direct child (scattered vehicles/props), the module median for children spanning everything
   const parts = [], b = new Box3(), all = [];
@@ -173,7 +203,23 @@ function liftModule(T, h, box, solidPolys) {
     if (a.d <= SPRAWL) { parts.push({ bb: a.r, y }); if (T.flattenPoly) T.flattenPoly(rectPoly(a.r, 0.5), y, FLAT_BLEND); }
   }
   const baseAt = (x, z) => { for (const q of parts) if (x >= q.bb[0] - 0.5 && x <= q.bb[2] + 0.5 && z >= q.bb[1] - 0.5 && z <= q.bb[3] + 0.5) return q.y; return med; };
-  return { baseY: med, baseAt, parts };
+  return { baseY: med, baseAt, parts, sprawl: true }; // (per child: a child added later is not lifted)
+}
+
+/** normalise a build result's `interior` (see the header); sh = the lift at the anchor (interiorBoxes / floors frame) */
+function interiorOf(h, lift, interiorBoxes, centre) {
+  const i = h.interior;
+  if (!i || typeof i !== 'object' || (typeof i.build !== 'function' && !(i.group && i.group.isObject3D))) return null;
+  let anchor = Array.isArray(i.anchor) && isFinite(i.anchor[0]) && isFinite(i.anchor[1]) ? [+i.anchor[0], +i.anchor[1]] : null;
+  let rect = null; // footprint of the interiorBoxes (world x/z), for the `show` distance
+  for (const b of interiorBoxes) rect = rect ? [Math.min(rect[0], b.min.x), Math.min(rect[1], b.min.z), Math.max(rect[2], b.max.x), Math.max(rect[3], b.max.z)] : [b.min.x, b.min.z, b.max.x, b.max.z];
+  if (!anchor) anchor = rect ? [(rect[0] + rect[2]) / 2, (rect[1] + rect[3]) / 2] : [centre.x, centre.z];
+  const sh = lift.baseAt(anchor[0], anchor[1]);
+  return {
+    anchor, rect: rect || [anchor[0], anchor[1], anchor[0], anchor[1]], radius: i.radius > 0 ? +i.radius : 120, show: i.show > 0 ? +i.show : 40,
+    build: typeof i.build === 'function' ? i.build : null, group: i.group && i.group.isObject3D ? i.group : null,
+    sh, lift: i.lift === false ? 0 : lift.sprawl ? sh : 0, state: 'pending', floors: [], shown: null,
+  };
 }
 
 /** one built module -> loader record (solids with world base/top, boxes, interiors, lights, nav carve, floor) */
@@ -225,6 +271,10 @@ function postProcess(G, name, h) {
     floor, centre: { x: c.x, z: c.z }, radius, top: gTop0 + lift.baseY, base: lift.baseY, stats: h.stats, update: h.update, farPack: h.farPack,
     terrainAware: aware, boxes, interiorBoxes, lights, navOpen,
   };
+  record.interior = interiorOf(h, lift, interiorBoxes, record.centre);
+  // (sync: a module's own interior pump checks `owned` and steps aside; not in bake / ?interiors=0, where the loader leaves
+  // interiors alone and modules keep their old behaviour)
+  if (record.interior && param('bake') !== '1' && param('interiors') !== '0') h.interior.owned = true;
   // what the physics and the bots' map get: the lists above with the audit's corrections (collision-fixes.js).
   // ?colfix=0 leaves them out, which is how the audit sees the module as it was written
   const phys = param('colfix') === '0' ? null : fixModule(name, record);
@@ -268,7 +318,9 @@ export function carveNav(nav, hot) {
 export function makeWalkFloor(hot, terrain) {
   const ground = (x, z) => (terrain ? terrain.heightAt(x, z) : 0);
   const mods = hot.list.map((l) => {
-    const polys = (l.solids || []).filter((s) => s.elevated);
+    // every solid top is a floor once the feet are within a step of it (elevated slabs, and the steps / plinths of y-ranged
+    // interiors, which walk mode now lets the player step over: walk.js / alt/fly.js y-range rule)
+    const polys = l.solids || [];
     if (!(l.boxes && l.boxes.length) && !polys.length) return null;
     const bb = [Infinity, Infinity, -Infinity, -Infinity];
     for (const b of l.boxes || []) { bb[0] = Math.min(bb[0], b.min.x); bb[1] = Math.min(bb[1], b.min.z); bb[2] = Math.max(bb[2], b.max.x); bb[3] = Math.max(bb[3], b.max.z); }
@@ -404,7 +456,7 @@ export async function loadAllHotspots(G, zone, { protect = [], filter = param('h
  * shadows of tall towers behind the camera survive) is outside the camera frustum, or when it is farther than `hide`
  * metres — then a far proxy (its solids extruded to their measured tops, one merged mesh) is drawn instead.
  */
-export function installHotspots(G, root, hot, { physics = true, hide = HIDE, onLate = null, seen = null } = {}) {
+export function installHotspots(G, root, hot, { physics = true, hide = HIDE, onLate = null, onInterior = null, seen = null } = {}) {
   const proxyMat = new MeshStandardMaterial({ color: 0xa08672, roughness: 0.9, metalness: 0 });
   // draw-call savings (far-pack.js): LOD pumps driven from the scene instead of drawn (?pumps=0 off), far groups packed into
   // vertex-colour meshes (?farpack=0 off, or farPack: false in a module's build result or lod), far proxies merged per
@@ -472,6 +524,79 @@ export function installHotspots(G, root, hot, { physics = true, hide = HIDE, onL
   };
   for (const l of hot.list) { l.lod = l.lod || null; installOne(l); }
 
+  // lazy interiors (see the header): meshes built on first approach, one at a time; visibility owned here
+  const intOff = bake || param('interiors') === '0', eye0 = startEye();
+  const IN = hot.interiors = { pending: [], built: [], shown: [], ms: {}, failed: [] };
+  let ibusy = false, iN = -1, iL = [];
+  const intList = () => hot.list.filter((l) => l.interior);
+  const intStatus = () => { const L = intList(); IN.pending = L.filter((l) => l.interior.state === 'pending').map((l) => l.name); IN.shown = L.filter((l) => l.interior.shown).map((l) => l.name); };
+  const adoptInterior = (l, group, floors) => {
+    const it = l.interior;
+    it.group = group; group.visible = false; it.shown = false;
+    it.floors = (Array.isArray(floors) ? floors : []).filter((f) => f && f.group && f.group.isObject3D && isFinite(f.y0) && isFinite(f.y1)).map((f) => ({ y0: +f.y0 + it.sh, y1: +f.y1 + it.sh, group: f.group, always: !!f.always }));
+    if (!group.parent) l.group.add(group);
+  };
+  const buildInterior = async (l) => {
+    const it = l.interior;
+    if (!it || it.state !== 'pending') return it ? it.group : null;
+    if (!it.build) { it.state = 'built'; adoptInterior(l, it.group, []); intStatus(); return it.group; }
+    it.state = 'building';
+    const ts = performance.now();
+    try {
+      const r = await withTimeout(Promise.resolve(it.build()), TIMEOUT, l.name + ' interior');
+      const group = r && r.isObject3D ? r : r && r.group;
+      if (!group || !group.isObject3D) throw new Error('interior.build returned no group');
+      group.position.y += it.lift; // sprawling modules lift per child: this child too
+      const lamp = param('lamplight') !== '0';
+      try { if (lamp) lampLitTree(group); else nightGlassTree(group); } catch (e) { console.warn('[hotspots] interior lamp light', l.name, e); }
+      try { if (onInterior) onInterior(l, group); } catch (e) { console.warn('[hotspots] onInterior', l.name, e); }
+      // compile while hidden (prewarm compiles invisible objects too), so the first sight does not hitch
+      const gl = G.renderer;
+      if (gl && gl.compileAsync && G.camera && G.scene) {
+        group.visible = false; l.group.add(group);
+        try { group.updateMatrixWorld(true); await compileForWorld(gl, group, G.camera, G.scene); } catch { /* not fatal */ }
+      }
+      adoptInterior(l, group, r.floors);
+      it.state = 'built';
+      IN.built.push(l.name); IN.ms[l.name] = Math.round(performance.now() - ts);
+      console.log('[hotspots] interior built', l.name, IN.ms[l.name] + ' ms');
+    } catch (e) {
+      it.state = 'failed'; IN.failed.push(l.name);
+      console.warn('[hotspots]', l.name, 'interior build failed:', (e && e.message) || e);
+    }
+    intStatus();
+    return it.group;
+  };
+  hot.buildInterior = (name) => { const l = hot.list.find((q) => q.name === name && q.interior); return l ? buildInterior(l) : Promise.resolve(null); };
+  // already-built interiors (interior.group, no build) are adopted at once; ?interiors=eager builds the rest up front
+  for (const l of intList()) if (!l.interior.build && !intOff) buildInterior(l);
+  if (!intOff && param('interiors') === 'eager') { (async () => { for (const l of intList()) await buildInterior(l); })(); }
+  intStatus();
+  const ibox = (p, b, pad) => p.x >= b.min.x - pad && p.x <= b.max.x + pad && p.z >= b.min.z - pad && p.z <= b.max.z + pad && p.y >= b.min.y - pad && p.y <= b.max.y + pad;
+  const tickInteriors = (p) => {
+    let changed = false;
+    if (hot.list.length !== iN) { iN = hot.list.length; iL = intList(); } // (late modules may bring interiors)
+    for (const l of iL) {
+      const it = l.interior;
+      if (it.state === 'pending') {
+        if (intOff || ibusy) continue;
+        const ready = typeof window === 'undefined' || window.__ready;
+        const near = Math.hypot(p.x - it.anchor[0], p.z - it.anchor[1]) < it.radius;
+        // before __ready only for a page opened (?cam=) within the radius: shot tools see the interior
+        if (near && (ready || (eye0 && Math.hypot(eye0.x - it.anchor[0], eye0.z - it.anchor[1]) < it.radius))) { ibusy = true; buildInterior(l).finally(() => { ibusy = false; }); }
+        continue;
+      }
+      if (it.state !== 'built' || !it.group) continue;
+      let inside = false;
+      for (const b of l.interiorBoxes) if (ibox(p, b, 0.5)) { inside = true; break; }
+      const r = it.rect, dx = Math.max(r[0] - p.x, 0, p.x - r[2]), dz = Math.max(r[1] - p.z, 0, p.z - r[3]);
+      const show = inside || Math.hypot(dx, dz) < it.show;
+      if (show !== it.shown) { it.shown = show; it.group.visible = show; changed = true; }
+      if (show && it.floors.length) for (const f of it.floors) { const v = !inside || f.always || (p.y >= f.y0 && p.y < f.y1); if (f.group.visible !== v) f.group.visible = v; }
+    }
+    if (changed) intStatus();
+  };
+
   // deferred modules (lod.defer): one at a time, after __ready, when the camera comes within lod.buildAt of lod.centre/radius
   const pend = (hot.deferred || []).slice();
   hot.late = { pending: pend.map((d) => d.name), built: [], ms: {} };
@@ -538,6 +663,7 @@ export function installHotspots(G, root, hot, { physics = true, hide = HIDE, onL
         if (l.group.visible && l.lights && l.lights.length) lit.push(l.lights);
       }
       for (const b of blocks.values()) if (b.dirty) refreshBlock(b);
+      tickInteriors(p);
       if (lightPool) lightPool.update(p, lit);
       if (pend.length && !busy && ++frame % 15 === 0 && (typeof window === 'undefined' || window.__ready)) {
         const agl = G.terrain && G.terrain.heightAt ? p.y - G.terrain.heightAt(p.x, p.z) : 0;

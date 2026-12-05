@@ -59,9 +59,11 @@ export function installFly(G) {
     }
     return ins;
   };
-  // walk mode: walkSolids are infinite-height polygons; the floor is G.walkFloor(x, z, feet) (hotspot floors + terrain)
-  const walkBlocked = (x, z) => {
+  // walk mode: walkSolids are polygons, infinite-height unless they carry a y-range (poly.y0/y1, hifi/index.js ySolid; same
+  // step/head rule as walk.js); the floor is G.walkFloor(x, z, feet) (hotspot floors + terrain)
+  const walkBlocked = (x, z, feet = NaN) => {
     for (const poly of G.walkSolids || []) {
+      if (poly.y1 <= feet + 0.45 || poly.y0 >= feet + 1.9) continue;
       const bb = poly.bb;
       if (bb && (x < bb[0] - R || x > bb[2] + R || z < bb[1] - R || z > bb[3] + R)) continue;
       if (inPoly(poly, x, z)) return true;
@@ -105,8 +107,8 @@ export function installFly(G) {
   function landing(x0, y0, z0) {
     [x0, z0] = clampXZ(x0, z0);
     if (walk) {
-      const ok = (x, z) => !walkBlocked(x, z);
-      if (ok(x0, z0)) return { x: x0, y: walkFloor(x0, z0, y0), z: z0 };
+      const ok = (x, z, y = Infinity) => !walkBlocked(x, z, walkFloor(x, z, y));
+      if (ok(x0, z0, y0)) return { x: x0, y: walkFloor(x0, z0, y0), z: z0 };
       for (let r = 1.5; r < 250; r += 1.5) {
         const n = Math.ceil((2 * Math.PI * r) / 1.5);
         for (let k = 0; k < n; k++) {

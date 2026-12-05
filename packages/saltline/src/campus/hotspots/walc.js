@@ -187,6 +187,8 @@ export async function build(G, zone) {
 
   // ================= assemble + LOD pump =================
   const int = buildWalcInterior(); // walk-in interior (terrazzo concourse, cafe, Room 1055, atrium stairs, Reading Room 2001)
+  // already built: hand only its visibility to the loader (shown inside the interiorBoxes or within `show` m of them)
+  const interior = { group: int.group, show: 60 };
   const group = new Group(); group.name = 'walc';
   group.add(walc, ground, props, farG, int.group); farG.visible = false;
   const forceFar = typeof location !== 'undefined' && new URLSearchParams(location.search).get('far') === '1';
@@ -194,7 +196,7 @@ export async function build(G, zone) {
   const setLevel = (l) => {
     if (l === level) return; level = l;
     walc.visible = l < 2; oldNear.visible = l === 0; oldFar.visible = l === 1; props.visible = l === 0; ground.visible = l < 2; farG.visible = l === 2;
-    int.group.visible = l === 0;
+    if (!interior.owned) int.group.visible = l === 0; // (hifi/hotspots.js lazy-interior visibility owns it when it takes `interior`)
     for (const m of roofMeshes) m.visible = l < 2;
   };
   setLevel(forceFar ? 2 : 0);
@@ -223,6 +225,6 @@ export async function build(G, zone) {
   return {
     id: 'walc', group, footprints: [WALC_OUTER_RING],
     solids: [...WALC_SOLIDS, ...siteSolids, ...int.solids], boxes: int.boxes, interiorBoxes: int.interiorBoxes, lights: int.lights, navOpen: int.navOpen,
-    clear: [rc(19.7, -67, 45.5, 37), rc(40.5, -58, 102.9, 36.3)], update: undefined, stats,
+    clear: [rc(19.7, -67, 45.5, 37), rc(40.5, -58, 102.9, 36.3)], update: undefined, stats, interior,
   };
 }

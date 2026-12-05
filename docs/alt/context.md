@@ -206,6 +206,34 @@ facades for A/B).
 * Spruce: three variants hashed per tree (9/6, 7/5 or 11/7 tiers near/mid, lean 0.05 to 0.11,
   taper 0.9 to 1.12), so stands no longer read as identical Christmas trees. `r8-spruce-hawk.jpg`.
 
+## Chauncey buildings (READY 7, coverage over polish)
+
+* Shared kit `hotspots/lib/ctx-apt-kit.js`: `building(id, spec)` turns a list of masses (ring,
+  top, storey height, bay width, podium, courtyard, roof) into a merged exterior on the g5 kit.
+  `style(c)` picks material, proud offset, windows, curtain glass or balconies per bay. It also
+  handles entrances (door, canopy, sign, walk), wall signs (also vertical), a courtyard deck with
+  pool, roof mech and trellis frames, apron, shrubs, trees and lamps, plus a far LOD swap at 170 m.
+  Hip and gable roofs on 4-point masses (`roof: { pitch, mat, gable }`) were added for the
+  smaller blocks still to come.
+* Modules (all non-deferred, collider replaced by id):
+
+| Module | Building | Replaces | Tris | Draws |
+|---|---|---|---|---|
+| `ctx-b-dauch.js` | Dauch Alumni Center | way/117396626 | 8.3k | 15 |
+| `ctx-b-verve.js` | Verve | way/1424680532 | 29.7k | 18 |
+| `ctx-b-rise.js` | Rise on Chauncey | way/604071163 | 43.6k | 20 |
+| `ctx-b-hub.js` | hub West Lafayette | way/843163261 | 40.5k | 21 |
+| `ctx-b-campus-edge.js` | Campus Edge on Pierce | way/886359911 | 31.6k | 18 |
+
+* Colliders: the five massing boxes are replaced by the mass rings. One new solid sits outside
+  the old poly: the Rise podium deck in the State St notch (x 618 to 646, z 478 to 520, top 8 m).
+* In game: `failed []`, 60 fps, 380 to 540 draw calls, 1.7 to 2.1 M scene triangles.
+* Shots `c1-dauch`, `c2-verve`, `c3-rise` (photo | game), `c4-hub`, `c5-campus-edge` (game only),
+  `c6-chauncey-air`.
+* Gaps: there are no usable photos of hub or Campus Edge, so their walls follow the listings and the
+  block's house style. LiDAR predates all five except Dauch, so heights come from storey counts.
+  Dauch's north street trees were thinned to two pears so the facade shows.
+
 ## Look rounds
 
 * Round 1: grey boxes replaced; palette too uniform. Round 2: NE houses read well, hip
@@ -273,3 +301,6 @@ facades for A/B).
 | brown_mud_leaves_01 (1K, `ctx/litter-green.jpg`) | https://polyhaven.com/a/brown_mud_leaves_01 | Poly Haven | CC0 |
 | `walk/grassflat-albedo-1k.jpg` (high-passed copy of `walk/grass-albedo-1k.jpg`) | https://ambientcg.com/view?id=Grass004 | ambientCG (Lennart Demes) | CC0 |
 | Building footprints and tags, trees, woods, roads, barriers, golf, playgrounds, towers (veg and land bakes) | https://overpass-api.de (OpenStreetMap) | OSM contributors | ODbL |
+| Dauch Alumni Center photo (reference, `reference/alt/chauncey/`) | https://www.flickr.com/photos/79578372@N00/3180770877 | thoth188 | CC BY-NC-SA 2.0 |
+| Rise on Chauncey photos (reference) | brinkmannconstructors.com, mkskstudios.com (see `reference/alt/chauncey/sources.txt`) | Brinkmann Constructors / SkyView Aerial Imaging, MKSK | needs-clearance |
+| Verve photo (reference) | https://www.wdgarch.com/storage/upload/projects/cover/11215-13_LoRes.JPG | WDG Architecture | needs-clearance |

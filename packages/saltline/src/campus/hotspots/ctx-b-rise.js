@@ -27,10 +27,10 @@ const tower = (ring, top, mech) => ({ ring, top, fh: 3.1, bay: 3.3, mat: 'brick'
 export async function build() {
   return building('ctx-rise', {
     mats: {
-      brick: brick([78, 76, 78], { seed: 9, mortar: '#6c6a68' }), whitep: panel('#e8e8e4', { n: 2, pw: 1.6, ph: 1.55 }),
+      brick: brick([104, 102, 104], { seed: 9, mortar: '#8a8886' }), whitep: panel('#e8e8e4', { n: 2, pw: 1.6, ph: 1.55 }),
       yellow: panel('#d4a62a', { n: 2, pw: 1.6, ph: 1.55 }), podc: panel('#cfc9bd', { n: 1, pw: 4.2, ph: 2.0, rough: 0.85, metal: 0 }), gb: flat('#3a3d40'),
     },
-    far: { wall: '#4f4d4f', win: '#2f3a44', frame: '#e8e8e4', bay: 3.3, storey: 3.1, ww: 2.3, wh: 1.8, sill: 0.7 },
+    far: { wall: '#686668', win: '#2f3a44', frame: '#e8e8e4', bay: 3.3, storey: 3.1, ww: 2.3, wh: 1.8, sill: 0.7 },
     farP: { wall: '#cfc9bd', win: '#2c3740', frame: '#3a3d40', bay: 4.2, storey: 4, ww: 3.2, wh: 2.8, sill: 0.3 },
     masses: [
       tower(N, 52, [[612, 492, 8, 6, 3, 1.88]]),

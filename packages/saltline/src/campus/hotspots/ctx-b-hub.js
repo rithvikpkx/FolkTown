@@ -15,7 +15,7 @@ const COURT = [[659.4, 525.7], [688, 538.3], [692.6, 538.5], [676.9, 574.2], [66
 export async function build() {
   return building('ctx-hub', {
     mats: {
-      red: brick([140, 62, 46], { seed: 13, mortar: '#a49a8e' }), buff: brick([196, 170, 132], { seed: 17, mortar: '#b8ad9d' }),
+      red: brick([140, 62, 46], { seed: 13, mortar: '#a49a8e' }), buff: panel('#c9b590', { n: 4, pw: 1.2, ph: 0.6, joint: '#b3a07c' }),
       char: brick([66, 64, 63], { seed: 19, mortar: '#57534f' }), dkg: panel('#3d4044', { n: 2, pw: 1.2, ph: 1.5 }),
     },
     far: { wall: '#7e3a2c', win: '#313c46', frame: '#d8d0c0', bay: 3.4, storey: 3.05, ww: 1.5, wh: 1.7, sill: 0.8 },

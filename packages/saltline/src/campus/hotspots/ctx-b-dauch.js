@@ -31,7 +31,7 @@ export async function build() {
     entrances: [{ at: [281.1, 588.1], w: 3.2, h: 3.0, sign: 'DAUCH ALUMNI CENTER', signW: 7, signOpt: { bg: '#2a2c2e', fg: '#e9dfc4', font: 'bold 92px Georgia, serif' }, canopyMat: 'dark', depth: 2.4, walk: 4 }],
     site: {
       apron: 1.5, shrubStep: 2.2,
-      trees: [[245, 584, 'maple'], [255, 584, 'linden'], [265, 584, 'maple'], [275, 584, 'linden'], [304, 606, 'oak'], [304, 618, 'oak'], [236, 600, 'maple'], [236, 614, 'maple']],
+      trees: [[244, 583, 'pear'], [272, 583.5, 'pear'], [304, 606, 'oak'], [304, 618, 'oak'], [236, 600, 'maple'], [236, 614, 'maple']],
       lamps: [[250, 585], [266, 585], [292, 586]],
     },
     replaces: ['way/117396626'],

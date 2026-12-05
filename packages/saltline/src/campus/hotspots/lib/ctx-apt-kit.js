@@ -15,7 +15,9 @@
 // that mass's top (wings sharing a split line, a podium deck between towers). `courtyard: d` hollows the mass d m in from the
 // ring (inner walls rise from the podium top, a deck with a pool sits on the podium).
 import { Path, Shape, ShapeGeometry, Vector2 } from 'three';
-import { kit, farTex } from './g5-farwest-kit.js';
+import { kit, farTex, upN } from './g5-farwest-kit.js';
+import { DoubleSide } from 'three';
+import { shingleTex } from './g4-west-kit.js';
 import { std, inPoly, distSeg } from './common.js';
 import { brickTex } from './alt-dorms-w-tudor.js';
 import { panelTex } from './alt-dorms-w-fh.js';
@@ -29,6 +31,7 @@ export const brick = (rgb, { seed = 7, mortar = '#9c958c', rough = 0.9 } = {}) =
   ({ m: std({ map: memo(`b${rgb}|${seed}|${mortar}`, () => brickTex(seed, rgb, mortar)), roughness: rough }), su: 1 / 1.626, sv: 1 / 1.084 });
 export const panel = (bg, { joint, n = 2, pw = 1.5, ph = 1.5, rough = 0.6, metal = 0.1 } = {}) =>
   ({ m: std({ map: memo(`p${bg}|${joint}|${n}`, () => panelTex({ bg, joint: joint ?? shade(bg, -0.25), n })), roughness: rough, metalness: metal }), su: 1 / (n * pw), sv: 1 / (n * ph) });
+export const shingles = (base = [62, 60, 60], { seed = 7 } = {}) => ({ m: std({ map: shingleTex({ base, seed }), roughness: 0.95, side: DoubleSide }), su: 0.5, sv: 0.5 });
 export const flat = (hex, { rough = 0.7, metal = 0 } = {}) => ({ m: std({ color: hex, roughness: rough, metalness: metal }), su: 1, sv: 1 });
 export function shade(hex, k) {
   const c = parseInt(hex.slice(1), 16), f = (v) => Math.max(0, Math.min(255, Math.round(k < 0 ? v * (1 + k) : v + (255 - v) * k)));
@@ -77,7 +80,11 @@ export function building(id, S) {
   (S.signs || []).forEach((s, k) => { mats['wsign' + k] = signMat(s.text, s.opt); });
   const K = kit(id, mats), { B, F } = K;
   const uv = (k) => UV[k] ?? [0.5, 0.5];
-  const masses = S.masses.map((m) => ({ ...m, ring: area(m.ring) > 0 ? m.ring : [...m.ring].reverse() }));
+  const masses = S.masses.map((m) => {
+    const r = { ...m, ring: area(m.ring) > 0 ? m.ring : [...m.ring].reverse() };
+    if (m.roof?.pitch) r.roof = { ph: 0.35, ...m.roof }, r.coping = m.coping ?? false; // pitched roofs: no parapet, no coping
+    return r;
+  });
   const stats = { windows: 0 };
 
   // faces of a ring; flip = normals pointing into the ring (courtyard walls)
@@ -259,11 +266,43 @@ export function building(id, S) {
       K.fillPoly(B.paver, inner, yd + 0.03, 0.5);
       const pool = K.offsetRing(inner, Math.min(7, cd * 0.45));
       if (Math.abs(area(pool)) > 30) { const c = pool.reduce((a, p) => [a[0] + p[0] / pool.length, a[1] + p[1] / pool.length], [0, 0]), pl = pool.map(([x, z]) => [c[0] + (x - c[0]) * 0.55, c[1] + (z - c[1]) * 0.35]); K.fillPoly(B.pool, pl, yd + 0.06, 0.5); K.fillPoly(B.green, pool.map(([x, z]) => [c[0] + (x - c[0]) * 0.9, c[1] + (z - c[1]) * 0.8]), yd + 0.045, 0.5); }
+    } else if (m.roof?.pitch) {
+      pitched(m);
     } else if (m.roof?.deck) {
       K.fillPoly(B[m.roof.deck], K.offsetRing(m.ring, 0.25), yr + 0.07, 0.5); K.flatRoof(m.ring, yr, { ph, t: 0.25, roof: 'paver' });
     } else K.flatRoof(m.ring, yr, { ph, t: 0.3 });
     for (const [x, z, w, d, h, a = 0] of m.roof?.mech || []) K.obox(B[m.roof.mechMat ?? 'white'], x, z, a, w / 2, d / 2, yr, yr + h);
     for (const [x, z, s, h] of m.roof?.frames || []) frame(x, z, s, m.top, h, m.roof.frameMat ?? 'iron');
+  }
+  // hip or gable roof on a 4-point mass: roof: { pitch: rise m, mat, gable: bool, over: eave overhang m }. Ridge runs along the
+  // longer pair of edges; gable ends get wall-material triangles. Roof material should be DoubleSide (eave soffits).
+  function pitched(m) {
+    const R = m.roof, r0 = m.ring, mk = R.mat ?? 'shingle', ov = R.over ?? 0.45, y0 = m.top, rise = R.pitch;
+    if (r0.length !== 4) throw new Error(`${id}: pitched roof needs a 4-point ring`);
+    const q = K.offsetRing(r0, -ov), D2 = (a, b) => Math.hypot(b[0] - a[0], b[1] - a[1]);
+    const k = D2(r0[0], r0[1]) + D2(r0[2], r0[3]) >= D2(r0[1], r0[2]) + D2(r0[3], r0[0]) ? 0 : 1, I = (j) => (k + j) % 4;
+    const [A, Bq, C, D] = [0, 1, 2, 3].map((j) => q[I(j)]), mid = (p, s) => [(p[0] + s[0]) / 2, (p[1] + s[1]) / 2];
+    const m1 = mid(D, A), m2 = mid(Bq, C), len = D2(m1, m2), u = [(m2[0] - m1[0]) / len, (m2[1] - m1[1]) / len];
+    const w = (D2(Bq, C) + D2(D, A)) / 2, ins = R.gable ? 0 : Math.min(w / 2, len / 2 - 0.05), yr = y0 + rise, ye = y0 - ov * (rise / (w / 2 - ov));
+    const r1 = [m1[0] + u[0] * ins, m1[1] + u[1] * ins], r2 = [m2[0] - u[0] * ins, m2[1] - u[1] * ins];
+    const P3 = (p, y) => [p[0], y, p[1]], slopeL = Math.hypot(w / 2, rise) / (w / 2);
+    const UV = (p, y) => [(p[0] * u[0] + p[1] * u[1]) * 0.5, ((p[0] * -u[1] + p[1] * u[0]) * slopeL + y) * 0.5];
+    const poly = (pts) => { // pts [[x,z,y]...] (3 or 4), forced to face up
+      let P = pts.map(([x, z, y]) => P3([x, z], y)); if (upN(P[0], P[1], P[2]) < 0) P = P.reverse();
+      const uvs = P.map((p) => UV([p[0], p[2]], p[1]));
+      for (const buf of [B[mk], F[mk]]) { if (P.length === 4) buf.q(P[0], P[1], P[2], P[3], 1, 1, uvs); else buf.tri(P[0], P[1], P[2], uvs[0], uvs[1], uvs[2]); }
+    };
+    poly([[...A, ye], [...Bq, ye], [...r2, yr], [...r1, yr]]); poly([[...C, ye], [...D, ye], [...r1, yr], [...r2, yr]]);
+    if (!R.gable) { poly([[...D, ye], [...A, ye], [...r1, yr]]); poly([[...Bq, ye], [...C, ye], [...r2, yr]]); return; }
+    // gable ends: wall triangles on the two short edges of the ring
+    const [su, sv] = uv(m.mat);
+    for (const f of faces(r0)) {
+      const isShort = [[I(3), I(0)], [I(1), I(2)]].some(([a, b]) => D2(f.a, r0[a]) + D2(f.b, r0[b]) < 0.2 || D2(f.a, r0[b]) + D2(f.b, r0[a]) < 0.2);
+      if (!isShort) continue;
+      const L = f.L, a = f.P(0, y0), b = f.P(L, y0), c = f.P(L / 2, yr - 0.15);
+      B[m.mat].tri(a, b, c, [0, y0 * sv], [L * su, y0 * sv], [L / 2 * su, (yr - 0.15) * sv]);
+      F.farW.tri(a, b, c, [0, 0], [L / 3.2, 0], [L / 6.4, rise / 3.1]);
+    }
   }
   // open steel trellis frame (corner pergolas on the parapets)
   function frame(x, z, s, y0, h, mk) {

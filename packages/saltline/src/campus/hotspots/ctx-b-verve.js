@@ -27,7 +27,7 @@ export async function build() {
       roof: { ph: 1.1, mech: [[626.3, 609.6, 5, 3, 2.2, 0.71], [616, 561, 5, 3, 2.2, 0.71]] },
       style: (c) => {
         if (c.inner) return c.i % 4 === 2 ? { mat: 'dkg' } : {};
-        const corner = onWood(c.mid) || d(c.mid, RING[0]) < 24 || d(c.mid, RING[1]) < 14; // Wood St face + corners: orange brick
+        const corner = onWood(c.mid) || d(c.mid, RING[0]) < 10 || d(c.mid, RING[1]) < 14; // Wood St face + corners: orange brick
         if (corner) return c.i % 3 === 1 ? { mat: 'dkg' } : { mat: 'orange' };
         return c.i % 4 === 2 ? { mat: 'dkg', o: 0.45, win: { n: 2, w: 1.1, gap: 0.3 } } : {};
       },
@@ -36,7 +36,7 @@ export async function build() {
       { at: [577.4, 569.7], w: 3.4, canopyMat: 'dark', depth: 2.2 },
       { at: [614.8, 611.6], w: 3.2, canopyMat: 'dark' },
     ],
-    signs: [{ text: 'verve', at: [576.2, 573.5], y0: 8.2, w: 2.3, h: 11.5, opt: { vertical: true, bg: null, fg: '#f4f1ea', font: '170px Georgia, \'Times New Roman\', serif' } }],
+    signs: [{ text: 'verve', at: [576.2, 573.5], y0: 8.2, w: 2.6, h: 11.5, opt: { vertical: true, bg: null, fg: '#f4f1ea', font: '170px Georgia, \'Times New Roman\', serif' } }],
     site: {
       apron: 2.5,
       trees: [...edgePts(RING, 0, { step: 10, off: 6, t0: 14, t1: 6, sp: 'linden' }), ...edgePts(RING, 3, { step: 10, off: 6, t0: 6, t1: 14, sp: 'linden' })],

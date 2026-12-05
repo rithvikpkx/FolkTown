@@ -1180,6 +1180,17 @@ file	page URL	author	licence	note
 02-memorial-gym.jpg	https://www.flickr.com/photos/97578613@N08/13189493595	David Ellis (Flickr)	CC BY-NC-ND 2.0	long side, arched ground-floor windows
 ```
 
+### cov-health (6 files, 5 needs-clearance)
+
+```text
+file	page URL	author	licence	note
+01-heine-se-entrance.jpg	https://www.flickr.com/photos/46322885@N00/64976464	BoilerMap (Flickr)	needs-clearance (All Rights Reserved)	Heine Pharmacy Building, slot windows and the recessed entrance
+02-jnsn-pass-through.jpg	https://www.flickr.com/photos/46322885@N00/65321763	BoilerMap (Flickr)	needs-clearance (All Rights Reserved)	Johnson Hall of Nursing, cantilevered concrete storey over the pass-through
+03-jnsn-cantilever.jpg	https://www.flickr.com/photos/46322885@N00/64954461	BoilerMap (Flickr)	needs-clearance (All Rights Reserved)	Johnson Hall of Nursing, ribbon windows and fins
+04-push-urgent-care.jpg	https://www.flickr.com/photos/46322885@N00/64973279	BoilerMap (Flickr)	needs-clearance (All Rights Reserved)	Student Health Center, stair tower with glass block, urgent-care vestibule
+05-push-annex.jpg	https://www.flickr.com/photos/46322885@N00/64973053	BoilerMap (Flickr)	needs-clearance (All Rights Reserved)	Student Health Center, two-storey annex with tall windows
+```
+
 ### cov-tel (2 files, 1 needs-clearance)
 
 ```text
@@ -1650,6 +1661,18 @@ ps-lambert-p00.jpg | https://purduesports.com/facilities/lambert-fieldhouse | Pu
 ps-lambert-p01.jpg | https://purduesports.com/facilities/lambert-fieldhouse | Purdue Athletics | needs-clearance
 ```
 
+### lambertus (7 files, 7 needs-clearance)
+
+```text
+ennead-front.jpg	https://ennead.com/work/purdue-university-dudley-and-lambertus-hall/ (image https://ennead.com/wp-content/uploads/2023/05/Ennead-1922-Purdue-Gateway-01-FinalExtPhoto-0007_medium-1-1024x767.jpg)	Ennead Architects	unknown (needs-clearance)
+bsa-n307.jpg	https://www.bsadesign.com/project/dudley-hall-and-lambertus-hall/ (image https://www.bsadesign.com/wp-content/uploads/2022/12/03590127_01A_N307_websitefull.jpg)	BSA LifeStructures	unknown (needs-clearance)
+bsa-n313.jpg	https://www.bsadesign.com/project/dudley-hall-and-lambertus-hall/ (image https://www.bsadesign.com/wp-content/uploads/2022/12/03590127_01A_N313_large-scaled.jpg)	BSA LifeStructures	unknown (needs-clearance)
+brickworks-gateway-render.jpg	https://www.brickworkssupply.com/inspiration-resources/articles/purdue-university-dudley-hall-lambertus-hall (image https://www.brickworkssupply.com/sites/default/files/migration/brickworks_media/Media/hdvjywg1/1021-gatewaycomplex-a.jpeg)	Brickworks Supply	unknown (needs-clearance)
+brickworks-brick.jpg	https://www.brickworkssupply.com/inspiration-resources/articles/purdue-university-dudley-hall-lambertus-hall (image https://www.brickworkssupply.com/sites/default/files/styles/bw_1300/public/migration/brickworks_media/Media/b1sp1ayc/160m.jpg?itok=Fvrsp0-y)	Brickworks Supply	unknown (needs-clearance)
+purdue-dedication.jpg	https://www.purdue.edu/newsroom/archive/purduetoday/releases/2023/Q2/dudley-and-lambertus-halls-dedication-set-for-today.html (image https://www.purdue.edu/uns/images/2023/pt-dudley-lambertus-800x450.jpg)	Purdue University	unknown (needs-clearance)
+aerial-esri.jpg	Esri World Imagery (Esri, Maxar, Earthstar Geographics) via reference/alt/tools/aerial.py	Esri	reference only (needs-clearance)
+```
+
 ### lawson (1 files, 0 needs-clearance)
 
 ```text
@@ -1978,6 +2001,16 @@ walc-ref-potter-sw-corner.jpg | copy of reference/hifi-v2/exteriors/walc/05-sout
 (scratch only, not committed) Esri World Imagery crops via tools/alt-academic-eng/ortho.py; IndianaMap 2023 ortho (CC0); USGS 3DEP LiDAR roof raster data/pilot/roofs.json
 ```
 
+### psych-sci (5 files, 3 needs-clearance)
+
+```text
+commons-mickrine-sign.jpg	https://commons.wikimedia.org/wiki/File:Purdue_Psychological_Sciences_Sign.JPG	Mickrine	CC BY-SA 3.0
+commons-mickrine-door.jpg	https://commons.wikimedia.org/wiki/File:Psychological_Sciences_Building_Door.JPG	Mickrine	CC BY-SA 3.0
+flickr-iamtheslime-3772699739.jpg	https://www.flickr.com/photos/34809973@N02/3772699739/	iamtheslime	all rights reserved (needs-clearance)
+boilermap-64972106-stair-tower.jpg	https://www.flickr.com/photos/46322885@N00/64972106/	BoilerMap	all rights reserved (needs-clearance)
+aerial-esri.jpg	Esri World Imagery (Esri, Maxar, Earthstar Geographics) via reference/alt/tools/aerial.py	Esri	reference only (needs-clearance)
+```
+
 ### rankin (6 files, 6 needs-clearance)
 
 ```text
@@ -2214,6 +2247,15 @@ Already in the repo, reused for comparison:
 09.jpg	https://commons.wikimedia.org/wiki/File:UniversityHall.JPG	unknown	Public domain	2560x1920
 ```
 
+### wabash-landing (4 files, 1 needs-clearance)
+
+```text
+riverfront-aerial-esri.jpg | Esri World Imagery (https://services.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer, Esri, Maxar, Earthstar Geographics) | needs-clearance | made with reference/alt/tools/aerial.py, reference only, x 1000..1400 z 380..900 at 1.6 px/m
+wabash-landing-055.jpg | Wikimedia Commons (https://commons.wikimedia.org/wiki/File:West_Lafayette_Indiana_Wabash_Landing_055.jpg, Chris Light at English Wikipedia) | CC BY-SA 3.0 | reference only, Wabash Landing shop fronts
+boathouse-backside.jpg | Wikimedia Commons (https://commons.wikimedia.org/wiki/File:Boathouse_backside.jpg, Kuhl.phill) | CC BY-SA 4.0 | reference only, Purdue Crew boathouse bays
+skyline-from-west-lafayette.jpg | Wikimedia Commons (https://commons.wikimedia.org/wiki/File:Lafayette_skyline_from_West_Lafayette.png, Huw Williams (Huwmanbeing)) | Public domain | reference only, converted to JPG; Hilton Garden Inn (right foreground) storey count and colours
+```
+
 ### wang (4 files, 4 needs-clearance)
 
 ```text
@@ -2377,3 +2419,5 @@ x03-sunset-daniels-young-2023.jpg | https://www.purdueexponent.org/scenes-from-c
 | Moonship robot (model, wheels, antenna flag, MOONSHIP decal) and its whir/chirp/zap/bump sounds | Enemy that replaces the robot dog, `packages/saltline/src/moonship/` | Generated in code (no suitable free delivery-robot model fitted Saltline's procedural style and draw-call budget) | Own work | No |
 | Rivet hammer (steel head, black and gold wrapped handle) | Melee weapon, `packages/saltline/src/weapons/hammer.js` | Generated in code | Own work | No |
 | Iron-sight overlay (front post with gold dot, rear aperture ring) and weapon skins (Default, Old Gold, Black & Gold) | Rifle ADS and weapon skins, `packages/saltline/src/weapons/sights.js`, `skins.js` | Generated in code | Own work | No |
+
+- Tippecanoe County Courthouse reference photos (team context, `ctx-l-courthouse.js`; reference only, not shipped, no texture taken): https://commons.wikimedia.org/wiki/File:Corte_del_Condado_de_Tippecanoe,_Lafayette,_Indiana,_Estados_Unidos,_2012-10-15,_DD_01.jpg (Diego Delso, CC BY-SA 3.0) and https://commons.wikimedia.org/wiki/File:Tippecanoe_courthouse_7-2004.jpg (Blross, public domain). Both are used in the comparison shot `docs/alt/shots/context/c27-courthouse.jpg`, so credit "Diego Delso, CC BY-SA 3.0, via Wikimedia Commons".

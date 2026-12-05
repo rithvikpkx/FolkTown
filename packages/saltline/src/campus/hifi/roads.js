@@ -13,12 +13,12 @@
 //              turn arrows per lane from turn:lanes on oneway approaches (clear of crosswalks)
 //   bridges    decks interpolated between the bridge ends, slab, parapets and piers (US-231 / IN-26 overpasses)
 // Everything inside a hotspot (covers(x, z)) is left to the module.
-import { BufferGeometry, Color, Float32BufferAttribute, Group, Mesh, MeshBasicMaterial, MeshStandardMaterial, RepeatWrapping, SRGBColorSpace, ShapeUtils, TextureLoader, Vector2, Vector3 } from 'three';
+import { BufferGeometry, Color, Float32BufferAttribute, Group, Mesh, MeshBasicMaterial, MeshStandardMaterial, Points, RepeatWrapping, SRGBColorSpace, ShapeUtils, TextureLoader, Vector2, Vector3 } from 'three';
 
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 
-import { emit, mastBladeX, poolSpot, protoFor } from './roadfurn.js';
-import { lampMaterial, poolGeometry, poolMaterial, registerPool } from './night.js';
+import { emit, haloSpot, mastBladeX, protoFor } from './roadfurn.js';
+import { addLampLights, haloGeometry, haloMaterial, lampLit, lampMaterial, registerHalo } from './night.js';
 import { buildSignFaces, signName } from './signs.js';
 
 const TILE = 128;
@@ -107,7 +107,8 @@ function makeMaterials(base) {
   const deck = new MeshStandardMaterial({ map: concrete.map, color: 0xc4c0b8, roughness: 0.9, metalness: 0 });
   const furn = new MeshStandardMaterial({ vertexColors: true, roughness: 0.5, metalness: 0.35 });
   const glow = new MeshBasicMaterial({ vertexColors: true });
-  return { asphalt, concrete, paint, deck, furn, glow, lamp: lampMaterial(true), pool: poolMaterial() };
+  for (const m of [asphalt, concrete, paint, deck, furn]) lampLit(m); // street lamps light the paving, curbs and poles at night
+  return { asphalt, concrete, paint, deck, furn, glow, lamp: lampMaterial(true), halo: haloMaterial() };
 }
 
 // ---------- preprocessing ----------
@@ -338,6 +339,9 @@ export function buildRoads(G, zone, { terrain, covers = () => false, roadCovers 
 
   // ---------- furniture placement (baked into tiles; see roadfurn.js) ----------
   const CAMPUS = (x, z) => x > -1350 && x < 340 && z > -900 && z < 760; // main campus: acorn lamps
+  // Chauncey Village / downtown West Lafayette (State St, Chauncey and Northwestern Aves): a pedestrian district, lamps dense
+  // on both sides (acorns; cobras stay on the arterials, closer together)
+  const CHAUNCEY = (x, z) => x > 330 && x < 830 && z > 250 && z < 720;
   const bGrid = new Map(), BG = 32;
   for (const c of zone.colliders || []) {
     if (!c.poly || c.poly.length < 3) continue;
@@ -363,13 +367,24 @@ export function buildRoads(G, zone, { terrain, covers = () => false, roadCovers 
     let next = 6 + hash(ri, 3) * 12, n = 0;
     for (const q of r.d) {
       if (q.s < next || q.jd < 2 || q.cov) continue;
-      const camp = CAMPUS(q.x, q.z) && URBAN.has(r.hw), art = ARTERIAL.has(r.hw);
+      const camp = CAMPUS(q.x, q.z) && URBAN.has(r.hw), art = ARTERIAL.has(r.hw), chy = !camp && CHAUNCEY(q.x, q.z);
       const kind = camp ? 'acorn' : art || r.hw === 'residential' || r.hw === 'unclassified' ? 'cobra' : null;
       if (!kind) { next = q.s + 20; continue; }
-      const gap = camp ? 26 : art ? 46 : 80;
-      const side = camp || r.W >= 7 ? (n % 2 ? 1 : -1) : ri % 2 ? 1 : -1;
+      const gap = camp ? 26 : chy ? (art ? 30 : 34) : art ? 38 : 60; // town: pools (r 15) just overlap along arterials
+      const side = camp || chy || r.W >= 7 ? (n % 2 ? 1 : -1) : ri % 2 ? 1 : -1;
       const off = r.W + (camp ? 1.1 : 1.4), x = q.x + side * q.nx * off, z = q.z + side * q.nz * off;
       if (tryLamp(kind, x, z, -side * q.nx, -side * q.nz, camp ? 9 : 14)) { n++; next = q.s + gap; } else next = q.s + 4;
+    }
+  });
+  // Chauncey: pedestrian acorns along the sidewalks of every street, between the cobras (both sides, staggered)
+  roads.forEach((r, ri) => {
+    if (r.hw === 'service' || r.hw.startsWith('motorway') || r.bridge || r.len < 20 || !URBAN.has(r.hw)) return;
+    let next = 10 + hash(ri, 5) * 8, n = 0;
+    for (const q of r.d) {
+      if (q.s < next || q.jd < 2 || q.cov) continue;
+      if (!CHAUNCEY(q.x, q.z) || CAMPUS(q.x, q.z)) { next = q.s + 10; continue; }
+      const side = n % 2 ? 1 : -1, off = r.W + 2.2, x = q.x + side * q.nx * off, z = q.z + side * q.nz * off;
+      if (tryLamp('acorn', x, z, -side * q.nx, -side * q.nz, 8)) { n++; next = q.s + 15; } else next = q.s + 4;
     }
   });
   // acorn lamps along campus walks
@@ -383,6 +398,8 @@ export function buildRoads(G, zone, { terrain, covers = () => false, roadCovers 
       if (tryLamp('acorn', x, z, -side * q.nx, -side * q.nz, 12)) { n++; next = q.s + 28; } else next = q.s + 5;
     }
   });
+  // lamp heads for the surface light term (night.js lampLit)
+  { const L = []; for (const t of tiles.values()) for (const f of t.furn) { const h = haloSpot(f); if (h) L.push({ x: h.x, y: h.y, z: h.z, h: h.y - f.y }); } addLampLights(L); }
   // signal mast arms: far-right corner of every inbound approach, heads over the inbound lanes, facing the driver
   // street names for the blades: the approach's own name, and the name of the other street at the junction
   const signs = [];
@@ -473,18 +490,26 @@ export function buildRoads(G, zone, { terrain, covers = () => false, roadCovers 
       const p = (o, l) => { const x = q.x + q.nx * o + q.tx * l, z = q.z + q.nz * o + q.tz * l; return [x, surf(r, q, x, z, o) + WOFF, z]; };
       quadP(P, p(o0, -w), p(o1, -w), p(o1, w), p(o0, w), WHITE);
     }
-    const F = new Buf(true), L = new Buf(true), Lm = new Buf(true), spots = [];
-    for (const f of t.furn) { emit(F, L, protoFor(f), f.x, f.y, f.z, f.dx, f.dz, Lm); const sp = poolSpot(f); if (sp) spots.push(sp); }
+    const F = new Buf(true), L = new Buf(true), Lm = new Buf(true);
+    for (const f of t.furn) emit(F, L, protoFor(f), f.x, f.y, f.z, f.dx, f.dz, Lm);
     const g = new Group(); g.name = 'roads_tile';
     for (const [buf, mat, name] of [[A, M.asphalt, 'asphalt'], [C, M.concrete, 'concrete'], [P, M.paint, 'markings'], [D, M.deck, 'deck'], [F, M.furn, 'furn'], [L, M.glow, 'glow'], [Lm, M.lamp, 'lamp']]) {
       const geo = buf.geo(); if (!geo) continue;
       const m = new Mesh(geo, mat); m.name = 'roads_' + name; m.receiveShadow = true; m.castShadow = name === 'deck' || name === 'furn'; m.matrixAutoUpdate = false;
       g.add(m); g.tris = (g.tris || 0) + buf.p.length / 9;
     }
-    // night light pools under the lamps (night.js: drawn only while the lamps are on)
-    const pg = poolGeometry(spots, hy);
-    if (pg) { const m = new Mesh(pg, M.pool); m.name = 'roads_pools'; m.renderOrder = 3; m.matrixAutoUpdate = false; g.add(m); }
     stats.tris += g.tris || 0;
+    return g;
+  }
+  // night halos for a whole 256 m block (night.js: drawn only while the lamps are on; the light itself is the lampLit
+  // surface term), built when the block's first tile streams in: one draw per block instead of one per tile
+  function buildNight(b) {
+    const halos = [];
+    for (const t of b.tiles) for (const f of t.furn) { const hs = haloSpot(f); if (hs) halos.push(hs); }
+    const g = new Group(); g.name = 'roads_night';
+    const hg = haloGeometry(halos);
+    if (hg) { const m = new Points(hg, M.halo); m.name = 'roads_halo'; m.renderOrder = 4; m.matrixAutoUpdate = false; g.add(m); }
+    g.updateMatrixWorld(true); out.add(g);
     return g;
   }
 
@@ -771,8 +796,8 @@ export function buildRoads(G, zone, { terrain, covers = () => false, roadCovers 
     if (made.some((x) => !x[2])) { for (const [, e, geo] of made) if (geo && e.geos.length > 1) geo.dispose(); return null; } // attribute mismatch: keep the tiles
     for (const [name, e, geo] of made) {
       geo.computeBoundingSphere();
-      const m = new Mesh(geo, e.mat); m.name = name; m.receiveShadow = true; m.castShadow = e.cast; m.matrixAutoUpdate = false;
-      if (name === 'roads_pools') { registerPool(geo); m.renderOrder = 3; m.receiveShadow = false; }
+      const m = name === 'roads_halo' ? new Points(geo, e.mat) : new Mesh(geo, e.mat); m.name = name; m.receiveShadow = true; m.castShadow = e.cast; m.matrixAutoUpdate = false;
+      if (name === 'roads_halo') { registerHalo(geo); m.renderOrder = 4; m.receiveShadow = false; }
       g.add(m); g.tris += geo.attributes.position.count / 3;
     }
     const keep = new Set(made.map((x) => x[2]));
@@ -791,6 +816,9 @@ export function buildRoads(G, zone, { terrain, covers = () => false, roadCovers 
     const cx = camera.position.x, cz = camera.position.z, agl = camera.position.y - hy(cx, cz);
     const near = agl > 300 ? 0 : NEAR; // aerial: the ground mask carries the roads
     if (faces) faces.visible = agl < 300;
+    for (const b of blockList) if (b.night && b.tiles.every((t) => !t.built) && Math.hypot(b.cx - cx, b.cz - cz) > DROP + 64) {
+      out.remove(b.night); b.night.traverse((o) => o.geometry && o.geometry.dispose()); b.night = null;
+    }
     for (const b of blockList) if (b.merged && Math.hypot(b.cx - cx, b.cz - cz) > DROP + 64) {
       out.remove(b.merged); b.merged.traverse((o) => o.geometry && o.geometry.dispose()); stats.blocks--;
       for (const t of b.tiles) { stats.tris -= t.built.tris || 0; t.built = null; stats.built--; }
@@ -808,7 +836,7 @@ export function buildRoads(G, zone, { terrain, covers = () => false, roadCovers 
       t.built = buildTile(t); t.built.updateMatrixWorld(true); out.add(t.built); stats.built++; touched.add(t.block);
       if (--budget <= 0 || (budget < 1e6 && performance.now() - t0 > 6)) break;
     }
-    for (const b of touched) if (!b.merged && b.tiles.every((t) => t.built)) b.merged = mergeBlock(b);
+    for (const b of touched) { if (!b.night) b.night = buildNight(b); if (!b.merged && b.tiles.every((t) => t.built)) b.merged = mergeBlock(b); }
   }
   const faces = buildSignFaces(signs); // lettering for every sign on the map: one mesh, one draw
   if (faces) { faces.updateMatrixWorld(true); out.add(faces); stats.signNames = faces.userData.names; }

@@ -5,62 +5,7 @@
 // lidar heights (top of roof), and a West Lafayette chapter-house photo for the kit look (reference/alt/cov-greek/).
 // Kit: brick walls on the OSM ring (small jogs simplified away), white sash windows by storey, a limestone base, a grey
 // shingle cross-hip roof (one hip per wing rectangle) whose eave height is solved from the lidar top, and a columned porch at the entry.
-import { covGroup, maxInset, porch, simplify } from './lib/alt-academic-core-cov.js';
-
-const SLOPE = 0.62, RUNCAP = 7, MINW = 3.0;
-const WIN = { bay: 3.0, minEnd: 1.2, w: 1.1, frame: 'frameW', sill: 'limep', head: 'limep', mull: [0.5], tran: [0.5], depth: 0.16, minL: 3.5 };
-
-/** cover a (near-)rectilinear ring with overlapping rectangles, largest first (each wing gets its own hip, cross-hip look) */
-function rectCover(ring) {
-  let best = 0, th = 0;
-  for (let i = 0; i < ring.length; i++) { const a = ring[i], b = ring[(i + 1) % ring.length], L = Math.hypot(b[0] - a[0], b[1] - a[1]); if (L > best) { best = L; th = Math.atan2(b[1] - a[1], b[0] - a[0]); } }
-  const c = Math.cos(th), s = Math.sin(th), loc = ring.map(([x, z]) => [x * c + z * s, -x * s + z * c]);
-  const uniq = (v) => { v.sort((p, q) => p - q); const o = [v[0]]; for (const t of v) if (t - o[o.length - 1] > 0.5) o.push(t); return o; };
-  const xs = uniq(loc.map((p) => p[0])), zs = uniq(loc.map((p) => p[1])), nx = xs.length - 1, nz = zs.length - 1;
-  const inside = (x, z) => { let k = false; for (let i = 0, j = loc.length - 1; i < loc.length; j = i++) { const [xi, zi] = loc[i], [xj, zj] = loc[j]; if ((zi > z) !== (zj > z) && x < ((xj - xi) * (z - zi)) / (zj - zi) + xi) k = !k; } return k; };
-  const IN = [...Array(nx)].map((_, i) => [...Array(nz)].map((_, j) => inside((xs[i] + xs[i + 1]) / 2, (zs[j] + zs[j + 1]) / 2)));
-  const cov = IN.map((r) => r.map(() => false)), out = [];
-  for (let it = 0; it < 8; it++) {
-    let bs = 0, br = null;
-    for (let i0 = 0; i0 < nx; i0++) for (let i1 = i0; i1 < nx; i1++) for (let j0 = 0; j0 < nz; j0++) for (let j1 = j0; j1 < nz; j1++) {
-      const w = xs[i1 + 1] - xs[i0], d = zs[j1 + 1] - zs[j0]; if (Math.min(w, d) < MINW) continue;
-      let ok = true, gain = 0;
-      for (let i = i0; i <= i1 && ok; i++) for (let j = j0; j <= j1; j++) { if (!IN[i][j]) { ok = false; break; } if (!cov[i][j]) gain += (xs[i + 1] - xs[i]) * (zs[j + 1] - zs[j]); }
-      if (ok && gain > bs) { bs = gain; br = [i0, i1, j0, j1]; }
-    }
-    if (!br || bs < 8) break;
-    const [i0, i1, j0, j1] = br; for (let i = i0; i <= i1; i++) for (let j = j0; j <= j1; j++) cov[i][j] = true;
-    out.push([xs[i0], zs[j0], xs[i1 + 1], zs[j1 + 1]]);
-  }
-  const back = ([u, v]) => [u * c - v * s, u * s + v * c];
-  return out.map(([u0, v0, u1, v1]) => ({ ring: [[u0, v0], [u1, v0], [u1, v1], [u0, v1]].map(back), half: Math.min(u1 - u0, v1 - v0) / 2 }));
-}
-
-/** one chapter house: walls + cross-hip shingle roof (one hip per wing rectangle) solved from the lidar top h; porch on the entry face */
-function house({ id, osm, ring, h, mat = 'brick', porch: P, door, slope = SLOPE, flat = false, view }) {
-  const wall = simplify(ring, 0.6), rr = simplify(ring, 2.0);
-  const wings = flat ? [] : rectCover(rr), run0 = Math.min(Math.max(0, ...wings.map((w) => w.half)), RUNCAP);
-  const E = flat ? h : Math.max(3.2, h - run0 * slope);
-  const nf = Math.max(1, Math.floor((E - 0.5) / 3.1));
-  const rows = [...Array(nf)].map((_, i) => ({ v: 1.0 + i * 3.1, h: i === nf - 1 && nf > 1 ? 1.5 : 1.7 }));
-  const roof = flat ? { type: 'flat', parapet: 0.5, coping: 'limep' } : { type: 'none' };
-  const doors = [];
-  if (P) doors.push({ at: P.at, w: 1.8, h: 2.5, v0: P.floor ?? 0.6, glass: 'glassDoor', frame: 'frameW', tran: [0.78], steps: 0 });
-  if (door) doors.push({ at: door, w: 2.0, h: 2.5, frame: 'frameW', canopy: { out: 1.8, ext: 0.5, t: 0.22, mat: 'trim' } });
-  const c = ring.reduce((a, p) => [a[0] + p[0] / ring.length, a[1] + p[1] / ring.length], [0, 0]);
-  const roofs = ({ GK, out }) => {
-    if (flat) return;
-    GK.cap('shingle', wall, E + 0.05, 0.5); // under-deck so jogs the wing hips miss stay closed
-    for (const w of wings) { const run = Math.min(w.half - 0.03, RUNCAP); const r = GK.hipRing('shingle', w.ring, E, run, run * slope, { oh: 0.45, s: 0.5, capMat: 'shingle', fascia: 'trim', fh: 0.22, soffit: 'soffit' }); out.roofTops.push(r.top); }
-  };
-  return {
-    id, osm, c, footprint: ring, simplify: false,
-    parts: [{ ring: wall, h: E, mat, simplify: false, plinth: { mat: 'limep', h: 0.7, out: 0.04 }, win: { ...WIN, rows }, doors, roof }],
-    extra: (a) => { roofs(a); if (P) porchOf(a.K, a.GK, wall, P, a.solids); },
-    view: view ?? { x: c[0] + 6, z: c[1] + 34, tx: c[0], tz: c[1] },
-  };
-}
-const porchOf = (K, GK, ring, P, solids) => porch(K, GK, ring, { w: 6, d: 2.6, h: 5.2, cols: 4, roof: 'gable', floor: 0.6, ...P }, solids);
+import { covMerged, greekHouse as house } from './lib/alt-academic-core-cov.js';
 
 const HOUSES = [
   { id: 'zta', osm: ['way/301921255'], h: 11.5, mat: 'brick', porch: { at: [-283.3, 198.1], w: 5.2, d: 2.4, h: 4.6 },
@@ -91,6 +36,10 @@ const HOUSES = [
     ring: [[-407.4, 134.3], [-407.5, 167.6], [-398.7, 167.6], [-398.7, 161.2], [-394.6, 161.2], [-394.6, 164.1], [-388.0, 164.1], [-387.9, 146.5], [-388.4, 146.5], [-388.4, 141.4], [-394, 141.4], [-394, 144.1], [-395.1, 144.1], [-395.1, 146.5], [-396.3, 146.5], [-396.3, 134.3]] },
 ];
 
-export async function build() {
-  return covGroup('cov-west-greek', HOUSES.map((o) => ({ ...house(o), id: 'cov-greek-' + o.id })), { x: -285, z: -108, tx: -292, tz: -128 });
+// two clusters (north of Stadium Ave rows, south rows), one merged mesh per material in each
+const CLUSTERS = [['chi-omega', 'akl', 'akl-n', 'row-m195', 'row-m75', 'row-m81'], ['row-83', 'row-151', 'zta', 'farmhouse', 'hillel', 'lds', 'row-297']];
+
+export async function build(G = {}) {
+  const spec = (o) => ({ ...house(o), id: 'cov-greek-' + o.id }), byId = Object.fromEntries(HOUSES.map((o) => [o.id, o]));
+  return covMerged('cov-west-greek', CLUSTERS.map((ids) => ids.map((k) => spec(byId[k]))), G, { x: -285, z: -108, tx: -292, tz: -128 });
 }

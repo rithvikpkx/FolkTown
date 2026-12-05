@@ -5,14 +5,15 @@
 //  - red brick with buff-brick returns on alternate faces, proud dark-grey panel bays every fifth bay, punched windows;
 //  - open steel trellis frames on the corners of the roof; lobby with the lower-case "hub" sign on State St.
 // LiDAR predates the tower: heights from the storey count. Kit: lib/ctx-apt-kit.js.
-import { building, brick, panel, edgePts } from './lib/ctx-apt-kit.js';
+import { building, useTerrain, brick, panel, edgePts } from './lib/ctx-apt-kit.js';
 
 const RING = [[662.5, 501.5], [656.5, 502.6], [636.4, 554.9], [647.6, 560.7], [663.3, 571], [661.1, 575.5], [678.1, 589.4], [683.2, 587.3], [708.3, 529], [690.5, 527.3], [673, 519.6], [677.8, 508]];
 
 // courtyard ring (hand-fitted ~11 m inside the outer faces; the north notch keeps the court south of it)
 const COURT = [[659.4, 525.7], [688, 538.3], [692.6, 538.5], [676.9, 574.2], [668.5, 567.2], [667.5, 560.8], [650.2, 549.6]];
 
-export async function build() {
+export async function build(G) {
+  useTerrain(G);
   return building('ctx-hub', {
     mats: {
       red: brick([140, 62, 46], { seed: 13, mortar: '#a49a8e' }), buff: panel('#c9b590', { n: 4, pw: 1.2, ph: 0.6, joint: '#b3a07c' }),
@@ -34,7 +35,7 @@ export async function build() {
     entrances: [{ at: [670.6, 503.7], w: 3.6, sign: 'hub', signW: 4.5, signOpt: { bg: null, fg: '#f4f1ea', font: 'bold 200px Helvetica, Arial, sans-serif' }, canopyMat: 'dark', depth: 2.4 }],
     site: {
       apron: 2.5,
-      trees: [...edgePts(RING, 11, { step: 9, off: 6, t0: 5, t1: 3, sp: 'linden' }), ...edgePts(RING, 9, { step: 9, off: 5, t0: 4, t1: 4, sp: 'linden' }), ...edgePts(RING, 7, { step: 10, off: 6, t0: 6, t1: 6, sp: 'maple' })],
+      trees: [...edgePts(RING, 11, { step: 9, off: 6, t0: 5, t1: 3, sp: 'linden' }), ...edgePts(RING, 9, { step: 9, off: 5, t0: 4, t1: 4, sp: 'linden' })], // no trees on the Salisbury St face (edge 7): the street runs right along it
       lamps: [[676, 497], [697, 518]],
     },
     replaces: ['way/843163261'],

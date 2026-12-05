@@ -10,7 +10,7 @@
 //
 // Both are MeshStandardMaterial (PBR, envMap / scene.environment / hifi/probes.js aware). userData.campusProbe = true asks
 // hifi/probes.js for the nearest campus reflection probe (roughness <= 0.35 is already the default rule).
-import { Color, DoubleSide, MeshStandardMaterial, Vector3 } from 'three';
+import { Color, DoubleSide, MeshStandardMaterial, Vector3, Vector4 } from 'three';
 
 const v3 = (v, d) => (v == null ? d.clone() : v.isVector3 ? v.clone() : Array.isArray(v) ? new Vector3(...v) : (() => { const c = new Color(v); return new Vector3(c.r, c.g, c.b); })());
 
@@ -151,7 +151,78 @@ function pgNight(U) {
   U.uPgLit.value = PG_NIGHT ? Math.min(0.55, Math.max(0.3, d.lit)) : d.lit;
   U.uPgStrength.value = PG_NIGHT ? d.strength * 1.5 : d.strength;
 }
-export function setGlassNight(on) { PG_NIGHT = !!on; for (const U of PG_ALL) pgNight(U); }
+export function setGlassNight(on) { PG_NIGHT = !!on; for (const U of PG_ALL) pgNight(U); KG_NIGHT.value = PG_NIGHT ? 1 : 0; }
+
+// Night panes for the plain vertex-coloured kit glass (g5-farwest-kit `glass`, under ctx-apt-kit's Chauncey blocks): by day it
+// is unchanged (the term is x 0); at night ~18-42 % of panes (per building) glow warm, picked by a hash of the pane's own
+// vertex colour (every pane gets a random tint in K.gcol), blind panes glow as lit blinds. One shared uniform flips them all;
+// the patch compiles once at load (same program for every kit building), so the toggle never recompiles.
+const KG_NIGHT = { value: PG_NIGHT ? 1 : 0 };
+const KG_FRAG = /* glsl */ `
+#include <emissivemap_fragment>
+#ifdef USE_COLOR
+if (uKgNight > 0.0) {
+  float kgH = fract(sin(dot(vColor.rgb, vec3(12.9898, 78.233, 37.719)) * 43758.5453 + uKgSeed * 17.31));
+  float kgB = step(0.45, vColor.r); // a pane with its blind down (K.gcol: light band)
+  float kgLit = step(kgH, uKgLit);
+  vec3 kgW = vec3(1.0, 0.78, 0.52) * (0.55 + 0.6 * fract(kgH * 31.7));
+  totalEmissiveRadiance += uKgNight * kgLit * kgW * mix(vec3(0.95), 1.5 * vColor.rgb, kgB);
+}
+#endif`;
+// chain onto a material that may already carry another team's onBeforeCompile (e.g. per-vertex roughness): run the previous
+// patch first, and fold its program key (or three's default, its source) into ours so different patch stacks never share a program
+function chainPatch(m, patch, key) {
+  const prev = m.onBeforeCompile, own = Object.prototype.hasOwnProperty.call(m, 'customProgramCacheKey') ? m.customProgramCacheKey : null;
+  const src = prev ? prev.toString() : '';
+  m.onBeforeCompile = function (s, r) { if (prev) prev.call(this, s, r); patch(s, r); };
+  m.customProgramCacheKey = function () { return (own ? own.call(this) : src) + '|' + key; };
+}
+const strHash = (s) => { let h = 2166136261; for (const ch of String(s)) h = Math.imul(h ^ ch.charCodeAt(0), 16777619); return (h >>> 0) / 4294967296; };
+/** patch a vertex-coloured kit glass material so its panes light up at night (call once, before first render) */
+export function nightPaneGlass(m, id = '') {
+  if (!m || m.userData.kgNight) return m;
+  const seed = strHash(id), U = { uKgNight: KG_NIGHT, uKgSeed: { value: seed }, uKgLit: { value: 0.18 + 0.24 * strHash(id + '#lit') } };
+  m.userData.kgNight = U;
+  chainPatch(m, (s) => {
+    Object.assign(s.uniforms, U);
+    s.fragmentShader = s.fragmentShader
+      .replace('#include <common>', '#include <common>\nuniform float uKgNight, uKgSeed, uKgLit;')
+      .replace('#include <emissivemap_fragment>', KG_FRAG);
+  }, 'campus_kit_glass_night_v1');
+  return m;
+}
+
+// Night windows on the far-LOD facade texture (g5-farwest-kit farTex: one bay x one storey per uv cell, its window rect stashed
+// in map.userData.farWin = [u0, v0, u1, v1]): a hashed share of the cells glow warm, box-filtered so distant facades fade to
+// the mean instead of sparkling. Same shared night uniform as the panes; compiled once at load.
+const FW_FRAG = /* glsl */ `
+#include <emissivemap_fragment>
+#ifdef USE_MAP
+if (uKgNight > 0.0) {
+  vec2 fwU = vMapUv, fwW = max(fwidth(fwU), vec2(1e-4)), fwF = fract(fwU);
+  vec2 fwC = clamp((min(fwF + 0.5 * fwW, uFwRect.zw) - max(fwF - 0.5 * fwW, uFwRect.xy)) / fwW, 0.0, 1.0);
+  float fwSub = smoothstep(0.3, 0.9, max(fwW.x, fwW.y));
+  float fwCov = mix(fwC.x * fwC.y, (uFwRect.z - uFwRect.x) * (uFwRect.w - uFwRect.y), fwSub);
+  vec2 fwCell = floor(fwU);
+  float fwH = fract(sin(dot(fwCell + uKgSeed * 7.0, vec2(127.1, 311.7))) * 43758.5453);
+  float fwLit = mix(step(fwH, uKgLit), uKgLit, fwSub);
+  totalEmissiveRadiance += uKgNight * fwCov * fwLit * vec3(1.0, 0.76, 0.5) * 0.9;
+}
+#endif`;
+/** patch a far-facade material (map from farTex) so its windows light up at night; no-op for other materials */
+export function nightFarFacade(m, id = '') {
+  const r = m && m.map && m.map.userData && m.map.userData.farWin;
+  if (!r || m.userData.kgNight) return m;
+  const U = { uKgNight: KG_NIGHT, uKgSeed: { value: strHash(id) }, uKgLit: { value: 0.18 + 0.24 * strHash(id + '#lit') }, uFwRect: { value: new Vector4(...r) } };
+  m.userData.kgNight = U;
+  chainPatch(m, (s) => {
+    Object.assign(s.uniforms, U);
+    s.fragmentShader = s.fragmentShader
+      .replace('#include <common>', '#include <common>\nuniform float uKgNight, uKgSeed, uKgLit; uniform vec4 uFwRect;')
+      .replace('#include <emissivemap_fragment>', FW_FRAG);
+  }, 'campus_far_facade_night_v1');
+  return m;
+}
 
 export function parallaxGlassMaterial(opts = {}) {
   const m = new MeshStandardMaterial({

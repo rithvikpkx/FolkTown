@@ -190,6 +190,78 @@ Night is opt-in: `?tod=night` starts at night, and the N key in walk mode (or `w
 - Nothing was borrowed from the Stanford simulator (stanfordsimulator.com/world): no code and no specific technique.
 - Shots: `night-mall`, `night-street`, `night-union` and `night-pair-*` in `docs/alt/shots/world/`.
 
+### Round 6b (5 December 2026): Chauncey night fill, kit night windows, LED lamps
+
+Owner feedback: "the lighting in Chauncey feels dim" and the lamps read as "a bunch of yellow blobs spread out".
+
+- **Why Chauncey was black.** The Chauncey apartment blocks (`ctx-b-*` through `ctx-apt-kit` and `g5-farwest-kit`) glaze with a plain vertex-coloured standard material, so they had no night windows at all, and their far LOD is a baked texture.
+  - `glass.js` `nightPaneGlass(m, id)`: one shared night uniform and an emissive term. At night 18 to 42 % of panes (per building) glow warm, picked by a hash of each pane's random tint. Panes with the blind down glow as lit blinds.
+  - `glass.js` `nightFarFacade(m, id)`: lit windows on the far facade texture (the window rect is stashed in `map.userData.farWin`), box-filtered so sub-pixel windows fade to the mean.
+  - Hook lines in `g5-farwest-kit.js` (approved; owner team held): the import of `nightFarFacade, nightPaneGlass` from `./glass.js`; `const glass = nightPaneGlass(std({...}), id)`; `farTex` returns the texture with `userData.farWin`; and `finish` calls `nightFarFacade(m.material, id)` on each far mesh.
+- **Shop windows.** Generic retail massing (`ctx-material.js` style 9) has its ground-floor windows always lit at night.
+- **Fill.** Moon power 0.22 → 0.34, sky light ×1.1 → ×1.8, ground bounce 0.012 → 0.025, 0.031, 0.042 (bluish). Moon colour 0.5, 0.64, 1. Exposure 1.0 → 1.15, clamp 1.7 → 1.85.
+- **Lamps.**
+  - Colour: LED, about 3800 K and low saturation, `(1, 0.86, 0.7)`, was `(1, 0.8, 0.55)`. The cool moon gives the pools a hue contrast as well as a brightness one.
+  - Each lamp's pool and halo vary ±10 % from a position hash.
+  - Each lamp head gets a soft additive halo sprite (one `Points` per tile/block, the same draw-range toggle as the pools). Halos are kept under the bloom threshold, so only the emissive heads bloom.
+  - Pools are bigger so neighbours overlap along a street: acorn radius 7 → 9 m, cobra 11 → 15 m. The gain is 11 → 8.5. Off the paving (more than 2.8 m from a carriageway edge and off walks) a pool vertex is ×0.25, because a full pool on a lawn read neon green.
+  - Density: in Chauncey (x 330..830, z 250..720), cobras every 30 m on arterials and 34 m elsewhere, staggered on both sides, plus pedestrian acorns along the sidewalks of every street (15 m). Elsewhere in town, cobras every 38 m on arterials (was 46) and 60 m on residential streets (was 80).
+- **Lamp counts:** acorn 1,692 → 1,765, cobra 2,767 → 3,405. Lamps have no colliders.
+- **Toggle:** still uniforms and draw ranges only, 1.0 to 1.6 ms in script. At the Chauncey pose, programs went 144 → 145 on the first toggle, then 145 → 145 → 146 over day → night. The only new program on the last step was a shadow depth variant (`:depth,highp,...`), compiled when a streamed caster came into view, so the toggle itself caused none.
+- **FPS** (headless, vsync 60), day/night: spawn 60.0/60.1, Chauncey street 60.2/60.0, State St 59.9/59.9, Chauncey aerial 60.0/59.9, mall 60.2/60.1.
+- **By day,** Chauncey facades read normally. No module there is dark by day.
+- Nothing was borrowed from the Stanford simulator.
+- Shots: `night-ch-chauncey`, `night-ch-state`, `night-ch-air` in `docs/alt/shots/world/`. Before is on the left, after is on the right.
+- **Next (follow-up):** lamps that light the world, not only the ground. A small grid texture of lamp positions read in the ground, facade and kit materials (smooth falloff × N·L × night), compiled at load.
+
+### Round 6b2 (5 December 2026): neutral, dimmer night fill
+
+Owner: "it weirdly feels too bright in Chauncey now. The blue tint doesn't look as good." The halos, lit shop floors, lamp colour, lit windows and lamp density stay as in 6b.
+
+- **Fill, about halfway back:** moon 0.34 → 0.27, sky light ×1.8 → ×1.4, exposure 1.15 → 1.07, clamp 1.85 → 1.7.
+- **Near-neutral, very slightly cool grey instead of blue:**
+  - moon colour (0.5, 0.64, 1) → (0.75, 0.8, 0.9)
+  - ground bounce → (0.029, 0.03, 0.033)
+  - haze → (0.026, 0.029, 0.035)
+  - The night sky image is itself blue, so the sky shader has a new `uSat` uniform. It is 1 for the visible sky. The night preset's `envSat: 0.3` desaturates the image only for the image-based-lighting capture, so the sky still looks like a night sky but the light it casts is grey. The uniform is compiled into the sky program at install, so the toggle is unchanged.
+- **Toggle:** 0.9 to 1.2 ms. Programs went 144 → 145 on the first toggle and 145 → 145 → 146 over day → night. The only new program each time was a shadow depth variant (`:depth,...`) for a streamed caster, as in 6b.
+- **Night draw calls (perf probe: +230 draws and +0.75M triangles at spawn):**
+  - Pools and halos used to be built per 128 m road tile: two draws per built tile, about 110 tiles in range. `roads.js` now builds them once per 256 m block (`buildNight`) when the block's first tile streams in, and drops them with the block. That is two draws per block.
+  - A pool disc is now 10 sides × 4 rings (70 triangles), down from 16 × 6 (176). Its outer ring is black, so the polygon never shows.
+  - Day → night at the mall pose went from 988 → 1141 calls and 2.45 → 2.96M triangles to 983 → 991 calls and 2.45 → 2.58M triangles. At Chauncey it went from 657 → 737 to 651 → 651.
+- **FPS** (headless, vsync 60), day/night: mall 60.0/60.0, Chauncey 59.9/59.9, State 60.0/60.0, Chauncey aerial 59.9/60.0, State St west 59.9/60.0.
+- **Pools** still read as light against the darker surroundings. Edges are unchanged.
+- Shots: `night-neutral-chauncey`, `night-neutral-state`, `night-neutral-air`. Left is c9354449 (blue fill), right is neutral.
+
+### Round 6c (5 December 2026): street lamps light surfaces
+
+The 6b follow-up. The lamps now light the ground, paving, facades and near kit walls. The flat pool discs are gone. Halos, lit shop floors, lamp colour and density stay as in 6b2.
+
+- **Data.** All 5,312 lamp heads (road furniture from `roads.js` plus `street.js` lamps, registered at load) go into a float texture (x, y, z, h). A 16 m grid (389 × 374 cells) lists up to 12 lamps per cell. No cell overflowed. Both textures are uniforms, built once on the frame after registration.
+- **Term.** The lamp term is added to `directDiffuse` through `onBeforeCompile` (`night.js` `lampLit`). It is compiled at load and gated by `uLampOn`, so the toggle only sets uniforms. For each lamp in the fragment's cell the term is h² / (r² + 0.15 h²) × N·L × profile × (1 − r²/R²)², with R = 2.6 h. The profile is cos^0.3 from straight down, faded to zero just above the horizontal. On the ground this is roughly cos^3.3, so pools fall off softly and stay separate. Walls get light up to about head height of the lamp and very little above it.
+- **Abandoned.** A batwing profile (1/cos) gave nearly even light along a whole street, which read as daylight, not pools.
+- **Gain.** light 1.8 at night, 0.55 at dusk. Canopies and trunks get ×0.25 so trees don't glow. Lamp heads stay at emissive 5 and halos at 0.55.
+- **Retired.** Pool discs in `roads.js` (per block), `street.js` (`street_lamp_pools`) and `roadfurn.js` (`poolSpot`). Halos stay, drawn only while the lamps are on.
+- **Patched materials:** 3,436 at spawn. The terrain ground, road asphalt, concrete, paint, decks and furniture, street.js furniture, generic massing facades (`ctx-material.js`), the near walls of the g5 kit, and everything under the hifi root (`lampLitTree`). Programs stay at 148 across day → night → day. The toggle is 1.3 ms.
+- **`?lamplight=0`** turns the term off (A/B and perf).
+- **FPS and draws** (headless, vsync 60). Before is 4e823484 (pool discs); after is this round. Calls at spawn swing 904 to 1,183 between runs as tiles and LODs stream, so read these as noisy.
+
+| pose | before fps / calls | after fps / calls |
+|---|---|---|
+| spawn, day | 54.1 / 917 | 58.0 / 1,183 |
+| spawn, night | 59.0 / 1,124 | 59.9 / 904 |
+| Chauncey State St, night | 59.9 / 427 | 59.9 / 384 |
+| mall, night | 47.3 / 1,143 | 54.9 / 1,132 |
+| residential street, night | 59.9 / 351 | 59.9 / 342 |
+
+  Night no longer adds draws for pool discs: spawn night was +207 calls over day before, and is 0 now (904 day, 904 night in one run).
+- **Shots:** `night-light-spawn`, `night-light-chstate`, `night-light-mall`, `night-light-res`. Left is before (pool discs), right is after.
+- **Hook lines in context-owned files** (one line each plus an import):
+  - `ground.js`: `import { lampLit } from './hifi/night.js'` and `lampLit(mat)` on the ground material.
+  - `env/ctx-material.js`: `import { lampLit } from '../hifi/night.js'` and `lampLit(m)` on the facade material.
+  - `hotspots/lib/g5-farwest-kit.js`: the import, and `lampLit(m.material)` in the near loop of `finish`.
+- **Open.** The pools are deliberately subtle. On Chauncey State St the pool under a cobra is faint, because the cream walls and canopies are already lit by fill and emissive. If the owner wants stronger pools, raise `TUNE.light` (2.5 is about the limit before it reads as daylight). Kit hotspots built with `ctx-apt-kit` are covered by `lampLitTree`. Lamps cast no shadows.
+
 ## Known gaps and next steps
 
 1. **Junctions:** curb returns, corner fillets, roundabout island edges and turn arrows are in (round 3). No driveway aprons; service-road junctions get asphalt fans but no curb returns. Medians aren't needed so far (OSM maps dual carriageways as separate ways). Bridge decks are visual only, with no walk floor.

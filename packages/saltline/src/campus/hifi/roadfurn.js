@@ -91,12 +91,12 @@ export const PROTOS = { acorn: ACORN, cobra: COBRA, stop: STOP };
 export function protoFor(f) { return f.kind === 'mast' ? MAST(f.len, f.heads, f.lit, f.cross !== '') : f.kind === 'stop' && f.blades !== undefined ? STOPS[f.blades] : PROTOS[f.kind]; }
 
 const MX = new Matrix4(), VX = new Vector3(), VY = new Vector3(0, 1, 0), VZ = new Vector3();
-/** light pool under a lamp (night.js poolGeometry spot), or null for furniture without a lamp */
-export function poolSpot(f) {
-  if (f.kind === 'acorn') return { x: f.x, z: f.z, r: 7, k: 1 };
+/** halo sprite at the lamp head (night.js haloGeometry spot), or null for furniture without a lamp */
+export function haloSpot(f) {
+  if (f.kind === 'acorn') return { x: f.x, y: f.y + 4.62, z: f.z, k: 0.8 };
   if (f.kind !== 'cobra') return null;
   const l = Math.hypot(f.dx, f.dz) || 1;
-  return { x: f.x + (f.dx / l) * 3.2, z: f.z + (f.dz / l) * 3.2, r: 11, k: 0.85 };
+  return { x: f.x + (f.dx / l) * 2.75, y: f.y + 8.8, z: f.z + (f.dz / l) * 2.75, k: 1 };
 }
 
 /** bake prototype `parts` at (x, y, z) with local +x = (dx, dz) into F (lit) / L (glow) / Lm (lamp glass) Buf-like objects */

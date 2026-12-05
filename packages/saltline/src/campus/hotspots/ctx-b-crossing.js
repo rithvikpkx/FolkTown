@@ -4,12 +4,13 @@
 // the new Chauncey blocks: a red-brick ground storey with the lobby on Chauncey, light grey and white fibre-cement panels above with
 // a proud charcoal bay rhythm, balconies on the Chauncey front, flat roof. LiDAR predates it (9.1 m was the old house); the height
 // is 4 storeys (3.6 m base + 3 x 3.2 m + parapet). Kit: lib/ctx-apt-kit.js.
-import { building, brick, panel, edgePts } from './lib/ctx-apt-kit.js';
+import { building, useTerrain, brick, panel, edgePts } from './lib/ctx-apt-kit.js';
 
 const RING = [[544.1, 654.3], [547.3, 655.4], [546.9, 656.5], [564.2, 662.2], [577.6, 621.6], [580.1, 622.4], [582.4, 616.2], [569.9, 605.4], [561.3, 602.6]];
 // faces: 8 Chauncey Ave (west, 561,603 -> 544,654), 3 the Arches side (east), 2 the alley (south), 6-7 W Wood St corner (north)
 
-export async function build() {
+export async function build(G) {
+  useTerrain(G);
   return building('ctx-crossing', {
     mats: {
       red: brick([138, 66, 50], { seed: 51, mortar: '#a39a8f' }), grey: panel('#b9bcbd', { n: 2, pw: 2.4, ph: 1.6 }),

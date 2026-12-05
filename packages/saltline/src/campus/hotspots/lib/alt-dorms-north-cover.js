@@ -152,7 +152,7 @@ export function coverMats() {
   return M;
 }
 const FARTX = new Map();
-const WALLHEX = { brickRed: '#94503d', brickBrown: '#7a4234', brickDark: '#6a4136', brickOrange: '#a1603f', brickBuff: '#c4ab86', brickTan: '#a8896a', panelGrey: '#8b8c8c', panelTan: '#b0a083', panelWhite: '#d4d2cc', stucco: '#d2c9b8', siding: '#e4e1d9', sidingGrey: '#959ba0', sidingTan: '#d4bea4', sidingBlue: '#7d90a2', conc: '#bdb8ad', cconc: '#c3beb3', stone: '#d8cfb8' };
+const WALLHEX = { brickRed: '#94503d', brickBrown: '#7a4234', brickDark: '#6a4136', brickOrange: '#a1603f', brickBuff: '#c4ab86', brickTan: '#a8896a', panelGrey: '#8b8c8c', panelTan: '#b0a083', panelWhite: '#d4d2cc', stucco: '#d2c9b8', siding: '#e4e1d9', sidingGrey: '#959ba0', sidingTan: '#d4bea4', sidingBlue: '#7d90a2', conc: '#bdb8ad', cconc: '#c3beb3', stone: '#d8cfb8', beige: '#c4b08e' };
 // far material for a wall + window rhythm (bay x storey tile)
 function farMat(K, key, b) {
   const W = b.win, id = `far_${key}_${W.bay}_${b.storey}_${W.w}_${W.h}_${W.sill}_${W.frame}`;

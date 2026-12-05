@@ -372,3 +372,39 @@ The eight large houses along N Grant St between Stadium Ave and Northwestern Ave
 | Block east of Grant St | way/301932794 | `FRAT_BLOCK`, red brick | flat porch |
 
 Reference: `reference/alt/greek/grant-aerial-esri.jpg`. Pairs: gk-grant-air (aerial), gk-grant-tudor (academic-core's Tudor kit photo, `reference/alt/cov-greek/02-alpha-xi-delta-tudor.jpg`), gk-grant-colonial (colonial kit photo). Poses: dn-gk-grant-w, dn-gk-grant-sw, dn-gk-grant-e, dn-gk-grant-s, dn-gk-grant-air. Hotstats: 27168 tris, 182 far, 34 draws, 10 far. fps 60.
+
+### Batch 3 (added to `dn-cover-greek-west`)
+
+| Building | OSM | Spec | Notes |
+|---|---|---|---|
+| Alpha Chi Rho | way/301921258 | `FRAT_TUDOR`, rise 4.2, L plan in 2 parts | dark gable roofs in the aerial, half-timbered upper floor, Russell St |
+| Twin Pines Cooperative | way/301934836 | `FRAT`, tan brick, 2 parts | light grey hip roof, two-storey rear wing |
+| Chapter house by Russell St | way/301840873 | `FRAT_BLOCK`, red brick | 12.9 m, three floors, flat porch |
+| Tall cross-gabled house | way/301934833 | `FRAT_COLONIAL`, 3 floors, rise 5, 3 parts | 16.5 m with roof. Main hipped range, a gabled north wing (top 14.5 m) and a flat one-storey east bay |
+
+Reference: `reference/alt/greek/westc-aerial-esri.jpg` (x −485..−270, z −210..270, 2 px/m). Pairs: gk-westc-air (aerial), gk-acr (Tudor kit photo), gk-833 (colonial kit photo). Poses: dn-gk-acr, dn-gk-twinpines, dn-gk-873, dn-gk-833, dn-gk-westc-air. Hotstats for the whole module (Triangle plus these four): 27196 tris, 226 far, 45 draws, 10 far. fps 60.
+
+With batch 3, every house on the confirmed Greek row list (A, B and the four from C) is built. Not built here: the six Stadium Ave / University St school houses (academic-core), way/970455222 (context), and the unnamed single-family houses (world's HOUSE upgrade).
+
+## West bank riverfront (`dn-cover-riverfront`)
+
+These are the named buildings with x ≥ 1000 on the West Lafayette side of the Wabash. The owner decided nothing east of the river gets detail. academic-eng's `ae-l6-landing` covers the unnamed ways around Wabash Landing, and none of its footprints overlap these.
+
+| Building | OSM | Spec | Notes |
+|---|---|---|---|
+| Wabash Landing, shopping centre | relation/13928949#1 | 4 parts cut from the ring | NW cinema block (10.6 m, blank faces, tan brick base); one-storey shop row (stucco, shop windows, red awnings) facing the lot; south end with a corner tower; NE tip |
+| Wabash Landing, apartments | relation/13928949 | 4 floors | stucco over buff brick |
+| Hilton Garden Inn | way/283273587 | 6 floors, `beige` wall, OBB along the long edge | gabled parapets (3 on faces ≥ 30 m, 1 on the short faces), porte-cochère on the west |
+| Hampton Inn & Suites | way/555857540 | 5 floors, grey/white panel | canopy on the west |
+| Purdue Crew boathouse | way/283273616 | gable, metal roof | beige shed over a 3.9 m brick wainscot, 6 roll-up bays and gable windows on the west gable, 3 bays on the east |
+| Better World Market | way/283273618 | gable, metal roof | shop front on the south, green awning |
+| JL Records | way/283273619 | gable, grey siding | |
+| Levee Laundry & Tan | way/283273600 | one storey, tan brick strip | shop front on the south, 4 awnings |
+| CrossFit | way/230052559 | grey panel shed | 3 bays on the east |
+| Riverside Skating Center | way/547374963 | 2 hipped parts, brown roof | in the park, no paving |
+
+There is no lidar here. Heights come from storey counts in photos: the skyline photo shows the Hilton at six storeys, beige, with gabled parapets; the boathouse photo shows the shed, the wainscot and the bays; the Wabash Landing photo shows one-storey shop fronts facing the lot. Reference: `reference/alt/wabash-landing` (see `sources.txt`).
+
+Paving: `tools/alt-dorms-north-pave.py` has a new module entry, and its table keys can now be full ids (`relation/…`). A per-module `OPTS` entry (`svc`, `apron`) treats service drives as part of the lot. Service drives get no concrete side strips, and the lot asphalt runs right under the drive (roads.js lifts the road 0.06 m with a polygon offset, the drape sits at 0.03), so no grass seam shows along the cell edges. Building aprons are 2 m here. The downtown output is unchanged.
+
+Pairs: rf-air (Esri aerial), rf-landing (Wabash Landing shop fronts), rf-crew (boathouse), rf-hilton (skyline photo). Poses: dn-rf-landing, dn-rf-hilton, dn-rf-crew, dn-rf-levee, dn-rf-bwm, dn-rf-air, dn-rf-air2. Hotstats: 93045 tris (about 51k of them paving, lamps and trees), 918 far, 104 draws, 18 far. fps 60 at noon.

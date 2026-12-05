@@ -3,11 +3,12 @@
 // OSM way/886359914 (collider replaced). No usable photograph was found; the exterior follows the name and the brick walk-ups of the
 // block: red brick on a darker brick base, limestone bands at each floor line, square windows below and round-arched windows on the
 // top floor, flat roof with a stone coping, the entrance on Salisbury. LiDAR top 12 m = 3 x 3.3 m + parapet. Kit: lib/ctx-apt-kit.js.
-import { building, brick, edgePts } from './lib/ctx-apt-kit.js';
+import { building, useTerrain, brick, edgePts } from './lib/ctx-apt-kit.js';
 
 const RING = [[630.9, 665.2], [612.4, 708.8], [618, 711.2], [617.3, 712.9], [624.8, 716.1], [643.2, 672.7], [637.9, 670.5], [638.7, 668.5]];
 
-export async function build() {
+export async function build(G) {
+  useTerrain(G);
   return building('ctx-arches-2', {
     mats: { brick: brick([150, 70, 52], { seed: 63, mortar: '#aaa194' }), base: brick([98, 52, 42], { seed: 65, mortar: '#7b716a' }) },
     far: { wall: '#8c4736', win: '#2f3a44', frame: '#e6e2d8', bay: 3.1, storey: 3.3, ww: 1.2, wh: 1.7, sill: 0.8 },

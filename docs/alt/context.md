@@ -263,6 +263,133 @@ facades for A/B).
   walls follow listings and the block's house style. Crossing's LiDAR predates it, so its height
   comes from the storey count. Riverbend's roof form is assumed.
 
+## Chauncey buildings batch 3 (READY 9)
+
+* Kit (`ctx-apt-kit.js`):
+  * `S.extra(K, {B, F, uv})` hook runs before finish, for per-building props (signs, fences, yards);
+  * collider fix: solids now follow the drawn masses. Each mass is its own solid at its own top
+    (plus roof pitch), so no mass takes a taller neighbour's LiDAR top. A courtyard mass becomes a
+    podium solid up to the deck (only if the podium is taller than 0.3 m) plus two band pieces
+    around the hole (`bandPieces`: split at the hole centre along the longer axis), so the court
+    above the deck is open. Hub, Verve and Campus Edge now have 3 solids each, Rise 4 (one per
+    mass at its own top). This fixes the `m:ctx-b-hub:s0` block the spot-check found.
+  * terrain fix: all 17 kit modules are now `terrainAware` (`build(G)` calls `useTerrain(G)`). The loader's pad for
+    non-aware modules is the axis-aligned bbox of the whole group, and on the Chauncey hillside the rotated blocks' pads
+    overlapped and cascaded (State St Towers flattened its bbox to -37.7 m, University Terrace then sampled that and
+    flattened again), cutting a 12 m pit into Salisbury St between hub and University Terrace. Now each building samples
+    the median ground round its own walls, flattens only its hull plus apron + 0.3 m (2.5 m blend; the construction site
+    also levels its fenced yard via `pad`), gets a concrete plinth skirt down to the lowest ground under its walls, and
+    plants its trees on the terrain. Ground on Salisbury is now within 1 to 3 m of the bare-earth heights (was up to 12 m).
+    Hub and University Terrace no longer plant street trees on their Salisbury St faces (they stood in the road).
+* Modules (non-deferred, collider replaced by id):
+
+| Module | Building | Replaces | Design | Tris | Draws |
+|---|---|---|---|---|---|
+| `ctx-b-grant-st-station.js` | Grant Street Station, 320 S Grant St | way/970455221 | L plan, 23.4 m, red-brown brick with charcoal bays, 4.4 m podium with storefronts on Grant and Harrison, lobby and sign at the corner chamfer, second door on Grant | 22.3k | 17 |
+| `ctx-b-frat-grant.js` | fraternity house on Grant St (chapter unnamed) | way/970455222 | 3 storeys, red brick, hip roof (eave 11.2 m, rise 5.6 m), ridge chimneys, white portico entrance | 4.7k | 12 |
+| `ctx-b-salisbury-apts.js` | apartments on Salisbury (unnamed) | way/301931866 | 4 storeys, cream brick, balconies on the stepped east face, lobby on Salisbury | 5.4k | 13 |
+| `ctx-b-wood-river-apts.js` | apartments at Wood St and River Rd (unnamed) | way/301931873 | 4 storeys, red-brown brick, west-face balconies, entrance on Wood St | 9.3k | 13 |
+| `ctx-b-chauncey-annex.js` | one-storey retail strip on Chauncey | way/71497499 | 7.1 m, tan brick, storefronts on the street faces, dark band, "FOR LEASE" sign (vacant per local news), 3 doors | 1.2k | 12 |
+| `ctx-construction.js` | construction site on the old Chauncey Hill Mall lot | way/344865995 | concrete podium plus a wrapped frame to 18 m with dark open bays, dirt yard, gravel pad, dark green screen fence with gate, site sign, lumber stack, trailer | 12.3k | 16 |
+
+* Colliders: the six massing boxes are replaced by the mass rings; no new solids outside the old
+  polys. Kit buildings now have per-mass solids (above). The bake is stale; not baked.
+* Shots `c13-grant-st-station`, `c14-frat-grant`, `c15-salisbury-apts`, `c16-wood-river-apts`,
+  `c17-chauncey-annex`, `c18-construction` (game only).
+* Gaps: no photos of any of the six; the frat chapter is unnamed in OSM so it carries no letters;
+  the construction height is a guess and the available aerial predates the work (it still shows
+  the L-shaped mall); the annex vacancy comes from web news; no crane and no fence colliders.
+* Rise ground fix shots (owner report: crumpled concrete and grass wall by the curving road east of Rise):
+  `c19-rise-wall-before` and `c20-rise-wall-after`, each a 2x2 of the same two poses (top: S Salisbury St at (700, 569)
+  looking north to the State St crosswalk; bottom: W State St at (675, 490) looking east down the curve), day left, `?tod=night` right.
+  Before: the street sits in a 12 m pit with the crumpled road bank and the hub hanging over it. After: the street follows the hill.
+
+## Chauncey core list batch 4 (READY 9, generic kit)
+
+* `lib/ctx-generic.js`: one call per unnamed block on the apt kit (terrain aware, one solid per block).
+  Footprint is the collider ring, top is the LiDAR top, storeys follow from the top (3.1 m per storey,
+  0.9 m parapet). Options: roof `flat`, `hip` or `gable` (pitched only on four-point rings, rise up to
+  2.8 m), wall preset (red, brown, tan, buff, Purdue brick), optional lap siding over a brick base,
+  balconies on alternate bays of the long faces, door points projected onto the nearest wall, store
+  fronts, frame colour, window width and roof mech. Modules are generated by a script so each is a
+  few lines.
+* Modules (all unnamed in OSM, no photographs; style guessed from the footprint, the LiDAR top and the
+  houses round them):
+
+| Module | Where | Design | Tris | Draws |
+|---|---|---|---|---|
+| `ctx-g-970455224.js` | east of S Chauncey, parking court | 3 storeys, hip roof, tan brick base with light siding, balconies | 3.4k | 11 |
+| `ctx-g-970455225.js` | parking aisle west of Chauncey | 1 storey brown brick service block, 3 doors | 2.2k | 12 |
+| `ctx-g-970455238.js` | parking court | 2 storeys, L plan, red brick, flat roof | 5.0k | 12 |
+| `ctx-g-970455242.js` | south end of the parking court | stepped buff brick block, flat roof | 6.0k | 12 |
+| `ctx-g-970455244.js` | east of Chauncey | 3 storeys, gable roof, brown brick base with grey siding, balconies | 2.9k | 11 |
+| `ctx-g-970455247.js` | facing S Chauncey | 3 storeys, hip roof, brown brick, balconies | 5.2k | 12 |
+| `ctx-g-970455250.js` | Pierce St | 3 storeys, red brick, flat roof | 4.2k | 12 |
+| `ctx-g-970455261.js` | Harrison St | tan brick apartments, balconies | 6.0k | 13 |
+| `ctx-g-970455268.js` | Chauncey parking lot | 2 storeys, L plan, brown brick, 2 doors on the footpaths | 7.4k | 12 |
+| `ctx-g-970455278.js` | east of Chauncey | 3 storeys, hip roof, red brick base with cream siding, balconies | 3.0k | 11 |
+| `ctx-g-968223044.js` | off S River Rd | 2 storeys, gable roof, red brick, balconies | 4.9k | 12 |
+| `ctx-g-1093265929.js` | north of State St | 3 storeys, L plan, buff brick, door on the east sidewalk | 5.3k | 12 |
+| `ctx-g-301831856.js` | east of Marsteller St (building=university) | Purdue brick, limestone-frame windows, flat roof | 6.3k | 13 |
+| `ctx-g-301831858.js` | west of the Sheetz St sidewalk (university) | as above | 7.3k | 11 |
+| `ctx-g-301831860.js` | west of the Sheetz St sidewalk (university) | as above | 5.2k | 13 |
+| `ctx-g-301831861.js` | parking aisle east of Sheetz St (university) | as above | 5.6k | 13 |
+
+* Colliders: each massing box replaced by one solid on the same ring (terrain-aware base and top); no
+  new solids outside the old polys. Bake stale; not baked.
+* Shots `c21-chauncey-generic-aerial`, `c22-uni-blocks-aerial`, `c23-generic-street` (montage of four street views).
+* Gaps: no photos or names for any of the 16; wall colours, roof forms and balconies are guesses; the
+  four university blocks carry no signage because OSM gives no name.
+
+## Lafayette band, 700 ≤ z < 1600 (READY 10)
+
+The owner decided (5 December 2026) that nothing east of the Wabash needs detail. The coordinator's
+band is x ≥ 1000, 700 ≤ z < 1600, taken from the list of still-generic footprints of at least 500 m².
+Footprints on the east bank, named ones included, get the cheapest massing that still has the right
+height, roof form and wall colour. Footprints on the west bank (the Levee) are held to the usual
+one-round bar.
+
+* `lib/ctx-laf.js`, `cluster(id, G, items)`:
+  * One prism per footprint, faced with a one-bay by one-storey window texture (`farTex`).
+  * A flat roof with parapet and coping, or a hip or gable roof. Pitched roofs go on four-point
+    rings, or on the oriented bounding box when it fits the ring at 78 % or better.
+  * An optional drum, elongated dome and lantern (used for the courthouse).
+  * The whole cluster is merged per material: one draw per wall colour, plus membrane, coping,
+    shingle, plinth and dome.
+  * Each footprint stands on the median ground round its walls. There is no flattening, so a
+    downtown row steps with the street grade. A concrete plinth runs down to the lowest ground.
+  * One solid per footprint, with a single LOD.
+* `lib/ctx-generic.js` gains `parts`: the footprint can be given as overlapping four-point wings,
+  each with its own hip or gable roof.
+
+| Module | Where | Design | Tris | Draws |
+|---|---|---|---|---|
+| `ctx-l-downtown.js` | east bank, courthouse square to the rail yards (33 footprints) | flat roofs, red, brown, tan, buff, limestone, grey and metal walls; downtown storeys 4.0 m | 3.8k | 10 |
+| `ctx-l-courthouse.js` | Tippecanoe County Courthouse (way/283273584), owner's one exception east of the river | Second Empire limestone on the Greek-cross footprint: rusticated base to 4.5 m, two storeys of arched windows to a 16.4 m cornice, attic to 17.2 m (round 2, scaled from Delso's square-on photo of the 34 m east front); on each arm end a 12.5 m portico with a rusticated pier stage and arched door to 9 m, a balustraded balcony, four one-storey columns and a pediment; slate mansards with dormers and chimneys on the four corner pavilions of the east and west arms; four small square slate domes with lanterns on the outer corners of the north and south arms; square tower base to 27 m, clock drum with colonnettes and four faces, ribbed white bell dome, lantern, finial and Justice statue at 64.6 m (212 ft) | 3.4k | 10 |
+| `ctx-g-283273589.js` | one-storey shops next to the Hilton (west bank) | 4.4 m, brown brick, storefronts on the parking face | 3.4k | 10 |
+| `ctx-g-968223045.js` | off S River Rd, next to 968223044 | LiDAR 10.3 m, red brick, three wings under hip roofs | 3.6k | 10 |
+
+* Heights:
+  * The east bank has no LiDAR. Heights come from OSM levels where tagged (283537202 has 4 levels)
+    and from known storey counts (Nova Tower 5 storeys; courthouse dome and statue 212 ft).
+  * The rest are storey counts judged from the Esri aerial.
+* Colliders: every listed way is replaced by one solid on its ring (968223045 has three, one per
+  wing). The courthouse adds a podium solid under each of its four porticoes (9.5 m tall, to the
+  balcony, reaching 2.5 m out past the ring), a roof solid for the tower, and (round 2, appended
+  last) four mansard solids and four corner dome solids; otherwise no new solids sit outside the old polygons. The bake is stale and has not been rebaked.
+* Skipped: the Hilton Garden Inn (283273587) and Hampton Inn (555857540) are built in more detail by
+  dorms-north. Lafayette Sanitation (955895146), Cartesian (1204056895), Buckles Feed (955895162) and Bauer
+  (476470905) are drawn by academic-eng in ae-l7-n0. Footprints in the band smaller than 500 m² stay with world's generic massing. No garages
+  were in the band.
+* Gaps:
+  * The east bank has no shop windows, cornices, doors or signage (owner decision).
+  * Wall colours and storey counts are guesses from the aerial.
+  * The Esri aerials used for reference stay in `.scratch` and are not committed.
+* Shots: `c24-laf-downtown.jpg` (aerial, courthouse square, Main St, Levee), `c25-levee-968.jpg`
+  (Levee hotels, since dropped for dorms-north, and 968223045 against its aerial), `c26-laf-aerial-pair.jpg` (downtown in game next
+  to the Esri aerial), `c27-courthouse.jpg` (round 2: east front next to Diego Delso's square-on photo,
+  from the NW next to the 2004 photo, and from the air).
+
 ## Look rounds
 
 * Round 1: grey boxes replaced; palette too uniform. Round 2: NE houses read well, hip

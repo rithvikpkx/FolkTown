@@ -4,13 +4,14 @@
 // follows the listing: storefront ground floor on River Rd and the State St corner, five residential floors above with private
 // balconies, punched windows. Wall: red-brown brick with precast floor bands, darker brick base; flat roof with a thin coping.
 // LiDAR top 22.3 m = 4.5 m retail storey + 5 x 3.2 m + parapet. Kit: lib/ctx-apt-kit.js.
-import { building, brick, panel, edgePts } from './lib/ctx-apt-kit.js';
+import { building, useTerrain, brick, panel, edgePts } from './lib/ctx-apt-kit.js';
 
 const RING = [[796.9, 590.2], [776.6, 580.7], [746.4, 645.5], [765.7, 654.5], [766.7, 655], [771.7, 644.2], [769.8, 643.4], [777.4, 627.1], [779.1, 627.9], [784.2, 617], [782.5, 616.2], [784.1, 612.6], [789.9, 600.2], [791.8, 601.1]];
 // faces: 0 State St (north), 1 the car park (west), 2 south, 4..13 River Rd (east, stepped)
 const east = (f) => f.n[0] > 0.55, north = (f) => f.n[1] < -0.6;
 
-export async function build() {
+export async function build(G) {
+  useTerrain(G);
   return building('ctx-state-st-towers', {
     mats: {
       brick: brick([128, 66, 50], { seed: 31, mortar: '#a39a8f' }), base: brick([82, 54, 46], { seed: 33, mortar: '#6f6660' }),

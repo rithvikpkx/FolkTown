@@ -230,22 +230,27 @@ const SG_FRAG = /* glsl */ `
 #include <emissivemap_fragment>
 if (uKgNight > 0.0) {
   float sgL = dot(diffuseColor.rgb, vec3(0.2126, 0.7152, 0.0722));
-  totalEmissiveRadiance += uKgNight * uSignK * diffuseColor.rgb * (0.25 + 0.75 * smoothstep(0.15, 0.6, sgL));
+  totalEmissiveRadiance += uKgNight * uSignK * SG_K * diffuseColor.rgb * (0.25 + 0.75 * smoothstep(0.15, 0.6, sgL));
 }`;
-/** patch a sign material so it glows faintly at night (k = strength, kept low: night is meant to be dark) */
-export function nightSign(m, k = 0.35) {
+/** patch a sign material so it glows faintly at night (k = strength, kept low: night is meant to be dark).
+ *  opts.attr: also scale per vertex by a float attribute aSignK (1 = k; the big logos carry a bit more) */
+export function nightSign(m, k = 0.35, opts = {}) {
   if (!m || m.userData.kgNight) return m;
+  const attr = !!opts.attr;
   const U = { uKgNight: KG_NIGHT, uSignK: { value: k } };
   m.userData.kgNight = U;
   const prev = m.onBeforeCompile;
   m.onBeforeCompile = (s, r) => {
     if (prev) prev(s, r);
     Object.assign(s.uniforms, U);
+    if (attr) s.vertexShader = s.vertexShader
+      .replace('#include <common>', '#include <common>\nattribute float aSignK;\nvarying float vSignK;')
+      .replace('#include <begin_vertex>', '#include <begin_vertex>\nvSignK = aSignK;');
     s.fragmentShader = s.fragmentShader
-      .replace('#include <common>', '#include <common>\nuniform float uKgNight, uSignK;')
+      .replace('#include <common>', '#include <common>\nuniform float uKgNight, uSignK;' + (attr ? '\nvarying float vSignK;\n#define SG_K vSignK' : '\n#define SG_K 1.0'))
       .replace('#include <emissivemap_fragment>', SG_FRAG);
   };
-  m.customProgramCacheKey = () => 'campus_sign_night_v1';
+  m.customProgramCacheKey = () => (attr ? 'campus_sign_night_v2a' : 'campus_sign_night_v1');
   return m;
 }
 

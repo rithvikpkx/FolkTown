@@ -538,7 +538,7 @@ Geometry and textures for the modules are generated in code (canvas textures); n
 
 ### dorms-north (from `docs/alt/dorms-north.md`)
 
-New shipped file: `public/campus/hifi/dn-signage/atlas.webp`, the storefront sign atlas (2048×1024), made by `tools/alt-dorms-north-signs.py`. Every logo in it is a trademark, so the whole atlas is **needs-clearance** whatever the file licence says. The source PNGs are in `data/raw/alt-dorms-north/sign/` (gitignored), and the same list is in its `meta.json`:
+New shipped file: `public/campus/hifi/dn-signage/atlas.webp`, the storefront sign atlas (2048×1024), made by `tools/alt-dorms-north-signs.py`. The McDonald's pylon cell `mcdsq` reuses the same McDonald's logo listed below, so it adds no new source. Every logo in it is a trademark, so the whole atlas is **needs-clearance** whatever the file licence says. The source PNGs are in `data/raw/alt-dorms-north/sign/` (gitignored), and the same list is in its `meta.json`:
 
 | Cell | Source | File licence |
 |---|---|---|

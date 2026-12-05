@@ -405,7 +405,16 @@ export function coverModule(cfg) {
         const m = mark(), ctx = { gl, yLow, fronts: [], hW, fl, K, B, R, roadDist };
         let top = 0;
         const done = [];
-        for (const pt of p.parts) { const r = C.part(pt, pt.ring, pt.top ?? p.H, ctx, R); done.push({ ring: pt.ring, ...r }); top = Math.max(top, r.top); }
+        for (const pt of p.parts) {
+          // a part may carry its own floor (pt.flPct / pt.flUp, e.g. a low corner of a long range on a slope): its walls
+          // and windows sit on that floor, its roof stays at the plan's height (dfl = part floor - plan floor; the ground
+          // storey takes up the difference)
+          const own = pt.flPct != null || pt.flUp != null, flP = own ? (TT.t ? TT.pct(pt.ring, pt.flPct ?? p.s.flPct ?? 0.6) : 0) + (pt.flUp ?? p.s.flUp ?? 0.25) : fl, dfl = flP - fl;
+          const mp = dfl ? mark() : null, cx = dfl ? { ...ctx, gl: (x, z) => hW(x, z) - flP, yLow: Math.min(...pt.ring.map(([x, z]) => hW(x, z) - flP)) - 0.4, fl: flP } : ctx;
+          const r = C.part(dfl ? { ...pt, g: (pt.g ?? (pt.storey ?? 3.3) + 0.4) - dfl } : pt, pt.ring, (pt.top ?? p.H) - dfl, cx, R);
+          if (mp) lift(mp, dfl);
+          done.push({ ring: pt.ring, ...r, top: r.top + dfl }); top = Math.max(top, r.top + dfl);
+        }
         if (p.s.extra) p.s.extra({ ...ctx, C, parts: done, ring: p.ring, raw: p.raw });
         lift(m, fl);
         if (p.s.solidParts) for (const d of done) solids.push({ poly: d.ring, baseY: Math.min(...d.ring.map(([x, z]) => hW(x, z))) - 1.5, topY: fl + d.top, surface: d.b.wall.startsWith('brick') ? 'brick' : 'concrete' });

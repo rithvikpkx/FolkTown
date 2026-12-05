@@ -33,7 +33,7 @@ const IC = [-476.5, -530.4], IR = 2.4;                               // Thyme Sq
 const MZ0 = -520.5, MZ1 = -501.45, MX = -469.0, MB = 2.6;            // curved mezzanine edge x = MX + MB sin(..)
 const mzX = (z) => MX + MB * Math.sin((Math.PI * (z - MZ0)) / (MZ1 - MZ0));
 const GIRD = [-546.1, -541.4, -536.7, -532.0, -527.3, -522.6, -517.9, -513.2, -508.5, -503.8];
-const GABLE = [[-470.48, -468.48, 7.85], [-466.9, -463.9, 7.75], [-462.32, -460.32, 7.85]]; // south gable windows (x0, x1, sill)
+const GABLE = [[-470.48, -468.48, 8.0], [-466.9, -463.9, 7.9], [-462.32, -460.32, 8.0]]; // south gable windows (x0, x1, sill: module y)
 const FOOD = [[0.78, 0.22, 0.14], [0.86, 0.62, 0.2], [0.42, 0.6, 0.24], [0.9, 0.84, 0.66], [0.55, 0.32, 0.18], [0.7, 0.16, 0.2], [0.95, 0.9, 0.82]];
 
 // ---------- code-drawn textures ----------
@@ -195,7 +195,7 @@ function plan(K, live, ctx) {
   /** framed mural (atlas cell 0..3) on a wall point facing n2 */
   const mural = (cell, cx, cz, n2, w, y0, y1) => {
     const u0 = (cell % 2) * 0.5, v1 = 1 - Math.floor(cell / 2) * 0.5;
-    K.box(buf('dark'), cx + n2[0] * 0.02, (y0 + y1) / 2, cz + n2[1] * 0.02, w + 0.12, y1 - y0 + 0.12, 0.04, Math.atan2(n2[0], -n2[1]) - Math.PI / 2 + Math.PI / 2 * 0 + (n2[0] ? 0 : 0));
+    K.box(buf('dark'), cx + n2[0] * 0.02, (y0 + y1) / 2, cz + n2[1] * 0.02, w + 0.12, y1 - y0 + 0.12, 0.04, Math.atan2(n2[0], n2[1])); // box local z along n2
     panel('mural', cx + n2[0] * 0.042, cz + n2[1] * 0.042, n2, w, y0, y1, [u0, v1 - 0.5, u0 + 0.5, v1]);
   };
   /**
@@ -431,8 +431,8 @@ function plan(K, live, ctx) {
   seBox(PW, L, 2.71, 2.79); seBox(DS0, DS1, 2.21, 2.29); seBox(PW, DS0, 0, 0.06); seBox(DS1, L, 0, 0.06);
   for (const z of [-497.88, -499.45, -501.01]) bx('champ', -456.64, 0, z - 0.04, -456.56, LH, z + 0.04);
   bx('champ', -456.64, 2.71, -501.01, -456.56, 2.79, -497.88);
-  K.doubleGlassDoors(P(DS0, -0.35), P(DM, -0.35), { y0: 0, y1: 2.21, frameMat: 'champ', thick: 0.12 });
-  K.doubleGlassDoors(P(DM, -0.35), P(DS1, -0.35), { y0: 0, y1: 2.21, frameMat: 'champ', thick: 0.12 });
+  K.doubleGlassDoors(P(DS0, -0.45), P(DM, -0.45), { y0: 0, y1: 2.21, frameMat: 'champ', thick: 0.12 });
+  K.doubleGlassDoors(P(DM, -0.45), P(DS1, -0.45), { y0: 0, y1: 2.21, frameMat: 'champ', thick: 0.12 });
   // columns, host podium, menu board, downlights
   for (const [x, z] of [[-468.6, -496.0], [-464.8, -497.6]]) { K.column(x, z, { r: 0.22, y1: LH, mat: 'steel', seg: 16 }); lathe('stoneInt', x, z, [[0.34, 0], [0.34, 0.12], [0.22, 0.12]], 16); }
   K.counter([-467.0, -498.6], [-467.0, -496.6], { h: 1.05, depth: 0.6, mat: 'maple', topMat: 'granite', kickMat: 'dark' });

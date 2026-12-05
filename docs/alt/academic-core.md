@@ -150,6 +150,26 @@ State at the end of the resume pass (branch `ojas/academic-core`, merged into `o
 - Teal cutout spruces from shared `env/trees.js`: routed to the coordinator (context team).
 - Assets: see the Assets section; anything marked `needs-clearance` there still needs the owner's follow-up.
 
+## Coverage
+
+The academic-core list in `docs/alt/coverage.md`: footprints that were still generic OSM massing. One shared data-driven kit, `lib/alt-academic-core-cov.js` (parts = footprint ring + height; textured walls with punched window rows, doors, canopies, curtain walls, bands; flat / hip / mansard / gable roofs; a far LOD with a one-bay window texture; `porch()` for the Greek houses), and one small module per building (`cov-*.js`). One photo pair and one round each. Side by sides in `docs/alt/shots/academic-core/cov-*.jpg`, photo sources in `reference/alt/cov-*/sources.txt` and `docs/assets.md`.
+
+| Building | Module | OSM | Near tris / draws | Far tris / draws | Solids | Basis |
+|---|---|---|---|---|---|---|
+| Felix Haas Hall | `cov-haas` | way/117147168 | 11,682 / 12 | 98 / 6 | 2 | Flickr photos (SE end, long side), ortho |
+| Telecommunications | `cov-tel` | way/159752232 | 1,062 / 11 | 166 / 7 | 1 | BoilerMap photo from the east, ortho |
+| Creighton Hall of Animal Sciences | `cov-crtn` | way/886346925 | 11,202 / 16 | 436 / 17 | 8 | BSA photo of the north entrance, ortho |
+| Lyles-Porter Hall | `cov-lyle` | way/886348186 | 12,368 / 15 | 706 / 11 | 3 | ortho only (pair is aerial vs top view) |
+| Chaney-Hale Hall of Science | `cov-chas` | way/866802210 | 6,678 / 12 | 92 / 8 | 1 | Ennead photos, ortho |
+
+Per building:
+
+- **Haas** (1909 gym, limestone): hip tile roof on bracketed eaves, brick strips, arched ground-floor windows, east annex. Height from lidar. Gap: the annex roof is really a cross-gable round a flat centre.
+- **TEL**: dark brick with a limestone band at 8.15 m, quarter-drum glazed NE corner (R 11.7 m), storefront and door on the drum. Gap: the roofline arc and the diamond brick pattern are approximate.
+- **Creighton** (2021): 4-storey brick north bar, 2-storey limestone entrance frame with the glass lantern and recessed glass bays, cantilevered canopy, south lab wing, link, hip-roofed pavilion with skylight ridge. Gap: the photo is a dusk shot; the lantern does not project from the frame.
+- **Lyles-Porter** (2012): brick wings round two courts under nine tile hip roofs (roof-only parts, no extra solids), low south porch block, glazed west bump. No ground photo could be found (the architect's site sits behind an anti-bot page, not bypassed).
+- **Chaney-Hale** (2021): glazed ground floor + four brick floors (eave 18.8 m from the photo; the 13.1 m lidar predates completion), full-height glass at both arm ends, thin upturned metal roof over a wood soffit. Gap: windows simplified to pairs.
+
 ## Assets
 
 | Asset | Source | Author | Licence |
@@ -183,3 +203,5 @@ State at the end of the resume pass (branch `ojas/academic-core`, merged into `o
 | Stanley Coulter textures `hifi/stanley-coulter/stone-*`, `tile-*` (H1) | see H1 notes in `stanley-coulter.js` header; brick now the shared `academic-core/brick` | | as recorded by H1 / needs-clearance if unknown |
 | Stanley Coulter reference photos w01–w15 (not shipped) | `reference/alt/stanley-coulter/sources.txt` | various | needs-clearance |
 | Reference photos (not shipped) | `reference/alt/*/sources.txt` | various (listed above) | CC BY / CC BY-SA / PD; others needs-clearance |
+| Coverage reference photos (not shipped) | `reference/alt/cov-*/sources.txt`, also in `docs/assets.md` | Flickr users, BSA LifeStructures, Ennead | needs-clearance unless listed there |
+| Coverage textures | reuse of the textures above (`hifi/academic-core/*`, `hifi/wetherill/brick`, `hifi/hicks/brick`, `hifi/beering/brick`, `hifi/brown/*`); greenhouse glazing is a canvas texture generated in code | as above / FolkTown | as above / n/a |

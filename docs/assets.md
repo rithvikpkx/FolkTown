@@ -1115,6 +1115,36 @@ fl-029-29756365323.jpg	https://www.flickr.com/photos/127125088@N05/29756365323/	
 fl-039-8738798330.jpg	https://www.flickr.com/photos/75594234@N08/8738798330/	PurdueRecWell	all rights reserved (needs-clearance)	CoRec-Spring 2013 40
 ```
 
+### cov-chas (2 files, 2 needs-clearance)
+
+```text
+01-glass-end-long-face.jpg	https://ennead.com/work/purdue-university-chaney-hale-hall-of-science/ (https://ennead.com/wp-content/uploads/2021/09/10814-03-1024x683.jpg)	Ennead Architects / Brad Feinknopf	unknown (needs-clearance)	Chaney-Hale Hall glazed end and long face
+02-entrance.jpg	https://ennead.com/work/purdue-university-chaney-hale-hall-of-science/	Ennead Architects / Brad Feinknopf	unknown (needs-clearance)	Chaney-Hale Hall entrance
+```
+
+### cov-crtn (1 files, 1 needs-clearance)
+
+```text
+01-north-entrance-ne.jpg	https://www.bsadesign.com/project/agricultural-and-research-facility/ (https://www.bsadesign.com/wp-content/uploads/2022/12/03590116_00A_N58_large-scaled.jpg, reduced to 1280 px)	BSA LifeStructures	unknown (needs-clearance)	Creighton Hall of Animal Sciences north entrance
+```
+
+### cov-haas (2 files, 1 needs-clearance)
+
+```text
+01-south-entrance-se.jpg	https://www.flickr.com/photos/8405842@N02/8640151405	jkozik	all rights reserved (needs-clearance)	Memorial Gym (Felix Haas Hall)
+02-memorial-gym.jpg	https://www.flickr.com/photos/97578613@N08/13189493595	David Ellis	CC BY-NC-ND 2.0	Purdue University 08-04-2013 - Haas Hall Memorial Gymnasium 2
+(data/raw only) fl-13189605553.jpg	https://www.flickr.com/photos/97578613@N08/13189605553	David Ellis	CC BY-NC-ND 2.0	Haas Hall Memorial Gymnasium 1
+(data/raw only) fl-5738131632.jpg	https://www.flickr.com/photos/8552488@N07/5738131632	l.madhavan	CC BY 2.0	Lamp outside Felix Haas Hall
+```
+
+### cov-tel (1 files, 1 needs-clearance)
+
+```text
+01-east-face-drum.jpg	https://www.flickr.com/photos/46322885@N00/64978998	BoilerMap	all rights reserved (needs-clearance)	Telecommunications Building
+```
+
+Lyles-Porter Hall (`cov-lyle`): no ground photo stored (fawilhelm.com sits behind an anti-bot challenge, not bypassed); built from the Esri ortho, reference only (needs-clearance), via data/raw/alt-academic-core/aerial.py.
+
 ### discovery (7 files, 6 needs-clearance)
 
 ```text

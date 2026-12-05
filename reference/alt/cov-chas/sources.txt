@@ -1,0 +1,3 @@
+file	page URL	author	licence	note
+01-glass-end-long-face.jpg	https://ennead.com/work/purdue-university-chaney-hale-hall-of-science/ (image https://ennead.com/wp-content/uploads/2021/09/10814-03-1024x683.jpg)	Ennead Architects / Brad Feinknopf	needs-clearance	glazed arm end and long brick face, upturned roof with wood soffit
+02-entrance.jpg	https://ennead.com/work/purdue-university-chaney-hale-hall-of-science/	Ennead Architects / Brad Feinknopf	needs-clearance	entrance

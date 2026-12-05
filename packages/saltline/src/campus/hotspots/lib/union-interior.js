@@ -565,6 +565,7 @@ function plan(K) {
     uvQuad('splash', splashUV(i % 2), 'x', 265.04, 1, x0 + 0.12, x1, G + 0.96, G + 2.4);
     bx('steel', x0 + 0.6, G + 1.55, 265.04, x1 - 0.6, G + 1.6, 265.4); // shelf
     sbx('terrazzo', x0 + 0.3, G, 268.0, x1 - 0.3, G + 1.0, 268.7, { surface: 'stone' }); bx('marble', x0 + 0.25, G + 1.0, 267.9, x1 - 0.25, G + 1.05, 268.8); bx('black', x0 + 0.32, G, 268.68, x1 - 0.32, G + 0.12, 268.72);
+    { const W = x1 - x0 - 0.6; uvQuad('terrazzo', [[0, 0], [W, 0], [W, 0.88], [0, 0.88]], 'x', 268.722, 1, x0 + 0.3, x1 - 0.3, G + 0.12, G + 1.0); } // kit box side UVs run u up the face: re-skin the front in metres
     bx('glass', x0 + 0.6, G + 1.05, 268.2, xc + 0.6, G + 1.5, 268.24);
     bx('black', x0, G + 2.3, 266.4, x1, CY, 268.9); hplane('led', x0 + 0.3, 268.25, x1 - 0.3, 268.45, G + 2.29, true);
     bx('black', x0 + 0.28, G + 2.42, 268.9, x0 + 1.42, G + 3.1, 268.95); uvQuad('signs', screenUV(i % 4), 'x', 268.96, 1, x0 + 0.32, x0 + 1.38, G + 2.46, G + 3.06);

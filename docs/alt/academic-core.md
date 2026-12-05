@@ -127,6 +127,29 @@ Shots: `int-hicks-ref` (reference vs render), `int-hicks-walkin-1..3`, and `int-
 ![Hicks top night](shots/academic-core/int-hicks-top-night.jpg)
 ![Hicks lawn eye](shots/academic-core/int-hicks-lawn-eye.jpg)
 
+#### H8 polish (5 Dec)
+
+The coordinator found the room too cool next to the reference photo. Changes:
+- The court floor is now oak planks (`hifi/hicks/oak-floor.jpg`, Poly Haven laminate_floor_02). Thin carpet islands (8 mm, mesh only) sit under the stacks, the tables, the booth pods and the group rooms, with oak aisles between them.
+- Every concrete column has two leaning oak-clad posts forming a V.
+- The booth chairs are the patterned high-back kind from the photo: a mustard bucket seat with side wings on chrome sled legs, and a tall tapered back in a canvas grey-gold diamond pattern. The study-table chairs use the same pattern.
+- Lights are warmer (#ffe8cc over the court) and the floor has warm light pools.
+- No Hicks interior or shell mesh casts sun shadows (castShadow=false on traversal, the bf86ce4c pattern).
+- Night lawn: the six lantern posts register with `hifi/night.js` `addLampLights`, so the lawn and the walk around the lamps are lit. This fixes the dark, sparse bottom-left patch in the lawn-eye night shot. The interior materials carry `userData.lampLit`, so the lamps do not light the buried hall through the roof slab.
+- Colliders, the hidden sink and the terrain are unchanged.
+
+Perf (`interior-perf.mjs hicks`, after merging f2799d8a):
+- The interior is 17 meshes, 64.2k tris and 8 lights.
+- At 400 m, shipped and no-interior are identical (1189 calls, 2.91M tris).
+- Inside: 1092 calls, 2.78M tris, 33 fps on the shared headless GPU.
+- Approach: 59.7 fps, worst frame 50.7 ms, 1 frame over 50 ms, 0 new programs.
+- At 200, 100 and 50 m, the shipped vs hidden deltas (+85, +19 and +115 calls) are noisy, as in the previous run.
+
+Shots (re-shot): `int-hicks-ref` is now a side by side, the reference photo on the left and the render on the right. Also re-shot: `int-hicks-lawn-eye`, `-lawn-eye-night`, `-entrance`, `-entrance-night`, `-court`, `-court-night` and `-walkin-3`.
+
+![Hicks lawn eye night](shots/academic-core/int-hicks-lawn-eye-night.jpg)
+![Hicks court](shots/academic-core/int-hicks-court.jpg)
+
 ## Mathematical Sciences Building (`math.js`)
 
 H8's module (tower with V-notch strips, pilotis undercroft, stone lobbies, low wings, east plaza). Resume pass against `reference/alt/math/` 01, 02, 03, 05: brick tint 0xe2b8a2 with `liftMaterial` gain 2.0 (orange-red as in 02, the north wing no longer near-maroon), far atlas brick lightened; canopy and base concrete 0xf6f4ee, stone lobbies 0xfaf6ee and the soffit 0xf2efe8, all lifted (gain 1.7–1.8), so the NE corner reads white as in 01; plaza and undercroft pavers `noGrass`; trunk colliders appended. Shots `math-sbs-w01`, `-w02`, `-w03`, `-w05`. Gaps: the undercroft floor reads darker than photo 05; the west wings' facades are unverified (ortho only).
@@ -352,6 +375,8 @@ Per building:
 | Knoy Esri ortho `reference/alt/knoy/aerial-esri.jpg` (reference only) | https://services.arcgisonline.com/arcgis/rest/services/World_Imagery/MapServer | Esri, Maxar et al. | needs-clearance (reference use only) |
 | Elliott reference photos (not shipped) `reference/alt/elliott/` | `reference/alt/elliott/sources.txt` | various | needs-clearance unless listed |
 | Hicks / Math / Recitation reference photos (not shipped) | `reference/alt/hicks/sources.txt`, `reference/alt/math/sources.txt`, `reference/alt/recitation/sources.txt` | various | needs-clearance unless listed there |
+| Hicks reading-room floor `hifi/hicks/oak-floor.jpg` | https://polyhaven.com/a/laminate_floor_02 | Poly Haven | CC0 |
+| Hicks booth-chair pattern, carpet (canvas) | generated in code | FolkTown | n/a |
 | Hicks / Math / Recitation textures (`hifi/hicks/*`, `hifi/math/*`, `hifi/recitation/*`) | see `docs/assets.md` (Poly Haven / ambientCG) | Poly Haven, ambientCG | CC0 |
 | Conifers (geometry and canvas needle texture), trunk colliders, noGrass polygons | generated in code | FolkTown | n/a |
 | Recitation door decal (canvas) | generated in code | FolkTown | n/a |

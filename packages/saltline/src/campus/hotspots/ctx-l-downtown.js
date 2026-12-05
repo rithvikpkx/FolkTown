@@ -1,14 +1,11 @@
-// Downtown Lafayette, east bank of the Wabash (team context): 34 footprints between z 700 and 1600, from the courthouse
-// square down to the rail yards, as one cheap merged cluster. Owner decision (5 Dec 2026): nothing east of the river needs detail,
+// Downtown Lafayette, east bank of the Wabash (team context): 33 footprints between z 700 and 1600, from the courthouse
+// square down to the rail yards (the courthouse itself is ctx-l-courthouse.js), as one cheap merged cluster. Owner decision (5 Dec 2026): nothing east of the river needs detail,
 // so each footprint gets the right height, roof form and wall colour only (lib/ctx-laf.js), named ones included, with no signage.
 // Heights: OSM levels where tagged, else storeys judged from the Esri aerial and known storey counts (Nova Tower 5, courthouse
 // dome and statue 212 ft); no LiDAR this side. Colliders: one solid per footprint (replaces the generic ring).
 import { cluster } from './lib/ctx-laf.js';
 
 const ITEMS = [
-  // Tippecanoe County Courthouse‎
-  { way: 'way/283273584', wall: 'lime', top: 22, roof: 'flat', fh: 5, dome: {r: 8,drum: 7,h: 24},
-    ring: [[1701.3,941.2],[1701.3,948.5],[1701.2,953.6],[1701,957.2],[1701,961.4],[1701.2,965.9],[1701.7,974.8],[1710.2,974.7],[1710.1,968.9],[1715.2,968.8],[1715.2,976.8],[1715.4,984.1],[1723,984.1],[1727.5,984.1],[1732.5,984.1],[1740.7,984.1],[1740.6,976.2],[1740.5,967],[1744.6,967],[1744.7,973],[1753.7,972.8],[1753.8,966.6],[1753.8,960.8],[1753.6,956.4],[1753.5,953.1],[1753.2,947.3],[1752.8,940],[1743.6,940],[1743.5,945.5],[1739.9,945.5],[1739.9,938.9],[1740.7,938.9],[1740.5,931.3],[1735.5,931.5],[1733.9,931.3],[1731,930.9],[1726.7,930.7],[1720.6,930.9],[1713.8,931.4],[1714,939.3],[1714.3,945.2],[1711.2,945.2],[1711.1,941]] },
   // -
   { way: 'way/283530871', wall: 'brown', top: 8.5, roof: 'flat', fh: 4,
     ring: [[1791.1,1040.5],[1790.8,1021.3],[1870.4,1021.1],[1870.4,1039.2]] },

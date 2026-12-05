@@ -1180,6 +1180,17 @@ file	page URL	author	licence	note
 02-memorial-gym.jpg	https://www.flickr.com/photos/97578613@N08/13189493595	David Ellis (Flickr)	CC BY-NC-ND 2.0	long side, arched ground-floor windows
 ```
 
+### cov-health (6 files, 5 needs-clearance)
+
+```text
+file	page URL	author	licence	note
+01-heine-se-entrance.jpg	https://www.flickr.com/photos/46322885@N00/64976464	BoilerMap (Flickr)	needs-clearance (All Rights Reserved)	Heine Pharmacy Building, slot windows and the recessed entrance
+02-jnsn-pass-through.jpg	https://www.flickr.com/photos/46322885@N00/65321763	BoilerMap (Flickr)	needs-clearance (All Rights Reserved)	Johnson Hall of Nursing, cantilevered concrete storey over the pass-through
+03-jnsn-cantilever.jpg	https://www.flickr.com/photos/46322885@N00/64954461	BoilerMap (Flickr)	needs-clearance (All Rights Reserved)	Johnson Hall of Nursing, ribbon windows and fins
+04-push-urgent-care.jpg	https://www.flickr.com/photos/46322885@N00/64973279	BoilerMap (Flickr)	needs-clearance (All Rights Reserved)	Student Health Center, stair tower with glass block, urgent-care vestibule
+05-push-annex.jpg	https://www.flickr.com/photos/46322885@N00/64973053	BoilerMap (Flickr)	needs-clearance (All Rights Reserved)	Student Health Center, two-storey annex with tall windows
+```
+
 ### cov-tel (2 files, 1 needs-clearance)
 
 ```text

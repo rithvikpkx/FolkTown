@@ -4,7 +4,7 @@
 // structures merged per material. Lives in lib/ so import.meta.glob('hotspots/*.js') does not pick it up.
 import {
   BoxGeometry, BufferGeometry, CanvasTexture, Color, ConeGeometry, CylinderGeometry, DodecahedronGeometry, DoubleSide, Float32BufferAttribute,
-  Group, IcosahedronGeometry, InstancedMesh, Matrix4, Mesh, MeshStandardMaterial, Quaternion, SRGBColorSpace, Vector3,
+  Group, IcosahedronGeometry, InstancedBufferAttribute, InstancedMesh, Matrix4, Mesh, MeshStandardMaterial, Quaternion, SRGBColorSpace, Vector3,
 } from 'three';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 
@@ -152,6 +152,51 @@ export function monumentSign(group, K, x, y, z, yaw, lines, { w = 2.6, h = 0.9 }
   plaque.position.set(x + 0.215 * s, y + 0.25 + h / 2, z + 0.215 * c); plaque.rotation.y = yaw;
   group.add(plaque);
   return plaque;
+}
+
+// ---------------------------------------------------------------- streamed instancing (same scheme as ctx-celery-bog.js): one InstancedMesh per
+// kind, instances bucketed in square cells; update(cx, cz) fills the mesh with the cells near the camera, full density out to 40% of
+// the range and thinned to 30% at the edge (each cell is shuffled once, so a prefix is an even thinning).
+const _CM = new Matrix4(), _CQ = new Quaternion(), _CV = new Vector3(), _CS = new Vector3(), _CC = new Color(), _CT = new Quaternion();
+export class Cells {
+  constructor(name, geo, mat, { cell = 128, range = 220, shadow = false, prefix = 'ctx_' } = {}) { Object.assign(this, { name, geo, mat, cell, range, shadow, prefix }); this.map = new Map(); this.n = 0; this.lx = 1e9; this.lz = 1e9; }
+  add(x, y, z, sx, sy, sz, yaw, c, tilt) {
+    const fx = Math.floor(x / this.cell), fz = Math.floor(z / this.cell), k = (fx + 4096) * 8192 + (fz + 4096);
+    let b = this.map.get(k); if (!b) this.map.set(k, (b = { cx: (fx + 0.5) * this.cell, cz: (fz + 0.5) * this.cell, m: [], c: [] }));
+    _CQ.setFromAxisAngle(_e, yaw); if (tilt) { _CT.setFromAxisAngle(_CV.set(Math.cos(tilt[1]), 0, Math.sin(tilt[1])), tilt[0]); _CQ.premultiply(_CT); }
+    _CM.compose(_CV.set(x, y, z), _CQ, _CS.set(sx, sy, sz)); for (let i = 0; i < 16; i++) b.m.push(_CM.elements[i]);
+    _CC.set(c); b.c.push(_CC.r, _CC.g, _CC.b); this.n++;
+  }
+  finish(group) {
+    if (!this.n) return 0;
+    let sd = 7 + this.n;
+    const rnd = () => ((sd = (sd * 16807) % 2147483647) / 2147483647);
+    for (const b of this.map.values()) {
+      const n = b.c.length / 3, m = new Float32Array(b.m), c = new Float32Array(b.c), tm = new Float32Array(16), tc = new Float32Array(3);
+      for (let i = n - 1; i > 0; i--) {
+        const j = Math.floor(rnd() * (i + 1)); if (j === i) continue;
+        tm.set(m.subarray(i * 16, i * 16 + 16)); m.copyWithin(i * 16, j * 16, j * 16 + 16); m.set(tm, j * 16);
+        tc.set(c.subarray(i * 3, i * 3 + 3)); c.copyWithin(i * 3, j * 3, j * 3 + 3); c.set(tc, j * 3);
+      }
+      b.m = m; b.c = c;
+    }
+    const m = (this.mesh = new InstancedMesh(this.geo, this.mat, this.n));
+    m.instanceColor = new InstancedBufferAttribute(new Float32Array(this.n * 3), 3);
+    m.count = 0; m.visible = false; m.frustumCulled = false; m.castShadow = this.shadow; m.receiveShadow = true; m.name = this.prefix + this.name;
+    group.add(m);
+    return this.n * (this.geo.attributes.position.count / 3);
+  }
+  update(cx, cz) {
+    const m = this.mesh; if (!m || Math.abs(cx - this.lx) + Math.abs(cz - this.lz) < 6) return;
+    this.lx = cx; this.lz = cz;
+    const R = this.range + this.cell * 0.71, R0 = this.range * 0.4, A = m.instanceMatrix.array, CA = m.instanceColor.array; let n = 0;
+    for (const b of this.map.values()) {
+      const d = Math.hypot(b.cx - cx, b.cz - cz); if (d > R) continue;
+      const all = b.c.length / 3, k = d <= R0 ? all : Math.max(1, Math.round(all * (1 - 0.7 * Math.min(1, (d - R0) / (R - R0)))));
+      A.set(b.m.subarray(0, k * 16), n * 16); CA.set(b.c.subarray(0, k * 3), n * 3); n += k;
+    }
+    m.count = n; m.visible = n > 0; m.instanceMatrix.needsUpdate = true; m.instanceColor.needsUpdate = true;
+  }
 }
 
 export const mat = (hex, o = {}) => new MeshStandardMaterial({ color: new Color(hex), roughness: 0.85, ...o });

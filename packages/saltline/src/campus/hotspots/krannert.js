@@ -8,7 +8,10 @@ import { Group } from 'three';
 import { Kit, pbr, flat, parallaxGlass, offsetRing, cv, ctex, hasDOM, shrubCluster, inPoly } from './lib/g3-southwest-kit.js';
 import { lodPump } from './lib/g7-extras-kit.js';
 import { buildWalkTrees } from '../env/trees.js';
+import { walkTreeSolids } from './lib/alt-academic-core-conifer.js';
 
+import { trackPaving } from './lib/alt-academic-core-nograss.js';
+let PAVED = []; // this module's thin paving footprints (world), set in site(): loader `noGrass`
 const ID = 'krannert', C = [272, 402], FAR = 250, TX = 'hifi/krannert/';
 // main slab (bar along State St + leg running south on the west side)
 const XW = 237.8, XE = 297.9, ZN = 383.4, ZS = 405.1, XL = 261.5, ZL = 424.0;
@@ -337,6 +340,7 @@ function buildNear(M) {
 
 // ---------------------------------------------------------------------------------------------------------------------------
 function site(K) {
+  PAVED = trackPaving(K, ['walk', 'paving']); // grass tufts stay off the paving
   // walks
   K.box('walk', 221, 0, 374.4, 307.8, 0.03, 379.3, { s: 1 / 3, skip: ['bottom'] }); // State Street sidewalk
   K.box('walk', TX1, 0, 379.3, 307.8, 0.03, 397.6, { s: 1 / 3, skip: ['bottom'] }); // Grant Street side
@@ -456,7 +460,8 @@ function solids() {
 export async function build() {
   const M = { ...mats(), ...farMats() };
   const near = buildNear(M), far = buildFar(M);
-  const trees = buildWalkTrees({ trees: TREES.map(([x, z, sp, scale]) => ({ x, z, sp, scale })) });
+  const walkPts = TREES.map(([x, z, sp, scale]) => ({ x, z, sp, scale }));
+  const trees = buildWalkTrees({ trees: walkPts });
   trees.name = ID + ':trees';
   const forceFar = typeof location !== 'undefined' && /[?&]far=1/.test(location.search || '');
   near.visible = !forceFar; far.visible = forceFar;
@@ -471,7 +476,8 @@ export async function build() {
     footprints: [FP, ANNEX],
     clear: [[[220, 370], [307.8, 370], [307.8, 426.3], [220, 426.3]]],
     group,
-    solids: solids(),
+    noGrass: PAVED,
+    solids: [...solids(), ...walkTreeSolids(walkPts)], // trunk colliders appended
     boxes: [
       { min: [BX0, 15.0, BZ0], max: [BX1, 20.8, BZ1], surface: 'metal', noNav: true },
       { min: [259.2, 4.35, 376.4], max: [276.9, 4.95, ZN], surface: 'concrete', noNav: true },

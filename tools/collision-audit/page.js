@@ -14,7 +14,10 @@
 //      list: colliders with a good part of their touchable edge bare) and nothing is drawn near it. It reports
 //        wall   drawn blocking cells next to reachable ground: they need a collider, if none that stays is there
 //        carve  cells of a collider that may give way, with nothing drawn: the collider has to go there
-//        keep   its other cells, with the top of what is drawn there (0: nothing but a roof, the inside of a building)
+//        keep   its other cells, with the top of what is drawn there (0: nothing but a roof, the inside of a building),
+//               the ground, and the top of what is firm there: solid geometry, a hedge, or what a module models
+//               in plain green (its hedges and lawns), not what is named a grass, a flower or a shrub nor leaves on
+//               cards, which a body goes through (FIRM_NONE: nothing firm). Six numbers a cell (keepN)
 //        sky    its cells the flood did not get to that have nothing drawn on them or over them
 //        expo   for every collider, how many cells of its edge the flood touched, and how many of those were bare
 //               (nothing drawn in the way of a body within 0.75 m, or only something low the collider towers over)
@@ -78,10 +81,15 @@
     };
   };
 
-  // ---- what a mesh is: 0 solid, 1 plant, 2 by the colour of each triangle, -1 not there (glows, shadows, markings)
+  // ---- what a mesh is: 0 solid, 1 plant, 2 by the colour of each triangle, 3 a plant that is firm (a clipped hedge),
+  // -1 not there (glows, shadows, markings). Plants do not count as walls. Soft ones (1: what is named a grass, a
+  // flower, a shrub, and leaves cut out of cards) do not hold a body up either; firm ones do (3, and the green
+  // triangles of 2: a module models its hedges and lawns solid, in green, without a name)
   const NOT = /glow|halo|beam|flare|tree_shades|shadow|marking|impostor|ctx_far_|hotspot_proxy|hifi_water|forest_floor|ctx_land_mulch|ctx_land_dirt|ctx_land_paint|ground_chunk|ground_block|ground_horizon|campus_grass/i;
   const SOLID = /chain|fence|\bnet\b|_net|picket|rail|sign|grate|gate|truss|street_|roads_furn|vehicle|\bcar\b|\bbus\b|truck|trunk|bark|ctx_land_solid|wall|door|glass|window|column|brick|stone|conc/i;
   const PLANT = /shrub|hedge|grass|flower|understory|leaf|leaves|foliage|canopy|plant|bush|ivy|fern|vine|reed|crop|farm|palm|needles|tuft|mound|hort_|perennial|cattail|sedge|corn|soy/i;
+  const HEDGE = /hedge/i;
+  const FIRM_NONE = -100000; // keep: nothing firm is drawn at the cell
   const METAL = /chain|fence|\bnet\b|_net|picket|rail|sign|grate|gate|truss|street_|roads_furn|vehicle|\bcar\b|\bbus\b|truck|aircraft|steel|metal/i;
   const greenish = (r, g, b) => g > r * 1.25 && g > b * 1.25; // linear colour
   const kindOf = (o, m) => {
@@ -94,9 +102,9 @@
     const seeThrough = m.transparent && m.opacity < 1 && !(m.alphaTest > 0);
     if (m.visible === false || m.colorWrite === false || m.blending === THREE.AdditiveBlending || (m.transparent && m.opacity < 0.15) || NOT.test(s1)) k = -1;
     else if (SOLID.test(s) || seeThrough || m.metalness > 0.3) k = 0;
-    else if (PLANT.test(s)) k = 1;
+    else if (PLANT.test(s)) k = HEDGE.test(s) ? 3 : 1;
     else if (o.geometry.attributes.color && m.vertexColors) k = 2;
-    else if (m.color && greenish(m.color.r, m.color.g, m.color.b)) k = 1;
+    else if (m.color && greenish(m.color.r, m.color.g, m.color.b)) k = 3; // green and no plant's name: a module's hedge or lawn, modelled solid
     else if (m.alphaTest > 0) k = 1; // cut-out cards that are not fences or signs: leaves
     else k = 0;
     A.kinds.set(m.uuid + o.name, k);
@@ -126,10 +134,12 @@
     const NB = Math.max(NB0, Math.min(960, Math.ceil((tmax - tmin + 32) / BH / 32) * 32)), NW = NB / 32;
     const y0 = tmin - 2, yTop = y0 + NB * BH;
     const VS = arr('VS', Uint32Array, N * NW, 0), VP = arr('VP', Uint32Array, N * NW, 0);
+    const VH = arr('VH', Uint32Array, N * NW, 0); // the plants that are firm (hedges, a module's plain green geometry): they are in VP too
     const who = arr('who', Uint16Array, N, 0), whoAny = arr('whoAny', Uint16Array, N, 0);
     const ex0 = arr('ex0', Float32Array, N, Infinity), ex1 = arr('ex1', Float32Array, N, -Infinity), ez0 = arr('ez0', Float32Array, N, Infinity), ez1 = arr('ez1', Float32Array, N, -Infinity);
-    // the exact top of the solid geometry in a cell, for what ends within 1.2 m of the ground (the slabs are too coarse
-    // to tell a kerb from a planter wall)
+    // the exact top of the firm geometry in a cell (solid, or a firm plant: a hedge a metre high is not as low as the
+    // kerb it grows behind), for what ends within 1.2 m of the ground (the slabs are too coarse to tell a kerb from a
+    // planter wall)
     const lowY = arr('lowY', Float32Array, N, -Infinity);
     let V = VS, curId = 0, curTop = 0, solid = true, tris = 0, meshes = 0;
 
@@ -157,9 +167,9 @@
         for (let c = c0; c <= c1; c++) {
           const i = r * nx + c;
           V[i * NW + w] |= bit;
+          if (ylo < terr[i] + 1.2 && (solid || V === VH)) { const yy = Math.min(curTop, ylo + BH); if (yy > lowY[i]) lowY[i] = yy; }
           if (!solid) continue;
           whoAny[i] = curId;
-          if (ylo < terr[i] + 1.2) { const yy = Math.min(curTop, ylo + BH); if (yy > lowY[i]) lowY[i] = yy; }
           if (ylo + BH > terr[i] - 0.5 && ylo < terr[i] + 2.5) { // how far the solid geometry reaches inside the cell, near the ground
             const cx0 = x0 + c * CELL, a = Math.max(xa, cx0), b = Math.min(xb, cx0 + CELL);
             if (a < ex0[i]) ex0[i] = a; if (b > ex1[i]) ex1[i] = b; if (zl < ez0[i]) ez0[i] = zl; if (zh > ez1[i]) ez1[i] = zh;
@@ -238,6 +248,7 @@
             }
             const a = ia * 3, b = ib * 3, c = ic * 3;
             tri(buf[a], buf[a + 1], buf[a + 2], buf[b], buf[b + 1], buf[b + 2], buf[c], buf[c + 1], buf[c + 2]);
+            if (kind === 3 || (kind === 2 && !solid)) { V = VH; tri(buf[a], buf[a + 1], buf[a + 2], buf[b], buf[b + 1], buf[b + 2], buf[c], buf[c + 1], buf[c + 2]); V = VP; }
           }
         }
       };
@@ -392,17 +403,28 @@
       for (; b < NB && gap < 3; b++) { if (bit(VS, j, b) || bit(VP, j, b)) { top = b + 1; gap = 0; } else gap++; }
       return top;
     };
-    // what is drawn near j is low (2 m at most) and the collider stands 1.5 m or more over it: a planting bed with a
-    // knee-high wall under a block as high as its trees
+    const firmTop = (j, f) => { // the same for what is firm: solid geometry and firm plants
+      let b = Math.max(0, Math.floor((f + 0.3 - y0) / BH)), gap = -2, top = -1;
+      for (; b < NB && gap < 3; b++) { if (bit(VS, j, b) || bit(VH, j, b)) { top = b + 1; gap = 0; } else gap++; }
+      return top;
+    };
+    // what is drawn near j is low (2 m at most) and the collider stands half a metre or more over what is firm there
+    // (solid geometry, a hedge; grasses and shrubs are low things but not firm ones): a planting bed with a knee-high
+    // wall under a block as high as its trees, a bench under a block twice its height, which nobody can jump over
+    const OVER = 0.5;
     const lowNear = (i, f, c) => {
       const r = Math.floor(i / nx), q = i - r * nx;
-      let top = -1;
+      let top = -1, firm = -1, exact = -Infinity;
       for (let dr = -3; dr <= 3; dr++) for (let dc = -3; dc <= 3; dc++) {
         const rr = r + dr, cc = q + dc; if (rr < 0 || cc < 0 || rr >= nz || cc >= nx) continue;
         top = Math.max(top, colTop(rr * nx + cc, f));
+        firm = Math.max(firm, firmTop(rr * nx + cc, f));
+        exact = Math.max(exact, lowY[rr * nx + cc]);
       }
-      const y = y0 + top * BH;
-      return top < 0 || (y <= f + 2 && c.y1 > y + 1.5);
+      if (top < 0) return true;
+      let yf = firm >= 0 ? y0 + firm * BH : f;
+      if (yf < f + 1.2 && exact > f) yf = Math.min(yf, exact + 0.02); // a low wall: its own height, not the slab's
+      return y0 + top * BH <= f + 2 && c.y1 > yf + OVER;
     };
     const blocks = (c, f) => c.y1 > f + STEP && c.y0 < f + HEIGHT;
     const blockerAt = (j, f) => { for (let e = head[j]; e >= 0; e = next[e]) if (blocks(cols[ent[e] >> 2], f)) return ent[e] >> 2; return -1; };
@@ -572,16 +594,20 @@
         const k = ent[e] >> 2;
         if (!(ent[e] & 2) || !carvable.has(k) || carveSeen.has(i * 131072 + k)) continue;
         const c = cols[k], r = Math.floor(i / nx), q = i - r * nx;
-        let top = -1, exact = -Infinity;
+        let top = -1, firm = -1, exact = -Infinity;
         for (let dr = -1; dr <= 1; dr++) for (let dc = -1; dc <= 1; dc++) {
           const rr = r + dr, cc = q + dc; if (rr < 0 || cc < 0 || rr >= nz || cc >= nx) continue;
           top = Math.max(top, colTop(rr * nx + cc, Math.max(terr[i], c.y0)));
+          firm = Math.max(firm, firmTop(rr * nx + cc, Math.max(terr[i], c.y0)));
           exact = Math.max(exact, lowY[rr * nx + cc]);
         }
         if (top >= 0) {
           let y = y0 + top * BH;
           if (y < terr[i] + 1.2 && exact > terr[i]) y = Math.min(y, exact + 0.02); // a low wall: its own height, not the slab's
-          keep.push(q, r, k, Math.round(Math.min(c.y1, y) * 100), Math.round(terr[i] * 100));
+          let yf = firm >= 0 ? y0 + firm * BH : null;
+          if (yf === null) { if (exact > terr[i] + 0.05) yf = exact + 0.02; } // only something low: a kerb, the soil of a bed
+          else if (yf < terr[i] + 1.2 && exact > terr[i]) yf = Math.min(yf, exact + 0.02);
+          keep.push(q, r, k, Math.round(Math.min(c.y1, y) * 100), Math.round(terr[i] * 100), yf === null ? FIRM_NONE : Math.round(Math.min(c.y1, yf) * 100));
           continue;
         }
         // nothing is drawn here. Under a roof it is the inside of a building (0: it keeps its height); under the open
@@ -592,14 +618,14 @@
           const rr = r + dr, cc = q + dc; if (rr < 0 || cc < 0 || rr >= nz || cc >= nx) { roofed++; continue; }
           for (let b = b0; b <= b1; b++) if (bit(VS, rr * nx + cc, b)) { roofed++; break; }
         }
-        if (roofed >= 20) keep.push(q, r, k, 0, Math.round(terr[i] * 100));
+        if (roofed >= 20) keep.push(q, r, k, 0, Math.round(terr[i] * 100), 0);
         else { sky.push(q, r, k); carved[i] = 2; }
       }
     }
     const tEnd = performance.now();
     let reachWant = 0; for (let i = 0; i < N; i++) if (want.nlev[i]) reachWant++;
     const res = { tx, tz, size, pad, nx, nz, x0, z0, y0: +y0.toFixed(2), slabs: NB, meshes, tris, cols: near.length, reachNow, reachWant, waited, ms: [Math.round(tVox - t0), Math.round(tCol - tVox), Math.round(tEnd - tCol)],
-      walk: walkOut, inv, wall, carve, keep, sky, expo: [...expo.values()].filter((a) => a[1]).flatMap((a) => [a[0], a[1], a[2]]), grown, rounds, heap: performance.memory ? Math.round(performance.memory.usedJSHeapSize / 1048576) : 0 };
+      walk: walkOut, inv, wall, carve, keep, keepN: 6, sky, expo: [...expo.values()].filter((a) => a[1]).flatMap((a) => [a[0], a[1], a[2]]), grown, rounds, heap: performance.memory ? Math.round(performance.memory.usedJSHeapSize / 1048576) : 0 };
     // what the drawn geometry is, for the meshes named in this square (mesh numbers do not last beyond the session)
     const ids = new Set(); for (let i = 5; i < walkOut.length; i += 6) ids.add(walkOut[i]); for (const w of wall) ids.add(w[5]);
     res.who = {}; for (const id of ids) if (id) res.who[id] = A.meshes[id - 1];

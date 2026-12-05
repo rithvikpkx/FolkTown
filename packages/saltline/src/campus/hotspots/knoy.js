@@ -16,7 +16,7 @@ import {
 } from './lib/g3-southwest-kit.js';
 import { buildWalkTrees } from '../env/trees.js';
 import { liftLeaves, liftMaterial } from './lib/alt-academic-core-leaflift.js';
-import { conifers } from './lib/alt-academic-core-conifer.js';
+import { coniferSolids, conifers, walkTreeSolids } from './lib/alt-academic-core-conifer.js';
 
 const ID = 'knoy', C = [252, -58], FAR = 250;
 const rect = (x0, z0, x1, z1) => [[x0, z0], [x1, z0], [x1, z1], [x0, z1]];
@@ -95,13 +95,13 @@ function mats() {
   // shared academic-core brick, tinted to Knoy's red-brown mottled brick. R5 (coordinator: near-black at noon, the photo is a warm
   // mid red-brown): albedo lifted ~35% and warmed (was 0x857a8a), and the shaded faces' indirect light raised so the east
   // entrance block (in shade at noon) reads as the same brick as the rest rather than a dark slab
-  const brick = liftMaterial(rep(pbr('hifi/academic-core/brick', { color: 0xb8a09c, ns: 0.9 }), 1 / 1.4), { gain: 1.8, through: 0 });
+  const brick = liftMaterial(rep(pbr('hifi/academic-core/brick', { color: 0xdcb6a6, ns: 0.9 }), 1 / 1.4), { gain: 2.0, through: 0 }); // R6: lighter and warmer again (sbs-tower photo: orange-red)
   const Std = brick.constructor;
   const tx = (map, o = {}) => new Std({ map, roughness: o.r ?? 0.92, side: DoubleSide, ...(o.extra || {}) });
   return {
     brick,
     coping: flat(0x877c74, { roughness: 0.85 }),
-    cap: flat(0x7a5c56, { roughness: 0.9 }),            // brick-coloured parapet caps (photo: no light edge on the flat roofs)
+    cap: flat(0x8e6a5e, { roughness: 0.9 }),            // brick-coloured parapet caps (photo: no light edge on the flat roofs)
     roof: flat(0xd6d5ce, { roughness: 0.9 }),
     glass: parallaxGlass({ color: 0x6f8296, room: [3.0, 3.2, 6.0], lit: 0.08, blinds: 0.5, fresnel: 2.2, seed: 71, name: 'kn_glass' }),
     gglass: parallaxGlass({ color: 0x2c3540, room: [3.0, 3.4, 8.0], lit: 0.55, strength: 1.1, blinds: 0.0, fresnel: 1.3, seed: 72, name: 'kn_door' }),
@@ -111,9 +111,9 @@ function mats() {
     conc: hasDOM ? tx(concTex('#c8c3b8', '#aaa598', 5, 256)) : flat(0xc8c3b8),
     walk: hasDOM ? tx(concTex('#cdc9c0', '#9f9b92', 7, 128)) : flat(0xcdc9c0),
     ivy: hasDOM ? tx(ivyTex(), { r: 0.95, extra: { polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -1 } }) : flat(0x2e4a24),
-    ivyM: flat(0x2a4426, { roughness: 0.96 }),
-    shrub: flat(0x34502a, { roughness: 0.96 }),
-    shrub2: flat(0x2a4424, { roughness: 0.96 }),
+    ivyM: flat(0x233a20, { roughness: 0.96 }),
+    shrub: flat(0x243c20, { roughness: 0.96 }),          // R6: dark yew/boxwood green (were lime-leaning at noon)
+    shrub2: flat(0x1f331c, { roughness: 0.96 }),
     jmaple: flat(0x6e1f22, { roughness: 0.9 }),
     flowers: flat(0xb4475a, { roughness: 0.9 }),
     bark: flat(0x6a5a4c, { roughness: 0.95 }),
@@ -123,8 +123,8 @@ function mats() {
     light: flat(0xfff5dc, { extra: { emissive: 0xffecc4, emissiveIntensity: 1.6 } }),
     pole: flat(0xd0d2d4, { roughness: 0.35, metalness: 0.7 }),
     sign: hasDOM ? tx(signTex(), { r: 0.85 }) : flat(0xd8d0bc),
-    farB: hasDOM ? tx(bayTexture({ wall: '#7a5a52', win: '#2a3440', frame: '#3b3026', wx: [0, 1], wy: [0.37, 0.68] }), { r: 0.9 }) : flat(0x76402f),
-    farP: hasDOM ? tx(bayTexture({ wall: '#7a5a52', win: null }), { r: 0.9 }) : flat(0x9a5a48),
+    farB: hasDOM ? tx(bayTexture({ wall: '#8e5e50', win: '#2a3440', frame: '#3b3026', wx: [0, 1], wy: [0.37, 0.68] }), { r: 0.9 }) : flat(0x76402f),
+    farP: hasDOM ? tx(bayTexture({ wall: '#8e5e50', win: null }), { r: 0.9 }) : flat(0x9a5a48),
   };
 }
 
@@ -476,14 +476,16 @@ export async function build(G = {}, zone) {
   ];
   // R5: the spruces are proper stacked-cone conifers (the shared walk-tree spruce read as flat teal sheets against the east face)
   const DG = ['#2a4324', '#30492a', '#263d22'], darkPal = { late: DG, summer: DG, spring: DG, autumn: DG, winter: DG };
+  const walkPts = treePts.filter((t) => t[2] !== 'spruce').map(([x, z, sp, scale]) => ({ x, z, y: 0, sp, scale }));
+  const firPts = treePts.filter((t) => t[2] === 'spruce').map(([x, z, , s]) => ({ x, z, y: 0, h: 13.5 * s, r: 2.7 * s }));
   const trees = buildWalkTrees({
-    trees: treePts.filter((t) => t[2] !== 'spruce').map(([x, z, sp, scale]) => ({ x, z, y: 0, sp, scale })),
+    trees: walkPts,
     species: { pear: { pal: darkPal } }, // the small court trees: dark green like the photo, not lime
   });
   // court trees seen against the sun read near-black on their shaded side; trunks lifted from black sticks to grey-brown
   liftLeaves(trees, { gain: 1.6, through: 0.02, wood: { gain: 1.8, tint: 1.6 } });
   group.add(trees);
-  const firs = conifers(treePts.filter((t) => t[2] === 'spruce').map(([x, z, , s]) => ({ x, z, y: 0, h: 13.5 * s, r: 2.7 * s })));
+  const firs = conifers(firPts);
   group.add(firs); // ~170 tris each, 2 draws, kept at all distances (the far LOD has no trees of its own)
   const pump = new Mesh(new BoxGeometry(0.01, 0.01, 0.01), new MeshBasicMaterial({ colorWrite: false, depthWrite: false }));
   pump.frustumCulled = false; pump.position.set(C[0], 0, C[1]);
@@ -497,8 +499,9 @@ export async function build(G = {}, zone) {
     replaces: ['way/117146487'],
     footprints: [FP],
     clear: [offsetRing(FP, 2.0), rect(258.5, -57.5, 280.5, -42.5)],
+    noGrass: [rect(BX0 - 0.2, EP[4][1], 263.2, EP[0][1]), rect(262.8, -51.4, 280.4, -47.4)], // court walk: keep the grass tufts off the paving
     group,
-    solids: solids(),
+    solids: [...solids(), ...walkTreeSolids(walkPts), ...coniferSolids(firPts)], // trunk colliders appended (R6)
     view: { x: vx, z: vz, yaw: Math.atan2(-(258.7 - vx), -(DZ - vz)) },
     stats,
     update() {},

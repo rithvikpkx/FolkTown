@@ -10,7 +10,11 @@ import {
   Kit, pbr, flat, parallaxGlass, offsetRing, lodRoot, cv, ctex, hasDOM, shrubCluster, bayTexture,
 } from './lib/g3-southwest-kit.js';
 import { buildWalkTrees } from '../env/trees.js';
+import { SEASON } from '../env/season.js';
+import { coniferSolids, conifers, walkTreeSolids } from './lib/alt-academic-core-conifer.js';
 
+import { trackPaving } from './lib/alt-academic-core-nograss.js';
+let PAVED = []; // this module's thin paving footprints (world), set in site(): loader `noGrass`
 const ID = 'beering', C = [-170, 190], FAR = 250;
 const FP = [
   [-176.7, 226.8], [-171.2, 226.8], [-167.3, 225.4], [-164.6, 223.6], [-162.4, 221.4], [-160.5, 218.2], [-159.7, 215.0], [-159.1, 211.6],
@@ -378,6 +382,7 @@ const strip = (p, q, w) => { const dx = q[0] - p[0], dz = q[1] - p[1], L = Math.
 function cone(K, mat, x, z, r, h, y0 = 0.06) { K.cyl(mat, x, z, r * 0.95, y0, y0 + 0.35, 7, { caps: false, r1: r }); K.cyl(mat, x, z, r, y0 + 0.35, y0 + h, 7, { r1: 0.05 }); }
 
 function site(K) {
+  PAVED = trackPaving(K, ['paving']); // grass tufts stay off the paving
   // ---- paving (world UVs; stacked heights avoid z-fighting where walks cross) ----
   const pave = (ring, y = 0.035) => K.cap('paving', ring, y, 1 / 3);
   pave(rect(-165.25, 193.2, -119.0, 196.3));                 // walk along the TW, past the pencil lawn
@@ -490,16 +495,18 @@ export async function build(G = {}, zone) {
     [-141.5, 200.5, 'linden', 0.8], [-130.0, 200.5, 'linden', 0.75], [-145.5, 215.0, 'oak', 0.9], [-124.5, 206.0, 'maple', 0.85], [-124.5, 222.0, 'maple', 0.8],
     [-131.0, 229.0, 'oak', 0.85], [-209.2, 170.5, 'maple', 0.8], [-209.2, 196.0, 'pear', 0.7], [-209.2, 224.5, 'maple', 0.85],
   ];
-  const trees = buildWalkTrees({
-    trees: treePts.map(([x, z, sp, scale]) => ({ x, z, y: 0, sp, scale })),
-    species: { spruce: { crown: [2.5, 7.0, 2.5], pal: { summer: ['#4f7a3a', '#5d8a45'], autumn: ['#9a5a2a', '#a8663a'], spring: ['#7a9a48'], winter: ['#7a5a3a'] } } },
-  });
+  // the cypresses are narrow stacked-cone conifers (the shared walk-tree spruce read as a flat cutout); russet in autumn, bare-brown in winter
+  const walkPts = treePts.filter((t) => t[2] !== 'spruce').map(([x, z, sp, scale]) => ({ x, z, y: 0, sp, scale }));
+  const firPts = treePts.filter((t) => t[2] === 'spruce').map(([x, z, , s]) => ({ x, z, y: 0, h: 11.0 * s, r: 1.9 * s }));
+  const trees = buildWalkTrees({ trees: walkPts });
   group.add(trees);
+  const CYP = { autumn: [0x6a3a1c, 0x9a5a2a], winter: [0x4a3a2c, 0x6a5440], spring: [0x3d5a28, 0x6a8a40] }[SEASON] || [0x2c4a22, 0x52773a];
+  const firs = conifers(firPts, { dark: CYP[0], light: CYP[1], trunk: 0x6a5446 }); group.add(firs);
   const pump = new Mesh(new BoxGeometry(0.01, 0.01, 0.01), new MeshBasicMaterial({ colorWrite: false, depthWrite: false }));
   pump.frustumCulled = false; pump.position.set(C[0], 0, C[1]);
   pump.onBeforeRender = (r, sc, camera) => { if (camera.isPerspectiveCamera) trees.update?.(camera); };
   group.add(pump);
-  const stats = { tris: near.userData.tris, draws: near.userData.draws, trisFar: far.userData.tris, drawsFar: far.userData.draws, trees: treePts.length };
+  const stats = { tris: near.userData.tris + firs.userData.tris, draws: near.userData.draws + 2, trisFar: far.userData.tris + firs.userData.tris, drawsFar: far.userData.draws + 2, trees: treePts.length };
   group.userData.stats = stats;
   const vx = -122, vz = 236;
   return {
@@ -508,7 +515,8 @@ export async function build(G = {}, zone) {
     footprints: [FP],
     clear: [offsetRing(FP, 2.6), rect(-166, 189, -118, 235.3), rect(-215, 150, -205, 231), rect(-206, 228, -150, 235.3)],
     group,
-    solids: solids(),
+    noGrass: PAVED,
+    solids: [...solids(), ...walkTreeSolids(walkPts), ...coniferSolids(firPts)], // trunk colliders appended
     view: { x: vx, z: vz, yaw: Math.atan2(-(-158 - vx), -(196 - vz)) },
     stats,
     update() {},

@@ -155,12 +155,20 @@ The module already existed. This pass brings it to the WALC bar using the two fu
   - The time-capsule plaque was a 512 px crop of a snowy photo and could not be read. It is now a clean 2048 px redraw (`reference/hifi/belltower/make-plaque.py`, layout and text transcribed from the PD Commons photo): crest, title, full text, dedication line and the block band, with a matching normal map. Its UVs are rotated so the text reads upright from the south, which is where a visitor walking in under the arch stands. `bt-6-plaque` shows it from above.
 - **Pairs:** `bt-1-top`, `bt-2-clock` (Herzog crops), `bt-3-full` (dd16), `bt-4-plaza` (panoramio), `bt-5-walc` (fallday), `bt-6-plaque` (time-capsule plaque, from above). All are in game at `tod=noon`. bt-3, bt-4 and bt-5 were reshot in round 6.
 - **Round 7 (coordinator critique):** the 13 x 13 m paving under the tower is now red-brown, brown and charcoal tumbled pavers, 0.2 x 0.1 m in 90 degree herringbone (`pavers-brick.jpg` + normal map, `reference/hifi/belltower/make-pavers.py`), matching the time-capsule photo. The autumn tree with faceted orange blobs left of the tower in `bt-3-full` is not from this module (belltower.js has no trees); it is a context tree.
+- **Round 8 (3 to 4 Dec):**
+  - The 13 m square is now a round brick plaza, 7.8 m in radius round the tower, flattened on the west side against the planting strip. It uses the same red-brown and charcoal herringbone pavers, with a flush 0.3 m limestone edge band along the arc. The module returns the plaza as `clear` (the world's concrete ring walk no longer draws over it) and as `noGrass`.
+  - Colliders now match what is drawn. Benches are `{poly, baseY 0, topY 0.46}`, the west boxwood strips 0.8 m, and the lamps 4.3 m. The old legacy polygons took their tops from the heightfield (about 45 m at the benches). The list keeps the same order and count (site 0 to 1, lamps 2 to 5, benches 6 to 9, piers 10 to 13, shaft 14), but the boxes changed, so the belltower corrections in `collision-fixes.json` are now stale.
+  - The two lanes through the arches (`navOpen`) are now ±12 m long and 3 m wide, up from ±5 m by 1.4 m. On the 2 m nav grid each diagonal lane is now 4-connected, so bots can path through the base between the piers.
+  - The orange tree in the old `bt-3-full` was a world `mapleA` accent from `env/trees.js` (3 % of unnamed maples in the default `late` season, picked by a position hash). After the context team's tree changes, the reshoot at the same pose shows only green canopies, so this module needed no change.
+  - bt-3, bt-4 and bt-6 were reshot (bt-6 now shows the plaque on the brick pavers).
+  - Budget unchanged: 12.0k tris near, 216 far, 25 / 8 draws.
 
 **Gaps**
 - There is no night lighting, because the game has no night time-of-day yet. The belfry and clock uplighting in `commons-night` is not modelled.
 - The belfry arches and posts are unchanged from the previous round. In the photos the arches read a little larger and the posts a little chunkier.
 - The diaper lattice is a texture, not geometry, so it reads faint at long range under flat noon light.
-- Only the 13 m square under the tower is brick herringbone. The WALC plaza paving round it belongs to another module and keeps its own colour, so there is a visible edge.
+- The brick plaza ends at its limestone band. The concrete walks beyond it come from the world path layer. The real plaza has a few more brick accent bands at the curbs (fallday photo) that are not modelled.
+- From eye level the clipped boxwood mounds hide most of the brick. The aerial and arch views show it.
 
 ## Assets
 
@@ -199,4 +207,4 @@ The module already existed. This pass brings it to the WALC bar using the two fu
 - Young Hall and Pao Hall were not built. Only a curtain-wall helper (`curtainTex`, `curtainWall`) was added to `lib/alt-dorms-sw-central-b.js` for Young; it is unused so far.
 - Matthews, Stone and Grissom load and run, but have not had a final photo-compare round or pairs. Grissom's winGroup lintel crash is fixed.
 - Memorial Mall (`docs/alt/dorms-sw-mall.md`) still has the MALL_STATS / MALL_SHA / MALL_PAIRS placeholders and the `z: Hello Walk` typo in its View line. BCC pairs bc-1..bc-6 are done.
-- Bell Tower: the WALC plaza paving outside the tower's 13 m square is another module's and does not match the new brick herringbone.
+- Bell Tower: done in round 8 (round brick plaza, honest colliders, open arch lanes). The plaza's curb accent bands are not modelled.

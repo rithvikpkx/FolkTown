@@ -20,6 +20,8 @@
 //  - Plaza: jointed concrete, at-grade lawn beds with low curbs (OSM beds, 01; 02's raised brick planters are older), lamps, benches.
 import { Color, Group, ShapeUtils, Vector2 } from 'three';
 import { buildWalkTrees } from '../env/trees.js';
+import { walkTreeSolids } from './lib/alt-academic-core-conifer.js';
+import { liftMaterial } from './lib/alt-academic-core-leaflift.js';
 import { fillPoly, rng, std, tex } from './lib/common.js';
 import { Kit, T, pbr, flat, glassMat, parallaxGlass, offsetRing, lodRoot, cv, ctex, hasDOM, shrubCluster } from './lib/g3-southwest-kit.js';
 import { soffitTexture, louvreTexture, paveTexture, paverTexture } from './lib/alt-academic-core-math-tex.js';
@@ -141,7 +143,7 @@ function towerSegs() {
 // x 1664..2048: PENT y 0..96, WING 160..352, STONE 352..448, ROOF 448..640, CONC 640..704, AC 704..768, GLASS 768..832
 const LZ = (z) => ((z - ZN) / (ZS - ZN)) * 1024, LY = (y) => ((COP - y) / (COP + 0.8)) * 1024, EXP = (x) => 1024 + ((x - XW) / (XE - XW)) * 640;
 const REG = { pent: [1664, 0, 2048, 96], wing: [1664, 160, 2048, 352], stone: [1664, 352, 2048, 448], roof: [1664, 448, 2048, 640], conc: [1664, 640, 2048, 704], ac: [1664, 704, 2048, 768], glass: [1664, 768, 2048, 832] };
-const COL = { brick: '#7c4a3d', brickD: '#5f382e', stone: '#d3cdbf', conc: '#d6d2c8', concD: '#bdb8ae', glass: '#3a4752', frame: '#d9dbd7', panel: '#b7b4ab', attic: '#a4acb2', rib: '#d2d5d6', dark: '#2a2725', roof: '#4b4b4a' };
+const COL = { brick: '#9e5843', brickD: '#7a4434', stone: '#d3cdbf', conc: '#d6d2c8', concD: '#bdb8ae', glass: '#3a4752', frame: '#d9dbd7', panel: '#b7b4ab', attic: '#a4acb2', rib: '#d2d5d6', dark: '#2a2725', roof: '#4b4b4a' };
 function farAtlas() {
   if (!hasDOM) return null;
   const c = cv(2048, 1024), g = c.getContext('2d'), r = rng(5);
@@ -159,7 +161,7 @@ function farAtlas() {
   };
   const punched = (P, cc) => { for (let k = 0; k < NF; k++) { const v0 = F0 + k * FH + 0.95; R(P(cc - 0.5), LY(v0 + 1.42), P(cc + 0.5), LY(v0 - 0.1), COL.frame); R(P(cc - 0.38), LY(v0 + 1.3), P(cc + 0.38), LY(v0), COL.glass); } };
   // LONG
-  R(0, 0, 1024, 1024, COL.brick); noise(0, LY(ATT), 1024, LY(FAS), 9000, ['#7d4637', '#955a49', '#83503f']);
+  R(0, 0, 1024, 1024, COL.brick); noise(0, LY(ATT), 1024, LY(FAS), 9000, ['#a0573f', '#b2674e', '#94503c']);
   R(0, LY(SOF), 1024, 1024, COL.stone); R(LZ(PZ0), LY(SOF), LZ(PZ1), 1024, COL.dark);
   R(LZ(104.6), LY(3.0), LZ(105.4), LY(0.5), COL.glass);
   for (const z of PIER) R(LZ(z - 0.35), LY(SOF), LZ(z + 0.35), 1024, COL.concD);
@@ -172,18 +174,18 @@ function farAtlas() {
   for (const z of PIER) R(LZ(z - 0.06), LY(ATT), LZ(z + 0.06), LY(LED1), COL.rib);
   R(0, LY(COP), 1024, LY(ATT), COL.conc);
   // END
-  R(1024, 0, 1664, 1024, COL.brick); noise(1024, LY(ATT), 1664, LY(FAS), 5000, ['#7d4637', '#955a49', '#83503f']);
+  R(1024, 0, 1664, 1024, COL.brick); noise(1024, LY(ATT), 1664, LY(FAS), 5000, ['#a0573f', '#b2674e', '#94503c']);
   R(1024, LY(FAS), 1664, 1024, COL.stone);
   strips(EXP, CXM, LED1);
   for (const ex of EX) punched(EXP, ex);
   R(EXP(CX0) - 2, LY(ATT), EXP(CX0) + 2, LY(FAS), COL.brickD); R(EXP(CX1) - 2, LY(ATT), EXP(CX1) + 2, LY(FAS), COL.brickD);
   R(1024, LY(COP), 1664, LY(ATT), COL.conc);
   // small regions
-  const [p0, p1, p2, p3] = REG.pent; R(p0, p1, p2, p3, COL.brick); noise(p0, p1, p2, p3, 800, ['#7d4637', '#955a49']);
+  const [p0, p1, p2, p3] = REG.pent; R(p0, p1, p2, p3, COL.brick); noise(p0, p1, p2, p3, 800, ['#a0573f', '#b2674e']);
   for (const f of [[0.18, 0.36], [0.64, 0.82]]) R(p0 + (p2 - p0) * f[0], p1 + 22, p0 + (p2 - p0) * f[1], p3 - 10, '#868a8c');
   R(p0, p1, p2, p1 + 9, COL.conc);
   const [w0, w1, w2, w3] = REG.wing, wy = (y) => w3 - (y / 6) * (w3 - w1);
-  R(w0, w1, w2, w3, COL.brick); noise(w0, w1, w2, w3, 2500, ['#7d4637', '#955a49', '#83503f']);
+  R(w0, w1, w2, w3, COL.brick); noise(w0, w1, w2, w3, 2500, ['#a0573f', '#b2674e', '#94503c']);
   R(w0, wy(5.25), w2, wy(4.9), COL.stone); R(w0, w1, w2, wy(5.7), COL.conc);
   R(...REG.stone, COL.stone); noise(...REG.stone, 600, ['#c8c2b4', '#ddd8cb']);
   R(...REG.roof, COL.roof); for (let i = 0; i < 6; i++) R(REG.roof[0], REG.roof[1] + 16 + i * 32, REG.roof[2], REG.roof[1] + 18 + i * 32, '#7c7b77');
@@ -198,9 +200,11 @@ export async function build(G = {}, zone) {
   const limePT = T('hifi/academic-core/limep-col.jpg'); limePT.repeat.set(1 / 2.5, 1 / 2.5);
   const soffitT = soffitTexture(); if (soffitT) soffitT.offset.set(0, (((-112.7 / 6.1) % 0.5) + 0.5) % 0.5);
   const M = {
-    brick: rep(pbr('hifi/academic-core/brick', { ns: 0.9, color: 0xcdb2aa }), 1 / 1.4),
-    conc: rep(pbr('hifi/math/concrete', { ns: 0.45, color: 0xe6e2d8 }), 1 / 3),
-    stone: std({ map: limePT, roughness: 0.85, color: 0xece8de }),
+    // R2: the photos (02, 03, 12) show a bright orange-red brick; the shaded faces read near-maroon without the lift
+    brick: liftMaterial(rep(pbr('hifi/academic-core/brick', { ns: 0.9, color: 0xe2b8a2 }), 1 / 1.4), { gain: 2.0, through: 0 }),
+    // R3: photo 01 shows near-white canopy / base concrete and light stone lobbies; lifted so the undercroft does not read grey
+    conc: liftMaterial(rep(pbr('hifi/math/concrete', { ns: 0.45, color: 0xf6f4ee }), 1 / 3), { gain: 1.7, through: 0 }),
+    stone: liftMaterial(std({ map: limePT, roughness: 0.85, color: 0xfaf6ee }), { gain: 1.7, through: 0 }),
     attic: flat(0xa7afb6, { roughness: 0.5, metalness: 0.35 }),
     rib: flat(0xd8dbdb, { roughness: 0.5, metalness: 0.2 }),
     alum: flat(0xe8e9e5, { roughness: 0.45, metalness: 0.15 }),
@@ -209,7 +213,7 @@ export async function build(G = {}, zone) {
     paneL: flat(0xcfcbc0, { roughness: 0.7 }),
     glassD: glassMat({ color: 0x1b2026, roughness: 0.1, metalness: 0.6 }),
     bronze: flat(0x3d3128, { roughness: 0.45, metalness: 0.5 }),
-    soffit: std({ map: soffitT, roughness: 0.9, color: 0xe4e1da }),
+    soffit: liftMaterial(std({ map: soffitT, roughness: 0.9, color: 0xf2efe8 }), { gain: 1.8, through: 0 }),
     groove: flat(0x77736c, { roughness: 0.9 }),
     light: std({ color: 0xfff6e0, emissive: new Color(0x8f8670), roughness: 0.4 }),
     roof: flat(0x4f4f4d, { roughness: 0.95 }),
@@ -392,7 +396,8 @@ export async function build(G = {}, zone) {
   const near = K.group(ID + ':near'), far = F.group(ID + ':far'), always = GK.group(ID + ':ground');
   for (const m of always.children) m.castShadow = false;
   const { root } = lodRoot(ID, near, far, C, FAR, always);
-  const trees = buildWalkTrees({ trees: [{ x: -124.6, z: 116.1, sp: 'maple', scale: 0.95 }, { x: -126.9, z: 105.3, sp: 'pear', scale: 0.45 }], species: {} });
+  const walkPts = [{ x: -124.6, z: 116.1, sp: 'maple', scale: 0.95 }, { x: -126.9, z: 105.3, sp: 'pear', scale: 0.45 }];
+  const trees = buildWalkTrees({ trees: walkPts, species: {} });
   trees.name = 'trees';
   const pump = root.children.find((c) => c.name === ID + ':lod'), ob = pump.onBeforeRender;
   pump.onBeforeRender = (rr, sc, camera) => { ob(rr, sc, camera); trees.update(camera); };
@@ -408,6 +413,7 @@ export async function build(G = {}, zone) {
     ...LAMPS.map(([x, z]) => ({ poly: sq(x, z, 0.15), baseY: 0, topY: 4.3, noNav: true })),
     { poly: sq(CALL[0], CALL[1], 0.2), baseY: 0, topY: 2.6, noNav: true },
   ];
+  solids.push(...walkTreeSolids(walkPts)); // trunk colliders appended
   const boxes = [{ min: [XW - 1.4, SOF, PZ0], max: [XE + 1.5, COP, PZ1], noNav: true }];
   const navOpen = NZ.slice(1, 4).map((z) => [-158, z, -129, z, 3.2]);
   const clear = [[[-157.5, 96.6], [-120.4, 96.6], [-120.4, 137.0], [-127.0, 141.6], [-131.0, 143.5], [-131.0, 145.0], [-136.7, 145.0], [-136.7, 141.1], [-155.5, 141.1], [-155.5, 132.5], [-157.5, 132.5]], rect(-168.4, 101.5, -155.0, 133.0)];
@@ -416,5 +422,5 @@ export async function build(G = {}, zone) {
   const view = { x: vx, z: vz, yaw: Math.atan2(-(tx - vx), -(tz - vz)) };
   const stats = { tris: near.userData.tris + always.userData.tris, draws: near.userData.draws + always.userData.draws, trisFar: far.userData.tris + always.userData.tris, drawsFar: far.userData.draws + always.userData.draws };
   group.userData.stats = stats;
-  return { id: ID, group, solids, clear, footprints: [FP], replaces: [OSM], boxes, navOpen, view, stats };
+  return { id: ID, group, solids, clear, footprints: [FP], replaces: [OSM], boxes, navOpen, view, stats, noGrass: [...PAVE, rect(-156.9, PZ0, -131.0, PZ1)] };
 }

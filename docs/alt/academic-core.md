@@ -20,6 +20,9 @@ Shared tooling: `packages/saltline/demo-alt-core.html` (`?h=a,b,c` subject + nei
 | Lilly Hall | `lilly` | (−355, 445) | 18,886 / 27 (+ lawn 4,574 / 10) | 86 / 6 (+ lawn) | at bar (H3, 4 rounds + polish: white multi-pane windows, curving lawn walks), see `academic-core/lilly.md` |
 | Knoy Hall | `knoy` | (252, −58) | see R4 | 153 / 3 | at bar (4 rounds) |
 | Elliott Hall of Music | `elliott` | (−72.7, −109.4) plan origin; view (−135.4, −20.3) | 36,204 / 31 | 1,802 / 9 | at bar (H5, 4 rounds: SW drum + PURDUE BANDS Art Deco door on the 3rd St loop), see `academic-core/elliott.md` |
+| Hicks Undergraduate Library | `hicks` | (119, 312) not re-measured (+2 draws for the fir) | not re-measured | resume pass R1 (brick lift, rail, conifer, noGrass) |
+| Mathematical Sciences | `math` | (−144, 122) not re-measured (0 new draws) | not re-measured | resume pass R1–R3 (brick, concrete, stone lift, noGrass) |
+| Recitation Building | `recitation` | (−95, 170) not re-measured (0 new draws) | not re-measured | resume pass R1–R2 (brick lift, porch doors, noGrass) |
 
 Textures: `hifi/academic-core/` 2.6 MB (shared brick, limestone, clay tile, UH slate + rock), `hifi/beering/` 1.5 MB.
 
@@ -70,6 +73,41 @@ R5 (resume): all Knoy comparison shots re-taken in game at `tod=noon` (`knoy-sbs
 
 Gaps: the brick is the shared Poly Haven texture tinted, so its mottling is not Knoy's own; the north and west faces are inferred from the aerials (few ground photos); the curved low brick wall in front of the court and the link to the Nuclear Engineering building are not modelled; the fence has two rails where the real one has three; the planters are stepped boxes rather than the ramped walk of entrance-court-spring.
 
+R6 (resume, December): brick about 35 % lighter and warmer (tint 0xdcb6a6 with `liftMaterial` gain 2.0 so the shaded faces do not go maroon-black), the entry block in the same brick, caps 0x8e6a5e, far walls #8e5e50; shrubs and ivy toned from lime to dark green (0x243c20 / 0x1f331c / ivy 0x233a20); the south-face spruces are stacked-cone conifers with grey-brown trunks (`lib/alt-academic-core-conifer.js`); court walk `noGrass`; trunk colliders appended. Shots `knoy-sbs-tower`, `-spring`, `-stepped`, `-street` re-taken at noon.
+
+## Shared resume work (all academic-core modules)
+
+- Conifers: the shared walk-tree spruce reads as a flat teal cutout, so every academic-core spruce is now a conifer from `hotspots/lib/alt-academic-core-conifer.js` (`conifers(list)`, grey-brown trunk). R7 rebuilt it after the coordinator said the three stacked cones read as low-poly cartoon: 8 to 12 jittered tiers per tree (overlapping, each a three-ring shell from the trunk out to a star-shaped drooping skirt with alternating long tips and short notches), a dark belly under each tier, 8 to 12 narrow tapering frond cards hanging past the rim, a thin leader spire, and a canvas needle texture (hanging branchlets on an opaque body, ragged alpha skirt, bright tip flecks; `alphaTest` 0.5). Dark blue-green 0x1c3024 to 0x48684c by vertex colour with per-tree hue jitter and lighter tips; lifted lightly (gain 1.35) so the north sides stay readable. About 1.2k tris per tree. In Knoy, Hicks (well spruce, drawn before the garden lid), Stanley Coulter, Lilly and Beering (bald cypresses, season-aware colours). Teal cutouts drawn by modules or shared code outside academic-core are not touched (routed to the coordinator).
+- Tree trunk colliders: `coniferSolids` / `walkTreeSolids` append square trunk solids (surface wood) at the END of the solids of knoy, hicks, stanley-coulter, lilly, beering, heavilon-site, wetherill, krannert, rawls, hovde, elliott, math.
+- `noGrass`: the loader keeps the near grass tufts off module `noGrass` polygons. New `hotspots/lib/alt-academic-core-nograss.js` (`segPoly`, `walkNoGrass`, `trackPaving`, which records thin paving drawn through a Kit) gives every academic-core module its paving as `noGrass`: elliott (path ribbons + apron), knoy (court walk), hicks (aprons, patio, walks), math (plaza, undercroft pavers), recitation (pads, beds), hovde (walk, forecourt), university-hall (pads, beds), beering, heavilon-site, stanley-coulter, wetherill, brown, krannert, rawls, lilly (Kit paving + lawn walks).
+- The Elliott sign pier in `elliott-distant.jpg` is drawn by `armory.js` (`armory-near-ext:brick`, world (−185.1, −22.3)); academic-eng owns it.
+
+## Hicks Undergraduate Library (`hicks.js`)
+
+G2's module (pavilion with corner ramps, sunken garden court on State St). Resume pass against `reference/alt/hicks/` (south-entrance-pano, side-east-door-window-wall, lightwell photos): pavilion brick and soldier courses get `liftMaterial` (gain 2.0) and a warm tint 0xffdcc6, so the faces read brown-red instead of near-black purple in shade, far atlas #6c4c44; pipe railings mid brown 0x7a5a44; the well spruce is a stacked-cone conifer (renderOrder −2, drawn with the garden before the lid); `noGrass` on the S apron, E patio, the Stewart walk and every walk ribbon (tufts grew on the east walk); trunk colliders appended. Shots `hicks-sbs-ent`, `hicks-sbs-east`, `hicks-sbs-well`.
+
+R7 (entrance): the coordinator read the south-entrance pano as a curved brick half-dome; face-ramps-walk, corner-ramps-archives and side-east-door-window-wall all show a flat rectangular pavilion, so the curve is the equirectangular projection and the box stays (agreed with the coordinator). Fixed instead: the brick / soldier `liftMaterial` calls had been swallowed into a comment, so the upper wall rendered unlifted and near-black (now on their own line, gain 2.0); the entrance soffit is a lifted light concrete 0xe2ddd2; the storefront glass is lighter (0x4a5866, interior visible) in lifted bronze frames 0x5c4836, so the door wall reads as glazed doors instead of a dark slot. Sloped side wings and planter unchanged. Gaps: the skylight / lightwell glazing is the existing parallax glass, not re-checked against photos in this pass; the window walls read dark at noon where the photos show reflections of the trees.
+
+## Mathematical Sciences Building (`math.js`)
+
+H8's module (tower with V-notch strips, pilotis undercroft, stone lobbies, low wings, east plaza). Resume pass against `reference/alt/math/` 01, 02, 03, 05: brick tint 0xe2b8a2 with `liftMaterial` gain 2.0 (orange-red as in 02, the north wing no longer near-maroon), far atlas brick lightened; canopy and base concrete 0xf6f4ee, stone lobbies 0xfaf6ee and the soffit 0xf2efe8, all lifted (gain 1.7–1.8), so the NE corner reads white as in 01; plaza and undercroft pavers `noGrass`; trunk colliders appended. Shots `math-sbs-w01`, `-w02`, `-w03`, `-w05`. Gaps: the undercroft floor reads darker than photo 05; the west wings' facades are unverified (ortho only).
+
+## Recitation Building (`recitation.js`)
+
+G3's module (1903 brick block with two Ionic east porches and the west balcony porch). Resume pass against `reference/alt/recitation/` (east-porch-closeup, se-corner photos): brick tint 0xa8b4bc with `liftMaterial` gain 1.7 (mid red-brown, not near-black); porch doors rebuilt from a four-leaf grid into a khaki-bronze (0x9a8660) double door with three lites per leaf, kick plates and one large transom light, as in east-porch-closeup; pads and mulch beds `noGrass`. Shots `recitation-sbs-se`, `-porch`, `-east`.
+
+R7 (windows, porch): windows enlarged (ground floor 1.35 to 4.0 m, second 5.4 to 8.4, third 9.4 to 12.35; bays 2.0 to 2.2 m wide) with light painted muntins (0xe6e2d6, lifted) inside a lighter olive-bronze outer frame (0x948e74) with a meeting rail and centre mullion, so they read as white multi-pane sash as in window-bays-corbels-frieze; fewer blinds; the far texture uses the same light muntins. Porch door leaves now have two columns of lites each and a white "Recitation Building" decal on the right leaf. The porch, base, belts and trim limestone is a warm cream (0xfaeedb, lifted gain 1.45; frieze lifted too) instead of the grey-green it read at noon. Shots `recitation-sbs-porch`, `-east`, new `-win` (window-bays-corbels-frieze); `hicks-sbs-ent` and `knoy-sbs-tower` (conifers) re-taken. Gaps: no door pull hardware; the cream still greys slightly in full shade.
+
+## Open items
+
+- Hicks: re-check the sunken-garden curtain wall and lightwell skylights against the lightwell photos; window-wall reflections.
+- Math: undercroft floor tone (photo 05 is lighter); west wing facades.
+- Recitation: door pull hardware.
+- Knoy: curved low court wall, NE link, three-rail fence, ramped planters (R5 gaps).
+- Stanley Coulter: memorial-mall summer canopies hide the front in the winter photo pose (memorial-mall is another team's).
+- Teal cutout spruces outside academic-core modules (shared `env/trees.js` spruce): routed to the coordinator.
+- Colliders changed in this pass: run the collision bake check after merge (never baked here).
+
 ## Assets
 
 | Asset | Source | Author | Licence |
@@ -93,6 +131,10 @@ Gaps: the brick is the shared Poly Haven texture tinted, so its mottling is not 
 | Knoy reference photos (not shipped) `reference/alt/knoy/` | Flickr, listed in `reference/alt/knoy/sources.txt` | boilermakerWes (CC BY-NC-ND 2.0, 3 photos), artistmac (CC BY-SA 2.0, 2 photos), BoilerMap, sarbruis, shlake, Purdue Polytechnic | CC BY-NC-ND / CC BY-SA; the rest needs-clearance |
 | Knoy Esri ortho `reference/alt/knoy/aerial-esri.jpg` (reference only) | https://services.arcgisonline.com/arcgis/rest/services/World_Imagery/MapServer | Esri, Maxar et al. | needs-clearance (reference use only) |
 | Elliott reference photos (not shipped) `reference/alt/elliott/` | `reference/alt/elliott/sources.txt` | various | needs-clearance unless listed |
+| Hicks / Math / Recitation reference photos (not shipped) | `reference/alt/hicks/sources.txt`, `reference/alt/math/sources.txt`, `reference/alt/recitation/sources.txt` | various | needs-clearance unless listed there |
+| Hicks / Math / Recitation textures (`hifi/hicks/*`, `hifi/math/*`, `hifi/recitation/*`) | see `docs/assets.md` (Poly Haven / ambientCG) | Poly Haven, ambientCG | CC0 |
+| Conifers (geometry and canvas needle texture), trunk colliders, noGrass polygons | generated in code | FolkTown | n/a |
+| Recitation door decal (canvas) | generated in code | FolkTown | n/a |
 | Wetherill assets | see `docs/alt/academic-core/wetherill.md` | | |
 | Brown assets (reference photos BoilerMap, needs-clearance; textures generated by `data/raw/alt-academic-core/brwn_tex.py`) | see `docs/alt/academic-core/brown.md` | | |
 | Heavilon site assets | see `docs/alt/academic-core/heavilon-site.md` | | |

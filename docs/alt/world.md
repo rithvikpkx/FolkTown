@@ -145,16 +145,59 @@ Page ready took 5.4 s before roads and 16.3 s on the last run, on a shared, load
 - **Roads were inside-out** (`hifi/roads.js`). The asphalt ribbons and the straight curbs (gutter, face, top, back) were wound facing down, so front-face culling dropped them on every road. What showed was the ground's far road paint, and the only dark asphalt was the junction fans and parking lots. With the winding fixed, every road has real asphalt, gutters and curb faces, and the junction fans, curb returns and roundabout islands join up with it. Asphalt is ×1.3 (linear) so it matches the far paint at the 520 m hand-off. Triangles and draw calls are about the same.
 - **Turn arrows:** 73 per-lane arrows from OSM `turn:lanes` on one-way approaches to a junction, two sets per approach (5 m and 35 m back from the junction), slid back off crosswalks and bent along curves.
 - Before and after (left and right): `roads-rb-harrison`, `roads-tl-oval-arrows`, `roads-tl-nw-curbs`, `roads-rb-1136` in `docs/alt/shots/world/`.
-- Seen but not changed: looking toward a low sun, asphalt shows a strong specular sheen and reads near-white.
+- Seen but not changed: looking toward a low sun, asphalt shows a strong specular sheen and reads near-white (fixed in round 3b below).
+
+### Round 3b (5 December 2026): road critique fixes
+
+- **Dark band across Northwestern Ave** (`roads-tl-nw-band`): not a ribbon gap. `hotspotCovers` tested a hotspot solid's padded axis-aligned box, and Wang Hall's footprint is rotated 45°, so its box took in about 100 m of Northwestern Ave. Roads skip covered samples, so the ground's far paint showed through there, ending in a hard edge where the ribbon resumed. `hotspotCovers(hot, pad, { tight: true })` now tests within `pad` of the solid's polygon instead of its whole box. Roads use it for carriageways, junction fans and crosswalks over streets. Service drives, walks, furniture, trees and grass keep the box (module sites draw their own drives). About 580 road samples (2 m each) come back. Most are Northwestern Ave beside Wang; the rest are short stretches of Ross Ade Dr, N Steven Beering Dr and Cary Dr next to rotated hotspot boxes. `out.uncov` lists them.
+- **Pale slivers at the roundabouts** (`roads-rb-harrison`): straight curb sides and junction curb returns whose back (0.4 m outside) lies on another road's carriageway are skipped (diverging one-way pairs, splitter islands).
+- **Tone and sheen:** the asphalt is now a neutral to slightly warm mid-grey, `color (0.93, 0.905, 0.86)` (it was ×1.3 and read blue-grey). Roughness is ×1.75 over the map (about 0.9), so there is no low-sun sheen. Paint roughness is 0.8. The far road paint in `ground.js` was brought down to match (×0.715 warm, the near colour over 1.3) instead of pushing the near asphalt up, so there is still no seam at the 520 m hand-off. `render.js` is untouched.
+- Dropped for now (owner priority, 5 December 2026): haze toward the sun (A/B showed `volSunScale` 0.45 clearly better than 0.85), manholes, curb inlets and bollards. The code is saved as a patch for later, not merged.
+- Before and after: `roads-tl-nw-band`, `roads-rb-harrison-slivers`, `roads-tone-tl-oval`, `roads-sheen-airport` in `docs/alt/shots/world/`.
+
+### Round 4 (5 December 2026): heights and materials for generic massing
+
+Owner priority: coverage over polish. The aim is to raise the floor for every building no team has reached yet.
+
+- **Heights from 3DEP LiDAR.** New `tools/alt-world/bldg-lidar.py` reuses the dorms-sw EPT reader. For each footprint it takes the non-ground returns inside the polygon (shrunk 0.75 m) minus the median ground return in a 4 to 20 m ring outside, and reports p50/p90/p98 and `cover` (the share of 1 m cells with a return over 2 m). It checks itself against 11 buildings that already have `heightLidar`: p90 matches to 0.3 m (Wang 23.8 vs 23.9, Lyles-Porter 17.0 vs 17.2, FUSE 20.0 vs 20.2, Dauch 14.9 vs 14.8).
+  - Coverage: every collider in the campus box (x -1350..340, z -900..760) whose height was a type default, OSM levels or OSM height, 68 buildings.
+  - Skipped: the 32 that a hotspot replaces at runtime (`__hifi.hot.replaced`), because those belong to the building teams.
+  - Rules: p90; for houses and small buildings where trees over the roof push p90 (p98 more than 2.5 m over p90, or p90 over 10.5 m), p50 + 1.5 m, with houses kept to 4 to 9.5 m. Footprints with `cover` under 0.5 are newer than the 2017 flight and keep their levels height (Continuum). Aspire at Discovery Park (no returns at all) is set by hand to 4 storeys, 13.5 m.
+  - 34 changes of 0.5 m or more went into `footprint-fixes.json` `height` (with `was` and `why`). `alt-bake-zone.py` now applies height fixes to OSM-only buildings too (loop 2). The zone re-bake keeps collider count and order (5,412, all ids in the same slots); only `topY` and `hsrc` change on those 34.
+- **Materials and roofs** (`env/ctx-massing.js`, which world now owns). These are render-only. A collision bake check with the zone held fixed gives a result identical to the tree without the change, so no collider top moves.
+  - All new picks use their own random stream, so the existing picks, and the roof pitch, eave and collider top that `buildMassing` derives from them, stay as they were.
+  - `building:material` and `building:colour` are used first (brick, stone, concrete, glass, wood or vinyl, metal), then `roof:material` on pitched roofs (metal, copper, tile, slate).
+  - Colour tags go through a parser that accepts `dark_grey` style names. Unknown names used to fall back to white in three's `Color`.
+  - By use: buildings tagged university, college or school (or operated by Purdue) are Purdue brick, 12 % limestone. They use collegiate, punched or ribbon windows, never precast or a curtain wall unless tagged.
+  - Apartments get mixed cladding: 60 % of the brick ones have siding or fibre-cement panels above a brick ground floor, split on the floor line. Those skip the limestone cornice.
+  - Houses are 80 % siding (was 68 %) and 75 % gabled (was 56 %).
+- Before and after (aerials): `gen-ne-houses`, `gen-village`, `gen-frat-west` in `docs/alt/shots/world/`.
+
+### Round 5 (5 December 2026): basic night mode
+
+Night is opt-in: `?tod=night` starts at night, and the N key in walk mode (or `window.__tod(name)`) flips between night and the start preset. The default stays afternoon.
+
+- **Uniforms only, no recompiles.** The moon is the existing sun light, dim and cool (power 0.22, colour 0.55, 0.66, 1). Fog, haze, zenith, volumetric settings, bloom and the exposure clamp come from the `night` preset in `env/sky.js`. The night HDRI is preloaded 1.5 s after start and filtered through one shared PMREM generator, so `scene.environment` swaps to a texture with the same program key. Probes are re-captured over the next frames (`recaptureProbes` in `hifi/probes.js`). `renderer.info.programs` is the same before and after each toggle (142 → 142 in the measured run).
+- **Street lamps.** The lamp heads in `roadfurn.js` and `street.js` share one material from `hifi/night.js`. Its emissive is switched on at sunset and night. Light on the ground is a draped additive disc under each lamp (16 segments, falloff rings, no depth write), merged per tile. By day their draw range is 0. There are no real lights per lamp, and `lights.js` is untouched.
+- **Windows.** `hotspots/lib/glass.js` gets `setGlassNight`, which drives the existing `uPgDay`/`uPgLit` uniforms on every registered glass material (lit share clamped to 30 to 55 %). The generic massing (`env/ctx-material.js`) gets `uNight`: each window cell is lit or dark from a hash, with a lit share that varies per building around 42 %. Sub-pixel windows far away fade to the mean. Day output is unchanged.
+- **Measured** (headless Chrome, q=medium, vsync-capped at 60): the toggle takes 1.1 to 1.2 ms in script (1.4 to 2.2 ms wall), and the probe re-capture finishes about 1.2 s later. Programs: 142 → 142 → 142 from a day start, and 139 → 139 → 139 from `?tod=night` (a cache-key diff showed no new programs). FPS day/night: mall 59.9/59.9, street 59.9/59.9, Union 59.9/60.0.
+- **Follow-up (same round):**
+  - Canopies no longer glow at night. One shared uniform, `uTreeDay` in `env/trees.js`, scales the constant leaf emissive lift: 1 by day (unchanged) and 0.08 at night. `trees.js` is context's file; the change is that one multiply plus the `setTreeNight` export.
+  - Lamp pools blend multiplicatively, `out = dst * (1 + pool)`, so they brighten what is already there in proportion to its albedo. Paving lights up, and grass stays textured grass rather than a flat cream disc. The gain is 11 at night and 0.8 at sunset.
+  - The falloff is `(1 - r²)²` over six rings, so no ring edge shows.
+  - Day frames match the previous build to within wind sway and JPEG noise.
+- **Not done:** a shorter shadow distance (it lives in `game/render.js`), and a settings-panel switch (`game/hud.js` isn't world's; `window.__tod` is there for it). The leaf emissive lift in `env/trees.js` is constant, so trees stay somewhat bright at night. That is for the trees owner. Hotspot modules with their own glass, rather than `glass.js` (the Union front, for one), don't light up yet.
+- Nothing was borrowed from the Stanford simulator (stanfordsimulator.com/world): no code and no specific technique.
+- Shots: `night-mall`, `night-street`, `night-union` and `night-pair-*` in `docs/alt/shots/world/`.
 
 ## Known gaps and next steps
 
 1. **Junctions:** curb returns, corner fillets, roundabout island edges and turn arrows are in (round 3). No driveway aprons; service-road junctions get asphalt fans but no curb returns. Medians aren't needed so far (OSM maps dual carriageways as separate ways). Bridge decks are visual only, with no walk floor.
 2. **Furniture:** done. Acorn lamps (1,720), cobra-heads (2,768), signal mast arms (160), stop signs (108) with street-name blades, bus shelters, hydrants, bike racks, benches and bins are all in `street.js`/`roads.js`/`signs.js`.
 3. **Streaming:** hotspots can be deferred or hidden (`lod`), and massing has the far layer (`hifi/farlayer.js`), but nothing is unloaded yet. Next steps: make the late airport build yield, stream the massing super-chunks, and cut the 1.4 s hotspot build stage.
-4. **Heights:** 3,995 buildings still use type defaults (DSM minus DEM would fix that).
+4. **Heights:** every non-hotspot building in the campus box now has a LiDAR or storey height (round 4). Outside the box, about 3,900 buildings still use type defaults; `bldg-lidar.py` takes any box, so the same pass can run there. Named apartment complexes that are tagged `building=yes` (Crosswalk Commons) are still classed academic; reclassing them would change their roof form and collider top, so that is left to the building teams.
 5. **Haze:** the grey band at the apron edge is gone (re-shot `aerial`, `hill`, `cmp-hill-air`, `slayter-air` on 4 December 2026: the ground fades into the sky). Not yet checked: whether it reads too white looking toward the sun.
-6. **Polish:** landuse edges, manholes, drains, street bollards.
+6. **Polish:** landuse edges. Manholes, drains, street bollards and haze toward the sun were written and shot, then dropped for now (round 3b).
 
 ### Open items at wrap-up (2 December 2026)
 
@@ -170,5 +213,7 @@ Page ready took 5.4 s before roads and 16.3 s on the last run, on a shared, load
 |---|---|---|---|
 | OSM extract (roads, buildings, landuse, water, trees) | https://overpass-api.de (OpenStreetMap) | OpenStreetMap contributors | ODbL 1.0 (attribution required) |
 | Bare-earth DEM | USGS 3DEP ImageServer, https://elevation.nationalmap.gov/arcgis/rest/services/3DEPElevation/ImageServer | USGS | Public domain |
+| Building heights (point cloud) | USGS 3DEP Indiana Statewide 2017 QL2 LiDAR, EPT https://usgs-lidar-public.s3.amazonaws.com/IN_Statewide_Opt2_B2_2017/ | USGS | Public domain |
 | Asphalt031 (1K colour, normal, roughness) | https://ambientcg.com/view?id=Asphalt031 | ambientCG (Lennart Demes) | CC0 |
+| qwantani_night_puresky (2K HDRI, darkened jpg) | https://polyhaven.com/a/qwantani_night_puresky | Greg Zaal, Jarod Guest (Poly Haven) | CC0 |
 | Concrete034 (1K colour, normal, roughness) | https://ambientcg.com/view?id=Concrete034 | ambientCG (Lennart Demes) | CC0 |

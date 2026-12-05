@@ -1,0 +1,279 @@
+// alt/academic-eng: Discovery Park / west research area building kit (coverage pass). Lives in lib/ so the hotspot glob skips it.
+// One spec per OSM footprint (rings in ../data/alt-academic-eng-dp.json, CCW in (x,z), simplified from the zone colliders):
+//   { id, top?, ph?, storey, ground?, wall, win, faces?(e) -> face style, doors?, piers?, pent?, rtu?, stacks?, roof?, extra?(ctx) }
+// A face style is { strata: [{ y1, wall, win }], zones: [{ p: [[x,z],[x,z]], ...style }] }; or the short form { wall, win, gwall?, gwin? }
+// (gwall/gwin: ground floor). Window types: punched { bay, w, h, sill, cols }, ribbon { h, sill, m }, curtain { bay, tint }, none.
+// Every building is its own g5 kit (shared materials), with a near/far pump; terrainAware: each sits on the median terrain under
+// its footprint, walls skirt down to the lowest ground. Solids = the footprint ring from below grade to the parapet.
+import { Group, Shape, ShapeGeometry } from 'three';
+import { std, rng, inPoly } from './common.js';
+import { kit, pbr, farTex } from './g5-farwest-kit.js';
+import { seamPanelTex, shingleTex, corrugTex, textTex } from './alt-academic-eng-west-kit.js';
+import { terrainOf, drapePoly, drapeRibbon } from './alt-dorms-north-kit.js';
+import DATA from '../data/alt-academic-eng-dp.json';
+
+export { DATA };
+export const area = (r) => { let s = 0; for (let i = 0; i < r.length; i++) { const [x0, z0] = r[i], [x1, z1] = r[(i + 1) % r.length]; s += x0 * z1 - x1 * z0; } return s / 2; };
+export const ccw = (r) => (area(r) > 0 ? r : [...r].reverse());
+export const cw = (r) => (area(r) < 0 ? r : [...r].reverse());
+
+// nearest edge of a CCW ring to p: n = outward normal, e = along, t = 0..1 along the edge
+export function nearestEdge(ring, [x, z]) {
+  let best = null;
+  for (let i = 0; i < ring.length; i++) {
+    const a = ring[i], b = ring[(i + 1) % ring.length], dx = b[0] - a[0], dz = b[1] - a[1], L = Math.hypot(dx, dz); if (L < 0.5) continue;
+    const t = Math.max(0, Math.min(1, ((x - a[0]) * dx + (z - a[1]) * dz) / (L * L))), d = Math.hypot(x - a[0] - dx * t, z - a[1] - dz * t);
+    if (!best || d < best.d) best = { i, d, a, b, L, t, n: [dz / L, -dx / L], e: [dx / L, dz / L] };
+  }
+  return best;
+}
+// concrete pad in front of a door (world xz)
+export function padPoly(ring, door) {
+  const ne = nearestEdge(ring, door.at), pw = door.pw ?? Math.max((door.w ?? 3.6) / 2 + 1.6, 3), pd = door.pd ?? 5;
+  const c = [ne.a[0] + ne.e[0] * ne.t * ne.L, ne.a[1] + ne.e[1] * ne.t * ne.L], P = (s, o) => [c[0] + ne.e[0] * s + ne.n[0] * o, c[1] + ne.e[1] * s + ne.n[1] * o];
+  return [P(-pw, -0.3), P(pw, -0.3), P(pw, pd), P(-pw, pd)];
+}
+const bboxOf = (pts) => { let x0 = Infinity, z0 = Infinity, x1 = -Infinity, z1 = -Infinity; for (const [x, z] of pts) { x0 = Math.min(x0, x); z0 = Math.min(z0, z); x1 = Math.max(x1, x); z1 = Math.max(z1, z); } return [x0, z0, x1, z1]; };
+// static lod for a module of specs
+export function dpLod(specs) {
+  const pts = specs.flatMap((s) => DATA[s.id].ring), [x0, z0, x1, z1] = bboxOf(pts), centre = [(x0 + x1) / 2, (z0 + z1) / 2];
+  const radius = Math.max(...pts.map(([x, z]) => Math.hypot(x - centre[0], z - centre[1]))) + 8;
+  const clear = specs.flatMap((s) => [...(s.doors || []).map((d) => padPoly(ccw(DATA[s.id].ring), d)), ...(s.aprons || [])]);
+  return { defer: true, centre, radius, replaces: [...new Set(specs.map((s) => s.id))], clear };
+}
+
+// ---------------------------------------------------------------- materials (shared by every dp module)
+let MATS = null;
+export const UV = { brick: [1 / 1.9, 1 / 0.95], brickD: [1 / 1.9, 1 / 0.95], brickO: [1 / 1.9, 1 / 0.95], buff: [1 / 1.9, 1 / 0.95], silver: [1 / 4.8, 1 / 4.8], wpanel: [1 / 4.8, 1 / 4.8], dpanel: [1 / 4.8, 1 / 4.8], corr: [1 / 4, 1 / 4], precast: [0.25, 0.25], stone: [0.25, 0.25], white: [1, 1], frame: [1, 1], red: [1, 1], ohd: [1, 1] };
+const FARC = { brick: '#8c4838', brickD: '#6c3c30', brickO: '#9a5038', buff: '#c4ab88', silver: '#a6abb0', wpanel: '#cfd0cc', dpanel: '#5e6266', corr: '#a3a8ad', precast: '#cbc2ad', stone: '#cbbfa4', white: '#d6d6d0', frame: '#3a3e42' };
+export function dpMats() {
+  if (MATS) return MATS;
+  const sp = (key, base, o = {}) => { const t = seamPanelTex({ key, base, tile: 4.8, pw: o.pw ?? 1.2, ph: o.ph ?? 0.6, px: 512, seed: o.seed ?? 5 }); return std({ map: t.map, normalMap: t.normal, roughness: o.rough ?? 0.45, metalness: o.metal ?? 0.45 }); };
+  const cg = corrugTex({ key: 'dpc', base: [176, 180, 184], tile: 4, period: 0.2, horiz: false });
+  MATS = {
+    brick: pbr('bricks085', { color: 0xd49a88, ns: 0.9 }), // Discovery Park red brick
+    brickD: pbr('bricks085', { color: 0xa47060, ns: 0.9 }), // darker brown-red (1960s labs)
+    brickO: pbr('bricks085', { color: 0xe6a688, ns: 0.9 }), // orange-red (Herrick 1930s)
+    buff: pbr('bricks085', { color: 0xf4dcc0, ns: 0.8 }),
+    silver: sp('dps', [182, 186, 190], { pw: 1.2, ph: 0.6 }), // aluminium rainscreen
+    wpanel: sp('dpw', [228, 228, 224], { pw: 1.6, ph: 1.2, metal: 0.2, rough: 0.5, seed: 9 }), // white composite panel
+    dpanel: sp('dpd', [92, 96, 100], { pw: 1.2, ph: 0.6, seed: 11 }), // dark grey metal panel
+    corr: std({ map: cg.map, normalMap: cg.normal, roughness: 0.5, metalness: 0.5 }),
+    shingle: std({ map: shingleTex({ base: [112, 54, 44], seed: 21 }), roughness: 0.85 }), // red-brown asphalt shingle
+    shingleG: std({ map: shingleTex({ base: [70, 68, 66], seed: 23 }), roughness: 0.85 }),
+    tile: std({ map: shingleTex({ base: [158, 74, 46], seed: 25 }), roughness: 0.8 }), // red clay tile (reads as tile at range)
+    metalG: sp('dpg', [92, 124, 104], { pw: 0.5, ph: 4.8, metal: 0.35, rough: 0.5, seed: 13 }), // green standing-seam roof
+    gold: std({ color: 0xf2b415, roughness: 0.45, metalness: 0.2 }), // McDonald's arch / band yellow
+    red: std({ color: 0x8e2c26, roughness: 0.5, metalness: 0.3 }), // painted metal fascia (fire station)
+    ohd: std({ color: 0xe6e6e2, roughness: 0.6, metalness: 0.2 }), // overhead / roll-up doors
+    signW: null,
+  };
+  return MATS;
+}
+// letters on a transparent quad (sign) — returns the material, aspect
+export function signMat(text, o = {}) { const { t, aspect } = textTex(text, { font: o.font ?? 'bold 110px Helvetica, Arial, sans-serif', color: o.color ?? '#f2f0ea', h: 150, pad: 10, spacing: o.spacing ?? 4 }); return { m: std({ map: t, transparent: true, alphaTest: 0.4, roughness: 0.5, metalness: 0.3 }), aspect }; }
+
+// polygon with holes as a flat cap (Shape), y up
+export function fillHoles(buf, ring, holes, y, s = 0.5) {
+  const sh = new Shape(ring.map(([x, z]) => ({ x, y: -z })));
+  for (const h of holes) sh.holes.push(new Shape(h.map(([x, z]) => ({ x, y: -z }))));
+  const g = new ShapeGeometry(sh), p = g.attributes.position, ix = g.index.array;
+  for (let i = 0; i < ix.length; i += 3) {
+    const v = [ix[i], ix[i + 1], ix[i + 2]].map((k) => [p.getX(k), y, -p.getY(k)]);
+    buf.tri(v[0], v[2], v[1], [v[0][0] * s, v[0][2] * s], [v[2][0] * s, v[2][2] * s], [v[1][0] * s, v[1][2] * s]);
+  }
+  g.dispose();
+}
+
+// round glass drum (rotunda / roof lantern) from y0 to y1 at (x,z), radius r: curtain facets, white cap band, membrane roof
+export function glassDrum({ K, B, F }, x, z, r, y0, y1, o = {}) {
+  const n = o.n ?? 16, ring = []; for (let i = 0; i < n; i++) { const a = (i / n) * Math.PI * 2; ring.push([x + Math.cos(a) * r, z - Math.sin(a) * r]); }
+  const pr = ccw(ring), band = o.band ?? 0.7;
+  for (const f of K.ringFaces(pr)) K.curtain(f, 0, y0, f.L, y1 - band, { dep: 0, bay: f.L, rows: o.rows ?? [], tint: o.tint ?? [0.19, 0.29, 0.29], mbuf: B.white, md: 0.08, mw: 0.06 });
+  K.prism(B[o.wall ?? 'white'], pr, y1 - band, y1, 1, 1, { topBuf: B.membrane }); K.prism(F.white, pr, y0, y1, 1, 1, { topBuf: F.membrane });
+  return pr;
+}
+
+// hipped roof over any ring: slopes from the eave (overhang ov) up to the ring offset inward by d, flat cap over that
+// (reads as a hip roof from the ground on houses; d is clamped by the caller to well under half the narrowest width)
+export function hipRoof({ K, B, F, ring }, eave, rise, d, o = {}) {
+  // shrink the inset until no inner edge flips (narrow wings of L/T plans would otherwise invert the slope)
+  const flips = (r) => r.some((p, i) => { const j = (i + 1) % ring.length, q = r[j]; return (q[0] - p[0]) * (ring[j][0] - ring[i][0]) + (q[1] - p[1]) * (ring[j][1] - ring[i][1]) <= 0.01; });
+  let inn = K.offsetRing(ring, d); const d0 = d;
+  for (let n = 0; n < 8 && flips(inn); n++) { d *= 0.7; inn = K.offsetRing(ring, d); }
+  rise *= d / d0;
+  const m = o.mat ?? 'shingle', ov = o.ov ?? 0.5, out = K.offsetRing(ring, -ov), y1 = eave + rise, y0 = eave - ov * (rise / d);
+  for (const buf of [B[m], F[m]]) {
+    for (let i = 0; i < ring.length; i++) { const j = (i + 1) % ring.length; buf.q([inn[i][0], y1, inn[i][1]], [inn[j][0], y1, inn[j][1]], [out[j][0], y0, out[j][1]], [out[i][0], y0, out[i][1]], 0.5, 0.5); }
+    if (!o.cap) fillHoles(buf, inn, [], y1);
+  }
+  if (o.cap) { fillHoles(B[o.cap], inn, [], y1); fillHoles(F[o.cap], inn, [], y1); } // mansard ring around a flat membrane top
+  for (let i = 0; i < ring.length; i++) { const j = (i + 1) % ring.length; B[o.soffit ?? 'white'].q([out[i][0], y0, out[i][1]], [out[j][0], y0, out[j][1]], [ring[j][0], y0, ring[j][1]], [ring[i][0], y0, ring[i][1]], 1, 1); }
+}
+
+// parametric brick house / fraternity (Tower Acres, south-west rows): front = longest edge (or o.front = [x,z] near the street
+// face), punched white-trim windows, hipped roof over the whole ring (hipRoof), white-columned porch with a walk out front.
+// o: { wall, roof (material key), walls (palette by k), top, rise, porch: false }
+const HOUSE_WALLS = ['brick', 'brickD', 'brickO', 'brick', 'brickD', 'buff'];
+export function dpHouse(id, k, o = {}) {
+  const d = DATA[id], ring = ccw(d.ring);
+  let best = null;
+  if (o.front) { const ne = nearestEdge(ring, o.front); best = { i: ne.i, a: ne.a, b: ne.b, L: ne.L }; }
+  else for (let i = 0; i < ring.length; i++) { const a = ring[i], b = ring[(i + 1) % ring.length], L = Math.hypot(b[0] - a[0], b[1] - a[1]); if (!best || L > best.L) best = { i, a, b, L }; }
+  const e = [(best.b[0] - best.a[0]) / best.L, (best.b[1] - best.a[1]) / best.L]; let w = 0;
+  for (const p of ring) w = Math.max(w, Math.abs((p[0] - best.a[0]) * e[1] - (p[1] - best.a[1]) * e[0]));
+  const lidar = d.hsrc === 'lidar' || d.hsrc === 'cover', T = o.top ?? d.top;
+  const rise = o.rise ?? (lidar ? Math.min(4.5, Math.max(2.6, w * 0.22)) : 2.8);
+  const eave = lidar || o.top ? Math.max(6.2, T - rise) : 6.4, storey = eave / Math.max(2, Math.round(eave / 3.2));
+  const inset = Math.min(w * 0.3, 5.5, rise / 0.45);
+  const mid = [(best.a[0] + best.b[0]) / 2, (best.a[1] + best.b[1]) / 2], wall = o.wall ?? HOUSE_WALLS[k % HOUSE_WALLS.length];
+  const doors = o.porch === false ? [{ at: mid, w: 1.8, h: 2.5, cmat: 'white', cd: 1.4 }] : [{ at: mid, w: 2.0, h: 2.6, cmat: 'white', cd: 2.8, cw: 6.5, posts: true, pr: 0.2, pmat: 'white', pd: 6, walk: [[mid[0] + (best.b[1] - best.a[1]) / best.L * 14, mid[1] - (best.b[0] - best.a[0]) / best.L * 14]] }];
+  return {
+    id, top: eave, ph: 0, storey, ground: storey, wall, roof: { t: 'none' }, tint: [0.15, 0.17, 0.2], seed: k * 13 + 3,
+    win: { t: 'punched', bay: 3.0, w: 1.2, h: Math.min(1.7, storey - 1.3), sill: 0.9, cols: 2, reveal: 'white', frame: 'white', sillBuf: 'precast' },
+    doors, plinth: { mat: 'precast', h: 0.5 }, cornice: { mat: 'white', h: 0.3, o: 0.08 },
+    extra: (c) => hipRoof(c, c.top, rise, inset, { mat: o.roof ?? (k % 3 === 1 ? 'shingleG' : 'shingle') }),
+  };
+}
+
+// ---------------------------------------------------------------- one building
+function building(G, T, shared, spec) {
+  const d = DATA[spec.id], ring = ccw(spec.ring ?? d.ring), holes = (spec.holes ?? d.holes ?? []).map(cw), top = spec.top ?? d.top, ph = spec.ph ?? 0.9;
+  const K = kit(spec.id, shared), { B, F } = K, R = rng((spec.seed ?? 7) + spec.id.length * 131);
+  const hAt = T.h, base = spec.baseY ?? T.pct(ring, 0.5), yb = Math.min(-1.5, T.min(ring) - base - 0.4), wallTop = top + ph;
+  const st = spec.storey ?? 4.2, g0 = spec.ground ?? st, floors = [];
+  for (let y = 0; y < top - 2.6; y = y === 0 ? g0 : y + st) floors.push(y);
+  const fTop = (k) => (k + 1 < floors.length ? floors[k + 1] : top);
+  const W0 = spec.win ?? { t: 'punched' };
+  const fw = W0.w ?? 1.6, fh = W0.h ?? 2.0;
+  K.M.farW = std({ map: farTex({ wall: FARC[spec.wall] ?? '#8c4838', win: '#2a3238', frame: '#c4c4be', bay: W0.bay ?? 3.2, storey: st, ww: W0.t === 'none' ? 0 : W0.t === 'ribbon' ? (W0.bay ?? 3.2) * 0.9 : fw, wh: W0.t === 'ribbon' ? W0.h ?? 1.6 : fh, sill: W0.sill ?? 0.9, seed: spec.id.length }), roughness: 0.9 });
+  const doors = (spec.doors || []).map((dd) => ({ w: 3.6, h: 3.1, ...dd, ne: nearestEdge(ring, dd.at) }));
+  const solids = [{ poly: ring, baseY: base + yb, topY: base + wallTop, surface: spec.wall?.startsWith('brick') ? 'brick' : 'metal' }];
+  const tint = spec.tint ?? [0.2, 0.27, 0.3];
+
+  // style resolution: face style -> strata list [{ y0, y1, wall, win }]
+  const strataOf = (sty) => {
+    if (sty.strata) { let y = yb; return sty.strata.map((s) => { const o = { y0: y, y1: s.y1 ?? wallTop, wall: s.wall ?? spec.wall, win: s.win ?? W0 }; y = o.y1; return o; }); }
+    const wall = sty.wall ?? spec.wall, win = sty.win ?? W0;
+    if (sty.gwall || sty.gwin) return [{ y0: yb, y1: g0, wall: sty.gwall ?? wall, win: sty.gwin ?? win }, { y0: g0, y1: wallTop, wall, win }];
+    return [{ y0: yb, y1: wallTop, wall, win }];
+  };
+  // draw one face section [s0, s1] of face f (face edge index ei) with a style
+  const section = (f, s0, s1, sty, ei) => {
+    const dz = doors.filter((dd) => dd.ne.i === ei).map((dd) => { const s = f.at(dd.ne.a[0] + dd.ne.e[0] * dd.ne.t * dd.ne.L, dd.ne.a[1] + dd.ne.e[1] * dd.ne.t * dd.ne.L); return { s, ...dd }; }).filter((dd) => dd.s > s0 - 0.5 && dd.s < s1 + 0.5);
+    for (const S of strataOf(sty)) {
+      const [su, sv] = UV[S.wall] ?? [0.5, 0.5], wb = B[S.wall], win = S.win, L = s1 - s0, holes = [];
+      if (win.t === 'curtain') {
+        const y0 = Math.max(0, S.y0), y1 = Math.min(top - 0.2, S.y1);
+        if (y1 > y0 + 1) { holes.push([s0 + 0.15, y0, s1 - 0.15, y1]); K.curtain(f, s0 + 0.15, y0, s1 - 0.15, y1, { bay: win.bay ?? 1.6, dep: 0.15, rows: floors.filter((y) => y > y0 + 0.5 && y < y1 - 0.5), tint: win.tint ?? tint, mbuf: B[win.mbuf ?? 'white'], md: 0.14, mw: 0.07 }); }
+      } else if (win.t !== 'none') {
+        floors.forEach((fy, k) => {
+          if (fy < S.y0 - 0.01 || fy >= S.y1 - 1) return;
+          const sill = win.sill ?? 0.9, wy0 = fy + sill, wy1 = Math.min(fy + sill + (win.h ?? fh), fTop(k) - 0.35); if (wy1 < wy0 + 0.6) return;
+          const free = (a, b) => !dz.some((dd) => b > dd.s - dd.w / 2 - 0.5 && a < dd.s + dd.w / 2 + 0.5) || fy > 0.5;
+          if (win.t === 'ribbon') {
+            const m = win.m ?? 0.8; if (L < 2 * m + 1.5) return;
+            // split around doors on the ground floor
+            let cuts = [[s0 + m, s1 - m]];
+            if (fy < 0.5) for (const dd of dz) cuts = cuts.flatMap(([a, b]) => { const c0 = dd.s - dd.w / 2 - 0.6, c1 = dd.s + dd.w / 2 + 0.6; if (c1 <= a || c0 >= b) return [[a, b]]; return [[a, c0], [c1, b]].filter(([p, q]) => q - p > 1.2); });
+            for (const [a, b] of cuts) { holes.push([a, wy0, b, wy1]); K.win(f, a, wy0, b, wy1, { dep: 0.15, cols: Math.max(1, Math.round((b - a) / (win.mull ?? 1.5))), reveal: B[win.reveal ?? 'frame'], frame: B[win.frame ?? 'frame'], fw: 0.06, flatFrame: true, tint: win.tint ?? tint, blinds: 0.3 }); }
+          } else {
+            const bay = win.bay ?? 3.2, w = win.w ?? fw, n = Math.floor((L - 0.6) / bay); if (n < 1 || L < w + 1) return;
+            const m = (L - n * bay) / 2;
+            for (let i = 0; i < n; i++) {
+              const c = s0 + m + bay * (i + 0.5), a = c - w / 2, b = c + w / 2; if (!free(a, b)) continue;
+              holes.push([a, wy0, b, wy1]);
+              K.win(f, a, wy0, b, wy1, { dep: win.dep ?? 0.18, cols: win.cols ?? 1, rows: typeof win.rows === 'number' ? Array.from({ length: win.rows - 1 }, (_, k) => wy0 + ((wy1 - wy0) * (k + 1)) / win.rows) : win.rows, reveal: B[win.reveal ?? (S.wall.startsWith('brick') ? 'precast' : S.wall)], frame: B[win.frame ?? 'frame'], fw: 0.06, flatFrame: true, tint: win.tint ?? tint, blinds: 0.4, sill: win.sillBuf ? { buf: B[win.sillBuf], h: 0.12, o: 0.06 } : undefined });
+            }
+          }
+        });
+      }
+      // doors in this stratum (ground floor)
+      if (S.y0 < 0.5) for (const dd of dz) {
+        const a = dd.s - dd.w / 2, b = dd.s + dd.w / 2;
+        if (win.t !== 'curtain' || S.y1 < dd.h) holes.push([a, 0, b, dd.h]);
+        K.curtain(f, a, 0, b, dd.h, { bay: dd.w / 2, dep: win.t === 'curtain' && S.y1 >= dd.h ? 0.06 : 0.25, rows: [dd.h - 0.7], tint: [0.12, 0.15, 0.17], mbuf: B[dd.frame ?? 'frame'], md: 0.1, mw: 0.09, blinds: 0 });
+        if (dd.canopy !== false) {
+          const cd = dd.cd ?? 2.4, cw2 = (dd.cw ?? dd.w + 2) / 2, cy = dd.h + 0.25, cb = B[dd.cmat ?? 'white'];
+          K.blk(cb, f, dd.s - cw2, cy, dd.s + cw2, cy + (dd.ct ?? 0.4), 0, cd);
+          if (dd.posts) for (const u of [-cw2 + 0.25, cw2 - 0.25]) { const p = f.P(dd.s + u, 0, cd - 0.3); K.cyl(B[dd.pmat ?? 'white'], p[0], p[2], dd.pr ?? 0.18, 0, cy, 10); }
+        }
+      }
+      K.wall(wb, f, s0, S.y0, s1, S.y1, holes, su, sv);
+    }
+  };
+  // faces
+  const outer = ring.map((a, i) => ({ a, b: ring[(i + 1) % ring.length], i, hole: false }));
+  const inner = holes.flatMap((h) => h.map((a, i) => ({ a, b: h[(i + 1) % h.length], i: -1, hole: true })));
+  for (const E of [...outer, ...inner]) {
+    const L = Math.hypot(E.b[0] - E.a[0], E.b[1] - E.a[1]); if (L < 0.05) continue;
+    const n = [(E.b[1] - E.a[1]) / L, -(E.b[0] - E.a[0]) / L], f = K.face(E.a, E.b, n);
+    const mid = [(E.a[0] + E.b[0]) / 2, (E.a[1] + E.b[1]) / 2], e = { i: E.i, L, mid, n, hole: E.hole, f };
+    const sty = (spec.faces && spec.faces(e)) || {};
+    const zones = (sty.zones || []).map((z) => { const s = z.p.map(([x, zz]) => Math.max(0, Math.min(L, f.at(x, zz)))).sort((p, q) => p - q); return { s0: s[0], s1: s[1], z }; }).filter((z) => z.s1 - z.s0 > 0.3).sort((p, q) => p.s0 - q.s0);
+    let s = 0;
+    for (const z of zones) { if (z.s0 > s + 0.05) section(f, s, z.s0, sty, E.i); section(f, z.s0, z.s1, { ...z.z, zones: undefined }, E.i); s = z.s1; }
+    if (s < L - 0.05) section(f, s, L, sty, E.i);
+    if (spec.plinth && !E.hole) { const pl = spec.plinth; let cuts = [[0, L]]; for (const dd of doors.filter((q) => q.ne.i === E.i)) { const c = f.at(dd.at[0], dd.at[1]); cuts = cuts.flatMap(([a, b]) => [[a, Math.min(b, c - dd.w / 2 - 0.1)], [Math.max(a, c + dd.w / 2 + 0.1), b]]).filter(([a, b]) => b - a > 0.2); } for (const [a, b] of cuts) K.blk(B[pl.mat ?? 'precast'], f, a, yb, b, pl.h ?? 0.6, 0, pl.o ?? 0.05, 0.25, 0.25); }
+    if (spec.cornice && !E.hole) K.blk(B[spec.cornice.mat ?? 'white'], f, 0, wallTop - (spec.cornice.h ?? 0.5), L, wallTop, 0, spec.cornice.o ?? 0.12);
+  }
+  // roof
+  const roof = spec.roof ?? { t: 'flat' };
+  if (holes.length) {
+    fillHoles(B.membrane, ring, holes, top + 0.02); fillHoles(F.membrane, ring, holes, wallTop);
+    // parapet inner faces
+    const inR = K.offsetRing(ring, 0.3); for (let i = 0; i < ring.length; i++) { const j = (i + 1) % ring.length; K.wallQ(B.membrane, inR[i], inR[j], top, wallTop, 0.5, 0.5); B.coping.q([inR[i][0], wallTop, inR[i][1]], [inR[j][0], wallTop, inR[j][1]], [ring[j][0], wallTop, ring[j][1]], [ring[i][0], wallTop, ring[i][1]], 1, 1); }
+  } else if (roof.t === 'flat') K.flatRoof(ring, top, { ph, t: 0.3 });
+  else if (roof.t === 'none') { /* the extra() hook draws it */ }
+  // far shell
+  K.prism(F.farW, ring, yb, wallTop, 1 / (W0.bay ?? 3.2), 1 / st, { top: false });
+  for (const h of holes) K.prism(F.farW, [...h].reverse(), yb, wallTop, 1 / (W0.bay ?? 3.2), 1 / st, { top: false });
+  // roof plant: penthouses, rooftop units, stacks
+  for (const p of spec.pent || []) {
+    const pr = ccw(p.ring), h = p.h ?? 4, wk = p.wall ?? 'silver', [su, sv] = UV[wk] ?? [0.25, 0.25];
+    K.prism(B[wk], pr, top, top + h, su, sv, { topBuf: B.membrane }); K.prism(F[wk], pr, top, top + h, su, sv, { topBuf: F.membrane });
+    if (p.louvre) for (const f of K.ringFaces(pr, 2)) K.blk(B.dpanel, f, 0.6, top + 0.8, f.L - 0.6, top + h - 0.8, 0, 0.05);
+  }
+  if (spec.rtu) {
+    const inn = K.offsetRing(ring, 4), n = typeof spec.rtu === 'number' ? spec.rtu : 0; let k = 0, tries = 0;
+    const [x0, z0, x1, z1] = bboxOf(ring);
+    while (k < n && tries++ < n * 40) { const x = x0 + R() * (x1 - x0), z = z0 + R() * (z1 - z0); if (!inPoly(x, z, inn) || holes.some((h) => inPoly(x, z, K.offsetRing(h, -3)))) continue; const w = 1.6 + R() * 2.4, dd = 1.4 + R() * 1.6, hh = 1.1 + R() * 0.9; K.obox(B.steel, x, z, spec.rtuYaw ?? 0, w / 2, dd / 2, top, top + hh); K.obox(F.steel, x, z, spec.rtuYaw ?? 0, w / 2, dd / 2, top, top + hh); k++; }
+  }
+  for (const [x, z, r = 0.45, h = 4] of spec.stacks || []) { K.cyl(B.steel, x, z, r, top, wallTop + h, 10); K.cyl(F.steel, x, z, r, top, wallTop + h, 6); }
+  // brick piers / towers proud of the wall
+  for (const p of spec.piers || []) {
+    const ne = nearestEdge(ring, p.at), f = K.face(ne.a, ne.b, ne.n), s = f.at(p.at[0], p.at[1]), y1 = p.y1 ?? wallTop + 2, wk = p.wall ?? 'brick', [su, sv] = UV[wk];
+    K.blk(B[wk], f, s - p.w / 2, yb, s + p.w / 2, y1, -1.0, p.o ?? 0.6, su, sv); K.blk(F[wk], f, s - p.w / 2, yb, s + p.w / 2, y1, -1.0, p.o ?? 0.6, su, sv);
+    K.blk(B.coping, f, s - p.w / 2 - 0.05, y1, s + p.w / 2 + 0.05, y1 + 0.15, -1.0, (p.o ?? 0.6) + 0.05);
+    if (p.sign) { const { m, aspect } = signMat(p.sign.text, p.sign); const sh = p.sign.h ?? 0.9, sw = Math.min(p.w - 0.4, sh * aspect), hgt = sw / aspect, y = p.sign.y ?? 3.5; const k2 = 'sign' + spec.id + s.toFixed(0); K.M[k2] = m; const q = (a, b2, c, dd2) => B[k2].q(a, b2, c, dd2, 1, 1, [[0, 0], [1, 0], [1, 1], [0, 1]]); const o = (p.o ?? 0.6) + 0.02; q(f.P(s - sw / 2, y, o), f.P(s + sw / 2, y, o), f.P(s + sw / 2, y + hgt, o), f.P(s - sw / 2, y + hgt, o)); }
+  }
+  for (const sg of spec.signs || []) {
+    const ne = nearestEdge(ring, sg.at), f = K.face(ne.a, ne.b, ne.n), s = f.at(sg.at[0], sg.at[1]), { m, aspect } = signMat(sg.text, sg), h = sg.h ?? 0.6, w = h * aspect, k2 = 'sign' + sg.text.length + '_' + s.toFixed(0), o = sg.o ?? 0.04;
+    K.M[k2] = m; B[k2].q(f.P(s - w / 2, sg.y, o), f.P(s + w / 2, sg.y, o), f.P(s + w / 2, sg.y + h, o), f.P(s - w / 2, sg.y + h, o), 1, 1, [[0, 0], [1, 0], [1, 1], [0, 1]]);
+  }
+  // site: door pads (+ optional walks), shrubs either side of each door
+  const pads = [];
+  for (const dd of doors) {
+    const pp = padPoly(ring, dd); pads.push(pp); drapePoly(B.conc, pp, hAt, base, 0.05, 0.25);
+    if (dd.walk) drapeRibbon(B.conc, [pp.slice(2).reduce((a, q) => [a[0] + q[0] / 2, a[1] + q[1] / 2], [0, 0]), ...dd.walk], dd.ww ?? 2.4, hAt, base, 0.045, 0.25);
+    if (dd.shrubs !== false) { const ne = dd.ne, c = [ne.a[0] + ne.e[0] * ne.t * ne.L, ne.a[1] + ne.e[1] * ne.t * ne.L], pts = []; for (const sd of [-1, 1]) for (let k = 0; k < 4; k++) { const u = sd * ((dd.pw ?? Math.max(dd.w / 2 + 1.6, 3)) + 1.0 + k * 1.3), x = c[0] + ne.e[0] * u + ne.n[0] * 1.0, z = c[1] + ne.e[1] * u + ne.n[1] * 1.0; if (!inPoly(x, z, ring)) pts.push([x, z]); } const y = hAt(c[0], c[1]) - base; const g = K.B.shrub; const before = g.p.length; K.shrubs(pts, 0.55, 0.85); for (let i = before + 1; i < g.p.length; i += 3) g.p[i] += y; }
+  }
+  for (const ap of spec.aprons || []) { pads.push(ap); drapePoly(B.conc, ap, hAt, base, 0.05, 0.25); } // drives, service yards
+  const ctx = { K, B, F, ring, holes, top, ph, wallTop, base, yb, st, g0, floors, hAt, R, solids, face: (i) => { const a = ring[i], b = ring[(i + 1) % ring.length], L = Math.hypot(b[0] - a[0], b[1] - a[1]); return K.face(a, b, [(b[1] - a[1]) / L, -(b[0] - a[0]) / L]); } };
+  if (spec.extra) spec.extra(ctx);
+  const [x0, z0, x1, z1] = bboxOf(ring), centre = [(x0 + x1) / 2, (z0 + z1) / 2];
+  const res = K.finish({ solids, centre, FARD: spec.far ?? 190 });
+  res.group.position.y = base;
+  return { ...res, pads, base };
+}
+
+// a whole module: specs -> hotspot result (terrainAware, world coordinates; each building's group sits at its own base)
+export async function dpModule(G, ID, specs, { view, lod } = {}) {
+  const T = terrainOf(G), shared = kit(ID + '-mats', dpMats()).M, root = new Group(); root.name = ID;
+  const solids = [], noGrass = [], stats = {};
+  for (const s of specs) {
+    const b = building(G, T, shared, s); root.add(b.group); solids.push(...b.solids); noGrass.push(...b.pads); stats[s.id] = [b.stats.tris, b.stats.trisFar, b.stats.draws];
+    await new Promise((r) => setTimeout(r, 0));
+  }
+  return { id: ID, group: root, solids, boxes: [], terrainAware: true, view, clear: lod ? lod.clear : noGrass, noGrass, replaces: specs.map((s) => s.id), stats, update() {} };
+}

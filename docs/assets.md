@@ -131,6 +131,7 @@ Wikimedia Commons: Purdue_Bell_Tower_Purdue_University_2016_01.jpg (Julian Herzo
 | public/campus/walk/leaves-albedo.jpg (2K, leafy_grass) | Fallen-leaf litter | https://polyhaven.com/a/leafy_grass | CC0 | No |
 | public/campus/walk/grassflat-albedo-1k.jpg (1K) | Lawn albedo in ground.js (team context): grass-albedo-1k high-passed so only world-space noise sets the macro tone | Derived from Grass004, https://ambientcg.com/view?id=Grass004 (ambientCG, Lennart Demes) | CC0 | No |
 | public/campus/env/sky/qwantani_{mid_morning,noon,late_afternoon,sunset}_puresky.jpg, kloofendal_overcast_puresky.jpg | Sky dome and image-based light (?tod=); 2K HDRI converted offline to tonemapped sRGB jpg | https://polyhaven.com/a/qwantani_mid_morning_puresky and siblings, https://polyhaven.com/a/kloofendal_overcast_puresky | CC0 | No |
+| public/campus/env/sky/qwantani_night_puresky.jpg | Night sky dome and image-based light (?tod=night and the N key); 2K HDRI darkened and cooled offline by tools/alt-world/night-sky.py (stars kept sharp) | https://polyhaven.com/a/qwantani_night_puresky (Greg Zaal, photography; Jarod Guest, processing) | CC0 | No |
 
 Ortho georeference fit lives in pilot/ortho.json (fit). Trees, shrubs, grasses, furniture, road paint, curbs are generated in code (src/campus/env/, ground.js decals).
 
@@ -434,6 +435,8 @@ Per-team asset lists, copied from each team report in `docs/alt/`. Anything mark
 | Stanley Coulter textures `hifi/stanley-coulter/stone-*`, `tile-*` (H1) | see H1 notes in `stanley-coulter.js` header; brick now the shared `academic-core/brick` | | as recorded by H1 / needs-clearance if unknown |
 | Stanley Coulter reference photos w01–w15 (not shipped) | `reference/alt/stanley-coulter/sources.txt` | various | needs-clearance |
 | Reference photos (not shipped) | `reference/alt/*/sources.txt` | various (listed above) | CC BY / CC BY-SA / PD; others needs-clearance |
+| Coverage reference photos (not shipped) | `reference/alt/cov-*/sources.txt`, also in `docs/assets.md` | Flickr users, BSA LifeStructures, Ennead | needs-clearance unless listed there |
+| Coverage textures | reuse of the textures above (`hifi/academic-core/*`, `hifi/wetherill/brick`, `hifi/hicks/brick`, `hifi/beering/brick`, `hifi/brown/*`); greenhouse glazing is a canvas texture generated in code | as above / FolkTown | as above / n/a |
 
 ### academic-eng (from `docs/alt/academic-eng.md`)
 
@@ -465,6 +468,7 @@ Reference photographs are not shipped. They are only used for modelling and the 
 | armory | 6 (+1 excluded: 06 is UW-Madison's Red Gym) | vaxomatic CC BY 2.0, artistmac CC BY-SA 2.0; Purdue newsroom/collections, courthouselover and BoilerMap all rights reserved (list in `reference/hifi/armory/SOURCES.md`) | 4 |
 | hagle | 9 | Browning Day project photos, Purdue Bands, Google Street View stills 2026, Purdue tour (list in `reference/alt/hagle/sources.txt`) | 9 |
 | bechtel | 6 | Purdue tour photo, Google Street View stills 2026 (`reference/alt/bechtel/sources.txt`) | 6 |
+| dp | 10 | Commons Jischke photo; Flickr David441491 BY-NC-ND 2.0, rexp2 all rights reserved, c.harnish, dcheath8, vaxomatic (licence unknown); list in `reference/alt/dp/sources.txt` | 9 |
 
 ### airport (from `docs/alt/airport.md`)
 
@@ -648,7 +652,9 @@ No external assets used so far.
 |---|---|---|---|
 | OSM extract (roads, buildings, landuse, water, trees) | https://overpass-api.de (OpenStreetMap) | OpenStreetMap contributors | ODbL 1.0 (attribution required) |
 | Bare-earth DEM | USGS 3DEP ImageServer, https://elevation.nationalmap.gov/arcgis/rest/services/3DEPElevation/ImageServer | USGS | Public domain |
+| Building heights (point cloud) | USGS 3DEP Indiana Statewide 2017 QL2 LiDAR, EPT https://usgs-lidar-public.s3.amazonaws.com/IN_Statewide_Opt2_B2_2017/ | USGS | Public domain |
 | Asphalt031 (1K colour, normal, roughness) | https://ambientcg.com/view?id=Asphalt031 | ambientCG (Lennart Demes) | CC0 |
+| qwantani_night_puresky (2K HDRI, darkened jpg) | https://polyhaven.com/a/qwantani_night_puresky | Greg Zaal, Jarod Guest (Poly Haven) | CC0 |
 | Concrete034 (1K colour, normal, roughness) | https://ambientcg.com/view?id=Concrete034 | ambientCG (Lennart Demes) | CC0 |
 
 ## high-fidelity-alternate reference photos
@@ -876,6 +882,12 @@ ov-Purdue-University-08-04-2013-Armstrong-Hall-of-Eng-7e04e5.jpg | https://www.f
 ov-Neil-Armstrong-Hall-of-Engineering-Purdue-Universi-7029a4.jpg | https://commons.wikimedia.org/w/index.php?curid=151494104 | Julian Herzog (Website) | by 4.0 | Neil Armstrong Hall of Engineering Purdue University 2016 04 | 3896x3118
 ov-Neil-Armstrong-Hall-of-Engineering-bbbeb9.jpg | https://www.flickr.com/photos/36607954@N05/3609484780 | boilermakerWes | by-nc-nd 2.0 | Neil Armstrong Hall of Engineering | 768x1024
 ov-Purdue-University-08-04-2013-Armstrong-Hall-of-Eng-add7fe.jpg | https://www.flickr.com/photos/97578613@N08/13189247324 | David441491 | by-nc-nd 2.0 | Purdue University 08-04-2013 - Armstrong Hall of Engineering 1 | 1024x676
+```
+
+### bailey (1 files, 1 needs-clearance)
+
+```text
+bailey-aerial-esri.jpg | Esri World Imagery (https://services.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer, Esri, Maxar, Earthstar Geographics) | needs-clearance | made with reference/alt/tools/aerial.py, reference only
 ```
 
 ### bcc (11 files, 1 needs-clearance)
@@ -1109,6 +1121,25 @@ bog1.jpg  https://commons.wikimedia.org/wiki/File:Celery_Bog.jpg  Qsthomson  CC 
 bog2.jpg  https://commons.wikimedia.org/wiki/File:Celery_bog_in_West_Lafayette,_Indiana.jpg  Graceisabird  CC0  (open water from the south/west shore: woods left, golf course right, tall grass shore)
 ```
 
+### chauncey (7 files, 4 needs-clearance)
+
+```text
+Chauncey-side buildings (team context). Reference only, not shipped. Downscaled to 900 px.
+dauch-flickr-thoth188.jpg | https://www.flickr.com/photos/79578372@N00/3180770877 | thoth188 (Flickr) | CC BY-NC-SA 2.0 | Dauch Alumni Center, north face on Wood St
+rise-brinkmann.jpg | https://brinkmannconstructors.com/wp-content/uploads/2025/04/Rise-on-Chauncey.jpg | Brinkmann Constructors (photo (c) SkyView Aerial Imaging) | needs-clearance | Rise on Chauncey from above State St
+rise-brinkmann1.jpg | https://brinkmannconstructors.com/wp-content/uploads/2025/04/Rise-on-Chauncey1.jpg | Brinkmann Constructors | needs-clearance | Rise on Chauncey
+rise-mksk.jpg | https://www.mkskstudios.com (project page Rise on Chauncey, squarespace image RiseonChauncey+01.JPG?format=1500w, WebP converted to JPG) | MKSK | needs-clearance | Rise podium deck, aerial
+verve-wdg.jpg | https://www.wdgarch.com/storage/upload/projects/cover/11215-13_LoRes.JPG | WDG Architecture | needs-clearance | Verve West Lafayette, Chauncey/Wood corner
+No usable photographs were found for hub West Lafayette or Campus Edge on Pierce.
+```
+
+### city-hall (2 files, 1 needs-clearance)
+
+```text
+morton-school-commons.jpg | https://commons.wikimedia.org/wiki/File:Morton_School,_West_Lafayette.jpg | Nyttend | public domain | south-west corner of Margerum City Hall (former Morton School)
+civic-aerial-esri.jpg | Esri World Imagery (https://services.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer, Esri, Maxar, Earthstar Geographics) | needs-clearance | made with reference/alt/tools/aerial.py, reference only
+```
+
 ### cordova (4 files, 4 needs-clearance)
 
 ```text
@@ -1116,6 +1147,44 @@ fl-000-15589975381.jpg	https://www.flickr.com/photos/127125088@N05/15589975381/	
 fl-001-8683960758.jpg	https://www.flickr.com/photos/40960234@N02/8683960758/	Purdue Admissions	all rights reserved (needs-clearance)	France A Cordova Recreational Sports Center (CoRec)
 fl-029-29756365323.jpg	https://www.flickr.com/photos/127125088@N05/29756365323/	aia.columbus	all rights reserved (needs-clearance)	Purdue University France A. Cordova Recreational Sports Center Expansion & Renovation
 fl-039-8738798330.jpg	https://www.flickr.com/photos/75594234@N08/8738798330/	PurdueRecWell	all rights reserved (needs-clearance)	CoRec-Spring 2013 40
+```
+
+### cov-chas (3 files, 2 needs-clearance)
+
+```text
+file	page URL	author	licence	note
+01-glass-end-long-face.jpg	https://ennead.com/work/purdue-university-chaney-hale-hall-of-science/ (image https://ennead.com/wp-content/uploads/2021/09/10814-03-1024x683.jpg)	Ennead Architects / Brad Feinknopf	needs-clearance	glazed arm end and long brick face, upturned roof with wood soffit
+02-entrance.jpg	https://ennead.com/work/purdue-university-chaney-hale-hall-of-science/	Ennead Architects / Brad Feinknopf	needs-clearance	entrance
+```
+
+### cov-crtn (2 files, 1 needs-clearance)
+
+```text
+file	page URL	author	licence	note
+01-north-entrance-ne.jpg	https://www.bsadesign.com/project/agricultural-and-research-facility/ (image https://www.bsadesign.com/wp-content/uploads/2022/12/03590116_00A_N58_large-scaled.jpg)	BSA LifeStructures	needs-clearance	north entrance frame from the NE at dusk: glass lantern, recessed glass bays, brick bar above
+```
+
+### cov-greek (3 files, 2 needs-clearance)
+
+```text
+file	page URL	author	licence	note
+01-pi-beta-phi-kit.jpg	https://www.flickr.com/photos/57744973@N00/3898299671	Kathy Nobles (Flickr)	needs-clearance (All Rights Reserved)	Pi Beta Phi house, red brick colonial with white columned portico: the frat-kit look (not one of the 12 kit lots)
+02-alpha-xi-delta-tudor.jpg	https://www.flickr.com/photos/99491151@N00/53920054044	courthouselover (Flickr)	needs-clearance (All Rights Reserved)	Alpha Xi Delta, Tudor brick with half-timbering: the style the kit does not model
+```
+
+### cov-haas (3 files, 1 needs-clearance)
+
+```text
+file	page URL	author	licence	note
+01-south-entrance-se.jpg	https://www.flickr.com/photos/8405842@N02/8640151405	jkozik (Flickr)	needs-clearance (All Rights Reserved)	south entrance end from the SE, limestone with brick strips, tile hip roof on bracketed eaves
+02-memorial-gym.jpg	https://www.flickr.com/photos/97578613@N08/13189493595	David Ellis (Flickr)	CC BY-NC-ND 2.0	long side, arched ground-floor windows
+```
+
+### cov-tel (2 files, 1 needs-clearance)
+
+```text
+file	page URL	author	licence	note
+01-east-face-drum.jpg	https://www.flickr.com/photos/46322885@N00/64978998	BoilerMap (Flickr)	needs-clearance (All Rights Reserved)	from the east: dark brick with diamond pattern, glazed NE drum and storefront entrance
 ```
 
 ### discovery (7 files, 6 needs-clearance)
@@ -1130,12 +1199,41 @@ fl-3412343650.jpg | https://www.flickr.com/photos/27216268@N03/3412343650 | theo
 (see also reference/alt/bindley/fl-8250654943.jpg: fountain with Bindley behind)
 ```
 
+### downtown (1 files, 1 needs-clearance)
+
+```text
+downtown-aerial-esri.jpg | Esri World Imagery (https://services.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer, Esri, Maxar, Earthstar Geographics) | needs-clearance | made with reference/alt/tools/aerial.py, reference only
+```
+
+### dp (12 files, 11 needs-clearance)
+
+```text
+Martin-C.-Jischke-Hall-of-Biomedical-Engineering.jpg	https://commons.wikimedia.org/wiki/File:Martin_C._Jischke_Hall_of_Biomedical_Engineering.jpg	Naanirok	CC BY-SA 4.0
+fl-39154626144.jpg	https://www.flickr.com/photos/97578613@N08/39154626144	David441491	CC BY-NC-ND 2.0 (needs-clearance)	Herrick Laboratories (1930s hall), front
+fl-24993635337.jpg	https://www.flickr.com/photos/97578613@N08/24993635337	David441491	CC BY-NC-ND 2.0 (needs-clearance)	Herrick Laboratories front: red shingle roof, dormers, cupola, canopy, letters
+fl-38965863855.jpg	https://www.flickr.com/photos/97578613@N08/38965863855	David441491	CC BY-NC-ND 2.0 (needs-clearance)	Herrick flat-roofed brick wing with post canopy
+fl-2605980637.jpg	https://www.flickr.com/photos/14643312@N02/2605980637	rexp2	all rights reserved (needs-clearance)	Herrick Laboratories late afternoon
+fl-6975285468.jpg	https://www.flickr.com/photos/c_harnish/6975285468	c.harnish	unknown (needs-clearance)	Hockmeyer Hall courtyard entrance
+fl-2359650144.jpg	https://www.flickr.com/photos/dcheath8/2359650144	dcheath8	unknown (needs-clearance)	Burton D. Morgan Center
+fl-2359646998.jpg	https://www.flickr.com/photos/dcheath8/2359646998	dcheath8	unknown (needs-clearance)	Mann Hall
+fl-7121389067.jpg	https://www.flickr.com/photos/c_harnish/7121389067	c.harnish	unknown (needs-clearance)	Mann Hall
+fl-6835722779.jpg	https://www.flickr.com/photos/vaxomatic/6835722779	vaxomatic	unknown (needs-clearance)	Morgan Center in the background
+fl-19017253059.jpg	https://www.flickr.com/photos/rickm2007/19017253059	RickM2007	all rights reserved (needs-clearance)	Purdue Fire Department
+fl-1425689906.jpg	https://www.flickr.com/photos/danonbike/1425689906	danonbike	all rights reserved (needs-clearance)	Purdue Fire Station
+```
+
 ### dsai (3 files, 1 needs-clearance)
 
 ```text
 ov-Purdue-s-Schleman-Hall-Green-Roof-North-Section-5254a8.jpg | https://commons.wikimedia.org/w/index.php?curid=82282350 | JMoga11 | by-sa 4.0 | Purdue's Schleman Hall Green Roof North Section | 4160x3120
 ov-Purdue-s-Schleman-Hall-Green-Roof-North-Section-2-17437e.jpg | https://commons.wikimedia.org/w/index.php?curid=82282351 | JMoga11 | by-sa 4.0 | Purdue's Schleman Hall Green Roof North Section 2 | 4160x3120
 msktd-dsai-exterior-v16.jpg | https://www.msktd.com/portfolio/purdue-university-hall-of-data-science-and-ai/ | MSKTD & Associates (architect photo) | all rights reserved, needs-clearance | DSAI SE entrance after renovation
+```
+
+### dudley (1 files, 1 needs-clearance)
+
+```text
+dudley-aerial-esri.jpg | Esri World Imagery (https://services.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer, Esri, Maxar, Earthstar Geographics) | needs-clearance | made with reference/alt/tools/aerial.py, reference only
 ```
 
 ### earhart (12 files, 11 needs-clearance)
@@ -1273,6 +1371,12 @@ yt-oObMxUOxhfo-ratio-portal2.jpg | https://www.youtube.com/watch?v=oObMxUOxhfo |
 yt-uYk-SKck2n0-timelapse1.jpg | https://www.youtube.com/watch?v=uYk-SKck2n0 | YouTube uploader ("Purdue First Street Towers Construction" time-lapse) | unknown (needs-clearance) | aerial time-lapse frame, towers in white wrap with crane; direction unverified
 yt-uYk-SKck2n0-timelapse2.jpg | https://www.youtube.com/watch?v=uYk-SKck2n0 | YouTube uploader | unknown (needs-clearance) | as above, later frame
 yt-uYk-SKck2n0-timelapse3.jpg | https://www.youtube.com/watch?v=uYk-SKck2n0 | YouTube uploader | unknown (needs-clearance) | as above, brick complete, gabled roofs in dark shingle
+```
+
+### fuse (1 files, 1 needs-clearance)
+
+```text
+fuse-aerial-esri.jpg | Esri World Imagery (https://services.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer, Esri, Maxar, Earthstar Geographics) | needs-clearance | made with reference/alt/tools/aerial.py, reference only
 ```
 
 ### grissom (14 files, 14 needs-clearance)
@@ -1779,6 +1883,18 @@ nelson-letters.jpg | https://ag.purdue.edu/department/foodsci/femi/_media/femi.p
 nelson-north-entry-flipped.jpg: horizontal mirror of nelson-north-entry.jpg made locally (the source frame is mirrored: readable lettering in nelson-sign/nelson-letters puts the large 2x2-window wing on the west); compare renders against this copy.
 ```
 
+### northapts (1 files, 1 needs-clearance)
+
+```text
+northapts-aerial-esri.jpg | Esri World Imagery (https://services.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer, Esri, Maxar, Earthstar Geographics) | needs-clearance | made with reference/alt/tools/aerial.py, reference only, x 355-685 z -130..110 at 3 px/m
+```
+
+### northrow (1 files, 1 needs-clearance)
+
+```text
+northrow-aerial-esri.jpg | Esri World Imagery (https://services.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer, Esri, Maxar, Earthstar Geographics) | needs-clearance | made with reference/alt/tools/aerial.py, reference only
+```
+
 ### owen (8 files, 8 needs-clearance)
 
 ```text
@@ -1959,6 +2075,13 @@ cb211-3.jpg | https://earchives.lib.purdue.edu/utils/ajaxhelper/?CISOROOT=pbuild
 08-construction-webcam-north.jpg | https://www.housing.purdue.edu/get-reconnected/2025/01/special-feature.html | https://www.housing.purdue.edu/images/get-reconnected/2025/01/webcam-embedded-in-article.png | Purdue University Residences | unknown [needs-clearance] | Construction webcam looking north: concrete cores and frame, Hillenbrand octagons/green roofs and towers behind (800x452)
 ```
 
+### st-thomas (2 files, 1 needs-clearance)
+
+```text
+st-toms-bell-tower-commons.jpg | https://commons.wikimedia.org/wiki/File:St._Tom%27s_Bell_Tower.jpg | Communications535 | CC BY-SA 4.0 | bell tower: brick, stone lattice window, tile pyramid, metal cross
+st-thomas-aerial-esri.jpg | Esri World Imagery (https://services.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer, Esri, Maxar, Earthstar Geographics) | needs-clearance | made with reference/alt/tools/aerial.py, reference only
+```
+
 ### stanley-coulter (9 files, 9 needs-clearance)
 
 ```text
@@ -1971,6 +2094,12 @@ w08.jpg	https://www.mensetmanus.net/inspiration/purdue-interaction-garden/bigima
 w09.jpg	https://www.mensetmanus.net/inspiration/purdue-interaction-garden/bigimages/sideright.jpg	https://www.mensetmanus.net/inspiration/purdue-interaction-garden/	unknown (needs-clearance)	600x479
 w10.jpg	https://mensetmanus.nfshost.com/inspiration/purdue-interaction-garden/bigimages/straightfront.jpg	https://mensetmanus.nfshost.com/inspiration/purdue-interaction-garden/	unknown (needs-clearance)	600x479
 w15.jpg	https://collections.lib.purdue.edu/timelines/storage/puhistorical/StanleyCoulterHall.jpg	https://collections.lib.purdue.edu/timelines/puhistorical	unknown (needs-clearance)	315x180
+```
+
+### statest (1 files, 1 needs-clearance)
+
+```text
+statest-aerial-esri.jpg | Esri World Imagery (https://services.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer, Esri, Maxar, Earthstar Geographics) | needs-clearance | made with reference/alt/tools/aerial.py, reference only
 ```
 
 ### stewart (14 files, 13 needs-clearance)
@@ -2189,6 +2318,13 @@ probably-vawter-NW-wing-and-dining-service-block.jpg | https://www.purdueexponen
 windsor-dining-court-roof-parapet-night.jpg | https://www.purdueexponent.org/campus/exponent-unsolved-windsor-edition-dining-court-light/image_5c771cdc-954e-11ee-a16a-276e09440475.html | Ella Moss (Purdue Exponent) | unknown, (c) Purdue Exponent (needs-clearance) | Night: Windsor Dining Court roof edge, brick parapet with limestone coping and a brick pier, hall wall gables with casements behind. Shows the dining court is a flat-roofed brick block below the hall eaves.
 windsor-dining-court-foundation-2004.jpg | https://www.purdueexponent.org/campus/residence-halls-receive-face-lift-during-summer/image_3e9cf27b-5e24-505c-98c2-96aa35ecbbfa.html | Molly McClure (Purdue Exponent) | unknown, (c) Purdue Exponent (needs-clearance) | 2004 construction: concrete basement walls of the new Windsor Dining Court in front of a hall wing (low-res, 22 KB).
 windsor-from-tennis-courts.jpg | https://www.purdueexponent.org/campus/tennis-courts-remain-unused-for-better/image_880105c8-e790-11e3-8dbb-0017a43b2370.html | Emily Sterneman (Purdue Exponent) | unknown, (c) Purdue Exponent (needs-clearance) | Disused tennis courts "between Brown Apartments and Windsor Hall"; Brown Apts at left, a Windsor gable end and wings in the distance. Low-res.
+```
+
+### wl-library (2 files, 0 needs-clearance)
+
+```text
+wl-library-commons.jpg | https://commons.wikimedia.org/wiki/File:West_Lafayette_Public_Library.jpg | Moon motif | CC BY-SA 3.0 | south (Columbia St) face: brick piers, glass bays with sunshades, curved-top glass entry
+wl-library-aerial-commons.jpg | https://commons.wikimedia.org/wiki/File:West_Lafayette,_Indiana_Public_Library_and_urban_spread.jpg | Qsthomson | CC BY-SA 3.0 | aerial, flat white roof
 ```
 
 ### young-hall (26 files, 26 needs-clearance)

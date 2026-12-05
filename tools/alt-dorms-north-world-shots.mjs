@@ -38,6 +38,6 @@ await withPage([], { uncapped: false }, async ({ send, ev, logs }) => {
     console.log(name, cam, 'fps', fps.toFixed(1), st);
   }
   // hotspot stats (tris near / far) for the team's modules, as reported by each module's build()
-  console.log('hotstats', await ev(`JSON.stringify(((window.__hifi && window.__hifi.hot && window.__hifi.hot.list) || []).filter((l) => /union|hilltop|hawkins|wiley|owen|cary|ford|tark|windsor|village/.test(l.name)).map((l) => [l.name, l.stats && Object.fromEntries(Object.entries(l.stats).filter(([k, v]) => typeof v === 'number'))]))`));
+  console.log('hotstats', await ev(`JSON.stringify(((window.__hifi && window.__hifi.hot && window.__hifi.hot.list) || []).filter((l) => /union|hilltop|hawkins|wiley|owen|cary|ford|tark|windsor|village|dn-cover/.test(l.name)).map((l) => [l.name, l.stats && Object.fromEntries(Object.entries(l.stats).filter(([k, v]) => typeof v === 'number'))]))`));
   console.log('logs', JSON.stringify(logs.slice(0, 10)));
 });

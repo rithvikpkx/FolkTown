@@ -246,3 +246,85 @@ The scene in the team's shots ran at 60 fps, with 320 to 920 draw calls and 1.4 
 5. A second eye-level Hilltop photo, to check the 1957 and 1969 types.
 6. A free low-poly car GLB, if one can be fetched legitimately; it would replace most of Hilltop's 74.8k prop tris.
 
+
+## Coverage (generic massing → cover kit)
+
+The coverage list in `docs/alt/coverage.md` is built with a shared spec-driven kit: `hotspots/lib/alt-dorms-north-cover.js` (`coverModule`) with polys and heights in `hotspots/data/alt-dorms-north-cover.json`. Each area module lists buildings as specs; parts take a rect or a ring, a roof kind (flat, hip, gable, saw), wall and roof materials, a window rhythm, entries, and optional `lower` (a base-material split), `extra` meshes and `extraSolid` boxes. Solids replace the OSM massing on the same polys.
+
+How to add a building: copy its poly from the data JSON (the key is the OSM way id), take the height from the collider topY, then add a spec to the nearest `dn-cover-*.js` module. Frat houses and small houses should start from the exported `FRAT` spec, which gives brick, a hip roof, a white portico and an entry facing the street (`dir: 'road'`).
+
+### Batch 1
+
+| Building | OSM | Module | Notes |
+|---|---|---|---|
+| Dudley Hall | way/1383852533 | dn-cover-gateway | 4-floor main block, curtain on S, saw-tooth glass arcade, mech penthouse |
+| Bailey Hall | way/332361174 | dn-cover-gateway | hip metal main, flat E wing, S entry bump |
+| WL Public Library | way/71497515 | dn-cover-civic | pier bays, curved glass entry, teal strips |
+| Margerum City Hall | way/159752237 | dn-cover-civic | brown brick, grouped windows, quoins, stepped pavilion parapets |
+| St Thomas Aquinas | way/117396617 | dn-cover-stthomas | nave, narthex, chancel, wings, bell tower (extra solid) |
+| FUSE | way/256639574 | dn-cover-fuse | 5 floors, red brick with grey panel bumps, shopfront ground floor on W |
+
+Gaps: the FUSE courtyards, the Library pier caps and the Dudley sunshades are not modelled. Bailey, Dudley and FUSE have only aerial references (Esri), and Commons has no photos of them.
+
+### Batch 2
+
+| Building | OSM | Module | Notes |
+|---|---|---|---|
+| Hi Vine | way/860826644 | dn-cover-statest | 5 storeys; light panels with brick on the short jogs and a brick base; shops on the S and W faces |
+| Granite Student Living | way/301838019 | dn-cover-statest | 5 storeys of tan siding on a 2-storey brick base, grey hip roof |
+| Kappa Sigma | way/671108496 | dn-cover-statest | `FRAT`, two hipped wings, portico facing the street |
+| Delta Tau Delta | way/860901808 | dn-cover-northrow | Tudor: brick ground storey, stucco with half-timbering above (`timber: true`), three steep gables |
+| Our Saviour Lutheran | way/860901797 | dn-cover-northrow | steep gable nave, flat S wing, angled NW narthex, steel cross |
+
+All five have aerial references only. The stray line in the first cv-library shot was not from the cover kit. The camera stood inside a context-massing building at x 547–593, z 281–295, and what showed was the edge of its roof. The library pose has since been moved into the street.
+
+### Batch 3 (`dn-cover-downtown`, West Lafayette village)
+
+Seventeen footprints around State Street between the Vine Street block and the east apartments. Three helper specs in the module cover them:
+
+- `RET(wall, on)`: two- to four-storey brick retail with a cornice, stone lintels and a shopfront on the street face. Used for 116427224, 116427226, 116427249, 71497514, 116427239 (hipped shingle roof), Von's 116427236 (shops on the N face) and 301838021 (one storey, shop on the W face).
+- `MID(wall, on)`: mid-rise mixed use, a brick shop base with panel or brick floors above and a flat coping. Used for 302408404 (shops W), 860916350 (shops S), 955677965 and 860910546 (brick, no base split).
+- `HOUSE(wall)`: a gabled shingle-roof apartment house with its entry facing the road. Used for 301838016, 71497505, 71497489 (brick base, grey siding), 955889856, 955889857 (blue siding on brick) and 764679346.
+
+Kit changes:
+
+- `clusterR` on `coverModule` (default 110) sets the radius for grouping buildings into one far-LOD cluster. Downtown uses 170, which cut it to 73 draws near and 22 far.
+- `sidingTan` is warmer (0xe2ccb2) so it no longer reads olive in shade.
+
+References are aerial only (`reference/alt/downtown`, Esri, about 100 m crops in the side-by-sides). None of these buildings has a free photo, so the walls are generic choices that match the roof colour and type in the aerial.
+
+Shots: cv-statest, cv-vons, cv-midrise, cv-sidest, cv-eastapts, cv-downtown-air. Hotstats: 119213 tris, 627 far, 73 draws, 22 far.
+
+#### Downtown hardscape (batch 4)
+
+The coordinator noticed that downtown State Street read as lawn: grass strips in front of the shops, wooden post-and-rail fences along the curb, and grassed lots. The fences were OSM barriers. They come from `land.json` and are drawn by `env/ctx-landscape.js` (world's layer), not by the cover kit. That layer skips anything inside a module's clear polygons, so the fix sits entirely in the kit:
+
+- `tools/alt-dorms-north-pave.py` writes `hotspots/data/alt-dorms-north-pave.json` from the zone roads, the colliders and the cover data. The script works on a 1.5 m grid.
+  - A cell is paved when its nearest cover building belongs to the module and lies within that spec's `paveD`. Retail and mid-rise blocks get 40 m. House specs get 0, so their lawns stay.
+  - Paved cells stay clear of every carriageway (OSM width / 2 + 0.35 m) and outside every footprint.
+  - Cells within 3.6 m of a road edge or 3 m of a building face are concrete. The rest are asphalt.
+  - Cells are merged into rectangles (755 for downtown).
+  - The script also places lamps every 26 m and street trees every 13 m along the non-service roads inside the paving. It is needed because the roads layer drops its own furniture inside clear polygons.
+  - It also writes thin clear-only strips around the OSM fences at the curb (31 for downtown). Those fences sit on the road edge, outside the paved cells.
+- `coverModule({ pave: true })` reads that file. It drapes the rectangles (concrete / asphalt), adds them to `clear` and `noGrass`, adds the fence strips to `clear`, and draws the lamps and trees.
+- To regenerate after changing a module's buildings, run `python3 tools/alt-dorms-north-pave.py`. The module list and `paveD` table are at the top of the script.
+- The drape uses 3.5 m cells. At 1.5 m the paving alone cost about 150k tris. Downtown hotstats with paving, lamps and trees: 149131 tris (29918 of them paving and props), 627 far, 77 draws, 22 far. Re-shot pair: cv-statest.
+
+### Batch 4 (`dn-cover-northapts`, between Northwestern Ave and Vine St)
+
+| Building | OSM | Spec | Notes |
+|---|---|---|---|
+| Houses on an L lot | way/860901807 | HOUSE, 2 rects | grey siding and red brick gables |
+| One-storey house | way/860901804 | HOUSE, 2 rects | brown brick, 1 floor, low gable |
+| U-plan apartments | way/970736949 | APT | brown brick with tan panel bays, flat roof (white in the aerial), S entry |
+| Apartments | way/860901802 | APT | red brick, white sash, flat |
+| Hall | way/860901801 | hip, clay tile | tan brick, stone surround entry facing Fowler |
+| Two-storey block | way/860901803 | APT, 2 floors | brick with grey siding jogs. The aerial is newer than the OSM / lidar and shows a large new block here. The footprint and height follow the collider. |
+| Apartments | way/860903232 | APT | grey panels over a brown brick base, rotated plan |
+| Two-storey block | way/970736973 | APT, 2 floors | tan brick |
+| Chevron house block | way/860826641 | HOUSE, hipish roof | tan siding over brick, next to Bailey Hall |
+| Brick house | way/860910542 | `FRAT` | brown brick, hip roof, portico facing the street |
+
+Reference: `reference/alt/northapts` (Esri aerial, x 355–685, z −130..110, 3 px/m). Shots with pairs: cv-fowlerw, cv-fowlermid, cv-fowlere, cv-vinest and cv-diag. I also took in-game poses without pairs (dn-cv-fowlers, dn-cv-chevron, dn-cv-hivines and dn-cv-northapts-air in the poses file) to stay at six pairs per round. Hotstats: 42428 tris, 311 far, 62 draws, 19 far.
+
+With batch 4, every footprint in the dorms-north section of `docs/alt/coverage.md` with z > −140 is covered. The section's z < −140 entries moved to academic-eng.

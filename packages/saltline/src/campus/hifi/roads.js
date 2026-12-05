@@ -17,7 +17,8 @@ import { BufferGeometry, Color, Float32BufferAttribute, Group, Mesh, MeshBasicMa
 
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 
-import { emit, mastBladeX, protoFor } from './roadfurn.js';
+import { emit, mastBladeX, poolSpot, protoFor } from './roadfurn.js';
+import { lampMaterial, poolGeometry, poolMaterial, registerPool } from './night.js';
 import { buildSignFaces, signName } from './signs.js';
 
 const TILE = 128;
@@ -79,7 +80,10 @@ function makeMaterials(base) {
     color: 0xb8b8b8, roughness: 1, metalness: 0, vertexColors: true, polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -2,
   });
   asphalt.normalScale.set(0.6, 0.6);
-  asphalt.color.setScalar(1.3); // linear, above 1: the asphalt map is dark; this matches the ground's far road paint (no seam at NEAR)
+  // linear: a neutral to slightly warm mid-grey (the sky light reads blue on a neutral grey); ground.js scales its far road paint
+  // by this / 1.3 (the ground's shadow fill lifts it), so there is no seam at NEAR. Roughness ~0.9 over the map: no sun sheen
+  asphalt.color.setRGB(0.93, 0.905, 0.86);
+  asphalt.roughness = 1.75; // x asphalt-r.jpg (mean 0.52)
   const concrete = new MeshStandardMaterial({
     map: loadTex(base + 'concrete-c.jpg', true), normalMap: loadTex(base + 'concrete-n.jpg'), roughnessMap: loadTex(base + 'concrete-r.jpg'),
     color: 0xd8d4cc, roughness: 1, metalness: 0, vertexColors: true, polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -2,
@@ -92,7 +96,7 @@ function makeMaterials(base) {
       if (vJoint >= 0.0) { float f = (0.5 - abs(fract(vJoint / 1.5) - 0.5)) * 1.5; float w = fwidth(vJoint); diffuseColor.rgb *= mix(0.62, 1.0, smoothstep(0.012, 0.012 + w * 1.5, f)); }`);
   };
   concrete.customProgramCacheKey = () => 'hifi_roads_concrete';
-  const paint = new MeshStandardMaterial({ vertexColors: true, roughness: 0.62, metalness: 0, polygonOffset: true, polygonOffsetFactor: -3, polygonOffsetUnits: -6 });
+  const paint = new MeshStandardMaterial({ vertexColors: true, roughness: 0.8, metalness: 0, polygonOffset: true, polygonOffsetFactor: -3, polygonOffsetUnits: -6 });
   // worn paint: break up lines with world noise
   paint.onBeforeCompile = (s) => {
     s.vertexShader = 'varying vec3 vWp;\n' + s.vertexShader.replace('#include <worldpos_vertex>', '#include <worldpos_vertex>\nvWp = (modelMatrix * vec4(transformed, 1.0)).xyz;');
@@ -103,7 +107,7 @@ function makeMaterials(base) {
   const deck = new MeshStandardMaterial({ map: concrete.map, color: 0xc4c0b8, roughness: 0.9, metalness: 0 });
   const furn = new MeshStandardMaterial({ vertexColors: true, roughness: 0.5, metalness: 0.35 });
   const glow = new MeshBasicMaterial({ vertexColors: true });
-  return { asphalt, concrete, paint, deck, furn, glow };
+  return { asphalt, concrete, paint, deck, furn, glow, lamp: lampMaterial(true), pool: poolMaterial() };
 }
 
 // ---------- preprocessing ----------
@@ -160,7 +164,7 @@ function prepRoads(zone, covers) {
       let tx = b[0] - a[0], tz = b[1] - a[1]; const tl = Math.hypot(tx, tz) || 1; tx /= tl; tz /= tl;
       let jd = 1e9, jR = 0;
       for (const j of js) { const dd = Math.abs(s[i] - j.s) - j.R; if (dd < jd) { jd = dd; jR = j.R; } }
-      return { x: d[0], z: d[1], s: s[i], tx, tz, nx: -tz, nz: tx, jd, jR, k: smooth(0, 6, jd), cov: covers(d[0], d[1]) };
+      return { x: d[0], z: d[1], s: s[i], tx, tz, nx: -tz, nz: tx, jd, jR, k: smooth(0, 6, jd), cov: covers(d[0], d[1], r) };
     });
     if (r.bridge) {
       const h0 = 0, y0 = zoneTerrain.heightAt(r.d[0].x, r.d[0].z), y1 = zoneTerrain.heightAt(r.d[r.d.length - 1].x, r.d[r.d.length - 1].z);
@@ -188,11 +192,15 @@ function roadGrid(roads) {
 }
 
 // ---------- main ----------
-export function buildRoads(G, zone, { terrain, covers = () => false, base } = {}) {
+export function buildRoads(G, zone, { terrain, covers = () => false, roadCovers = covers, base } = {}) {
   zoneTerrain = terrain;
   const T0 = performance.now();
   const out = new Group(); out.name = 'hifi_roads';
-  const { roads, junctions } = prepRoads(zone, covers);
+  // carriageways use the tight solid test (hotspotCovers tight); service drives keep the padded box (module sites draw their own)
+  const rc = (x, z, r) => (r && r.hw === 'service' ? covers : roadCovers)(x, z);
+  const { roads, junctions } = prepRoads(zone, rc);
+  // road samples the tight test hands back to the world (inside a hotspot solid's box, clear of its polygon)
+  const uncov = []; if (roadCovers !== covers) for (const r of roads) { let n = 0; for (const q of r.d) if (!q.cov && covers(q.x, q.z)) n++; if (n) { const u = r.d.filter((q) => !q.cov && covers(q.x, q.z)); uncov.push([r.hw, r.p.name || '', n, Math.round(u.reduce((s, q) => s + q.x, 0) / n), Math.round(u.reduce((s, q) => s + q.z, 0) / n)]); } }
   const near = roadGrid(roads);
   const M = makeMaterials(base);
   const hy = (x, z) => terrain.heightAt(x, z);
@@ -237,6 +245,7 @@ export function buildRoads(G, zone, { terrain, covers = () => false, base } = {}
   }
   // crosswalks: OSM footway=crossing ways (style from the crossing node on them), then lone crossing nodes
   const xnodes = (zone.street || []).filter((s) => s.k === 'crossing');
+  const xc = (x, z) => { const nr = near(x, z); return (nr && nr.d < nr.r.W + 1 && nr.r.hw !== 'service' ? roadCovers : covers)(x, z); }; // crossings over streets: tight
   const xnGrid = new Map(); for (const s of xnodes) { const k = Math.floor(s.x / 8) * 8192 + Math.floor(s.z / 8); (xnGrid.get(k) || xnGrid.set(k, []).get(k)).push(s); }
   const xnNear = (x, z, R) => { let b = null, bd = R; const cx = Math.floor(x / 8), cz = Math.floor(z / 8); for (let i = -1; i <= 1; i++) for (let j = -1; j <= 1; j++) for (const s of xnGrid.get((cx + i) * 8192 + cz + j) || []) { const d = Math.hypot(s.x - x, s.z - z); if (d < bd) { bd = d; b = s; } } return b; };
   const styleOf = (s) => { const m = s && (s.markings || s.crossing); if (!s) return 'zebra'; if (m === 'no' || m === 'unmarked' || s.crossing === 'unmarked') return null; if (m === 'lines' || m === 'dashes') return 'lines'; if (m === 'ladder' || m === 'ladder:skewed') return 'ladder'; return 'zebra'; };
@@ -249,12 +258,12 @@ export function buildRoads(G, zone, { terrain, covers = () => false, base } = {}
     const st = styleOf(xn); if (!st) continue;
     for (let i = 0; i + 1 < p.points.length; i++) {
       const [ax, az] = p.points[i], [bx, bz] = p.points[i + 1];
-      if (covers((ax + bx) / 2, (az + bz) / 2)) continue;
+      if (xc((ax + bx) / 2, (az + bz) / 2)) continue;
       T((ax + bx) / 2, (az + bz) / 2).xw.push({ ax, az, bx, bz, st, w: Math.max(3, Math.min(4, (p.width || 3))) });
     }
   }
   for (const s of xnodes) {
-    if (usedX.has(s) || covers(s.x, s.z)) continue;
+    if (usedX.has(s) || xc(s.x, s.z)) continue;
     const st = styleOf(s); if (!st) continue;
     const r = near(s.x, s.z); if (!r || r.d > 4 || r.r.hw === 'service') continue;
     const q = r.r.d[r.i], W = r.r.W;
@@ -290,7 +299,7 @@ export function buildRoads(G, zone, { terrain, covers = () => false, base } = {}
     if (best && best.d < 25) { addBar(best.a.r, best.a.j, best.a.dir); stopAt.push(best.a); }
   }
 
-  for (const n of junctions) if (!covers(n.x, n.z)) T(n.x, n.z).jx.push(n);
+  for (const n of junctions) if (!(n.refs.every((q) => roads[q.ri].hw === 'service') ? covers : roadCovers)(n.x, n.z)) T(n.x, n.z).jx.push(n);
 
   // turn arrows: OSM turn:lanes on oneway approaches, one glyph per lane (left to right), heads ~5 m short of the
   // junction radius (behind any stop bar) and a second set 30 m upstream on long approaches
@@ -407,6 +416,8 @@ export function buildRoads(G, zone, { terrain, covers = () => false, base } = {}
   }
 
   // ---------- tile builder ----------
+  // a curb side whose back (0.4 m outside the edge) lies on another road's carriageway, at either end of the piece
+  function onOther(r, a, b, sd) { return [a, b].some((q) => { const o = sd * (r.W + 0.4), nr = near(q.x + q.nx * o, q.z + q.nz * o); return nr && nr.r !== r && nr.d < nr.r.W - 0.3; }); }
   const WOFF = 0.012;
   function buildTile(t) {
     const A = new Buf(true), C = new Buf(true, true), P = new Buf(true), D = new Buf();
@@ -424,6 +435,7 @@ export function buildRoads(G, zone, { terrain, covers = () => false, base } = {}
       if (r.bridge) { bridgeSeg(D, C, r, a, b); continue; }
       if (!r.curb || a.jd < 0.5 || b.jd < 0.5) continue;
       for (const sd of [-1, 1]) {
+        if (onOther(r, a, b, sd)) continue; // this side runs over another road's asphalt (diverging one-way pairs, splitters)
         // gutter pan (Wa..W), curb face, curb top (W..W+0.16), back face down into the ground
         const prof = [[Wa, 0, 0], [r.W, -0.025, 0], [r.W, 0.13, 1], [r.W + 0.16, 0.15, 0], [r.W + 0.18, -0.12, 2]];
         const pt = (q, o, dy) => { const x = q.x + q.nx * o * sd, z = q.z + q.nz * o * sd; return [x, hy(x, z) + LIFT + dy, z]; };
@@ -461,14 +473,17 @@ export function buildRoads(G, zone, { terrain, covers = () => false, base } = {}
       const p = (o, l) => { const x = q.x + q.nx * o + q.tx * l, z = q.z + q.nz * o + q.tz * l; return [x, surf(r, q, x, z, o) + WOFF, z]; };
       quadP(P, p(o0, -w), p(o1, -w), p(o1, w), p(o0, w), WHITE);
     }
-    const F = new Buf(true), L = new Buf(true);
-    for (const f of t.furn) emit(F, L, protoFor(f), f.x, f.y, f.z, f.dx, f.dz);
+    const F = new Buf(true), L = new Buf(true), Lm = new Buf(true), spots = [];
+    for (const f of t.furn) { emit(F, L, protoFor(f), f.x, f.y, f.z, f.dx, f.dz, Lm); const sp = poolSpot(f); if (sp) spots.push(sp); }
     const g = new Group(); g.name = 'roads_tile';
-    for (const [buf, mat, name] of [[A, M.asphalt, 'asphalt'], [C, M.concrete, 'concrete'], [P, M.paint, 'markings'], [D, M.deck, 'deck'], [F, M.furn, 'furn'], [L, M.glow, 'glow']]) {
+    for (const [buf, mat, name] of [[A, M.asphalt, 'asphalt'], [C, M.concrete, 'concrete'], [P, M.paint, 'markings'], [D, M.deck, 'deck'], [F, M.furn, 'furn'], [L, M.glow, 'glow'], [Lm, M.lamp, 'lamp']]) {
       const geo = buf.geo(); if (!geo) continue;
       const m = new Mesh(geo, mat); m.name = 'roads_' + name; m.receiveShadow = true; m.castShadow = name === 'deck' || name === 'furn'; m.matrixAutoUpdate = false;
       g.add(m); g.tris = (g.tris || 0) + buf.p.length / 9;
     }
+    // night light pools under the lamps (night.js: drawn only while the lamps are on)
+    const pg = poolGeometry(spots, hy);
+    if (pg) { const m = new Mesh(pg, M.pool); m.name = 'roads_pools'; m.renderOrder = 3; m.matrixAutoUpdate = false; g.add(m); }
     stats.tris += g.tris || 0;
     return g;
   }
@@ -640,6 +655,7 @@ export function buildRoads(G, zone, { terrain, covers = () => false, base } = {}
         const p0 = curve[i], p1 = curve[i + 1], L = Math.hypot(p1[0] - p0[0], p1[1] - p0[1]) || 1;
         let ox = (p1[1] - p0[1]) / L, oz = -(p1[0] - p0[0]) / L; // outward = away from the centre
         if ((p0[0] - n.x) * ox + (p0[1] - n.z) * oz < 0) { ox = -ox; oz = -oz; }
+        { const nr = near((p0[0] + p1[0]) / 2 + ox * 0.4, (p0[1] + p1[1]) / 2 + oz * 0.4); if (nr && nr.d < nr.r.W - 0.3) continue; } // return over another road: no curb
         const prof = [[-0.45, 0, 0], [0, -0.025, 0], [0, 0.13, 1], [0.16, 0.15, 0], [0.18, -0.12, 2]];
         const pt = (p, o, dy) => { const x = p[0] + ox * o, z = p[1] + oz * o; return [x, hy(x, z) + LIFT + dy, z]; };
         for (let m = 0; m + 1 < prof.length; m++) {
@@ -756,6 +772,7 @@ export function buildRoads(G, zone, { terrain, covers = () => false, base } = {}
     for (const [name, e, geo] of made) {
       geo.computeBoundingSphere();
       const m = new Mesh(geo, e.mat); m.name = name; m.receiveShadow = true; m.castShadow = e.cast; m.matrixAutoUpdate = false;
+      if (name === 'roads_pools') { registerPool(geo); m.renderOrder = 3; m.receiveShadow = false; }
       g.add(m); g.tris += geo.attributes.position.count / 3;
     }
     const keep = new Set(made.map((x) => x[2]));
@@ -795,7 +812,7 @@ export function buildRoads(G, zone, { terrain, covers = () => false, base } = {}
   }
   const faces = buildSignFaces(signs); // lettering for every sign on the map: one mesh, one draw
   if (faces) { faces.updateMatrixWorld(true); out.add(faces); stats.signNames = faces.userData.names; }
-  out.update = update; out.stats = stats; out.near = near;
+  out.update = update; out.stats = stats; out.near = near; out.uncov = uncov; stats.uncovered = uncov.reduce((s, u) => s + u[2], 0);
   stats.prepMs = Math.round(performance.now() - T0);
   return out;
 }

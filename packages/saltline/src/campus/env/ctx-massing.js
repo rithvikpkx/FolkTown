@@ -23,8 +23,18 @@ function hashStr(s) { let h = 2166136261; for (let i = 0; i < s.length; i++) { h
 function rng(seed) { let s = seed >>> 0 || 1; return () => { s ^= s << 13; s >>>= 0; s ^= s >>> 17; s ^= s << 5; s >>>= 0; return s / 4294967296; }; }
 const pickOf = (r, arr) => arr[Math.floor(r() * arr.length) % arr.length];
 const clamp = (x, a, b) => Math.max(a, Math.min(b, x));
-const srgb = (hex) => { const c = new Color(hex); return [Math.round(c.r * 255), Math.round(c.g * 255), Math.round(c.b * 255)]; }; // Color() stores linear; ctx tints are sRGB bytes
+// Color() stores linear (ColorManagement); ctx tints are sRGB bytes (the shader linearises them), so read back the sRGB hex.
+// (Was c.r * 255: linear bytes linearised again in the shader, which crushed every generic wall and roof to near black.)
+const srgb = (hex) => { const h = new Color(hex).getHex(); return [(h >> 16) & 255, (h >> 8) & 255, h & 255]; };
 const rgbHex = (hex) => { const n = parseInt(hex.slice(1), 16); return [(n >> 16) & 255, (n >> 8) & 255, n & 255]; };
+/** OSM colour tag -> '#rrggbb' or null (CSS names, with or without '_'; three's Color would warn and give white for unknown names) */
+const colourTag = (s) => {
+  if (!s) return null;
+  const k = String(s).trim().toLowerCase().replace(/[_\s-]/g, '');
+  if (/^#[0-9a-f]{6}$/.test(k)) return k;
+  if (/^#[0-9a-f]{3}$/.test(k)) return '#' + k[1] + k[1] + k[2] + k[2] + k[3] + k[3];
+  return k in Color.NAMES ? '#' + Color.NAMES[k].toString(16).padStart(6, '0') : null;
+};
 
 function ringOf(poly) { // flat [x,z,...] or [[x,z]...] -> CCW (positive shoelace) [[x,z]...] without repeats
   const r = [];
@@ -89,7 +99,7 @@ const BRICK_HOUSE = ['#8e4f3c', '#7f4a3e', '#9a604a', '#76574a', '#9a7a64', '#a8
 const SIDING = ['#e8e4d8', '#d9d2bf', '#c9cfd2', '#b8c4c8', '#d6c9a8', '#a9b4a0', '#8f9aa3', '#efe9dc', '#c4b49a', '#7d8b8f', '#9a8a78', '#e0d6c0', '#b9a58a', '#6f7f86', '#a7adb0', '#cbbf9f'];
 const PRECAST = ['#cdc6b6', '#bfb8a8', '#d8d2c4', '#c4bdad'];
 const LIMESTONE = ['#d8ccb0', '#cfc3a5', '#ddd3bb'];
-const SHINGLE = ['#3d3a38', '#4a4440', '#2e3236', '#5a4a3e', '#55524e', '#3a3f44', '#6b5a4a', '#5c5f61', '#463c36'];
+const SHINGLE = ['#4f4c49', '#5a544f', '#444a4f', '#675748', '#64615c', '#4a5056', '#76665a', '#686b6d', '#574d46'];
 const MEMBRANE = ['#8f8b85', '#a19d96', '#7d7a76', '#b5b2aa', '#9a958c'];
 const BARN = ['#8a2f22', '#9a3a2a', '#7c2a20', '#d8d4cc', '#b0aca2'];
 const METAL_ROOF = ['#6d7276', '#8a8f92', '#5a5f5c', '#7a3b2e', '#3f4a52'];
@@ -125,7 +135,7 @@ function design(f, c, tags, ctx) {
   const rj = ROOFS.buildings[f.id], own = BSTY.buildings?.[f.id], photo = ctx.photos?.[f.id];
   const D = { type, area, name, seed: r() };
   // ---- facade program + wall material
-  let prog, wall = LY.brickA, tint, trim = LY.limestone, glass = 0;
+  let prog, wall = LY.brickA, tint, trim = LY.limestone, glass = 0, upper = null;
   const brick = () => { wall = r() < 0.55 ? LY.brickA : LY.brickB; tint = pickOf(r, BRICK); };
   switch (type) {
     case 'academic': {
@@ -133,6 +143,7 @@ function design(f, c, tags, ctx) {
       prog = k < 0.42 ? 'collegiate' : k < 0.72 ? 'punched' : k < 0.92 ? 'ribbon' : 'curtain';
       if (prog === 'ribbon' && r() < 0.45) { wall = LY.precast; tint = pickOf(r, PRECAST); } else brick();
       if (prog === 'curtain') { wall = LY.precast; tint = pickOf(r, PRECAST); glass = 1 + Math.floor(r() * 2); }
+      D.k = k;
       break;
     }
     case 'residence': prog = 'residence'; brick(); break;
@@ -148,6 +159,33 @@ function design(f, c, tags, ctx) {
     case 'hangar': prog = 'plain'; wall = LY.metal; tint = pickOf(r, ['#c9ccce', '#b4b8ba', '#dad8d0']); trim = LY.precast; break;
     default: prog = 'plain'; wall = LY.siding; tint = pickOf(r, SIDING); trim = LY.precast;
   }
+  // world (round 4) material rules, on their own rng so the picks above (and so the roof pitch, eave and collider top drawn
+  // from r() below) stay exactly as before:
+  //   university / college / school: Purdue brick (12 % limestone), no precast or curtain wall unless tagged
+  //   apartments: mixed cladding, 60 % of the brick ones get siding/fibre-cement panels above the ground floor
+  //   houses: siding on 80 % (was 68 %)
+  const rt = rng(hashStr(f.id) ^ 0x2545f491);
+  const uni = /^(university|college|school)$/.test(tags.b || tags.building || '') || /purdue/i.test(tags.operator || '');
+  if (type === 'academic' && uni) {
+    prog = D.k < 0.5 ? 'collegiate' : D.k < 0.85 ? 'punched' : 'ribbon'; glass = 0;
+    if (rt() < 0.12) { wall = LY.limestone; tint = pickOf(rt, LIMESTONE); } else if (wall !== LY.brickA && wall !== LY.brickB) { wall = rt() < 0.55 ? LY.brickA : LY.brickB; tint = pickOf(rt, BRICK); }
+  }
+  if (type === 'apartments' && prog === 'residence' && rt() < 0.6) upper = { layer: LY.siding, tint: pickOf(rt, SIDING) };
+  if (type === 'house' && prog === 'house' && rt() < 0.375) { prog = 'siding'; wall = LY.siding; tint = pickOf(rt, SIDING); }
+  delete D.k;
+  // OSM building:material / building:colour first
+  const mat = String(tags.m || tags['building:material'] || '').toLowerCase();
+  if (mat) {
+    const isBrick = wall === LY.brickA || wall === LY.brickB;
+    if (/brick/.test(mat)) { if (!isBrick) { wall = rt() < 0.55 ? LY.brickA : LY.brickB; tint = pickOf(rt, type === 'house' || type === 'apartments' ? BRICK_HOUSE : BRICK); } upper = null; if (prog === 'siding') prog = type === 'house' ? 'house' : 'residence'; }
+    else if (/stone/.test(mat)) { wall = LY.limestone; tint = pickOf(rt, LIMESTONE); upper = null; }
+    else if (/concrete|cement|plaster|stucco/.test(mat)) { wall = LY.precast; tint = pickOf(rt, PRECAST); upper = null; }
+    else if (/glass/.test(mat)) { wall = LY.precast; tint = pickOf(rt, PRECAST); glass = Math.max(glass, 2); if (type === 'academic' || type === 'retail') prog = 'curtain'; upper = null; }
+    else if (/wood|timber|vinyl|siding|clapboard/.test(mat)) { wall = LY.siding; tint = pickOf(rt, SIDING); upper = null; }
+    else if (/metal|steel|alumin/.test(mat)) { wall = LY.metal; tint = pickOf(rt, ['#c9ccce', '#b4b8ba', '#9aa0a4']); upper = null; }
+  }
+  const bcol = colourTag(tags.bc || tags['building:colour']);
+  if (bcol) tint = bcol;
   if (own?.wall?.color && own.wall.mat !== 'glass') tint = own.wall.color; // building-styles.json override (rarely set)
   if (photo?.color && (type === 'academic' || type === 'residence' || type === 'retail' || type === 'utility')) { // measured street-photo colour of this building
     const pc = new Color(photo.color), hsl = {}; pc.getHSL(hsl);
@@ -155,6 +193,7 @@ function design(f, c, tags, ctx) {
   }
   D.P = { ...PROG[prog] };
   D.prog = prog; D.wall = wall; D.trim = trim; D.glass = glass; D.tint = srgb(tint);
+  D.upper = upper && { layer: upper.layer, tint: srgb(upper.tint) };
   // ---- roof form
   const rs = tags.r || tags['roof:shape'];
   let form = 'flat', rise = 0, tanP = 0.6, maxRise = 5, eaveKnown = false, over = 0.15, roofTint, roofLayer = LY.shingle;
@@ -163,7 +202,7 @@ function design(f, c, tags, ctx) {
   else if (rs) form = /flat|skillion/.test(rs) ? 'flat' : /gabl|saltbox|gambrel|mansard|round|sawtooth/.test(rs) ? 'gable' : /hip|pyram|dome|onion|cone/.test(rs) ? 'hip' : 'flat';
   else if (rj) form = rj.cls === 'membrane' ? 'flat' : type === 'church' ? 'gable' : 'hip';
   else switch (type) {
-    case 'house': form = hsh < 0.56 ? 'gable' : 'hip'; break;
+    case 'house': form = hsh < 0.75 ? 'gable' : 'hip'; break;
     case 'greek': form = hsh < 0.5 ? 'hip' : 'gable'; break;
     case 'church': case 'barn': case 'shed': case 'greenhouse': form = 'gable'; break;
     case 'apartments': form = area < 1300 ? (hsh < 0.6 ? 'gable' : 'hip') : 'flat'; break;
@@ -189,7 +228,13 @@ function design(f, c, tags, ctx) {
     roofTint = rj.cls === 'terracotta' ? srgb(pickOf(r, TERRA)) : rj.cls === 'slate' ? srgb(pickOf(r, SLATE)) : rgbHex(rj.color);
   } else if (c.hip?.color) roofTint = rgbHex(c.hip.color);
   else roofTint = srgb(roofLayer === LY.metal ? pickOf(r, METAL_ROOF) : pickOf(r, SHINGLE));
-  if (tags.rc || tags['roof:colour']) try { roofTint = srgb(tags.rc || tags['roof:colour']); } catch { /* bad colour tag */ }
+  const rmat = String(tags['roof:material'] || '').toLowerCase();
+  if (rmat && form !== 'flat') {
+    if (/metal|steel|copper|zinc|tin/.test(rmat)) { roofLayer = LY.metal; roofTint = srgb(/copper/.test(rmat) ? '#5f8a78' : pickOf(rt, METAL_ROOF)); }
+    else if (/tile|clay|terracotta/.test(rmat)) { roofLayer = LY.shingle; roofTint = srgb(pickOf(rt, TERRA)); }
+    else if (/slate/.test(rmat)) { roofLayer = LY.shingle; roofTint = srgb(pickOf(rt, SLATE)); }
+  }
+  { const rc = colourTag(tags.rc || tags['roof:colour']); if (rc) roofTint = srgb(rc); }
   if (c.holes?.length && form !== 'flat') form = 'flat';
   D.roof = { form, rise, tanP, maxRise, eaveKnown, over, layer: roofLayer, tint: roofTint };
   D.porch = (type === 'house' && r() < 0.62) || (type === 'greek' && r() < 0.85);
@@ -454,20 +499,28 @@ function building(g, f, c, D) {
   }
   // ---- walls
   const wallRing = (rg, isHole) => {
+    // mixed cladding (apartments): ground floor in the base material, the floors above in D.upper, split on the floor line
+    const ySplit = D.upper && !isHole && wallTop - base > gf + 2 ? base + gf : null;
     for (let i = 0; i < rg.length; i++) {
       const a = rg[i], b = rg[(i + 1) % rg.length], L = Math.hypot(b[0] - a[0], b[1] - a[1]);
       if (L < 0.05) continue;
       const nx = (b[1] - a[1]) / L, nz = -(b[0] - a[0]) / L;
       g.set({ ...wallSet, L, door: !isHole && doors.has(i) ? doors.get(i) : -1 });
       const yb = base - plinth, vb = -plinth, vt = wallTop - base;
+      const y1 = ySplit ?? wallTop, v1 = y1 - base;
       const i0 = g.v(b[0], yb, b[1], nx, 0, nz, 0, vb), i1 = g.v(a[0], yb, a[1], nx, 0, nz, L, vb);
-      const i2 = g.v(a[0], wallTop, a[1], nx, 0, nz, L, vt), i3 = g.v(b[0], wallTop, b[1], nx, 0, nz, 0, vt);
+      const i2 = g.v(a[0], y1, a[1], nx, 0, nz, L, v1), i3 = g.v(b[0], y1, b[1], nx, 0, nz, 0, v1);
       g.ix.push(i0, i1, i2, i0, i2, i3);
+      if (ySplit == null) continue;
+      g.set({ ...wallSet, ...D.upper, L, door: -1 });
+      const j0 = g.v(b[0], y1, b[1], nx, 0, nz, 0, v1), j1 = g.v(a[0], y1, a[1], nx, 0, nz, L, v1);
+      const j2 = g.v(a[0], wallTop, a[1], nx, 0, nz, L, vt), j3 = g.v(b[0], wallTop, b[1], nx, 0, nz, 0, vt);
+      g.ix.push(j0, j1, j2, j0, j2, j3);
     }
   };
   wallRing(ring, false);
   for (const h of holes) wallRing([...h].reverse(), true);
-  const plainWall = { ...wallSet, style: 0 };
+  const plainWall = { ...wallSet, ...(D.upper || {}), style: 0 };
   // ---- roof
   const roofSet = { seed, style: D.type === 'greenhouse' ? STYLE.greenhouse : 0, layer: rf.layer, trim: D.trim, tint: rf.tint, glass: D.glass, bay: 0.75, topV: 1e3, gf: 1e3, fh: 4 };
   if (rf.form === 'flat') {
@@ -486,7 +539,7 @@ function building(g, f, c, D) {
         g.poly([[a[0], wallTop, a[1]], [b[0], wallTop, b[1]], [bi[0], wallTop, bi[1]], [ai[0], wallTop, ai[1]]], [0, 1, 0]);
       }
     }
-    if (par > 0.05 && (D.wall === LY.brickA || D.wall === LY.brickB) && /^(collegiate|punched|residence|retail|utility)$/.test(D.prog) && E - base > 5.5) {
+    if (par > 0.05 && !D.upper && (D.wall === LY.brickA || D.wall === LY.brickB) && /^(collegiate|punched|residence|retail|utility)$/.test(D.prog) && E - base > 5.5) {
       // projecting limestone cornice band just below the parapet (brick halls; the coping above is limestone too)
       const o = insetRing(ring, -0.28), y0 = E - 0.55, y1 = E - 0.12;
       g.set({ ...plainWall, layer: D.trim, tint: srgb('#d8ccb0') });

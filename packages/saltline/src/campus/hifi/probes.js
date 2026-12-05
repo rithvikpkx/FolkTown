@@ -5,7 +5,8 @@
 //
 // How: wraps G.render.onLevelReady once (install after installPrewarm, so the prewarm upload + compileAsync run first), then
 // captures with tone mapping off and the sky in env mode (as render.js does for its interior probe). URL: ?probes=0 skips.
-import { CubeCamera, HalfFloatType, NoToneMapping, PMREMGenerator, Vector3, WebGLCubeRenderTarget } from 'three';
+import { CubeCamera, HalfFloatType, NoToneMapping, Vector3, WebGLCubeRenderTarget } from 'three';
+import { sharedPmrem } from '../env/sky.js';
 
 export const PROBES = [
   { id: 'walc-belltower', x: 15, z: -10, dy: 4 },
@@ -61,6 +62,7 @@ export function installProbes(G, groups, { terrain = G.terrain, size = 256, stat
   const q = typeof location !== 'undefined' ? new URLSearchParams(location.search) : null;
   if (!R || typeof R.onLevelReady !== 'function' || !gl || (q && q.get('probes') === '0')) return stats;
   const prev = R.onLevelReady;
+  G.campusProbeCtx = { groups, terrain, size, stats };
   const finish = (textures, t0) => {
     const gs = (typeof groups === 'function' ? groups() : groups) || [];
     stats.assigned = assignProbes(gs, textures);
@@ -116,15 +118,17 @@ export function installProbes(G, groups, { terrain = G.terrain, size = 256, stat
 }
 
 /** incremental capture: step() renders one cube face (or filters one finished cube); .done / .textures when finished */
+// team world (night mode): one PMREMGenerator for the sky env and every probe capture, never disposed, so re-capturing after
+// the day/night toggle compiles nothing (a fresh generator compiles its blur / cube-UV programs and drops them again)
 function captureJob(G, terrain, size, groups, far = 900) {
   const gl = G.renderer, R = G.render, scene = G.scene;
   const rt = new WebGLCubeRenderTarget(size, { type: HalfFloatType, generateMipmaps: false });
   const cam = new CubeCamera(0.2, far, rt); // 400 m when deferred: what is beyond is a few texels; keeps far hotspots' textures out of it
-  const pm = new PMREMGenerator(gl);
+  const pm = sharedPmrem(gl);
   const out = [];
   let p = 0, face = 0;
   const job = { done: false, textures: null };
-  const cleanup = () => { pm.dispose(); rt.dispose(); job.done = true; };
+  const cleanup = () => { rt.dispose(); job.done = true; };
   job.abort = () => { for (const t of out) t.dispose(); cleanup(); };
   job.step = () => {
     if (job.done) return;
@@ -161,11 +165,42 @@ function captureJob(G, terrain, size, groups, far = 900) {
   return job;
 }
 
+/**
+ * Re-capture the probes (after the sky changes: env/sky.js setTod), one cube face every other frame as the deferred load
+ * capture; the new textures (same size, so the same programs) replace the old ones on the same materials, then the old ones
+ * are freed. A second call while one runs restarts it. @returns false when probes are off or not captured yet
+ */
+let reJob = null;
+export function recaptureProbes(G) {
+  const ctx = G.campusProbeCtx;
+  if (!ctx || !ctx.stats.done || !G.campusProbes) return false;
+  if (reJob && !reJob.done) reJob.abort();
+  const job = (reJob = captureJob(G, ctx.terrain, ctx.size, ctx.groups, 400));
+  const t0 = performance.now();
+  let wait = 1;
+  (G.campusTick = G.campusTick || []).push(function tick() {
+    const drop = () => { const i = G.campusTick.indexOf(tick); if (i >= 0) G.campusTick.splice(i, 1); };
+    if (job.done && !job.textures) return drop(); // aborted
+    if (wait-- > 0) return;
+    try { job.step(); } catch (e) { console.warn('[hifi] probe recapture failed', e); job.abort(); return drop(); }
+    wait = 1;
+    if (!job.done) return;
+    drop();
+    const old = G.campusProbes.map((p) => p.texture);
+    const gs = (typeof ctx.groups === 'function' ? ctx.groups() : ctx.groups) || [];
+    ctx.stats.reassigned = assignProbes(gs, job.textures);
+    G.campusProbes = PROBES.map((p, i) => ({ ...p, texture: job.textures[i] }));
+    ctx.stats.recaptureMs = Math.round(performance.now() - t0);
+    for (const t of old) if (t && !job.textures.includes(t)) t.dispose();
+  });
+  return true;
+}
+
 function capture(G, terrain, size) {
   const gl = G.renderer, R = G.render, scene = G.scene;
   const rt = new WebGLCubeRenderTarget(size, { type: HalfFloatType, generateMipmaps: false });
   const cam = new CubeCamera(0.2, 900, rt);
-  const pm = new PMREMGenerator(gl);
+  const pm = sharedPmrem(gl);
   const out = [];
   const tm = gl.toneMapping, skyU = R.sky && R.sky.material && R.sky.material.uniforms && R.sky.material.uniforms.uEnv;
   const prevTarget = gl.getRenderTarget();
@@ -183,7 +218,6 @@ function capture(G, terrain, size) {
     gl.toneMapping = tm;
     if (skyU) skyU.value = 0;
     gl.setRenderTarget(prevTarget);
-    pm.dispose();
     rt.dispose();
   }
   return out;

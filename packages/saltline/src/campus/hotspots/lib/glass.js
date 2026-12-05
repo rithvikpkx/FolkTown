@@ -140,6 +140,19 @@ const PG_FRAG_FRESNEL = /* glsl */ `
  *   seed      varies the room hash between buildings sharing a grid
  *   color, envMapIntensity, name, any other MeshStandardMaterial params via opts.params
  */
+// day/night (team world, env/sky.js setTod): every parallax glass material follows one switch, uniforms only. At night the
+// unlit rooms go dark (uPgDay 0), 30-55 % of rooms stay lit (each material's hash, so it varies per building) and the
+// interior reads brighter against the dark facade. Materials made later (lazy hotspots) start in the current state.
+const PG_ALL = new Set();
+let PG_NIGHT = typeof location !== 'undefined' && new URLSearchParams(location.search).get('tod') === 'night';
+function pgNight(U) {
+  const d = U.day0;
+  U.uPgDay.value = PG_NIGHT ? 0 : d.day;
+  U.uPgLit.value = PG_NIGHT ? Math.min(0.55, Math.max(0.3, d.lit)) : d.lit;
+  U.uPgStrength.value = PG_NIGHT ? d.strength * 1.5 : d.strength;
+}
+export function setGlassNight(on) { PG_NIGHT = !!on; for (const U of PG_ALL) pgNight(U); }
+
 export function parallaxGlassMaterial(opts = {}) {
   const m = new MeshStandardMaterial({
     color: opts.color ?? 0x8fa3b2, roughness: opts.roughness ?? 0.05, metalness: opts.metalness ?? 0.12,
@@ -162,6 +175,8 @@ export function parallaxGlassMaterial(opts = {}) {
   };
   m.userData.campusProbe = opts.probe ?? true;
   m.userData.parallaxGlass = U; // live-tweakable uniforms (e.g. night: uPgDay 0, uPgLit 0.7)
+  U.day0 = { day: U.uPgDay.value, lit: U.uPgLit.value, strength: U.uPgStrength.value };
+  PG_ALL.add(U); pgNight(U);
   m.onBeforeCompile = (s) => {
     Object.assign(s.uniforms, U);
     s.vertexShader = s.vertexShader

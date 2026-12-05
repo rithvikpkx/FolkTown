@@ -77,3 +77,38 @@ Reference photographs are not shipped. They are only used for modelling and the 
 | armory | 6 (+1 excluded: 06 is UW-Madison's Red Gym) | vaxomatic CC BY 2.0, artistmac CC BY-SA 2.0; Purdue newsroom/collections, courthouselover and BoilerMap all rights reserved (list in `reference/hifi/armory/SOURCES.md`) | 4 |
 | hagle | 9 | Browning Day project photos, Purdue Bands, Google Street View stills 2026, Purdue tour (list in `reference/alt/hagle/sources.txt`) | 9 |
 | bechtel | 6 | Purdue tour photo, Google Street View stills 2026 (`reference/alt/bechtel/sources.txt`) | 6 |
+| dp | 10 | Commons Jischke photo; Flickr David441491 BY-NC-ND 2.0, rexp2 all rights reserved, c.harnish, dcheath8, vaxomatic (licence unknown); list in `reference/alt/dp/sources.txt` | 9 |
+
+## West research area and Discovery Park (coverage pass, Dec 2026)
+
+Owner priority: a decent exterior on every unmodelled footprint, one round each. Shared kit `lib/alt-academic-eng-dp-kit.js` turns a spec (footprint ring from `data/alt-academic-eng-dp.json`, height, wall/window style per face, doors, canopies, signs, penthouses) into a building with one solid per footprint ring.
+
+Batch 1 (`hotspots/dp-research.js`): Jischke BME, Old Herrick (hip shingle roof, cross gable, dormers, cupola, front canopy), New Herrick, Hockmeyer, DLR. Shots `dp-*` in `docs/alt/shots/academic-eng/`. Gaps: Hockmeyer's curved brick plaza wall and the deep glass atrium are not modelled. DLR's north rotunda is outside its footprint and is skipped. Window rhythm is generic panels.
+
+Batch 2 (`hotspots/dp-west.js`): Soil Erosion Lab (buff brick, ribbon windows), Flex Lab (silver panels, curtain wall on the east saw-tooth bays), Police (buff, east vestibule on posts), Mann Hall (brick east, silver west, glass corners and a glass drum at the south-west), Morgan Center (orange brick, canopy on posts, glass roof box), the two Herrick annexes, and the new block on the Russell St lot (way/1558638276). Shots `dp-soil`, `dp-flex`, `dp-police`, `dp-mann-sbs`, `dp-morgan-sbs`, `dp-west-aerial`. Gaps: no photos found for Soil Erosion, Flex Lab, Police or the new block, so those are from aerial and lidar only. 1558638276 is empty in the old aerial (OSM 2025, lidar 9.7 m), so its materials are a guess.
+
+Batch 3 (`hotspots/dp-park.js`): Continuum and Aspire apartments (courtyard rings with holes), Convergence (height set to 21.5 m because lidar gave 2.5). Batch 4 (`hotspots/dp-northwest.js`): NW Chiller Plant (brick base, corrugated upper, louvres, roll-up door), its cooling tower (louvres, four fan stacks), the service shed (three roll-up doors), and the Fire Department (dark brick, red fascia, three white bay doors on the south face, apron, flagpole). Shots `dp-continuum`, `dp-aspire`, `dp-convergence`, `dp-chiller`, `dp-fire-sbs`. Gaps: no photos used for the apartments or the chiller plant. The fire station's deep open canopy over the bays is drawn as a flat wall with doors.
+
+Batch 5 (`hotspots/dp-tower-acres.js`): the fourteen unnamed Tower Acres houses and Fairway, from one parametric house spec. Each has brick walls (varied red, dark, orange, buff), punched windows with white trim, a hipped shingle roof over the whole footprint (kit `hipRoof`, which now shrinks its inset so narrow wings do not invert), and a white-columned porch with a walk on the longest edge. The eave is the lidar top minus the roof rise. Shots `dp-tower-acres`, `dp-fairway`, `dp-tower-acres-aerial`. Gaps: no photos found, so materials and porches are generic. The porch sits on the longest edge, which is not always the real street front.
+
+## South list (coverage pass, 5 Dec 2026)
+
+The z < −140 footprints handed over from dorms-north's section of `docs/alt/coverage.md`. The footprints and OSM or lidar tops come from `data/alt-dorms-north-cover.json` and are copied into `data/alt-academic-eng-dp.json` with hsrc `cover`. The parametric house is now `dpHouse` in the kit, and `dp-tower-acres.js` uses it too (no visible change).
+
+- `hotspots/ae-wlhs.js`: West Lafayette Jr-Sr High School. A two-storey brick ring over the whole footprint, with six taller blocks set to the aerial's dark roofs: two classroom blocks with windows, and blank brick volumes with a precast band for the gym, auditorium, auxiliary gym and natatorium. The main entrance canopy and walk face the south car park, with side doors W and E and a name sign. Shots `ae-wlhs`, `ae-wlhs-air`.
+- `hotspots/ae-south-mix.js`: Unitarian Universalist Church (flat brick wings, a sanctuary under a dark shingle hip, and the diagonal east wing under a grey metal hip); McDonald's (dark brick and grey panel, storefront glass, a yellow band and sign); the green standing-seam building at (48, −476); and the long two-storey buff block at (283, −142). Shots `ae-uu`, `ae-mcd`, `ae-grn`, `ae-com`.
+- `hotspots/ae-sw-houses.js`: relation/7091598, way/301837282, 301837281, 301841250 (red tile roof), 301841252, 301932788 and 684692081, all built with `dpHouse` and the porch on the street side. Shots `ae-houses-sw`, `ae-houses-rel`, `ae-houses-air`, `ae-houses-e`.
+- `hotspots/ae-se-apts.js`: the five apartment bars way/886048184–188. Three storeys with a flat roof, a brick ground floor, panel or buff walls above, mid-face entries with canopies, and rooftop units. Shots `ae-apts`, `ae-apts-air`.
+
+Gaps: no exterior photos were found for any of these, so wall materials come from the aerial and are guesses. The ESRI aerial shows the apartment site cleared and 684692081 as grass, so both follow OSM only. The UU church's sanctuary detail and the school's real elevations are not modelled. 301841250's copper bay is drawn as part of the tile roof.
+
+## Far west and southwest (coverage pass, 5 Dec 2026)
+
+Footprints of 500 m² or more with x < −480, outside the old box but inside the zone bounds, still drawn as generic massing. The list went to the coordinator before any building. The airport group (17 hangars, the FBO and SIML) is already drawn by the airport team's `airport-hangars.js`, so it is skipped. The kit's `hipRoof` now takes `cap` (a flat membrane top inside a hipped ring, for mansards and modern walk-ups).
+
+- `hotspots/ae-west-c1.js`: Schweitzer Engineering Laboratories (SEL), Purdue Technology and Aerospace, First United Methodist Church, the Early Care and Education Center, and the four-building commercial row at x −1360..−1275. Shots `ae-sel`, `ae-pta`, `ae-fumc`, `ae-ece`, `ae-com-s`, `ae-com-air`.
+- `hotspots/ae-west-c2.js`: the seven Provenance Apartments bars, the service building at (−2388, 372), and the house in the trees at (−1672, −232). Shots `ae-prov`, `ae-prov-e`, `ae-prov-air`, `ae-x894`, `ae-x1203`.
+- `hotspots/ae-west-b.js`: Saab West Lafayette (office band, glass entry block, tall assembly hall), the white-panel works at (−2105, 1238), the Zucrow Combustion Research Lab, Chaffee Hall and four unnamed Zucrow shop and test buildings. Shots `ae-saab`, `ae-works`, `ae-zucrow`, `ae-chaffee`, `ae-zuc-e`, `ae-b-air`.
+- `hotspots/ae-west-d.js`: the Pete Dye Clubhouse, the hip-roofed building at (−1125, −1331), the maintenance building at (−1106, −1413), and the greenhouse range at (−492, 1349). Shots `ae-petedye`, `ae-golf-h`, `ae-golf-m`, `ae-golf-air`, `ae-greenhouse`.
+
+Gaps: no exterior photos were used, so wall materials, entries and heights come from the aerial, OSM and OSM style colours. The Zucrow test cells are generic boxes without their stacks, tanks or test stands. Saab's hall height (13 m) and the Provenance siding colours are guesses.

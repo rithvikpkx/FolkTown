@@ -14,7 +14,7 @@
 // Sky: env/sky.js daylight on both `/` and ?walk=1; hifi/probes.js reflection probes after level-ready.
 // URL: ?massing=0 (hide massing), ?far=<m> (near/far facade distance), ?hide=<m> (hotspot proxy distance), ?hot=, ?stubs=1,
 //      ?arena=<id>|free, ?at=<id>, ?prewarm=0 (skip the texture/shader prewarm, hifi/prewarm.js), ?flat=1 (flat terrain),
-//      ?probes=0 (no reflection probes), ?tod= (sky preset).
+//      ?probes=0 (no reflection probes), ?tod= (sky preset, incl. night; N toggles day/night live).
 import { BufferGeometry, Group, Mesh, MeshBasicMaterial, Vector3 } from 'three';
 import { Kn, Z0 } from '../../game/common.js';
 import { loadTerrain } from '../terrain.js';
@@ -157,7 +157,7 @@ export async function buildHifi(G, zone, { walk = false } = {}) {
       const c = camSeen.position, g = terrain.heightAt(c.x, c.z);
       gy = gy === null ? g : gy + (g - gy) * 0.1; // smoothed: no pumping when walking over curbs and hills
       tune.volGroundY = gy; tune.volHazeH = HZ; tune.volFogFar = 1;
-      tune.volFarHaze = H0;
+      tune.volFarHaze = H0 * (G.todHaze || 1); // env/sky.js: night is hazier (darker, closer fog)
       // high cameras (shots, aerial tours) see further: the far plane (and so the fog-out distance) grows with height
       const cam = G.camera, P = G.player;
       if (cam && !(P && P.flying)) {
@@ -317,6 +317,15 @@ export async function buildHifi(G, zone, { walk = false } = {}) {
       tune.volSky = { tex: su.tSky.value, yaw: su.uYaw.value, gain: su.uGain.value, haze: su.uHaze.value };
     }
   } catch (e) { console.warn('[hifi] sky fog', e); }
+  // day/night toggle (env/sky.js setTod, uniforms only): N in walk mode and the shooter; window.__tod(name?) for tools/settings
+  if (typeof window !== 'undefined' && G.setTod) {
+    const sky = await import('../env/sky.js');
+    window.__tod = (name) => sky.setTod(G, name || sky.otherTod());
+    const typing = (e) => { const tg = e && e.target; return !!(tg && (tg.tagName === 'INPUT' || tg.tagName === 'TEXTAREA' || tg.tagName === 'SELECT' || tg.isContentEditable)); };
+    if (window.__todKey) removeEventListener('keydown', window.__todKey);
+    window.__todKey = (e) => { if (e.code !== 'KeyN' || e.repeat || e.ctrlKey || e.metaKey || e.altKey || typing(e)) return; window.__tod(); };
+    addEventListener('keydown', window.__todKey);
+  }
   const follow = sunFollow(G, 21);
   // enterable interiors: the box containing the camera (else the nearest) goes first for render.js / rain masks
   const interiors = hot.list.flatMap((l) => l.interiorBoxes || []);

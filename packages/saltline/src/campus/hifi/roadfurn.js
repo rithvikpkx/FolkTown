@@ -7,13 +7,12 @@
 //   mast    signal mast arm: pole + arm of length L with a 3-lens head over each inbound lane (+ a name blade)
 //   stop    R1-1 stop sign with two street name blades
 import { BoxGeometry, Color, CylinderGeometry, LatheGeometry, Matrix4, Vector2, Vector3 } from 'three';
-import { TOD } from '../env/sky.js';
+import { state as NIGHT } from './night.js';
 
-// Street lamps are lit only at dusk (?tod=sunset; the map has no night preset). By day their glass is a lit, frosted
-// surface instead of an unlit full-white glow. ?lamps=1 / ?lamps=0 force them on / off. Signal lenses stay lit by day, as
-// real ones are.
-const LQ = typeof location === 'undefined' ? null : new URLSearchParams(location.search).get('lamps');
-export const LAMPS_ON = LQ === '1' || (LQ !== '0' && TOD === 'sunset');
+// Street lamp globes and cobra lenses always go to the tile's lamp mesh (night.js lampMaterial: a frosted lit surface by day,
+// warm emissive when the lamps are on, flipped live by the day/night toggle with uniforms only). ?lamps=1 / ?lamps=0 force
+// them on / off. Signal lenses stay lit by day, as real ones are.
+export const LAMPS_ON = NIGHT.lamps; // at load (night.js state.lamps is the live value)
 
 export const FC = {
   black: new Color(0.03, 0.03, 0.035), dark: new Color(0.1, 0.1, 0.11), galv: new Color(0.55, 0.56, 0.56), conc: new Color(0.62, 0.6, 0.56),
@@ -22,8 +21,8 @@ export const FC = {
   offR: new Color(0.18, 0.03, 0.02), offY: new Color(0.2, 0.13, 0.02), offG: new Color(0.02, 0.14, 0.08),
 };
 
-// a part: non-indexed positions + normals, a colour, glow (unlit buffer) flag
-const part = (g, col, glow = false) => { const n = g.index ? g.toNonIndexed() : g; return { p: n.attributes.position.array, n: n.attributes.normal.array, col, glow }; };
+// a part: non-indexed positions + normals, a colour, glow (unlit buffer) flag or 'lamp' (lamp glass buffer)
+const part = (g, col, glow = false) => { const n = g.index ? g.toNonIndexed() : g; return { p: n.attributes.position.array, n: n.attributes.normal.array, col, glow: glow === true, lamp: glow === 'lamp' }; };
 const at = (g, x, y, z) => g.translate(x, y, z);
 
 const ACORN = (() => {
@@ -32,7 +31,7 @@ const ACORN = (() => {
     part(at(new CylinderGeometry(0.17, 0.24, 0.75, 10), 0, 0.375, 0), FC.black),
     part(at(new CylinderGeometry(0.06, 0.075, 3.3, 8, 1, true), 0, 2.4, 0), FC.black),
     part(at(new CylinderGeometry(0.15, 0.09, 0.2, 10), 0, 4.15, 0), FC.black),
-    part(at(globe, 0, 4.25, 0), LAMPS_ON ? FC.glass : FC.frost, LAMPS_ON),
+    part(at(globe, 0, 4.25, 0), FC.frost, 'lamp'),
     part(at(new CylinderGeometry(0.03, 0.16, 0.16, 10), 0, 5.14, 0), FC.black),
   ];
 })();
@@ -42,7 +41,7 @@ const COBRA = [
   part(at(new CylinderGeometry(0.08, 0.13, 9, 8, 1, true), 0, 4.5, 0), FC.galv),
   part(at(new BoxGeometry(2.5, 0.07, 0.07).rotateZ(0.08), 1.25, 8.85, 0), FC.galv),
   part(at(new BoxGeometry(0.85, 0.17, 0.36), 2.75, 8.98, 0), FC.galv),
-  part(at(new BoxGeometry(0.62, 0.03, 0.26), 2.75, 8.88, 0), LAMPS_ON ? FC.glass : FC.frost, LAMPS_ON),
+  part(at(new BoxGeometry(0.62, 0.03, 0.26), 2.75, 8.88, 0), FC.frost, 'lamp'),
 ];
 
 // name blades (lettered by signs.js): [0] runs along the approach (long in local z), [1] across it (long in local x)
@@ -92,14 +91,22 @@ export const PROTOS = { acorn: ACORN, cobra: COBRA, stop: STOP };
 export function protoFor(f) { return f.kind === 'mast' ? MAST(f.len, f.heads, f.lit, f.cross !== '') : f.kind === 'stop' && f.blades !== undefined ? STOPS[f.blades] : PROTOS[f.kind]; }
 
 const MX = new Matrix4(), VX = new Vector3(), VY = new Vector3(0, 1, 0), VZ = new Vector3();
-/** bake prototype `parts` at (x, y, z) with local +x = (dx, dz) into F (lit) / L (glow) Buf-like objects */
-export function emit(F, L, parts, x, y, z, dx, dz) {
+/** light pool under a lamp (night.js poolGeometry spot), or null for furniture without a lamp */
+export function poolSpot(f) {
+  if (f.kind === 'acorn') return { x: f.x, z: f.z, r: 7, k: 1 };
+  if (f.kind !== 'cobra') return null;
+  const l = Math.hypot(f.dx, f.dz) || 1;
+  return { x: f.x + (f.dx / l) * 3.2, z: f.z + (f.dz / l) * 3.2, r: 11, k: 0.85 };
+}
+
+/** bake prototype `parts` at (x, y, z) with local +x = (dx, dz) into F (lit) / L (glow) / Lm (lamp glass) Buf-like objects */
+export function emit(F, L, parts, x, y, z, dx, dz, Lm = F) {
   const l = Math.hypot(dx, dz) || 1; dx /= l; dz /= l;
   VX.set(dx, 0, dz); VZ.set(-dz, 0, dx); // Z = X x Y
   MX.makeBasis(VX, VY, VZ);
   const e = MX.elements;
   for (const q of parts) {
-    const B = q.glow ? L : F, P = q.p, N = q.n;
+    const B = q.glow ? L : q.lamp ? Lm : F, P = q.p, N = q.n;
     for (let i = 0; i < P.length; i += 3) {
       const px = P[i], py = P[i + 1], pz = P[i + 2], nx = N[i], ny = N[i + 1], nz = N[i + 2];
       B.v(x + e[0] * px + e[4] * py + e[8] * pz, y + e[1] * px + e[5] * py + e[9] * pz, z + e[2] * px + e[6] * py + e[10] * pz,

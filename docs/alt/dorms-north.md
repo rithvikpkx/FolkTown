@@ -30,7 +30,7 @@ All three halls (generator) share the court-side details added after the coordin
 | `ford-dining` | Ford Dining Court | (-468, -535) | (-468, -456.5), yaw 0 (from Stadium Avenue) | 15.4k | 604 |
 | `cary-quad` | Cary Quadrangle | (-330, -562) | (-329.9, -478), yaw 0 (south lawn, facing the gate tower) | 117.6k | 646 |
 | `hawkins` | Hawkins Hall | (205, 497) | (186, 556), yaw -0.42 (from the drop-off drive) | 49.7k | 126 |
-| `union` | Purdue Memorial Union + Union Club Hotel (upgraded, default spawn) | (250, 240) | (251, 342), yaw 0 (front lawn, facing the tower) | 72.9k | 306 far + 2,076 always-drawn masses = 2,382 |
+| `union` | Purdue Memorial Union + Union Club Hotel (upgraded, default spawn) | (250, 240) | (251, 342), yaw 0 (front lawn, facing the tower) | 76.0k | 306 far + 2,076 always-drawn masses = 2,382 |
 | `hilltop` | Hilltop Apartments (32 buildings) | (-615, -835) | (-523, -722), yaw -1.3 | 184.0k (74.8k of it props, mostly cars) | 1,328 |
 
 The kit car (`car()` in `lib/alt-dorms-north-kit.js`) is a detailed procedural sedan: a lower body with a shoulder crease, a greenhouse, trim bumpers and sill, dark wheel arches, 10-sided tyres, 6-sided hubs, mirrors and tail lamps, with a chamfered shoulder, a separate tumblehome greenhouse with lighter tinted glass and painted A/B/C pillars, in glossy paints picked by `carPaint()` (white, silver, grey, black, blue, red, navy, maroon). It is shared by `hilltop`, `wiley-dining` and `hawkins`, which gained tris without any change to their geometry or colliders. Kenney's free car pack returns 403 to scripted downloads, so no external car model is used.
@@ -132,22 +132,25 @@ The kit car (`car()` in `lib/alt-dorms-north-kit.js`) is a detailed procedural s
   8. Coordinator critique, 4 Dec, and photo 04:
      - Brick: round 6 read too orange and saturated beside the photo. The multiplier went from [2.65, 1.85, 1.03] to [1.45, 0.68, 0.36]. The sunlit tower now reads (138, 77, 66) against the target #8a4a3a (138, 74, 58). The far-LOD north-wing texture follows ([0.75, 0.5, 0.48]).
      - Statue piers: the stacked-box figures are replaced by half-round relief figures built from lathed half-sections (head, neck, shoulders, waist, hem, arms, drapery folds). Each front face carries a man and a woman with joined hands inside a sunk panel with raised margins, as in photo 04. Each outer side face carries one more figure near the front. Shot `union-statue`. About 1.5k tris more.
-- **Shots:** six Union shots, all in-game at `tod=noon`, each a photo beside the in-game shot unless noted:
-  - `union-photo` (photo 01, round 8), `union-door` (photo 03, round 8), `union-tower` (DD02, round 8), `union-statue` (photo 04, round 8), `union-club` (photo 05).
-  - `union-aerial` (round 3).
-  - The round-1 `union-far` and `union-porte` were dropped to stay within six. The porte-cochère is still in `union-club`.
+  9. Coordinator critique, 4 Dec (the close-up brick still read bright orange-red):
+     - Brick: the cause was the tint, not the texture. `brick-pmu.jpg` is already brown-red (brick units about (138, 70, 54), grey mortar, mean (128, 79, 66)). The strong per-channel multiplier [1.45, 0.68, 0.36] also dyed the grey mortar orange, so the wall read as one flat orange. The multiplier is now a near-neutral warm lift, [1.3, 1.08, 1.02]: the mortar stays light grey and the texture carries the hue. The sunlit tower reads (128, 88, 83), brown-red by eye beside photo 04 and DD02. The far-LOD texture follows ([1.0, 0.93, 0.9]).
+     - West wing (photo 07): the south front west of the tower drops the tall gridded hall windows. It now has 3-light rectangles (2.2 m) at ground level behind the porch, and round-arched 3-light windows (2.4 m, 4.6 to 7.5 m) above the porch roof at a 4.6 m pitch, with the belt at 4.35 m. Shot `union-west`. Photo 07's third row (rectangles above the arches) has no room under the 8.2 m eave.
+     - North and east service roofs: limestone coping on the 0.6 m parapets of `east-court-roof`, `east-court-low` and `north-bay`. On the 8.4 m roof, the plain boxes are replaced by two packaged rooftop units (grey-beige casings, louvre bands, dark fan discs in steel rings, steel curbs), a supply duct on stands, a condenser, a roof hatch and three vent stacks. On the 3.4 m pavilion there are two small condensers and vent pipes; on the north bay, an exhaust fan and a hatch. About 3k tris more. All of it is visual only, with no collider change.
+- **Shots:** six Union shots, all in-game at `tod=noon`, each a photo beside the in-game shot:
+  - `union-photo` (photo 01, round 9), `union-door` (photo 03, round 8), `union-tower` (DD02, round 9), `union-statue` (photo 04, round 9), `union-west` (photo 07, round 9), `union-club` (photo 05).
+  - The round-1 `union-far` and `union-porte` and the round-3 `union-aerial` were dropped to stay within six. The porte-cochère is still in `union-club`.
 - **Load time** (`SALT=1 WALK=1 tools/alt-world-perf.mjs union`, two runs each on a busy shared machine):
   - Baseline (integration `union.js`): ready 9,358 / 7,229 ms. The union build was under 81 / 26 ms, too small to make the slowest-twelve list.
   - After: ready 9,925 / 6,485 ms, union build 49 / 35 ms.
   - The page is flat within noise. The module costs about 10 to 20 ms more to build.
-- **Tris:** 72.9k near (budget 150k). The far LOD is 306 tris plus 2,076 always-drawn masses (roofs, tower, porte-cochère), 2,382 in total, beyond 230 m.
+- **Tris:** 76.0k near (budget 150k). The far LOD is 306 tris plus 2,076 always-drawn masses (roofs, tower, porte-cochère), 2,382 in total, beyond 230 m.
 - **Open items (for whoever resumes):**
   - Colliders: solid 0 lost the `se-bay-2` bump. Its bounding box is unchanged, so the existing corrections still match, but the bake needs a refresh for the wall line at x 273.7..283.4.
   - The world's concrete walk south of the steps used to show lawn tufts through it. A `clear` rectangle over the terrace and walk (x 244.2..257.7, z 301.4..308.05) now keeps them off.
 - **Gaps:**
   - The statue figures are simplified, stylised forms, not portraits. Their faces and hands are not carved.
-  - The west wing west of the tower keeps the older tall gridded hall windows. It is mostly hidden by the porch and pergola from the lawn.
-  - The north service court roofs are simple boxes.
+  - The west wing has two window rows, not photo 07's three: the eave height leaves no room for the top row of rectangles.
+  - The rooftop plant is generic (procedural units placed from the DSM bumps), not a survey of the real equipment.
 
 ### Owen Hall (`owen`): context fixes
 The coordinator flagged three objects from a camera at (-520, g+6, -560). That camera is inside the east wing (GIS x -531.6..-519.5), so two of the three are the building seen from within:

@@ -549,8 +549,10 @@ export function unionInterior() {
   return {
     solids, boxes, interiorBoxes, lights, navOpen,
     interior: {
-      anchor: [242, 288], radius: 120, show: 30,
-      entrances: [[250.95, 301.6, 2.6]], see: 70, // the open front-door leaves: the Great Hall shows through them from the lawn
+      // show 18: the south terrace and porch (lounge windows) only; see 45: the open front-door leaves show the Great Hall from
+      //   the steps and the near lawn, hidden from the far lawn (z > ~346) where the door is a few pixels (A/B: +38 draws there)
+      anchor: [242, 288], radius: 120, show: 18,
+      entrances: [[250.95, 301.6, 2.6]], see: 45,
       build: () => {
         const M = materials(), K = createInterior({ materials: M, meshOnly: true, name: 'pmu-interior' });
         plan(K);

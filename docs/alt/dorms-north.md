@@ -113,7 +113,7 @@ The kit car (`car()` in `lib/alt-dorms-north-kit.js`) is a detailed procedural s
 - **Gaps:** no interiors (doors solid); window layout on the north and back faces follows the bay rule, not measured; only one usable eye-level photo was found.
 
 ### Purdue Memorial Union + Union Club Hotel (`union`, upgraded)
-- **Scope:** the existing module (`hotspots/union.js`, the default spawn `?at=union`) brought up to the bar. Exterior only. The module is not deferred.
+- **Scope:** the existing module (`hotspots/union.js`, the default spawn `?at=union`) brought up to the bar. Exterior only in these rounds; the interior is in the next section. The module is not deferred.
 - **References:** `reference/hifi-v2/exteriors/union/01-08` and their style sheet, `reference/hifi/union/` (Herzog 2016, Delso DD02/DD33, Amerique, postcards), and a new Esri aerial with a 10 m grid (`reference/alt/union/union-aerial-esri-grid.jpg`).
 - **Comparison rounds:**
   1. Against photos 07 and 08: the south-west limestone porch with its balustrade, the pergola and the terrace planters. The north court is now herringbone brick with bollards and café tables, and the rear Great Hall windows are tall gridded units.
@@ -158,6 +158,32 @@ The kit car (`car()` in `lib/alt-dorms-north-kit.js`) is a detailed procedural s
   - The west wing has two window rows, not photo 07's three. The top row of rectangles needs the eave raised above 8.2 m, which would break the continuous slate skirt round the main body. This is a known gap (coordinator agreed).
   - The tower's patterned brick is a soldier course and dentils in darker brick, not the real diaper and basket-weave panels. The dusk glow lights the frontispiece windows only; the rest of the Union stays unlit at sunset.
   - The rooftop plant is generic (procedural units placed from the DSM bumps), not a survey of the real equipment.
+
+### PMU interior (`union`, interiors phase)
+- **Code:** `hotspots/lib/union-interior.js` (plan, canvas textures, exterior carving helpers), wired in `hotspots/union.js` through the lazy `interior` hook: colliders eager, meshes built on first approach (within 120 m of (242, 288)).
+- **Spaces** (main floor 1.0, Atlas −2.8, in the module frame):
+  - Main entrance: the middle pair of the frontispiece doors stands open (1.95 × 2.34 m clear) into a short vestibule.
+  - Great Hall: buff limestone ashlar, a three-bay Tudor arcade on the north wall with a stone gallery balustrade above, a cream ceiling with red sunk coffers and gold rosettes on cream beams with a blue and gold strip, three brass chandeliers (three candle tiers each), stained-glass clerestory lancets, a quarry tile floor in taupe and buff, the campus model case between the US and Indiana flags, bronze busts on marble pedestals and oak benches.
+  - Stair hall and gallery behind the arcade: a marble flight up to a landing, twin flights on to the gallery deck at 5.6 (walkable, balustraded round the well), doors east and west.
+  - East and West Main Lounges along the south front: carpet with a border, dark oak beams, panelled dado, arched windows, limestone fireplaces, sofa groups and study tables with lamps.
+  - Twin stairs from the hall down to the lower lobby at −2.8 (trophy case on red baize, cork notice boards), and on into the Atlas Family Marketplace: black open ceiling with linear lights, square columns, terrazzo floor, vendor counters with signboards (Sol Toro, Aatish, BBQ District, Chef Bill Kim's, Fresh Fare, Pizza & Parm Shop, Sushi Boss, Zen, Starbucks), dining tables and a fireplace lounge.
+  - The ballrooms are closed double doors. There is no Stewart tunnel (`stewart.js` untouched).
+- **References:** `reference/hifi-v2/interiors/union/` (layout-spec.md, the floor plans, the Wikimedia Great Hall and DD05 photos, the Tipton and Workshop Atlas photos).
+- **Perf** (medium, headless, 1280×720): inside, 36 draws, 29.2k tris, 8 lights, 60 fps. The interior shows within 18 m of its footprint, or when the front door is in view within 45 m. Otherwise it is hidden, and beyond 120 m it is not built. Outside: from the far lawn (251, 360) and from above (285, +36, 340) the interior is hidden (0 draws, 0 tris). From the near lawn at 31 m with the door in view it shows: up to 36 draws and 29k tris. Against `?interiors=0`, the first `show 30 / see 70` setting cost +38 calls and +32k tris at both of those far poses, so it was tightened. Whole-frame call counts vary by ±150 between runs here (streaming), so they are not compared.
+- **Colliders (changed module: `union`):**
+  - `union.js` solids[1] was a full-height prism over the whole front flight, which shut the open door. It is now only the top landing (base −1, top 1.0). Indices 0 and 2..8 are unchanged.
+  - New kit boxes in `union-interior.js` match the drawn frontispiece: step-height boxes for the flight and landings, the piers, jambs and over-arch, and the plinths and their cheeks.
+  - `collision-fixes.json` `modules.union` add[0] (a wall at z 301.25..302 across the front) still blocks the door until the next collision audit regenerates the file. The walk-in was tested with `&colfix=0` (index.js then skips the fixes). The capsule (r 0.32, h 1.8) walks lawn, steps, landing, door, hall and back, and the plinths and piers block it.
+- **Atlas terrain sink:** the flatten polygons reach one terrain cell past the basement walls and stay inside the building footprint. The aerial shots show no pit, halo or floating grass, so the hidden-sink API was not needed.
+- **Shots** (`docs/alt/shots/dorms-north/`):
+  - Pairs: `int-pmu-hall-sbs` (Great Hall photo vs the hall from the vestibule), `int-pmu-stair-sbs` (DD05 vs the gallery), `int-pmu-atlas-sbs` (Tipton vs Atlas).
+  - Eye level: `int-pmu-elounge`, `int-pmu-wlounge`, `int-pmu-lobby`, `int-pmu-atlas`.
+  - Walk-in: `int-pmu-walk1`, `int-pmu-walk2`, `int-pmu-walk3`.
+  - Exterior: `int-pmu-entrance-day`, `int-pmu-entrance-night`, `int-pmu-above` (from above, south-east).
+- **Gaps:**
+  - The hall reads cooler and dimmer than the photo's tungsten glow. The busts are simple box forms. The gallery balustrade has plain balusters, not the cast-iron scrollwork in DD05.
+  - The furniture is built from boxes. The Atlas vendor signs are text boards, not the real metal signage.
+  - The exterior step lamps do not glow at night (exterior module, unchanged).
 
 ### Owen Hall (`owen`): context fixes
 The coordinator flagged three objects from a camera at (-520, g+6, -560). That camera is inside the east wing (GIS x -531.6..-519.5), so two of the three are the building seen from within:
@@ -223,6 +249,7 @@ All other textures are already in the repo and recorded in `docs/assets.md`:
 - `hifi/cary-quad/roof.jpg` and `roof_n.jpg`: Poly Haven `roof_slates_02`, Rob Tuytel, CC0.
 - `walk/pavers`, `concrete`, `asphalt` and `grass` albedos: see `docs/assets.md`.
 - Mulch and far-LOD facade textures are drawn on a canvas in code.
+- PMU interior (`union-interior.js`): every texture (ashlar, quarry tile, coffers, beams, carpet, terrazzo, flags, stained glass, signboards, notice boards) is drawn on a canvas in code. No new files.
 
 Reference photographs are used for comparison only and are not shipped. The source URL, author and licence of each are listed per building in:
 - `reference/alt/owen/sources.txt`: Purdue Housing, Purdue Exponent, Esri aerial. All needs-clearance.

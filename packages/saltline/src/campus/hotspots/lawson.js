@@ -9,7 +9,9 @@
 // - the S wing's curved third-floor glass bay, framed ground-floor windows and limestone-surround second-floor windows;
 // - the E curtain-wall atrium (dark glass, silver mullions, white frame), the E pier with its three limestone bars;
 // - site: raised S terrace walk with ramp and railing, the S planting bed, the red/grey paver plaza at the corner, lawns,
-//   E walk, lanterns, bikes, the W service drive and brick enclosure.
+//   E walk, lanterns, bikes, the W service drive and brick enclosure;
+// - walk-in interior (lib/alt-academic-eng-int-lawson.js, lazy): SE lobby, double-height CS Commons, galleries and the
+//   maple open stair; the storefront/curtain glass sits in a veil group hidden while the interior is shown.
 // References: reference/hifi/lawson/ (12 photos, see SOURCES.md), reference/alt/lawson/ (Wikimedia Commons, CC BY-SA 4.0);
 // heights from the 2018 Indiana LiDAR DSM; see docs/alt/academic-eng/lawson.md.
 import { Group } from 'three';
@@ -18,6 +20,7 @@ import { Buf, std, tex, rng, fillPoly, ribbon } from './lib/common.js';
 import { makeFace, fq, fRevS, fRevY, fBox, xBox, aBox, tube, vCyl, blob, lodPump, sumTris } from './lib/g7-extras-kit.js';
 import { holey, reveals, atlasQ, texQ, sweep, doorTex, farTex, mulchTex, membraneTex, lightConcTex, lantern, bench, bin, bikeRack } from './lib/alt-academic-eng-phys-kit.js';
 import { redBrickTex, lwWinAtlas, darkGlassTex, limePanelTex, paverTex, signLetters, ellPts, arcPts, offPts, polyLen, strip, band, sweepOpen, arcText, pointAt } from './lib/alt-academic-eng-lwsn-kit.js';
+import { lawsonInterior } from './lib/alt-academic-eng-int-lawson.js';
 
 const ID = 'lawson', FAR = 250, C = [-248, -55];
 const FP = [
@@ -29,6 +32,9 @@ const FP = [
 const PA = [-239.1, -13.9], PB = [-232.3, -22.3], PC = [(PA[0] + PB[0]) / 2, (PA[1] + PB[1]) / 2], PL = Math.hypot(PB[0] - PA[0], PB[1] - PA[1]);
 const T = [(PB[0] - PA[0]) / PL, (PB[1] - PA[1]) / PL], N = [-T[1], T[0]];
 const Lp = (t, d) => [PC[0] + T[0] * t + N[0] * d, PC[1] + T[1] * t + N[1] * d];
+const toTD = (p) => { const dx = p[0] - PC[0], dz = p[1] - PC[1]; return [dx * T[0] + dz * T[1], dx * N[0] + dz * N[1]]; };
+// storefront in the chamfer: s along the chamfer from PA (= t + PL / 2), piers to s0 / from s1, mullions xs (doors xs1-2, xs3-4)
+const S0 = 1.6, S1 = PL - 1.6, XS = [S0 + 0.1, S0 + 1.5, S0 + 3.4, S0 + 4.2, S0 + 6.1, S1 - 0.1];
 // heights above grade (LiDAR + photos): raised ground floor, band, window rows, parapets
 const Y = { pl: 0.95, g0: 1.3, g1: 4.0, b0: 4.0, b1: 4.6, a0: 6.85, a1: 8.65, c0: 10.95, c1: 12.85, roof: 14.9, tr: 9.75 };
 const TOP = { s: 16.1, e: 16.3, n: 16.0, w: 15.7, hb: 18.6 };
@@ -37,12 +43,29 @@ const MAIN = [[-263.9, -15], [-244.8, -15], [-244.8, -25.9], [-233.6, -25.9], [-
 const SW = [[-263.9, -15], [-244.8, -15], [-244.8, -25.9], [-263.9, -25.9]];
 const HB = [[-263.9, -27.5], [-246, -27.5], [-246, -84], [-260.5, -84], [-260.5, -37.6], [-263.9, -37.6]];
 const PR = [[-244.8, -15], [-244.8, -13.9], PA, PB, [-232.4, -26], [-233.6, -25.9], [-244.8, -25.9]];
+// pavilion roof (5.58) without the S gallery of the CS Commons behind it (z < -22: the gallery rises through that level)
+const PRr = [[-244.8, -15], [-244.8, -13.9], PA, PB, [-232.4, -26], [-233.6, -25.9], [-233.8, -25.9], [-233.8, -22], [-244.8, -22]];
 const A2 = [-244.8, -15], B2 = [-243.1, -13.55], C2 = [-239.47, -14.71], D2 = [-233.53, -21.74], E2 = [-233.6, -25.9];
 const BK = [A2, B2, C2, D2, E2, [-244.8, -25.9]];
 const TWR = [[-242.86, -19.26], [-238.34, -24.86], [-239.35, -25.68], [-243.87, -20.08]];
 const ER = [[-244.8, -25.9], [-233.6, -25.9], [-233.6, -40], [-244.8, -40]];
 const NR = [[-233.5, -97.5], [-261.5, -97.4], [-261.5, -60], [-233.5, -60]];
 const CW = { c: [-256.4, -47.2], r: 24.7, a: 0.395 };
+const inRing = (p, poly) => { let c = false; for (let i = 0, j = poly.length - 1; i < poly.length; j = i++) { const [xi, zi] = poly[i], [xj, zj] = poly[j]; if ((zi > p[1]) !== (zj > p[1]) && p[0] < ((xj - xi) * (p[1] - zi)) / (zj - zi) + xi) c = !c; } return c; };
+// the drum ellipse past its apex runs outside the pavilion E face (PB -> EQ) and then back in: cut it mid-wall (0.2 m in)
+const EQ = [-232.4, -26];
+const eDepth = (p) => { const ux = EQ[0] - PB[0], uz = EQ[1] - PB[1], l = Math.hypot(ux, uz); return ((p[0] - PB[0]) * uz - (p[1] - PB[1]) * ux) / l; };
+function drumCut(E0) {
+  const out = []; let outside = false;
+  for (let i = 0; i < E0.length; i++) {
+    const p = E0[i], dp = eDepth(p);
+    if (i > E0.length / 2 && dp < 0) outside = true;
+    if (outside && dp >= 0.2) { const q = E0[i - 1], dq = eDepth(q), f = (0.2 - dq) / (dp - dq); out.push([q[0] + (p[0] - q[0]) * f, q[1] + (p[1] - q[1]) * f]); return out; }
+    out.push(p);
+  }
+  return out;
+}
+let DRUM = null; // drum outline (solid 3.9 .. 5.6), set by build()
 // clear: lawns and walks round the building; the S street sidewalk, University St sidewalk and the W parking stay world's
 const CLEAR = [[-265.5, -101], [-229.6, -101], [-229.6, -8.5], [-232.5, -6.0], [-265.5, -6.0]];
 // SE corner plaza + the tree lawns either side of it: the photos (01, 02, 05) show no mature street trees in front of the pavilion
@@ -86,6 +109,9 @@ export async function build(G, zone) {
     green: std({ color: 0x2f5a3c, roughness: 0.6, metalness: 0.2 }),
   };
   const B = Object.fromEntries(Object.entries(M).map(([k, m]) => [k, new Buf(m)]));
+  // veil: the opaque storefront glass, its doors and the lower curtain wall, hidden while the walk-in interior is shown
+  const V = { store: new Buf(M.store), door: new Buf(M.door), cwg: new Buf(M.cwg) };
+  const INT = lawsonInterior({ Lp, L: PL, s0: S0, s1: S1, xs: XS, CW });
   const KB = [1 / 2.4384, 1 / 2.4384, 0], KL = 1 / 1.6, KP = [1 / 3, 1 / 3, 0];
   const box = (buf, f, a, b, o0, o1, y0, y1, k = KL) => fBox(buf, f, Math.min(a, b), Math.max(a, b), o0, o1, y0, y1, k);
   const F = (A, Bq, ring = FP) => makeFace(A, Bq, ring);
@@ -197,7 +223,7 @@ export async function build(G, zone) {
   // ---------------------------------------------------------------- E curtain-wall atrium (arc, 9 modules)
   {
     const pts = arcPts(CW.c, CW.r, CW.a, -CW.a, 18), Lc = polyLen(pts);
-    strip(B.cwg, pts, 0.3, 16.2, -0.06, 9 / Lc, 1 / 2.55, 0.3);
+    strip(B.cwg, pts, 0.3, Y.pl, -0.06, 9 / Lc, 1 / 2.55, 0.3); strip(V.cwg, pts, Y.pl, 9.1, -0.06, 9 / Lc, 1 / 2.55, 0.3); strip(B.cwg, pts, 9.1, 16.2, -0.06, 9 / Lc, 1 / 2.55, 0.3);
     for (let k = 0; k <= 9; k++) { const s = (Lc * k) / 9; if (k > 0 && k < 9) postAt(B.frame, pts, s, 0.07, -0.06, 0.16, 0.3, 16.2); }
     for (const y of [1.6, 4.1, 6.7, 9.1, 11.6, 13.9]) sweepOpen(B.frame, pts, [[-0.06, y - 0.05], [0.12, y - 0.05], [0.12, y + 0.05], [-0.06, y + 0.05]]);
     sweepOpen(B.white, pts, [[-0.1, 0], [0.16, 0], [0.16, 0.3], [-0.06, 0.3]]);
@@ -231,32 +257,36 @@ export async function build(G, zone) {
     holey(B.limeP, fS, 0, fS.L, 0, 5.6, [[2.0, 1.3, 3.0, 3.6]], KP); reveals(B.limeP, fS, 2.0, 1.3, 3.0, 3.6, 0.14, 0, KP[0]);
     atlasQ(B.win, fS, 2.0, 1.3, 3.0, 3.6, -0.14, 1, 1, 4, 2); sconce(fS, 0.9, 2.8);
     holey(B.limeP, fE, 0, fE.L, 0, 5.6, [], KP); holey(B.limeP, fR, 0, fR.L, 0, 5.6, [], KP);
-    fillPoly(B.limeP, PR, 5.58, 1 / 3);
+    fillPoly(B.limeP, PRr, 5.58, 1 / 3);
     // chamfer: piers, recessed storefront (sidelight | doors | fixed | doors | sidelight), transom glass to the soffit
-    const L = fC.L, s0 = 1.6, s1 = L - 1.6;
+    const L = fC.L, s0 = S0, s1 = S1;
     holey(B.limeP, fC, 0, L, 0, 3.9, [[s0, 0, s1, 3.9]], KP);
     for (const [a, b] of [[-0.02, s0], [s1, L + 0.02]]) box(B.limeP, fC, a, b, -0.01, 0.1, Y.pl, 3.9, 1 / 3);
     for (const s of [s0, s1]) fRevS(B.limeP, fC, s, Y.pl, 3.9, 0, -0.6, 1 / 3);
     fRevY(B.limeP, fC, s0, s1, 3.9, 0, -0.6, 1 / 3);
-    fq(B.store, fC, s0, Y.pl, s1, 3.9, -0.62);
-    const xs = [s0 + 0.1, s0 + 1.5, s0 + 3.4, s0 + 4.2, s0 + 6.1, s1 - 0.1];
+    fq(V.store, fC, s0, Y.pl, s1, 3.9, -0.62);
+    const xs = XS;
     for (const x of [s0, ...xs, s1]) box(B.frame, fC, x - 0.05, x + 0.05, -0.62, -0.52, Y.pl, 3.9, 1);
     for (const y of [Y.pl + 0.05, 3.25, 3.85]) box(B.frame, fC, s0, s1, -0.62, -0.52, y - 0.05, y + 0.05, 1);
     for (const [a, b] of [[s0 + 0.1, s0 + 1.5], [s0 + 3.4, s0 + 4.2], [s0 + 6.1, s1 - 0.1]]) box(B.frame, fC, a, b, -0.62, -0.54, 2.25, 2.31, 1);
-    texQ(B.door, fC, xs[1] + 0.03, Y.pl, xs[2] - 0.03, 3.25, -0.57); texQ(B.door, fC, xs[3] + 0.03, Y.pl, xs[4] - 0.03, 3.25, -0.57);
+    texQ(V.door, fC, xs[1] + 0.03, Y.pl, xs[2] - 0.03, 3.25, -0.57); texQ(V.door, fC, xs[3] + 0.03, Y.pl, xs[4] - 0.03, 3.25, -0.57);
     for (const s of [0.8, L - 0.8]) sconce(fC, s, 2.9);
     // drum: half ellipse on the chamfer (projects 2.5 m), chamfered soffit edge, two fascias split by a reveal, coping
-    const E0 = ellPts(Lp, -0.5, 7.5, 4.9, -2.4, 32), E = [Lp(-8.0, -3.9), ...E0, Lp(7.0, -3.9)];
+    // (its W end runs into the pavilion S wall; its E end is cut where it meets the E wall, mid-wall, so nothing of it
+    // reaches into the lobby or the S gallery; the soffit / roof fills close along the chamfer's inner face d = -0.8)
+    const E0 = ellPts(Lp, -0.5, 7.5, 4.9, -2.4, 32), E = [Lp(-8.0, -3.9), ...drumCut(E0), Lp(6.0, -0.8)];
+    const EF = (o) => [...offPts(E, o), Lp(-5.75, -0.8)];
     sweepOpen(B.limeP, E, [[-0.16, 3.9], [0, 4.05]], 1 / 3, 0.05);
     strip(B.limeP, E, 4.05, 4.55, 0, 1 / 3, 1 / 3, 0);
     strip(B.soffD, E, 4.55, 4.6, -0.035); band(B.limeP, E, 4.55, -0.035, 0, 1 / 3); band(B.limeP, E, 4.6, -0.035, 0, 1 / 3);
     strip(B.limeP, E, 4.6, 5.45, 0, 1 / 3, 1 / 3, 0);
     sweepOpen(B.lime, E, [[0, 5.45], [0.07, 5.45], [0.07, 5.6], [-0.5, 5.6]], KL, 0.1);
-    fillPoly(B.soff, offPts(E, -0.16), 3.9, 0.5); fillPoly(B.limeP, offPts(E, 0.07), 5.6, 1 / 3);
+    fillPoly(B.soff, EF(-0.16), 3.9, 0.5); fillPoly(B.limeP, EF(0.07), 5.6, 1 / 3);
+    DRUM = EF(0);
     const sm = 1.5 + polyLen(E0) / 2;
     arcText(B.sign, E, sm - 2.0, sm + 4.6, 4.84, 5.24, 0.012);
     const DL = offPts(E0, -0.9);
-    for (let i = 2; i < DL.length - 2; i += 3) vCyl(B.lampG, DL[i][0], DL[i][1], 0.1, 3.87, 3.895, 8);
+    for (let i = 2; i < DL.length - 2; i += 3) { const [t, d] = toTD(DL[i]); if (!inRing(DL[i], PR) || (d > -0.55 && Math.abs(t) < PL / 2)) vCyl(B.lampG, DL[i][0], DL[i][1], 0.1, 3.87, 3.895, 8); }
   }
   // ---------------------------------------------------------------- pavilion: 2nd-floor block, terrace, tower
   {
@@ -417,18 +447,56 @@ export async function build(G, zone) {
   // ---------------------------------------------------------------- assemble
   const near = new Group(), far = new Group();
   for (const b of Object.values(B)) if (b.p.length) near.add(b.mesh());
+  const veil = new Group(); veil.name = 'lawson_veil';
+  for (const b of Object.values(V)) if (b.p.length) veil.add(b.mesh());
+  near.add(veil);
   for (const b of Object.values(Fb)) if (b.p.length) far.add(b.mesh());
   far.visible = false;
   const q = typeof location !== 'undefined' ? new URLSearchParams(location.search) : null, forceFar = q?.get('far') === '1';
   const group = new Group(); group.name = ID;
-  const pump = lodPump(near, far, C, forceFar ? -1e9 : FAR, (camera) => { trees.update?.(camera); });
+  const pump = lodPump(near, far, C, forceFar ? -1e9 : FAR, (camera) => {
+    trees.update?.(camera);
+    const ib = INT.interior.built; veil.visible = !(ib && ib.visible); // clear storefront / curtain wall onto the lit interior
+  });
   group.add(near, far, pump, trees);
-  const tris = sumTris(B), trisFar = sumTris(Fb);
-  const solids = [FP, [Lp(-6.5, -0.8), Lp(6.0, -0.8), Lp(6.0, 4.6), Lp(-6.5, 4.6)], [Lp(-7.5, 2.6), Lp(-3.6, 2.6), Lp(-3.6, 4.6), Lp(-7.5, 4.6)], [Lp(3.6, 2.6), Lp(6.8, 2.6), Lp(6.8, 4.6), Lp(3.6, 4.6)], arcPts(CW.c, CW.r, CW.a, -CW.a, 8)];
+  const tris = sumTris(B) + sumTris(V), trisFar = sumTris(Fb);
+  // colliders: the block outside the walk-in volume (P1, full height); the walk-in lobby / CS Commons / alcove get their walls,
+  // floors, stair and furniture from the interior (lib/alt-academic-eng-int-lawson.js); y-ranged volumes over it; the
+  // entrance platform, steps, planters and railings at their drawn heights
+  const P1 = [
+    [-263.9, -15.0], [-251.3, -15.0], [-251.3, -44], [-238.5, -44], [-238.5, -56.4], [-233.6, -56.4], [-233.6, -56.7],
+    [-233.5, -97.5], [-238.7, -97.5], [-238.7, -99.3], [-243.6, -99.3], [-243.6, -97.4], [-261.5, -97.4], [-261.6, -37.6], [-263.9, -37.6],
+  ];
+  const rect = (x0, z0, x1, z1) => [[x0, z0], [x1, z0], [x1, z1], [x0, z1]];
+  const quad = (t0, d0, t1, d1) => [Lp(t0, d0), Lp(t1, d0), Lp(t1, d1), Lp(t0, d1)];
+  const IN_TOP = Y.pl + 8.35; // the interior's commons ceiling / gallery tops (lib: CEIL 8.35 over the 0.95 floor)
+  const solids = [
+    P1,
+    rect(-251.3, -22, -248.3, -15.0), // S wing W of the lobby (full height)
+    { poly: rect(-251.3, -44, -248.3, -22), baseY: -2, topY: Y.pl + 3.75, surface: 'concrete' }, // under the W gallery
+    { poly: rect(-251.3, -22, -244.8, -15.0), baseY: Y.pl + 3.75, topY: TOP.s }, // S wing over the lobby
+    { poly: [[-244.8, -13.9], PA, PB, [-244.8, -22.3]], baseY: Y.pl + 3.75, topY: 5.6 }, // pavilion over the lobby
+    { poly: rect(-233.8, -26, -232.3, -22.3), baseY: Y.pl + 3.75, topY: 5.6 },
+    { poly: [A2, B2, C2, D2, [-233.54, -22.3], [-244.8, -22.3]], baseY: 5.6, topY: Y.tr }, // 2nd-floor block S of the gallery (terrace deck on top)
+    { poly: rect(-244.8, -25.9, -233.6, -22.3), baseY: IN_TOP, topY: Y.tr }, // terrace deck over the S gallery
+    { poly: TWR, baseY: Y.tr, topY: 17.5 },
+    { poly: rect(-251.3, -25.9, -244.8, -22.3), baseY: IN_TOP, topY: TOP.s }, // over the S gallery: S wing
+    { poly: rect(-251.3, -44, -246, -27.5), baseY: IN_TOP, topY: TOP.hb }, // taller brick core over the W gallery
+    { poly: [[-251.3, -25.9], [-233.6, -25.9], ...arcPts(CW.c, CW.r, CW.a, -CW.a, 8), [-238.5, -56.4], [-238.5, -44], [-251.3, -44]], baseY: IN_TOP, topY: TOP.e }, // over the commons + alcove
+    { poly: DRUM, baseY: 3.9, topY: 5.6, noNav: true }, // the drum
+    // entrance platform + steps (walkable: noNav, the interior's navOpen runs through the doors), planters, railings
+    { poly: quad(-6.5, -0.8, 6.0, 2.6), baseY: -2, topY: Y.pl, noNav: true },
+    ...[0, 1, 2, 3, 4].map((k) => ({ poly: quad(-3.6, 2.6 + 0.35 * k, 3.6, 2.6 + 0.35 * (k + 1)), baseY: -2, topY: Y.pl - 0.158 * (k + 1), noNav: true })),
+    { poly: quad(-7.5, 2.6, -3.6, 4.6), baseY: -2, topY: 0.6 }, { poly: quad(3.6, 2.6, 6.8, 4.6), baseY: -2, topY: 0.6 },
+    ...[[-5.6, 3.6], [5.2, 3.6]].map(([t, d]) => ({ poly: quad(t - 0.15, d - 0.15, t + 0.15, d + 0.15), baseY: 0.6, topY: 3.2, noNav: true, noProxy: true, surface: 'wood' })),
+    ...[[-6.4, -0.4, -6.4, 2.5], [-6.4, 2.5, -3.7, 2.5], [5.9, -0.7, 5.9, 2.5], [3.7, 2.5, 5.9, 2.5]].map(([ta, da, tb, db]) => ({ poly: quad(Math.min(ta, tb) - 0.04, Math.min(da, db) - 0.04, Math.max(ta, tb) + 0.04, Math.max(da, db) + 0.04), baseY: Y.pl, topY: Y.pl + 1.05, noNav: true, noProxy: true, surface: 'metal' })),
+    ...INT.solids,
+  ];
   const vp = [-216.5, -2.5], tg = [-236, -18];
   return {
     id: ID, group, solids, clear: [CLEAR, CORNER], update() {},
-    stats: { tris, trisFar, draws: near.children.length, drawsFar: far.children.length, trees: TR.length },
+    boxes: INT.boxes, interiorBoxes: INT.interiorBoxes, lights: INT.lights, navOpen: INT.navOpen, interior: INT.interior,
+    stats: { tris, trisFar, draws: near.children.length - 1 + veil.children.length, drawsFar: far.children.length, trees: TR.length },
     view: { x: vp[0], z: vp[1], yaw: Math.atan2(-(tg[0] - vp[0]), -(tg[1] - vp[1])) },
     replaces: ['way/159752222'], footprints: [FP],
   };

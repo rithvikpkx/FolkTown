@@ -7,19 +7,25 @@
 //    gold signage bars + dark steel undercroft benches;
 //  - 3D projecting beveled circular Indiana limestone parapet medallions + real recessed East/West brick wing entrances;
 //  - Hardscape curved concrete & red-brick border plaza (clear polygon eliminates grass bleed).
+// Walk-in interior (team alt/academic-eng, lib/alt-academic-eng-int-cl50.js): the curved concourse behind the storefront, the
+// two side corridors, Lecture Hall 224 (474 seats) and the upper lobby behind the curtain wall. The opaque parallax glass of
+// the door banks + curtain wall sits in a veil group (cl50-veil) hidden while the lazily built interior is shown.
 import { Group } from 'three';
 import { Kit, pbr, flat, parallaxGlass, lodRoot, cv, ctex, hasDOM } from './lib/g3-southwest-kit.js';
+import { cl50Interior } from './lib/alt-academic-eng-int-cl50.js';
 
 const ID = 'cl50', C = [-84, 104], FAR = 250;
 const O = [-83.6, 76.6], R = 46.9, XW = -105.3, XE = -62.2, ZB = 95.5;
 const Y_ROOF = 10.3, Y_ARC0 = 8.0, Y_ARC1 = 8.45, Y_COP0 = 10.45, Y_COP1 = 10.75, Y_SOFF = 4.0;
 const D_PIER = 0.6, D_GLASS = 1.6, D_GF = 4.5, N_PIER = 10, NSEG = 32;
 // Plaza paving height above the module base. memorial-mall levels its pad to ~0.15 m west of x = -84 (over the west half of
-// this plaza), which buried the old flat 0.03 m paving, so the paving rises 0.13 m across x -82..-87 (imperceptible).
-const plzY = (x) => { const t = Math.min(1, Math.max(0, (-82 - x) / 5)); return 0.04 + 0.13 * t * t * (3 - 2 * t); };
+// this plaza), 0.28 m over the module base once the base settled at the east half's lower ground, so the paving sits at
+// 0.19 and rises 0.15 m across x -82..-87 (imperceptible); the interior floor (0.34) steps up from it at the door banks.
+const plzY = (x) => { const t = Math.min(1, Math.max(0, (-82 - x) / 5)); return 0.19 + 0.15 * t * t * (3 - 2 * t); };
 const SB = 1 / 1.74, SVB = 1 / 0.87;
 const ap = (th, r = R) => [O[0] + r * Math.sin(th), O[1] + r * Math.cos(th)];
 const thL = (r) => Math.asin((XW - O[0]) / r), thR = (r) => Math.asin((XE - O[0]) / r);
+const arcPts2 = (r, t0, t1, n = 6) => Array.from({ length: n + 1 }, (_, i) => ap(t0 + ((t1 - t0) * i) / n, r));
 const arcPts = (r, n = NSEG) => Array.from({ length: n + 1 }, (_, i) => ap(thL(r) + ((thR(r) - thL(r)) * i) / n, r));
 const MAIN = [...arcPts(R), [XE, ZB], [XW, ZB]];
 const REAR = [[-97, 86.0], [-76, 86.0], [-76, ZB], [-97, ZB]];
@@ -27,6 +33,7 @@ const WING_W = [[-105.1, 86.3], [-97, 86.3], [-97, ZB], [-105.1, ZB]];
 const WING_E = [[-76, 85.7], [-63.3, 85.7], [-63.3, ZB], [-76, ZB]];
 const Y_WING = 5.4;
 const DOORS = [[-0.31, -0.19], [0.13, 0.25]]; // twin symmetrical recessed entrance vestibules
+const INT = cl50Interior({ O, thA: thL(R - D_GF), thB: thR(R - D_GF), n: 30, doors: DOORS });
 
 function brickBorderTex() {
   if (!hasDOM) return null;
@@ -96,7 +103,7 @@ function arcFace(K, mat, pts, y0, y1, su = 1, sv = 1) {
   for (let i = 0; i + 1 < pts.length; i++) acc += vq(K, mat, pts[i], pts[i + 1], y0, y1, acc, su, sv);
 }
 
-function nearKit(M) {
+function nearKit(M, V) {
   const K = new Kit(M);
   // ---------------- South Curved 10-Pier Colonnade Front ----------------
   const outer = arcPts(R), gl = arcPts(R - D_GLASS), gf = arcPts(R - D_GF);
@@ -107,7 +114,8 @@ function nearKit(M) {
 
   // Upper 2nd-floor curtain wall: smooth dark anodized bronze spandrel (y 4.0..4.82) + mirror-blue parallax glass (4.82..8.0)!
   arcFace(K, 'bronze', gl, Y_SOFF, 4.82);
-  arcFace(K, 'glass', gl, 4.82, Y_ARC0);
+  arcFace(V, 'glass', gl, 4.82, 7.9); // veil: the interior draws clear glass + the upper lobby behind it
+  arcFace(K, 'bronze', gl, 7.9, Y_ARC0); // fascia over the upper lobby ceiling (interior UC 7.9)
   // Bright off-white smooth plastered arcade soffit + glowing recessed round downlights!
   hstrip(K, 'soffit', gl, gf, Y_SOFF, 0.5);
   {
@@ -142,11 +150,16 @@ function nearKit(M) {
         // Recessed multi-leaf dark-bronze glazed vestibule doors + transom + push bars + gold lettering accent
         const ops = [{
           u0: 0.05, u1: L - 0.05, v0: 0.03, v1: 3.45, depth: 0.32,
-          glass: 'door', frame: 'bronze', fw: 0.065, mull: [0.5], tran: [0.74],
-          overlay: [{ mat: 'bronze', v0: 1.05, v1: 1.13, d: 0.03 }, { mat: 'gold', v0: 1.65, v1: 1.72, d: 0.02 }],
+          glass: null, frame: 'bronze', fw: 0.065, mull: [], tran: [0.74], overlay: [],
           recessMat: 'bronze',
         }];
-        K.wall(a, b, { y0: 0, y1: Y_SOFF, ops, mat: 'brickD', su: SB, sv: SVB, normal: [Math.sin(tm), Math.cos(tm)] });
+        const w = K.wall(a, b, { y0: 0, y1: Y_SOFF, ops, mat: 'brickD', su: SB, sv: SVB, normal: [Math.sin(tm), Math.cos(tm)] });
+        // veil: the opaque lit-vestibule pane, its centre mullion, push bar + gold lettering (the interior has real doors)
+        const vqd = (mat, u0, v0, u1, v1, d, unit) => V.b(mat).q(w.P(u0, v0, d), w.P(u1, v0, d), w.P(u1, v1, d), w.P(u0, v1, d), 1, 1, unit ? [[0, 0], [1, 0], [1, 1], [0, 1]] : undefined);
+        vqd('door', 0.05, 0.03, L - 0.05, 3.45, -0.32, true);
+        vqd('bronze', L / 2 - 0.0325, 0.03, L / 2 + 0.0325, 3.45, -0.28);
+        vqd('bronze', 0.05, 1.05, L - 0.05, 1.13, -0.29);
+        vqd('gold', 0.05, 1.65, L - 0.05, 1.72, -0.30);
       } else {
         // 1.20 m smooth buff-limestone wainscot base + warm red-brown brick above (photo 02!)
         K.wall(a, b, { y0: 0, y1: 1.20, ops: [], mat: 'stone', su: 0.5, sv: 0.5, normal: [Math.sin(tm), Math.cos(tm)] });
@@ -193,7 +206,8 @@ function nearKit(M) {
 
   // ---------------- Side & Rear Brick Walls, Bands, Roof, & Recessed East/West Side Entrances ----------------
   const zL = ap(thL(R))[1], zR = ap(thR(R))[1];
-  for (const [a, b] of [[[XW, ZB], [XW, zL]], [[XE, zR], [XE, ZB]], [[XE, ZB], [XW, ZB]]]) vq(K, 'brick', a, b, 0, Y_COP0, 0, SB, SVB);
+  // (the N wall skips x -97..-76, where Lecture Hall 224 runs on into the rear block's stage house)
+  for (const [a, b] of [[[XW, ZB], [XW, zL]], [[XE, zR], [XE, ZB]], [[XE, ZB], [-76, ZB]], [[-97, ZB], [XW, ZB]]]) vq(K, 'brick', a, b, 0, Y_COP0, 0, SB, SVB);
   K.band('stone', MAIN, Y_ARC0, Y_ARC1, 0.07, { s: 0.5 });
   K.band('stone', MAIN, Y_COP0, Y_COP1, 0.11, { s: 0.5 });
   K.band('brick', MAIN, Y_ROOF, Y_COP1, -0.3, { top: true, bottom: false });
@@ -204,7 +218,7 @@ function nearKit(M) {
     K.box('stone', Math.min(a[0], a[0] + dx), 0, Math.min(a[1], b[1]), Math.max(a[0], a[0] + dx), 1.20, Math.max(a[1], b[1]), { s: 0.5 });
   }
   // Rear lecture-hall block
-  K.ringWalls('brick', REAR, 0, Y_COP0, SB);
+  for (const [a, b] of [[REAR[0], REAR[1]], [REAR[1], REAR[2]], [REAR[3], REAR[0]]]) vq(K, 'brick', a, b, 0, Y_COP0, 0, SB, SB); // open S edge: the hall
   K.band('stone', REAR, Y_ARC0, Y_ARC1, 0.06, { s: 0.5 });
   K.band('stone', REAR, Y_COP0, Y_COP1, 0.10, { s: 0.5 });
   K.cap('roof', REAR, Y_ROOF, 0.5);
@@ -265,24 +279,23 @@ function farKit(M) {
   return K;
 }
 
-// Walkable curved colonnade collision: recessed building mass + 10 individual pier solids (arcade 3.3 m wide is 100% walkable!)
+// Collision: 10 pier solids, the curtain-wall band + colonnade roof over the walkable arcade, the side wings; the building
+// behind the storefront (concourse walls, doors, hall, stairs, upper lobby, rear block) comes from the interior lib.
 function solids() {
-  const S = [[...arcPts(R - D_GF, 16), [XE, ZB], [XE, 85.7], [XW, 86.3]].map((p) => [...p])];
+  const S = [];
   const sq = (x, z, h) => ({ poly: [[x - h, z - h], [x + h, z - h], [x + h, z + h], [x - h, z + h]], baseY: 0, topY: Y_ARC0, surface: 'concrete' });
   const a0 = thL(R) + D_PIER / R + 0.004, a1 = thR(R) - D_PIER / R - 0.004;
   for (let k = 0; k < N_PIER; k++) {
     const [x, z] = ap(a0 + ((a1 - a0) * k) / (N_PIER - 1), R - D_PIER);
     S.push(sq(x, z, 0.60));
   }
-  // Side return walls closing only the extreme east/west edges of the arcade
-  const zLg = ap(thL(R - D_GF))[1], zL = ap(thL(R))[1], zRg = ap(thR(R - D_GF))[1], zR = ap(thR(R))[1];
-  S.push(
-    { poly: [[XW, zLg], [XW + 0.3, zLg], [XW + 0.3, zL], [XW, zL]], baseY: 0, topY: Y_COP0, surface: 'concrete' },
-    { poly: [[XE - 0.3, zRg], [XE, zRg], [XE, zR], [XE - 0.3, zR]], baseY: 0, topY: Y_COP0, surface: 'concrete' },
-  );
-  // Overhead colonnade roof/2nd-floor slab above the walkable arcade (y = Y_SOFF..Y_COP0, noNav: true -> leaves ground 0..4 m wide open!)
-  S.push({ poly: [...arcPts(R, 14), ...arcPts(R - D_GF, 14).reverse()], baseY: Y_SOFF, topY: Y_COP0, surface: 'concrete', noNav: true, noProxy: true });
-  return S;
+  // curtain wall over the arcade (the upper lobby's outer face) + the colonnade roof above it; the arcade (r 42.4..46.9, y 0..4) stays open
+  S.push({ poly: [...arcPts(45.45, 14), ...arcPts(45.15, 14).reverse()], baseY: Y_SOFF, topY: Y_ARC0, surface: 'glass', noNav: true });
+  S.push({ poly: [...arcPts(R, 14), ...arcPts(R - D_GF, 14).reverse()], baseY: Y_ARC0, topY: Y_COP0, surface: 'concrete', noNav: true, noProxy: true });
+  for (const W of [WING_W, WING_E]) S.push({ poly: W.map((p) => [...p]), baseY: 0, topY: Y_WING, surface: 'brick' });
+  // the paving in front of the two door banks (physics stands on it: the 0.34 m interior floor is two easy steps up)
+  for (const [d0, d1] of DOORS) S.push({ poly: [...arcPts2(R - D_GF - 0.05, d0 - 0.01, d1 + 0.01), ...arcPts2(R - D_GF + 1.6, d0 - 0.01, d1 + 0.01).reverse()], baseY: -0.3, topY: 0.19, surface: 'concrete', noNav: true });
+  return [...S, ...INT.solids];
 }
 
 // Walk-mode floor on the raised plaza ring (module-base relative; the loader adds baseY)
@@ -295,10 +308,12 @@ function plazaFloor(x, z) {
 export async function build(G = {}, zone) {
   void G; void zone;
   const M = mats();
-  const near = nearKit(M).group('cl50-near'), far = farKit(M).group('cl50-far');
+  const V = new Kit(M);
+  const near = nearKit(M, V).group('cl50-near'), far = farKit(M).group('cl50-far');
+  const veil = V.group('cl50-veil'); near.add(veil);
   const { root } = lodRoot(ID, near, far, C, FAR);
   const group = new Group(); group.name = ID; group.add(root);
-  const stats = { tris: near.userData.tris, draws: near.userData.draws, trisFar: far.userData.tris, drawsFar: far.userData.draws };
+  const stats = { tris: near.userData.tris + veil.userData.tris, draws: near.userData.draws + veil.userData.draws, trisFar: far.userData.tris, drawsFar: far.userData.draws };
   group.userData.stats = stats;
   // Carve walkable curved arcade path underneath the 10-pier colonnade
   const walkArc = arcPts(R - 2.6, 12);
@@ -312,9 +327,10 @@ export async function build(G = {}, zone) {
     noGrass: [[...arcPts(R + 11.8, 14), ...arcPts(R - D_GF - 0.5, 14).reverse()]], // grass tufts stay off the plaza (clear does not mask tufts)
     group,
     solids: solids(),
-    navOpen,
+    navOpen: [...navOpen, ...INT.navOpen],
+    boxes: INT.boxes, interiorBoxes: INT.interiorBoxes, lights: INT.lights, interior: INT.interior,
     floor: plazaFloor, // walk mode: stand on the raised plaza paving
     stats,
-    update() {},
+    update() { const ib = INT.interior.built; veil.visible = !(ib && ib.visible); }, // clear glass onto the lit interior
   };
 }

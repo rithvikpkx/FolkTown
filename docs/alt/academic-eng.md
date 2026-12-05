@@ -6,7 +6,7 @@ Branch `alt/academic-eng`. The previous session stopped on 1 December 2026 when 
 
 | id | way | state | near tris / draws | far tris / draws | notes |
 |---|---|---|---|---|---|
-| arms | 117146481 | at bar (8 demo rounds + walk-scene check; round 8 lowered the atrium to 16.6 m and made the NW "A" hole triangular, `arms-prow.jpg`) | 61.2k / 29 (statue incl.) | 2.4k / 10 | frame, atrium "A", wings, Kirk Plaza, statue (`lib/alt-academic-eng-arms-statue.js`, GLBs 0.24 MB) |
+| arms | 117146481 | at bar (8 demo rounds + walk-scene check; round 8 lowered the atrium to 16.6 m and made the NW "A" hole triangular, `arms-prow.jpg`) | 61.2k / 29 (statue incl.) | 2.4k / 10 | frame, atrium "A", wings, Kirk Plaza, statue (`lib/alt-academic-eng-arms-statue.js`, GLBs 0.24 MB); walk-in main atrium (Apollo CM replica, open stair to the NE landing), `lib/alt-academic-eng-int-arms.js`, see `academic-eng/interiors.md` |
 | potr | 117147170 | at bar (3 rounds) | 19.5k / 34 | 314 / 3 | `academic-eng/potr.md` |
 | phys | 74340895 | at bar (3 rounds) | 41.5k / 24 | 206 / 5 | `academic-eng/phys.md`; SE bay 5 left for the skywalk |
 | bhee | 158307860 | at bar (3 rounds, `bhee-front-sbs.jpg`, aerial, far) | 41.3k / 33 | 146 / 7 | `academic-eng/bhee.md` |
@@ -22,8 +22,8 @@ Branch `alt/academic-eng`. The previous session stopped on 1 December 2026 when 
 | bechtel | 693623661 | at bar, exterior (5 in-game rounds: lit makerspace faked with emissive interior cards behind the ground-floor glass (`bechtel-store-sbs.jpg`, `bechtel-interior-sbs.jpg`), matte silver rainscreen, charcoal slots, reflective curtain wall, young street trees, sidewalks, shrub bed, `bechtel-main-sbs.jpg`, `bechtel-west-sbs.jpg`, `bechtel-east-sbs.jpg`, `bechtel-wall-sbs.jpg`, aerial) | 14.8k (incl. interior) | 90 | `academic-eng/bechtel.md`; walk-in makerspace interior unchanged |
 | lynn | (hotspot) | round 3 in game (`lynn-ne-sbs.jpg`): NE view re-aimed, locust moved off the sign, weeping evergreens and clustered shrubs replace cones and single blobs | (unchanged) | (unchanged) | `lynn.js`, shared `lib/alt-academic-eng-vet-kit.js` |
 | vet-hospital | (hotspot) | round 3 in game (`vet-addl-sbs.jpg`, `vet-link-sbs.jpg`, `vet-entb-sbs.jpg`): young pears and lindens replace the mature trees north of block A and in the garden, clustered shrubs, new `w-vet-link` pose | (unchanged) | (unchanged) | `vet-hospital.js`; shrub clusters still read faceted, link glazing dark |
-| lawson | (hotspot) | round 2 in game (`lawson-se-sbs.jpg`, `lawson-door-sbs.jpg`): lit white storefront, silver letters, `CORNER` clear removes the two mature context street trees in front of the SE pavilion | 22.3k / 31 meshes (+ trees 11.6k instanced) | 143 / 6 | the earlier "far LOD 0 tris" was a measuring error: far group is visible past 250 m |
-| cl50 | 309492283 | round 2 in game (`cl50-colonnade-sbs.jpg`, `cl50-arcade-sbs.jpg`): warmer brick, mirror-blue curtain glass (fewer lit rooms, lower interior strength), plaza `noGrass`, plaza paving raised over memorial-mall's 0.15 m pad with a limestone curb and a walk-mode `floor()` | 7.1k (near + far) | (in total) | the curb shows about 0.3 m on the east edge where the ground falls away |
+| lawson | (hotspot) | round 2 in game (`lawson-se-sbs.jpg`, `lawson-door-sbs.jpg`): lit white storefront, silver letters, `CORNER` clear removes the two mature context street trees in front of the SE pavilion. Walk-in lobby and CS Commons interior (5 Dec 2026, `academic-eng/interiors.md`, `int-lawson-*.jpg`): lazy, 20 draws, about 8.5k tris, 8 lights | 22.3k / 31 meshes (+ trees 11.6k instanced) | 143 / 6 | the earlier "far LOD 0 tris" was a measuring error: far group is visible past 250 m |
+| cl50 | 309492283 | round 2 in game (`cl50-colonnade-sbs.jpg`, `cl50-arcade-sbs.jpg`): warmer brick, mirror-blue curtain glass (fewer lit rooms, lower interior strength), plaza `noGrass`, plaza paving raised over memorial-mall's 0.15 m pad with a limestone curb and a walk-mode `floor()`. Walk-in U-concourse, Lecture Hall 224 (474 seats) and upper lobby (5 Dec 2026, `academic-eng/interiors.md`, `int-cl50-*.jpg`): lazy, 18 draws, 23.8k tris, 8 lights | 7.1k (near + far) | (in total) | the curb shows about 0.3 m on the east edge where the ground falls away |
 
 ## Checks done
 - Merged `high-fidelity-alternate` (e0e2fc4). The build, `node tools/saltline-check.mjs` and the `?walk=1` check all passed with 0 console errors.
@@ -41,6 +41,7 @@ Branch `alt/academic-eng`. The previous session stopped on 1 December 2026 when 
 3. Check the Engineering Mall tie-in (`engineering-fountain` paths) for POTR, BHEE, MSEE, ME and PHYS.
 
 ## Open items (4 Dec 2026)
+- **Interiors (5 Dec 2026)**: Lawson lobby and Commons, and the CL50 concourse, Hall 224 and upper lobby, are walk-in. The ARMS atrium is next. See `academic-eng/interiors.md` for spaces, numbers and gaps.
 - **Grass on paving** (Hagle/Bechtel plazas): fixed in `ground.js` (shared world file): the footway mask now uses the OSM width. CL50 now returns `noGrass` for its plaza, because `clear` does not mask the near-camera tufts.
 - **Bechtel**: the mansard look came from the canted `fascia()` cornice. It is now a plumb 1.1 m band, 0.45 m proud of the glass, so the top reads as a flat frame.
 - **ARMS polish**: the sign letters have a faint emissive so they read on the shaded face, and the statue bronze is less orange (0x6e6556). Kirk Plaza now returns `noGrass` (tufts were growing on the pavers), `arms-statue-kirk-sbs.jpg`. Round 2: Kirk Plaza is grey poured-concrete slabs. The statue plinth has two warm limestone tiers (the upper one is set back 0.1 m) with notches. The statue faces out square from the wing (yaw -2.46). Photos add7fe and dadc9b confirm the statue stands in front of the atrium glass near the wing corner, so its position was kept. The Kirk face has a stone band at about 1 m, a shorter planter under the sign, and ornamental grasses toward P (`arms-kirk-add7fe-sbs.jpg`, `arms-statue-front-sbs.jpg`). The `w-arms-kirk` pose has been re-aimed. Known gaps: the notches render as dark slots, and the slab joints are simplified.
@@ -49,7 +50,7 @@ Branch `alt/academic-eng`. The previous session stopped on 1 December 2026 when 
 
 ## Assets
 
-Nothing new is downloaded into the game for these buildings except the statue GLBs. Every other surface reuses textures already in the repo and already recorded by their owners.
+Nothing new is downloaded into the game for these buildings except the statue GLBs and the four ambientCG interior textures below. Every other surface reuses textures already in the repo and already recorded by their owners.
 
 | shipped asset | used by | source | author | licence |
 |---|---|---|---|---|
@@ -58,6 +59,15 @@ Nothing new is downloaded into the game for these buildings except the statue GL
 | `walk/walc/limestone-hifi.jpg`, `brick-hifi.jpg`, `brick-n.jpg`, `roof-tile*.jpg`, `hifi/walc/pavers.jpg` | arms, phys, dsai, me | reused from the WALC module, recorded in its notes | see WALC | see WALC |
 | `walk/concrete-albedo.jpg`, `pavers-albedo.jpg`, `grass-albedo.jpg` | all | reused from the base walk scene, recorded in `docs/assets.md` | see there | see there |
 | procedural canvas textures (far-LOD bay atlases, signs, glass, soffit panels) | all | generated in code | n/a | n/a |
+| `public/campus/hotspots/academic-eng/maple.jpg` (1024², recoloured to pale maple) | lawson interior (fascia, stair, doors, wall panels) | https://ambientcg.com/view?id=Wood063 | ambientCG | CC0 |
+| `public/campus/hotspots/academic-eng/terrazzo.jpg` (1024²) | lawson interior floor | https://ambientcg.com/view?id=Terrazzo013 | ambientCG | CC0 |
+| `public/campus/hotspots/academic-eng/walnut.jpg` (1024²) | cl50 interior (Hall 224 desks) | https://ambientcg.com/view?id=Wood066 | ambientCG | CC0 |
+| `public/campus/hotspots/academic-eng/terrazzo.jpg`, `carpet-blue.jpg` (reused, no new file) | cl50 interior (concourse floor, aisles) | see the rows above | ambientCG | CC0 |
+| interior canvas textures (split-face CMU block, galaxy / Earth / Shuttle panels) | cl50 interior | generated in code | n/a | n/a |
+| `public/campus/hotspots/academic-eng/carpet-blue.jpg` (512²) | lawson / cl50 interior carpet | https://ambientcg.com/view?id=Carpet012 | ambientCG | CC0 |
+| interior canvas textures (acoustic tile grid, pebble carpet pattern, bulletin boards) | lawson interior | generated in code | n/a | n/a |
+| interior canvas textures (Apollo CM skin with UNITED STATES lettering and flag, white wall panels, polished concrete mottle) | arms interior | generated in code | n/a | n/a |
+| `public/campus/hotspots/academic-eng/maple.jpg` (reused, no new file) | arms interior (bench) | see the rows above | ambientCG | CC0 |
 
 Reference photographs are not shipped. They are only used for modelling and the side-by-side shots in `docs/alt/shots/academic-eng/`. Each file's URL, author, licence and size is listed in `reference/alt/<id>/sources.txt`:
 

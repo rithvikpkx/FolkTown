@@ -13,11 +13,16 @@
 //   * north: flat-roofed kitchen block, glazed entrance in the V notch, loading dock to the service drive.
 // Site from the ESRI aerial + OSM: brick-paver plaza at the SE face crossed by concrete bands, the wide walk and the walk that
 // hugs the sail on the west, juniper beds and young trees toward Stadium Avenue, Purdue lamps.
+// Interior (lib/ford-interior.js, lazy): the SE glass lobby, the dining room under the hall and the Thyme Square servery. The
+// glass the interior is seen through (SE curtain wall, east return, east slots, south gable windows) is its own mesh, swapped
+// for clear glass while the interior is shown (update()).
 // Units: metres, local y = 0 at the pad grade (the group sits at the terrain base).
 import { BoxGeometry, Mesh, MeshBasicMaterial } from 'three';
 import { buildWalkTrees } from '../env/trees.js';
 import data from './data/alt-dorms-north.json';
-import { std, inPoly } from './lib/common.js';
+import { std, inPoly, Buf } from './lib/common.js';
+import { nightPaneGlass, clearArchGlassMaterial } from './lib/glass.js';
+import { fordInterior, FLOOR_Y } from './lib/ford-interior.js';
 import { kit, pbr, farTex, upN, norm, offLine } from './lib/g5-farwest-kit.js';
 import { siteMats, POFF, brickTex, textTex, signQuad, mixTileMat, campusLamp, trashCan, dumpster } from './lib/alt-dorms-north-kit.js';
 import { rectRing } from './lib/alt-dorms-north-hall.js';
@@ -35,7 +40,23 @@ const NBLK = [[-488.6, -581.9], [-479.84, -581.89], [-474.97, -573.39], [-462.36
 const NB_ROOF = 8.5, NB_TOP = 9.0;
 const TIP = [-471, -488.56], SE_E = [-456.26, -497.88], TIPY = 12.8; // prow and the SE glass face
 const WR = 7.25, WT = 7.6; // glass wing roof / coping top
+const DH_W = 8.8 + 0.15; // dining room ceiling (ford-interior.js DH + FLOOR_Y)
 const ARC = [[-492.65, -550.68], [-492.1, -541.3], [-491.5, -535.2], [-490.5, -529.3], [-489.3, -523.4], [-487.7, -517.5], [-485.8, -511.7], [-483.6, -506.1], [-481.2, -500.6], [-478.4, -495.9], [-475.0, -491.9], TIP];
+
+// polygon clipped to an axis-aligned rect (Sutherland-Hodgman, four half-planes)
+function clipRect(poly, x0, z0, x1, z1) {
+  let P = poly;
+  for (const [k, lim, sg] of [[0, x0, 1], [0, x1, -1], [1, z0, 1], [1, z1, -1]]) {
+    const out = [], ins = (p) => (p[k] - lim) * sg >= 0;
+    for (let i = 0; i < P.length; i++) {
+      const a = P[i], b = P[(i + 1) % P.length], ia = ins(a), ib = ins(b);
+      if (ia) out.push(a);
+      if (ia !== ib) { const t = (lim - a[k]) / (b[k] - a[k]); out.push([a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t]); }
+    }
+    P = out; if (P.length < 3) return P;
+  }
+  return P;
+}
 
 // Catmull-Rom densify, then resample at ~1.2 m with exact breakpoints
 function arcSamples(ctrl, breaks, step = 1.2) {
@@ -85,6 +106,11 @@ export async function build(G = {}) {
   }, { FAR: 250 });
   const { B, F, R } = K;
   const boxes = [];
+  // hero glass: the panes the interior is seen through, routed into their own buffer (K's panes always write B.glass)
+  const heroMat = nightPaneGlass(std({ vertexColors: true, roughness: 0.12, metalness: 0.65, envMapIntensity: 1.0 }), ID);
+  const heroClear = clearArchGlassMaterial({ name: 'ford_hero_clear_glass', minAlpha: 0.06, maxAlpha: 0.7 });
+  const heroBuf = new Buf(heroMat, true); { const t = heroBuf.tri.bind(heroBuf); heroBuf.tri = (a, b, c, ua, ub, uc, col) => t(a, b, c, ua, ub, uc, col ?? [1, 1, 1]); }
+  const hero = (fn) => { const keep = B.glass; B.glass = heroBuf; try { fn(); } finally { B.glass = keep; } };
 
   // ---------- helpers ----------
   const brick = (f, s0, y0, s1, y1, holes = []) => { if (y1 > y0 && s1 > s0) K.wall(B.brick, f, s0, y0, s1, y1, holes, SB[0], SB[1]); };
@@ -160,7 +186,8 @@ export async function build(G = {}) {
   const hallBand = (f, s0, s1, y0) => { brick(f, s0, y0, s1, EAVE - 0.3); stone(f, s0, EAVE - 0.3, s1, EAVE); K.blk(B.stone, f, s0, EAVE - 0.3, s1, EAVE - 0.18, 0, 0.06); far(f, s0, y0, s1, EAVE); };
   K.bar([[HXC, HZN], [HXC, HZS]], HX1 - HX0, EAVE, RIDGE, {
     ends: ['none', 'none'], roof: 'roof', ov: 0.35,
-    wallFn: (f, y0, y1, info) => { if (info.side === undefined) return; const x = f.a[0], s = [f.at(x, -548.6), f.at(x, HZS)].sort((p, q) => p - q); hallBand(f, s[0], s[1], 7.0); },
+    // (the east side stands inside the dining room below the east strip's roof: only its top shows)
+    wallFn: (f, y0, y1, info) => { if (info.side === undefined) return; const x = f.a[0], s = [f.at(x, -548.6), f.at(x, HZS)].sort((p, q) => p - q); hallBand(f, s[0], s[1], f.n[0] > 0 ? 9.3 : 7.0); },
   });
   // south parapet gable (woody86 / Scholer): brick, 2x2 centre window, two side windows, stone T vent, rake coping, kneelers
   {
@@ -170,9 +197,9 @@ export async function build(G = {}) {
     brick(f, 0, 7.2, L, EAVE, holes); far(f, 0, WT, L, EAVE);
     const l = f.P(0, EAVE), r = f.P(L, EAVE), t = f.P(c, RIDGE);
     B.brick.tri(l, r, t, [0, EAVE * SB[1]], [L * SB[0], EAVE * SB[1]], [c * SB[0], RIDGE * SB[1]]); F.farBrick.tri(l, r, t, [0, 0], [L * FB[0], 0], [c * FB[0], 6 * FB[1]]);
-    K.win(f, ...cw, { cols: 2, rows: [8.9], dep: 0.22, reveal: B.stone, frame: B.white, fw: 0.07, tint: [0.18, 0.21, 0.24], blinds: 0.3, sill: { buf: B.stone, h: 0.14, o: 0.08, ext: 0.1 } });
+    hero(() => K.win(f, ...cw, { cols: 2, rows: [8.9], dep: 0.22, reveal: B.stone, frame: B.white, fw: 0.07, tint: [0.18, 0.21, 0.24], blinds: 0.3, sill: { buf: B.stone, h: 0.14, o: 0.08, ext: 0.1 } }));
     for (const [s0, s1, y0, y1] of [[cw[0] - 0.22, cw[0], cw[1], cw[3]], [cw[2], cw[2] + 0.22, cw[1], cw[3]], [cw[0] - 0.22, cw[2] + 0.22, cw[3], cw[3] + 0.22]]) K.blk(B.stone, f, s0, y0, s1, y1, 0, 0.06);
-    for (const w of sw) K.win(f, ...w, { cols: 2, rows: [], dep: 0.2, reveal: B.stone, frame: B.white, fw: 0.07, tint: [0.18, 0.21, 0.24], blinds: 0.3, sill: { buf: B.stone, h: 0.12, o: 0.08, ext: 0.06 } });
+    for (const w of sw) hero(() => K.win(f, ...w, { cols: 2, rows: [], dep: 0.2, reveal: B.stone, frame: B.white, fw: 0.07, tint: [0.18, 0.21, 0.24], blinds: 0.3, sill: { buf: B.stone, h: 0.12, o: 0.08, ext: 0.06 } }));
     // stone T vent: head bar, jambs, sill, dark louvre
     K.blk(B.stone, f, c - 0.75, 13.6, c + 0.75, 13.9, 0, 0.08);
     K.blk(B.stone, f, c - 0.35, 11.0, c - 0.2, 13.6, 0, 0.06); K.blk(B.stone, f, c + 0.2, 11.0, c + 0.35, 13.6, 0, 0.06); K.blk(B.stone, f, c - 0.35, 10.85, c + 0.35, 11.0, 0, 0.07);
@@ -221,7 +248,7 @@ export async function build(G = {}) {
   }
 
   // ================= east façade (GIS pilaster bays), the letter wall =================
-  const GIS = data.gis['40'];
+  const GIS = data.gis['40'], eastSlots = [];
   for (const f of K.ringFaces(GIS)) {
     if (!(f.a[0] > -453 && f.b[0] > -453)) continue;
     const mz = (f.a[1] + f.b[1]) / 2, top = mz < -562.7 ? NB_TOP : EAVE, L = f.L;
@@ -233,7 +260,12 @@ export async function build(G = {}) {
     }
     stone(f, 0, 0, L, 1.5, slots); brick(f, 0, 1.5, L, top - 0.4, slots); stone(f, 0, top - 0.4, L, top);
     K.blk(B.stone, f, -0.04, top - 0.18, L + 0.04, top, 0, 0.08); K.blk(B.stone, f, -0.03, 1.44, L + 0.03, 1.5, 0, 0.05);
-    for (const [s0, y0, s1, y1] of slots) K.win(f, s0, y0, s1, y1, { ...winO, rows: [y0 + (y1 - y0) * 0.5], sill: { buf: B.stone, h: 0.12, o: 0.08, ext: 0.06 } });
+    const inHall = mz > -548.6 && mz < HZS; // slots into the dining room: hero glass, recorded for its linings
+    for (const [s0, y0, s1, y1] of slots) {
+      const w = () => K.win(f, s0, y0, s1, y1, { ...winO, rows: [y0 + (y1 - y0) * 0.5], sill: { buf: B.stone, h: 0.12, o: 0.08, ext: 0.06 } });
+      if (!inHall) { w(); continue; }
+      hero(w); const p = f.P(s0, 0), q = f.P(s1, 0); eastSlots.push({ x: p[0], z0: p[2], z1: q[2] });
+    }
     far(f, 0, 0, L, top, slots.length && !( L > 6 && L < 6.6) ? F.farSlot : F.farBrick);
   }
   { // letter wall (Student Life photo): limestone base, brick, stone cornice; silver serif letters
@@ -247,14 +279,20 @@ export async function build(G = {}) {
   const T1 = 5.0, topSE = (t) => (t < T1 ? TIPY - ((TIPY - WT) * t) / T1 : WT);
   const bandLo = (t) => (t < T1 ? TIPY - 2.05 + ((WR - (TIPY - 2.05)) * t) / T1 : WR), bandHi = (t) => (t < T1 ? TIPY - 1.6 + ((WT - (TIPY - 1.6)) * t) / T1 : WT);
   const curtO = { dep: 0.35, rows: [2.9], mbuf: B.champ, mw: 0.08, md: 0.12, reveal: B.champ, blinds: 0, tint: [0.13, 0.16, 0.18] };
-  const SE = K.face(TIP, SE_E, [0.534, 0.845]);
+  const SE = K.face(TIP, SE_E, [0.534, 0.845]), PW = 2.2, xs = [];
   {
-    const f = SE, L = f.L, PW = 2.2;
+    const f = SE, L = f.L;
     // prow pier: limestone block, brick above
     K.blk(B.stone, f, -0.1, 0, PW, 2.4, -0.2, 0.1); brick(f, 0, 2.4, PW, 4.4);
-    // curtain wall with two door pairs near the east end
-    const xs = []; { const d0 = L - 4.6, n = Math.max(1, Math.round((d0 - PW) / 1.5)); for (let i = 0; i <= n; i++) xs.push(PW + ((d0 - PW) * i) / n); for (const d of [-3.7, -2.8, -1.9, -1.0, 0]) xs.push(L + d); }
-    K.curtain(f, PW, 0.15, L, 4.4, { ...curtO, xs }); K.blk(B.champ, f, PW, 0, L, 0.15, -0.35, -0.2);
+    // curtain wall with two door pairs near the east end (the door bays: transom glass only, the leaves are the interior's)
+    { const d0 = L - 4.6, n = Math.max(1, Math.round((d0 - PW) / 1.5)); for (let i = 0; i <= n; i++) xs.push(PW + ((d0 - PW) * i) / n); for (const d of [-3.7, -2.8, -1.9, -1.0, 0]) xs.push(L + d); }
+    hero(() => {
+      K.curtain(f, PW, 0.15, L - 4.6, 4.4, { ...curtO, xs: xs.filter((s) => s <= L - 4.6 + 1e-6) });
+      K.curtain(f, L - 4.6, 2.44, L - 1.0, 4.4, { ...curtO, reveal: false, xs: [L - 4.6, L - 3.7, L - 2.8, L - 1.9, L - 1.0] });
+      K.curtain(f, L - 1.0, 0.15, L, 4.4, { ...curtO, xs: [L - 1.0, L] });
+    });
+    for (const s of [L - 4.6, L - 2.8, L - 1.0]) K.blk(B.champ, f, s - 0.04, 0.15, s + 0.04, 2.44, -0.35, -0.23);
+    K.blk(B.champ, f, PW, 0, L, 0.15, -0.35, -0.2);
     for (const s of [L - 4.15, L - 3.25, L - 2.35, L - 1.45]) K.blk(B.steel, f, s - 0.02, 0.9, s + 0.02, 1.15, -0.35, -0.24);
     K.blk(B.champ, f, L - 4.6, 2.36, L - 1.0, 2.44, -0.35, -0.25);
     // stone drip, brick band, coping; the rising part toward the prow
@@ -274,7 +312,7 @@ export async function build(G = {}) {
   }
   { // east return (3.1 m): glazed the same way
     const f = K.face(SE_E, [-456.25, -501.01], [1, 0]);
-    K.curtain(f, 0, 0.15, f.L, 4.4, { ...curtO, bay: 1.55 }); K.blk(B.champ, f, 0, 0, f.L, 0.15, -0.35, -0.2);
+    hero(() => K.curtain(f, 0, 0.15, f.L, 4.4, { ...curtO, bay: 1.55 })); K.blk(B.champ, f, 0, 0, f.L, 0.15, -0.35, -0.2);
     K.blk(B.stone, f, -0.4, 4.4, f.L, 4.65, 0, 0.4); brick(f, 0, 4.65, f.L, WR); cope(f, -0.06, f.L, WR, WT);
     far(f, 0, 4.4, f.L, WT); far(f, 0, 0, f.L, 4.4, F.farGlass);
   }
@@ -378,9 +416,15 @@ export async function build(G = {}) {
   const trees = data.trees.filter(([x, z]) => x > PAD[0][0] && x < PAD[1][0] && z > PAD[0][1] && z < PAD[2][1] && !inBld(x, z) && !inPoly(x, z, PLAZA) && !nearWalk(x, z, 0.8) && Math.hypot(x + 458.2, z + 478.9) > 1); // drop the plaza-corner conifer (reads as a dark blob beside the bench)
   for (const [x, z, sp, s] of [[-466, -477.6, 'locust', 0.45], [-444.5, -540, 'oak', 0.6]]) if (!inBld(x, z) && !nearWalk(x, z, 0.3)) trees.push([x, z, sp, s]);
 
+  // ---------- interior (lazy meshes, eager colliders) ----------
+  const int = fordInterior({ baseY, brick: K.M.brick, se: { P, L: SE.L, xs, PW }, east: { line: GIS.slice(7, 20), slots: eastSlots } });
+
   // ---------- assemble ----------
+  B.heroGlass = heroBuf; // (set on the kit's buffer table: finish() meshes it with the rest)
   const res = K.finish({ solids: [], centre: [-468, -535], trees: [], stats: {} });
   const group = res.group; group.position.y = baseY;
+  const heroMeshes = (group.getObjectByName(ID + '-near')?.children || []).filter((m) => m.isMesh && m.material === heroMat);
+  for (const m of heroMeshes) { m.castShadow = false; m.renderOrder = 2; }
   if (trees.length) {
     const tg = buildWalkTrees({ trees: trees.map(([x, z, sp, scale]) => ({ x, z, y: yAt(x, z), ...(sp ? { sp } : {}), ...(scale ? { scale } : {}) })) });
     tg.name = 'props'; group.add(tg);
@@ -389,6 +433,31 @@ export async function build(G = {}) {
   }
   const Sd = (poly, top, surface = 'brick') => ({ poly, baseY: baseY - 1.5, topY: baseY + top, surface });
   const wingSolid = [[-488.6, -551], ...A.slice(0, iR0 + 1), ...A.slice(iR0, iR1 + 1).map((p, k) => offA(iR0 + k, RD)), ...A.slice(iR1), SE_E, [-456.25, -501.01], [HX0, -501.01], [HX0, -551]];
-  const solids = [Sd(NBLK, NB_TOP), Sd(rectRing(HX0, -562.76, -451.5, -548.6), RIDGE), Sd(rectRing(HX0, -548.6, HX1, HZS), RIDGE), Sd(rectRing(HX1, -548.6, -451.55, -508), EAVE), Sd(rectRing(HX1, -508, -451.6, HZS), 13.5), Sd(wingSolid, WT)];
-  return { id: ID, group, solids, boxes, terrainAware: true, view: VIEW, clear: [PLAZA, bedS, bedSail], update() {}, stats: { ...res.stats, trees: trees.length, baseY: +baseY.toFixed(2) } };
+  // the hall and the glass wing are hollow now: the wing prism is cut around the servery and the lobby, the rooms' walls are the
+  // interior's colliders, and their roofs / the building above the ceilings stay solid (collision + far proxy massing)
+  const F0 = FLOOR_Y, Sy = (poly, y0, y1, o = {}) => ({ poly, baseY: baseY + y0, topY: baseY + y1, surface: 'brick', noNav: y0 > 0.3, ...o });
+  const cut = (p, x0, z0, x1, z1) => clipRect(p, x0, z0, x1, z1);
+  const wing = [cut(wingSolid, -1e4, -1e4, -481.7, 1e4), cut(wingSolid, -481.7, -1e4, -472.1, -541.8), cut(wingSolid, -481.7, -519, -472.1, -501.45), cut(wingSolid, -481.7, -501.45, -469.8, 1e4)];
+  const sePoly = (s0, s1) => [P(s0, 0.05), P(s1, 0.05), P(s1, -0.36), P(s0, -0.36)];
+  const solids = [Sd(NBLK, NB_TOP), Sd(rectRing(HX0, -562.76, -451.5, -548.6), RIDGE),
+    ...wing.filter((p) => p.length > 2).map((p) => Sd(p, WT)),
+    Sy(rectRing(-472.1, -548.6, HX1, HZS), DH_W, RIDGE), Sy(rectRing(HX1, -548.6, -451.55, -508), DH_W, EAVE), Sy(rectRing(HX1, -508, -451.6, HZS), DH_W, 13.5), // over the dining room
+    Sy(rectRing(-472.1, -501.45, -451.6, -501.0), 7.0, DH_W, { noNav: true }), // the upper south wall (gable windows)
+    Sy(rectRing(-481.7, -541.8, -472.1, -519), 4.0 + F0, EAVE), // over the servery (monitor)
+    Sy(cut(wingSolid, -469.8, -501.45, 1e4, 1e4), 4.25 + F0, WT), // over the lobby
+    Sy(sePoly(0, SE.L - 4.6), -1.5, 4.65), Sy(sePoly(SE.L - 1.0, SE.L + 0.05), -1.5, 4.65), Sy(sePoly(SE.L - 4.6, SE.L - 1.0), 2.36 + F0, 4.65, { noNav: true }), // SE curtain wall, door head
+    Sy(rectRing(-456.62, -501.01, -456.2, -497.88), -1.5, 4.65), // east return glass
+    ...int.solids];
+  let clearOn = false;
+  return {
+    id: ID, group, solids, boxes: [...boxes, ...int.boxes], interiorBoxes: int.interiorBoxes, lights: int.lights, navOpen: int.navOpen, interior: int.interior,
+    terrainAware: true, view: VIEW, clear: [PLAZA, bedS, bedSail],
+    update() { // hero glass: clear while the interior is shown (the loader owns its visibility)
+      const on = !!(int.group && int.group.visible && int.group.parent);
+      if (on === clearOn) return;
+      clearOn = on;
+      for (const m of heroMeshes) m.material = on ? heroClear : heroMat;
+    },
+    stats: { ...res.stats, trees: trees.length, baseY: +baseY.toFixed(2), interiorLights: int.lights.length },
+  };
 }

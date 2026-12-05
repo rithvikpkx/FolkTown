@@ -14,6 +14,7 @@ import { Buf, fillPoly, ribbon, std, tex, rng } from './lib/common.js';
 import { canvasTex, makeFace, fRevS, fRevY, fBox, rBox, tube, vCyl, blob, lodPump, sumTris } from './lib/g7-extras-kit.js';
 import { pbr } from './lib/g5-farwest-kit.js';
 import { parallaxGlassMaterial } from './lib/glass.js';
+import { armsInterior } from './lib/alt-academic-eng-int-arms.js';
 
 const STATUE = import.meta.glob('./lib/alt-academic-eng-arms-statue.js');
 const ID = 'arms';
@@ -199,6 +200,7 @@ export async function build(G, zone) {
     bikeR: std({ color: 0x8e2a26, roughness: 0.5, metalness: 0.4 }),
     bikeB: std({ color: 0x2f4c78, roughness: 0.5, metalness: 0.4 }),
   };
+  M.vAlum = M.alum; M.vDark = M.dark; M.vRoof = M.roof; // veil buckets: closed atrium doors + atrium roof (hidden while the interior is shown)
   const B = Object.fromEntries(Object.entries(M).map(([k, m]) => [k, new Buf(m)]));
   const FM = {
     fBar: std({ map: farBarTex(), roughness: 0.9 }), fWing: std({ map: farWingTex(), roughness: 0.9 }),
@@ -248,17 +250,17 @@ export async function build(G, zone) {
   const grid = (f, s0, s1, y0, y1, o) => { // glazing with mullion grid; o: buf, cols|mw, rows, heavy (dark floor-slab bands), dep, fin
     const dep = o.dep ?? 0.15, fin = o.fin ?? 0.16, n = o.cols ?? Math.max(1, Math.round((s1 - s0) / (o.mw ?? 1.5))), w = (s1 - s0) / n, mb = o.mul ?? B.alum, mt = o.mt ?? 0.05, hb = o.hb ?? 0.3;
     wq(o.buf, f, s0, y0, s1, y1, -dep);
-    for (let i = 0; i <= n; i++) { const s = s0 + i * w; fBox(mb, f, s - mt, s + mt, -dep, -dep + fin, y0, y1, 1); }
+    for (let i = 0; i <= n; i++) { const s = s0 + i * w; if ((o.skip || []).some(([a, b]) => s > a - mt && s < b + mt)) continue; fBox(mb, f, s - mt, s + mt, -dep, -dep + fin, y0, y1, 1); }
     for (const y of [y0, ...(o.rows || []), y1]) fBox(mb, f, s0, s1, -dep, -dep + fin * 0.7, y - mt, y + mt, 1);
     for (const y of o.heavy || []) {
       wq(B.dark, f, s0, y - hb, s1, y + hb, -dep + 0.012);
       for (const e of [y - hb, y + hb]) fBox(mb, f, s0, s1, -dep, -dep + fin * 0.8, e - mt, e + mt, 1);
     }
   };
-  const leaves = (f, c, o, h = 2.4, n = 2) => { // pair(s) of glass doors: frames + push bars (doors stay solid)
-    const w = 0.92, a0 = c - (n * w) / 2;
-    for (let i = 0; i < n; i++) { const a = a0 + i * w; for (const s of [a, a + w]) fBox(B.alum, f, s - 0.045, s + 0.045, o - 0.02, o + 0.07, 0, h, 1); fBox(B.dark, f, a + 0.14, a + w - 0.14, o + 0.07, o + 0.11, 1.0, 1.05, 1); }
-    fBox(B.alum, f, a0, a0 + n * w, o - 0.02, o + 0.07, h - 0.05, h + 0.06, 1); fBox(B.alum, f, a0, a0 + n * w, o - 0.02, o + 0.07, 0, 0.12, 1);
+  const leaves = (f, c, o, h = 2.4, n = 2, w = 0.92, bA = B.alum, bD = B.dark) => { // pair(s) of glass doors: frames + push bars (doors stay solid)
+    const a0 = c - (n * w) / 2;
+    for (let i = 0; i < n; i++) { const a = a0 + i * w; for (const s of [a, a + w]) fBox(bA, f, s - 0.045, s + 0.045, o - 0.02, o + 0.07, 0, h, 1); fBox(bD, f, a + 0.14, a + w - 0.14, o + 0.07, o + 0.11, 1.0, 1.05, 1); }
+    fBox(bA, f, a0, a0 + n * w, o - 0.02, o + 0.07, h - 0.05, h + 0.06, 1); fBox(bA, f, a0, a0 + n * w, o - 0.02, o + 0.07, 0, 0.12, 1);
   };
   const tallBay = (f, c, y0 = 0.8, y1 = 8.6, w = 1.45) => {
     const s0 = c - w, s1 = c + w, dep = 0.22;
@@ -308,11 +310,13 @@ export async function build(G, zone) {
     coping(f, s0, s1, BAR_TOP);
   };
   const atrium = (f, s0, s1, o = {}) => { // full-height glass, 1.5 m mullions
-    grid(f, s0, s1, 0.15, ATR_TOP, { buf: B.atr, mw: 1.5, rows: [3.3, 3.95, 6.6, 9.2, 11.8, 14.4], dep: 0.2, fin: 0.22, mt: 0.032 });
+    // the door pairs are the walk-in atrium's entrances (lib/alt-academic-eng-int-arms.js): no mullion crosses a door, and
+    // the closed leaves + panes are veil buckets (vAlum / vDark / atr) hidden while the interior is shown
+    grid(f, s0, s1, 0.15, ATR_TOP, { buf: B.atr, mw: 1.5, rows: [3.3, 3.95, 6.6, 9.2, 11.8, 14.4], dep: 0.2, fin: 0.22, mt: 0.032, skip: (o.doors || []).map((c) => [c - 1.25, c + 1.25]) });
     fBox(B.stone, f, s0, s1, -0.2, 0.06, 0, 0.15, 0.5);
     fBox(B.champ, f, s0, s1, -0.3, 0.2, ATR_TOP, BAR_TOP + 0.4, 1); // light metal cap band over the glass (photos)
     fBox(B.alum, f, s0, s1, -0.3, 0.24, ATR_TOP + 0.12, ATR_TOP + 0.2, 1);
-    for (const c of o.doors || []) leaves(f, c, -0.17, 2.5);
+    for (const c of o.doors || []) leaves(f, c, -0.17, 2.65, 2, 1.25, B.vAlum, B.vDark);
     if (o.canopy) fBox(B.dark, f, o.canopy[0], o.canopy[1], -0.1, 1.7, 3.3, 3.8, 1);
   };
   const glassBlock = (f, s0, s1, o = {}) => { // SE stair/lobby block
@@ -396,7 +400,12 @@ export async function build(G, zone) {
   // signage wrapping the NE corner at I (key photo: NEIL ARMSTRONG on the NE face, HALL OF ENGINEERING on the north face)
   { const fN = fb[2], fE = fb[3], h = 0.42, y = 3.62; const w = h * sign.frac[0].a; signQ(fE, 0.7, y, h, 0); signQ(fN, fN.L - 0.7 - h * sign.frac[1].a, y, h, 1); void w; }
   // roofs + mechanical
-  fillPoly(B.roof, BAR, BAR_TOP - 0.02, 0.25);
+  // the atrium (L, K, KC, the corner at x XE on the atrium's south line, O) is carved out of the bar solid + roof: the walk-in
+  // interior owns its colliders and ceiling; its roof slab is a veil bucket
+  const KC = at(P.K, P.J, 13.9), XE = KC[0], ZS = P.O[1];
+  const ATR = [P.L, P.K, KC, [XE, ZS], P.O], BARC = [KC, P.J, P.I, P.H, P.G, P.E, P.D, P.B, P.A, P.Z, P.O, [XE, ZS]];
+  fillPoly(B.roof, BARC, BAR_TOP - 0.02, 0.25); fillPoly(B.vRoof, ATR, BAR_TOP - 0.02, 0.25);
+  const INT = armsInterior({ baseY, O: P.O, L: P.L, K: P.K, KC, ZS, doors: [fb[11].L / 2 - 2.6, fb[11].L / 2 + 2.6] });
   const yawBar = -Math.atan2(P.I[1] - P.J[1], P.I[0] - P.J[0]);
   for (const [x, z, hx, hz, h] of [[-24, -413, 4.5, 3, 2.3], [-36, -416, 3, 2, 1.7], [-52, -414, 4, 2.6, 1.9], [-70, -419, 3, 3, 1.5], [-88, -414, 2.6, 2.2, 1.3], [-106, -419, 2.2, 1.6, 1.1], [-60, -409, 1.2, 1.2, 1.0]]) {
     rBox(B.mech, x, z, hx, hz, yawBar, BAR_TOP, BAR_TOP + h, 0.5);
@@ -602,7 +611,9 @@ export async function build(G, zone) {
   for (const [f, s0, s1, t] of fillSegs) gableFill(t === 'atr' ? F.fAtr : F.fGlass, null, f, s0, s1, false, t === 'atr' ? ATR_TOP : 1e9);
 
   // ---------------------------------------------------------------- assemble
-  for (const b of Object.values(B)) if (b.p.length) near.add(b.mesh());
+  const VEIL = new Set(['atr', 'vAlum', 'vDark', 'vRoof']), veil = new Group(); veil.name = 'arms-veil';
+  for (const [k, b] of Object.entries(B)) if (b.p.length) (VEIL.has(k) ? veil : near).add(b.mesh());
+  near.add(veil);
   for (const b of Object.values(F)) if (b.p.length) far.add(b.mesh());
   far.visible = false;
   const q = typeof location !== 'undefined' ? new URLSearchParams(location.search) : null, forceFar = q?.get('far') === '1';
@@ -612,12 +623,13 @@ export async function build(G, zone) {
   group.add(near, far, pump, trees);
   const tris = sumTris(B) + (statue?.stats?.tris ?? 0), trisFar = sumTris(F) + (statue?.stats?.trisFar ?? 0);
   const solids = [
-    { poly: BAR, baseY, topY: baseY + BAR_TOP + 0.3 },
+    { poly: BARC, baseY, topY: baseY + BAR_TOP + 0.3 },
     { poly: WRING, baseY, topY: baseY + WING_TOP },
     { poly: SRING, baseY, topY: baseY + WING_TOP },
     { poly: [fOP.P(PL0, 0, 0.15), fOP.P(PL1, 0, 0.15), fOP.P(PL1, 0, 2.45), fOP.P(PL0, 0, 2.45)].map((p) => [p[0], p[2]]), baseY, topY: baseY + 0.5 },
     { poly: [[BOSQ[0], BOSQ[1]], [BOSQ[2], BOSQ[1]], [BOSQ[2], BOSQ[3]], [BOSQ[0], BOSQ[3]]], baseY, topY: baseY + 0.5 },
     ...extraSolids,
+    ...INT.solids,
   ];
   const clear = [
     [[-145, -436.5], [-163, -436.5], [-168.5, -425], [-165, -413], [-158, -407.5], [-146, -418]],
@@ -625,11 +637,13 @@ export async function build(G, zone) {
     [fDC.P(2, 0, 2.2), fDC.P(fDC.L - 2.5, 0, 2.2), fDC.P(fDC.L - 2.5, 0, 6.5), fDC.P(2, 0, 6.5)].map((p) => [p[0], p[2]]),
   ];
   // grass tufts stay off Kirk Plaza pavers and the walk to the sidewalk (`clear` does not mask the near-camera tufts)
-  const noGrass = [KIRK, [fOP.P(-0.2, 0, 0), fOP.P(PL1, 0, 0), fOP.P(PL1, 0, 2.6), fOP.P(-0.2, 0, 2.6)].map((p) => [p[0], p[2]]), (() => { const [a, b] = WALK, L = Math.hypot(b[0] - a[0], b[1] - a[1]), n = [-(b[1] - a[1]) / L * 1.5, (b[0] - a[0]) / L * 1.5]; return [[a[0] + n[0], a[1] + n[1]], [b[0] + n[0], b[1] + n[1]], [b[0] - n[0], b[1] - n[1]], [a[0] - n[0], a[1] - n[1]]]; })()];
+  const noGrass = [ATR, KIRK, [fOP.P(-0.2, 0, 0), fOP.P(PL1, 0, 0), fOP.P(PL1, 0, 2.6), fOP.P(-0.2, 0, 2.6)].map((p) => [p[0], p[2]]), (() => { const [a, b] = WALK, L = Math.hypot(b[0] - a[0], b[1] - a[1]), n = [-(b[1] - a[1]) / L * 1.5, (b[0] - a[0]) / L * 1.5]; return [[a[0] + n[0], a[1] + n[1]], [b[0] + n[0], b[1] + n[1]], [b[0] - n[0], b[1] - n[1]], [a[0] - n[0], a[1] - n[1]]]; })()];
   const view = { x: -192, z: -462 }; view.yaw = Math.atan2(-(-130 - view.x), -(-420 - view.z));
   void FR; void zone;
   return {
-    id: ID, replaces: ['way/117146481'], group, solids, clear, noGrass, view, terrainAware: true, update() {},
-    stats: { tris, trisFar, draws: near.children.length, drawsFar: far.children.length, trees: TR.length, baseY },
+    id: ID, replaces: ['way/117146481'], group, solids, clear, noGrass, view, terrainAware: true,
+    boxes: INT.boxes, interiorBoxes: INT.interiorBoxes, lights: INT.lights, navOpen: INT.navOpen, interior: INT.interior,
+    update() { const ib = INT.interior.built; veil.visible = !(ib && ib.visible); },
+    stats: { tris, trisFar, draws: near.children.length - 1 + veil.children.length, drawsFar: far.children.length, trees: TR.length, baseY },
   };
 }

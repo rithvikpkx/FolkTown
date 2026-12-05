@@ -31,5 +31,11 @@
   "dn-union-w-far2": {"x": 251, "eye": 40, "z": 560, "tx": 251, "ty": 8, "tz": 290, "fov": 30},
   "dn-union-w-slab": {"x": 268, "eye": 1.7, "z": 318, "tx": 276, "ty": 3, "tz": 299, "fov": 60},
   "dn-union-w-slab2": {"x": 290, "eye": 1.7, "z": 312, "tx": 276, "ty": 3, "tz": 299, "fov": 60},
-  "dn-union-w-club2": {"x": 338, "eye": 1.7, "z": 257.5, "tx": 300, "ty": 6.0, "tz": 257.5, "fov": 28}
+  "dn-union-w-club2": {"x": 338, "eye": 1.7, "z": 257.5, "tx": 300, "ty": 6.0, "tz": 257.5, "fov": 28},
+  "dn-cv-dudley": {"x": 228, "eye": 1.7, "z": 62, "tx": 236, "ty": 8, "tz": 18, "fov": 70},
+  "dn-cv-bailey": {"x": 392, "eye": 40, "z": 78, "tx": 338, "ty": 0, "tz": 10, "fov": 50},
+  "dn-cv-library": {"x": 586, "eye": 6, "z": 283, "tx": 552, "ty": 5, "tz": 257, "fov": 66},
+  "dn-cv-cityhall": {"x": 598, "eye": 1.7, "z": 282, "tx": 630, "ty": 6, "tz": 238, "fov": 62},
+  "dn-cv-stthomas": {"x": 68, "eye": 14, "z": 342, "tx": 35.8, "ty": 14, "tz": 371.8, "fov": 45},
+  "dn-cv-fuse": {"x": -102, "eye": 1.7, "z": -540, "tx": -50, "ty": 9, "tz": -600, "fov": 66}
 }

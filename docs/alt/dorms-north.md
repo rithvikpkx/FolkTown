@@ -246,3 +246,22 @@ The scene in the team's shots ran at 60 fps, with 320 to 920 draw calls and 1.4 
 5. A second eye-level Hilltop photo, to check the 1957 and 1969 types.
 6. A free low-poly car GLB, if one can be fetched legitimately; it would replace most of Hilltop's 74.8k prop tris.
 
+
+## Coverage (generic massing → cover kit)
+
+The coverage list in `docs/alt/coverage.md` is built with a shared spec-driven kit: `hotspots/lib/alt-dorms-north-cover.js` (`coverModule`) with polys and heights in `hotspots/data/alt-dorms-north-cover.json`. Each area module lists buildings as specs; parts take a rect or a ring, a roof kind (flat, hip, gable, saw), wall and roof materials, a window rhythm, entries, and optional `lower` (a base-material split), `extra` meshes and `extraSolid` boxes. Solids replace the OSM massing on the same polys.
+
+How to add a building: copy its poly from the data JSON (the key is the OSM way id), take the height from the collider topY, then add a spec to the nearest `dn-cover-*.js` module. Frat houses and small houses should start from the exported `FRAT` spec, which gives brick, a hip roof, a white portico and an entry facing the street (`dir: 'road'`).
+
+### Batch 1
+
+| Building | OSM | Module | Notes |
+|---|---|---|---|
+| Dudley Hall | way/1383852533 | dn-cover-gateway | 4-floor main block, curtain on S, saw-tooth glass arcade, mech penthouse |
+| Bailey Hall | way/332361174 | dn-cover-gateway | hip metal main, flat E wing, S entry bump |
+| WL Public Library | way/71497515 | dn-cover-civic | pier bays, curved glass entry, teal strips |
+| Margerum City Hall | way/159752237 | dn-cover-civic | brown brick, grouped windows, quoins, stepped pavilion parapets |
+| St Thomas Aquinas | way/117396617 | dn-cover-stthomas | nave, narthex, chancel, wings, bell tower (extra solid) |
+| FUSE | way/256639574 | dn-cover-fuse | 5 floors, red brick with grey panel bumps, shopfront ground floor on W |
+
+Gaps: the FUSE courtyards, the Library pier caps and the Dudley sunshades are not modelled. Bailey, Dudley and FUSE have only aerial references (Esri), and Commons has no photos of them.

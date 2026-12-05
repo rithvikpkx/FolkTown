@@ -114,8 +114,8 @@ function materials() {
   const M = {
     olive: std({ color: 0xa89a6c, roughness: 0.9 }), tan: std({ color: 0xdcbc8c, roughness: 0.9 }), ceil: std({ color: 0xd8cbb0, roughness: 0.95 }),
     dceil: std({ color: 0x2b2019, roughness: 0.95 }), woodc: std({ color: 0xc08e56, roughness: 0.35 }), red: std({ color: 0x7a1f1a, roughness: 0.6 }),
-    base: std({ color: 0x3a2416, roughness: 0.6 }), brown: std({ map: bt, color: 0x8a6c58, roughness: 0.14 }), conc: std({ map: bt, color: 0xe0c0a0, roughness: 0.3 }),
-    carpet: std({ map: carpetTex(), roughness: 1 }), gold: std({ color: 0xc9a050, roughness: 0.3, metalness: 0.6 }), mosaic: std({ map: mosaicTex(), roughness: 0.3, metalness: 0.15 }),
+    base: std({ color: 0x3a2416, roughness: 0.6 }), brown: std({ map: bt, color: 0xf0d2b4, roughness: 0.42 }), conc: std({ map: bt, color: 0xe0c0a0, roughness: 0.3 }),
+    carpet: std({ map: carpetTex(), roughness: 1 }), gold: std({ color: 0xc9a050, roughness: 0.5, metalness: 0.4 }), mosaic: std({ map: mosaicTex(), roughness: 0.3, metalness: 0.15 }),
     prints: std({ map: at, roughness: 0.25 }), screens: glow(0xffffff, at, 1.0), fabric: std({ color: 0xc9a36a, roughness: 0.95 }),
     seatRed: std({ color: 0x6e1622, roughness: 0.85 }), seatCream: std({ color: 0xe3d3a8, roughness: 0.6 }), frame: std({ color: 0x161616, roughness: 0.5, metalness: 0.3 }),
     top: std({ color: 0xc8a26a, roughness: 0.4 }), cream: std({ color: 0xe6cf9f, roughness: 0.8 }), glass,
@@ -321,9 +321,11 @@ function plan(K) {
     const seg = (a, arm) => {
       const px = TVC[0] + SR * Math.cos(a), pz = TVC[1] + SR * Math.sin(a), ry = Math.atan2(-Math.cos(a), -Math.sin(a)), c = Math.cos(ry), s = Math.sin(ry);
       const at = (u, v) => [px + u * c + v * s, pz - u * s + v * c], B3 = (k, u, y, v, sw, sh, sd) => { const q = at(u, v); K.box(B(k), q[0], F + y, q[1], sw, sh, sd, ry); };
-      if (arm) { B3('fabric', 0, 0.33, 0, 0.18, 0.66, 0.86); K.collide([[-0.1, -0.45], [0.1, -0.45], [0.1, 0.45], [-0.1, 0.45]].map(([u, v]) => at(u, v)), F, F + 0.66, { surface: 'wood' }); return; }
+      if (arm) { B3('fabric', 0, 0.3, 0, 0.18, 0.6, 0.86); const a0 = at(0, -0.36), a1 = at(0, 0.36); cyl('fabric', [a0[0], F + 0.6, a0[1]], [a1[0], F + 0.6, a1[1]], 0.1, 8); K.collide([[-0.1, -0.45], [0.1, -0.45], [0.1, 0.45], [-0.1, 0.45]].map(([u, v]) => at(u, v)), F, F + 0.66, { surface: 'wood' }); return; }
       B3('fabric', 0, 0.2, 0, w, 0.36, 0.84); B3('fabric', 0, 0.44, 0.1, w - 0.04, 0.13, 0.62); B3('fabric', 0, 0.6, -0.31, w, 0.5, 0.22);
       const p0 = at(-w / 2 + 0.02, -0.31), p1 = at(w / 2 - 0.02, -0.31); cyl('fabric', [p0[0], F + 0.85, p0[1]], [p1[0], F + 0.85, p1[1]], 0.11, 8);
+      const f0 = at(-w / 2 + 0.03, 0.36), f1 = at(w / 2 - 0.03, 0.36); cyl('fabric', [f0[0], F + 0.4, f0[1]], [f1[0], F + 0.4, f1[1]], 0.08, 8);
+      for (const u of [-w / 4, w / 4]) { const q = at(u, -0.19); cyl('fabric', [q[0], F + 0.52, q[1]], [q[0], F + 0.82, q[1]], 0.07, 6); }
       K.collide([[-w / 2, -0.45], [w / 2, -0.45], [w / 2, 0.45], [-w / 2, 0.45]].map(([u, v]) => at(u, v)), F, F + 0.9, { surface: 'wood' });
     };
     for (let i = 0; i < n; i++) seg(a0 + da * (i + 0.5), false);
@@ -387,6 +389,7 @@ export function caryInterior(baseY = 0) {
         plan(K);
         const { tris } = K.finish();
         K.group.userData.tris = tris; pump = todPump(M); pump();
+        K.group.traverse((m) => { if (m.isMesh) m.castShadow = false; }); // the shell shades the rooms; no sun-cascade draws
         return { group: K.group };
       },
     },

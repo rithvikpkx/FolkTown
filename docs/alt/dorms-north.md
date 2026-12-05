@@ -187,6 +187,31 @@ The kit car (`car()` in `lib/alt-dorms-north-kit.js`) is a detailed procedural s
   - The kit's `box` puts u up the side faces (sized by the box width), so tiled textures stretch on box sides. The Atlas counter fronts are re-skinned with a metre-scale quad to work round it.
   - The exterior step lamps do not glow at night (exterior module, unchanged).
 
+### Cary Quad interior (`cary-quad`, interiors phase)
+- **Code:** `hotspots/lib/cary-interior.js`, wired in `hotspots/cary-quad.js` through the lazy `interior` hook. The colliders load eagerly. The meshes are built on first approach (within 120 m of (−359, −527)).
+- **Spaces** (the ground floor of the north range of Cary South, at 1.0 in the module frame, behind the S wing's centre door on the north court):
+  - Entrance: the arched door stands open (two leaves swung out flat, 1.94 × 2.35 m clear, a dark tympanum). A paved apron runs out to the court walk. Inside, six steps rise between plastered cheek walls with handrails to the floor at 1.0.
+  - Knight Spot grill (west, after the 2007 photo): stained brown concrete with saw-cut arcs, an elliptical wood ceiling cloud with a red fascia and downlights, a high counter with ten red stools under five pendants, glowing wall discs between the high windows, red glass mosaic columns, round tables with yellow printed tops and cream-seat chairs, the KNIGHT SPOT sign, a Cary poster and a wall TV.
+  - Lounge (east, after the 2005 photo): a grid acoustic ceiling with cross beams, drum lights and downlights, cream round columns, a ring-pattern carpet with a curving brass edge, a polished brown floor with a gold inlay grid, a curved channel-tufted sectional facing a TV, round tables with red-seat black chairs, and a glazed vending room with three machines.
+  - Two closed doors (one on the grill's back wall, one in the lounge's east wall).
+- **References:** `reference/alt/cary-quad/interior/` (two Purdue News Service photos, `sources.txt`).
+- **Perf** (medium, headless, 1280×720): inside, 27 draws, 11.4k tris, 7 lights, 60 fps. Interior meshes cast no sun shadows. The interior shows within 4 m of its footprint, or when the door is in view within 35 m. Outside, it is hidden (0 draws, 0 tris) from above (−330, +40, −560), from the court at 41 m (−354.8, −575) and from the far corner (−329.9, −478). Against `?interiors=0`, the whole-frame calls at those poses are within the ±150 streaming noise.
+- **Colliders (changed module: `cary-quad`):**
+  - The S wing's west solid (x −373.8..−344.6, z −533.9..−520.3) now starts at 3.6 instead of −2, so the rooms below it can be walked.
+  - New: the interior shell walls, floors, lintel and stair steps; the cheek walls; the counter, columns, tables, sectional and vending glass and machines; and the two open door leaves (wood, noNav).
+  - navOpen through the door and stairs.
+  - The capsule (r 0.32, h 1.8) walks court, door, stairs, grill, lounge, vending room and back out, with collision fixes on. The north walls, the counter and the vending glass block it.
+- **Shots** (`docs/alt/shots/dorms-north/`):
+  - Pairs: `int-cary-lounge-sbs` (2005 photo), `int-cary-grill-sbs` (2007 photo).
+  - Eye level: `int-cary-lounge`, `int-cary-lounge-s`, `int-cary-grill`, `int-cary-grill-w`.
+  - Walk-in: `int-cary-walk1`, `int-cary-walk2`, `int-cary-walk3`.
+  - Exterior: `int-cary-entrance-day`, `int-cary-entrance-night`, `int-cary-above`.
+- **Gaps:**
+  - The grill ceiling cloud is flat tan, not the slatted wood in the photo, and the wall discs sit on tan panels, not dark ones.
+  - The counter is straight, not curved.
+  - The furniture is built from kit boxes and cylinders.
+  - The day panes are blind (no view out).
+
 ### Owen Hall (`owen`): context fixes
 The coordinator flagged three objects from a camera at (-520, g+6, -560). That camera is inside the east wing (GIS x -531.6..-519.5), so two of the three are the building seen from within:
 - The grey slab at y 11.3 is the east wing's roof seen from below. It is not floating.
@@ -252,6 +277,8 @@ All other textures are already in the repo and recorded in `docs/assets.md`:
 - `walk/pavers`, `concrete`, `asphalt` and `grass` albedos: see `docs/assets.md`.
 - Mulch and far-LOD facade textures are drawn on a canvas in code.
 - PMU interior (`union-interior.js`): every texture (ashlar, quarry tile, coffers, beams, carpet, terrazzo, Atlas floor tile, flags, stained glass, vendor signs, menu screens and backsplashes, notice boards) is drawn on a canvas in code. No new files.
+- Cary Quad interior (`cary-interior.js`): the four textures (stained brown concrete, ring carpet, red glass mosaic, and an atlas holding the TV picture, vending fronts, table print, KNIGHT SPOT sign and poster) are drawn on a canvas in code. No new files.
+- `reference/alt/cary-quad/interior/cary-lounge-award-2005.jpg` (https://www.purdue.edu/uns/images/%2B2005/carylounge-award.jpg) and `cary-knightspot-grill-2007.jpg` (https://www.purdue.edu/uns/images/%2B2007/cary-newgrill.jpg): Purdue News Service photos, reference only, needs-clearance. Details in `reference/alt/cary-quad/interior/sources.txt`.
 
 Reference photographs are used for comparison only and are not shipped. The source URL, author and licence of each are listed per building in:
 - `reference/alt/owen/sources.txt`: Purdue Housing, Purdue Exponent, Esri aerial. All needs-clearance.

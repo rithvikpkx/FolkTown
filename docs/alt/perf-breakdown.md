@@ -182,3 +182,32 @@ Hotspot modules drawn: 28, 286 draws. Modules with ≥5 draws under 60 tris per 
 
 
 Scripts: `.scratch/breakdown.mjs` (capture), `.scratch/bd-report.mjs` (tables), `.scratch/bd-hook.mjs` (program check); raw data `.scratch/breakdown.json` (worktree only, not committed).
+
+## Loader perf pass (academic-eng, 5 December 2026)
+
+Three changes in `packages/saltline/src/campus/hifi/hotspots.js`, with the packing code in the new `hifi/far-pack.js` (the header comment there describes it in full):
+
+1. **Deferred lamp light.** `lateBuild` now calls `lampLitTree(l.group)` after `onLate` and before compile and prewarm, so modules built late (all 8 ae-* modules and the airport set) pick up night lamp light like modules built at boot. Before the change, the audit found every material in the 8 deferred ae-* modules unlit by lamps. After it, there were none, and `airport-aircraft` (built late during the test) was lit as well. `?lamplight=0` turns this off.
+2. **Pump driver and far-group packing.** Near/far pumps (1 cm, colour-write-off meshes whose `onBeforeRender` flips LOD visibility) were each costing a draw call. They are now driven from one chained `scene.onBeforeRender`, which runs a pump only when the pump and all its ancestors are visible in the scene being rendered and its layer matches the camera. The pump's own layer mask is set to 0. When a module loads, the loader probes its pumps with a far camera to find what the far set is. Plain untextured materials in that set (same finish, shadow flags, render order, layers and culling) are merged into one vertex-colour mesh per render state, using the shared `pack_plain` material from dp-kit. That material is lit and goes through lampLit, so far packs share the dp program and add no new one. Textured, glass, emissive, transparent and name-excluded meshes (trees, impostors, lamps, windows, signs) stay as they are. Visibility and pump semantics are unchanged. The packed mesh sits where its sources sat, under the same visibility parent. A periodic `check()` reverts a pack if any source changes geometry, material, colour, transform or parent (animated or re-draped modules). No reverts happened in any run.
+3. **Proxy blocks.** The `hotspot_proxy_*` far boxes are merged into one mesh per 256 m block (`hotspot_proxy_block_<k>`), keyed by module centre. `l.proxy` is now a handle with the same `visible` flag. When a module's proxy visibility changes, its block's dynamic index buffer is rewritten that frame, so hiding per module still works. Modules added late rebuild their block.
+
+Opt-outs: `?pumps=0`, `?farpack=0`, `?proxyblock=0` (page flags), and `farPack: false` on a module record or its `lod`. Collision bake sees none of this (`bake` disables all three), and colliders are unchanged.
+
+### Before / after (same dist, main camera; night is identical)
+
+The "off" column is the same build with `&farpack=0&pumps=0&proxyblock=0`, which matches the earlier baseline (925 / 1377 / 632 / 998).
+
+| pose | main draws off → on | proxy draws off → on | far-scrap draws off → on | main tris | programs noon/night off → on |
+|---|---:|---:|---:|---|---|
+| spawn | 925 → 849 | 8 → 9 | 137 → 82 | unchanged (2.29 M) | 163/164 → 164/164 |
+| campus-air | 1378 → 1201 | 73 → 29 | 293 → 196 | unchanged (2.73 M) | 164/165 → 164/165 |
+| chauncey | 632 → 591 | 8 → 8 | 77 → 57 | unchanged (1.99 M) | 164/165 → 164/165 |
+| rivn-mid | 1001 → 858 | 129 → 43 | 149 → 115 | unchanged (2.25 M) | 164/165 → 164/165 |
+
+Pack stats from load: 41 modules packed, 140 far meshes merged into 41, about 285 pumps driven, 69 to 71 proxy blocks, 0 reverts. Main draws fall 6 to 14 percent depending on pose. Shadow-pass draws are not compared, because the shadow map updates on a cadence and a given capture frame may or may not include it.
+
+Visual check: at every pose and time of day, the off/on image RMSE falls within the noise of two "on" runs (campus-air noon: off/on 0.0328, on/on 0.0320). The diff images show only scattered tree, shadow and edge noise.
+
+### What is left
+
+Most of the remaining far scraps are textured far façades (`+map`). A follow-up could merge them by identical material while keeping UVs, which would also be exact. Tree impostors (67 draws at spawn) and street furniture (76) are the next large categories, and both are scheduled for later.

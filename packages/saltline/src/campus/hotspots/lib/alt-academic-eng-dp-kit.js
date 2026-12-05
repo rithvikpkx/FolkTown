@@ -11,6 +11,7 @@ import { kit, pbr, farTex, FORCE_FAR } from './g5-farwest-kit.js';
 import { seamPanelTex, shingleTex, corrugTex, textTex } from './alt-academic-eng-west-kit.js';
 import { terrainOf, drapePoly, drapeRibbon } from './alt-dorms-north-kit.js';
 import DATA from '../data/alt-academic-eng-dp.json';
+import { plain, finishKey, PACKS, packMat } from '../../hifi/far-pack.js';
 
 export { DATA };
 export const area = (r) => { let s = 0; for (let i = 0; i < r.length; i++) { const [x0, z0] = r[i], [x1, z1] = r[(i + 1) % r.length]; s += x0 * z1 - x1 * z0; } return s / 2; };
@@ -382,39 +383,9 @@ function clusters(items, R) {
 }
 // Plain-material packing (same approach as academic-core's lib/alt-academic-core-pack.js packPlain): a plain untextured
 // MeshStandardMaterial (no maps, opaque, not emissive, no shader hooks, not glass/lamp, not glossy enough for a reflection
-// probe) is grouped with the others of the same finish (side, polygon offset, env intensity ...; roughness and metalness move
-// per vertex, see packMat), and each group draws as one mesh whose material is a white
-// clone with vertexColors. The colour moves into the vertices: material.color is already linear (three's colour management
-// converts the sRGB hex on set) and vertex colours are read as linear, so white x vertex colour = the old colour exactly.
-const own = (m, k) => Object.prototype.hasOwnProperty.call(m, k);
-function plain(m) {
-  if (!m || !m.isMeshStandardMaterial || m.isMeshPhysicalMaterial || m.vertexColors || m.transparent || m.opacity !== 1 || m.alphaTest) return false;
-  for (const k of ['map', 'normalMap', 'roughnessMap', 'metalnessMap', 'aoMap', 'alphaMap', 'emissiveMap', 'bumpMap', 'displacementMap', 'envMap', 'lightMap']) if (m[k]) return false;
-  if (m.emissive && m.emissive.getHex() !== 0) return false;
-  if (own(m, 'onBeforeCompile') || own(m, 'customProgramCacheKey') || (m.defines && Object.keys(m.defines).some((d) => d !== 'STANDARD'))) return false; // every MeshStandardMaterial defines STANDARD
-  if (/glass|lamp|light|lit/i.test(m.name || '') || m.userData?.noPack || m.userData?.campusProbe || m.wireframe || m.flatShading) return false;
-  if (m.roughness <= 0.35) return false; // probes.js gives glossy materials a per-material env probe: keep those as they were
-  return true;
-}
-const finishKey = (m) => [m.side, m.envMapIntensity, m.polygonOffset, m.polygonOffsetFactor, m.polygonOffsetUnits, m.depthWrite, m.depthTest, m.fog, m.toneMapped, m.shadowSide, m.dithering].join('|');
-// The dp materials almost never share roughness AND metalness (frame 0.45/0.6, white 0.5/0.3, membrane 0.95/0, coping 0.5/0.5,
-// iron 0.5/0.6, steel 0.4/0.8 ...), so exact-finish groups barely merge. The packed material therefore also takes roughness
-// and metalness per vertex (attribute rm, flat per triangle, so the interpolated value is the material's value): the shader
-// is MeshStandardMaterial's with only roughnessFactor/metalnessFactor read from the varying (packed materials have no maps).
-// Its own roughness is 1 so probes.js (roughness <= 0.35) leaves it alone, as it left the plain materials.
-const RM_KEY = 'ae-dp-pack-rm';
-const PACKS = new Map();
-// The hook is set once, when the material is made (before any scene assembly), with a fixed customProgramCacheKey: a later
-// scene-level hook (night / lamp lighting) can wrap it (prev = m.onBeforeCompile; call prev(s, r) first) and extend the key.
-function packMat(src, i) {
-  const m = src.clone(); m.color.setRGB(1, 1, 1); m.vertexColors = true; m.roughness = 1; m.metalness = 0; m.name = 'ae_dp_pack_' + i; m.userData.campusProbe = false;
-  m.onBeforeCompile = (s) => {
-    s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nattribute vec2 rm;\nvarying vec2 vRM;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvRM = rm;');
-    s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec2 vRM;').replace('#include <roughnessmap_fragment>', 'float roughnessFactor = vRM.x;').replace('#include <metalnessmap_fragment>', 'float metalnessFactor = vRM.y;');
-  };
-  m.customProgramCacheKey = () => RM_KEY;
-  return m;
-}
+// probe) is grouped with the others of the same finish, and each group draws as one mesh whose material is a white clone
+// with vertexColors and per-vertex roughness/metalness. The rule, the finish key and the packed material live in
+// hifi/far-pack.js (shared with the loader's far-group packing, so both use the same materials and programs).
 // Map(material -> parts) -> same, with plain materials of one finish folded into a packed material (parts carry their colour)
 function packPlain(byMat, packs) {
   const groups = new Map(), out = new Map();

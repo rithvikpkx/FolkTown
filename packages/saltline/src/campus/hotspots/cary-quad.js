@@ -14,6 +14,7 @@ import {
   dormer, drawCount, face, farWallTex, fband, fq, gableRoof, lodSwitch, obox, prism, wallHoles,
 } from './lib/g6-north-kit.js';
 import { bench, bikeRow, brickTex, mixTileMat, MIX_TILE_FAR_CARY, shrubLine, siteMats } from './lib/alt-dorms-north-kit.js';
+import { caryInterior } from './lib/cary-interior.js';
 
 const DEG = Math.PI / 180;
 const E = 13.0, RIDGE = 19.8, FL = [1.0, 4.0, 7.0, 10.0], BAY = 3.4, CGW = 7.6, CGP = 0.45;
@@ -96,6 +97,8 @@ export async function build(G = {}, zone = {}) {
   const CARY_PAD = [[-425, -624], [-235, -624], [-235, -485], [-425, -485]];
   const baseY = T ? T.footprintBaseY(CARY_PAD) : 0;
   if (T && T.flattenPoly) T.flattenPoly(CARY_PAD, baseY, 5);
+  // ground-floor interior of the S wing west block (Knight Spot grill + lounge), entered by the open north door (S wing u 19)
+  const CI = caryInterior(baseY);
 
   const PO = (f) => ({ polygonOffset: true, polygonOffsetFactor: f, polygonOffsetUnits: f });
   const pWin = parallaxGlassMaterial({
@@ -258,7 +261,7 @@ export async function build(G = {}, zone = {}) {
           const nd = dHere.some((d) => Math.abs(c - d) < 2.3);
           for (const f of nd ? FL.slice(1) : FL) holes.push(winH(c, f));
         }
-        for (const d of dHere) { holes.push(doorH(d)); gaps.push([d - 1.3, d + 1.3]); }
+        for (const d of dHere) { holes.push(wg.id === 's' && side === 0 && d === 19 ? { ...doorH(d), open: true } : doorH(d)); gaps.push([d - 1.3, d + 1.3]); }
         wallHoles(WB(), F, u0, u1, 0, E, holes, { k: KB });
         addCasementBars(F, holes, 0);
         trims(F, u0, u1, 0, gaps);
@@ -573,6 +576,9 @@ export async function build(G = {}, zone = {}) {
   pump.frustumCulled = false;
   pump.onBeforeRender = (r, s, camera) => trees.update(camera);
   for (const [x, z] of tp) addSolid(boxRing(x - 0.45, z - 0.45, x + 0.45, z + 0.45), 0, 5.0);
+  // the open north door into the interior: both leaves swung out flat against the reveal ends, a dark tympanum in the arch head
+  for (const [x0, x1] of [[-355.83, -355.77], [-353.83, -353.77]]) { prism(B.door, boxRing(x0, -534.9, x1, -533.9), 0, 2.35, 1); addSolid(boxRing(x0, -534.9, x1, -533.9), 0, 2.35, { surface: 'wood', noNav: true }); }
+  prism(B.door, boxRing(-355.8, -533.7, -353.8, -533.62), 2.35, 3.1, 1);
 
   let tris = 0; for (const b of [...Object.values(B), ...Object.values(SB)]) if (b.tris) { near.add(b.mesh()); tris += b.tris; }
   let gtris = 0; for (const b of Object.values(BG)) if (b.tris) { const m = b.mesh(); m.castShadow = false; base.add(m); gtris += b.tris; }
@@ -603,7 +609,7 @@ export async function build(G = {}, zone = {}) {
     footprints.push(wg.b.poly);
     if (wg.id === 's') {
       // Split Cary South wing around the Gate Tower & twin sally-ports!
-      addSolid(boxRing(-373.8, -533.9, TX - 14.7, -520.3), -2, RIDGE);
+      addSolid(boxRing(-373.8, -533.9, TX - 14.7, -520.3), 3.6, RIDGE); // below 3.6: the interior's own walls and floors (CI.solids)
       addSolid(boxRing(TX + 14.7, -533.9, -286.2, -520.3), -2, RIDGE);
     } else {
       addSolid(wg.b.poly, -2, RIDGE);
@@ -622,6 +628,7 @@ export async function build(G = {}, zone = {}) {
     navOpen.push([scx, -512, scx, -541, 2.8]);
   }
   footprints.push(boxRing(TX - 14.7, -533.9, TX + 14.7, -520.3));
+  solids.push(...CI.solids); boxes.push(...CI.boxes); navOpen.push(...CI.navOpen);
 
   const group = new Group();
   group.name = 'cary-quad';
@@ -640,7 +647,10 @@ export async function build(G = {}, zone = {}) {
     solids,
     boxes,
     navOpen,
-    update() {},
+    interiorBoxes: CI.interiorBoxes,
+    lights: CI.lights,
+    interior: CI.interior,
+    update() { CI.update(); },
     stats: {
       tris: tris + gtris,
       groundTris: gtris,

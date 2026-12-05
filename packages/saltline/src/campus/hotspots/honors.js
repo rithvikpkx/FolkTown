@@ -3,9 +3,13 @@
 // with downspouts & flat dormers, East Russell St warm-lit commons storefronts & 5-storey glass bays, walkable central breezeway
 // with twin 3-bay limestone porticos & 4 black steel bollards, West courtyard Honors Great Hall curtain wall & stone fire-pit plaza,
 // and HCRS South gable with 1-storey precast-fascia covered loading dock.
+// Interior (lib/honors-interior.js, lazy): the north portal lobby, the Great Hall and a residence corridor stub. The portal
+// and courtyard doors are open, and the ground-floor windows of those rooms swap their parallax glass for clear glass while
+// the interior is shown (update()).
 import { DoubleSide, MeshStandardMaterial } from 'three';
 import { Kit, materials, ashlarTex } from './lib/g4-west-kit.js';
-import { parallaxGlassMaterial } from './lib/glass.js';
+import { parallaxGlassMaterial, clearArchGlassMaterial } from './lib/glass.js';
+import { honorsInterior, HONORS_INT } from './lib/honors-interior.js';
 
 const ID = 'honors';
 const RN = [
@@ -34,6 +38,14 @@ const RS = [
   [-470.8, 127.3],
 ];
 const BK = 1 / 1.5, A = 0.25;
+// gaps in [0, L] -> the kept segments
+const keep = (L, gaps) => {
+  const g = gaps.map(([a, b]) => [Math.max(0, Math.min(a, b)), Math.min(L, Math.max(a, b))]).filter(([a, b]) => b > a).sort((p, q) => p[0] - q[0]);
+  const out = []; let c = 0;
+  for (const [a, b] of g) { if (a > c) out.push([c, a]); c = Math.max(c, b); }
+  if (c < L) out.push([c, L]);
+  return out;
+};
 const BAR = { gf: 4.3, fh: 3.1, nf: 5, pitch: 41 }, WING = { gf: 4.0, fh: 3.2, nf: 3, pitch: 40 };
 const eaveOf = (o) => o.gf + o.fh * o.nf + 0.5;
 
@@ -45,6 +57,13 @@ export async function build(G = {}, zone = {}) {
     warm: [1.0, 0.80, 0.46], cool: [0.98, 0.86, 0.62], wall: [0.68, 0.56, 0.44], floor: [0.22, 0.16, 0.12],
     strength: 1.35, blinds: 0.2, fresnel: 1.05, seed: 81, name: 'honors_commons_glass',
   });
+  // the same commons glass on the windows of the enterable rooms, as its own mesh (swapped for clear glass in update())
+  const glassHero = parallaxGlassMaterial({
+    color: 0x726a60, room: [4.0, 4.3, 6.2], lit: 0.82,
+    warm: [1.0, 0.80, 0.46], cool: [0.98, 0.86, 0.62], wall: [0.68, 0.56, 0.44], floor: [0.22, 0.16, 0.12],
+    strength: 1.35, blinds: 0.2, fresnel: 1.05, seed: 81, name: 'honors_commons_glass_hero',
+  });
+  const heroClear = clearArchGlassMaterial({ name: 'honors_hero_clear_glass', minAlpha: 0.06, maxAlpha: 0.7 });
   const glassBayMat = parallaxGlassMaterial({
     color: 0x628096, room: [3.2, 3.1, 5.2], lit: 0.62,
     warm: [1.0, 0.82, 0.54], cool: [0.84, 0.92, 1.0], wall: [0.66, 0.64, 0.58],
@@ -67,8 +86,23 @@ export async function build(G = {}, zone = {}) {
     glass: glassWinMat,
     glassBay: glassBayMat,
     glassCommons,
+    glassHero,
+    _skip: glassCommons, // window glass drawn by hand (door panes left open); this bucket is dropped before finish
   });
   const k = new Kit(M);
+  // ground-floor commons windows of the enterable rooms -> glassHero, recorded (world rects) for the interior's linings
+  const heroWins = [], win0 = k.win.bind(k);
+  k.win = (f, s0, y0, s1, y1, o = {}) => {
+    if (o.glass === 'glassCommons') {
+      const c = f.P((s0 + s1) / 2, (y0 + y1) / 2, 0);
+      if (c[1] < 7.5 && HONORS_INT.hero(c[0], c[2])) {
+        o = { ...o, glass: 'glassHero' };
+        const p0 = f.P(s0, 0, 0), p1 = f.P(s1, 0, 0);
+        heroWins.push({ x0: Math.min(p0[0], p1[0]), x1: Math.max(p0[0], p1[0]), z0: Math.min(p0[2], p1[2]), z1: Math.max(p0[2], p1[2]), y0, y1 });
+      }
+    }
+    return win0(f, s0, y0, s1, y1, o);
+  };
   const R = (x0, x1, z0, z1, ax = 'z') => (ax === 'z'
     ? { c: [(x0 + x1) / 2, (z0 + z1) / 2], u: [0, 1], L: z1 - z0, W: x1 - x0 }
     : { c: [(x0 + x1) / 2, (z0 + z1) / 2], u: [1, 0], L: x1 - x0, W: z1 - z0 });
@@ -77,7 +111,8 @@ export async function build(G = {}, zone = {}) {
   // ================================================================
   // 1. FACADE HELPER: punched residential windows, warm commons storefronts, downspouts
   // ================================================================
-  function facade(f, o, { skip = [], pairs = false, y0 = 0, step = 3.3, ground = true, doors = [], warmGround = false, rhythm = null, downspouts = false, southService = false } = {}) {
+  // holes: extra wall holes [s0, y0, s1, y1]; wallGaps: s ranges another wall draws (no brick, no bands); bandGaps: no water table there
+  function facade(f, o, { skip = [], pairs = false, y0 = 0, step = 3.3, ground = true, doors = [], warmGround = false, rhythm = null, downspouts = false, southService = false, holes: xh = [], wallGaps = [], bandGaps = [] } = {}) {
     const E = eaveOf(o), holes = [], wins = [];
     const free = (s0, s1) => !skip.some(([a, b]) => s1 > a - 0.3 && s0 < b + 0.3);
     if (f.L < 1.2) { k.wall('brickDeep', f, y0, E, BK); return; }
@@ -158,7 +193,9 @@ export async function build(G = {}, zone = {}) {
       holes.push([s0, 0, s1, 3.0]);
       wins.push([s0, 0, s1, 3.0, 2, true, 'glassCommons']);
     }
-    k.wall('brickDeep', f, y0, E, BK, holes);
+    holes.push(...xh);
+    if (!wallGaps.length) k.wall('brickDeep', f, y0, E, BK, holes);
+    else for (const [a, b] of keep(f.L, wallGaps)) k.wall('brickDeep', k.sub(f, a, b), y0, E, BK, holes.map((h) => [h[0] - a, h[1], h[2] - a, h[3]]), 0, a);
     for (const w of wins) {
       k.win(f, w[0], w[1], w[2], w[3], {
         dep: 0.18, cols: w[4] || 1, rows: w[5] ? 1 : 2,
@@ -167,8 +204,9 @@ export async function build(G = {}, zone = {}) {
       });
     }
     // Indiana limestone water table, ground belt course & eave frieze
-    k.slab('stone', f, -0.03, Math.max(y0, 0), f.L + 0.03, Math.max(y0, 0) + (southService ? 0.90 : 0.65), 0, 0.07, A);
-    k.slab('stone', f, -0.03, o.gf - 0.05, f.L + 0.03, o.gf + 0.30, 0, 0.10, A);
+    const ex = (a, b) => [a > 0 ? a : -0.03, b < f.L ? b : f.L + 0.03];
+    for (const [a, b] of keep(f.L, [...wallGaps, ...bandGaps]).map(([a, b]) => ex(a, b))) k.slab('stone', f, a, Math.max(y0, 0), b, Math.max(y0, 0) + (southService ? 0.90 : 0.65), 0, 0.07, A);
+    for (const [a, b] of keep(f.L, wallGaps).map(([a, b]) => ex(a, b))) k.slab('stone', f, a, o.gf - 0.05, b, o.gf + 0.30, 0, 0.10, A);
     k.slab('stone', f, -0.03, E - 0.55, f.L + 0.03, E - 0.22, 0, 0.09, A);
   }
 
@@ -192,8 +230,12 @@ export async function build(G = {}, zone = {}) {
       k.wall('stone', sub, o.gf - 0.35, yB, A, [[pierW - 0.15, o.gf + 0.35, W - pierW + 0.15, yB - 0.45]]);
       k.win(sub, pierW - 0.15, o.gf + 0.35, W - pierW + 0.15, yB - 0.45, { dep: 0.34, cols: 3, rowsAt: [yB - 1.2], frame: 'bronze', sill: 'stone', rev: 'stone', glass: 'glassCommons' });
       // Deep recessed warm-lit porch: back glazed entrance wall, stone ceiling soffit, floor apron
-      const back = k.sub(f, s0 + pierW, s1 - pierW, p - porchD);
-      k.win(back, 0.05, 0.03, back.L - 0.05, o.gf - 0.35, { dep: 0.15, cols: 4, rowsAt: [2.45], frame: 'bronze', sill: null, rev: 'stone', glass: 'glassCommons' });
+      // (the middle 2 of its 4 lites are the open entrance doors HONORS_INT.N1; their leaves stand open in the interior)
+      const back = k.sub(f, s0 + pierW, s1 - pierW, p - porchD), gT = o.gf - 0.35, N1 = HONORS_INT.N1;
+      const dS = [k.sAt(back, N1[0], back.a[1]), k.sAt(back, N1[1], back.a[1])].sort((a, b) => a - b);
+      k.win(back, 0.05, 0.03, back.L - 0.05, gT, { dep: 0.15, colsAt: dS, rowsAt: [N1[2]], frame: 'bronze', sill: null, rev: 'stone', glass: '_skip' });
+      const GH = k.b('glassHero');
+      k.quad(GH, back, 0.05, 0.03, dS[0], gT, -0.15); k.quad(GH, back, dS[1], 0.03, back.L - 0.05, gT, -0.15); k.quad(GH, back, dS[0], N1[2], dS[1], gT, -0.15);
       // Porch ceiling & limestone soffit
       k.slab('stone', sub, pierW, o.gf - 0.42, W - pierW, o.gf - 0.30, -porchD, 0.06, A);
       // Vertical glowing white glass lantern sconces mounted on both front limestone piers! (photo 01)
@@ -328,7 +370,8 @@ export async function build(G = {}, zone = {}) {
     facade(east, BAR, { skip: sk(east, bayZ), warmGround: true });
     // West courtyard face: skip wings AND skip double-height Honors Great Hall curtain wall (z: 40..68, lobby-notes.md!)
     const greatHallS = sk(west, [[40.0, 68.0]])[0];
-    facade(west, BAR, { skip: sk(west, [[19.0, 34.5], [40.0, 68.0], [75.5, 91.0]]) });
+    // (the wing-end walls and the Great Hall wall below draw those stretches themselves)
+    facade(west, BAR, { skip: sk(west, [[19.0, 34.5], [40.0, 68.0], [75.5, 91.0]]), wallGaps: sk(west, [[19.0, 34.5], [40.0, 68.0], [75.5, 91.0]]) });
     // Double-height Honors Great Hall 4-bay glazed curtain wall overlooking West courtyard! (honors-web-3.jpg)
     {
       const ghF = k.sub(west, greatHallS[0], greatHallS[1]);
@@ -347,21 +390,28 @@ export async function build(G = {}, zone = {}) {
       // 4 massive double-height (0.05..7.5 m) warm-lit glazed Great Hall bays framed in limestone & brick piers!
       const bW = ghF.L / 4;
       k.wall('brickDeep', ghF, 0, 7.6, BK, [0, 1, 2, 3].map((i) => [i * bW + 0.55, 0.05, (i + 1) * bW - 0.55, 7.25]));
+      const W1 = HONORS_INT.W1;
       for (let i = 0; i < 4; i++) {
-        const a = i * bW + 0.55, b = (i + 1) * bW - 0.55;
-        k.win(ghF, a, 0.05, b, 7.25, { dep: 0.28, cols: 3, rowsAt: [2.8, 5.2], frame: 'bronze', sill: null, lintel: 'stone', rev: 'stone', glass: 'glassCommons' });
+        const a = i * bW + 0.55, b = (i + 1) * bW - 0.55, door = Math.abs(ghF.P((a + b) / 2, 0, 0)[2] - (W1[0] + W1[1]) / 2) < 1;
+        k.win(ghF, a, 0.05, b, 7.25, { dep: 0.28, cols: 3, rowsAt: [W1[2], 5.2], frame: 'bronze', sill: null, lintel: 'stone', rev: 'stone', glass: door ? '_skip' : 'glassCommons' });
+        if (door) { // bay 3: its lower middle lite is the open courtyard door pair (HONORS_INT.W1)
+          const cs = [a, a + (b - a) / 3, a + (2 * (b - a)) / 3, b], rs = [0.05, W1[2], 5.2, 7.25];
+          for (let j = 0; j < 3; j++) for (let r = 0; r < 3; r++) if (j !== 1 || r) k.quad(k.b('glassHero'), ghF, cs[j], rs[r], cs[j + 1], rs[r + 1], -0.28);
+        }
       }
       k.slab('stone', ghF, -0.05, 7.35, ghF.L + 0.05, 7.75, 0, 0.14, A);
     }
     // West wall behind wings
     for (const [z0, z1] of [[19.0, 34.5], [75.5, 91.0]]) {
       const f = k.sub(west, ...[k.sAt(west, west.a[0], z0), k.sAt(west, west.a[0], z1)].sort((a, b) => a - b));
-      k.wall('brickDeep', f, 0, EB, BK);
+      const cd = z0 < 50 ? [[k.sAt(f, f.a[0], HONORS_INT.CD[0]), k.sAt(f, f.a[0], HONORS_INT.CD[1])].sort((a, b) => a - b)] : []; // lobby -> corridor opening
+      k.wall('brickDeep', f, 0, EB, BK, cd.map(([a, b]) => [a, 0, b, HONORS_INT.CD[2]]));
     }
 
     // North 3rd St gable face: monumental 2-storey limestone portal + 4-storey glass bay + offset vertical limestone pier (photo 01)
     const nS = [k.sAt(nF, -464.3, nF.a[1]), k.sAt(nF, -457.2, nF.a[1])].sort((a, b) => a - b);
-    facade(nF, BAR, { skip: [[nS[0] - 0.3, nS[1] + 2.2]], step: 3.6, warmGround: true });
+    const nP = [k.sAt(nF, HONORS_INT.PORTAL[0], nF.a[1]), k.sAt(nF, HONORS_INT.PORTAL[1], nF.a[1])].sort((a, b) => a - b); // portal -> lobby
+    facade(nF, BAR, { skip: [[nS[0] - 0.3, nS[1] + 2.2]], step: 3.6, warmGround: true, holes: [[nP[0], 0, nP[1], HONORS_INT.PORTAL[2]]], bandGaps: [nP] });
     // South gable face facing central breezeway: upper dorm windows over 1-storey 3-bay limestone entrance portico (photo 07!)
     const sS = [k.sAt(sF, -465.4, sF.a[1]), k.sAt(sF, -455.2, sF.a[1])].sort((a, b) => a - b);
     facade(sF, BAR, { ground: false, step: 3.6 });
@@ -533,9 +583,30 @@ export async function build(G = {}, zone = {}) {
   }
   k.ribbonQ('walk', [[-482, 49], [-482, 37]], 2.0, 0.035);
   k.ribbonQ('walk', [[-482, 59], [-482, 73]], 2.0, 0.035);
-  k.ribbonQ('walk', [[-477, 54], [-472.6, 54]], 2.6, 0.035);
+  k.ribbonQ('walk', [[-477, (HONORS_INT.W1[0] + HONORS_INT.W1[1]) / 2], [-472.3, (HONORS_INT.W1[0] + HONORS_INT.W1[1]) / 2]], 2.6, 0.035); // to the courtyard doors
   for (const [x, z] of [[-466.5, 9.5], [-455.0, 9.5], [-443.0, 40], [-443.0, 75], [-443.0, 102.0], [-443.0, 118.8], [-443.0, 150], [-443.0, 190]]) k.lamp(x, z, 4.2);
 
-  const { group, tris, trisFar, draws, drawsFar } = k.finish(ID, [-470, 110], 260);
-  return { id: ID, replaces: ['way/470285119', 'way/518434567'], group, solids: [RN, RS], clear: [RN, RS], stats: { tris, trisFar, draws, drawsFar }, update() {} };
+  delete k.B._skip;
+  const { group, near, tris, trisFar, draws, drawsFar } = k.finish(ID, [-470, 110], 260);
+  const hero = near.children.filter((m) => m.isMesh && m.material === glassHero);
+  for (const m of hero) { m.castShadow = false; m.renderOrder = 2; }
+
+  // interior: lazy meshes, eager colliders. RN's prism is split around the lobby, the Great Hall and the corridor slot, whose
+  // shells (walls, upper floors) the interior's colliders carry; footprints keeps the OSM massing dropped.
+  const int = honorsInterior({ brick: M.brickDeep, glass: heroClear, wins: heroWins });
+  const NW = [...RN.slice(0, 8), [-472.2, 33.85], [-472.2, 28.0], [-486.2, 28.0], [-486.2, 25.5], [-472.2, 25.5], [-472.2, 19.6], ...RN.slice(67)];
+  const SW = [[-472.2, 76.0], ...RN.slice(15, 28), [-472.2, 87.7]];
+  const BAR_S = [[-472.2, 68.05], [-472.2, 93.8], [-465.4, 93.8], [-465.4, 99.4], [-455.2, 99.4], [-455.2, 93.8], [-450.0, 93.8], [-450.0, 85.3], [-449.1, 85.3], [-449.1, 78.9], [-450.0, 78.9], [-450.0, 68.05]];
+  let clearOn = false;
+  return {
+    id: ID, replaces: ['way/470285119', 'way/518434567'], group, footprints: [RN, RS],
+    solids: [NW, SW, BAR_S, RS, ...int.solids], boxes: int.boxes, interiorBoxes: int.interiorBoxes, lights: int.lights, navOpen: int.navOpen,
+    interior: int.interior, noGrass: int.noGrass, clear: [RN, RS], stats: { tris, trisFar, draws, drawsFar },
+    update() { // hero windows: clear glass while the interior is shown (the loader owns its visibility), parallax rooms otherwise
+      const on = !!(int.group && int.group.visible && int.group.parent);
+      if (on === clearOn) return;
+      clearOn = on;
+      for (const m of hero) m.material = on ? heroClear : glassHero;
+    },
+  };
 }

@@ -359,13 +359,13 @@ function plan(K, live, ctx) {
   // two blocks each side of a 3 m cross aisle (z -535.5..-532.5), looser rows, as in the photos
   for (const [z0, z1] of [[-544.6, -535.5], [-532.5, -523.2]]) {
     K.tableGrid({ x0: -467, z0, x1: -460, z1 }, { ...TO, w: 1.4, d: 0.8, chairs: 2, gapX: 1.4, gapZ: 2.4 });
-    K.tableGrid({ x0: -458.6, z0, x1: -453.6, z1 }, { ...TO, r: 0.6, chairs: 4, gapX: 1.6, gapZ: 2.0 });
+    K.tableGrid({ x0: -458.6, z0, x1: -453.6, z1 }, { ...TO, r: 0.6, chairs: 4, yaw: Math.PI / 4, gapX: 1.4, gapZ: 2.0 }); // chairs on the diagonals: clear aisles each side
   }
   K.table(-459.6, -512.5, { ...TO, w: 14, d: 1.0, yaw: Math.PI / 2, chairs: 0 });
   for (const u of [-3.5, 0, 3.5]) for (const v of [-0.44, 0.44]) bx('dark', -459.6 + v - 0.02, 0, -512.5 - u - 0.02, -459.6 + v + 0.02, 0.7, -512.5 - u + 0.02);
   K.chairRows({ x0: -460.76, z0: -519.5, x1: -460.16, z1: -505.5 }, { sz: 0.62, yaw: -Math.PI / 2, mat: 'chairWood', legMat: 'dark' });
   K.chairRows({ x0: -459.04, z0: -519.5, x1: -458.44, z1: -505.5 }, { sz: 0.62, yaw: Math.PI / 2, mat: 'chairWood', legMat: 'dark' });
-  K.tableGrid({ x0: -457.6, z0: -521, x1: -453.4, z1: -505.2 }, { ...TO, r: 0.55, chairs: 4, gapX: 1.4, gapZ: 2.1 });
+  K.tableGrid({ x0: -457.95, z0: -521, x1: -453.95, z1: -505.2 }, { ...TO, r: 0.55, chairs: 4, yaw: Math.PI / 4, gapX: 1.4, gapZ: 2.1 });
 
   // white drum pendants on long cords (warm pools on the carpet), four real lights down the room
   for (const x of [-469.0, -464.2, -459.4, -454.6]) for (let z = -546; z <= -502.7; z += 4.8) {

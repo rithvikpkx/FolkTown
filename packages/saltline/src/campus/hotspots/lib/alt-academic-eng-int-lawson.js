@@ -16,6 +16,8 @@ import { clearArchGlassMaterial } from './glass.js';
 import { canvasTex } from './g7-extras-kit.js';
 
 const BY = 0.95, F1 = 4.1, SOF = 3.75, CEIL = 8.35, DROP = 7.85, GRD = -BY; // local heights (GRD = module ground 0)
+// exterior heights in this frame (lawson.js: pavilion roof 5.6, S parapet 16.1, E parapet 16.3, curtain-wall head 16.8)
+const PAV = 5.6 - BY, TS = 16.1 - BY, TE = 16.3 - BY, TCW = 16.8 - BY;
 // S-curve of the dropped cove soffit (the soffit is on its N side)
 const curveZ = (x) => -33 + 3 * Math.sin((2 * Math.PI * (x + 247.5)) / 13.5);
 const CX0 = -247.5, CX1 = -233.8;
@@ -37,6 +39,14 @@ function pebbleTex() {
 }
 function materials() {
   const rep = (t, k) => { t.repeat.set(k, k); return t; };
+  // 2' x 2' lay-in acoustic tile ceiling (the commons photo): 2 x 2 tiles per canvas, uv in metres
+  const tiles = canvasTex(256, 256, (g, w, h) => {
+    const R = rng(61);
+    g.fillStyle = '#f2f1ec'; g.fillRect(0, 0, w, h);
+    for (let i = 0; i < 2600; i++) { g.fillStyle = R() < 0.5 ? 'rgba(0,0,0,0.05)' : 'rgba(255,255,255,0.25)'; g.fillRect(R() * w, R() * h, 1.5, 1.5); }
+    g.fillStyle = '#c4c3bd'; for (const p of [0, w / 2]) { g.fillRect(p, 0, 3, h); g.fillRect(0, p, w, 3); }
+  });
+  const ceil = std({ map: rep(tiles, 1 / 1.22), roughness: 0.95 });
   const stainless = std({ color: 0xd2d6da, roughness: 0.3, metalness: 0.85, envMapIntensity: 1.3 });
   const maple = std({ map: rep(tex('hotspots/academic-eng/maple.jpg'), 0.45), color: 0xf2e2c8, roughness: 0.5 });
   return {
@@ -44,7 +54,8 @@ function materials() {
     carpet: std({ map: rep(pebbleTex(), 0.33), roughness: 0.97 }),
     galc: std({ color: 0x5b636b, roughness: 0.97 }),
     wall: std({ color: 0xecebe6, roughness: 0.9 }),
-    ceiling: std({ color: 0xf3f2ee, roughness: 0.95 }),
+    ceiling: ceil,
+    plaster: std({ color: 0xf3f2ee, roughness: 0.95 }),
     trim: std({ color: 0xdcdad4, roughness: 0.7 }),
     white: std({ color: 0xf4f4f1, roughness: 0.55 }),
     wood: maple, steel: stainless, metal: stainless,
@@ -152,12 +163,13 @@ function plan(K, dry, ctx) {
 
   // ---------------------------------------------------------------- perimeter walls (faces + colliders, ground to ceiling)
   const W = { surface: 'concrete', noProxy: true };
+  const WP = { surface: 'concrete' }; // perimeter walls: up to the exterior heights, in the far proxy
   // lobby S + W: maple cladding; notch; pavilion S
   if (!dry) {
     vq(B('wood'), [-248, -15.4], [-244.4, -15.4], 0, SOF); vq(B('wood'), [-244.4, -15.4], [-244.4, -14.35], 0, SOF);
     vq(B('wood'), [-244.4, -14.35], Q1, 0, SOF);
   }
-  box(-251, -15.4, -244.4, -15.15, GRD, SOF, W); box(-244.6, -15.4, -244.4, -14.15, GRD, SOF, W); box(-244.6, -14.35, -239.1, -14.15, GRD, SOF, W);
+  box(-248.3, -15.4, -244.4, -15.0, GRD, TS, WP); box(-244.8, -15.4, -244.4, -13.9, GRD, PAV, WP); box(-244.8, -14.35, -239.1, -13.9, GRD, PAV, WP);
   // chamfer: inner face with the storefront opening, jambs, head; piers + fixed glass colliders (door spans open)
   if (!dry) {
     const Wl = B('wall');
@@ -174,21 +186,22 @@ function plan(K, dry, ctx) {
     K.doubleGlassDoors(Lc(a + 0.03, DG), Lc(b - 0.03, DG), { y0: 0, y1: 2.3, thick: 0.1, frameMat: 'steel' });
     const c = (a + b) / 2; if (dry) K.navOpen.push([...Lc(c, 3.2), ...Lc(c, -3.5), 1.6]);
   }
-  K.collide([Lc(sQ1 - 0.15, DI), Lc(s0, DI), Lc(s0, 0.1), Lc(sQ1 - 0.15, 0.1)], GRD, SOF, W);
-  K.collide([Lc(s1, DI), Lc(sQ2 + 0.15, DI), Lc(sQ2 + 0.15, 0.1), Lc(s1, 0.1)], GRD, SOF, W);
+  K.collide([Lc(sQ1 - 0.15, DI), Lc(s0, DI), Lc(s0, 0.1), Lc(sQ1 - 0.15, 0.1)], GRD, PAV, WP);
+  K.collide([Lc(s1, DI), Lc(sQ2 + 0.15, DI), Lc(sQ2 + 0.15, 0.1), Lc(s1, 0.1)], GRD, PAV, WP);
   for (const [a, b] of [[s0, xs[1]], [xs[2], xs[3]], [xs[4], s1]]) K.collide([Lc(a, -0.66), Lc(b, -0.66), Lc(b, -0.5), Lc(a, -0.5)], GRD, 2.95, W);
+  for (const [a, b] of [[xs[1], xs[2]], [xs[3], xs[4]]]) K.collide([Lc(a, -0.66), Lc(b, -0.66), Lc(b, -0.5), Lc(a, -0.5)], 2.3, 2.95, W); // transoms
   // E side of the lobby (pavilion E face + its N return), E pier (commons E wall; full height, and the S gallery's E end)
   if (!dry) {
     const Wl = B('wall');
     vq(Wl, Q2, [-232.75, -25.55], 0, SOF); vq(Wl, [-232.75, -25.55], [-233.8, -25.55], 0, SOF);
     vq(Wl, [-233.8, -25.55], [-233.8, -37.7], 0, CEIL); vq(Wl, [-233.8, -22], [-233.8, -25.55], SOF, CEIL);
   }
-  box(-232.75, -25.75, -232.55, -22.3, GRD, SOF, W); box(-234, -25.75, -232.55, -25.55, GRD, SOF, W);
-  box(-234, -37.7, -233.8, -25.55, GRD, CEIL, W); box(-234, -25.55, -233.8, -22, SOF, CEIL, W);
+  box(-232.75, -26.0, -232.3, -22.3, GRD, PAV, WP); box(-233.8, -26.0, -232.3, -25.55, GRD, PAV, WP);
+  box(-233.8, -37.7, -233.6, -25.55, GRD, TE, WP); box(-233.8, -25.55, -233.6, -22, SOF, CEIL, W);
   // W ground wall (lobby + commons, under the W gallery): maple in the lobby, white with boards along the commons
   if (!dry) { vq(B('wood'), [-248, -15.4], [-248, -26], 0, SOF); vq(B('wall'), [-248, -26], [-248, -44], 0, SOF); }
   box(-248.3, -44, -248, -15.4, GRD, SOF, W);
-  // N wall of the commons + W gallery end, alcove W + N walls (Block N collides there)
+  // N wall of the commons + W gallery end, alcove W + N walls (lawson.js's block solid P1 collides there)
   if (!dry) {
     vq(B('wall'), [-251, -44], [-238.5, -44], 0, CEIL); vq(B('wall'), [-238.5, -44], [-238.5, -56.4], 0, CEIL);
     vq(B('wall'), [-238.5, -56.4], cwA[cwA.length - 1], 0, CEIL);
@@ -196,7 +209,7 @@ function plan(K, dry, ctx) {
   // curtain wall: tinted clear glass inside the exterior one (whose dark skin lawson.js masks while the camera is inside)
   if (!dry) vstrip(B('cwglass'), cwIn, 0, CEIL);
   { const a = arc(CW.c, CW.r - 0.35, CW.a, -CW.a, 10), b = arc(CW.c, CW.r + 0.05, CW.a, -CW.a, 10);
-    for (let i = 0; i < 10; i++) K.collide([a[i], a[i + 1], b[i + 1], b[i]], GRD, CEIL, W); }
+    for (let i = 0; i < 10; i++) K.collide([a[i], a[i + 1], b[i + 1], b[i]], GRD, TCW, WP); }
 
   // ---------------------------------------------------------------- lobby soffit, gallery slabs, commons ceiling + cove
   const LOBBY_SOF = [[-248, -15.4], [-244.4, -15.4], [-244.4, -14.35], Q1, Q2, [-232.75, -25.55], [-233.8, -25.55], [-233.8, -22], [-248, -22]];
@@ -237,7 +250,7 @@ function plan(K, dry, ctx) {
     }
     for (let x = -236.6; x < -234.5; x += 2.4) for (let z = -46; z > -56; z -= 2.6) disc(x, z, CEIL - 0.006);
     for (let x = -246.9; x < -233.5; x += 2.4) for (let z = -16.6; z > -21.6; z -= 2.4) if (inPoly(x, z, LOBBY_SOF) && inPoly(x + 0.4, z - 0.4, LOBBY_SOF) && inPoly(x - 0.4, z + 0.4, LOBBY_SOF)) disc(x, z, SOF - 0.006, 0.11);
-    for (let x = -246.9; x < -234; x += 2.4) disc(x, -24, SOF - 0.006 - (F1 - SOF) * 0, 0.11);
+    for (let x = -246.9; x < -234; x += 2.4) disc(x, -24, SOF - 0.006, 0.11);
   }
 
   // ---------------------------------------------------------------- gallery edges: maple fascia, glass guards, stainless rails
@@ -245,7 +258,7 @@ function plan(K, dry, ctx) {
     if (!dry) {
       vq(B('wood'), a, b, y - (F1 - SOF), y + 0.3);
       vq(B('glass'), a, b, y + 0.3, y + 1.06);
-      K.beam(B('steel'), [a[0], y + 1.08, a[1]], [b[0], y + 1.08, b[1]], 0.055);
+      K.beam(B('wood'), [a[0], y + 1.08, a[1]], [b[0], y + 1.08, b[1]], 0.06);
     }
     if (coll) { const x0 = Math.min(a[0], b[0]) - 0.05, x1 = Math.max(a[0], b[0]) + 0.05, z0 = Math.min(a[1], b[1]) - 0.05, z1 = Math.max(a[1], b[1]) + 0.05; box(x0, z0, x1, z1, y, y + 1.1, { surface: 'metal', noNav: true, noProxy: true }); }
   };
@@ -261,8 +274,8 @@ function plan(K, dry, ctx) {
   const half = arc(LC, LR, Math.PI, 2 * Math.PI, 16); // x -247.85 -> -243.35 via z -33.25 (angles measured from +x toward +z)
   const LAND = [[-247.85, -30.6], [-243.35, -30.6], [-243.35, -31], ...half.slice().reverse().slice(1, -1), [-247.85, -31]];
   if (!dry) {
-    fillShape(B('galc'), LAND, [], LY); fillShape(B('ceiling'), LAND, [], LY - LT, true);
-    vstrip(B('wood'), [[-247.85, -31], ...half.slice(1, -1).reverse().reverse(), [-243.35, -31]].length ? [[-247.85, -30.6], [-247.85, -31], ...half.slice(1, -1), [-243.35, -31], [-243.35, -30.6]] : [], LY - LT, LY + 0.25);
+    fillShape(B('galc'), LAND, [], LY); fillShape(B('plaster'), LAND, [], LY - LT, true);
+    vstrip(B('wood'), [[-247.85, -30.6], [-247.85, -31], ...half.slice(1, -1), [-243.35, -31], [-243.35, -30.6]], LY - LT, LY + 0.25);
     // glass guard round the landing + the well edge between the runs; stainless handrail
     const G = B('glass'), S = B('steel'), ring = [[-247.85, -31], ...half.slice(1, -1), [-243.35, -31]];
     vstrip(G, ring, LY + 0.25, LY + 1.04);
@@ -324,7 +337,6 @@ function plan(K, dry, ctx) {
   for (const [x, z] of [[-245.8, -41.6], [-243.6, -41.6]]) K.table(x, z, { r: 0.35, h: 1.05, chairs: 0, mat: 'white', legMat: 'steel' });
   K.tableGrid({ x0: -237.9, z0: -55.6, x1: -234.6, z1: -45.2 }, { w: 1.5, d: 0.8, chairs: 2, mat: 'wood', chairMat: 'orange', legMat: 'steel', gapX: 1.2, gapZ: 1.5 });
   // lobby: two benches along the maple S wall, a planter
-  for (const x of [-247.2, -246.1]) void x;
   K.table(-246.2, -16.3, { w: 3.0, d: 0.5, h: 0.45, chairs: 0, mat: 'wood', legMat: 'steel' });
   K.table(-246.8, -20.2, { w: 0.5, d: 2.4, h: 0.45, chairs: 0, mat: 'wood', legMat: 'steel' });
 
@@ -342,5 +354,6 @@ function plan(K, dry, ctx) {
   K.interior({ x0: -251, z0: -44, x1: -233.8, z1: -26 }, 0, CEIL);
   K.interior({ x0: -251, z0: -26, x1: -233.8, z1: -22 }, SOF, CEIL);
   K.interior({ x0: -238.5, z0: -56.4, x1: -233.8, z1: -44 }, 0, CEIL);
+  K.interior({ x0: -233.8, z0: -56.4, x1: -231.75, z1: -37.7 }, 0, CEIL); // the curtain-wall wedge
   if (dry) K.navDisc(-240.5, -34, 7);
 }

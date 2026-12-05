@@ -34,8 +34,19 @@
   "dn-union-w-club2": {"x": 338, "eye": 1.7, "z": 257.5, "tx": 300, "ty": 6.0, "tz": 257.5, "fov": 28},
   "dn-cv-dudley": {"x": 228, "eye": 1.7, "z": 62, "tx": 236, "ty": 8, "tz": 18, "fov": 70},
   "dn-cv-bailey": {"x": 392, "eye": 40, "z": 78, "tx": 338, "ty": 0, "tz": 10, "fov": 50},
-  "dn-cv-library": {"x": 586, "eye": 6, "z": 283, "tx": 552, "ty": 5, "tz": 257, "fov": 66},
+  "dn-cv-library": {"x": 592, "eye": 2.2, "z": 276, "tx": 552, "ty": 6, "tz": 258, "fov": 66},
   "dn-cv-cityhall": {"x": 598, "eye": 1.7, "z": 282, "tx": 630, "ty": 6, "tz": 238, "fov": 62},
   "dn-cv-stthomas": {"x": 68, "eye": 14, "z": 342, "tx": 35.8, "ty": 14, "tz": 371.8, "fov": 45},
-  "dn-cv-fuse": {"x": -102, "eye": 1.7, "z": -540, "tx": -50, "ty": 9, "tz": -600, "fov": 66}
+  "dn-cv-fuse": {"x": -102, "eye": 1.7, "z": -540, "tx": -50, "ty": 9, "tz": -600, "fov": 66},
+  "dn-cv-hivine": {"x": 499, "eye": 1.7, "z": 169, "tx": 533, "ty": 8, "tz": 135, "fov": 66},
+  "dn-cv-granite": {"x": 512, "eye": 1.7, "z": 238, "tx": 494, "ty": 10, "tz": 204, "fov": 62},
+  "dn-cv-kappasig": {"x": 398, "eye": 9, "z": 178, "tx": 405, "ty": 5, "tz": 130, "fov": 60},
+  "dn-cv-dtd": {"x": 318, "eye": 4, "z": -66, "tx": 352, "ty": 5, "tz": -95, "fov": 62},
+  "dn-cv-oursaviour": {"x": 444, "eye": 3, "z": -28, "tx": 472, "ty": 6, "tz": -60, "fov": 62},
+  "dn-cv-statest": {"x": 450, "eye": 1.7, "z": 371, "tx": 560, "ty": 6, "tz": 352, "fov": 66},
+  "dn-cv-vons": {"x": 476, "eye": 1.7, "z": 369, "tx": 440, "ty": 5, "tz": 392, "fov": 66},
+  "dn-cv-midrise": {"x": 603, "eye": 1.7, "z": 374, "tx": 660, "ty": 10, "tz": 338, "fov": 66},
+  "dn-cv-sidest": {"x": 470, "eye": 1.7, "z": 236, "tx": 495, "ty": 6, "tz": 262, "fov": 66},
+  "dn-cv-eastapts": {"x": 748, "eye": 1.7, "z": 266, "tx": 778, "ty": 6, "tz": 232, "fov": 66},
+  "dn-cv-downtown-air": {"x": 610, "eye": 75, "z": 470, "tx": 570, "ty": 0, "tz": 300, "fov": 55}
 }

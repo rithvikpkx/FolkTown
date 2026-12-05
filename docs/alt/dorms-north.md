@@ -265,3 +265,15 @@ How to add a building: copy its poly from the data JSON (the key is the OSM way 
 | FUSE | way/256639574 | dn-cover-fuse | 5 floors, red brick with grey panel bumps, shopfront ground floor on W |
 
 Gaps: the FUSE courtyards, the Library pier caps and the Dudley sunshades are not modelled. Bailey, Dudley and FUSE have only aerial references (Esri), and Commons has no photos of them.
+
+### Batch 2
+
+| Building | OSM | Module | Notes |
+|---|---|---|---|
+| Hi Vine | way/860826644 | dn-cover-statest | 5 storeys; light panels with brick on the short jogs and a brick base; shops on the S and W faces |
+| Granite Student Living | way/301838019 | dn-cover-statest | 5 storeys of tan siding on a 2-storey brick base, grey hip roof |
+| Kappa Sigma | way/671108496 | dn-cover-statest | `FRAT`, two hipped wings, portico facing the street |
+| Delta Tau Delta | way/860901808 | dn-cover-northrow | Tudor: brick ground storey, stucco with half-timbering above (`timber: true`), three steep gables |
+| Our Saviour Lutheran | way/860901797 | dn-cover-northrow | steep gable nave, flat S wing, angled NW narthex, steel cross |
+
+All five have aerial references only. The stray line in the first cv-library shot was not from the cover kit. The camera stood inside a context-massing building at x 547–593, z 281–295, and what showed was the edge of its roof. The library pose has since been moved into the street.

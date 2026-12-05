@@ -1835,6 +1835,12 @@ nelson-letters.jpg | https://ag.purdue.edu/department/foodsci/femi/_media/femi.p
 nelson-north-entry-flipped.jpg: horizontal mirror of nelson-north-entry.jpg made locally (the source frame is mirrored: readable lettering in nelson-sign/nelson-letters puts the large 2x2-window wing on the west); compare renders against this copy.
 ```
 
+### northrow (1 files, 1 needs-clearance)
+
+```text
+northrow-aerial-esri.jpg | Esri World Imagery (https://services.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer, Esri, Maxar, Earthstar Geographics) | needs-clearance | made with reference/alt/tools/aerial.py, reference only
+```
+
 ### owen (8 files, 8 needs-clearance)
 
 ```text
@@ -2034,6 +2040,12 @@ w08.jpg	https://www.mensetmanus.net/inspiration/purdue-interaction-garden/bigima
 w09.jpg	https://www.mensetmanus.net/inspiration/purdue-interaction-garden/bigimages/sideright.jpg	https://www.mensetmanus.net/inspiration/purdue-interaction-garden/	unknown (needs-clearance)	600x479
 w10.jpg	https://mensetmanus.nfshost.com/inspiration/purdue-interaction-garden/bigimages/straightfront.jpg	https://mensetmanus.nfshost.com/inspiration/purdue-interaction-garden/	unknown (needs-clearance)	600x479
 w15.jpg	https://collections.lib.purdue.edu/timelines/storage/puhistorical/StanleyCoulterHall.jpg	https://collections.lib.purdue.edu/timelines/puhistorical	unknown (needs-clearance)	315x180
+```
+
+### statest (1 files, 1 needs-clearance)
+
+```text
+statest-aerial-esri.jpg | Esri World Imagery (https://services.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer, Esri, Maxar, Earthstar Geographics) | needs-clearance | made with reference/alt/tools/aerial.py, reference only
 ```
 
 ### stewart (14 files, 13 needs-clearance)

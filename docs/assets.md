@@ -538,7 +538,31 @@ Geometry and textures for the modules are generated in code (canvas textures); n
 
 ### dorms-north (from `docs/alt/dorms-north.md`)
 
-No new external files were added by this team so far. All textures are already in the repo and recorded in `docs/assets.md`:
+New shipped file: `public/campus/hifi/dn-signage/atlas.webp`, the storefront sign atlas (2048×1024), made by `tools/alt-dorms-north-signs.py`. Every logo in it is a trademark, so the whole atlas is **needs-clearance** whatever the file licence says. The source PNGs are in `data/raw/alt-dorms-north/sign/` (gitignored), and the same list is in its `meta.json`:
+
+| Cell | Source | File licence |
+|---|---|---|
+| Starbucks | https://en.wikipedia.org/wiki/File:Starbucks_Corporation_Logo_2011.svg | fair use (en.wikipedia), needs-clearance |
+| Chipotle | https://en.wikipedia.org/wiki/File:Chipotle_Mexican_Grill_logo.svg | fair use, needs-clearance |
+| Panda Express | https://en.wikipedia.org/wiki/File:Panda_Express_logo.svg | fair use, needs-clearance |
+| Einstein Bros. Bagels | https://en.wikipedia.org/wiki/File:Einstein_Bros._Bagels_(logo).svg | fair use, needs-clearance |
+| Noodles & Company | https://en.wikipedia.org/wiki/File:Noodles_%26_Company_logo.png | fair use, needs-clearance |
+| Potbelly | https://en.wikipedia.org/wiki/File:Potbelly_Sandwich_Shop_logo.svg | fair use, needs-clearance |
+| Wendy's | https://en.wikipedia.org/wiki/File:Wendy%27s_full_logo_2012.svg | fair use, needs-clearance |
+| Jimmy John's | https://en.wikipedia.org/wiki/File:Jimmy_John%27s_(logo).svg | public domain (en.wikipedia), trademark needs-clearance |
+| Panera Bread | https://commons.wikimedia.org/wiki/File:Panera_Bread_wordmark.svg | public domain (Commons), trademark needs-clearance |
+| Raising Cane's | https://commons.wikimedia.org/wiki/File:Raising_Cane%27s_Chicken_Fingers_logo.svg | public domain (Commons), trademark needs-clearance |
+| ampm | https://commons.wikimedia.org/wiki/File:Ampm_storechain_logo.svg | public domain (Commons, Benstown), trademark needs-clearance |
+| Target | https://commons.wikimedia.org/wiki/File:Target_logo.svg | public domain (Commons), trademark needs-clearance |
+| McDonald's | https://commons.wikimedia.org/wiki/File:McDonald%27s_Golden_Arches.svg | public domain (Commons), trademark needs-clearance |
+| Chase | https://commons.wikimedia.org/wiki/File:Chase_logo_2007.svg | public domain (Commons, vector by Closeapple), trademark needs-clearance |
+| Speedway | https://commons.wikimedia.org/wiki/File:Speedway_LLC_logo.svg | public domain (Commons), trademark needs-clearance |
+
+Local shop names (Harry's Chocolate Shop, Von's, Mad Mushroom Pizza, Greyhouse Coffee, Fiesta Mexican Grill, Maru Sushi, Triple XXX, Boiler Upcycle, Williamsburg on the Wabash, Leasing) are drawn as text in macOS system fonts from `/System/Library/Fonts/Supplemental/`: Arial Bold, Arial Black, Arial Narrow Bold, Georgia Bold, Futura, Gill Sans, Rockwell and DIN Condensed Bold. The fonts are not shipped, only the rasterised words. The names are trademarks of the shops, so these are needs-clearance too.
+
+The Muinzer Building and the Speedway canopy were traced from Esri World Imagery aerials. They are reference only, not shipped, needs-clearance. The aerial crops are in `.scratch` and are not committed.
+
+All other textures are already in the repo and recorded in `docs/assets.md`:
 - `hifi/g5-farwest/bricks085`, `concrete034`: ambientCG, CC0.
 - `hifi/cary-quad/roof.jpg` and `roof_n.jpg`: Poly Haven `roof_slates_02`, Rob Tuytel, CC0.
 - `walk/pavers`, `concrete`, `asphalt` and `grass` albedos: see `docs/assets.md`.

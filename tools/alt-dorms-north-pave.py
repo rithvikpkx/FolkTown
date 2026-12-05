@@ -26,7 +26,7 @@ CELL, CURB, SIDE, APRON, LAMP, TREE = 1.5, 0.35, 3.6, 3.0, 26.0, 13.0
 MODULES = {
     'dn-cover-downtown': {
         **{w: 40 for w in ['116427224', '116427226', '116427249', '71497514', '116427239', '302408404', '860916350', '955677965',
-                           '116427236', '301838021']},
+                           '116427236', '301838021', 'dn/muinzer']},
         **{w: 0 for w in ['301838016', '71497505', '71497489', '955889856', '955889857', '764679346', '860910546']},
     },
     # west-bank riverfront: parking lots and aprons around the shopping centre, hotels and the River Rd sheds; the skating
@@ -44,6 +44,8 @@ OPTS = {'dn-cover-riverfront': {'svc': True, 'apron': 2.0}}
 
 Z = json.load(open(os.path.join(ROOT, 'data/zones/hifi-campus.json')))
 COVER = json.load(open(os.path.join(HS, 'data/alt-dorms-north-cover.json')))
+# buildings OSM lacks (same rings as the module specs): the Muinzer Building, 300 W State St (dn-cover-downtown MUINZER_RING)
+COVER['dn/muinzer'] = {'p': [[484.8, 314], [502.5, 314], [502.5, 352.5], [501.2, 355.8], [498.5, 358.3], [495, 359.2], [484.8, 359.2]], 't': 15.3}
 LAND = json.load(open(os.path.join(ROOT, 'packages/saltline/public/campus/ctx/land.json')))
 
 

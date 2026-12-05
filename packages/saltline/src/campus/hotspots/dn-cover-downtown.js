@@ -26,6 +26,13 @@ const MID = (wall, on, extra = {}) => ({
   faces: (f) => (on && on(f) && f.L > 8 ? 'shop' : 'punch'), entries: [{ dir: on === W ? 'W' : 'S', at: 0.4, w: 2.4, h: 2.8, cdep: 1.6 }, { dir: 'N', at: 0.5, w: 2.0, h: 2.6 }], ...extra,
 });
 
+// a ring for buildings OSM lacks (coverModule reads DATA[id] ?? { p: ring, t: top }); the pave tool lists the same ring
+export const MUINZER_RING = [[484.8, 314], [502.5, 314], [502.5, 352.5], [501.2, 355.8], [498.5, 358.3], [495, 359.2], [484.8, 359.2]];
+const MUINZER = { name: 'The Muinzer Building', ring: MUINZER_RING, top: 15.3,
+  ...MID('panelWhite', null, { floors: 4, lower: { mat: 'brickRed', h: 4.6, trim: 'stone' }, alt: undefined,
+    faces: (f) => ((f.n[1] > 0.8 || f.n[0] > 0.8) && f.L > 8 ? 'shop' : 'punch'),
+    entries: [{ dir: 'S', at: 0.5, w: 2.4, h: 2.8, cdep: 1.6 }, { dir: 'E', at: 0.85, w: 2.0, h: 2.6 }, { dir: 'N', at: 0.5, w: 2.0, h: 2.6 }] }) };
+
 const specs = [
   // State Street, north side (west to east)
   { id: 'way/116427224', ...RET('brickBuff') },
@@ -47,6 +54,9 @@ const specs = [
   { id: 'way/955889857', ...HOUSE('sidingBlue', { lower: { mat: 'brickBrown', h: 3.4 } }) },
   { id: 'way/764679346', ...HOUSE('sidingTan', { rise: 3.2 }) },
   { id: 'way/860910546', ...MID('brickBrown', null, { lower: undefined, alt: undefined, win: { w: 1.3, h: 1.6, bay: 3.0, sill: 0.9, frame: 'white', cols: 2, edge: 1.0 } }) },
+  // The Muinzer Building, 300 W State St at Northwestern Ave (2018, four storeys, Target on the ground floor round the corner).
+  // Not in OSM, so the footprint is traced from the Esri aerial (white roof between way/116427249 and Northwestern Ave).
+  { id: 'dn/muinzer', ...MUINZER },
 ];
 
 const M = coverModule({
@@ -54,3 +64,4 @@ const M = coverModule({
 });
 export const lod = M.lod;
 export const build = M.build;
+export const plans = M.plans; // dn-signage.js puts the shop signs on these faces

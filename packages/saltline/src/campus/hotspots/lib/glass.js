@@ -224,6 +224,31 @@ export function nightFarFacade(m, id = '') {
   return m;
 }
 
+// Night glow for shop-sign decals (dn-signage atlas): a dim self-lit copy of the sign's own colour, brighter on the light
+// letters than on the dark backer, so a lit sign reads at night without blooming. Same shared night uniform; compiled once.
+const SG_FRAG = /* glsl */ `
+#include <emissivemap_fragment>
+if (uKgNight > 0.0) {
+  float sgL = dot(diffuseColor.rgb, vec3(0.2126, 0.7152, 0.0722));
+  totalEmissiveRadiance += uKgNight * uSignK * diffuseColor.rgb * (0.25 + 0.75 * smoothstep(0.15, 0.6, sgL));
+}`;
+/** patch a sign material so it glows faintly at night (k = strength, kept low: night is meant to be dark) */
+export function nightSign(m, k = 0.35) {
+  if (!m || m.userData.kgNight) return m;
+  const U = { uKgNight: KG_NIGHT, uSignK: { value: k } };
+  m.userData.kgNight = U;
+  const prev = m.onBeforeCompile;
+  m.onBeforeCompile = (s, r) => {
+    if (prev) prev(s, r);
+    Object.assign(s.uniforms, U);
+    s.fragmentShader = s.fragmentShader
+      .replace('#include <common>', '#include <common>\nuniform float uKgNight, uSignK;')
+      .replace('#include <emissivemap_fragment>', SG_FRAG);
+  };
+  m.customProgramCacheKey = () => 'campus_sign_night_v1';
+  return m;
+}
+
 export function parallaxGlassMaterial(opts = {}) {
   const m = new MeshStandardMaterial({
     color: opts.color ?? 0x8fa3b2, roughness: opts.roughness ?? 0.05, metalness: opts.metalness ?? 0.12,

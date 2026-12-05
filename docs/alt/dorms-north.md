@@ -194,7 +194,31 @@ Purdue Village (family housing, opened 1958) closed in December 2022 and has bee
 
 ## Assets
 
-No new external files were added by this team so far. All textures are already in the repo and recorded in `docs/assets.md`:
+New shipped file: `public/campus/hifi/dn-signage/atlas.webp`, the storefront sign atlas (2048×1024), made by `tools/alt-dorms-north-signs.py`. Every logo in it is a trademark, so the whole atlas is **needs-clearance** whatever the file licence says. The source PNGs are in `data/raw/alt-dorms-north/sign/` (gitignored), and the same list is in its `meta.json`:
+
+| Cell | Source | File licence |
+|---|---|---|
+| Starbucks | https://en.wikipedia.org/wiki/File:Starbucks_Corporation_Logo_2011.svg | fair use (en.wikipedia), needs-clearance |
+| Chipotle | https://en.wikipedia.org/wiki/File:Chipotle_Mexican_Grill_logo.svg | fair use, needs-clearance |
+| Panda Express | https://en.wikipedia.org/wiki/File:Panda_Express_logo.svg | fair use, needs-clearance |
+| Einstein Bros. Bagels | https://en.wikipedia.org/wiki/File:Einstein_Bros._Bagels_(logo).svg | fair use, needs-clearance |
+| Noodles & Company | https://en.wikipedia.org/wiki/File:Noodles_%26_Company_logo.png | fair use, needs-clearance |
+| Potbelly | https://en.wikipedia.org/wiki/File:Potbelly_Sandwich_Shop_logo.svg | fair use, needs-clearance |
+| Wendy's | https://en.wikipedia.org/wiki/File:Wendy%27s_full_logo_2012.svg | fair use, needs-clearance |
+| Jimmy John's | https://en.wikipedia.org/wiki/File:Jimmy_John%27s_(logo).svg | public domain (en.wikipedia), trademark needs-clearance |
+| Panera Bread | https://commons.wikimedia.org/wiki/File:Panera_Bread_wordmark.svg | public domain (Commons), trademark needs-clearance |
+| Raising Cane's | https://commons.wikimedia.org/wiki/File:Raising_Cane%27s_Chicken_Fingers_logo.svg | public domain (Commons), trademark needs-clearance |
+| ampm | https://commons.wikimedia.org/wiki/File:Ampm_storechain_logo.svg | public domain (Commons, Benstown), trademark needs-clearance |
+| Target | https://commons.wikimedia.org/wiki/File:Target_logo.svg | public domain (Commons), trademark needs-clearance |
+| McDonald's | https://commons.wikimedia.org/wiki/File:McDonald%27s_Golden_Arches.svg | public domain (Commons), trademark needs-clearance |
+| Chase | https://commons.wikimedia.org/wiki/File:Chase_logo_2007.svg | public domain (Commons, vector by Closeapple), trademark needs-clearance |
+| Speedway | https://commons.wikimedia.org/wiki/File:Speedway_LLC_logo.svg | public domain (Commons), trademark needs-clearance |
+
+Local shop names (Harry's Chocolate Shop, Von's, Mad Mushroom Pizza, Greyhouse Coffee, Fiesta Mexican Grill, Maru Sushi, Triple XXX, Boiler Upcycle, Williamsburg on the Wabash, Leasing) are drawn as text in macOS system fonts from `/System/Library/Fonts/Supplemental/`: Arial Bold, Arial Black, Arial Narrow Bold, Georgia Bold, Futura, Gill Sans, Rockwell and DIN Condensed Bold. The fonts are not shipped, only the rasterised words. The names are trademarks of the shops, so these are needs-clearance too.
+
+The Muinzer Building and the Speedway canopy were traced from Esri World Imagery aerials. They are reference only, not shipped, needs-clearance. The aerial crops are in `.scratch` and are not committed.
+
+All other textures are already in the repo and recorded in `docs/assets.md`:
 - `hifi/g5-farwest/bricks085`, `concrete034`: ambientCG, CC0.
 - `hifi/cary-quad/roof.jpg` and `roof_n.jpg`: Poly Haven `roof_slates_02`, Rob Tuytel, CC0.
 - `walk/pavers`, `concrete`, `asphalt` and `grass` albedos: see `docs/assets.md`.
@@ -408,3 +432,53 @@ There is no lidar here. Heights come from storey counts in photos: the skyline p
 Paving: `tools/alt-dorms-north-pave.py` has a new module entry, and its table keys can now be full ids (`relation/…`). A per-module `OPTS` entry (`svc`, `apron`) treats service drives as part of the lot. Service drives get no concrete side strips, and the lot asphalt runs right under the drive (roads.js lifts the road 0.06 m with a polygon offset, the drape sits at 0.03), so no grass seam shows along the cell edges. Building aprons are 2 m here. The downtown output is unchanged.
 
 Pairs: rf-air (Esri aerial), rf-landing (Wabash Landing shop fronts), rf-crew (boathouse), rf-hilton (skyline photo). Poses: dn-rf-landing, dn-rf-hilton, dn-rf-crew, dn-rf-levee, dn-rf-bwm, dn-rf-air, dn-rf-air2. Hotstats: 93045 tris (about 51k of them paving, lamps and trees), 918 far, 104 draws, 18 far. fps 60 at noon.
+
+## Storefront signage (`dn-signage`)
+
+Real shop signs on the State Street, Chauncey and Wabash Landing fronts and on the batch 5 retail below. The coordinator approved lists A to D in `docs/alt/dorms-north-signage-wip.md`. Vienna Coffee House is left out because it has closed. Positions come from OSM POIs (Overpass, 2026-12-05), checked against the frontage in the shots.
+
+How it is built:
+
+- One atlas, `public/campus/hifi/dn-signage/atlas.webp`, 2048×1024 with 512×128 cells (wide fronts take two cells). `tools/alt-dorms-north-signs.py` makes it and writes the cell UVs to `data/alt-dorms-north-signs.json`. Chain logos are en.wikipedia or Commons PNG thumbs (listed under Assets). Local names (Harry's, Von's, Mad Mushroom, Greyhouse, Fiesta, Maru, Triple XXX, Boiler Upcycle, Williamsburg, Leasing) are set in macOS system fonts on painted panels.
+- Each sign is one quad 2 cm proud of the drawn face, 4 cm on The Rise. On cover-kit buildings it sits 14 cm proud, on the shop band (band top g−0.25). Faces come from the drawn geometry, not the OSM ring:
+  - cover-kit plans exported by `dn-cover-downtown`, `dn-cover-riverfront` and `dn-cover-fringe`;
+  - the ctx-massing collider ring, with `topY` and `baseY`, for generic-massing footprints;
+  - the ctx-b-rise footprint for Raising Cane's;
+  - the Speedway canopy fascia from `CANOPY`.
+- A sign on a massing wall is clamped to sit 0.3 m below the wall top, so none pokes above a parapet. McDonald's north sign used to.
+- Signs merge into one mesh and one material per block: west, chauncey, village, east, landing, fringe and wburg. Each block hides beyond 330 m. There are no colliders, because the signs sit flat on walls that already have them.
+- Night: `nightSign(m, k)` in `lib/glass.js` adds the atlas as emission scaled by the shared `uKgNight` uniform, with `NIGHT_K` 0.35. It is dim on purpose, because the owner found night too bright before. It shares the KG_NIGHT update, so the time-of-day toggle needs no recompile.
+- One more draw comes from a colorWrite-off pump that updates the block uniforms.
+- To hide the signs in a pose, set `material.visible = false` on the `dn_signs_*` meshes. Setting `group.visible` does nothing, because the hotspot loader sets it every frame.
+
+| Block | Signs |
+|---|---|
+| west | Harry's Chocolate Shop (wall sign and blade), Von's, Mad Mushroom, Target ×2 (S and E of the Muinzer Building), Greyhouse Coffee, Einstein Bros., Jimmy John's, Potbelly, Panda Express, ampm, Maru Sushi, Fiesta, Noodles & Company ×2, Chase, Chipotle ×2 |
+| chauncey | Raising Cane's (north face of The Rise podium) |
+| village | Triple XXX ×2, McDonald's ×2 |
+| east | Starbucks |
+| landing | Panera Bread (Wabash Landing tower) |
+| fringe | Wendy's ×2, Speedway store, Speedway canopy ×2 fascias, Boiler Upcycle |
+| wburg | Williamsburg on the Wabash (clubhouse), Leasing |
+
+Stats: 34 signs, 70 tris, 7 draws plus the pump, 0 missing. The whole-frame renderer counts in the shots move with streaming (±40 calls between identical frames), so the module stats are the reliable before/after number: signage adds at most 7 draws near and none beyond 330 m.
+
+The Muinzer Building (300 W State St, `dn/muinzer` in `dn-cover-downtown`) was added so Target has a real front. It is not in OSM. The footprint is traced from the Esri aerial: the white roof between way/116427249 and Northwestern Ave. It uses `MID` panelWhite, four floors, top 15.3 m, with shops on the S and E faces. Its collider is drawn like the other cover buildings. The pave table has a matching entry, and only the downtown cells changed.
+
+Poses: dn-sg-chauncey, dn-sg-canes, dn-sg-canes-hi (Cane's sits 3.5 m up over the shop glass; the State St street trees hide it from both poses, so it reads only from under the trees on the sidewalk), dn-sg-village, dn-sg-triple, dn-sg-target, dn-sg-harrys, dn-sg-panera, plus `-off` (signs hidden) and `-night` variants. Shots in `docs/alt/shots/dorms-north/`: sg-chauncey (day, night, off), sg-village (Triple XXX and McDonald's corner, day, night, off), sg-triple, sg-target, sg-harrys, sg-panera.
+
+## Coverage batch 5 (`dn-cover-fringe`, the cheap seven)
+
+| Building | OSM | Spec | Notes |
+|---|---|---|---|
+| Wendy's | way/116427259 | one storey, tan brick over a dark brick base, brown cornice | shop glass W (lot) and S (street), entry canopies on both |
+| Speedway | way/860777066 | one storey, white panel, red cornice band | glass W (pumps) and N; fuel canopy 19×20 m turned 30°, 4.9 m clear, 1 m red and white fascia, two islands with 4 dispensers, recessed lights |
+| Boiler Upcycle | way/860684560 | grey metal box, flat roof | glass on the S (lot) face |
+| Williamsburg clubhouse | way/283273633 | two storeys, tan siding on a brick base, hipped shingle roof | glass entry with a canopy on the road side |
+| Williamsburg leasing | way/349878282 | one storey, tan siding, hipped roof | entry and canopy mid W face |
+| Happy Hollow shelter East | way/673013634 | open timber shelter | slab, posts, gabled shingle roof, picnic tables |
+| Happy Hollow shelter 1 | way/673008965 | open timber shelter | as above |
+
+The Speedway canopy is not in OSM. It is placed from the Esri aerial: a light gridded square west of the store. The canopy columns and the dispensers are solids, and the deck is above head height. The shelters have no walls, so only the posts are colliders. There are no free photos of any of the seven, so the walls are generic choices that match the roof colour in the aerial.
+
+Hotstats: 6961 tris, 159 far, 59 draws near, 10 far (5 clusters). Adding the Muinzer Building took `dn-cover-downtown` to 155244 tris, 79 draws near and 23 far, 18 buildings. Pose: dn-b2-aerial (shot `docs/alt/shots/dorms-north/b2-aerial.jpg`), plus dn-b2-wendys, -speedway, -upcycle, -wburg, -shelter1 and -shelterE.

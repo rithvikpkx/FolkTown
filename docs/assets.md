@@ -1117,6 +1117,18 @@ bog1.jpg  https://commons.wikimedia.org/wiki/File:Celery_Bog.jpg  Qsthomson  CC 
 bog2.jpg  https://commons.wikimedia.org/wiki/File:Celery_bog_in_West_Lafayette,_Indiana.jpg  Graceisabird  CC0  (open water from the south/west shore: woods left, golf course right, tall grass shore)
 ```
 
+### chauncey (7 files, 4 needs-clearance)
+
+```text
+Chauncey-side buildings (team context). Reference only, not shipped. Downscaled to 900 px.
+dauch-flickr-thoth188.jpg | https://www.flickr.com/photos/79578372@N00/3180770877 | thoth188 (Flickr) | CC BY-NC-SA 2.0 | Dauch Alumni Center, north face on Wood St
+rise-brinkmann.jpg | https://brinkmannconstructors.com/wp-content/uploads/2025/04/Rise-on-Chauncey.jpg | Brinkmann Constructors (photo (c) SkyView Aerial Imaging) | needs-clearance | Rise on Chauncey from above State St
+rise-brinkmann1.jpg | https://brinkmannconstructors.com/wp-content/uploads/2025/04/Rise-on-Chauncey1.jpg | Brinkmann Constructors | needs-clearance | Rise on Chauncey
+rise-mksk.jpg | https://www.mkskstudios.com (project page Rise on Chauncey, squarespace image RiseonChauncey+01.JPG?format=1500w, WebP converted to JPG) | MKSK | needs-clearance | Rise podium deck, aerial
+verve-wdg.jpg | https://www.wdgarch.com/storage/upload/projects/cover/11215-13_LoRes.JPG | WDG Architecture | needs-clearance | Verve West Lafayette, Chauncey/Wood corner
+No usable photographs were found for hub West Lafayette or Campus Edge on Pierce.
+```
+
 ### city-hall (2 files, 1 needs-clearance)
 
 ```text
@@ -1145,7 +1157,7 @@ fl-3412343650.jpg | https://www.flickr.com/photos/27216268@N03/3412343650 | theo
 (see also reference/alt/bindley/fl-8250654943.jpg: fountain with Bindley behind)
 ```
 
-### dp (10 files, 9 needs-clearance)
+### dp (12 files, 11 needs-clearance)
 
 ```text
 Martin-C.-Jischke-Hall-of-Biomedical-Engineering.jpg	https://commons.wikimedia.org/wiki/File:Martin_C._Jischke_Hall_of_Biomedical_Engineering.jpg	Naanirok	CC BY-SA 4.0
@@ -1158,6 +1170,8 @@ fl-2359650144.jpg	https://www.flickr.com/photos/dcheath8/2359650144	dcheath8	unk
 fl-2359646998.jpg	https://www.flickr.com/photos/dcheath8/2359646998	dcheath8	unknown (needs-clearance)	Mann Hall
 fl-7121389067.jpg	https://www.flickr.com/photos/c_harnish/7121389067	c.harnish	unknown (needs-clearance)	Mann Hall
 fl-6835722779.jpg	https://www.flickr.com/photos/vaxomatic/6835722779	vaxomatic	unknown (needs-clearance)	Morgan Center in the background
+fl-19017253059.jpg	https://www.flickr.com/photos/rickm2007/19017253059	RickM2007	all rights reserved (needs-clearance)	Purdue Fire Department
+fl-1425689906.jpg	https://www.flickr.com/photos/danonbike/1425689906	danonbike	all rights reserved (needs-clearance)	Purdue Fire Station
 ```
 
 ### dsai (3 files, 1 needs-clearance)

@@ -262,6 +262,16 @@ The 6b follow-up. The lamps now light the ground, paving, facades and near kit w
   - `hotspots/lib/g5-farwest-kit.js`: the import, and `lampLit(m.material)` in the near loop of `finish`.
 - **Open.** The pools are deliberately subtle. On Chauncey State St the pool under a cobra is faint, because the cream walls and canopies are already lit by fill and emissive. If the owner wants stronger pools, raise `TUNE.light` (2.5 is about the limit before it reads as daylight). Kit hotspots built with `ctx-apt-kit` are covered by `lampLitTree`. Lamps cast no shadows.
 
+### Round 6c2 (5 December 2026): pools, not a wash
+
+Coordinator review of 6c: the street read as a uniform grey wash, evenly floodlit, with no pool under each lamp and no dark gaps. So:
+
+- **Falloff.** The h-relative inverse square × cos^0.3 profile is replaced by a gaussian in the horizontal distance from the pole, exp(−ρ²/2σ²) with σ = 2.3 + 0.13 h. That is 2.85 m for a 4.2 m post top and 3.5 m for a 9 m cobra. The bright core is about 6–7 m across, down to a tenth at about 7 m, and gone by about 10 m (R = 3σ, smooth end). N·L and the cutoff above the head stay, so walls and poles still catch light from the side. The grid uses the same R, so fewer lamps land in each cell.
+- **Gain and colour.** light 3.6 at night, 0.9 at dusk. The lamp colour is slightly warmer (1, 0.83, 0.64, about 3500 K). Halos, heads and the tree factor (0.25) are unchanged.
+- **Darker gaps.** Ground and road paving (the context ground material `campus_ground*` by name, plus the `roads.js` asphalt, concrete, paint and decks via `lampLit(m, { flat: true })`) scale their night ambient (sky, moon and reflections) by `TUNE.amb` = 0.62 while the lamps are on. Facades, furniture and trees keep the full fill. This is one uniform; nothing recompiles. The program key is now `|lamp3`.
+- **Shots** (left 6c, right 6c2): `night-light2-spawn`, `night-light2-chstate`, `night-light2-mall`, `night-light2-res`, and the long streets `night-light2-street` (N Russell St) and `night-light2-street2` (W Stadium Ave). The cobra on Chauncey State St now throws a clear pool with dark road either side of it. Down Russell St, each acorn lights its own patch of curb, grass and road.
+- **FPS / calls** (same headless runs): spawn night 60.0 / 907, Chauncey 60.3 / 420, mall 46.7 / 987, residential 59.9 / 367, Stadium Ave 56.9 / 770, Russell St 57.5 / 1,066. That is within the run-to-run noise of 6c (57.4 / 907, 59.9 / 387, 39.7 / 1,135, 60.0 / 367, 59.9 / 794, 60.6 / 1,066).
+
 ## Known gaps and next steps
 
 1. **Junctions:** curb returns, corner fillets, roundabout island edges and turn arrows are in (round 3). No driveway aprons; service-road junctions get asphalt fans but no curb returns. Medians aren't needed so far (OSM maps dual carriageways as separate ways). Bridge decks are visual only, with no walk floor.

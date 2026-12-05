@@ -44,12 +44,12 @@ function materials() {
     const R = rng(61);
     g.fillStyle = '#f2f1ec'; g.fillRect(0, 0, w, h);
     for (let i = 0; i < 2600; i++) { g.fillStyle = R() < 0.5 ? 'rgba(0,0,0,0.05)' : 'rgba(255,255,255,0.25)'; g.fillRect(R() * w, R() * h, 1.5, 1.5); }
-    g.fillStyle = '#c4c3bd'; for (const p of [0, w / 2]) { g.fillRect(p, 0, 3, h); g.fillRect(0, p, w, 3); }
+    g.fillStyle = '#dad9d4'; for (const p of [0, w / 2]) { g.fillRect(p, 0, 2, h); g.fillRect(0, p, w, 2); }
   });
   // small emissive floor on the big white planes stands in for bounce light (the room has 8 real lights only)
-  const ceil = std({ map: rep(tiles, 1 / 1.22), roughness: 0.95, emissive: 0x3a3936 });
+  const ceil = std({ map: rep(tiles, 1 / 1.22), color: 0xffffff, roughness: 0.95, emissive: 0x75746f }); // bright white lay-in tile (the photo)
   const stainless = std({ color: 0xd2d6da, roughness: 0.3, metalness: 0.85, envMapIntensity: 1.3 });
-  const maple = std({ map: rep(tex('hotspots/academic-eng/maple.jpg'), 0.45), color: 0xf2e2c8, roughness: 0.5 });
+  const maple = std({ map: rep(tex('hotspots/academic-eng/maple.jpg'), 1.15), color: 0xf6e8d2, roughness: 0.45 }); // ~0.87 m per tile: fine grain at panel scale
   return {
     floor: std({ map: rep(tex('hotspots/academic-eng/terrazzo.jpg'), 0.4), color: 0xdcd8d0, roughness: 0.3, envMapIntensity: 0.8 }),
     carpet: std({ map: rep(pebbleTex(), 0.33), roughness: 0.97 }),
@@ -67,7 +67,8 @@ function materials() {
     paper: std({ color: 0xe9e6dc, roughness: 0.9 }),
     labg: std({ color: 0x2a3640, roughness: 0.08, metalness: 0.45, emissive: 0x1a232c, envMapIntensity: 1.2 }),
     light: new MeshStandardMaterial({ name: 'lawson_downlight', color: 0xffffff, emissive: 0xfff3e0, emissiveIntensity: 2.0, roughness: 0.4 }),
-    cove: new MeshStandardMaterial({ name: 'lawson_cove', color: 0x4da6ff, emissive: 0x3d9bff, emissiveIntensity: 2.4, roughness: 0.5 }),
+    cove: new MeshStandardMaterial({ name: 'lawson_cove', color: 0x6ab8ff, emissive: 0x3d9bff, emissiveIntensity: 4.5, roughness: 0.5, side: DoubleSide }),
+    gguard: clearArchGlassMaterial({ name: 'lawson_guard_glass', tint: 0x9cb6b4, minAlpha: 0.22, maxAlpha: 0.7 }),
     glass: clearArchGlassMaterial({ name: 'lawson_clear_glass' }),
     cwglass: clearArchGlassMaterial({ name: 'lawson_cw_glass', tint: 0x5f6c74, minAlpha: 0.2, maxAlpha: 0.85 }),
   };
@@ -228,28 +229,31 @@ function plan(K, dry, ctx) {
     vstrip(B('white'), curve, DROP + 0.1, CEIL); vstrip(B('cove'), curve, DROP, DROP + 0.1);
     vq(B('white'), [CX0, curveZ(CX0)], [CX0, -43.95], DROP, CEIL);
     // blue wash on the upper ceiling S of the curve: additive vertex-colour gradient, one draw
-    const P = [], C = [], blue = [0.16, 0.42, 0.95];
+    const P = [], C = [], blue = [0.3, 0.62, 1.0];
     for (let i = 0; i + 1 < curve.length; i++) {
       const a = curve[i], b = curve[i + 1], dx = b[0] - a[0], dz = b[1] - a[1], l = Math.hypot(dx, dz), n = [-dz / l, dx / l]; // +z side
-      const sgn = n[1] > 0 ? 1 : -1, nx = n[0] * sgn, nz = n[1] * sgn, w = 1.6, y = CEIL - 0.01, yf = DROP + 0.1;
+      const sgn = n[1] > 0 ? 1 : -1, nx = n[0] * sgn, nz = n[1] * sgn, w = 2.2, y = CEIL - 0.01, yf = DROP + 0.1;
       const a2 = [a[0] + nx * w, a[1] + nz * w], b2 = [b[0] + nx * w, b[1] + nz * w];
       P.push(a[0], y, a[1], b[0], y, b[1], b2[0], y, b2[1], a[0], y, a[1], b2[0], y, b2[1], a2[0], y, a2[1]);
       C.push(...blue, ...blue, 0, 0, 0, ...blue, 0, 0, 0, 0, 0, 0);
       // fascia face glow fading downwards (just proud of the fascia, S side)
       const ao = [a[0] + nx * 0.01, a[1] + nz * 0.01], bo = [b[0] + nx * 0.01, b[1] + nz * 0.01];
       P.push(ao[0], CEIL, ao[1], bo[0], CEIL, bo[1], bo[0], yf, bo[1], ao[0], CEIL, ao[1], bo[0], yf, bo[1], ao[0], yf, ao[1]);
-      const hb = blue.map((v) => v * 0.55);
+      const hb = blue.map((v) => v * 0.8);
       C.push(...hb, ...hb, 0, 0, 0, ...hb, 0, 0, 0, 0, 0, 0);
+      // the glowing lip: emissive strip on the soffit underside along the edge (N side of the curve)
+      const as = [a[0] - nx * 0.16, a[1] - nz * 0.16], bs = [b[0] - nx * 0.16, b[1] - nz * 0.16], yl = DROP - 0.004;
+      B('cove').q([a[0], yl, a[1]], [b[0], yl, b[1]], [bs[0], yl, bs[1]], [as[0], yl, as[1]]);
     }
     const g = new BufferGeometry(); g.setAttribute('position', new BufferAttribute(new Float32Array(P), 3)); g.setAttribute('color', new BufferAttribute(new Float32Array(C), 3)); g.computeBoundingSphere();
     const m = new Mesh(g, washMaterial()); m.name = 'lawson_cove_wash'; m.renderOrder = 1; m.castShadow = m.receiveShadow = false; K.group.add(m);
     // recessed downlights (emissive discs) on the ceilings and the lobby soffit
     const Lt = B('light'), disc = (x, z, y, r = 0.13) => { for (let i = 0; i < 8; i++) { const a0 = (i / 8) * Math.PI * 2, a1 = ((i + 1) / 8) * Math.PI * 2; Lt.tri([x, y, z], [x + Math.sin(a0) * r, y, z + Math.cos(a0) * r], [x + Math.sin(a1) * r, y, z + Math.cos(a1) * r], [0, 0], [0, 0], [0, 0]); } };
-    for (let x = -249.7; x < -234.4; x += 2.6) for (let z = -23.3; z > -43.6; z -= 2.6) {
+    for (let x = -249.9; x < -234.3; x += 1.7) for (let z = -23.0; z > -43.6; z -= 1.7) { // dense recessed cans (the photo)
       const north = x > CX0 && x < CX1 && z < curveZ(Math.min(x, -234)) - 0.4, south = z > curveZ(Math.min(Math.max(x, CX0), -234)) + 0.6 || x < CX0;
-      if (north) disc(x, z, DROP - 0.006); else if (south) disc(x, z, CEIL - 0.006);
+      if (north) disc(x, z, DROP - 0.006, 0.12); else if (south) disc(x, z, CEIL - 0.006, 0.12);
     }
-    for (let x = -236.6; x < -234.5; x += 2.4) for (let z = -46; z > -56; z -= 2.6) disc(x, z, CEIL - 0.006);
+    for (let x = -237.2; x < -234.5; x += 1.7) for (let z = -45.6; z > -56; z -= 1.7) disc(x, z, CEIL - 0.006, 0.12);
     for (let x = -246.9; x < -233.5; x += 2.4) for (let z = -16.6; z > -21.6; z -= 2.4) if (inPoly(x, z, LOBBY_SOF) && inPoly(x + 0.4, z - 0.4, LOBBY_SOF) && inPoly(x - 0.4, z + 0.4, LOBBY_SOF)) disc(x, z, SOF - 0.006, 0.11);
     for (let x = -246.9; x < -234; x += 2.4) disc(x, -24, SOF - 0.006, 0.11);
   }
@@ -268,9 +272,27 @@ function plan(K, dry, ctx) {
   guard([-247.88, -26.4], [-247.88, -44], F1);
 
   // ---------------------------------------------------------------- curved maple open stair: two runs + half-round landing
-  const st = { width: 1.5, tread: 0.42, maxStep: 0.21, rails: false, mat: 'wood', riserMat: 'wood', stringerMat: 'wood', surface: 'wood', solidUnder: false };
-  K.stairs({ ...st, x: -244.1, z: -26.4, dir: Math.PI, y0: 0, rise: 2.05 });
-  K.stairs({ ...st, x: -247.1, z: -30.6, dir: 0, y0: 2.05, rise: 2.05 });
+  // open run (axis-aligned: dir 0 or PI): thin maple treads, open risers, a continuous sloped maple stringer each side;
+  // one collider per step exactly as kit stairs() (step 0.205 m, tread 0.42)
+  const openRun = (x, z, dir, y0, rise, width = 1.5, tread = 0.42) => {
+    const n = Math.ceil(rise / 0.21 - 1e-9), h = rise / n, f = [Math.sin(dir), Math.cos(dir)], r = [f[1], -f[0]], hw = width / 2;
+    const Lq = (u, sd) => [x + f[0] * u + r[0] * sd, z + f[1] * u + r[1] * sd];
+    for (let i = 0; i < n; i++) {
+      const u0 = i * tread, u1 = (i + 1) * tread, top = y0 + (i + 1) * h;
+      K.collide([Lq(u0, -hw), Lq(u1, -hw), Lq(u1, hw), Lq(u0, hw)], top - Math.min(0.3, h + 0.1), top, { surface: 'wood', noNav: true });
+      if (!dry) { const c = Lq((u0 + u1) / 2 - 0.015, 0); K.box(B('wood'), c[0], top - 0.025, c[1], width - 0.1, 0.05, tread + 0.03, dir); }
+    }
+    if (!dry) {
+      const len = n * tread, sl = h / tread, yT = (u) => Math.min(y0 + rise, y0 + h + u * sl) + 0.06, uf = Math.max(0, (0.32 - h - 0.06) / sl);
+      for (const sd of [-hw + 0.025, hw - 0.025]) {
+        const P = (u, y) => { const q = Lq(u, sd); return [q[0], y, q[1]]; }, Wd = B('wood');
+        const pts = [P(0, y0), P(0, yT(0)), P(len, yT(len)), P(len, yT(len) - 0.32), P(uf, y0)];
+        for (let k = 1; k + 1 < pts.length; k++) { Wd.tri(pts[0], pts[k], pts[k + 1], [0, 0], [1, 0], [1, 1]); Wd.tri(pts[0], pts[k + 1], pts[k], [0, 0], [1, 1], [1, 0]); }
+      }
+    }
+  };
+  openRun(-244.1, -26.4, Math.PI, 0, 2.05);
+  openRun(-247.1, -30.6, 0, 2.05, 2.05);
   const LC = [-245.6, -31], LR = 2.25, LY = 2.05, LT = 0.3;
   const half = arc(LC, LR, Math.PI, 2 * Math.PI, 16); // x -247.85 -> -243.35 via z -33.25 (angles measured from +x toward +z)
   const LAND = [[-247.85, -30.6], [-243.35, -30.6], [-243.35, -31], ...half.slice().reverse().slice(1, -1), [-247.85, -31]];
@@ -278,9 +300,10 @@ function plan(K, dry, ctx) {
     fillShape(B('galc'), LAND, [], LY); fillShape(B('plaster'), LAND, [], LY - LT, true);
     vstrip(B('wood'), [[-247.85, -30.6], [-247.85, -31], ...half.slice(1, -1), [-243.35, -31], [-243.35, -30.6]], LY - LT, LY + 0.25);
     // glass guard round the landing + the well edge between the runs; stainless handrail
-    const G = B('glass'), S = B('steel'), ring = [[-247.85, -31], ...half.slice(1, -1), [-243.35, -31]];
+    const G = B('gguard'), S = B('steel'), ring = [[-247.85, -31], ...half.slice(1, -1), [-243.35, -31]];
     vstrip(G, ring, LY + 0.25, LY + 1.04);
     for (let i = 0; i + 1 < ring.length; i++) K.beam(S, [ring[i][0], LY + 1.06, ring[i][1]], [ring[i + 1][0], LY + 1.06, ring[i + 1][1]], 0.05);
+    for (let i = 0; i < ring.length; i += 2) K.beam(S, [ring[i][0], LY + 0.25, ring[i][1]], [ring[i][0], LY + 1.06, ring[i][1]], 0.025); // standoff posts
     vq(G, [-246.35, -30.62], [-244.85, -30.62], LY, LY + 1.04); K.beam(S, [-246.35, LY + 1.06, -30.62], [-244.85, LY + 1.06, -30.62], 0.05);
     // side guards along both runs (glass parallelograms on the stringer line) + handrails
     const runG = (x, zA, yA, zB, yB) => { G.q([x, yA + 0.12, zA], [x, yB + 0.12, zB], [x, yB + 1.0, zB], [x, yA + 1.0, zA]); K.beam(S, [x, yA + 1.02, zA], [x, yB + 1.02, zB], 0.05); };
@@ -321,8 +344,14 @@ function plan(K, dry, ctx) {
       for (let k = 0; k < 7; k++) { const z = za - 0.2 - R() * (za - zb - 0.6), y = 1.1 + R() * 0.8, w = 0.21 + R() * 0.12, h = 0.28 + R() * 0.1; vq(Pp, [x + 0.02, z], [x + 0.02, z - w], y, y + h); }
     }
     for (const z of [-32.6, -39.2]) { vq(Wd, [x, z + 0.55], [x, z - 0.55], 0, 2.3); vq(Dk, [x + 0.005, z + 0.6], [x + 0.005, z - 0.6], 2.3, 2.38); }
-    vq(Dk, [x, -26], [x, -44], 3.0, 3.4); vq(Wd, [x - 0.005, -15.4], [x - 0.005, -26], 3.0, 3.4);
-    for (let z = -26.3; z > -43.8; z -= 0.6) vq(Cv, [x + 0.01, z], [x + 0.01, z - 0.07], 3.165, 3.235);
+    // the black / white band with round blue dots under the gallery (the photo), round the corner onto the N wall
+    const Wh = B('white'), zN = -43.985;
+    vq(Dk, [x, -26], [x, -44], 3.12, 3.4); vq(Wh, [x + 0.004, -26], [x + 0.004, -44], 2.72, 3.12); vq(Wd, [x - 0.005, -15.4], [x - 0.005, -26], 3.0, 3.4);
+    vq(Dk, [-248, zN], [-238.5, zN], 3.12, 3.4); vq(Wh, [-248, zN + 0.004], [-238.5, zN + 0.004], 2.72, 3.12);
+    const dot = (p, q, r = 0.075, yc = 2.92) => { for (let i = 0; i < 10; i++) { const a0 = (i / 10) * Math.PI * 2, a1 = ((i + 1) / 10) * Math.PI * 2;
+      Cv.tri([p[0], yc, p[1]], [p[0] + q[0] * Math.cos(a0) * r, yc + Math.sin(a0) * r, p[1] + q[1] * Math.cos(a0) * r], [p[0] + q[0] * Math.cos(a1) * r, yc + Math.sin(a1) * r, p[1] + q[1] * Math.cos(a1) * r], [0, 0], [0, 0], [0, 0]); } };
+    for (let z = -27.0; z > -43.6; z -= 2.2) dot([x + 0.01, z], [0, 1]);
+    for (let xx = -246.9; xx < -238.8; xx += 2.2) dot([xx, zN + 0.01], [1, 0]);
   }
 
   // ---------------------------------------------------------------- furniture: tub chairs + ottomans on the carpet, cafe, alcove

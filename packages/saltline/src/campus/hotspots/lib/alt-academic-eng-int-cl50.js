@@ -86,24 +86,68 @@ function spaceTex() { // three framed panels, left to right: spiral galaxy, Eart
     g.strokeStyle = '#a9adb2'; g.lineWidth = 8; for (let p = 0; p < 3; p++) g.strokeRect(p * pw + 4, 4, pw - 8, h - 8);
   }, { repeat: false });
 }
+function floorTex() { // sealed concrete: faint trowel mottle, canvas = 3 x 3 m (cheap: ~260 soft blobs)
+  return canvasTex(256, 256, (g, w, h) => {
+    const R = rng(51);
+    g.fillStyle = '#c4c4c4'; g.fillRect(0, 0, w, h);
+    for (let i = 0; i < 260; i++) {
+      const x = R() * w, y = R() * h, r = 8 + R() * 34, l = R() < 0.5 ? 150 : 215;
+      g.fillStyle = `rgba(${l},${l},${l},${0.05 + R() * 0.06})`;
+      for (const [ox, oy] of [[0, 0], [w, 0], [-w, 0], [0, h], [0, -h]]) { g.beginPath(); g.ellipse(x + ox, y + oy, r, r * (0.5 + R() * 0.5), R() * 3, 0, Math.PI * 2); g.fill(); }
+    }
+  });
+}
+// wayfinding + slide atlas (1024 x 512): title plaque, two hanging corridor signs, an exit sign, room plaques, the screen slide
+const SIGN = {
+  title: [0, 0, 1024, 128], sw: [0, 128, 512, 256], se: [512, 128, 1024, 256], exit: [0, 256, 512, 384],
+  r121: [0, 384, 128, 512], r125: [128, 384, 256, 512], r129: [256, 384, 384, 512], r224: [384, 384, 512, 512], slide: [512, 256, 1024, 512],
+};
+function signTex() {
+  return canvasTex(1024, 512, (g) => {
+    const txt = (s, x, y, px, col = '#f4f1ea', al = 'center', wt = 600) => { g.font = `${wt} ${px}px Helvetica, Arial, sans-serif`; g.fillStyle = col; g.textAlign = al; g.textBaseline = 'middle'; g.fillText(s, x, y); };
+    // title plaque: brushed bronze, cream letters
+    g.fillStyle = '#4a3a2c'; g.fillRect(0, 0, 1024, 128); g.fillStyle = '#6a5440'; g.fillRect(6, 6, 1012, 116); g.fillStyle = '#4a3a2c'; g.fillRect(12, 12, 1000, 104);
+    txt('CLASS OF 1950 LECTURE HALL', 512, 66, 62, '#efe2c4', 'center', 500);
+    // hanging signs: charcoal, white text, Purdue gold arrows
+    for (const [x0, l, r] of [[0, '\u25C0  STAIRS', 'HALL 224  \u25B2'], [512, 'HALL 224  \u25B2', 'STAIRS  \u25B6']]) {
+      g.fillStyle = '#26292e'; g.fillRect(x0, 128, 512, 128); g.fillStyle = '#cfb991'; g.fillRect(x0, 236, 512, 8);
+      txt(l, x0 + 24, 186, 44, '#ffffff', 'left'); txt(r, x0 + 488, 186, 44, '#ffffff', 'right');
+    }
+    g.fillStyle = '#26292e'; g.fillRect(0, 256, 512, 128); g.fillStyle = '#cfb991'; g.fillRect(0, 364, 512, 8);
+    txt('\u25B2  EXIT  \u00B7  ROOMS 121\u2013129', 256, 314, 40, '#ffffff');
+    // room plaques
+    [['121', 0], ['125', 128], ['129', 256], ['224', 384]].forEach(([n, x0]) => { g.fillStyle = '#26292e'; g.fillRect(x0, 384, 128, 128); g.fillStyle = '#cfb991'; g.fillRect(x0 + 10, 492, 108, 6); txt(n, x0 + 64, 440, 54, '#ffffff', 'center', 700); });
+    // slide: title slide on the projection screen
+    { const gr = g.createLinearGradient(0, 256, 0, 512); gr.addColorStop(0, '#f6f7f9'); gr.addColorStop(1, '#dfe4ea'); g.fillStyle = gr; g.fillRect(512, 256, 512, 256);
+      g.fillStyle = '#000000'; g.fillRect(512, 256, 512, 38); g.fillStyle = '#cfb991'; g.fillRect(512, 294, 512, 6);
+      txt('PURDUE UNIVERSITY', 532, 276, 20, '#cfb991', 'left', 700);
+      txt('PHYS 17200', 768, 352, 44, '#1d1f24', 'center', 700); txt('Modern Mechanics', 768, 398, 30, '#30343b', 'center', 400);
+      txt('Lecture 14: Angular Momentum', 768, 446, 22, '#4b525c', 'center', 400); }
+  }, { repeat: false });
+}
 function materials() {
   const rep = (t, k) => { t.repeat.set(k, k); return t; };
+  const fl = rep(floorTex(), 1 / 3), sp = spaceTex(), sg = signTex();
+  const bm = rep(tex('walk/walc/brick-hifi.jpg'), 1 / 2.438), bn = rep(tex('walk/walc/brick-n.jpg', { srgb: false }), 1 / 2.438);
   return {
-    floor: std({ map: rep(tex('hotspots/academic-eng/terrazzo.jpg'), 0.4), color: 0xc9c1b2, roughness: 0.35, envMapIntensity: 0.7 }),
-    carpet: std({ map: rep(tex('hotspots/academic-eng/carpet-blue.jpg'), 0.5), color: 0x7d8796, roughness: 0.97 }),
-    cmu: std({ map: rep(cmuTex(), 1 / 0.8), color: 0xf2e9d8, roughness: 0.95, emissive: 0x1c1912 }),
-    plaster: std({ color: 0xece8df, roughness: 0.92, emissive: 0x2a2824 }),
+    floor: std({ map: fl, color: 0xaaa497, roughness: 0.24, envMapIntensity: 0.9 }), // concourse + upper lobby: sealed light-taupe concrete
+    hfloor: std({ map: fl, color: 0xc2ad86, roughness: 0.2, envMapIntensity: 1.0 }), // hall: smooth tan sealed concrete (the photo)
+    brick: std({ map: bm, normalMap: bn, color: 0xf2d6c8, roughness: 0.9, emissive: 0x1e140f }),
+    sign: std({ map: sg, emissiveMap: sg, emissive: 0xffffff, emissiveIntensity: 0.35, roughness: 0.5 }),
+    desk: std({ map: rep(tex('hotspots/academic-eng/walnut.jpg'), 0.9), color: 0x8a5a3e, roughness: 0.42 }),
+    cmu: std({ map: rep(cmuTex(), 1 / 0.8), color: 0xf2e9d8, roughness: 0.95, emissive: 0x15120d }),
+    plaster: std({ color: 0xf0e4d0, roughness: 0.92, emissive: 0x2c261d }),
     ceiling: std({ color: 0xf3f2ee, roughness: 0.95, emissive: 0x3a3936 }),
     trim: std({ color: 0xb4ab9b, roughness: 0.8 }),
     walnut: std({ map: rep(tex('hotspots/academic-eng/walnut.jpg'), 0.9), color: 0xc29a7c, roughness: 0.5 }),
     wood: std({ color: 0x4a3324, roughness: 0.55 }),
-    fabric: std({ color: 0x2c4f8e, roughness: 0.95 }),
+    fabric: std({ color: 0x1a2440, roughness: 0.9 }),
     steel: std({ color: 0xb8bcc0, roughness: 0.35, metalness: 0.8 }),
     bronze: std({ color: 0x3a2e25, roughness: 0.38, metalness: 0.58 }),
     dark: std({ color: 0x2a2c30, roughness: 0.7 }),
     board: std({ color: 0x2b3a33, roughness: 0.85 }),
     screen: std({ color: 0xe6e6e2, roughness: 0.9, emissive: 0x3c3c3a }),
-    space: std({ map: spaceTex(), roughness: 0.6, emissive: 0xffffff, emissiveMap: null, emissiveIntensity: 0 }),
+    space: std({ map: sp, roughness: 0.6, emissive: 0xffffff, emissiveMap: sp, emissiveIntensity: 0.3 }),
     light: new MeshStandardMaterial({ name: 'cl50_downlight', color: 0xffffff, emissive: 0xfff3e0, emissiveIntensity: 2.0, roughness: 0.4 }),
     glass: clearArchGlassMaterial({ name: 'cl50_clear_glass' }),
   };
@@ -158,6 +202,9 @@ function plan(K, dry, c) {
   const B = (k) => K.buf(k);
   const box = (x0, z0, x1, z1, y0, y1, op = {}) => K.collide([[x0, z0], [x1, z0], [x1, z1], [x0, z1]], y0, y1, op);
   const ap = (th, r) => [c.O[0] + r * Math.sin(th), c.O[1] + r * Math.cos(th)];
+  // atlas quad (SIGN rect) on a vertical face a->b ([x,z]; a on the viewer's left), y0..y1
+  const signQ = (a, b, y0, y1, [px0, py0, px1, py1]) => { if (dry) return; const u0 = px0 / 1024, u1 = px1 / 1024, vt = 1 - py0 / 512, vb = 1 - py1 / 512;
+    B('sign').q([a[0], y0, a[1]], [b[0], y0, b[1]], [b[0], y1, b[1]], [a[0], y1, a[1]], 1, 1, [[u0, vb], [u1, vb], [u1, vt], [u0, vt]]); };
   const thX = (x, r) => Math.asin((x - c.O[0]) / r);
   const arcT = (r, t0, t1, n) => Array.from({ length: n + 1 }, (_, i) => ap(t0 + ((t1 - t0) * i) / n, r));
   const W = { surface: 'concrete', noProxy: true }, WP = { surface: 'concrete' }, fl = { noNav: true, surface: 'concrete' };
@@ -184,7 +231,7 @@ function plan(K, dry, c) {
   const HALLF = [[-96.85, 91], [-76.15, 91], [-76.15, 95.8], [-70.85, 99.1], [-70.85, 110.75], [-98.55, 110.75], [-98.55, 99.1], [-96.85, 95.8]];
   if (!dry) {
     fillShape(B('floor'), ground(false), [], FL);
-    fillShape(B('floor'), HALLF, [], FL);
+    fillShape(B('hfloor'), HALLF, [], FL);
     fillShape(B('ceiling'), CEILG, [], CC, true);
   }
   K.collide([[XWI - 0.3, 95.5], [XEI + 0.3, 95.5], ...arcT(RG, thX(XEI + 0.3, RG), thX(XWI - 0.3, RG), 16)], -0.3, FL, fl);
@@ -195,7 +242,7 @@ function plan(K, dry, c) {
     if (s.tm > tOW && s.tm < tOE) continue; // the offices' own colliders
     const a = ap(s.ta, RI), b = ap(s.tb, RI);
     if (!s.door) {
-      if (!dry) vq(B('plaster'), a, b, FL, CC);
+      if (!dry) vq(B('brick'), a, b, FL, CC);
       K.collide([a, b, ap(s.tb, RG + 0.02), ap(s.ta, RG + 0.02)], 0, SOFF, WP);
       continue;
     }
@@ -218,12 +265,14 @@ function plan(K, dry, c) {
   // ---------------------------------------------------------------- offices 121 / 125 / 129 between the door banks
   { const front = arcT(RO, tOW, tOE, 8);
     if (!dry) {
-      vstrip(B('plaster'), front, FL, CC);
-      vq(B('plaster'), ap(tOW, RO), ap(tOW, RI), FL, CC); vq(B('plaster'), ap(tOE, RO), ap(tOE, RI), FL, CC);
-      for (let k = 0; k < 3; k++) { // closed wood doors + a dark frame
+      vstrip(B('brick'), front, FL, CC);
+      vq(B('brick'), ap(tOW, RO), ap(tOW, RI), FL, CC); vq(B('brick'), ap(tOE, RO), ap(tOE, RI), FL, CC);
+      for (let k = 0; k < 3; k++) { // closed wood doors + a dark frame + a room plaque on the latch side
         const tm = tOW + ((tOE - tOW) * (k + 0.5)) / 3, d = 0.5 / RO;
         vq(B('dark'), ap(tm - d - 0.04 / RO, RO - 0.015), ap(tm + d + 0.04 / RO, RO - 0.015), FL, FL + 2.22);
         vq(B('wood'), ap(tm - d, RO - 0.025), ap(tm + d, RO - 0.025), FL, FL + 2.15);
+        const tp = tm - d - 0.4 / RO, w = 0.13 / RO; // viewer (in the concourse, facing out) has -th on the right
+        signQ(ap(tp + w, RO - 0.03), ap(tp - w, RO - 0.03), FL + 1.38, FL + 1.64, SIGN[['r129', 'r125', 'r121'][k]]);
       }
     }
     for (let i = 0; i < 8; i++) { const t0 = tOW + ((tOE - tOW) * i) / 8, t1 = tOW + ((tOE - tOW) * (i + 1)) / 8; K.collide([ap(t0, RO), ap(t1, RO), ap(t1, RG + 0.02), ap(t0, RG + 0.02)], 0, SOFF, WP); }
@@ -236,7 +285,7 @@ function plan(K, dry, c) {
 
   // ---------------------------------------------------------------- perimeter + corridor walls, stair wells, colliders
   if (!dry) {
-    const Pl = B('plaster');
+    const Pl = B('brick');
     for (const [x, zg] of [[XWI, zWi], [XEI, zEi]]) {
       vq(Pl, [x, 95.8], [x, 103.8], FL, CC); vq(Pl, [x, 103.8], [x, 110.9], FL, UC);
       vq(Pl, [x, 110.9], [x, zg], FL, CC); vq(Pl, [x, 110.9], [x, ap(thX(x, RU), RU)[1]], UP, UC);
@@ -321,27 +370,35 @@ function plan(K, dry, c) {
     vq(B('dark'), [-95.6, 91.012], [-77.4, 91.012], 1.12, 2.62); vq(B('board'), [-95.5, 91.02], [-77.5, 91.02], 1.2, 2.55);
     vq(B('steel'), [-95.5, 91.03], [-77.5, 91.03], 1.12, 1.18);
     vq(B('dark'), [-91.6, 91.012], [-81.4, 91.012], 3.05, 3.15); vq(B('screen'), [-91.5, 91.02], [-81.5, 91.02], 3.15, 7.2);
+    signQ([-90.6, 91.03], [-82.4, 91.03], 3.55, 6.8, SIGN.slide); // the projected slide (viewer faces -z: +x on the right)
+    fx(-91.65, 7.2, 90.98, -81.35, 7.42, 91.25, 'dark'); // roller-screen housing
     const SOFP = [[-96.7, 91], [-76.3, 91], [-76.3, 95.93], [-75.15, 96.6], [-97.1, 96.6], [-96.72, 95.87]];
     fillShape(B('plaster'), SOFP, [], SOFT, true); vq(B('plaster'), [-97.1, 96.6], [-75.15, 96.6], SOFT, HC);
   }
   // lectern + demo bench on the stage
-  fx(-88.6, FL + 0.2, 92.0, -87.9, FL + 1.32, 92.55, 'walnut'); fx(-88.7, FL + 1.32, 91.95, -87.8, FL + 1.36, 92.62, 'dark');
-  box(-88.7, 91.95, -87.8, 92.62, FL + 0.2, FL + 1.36, { surface: 'wood', noNav: true });
+  // lectern: walnut body, sloped-reading-top stand-in (dark cap), a monitor on an arm, a gooseneck mic
+  fx(-88.75, FL + 0.2, 91.95, -87.75, FL + 1.3, 92.65, 'desk'); fx(-88.82, FL + 1.3, 91.9, -87.68, FL + 1.35, 92.72, 'dark');
+  fx(-88.8, FL + 0.2, 92.63, -87.7, FL + 0.32, 92.7, 'dark');
+  fx(-88.62, FL + 1.35, 92.08, -88.56, FL + 1.52, 92.14, 'dark'); fx(-88.9, FL + 1.52, 92.06, -88.28, FL + 1.9, 92.1, 'dark');
+  fx(-87.98, FL + 1.35, 92.5, -87.95, FL + 1.75, 92.53, 'steel');
+  box(-88.82, 91.9, -87.68, 92.72, FL + 0.2, FL + 1.35, { surface: 'wood', noNav: true });
   fx(-84.6, FL + 0.2, 91.55, -80.4, FL + 1.1, 92.35, 'walnut'); fx(-84.65, FL + 1.1, 91.5, -80.35, FL + 1.14, 92.4, 'dark');
   box(-84.65, 91.5, -80.35, 92.4, FL + 0.2, FL + 1.14, { surface: 'wood', noNav: true });
 
   // ---------------------------------------------------------------- seating: 14 centre rows + 8 per side block (474), walnut desks
-  const sr = { dir: '+z', tread: TREAD, rise: RISE, pitch: 0.55, mat: 'carpet', riserMat: 'trim', seatMat: 'fabric', frameMat: 'walnut' };
+  const sr = { dir: '+z', tread: TREAD, rise: RISE, pitch: 0.55, mat: 'hfloor', riserMat: 'trim', seatMat: 'fabric', frameMat: 'desk' };
   const ySide = FL + 6 * RISE, zSide = Z0 + 6 * TREAD, zBack = Z0 + 14 * TREAD;
   const cR = K.seatRows({ x0: -93.3, z0: Z0, x1: -76.1, z1: zBack }, { ...sr, rows: 14, y0: FL, aisles: [0.55, 16.65], aisle: 1.1 });
   const wR = K.seatRows({ x0: -98.4, z0: zSide, x1: -93.3, z1: zBack }, { ...sr, rows: 8, y0: ySide, aisles: [0.8], aisle: 1.6 });
   const eR = K.seatRows({ x0: -76.1, z0: zSide, x1: -71.0, z1: zBack }, { ...sr, rows: 8, y0: ySide, aisles: [5.1 - 0.8], aisle: 1.6 });
   for (const [x0, x1] of [[-98.4, -93.3], [-76.1, -71.0]]) { // raised bases under the side blocks
-    fx(x0, FL, zSide, x1, ySide - 0.02, zBack, 'trim'); fx(x0, ySide - 0.02, zSide, x1, ySide, zBack, 'carpet');
+    fx(x0, FL, zSide, x1, ySide - 0.02, zBack, 'trim'); fx(x0, ySide - 0.02, zSide, x1, ySide, zBack, 'hfloor');
     box(x0, zSide, x1, zBack, FL, ySide, { surface: 'concrete' });
   }
   if (!dry) {
-    const desk = (x0, x1, i, y0) => { const d0 = Z0 + i * TREAD, top = y0 + i * RISE; K.box(B('walnut'), (x0 + x1) / 2, top + 0.82, d0 + 0.17, x1 - x0, 0.04, 0.4); };
+    // continuous tablet desk per row: 0.05 slab over the kit's modesty panel + a 0.12 front lip (one 'desk' mesh with the panels)
+    const desk = (x0, x1, i, y0) => { const d0 = Z0 + i * TREAD, top = y0 + i * RISE, Dk = B('desk');
+      K.box(Dk, (x0 + x1) / 2, top + 0.825, d0 + 0.17, x1 - x0 + 0.04, 0.05, 0.46); K.box(Dk, (x0 + x1) / 2, top + 0.76, d0 - 0.045, x1 - x0 + 0.04, 0.12, 0.03); };
     for (let i = 0; i < 14; i++) desk(-92.2, -77.2, i, FL);
     for (let i = 6; i < 14; i++) { desk(-96.8, -93.3, i, FL); desk(-76.1, -72.6, i, FL); }
   }
@@ -353,10 +410,11 @@ function plan(K, dry, c) {
     fillShape(B('ceiling'), HCP, [COF], HC - 0.5, true); fillShape(B('ceiling'), COF, [], HC, true);
     vstrip(B('plaster'), [...COF, COF[0]], HC - 0.5, HC);
     const Lt = B('light'), disc = (x, z, y, r = 0.14) => { for (let i = 0; i < 8; i++) { const a0 = (i / 8) * Math.PI * 2, a1 = ((i + 1) / 8) * Math.PI * 2; Lt.tri([x, y, z], [x + Math.sin(a0) * r, y, z + Math.cos(a0) * r], [x + Math.sin(a1) * r, y, z + Math.cos(a1) * r], [0, 0], [0, 0], [0, 0]); } };
-    for (let x = -97.2; x < -71.4; x += 2.15) for (let z = 97.6; z < 110.4; z += 2.2) {
+    // rows of recessed cans: a 1.6 m grid in the coffer, a ring of them round it on the lower ceiling
+    for (let x = -97.3; x < -71.2; x += 1.6) for (let z = 97.3; z < 110.4; z += 1.6) {
       if (!inPoly(x, z, HCP)) continue;
       const inC = x > -94.3 && x < -75.2 && z > 99.8 && z < 109.2, nearC = x > -94.9 && x < -74.6 && z > 99.2 && z < 109.8;
-      if (inC) disc(x, z, HC - 0.006); else if (!nearC) disc(x, z, HC - 0.506);
+      if (inC) disc(x, z, HC - 0.006, 0.16); else if (!nearC) disc(x, z, HC - 0.506, 0.16);
     }
     for (let x = -95.4; x < -77; x += 2.3) { disc(x, 93.3, SOFT - 0.006); disc(x, 95.4, SOFT - 0.006); }
     // concourse + upper lobby downlights
@@ -364,12 +422,28 @@ function plan(K, dry, c) {
       if (inPoly(x, z, CEILG) && inPoly(x + 0.5, z + 0.5, CEILG) && inPoly(x - 0.5, z - 0.5, CEILG)) disc(x, z, CC - 0.006, 0.12);
       if (z > 111.6 && inPoly(x, z, UPR) && inPoly(x + 0.6, z + 0.6, UPR) && inPoly(x - 0.6, z + 0.6, UPR)) disc(x, z, UC - 0.006, 0.12);
     }
-    // galaxy / Earth / shuttle panels (atlas thirds) on the E wall, front to back and stepping down (the photo, taken from the
-    // front-east corner looking SSW: the panel wall is on its left); u runs towards +z as seen from the hall
-    const Sp = B('space'), xe = -71.015;
-    [[99.9, 102.6, 6.35], [103.0, 105.7, 5.95], [106.1, 108.8, 5.55]].forEach(([za, zb, y0], k) => {
-      Sp.q([xe, y0, za], [xe, y0, zb], [xe, y0 + 2.25, zb], [xe, y0 + 2.25, za], 1, 1, [[k / 3, 0], [(k + 1) / 3, 0], [(k + 1) / 3, 1], [k / 3, 1]]);
+    // galaxy / Earth / shuttle panels (atlas thirds) high on the front of the E wall (the photo, taken from the front-east corner
+    // looking SSW: the panel wall is on its left, the big galaxy nearest the front, the Earth beside it, the shuttle lower down);
+    // u runs towards +z as seen from the hall
+    const Sp = B('space'), xe = -71.03;
+    [[99.4, 102.0, 5.6, 7.8], [102.4, 104.0, 6.2, 7.55], [104.2, 106.2, 4.75, 6.45]].forEach(([za, zb, y0, y1], k) => {
+      Sp.q([xe, y0, za], [xe, y0, zb], [xe, y1, zb], [xe, y1, za], 1, 1, [[k / 3, 0], [(k + 1) / 3, 0], [(k + 1) / 3, 1], [k / 3, 1]]);
+      fx(xe + 0.015, y0 - 0.06, za - 0.06, xe + 0.025, y1 + 0.06, zb + 0.06, 'dark'); // standoff backer reveal
     });
+    // wayfinding: title over the hall's rear wall (concourse side), hanging corridor signs at the lobby ends, exit signs back
+    signQ([-88.6, 110.93], [-80.6, 110.93], 2.45, 3.45, SIGN.title);
+    for (const [x, kS] of [[-101.2, 'sw'], [-67.6, 'se']]) {
+      const z = 113.0, hw = 1.2;
+      fx(x - hw, 2.78, z - 0.03, x + hw, 3.4, z + 0.03, 'dark');
+      signQ([x - hw, z + 0.035], [x + hw, z + 0.035], 2.8, 3.38, SIGN[kS]); // seen from the lobby (facing -z)
+      signQ([x + hw, z - 0.035], [x - hw, z - 0.035], 2.8, 3.38, SIGN.exit); // seen from the corridor (facing +z)
+      for (const s of [-0.9, 0.9]) fx(x + s - 0.008, 3.4, z - 0.008, x + s + 0.008, CC, z + 0.008, 'steel');
+    }
+    // hall front doors: a 224 plaque on the corridor face beside each door pair
+    { const pl = (a, b, sg) => { const L = Math.hypot(b[0] - a[0], b[1] - a[1]), ux = (b[0] - a[0]) / L, uz = (b[1] - a[1]) / L, nx = -uz * sg, nz = ux * sg, u = L / 2 + 1.25;
+        const c0 = [a[0] + ux * u + nx * 0.17, a[1] + uz * u + nz * 0.17], e = sg > 0 ? 1 : -1;
+        signQ([c0[0] - ux * 0.13 * e, c0[1] - uz * 0.13 * e], [c0[0] + ux * 0.13 * e, c0[1] + uz * 0.13 * e], FL + 1.38, FL + 1.64, SIGN.r224); };
+      pl(DW[0], DW[1], 1); pl(DE[0], DE[1], -1); }
   }
 
   // ---------------------------------------------------------------- corridor benches
@@ -379,13 +453,15 @@ function plan(K, dry, c) {
   }
 
   // ---------------------------------------------------------------- lights (8) + fake fill pools
-  const lt = (x, y, z, i, d) => K.light(x, y, z, { intensity: i, distance: d, color: 0xfff2e2, decay: 1.6 });
+  const lt = (x, y, z, i, d, color = 0xfff2e2) => K.light(x, y, z, { intensity: i, distance: d, color, decay: 1.6 });
   lt(-90.5, HC - 1.3, 100.0, 24, 20); lt(-78.8, HC - 1.3, 100.0, 24, 20); lt(-84.6, HC - 1.3, 107.0, 26, 22);
   lt(-86.5, SOFT - 0.8, 94.4, 18, 14);
-  lt(-95.2, CC - 0.4, 113.8, 14, 14); lt(-74.4, CC - 0.4, 114.0, 14, 14);
-  lt(-94.5, UC - 0.5, 114.6, 14, 15); lt(-74.5, UC - 0.5, 114.6, 14, 15);
-  for (const [x, z, r] of [[-101.85, 98.6, 2.6], [-101.85, 103.6, 2.6], [-66.85, 98.6, 2.6], [-66.85, 103.6, 2.6], [-84.6, 113.0, 3.0], [-100.6, 111.9, 2.0], [-68.4, 111.9, 2.0]]) K.lightPool(x, z, r, { y: FL + 0.012, intensity: 0.22 });
-  for (const x of [-100, -91, -84, -77, -68]) K.lightPool(x, 113.4, 2.6, { y: UP + 0.012, intensity: 0.2 });
+  const WARM = 0xffdcb2; // concourse + upper lobby: warm 3000 K cans
+  lt(-95.2, CC - 0.4, 113.8, 16, 14, WARM); lt(-74.4, CC - 0.4, 114.0, 16, 14, WARM);
+  lt(-94.5, UC - 0.5, 114.6, 15, 15, WARM); lt(-74.5, UC - 0.5, 114.6, 15, 15, WARM);
+  for (const [x, z, r] of [[-101.85, 98.6, 2.6], [-101.85, 103.6, 2.6], [-66.85, 98.6, 2.6], [-66.85, 103.6, 2.6], [-84.6, 113.0, 3.0], [-100.6, 111.9, 2.0], [-68.4, 111.9, 2.0]]) K.lightPool(x, z, r, { y: FL + 0.012, intensity: 0.26, color: WARM });
+  for (const x of [-100, -91, -84, -77, -68]) K.lightPool(x, 113.4, 2.6, { y: UP + 0.012, intensity: 0.22, color: WARM });
+  for (const x of [-92.5, -86.5, -80.5]) K.lightPool(x, 94.4, 2.2, { y: FL + 0.012, intensity: 0.2, sz: 0.6 }); // cans over the front floor
 
   // ---------------------------------------------------------------- camera containment boxes, nav
   K.interior({ x0: -98.7, z0: 91, x1: -70.7, z1: 110.9 }, 0, HC);

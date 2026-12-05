@@ -1352,7 +1352,7 @@ export async function build(G = {}, zone = {}) {
   group.add(extGroup, K.shell, K.group);
   // team world: the loader owns K.group's visibility when it takes `interior` (interior.owned); the shell follows the LOD
   const interior = {
-    group: K.group, show: 25, see: 80,
+    group: K.group, show: 25, see: 35, // see: the doorway bays are shell, so the bowl only shows through a vomitory up close
     entrances: [13, 14, 15, 24, 30, 34, 38].map((i) => [(E[i][0] + E[i + 1][0]) / 2, (E[i][1] + E[i + 1][1]) / 2]),
   };
   lodSwitch(group, near, far, C, 340, (_cam, isFar) => { if (!interior.owned) K.group.visible = !isFar; K.shell.visible = !isFar; });

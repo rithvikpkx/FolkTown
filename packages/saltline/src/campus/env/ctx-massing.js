@@ -23,7 +23,9 @@ function hashStr(s) { let h = 2166136261; for (let i = 0; i < s.length; i++) { h
 function rng(seed) { let s = seed >>> 0 || 1; return () => { s ^= s << 13; s >>>= 0; s ^= s >>> 17; s ^= s << 5; s >>>= 0; return s / 4294967296; }; }
 const pickOf = (r, arr) => arr[Math.floor(r() * arr.length) % arr.length];
 const clamp = (x, a, b) => Math.max(a, Math.min(b, x));
-const srgb = (hex) => { const c = new Color(hex); return [Math.round(c.r * 255), Math.round(c.g * 255), Math.round(c.b * 255)]; }; // Color() stores linear; ctx tints are sRGB bytes
+// Color() stores linear (ColorManagement); ctx tints are sRGB bytes (the shader linearises them), so read back the sRGB hex.
+// (Was c.r * 255: linear bytes linearised again in the shader, which crushed every generic wall and roof to near black.)
+const srgb = (hex) => { const h = new Color(hex).getHex(); return [(h >> 16) & 255, (h >> 8) & 255, h & 255]; };
 const rgbHex = (hex) => { const n = parseInt(hex.slice(1), 16); return [(n >> 16) & 255, (n >> 8) & 255, n & 255]; };
 /** OSM colour tag -> '#rrggbb' or null (CSS names, with or without '_'; three's Color would warn and give white for unknown names) */
 const colourTag = (s) => {
@@ -97,7 +99,7 @@ const BRICK_HOUSE = ['#8e4f3c', '#7f4a3e', '#9a604a', '#76574a', '#9a7a64', '#a8
 const SIDING = ['#e8e4d8', '#d9d2bf', '#c9cfd2', '#b8c4c8', '#d6c9a8', '#a9b4a0', '#8f9aa3', '#efe9dc', '#c4b49a', '#7d8b8f', '#9a8a78', '#e0d6c0', '#b9a58a', '#6f7f86', '#a7adb0', '#cbbf9f'];
 const PRECAST = ['#cdc6b6', '#bfb8a8', '#d8d2c4', '#c4bdad'];
 const LIMESTONE = ['#d8ccb0', '#cfc3a5', '#ddd3bb'];
-const SHINGLE = ['#3d3a38', '#4a4440', '#2e3236', '#5a4a3e', '#55524e', '#3a3f44', '#6b5a4a', '#5c5f61', '#463c36'];
+const SHINGLE = ['#4f4c49', '#5a544f', '#444a4f', '#675748', '#64615c', '#4a5056', '#76665a', '#686b6d', '#574d46'];
 const MEMBRANE = ['#8f8b85', '#a19d96', '#7d7a76', '#b5b2aa', '#9a958c'];
 const BARN = ['#8a2f22', '#9a3a2a', '#7c2a20', '#d8d4cc', '#b0aca2'];
 const METAL_ROOF = ['#6d7276', '#8a8f92', '#5a5f5c', '#7a3b2e', '#3f4a52'];

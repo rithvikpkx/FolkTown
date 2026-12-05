@@ -50,7 +50,7 @@ const specs = [
 ];
 
 const M = coverModule({
-  ID, view: { x: 560, z: 380, yaw: 3.1 }, specs, clusterR: 170,
+  ID, view: { x: 560, z: 380, yaw: 3.1 }, specs, clusterR: 170, pave: true, /* hardscape from tools/alt-dorms-north-pave.py */
 });
 export const lod = M.lod;
 export const build = M.build;

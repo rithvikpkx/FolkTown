@@ -1883,6 +1883,12 @@ nelson-letters.jpg | https://ag.purdue.edu/department/foodsci/femi/_media/femi.p
 nelson-north-entry-flipped.jpg: horizontal mirror of nelson-north-entry.jpg made locally (the source frame is mirrored: readable lettering in nelson-sign/nelson-letters puts the large 2x2-window wing on the west); compare renders against this copy.
 ```
 
+### northapts (1 files, 1 needs-clearance)
+
+```text
+northapts-aerial-esri.jpg | Esri World Imagery (https://services.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer, Esri, Maxar, Earthstar Geographics) | needs-clearance | made with reference/alt/tools/aerial.py, reference only, x 355-685 z -130..110 at 3 px/m
+```
+
 ### northrow (1 files, 1 needs-clearance)
 
 ```text

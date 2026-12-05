@@ -35,12 +35,18 @@ const FRAG_HEAD = /* glsl */ `
 precision highp sampler2DArray;
 uniform sampler2DArray uAlb; uniform sampler2DArray uNrm;
 uniform vec2 uTile[8]; uniform vec3 uMean[8]; uniform float uRough[8];
-uniform vec3 uTrim; uniform vec3 uFrame[4]; uniform vec3 uGlass[4]; uniform float uInterior;
+uniform vec3 uTrim; uniform vec3 uFrame[4]; uniform vec3 uGlass[4]; uniform float uInterior, uNight, uNightLit;
 varying vec3 vPosW; varying vec3 vNrmW; varying vec3 vTanW; varying vec2 vFu;
 varying vec4 vA; varying vec4 vB; varying vec4 vD; flat varying vec4 vC; varying vec3 vTint;
 vec3 cAlb; float cRough; float cMetal; vec3 cN; vec3 cEmit;
 
 float h21(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
+// night (uNight 1): is this window's room lit? hashed per window, with a per-building lit fraction around uNightLit
+float nightLit(vec4 cell, float seed) {
+  float frac = uNightLit * (0.45 + 1.1 * fract(seed * 23.17));
+  return step(h21(vec2(cell.x * 0.37 + seed * 13.0, cell.y * 0.71 + seed * 5.0)), frac);
+}
+const vec3 NIGHT_WARM = vec3(1.0, 0.7, 0.4);
 float boxPulse(float x, float a, float b, float w) { return clamp((min(x + 0.5 * w, b) - max(x - 0.5 * w, a)) / max(w, 1e-4), 0.0, 1.0); }
 bool inR(vec2 p, vec4 r) { return p.x > r.x && p.x < r.z && p.y > r.y && p.y < r.w; }
 
@@ -188,6 +194,11 @@ void ctxShade() {
   if (far > 0.999) { // distant: average window colour by coverage
     vec3 avg = open ? vec3(0.03) : gTint * 0.18;
     cAlb = mix(cAlb, avg, cov); cRough = mix(cRough, open ? 0.9 : 0.12, cov); cMetal = mix(0.0, open ? 0.0 : 0.25, cov); cN = normalize(mix(cN, N, cov));
+    if (uNight > 0.0) { // lit windows by coverage; sub-pixel windows fade to the building's mean lit fraction (no sparkle)
+      float sub = smoothstep(0.35, 1.2, max(fw.x / max(bay, 0.5), fw.y / max(fh, 0.5)));
+      float lf = mix(nightLit(cell, seed), uNightLit * (0.45 + 1.1 * fract(seed * 23.17)), sub);
+      cEmit = uNight * cov * lf * NIGHT_WARM * (open ? 0.25 : 0.5);
+    }
     return;
   }
   if (!inside) return;
@@ -219,7 +230,7 @@ void ctxShade() {
     c = mix(vec3(0.05, 0.05, 0.055), c * 0.12, 0.5);
     float cy = pb.y - R.y;
     if (cy < 1.35 && cy > 0.15) { float car = h21(vec2(floor(pb.x / 2.6), floorK + seed)); if (car > 0.35) c = mix(c, vec3(car, 0.5 * car, 0.6 - 0.4 * car) * 0.5, 0.6); }
-    cAlb = c; cRough = 0.95; cN = N; cMetal = 0.0; cEmit = lit * vec3(0.5, 0.5, 0.46) * uInterior;
+    cAlb = c; cRough = 0.95; cN = N; cMetal = 0.0; cEmit = lit * vec3(0.5, 0.5, 0.46) * uInterior * (1.0 + 3.0 * uNight);
     return;
   }
   // mullions and frame on the glass plane
@@ -241,10 +252,14 @@ void ctxShade() {
   if (!door && (pb.y - R.y) / (R.w - R.y) > 1.0 - blind) inC = vec3(0.78, 0.74, 0.66) * (0.8 + 0.2 * fract(pb.y * 12.0));
   cAlb = gTint * 0.05; cRough = 0.06; cMetal = 0.15; cN = N;
   cEmit = inC * gTint * uInterior * (style == 8 ? 1.4 : 1.0);
+  if (uNight > 0.0) cEmit *= mix(vec3(1.0), nightLit(cell, seed) > 0.5 ? NIGHT_WARM * 7.0 : vec3(0.06), uNight);
 }
 `;
 
 let shared = null;
+// day/night (team world, env/sky.js setTod): uNight lights a hashed ~25-60 % of the windows warm (per building), uniforms only
+let CTX_NIGHT = typeof location !== 'undefined' && new URLSearchParams(location.search).get('tod') === 'night';
+export function setCtxNight(on) { CTX_NIGHT = !!on; if (shared) shared.userData.ctx.uNight.value = CTX_NIGHT ? 1 : 0; }
 /** The shared context facade material (one program for every context building). */
 export function facadeMaterial() {
   if (shared) return shared;
@@ -260,6 +275,7 @@ export function facadeMaterial() {
     uFrame: { value: ['#2a2826', '#7b7a74', '#4a3c30', '#d8d4c8'].map((c) => new Color(c)) },
     uGlass: { value: ['#8fa4b4', '#7d93a0', '#a3b3a8', '#c8d0d0'].map((c) => new Color(c)) },
     uInterior: { value: 0.32 },
+    uNight: { value: CTX_NIGHT ? 1 : 0 }, uNightLit: { value: 0.42 },
   };
   m.userData.ctx = uniforms;
   m.onBeforeCompile = (s) => {

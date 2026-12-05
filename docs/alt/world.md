@@ -173,6 +173,18 @@ Owner priority: coverage over polish. The aim is to raise the floor for every bu
   - Houses are 80 % siding (was 68 %) and 75 % gabled (was 56 %).
 - Before and after (aerials): `gen-ne-houses`, `gen-village`, `gen-frat-west` in `docs/alt/shots/world/`.
 
+### Round 5 (5 December 2026): basic night mode
+
+Night is opt-in: `?tod=night` starts at night, and the N key in walk mode (or `window.__tod(name)`) flips between night and the start preset. The default stays afternoon.
+
+- **Uniforms only, no recompiles.** The moon is the existing sun light, dim and cool (power 0.22, colour 0.55, 0.66, 1). Fog, haze, zenith, volumetric settings, bloom and the exposure clamp come from the `night` preset in `env/sky.js`. The night HDRI is preloaded 1.5 s after start and filtered through one shared PMREM generator, so `scene.environment` swaps to a texture with the same program key. Probes are re-captured over the next frames (`recaptureProbes` in `hifi/probes.js`). `renderer.info.programs` is the same before and after each toggle (142 → 142 in the measured run).
+- **Street lamps.** The lamp heads in `roadfurn.js` and `street.js` share one material from `hifi/night.js`. Its emissive is switched on at sunset and night. Light on the ground is a draped additive disc under each lamp (16 segments, falloff rings, no depth write), merged per tile. By day their draw range is 0. There are no real lights per lamp, and `lights.js` is untouched.
+- **Windows.** `hotspots/lib/glass.js` gets `setGlassNight`, which drives the existing `uPgDay`/`uPgLit` uniforms on every registered glass material (lit share clamped to 30 to 55 %). The generic massing (`env/ctx-material.js`) gets `uNight`: each window cell is lit or dark from a hash, with a lit share that varies per building around 42 %. Sub-pixel windows far away fade to the mean. Day output is unchanged.
+- **Measured** (headless Chrome, q=medium, vsync-capped at 60): the toggle takes 1.1 to 1.2 ms in script (1.4 to 2.2 ms wall), and the probe re-capture finishes about 1.2 s later. Programs: 142 → 142 → 142 from a day start, and 139 → 139 → 139 from `?tod=night` (a cache-key diff showed no new programs). FPS day/night: mall 59.9/59.9, street 59.9/59.9, Union 59.9/60.0.
+- **Not done:** a shorter shadow distance (it lives in `game/render.js`), and a settings-panel switch (`game/hud.js` isn't world's; `window.__tod` is there for it). The leaf emissive lift in `env/trees.js` is constant, so trees stay somewhat bright at night. That is for the trees owner. Hotspot modules with their own glass, rather than `glass.js` (the Union front, for one), don't light up yet.
+- Nothing was borrowed from the Stanford simulator (stanfordsimulator.com/world): no code and no specific technique.
+- Shots: `night-mall`, `night-street`, `night-union` and `night-pair-*` in `docs/alt/shots/world/`.
+
 ## Known gaps and next steps
 
 1. **Junctions:** curb returns, corner fillets, roundabout island edges and turn arrows are in (round 3). No driveway aprons; service-road junctions get asphalt fans but no curb returns. Medians aren't needed so far (OSM maps dual carriageways as separate ways). Bridge decks are visual only, with no walk floor.
@@ -198,4 +210,5 @@ Owner priority: coverage over polish. The aim is to raise the floor for every bu
 | Bare-earth DEM | USGS 3DEP ImageServer, https://elevation.nationalmap.gov/arcgis/rest/services/3DEPElevation/ImageServer | USGS | Public domain |
 | Building heights (point cloud) | USGS 3DEP Indiana Statewide 2017 QL2 LiDAR, EPT https://usgs-lidar-public.s3.amazonaws.com/IN_Statewide_Opt2_B2_2017/ | USGS | Public domain |
 | Asphalt031 (1K colour, normal, roughness) | https://ambientcg.com/view?id=Asphalt031 | ambientCG (Lennart Demes) | CC0 |
+| qwantani_night_puresky (2K HDRI, darkened jpg) | https://polyhaven.com/a/qwantani_night_puresky | Greg Zaal, Jarod Guest (Poly Haven) | CC0 |
 | Concrete034 (1K colour, normal, roughness) | https://ambientcg.com/view?id=Concrete034 | ambientCG (Lennart Demes) | CC0 |

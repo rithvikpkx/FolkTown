@@ -8,7 +8,7 @@
 import { BoxGeometry, BufferGeometry, Color, CylinderGeometry, Float32BufferAttribute, Group, InstancedMesh, Matrix4, Mesh, MeshStandardMaterial, Quaternion, ShapeUtils, Vector2, Vector3 } from 'three';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { PROTO, MATS } from '../env/furniture.js';
-import { LAMPS_ON } from './roadfurn.js';
+import { lampMaterial, poolGeometry, poolMaterial } from './night.js';
 
 const WALKS = new Set(['footway', 'pedestrian', 'path', 'cycleway']);
 const HALF = { service: 2.4, residential: 3.6, unclassified: 3.2, tertiary: 4, secondary: 4.5, primary: 5, primary_link: 3, secondary_link: 3, tertiary_link: 3 };
@@ -56,7 +56,7 @@ export function buildStreet(G, zone, covers = () => false, opts = {}) {
   const isWalk = (p) => WALKS.has(p.hw), isRoad = (p) => p.hw in HALF;
   const mats = {}, matOf = (k) => (mats[k] = mats[k] || (MATS[k] ? MATS[k]() : new MeshStandardMaterial({ color: 0x777777 })));
   mats.blue = new MeshStandardMaterial({ color: 0x3a6cff, emissive: 0x2a5cff, emissiveIntensity: 1.2, roughness: 0.4 });
-  if (!LAMPS_ON) mats.glass = new MeshStandardMaterial({ color: 0xd8d4c8, roughness: 0.35 }); // lamp globes unlit by day (roadfurn.js LAMPS_ON)
+  mats.glass = new MeshStandardMaterial({ color: 0xd8d4c8, roughness: 0.35 }); // bus shelter glass; lamp globes use night.js lampMaterial
   const place = {}, on = (name, x, z, yaw = 0) => (place[name] = place[name] || []).push({ x, z, yaw });
   const counts = {};
   for (const s of zone.street || []) {
@@ -86,12 +86,16 @@ export function buildStreet(G, zone, covers = () => false, opts = {}) {
       const g = mergeGeometries(geos.map((q) => { const c = q.index ? q.toNonIndexed() : q.clone(); for (const a of Object.keys(c.attributes)) if (!['position', 'normal'].includes(a)) c.deleteAttribute(a); return c; }));
       if (!g) continue;
       for (const list of cells.values()) {
-        const im = new InstancedMesh(g, matOf(mk), list.length);
+        const im = new InstancedMesh(g, name === 'lamp' && mk === 'glass' ? lampMaterial(false) : matOf(mk), list.length);
         list.forEach((it, i) => { im.setMatrixAt(i, M.compose(P.set(it.x, hy(it.x, it.z), it.z), Q.setFromAxisAngle(up, it.yaw), S1)); });
         im.instanceMatrix.needsUpdate = true; im.computeBoundingSphere?.();
         im.castShadow = name !== 'hydrant'; im.receiveShadow = true; im.name = 'street_' + name;
         out.add(im); tris += (g.attributes.position.count / 3) * list.length;
       }
+    }
+    if (name === 'lamp') for (const list of cells.values()) { // night light pools (night.js: drawn only while the lamps are on)
+      const pg = poolGeometry(list.map((it) => ({ x: it.x, z: it.z, r: 7, k: 1 })), hy);
+      if (pg) { const m = new Mesh(pg, poolMaterial()); m.name = 'street_lamp_pools'; m.renderOrder = 3; out.add(m); }
     }
   }
   const mk = buildMarkings(zone, near, covers, TR, opts.noRoads);

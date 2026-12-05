@@ -17,7 +17,8 @@ import { BufferGeometry, Color, Float32BufferAttribute, Group, Mesh, MeshBasicMa
 
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 
-import { emit, mastBladeX, protoFor } from './roadfurn.js';
+import { emit, mastBladeX, poolSpot, protoFor } from './roadfurn.js';
+import { lampMaterial, poolGeometry, poolMaterial, registerPool } from './night.js';
 import { buildSignFaces, signName } from './signs.js';
 
 const TILE = 128;
@@ -106,7 +107,7 @@ function makeMaterials(base) {
   const deck = new MeshStandardMaterial({ map: concrete.map, color: 0xc4c0b8, roughness: 0.9, metalness: 0 });
   const furn = new MeshStandardMaterial({ vertexColors: true, roughness: 0.5, metalness: 0.35 });
   const glow = new MeshBasicMaterial({ vertexColors: true });
-  return { asphalt, concrete, paint, deck, furn, glow };
+  return { asphalt, concrete, paint, deck, furn, glow, lamp: lampMaterial(true), pool: poolMaterial() };
 }
 
 // ---------- preprocessing ----------
@@ -472,14 +473,17 @@ export function buildRoads(G, zone, { terrain, covers = () => false, roadCovers 
       const p = (o, l) => { const x = q.x + q.nx * o + q.tx * l, z = q.z + q.nz * o + q.tz * l; return [x, surf(r, q, x, z, o) + WOFF, z]; };
       quadP(P, p(o0, -w), p(o1, -w), p(o1, w), p(o0, w), WHITE);
     }
-    const F = new Buf(true), L = new Buf(true);
-    for (const f of t.furn) emit(F, L, protoFor(f), f.x, f.y, f.z, f.dx, f.dz);
+    const F = new Buf(true), L = new Buf(true), Lm = new Buf(true), spots = [];
+    for (const f of t.furn) { emit(F, L, protoFor(f), f.x, f.y, f.z, f.dx, f.dz, Lm); const sp = poolSpot(f); if (sp) spots.push(sp); }
     const g = new Group(); g.name = 'roads_tile';
-    for (const [buf, mat, name] of [[A, M.asphalt, 'asphalt'], [C, M.concrete, 'concrete'], [P, M.paint, 'markings'], [D, M.deck, 'deck'], [F, M.furn, 'furn'], [L, M.glow, 'glow']]) {
+    for (const [buf, mat, name] of [[A, M.asphalt, 'asphalt'], [C, M.concrete, 'concrete'], [P, M.paint, 'markings'], [D, M.deck, 'deck'], [F, M.furn, 'furn'], [L, M.glow, 'glow'], [Lm, M.lamp, 'lamp']]) {
       const geo = buf.geo(); if (!geo) continue;
       const m = new Mesh(geo, mat); m.name = 'roads_' + name; m.receiveShadow = true; m.castShadow = name === 'deck' || name === 'furn'; m.matrixAutoUpdate = false;
       g.add(m); g.tris = (g.tris || 0) + buf.p.length / 9;
     }
+    // night light pools under the lamps (night.js: drawn only while the lamps are on)
+    const pg = poolGeometry(spots, hy);
+    if (pg) { const m = new Mesh(pg, M.pool); m.name = 'roads_pools'; m.renderOrder = 3; m.matrixAutoUpdate = false; g.add(m); }
     stats.tris += g.tris || 0;
     return g;
   }
@@ -768,6 +772,7 @@ export function buildRoads(G, zone, { terrain, covers = () => false, roadCovers 
     for (const [name, e, geo] of made) {
       geo.computeBoundingSphere();
       const m = new Mesh(geo, e.mat); m.name = name; m.receiveShadow = true; m.castShadow = e.cast; m.matrixAutoUpdate = false;
+      if (name === 'roads_pools') { registerPool(geo); m.renderOrder = 3; m.receiveShadow = false; }
       g.add(m); g.tris += geo.attributes.position.count / 3;
     }
     const keep = new Set(made.map((x) => x[2]));

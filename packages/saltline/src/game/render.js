@@ -1751,6 +1751,7 @@ ${ge}`,
         ((u.material.uniforms.uEnv.value = 0), (i.toneMapping = xe), i.setRenderTarget(null));
       }
       (W.out && W.out.dispose(), (W.out = W.pmrem.fromCubemap(W.cubeRT.texture)), (Q.interiorEnv = W.out.texture));
+      (Q.interiorProbe.key = te.key ?? null), (Q.interiorProbe.at = [oe, ee].map(Math.round)); // team world: the box captured (hifi/index.js re-captures when it changes)
       let j = 0,
         O = new Set();
       (r.traverse((q) => {
@@ -1841,6 +1842,7 @@ ${ge}`,
       await nf();
       t = performance.now();
       Q.interiorEnv = env;
+      (Q.interiorProbe.key = te.key ?? null), (Q.interiorProbe.at = [(te.min.x + te.max.x) / 2, (te.min.z + te.max.z) / 2].map(Math.round));
       let j = 0;
       const O = new Set();
       r.traverse((q) => {
@@ -1860,8 +1862,8 @@ ${ge}`,
     }
     // team world (interiors): amortised re-capture at `box` (one cube face per frame, then the PMREM in its own frame).
     // Resolves with { worst, ms } (worst = the longest single-frame slice), or null when one is already running or there is
-    // no first capture yet. Q.interiorProbe = { n, busy, last, at } for tools.
-    Q.interiorProbe = { n: 0, busy: !1, last: null, at: null };
+    // no first capture yet. Q.interiorProbe = { n, busy, last, at, key } (at/key: the box last captured, first capture included).
+    Q.interiorProbe = { n: 0, busy: !1, last: null, at: null, key: null };
     Q.recaptureInteriorProbe = async (box) => {
       const P = Q.interiorProbe;
       if (P.busy || !box || !box.min || !W || !W.out || Q.interiorEnv !== W.out.texture) return null;
@@ -1872,6 +1874,7 @@ ${ge}`,
         P.n++;
         P.last = st;
         P.at = [(box.min.x + box.max.x) / 2, (box.min.z + box.max.z) / 2].map(Math.round);
+        P.key = box.key ?? null;
       } catch (G) {
         console.warn("[render] interior probe re-capture failed", G);
       } finally {

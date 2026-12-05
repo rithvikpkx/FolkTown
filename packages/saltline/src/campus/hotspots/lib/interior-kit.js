@@ -16,6 +16,12 @@
 // Everything merges into one mesh per material, so never build a Mesh per item; real PointLights only via K.light /
 // ceilingGrid (at most 8 per building; they go to the hifi/lights.js pool).
 //
+// Layers: K.inShell(() => { ...calls... }) (or K.layer('shell') / K.layer('')) merges that geometry into K.shell, a
+// sibling Group with K.group's transform. Put what is seen from OUTSIDE there (perimeter walls, their glass and frames,
+// soffits and lit strips behind glazing), add K.shell to the scene yourself, and hand only K.group to the loader as
+// `interior: { group: K.group, show }` so the contents are hidden at range. finish() also returns shellTris; colliders,
+// lights and interiorBoxes are layer-independent (collider order is unchanged by moving calls into a layer).
+//
 // Coordinates: every kit call takes LOCAL metres (x, z in the interior frame, y above the interior's floor 0). The frame is
 // `origin` + rotation `yaw` (three.js rotation.y convention) in the xz plane and `baseY` vertically: K.group carries that
 // transform, so the merged geometry stays local. Collision is emitted in WORLD x/z with y = baseY + local y, following the
@@ -114,6 +120,14 @@ export function createInterior(o = {}) {
   group.position.set(origin[0], baseY, origin[1]);
   group.rotation.y = yaw;
   const mats = new Map(), bufs = new Map(), pools = []; // pools: lightPool vertices [[x,y,z], [r,g,b]] (one additive mesh)
+  // layers (K.layer / K.inShell): geometry made while the 'shell' layer is current merges into K.shell, a sibling group
+  // with the same transform, so a module can keep what is seen from outside (perimeter walls + their glass, lit soffits)
+  // always drawn and hand only K.group (the contents) to the loader's interior visibility. Colliders are unaffected.
+  let layer = '';
+  const shell = new Group();
+  shell.name = group.name + '-shell';
+  shell.position.copy(group.position);
+  shell.rotation.y = yaw;
   const solids = [], boxes = [], interiorBoxes = [], lights = [], navOpen = [];
   const SURF = o.surface ?? 'concrete';
 
@@ -134,8 +148,8 @@ export function createInterior(o = {}) {
   /** merged-geometry bucket for a material key or Material (colored: per-vertex colours) */
   const buf = (k = 'wall', colored = false) => {
     if (dry) return DRY;
-    const m = mat(k), key = m.uuid + (colored ? 'c' : '');
-    if (!bufs.has(key)) bufs.set(key, new Buf(m, colored));
+    const m = mat(k), key = layer + m.uuid + (colored ? 'c' : '');
+    if (!bufs.has(key)) { const B = new Buf(m, colored); B.layer = layer; bufs.set(key, B); }
     return bufs.get(key);
   };
   /** quad with explicit outward normal: flips the winding when needed (Buf normals come from the winding) */
@@ -196,7 +210,15 @@ export function createInterior(o = {}) {
   const navW = (ax, az, bx, bz, w) => { if (meshOnly) return; const a = toW(ax, az), b = toW(bx, bz); navOpen.push([a[0], a[1], b[0], b[1], w]); };
 
   const K = {
-    group, baseY, origin, yaw, toW, mat, buf, box, beam, collide, solids, boxes, interiorBoxes, lights, navOpen,
+    group, shell, baseY, origin, yaw, toW, mat, buf, box, beam, collide, solids, boxes, interiorBoxes, lights, navOpen,
+
+    /**
+     * Current geometry layer: 'shell' (merged into K.shell) or '' (default, K.group). Returns the previous layer. Hold no
+     * K.buf() bucket across a layer switch: buckets belong to the layer they were fetched in.
+     */
+    layer(name = '') { const p = layer; layer = name === 'shell' ? 'shell' : ''; return p; },
+    /** run fn() with the 'shell' layer current (see K.layer) */
+    inShell(fn) { const p = K.layer('shell'); try { return fn(); } finally { K.layer(p); } },
 
     /**
      * Straight wall from local a [x,z] to b [x,z] with doors and windows.
@@ -661,6 +683,8 @@ export function createInterior(o = {}) {
      * from the stage); rise (0.3), tread (0.95), y0 (0), seat pitch (0.55), aisles: [s] centre offsets along the span from the
      * low edge (default one centred aisle) of width aisle (1.1), with half-height steps (<= 0.2 m). Tiers are solid risers
      * (colliders, noNav above the first); seats are merged fold-down seats with backs, arm dividers and a front modesty panel.
+     * lite: true draws each seat as two quads (seat top + back face towards the stage) with one rear quad per run, and a
+     * divider box only every `dividers` seats (default 4; 0 = none): ~7 tris/seat instead of 36. Colliders are identical.
      * Returns { rows, seats, top }.
      */
     seatRows(area, s = {}) {
@@ -697,6 +721,20 @@ export function createInterior(o = {}) {
           const n = Math.floor((s1 - s0) / pitch), off = s0 + (s1 - s0 - n * pitch) / 2;
           const panel = R(s0, s1, d0 + 0.08, d0 + 0.12); // modesty panel in front of the row
           box(Fr, (panel.x0 + panel.x1) / 2, top + 0.42, (panel.z0 + panel.z1) / 2, panel.x1 - panel.x0, 0.84, panel.z1 - panel.z0);
+          if (s.lite) { // seat top + back front per seat, one rear quad per run, sparse dividers
+            const cs = Math.cos(facing), sn = Math.sin(facing), fwd = [-sn, 0, -cs], up = [0, 1, 0], dv = s.dividers ?? 4;
+            const at = (k, u, v, y) => { const p = W(off + (k + 0.5) * pitch, d0 + tread * 0.55); return [p[0] + u * cs + v * sn, y, p[1] - u * sn + v * cs]; };
+            const hw = (pitch - 0.06) / 2;
+            for (let k = 0; k <= n; k++) {
+              if (dv > 0 && (k % dv === 0 || k === n)) { const q = at(k, -pitch / 2, 0.05, 0); box(Fr, q[0], top + 0.32, q[2], 0.05, 0.64, 0.56, facing); }
+              if (k === n) break;
+              qn(St, at(k, -hw, -0.25, top + 0.48), at(k, hw, -0.25, top + 0.48), at(k, hw, 0.21, top + 0.48), at(k, -hw, 0.21, top + 0.48), up);
+              qn(St, at(k, -hw, 0.205, top + 0.47), at(k, hw, 0.205, top + 0.47), at(k, hw, 0.205, top + 1.09), at(k, -hw, 0.205, top + 1.09), fwd);
+              seats++;
+            }
+            if (n > 0) qn(St, at(0, -hw, 0.275, top + 0.47), at(n - 1, hw, 0.275, top + 0.47), at(n - 1, hw, 0.275, top + 1.09), at(0, -hw, 0.275, top + 1.09), [-fwd[0], 0, -fwd[2]]);
+            continue;
+          }
           for (let k = 0; k <= n; k++) { // seats + arm dividers between them (and at both ends)
             const p = W(off + (k + 0.5) * pitch, d0 + tread * 0.55);
             const cs = Math.cos(facing), sn = Math.sin(facing), P = (u, v) => [p[0] + u * cs + v * sn, p[1] - u * sn + v * cs];
@@ -795,14 +833,15 @@ export function createInterior(o = {}) {
 
     /** build the merged meshes into the group; returns the hotspot contract fields */
     finish() {
-      let tris = 0;
+      let tris = 0, shellTris = 0;
       if (meshOnly) { solids.length = 0; boxes.length = 0; interiorBoxes.length = 0; lights.length = 0; navOpen.length = 0; }
       for (const B of bufs.values()) {
         if (!B.p.length) continue;
         const m = B.mesh(); m.name = 'interior_' + (B.mat.name || 'mat');
         m.castShadow = !B.mat.transparent; m.receiveShadow = true;
         if (B.mat.transparent) m.renderOrder = 2;
-        group.add(m); tris += B.tris;
+        if (B.layer === 'shell') { shell.add(m); shellTris += B.tris; } else group.add(m);
+        tris += B.tris;
       }
       bufs.clear();
       if (pools.length) { // fake light pools: one additive vertex-colour mesh (no lighting, no depth write)
@@ -812,8 +851,8 @@ export function createInterior(o = {}) {
         const m = new Mesh(g, poolMaterial()); m.name = 'interior_light_pools'; m.renderOrder = 1; m.castShadow = m.receiveShadow = false;
         group.add(m); tris += pools.length / 3; pools.length = 0;
       }
-      group.userData.tris = tris;
-      return { solids, boxes, interiorBoxes, lights, navOpen, tris };
+      group.userData.tris = tris - shellTris; shell.userData.tris = shellTris;
+      return { solids, boxes, interiorBoxes, lights, navOpen, tris, shellTris };
     },
   };
   return K;

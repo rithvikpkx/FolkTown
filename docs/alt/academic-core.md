@@ -161,8 +161,40 @@ Isolated module stats (`tools/alt-core-shots.mjs`, `window.__stats`; logs `docs/
 
 In-world A/B (`tools/alt-world-shots.mjs`, `.scratch/p31.json`): the baseline (e5dfea44) and this commit were built and shot one after the other, with the same per-hotspot visible-mesh probe. Draws of the visible hotspot meshes (the 40 biggest visible hotspots per pose) went from 822 to 735 (warm), 816 to 713 (pA), 664 to 585 (pB), 773 to 686 (gA) and 805 to 725 (gB), about 11 to 13 % of all hotspot draws in view. Visible hotspot tris were identical; the only exception is `cov-ag-forestry`, 24 tris fewer from the two LOD-pump boxes that are gone. The renderer's whole-frame `calls` / `tris` are not usable for A/B here: two runs of the same baseline build gave pB 1002 calls / 2.17 M tris and then 1158 / 2.55 M, because non-hotspot layers stream in with timing. Headless fps is equally noisy (37 to 60 between identical runs). Close-ups of 15 named modules (`alt-core-shots`, base vs after, ImageMagick compare): the building pixels are identical, and the only differences are wind-animated tree leaves.
 
+## House kit (small unnamed houses)
+
+Assignment D from the coordinator. The coverage tooling only counts footprints of 500 m² or more, so the small houses around campus were still generic massing.
+
+**Selection.** `.scratch/coverage-dump.mjs` dumps the runtime replaced set; `.scratch/houses.py` keeps OSM footprints with `building` = house / detached / residential / yes / semidetached_house (plus garage / shed outbuildings, and anything under 40 m²) under 500 m², inside the campus zone, not replaced by any module and not east of the Wabash (x > 1460 for z −1100..700). Result: 854 houses plus 64 outbuildings (house + detached + residential alone is 436; the rest are `yes`). The ids are in `hotspots/data/ac-houses.json`, split into three areas: north (z < −640) 310, east (x > 0, −640 ≤ z < 256: Chauncey, New Chauncey, the village) 521, sw (the rest, mostly south of campus) 87.
+
+**Kit** (`hotspots/lib/alt-academic-core-houses.js`, `buildHouses`). Per footprint:
+- body fitted to the OSM ring at its local terrain floor (terrainAware: floor at the shared `footprintBaseY`, foundation band down to the lowest ring sample);
+- height from lidar, capped by area (under 70 m² → 7.6 m, under 120 → 9.2, else 10.6), because tree canopy inflates the lidar top over most houses; 1 or 2 storeys from the capped height;
+- roof: gable per rectangle wing (`rectCover`) or hip for square footprints and about 30 % of the rest, with an under-cap where wings meet; a flat brick apartment variant with parapet for large tall footprints, very large low ones and `apartments` tags;
+- one body material with per-vertex colour and a pattern id (siding, brick, shingle, garage grooves) drawn in the shader, twelve siding, five brick and a few painted colours, each jittered per house, white or dark trim, shutters on some;
+- window strips and doors in a second material through world's `nightPaneGlass`, so windows light at night;
+- porch with posts and roof, or a stoop, on the edge facing the nearest non-service road; garages get a door on the road side; chimney on some, its height following the roof surface;
+- merged per material per 256 m block, so two draws per block.
+
+No textures: everything is vertex colour plus procedural shader patterns.
+
+| Area | Houses | Tris | Tris / house | Draws | Collider boxes |
+|---|---|---|---|---|---|
+| north (`ac-houses-north`) | 310 | 54,691 | 176 | 30 | 470 |
+
+**Colliders.** One prism per building on the drawn ring, from just below the floor to the eave (parapet top for flat roofs). Porch decks and stoop steps get walkable `boxes` only when the front edge is within about 4° of a world axis, since `boxes` are axis aligned; on skewed houses the porch is not walkable but still drawn and has no invisible wall. noGrass under porch slabs.
+
+**Checks.** Aerial against the Esri ortho of the same frame: roof orientation, gable direction and placement match street by street. Street shots read as Midwest houses (siding, porches, shutters, chimneys); at night the window strips light.
+
+![north aerial vs ortho](shots/academic-core/houses-north-air-vs-ortho.jpg)
+![north oblique](shots/academic-core/houses-n-obl.jpg)
+![Leslie Ave](shots/academic-core/houses-n-leslie.jpg)
+![Ravinia Rd](shots/academic-core/houses-n-ravinia.jpg)
+![Leslie Ave at night](shots/academic-core/houses-n-leslie-night.jpg)
+
 ## Open items
 
+- House kit: small `yes` buildings in the village core (sw) may be shops and get a house treatment; window glass can look maroon in low sun (env reflection, same glass settings as the g5 kit); no far LOD (the whole module hides past 650 m); porch boxes only on axis-aligned fronts.
 - Hicks: the sunken-garden curtain wall and skylights have no reference photos (the lightwell photos show only the street parapet, rail, shrubs and trees); window-wall reflections.
 - Math: west wing facades (ortho only); the lifted soffit still leans slightly olive in deep shade.
 - Knoy: NE link to Nuclear Engineering (alley-nuclear-eng shows a side door with a brick-cheeked stair; its place on the footprint is uncertain); the court wall's exact line is from the photo, not surveyed.
@@ -266,4 +298,5 @@ Per building:
 | Stanley Coulter reference photos w01–w15 (not shipped) | `reference/alt/stanley-coulter/sources.txt` | various | needs-clearance |
 | Reference photos (not shipped) | `reference/alt/*/sources.txt` | various (listed above) | CC BY / CC BY-SA / PD; others needs-clearance |
 | Coverage reference photos (not shipped) | `reference/alt/cov-*/sources.txt`, also in `docs/assets.md` | Flickr users, BSA LifeStructures, Ennead | needs-clearance unless listed there |
+| House kit (`alt-academic-core-houses.js`): geometry, colours, shader patterns | generated in code; footprints from OSM, heights from the lidar DSM already in the repo; Esri World Imagery ortho used as reference only (not shipped) | FolkTown / OSM contributors / Esri, Maxar | n/a / ODbL / needs-clearance (reference use only) |
 | Coverage textures | reuse of the textures above (`hifi/academic-core/*`, `hifi/wetherill/brick`, `hifi/hicks/brick`, `hifi/beering/brick`, `hifi/brown/*`); greenhouse glazing is a canvas texture generated in code | as above / FolkTown | as above / n/a |

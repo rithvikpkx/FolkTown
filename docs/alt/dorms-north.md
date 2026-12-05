@@ -328,3 +328,60 @@ The coordinator noticed that downtown State Street read as lawn: grass strips in
 Reference: `reference/alt/northapts` (Esri aerial, x 355–685, z −130..110, 3 px/m). Shots with pairs: cv-fowlerw, cv-fowlermid, cv-fowlere, cv-vinest and cv-diag. I also took in-game poses without pairs (dn-cv-fowlers, dn-cv-chevron, dn-cv-hivines and dn-cv-northapts-air in the poses file) to stay at six pairs per round. Hotstats: 42428 tris, 311 far, 62 draws, 19 far.
 
 With batch 4, every footprint in the dorms-north section of `docs/alt/coverage.md` with z > −140 is covered. The section's z < −140 entries moved to academic-eng.
+
+## Greek row (chapter houses → FRAT variants)
+
+The second coverage list: named fraternity, sorority and co-op houses that were still generic massing, plus the Grant St chapter-house blocks and four houses west of campus. Unnamed single-family houses are left to world's HOUSE upgrade in ctx-massing.
+
+New exports in `hotspots/lib/alt-dorms-north-cover.js`, added after `FRAT` (the `FRAT` spec and its API are unchanged):
+
+- `FRAT_COLONIAL`: brown brick, stone quoins, and a two-storey white pedimented portico (8 m wide, 3 m deep, 4 columns) on the street face.
+- `FRAT_TUDOR`: stucco upper floor with dark half-timbering over a 3.6 m brown brick lower storey, steep gable (rise 5 m), three-column window groups, no canopy.
+- `FRAT_BLOCK`: three-storey flat-roofed brick block with a stone cornice, a belt course at 3.5 m and a flat-topped columned porch (no pediment).
+
+All of them keep `solidParts: true`, so each part gets its own collider solid. An entry with `dir: 'road'` goes on the face nearest a street. A part can override it with an explicit `dir`.
+
+### Batch 1 (`dn-cover-greek-east`, `dn-cover-greek-pdt`, `dn-cover-greek-west`)
+
+| Building | OSM | Spec | Notes |
+|---|---|---|---|
+| Phi Delta Theta | way/117396592 | `FRAT_COLONIAL`, 3 parts | two joined three-storey brick ranges under hip roofs and a flat one-storey vestibule on the south. Portico forced to the north face, on State St |
+| Triangle Fraternity | way/159752228 | `FRAT_BLOCK` + `FRAT` wing | flat-roofed brick block (white roof in the aerial), two-storey hipped wing to the north-west and a two-storey flat link to the east, porch towards University St |
+| Pi Kappa Phi | way/860826643 | `FRAT`, 2 rects | red brick, hip roof, pedimented portico facing Grant St |
+| Shoemaker Cooperative | way/860826642 | `FRAT`, tan brick, 2 rotated parts | small two-column portico. The two parts overlap a little and the seam shows as a faint vertical strip |
+| Phi Kappa Tau | way/860903228 | `FRAT_TUDOR` | half-timbered upper floor over brick, gable roof |
+| Alpha Chi Sigma | way/558268041 | `FRAT`, 3 floors | three-storey red brick, hip roof, portico on the street |
+
+Reference: `reference/alt/greek` (Esri aerials, see `sources.txt`). No free photos of these houses were found. The photo half of the pair uses academic-core's kit photo `reference/alt/cov-greek/01-pi-beta-phi-kit.jpg` (Flickr, needs-clearance) as a stand-in for the colonial look. The Esri aerial is newer than OSM and the lidar here: around Fowler Ave and Northwestern it shows building sites and a large new U-plan block, and the Alpha Chi Sigma lot looks cleared. Footprints and heights follow the collider data. Shots with pairs: gk-east (aerial), gk-pkp (kit photo), gk-pdt (aerial), gk-triangle (aerial). Poses: dn-gk-pdt, dn-gk-pkp, dn-gk-shoe, dn-gk-pkt, dn-gk-acs, dn-gk-triangle, dn-gk-east-air.
+
+Hotstats: greek-east 12305 tris, 132 far, 28 draws, 6 far. greek-pdt 10125 tris, 62 far, 13 draws, 3 far. greek-west 7638 tris, 58 far, 14 draws, 3 far. fps at noon, medium: 52 to 60.
+
+### Batch 2 (`dn-cover-greek-grant`, N Grant St)
+
+The eight large houses along N Grant St between Stadium Ave and Northwestern Ave have no names in OSM. They are treated as chapter houses / large residential, using the FRAT variants.
+
+| Building | OSM | Spec | Notes |
+|---|---|---|---|
+| Block west of Grant St | way/301932789 | `FRAT_BLOCK` | brown brick, flat, three floors |
+| House west of Grant St | way/301932790 | `FRAT` | red brick, hip roof |
+| House west of Grant St | way/301932786 | `FRAT_COLONIAL` | rect from the ring, portico on Grant St |
+| Two-storey block | way/301932785 | `FRAT_BLOCK`, 2 floors, tan brick, 2 parts | the white flat roof shows in the aerial |
+| House east of Grant St | way/301932792 | `FRAT_TUDOR`, rise 3.8 | half-timbered upper floor |
+| House east of Grant St | way/301932791 | `FRAT_COLONIAL` | quoins, brown brick |
+| House east of Grant St | way/301932793 | `FRAT`, brown brick | hip roof |
+| Block east of Grant St | way/301932794 | `FRAT_BLOCK`, red brick | flat porch |
+
+Reference: `reference/alt/greek/grant-aerial-esri.jpg`. Pairs: gk-grant-air (aerial), gk-grant-tudor (academic-core's Tudor kit photo, `reference/alt/cov-greek/02-alpha-xi-delta-tudor.jpg`), gk-grant-colonial (colonial kit photo). Poses: dn-gk-grant-w, dn-gk-grant-sw, dn-gk-grant-e, dn-gk-grant-s, dn-gk-grant-air. Hotstats: 27168 tris, 182 far, 34 draws, 10 far. fps 60.
+
+### Batch 3 (added to `dn-cover-greek-west`)
+
+| Building | OSM | Spec | Notes |
+|---|---|---|---|
+| Alpha Chi Rho | way/301921258 | `FRAT_TUDOR`, rise 4.2, L plan in 2 parts | dark gable roofs in the aerial, half-timbered upper floor, Russell St |
+| Twin Pines Cooperative | way/301934836 | `FRAT`, tan brick, 2 parts | light grey hip roof, two-storey rear wing |
+| Chapter house by Russell St | way/301840873 | `FRAT_BLOCK`, red brick | 12.9 m, three floors, flat porch |
+| Tall cross-gabled house | way/301934833 | `FRAT_COLONIAL`, 3 floors, rise 5, 3 parts | 16.5 m with roof. Main hipped range, a gabled north wing (top 14.5 m) and a flat one-storey east bay |
+
+Reference: `reference/alt/greek/westc-aerial-esri.jpg` (x −485..−270, z −210..270, 2 px/m). Pairs: gk-westc-air (aerial), gk-acr (Tudor kit photo), gk-833 (colonial kit photo). Poses: dn-gk-acr, dn-gk-twinpines, dn-gk-873, dn-gk-833, dn-gk-westc-air. Hotstats for the whole module (Triangle plus these four): 27196 tris, 226 far, 45 draws, 10 far. fps 60.
+
+With batch 3, every house on the confirmed Greek row list (A, B and the four from C) is built. Not built here: the six Stadium Ave / University St school houses (academic-core), way/970455222 (context), and the unnamed single-family houses (world's HOUSE upgrade).

@@ -112,3 +112,16 @@ Footprints of 500 m² or more with x < −480, outside the old box but inside th
 - `hotspots/ae-west-d.js`: the Pete Dye Clubhouse, the hip-roofed building at (−1125, −1331), the maintenance building at (−1106, −1413), and the greenhouse range at (−492, 1349). Shots `ae-petedye`, `ae-golf-h`, `ae-golf-m`, `ae-golf-air`, `ae-greenhouse`.
 
 Gaps: no exterior photos were used, so wall materials, entries and heights come from the aerial, OSM and OSM style colours. The Zucrow test cells are generic boxes without their stacks, tanks or test stands. Saab's hall height (13 m) and the Provenance siding colours are guesses.
+
+## North service, Village admin and the WL south edge (coverage pass, 5 Dec 2026)
+
+The coordinator's runtime coverage list. The two big untagged footprints way/1087987720 and 1087987721 at (−1198, 50..147) are a two-deck parking garage on the aerial, so they are skipped. The kit has a new `gableRoof` (ridge along the long axis of a four-point ring, gable triangles in the wall material).
+
+- `hotspots/ae-north-svc.js`: the Physical Facilities Service Building (curved two-storey brick bar, red metal hip), Materials Management and Distribution Center (white panel warehouse with docks), Printing Services (buff block), the ADM Agricultural Innovation Center (brick, red metal hip), Grounds Maintenance and Materials Management Storage (metal sheds with roll-up doors). Shots `ae-pfsb`, `ae-mmdc`, `ae-adm`, `ae-grounds`, `ae-svc-air`.
+- `hotspots/ae-north-labs.js`: Bowen Laboratory (a 17 m precast high bay on the west 62 %, an 8.4 m office range on the east) and the Page Pavilion (gabled grey metal barn with an apron). Shots `ae-bowen`, `ae-page`, `ae-labs-air`.
+- `hotspots/ae-wade.js`: the Wade Utility Plant (a 9 m brick plant block, a 25 m boiler hall with tall strip windows, and a 72 m concrete chimney on the round base at (146, 1156), which has its own solid) and the Brunner Farm Animal Hospital (brick with a red mansard ring; the lidar 2.5 m predates it). Shots `ae-wade`, `ae-brunner`, `ae-wade-air`.
+- `hotspots/ae-village-adm.js`: Purdue Village Administration Building. Shot `ae-viladm`.
+- `hotspots/ae-wl-south.js`: West Lafayette Intermediate School, Redeemer Lutheran Church and Joyful Journeys (`dpHouse`). Shots `ae-wlis`, `ae-redeemer`, `ae-joyful`, `ae-wls-air`.
+- `hotspots/ae-blessed.js`, `ae-wl-city.js`, `ae-covenant.js`, `ae-faith-west.js`, `ae-turf.js`: one building each (Church of the Blessed Sacrament, West Lafayette City Building, Covenant Presbyterian, Faith West Community Center, Daniel Turf Center). Shots `ae-blessed`, `ae-city`, `ae-covenant`, `ae-faith`, `ae-turf`.
+
+Gaps: no exterior photos were used, so walls, entries and heights come from the aerial and OSM. The Wade boiler hall and chimney heights are estimates from the aerial shadows. The southern aerial is low resolution, so the church roofs are simple hips over the whole footprint, and the Blessed Sacrament worship space is not faceted.

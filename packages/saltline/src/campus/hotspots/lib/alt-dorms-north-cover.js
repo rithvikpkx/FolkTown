@@ -104,6 +104,17 @@ export const SB = [1 / 2.4, 1 / 1.62];
 export const FRAT = { wall: 'brickRed', roof: 'hip', roofMat: 'shingle', g: 3.6, storey: 3.1, ov: 0.5, rise: 3.2, base: 0.6, solidParts: true,
   win: { w: 1.0, h: 1.7, bay: 2.9, sill: 0.85, frame: 'white', cols: 2, rows: [0.5], lintel: true, edge: 1.2 },
   entries: [{ dir: 'road', w: 1.8, h: 2.5, kind: 'door', leaf: 'door', surround: 'whiteFrame', portico: {} }] };
+// Greek-row variants built on FRAT (FRAT itself is unchanged; world borrows its proportions):
+//   FRAT_COLONIAL: two-storey white columned portico with a pediment, stone quoins, dark brick
+//   FRAT_TUDOR: brick ground storey, cream stucco with half-timbering above, steep gables, no portico
+//   FRAT_BLOCK: three-storey flat-roofed brick chapter block with a stone cornice and a flat-roofed columned porch
+export const FRAT_COLONIAL = { ...FRAT, wall: 'brickBrown', quoins: true,
+  entries: [{ dir: 'road', w: 1.8, h: 2.6, kind: 'door', leaf: 'door', surround: 'whiteFrame', portico: { w: 8, dep: 3.0, cols: 4 } }] };
+export const FRAT_TUDOR = { ...FRAT, wall: 'stucco', roof: 'gable', timber: true, lower: { mat: 'brickBrown', h: 3.6, trim: 'stone' }, rise: 5.0, ov: 0.45, base: 0.5,
+  win: { ...FRAT.win, w: 1.1, h: 1.6, bay: 2.6, cols: 3, rows: [0.6], lintel: false },
+  entries: [{ dir: 'road', w: 1.6, h: 2.4, kind: 'door', leaf: 'door', surround: 'stone', canopy: false }] };
+export const FRAT_BLOCK = { ...FRAT, roof: 'flat', ph: 0.9, floors: 3, cornice: { h: 0.45, o: 0.2, mat: 'stone' }, belts: [3.5],
+  entries: [{ dir: 'road', w: 1.8, h: 2.6, kind: 'door', leaf: 'door', surround: 'whiteFrame', portico: { w: 6.5, dep: 2.6, cols: 4, ped: false } }] };
 // near materials shared by the cover modules (one set per module; textures cached across modules)
 export function coverMats() {
   const M = { ...siteMats() };

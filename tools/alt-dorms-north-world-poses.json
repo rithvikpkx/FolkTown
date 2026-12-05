@@ -57,5 +57,22 @@
   "dn-cv-fowlers": {"x": 628, "eye": 1.7, "z": -32, "tx": 645, "ty": 3, "tz": -4, "fov": 66},
   "dn-cv-chevron": {"x": 420, "eye": 1.7, "z": 40, "tx": 388, "ty": 5, "tz": 63, "fov": 66},
   "dn-cv-hivines": {"x": 556, "eye": 1.7, "z": 66, "tx": 562, "ty": 5, "tz": 92, "fov": 66},
-  "dn-cv-northapts-air": {"x": 520, "eye": 80, "z": 150, "tx": 520, "ty": 0, "tz": -30, "fov": 60}
+  "dn-cv-northapts-air": {"x": 520, "eye": 80, "z": 150, "tx": 520, "ty": 0, "tz": -30, "fov": 60},
+  "dn-gk-pdt": {"x": 145, "eye": 1.7, "z": 362, "tx": 130, "ty": 6, "tz": 388, "fov": 66},
+  "dn-gk-pkp": {"x": 317, "eye": 1.7, "z": 50, "tx": 338, "ty": 5, "tz": 66, "fov": 66},
+  "dn-gk-shoe": {"x": 404, "eye": 1.7, "z": 18, "tx": 377, "ty": 5, "tz": 35, "fov": 66},
+  "dn-gk-pkt": {"x": 503, "eye": 1.7, "z": 70, "tx": 478, "ty": 5, "tz": 82, "fov": 66},
+  "dn-gk-acs": {"x": 546, "eye": 1.7, "z": -38, "tx": 534, "ty": 6, "tz": -13, "fov": 66},
+  "dn-gk-triangle": {"x": -213, "eye": 6, "z": 176, "tx": -246, "ty": 5, "tz": 202, "fov": 66},
+  "dn-gk-east-air": {"x": 440, "eye": 90, "z": 150, "tx": 440, "ty": 0, "tz": 0, "fov": 60},
+  "dn-gk-grant-w": {"x": 306, "eye": 1.7, "z": -305, "tx": 284, "ty": 5, "tz": -330, "fov": 66},
+  "dn-gk-grant-sw": {"x": 306, "eye": 1.7, "z": -228, "tx": 286, "ty": 5, "tz": -200, "fov": 66},
+  "dn-gk-grant-e": {"x": 445, "eye": 1.7, "z": -183, "tx": 395, "ty": 5, "tz": -201, "fov": 66},
+  "dn-gk-grant-s": {"x": 360, "eye": 1.7, "z": -186, "tx": 377, "ty": 5, "tz": -153, "fov": 66},
+  "dn-gk-grant-air": {"x": 350, "eye": 110, "z": -60, "tx": 350, "ty": 0, "tz": -270, "fov": 60},
+  "dn-gk-acr": {"x": -432, "eye": 1.7, "z": 232, "tx": -458, "ty": 5, "tz": 250, "fov": 66},
+  "dn-gk-twinpines": {"x": -326, "eye": 1.7, "z": -70, "tx": -297, "ty": 5, "tz": -85, "fov": 66},
+  "dn-gk-873": {"x": -430, "eye": 1.7, "z": -165, "tx": -406, "ty": 5, "tz": -186, "fov": 66},
+  "dn-gk-833": {"x": -326, "eye": 1.7, "z": -2, "tx": -298, "ty": 6, "tz": -18, "fov": 66},
+  "dn-gk-westc-air": {"x": -330, "eye": 120, "z": 120, "tx": -380, "ty": 0, "tz": -110, "fov": 60}
 }

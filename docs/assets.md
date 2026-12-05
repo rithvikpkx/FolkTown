@@ -1180,6 +1180,17 @@ file	page URL	author	licence	note
 02-memorial-gym.jpg	https://www.flickr.com/photos/97578613@N08/13189493595	David Ellis (Flickr)	CC BY-NC-ND 2.0	long side, arched ground-floor windows
 ```
 
+### cov-health (6 files, 5 needs-clearance)
+
+```text
+file	page URL	author	licence	note
+01-heine-se-entrance.jpg	https://www.flickr.com/photos/46322885@N00/64976464	BoilerMap (Flickr)	needs-clearance (All Rights Reserved)	Heine Pharmacy Building, slot windows and the recessed entrance
+02-jnsn-pass-through.jpg	https://www.flickr.com/photos/46322885@N00/65321763	BoilerMap (Flickr)	needs-clearance (All Rights Reserved)	Johnson Hall of Nursing, cantilevered concrete storey over the pass-through
+03-jnsn-cantilever.jpg	https://www.flickr.com/photos/46322885@N00/64954461	BoilerMap (Flickr)	needs-clearance (All Rights Reserved)	Johnson Hall of Nursing, ribbon windows and fins
+04-push-urgent-care.jpg	https://www.flickr.com/photos/46322885@N00/64973279	BoilerMap (Flickr)	needs-clearance (All Rights Reserved)	Student Health Center, stair tower with glass block, urgent-care vestibule
+05-push-annex.jpg	https://www.flickr.com/photos/46322885@N00/64973053	BoilerMap (Flickr)	needs-clearance (All Rights Reserved)	Student Health Center, two-storey annex with tall windows
+```
+
 ### cov-tel (2 files, 1 needs-clearance)
 
 ```text
@@ -1377,6 +1388,16 @@ yt-uYk-SKck2n0-timelapse3.jpg | https://www.youtube.com/watch?v=uYk-SKck2n0 | Yo
 
 ```text
 fuse-aerial-esri.jpg | Esri World Imagery (https://services.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer, Esri, Maxar, Earthstar Geographics) | needs-clearance | made with reference/alt/tools/aerial.py, reference only
+```
+
+### greek (5 files, 5 needs-clearance)
+
+```text
+pdt-aerial-esri.jpg | Esri World Imagery (https://services.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer, Esri, Maxar, Earthstar Geographics) | needs-clearance | made with reference/alt/tools/aerial.py, reference only, x 70-180 z 340..450 at 3 px/m
+triangle-aerial-esri.jpg | Esri World Imagery (same service and authors) | needs-clearance | aerial.py, reference only, x -305..-190 z 150..265 at 3 px/m
+east-aerial-esri.jpg | Esri World Imagery (same service and authors) | needs-clearance | aerial.py, reference only, x 310-570 z -50..110 at 3 px/m
+grant-aerial-esri.jpg | Esri World Imagery (same service and authors) | needs-clearance | aerial.py, reference only, x 250-450 z -385..-125 at 3 px/m
+westc-aerial-esri.jpg | Esri World Imagery (same service and authors) | needs-clearance | aerial.py, reference only, x -485..-270 z -210..270 at 2 px/m
 ```
 
 ### grissom (14 files, 14 needs-clearance)

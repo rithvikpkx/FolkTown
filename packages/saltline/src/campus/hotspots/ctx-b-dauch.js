@@ -10,6 +10,10 @@ import { building, brick } from './lib/ctx-apt-kit.js';
 const RING = [[300.1, 627.3], [300.2, 622.2], [299.2, 622.1], [300, 600.8], [299.5, 598.1], [298.5, 595.9], [296.6, 593.9], [294.2, 592.7], [291.2, 592], [283.9, 591.8], [284, 588.2], [278.2, 588], [278.1, 591.6], [241.8, 590.5], [240.7, 625.5], [250.6, 625.8], [250.8, 618.8], [277.1, 619.7], [276.9, 626.8]];
 // curved NE corner (faces between pts 3 and 8) and the entrance bump (z < 591.9, 277.5 < x < 284.5) are glass
 const glassy = ([x, z]) => (x > 290.5 && z < 600.5) || (z < 591.9 && x > 277.5 && x < 284.5);
+// upper-floor curtain wall of fine vertical glass bays over the arched brick ground floor: the west end of the Wood St face and the
+// whole west face (photo: the six-bay glass block at the NW corner and the long glazed return)
+const glassUp = ([x, z]) => (z < 592.5 && x < 256) || x < 243;
+const ARCH = { y0: 1.0, y1: 4.1, w: 1.7, arch: true, cols: 1, rows: [3.1], sillBuf: 'stone' };
 
 export async function build() {
   return building('ctx-dauch', {
@@ -22,8 +26,9 @@ export async function build() {
       style: (c) => {
         if (glassy(c.mid)) return { curtain: { bay: 1.4, mull: 'frame', tint: [0.2, 0.27, 0.32] } };
         if (c.L < 3) return { wins: [] };
+        if (glassUp(c.mid)) return { wins: [ARCH], curtain: { y0: 4.75, bay: 1.05, mull: 'frame', tint: [0.24, 0.34, 0.42] } };
         return { wins: [
-          { y0: 1.0, y1: 4.1, w: 1.7, arch: true, cols: 1, rows: [3.1], sillBuf: 'stone' },
+          ARCH,
           { y0: 5.3, y1: 12.6, w: 2.0, cols: 2, rows: [8.9], sillBuf: 'stone', lintel: 'stone' },
         ] };
       },

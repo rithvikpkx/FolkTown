@@ -14,6 +14,9 @@
 // c = { fi, i, n, L, s0, s1, mid: [x, z], f, inner, j0 }. Faces that touch another mass of the same building are drawn only above
 // that mass's top (wings sharing a split line, a podium deck between towers). `courtyard: d` hollows the mass d m in from the
 // ring (inner walls rise from the podium top, a deck with a pool sits on the podium).
+// pod.store may be a function (f) => bool (storefront glazing on some podium faces only, f.n = outward normal).
+// curtain.y0: glass only from y0 up; below it the bay is wall with the bay's `wins` (y1 < y0) punched in (arches allowed).
+// roof: { pitch: rise, mat: 'shingle', gable: bool, over: 0.45 } puts a hip (or gable) roof on a 4-point ring.
 import { Path, Shape, ShapeGeometry, Vector2 } from 'three';
 import { kit, farTex, upN } from './g5-farwest-kit.js';
 import { DoubleSide } from 'three';
@@ -147,6 +150,12 @@ export function building(id, S) {
       if (b0.curtain) {
         const cy1 = top - ph - 0.2, dIn = doorHoles.filter((d) => d[0] < s1 && d[2] > s0);
         let cy0 = y0w;
+        if (b0.curtain.y0 != null && !dIn.length) { // glass from curtain.y0 up; below it a wall with the bays' own `wins` (y1 < y0)
+          cy0 = b0.curtain.y0; const holes = [], ws = [];
+          for (let b = i; b <= j; b++) for (const w of bays[b].wins || []) if (w.y1 < cy0 - 0.2) { const c = (bays[b].s0 + bays[b].s1) / 2; holes.push([c - w.w / 2, w.y0, c + w.w / 2, w.y1]); ws.push(w); }
+          K.wall(buf, ff, s0, y0w, s1, cy0, holes, su, sv); if (pod == null && y0w <= 0.01) K.wall(buf, ff, s0, -0.8, s1, 0, [], su, sv);
+          holes.forEach((h, k) => { const w = ws[k]; K.win(ff, h[0], h[1], h[2], h[3], { dep: 0.14, reveal: buf, frame: B[w.frame ?? 'frame'], fw: 0.06, cols: w.cols ?? 1, rows: (w.rows || []).map((t) => (t > 1 ? t : h[1] + (h[3] - h[1]) * t)), flatFrame: true, tint: [0.2, 0.25, 0.3], blinds: 0.35, sill: w.sillBuf ? { buf: B[w.sillBuf], h: 0.1, o: 0.06 } : undefined }); if (w.arch) archFill(buf, ff, h[0], h[2], h[3], su, sv); stats.windows++; });
+        }
         if (dIn.length) { cy0 = Math.max(...dIn.map((d) => d[3])) + 0.6; K.wall(buf, ff, s0, -0.8, s1, cy0, dIn.map((d) => d.slice(0, 4)), su, sv); for (const d of dIn) door(ff, d[0], d[1], d[2], d[3], d[4], buf); }
         const rows = floors.filter((y) => y > cy0 + 0.5);
         K.curtain(ff, s0, cy0, s1, cy1, { dep: 0, reveal: false, bay: b0.curtain.bay ?? 1.25, rows, mw: 0.07, md: 0.12, mbuf: B[b0.curtain.mull ?? 'white'], tint: b0.curtain.tint ?? [0.22, 0.29, 0.34], spandrel: undefined, blinds: 0.2 });
@@ -222,7 +231,7 @@ export function building(id, S) {
   };
   // podium storey(s): storefront bays (or punched), band on top, entrances
   const podium = (m, f, E) => {
-    const pod = m.pod, L = f.L, mk = pod.mat ?? m.mat, [su, sv] = uv(mk), buf = B[mk], pb = pod.bay ?? 4.5, n = Math.max(1, Math.round(L / pb)), bw = L / n, holes = [], gl = [], dh = [];
+    const pod = m.pod, store = typeof pod.store === 'function' ? pod.store(f) : pod.store, L = f.L, mk = pod.mat ?? m.mat, [su, sv] = uv(mk), buf = B[mk], pb = pod.bay ?? 4.5, n = Math.max(1, Math.round(L / pb)), bw = L / n, holes = [], gl = [], dh = [];
     for (const e of E) { const s = f.at(e.at[0], e.at[1]); e.used = true; dh.push([Math.max(0.3, s - e.w / 2), 0, Math.min(L - 0.3, s + e.w / 2), Math.min(e.h ?? 3.2, pod.h - 0.8), e]); }
     for (let i = 0; i < n; i++) {
       const s0 = i * bw + (pod.pier ?? 0.35), s1 = (i + 1) * bw - (pod.pier ?? 0.35);
@@ -233,7 +242,7 @@ export function building(id, S) {
         }
         continue;
       }
-      if (pod.store === false) { // punched windows on each podium storey
+      if (store === false) { // punched windows on each podium storey
         const ph2 = pod.fh ?? pod.h; for (let y = 0; y + 1.5 < pod.h; y += ph2) { const h = [s0 + 0.4, y + 0.9, s1 - 0.4, Math.min(y + ph2 - 0.5, pod.h - 0.5)]; holes.push(h); gl.push(h); }
       } else { const h = [s0, pod.sill ?? 0.25, s1, pod.h - (pod.head ?? 0.9)]; holes.push(h); gl.push(h); }
     }

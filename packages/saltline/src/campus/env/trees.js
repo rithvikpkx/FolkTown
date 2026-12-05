@@ -275,9 +275,14 @@ const SWAY = `
   uniform float uTime, uWind;
   varying vec3 vLP;`;
 
+// team world (night mode): one shared uniform scales the leaf emissive lift below, 1 by day (unchanged), low at night, so
+// canopies don't glow green under the moon. env/sky.js flips it with the day/night toggle (a uniform: no recompile).
+const TREE_DAY = { value: typeof location !== 'undefined' && new URLSearchParams(location.search).get('tod') === 'night' ? 0.08 : 1 };
+export function setTreeNight(on) { TREE_DAY.value = on ? 0.08 : 1; }
+
 function patch(m, leaf) {
   m.onBeforeCompile = (s) => {
-    s.uniforms.uTime = m.userData.uTime; s.uniforms.uWind = { value: 1 };
+    s.uniforms.uTime = m.userData.uTime; s.uniforms.uWind = { value: 1 }; s.uniforms.uTreeDay = TREE_DAY;
     s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>' + SWAY)
       .replace('#include <begin_vertex>', `#include <begin_vertex>
         vLP = position;
@@ -289,6 +294,7 @@ function patch(m, leaf) {
     if (leaf) {
       s.fragmentShader = s.fragmentShader.replace('#include <common>', `#include <common>
         varying vec3 vLP;
+        uniform float uTreeDay;
         float lh(vec3 p){ p = fract(p * 0.3183 + 0.1); p *= 17.0; return fract(p.x * p.y * p.z * (p.x + p.y + p.z)); }
         float lf(vec3 p){ vec3 i = floor(p), f = fract(p); f = f*f*(3.0-2.0*f);
           return mix(mix(mix(lh(i),lh(i+vec3(1,0,0)),f.x),mix(lh(i+vec3(0,1,0)),lh(i+vec3(1,1,0)),f.x),f.y),
@@ -302,7 +308,7 @@ function patch(m, leaf) {
           if (lm < 0.2 + 0.34 * pow(1.0 - fr, 1.4)) discard; }`))
         // the shaded side of a crown is never black: a little of the leaf colour as light scattered through the foliage
         .replace('#include <emissivemap_fragment>', `#include <emissivemap_fragment>
-        totalEmissiveRadiance += diffuseColor.rgb * ${leaf === 'card' ? '0.3' : leaf === 'cone' ? '0.06' : '0.16'};`);
+        totalEmissiveRadiance += diffuseColor.rgb * ${leaf === 'card' ? '0.3' : leaf === 'cone' ? '0.06' : '0.16'} * uTreeDay;`);
       // cone (spruce tiers): the same shaded-side lift as academic-core's conifers (liftMaterial gain 1.7, through 0.03)
       if (leaf === 'cone') s.fragmentShader = s.fragmentShader.replace('#include <aomap_fragment>',
         'reflectedLight.indirectDiffuse = reflectedLight.indirectDiffuse * 1.7 + diffuseColor.rgb * 0.03;\n#include <aomap_fragment>');

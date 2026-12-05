@@ -15,9 +15,10 @@
 // tools/alt-world/night-sky.py. hifi/index.js binds N (walk + shooter) to toggle and exposes window.__tod(name).
 import { Mesh, PMREMGenerator, Scene, SRGBColorSpace, TextureLoader, LinearFilter, Color, EquirectangularReflectionMapping, Vector3 } from 'three';
 import { Z0, T0 } from '../../game/common.js';
-import { lampsFor, setLamps, state as NIGHT } from '../hifi/night.js';
+import { lampsFor, setLamps } from '../hifi/night.js';
 import { setGlassNight } from '../hotspots/lib/glass.js';
 import { setCtxNight } from './ctx-material.js';
+import { setTreeNight } from './trees.js';
 
 const BASE = import.meta.env.BASE_URL + 'campus/env/sky/';
 const D = Math.PI / 180;
@@ -147,8 +148,8 @@ function applyLook(G) {
   R.exposure = P.exp * EXP_Q;
   G.todHaze = P.hazeK || 1; // hifi/index.js atmo(): x the far haze
   // lamps, parallax glass, context windows
-  setLamps(lampsFor(cur));
-  NIGHT.night = !!P.night;
+  setLamps(lampsFor(cur), !!P.night);
+  setTreeNight(!!P.night);
   setGlassNight(!!P.night);
   setCtxNight(!!P.night);
 }

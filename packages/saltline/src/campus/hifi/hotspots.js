@@ -32,6 +32,9 @@
 //  - `navOpen`: [[x, z, r] | [x0, z0, x1, z1, width]] -> carved walkable on the nav grid (doorways, lobbies).
 //  - walk mode floor: `floor(x, z)` (+ baseY) and every box top within a step of the feet, else terrain.heightAt(x, z).
 // URL: ?hot=a,b (only these), ?hot=0 (none), ?stubs=1 (also load the integrator's test stubs from src/campus/hifi/stubs/).
+//  - `covers`: [[x,z]...][] polygons that stand in for the solids in hotspotCovers (street/road furniture and carriageways stay
+//    off them, padded 0.8 m). For a module that splits one footprint solid into many (an enterable lobby): pass the old
+//    footprint so the roads.js lamp sequence and street furniture do not ripple (krach, round 9d).
 //  - `noGrass`: [[x,z]...][] world polygons where the module draws paving/decks over the terrain: the near-camera grass tufts
 //    stay off them (they also stay off every solid). Or flatten a plaza pad with G.terrain.flattenPoly(poly, y, blend,
 //    { paved: true }), which levels it and records it the same way.
@@ -287,6 +290,7 @@ function postProcess(G, name, h) {
     footprints: (h.footprints || []).filter((p) => Array.isArray(p) && p.length > 2).map((p) => ({ poly: p, bb: bbox2(p) })),
     group: h.group, solids, clear: (h.clear || []).map((p) => ({ poly: p, bb: bbox2(p) })), view: h.view,
     noGrass: (h.noGrass || []).filter((p) => Array.isArray(p) && p.length > 2),
+    covers: Array.isArray(h.covers) ? h.covers.filter((p) => Array.isArray(p) && p.length > 2).map((p) => ({ poly: p, bb: bbox2(p) })) : null,
     floor, centre: { x: c.x, z: c.z }, radius, top: gTop0 + lift.baseY, base: lift.baseY, stats: h.stats, update: h.update, farPack: h.farPack,
     terrainAware: aware, boxes, interiorBoxes, lights, navOpen,
   };
@@ -734,7 +738,7 @@ export function hotspotCovers(hot, pad = 0.8, { tight = false } = {}) {
   const CS = 32, grid = new Map();
   const add = (x0, z0, x1, z1, e) => { for (let i = Math.floor(x0 / CS); i <= Math.floor(x1 / CS); i++) for (let j = Math.floor(z0 / CS); j <= Math.floor(z1 / CS); j++) { const k = i * 8192 + j; (grid.get(k) || grid.set(k, []).get(k)).push(e); } };
   for (const l of hot.list) {
-    for (const s of l.solids) add(s.bb[0] - pad, s.bb[1] - pad, s.bb[2] + pad, s.bb[3] + pad, { b: s.bb, p: tight ? s.poly : null });
+    for (const s of l.covers || l.solids) add(s.bb[0] - pad, s.bb[1] - pad, s.bb[2] + pad, s.bb[3] + pad, { b: s.bb, p: tight ? s.poly : null });
     for (const c of l.clear) add(c.bb[0], c.bb[1], c.bb[2], c.bb[3], { c });
   }
   for (const c of hot.preClear || []) add(c.bb[0], c.bb[1], c.bb[2], c.bb[3], { c }); // deferred modules' static lod.clear

@@ -227,7 +227,7 @@ export async function build(G, zone) {
     for (let i = 0; i <= 5; i++) { const s = c0 + i * bw; sol(strip(F_CW, s - 0.2, s + 0.2, 0.25, -0.95), null, ROOF); }
     sol(strip(F_CW, c0, c1, -0.7, -0.95), null, 9.0);
     sol(L0, -0.3, FLR, IN); // terrazzo slab (the plinth would leave the floor at ground level)
-    for (const sd of [9.3, 14.7]) sol(strip(F_SW, sd - 2.2, sd + 2.2, 0, 2.65), -0.3, FLR, { noNav: true }); // entrance aprons, flush with the lobby floor
+    for (const sd of [9.3, 14.7]) sol(strip(F_SW, sd - 2.2, sd + 2.2, 0, 0.7), -0.3, FLR, { noNav: true }); // entrance thresholds, flush with the lobby floor (hotspotCovers uses `covers: [RING]`, so they move no street furniture)
     // stair: FL1 slabs, flight A treads (solid to the floor), landing, flight B treads (0.45 m deep), divider, glass balustrades
     for (const [a, b, o0] of [[c0, sA, -0.95], [sB, c1, -0.95], [sA, sB, -3.6]]) sol(strip(F_CW, a, b, o0, -7.5), 4.7, FL[1], IN);
     const steps = (a, b, ya, yb, o0, o1, n, deep) => { const ds = (b - a) / n, dr = (yb - ya) / n; for (let i = 0; i < n; i++) { const p = a + ds * i, t = ya + dr * (i + 1); sol(strip(F_CW, Math.min(p, p + ds), Math.max(p, p + ds), o0, o1), deep ? t - 0.45 : 0, t, IN); } };
@@ -301,7 +301,7 @@ export async function build(G, zone) {
   const lz = lazyInterior(plan, { baseY: FLR, origin: [0, 0], yaw: 0, materials: IM, name: 'krach-interior' },
     { anchor: [-625, -25], show: 40, see: 90, entrances: [[-633.1, -18.6, 1.4], [-627.7, -18.6, 1.4], [-642.5, -21.8, 1.4], [-615.3, -21.6, 2.5]] });
   const out = K.finishH({ solids: [...SOL, ...lz.solids], centre: C, trees, stats: {} });
-  Object.assign(out, { boxes: lz.boxes, interiorBoxes: lz.interiorBoxes, lights: lz.lights, navOpen: [...NAV, ...lz.navOpen], interior: lz.interior, footprints: [RING] });
+  Object.assign(out, { boxes: lz.boxes, interiorBoxes: lz.interiorBoxes, lights: lz.lights, navOpen: [...NAV, ...lz.navOpen], interior: lz.interior, footprints: [RING], covers: [RING], noGrass: [RING] }); // covers/noGrass: the world layers see the one footprint solid they saw before the lobby split it
   // team world: the site layer (krach-near spans > 160 m with the walks) and the props followed the module median (0.72 m above the
   // building's lifted pad), while the colliders, far LOD and lazy interior follow the building: keep them all on the building's lift
   const far = out.group.children.find((c) => c.name === 'krach-far');

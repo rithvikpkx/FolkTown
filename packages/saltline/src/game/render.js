@@ -1739,7 +1739,7 @@ ${ge}`,
         ee = (te.min.z + te.max.z) / 2,
         le = te.min.y + Math.min(2.4, (te.max.y - te.min.y) * 0.4);
       if (!W) {
-        let q = new Lc(128, { type: ro, generateMipmaps: !1 });
+        let q = new Lc(256, { type: ro, generateMipmaps: !1 }); // team world: 256 = the sky PMREM's size, so the same program keys
         ((W = { cubeRT: q, cam: new Dc(0.15, 300, q), pmrem: new Pa(i), out: null }), W.cam.layers.set(Ia));
       }
       (W.cam.position.set(oe, le, ee), W.cam.updateMatrixWorld(!0));
@@ -1779,13 +1779,17 @@ ${ge}`,
     function viewRigs() {
       return { traverse: (fn) => a.traverse(fn), traverseVisible() {} };
     }
-    async function Jlate(lr) {
+    // team world (interiors): Jlate(lr, box) re-captures at another interior box (Q.recaptureInteriorProbe, driven by the
+    // hifi loader when the nearest interior changes). A re-capture writes into the same PMREM target, so the texture every
+    // interior material already holds just changes content: no material update, no new program, no scene traversal.
+    async function Jlate(lr, box) {
       const G = n.level && n.level.interiorBoxes;
-      if (!G || !G.length) return;
-      const te = G[0],
+      if (!box && (!G || !G.length)) return;
+      const te = box || G[0],
+        T0w = performance.now(),
         nf = () => new Promise((q) => requestAnimationFrame(q));
       if (!W) {
-        let q = new Lc(128, { type: ro, generateMipmaps: !1 });
+        let q = new Lc(256, { type: ro, generateMipmaps: !1 }); // team world: 256 = the sky PMREM's size, so the same program keys
         ((W = { cubeRT: q, cam: new Dc(0.15, 300, q), pmrem: new Pa(i), out: null }), W.cam.layers.set(Ia));
       }
       const cc = W.cam;
@@ -1809,10 +1813,16 @@ ${ge}`,
       }
       await nf();
       let t = performance.now();
-      const old = W.out;
-      ((W.cubeRT.texture.needsPMREMUpdate = !0), (W.out = W.pmrem.fromCubemap(W.cubeRT.texture)), i.setRenderTarget(null));
+      const old = W.out,
+        reuse = !!(box && old && Q.interiorEnv === old.texture);
+      ((W.cubeRT.texture.needsPMREMUpdate = !0), (W.out = W.pmrem.fromCubemap(W.cubeRT.texture, reuse ? old : null)), i.setRenderTarget(null));
       const env = W.out.texture;
       worst = Math.max(worst, performance.now() - t);
+      if (reuse) {
+        lr.worst = Math.round(worst);
+        lr.ms = Math.round(performance.now() - T0w);
+        return;
+      }
       // programs for the interior env (material.envMap and scene.environment give the same program key). The view pass draws
       // the weapon rigs with it while the camera is inside, so only those are compiled: compile takes every object under the
       // scene it is given, whatever its layer, and the whole campus for the view camera's lights was ~100 programs that
@@ -1848,6 +1858,27 @@ ${ge}`,
       lr.probeLateWorst = Math.round(Math.max(worst, performance.now() - t));
       j && console.log(`[render] interior probe assigned to ${j} material(s) (deferred)`);
     }
+    // team world (interiors): amortised re-capture at `box` (one cube face per frame, then the PMREM in its own frame).
+    // Resolves with { worst, ms } (worst = the longest single-frame slice), or null when one is already running or there is
+    // no first capture yet. Q.interiorProbe = { n, busy, last, at } for tools.
+    Q.interiorProbe = { n: 0, busy: !1, last: null, at: null };
+    Q.recaptureInteriorProbe = async (box) => {
+      const P = Q.interiorProbe;
+      if (P.busy || !box || !box.min || !W || !W.out || Q.interiorEnv !== W.out.texture) return null;
+      P.busy = !0;
+      const st = {};
+      try {
+        await Jlate(st, box);
+        P.n++;
+        P.last = st;
+        P.at = [(box.min.x + box.max.x) / 2, (box.min.z + box.max.z) / 2].map(Math.round);
+      } catch (G) {
+        console.warn("[render] interior probe re-capture failed", G);
+      } finally {
+        P.busy = !1;
+      }
+      return st;
+    };
     ((Q.captureInteriorProbe = J), Q.resize(), window.addEventListener("resize", () => Q.resize()));
     try {
       let G = new L0({ color: 8421504 }),

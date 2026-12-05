@@ -100,6 +100,10 @@ const dot = (a, b) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2];
  *   name       group name
  *   dry        colliders + data only: no geometry or materials (the eager pass of a lazy interior, see lazyInterior)
  *   meshOnly   geometry only: colliders, interiorBoxes, navOpen and lights are dropped (the lazy pass)
+ *   probe      default true: the default palette materials (not glass / light, not `materials` overrides) carry
+ *              userData.interior = true, so render.js gives them the interior env probe (captured inside the interior
+ *              nearest the camera, re-captured when that changes: hifi/index.js) instead of the outdoor sky. Set
+ *              userData.interior = true on your own interior materials for the same; probe: false opts the kit out.
  */
 export function createInterior(o = {}) {
   const baseY = o.baseY ?? 0, origin = o.origin ?? [0, 0], yaw = o.yaw ?? 0;
@@ -119,7 +123,12 @@ export function createInterior(o = {}) {
   const dry = !!o.dry, meshOnly = !!o.meshOnly;
   const mat = (k) => {
     if (k && typeof k === 'object') return k;
-    if (!mats.has(k)) mats.set(k, o.materials?.[k] ?? (DEF[k] ? DEF[k]() : DEF.wall()));
+    if (!mats.has(k)) {
+      const own = o.materials?.[k];
+      const m = own ?? (DEF[k] ? DEF[k]() : DEF.wall());
+      if (!own && o.probe !== false && k !== 'glass' && k !== 'light') m.userData.interior = true;
+      mats.set(k, m);
+    }
     return mats.get(k);
   };
   /** merged-geometry bucket for a material key or Material (colored: per-vertex colours) */

@@ -248,7 +248,13 @@ export async function buildHifi(G, zone, { walk = false } = {}) {
     if (G.campusProbes) assignProbes([l.group], G.campusProbes.map((p) => p.texture));
   };
   // lazy interiors (hotspots.js header): env probes for the late meshes (lamp/glass patching + compile are the loader's)
-  const onInterior = (l, group) => { if (G.campusProbes) assignProbes([group], G.campusProbes.map((p) => p.texture)); };
+  // Materials flagged userData.interior (interior-kit's palette) take render.js' interior env probe instead (before the
+  // loader's compile: the 256 px probe has the sky env's program key, so no new programs either way).
+  const onInterior = (l, group) => {
+    if (G.campusProbes) assignProbes([group], G.campusProbes.map((p) => p.texture));
+    const env = G.render && G.render.interiorEnv;
+    if (env) group.traverse((o) => { if (!o.isMesh) return; for (const m of Array.isArray(o.material) ? o.material : [o.material]) if (m && m.userData && m.userData.interior === true && 'envMap' in m && m.envMap !== env) { m.envMap = env; m.needsUpdate = true; } });
+  };
   installHotspots(G, root, hot, { hide: HIDE, onLate, onInterior, seen: camSeen });
 
   // nav: everything solid + water
@@ -359,7 +365,18 @@ export async function buildHifi(G, zone, { walk = false } = {}) {
     const ib = level.interiorBoxes;
     ib.length = 0;
     for (let i = 0; i < 4; i++) if (pickB[i]) ib.push(pickB[i]);
+    // interior env probe (render.js): re-captured, amortised over ~7 frames, when the camera is inside a box of another
+    // module than the last capture, or of the same module but 20 m or more from it (big buildings); at most every 1.5 s
+    const R = G.render, b0 = pickB[0];
+    if (b0 && pickD[0] < 0 && R && R.recaptureInteriorProbe && R.interiorEnv && !R.interiorProbe.busy && performance.now() - probeT > 1500) {
+      const cx = (b0.min.x + b0.max.x) / 2, cz = (b0.min.z + b0.max.z) / 2;
+      if (b0.key !== probeKey || (b0 !== probeBox && Math.hypot(cx - probeAt[0], cz - probeAt[1]) >= 20)) {
+        probeT = performance.now(); probeKey = b0.key; probeBox = b0; probeAt = [cx, cz];
+        R.recaptureInteriorProbe(b0);
+      }
+    }
   };
+  let probeT = 0, probeKey = null, probeBox = null, probeAt = [Infinity, Infinity];
   const level = {
     root, campus: data, terrain, hifi: { hot, nav, arena, viewpoints: vp, street, roads, far: farL, massing: massRoot, ms, warm, probes, terrain, collisionFixes: cfix, night: { lamps: lampStats, glass: ngStats } },
     playerStart: { pos: new Vector3(start.x, terrain.heightAt(start.x, start.z), start.z), yaw: start.yaw },

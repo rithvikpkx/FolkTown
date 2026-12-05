@@ -77,6 +77,20 @@ function concTex(base = '#c9c5bc', joint = '#a9a59c', seed = 3, cell = 128) {
   for (let p = 0; p <= 256; p += cell) { g.beginPath(); g.moveTo(p, 0); g.lineTo(p, 256); g.stroke(); g.beginPath(); g.moveTo(0, p); g.lineTo(256, p); g.stroke(); }
   return ctex(c);
 }
+// R9: plain broom-finished concrete walk (entrance-court-spring): warm, faint broom streaks across the walk, one tooled control
+// joint per tile (the walk caps map 2 m per tile), no square paver grid
+function broomTex(base = '#cfc6b6', seed = 5) {
+  if (!hasDOM) return null;
+  const c = cv(256, 256), g = c.getContext('2d');
+  g.fillStyle = base; g.fillRect(0, 0, 256, 256);
+  let s = seed; const r = () => ((s = (Math.imul(s, 1664525) + 1013904223) >>> 0) / 4294967296);
+  for (let i = 0; i < 9; i++) { g.fillStyle = `rgba(${r() < 0.5 ? '120,110,96' : '240,234,222'},${0.03 + r() * 0.04})`; g.beginPath(); g.ellipse(r() * 256, r() * 256, 30 + r() * 60, 20 + r() * 50, r() * 3, 0, 6.28); g.fill(); }
+  for (let i = 0; i < 900; i++) { const k = r(); g.fillStyle = `rgba(${k < 0.5 ? '90,82,72' : '250,246,236'},${0.05 + r() * 0.08})`; g.fillRect(r() * 256, r() * 256, 1, 4 + r() * 22); } // broom streaks (along v)
+  for (let i = 0; i < 1400; i++) { g.fillStyle = `rgba(${r() < 0.5 ? '80,74,66' : '250,248,240'},${0.04 + r() * 0.05})`; g.fillRect(r() * 256, r() * 256, 1 + r() * 2, 1 + r() * 2); }
+  g.fillStyle = 'rgba(96,88,78,0.55)'; g.fillRect(0, 0, 2, 256); // control joint across the walk
+  g.fillStyle = 'rgba(236,230,218,0.35)'; g.fillRect(2, 0, 3, 256); g.fillRect(251, 0, 5, 256); // tooled margins
+  return ctex(c);
+}
 function ivyTex() {
   if (!hasDOM) return null;
   const c = cv(256, 256), g = c.getContext('2d');
@@ -95,13 +109,15 @@ function mats() {
   // shared academic-core brick, tinted to Knoy's red-brown mottled brick. R5 (coordinator: near-black at noon, the photo is a warm
   // mid red-brown): albedo lifted ~35% and warmed (was 0x857a8a), and the shaded faces' indirect light raised so the east
   // entrance block (in shade at noon) reads as the same brick as the rest rather than a dark slab
-  const brick = liftMaterial(rep(pbr('hifi/academic-core/brick', { color: 0xdcb6a6, ns: 0.9 }), 1 / 1.4), { gain: 2.0, through: 0 }); // R6: lighter and warmer again (sbs-tower photo: orange-red)
+  // R9: the shared brick texture itself is a saturated orange (mean 147,86,69), so the tint now leans green/blue to pull it back to
+  // Knoy's darker brown-red with visible grey mortar (photo samples ~100,85,79); gain raised to hold the R8 lightness
+  const brick = liftMaterial(rep(pbr('hifi/academic-core/brick', { color: 0xd9f6ff, ns: 0.9 }), 1 / 1.4), { gain: 2.35, through: 0.02 });
   const Std = brick.constructor;
   const tx = (map, o = {}) => new Std({ map, roughness: o.r ?? 0.92, side: DoubleSide, ...(o.extra || {}) });
   return {
     brick,
     coping: flat(0x877c74, { roughness: 0.85 }),
-    cap: flat(0x8e6a5e, { roughness: 0.9 }),            // brick-coloured parapet caps (photo: no light edge on the flat roofs)
+    cap: flat(0x7e6660, { roughness: 0.9 }),            // brick-coloured parapet caps (photo: no light edge on the flat roofs)
     roof: flat(0xd6d5ce, { roughness: 0.9 }),
     glass: parallaxGlass({ color: 0x6f8296, room: [3.0, 3.2, 6.0], lit: 0.08, blinds: 0.5, fresnel: 2.2, seed: 71, name: 'kn_glass' }),
     gglass: parallaxGlass({ color: 0x2c3540, room: [3.0, 3.4, 8.0], lit: 0.55, strength: 1.1, blinds: 0.0, fresnel: 1.3, seed: 72, name: 'kn_door' }),
@@ -109,12 +125,12 @@ function mats() {
     letters: flat(0xd6d8da, { roughness: 0.3, metalness: 0.7 }),
     soffit: flat(0xd9d4c8, { roughness: 0.85 }),
     conc: hasDOM ? tx(concTex('#c8c3b8', '#aaa598', 5, 256)) : flat(0xc8c3b8),
-    walk: hasDOM ? tx(concTex('#cdc9c0', '#9f9b92', 7, 128)) : flat(0xcdc9c0),
+    walk: hasDOM ? tx(broomTex('#f5c896', 7)) : flat(0xcfc6b6),
     ivy: hasDOM ? tx(ivyTex(), { r: 0.95, extra: { polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -1 } }) : flat(0x2e4a24),
     ivyM: flat(0x233a20, { roughness: 0.96 }),
     shrub: flat(0x243c20, { roughness: 0.96 }),          // R6: dark yew/boxwood green (were lime-leaning at noon)
     shrub2: flat(0x1f331c, { roughness: 0.96 }),
-    jmaple: flat(0x6e1f22, { roughness: 0.9 }),
+    jmaple: flat(0x8a2026, { roughness: 0.9 }),
     flowers: flat(0xb4475a, { roughness: 0.9 }),
     bark: flat(0x6a5a4c, { roughness: 0.95 }),
     iron: flat(0x1b1c1e, { roughness: 0.5, metalness: 0.6 }),
@@ -123,8 +139,8 @@ function mats() {
     light: flat(0xfff5dc, { extra: { emissive: 0xffecc4, emissiveIntensity: 1.6 } }),
     pole: flat(0xd0d2d4, { roughness: 0.35, metalness: 0.7 }),
     sign: hasDOM ? tx(signTex(), { r: 0.85 }) : flat(0xd8d0bc),
-    farB: hasDOM ? tx(bayTexture({ wall: '#8e5e50', win: '#2a3440', frame: '#3b3026', wx: [0, 1], wy: [0.37, 0.68] }), { r: 0.9 }) : flat(0x76402f),
-    farP: hasDOM ? tx(bayTexture({ wall: '#8e5e50', win: null }), { r: 0.9 }) : flat(0x9a5a48),
+    farB: hasDOM ? tx(bayTexture({ wall: '#7c625a', win: '#2a3440', frame: '#3b3026', wx: [0, 1], wy: [0.37, 0.68] }), { r: 0.9 }) : flat(0x76402f),
+    farP: hasDOM ? tx(bayTexture({ wall: '#7c625a', win: null }), { r: 0.9 }) : flat(0x9a5a48),
   };
 }
 
@@ -354,7 +370,7 @@ function rampPlanter(K, x0, z0, x1, z1, hA, hB, railZ = null) {
     for (let x = x0 + 0.4; x <= x1 - 0.2; x += 1.6) K.box('iron', x - r, h(x) + 0.1, railZ - r, x + r, h(x) + 0.95, railZ + r);
     for (const [dy0, dz0, dy1, dz1] of [[r, -r, r, r], [-r, r, -r, -r], [r, r, -r, r], [-r, -r, r, -r]]) I.q([xa, ya + dy0, railZ + dz0], [xb, yb + dy0, railZ + dz0], [xb, yb + dy1, railZ + dz1], [xa, ya + dy1, railZ + dz1], 1, 1);
   }
-  for (let x = x0 + 0.9, k = 0; x < x1 - 0.5; x += 1.3, k++) shrubCluster(K, 'ivyM', x, (z0 + z1) / 2 + ((k % 3) - 1) * 0.8, h(x) - 0.1, 0.55, 0.32, x + z0);
+  for (let x = x0 + 0.9, k = 0; x < x1 - 0.5; x += 1.3, k++) shrubCluster(K, 'ivyM', x, (z0 + z1) / 2 + ((k % 3) - 1) * 0.8, h(x) - 0.1, 0.7, 0.15, x + z0); // R9: flat ivy mats, not round shrubs
 }
 // R8: low curved court wall (entrance-court-spring, right of the walk): brick, concrete cap, black pipe rail on top; it leaves the
 // south planter's door end and bends away along the lawn. Quadratic curve sampled into straight runs (also the collider runs).
@@ -409,8 +425,9 @@ function site(K) {
   // court paving under the band + forecourt, the long walk to the east
   K.cap('walk', rect(BX0 + 0.02, EP[4][1], 263.0, EP[0][1]), B0, 0.5);
   K.cap('walk', rect(263.0, -51.2, 280.0, -47.6), B0, 0.5);
-  K.cap('ivy', rect(263.0, -57.5, 275.5, -51.2), 0.02, 0.6);
-  K.cap('ivy', rect(263.0, -47.6, 275.5, -43.0), 0.02, 0.6);
+  // R9: dense ivy groundcover both sides of the walk out to the lamps (photo: ivy beds, no lawn)
+  K.cap('ivy', rect(263.0, -60.0, 278.6, -51.2), 0.02, 0.6);
+  K.cap('ivy', rect(263.0, -47.6, 278.6, -41.0), 0.02, 0.6);
   // raised planters lining the walk (photo entrance-court-spring): R7 one ramped planter per side, highest at the door, sloping down
   // eastwards with the walk (were stepped boxes); collider footprints and heights unchanged
   rampPlanter(K, 263.2, -54.6, 274.2, -51.25, 0.95, 0.5, -51.45);
@@ -420,8 +437,8 @@ function site(K) {
   K.box('conc', 261.0, 0, -54.2, 262.6, 0.48, -53.0, { skip: ['bottom'] }); K.box('conc', 261.0, 0, -45.7, 262.6, 0.48, -44.5, { skip: ['bottom'] });
   for (const z of [-52.3, -46.4]) { K.cyl('conc', 260.4, z, 0.55, 0, 0.55, 12, { r1: 0.62 }); shrubCluster(K, 'flowers', 260.4, z, 0.5, 0.42, 0.3, z); }
   // Japanese maples, foundation shrubs along the storefront ends
-  jmaple(K, 262.0, -55.6, 1.3, 2.1, 3); jmaple(K, 261.6, -43.2, 1.25, 2.0, 5); jmaple(K, 272.4, -56.4, 1.1, 1.8, 7);
-  for (const [x, z, r] of [[259.6, -56.6, 0.7], [259.6, -42.4, 0.7], [264.0, -42.6, 0.8], [276.0, -45.0, 0.8]]) shrubCluster(K, 'shrub', x, z, 0.02, r, r * 1.2, x + z);
+  jmaple(K, 262.0, -55.6, 1.3, 2.1, 3); jmaple(K, 261.6, -43.2, 1.25, 2.0, 5); jmaple(K, 272.4, -56.4, 1.1, 1.8, 7); jmaple(K, 265.6, -43.0, 1.0, 1.6, 9);
+  for (const [x, z, r] of [[259.6, -56.6, 0.7], [259.6, -42.4, 0.7]]) shrubCluster(K, 'shrub', x, z, 0.02, r, r * 1.2, x + z); // R9: round shrubs in the court beds dropped (ivy)
   // ivy foundation beds along the chamfer/east face, and the south face
   K.cap('ivy', rect(266.3, -35.3, 270.4, T2.z0 - 0.2), 0.02, 0.6);
   K.cap('ivy', [[265.9, -35.5], [258.6, -43.6], [259.7, -44.7], [267.0, -36.6]], 0.021, 0.6);
@@ -531,7 +548,15 @@ export async function build(G = {}, zone) {
   const firSolidPts = treePts.filter((t) => t[2] === 'spruce').map(([x, z, , s]) => ({ x, z, y: 0, h: 13.5 * s, r: 2.7 * s })); // collider sizes as R6
   const firPts = treePts.filter((t) => t[2] === 'spruce').map(([x, z, , s], i) => {
     const j = (k) => { const v = Math.sin((x * 12.9898 + z * 78.233 + k * 37.719) * 0.5) * 43758.5453; return v - Math.floor(v); };
-    return { x, z, y: 0, h: 13.5 * s * (0.82 + j(1) * 0.32), r: 2.3 * s * (0.9 + j(2) * 0.2), lean: 0.015 + j(3) * 0.045, seed: i * 5.17 + 3 };
+    return { x, z, y: 0, h: 13.5 * s * (0.82 + j(1) * 0.32) * (i === 2 || i === 4 ? 1.12 : 1), r: 2.3 * s * (0.9 + j(2) * 0.2), lean: 0.015 + j(3) * 0.045, seed: i * 5.17 + 3 }; // R9: two reach the 3rd ribbon band
+  });
+  // R9: a second, staggered row behind / between the east-face spruces so the group reads as a dense overlapping cluster
+  // (tower-ribbon-windows-autumn), not an even row; their trunk colliders are appended last
+  const firPts2Raw = [[272.6, -24.4, 0.8], [273.2, -28.6, 0.9], [272.8, -32.2, 0.78], [272.0, -36.0, 0.72], [271.4, -20.8, 0.7]];
+  const firSolidPts2 = firPts2Raw.map(([x, z, s]) => ({ x, z, y: 0, h: 13.5 * s, r: 2.7 * s }));
+  const firPts2 = firPts2Raw.map(([x, z, s], i) => {
+    const j = (k) => { const v = Math.sin((x * 12.9898 + z * 78.233 + k * 37.719) * 0.5) * 43758.5453; return v - Math.floor(v); };
+    return { x, z, y: 0, h: 13.5 * s * (0.85 + j(1) * 0.3), r: 2.3 * s * (0.9 + j(2) * 0.2), lean: 0.015 + j(3) * 0.045, seed: i * 7.31 + 41 };
   });
   const trees = buildWalkTrees({
     trees: walkPts,
@@ -540,7 +565,7 @@ export async function build(G = {}, zone) {
   // court trees seen against the sun read near-black on their shaded side; trunks lifted from black sticks to grey-brown
   liftLeaves(trees, { gain: 1.6, through: 0.02, wood: { gain: 1.8, tint: 1.6 } });
   group.add(trees);
-  const firs = conifers(firPts);
+  const firs = conifers([...firPts, ...firPts2], { dark: 0x13241c, light: 0x34544a }); // R9: darker blue-green
   group.add(firs); // ~170 tris each, 2 draws, kept at all distances (the far LOD has no trees of its own)
   const pump = new Mesh(new BoxGeometry(0.01, 0.01, 0.01), new MeshBasicMaterial({ colorWrite: false, depthWrite: false }));
   pump.frustumCulled = false; pump.position.set(C[0], 0, C[1]);
@@ -554,9 +579,9 @@ export async function build(G = {}, zone) {
     replaces: ['way/117146487'],
     footprints: [FP],
     clear: [offsetRing(FP, 2.0), rect(258.5, -57.5, 280.5, -42.5)],
-    noGrass: [rect(BX0 - 0.2, EP[4][1], 263.2, EP[0][1]), rect(262.8, -51.4, 280.4, -47.4)], // court walk: keep the grass tufts off the paving
+    noGrass: [rect(BX0 - 0.2, EP[4][1], 263.2, EP[0][1]), rect(262.8, -51.4, 280.4, -47.4), rect(262.8, -60.2, 278.8, -51.2), rect(262.8, -47.6, 278.8, -40.8)], // court walk + R9 ivy beds: keep the grass tufts off
     group,
-    solids: [...solids(), ...walkTreeSolids(walkPts), ...coniferSolids(firSolidPts), ...courtWallSolids()], // trunk colliders appended (R6; R7 keeps the R6 trunk sizes); R8 court wall runs appended
+    solids: [...solids(), ...walkTreeSolids(walkPts), ...coniferSolids(firSolidPts), ...courtWallSolids(), ...coniferSolids(firSolidPts2)], // trunk colliders appended (R6; R7 keeps the R6 trunk sizes); R8 court wall runs appended; R9 second-row fir trunks appended
     view: { x: vx, z: vz, yaw: Math.atan2(-(258.7 - vx), -(DZ - vz)) },
     stats,
     update() {},

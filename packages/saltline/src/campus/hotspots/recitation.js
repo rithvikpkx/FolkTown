@@ -128,8 +128,8 @@ export async function build(G, zone) {
     // the photos show a mid red-brown brick; without the lift the shaded faces read near-black brown
     brick: liftMaterial(rep(pbr('hifi/academic-core/brick', { ns: 0.9, color: 0xa8b4bc }), 1 / 1.4), { gain: 1.7, through: 0 }),
     // the photos show a warm cream Bedford limestone; unlifted the porch read grey-green
-    limeP: liftMaterial(std({ map: limePT, roughness: 0.85, color: 0xfaeedb }), { gain: 1.45, through: 0 }),
-    frz: liftMaterial(std({ map: frzT, roughness: 0.85, color: 0xfff6e8 }), { gain: 1.3, through: 0 }),
+    limeP: liftMaterial(std({ map: limePT, roughness: 0.85, color: 0xffe4d0 }), { gain: 1.3, through: 0.22 }), // R9: less sky gain, more neutral fill: warm cream (#d9d2c0) not green-grey
+    frz: liftMaterial(std({ map: frzT, roughness: 0.85, color: 0xffeadc }), { gain: 1.25, through: 0.2 }),
     insc: std({ map: inscTexture(), roughness: 0.85 }),
     sign: std({ map: signTexture(), roughness: 0.45, metalness: 0.1 }),
     decal: std({ map: decalTexture(), roughness: 0.4, ...POFF }),
@@ -137,7 +137,7 @@ export async function build(G, zone) {
     sash: liftMaterial(flat(0xe6e2d6, { roughness: 0.55 }), { gain: 1.5, through: 0 }), // light painted muntins
     glassD: glassMat({ color: 0x1b2026, roughness: 0.1, metalness: 0.6 }),
     // door and transom glass: the windows' sky-reflecting tint, no blinds (east-porch-closeup)
-    glassDoor: parallaxGlass({ color: 0x7d8a92, room: [2.4, 3.4, 6.0], lit: 0.25, blinds: 0, fresnel: 1.4, seed: 73, name: 'rc_doorglass' }),
+    glassDoor: parallaxGlass({ color: 0x56616a, room: [2.4, 3.4, 6.0], lit: 0.05, blinds: 0, fresnel: 1.6, seed: 73, name: 'rc_doorglass' }), // R9: darker, barely lit inside
     frame: liftMaterial(flat(0x948e74, { roughness: 0.6, metalness: 0.1 }), { gain: 1.5, through: 0 }), // lighter olive-bronze outer frame
     frameD: flat(0x9a8660, { roughness: 0.55, metalness: 0.2 }),
     louvre: flat(0x8c8c88, { roughness: 0.7 }),
@@ -200,7 +200,7 @@ export async function build(G, zone) {
           fc.O.push(Math.abs(b) > 12 ? { c: b, w: 2.0, v0: 6.55, v1: F2[1] } : { c: b, w: 2.0, v0: F2[0], v1: F2[1] });
           if (Math.abs(b) < 8) fc.O.push({ c: b, w: 2.0, v0: GF[0], v1: GF[1] });
           else if (Math.abs(b) < 11) fc.O.push({ c: Math.sign(b) * 9.52, w: 1.1, v0: GF[0], v1: GF[1] });
-          else fc.O.push({ c: b, w: 2.0, v0: 0.39, v1: 3.66, kind: 'door' });
+          else fc.O.push({ c: b, w: 2.55, v0: 0.39, v1: 3.66, kind: 'door' }); // R9: doors + transom nearly fill the bay between the antae (east-porch-closeup)
         }
         for (let i = 0; i + 1 < BAYS.length; i++) fc.corb.push((BAYS[i] + BAYS[i + 1]) / 2);
         fc.corb.push(-ZP + 0.3, ZP - 0.3);
@@ -229,7 +229,7 @@ export async function build(G, zone) {
         const dt = o.v0 + 2.29, lo = 0.3, hi = dt - o.v0 - 0.12, row = (hi - lo) / 4;
         // bronze double door, 2 x 4 lites per leaf, under a transom bar and one tall glazed transom (east-porch-closeup):
         // thin muntins from the wall op, stiles / rails / transom bar drawn heavier in front (doorBars below)
-        ops.push({ u0: u - hw, u1: u + hw, v0: o.v0, v1: o.v1, depth: 0.32, glass: 'glassDoor', frame: 'frameD', fw: 0.03, mull: [0.25, 0.5, 0.75],
+        ops.push({ u0: u - hw, u1: u + hw, v0: o.v0, v1: o.v1, depth: 0.32, glass: 'glassDoor', frame: 'frameD', fw: 0.03, mull: [0.5], // R9: one centre bar through the transom (one big sheet per side); leaf muntins drawn below the transom bar
           tran: [lo, lo + row, lo + 2 * row, lo + 3 * row, hi, dt - o.v0 + 0.08].map((v) => v / H), recessMat: 'limeP', noSillFace: true, overlay: [{ mat: 'frameD', v0: o.v0, v1: o.v0 + 0.32, d: 0.02 }] });
         gaps.push([o.c - hw - 0.02, o.c + hw + 0.02]);
         doorBars.push({ u0: u - hw, u1: u + hw, v0: o.v0, v1: o.v1, dt });
@@ -264,6 +264,7 @@ export async function build(G, zone) {
       for (const [a, b] of [[s.u0 + of, um], [um, s.u1 - of]]) { bar(a, s.v0, a + st, s.dt); bar(b - st, s.v0, b, s.dt); } // leaf stiles
       bar(s.u0 + of, s.v0, s.u1 - of, s.v0 + 0.3); bar(s.u0 + of, s.dt - 0.12, s.u1 - of, s.dt); // bottom and top rails
       bar(s.u0 + of, s.dt, s.u1 - of, s.dt + 0.16); // transom bar
+      for (const lu of [(s.u0 + of + um) / 2, (um + s.u1 - of) / 2]) bar(lu - 0.0175, s.v0 + 0.3, lu + 0.0175, s.dt - 0.12); // R9: leaf-centre muntins (2 lites wide per leaf) below the transom only
       { // brushed-metal vertical pull handles on the meeting stiles, standing 6 cm proud
         const M = K.b('pull'), pv0 = s.v0 + 0.85, pv1 = s.v0 + 1.85, df = -0.215, w = 0.04; // d is along the outward normal: the leaves sit at -0.275, so the pulls stand out at -0.215
         for (const pu of [um - st / 2 - w / 2, um + st / 2 - w / 2]) {
@@ -350,7 +351,8 @@ export async function build(G, zone) {
     const { PD, PHW, CD, CZ, D, yc, a1, f1 } = o;
     // stoop + door landing
     bx('limeP', 0, PD + 0.45, -0.3, 0.2, zc - PHW - 0.12, zc + PHW + 0.12);
-    if (o.land) bx('limeP', 0, 1.25, 0.2, o.land, zc - 1.25, zc + 1.25, { skip: ['bottom'] });
+    const lw = Math.max(1.25, o.dw / 2 + 0.06); if (o.land) bx('limeP', 0, 1.25, 0.2, o.land, zc - lw, zc + lw, { skip: ['bottom'] });
+    if (o.land) bx('limeP', -0.36, 0, 0.2, o.land, zc - o.dw / 2, zc + o.dw / 2, { skip: ['bottom'] }); // R9: threshold slab in the door recess (ground showed through)
     // side piers / antae against the wall
     for (const sg of [-1, 1]) {
       bx('limeP', 0, 0.3, 0.2, yc, zc + sg * 1.25, zc + sg * (PHW - 0.05));
@@ -358,8 +360,8 @@ export async function build(G, zone) {
     }
     // door surround
     const dw = o.dw / 2, dv = o.dv;
-    for (const sg of [-1, 1]) bx('limeP', 0, 0.07, o.land || 0.2, dv, zc + sg * dw, zc + sg * 1.27);
-    bx('limeP', 0, 0.09, dv, dv + 0.32, zc - 1.27, zc + 1.27);
+    const sw = Math.max(1.27, dw + 0.08); for (const sg of [-1, 1]) bx('limeP', 0, 0.07, o.land || 0.2, dv, zc + sg * dw, zc + sg * sw);
+    bx('limeP', 0, 0.09, dv, dv + 0.32, zc - sw, zc + sw);
     bx('limeP', 0, 0.03, dv + 0.32, yc, zc - 1.27, zc + 1.27);
     // columns on square plinths, Ionic volutes for the east porches
     for (const sg of [-1, 1]) {
@@ -402,7 +404,7 @@ export async function build(G, zone) {
     return { x0: Math.min(X(0), X(PD + 0.45)), x1: Math.max(X(0), X(PD + 0.45)), z0: zc - PHW - 0.12, z1: zc + PHW + 0.12, land: o.land ? [Math.min(X(0), X(1.25)), zc - 1.25, Math.max(X(0), X(1.25)), zc + 1.25, o.land] : null };
   };
   const PORCHES = [];
-  for (const zc of EP) PORCHES.push(porch(1, XC, zc, { PD: 2.0, PHW: 2.15, CD: 1.62, CZ: 1.565, D: 0.56, yc: 4.24, a1: 4.5, f1: 4.95, ct: 5.25, land: 0.39, dw: 2.0, dv: 3.66, pediment: true, ionic: true }));
+  for (const zc of EP) PORCHES.push(porch(1, XC, zc, { PD: 2.0, PHW: 2.15, CD: 1.62, CZ: 1.565, D: 0.56, yc: 4.24, a1: 4.5, f1: 4.95, ct: 5.25, land: 0.39, dw: 2.55, dv: 3.66, pediment: true, ionic: true }));
   PORCHES.push(porch(-1, XWC, WPZ, { PD: 1.9, PHW: 2.1, CD: 1.5, CZ: 1.5, D: 0.5, yc: 3.85, a1: 4.1, f1: 4.55, ct: BELT1, land: 0, dw: 1.8, dv: 3.3, balcony: true }));
   // HELEN B. SCHLEMAN HALL panel on the south porch's outer pier (se-corner-east-facade-2023)
   { const x = XC + 0.305, z0 = EP[1] + 1.3, z1 = EP[1] + 1.95, B = K.b('sign');

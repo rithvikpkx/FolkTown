@@ -86,12 +86,12 @@ const tex = (c, rx = 1, ry = 1) => { const t = new CanvasTexture(c); t.wrapS = t
 function rng(s) { return () => (s = (s * 16807) % 2147483647) / 2147483647; }
 function ashlarTex() { // 2.4 x 1.2 m of buff Indiana limestone ashlar, 0.4 m courses
   const r = rng(5), c = cv(512, 256), g = c.getContext('2d'); g.fillStyle = '#9d9585'; g.fillRect(0, 0, 512, 256);
-  for (let k = 0; k < 3; k++) { let x = k % 2 ? -60 : 0; while (x < 512) { const w = 110 + r() * 90, v = 0.9 + r() * 0.16; g.fillStyle = `rgb(${200 * v | 0},${190 * v | 0},${168 * v | 0})`; g.fillRect(x + 2, k * 85.3 + 2, w - 3, 81); for (let i = 0; i < 40; i++) { g.fillStyle = r() < 0.5 ? 'rgba(120,105,85,.08)' : 'rgba(255,250,235,.08)'; g.fillRect(x + r() * w, k * 85.3 + r() * 80, 2 + r() * 10, 1 + r() * 3); } x += w; } }
+  for (let k = 0; k < 3; k++) { let x = k % 2 ? -60 : 0; while (x < 512) { const w = 110 + r() * 90, v = 0.9 + r() * 0.16; g.fillStyle = `rgb(${214 * v | 0},${190 * v | 0},${156 * v | 0})`; g.fillRect(x + 2, k * 85.3 + 2, w - 3, 81); for (let i = 0; i < 40; i++) { g.fillStyle = r() < 0.5 ? 'rgba(120,105,85,.08)' : 'rgba(255,250,235,.08)'; g.fillRect(x + r() * w, k * 85.3 + r() * 80, 2 + r() * 10, 1 + r() * 3); } x += w; } }
   return tex(c, 1 / 2.4, 1 / 1.2);
 }
 function quarryTex() { // 1.2 m: four 0.3 m red quarry tiles round a buff square, the hall floor
   const r = rng(9), c = cv(256, 256), g = c.getContext('2d'); g.fillStyle = '#5b4a3c'; g.fillRect(0, 0, 256, 256);
-  for (let i = 0; i < 4; i++) for (let j = 0; j < 4; j++) { const v = 0.85 + r() * 0.25, buff = (i + j) % 4 === 0; g.fillStyle = buff ? `rgb(${190 * v | 0},${160 * v | 0},${118 * v | 0})` : `rgb(${150 * v | 0},${68 * v | 0},${48 * v | 0})`; g.fillRect(i * 64 + 2, j * 64 + 2, 60, 60); }
+  for (let i = 0; i < 4; i++) for (let j = 0; j < 4; j++) { const v = 0.85 + r() * 0.25, buff = (i + j) % 4 === 0; g.fillStyle = buff ? `rgb(${196 * v | 0},${172 * v | 0},${134 * v | 0})` : `rgb(${128 * v | 0},${92 * v | 0},${74 * v | 0})`; g.fillRect(i * 64 + 2, j * 64 + 2, 60, 60); }
   return tex(c, 1 / 1.2, 1 / 1.2);
 }
 function terrazzoTex() { const r = rng(3), c = cv(256, 256), g = c.getContext('2d'); g.fillStyle = '#c9c5bc'; g.fillRect(0, 0, 256, 256); for (let i = 0; i < 2200; i++) { const v = r(); g.fillStyle = v < 0.3 ? 'rgba(70,70,70,.55)' : v < 0.55 ? 'rgba(150,120,90,.5)' : v < 0.8 ? 'rgba(240,240,236,.7)' : 'rgba(110,125,135,.5)'; g.fillRect(r() * 256, r() * 256, 1 + r() * 3, 1 + r() * 3); } g.fillStyle = 'rgba(80,80,80,.5)'; g.fillRect(0, 0, 256, 2); g.fillRect(0, 0, 2, 256); return tex(c, 1 / 2, 1 / 2); }
@@ -115,14 +115,14 @@ function oakTex() { // 1.2 x 1.2 m raised oak panels
   for (const [x, y] of [[16, 16], [136, 16], [16, 136], [136, 136]]) { g.fillStyle = 'rgba(0,0,0,.35)'; g.fillRect(x, y, 104, 104); g.fillStyle = 'rgba(120,80,45,.45)'; g.fillRect(x + 6, y + 6, 92, 92); g.fillStyle = 'rgba(255,220,170,.08)'; g.fillRect(x + 6, y + 6, 92, 3); }
   return tex(c, 1 / 1.2, 1 / 1.2);
 }
-function cofferTex() { // 2.25 m: coffered ceiling panel, deep red with gold rosette and a blue border
-  const c = cv(256, 256), g = c.getContext('2d'); g.fillStyle = '#2b3a5a'; g.fillRect(0, 0, 256, 256); g.fillStyle = '#c8a24a'; g.fillRect(14, 14, 228, 228); g.fillStyle = '#6b1f1f'; g.fillRect(22, 22, 212, 212);
-  g.fillStyle = '#d6b25a'; for (let k = 0; k < 8; k++) { g.save(); g.translate(128, 128); g.rotate(k * Math.PI / 4); g.beginPath(); g.ellipse(0, -26, 9, 26, 0, 0, 7); g.fill(); g.restore(); } g.fillStyle = '#2b3a5a'; g.beginPath(); g.arc(128, 128, 10, 0, 7); g.fill();
+function cofferTex() { // 2.25 m: cream ceiling panel (Great Hall photo) with a sunk deep red field, a gold fillet and a small rosette
+  const c = cv(256, 256), g = c.getContext('2d'); g.fillStyle = '#d8c7a4'; g.fillRect(0, 0, 256, 256); g.fillStyle = '#b89a5c'; g.fillRect(40, 40, 176, 176); g.fillStyle = '#7a2a22'; g.fillRect(46, 46, 164, 164);
+  g.fillStyle = 'rgba(0,0,0,.18)'; g.fillRect(46, 46, 164, 8); g.fillRect(46, 46, 8, 164); g.fillStyle = '#c9a458'; for (let k = 0; k < 8; k++) { g.save(); g.translate(128, 128); g.rotate(k * Math.PI / 4); g.beginPath(); g.ellipse(0, -16, 6, 16, 0, 0, 7); g.fill(); g.restore(); }
   return tex(c, 1 / 2.25, 1 / 2.25);
 }
 function beamTex() { // painted beam: blue ground, gold stencil chevrons, red edge
-  const c = cv(128, 256), g = c.getContext('2d'); g.fillStyle = '#23365e'; g.fillRect(0, 0, 128, 256); g.fillStyle = '#7a2420'; g.fillRect(0, 0, 10, 256); g.fillRect(118, 0, 10, 256);
-  g.fillStyle = '#c9a24c'; for (let y = 0; y < 256; y += 64) { g.beginPath(); g.moveTo(20, y + 10); g.lineTo(64, y + 40); g.lineTo(108, y + 10); g.lineTo(108, y + 24); g.lineTo(64, y + 54); g.lineTo(20, y + 24); g.fill(); }
+  const c = cv(128, 256), g = c.getContext('2d'); g.fillStyle = '#d4c3a0'; g.fillRect(0, 0, 128, 256); g.fillStyle = '#2a3d60'; g.fillRect(34, 0, 60, 256); g.fillStyle = '#7a2420'; g.fillRect(30, 0, 4, 256); g.fillRect(94, 0, 4, 256);
+  g.fillStyle = '#c9a24c'; for (let y = 0; y < 256; y += 32) { g.beginPath(); g.moveTo(40, y + 6); g.lineTo(64, y + 20); g.lineTo(88, y + 6); g.lineTo(88, y + 14); g.lineTo(64, y + 28); g.lineTo(40, y + 14); g.fill(); }
   return tex(c, 1 / 0.4, 1 / 1.6);
 }
 function stainedTex() { // uv 0..1: one lancet, leaded quarries with a crest roundel
@@ -343,17 +343,17 @@ function plan(K) {
   hplane('oak', 247.6, 299.6, 254.4, 301.15, 4.2, true); hplane('timber', 247.53, 299.53, 254.47, 301.15, 4.26, false); bx('timber', 247.5, 4.2, 299.5, 254.5, 4.4, 299.7);
   // chandeliers: two-tier wrought-iron rings, straps, candles, chain to the ceiling
   function chandelier(x, y, z, R, lit) {
-    const I = B('iron'), ring = (rad, yy, n = 16) => { for (let i = 0; i < n; i++) { const a0 = (i / n) * 2 * PI, a1 = ((i + 1) / n) * 2 * PI; K.beam(I, [x + Math.sin(a0) * rad, yy, z + Math.cos(a0) * rad], [x + Math.sin(a1) * rad, yy, z + Math.cos(a1) * rad], 0.05); } };
+    const I = B('brass'), ring = (rad, yy, n = 16) => { for (let i = 0; i < n; i++) { const a0 = (i / n) * 2 * PI, a1 = ((i + 1) / n) * 2 * PI; K.beam(I, [x + Math.sin(a0) * rad, yy, z + Math.cos(a0) * rad], [x + Math.sin(a1) * rad, yy, z + Math.cos(a1) * rad], 0.05); } };
     ring(R, y); ring(R * 0.62, y + 0.75, 12); ring(R * 0.25, y + 1.45, 8);
     for (let i = 0; i < 8; i++) { const a = (i / 8) * 2 * PI, s = Math.sin(a), c = Math.cos(a), f = [x, y - 0.55, z];
       K.beam(I, f, [x + s * R, y, z + c * R], 0.04); K.beam(I, [x + s * R, y, z + c * R], [x + s * R * 0.62, y + 0.75, z + c * R * 0.62], 0.035); K.beam(I, [x + s * R * 0.62, y + 0.75, z + c * R * 0.62], [x + s * R * 0.25, y + 1.45, z + c * R * 0.25], 0.03); }
-    bx('iron', x - 0.09, y - 0.75, z - 0.09, x + 0.09, y - 0.45, z + 0.09); K.beam(I, [x, y + 1.45, z], [x, 11.6, z], 0.04);
-    for (const [rad, yy, n] of [[R, y, 14], [R * 0.62, y + 0.75, 8]]) for (let i = 0; i < n; i++) { const a = ((i + 0.5) / n) * 2 * PI, cx = x + Math.sin(a) * rad, cz = z + Math.cos(a) * rad;
-      bx('marble', cx - 0.025, yy + 0.02, cz - 0.025, cx + 0.025, yy + 0.2, cz + 0.025); bx('candle', cx - 0.018, yy + 0.2, cz - 0.018, cx + 0.018, yy + 0.27, cz + 0.018); }
-    if (lit) K.light(x, y + 0.2, z, { intensity: lit, distance: 20, color: 0xffd6a0 });
+    bx('brass', x - 0.09, y - 0.75, z - 0.09, x + 0.09, y - 0.45, z + 0.09); K.beam(I, [x, y + 1.45, z], [x, 11.6, z], 0.04);
+    for (const [rad, yy, n] of [[R, y, 16], [R * 0.62, y + 0.75, 10], [R * 0.25, y + 1.45, 6]]) for (let i = 0; i < n; i++) { const a = ((i + 0.5) / n) * 2 * PI, cx = x + Math.sin(a) * rad, cz = z + Math.cos(a) * rad;
+      bx('marble', cx - 0.025, yy + 0.02, cz - 0.025, cx + 0.025, yy + 0.2, cz + 0.025); bx('candle', cx - 0.03, yy + 0.2, cz - 0.03, cx + 0.03, yy + 0.3, cz + 0.03); }
+    if (lit) K.light(x, y + 0.2, z, { intensity: lit, distance: 20, color: 0xffc888 });
     K.lightPool(x, z, R * 3.2, { y: F + 0.012, color: 0xffcf96, intensity: 0.22 });
   }
-  chandelier(250.9, 8.2, 293.6, 1.4, 18); chandelier(245.8, 7.6, 288.2, 1.0, 9); chandelier(256.0, 7.6, 288.2, 1.0, 9);
+  chandelier(250.9, 8.2, 293.6, 1.4, 26); chandelier(245.8, 7.6, 288.2, 1.0, 12); chandelier(256.0, 7.6, 288.2, 1.0, 12);
   // campus model in a glass case, brass stanchions and rope
   sbx('oak', 249.3, F, 290.0, 252.5, F + 0.8, 292.0, { surface: 'wood' }); bx('timber', 249.25, F, 289.95, 252.55, F + 0.12, 292.05);
   K.box(B('glass'), 250.9, F + 1.1, 291.0, 3.0, 0.6, 1.8); bx('brass', 249.38, F + 0.8, 290.08, 252.42, F + 0.83, 291.92);
@@ -504,8 +504,10 @@ function plan(K) {
   sbx('oak', 249.0, G, 285.0, 252.8, G + 0.9, 285.6, { surface: 'wood' }); bx('brass', 249.0, G + 0.9, 285.0, 252.8, G + 0.94, 285.62);
   bx('glass', 249.05, G + 0.94, 285.05, 252.75, G + 2.2, 285.58); bx('oak', 249.0, G + 2.2, 285.0, 252.8, G + 2.32, 285.62);
   for (const y of [G + 1.35, G + 1.8]) bx('brass', 249.1, y - 0.01, 285.05, 252.7, y + 0.01, 285.5);
-  for (let i = 0; i < 9; i++) { const x = 249.35 + i * 0.4; bx('model', x - 0.1, G + 0.94, 285.2, x + 0.1, G + 1.15 + (i % 4) * 0.06, 285.4, i % 3 ? [0.62, 0.5, 0.36] : [0.42, 0.3, 0.18]); } // trophies and bound volumes
-  for (const x0 of [246.6, 253.8]) { bx('timber', x0, G + 0.9, 285.0, x0 + 1.5, G + 2.3, 285.06); vquad('ashlar', 'x', 285.07, x0 + 0.08, x0 + 1.42, G + 0.98, G + 2.22, 1); bx('brass', x0 + 0.65, G + 2.32, 285.0, x0 + 0.85, G + 2.36, 285.12); }
+  bx('model', 249.08, G + 0.94, 285.04, 252.72, G + 2.2, 285.07, [0.42, 0.08, 0.1]); // red baize back
+  for (const [y, h] of [[G + 0.94, 0.21], [G + 1.36, 0.18], [G + 1.81, 0.2]]) for (let i = 0; i < 9; i++) { const x = 249.35 + i * 0.4 + (y > G + 1 ? 0.2 : 0); if (x > 252.6) continue; bx('model', x - 0.08, y, 285.18, x + 0.08, y + h + (i % 4) * 0.05, 285.36, i % 3 ? [0.86, 0.68, 0.32] : [0.9, 0.88, 0.8]); } // cups, plaques, programmes
+  for (const x0 of [246.6, 253.8]) { bx('timber', x0, G + 0.9, 285.0, x0 + 1.5, G + 2.3, 285.06); bx('model', x0 + 0.08, G + 0.98, 285.06, x0 + 1.42, G + 2.22, 285.08, [0.58, 0.44, 0.28]); bx('brass', x0 + 0.65, G + 2.32, 285.0, x0 + 0.85, G + 2.36, 285.12);
+    for (let k = 0; k < 5; k++) { const a = x0 + 0.16 + (k % 3) * 0.42, b = G + 1.2 + ((k / 3) | 0) * 0.5 + (k % 2) * 0.06; bx('model', a, b, 285.08, a + 0.32, b + 0.42, 285.09, k === 1 ? [0.8, 0.64, 0.24] : k === 3 ? [0.12, 0.12, 0.12] : [0.92, 0.9, 0.84]); } } // cork notice boards with posters
   for (const [x, z] of [[248.5, 287.5], [253.3, 287.5], [250.9, 294.5]]) hplane('light', x - 0.25, z - 0.25, x + 0.25, z + 0.25, CY - 0.01, true);
   K.lightPool(250.9, 286.6, 2.6, { y: G + 0.013, color: 0xfff0d8, intensity: 0.16, sz: 0.6 });
   for (const x of [245.3, 256.5]) K.lightPool(x, 290.6, 2.2, { y: G + 0.013, color: 0xffe0b8, intensity: 0.16 });

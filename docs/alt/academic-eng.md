@@ -101,3 +101,14 @@ The z < −140 footprints handed over from dorms-north's section of `docs/alt/co
 - `hotspots/ae-se-apts.js`: the five apartment bars way/886048184–188. Three storeys with a flat roof, a brick ground floor, panel or buff walls above, mid-face entries with canopies, and rooftop units. Shots `ae-apts`, `ae-apts-air`.
 
 Gaps: no exterior photos were found for any of these, so wall materials come from the aerial and are guesses. The ESRI aerial shows the apartment site cleared and 684692081 as grass, so both follow OSM only. The UU church's sanctuary detail and the school's real elevations are not modelled. 301841250's copper bay is drawn as part of the tile roof.
+
+## Far west and southwest (coverage pass, 5 Dec 2026)
+
+Footprints of 500 m² or more with x < −480, outside the old box but inside the zone bounds, still drawn as generic massing. The list went to the coordinator before any building. The airport group (17 hangars, the FBO and SIML) is already drawn by the airport team's `airport-hangars.js`, so it is skipped. The kit's `hipRoof` now takes `cap` (a flat membrane top inside a hipped ring, for mansards and modern walk-ups).
+
+- `hotspots/ae-west-c1.js`: Schweitzer Engineering Laboratories (SEL), Purdue Technology and Aerospace, First United Methodist Church, the Early Care and Education Center, and the four-building commercial row at x −1360..−1275. Shots `ae-sel`, `ae-pta`, `ae-fumc`, `ae-ece`, `ae-com-s`, `ae-com-air`.
+- `hotspots/ae-west-c2.js`: the seven Provenance Apartments bars, the service building at (−2388, 372), and the house in the trees at (−1672, −232). Shots `ae-prov`, `ae-prov-e`, `ae-prov-air`, `ae-x894`, `ae-x1203`.
+- `hotspots/ae-west-b.js`: Saab West Lafayette (office band, glass entry block, tall assembly hall), the white-panel works at (−2105, 1238), the Zucrow Combustion Research Lab, Chaffee Hall and four unnamed Zucrow shop and test buildings. Shots `ae-saab`, `ae-works`, `ae-zucrow`, `ae-chaffee`, `ae-zuc-e`, `ae-b-air`.
+- `hotspots/ae-west-d.js`: the Pete Dye Clubhouse, the hip-roofed building at (−1125, −1331), the maintenance building at (−1106, −1413), and the greenhouse range at (−492, 1349). Shots `ae-petedye`, `ae-golf-h`, `ae-golf-m`, `ae-golf-air`, `ae-greenhouse`.
+
+Gaps: no exterior photos were used, so wall materials, entries and heights come from the aerial, OSM and OSM style colours. The Zucrow test cells are generic boxes without their stacks, tanks or test stands. Saab's hall height (13 m) and the Provenance siding colours are guesses.

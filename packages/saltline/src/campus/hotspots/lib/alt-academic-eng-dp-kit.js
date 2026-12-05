@@ -105,8 +105,9 @@ export function hipRoof({ K, B, F, ring }, eave, rise, d, o = {}) {
   const m = o.mat ?? 'shingle', ov = o.ov ?? 0.5, out = K.offsetRing(ring, -ov), y1 = eave + rise, y0 = eave - ov * (rise / d);
   for (const buf of [B[m], F[m]]) {
     for (let i = 0; i < ring.length; i++) { const j = (i + 1) % ring.length; buf.q([inn[i][0], y1, inn[i][1]], [inn[j][0], y1, inn[j][1]], [out[j][0], y0, out[j][1]], [out[i][0], y0, out[i][1]], 0.5, 0.5); }
-    fillHoles(buf, inn, [], y1);
+    if (!o.cap) fillHoles(buf, inn, [], y1);
   }
+  if (o.cap) { fillHoles(B[o.cap], inn, [], y1); fillHoles(F[o.cap], inn, [], y1); } // mansard ring around a flat membrane top
   for (let i = 0; i < ring.length; i++) { const j = (i + 1) % ring.length; B[o.soffit ?? 'white'].q([out[i][0], y0, out[i][1]], [out[j][0], y0, out[j][1]], [ring[j][0], y0, ring[j][1]], [ring[i][0], y0, ring[i][1]], 1, 1); }
 }
 

@@ -109,8 +109,10 @@ function materials() {
   //   Union brick is a warm red-orange-brown tapestry with light limestone trim, so the map keeps most of its red and loses a little blue; the stone is a light grey-buff
   //   Owner review (3 Dec): warm red-orange and about 20% lighter on screen; in-game the round-2 wall read (123, 91, 83) at noon, so red is lifted most and blue trimmed
   //   Coordinator (4 Dec): too orange and saturated beside the photo; pulled to a darker brown-red, about #8a4a3a in sun (round 7 sunlit tower read (183, 115, 88))
-  load(brick, 'brick-pmu.jpg', 0x6e4a3e, BASE, [1.45, 0.68, 0.36]); load(stone, 'limestone-buff.jpg', 0xb4ad9f, BASE, [0.66, 0.7, 0.88]); // tools/g2-union-bake.py: dark brown-red brick, grey mortar; smooth buff limestone
-  const far = std({ map: farTexture(), roughness: 0.9 }); load(far, 'north-wing.jpg', 0xffffff, BASE, [0.75, 0.5, 0.48]); /* follows the near brick (round 8) */ // far LOD: the measured, rectified north wing
+  //   Round 9 (coordinator: still orange at close range): the map itself is already brown-red (units ~138,70,54, grey mortar); the per-channel tint was dyeing the mortar
+  //   orange so the wall read as one flat orange. A near-neutral warm lift keeps the mortar light grey and lets the texture carry the hue
+  load(brick, 'brick-pmu.jpg', 0x6e4a3e, BASE, [1.3, 1.08, 1.02]); load(stone, 'limestone-buff.jpg', 0xb4ad9f, BASE, [0.66, 0.7, 0.88]); // tools/g2-union-bake.py: dark brown-red brick, grey mortar; smooth buff limestone
+  const far = std({ map: farTexture(), roughness: 0.9 }); load(far, 'north-wing.jpg', 0xffffff, BASE, [1.0, 0.93, 0.9]); /* follows the near brick (round 9) */ // far LOD: the measured, rectified north wing
   const hedge = std({ color: 0x5f8a45, roughness: 0.95 }); load(hedge, 'leaves-albedo.jpg', 0x6f9a50, import.meta.env.BASE_URL + 'campus/walk/');
   return {
     brick, stone, far, hedge, slate: std({ map: slateTexture(), roughness: 0.7 }), slatec: std({ map: slateTexture(), color: 0xc8ccd2, roughness: 0.7 }),
@@ -218,6 +220,9 @@ export async function build(G, zone) {
     south: (L, b, t) => [pitchRow(L, 4.6, 1.9, b + 0.35, b + 1.2, { cols: 2, rows: 1 }), pitchRow(L, 4.6, 2.4, b + 2.1, b + 5.7, { cols: 3, rows: 3, arch: true }), pitchRow(L, 4.6, 1.9, b + 6.3, b + 7.6, { cols: 2, rows: 2 })],
     // front-high bay west of the tower (photo 01 left, wc): basement pairs, then tall round-arched 3-light windows to 6.9 m
     tallArch: (L, b, t) => [pitchRow(L, 4.3, 1.9, b + 0.35, b + 1.2, { cols: 2, rows: 1 }), pitchRow(L, 4.3, 2.5, b + 1.95, b + 6.9, { cols: 3, rows: 4, arch: true })],
+    // alt/dorms-north round 9, photo 07 (wing west of the tower, behind the porch): 3-light rectangular windows at ground level, a stone sill course, then round-arched
+    //   3-light windows standing just above the porch balustrade (the old tall gridded hall windows came from the north wing)
+    westFront: (L, b, t) => [pitchRow(L, 4.6, 2.2, b + 1.0, b + 3.0, { cols: 3, rows: 2 }), pitchRow(L, 4.6, 2.4, b + 4.6, b + 7.5, { cols: 3, rows: 3, arch: true })],
     punched: (L, b, t) => [pitchRow(L, 3.6, 1.5, b + 1.0, b + 3.4, { cols: 2, rows: 3 }), pitchRow(L, 3.6, 1.5, b + 5.3, b + 7.5, { cols: 2, rows: 3 })],
     arcade: (L, b, t) => [pitchRow(L, 3.6, 1.5, b + 1.2, b + 4.4, { cols: 2, rows: 3, arch: true }), pitchRow(L, 3.6, 1.5, b + 5.4, b + 7.6, { cols: 2, rows: 3 })],
     pavilion: (L, b, t) => [pitchRow(L, 3.2, 1.2, b + 1.1, Math.min(b + 2.9, t - 0.9), { cols: 2, rows: 2 })],
@@ -277,7 +282,7 @@ export async function build(G, zone) {
     if (hall && -dx / L > 0.9 && a[0] > 258.5 && b[0] < 257.5) { // alt/dorms-north: south front, split at the tower; east of it the photo-01 rhythm (basement pairs, arches, squares)
       const m = [258, a[1]];
       facade(a, m, 0, EAVE, { rows: STYLES.south, belts: [1.55], stoneBase: 1.55, dormers: true, dormerPitch: 13.1 });
-      facade(m, b, 0, EAVE, { rows: STYLES.hall, belts: [6.6], dormers: true, dormerPitch: 13.1 });
+      facade(m, b, 0, EAVE, { rows: STYLES.westFront, belts: [4.35], dormers: true, dormerPitch: 13.1 });
       coverage.push([`main edge ${i} south (split at the tower)`, L.toFixed(1)]); return;
     }
     facade(a, b, 0, EAVE, { rows: rear ? STYLES.hallRear : hall ? STYLES.hall : east ? EASTROWS : PAIRS, belts: rear ? [3.0] : hall ? [6.6] : [], dormers: true, dormerPitch: 13.1 });
@@ -701,8 +706,26 @@ function featureBuilders(K) {
       pyramid(GL, 225.6, 254.5, 1.1, RIDGE + 0.5, RIDGE + 1.6); box(CS, 224.3, RIDGE, 253.2, 226.9, RIDGE + 0.5, 255.8);
       FD.q([213, RIDGE + 0.03, 207.6], [213, RIDGE + 0.03, 219.6], [242, RIDGE + 0.03, 219.6], [242, RIDGE + 0.03, 207.6], null, [[0, 0], [0, 3], [7, 3], [7, 0]]);
       FD.q([242, RIDGE + 0.03, 207.6], [242, RIDGE + 0.03, 215.2], [247.8, RIDGE + 0.03, 215.2], [247.8, RIDGE + 0.03, 207.6], null, [[0, 0], [0, 2], [1.5, 2], [1.5, 0]]);
-      for (const [a, b, c, d, y] of [[249.5, 223, 252.5, 229, 1.8], [254, 225.5, 257, 235.5, 1.2], [249.5, 233, 252, 240, 2.2], [254, 238, 256.6, 243, 1.5]]) { box(CW, a, 8.4, b, c, 8.4 + y, d); box(ST, a + 0.3, 8.4 + y, b + 0.3, c - 0.3, 8.4 + y + 0.25, d - 0.3); }
-      void CU; void DK;
+      // alt/dorms-north round 9 (photo 08, top-down): the north / east service roofs. Limestone coping on the 0.6 m parapets; on the 8.4 m east court roof two packaged
+      //   rooftop units (grey-beige casings, louvre bands, dark fan discs in steel rings) on steel curbs, a supply duct on stands between them, a condenser, a roof hatch and
+      //   vent stacks; on the 3.4 m pavilion two small condensers and vent pipes; on the north bay an exhaust fan and hatch
+      const cyl = (B, cx, cz, r, y0, y1, n = 10, top = true) => { for (let i = 0; i < n; i++) { const a0 = (i / n) * Math.PI * 2, a1 = ((i + 1) / n) * Math.PI * 2, p = [cx + Math.cos(a0) * r, cz + Math.sin(a0) * r], q = [cx + Math.cos(a1) * r, cz + Math.sin(a1) * r];
+        B.q([p[0], y0, p[1]], [p[0], y1, p[1]], [q[0], y1, q[1]], [q[0], y0, q[1]], B.c ? tint() : undefined, [[i / n, 0], [i / n, 1], [(i + 1) / n, 1], [(i + 1) / n, 0]]); if (top) B.q([cx, y1, cz], [q[0], y1, q[1]], [p[0], y1, p[1]], [p[0], y1, p[1]], B.c ? tint() : undefined); } };
+      for (const id of ['east-court-roof', 'east-court-low', 'north-bay']) { const b = BAYS.find((q) => q.id === id), y = b.h + 0.6, w = 0.17;
+        box(CS, b.x0 - w, y, b.z0 - w, b.x1 + w, y + 0.12, b.z0 + w); box(CS, b.x0 - w, y, b.z1 - w, b.x1 + w, y + 0.12, b.z1 + w); box(CS, b.x0 - w, y, b.z0 + w, b.x0 + w, y + 0.12, b.z1 - w); box(CS, b.x1 - w, y, b.z0 + w, b.x1 + w, y + 0.12, b.z1 - w); }
+      const rtu = (x0, z0, x1, z1, h, fans) => { const y = 8.4; box(ST, x0 - 0.1, y, z0 - 0.1, x1 + 0.1, y + 0.35, z1 + 0.1); box(FR, x0, y + 0.35, z0, x1, y + h, z1); box(FR, x0 - 0.04, y + h, z0 - 0.04, x1 + 0.04, y + h + 0.06, z1 + 0.04);
+        for (const yy of [0.6, 0.85, 1.1]) if (yy < h - 0.2) { box(DK, x0 - 0.02, y + yy, z0 + 0.25, x0, y + yy + 0.1, z1 - 0.25); box(DK, x1, y + yy, z0 + 0.25, x1 + 0.02, y + yy + 0.1, z1 - 0.25); } // louvre bands
+        for (const [fx, fz] of fans) { cyl(ST, fx, fz, 0.62, y + h + 0.06, y + h + 0.2, 12, false); cyl(DK, fx, fz, 0.55, y + h + 0.06, y + h + 0.12, 12); box(ST, fx - 0.04, y + h + 0.13, fz - 0.56, fx + 0.04, y + h + 0.17, fz + 0.56); box(ST, fx - 0.56, y + h + 0.13, fz - 0.04, fx + 0.56, y + h + 0.17, fz + 0.04); } };
+      rtu(249.5, 223, 252.5, 229, 1.5, [[251, 224.6], [251, 227.4]]); rtu(249.5, 233, 252.2, 240, 1.7, [[250.85, 235], [250.85, 238]]);
+      box(ST, 254.2, 8.4, 226, 256.8, 9.5, 227.4); cyl(DK, 255.5, 226.7, 0.5, 9.5, 9.56, 12); cyl(ST, 255.5, 226.7, 0.56, 9.5, 9.62, 12, false); // condenser
+      box(ST, 250.6, 9.95, 229, 251.4, 10.45, 233); for (const z of [230, 232]) box(ST, 250.9, 8.4, z - 0.05, 251.1, 9.95, z + 0.05); // supply duct on stands
+      box(FR, 254.4, 8.4, 238.4, 255.4, 8.75, 239.4); box(DK, 254.45, 8.75, 238.45, 255.35, 8.8, 239.35); // roof hatch
+      for (const [x, z, h] of [[256.4, 231, 1.1], [253.2, 242.6, 0.9], [248.6, 231.5, 1.3]]) { cyl(ST, x, z, 0.09, 8.4, 8.4 + h, 8); cyl(ST, x, z, 0.2, 8.4 + h, 8.4 + h + 0.08, 8); }
+      for (const [x, z] of [[249.6, 268], [249.6, 271.4]]) { box(ST, x - 0.6, 3.4, z - 0.6, x + 0.6, 4.25, z + 0.6); cyl(DK, x, z, 0.45, 4.25, 4.3, 10); } // pavilion condensers
+      for (const [x, z] of [[255.2, 262], [255.8, 273]]) { cyl(ST, x, z, 0.07, 3.4, 4.3, 8); cyl(ST, x, z, 0.16, 4.3, 4.36, 8); }
+      box(ST, 211.8, 8.2, 199, 213.2, 8.65, 200.4); cyl(ST, 212.5, 199.7, 0.45, 8.65, 9.1, 10); cyl(DK, 212.5, 199.7, 0.5, 9.1, 9.16, 10); // north bay exhaust fan
+      box(FR, 213.8, 8.2, 200.4, 214.7, 8.5, 201.3); box(DK, 213.85, 8.5, 200.45, 214.65, 8.54, 201.25);
+      void CU;
     },
     porte() { // Union Club porte-cochere on Grant St (photos 05 / 06, coordinator critique round 2): a projecting gabled brick mass straddling the north-south drive on four chunky
       //   1.25 m brick piers (limestone base courses); a deep limestone frieze 3.75..4.95 all round (THE UNION CLUB carved on the east and south faces, in props), brick above with a

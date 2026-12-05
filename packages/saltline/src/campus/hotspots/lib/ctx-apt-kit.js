@@ -137,7 +137,20 @@ export function building(id, S) {
     hs.sort((a, b) => a - b); baseY = hs[hs.length >> 1]; drop = Math.max(0, baseY - hs[0]);
     if (T.flattenPoly) {
       let hr = hull(masses.flatMap((m) => m.ring)); if (area(hr) < 0) hr = hr.reverse();
-      T.flattenPoly(K.offsetRing(hr, -((S.site?.apron ?? 2.5) + 0.3)), baseY, 2.5);
+      let pad = K.offsetRing(hr, -((S.site?.apron ?? 2.5) + 0.3));
+      // site.keepGrade: [[mass, edge], ...] faces on a street that runs above the pad: the pad is cut back 2.6 m inside the
+      // wall so its 2.5 m blend ends at the face and the street keeps its own grade (the wall's foot is then buried)
+      for (const [mi, ei] of S.site?.keepGrade || []) {
+        const R = S.masses[mi].ring, a = R[ei], b = R[(ei + 1) % R.length], sg = area(R) > 0 ? 1 : -1, L = Math.hypot(b[0] - a[0], b[1] - a[1]);
+        const n = [((b[1] - a[1]) / L) * sg, (-(b[0] - a[0]) / L) * sg], s = (p) => (p[0] - a[0]) * n[0] + (p[1] - a[1]) * n[1] + 2.6, out = [];
+        for (let i = 0; i < pad.length; i++) { // Sutherland-Hodgman against the half-plane s <= 0 (the pad is convex)
+          const p = pad[i], q = pad[(i + 1) % pad.length], sp = s(p), sq = s(q);
+          if (sp <= 0) out.push(p);
+          if ((sp <= 0) !== (sq <= 0)) { const t = sp / (sp - sq); out.push([p[0] + (q[0] - p[0]) * t, p[1] + (q[1] - p[1]) * t]); }
+        }
+        pad = out;
+      }
+      T.flattenPoly(pad, baseY, 2.5);
       for (const p of S.pad || []) T.flattenPoly(p, baseY, 2.5);
     }
     stats.baseY = +baseY.toFixed(2); stats.drop = +drop.toFixed(2);
@@ -222,6 +235,7 @@ export function building(id, S) {
           if (!B0.win) continue;
           const W = B0.win, nw = W.n ?? 1, ww = W.w ?? Math.min(1.6, (B0.s1 - B0.s0) / nw - 0.7), wh = B0.balc ? 2.3 : W.h ?? 1.6, sill = B0.balc ? 0.1 : W.sill ?? 0.85, gap = W.gap ?? 0.35;
           for (const y of floors) {
+            if (y + sill < (W.minY ?? -Infinity)) continue; // win.minY: no windows below it (a wall whose foot is buried)
             const y0 = y + sill, y1 = Math.min(y + sill + wh, y + fh - 0.25);
             for (let k = 0; k < nw; k++) {
               const c = (B0.s0 + B0.s1) / 2 + (k - (nw - 1) / 2) * (ww + gap), h = [c - ww / 2, y0, c + ww / 2, y1];

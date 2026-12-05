@@ -390,6 +390,40 @@ one-round bar.
   to the Esri aerial), `c27-courthouse.jpg` (round 2: east front next to Diego Delso's square-on photo,
   from the NW next to the 2004 photo, and from the air).
 
+## West-bank fixes (READY 11)
+
+Shot `c28-westbank-fixes.jpg`: before on the left, after on the right. Rows: S Salisbury St at
+(700,569), the same from above, the north edge, and the farm tip.
+
+* **River Rd / Levee (1080,690).** No change. dorms-north's riverfront pave already covers it in
+  the integrated build.
+* **S Salisbury St (700,569).** The University Terrace pad was cut to the State St lobby level
+  (−31.0), and its blend ran 4 m into the street. That left ground poking up to +0.3 m through the
+  road, and the east curb was torn.
+  * New kit option `site.keepGrade: [[mass, edge]]` in `lib/ctx-apt-kit.js`: the pad is cut back
+    2.6 m inside that face, so the street keeps its own grade and the wall's foot is buried.
+  * New kit option `win.minY`: no windows below that height on a face.
+  * University Terrace uses both on its Salisbury face (edge 0): the ground floor there is a blind
+    basement wall, with no shrubs.
+  * Colliders: none changed.
+* **North edge (z ≈ −1460).**
+  * The grey discs on the woods were bare-tree impostors (the late-season 1.5 % bare roll). In
+    `env/trees.js`, wood and far-ring trees are now never bare.
+  * The stripes are not terrain steps: heightAt lines in 1 m steps are smooth. They are the ground
+    shader's mown bands, with long low-sun shadows across them. That is the material setup, so I left it alone.
+* **Dark slab (≈ 850,1275).** This is the NE tip of farmland relation/12999180 (corn), not a
+  bridge; the tip is real per the aerial.
+  * `env/ctx-farm.js` now masks each field on a 2 m grid: blocked cells removed, then a 6 m
+    opening. Canopy triangles and stalk walls follow the same mask, so narrow slivers drop out and
+    every canopy edge has a wall down to the ground (picked: wall dy −0.06, top +2.53).
+* **Wabash Landing plinth (1120,610).** This belongs to dorms-north. The fix was passed to the
+  coordinator.
+* **Trees in water.** None. 0 zone or ctx trees fall inside water polygons. These are all real per
+  the Esri aerial:
+  * the wooded spit at x 1330–1420, z −330…−100
+  * the island at (1300,−273)
+  * the tree ring round pond way/283273622
+
 ## Look rounds
 
 * Round 1: grey boxes replaced; palette too uniform. Round 2: NE houses read well, hip

@@ -570,7 +570,9 @@ export function buildWalkTrees(zone) {
   const time = windTime, bark = barkTexture();
   const mk = (t) => {
     const h = hash2(t.x, t.z), h2 = hash2(t.z, t.x), sp0 = t.sp && SPECIES[t.sp] ? t.sp : t.kind && SPECIES[t.kind] ? t.kind : speciesFromTags(t), sp1 = sp0 || pick(h2 * 0.999), ac = SEASON === 'late' && !t.sp && ACCENT[sp1], sp = ac && hash2(t.x + 3.7, t.z - 1.3) < ac[1] ? ac[0] : sp1, s = SPECIES[sp];
-    const hold = h < (s.evergreen ? 2 : SEASON === 'late' ? 0.985 : S.cover * s.hold + (SEASON === 'summer' || SEASON === 'spring' ? 1 : 0));
+    // late summer: 1.5 % of street and yard trees bare, none in the woods and the far ring, where a bare impostor seen from
+    // the air is a flat grey disc on the canopy
+    const hold = h < (s.evergreen ? 2 : SEASON === 'late' ? (t.wood || t.far ? 2 : 0.985) : S.cover * s.hold + (SEASON === 'summer' || SEASON === 'spring' ? 1 : 0));
     const [r0, r1] = t.wood ? LODS.wood : LODS.def;
     return { x: t.x, z: t.z, y: t.y ?? y0, sp, s: t.scale ?? 0.75 + h * 0.5, sx: t.sx ?? 0.85 + hash2(t.x + 9, t.z) * 0.35, yaw: (h * 25.13) % 6.2832, leaves: t.sp ? true : hold, tint: new Color().setHSL(0, 0, 0.85 + h2 * 0.3), r0, r1, far: !!t.far, cv: Math.floor(hash2(t.x + 5.1, t.z - 2.3) * 2.999) };
   };

@@ -111,7 +111,7 @@ function mats() {
   // entrance block (in shade at noon) reads as the same brick as the rest rather than a dark slab
   // R9: the shared brick texture itself is a saturated orange (mean 147,86,69), so the tint now leans green/blue to pull it back to
   // Knoy's darker brown-red with visible grey mortar (photo samples ~100,85,79); gain raised to hold the R8 lightness
-  const brick = liftMaterial(rep(pbr('hifi/academic-core/brick', { color: 0xd9f6ff, ns: 0.9 }), 1 / 1.4), { gain: 2.35, through: 0.02 });
+  const brick = liftMaterial(rep(pbr('hifi/academic-core/brick', { color: 0xffbd8d, ns: 0.9 }), 1 / 1.4), { gain: 2.25, through: 0 });
   const Std = brick.constructor;
   const tx = (map, o = {}) => new Std({ map, roughness: o.r ?? 0.92, side: DoubleSide, ...(o.extra || {}) });
   return {
@@ -565,7 +565,7 @@ export async function build(G = {}, zone) {
   // court trees seen against the sun read near-black on their shaded side; trunks lifted from black sticks to grey-brown
   liftLeaves(trees, { gain: 1.6, through: 0.02, wood: { gain: 1.8, tint: 1.6 } });
   group.add(trees);
-  const firs = conifers([...firPts, ...firPts2], { dark: 0x13241c, light: 0x34544a }); // R9: darker blue-green
+  const firs = conifers([...firPts, ...firPts2], { dark: 0x1b3226, light: 0x46695a }); // R9: darker blue-green
   group.add(firs); // ~170 tris each, 2 draws, kept at all distances (the far LOD has no trees of its own)
   const pump = new Mesh(new BoxGeometry(0.01, 0.01, 0.01), new MeshBasicMaterial({ colorWrite: false, depthWrite: false }));
   pump.frustumCulled = false; pump.position.set(C[0], 0, C[1]);

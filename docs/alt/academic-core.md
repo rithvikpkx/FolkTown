@@ -18,11 +18,11 @@ Shared tooling: `packages/saltline/demo-alt-core.html` (`?h=a,b,c` subject + nei
 | Krannert | `krannert` | (268, 398) | 35,587 / 33 | 102 / 7 | at bar (H3, 4 rounds + plaza planting), see `academic-core/krannert.md` |
 | Rawls Hall | `rawls` | (362, 398) | 17,915 / 31 | 139 / 9 | at bar (H3 + polish: proud glass corner with sunshade fins, paired State St windows, Krannert Dr court), see `academic-core/rawls.md` |
 | Lilly Hall | `lilly` | (−355, 445) | 18,886 / 27 (+ lawn 4,574 / 10) | 86 / 6 (+ lawn) | at bar (H3, 4 rounds + polish: white multi-pane windows, curving lawn walks), see `academic-core/lilly.md` |
-| Knoy Hall | `knoy` | (252, −58) | see R4 | 153 / 3 | at bar (4 rounds) |
+| Knoy Hall | `knoy` | (252, −58) | 25,823 / 26 (16 trees) | 12,859 / 5 (the 11 firs stay at all distances) | at bar (4 rounds + resume R5–R9) |
 | Elliott Hall of Music | `elliott` | (−72.7, −109.4) plan origin; view (−135.4, −20.3) | 36,204 / 31 | 1,802 / 9 | at bar (H5, 4 rounds: SW drum + PURDUE BANDS Art Deco door on the 3rd St loop), see `academic-core/elliott.md` |
-| Hicks Undergraduate Library | `hicks` | (119, 312) not re-measured (+2 draws for the fir) | not re-measured | resume pass R1 (brick lift, rail, conifer, noGrass) |
-| Mathematical Sciences | `math` | (−144, 122) not re-measured (0 new draws) | not re-measured | resume pass R1–R3 (brick, concrete, stone lift, noGrass) |
-| Recitation Building | `recitation` | (−95, 170) not re-measured (0 new draws) | not re-measured | resume pass R1–R2 (brick lift, porch doors, noGrass) |
+| Hicks Undergraduate Library | `hicks` | (119, 312) | 20,062 / 45 (18 trees) | 454 / 6 | resume R1–R9 (entrance pavilion, lightwell, conifer, reflective glass) |
+| Mathematical Sciences | `math` | (−144, 122) | 9,517 / 30 | 270 / 4 | resume R1–R9 (brick, undercroft pavers / soffit / columns) |
+| Recitation Building | `recitation` | (−95, 170) | 41,968 / 26 (110 windows) | 308 / 8 | resume R1–R9 (sash windows, Ionic porches, doors + transom) |
 
 Textures: `hifi/academic-core/` 2.6 MB (shared brick, limestone, clay tile, UH slate + rock), `hifi/beering/` 1.5 MB.
 
@@ -114,6 +114,7 @@ R7 (windows, porch): windows enlarged (ground floor 1.35 to 4.0 m, second 5.4 to
 - Hicks well: the foreground walk with the brick paver strip in the photo lies south of the module's extent (camera z 350, `noGrass` ends at z 344.3), in shared paving/terrain, so it is left as is.
 - Knoy link to Nuclear Engineering: skipped; no photo or aerial pins its position.
 - Colliders changed in R9: five fir trunk colliders appended after the court-wall runs (existing collider order and sizes unchanged).
+- R9 final tweaks (after 4eb973c): Knoy brick tint back to a warm red-brown (0xffbd8d, gain 2.25; the blue-green tint read dusty mauve), daylight average about (111, 58, 50) against the #7a4334 target; Knoy firs lifted toward dark green (0x1b3226 / 0x46695a); Recitation limestone a hair more neutral (0xffe9dd, frieze 0xffeee6; reads about 127, 124, 114). Hicks window and lightwell glass more reflective (fresnel 2.6–2.8, envMapIntensity 2.0–2.1, metalness 0.3, less interior light).
 
 ## Open items
 
@@ -124,6 +125,30 @@ R7 (windows, porch): windows enlarged (ground floor 1.35 to 4.0 m, second 5.4 to
 - Stanley Coulter: memorial-mall summer canopies hide the front in the winter photo pose (memorial-mall is another team's).
 - Teal cutout spruces outside academic-core modules (shared `env/trees.js` spruce): routed to the coordinator.
 - Colliders changed in this pass: run the collision bake check after merge (never baked here).
+
+## Handoff
+
+State at the end of the resume pass (branch `ojas/academic-core`, merged into `ojas/map-refine` by the coordinator each round).
+
+**Hotspots owned** (all in `packages/saltline/src/campus/hotspots/`): `hovde`, `university-hall`, `beering`, `heavilon-site`, `stanley-coulter`, `wetherill`, `brown`, `krannert`, `rawls`, `lilly`, `elliott`, `knoy`, `hicks`, `math`, `recitation`. Shared libraries: `lib/alt-academic-core-classical.js` (columns, lathe, dentils, pediment, railings), `lib/alt-academic-core-tile.js` (clay tile roofs), `lib/alt-academic-core-conifer.js` (dense spruces + trunk colliders, `walkTreeSolids`). Textures under `public/campus/hifi/academic-core/`, `hifi/beering/`, `hifi/math/`.
+
+**Budgets**: near / far tris and draws per hotspot are in the Status table (Knoy, Hicks, Math, Recitation re-measured in R9 with `tools/alt-core-shots.mjs` → `window.__stats`). Largest near: Wetherill 57k, Hovde 49k, Recitation 42k. Knoy's far LOD carries its 11 firs (about 12.7k tris), as they are kept at all distances.
+
+**Colliders**: all lists append-only. Since the last bake: Knoy six court-wall runs (R8) and five second-row fir trunks (R9) appended at the end of `knoy` solids. The collision bake was never run here; `collision-bake --check` reports stale (box count +11, nav diff around (264, −60); the terrain diff at x −54..−4, z 122..126 is not academic-core's).
+
+**Tooling**: `tools/alt-world-shots.mjs` (in-world poses, `POSES=… OUT=…`), `tools/alt-core-shots.mjs` (isolated hotspot page + stats), `tools/alt-core-sbs.py` (photo | shot side by sides ≤300 KB). Run every build / Chrome job through `tools/hifi/ft-lock.sh`. Do not use `tools/alt-core-knoy-sbs.sh` (writes outside the worktree).
+
+**Known gaps**
+
+- Shared brick texture (`hifi/academic-core/brick`) is itself a saturated orange (mean 147, 86, 69); each module corrects it by tint and `liftMaterial` gain, so brick hue is tuned per module and per lighting. A neutral-mortar brick texture would remove the per-module fiddling.
+- `liftMaterial` gain amplifies the blue sky in indirect light (olive limestone, mauve brick); warm materials need a lower gain plus a neutral `through` fill.
+- Knoy: NE link to Nuclear Engineering not built (position unpinned); court wall line from the photo, not surveyed; the small court trees are the shared walk-tree pear (round crowns), the photo shows sparser redbuds.
+- Hicks: no photos of the sunken-garden curtain wall or skylights; the State St foreground walk / brick paver strip is outside the module.
+- Math: west wing facades from the ortho only; no board-form texture on the undercroft columns.
+- Recitation: interiors are parallax glass only; the west porch door keeps the R2 proportions.
+- Stanley Coulter: memorial-mall summer canopies (another team's) hide the front in the winter photo pose.
+- Teal cutout spruces from shared `env/trees.js`: routed to the coordinator (context team).
+- Assets: see the Assets section; anything marked `needs-clearance` there still needs the owner's follow-up.
 
 ## Assets
 

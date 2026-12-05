@@ -447,7 +447,7 @@ export async function build(G = {}, zone) {
   const KW = new Kit(Mt); well(KW);
   const KA = new Kit(Mt); ground(KA);
   const KF = farKit(Mt);
-  packPlain(KN, KF, KW, KA);
+  packPlain(KN, KF, KW, KA, /conc|mulch|gcover|joint|soldier|decal|light|pavers|ivy/);
   const near = KN.group(ID + '-near'), far = KF.group(ID + '-far'), wellG = KW.group(ID + '-well'), always = KA.group(ID + '-ground');
   for (const m of near.children) { m.castShadow = !/conc|mulch|gcover|joint|soldier|decal|light/.test(m.name); m.receiveShadow = true; }
   for (const m of wellG.children) { m.renderOrder = -2; m.receiveShadow = true; m.castShadow = !/pavers|gcover|ivy/.test(m.name); }

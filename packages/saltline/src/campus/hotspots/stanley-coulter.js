@@ -448,7 +448,7 @@ export async function build(G = {}, zone) {
   void G; void zone;
   const M = mats();
   const nearK = nearKit(M), farK = farKit(M);
-  packPlain(nearK, farK);
+  packPlain(nearK, farK, /paving|mulch/);
   const near = nearK.group(ID + '-near'), far = farK.group(ID + '-far');
   for (const m of near.children) { m.castShadow = !/paving|mulch/.test(m.name); m.receiveShadow = true; }
   for (const m of far.children) m.receiveShadow = true;

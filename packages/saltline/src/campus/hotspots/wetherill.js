@@ -682,7 +682,7 @@ export async function build(G = {}, zone) {
   void zone; REC = []; ACS.length = 0; seed = 7;
   const M = mats();
   const nearK = nearKit(M), farK = farKit(farMats(M));
-  packPlain(nearK, farK);
+  packPlain(nearK, farK, /lawn|mulch|paver|court|walk|carve/);
   const near = nearK.group(ID + '-near'), far = farK.group(ID + '-far');
   for (const m of near.children) { m.receiveShadow = true; m.castShadow = !/lawn|mulch|paver|court|walk|carve/.test(m.name); }
   // furniture

@@ -225,7 +225,7 @@ export async function build(G = {}, zone) {
   farK.cap('farConc', rect(179.0, 107.0, 181.2, 133.4), 0.056, 1); farK.cap('farConc', rect(189.1, 107.0, 191.2, 133.4), 0.056, 1);
   farK.cap('farConc', rect(178.0, WALK_S - 0.2, 192.0, 107.1), 0.054, 1);
   for (const bed of BEDS) farK.cap('mulch', bed, 0.04, 0.5);
-  packPlain(nearK, farK);
+  packPlain(nearK, farK, /conc|mulch|plants/);
   const near = nearK.group(ID + '-near'), far = farK.group(ID + '-far');
   for (const m of near.children) { m.receiveShadow = true; m.castShadow = !/conc|mulch|plants/.test(m.name); }
   for (const m of far.children) m.receiveShadow = true;

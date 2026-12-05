@@ -461,7 +461,7 @@ export async function build(G = {}, zone) {
   void G; void zone; FARS = []; seed = 11;
   const M = mats();
   const nearK = nearKit(M), farK = farKit(farMats(M));
-  packPlain(nearK, farK);
+  packPlain(nearK, farK, /mulch|walk|light/);
   const near = nearK.group(ID + '-near'), far = farK.group(ID + '-far');
   for (const m of near.children) { m.receiveShadow = true; m.castShadow = !/mulch|walk|light/.test(m.name); }
   const racks = []; for (let x = 127.0; x <= 137.5; x += 0.9) racks.push({ x, z: 68.6, yaw: 0 });

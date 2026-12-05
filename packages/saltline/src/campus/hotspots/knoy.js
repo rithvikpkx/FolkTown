@@ -519,7 +519,7 @@ export async function build(G = {}, zone) {
   void G; void zone;
   const Mt = mats();
   const { K: nearK, flagAt } = nearKit(Mt), farK = farKit(Mt);
-  packPlain(nearK, farK);
+  packPlain(nearK, farK, /walk|ivy|conc/);
   const near = nearK.group(ID + '-near'), far = farK.group(ID + '-far');
   for (const m of near.children) { m.castShadow = !/walk|ivy|conc/.test(m.name); m.receiveShadow = true; }
   for (const m of far.children) m.receiveShadow = true;

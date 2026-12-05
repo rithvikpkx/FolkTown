@@ -2,12 +2,13 @@
 // still generic OSM massing. A building is a list of parts (footprint ring + height); each part gets textured walls with punched
 // window rows (reveals, frames, sills, optional arched heads), doors with canopies and steps, glass curtain walls, plinth and belt
 // bands, and a flat (parapet), hip, mansard or gable roof. Near/far LOD through lodRoot: the far kit draws the same walls with a
-// one-bay window texture; roofs, parapets and cornices sit in the shared "always" group. Lives in lib/ so the hotspot glob skips it.
+// one-bay window texture; roofs, parapets and cornices (the "always" kit) are folded into both near and far (packedGroups). Lives in lib/ so the hotspot glob skips it.
 // World metres, x east, z south, y up, y = 0 at grade (the loader lifts the module onto the terrain).
 import { Group, MeshStandardMaterial, DoubleSide, CanvasTexture, RepeatWrapping, SRGBColorSpace } from 'three';
 import { liftMaterial } from './alt-academic-core-leaflift.js';
 import { std } from './common.js';
-import { Kit, Buf, T, pbr, flat, glassMat, parallaxGlass, bayTexture, lodRoot, wallEdges, edges, offsetRing, archHead } from './g3-southwest-kit.js';
+import { packPlain } from './alt-academic-core-pack.js';
+import { Kit, T, pbr, flat, glassMat, parallaxGlass, bayTexture, lodRoot, wallEdges, edges, offsetRing, archHead } from './g3-southwest-kit.js';
 
 const L1 = (m, gain = 1.6) => liftMaterial(m, { gain, through: 0 });
 const rep = (m, sx, sy = sx) => { for (const k of ['map', 'normalMap', 'roughnessMap']) if (m[k]) m[k].repeat.set(sx, sy); return m; };
@@ -288,39 +289,21 @@ function buildInto(spec, K, F, GK, M) {
 // ---------------------------------------------------------------- draw-call packing (perf pass)
 // 1) the "always" kit (roofs, parapets, cornices) is folded into both the near and the far kit, so a material used by both
 //    is one draw instead of two (the always tris are stored twice, drawn once). 2) Plain untextured materials (frames, metal,
-//    membranes, soffits; no map, no lift shader, not glass) are packed into three vertex-coloured materials by finish, so a
-//    building draws one mesh for all its frame and trim colours. Glass, textured and lifted materials are untouched.
-const VC = {
-  matteHi: { r: 0.9, m: 0, keys: ['membrane', 'membraneDk', 'shrub', 'soffit', 'soffitDk'] },
-  matte: { r: 0.66, m: 0, keys: ['frameW', 'wood', 'soffitWood'] },
-  metal: { r: 0.52, m: 0.35, keys: ['metalRoof', 'metalGrey', 'mech', 'frameDk', 'frameAl', 'frameBr', 'metalLt', 'metalGreen', 'bayDoor'] },
-};
-const VCM = new Map();
-function vcMat(k) {
-  if (!VCM.has(k)) VCM.set(k, new MeshStandardMaterial({ side: DoubleSide, vertexColors: true, roughness: VC[k].r, metalness: VC[k].m, name: 'cov_vc_' + k }));
-  return VCM.get(k);
-}
-function appendBuf(dst, src, col) {
+//    membranes, soffits, far glass; no map, no lift shader) are packed by packPlain into one mesh per render state, with
+//    colour, roughness and metalness carried per vertex, so the look is exact. Textured and lifted materials are untouched.
+function appendBuf(dst, src) {
   for (let i = 0; i < src.p.length; i++) dst.p.push(src.p[i]);
   for (let i = 0; i < src.n.length; i++) dst.n.push(src.n[i]);
   for (let i = 0; i < src.uv.length; i++) dst.uv.push(src.uv[i]);
-  if (dst.c) { const nv = src.p.length / 3; for (let i = 0; i < nv; i++) dst.c.push(col[0], col[1], col[2]); }
+  if (dst.c) for (let i = 0; i < src.c.length; i++) dst.c.push(src.c[i]);
   dst.tris += src.tris;
-}
-function packKit(kit) {
-  for (const k of Object.keys(VC)) {
-    let dst = null;
-    for (const name of VC[k].keys) {
-      const b = kit.B[name]; if (!b || !b.tris) continue;
-      if (!dst) dst = kit.B['vc:' + k] = new Buf(vcMat(k), true);
-      const c = b.mat.color; appendBuf(dst, b, [c.r, c.g, c.b]); delete kit.B[name];
-    }
-  }
 }
 /** near + far groups with the always kit folded in and plain materials packed; returns { near, far } */
 export function packedGroups(name, K, F, GK) {
-  for (const [n, b] of Object.entries(GK.B)) if (b.tris) for (const k of [K, F]) appendBuf(k.b(n), b);
-  packKit(K); packKit(F);
+  for (const [n, b] of Object.entries(GK.B)) if (b.tris) for (const k of [K, F]) {
+    const d = k.b(n); if (!!d.c !== !!b.c) throw new Error('cov fold: colour mismatch ' + n); appendBuf(d, b);
+  }
+  packPlain(K, F);
   return { near: K.group(name + ':near'), far: F.group(name + ':far') };
 }
 

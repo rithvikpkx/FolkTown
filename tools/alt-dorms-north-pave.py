@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""alt/dorms-north: hardscape cells around the cover-kit buildings of one module (downtown State Street).
+"""alt/dorms-north: hardscape cells around the cover-kit buildings of a module (downtown State Street, the west-bank riverfront).
 
 Paves from the curb to the building face and across the lots behind, so the village reads as hardscape rather than lawn.
 Output: packages/saltline/src/campus/hotspots/data/alt-dorms-north-pave.json, { moduleId: { r: [[x0, z0, x1, z1, m]], lamps, trees } }
@@ -29,7 +29,18 @@ MODULES = {
                            '116427236', '301838021']},
         **{w: 0 for w in ['301838016', '71497505', '71497489', '955889856', '955889857', '764679346', '860910546']},
     },
+    # west-bank riverfront: parking lots and aprons around the shopping centre, hotels and the River Rd sheds; the skating
+    # lodge sits in the park (0)
+    'dn-cover-riverfront': {
+        'relation/13928949#1': 30, 'relation/13928949': 12, '283273587': 15, '555857540': 22, '283273616': 15, '283273618': 18,
+        '283273619': 16, '283273600': 22, '230052559': 18, '547374963': 0,
+    },
 }
+
+# per-module options. svc: service drives are part of the lot (no concrete side strips, and the lot asphalt runs right under
+# the drive: roads.js lifts its surface 0.06 m with a polygon offset, the drape sits at 0.03, so the drive draws on top with
+# no grass seam along its stair-stepped cell edge); apron: concrete apron width at building faces
+OPTS = {'dn-cover-riverfront': {'svc': True, 'apron': 2.0}}
 
 Z = json.load(open(os.path.join(ROOT, 'data/zones/hifi-campus.json')))
 COVER = json.load(open(os.path.join(HS, 'data/alt-dorms-north-cover.json')))
@@ -65,7 +76,9 @@ def bbox(p):
 
 out = {}
 for mod, table in MODULES.items():
-    mine = {('way/' + w): d for w, d in table.items()}
+    mine = {(w if '/' in w else 'way/' + w): d for w, d in table.items()}
+    opt = OPTS.get(mod, {})
+    apron = opt.get('apron', APRON)
     bb = [1e9, 1e9, -1e9, -1e9]
     for w, d in mine.items():
         b = bbox(COVER[w]['p'])
@@ -95,12 +108,15 @@ for mod, table in MODULES.items():
                     best, bd = k, d
             if best not in mine or bd > mine[best] or bd == 0:
                 continue
-            re_ = min((seg_dist(x, z, a, b) - hw for a, b, hw, _ in roads), default=1e9)
+            if opt.get('svc'):
+                re_ = min((seg_dist(x, z, a, b) - hw for a, b, hw, k in roads if k != 'service'), default=1e9)
+            else:
+                re_ = min((seg_dist(x, z, a, b) - hw for a, b, hw, _ in roads), default=1e9)
             if re_ < CURB:
                 continue
             if any(in_poly(x, z, c) for c in cols):
                 continue
-            grid[j][i] = 0 if (re_ < SIDE or bd < APRON) else 1
+            grid[j][i] = 0 if (re_ < SIDE or bd < apron) else 1
     # merge: runs along x, then stack identical runs down z
     runs = {}
     rects = []

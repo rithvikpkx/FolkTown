@@ -2247,6 +2247,15 @@ Already in the repo, reused for comparison:
 09.jpg	https://commons.wikimedia.org/wiki/File:UniversityHall.JPG	unknown	Public domain	2560x1920
 ```
 
+### wabash-landing (4 files, 1 needs-clearance)
+
+```text
+riverfront-aerial-esri.jpg | Esri World Imagery (https://services.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer, Esri, Maxar, Earthstar Geographics) | needs-clearance | made with reference/alt/tools/aerial.py, reference only, x 1000..1400 z 380..900 at 1.6 px/m
+wabash-landing-055.jpg | Wikimedia Commons (https://commons.wikimedia.org/wiki/File:West_Lafayette_Indiana_Wabash_Landing_055.jpg, Chris Light at English Wikipedia) | CC BY-SA 3.0 | reference only, Wabash Landing shop fronts
+boathouse-backside.jpg | Wikimedia Commons (https://commons.wikimedia.org/wiki/File:Boathouse_backside.jpg, Kuhl.phill) | CC BY-SA 4.0 | reference only, Purdue Crew boathouse bays
+skyline-from-west-lafayette.jpg | Wikimedia Commons (https://commons.wikimedia.org/wiki/File:Lafayette_skyline_from_West_Lafayette.png, Huw Williams (Huwmanbeing)) | Public domain | reference only, converted to JPG; Hilton Garden Inn (right foreground) storey count and colours
+```
+
 ### wang (4 files, 4 needs-clearance)
 
 ```text

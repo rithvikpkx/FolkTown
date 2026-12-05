@@ -117,7 +117,7 @@ export function coverMats() {
     stucco: std({ color: 0xd9d0bf, roughness: 0.95, ...warm }),
     siding: std({ map: sidingTex(), color: 0xf0ede6, roughness: 0.8, ...warm }),
     sidingGrey: std({ map: sidingTex(), color: 0x9aa0a4, roughness: 0.8 }),
-    sidingTan: std({ map: sidingTex(), color: 0xc9b896, roughness: 0.8 }),
+    sidingTan: std({ map: sidingTex(), color: 0xe2ccb2, roughness: 0.8, ...warm }),
     sidingBlue: std({ map: sidingTex(), color: 0x7f93a6, roughness: 0.8 }),
     cconc: pbr('concrete034', { color: 0xd2cdc2, rough: 0.9, ns: 0.5 }),
     stone: std({ color: 0xe2d8c0, roughness: 0.85, emissive: 0x30261a, emissiveIntensity: 1 }), // flat light limestone (concrete034 reads slate-grey on thin trims)
@@ -139,7 +139,7 @@ export function coverMats() {
   return M;
 }
 const FARTX = new Map();
-const WALLHEX = { brickRed: '#94503d', brickBrown: '#7a4234', brickDark: '#6a4136', brickOrange: '#a1603f', brickBuff: '#c4ab86', brickTan: '#a8896a', panelGrey: '#8b8c8c', panelTan: '#b0a083', panelWhite: '#d4d2cc', stucco: '#d2c9b8', siding: '#e4e1d9', sidingGrey: '#959ba0', sidingTan: '#c2b290', sidingBlue: '#7d90a2', conc: '#bdb8ad', cconc: '#c3beb3', stone: '#d8cfb8' };
+const WALLHEX = { brickRed: '#94503d', brickBrown: '#7a4234', brickDark: '#6a4136', brickOrange: '#a1603f', brickBuff: '#c4ab86', brickTan: '#a8896a', panelGrey: '#8b8c8c', panelTan: '#b0a083', panelWhite: '#d4d2cc', stucco: '#d2c9b8', siding: '#e4e1d9', sidingGrey: '#959ba0', sidingTan: '#d4bea4', sidingBlue: '#7d90a2', conc: '#bdb8ad', cconc: '#c3beb3', stone: '#d8cfb8' };
 // far material for a wall + window rhythm (bay x storey tile)
 function farMat(K, key, b) {
   const W = b.win, id = `far_${key}_${W.bay}_${b.storey}_${W.w}_${W.h}_${W.sill}_${W.frame}`;
@@ -351,7 +351,7 @@ export function coverModule(cfg) {
   });
   // clusters: greedy by distance (one built per frame, each with its own near/far swap)
   const CL = [];
-  for (const p of plans) { let cl = CL.find((c) => Math.hypot(c.c[0] - p.c[0], c.c[1] - p.c[1]) < 110); if (!cl) { cl = { c: p.c.slice(), list: [] }; CL.push(cl); } cl.list.push(p); }
+  for (const p of plans) { let cl = CL.find((c) => Math.hypot(c.c[0] - p.c[0], c.c[1] - p.c[1]) < (cfg.clusterR ?? 110)); if (!cl) { cl = { c: p.c.slice(), list: [] }; CL.push(cl); } cl.list.push(p); }
   for (const cl of CL) { cl.c = [cl.list.reduce((a, p) => a + p.c[0], 0) / cl.list.length, cl.list.reduce((a, p) => a + p.c[1], 0) / cl.list.length]; }
   const all = plans.flatMap((p) => p.raw), bb = bboxOf(all), centre = [(bb[0] + bb[2]) / 2, (bb[1] + bb[3]) / 2];
   const CLEAR = plans.map((p) => outRing(p.ring, 1.2));

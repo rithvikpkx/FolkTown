@@ -277,3 +277,20 @@ Gaps: the FUSE courtyards, the Library pier caps and the Dudley sunshades are no
 | Our Saviour Lutheran | way/860901797 | dn-cover-northrow | steep gable nave, flat S wing, angled NW narthex, steel cross |
 
 All five have aerial references only. The stray line in the first cv-library shot was not from the cover kit. The camera stood inside a context-massing building at x 547–593, z 281–295, and what showed was the edge of its roof. The library pose has since been moved into the street.
+
+### Batch 3 (`dn-cover-downtown`, West Lafayette village)
+
+Seventeen footprints around State Street between the Vine Street block and the east apartments. Three helper specs in the module cover them:
+
+- `RET(wall, on)`: two- to four-storey brick retail with a cornice, stone lintels and a shopfront on the street face. Used for 116427224, 116427226, 116427249, 71497514, 116427239 (hipped shingle roof), Von's 116427236 (shops on the N face) and 301838021 (one storey, shop on the W face).
+- `MID(wall, on)`: mid-rise mixed use, a brick shop base with panel or brick floors above and a flat coping. Used for 302408404 (shops W), 860916350 (shops S), 955677965 and 860910546 (brick, no base split).
+- `HOUSE(wall)`: a gabled shingle-roof apartment house with its entry facing the road. Used for 301838016, 71497505, 71497489 (brick base, grey siding), 955889856, 955889857 (blue siding on brick) and 764679346.
+
+Kit changes:
+
+- `clusterR` on `coverModule` (default 110) sets the radius for grouping buildings into one far-LOD cluster. Downtown uses 170, which cut it to 73 draws near and 22 far.
+- `sidingTan` is warmer (0xe2ccb2) so it no longer reads olive in shade.
+
+References are aerial only (`reference/alt/downtown`, Esri, about 100 m crops in the side-by-sides). None of these buildings has a free photo, so the walls are generic choices that match the roof colour and type in the aerial.
+
+Shots: cv-statest, cv-vons, cv-midrise, cv-sidest, cv-eastapts, cv-downtown-air. Hotstats: 119213 tris, 627 far, 73 draws, 22 far.

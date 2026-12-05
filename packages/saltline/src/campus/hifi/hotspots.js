@@ -46,10 +46,12 @@
 //  - In-module LOD stays the module's job: THREE.LOD or a `pump` (hotspots/lib/alt-airport-kit.js) that swaps near/far
 //    meshes by camera distance; keep far meshes merged (one draw per material) and textures ≤ 1K beyond 150 m.
 //  Status at runtime: window.__hifi.hot.late = { pending, built, ms }; hot.buildDeferred(name) forces one.
-import { Box3, ExtrudeGeometry, Frustum, Matrix4, Mesh, MeshStandardMaterial, Shape, Sphere, Vector2, Vector3 } from 'three';
+import { Box3, BufferAttribute, BufferGeometry, DynamicDrawUsage, ExtrudeGeometry, Frustum, Matrix4, Mesh, MeshStandardMaterial, Shape, Sphere, Vector2, Vector3 } from 'three';
 import { createLightPool, describeOnly } from './lights.js';
 import { compileForWorld } from './prewarm.js';
 import { fixModule } from './collision-fixes.js';
+import { lampLitTree } from './night.js';
+import { createPumpDriver, findPumps, packFarGroups } from './far-pack.js';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 
 const modules = import.meta.glob('../hotspots/*.js');
@@ -220,7 +222,7 @@ function postProcess(G, name, h) {
     footprints: (h.footprints || []).filter((p) => Array.isArray(p) && p.length > 2).map((p) => ({ poly: p, bb: bbox2(p) })),
     group: h.group, solids, clear: (h.clear || []).map((p) => ({ poly: p, bb: bbox2(p) })), view: h.view,
     noGrass: (h.noGrass || []).filter((p) => Array.isArray(p) && p.length > 2),
-    floor, centre: { x: c.x, z: c.z }, radius, top: gTop0 + lift.baseY, base: lift.baseY, stats: h.stats, update: h.update,
+    floor, centre: { x: c.x, z: c.z }, radius, top: gTop0 + lift.baseY, base: lift.baseY, stats: h.stats, update: h.update, farPack: h.farPack,
     terrainAware: aware, boxes, interiorBoxes, lights, navOpen,
   };
   // what the physics and the bots' map get: the lists above with the audit's corrections (collision-fixes.js).
@@ -404,8 +406,55 @@ export async function loadAllHotspots(G, zone, { protect = [], filter = param('h
  */
 export function installHotspots(G, root, hot, { physics = true, hide = HIDE, onLate = null, seen = null } = {}) {
   const proxyMat = new MeshStandardMaterial({ color: 0xa08672, roughness: 0.9, metalness: 0 });
+  // draw-call savings (far-pack.js): LOD pumps driven from the scene instead of drawn (?pumps=0 off), far groups packed into
+  // vertex-colour meshes (?farpack=0 off, or farPack: false in a module's build result or lod), far proxies merged per
+  // 256 m block (?proxyblock=0 off). None of it in the collision bake.
+  const bake = param('bake') === '1';
+  const driver = G.scene && !bake && param('pumps') !== '0' ? createPumpDriver(G.scene) : null;
+  const farOn = !!G.renderer && !bake && param('farpack') !== '0';
+  const fp = hot.farPack = { modules: 0, meshesIn: 0, meshesOut: 0, pumps: 0, reverted: [], blocks: 0 };
+  const packOne = (l) => {
+    const pumps = findPumps(l.group);
+    if (!pumps.length) return;
+    if (farOn && l.farPack !== false && !(l.lod && l.lod.farPack === false)) {
+      try {
+        const r = packFarGroups(l, pumps, G, { hide });
+        if (r) { l.farPacked = r; fp.modules++; fp.meshesIn += r.meshesIn; fp.meshesOut += r.meshesOut; }
+      } catch (e) { console.warn('[hotspots] far pack', l.name, e); }
+    }
+    if (driver) { driver.add(pumps); fp.pumps = driver.count; }
+  };
+  // far proxies of all modules whose centre is in one 256 m block share one mesh; the tick writes the index buffer with the
+  // ranges of the modules whose proxy is shown (only when that set changes), so per-module hiding works as before
+  const BLOCK = 256, blocks = new Map(), useBlocks = param('proxyblock') !== '0';
+  const rebuildBlock = (b) => {
+    let n = 0; for (const l of b.mods) n += l.proxyGeo.attributes.position.count;
+    const P = new Float32Array(n * 3), N = new Float32Array(n * 3); let o = 0;
+    for (const l of b.mods) { const a = l.proxyGeo.attributes, c = a.position.count; P.set(a.position.array.subarray(0, c * 3), o * 3); N.set(a.normal.array.subarray(0, c * 3), o * 3); l.proxyRange = [o, c]; o += c; }
+    const g = new BufferGeometry(); g.setAttribute('position', new BufferAttribute(P, 3)); g.setAttribute('normal', new BufferAttribute(N, 3));
+    const idx = new BufferAttribute(n > 65535 ? new Uint32Array(n) : new Uint16Array(n), 1); idx.setUsage(DynamicDrawUsage); g.setIndex(idx); g.setDrawRange(0, 0); g.computeBoundingSphere();
+    const m = new Mesh(g, proxyMat); m.name = 'hotspot_proxy_block_' + b.k; m.castShadow = false; m.visible = false;
+    if (b.mesh) { root.remove(b.mesh); b.mesh.geometry.dispose(); }
+    b.mesh = m; root.add(m); b.dirty = true; fp.blocks = blocks.size;
+  };
+  const refreshBlock = (b) => {
+    const idx = b.mesh.geometry.index, a = idx.array; let n = 0;
+    for (const l of b.mods) if (l.proxy.visible) { const [s, c] = l.proxyRange; for (let i = 0; i < c; i++) a[n++] = s + i; }
+    idx.clearUpdateRanges(); if (n) idx.addUpdateRange(0, n); idx.needsUpdate = true;
+    b.mesh.geometry.setDrawRange(0, n); b.mesh.visible = n > 0; b.dirty = false;
+  };
+  const addProxy = (l, g) => {
+    if (!useBlocks || !g.attributes.normal) { l.proxy = new Mesh(g, proxyMat); l.proxy.name = 'hotspot_proxy_' + l.name; l.proxy.visible = false; l.proxy.castShadow = false; root.add(l.proxy); return; }
+    const k = Math.floor(l.centre.x / BLOCK) + '_' + Math.floor(l.centre.z / BLOCK);
+    let b = blocks.get(k); if (!b) { b = { k, mods: [], mesh: null, dirty: true }; blocks.set(k, b); }
+    l.proxyGeo = g; l.proxy = { name: 'hotspot_proxy_' + l.name, visible: false, block: b }; b.mods.push(l);
+    rebuildBlock(b);
+  };
   const installOne = (l) => {
     root.add(l.group);
+    const hd0 = l.lod && l.lod.hide;
+    l.hide = hd0 > 0 ? hd0 : hide;
+    packOne(l);
     if (physics && G.physics) {
       const P = l.phys || l; // with the collision audit's corrections
       for (const s of P.solids) {
@@ -418,10 +467,8 @@ export function installHotspots(G, root, hot, { physics = true, hide = HIDE, onL
     }
     try { // far proxy: only solids taller than 2.5 m (piers, walls, buildings), not benches
       const geos = l.solids.filter((s) => !s.elevated && !s.noProxy && (s.relTop ?? s.top) > 2.5).map((s) => { const b0 = s.base ?? 0; const sh = new Shape(s.poly.map(([x, z]) => new Vector2(x, -z))); return new ExtrudeGeometry(sh, { depth: Math.max(0.5, s.top - b0), bevelEnabled: false }).rotateX(-Math.PI / 2).translate(0, b0, 0); });
-      if (geos.length) { const g = mergeGeometries(geos.map((q) => q.toNonIndexed())); l.proxy = new Mesh(g, proxyMat); l.proxy.name = 'hotspot_proxy_' + l.name; l.proxy.visible = false; l.proxy.castShadow = false; root.add(l.proxy); geos.forEach((q) => q.dispose()); }
+      if (geos.length) { const g = mergeGeometries(geos.map((q) => q.toNonIndexed())); addProxy(l, g); geos.forEach((q) => q.dispose()); }
     } catch (e) { console.warn('[hotspots] proxy failed for', l.name, e); }
-    const hd = l.lod && l.lod.hide;
-    l.hide = hd > 0 ? hd : hide;
   };
   for (const l of hot.list) { l.lod = l.lod || null; installOne(l); }
 
@@ -450,6 +497,9 @@ export function installHotspots(G, root, hot, { physics = true, hide = HIDE, onL
       }
       st('onLate');
       try { if (onLate) onLate(l); } catch (e) { console.warn('[hotspots] onLate', d.name, e); }
+      // street-lamp light term (night.js): hifi/index.js patches the level once at load, so a late module is patched here,
+      // before its compile (the materials it shares with loaded modules are patched already and are skipped)
+      if (param('lamplight') !== '0') try { lampLitTree(l.group); } catch (e) { console.warn('[hotspots] lamp light', d.name, e); }
       st('compile');
       // compile its materials in parallel instead of on first sight (textures: prewarm.js re-scans the level root)
       const gl = G.renderer;
@@ -484,9 +534,10 @@ export function installHotspots(G, root, hot, { physics = true, hide = HIDE, onL
         const inView = fr.intersectsSphere(sph);
         const hd = l.hide || hide;
         l.group.visible = inView && d < hd;
-        if (l.proxy) l.proxy.visible = inView && d >= hd;
+        if (l.proxy) { const pv = inView && d >= hd; if (pv !== l.proxy.visible) { l.proxy.visible = pv; if (l.proxy.block) l.proxy.block.dirty = true; } }
         if (l.group.visible && l.lights && l.lights.length) lit.push(l.lights);
       }
+      for (const b of blocks.values()) if (b.dirty) refreshBlock(b);
       if (lightPool) lightPool.update(p, lit);
       if (pend.length && !busy && ++frame % 15 === 0 && (typeof window === 'undefined' || window.__ready)) {
         const agl = G.terrain && G.terrain.heightAt ? p.y - G.terrain.heightAt(p.x, p.z) : 0;
@@ -495,6 +546,17 @@ export function installHotspots(G, root, hot, { physics = true, hide = HIDE, onL
       }
     }
     for (const l of hot.list) if (l.update && l.group.visible) { try { l.update(t); } catch (e) { if (!l.err) { l.err = 1; console.warn('[hotspots]', l.name, 'update threw', e); } } }
+    // packed far groups: a kit that moved, re-draped or recoloured a packed source gets its far group back as it was (first
+    // frames a module is shown, then twice a second while it is)
+    for (const l of hot.list) {
+      if (!l.farPacked || !l.group.visible) continue;
+      l.fpN = (l.fpN || 0) + 1;
+      if (l.fpN > 3 && l.fpN % 30) continue;
+      if (l.farPacked.check()) {
+        fp.reverted.push(l.name); console.info('[hotspots] far pack reverted for', l.name, '(a packed mesh changed at run time)');
+        if (param('lamplight') !== '0') try { lampLitTree(l.group); } catch { /* not fatal */ }
+      }
+    }
   });
 }
 

@@ -2,7 +2,7 @@
 // torch sconces between the east slot windows, light maple lattice ceiling on dark girders, drum pendants, slate diamond carpet,
 // maple tables / chairs, the long communal table, banquettes, food murals, the curved mezzanine with stainless columns, a glass
 // rail and a white fascia over a curved navy tufted banquette) and the Thyme Square servery (round island under a blue-lit
-// soffit with blue glass pendants, white terrazzo with a purple ring, grill / pizza / deli / dessert stations on beige tile).
+// soffit with blue glass pendants, glossy white terrazzo with a magenta band, the Thyme Square name on a green produce backdrop, grill / pizza / deli / dessert stations on beige tile).
 // References: reference/alt/ford-dining/interior/ (scholer-0201-39 dining room, scholer-0201-65 Thyme Square servery).
 // Murals, signs, carpet, terrazzo and upholstery textures are drawn in code (canvas).
 //
@@ -34,7 +34,7 @@ const MZ0 = -520.5, MZ1 = -501.45, MX = -469.0, MB = 2.6;            // curved m
 const mzX = (z) => MX + MB * Math.sin((Math.PI * (z - MZ0)) / (MZ1 - MZ0));
 const GIRD = [-546.1, -541.4, -536.7, -532.0, -527.3, -522.6, -517.9, -513.2, -508.5, -503.8];
 const GABLE = [[-470.48, -468.48, 8.0], [-466.9, -463.9, 7.9], [-462.32, -460.32, 8.0]]; // south gable windows (x0, x1, sill: module y)
-const FOOD = [[0.78, 0.22, 0.14], [0.86, 0.62, 0.2], [0.42, 0.6, 0.24], [0.9, 0.84, 0.66], [0.55, 0.32, 0.18], [0.7, 0.16, 0.2], [0.95, 0.9, 0.82]];
+const FOOD = [[0.78, 0.22, 0.14], [0.86, 0.62, 0.2], [0.42, 0.6, 0.24], [0.9, 0.84, 0.66], [0.55, 0.32, 0.18], [0.7, 0.16, 0.2], [0.95, 0.9, 0.82], [0.3, 0.55, 0.16], [0.56, 0.76, 0.3], [0.92, 0.45, 0.12]];
 
 // ---------- code-drawn textures ----------
 const ROWS = [
@@ -46,12 +46,28 @@ const ROWS = [
   { t: 'DESSERTS', font: 'bold 74px Helvetica, Arial, sans-serif', fg: '#f4efe6', bg: '#5a3a7a', sp: 10 },
   { t: 'SERVERY', font: 'bold 64px Helvetica, Arial, sans-serif', fg: '#d6b678', bg: '#2c241e', sp: 12 },
   { t: 'TODAY AT FORD', font: 'bold 62px Georgia, "Times New Roman", serif', fg: '#ead7a8', bg: '#1f2a24', sp: 5 },
+  { draw: thymeBackdrop }, // the Thyme Square name over a green produce photo panel (scholer-0201-65)
 ];
+function thymeBackdrop(g, y, W, H) {
+  const R = rng(65), gr = g.createLinearGradient(0, y, W, y + H);
+  gr.addColorStop(0, '#2f5424'); gr.addColorStop(0.5, '#5f8a34'); gr.addColorStop(1, '#335a26'); g.fillStyle = gr; g.fillRect(0, y, W, H);
+  const prod = ['#c8322a', '#e2b23a', '#79a83a', '#e86a2a', '#a5c94a', '#8a2a3a', '#f0e2b0'];
+  for (let i = 0; i < 150; i++) { // produce heaped along the bottom and at both ends, leaving the name clear
+    const x = R() * W, edge = Math.min(x, W - x) < 200, yy = y + H - R() * (edge ? H : H * 0.32), r = 5 + R() * 13;
+    g.fillStyle = prod[Math.floor(R() * prod.length)]; g.beginPath(); g.arc(x, yy, r, 0, 7); g.fill();
+    g.fillStyle = 'rgba(255,255,255,0.3)'; g.beginPath(); g.arc(x - r * 0.3, yy - r * 0.3, r * 0.3, 0, 7); g.fill();
+  }
+  g.font = 'italic bold 80px "Brush Script MT", "Snell Roundhand", Georgia, serif'; g.textAlign = 'center'; g.textBaseline = 'middle';
+  g.fillStyle = 'rgba(10,25,8,0.55)'; g.fillText('thyme square', W / 2 + 3, y + H * 0.42 + 4);
+  g.fillStyle = '#f6f2e6'; g.fillText('thyme square', W / 2, y + H * 0.42);
+  g.strokeStyle = '#d9d2c0'; g.lineWidth = 6; g.strokeRect(3, y + 3, W - 6, H - 6);
+}
 let ATLAS = null;
 function atlas() {
   if (ATLAS) return ATLAS;
   const W = 1024, H = 128, c = cv(W, H * ROWS.length), g = c.getContext('2d'), uv = [];
   ROWS.forEach((r, i) => {
+    if (r.draw) { r.draw(g, i * H, W, H); uv.push({ u0: 0, u1: 1, v0: 1 - (i + 1) / ROWS.length, v1: 1 - i / ROWS.length, aspect: W / H }); return; }
     g.fillStyle = r.bg; g.fillRect(0, i * H, W, H);
     g.font = r.font; g.letterSpacing = `${r.sp ?? 0}px`; g.fillStyle = r.fg; g.textAlign = 'center'; g.textBaseline = 'middle';
     g.fillText(r.t, W / 2, i * H + H / 2 + 3);
@@ -85,22 +101,25 @@ function muralTex() { // four abstract produce paintings (2 x 2 cells of 512 x 2
   }
   return ctex(c);
 }
-function carpetTex() { // slate diamond carpet, 2 m tile
+function carpetTex() { // grey-blue carpet with a small diamond tread (scholer-0201-39), 1.2 m tile of 8 x 8 diamonds
   const c = cv(256, 256), g = c.getContext('2d'), R = rng(5);
-  g.fillStyle = '#4b5156'; g.fillRect(0, 0, 256, 256);
+  g.fillStyle = '#676a70'; g.fillRect(0, 0, 256, 256);
   const im = g.getImageData(0, 0, 256, 256), d = im.data;
-  for (let i = 0; i < d.length; i += 4) { const n = (R() - 0.5) * 16; d[i] += n; d[i + 1] += n; d[i + 2] += n; }
+  for (let i = 0; i < d.length; i += 4) { const n = (R() - 0.5) * 18; d[i] += n; d[i + 1] += n; d[i + 2] += n * 1.1; }
   g.putImageData(im, 0, 0);
-  const diag = (col, w, off) => { g.strokeStyle = col; g.lineWidth = w; for (const k of [-256, 0, 256]) { g.beginPath(); g.moveTo(k + off, 0); g.lineTo(k + 256 + off, 256); g.moveTo(k + 256 + off, 0); g.lineTo(k + off, 256); g.stroke(); } };
-  diag('#3a3f43', 7, 0); diag('#7d7258', 2, 12); diag('#7d7258', 2, -12);
-  g.fillStyle = '#6d5f48'; for (const [x, y] of [[128, 0], [0, 128], [256, 128], [128, 256], [128, 128], [0, 0], [256, 0], [0, 256], [256, 256]]) { g.beginPath(); g.arc(x, y, 6, 0, 7); g.fill(); }
-  return rep(ctex(c), 0.5);
+  g.strokeStyle = '#4f5359'; g.lineWidth = 3;
+  for (let k = -256; k <= 256; k += 32) { g.beginPath(); g.moveTo(k, 0); g.lineTo(k + 256, 256); g.moveTo(k + 256, 0); g.lineTo(k, 256); g.stroke(); }
+  g.fillStyle = '#7d7a72'; for (let y = 16; y < 256; y += 32) for (let x = 0; x <= 256; x += 32) { g.beginPath(); g.arc(x, y, 2.2, 0, 7); g.fill(); }
+  return rep(ctex(c), 1 / 1.2);
 }
-function terrazzoTex() { // white terrazzo, 2 m tile
-  const c = cv(512, 512), g = c.getContext('2d'), R = rng(9), cols = ['#b9b2a6', '#8c867c', '#d6cfc2', '#5d5a55', '#c9b89a', '#f7f5f0', '#a89c88'];
-  g.fillStyle = '#e9e5dc'; g.fillRect(0, 0, 512, 512);
-  for (let i = 0; i < 7000; i++) { g.fillStyle = cols[Math.floor(R() * cols.length)]; const s = 0.8 + R() * R() * 4; g.fillRect(R() * 512, R() * 512, s, s * (0.6 + R() * 0.8)); }
-  return rep(ctex(c), 0.5);
+let TERRAZZO = null;
+function terrazzoTex() { // glossy white terrazzo, fine chips, 2 m tile (shared by the white floor and the magenta band)
+  if (TERRAZZO) return TERRAZZO;
+  const c = cv(512, 512), g = c.getContext('2d'), R = rng(9), cols = ['#d8d2c6', '#c4bcae', '#e6e0d4', '#9a948a', '#dccbb0', '#ffffff', '#bfb3a0'];
+  g.fillStyle = '#f2efe9'; g.fillRect(0, 0, 512, 512);
+  for (let i = 0; i < 5000; i++) { g.fillStyle = cols[Math.floor(R() * cols.length)]; const s = 0.7 + R() * R() * 2.6; g.fillRect(R() * 512, R() * 512, s, s * (0.6 + R() * 0.8)); }
+  TERRAZZO = rep(ctex(c), 0.5);
+  return TERRAZZO;
 }
 function tuftTex() { // navy diamond-tufted upholstery, 0.5 m tile
   const c = cv(128, 128), g = c.getContext('2d');
@@ -326,7 +345,7 @@ function plan(K, live, ctx) {
     fan('ceiling', poly, 6.2, true);
     K.collide(poly, 0, MY, { noProxy: true });
     for (const z of [-517, -513, -509, -505]) { const x = mzX(z) - 0.8; lathe('steel', x, z, [[0.36, MY], [0.36, MY + 0.08], [0.28, MY + 0.08], [0.28, 6.12], [0.36, 6.12], [0.36, 6.2]], 16); }
-    for (const z of [-518.5, -514.5, -510.5, -506.5, -503]) { const x = mzX(z) - 1.4; hq('lamp', [[x - 0.12, z - 0.12], [x + 0.12, z - 0.12], [x + 0.12, z + 0.12], [x - 0.12, z + 0.12]], 6.19, true); K.lightPool(x, z, 1.6, { y: MY + 0.012, intensity: 0.14, color: 0xffe2b8 }); }
+    for (const z of [-518.5, -514.5, -510.5, -506.5, -503]) { const x = mzX(z) - 1.4; hq('lamp', [[x - 0.12, z - 0.12], [x + 0.12, z - 0.12], [x + 0.12, z + 0.12], [x - 0.12, z + 0.12]], 6.19, true); K.lightPool(x, z, 1.6, { y: MY + 0.012, intensity: 0.15, color: 0xffd09a }); }
     // banquette tables + chairs along the curve
     for (let k = 0; k < 9; k++) {
       const z = MZ0 + 1.2 + ((MZ1 - MZ0 - 2.4) * k) / 8, dxdz = ((MB * Math.PI) / (MZ1 - MZ0)) * Math.cos((Math.PI * (z - MZ0)) / (MZ1 - MZ0));
@@ -354,26 +373,47 @@ function plan(K, live, ctx) {
     K.beam(buf('dark'), [x, DH - 0.3, z], [x, 5.95, z], 0.015);
     lathe('shade', x, z, [[0.3, 5.6], [0.3, 5.95], [0.03, 5.95]], 12);
     lathe('lamp', x, z, [[0, 5.62], [0.28, 5.62]], 12);
-    K.lightPool(x, z, 2.2, { intensity: 0.12, color: 0xffe2b8 });
+    K.lightPool(x, z, 2.4, { intensity: 0.15, color: 0xffd09a });
   }
-  for (const z of [-542, -530, -518, -506]) K.light(-462, 6.5, z, { color: 0xffe0b0, intensity: 20, distance: 22 });
+  for (const z of [-542, -530, -518, -506]) K.light(-462, 6.5, z, { color: 0xffcf92, intensity: 30, distance: 26 });
 
   // ======================= THYME SQUARE SERVERY =======================
-  const sw = { y1: SH + 0.3, thick: 0.3, caps: false, mat: 'wall' };
+  const sw = { y1: SH + 0.3, thick: 0.3, caps: false, mat: 'wallWarm' };
   K.wallWithOpenings([-481.7, -541.8], [-481.7, -519], sw);
   K.wallWithOpenings([-481.7, -541.8], [-472.0, -541.8], sw);
   K.wallWithOpenings([-481.7, -519], [-472.0, -519], sw);
+  // warm lining on the servery face of the hall wall (the openings cut through), beige stone tile on the station walls to 2.4 m
+  holeWall('wallWarm', [-472.11, SZ0], [-472.11, SZ1], [-1, 0], 0, SH, [[3.65, 9.65, 0, 3.6], [13.15, 19.15, 0, 3.6]], { rev: 0.005 });
+  panel('tile', SX0 + 0.01, (SZ0 + SZ1) / 2, [1, 0], SZ1 - SZ0, 0, 2.4, null);
+  panel('tile', (SX0 + SX1) / 2, SZ0 + 0.01, [0, 1], SX1 - SX0, 0, 2.4, null);
+  panel('tile', (SX0 + SX1) / 2, SZ1 - 0.01, [0, -1], SX1 - SX0, 0, 2.4, null);
+  for (const [a, b, n] of [[[SX0 + 0.02, SZ0], [SX0 + 0.02, SZ1], [1, 0]], [[SX0, SZ0 + 0.02], [SX1, SZ0 + 0.02], [0, 1]], [[SX0, SZ1 - 0.02], [SX1, SZ1 - 0.02], [0, -1]]]) vq('maple', a, b, 2.4, 2.47, n);
   K.slab({ x0: SX0, z0: SZ0, x1: SX1, z1: SZ1 }, 0, { thick: 0.02, mat: 'terrazzo' });
   const ip = (r, t) => [IC[0] + Math.cos(t) * r, IC[1] + Math.sin(t) * r], deg = (a) => (a * Math.PI) / 180;
-  for (let i = 0; i < 32; i++) { const t0 = (i / 32) * Math.PI * 2, t1 = ((i + 1) / 32) * Math.PI * 2; hq('purple', [ip(2.8, t0), ip(2.8, t1), ip(4.2, t1), ip(4.2, t0)], 0.004, false); }
+  // magenta terrazzo band hugging the island kick, a thin white-metal divider strip at its outer edge
+  for (let i = 0; i < 48; i++) { const t0 = (i / 48) * Math.PI * 2, t1 = ((i + 1) / 48) * Math.PI * 2; hq('magenta', [ip(2.25, t0), ip(2.25, t1), ip(3.75, t1), ip(3.75, t0)], 0.004, false, 1); hq('steel', [ip(3.75, t0), ip(3.75, t1), ip(3.79, t1), ip(3.79, t0)], 0.005, false); }
   K.ceilingGrid({ x0: SX0, z0: SZ0, x1: SX1, z1: SZ1 }, SH, { lights: false, every: 3.0, tile: 0.6, gridMat: 'steel', mat: 'ceiling', lightMat: 'lamp' });
-  // the round island: ten counter segments facing out, granite top, sneeze guard, food pans
+  // the round island: ten counter segments facing out, granite top, steel pans heaped with salad, an angled sneeze guard
+  // (front glass + glass shelf on steel rails) on the posts
+  const pan = (x, z, yaw, w, d) => {
+    K.box(buf('steel'), x, 0.925, z, w, 0.05, d, yaw);
+    K.box(buf('food'), x, 0.955, z, w - 0.04, 0.04, d - 0.04, yaw, FOOD[Math.floor(R() * FOOD.length)]);
+    const cy = Math.cos(yaw), sy = Math.sin(yaw);
+    for (let j = 0; j < 3; j++) { const a = (R() - 0.5) * (w - 0.12), b = (R() - 0.5) * (d - 0.1); K.box(buf('food'), x + a * cy + b * sy, 0.985, z - a * sy + b * cy, 0.06 + R() * 0.06, 0.03, 0.05 + R() * 0.05, yaw + R(), FOOD[Math.floor(R() * FOOD.length)]); }
+  };
   for (let k = 0; k < 10; k++) {
     const t0 = deg(-150 + 30 * k), t1 = deg(-120 + 30 * k);
-    K.counter(ip(IR, t0), ip(IR, t1), { h: 0.9, depth: 0.85, mat: 'maple', topMat: 'granite', kickMat: 'steel', glassGuard: true });
-    for (const f of [0.3, 0.7]) { const t = t0 + (t1 - t0) * f, p = ip(IR - 0.42, t); K.box(buf('food'), p[0], 0.93, p[1], 0.5, 0.06, 0.3, Math.atan2(-Math.cos(t), -Math.sin(t)), FOOD[Math.floor(R() * FOOD.length)]); }
+    K.counter(ip(IR, t0), ip(IR, t1), { h: 0.9, depth: 0.85, mat: 'maple', topMat: 'granite', kickMat: 'steel' });
+    for (const f of [0.2, 0.5, 0.8]) { const t = t0 + (t1 - t0) * f, p = ip(IR - 0.4, t); pan(p[0], p[1], Math.atan2(-Math.cos(t), -Math.sin(t)), 0.34, 0.5); }
+    const A = (r, y, t) => [IC[0] + Math.cos(t) * r * Math.cos((t1 - t0) / 2) / Math.cos(t - (t0 + t1) / 2), y, IC[1] + Math.sin(t) * r * Math.cos((t1 - t0) / 2) / Math.cos(t - (t0 + t1) / 2)];
+    const tm = (t0 + t1) / 2, out = [Math.cos(tm), 0.6, Math.sin(tm)];
+    Q('guard', A(IR - 0.05, 1.05, t0), A(IR - 0.05, 1.05, t1), A(IR - 0.28, 1.44, t1), A(IR - 0.28, 1.44, t0), out);
+    Q('guard', A(IR - 0.28, 1.44, t0), A(IR - 0.28, 1.44, t1), A(IR - 0.72, 1.44, t1), A(IR - 0.72, 1.44, t0), [0, 1, 0]);
+    K.beam(buf('steel'), A(IR - 0.05, 1.05, t0), A(IR - 0.05, 1.05, t1), 0.012);
+    K.beam(buf('steel'), A(IR - 0.28, 1.45, t0), A(IR - 0.28, 1.45, t1), 0.014);
+    K.beam(buf('steel'), A(IR - 0.72, 1.45, t0), A(IR - 0.72, 1.45, t1), 0.012);
   }
-  for (let k = 0; k <= 10; k++) { const p = ip(IR, deg(-150 + 30 * k)); bx('steel', p[0] - 0.02, 0.9, p[1] - 0.02, p[0] + 0.02, 1.45, p[1] + 0.02); }
+  for (let k = 0; k <= 10; k++) { const t = deg(-150 + 30 * k), p = ip(IR - 0.5, t); bx('steel', p[0] - 0.02, 0.9, p[1] - 0.02, p[0] + 0.02, 1.45, p[1] + 0.02); }
   // blue-lit soffit, fascia with the Thyme Square name, blue glass pendants
   lathe('ceiling', IC[0], IC[1], [[0, 3.3], [3.3, 3.3]], 32);
   lathe('blueBand', IC[0], IC[1], [[3.31, 3.3], [3.31, 3.45]], 32);
@@ -397,24 +437,33 @@ function plan(K, live, ctx) {
   const ST = [
     { a: [-480.75, -540.8], b: [-480.75, -536], n: [1, 0], c: SX0 + 0.01, row: 2 },
     { a: [-480.75, -524.8], b: [-480.75, -520], n: [1, 0], c: SX0 + 0.01, row: 3 },
-    { a: [-473.2, -540.9], b: [-479.5, -540.9], n: [0, 1], c: SZ0 + 0.01, row: 4 },
+    { a: [-473.2, -540.9], b: [-479.5, -540.9], n: [0, 1], c: SZ0 + 0.01, row: 4, thyme: true },
     { a: [-479.5, -519.9], b: [-473.2, -519.9], n: [0, -1], c: SZ1 - 0.01, row: 5 },
   ];
   for (const s of ST) {
-    K.counter(s.a, s.b, { h: 0.9, depth: 0.75, mat: 'maple', topMat: 'granite', kickMat: 'steel', glassGuard: true });
+    K.counter(s.a, s.b, { h: 0.9, depth: 0.75, mat: 'maple', topMat: 'granite', kickMat: 'steel' });
     const L = dist2(s.a, s.b), mid = [(s.a[0] + s.b[0]) / 2, (s.a[1] + s.b[1]) / 2], wc = s.n[0] ? [s.c, mid[1]] : [mid[0], s.c];
-    panel('tile', wc[0], wc[1], s.n, L + 0.4, 0.9, 2.4, null);
-    sign(s.row, wc[0] + s.n[0] * 0.01, wc[1] + s.n[1] * 0.01, s.n, 0.5, 2.9);
+    if (s.thyme) { // the Thyme Square name on its green produce backdrop, framed in dark wood over the salad / deli station
+      const h = 0.85, w = h * 8, yc = 3.1;
+      bx('dark', mid[0] - w / 2 - 0.06, yc - h / 2 - 0.06, s.c, mid[0] + w / 2 + 0.06, yc + h / 2 + 0.06, s.c + 0.04);
+      if (live) { const r = atlas().uv[8]; panel('sign', mid[0], s.c + 0.045, s.n, w, yc - h / 2, yc + h / 2, [r.u0, r.v0, r.u1, r.v1]); }
+    } else sign(s.row, wc[0] + s.n[0] * 0.01, wc[1] + s.n[1] * 0.01, s.n, 0.5, 2.9);
     const u = [(s.b[0] - s.a[0]) / L, (s.b[1] - s.a[1]) / L], nn = [-u[1], u[0]];
-    for (let k = 0; k < 4; k++) { const f = (k + 0.5) / 4, p = [s.a[0] + u[0] * L * f + nn[0] * 0.4, s.a[1] + u[1] * L * f + nn[1] * 0.4]; K.box(buf('food'), p[0], 0.93, p[1], 0.95, 0.06, 0.38, Math.atan2(-u[1], u[0]), FOOD[Math.floor(R() * FOOD.length)]); }
+    const np = Math.floor((L - 0.3) / 0.42);
+    for (let k = 0; k < np; k++) { const f = (k + 0.5) / np, p = [s.a[0] + u[0] * L * f + nn[0] * 0.38, s.a[1] + u[1] * L * f + nn[1] * 0.38]; pan(p[0], p[1], Math.atan2(-u[1], u[0]), 0.34, 0.48); }
+    const G = (f, o, y) => [s.a[0] + u[0] * L * f + nn[0] * o, y, s.a[1] + u[1] * L * f + nn[1] * o];
+    Q('guard', G(0, 0.05, 1.05), G(1, 0.05, 1.05), G(1, 0.26, 1.42), G(0, 0.26, 1.42), [s.n[0], 0.6, s.n[1]]);
+    Q('guard', G(0, 0.26, 1.42), G(1, 0.26, 1.42), G(1, 0.6, 1.42), G(0, 0.6, 1.42), [0, 1, 0]);
+    for (const [o, y] of [[0.05, 1.05], [0.26, 1.43], [0.6, 1.43]]) K.beam(buf('steel'), G(0, o, y), G(1, o, y), 0.012);
+    for (let k = 0; k <= 4; k++) K.beam(buf('steel'), G(k / 4, 0.6, 0.9), G(k / 4, 0.6, 1.43), 0.018);
   }
   bx('steel', SX0, 2.2, -540.8, -480.7, 2.5, -536);
   bx('brick', SX0, 0.9, -523.6, -481.25, 2.2, -521.2); bx('dark', -481.25, 1.2, -522.9, -481.23, 1.75, -521.9);
   // thresholds in the openings
   for (const [z0, z1] of [[-538, -532], [-528.5, -522.5]]) K.slab({ x0: -472.1, z0, x1: FX0, z1 }, 0, { thick: 0.02, mat: 'stoneInt' });
   K.slab({ x0: -468.2, z0: FZ1, x1: -458.2, z1: LZN }, 0, { thick: 0.02, mat: 'stoneInt' });
-  K.light(-476.5, 3.5, -535.5, { color: 0xfff0dc, intensity: 10, distance: 12 });
-  K.light(-476.5, 3.5, -525, { color: 0xfff0dc, intensity: 10, distance: 12 });
+  K.light(-476.5, 3.5, -535.5, { color: 0xfff0dc, intensity: 13, distance: 12 });
+  K.light(-476.5, 3.5, -525, { color: 0xfff0dc, intensity: 13, distance: 12 });
 
   // ======================= ENTRANCE LOBBY =======================
   const P = se.P, sAt = (x, o) => { const a = P(0, o), b = P(1, o); return (x - a[0]) / (b[0] - a[0]); };
@@ -467,10 +516,13 @@ function plan(K, live, ctx) {
 export function fordInterior({ baseY, brick, se, east }) {
   const materials = lazyMats({
     carpet: () => S({ map: carpetTex(), roughness: 0.96, name: 'ford_int_carpet' }),
-    terrazzo: () => S({ map: terrazzoTex(), roughness: 0.32, name: 'ford_int_terrazzo' }),
+    terrazzo: () => S({ map: terrazzoTex(), roughness: 0.14, name: 'ford_int_terrazzo' }),
+    magenta: () => S({ map: terrazzoTex(), color: 0xa23a68, roughness: 0.16, name: 'ford_int_terrazzo_magenta' }),
+    wallWarm: () => S({ color: 0xdcc8a6, roughness: 0.88, name: 'ford_int_plaster_warm' }),
+    guard: () => S({ color: 0xdff0ee, transparent: true, opacity: 0.22, roughness: 0.05, metalness: 0.2, depthWrite: false, name: 'ford_int_sneeze_guard' }),
     ceilDark: () => S({ color: 0x2a2622, roughness: 0.9, name: 'ford_int_ceiling_dark' }),
-    lattice: () => S({ color: 0xc9a878, roughness: 0.7, name: 'ford_int_lattice' }),
-    wall: () => S({ color: 0xe8e1d4, roughness: 0.9, name: 'ford_int_plaster' }),
+    lattice: () => S({ color: 0xc4925a, roughness: 0.7, name: 'ford_int_lattice' }),
+    wall: () => S({ color: 0xebdfca, roughness: 0.9, name: 'ford_int_plaster' }),
     maple: () => S({ color: 0xc89a62, roughness: 0.5, name: 'ford_int_maple' }),
     dark: () => S({ color: 0x2a2724, roughness: 0.7, name: 'ford_int_dark' }),
     chairWood: () => S({ color: 0xb98a56, roughness: 0.55, name: 'ford_int_chair' }),
@@ -482,12 +534,11 @@ export function fordInterior({ baseY, brick, se, east }) {
     steel: () => S({ color: 0xc4c8cc, metalness: 0.8, roughness: 0.25, name: 'ford_int_steel' }),
     glass: () => clearArchGlassMaterial({ name: 'ford_int_glass' }),
     shade: () => S({ color: 0xf4f1ea, emissive: 0x6a5a44, emissiveIntensity: 0.6, roughness: 0.6, name: 'ford_int_shade' }),
-    lamp: () => S({ color: 0xffffff, emissive: 0xffe2b8, emissiveIntensity: 2.2, roughness: 0.4, name: 'ford_int_lamp' }),
+    lamp: () => S({ color: 0xffffff, emissive: 0xffd8a2, emissiveIntensity: 2.2, roughness: 0.4, name: 'ford_int_lamp' }),
     mural: () => S({ map: muralTex(), roughness: 0.85, name: 'ford_int_mural' }),
     sign: () => S({ map: atlas().tex, roughness: 0.5, metalness: 0.1, name: 'ford_int_sign' }),
     granite: () => S({ color: 0x3a3634, roughness: 0.3, metalness: 0.1, name: 'ford_int_granite' }),
     food: () => S({ vertexColors: true, roughness: 0.6, name: 'ford_int_food' }),
-    purple: () => S({ color: 0x5a3a7a, roughness: 0.35, name: 'ford_int_purple' }),
     blueBand: () => S({ color: 0x2f6cff, emissive: 0x2f6cff, emissiveIntensity: 1.5, roughness: 0.4, name: 'ford_int_blue_band' }),
     blueGlass: () => S({ color: 0x2a5fc0, emissive: 0x1b48a8, emissiveIntensity: 1.3, roughness: 0.2, metalness: 0.1, name: 'ford_int_blue_glass' }),
     tile: () => S({ map: ashlarTex({ base: [214, 196, 160], tile: 1, bw: 0.3, bh: 0.3, bond: 0, joint: 0.008, vary: 8, seed: 17 }), roughness: 0.4, name: 'ford_int_tile' }),

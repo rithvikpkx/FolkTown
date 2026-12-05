@@ -345,7 +345,8 @@ export async function buildHifi(G, zone, { walk = false } = {}) {
   const pickInterior = () => {
     if (hot.list.length !== intN) { intN = hot.list.length; interiors = hot.list.flatMap((l) => l.interiorBoxes || []); }
     if (!interiors.length || !G.camera) return;
-    G.camera.getWorldPosition(camP);
+    // the camera as last rendered (shot / fly overrides move G.camera after level.update), like the hotspot culling
+    if (camSeen.frame > 0) camP.copy(camSeen.position); else G.camera.getWorldPosition(camP);
     const inside = (q) => camP.x > q.min.x && camP.x < q.max.x && camP.z > q.min.z && camP.z < q.max.z && camP.y > q.min.y - 0.5 && camP.y < q.max.y;
     const d2 = (q) => (inside(q) ? -1 : Math.max(q.min.x - camP.x, 0, camP.x - q.max.x) ** 2 + Math.max(q.min.z - camP.z, 0, camP.z - q.max.z) ** 2);
     pickD.fill(Infinity); pickB.fill(null);

@@ -34,12 +34,12 @@ export const PRESETS = {
   // moonlight from the south-east (the image has no moon); hdriAz turns the image's town glow (u ~ 0.62) to the east, where
   // Lafayette is
   night: {
-    // fill (owner, Chauncey felt dim): moon 0.34, sky light x1.8 and a brighter ground bounce so streets and facades read;
-    // the moon and ground bounce lean blue so the (neutral-warm LED) lamp pools contrast in hue, not only brightness, and
-    // exposure is up a little so the step from pool to surroundings is smaller
-    file: 'qwantani_night_puresky', az: 150, el: 38, hdriAz: 103.2, sun: [0.5, 0.64, 1.0], power: 0.34, exp: 1.15, env: 1.8,
-    haze: [0.022, 0.028, 0.045], gain: 1.0, zenith: [0.01, 0.015, 0.03], ground: [0.025, 0.031, 0.042], hazeK: 2.2, viewKey: 0.25, night: true,
-    tune: { volSigma: 0.006, volAmbient: 0.5, volSunScale: 0.6, bloom: 0.16, bloomMix: 0.7, flare: 0, streak: 0.05, maxExposure: 1.85, minExposure: 0.6 },
+    // fill: moon 0.27, sky light x1.4, exposure 1.07 (owner: halfway back from the round-6b fill, which read too bright in
+    // Chauncey). Moon, sky fill and ground bounce are a near-neutral, very slightly cool grey (the strong blue looked off):
+    // envSat desaturates the sky image for the lighting capture only (the visible sky keeps its colour)
+    file: 'qwantani_night_puresky', az: 150, el: 38, hdriAz: 103.2, sun: [0.75, 0.8, 0.9], power: 0.27, exp: 1.07, env: 1.4, envSat: 0.3,
+    haze: [0.026, 0.029, 0.035], gain: 1.0, zenith: [0.01, 0.015, 0.03], ground: [0.029, 0.03, 0.033], hazeK: 2.2, viewKey: 0.25, night: true,
+    tune: { volSigma: 0.006, volAmbient: 0.5, volSunScale: 0.6, bloom: 0.16, bloomMix: 0.7, flare: 0, streak: 0.05, maxExposure: 1.7, minExposure: 0.6 },
   },
 };
 const DAY_GROUND = [0.3, 0.32, 0.27], DAY_ZENITH = [0.16, 0.34, 0.66];
@@ -72,12 +72,13 @@ export function applyEarly() {
 const yaw = (p = P) => { const s = sunDir(p); return Math.atan2(s.z, s.x) - p.hdriAz * D; };
 
 const FRAG = `// SALTLINE_SKY
-uniform sampler2D tSky; uniform float uYaw, uGain; uniform vec3 uHaze, uGround;
+uniform sampler2D tSky; uniform float uYaw, uGain, uSat; uniform vec3 uHaze, uGround;
 varying vec3 vDir;
 void main(){
   vec3 d = normalize(vDir);
   vec2 uv = vec2((atan(d.z, d.x) - uYaw) / 6.2831853 + 0.5, 0.5 + asin(clamp(d.y, -1.0, 1.0)) / 3.14159265);
   vec3 c = texture2D(tSky, vec2(fract(uv.x), uv.y)).rgb * uGain;
+  c = mix(vec3(dot(c, vec3(0.2126, 0.7152, 0.0722))), c, uSat); // 1 for the visible sky; preset envSat in the env capture
   float hz = exp(-max(d.y, 0.0) * 9.0);
   c = mix(c, uHaze, hz * 0.45);                      // gentle haze toward the horizon (sky keeps its natural blue)
   c = mix(c, uGround, smoothstep(0.0, -0.12, d.y));   // below horizon: ground bounce colour (env capture)
@@ -128,7 +129,7 @@ const loadTex = (name) => texs[name] || (texs[name] = new Promise((res, rej) => 
 function captureEnv(G, name, tex) {
   const R = G.render, mat = R.sky.material, p = PRESETS[name];
   const m2 = mat.clone();
-  m2.uniforms = { ...mat.uniforms, tSky: { value: tex }, uYaw: { value: yaw(p) }, uGain: { value: p.gain }, uHaze: { value: new Color().setRGB(...p.haze) }, uGround: { value: new Color().setRGB(...(p.ground || DAY_GROUND)) } };
+  m2.uniforms = { ...mat.uniforms, tSky: { value: tex }, uYaw: { value: yaw(p) }, uGain: { value: p.gain }, uSat: { value: p.envSat ?? 1 }, uHaze: { value: new Color().setRGB(...p.haze) }, uGround: { value: new Color().setRGB(...(p.ground || DAY_GROUND)) } };
   const s = new Scene(), env = new Mesh(R.sky.geometry, m2);
   env.frustumCulled = false; s.add(env);
   return sharedPmrem(R.renderer).fromScene(s, 0, 0.1, 100).texture;
@@ -164,7 +165,7 @@ export async function installSky(G) {
   const tex = await loadTex(TOD);
   const mat = R.sky.material;
   Object.assign(mat.uniforms, {
-    tSky: { value: tex }, uYaw: { value: yaw() }, uGain: { value: P.gain },
+    tSky: { value: tex }, uYaw: { value: yaw() }, uGain: { value: P.gain }, uSat: { value: 1 },
     uHaze: { value: new Color().setRGB(...P.haze) }, uGround: { value: new Color().setRGB(...(P.ground || DAY_GROUND)) },
   });
   mat.fragmentShader = FRAG;

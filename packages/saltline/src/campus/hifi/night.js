@@ -91,8 +91,9 @@ export function haloGeometry(spots) {
   return registerPool(g);
 }
 
-// falloff (1 - r^2)^2 over six rings: no visible ring edge, a long soft tail
-const SEG = 16, RING = [0, 0.15, 0.32, 0.5, 0.68, 0.85, 1], FALL = RING.map((r) => (1 - r * r) ** 2), LIFT = 0.22;
+// falloff (1 - r^2)^2 over four rings and ten sides (70 triangles a pool, was 176: the outer ring is black, so the polygon
+// never shows): no visible ring edge, a long soft tail
+const SEG = 10, RING = [0, 0.25, 0.5, 0.75, 1], FALL = RING.map((r) => (1 - r * r) ** 2), LIFT = 0.22;
 /**
  * Draped soft discs, one per spot { x, z, r, k? } (k scales the centre brightness), following hy(x, z) + a small lift.
  * wt(x, z), optional, scales each vertex (roads.js: a quarter on grass / soil, where a full pool read as a neon disc).

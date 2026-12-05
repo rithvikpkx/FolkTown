@@ -8,7 +8,7 @@
 import { BoxGeometry, BufferGeometry, Color, CylinderGeometry, Float32BufferAttribute, Group, InstancedMesh, Matrix4, Mesh, MeshStandardMaterial, Points, Quaternion, ShapeUtils, Vector2, Vector3 } from 'three';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { PROTO, MATS } from '../env/furniture.js';
-import { addLampLights, haloGeometry, haloMaterial, lampLit, lampMaterial, poolGeometry, poolMaterial } from './night.js';
+import { addLampLights, haloGeometry, haloMaterial, lampLit, lampMaterial } from './night.js';
 
 const WALKS = new Set(['footway', 'pedestrian', 'path', 'cycleway']);
 const HALF = { service: 2.4, residential: 3.6, unclassified: 3.2, tertiary: 4, secondary: 4.5, primary: 5, primary_link: 3, secondary_link: 3, tertiary_link: 3 };
@@ -93,9 +93,7 @@ export function buildStreet(G, zone, covers = () => false, opts = {}) {
         out.add(im); tris += (g.attributes.position.count / 3) * list.length;
       }
     }
-    if (name === 'lamp') for (const list of cells.values()) { // night light pools (night.js: drawn only while the lamps are on)
-      const pg = poolGeometry(list.map((it) => ({ x: it.x, z: it.z, r: 9, k: 1 })), hy);
-      if (pg) { const m = new Mesh(pg, poolMaterial()); m.name = 'street_lamp_pools'; m.renderOrder = 3; out.add(m); }
+    if (name === 'lamp') for (const list of cells.values()) { // night halos (drawn only while the lamps are on) + lamp heads for the lampLit surface light
       const hg = haloGeometry(list.map((it) => ({ x: it.x, y: hy(it.x, it.z) + 4.75, z: it.z, k: 0.8 })));
       if (hg) { const m = new Points(hg, haloMaterial()); m.name = 'street_lamp_halo'; m.renderOrder = 4; out.add(m); }
       addLampLights(list.map((it) => ({ x: it.x, y: hy(it.x, it.z) + 4.75, z: it.z, h: 4.75 })));

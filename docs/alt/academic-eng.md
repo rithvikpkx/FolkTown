@@ -150,3 +150,14 @@ These are the unnamed generic footprints with x ≥ 1000 on the west bank, plus 
 - `hotspots/ae-l6-laf-n.js` (east bank): Clear River Church (two buildings), Jane's Gourmet Catering, Lafayette Urban Ministry, four unnamed blocks, and a flat-roofed apartment block. Shot `ae-laf-n-air`.
 
 Gaps: no photos were used. East-bank buildings are deliberately generic. The west-bank roofs and walls are guesses from the aerial, and the heights come from OSM levels or defaults (no lidar there).
+
+## List 7: Lafayette north band, z ≥ 1600 (coverage pass, 5 Dec 2026)
+
+These are all still-generic footprints of 500 m² or more with x ≥ 1000 and z ≥ 1600, plus Hope Chapel (439 m², named). North of campus the river swings west, so every one of them is on the east bank and all are drawn as cheap massing (`smallCom` and `gardenApt`). The other named buildings the coordinator listed (Bauer Community Center, Cartesian, Lafayette Sanitation, Buckles Feed) sit just south of z 1600 and are drawn in `ae-l7-n0.js`. Shot `ae-l7-n0-air`.
+
+- `hotspots/ae-l7-n1w.js`: three white flat-roofed industrial boxes (x 1141..1246).
+- `hotspots/ae-l7-n1e.js`: Saint Ann Church and four neighbours, Hope Chapel, Surplus and Salvage, the school way/868184581, and two small boxes.
+- `hotspots/ae-l7-n2w.js`: ten two-storey condominium and apartment buildings in the wooded hills (x 1015..1380, z 2650..3184).
+- `hotspots/ae-l7-n2e.js`: three apartment buildings, a hip-roofed hall, a red-roofed barn-like building, and three commercial boxes (x 1427..1741, z 2885..3482).
+
+Shots `ae-l7-n1-air`, `ae-l7-n2-air`, `ae-l7-n3-air`. Gaps: deliberately generic, with heights from OSM defaults.

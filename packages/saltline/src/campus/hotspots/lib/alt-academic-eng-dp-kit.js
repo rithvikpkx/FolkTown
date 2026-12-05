@@ -45,7 +45,7 @@ export function dpLod(specs) {
 // ---------------------------------------------------------------- materials (shared by every dp module)
 let MATS = null;
 export const UV = { brick: [1 / 1.9, 1 / 0.95], brickD: [1 / 1.9, 1 / 0.95], brickO: [1 / 1.9, 1 / 0.95], buff: [1 / 1.9, 1 / 0.95], silver: [1 / 4.8, 1 / 4.8], wpanel: [1 / 4.8, 1 / 4.8], dpanel: [1 / 4.8, 1 / 4.8], corr: [1 / 4, 1 / 4], precast: [0.25, 0.25], stone: [0.25, 0.25], white: [1, 1], frame: [1, 1], red: [1, 1], ohd: [1, 1] };
-const FARC = { brick: '#8c4838', brickD: '#6c3c30', brickO: '#9a5038', buff: '#c4ab88', silver: '#a6abb0', wpanel: '#cfd0cc', dpanel: '#5e6266', corr: '#a3a8ad', precast: '#cbc2ad', stone: '#cbbfa4', white: '#d6d6d0', frame: '#3a3e42' };
+const FARC = { brick: '#8c4838', brickD: '#6c3c30', brickO: '#9a5038', buff: '#bdb09a', silver: '#a6abb0', wpanel: '#cfd0cc', dpanel: '#5e6266', corr: '#a3a8ad', precast: '#cbc2ad', stone: '#cbbfa4', white: '#d6d6d0', frame: '#3a3e42' };
 export function dpMats() {
   if (MATS) return MATS;
   const sp = (key, base, o = {}) => { const t = seamPanelTex({ key, base, tile: 4.8, pw: o.pw ?? 1.2, ph: o.ph ?? 0.6, px: 512, seed: o.seed ?? 5 }); return std({ map: t.map, normalMap: t.normal, roughness: o.rough ?? 0.45, metalness: o.metal ?? 0.45 }); };
@@ -54,7 +54,7 @@ export function dpMats() {
     brick: pbr('bricks085', { color: 0xd49a88, ns: 0.9 }), // Discovery Park red brick
     brickD: pbr('bricks085', { color: 0xa47060, ns: 0.9 }), // darker brown-red (1960s labs)
     brickO: pbr('bricks085', { color: 0xe6a688, ns: 0.9 }), // orange-red (Herrick 1930s)
-    buff: pbr('bricks085', { color: 0xf4dcc0, ns: 0.8 }),
+    buff: pbr('bricks085', { color: 0xe2dcd2, ns: 0.8 }), // desaturated: the red base texture read orange under 0xf4dcc0
     silver: sp('dps', [182, 186, 190], { pw: 1.2, ph: 0.6 }), // aluminium rainscreen
     wpanel: sp('dpw', [228, 228, 224], { pw: 1.6, ph: 1.2, metal: 0.2, rough: 0.5, seed: 9 }), // white composite panel
     dpanel: sp('dpd', [92, 96, 100], { pw: 1.2, ph: 0.6, seed: 11 }), // dark grey metal panel
@@ -126,6 +126,61 @@ export function gableRoof(c, eave, rise, o = {}) {
   for (const buf of [B[m], F[m]]) { buf.q(A2, C2, P(out[2], y0), P(out[1], y0), 0.5, 0.5); buf.q(C2, A2, P(out[0], y0), P(out[3], y0), 0.5, 0.5); }
   for (const buf of [B[g], F[g]]) { buf.q(P(A, y1), P(A, y1), P(q[1], eave), P(q[0], eave), gu, gv); buf.q(P(C, y1), P(C, y1), P(q[3], eave), P(q[2], eave), gu, gv); }
   B[o.soffit ?? 'white'].q(P(out[1], y0), P(out[2], y0), P(q[2], y0), P(q[1], y0), 1, 1); B[o.soffit ?? 'white'].q(P(out[3], y0), P(out[0], y0), P(q[0], y0), P(q[3], y0), 1, 1);
+}
+
+// ---------------------------------------------------------------- cheap archetypes for the coverage lists
+// front edge of a ring: nearest to o.front [x,z], else the longest; w = depth behind it
+function frontOf(ring, front) {
+  let best = null;
+  if (front) { const ne = nearestEdge(ring, front); best = { i: ne.i, a: ne.a, b: ne.b, L: ne.L }; }
+  else for (let i = 0; i < ring.length; i++) { const a = ring[i], b = ring[(i + 1) % ring.length], L = Math.hypot(b[0] - a[0], b[1] - a[1]); if (!best || L > best.L) best = { i, a, b, L }; }
+  const e = [(best.b[0] - best.a[0]) / best.L, (best.b[1] - best.a[1]) / best.L], n = [e[1], -e[0]]; let w = 0;
+  for (const p of ring) w = Math.max(w, Math.abs((p[0] - best.a[0]) * e[1] - (p[1] - best.a[1]) * e[0]));
+  return { ...best, e, n, w, mid: [(best.a[0] + best.b[0]) / 2, (best.a[1] + best.b[1]) / 2] };
+}
+// the edge most anti-parallel to f (the back of a bar), if it is long enough
+function backOf(ring, f) {
+  let best = null;
+  for (let i = 0; i < ring.length; i++) { if (i === f.i) continue; const a = ring[i], b = ring[(i + 1) % ring.length], L = Math.hypot(b[0] - a[0], b[1] - a[1]); const dot = ((b[0] - a[0]) * f.e[0] + (b[1] - a[1]) * f.e[1]) / L; if (dot < -0.9 && L > f.L * 0.5 && (!best || L > best.L)) best = { a, b, L, mid: [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2] }; }
+  return best;
+}
+const APT_UP = ['wpanel', 'buff', 'silver', 'wpanel', 'buff'], APT_GR = ['brick', 'brickD', 'brickO', 'brickD', 'brick'];
+// garden apartment block: brick ground floor, siding above, shingle hip (or flat with o.flat), entries mid-front and mid-back
+// o: { levels, top, roof, flat, wall, up, front, sign }
+export function gardenApt(id, k, o = {}) {
+  const d = DATA[id], ring = ccw(d.ring), f = frontOf(ring, o.front), bk = backOf(ring, f), lidar = d.hsrc === 'lidar';
+  const inset = Math.min(f.w * 0.3, 6), rise = o.flat ? 0 : Math.min(3.6, Math.max(1.8, inset * 0.55));
+  const lv = o.levels ?? (lidar ? Math.max(2, Math.min(5, Math.round((d.top - rise - 0.6) / 3.0))) : 3), st = 3.0, eave = o.top ?? lv * st + 0.5;
+  const gr = o.wall ?? APT_GR[k % APT_GR.length], up = o.up ?? APT_UP[k % APT_UP.length];
+  const W = { t: 'punched', bay: 3.4, w: 1.4, h: 1.45, sill: 0.9, cols: 2, reveal: 'white', frame: 'white', sillBuf: 'precast' };
+  const door = (p, walk) => ({ at: p, w: 1.8, h: 2.5, cmat: 'white', cd: 1.8, cw: 4.2, posts: true, pmat: 'white', pr: 0.12, ...(walk ? { walk: [walk] } : {}) });
+  const doors = [door(f.mid, [f.mid[0] + f.n[0] * 10, f.mid[1] + f.n[1] * 10])]; if (bk && bk.L > 14) doors.push(door(bk.mid));
+  return {
+    id, top: eave, ph: o.flat ? 0.6 : 0, storey: st, ground: st, wall: up, roof: o.flat ? undefined : { t: 'none' }, tint: [0.14, 0.17, 0.2], seed: k * 17 + 5,
+    win: W, faces: () => ({ strata: [{ y1: st, wall: gr, win: W }, { wall: up, win: W }] }), doors,
+    plinth: { mat: 'precast', h: 0.4 }, cornice: { mat: 'white', h: 0.3, o: 0.08 }, ...(o.flat ? { rtu: 3 } : {}),
+    ...(o.sign ? { signs: [{ text: o.sign, at: f.mid, y: st + 0.4, h: 0.45, o: 0.05 }] } : {}),
+    ...(o.flat ? {} : { extra: (c) => hipRoof(c, c.top, rise, inset, { mat: o.roof ?? (k % 3 === 0 ? 'shingle' : 'shingleG'), ov: 0.5 }) }),
+  };
+}
+const COM_W = ['brick', 'buff', 'dpanel', 'brickD', 'wpanel', 'silver'];
+// small commercial / office / civic box: flat roof, storefront glass on the front ground floor (o.store !== false), punched
+// windows elsewhere; o: { top, wall, front, store, sign, signColor, roll (bool: roll-up door at the back), hip (roof mat) }
+export function smallCom(id, k, o = {}) {
+  const d = DATA[id], ring = ccw(d.ring), f = frontOf(ring, o.front), lidar = d.hsrc === 'lidar';
+  const top = o.top ?? (lidar ? Math.max(3.8, Math.min(12, d.top - 0.6)) : 4.8), wall = o.wall ?? COM_W[k % COM_W.length];
+  const PW = { t: 'punched', bay: 3.6, w: 1.6, h: 1.5, sill: 1.0, reveal: 'precast' }, NONE = { t: 'none' };
+  const STORE = { t: 'ribbon', h: 2.3, sill: 0.5, m: 1.2, mull: 2.2 }, g = Math.min(top, 4.0);
+  const front = (e) => Math.abs(e.mid[0] - f.mid[0]) + Math.abs(e.mid[1] - f.mid[1]) < 0.5;
+  const doors = [{ at: f.mid, w: 2.0, h: 2.6, cmat: 'silver', cd: 1.8, cw: 4.5, walk: [[f.mid[0] + f.n[0] * 8, f.mid[1] + f.n[1] * 8]] }];
+  const bk = backOf(ring, f); if (o.roll && bk) doors.push({ at: bk.mid, w: 4.0, h: 3.6, cmat: 'corr', cd: 0.5, shrubs: false });
+  return {
+    id, top, ph: o.hip ? 0 : 0.7, storey: top > 6 ? top / Math.round(top / 3.6) : top, ground: g, wall, tint: [0.12, 0.16, 0.2], seed: k * 19 + 7,
+    win: PW, faces: (e) => (front(e) && o.store !== false ? { strata: [{ y1: g, wall, win: STORE }, { wall, win: top > 6 ? PW : NONE }] } : null),
+    doors, plinth: { mat: 'precast', h: 0.3 }, cornice: o.hip ? { mat: 'white', h: 0.3, o: 0.08 } : { mat: wall === 'dpanel' ? 'silver' : 'precast', h: 0.45, o: 0.08 }, ...(o.hip ? { roof: { t: 'none' } } : { rtu: 2 }),
+    ...(o.sign ? { signs: [{ text: o.sign, at: f.mid, y: g + 0.3, h: 0.55, o: 0.06, ...(o.signColor ? { color: o.signColor } : {}) }] } : {}),
+    ...(o.hip ? { extra: (c) => hipRoof(c, c.top, Math.min(3, f.w * 0.15), Math.min(f.w * 0.3, 5), { mat: o.hip, ov: 0.6 }) } : {}),
+  };
 }
 
 // parametric brick house / fraternity (Tower Acres, south-west rows): front = longest edge (or o.front = [x,z] near the street

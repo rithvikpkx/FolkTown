@@ -125,3 +125,15 @@ The coordinator's runtime coverage list. The two big untagged footprints way/108
 - `hotspots/ae-blessed.js`, `ae-wl-city.js`, `ae-covenant.js`, `ae-faith-west.js`, `ae-turf.js`: one building each (Church of the Blessed Sacrament, West Lafayette City Building, Covenant Presbyterian, Faith West Community Center, Daniel Turf Center). Shots `ae-blessed`, `ae-city`, `ae-covenant`, `ae-faith`, `ae-turf`.
 
 Gaps: no exterior photos were used, so walls, entries and heights come from the aerial and OSM. The Wade boiler hall and chimney heights are estimates from the aerial shadows. The southern aerial is low resolution, so the church roofs are simple hips over the whole footprint, and the Blessed Sacrament worship space is not faceted.
+
+## List 5: River Rd strip and north of campus (coverage pass, 5 Dec 2026)
+
+These are the coordinator's list 5 clusters a and b. Clusters c and d (the far-SW apartments, the far west and the singletons) went to academic-core. The kit has two new cheap archetypes. `gardenApt` gives a garden apartment block: brick ground floor, siding above, a shingle hip (or a flat roof), and entries with canopies in the middle of the front and back. `smallCom` gives a small commercial box: flat roof (or a hip), a storefront ribbon on the front ground floor, and an optional roll door at the back. The kit's "buff" is desaturated (0xe2dcd2, far colour #bdb09a) so it no longer reads orange.
+
+- `hotspots/ae-l5-river-n.js`: seven apartment blocks on the levee strip north of State St (way/581700404, 581739534, 581739532, 970743979 (one storey, lidar 5 m), 955677975, 955677973 (white, flat roof), 955677971). Shots `ae-rivn-bars`, `ae-rivn-mid`, `ae-rivn-air`.
+- `hotspots/ae-l5-river-s.js`: River Market Apartments (a four-storey white flat-roofed L-bar), the dark-roofed block way/955677968, and the River Rd commercial row: La Hacienda (tile hip), Village Bottle Shoppe, Campus Inn and Bruno's Pizza. Shots `ae-rivermkt`, `ae-hacienda`, `ae-campusinn`, `ae-rivs-air`.
+- `hotspots/ae-l5-north-e.js`: the seven two-storey rows way/938230635..643, the grey commercial box way/1203330956, the white industrial shed way/1203330963, and the green-gabled building way/1203330962. Shots `ae-n-rows`, `ae-n-sheds`, `ae-n-air-e`.
+- `hotspots/ae-l5-north-w.js`: the 100 m cooling tower strip by Wade (corrugated cells, seven fan stacks), the white service building way/1203330970, and the red-gabled barn way/301832279. Shots `ae-cooling`, `ae-barn`, `ae-n-air-w`.
+- `hotspots/ae-l5-wwtp.js`: the West Lafayette wastewater plant: aeration basins (low concrete box), covered clarifiers, and the control building. Shot `ae-wwtp-air`.
+
+Gaps: no photos were used, so walls and entries come from the aerial and are guesses. The wastewater basins are solid low boxes, not open tanks. The cooling tower has no louvres. The storefront fronts were chosen from the parking side on the aerial.

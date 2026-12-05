@@ -183,7 +183,7 @@ export async function build(G, zone) {
     red: std({ color: 0xb4432c, roughness: 0.55, metalness: 0.2 }), // red-orange planes inside the "A" holes
     roof: std({ color: 0x9c9a94, roughness: 0.95 }),
     mech: std({ color: 0xa7abae, roughness: 0.6, metalness: 0.3 }),
-    sign: std({ map: sign.t, transparent: true, alphaTest: 0.35, roughness: 0.3, metalness: 0.7, ...POFF }),
+    sign: std({ map: sign.t, emissiveMap: sign.t, emissive: 0x5c5c5c, transparent: true, alphaTest: 0.35, roughness: 0.3, metalness: 0.7, ...POFF }), // faint self-light so the brushed letters still read on the shaded face
     kirk: std({ map: kirkTex(), roughness: 0.9, ...POFF }),
     pav: std({ map: tex('hifi/walc/pavers.jpg'), roughness: 0.9, ...POFF }),
     conc: std({ map: tex('walk/concrete-albedo.jpg'), roughness: 0.95, ...POFF }),
@@ -623,10 +623,12 @@ export async function build(G, zone) {
     [[-114, -400.5], [-58, -398.4], [-58, -389.8], [-114, -389.8]],
     [fDC.P(2, 0, 2.2), fDC.P(fDC.L - 2.5, 0, 2.2), fDC.P(fDC.L - 2.5, 0, 6.5), fDC.P(2, 0, 6.5)].map((p) => [p[0], p[2]]),
   ];
+  // grass tufts stay off Kirk Plaza pavers and the walk to the sidewalk (`clear` does not mask the near-camera tufts)
+  const noGrass = [KIRK, (() => { const [a, b] = WALK, L = Math.hypot(b[0] - a[0], b[1] - a[1]), n = [-(b[1] - a[1]) / L * 1.5, (b[0] - a[0]) / L * 1.5]; return [[a[0] + n[0], a[1] + n[1]], [b[0] + n[0], b[1] + n[1]], [b[0] - n[0], b[1] - n[1]], [a[0] - n[0], a[1] - n[1]]]; })()];
   const view = { x: -192, z: -462 }; view.yaw = Math.atan2(-(-130 - view.x), -(-420 - view.z));
   void FR; void zone;
   return {
-    id: ID, replaces: ['way/117146481'], group, solids, clear, view, terrainAware: true, update() {},
+    id: ID, replaces: ['way/117146481'], group, solids, clear, noGrass, view, terrainAware: true, update() {},
     stats: { tris, trisFar, draws: near.children.length, drawsFar: far.children.length, trees: TR.length, baseY },
   };
 }

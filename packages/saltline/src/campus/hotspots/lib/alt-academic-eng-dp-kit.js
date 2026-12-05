@@ -39,7 +39,7 @@ export function dpLod(specs) {
   const pts = specs.flatMap((s) => DATA[s.id].ring), [x0, z0, x1, z1] = bboxOf(pts), centre = [(x0 + x1) / 2, (z0 + z1) / 2];
   const radius = Math.max(...pts.map(([x, z]) => Math.hypot(x - centre[0], z - centre[1]))) + 8;
   const clear = specs.flatMap((s) => [...(s.doors || []).map((d) => padPoly(ccw(DATA[s.id].ring), d)), ...(s.aprons || [])]);
-  return { defer: true, centre, radius, replaces: specs.map((s) => s.id), clear };
+  return { defer: true, centre, radius, replaces: [...new Set(specs.map((s) => s.id))], clear };
 }
 
 // ---------------------------------------------------------------- materials (shared by every dp module)
@@ -61,6 +61,9 @@ export function dpMats() {
     corr: std({ map: cg.map, normalMap: cg.normal, roughness: 0.5, metalness: 0.5 }),
     shingle: std({ map: shingleTex({ base: [112, 54, 44], seed: 21 }), roughness: 0.85 }), // red-brown asphalt shingle
     shingleG: std({ map: shingleTex({ base: [70, 68, 66], seed: 23 }), roughness: 0.85 }),
+    tile: std({ map: shingleTex({ base: [158, 74, 46], seed: 25 }), roughness: 0.8 }), // red clay tile (reads as tile at range)
+    metalG: sp('dpg', [92, 124, 104], { pw: 0.5, ph: 4.8, metal: 0.35, rough: 0.5, seed: 13 }), // green standing-seam roof
+    gold: std({ color: 0xf2b415, roughness: 0.45, metalness: 0.2 }), // McDonald's arch / band yellow
     red: std({ color: 0x8e2c26, roughness: 0.5, metalness: 0.3 }), // painted metal fascia (fire station)
     ohd: std({ color: 0xe6e6e2, roughness: 0.6, metalness: 0.2 }), // overhead / roll-up doors
     signW: null,
@@ -105,6 +108,31 @@ export function hipRoof({ K, B, F, ring }, eave, rise, d, o = {}) {
     fillHoles(buf, inn, [], y1);
   }
   for (let i = 0; i < ring.length; i++) { const j = (i + 1) % ring.length; B[o.soffit ?? 'white'].q([out[i][0], y0, out[i][1]], [out[j][0], y0, out[j][1]], [ring[j][0], y0, ring[j][1]], [ring[i][0], y0, ring[i][1]], 1, 1); }
+}
+
+// parametric brick house / fraternity (Tower Acres, south-west rows): front = longest edge (or o.front = [x,z] near the street
+// face), punched white-trim windows, hipped roof over the whole ring (hipRoof), white-columned porch with a walk out front.
+// o: { wall, roof (material key), walls (palette by k), top, rise, porch: false }
+const HOUSE_WALLS = ['brick', 'brickD', 'brickO', 'brick', 'brickD', 'buff'];
+export function dpHouse(id, k, o = {}) {
+  const d = DATA[id], ring = ccw(d.ring);
+  let best = null;
+  if (o.front) { const ne = nearestEdge(ring, o.front); best = { i: ne.i, a: ne.a, b: ne.b, L: ne.L }; }
+  else for (let i = 0; i < ring.length; i++) { const a = ring[i], b = ring[(i + 1) % ring.length], L = Math.hypot(b[0] - a[0], b[1] - a[1]); if (!best || L > best.L) best = { i, a, b, L }; }
+  const e = [(best.b[0] - best.a[0]) / best.L, (best.b[1] - best.a[1]) / best.L]; let w = 0;
+  for (const p of ring) w = Math.max(w, Math.abs((p[0] - best.a[0]) * e[1] - (p[1] - best.a[1]) * e[0]));
+  const lidar = d.hsrc === 'lidar' || d.hsrc === 'cover', T = o.top ?? d.top;
+  const rise = o.rise ?? (lidar ? Math.min(4.5, Math.max(2.6, w * 0.22)) : 2.8);
+  const eave = lidar || o.top ? Math.max(6.2, T - rise) : 6.4, storey = eave / Math.max(2, Math.round(eave / 3.2));
+  const inset = Math.min(w * 0.3, 5.5, rise / 0.45);
+  const mid = [(best.a[0] + best.b[0]) / 2, (best.a[1] + best.b[1]) / 2], wall = o.wall ?? HOUSE_WALLS[k % HOUSE_WALLS.length];
+  const doors = o.porch === false ? [{ at: mid, w: 1.8, h: 2.5, cmat: 'white', cd: 1.4 }] : [{ at: mid, w: 2.0, h: 2.6, cmat: 'white', cd: 2.8, cw: 6.5, posts: true, pr: 0.2, pmat: 'white', pd: 6, walk: [[mid[0] + (best.b[1] - best.a[1]) / best.L * 14, mid[1] - (best.b[0] - best.a[0]) / best.L * 14]] }];
+  return {
+    id, top: eave, ph: 0, storey, ground: storey, wall, roof: { t: 'none' }, tint: [0.15, 0.17, 0.2], seed: k * 13 + 3,
+    win: { t: 'punched', bay: 3.0, w: 1.2, h: Math.min(1.7, storey - 1.3), sill: 0.9, cols: 2, reveal: 'white', frame: 'white', sillBuf: 'precast' },
+    doors, plinth: { mat: 'precast', h: 0.5 }, cornice: { mat: 'white', h: 0.3, o: 0.08 },
+    extra: (c) => hipRoof(c, c.top, rise, inset, { mat: o.roof ?? (k % 3 === 1 ? 'shingleG' : 'shingle') }),
+  };
 }
 
 // ---------------------------------------------------------------- one building

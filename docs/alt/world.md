@@ -292,6 +292,17 @@ Three new hero modules built with `lib/ctx-apt-kit.js`. Kit extras (piers, porti
 - **Not done (context-owned):** the stair-step stripes on the north hillsides come from the contour mow bands in `ground.js` (the TR block, `band`). Fading them on steeper slopes would be a change to the `sw * bnear` factor there, which is context's file.
 - **Honest gaps.** Dudley's silver cantilever box in the Lambertus photo belongs to `dn-cover-gateway`, not to me. The church's east wing and arcade proportions come from the aerial and one photo. Book Store window posters and door hardware are not modelled. No interiors.
 
+### Round 8 (5 December 2026): night windows for hotspot-own glass
+
+Older named modules (walc, potr, me and others) make their own glass materials, which `nightPaneGlass` never saw, so they sat dark at night while the kit buildings glowed. `nightGlassTree` (`hotspots/lib/glass.js`) now runs inside `lampLitTree`, so it covers both load-time modules and late ones.
+
+- **Which materials count as glass.** A standard material named like glass, glazing, window, win or pane (roughness at most 0.5), or an unnamed polished one (roughness at most 0.15, metalness 0.1 to 0.9, not near white). Emissive materials, materials another night patch already owns, see-through glazing (opacity below 0.3), and lamps, water, signs and vehicles (by material or object name) are skipped. 98 materials are patched at load.
+- **Pattern.** A deterministic lit-window pattern in the fragment shader: rooms 3.4 m wide by 3.8 m storeys, hashed in world space per wall, 25 to 45% of them lit per material, warm or neutral white at a hashed level. Within about 22 m a window texture's dark frames dim the light. Beyond 45 m that mask fades to flat, and the level dims to 60% by 180 m, so distant facades do not glare.
+- **Cost.** +12 programs at load (171 against 159 at the mall), and 0 new programs on a day to night toggle (the night switch is a uniform). `?nightglass=0` turns it off for A/B; `window.__hifi.night.glass` reports the patched count and names.
+- **The "X" windows** seen in far shots are not in the shader: a telephoto shot shows clean rectangles. They come from AA and bloom on bright quads a few pixels across.
+- **Shots** (before `?nightglass=0`, after): `night-glass-mall`, `night-glass-union`, `night-glass-engmall`.
+- **Gaps.** Glass with opacity below 0.3 is left alone, horizontal glass (skylights) stays dark, and the room cells cut some windows half lit.
+
 ## Known gaps and next steps
 
 1. **Junctions:** curb returns, corner fillets, roundabout island edges and turn arrows are in (round 3). No driveway aprons; service-road junctions get asphalt fans but no curb returns. Medians aren't needed so far (OSM maps dual carriageways as separate ways). Bridge decks are visual only, with no walk floor.

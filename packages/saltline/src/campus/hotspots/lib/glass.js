@@ -286,10 +286,13 @@ if (uKgNight > 0.0) {
   // a window atlas: its frames / muntins are its darkest texels (but so is the foot of its glass gradient): dim them a little
   // only, a hard dark-only mask drew lit X shapes (the atlas glare streak)
   float ngM = mix(0.55, 1.0, smoothstep(0.01, 0.06, dot(sampledDiffuseColor.rgb, vec3(0.2126, 0.7152, 0.0722))));
+  // past ~30 m the minified muntin grid aliased into lit 'X' shapes: fade to a flat pane
+  ngM = mix(ngM, 0.8, smoothstep(22.0, 45.0, length(vViewPosition)));
 #else
   float ngM = 1.0 - smoothstep(0.35, 0.7, dot(diffuseColor.rgb, vec3(0.2126, 0.7152, 0.0722))); // light vertex-colour frames stay unlit
 #endif
-  totalEmissiveRadiance += uKgNight * ngV * ngM * step(ngR, uNgLit) * ngW * (0.3 + 0.4 * ngR2) * (0.7 + 0.3 * smoothstep(0.0, 0.8, ngF)) * uNgK;
+  totalEmissiveRadiance += uKgNight * ngV * ngM * step(ngR, uNgLit) * ngW * (0.24 + 0.32 * ngR2) * (0.7 + 0.3 * smoothstep(0.0, 0.8, ngF)) * uNgK
+    * mix(1.0, 0.6, smoothstep(50.0, 180.0, length(vViewPosition))); // few-pixel panes far off: dimmer (the post AA/bloom drew them as 'X's)
 }`;
 const NG_NAME = /glass|window|glaz|pane|(^|[_\-\s])g?win([_\-\s]|$)/i;
 const NG_SKIP = /lamp|light|bulb|globe|lantern|water|pond|pool|fountain|halo|sign|screen|mirror|vehicle|aircraft|airplane|(^|[_\-\s])(car|cars|bus|truck)([_\-\s\d]|$)/i;
@@ -318,7 +321,7 @@ export function nightPlainGlass(m, k = 1) {
     s.fragmentShader = s.fragmentShader
       .replace(C, C + '\nuniform float uKgNight, uNgSeed, uNgLit, uNgK;\n' + NG_VERT_HEAD)
       .replace('#include <emissivemap_fragment>', NG_FRAG);
-  }, 'campus_plain_glass_night_v1');
+  }, 'campus_plain_glass_night_v2');
   return m;
 }
 export const ngStats = { patched: 0, names: [] };

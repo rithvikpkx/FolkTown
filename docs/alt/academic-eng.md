@@ -161,3 +161,27 @@ These are all still-generic footprints of 500 m² or more with x ≥ 1000 and z 
 - `hotspots/ae-l7-n2e.js`: three apartment buildings, a hip-roofed hall, a red-roofed barn-like building, and three commercial boxes (x 1427..1741, z 2885..3482).
 
 Shots `ae-l7-n1-air`, `ae-l7-n2-air`, `ae-l7-n3-air`. Gaps: deliberately generic, with heights from OSM defaults.
+
+## Perf pass: dpModule merges buildings into clusters (5 Dec 2026)
+
+`lib/alt-academic-eng-dp-kit.js` now defaults to `merge: true`. This covers all 39 `dpModule` modules (the `dp-*` and `ae-*` hotspots). Each building is still built in its own g5 kit, exactly as before. Then the buffers are merged per material into spatial clusters (greedy, bbox half-diagonal ≤ 100 m, same `far` distance only), and each cluster gets one near/far pump. A cluster swaps to far at `FARD = far + the largest building-centre offset from the cluster centre`, so no building drops to far LOD nearer than it did alone. Some buildings now stay in near LOD a little further out, which is the only visible difference (shots `w-dp-aerial` and `w-ae-rivn-air`). The far-LOD façade (`farW`) and sign materials are cached by their parameters, so identical ones share a material and merge. Glass keeps its own material. Solids and collider lists are unchanged, and so are triangle counts (near 736,791, far 12,919 across the 39 modules). `merge: false` restores the old per-building groups.
+
+Mesh counts across the 39 modules (from `__hifi.hot`, all modules force-loaded):
+
+| | near meshes | far meshes |
+|---|---|---|
+| before | 2,134 | 569 |
+| after | 1,320 (−38 %) | 431 (−24 %) |
+
+In-game, 1280×720, `q=medium`, `tod=noon`, uncapped headless Chrome. For each pose, the fps shows the range over two runs per build. The run-to-run fps noise on this machine is large (the same aerial gave 42 to 96 fps), so use the draw-call numbers.
+
+| pose | calls before | calls after | tris before | tris after | fps before | fps after |
+|---|---|---|---|---|---|---|
+| w-dp-aerial | 395–474 | 412–419 | 1.53–1.60 M | 1.52–1.54 M | 42–96 | 60–97 |
+| w-dp-herrick | 504 | 477 | 1.59 M | 1.60 M | 110 | 110 |
+| w-ae-rivn-air | 731–754 | 706–737 | 2.04–2.13 M | 2.05–2.15 M | 68–87 | 76–78 |
+| w-ae-rivn-mid | 1,040 | 1,018 | 2.30 M | 2.31 M | 71–92 | 74–102 |
+
+The whole-scene saving is small (about 2 to 13 % of draw calls), because the dp buildings are only part of each view. Roads, massing and trees dominate. Shots look identical to the old build (compared by eye) at `w-dp-herrick` and `w-ae-rivn-mid`. With `far=1`, every cluster shows its far LOD correctly.
+
+Open: draws per cluster are now bounded by distinct materials (about 10 to 20), and clusters are rarely frustum-culled because they are larger. A shared atlas for the per-building wall and trim colours would be the next step.

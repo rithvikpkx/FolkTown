@@ -749,6 +749,9 @@ export async function build(G, zone) {
   }
   S(rect(27.4, 86.9, 28.15, 87.95), { topY: 5.62 }); S(rect(30.05, 86.9, 30.8, 87.95), { topY: 5.62 });
   S(rect(28.15, 86.85, 30.05, 87.95), { baseY: 2.9, topY: RING_TOP, noNav: true }); // over the doorway
+  // entrance landing + steps (K.steps: step i covers i*t..(i+1)*t out from the bottom edge at height (i+1)*h)
+  S(rect(ENT.x0, ENT.z0, ENT.x1, ENT.z1), { topY: ENT.y });
+  for (let i = 0, zb = ENT.z1 + ENT.n * ENT.t; i < ENT.n; i++) S(rect(DC[0] - ENT.w / 2, zb - (i + 1) * ENT.t, DC[0] + ENT.w / 2, zb - i * ENT.t), { topY: (i + 1) * ENT.h });
   S(ANNEX, { topY: AN_H }); S(rect(CONN.x0, CONN.z0, CONN.x1, CONN.z1), { topY: CONN.y1 });
   S(HR, { baseY: 16.4, topY: 22.5, proxyFrom: 0 }); // hall roof over the house ceiling
   S(rect(DC[0] - R1, HZ, DC[0] + R1, 62.4), { baseY: 5.9, topY: RING_TOP, proxyFrom: 0 }); // ring roof over the foyer ceiling

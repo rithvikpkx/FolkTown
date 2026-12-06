@@ -503,6 +503,16 @@ brick piers lit with their own interior brick material beside narrower pilasters
 art, and interior meshes no longer cast sun shadows (the 20 m draw gap below was 19
 meshes × 3 cascades).
 
+Second polish (tone): the hall travertine is warmer and honed (rougher, less sky reflection, so
+it no longer reads grey), tables and chairs are cherry instead of near-black, the mahogany is a
+redder cherry with more sheen, the pale ceiling carries a little emissive for bounce, and the
+chandelier lights are a bit stronger (19, range 17). No geometry or collider change.
+
+Draws at 20 m, re-measured after the shadow fix (`interior-perf.mjs honors`): shipped 818 calls
+vs 847 with the interior hidden (within noise; before the fix 874 vs 797, the +77 being 19 meshes
+drawn into 3 shadow cascades plus the main pass). 50 m 925 / 900, 200 m and 400 m identical,
+inside 794 calls at 100 fps; walking in, worst frame 28.8 ms, no new programs.
+
 Numbers: interior 21 meshes, 63,424 triangles, 8 lights, 21 materials, 91 collider boxes,
 7 solids. Numbers before the polish: Frame at the inside pose (−452, 1.84, 66 → −470, 3.74, 45): 879 calls, 2.43 M
 triangles, 186 programs, 77.5 fps. At 20 m out 874 calls / 2.62 M (no-interior baseline 797 /
@@ -594,8 +604,9 @@ three-storey glass box. Reachable on foot through the glass vestibule under the 
 * **Atrium.** Polished cream terrazzo with the black and gold inlay bands (it carries up
   onto the decks), silver columns on black bases, the level 2 decks with yellow fascias and
   perforated metal guards, cardio machines along the glass and the balcony, the level 3
-  running track (grey lanes, white lane lines), grey upper walls to the yellow band at track
-  level and white above, emissive orange, green, blue and gold LED bars at deck eye level with
+  running track (grey lanes, white lane lines), mid-grey upper walls to the yellow band at track
+  level and white above, emissive orange, green, blue and gold LED bars (one solid colour
+  each, staggered heights, under the band) at deck level with
   white sconces between them, the MAC doors, the court windows above the track, and LED
   strips on a white beam ceiling. The ceiling carries a little emissive as a stand-in for
   bounce light.
@@ -603,7 +614,8 @@ three-storey glass box. Reachable on foot through the glass vestibule under the 
   flight A runs north along the east wall, a landing on the brick, flight B runs back south
   onto the deck. 34 risers of 0.176 m, 0.29 m treads, flights 1.18 m and 1.3 m wide. A white
   core with a clear glass guard and steel rails faces the café and carries the PURDUE RecWell
-  sign; a solid white wall separates the flights. Deck guards close the hole on three sides
+  sign; a solid white wall separates the flights. The core has shadow-gap reveals (base
+  gap, a stringer line along the pitch, two panel joints). Deck guards close the hole on three sides
   and leave the top of flight B open.
 * **Climbing wall.** The sculpted grey tower in the rock-wall bays: faceted rock panels with a
   code-drawn relief normal map (blobs, cracks, panel joints), about 150 coloured holds, top ropes, a grey split-face CMU parapet with a cap, blue mats.

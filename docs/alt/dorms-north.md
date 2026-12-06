@@ -191,11 +191,11 @@ The kit car (`car()` in `lib/alt-dorms-north-kit.js`) is a detailed procedural s
 - **Code:** `hotspots/lib/cary-interior.js`, wired in `hotspots/cary-quad.js` through the lazy `interior` hook. The colliders load eagerly. The meshes are built on first approach (within 120 m of (−359, −527)).
 - **Spaces** (the ground floor of the north range of Cary South, at 1.0 in the module frame, behind the S wing's centre door on the north court):
   - Entrance: the arched door stands open (two leaves swung out flat, 1.94 × 2.35 m clear, a dark tympanum). A paved apron runs out to the court walk. Inside, six steps rise between plastered cheek walls with handrails to the floor at 1.0.
-  - Knight Spot grill (west, after the 2007 photo): stained brown concrete with saw-cut arcs, an elliptical wood ceiling cloud with a red fascia and downlights, a high counter with ten red stools under five pendants, glowing wall discs between the high windows, red glass mosaic columns, round tables with yellow printed tops and cream-seat chairs, the KNIGHT SPOT sign, a Cary poster and a wall TV.
-  - Lounge (east, after the 2005 photo): a grid acoustic ceiling with cross beams, drum lights and downlights, cream round columns, a ring-pattern carpet with a curving brass edge, a polished brown floor with a gold inlay grid, a curved channel-tufted sectional facing a TV, round tables with red-seat black chairs, and a glazed vending room with three machines.
+  - Knight Spot grill (west, after the 2007 photo): glossy amber stained concrete with saw-cut arcs; an elliptical honey-wood cloud that vaults from 3.2 m at its red fascia to 3.42 m at the centre, with dark slat reveals every 0.12 m and downlights; a high counter with ten red stools (round seats, tall back pads, thin splayed legs, foot rings) under five pendants; glowing wall discs between the high windows; red glass mosaic columns; round tables with yellow printed tops and thin black chairs (arched back bands, padded pale-yellow seats); the KNIGHT SPOT sign, a Cary poster and a wall TV. Warm khaki walls under warm (0xffc684) light.
+  - Lounge (east, after the 2005 photo): a grid acoustic ceiling with cross beams, drum lights and downlights, cream round columns, a ring-pattern carpet with a curving brass edge, a glossy caramel terrazzo floor (roughness 0.1, a fine mottle) with a gold inlay grid, a curved channel-tufted sectional facing a TV, round tables with red-seat black chairs, and a glazed vending room with three machines.
   - Two closed doors (one on the grill's back wall, one in the lounge's east wall).
 - **References:** `reference/alt/cary-quad/interior/` (two Purdue News Service photos, `sources.txt`).
-- **Perf** (medium, headless, 1280×720): inside, 27 draws, 11.4k tris, 7 lights, 60 fps. Interior meshes cast no sun shadows. The interior shows within 4 m of its footprint, or when the door is in view within 35 m. Outside, it is hidden (0 draws, 0 tris) from above (−330, +40, −560), from the court at 41 m (−354.8, −575) and from the far corner (−329.9, −478). Against `?interiors=0`, the whole-frame calls at those poses are within the ±150 streaming noise.
+- **Perf** (medium, headless, 1280×720): inside, 27 draws, 15.2k tris, 7 lights (after the polish pass; headless is pinned at 30 fps since the d03171c9 merge). Interior meshes cast no sun shadows. The interior shows within 4 m of its footprint, or when the door is in view within 35 m. Outside, it is hidden (0 draws, 0 tris) from above (−330, +40, −560), from the court at 41 m (−354.8, −575) and from the far corner (−329.9, −478). Against `?interiors=0`, the whole-frame calls at those poses are within the ±150 streaming noise.
 - **Colliders (changed module: `cary-quad`):**
   - The S wing's west solid (x −373.8..−344.6, z −533.9..−520.3) now starts at 3.6 instead of −2, so the rooms below it can be walked.
   - New: the interior shell walls, floors, lintel and stair steps; the cheek walls; the counter, columns, tables, sectional and vending glass and machines; and the two open door leaves (wood, noNav).
@@ -207,9 +207,10 @@ The kit car (`car()` in `lib/alt-dorms-north-kit.js`) is a detailed procedural s
   - Walk-in: `int-cary-walk1`, `int-cary-walk2`, `int-cary-walk3`.
   - Exterior: `int-cary-entrance-day`, `int-cary-entrance-night`, `int-cary-above`.
 - **Gaps:**
-  - The grill ceiling cloud is flat tan, not the slatted wood in the photo, and the wall discs sit on tan panels, not dark ones.
+  - The wall discs sit on tan panels, not dark ones.
   - The counter is straight, not curved.
-  - The furniture is built from kit boxes and cylinders.
+  - The slat reveals alias into dashes beyond ~8 m (geometry lines, no texture slot left).
+  - The sectional is still built from kit boxes.
   - The day panes are blind (no view out).
 
 ### Wiley Dining interior (`wiley-dining`, interiors phase)

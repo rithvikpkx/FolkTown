@@ -844,7 +844,8 @@ export function buildRoads(G, zone, { terrain, covers = () => false, roadCovers 
     for (const [, t] of want) {
       const tb = performance.now();
       t.built = buildTile(t);
-      const ms = performance.now() - tb; if (ms > 8) (stats.slow ||= []).push([t.k, Math.round(ms * 10) / 10, t.built.tris | 0]); // probe: tile builds over half a frame t.built.updateMatrixWorld(true); out.add(t.built); stats.built++; touched.add(t.block);
+      const ms = performance.now() - tb; if (ms > 8) (stats.slow ||= []).push([t.k, Math.round(ms * 10) / 10, t.built.tris | 0]); // probe: tile builds over half a frame
+      t.built.updateMatrixWorld(true); out.add(t.built); stats.built++; touched.add(t.block);
       if (--budget <= 0 || (budget < 1e6 && performance.now() - t0 > 6)) break;
     }
     for (const b of touched) { if (!b.night) b.night = buildNight(b); if (!b.merged && b.tiles.every((t) => t.built)) b.merged = mergeBlock(b); }

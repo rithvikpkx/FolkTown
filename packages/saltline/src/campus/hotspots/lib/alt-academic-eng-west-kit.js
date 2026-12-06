@@ -7,6 +7,7 @@
 import { BoxGeometry, CanvasTexture, Color, EquirectangularReflectionMapping, Group, Mesh, MeshBasicMaterial, MeshStandardMaterial, DoubleSide, RepeatWrapping, SRGBColorSpace } from 'three';
 import { Buf, fillPoly, inPoly, rng, tex } from './common.js';
 import { parallaxGlassMaterial, clearArchGlassMaterial } from './glass.js';
+import { sharedTex } from './g7-extras-kit.js'; // world: content-keyed canvas cache
 
 export const TEX = 'hifi/g4-west/';
 const cache = new Map();
@@ -432,7 +433,8 @@ export function seamPanelTex({ key = 'p', base = [184, 182, 176], tile = 4.8, pw
     }
     if (dots) for (const [dx, dy] of dots) { g.fillStyle = '#fff8e6'; g.beginPath(); g.arc(dx * s, dy * s, 0.09 * s, 0, 7); g.fill(); g.strokeStyle = '#6a6862'; g.lineWidth = 2; g.stroke(); }
     noise(g, px, px, R, 8);
-    return { map: ctex(c), normal: normalFromHeight(hc, 1.2) };
+    // world: the height canvas depends only on px, tile, pw, ph and ribs (no rng, no colour), so equal seam layouts share one normal map
+    return { map: ctex(c), normal: sharedTex(`west-kit:seamNrm:${px}:${tile}:${pw}:${ph}:${ribs}`, () => normalFromHeight(hc, 1.2)) };
   });
 }
 // whole-area triangle-paver intersection (Hagle hero photo): buff concrete, dense grey triangle grid in a central field, sparser

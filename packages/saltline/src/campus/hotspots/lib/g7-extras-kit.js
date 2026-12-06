@@ -15,6 +15,17 @@ export function canvasTex(w, h, draw, { repeat = true, srgb = true, aniso = 8 } 
   t.anisotropy = aniso; t.minFilter = LinearMipmapLinearFilter;
   return t;
 }
+// world: content-keyed canvas cache. key = painter id + every param that changes its pixels (the painter must use only its own seeded rng).
+// The first texture stays pristine (never handed out); each caller gets a clone sharing its Source: one canvas and one GPU upload per
+// sampler state, with its own repeat/offset/wrap. Texture.copy() bumps source.version, so it is put back to avoid a re-upload of a
+// source that is already on the GPU. Never use it for a texture that is later repainted or flagged needsUpdate.
+const SHARED = new Map();
+export function sharedTex(key, make) {
+  let t = SHARED.get(key);
+  if (!t) SHARED.set(key, (t = make()));
+  const v = t.source.version, c = t.clone(); c.source.version = v;
+  return c;
+}
 
 // a wall face along A->B ([x,z]) with its outward normal chosen so it points out of `ring` (any winding).
 // P(s, y, o) = world point s m along, y up, o m outward.

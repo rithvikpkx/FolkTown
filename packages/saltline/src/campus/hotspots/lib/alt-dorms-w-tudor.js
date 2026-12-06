@@ -12,7 +12,7 @@
 //    (circle) side behind a balustraded terrace.
 // Heights per hall come from LiDAR (spec.eave / spec.ridge above local ground). GIS rings give the exact plan, walls follow them edge by edge.
 import { DoubleSide } from 'three';
-import { canvasTex } from './g7-extras-kit.js';
+import { canvasTex, sharedTex } from './g7-extras-kit.js';
 import { rng, std, tex } from './common.js';
 import { farTex, pbr, upN } from './g5-farwest-kit.js';
 import { leafMat } from './alt-dorms-w-fh.js';
@@ -20,7 +20,8 @@ import { leafMat } from './alt-dorms-w-fh.js';
 // ---------------------------------------------------------------- materials
 const BRK = [1.626, 1.084]; // brick tile: 8 bricks x 16 courses (203 x 68 mm modular)
 export function brickTex(seed = 5, base = [114, 72, 52], mortar = '#a49c92') { // red-brown tapestry brick, dark flashed headers, light grey mortar (Duhme/Warren photos)
-  return canvasTex(1024, 683, (g, w, h) => {
+  // world: own seeded rng only, so identical calls (seed, base, mortar) share one canvas (sharedTex); leadTex likewise
+  return sharedTex(`tudor:brick:${seed}:${base}:${mortar}`, () => canvasTex(1024, 683, (g, w, h) => {
     const R = rng(seed); g.fillStyle = mortar; g.fillRect(0, 0, w, h);
     for (let i = 0; i < 4000; i++) { const v = 150 + R() * 40 | 0; g.fillStyle = `rgba(${v},${v - 6},${v - 12},.25)`; g.fillRect(R() * w, R() * h, 2, 2); }
     const bw = w / 8, bh = h / 16;
@@ -33,14 +34,14 @@ export function brickTex(seed = 5, base = [114, 72, 52], mortar = '#a49c92') { /
       g.fillStyle = 'rgba(255,230,210,.06)'; g.fillRect(x + 3, r * bh + 3, bw - 6, 3);
       for (let s = 0; s < 6; s++) { g.fillStyle = `rgba(${R() < 0.5 ? '0,0,0' : '255,220,200'},.08)`; g.fillRect(x + 4 + R() * (bw - 12), r * bh + 4 + R() * (bh - 10), 3 + R() * 6, 2); }
     }
-  });
+  }));
 }
 function leadTex() { // leaded quarries, 1 m tile = 5 x 4 lights; white so the vertex colour (pane tint) shows through, dark cames
-  return canvasTex(256, 256, (g, w, h) => {
+  return sharedTex('tudor:lead', () => canvasTex(256, 256, (g, w, h) => {
     const R = rng(3); g.fillStyle = '#ffffff'; g.fillRect(0, 0, w, h);
     for (let i = 0; i < 5; i++) for (let j = 0; j < 4; j++) { const v = 225 + R() * 30 | 0; g.fillStyle = `rgb(${v},${v},${v})`; g.fillRect(i * w / 5 + 2, j * h / 4 + 2, w / 5 - 4, h / 4 - 4); }
     g.fillStyle = '#2a2a2a'; for (let i = 0; i <= 5; i++) g.fillRect(i * w / 5 - 2, 0, 4, h); for (let j = 0; j <= 4; j++) g.fillRect(0, j * h / 4 - 2, w, 4);
-  });
+  }));
 }
 function louvreTex() { // timber louvre vent in the Duhme gable
   return canvasTex(128, 128, (g, w, h) => { g.fillStyle = '#1d1c1a'; g.fillRect(0, 0, w, h); for (let j = 0; j < 12; j++) { g.fillStyle = '#5a5249'; g.fillRect(0, j * h / 12, w, h / 24); g.fillStyle = '#3a352f'; g.fillRect(0, j * h / 12 + h / 24, w, 2); } });

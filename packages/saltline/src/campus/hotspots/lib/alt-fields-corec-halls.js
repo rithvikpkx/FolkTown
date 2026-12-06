@@ -12,7 +12,7 @@ import { CanvasTexture, SRGBColorSpace, Vector3 } from 'three';
 import { std, rng, tex } from './common.js';
 import { kit } from './g5-farwest-kit.js';
 import { parallaxGlassMaterial } from './glass.js';
-import { canvasTex, tube, vCyl, rBox, blob } from './g7-extras-kit.js';
+import { canvasTex, sharedTex, tube, vCyl, rBox, blob } from './g7-extras-kit.js';
 
 const POFF = { polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 };
 
@@ -33,8 +33,9 @@ export function pgGlass({ room = [3.6, 3.2, 4.5], base = 0, lit = 0.5, seed = 0,
 export const glassT = (o = {}) => std({ color: 0x33414a, roughness: 0.04, metalness: 0.55, transparent: true, opacity: 0.3, depthWrite: false, envMapIntensity: 1.6, ...o });
 
 // interior back-wall scenes (8 m x 4 m tile, u = 1/8 per m): furniture silhouettes, counters, pendants, menu boards
+// world: interiorTex and ceilTex paint from (kind, seed) / nothing else, so identical calls share one canvas (sharedTex)
 export function interiorTex(kind = 'lobby', seed = 1) {
-  return canvasTex(1024, 512, (g, w, h) => {
+  return sharedTex(`corec-halls:interior:${kind}:${seed}`, () => canvasTex(1024, 512, (g, w, h) => {
     const R = rng(seed * 31 + kind.length);
     const pal = {
       lobby: ['#d9d4c8', '#8a7a66', '#3d4a5a', '#b9893f'], lounge: ['#cfc6b4', '#5a6e7a', '#9a5a3a', '#d8b04a'], cafe: ['#c8b9a0', '#4a3428', '#2a5a3a', '#e0c890'],
@@ -73,9 +74,9 @@ export function interiorTex(kind = 'lobby', seed = 1) {
     }
     // pendants / downlight glow at the top
     for (let x = 0.6; x < 8; x += 1.4) { g.fillStyle = 'rgba(255,240,205,.55)'; g.beginPath(); g.ellipse(px(x), py(3.82), px(0.18), 7, 0, 0, 7); g.fill(); }
-  });
+  }));
 }
-export function ceilTex() { return canvasTex(256, 256, (g) => { g.fillStyle = '#dcdad4'; g.fillRect(0, 0, 256, 256); g.strokeStyle = 'rgba(0,0,0,.08)'; g.lineWidth = 2; for (let i = 0; i <= 256; i += 64) { g.beginPath(); g.moveTo(i, 0); g.lineTo(i, 256); g.moveTo(0, i); g.lineTo(256, i); g.stroke(); } g.fillStyle = '#fffbe8'; for (const [x, y] of [[64, 64], [192, 192], [192, 64], [64, 192]]) { g.beginPath(); g.arc(x, y, 10, 0, 7); g.fill(); } }); }
+export function ceilTex() { return sharedTex('corec-halls:ceil', () => canvasTex(256, 256, (g) => { g.fillStyle = '#dcdad4'; g.fillRect(0, 0, 256, 256); g.strokeStyle = 'rgba(0,0,0,.08)'; g.lineWidth = 2; for (let i = 0; i <= 256; i += 64) { g.beginPath(); g.moveTo(i, 0); g.lineTo(i, 256); g.moveTo(0, i); g.lineTo(256, i); g.stroke(); } g.fillStyle = '#fffbe8'; for (const [x, y] of [[64, 64], [192, 192], [192, 64], [64, 192]]) { g.beginPath(); g.arc(x, y, 10, 0, 7); g.fill(); } })); }
 // lettering: panel (bg colour) or cut letters (bg null -> alpha); w x h px; lines = [[text, sizeFrac, yFrac, font?, colour?]]
 export function signTex(lines, { w = 1024, h = 128, fg = '#ffffff', bg = null, font = 'Helvetica, Arial, sans-serif', weight = '600', align = 'center', bar } = {}) {
   const c = Object.assign(document.createElement('canvas'), { width: w, height: h }), g = c.getContext('2d');

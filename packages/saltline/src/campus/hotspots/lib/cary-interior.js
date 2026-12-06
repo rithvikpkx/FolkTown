@@ -19,6 +19,7 @@ const CL = [-366.3, -530.5, 6.2, 2.5]; // grill ceiling cloud: centre x, z, semi
 const TVC = [-359.0, -524.1], SR = 3.3; // lounge TV centre, sectional radius
 const edgeX = (z) => -351.7 + 0.55 * Math.sin((z + 531) / 2); // carpet / polished floor boundary
 const inCloud = (x, z) => ((x - CL[0]) / CL[2]) ** 2 + ((z - CL[1]) / CL[3]) ** 2 < 1;
+const cloudY = (x, z) => 3.2 + 0.22 * Math.max(0, 1 - ((x - CL[0]) / CL[2]) ** 2 - ((z - CL[1]) / CL[3]) ** 2); // underside of the vaulted cloud
 const sub = (a, b) => [a[0] - b[0], a[1] - b[1], a[2] - b[2]];
 const crs = (a, b) => [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]];
 const dot = (a, b) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2];
@@ -112,17 +113,18 @@ function materials() {
   const glass = std({ color: 0xd6e4ea, roughness: 0.05, metalness: 0.1, transparent: true, opacity: 0.18, depthWrite: false }); glass.userData.clearGlass = true;
   const bt = brownTex(), at = atlasTex();
   const M = {
-    olive: std({ color: 0xa89a6c, roughness: 0.9 }), tan: std({ color: 0xdcbc8c, roughness: 0.9 }), ceil: std({ color: 0xd8cbb0, roughness: 0.95 }),
-    dceil: std({ color: 0x2b2019, roughness: 0.95 }), woodc: std({ color: 0xc08e56, roughness: 0.35 }), red: std({ color: 0x7a1f1a, roughness: 0.6 }),
-    base: std({ color: 0x3a2416, roughness: 0.6 }), brown: std({ map: bt, color: 0xf0d2b4, roughness: 0.42 }), conc: std({ map: bt, color: 0xe0c0a0, roughness: 0.3 }),
+    olive: std({ color: 0xbca684, roughness: 0.9 }), tan: std({ color: 0xdcbc8c, roughness: 0.9 }), ceil: std({ color: 0xd8cbb0, roughness: 0.95 }),
+    dceil: std({ color: 0x2b2019, roughness: 0.95 }), woodc: std({ color: 0xcc9050, roughness: 0.35 }), red: std({ color: 0x7a1f1a, roughness: 0.6 }),
+    base: std({ color: 0x3a2416, roughness: 0.6 }), brown: std({ map: bt, color: 0xffe2c4, roughness: 0.1 }), conc: std({ map: bt, color: 0xffc890, roughness: 0.14 }),
     carpet: std({ map: carpetTex(), roughness: 1 }), gold: std({ color: 0xc9a050, roughness: 0.5, metalness: 0.4 }), mosaic: std({ map: mosaicTex(), roughness: 0.3, metalness: 0.15 }),
     prints: std({ map: at, roughness: 0.25 }), screens: glow(0xffffff, at, 1.0), fabric: std({ color: 0xc9a36a, roughness: 0.95 }),
-    seatRed: std({ color: 0x6e1622, roughness: 0.85 }), seatCream: std({ color: 0xe3d3a8, roughness: 0.6 }), frame: std({ color: 0x161616, roughness: 0.5, metalness: 0.3 }),
+    seatRed: std({ color: 0x6e1622, roughness: 0.85 }), seatCream: std({ color: 0xead690, roughness: 0.5 }), frame: std({ color: 0x161616, roughness: 0.5, metalness: 0.3 }),
     top: std({ color: 0xc8a26a, roughness: 0.4 }), cream: std({ color: 0xe6cf9f, roughness: 0.8 }), glass,
     alu: std({ color: 0x9a9c9e, roughness: 0.4, metalness: 0.6 }), light: glow(0xfff2dc, null, 1.6), day: glow(0xdfe9f2, null, 1),
     stone: std({ color: 0xbdb3a2, roughness: 0.8 }), reveal: std({ color: 0xe2d6bf, roughness: 0.9 }),
   };
   M.screens.color.set(0x111111); M.screens.map = at;
+  M.brown.color.setRGB(2.5, 2.8, 2.8); M.conc.color.setRGB(2.0, 1.7, 1.2); // linear gain > 1: lift the shared dark stain map to caramel terrazzo / amber concrete
   for (const [k, m] of Object.entries(M)) { m.name = 'cary_' + k; if (k !== 'glass' && k !== 'light') m.userData.interior = true; }
   return M;
 }
@@ -143,7 +145,7 @@ function plan(K) {
   const bx = (k, x0, y0, z0, x1, y1, z1) => K.box(B(k), (x0 + x1) / 2, (y0 + y1) / 2, (z0 + z1) / 2, x1 - x0, y1 - y0, z1 - z0, 0);
   const solid = (x0, z0, x1, z1, y0, y1, o = {}) => K.collide([[x0, z0], [x1, z0], [x1, z1], [x0, z1]], y0, y1, o);
   const sbx = (k, x0, y0, z0, x1, y1, z1, o) => { bx(k, x0, y0, z0, x1, y1, z1); solid(x0, z0, x1, z1, y0, y1, o); };
-  const hplane = (k, x0, z0, x1, z1, y, down) => qn(B(k), [x0, y, z0], [x1, y, z0], [x1, y, z1], [x0, y, z1], [0, down ? -1 : 1, 0], [[x0, z0], [x1, z0], [x1, z1], [x0, z1]]);
+  const hplane = (k, x0, z0, x1, z1, y, down, s = 1) => qn(B(k), [x0, y, z0], [x1, y, z0], [x1, y, z1], [x0, y, z1], [0, down ? -1 : 1, 0], [[x0 * s, z0 * s], [x1 * s, z0 * s], [x1 * s, z1 * s], [x0 * s, z1 * s]]);
   const P = (ax, u, y, c) => (ax === 'x' ? [u, y, c] : [c, y, u]);
   const N = (ax, s) => (ax === 'x' ? [0, 0, s] : [s, 0, 0]);
   const U3 = (ax, s) => (ax === 'x' ? [s, 0, 0] : [0, 0, s]);
@@ -191,14 +193,18 @@ function plan(K) {
     abox('base', ax, u0 - 0.06, u1 + 0.06, F + 2.1, F + 2.16, c, c + s * 0.05);
     abox('alu', ax, u1 - 0.14, u1 - 0.11, F + 0.9, F + 1.15, c + s * 0.035, c + s * 0.08);
   }
-  // black metal chair with an upholstered seat, at x, z facing local +v (yaw ry)
+  // thin black tubular chair with a padded seat (rolled front edge) and an arched back band, at x, z facing local +v (yaw ry)
   function chair(x, z, ry, seat) {
     const c = Math.cos(ry), s = Math.sin(ry), at = (u, v) => [x + u * c + v * s, z - u * s + v * c];
-    const B3 = (k, u, y, v, sw, sh, sd) => { const q = at(u, v); K.box(B(k), q[0], F + y, q[1], sw, sh, sd, ry); };
-    B3(seat, 0, 0.47, 0.02, 0.46, 0.08, 0.44);
-    B3('frame', 0, 0.8, -0.22, 0.44, 0.26, 0.025);
-    for (const [u, v] of [[-0.2, 0.2], [0.2, 0.2], [-0.2, -0.2], [0.2, -0.2]]) { const q = at(u, v); K.beam(B('frame'), [q[0], F, q[1]], [q[0], F + 0.44, q[1]], 0.025); }
-    for (const u of [-0.21, 0.21]) { const q = at(u, -0.22); K.beam(B('frame'), [q[0], F + 0.44, q[1]], [q[0], F + 0.94, q[1]], 0.022); }
+    const B3 = (k, u, y, v, sw, sh, sd, yaw = ry) => { const q = at(u, v); K.box(B(k), q[0], F + y, q[1], sw, sh, sd, yaw); };
+    const bm = (k, u0, y0, v0, u1, y1, v1, r) => { const p = at(u0, v0), q = at(u1, v1); K.beam(B(k), [p[0], F + y0, p[1]], [q[0], F + y1, q[1]], r); };
+    B3(seat, 0, 0.465, 0.0, 0.42, 0.05, 0.4); bm(seat, -0.2, 0.465, 0.2, 0.2, 0.465, 0.2, 0.028);
+    for (const [u, v] of [[-0.2, 0.2], [0.2, 0.2], [-0.2, -0.2], [0.2, -0.2]]) bm('frame', u * 1.12, 0, v * 1.12, u, 0.44, v, 0.011);
+    bm('frame', -0.2, 0.44, 0.2, 0.2, 0.44, 0.2, 0.009); bm('frame', -0.2, 0.44, -0.2, 0.2, 0.44, -0.2, 0.009);
+    // arched back band (4 segments on a 0.3 m arc), two posts down to the seat
+    const R = 0.3, vc = 0.06, ph = [-0.75, -0.375, 0, 0.375, 0.75];
+    for (let i = 0; i < 4; i++) { const a = ph[i], b = ph[i + 1], m = (a + b) / 2, len = 2 * R * Math.sin((b - a) / 2); B3('frame', R * Math.sin(m), 0.82, vc - R * Math.cos(m), len + 0.01, 0.11, 0.012, ry - m); }
+    for (const a of [-0.75, 0.75]) bm('frame', R * Math.sin(a) * 0.95, 0.44, vc - R * Math.cos(a) * 0.95, R * Math.sin(a), 0.8, vc - R * Math.cos(a), 0.01);
   }
   // round table on a pedestal with four chairs; uvc: atlas print circle for the top (else plain topK)
   function rtable(x, z, rt, topK, uvc, seat, rot = PI / 4) {
@@ -214,18 +220,20 @@ function plan(K) {
     for (let k = 0; k < 4; k++) { const a = rot + (k * PI) / 2; chair(x + Math.sin(a) * (rt + 0.3), z + Math.cos(a) * (rt + 0.3), a + PI, seat); }
     K.collide([...Array(8)].map((_, i) => [x + Math.sin((i * PI) / 4) * rt, z + Math.cos((i * PI) / 4) * rt]), F, y + 0.02, { surface: 'wood' });
   }
-  // red bar stool facing north (-z): seat, back on the south side, legs, foot rail
+  // red bar stool facing north (-z): round padded seat, a tall back pad on two posts (south side), splayed thin legs, foot ring
   function stool(x, z) {
-    bx('seatRed', x - 0.22, F + 0.74, z - 0.21, x + 0.22, F + 0.84, z + 0.21);
-    bx('seatRed', x - 0.22, F + 0.86, z + 0.17, x + 0.22, F + 1.3, z + 0.25);
-    for (const [u, v] of [[-0.18, -0.17], [0.18, -0.17], [-0.18, 0.18], [0.18, 0.18]]) K.beam(B('frame'), [x + u, F, z + v], [x + u, F + 0.74, z + v], 0.025);
-    bx('frame', x - 0.19, F + 0.3, z - 0.19, x + 0.19, F + 0.325, z - 0.165);
+    cyl('seatRed', [x, F + 0.74, z], [x, F + 0.81, z], 0.2, 12);
+    K.box(B('seatRed'), x, F + 1.12, z + 0.2, 0.38, 0.3, 0.05, 0);
+    for (const u of [-0.13, 0.13]) K.beam(B('frame'), [x + u, F + 0.8, z + 0.16], [x + u, F + 0.98, z + 0.19], 0.01);
+    const L = [[-0.2, -0.2], [0.2, -0.2], [0.2, 0.2], [-0.2, 0.2]];
+    for (const [u, v] of L) K.beam(B('frame'), [x + u, F, z + v], [x + u * 0.6, F + 0.74, z + v * 0.6], 0.013);
+    for (let i = 0; i < 4; i++) { const [u0, v0] = L[i], [u1, v1] = L[(i + 1) % 4], k = 1 - 0.4 * (0.3 / 0.74); K.beam(B('frame'), [x + u0 * k, F + 0.3, z + v0 * k], [x + u1 * k, F + 0.3, z + v1 * k], 0.009); }
   }
 
   // ================================================================ floors, walls and the entry
   // grill: stained concrete with saw-cut rings; lounge: polished brown (the well of the entry steps left open)
   hplane('conc', XW, ZN, XP, ZB, F);
-  hplane('brown', XP, ZN, -356.0, ZS, F); hplane('brown', -356.0, WZ, -353.6, ZS, F); hplane('brown', -353.6, ZN, XE, ZS, F);
+  hplane('brown', XP, ZN, -356.0, ZS, F, false, 2.5); hplane('brown', -356.0, WZ, -353.6, ZS, F, false, 2.5); hplane('brown', -353.6, ZN, XE, ZS, F, false, 2.5); // 1.2 m tile: terrazzo-scale mottle
   const inGrill = (x, z) => x > XW + 0.05 && x < XP - 0.05 && z > ZN + 0.05 && z < ZB - 0.05;
   for (const rad of [2.9, 4.0]) for (let i = 0; i < 56; i++) {
     const t0 = (i / 56) * 2 * PI, t1 = ((i + 1) / 56) * 2 * PI, a = [CL[0] + Math.sin(t0) * rad, CL[1] + Math.cos(t0) * rad], b = [CL[0] + Math.sin(t1) * rad, CL[1] + Math.cos(t1) * rad];
@@ -275,16 +283,21 @@ function plan(K) {
 
   // ================================================================ Knight Spot grill
   hplane('dceil', XW, ZN, XP, ZB, CY, true);
-  { // elliptical wood cloud: underside at 3.2 with panel joints, red fascia 3.2..3.5, recessed downlights
-    const [cx, cz, ax, az] = CL, n = 48, Y = 3.2, Bw = B('woodc');
+  { // elliptical honey-wood slat cloud: a shallow vault rising from 3.2 at the red fascia to 3.42 at the centre, fine slat
+    // reveals along x (photo), red fascia 3.2..3.5, recessed downlights
+    const [cx, cz, ax, az] = CL, n = 48, NR = 6, Y = 3.2, Bw = B('woodc');
+    const ell = (t, r) => { const x = cx + Math.sin(t) * ax * r, z = cz + Math.cos(t) * az * r; return [x, cloudY(x, z), z]; };
     for (let i = 0; i < n; i++) {
-      const t0 = (i / n) * 2 * PI, t1 = ((i + 1) / n) * 2 * PI, p0 = [cx + Math.sin(t0) * ax, Y, cz + Math.cos(t0) * az], p1 = [cx + Math.sin(t1) * ax, Y, cz + Math.cos(t1) * az];
-      qn(Bw, [cx, Y, cz], p0, p1, [cx, Y, cz], [0, -1, 0]);
-      const tm = (t0 + t1) / 2; qn(B('red'), p0, p1, [p1[0], 3.5, p1[2]], [p0[0], 3.5, p0[2]], [Math.sin(tm) / ax, 0, Math.cos(tm) / az]);
+      const t0 = (i / n) * 2 * PI, t1 = ((i + 1) / n) * 2 * PI;
+      for (let j = 0; j < NR; j++) { const r0 = j / NR, r1 = (j + 1) / NR; qn(Bw, ell(t0, r0), ell(t0, r1), ell(t1, r1), ell(t1, r0), [0, -1, 0]); }
+      const p0 = ell(t0, 1), p1 = ell(t1, 1), tm = (t0 + t1) / 2; qn(B('red'), p0, p1, [p1[0], 3.5, p1[2]], [p0[0], 3.5, p0[2]], [Math.sin(tm) / ax, 0, Math.cos(tm) / az]);
     }
-    for (let z = cz - az + 0.6; z < cz + az; z += 0.6) { const hx = ax * Math.sqrt(Math.max(0, 1 - ((z - cz) / az) ** 2)) - 0.02; if (hx > 0.1) qn(B('base'), [cx - hx, Y - 0.004, z - 0.008], [cx + hx, Y - 0.004, z - 0.008], [cx + hx, Y - 0.004, z + 0.008], [cx - hx, Y - 0.004, z + 0.008], [0, -1, 0]); }
-    for (let x = cx - ax + 1.2; x < cx + ax; x += 1.2) { const hz = az * Math.sqrt(Math.max(0, 1 - ((x - cx) / ax) ** 2)) - 0.02; if (hz > 0.1) qn(B('base'), [x - 0.008, Y - 0.004, cz - hz], [x + 0.008, Y - 0.004, cz - hz], [x + 0.008, Y - 0.004, cz + hz], [x - 0.008, Y - 0.004, cz + hz], [0, -1, 0]); }
-    for (let k = 0; k < 8; k++) { const t = (k / 8) * 2 * PI; disc('light', cx + Math.sin(t) * ax * 0.62, Y - 0.006, cz + Math.cos(t) * az * 0.55, 0.075, true, 8); }
+    for (let z = cz - az + 0.12; z < cz + az - 0.06; z += 0.12) { // slat reveals following the vault (8 pieces each)
+      const hx = ax * Math.sqrt(Math.max(0, 1 - ((z - cz) / az) ** 2)) - 0.03; if (hx < 0.1) continue;
+      for (let k = 0; k < 8; k++) { const xa = cx - hx + (2 * hx * k) / 8, xb = cx - hx + (2 * hx * (k + 1)) / 8, ya = cloudY(xa, z) - 0.004, yb = cloudY(xb, z) - 0.004;
+        qn(B('base'), [xa, ya, z - 0.011], [xb, yb, z - 0.011], [xb, yb, z + 0.011], [xa, ya, z + 0.011], [0, -1, 0]); }
+    }
+    for (let k = 0; k < 8; k++) { const t = (k / 8) * 2 * PI, x = cx + Math.sin(t) * ax * 0.62, z = cz + Math.cos(t) * az * 0.55; disc('light', x, cloudY(x, z) - 0.008, z, 0.075, true, 8); }
     for (const x of [XW + 0.5, XP - 0.6]) for (const z of [ZN + 0.5, ZB - 0.5]) if (!inCloud(x, z)) disc('light', x, CY - 0.005, z, 0.075, true, 8);
   }
   bx('red', XP - 0.2, 3.45, ZN, XP + 0.2, CY, ZB); // bulkhead over the opening into the lounge
@@ -293,7 +306,7 @@ function plan(K) {
   K.beam(B('alu'), [-371.6, F + 0.28, -531.45], [-361.4, F + 0.28, -531.45], 0.04);
   solid(-371.8, -532.05, -361.2, -531.45, F, F + 1.05, { surface: 'wood' });
   for (let i = 0; i < 10; i++) stool(-371.3 + i * 1.066, -530.95);
-  for (let i = 0; i < 5; i++) { const x = -371.0 + i * 2.3, z = -531.75, top = inCloud(x, z) ? 3.2 : CY; K.beam(B('frame'), [x, top, z], [x, 2.62, z], 0.012); cone('frame', x, z, 2.62, 0.06, 2.46, 0.2); disc('light', x, 2.475, z, 0.12, true, 10); }
+  for (let i = 0; i < 5; i++) { const x = -371.0 + i * 2.3, z = -531.75, top = inCloud(x, z) ? cloudY(x, z) : CY; K.beam(B('frame'), [x, top, z], [x, 2.62, z], 0.012); cone('frame', x, z, 2.62, 0.06, 2.46, 0.2); disc('light', x, 2.475, z, 0.12, true, 10); }
   // glowing discs on cream plates between the north windows, the KNIGHT SPOT sign, a poster, a wall TV
   for (const u of [-370.1, -366.2, -361.8]) { abox('cream', 'x', u - 0.45, u + 0.45, F + 1.15, F + 2.05, ZN, ZN + 0.04); vdisc('light', 'x', ZN + 0.045, 1, u, F + 1.6, 0.34); }
   abox('base', 'x', -368.1, -364.5, F + 1.68, F + 2.22, ZB, ZB - 0.04); panel('screens', 'x', ZB - 0.045, -1, -368.0, -364.6, F + 1.72, F + 2.18, UV.sign);
@@ -349,7 +362,7 @@ function plan(K) {
 
   // ================================================================ lights (7) and fake pools
   const L = [
-    [-369.6, 3.0, -530.4, 14, 12, 0xffcf96], [-363.0, 3.0, -530.4, 14, 12, 0xffcf96],
+    [-369.6, 3.0, -530.4, 19, 12, 0xffc684], [-363.0, 3.0, -530.4, 19, 12, 0xffc684],
     [-357.2, 3.2, -528.6, 16, 14, 0xffe2bc], [-355.8, 3.2, -523.0, 16, 14, 0xffe2bc], [-349.0, 3.2, -530.6, 14, 13, 0xffe8cc],
     [-347.2, 3.1, -524.0, 10, 10, 0xeaf2ff], [-354.8, 3.1, -532.4, 7, 8, 0xffe8cc],
   ];

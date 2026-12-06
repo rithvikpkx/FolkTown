@@ -7,6 +7,9 @@ import data from '../data/alt-dorms-w.json';
 const LOOP = 'way/1038256420'; // Windsor Circle loop drive
 const GROUP = { windsor: [-575, 45], wood: [-612, 109], shealy: [-563, 140], duhme: [-563, 189] }; // Windsor-group module centres (path + tree ownership)
 const own = (x, z) => { let b = null, bd = 1e9; for (const [k, c] of Object.entries(GROUP)) { const d = Math.hypot(x - c[0], z - c[1]); if (d < bd) { bd = d; b = k; } } return b; };
+// o.keepSeg(a, b) (optional, team world): drop path segments it rejects. Ribbons are drawn flat at the module's lift, so a module whose
+// owned walks run off its graded pad (windsor: 3rd St lies 0.7-1.4 m lower) keeps only the on-pad ones; roads.js draws every OSM walk
+// on the terrain anyway. Without it (wood, shealy, duhme) the output is unchanged.
 export function windsorSite(K, T, o) {
   const { B } = K, C = o.centre, r = o.r ?? 60;
   { // paths partitioned among the Windsor modules by nearest module centre, so no walk is drawn twice; the circle loop is drawn by windsorCircle
@@ -15,7 +18,7 @@ export function windsorSite(K, T, o) {
       if (p.id === LOOP || o.skipPath?.(p)) continue;
       let cur = null;
       for (let i = 0; i + 1 < p.points.length; i++) {
-        const a = p.points[i], b = p.points[i + 1], mine = !o.id || own((a[0] + b[0]) / 2, (a[1] + b[1]) / 2) === o.id;
+        const a = p.points[i], b = p.points[i + 1], mine = (!o.id || own((a[0] + b[0]) / 2, (a[1] + b[1]) / 2) === o.id) && (!o.keepSeg || o.keepSeg(a, b));
         if (mine) { if (!cur) { cur = { ...p, points: [a] }; runs.push(cur); } cur.points.push(b); } else cur = null;
       }
     }

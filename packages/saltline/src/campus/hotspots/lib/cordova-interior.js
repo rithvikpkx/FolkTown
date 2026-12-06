@@ -12,7 +12,7 @@
 // mesh-only kit on first approach; it must stay deterministic.
 // Frame: kit origin = the glass box SE corner, local x = s along the angled front (fE, south -> north), local z = -d (d = depth
 // in from the upper glass line); kit y 0 = the plaza top = cordova module y 0.06 (module frame: the loader lifts it).
-import { DoubleSide, MeshStandardMaterial } from 'three';
+import { DoubleSide, MeshStandardMaterial, Vector2 } from 'three';
 import { createInterior } from './interior-kit.js';
 import { cv, ctex } from './g5-farwest-kit.js';
 import { rng } from './common.js';
@@ -30,32 +30,52 @@ export const BASE_Y = 0.06;                               // plaza top (module f
 const GH = 4.89, DK = 5.99, TR = 10.19, CEIL = 15.39, TT = 14.54; // deck soffit / deck top / track top / ceiling / tower top (kit y)
 const VC = new Set(['paint', 'gloss']);                 // vertex-coloured buckets
 // linear vertex colours
-const WHITE = [0.8, 0.8, 0.78], GOLD = [0.74, 0.47, 0.07], BLACK = [0.012, 0.012, 0.014], GREY = [0.3, 0.31, 0.33], LGREY = [0.55, 0.56, 0.57];
+const WHITE = [0.8, 0.8, 0.78], GOLD = [0.74, 0.47, 0.07], BLACK = [0.012, 0.012, 0.014], GREY = [0.42, 0.43, 0.45], LGREY = [0.55, 0.56, 0.57];
+const YEL = [0.93, 0.6, 0.035], UPW = [0.72, 0.72, 0.7], TREAD = [0.6, 0.58, 0.53]; // mezzanine fascia yellow, upper white wall, stair treads
 const DGREY = [0.05, 0.055, 0.06], TRACKC = [0.17, 0.18, 0.2], RUBBER = [0.04, 0.045, 0.05], BLUE = [0.03, 0.1, 0.42], TAN = [0.4, 0.28, 0.13];
 const DGLASS = [0.02, 0.026, 0.032], CYAN = [0.1, 0.45, 0.6], RED = [0.6, 0.03, 0.02];
 const HOLD = [[0.75, 0.05, 0.03], [0.03, 0.22, 0.75], [0.85, 0.62, 0.02], [0.05, 0.5, 0.1], [0.8, 0.2, 0.5], [0.02, 0.02, 0.02], [0.9, 0.35, 0.02], [0.6, 0.15, 0.75], [0.85, 0.85, 0.8]];
 
 // ---------- code-drawn textures ----------
-function floorTex() { // glossy white porcelain, 0.6 m tiles (1024 px = 2.4 m)
+function floorTex() { // polished cream terrazzo (rw-24965997414): warm matrix, grey / tan / black chips, divider strips every 2.4 m (1024 px = 2.4 m)
   const c = cv(1024, 1024), g = c.getContext('2d'), R = rng(31);
-  g.fillStyle = '#c9c8c3'; g.fillRect(0, 0, 1024, 1024);
-  for (let i = 0; i < 4; i++) for (let j = 0; j < 4; j++) {
-    const t = 236 + Math.round((R() - 0.5) * 8); g.fillStyle = `rgb(${t},${t},${t - 3})`; g.fillRect(i * 256 + 2, j * 256 + 2, 252, 252);
-    g.globalAlpha = 0.06; g.strokeStyle = '#9a9890'; g.lineWidth = 1.5;
-    for (let k = 0; k < 3; k++) { g.beginPath(); let x = i * 256 + R() * 256, y = j * 256; g.moveTo(x, y); for (let s = 0; s < 6; s++) { x += (R() - 0.5) * 80; y += 44; g.lineTo(Math.min(i * 256 + 254, Math.max(i * 256 + 2, x)), y); } g.stroke(); }
-    g.globalAlpha = 1;
-  }
+  g.fillStyle = '#e9e2cf'; g.fillRect(0, 0, 1024, 1024);
+  for (let i = 0; i < 70; i++) { const t = R(); g.fillStyle = t < 0.5 ? 'rgba(214,204,182,0.18)' : 'rgba(246,242,230,0.2)'; g.beginPath(); g.ellipse(R() * 1024, R() * 1024, 40 + R() * 140, 30 + R() * 90, R() * 3, 0, 6.3); g.fill(); }
+  const chips = ['#8f897e', '#b8ad99', '#5e5952', '#2a2826', '#cdc2ab', '#9c907a', '#dcd2bb', '#a4a29c'];
+  for (let i = 0; i < 9000; i++) { const r = 0.7 + R() * R() * 3.4; g.globalAlpha = 0.35 + R() * 0.5; g.fillStyle = chips[(R() * chips.length) | 0]; g.beginPath(); g.ellipse(R() * 1024, R() * 1024, r, r * (0.5 + R() * 0.5), R() * 3, 0, 6.3); g.fill(); }
+  g.globalAlpha = 1; g.fillStyle = 'rgba(150,138,112,0.55)'; g.fillRect(0, 0, 1024, 2); g.fillRect(0, 0, 2, 1024);
   return rep(ctex(c), 1 / 2.4);
 }
 function rockTex() { // dark grey sculpted climbing-wall panels (rw-25070524024), 3 m tile
   const c = cv(512, 512), g = c.getContext('2d'), R = rng(57);
-  g.fillStyle = '#5a5c5d'; g.fillRect(0, 0, 512, 512);
+  g.fillStyle = '#625e58'; g.fillRect(0, 0, 512, 512);
   for (let i = 0; i < 900; i++) { const l = R() < 0.5 ? 60 + R() * 40 : 110 + R() * 50; g.fillStyle = `rgba(${l | 0},${(l * 1.01) | 0},${(l * 1.03) | 0},0.22)`; g.beginPath(); g.ellipse(R() * 512, R() * 512, 6 + R() * 38, 4 + R() * 22, R() * 3, 0, 6.3); g.fill(); }
   g.strokeStyle = 'rgba(25,26,28,0.55)'; g.lineWidth = 2;
   for (let i = 0; i < 40; i++) { g.beginPath(); let x = R() * 512, y = R() * 512; g.moveTo(x, y); for (let s = 0; s < 5; s++) { x += (R() - 0.5) * 60; y += (R() - 0.5) * 60; g.lineTo(x, y); } g.stroke(); }
   g.strokeStyle = 'rgba(40,42,44,0.6)'; g.lineWidth = 3; for (let k = 0; k <= 512; k += 128) { g.beginPath(); g.moveTo(k, 0); g.lineTo(k + (R() - 0.5) * 30, 512); g.stroke(); } // panel joints
   const im = g.getImageData(0, 0, 512, 512), d = im.data; for (let i = 0; i < d.length; i += 4) { const n = (R() - 0.5) * 18; d[i] += n; d[i + 1] += n; d[i + 2] += n; } g.putImageData(im, 0, 0);
   return rep(ctex(c), 1 / 3);
+}
+function rockNrm() { // relief normal map for the sculpted panels (same 3 m tile): blob heights + crack grooves + panel joints -> central-difference normals
+  const N = 256, c = cv(N, N), g = c.getContext('2d'), R = rng(58);
+  g.fillStyle = '#808080'; g.fillRect(0, 0, N, N);
+  for (let i = 0; i < 300; i++) {
+    const x = R() * N, y = R() * N, rx = 5 + R() * R() * 46, ry = rx * (0.4 + R() * 0.6), a = R() * 3, up = R() < 0.62, l = up ? 255 : 0, al = 0.12 + R() * 0.3;
+    for (const ox of [-N, 0, N]) for (const oy of [-N, 0, N]) {
+      g.save(); g.translate(x + ox, y + oy); g.rotate(a); g.scale(1, ry / rx);
+      const gr = g.createRadialGradient(0, 0, 0, 0, 0, rx); gr.addColorStop(0, `rgba(${l},${l},${l},${al})`); gr.addColorStop(1, `rgba(${l},${l},${l},0)`); g.fillStyle = gr; g.beginPath(); g.arc(0, 0, rx, 0, 6.3); g.fill(); g.restore();
+    }
+  }
+  g.strokeStyle = 'rgba(0,0,0,0.3)'; g.lineWidth = 1.6;
+  for (let i = 0; i < 26; i++) { let x = R() * N, y = R() * N; for (const ox of [-N, 0, N]) for (const oy of [-N, 0, N]) { const R2 = rng(900 + i); g.beginPath(); let px = x + ox, py = y + oy; g.moveTo(px, py); for (let s = 0; s < 5; s++) { px += (R2() - 0.5) * 34; py += (R2() - 0.5) * 34; g.lineTo(px, py); } g.stroke(); } }
+  g.fillStyle = 'rgba(0,0,0,0.55)'; for (let k = 0; k < N; k += 64) g.fillRect(k, 0, 2, N); // panel joints (0.75 m)
+  const h = g.getImageData(0, 0, N, N).data, im = g.createImageData(N, N), o = im.data, H = (x, y) => h[(((y + N) % N) * N + ((x + N) % N)) * 4] / 255, S2 = 6;
+  for (let y = 0; y < N; y++) for (let x = 0; x < N; x++) {
+    const dx = (H(x + 1, y) - H(x - 1, y)) * S2, dy = (H(x, y + 1) - H(x, y - 1)) * S2, l = Math.hypot(dx, dy, 1), i = (y * N + x) * 4;
+    o[i] = (-dx / l * 0.5 + 0.5) * 255; o[i + 1] = (dy / l * 0.5 + 0.5) * 255; o[i + 2] = (1 / l * 0.5 + 0.5) * 255; o[i + 3] = 255;
+  }
+  g.putImageData(im, 0, 0);
+  return rep(ctex(c, false), 1 / 3);
 }
 function cmuTex() { // painted CMU, 0.4 x 0.2 m blocks, running bond (512 px = 3.2 m)
   const c = cv(512, 512), g = c.getContext('2d'), R = rng(23);
@@ -108,9 +128,9 @@ function clockRow(g, y, W, H) { // red LED clock (left 256 px) + a member-ID sca
   g.font = 'bold 28px "Helvetica Neue", Arial, sans-serif'; g.fillStyle = '#ffffff'; g.fillText('SCAN ID', 384, y + 46); g.fillStyle = '#cfb991'; g.fillRect(320, y + 74, 128, 30);
   for (let i = 0; i < 4; i++) { const x0 = 512 + i * 128, gg = g.createLinearGradient(x0, y, x0 + 128, y); gg.addColorStop(0, '#1a1a1a'); gg.addColorStop(1, '#2c2c2c'); g.fillStyle = gg; g.fillRect(x0, y, 128, H); }
 }
-const LEDC = ['#ff7a1a', '#3dff6a', '#2a8bff', '#ffc93a'];
-function ledRow(g, y, W, H) { // four vertical LED bar colours (256 px each)
-  LEDC.forEach((c, i) => { const x0 = i * 256, gr = g.createLinearGradient(x0, y, x0 + 256, y); gr.addColorStop(0, '#000'); gr.addColorStop(0.3, c); gr.addColorStop(0.5, '#ffffff'); gr.addColorStop(0.7, c); gr.addColorStop(1, '#000'); g.fillStyle = gr; g.fillRect(x0, y, 256, H); });
+const LEDC = [['#ff5a00', '#ff9a4a'], ['#12c23a', '#6cf08a'], ['#0a5cff', '#5aa0ff'], ['#ffb000', '#ffd060']];
+function ledRow(g, y, W, H) { // four vertical LED bar colours (256 px each): saturated edges, paler core
+  LEDC.forEach(([c, p], i) => { const x0 = i * 256, gr = g.createLinearGradient(x0, y, x0 + 256, y); gr.addColorStop(0, c); gr.addColorStop(0.5, p); gr.addColorStop(1, c); g.fillStyle = gr; g.fillRect(x0, y, 256, H); });
 }
 const ROWS = [
   { t: 'MULTI-ACTIVITY COURT', font: 'bold 68px "Helvetica Neue", Arial, sans-serif', fg: '#f4f4f2', bg: '#1b222d', sp: 8 },
@@ -247,24 +267,31 @@ function plan(K, live, ctx) {
 
   // ======================= DECKS (level 2) =======================
   const D5 = sS(5.5) + 1.5, D12 = sS(12) + 1.5;
+  // stair hole in the east deck (see STAIR): s SB0..30.2, d ZB..16
+  const RH = DK / 34, TD = 0.29, SW0 = 27.4, SB0 = 27.55, SB1 = 28.85, SA0 = 29.0, SA1 = 30.18, ZB = 9.4, ZL = ZB + 16 * TD, ZN = 15.98, LY = 17 * RH;
   const decks = [
     [[sI(0.3), 0.3], [rs0, 0.3], [rs0, 2], [sI(2), 2]], [[sI(2), 2], [15.2, 2], [15.2, 5.5], [sI(5.5), 5.5]],
     [[sI(5.5), 5.5], [D5, 5.5], [D12, 12], [sI(12), 12]], [[sI(12), 12], [25.5, 12], [25.5, 16], [sI(16), 16]],
-    [[rs1, 0.3], [SN, 0.3], [SN, 2], [rs1, 2]], [[25.5, 2], [SN, 2], [SN, 16], [25.5, 16]],
+    [[rs1, 0.3], [SN, 0.3], [SN, 2], [rs1, 2]], [[25.5, 2], [SN, 2], [SN, ZB], [25.5, ZB]],
+    [[25.5, ZB], [SB0, ZB], [SB0, 16], [25.5, 16]], [[30.2, ZB], [SN, ZB], [SN, 16], [30.2, 16]],
   ];
-  for (const p of decks) { fan('paint', p, DK, false, RUBBER, 0.5); C(p, DK - 0.3, DK, FL); }
-  for (const p of [[[sS(2), 2], [15.2, 2], [15.2, 5.5], [sS(5.5), 5.5]], [[sS(5.5), 5.5], [D5, 5.5], [D12, 12], [sS(12), 12]], [[sS(12), 12], [25.5, 12], [25.5, 16], [sS(16), 16]], [[25.5, 2], [30.2, 2], [30.2, 16], [25.5, 16]]]) fan('ceiling', p, GH, true);
-  // void edge: gold fascia, perforated guard on silver posts, steel cap rail
-  const EDGE = [[rs0, 0.3], [rs0, 2], [15.2, 2], [15.2, 5.5], [D5, 5.5], [D12, 12], [25.5, 12], [25.5, 2], [rs1, 2], [rs1, 0.3]];
-  for (let i = 0; i + 1 < EDGE.length; i++) {
-    const a = EDGE[i], b = EDGE[i + 1], t = nrm([b[0] - a[0], b[1] - a[1]]), n = [t[1], -t[0]];
-    const a2 = [a[0] + n[0] * 0.01, a[1] + n[1] * 0.01], b2 = [b[0] + n[0] * 0.01, b[1] + n[1] * 0.01];
-    vq('gloss', a2, b2, GH, DK + 0.04, n, GOLD);
+  for (const p of decks) { fan('floor', p, DK, false); C(p, DK - 0.3, DK, FL); } // terrazzo carries up onto the decks
+  for (const p of [[[sS(2), 2], [15.2, 2], [15.2, 5.5], [sS(5.5), 5.5]], [[sS(5.5), 5.5], [D5, 5.5], [D12, 12], [sS(12), 12]], [[sS(12), 12], [25.5, 12], [25.5, 16], [sS(16), 16]], [[25.5, 2], [30.2, 2], [30.2, ZB], [25.5, ZB]], [[25.5, ZB], [SB0, ZB], [SB0, 16], [25.5, 16]]]) fan('ceiling', p, GH, true);
+  /** deck guard a -> b: perforated panel on silver posts, steel cap rail, collider */
+  const guard = (a, b, n) => {
     vq('perf', a, b, DK + 0.1, DK + 1.0, n, undefined, 0, 1, 1);
     K.beam(buf('silver'), P(a[0], DK + 1.07, a[1]), P(b[0], DK + 1.07, b[1]), 0.06);
     const Ln = Math.hypot(b[0] - a[0], b[1] - a[1]), np = Math.max(1, Math.round(Ln / 1.5));
     for (let k = 0; k <= np; k++) { const f = k / np, q = [a[0] + (b[0] - a[0]) * f, a[1] + (b[1] - a[1]) * f]; K.beam(buf('silver'), P(q[0], DK, q[1]), P(q[0], DK + 1.07, q[1]), 0.045); }
     thin(a, b, DK, DK + 1.07, 0.1, { surface: 'metal', noNav: true });
+  };
+  // void edge: yellow fascia, guard
+  const EDGE = [[rs0, 0.3], [rs0, 2], [15.2, 2], [15.2, 5.5], [D5, 5.5], [D12, 12], [25.5, 12], [25.5, 2], [rs1, 2], [rs1, 0.3]];
+  for (let i = 0; i + 1 < EDGE.length; i++) {
+    const a = EDGE[i], b = EDGE[i + 1], t = nrm([b[0] - a[0], b[1] - a[1]]), n = [t[1], -t[0]];
+    const a2 = [a[0] + n[0] * 0.01, a[1] + n[1] * 0.01], b2 = [b[0] + n[0] * 0.01, b[1] + n[1] * 0.01];
+    vq('gloss', a2, b2, GH, DK + 0.04, n, YEL);
+    guard(a, b, n);
   }
   // cardio machines: treadmills along the east glass, bikes along the south glass and the balcony (2nd-floor photo)
   const machine = (s, d, u, kind) => {
@@ -392,7 +419,7 @@ function plan(K, live, ctx) {
   // ======================= LOUNGE + CAFE =======================
   K.loungeSeating(9.3, -13.4, { mat: 'olive', tableMat: 'wood' });
   for (const [s, d] of [[7.2, 12.4], [11.4, 12.4]]) { bx('paint', s - 0.3, 0, d - 0.3, s + 0.3, 0.42, d + 0.3, TAN); Cr(s - 0.3, d - 0.3, s + 0.3, d + 0.3, 0, 0.42); }
-  for (const [s, d] of [[27.3, 10.4], [27.3, 13.4], [24.0, 14.3], [20.8, 14.3], [17.6, 14.3]]) K.table(s, -d, { r: 0.45, h: 0.74, chairs: 3, mat: 'wood', legMat: 'silver', chairMat: 'olive' });
+  for (const [s, d] of [[22.1, 11.7], [24.0, 14.3], [20.8, 14.3], [17.6, 14.3]]) K.table(s, -d, { r: 0.45, h: 0.74, chairs: 3, mat: 'wood', legMat: 'silver', chairMat: 'olive' });
   // fuel cafe counter on the north wall: green glow front, wood top, menu boards (lobby photo)
   { const s0 = 28.7, s1 = 29.6, d0 = 3.2, d1 = 8.2, H = 1.06;
     bx('gloss', s0, 0, d0, s1, H, d1, DGREY);
@@ -405,11 +432,65 @@ function plan(K, live, ctx) {
     for (let d = d0 + 0.5; d < d1; d += 1.1) { bx('gloss', 28.0 - 0.17, 0.74, d - 0.17, 28.0 + 0.17, 0.79, d + 0.17, GOLD); bx('silver', 27.97, 0, d - 0.03, 28.03, 0.74, d + 0.03); }
   }
 
+  // ======================= STAIR (ground -> east deck) =======================
+  // switchback in the NE corner under a hole in the east deck: flight A up north along the east wall, landing on the brick, flight B
+  // back south onto the deck; solid white guard walls (west + between the flights) with steel handrails, 34 risers of 0.176 m.
+  {
+    const bS = (d) => DK - ((d - ZB) / (ZL - ZB)) * (DK - LY), topW = (d) => (d < ZL ? bS(d) : LY) + 1.0;
+    const dY = ZB + (1.0 / (DK - LY)) * (ZL - ZB); // guard top crosses DK
+    for (let i = 1; i <= 16; i++) {
+      const a0 = ZB + (i - 1) * TD, a1 = a0 + TD, ya = i * RH, b1 = ZL - (i - 1) * TD, b0 = b1 - TD, yb = LY + i * RH;
+      fan('paint', [[SA0, a0], [SA1, a0], [SA1, a1], [SA0, a1]], ya, false, TREAD); vq('paint', [SA0, a0], [SA1, a0], ya - RH, ya, [0, -1], WHITE);
+      fan('gloss', [[SA0, a0], [SA1, a0], [SA1, a0 + 0.05], [SA0, a0 + 0.05]], ya + 0.003, false, DGREY);
+      fan('paint', [[SB0, b0], [SB1, b0], [SB1, b1], [SB0, b1]], yb, false, TREAD); vq('paint', [SB0, b1], [SB1, b1], yb - RH, yb, [0, 1], WHITE);
+      fan('gloss', [[SB0, b1 - 0.05], [SB1, b1 - 0.05], [SB1, b1], [SB0, b1]], yb + 0.003, false, DGREY);
+      Cr(SA0, a0, SA1, a1, 0, ya, FL); Cr(SB0, b0, SB1, b1, 0, yb, FL);
+    }
+    vq('paint', [SA0, ZL], [SA1, ZL], 16 * RH, LY, [0, -1], WHITE); vq('paint', [SB0, ZB], [SB1, ZB], LY + 16 * RH, DK, [0, 1], WHITE); // top risers
+    fan('paint', [[SB0, ZL], [SA1, ZL], [SA1, ZN], [SB0, ZN]], LY, false, TREAD); Cr(SB0, ZL, SA1, ZN, 0, LY, FL); // landing
+    // guard walls: west (SW0..SB0, d ZB..ZN) and centre (SB1..SA0, d ZB..ZL), tops at pitch + 1.0
+    const wall = (s0, s1, d1, wOut) => {
+      const pts = [[ZB, topW(ZB)], [ZL, topW(ZL)]]; if (d1 > ZL) pts.push([d1, LY + 1]);
+      for (let k = 0; k + 1 < pts.length; k++) {
+        const [da, ya] = pts[k], [db, yb] = pts[k + 1];
+        if (!wOut) Q('paint', P(s0, 0, da), P(s0, 0, db), P(s0, yb, db), P(s0, ya, da), [-1, 0, 0], undefined, WHITE); // west face (towards flight B)
+        Q('paint', P(s1, 0, da), P(s1, 0, db), P(s1, yb, db), P(s1, ya, da), [1, 0, 0], undefined, WHITE);
+        Q('paint', P(s0, ya, da), P(s1, ya, da), P(s1, yb, db), P(s0, yb, db), [0, 1, 0], undefined, WHITE);              // cap
+        K.beam(buf('silver'), P((s0 + s1) / 2, ya + 0.05, da), P((s0 + s1) / 2, yb + 0.05, db), 0.03);
+      }
+      vq('paint', [s0, ZB], [s1, ZB], DK, topW(ZB), [0, -1], WHITE); if (d1 <= ZL) vq('paint', [s0, d1], [s1, d1], 0, topW(d1), [0, 1], WHITE);
+      for (let k = 0; k < 8; k++) { const d0 = ZB + (k * (ZL - ZB)) / 8; Cr(s0, d0, s1, d0 + (ZL - ZB) / 8, 0, topW(d0)); }
+      if (d1 > ZL) Cr(s0, ZL, s1, d1, 0, LY + 1);
+    };
+    wall(SB1, SA0, ZL, false);
+    // west side: white stringer core up to the pitch line (atrium face clipped at the deck soffit), clear glass guard above it to
+    // pitch + 1.0 with a steel cap rail; collider = the core + guard envelope (stepped)
+    const dG = ZB + ((DK - GH) / (DK - LY)) * (ZL - ZB), SM = (SW0 + SB0) / 2;          // pitch line crosses GH
+    Q('paint', P(SW0, 0, ZB), P(SW0, 0, dG), P(SW0, GH, dG), P(SW0, GH, ZB), [-1, 0, 0], undefined, WHITE);
+    Q('paint', P(SW0, 0, dG), P(SW0, 0, ZL), P(SW0, LY, ZL), P(SW0, GH, dG), [-1, 0, 0], undefined, WHITE);
+    vq('paint', [SW0, ZL], [SW0, ZN], 0, LY, [-1, 0], WHITE);
+    sign(2, SW0 - 0.015, 12.6, [-1, 0], 0.62, 2.55); // PURDUE RecWell on the stair core (faces the cafe)
+    Q('paint', P(SW0, DK, ZB), P(SB0, DK, ZB), P(SB0, LY, ZL), P(SW0, LY, ZL), [0, 1, 0], undefined, WHITE);
+    Q('paint', P(SB0, 0, ZB), P(SB0, 0, ZL), P(SB0, LY, ZL), P(SB0, DK, ZB), [1, 0, 0], undefined, WHITE); // skirt between the treads fan('paint', [[SW0, ZL], [SB0, ZL], [SB0, ZN], [SW0, ZN]], LY, false, WHITE);
+    Q('glass', P(SM, DK, ZB), P(SM, LY, ZL), P(SM, LY + 1, ZL), P(SM, DK + 1, ZB), [-1, 0, 0]); Q('glass', P(SM, LY, ZL), P(SM, LY, ZN), P(SM, LY + 1, ZN), P(SM, LY + 1, ZL), [-1, 0, 0]);
+    for (const [da, db, ya, yb] of [[ZB, ZL, DK, LY], [ZL, ZN, LY, LY]]) { K.beam(buf('silver'), P(SM, ya + 1.03, da), P(SM, yb + 1.03, db), 0.035); K.beam(buf('silver'), P(SM, ya + 0.02, da), P(SM, yb + 0.02, db), 0.03); }
+    for (const d of [ZB + 0.05, ZB + 1.6, ZB + 3.1, ZL, ZN - 0.05]) { const y = d < ZL ? bS(d) : LY; K.beam(buf('silver'), P(SM, y, d), P(SM, y + 1.03, d), 0.025); }
+    for (let k = 0; k < 8; k++) { const d0 = ZB + (k * (ZL - ZB)) / 8; Cr(SW0, d0, SB0, d0 + (ZL - ZB) / 8, 0, topW(d0)); }
+    Cr(SW0, ZL, SB0, ZN, 0, LY + 1);
+    vq('paint', [SW0, ZB], [SA0, ZB], 0, GH, [0, -1], WHITE);                 // closes the core under flight B (atrium side)
+    K.beam(buf('silver'), P(SA1 - 0.07, RH + 0.9, ZB), P(SA1 - 0.07, LY + 0.9, ZL), 0.025); // wall rail on the east wall
+    // hole: slab edges GH..DK (white), deck guards with the gap at the top of flight B
+    vq('paint', [SA0, ZB], [30.2, ZB], GH, DK, [0, 1], WHITE); vq('paint', [30.19, ZB], [30.19, 16], GH, DK, [-1, 0], WHITE); vq('paint', [SB0, 15.98], [30.2, 15.98], GH, DK, [0, -1], WHITE);
+    T('paint', P(SB0 + 0.002, DK, ZB), P(SB0 + 0.002, GH, dG), P(SB0 + 0.002, DK, dG), [1, 0, 0], undefined, WHITE); Q('paint', P(SB0 + 0.002, GH, dG), P(SB0 + 0.002, GH, 16), P(SB0 + 0.002, DK, 16), P(SB0 + 0.002, DK, dG), [1, 0, 0], undefined, WHITE);
+    guard([SA0, ZB], [30.2, ZB], [0, -1]); guard([30.2, ZB], [30.2, 15.95], [1, 0]); guard([(SW0 + SB0) / 2, dY], [(SW0 + SB0) / 2, 15.95], [-1, 0]);
+  }
+
   // ======================= UPPER WALLS =======================
-  vq('paint', [sU(16), 15.99], [SN, 15.99], DK, CEIL, [0, -1], GREY);
-  vq('paint', [SN, 0.05], [SN, 15.99], DK, CEIL, [-1, 0], GREY);
-  { const a = [sU(10.86), 10.86], b = [sU(16), 16], t = nrm([b[0] - a[0], b[1] - a[1]]); vq('paint', [a[0] + t[1] * 0.02, a[1]], [b[0] + t[1] * 0.02, b[1]], DK, CEIL, [t[1], -t[0]], GREY); }
-  bx('gloss', sU(16) + 0.05, 8.9, 15.92, SN, 9.12, 15.99, GOLD); bx('gloss', SN - 0.07, 8.9, 0.3, SN, 9.12, 15.95, GOLD);
+  // grey to the yellow band at track level, white above (rw-24965997414)
+  vq('paint', [sU(16), 15.99], [SN, 15.99], DK, 8.9, [0, -1], GREY); vq('paint', [sU(16), 15.99], [SN, 15.99], 8.9, CEIL, [0, -1], UPW);
+  vq('paint', [SN, 0.05], [SN, 15.99], DK, 8.9, [-1, 0], GREY); vq('paint', [SN, 0.05], [SN, 15.99], 8.9, CEIL, [-1, 0], UPW);
+  { const a = [sU(10.86), 10.86], b = [sU(16), 16], t = nrm([b[0] - a[0], b[1] - a[1]]); vq('paint', [a[0] + t[1] * 0.02, a[1]], [b[0] + t[1] * 0.02, b[1]], DK, CEIL, [t[1], -t[0]], UPW); }
+  bx('gloss', sU(16) + 0.05, 8.82, 15.92, SN, 9.2, 15.99, YEL); bx('gloss', SN - 0.07, 8.82, 0.3, SN, 9.2, 15.95, YEL);
   // MAC doors (wood, double) and the court windows above the track
   for (const s of [8.0, 20.5]) { bx('gloss', s - 0.1, DK, 15.86, s + 1.9, DK + 2.45, 15.99, LGREY); bx('wood', s, DK, 15.84, s + 0.88, DK + 2.35, 15.9); bx('wood', s + 0.92, DK, 15.84, s + 1.8, DK + 2.35, 15.9); for (const x of [s + 0.75, s + 1.05]) bx('silver', x - 0.02, DK + 0.9, 15.8, x + 0.02, DK + 1.5, 15.84); }
   sign(0, 21.4, 15.85, [0, -1], 0.55, DK + 3.0);
@@ -418,16 +499,16 @@ function plan(K, live, ctx) {
     for (let s = s0; s <= s1 + 0.01; s += 1.5) bx('silver', s - 0.035, y0, 15.88, s + 0.035, y1, 15.93);
     for (const y of [y0, (y0 + y1) / 2, y1]) bx('silver', s0, y - 0.035, 15.88, s1, y + 0.035, 15.93); }
   sign(2, SN - 0.03, 8.5, [-1, 0], 1.1, 12.9);
-  // vertical LED bars (orange / green / blue / gold)
+  // vertical LED bars (orange / green / blue / gold) at deck eye level with white sconces between (rw-24965997414); emissive, no lights
   if (live) {
-    let k = 0;
-    for (let s = 5.6; s < SN - 0.5; s += 2.15, k++) { if ((s > 7.6 && s < 10.2) || (s > 20.1 && s < 22.6)) continue; const r = sub(6, (k % 4) / 4 + 0.08, (k % 4) / 4 + 0.17); panel('sign', [s - 0.06, 15.96], [s + 0.06, 15.96], DK + 0.5, 10.7, [0, -1], r); }
-    for (let d = 1.2; d < 15.5; d += 2.4, k++) { const r = sub(6, (k % 4) / 4 + 0.08, (k % 4) / 4 + 0.17); panel('sign', [SN - 0.02, d - 0.06], [SN - 0.02, d + 0.06], DK + 0.5, 11.3, [-1, 0], r); }
+    let k = 0; const bar = (a, b, n) => { const r = sub(6, (k % 4) / 4 + 0.06, (k % 4) / 4 + 0.94); panel('ledbar', a, b, DK + 1.3, DK + 3.5, n, r); k++; };
+    for (let s = 5.6; s < SN - 0.5; s += 2.15) { if ((s > 7.6 && s < 10.2) || (s > 20.1 && s < 22.6)) continue; bar([s - 0.12, 15.96], [s + 0.12, 15.96], [0, -1]); if (s + 1.07 < SN - 0.5 && !(s + 1.07 > 7.6 && s + 1.07 < 10.2) && !(s + 1.07 > 20.1 && s + 1.07 < 22.6)) vq('led', [s + 1.0, 15.96], [s + 1.14, 15.96], DK + 2.2, DK + 3.0, [0, -1]); }
+    for (let d = 1.2; d < 15.5; d += 2.4) { bar([SN - 0.02, d - 0.12], [SN - 0.02, d + 0.12], [-1, 0]); vq('led', [SN - 0.02, d + 1.13], [SN - 0.02, d + 1.27], DK + 2.2, DK + 3.0, [-1, 0]); }
   }
 
   // ======================= CEILING =======================
   fan('ceiling', [[0, 0], [LE1, 0], [LE1, 16], [sU(16), 16]], CEIL, true);
-  for (const d of [1.0, 4.4, 7.8, 11.2, 14.6]) K.fixtureStrip(L(sU(d) + 0.6, d), L(SN - 0.6, d), CEIL, { w: 0.14, mat: 'led', housingMat: 'silver' });
+  for (const d of [1.0, 4.4, 7.8, 11.2, 14.6]) K.fixtureStrip(L(sU(d) + 0.6, d), L(SN - 0.6, d), CEIL, { w: 0.22, mat: 'led', housingMat: 'silver' });
   for (let s = 4.8; s < SN; s += 4.3) bx('paint', s - 0.16, CEIL - 0.55, (s >= 16 * ex / ez ? 0.05 : Math.min(15.9, Math.max(0.05, s * ez / ex))), s + 0.16, CEIL, 15.95, WHITE);
 
   // ======================= GYM (seen through the glass) =======================
@@ -451,8 +532,8 @@ function plan(K, live, ctx) {
   }
 
   // ======================= LIGHTS =======================
-  K.light(12, 11.9, -8, { color: 0xfff3e2, intensity: 42, distance: 30 });
-  K.light(25, 11.9, -11, { color: 0xfff3e2, intensity: 42, distance: 30 });
+  K.light(12, 11.9, -8, { color: 0xfff3e2, intensity: 64, distance: 32 });
+  K.light(25, 11.9, -11, { color: 0xfff3e2, intensity: 64, distance: 32 });
   K.light(20, 4.0, -1.0, { color: 0xffe0ad, intensity: 18, distance: 14 });
   K.light(20, 4.0, -10.6, { color: 0xffeccc, intensity: 14, distance: 12 });
   K.light(6.0, 4.3, -6.5, { color: 0xfff0dc, intensity: 12, distance: 12 });
@@ -494,13 +575,14 @@ export function cordovaInterior({ brick, ctx }) {
     silver: () => S({ color: 0xc9ccd0, metalness: 0.85, roughness: 0.28, name: 'corec_int_silver' }),
     glass: () => clearArchGlassMaterial({ tint: 0xd2e2e8, minAlpha: 0.08, maxAlpha: 0.6, name: 'corec_int_glass' }),
     perf: () => S({ color: 0xb4b8bc, metalness: 0.55, roughness: 0.42, alphaMap: perfTex(), transparent: true, depthWrite: false, name: 'corec_int_perf' }),
-    rock: () => S({ map: rockTex(), roughness: 0.95, name: 'corec_int_rock' }),
+    rock: () => S({ map: rockTex(), normalMap: rockNrm(), normalScale: new Vector2(2.2, 2.2), roughness: 0.92, name: 'corec_int_rock' }),
     cmu: () => S({ map: cmuTex(), roughness: 0.9, name: 'corec_int_cmu' }),
     cmug: () => S({ map: cmuTex(), color: 0x8c8b88, roughness: 0.95, name: 'corec_int_cmu_grey' }), // split-face grey parapet (rw-25070524024)
     court: () => S({ map: mapleTex(), roughness: 0.35, name: 'corec_int_maple' }),
-    ceiling: () => S({ color: 0xedede9, roughness: 0.95, name: 'corec_int_ceiling' }),
+    ceiling: () => S({ color: 0xedede9, emissive: 0xfffcf4, emissiveIntensity: 0.14, roughness: 0.95, name: 'corec_int_ceiling' }), // emissive: stand-in for the bounce off the white ceiling
     led: () => S({ color: 0xffffff, emissive: 0xfff4e2, emissiveIntensity: 2.2, roughness: 0.4, name: 'corec_int_led' }),
     sign: () => S({ map: atlas().tex, emissiveMap: atlas().tex, emissive: 0xffffff, emissiveIntensity: 0.55, roughness: 0.45, name: 'corec_int_sign' }),
+    ledbar: () => S({ map: atlas().tex, emissiveMap: atlas().tex, emissive: 0xffffff, emissiveIntensity: 1.1, roughness: 0.4, name: 'corec_int_ledbar' }),
     wood: () => S({ color: 0xb98a56, roughness: 0.55, name: 'corec_int_wood' }),
     olive: () => S({ color: 0x77744a, roughness: 0.9, name: 'corec_int_olive' }),
   });

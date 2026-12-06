@@ -30,6 +30,7 @@ import { buildWalkTrees } from '../env/trees.js';
 import { coniferSolids, conifers, walkTreeSolids } from './lib/alt-academic-core-conifer.js';
 import { liftMaterial } from './lib/alt-academic-core-leaflift.js';
 import { walkNoGrass } from './lib/alt-academic-core-nograss.js';
+import { addLampLights } from '../hifi/night.js';
 
 const ID = 'hicks', C = [119, 312], FAR = 250;
 const rect = (x0, z0, x1, z1) => [[x0, z0], [x1, z0], [x1, z1], [x0, z1]];
@@ -38,6 +39,8 @@ const arc = (cx, cz, r, a0, a1, n) => Array.from({ length: n + 1 }, (_, i) => { 
 
 const FP = [[103.8, 296.8], [103.8, 300.9], [106.6, 300.9], [106.6, 305.4], [106.6, 306.7], [106.6, 308.1], [103.9, 308.1], [104.0, 315.5], [114.1, 315.5], [115.7, 315.4], [115.7, 312.8], [117.4, 312.8], [121.1, 312.8], [122.9, 312.8], [122.9, 315.4], [124.6, 315.4], [135.0, 315.4], [135.0, 307.6], [132.2, 307.6], [132.2, 306.3], [132.2, 305.2], [132.2, 300.7], [134.8, 300.7], [134.8, 296.6], [128.0, 296.6], [128.0, 299.4], [110.8, 299.5], [110.8, 296.7]];
 const X0 = 106.6, X1 = 132.2, Z0 = 299.5, Z1 = 312.8;
+const LAMP_XZ = [[100.5, 315.3], [139.6, 314.6], [100.2, 298.4], [139, 297.6], [96, 323.6], [128, 323.6]];
+let lampsAdded = false;
 const H = 4.75, COP = 4.88, YO = 2.45, ST = 2.45, RY = 1.95, RT = 0.03, BR = 1.7067, SH = 0.213; // wall top, coping, opening head, slot top, ramp top / toe, brick tile, soldier
 const PAV = rect(X0, Z0, X1, Z1);
 // faces pre-oriented so that the outward normal is n = (-tz, tx) (Kit.wall never swaps); u runs from a. D = ramp depth.
@@ -361,7 +364,7 @@ function site(K) {
   // bins, bike hoops, lamps, benches
   bin(K, 116.2, 313.4); bin(K, 117.0, 313.4); bin(K, 133.6, 307.25); bin(K, 105.3, 307.5);
   for (const x of [138, 139, 140, 141]) hoop(K, x, 308.6);
-  for (const [x, z] of [[100.5, 315.3], [139.6, 314.6], [100.2, 298.4], [139, 297.6], [96, 323.6], [128, 323.6]]) lamp(K, x, z);
+  for (const [x, z] of LAMP_XZ) lamp(K, x, z);
   bench(K, 106, 323.75, 0, 0, -1); bench(K, 124, 323.75, 0, 0, -1);
   // shrub bed on the lawn north of the sunken garden (the striped band in the ortho)
   fillPoly(K.b('mulch'), rect(73, 328.4, 129.5, 330.7), 0.075, 1);
@@ -452,19 +455,48 @@ const bx = (K, m, x0, y0, z0, x1, y1, z1, col = false, o) => {
   if (col) K.collide(rect(x0, z0, x1, z1), y0, y1, o);
 };
 
+// H8 polish (reference local-hicks-reading-room.jpg): warm oak plank floor (Poly Haven laminate_floor_02, CC0) with brown-red
+// striated carpet islands under the pods / study tables / stacks, warm ceiling and LED strips, light oak cladding on the leaning
+// posts, booth chairs with tall grey backs patterned in a gold / blue lattice. Interior materials skip the street-lamp term
+// (userData.lampLit): the lawn lamps stand over the buried hall and must not light its floor through the roof slab.
+function carpetTex() { // brown-red cut-pile with darker / orange striations (one tile = 2 m)
+  const c = cv(512, 512), g = c.getContext('2d'), r = rnd(57);
+  g.fillStyle = '#6a4039'; g.fillRect(0, 0, 512, 512);
+  for (let i = 0; i < 900; i++) { g.fillStyle = ['#7b4b40', '#57322d', '#84563f', '#4a2c28', '#6f4a3a'][(r() * 5) | 0]; g.fillRect(r() * 512, r() * 512, 8 + r() * 60, 1 + r() * 2); }
+  for (let i = 0; i < 1400; i++) { g.fillStyle = ['#a8693a', '#b9824a', '#8a3a2c', '#3c2420'][(r() * 4) | 0]; g.fillRect(r() * 512, r() * 512, 2 + r() * 5, 1); }
+  return ctex(c);
+}
+function boothTex() { // booth-back upholstery: mid grey with a gold / slate-blue diamond lattice (one tile = 0.4 m)
+  const c = cv(256, 256), g = c.getContext('2d');
+  g.fillStyle = '#76787b'; g.fillRect(0, 0, 256, 256);
+  g.lineWidth = 10; g.strokeStyle = '#5d6066';
+  for (const [a, b] of [[[0, 128], [128, 0]], [[128, 0], [256, 128]], [[256, 128], [128, 256]], [[128, 256], [0, 128]]]) { g.beginPath(); g.moveTo(...a); g.lineTo(...b); g.stroke(); }
+  g.lineWidth = 4; g.strokeStyle = '#c9a04c';
+  for (const [a, b] of [[[0, 128], [128, 0]], [[128, 0], [256, 128]], [[256, 128], [128, 256]], [[128, 256], [0, 128]]]) { g.beginPath(); g.moveTo(...a); g.lineTo(...b); g.stroke(); }
+  for (const [x, y] of [[128, 128], [0, 0], [256, 0], [0, 256], [256, 256]]) {
+    g.fillStyle = '#3f5f7c'; g.beginPath(); g.moveTo(x, y - 30); g.lineTo(x + 30, y); g.lineTo(x, y + 30); g.lineTo(x - 30, y); g.closePath(); g.fill();
+    g.fillStyle = '#d2ad5a'; g.beginPath(); g.moveTo(x, y - 11); g.lineTo(x + 11, y); g.lineTo(x, y + 11); g.lineTo(x - 11, y); g.closePath(); g.fill();
+  }
+  return ctex(c);
+}
 function imats(Mt) {
-  const m = (color, roughness, o = {}) => { const s = std({ color, roughness, ...o }); s.userData.interior = true; return s; };
+  const m = (color, roughness, o = {}) => { const s = std({ color, roughness, ...o }); s.userData.interior = true; s.userData.lampLit = true; return s; };
+  const mapped = (s, tex, rep) => { if (tex) { s.map = tex; s.map.repeat.set(rep, rep); } return s; };
   return {
-    carpet: m(0x4a443f, 0.95), floor: m(0x9b8262, 0.65), ceiling: m(0xdfddd6, 0.95), wood: m(0xb89c74, 0.6), fabric: m(0xb58c38, 0.95),
-    conc: m(0x93918b, 0.85), part: m(0xb9b8b3, 0.8), pattern: m(0x5d6170, 0.95), terrazzo: m(0xcfc8bb, 0.45), wall: m(0xe4e1da, 0.92),
-    trim: m(0xbdb8ad, 0.8), brick: Mt.brick, glass: Mt.clear,
+    carpet: mapped(m(hasDOM ? 0xffffff : 0x6a4039, 0.97), hasDOM ? carpetTex() : null, 0.5),
+    floor: mapped(m(0xfff4e6, 0.55), T('hifi/hicks/oak-floor.jpg'), 0.5),
+    ceiling: m(0xece5d6, 0.95), wood: m(0xc29f72, 0.6), fabric: m(0xc29a3e, 0.9),
+    conc: m(0xa4a19a, 0.85), part: m(0xcfcdc8, 0.8), part2: m(0x8f9196, 0.85), pattern: mapped(m(hasDOM ? 0xffffff : 0x76787b, 0.95), hasDOM ? boothTex() : null, 2.5),
+    chrome: m(0xc9ccd0, 0.3, { metalness: 0.85 }), terrazzo: m(0xcfc8bb, 0.45), wall: m(0xe8e2d6, 0.92),
+    light: m(0xffffff, 0.4, { emissive: 0xffe6c2, emissiveIntensity: 2.0 }),
+    trim: m(0xc4bcae, 0.8), brick: Mt.brick, glass: Mt.clear,
   };
 }
 
 // what is seen from outside (storefront, curtain wall, down the stair void): drawn with the near LOD, colliders via the dry kit
 function shellPlan(K) {
   // reading court: carpet slab, lay-in ceiling with linear LED strips, fascia round the stair void
-  K.slab(R4(76, 302, 140, 331.4), 0, { thick: 0.25, mat: 'carpet' });
+  K.slab(R4(76, 302, 140, 331.4), 0, { thick: 0.25, mat: 'floor' });
   for (const a of [R4(76, 302, 112, 331.4), R4(126.8, 302, 140, 331.4), R4(112, 309.5, 126.8, 331.4)]) K.ceilingGrid(a, CEIL, { tile: 1.2, every: 1e3, lights: false });
   for (let z = 303.2; z < 331; z += 2.4) for (let x = 77; x + 3.6 <= 139.5; x += 4.8) {
     if (z < 309.8 && x + 3.6 > 111.8 && x < 127) continue;
@@ -501,29 +533,40 @@ function shellPlan(K) {
   K.interior(R4(76, 302, 140, 331.4), 0, 3.9);
 }
 
-function armchair(K, x, z, yaw, y = 0) { // mustard high-backed lounge chair (reference: local-hicks-reading-room.jpg)
-  const c = Math.cos(yaw), s = Math.sin(yaw), P = (u, v) => [x + u * c + v * s, z - u * s + v * c], F = K.buf('fabric'), Pt = K.buf('pattern');
-  let p = P(0, 0); K.box(F, p[0], y + 0.22, p[1], 0.78, 0.44, 0.74, yaw);
-  p = P(0, 0.31); K.box(Pt, p[0], y + 0.75, p[1], 0.78, 0.9, 0.12, yaw);
-  for (const u of [-0.34, 0.34]) { p = P(u, 0.02); K.box(Pt, p[0], y + 0.55, p[1], 0.1, 0.22, 0.7, yaw); }
+function armchair(K, x, z, yaw, y = 0) { // booth chair (reference: local-hicks-reading-room.jpg): mustard bucket seat with side wings on
+  // chrome sled legs, a tall tapered patterned back leaning slightly back (local u across, v towards the back)
+  const c = Math.cos(yaw), s = Math.sin(yaw), P = (u, v) => [x + u * c + v * s, z - u * s + v * c], F = K.buf('fabric'), Pt = K.buf('pattern'), Ch = K.buf('chrome');
+  let p = P(0, -0.02); K.box(F, p[0], y + 0.44, p[1], 0.66, 0.16, 0.6, yaw);
+  for (const u of [-0.35, 0.35]) { p = P(u, 0.0); K.box(F, p[0], y + 0.55, p[1], 0.08, 0.38, 0.56, yaw); }
+  p = P(0, 0.24); K.box(F, p[0], y + 0.72, p[1], 0.62, 0.4, 0.1, yaw);
+  for (const u of [-0.3, 0.3]) {
+    p = P(u, 0); K.box(Ch, p[0], y + 0.015, p[1], 0.03, 0.03, 0.62, yaw);
+    for (const v of [-0.27, 0.25]) { p = P(u, v); K.box(Ch, p[0], y + 0.19, p[1], 0.03, 0.34, 0.03, yaw); }
+  }
+  // tapered back: 0.76 wide at y 0.4, 0.56 at y 1.6, 0.09 thick, leaning back 0.06
+  const V = (u, yy, v) => { const q = P(u, v); return [q[0], y + yy, q[1]]; }, n = (u, v) => [u * c + v * s, 0, -u * s + v * c];
+  const b = [[-0.38, 0.4, 0.285], [0.38, 0.4, 0.285], [0.28, 1.6, 0.345], [-0.28, 1.6, 0.345]];
+  const f = b.map(([u, yy, v]) => V(u, yy, v - 0.045)), r = b.map(([u, yy, v]) => V(u, yy, v + 0.045)), H = 1.2;
+  const uvF = [[0, 0], [0.76, 0], [0.66, H], [0.1, H]];
+  qn(Pt, f[0], f[1], f[2], f[3], n(0, -1), uvF); qn(Pt, r[0], r[1], r[2], r[3], n(0, 1), uvF);
+  qn(Pt, f[1], r[1], r[2], f[2], n(1, 0)); qn(Pt, r[0], f[0], f[3], r[3], n(-1, 0)); qn(Pt, f[3], f[2], r[2], r[3], [0, 1, 0]);
   K.collide([P(-0.39, -0.37), P(0.39, -0.37), P(0.39, 0.37), P(-0.39, 0.37)], y, y + 0.75, { surface: 'wood' });
 }
 function pod(K, x, z, L) { // booth pod: grey divider, patterned panels, an armchair + side table in each bay on both sides
   bx(K, 'part', x - 0.04, 0, z - L / 2, x + 0.04, 1.55, z + L / 2, true, { surface: 'wood' });
+  bx(K, 'part2', x - 0.05, 1.15, z - L / 2 - 0.01, x + 0.05, 1.56, z + L / 2 + 0.01); // darker grey top band (photo)
   for (const s of [-1, 1]) for (const dz of [-L * 0.228, L * 0.228]) {
-    const f = x + s * 0.04;
-    bx(K, 'pattern', Math.min(f, f + s * 0.02), 0.7, z + dz - L * 0.2, Math.max(f, f + s * 0.02), 1.5, z + dz + L * 0.2);
     armchair(K, x + s * 0.5, z + dz, s > 0 ? -Math.PI / 2 : Math.PI / 2);
     K.table(x + s * 1.3, z + dz, { r: 0.4, chairs: 0, seg: 10 });
   }
 }
-function column(K, x, z) { // round concrete column with two leaning oak fins (a V opening upwards)
+function column(K, x, z) { // round concrete column flanked by two leaning oak-clad posts (a V opening upwards)
   K.column(x, z, { r: 0.3, y1: CEIL, mat: 'conc', seg: 10 });
-  const W = K.buf('wood');
+  const W = K.buf('floor'); // oak planks, grain up the post (u along the height)
   for (const s of [-1, 1]) {
-    const c = (e, top, dz) => [x + s * (top ? 0.77 : 0.32) + e, top ? CEIL : 0, z + dz];
-    for (const e of [-0.035, 0.035]) qn(W, c(e, 0, -0.175), c(e, 0, 0.175), c(e, 1, 0.175), c(e, 1, -0.175), [Math.sign(e), 0, 0]);
-    for (const dz of [-0.175, 0.175]) qn(W, c(-0.035, 0, dz), c(0.035, 0, dz), c(0.035, 1, dz), c(-0.035, 1, dz), [0, 0, Math.sign(dz)]);
+    const c = (e, top, dz) => [x + s * (top ? 0.72 : 0.4) + e, top ? CEIL : 0, z + dz], H = Math.hypot(CEIL, 0.32);
+    for (const e of [-0.1, 0.1]) qn(W, c(e, 0, -0.2), c(e, 0, 0.2), c(e, 1, 0.2), c(e, 1, -0.2), [Math.sign(e), 0, 0], [[0, 0], [0, 0.4], [H, 0.4], [H, 0]]);
+    for (const dz of [-0.2, 0.2]) qn(W, c(-0.1, 0, dz), c(0.1, 0, dz), c(0.1, 1, dz), c(-0.1, 1, dz), [0, 0, Math.sign(dz)], [[0, 0.5], [0, 0.7], [H, 0.7], [H, 0.5]]);
   }
   K.collide(rect(x - 0.55, z - 0.2, x + 0.55, z + 0.2), 0, CEIL, { surface: 'wood' });
 }
@@ -538,6 +581,11 @@ function contentPlan(K) {
   // columns with oak fins, the oak walkway from the stair foot to the curtain wall
   for (const x of [80, 87.6, 95.2, 102.8, 110.4, 125.6, 133.2]) for (const z of [310.5, 318.1, 325.6]) if (!(x === 133.2 && z < 320)) column(K, x, z);
   bx(K, 'floor', 117.6, 0, 309.5, 121.2, 0.012, 331);
+  // carpet islands (mesh only, 8 mm) under the stacks, the study tables, the pod rows and the group rooms; oak aisles between
+  const rug = (x0, z0, x1, z1) => bx(K, 'carpet', x0, 0, z0, x1, 0.008, z1);
+  rug(76.15, 302.15, 89.6, 310.2); rug(76.15, 311.3, 91.6, 329.8); rug(128.08, 302.15, 139.85, 321.9);
+  for (const [z, L] of [[314.3, 4.6], [321.85, 4.6], [328.3, 4.6]]) { rug(96.8, z - L / 2 - 0.6, 116.3, z + L / 2 + 0.6); rug(120.9 + 0.35, z - 2.4, 125.2, z + 2.4); }
+  rug(129.2, 325.6, 139.7, 331.0);
   // stacks (north-west), study tables (west), booth pods (centre, along the curtain wall)
   for (const [a, b] of [[77, 82], [83.5, 88.5]]) {
     const sh = (p, q) => K.bookshelves(p, q, { h: 2.1, depth: 0.4, shelves: 5 });
@@ -563,10 +611,10 @@ function contentPlan(K) {
     K.collide(rect(129.2, tz - 0.3, 129.8, tz + 0.3), LOB, LOB + 0.5, { surface: 'wood' });
   }
   // lights: 8 (cool daylight along the curtain wall, warm over the court, one over the void)
-  for (const x of [106, 116, 126]) K.light(x, 3.0, 328.5, { color: 0xdcebff, intensity: 10, distance: 14 });
-  for (const [x, z] of [[98, 316], [113, 318], [133, 314], [84, 312]]) K.light(x, 3.2, z, { intensity: 10, distance: 14 });
+  for (const x of [106, 116, 126]) K.light(x, 3.0, 328.5, { color: 0xfff0dc, intensity: 11, distance: 14 });
+  for (const [x, z] of [[98, 316], [113, 318], [133, 314], [84, 312]]) K.light(x, 3.2, z, { color: 0xffe8cc, intensity: 12, distance: 15 });
   K.light(119.4, 7.8, 305.8, { intensity: 12, distance: 16 });
-  for (let x = 102; x <= 128; x += 4) K.lightPool(x, 329.2, 2.2, { color: 0xdcebff, intensity: 0.25 });
+  for (let x = 102; x <= 128; x += 4) K.lightPool(x, 329.2, 2.2, { color: 0xfff0dc, intensity: 0.25 });
   for (const [x, z] of [[98, 316], [113, 318], [133, 314], [84, 312], [119.4, 313]]) K.lightPool(x, z, 3, { intensity: 0.3 });
   for (const x of [110, 129]) K.lightPool(x, 306, 2.6, { y: LOB + 0.012, intensity: 0.3 });
 }
@@ -581,7 +629,7 @@ function solids(B) {
     }
   });
   out.push({ poly: offsetRing(GP, 0.38), baseY: B + YF, topY: B + RAILY, surface: 'concrete' }, { poly: offsetRing(SWL, 0.38), baseY: B + YF, topY: B + RAILY, surface: 'concrete' });
-  for (const [x, z] of [[100.5, 315.3], [139.6, 314.6], [100.2, 298.4], [139, 297.6], [96, 323.6], [128, 323.6]]) out.push({ poly: rect(x - 0.2, z - 0.2, x + 0.2, z + 0.2), baseY: B, topY: B + 4.2, surface: 'metal' });
+  for (const [x, z] of LAMP_XZ) out.push({ poly: rect(x - 0.2, z - 0.2, x + 0.2, z + 0.2), baseY: B, topY: B + 4.2, surface: 'metal' });
   return out;
 }
 // world boxes: the pavilion's walls (open S doorway and E door), its roof, and the roof slabs that carry the lawn over the sink
@@ -629,6 +677,7 @@ export async function build(G = {}, zone) {
   // interior shell (near LOD, site frame): court slab, ceilings, perimeter, lobby, cores
   const SK = createInterior({ baseY: HY, meshOnly: true, materials: IM, name: ID + '-shell' });
   shellPlan(SK); const sk = SK.finish();
+  SK.group.traverse((m) => { if (m.isMesh) m.castShadow = false; });
   near.add(SK.group);
   const { root } = lodRoot(ID, near, far, C, FAR, always);
   const siteG = new Group(); siteG.name = ID + '-site'; siteG.position.y = B; siteG.add(root);
@@ -653,8 +702,11 @@ export async function build(G = {}, zone) {
   const ibuild = () => {
     const K = createInterior({ baseY: B + HY, meshOnly: true, materials: IM, name: ID + '-interior' });
     contentPlan(K); const { tris } = K.finish(); K.group.userData.tris = tris;
+    K.group.traverse((m) => { if (m.isMesh) m.castShadow = false; });
     return { group: K.group };
   };
+  // the six lantern posts light the lawn at night (hifi/night.js lamp term; once per page)
+  if (hasDOM && !lampsAdded) { lampsAdded = true; addLampLights(LAMP_XZ.map(([x, z]) => ({ x, y: B + 3.8, z, h: 3.8 }))); }
   const wy = (p) => ({ ...p, y: p.y + B });
   const stats = {
     tris: near.userData.tris + wellG.userData.tris + always.userData.tris + lidTris + firs.userData.tris + sk.tris, draws: near.userData.draws + wellG.userData.draws + always.userData.draws + SK.group.children.length + 2 + (sunk ? 0 : 1),

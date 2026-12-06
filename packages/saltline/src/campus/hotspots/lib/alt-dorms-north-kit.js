@@ -3,7 +3,7 @@
 // Everything here is generated geometry merged per material; textures are canvas-drawn or the shared campus/hifi jpgs.
 import { Group } from 'three';
 import { Buf, fillPoly, std, tex, rng, inPoly } from './common.js';
-import { canvasTex, makeFace, fq, fRevS, fRevY, fBox, xBox, aBox, rBox, tube, vCyl, blob, lodPump, sumTris } from './g7-extras-kit.js';
+import { canvasTex, sharedTex, makeFace, fq, fRevS, fRevY, fBox, xBox, aBox, rBox, tube, vCyl, blob, lodPump, sumTris } from './g7-extras-kit.js';
 import { parallaxGlassMaterial } from './glass.js';
 
 export { Buf, fillPoly, std, tex, rng, inPoly, canvasTex, makeFace, fq, fRevS, fRevY, fBox, xBox, aBox, rBox, tube, vCyl, blob, lodPump, sumTris, parallaxGlassMaterial };
@@ -354,7 +354,8 @@ export function siteMats() {
     pav: std({ map: tex('walk/pavers-albedo.jpg'), color: 0xd09a86, roughness: 0.9, ...POFF }),
     asph: std({ map: tex('walk/asphalt-albedo.jpg'), roughness: 0.95, ...POFF }),
     lawn: std({ map: tex('walk/grass-albedo.jpg'), color: 0xc8d8a8, roughness: 1, ...POFF }),
-    mulch: std({ map: canvasTex(256, 256, (g) => { const R = rng(5); g.fillStyle = '#4a3326'; g.fillRect(0, 0, 256, 256); for (let i = 0; i < 1600; i++) { const v = R(); g.fillStyle = `rgb(${60 + v * 50 | 0},${40 + v * 30 | 0},${28 + v * 20 | 0})`; g.fillRect(R() * 256, R() * 256, 2 + R() * 6, 1 + R() * 2); } }), roughness: 1, ...POFF }),
+    // world: siteMats() runs once per building; the mulch canvas is identical each time, so it is shared (sharedTex)
+    mulch: std({ map: sharedTex('dorms-north-kit:mulch', () => canvasTex(256, 256, (g) => { const R = rng(5); g.fillStyle = '#4a3326'; g.fillRect(0, 0, 256, 256); for (let i = 0; i < 1600; i++) { const v = R(); g.fillStyle = `rgb(${60 + v * 50 | 0},${40 + v * 30 | 0},${28 + v * 20 | 0})`; g.fillRect(R() * 256, R() * 256, 2 + R() * 6, 1 + R() * 2); } })), roughness: 1, ...POFF }),
     shrub: std({ color: 0x4d6b2e, roughness: 0.9 }),
     shrub2: std({ color: 0x5f7a35, roughness: 0.9 }),
     yew: std({ color: 0x31492a, roughness: 0.9 }),

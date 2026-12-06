@@ -137,7 +137,7 @@ const COL_F2 = [[0.22, 6.62], [0.22, 6.74], [0.19, 6.8], [0.14, 6.9], [0.14, 8.5
  * The whole interior on kit K (createInterior with origin (C0, C1), yaw TH, base 0). dry: colliders, lights, nav only (the
  * eager pass in university-hall.js); otherwise geometry only (the lazy build). Deterministic: both passes walk one plan.
  */
-export function univPlan(K, dry = false) {
+export function* univPlan(K, dry = false) { // world: a generator (yields between sections: the lazy build runs in ~6 ms slices)
   const B = (k) => K.buf(k);
   const Q = (Bf, a, b, c, d, n, uvs) => { if (dot(crs(sub(b, a), sub(c, a)), n) >= 0) Bf.q(a, b, c, d, 1, 1, uvs); else Bf.q(a, d, c, b, 1, 1, uvs && [uvs[0], uvs[3], uvs[2], uvs[1]]); };
   const Tn = (Bf, a, b, c, n) => { const ua = [a[0], a[2]], ub = [b[0], b[2]], uc = [c[0], c[2]]; if (dot(crs(sub(b, a), sub(c, a)), n) >= 0) Bf.tri(a, b, c, ua, ub, uc); else Bf.tri(a, c, b, ua, uc, ub); };
@@ -162,16 +162,19 @@ export function univPlan(K, dry = false) {
     Hq(PN, [m0, d.z - 0.85], [m1, d.z - 0.85], [m1, d.z + 0.85], [m0, d.z + 0.85], FL + 0.005, 1);
   }
 
+  yield;
   // ======================= F2 balcony slab + its carpets =======================
   K.slab({ x0: -XP, z0: -ZN, x1: XP, z1: ZN }, F2, { thick: F2 - SOF, holes: [{ x0: -VX, z0: VZ0, x1: VX, z1: ZN }, { x0: XI, z0: -ZP, x1: XP, z1: ZP }, { x0: -XP, z0: -ZP, x1: -XI, z1: ZP }], mat: 'marble', soffit: 'ceil', edge: 'iron' });
   Hq(CA, [-8.4, -5.4], [-5.0, -5.4], [-5.0, 5.4], [-8.4, 5.4], F2 + 0.004, 1);
   Hq(CA, [-3.4, -11.6], [3.4, -11.6], [3.4, -7.0], [-3.4, -7.0], F2 + 0.004, 1);
+  yield;
   // oak slat ceiling under the west balcony (the Commons rendering, left) with two slot lights
   if (!dry) {
     for (let x = -8.62; x < -4.45; x += 0.16) bx(OK, x, SOF - 0.06, -5.6, x + 0.07, SOF - 0.005, 5.6);
     for (const x of [-7.6, -5.6]) K.fixtureStrip([x, -5.4], [x, 5.4], SOF - 0.065, { w: 0.06, mat: 'light', housing: false });
   }
 
+  yield;
   // ======================= ceiling: white surround (11.2), oak coffered recess over the void (11.75) =======================
   const RX = 3.7, RZ0 = -5.5, RZ1 = 11.55;
   K.slab({ x0: -XP, z0: -ZN, x1: XP, z1: ZN }, CL + 0.1, { thick: 0.1, holes: [{ x0: -RX, z0: RZ0, x1: RX, z1: RZ1 }, { x0: XI, z0: -ZP, x1: XP, z1: ZP }, { x0: -XP, z0: -ZP, x1: -XI, z1: ZP }], mat: 'ceil', soffit: 'ceil', edge: 'oak' });
@@ -196,6 +199,7 @@ export function univPlan(K, dry = false) {
     }
   }
 
+  yield;
   // ======================= hero cast-iron columns + balcony edges =======================
   const FB0 = 5.85, FB1 = F2 + 0.02, RT = 7.6;
   for (const sx of [-1, 1]) for (const z of [-6, 0, 6]) {
@@ -234,9 +238,11 @@ export function univPlan(K, dry = false) {
     rail([-VX + 0.05, VZ0 + 0.05], [VX - 0.05, VZ0 + 0.05]);
     rail([VX - 0.05, -4.3], [VX - 0.05, ZN]);
   }
+  yield;
   // oak stair along the north edge of the void, up east onto the east balcony (24 x 0.196 m)
   K.stairs({ x: -3.0, z: -5.05, dir: [1, 0], width: 1.4, y0: FL, rise: F2 - FL, tread: 0.3, mat: 'oak', riserMat: 'plaster', stringerMat: 'iron', railMat: 'brass' });
 
+  yield;
   // ======================= lining walls (plaster over oak wainscot, oak-cased windows + doors, vestibules) =======================
   const glassB = B('glass'), shade = B('shade'), exitB = B('exit');
   const lining = (ax, c, a0, a1, s, ops = []) => {
@@ -317,6 +323,7 @@ export function univPlan(K, dry = false) {
   lining('z', ZN, -XP, XP, -1, [FAKE(-6.5, FL), FAKE(6.5, FL), FAKE(-6.5, F2), FAKE(6.5, F2), { u0: -VX, u1: VX, v0: FL, v1: CL, kind: 'open' }]);
   lining('z', -ZN, -XP, XP, 1, [FAKE(-6.5, FL), FAKE(0, FL), FAKE(6.5, FL), FAKE(-6.5, F2), FAKE(0, F2), FAKE(6.5, F2)]);
 
+  yield;
   // ======================= feature wall (south partition, in the void) =======================
   {
     const z = ZN, X0 = -3.4, X1 = 3.4, Y0 = 2.95, Y1 = 10.5;
@@ -342,6 +349,7 @@ export function univPlan(K, dry = false) {
     bx(OK, sx0 - 0.2, sy0, z - 0.1, sx0, sy1, z - 0.02); bx(OK, sx1, sy0, z - 0.1, sx1 + 0.2, sy1, z - 0.02);
   }
 
+  yield;
   // ======================= furniture =======================
   const CHS = [B('chairT'), B('chairT2')], DKm = B('dark'), TP = B('top'), FB = B('fabric');
   let ci = 0; // two walnut tones, a little yaw scatter (deterministic)
@@ -385,6 +393,7 @@ export function univPlan(K, dry = false) {
     if (!dry) lathe(FB, x, z, [[0.25, y], [0.25, y + 0.4], [0.23, y + 0.42], [0.001, y + 0.42]], 12, { crease: 0.5 });
     K.collide(rect(x - 0.25, z - 0.25, x + 0.25, z + 0.25), y, y + 0.42, { surface: 'wood' });
   };
+  yield;
   // F1 cafe in the void: 8 round tables, staggered, 3 or 4 chairs (the Commons rendering is sparse)
   for (let j = 0; j < 4; j++) for (const i of [-1, 1]) roundTable(i * 2.0 + (j % 2 ? 0.5 : -0.5), -0.6 + j * 2.9, FL, (j + (i > 0 ? 1 : 0)) * 0.7, 0.45, ((i > 0 ? 1 : 0) + j) % 2 ? 3 : 4);
   roundTable(-1.6, -9.6, FL, Math.PI / 4); roundTable(1.6, -9.6, FL, 0); roundTable(7.0, -11.0, FL, Math.PI / 4); roundTable(7.0, -6.8, FL, 0);
@@ -397,6 +406,7 @@ export function univPlan(K, dry = false) {
   }
   booth(-6.4, -2.7, FL, 0); booth(-6.4, 2.7, FL, 0); booth(-7.0, -7.2, FL, Math.PI / 2); booth(-7.6, 9.0, FL, Math.PI / 2);
   for (const [x, z] of [[-6.9, -0.35], [-6.0, 0.35], [-7.6, 0.4], [-5.6, 10.9 - 2.2], [-9.6, -11.3], [-8.9, -11.3]]) ottoman(x, z, FL);
+  yield;
   // F2: booths + ottomans west, desks east, lounge north, tables in the south pavilions
   booth(-6.6, -2.7, F2, 0); booth(-6.6, 2.7, F2, 0); booth(-7.4, -9.0, F2, Math.PI / 2);
   for (const [x, z] of [[-6.4, 0], [-7.3, 0.3], [-5.5, -0.3], [-9.4, 7.0], [-9.4, 7.7]]) ottoman(x, z, F2);
@@ -404,6 +414,7 @@ export function univPlan(K, dry = false) {
   desk(7.0, -9.8, F2); desk(7.0, -7.4, F2);
   roundTable(-2.0, -9.5, F2, 0); roundTable(2.0, -9.5, F2, Math.PI / 4); roundTable(-7.0, 9.6, F2, Math.PI / 4); roundTable(7.0, 9.0, F2, 0); roundTable(7.0, 6.9, F2, Math.PI / 4);
 
+  yield;
   // ======================= fake light pools =======================
   if (!dry) {
     const P1 = { y: FL + 0.012, color: 0xfff0dc, intensity: 0.16 }, P2 = { y: F2 + 0.012, color: 0xfff0dc, intensity: 0.15 };
@@ -412,6 +423,7 @@ export function univPlan(K, dry = false) {
     for (const [x, z] of [[0, -9], [-6.5, -9], [6.5, -9], [-6.8, 9], [6.8, 9]]) { K.lightPool(x, z, 3, P1); K.lightPool(x, z, 2.6, P2); }
   }
 
+  yield;
   // ======================= lights (8, warm white) + nav + containment =======================
   if (dry) {
     const W = 0xfff0dc;

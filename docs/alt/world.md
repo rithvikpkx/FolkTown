@@ -480,6 +480,42 @@ GPU-compressed copies of the 120 photo textures that go through the three shared
 - **Shots:** `ktx-mall`, `ktx-roofs` and `ktx-fountain` (A | B side by side) show no visible banding on the sky, pavers, normals or roof atlas.
 - **Assets:** no new sources. Each `.ktx2` under `public/ktx2/` is a derived copy of the file at the same path under `public/` and inherits that file's source, author and licence row. The Basis transcoder (`public/basis/basis_transcoder.{js,wasm}`) is copied from three r180 (`examples/jsm/libs/basis/`); Binomial basis_universal, Apache 2.0.
 
+### Round 9l (6 December 2026): sliced interior builds
+
+The approach hitches left after 9i were the lazy interiors' synchronous `build()` (up to 67 ms in one frame), not program links. The other interiors' programs that showed up on the Windsor approach were not what made those frames slow; the geometry build was.
+
+- **Kit `runPlan(g, budget = 0)`** in `hotspots/lib/interior-kit.js`. A plan is a generator that `yield`s between steps.
+  - Budget 0, or a value that isn't an iterator: the plan runs synchronously and `runPlan` returns its result. So the old sync builders work unchanged, and the dry pass (colliders, `pad`, seats) always runs unsliced and produces exactly the same output.
+  - Budget > 0: it returns a promise. A slice ends at the first yield after the budget has passed (default 6 ms) and the next slice runs on the next rAF. If the last slice ran past half the budget, it waits one more frame before resolving, so `K.finish` (2 to 5 ms of buffer merging) gets a fresh frame.
+  - `lazyInterior({ plan, budget })` uses it directly. `budget` is removed from the fields passed to the build, and a build in progress is cached so a second request waits on the same promise.
+- **Loader (`hifi/hotspots.js`)**:
+  - Inside the radius, an interior's `warm` list has to drain (a few ms per frame) before its build starts, so `build()` never paints canvases. Before this, a neighbour built without warm painted its canvases inside the build (cl50: 73.7 ms).
+  - Warm also runs while another interior is building. Only the build itself waits on `ibusy`.
+  - Diagnostics: `IN.sync[name] = [first-frame ms, lamp + onInterior ms, longest later slice ms, finish tail ms]`. `?itrace=1` records the per-step ms in `IN.trace[name]`, with `|` between frames.
+- **Converted to generator plans** (each edit marked `world:`; painting moved into `warm`): honors, ford, cordova, union, wiley, lambert, aquatic, cary, cl50, elliott (`elliottPlan`), hicks (`contentPlan`) and University Hall (`univPlan`). The heaviest single steps were split: the honors bookcases (14 ms), the hicks stacks (23 ms) and the Elliott seats (11 ms).
+- **Build frame, before and after** (uncapped, one fresh approach each, ms; after = first frame / longest later slice / finish tail). The machine is shared with other teams' Chrome jobs, so single values vary by up to 2×.
+
+  | Interior | Before (sync build) | After |
+  |---|---|---|
+  | honors | 67 (42) | 6.7 / 7.2 / 4.5 |
+  | ford-dining | 54 (46.7) | 8.4 / 6.4 / 3.4 |
+  | cordova | 50.3 | 7.5 / 2.7 / 1.6 |
+  | krannert | 42.9 | not converted (academic-eng) |
+  | cl50 | 41.3 | 6.5 to 10.8 / 8.1 / 3.9 |
+  | union | 34.4 | 7.7 / 7.6 / 3.6 |
+  | elliott | 30.8 | 11.1 to 15.9 / 7.3 to 11.9 / 6 to 9.6 |
+  | hicks | 30.3 | 8.1 / 7.1 / 4.5 |
+  | wiley-dining | 26.6 | 11.7 to 16.4 / 6.1 / 5 to 6.9 |
+  | dsai | 25.6 | not converted (academic-eng's own async build) |
+  | lambert | 24.3 | 8.6 / 0.6 / 1.8 |
+  | aquatic | 21.1 | 6.3 / 3.6 / 2.0 |
+  | university-hall | 13.9 (27.9) | 6.4 / 5.4 / 2.4 |
+  | cary-quad | 12.2 (31.5) | 6.8 / 3.2 / 2.3 |
+
+  The rest (windsor, lawson, wiley, msee, arms, me, stanley-coulter, krach) build in under 13 ms and stay synchronous.
+- **Checks:** `collision-bake --check` reports current (colliders unchanged), the smoke is clean, and A/B shots of honors, ford, union, hicks, cary and lambert differ only by sub-pixel edge aliasing (RMSE 0.008 to 0.03).
+- No new assets.
+
 ## Known gaps and next steps
 
 1. **Junctions:** curb returns, corner fillets, roundabout island edges and turn arrows are in (round 3). No driveway aprons; service-road junctions get asphalt fans but no curb returns. Medians aren't needed so far (OSM maps dual carriageways as separate ways). Bridge decks are visual only, with no walk floor.

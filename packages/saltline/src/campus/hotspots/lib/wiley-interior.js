@@ -380,14 +380,14 @@ function plan(K) {
     for (const z of [-146, -139.5, -137.7, -131.2]) { const x = AX(36.6, z); K.beam(B('frame'), [x, ST, z], [x, CT - 0.2, z], 0.02); }
     for (let z = z0 + 0.8; z < z1 - 0.5; z += 1.6) { disc('light', AX(35.6, z), SB - 0.005, z, 0.07, true, 8); disc('light', AX(37.6, z), SB - 0.005, z, 0.07, true, 8); }
     for (const [za, zb] of [[-147.0, -140.6], [-136.6, -130.2]]) for (let i = 0; i < 6; i++) { const z = za + 0.5 + (i * (zb - za - 1.0)) / 5, x = AX(36.3, z);
-      K.beam(B('frame'), [x, SB, z], [x, 2.75, z], 0.008); cyl('light', [x, 2.45, z], [x, 2.75, z], 0.055, 8); }
+      K.beam(B('frame'), [x, SB, z], [x, 2.79, z], 0.008); cyl('light', [x, 2.45, z], [x, 2.75, z], 0.055, 8); cyl('frame', [x, 2.75, z], [x, 2.79, z], 0.06, 8); }
   }
   { // cluster of white cylinder pendants on long rods over the east end of the hall (west of the bar), staggered heights
     const Rc = rng(41);
     for (let i = 0; i < 34; i++) {
       const z = -147.2 + (i % 17) * 1.05 + (Rc() - 0.5) * 0.5, x = -571.6 + (i < 17 ? 0 : 2.3) + (Rc() - 0.5) * 1.2, y = 4.3 + Rc() * 2.6, h = 0.42 + Rc() * 0.18;
       if (Math.abs(x + 575.15) < 0.8 && (Math.abs(z - IR[1]) < 0.8 || Math.abs(z - IR[3]) < 0.8)) continue;
-      K.beam(B('frame'), [x, y + h, z], [x, CT - 0.2, z], 0.006); cyl('light', [x, y, z], [x, y + h, z], 0.085, 8);
+      K.beam(B('frame'), [x, y + h + 0.05, z], [x, CT - 0.2, z], 0.006); cyl('light', [x, y, z], [x, y + h, z], 0.085, 8); cyl('frame', [x, y + h, z], [x, y + h + 0.05, z], 0.092, 8); // dark top cap
     }
   }
   // NE coffee bar (CAFFE ORIGINS): counter, pastry case, back bar with espresso machines, sign

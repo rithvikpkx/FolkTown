@@ -46,11 +46,25 @@ function carpetTex() { // 1.5 m of the lounge carpet: beige field, burgundy / oc
   const r = rng(23), c = cv(512, 512), g = c.getContext('2d'); g.fillStyle = '#b6996f'; g.fillRect(0, 0, 512, 512);
   for (let i = 0; i < 5000; i++) { g.fillStyle = r() < 0.5 ? 'rgba(90,68,46,.16)' : 'rgba(232,212,172,.16)'; g.fillRect(r() * 512, r() * 512, 2, 2); }
   const pal = ['#7a1c2a', '#93263a', '#6a1822', '#c08a2e', '#d6a94a', '#4f5d6b', '#8b6b4a'];
-  for (let i = 0; i < 170; i++) {
-    const x = r() * 512, y = r() * 512, rad = 9 + r() * 30, lw = 5 + r() * 8, col = pal[(r() * pal.length) | 0], fill = r() < 0.22;
+  for (let i = 0; i < 260; i++) {
+    const x = r() * 512, y = r() * 512, rad = 7 + r() * 26, lw = 3 + r() * 6, col = pal[(r() * pal.length) | 0], fill = r() < 0.25;
     wrap9((ox, oy) => { g.beginPath(); g.arc(x + ox, y + oy, fill ? rad * 0.45 : rad, 0, 7); if (fill) { g.fillStyle = col; g.fill(); } else { g.strokeStyle = col; g.lineWidth = lw; g.stroke(); } });
   }
+  for (let i = 0; i < 46; i++) { // the photo's busy circles: concentric ring clusters, alternating colours, a dot at the centre
+    const x = r() * 512, y = r() * 512, n = 2 + ((r() * 3) | 0), r0 = 6 + r() * 6, step = 6 + r() * 5, c0 = (r() * pal.length) | 0;
+    wrap9((ox, oy) => { for (let k = n; k >= 1; k--) { g.beginPath(); g.arc(x + ox, y + oy, r0 + k * step, 0, 7); g.strokeStyle = pal[(c0 + k * 2) % pal.length]; g.lineWidth = step * 0.55; g.stroke(); }
+      g.beginPath(); g.arc(x + ox, y + oy, r0 * 0.6, 0, 7); g.fillStyle = pal[(c0 + 1) % pal.length]; g.fill(); });
+  }
   return tex(c, 1 / 1.5, 1 / 1.5);
+}
+function slatTex() { // 0.96 m of the honey-wood slat cloud: eight 0.12 m slats along x with dark 22 mm reveals (mipmaps fade them to honey far off)
+  const r = rng(61), c = cv(256, 256), g = c.getContext('2d');
+  for (let j = 0; j < 8; j++) {
+    const v = 0.92 + r() * 0.16; g.fillStyle = `rgb(${Math.min(255, 204 * v) | 0},${144 * v | 0},${80 * v | 0})`; g.fillRect(0, j * 32, 256, 32);
+    for (let k = 0; k < 14; k++) { g.fillStyle = r() < 0.5 ? 'rgba(120,70,30,.16)' : 'rgba(240,190,130,.14)'; g.fillRect(0, j * 32 + 6 + r() * 24, 256, 1 + r() * 1.5); }
+    g.fillStyle = '#3a2416'; g.fillRect(0, j * 32, 256, 6); g.fillStyle = 'rgba(0,0,0,.18)'; g.fillRect(0, j * 32 + 6, 256, 2);
+  }
+  return tex(c);
 }
 function mosaicTex() { // 0.5 m of copper-red glass mosaic (3 cm tesserae), dark grout, a few gold flecks
   const r = rng(5), c = cv(256, 256), g = c.getContext('2d'); g.fillStyle = '#2e140c'; g.fillRect(0, 0, 256, 256);
@@ -114,7 +128,7 @@ function materials() {
   const bt = brownTex(), at = atlasTex();
   const M = {
     olive: std({ color: 0xbca684, roughness: 0.9 }), tan: std({ color: 0xdcbc8c, roughness: 0.9 }), ceil: std({ color: 0xd8cbb0, roughness: 0.95 }),
-    dceil: std({ color: 0x2b2019, roughness: 0.95 }), woodc: std({ color: 0xcc9050, roughness: 0.35 }), red: std({ color: 0x7a1f1a, roughness: 0.6 }),
+    dceil: std({ color: 0x2b2019, roughness: 0.95 }), woodc: std({ color: 0xcc9050, roughness: 0.35 }), slats: std({ map: slatTex(), roughness: 0.4 }), red: std({ color: 0x7a1f1a, roughness: 0.6 }),
     base: std({ color: 0x3a2416, roughness: 0.6 }), brown: std({ map: bt, color: 0xffe2c4, roughness: 0.1 }), conc: std({ map: bt, color: 0xffc890, roughness: 0.14 }),
     carpet: std({ map: carpetTex(), roughness: 1 }), gold: std({ color: 0xc9a050, roughness: 0.5, metalness: 0.4 }), mosaic: std({ map: mosaicTex(), roughness: 0.3, metalness: 0.15 }),
     prints: std({ map: at, roughness: 0.25 }), screens: glow(0xffffff, at, 1.0), fabric: std({ color: 0xc9a36a, roughness: 0.95 }),
@@ -285,18 +299,14 @@ function plan(K) {
   hplane('dceil', XW, ZN, XP, ZB, CY, true);
   { // elliptical honey-wood slat cloud: a shallow vault rising from 3.2 at the red fascia to 3.42 at the centre, fine slat
     // reveals along x (photo), red fascia 3.2..3.5, recessed downlights
-    const [cx, cz, ax, az] = CL, n = 48, NR = 6, Y = 3.2, Bw = B('woodc');
+    const [cx, cz, ax, az] = CL, n = 48, NR = 6, Y = 3.2, Bw = B('slats'), su = (p) => [p[0] / 0.96, p[2] / 0.96];
     const ell = (t, r) => { const x = cx + Math.sin(t) * ax * r, z = cz + Math.cos(t) * az * r; return [x, cloudY(x, z), z]; };
     for (let i = 0; i < n; i++) {
       const t0 = (i / n) * 2 * PI, t1 = ((i + 1) / n) * 2 * PI;
-      for (let j = 0; j < NR; j++) { const r0 = j / NR, r1 = (j + 1) / NR; qn(Bw, ell(t0, r0), ell(t0, r1), ell(t1, r1), ell(t1, r0), [0, -1, 0]); }
+      for (let j = 0; j < NR; j++) { const r0 = j / NR, r1 = (j + 1) / NR; const q = [ell(t0, r0), ell(t0, r1), ell(t1, r1), ell(t1, r0)]; qn(Bw, ...q, [0, -1, 0], q.map(su)); }
       const p0 = ell(t0, 1), p1 = ell(t1, 1), tm = (t0 + t1) / 2; qn(B('red'), p0, p1, [p1[0], 3.5, p1[2]], [p0[0], 3.5, p0[2]], [Math.sin(tm) / ax, 0, Math.cos(tm) / az]);
     }
-    for (let z = cz - az + 0.12; z < cz + az - 0.06; z += 0.12) { // slat reveals following the vault (8 pieces each)
-      const hx = ax * Math.sqrt(Math.max(0, 1 - ((z - cz) / az) ** 2)) - 0.03; if (hx < 0.1) continue;
-      for (let k = 0; k < 8; k++) { const xa = cx - hx + (2 * hx * k) / 8, xb = cx - hx + (2 * hx * (k + 1)) / 8, ya = cloudY(xa, z) - 0.004, yb = cloudY(xb, z) - 0.004;
-        qn(B('base'), [xa, ya, z - 0.011], [xb, yb, z - 0.011], [xb, yb, z + 0.011], [xa, ya, z + 0.011], [0, -1, 0]); }
-    }
+    // the slat reveals are in the texture (was geometry: it shimmered past ~4 m)
     for (let k = 0; k < 8; k++) { const t = (k / 8) * 2 * PI, x = cx + Math.sin(t) * ax * 0.62, z = cz + Math.cos(t) * az * 0.55; disc('light', x, cloudY(x, z) - 0.008, z, 0.075, true, 8); }
     for (const x of [XW + 0.5, XP - 0.6]) for (const z of [ZN + 0.5, ZB - 0.5]) if (!inCloud(x, z)) disc('light', x, CY - 0.005, z, 0.075, true, 8);
   }
@@ -318,8 +328,8 @@ function plan(K) {
 
   // ================================================================ lounge
   hplane('ceil', XP, ZN, XE, ZS, CY, true);
-  for (let x = XP + 0.6; x < XE - 0.05; x += 0.6) bx('alu', x - 0.012, CY - 0.012, ZN, x + 0.012, CY, ZS);
-  for (let z = ZN + 0.6; z < ZS - 0.05; z += 0.6) bx('alu', XP, CY - 0.012, z - 0.012, XE, CY, z + 0.012);
+  for (let x = XP + 0.6; x < XE - 0.05; x += 0.6) bx('reveal', x - 0.007, CY - 0.008, ZN, x + 0.007, CY, ZS); // thin off-white T-bars
+  for (let z = ZN + 0.6; z < ZS - 0.05; z += 0.6) bx('reveal', XP, CY - 0.008, z - 0.007, XE, CY, z + 0.007);
   bx('ceil', -352.12, CY - 0.24, ZN, -351.68, CY, ZS); bx('ceil', XP, 3.3, -527.42, XE, CY, -526.98); // cross beams
   bx('ceil', -349.42, 3.3, -527.0, -348.98, CY, ZS); // bulkhead over the vending room's west glass
   for (const x of [-358.0, -355.6, -353.4]) for (const z of [-530.2, -528.5, -525.8, -523.4, -521.6]) disc('light', x, CY - 0.014, z, 0.09, true, 10);

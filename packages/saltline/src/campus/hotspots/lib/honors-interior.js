@@ -7,13 +7,14 @@
 // Lazy (hifi/hotspots.js "Lazy interiors": colliders eager, meshes lazy): plan() runs on a dry interior kit at load
 // (colliders, light descriptors, interiorBoxes, navOpen) and on a mesh-only kit on first approach. It must stay
 // deterministic. Frame: the honors module's own frame (world x/z, y 0 = the module base; the loader lifts both).
-import { DoubleSide, MeshStandardMaterial } from 'three';
+import { AddEquation, CustomBlending, DoubleSide, DstColorFactor, MeshBasicMaterial, MeshStandardMaterial, OneFactor } from 'three';
 import { createInterior } from './interior-kit.js';
 import { ashlarTex, textTex } from './g4-west-kit.js';
 import { cv, ctex } from './g5-farwest-kit.js';
 import { rng } from './common.js';
 
 const S = (o) => new MeshStandardMaterial({ side: DoubleSide, ...o });
+const VEIL = { transparent: true, depthWrite: false, side: DoubleSide, fog: false, toneMapped: false, blending: CustomBlending, blendEquation: AddEquation, blendSrc: DstColorFactor, blendDst: OneFactor };
 /** material map whose entries are only created when the mesh pass first asks for them (nothing at load) */
 function lazyMats(defs) {
   const o = {}, c = {};
@@ -235,9 +236,25 @@ function plan(K, live, wins) {
   }
   bx('wood', HX0, 6.85, 38.75, HX0 + 0.35, HH, HZ1); bx('wood', HX1 - 0.35, 6.85, 38.75, HX1, HH, HZ1);
   bx('wood', HX0, 6.85, 38.75, HX1, HH, 39.05); bx('wood', -461.15, 7.08, 38.75, -460.85, HH, HZ1);
-  for (let i = 0; i + 1 < RIBS.length; i++) for (const x of [-467.6, -454.4]) {
+  // recessed round cans (web-4): a lamp disc in a white trim ring, 8 per bay between the ribs (emissive only, no lights)
+  const can = (x, z) => {
+    const n = 12, L = K.buf('light'), T = K.buf('trim');
+    for (let i = 0; i < n; i++) {
+      const a0 = (i / n) * Math.PI * 2, a1 = ((i + 1) / n) * Math.PI * 2, c0 = Math.cos(a0), s0 = Math.sin(a0), c1 = Math.cos(a1), s1 = Math.sin(a1);
+      L.q([x, HH - 0.008, z], [x, HH - 0.008, z], [x + c1 * 0.085, HH - 0.008, z + s1 * 0.085], [x + c0 * 0.085, HH - 0.008, z + s0 * 0.085]);
+      T.q([x + c0 * 0.085, HH - 0.01, z + s0 * 0.085], [x + c1 * 0.085, HH - 0.01, z + s1 * 0.085], [x + c1 * 0.13, HH - 0.01, z + s1 * 0.13], [x + c0 * 0.13, HH - 0.01, z + s0 * 0.13]);
+    }
+  };
+  for (let i = 0; i + 1 < RIBS.length; i++) for (const x of [-469.0, -465.2, -456.8, -453.0]) {
     const z = (RIBS[i] + RIBS[i + 1]) / 2;
-    for (const dz of [-1.6, 1.6]) ceil('light', x - 0.11, z + dz - 0.11, x + 0.11, z + dz + 0.11, HH - 0.006);
+    for (const dz of [-1.7, 1.7]) can(x, z + dz);
+  }
+  // daylight through the courtyard bays: a multiply veil just inside the glass lifts the view out (the ref is exposed for
+  // the room, so the courtyard reads bright); dst * (1 + veil)
+  if (live) for (const w of wins) {
+    if (!(w.z0 > PZ && Math.max(w.x0, w.x1) < -471)) continue;
+    const x = HX0 - 0.2;
+    K.buf('veil').q([x, w.y0, w.z0], [x, w.y0, w.z1], [x, w.y1, w.z1], [x, w.y1, w.z0]);
   }
   // pilaster sconces (frosted cylinders) on the middle ribs
   for (const z of RIBS.slice(1, 4)) for (const [xf, sg] of [[HX0 + 0.35, 1], [HX1 - 0.35, -1]]) {
@@ -348,12 +365,14 @@ export function honorsInterior({ brick, glass, wins = [] }) {
     floor: () => S({ map: ashlarTex({ base: [210, 204, 192], tile: 1, bw: 0.5, bh: 0.5, bond: 0, joint: 0.006, vary: 7, seed: 91 }), roughness: 0.36, name: 'honors_int_limestone' }),
     // warm honed travertine: saturated base and a rougher finish so the courtyard sky does not wash it grey
     hallFloor: () => S({ map: ashlarTex({ base: [184, 140, 98], tile: 1, bw: 0.5, bh: 0.5, bond: 0, joint: 0.008, vary: 16, seed: 93 }), roughness: 0.62, envMapIntensity: 0.6, name: 'honors_int_travertine' }),
-    brickInt: () => S({ map: brick.map, normalMap: brick.normalMap, color: 0xffffff, roughness: 0.82, name: 'honors_int_brick' }),
+    // the courtyard piers sit in the hall's shade: a little emissive from the brick map so they read red, not black (web-4)
+    brickInt: () => S({ map: brick.map, normalMap: brick.normalMap, color: 0xffffff, emissiveMap: brick.map, emissive: 0x6a5048, emissiveIntensity: 1, roughness: 0.82, name: 'honors_int_brick' }),
+    veil: () => new MeshBasicMaterial({ ...VEIL, color: 0xd4d4d0, name: 'honors_int_daylight_veil' }),
     art: () => S({ map: artTex(), roughness: 0.6, name: 'honors_int_art' }),
     wall: () => S({ color: 0xece6da, roughness: 0.9, name: 'honors_int_plaster' }),
     ceiling: () => S({ color: 0xf1eee8, emissive: 0xfff4e6, emissiveIntensity: 0.12, roughness: 0.95, name: 'honors_int_ceiling' }), // emissive: bounce off the pale vault
     wood: () => S({ color: 0x88432a, roughness: 0.42, name: 'honors_int_mahogany' }),
-    darkwood: () => S({ color: 0x67301f, roughness: 0.55, envMapIntensity: 0.45, name: 'honors_int_espresso' }), // cherry tables and chairs (web-4), not near-black
+    darkwood: () => S({ color: 0x67301f, roughness: 0.64, envMapIntensity: 0.28, name: 'honors_int_espresso' }), // cherry tables and chairs (web-4), not near-black
     brick: () => brick,
     bronze: () => S({ color: 0x4a4038, metalness: 0.6, roughness: 0.4, name: 'honors_int_bronze' }),
     candle: () => S({ color: 0xfff6e4, emissive: 0xffd9a0, emissiveIntensity: 1.8, roughness: 0.4, name: 'honors_int_candle' }),

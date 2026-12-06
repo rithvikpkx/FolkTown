@@ -15,6 +15,12 @@
 //    drive. Glazing pattern, dock doors and the courtyard entrance are not photographed (gap): designed to match the 2005 parapet photo.
 //  - Main entrance: the brick entry pavilion on Vawter's west wing (GIS protrusion, 5.5 x 4.7 m), hipped shingle roof, open porch with a brick
 //    Tudor arch, reached by a ramped walk between the wing and a brick parapet with stone-capped piers, under the iron arch on brick piers.
+// Interior (dorms-north, 2026-12-06): the dining court's ground floor is enterable through the open courtyard door (lib/windsor-interior.js:
+//   entrance lobby, nave, aisles, servery). Edits here are marked "interior:": the windows on the dining faces are recorded (`wins`) so the
+//   interior walls are cut to match, the courtyard door is open, the flat roof membrane is notched out over the nave (the hall's own
+//   ceiling shows instead) with a stone cap on the frontispiece box, the inner skylight gables stop at the skylight (they hung into the
+//   nave), and the dining court's single solid (dRing) is replaced by the unmodelled kitchen / back-of-house volumes, roof volumes and the
+//   interior's colliders (dRing stays as a cover).
 import { DoubleSide, Vector3 } from 'three';
 import { std } from './lib/common.js';
 import { canvasTex } from './lib/g7-extras-kit.js';
@@ -23,6 +29,7 @@ import { tudor, tudorMats, brickTex, slate } from './lib/alt-dorms-w-tudor.js';
 import { windsorSite, siteMats } from './lib/alt-dorms-w-site.js';
 import data from './data/alt-dorms-w.json';
 import { leafyShrubs } from './lib/alt-dorms-w-fh.js';
+import { windsorInterior } from './lib/windsor-interior.js';
 
 function archTex() { // cut-iron arch band: inner and outer flat bars, serif capitals between them, transparent elsewhere (windsor-dining-arch-sign-lantern)
   return canvasTex(2048, 160, (g, w, h) => {
@@ -95,7 +102,8 @@ export async function build() {
   const HE = 5.0, HR = 10.4, HZ0 = 49.76, HZ1 = 61.05, HX0 = -596, HX1 = -566.2, SKY = [-588, -580], SKYY = 7.4; // dining hall (LiDAR)
   const band = (f, s0, s1, top) => { K.blk(B.stone, f, s0 - 0.02, top - 0.95, s1 + 0.02, top - 0.75, 0, 0.05); K.blk(B.stone, f, s0 - 0.04, top - 0.02, s1 + 0.04, top + 0.12, -0.32, 0.07); K.blk(B.stone, f, s0 - 0.02, -0.3, s1 + 0.02, 0.35, 0, 0.05); };
   const pier = (f, s, top) => { K.blk(B.brick2, f, s - 0.3, -0.3, s + 0.3, top + 0.35, 0, 0.2, SU, SV); K.blk(B.stone, f, s - 0.36, top + 0.35, s + 0.36, top + 0.5, -0.04, 0.26); };
-  const dwin = (fk, c, y0, w, h) => fk.win(c, y0, w, h, 2, { tr: 0.78, blinds: 0.15 });
+  const wins = []; // interior: every dining-face window, for windsor-interior.js
+  const dwin = (f, fk, c, y0, w, h) => { wins.push({ f, c, y0, w, h }); return fk.win(c, y0, w, h, 2, { tr: 0.78, blinds: 0.15 }); };
   let dock = null, front = null;
   for (const f of K.ringFaces(dRing, 0.05)) {
     if (shared(f)) continue;
@@ -104,12 +112,12 @@ export async function build() {
     F.farW && K.quad(F.farW, f, 0, -0.5, L, inGable ? 4.3 : east ? PE : PT, 0, 1 / 3.3, 1 / 3.4);
     if (inGable) { // under the hall gable: frontispiece with the courtyard door; flanking walls with one tall window each
       if (m[0] > -565.6 && L > 2) { front = f; continue; }
-      const fk = T.faceKit(f); if (L > 3) dwin(fk, L / 2, 0.6, 1.45, 2.45); fk.done(-0.3, 4.3); if (L > 2) band(f, 0, L, 4.3); continue;
+      const fk = T.faceKit(f); if (L > 3) dwin(f, fk, L / 2, 0.6, 1.45, 2.45); fk.done(-0.3, 4.3); if (L > 2) band(f, 0, L, 4.3); continue;
     }
     const top = east ? PE : PT, fk = T.faceKit(f);
     if (east || m[0] > -606) { // dining room / servery faces: tall stone-dressed windows
       const h = east ? 2.45 : 1.8, n = Math.max(0, Math.floor((L - 1.0) / 2.7)), st = L / 2 - ((n - 1) * 2.7) / 2;
-      for (let i = 0; i < n; i++) dwin(fk, st + i * 2.7, 0.6, 1.45, h);
+      for (let i = 0; i < n; i++) dwin(f, fk, st + i * 2.7, 0.6, 1.45, h);
     } else if (L > 4) fk.holes.push([L / 2 - 0.55, 0, L / 2 + 0.55, 2.2]); // kitchen service door
     fk.done(-0.3, top);
     if (!east && m[0] <= -606 && L > 4) { K.win(f, L / 2 - 0.55, 0, L / 2 + 0.55, 2.2, { dep: 0.12, reveal: B.stone, frame: B.frame, fw: 0, tint: [0.3, 0.32, 0.33], blinds: 0 }); K.quad(B.white, f, L / 2 - 0.5, 0, L / 2 + 0.5, 2.15, -0.1); K.blk(B.steel, f, L / 2 - 0.8, 2.35, L / 2 + 0.8, 2.45, 0, 0.9); }
@@ -117,13 +125,17 @@ export async function build() {
     if (L > 7) for (const s of [0.3, L - 0.3]) pier(f, s, top);
     if (east) { K.quad(B.brick2, f, L, PT, 0, top, -0.3, SU, SV); } // back of the raised east parapet, seen from the roof
   }
-  K.flatRoof(dRing, RY, { ph: PT - RY, t: 0.3, cop: 'stone' });
+  // interior: the membrane is notched out over the nave (ring vertices 20..27, the hall's east end and frontispiece, become the hall's
+  // west corners), so it no longer lies across the hall at 2.5 m; the frontispiece box gets its own stone cap
+  const mRing = [...dRing.slice(0, 20), [-596, 61.05], [-596, 49.76], ...dRing.slice(28)];
+  K.flatRoof(mRing, RY, { ph: PT - RY, t: 0.3, cop: 'stone' });
+  K.fillPoly(B.stone, [[-566.2, 53.51], [-565.25, 53.51], [-565.25, 57.29], [-566.2, 57.29]], 4.3, 0.5);
 
   // courtyard frontispiece: limestone bay under the hall gable with a Tudor door, carved panel and crested parapet
   if (front) {
     const f = front, L = f.L, c = L / 2, holes = [[c - 0.8, 0, c + 0.8, 2.6]];
     K.wall(B.stone, f, 0, -0.3, L, 4.3, holes, 0.5, 0.5);
-    T.tudorDoor(f, c, 0, 1.6, 2.6, { panel: true, dep: 0.5 });
+    T.tudorDoor(f, c, 0, 1.6, 2.6, { panel: true, dep: 0.5, open: true }); // interior: open (the vestibule is behind it)
     K.blk(B.stone, f, -0.05, 4.3, L + 0.05, 4.45, -0.4, 0.1); for (let j = 0; j < 4; j++) { const s = 0.15 + j * (L - 0.5) / 3; K.blk(B.stone, f, s, 4.45, s + 0.2, 4.8, -0.35, 0.02); }
     K.blk(B.bronze, f, c - 0.9, 3.05, c + 0.9, 3.5, 0, 0.04); // "WINDSOR DINING COURT" plaque (g: text unreadable at play distance)
     T.lantern(f, c - 1.15, 1.9); T.lantern(f, c + 1.15, 1.9);
@@ -142,7 +154,8 @@ export async function build() {
     const c = f.L / 2; T.flatWin(f, c, 4.85, 3.0, 3.4, 4); for (const y of [6.0, 7.2]) K.blk(B.stone, f, c - 1.5, y - 0.06, c + 1.5, y + 0.06, -0.02, 0.08);
     for (const s of [0.3, f.L - 0.3]) { K.blk(B.brick2, f, s - 0.35, -0.3, s + 0.35, HE + 0.2, 0, 0.3, SU, SV); K.blk(B.stone, f, s - 0.4, HE + 0.2, s + 0.4, HE + 0.4, -0.05, 0.35); } }
   { const f = gFace(HX0, -1); T.gable(f, 0, f.L, HE, HR, { finH: 1.0 }); K.wall(B.brick2, f, 0, RY, f.L, HE, [], SU, SV); T.flatWin(f, f.L / 2, HE + 0.6, 1.6, 2.0, 2); }
-  for (const [x, nx] of [[SKY[0], 1], [SKY[1], -1]]) { const f = gFace(x, nx); T.gable(f, 0, f.L, HE, HR, { finH: 0.8, kneel: false }); }
+  // interior: the inner gables span only the skylight's flat top (half-width 3.136 m at SKYY), not down to the eaves inside the hall
+  for (const [x, nx] of [[SKY[0], 1], [SKY[1], -1]]) { const f = gFace(x, nx); T.gable(f, f.L / 2 - 3.136, f.L / 2 + 3.136, SKYY, HR, { finH: 0.8, kneel: false }); }
   { // skylight bay: short pitched planes from the eaves up to 7.4 m, glazed flat top, side walls carry on the clerestory
     const z0 = HZ0, z1 = HZ1, zm = (z0 + z1) / 2, hwid = (z1 - z0) / 2, k = (HR - HE) / hwid, zs = (SKYY - HE) / k, x0 = SKY[0], x1 = SKY[1];
     for (const sd of [-1, 1]) { const ze = zm + sd * (hwid + 0.3), zt = zm + sd * (hwid - zs), ye = HE - 0.3 * k; T.qUp(B.roof, [x0, ye, ze], [x1, ye, ze], [x1, SKYY, zt], [x0, SKYY, zt]); T.qUp(F.roof, [x0, ye, ze], [x1, ye, ze], [x1, SKYY, zt], [x0, SKYY, zt]); }
@@ -247,7 +260,21 @@ export async function build() {
   for (const [x0, z0, x1, z1] of [[-564.8, 40, -562.6, 49.2], [-564.8, 61.8, -562.6, 71]]) { K.fillPoly(B.mulch, [[x0, z0], [x1, z0], [x1, z1], [x0, z1]], 0.04, 0.5); const pts = []; for (let z = z0 + 0.6; z < z1; z += 1.3) pts.push([(x0 + x1) / 2, z]); K.shrubs(pts, 0.5, 0.8); }
 
   const offTrees = site.trees.filter(([x, z]) => !ON_PAD(x, z)), padTrees = site.trees.filter(([x, z]) => ON_PAD(x, z));
-  const h = K.finish({ solids: [vRing, PAV, wRing, dRing], centre: [-570, 50], trees: padTrees, stats: {} });
+  // interior: dRing's single solid is replaced by the parts of the dining court that stay solid (kitchen U1, the back-of-house wedges U2/U3
+  // between the servery and the aisles), roof volumes over the enterable rooms (proxyFrom 0 keeps the far proxy from the ground) and the
+  // interior's own colliders; dRing stays as the court's cover
+  const WI = windsorInterior(wins), RV = { baseY: 2.45, topY: 3.1, noNav: true, proxyFrom: 0 };
+  const dSolids = [
+    [[-605.4, 40.115], [-606.29, 40.12], [-611.28, 45.18], [-611.26, 49.68], [-609.53, 49.68], [-609.48, 60.27], [-611.61, 60.26], [-617.98, 66.74], [-616.01, 68.7], [-615.9, 68.59], [-605.98, 78.44], [-606.21, 78.67], [-605.4, 79.48]],
+    [[-605.4, 40.115], [-597.25, 40.07], [-589.26, 48.02], [-589.51, 49.76], [-589.51, 50.05], [-595.7, 50.05], [-595.7, 44.8], [-605.4, 44.8]],
+    [[-605.4, 66.0], [-595.7, 66.0], [-595.7, 60.75], [-589.66, 60.75], [-589.66, 61.05], [-589.18, 62.99], [-597.09, 71.03], [-596.87, 71.25], [-605.19, 79.69], [-605.4, 79.48]],
+  ].map((poly) => ({ poly, baseY: -2, topY: PT, surface: 'brick' }));
+  const roofVols = [
+    [[-605.4, 44.8], [-595.7, 44.8], [-595.7, 66.0], [-605.4, 66.0]],
+    [[-589.51, 49.76], [-572.44, 33.75], [-566.97, 38.76], [-566.51, 49.76]], [[-589.66, 61.05], [-566.45, 61.05], [-566.8, 72.03], [-572.22, 77.1]],
+  ].map((poly) => ({ poly, ...RV }));
+  roofVols.push({ poly: [[-596, 49.76], [-566.2, 49.76], [-566.2, 61.05], [-596, 61.05]], baseY: 7.3, topY: HR, noNav: true, proxyFrom: 0 });
+  const h = K.finish({ solids: [vRing, PAV, wRing, ...dSolids, ...roofVols, ...WI.solids], centre: [-570, 50], trees: padTrees, stats: {} });
   // lift: near and the trees ride with far (the halls, lifted onto the pad), so the near LOD no longer sits 5 cm under the far one and
   // the loader does not flatten the terrain under the (now pad-sized) near box
   const kid = (n) => h.group.children.find((c) => c.name === n), near = kid('windsor-near'), far = kid('windsor-far'), props = kid('props');
@@ -276,5 +303,10 @@ export async function build() {
       props.addTrees(offTrees.map(([x, z, sp, scale]) => ({ x, z, y: Tr.heightAt(x, z) - base.y, ...(sp ? { sp } : {}), ...(scale ? { scale } : {}) })));
     }
   };
-  return { ...h, afterLift, view: { x: -563, z: -12 }, replaces: ['way/128488698'] };
+  return {
+    ...h, afterLift, view: { x: -563, z: -12 }, replaces: ['way/128488698'],
+    // interior: colliders, the court's cover, interiorBoxes, nav openings, lights and the lazy interior
+    boxes: WI.boxes, covers: [vRing, PAV, wRing, dRing], interiorBoxes: WI.interiorBoxes, navOpen: WI.navOpen, lights: WI.lights, interior: WI.interior,
+    update() { h.update?.(); WI.update(); },
+  };
 }

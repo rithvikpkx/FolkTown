@@ -92,7 +92,13 @@ function area(poly) { let a = 0; for (let i = 0, j = poly.length - 1; i < poly.l
 function centroid(poly) { let x = 0, z = 0; for (const p of poly) { x += p[0]; z += p[1]; } return [x / poly.length, z / poly.length]; }
 
 /** everything static, from the loaded level; returns { scene parts, bounds, buildings (for picking/labels) } */
-function buildWorld(G, renderer) {
+// prev: the current world, when only the hotspot list changed (a deferred module came in): its ground texture, terrain mesh,
+// skirt and trees are taken over as they are (team world: a full rebuild was ~90 ms in one frame plus a 4096 px re-upload)
+function buildWorld(G, renderer, prev = null) {
+  const tm = {}; let tl = performance.now(); const lap = (k) => { const n = performance.now(); tm[k] = Math.round(n - tl); tl = n; };
+  const keep = { ground: [], trees: [] };
+  // per footprint (poly array): its terrain base and its triangles, reused while the poly, heights and colours are the same
+  const baseCache = (prev && prev.baseCache) || new Map(), srcCache = (prev && prev.srcCache) || new Map(), triCache = (prev && prev.triCache) || new Map(), triUsed = new Map();
   const level = G.level, zone = zoneOf(level);
   if (!zone || !zone.bounds) return null;
   const T = G.terrain || null;
@@ -106,11 +112,12 @@ function buildWorld(G, renderer) {
   const group = new Group();
 
   // ---------------- ground texture ----------------
-  const cv = document.createElement('canvas'); cv.width = TW; cv.height = TH;
-  const g = cv.getContext('2d');
+  const cv = prev ? null : document.createElement('canvas'); if (cv) { cv.width = TW; cv.height = TH; }
+  const g = cv ? cv.getContext('2d') : null;
   const X = (x) => (x - b.minX) * ppm, Z = (z) => (z - b.minZ) * ppm;
   const path = (pts) => { g.beginPath(); pts.forEach((p, i) => (i ? g.lineTo(X(p[0]), Z(p[1])) : g.moveTo(X(p[0]), Z(p[1])))); };
   const polyPath = (pts) => { path(pts); g.closePath(); };
+  if (g) {
   g.fillStyle = PAL.lawn; g.fillRect(0, 0, TW, TH);
   // lawn variation: soft blotches (deterministic)
   let seed = 7; const rnd = () => ((seed = (seed * 16807) % 2147483647) / 2147483647);
@@ -216,6 +223,9 @@ function buildWorld(G, renderer) {
     fade(0, 0, 0, pw, 0, 0, TW, pw); fade(0, TH, 0, TH - pw, 0, TH - pw, TW, pw);
   }
 
+  }
+  lap('ground');
+
   // ---------------- buildings ----------------
   const hot = (level.hifi && level.hifi.hot) || null;
   const replaced = hot && hot.replaced ? new Set(hot.replaced) : new Set();
@@ -224,9 +234,10 @@ function buildWorld(G, renderer) {
   const vpLabel = (id) => { const v = vpl.find((q) => q.id === id); return (v && v.label) || String(id).replace(/(^|-)([a-z])/g, (m, a, c) => (a ? ' ' : '') + c.toUpperCase()); };
   for (const c of zone.colliders || []) {
     if (!c.poly || c.poly.length < 3 || replaced.has(c.id)) continue;
-    const base = T ? (T.baseFor ? T.baseFor(c.id, c.poly) : T.footprintBaseY(c.poly)) : 0;
-    const h = Math.max(2.5, (+c.topY || 8) - (+c.baseY || 0));
-    blds.push({ id: c.id, name: c.name || '', code: c.code || '', poly: c.poly, holes: c.holes || [], base, top: base + h, wall: wallColour(c), roof: roofColour(c), hero: false, c: centroid(c.poly) });
+    let k = baseCache.get(c.poly); // terrain base, colours and centre per collider footprint (kept across late-module rebuilds)
+    if (k === undefined) { k = { base: T ? (T.baseFor ? T.baseFor(c.id, c.poly) : T.footprintBaseY(c.poly)) : 0, wall: wallColour(c), roof: roofColour(c), c: centroid(c.poly) }; baseCache.set(c.poly, k); }
+    const base = k.base, h = Math.max(2.5, (+c.topY || 8) - (+c.baseY || 0));
+    blds.push({ id: c.id, name: c.name || '', code: c.code || '', poly: c.poly, holes: c.holes || [], base, top: base + h, wall: k.wall, roof: k.roof, hero: false, c: k.c });
   }
   let bestOverlap = () => null;
   if (hot && Array.isArray(hot.list)) {
@@ -253,8 +264,9 @@ function buildWorld(G, renderer) {
         if (!s.poly || s.poly.length < 3 || !isFinite(s.top) || s.top - s.base < 2.5 || Math.abs(area(s.poly)) < 12) continue;
         { const [mx, mz] = centroid(s.poly); mine.push([mx, mz, Math.abs(area(s.poly))]); } topMax = Math.max(topMax, s.top); baseMin = Math.min(baseMin, s.base);
         // colours from the collider it replaced, if any overlaps
-        const [cx, cz] = centroid(s.poly);
-        const src = bestOverlap(s.poly, cx, cz);
+        let so = srcCache.get(s.poly); // (keyed by the replaced count: a late module can add replaced colliders)
+        if (!so || so.n !== replaced.size) { const [cx, cz] = centroid(s.poly); so = { n: replaced.size, cx, cz, src: bestOverlap(s.poly, cx, cz) }; srcCache.set(s.poly, so); }
+        const cx = so.cx, cz = so.cz, src = so.src;
         blds.push({ id: l.name, name: (src && src.name) || vpLabel(l.name), code: (src && src.code) || '', poly: s.poly, holes: [], base: s.base, top: s.top, wall: src ? wallColour(src) : vivid(BRICK, 0.02, 0.05), roof: heroRoof(src ? roofColour(src) : '#8d929c'), hero: true, hot: l.name, c: [cx, cz] });
       }
       // a hotspot whose solids are only thin walls / pieces (curved or mesh-only shells, e.g. Mackey's dome): draw its
@@ -288,18 +300,24 @@ function buildWorld(G, renderer) {
       blds.push({ id: v ? v.id : c.id, name: c.name || (v && v.label) || '', code: c.code || '', poly: c.poly, holes: c.holes || [], base, top: base + h, wall: wallColour(c), roof: heroRoof(roofColour(c)), hero: true, hot: v ? v.id : undefined, c: [cx, cz] });
     }
   }
-  // contact shadow (AO) under every building, blurred once
-  {
+  lap('blds');
+  // contact shadow (AO) under every building, blurred once (kept from prev: a late module's own shadow is left out)
+  if (g) {
     const sh = document.createElement('canvas'); sh.width = TW; sh.height = TH;
     const s = sh.getContext('2d'); s.fillStyle = '#000';
     for (const bl of blds) { s.beginPath(); bl.poly.forEach((p, i) => (i ? s.lineTo(X(p[0]), Z(p[1])) : s.moveTo(X(p[0]), Z(p[1])))); s.closePath(); s.fill(); }
     g.save(); g.globalAlpha = 0.32; g.filter = `blur(${Math.max(2, 3.5 * ppm)}px)`; g.drawImage(sh, 0, 0); g.restore();
   }
-  const tex = new CanvasTexture(cv);
+  const tex = prev ? prev.tex : new CanvasTexture(cv);
+  if (!prev) {
   tex.colorSpace = SRGBColorSpace; tex.anisotropy = Math.min(8, renderer.capabilities.getMaxAnisotropy ? renderer.capabilities.getMaxAnisotropy() : 4);
   tex.minFilter = LinearMipmapLinearFilter; tex.magFilter = LinearFilter; tex.generateMipmaps = true;
+  }
+  lap('ao');
 
   // ---------------- terrain mesh (true heights, exaggerated normals = hill shading) ----------------
+  if (prev) for (const o of prev.keep.ground) { group.add(o); keep.ground.push(o); }
+  else {
   // ~6 m cells: the ground texture carries the detail, the mesh only the hill shape (keeps tris ~200k)
   const cell = Math.max(6, Math.max(W, H) / 400);
   const nx = Math.ceil(W / cell) + 1, nz = Math.ceil(H / cell) + 1;
@@ -330,27 +348,48 @@ function buildWorld(G, renderer) {
   tg.computeBoundingSphere();
   const ground = new Mesh(tg, new MeshLambertMaterial({ map: tex }));
   ground.receiveShadow = true; ground.name = 'mm_ground';
-  group.add(ground);
+  group.add(ground); keep.ground.push(ground);
   // outside the map: a big soft-green skirt slightly below
   {
     const sk = new BufferGeometry(), y = (T ? T.minY : 0) - 1.5, E = 6000;
     sk.setAttribute('position', new Float32BufferAttribute([-E, y, -E, -E, y, E, E, y, -E, E, y, -E, -E, y, E, E, y, E], 3));
     sk.setAttribute('normal', new Float32BufferAttribute([0, 1, 0, 0, 1, 0, 0, 1, 0, 0, 1, 0, 0, 1, 0, 0, 1, 0], 3));
     const m = new Mesh(sk, new MeshLambertMaterial({ color: PAL.out })); m.name = 'mm_skirt'; m.receiveShadow = true;
-    group.add(m);
+    group.add(m); keep.ground.push(m);
   }
+  }
+  lap('terrain');
 
   // ---------------- building mesh ----------------
-  const P = [], N = [], C = [], owner = []; // owner: building index per triangle
-  const E = []; const EH = []; // edge segments (normal / hero)
-  const tri = (ax, ay, az, bx, by, bz, cx, cy, cz, nx_, ny_, nz_, ca, cb, cc, o) => {
-    P.push(ax, ay, az, bx, by, bz, cx, cy, cz);
-    N.push(nx_, ny_, nz_, nx_, ny_, nz_, nx_, ny_, nz_);
-    C.push(ca[0], ca[1], ca[2], cb[0], cb[1], cb[2], cc[0], cc[1], cc[2]);
-    owner.push(o);
-  };
+  // per-footprint triangles/edges as typed arrays, cached by poly (a late module's rebuild reuses all the unchanged ones),
+  // then copied into one buffer each; owner: building index per triangle (picking)
   const rgb = (hex, k = 1) => { col2.set(hex); return [col2.r * k, col2.g * k, col2.b * k]; }; // linear-space after Color.set (ColorManagement)
+  const parts = new Array(blds.length); let nP = 0, nE = 0, nEH = 0;
   blds.forEach((bl, bi) => {
+    const ck = bl.base + '|' + bl.top + '|' + bl.wall + '|' + bl.roof + '|' + bl.hero + '|' + (bl.holes ? bl.holes.length : 0);
+    let ce = triCache.get(bl.poly);
+    if (!ce || ce.k !== ck) {
+      const p = [], n = [], c = [], e = [], v = [];
+      emit(bl, p, n, c, e, v);
+      ce = { k: ck, P: new Float32Array(p), N: new Float32Array(n), C: new Float32Array(c), E: new Float32Array(e), V: new Float32Array(v) };
+    }
+    triUsed.set(bl.poly, ce); parts[bi] = ce;
+    nP += ce.P.length; nE += ce.V.length; if (bl.hero) nEH += ce.E.length; else nE += ce.E.length;
+  });
+  const P = new Float32Array(nP), N = new Float32Array(nP), C = new Float32Array(nP), owner = new Uint32Array(nP / 9);
+  const E = new Float32Array(nE), EH = new Float32Array(nEH); // edge segments (normal / hero)
+  { let o = 0, e = 0, eh = 0;
+    parts.forEach((ce, bi) => {
+      P.set(ce.P, o); N.set(ce.N, o); C.set(ce.C, o); owner.fill(bi, o / 9, (o + ce.P.length) / 9); o += ce.P.length;
+      if (blds[bi].hero) { EH.set(ce.E, eh); eh += ce.E.length; } else { E.set(ce.E, e); e += ce.E.length; }
+      E.set(ce.V, e); e += ce.V.length;
+    }); }
+  function emit(bl, P, N, C, TOP, VERT) {
+    const tri = (ax, ay, az, bx, by, bz, cx, cy, cz, nx_, ny_, nz_, ca, cb, cc) => {
+      P.push(ax, ay, az, bx, by, bz, cx, cy, cz);
+      N.push(nx_, ny_, nz_, nx_, ny_, nz_, nx_, ny_, nz_);
+      C.push(ca[0], ca[1], ca[2], cb[0], cb[1], cb[2], cc[0], cc[1], cc[2]);
+    };
     let ring = bl.poly.slice();
     if (ring.length > 3 && ring[0][0] === ring[ring.length - 1][0] && ring[0][1] === ring[ring.length - 1][1]) ring.pop();
     if (area(ring) > 0) ring.reverse(); // clockwise in x/z (so outward normals below)
@@ -362,13 +401,13 @@ function buildWorld(G, renderer) {
       const dx = bx - ax, dz = bz - az, L = Math.hypot(dx, dz);
       if (L < 0.05) continue;
       const nx_ = dz / L, nz_ = -dx / L;
-      tri(ax, y0, az, bx, y0, bz, bx, y1, bz, nx_, 0, nz_, wallBot, wallBot, wallTop, bi);
-      tri(ax, y0, az, bx, y1, bz, ax, y1, az, nx_, 0, nz_, wallBot, wallTop, wallTop, bi);
-      (bl.hero ? EH : E).push(ax, y1 + 0.05, az, bx, y1 + 0.05, bz);
+      tri(ax, y0, az, bx, y0, bz, bx, y1, bz, nx_, 0, nz_, wallBot, wallBot, wallTop);
+      tri(ax, y0, az, bx, y1, bz, ax, y1, az, nx_, 0, nz_, wallBot, wallTop, wallTop);
+      TOP.push(ax, y1 + 0.05, az, bx, y1 + 0.05, bz);
       // vertical edge at sharp corners
       const [px, pz] = ring[(i - 1 + ring.length) % ring.length];
       const ex = ax - px, ez = az - pz, el = Math.hypot(ex, ez) || 1;
-      if (Math.abs((ex * dx + ez * dz) / (el * L)) < 0.85) E.push(ax, bl.base, az, ax, y1, az);
+      if (Math.abs((ex * dx + ez * dz) / (el * L)) < 0.85) VERT.push(ax, bl.base, az, ax, y1, az);
     }
     // roof
     const contour = ring.map((p) => new Vector2(p[0], p[1]));
@@ -381,25 +420,28 @@ function buildWorld(G, renderer) {
       const a = all[f[0]], c = all[f[1]], d = all[f[2]];
       // keep upward winding
       const cr = (c.x - a.x) * (d.y - a.y) - (c.y - a.y) * (d.x - a.x);
-      if (cr > 0) tri(a.x, y1, a.y, d.x, y1, d.y, c.x, y1, c.y, 0, 1, 0, rc, rc, rc, bi);
-      else tri(a.x, y1, a.y, c.x, y1, c.y, d.x, y1, d.y, 0, 1, 0, rc, rc, rc, bi);
+      if (cr > 0) tri(a.x, y1, a.y, d.x, y1, d.y, c.x, y1, c.y, 0, 1, 0, rc, rc, rc);
+      else tri(a.x, y1, a.y, c.x, y1, c.y, d.x, y1, d.y, 0, 1, 0, rc, rc, rc);
     }
-  });
+  }
   const bg = new BufferGeometry();
-  bg.setAttribute('position', new Float32BufferAttribute(P, 3));
-  bg.setAttribute('normal', new Float32BufferAttribute(N, 3));
-  bg.setAttribute('color', new Float32BufferAttribute(C, 3));
+  bg.setAttribute('position', new BufferAttribute(P, 3));
+  bg.setAttribute('normal', new BufferAttribute(N, 3));
+  bg.setAttribute('color', new BufferAttribute(C, 3));
   bg.computeBoundingSphere();
   const bmesh = new Mesh(bg, new MeshLambertMaterial({ vertexColors: true }));
   bmesh.castShadow = true; bmesh.receiveShadow = true; bmesh.name = 'mm_buildings';
   group.add(bmesh);
-  const eg = new BufferGeometry(); eg.setAttribute('position', new Float32BufferAttribute(E, 3));
+  const eg = new BufferGeometry(); eg.setAttribute('position', new BufferAttribute(E, 3));
   const edges = new LineSegments(eg, new LineBasicMaterial({ color: PAL.edge, transparent: true, opacity: 0.42 }));
   group.add(edges);
-  const ehg = new BufferGeometry(); ehg.setAttribute('position', new Float32BufferAttribute(EH, 3));
+  const ehg = new BufferGeometry(); ehg.setAttribute('position', new BufferAttribute(EH, 3));
   group.add(new LineSegments(ehg, new LineBasicMaterial({ color: PAL.hero })));
 
+  lap('bmesh');
   // ---------------- trees ----------------
+  if (prev) for (const o of prev.keep.trees) { group.add(o); keep.trees.push(o); }
+  else {
   const props = (zone.props || []).filter((p) => isFinite(p.x) && isFinite(p.z));
   if (props.length) {
     const geo = new IcosahedronGeometry(1, 1);
@@ -415,8 +457,10 @@ function buildWorld(G, renderer) {
     });
     im.castShadow = true; im.receiveShadow = false; im.name = 'mm_trees';
     im.computeBoundingSphere();
-    group.add(im);
+    group.add(im); keep.trees.push(im);
   }
+  }
+  lap('trees');
 
   // labels: hotspot/viewpoint names + named buildings
   const vlist = (level.hifi && level.hifi.viewpoints && level.hifi.viewpoints.list) || [];
@@ -431,7 +475,7 @@ function buildWorld(G, renderer) {
   for (const pl of vplaces) {
     if (!pl || !Array.isArray(pl.c)) continue;
     let hit = null, ha = 0;
-    for (const bl of blds) { if (bl.name) continue; const bb = bboxOf(bl.poly); if (pl.c[0] < bb[0] - 60 || pl.c[0] > bb[2] + 60 || pl.c[1] < bb[1] - 60 || pl.c[1] > bb[3] + 60) continue; const A = Math.abs(area(bl.poly)); if (A > ha && (inPoly(bl.poly, pl.c[0], pl.c[1]) || Math.hypot(bl.c[0] - pl.c[0], bl.c[1] - pl.c[1]) < 70)) { hit = bl; ha = A; } }
+    for (const bl of blds) { if (bl.name) continue; const bb = bl.bb || (bl.bb = bboxOf(bl.poly)); if (pl.c[0] < bb[0] - 60 || pl.c[0] > bb[2] + 60 || pl.c[1] < bb[1] - 60 || pl.c[1] > bb[3] + 60) continue; const A = Math.abs(area(bl.poly)); if (A > ha && (inPoly(bl.poly, pl.c[0], pl.c[1]) || Math.hypot(bl.c[0] - pl.c[0], bl.c[1] - pl.c[1]) < 70)) { hit = bl; ha = A; } }
     if (hit && ha > 800) hit.name = pl.label;
   }
   for (const bl of blds) if (bl.name && !bl.hero && Math.abs(area(bl.poly)) > 500) labels.push({ id: bl.id, text: bl.name.replace(/\s*\([^)]*\)\s*/g, ' ').trim(), x: bl.c[0], z: bl.c[1], vp: false, y: bl.top });
@@ -441,7 +485,8 @@ function buildWorld(G, renderer) {
   const streets = (zs.length ? zs : STREETS.roads || []).filter((r) => r.p.some(([x, z]) => x > b.minX && x < b.maxX && z > b.minZ && z < b.maxZ))
     .map((r) => ({ ...r, y: r.p.map(([x, z]) => hgt(x, z)) }));
 
-  return { group, bounds: b, zoneBounds: zb, blds, owner, bmesh, labels, streets, tex, hgt, ppm };
+  lap('labels');
+  return { group, bounds: b, zoneBounds: zb, blds, owner, bmesh, labels, streets, tex, hgt, ppm, keep, ms: tm, reused: !!prev, baseCache, srcCache, triCache: triUsed };
 }
 
 /** dispose every geometry/material/texture under a group */
@@ -562,13 +607,16 @@ export function createMinimap3D(G, opts = {}) {
     lastBuildTry = performance.now();
     const t0 = performance.now();
     let w = null;
-    try { w = buildWorld(G, renderer); } catch (e) { console.warn('[minimap3d] build failed', e); }
+    // only the hotspot count changed (signature field 7: a deferred module was built): keep the ground and the trees
+    const gs = (x) => { const a = x.split('|'); a[7] = ''; return a.join('|'); };
+    const prev = !force && world && sig && gs(sig) === gs(s) ? world : null;
+    try { w = buildWorld(G, renderer, prev); } catch (e) { console.warn('[minimap3d] build failed', e); }
     if (!w) return;
-    if (world) { scene.remove(world.group); disposeGroup(world.group); }
+    if (world) { scene.remove(world.group); disposeGroup(world.group); } // (what w took over has left world.group)
     world = w; sig = s;
     scene.add(world.group);
     world.buildMs = Math.round(performance.now() - t0);
-    if (typeof window !== 'undefined') window.__minimapBuild = { ms: world.buildMs, buildings: world.blds.length, streets: world.streets.length };
+    if (typeof window !== 'undefined') window.__minimapBuild = { ms: world.buildMs, parts: world.ms, reused: world.reused, buildings: world.blds.length, streets: world.streets.length };
   }
 
   function resize() {

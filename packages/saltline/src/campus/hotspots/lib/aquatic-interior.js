@@ -21,6 +21,19 @@ import { rng } from './common.js';
 import { currentTod } from '../../env/sky.js';
 
 const S = (o) => new MeshStandardMaterial({ side: DoubleSide, ...o });
+// polish: the interior env probe sees the aqua pools, which tinted the white roof deck / trusses teal; keep the env brightness,
+// drop its colour (the krach.js greyEnv, fully grey; one keyed program per key)
+const greyEnv = (m, key) => {
+  m.onBeforeCompile = (s) => {
+    s.fragmentShader = s.fragmentShader.replace('#include <lights_fragment_maps>', `#include <lights_fragment_maps>
+      #ifdef USE_ENVMAP
+      radiance = vec3(dot(radiance, vec3(0.2126, 0.7152, 0.0722)));
+      iblIrradiance = vec3(dot(iblIrradiance, vec3(0.2126, 0.7152, 0.0722)));
+      #endif`);
+  };
+  m.customProgramCacheKey = () => key + 'AqEnvGrey';
+  return m;
+};
 function lazyMats(defs) {
   const o = {}, c = {};
   for (const k of Object.keys(defs)) Object.defineProperty(o, k, { enumerable: true, get: () => (c[k] ??= defs[k]()) });
@@ -196,9 +209,9 @@ function mats() {
     pfloor: () => S({ map: tile(), vertexColors: true, roughness: 0.4, emissiveMap: caus(), emissive: 0x4aa6bb, emissiveIntensity: 0.45 }),
     white: () => S({ map: tile(), color: 0xeef0ec, roughness: 0.4 }),
     water: () => S({ map: caus(), emissiveMap: caus(), color: 0x6fd0e6, emissive: 0x3aa8c8, emissiveIntensity: 0.5, transparent: true, opacity: 0.6, roughness: 0.06, metalness: 0.1, depthWrite: false }),
-    wall: () => S({ map: cmuTex(), vertexColors: true, roughness: 0.9 }),
-    deck: () => S({ map: deckTex(), color: 0xd8d8d4, emissive: 0x3a3a38, emissiveIntensity: 1, roughness: 0.85 }),
-    steel: () => S({ color: 0xe8e8e4, roughness: 0.6, emissive: 0x3a3934, emissiveIntensity: 1 }),
+    wall: () => greyEnv(S({ map: cmuTex(), vertexColors: true, roughness: 0.9 }), 'wall'),
+    deck: () => greyEnv(S({ map: deckTex(), color: 0xd6d6d6, emissive: 0x3a3a3a, emissiveIntensity: 1, roughness: 0.9, envMapIntensity: 0.6 }), 'deck'),
+    steel: () => greyEnv(S({ color: 0xebebe9, roughness: 0.65, emissive: 0x3a3a39, emissiveIntensity: 1, envMapIntensity: 0.6 }), 'steel'),
     day: () => glow(0xdfe9f2, 1, windowTex()),
     light: () => glow(0xffffff, 3.6),
     atlas: () => S({ map: atlasTex(), alphaTest: 0.5, roughness: 0.6 }),
@@ -213,7 +226,7 @@ function mats() {
     conc: () => S({ color: 0xc9c7c0, roughness: 0.9 }),
     dark: () => S({ color: 0x1c1c1e, roughness: 0.7 }),
     block: () => S({ color: 0x80858b, roughness: 0.6, metalness: 0.3 }),
-    ceiling: () => S({ color: 0xf1efea, roughness: 0.92 }),
+    ceiling: () => greyEnv(S({ color: 0xf1efea, roughness: 0.92 }), 'ceil'),
   });
   M.caustic = caus;
   return M;
@@ -598,6 +611,16 @@ export function aquaticInterior() {
       out.group = K.group; out.tris = tris; out.draws = K.group.children.length;
       pump = todPump(materials); pump();
       water = materials.caustic();
+      // polish: from a dry basin floor (eye below the sheet) the sheet's underside fades to a faint film, so the basin reads dry
+      const wm = materials.water;
+      K.group.traverse((m) => {
+        if (!m.isMesh || m.material !== wm) return;
+        m.onBeforeRender = (r, sc, cam) => {
+          if (!cam || !cam.isPerspectiveCamera || (cam.parent && cam.parent.type === 'CubeCamera')) return;
+          const under = cam.matrixWorld.elements[13] < m.matrixWorld.elements[13] + WY;
+          wm.opacity = under ? 0.08 : 0.6; wm.emissiveIntensity = under ? 0.05 : 0.5; materials.pfloor.emissiveIntensity = under ? 0.12 : 0.45;
+        };
+      });
       return { group: K.group };
     },
   };

@@ -425,6 +425,30 @@ The coordinator's notes on round 9f were: (a) the right-hand floor zone read sal
 - **Shots:** `int-krach-nits-ab` and `int-krach-nits-ab-night` (spine, lounge, commons; left before, right after). `int-krach-{spine,ref-lobby,commons,lounge}` and `int-krach-commons-night` are refreshed. `mm-uh-trees` (aerial over University Hall's east side, and the view from the north-east).
 - No new assets.
 
+### Round 9i (6 December 2026): approach spikes, walk-mode boxes, haze boxes, groupBox audit
+
+The coordinator asked for 0 frames over 50 ms on approach anywhere, after a campus fly-through found a 525 ms frame at Honors and "2 new programs" frames near Elliott, Bechtel, Krach and University Hall.
+
+- **Airport frame yields.** The deferred airport-field build now yields between its heavy steps, so its 3 s of work no longer lands in a few frames. ImageBitmap decodes are used for the texture uploads where the browser has them.
+- **Shadow depth prewarm** (prewarm.js `compileShadowDepth`). The sun shadow pass draws casters with three's own depth material, and each variant (instanced, side, alpha map and test, displacement) linked inside the frame where its first caster came into the shadow camera. One proxy mesh per variant is now compiled under a render target at load and with every lazy interior and late module. The light-state catch: the shadow pass keys with the light state left by the previous render, which in play is the viewmodel pass. So the proxies are compiled once per camera, world and viewmodel (`shadowCams(G)`).
+- **Eager interior cull.** Interiors that are not lazy (Stewart) get `group.visible = false` when the camera is outside their area by more than the see distance and no entrance is in view. stewart.js is not touched. A/B at 95 m shows no pixel difference.
+- **see/show.** Honors see 60. Hicks show 25, see 60. WALC was tried and reverted (pop-in from the approach paths).
+- **Interior warm** (`interior.warm`). The Krach approach "2 programs" frame was not a late link. Those programs are the loader's own async compile of Cordova's lazy interior, which is correct. The long frame after it (56–62 ms) was the build itself: Cordova's lazy materials draw their canvas textures (rock, CMU, perforated guard) on first read. The loader now reads an interior's `warm` list ahead of the build, at most 4 ms a frame, while the camera is between `radius` and `radius + 80` m. `warm` is a function, an object of lazy getters, or an array of either. The kit's `lazyInterior` passes its `materials` by default (Krach), and cordova-interior.js passes its `materials`. On a far approach (x −400 to −632) the Cordova build went from 83 ms to 28–44 ms and its long frame is gone.
+- **hazeBoxes.** The volumetric interior haze takes up to 4 oriented boxes, `level.hazeBoxes = [{ c: [x, y, z], h: [hx, hy, hz], yaw, fog? }]`. Without it the haze falls back to `[interiorBoxes[0]]`. Still one pass, compiled once. Elliott sets one box that follows the rotated hall.
+- **Walk-mode box collision** (walk.js, `makeWalkBoxes`). Walk mode walked through hotspot boxes (Windsor's counters). hotspots.js builds an 8 m grid of every hotspot box (4,314). walk.js pushes the player's circle (R 0.32, the shooter's radius) out of boxes that overlap the band from feet + 0.45 to feet + 1.9, after the solids loop. Floors and stairs are unchanged. Windsor counters block, Hicks posts and railings block, Hicks aisles and stair pass, WALC's 6 entrances pass. Elliott has no boxes, so nothing changed there. Cost +0.013 ms a frame. Walk mode still ignores collision-fixes boxes and tree trunks.
+- **groupBox tree extent** (opt-in). groupBox unioned the tree impostor chunks, whose bounding box carries a 40 m / 12 m margin, so modules with built-in trees got an over-wide terrain flatten. `treeBounds: 'real'` per module, or `?gbox=new` for all, uses the real trunk extent. The default is unchanged. An audit with it on: 56 modules change their flatten, 11 bases move by 0.3 m or more (list in the team scratch). A wide switch waits for the owner's re-bake.
+- **Campus fly-through** (same route, before / after): p50 11.1 → 10.4 ms, p99 23.5 → 17.9 ms, worst 525 → 194 ms, new programs on the route 21 → 12, Honors worst 525 → 137 ms. The slow frames left show no program, texture or geometry change (HUD, minimap, GC). Routed to their owners: the minimap HUD (UI), a 50 cm label fillText (academic), the probe capture (render.js), airport maskGrass (ground.js).
+- No new assets.
+
+### Round 9j (6 December 2026): minimap rebuild on late modules
+
+The "no counter change" slow frames were the HUD minimap, which renders with its own WebGLRenderer, so the main renderer counters never see it. Its world signature includes the hotspot count, so every deferred module (e.g. airport-field) triggered a full synchronous rebuild (91 ms), and the next radar render re-uploaded the 4096 px ground texture (41 ms). That made a 102 ms frame and then a 52 ms frame.
+
+- When only the hotspot count changed, `buildWorld(G, renderer, prev)` keeps the ground texture, terrain mesh, skirt and trees, and skips the ground bake and AO. A late module's own contact shadow is left out until the next full rebuild.
+- Per-footprint caches carried across rebuilds: terrain base, colours and centre per collider; the hero solid's source collider (keyed by the replaced count); triangles and edges as typed arrays (keyed by base, top, colours, hero, holes). The building buffers are assembled with `set` instead of `push`.
+- Airport line (x −400 → −632): rebuild 91 → 23 ms, the next render 41 → 11 ms, the frame 102 → under 40 ms (no frame over 40 ms at the swap). The reused world matches a forced full rebuild exactly: same position, colour, edge and owner sums.
+- No new assets.
+
 ## Known gaps and next steps
 
 1. **Junctions:** curb returns, corner fillets, roundabout island edges and turn arrows are in (round 3). No driveway aprons; service-road junctions get asphalt fans but no curb returns. Medians aren't needed so far (OSM maps dual carriageways as separate ways). Bridge decks are visual only, with no walk floor.

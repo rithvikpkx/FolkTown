@@ -885,9 +885,16 @@ Shots (`docs/alt/shots/context/`): `int-aquatic-blocks-vs-ref.jpg`,
 `int-aquatic-dry-basins.jpg`, `int-aquatic-bleachers.jpg`, `int-aquatic-air.jpg`,
 `int-aquatic-trec-pad.jpg`.
 
-Gaps: the water sheet is above eye level when you stand on a basin floor. There are no people,
-no water polo goals or backstroke flags, and the west leisure pool behind the window wall
-stays exterior only. The roof deck reads slightly cool and teal.
+Polish (after merge): the roof deck, trusses, ceiling and walls use a fully desaturated env map
+(`greyEnv`) and neutral grey/off-white colours, so the ceiling no longer reads teal. The water
+sheet and the basin floor glow fade (opacity 0.6 → 0.08) in `onBeforeRender` when the eye is
+below the sheet, so from a basin floor the pool reads dry. Rect audit (04:33Z): the shell has
+no gap at x -768 / -760 (moveCapsule stalls at -768.92 from the hall and -751.3..-753.1 from
+outside), so no plugs. The E-zone shell runs now top out at the drawn roof deck (zone h - 0.9,
+5.70 world) instead of the thin parapet (6.61), marked `aquatic:` in `aquatic.js`.
+
+Gaps: there are no people, no water polo goals or backstroke flags, and the west leisure pool
+behind the window wall stays exterior only.
 
 ## Look rounds
 

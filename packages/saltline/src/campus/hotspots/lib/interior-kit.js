@@ -84,6 +84,7 @@ export function lazyInterior(plan, o = {}, lazy = {}) {
   return {
     solids, boxes, interiorBoxes, lights, navOpen,
     interior: {
+      warm: o.materials, // the loader reads the (lazy) materials ahead of the build, a few ms a frame (hotspots.js warmList)
       ...lazy,
       entrances: (lazy.entrances || []).map((e) => { const w = D.toW(e[0], e[1]); return [w[0], w[1], (o.baseY || 0) + (isFinite(e[2]) ? +e[2] : 1.5)]; }),
       build: () => { const K = createInterior({ ...o, meshOnly: true }); plan(K); const { tris } = K.finish(); K.group.userData.tris = tris; return { group: K.group }; },

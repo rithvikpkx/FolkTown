@@ -29,7 +29,7 @@ import { massingOpts, addHips } from '../region.js';
 import { addRoofs } from '../env/roofs.js';
 import { buildFarLayer } from './farlayer.js';
 import { fixWorld, fixNavFootprints, loadFixes } from './collision-fixes.js';
-import { loadAllHotspots, installHotspots, navFootprints, hotspotCovers, hotspotNoGrass, bbox2, carveNav, makeWalkFloor } from './hotspots.js';
+import { loadAllHotspots, installHotspots, navFootprints, hotspotCovers, hotspotNoGrass, bbox2, carveNav, makeWalkFloor, makeWalkBoxes } from './hotspots.js';
 import { buildStreet } from './street.js';
 import { buildRoads } from './roads.js';
 import { installViewpoints } from './viewpoints.js';
@@ -244,6 +244,7 @@ export async function buildHifi(G, zone, { walk = false } = {}) {
     if (walk && G.walkSolids) {
       G.walkSolids.push(...l.solids.map((s) => withBB(ySolid(s))));
       G.walkFloor = makeWalkFloor(hot, terrain);
+      G.walkBoxes = makeWalkBoxes(hot);
     }
     if (G.campusProbes) assignProbes([l.group], G.campusProbes.map((p) => p.texture));
   };
@@ -306,6 +307,7 @@ export async function buildHifi(G, zone, { walk = false } = {}) {
     // floors: hotspot floor(x, z) hooks (e.g. G1's walc.js terraces), hotspot boxes (stairs, slabs) within a step of the feet,
     // else the terrain — walkPlayer calls G.walkFloor(x, z, feetY)
     G.walkFloor = makeWalkFloor(hot, terrain);
+    G.walkBoxes = makeWalkBoxes(hot); // box walls (counters, posts, partitions), pushed out of in walk.js
     G.walkRegion = { minX: PB.minX, maxX: PB.maxX, minZ: PB.minZ, maxZ: PB.maxZ };
   }
 

@@ -458,6 +458,40 @@ export function makeWalkFloor(hot, terrain) {
   };
 }
 
+/**
+ * Walk-mode box walls: the hotspot `boxes` (counters, posts, partitions, furniture: everything the shooter's capsule hits)
+ * on an 8 m grid, so walk.js pushes its circle out of only the few boxes around the player. Same y rule as the walk solids:
+ * a box topped within a step of the feet is a floor (makeWalkFloor), one based at or above head height is walked under.
+ * @returns {{ push(pos: {x:number,z:number}, feet: number, r: number): void, count: number }}
+ */
+export function makeWalkBoxes(hot) {
+  const C = 8, PAD = 0.5, cells = new Map();
+  let count = 0;
+  for (const l of hot.list) for (const b of l.boxes || []) {
+    if (!(b.max.x > b.min.x && b.max.z > b.min.z && b.max.y > b.min.y)) continue;
+    count++;
+    const i0 = Math.floor((b.min.x - PAD) / C), i1 = Math.floor((b.max.x + PAD) / C), j0 = Math.floor((b.min.z - PAD) / C), j1 = Math.floor((b.max.z + PAD) / C);
+    for (let i = i0; i <= i1; i++) for (let j = j0; j <= j1; j++) { const k = i * 65536 + j; let a = cells.get(k); if (!a) cells.set(k, (a = [])); a.push(b); }
+  }
+  return {
+    count,
+    push(pos, feet, r) {
+      const a = cells.get(Math.floor(pos.x / C) * 65536 + Math.floor(pos.z / C));
+      if (!a) return;
+      for (const b of a) {
+        if (b.max.y <= feet + 0.45 || b.min.y >= feet + 1.9) continue;
+        const qx = Math.max(b.min.x, Math.min(b.max.x, pos.x)), qz = Math.max(b.min.z, Math.min(b.max.z, pos.z));
+        const dx = pos.x - qx, dz = pos.z - qz, d2 = dx * dx + dz * dz;
+        if (d2 >= r * r) continue;
+        if (d2 > 1e-12) { const d = Math.sqrt(d2); pos.x = qx + (dx / d) * r; pos.z = qz + (dz / d) * r; continue; }
+        // centre inside the box: out through the nearest face
+        const e = [pos.x - b.min.x, b.max.x - pos.x, pos.z - b.min.z, b.max.z - pos.z], m = Math.min(...e);
+        if (m === e[0]) pos.x = b.min.x - r; else if (m === e[1]) pos.x = b.max.x + r; else if (m === e[2]) pos.z = b.min.z - r; else pos.z = b.max.z + r;
+      }
+    },
+  };
+}
+
 const withTimeout = (p, ms, name) => Promise.race([p, new Promise((_, no) => setTimeout(() => no(new Error(`${name}: build timed out after ${ms / 1000}s`)), ms))]);
 // net: deterministic build order (collision bake). Hotspots whose flatten pads other hotspots sample, or
 // whose blend rings overlap, build first, in the order the shipped bake was made with: stewart's PMU

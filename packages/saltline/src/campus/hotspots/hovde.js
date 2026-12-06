@@ -483,6 +483,14 @@ export async function build(G, zone) {
   solids.push({ poly: Wp(rect(-7.0, ZF, 7.0, 9.95)), baseY: 0, topY: PORCH });
   solids.push({ poly: Wp(rect(-7.0, ZF, -0.74, -9.5)), topY: 15.5 }, { poly: Wp(rect(0.74, ZF, 7.0, -9.5)), topY: 15.5 });
   solids.push({ poly: Wp(rect(-0.74, ZF, 0.74, -9.5)), baseY: 5.15, topY: 15.5, noNav: true });
+  // the front flight, the porch and the two side flights as stepped solids (walk mode reads `floor`; the shooter's capsule
+  // and the bots need colliders to climb to the door): step i covers i*TREAD..(i+1)*TREAD from the foot at (i+1)*RISE
+  for (let i = 0; i < NR; i++) solids.push({ poly: Wp(rect(-SHW, STAIR_Z0 + i * TREAD, SHW, STAIR_Z0 + (i + 1) * TREAD)), topY: (i + 1) * RISE, surface: 'stone' });
+  solids.push({ poly: Wp(rect(-PODW, STAIR_Z1, PODW, ZF)), topY: PORCH, surface: 'stone' });
+  for (const s of [-1, 1]) for (let i = 0; i < NR; i++) {
+    const a = SIDE_X1 - (i + 1) * SIDE_T, b = SIDE_X1 - i * SIDE_T;
+    solids.push({ poly: Wp(rect(s < 0 ? -b : a, SIDE_Z0, s < 0 ? -a : b, ZF)), topY: (i + 1) * RISE, surface: 'stone' });
+  }
   solids.push({ poly: Wp(rect(-7.0, -9.5, 7.0, -1.0)), baseY: PORCH + 3.6, topY: 15.5, proxyFrom: 0, noNav: true });
   solids.push({ poly: Wp(rect(-7.0, -1.0, 7.0, 9.95)), baseY: PORCH + 7.9, topY: 18, proxyFrom: 0, noNav: true });
   // interior colliders, lights and nav from a dry pass of the plan; the geometry is built lazily near the door

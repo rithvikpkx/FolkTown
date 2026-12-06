@@ -232,7 +232,7 @@ export function hovdeInteriorMats() {
   let marbleT = null, oakT = null;
   const mt = () => (marbleT ??= T('hifi/univ/marble.jpg')), ot = () => (oakT ??= T('hifi/univ/oak.jpg'));
   return lazyMats({
-    terrazzo: () => mapped(m(0xf0e8da, 0.5), T('hifi/elliott/terrazzo.jpg'), 0.25),
+    terrazzo: () => mapped(m(0xe8e0d2, 0.62), T('hifi/elliott/terrazzo.jpg'), 0.25),
     terrB: () => m(0x5a4a3c, 0.35, POFF),
     seal: () => canvas(sealTexture, 0x5a4a3c, 0.35, 0, 1, 1, POFF),
     marble: () => mapped(m(0xf4efe6, 0.3), mt(), 1, 1 / 1.2),

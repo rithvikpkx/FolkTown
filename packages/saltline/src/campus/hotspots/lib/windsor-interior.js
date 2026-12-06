@@ -12,12 +12,19 @@
 //     soffit with station signs and white cone pendants (2005 servery photo), the copper soup kettles on a granite island, a
 //     maple butcher-block table on turned legs, a back counter with harlequin tile and an oak plant shelf, cereal dispensers,
 //     coolers and a dessert case.
+//   - Vawter apex lobby (2026-12-06; x -569.5..-558.5, z 13.45..25.87, floor 1.15): the residence-hall living room behind the open
+//     3rd Street entry and courtyard doors (windsor.js hall openDoors): strapwork ceiling, oak wainscot, burnt-orange fireplace wall
+//     with bookcases, sage sofas and wingbacks, a front desk with mail cubbies, candle chandeliers. Its shell colliders replace
+//     Vawter's single solid (vawterShell), with the exterior entry steps as colliders.
+//   - Entry pavilion vestibule (2026-12-06): behind the porch's glazed doors (now open): terrazzo, leaded windows, a bench, closed
+//     oak doors into Vawter under the court's name board, an iron lantern.
 //   World x/z, module-local y (exterior grade 0, floor 0.1; windsor.js is sprawl-lifted, the loader adds the lift). Colliders
 //   eager (dry kit), meshes lazy (meshOnly kit).
 // The exterior's flat roof membrane is at 2.52, so every flat ceiling here is at 2.45 (below it); windsor.js cuts the membrane
 //   out over the nave. Exterior windows on the walls of these rooms arrive as `wins` ({ f, c, y0, w, h } on windsor.js faces) and
 //   are cut through the interior walls generically (reveal back to the exterior pane, day-lit pane, oak sill, mullion).
-// References: reference/alt/windsor/interior/ (Purdue news photos 2005 servery, 2007 award). Canvas textures + the exterior
+// References: reference/alt/windsor/interior/ (Purdue news photos 2005 servery, 2007 award; RG Collaborative Duhme / Wood hall
+//   living rooms for the lobby). Canvas textures + the exterior
 //   brick photo (bricks085, already in the build).
 import { CanvasTexture, DoubleSide, MeshStandardMaterial, RepeatWrapping, SRGBColorSpace } from 'three';
 import { createInterior } from './interior-kit.js';
@@ -37,6 +44,17 @@ const NA = [[-589.51, 49.76], [-572.44, 33.75], [-567.27, 38.885], [-567.27, 44.
 const SA = [[-589.66, 61.05], [-566.74, 61.05], [-566.74, 66.43], [-567.12, 66.43], [-567.12, 71.93], [-572.22, 77.1]];
 const NAC = [-574, 46], SAC = [-574, 64.8]; // fan centres (both rings are star-shaped about these)
 const CLER = [-593.3, -590.7, -586, -584, -582, -578.3, -575.7, -573.1, -570.5, -567.9]; // clerestory centres (windsor.js hall wallFn)
+// Vawter apex lobby: inner faces (the hall's 0.45 m walls), floor and ceiling; 3rd Street door (sill 1.35, top 4.1) and courtyard door
+//   (sill 0.95, top 3.7) spans in x; the two ground-floor street windows (centres); fireplace axis
+const LX0 = -569.5, LX1 = -558.5, LZ0 = 13.45, LZ1 = 25.87, LF = 1.15, LC = 4.4, FZ = (LZ0 + LZ1) / 2;
+const LDN = [-564.59, -563.09], LDS = [-564.79, -563.29], LWIN = [-567.74, -559.94];
+// entry pavilion (windsor.js PAV): U along the wing toward 3rd Street (0 = the porch's open NE end), o out from the wing (0 = Vawter's wall)
+const PA = [-588.59, 28.82], PB = [-591.92, 25.51], PD = [-592.45, 32.72], nrm2 = (v) => { const l = Math.hypot(v[0], v[1]); return [v[0] / l, v[1] / l]; };
+const PN = nrm2([PB[0] - PA[0], PB[1] - PA[1]]), PU = nrm2([PA[0] - PD[0], PA[1] - PD[1]]);
+const PW = Math.hypot(PB[0] - PA[0], PB[1] - PA[1]), PL = Math.hypot(PD[0] - PA[0], PD[1] - PA[1]);
+const Wp = (U, o) => [PA[0] + PU[0] * U + PN[0] * o, PA[1] + PU[1] * U + PN[1] * o];
+// vestibule inner faces (porch back wall at U -1.1, its glazed-door reveal to -1.18), the door span (o), ceiling
+const VU0 = -PL + 0.3, VU1 = -1.18, VO0 = 0.25, VO1 = PW - 0.3, DO0 = PW / 2 - 1, DO1 = PW / 2 + 1, VC = 2.7;
 const sub = (a, b) => [a[0] - b[0], a[1] - b[1], a[2] - b[2]];
 const crs = (a, b) => [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]];
 const dot = (a, b) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2];
@@ -129,24 +147,68 @@ function acousticTex() { // 1.2 m of servery ceiling: 2 x 2 lay-in fissured acou
   g.fillStyle = '#c9c4ba'; for (const k of [0, 128]) { g.fillRect(k, 0, 3, 256); g.fillRect(0, k, 256, 3); }
   return tex(c, 1 / 1.2, 1 / 1.2);
 }
-/** materials, keyed for the kit (only called in build()) */
+function strapTex() { // 1.6 m of the Vawter lobby's Jacobean strapwork ceiling: white plaster ribs, octagons and diamonds, on cream
+  const r = rng(71), c = cv(512, 512), g = c.getContext('2d'); g.fillStyle = '#e6dcc8'; g.fillRect(0, 0, 512, 512);
+  for (let i = 0; i < 1800; i++) { g.fillStyle = r() < 0.5 ? 'rgba(150,130,100,.10)' : 'rgba(255,255,255,.2)'; g.fillRect(r() * 512, r() * 512, 2, 2); }
+  const R0 = 200, fl = R0 * Math.cos(Math.PI / 8), d = Math.SQRT1_2;
+  const path = () => {
+    g.beginPath();
+    for (let i = 0; i < 8; i++) { const t = (i + 0.5) * Math.PI / 4, x = 256 + Math.cos(t) * R0, y = 256 + Math.sin(t) * R0; if (i) g.lineTo(x, y); else g.moveTo(x, y); } g.closePath();
+    g.moveTo(256, 130); g.lineTo(382, 256); g.lineTo(256, 382); g.lineTo(130, 256); g.closePath();
+    for (const [cx, cy] of [[0, 0], [512, 0], [0, 512], [512, 512]]) { g.moveTo(cx, cy - 72); g.lineTo(cx + 72, cy); g.lineTo(cx, cy + 72); g.lineTo(cx - 72, cy); g.closePath(); }
+    g.moveTo(256, 256 - fl); g.lineTo(256, 0); g.moveTo(256, 256 + fl); g.lineTo(256, 512); g.moveTo(256 - fl, 256); g.lineTo(0, 256); g.moveTo(256 + fl, 256); g.lineTo(512, 256);
+    for (const [sx, sy] of [[1, 1], [1, -1], [-1, 1], [-1, -1]]) { g.moveTo(256 + sx * d * fl, 256 + sy * d * fl); g.lineTo(256 + sx * d * 310, 256 + sy * d * 310); }
+  };
+  g.lineJoin = 'round'; g.save(); g.translate(3, 4); g.strokeStyle = 'rgba(110,92,66,.5)'; g.lineWidth = 13; path(); g.stroke(); g.restore();
+  g.strokeStyle = '#f7f2e6'; g.lineWidth = 10; path(); g.stroke(); g.strokeStyle = '#ffffff'; g.lineWidth = 2; g.save(); g.translate(-2, -2); path(); g.stroke(); g.restore();
+  for (const [x, y, rr] of [[256, 256, 16], [0, 0, 12], [512, 0, 12], [0, 512, 12], [512, 512, 12]]) { g.fillStyle = 'rgba(110,92,66,.45)'; g.beginPath(); g.arc(x + 3, y + 3, rr, 0, 7); g.fill(); g.fillStyle = '#fbf8f0'; g.beginPath(); g.arc(x, y, rr, 0, 7); g.fill(); }
+  return tex(c, 1 / 1.6, 1 / 1.6);
+}
+function scrollTex() { // 0.8 m of the lobby carpet: navy field, a fine tan trellis, leaf sprays in the lozenges, gold rosettes at the knots
+  const r = rng(83), c = cv(256, 256), g = c.getContext('2d'); g.fillStyle = '#1f2b4a'; g.fillRect(0, 0, 256, 256);
+  for (let i = 0; i < 2600; i++) { g.fillStyle = r() < 0.5 ? 'rgba(8,12,28,.35)' : 'rgba(80,100,150,.16)'; g.fillRect(r() * 256, r() * 256, 1, 1 + r() * 2); }
+  g.lineCap = 'round'; g.strokeStyle = 'rgba(176,146,96,.55)'; g.lineWidth = 2.5;
+  for (const ox of [-256, 0, 256]) { g.beginPath(); g.moveTo(ox, 0); g.lineTo(ox + 256, 256); g.moveTo(ox + 256, 0); g.lineTo(ox, 256); g.moveTo(ox + 128, 0); g.lineTo(ox + 256, 128); g.lineTo(ox + 128, 256); g.lineTo(ox, 128); g.closePath(); g.stroke(); }
+  for (const ox of [-256, 0, 256]) for (const oy of [-256, 0, 256]) {
+    for (let a = 0; a < 4; a++) for (let b = 0; b < 4; b++) if ((a + b) % 2) { const cx = 64 * a, cy = 64 * b; // a small four-leaf spray in each lozenge
+      const x = cx + ox, y = cy + oy; g.fillStyle = '#7d6a44';
+      for (let k = 0; k < 4; k++) { const a = k * Math.PI / 2 + Math.PI / 4; g.beginPath(); g.ellipse(x + Math.cos(a) * 9, y + Math.sin(a) * 9, 8, 3, a, 0, 7); g.fill(); }
+      g.fillStyle = '#6a2622'; g.beginPath(); g.arc(x, y, 3.5, 0, 7); g.fill();
+    }
+    for (let a = 0; a < 4; a++) for (let b = 0; b < 4; b++) if (!((a + b) % 2)) { const cx = 64 * a, cy = 64 * b, x = cx + ox, y = cy + oy; g.fillStyle = '#b8964e'; g.beginPath(); g.arc(x, y, 7, 0, 7); g.fill(); g.fillStyle = '#6a2622'; g.beginPath(); g.arc(x, y, 3, 0, 7); g.fill(); }
+  }
+  return tex(c, 1 / 0.8, 1 / 0.8);
+}
+function booksTex() { // one shelf row of spines (cloth reds, greens, navies, tans, gilt bands)
+  const r = rng(91), c = cv(512, 128), g = c.getContext('2d'); g.fillStyle = '#1a120c'; g.fillRect(0, 0, 512, 128);
+  const pal = ['#6a1e1a', '#1e3a2a', '#1c2a4a', '#8a6a3a', '#3a2418', '#5a4a2a', '#7a2a2a', '#2a4a4a', '#c8b48a'];
+  for (let x = 2; x < 506;) { const w = 8 + r() * 14, h = 80 + r() * 46; g.fillStyle = pal[(r() * pal.length) | 0]; g.fillRect(x, 128 - h, w - 1, h); g.fillStyle = 'rgba(220,180,90,.7)'; g.fillRect(x + 1, 136 - h, w - 3, 2); g.fillRect(x + 1, 142 - h, w - 3, 2); g.fillStyle = 'rgba(0,0,0,.25)'; g.fillRect(x + w - 3, 128 - h, 2, h); x += w + (r() < 0.08 ? 10 : 0); }
+  return tex(c);
+}
+// canvas textures: drawn once per page and kept; interior.warm draws them ahead of the build (a few per frame, hotspots.js)
+const TEXF = { tz: terrazzoTex, wd: woodTex, at: atlasTex, tile: tileTex, carpet: carpetTex, coffer: cofferTex, acoustic: acousticTex, granite: graniteTex, fabric: fabricTex, scroll: scrollTex, strap: strapTex, books: booksTex };
+const TEXC = {}, tx = (k) => (TEXC[k] ??= TEXF[k]());
+/** materials, keyed for the kit (only called in build() or its warm-up) */
 function materials() {
   const std = (o) => new MeshStandardMaterial({ side: DoubleSide, ...o });
   const glow = (color, map, k = 1) => std({ color: 0x000000, emissive: color, emissiveIntensity: k, emissiveMap: map || null, roughness: 0.9 });
   const glass = std({ color: 0xd6e4ea, roughness: 0.05, metalness: 0.1, transparent: true, opacity: 0.16, depthWrite: false }); glass.userData.clearGlass = true;
-  const tz = terrazzoTex(), wd = woodTex(), at = atlasTex();
+  const tz = tx('tz'), wd = tx('wd'), at = tx('at');
   const brick = fileTex('hifi/g5-farwest/bricks085-c.jpg'); brick.wrapS = brick.wrapT = RepeatWrapping; brick.repeat.set(1 / 1.9, 1 / 0.95);
   const M = {
     terrC: std({ map: tz, color: 0xf0e4cc, roughness: 0.3, metalness: 0.05 }), terrD: std({ map: tz, color: 0x5e6460, roughness: 0.34, metalness: 0.05 }),
-    tile: std({ map: tileTex(), roughness: 0.55 }), carpet: std({ map: carpetTex(), roughness: 1 }), coffer: std({ map: cofferTex(), roughness: 0.7 }),
-    plaster: std({ color: 0xece4d2, roughness: 0.92 }), ceil: std({ color: 0xf0ead8, roughness: 0.95 }), acoustic: std({ map: acousticTex(), roughness: 0.95 }), brick: std({ map: brick, color: 0xe8a890, roughness: 0.88 }),
+    tile: std({ map: tx('tile'), roughness: 0.55 }), carpet: std({ map: tx('carpet'), roughness: 1 }), coffer: std({ map: tx('coffer'), roughness: 0.7 }),
+    plaster: std({ color: 0xece4d2, roughness: 0.92 }), ceil: std({ color: 0xf0ead8, roughness: 0.95 }), acoustic: std({ map: tx('acoustic'), roughness: 0.95 }), brick: std({ map: brick, color: 0xe8a890, roughness: 0.88 }),
     oak: std({ map: wd, color: 0xd8a868, roughness: 0.45 }), dwood: std({ color: 0x3a2618, roughness: 0.55 }), cherry: std({ map: wd, color: 0xa85a34, roughness: 0.42 }), maple: std({ map: wd, color: 0xf6dca4, roughness: 0.5 }),
-    stone: std({ color: 0xdcd0b8, roughness: 0.8 }), granite: std({ map: graniteTex(), roughness: 0.22, metalness: 0.1 }),
+    stone: std({ color: 0xdcd0b8, roughness: 0.8 }), granite: std({ map: tx('granite'), roughness: 0.22, metalness: 0.1 }),
     steel: std({ color: 0xb4b8bc, roughness: 0.3, metalness: 0.75 }), frame: std({ color: 0x1c1c1e, roughness: 0.5, metalness: 0.3 }), glass,
     day: glow(0xdfe9f2, null, 1), light: glow(0xfff4e0, null, 1.7), amber: glow(0xffb060, null, 1.4),
     brass: std({ color: 0xc9a050, roughness: 0.35, metalness: 0.7 }), copper: std({ color: 0xd2804a, roughness: 0.25, metalness: 0.85 }),
-    fabric: std({ map: fabricTex(), roughness: 0.9 }), seatP: std({ color: 0x5a2a44, roughness: 0.8 }), laminate: std({ color: 0x8a9278, roughness: 0.45 }), leaf: std({ color: 0x4a7a3a, roughness: 0.8 }),
+    fabric: std({ map: tx('fabric'), roughness: 0.9 }), seatP: std({ color: 0x5a2a44, roughness: 0.8 }), laminate: std({ color: 0x8a9278, roughness: 0.45 }), leaf: std({ color: 0x4a7a3a, roughness: 0.8 }),
     prints: std({ map: at, roughness: 0.5 }), screens: glow(0xffffff, at, 1.0), food: std({ vertexColors: true, roughness: 0.32 }),
+    // Vawter lobby
+    carpetL: std({ map: tx('scroll'), roughness: 1 }), strap: std({ map: tx('strap'), roughness: 0.9 }), paint: std({ color: 0xa04a22, roughness: 0.9 }),
+    uph: std({ vertexColors: true, roughness: 0.85 }), books: std({ map: tx('books'), roughness: 0.75 }),
   };
   M.screens.color.set(0x111111); M.screens.map = at;
   for (const [k, m] of Object.entries(M)) { m.name = 'windsor_' + k; if (k !== 'glass' && k !== 'light') m.userData.interior = true; }
@@ -459,6 +521,156 @@ function plan(K, W) {
   K.lightPool(-569.3, ZM, 2.4, { y: F + 0.012, color: 0xffd09a, intensity: 0.14 });
   for (const z of [50.5, 55.4, 60.3]) K.lightPool(-601.0, z, 2.2, { y: F + 0.012, color: 0xfff0dc, intensity: 0.12 });
 
+  // ================================================================ Vawter apex lobby (behind the 3rd Street entry; floor LF, ceiling LC)
+  // the residence-hall living room of the Windsor references: Jacobean strapwork ceiling, oak wainscot, a burnt-orange fireplace wall
+  // with a limestone surround, gilt mirror and bookcases, sage camelback sofas and wingbacks, a front desk with mail cubbies,
+  // brass candle chandeliers, gold curtains at the street windows
+  const lin = (h) => [(h >> 16) & 255, (h >> 8) & 255, h & 255].map((v) => (v / 255) ** 2.2);
+  const Bc = () => K.buf('uph', true), SAGE = lin(0x8a9670), BURG = lin(0x7a2228), CREAM = lin(0xe2d4b4), GOLD = lin(0xc09a4a);
+  const ubx = (x0, y0, z0, x1, y1, z1, col) => K.box(Bc(), (x0 + x1) / 2, (y0 + y1) / 2, (z0 + z1) / 2, Math.abs(x1 - x0), Math.abs(y1 - y0), Math.abs(z1 - z0), 0, col);
+  const fobc = (f, s0, s1, o0, o1, y0, y1, col) => { const p = f.P((s0 + s1) / 2, 0, (o0 + o1) / 2); K.box(Bc(), p[0], (y0 + y1) / 2, p[2], Math.abs(s1 - s0), y1 - y0, Math.abs(o1 - o0), Math.atan2(-f.d[1], f.d[0]), col); };
+  const lbx = (k, cx, cz, ry, lx, lz, y0, y1, sx, sz, col) => { const c = Math.cos(ry), s = Math.sin(ry); K.box(col ? Bc() : B(k), cx + lx * c + lz * s, (y0 + y1) / 2, cz - lx * s + lz * c, sx, y1 - y0, sz, ry, col); };
+  const wains = (f, holes, y = LF) => { for (const [a, b] of segs(0, f.L, holes, y + 0.5)) {
+    fob('oak', f, a, b, 0, 0.02, y, y + 1.0); fob('oak', f, a, b, 0, 0.045, y + 0.97, y + 1.04); fob('dwood', f, a, b, 0, 0.03, y, y + 0.14); fob('oak', f, a, b, 0.02, 0.03, y + 0.55, y + 0.6);
+    for (let s = a + 0.3; s < b - 0.15; s += 0.6) fob('oak', f, s - 0.03, s + 0.03, 0.02, 0.03, y + 0.14, y + 0.97);
+  } };
+  const crown = (f, top = LC) => { fob('ceil', f, 0, f.L, 0, 0.1, top - 0.12, top); fob('ceil', f, 0, f.L, 0, 0.05, top - 0.22, top - 0.12); };
+  const casing = (f, h, top) => { fob('oak', f, h.u0 - 0.14, h.u0, 0, 0.05, h.y0, top + 0.14); fob('oak', f, h.u1, h.u1 + 0.14, 0, 0.05, h.y0, top + 0.14); fob('oak', f, h.u0 - 0.14, h.u1 + 0.14, 0, 0.05, top, top + 0.14); };
+  // oak spandrels filling the square head of a door hole down to the hall's four-centred arch (rise above the springing)
+  const archFill = (f, h, rise) => { const c = (h.u0 + h.u1) / 2, hw = (h.u1 - h.u0) / 2, ys = h.y1 - rise, N = 6;
+    for (const sd of [-1, 1]) { const p = (t) => [c + sd * hw * (1 - t), ys + rise * Math.sin((t * PI) / 2)]; for (let i = 0; i < N; i++) tri('oak', f, [c + sd * hw, h.y1], p(i / N), p((i + 1) / N), 0.004); } };
+  const wdoor = (f, c, w, h, y0, leaves = 1) => { const a = c - w / 2, b = c + w / 2, lw = w / leaves;
+    fob('oak', f, a - 0.12, a, 0, 0.05, y0, y0 + h + 0.12); fob('oak', f, b, b + 0.12, 0, 0.05, y0, y0 + h + 0.12); fob('oak', f, a - 0.12, b + 0.12, 0, 0.05, y0 + h, y0 + h + 0.12);
+    fob('cherry', f, a, b, 0, 0.03, y0, y0 + h);
+    for (let i = 0; i < leaves; i++) { const l0 = a + i * lw; for (const [p0, p1] of [[0.1, 0.44], [0.54, 0.92]]) fob('cherry', f, l0 + 0.1, l0 + lw - 0.1, 0.03, 0.045, y0 + h * p0, y0 + h * p1);
+      const kx = leaves === 1 ? b - 0.1 : i ? l0 + 0.08 : l0 + lw - 0.08; fob('brass', f, kx - 0.025, kx + 0.025, 0.03, 0.08, y0 + 0.98, y0 + 1.04); } };
+  const sconce = (f, s, y, o0 = 0) => { fob('brass', f, s - 0.05, s + 0.05, o0, o0 + 0.03, y - 0.14, y + 0.1); const a = f.P(s, y - 0.06, o0 + 0.03), b = f.P(s, y - 0.02, o0 + 0.16); K.beam(B('brass'), a, b, 0.018); cone('amber', b[0], b[2], y, 0.08, y + 0.17, 0.055, 10); };
+  const chand = (x, z) => { const yb = LC - 1.2; K.beam(B('brass'), [x, LC, z], [x, yb + 0.25, z], 0.02); cyl('brass', [x, yb - 0.08, z], [x, yb + 0.25, z], 0.06, 10); cyl('brass', [x, yb + 0.02, z], [x, yb + 0.05, z], 0.5, 18); cone('brass', x, z, LC - 0.06, 0.12, LC, 0.16, 12);
+    for (let i = 0; i < 8; i++) { const t = (i * PI) / 4, px = x + Math.sin(t) * 0.48, pz = z + Math.cos(t) * 0.48; cyl('brass', [px, yb + 0.05, pz], [px, yb + 0.09, pz], 0.035, 8); cyl('ceil', [px, yb + 0.09, pz], [px, yb + 0.19, pz], 0.014, 6); cone('amber', px, pz, yb + 0.16, 0.075, yb + 0.29, 0.045, 10); } };
+  const sofa = (x0, x1, zb, sg, col) => { const zz = (a, b) => [zb + sg * a, zb + sg * b].sort((p, q) => p - q), xm = (x0 + x1) / 2, dk = col.map((v) => v * 0.7);
+    let [a, b] = zz(0, 0.22); ubx(x0 + 0.12, LF + 0.3, a, x1 - 0.12, LF + 0.84, b, col); ubx(xm - 0.75, LF + 0.84, a, xm + 0.75, LF + 0.92, b, col); ubx(xm - 0.4, LF + 0.92, a, xm + 0.4, LF + 0.98, b, col);
+    [a, b] = zz(0, 0.92); for (const [u0, u1] of [[x0, x0 + 0.2], [x1 - 0.2, x1]]) ubx(u0, LF + 0.1, a, u1, LF + 0.62, b, col); ubx(x0 + 0.2, LF + 0.1, a, x1 - 0.2, LF + 0.32, b, dk);
+    const n = x1 - x0 > 1.9 ? 3 : 2, cw = (x1 - x0 - 0.4) / n; [a, b] = zz(0.22, 0.9);
+    for (let i = 0; i < n; i++) ubx(x0 + 0.2 + i * cw + 0.01, LF + 0.32, a, x0 + 0.2 + (i + 1) * cw - 0.01, LF + 0.47, b, col);
+    for (const x of [x0 + 0.06, x1 - 0.06]) for (const t of [0.06, 0.86]) { const z = zb + sg * t; bx('dwood', x - 0.03, LF, z - 0.03, x + 0.03, LF + 0.1, z + 0.03); }
+    [a, b] = zz(0, 0.92); solid(x0, a, x1, b, LF, LF + 0.9, { surface: 'wood' }); };
+  const wingback = (x, z, fx, fz, col) => { const ry = Math.atan2(fx, fz), dk = col.map((v) => v * 0.7);
+    lbx(0, x, z, ry, 0, 0.0, LF + 0.08, LF + 0.3, 0.78, 0.76, dk); lbx(0, x, z, ry, 0, 0.06, LF + 0.3, LF + 0.47, 0.54, 0.62, col); lbx(0, x, z, ry, 0, -0.3, LF + 0.3, LF + 1.2, 0.78, 0.16, col);
+    for (const sd of [-1, 1]) { lbx(0, x, z, ry, sd * 0.33, -0.12, LF + 0.62, LF + 1.12, 0.12, 0.36, col); lbx(0, x, z, ry, sd * 0.33, 0.08, LF + 0.3, LF + 0.66, 0.12, 0.6, col); }
+    for (const [lx, lz] of [[-0.32, -0.3], [0.32, -0.3], [-0.32, 0.3], [0.32, 0.3]]) lbx('dwood', x, z, ry, lx, lz, LF, LF + 0.08, 0.05, 0.05); };
+  const rtable = (x, z, r, h) => { cyl('cherry', [x, LF + h - 0.04, z], [x, LF + h, z], r, 20); cyl('dwood', [x, LF, z], [x, LF + h - 0.04, z], 0.05, 8); cyl('dwood', [x, LF, z], [x, LF + 0.04, z], r * 0.5, 12); solid(x - r, z - r, x + r, z + r, LF, LF + h, { surface: 'wood' }); };
+  const plant = (x, z) => { cone('brass', x, z, LF, 0.16, LF + 0.42, 0.22, 12); for (const [y, r] of [[0.42, 0.42], [0.85, 0.36], [1.25, 0.26]]) cone('leaf', x, z, LF + y, r, LF + y + 0.5, 0.05, 9); };
+  {
+    const fN = frame([LX0, LZ0], [LX1, LZ0], [0, 1]), fS = frame([LX0, LZ1], [LX1, LZ1], [0, -1]), fW = frame([LX0, LZ0], [LX0, LZ1], [1, 0]), fE = frame([LX1, LZ0], [LX1, LZ1], [-1, 0]);
+    const dN = { u0: LDN[0] - LX0, u1: LDN[1] - LX0, y0: 1.35, y1: 4.1 }, dS = { u0: LDS[0] - LX0, u1: LDS[1] - LX0, y0: LF, y1: 3.7 };
+    const wN = LWIN.map((x) => ({ u0: x - 0.75 - LX0, u1: x + 0.75 - LX0, y0: 1.35, y1: 3.2, po: -0.24, ty: 1.35 + 0.72 * 1.85 }));
+    // floor, ceiling, the entry platform (3rd Street sill height) and the courtyard door riser
+    hplane('carpetL', LX0, LZ0, LX1, LZ1, LF); hplane('strap', LX0, LZ0, LX1, LZ1, LC, true);
+    bx('stone', -565.04, LF, LZ0, -562.64, 1.35, 14.3); hplane('terrD', -564.74, 13.5, -562.94, 14.22, 1.354);
+    hplane('terrD', LDS[0] - 0.3, LZ1 - 1.3, LDS[1] + 0.3, LZ1, LF + 0.004); fq('stone', fS, dS.u0, dS.u1, 0.95, LF, 0);
+    // north (street) wall: the open entry, two tall windows with gold curtains and oak pelmets, sconces either side of the door
+    face('plaster', fN, 0, fN.L, LF, LC, [dN, ...wN]); wains(fN, [dN, ...wN]); crown(fN); archFill(fN, dN, 0.6); casing(fN, dN, 4.1);
+    for (const h of wN) { winX(fN, h, 2); fobc(fN, h.u0 - 0.42, h.u0 - 0.04, 0.05, 0.13, LF + 0.05, 3.6, GOLD); fobc(fN, h.u1 + 0.04, h.u1 + 0.42, 0.05, 0.13, LF + 0.05, 3.6, GOLD); fob('oak', fN, h.u0 - 0.5, h.u1 + 0.5, 0, 0.17, 3.55, 3.78); }
+    for (const s of [dN.u0 - 0.45, dN.u1 + 0.45]) sconce(fN, s, 3.0);
+    // south (courtyard) wall: the open back door, a cream sofa under a painting, a console with a lamp
+    face('plaster', fS, 0, fS.L, LF, LC, [dS]); wains(fS, [dS]); crown(fS); archFill(fS, dS, 0.6); casing(fS, dS, 3.7);
+    for (const s of [dS.u0 - 0.45, dS.u1 + 0.45]) sconce(fS, s, 2.7);
+    sofa(-568.9, -566.7, LZ1, -1, CREAM);
+    fob('brass', fS, 1.0, 2.4, 0, 0.03, LF + 1.35, LF + 2.35); fpanel('prints', fS, 1.06, 2.34, LF + 1.41, LF + 2.29, 0.031, UV.art[0]);
+    fob('cherry', fS, 6.9, 8.3, 0, 0.4, LF + 0.76, LF + 0.8); for (const s of [6.95, 8.25]) fob('cherry', fS, s - 0.03, s + 0.03, 0.03, 0.37, LF, LF + 0.76);
+    { const p = fS.P(7.25, 0, 0.2); cyl('brass', [p[0], LF + 0.8, p[2]], [p[0], LF + 1.2, p[2]], 0.03, 8); cone('amber', p[0], p[2], LF + 1.15, 0.18, LF + 1.42, 0.11, 12); }
+    fob('brass', fS, 6.95, 8.25, 0, 0.03, LF + 1.45, LF + 2.35); fpanel('prints', fS, 7.01, 8.19, LF + 1.51, LF + 2.29, 0.031, UV.art[2]);
+    // west wall (burnt orange): chimney breast with the limestone fireplace, gilt mirror and candlesticks, bookcases, a closed door
+    const sF = FZ - LZ0, dW = { u0: 14.95 - LZ0 - 0.6, u1: 14.95 - LZ0 + 0.6, y0: LF, y1: LF + 2.4 }, bk = { u0: sF - 2.55, u1: sF + 2.55, y0: LF, y1: LC };
+    face('paint', fW, 0, fW.L, LF, LC); wains(fW, [dW, bk]); crown(fW); wdoor(fW, 14.95 - LZ0, 0.95, 2.25, LF);
+    { const f = fW, s = sF, o = 0.45;
+      fob('paint', f, s - 1.25, s - 0.65, 0, o, LF, LC - 0.22); fob('paint', f, s + 0.65, s + 1.25, 0, o, LF, LC - 0.22); fob('paint', f, s - 0.65, s + 0.65, 0, o, LF + 1.0, LC - 0.22);
+      fob('ceil', f, s - 1.3, s + 1.3, 0, o + 0.08, LC - 0.22, LC);
+      fq('frame', f, s - 0.65, s + 0.65, LF, LF + 1.0, 0.12);
+      for (const [u, sg] of [[s - 0.65, 1], [s + 0.65, -1]]) qn(B('frame'), f.P(u, LF, 0.12), f.P(u, LF, o), f.P(u, LF + 1.0, o), f.P(u, LF + 1.0, 0.12), f.D.map((v) => v * sg));
+      fob('stone', f, s - 1.0, s - 0.62, o, o + 0.12, LF, LF + 1.32); fob('stone', f, s + 0.62, s + 1.0, o, o + 0.12, LF, LF + 1.32); fob('stone', f, s - 1.0, s + 1.0, o, o + 0.12, LF + 1.0, LF + 1.32);
+      fob('stone', f, s - 1.15, s + 1.15, o - 0.02, o + 0.22, LF + 1.32, LF + 1.42); fob('stone', f, s - 1.15, s + 1.15, o, o + 0.55, LF, LF + 0.04);
+      fob('frame', f, s - 0.5, s + 0.5, 0.15, o, LF + 0.04, LF + 0.1);
+      for (const dy of [0.16, 0.26]) cyl('dwood', f.P(s - 0.4, LF + dy, 0.3), f.P(s + 0.4, LF + dy, 0.26 + dy * 0.3), 0.06, 7);
+      fob('brass', f, s - 0.62, s + 0.62, o, o + 0.05, LF + 1.62, LF + 2.82); fq('steel', f, s - 0.54, s + 0.54, LF + 1.7, LF + 2.74, o + 0.052);
+      for (const u of [s - 0.85, s + 0.85]) { const p = f.P(u, 0, o + 0.12); cyl('brass', [p[0], LF + 1.42, p[2]], [p[0], LF + 1.66, p[2]], 0.025, 8); cyl('ceil', [p[0], LF + 1.66, p[2]], [p[0], LF + 1.86, p[2]], 0.014, 6); }
+      for (const u of [s - 0.95, s + 0.95]) sconce(f, u, LF + 2.25, o);
+      for (const sd of [-1, 1]) { const a = Math.min(s + sd * 1.25, s + sd * 2.55), b = Math.max(s + sd * 1.25, s + sd * 2.55);
+        fq('dwood', f, a, b, LF, LF + 2.5, 0.01); fob('oak', f, a, a + 0.04, 0, 0.4, LF, LF + 2.5); fob('oak', f, b - 0.04, b, 0, 0.4, LF, LF + 2.5); fob('oak', f, a - 0.03, b + 0.03, 0, 0.44, LF + 2.42, LF + 2.56);
+        fob('oak', f, a + 0.04, b - 0.04, 0, 0.4, LF, LF + 0.52);
+        for (let i = 0; i < 5; i++) { const y = LF + 0.52 + i * 0.38, u0 = ((i * 37 + (sd > 0 ? 11 : 0)) % 10) / 20; fob('oak', f, a + 0.04, b - 0.04, 0, 0.38, y, y + 0.025); fpanel('books', f, a + 0.05, b - 0.05, y + 0.025, y + 0.33, 0.3, [[u0, 0], [u0 + 0.5, 0], [u0 + 0.5, 1], [u0, 1]]); } }
+      solid(LX0, FZ - 2.55, LX0 + 0.45, FZ + 2.55, LF, LF + 2.5, { surface: 'wood' }); solid(LX0, FZ - 1.15, LX0 + 1.0, FZ + 1.15, LF, LF + 0.3, { surface: 'stone' });
+    }
+    // east wall: front desk (raised-panel oak, cherry top) with the mail cubbies behind it, a closed door
+    const dsk = { u0: 17.4 - LZ0, u1: 20.8 - LZ0, y0: LF, y1: LF + 2.5 }, dE = { u0: 23.9 - LZ0 - 0.6, u1: 23.9 - LZ0 + 0.6, y0: LF, y1: LF + 2.4 };
+    face('plaster', fE, 0, fE.L, LF, LC); wains(fE, [dsk, dE]); crown(fE); wdoor(fE, 23.9 - LZ0, 0.95, 2.25, LF);
+    { const f = fE, s0 = dsk.u0, s1 = dsk.u1;
+      fob('oak', f, s0, s1, 0.97, 1.53, LF, LF + 1.02); fob('cherry', f, s0 - 0.03, s1 + 0.03, 0.92, 1.58, LF + 1.02, LF + 1.07); fob('oak', f, s0, s0 + 0.05, 0, 0.97, LF, LF + 1.02);
+      for (let s = s0 + 0.08; s < s1 - 0.3; s += 0.68) fob('oak', f, s + 0.06, s + 0.62, 1.53, 1.555, LF + 0.16, LF + 0.9);
+      fob('dwood', f, s0, s1, 1.5, 1.565, LF, LF + 0.1);
+      fq('dwood', f, s0 + 0.2, s1 - 0.2, LF + 1.2, LF + 2.45, 0.02);
+      for (let i = 0; i <= 12; i++) { const s = s0 + 0.2 + ((s1 - s0 - 0.4) * i) / 12; fob('oak', f, s - 0.012, s + 0.012, 0, 0.3, LF + 1.2, LF + 2.45); }
+      for (let j = 0; j <= 5; j++) { const y = LF + 1.2 + (1.25 * j) / 5; fob('oak', f, s0 + 0.2, s1 - 0.2, 0, 0.3, y - 0.012, y + 0.012); }
+      for (const s of [s0 + 0.05, s1 - 0.05]) sconce(f, s, LF + 2.75);
+      { const p = f.P(s0 + 0.5, 0, 1.25); cyl('brass', [p[0], LF + 1.07, p[2]], [p[0], LF + 1.45, p[2]], 0.02, 8); cone('amber', p[0], p[2], LF + 1.38, 0.13, LF + 1.56, 0.08, 10); }
+      fsolid(f, s0, s1, 0, 1.58, LF, LF + 1.1, { surface: 'wood' });
+    }
+    // seating: the fireplace group (two sage camelback sofas, a round cherry table, burgundy and cream wingbacks), the south-east pair
+    sofa(LX0 + 1.35, LX0 + 3.35, FZ - 1.75, 1, SAGE); sofa(LX0 + 1.35, LX0 + 3.35, FZ + 1.75, -1, SAGE); rtable(LX0 + 2.35, FZ, 0.45, 0.46);
+    wingback(LX0 + 4.0, FZ - 0.6, -1, 0, BURG); wingback(LX0 + 4.0, FZ + 0.6, -1, 0, CREAM);
+    rtable(-561.2, 22.4, 0.36, 0.6); wingback(-562.0, 22.4, 1, 0, BURG); wingback(-560.4, 22.4, -1, 0, SAGE);
+    { const x = -559.3, z = 21.5; cyl('brass', [x, LF, z], [x, LF + 0.03, z], 0.16, 12); cyl('brass', [x, LF, z], [x, LF + 1.5, z], 0.015, 6); cone('amber', x, z, LF + 1.38, 0.22, LF + 1.68, 0.14, 12); }
+    plant(-568.95, 13.95); plant(-559.05, 13.95); plant(-559.05, 25.35);
+    // chandeliers and fake pools, three lights (the module's light pool keeps the nearest 8 live)
+    for (const z of [17.6, 22.0]) { chand(-564, z); K.lightPool(-564, z, 2.6, { y: LF + 0.012, color: 0xffd8a8, intensity: 0.12 }); }
+    for (const [x, y, z, intensity, distance, color] of [[-566.3, 3.6, FZ, 9, 10, 0xffd6a0], [-561.3, 3.7, 19.0, 8, 10, 0xffdcb0], [-563.5, 3.6, 23.6, 8, 10, 0xffd6a0]]) K.light(x, y, z, { intensity, distance, color });
+    // colliders: floor, entry platform, the courtyard door's reveal floor; the hall's exterior entry steps (the g5 shell has none),
+    // broad street flights (5 risers to the 1.35 sill from a 0.6 landing 6.5 m long, 4 risers to the walk) and the 5 courtyard steps
+    solid(LX0, LZ0, LX1, LZ1, -2, LF, { surface: 'wood' }); solid(-565.04, 12.9, -562.64, 14.3, -2, 1.35, { surface: 'stone' }); solid(LDS[0], LZ1, LDS[1], 26.32, -2, 0.95, { surface: 'stone' });
+    { const zf = 12.975, c = -563.84, st = { surface: 'stone', noNav: true };
+      for (let k = 0; k < 5; k++) solid(c - 2.0, zf - 0.42 * (5 - k), c + 2.0, zf, -2, 0.6 + 0.15 * (k + 1), st);
+      solid(c - 3.6, zf - 8.6, c + 3.6, zf, -2, 0.6, st);
+      for (let k = 0; k < 4; k++) solid(c - 3.6, zf - 8.6 - 0.42 * (4 - k), c + 3.6, zf - 8.6, -2, 0.15 * (k + 1), st);
+      for (let k = 0; k < 3; k++) solid(c - 3.6, zf - 8.6 - 1.68 - 0.42 * (k + 1), c + 3.6, zf - 8.6 - 1.68 - 0.42 * k, -2, -0.05 - 0.2 * k, st); // the kit's foot treads
+      const zs = 26.32, cs = -564.04; for (let k = 0; k < 5; k++) solid(cs - 1.4, zs, cs + 1.4, zs + 0.32 * (5 - k), -2, 0.19 * (k + 1), st); }
+    K.navOpen.push([-563.84, 11, -563.84, 16, 1.4], [-564.04, 24.5, -564.04, 28, 1.4]);
+    K.interior({ x0: LX0, z0: LZ0, x1: LX1, z1: LZ1 }, LF - 0.3, LC + 0.05);
+  }
+
+  // ================================================================ entry pavilion vestibule (behind the porch's open glazed doors)
+  {
+    const P3 = (U, o, y) => { const p = Wp(U, o); return [p[0], y, p[1]]; }, qpoly = (U0, o0, U1, o1) => [Wp(U0, o0), Wp(U1, o0), Wp(U1, o1), Wp(U0, o1)];
+    const pq = (k, U0, o0, U1, o1, y, down) => { const pts = [[U0, o0], [U1, o0], [U1, o1], [U0, o1]].map(([U, o]) => P3(U, o, y)); qn(B(k), ...pts, [0, down ? -1 : 1, 0], pts.map((p) => [p[0], p[2]])); };
+    pq('terrC', VU0, VO0, VU1, VO1, F); pq('terrD', VU1 - 1.3, DO0 - 0.1, VU1, DO1 + 0.1, F + 0.003); pq('ceil', VU0, VO0, VU1, VO1, VC, true);
+    const fSE = frame(Wp(VU0, VO0), Wp(VU1, VO0), PN), fNW = frame(Wp(VU0, VO1), Wp(VU1, VO1), [-PN[0], -PN[1]]);
+    const fSW = frame(Wp(VU0, VO0), Wp(VU0, VO1), PU), fBk = frame(Wp(VU1, VO0), Wp(VU1, VO1), [-PU[0], -PU[1]]);
+    const hNW = { u0: PL / 2 - 0.3 - 0.75, u1: PL / 2 - 0.3 + 0.75, y0: 0.9, y1: 2.6, po: -0.09, ty: 2.1 }, hSW = { u0: PW / 2 - VO0 - 0.75, u1: PW / 2 - VO0 + 0.75, y0: 0.9, y1: 2.6, po: -0.09, ty: 2.1 };
+    const dB = { u0: DO0 - VO0, u1: DO1 - VO0, y0: 0, y1: 2.4 };
+    const vwall = (f, holes) => { wallRun(f, 0, f.L, F, VC, holes); crown(f, VC); };
+    vwall(fSE, []); vwall(fNW, [hNW]); winX(fNW, hNW, 2); vwall(fSW, [hSW]); winX(fSW, hSW, 2); vwall(fBk, [dB]);
+    // the glazed doorway: the kept arched transom (day pane, bar), oak casing, the two glazed leaves swung back against the jambs
+    fq('day', fBk, dB.u0, dB.u1, 2.0, 2.4, 0.01); K.beam(B('frame'), fBk.P(dB.u0, 2.0, 0.02), fBk.P(dB.u1, 2.0, 0.02), 0.06); K.beam(B('frame'), fBk.P((dB.u0 + dB.u1) / 2, 2.0, 0.02), fBk.P((dB.u0 + dB.u1) / 2, 2.4, 0.02), 0.04);
+    fob('oak', fBk, dB.u0 - 0.12, dB.u0, 0, 0.05, F, 2.62); fob('oak', fBk, dB.u1, dB.u1 + 0.12, 0, 0.05, F, 2.62); fob('oak', fBk, dB.u0 - 0.12, dB.u1 + 0.12, 0, 0.05, 2.4, 2.62); // (head to 2.62: hides the porch arch band's tips)
+    for (const oh of [DO0 + 0.04, DO1 - 0.04]) { const p = (U, y) => P3(U, oh, y), U1 = VU1 - 0.97;
+      for (const U of [VU1 - 0.04, U1]) K.beam(B('frame'), p(U, F + 0.02), p(U, 2.0), 0.06);
+      for (const [y, w] of [[F + 0.05, 0.06], [F + 0.2, 0.04], [1.97, 0.06]]) K.beam(B('frame'), p(VU1 - 0.04, y), p(U1, y), w);
+      qn(B('glass'), p(VU1 - 0.07, F + 0.23), p(U1 + 0.03, F + 0.23), p(U1 + 0.03, 1.94), p(VU1 - 0.07, 1.94), [PN[0], 0, PN[1]]);
+      K.beam(B('brass'), p(U1 + 0.1, 0.95), p(U1 + 0.1, 1.3), 0.025); }
+    // closed oak double doors into Vawter with the court's name board, a bench under the window, menu screen, iron lantern
+    { const sc = fSE.L / 2; wdoor(fSE, sc, 1.7, 2.1, F, 2); fob('dwood', fSE, sc - 1.05, sc + 1.05, 0, 0.04, 2.27, 2.53); fpanel('prints', fSE, sc - 1.0, sc + 1.0, 2.29, 2.51, 0.041, UV.name); }
+    fob('oak', fNW, hNW.u0 - 0.1, hNW.u1 + 0.1, 0, 0.42, F + 0.42, F + 0.47); for (const s of [hNW.u0 - 0.05, hNW.u1 + 0.05]) fob('oak', fNW, s - 0.03, s + 0.03, 0.02, 0.4, F, F + 0.42);
+    fob('frame', fBk, 0.12, 0.82, 0, 0.04, 1.2, 2.1); fpanel('screens', fBk, 0.16, 0.78, 1.24, 2.06, 0.041, UV.menu);
+    const Wc = Wp((VU0 + VU1) / 2, (VO0 + VO1) / 2), [x, z] = Wc;
+    K.beam(B('frame'), [x, VC, z], [x, 2.25, z], 0.02); bx('amber', x - 0.13, 1.86, z - 0.13, x + 0.13, 2.2, z + 0.13); bx('frame', x - 0.16, 1.8, z - 0.16, x + 0.16, 1.86, z + 0.16);
+    for (const [dx, dz] of [[-1, -1], [1, -1], [1, 1], [-1, 1]]) K.beam(B('frame'), [x + dx * 0.14, 1.84, z + dz * 0.14], [x + dx * 0.14, 2.22, z + dz * 0.14], 0.025);
+    cone('frame', x, z, 2.2, 0.22, 2.32, 0.04, 4);
+    K.light(x, 2.3, z, { intensity: 5, distance: 7, color: 0xffd6a0 }); K.lightPool(x, z, 1.6, { y: F + 0.012, color: 0xffd8a8, intensity: 0.12 });
+    // colliders: vestibule floor, the door threshold, the porch floor (the walls and roof are vawterShell's)
+    K.collide(qpoly(VU0, VO0, VU1, VO1), -2, F, { surface: 'stone' }); K.collide(qpoly(VU1, DO0, -1.1, DO1), -2, 0.06, { surface: 'stone' }); K.collide(qpoly(-1.1, 0.75, 0, PW - 0.75), -2, 0.03, { surface: 'stone' });
+    { const a = Wp(1.5, PW / 2), b = Wp(-3.2, PW / 2); K.navOpen.push([a[0], a[1], b[0], b[1], 1.4]); }
+    K.interior({ x0: x - 1.4, z0: z - 1.4, x1: x + 1.4, z1: z + 1.4 }, -0.2, VC + 0.05);
+  }
+
   // ================================================================ shell colliders (the exterior solids keep the volumes above)
   const Wb = { surface: 'brick' }, Wn = { surface: 'brick', noNav: true };
   solid(NX0, HZ0, NX1, HZ1, -2, F, { surface: 'stone' }); solid(NX1, DZ0, -565.25, DZ1, -2, F, { surface: 'stone' });
@@ -483,15 +695,17 @@ export function windsorInterior(wins = []) {
   const D = createInterior({ dry: true, baseY: 0, name: 'windsor-interior' });
   plan(D, W);
   const { solids, boxes, interiorBoxes, lights, navOpen } = D.finish();
-  let pump = null;
+  let pump = null, warmM = null;
   return {
     solids, boxes, interiorBoxes, lights, navOpen,
     interior: {
       // show 4: the exterior glass is opaque, so only the open courtyard door shows the rooms (from the courtyard, 45 m)
-      anchor: [-584, 55], radius: 120, show: 4, entrances: [[-565.3, 55.4, 1.5]], see: 45,
+      anchor: [-584, 55], radius: 120, show: 4, entrances: [[-565.3, 55.4, 1.5], [-563.84, 12.4, 2.85], [-564.04, 26.9, 2.45], [...Wp(0.3, PW / 2), 1.5]], see: 45,
+      // warm (hotspots.js): the canvas textures one per slice, then the materials, before the build frame
+      warm: [...Object.keys(TEXF).map((k) => () => tx(k)), () => { warmM ??= materials(); }],
       build: () => {
-        const M = materials(), K = createInterior({ materials: M, meshOnly: true, name: 'windsor-interior' });
-        plan(K, W);
+        const M = warmM ?? materials(), K = createInterior({ materials: M, meshOnly: true, name: 'windsor-interior' });
+        warmM = null; plan(K, W);
         const { tris } = K.finish();
         K.group.userData.tris = tris; pump = todPump(M); pump();
         K.group.traverse((m) => { if (m.isMesh) m.castShadow = false; });
@@ -500,4 +714,37 @@ export function windsorInterior(wins = []) {
     },
     update: () => { if (pump) pump(); },
   };
+}
+
+// ring clipped to an axis-aligned box (Sutherland-Hodgman; as windsor.js), null when empty
+const clipBox = (ring, x0, z0, x1, z1) => {
+  let P = ring;
+  for (const [ax, lim, lo] of [[0, x0, true], [0, x1, false], [1, z0, true], [1, z1, false]]) {
+    const out = [], ins = (p) => (lo ? p[ax] >= lim : p[ax] <= lim);
+    for (let i = 0; i < P.length; i++) { const a = P[i], b = P[(i + 1) % P.length], ia = ins(a); if (ia) out.push(a); if (ia !== ins(b)) { const t = (lim - a[ax]) / (b[ax] - a[ax]); out.push([a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t]); } }
+    if ((P = out).length < 3) return null;
+  }
+  P = P.filter((p, i) => { const q = P[(i + 1) % P.length]; return Math.hypot(p[0] - q[0], p[1] - q[1]) > 1e-4; });
+  return P.length > 2 ? P : null;
+};
+/**
+ * Colliders replacing Vawter's single solid (vRing, windsor.js) and the entry pavilion's (PAV) around the apex lobby and the
+ * vestibule: the wings either side of the lobby, the street and courtyard walls split at the open doors with lintels over them,
+ * the storeys above the lobby ceiling; the pavilion's walls split at the porch arch and the glazed doorway, its roof volumes.
+ * Elevated pieces keep the far proxy closed (proxyFrom 0). Floors are the interior's (plan).
+ */
+export function vawterShell(vRing) {
+  const I = 1e4, top = 19.2, PE2 = 3.2;
+  const P = (poly, o = {}) => (poly ? { poly, baseY: -2, topY: top, surface: 'brick', ...o } : null);
+  const up = (y, t = top) => ({ baseY: y, topY: t, noNav: true, proxyFrom: 0 });
+  const rc = (x0, z0, x1, z1) => clipBox(vRing, x0, z0, x1, z1);
+  const q = (U0, o0, U1, o1) => [Wp(U0, o0), Wp(U1, o0), Wp(U1, o1), Wp(U0, o1)];
+  return [
+    P(rc(-I, -I, LX0, I)), P(rc(LX1, -I, I, I)),
+    P(rc(LX0, -I, LDN[0], LZ0)), P(rc(LDN[1], -I, LX1, LZ0)), P(rc(LDN[0], -I, LDN[1], LZ0), up(4.1)),
+    P(rc(LX0, LZ1, LDS[0], I)), P(rc(LDS[1], LZ1, LX1, I)), P(rc(LDS[0], LZ1, LDS[1], I), up(3.7)),
+    P([[LX0, LZ0], [LX1, LZ0], [LX1, LZ1], [LX0, LZ1]], up(LC)),
+    ...[q(-PL, 0, -1.1, VO0), q(-1.1, 0, 0, 0.75), q(-PL, VO1, -1.1, PW), q(-1.1, PW - 0.75, 0, PW), q(-PL, VO0, VU0, VO1), q(VU1, VO0, -1.1, DO0), q(VU1, DO1, -1.1, VO1)].map((p) => P(p, { topY: PE2 })),
+    P(q(VU1, DO0, -1.1, DO1), up(2.0, PE2)), P(q(-1.1, 0, 0, PW), up(2.55, 5.6)), P(q(-PL, 0, -1.1, PW), up(VC, 5.6)),
+  ].filter(Boolean);
 }

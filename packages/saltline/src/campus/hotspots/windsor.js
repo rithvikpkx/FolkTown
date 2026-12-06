@@ -21,6 +21,8 @@
 //   ceiling shows instead) with a stone cap on the frontispiece box, the inner skylight gables stop at the skylight (they hung into the
 //   nave), and the dining court's single solid (dRing) is replaced by the unmodelled kitchen / back-of-house volumes, roof volumes and the
 //   interior's colliders (dRing stays as a cover).
+//   Also (2026-12-06): Vawter's apex lobby behind the open 3rd Street entry and courtyard doors (hall openDoors) and a vestibule
+//   behind the entry pavilion's porch (its glazed leaves open, the arched transom kept); vRing and PAV are replaced by vawterShell.
 import { DoubleSide, Vector3 } from 'three';
 import { std } from './lib/common.js';
 import { canvasTex } from './lib/g7-extras-kit.js';
@@ -29,7 +31,7 @@ import { tudor, tudorMats, brickTex, slate } from './lib/alt-dorms-w-tudor.js';
 import { windsorSite, siteMats } from './lib/alt-dorms-w-site.js';
 import data from './data/alt-dorms-w.json';
 import { leafyShrubs } from './lib/alt-dorms-w-fh.js';
-import { windsorInterior } from './lib/windsor-interior.js';
+import { windsorInterior, vawterShell } from './lib/windsor-interior.js';
 
 function archTex() { // cut-iron arch band: inner and outer flat bars, serif capitals between them, transparent elsewhere (windsor-dining-arch-sign-lantern)
   return canvasTex(2048, 160, (g, w, h) => {
@@ -83,8 +85,8 @@ export async function build() {
   const wRing = data.gis.warn.ring, dRing = data.gis.wdc.ring;
   const hv = T.hall({
     ring: vRing, pts: [[-593.67, 43.64], [-569.77, 19.68], [-558.38, 19.62], [-534.09, 43.8]], w: [12.41, 13.35, 12.99],
-    eave: 12.3, ridge: 18.3, seed: 51, backDoor: true,
-    entry: { side: 'convex', style: 'oriel', gable: 'louvre3', top: 19.2, steps: 'broad', dy: 1.35, n1: 5, t1: 0.42, landing: 0.6, landLen: 6.5, n2: 4, t2: 0.42 },
+    eave: 12.3, ridge: 18.3, seed: 51, backDoor: true, openDoors: true, // interior: apex lobby behind the entry and courtyard doors
+    entry: { side: 'convex', style: 'oriel', gable: 'louvre3', top: 19.2, steps: 'broad', dy: 1.35, n1: 5, t1: 0.42, landing: 0.6, landLen: 6.5, n2: 4, t2: 0.42, foot: 3, footRise: 0.2 }, // interior: foot treads (street falls ~0.7 m below the lift)
     chims: [[-584.0, 32.6], [-541.6, 31.0], [-557.7, 16.1, 0, 1.3]],
   });
   const hw = T.hall({
@@ -205,11 +207,13 @@ export async function build() {
       // NE end: open porch, brick Tudor arch and glazed doors at the back
       const L = f.L, s0 = 0.75, s1 = L - 0.75, dep = 1.1;
       K.wall(B.brick, f, 0, -0.3, L, PE2, [[s0, 0, s1, 2.55]], SU, SV);
-      K.win(f, s0, 0, s1, 2.55, { dep, reveal: B.brick, fw: 0, blinds: 0, tint: [0.05, 0.05, 0.05] });
+      K.win(f, s0, 0, s1, 2.55, { dep, reveal: B.brick, fw: 0, cols: 0, blinds: 0, tint: [0.05, 0.05, 0.05] }); // interior: cols 0 (its back pane hid the doorway)
       K.blk(B.stone, f, s0 - 0.1, 2.55, s1 + 0.1, 2.8, -0.02, 0.1); K.blk(B.stone, f, -0.02, PE2 - 0.25, L + 0.02, PE2, 0, 0.08);
       const g = K.face((([x, , z]) => [x, z])(f.P(s1, 0, -dep)), (([x, , z]) => [x, z])(f.P(s0, 0, -dep)), f.n), c = g.L / 2, w = 2.0, ys = 2.0;
       K.wall(B.brick, g, 0, 0, g.L, 2.55, [[c - w / 2, 0, c + w / 2, 2.4]], SU, SV);
-      K.win(g, c - w / 2, 0, c + w / 2, 2.4, { dep: 0.08, reveal: B.brick, frame: B.frame, fw: 0.06, cols: 2, rows: [ys], tint: [0.22, 0.25, 0.27], blinds: 0 });
+      // interior: the glazed leaves are open (drawn swung back in windsor-interior.js); the fixed arched transom stays glazed
+      K.win(g, c - w / 2, ys, c + w / 2, 2.4, { dep: 0.08, reveal: B.brick, frame: B.frame, fw: 0.06, cols: 2, tint: [0.22, 0.25, 0.27], blinds: 0 });
+      K.win(g, c - w / 2, 0, c + w / 2, ys, { dep: 0.08, reveal: B.brick, fw: 0, cols: 0, blinds: 0 });
       for (let i = 0; i < 7; i++) { const t0 = (i / 7) * Math.PI, t1 = ((i + 1) / 7) * Math.PI; T.triS(B.brick, g, [c + (w / 2 + 0.25) * Math.cos(t0), ys + 0.55 * Math.sin(t0)], [c + (w / 2) * Math.cos(t0), ys + 0.4 * Math.sin(t0)], [c + (w / 2) * Math.cos(t1), ys + 0.4 * Math.sin(t1)], 0.01, SU, SV); }
       K.fillPoly(B.conc, [f.P(s0, 0, 0), f.P(s1, 0, 0), f.P(s1, 0, -dep), f.P(s0, 0, -dep)].map((p) => [p[0], p[2]]), 0.03, 0.3);
       T.lantern(f, s0 - 0.35, 2.0);
@@ -274,7 +278,9 @@ export async function build() {
     [[-589.51, 49.76], [-572.44, 33.75], [-566.97, 38.76], [-566.51, 49.76]], [[-589.66, 61.05], [-566.45, 61.05], [-566.8, 72.03], [-572.22, 77.1]],
   ].map((poly) => ({ poly, ...RV }));
   roofVols.push({ poly: [[-596, 49.76], [-566.2, 49.76], [-566.2, 61.05], [-596, 61.05]], baseY: 7.3, topY: HR, noNav: true, proxyFrom: 0 });
-  const h = K.finish({ solids: [vRing, PAV, wRing, ...dSolids, ...roofVols, ...WI.solids], centre: [-570, 50], trees: padTrees, stats: {} });
+  // interior: Vawter's single solid (vRing) and the entry pavilion's (PAV) become the shell around the apex lobby and the pavilion
+  // vestibule (vawterShell: wings, walls split at the doors, lintels, the volumes above the ceilings); both stay as covers
+  const h = K.finish({ solids: [...vawterShell(vRing), wRing, ...dSolids, ...roofVols, ...WI.solids], centre: [-570, 50], trees: padTrees, stats: {} });
   // lift: near and the trees ride with far (the halls, lifted onto the pad), so the near LOD no longer sits 5 cm under the far one and
   // the loader does not flatten the terrain under the (now pad-sized) near box
   const kid = (n) => h.group.children.find((c) => c.name === n), near = kid('windsor-near'), far = kid('windsor-far'), props = kid('props');

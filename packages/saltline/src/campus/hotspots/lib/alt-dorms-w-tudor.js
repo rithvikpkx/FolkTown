@@ -174,7 +174,9 @@ export function tudor(K) {
 
   // ---------------------------------------------------------------- the hall
   // S: { ring, pts (4-point centre-line), w (per segment), eave, ridge, entry: { side: 'convex'|'concave', style: 'oriel'|'wood', top, gable: 'louvre'|'pair' },
-  //      chims: [[x, z], ...], dormerSkip(seg, side, s) optional, bayWin: [[seg, side, t]], seed }
+  //      chims: [[x, z], ...], dormerSkip(seg, side, s) optional, bayWin: [[seg, side, t]], seed,
+  //      openDoors (opt-in, dorms-north interiors): the apex entry door and the courtyard back door are drawn open (tudorDoor o.open)
+  //      so an interior built behind them shows; the caller owns the colliders }
   function hall(S) {
     const pts = S.pts, n = pts.length, E = S.eave, R = S.ridge, ws = Array.isArray(S.w) ? S.w : [S.w, S.w, S.w];
     const Wm = Math.max(...ws), hw = Wm / 2, slope = (R - E) / hw;
@@ -238,7 +240,7 @@ export function tudor(K) {
         fk.done(-0.6, E);
         K.blk(B.stone, f, -0.02, E - 0.35, L + 0.02, E, 0, 0.1); K.blk(B.stone, f, -0.02, 0.85, L + 0.02, 1.05, 0, 0.06);
         if (ds !== null) { // courtyard door on the lobby axis: Tudor surround, five steps with iron rails, lantern (vawter-db-entrance-pavilion-no-oriel)
-          tudorDoor(f, ds, 0.95, 1.5, 2.75, { panel: false }); steps(f, ds, 0.95, 2.8, 5, 0.32);
+          tudorDoor(f, ds, 0.95, 1.5, 2.75, { panel: false, open: !!S.openDoors }); steps(f, ds, 0.95, 2.8, 5, 0.32);
           handrail([f.P(ds - 1.25, 0.95, 0.3), f.P(ds - 1.25, 0, 1.75)]); handrail([f.P(ds + 1.25, 0.95, 0.3), f.P(ds + 1.25, 0, 1.75)]); lantern(f, ds + 1.35, 2.95);
         }
         if (L > 6) K.obox(B.pipe, ...(() => { const p = f.P(0.35, 0, 0.1); return [p[0], p[2]]; })(), Math.atan2(f.e[1], f.e[0]), 0.06, 0.06, -0.3, E - 0.1);
@@ -415,12 +417,14 @@ export function tudor(K) {
       else if (sty.gable === 'louvre2') { louv(c - 1.15, E + 0.7, 0.95, 1.45); louv(c + 1.15, E + 0.7, 0.95, 1.45); K.blk(B.stone, f, c - 0.4, E + 0.5, c + 0.4, E + 2.75, 0, 0.25); K.blk(B.stone, f, c - 0.25, E + 2.75, c + 0.25, E + 3.2, 0, 0.18); } // Warren: two louvres, carved niche + pinnacle
       else if (sty.gable === 'louvre3') { louv(c, E + 0.55, 1.5, 1.55); K.blk(B.stone, f, c - 0.06, E + 0.55, c + 0.06, E + 2.1, -0.05, 0.02); louv(c - 1.75, E + 0.55, 0.8, 1.55); louv(c + 1.75, E + 0.55, 0.8, 1.55); } // Vawter: three louvred lights
       else { flatWin(f, c - 1.1, E + 0.9, 1.2, 1.5, 2); flatWin(f, c + 1.1, E + 0.9, 1.2, 1.5, 2); K.blk(B.stone, f, c - 0.35, E + 0.6, c + 0.35, E + 2.9, 0, 0.25); }
-      tudorDoor(f, c, dy, dw, dh, { panel: true });
+      tudorDoor(f, c, dy, dw, dh, { panel: true, open: !!S.openDoors });
       if (sty.steps === 'broad') { // Vawter street front: upper flight with concrete cheek blocks onto a raised landing, broad lower flight to the walk
         const n1 = sty.n1 ?? 5, t1 = sty.t1 ?? 0.33, yl = sty.landing ?? 0.5, L1o = n1 * t1, Lo = sty.landLen ?? 4.5, n2 = sty.n2 ?? 4, t2 = sty.t2 ?? 0.36;
         for (let k = 0; k < n1; k++) K.blk(B.conc, f, c - 2.0, -0.4, c + 2.0, yl + ((dy - yl) * (k + 1)) / n1, 0, t1 * (n1 - k));
         K.blk(B.conc, f, c - 3.6, -0.4, c + 3.6, yl, 0, L1o + Lo);
         for (let k = 0; k < n2; k++) K.blk(B.conc, f, c - 3.6, -0.4, c + 3.6, (yl * (k + 1)) / n2, L1o + Lo, L1o + Lo + t2 * (n2 - k));
+        // opt-in sty.foot / sty.footRise (interior: Vawter): extra treads below the base where the street falls away from the lift
+        for (let k = 0, o0 = L1o + Lo + t2 * n2, fr = sty.footRise ?? 0.2; k < (sty.foot ?? 0); k++) K.blk(B.conc, f, c - 3.6, -0.4 - fr * (k + 2), c + 3.6, -0.05 - fr * k, o0 + t2 * k, o0 + t2 * (k + 1));
         for (const sd of [-1, 1]) { K.blk(B.conc, f, c + sd * 2.0 - (sd > 0 ? 0 : 0.7), -0.4, c + sd * 2.0 + (sd > 0 ? 0.7 : 0), dy + 0.15, 0, L1o + 0.4); K.blk(B.conc, f, c + sd * 3.6 - (sd > 0 ? 0 : 0.6), -0.4, c + sd * 3.6 + (sd > 0 ? 0.6 : 0), yl + 0.75, L1o + Lo - 0.6, L1o + Lo + t2 * n2); }
         const p = (s, y, o) => f.P(s, y, o);
         handrail([p(c - 0.9, dy, 0.3), p(c - 0.9, yl, L1o)]); handrail([p(c + 0.9, dy, 0.3), p(c + 0.9, yl, L1o)]);

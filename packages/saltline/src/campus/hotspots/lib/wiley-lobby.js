@@ -120,7 +120,7 @@ function materials() {
   const ct = carpetTex(), dt = ct.clone(); dt.repeat.set(4, 4); dt.needsUpdate = true;
   const M = {
     carpet: std({ map: ct, roughness: 1 }), yband: std({ color: 0xd8a630, roughness: 0.95 }), ceilT: std({ color: 0xe6e4de, roughness: 0.95 }),
-    grid: std({ color: 0xd4d2cc, roughness: 0.6 }), light: glow(0xfff4e0, 1.7), cove: glow(0xffe8c8, 0.9), day: glow(0xdfe9f2, 1),
+    grid: std({ color: 0xdcdad4, roughness: 0.6 }), light: glow(0xfff4e0, 1.7), cove: glow(0xffe8c8, 0.9), day: glow(0xdfe9f2, 1),
     navy: std({ color: 0x26324a, roughness: 0.9 }), curtain: std({ color: 0xc8b48c, roughness: 0.95 }), alum: std({ color: 0xb8bcc0, roughness: 0.35, metalness: 0.6 }),
     teak: std({ map: teakTex(), roughness: 0.5 }), red: std({ color: 0x9a2a22, roughness: 0.85 }), plaster: std({ color: 0xebe6dc, roughness: 0.92 }),
     plaid: std({ map: plaidTex(), roughness: 0.9 }), dots: std({ map: dt, roughness: 0.9 }), dark: std({ color: 0x2a2a2e, roughness: 0.6 }),
@@ -277,7 +277,7 @@ function plan(K, o = {}) {
   // S (court wall): windows on both floors (the stair covers the east ground-floor one), a window bench, teak skirting
   const SW = [[-590.8, true], [-587.2, true], [-583.6, false]], holesS = [];
   for (const [x, low] of SW) { if (low) holesS.push({ u0: x - 0.7 - LX0, u1: x + 0.7 - LX0, y0: 1.1, y1: 2.65 }); holesS.push({ u0: x - 0.7 - LX0, u1: x + 0.7 - LX0, y0: 4.5, y1: 6.05 }); }
-  face('plaster', fS, 0, fS.L, FL, CL, holesS); for (const h of holesS) win(fS, h.u0, h.u1, h.y0, h.y1, 0.12);
+  face('plaster', fS, 0, fS.L, FL, CL, holesS); for (const h of holesS) win(fS, h.u0, h.u1, h.y0, h.y1, 0.06);
   fbox('teak', fS, 0, fS.L, FL, FL + 0.12, 0, 0.02);
   sbx('teak', -592.6, FL, LZ1 - 0.5, -589.4, FL + 0.4, LZ1, { surface: 'wood' }); bx('plaid', -592.58, FL + 0.4, LZ1 - 0.48, -589.42, FL + 0.48, LZ1 - 0.02);
   // E: plaster with the doorway into the block (jambs, head, threshold), the cork board
@@ -318,8 +318,8 @@ function plan(K, o = {}) {
   qn(B('plaster'), [UX0 + BD, BK, UZ0 + BD], [UX0 + BD, BK, UZ1], [UX0 + BD, CU, UZ1], [UX0 + BD, CU, UZ0 + BD], [1, 0, 0]);
   { const x0 = UX0 + BD, z0 = UZ0 + BD;
     hplane('ceilT', x0, z0, UX1, UZ1, CU, true);
-    for (let x = x0 + 1.2; x < UX1 - 0.1; x += 1.2) bx('grid', x - 0.012, CU - 0.015, z0, x + 0.012, CU, UZ1);
-    for (let z = z0 + 0.6; z < UZ1 - 0.1; z += 0.6) bx('grid', x0, CU - 0.015, z - 0.012, UX1, CU, z + 0.012);
+    for (let x = x0 + 1.2; x < UX1 - 0.1; x += 1.2) bx('grid', x - 0.01, CU - 0.01, z0, x + 0.01, CU, UZ1);
+    for (let z = z0 + 0.6; z < UZ1 - 0.1; z += 0.6) bx('grid', x0, CU - 0.01, z - 0.01, UX1, CU, z + 0.01);
     for (let x = x0 + 1.8; x < UX1; x += 2.4) for (let z = z0 + 1.5; z < UZ1; z += 2.4) disc('light', x, CU - 0.018, z, 0.1, true, 10);
   }
 
@@ -452,7 +452,7 @@ export function wileyLobby(baseY = 0, o = {}) {
     interior: {
       // the storefront glass is clear, so the lobby (and the lounge doorway beyond) reads from the lot: show within `see` of it
       anchor: [-578, -255], radius: 120, show: 6,
-      entrances: [[-587.2, -258.3, baseY + 2.5]], see: 70,
+      entrances: [[-587.2, -258.3, baseY + 2.5]], see: 50,
       build: () => {
         const M = materials(), K = createInterior({ materials: M, meshOnly: true, name: 'wiley-lobby' });
         plan(K, o);

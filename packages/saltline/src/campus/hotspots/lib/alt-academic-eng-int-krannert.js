@@ -43,6 +43,7 @@ const PX0 = 290.4, PX1 = 293.0, PZb = 387.9, PZt = 387.25, PSb = 392.6, PSt = 39
 const c3 = (h) => new Color(h).toArray();
 const WH = c3(0xeeeeea), BLU = c3(0x2a5bb3), NAV = c3(0x1c2a4c), GRY = c3(0x8e9194), PIER = c3(0xd9d9d5), BLK = c3(0x121315);
 const QZ = c3(0xf3f1ec), TEAL = c3(0x63b7d6), ORG = c3(0xd2602a), LIME = c3(0xa8c834), FBL = c3(0x4079c8), FBD = c3(0x3064b2);
+const SEAM = c3(0x22467f);
 const GOLD = c3(0xf0c860), GRN = c3(0x5f9a4a), STEEL = c3(0xbfc3c7), DST = c3(0x3a3d41), RIM = c3(0xdcd9d2), MAT = c3(0x3a3c40), CHAIR = c3(0x55606e);
 
 const sub = (a, b) => [a[0] - b[0], a[1] - b[1], a[2] - b[2]];
@@ -590,6 +591,16 @@ function* plan(K, dry) { // world: generator (kit runPlan)
     rb(cx, 0.45, cz, 0.44, 0.06, 0.42, ry, 'vc', col); const bk = L(cx, cz, ry, 0, -0.2); rb(bk[0], 0.75, bk[1], 0.44, 0.5, 0.05, ry, 'vc', col);
     beam('vcS', [cx, FL, cz], [cx, 0.42, cz], 0.04, STEEL);
   };
+  /** wall display facing -x on the plane x = xw (the room's east side), black bezel, glowing team-project screen */
+  const wallScreen = (xw, z0, z1) => {
+    fx(xw - 0.04, 1.3, z0, xw - 0.005, 2.05, z1, 'vc', BLK);
+    Q('sign', 'x', xw - 0.042, z0 + 0.04, z1 - 0.04, 1.34, 2.01, -1, null, [[0.5, 0], [1, 0], [1, 0.4375], [0.5, 0.4375]]);
+  };
+  /** white drum pendant (lit underside) on a cable from the room ceiling */
+  const pendant = (x, z) => {
+    CY('shade', x, z, 0.24, 2.12, 2.32, 12); Q('light', 'y', 2.118, x - 0.15, x + 0.15, z - 0.15, z + 0.15, -1);
+    beam('vcS', [x, 2.32, z], [x, 3.0, z], 0.012, DST);
+  };
   for (let m = 0; m < 4; m++) {
     const x0 = TB0 + m * TM;
     const gl = [[x0 + 0.3, FL], [x0 + 2.2, FL], [x0 + 2.2, 2.65], [x0 + 0.18, 2.65]], al = [[x0 + 2.45, FL], [x0 + 3.65, FL], [x0 + 3.7, 2.45], [x0 + 2.35, 2.45]];
@@ -597,13 +608,13 @@ function* plan(K, dry) { // world: generator (kit runPlan)
     reveals(gl); reveals(al);
     const AC = m % 2 ? GRN : BLU;
     if (!dry) {
-      // alcove box (to z 396.1) in the accent colour
-      const V = B('vc');
-      aq(V, 'z', 396.1, x0 + 2.35, x0 + 3.7, FL, 2.45, -1, undefined, AC);
-      aq(V, 'x', x0 + 2.35, TF2, 396.1, FL, 2.45, 1, undefined, AC); aq(V, 'x', x0 + 3.7, TF2, 396.1, FL, 2.45, -1, undefined, AC);
-      aq(V, 'y', 2.45, x0 + 2.35, x0 + 3.7, TF2, 396.1, -1, undefined, WH);
-      // the alcove's room-side faces (the room wraps round it), so the glass does not show the alcove's inside
+      // alcove box (to z 396.1) in the accent colour. Polish 3: the box uses the brighter vcE finish (same program) so the
+      // small deep alcove is not a dark AO pocket; the screen-space AO fades on bright pixels, so this softens the blotch
       const E = B('vcE');
+      aq(E, 'z', 396.1, x0 + 2.35, x0 + 3.7, FL, 2.45, -1, undefined, AC);
+      aq(E, 'x', x0 + 2.35, TF2, 396.1, FL, 2.45, 1, undefined, AC); aq(E, 'x', x0 + 3.7, TF2, 396.1, FL, 2.45, -1, undefined, AC);
+      aq(E, 'y', 2.45, x0 + 2.35, x0 + 3.7, TF2, 396.1, -1, undefined, WH);
+      // the alcove's room-side faces (the room wraps round it), so the glass does not show the alcove's inside
       aq(E, 'x', x0 + 2.33, TF2, 396.12, FL, 3.0, -1, undefined, WH); aq(E, 'z', 396.12, x0 + 2.33, x0 + TM - 0.02, FL, 3.0, 1, undefined, WH);
       aq(E, 'y', 2.47, x0 + 2.33, x0 + TM - 0.02, TF2, 396.12, 1, undefined, WH);
     }
@@ -617,6 +628,10 @@ function* plan(K, dry) { // world: generator (kit runPlan)
     fx(x0 + 0.6, 0.72, 396.6, x0 + 2.2, 0.76, 397.5, 'vc', WH); beam('vcS', [x0 + 1.4, FL, 397.05], [x0 + 1.4, 0.72, 397.05], 0.07, STEEL);
     const CC = m % 2 ? TEAL : FBL;
     for (const [cx, cz, ry] of [[x0 + 1.0, 396.25, 0], [x0 + 1.8, 396.25, 0], [x0 + 1.0, 397.85, Math.PI], [x0 + 1.8, 397.85, Math.PI]]) chair(cx, cz, ry, CC);
+    // polish 3: things that read above the frosted band from the corridor: a wall display on the alcove's room-side face
+    // just inside the glass, and a drum pendant over the table
+    wallScreen(x0 + 2.33, 394.95, 395.95);
+    pendant(x0 + 1.4, 397.05);
     // colliders: room solid, alcove open to the seat
     hit(x0, TF, x0 + 2.4, ZS1, 0, CB); hit(x0 + 3.7, TF, x0 + TM, ZS1, 0, CB); hit(x0 + 2.4, 396.1, x0 + 3.7, ZS1, 0, CB);
     hit(x0 + 2.4, TF, x0 + 3.7, 396.1, 2.45, CB, fl); hit(x0 + 2.45, 395.6, x0 + 3.65, 396.1, 0, 1.2);
@@ -629,6 +644,8 @@ function* plan(K, dry) { // world: generator (kit runPlan)
     Q('sign', 'z', ZS1 - 0.02, TB1 + 1.2, PX1 - 1.2, 1.05, 2.15, -1, null, [[1, 0], [0.5, 0], [0.5, 0.4375], [1, 0.4375]]);
     fx(TB1 + 0.8, 0.72, 396.2, PX1 - 0.8, 0.76, 397.3, 'wood'); for (const x of [TB1 + 1.3, PX1 - 1.3]) beam('vcS', [x, FL, 396.75], [x, 0.72, 396.75], 0.07, STEEL);
     for (const f of [0.28, 0.5, 0.72]) { const x = TB1 + (PX1 - TB1) * f; chair(x, 395.85, 0, ORG); chair(x, 397.65, Math.PI, ORG); }
+    wallScreen(PX1 - 0.02, 394.95, 396.15);
+    pendant(TB1 + 1.6, 396.75); pendant(PX1 - 1.6, 396.75);
   }
   if (!dry) {
     const outer = [[TB0, 0], [PX1, 0], [PX1, 3.0], [TB0, 3.0]];
@@ -719,7 +736,14 @@ function* plan(K, dry) { // world: generator (kit runPlan)
   const roundTable = (x, z, r, h, k = 'vc', col = WH) => { CY(k, x, z, r, h - 0.03, h, 14, col); beam('vcS', [x, FL, z], [x, h - 0.03, z], 0.05, STEEL); CY('vcS', x, z, 0.22, FL, FL + 0.02, 10, DST); };
   const booth = (x0, x1, zA, zB) => { // benches backed at zA (seat to +z) and zB (seat to -z), table between
     for (const [zb, d] of [[zA, 1], [zB, -1]]) {
-      fx(x0, FL, Math.min(zb, zb + d * 0.14), x1, 1.45, Math.max(zb, zb + d * 0.14), 'fab', FBL);
+      // polish 3: the back is no longer one slab: body to 1.36, two top rolls split at mid, vertical channel seams and a
+      // horizontal seam just above the lime cushion, on both faces (thin proud strips in a darker blue)
+      const za = Math.min(zb, zb + d * 0.14), zz = Math.max(zb, zb + d * 0.14), xm = (x0 + x1) / 2;
+      fx(x0, FL, za, x1, 1.36, zz, 'fab', FBL);
+      for (const [a, b] of [[x0, xm - 0.012], [xm + 0.012, x1]]) { fx(a + 0.01, 1.36, za + 0.008, b - 0.01, 1.425, zz - 0.008, 'fab', FBL); fx(a + 0.03, 1.425, za + 0.025, b - 0.03, 1.45, zz - 0.025, 'fab', FBL); }
+      fx(xm - 0.012, 1.36, za + 0.03, xm + 0.012, 1.41, zz - 0.03, 'fab', SEAM);
+      for (let k = 1; k < 4; k++) { const x = x0 + ((x1 - x0) * k) / 4; fx(x - 0.009, 0.06, za - 0.004, x + 0.009, 1.36, zz + 0.004, 'fab', SEAM); }
+      fx(x0 - 0.004, 0.965, za - 0.004, x1 + 0.004, 0.985, zz + 0.004, 'fab', SEAM);
       fx(x0 + 0.05, 0.18, Math.min(zb + d * 0.14, zb + d * 0.62), x1 - 0.05, 0.45, Math.max(zb + d * 0.14, zb + d * 0.62), 'fab', FBL);
       fx(x0 + 0.1, 0.5, Math.min(zb + d * 0.14, zb + d * 0.24), x1 - 0.1, 0.95, Math.max(zb + d * 0.14, zb + d * 0.24), 'fab', LIME);
       hit(x0, Math.min(zb, zb + d * 0.62), x1, Math.max(zb, zb + d * 0.62), 0, 1.45);

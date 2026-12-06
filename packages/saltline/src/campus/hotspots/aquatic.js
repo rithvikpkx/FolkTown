@@ -185,7 +185,7 @@ export async function build() {
       for (let j = 0; j + 1 < zs.length; j++) {
         const za = zs[j], zb = zs[j + 1]; if (za < bz0 || zb > bz1) continue;
         let run = null;
-        const flush = (x1) => { if (!run) return; const poly = clipBox(zn.poly, run.x0, za, x1, zb); if (poly.length > 2) solids.push(run.k < 0 ? { poly, topY: zn.h } : { poly, baseY: HOL[run.k][4], topY: zn.h, proxyFrom: 0, noNav: true }); run = null; };
+        const flush = (x1) => { if (!run) return; const poly = clipBox(zn.poly, run.x0, za, x1, zb); if (poly.length > 2) solids.push(run.k < 0 ? { poly, topY: zn.k === 'E' ? zn.h - 0.9 : zn.h } : /* aquatic: E-zone shell top at its drawn roof deck (rect audit 04:33Z), not the thin parapet */ { poly, baseY: HOL[run.k][4], topY: zn.h, proxyFrom: 0, noNav: true }); run = null; };
         for (let i = 0; i + 1 < xs.length; i++) {
           const xa = xs[i], xb = xs[i + 1]; if (xa < bx0 || xb > bx1) { flush(xa); continue; }
           const cx = (xa + xb) / 2, cz = (za + zb) / 2;

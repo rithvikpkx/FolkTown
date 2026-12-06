@@ -429,6 +429,10 @@ Per-team asset lists, copied from each team report in `docs/alt/`. Anything mark
 | Elliott curtain velour `hifi/elliott/velour.jpg` (red-toned) | https://polyhaven.com/a/velour_velvet | Poly Haven | CC0 |
 | Elliott interior fluting, seat fabric, Deco inlay, EXIT signs (canvas) | generated in code | FolkTown | n/a |
 | Elliott reference photos (not shipped) `reference/alt/elliott/` | `reference/alt/elliott/sources.txt` | various | needs-clearance unless listed |
+| University Hall interior marble `hifi/univ/marble.jpg` | https://ambientcg.com/view?id=Marble012 | ambientCG (Lennart Demes) | CC0 |
+| University Hall interior oak `hifi/univ/oak.jpg` | https://polyhaven.com/a/oak_veneer_01 | Poly Haven | CC0 |
+| University Hall interior carpet, iron filigree alpha, screen, EXIT signs (canvas) | generated in code | FolkTown | n/a |
+| University Hall interior reference photos/renderings (not shipped) `reference/alt/univ/interior/` | https://stories.purdue.edu/restoring-purdues-university-hall-as-a-campus-crown-jewel/, https://www.cla.purdue.edu/news/college/2025/university-hall-renovation-and-preservation.html (listed in `sources.txt`) | Purdue University Marketing and Communications / College of Liberal Arts; renderings Workshop Architects / MSKTD; archival Purdue Archives | needs-clearance |
 | Hicks / Math / Recitation reference photos (not shipped) | `reference/alt/hicks/sources.txt`, `reference/alt/math/sources.txt`, `reference/alt/recitation/sources.txt` | various | needs-clearance unless listed there |
 | Hicks reading-room floor `hifi/hicks/oak-floor.jpg` | https://polyhaven.com/a/laminate_floor_02 | Poly Haven | CC0 |
 | Hicks booth-chair pattern, carpet (canvas) | generated in code | FolkTown | n/a |

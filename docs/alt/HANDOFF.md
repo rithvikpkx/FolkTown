@@ -1,6 +1,8 @@
 # Handoff: `high-fidelity-alternate` coordinator
 
 > [!IMPORTANT]
+> **6 Dec 2026, 01:00 ET: `dev` = `9a0b3c97` (map-refine merged with dev `7656f734`), world id `7d5bf004…`.** Interiors of 6 December are on dev (see `docs/build-status.md`). The owner gave standing permission to push map-refine to dev when logical (fast-forward, fully verified). 5 interior teams running: world, dorms-north, academic-core, academic-eng, context. Awaiting the owner: full re-audit + `?gbox=new` flip, `?ktx2=1` default, facade KTX2 pre-bake, low preset.
+>
 > **Current state (2 Dec 2026, 22:10 ET). Read this first; everything below "History" is older.**
 > - **3 Dec 2026: the branches are `main` and `dev`.** `high-fidelity-alternate` and `v1-release` were deleted from GitHub after `main` held all of their commits, and the game server was redeployed with world `68d93502…`. Branch off `main`; finished work goes to `dev`, then `main`. Below, read `high-fidelity-alternate` as a local integration branch.
 > - **Base is v1.** `high-fidelity-alternate` was fast-forwarded onto `v1-release` (4c03304). The rules for working from v1 are in `docs/team/v1-handoff.md` Part 3 and in the Integration section of `docs/alt/PLAN.md`: finished work goes to `dev`, re-bake when colliders change, the deploy budget, and Stewart is Rithvik's.

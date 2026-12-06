@@ -143,6 +143,13 @@ function acousticTex() { // 2 x 2 fissured acoustic tiles (0.6 m) in a white gri
   g.fillStyle = 'rgba(80,72,60,0.25)'; for (const k of [3, 131]) { g.fillRect(k, 0, 1, 256); g.fillRect(0, k, 256, 1); }
   return rep(ctex(c), 1 / 1.2);
 }
+function laminateTex() { // matte laminate: faint fibre streaks and speckle; the same map drives roughness (0.5..0.75 x 0.85)
+  const c = cv(128, 128), g = c.getContext('2d'), R = rng(57);
+  g.fillStyle = '#d8d8d8'; g.fillRect(0, 0, 128, 128);
+  for (let i = 0; i < 90; i++) { const v = 170 + R() * 80 | 0; g.fillStyle = `rgba(${v},${v},${v},0.35)`; g.fillRect(0, R() * 128, 128, 0.6 + R() * 1.8); }
+  for (let i = 0; i < 900; i++) { const v = 150 + R() * 100 | 0; g.fillStyle = `rgba(${v},${v},${v},0.5)`; g.fillRect(R() * 128, R() * 128, 1, 1); }
+  return rep(ctex(c), 1 / 0.8);
+}
 function perfTex() { // brushed silver panel with a diamond field of perforations (the island front, scholer-0201-65), 0.3 m tile
   const c = cv(128, 128), g = c.getContext('2d'), R = rng(21);
   g.fillStyle = '#bdb9b0'; g.fillRect(0, 0, 128, 128);
@@ -194,7 +201,7 @@ function clipPolyZ(poly, z0, z1) {
 function plan(K, live, ctx) {
   const { se, line, slots } = ctx;
   const R = rng(4040);
-  const buf = (k) => (typeof k === 'string' ? K.buf(k, k === 'food') : k);
+  const buf = (k) => (typeof k === 'string' ? K.buf(k, k === 'food' || k === 'laminate') : k);
   const bx = (k, x0, y0, z0, x1, y1, z1) => K.box(buf(k), (x0 + x1) / 2, (y0 + y1) / 2, (z0 + z1) / 2, Math.abs(x1 - x0), Math.abs(y1 - y0), Math.abs(z1 - z0));
   const C = (x0, z0, x1, z1, y0, y1, o) => K.collide([[x0, z0], [x1, z0], [x1, z1], [x0, z1]], y0, y1, o);
   /** quad with an intended normal n (winding flipped when needed; works for degenerate quads) */
@@ -393,7 +400,7 @@ function plan(K, live, ctx) {
     for (const z of [-519.6, -517.4]) hq('lamp', [[-471.37, z - 0.12], [-471.13, z - 0.12], [-471.13, z + 0.12], [-471.37, z + 0.12]], 6.19, true);
     for (const z of [-517, -513, -509, -505]) {
       const x = mzX(z) - 0.8;
-      lathe('steel', x, z, [[0.36, MY], [0.36, MY + 0.08], [0.28, MY + 0.08], [0.28, 6.12], [0.36, 6.12], [0.36, 6.2]], 16);
+      lathe('stoneInt', x, z, [[0.36, MY], [0.36, MY + 0.08], [0.28, MY + 0.08], [0.28, 6.12], [0.36, 6.12], [0.36, 6.2]], 16); // matte painted steel
       C(x - 0.36, z - 0.36, x + 0.36, z + 0.36, MY, 6.2, { noProxy: true, surface: 'metal' });
     }
     // the upper dining gallery (scholer-0201-33): navy banquette on the west wall, maroon and grey-blue square two-tops with
@@ -404,7 +411,7 @@ function plan(K, live, ctx) {
       C(FX0, B0, FX0 + 0.6, B1, MY, MY + 0.45, { noProxy: true, surface: 'wood' });
       for (let i = 0; i < 5; i++) {
         const z = -513.9 + 2.55 * i;
-        K.box(buf('food'), TX, MY + 0.74, z, 0.8, 0.04, 0.8, 0, TOPS[i % 2]);
+        K.box(buf('laminate'), TX, MY + 0.74, z, 0.8, 0.04, 0.8, 0, TOPS[i % 2]);
         bx('dark', TX - 0.04, MY, z - 0.04, TX + 0.04, MY + 0.72, z + 0.04); bx('dark', TX - 0.27, MY, z - 0.27, TX + 0.27, MY + 0.03, z + 0.27);
         C(TX - 0.4, z - 0.4, TX + 0.4, z + 0.4, MY, MY + 0.76, { noProxy: true, surface: 'wood' });
         K.chair(TX + 0.82, z, { yaw: Math.PI / 2, seatH: MY + 0.45, mat: 'cherry', legMat: 'dark' });
@@ -610,7 +617,9 @@ export function fordInterior({ baseY, brick, se, east }) {
     wallWarm: () => S({ color: 0xdcc8a6, roughness: 0.88, name: 'ford_int_plaster_warm' }),
     guard: () => S({ color: 0xdff0ee, transparent: true, opacity: 0.22, roughness: 0.05, metalness: 0.2, depthWrite: false, name: 'ford_int_sneeze_guard' }),
     ceilDark: () => S({ color: 0x3a322a, roughness: 0.9, name: 'ford_int_ceiling_dark' }),
-    terrazzoGrey: () => S({ map: terrazzoTex(), color: 0xcfccc6, roughness: 0.22, name: 'ford_int_terrazzo_grey' }),
+    // lifted a touch with its own map as emissive so the flight reads mid-grey in the dark slot (scholer-0201-24)
+    terrazzoGrey: () => { const t = terrazzoTex(); return S({ map: t, color: 0xd8d5cf, emissiveMap: t, emissive: 0x9c988f, emissiveIntensity: 1, roughness: 0.45, name: 'ford_int_terrazzo_grey' }); },
+    laminate: () => { const t = laminateTex(); return S({ vertexColors: true, map: t, roughnessMap: t, roughness: 0.85, name: 'ford_int_laminate' }); },
     acoustic: () => S({ map: acousticTex(), color: 0xfff8ee, emissive: 0xfff0dc, emissiveIntensity: 0.1, roughness: 0.95, name: 'ford_int_acoustic' }),
     cherry: () => S({ color: 0x74361f, roughness: 0.55, name: 'ford_int_cherry' }),
     perf: () => S({ map: perfTex(), roughness: 0.45, metalness: 0.35, name: 'ford_int_perforated' }),

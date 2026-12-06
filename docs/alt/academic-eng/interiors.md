@@ -178,3 +178,60 @@ Gaps
 - The landing door and the vestibule lead nowhere (decorative).
 
 Shots: `docs/alt/shots/academic-eng/int-arms-*.jpg` (photo pair, stair, landing, skylight, entry day, entry night).
+
+## MSEE, Max W. Brown Atrium (`msee`)
+
+Lib: `lib/alt-academic-eng-int-msee.js` (`mseeInterior()`), called from `msee.js`. The kit frame is the msee module frame
+(origin (80.8, -246.5), local a along the SW facade normal, b along the facade), so local (a, b) maps to world
+x = 80.8 + a·sin 50.6° + b·cos 50.6°, z = -246.5 - a·cos 50.6° + b·sin 50.6°. Anchor local (9, 37.75) = world
+(111.7, -223.0).
+
+Inferred plan and heights (no wide photo or floor plan exists; all inferred from the facade and the three ECE photos)
+- The atrium fills the 7-bay entrance zone behind the SW arch: a 0.45 to 18, b 29.75 to 45.75 (17.5 × 16 m).
+- Floor 0.6 above the module base (the stoop landing level). Galleries at 5.8 (L2) and 10.4 (L3), 0.35 slabs,
+  3 m deep, on the NW, SE and NE sides; the SW side is open to the arch and the stair windows. Black ceiling at 14.9,
+  roof at 20.6 (unchanged exterior).
+- Stair: 26 risers of 0.2 m from (7.2, 33.75) running +a along the NW gallery edge up to L2 at a 15, granite treads,
+  limestone cheeks.
+- Two limestone columns carry the NE gallery corners at a 15.3, b 32.45 and 43.05.
+- Rooms behind glass storefronts on the ground floor: ECE advising (NW, carpet, maple back wall), a café (NE, lit maple
+  wall, counter, display case) and the Bill and Shirley Rice Design Studio (SE, charcoal walls, magenta band with the
+  name, 15 white tables, blue-seat chairs). Gallery levels have office doors and the elevator at the SE end of the NE wall.
+
+What is modelled
+- Hero: the triple interlocking white LED-ring pendant hung on cables from the black ceiling, with a downlight grid.
+- The name wall under the NE gallery: blue-grey paint, bronze "Max W. Brown Atrium" letters (canvas, with a soft shadow
+  quad), limestone wainscot and cap.
+- The SW wall is a plaster Shape with real holes for the arch, the 5 entrance doors (kit double glass doors that swing in,
+  navOpen through each), the two tall stair windows and the w3 windows, with reveals and clear glass.
+- Gallery parapets in limestone with steel rails and soffit LED strips; atrium tables and chairs; light pools.
+- Floor: polished granite tile.
+
+Exterior changes (`msee.js`)
+- The entrance glass, frames and door metal moved into an `msee-veil` group that hides while the interior is shown.
+- Colliders changed: the solid ring around the atrium is split into three rects (NW, SE, NE) so the atrium is open,
+  the SW stoop gets a landing, 3 steps, 2 balustrades and 2 pedestals, and the interior adds its own solids (walls,
+  stair chunks, cheeks, parapets, columns, room furniture). The two new ring rects are appended after the site and
+  skywalk solids so the existing `collision-fixes.json` msee references (solids 37 to 48) keep their indices. The bake
+  is stale for `msee`.
+- Capsule walk (`moveCapsule`, msee.js colliders, flat ground): all five entrance doors lead in onto the 0.6 floor,
+  the stair climbs to L2 (5.8) and back, and the gallery parapet, studio glass and name wall block.
+
+Numbers (`tools/hifi/interior-perf.mjs msee`)
+- Interior: 27 meshes, 11.1k tris, 8 lights, lazy, no interior mesh casts shadows.
+- Approach walk: worst frame 46.7 ms, 0 frames over 50 ms, 0 new shader programs. Inside: 650 calls (whole scene).
+- Far-pack: interior meshes are never packed (only `msee_far:pack`). At about 130 m out it is hidden and the veil is
+  back. Within the 90 m `see` range, looking at the entrance, it stays shown by design.
+
+References: `reference/alt/msee/interior/` (three Purdue ECE 2019 news photos, needs-clearance; facts in `sources.txt`).
+
+Textures: `granite-tile.jpg` (new, Poly Haven CC0). Limestone reuses `hotspots/union/limestone-buff.jpg`; wood reuses
+`maple.jpg`. The name letters and the studio band are canvas generated.
+
+Gaps
+- The atrium volume, gallery depth and stair position are inferred.
+- Rooms are shallow set dressing (advising 3 m, café 3.5 m, studio 6 m deep); gallery office doors are decorative.
+- Upper floors beyond the galleries are not modelled.
+
+Shots: `docs/alt/shots/academic-eng/int-msee-*.jpg` (name-wall photo pair, ring photo pair, studio photo pair, wide,
+stair, L2 gallery, entry day, entry night).

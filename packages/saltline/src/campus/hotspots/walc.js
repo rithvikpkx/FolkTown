@@ -188,7 +188,7 @@ export async function build(G, zone) {
   // ================= assemble + LOD pump =================
   const int = buildWalcInterior(); // walk-in interior (terrazzo concourse, cafe, Room 1055, atrium stairs, Reading Room 2001)
   // already built: hand only its visibility to the loader (shown inside the interiorBoxes or within `show` m of them)
-  const interior = { group: int.group, show: 45 }; // 60 -> 45 (world perf)
+  const interior = { group: int.group, show: 60 };
   const group = new Group(); group.name = 'walc';
   group.add(walc, ground, props, farG, int.group); farG.visible = false;
   const forceFar = typeof location !== 'undefined' && new URLSearchParams(location.search).get('far') === '1';

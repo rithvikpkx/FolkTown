@@ -107,7 +107,7 @@
 //  slabs), whose top makeWalkFloor then uses as the floor; the shooter's capsule physics already worked this way.
 import { Box3, BufferAttribute, BufferGeometry, DynamicDrawUsage, ExtrudeGeometry, Frustum, Group, Matrix4, Mesh, MeshStandardMaterial, Shape, Sphere, Vector2, Vector3 } from 'three';
 import { createLightPool, describeOnly } from './lights.js';
-import { compileForWorld, compileShadowDepth } from './prewarm.js';
+import { compileForWorld, compileShadowDepth, shadowCams } from './prewarm.js';
 import { fixModule } from './collision-fixes.js';
 import { lampLitTree } from './night.js';
 import { nightGlassTree } from '../hotspots/lib/glass.js';
@@ -671,7 +671,7 @@ export function installHotspots(G, root, hot, { physics = true, hide = HIDE, onL
       const gl = G.renderer;
       if (gl && gl.compileAsync && G.camera && G.scene) {
         group.visible = false; l.group.add(group);
-        try { group.updateMatrixWorld(true); await Promise.all([compileForWorld(gl, group, G.camera, G.scene), compileShadowDepth(gl, group, G.camera, G.scene)]); } catch { /* not fatal */ }
+        try { group.updateMatrixWorld(true); await Promise.all([compileForWorld(gl, group, G.camera, G.scene), compileShadowDepth(gl, group, shadowCams(G), G.scene)]); } catch { /* not fatal */ }
         try { await uploadTextures(gl, group); } catch { /* not fatal */ } // (spread over frames, while hidden)
       }
       adoptInterior(l, group, r.floors);
@@ -753,7 +753,7 @@ export function installHotspots(G, root, hot, { physics = true, hide = HIDE, onL
       st('compile');
       // compile its materials in parallel instead of on first sight (textures: prewarm.js re-scans the level root)
       const gl = G.renderer;
-      if (gl && gl.compileAsync && G.camera && G.scene) { try { await Promise.all([compileForWorld(gl, l.group, G.camera, G.scene), compileShadowDepth(gl, l.group, G.camera, G.scene)]); } catch { /* not fatal */ } }
+      if (gl && gl.compileAsync && G.camera && G.scene) { try { await Promise.all([compileForWorld(gl, l.group, G.camera, G.scene), compileShadowDepth(gl, l.group, shadowCams(G), G.scene)]); } catch { /* not fatal */ } }
       st('textures');
       try { await uploadTextures(gl, l.group); } catch { /* not fatal */ }
       l.warming = false;

@@ -86,20 +86,29 @@ function depthProxies(gl, root) {
   });
   return out;
 }
-/** link the shadow depth programs of the casters under `object` that are not linked yet (see above); resolves when linked */
+// Light state: the depth program key still carries the light counts, and the shadow pass runs inside render() before that
+// render's setupLights, so it keys with the light state left by the previous render of the same scene: in play that is the
+// viewmodel pass (its camera sees the viewmodel key light and the flash lights only: 2 directional, 6 point), not the world
+// camera's (1 directional, 14 point). So the proxies are compiled once per camera given: pass the world and viewmodel cameras.
+/** link the shadow depth programs of the casters under `object` that are not linked yet (see above); resolves when linked.
+ *  `camera` may be an array (one light state per camera, e.g. [G.camera, G.render.viewCamera]); falsy entries are skipped. */
 export function compileShadowDepth(gl, object, camera, scene) {
   if (!gl || !gl.shadowMap || !gl.shadowMap.enabled || typeof gl.compileAsync !== 'function' || param('warmshadow') === '0') return Promise.resolve(0);
+  const cams = (Array.isArray(camera) ? camera : [camera]).filter((c, i, a) => c && a.indexOf(c) === i);
+  if (!cams.length) return Promise.resolve(0);
   const ps = depthProxies(gl, object);
   if (!ps.length) return Promise.resolve(0);
   if (!depthRT) depthRT = new WebGLRenderTarget(4, 4);
-  const prev = gl.getRenderTarget();
+  const prev = gl.getRenderTarget(), group = { traverse: (fn) => ps.forEach(fn), traverseVisible() {} };
   try {
     gl.setRenderTarget(depthRT);
-    return gl.compileAsync({ traverse: (fn) => ps.forEach(fn), traverseVisible() {} }, camera, scene).then(() => ps.length);
+    return Promise.all(cams.map((c) => gl.compileAsync(group, c, scene))).then(() => ps.length);
   } finally {
     gl.setRenderTarget(prev);
   }
 }
+/** the cameras whose light states the shadow pass can key with (see compileShadowDepth) */
+export const shadowCams = (G) => [G.camera, G.render && G.render.viewCamera];
 
 export function installPrewarm(G, root, stats = {}) {
   const R = G.render, gl = G.renderer;
@@ -251,7 +260,7 @@ export function installPrewarm(G, root, stats = {}) {
     if (cam && G.scene && typeof gl.compileAsync === 'function' && param('warmc') !== '0') {
       try { pc = compileForWorld(gl, G.scene, cam); } catch (e) { console.warn('[hifi] prewarm compile', e); }
       // shadow depth variants (compileShadowDepth): linked in parallel with the rest
-      try { const pd = compileShadowDepth(gl, G.scene, cam, G.scene).then((n) => { stats.depthVariants = n; }); pc = pc ? Promise.all([pc, pd]) : pd; } catch (e) { console.warn('[hifi] prewarm shadow depth', e); }
+      try { const pd = compileShadowDepth(gl, G.scene, [cam, G.render && G.render.viewCamera], G.scene).then((n) => { stats.depthVariants = n; }); pc = pc ? Promise.all([pc, pd]) : pd; } catch (e) { console.warn('[hifi] prewarm shadow depth', e); }
     }
     stats.compileStartMs = Math.round(performance.now() - t0);
     // three reads each program's active uniforms/attributes (getProgramParameter + getActiveUniform, synchronous GPU-process

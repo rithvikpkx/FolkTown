@@ -816,5 +816,6 @@ export async function build(G, zone) {
   noGrass.push(ringW);
   const navOpen = [...dk.navOpen, [...W(DC[0], 85.5), ...W(DC[0], 90.6), 1.6]]; // through the Deco door
   const interior = { anchor: W(DC[0], 50), radius: 120, show: 10, see: 60, entrances: [[...W(DC[0], 88.5), ENT.y + 1.5]], build: ibuild };
-  return { id: ID, group, solids, boxes: dk.boxes, interiorBoxes, lights: dk.lights, navOpen, interior, covers, clear, noGrass, replaces: [OSM], footprints: [ringW], floor, view, stats };
+  // interiorFog 0.3 (hifi/hotspots.js): the default 7x dusty-interior air greyed the 58 m house; a little haze stays for depth
+  return { id: ID, group, solids, interiorFog: 0.3, boxes: dk.boxes, interiorBoxes, lights: dk.lights, navOpen, interior, covers, clear, noGrass, replaces: [OSM], footprints: [ringW], floor, view, stats };
 }

@@ -8,12 +8,15 @@
 //     an Art Deco lantern; the back of the drum is the flat face of the stage-house box.
 //   Partition (z 55.9..56.4): three 2.4 x 2.6 m doors from the crossover into the back of the house.
 //   House (58 x 44 m): carpeted rear promenade (0.76) over a gently raked orchestra (28 rows, 0.024 m risers, four
-//     aisles), dark walls with cream fluted pilasters on a walnut wainscot, red EXIT signs, a dark ceiling with transverse
-//     beams and round downlights, a deep balcony (unreachable: no stair is modelled) over the back third.
+//     aisles), near-black walls with cream fluted pilasters on a walnut wainscot, red EXIT signs, a dark ceiling with
+//     transverse beams and blue lenses, a blue cove; seats in two tones on alternate rows with dark back shells and amber
+//     aisle step lights; a deep balcony (reached by a stair up the west side aisle) over the back third, its fascia bowed 1.8 m
+//     towards the stage. Lighting: dim cool house, a blue wash on the proscenium, a warm-pink stage.
 //   Stage (deck 1.2): proscenium 30 x 12.3 m with a gilt frame, red velour legs and valance, a band set-up (chairs + stands
 //     on arcs, podium), black stage house; stairs from the orchestra at both ends of the apron.
 // References: reference/alt/elliott/interior/elliott-concert-interior.jpg (house, balcony, ceiling), the team notes
 // docs/alt/academic-core/elliott.md (interior section). Colliders come from a dry pass of the same plan (elliott.js).
+import { AdditiveBlending, DoubleSide, MeshBasicMaterial } from 'three';
 import { std, fillPoly } from './common.js';
 import { T, cv, ctex, hasDOM } from './g3-southwest-kit.js';
 
@@ -55,6 +58,15 @@ function exitTexture() {
   return ctex(c);
 }
 
+function beamTexture() { // stage-light beam: bright at the lamp (canvas top = v 1), fading to nothing, soft edges
+  const c = cv(32, 128), g = c.getContext('2d');
+  const v = g.createLinearGradient(0, 0, 0, 128); v.addColorStop(0, '#ffffff'); v.addColorStop(0.25, '#9a9a9a'); v.addColorStop(1, '#000000');
+  g.fillStyle = v; g.fillRect(0, 0, 32, 128);
+  const h = g.createLinearGradient(0, 0, 32, 0); h.addColorStop(0, 'rgba(0,0,0,1)'); h.addColorStop(0.3, 'rgba(0,0,0,0)'); h.addColorStop(0.7, 'rgba(0,0,0,0)'); h.addColorStop(1, 'rgba(0,0,0,1)');
+  g.fillStyle = h; g.fillRect(0, 0, 32, 128);
+  return ctex(c);
+}
+
 /** interior materials (lazy pass only: textures load on first approach) */
 export function elliottInteriorMats() {
   const m = (color, roughness = 0.85, o = {}) => { const s = std({ color, roughness, ...o }); s.userData.interior = true; s.userData.lampLit = true; return s; };
@@ -63,15 +75,23 @@ export function elliottInteriorMats() {
   const exitT = hasDOM ? exitTexture() : null;
   const exit = m(exitT ? 0xffffff : 0x3a0806, 0.6, exitT ? { emissive: 0xffffff, emissiveIntensity: 1.4, emissiveMap: exitT } : { emissive: 0xff2010, emissiveIntensity: 0.6 });
   if (exitT) { exit.map = exitT; exitT.repeat.set(1 / 0.6, 1 / 0.25); }
+  const DIM = { envMapIntensity: 0.35 };
+  const beamT = hasDOM ? beamTexture() : null;
+  const beam = new MeshBasicMaterial({ color: 0x2c4cff, map: beamT, transparent: true, opacity: 0.55, blending: AdditiveBlending, depthWrite: false, side: DoubleSide, fog: false });
+  // (not flagged userData.interior: hifi/index.js would give it the interior env probe, and on a MeshBasicMaterial the
+  // envMap multiplies the colour to black)
   return {
     terrazzo: mapped(m(0xf4eee2, 0.4), T('hifi/elliott/terrazzo.jpg'), 0.25),
     planks: mapped(m(0xb8a690, 0.6), T('hifi/elliott/stage-planks.jpg'), 0.35),
     velour: mapped(m(0xd8d0d0, 0.95), T('hifi/elliott/velour.jpg'), 0.5),
-    plaster: m(0xeadfc8, 0.92), dome: m(0xe0d0ae, 0.9), panel: m(0x352b26, 0.88), wood: m(0x5a3a26, 0.55),
+    plaster: m(0xeadfc8, 0.92), dome: m(0xe0d0ae, 0.9), panel: m(0x2b1a13, 0.8, DIM), wood: m(0x5a3a26, 0.55),
     flute: mapped(m(hasDOM ? 0xffffff : 0xe2d6bc, 0.85), hasDOM ? fluteTexture() : null, 1.25, 0.5),
-    black: m(0x0d0d0e, 0.95), prosc: m(0x2a221e, 0.85), brass: m(0xb88f4c, 0.35, { metalness: 0.7 }), gilt: m(0xcfa95e, 0.45, { metalness: 0.45 }),
-    carpet: m(0x4a2321, 0.97), seat: m(0x84242a, 0.9), frame: m(0x221f1f, 0.7), riser: m(0x3e2824, 0.9), ceil: m(0x2f2924, 0.9), beam: m(0x5e5044, 0.85),
-    light: emi(0xffe2b8, 2.2), cove: emi(0xffc47a, 1.6), oculus: emi(0xffdcaa, 1.5), exit,
+    black: m(0x0d0d0e, 0.95), prosc: m(0x2a1812, 0.75, { envMapIntensity: 0.25 }), brass: m(0xb88f4c, 0.35, { metalness: 0.7 }), gilt: m(0xcfa95e, 0.45, { metalness: 0.45 }),
+    // polish (6 Dec): the house reads dark like the ref (concert photo): near-black walls/ceiling/beams, two seat tones on
+    // alternate rows, dark seat-back shells, cool blue house cove + ceiling lenses, amber aisle step lights (the warm cove)
+    // (the house's dark surfaces take a fraction of the interior env probe: the lit foyer/stage in the probe greyed them)
+    carpet: m(0x3c1c1b, 0.97, DIM), seat: m(0x7c2228, 0.9, DIM), seatB: m(0x56161b, 0.9, DIM), shell: m(0x1e0b0d, 0.9, DIM), frame: m(0x120708, 0.95, DIM), riser: m(0x261a19, 0.9, DIM), ceil: m(0x141316, 0.92), beam: m(0x24201e, 0.88),
+    light: emi(0xffe2b8, 2.2), cove: emi(0xffc47a, 1.6), coveH: emi(0x6a8cff, 0.9), blueLT: emi(0x6f9bff, 2.6), oculus: emi(0xffdcaa, 1.5), exit, beamB: beam,
     inlay: m(0xc09450, 0.35, { metalness: 0.7, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 }),
   };
 }
@@ -234,8 +254,37 @@ export function elliottPlan(K, dry = false) {
   const H0 = EI.HALL0, HC = EI.HCEIL;
   K.slab({ x0: 0.5, z0: EI.SEAT_Z1, x1: 58.1, z1: 55.9 }, F, { thick: 0.02, mat: 'carpet' }); // rear promenade
   K.slab({ x0: 0.5, z0: 12.3, x1: 58.1, z1: 21 }, H0, { thick: 0.02, mat: 'carpet' }); // orchestra front (pit rail line)
-  if (!dry) K.seatRows({ x0: EI.SEAT_X0, z0: EI.SEAT_Z0, x1: EI.SEAT_X1, z1: EI.SEAT_Z1 }, { dir: '+z', y0: H0, rise: 0.024, tread: 0.95, rows: 28, pitch: 0.55, aisles: EI.AISLES, aisle: 1.4, lite: true, dividers: 4, mat: 'carpet', riserMat: 'riser', seatMat: 'seat', frameMat: 'frame' });
-  else { // the same tiers, colliders only (seatRows' tier + aisle half-step colliders: walkable 2.4 cm steps)
+  /**
+   * Row definition over a lite seatRows block (geometry only, no colliders; mirrors seatRows' run/seat layout): a dark
+   * shell behind every run's backs (the rear view reads as rows, not one red field), the alternate rows' seat tops in the
+   * second tone, and an amber step light at both ends of every run (the aisle edges).
+   */
+  const rowDefs = (A, o) => {
+    const span = A.x1 - A.x0, aw = o.aisle, pitch = o.pitch, hw = (pitch - 0.06) / 2, SB = B('seatB'), SH = B('shell'), SL = B('cove');
+    const ais = o.aisles.map((c) => [c - aw / 2, c + aw / 2]).sort((a, b) => a[0] - b[0]);
+    const runs = []; let at = 0;
+    for (const [a0, a1] of ais) { if (a0 - at > pitch) runs.push([at, a0]); at = Math.max(at, a1); }
+    if (span - at > pitch) runs.push([at, span]);
+    for (let i = 0; i < o.rows; i++) {
+      const top = o.y0 + i * o.rise, zs = A.z0 + i * o.tread + o.tread * 0.55;
+      for (const [s0, s1] of runs) {
+        const n = Math.floor((s1 - s0) / pitch), xa = A.x0 + s0 + (s1 - s0 - n * pitch) / 2, xb = xa + n * pitch;
+        Vq(B('frame'), [xa, zs + 0.283], [xb, zs + 0.283], top + 0.46, top + 1.1, [0, 1]); // dark gaps between the shells
+        for (let k = 0; k < n; k++) {
+          const x = xa + (k + 0.5) * pitch, sw = hw - 0.02;
+          Vq(SH, [x - sw, zs + 0.29], [x + sw, zs + 0.29], top + 0.46, top + 1.1, [0, 1]);
+          Hq(SH, [x - sw, zs + 0.29], [x + sw, zs + 0.29], [x + sw, zs + 0.2], [x - sw, zs + 0.2], top + 1.1, 1);
+          if (i % 2) Hq(SB, [x - hw, zs - 0.25], [x + hw, zs - 0.25], [x + hw, zs + 0.21], [x - hw, zs + 0.21], top + 0.484, 1);
+        }
+        for (const x of [xa - 0.04, xb + 0.04]) K.box(SL, x, top + 0.14, zs + 0.05, 0.03, 0.05, 0.12);
+      }
+    }
+  };
+  const ORCH = { dir: '+z', y0: H0, rise: 0.024, tread: 0.95, rows: 28, pitch: 0.55, aisles: EI.AISLES, aisle: 1.4 };
+  if (!dry) {
+    K.seatRows({ x0: EI.SEAT_X0, z0: EI.SEAT_Z0, x1: EI.SEAT_X1, z1: EI.SEAT_Z1 }, { ...ORCH, lite: true, dividers: 4, mat: 'carpet', riserMat: 'riser', seatMat: 'seat', frameMat: 'frame' });
+    rowDefs({ x0: EI.SEAT_X0, z0: EI.SEAT_Z0, x1: EI.SEAT_X1 }, ORCH);
+  } else { // the same tiers, colliders only (seatRows' tier + aisle half-step colliders: walkable 2.4 cm steps)
     K.seatRows({ x0: EI.SEAT_X0, z0: EI.SEAT_Z0, x1: EI.SEAT_X1, z1: EI.SEAT_Z1 }, { dir: '+z', y0: H0, rise: 0.024, tread: 0.95, rows: 28, pitch: 0.55, aisles: EI.AISLES, aisle: 1.4, lite: true, dividers: 4 });
   }
   // side walls: dark panel, walnut wainscot (collider), cream fluted pilasters with gilt capitals, exit doors
@@ -251,6 +300,7 @@ export function elliottPlan(K, dry = false) {
       bx(GL, Math.min(xw, xw + s * 0.45), 15.6, z - 0.5, Math.max(xw, xw + s * 0.45), 16.0, z + 0.5);
     }
     for (const z of [20, 32, 44]) {
+      if (s > 0 && z === 32) continue; // the balcony stair runs up the west side aisle past this bay
       const y0 = H0 + Math.max(0, Math.floor((z - EI.SEAT_Z0) / 0.95)) * 0.024, xf = xi + s * 0.02;
       bx(B('prosc'), Math.min(xi, xf), y0, z - 0.9, Math.max(xi, xf), y0 + 2.4, z + 0.9);
       bx(GL, Math.min(xi, xf + s * 0.02), y0 + 2.4, z - 1.0, Math.max(xi, xf + s * 0.02), y0 + 2.5, z + 1.0);
@@ -258,21 +308,54 @@ export function elliottPlan(K, dry = false) {
       bx(BR, Math.min(xf, xf + s * 0.06), y0 + 1.0, z - 0.75, Math.max(xf, xf + s * 0.06), y0 + 1.06, z + 0.75);
       K.box(B('exit'), xf + s * 0.05, y0 + 2.8, z, 0.6, 0.25, 0.08, s > 0 ? Math.PI / 2 : -Math.PI / 2);
     }
-    K.fixtureStrip([xw + s * 0.6, 12.3], [xw + s * 0.6, 55.9], HC - 0.1, { w: 0.3, mat: 'cove', housing: false });
+    K.fixtureStrip([xw + s * 0.6, 12.3], [xw + s * 0.6, 55.9], HC - 0.1, { w: 0.3, mat: 'coveH', housing: false });
   }
-  // ceiling: dark, transverse beams, round downlights
+  // ceiling: near-black, transverse beams, round blue lenses (the ref's blue ceiling spots)
   Hq(B('ceil'), [0.5, 12.3], [58.1, 12.3], [58.1, 55.9], [0.5, 55.9], HC, -1);
   for (const z of [16, 24, 32, 40, 48]) bx(B('beam'), 0.5, 15.6, z - 0.3, 58.1, HC, z + 0.3);
-  if (!dry) for (let k = 0; k < 8; k++) for (const z of [20, 28, 36, 44, 52]) disc(LT, 4.3 + 7 * k, z, HC - 0.02, 0.25, 8);
+  if (!dry) for (let k = 0; k < 8; k++) for (const z of [20, 28, 36, 44, 52]) disc(B('blueLT'), 4.3 + 7 * k, z, HC - 0.02, 0.32, 10);
 
-  // ======================= balcony (seen, not reachable) =======================
-  K.slab({ x0: 0.5, z0: 38.5, x1: 58.1, z1: 55.9 }, EI.BALC, { thick: 0.5, mat: 'carpet', soffit: 'plaster', edge: 'frame' });
+  // ======================= balcony (reached by the west side-aisle stair) =======================
+  K.slab({ x0: 0.5, z0: 38.5, x1: 58.1, z1: 55.9 }, EI.BALC, { thick: 0.5, mat: 'carpet', soffit: 'ceil', edge: 'frame' });
   const BAL = { x0: EI.SEAT_X0, z0: 39.3, x1: EI.SEAT_X1, z1: 55.9 };
-  if (!dry) K.seatRows(BAL, { dir: '+z', y0: EI.BALC, rise: 0.35, tread: 0.92, rows: 18, pitch: 0.55, aisles: EI.AISLES, aisle: 1.4, lite: true, dividers: 4, mat: 'carpet', riserMat: 'riser', seatMat: 'seat', frameMat: 'frame' });
-  else for (let g = 0; g < 6; g++) K.collide(rect(BAL.x0, BAL.z0 + 3 * g * 0.92, BAL.x1, Math.min(BAL.z1, BAL.z0 + (3 * g + 3) * 0.92)), EI.BALC, EI.BALC + (3 * g + 1) * 0.35, { noNav: true, noProxy: true });
-  bx(PL, 0.5, 5.5, 38.3, 58.1, 7.3, 38.5);
-  K.collide(rect(0.5, 38.3, 58.1, 38.5), 5.5, 7.3, { noNav: true, noProxy: true });
-  bx(BR, 0.5, 7.3, 38.28, 58.1, 7.36, 38.52); bx(GL, 0.5, 6.88, 38.27, 58.1, 6.94, 38.3); bx(GL, 0.5, 5.52, 38.27, 58.1, 5.56, 38.3);
+  const BALO = { dir: '+z', y0: EI.BALC, rise: 0.35, tread: 0.92, rows: 18, pitch: 0.55, aisles: EI.AISLES, aisle: 1.4 };
+  if (!dry) { K.seatRows(BAL, { ...BALO, lite: true, dividers: 4, mat: 'carpet', riserMat: 'riser', seatMat: 'seat', frameMat: 'frame' }); rowDefs(BAL, BALO); }
+  else { // seatRows' tiers + aisle half steps (walkable 0.175 m steps), all noNav / noProxy: the promenade runs underneath
+    const o = { noNav: true, noProxy: true };
+    for (let i = 1; i < BALO.rows; i++) K.collide(rect(BAL.x0, BAL.z0 + i * BALO.tread, BAL.x1, BAL.z0 + (i + 1) * BALO.tread), EI.BALC, EI.BALC + i * BALO.rise, o);
+    for (let i = 0; i + 1 < BALO.rows; i++) for (const c of BALO.aisles) {
+      const d1 = BAL.z0 + (i + 1) * BALO.tread;
+      K.collide(rect(BAL.x0 + Math.max(0, c - BALO.aisle / 2), d1 - BALO.tread / 2, Math.min(BAL.x1, BAL.x0 + c + BALO.aisle / 2), d1), EI.BALC, EI.BALC + (i + 0.5) * BALO.rise, o);
+    }
+  }
+  { // balcony stair: one straight flight up the west side aisle (x 0.95..2.15) from the orchestra (row 9, z 29.2) to a
+    // landing on the balcony front (z 38.2) at the foot of the balcony's own side aisle; open side guarded (collider per 3 steps)
+    const y0 = EI.HALL0 + 9 * 0.024, ST = K.stairs({ x: 1.55, z: 29.2, dir: 0, width: 1.2, y0, rise: EI.BALC - y0, tread: 0.3, mat: 'carpet', riserMat: 'riser', stringerMat: 'prosc', railMat: 'brass' });
+    for (let i = 0; i < ST.steps; i += 3) { const j = Math.min(ST.steps, i + 3); K.collide(rect(2.1, 29.2 + i * 0.3, 2.2, 29.2 + j * 0.3), y0, y0 + j * ST.stepH + 0.95, { noNav: true, noProxy: true, surface: 'metal' }); }
+    const zt = 29.2 + ST.length; // 38.2
+    if (!dry) { const CA = B('carpet'); Hq(CA, [0.5, zt], [2.3, zt], [2.3, 38.5], [0.5, 38.5], EI.BALC, 1); Hq(B('ceil'), [0.5, zt], [2.3, zt], [2.3, 38.5], [0.5, 38.5], EI.BALC - 0.5, -1); Vq(B('frame'), [0.5, zt], [0.95, zt], EI.BALC - 0.5, EI.BALC, [0, -1]); }
+    K.collide(rect(0.5, zt, 2.3, 38.5), EI.BALC - 0.5, EI.BALC, { noNav: true, noProxy: true });
+    if (!dry) for (const z of [31, 34, 37]) K.box(B('cove'), 0.94, y0 + ((z - 29.2) / 0.3) * ST.stepH + 0.3, z, 0.03, 0.05, 0.12); // wall step lights
+  }
+  { // fascia bowed towards the stage (ref): front face z = 38.3 - 1.8 (1 - u^2), 0.2 thick, 5.5..7.3, in 16 chords; the
+    // slab infill between the bow and the straight slab edge (z 38.5); brass cap, two gilt lines; a collider per chord
+    const FZ = (x) => 38.3 - 1.8 * (1 - ((x - 29.3) / 28.8) ** 2), N = 16, PR = B('prosc'), CE = B('ceil'), CA = B('carpet');
+    for (let i = 0; i < N; i++) {
+      const xa = i ? 0.5 + (57.6 * i) / N : 2.3, xb = 0.5 + (57.6 * (i + 1)) / N, p = [xa, FZ(xa)], q = [xb, FZ(xb)]; // (x < 2.3: the stair landing)
+      const L = Math.hypot(q[0] - p[0], q[1] - p[1]), n = [(q[1] - p[1]) / L, -(q[0] - p[0]) / L]; // towards the stage
+      const pb = off(p, n, -0.2), qb = off(q, n, -0.2);
+      Vq(PR, p, q, 5.5, 7.3, n);
+      Vq(PR, pb, qb, EI.BALC, 7.3, [-n[0], -n[1]]);
+      Hq(PR, p, q, qb, pb, 5.5, -1);
+      Hq(BR, off(p, n, 0.03), off(q, n, 0.03), off(qb, n, -0.03), off(pb, n, -0.03), 7.36, 1);
+      Vq(BR, off(p, n, 0.03), off(q, n, 0.03), 7.3, 7.36, n);
+      for (const [y0, y1] of [[6.88, 6.94], [5.52, 5.56]]) Vq(GL, off(p, n, 0.015), off(q, n, 0.015), y0, y1, n);
+      Hq(CA, pb, qb, [xb, 38.5], [xa, 38.5], EI.BALC, 1);
+      Hq(CE, pb, qb, [xb, 38.5], [xa, 38.5], EI.BALC - 0.5, -1);
+      K.collide([p, q, qb, pb], 5.5, 7.3, { noNav: true, noProxy: true });
+      if (38.5 - Math.max(pb[1], qb[1]) > 0.02) K.collide([pb, qb, [xb, 38.5], [xa, 38.5]], EI.BALC - 0.5, EI.BALC, { noNav: true, noProxy: true });
+    }
+  }
   if (!dry) for (let k = 0; k < 8; k++) for (const z of [41, 45, 49, 53]) disc(LT, 4.3 + 7 * k, z, EI.BALC - 0.51, 0.18, 8);
 
   // ======================= stage =======================
@@ -310,20 +393,38 @@ export function elliottPlan(K, dry = false) {
     K.box(FR, cxB, SY + 1.25, czB + 0.45, 0.5, 0.3, 0.03, 0);
     K.lightPool(cxB, 6, 7.5, { y: SY + 0.012, color: 0xffe6c8, intensity: 0.3, sx: 1.6, sz: 0.9 });
     K.lightPool(cxB, 13.2, 4, { y: SY + 0.012, color: 0xffe6c8, intensity: 0.18, sx: 3.2, sz: 0.5 });
-    for (const x of [10, 22, 36.2, 48.2]) K.lightPool(x, 51.2, 3.2, { y: F + 0.012, color: 0xffdcb0, intensity: 0.22 });
+    for (const x of [10, 22, 36.2, 48.2]) K.lightPool(x, 51.2, 3.2, { y: F + 0.012, color: 0xffdcb0, intensity: 0.18 });
+    // blue wash spill on the apron and the pit floor, a magenta-warm pool centre stage (ref)
+    K.lightPool(cxB, 13.4, 5, { y: SY + 0.014, color: 0x4a6cff, intensity: 0.3, sx: 2.6, sz: 0.45 });
+    K.lightPool(cxB, 17.5, 7, { y: H0 + 0.012, color: 0x3a5cff, intensity: 0.22, sx: 3.2, sz: 0.5 });
+    K.lightPool(cxB, 8.5, 4, { y: SY + 0.014, color: 0xff6ab0, intensity: 0.18, sx: 2.0, sz: 0.9 });
+    // stage-light beams (the ref's blue moving heads): additive tapered crossed quads from the proscenium truss line
+    // into the house air and down onto the stage; no fog needed
+    const BM = B('beamB');
+    const ray = (t, e, w0, w1) => {
+      const d = sub(e, t), L = Math.hypot(...d), u = d.map((q) => q / L);
+      for (const sd of [[0, 1, 0], [1, 0, 0]]) {
+        let s = crs(u, sd); const sl = Math.hypot(...s) || 1; s = s.map((q) => q / sl);
+        const a = [t[0] - s[0] * w0, t[1] - s[1] * w0, t[2] - s[2] * w0], b = [t[0] + s[0] * w0, t[1] + s[1] * w0, t[2] + s[2] * w0];
+        const c = [e[0] + s[0] * w1, e[1] + s[1] * w1, e[2] + s[2] * w1], dd = [e[0] - s[0] * w1, e[1] - s[1] * w1, e[2] - s[2] * w1];
+        BM.q(a, b, c, dd, 1, 1, [[0, 1], [1, 1], [1, 0], [0, 0]]);
+      }
+    };
+    for (const [tx, ex, ez] of [[17, 8, 26], [21, 18, 30], [25, 27, 24], [33.2, 31, 24], [37.2, 40, 30], [41.2, 50, 26]]) ray([tx, 13.2, 12.6], [ex, H0 + 1.5, ez], 0.15, 1.6);
+    for (const [tx, ex] of [[20, 24], [38.2, 34]]) ray([tx, 11.8, 4], [ex, SY + 0.3, 9], 0.12, 1.2);
   }
 
-  // ======================= lights (8, warm) + nav =======================
+  // ======================= lights (8: warm foyer, dim cool house, blue proscenium wash, warm-pink stage) + nav ==========
   if (dry) {
     const W = 0xffd6a4;
     K.light(DC[0], 10.5, 72, { intensity: 22, distance: 26, color: W });
     K.light(14, 4.6, 70, { intensity: 12, distance: 16, color: W });
     K.light(44.2, 4.6, 70, { intensity: 12, distance: 16, color: W });
     K.light(DC[0], 4.9, 59.4, { intensity: 12, distance: 18, color: W });
-    K.light(15, 13.5, 30, { intensity: 30, distance: 40, color: W });
-    K.light(43.2, 13.5, 30, { intensity: 30, distance: 40, color: W });
-    K.light(DC[0], 11, 6, { intensity: 30, distance: 30, color: 0xffe2c0 });
-    K.light(DC[0], 5, 50, { intensity: 14, distance: 22, color: W });
+    K.light(15, 13.5, 34, { intensity: 8, distance: 32, color: 0xb8c4ff });
+    K.light(43.2, 13.5, 34, { intensity: 8, distance: 32, color: 0xb8c4ff });
+    K.light(DC[0], 11, 6, { intensity: 34, distance: 30, color: 0xffc0b8 });
+    K.light(DC[0], 9.5, 21, { intensity: 90, distance: 26, color: 0x2f50ff }); // blue wash on the proscenium face
     K.navDisc(DC[0], 72, 6); K.navDisc(DC[0], 59.4, 3);
     const nw = (ax, az, bx2, bz, w) => { const a = K.toW(ax, az), b = K.toW(bx2, bz); K.navOpen.push([a[0], a[1], b[0], b[1], w]); };
     for (const c of EI.AISLES) nw(EI.SEAT_X0 + c, EI.SEAT_Z0, EI.SEAT_X0 + c, EI.SEAT_Z1 + 1, 1.4);

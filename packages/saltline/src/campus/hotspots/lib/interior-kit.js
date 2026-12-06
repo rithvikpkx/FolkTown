@@ -405,7 +405,7 @@ export function createInterior(o = {}) {
       return pl;
     },
 
-    /** structural column: round (r) or square (size), y0..y1; collider square of side 2r */
+    /** structural column: round (r) or square (size), y0..y1; collider square of side 2r (or 2 * c.cr) */
     column(x, z, c = {}) {
       const rr = c.r ?? 0.3, y0 = c.y0 ?? 0, y1 = c.y1 ?? 3.9, B = buf(c.mat ?? 'trim');
       if (c.square || c.size) { const s2 = c.size ?? rr * 2; box(B, x, (y0 + y1) / 2, z, s2, y1 - y0, s2); }
@@ -417,7 +417,7 @@ export function createInterior(o = {}) {
           qn(B, [p0[0], y0, p0[1]], [p1[0], y0, p1[1]], [p1[0], y1, p1[1]], [p0[0], y1, p0[1]], [Math.sin(am), 0, Math.cos(am)], [[a0 * rr, y0], [a1 * rr, y0], [a1 * rr, y1], [a0 * rr, y1]]);
         }
       }
-      const hs = c.size ? c.size / 2 : rr;
+      const hs = c.cr ?? (c.size ? c.size / 2 : rr); // c.cr: collider half-size when it must stay as it was (a slimmer re-draw)
       collide([[x - hs, z - hs], [x + hs, z - hs], [x + hs, z + hs], [x - hs, z + hs]], y0, y1, { surface: c.surface });
     },
 

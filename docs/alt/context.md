@@ -721,6 +721,86 @@ Gaps: no stairs, so the decks and the track can't be reached; cardio machines, s
 tables are kit boxes; the rock is a faceted shell with box holds, not sculpted relief;
 the gym is a glimpse box, not the real court hall; there are no people.
 
+## Interiors: Lambert Fieldhouse hall (`hotspots/lambert.js`, `hotspots/lib/lambert-interior.js`)
+
+The 1937 fieldhouse hall under its arched steel ribs, entered on foot from the west entrance
+tower. Cleared by the coordinator to edit the athletics module `lambert.js` (the athletics
+team is not active this phase); the edits there are kept to the hook, the door and the solids.
+
+* **Entrance.** The west tower face opens on a bronze storefront (z -571.17 to -559.93, head
+  3.0 m) with two door pairs swung open 90 degrees into the vestibule (clear openings 2.0 m by
+  2.3 m), clear glass and transoms, limestone jamb reveals and a limestone landing outside.
+* **Vestibule.** Cream terrazzo with a dark walk-off mat, grey wainscot under cream painted
+  block, a trophy case with gold trophies, the LAMBERT FIELDHOUSE name, three LED strips, and
+  a 4 m by 3 m opening (dark steel frame) into the hall through the west end wall.
+* **Hall** (90 m by 50 m). Dark charcoal sport floor in the infield, a 5-lane charcoal oval
+  with thin white lane lines and finish lines, the bright gold 8-lane sprint straight with
+  upside-down lane numbers, a big gold and black motion P (15 m by 9.4 m), the pole-vault and
+  high-jump pits (black pads with PURDUE lettering on their sides, PURDUE TRACK & FIELD, the P
+  square), uprights and bars, the long-jump sand pit and board, hurdle carts and PPP plyo boxes.
+* **Balconies.** North and south: black fascias with PURDUE RECORD banners and BOILER UP /
+  HAMMER DOWN, doors under them, an aisle and 5-row bleachers (4 sections each), rails, and a
+  walkable stair at the open end of each (north at x -200.2 to -195.4, south at x -116.4 to
+  -121.2; 0.3 m treads to the 3.25 m deck).
+* **Walls.** Pilasters under every rib; arched daylight windows along the south wall; small dark
+  windows and one big daylight window on the north; end walls of white block under dark brown
+  brick with a limestone ledge, six tall daylight windows each (the centre pair taller), Big Ten
+  pennants, the flag, a P banner, doors and scoreboards.
+* **Roof.** 14 arched steel ribs (haunch posts, top chords, diagonals), four purlin lattices per
+  slope, the dark grey fluted deck following the gable roof (off-white ribs read against it),
+  130 bright LED bars, the speaker cluster.
+
+Polish round (no collider change): infield darkened to charcoal, the gold straight and the P
+brighter and bigger, the roof deck dark grey with brighter LED bars, the pit pads black with
+PURDUE labels, and the lane lines thinner (3.6 cm, 4 cm on the gold straight) so they no
+longer read heavy at distance. Ref p01 shows tan pit tops; they are black at the
+coordinator's request (the `pad` material colour in `lambert-interior.js` reverts it).
+
+Daylight windows follow the time of day (dark at night). The hall air is set to `fog: 1.3`
+(the default dusty interior air veiled the far end wall of a 90 m hall). Interior meshes do
+not cast sun shadows. `see` is 80 m; the dark void quad in the storefront shows while the
+interior is hidden.
+
+`lambert.js` edits: (1) import and call `lambertInterior(Y0)`, flatten the terrain under the
+hall / vestibule pads (below the slab) and level the west apron (paved); (2) the west tower face
+segment of the ring is split around the storefront (stone walls either side, only the band above
+the head over it, the base course split); (3) the flat H3 cap is now only over the front block
+(z >= -539.75) plus a 0.35 m slit by the east gable, so the hall is hollow under the gable roof;
+(4) the west tower's door glass quad is replaced by the void quad (`update()` hides it while the
+interior shows); (5) the RAW ring solid and the hall rect solid are replaced by a shell: the
+north strip, west walls around the vestibule (2a/2b), the front block, the east wall with the
+east tower, the west gable top, a lintel over the opening, the vestibule ceiling, the east gable
+top, and the gable roof as 12 stepped bands per slope (top at the band's mid roof height, max
+0.36 m off the drawn roof), plus the interior's solids; (6) the module returns `boxes`,
+`interiorBoxes`, `lights`, `navOpen`, `interior`, `noGrass`.
+
+References: `reference/alt/lambert/ps-lambert-p00.jpg` (east end looking west) and
+`ps-lambert-p01.jpg` (SE balcony looking WNW), Purdue Athletics facility photos
+(needs-clearance); the Tichnor postcard for the exterior. Reference only. Every texture is
+drawn in code.
+
+Colliders: **changed** (Lambert squares). 33 interior solids plus 257 boxes (stairs,
+bleachers) and 33 shell solids. Capsule walk (r 0.32, h 1.8, step-up, fixes ON on
+map-refine d026f428 + this branch): outside → door pair 1 → vestibule → opening → hall, and
+the same through door pair 2, and back out; a lap around the track; up the north stair
+(world y 3.61 to 6.81), along the north aisle to x -170 and back down; the same on the south
+stair to x -150. The only stops are on purpose: the balcony fascia rail and the pole-vault
+pit.
+
+Numbers: interior 19 meshes, about 16k triangles, 5 lights (4 hall, 1 vestibule). Calls
+(shipped / no interior): inside 394; 20 m 508 / 488; 50 m 530 / 510; 100 m 506 / 506; 200 m
+545 / 545; 400 m 632 / 586 (the first sample of the run, before streaming settled). The
+approach has no frame over 50 ms and no new programs.
+
+Shots (`docs/alt/shots/context/`): `int-lambert-p00-vs-ref.jpg`, `int-lambert-p01-vs-ref.jpg`
+(ref left), `int-lambert-hall-daynight.jpg`, `int-lambert-walkin.jpg`,
+`int-lambert-vestibule.jpg`, `int-lambert-roof.jpg`, `int-lambert-entrance-daynight.jpg`,
+`int-lambert-entrance-oblique.jpg`, `int-lambert-air.jpg`.
+
+Gaps: the ribs stop on pilasters at 5.4 m rather than dropping to the floor behind the
+bleachers; the speckled floor is coarser than the real one; no people, no hanging nets or
+pole-vault standards detail; the east and south tower doors stay closed.
+
 ## Look rounds
 
 * Round 1: grey boxes replaced; palette too uniform. Round 2: NE houses read well, hip

@@ -99,7 +99,8 @@ export function createPumpDriver(scene) {
     }
   };
   return {
-    add(pumps) { for (const p of pumps) { if (p.userData.__pumpDriven) continue; p.userData.__pumpDriven = true; list.push({ p, mask: p.layers.mask }); p.layers.mask = 0; } },
+    // __pumpMask: the mask the pump would be drawn with, for render.js's view-pass scan (a pump on the view layer keeps that pass)
+    add(pumps) { for (const p of pumps) { if (p.userData.__pumpDriven) continue; p.userData.__pumpDriven = true; p.userData.__pumpMask = p.layers.mask; list.push({ p, mask: p.layers.mask }); p.layers.mask = 0; } },
     get count() { return list.length; },
   };
 }

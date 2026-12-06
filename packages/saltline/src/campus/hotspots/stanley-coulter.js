@@ -514,15 +514,18 @@ export async function build(G = {}, zone) {
   const DK = createInterior({ baseY: SCI.FL, dry: true, name: ID + '-interior' });
   scPlan(DK, true);
   const dk = DK.finish();
+  // lazy materials: the loader reads them ahead of the build (interior.warm, ~4 ms a frame), so the canvas textures are not
+  // all drawn in the build frame (the approach's two >50 ms frames)
+  const IM = scInteriorMats();
   const ibuild = () => {
-    const IK = createInterior({ baseY: SCI.FL, meshOnly: true, materials: scInteriorMats(), name: ID + '-interior' });
+    const IK = createInterior({ baseY: SCI.FL, meshOnly: true, materials: IM, name: ID + '-interior' });
     scPlan(IK, false);
     const { tris } = IK.finish();
     IK.group.userData.tris = tris;
     IK.group.traverse((o) => { if (o.isMesh) o.castShadow = false; });
     return { group: IK.group };
   };
-  const interior = { anchor: [-36, 100], radius: 120, show: 15, see: 90, entrances: [[PC, 108.3, SCI.FL + 1.5]], build: ibuild };
+  const interior = { anchor: [-36, 100], radius: 120, show: 15, see: 90, entrances: [[PC, 108.3, SCI.FL + 1.5]], warm: IM, build: ibuild };
   return {
     id: ID,
     replaces: [],

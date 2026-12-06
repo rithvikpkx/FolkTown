@@ -226,6 +226,7 @@ function atlasTexture() {
   return ctex(c);
 }
 
+const lazyMats = (defs) => { const o = {}, c = {}; for (const k of Object.keys(defs)) Object.defineProperty(o, k, { enumerable: true, get: () => (c[k] ??= defs[k]()) }); return o; };
 /** interior materials (lazy pass only: textures load on first approach) */
 export function scInteriorMats() {
   const m = (color, roughness = 0.85, o = {}) => { const s = std({ color, roughness, ...o }); s.userData.interior = true; s.userData.lampLit = true; return s; };
@@ -237,29 +238,31 @@ export function scInteriorMats() {
     if (t) { s.map = t; t.repeat.set(rx, ry); }
     return s;
   };
-  const oakT = T('hifi/univ/oak.jpg');
-  return {
-    terrazzo: mapped(m(0xf2ece0, 0.35), T('hifi/elliott/terrazzo.jpg'), 0.25),
-    terrB: m(0x4a4038, 0.35, { polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 }),
-    vinyl: canvas(vctTexture, 0xd9d3c6, 0.4, 0, 1 / 0.6, 1 / 0.6),
-    atlas: canvas(atlasTexture, 0xd8d0c0, 0.7),
-    aoS: (() => { const s = m(0xffffff, 1, { transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -4, polygonOffsetUnits: -4 }); const t = hasDOM ? aoTexture() : null; if (t) s.map = t; else s.opacity = 0.2; return s; })(),
-    wall: m(0xe9e3d6, 0.9), lceil: m(0xf5f1e7, 0.92, { emissive: 0xfff0dc, emissiveIntensity: 0.1 }), lwall: m(0xe9e3d6, 0.9, { emissive: 0xfff0dc, emissiveIntensity: 0.07 }), trim: m(0xddd5c5, 0.65),
-    wains: mapped(m(0x9a6a46, 0.55), oakT, 1 / 1.2), wood: mapped(m(0xd2a47c, 0.55), oakT, 1 / 1.2),
-    slat: canvas(slatTexture, 0x9a6e46, 0.6, 0, 1 / 0.6, 1),
-    carpet: canvas(carpetTexture, 0x4a5466, 0.97, 0, 1 / 1.2, 1 / 1.2),
-    riser: m(0x353b47, 0.9), seat: m(0x34405a, 0.9), frame: m(0x232428, 0.6), desk: m(0xdccfb6, 0.45),
-    ceiling: m(0xf8f2e6, 0.95, { emissive: 0xffeed6, emissiveIntensity: 0.1 }), grid: m(0xebe5d9, 0.6),
-    light: emi(0xfff4e2, 1.65), shade: emi(0xffe2b4, 1.4),
-    steel: m(0xa8acb0, 0.4, { metalness: 0.6 }), dark: m(0x26272a, 0.6), panel: m(0x5a6472, 0.95), jar: m(0xbccb9c, 0.2, { metalness: 0.1 }),
-    blinds: canvas(blindsTexture, 0xdcd6c8, 0.7, 0.85, 1 / 2.0, 1 / 2.4),
-    board: canvas(boardTexture, 0x26352e, 0.9),
-    screen: canvas(screenTexture, 0x303a46, 0.5, 1.1),
-    plaque: canvas(plaqueTexture, 0x6e522c, 0.4, 0, 1, 1, { metalness: 0.55 }),
-    cork: canvas(corkTexture, 0xb4875a, 0.95),
-    directory: canvas(directoryTexture, 0x1c1c1f, 0.8, 0.3),
-    exit: canvas(exitTexture, 0x3a0806, 0.6, 1.4),
-  };
+  let oak = null; const oakT = () => (oak ??= T('hifi/univ/oak.jpg'));
+  // lazy: each property builds its material (and canvas texture) on first read, so interior.warm can make them in slices
+  return lazyMats({
+    terrazzo: () => mapped(m(0xf2ece0, 0.35), T('hifi/elliott/terrazzo.jpg'), 0.25),
+    terrB: () => m(0x4a4038, 0.35, { polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 }),
+    vinyl: () => canvas(vctTexture, 0xd9d3c6, 0.4, 0, 1 / 0.6, 1 / 0.6),
+    atlas: () => canvas(atlasTexture, 0xd8d0c0, 0.7),
+    aoS: () => (() => { const s = m(0xffffff, 1, { transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -4, polygonOffsetUnits: -4 }); const t = hasDOM ? aoTexture() : null; if (t) s.map = t; else s.opacity = 0.2; return s; })(),
+    wall: () => m(0xe9e3d6, 0.9), lceil: () => m(0xf5f1e7, 0.92, { emissive: 0xfff0dc, emissiveIntensity: 0.1 }), lwall: () => m(0xe9e3d6, 0.9, { emissive: 0xfff0dc, emissiveIntensity: 0.07 }), trim: () => m(0xddd5c5, 0.65),
+    wains: () => mapped(m(0x9a6a46, 0.55), oakT(), 1 / 1.2), wood: () => mapped(m(0xd2a47c, 0.55), oakT(), 1 / 1.2),
+    slat: () => canvas(slatTexture, 0x9a6e46, 0.6, 0, 1 / 0.6, 1),
+    carpet: () => canvas(carpetTexture, 0x4a5466, 0.97, 0, 1 / 1.2, 1 / 1.2),
+    riser: () => m(0x353b47, 0.9), seat: () => m(0x34405a, 0.9), frame: () => m(0x232428, 0.6), desk: () => m(0xdccfb6, 0.45),
+    ceiling: () => m(0xf8f2e6, 0.95, { emissive: 0xffeed6, emissiveIntensity: 0.1 }), grid: () => m(0xebe5d9, 0.6),
+    light: () => emi(0xfff4e2, 1.65), shade: () => emi(0xffe2b4, 1.4),
+    steel: () => m(0xa8acb0, 0.4, { metalness: 0.6 }), dark: () => m(0x26272a, 0.6), panel: () => m(0x5a6472, 0.95), jar: () => m(0xbccb9c, 0.2, { metalness: 0.1 }),
+    blinds: () => canvas(blindsTexture, 0xdcd6c8, 0.7, 0.85, 1 / 2.0, 1 / 2.4),
+    board: () => canvas(boardTexture, 0x26352e, 0.9),
+    screen: () => canvas(screenTexture, 0x303a46, 0.5, 1.1),
+    plaque: () => canvas(plaqueTexture, 0x6e522c, 0.4, 0, 1, 1, { metalness: 0.55 }),
+    cork: () => canvas(corkTexture, 0xb4875a, 0.95),
+    directory: () => canvas(directoryTexture, 0x1c1c1f, 0.8, 0.3),
+    exit: () => canvas(exitTexture, 0x3a0806, 0.6, 1.4),
+  });
+
 }
 
 /**

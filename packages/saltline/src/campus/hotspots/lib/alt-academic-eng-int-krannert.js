@@ -117,14 +117,14 @@ function materials() {
     g.fillStyle = '#a7acb4'; g.fillRect(0, 0, w, h);
     for (let i = 0; i < 6000; i++) { g.fillStyle = R() < 0.5 ? 'rgba(70,78,94,0.14)' : 'rgba(225,228,234,0.18)'; g.fillRect(R() * w, R() * h, 1.5, 1.5); }
     g.lineCap = 'round';
-    for (let k = 0; k < 150; k++) {
-      const cx = R() * w, cy = R() * h, r0 = 6 + R() * 16, turns = 1.2 + R() * 1.3, a0 = R() * Math.PI * 2, dir = R() < 0.5 ? 1 : -1;
-      g.strokeStyle = R() < 0.7 ? 'rgba(62,70,88,0.55)' : 'rgba(92,100,118,0.45)'; g.lineWidth = 1.3 + R() * 1.2;
+    for (let k = 0; k < 320; k++) {
+      const cx = R() * w, cy = R() * h, r0 = 4 + R() * 9, turns = 1.2 + R() * 1.3, a0 = R() * Math.PI * 2, dir = R() < 0.5 ? 1 : -1;
+      g.strokeStyle = R() < 0.7 ? 'rgba(62,70,88,0.55)' : 'rgba(92,100,118,0.45)'; g.lineWidth = 1.1 + R() * 0.9;
       g.beginPath();
       for (let s = 0; s <= 40; s++) { const t = s / 40, a = a0 + dir * t * turns * Math.PI * 2, r = r0 * (1 - 0.75 * t); const x = cx + Math.cos(a) * r, y = cy + Math.sin(a) * r; if (s) g.lineTo(x, y); else g.moveTo(x, y); }
       // tail leaving the curl
       let x = cx + Math.cos(a0) * r0, y = cy + Math.sin(a0) * r0, a = a0 + dir * Math.PI / 2;
-      g.moveTo(x, y); for (let s = 0; s < 6; s++) { a += (R() - 0.5) * 0.8; x += Math.cos(a) * 8; y += Math.sin(a) * 8; g.lineTo(x, y); }
+      g.moveTo(x, y); for (let s = 0; s < 6; s++) { a += (R() - 0.5) * 0.8; x += Math.cos(a) * 5; y += Math.sin(a) * 5; g.lineTo(x, y); }
       g.stroke();
     }
   });

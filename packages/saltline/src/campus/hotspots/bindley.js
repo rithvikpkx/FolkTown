@@ -181,6 +181,7 @@ export async function build() {
   const solids = [PN, SL, BXW, BXE, LOBBY, VE, EW, SED, WW, LAB, LK, SB, SBC, VS, ...BAYS.map(([x0, x1]) => rect(x0, 455.5, x1, 456.2)), arc(DRUM[0], DRUM[1], DRUM[2], 0, Math.PI * 2, 8).slice(0, -1)];
   const trees = NOTREES ? [] : replantD(K, CLEAR, [...solids, APR, APW, APD, BRIDGE], { gap: 2.5, paths });
   const h = K.finish({ solids, centre: [-792, 502], trees, stats: {} });
+  h.treeBounds = 'real'; // world: canopies would stretch the loader flatten over the south slope (trec.js precedent)
   const vx = -745, vz = 430, tx = -790, tz = 480;
   return { ...h, view: { x: vx, z: vz, yaw: Math.atan2(-(tx - vx), -(tz - vz)) }, clear: [CLEAR], replaces: ['way/159752220'] };
 }

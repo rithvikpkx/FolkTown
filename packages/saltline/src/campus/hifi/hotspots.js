@@ -120,6 +120,7 @@ import { dropAhead } from './ahead.js';
 import { lampLitTree } from './night.js';
 import { nightGlassTree } from '../hotspots/lib/glass.js';
 import { createPumpDriver, findPumps, packFarGroups } from './far-pack.js';
+import { createFreezer } from './freeze.js';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 
 const modules = import.meta.glob('../hotspots/*.js');
@@ -685,6 +686,10 @@ export function installHotspots(G, root, hot, { physics = true, hide = HIDE, onL
   // frame-rate (?frlights=0 off): the tick skips the light pool's distance test for a module whose described lights are all
   // beyond its range (lightR below); same pool, same lights, same order
   const frLights = !bake && param('frlights') !== '0', _lw = new Vector3();
+  // frame-rate (?frfreeze=1, off by default for now): modules that do not move skip the renderer's per-frame matrix update;
+  // freeze.js says when a module counts as not moving and how that is checked. Never in the collision bake.
+  const freezer = createFreezer(G);
+  if (freezer) hot.freeze = freezer;
   const fp = hot.farPack = { modules: 0, meshesIn: 0, meshesOut: 0, pumps: 0, reverted: [], blocks: 0 };
   const packOne = (l) => {
     const pumps = findPumps(l.group);
@@ -728,6 +733,7 @@ export function installHotspots(G, root, hot, { physics = true, hide = HIDE, onL
     const hd0 = l.lod && l.lod.hide;
     l.hide = hd0 > 0 ? hd0 : hide;
     packOne(l);
+    if (freezer) freezer.add(l);
     // lightR: the farthest of the module's described lights from its centre, horizontally. A module without update() never
     // moves its lights after this (postProcess placed and lifted them), so when the camera is more than lightR + RANGE from
     // the centre, horizontally, every one of them is beyond RANGE and the pool would pass over it (triangle inequality)
@@ -941,6 +947,7 @@ export function installHotspots(G, root, hot, { physics = true, hide = HIDE, onL
         if (param('lamplight') !== '0') try { lampLitTree(l.group); } catch { /* not fatal */ }
       }
     }
+    if (freezer) freezer.tick(); // (after every update() above: the watchdog sees this frame's transforms)
   });
 }
 

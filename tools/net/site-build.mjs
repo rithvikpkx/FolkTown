@@ -32,6 +32,7 @@ import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { gunzipSync } from 'node:zlib';
+import { checkPacks } from '../terrain-pack.mjs';
 import { loadRegistry } from './test-server.mjs';
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), '../..');
@@ -119,6 +120,13 @@ function main() {
         : (url ?? 'not set')
     }`,
   );
+  // the page reads the terrain from its packs: a pack out of step with its PNG must never be served
+  const stale = checkPacks();
+  if (stale.length > 0) {
+    throw new Error(
+      `${stale.join('; ')}: run \`node tools/terrain-pack.mjs\` and commit what it writes`,
+    );
+  }
   if (!skipGame) {
     run('pnpm', ['--filter', '@folktown/saltline', 'build'], {
       ...(url ? { VITE_GAME_SERVER_URL: url } : {}),

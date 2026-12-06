@@ -10,8 +10,14 @@
 // All consumers call terrain.heightAt(x, z); a flat terrain returns 0 everywhere so the old flat
 // campus behaviour is unchanged.
 
+import { isGzipped, unpackH16 } from './terrain-pack.js'
+
 const flatParam = () => {
   try { return typeof location !== 'undefined' && new URLSearchParams(location.search).get('flat') === '1' } catch { return false }
+}
+// ?terrain=png reads the heights from the PNG even when terrain.json names a pack (for comparing the two)
+const pngParam = () => {
+  try { return typeof location !== 'undefined' && new URLSearchParams(location.search).get('terrain') === 'png' } catch { return false }
 }
 
 // Vertical exaggeration of the land form (owner decision 2 Dec 2026): 1.5 by default so the climbs to Mackey, Ross-Ade and
@@ -80,6 +86,15 @@ export function decodeRG16(rgba, meta, channels = 4) {
     const p = i * channels
     out[i] = meta.minY + ((rgba[p] << 8) | rgba[p + 1]) * span
   }
+  return out
+}
+
+/** 16-bit heights (as unpackH16 returns them) into the same Float32 heights `decodeRG16` gives for the PNG's pixels. */
+export function heightsFromU16(values, meta) {
+  const n = meta.nx * meta.nz
+  const out = new Float32Array(n)
+  const span = (meta.maxY - meta.minY) / 65535
+  for (let i = 0; i < n; i++) out[i] = meta.minY + values[i] * span
   return out
 }
 
@@ -341,6 +356,27 @@ async function fetchRG16(url, meta) {
   return decodeRG16(px, meta, 4)
 }
 
+/** The packed heights of a level (terrain-pack.js): a third smaller than the PNG, and the same numbers. */
+async function fetchPacked(url, meta) {
+  const res = await fetch(url)
+  if (!res.ok) throw new Error(`HTTP ${res.status}`)
+  let bytes = new Uint8Array(await res.arrayBuffer())
+  if (isGzipped(bytes)) bytes = new Uint8Array(await new Response(new Blob([bytes]).stream().pipeThrough(new DecompressionStream('gzip'))).arrayBuffer())
+  return heightsFromU16(unpackH16(bytes, meta.nx, meta.nz), meta)
+}
+
+/** One level's heights: from its pack when terrain.json names one (`?terrain=png` reads the PNG anyway), else from the PNG. */
+async function fetchLevel(base, l) {
+  if (l.pack && typeof DecompressionStream === 'function' && !pngParam()) {
+    try {
+      return await fetchPacked(base + l.pack, l)
+    } catch (e) {
+      console.warn('[terrain] the packed heights failed, reading the PNG', e)
+    }
+  }
+  return fetchRG16(base + (l.file || 'terrain-rg16.png'), l)
+}
+
 /**
  * Browser loader: `base` is the public URL prefix of the hifi folder (e.g. `${BASE_URL}campus/hifi/`).
  * terrain.json may carry `levels: [{ x0, z0, dx, dz, nx, nz, minY, maxY, file }, ...]` (finest first, e.g. a 2 m
@@ -351,7 +387,7 @@ export async function loadTerrain(base, opts = {}) {
   try {
     const meta = await (await fetch(base + 'terrain.json')).json()
     const lvs = meta.levels?.length ? meta.levels : [{ ...meta, file: 'terrain-rg16.png' }]
-    const hs = await Promise.all(lvs.map((l) => fetchRG16(base + (l.file || 'terrain-rg16.png'), l)))
+    const hs = await Promise.all(lvs.map((l) => fetchLevel(base, l)))
     // vertical exaggeration of the land form (default VEX_DEFAULT, ?vex=1 true scale), applied before any pad flattening
     // so every consumer (heightAt, liftBase, flattenPoly, physics, minimap) sees the same field
     const vex = opts.vex ?? vexParam()

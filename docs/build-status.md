@@ -35,7 +35,7 @@ Checked on 5 December:
 
 - This branch's preview (`https://folktown-git-claude-purdue-sho-9ef1b1-rithvikpkx-7614s-projects.vercel.app`) was claimed with `pnpm test-server up`: `t1` went from idle to the preview's build (`site-8d8e1ec1152f`, world `bac211ac…`) by itself, and a headless Chrome on the preview created a Room on it (the server showed 1 Room, 1 player; no console errors).
 - The version built on Vercel is the one a local build of the same commit gives.
-- `pnpm test` passes (66 files, 1,487 tests, 3 skipped), among them the follower against stand-in servers that are real processes, the claim tool against a real git repository, and a whole deploy to the fake panel that ends on the site's build. `pnpm -r typecheck` passes. `pnpm lint` fails only in files this work did not touch (`tools/sv-*.mjs`, `docs/hifi/g4-west-*`, `packages/map-tools/…`, two JSON files under `tools/`).
+- `pnpm test` passed (66 files, 1,487 tests, 3 skipped), among them the follower against stand-in servers that are real processes, the claim tool against a real git repository, and a whole deploy to the fake panel that ends on the site's build. `pnpm -r typecheck` passes. `pnpm lint` fails only in files this work did not touch (`tools/sv-*.mjs`, `docs/hifi/g4-west-*`, `packages/map-tools/…`, two JSON files under `tools/`).
 
 Not finished:
 
@@ -43,6 +43,23 @@ Not finished:
 - **The dev server has no certificate**, so browsers can't reach it: it is on another node than the live server and needs its own DuckDNS name, `folktown-dev.duckdns.org` → 82.38.134.68 (the owner's DuckDNS account), then a certificate and one deploy (the commands are in `docs/multiplayer.md`). Until then, once this is on `dev`, give `dev` a test server by hand: `git push origin origin/dev:refs/test-servers/t4/folktown-git-dev-rithvikpkx-7614s-projects.vercel.app`. A sweep never removes that claim; give it back with `pnpm test-server down --slot t4` once the dev server answers.
 - `AGENTS.md` (and `CLAUDE.md`, a link to it) does not mention test servers, because the team's rule is not to edit it until Ojas and Rithvik agree. The instruction for agents is in the START HERE section above and in `docs/multiplayer.md`.
 - Known gaps 123 to 125.
+
+## A smaller first download: packed terrain heights (5 December 2026): ON BRANCH `claude/purdue-shooter-simplify-7d3aa1`, NOT ON DEV YET
+
+The first visit was measured again before anything was changed. The two-minute loads of 4 December were the host's delivery that day: on 5 December the live site was ready 9.7 s into a cold first visit and the `dev` preview after 11.1 s. On a fast line that time is the computer building the campus (165 buildings, none of them the hog). On a slow line it is the download, and the largest single file the start waits for was the terrain.
+
+- **The terrain's heights are served packed** (`packages/saltline/src/campus/terrain-pack.js`): each height is predicted from its three neighbours and only the difference is kept, gzipped. `terrain-rg16.h16.gz` is 3.13 MB where the PNG is 4.88 MB, and the ring 0.29 MB for 0.41 MB. Nothing is rounded: the page gets the same numbers.
+- **The PNGs stay**, as the source and for the tools and the bake that read them. `terrain.json` names each level's pack (`pack`) beside its PNG (`file`); the page reads the pack, and the PNG if the pack fails or with `?terrain=png`.
+- **After a terrain re-bake run `node tools/terrain-pack.mjs`** and commit what it writes. `pnpm test` and the site's build fail while a pack is missing or does not unpack to exactly its PNG, so a stale one is never served. A `terrain.json` without `pack` entries (what the bake writes) makes the page read the PNGs.
+
+Checked on 5 December:
+
+- In a browser, the terrain grids of the built game have the same SHA-256 read from the packs and read from the PNGs (4,306,176 and 263,069 heights), and `heightAt` answers the same.
+- The Collision bake is untouched (world id `bac211ac…`, so nothing to deploy), and `node tools/net/golden-traces.mjs campus --check` is current.
+- A first visit of the local build on a line held to 2.4 Mbit/s with 30 ms latency: ready after 42.5 s with 10.4 MB finished, against 49.2 s and 12.3 MB reading the PNGs. Same build, same run, one after the other.
+- `pnpm test` passes (67 files, 1,493 tests, 3 skipped).
+
+Not done, and why: known gap 112 lists what else would cut a slow first visit (holding textures back until the start's own files are in, not waiting for the two statue models, coarser height steps). The first two change the order things appear in and want a look in the game; coarser steps would move the ground by millimetres and need a new Collision bake.
 
 ## Interiors of 5 December 2026 (Ojas's teams, branch `ojas/map-refine`): ON DEV, NOT ON MAIN
 

@@ -330,7 +330,7 @@ Without `ALLOWED_ORIGINS`, the deploy would use the server's defaults, `ALLOWED_
 
 ### The site build
 
-`vercel.json` builds the site with `VITE_GAME_SERVER_URL=${VITE_GAME_SERVER_URL:-wss://folktown.duckdns.org:8624} node tools/net/site-build.mjs`. That script does three things:
+`vercel.json` builds the site with `VITE_GAME_SERVER_URL=${VITE_GAME_SERVER_URL:-wss://folktown.duckdns.org:8624} node tools/net/site-build.mjs`. That script does three things, after refusing to build while a terrain pack is out of step with its PNG (`node tools/terrain-pack.mjs --check`):
 
 - **Production** (`main`) is built with `VITE_GAME_SERVER_URL`: the one set in the Vercel dashboard for Production, else the DuckDNS address. Stage 7 of `pnpm net:setup` walks through setting that variable, so changing the address needs no code change: set the variable and redeploy the site. The production site ignores `?server=` on the page address (see [Page address flags](#page-address-flags)).
 - **A preview** (every other branch) never talks to the live server. It is built with the servers listed in `tools/net/test-servers.json` (`VITE_GAME_SERVERS`), and its page joins whichever of them runs its own build (see [Test servers](#test-servers)). A `VITE_GAME_SERVER_URL` set for Preview in the dashboard is ignored; `VITE_GAME_SERVER_URL_PREVIEW` there pins every preview to one server instead.

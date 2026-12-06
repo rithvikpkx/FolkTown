@@ -432,7 +432,7 @@ export function caryInterior(baseY = 0) {
         warmM = null; await runPlan(plan(K), 6);
         const { tris } = K.finish();
         K.group.userData.tris = tris; pump = todPump(M); pump();
-        K.group.traverse((m) => { if (m.isMesh) m.castShadow = false; }); // the shell shades the rooms; no sun-cascade draws
+        K.group.traverse((m) => { if (m.isMesh) { m.castShadow = false; m.receiveShadow = false; } }); // world: no sun-shadow streaks inside; the shell shades the rooms; no sun-cascade draws
         return { group: K.group };
       })()),
     },

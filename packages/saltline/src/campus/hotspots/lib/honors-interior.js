@@ -424,7 +424,7 @@ export function honorsInterior({ brick, glass, wins = [] }) {
       await runPlan(plan(K, true, wins), 6);
       const { tris } = K.finish();
       // no sun-shadow casting: the shell shades the rooms, and 19 meshes in the cascades were +58 draws outside
-      K.group.traverse((m) => { if (m.isMesh) m.castShadow = false; });
+      K.group.traverse((m) => { if (m.isMesh) { m.castShadow = false; m.receiveShadow = false; } }); // world: no sun-shadow streaks inside
       K.group.userData.tris = tris;
       out.group = K.group; out.tris = tris; out.draws = K.group.children.length;
       return { group: K.group };

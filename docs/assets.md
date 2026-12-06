@@ -486,7 +486,6 @@ Reference photographs are not shipped. They are only used for modelling and the 
 | msee | 3 + 3 interior | Purdue ECE pages (unknown), Jainrajat11 CC BY-SA 3.0; interior: Purdue ECE 2019 news story (unknown, `reference/alt/msee/interior/sources.txt`) | 2 + the 3 interior photos |
 | krannert interior | 6 | OfficeWorks project page https://officeworks.net/projects/purdue-universitys-krannert-school-of-management-drawing-room (author OfficeWorks, licence unknown; `reference/alt/krannert/interior/sources.txt`) | all 6 |
 | dsai | 3 | JMoga11 CC BY-SA 4.0, MSKTD & Associates architect photo (all rights reserved) | 1 |
-| dsai interior | 9 | MSKTD & Associates portfolio page https://www.msktd.com/portfolio/purdue-university-hall-of-data-science-and-ai/ (architect photos, all rights reserved; `reference/alt/dsai/interior/sources.txt`) | all 9 |
 | me | 19 | Commons: Alh225 CC BY-SA 4.0, Diego Delso CC BY-SA 3.0, Chris Light CC BY-SA 3.0, Jasari and Tichnor Brothers public domain, Amerique, Geek404 | 0 |
 | frny | 10 | Commons: Okla201919 CC BY-SA 4.0; Flickr all rights reserved (BoilerMap, Schmidt Associates, bellanox, Aim's Knitting) | 9 |
 | hamp | 11 | Flickr: artistmac BY-SA 2.0; the rest all rights reserved (BoilerMap, bellanox, JFeister, janedsh) | 10 |

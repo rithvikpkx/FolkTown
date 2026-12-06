@@ -299,8 +299,8 @@ export function univPlan(K, dry = false) {
     K.beam(BR, [a[0], y, a[1]], [b[0], y + 0.1, b[1]], 0.025);
     K.box(shade, b[0], y + 0.24, b[1], 0.18, 0.18, 0.18);
   };
-  const WIN1 = (u, w) => ({ u0: u - w / 2, u1: u + w / 2, v0: 2.45, v1: 5.25, d: 0.2, kind: 'win' });
-  const WIN2 = (u, w) => ({ u0: u - w / 2, u1: u + w / 2, v0: 6.75, v1: 9.2, d: 0.2, kind: 'win' });
+  const WIN1 = (u, w) => ({ u0: u - w / 2, u1: u + w / 2, v0: 2.45, v1: 5.25, d: 0.22, kind: 'win' });
+  const WIN2 = (u, w) => ({ u0: u - w / 2, u1: u + w / 2, v0: 6.75, v1: 9.2, d: 0.22, kind: 'win' });
   const DOOR = (u) => ({ u0: u - UI.DOOR_W / 2, u1: u + UI.DOOR_W / 2, v0: FL, v1: UI.DOOR_TOP, d: 0.07, kind: 'door' });
   const FAKE = (u, base) => ({ u0: u - 0.7, u1: u + 0.7, v0: base, v1: base + 2.5, d: 1.2, kind: 'fake' });
   const CZ = [-4.05, -1.35, 1.35, 4.05];

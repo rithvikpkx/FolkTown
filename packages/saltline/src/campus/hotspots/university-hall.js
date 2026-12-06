@@ -11,10 +11,12 @@
 //   pavilion, and the SE tower: brick shaft with paired lancets, crossed gables, slate spire with four lucarnes and a vane.
 //   Entrances: east doors in both pavilions (landing + flight descending north along the facade), west door in the north pavilion.
 import { packPlain } from './lib/alt-academic-core-pack.js';
-import { BoxGeometry, Color, Group, Mesh, MeshBasicMaterial } from 'three';
+import { BoxGeometry, Color, FrontSide, Group, Mesh, MeshBasicMaterial } from 'three';
 import { fillPoly, std, tex } from './lib/common.js';
 import { Kit, T, pbr, flat, glassMat, parallaxGlass, wallEdges, lodRoot, cv, ctex, hasDOM, archHead, shrubCluster } from './lib/g3-southwest-kit.js';
 import { railing, lathe } from './lib/alt-academic-core-classical.js';
+import { createInterior } from './lib/interior-kit.js';
+import { univPlan, univInteriorMats, UI } from './lib/alt-academic-core-univ-interior.js';
 
 const ID = 'university-hall';
 const OSM = 'way/158307901';
@@ -90,6 +92,8 @@ export async function build(G, zone) {
     slate: rep(pbr('hifi/academic-core/univ-slate', { noRough: true, roughness: 0.75, ns: 0.8 }), 1 / 3),
     slatep: std({ map: slatePT, normalMap: slatePN, roughness: 0.75 }),
     glass: parallaxGlass({ color: 0x7d8c96, room: [3.0, 3.6, 5.0], lit: 0.45, blinds: 0.7, fresnel: 1.2, seed: 53, name: 'univ_glass' }),
+    // Commons windows (centre + pavilion F1/F2): front side only, so from inside the Commons the view goes out to the Mall
+    glassC: parallaxGlass({ color: 0x7d8c96, room: [3.0, 3.6, 5.0], lit: 0.45, blinds: 0.7, fresnel: 1.2, seed: 53, name: 'univ_glassC', params: { side: FrontSide } }),
     glassD: glassMat({ color: 0x1b2026, roughness: 0.1, metalness: 0.6 }),
     door: flat(0xd9d4c6, { roughness: 0.6 }),
     louvre: flat(0x3a3d40, { roughness: 0.8 }),
@@ -140,13 +144,15 @@ export async function build(G, zone) {
         const f = W5[k];
         if (k === 'f1' && fc.door && Math.abs(c - fc.door.z) < 0.01) {
           const vs = 4.6, rise = 0.75;
-          ops.push({ u0: u - 0.75, u1: u + 0.75, v0: FL1, v1: vs + rise, depth: 0.4, glass: 'door', frame: 'frame', fw: 0.09, mull: [0.5], tran: [(vs - FL1) / (vs + rise - FL1), 0.45 / (vs + rise - FL1)], recessMat: 'limeP', noSillFace: true });
+          // open doorway into the Commons (lazy interior): frame + fanlight bar only
+          ops.push({ u0: u - 0.75, u1: u + 0.75, v0: FL1, v1: vs + rise, depth: 0.4, glass: null, frame: 'frame', fw: 0.09, tran: [(vs - FL1) / (vs + rise - FL1)], recessMat: 'limeP', noSillFace: true });
           arches.push({ u0: u - 0.75, u1: u + 0.75, vs, rise, key: 0.28, tw: 0.24, depth: 0.4 });
           continue;
         }
         const hw = f.w / 2, h = f.v1 - f.v0;
         const tran = f.arch ? [(f.arch.vs - f.v0) / h, (f.arch.vs - f.v0) / 2 / h] : [0.5];
-        ops.push({ u0: u - hw, u1: u + hw, v0: f.v0, v1: f.v1, depth: 0.24, glass: 'glass', frame: 'frame', fw: 0.06, mull: f.mull ? [0.5] : [], tran, recessMat: 'limeP',
+        const commons = (fc.sec === 'cen' || fc.sec === 'pav') && k !== 'f3';
+        ops.push({ u0: u - hw, u1: u + hw, v0: f.v0, v1: f.v1, depth: 0.24, glass: commons ? 'glassC' : 'glass', frame: 'frame', fw: 0.06, mull: f.mull ? [0.5] : [], tran, recessMat: 'limeP',
           head: f.head ? { mat: 'limeP', h: 0.3, out: 0.07, ext: 0.16 } : undefined });
         if (f.arch) arches.push({ u0: u - hw, u1: u + hw, vs: f.arch.vs, rise: f.arch.rise, key: f.arch.key || 0, tw: f.arch.key ? 0.22 : 0.16, depth: 0.24 });
       }
@@ -402,7 +408,45 @@ export async function build(G, zone) {
 
   // ================= solids / clear / masks / floor =================
   const ringW = Wr(RING);
-  solids.push({ poly: ringW });
+  // Enterable Student Commons (lazy interior, lib/alt-academic-core-univ-interior.js): the footprint prism is split into
+  // explicit solids: the closed north and south ends (partitions at |z| 12.05), the Commons' outer walls (open at the three
+  // pavilion doors, lintels above), the roof/attic over the Commons ceiling and the tower (proxyFrom 0 keeps the far proxy
+  // closed). The interior's own colliders, lights, nav and containment come from a dry pass of the plan.
+  const S = (poly, o = {}) => solids.push({ poly: Wr(poly), ...o });
+  const RTOP = EAVE + 2.0, DT = UI.DOOR_TOP, DH = UI.DOOR_W / 2;
+  for (const sz of [-1, 1]) S(sz > 0 ? rect(-XW, UI.ZN, XW, ZE) : rect(-XW, -ZE, XW, -UI.ZN), { topY: RTOP });
+  for (const sx of [-1, 1]) {
+    const xo = (a, b) => (sx > 0 ? [a, b] : [-b, -a]);
+    { const [a, b] = xo(UI.XI, XW); S(rect(a, -UI.ZP, b, UI.ZP), { topY: EAVE }); } // centre wall
+    for (const sz of [-1, 1]) {
+      const zo = (a, b) => (sz > 0 ? [a, b] : [-b, -a]);
+      const [ja, jb] = xo(XW, XPV), [pa, pb] = xo(UI.XP, XPV);
+      { const [za, zb] = zo(ZP0, UI.ZP); S(rect(ja, za, jb, zb), { topY: EAVE }); } // pavilion jog
+      { const [za, zb] = zo(UI.ZN, ZP1); S(rect(ja, za, jb, zb), { topY: EAVE }); } // pavilion end
+      const door = DOORS.find((d) => d.sx === sx && Math.sign(d.z) === sz);
+      const [fa, fb] = zo(ZP0, ZP1);
+      if (!door) S(rect(pa, fa, pb, fb), { topY: EAVE });
+      else {
+        S(rect(pa, fa, pb, door.z - DH), { topY: EAVE }); S(rect(pa, door.z + DH, pb, fb), { topY: EAVE });
+        S(rect(pa, door.z - DH, pb, door.z + DH), { baseY: DT, topY: EAVE, noNav: true }); // over the doorway
+      }
+    }
+  }
+  S(rect(-XPV, -UI.ZN, XPV, UI.ZN), { baseY: UI.CL + 0.1, topY: RTOP, proxyFrom: 0 }); // attic + roof over the Commons ceiling
+  S(rect(TX0, TZ0, TX1, TZ1), { baseY: EAVE, topY: TG, proxyFrom: 0 }); // tower
+  const DK = createInterior({ baseY: 0, origin: [C0, C1], yaw: TH, dry: true, name: ID + '-interior' });
+  univPlan(DK, true);
+  const dk = DK.finish();
+  const ibuild = () => {
+    const IK = createInterior({ baseY: 0, origin: [C0, C1], yaw: TH, meshOnly: true, materials: univInteriorMats(), name: ID + '-interior' });
+    univPlan(IK, false);
+    const { tris } = IK.finish();
+    IK.group.userData.tris = tris;
+    IK.group.traverse((o) => { if (o.isMesh) o.castShadow = false; });
+    return { group: IK.group };
+  };
+  solids.push(...dk.solids);
+  const interior = { anchor: W(0, 0), radius: 90, show: 10, see: 50, entrances: DOORS.map((d) => [...W(d.sx * 10.6, d.z), FL1 + 1.5]), build: ibuild };
   const clear = [ringW, ...STAIRS.map((S) => Wr(rect(Math.min(S.land[0], S.flight[0]) - 0.3, Math.min(S.land[1], S.flight[1]) - 0.3, Math.max(S.land[2], S.flight[2]) + 0.3, Math.max(S.land[3], S.flight[3]) + 0.3)))];
   if (zone && Array.isArray(zone.areas) && !zone.areas.some((a) => a && a.src === ID)) {
     [...PADS, ...BEDS].forEach((p, i) => zone.areas.push({ kind: 'plaza', id: `${ID}/pad-${i}`, src: ID, poly: Wr(p) }));
@@ -424,9 +468,10 @@ export async function build(G, zone) {
   const stats = { tris: near.userData.tris + always.userData.tris, draws: near.userData.draws + always.userData.draws, trisFar: far.userData.tris + always.userData.tris, drawsFar: far.userData.draws + always.userData.draws };
   void G;
   return {
-    id: ID, group, solids, clear, replaces: [OSM], footprints: [ringW], floor,
+    id: ID, group, solids, boxes: dk.boxes, interiorBoxes: dk.interiorBoxes, lights: dk.lights, navOpen: dk.navOpen, interior, covers: [ringW],
+    clear, replaces: [OSM], footprints: [ringW], floor,
     view: { x: W(34, 2)[0], z: W(34, 2)[1] }, stats,
-    noGrass: [...PADS, ...BEDS].map(Wr), // paving and beds: no grass tufts
+    noGrass: [...PADS, ...BEDS].map(Wr).concat([ringW]), // paving, beds and the (enterable) footprint: no grass tufts
   };
 }
 

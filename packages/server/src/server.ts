@@ -299,6 +299,7 @@ export async function startServer(
     maxRoomsPerIp: config.maxRoomsPerIp,
     maxPrivateRoomsPerIp: config.maxPrivateRoomsPerIp,
     publicRoomReserve: config.publicRoomReserve,
+    maxSeatsPerIp: config.maxSeatsPerIp,
     defaultMode: config.defaultMode,
     botFill: config.botFill,
     now,

@@ -21,6 +21,10 @@
  *     room that has had at most one person in it for longest, once that has lasted
  *     `lonelyRoomMs` (5 minutes); that person gets 4005, so the client offers Quick Play. Private
  *     rooms never reclaim.
+ * - An address may hold at most `maxSeatsPerIp` seats across all rooms, connected or held for a
+ *   resume, so one address can't fill the server; another join, Quick Play or create is refused
+ *   with 4008 'seat limit'. A resume or takeover is never refused, and counts the seat for the
+ *   address it came from. Restored seats count for no address until they are resumed.
  * - Every seat has a resume token, rotated on each welcome. A valid token always wins over the
  *   hello's `join`: it takes the seat back, and if another socket still holds the seat, that
  *   socket is closed with 4001 (takeover).
@@ -112,6 +116,11 @@ export interface RoomsOptions {
   maxPrivateRoomsPerIp?: number;
   /** Free room slots a new private room must leave for public rooms. Default 2. */
   publicRoomReserve?: number;
+  /**
+   * Seats one address may hold across all rooms, connected or held for a resume. Default no
+   * limit; the server passes `MAX_SEATS_PER_IP`.
+   */
+  maxSeatsPerIp?: number;
   /**
    * The mode of a room that Quick Play or `create` opens for a hello that names no mode. Default
    * 'tdm'.
@@ -219,6 +228,11 @@ interface SeatRecord {
   readonly retired: string[];
   /** Null while the seat is held after a drop. */
   link: ClientLink | null;
+  /**
+   * The `ipKey` of the address that took the seat or last resumed it, which `maxSeatsPerIp`
+   * counts it under. Unset on a restored seat until it is resumed.
+   */
+  key?: string;
   /** The link has sent commands, `away` or `back` since its welcome. */
   heard: boolean;
   session: SeatSession | null;
@@ -304,6 +318,7 @@ export class Rooms implements Lobby {
   private readonly maxRoomsPerIp: number;
   private readonly maxPrivateRoomsPerIp: number;
   private readonly publicRoomReserve: number;
+  private readonly maxSeatsPerIp: number;
   private readonly defaultMode: MatchMode;
   private readonly botFill: number;
   private readonly awayTimeoutMs: number;
@@ -330,6 +345,7 @@ export class Rooms implements Lobby {
     this.maxRoomsPerIp = options.maxRoomsPerIp ?? DEFAULT_MAX_ROOMS_PER_IP;
     this.maxPrivateRoomsPerIp = options.maxPrivateRoomsPerIp ?? DEFAULT_MAX_PRIVATE_ROOMS_PER_IP;
     this.publicRoomReserve = options.publicRoomReserve ?? DEFAULT_PUBLIC_ROOM_RESERVE;
+    this.maxSeatsPerIp = options.maxSeatsPerIp ?? Number.POSITIVE_INFINITY;
     this.defaultMode = options.defaultMode ?? DEFAULT_MATCH_MODE;
     this.botFill = options.botFill;
     this.now = options.now ?? (() => performance.now());
@@ -364,6 +380,11 @@ export class Rooms implements Lobby {
       }
     }
     const join = params.join;
+    // Everything below takes a new seat; a resume above never counts against the limit.
+    const key = ipKey(link.address);
+    if (this.seatsHeldBy(key) >= this.maxSeatsPerIp) {
+      return fail(CloseCode.SERVER_FULL, 'seat limit', 'seat-limit');
+    }
     if (join.kind === 'room') {
       const code = normalizeRoomCode(join.code);
       const entry = code === null ? undefined : this.rooms.get(code);
@@ -372,19 +393,18 @@ export class Rooms implements Lobby {
       return this.seat(entry, link, params.name);
     }
     if (join.kind === 'quick') return this.quickPlay(link, params.name, join.mode ?? null);
-    const creator = ipKey(link.address);
-    if (this.roomsCreatedBy(creator, false) >= this.maxRoomsPerIp) {
+    if (this.roomsCreatedBy(key, false) >= this.maxRoomsPerIp) {
       return fail(CloseCode.SERVER_FULL, 'room limit', 'room-limit');
     }
     if (join.private) {
-      if (this.roomsCreatedBy(creator, true) >= this.maxPrivateRoomsPerIp) {
+      if (this.roomsCreatedBy(key, true) >= this.maxPrivateRoomsPerIp) {
         return fail(CloseCode.SERVER_FULL, 'private room limit', 'private-room-limit');
       }
       if (this.freeSlots() - 1 < this.publicRoomReserve) {
         return fail(CloseCode.SERVER_FULL, 'private rooms full', 'private-rooms-full');
       }
     }
-    const created = this.openRoom(join.private, join.mode ?? this.defaultMode, creator);
+    const created = this.openRoom(join.private, join.mode ?? this.defaultMode, key);
     if (!created) return fail(CloseCode.SERVER_FULL, 'server full', 'rooms-full');
     return this.seat(created, link, params.name);
   }
@@ -583,6 +603,18 @@ export class Rooms implements Lobby {
     return n;
   }
 
+  /** Seats counted under `key`: connected, or held and not yet past their hold. */
+  private seatsHeldBy(key: string): number {
+    const now = this.now();
+    let n = 0;
+    for (const entry of this.rooms.values()) {
+      for (const rec of entry.seats.values()) {
+        if (rec.key === key && (rec.link !== null || now < rec.heldUntil)) n++;
+      }
+    }
+    return n;
+  }
+
   /** Room slots a new room could take without closing an occupied room. */
   private freeSlots(): number {
     let empty = 0;
@@ -766,6 +798,7 @@ export class Rooms implements Lobby {
       token,
       retired: [],
       link,
+      key: ipKey(link.address),
       heard: false,
       session: null,
       heldUntil: 0,
@@ -796,6 +829,7 @@ export class Rooms implements Lobby {
     rec.token = this.newToken();
     this.tokens.set(rec.token, rec);
     rec.link = link;
+    rec.key = ipKey(link.address);
     rec.heard = false;
     rec.away = false;
     rec.lastActive = this.now();

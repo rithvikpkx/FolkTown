@@ -1069,6 +1069,95 @@ describe('rooms per address', () => {
   });
 });
 
+describe('seats per address', () => {
+  it('refuses a join by code, Quick Play and create past the limit with 4008, opening nothing', () => {
+    const { rooms, join, seat } = setup({ maxSeatsPerIp: 3 });
+    const first = seat(PUBLIC);
+    seat(byCode(first.session));
+    seat(PUBLIC_FFA);
+    const refused = {
+      ok: false,
+      code: CloseCode.SERVER_FULL,
+      reason: 'seat limit',
+      metric: 'seat-limit',
+    };
+    expect(join(byCode(first.session)).result).toEqual(refused);
+    expect(join(QUICK).result).toEqual(refused);
+    expect(join(PUBLIC).result).toEqual(refused);
+    expect(join(PRIVATE).result).toEqual(refused);
+    expect(rooms.roomCount()).toBe(2);
+    expect(rooms.playerCount()).toBe(3);
+    // Other addresses are not limited by it, and a seat that is left frees its place at once.
+    seat(QUICK, null, from('203.0.113.9'));
+    seat(PUBLIC, null, from('203.0.113.9'));
+    first.session.leave();
+    seat(QUICK);
+  });
+
+  it('counts a held seat until its hold ends, even before the seat is freed', () => {
+    let now = 0;
+    const { join, seat } = setup({ maxSeatsPerIp: 2, now: () => now });
+    seat();
+    seat().session.dropped();
+    now = SEAT_HOLD_MS - 1;
+    expect(failure(join().result).metric).toBe('seat-limit');
+    // No step has run, so the seat is still held; past its hold it no longer counts.
+    now = SEAT_HOLD_MS;
+    seat();
+  });
+
+  it('never refuses a resume or a takeover, even at the limit', () => {
+    const { rooms, join, seat } = setup({ maxSeatsPerIp: 2 });
+    const a = seat();
+    const b = seat();
+    b.session.dropped();
+    expect(failure(join().result).metric).toBe('seat-limit');
+    expect(seat(QUICK, b.session.token).session.slot).toBe(b.session.slot);
+    seat(QUICK, a.session.token);
+    expect(a.link.closed?.code).toBe(CloseCode.TAKEOVER);
+    expect(rooms.playerCount()).toBe(2);
+  });
+
+  it('counts a resumed seat for the address it came back from', () => {
+    const { join, seat } = setup({ maxSeatsPerIp: 1 });
+    const wifi = seat(QUICK, null, from('203.0.113.1'));
+    seat(QUICK, null, from('203.0.113.2'));
+    // The player moves to another network: the seat goes with them, past that address's limit.
+    const phone = seat(QUICK, wifi.session.token, from('203.0.113.2'));
+    expect(phone.session.slot).toBe(wifi.session.slot);
+    expect(failure(join(QUICK, null, from('203.0.113.2')).result).metric).toBe('seat-limit');
+    seat(QUICK, null, from('203.0.113.1'));
+  });
+
+  it('counts restored seats for no address until they are resumed', () => {
+    const { rooms, join, seat } = setup({ maxSeatsPerIp: 1 });
+    rooms.restore([savedRoom('AAAAAA', ['saved-token-0000000001', 'saved-token-0000000002'])], 0);
+    const restored: JoinRequest = { kind: 'room', code: 'AAAAAA' };
+    // Addresses aren't saved, so the two held seats count for no one.
+    seat(restored);
+    expect(failure(join(restored).result).metric).toBe('seat-limit');
+    // A resume goes through at the limit, and its seat counts from then on.
+    seat(restored, 'saved-token-0000000001');
+    seat(restored, 'saved-token-0000000002', from('203.0.113.9'));
+    expect(failure(join(restored, null, from('203.0.113.9')).result).metric).toBe('seat-limit');
+    expect(rooms.playerCount()).toBe(3);
+  });
+
+  it('counts IPv6 addresses by /64', () => {
+    const { join, seat } = setup({ maxSeatsPerIp: 2 });
+    seat(QUICK, null, from('2001:db8:1:2::1'));
+    seat(QUICK, null, from('2001:db8:1:2:ffff::2'));
+    expect(failure(join(QUICK, null, from('2001:db8:1:2::3')).result).metric).toBe('seat-limit');
+    seat(QUICK, null, from('2001:db8:1:3::1'));
+  });
+
+  it('has no limit unless one is given', () => {
+    const { rooms, seat } = setup();
+    for (let i = 0; i < 40; i++) seat();
+    expect(rooms.playerCount()).toBe(40);
+  });
+});
+
 describe('private rooms per address', () => {
   it('allows 3 open private rooms per address, then refuses with 4008', () => {
     const { join, seat } = setup();

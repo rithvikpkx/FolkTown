@@ -412,8 +412,8 @@ local (x, z) = (s, t) and world = O + s·U + t·V. The 2024 entrance (door centr
 Lazy like the others: colliders eager, meshes built the first time the camera comes near.
 
 Inferred plan and heights (no floor plan found; inferred from the dsai.js masses and the nine MSKTD photos)
-- Lobby in the NW bar behind the storefront: s 9.9 to 15.6, t 22.4 to 30.8, white terrazzo, ceiling 4.2. The gold
-  Purdue seal is set diamond-wise in the terrazzo at (13.15, 27.2), half-diagonal 2.05, reading upright from the door.
+- Lobby in the NW bar behind the storefront: s 9.9 to 15.6, t 22.4 to 30.8, white terrazzo, ceiling 4.2. The Purdue
+  seal is a round inlay (r 1.43) flush in the terrazzo at (13.15, 27.2), gold field in a brass ring, upright from the door.
   The donor wall (cream stone tiles) on the north wall, board-formed concrete columns, green lounge pair, planters.
 - Commons in the one-storey infill: s 15.6 to 25.8, t 17.9 to 40.2, dark porcelain, ceiling 4.9, round oak tables with
   white shell chairs, high oak tables with stools, lounge pairs, a kitchenette with oak cabinets on the south wall.
@@ -425,7 +425,8 @@ Inferred plan and heights (no floor plan found; inferred from the dsai.js masses
 What is modelled
 - Heroes: the oak learning stair with teal, blue, purple and grey cushions and step lights; the purple-blue data-network
   wall (canvas) on the atrium east wall, a trapezoid that follows the stair, and again on the gallery south wall; the
-  gold seal in white terrazzo (greyEnv on the terrazzo and seal so the sky does not tint them).
+  round gold seal inlay in white terrazzo, using the real seal artwork (greyEnv on the terrazzo and seal so the sky does
+  not tint them).
 - Exposed white structure with linear LED pendants, ducts and cable trays; the blue band over the whiteboard wall; dark
   gallery fascia; the "DATA SCIENCE AND AI" name sign and the oak slat wall on the atrium north side.
 - PURDUE UNIVERSITY wall panel on the gallery east wall over a navy wingback and a tan ottoman (v18).
@@ -436,6 +437,12 @@ Polish pass (after the first shots)
 - Oak lightened to a pale white oak (it read orange and brick-like); the seal was mirrored and is now a diamond that reads
   from the door; the sign atlas grew to 1024 × 768 for the PURDUE panel; the tier side face got a dark stepped edge band
   (tread and riser lines) so it reads as steps, not a wedge; the gallery got the panel, wingback and ottoman.
+- Second polish (coordinator notes): the seal is a round inlay (48-segment disc on the seal material, r 1.43) with the real
+  seal artwork (en.wikipedia `File:Purdue_University_seal.svg`, rasterized and composited with ImageMagick into
+  `public/campus/hotspots/academic-eng/dsai-seal.jpg`: gold field, brass ring, dark bronze art; needs-clearance), mapped
+  image up = +s and right = +t so it reads upright from the door (checked from the door and from the side). The donor
+  wall canvas is drawn at 2048 × 1536 (2x) so the header and name plaques are crisp. Lobby glare softened: terrazzo and
+  seal roughness 0.14 to 0.3, envMapIntensity 1.0 to 0.75, lobby light pool 0.16 to 0.1.
 
 Exterior changes (`dsai.js`, commented in its header)
 - Imports `dsaiInterior`; `slab()` takes a `y0` so solids can start above the interior: the NW bar is split round the
@@ -467,15 +474,14 @@ Numbers
   57 fps (mean 17.5 ms), p95 34.0 ms, worst 35.2 ms, 0 frames over 50 ms, 0 new shader programs. No prewarm needed.
 
 References: `reference/alt/dsai/interior/` (nine MSKTD architect photos, all rights reserved, needs-clearance; list in
-`sources.txt`).
+`sources.txt`), plus the seal SVG `purdue-university-seal.svg`.
 
-Textures: wood reuses `maple.jpg`; terrazzo, seal, porcelain, network wall, donor tiles, signs and the PURDUE panel are
+Textures: wood reuses `maple.jpg`; the seal is `dsai-seal.jpg` (real artwork, needs-clearance); terrazzo, porcelain, network wall, donor tiles, signs and the PURDUE panel are
 canvas generated.
 
 Gaps
 - The plan is inferred; the upper floors, offices and the locker / slat-ceiling study area (v13) are not modelled.
-- The seal is a simplified line drawing, not the real seal artwork.
 - The wingbacks are plain navy, not plaid; the carpet patchwork of v18 is not on the gallery.
 
-Shots: `docs/alt/shots/academic-eng/int-dsai-*.jpg` (entry, door, lobby, seal, name, commons, stair, stairside,
-gallery, net, netS, far).
+Shots: `docs/alt/shots/academic-eng/int-dsai-*.jpg` (entry, door, lobby, seal, sealdoor, name, commons, stair,
+stairside, gallery, net, netS, far).

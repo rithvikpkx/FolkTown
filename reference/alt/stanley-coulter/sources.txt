@@ -7,3 +7,4 @@ w08.jpg	https://www.mensetmanus.net/inspiration/purdue-interaction-garden/bigima
 w09.jpg	https://www.mensetmanus.net/inspiration/purdue-interaction-garden/bigimages/sideright.jpg	https://www.mensetmanus.net/inspiration/purdue-interaction-garden/	unknown (needs-clearance)	600x479
 w10.jpg	https://mensetmanus.nfshost.com/inspiration/purdue-interaction-garden/bigimages/straightfront.jpg	https://mensetmanus.nfshost.com/inspiration/purdue-interaction-garden/	unknown (needs-clearance)	600x479
 w15.jpg	https://collections.lib.purdue.edu/timelines/storage/puhistorical/StanleyCoulterHall.jpg	https://collections.lib.purdue.edu/timelines/puhistorical	unknown (needs-clearance)	315x180
+w16.jpg	https://cla.purdue.edu/academic/english/images/stanleycoulterhall.jpg	https://cla.purdue.edu/academic/english/	unknown (needs-clearance)	956x620

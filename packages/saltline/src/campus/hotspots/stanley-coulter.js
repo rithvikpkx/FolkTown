@@ -16,6 +16,8 @@ import { buildWalkTrees } from '../env/trees.js';
 import { coniferSolids, conifers, walkTreeSolids } from './lib/alt-academic-core-conifer.js';
 
 import { trackPaving } from './lib/alt-academic-core-nograss.js';
+import { createInterior } from './lib/interior-kit.js';
+import { scPlan, scInteriorMats, SCI } from './lib/alt-academic-core-sc-interior.js';
 let PAVED = []; // this module's thin paving footprints (world), set in site(): loader `noGrass`
 const ID = 'stanley-coulter', C = [-26, 84], FAR = 250;
 const rect = (x0, z0, x1, z1) => [[x0, z0], [x1, z0], [x1, z1], [x0, z1]];
@@ -221,7 +223,8 @@ function portal(K) {
   const z = SZ, d = 0.38, x0 = PC - 2.15, x1 = PC + 2.15, top = 5.95, STEP_H = 0.17, STEP_T = 0.32, N = 7, Y = N * STEP_H;
   K.box('stone', x0, 0, z, x1, top, z + d, { skip: ['pz', 'nz', 'bottom'], s: 0.5 });
   K.wall([x0, z + d], [x1, z + d], { y0: 0, y1: top, mat: 'stone', su: 0.5, sv: 0.5, normal: [0, 1],
-    ops: [op(2.15, 1.9, Y, 4.45, { glass: 'gglass', d: 0.75, mull: [0.5], tran: [0.709], sill: false, noSill: true })] });
+    ops: [op(2.15, 1.9, Y, 4.45, { glass: null, d: 0.75, tran: [0.709], sill: false, noSill: true })] }); // open: the lobby's glass doors stand behind (interior)
+  K.box('stone', PC - 0.95, Y - 0.06, SZ - 0.39, PC + 0.95, Y, z + d); // threshold slab through the recess
   // round-arched door head (photo w03): stone spandrels outside a semicircle springing at 3.5, just in front of the door glass
   {
     const B = K.b('stone'), zf = z + d - 0.7, R = 0.95, yS = 3.5, N = 10;
@@ -427,17 +430,48 @@ function farKit(M) {
   return K;
 }
 
+// the south block is hollow behind the portal (interior): shell walls around the lobby, the two corridors and the lecture hall
+// in the west pavilion, ceilings over them (proxyFrom 0 keeps the far proxy a closed block), the portal piers / lintel /
+// columns; the steps and the recess floor are hotspot boxes (portalBoxes) so walk mode climbs them
+function shell() {
+  const R = E + 4.6, D = 0.95, s = (x0, z0, x1, z1, o = {}) => ({ poly: rect(x0, z0, x1, z1), baseY: 0, topY: R, surface: 'concrete', ...o });
+  const H = SCI.HALL, L = SCI.LOBBY, z0 = SCI.CZ0, z1 = SCI.CZ1, d = 0.38, zf = SZ + d;
+  return [
+    s(WX0, H.z1, PC - D, SZ), s(PC + D, H.z1, EX1, SZ),
+    s(WX0, BZ, H.x0, H.z1), s(H.x0, BZ, EX1, H.z0),
+    s(H.x1, H.z0, L.x0, z0), s(H.x1, z1, L.x0, H.z1),
+    s(L.x0, H.z0, L.x1, L.z0),
+    s(L.x1, H.z0, SCI.EC.x1, z0), s(L.x1, z1, SCI.EC.x1, H.z1),
+    s(SCI.EC.x1, H.z0, EX1, H.z1),
+    s(H.x0, H.z0, H.x1, H.z1, { baseY: SCI.FL + H.c, proxyFrom: 0 }),
+    s(H.x1, z0, L.x0, z1, { baseY: SCI.FL + SCI.CC, proxyFrom: 0 }), s(L.x1, z0, SCI.EC.x1, z1, { baseY: SCI.FL + SCI.CC, proxyFrom: 0 }),
+    s(L.x0, L.z0, L.x1, H.z1, { baseY: SCI.FL + L.c, proxyFrom: 0 }),
+    s(PC - D, H.z1, PC + D, SZ, { baseY: 4.45, proxyFrom: 0, noNav: true }),
+    // portal: cheek walls, piers either side of the doorway, lintel over it, entablature, columns in antis
+    s(PC - 2.35, zf, PC - 1.95, zf + 7 * 0.32 + 0.1, { topY: 7 * 0.17 + 0.12, surface: 'stone' }),
+    s(PC + 1.95, zf, PC + 2.35, zf + 7 * 0.32 + 0.1, { topY: 7 * 0.17 + 0.12, surface: 'stone' }),
+    s(PC - 2.35, SZ, PC - D, zf, { topY: 5.95, surface: 'stone' }), s(PC + D, SZ, PC + 2.35, zf, { topY: 5.95, surface: 'stone' }),
+    s(PC - D, SZ, PC + D, zf, { baseY: 3.5, topY: 5.95, surface: 'stone', noNav: true }),
+    s(PC - 2.35, zf, PC + 2.35, zf + 0.62, { baseY: 4.62, topY: 5.82, surface: 'stone', noNav: true }),
+    s(PC - 1.93, zf - 0.08, PC - 1.27, zf + 0.55, { topY: 4.76, surface: 'stone' }), s(PC + 1.27, zf - 0.08, PC + 1.93, zf + 0.55, { topY: 4.76, surface: 'stone' }),
+  ];
+}
+function portalBoxes() {
+  const zf = SZ + 0.38, z7 = zf + 7 * 0.32, out = [];
+  for (let i = 0; i < 7; i++) out.push({ min: [PC - 2.0, 0, z7 - (i + 1) * 0.32], max: [PC + 2.0, (i + 1) * 0.17, z7 - i * 0.32], surface: 'stone', noNav: true });
+  out.push({ min: [PC - 0.95, 0, SCI.HALL.z1 - 0.1], max: [PC + 0.95, SCI.FL, zf], surface: 'stone', noNav: true }); // recess floor
+  return out;
+}
+
 function solids() {
   const R = E + 4.6;
   return [
-    { poly: rect(WX0, BZ, EX1, SZ), baseY: 0, topY: R, surface: 'concrete' },
+    ...shell(),
     { poly: rect(WX0, SZ, WX1, WPZ), baseY: 0, topY: E + 2.5, surface: 'concrete' },
     { poly: rect(EX0, SZ, EX1, EPZ), baseY: 0, topY: E + 2.5, surface: 'concrete' },
     { poly: rect(WX0, NZ1, WX1, BZ), baseY: 0, topY: E + 2.6, surface: 'concrete' },
     { poly: rect(EX0, NZ1E, EX1, BZ), baseY: 0, topY: E + 2.6, surface: 'concrete' },
     { poly: rect(NX0, NZ0, NX1, NZ1), baseY: 0, topY: E + 1.6, surface: 'concrete' },
-    { poly: rect(PC - 2.35, SZ, PC + 2.35, SZ + 0.38 + 7 * 0.32), baseY: 0, topY: 0.6, surface: 'stone' },
-    { poly: rect(PC - 2.35, SZ, PC + 2.35, SZ + 0.38 + 0.4), baseY: 0, topY: 5.95, surface: 'stone' },
     { poly: rect(CUP[0] - 1.5, CUP[1] - 1.5, CUP[0] + 1.5, CUP[1] + 1.5), baseY: R - 2, topY: 19.6, surface: 'concrete' },
     { poly: rect(14.6, 50.0, 15.1, 60.0), baseY: 0, topY: 0.52, surface: 'stone' },
     { poly: rect(14.6, 64.0, 15.1, 74.0), baseY: 0, topY: 0.52, surface: 'stone' },
@@ -476,6 +510,19 @@ export async function build(G = {}, zone) {
   const stats = { tris: near.userData.tris + firs.userData.tris, draws: near.userData.draws + 2, trisFar: far.userData.tris + firs.userData.tris, drawsFar: far.userData.draws + 2, trees: treePts.length };
   group.userData.stats = stats;
   const vx = -22.0, vz = 132.0;
+  // interior: dry pass now (colliders, lights, nav, containment), geometry on approach (ibuild)
+  const DK = createInterior({ baseY: SCI.FL, dry: true, name: ID + '-interior' });
+  scPlan(DK, true);
+  const dk = DK.finish();
+  const ibuild = () => {
+    const IK = createInterior({ baseY: SCI.FL, meshOnly: true, materials: scInteriorMats(), name: ID + '-interior' });
+    scPlan(IK, false);
+    const { tris } = IK.finish();
+    IK.group.userData.tris = tris;
+    IK.group.traverse((o) => { if (o.isMesh) o.castShadow = false; });
+    return { group: IK.group };
+  };
+  const interior = { anchor: [-36, 100], radius: 120, show: 15, see: 90, entrances: [[PC, 108.3, SCI.FL + 1.5]], build: ibuild };
   return {
     id: ID,
     replaces: [],
@@ -483,7 +530,9 @@ export async function build(G = {}, zone) {
     clear: [rect(-58.2, 46.5, 17.2, 120.4)],
     group,
     noGrass: PAVED,
-    solids: [...solids(), ...walkTreeSolids(walkPts), ...coniferSolids(firPts)], // trunk colliders appended
+    solids: [...solids(), ...dk.solids, ...walkTreeSolids(walkPts), ...coniferSolids(firPts)], // trunk colliders appended
+    boxes: [...dk.boxes, ...portalBoxes()], interiorBoxes: dk.interiorBoxes, lights: dk.lights,
+    navOpen: [...dk.navOpen, [PC, 112.5, PC, 106.5, 1.6]], interior, interiorFog: 0.12, covers: [FP],
     view: { x: vx, z: vz, yaw: Math.atan2(-(PC - vx), -(100 - vz)) },
     stats,
     update() {},

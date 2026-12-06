@@ -11,7 +11,8 @@
 // Measured from the OSM ring, the Indiana 2023 ortho and USGS 3DEP LiDAR (data/raw/alt-dorms-w/lidar-disco.npz): north block 10.8 m,
 // wings 10.9 m, slab 13.2 m, lab screen 13.5 m with the roof inside at 10.8 m, penthouse 14.7 m, south core 13.5 m (units 14.2 m),
 // rounded volume 10.2 m, entrance canopy and covered walk 4.0 m.
-import { kit } from './lib/g5-farwest-kit.js';
+import { kit, farTex } from './lib/g5-farwest-kit.js';
+import { nightPaneGlass } from './lib/glass.js';
 import { std } from './lib/common.js';
 import { agwMats } from './lib/alt-dorms-w-ag-west.js';
 import { NOTREES, discoMats, silverTex, skin, glassWall, poleLamp, signWall, letterMat, walkIn, replantD } from './lib/alt-dorms-w-disco.js';
@@ -39,8 +40,19 @@ const BRIDGE = rect(-806.1, 509.8, -804.2, 513.9); // stub of Birck's skybridge 
 const CLEAR = [[-819, 446.5], [-769, 446.5], [-769, 556.5], [-819, 556.5]];
 
 export async function build() {
+  const glass = nightPaneGlass(std({ vertexColors: true, roughness: 0.16, metalness: 0.3, envMapIntensity: 0.65 }), 'bindley');
+  glass.userData.kgNight.uKgLit.value = 0.1; // world: fewer warm-lit panes at dusk so the glass reads reflective
   const K = kit('bindley', {
     ...agwMats(), ...discoMats(),
+    // world: polish, bright brushed aluminium (fl-7154964198, cb126-2) in place of the kit's blue-grey, paler trim to match
+    silverL: std({ map: silverTex([216, 220, 226], 5), roughness: 0.5, metalness: 0.08, emissive: 0x1e2024 }),
+    pil: std({ color: 0xc6cacf, roughness: 0.45, metalness: 0.15 }), mull: std({ color: 0xd0d3d6, roughness: 0.3, metalness: 0.5 }),
+    cap: std({ color: 0xcbcfd3, roughness: 0.45, metalness: 0.15 }),
+    farB: std({ color: 0xc6c9cc, roughness: 0.5, metalness: 0.2 }),
+    farS: std({ map: farTex({ wall: '#c6c9cc', win: '#4a6274', frame: '#d4d7da', bay: 6.5, storey: 5, ww: 4.2, wh: 2.2, sill: 1.0, speckle: false }), roughness: 0.5, metalness: 0.2 }),
+    farG: std({ map: farTex({ wall: '#cdd0d3', win: '#5a7486', frame: '#cdd0d3', bay: 1.5, storey: 1.2, ww: 1.4, wh: 1.1, sill: 0.05, speckle: false }), roughness: 0.2, metalness: 0.5 }),
+    // world: polish, sky-reflective glass (half-metal blue panes; r stays under the night shader's 0.45 blind test)
+    glass,
     slate: std({ map: silverTex([66, 68, 70], 11), roughness: 0.7, metalness: 0.1 }),
     roofW: std({ color: 0xe4e4e0, roughness: 0.9 }),
     signT: letterMat([['BINDLEY BIOSCIENCE CENTER', 'bold 66px Helvetica, Arial, sans-serif', 0.4]], { w: 1400, h: 380, color: '#ece6d6' }),
@@ -54,19 +66,19 @@ export async function build() {
   // ground-floor ribbon groups for the south block faces (rows above come from the piece; docks would clash with a ground row)
   const ribs = (f, y0, y1, gw = 4.2, bay = 6.5, m = 1.2) => { const n = Math.max(0, Math.floor((f.L - 2 * m - gw + bay) / bay)), st = f.L / 2 - ((n - 1) * bay + gw) / 2; return Array.from({ length: n }, (_, i) => ({ s0: st + i * bay, y0, s1: st + i * bay + gw, y1, t: 'rib' })); };
   const louvreBand = (y0, y1, minL = 20) => (f, c0) => (f.L > minL && c0 < y0 ? [{ s0: 1.0, y0, s1: f.L - 1.0, y1, t: 'louvre' }] : []);
-  const glassT = [0.22, 0.28, 0.3];
+  const glassT = [0.24, 0.34, 0.46]; // world: polish, blue-grey (half-metal, so the env probe's brick does not mirror in as orange)
   const pieces = [
     { ring: PN, top: 10.8, kind: 'panel', mat: 'silverL', rows: [],
       ops: (f) => (f.n[0] < -0.9 && mid(f)[2] > 460.5 ? (() => { const [a, b] = span(f, -804.6, 461.4, -804.6, 463.2); return [{ s0: a, y0: 0, s1: b, y1: 2.6, t: 'door', canopy: 1.2 }, { s0: a - 0.3, y0: 4.4, s1: b + 0.3, y1: 9.6, t: 'curtain', row: 1.3, bay: 1.2 }]; })() : []) },
     { ring: SL, top: 13.2, kind: 'blank', mat: 'slate', cop: 'cap' },
-    { ring: BXW, top: 10.9, kind: 'glass', gbay: 1.4, grow: 1.2, band: 0.6, tint: glassT, blinds: 0.04 },
-    { ring: BXE, top: 10.9, kind: 'glass', gbay: 1.25, grow: 1.25, band: 0.6, tint: glassT, blinds: 0.04 },
-    { ring: LOBBY, top: 10.9, kind: 'glass', gbay: 1.4, grow: 1.5, band: 0.6, tint: glassT, blinds: 0 },
+    { ring: BXW, top: 10.9, kind: 'glass', gbay: 1.4, grow: 1.2, band: 0.6, tint: glassT, blinds: 0, bandMat: 'silverL' },
+    { ring: BXE, top: 10.9, kind: 'glass', gbay: 1.25, grow: 1.25, band: 0.6, tint: glassT, blinds: 0, bandMat: 'silverL' },
+    { ring: LOBBY, top: 10.9, kind: 'glass', gbay: 1.4, grow: 1.5, band: 0.6, tint: glassT, blinds: 0, bandMat: 'silverL' },
     { ring: EW, top: 10.9, kind: 'panel', mat: 'silverL', rows: [],
-      ops: (f) => { if (!(f.n[0] > 0.9 && f.L > 20)) return []; const [a, b] = span(f, -776.5, 476, -776.5, 502.4), [c, d] = span(f, -776.5, 471.5, -776.5, 472.7); return [{ s0: a, y0: 0.6, s1: b, y1: 10.0, t: 'curtain', row: 1.8, bay: 1.55 }, { s0: c, y0: 0.6, s1: d, y1: 10.0, t: 'curtain', row: 1.8, bay: 1.2 }]; },
+      ops: (f) => { if (!(f.n[0] > 0.9 && f.L > 20)) return []; const [a, b] = span(f, -776.5, 476, -776.5, 502.4), [c, d] = span(f, -776.5, 471.5, -776.5, 472.7); return [{ s0: a, y0: 0.6, s1: b, y1: 10.0, t: 'curtain', row: 1.8, bay: 1.55, tint: glassT }, { s0: c, y0: 0.6, s1: d, y1: 10.0, t: 'curtain', row: 1.8, bay: 1.2, tint: glassT }]; },
       extra: (f) => { if (!(f.n[0] > 0.9 && f.L > 20)) return; const [a, b] = span(f, -776.5, 476, -776.5, 502.4); for (const y of [3.5, 7.1]) K.blk(B.silverL, f, a, y, b, y + 0.5, -0.15, 0.06, 1 / 3, 1 / 3); } },
     { ring: SED, top: 10.2, kind: 'blank', mat: 'silverL' },
-    { ring: WW, top: 10.9, kind: 'glass', gbay: 1.55, grow: 1.3, band: 0.7, tint: [0.24, 0.3, 0.32], blinds: 0.05 },
+    { ring: WW, top: 10.9, kind: 'glass', gbay: 1.55, grow: 1.3, band: 0.7, tint: glassT, blinds: 0, bandMat: 'silverL' },
     { ring: LAB, top: 13.5, roofY: 10.8, kind: 'blank', mat: 'silverL', ops: louvreBand(11.3, 13.0) },
     { ring: LK, top: 10.9, kind: 'panel', mat: 'silverL', rows: [[1.0, 3.0], [4.6, 6.6], [8.0, 9.8]] },
     { ring: SB, top: 10.9, kind: 'panel', mat: 'silverL', roof: 'roofW', rows: [[4.6, 6.6], [8.0, 9.8]],
@@ -84,8 +96,8 @@ export async function build() {
     const z0 = 455.5, z1 = 456.2, top = 10.2, f = K.face([x0, z0], [x1, z0], [0, -1]), L = f.L, m = 0.45;
     const holes = [[m, 0.7, L - m, 3.7], [m, 4.5, L - m, 9.4]], cols = Math.max(2, Math.round((L - 2 * m) / 1.1));
     K.wall(B.silverL, f, 0, -0.3, L, top, holes, 1 / 3, 1 / 3);
-    K.win(f, m, 0.7, L - m, 3.7, { dep: 0.14, reveal: B.cap, frame: B.mull, fw: 0.07, cols, rows: [3.1], tint: [0.19, 0.24, 0.27], blinds: 0.3, flatFrame: true });
-    K.win(f, m, 4.5, L - m, 9.4, { dep: 0.14, reveal: B.cap, frame: B.mull, fw: 0.07, cols, rows: [7.0], tint: [0.19, 0.24, 0.27], blinds: 0.3, flatFrame: true });
+    K.win(f, m, 0.7, L - m, 3.7, { dep: 0.14, reveal: B.cap, frame: B.mull, fw: 0.07, cols, rows: [3.1], tint: glassT, blinds: 0, flatFrame: true });
+    K.win(f, m, 4.5, L - m, 9.4, { dep: 0.14, reveal: B.cap, frame: B.mull, fw: 0.07, cols, rows: [7.0], tint: glassT, blinds: 0, flatFrame: true });
     for (const [x, n] of [[x0, [-1, 0]], [x1, [1, 0]]]) K.wall(B.silverL, K.face([x, z0], [x, z1], n), 0, -0.3, z1 - z0, top, [], 1 / 3, 1 / 3);
     K.box(B.cap, x0 - 0.05, top, z0 - 0.05, x1 + 0.05, top + 0.15, z1);
     K.box(F.farS, x0, 0, z0, x1, top + 0.15, z1, 1 / 5);
@@ -95,7 +107,7 @@ export async function build() {
     for (let i = 0; i < n; i++) { // silver drum with uvs (K.cyl has none), a slot window up the stair
       const a0 = (i / n) * Math.PI * 2, a1 = ((i + 1) / n) * Math.PI * 2, u0 = (a0 * r) / 3, u1 = (a1 * r) / 3, P = (a, y) => [cx + Math.cos(a) * r, y, cz + Math.sin(a) * r];
       const slot = i === 11 || i === 12; // facing north-west
-      if (slot) { B.silverL.q(P(a1, -0.3), P(a0, -0.3), P(a0, 0.8), P(a1, 0.8), 1, 1, [[u1, 0], [u0, 0], [u0, 0.37], [u1, 0.37]]); B.glass.q(P(a1, 0.8), P(a0, 0.8), P(a0, 7.2), P(a1, 7.2), 1, 1, [[0, 0], [1, 0], [1, 1], [0, 1]], [0.2, 0.25, 0.28]); B.silverL.q(P(a1, 7.2), P(a0, 7.2), P(a0, 7.6), P(a1, 7.6), 1, 1, [[u1, 2.4], [u0, 2.4], [u0, 2.53], [u1, 2.53]]); }
+      if (slot) { B.silverL.q(P(a1, -0.3), P(a0, -0.3), P(a0, 0.8), P(a1, 0.8), 1, 1, [[u1, 0], [u0, 0], [u0, 0.37], [u1, 0.37]]); B.glass.q(P(a1, 0.8), P(a0, 0.8), P(a0, 7.2), P(a1, 7.2), 1, 1, [[0, 0], [1, 0], [1, 1], [0, 1]], glassT); B.silverL.q(P(a1, 7.2), P(a0, 7.2), P(a0, 7.6), P(a1, 7.6), 1, 1, [[u1, 2.4], [u0, 2.4], [u0, 2.53], [u1, 2.53]]); }
       else B.silverL.q(P(a1, -0.3), P(a0, -0.3), P(a0, 7.6), P(a1, 7.6), 1, 1, [[u1, -0.1], [u0, -0.1], [u0, 2.53], [u1, 2.53]]);
     }
     K.cyl(B.cap, cx, cz, r + 0.06, 7.6, 7.75, n);
@@ -136,7 +148,7 @@ export async function build() {
     const [x0, z0] = BRIDGE[0], [x1, z1] = BRIDGE[2];
     K.box(B.silver, x0, 4.5, z0, x1, 5.4, z1, 1 / 3); K.box(B.silver, x0, 10.4, z0, x1, 11.3, z1, 1 / 3);
     K.fillPoly(B.membrane, rect(x0, z0 + 0.25, x1, z1 - 0.25), 11.32, 0.5);
-    for (const f of [K.face([x0, z0], [x1, z0], [0, -1]), K.face([x0, z1], [x1, z1], [0, 1])]) glassWall(K, f, 0, 5.4, f.L, 10.4, { bay: 1.55, row: 1.25, tint: [0.24, 0.3, 0.32], blinds: 0.05 });
+    for (const f of [K.face([x0, z0], [x1, z0], [0, -1]), K.face([x0, z1], [x1, z1], [0, 1])]) glassWall(K, f, 0, 5.4, f.L, 10.4, { bay: 1.55, row: 1.25, tint: glassT, blinds: 0 });
     K.prism(F.farG, BRIDGE, 4.5, 11.3, 1 / 1.5, 1 / 1.2, { bottom: true });
   }
 

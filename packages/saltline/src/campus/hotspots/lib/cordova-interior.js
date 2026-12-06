@@ -625,7 +625,7 @@ export function cordovaInterior({ brick, ctx }) {
       const K = createInterior({ ...o, meshOnly: true });
       await runPlan(plan(K, true, pc), 6);
       const { tris } = K.finish();
-      K.group.traverse((m) => { if (m.isMesh) m.castShadow = false; });
+      K.group.traverse((m) => { if (m.isMesh) m.castShadow = m.receiveShadow = false; }); // world: no sun-shadow streaks inside
       K.group.userData.tris = tris;
       out.group = K.group; out.tris = tris; out.draws = K.group.children.length;
       return { group: K.group };

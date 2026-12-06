@@ -888,7 +888,10 @@ export function createInterior(o = {}) {
         const m = B.mesh(); m.name = 'interior_' + (B.mat.name || 'mat');
         // only the shell layer (seen from outside) casts sun shadows: interior meshes in the cascades cost ~2 draws each
         // outside for shadows the shell already makes (bf86ce4c, coordinator rule)
-        m.castShadow = B.layer === 'shell' && !B.mat.transparent; m.receiveShadow = true;
+        m.castShadow = B.layer === 'shell' && !B.mat.transparent;
+        // world: a lazy interior's contents (meshOnly, not the shell) take no sun shadows either: the shells are collider-only
+        // with no shadow-casting roof, so the cascades reached inside as grainy dark streaks on walls and floors by day
+        m.receiveShadow = !(meshOnly && B.layer !== 'shell');
         if (B.mat.transparent) m.renderOrder = 2;
         if (B.layer === 'shell') { shell.add(m); shellTris += B.tris; } else group.add(m);
         tris += B.tris;

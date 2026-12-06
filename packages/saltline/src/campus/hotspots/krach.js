@@ -27,6 +27,18 @@ const C = [-607, -30];
 const FLR = 0.16, CEIL = 4.69, SCEIL = 4.25; // m: lobby floor line, lobby + mezzanine soffit, storefront zone ceiling (store glass head)
 const TR_ENV = 1.8, TR_ENV_NIGHT = 0.7; // terrazzo env weight by day / at night (9h)
 const inMat = (m) => { m.userData.interior = true; return m; }; // render.js interior env probe
+// 9h: keep a polished floor's env brightness but drop most of its colour (one keyed program; night.js lampLit chains onto it)
+const greyEnv = (m, key) => {
+  m.onBeforeCompile = (s) => {
+    s.fragmentShader = s.fragmentShader.replace('#include <lights_fragment_maps>', `#include <lights_fragment_maps>
+      #ifdef USE_ENVMAP
+      radiance = mix(vec3(dot(radiance, vec3(0.2126, 0.7152, 0.0722))), radiance, 0.15);
+      iblIrradiance = mix(vec3(dot(iblIrradiance, vec3(0.2126, 0.7152, 0.0722))), iblIrradiance, 0.15);
+      #endif`);
+  };
+  m.customProgramCacheKey = () => key + 'EnvGrey';
+  return m;
+};
 // g: speckled cream terrazzo (photo), 4 m tile; vertical honey-oak boards 0.1 m (photo), 2 m tile; patterned ottoman fabric
 const terrTex = () => canvasTex(512, 512, (g, w, h) => { const R = rng(41); g.fillStyle = '#f2f0ea'; g.fillRect(0, 0, w, h); for (let i = 0; i < 9000; i++) { const v = R(), s = 0.8 + R() * 1.8; g.fillStyle = v < 0.4 ? 'rgba(78,76,72,.3)' : v < 0.75 ? 'rgba(255,255,252,.45)' : 'rgba(186,166,136,.26)'; g.fillRect(R() * w, R() * h, s, s); } });
 const oakTex = () => canvasTex(512, 512, (g, w, h) => { const R = rng(43), n = 20, bw = w / n; for (let i = 0; i < n; i++) { const k = 0.93 + R() * 0.1; g.fillStyle = `rgb(${Math.min(255, 242 * k) | 0},${(196 * k) | 0},${(154 * k) | 0})`; g.fillRect(i * bw, 0, bw, h); for (let j = 0; j < 14; j++) { g.fillStyle = `rgba(160,112,64,${0.03 + R() * 0.05})`; g.fillRect(i * bw + R() * bw, 0, 1 + R() * 2, h); } g.fillStyle = 'rgba(120,84,48,.18)'; g.fillRect(i * bw, 0, 1, h); } });
@@ -149,14 +161,7 @@ export async function build(G, zone) {
   // 9h (critique a): the south zone read salmon. Probe A/B: the same material everywhere, sun off and map off changed nothing,
   // env off removed it: the unprojected interior probe the polished floor mirrors holds the brick across the street through
   // the glass. Keep the env's brightness but drop most of its colour (one program, keyed; night.js lampLit chains onto it).
-  TRM.onBeforeCompile = (s) => {
-    s.fragmentShader = s.fragmentShader.replace('#include <lights_fragment_maps>', `#include <lights_fragment_maps>
-      #ifdef USE_ENVMAP
-      radiance = mix(vec3(dot(radiance, vec3(0.2126, 0.7152, 0.0722))), radiance, 0.15);
-      iblIrradiance = mix(vec3(dot(iblIrradiance, vec3(0.2126, 0.7152, 0.0722))), iblIrradiance, 0.15);
-      #endif`);
-  };
-  TRM.customProgramCacheKey = () => 'kTerrEnvGrey';
+  greyEnv(TRM, 'kTerr');
   const TR = K.addMat('kTerr', TRM), OKB = K.addMat('kOak', OAK), PL = K.addMat('kPlaster', bright(std({ color: 0xf0ede7, roughness: 0.9 }), 1.4));
   // lobby ceiling (Krach only; B.ceil is the kit's): the kit ceiling (same program) with more emissive for the bounce off the pale floor.
   // Not on the interior probe: its -Y face sees the lawn under the (lazy) floor and turned the down-facing ceiling green (9f shots)
@@ -263,10 +268,11 @@ export async function build(G, zone) {
     sol(strip(F_CW, sA, sB, -3.6, -3.66), FL[1], FL[1] + 1.05, IN); sol(strip(F_CW, sA - 0.05, sA, -2.05, -3.6), FL[1], FL[1] + 1.05, IN); sol(strip(F_CW, sB, sB + 0.05, -0.95, -3.6), FL[1], FL[1] + 1.05, IN);
   }
   const NAV = [[-633.1, -15.5, -633.1, -22.85, 1.8], [-627.7, -15.5, -627.7, -22.85, 1.8], [-645.6, -21.8, -638.4, -21.8, 1.8]]; // the three storefront doors
-  const IM = lazyMats({
-    stripe: () => inMat(std({ color: 0x2a2c2f, roughness: 0.25, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 })), charcoal: () => inMat(std({ color: 0x34373b, roughness: 0.6 })),
+  const IM = lazyMats({ // stripe: greyEnv too (the charcoal bands read brown off the same probe)
+    stripe: () => greyEnv(inMat(std({ color: 0x2a2c2f, roughness: 0.25, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 })), 'kStripe'), charcoal: () => inMat(std({ color: 0x34373b, roughness: 0.6 })),
     yellow: () => inMat(std({ color: 0xe8b62a, roughness: 0.55 })), tan: () => inMat(std({ color: 0xb59a78, roughness: 0.85 })), grey: () => inMat(std({ color: 0x7d8186, roughness: 0.85 })),
-    col: () => inMat(std({ color: 0x9ba1a7, roughness: 0.5, metalness: 0.15, emissive: 0x1c1e21 })), // 9h: mid-grey painted steel (was 0x6a7178 metal 0.4: read near-black) walnut: () => inMat(std({ color: 0x5a3b26, roughness: 0.6 })), pouf: () => inMat(std({ map: poufTex(), roughness: 0.9 })),
+    // col 9h: mid-grey painted steel (was 0x6a7178 metal 0.4: read near-black)
+    col: () => inMat(std({ color: 0x9ba1a7, roughness: 0.5, metalness: 0.15, emissive: 0x1c1e21 })), walnut: () => inMat(std({ color: 0x5a3b26, roughness: 0.6 })), pouf: () => inMat(std({ map: poufTex(), roughness: 0.9 })),
     white: () => inMat(std({ color: 0xf1efea, roughness: 0.4 })), plaque: () => inMat(std({ map: plaqueTex(), roughness: 0.5 })), oak: () => OAK,
     led: () => std({ color: 0xffffff, emissive: 0xf7f9fc, emissiveIntensity: 2 }), drum: () => std({ color: 0xffe2b8, emissive: 0xffe2b8, emissiveIntensity: 1.4, roughness: 0.6 }),
   });

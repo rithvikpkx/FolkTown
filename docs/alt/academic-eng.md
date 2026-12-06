@@ -10,7 +10,7 @@ Branch `alt/academic-eng`. The previous session stopped on 1 December 2026 when 
 | potr | 117147170 | at bar (3 rounds) | 19.5k / 34 | 314 / 3 | `academic-eng/potr.md` |
 | phys | 74340895 | at bar (3 rounds) | 41.5k / 24 | 206 / 5 | `academic-eng/phys.md`; SE bay 5 left for the skywalk |
 | bhee | 158307860 | at bar (3 rounds, `bhee-front-sbs.jpg`, aerial, far) | 41.3k / 33 | 146 / 7 | `academic-eng/bhee.md` |
-| msee | 158307858 | at bar (3 rounds, `msee-mall-sbs.jpg`, `msee-rear-sbs.jpg`, aerial, far) | 31.9k / 28 | 54 / 5 | `academic-eng/msee.md`; both skywalks (way/1033674919, 1033674918) included |
+| msee | 158307858 | at bar (3 rounds, `msee-mall-sbs.jpg`, `msee-rear-sbs.jpg`, aerial, far) | 31.9k / 28 | 54 / 5 | `academic-eng/msee.md`; both skywalks (way/1033674919, 1033674918) included; walk-in Max W. Brown Atrium (triple LED-ring pendant, name wall, galleries, stair, Rice Design Studio; `lib/alt-academic-eng-int-msee.js`, lazy, 27 draws, 11.1k tris, 8 lights, `int-msee-*.jpg`) |
 | dsai | 117146492 | at bar (3 rounds, `dsai-photo-sbs.jpg`, `dsai-roof-sbs.jpg`, aerial) | 32.1k / 27 | 164 / 8 | `academic-eng/dsai.md`; 1930 wing + 1989 U + 2024 entrance + green roof |
 | me | 158307862 | at bar (3 rounds, `me-gatewood-sbs.jpg`, `me-postcard-sbs.jpg`, aerial, far) | 32.2k / 31 | 239 / 9 | `academic-eng/me.md`; 1930 range + Gatewood wing + shops; American Railway Building excluded |
 | frny | 117146497 | at bar (5 rounds incl. 2 mall critiques, `frny-arch-sbs.jpg`, `frny-ne-sbs.jpg`, `frny-mall-sbs.jpg`, aerial, far) | 27.5k / 36 | 246 / 8 | `academic-eng/frny.md`; 1939 L + 2004 addition + Engineering Mall walk with pedestals |
@@ -41,7 +41,7 @@ Branch `alt/academic-eng`. The previous session stopped on 1 December 2026 when 
 3. Check the Engineering Mall tie-in (`engineering-fountain` paths) for POTR, BHEE, MSEE, ME and PHYS.
 
 ## Open items (4 Dec 2026)
-- **Interiors (5 Dec 2026)**: Lawson lobby and Commons, and the CL50 concourse, Hall 224 and upper lobby, are walk-in. The ARMS atrium is next. See `academic-eng/interiors.md` for spaces, numbers and gaps.
+- **Interiors (5 Dec 2026)**: Lawson lobby and Commons, and the CL50 concourse, Hall 224 and upper lobby, are walk-in, and so are the ARMS main atrium and the MSEE Max W. Brown Atrium. See `academic-eng/interiors.md` for spaces, numbers and gaps.
 - **Grass on paving** (Hagle/Bechtel plazas): fixed in `ground.js` (shared world file): the footway mask now uses the OSM width. CL50 now returns `noGrass` for its plaza, because `clear` does not mask the near-camera tufts.
 - **Bechtel**: the mansard look came from the canted `fascia()` cornice. It is now a plumb 1.1 m band, 0.45 m proud of the glass, so the top reads as a flat frame.
 - **ARMS polish**: the sign letters have a faint emissive so they read on the shaded face, and the statue bronze is less orange (0x6e6556). Kirk Plaza now returns `noGrass` (tufts were growing on the pavers), `arms-statue-kirk-sbs.jpg`. Round 2: Kirk Plaza is grey poured-concrete slabs. The statue plinth has two warm limestone tiers (the upper one is set back 0.1 m) with notches. The statue faces out square from the wing (yaw -2.46). Photos add7fe and dadc9b confirm the statue stands in front of the atrium glass near the wing corner, so its position was kept. The Kirk face has a stone band at about 1 m, a shorter planter under the sign, and ornamental grasses toward P (`arms-kirk-add7fe-sbs.jpg`, `arms-statue-front-sbs.jpg`). The `w-arms-kirk` pose has been re-aimed. Known gaps: the notches render as dark slots, and the slab joints are simplified.
@@ -68,6 +68,9 @@ Nothing new is downloaded into the game for these buildings except the statue GL
 | interior canvas textures (acoustic tile grid, pebble carpet pattern, bulletin boards) | lawson interior | generated in code | n/a | n/a |
 | interior canvas textures (Apollo CM skin with UNITED STATES lettering and flag, white wall panels, polished concrete mottle) | arms interior | generated in code | n/a | n/a |
 | `public/campus/hotspots/academic-eng/maple.jpg` (reused, no new file) | arms interior (bench) | see the rows above | ambientCG | CC0 |
+| `public/campus/hotspots/academic-eng/granite-tile.jpg` (1024², 1.8 m per tile) | msee interior floor and stair treads | https://polyhaven.com/a/granite_tile_03 | Charlotte Baglioni (Poly Haven) | CC0 |
+| `public/campus/hotspots/union/limestone-buff.jpg`, `academic-eng/maple.jpg` (reused, no new file) | msee interior (wainscot, parapets, columns, cheeks; doors, café wall) | recorded by their owners (union team) and in the rows above | see there | see there |
+| interior canvas textures (bronze "Max W. Brown Atrium" letters, Rice Design Studio band lettering) | msee interior | generated in code | n/a | n/a |
 
 Reference photographs are not shipped. They are only used for modelling and the side-by-side shots in `docs/alt/shots/academic-eng/`. Each file's URL, author, licence and size is listed in `reference/alt/<id>/sources.txt`:
 
@@ -77,7 +80,7 @@ Reference photographs are not shipped. They are only used for modelling and the 
 | potr | 5 + ortho note | Purdue CoE page, Flickr jkozik and BoilerMap (all rights reserved), BSA LifeStructures photo. Aerial crops (Esri, IndianaMap CC0) scratch only | 5 |
 | phys | 8 | Julian Herzog CC BY 4.0, Tichnor Brothers public domain, Boston Public Library BY 2.0; Flickr davydeagle, BoilerMap, laurenkdavis (all rights reserved), thoth188 BY-NC-SA | 5 |
 | bhee | 2 | Purdue ECE news (photographer not credited) | both |
-| msee | 3 | Purdue ECE pages (unknown), Jainrajat11 CC BY-SA 3.0 | 2 |
+| msee | 3 + 3 interior | Purdue ECE pages (unknown), Jainrajat11 CC BY-SA 3.0; interior: Purdue ECE 2019 news story (unknown, `reference/alt/msee/interior/sources.txt`) | 2 + the 3 interior photos |
 | dsai | 3 | JMoga11 CC BY-SA 4.0, MSKTD & Associates architect photo (all rights reserved) | 1 |
 | me | 19 | Commons: Alh225 CC BY-SA 4.0, Diego Delso CC BY-SA 3.0, Chris Light CC BY-SA 3.0, Jasari and Tichnor Brothers public domain, Amerique, Geek404 | 0 |
 | frny | 10 | Commons: Okla201919 CC BY-SA 4.0; Flickr all rights reserved (BoilerMap, Schmidt Associates, bellanox, Aim's Knitting) | 9 |

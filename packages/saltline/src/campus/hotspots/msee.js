@@ -293,7 +293,7 @@ export async function build(G, zone) {
   for (const b of [33.35, 42.15]) stoopSolids.push({ poly: fr.rect(-3.5 - 0.56, -3.5 + 0.56, b - 0.56, b + 0.56), baseY: 0, topY: 1.6 });
   void G; void zone; void W3;
   return {
-    id: ID, group, solids: [...ringSolids, ...siteSolids, ...skySolids, ...stoopSolids, ...INT.solids], clear, view, stats,
+    id: ID, group, solids: [ringSolids[0], ...siteSolids, ...skySolids, ringSolids[1], ringSolids[2], ...stoopSolids, ...INT.solids], clear, view, stats,
     boxes: INT.boxes, interiorBoxes: INT.interiorBoxes, lights: INT.lights, navOpen: INT.navOpen, interior: INT.interior,
     update() { const ib = INT.interior.built; veil.visible = !(ib && ib.visible); },
   };

@@ -86,7 +86,7 @@ function prismZ(B, pts, z0, z1) {
 }
 
 // ---------------------------------------------------------------- materials (build only: no textures load before)
-function nameTex() { // bronze letters on transparent (2048 x 256 = 5.2 x 0.65 m)
+function nameTex() { // bronze letters on transparent (2048 x 256 = 8.4 x 1.05 m)
   return canvasTex(2048, 256, (g, w, h) => {
     g.clearRect(0, 0, w, h);
     g.font = '600 168px Optima, Candara, "Gill Sans", "Gill Sans MT", sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle';
@@ -96,7 +96,7 @@ function nameTex() { // bronze letters on transparent (2048 x 256 = 5.2 x 0.65 m
 }
 function bandTex() { // plum band with white lettering (2048 x 186 = 11 x 1.0 m)
   return canvasTex(2048, 186, (g, w, h) => {
-    g.fillStyle = '#5a2b4e'; g.fillRect(0, 0, w, h);
+    g.fillStyle = '#7a2456'; g.fillRect(0, 0, w, h);
     g.fillStyle = 'rgba(255,255,255,0.06)'; g.fillRect(0, 0, w, 6); g.fillStyle = 'rgba(0,0,0,0.18)'; g.fillRect(0, h - 6, w, 6);
     g.font = '500 92px "Helvetica Neue", Helvetica, Arial, sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillStyle = '#f4f1ee';
     g.fillText('Bill and Shirley Rice Design Studio', w / 2, h / 2 + 4, w - 120);
@@ -126,10 +126,11 @@ function materials() {
     carpet: std({ color: 0x6b6d70, roughness: 1 }),
     studioWall: std({ color: 0x55575a, roughness: 0.9, emissive: 0x141414 }),
     plum: (() => { const t = bandTex(); return std({ map: t, emissiveMap: t, emissive: 0xffffff, emissiveIntensity: 0.25, roughness: 0.8 }); })(),
-    name: std({ map: nt, emissiveMap: nt, emissive: 0x6a4a22, emissiveIntensity: 0.6, alphaTest: 0.5, metalness: 0.55, roughness: 0.35 }),
+    name: std({ map: nt, emissiveMap: nt, emissive: 0x8a6230, emissiveIntensity: 0.8, alphaTest: 0.5, metalness: 0.55, roughness: 0.35 }),
     nameSh: new MeshBasicMaterial({ name: 'msee_int_name_shadow', color: 0x000000, map: nt, transparent: true, opacity: 0.3, depthWrite: false }),
     white: std({ color: 0xf2f2ef, roughness: 0.5 }),
     fabric: std({ color: 0xb9bcbf, roughness: 0.9 }),
+    seatBlue: std({ color: 0x3f63a8, roughness: 0.85 }),
     lit: new MeshStandardMaterial({ name: 'msee_int_lit', color: 0xd8d4cc, emissive: 0x8a8780, emissiveIntensity: 1.0, roughness: 0.8 }),
     roomCeil: new MeshStandardMaterial({ name: 'msee_int_room_ceiling', color: 0xe8e8e4, emissive: 0x9a9890, emissiveIntensity: 1.0, roughness: 0.9 }),
   };
@@ -240,7 +241,7 @@ function plan(K, dry) {
   // name wall: limestone wainscot + cap, bronze letters with a soft shadow
   fx(17.94, FL, 32.95, X1, 1.55, 42.55, 'stone');
   fx(17.9, 1.55, 32.9, X1, 1.62, 42.6, 'stone');
-  { const w = 5.2, h = 0.65, y0 = 4.45, z0 = CB - w / 2, z1 = CB + w / 2, uv = [[0, 0], [1, 0], [1, 1], [0, 1]];
+  { const w = 8.4, h = 1.05, y0 = 4.05, z0 = CB - w / 2, z1 = CB + w / 2, uv = [[0, 0], [1, 0], [1, 1], [0, 1]];
     Q('name', 'x', X1 - 0.03, z0, z1, y0, y0 + h, -1, uv);
     Q('nameSh', 'x', X1 - 0.005, z0 + 0.02, z1 + 0.02, y0 - 0.035, y0 + h - 0.035, -1, uv);
   }
@@ -306,7 +307,7 @@ function plan(K, dry) {
   Q('studioWall', 'z', ZR, 4, 15, FL, 3.9, -1); Q('studioWall', 'x', 4, Z1, ZR, FL, 3.9, 1); Q('studioWall', 'x', 15, Z1, ZR, FL, 3.9, -1);
   Q('plum', 'z', ZR - 0.02, 4, 15, 2.9, 3.9, -1, [[1, 0], [0, 0], [0, 1], [1, 1]]);
   Q('wood', 'x', 4.02, 48.5, 50.3, FL, FL + 2.3, 1);
-  for (const z of [47.2, 48.8, 50.4]) for (const x of [5.3, 7.4, 9.5, 11.6, 13.7]) { desk(x, z, 1.8, 0.6); for (const s of [-0.45, 0.45]) chair(x + s, z - 0.5, Math.PI, 'fabric'); }
+  for (const z of [47.2, 48.8, 50.4]) for (const x of [5.3, 7.4, 9.5, 11.6, 13.7]) { desk(x, z, 1.8, 0.6); for (const s of [-0.45, 0.45]) chair(x + s, z - 0.5, Math.PI, 'seatBlue'); }
   for (const x of [6, 9.5, 13]) for (const z of [46.6, 48.5, 50.6]) dl(x, z, 3.894);
   for (const x of [8.5, 11.5, 14.5]) for (const z of [27.6, 28.9]) dl(x, z, 3.894);
 

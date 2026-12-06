@@ -403,3 +403,79 @@ Gaps
 
 Shots: `docs/alt/shots/academic-eng/int-me-*.jpg` (photo pairs: atrium, clock, commons, toys; lobby, stair, L2
 gallery, shaft, entry day).
+
+## Hall of Data Science and AI (`dsai`)
+
+Lib: `lib/alt-academic-eng-int-dsai.js` (`dsaiInterior(baseY)`), called from `dsai.js` (ours). The kit frame is the dsai
+module's (s, t) frame: origin O (-61.94, -223.72), U = (0.6243, 0.7812), V = (-0.7812, 0.6243), yaw atan2(-U1, U0), so
+local (x, z) = (s, t) and world = O + s·U + t·V. The 2024 entrance (door centre s 9, t 27.2) is at world (-77.57, -199.71).
+Lazy like the others: colliders eager, meshes built the first time the camera comes near.
+
+Inferred plan and heights (no floor plan found; inferred from the dsai.js masses and the nine MSKTD photos)
+- Lobby in the NW bar behind the storefront: s 9.9 to 15.6, t 22.4 to 30.8, white terrazzo, ceiling 4.2. The gold
+  Purdue seal is set diamond-wise in the terrazzo at (13.15, 27.2), half-diagonal 2.05, reading upright from the door.
+  The donor wall (cream stone tiles) on the north wall, board-formed concrete columns, green lounge pair, planters.
+- Commons in the one-storey infill: s 15.6 to 25.8, t 17.9 to 40.2, dark porcelain, ceiling 4.9, round oak tables with
+  white shell chairs, high oak tables with stools, lounge pairs, a kitchenette with oak cabinets on the south wall.
+- Atrium in the cross wing: s 26.1 to 33.5, ceiling 8.9, the cross wing's real upper windows (6.1 to 8.5) open in its
+  walls. The learning stair: 10 oak tiers (s 27.9 to 31.9, t 23.6 to 31.6) with cushions, a frosted glass guard on the
+  open side, and a 22-step stair lane beside it (s 31.9 to 33.5) up to the gallery at 4.6 (t 31.6 to 40.2) over a
+  glass-front computer classroom (glass at s 29.6) and open seating.
+
+What is modelled
+- Heroes: the oak learning stair with teal, blue, purple and grey cushions and step lights; the purple-blue data-network
+  wall (canvas) on the atrium east wall, a trapezoid that follows the stair, and again on the gallery south wall; the
+  gold seal in white terrazzo (greyEnv on the terrazzo and seal so the sky does not tint them).
+- Exposed white structure with linear LED pendants, ducts and cable trays; the blue band over the whiteboard wall; dark
+  gallery fascia; the "DATA SCIENCE AND AI" name sign and the oak slat wall on the atrium north side.
+- PURDUE UNIVERSITY wall panel on the gallery east wall over a navy wingback and a tan ottoman (v18).
+- The storefront from inside (dsai.js veils its own glass, mullions, transoms and leaves while the interior shows).
+- 8 point lights (warm), light pools, no shadows.
+
+Polish pass (after the first shots)
+- Oak lightened to a pale white oak (it read orange and brick-like); the seal was mirrored and is now a diamond that reads
+  from the door; the sign atlas grew to 1024 × 768 for the PURDUE panel; the tier side face got a dark stepped edge band
+  (tread and riser lines) so it reads as steps, not a wedge; the gallery got the panel, wingback and ottoman.
+
+Exterior changes (`dsai.js`, commented in its header)
+- Imports `dsaiInterior`; `slab()` takes a `y0` so solids can start above the interior: the NW bar is split round the
+  lobby (y0 4.2 over it), the infill round the commons, and the cross wing above 8.9. The 12 original masses are kept as
+  `covers` (for the tree `covered()` test) and returned.
+- The entrance storefront glass, mullions, transoms and door leaves (`leaves` takes a `pull` param) go into a `dsai-veil`
+  group in `near`, hidden while the interior is shown.
+- `solids` = exterior solids (with baseY + y0) followed by the interior solids; boxes, interiorBoxes, lights, navOpen
+  and interior are returned. The bake is stale for `dsai`.
+
+Capsule walk (`moveCapsule`, dsai.js colliders, fixes ON and OFF; identical results; the 15 `dsai` adds in
+`collision-fixes.json` are all outside the interior, stale 0)
+- Door lanes at t 26.7, 27.2 and 27.7 reach the lobby (s 12.9); walking back out works.
+- Blocks: storefront glass from inside (s 10.27) and outside (9.53 / 9.28), lobby north wall, commons north wall, the
+  kitchenette, the tier side (s 27.58), atrium east wall, the lane rail, the gallery edge guard (t 31.96), the gallery
+  south wall (39.88), the classroom glass (s 29.23), the gallery wingback (the ottoman is a step).
+- The lane climbs to 2.10 midway and 4.60 at the gallery; from the gallery to the top tier stays at 4.6 and down the
+  tiers ends at 0.02. Roofs hold: infill 5.40, cross wing 13.90, NW bar 13.70.
+
+Numbers
+- Interior: 17 meshes, 12.8k tris, 8 lights, 183 solids, 33 interiorBoxes, 5 navOpen, lazy, no interior mesh casts
+  shadows.
+- Near module: 30 draws (veil included), 32k tris; far: 8 draws.
+- Inside: 820 to 1240 calls (whole scene), 53 to 60 fps in the shot runs.
+- Uncapped static samples (`tools/hifi/interior-perf.mjs dsai`, quiet run): 400 / 200 / 100 / 50 / 20 m p95 11.6 / 13.3 /
+  15.9 / 14.0 / 16.2 ms against 12.2 / 13.2 / 15.1 / 16.3 / 15.9 ms with no interior; inside 70 fps (mean 14.2 ms), p95
+  19.1 ms, worst 33.7 ms. The approach walk timed out in CDP on that run.
+- Approach walk (second run, machine busy: every sample incl. no interior sat at p95 ~34 ms): 1458 frames in 25.6 s,
+  57 fps (mean 17.5 ms), p95 34.0 ms, worst 35.2 ms, 0 frames over 50 ms, 0 new shader programs. No prewarm needed.
+
+References: `reference/alt/dsai/interior/` (nine MSKTD architect photos, all rights reserved, needs-clearance; list in
+`sources.txt`).
+
+Textures: wood reuses `maple.jpg`; terrazzo, seal, porcelain, network wall, donor tiles, signs and the PURDUE panel are
+canvas generated.
+
+Gaps
+- The plan is inferred; the upper floors, offices and the locker / slat-ceiling study area (v13) are not modelled.
+- The seal is a simplified line drawing, not the real seal artwork.
+- The wingbacks are plain navy, not plaid; the carpet patchwork of v18 is not on the gallery.
+
+Shots: `docs/alt/shots/academic-eng/int-dsai-*.jpg` (entry, door, lobby, seal, name, commons, stair, stairside,
+gallery, net, netS, far).

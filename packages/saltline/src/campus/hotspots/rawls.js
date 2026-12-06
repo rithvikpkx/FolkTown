@@ -526,6 +526,6 @@ export async function build() {
     interiorBoxes: INT.interiorBoxes, lights: INT.lights, navOpen: INT.navOpen, interior: INT.interior,
     view: { x: vx, z: vz, yaw: Math.atan2(-(tx - vx), -(tz - vz)) },
     stats,
-    update() { if (veil) veil.visible = !INT.interior.built?.visible; },
+    update() { if (veil) veil.visible = !INT.interior.built?.visible; INT.interior.tod?.(); }, // tod: the vault's daylight follows the time of day
   };
 }

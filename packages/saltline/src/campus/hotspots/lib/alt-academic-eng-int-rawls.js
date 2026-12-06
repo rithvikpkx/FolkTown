@@ -21,6 +21,7 @@ import { createInterior, runPlan } from './interior-kit.js';
 import { std, tex, rng } from './common.js';
 import { clearArchGlassMaterial } from './glass.js';
 import { canvasTex } from './g7-extras-kit.js';
+import { currentTod } from '../../env/sky.js';
 
 // rawls.js values (the lib does not import its module): the wave roof underside
 const ZE = 385.0, RS = 21.4, RT = 0.6, XW = 331.7;
@@ -53,10 +54,13 @@ const GAPS = [[[SXL, SXE]], [[361.6, 364.6]], [[343.2, 346.2]], [], []]; // no g
 const WX = Array.from({ length: 12 }, (_, k) => 334.05 + 3.7 * k); // south wall window centres (all four upper floors)
 
 const c3 = (h) => new Color(h).toArray();
-const W1 = c3(0xffffff), CHERRY = c3(0xb8703f), TAN = c3(0xf8e2c0), DOORW = c3(0x9a5530), CARP = c3(0x5a5e6e), CARPD = c3(0x3e4250);
-const SLATE = c3(0x6c6e72), SLATED = c3(0x46484c), FASC = c3(0xfffcf6), WARM = c3(0xffd29a), PIL = c3(0x8aa2bc), BAND = c3(0xf2e4cc);
+// polish (coordinator, 6 Dec): honey cherry (refs rf02479ad / r15748b62), not orange-red; the carpet a mid charcoal that
+// catches light (its canvas carries the speckle; CARP / CARPD only shade it)
+const W1 = c3(0xffffff), CHERRY = c3(0xdab896), TAN = c3(0xf8e2c0), DOORW = c3(0xbc9068), CARP = c3(0xeef0f4), CARPD = c3(0xdadde4);
+const GROOVE = c3(0x80603e), RISER = c3(0x8c909c), COLT = c3(0xf2dcb4);
+const SLATE = c3(0x7c7e82), SLATED = c3(0x55575b), FASC = c3(0xfffcf6), WARM = c3(0xffd29a), PIL = c3(0xa4b8cc), BAND = c3(0xf2e4cc);
 const STEEL = c3(0xc6cacd), DST = c3(0x2e3034), GFR = c3(0x4f625f), PANE = c3(0x262e36), NAVY = c3(0x25355a), NAVY2 = c3(0x30436c);
-const MAT = c3(0x34363a), RIB = c3(0xa4a8ac), TYMP = c3(0x93a6b4), CAFE = c3(0xf2eee6), PLANT = c3(0x3f6a34), POT = c3(0x3a3c40);
+const MAT = c3(0x34363a), RIB = c3(0x8c9094), TYMP = c3(0xe8eef2), CAFE = c3(0xf2eee6), PLANT = c3(0x3f6a34), POT = c3(0x3a3c40);
 
 const sub = (a, b) => [a[0] - b[0], a[1] - b[1], a[2] - b[2]];
 const crs = (a, b) => [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]];
@@ -206,27 +210,41 @@ function signTex() {
     g.fillStyle = '#2a1d14'; g.fillRect(768, 640, 512, 128); txt('ATRIUM CAFÉ', 1024, 704, 54, '#f2d27a', 'center', 700, 'Georgia, serif');
   }, { repeat: false });
 }
-const TEXW = [creamTex, signTex];
+// atrium carpet: mid charcoal with a fine light / dark / blue fleck and faint mottling (512 px = 1.5 m; refs rbed4cc58, rf02479ad)
+function carpTex() {
+  const R = rng(34);
+  return canvasTex(512, 512, (g, w, h) => {
+    g.fillStyle = '#64686f'; g.fillRect(0, 0, w, h);
+    for (let i = 0; i < 40; i++) { g.fillStyle = R() < 0.5 ? 'rgba(130,136,150,0.08)' : 'rgba(40,42,48,0.08)'; g.beginPath(); g.ellipse(R() * w, R() * h, 20 + R() * 70, 14 + R() * 40, R() * 3, 0, Math.PI * 2); g.fill(); }
+    for (let i = 0; i < 16000; i++) { const r = R(); g.fillStyle = r < 0.42 ? 'rgba(34,36,42,0.5)' : r < 0.84 ? 'rgba(150,154,164,0.45)' : r < 0.95 ? 'rgba(96,110,140,0.5)' : 'rgba(210,210,214,0.55)'; g.fillRect(R() * w, R() * h, 1.5, 1.5); }
+  });
+}
+const TEXW = [creamTex, signTex, carpTex];
 const TEXC = new Map(), tx = (f) => { if (!TEXC.has(f)) TEXC.set(f, f()); return TEXC.get(f); };
 
 // ---------------------------------------------------------------- materials (build only: no textures load before)
 function materials() {
   const rep = (t, x, y = x) => { t.repeat.set(x, y); return t; };
   const cream = rep(tx(creamTex), 1 / 2.4), sign = tx(signTex);
+  // polish: the atrium is daylit and bright (refs): plaster self-lit warm with a low envMap (no sky tint); the soffits and
+  // the back walls' cove band glow amber from the concealed cove lights; the vault (and the end tympana) read white
   const M = {
-    carp: std({ map: rep(tex('hotspots/academic-eng/carpet-blue.jpg'), 1 / 1.5), vertexColors: true, roughness: 1, emissive: 0x0b0b0d }),
+    carp: std({ map: rep(tx(carpTex), 1 / 1.5), vertexColors: true, roughness: 0.9, envMapIntensity: 0.4, emissive: 0x24262a }),
     slate: greyEnv(std({ map: rep(tex('hotspots/academic-eng/granite-tile.jpg'), 1 / 1.2), vertexColors: true, roughness: 0.38, envMapIntensity: 0.55, emissive: 0x101113 }), 'rawlsSlate'),
-    wood: std({ map: rep(tex('hotspots/academic-eng/maple.jpg'), 0.8), vertexColors: true, roughness: 0.5, emissive: 0x2c180a }), // cherry / tan per vertex
-    cream: std({ map: cream, vertexColors: true, roughness: 0.85, emissive: 0x332e26 }),
-    vault: std({ color: 0xf6f4ee, roughness: 0.9, emissive: 0x6a6860 }), // the white translucent barrel, glowing a little
+    wood: std({ map: rep(tex('hotspots/academic-eng/maple.jpg'), 0.8), vertexColors: true, roughness: 0.5, envMapIntensity: 0.6, emissive: 0x201810 }), // cherry / tan per vertex
+    cream: std({ map: cream, vertexColors: true, roughness: 0.85, envMapIntensity: 0.3, emissive: 0x7a7262, emissiveMap: cream }),
+    glow: std({ map: cream, vertexColors: true, roughness: 0.85, envMapIntensity: 0.2, emissive: 0xd08a42, emissiveMap: cream }),
+    vault: std({ color: 0xffffff, roughness: 0.9, envMapIntensity: 0, emissive: 0xf4f2ec }), // the white translucent barrel, daylit
+    cove: new MeshStandardMaterial({ name: 'rawls_int_cove', color: 0xffffff, emissive: 0xffb45e, emissiveIntensity: 1.5, roughness: 0.6 }),
     vc: std({ vertexColors: true, roughness: 0.8, emissive: 0x161410 }),
     vcS: std({ vertexColors: true, roughness: 0.35, metalness: 0.6 }),
     fab: std({ vertexColors: true, roughness: 0.95, emissive: 0x08080a }),
-    glass: clearArchGlassMaterial({ name: 'rawls_int_glass' }),
+    // frameless low-iron guards: clear, a faint pale edge only (ref rbed4cc58), not the default green
+    glass: clearArchGlassMaterial({ name: 'rawls_int_glass', tint: 0xf0f4f3, minAlpha: 0.04, maxAlpha: 0.4, edge: [0.92, 0.94, 0.94], envMapIntensity: 0.8 }),
     light: new MeshStandardMaterial({ name: 'rawls_int_light', color: 0xffffff, emissive: 0xffe6c4, emissiveIntensity: 2.0, roughness: 0.4 }),
     sign: std({ map: sign, emissiveMap: sign, emissive: 0xffffff, emissiveIntensity: 0.3, roughness: 0.5 }),
   };
-  for (const [k, m] of Object.entries(M)) { if (!m.name) m.name = `rawls_int_${k}`; if (k !== 'glass' && k !== 'light') m.userData.interior = true; }
+  for (const [k, m] of Object.entries(M)) { if (!m.name) m.name = `rawls_int_${k}`; if (k !== 'glass' && k !== 'light' && k !== 'cove') m.userData.interior = true; }
   return M;
 }
 
@@ -236,15 +254,21 @@ export function rawlsInterior() {
   const D = createInterior({ ...o, dry: true });
   runPlan(plan(D, true)); // unsliced: colliders now
   const res = D.finish();
-  let warmM = null, building = null;
+  let warmM = null, building = null, mats = null, lastTod = '';
   const interior = {
+    // the vault and the end tympana are daylit glazing: white by day, warm at sunset, dark blue at night (rawls.js update())
+    tod: () => {
+      const t = mats && currentTod(); if (!t || t === lastTod) return; lastTod = t;
+      mats.vault.emissive.set(t === 'night' ? 0x182030 : t === 'sunset' ? 0xe6c49c : t === 'overcast' ? 0xdcdcda : 0xf4f2ec);
+    },
     anchor: [354, 392], radius: 120, show: 40,
     entrances: [[XW - 0.5, (DZ0 + DZ1) / 2, 1.6]],
     // canvases one per slice, then the materials, while approaching; the build in ~6 ms slices, once (re-entry: same promise)
     warm: [...TEXW.map((f) => () => tx(f)), () => { warmM ??= materials(); }],
     build: () => (building ??= (async () => {
-      const K = createInterior({ ...o, meshOnly: true, materials: warmM ?? materials() });
-      warmM = null; await runPlan(plan(K, false), 6);
+      mats = warmM ?? materials();
+      const K = createInterior({ ...o, meshOnly: true, materials: mats });
+      warmM = null; interior.tod(); await runPlan(plan(K, false), 6);
       const { tris } = K.finish();
       K.group.userData.tris = tris;
       K.group.traverse((m) => { if (m.isMesh) m.castShadow = false; }); // the shell shades it
@@ -256,7 +280,7 @@ export function rawlsInterior() {
 }
 
 function* plan(K, dry) {
-  const COLK = new Set(['vc', 'vcS', 'fab', 'carp', 'slate', 'wood', 'cream']);
+  const COLK = new Set(['vc', 'vcS', 'fab', 'carp', 'slate', 'wood', 'cream', 'glow']);
   const B = (k) => K.buf(k, COLK.has(k));
   const cc = (k, col) => (COLK.has(k) ? col || W1 : undefined);
   const Q = (k, axis, c, u0, u1, v0, v1, n, col, uvs) => { if (!dry) aq(B(k), axis, c, u0, u1, v0, v1, n, uvs, cc(k, col)); };
@@ -380,8 +404,8 @@ function* plan(K, dry) {
       if (i < 4) QN('carp', [x0, y, AZ0], [x1, y, AZ0], [x1, y, z1], [x0, y, z0], [0, 1, 0], CARPD, [[x0, AZ0], [x1, AZ0], [x1, z1], [x0, z0]]);
       const ft = i < 4 && !gap ? y + 0.08 : y;
       QN('cream', [x0, y - ST, z0], [x1, y - ST, z1], [x1, ft, z1], [x0, ft, z0], n, FASC, [[x0, y - ST], [x1, y - ST], [x1, ft], [x0, ft]]);
-      QN('cream', [x0, y - ST, AZ0], [x1, y - ST, AZ0], [x1, y - ST, z1], [x0, y - ST, z0], [0, -1, 0], WARM, [[x0, AZ0], [x1, AZ0], [x1, z1], [x0, z0]]);
-      QN('light', [x0, y - ST - 0.006, z0 - 0.42], [x1, y - ST - 0.006, z1 - 0.42], [x1, y - ST - 0.006, z1 - 0.32], [x0, y - ST - 0.006, z0 - 0.32], [0, -1, 0]);
+      QN('glow', [x0, y - ST, AZ0], [x1, y - ST, AZ0], [x1, y - ST, z1], [x0, y - ST, z0], [0, -1, 0], WARM, [[x0, AZ0], [x1, AZ0], [x1, z1], [x0, z0]]);
+      QN('cove', [x0, y - ST - 0.006, z0 - 0.42], [x1, y - ST - 0.006, z1 - 0.42], [x1, y - ST - 0.006, z1 - 0.32], [x0, y - ST - 0.006, z0 - 0.32], [0, -1, 0]);
       if (i < 4 && !gap) {
         const g0 = z0 - 0.06, g1 = z1 - 0.06;
         QN('glass', [x0, y + 0.08, g0], [x1, y + 0.08, g1], [x1, y + 1.0, g1], [x0, y + 1.0, g0], n);
@@ -399,9 +423,9 @@ function* plan(K, dry) {
   for (let i = 0; i < 4; i++) {
     const y = LV[i], top = (i < 3 ? LV[i + 1] : RF) - ST;
     Q('cream', 'z', AZ0, XD, AX1, y, top - 1.3, 1);
-    Q('cream', 'z', AZ0, XD, AX1, top - 1.3, top, 1, WARM);
+    Q('glow', 'z', AZ0, XD, AX1, top - 1.3, top, 1, WARM);
     Q('vc', 'z', AZ0 + 0.004, XD, AX1, y, y + 0.1, 1, DST);
-    for (const x of WX) fx(x - 0.28, y, AZ0, x + 0.28, top, AZ0 + 0.12, 'cream', PIL);
+    for (const x of WX) fx(x - 0.28, y, AZ0, x + 0.28, top, AZ0 + 0.12, 'vc', PIL);
     for (let k = 0; k < 11; k++) if (R() < 0.6) doorZ(WX[k] + 1.85, AZ0, 1, y, 1.0, 2.3);
   }
 
@@ -433,15 +457,15 @@ function* plan(K, dry) {
     const NZ = 12;
     for (let j = 0; j < NZ; j++) {
       const z0 = AZ0 + ((AZ1 - AZ0) * j) / NZ, z1 = AZ0 + ((AZ1 - AZ0) * (j + 1)) / NZ;
-      QN('vcS', [x, 23.6, z0], [x, 23.6, z1], [x, yV(z1) + 0.02, z1], [x, yV(z0) + 0.02, z0], [n, 0, 0], TYMP);
+      QN('vault', [x, 23.6, z0], [x, 23.6, z1], [x, yV(z1) + 0.02, z1], [x, yV(z0) + 0.02, z0], [n, 0, 0], TYMP);
       beam('vcS', [x + n * 0.04, 23.6, z1], [x + n * 0.04, yV(z1), z1], 0.07, STEEL);
     }
     beam('vcS', [x + n * 0.04, 25.4, AZ0], [x + n * 0.04, 25.4, AZ1], 0.06, STEEL);
     fx(Math.min(x, x + n * 0.25), 23.48, AZ0, Math.max(x, x + n * 0.25), 23.6, AZ1, 'cream', FASC);
   }
   Q('wood', 'x', AX1 - 0.02, 391.6, 398.4, LC, CT, -1, CHERRY);
-  for (let z = 391.9; z < 398.3; z += 0.3) Q('vc', 'x', AX1 - 0.024, z - 0.012, z + 0.012, LC, CT, -1, c3(0x5a3018));
-  for (const y of LV) Q('vc', 'x', AX1 - 0.024, 391.6, 398.4, y - 0.02, y + 0.02, -1, c3(0x5a3018));
+  for (let z = 391.9; z < 398.3; z += 0.3) Q('vc', 'x', AX1 - 0.024, z - 0.012, z + 0.012, LC, CT, -1, GROOVE);
+  for (const y of LV) Q('vc', 'x', AX1 - 0.024, 391.6, 398.4, y - 0.02, y + 0.02, -1, GROOVE);
 
   yield;
   // ---------------------------------------------------------------- the barrel vault: white panels on the roof's curve, grey
@@ -459,7 +483,7 @@ function* plan(K, dry) {
   yield;
   // ---------------------------------------------------------------- the colonnade: six tan columns to the roof slab, wood sleeves
   for (const x of COLX) {
-    CY('wood', x, COLZ, COLR, FY, CT, 16, TAN, { top: false });
+    CY('cream', x, COLZ, COLR, FY, CT, 16, COLT, { top: false }); // polish: smooth pale tan plaster (r3d835368, rbed4cc58), not wood
     CY('wood', x, COLZ, COLR + 0.04, FY, 2.6, 16, CHERRY);
     hitP(ring(x, COLZ, COLR + 0.04), 0, LC);
     hitP(ring(x, COLZ, COLR), LV[0], LV[1] - ST);
@@ -471,13 +495,13 @@ function* plan(K, dry) {
   for (let k = 1; k < NR; k++) {
     const x0 = SX0 + TR * (k - 1), x1 = x0 + TR, top = FY + k * RH;
     Q('carp', 'y', top, x0, x1, SZ0, SZ1, 1, CARPD);
-    Q('carp', 'x', x0, SZ0, SZ1, top - RH, top, -1, c3(0x34374a));
+    Q('carp', 'x', x0, SZ0, SZ1, top - RH, top, -1, RISER);
     fx(x0 - 0.006, top - 0.012, SZ0, x0 + 0.05, top + 0.004, SZ1, 'vcS', STEEL);
     Q('wood', 'z', SZ0, x0, x1, FY, top, -1, CHERRY);
     hit(x0, SZ0, x1, SZ1, 0, top, fl);
     hit(x0, SZ0, x1, SZ0 + 0.06, top, top + 1.0);
   }
-  Q('carp', 'x', SXL, SZ0, SZ1, LV[0] - RH, LV[0], -1, c3(0x34374a));
+  Q('carp', 'x', SXL, SZ0, SZ1, LV[0] - RH, LV[0], -1, RISER);
   fx(SXL - 0.006, LV[0] - 0.012, SZ0, SXL + 0.05, LV[0] + 0.004, SZ1, 'vcS', STEEL);
   Q('carp', 'y', LV[0], SXL, SXE, EDGE[0](SXL), SZ1, 1, CARPD);
   Q('wood', 'z', EDGE[0](SXL), SXL, SXE, FY, LV[0] - ST, -1, CHERRY);
@@ -499,7 +523,7 @@ function* plan(K, dry) {
   for (const [x0, x1, h] of CHEEK) {
     Q('wood', 'z', SZ1, x0, x1, FY, h, -1, CHERRY); Q('wood', 'z', CZ1, x0, x1, FY, h, 1, CHERRY);
     Q('wood', 'y', h, x0, x1, SZ1, CZ1, 1, CHERRY);
-    for (let x = x0 + 0.15; x < x1 - 0.05; x += 0.15) Q('vc', 'z', CZ1 + 0.003, x - 0.012, x + 0.012, FY, h, 1, c3(0x5a3018));
+    for (let x = x0 + 0.15; x < x1 - 0.05; x += 0.15) Q('vc', 'z', CZ1 + 0.003, x - 0.012, x + 0.012, FY, h, 1, GROOVE);
     hit(x0, SZ1, x1, CZ1, 0, h);
   }
   Q('wood', 'x', CHEEK[0][0], SZ1, CZ1, FY, CHEEK[0][2], -1, CHERRY);
@@ -570,11 +594,12 @@ function* plan(K, dry) {
   yield;
   // ---------------------------------------------------------------- lights (8), pools
   const lt = (x, y, z, i, d, color = 0xffe2c0) => K.light(x, y, z, { intensity: i, distance: d, color, decay: 1.6 });
-  lt(336.4, 3.9, 382.3, 16, 12); // lobby
+  lt(336.4, 3.4, 382.3, 16, 12); // lobby (below the ceiling: no hot spot on it)
   lt(341.0, 4.0, 395.0, 22, 16); lt(356.0, 4.0, 395.0, 22, 16); lt(370.0, 4.0, 395.0, 22, 16); // atrium floor
   lt(356.0, 3.9, 387.6, 14, 14); // colonnade
-  lt(345.0, 14.0, 393.0, 30, 22); lt(365.0, 14.0, 393.0, 30, 22); // the balconies
-  lt(354.0, 22.0, 393.0, 40, 30, 0xeef2ff); // daylight from the vault
+  // the cove up-light: warm, in the void just off the wave edges, washing the soffits and the back walls' cove bands
+  lt(346.0, LV[1] - 1.6, 391.6, 30, 20, 0xffc68a); lt(366.0, LV[2] - 1.2, 391.8, 30, 20, 0xffc68a);
+  lt(354.0, 22.0, 393.0, 60, 32, 0xfdfbf6); // daylight from the vault
   for (const [x, z, r, i] of [[336.4, 382.3, 3.0, 0.12], [341.0, 395.0, 3.4, 0.1], [356.0, 395.0, 3.6, 0.1], [370.0, 395.0, 3.6, 0.1], [356.0, 387.6, 3.0, 0.1]])
     K.lightPool(x, z, r, { y: FY + 0.012, intensity: i });
   for (let x = 343.0; x < AX1; x += 3.7) dl(x, 387.6, LV[0] - ST - 0.005); // colonnade downlights in the first balcony's soffit

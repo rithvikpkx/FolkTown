@@ -112,6 +112,7 @@ function hallMats(S) {
     teal: std({ color: S.spandrel ?? 0x92c6c4, roughness: 0.45 }), // window spandrel panel: Owen teal, Tarkington / Wiley coral (photos)
     coping: std({ color: 0xd6dadd, roughness: 0.3, metalness: 0.55 }), // bright aluminium parapet cap (photos)
     glass: parallaxGlassMaterial({ room: [2.55, 2.9, 4.2], seed, lit: 0.5 }),
+    cglass: std({ color: 0xd2e0e6, roughness: 0.05, metalness: 0.2, transparent: true, opacity: 0.16, depthWrite: false }), // S.blockClear panes (empty unless opted in)
     dglass: std({ color: 0x24323a, roughness: 0.05, metalness: 0.5, transparent: true, opacity: 0.4, depthWrite: false }),
     vest: std({ color: 0xd8d0be, roughness: 0.8, emissive: 0x2a2620 }),
     vfloor: std({ color: 0x7d746a, roughness: 0.6 }),
@@ -190,7 +191,7 @@ export function hall(G, S) {
     const opens = (D.open ?? []).filter((o) => ivs.some((iv) => iv.s0 - 0.01 <= o.r[0] && o.r[2] <= iv.s1 + 0.01 && lo(iv) <= o.r[1] + 0.01));
     const holes = opens.map((o) => o.r);
     for (const iv of ivs) {
-      for (const L of D.layers ?? []) { const y0 = Math.max(L.y0, lo(iv)); if (y0 < L.y1 - 0.005) K.wall(L.buf, f, iv.s0, y0, iv.s1, L.y1, L.o ? [] : holes, L.su ?? 1, L.sv ?? 1, L.o ?? 0); }
+      for (const L of D.layers ?? []) { const y0 = Math.max(L.y0, lo(iv)); if (y0 < L.y1 - 0.005) K.wall(L.buf, f, iv.s0, y0, iv.s1, L.y1, L.o ? (L.holes ?? []) : holes, L.su ?? 1, L.sv ?? 1, L.o ?? 0); }
       for (const b of D.bands ?? []) {
         if (lo(iv) > b.y0 + 0.01) continue;
         const a = Math.max(iv.s0, b.s0 ?? -1e9), c = Math.min(iv.s1, b.s1 ?? 1e9); if (c - a < 0.02) continue;
@@ -350,7 +351,8 @@ export function hall(G, S) {
   };
   const blockFace = (v, f) => {
     const ivs = ivsOf(v, f), n = Math.max(1, Math.round(f.L / 3.66)), p = f.L / n, xs = Array.from({ length: n + 1 }, (_, k) => k * p);
-    const D = { layers: [{ buf: B.panel, y0: Y.PL, y1: Y.LEDGE, su: PSU, sv: PSV }, { buf: B.stone, y0: Y.UP0, y1: Y.UP1, o: -0.3, su: 0.4, sv: 0.4 }], open: [], items: [],
+    const clear = []; // S.blockClear bays: holes in the recessed stone backing behind their clear glass
+    const D = { layers: [{ buf: B.panel, y0: Y.PL, y1: Y.LEDGE, su: PSU, sv: PSV }, { buf: B.stone, y0: Y.UP0, y1: Y.UP1, o: -0.3, su: 0.4, sv: 0.4, holes: clear }], open: [], items: [],
       bands: [{ buf: B.precast, y0: Y.LEDGE, y1: Y.UP0, o1: 0.42, su: 0.35, sv: 0.35 }, { buf: B.precast, y0: Y.UP1, y1: Y.BTOP, o1: 0.34, su: 0.35, sv: 0.35 }],
       far: [{ buf: F.farBlock, y0: 0, y1: Y.BTOP, su: 1 / p, sv: 1 / Y.BTOP }] };
     // court entrance (centre of the court face): recessed aluminium door pair under a precast canopy on steel posts
@@ -359,9 +361,10 @@ export function hall(G, S) {
       const c = (k + 0.5) * p, w = Math.min(2.3, p - 1.1);
       if (!(S.blockNoLower?.(f, c)) && !(court && Math.abs(c - ce) < EW + w / 2 + 0.3)) D.open.push({ r: [c - w / 2, 0.75, c + w / 2, 1.95], fn: () => K.win(f, c - w / 2, 0.75, c + w / 2, 1.95, { dep: 0.14, reveal: B.stone, frame: B.white, fw: 0.05, flatFrame: true, cols: 3, blinds: 0.3 }) });
       const a = xs[k] + (k ? 0.21 : 0.25), b = xs[k + 1] - (k + 1 < n ? 0.21 : 0.25);
+      if (S.blockClear?.(f, a, b)) clear.push([a, Y.SPAN + 0.06, b, Y.UP1]);
       D.items.push({ s0: a, s1: b, y0: Y.UP0, y1: Y.UP1, fn: (yb) => {
         if (yb < Y.SPAN - 0.1) { K.quad(B.coral, f, a, yb, b, Y.SPAN, 0); K.blk(B.white, f, a, Y.SPAN - 0.05, b, Y.SPAN + 0.06, 0, 0.07); for (const s of [a + (b - a) / 3, a + (2 * (b - a)) / 3]) K.blk(B.white, f, s - 0.02, yb, s + 0.02, Y.SPAN, 0, 0.04); }
-        const g0 = Math.max(yb, Y.SPAN + 0.06); K.quad(S.blockClear?.(f, a, b) ? B.dglass : B.glass, f, a, g0, b, Y.UP1, -0.02); K.blk(B.white, f, (a + b) / 2 - 0.035, g0, (a + b) / 2 + 0.035, Y.UP1, -0.02, 0.05);
+        const g0 = Math.max(yb, Y.SPAN + 0.06); K.quad(S.blockClear?.(f, a, b) ? B.cglass : B.glass, f, a, g0, b, Y.UP1, -0.02); K.blk(B.white, f, (a + b) / 2 - 0.035, g0, (a + b) / 2 + 0.035, Y.UP1, -0.02, 0.05);
       } });
     }
     if (court) {

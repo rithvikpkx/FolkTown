@@ -331,7 +331,7 @@ function plan(K, o = {}) {
     const holes = wins.map(([u0, u1, y0]) => ({ u0, u1, y0, y1: 5.75 }));
     face('navy', f, 0, f.L, FU, CU, holes);
     for (const h of holes) {
-      win(f, h.u0, h.u1, h.y0, h.y1, 0.06, 'navy', 'alum', false);
+      win(f, h.u0, h.u1, h.y0, h.y1, 0.37, 'navy', 'alum', false);
       for (const [a, b] of [[h.u0 - 0.36, h.u0 + 0.02], [h.u1 - 0.02, h.u1 + 0.36]]) pleats(f, clampS(f, a), clampS(f, b), 3.4, BK - 0.05, 0.03, 0.15, 6);
       K.beam(B('alum'), f.P(clampS(f, h.u0 - 0.4), BK - 0.05, 0.12), f.P(clampS(f, h.u1 + 0.4), BK - 0.05, 0.12), 0.025);
     }
@@ -342,7 +342,7 @@ function plan(K, o = {}) {
   { const holes = WIN_W.map(([a, b]) => ({ u0: a - UZ0, u1: b - UZ0, y0: 3.86, y1: 5.75 }));
     face('navy', uW, 0, uW.L, FU, CU, [...holes, { u0: DZ0 - UZ0, u1: DZ1 - UZ0, y0: FU, y1: DY }]);
     for (const h of holes) {
-      win(uW, h.u0, h.u1, h.y0, h.y1, 0.06, 'navy', 'alum', false);
+      win(uW, h.u0, h.u1, h.y0, h.y1, 0.37, 'navy', 'alum', false);
       for (const [a, b] of [[h.u0 - 0.36, h.u0 + 0.02], [h.u1 - 0.02, h.u1 + 0.36]]) pleats(uW, clampS(uW, a), clampS(uW, b), 3.4, BK - 0.05, 0.03, 0.15, 6);
       K.beam(B('alum'), uW.P(clampS(uW, h.u0 - 0.4), BK - 0.05, 0.12), uW.P(clampS(uW, h.u1 + 0.4), BK - 0.05, 0.12), 0.025);
     }

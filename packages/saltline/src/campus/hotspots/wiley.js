@@ -91,7 +91,7 @@ export async function build(G = {}) {
     if (!H.inVol(x, z, 1.2)) trees.push([x, z, sp, s]);
   }
   // photo: big spruces either side of the lobby walks, taller than Tarkington's
-  for (const L of SITE.lobbyFeet) for (const sd of [-5.8, 5.8]) { const p = L.f.P(L.c + sd, 0, L.out - 0.4); trees.push([p[0], p[2], 'spruce', 0.85]); }
+  for (const L of SITE.lobbyFeet) for (const sd of [-5.8, 5.8]) { let p = L.f.P(L.c + sd, 0, L.out - 0.4); if (p[0] > -585) p = L.f.P(L.c + sd * 0.72, 0, L.out - 0.4); trees.push([p[0], p[2], 'spruce', 0.85]); } // the block-side one kept clear of the lounge windows
 
   // ---------- the west lobby + upper lounge interior (lib/wiley-lobby.js); stand-in room faces behind the storefront for when the
   // interior is not shown (beyond `see`): back, side walls, floor and ceiling just outside the interior's own faces ----------

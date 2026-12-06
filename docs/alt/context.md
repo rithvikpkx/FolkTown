@@ -584,6 +584,64 @@ daylit photo; chairs and tables are kit boxes.
 | All interior surfaces, signs, murals | generated in code (canvas textures, kit geometry) | own work | own |
 | Ford interior photos (reference only) | see `reference/alt/ford-dining/interior/sources.txt` | Scholer Corporation | needs-clearance |
 
+## Interiors: CoRec atrium (`hotspots/cordova.js`, `hotspots/lib/cordova-interior.js`)
+
+The east entrance of the France A. Córdova Recreational Sports Center, behind the angled
+three-storey glass box. Reachable on foot through the glass vestibule under the sign canopy.
+
+* **Vestibule.** Two pairs of double glass doors in the outer line and two in the inner line,
+  silver frames, a rubber walk-off mat, a white header and LED downlights.
+* **Atrium.** Glossy white porcelain tile with the black and gold inlay bands, silver
+  columns on black bases, the level 2 decks with gold fascias and perforated metal guards,
+  cardio machines along the glass and the balcony, the level 3 running track (grey lanes,
+  white lane lines), grey upper walls with vertical LED bars, the MAC doors, the court
+  windows above the track, and LED strips on a white beam ceiling.
+* **Climbing wall.** The sculpted dark grey tower in the rock-wall bays: faceted rock panels,
+  about 150 coloured holds, top ropes, a grey split-face CMU parapet with a cap, blue mats.
+* **Front desk.** The white member services desk with the gold band and the PURDUE RecWell
+  front, three screens, the hanging MEMBER SERVICES sign, a directory totem, the TV wall
+  and clock on the brick, the olive lounge and the "fuel" café counter with its green glow.
+* **Gym glimpse.** Ground-floor glass on the north brick wall, looking into a basketball
+  court: maple floor with markings, white CMU with the blue stripe, trusses, LED strips,
+  backboards, and mats on the end wall.
+
+Shell: the box glass splits into a hero curtain (storefront and transom, which turns clear
+while the interior shows), the upper glass (`ebglass`, which also turns clear), and a
+vertex-coloured stand-in (`fk`: floors, deck edges, track, the rock quad, holds) that shows
+from far away and hides once the interior is shown. The old rock, track and machine meshes
+are gone, so the shell mesh count is unchanged. Interior meshes do not cast sun shadows.
+`see` is 40 m: farther out you see the stand-in.
+
+References: `reference/alt/cordova/interior/` (27 PurdueRecWell Flickr photos, see
+`sources.txt`; rw-24965997414 balcony and lobby, rw-25070524024 rock wall, rw-23123973284
+lobby from above) and `reference/hifi-v2/interiors/cordova/local-cordova-dusk-climbing-wall.jpg`.
+Reference only. Every texture is drawn in code.
+
+Colliders: **changed.** Zone M (the glass box massing) is hollowed into 9 pieces: the
+deck slab, the upper slabs split around the rock pocket, and the roof above the ceiling.
+The interior adds the glass lines with door gaps, columns, deck guards, desk, totem, café
+counter, the climbing enclosure, furniture and the gym glass (129 solids in the record).
+`collision-fixes.json` still has old cordova plugs that fill the atrium until the next
+re-audit. The capsule walk (r 0.32, h 1.8, step-up, `&colfix=0`) is clear: outside →
+both door pairs → vestibule → atrium → desk; desk → past the columns → gym glass; along the
+gym glass; atrium → café counter; vestibule → lounge.
+
+Numbers: interior 17 meshes, about 16k triangles, 8 lights. Frames inside are 670 to 1030
+calls. Outside, by distance to the atrium (old → new calls, min/max of 5 samples): 20 m
+666/712 → 682/729 (the interior is shown through the glass, +16 meshes); 50 m 674/722 →
+719/719 (stand-in, same 59 meshes); 100 m 778/832 → 776/830; 200 m 848/888 → 847/887;
+400 m 778/822 → 777/821.
+
+Shots (`docs/alt/shots/context/`): `int-corec-atrium-vs-ref.jpg` (rw-24965997414 left),
+`int-corec-climbing-vs-ref.jpg` (rw-25070524024 left), `int-corec-lobby-vs-ref.jpg`
+(rw-23123973284 left), `int-corec-entrance-night-vs-ref.jpg` (dusk photo left),
+`int-corec-atrium.jpg`, `int-corec-climbing.jpg`, `int-corec-desk.jpg`,
+`int-corec-gym-glimpse.jpg`, `int-corec-deck.jpg`, `int-corec-entrance-daynight.jpg`.
+
+Gaps: no stairs, so the decks and the track can't be reached; cardio machines, sofas and
+tables are kit boxes; the rock is a faceted shell with box holds, not sculpted relief;
+the gym is a glimpse box, not the real court hall; there are no people.
+
 ## Look rounds
 
 * Round 1: grey boxes replaced; palette too uniform. Round 2: NE houses read well, hip

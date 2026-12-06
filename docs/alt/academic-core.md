@@ -8,7 +8,7 @@ Shared tooling: `packages/saltline/demo-alt-core.html` (`?h=a,b,c` subject + nei
 
 | Building | Module id | World centre | Near tris / draws | Far tris / draws | State |
 |---|---|---|---|---|---|
-| Hovde Hall | `hovde` | (−31.8, −105.3) | 49,270 / 24 | 439 / 8 | at bar (4 rounds + 3 roof + 4 approach rounds) |
+| Hovde Hall | `hovde` | (−31.8, −105.3) | 49,270 / 24 | 439 / 8 | at bar (4 rounds + 3 roof + 4 approach rounds); lazy interior (lobby + stair hall) 14.6k / 20 |
 | University Hall | `university-hall` | (−95.3, 224.3) | 25,760 / 18 | 264 / 9 | at bar (4 rounds) |
 | Beering Hall | `beering` | (−170, 190) | 33,720 / 28 | 252 / 7 | at bar (H1, 3 rounds), see `academic-core/beering.md` |
 | Heavilon site | `heavilon-site` | (185, 118) | 4,496 / 7 | 40 / 2 | at bar (H1, webcam rounds), see `academic-core/heavilon-site.md` |
@@ -51,6 +51,19 @@ Spaces (local y 0 = the porch, 2.75 m above the module base):
 References: no interior photographs were found. `reference/alt/hovde/23.jpg` (the porch doors) and `24.jpg` (the name plaque), both needs-clearance, show only the outside. The rooms are inferred for a 1937 collegiate Georgian administration building (coordinator OK). The marble, oak and terrazzo textures are reused (`hifi/univ/marble.jpg`, `hifi/univ/oak.jpg`, `hifi/elliott/terrazzo.jpg`). The canvas textures (seal, laylight, portraits, flags, directory, plaque, door signs, contact ramp) are generated in code.
 
 Exterior changes: the `ringW` block solid is split into a shell round the interior: the wings, the centre-block side and rear walls, the basement under the porch-level floor, the door jambs and lintel, and the upper floors over the lobby ceiling and the laylight well (`proxyFrom 0`). The centre door is an open frame (no glass) with a granite threshold. The front flight, the porch and the two side flights are now stepped solids. Before this they were only in `floor()`, so the shooter and the bots could not climb to the porch (the shooter walked through the steps at ground level). The far proxy is unchanged.
+
+Walk-in (`.scratch/hv-walkin.mjs`, real physics; `.scratch/hv-test.mjs`, node path probe). The route covers the front flight, the porch, the door, the lobby, the stair hall, the central flight to the landing, the east return flight, and the gallery east to west. It also checks that the gallery and landing balustrades block, walks back out down the front flight, and jumps in the lobby.
+- Shooter with `colfix=0`: ALL OK.
+- `?walk=1`: ALL OK.
+- Shooter with collision fixes ON: stopped at the old `hovde` plug across the front flight (local x −6.38..6.12, z −19.39..−18.99, top 2.0 m, flag 2). It was added when the flight had no colliders. The coordinator is removing it at merge. The two side plugs (x ±11.3..11.7) stay.
+- Node probe: 0 of 269 path points blocked; the gallery, landing and flight-side edges all block.
+
+Perf (`interior-perf.mjs hovde`, this machine is noisy):
+- Inside: 52–66 fps, about 900 calls. At 400..20 m, shipped vs no interior is within noise.
+- Approach (25 s), three shipped runs: frames over 50 ms 3 / 7 / 1, new programs 0 / 1 / 0.
+- Approach baseline (`&interiors=0`), two runs: frames over 50 ms 3 / 34.
+
+Shots: `shots/academic-core/int-hv-*.jpg` (entrance, door25, thr, lobby, lobby-back, hall, landing, gallery).
 
 ## University Hall (`university-hall.js`)
 

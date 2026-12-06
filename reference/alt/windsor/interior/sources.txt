@@ -12,3 +12,52 @@ windsor-servery-2005.jpg
   Credit: Purdue News Service photo / David Umberger
   Licence: unknown -> needs-clearance
   Resized to 1600 px (q78). Servery: granite counters, copper kettles, butcher-block table, harlequin tile, cone pendants.
+
+rg-duhme-hall-img1.jpg
+  Source: https://rgcollaborative.com/projects/purdue-university-duhme-hall/87/Image1-optimized.jpg
+  Page:   https://rgcollaborative.com/projects/Education/purdue-university-duhme-hall
+  Credit: RG Collaborative (architect project photo)
+  Licence: unknown -> needs-clearance
+  Basement lounge.
+
+rg-duhme-hall-img2.jpg
+  Source: https://rgcollaborative.com/projects/purdue-university-duhme-hall/88/Image2-optimized.jpg
+  Page:   https://rgcollaborative.com/projects/Education/purdue-university-duhme-hall
+  Credit: RG Collaborative (architect project photo)
+  Licence: unknown -> needs-clearance
+  Lobby corridor: oak panel wainscot, leaded-glass oak door, cream walls, crown moulding, brass chandelier.
+
+rg-duhme-hall-img3.jpg
+  Source: https://rgcollaborative.com/projects/purdue-university-duhme-hall/89/Image3-optimized.jpg
+  Page:   https://rgcollaborative.com/projects/Education/purdue-university-duhme-hall
+  Credit: RG Collaborative (architect project photo)
+  Licence: unknown -> needs-clearance
+  Living room: white strapwork plaster ceiling, limestone fireplace with gilt mirror, oak bookcases, burnt-orange wall, wingbacks, sage sofas, scroll carpet.
+
+rg-wood-hall-img1.jpg
+  Source: https://rgcollaborative.com/projects/purdue-university-wood-hall/93/Image1-optimized.jpg
+  Page:   https://rgcollaborative.com/projects/Education/purdue-university-wood-hall
+  Credit: RG Collaborative (architect project photo)
+  Licence: unknown -> needs-clearance
+  Basement lounge.
+
+rg-wood-hall-img2.jpg
+  Source: https://rgcollaborative.com/projects/purdue-university-wood-hall/94/Image2-optimized.jpg
+  Page:   https://rgcollaborative.com/projects/Education/purdue-university-wood-hall
+  Credit: RG Collaborative (architect project photo)
+  Licence: unknown -> needs-clearance
+  Basement lounge.
+
+rg-wood-hall-img3.jpg
+  Source: https://rgcollaborative.com/projects/purdue-university-wood-hall/95/Image3-optimized.jpg
+  Page:   https://rgcollaborative.com/projects/Education/purdue-university-wood-hall
+  Credit: RG Collaborative (architect project photo)
+  Licence: unknown -> needs-clearance
+  Living room: strapwork ceiling, limestone fireplace, oak wainscot, beige damask walls, camelback sofas, round coffee tables, brass sconces.
+
+rg-wood-hall-img4.jpg
+  Source: https://rgcollaborative.com/projects/purdue-university-wood-hall/96/Image4-optimized.jpg
+  Page:   https://rgcollaborative.com/projects/Education/purdue-university-wood-hall
+  Credit: RG Collaborative (architect project photo)
+  Licence: unknown -> needs-clearance
+  Basement study.

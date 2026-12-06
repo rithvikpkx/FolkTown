@@ -20,6 +20,12 @@
 // console saves the rooms and exits, and Wings starts it again. This tool never sends "restart"
 // to an AIO server.
 //
+// A server that follows a site (FOLLOW_SITE in the settings file, as the dev server does): the
+// deploy also uploads tools/net/follow-site.mjs as follow.mjs and makes it what the server starts.
+// It runs the bundle, and replaces it with the build that site serves whenever that changes, so
+// after the first deploy nobody has to deploy this server again. Step 7 then waits for a new
+// process, whatever its version: the site's build may replace the uploaded one at any moment.
+//
 // Settings come from .env.deploy at the repo root, which tools/net/danbot-setup.sh writes. The
 // other commands (check, info, probe, …) are small helpers for that script; see --help. The API
 // key is never printed.
@@ -44,6 +50,7 @@ import { fileURLToPath } from 'node:url';
 import { parseArgs } from 'node:util';
 import { gunzipSync } from 'node:zlib';
 import { BAKE_VERSION } from '../../packages/sim/src/saltline/bake.ts';
+import { siteOrigin } from './follow-site.mjs';
 import {
   createPanelClient,
   DEFAULT_PANEL_URL,
@@ -67,6 +74,9 @@ export const DEFAULT_COLLISION_DIR = join(REPO_ROOT, 'packages/saltline/public/c
 /** Oldest Node the bundle runs on; `minNode` in dist/build.json overrides it. */
 export const MIN_NODE = '20.12.0';
 export const BUNDLE_NAME = 'server.mjs';
+/** tools/net/follow-site.mjs on a server that follows a site (FOLLOW_SITE). */
+export const FOLLOWER_NAME = 'follow.mjs';
+const FOLLOWER_SOURCE = join(HERE, 'follow-site.mjs');
 export const TLS_CERT_NAME = 'origin-cert.pem';
 export const TLS_KEY_NAME = 'origin-key.pem';
 const COLLISION_BIN = 'collision.bin.gz';
@@ -240,6 +250,8 @@ const ENV_OVERRIDE_KEYS = [
   'ALLOWED_ORIGINS_EXTRA',
   'EXTRA_TRUSTED_PROXIES',
   'CLOUDFLARE_IPS_URL',
+  'FOLLOW_SITE',
+  'FOLLOW_INTERVAL_S',
   'SERVER_ENV_[A-Za-z0-9_]+',
 ];
 const ENV_OVERRIDES = new RegExp(`^(?:${ENV_OVERRIDE_KEYS.join('|')})$`);
@@ -254,6 +266,27 @@ export function loadDeployConfig(envFile, env = process.env) {
 }
 
 // ── Settings for the server ────────────────────────────────────────────────────────────────────
+
+/**
+ * The site this server follows (FOLLOW_SITE, as https://host), or null for a server that only a
+ * deploy changes.
+ */
+export function followSite(config) {
+  if (!config.FOLLOW_SITE) return null;
+  let origin;
+  try {
+    origin = siteOrigin(config.FOLLOW_SITE);
+  } catch (e) {
+    throw new DeployError(e.message);
+  }
+  const seconds = config.FOLLOW_INTERVAL_S;
+  if (seconds !== undefined && seconds !== '' && !(/^\d+$/.test(seconds) && Number(seconds) >= 5)) {
+    throw new DeployError(
+      `FOLLOW_INTERVAL_S must be a whole number of seconds, 5 or more, not "${seconds}".`,
+    );
+  }
+  return origin;
+}
 
 function splitList(value) {
   return String(value ?? '')
@@ -403,7 +436,7 @@ function envLine(key, value) {
  *
  * @param {Record<string, string>} config
  * @param {{ route: string, cloudflareRanges?: string[], metricsToken?: string,
- *   tls?: boolean }} opts
+ *   tls?: boolean, follow?: string | null }} opts
  * @returns {{ text: string, keys: string[], values: Map<string, string> }}
  */
 export function buildServerEnv(config, opts) {
@@ -426,6 +459,10 @@ export function buildServerEnv(config, opts) {
   if (opts.tls) {
     values.set('TLS_CERT_FILE', TLS_CERT_NAME);
     values.set('TLS_KEY_FILE', TLS_KEY_NAME);
+  }
+  if (opts.follow) {
+    values.set('FOLLOW_SITE', opts.follow);
+    if (config.FOLLOW_INTERVAL_S) values.set('FOLLOW_INTERVAL_S', config.FOLLOW_INTERVAL_S);
   }
   for (const [key, value] of Object.entries(config)) {
     const m = /^SERVER_ENV_([A-Za-z_][A-Za-z0-9_]*)$/.exec(key);
@@ -836,9 +873,11 @@ const MODULE_PACKAGE = { name: 'folktown-server', private: true, type: 'module' 
  * @returns {{ type: string, variable: string, entry: string, dir: string,
  *   setVariable: { key: string, value: string } | null, packageJson: object | null,
  *   dirPackageJson: boolean, script: { path: string, content: string } | null,
- *   launch: 'power' | 'console', launchCommand: string | null, notes: string[] }}
+ *   launch: 'power' | 'console', launchCommand: string | null, follower: boolean,
+ *   notes: string[] }}
  */
-export function planLayout(detected) {
+export function planLayout(detected, { follow = false } = {}) {
+  if (follow) return planFollowLayout(detected);
   const plan = {
     type: detected.type,
     variable: detected.variable,
@@ -850,11 +889,46 @@ export function planLayout(detected) {
     script: null,
     launch: 'power',
     launchCommand: null,
+    follower: false,
     notes: [],
   };
   return detected.type === 'nodejs'
     ? planNodeLayout(detected, plan)
     : planAioLayout(detected, plan);
+}
+
+/**
+ * A server that follows a site starts follow.mjs, which runs server.mjs beside it. The follower
+ * replaces files by name in its own folder, so the startup setting has to be exactly this: one the
+ * deploy can set, or one that already is.
+ */
+function planFollowLayout(detected) {
+  const node = detected.type === 'nodejs';
+  const want = node ? FOLLOWER_NAME : `node ${FOLLOWER_NAME}`;
+  const plan = {
+    type: detected.type,
+    variable: detected.variable,
+    entry: BUNDLE_NAME,
+    dir: '/',
+    setVariable: null,
+    packageJson: node ? { ...MODULE_PACKAGE } : null,
+    dirPackageJson: false,
+    script: null,
+    launch: 'power',
+    launchCommand: null,
+    follower: true,
+    notes: [],
+  };
+  if ((detected.value ?? '').trim() === want) return plan;
+  if (!detected.editable) {
+    throw new DeployError(
+      `FOLLOW_SITE needs ${detected.variable} to be "${want}", and it is locked to ` +
+        `${showValue(detected.value)}. Ask DBH staff to make it editable or to set it to that, ` +
+        'or take FOLLOW_SITE out of the settings file.',
+    );
+  }
+  plan.setVariable = { key: detected.variable, value: want };
+  return plan;
 }
 
 function planNodeLayout(detected, plan) {
@@ -1298,7 +1372,7 @@ async function applyVariable(client, detected, layout, log, warn) {
   } catch (e) {
     if (!(e instanceof PanelError) || (e.status !== 400 && e.status !== 422)) throw e;
     warn(`The panel won't change ${key} (${e.detail || `HTTP ${e.status}`}); keeping its value.`);
-    return planLayout({ ...detected, editable: false });
+    return planLayout({ ...detected, editable: false }, { follow: layout.follower });
   }
 }
 
@@ -1859,6 +1933,7 @@ async function deploySteps(opts, progress) {
   if (opts.timeoutS) t.healthTimeoutMs = opts.timeoutS * 1000;
   const clock = makeClock(dryRun);
   const route = tlsRoute(config);
+  const follow = followSite(config);
   const began = clock.now();
   if (dryRun) {
     const type = TYPE_NAMES[opts.simulateType ?? 'aio'];
@@ -1900,7 +1975,7 @@ async function deploySteps(opts, progress) {
       `${address.host}:${address.port}; ${detected.variable} = ${showValue(detected.value)}` +
       `${detected.editable ? '' : ' (locked)'}`,
   );
-  let layout = planLayout(detected);
+  let layout = planLayout(detected, { follow: !!follow });
   if (layout.setVariable) {
     progress.changing = true;
     layout = await applyVariable(client, detected, layout, log, warn);
@@ -1910,6 +1985,10 @@ async function deploySteps(opts, progress) {
   if (route === 'cloudflare' && !dryRun) await checkSetupDrift(config, address, warn);
 
   const files = [{ name: posix.basename(layout.entry), data: bundle.data }, ...collision.files];
+  if (layout.follower) {
+    files.push({ name: FOLLOWER_NAME, data: readFileSync(FOLLOWER_SOURCE) });
+    log(`  The server follows ${follow}: it replaces this build with the one that site serves.`);
+  }
   const total = files.reduce((sum, f) => sum + f.data.length, 0);
   const names = files.map((f) => f.name).join(', ');
   log(`[3/7] Upload into ${layout.dir}: ${names} (${formatBytes(total)})`);
@@ -1946,6 +2025,7 @@ async function deploySteps(opts, progress) {
     cloudflareRanges: ranges,
     metricsToken,
     tls: !!tls,
+    follow,
   });
   if (tls) {
     await client.writeFile(dirFile(layout.dir, TLS_CERT_NAME), tls.certPem);
@@ -1966,7 +2046,8 @@ async function deploySteps(opts, progress) {
     dryRun,
     consoleUrl,
     target,
-    version: bundle.version,
+    // a following server may already be on the site's build when it is asked: any new process counts
+    version: layout.follower ? null : bundle.version,
     minNode: bundle.minNode,
     before: null,
     readHealth: (ms = t.healthRequestMs) =>
@@ -2001,9 +2082,9 @@ async function deploySteps(opts, progress) {
     dryRun,
   };
   if (dryRun) {
-    const shown = bundle.version ?? '(new)';
+    const shown = layout.follower ? 'a new process' : `version ${bundle.version ?? '(new)'}`;
     log(
-      `[7/7] Health: would poll ${target.url} until it reports version ${shown} on Node ` +
+      `[7/7] Health: would poll ${target.url} until it reports ${shown} on Node ` +
         `${bundle.minNode} or later`,
     );
     log('Dry run done: nothing was sent.');
@@ -2096,7 +2177,7 @@ async function cmdConfigure(config, checkOnly, io) {
   const attrs = await client.server();
   const startup = await client.startup();
   const detected = detectServerType(startup);
-  const layout = planLayout(detected);
+  const layout = planLayout(detected, { follow: !!followSite(config) });
   const changes = [];
   if (layout.setVariable) changes.push({ kind: 'variable', ...layout.setVariable });
   if (detected.type === 'nodejs') {
@@ -2546,7 +2627,9 @@ export const USAGE = `Usage: pnpm deploy:server [options]
 
 Builds packages/server and deploys it to the DanBot Hosting server named in .env.deploy (which
 tools/net/danbot-setup.sh writes): upload, write .env, drain the old process, start the new one,
-and wait for /healthz to report the new version.
+and wait for /healthz to report the new version. With FOLLOW_SITE=https://<site> in the settings
+file the server then follows that site: it replaces its build with the one the site serves
+whenever that changes (tools/net/follow-site.mjs), and nobody deploys it again.
 
 Deploy options:
   --dry-run             Print each panel request instead of sending it. Nothing is changed, and

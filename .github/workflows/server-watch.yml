@@ -1,0 +1,66 @@
+# Server watch: every 15 minutes, checks that the live and dev game servers answer, answer quickly, and
+# run the world (dev: also the version) that their sites serve. A failed run means a server needs a look;
+# the run page's summary says which server and why. The check is tools/net/watch.mjs; run it by hand with
+# `node tools/net/watch.mjs` (see its header for the options).
+#
+# GitHub runs the schedule only from the default branch (main). It emails a failed run to whoever last
+# changed the cron lines below (in practice whoever pushed or merged that change to main), as their
+# notification settings allow. GitHub turns the schedule off after 60 days without activity in the
+# repository; re-enable it on the Actions page.
+#
+# The daily run at 14:41 UTC also fails when a certificate has fewer than 30 days left.
+#
+# Issues are off. When on, the watch keeps one GitHub issue per outage (per server): opened when a check
+# fails or warns (a certificate warning counts), updated when what fails or warns changes, and closed
+# once nothing fails or warns. To turn them on, set the repository variable SERVER_WATCH_ISSUES to "on"
+# (Settings > Secrets and variables > Actions > Variables). SERVER_WATCH_ASSIGNEES (comma-separated
+# logins) picks who is assigned and mentioned; AtharvParsewar when unset. No secrets are needed.
+name: Server watch
+
+on:
+  schedule:
+    - cron: "7,22,37,52 * * * *"
+    - cron: "41 14 * * *"
+  workflow_dispatch:
+  push:
+    branches: ["**"]
+    paths:
+      - ".github/workflows/server-watch.yml"
+      - "tools/net/follow-site.mjs"
+      - "tools/net/test-server.mjs"
+      - "tools/net/test-servers.json"
+      - "tools/net/watch.mjs"
+
+permissions:
+  contents: read
+  issues: write
+
+# One group per ref: a branch's runs (which never touch issues) can't hold up or cancel a pending run on
+# main, and main's runs (schedule, push, dispatch) still take turns, so two issue syncs never overlap.
+concurrency:
+  group: server-watch-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  watch:
+    name: Check the live and dev servers
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - name: Get the check
+        uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+          sparse-checkout: tools/net
+      - name: Check the servers
+        env:
+          # This string must match the daily cron line above exactly.
+          DAILY: ${{ github.event.schedule == '41 14 * * *' }}
+          ISSUES: ${{ vars.SERVER_WATCH_ISSUES == 'on' && github.ref == 'refs/heads/main' }}
+          GITHUB_TOKEN: ${{ vars.SERVER_WATCH_ISSUES == 'on' && github.ref == 'refs/heads/main' && github.token || '' }}
+          ASSIGNEES: ${{ vars.SERVER_WATCH_ASSIGNEES || 'AtharvParsewar' }}
+        run: |
+          args=()
+          if [ "$DAILY" = "true" ]; then args+=(--cert-fail); fi
+          if [ "$ISSUES" = "true" ]; then args+=(--issues --assignee "$ASSIGNEES"); fi
+          node tools/net/watch.mjs "${args[@]}"

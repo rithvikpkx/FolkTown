@@ -3,6 +3,9 @@
 // 1967 eight-storey slab: mauve granite ground floor, buff Indiana limestone panels with 1.3 m vertical window strips at a 3.65 m
 // pitch (white vent pairs at every floor), corrugated-metal mechanical penthouse with three dark louvres, blank clock tower on the
 // east end with the 2000s glass skybridge to Rawls on a single white column. World metres, x east, z south, y up, y=0 local grade.
+// Walk-in ground floor (the Krannert Drawing Room behind the State Street entrance) by alt/academic-eng: a lazy interior in
+// lib/alt-academic-eng-int-krannert.js. The north-facade glass and the entrance doors are 'veil_' buckets that hide once the
+// interior is built, and the slab collider is split round the ground floor (see solids()).
 import { packPlain } from './lib/alt-academic-core-pack.js';
 import { Color, DoubleSide, MeshStandardMaterial } from 'three';
 import { Group } from 'three';
@@ -10,6 +13,7 @@ import { Kit, pbr, flat, parallaxGlass, offsetRing, cv, ctex, hasDOM, shrubClust
 import { lodPump } from './lib/g7-extras-kit.js';
 import { buildWalkTrees } from '../env/trees.js';
 import { walkTreeSolids } from './lib/alt-academic-core-conifer.js';
+import { krannertInterior } from './lib/alt-academic-eng-int-krannert.js';
 
 import { trackPaving } from './lib/alt-academic-core-nograss.js';
 let PAVED = []; // this module's thin paving footprints (world), set in site(): loader `noGrass`
@@ -134,6 +138,8 @@ function mats() {
       g.fillStyle = '#cfb991'; g.font = 'bold 22px Georgia, serif'; g.fillText('PURDUE', 22, 980);
     }, { fallback: 0x30384a }),
   };
+  // veil buckets: north-facade glass/doors in front of the walk-in ground floor, hidden while the interior is shown
+  M.veil_gglass = M.gglass; M.veil_dglass = M.dglass; M.veil_grille = M.grille; M.veil_dframe = M.wframe;
   return M;
 }
 
@@ -215,9 +221,11 @@ function buildNear(M) {
   facade(K, [XW, ZN], [XE, ZN], [0, -1], {
     strips: S_NORTH,
     ground: (F) => [
-      ...[242.5, 247.9, 253.3, 280.0, 285.4, 290.8].map((c) => win3(F, c)),
-      grille(F, 259.9, 262.4), door(F, 263.8, 268.0), grille(F, 269.8, 271.6),
-      { ...span(F, 274.4, 275.3), v0: 0.3, v1: 3.7, depth: 0.15, glass: 'gglass', frame: 'wframe', fw: 0.06 },
+      win3(F, 242.5),
+      ...[247.9, 253.3, 280.0, 285.4, 290.8].map((c) => ({ ...win3(F, c), glass: 'veil_gglass' })),
+      { ...grille(F, 259.9, 262.4), glass: 'veil_grille' }, { ...door(F, 263.8, 268.0), glass: 'veil_dglass', frame: 'veil_dframe' },
+      { ...grille(F, 269.8, 271.6), glass: 'veil_grille' },
+      { ...span(F, 274.4, 275.3), v0: 0.3, v1: 3.7, depth: 0.15, glass: 'veil_gglass', frame: 'wframe', fw: 0.06 },
     ],
   });
   facade(K, [XE, ZN], [XE, ZS], [1, 0], {});
@@ -336,7 +344,10 @@ function buildNear(M) {
   K.cyl('white', 306.3, 399.35, 1.0, 14.4, 15.0, 20, { caps: false });
 
   site(K);
-  packPlain(K); return K.group(ID + ':near');
+  packPlain(K, /^veil_/);
+  const g = K.group(ID + ':near'), veil = new Group(); veil.name = ID + '-veil';
+  for (const m of [...g.children]) if (/:veil_/.test(m.name)) veil.add(m);
+  g.add(veil); return g;
 }
 
 // ---------------------------------------------------------------------------------------------------------------------------
@@ -444,7 +455,7 @@ const TREES = [
 
 function solids() {
   const S = [
-    { poly: FP, baseY: 0, topY: YT, surface: 'concrete' },
+    { poly: rect(XW, ZN, 245.2, ZL), baseY: 0, topY: YT, surface: 'concrete' }, // FP minus the walk-in ground floor: rest in slabSolids()
     { poly: ANNEX, baseY: 0, topY: 4.75, surface: 'concrete' },
     { poly: rect(TX1, 391.3, 303.1, 397.1), baseY: 0, topY: 3.95, surface: 'concrete' },
     { poly: rect(246.4, ZL, 254.0, 425.4), baseY: 0, topY: 4.55, surface: 'concrete' },
@@ -457,10 +468,24 @@ function solids() {
   for (const [x, z, ax] of BENCHES) { const hx = ax === 'x' ? 0.9 : 0.25, hz = ax === 'x' ? 0.25 : 0.9; S.push({ poly: rect(x - hx, z - hz, x + hx, z + hz), baseY: 0, topY: 0.45, surface: 'concrete' }); }
   return S;
 }
+// the rest of the slab round the walk-in ground floor (x 245.2..297.5, z 383.75..398.6 below 3.95; the stair void to 8.9);
+// appended after the tree trunks so earlier solid indices are unchanged
+function slabSolids() {
+  const s = (poly, baseY = 0, noNav = false) => ({ poly, baseY, topY: YT, surface: 'concrete', ...(noNav ? { noNav: true } : {}) });
+  return [
+    s(rect(245.2, 398.6, XE, ZS)), s(rect(245.2, 397.0, 257.5, 398.6)), s(rect(245.2, ZS, XL, ZL)), s(rect(XE, TZ0, TX1, TZ1)),
+    s(rect(297.5, ZN, XE, 398.6)), s(rect(245.2, ZN, 263.8, 383.75)), s(rect(268.0, ZN, 297.5, 383.75)),
+    s(rect(263.8, ZN, 268.0, 383.75), 2.4, true), // door lintel
+    s(rect(266.6, 389.8, 269.5, 396.6)), // lift core
+    s(rect(245.2, 383.75, 297.5, 389.8), 3.95, true), s(rect(245.2, 389.8, 259.6, 398.6), 3.95, true),
+    s(rect(266.6, 389.8, 297.5, 398.6), 3.95, true), s(rect(259.6, 389.8, 266.6, 398.6), 8.9, true),
+  ];
+}
 
 export async function build() {
   const M = { ...mats(), ...farMats() };
   const near = buildNear(M), far = buildFar(M);
+  const INT = krannertInterior(), veil = near.getObjectByName(ID + '-veil');
   const walkPts = TREES.map(([x, z, sp, scale]) => ({ x, z, sp, scale }));
   const trees = buildWalkTrees({ trees: walkPts });
   trees.name = ID + ':trees';
@@ -478,15 +503,17 @@ export async function build() {
     clear: [[[220, 370], [307.8, 370], [307.8, 426.3], [220, 426.3]]],
     group,
     noGrass: PAVED,
-    solids: [...solids(), ...walkTreeSolids(walkPts)], // trunk colliders appended
+    solids: [...solids(), ...walkTreeSolids(walkPts), ...slabSolids(), ...INT.solids], // trunk colliders, slab split, interior appended
     boxes: [
       { min: [BX0, 15.0, BZ0], max: [BX1, 20.8, BZ1], surface: 'metal', noNav: true },
       { min: [259.2, 4.35, 376.4], max: [276.9, 4.95, ZN], surface: 'concrete', noNav: true },
       { min: [XL, 4.1, 411.0], max: [268.9, 4.75, 422.3], surface: 'concrete', noNav: true },
       { min: [TX1, 3.6, 390.8], max: [304.9, 3.95, 397.6], surface: 'concrete', noNav: true },
+      ...INT.boxes,
     ],
+    interiorBoxes: INT.interiorBoxes, lights: INT.lights, navOpen: INT.navOpen, interior: INT.interior,
     view: { x: vx, z: vz, yaw: Math.atan2(-(tx - vx), -(tz - vz)) },
     stats,
-    update() {},
+    update() { const ib = INT.interior.built; if (veil) veil.visible = !(ib && ib.visible); },
   };
 }

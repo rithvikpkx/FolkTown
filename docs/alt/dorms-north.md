@@ -265,11 +265,31 @@ The kit car (`car()` in `lib/alt-dorms-north-kit.js`) is a detailed procedural s
   - Eye level: `int-wileyhall-desk`, `int-wileyhall-stair`, `int-wileyhall-in`, `int-wileyhall-lounge`, `int-wileyhall-piano`, `int-wileyhall-sw`.
   - Walk-in: `int-wileyhall-walk1`, `int-wileyhall-walk2`, `int-wileyhall-walk3`.
   - Exterior and night: `int-wileyhall-entrance-day`, `int-wileyhall-entrance-night`, `int-wileyhall-lounge-night`, `int-wileyhall-above`.
+- **Polish pass (6 Dec):**
+  - Lounge windows: the lounge's block windows are now see-through. A new opt-in hall hook, `S.blockClear(f, a, b)`, is passed only by Wiley, for the N bays from x −581.1 to −566.5 and the W bays. Those bays get clear `cglass` instead of parallax glass, plus holes in the recessed stone backing. The interior's window reveals now run 0.37 m out to that glass, with no daylight pane.
+  - The N and W window walls are interior entrances, so the lounge shows from the lot within 50 m. Its stand-in back walls, floor and ceiling in `wiley.js` cover it beyond that.
+  - Cost: +1 exterior draw (`cglass`). The interior is unchanged at 27 draws. Owen and Tarkington are unchanged, since their `cglass` buffer stays empty and the kit skips it.
+  - Lobby approach: the dark strip in the entrance pair was grass tufts growing through the lobby walk. The halls never passed the loader `noGrass`. `wiley.js` now records every walk and pad it lays, plus the stair footprint, as `noGrass`.
+  - Clipped hedges now run either side of the steps. The block-side spruce moves to 0.72 × its offset, because its branches came through the lounge's W windows.
+  - No collider changes.
+  - Shots: `int-wileyhall-ext-north`, `int-wileyhall-ext-lounge`, `int-wileyhall-windows`, and `int-wileyhall-entrance-day` (retaken).
 - **Gaps:**
-  - The lounge's real block windows are not cut through the hall's exterior. The daylight panes sit just inside the stone layer, so the lounge cannot be seen from outside.
+  - Tarkington and Owen still have no `noGrass` on their walks.
   - The sofas are kit boxes with a canvas plaid, not the real rounded-arm sofas.
   - The ceiling has no supply-air grilles, and the curtains are stacks rather than drawn panels.
   - The upper floors and corridors beyond the lounge doors are not modelled (closed doors).
+
+### Wiley Dining and Cary polish (6 Dec)
+- **Wiley Dining:**
+  - The cylinder pendant cluster and the bar's mini pendants now have dark top caps, with the wire starting at the cap.
+  - New hero pose `int-wiley-bar-hero`: standing at the south end of the bar arc, with the stools and soffit in the foreground.
+  - Perf: 31 draws, 47.4k tris.
+- **Cary:**
+  - The slat cloud moiré is fixed. The slat reveal geometry is gone. A new 256 px `slatTex` (eight 0.12 m honey slats with 22 mm dark reveals, world-UV mapped) carries the reveals, and its mipmaps fade them to plain honey at distance.
+  - The lounge carpet is busier, with 260 rings and dots plus 46 concentric ring clusters.
+  - The lounge T-bar grid is thinner (14 mm) and off-white (`reveal`) instead of grey aluminium.
+  - Perf: 28 draws, 14.5k tris.
+  - No collider changes.
 
 ### Owen Hall (`owen`): context fixes
 The coordinator flagged three objects from a camera at (-520, g+6, -560). That camera is inside the east wing (GIS x -531.6..-519.5), so two of the three are the building seen from within:

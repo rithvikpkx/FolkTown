@@ -235,3 +235,84 @@ Gaps
 
 Shots: `docs/alt/shots/academic-eng/int-msee-*.jpg` (name-wall photo pair, ring photo pair, studio photo pair, wide,
 stair, L2 gallery, entry day, entry night).
+
+## Krannert Building, Krannert Drawing Room (`krannert`)
+
+Lib: `lib/alt-academic-eng-int-krannert.js` (`krannertInterior()`), called from `krannert.js`. World coordinates, no
+module frame. Note: `krannert.js` is an academic-core hero module (cross-team ownership); the edits there are limited to
+the north-facade veil buckets, the slab solid split and the build hook-up described below.
+
+Inferred plan and heights (no published floor plan exists; inferred from the six OfficeWorks photos and the north facade
+openings in `krannert.js`)
+- Ground floor behind the north facade, floor at 0.02 (FL), ceiling 3.7 (CE), ceiling board / plenum top 3.95 (CB).
+  Window wall at z 383.4, glass 383.55, door line 383.65, inner wall face 383.75.
+- West lounge: x 245.2 to 257.5, z 383.75 to 397.0, carpet with a blue runner. A blue wall stub at x 257.4 to 257.6,
+  z 383.75 to 388 and a circle-lattice screen at z 388.35 to 390.25; the lounge is entered south of 390.25.
+- Lobby: x 257.5 to 269.5, terrazzo, behind the main door (centre x 265.9, clear opening 2.0 × 2.4 m).
+- Stair hall: a double-height void x 259.6 to 266.6, z 389.8 (north edge an arc z = 389.8 + 0.1247(x − 263.4)²) to
+  398.6, ceiling 8.9. White helical stair centred (262.6, 393.8), radii 1.0 to 2.3, 26 risers of 0.207 m from θ 90° to
+  360°, up to a landing at 5.4 (L2, 0.35 slab): landing x 262.6 to 266.6, z 393.8 to 396.6, and a strip x 259.6 to
+  266.6, z 396.6 to 398.6 with two L2 doors at z 397.6 (decorative). Glass guards on the open edges.
+  Lift core x 266.6 to 269.5, z 389.8 to 396.6. Teal currency-symbol mural on the double-height wall.
+- East wing: x 269.7 to 297.5, z 383.75 to 398.6, carpet with a blue runner, maple-slat coffers. Team block x 273 to
+  288.5: four rooms of 3.875 m, fronts at z 394.45 / 394.7 with trapezoid glass openings and booth alcoves to z 396.1
+  under a blue LED fascia (alcove seats reachable; rooms not enterable). A free-standing maple-slat wedge pod
+  x 290.4 to 293.0 (both ends lean out, 3.1 m tall) with a quartz bar and 5 teal stools on its east face, after photo
+  4383. Service block x 288.5 to 293.0 south of the pod. Café tables, a credenza and a Purdue screen at the east end.
+
+What is modelled
+- Hero: the white spiral stair in the double-height void with the teal mural behind it, seen through the lattice screen.
+- The lounge set (curved blue sectional, starburst tub chairs, high-back booths with lime cushions, a high-back chair,
+  club chairs), window counters with stools, east-wing club chairs, sectional, booths, pod and bar, posters.
+- Floor finishes: canvas terrazzo (cream with fine chips) in the lobby, canvas carpet with a blue runner elsewhere,
+  acoustic tile ceiling.
+
+Exterior changes (`krannert.js`)
+- The north facade ground-floor windows 247.9 to 290.8, both grilles, the door glass and frame and the narrow window moved
+  into a `krannert-veil` group that hides while the interior is shown.
+- Colliders changed: the footprint slab solid is split. Solid index 0 is now the west strip rect(XW, ZN, 245.2, ZL), and
+  13 slab pieces are appended after the walk-tree trunks (south and west parts, the tower, the north walls either side
+  of the door, a noNav lintel, the lift core, and noNav over-ceiling solids at 3.95 up, 8.9 up over the void). The
+  interior appends its own colliders (97 solids, 79 boxes after the polish, which added booth and club-chair boxes).
+  There are no krannert entries in `collision-fixes.json`. No `krannert.js` collider change since the first pass.
+  The bake is stale for `krannert`.
+- Capsule walk (`moveCapsule`, krannert.js colliders): canopy → door → lobby → lounge (and the deep lounge) → window
+  counter blocks; lobby → east wing → pod/bar aisle; door side leaves block; stair foot → helix to 5.4 → landing →
+  strip; the guards and the window glass block.
+
+Polish pass (after photos 4351 / 4374)
+- Upholstery: the curved sectional, the club chairs and the lounge seats use a printed fabric canvas (grey diamond,
+  dot and fleck print on a 0.5 m tile, tinted blue / teal by vertex colour).
+- Carpet: light grey (#a7acb4) field with small dark curling swirls and speckle, with the blue runner kept.
+- Ceiling: a suspended maple-slat cloud over the lounge (x 248.0 to 255.6, z 391.4 to 395.6, at 3.42) with a black
+  backer and fascia, linear LED lines and cables; three maple-slat coffers in the east wing; the linear pendants now
+  run parallel to the windows (z 385.9, at 3.2), one per window bay, with a light strip.
+- Density: tall blue-backed booths in the lounge and two in the east wing, round side tables, more tub and club
+  chairs, a wood table with tubs; window counters with blue stools as before.
+- Stair room: the void's west and south upper walls are maple with black reveals every 1.2 m; a donor wall on the
+  south wall (maple backer, navy panel "THE KRANNERT DRAWING ROOM" with name rows, gold rails).
+- Light: all eight lights warm (0xffe2c0) and lifted; tile and terrazzo emissives warmed.
+
+Numbers
+- Interior: 21 meshes, 13.3k tris, 8 lights (K.light), lazy, no interior mesh casts shadows.
+- Near module: about 21 draws, 38k tris (4 of the draws are the veil meshes); far: 3 draws.
+- Approach walk (`tools/hifi/interior-perf.mjs krannert`, after the polish): worst frame 34 ms, 0 frames over 50 ms,
+  0 new shader programs. Inside: 751 calls (whole scene), p95 12.3 ms.
+- Far-pack: interior meshes are never packed. At (410, 372) the interior is hidden and the veil is back.
+
+References: `reference/alt/krannert/interior/` (six OfficeWorks project photos, needs-clearance; list in
+`sources.txt`).
+
+Textures: maple reuses `maple.jpg`; terrazzo, swirl carpet, runner, tile, mural, fabrics, print upholstery, donor wall,
+lattice and signs are canvas generated.
+
+Gaps
+- The stair position, void size and L2 are inferred; L2 is a landing stub only.
+- Team rooms are not enterable; the service block is inferred; the pod was moved to match photo 4383.
+- The lounge depth (to z 397) is inferred.
+
+Not interior: the Stanley Coulter tree-toggle hitch (see the CL50 section) belongs to the stanley-coulter vegetation,
+not to any interior here.
+
+Shots: `docs/alt/shots/academic-eng/int-krannert-*.jpg` (photo pairs 4351, 4374, 4383, 4400; stair, landing, entry day,
+entry night, wide, far).

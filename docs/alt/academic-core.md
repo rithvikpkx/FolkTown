@@ -150,6 +150,21 @@ Shots (re-shot): `int-hicks-ref` is now a side by side, the reference photo on t
 ![Hicks lawn eye night](shots/academic-core/int-hicks-lawn-eye-night.jpg)
 ![Hicks court](shots/academic-core/int-hicks-court.jpg)
 
+## Elliott Hall of Music interior (`elliott.js`, lazy)
+
+The hall is enterable through the PURDUE BANDS door. The plan is in `hotspots/lib/alt-academic-core-elliott-interior.js` (`elliottPlan`, `elliottInteriorMats`, `HALL_POLY`). A dry pass gives the colliders, 8 lights and nav at load. The meshes are built on first approach (meshOnly kit, castShadow false): 24 meshes and 48.0k tris.
+
+Spaces:
+- terrazzo foyer ring with a rotunda (fluted drum, ribbed half-dome, oculus, Deco lantern);
+- a partition with three doors;
+- a carpeted promenade over a gently raked orchestra (seatRows lite, four aisles);
+- a balcony that is seen, not reached;
+- a 1.2 m stage behind a gilt proscenium with velour legs and a band set-up, reached by stairs at both ends of the apron.
+
+The exterior prism over the ring is replaced by explicit shell solids, and the entrance landing and steps now have their own colliders. Full notes, the walk-in test, perf and gaps are in `academic-core/elliott.md` (Interior).
+
+![Elliott ref](shots/academic-core/int-elliott-ref.jpg)
+
 ## Mathematical Sciences Building (`math.js`)
 
 H8's module (tower with V-notch strips, pilotis undercroft, stone lobbies, low wings, east plaza). Resume pass against `reference/alt/math/` 01, 02, 03, 05: brick tint 0xe2b8a2 with `liftMaterial` gain 2.0 (orange-red as in 02, the north wing no longer near-maroon), far atlas brick lightened; canopy and base concrete 0xf6f4ee, stone lobbies 0xfaf6ee and the soffit 0xf2efe8, all lifted (gain 1.7–1.8), so the NE corner reads white as in 01; plaza and undercroft pavers `noGrass`; trunk colliders appended. Shots `math-sbs-w01`, `-w02`, `-w03`, `-w05`. Gaps: the undercroft floor reads darker than photo 05; the west wings' facades are unverified (ortho only).
@@ -288,6 +303,7 @@ East (Chauncey, New Chauncey, the village) and south:
 - Colliders changed in R8: six Knoy court-wall runs appended; R9: five Knoy fir trunks appended. Run the bake check after merge.
 - Stanley Coulter: memorial-mall summer canopies hide the front in the winter photo pose (memorial-mall is another team's).
 - Teal cutout spruces outside academic-core modules (shared `env/trees.js` spruce): routed to the coordinator.
+- Elliott interior: the balcony is unreachable (no stair) and its fascia is straight; the orchestra rake is shallow (seat backs read as one field from the promenade); colliders changed in elliott (shell solids + interior dry solids + entrance steps).
 - Colliders changed in this pass: run the collision bake check after merge (never baked here).
 
 ## Handoff
@@ -373,6 +389,10 @@ Per building:
 | Knoy: shared `academic-core/brick` tinted, parallax glass, canvas flag, far walls | as above / generated in code | Poly Haven / FolkTown | CC0 / n/a |
 | Knoy reference photos (not shipped) `reference/alt/knoy/` | Flickr, listed in `reference/alt/knoy/sources.txt` | boilermakerWes (CC BY-NC-ND 2.0, 3 photos), artistmac (CC BY-SA 2.0, 2 photos), BoilerMap, sarbruis, shlake, Purdue Polytechnic | CC BY-NC-ND / CC BY-SA; the rest needs-clearance |
 | Knoy Esri ortho `reference/alt/knoy/aerial-esri.jpg` (reference only) | https://services.arcgisonline.com/arcgis/rest/services/World_Imagery/MapServer | Esri, Maxar et al. | needs-clearance (reference use only) |
+| Elliott interior terrazzo `hifi/elliott/terrazzo.jpg` | https://polyhaven.com/a/terrazzo_tiles | Poly Haven | CC0 |
+| Elliott stage deck `hifi/elliott/stage-planks.jpg` | https://polyhaven.com/a/dark_wooden_planks | Poly Haven | CC0 |
+| Elliott curtain velour `hifi/elliott/velour.jpg` (red-toned) | https://polyhaven.com/a/velour_velvet | Poly Haven | CC0 |
+| Elliott interior fluting, seat fabric, Deco inlay, EXIT signs (canvas) | generated in code | FolkTown | n/a |
 | Elliott reference photos (not shipped) `reference/alt/elliott/` | `reference/alt/elliott/sources.txt` | various | needs-clearance unless listed |
 | Hicks / Math / Recitation reference photos (not shipped) | `reference/alt/hicks/sources.txt`, `reference/alt/math/sources.txt`, `reference/alt/recitation/sources.txt` | various | needs-clearance unless listed there |
 | Hicks reading-room floor `hifi/hicks/oak-floor.jpg` | https://polyhaven.com/a/laminate_floor_02 | Poly Haven | CC0 |

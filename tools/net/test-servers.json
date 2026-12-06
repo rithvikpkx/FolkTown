@@ -9,6 +9,12 @@
       "id": "af2d7cbd",
       "follows": "dev"
     },
+    { "slot": "t5", "url": "wss://folktown-dev.duckdns.org:8760", "id": "7d84e031" },
+    { "slot": "t6", "url": "wss://folktown-dev.duckdns.org:7921", "id": "422324ac" },
+    { "slot": "t7", "url": "wss://folktown-dev.duckdns.org:7365", "id": "9ebd414b" },
+    { "slot": "t8", "url": "wss://folktown-dev.duckdns.org:2374", "id": "ebca0b21" },
+    { "slot": "t9", "url": "wss://folktown-dev.duckdns.org:8503", "id": "f99d4b71" },
+    { "slot": "t10", "url": "wss://folktown-dev.duckdns.org:9882", "id": "6cbcb4f1" },
     { "slot": "t1", "url": "wss://folktown.duckdns.org:4553", "id": "87736f0c" },
     { "slot": "t2", "url": "wss://folktown.duckdns.org:5466", "id": "dc017395" },
     { "slot": "t3", "url": "wss://folktown.duckdns.org:1881", "id": "f08389e0" },

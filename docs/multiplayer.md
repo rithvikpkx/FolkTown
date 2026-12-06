@@ -467,15 +467,14 @@ On the console, `follow` prints what the follower is doing (the site, the versio
 
 The first deploy, and any later change to its settings or certificate, is `node tools/net/deploy-danbot.mjs --env-file <.env.deploy.dev>`. That file holds `DBH_SERVER_ID`, `FOLLOW_SITE`, `FOLLOW_INTERVAL_S`, `ALLOWED_ORIGINS` and the TLS settings; with `FOLLOW_SITE` set, the deploy uploads `follow.mjs` and makes it the startup command.
 
-**Not finished:** the dev server has no certificate yet, so browsers can't reach it. It needs a DuckDNS name for its node, `folktown-dev.duckdns.org` → 82.38.134.68 (the live server's name points at another node), then:
+Its address is `wss://folktown-dev.duckdns.org:2089`. `folktown-dev.duckdns.org` points at its node (82.38.134.68; the live server's name points at another node), and one certificate for that name serves every port there, so the test servers on that node use it too. The certificate was issued on 5 December 2026 and runs out on 6 March 2027. To renew it:
 
 ```sh
-acme.sh --issue --dns dns_duckdns -d folktown-dev.duckdns.org --server letsencrypt --keylength ec-256
-# in .env.deploy.dev: TLS_ROUTE='direct', GAME_SERVER_HOST='folktown-dev.duckdns.org', ORIGIN_CERT_PATH and ORIGIN_KEY_PATH
-node tools/net/deploy-danbot.mjs --env-file <.env.deploy.dev>
+acme.sh --renew -d folktown-dev.duckdns.org --ecc
+pnpm test-server deploy --env-file <.env.deploy.pool.dev>   # every listed server on that node, the dev server included
 ```
 
-Until then a test server can hold `dev` (see the next section), claimed by hand, since `up` gives `dev` no test server of its own: `git push origin origin/dev:refs/test-servers/t4/folktown-git-dev-rithvikpkx-7614s-projects.vercel.app`. The `dev` preview then plays on `t4`. `dev` has held `t4` this way since 5 December. Give it back with `pnpm test-server down --slot t4`.
+If the dev server is ever out of use, a test server can hold `dev`, claimed by hand since `up` gives `dev` no test server of its own: `git push origin origin/dev:refs/test-servers/t4/folktown-git-dev-rithvikpkx-7614s-projects.vercel.app`. The `dev` preview then plays on `t4`, as it did on 5 December before the certificate existed. A sweep never removes that claim; give it back with `pnpm test-server down --slot t4`.
 
 ### Test servers
 
@@ -500,7 +499,7 @@ How it works:
 
 | Part | What it does |
 |---|---|
-| `tools/net/test-servers.json` | lists the servers: a slot name, the address and the panel id of each. `dev` follows the `dev` branch for good; `t1` to `t4` can be claimed |
+| `tools/net/test-servers.json` | lists the servers: a slot name, the address and the panel id of each. `dev` follows the `dev` branch for good; `t1` to `t10` can be claimed, in the file's order |
 | a claim | a ref in the repository: `refs/test-servers/<slot>/<the branch preview's host>`. `up` pushes it and `down` deletes it, so whoever can push to the repository can claim. Refs outside `refs/heads` build nothing on Vercel and show nowhere on GitHub; `git ls-remote origin 'refs/test-servers/*'` lists them |
 | the server | runs `follow.mjs` with `FOLLOW_SLOT`. Every 20 s it reads its slot's claim from GitHub, without a login, the way `git ls-remote` does. With a claim it follows that preview exactly as the dev server follows `dev`; without one it runs no game server and answers `/healthz` itself with `"idle": true` |
 | the page | a preview's page reads its own `/server/manifest.json`, asks every listed server's `/healthz` what it runs, and joins the first one on its version (`packages/saltline/src/net/servers.js`). No address is set anywhere per branch |
@@ -512,12 +511,12 @@ Rules the parts keep:
 - While GitHub or the preview can't be read, a server keeps what it runs.
 - A first build that does not stay up leaves the server idle, and `/healthz` and `status` say which version failed.
 
-The four test servers are the "Dono 3" servers on Dono-03, the live server's node, so they share its name and certificate: `wss://folktown.duckdns.org` on ports 4553, 5466, 1881 and 2447. They run all the time; an idle one is one small Node process. They also share that node's CPU with the live server, so a full Room of testers costs the live server some headroom.
+There are ten test servers. `t5` to `t10` are on Dono-01, the dev server's node, behind its name and certificate: `wss://folktown-dev.duckdns.org` on ports 8760, 7921, 7365, 2374, 8503 and 9882. `t1` to `t4` are on Dono-03, the live server's node, behind the live server's name and certificate: `wss://folktown.duckdns.org` on ports 4553, 5466, 1881 and 2447. `up` takes the first free server in the order of `tools/net/test-servers.json`, which lists `t5` to `t10` first, because a Room of testers on Dono-03 costs the live server some of its CPU. They run all the time; an idle one is one small Node process.
 
 For whoever holds the panel key:
 
-- `pnpm test-server deploy --env-file <.env.deploy.pool>` puts the follower and the settings on every listed server under that file's `GAME_SERVER_HOST` (or on the slots named with `--slot`). The file holds the panel key, the TLS settings and `ALLOWED_ORIGINS`; the command sets `DBH_SERVER_ID`, `FOLLOW_SLOT`, `FOLLOW_CLAIMS` and `FOLLOW_SITES` for each server. Run it again after a change to `follow-site.mjs` and after every certificate renewal.
-- To add a server, add it to `tools/net/test-servers.json` and deploy it. The six empty servers on Dono-01 can join once `folktown-dev.duckdns.org` and its certificate exist (one name serves every port on that node). Two servers in the account hold Minecraft worlds ("Regular" and "Origins"), one is suspended ("SMP") and one is marked suspended by its name: they are left alone.
+- `pnpm test-server deploy --env-file <file>` puts the follower and the settings on every listed server under that file's `GAME_SERVER_HOST` (or on the slots named with `--slot`). There is one settings file per node: `.env.deploy.pool` for Dono-03 (`t1` to `t4`) and `.env.deploy.pool.dev` for Dono-01 (`t5` to `t10` and the dev server). Each holds the panel key, the TLS settings and `ALLOWED_ORIGINS`; the command sets `DBH_SERVER_ID` and what to follow (`FOLLOW_SLOT`, `FOLLOW_CLAIMS` and `FOLLOW_SITES`, or `FOLLOW_SITE` for the dev server) for each server. Run it again after a change to `follow-site.mjs` and after every certificate renewal.
+- To add a server, add it to `tools/net/test-servers.json` and deploy it. Four servers in the account are left alone: the two that hold Minecraft worlds (`ffa0094d` on Dono-03 and `f979371e` on Dono-01), the suspended one on Dono-02, and `4118f6ae` on Dono-01, which is empty but was marked suspended by its name when the list was made.
 - A test server's console takes the same commands as the dev server's.
 
 ## The F3 overlay

@@ -27,20 +27,22 @@ Until now only the holder of the panel key could put a world on a game server, s
 
 - **The site's build** (`tools/net/site-build.mjs`, which `vercel.json` runs) also builds the game server and serves it at `/server/server.mjs`, listed with the Collision bake in `/server/manifest.json`. Its version is made from the contents (`site-` and 12 hex digits), and is the same on Vercel and on a laptop.
 - **A follower** (`tools/net/follow-site.mjs`, on the server as `follow.mjs`) runs the game server, reads that list every 20 s, and on a new version downloads what changed, checks the SHA-256s, drains, swaps and restarts. A build that does not stay up 30 s is taken back out.
-- **The dev server** (DanBot "Dev Server", `af2d7cbd`, node Dono-01) follows the `dev` preview for good.
-- **Four test servers** (`t1` to `t4`, the empty "Dono 3" servers on the live server's node, behind its name and certificate) follow whichever branch preview claims them and run nothing otherwise. `pnpm test-server up` claims one for the branch that is checked out, `down` gives it back, `status` shows them all. A claim is a ref, `refs/test-servers/<slot>/<preview host>`, so push access is all it takes.
+- **The dev server** (DanBot "Dev Server", `af2d7cbd`, node Dono-01, `wss://folktown-dev.duckdns.org:2089`) follows the `dev` preview for good.
+- **Ten test servers** follow whichever branch preview claims them and run nothing otherwise: `t5` to `t10` on the dev server's node, behind its name and certificate, and `t1` to `t4` on the live server's node, behind the live server's. `up` takes `t5` to `t10` first, so testers stay off the live server's computer. `pnpm test-server up` claims one for the branch that is checked out, `down` gives it back, `status` shows them all. A claim is a ref, `refs/test-servers/<slot>/<preview host>`, so push access is all it takes.
 - **A preview's page** is built with the list of servers and joins the one whose `/healthz` reports the version in its own manifest (`packages/saltline/src/net/servers.js`). Production is unchanged: one server, its address from `VITE_GAME_SERVER_URL`.
 
 Checked on 5 December:
 
 - The preview of the branch this was built on (`https://folktown-git-claude-purdue-sho-9ef1b1-rithvikpkx-7614s-projects.vercel.app`) was claimed with `pnpm test-server up`: `t1` went from idle to the preview's build (`site-8d8e1ec1152f`, world `bac211ac…`) by itself, and a headless Chrome on the preview created a Room on it (the server showed 1 Room, 1 player; no console errors).
 - The version built on Vercel is the one a local build of the same commit gives.
+- Once this was on `dev` and the dev server had its name and certificate (`folktown-dev.duckdns.org`, issued 5 December), the dev server took the `dev` preview's build by itself and a headless Chrome on the `dev` preview created a Room on it. Before the certificate existed the same check passed on `t4`, which held `dev` for an hour.
+- `t5`, one of the six servers added that evening, was claimed by hand, took the claimed preview's build, and a browser on the `dev` preview opened a WebSocket to it.
 - `pnpm test` passed (66 files, 1,487 tests, 3 skipped), among them the follower against stand-in servers that are real processes, the claim tool against a real git repository, and a whole deploy to the fake panel that ends on the site's build. `pnpm -r typecheck` passes. `pnpm lint` fails only in files this work did not touch (`tools/sv-*.mjs`, `docs/hifi/g4-west-*`, `packages/map-tools/…`, two JSON files under `tools/`).
 
 Not finished:
 
 - **A branch made before this reached `dev` has to merge `dev` in** before it can use the servers, because its preview has to serve `/server/manifest.json` and its page has to look for a server.
-- **The dev server has no certificate**, so browsers can't reach it: it is on another node than the live server and needs its own DuckDNS name, `folktown-dev.duckdns.org` → 82.38.134.68 (the owner's DuckDNS account), then a certificate and one deploy (the commands are in `docs/multiplayer.md`). Until then `dev` holds test server `t4`, claimed by hand on 5 December (`git push origin origin/dev:refs/test-servers/t4/folktown-git-dev-rithvikpkx-7614s-projects.vercel.app`), which leaves `t1` to `t3` for branches. A sweep never removes that claim; give it back with `pnpm test-server down --slot t4` once the dev server answers.
+- **The certificates are renewed by hand** (known gap 78): `folktown-dev.duckdns.org` runs out on 6 March 2027 and `folktown.duckdns.org` on 2 March 2027. Every server holds a copy, so after a renewal the dev server and the test servers are deployed again (the commands are in `docs/multiplayer.md`).
 - `AGENTS.md` (and `CLAUDE.md`, a link to it) does not mention test servers, because the team's rule is not to edit it until Ojas and Rithvik agree. The instruction for agents is in the START HERE section above and in `docs/multiplayer.md`.
 - Known gaps 123 to 125.
 

@@ -165,12 +165,15 @@ export function createInterior(o = {}) {
     const N = (x, y, z) => [x * c + z * s, y, -x * s + z * c];
     const v = [P(-hx, -hy, -hz), P(hx, -hy, -hz), P(hx, -hy, hz), P(-hx, -hy, hz), P(-hx, hy, -hz), P(hx, hy, -hz), P(hx, hy, hz), P(-hx, hy, hz)];
     const uv = (w, h) => [[0, 0], [w, 0], [w, h], [0, h]];
+    // side faces start up a vertical edge (v3 -> v7 etc.): u follows the horizontal edge, v the height (these were
+    // transposed, so tiled textures ran sideways and stretched; dorms-north report, round 9d)
+    const uvS = (w, h) => [[0, 0], [0, h], [w, h], [w, 0]];
     qn(B, v[4], v[5], v[6], v[7], N(0, 1, 0), uv(sx, sz), col);
     qn(B, v[0], v[3], v[2], v[1], N(0, -1, 0), uv(sz, sx), col);
-    qn(B, v[3], v[7], v[6], v[2], N(0, 0, 1), uv(sx, syy), col);
-    qn(B, v[1], v[5], v[4], v[0], N(0, 0, -1), uv(sx, syy), col);
-    qn(B, v[2], v[6], v[5], v[1], N(1, 0, 0), uv(sz, syy), col);
-    qn(B, v[0], v[4], v[7], v[3], N(-1, 0, 0), uv(sz, syy), col);
+    qn(B, v[3], v[7], v[6], v[2], N(0, 0, 1), uvS(sx, syy), col);
+    qn(B, v[1], v[5], v[4], v[0], N(0, 0, -1), uvS(sx, syy), col);
+    qn(B, v[2], v[6], v[5], v[1], N(1, 0, 0), uvS(sz, syy), col);
+    qn(B, v[0], v[4], v[7], v[3], N(-1, 0, 0), uvS(sz, syy), col);
   };
   /** square-section beam between two local 3D points */
   const beam = (B, p, q, w = 0.08, col) => {
@@ -838,7 +841,9 @@ export function createInterior(o = {}) {
       for (const B of bufs.values()) {
         if (!B.p.length) continue;
         const m = B.mesh(); m.name = 'interior_' + (B.mat.name || 'mat');
-        m.castShadow = !B.mat.transparent; m.receiveShadow = true;
+        // only the shell layer (seen from outside) casts sun shadows: interior meshes in the cascades cost ~2 draws each
+        // outside for shadows the shell already makes (bf86ce4c, coordinator rule)
+        m.castShadow = B.layer === 'shell' && !B.mat.transparent; m.receiveShadow = true;
         if (B.mat.transparent) m.renderOrder = 2;
         if (B.layer === 'shell') { shell.add(m); shellTris += B.tris; } else group.add(m);
         tris += B.tris;

@@ -14,6 +14,9 @@
 // Site: the SW axial paver walk lined with acorn-finial limestone pedestals and low walls, seat walls and beds at its mall end, lawns
 // with rows of ornamental pears either side, forecourt, Purdue lamps, benches, bike racks.
 // LOD: near (< FAR m from the plan centre) full detail; far a < 5k-tri massing with a baked one-bay facade texture (?far=1 forces it).
+// Interior: the Max W. Brown Atrium behind the SW arch is walk-in (lib/alt-academic-eng-int-msee.js, lazy: colliders eager,
+// meshes built near). The slab collider is split round the atrium (a 0..18, b 29.75..45.75); the SW stoop has step solids;
+// the SW entrance glass, closed doors and window panes are a veil (msee-veil) hidden while the interior is shown.
 import { Color, Group, Vector2 } from 'three';
 import { tex } from './lib/common.js';
 import { parallaxGlassMaterial } from './lib/glass.js';
@@ -24,6 +27,7 @@ import {
   U, V, frame, brickTex, stoneTex, tileTex, holey, steelWindow, hipPoly, inst, triCount, drawCount, addBufs, Buf, std, rng, canvasTex,
   makeFace, fq, fRevS, fBox, xBox, tube, vCyl, blob, fillPoly,
 } from './lib/alt-academic-eng-bhee-kit.js';
+import { mseeInterior } from './lib/alt-academic-eng-int-msee.js';
 
 const ID = 'msee';
 const fr = frame([80.8, -246.5]);
@@ -54,6 +58,9 @@ export async function build(G, zone) {
   M.pavers.map.repeat.set(1, 1);
   const B = {}; for (const k of Object.keys(M)) B[k] = new Buf(M[k]);
   const WIN = { rev: B.brick, glass: B.glass, frame: B.frame, sill: B.stone };
+  // veil: SW entrance panes, closed door leaves and the atrium window glass (hidden while the walk-in interior is shown)
+  const VB = { glassA: new Buf(M.glassA), glassD: new Buf(M.glassD), frame: new Buf(M.frame), metal: new Buf(M.metal), glass: new Buf(M.glass) };
+  const WINV = { rev: B.brick, glass: VB.glass, frame: B.frame, sill: B.stone };
   const face = (a0, b0, a1, b1, mass = RING) => makeFace(fr.P(a0, b0), fr.P(a1, b1), mass);
   const W3 = (p, y) => [p[0], y, p[1]];
   // square footprint aligned with the mall grid, centred at world x,z
@@ -65,12 +72,13 @@ export async function build(G, zone) {
   // small cast-stone blocks over the head corners of an upper window
   const heads = (f, s0, s1, y) => { for (const s of [s0, s1]) fBox(B.stone, f, s - 0.2, s + 0.2, 0, 0.06, y + 0.02, y + 0.32, KS); };
   // glazed door set in [s0,y0,s1,y1] recessed dep: dark glass, frame stiles/rails, push bars
-  function doors(f, s0, y0, s1, y1, dep, leaves = 2) {
-    fq(B.glassD, f, s0, y0, s1, y1, -dep);
+  function doors(f, s0, y0, s1, y1, dep, leaves = 2, vb = null) {
+    const G = vb || B;
+    fq(G.glassD, f, s0, y0, s1, y1, -dep);
     const o = -dep + 0.02;
-    for (let k = 0; k <= leaves; k++) { const s = s0 + ((s1 - s0) * k) / leaves; fBox(B.frame, f, s - 0.05, s + 0.05, o, o + 0.06, y0, y1); }
-    for (const y of [y0, y0 + 0.2, y1 - 0.06]) fBox(B.frame, f, s0, s1, o, o + 0.06, y, y + 0.06);
-    for (let k = 0; k < leaves; k++) { const a = s0 + ((s1 - s0) * k) / leaves, b = s0 + ((s1 - s0) * (k + 1)) / leaves; fBox(B.metal, f, a + 0.15, b - 0.15, o + 0.06, o + 0.1, y0 + 1.0, y0 + 1.05); }
+    for (let k = 0; k <= leaves; k++) { const s = s0 + ((s1 - s0) * k) / leaves; fBox(G.frame, f, s - 0.05, s + 0.05, o, o + 0.06, y0, y1); }
+    for (const y of [y0, y0 + 0.2, y1 - 0.06]) fBox(G.frame, f, s0, s1, o, o + 0.06, y, y + 0.06);
+    for (let k = 0; k < leaves; k++) { const a = s0 + ((s1 - s0) * k) / leaves, b = s0 + ((s1 - s0) * (k + 1)) / leaves; fBox(G.metal, f, a + 0.15, b - 0.15, o + 0.06, o + 0.1, y0 + 1.0, y0 + 1.05); }
     fRevS(B.brick, f, s0, y0, y1, 0, -dep, KB); fRevS(B.brick, f, s1, y0, y1, 0, -dep, KB);
   }
   // thin bar between two face points (s,y) at offset o
@@ -95,14 +103,14 @@ export async function build(G, zone) {
     for (const [a, b] of [[c - half, c - sh - 1.0], [c + sh + 1.0, c + half]]) { fBox(B.brick, f, a, b, land - 0.35, land, 0.6, 1.3, KB); fBox(B.stone, f, a - 0.04, b + 0.04, land - 0.39, land + 0.04, 1.3, 1.42, KS); }
   }
   // the central entrance (fan-light arch over three glazed doors, tall stair windows over side doors); returns wall holes
-  function entrance(f, c) {
+  function entrance(f, c, vb = null) {
     const r = 3.7, ys = 4.9, ap = ys + r, y0 = 0.6, dep = 0.32, N = 16, holes = [[c - r, y0, c + r, ap]];
     const arc = (t, rr = r) => [c + rr * Math.cos(t), ys + rr * Math.sin(t)];
     for (let k = 0; k < N; k++) {
       const t0 = (Math.PI * k) / N, t1 = (Math.PI * (k + 1)) / N, p0 = arc(t0), p1 = arc(t1), cs = t1 <= Math.PI / 2 + 1e-6 ? c + r : c - r;
       B.brick.tri(f.P(cs, ap, 0), f.P(p1[0], p1[1], 0), f.P(p0[0], p0[1], 0), [cs * KB, ap * KB], [p1[0] * KB, p1[1] * KB], [p0[0] * KB, p0[1] * KB]); // spandrel (CCW from outside, like the wall, so it shades the same)
       B.brick.q(f.P(p0[0], p0[1], 0), f.P(p1[0], p1[1], 0), f.P(p1[0], p1[1], -dep), f.P(p0[0], p0[1], -dep), KB, KB); // soffit
-      B.glassA.tri(f.P(c, ys, -dep), f.P(p0[0], p0[1], -dep), f.P(p1[0], p1[1], -dep), [0, 0], [1, 0], [1, 1]);
+      (vb || B).glassA.tri(f.P(c, ys, -dep), f.P(p0[0], p0[1], -dep), f.P(p1[0], p1[1], -dep), [0, 0], [1, 0], [1, 1]);
       const q0 = arc(t0, r + 0.34), q1 = arc(t1, r + 0.34); // proud brick rowlock ring round the arch
       B.brick.q(f.P(p0[0], p0[1], 0.035), f.P(p1[0], p1[1], 0.035), f.P(q1[0], q1[1], 0.035), f.P(q0[0], q0[1], 0.035), KB, KB);
       bar(B.frame, f, p0[0], p0[1], p1[0], p1[1], 0.1, -dep + 0.03); // frame along the arc
@@ -116,24 +124,23 @@ export async function build(G, zone) {
     for (const s of [c - r, c + r]) fBox(B.stone, f, s - 0.32, s + 0.32, 0, 0.07, ys - 0.42, ys, KS); // springer blocks
     // three door openings between brick piers
     for (const [a, b] of [[c - 1.45, c - 1.12], [c + 1.12, c + 1.45]]) fBox(B.brick, f, a, b, -dep, 0, y0, 4.35, KB);
-    for (const [a, b] of [[c - r, c - 1.45], [c - 1.12, c + 1.12], [c + 1.45, c + r]]) doors(f, a + 0.04, y0, b - 0.04, 4.35, dep - 0.02, 2);
+    for (const [a, b] of [[c - r, c - 1.45], [c - 1.12, c + 1.12], [c + 1.45, c + r]]) doors(f, a + 0.04, y0, b - 0.04, 4.35, dep - 0.02, 2, vb);
     // tall stair windows over side doors
     for (const s of [c - 5.62, c + 5.62]) {
-      const w = [s - 1.12, 4.75, s + 1.12, H.w2[1]]; holes.push(w); steelWindow(WIN, f, w[0], w[2], w[1], w[3], { cols: 1, rows: 3, dep: 0.22, sill: 0, revK: KB });
-      const d = [s - 1.12, y0, s + 1.12, 3.95]; holes.push(d); doors(f, d[0], d[1], d[2], d[3], 0.25, 2);
+      const w = [s - 1.12, 4.75, s + 1.12, H.w2[1]]; holes.push(w); steelWindow(vb ? WINV : WIN, f, w[0], w[2], w[1], w[3], { cols: 1, rows: 3, dep: 0.22, sill: 0, revK: KB });
+      const d = [s - 1.12, y0, s + 1.12, 3.95]; holes.push(d); doors(f, d[0], d[1], d[2], d[3], 0.25, 2, vb);
       fBox(B.stone, f, s - 1.3, s + 1.3, 0, 0.07, 3.95, 4.3, KS);
     }
     return holes;
   }
   // a long or end facade: n bays from s = first; entr = centre entrance; blank = rects with no windows (skywalks)
-  function facade(f, { n, first, entr = false, blank = [] }) {
-    const c = f.L / 2, holes = [], EZ = 6.9;
+  function facade(f, { n, first, entr = false, blank = [], vb = null }) {
+    const c = f.L / 2, holes = [], EZ = 6.9, WE = vb ? WINV : WIN;
     const hit = (s0, s1, y0, y1) => blank.some((k) => s0 < k[2] && s1 > k[0] && y0 < k[3] && y1 > k[1]);
     for (let i = 0; i < n; i++) {
       const s = first + BAY * i;
       if (entr && Math.abs(s - c) < EZ) { // over the arch the top-floor windows continue
-        if (Math.abs(s - c) < 3) { const r = [s - 0.8, H.w3[0], s + 0.8, H.w3[1]]; holes.push(r); steelWindow(WIN, f, r[0], r[2], r[1], r[3], { cols: 1, rows: 1, dep: 0.18, sill: 0, revK: KB }); heads(f, r[0], r[2], r[3]); }
-        else { const r = [s - 0.8, H.w3[0], s + 0.8, H.w3[1]]; holes.push(r); steelWindow(WIN, f, r[0], r[2], r[1], r[3], { cols: 1, rows: 1, dep: 0.18, sill: 0, revK: KB }); heads(f, r[0], r[2], r[3]); }
+        const r = [s - 0.8, H.w3[0], s + 0.8, H.w3[1]]; holes.push(r); steelWindow(WE, f, r[0], r[2], r[1], r[3], { cols: 1, rows: 1, dep: 0.18, sill: 0, revK: KB }); heads(f, r[0], r[2], r[3]);
         continue;
       }
       const g = [s - 1.2, H.gw[0], s + 1.2, H.gw[1]];
@@ -144,7 +151,7 @@ export async function build(G, zone) {
         holes.push(r); steelWindow(WIN, f, r[0], r[2], y0, y1, { cols: 1, rows: 1, dep: 0.18, sill: 0, revK: KB }); heads(f, r[0], r[2], y1);
       }
     }
-    if (entr) holes.push(...entrance(f, c));
+    if (entr) holes.push(...entrance(f, c, vb));
     holey(B.brick, f, 0, f.L, -0.6, H.eave, holes, [KB, KB]);
     const full = [[-0.08, f.L + 0.08]], cut = entr ? [[-0.08, c - EZ], [c + EZ, f.L + 0.08]] : full;
     band(f, full, -0.6, H.base, 0.06); band(f, cut, H.gb[0], H.gb[1], 0.08); band(f, cut, H.sb2[0], H.sb2[1], 0.08); band(f, full, H.sb3[0], H.sb3[1], 0.08);
@@ -152,7 +159,7 @@ export async function build(G, zone) {
 
   // ---------------------------------------------------------------- slab
   const fSW = face(0, 0, 0, B1), fNE = face(A1, B1, A1, 0), fNW = face(A1, 0, 0, 0), fSE = face(0, B1, A1, B1);
-  facade(fSW, { n: 18, first: FIRST, entr: true });
+  facade(fSW, { n: 18, first: FIRST, entr: true, vb: VB });
   facade(fNE, { n: 18, first: FIRST, entr: true });
   // ends: 7 bays; the skywalks block the upper windows (NW: s 8.68..11.82; SE: s 25.84..29.08)
   facade(fNW, { n: 7, first: 6.27, blank: [[A1 - 26.4, H.skyB, A1 - 23.28, H.skyT]] });
@@ -235,6 +242,7 @@ export async function build(G, zone) {
   pad(B.conc, A1 + 4.8, A1 + 7.2, cb + 16, cb + 24.4, 0.035); pad(B.conc, A1 + 4.8, A1 + 7.2, cb - 24.4, cb - 16, 0.035);
   const near = new Group(); near.name = 'msee_near';
   addBufs(near, B);
+  const veil = new Group(); veil.name = 'msee-veil'; addBufs(veil, VB); near.add(veil);
   for (const m of near.children) if (m.material === M.pavers || m.material === M.conc || m.material === M.mulch || m.material === M.membrane) m.castShadow = false;
   const props = new Group(); props.name = 'msee_props';
   props.add(...inst(PROTO, MATS, PROTO.lamp, lamps), ...inst(PROTO, MATS, PROTO.bench, benches), ...inst(PROTO, MATS, PROTO.rack, racks), ...inst(PROTO, MATS, PROTO.bike, bikes.map((b) => ({ ...b, color: new Color().setHSL(R(), 0.45, 0.3) }))));
@@ -275,6 +283,18 @@ export async function build(G, zone) {
   const stats = { tris: triCount(near), trisFar: triCount(far), draws: drawCount(near), drawsFar: drawCount(far), split: { trees: triCount(trees), props: triCount(props) } };
   const view = (() => { const p = fr.P(-44, cb); return { x: p[0], z: p[1] }; })();
   const skySolids = [SK1, SK2].map((poly) => ({ poly, baseY: H.skyB, topY: H.skyT }));
+  // walk-in atrium: the slab collider is split round it (the interior owns the SW wall, floor, roof and galleries)
+  const INT = mseeInterior();
+  const ringSolids = [fr.rect(0, A1, 0, 29.75), fr.rect(0, A1, 45.75, B1), fr.rect(18, A1, 29.75, 45.75)];
+  // SW stoop: landing (top 0.6 = atrium floor), three steps, brick balustrades, pedestals
+  const stoopSolids = [{ poly: fr.rect(-3, 0, cb - 7, cb + 7), baseY: -0.4, topY: 0.6 }];
+  for (let j = 1; j <= 3; j++) stoopSolids.push({ poly: fr.rect(-(3 + 0.36 * j), -(3 + 0.36 * (j - 1)), cb - 3.9, cb + 3.9), baseY: -0.4, topY: 0.6 - 0.15 * j });
+  for (const [b0, b1] of [[30.75, 32.85], [42.65, 44.75]]) stoopSolids.push({ poly: fr.rect(-3, -2.65, b0, b1), baseY: 0.6, topY: 1.42 });
+  for (const b of [33.35, 42.15]) stoopSolids.push({ poly: fr.rect(-3.5 - 0.56, -3.5 + 0.56, b - 0.56, b + 0.56), baseY: 0, topY: 1.6 });
   void G; void zone; void W3;
-  return { id: ID, group, solids: [RING, ...siteSolids, ...skySolids], clear, view, update() {}, stats };
+  return {
+    id: ID, group, solids: [...ringSolids, ...siteSolids, ...skySolids, ...stoopSolids, ...INT.solids], clear, view, stats,
+    boxes: INT.boxes, interiorBoxes: INT.interiorBoxes, lights: INT.lights, navOpen: INT.navOpen, interior: INT.interior,
+    update() { const ib = INT.interior.built; veil.visible = !(ib && ib.visible); },
+  };
 }

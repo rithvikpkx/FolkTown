@@ -54,10 +54,10 @@ The kit car (`car()` in `lib/alt-dorms-north-kit.js`) is a detailed procedural s
 - **N and S gable bays:** each has a segmental arched window (four lights under an elliptical arch, a stone arch band and a keystone), tall side windows, and a parapet gable. The gable has stepped shoulders, two stone bands, a vent slot and a finial.
 - **West front:**
   - A limestone bow: six piers, five windows and a tall stone frieze.
-  - Bronze door sections with sidelights and transoms, and low brick pavilions.
+  - Bronze door sections with sidelights and transoms, and low brick pavilions. The two door pairs either side of the bow stand open (leaves swung out against stone reveals, a stone threshold) into the interior; the water table is cut at the door holes. The E1 south door stays closed.
   - A west parapet gable with the limestone cross ornament (photo: Russell Street gable).
 - **East:** a two-height service block with blind limestone panels and a dock with overhead doors.
-- **Roofs:** a dark-grey shingle hip ring around a flat mechanical well, gabled N/S/W arms, and rooftop units.
+- **Roofs:** a dark-grey shingle hip ring around a flat mechanical well, gabled N/S/W arms, and rooftop units. The roof material is single-sided (FrontSide) so the arms' undersides don't show through the hall ceiling; the hip-ring quads face up.
 - **Site:**
   - A circular brick-paver plaza with a tan border, and tan paver walks to Russell Street.
   - A mulched perennial bed between the west walks, with sedum and grasses.
@@ -66,7 +66,7 @@ The kit car (`car()` in `lib/alt-dorms-north-kit.js`) is a detailed procedural s
   - The court's lawn trees.
 - **Comparison rounds:** west plaza (`dn-wdc-west`), south gable (`dn-wdc-south`), NW winter (`dn-wdc-winter`), east dock (`dn-wdc-east`), aerial, 400 m, far LOD.
 - **Gaps:**
-  - No interior; the doors are solid.
+  - The interior covers the ground floor only (see below); the upper floors and the east block are not modelled.
   - The east block's two heights are inferred from one photo.
   - The roof shingle is a reused CC0 wood-shingle texture tinted dark grey.
   - The cars are low-poly stand-ins.
@@ -212,6 +212,32 @@ The kit car (`car()` in `lib/alt-dorms-north-kit.js`) is a detailed procedural s
   - The furniture is built from kit boxes and cylinders.
   - The day panes are blind (no view out).
 
+### Wiley Dining interior (`wiley-dining`, interiors phase)
+- **Code:** `hotspots/lib/wiley-interior.js`, wired in `hotspots/wiley-dining.js` through the lazy `interior` hook. The colliders load eagerly. The meshes are built on first approach (within 120 m of (−578, −138.5)).
+- **Spaces** (the ground floor behind the bowed west front, floor 0.1 in the module frame, entered by the two open bronze door pairs either side of the bow):
+  - Lobby: cream terrazzo, plaster with a honey wainscot, a coffered slat ceiling with an amber bowl chandelier and downlights, the court's name in gold on walnut, paintings, two card-swipe podiums.
+  - Bow: five burgundy high-back booths under the tall windows, each with a radial table and an amber mini pendant (after 0510-18).
+  - Dining hall (after 0510-17): a sloped wood-slat ceiling rising from the walls to a flat well on six tall dark columns, dark beams, white cylinder-cluster chandeliers on long rods, brick walls with a stone band, wave carpet under rows of slate tables with honey ladder-back chairs, a cream terrazzo aisle.
+  - Servery (after 0510-03 and -21): curved veneer counters with slate tops, sneeze guards and food pans; a soffit with a red fascia and black station letters (OPEN FLAME and others), amber pendants; a dark terrazzo arc band with a brass line; a back counter with the HEARTH pizza oven and the hooded grill; lattice wallpaper and menu screens; a high counter with stools facing it.
+  - Corners: the CAFFE ORIGINS coffee bar (NE) and drink coolers with a cup counter (SE).
+  - Closed doors: two restroom doors (to the pavilions) and steel double doors to the kitchen.
+- **References:** `reference/alt/wiley/interior/` (four Scholer Corporation project photos, `sources.txt`).
+- **Perf** (medium, headless, 1280×720): inside, 29 draws, 40.2k tris, 8 lights, 42–60 fps. Interior meshes cast no sun shadows. The interior shows within 4 m of its footprint, or when a door is in view within 35 m. Outside, it is hidden (0 draws, 0 tris) from above (−645, +43.5, −178) and from the far lawn (−652, −108); from the plaza at 24 m it shows through the open doors (29 draws). Against `?interiors=0`, the whole-frame calls at those poses are within the ±150 streaming noise (out-plaza 1270 vs 1044, out-far 864 vs 1083, above 1037 vs 1240).
+- **Colliders (changed module: `wiley-dining`):**
+  - Exterior solids raised so the rooms below can be walked: the hall now starts at 5.3, the west door block at 4.4, the bow at 4.4 (all were full height).
+  - New: the interior shell walls, floors and ceilings; the counters, columns, tables, booths, podiums, coffee bar and coolers; and the four open door leaves (metal, noNav).
+  - navOpen through both door pairs.
+  - The capsule (r 0.32, h 1.8) walks plaza, N door, lobby, hall aisle, servery, bow, S door and back to the plaza, with collision fixes on. The lobby N wall, a table, the servery counter and the bow wall block it.
+- **Shots** (`docs/alt/shots/dorms-north/`):
+  - Pairs: `int-wiley-hall-sbs` (0510-17), `int-wiley-servery-sbs` (0510-03), `int-wiley-terrazzo-sbs` (0510-21), `int-wiley-alcove-sbs` (0510-18).
+  - Eye level: `int-wiley-hall`, `int-wiley-hall-n`, `int-wiley-servery`, `int-wiley-flame`, `int-wiley-alcove`, `int-wiley-lobby`.
+  - Walk-in: `int-wiley-walk1`, `int-wiley-walk2`, `int-wiley-walk3`.
+  - Exterior: `int-wiley-entrance-day`, `int-wiley-entrance-night`, `int-wiley-above`.
+- **Gaps:**
+  - The exterior panes are tinted and opaque, so the rooms are seen only through the open doors.
+  - The chandeliers are smaller than in the photo, and the booth benches are boxy kit shapes.
+  - The upper floors, kitchen and restrooms are not modelled (closed doors).
+
 ### Owen Hall (`owen`): context fixes
 The coordinator flagged three objects from a camera at (-520, g+6, -560). That camera is inside the east wing (GIS x -531.6..-519.5), so two of the three are the building seen from within:
 - The grey slab at y 11.3 is the east wing's roof seen from below. It is not floating.
@@ -278,6 +304,8 @@ All other textures are already in the repo and recorded in `docs/assets.md`:
 - Mulch and far-LOD facade textures are drawn on a canvas in code.
 - PMU interior (`union-interior.js`): every texture (ashlar, quarry tile, coffers, beams, carpet, terrazzo, Atlas floor tile, flags, stained glass, vendor signs, menu screens and backsplashes, notice boards) is drawn on a canvas in code. No new files.
 - Cary Quad interior (`cary-interior.js`): the four textures (stained brown concrete, ring carpet, red glass mosaic, and an atlas holding the TV picture, vending fronts, table print, KNIGHT SPOT sign and poster) are drawn on a canvas in code. No new files.
+- Wiley Dining interior (`wiley-interior.js`): the four textures (terrazzo, wave carpet, wood slats, and an atlas holding the station signs, paintings, menu screens, swipe screen, cooler, lattice wallpaper, grill backsplash, the court's name and the pizza oven face) are drawn on a canvas in code. The brick reuses the exterior's `bricks085` (ambientCG, CC0). No new files.
+- `reference/alt/wiley/interior/wiley-servery-open-flame-scholer-0510-03.jpg`, `wiley-dining-hall-counter-scholer-0510-17.jpg`, `wiley-booth-alcove-scholer-0510-18.jpg` and `wiley-servery-hall-terrazzo-scholer-0510-21.jpg` (http://www.scholer.com/portfolio/education/colleges_universities/pu_wl/wiley_dining.html): Scholer Corporation project photos, reference only, needs-clearance. Details in `reference/alt/wiley/interior/sources.txt`.
 - `reference/alt/cary-quad/interior/cary-lounge-award-2005.jpg` (https://www.purdue.edu/uns/images/%2B2005/carylounge-award.jpg) and `cary-knightspot-grill-2007.jpg` (https://www.purdue.edu/uns/images/%2B2007/cary-newgrill.jpg): Purdue News Service photos, reference only, needs-clearance. Details in `reference/alt/cary-quad/interior/sources.txt`.
 
 Reference photographs are used for comparison only and are not shipped. The source URL, author and licence of each are listed per building in:

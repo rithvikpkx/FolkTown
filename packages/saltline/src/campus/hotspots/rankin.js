@@ -100,7 +100,7 @@ export async function build(G = {}) {
     pwhite: std({ color: 0xeeeeea, roughness: 0.6 }),
     pglass: std({ color: 0x1e2429, roughness: 0.15, metalness: 0.6 }),
     fascia: std({ map: fasciaTex(), transparent: true, alphaTest: 0.3, roughness: 0.6 }),
-    board: std({ map: boardTex(), emissiveMap: boardTex(), emissive: 0xffffff, emissiveIntensity: 0.35, roughness: 0.5 }),
+    board: ((t) => std({ map: t, emissiveMap: t, emissive: 0xffffff, emissiveIntensity: 0.35, roughness: 0.5 }))(boardTex()), // world: one canvas for map + emissive
     gpanel: SP.corrMat(0x8c9196, { rough: 0.55, metal: 0.35 }),
     shedc: SP.corrMat(0x6c7176, { rough: 0.6, metal: 0.3 }),
     canopy: std({ color: 0x2a2d30, roughness: 0.6, metalness: 0.4 }),

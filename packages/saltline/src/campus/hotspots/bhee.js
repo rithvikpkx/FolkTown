@@ -14,6 +14,9 @@
 // 2x2 windows; three limestone door surrounds with dark doors up three steps, white letters MAX W AND MAILEEN BROWN FAMILY HALL.
 // Site: beds with clipped shrubs and conical evergreens, a low black fence, Purdue lamp posts, bike racks, benches, street trees.
 // LOD: near (< FAR m from the plan centre) full detail; far a < 5k-tri massing with baked facade texture (?far=1 forces it).
+// Walk-in interior (lib/alt-academic-eng-int-bhee.js: entrance hall + stair, undergraduate wing corridor, teaming lounge, HKN
+// hub, collaboration platform): the RING solid is cut by its keyhole behind the centre door, and a veil (bhee-veil: the centre
+// door's leaves and the parallax glass of the front windows the interior looks out of) hides while the interior is shown.
 import { Color, Group, MeshStandardMaterial, Vector2 } from 'three';
 import { tex } from './lib/common.js';
 import { parallaxGlassMaterial } from './lib/glass.js';
@@ -24,6 +27,7 @@ import {
   frame, brickTex, stoneTex, tileTex, copperTex, textTex, farTex, holey, reveals, steelWindow, hipPoly, flatRoof, textQuad, inst,
   triCount, drawCount, addBufs, Buf, std, rng, canvasTex, makeFace, fq, fBox, xBox, tube, vCyl, blob, fillPoly,
 } from './lib/alt-academic-eng-bhee-kit.js';
+import { bheeInterior, bheeNotch } from './lib/alt-academic-eng-int-bhee.js';
 
 const ID = 'bhee';
 const fr = frame([130, -168.3]);
@@ -32,6 +36,8 @@ const LRING = [[0, 7.5], [0, 18.5], [1.2, 18.6], [1.3, 21.5], [-3.4, 21.5], [-3.
   [-3.8, 69.7], [-6.2, 72.8], [-3.1, 75.2], [3, 80], [3.4, 79.5], [6.2, 79.5], [6.1, 98.9], [43.4, 98.8], [43.3, 80.1], [28.3, 80.1], [28.3, 69.4], [57, 69.4],
   [57, 0], [40.7, -0.1], [37.5, 0], [0, 0]];
 const RING = LRING.map(([a, b]) => fr.P(a, b));
+// the solid ring with the interior's keyhole spliced into the NE front (between [57, 69.4] and [57, 0])
+const CUT = [...LRING.slice(0, 23), ...bheeNotch(), ...LRING.slice(23)].map(([a, b]) => fr.P(a, b));
 const C = fr.P(28, 49), FAR = 260;
 const KB = 1 / 1.22, KS = 1 / 1.5; // brick / stone uv scales
 // facade specs (heights above the mall grade, m): rows = [y0, y1, cols, rows, width]
@@ -71,7 +77,9 @@ export async function build(G, zone) {
     inc: new MeshStandardMaterial({ map: incT, transparent: true, alphaTest: 0.25, roughness: 0.85, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 }),
   };
   const B = {}; for (const k of Object.keys(M)) B[k] = new Buf(M[k]);
+  const VB = { glass: new Buf(M.glass), door: new Buf(M.door), glassD: new Buf(M.glassD), metal: new Buf(M.metal) }; // the veil
   const WIN = { rev: B.brick, glass: B.glass, frame: B.frame, sill: B.stone, louvre: B.louvre };
+  const WINV = { ...WIN, glass: VB.glass };
   const WIN2 = { rev: B.brick2, glass: B.glass, frame: B.frame, sill: B.stone, louvre: B.louvre };
 
   const rectL = (a0, a1, b0, b1) => fr.rect(a0, a1, b0, b1);
@@ -81,12 +89,15 @@ export async function build(G, zone) {
 
   // ---------------------------------------------------------------- doorways
   // double door recessed dep into an opening [c-half, c+half] x [y0, yH], transom above yT
-  function doorway(f, c, { half = 0.95, y0 = 0.45, yT = 3.0, yH = 3.35, dep = 0.3, surround = true } = {}) {
+  // veil: the leaves (below the transom bar) go to the veil buffers (the interior swings them open)
+  function doorway(f, c, { half = 0.95, y0 = 0.45, yT = 3.0, yH = 3.35, dep = 0.3, surround = true, veil = false } = {}) {
     reveals(B.stone, f, c - half, y0, c + half, yH, dep, 0, KS);
-    fq(B.door, f, c - half, y0, c + half, yH, -dep);
+    const L = veil ? VB : B;
+    if (veil) { fq(VB.door, f, c - half, y0, c + half, yT - 0.04, -dep); fq(B.door, f, c - half, yT - 0.04, c + half, yH, -dep); }
+    else fq(B.door, f, c - half, y0, c + half, yH, -dep);
     for (const [a, b] of [[c - half + 0.06, c - 0.03], [c + 0.03, c + half - 0.06]]) {
-      fq(B.glassD, f, a + 0.12, y0 + 0.75, b - 0.12, yT - 0.18, -dep + 0.02);
-      fBox(B.metal, f, a + 0.1, b - 0.1, -dep + 0.02, -dep + 0.07, y0 + 0.95, y0 + 1.0);
+      fq(L.glassD, f, a + 0.12, y0 + 0.75, b - 0.12, yT - 0.18, -dep + 0.02);
+      fBox(L.metal, f, a + 0.1, b - 0.1, -dep + 0.02, -dep + 0.07, y0 + 0.95, y0 + 1.0);
     }
     fBox(B.door, f, c - half, c + half, -dep, -dep + 0.04, yT - 0.04, yT + 0.04);
     fq(B.glassD, f, c - half + 0.08, yT + 0.06, c + half - 0.08, yH - 0.05, -dep + 0.02);
@@ -112,7 +123,8 @@ export async function build(G, zone) {
   // f face; sp spec; n bays between corner piers cp; entr = bay indices of the main entrance; door = bay index of a single door;
   // skip = [s0,y0,s1,y1] rects where another mass covers the wall (nothing drawn); blank = rects with wall but no windows;
   // panel = [s0,s1] frieze panel (MAIN); inc = incised text over the panel; ci = face index (tiny y offsets against z-fight)
-  function classical(f, sp, { s0 = 0, s1 = f.L, n, cp = 2.6, entr = null, door = null, skip = [], blank = [], panel = null, inc = false, sign = false, louvres = 0.3, ci = 0, doorSteps = true } = {}) {
+  // veil = { door: bay index whose leaves are veiled, win: bay indices whose row-1 (and entrance) windows get the veil's glass }
+  function classical(f, sp, { s0 = 0, s1 = f.L, n, cp = 2.6, entr = null, door = null, skip = [], blank = [], panel = null, inc = false, sign = false, louvres = 0.3, ci = 0, doorSteps = true, veil = null } = {}) {
     const bw = (s1 - s0 - 2 * cp) / n, cen = (i) => s0 + cp + bw * (i + 0.5), edge = (i) => s0 + cp + bw * i;
     const hit = (L, a, b, y0, y1) => L.some((k) => a < k[2] && b > k[0] && y0 < k[3] && y1 > k[1]);
     const band = (buf, o0, o1, y0, y1, ext, k = KS) => {
@@ -125,8 +137,8 @@ export async function build(G, zone) {
     for (let i = 0; i < n; i++) {
       const c = cen(i);
       if (entr && entr.includes(i)) {
-        holes.push(doorway(f, c));
-        const r = [c - 0.86, 6.4, c + 0.86, 9.1]; holes.push(r); steelWindow(WIN, f, r[0], r[2], r[1], r[3], { cols: 3, rows: 4, dep: 0.22, revK: KB });
+        holes.push(doorway(f, c, { veil: veil?.door === i }));
+        const r = [c - 0.86, 6.4, c + 0.86, 9.1]; holes.push(r); steelWindow(veil?.win.includes(i) ? WINV : WIN, f, r[0], r[2], r[1], r[3], { cols: 3, rows: 4, dep: 0.22, revK: KB });
         const a = sp.rows[sp.rows.length - 1]; const ra = [c - a[4] / 2, a[0], c + a[4] / 2, a[1]]; holes.push(ra); steelWindow(WIN, f, ra[0], ra[2], ra[1], ra[3], { cols: a[2], rows: a[3], dep: 0.2, revK: KB });
         continue;
       }
@@ -135,7 +147,9 @@ export async function build(G, zone) {
         const r = [c - w / 2, y0, c + w / 2, y1];
         if (hit(skip, r[0] - 0.1, r[2] + 0.1, y0 - 0.2, y1 + 0.1) || hit(blank, r[0], r[2], y0, y1)) return;
         holes.push(r);
-        steelWindow(WIN, f, r[0], r[2], y0, y1, { cols, rows, dep: ri === 0 ? 0.18 : 0.22, sill: ri === 0 ? 0 : 0.09, louvre: ri === 1 && R() < louvres ? 2 : 0, revK: KB });
+        const vw = ri === 1 && veil?.win.includes(i); // a window the interior looks out of: clear (the veil's glass), no AC unit
+        const lv = ri === 1 && R() < louvres ? 2 : 0;
+        steelWindow(vw ? WINV : WIN, f, r[0], r[2], y0, y1, { cols, rows, dep: ri === 0 ? 0.18 : 0.22, sill: ri === 0 ? 0 : 0.09, louvre: vw ? 0 : lv, revK: KB });
       });
     }
     holey(B.brick, f, s0, s1, -0.6, sp.top, holes, [KB, KB]);
@@ -180,7 +194,7 @@ export async function build(G, zone) {
 
   // ---------------------------------------------------------------- main U (W1 NW wing on the mall, W2 NE wing on Northwestern, W3 SE wing)
   // NE front (Northwestern Ave): 19 bays, entrance bays 8-10, 26 m incised frieze panel, sign letters
-  { const f = face(57, 69.4, 57, 0, W2), c = (69.4) / 2; classical(f, MAIN, { n: 19, entr: [8, 9, 10], panel: [c - 13, c + 13], inc: true, sign: true, ci: 0 }); }
+  { const f = face(57, 69.4, 57, 0, W2), c = (69.4) / 2; classical(f, MAIN, { n: 19, entr: [8, 9, 10], panel: [c - 13, c + 13], inc: true, sign: true, ci: 0, veil: { door: 9, win: [4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14] } }); }
   // NW face on the mall: 15 bays, side door in bay 1, no windows behind the MSEE skywalk (a 37.5..40.7, y 4.6..14.6)
   classical(face(0, 0, 57, 0, W1), MAIN, { n: 15, door: 2, blank: [[36.9, 4.4, 41.3, 14.8]], ci: 1 });
   // SW end of the NW wing: 3 bays
@@ -306,6 +320,10 @@ export async function build(G, zone) {
   pad(B.conc, [[61.4, 43.8], [64, 43.8], [64, 51.4], [61.4, 51.4]], 0.035); site(61.4, 64, 43.8, 51.4);
   const near = new Group(); near.name = 'bhee_near';
   addBufs(near, B);
+  const veil = new Group(); veil.name = 'bhee-veil';
+  addBufs(veil, VB);
+  near.add(veil);
+  const INT = bheeInterior();
   for (const m of near.children) if (m.material === M.conc || m.material === M.mulch || m.material === M.sign || m.material === M.inc) m.castShadow = false;
   const props = new Group(); props.name = 'bhee_props';
   props.add(...inst(PROTO, MATS, PROTO.lamp, lamps), ...inst(PROTO, MATS, PROTO.bench, benches), ...inst(PROTO, MATS, PROTO.rack, racks), ...inst(PROTO, MATS, PROTO.bike, bikes.map((b) => ({ ...b, color: new Color().setHSL(R(), 0.45, 0.3) }))));
@@ -340,5 +358,10 @@ export async function build(G, zone) {
   if (!forceFar) group.add(lodPump(near, far, C, FAR, (cam, isFar) => { if (!isFar && trees.update) trees.update(cam); }));
   const stats = { tris: triCount(near), trisFar: triCount(far), draws: drawCount(near), drawsFar: drawCount(far), split: { trees: triCount(trees), props: triCount(props) } };
   const view = (() => { const p = fr.P(88, 34.7); return { x: p[0], z: p[1] }; })();
-  return { id: ID, group, solids: [RING, ...siteSolids], clear, view, update() {}, stats };
+  return {
+    id: ID, group, solids: [CUT, ...INT.solids, ...siteSolids], clear, view,
+    boxes: INT.boxes, interiorBoxes: INT.interiorBoxes, lights: INT.lights, navOpen: INT.navOpen, interior: INT.interior,
+    update() { const ib = INT.interior.built; veil.visible = !ib?.visible; },
+    stats,
+  };
 }

@@ -123,7 +123,7 @@ function materials() {
   const brick = fileTex('hifi/g5-farwest/bricks085-c.jpg'); brick.wrapS = brick.wrapT = RepeatWrapping; brick.repeat.set(1 / 1.9, 1 / 0.95);
   const M = {
     terrC: std({ map: tz, color: 0xf2e6cf, roughness: 0.3, metalness: 0.05 }), terrD: std({ map: tz, color: 0x6e6a66, roughness: 0.34, metalness: 0.05 }),
-    carpet: std({ map: carpetTex(), roughness: 1 }), slat: std({ map: st, color: 0xe0b48a, roughness: 0.7 }), veneer: std({ map: st, color: 0xf4c48a, roughness: 0.45 }),
+    carpet: std({ map: carpetTex(), roughness: 1 }), slat: std({ map: st, color: 0xfad6ac, roughness: 0.7 }), veneer: std({ map: st, color: 0xf4c48a, roughness: 0.45 }), barwood: std({ map: st, color: 0x7a4a2c, roughness: 0.38 }), cherry: std({ map: st, color: 0x9a3e26, roughness: 0.4 }),
     plaster: std({ color: 0xe8dcc4, roughness: 0.92 }), ceil: std({ color: 0xece2cc, roughness: 0.95 }), brick: std({ map: brick, color: 0xe0a08c, roughness: 0.88 }),
     stone: std({ color: 0xdcd0b8, roughness: 0.8 }), dwood: std({ color: 0x3a2416, roughness: 0.55 }), woodc: std({ color: 0xc89058, roughness: 0.42 }),
     slate: std({ color: 0x3a3c3e, roughness: 0.35 }), red: std({ color: 0xa3201e, roughness: 0.55 }), lime: std({ color: 0x9ab83a, roughness: 0.55 }),
@@ -134,6 +134,7 @@ function materials() {
     food: std({ vertexColors: true, roughness: 0.6 }),
   };
   M.screens.color.set(0x111111); M.screens.map = at;
+  M.slat.color.setRGB(1.35, 1.1, 0.88); // linear gain > 1: a lighter honey ceiling from the shared slat map
   for (const [k, m] of Object.entries(M)) { m.name = 'wiley_' + k; if (k !== 'glass' && k !== 'light') m.userData.interior = true; }
   return M;
 }
@@ -212,8 +213,10 @@ function plan(K) {
     rectLine('terrD', x0 - 0.3, z0 - 0.3, x1 + 0.3, z1 + 0.3, F + 0.002, 0.3);
     rectLine('brass', x0 - 0.33, z0 - 0.33, x1 + 0.33, z1 + 0.33, F + 0.003, 0.03);
   }
-  lineH('terrD', XA + 0.2, -138.6, -566.5, -138.6, F + 0.002, 0.35); // aisle centre band
-  for (let x = -590.0; x < -567; x += 4.0) { disc('brass', x, F + 0.003, -138.6, 0.32, false, 16); disc('terrD', x, F + 0.004, -138.6, 0.26, false, 16); }
+  // aisle: a wide dark inlay band with brass edges, light medallions with a brass ring and a dark eye
+  lineH('terrD', XA + 0.2, -138.6, -566.0, -138.6, F + 0.002, 1.3);
+  for (const z of [-139.27, -137.93]) lineH('brass', XA + 0.2, z, -566.0, z, F + 0.003, 0.035);
+  for (let x = -590.0; x < -567; x += 4.0) { disc('brass', x, F + 0.0035, -138.6, 0.5, false, 20); disc('terrC', x, F + 0.004, -138.6, 0.45, false, 20); disc('terrD', x, F + 0.0045, -138.6, 0.16, false, 12); }
   // servery floor: a dark terrazzo arc band and a brass line in front of the counters
   const arcH = (k, R0, R1, z0, z1, y, down, n) => {
     n = n ?? Math.max(2, Math.ceil(Math.abs(z1 - z0) / 0.6)); const Bk = B(k);
@@ -264,11 +267,11 @@ function plan(K) {
     qn(Bk, [XB, WT, ZA], [XB, WT, ZC], [x1, CT, z1], [x1, CT, z0], [-0.75, -1, 0], [[ZA, 0], [ZC, 0], [z1, slE], [z0, slE]]);
     hplane('slat', x0, z0, x1, z1, CT, true);
     // dark beams: the well's ring, the hips, cross beams, an eave beam on the walls
-    for (const [a, b] of [[[x0, z0], [x1, z0]], [[x1, z0], [x1, z1]], [[x1, z1], [x0, z1]], [[x0, z1], [x0, z0]]]) K.beam(B('dwood'), [a[0], CT - 0.2, a[1]], [b[0], CT - 0.2, b[1]], 0.36);
-    for (const [c, w] of [[[XA, ZA], [x0, z0]], [[XB, ZA], [x1, z0]], [[XB, ZC], [x1, z1]], [[XA, ZC], [x0, z1]]]) K.beam(B('dwood'), [c[0], WT - 0.1, c[1]], [w[0], CT - 0.15, w[1]], 0.3);
-    for (const x of [-581.3, -575.15, -569.0]) K.beam(B('dwood'), [x, CT - 0.15, z0], [x, CT - 0.15, z1], 0.24);
-    K.beam(B('dwood'), [x0, CT - 0.15, -138.6], [x1, CT - 0.15, -138.6], 0.24);
-    for (const [a, b] of [[[XA, ZA], [XB, ZA]], [[XB, ZA], [XB, ZC]], [[XB, ZC], [XA, ZC]], [[XA, ZC], [XA, ZA]]]) K.beam(B('dwood'), [a[0], WT - 0.12, a[1]], [b[0], WT - 0.12, b[1]], 0.24);
+    for (const [a, b] of [[[x0, z0], [x1, z0]], [[x1, z0], [x1, z1]], [[x1, z1], [x0, z1]], [[x0, z1], [x0, z0]]]) K.beam(B('dwood'), [a[0], CT - 0.2, a[1]], [b[0], CT - 0.2, b[1]], 0.28);
+    for (const [c, w] of [[[XA, ZA], [x0, z0]], [[XB, ZA], [x1, z0]], [[XB, ZC], [x1, z1]], [[XA, ZC], [x0, z1]]]) K.beam(B('dwood'), [c[0], WT - 0.1, c[1]], [w[0], CT - 0.15, w[1]], 0.24);
+    for (const x of [-581.3, -575.15, -569.0]) K.beam(B('dwood'), [x, CT - 0.15, z0], [x, CT - 0.15, z1], 0.18);
+    K.beam(B('dwood'), [x0, CT - 0.15, -138.6], [x1, CT - 0.15, -138.6], 0.18);
+    for (const [a, b] of [[[XA, ZA], [XB, ZA]], [[XB, ZA], [XB, ZC]], [[XB, ZC], [XA, ZC]], [[XA, ZC], [XA, ZA]]]) K.beam(B('dwood'), [a[0], WT - 0.12, a[1]], [b[0], WT - 0.12, b[1]], 0.18);
     // downlights in the slope bands
     for (let x = -590; x < -558; x += 4) for (const z of [-154.6, -122.6]) disc('light', x, WT + 5.2 * (Math.abs(z - (z < -138 ? ZA : ZC)) / 6.9) - 0.03, z, 0.1, true, 8);
     for (let z = -150; z < -126; z += 4) disc('light', -590.9, WT + 5.2 * (3.45 / 6.9) - 0.03, z, 0.1, true, 8);
@@ -349,15 +352,43 @@ function plan(K) {
     bx('frame', -556.82, F + 0.92, -142.3, -556.25, F + 1.0, -139.2); hplane('amber', -556.78, -142.2, -556.29, -139.3, F + 1.003); }
   for (const [z0, z1] of [[-148.4, -143.0], [-134.2, -129.6]]) qn(B('prints'), [XB - 0.012, F + 0.92, z1], [XB - 0.012, F + 0.92, z0], [XB - 0.012, SY, z0], [XB - 0.012, SY, z1], [-1, 0, 0], UV.lattice);
   STA.forEach(([z0, z1]) => { for (const c of [0.3, 0.7]) { const z = z0 + (z1 - z0) * c; bx('frame', XB - 0.06, 2.48, z - 0.62, XB, 3.12, z + 0.62); qn(B('screens'), [XB - 0.062, 2.51, z - 0.58], [XB - 0.062, 2.51, z + 0.58], [XB - 0.062, 3.09, z + 0.58], [XB - 0.062, 3.09, z - 0.58], [-1, 0, 0], UV.menu); } });
-  // high counter with stools facing the servery
+  // the hall's curved dark-wood bar (0510-17): two arcs either side of the aisle, a brass foot rail, tall ladder-back stools,
+  //   under a round mahogany soffit with downlights and mini pendants, and a cluster of white cylinder pendants west of it
   for (const [z0, z1] of [[-147.0, -140.6], [-136.6, -130.2]]) {
-    arcV('veneer', 36.55, z0, z1, F + 0.1, F + 1.0); arcV('veneer', 36.0, z0, z1, F + 0.1, F + 1.0, false); arcV('frame', 36.5, z0, z1, F, F + 0.1); arcV('frame', 36.05, z0, z1, F, F + 0.1, false);
+    arcV('barwood', 36.55, z0, z1, F + 0.1, F + 1.0); arcV('barwood', 36.0, z0, z1, F + 0.1, F + 1.0, false); arcV('frame', 36.5, z0, z1, F, F + 0.1); arcV('frame', 36.05, z0, z1, F, F + 0.1, false);
+    for (let i = 0, n = Math.ceil((z1 - z0) / 0.5); i < n; i++) { const za = z0 + 0.1 + ((z1 - z0 - 0.2) * i) / n, zb = z0 + 0.1 + ((z1 - z0 - 0.2) * (i + 1)) / n; K.beam(B('brass'), [AX(36.82, za), F + 0.24, za], [AX(36.82, zb), F + 0.24, zb], 0.022); }
+    for (const z of [z0 + 0.15, (z0 + z1) / 2, z1 - 0.15]) K.beam(B('brass'), [AX(36.6, z), F + 0.24, z], [AX(36.82, z), F + 0.24, z], 0.015);
     arcH('slate', 35.92, 36.68, z0, z1, F + 1.05, false); arcV('slate', 36.68, z0, z1, F + 1.0, F + 1.05); arcV('slate', 35.92, z0, z1, F + 1.0, F + 1.05, false); arcH('slate', 35.92, 36.68, z0, z1, F + 1.0, true);
-    for (const [z, sg] of [[z0, -1], [z1, 1]]) arcCap('veneer', z, 36.0, 36.55, F, F + 1.0, sg);
+    for (const [z, sg] of [[z0, -1], [z1, 1]]) arcCap('barwood', z, 36.0, 36.55, F, F + 1.0, sg);
     arcSolid(35.92, 36.68, z0, z1, F, F + 1.05, 'wood');
-    for (let i = 0; i < 8; i++) { const z = z0 + 0.4 + (i * (z1 - z0 - 0.8)) / 7, x = AX(37.2, z);
-      for (const [u, v] of [[-0.15, -0.15], [0.15, -0.15], [-0.15, 0.15], [0.15, 0.15]]) K.beam(B('woodc'), [x + u, F, z + v], [x + u * 0.7, F + 0.72, z + v * 0.7], 0.03);
-      cyl('seat', [x, F + 0.72, z], [x, F + 0.79, z], 0.2, 12); bx('woodc', x - 0.16, F + 0.3, z - 0.16, x + 0.16, F + 0.32, z + 0.16); }
+    for (let i = 0; i < 8; i++) { // ladder-back bar stool facing the bar: splayed legs, rung ring, cream seat, back posts and three slats
+      const z = z0 + 0.4 + (i * (z1 - z0 - 0.8)) / 7, x = AX(37.25, z), [rx, rz] = radial(37.25, z), tx = -rz, tz = rx, ry = Math.atan2(-rz, rx), at = (r, t) => [x + rx * r + tx * t, z + rz * r + tz * t];
+      const legs = [[-0.16, -0.16], [0.16, -0.16], [0.16, 0.16], [-0.16, 0.16]];
+      for (const [r, t] of legs) { const a = at(r, t), b = at(r * 0.72, t * 0.72); K.beam(B('woodc'), [a[0], F, a[1]], [b[0], F + 0.74, b[1]], 0.022); }
+      for (let k = 0; k < 4; k++) { const a = at(legs[k][0] * 0.88, legs[k][1] * 0.88), b = at(legs[(k + 1) % 4][0] * 0.88, legs[(k + 1) % 4][1] * 0.88); K.beam(B('woodc'), [a[0], F + 0.3, a[1]], [b[0], F + 0.3, b[1]], 0.014); }
+      cyl('seat', [x, F + 0.74, z], [x, F + 0.8, z], 0.2, 12);
+      for (const t of [-0.15, 0.15]) { const a = at(0.15, t), b = at(0.19, t); K.beam(B('woodc'), [a[0], F + 0.76, a[1]], [b[0], F + 1.22, b[1]], 0.02); }
+      for (const y of [0.98, 1.08, 1.18]) { const c = at(0.175 + (y - 0.98) * 0.08, 0); K.box(B('woodc'), c[0], F + y, c[1], 0.02, 0.06, 0.3, ry); }
+    }
+  }
+  { // round soffit over the bar: cream underside 3.75, mahogany fascia inside and out, hangers, downlights, mini pendants
+    const R0 = 34.9, R1 = 38.2, SB = 3.4, ST = 4.25, z0 = -148.2, z1 = -129.0;
+    arcH('ceil', R0, R1, z0, z1, SB, true, 32); arcH('ceil', R0, R1, z0, z1, ST, false, 32);
+    arcV('cherry', R1, z0, z1, SB, ST, true); arcV('cherry', R0, z0, z1, SB, ST, false);
+    for (const [z, sg] of [[z0, -1], [z1, 1]]) arcCap('cherry', z, R0, R1, SB, ST, sg);
+    arcV('brass', R1 + 0.005, z0, z1, SB + 0.04, SB + 0.07, true);
+    for (const z of [-146, -139.5, -137.7, -131.2]) { const x = AX(36.6, z); K.beam(B('frame'), [x, ST, z], [x, CT - 0.2, z], 0.02); }
+    for (let z = z0 + 0.8; z < z1 - 0.5; z += 1.6) { disc('light', AX(35.6, z), SB - 0.005, z, 0.07, true, 8); disc('light', AX(37.6, z), SB - 0.005, z, 0.07, true, 8); }
+    for (const [za, zb] of [[-147.0, -140.6], [-136.6, -130.2]]) for (let i = 0; i < 6; i++) { const z = za + 0.5 + (i * (zb - za - 1.0)) / 5, x = AX(36.3, z);
+      K.beam(B('frame'), [x, SB, z], [x, 2.75, z], 0.008); cyl('light', [x, 2.45, z], [x, 2.75, z], 0.055, 8); }
+  }
+  { // cluster of white cylinder pendants on long rods over the east end of the hall (west of the bar), staggered heights
+    const Rc = rng(41);
+    for (let i = 0; i < 34; i++) {
+      const z = -147.2 + (i % 17) * 1.05 + (Rc() - 0.5) * 0.5, x = -571.6 + (i < 17 ? 0 : 2.3) + (Rc() - 0.5) * 1.2, y = 4.3 + Rc() * 2.6, h = 0.42 + Rc() * 0.18;
+      if (Math.abs(x + 575.15) < 0.8 && (Math.abs(z - IR[1]) < 0.8 || Math.abs(z - IR[3]) < 0.8)) continue;
+      K.beam(B('frame'), [x, y + h, z], [x, CT - 0.2, z], 0.006); cyl('light', [x, y, z], [x, y + h, z], 0.085, 8);
+    }
   }
   // NE coffee bar (CAFFE ORIGINS): counter, pastry case, back bar with espresso machines, sign
   { const z0 = -156.9, z1 = -152.9;

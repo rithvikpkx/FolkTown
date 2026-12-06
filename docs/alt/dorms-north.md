@@ -218,25 +218,27 @@ The kit car (`car()` in `lib/alt-dorms-north-kit.js`) is a detailed procedural s
 - **Spaces** (the ground floor behind the bowed west front, floor 0.1 in the module frame, entered by the two open bronze door pairs either side of the bow):
   - Lobby: cream terrazzo, plaster with a honey wainscot, a coffered slat ceiling with an amber bowl chandelier and downlights, the court's name in gold on walnut, paintings, two card-swipe podiums.
   - Bow: five burgundy high-back booths under the tall windows, each with a radial table and an amber mini pendant (after 0510-18).
-  - Dining hall (after 0510-17): a sloped wood-slat ceiling rising from the walls to a flat well on six tall dark columns, dark beams, white cylinder-cluster chandeliers on long rods, brick walls with a stone band, wave carpet under rows of slate tables with honey ladder-back chairs, a cream terrazzo aisle.
-  - Servery (after 0510-03 and -21): curved veneer counters with slate tops, sneeze guards and food pans; a soffit with a red fascia and black station letters (OPEN FLAME and others), amber pendants; a dark terrazzo arc band with a brass line; a back counter with the HEARTH pizza oven and the hooded grill; lattice wallpaper and menu screens; a high counter with stools facing it.
+  - Dining hall (after 0510-17): a sloped honey wood-slat ceiling rising from the walls to a flat well on six tall dark columns, slim dark beams, white cylinder-cluster chandeliers on long rods, brick walls with a stone band, wave carpet under rows of slate tables with honey ladder-back chairs, a cream terrazzo aisle with a wide dark inlay band, brass edge lines and light medallions.
+  - The bar (the hall's signature piece, 0510-17): a curved dark-wood bar in two arcs either side of the aisle, with a slate top, a brass foot rail and sixteen tall ladder-back stools with cream seats. Above it hangs a round soffit (cream underside with downlights, a deep cherry fascia with a brass reveal) with twelve mini cylinder pendants over the bar top. West of it, 34 white cylinder pendants hang on long rods at staggered heights (4.3 to 7.5 m). All of these are emissive meshes, with no new lights.
+  - Servery (after 0510-03 and -21): curved veneer counters with slate tops, sneeze guards and food pans; a soffit with a red fascia and black station letters (OPEN FLAME and others), amber pendants; a dark terrazzo arc band with a brass line; a back counter with the HEARTH pizza oven and the hooded grill; lattice wallpaper and menu screens.
   - Corners: the CAFFE ORIGINS coffee bar (NE) and drink coolers with a cup counter (SE).
   - Closed doors: two restroom doors (to the pavilions) and steel double doors to the kitchen.
 - **References:** `reference/alt/wiley/interior/` (four Scholer Corporation project photos, `sources.txt`).
-- **Perf** (medium, headless, 1280×720): inside, 29 draws, 40.2k tris, 8 lights, 42–60 fps. Interior meshes cast no sun shadows. The interior shows within 4 m of its footprint, or when a door is in view within 35 m. Outside, it is hidden (0 draws, 0 tris) from above (−645, +43.5, −178) and from the far lawn (−652, −108); from the plaza at 24 m it shows through the open doors (29 draws). Against `?interiors=0`, the whole-frame calls at those poses are within the ±150 streaming noise (out-plaza 1270 vs 1044, out-far 864 vs 1083, above 1037 vs 1240).
+- **Perf** (medium, headless, 1280×720): inside, 31 draws, 45.2k tris, 8 lights after the polish pass (29 draws and 40.2k tris before it). Interior meshes cast no sun shadows. The interior shows within 4 m of its footprint, or when a door is in view within 35 m. Outside, it is hidden (0 draws, 0 tris) from above (−645, +43.5, −178) and from the far lawn (−652, −108); from the plaza at 24 m it shows through the open doors (29 draws). Against `?interiors=0`, the whole-frame calls at those poses are within the ±150 streaming noise (out-plaza 1270 vs 1044, out-far 864 vs 1083, above 1037 vs 1240).
 - **Colliders (changed module: `wiley-dining`):**
   - Exterior solids raised so the rooms below can be walked: the hall now starts at 5.3, the west door block at 4.4, the bow at 4.4 (all were full height).
   - New: the interior shell walls, floors and ceilings; the counters, columns, tables, booths, podiums, coffee bar and coolers; and the four open door leaves (metal, noNav).
   - navOpen through both door pairs.
   - The capsule (r 0.32, h 1.8) walks plaza, N door, lobby, hall aisle, servery, bow, S door and back to the plaza, with collision fixes on. The lobby N wall, a table, the servery counter and the bow wall block it.
 - **Shots** (`docs/alt/shots/dorms-north/`):
-  - Pairs: `int-wiley-hall-sbs` (0510-17), `int-wiley-servery-sbs` (0510-03), `int-wiley-terrazzo-sbs` (0510-21), `int-wiley-alcove-sbs` (0510-18).
-  - Eye level: `int-wiley-hall`, `int-wiley-hall-n`, `int-wiley-servery`, `int-wiley-flame`, `int-wiley-alcove`, `int-wiley-lobby`.
+  - Pairs: `int-wiley-hall-sbs` (0510-17, from the `int-wiley-bar` pose), `int-wiley-servery-sbs` (0510-03), `int-wiley-terrazzo-sbs` (0510-21), `int-wiley-alcove-sbs` (0510-18).
+  - Eye level: `int-wiley-hall`, `int-wiley-bar`, `int-wiley-hall-n`, `int-wiley-servery`, `int-wiley-flame`, `int-wiley-alcove`, `int-wiley-lobby`.
   - Walk-in: `int-wiley-walk1`, `int-wiley-walk2`, `int-wiley-walk3`.
   - Exterior: `int-wiley-entrance-day`, `int-wiley-entrance-night`, `int-wiley-above`.
 - **Gaps:**
   - The exterior panes are tinted and opaque, so the rooms are seen only through the open doors.
   - The chandeliers are smaller than in the photo, and the booth benches are boxy kit shapes.
+  - The bar stands at the servery edge, about 27 m from the west aisle, so it reads small from the lobby end.
   - The upper floors, kitchen and restrooms are not modelled (closed doors).
 
 ### Owen Hall (`owen`): context fixes

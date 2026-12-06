@@ -29,6 +29,10 @@
 //  - `boxes`: [{ min: [x,y,z], max: [x,y,z], surface?, noNav? }] -> G.physics.addBox (slabs, mezzanines, lintels, stair steps
 //    <= 0.24 m, counters). Ground-level boxes 0.9 m+ tall without noNav also block the nav grid.
 //  - `interiorBoxes`: [{ min, max }] -> hifi/index.js puts the one containing the camera into level.interiorBoxes[0].
+//  - `interiorFog` (number, optional; or per box `fog`): the air density inside the module's interiorBoxes relative to outdoors
+//    for render.js' volumetric haze while that box is level.interiorBoxes[0] (camera inside, or the nearest box). 0 = clear
+//    air, 1 = the outdoor air, unset = the default dusty-interior air (1 + tune.volInteriorDust = 7x, the Saltline shed),
+//    which veils a 30 m hall by day. Opt-in; one uniform per frame either way, so it costs nothing outside.
 //  - `lights`: PointLight[] (added to the group when parentless). They describe the lights and are never shown themselves:
 //    hifi/lights.js keeps a fixed pool of real lights and gives them the values of the nearest ones within 55 m.
 //  - `navOpen`: [[x, z, r] | [x0, z0, x1, z1, width]] -> carved walkable on the nav grid (doorways, lobbies).
@@ -278,7 +282,8 @@ function postProcess(G, name, h) {
   const interiorBoxes = (h.interiorBoxes || []).filter((q) => q && q.min && q.max).map((q) => {
     const min = v3(q.min), max = v3(q.max), sh = lift.baseAt((min.x + max.x) / 2, (min.z + max.z) / 2);
     min.y += sh; max.y += sh;
-    return { min, max, key: name }; // key: the module (hifi/index.js re-captures the interior env probe when it changes)
+    const fog = q.fog != null ? +q.fog : h.interiorFog != null ? +h.interiorFog : null; // render.js volumetric air in the box (header)
+    return { min, max, key: name, ...(fog != null && isFinite(fog) ? { fog: Math.max(0, fog) } : {}) }; // key: the module (hifi/index.js re-captures the interior env probe when it changes)
   });
   const lights = (h.lights || []).filter((q) => q && q.isLight);
   for (const lt of lights) if (!lt.parent) { if (lift.sprawl) lt.position.y += lift.baseAt(lt.position.x, lt.position.z); h.group.add(lt); } // (sprawling: added after the per-child lift)

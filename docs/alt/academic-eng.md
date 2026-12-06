@@ -71,6 +71,8 @@ Nothing new is downloaded into the game for these buildings except the statue GL
 | `public/campus/hotspots/academic-eng/granite-tile.jpg` (1024², 1.8 m per tile) | msee interior floor and stair treads | https://polyhaven.com/a/granite_tile_03 | Charlotte Baglioni (Poly Haven) | CC0 |
 | `public/campus/hotspots/union/limestone-buff.jpg`, `academic-eng/maple.jpg` (reused, no new file) | msee interior (wainscot, parapets, columns, cheeks; doors, café wall) | recorded by their owners (union team) and in the rows above | see there | see there |
 | interior canvas textures (bronze "Max W. Brown Atrium" letters, Rice Design Studio band lettering) | msee interior | generated in code | n/a | n/a |
+| `public/campus/hotspots/academic-eng/maple.jpg` (reused, no new file) | krannert interior (slat coffers, pod, fascia, table tops) | see the rows above | ambientCG | CC0 |
+| interior canvas textures (cream terrazzo, map-line carpet, blue runner, acoustic tile, teal currency mural, fabric weave, starburst upholstery, circle lattice, pebbles, Purdue / Drawing Room sign atlas) | krannert interior | generated in code | n/a | n/a |
 
 Reference photographs are not shipped. They are only used for modelling and the side-by-side shots in `docs/alt/shots/academic-eng/`. Each file's URL, author, licence and size is listed in `reference/alt/<id>/sources.txt`:
 
@@ -81,6 +83,7 @@ Reference photographs are not shipped. They are only used for modelling and the 
 | phys | 8 | Julian Herzog CC BY 4.0, Tichnor Brothers public domain, Boston Public Library BY 2.0; Flickr davydeagle, BoilerMap, laurenkdavis (all rights reserved), thoth188 BY-NC-SA | 5 |
 | bhee | 2 | Purdue ECE news (photographer not credited) | both |
 | msee | 3 + 3 interior | Purdue ECE pages (unknown), Jainrajat11 CC BY-SA 3.0; interior: Purdue ECE 2019 news story (unknown, `reference/alt/msee/interior/sources.txt`) | 2 + the 3 interior photos |
+| krannert interior | 6 | OfficeWorks project page https://officeworks.net/projects/purdue-universitys-krannert-school-of-management-drawing-room (author OfficeWorks, licence unknown; `reference/alt/krannert/interior/sources.txt`) | all 6 |
 | dsai | 3 | JMoga11 CC BY-SA 4.0, MSKTD & Associates architect photo (all rights reserved) | 1 |
 | me | 19 | Commons: Alh225 CC BY-SA 4.0, Diego Delso CC BY-SA 3.0, Chris Light CC BY-SA 3.0, Jasari and Tichnor Brothers public domain, Amerique, Geek404 | 0 |
 | frny | 10 | Commons: Okla201919 CC BY-SA 4.0; Flickr all rights reserved (BoilerMap, Schmidt Associates, bellanox, Aim's Knitting) | 9 |

@@ -41,6 +41,23 @@ const PAV = [[-588.59, 28.82], [-591.92, 25.51], [-595.77, 29.41], [-592.45, 32.
 // OSM walks off the pad are left to roads.js (on the terrain), the 3rd Street lamps and rack and the off-pad trees are set on the terrain in afterLift.
 const ON_PAD = (x, z) => x > -612 && x < -527 && z > 8 && z < 100;
 const DROP = new Set([PAV[1].join(','), PAV[2].join(',')]);
+const YARD = [[-631, 46], [-611.3, 46], [-611.3, 61], [-631, 57]], DUMP = [[-625.6, 47.4], [-629.4, 47.4]];
+const inYard = (x, z) => x >= -631.01 && x <= -611.29 && z >= 45.99 && z <= 57.01 + ((x + 631) * 4) / 19.7;
+// fill a polygon as grid cells (cell x cell m, each clipped to the ring) so a vertex-by-vertex drape can follow the terrain; world UVs
+// (fillPoly), so the cells tile seamlessly
+const clipBox = (ring, x0, z0, x1, z1) => {
+  let P = ring;
+  for (const [ax, lim, lo] of [[0, x0, true], [0, x1, false], [1, z0, true], [1, z1, false]]) {
+    const out = [], ins = (p) => (lo ? p[ax] >= lim : p[ax] <= lim);
+    for (let i = 0; i < P.length; i++) { const a = P[i], b = P[(i + 1) % P.length], ia = ins(a); if (ia) out.push(a); if (ia !== ins(b)) { const t = (lim - a[ax]) / (b[ax] - a[ax]); out.push([a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t]); } }
+    if ((P = out).length < 3) return null;
+  }
+  return P;
+};
+const gridFill = (K, buf, ring, y, s, c) => {
+  const xs = ring.map((p) => p[0]), zs = ring.map((p) => p[1]), X0 = Math.min(...xs), X1 = Math.max(...xs), Z0 = Math.min(...zs), Z1 = Math.max(...zs);
+  for (let x = X0; x < X1 - 1e-6; x += c) for (let z = Z0; z < Z1 - 1e-6; z += c) { const p = clipBox(ring, x, z, Math.min(x + c, X1), Math.min(z + c, Z1)); if (p) K.fillPoly(buf, p, y, s); }
+};
 
 export async function build() {
   const K = kit('windsor', tudorMats({
@@ -152,8 +169,10 @@ export async function build() {
     for (const s of [0.4, L / 2, L - 0.4]) { const a = f.P(s, 0, 0), b = f.P(s, 0, 5.8); K.obox(B.iron, (a[0] + b[0]) / 2, (a[2] + b[2]) / 2, Math.atan2(b[2] - a[2], b[0] - a[0]), 2.9, 0.02, 3.3 + 0.0, 3.36); }
     K.fillPoly(B.conc, [f.P(0, 0, 0), f.P(L, 0, 0), f.P(L, 0, 4), f.P(0, 0, 4)].map((p) => [p[0], p[2]]), 0.06, 0.3);
   }
-  K.fillPoly(B.asph, [[-631, 46], [-611.3, 46], [-611.3, 61], [-631, 57]], 0.045, 0.3);
-  for (const [x, z, a] of [[-622, 47.4, 0], [-626.2, 47.4, 0]]) { K.obox(B.copper, x, z, a, 0.95, 0.75, 0.15, 1.45); K.obox(B.dark, x, z, a, 1.0, 0.8, 1.45, 1.55); for (const u of [-0.7, 0.7]) K.cyl(B.dark, x + u, z + 0.6, 0.08, 0, 0.15, 6); } // dumpsters
+  // service yard: west of x -617 the terrain falls 1.3 m off the pad to the service drive (probed -1.0..-1.3), so the yard is laid as
+  // a 1 m grid and draped onto the terrain in afterLift; the dumpsters stand on the low, level part (they were at -622 / -626.2, on the slope)
+  gridFill(K, B.asph, YARD, 0.045, 0.3, 1);
+  for (const [x, z, a] of DUMP.map(([x, z]) => [x, z, 0])) { K.obox(B.copper, x, z, a, 0.95, 0.75, 0.15, 1.45); K.obox(B.dark, x, z, a, 1.0, 0.8, 1.45, 1.55); for (const u of [-0.7, 0.7]) K.cyl(B.dark, x + u, z + 0.6, 0.08, 0, 0.15, 6); } // dumpsters
   { // self-contained trash compactor against the SW face: green body on skids, dark hopper and ram housing, ribs
     K.box(B.dark, -619.6, 0, 60.4, -614.4, 0.15, 62.5, 0.5); K.box(B.copper, -619.4, 0.15, 60.5, -615.2, 2.0, 62.4, 0.5); K.box(B.dark, -615.2, 0.15, 60.7, -614.0, 1.6, 62.2, 0.5);
     for (let x = -619.0; x < -615.4; x += 0.9) K.box(B.copper, x, 0.15, 60.42, x + 0.12, 2.0, 62.48, 0.5);
@@ -234,7 +253,8 @@ export async function build() {
   const kid = (n) => h.group.children.find((c) => c.name === n), near = kid('windsor-near'), far = kid('windsor-far'), props = kid('props');
   if (far) for (const c of [near, props]) if (c) c.userData.liftWith = far;
   // afterLift: off-pad furniture onto the terrain. Each item moves as a whole by the terrain at its centre (posts stay plumb).
-  const items = [[-590, 7, 0.35, 0.35], [-575, 5.5, 0.35, 0.35], [-551, 5.5, 0.35, 0.35], [-536, 7, 0.35, 0.35], [-548, 7.5, 3.2, 0.8]]; // [x, z, half-x, half-z]: 3rd St lamps, bike rack
+  const items = [[-590, 7, 0.35, 0.35], [-575, 5.5, 0.35, 0.35], [-551, 5.5, 0.35, 0.35], [-536, 7, 0.35, 0.35], [-548, 7.5, 3.2, 0.8], ...DUMP.map(([x, z]) => [x, z, 1.05, 0.9])]; // [x, z, half-x, half-z]: 3rd St lamps, bike rack, dumpsters
+  // everything else inside the yard (the gridded asphalt) is draped vertex by vertex; on the pad (x > -617) that is a no-op
   const afterLift = ({ terrain: Tr }) => {
     const w = new Vector3(), base = new Vector3();
     if (near) {
@@ -244,8 +264,9 @@ export async function build() {
         const g = m.geometry.clone(), P = g.attributes.position, inv = m.matrixWorld.clone().invert(); let n = 0;
         for (let i = 0; i < P.count; i++) {
           w.fromBufferAttribute(P, i).applyMatrix4(m.matrixWorld);
-          const it = items.find(([x, z, hx, hz]) => Math.abs(w.x - x) <= hx && Math.abs(w.z - z) <= hz); if (!it) continue;
-          w.y += Tr.heightAt(it[0], it[1]) - base.y; w.applyMatrix4(inv); P.setXYZ(i, w.x, w.y, w.z); n++;
+          const it = items.find(([x, z, hx, hz]) => Math.abs(w.x - x) <= hx && Math.abs(w.z - z) <= hz);
+          if (it) w.y += Tr.heightAt(it[0], it[1]) - base.y; else if (inYard(w.x, w.z)) { const t = Tr.heightAt(w.x, w.z); w.y += t - base.y + 0.08 * Math.min(1, Math.max(0, (base.y - t) / 0.5)); } else continue; // + up to 0.08 off the pad: grade.js re-beds the service drive after this hook (terrain up to 0.075 higher at -629..-630, probed)
+          w.applyMatrix4(inv); P.setXYZ(i, w.x, w.y, w.z); n++;
         }
         if (n) { g.computeBoundingSphere(); g.computeBoundingBox(); m.geometry = g; } else g.dispose();
       });

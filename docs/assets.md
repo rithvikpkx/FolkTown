@@ -468,6 +468,8 @@ Nothing new is downloaded into the game for these buildings except the statue GL
 | `public/campus/hotspots/academic-eng/granite-tile.jpg` (1024², 1.8 m per tile) | msee interior floor and stair treads | https://polyhaven.com/a/granite_tile_03 | Charlotte Baglioni (Poly Haven) | CC0 |
 | `public/campus/hotspots/union/limestone-buff.jpg`, `academic-eng/maple.jpg` (reused, no new file) | msee interior (wainscot, parapets, columns, cheeks; doors, café wall) | recorded by their owners (union team) and in the rows above | see there | see there |
 | interior canvas textures (bronze "Max W. Brown Atrium" letters, Rice Design Studio band lettering) | msee interior | generated in code | n/a | n/a |
+| `public/campus/hotspots/academic-eng/maple.jpg` (reused, no new file) | krannert interior (slat coffers, pod, fascia, table tops) | see the rows above | ambientCG | CC0 |
+| interior canvas textures (cream terrazzo, map-line carpet, blue runner, acoustic tile, teal currency mural, fabric weave, starburst upholstery, circle lattice, pebbles, Purdue / Drawing Room sign atlas) | krannert interior | generated in code | n/a | n/a |
 
 Reference photographs are not shipped. They are only used for modelling and the side-by-side shots in `docs/alt/shots/academic-eng/`. Each file's URL, author, licence and size is listed in `reference/alt/<id>/sources.txt`:
 
@@ -478,6 +480,7 @@ Reference photographs are not shipped. They are only used for modelling and the 
 | phys | 8 | Julian Herzog CC BY 4.0, Tichnor Brothers public domain, Boston Public Library BY 2.0; Flickr davydeagle, BoilerMap, laurenkdavis (all rights reserved), thoth188 BY-NC-SA | 5 |
 | bhee | 2 | Purdue ECE news (photographer not credited) | both |
 | msee | 3 + 3 interior | Purdue ECE pages (unknown), Jainrajat11 CC BY-SA 3.0; interior: Purdue ECE 2019 news story (unknown, `reference/alt/msee/interior/sources.txt`) | 2 + the 3 interior photos |
+| krannert interior | 6 | OfficeWorks project page https://officeworks.net/projects/purdue-universitys-krannert-school-of-management-drawing-room (author OfficeWorks, licence unknown; `reference/alt/krannert/interior/sources.txt`) | all 6 |
 | dsai | 3 | JMoga11 CC BY-SA 4.0, MSKTD & Associates architect photo (all rights reserved) | 1 |
 | me | 19 | Commons: Alh225 CC BY-SA 4.0, Diego Delso CC BY-SA 3.0, Chris Light CC BY-SA 3.0, Jasari and Tichnor Brothers public domain, Amerique, Geek404 | 0 |
 | frny | 10 | Commons: Okla201919 CC BY-SA 4.0; Flickr all rights reserved (BoilerMap, Schmidt Associates, bellanox, Aim's Knitting) | 9 |
@@ -593,6 +596,8 @@ All other textures are already in the repo and recorded in `docs/assets.md`:
 - `reference/alt/cary-quad/interior/cary-lounge-award-2005.jpg` (https://www.purdue.edu/uns/images/%2B2005/carylounge-award.jpg) and `cary-knightspot-grill-2007.jpg` (https://www.purdue.edu/uns/images/%2B2007/cary-newgrill.jpg): Purdue News Service photos, reference only, needs-clearance. Details in `reference/alt/cary-quad/interior/sources.txt`.
 
 Reference photographs are used for comparison only and are not shipped. The source URL, author and licence of each are listed per building in:
+- Wiley Hall lobby interior (`wiley-lobby.js`): the four textures (fleck carpet, teak veneer, plaid, and an atlas with the paintings, posters, P shields, desk sign, piano keys, mailboxes, cork board and name board) are drawn on a canvas in code. No new files.
+- `reference/alt/wiley/lobby/wiley-lobby-grilled-cheese-exponent.jpg`, `wiley-lobby-waffle-band-exponent-2026.jpg`, `wiley-lobby-waffle-group-exponent-2026.jpg` and `wiley-halloween-1-exponent-2013.jpg` (purdueexponent.org multimedia pages): Purdue Exponent staff photos, reference only, needs-clearance. URLs in `reference/alt/wiley/sources.txt`.
 - `reference/alt/owen/sources.txt`: Purdue Housing, Purdue Exponent, Esri aerial. All needs-clearance.
 - `reference/alt/tarkington/sources.txt`: Purdue Housing, Purdue Exponent, Esri aerial. All needs-clearance.
 - `reference/alt/wiley/sources.txt`:
@@ -2355,7 +2360,7 @@ esri-ortho (not stored): Esri World Imagery tiles via data/raw/alt-academic-core
 arch31.jpg | https://collections.lib.purdue.edu/campus/buildings/31 | Purdue University (campus buildings database) | unknown (needs-clearance) | Whistler Hall exterior today
 ```
 
-### wiley (15 files, 14 needs-clearance)
+### wiley (19 files, 18 needs-clearance)
 
 ```text
 wiley-hall-center-entrance-housing-01.jpg | https://www.housing.purdue.edu/my-housing/options/residence-halls/wiley.html | https://www.housing.purdue.edu/images/_hero/20251210_wiley-hall-exterior-hero.jpg | Purdue University Housing | unknown, needs-clearance
@@ -2373,6 +2378,10 @@ wiley-dining-west-face-winter-exponent-2026.jpg | https://www.purdueexponent.org
 wiley-dining-west-gable-russell-st-exponent-2020.jpg | https://www.purdueexponent.org/campus/3-24-20-wiley-dining-hall/image_5d6d8c90-6e27-11ea-8bf3-8beb037d9c94.html | https://bloximages.newyork1.vip.townnews.com/purdueexponent.org/content/tncms/assets/v3/editorial/5/d6/5d6d8c90-6e27-11ea-8bf3-8beb037d9c94/5e7a97f1d1fe1.image.jpg | Purdue Exponent (staff photographer) | unknown, needs-clearance ("3/24/20 Wiley Dining Hall")
 wiley-aerial-esri.jpg | https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer | https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/19/{y}/{x} (z19 tiles stitched, cropped; bounds N 40.4301379 S 40.4279675 W -86.9218004 E -86.9197941; ~0.227 m/px, north up) | Esri, Maxar, Earthstar Geographics, GIS User Community | Esri World Imagery terms, needs-clearance
 wiley-aerial-esri-grid.jpg | (derived from wiley-aerial-esri.jpg) | same tiles with 10 m world grid overlay drawn using the OLD projection (x=(lon+86.91407)*111320*cos(40.42729deg), z=-(lat-40.42729)*110574); prefer recomputing from the lat/lon bounds | Esri, Maxar, Earthstar Geographics | Esri World Imagery terms, needs-clearance
+lobby/wiley-lobby-grilled-cheese-exponent.jpg | https://www.purdueexponent.org/multimedia/students-hanging-out-in-wiley-lobby-for-grilled-cheese-night/image_fc093d80-4588-48a5-af48-60b099999349.html | https://bloximages.newyork1.vip.townnews.com/purdueexponent.org/content/tncms/assets/v3/editorial/f/c0/fc093d80-4588-48a5-af48-60b099999349/6918cccbce445.image.jpg | Purdue Exponent (staff photographer) | unknown, needs-clearance ("Students hanging out in Wiley lobby for Grilled Cheese Night", Nov 2025)
+lobby/wiley-lobby-waffle-band-exponent-2026.jpg | https://www.purdueexponent.org/multimedia/wiley-waffle-night/image_05234308-5dc7-43be-823e-7f1e6a76ce78.html | https://bloximages.newyork1.vip.townnews.com/purdueexponent.org/content/tncms/assets/v3/editorial/0/52/05234308-5dc7-43be-823e-7f1e6a76ce78/69a267f875c63.image.jpg | Purdue Exponent (staff photographer) | unknown, needs-clearance ("2/27/26 Band playing")
+lobby/wiley-lobby-waffle-group-exponent-2026.jpg | https://www.purdueexponent.org/multimedia/wiley-waffle-night/image_2a8b7fba-774b-4e23-9863-dff5e5a94bc7.html | https://bloximages.newyork1.vip.townnews.com/purdueexponent.org/content/tncms/assets/v3/editorial/2/a8/2a8b7fba-774b-4e23-9863-dff5e5a94bc7/69a267f4ae115.image.jpg | Purdue Exponent (staff photographer) | unknown, needs-clearance ("2/27/26 Group waffles")
+lobby/wiley-halloween-1-exponent-2013.jpg | https://www.purdueexponent.org/wiley-hall-halloween/image_36ad6e90-4296-11e3-98e1-0019bb30f31a.html | https://bloximages.newyork1.vip.townnews.com/purdueexponent.org/content/tncms/assets/v3/editorial/3/6a/36ad6e90-4296-11e3-98e1-0019bb30f31a/5273121b3c195.preview-600.jpg | Purdue Exponent | unknown, needs-clearance ("Wiley Hall Halloween", 2013; red accent wall, wood panels, cove light)
 ```
 
 ### windsor (61 files, 54 needs-clearance)

@@ -1,0 +1,16 @@
+Krannert Building ground floor: the Krannert Drawing Room (lobby, west lounge, east wing, spiral stair)
+Reference only (layout, colours, furniture). Licence: needs-clearance (architectural photography, OfficeWorks).
+
+Source page: https://officeworks.net/projects/purdue-universitys-krannert-school-of-management-drawing-room
+Author: OfficeWorks (interior design firm project page)
+Image base: https://hmdp-officeworks.nyc3.cdn.digitaloceanspaces.com/production/primaryImages/_1600x1067_crop_center-center_82_line/OfficeWorks-Purdue-Krannert-Drawing-Room-<id>.jpg
+
+ow-4351-HDR-Edit-Edit.jpg  id 4351-HDR-Edit-Edit: west lounge looking east (window bars, blue wall stub, circle-lattice screen, white spiral stair, teal currency mural, sectional, tub chairs, booth)
+ow-4374.jpg                id 4374: east wing looking west (team rooms under blue LED, wood-slat coffers, piers with window bars)
+ow-4383.jpg                id 4383: wood-slat pod with quartz bar and teal stools, team-room fronts with trapezoid openings and booth alcoves, blue band carpet
+ow-4400.jpg                id 4400: east wing looking east (lattice grille, Drawing Room poster stand, blue club chairs, Purdue screen)
+ow-4450.jpg                id 4450: detail (furniture / finishes)
+ow-hero.jpg                hero banner: https://hmdp-officeworks.nyc3.cdn.digitaloceanspaces.com/production/primaryImages/_1600x615_crop_center-center_82_line/OfficeWorks-Purdue-University-Krannert-School-Hero.png (converted to jpg q85)
+
+Plan: no published floor plan was found; the layout in lib/alt-academic-eng-int-krannert.js is inferred from these photos and the
+north facade openings in krannert.js (see docs/alt/academic-eng/interiors.md, Krannert).

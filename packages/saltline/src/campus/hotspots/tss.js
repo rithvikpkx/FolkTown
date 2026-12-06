@@ -25,6 +25,23 @@ const TT = TOP + 2.0; // m: dusk/tour photos: the SE tower stands about one stor
 const SB = [1 / 1.9, 1 / 0.95];
 const C = [-525, -50];
 const TOWER = [[-517.67, -24.5], [-509.32, -22.3], [-509.33, -27.1], [-517.67, -27.1]];
+// team world: the forecourt between the south face and the 3rd St walk is laid at the module lift (-0.136), but the terrain falls
+// north to -0.6 at the walk (probed 2026-12-06), so it floated up to 0.45 m. It is laid as a 2 m grid (world UVs, seamless) and
+// draped in afterLift, blending from the lift within 0.4 m of the facade to the terrain 2 m out, so the beds and doors stay put.
+const clipBox = (ring, x0, z0, x1, z1) => {
+  let P = ring;
+  for (const [ax, lim, lo] of [[0, x0, true], [0, x1, false], [1, z0, true], [1, z1, false]]) {
+    const out = [], ins = (p) => (lo ? p[ax] >= lim : p[ax] <= lim);
+    for (let i = 0; i < P.length; i++) { const a = P[i], b = P[(i + 1) % P.length], ia = ins(a); if (ia) out.push(a); if (ia !== ins(b)) { const t = (lim - a[ax]) / (b[ax] - a[ax]); out.push([a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t]); } }
+    if ((P = out).length < 3) return null;
+  }
+  return P;
+};
+const gridFill = (K, buf, ring, y, s, c) => {
+  const xs = ring.map((p) => p[0]), zs = ring.map((p) => p[1]), X0 = Math.min(...xs), X1 = Math.max(...xs), Z0 = Math.min(...zs), Z1 = Math.max(...zs);
+  for (let x = X0; x < X1 - 1e-6; x += c) for (let z = Z0; z < Z1 - 1e-6; z += c) { const p = clipBox(ring, x, z, Math.min(x + c, X1), Math.min(z + c, Z1)); if (p) K.fillPoly(buf, p, y, s); }
+};
+const FORE = [-560.5, -26.5, -494, -8], FORE_T = ([, z]) => z > -21.5; // forecourt drape box; the five forecourt trees
 
 export async function build(G, zone) {
   const K = hallKit('tss', {
@@ -166,7 +183,7 @@ export async function build(G, zone) {
 
   // ---------- site (m: dusk + tour photos, aerial) ----------
   K.paths(data, C, 110);
-  K.fillPoly(B.conc, [[-558, -24.4], [-509.3, -22.2], [-500, -22], [-500, -12.5], [-560, -13]], 0.05, 0.3); // forecourt to the 3rd St walk
+  gridFill(K, B.conc, [[-558, -24.4], [-509.3, -22.2], [-500, -22], [-500, -12.5], [-560, -13]], 0.05, 0.3, 2); // forecourt to the 3rd St walk (draped in afterLift)
   K.fillPoly(B.conc, [[-505.9, -27.1], [-500, -27.1], [-500, -102], [-505.7, -102]], 0.05, 0.3); // mall walk
   for (const [x0, x1] of [[-555.5, -548.5], [-546, -536.8], [-531, -522.5], [-520, -517.9]]) { // m: dusk photo: low shrub beds along the storefront
     K.fillPoly(B.mulch, [[x0, -23.6], [x1, -23.6], [x1, -21.2], [x0, -21.2]], 0.07, 0.5);
@@ -185,13 +202,13 @@ export async function build(G, zone) {
   for (const [z0, z1] of [[-85.6, -71.8], [-54.7, -41.1]]) { K.fillPoly(B.lawnG, [[-533, z0], [-516.3, z0], [-516.3, z1], [-533, z1]], 0.04, 0.25); K.fillPoly(B.conc, [[-533, (z0 + z1) / 2 - 1.2], [-516.3, (z0 + z1) / 2 - 1.2], [-516.3, (z0 + z1) / 2 + 1.2], [-533, (z0 + z1) / 2 + 1.2]], 0.06, 0.3); }
   const trees = [[-552.5, -18.6, 'pear', 0.45], [-543, -18.8, 'linden', 0.5], [-523.5, -18.9, 'pear', 0.45], [-511.5, -19.4, 'linden', 0.45], [-503.5, -20.5, 'pear', 0.42],
     [-499, -42, 'maple', 0.6], [-499, -64, 'linden', 0.6], [-499, -86, 'maple', 0.6], [-528, -80.5, 'linden', 0.5], [-521, -76, 'pear', 0.45], [-528, -48.5, 'linden', 0.5], [-521, -44.2, 'pear', 0.45]]; // m: photos: young narrow trees; birch-like in the courts (g species)
-  const out = K.finishH({ solids: [RING], centre: C, trees, stats: {} });
+  const out = K.finishH({ solids: [RING], centre: C, trees: trees.filter((t) => !FORE_T(t)), stats: {} }); // forecourt trees: afterLift, on the terrain
   // team world: K.paths(data, C, 110) lays OSM walks flat at the module lift over a 220 m disc, up to ~1 m above the terrain on 3rd St
   // in front of Krach (it buried Krach's bollards and planters). After the lift (so the sprawl lift, and the terrain the loader flattens,
   // stay exactly as they were) drop the walk-ribbon triangles (kit asph / conc / yel) that lie wholly outside TSS's own site;
   // roads.js draws every OSM walk on the terrain. Site work inside the box (forecourt, mall walk, courtyards) is untouched.
   const SITE = [-562, -105, -496, -10], RIB = new Set([K.M.asph, K.M.conc, K.M.yel]);
-  out.afterLift = () => {
+  out.afterLift = ({ terrain: Tr } = {}) => {
     // all three corners within the site box + 2 m: the 3rd St ribbon is meshed as ~90 m triangles, so a triangle with one corner
     // on the site edge (-561.3, -11.4) still spans the street to x -471 (probe 2026-12-06); any-corner kept it floating 0.5 m.
     const E = 2, v = new Vector3(), inSite = (i, P, M) => { v.fromBufferAttribute(P, i).applyMatrix4(M); return v.x >= SITE[0] - E && v.x <= SITE[2] + E && v.z >= SITE[1] - E && v.z <= SITE[3] + E; };
@@ -204,6 +221,42 @@ export async function build(G, zone) {
       if (!keep.length) { m.visible = false; return; }
       const g2 = g.clone(); g2.setIndex(keep); g2.computeBoundingSphere(); g2.computeBoundingBox(); m.geometry = g2;
     });
+    if (Tr) drapeForecourt(out.group, Tr, trees.filter(FORE_T));
+  };
+  // forecourt drape: every near vertex in the box more than 0.4 m off the building ring moves toward the terrain (full by 2.0 m), so the
+  // paving, the lamps, bikes and the monument sign follow the ground; the facade, doors and canopy (inside / on the ring) do not move
+  const ringDist = (x, z) => {
+    let inside = false, d = Infinity;
+    for (let i = 0, j = RING.length - 1; i < RING.length; j = i++) {
+      const [ax, az] = RING[i], [bx, bz] = RING[j];
+      if ((az > z) !== (bz > z) && x < ((bx - ax) * (z - az)) / (bz - az) + ax) inside = !inside;
+      const ex = bx - ax, ez = bz - az, t = Math.max(0, Math.min(1, ((x - ax) * ex + (z - az) * ez) / (ex * ex + ez * ez || 1)));
+      d = Math.min(d, Math.hypot(x - ax - ex * t, z - az - ez * t));
+    }
+    return inside ? 0 : d;
+  };
+  const drapeForecourt = (group, Tr, fTrees) => {
+    const near = group.children.find((c) => c.name === 'tss-near'), props = group.children.find((c) => c.name === 'props');
+    const w = new Vector3(), base = new Vector3();
+    if (near) {
+      near.updateMatrixWorld(true); near.getWorldPosition(base);
+      near.traverse((m) => {
+        if (!m.isMesh || m.isInstancedMesh || !m.visible || !m.geometry?.attributes?.position) return;
+        const g = m.geometry.clone(), P = g.attributes.position, inv = m.matrixWorld.clone().invert(); let n = 0;
+        for (let i = 0; i < P.count; i++) {
+          w.fromBufferAttribute(P, i).applyMatrix4(m.matrixWorld);
+          if (w.x < FORE[0] || w.x > FORE[2] || w.z < FORE[1] || w.z > FORE[3]) continue;
+          const d = ringDist(w.x, w.z); if (d <= 0.4 || (w.y - base.y > 2.5 && d < 2.6)) continue; // facade; canopy blades + entrance canopy (2.2 m deep)
+          const k = Math.min(1, (d - 0.4) / 1.6), s = k * k * (3 - 2 * k);
+          w.y += (Tr.heightAt(w.x, w.z) - base.y) * s; w.applyMatrix4(inv); P.setXYZ(i, w.x, w.y, w.z); n++;
+        }
+        if (n) { g.computeBoundingSphere(); g.computeBoundingBox(); m.geometry = g; } else g.dispose();
+      });
+    }
+    if (props?.addTrees && fTrees.length) {
+      props.updateMatrixWorld(true); props.getWorldPosition(base);
+      props.addTrees(fTrees.map(([x, z, sp, scale]) => ({ x, z, y: Tr.heightAt(x, z) - base.y, ...(sp ? { sp } : {}), ...(scale ? { scale } : {}) })));
+    }
   };
   out.view = { x: -482, z: -2, yaw: Math.atan2(-(-522 + 482), -(-32 + 2)) };
   return out;

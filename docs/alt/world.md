@@ -369,6 +369,42 @@ The flat ribbon over 3rd St north of Krach turned out to be two flat path nets. 
 - **Shots:** `wd-ribbon-ab-day`, `wd-ribbon-ab-night` (Krach north, the corner, the mall looking east), `wd-ribbon-ab-day2` (the mall looking west, the Windsor frontage, aerial), `wd-ribbon-ab-tss` (the TSS site: aerial, forecourt). Left is before, right is after.
 - **Still floating, not fixed:** Windsor's service yard asphalt and dumpsters (x −631..−611, z 46–61) sit on the 0.24 pad, but the terrain falls to −1.15 at the yard's west edge (up to 1.2 m). The TSS forecourt at −0.14 sits over terrain at about −0.4..−0.6 near z −13. Grass blades poke through the roads.js walk at the west end of the mall (vegetation, not touched). Krach's `afterLift` tree instance moves are probably overwritten by trees.update, as above.
 
+### Round 9f (6 December 2026): Krach lightening, yard and forecourt drape, interior fog
+
+The coordinator's critique: next to the ref, the Krach lobby looked dark and grey. The ref has a near-white terrazzo with crisp charcoal bands and a warm, light maple wall. Ours had a mid-grey floor and dark wood. Two leftover floats from round 9e are folded in here, plus an opt-in fog override for interiors.
+
+- **Krach floor.** The terrazzo canvas is now near-white (`#f2f0ea`) with 0.8–2.6 px speckles in charcoal, white and tan. The material is roughness 0.18, emissive 0x46443f, and `envMapIntensity` 1.8 with `userData.keepEnvIntensity` (render.js otherwise resets it). The charcoal bands are 0x2a2c2f.
+- **Krach wood.** The boards are a light maple, `rgb(242,196,154)` ×0.93–1.03, with faint grain and seams. The material is emissive 0x1e140c with env 1.0. A brighter try (emissive 0x2a1c11, env 1.2) barely changed the read and was dropped.
+- **Krach ceiling and plaster.** The plaster is 0xf0ede7 at env 1.4. The lobby ceiling is a clone of the kit `ceil` material with emissiveIntensity 0.62 (was 0.45). It is deliberately not flagged as interior: the interior env probe's −Y face sees the lawn (the floor is lazy and not captured), so any down-facing interior-flagged surface turns green. The first try did exactly that. The light pools are now 0.5, and the 4 `K.light`s are 13 at 14 m.
+- **Windsor service yard** (windsor.js, dorms-w's file):
+  - The yard was a flat asphalt plate on the 0.24 pad while the terrain falls to −1.15 at its west edge. It is now laid as a 1 m grid (`gridFill`, clipped to the yard ring), and `afterLift` drapes each vertex onto the terrain.
+  - grade.js re-beds the service drive after `afterLift` (hifi/index.js order), which left the terrain up to 0.075 above the drape at the west edge. So off-pad vertices get up to +0.08, ramped in by how far the terrain falls below the pad.
+  - The two dumpsters move to the low, level part (−625.6 / −629.4, 47.4); they stood on the slope at −622 / −626.2.
+  - Probe: the yard surface is terrain +0.05 to +0.12 at six points, never under it.
+- **TSS forecourt** (tss.js, fields-corec's file, approved):
+  - The forecourt box (x −560.5..−494, z −26.5..−8) is gridded at 2 m and draped in `afterLift`. The drape blends from 0.4 m to 2.0 m off the building ring with a smoothstep, so the steps and doors still meet the pad.
+  - The canopies (rel y > 2.5 within 2.6 m) are skipped. The 5 forecourt trees are re-added at terrain height with `addTrees`.
+  - Probe: the paving is at terrain +0.05 and the beds at +0.07..0.09 at 10 points.
+- **Interior fog override** (world infra; render.js, hifi/hotspots.js, interior-kit.js):
+  - render.js' volumetric haze multiplies extinction inside `level.interiorBoxes[0]` by 1 + `volInteriorDust`, which is 7× outdoor air. That suits the Saltline shed's sun shafts, but it veils a 30 m hall by day.
+  - A module can now set `interiorFog: n` on its result, or `fog: n` on a single interiorBox, or call `I.interior(area, y0, y1, { fog: n })`. The value is the air density in the box relative to outdoors: 0 is clear air, 1 is the outdoor air, and unset keeps the old 7×.
+  - postProcess copies the value onto the loader's box object. render.js sets `uBoxDust = fog − 1` when present. It is the same single uniform write per frame as before and no shader change, so it costs nothing when unused or outside.
+  - Krach opts in at 0.25. Elliott (academic-core) is to be the next user.
+- **Lift check** (windsor, wood, shealy, duhme, krach, tss): every lift is unchanged (windsor 0.237; krach −0.763; tss near −0.186, far −0.224, props −0.186). The tri changes are the grids: windsor 72,952 → 73,495 and tss 65,290 → 65,635. krach-near gains one mesh (the ceiling material). wood, shealy and duhme are identical. No errors.
+- **Perf** (`interior-perf krach`): inside 1,107 calls / 2.42M tris at 82 fps. At 100 m: 974 calls vs 908 with no interior. At 50 m: 1,061 vs 1,109. Approach worst frame 48.6 ms, 0 frames over 50 ms, 0 new programs. 4 point lights.
+- **Walks:**
+  - Service yard, from 3rd St around Windsor's west side into the yard: 8/8 waypoints, on the drape at −1.06..−1.07, onto the pad at 0.21.
+  - TSS forecourt, along 3rd St and through the forecourt: 9/9 waypoints at terrain height (−0.56..−0.32).
+  - No errors.
+- **Smokes:** day and night are ready with no errors. **Bake check:** stale with the same diff as before (the pending Krach re-bake). No collider changes.
+- **Shots** (left before, right after):
+  - `int-krach-light-ab` (lounge, spine, ref view, commons) and `int-krach-light-ab-night`.
+  - `int-krach-pair-lobby2` (ref | now).
+  - `wd-yard-tss-ab` (yard from the south and the north, TSS forecourt ×2).
+  - `int-fog-ab` (left: the old default 7× air, right: Krach at 0.25).
+  - `int-krach-{lounge,spine,commons}` are refreshed.
+- **Still open:** at night the floor reads slightly grey-blue from the specular env. Grass still pokes through the roads.js walk at the west end of the mall (skipped, as asked). No new assets.
+
 ## Known gaps and next steps
 
 1. **Junctions:** curb returns, corner fillets, roundabout island edges and turn arrows are in (round 3). No driveway aprons; service-road junctions get asphalt fans but no curb returns. Medians aren't needed so far (OSM maps dual carriageways as separate ways). Bridge decks are visual only, with no walk floor.

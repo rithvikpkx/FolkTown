@@ -155,17 +155,31 @@ async function buildCampusLevel(G, zone, { walk = false } = {}, texHold = null) 
   // mode stay clear; everything fogs fully before the far plane and the sky below the horizon is drawn as that fog, in the sky
   // dome's own horizon colour, so the world fades into the sky instead of ending in a line. ?haze=<k> overrides the ground value.
   const tune = G.render && G.render.tune;
-  // the camera as last rendered (shot / fly overrides move it after level.update): an empty mesh records it
+  // the camera as last rendered (shot / fly overrides move it after level.update)
   const camSeen = { position: G.camera ? G.camera.position.clone() : new Vector3(), pv: null, frame: 0 };
   {
-    const eye = new Mesh(new BufferGeometry(), new MeshBasicMaterial()); eye.frustumCulled = false; eye.name = 'hifi_cam_probe';
-    eye.geometry.setDrawRange(0, 0);
-    eye.onBeforeRender = (r, sc, cam) => {
-      if (cam !== G.camera) return;
+    const rec = (cam) => {
       camSeen.position.copy(cam.position); camSeen.frame++;
       (camSeen.pv = camSeen.pv || cam.projectionMatrix.clone()).multiplyMatrices(cam.projectionMatrix, cam.matrixWorldInverse); // hotspot culling
     };
-    root.add(eye);
+    // frame-rate: recorded from the scene's onBeforeRender in exactly the renders that drew the old probe, an empty mesh in
+    // root (the world camera, a camera on layer 0, root and its parents shown up to the scene being drawn), which cost a
+    // program switch and an empty draw in each of them. Nothing moves the camera between the two points. ?frprobe=0: the mesh
+    if (param('frprobe') !== '0' && G.scene) {
+      const prev = G.scene.onBeforeRender;
+      G.scene.onBeforeRender = function (r, sc, cam, t) {
+        if (prev) prev.call(this, r, sc, cam, t);
+        if (cam !== G.camera || (cam.layers.mask & 1) === 0) return;
+        let o = root;
+        while (o.parent) { if (!o.visible) return; o = o.parent; }
+        if (o.visible && o === sc) rec(cam);
+      };
+    } else {
+      const eye = new Mesh(new BufferGeometry(), new MeshBasicMaterial()); eye.frustumCulled = false; eye.name = 'hifi_cam_probe';
+      eye.geometry.setDrawRange(0, 0);
+      eye.onBeforeRender = (r, sc, cam) => { if (cam === G.camera) rec(cam); };
+      root.add(eye);
+    }
   }
   let atmo = () => {};
   if (zone.ring && tune && 'volFarHaze' in tune) {

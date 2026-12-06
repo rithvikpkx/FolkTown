@@ -1056,7 +1056,7 @@ the brick wall and its windows, and the atrium north and east walls. In the hang
 west, south and east walls, both aircraft and their wings, the sofa and the door leaves. Tops:
 lobby roof -0.3, atrium 5.72, hangar 2.47, lintel 7.1.
 
-Numbers: the interior is 20 meshes and 21.0k triangles (the aircraft are 8.6k of that) with 6
+Numbers: the interior is 22 meshes and 21.0k triangles (the aircraft are 8.6k of that) with 6
 lights, within the 30 / 90k / 6 budget. The sliced build takes 395 ms of wall time. Perf (machine
 load about 8), calls with the interior vs without:
 
@@ -1077,8 +1077,13 @@ wall, event view), `int-niswonger-display.jpg` (donor display, plaza entrance),
 `int-niswonger-hangar.jpg` (twin, maintenance). `int-niswonger-views.jpg` shows the lobby, the
 hangar doorway, the ceiling, the wing by day, and the plaza, wing and atrium at night.
 
-Gaps: there are no people, offices or classrooms. The lobby has no point light, only light
-pools and emissive discs, so it reads dim at night. The module's sash bars are front-faced only,
+**Lobby night fill** (coordinator note: no seventh light). The lobby ceiling is one quad with a
+baked canvas: the 0.6 m tile grid plus radial pools under each downlight, as an emissive map at
+0.38. The east and south walls are wash quads with one baked scallop per bay, emissive at 0.14.
+By day it barely shows, and at night the lobby reads lit from the plaza. This adds two meshes.
+
+Gaps: there are no people, offices or classrooms. The lobby floor still goes dark at night
+away from the door. The module's sash bars are front-faced only,
 so from inside the lobby the mullions show just their sides. The hangar's big apron door stays
 closed and solid.
 

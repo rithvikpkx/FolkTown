@@ -173,6 +173,21 @@ Shots (re-shot): `int-hicks-ref` is now a side by side, the reference photo on t
 ![Hicks lawn eye night](shots/academic-core/int-hicks-lawn-eye-night.jpg)
 ![Hicks court](shots/academic-core/int-hicks-court.jpg)
 
+#### H8 polish 2 (6 Dec)
+
+These are the coordinator notes after H8, set against `local-hicks-reading-room.jpg`:
+- **Ceiling:** white panels, 0xf7f5f0 with a faint warm emissive (0xfff8ee at 0.16), so the back of the hall no longer falls off to dark. The tile grid is a light 0xe4e1da.
+- **Light strips:** continuous fluorescent rows every 2.4 m in z across the full width (x 76.6–139.4). For z < 309.8 they split around the stair void.
+- **Concrete columns:** square, 0.62 m, board-formed (canvas `concTex`), standing between the two oak posts.
+- **Posts:** fatter, 0.34 × 0.46 m.
+- **Collider change:** the post collider is widened from x±0.55 z±0.2 to x±0.7 z±0.23 (re-bake needed). The column collider is unchanged.
+- **Walk-in:** `.scratch/hk-walkin.mjs` with fixes ON on map-refine 80cf345c: ALL OK.
+- Perf (`interior-perf.mjs hicks`): 17 meshes, 64.0k tris, 8 lights. At 200 m, shipped and no-interior are identical; 400, 100, 50 and 20 m are within noise. Inside: 75.1 fps, 1034 calls, 2.48M tris. Approach: 76.7 fps, worst frame 33 ms, 0 frames over 50 ms, 0 new programs.
+
+Shots, re-shot: `int-hicks-ref` (side by side), `-lawn-eye`, `-lawn-eye-night`, `-entrance`, `-entrance-night`, `-court`, `-court-night` and `-walkin-3`. New: `int-hicks-booth`.
+
+![Hicks ref](shots/academic-core/int-hicks-ref.jpg)
+
 ## Elliott Hall of Music interior (`elliott.js`, lazy)
 
 The hall is enterable through the PURDUE BANDS door. The plan is in `hotspots/lib/alt-academic-core-elliott-interior.js` (`elliottPlan`, `elliottInteriorMats`, `HALL_POLY`). A dry pass gives the colliders, 8 lights and nav at load. The meshes are built on first approach (meshOnly kit, castShadow false): 24 meshes and 48.0k tris.
@@ -181,7 +196,7 @@ Spaces:
 - terrazzo foyer ring with a rotunda (fluted drum, ribbed half-dome, oculus, Deco lantern);
 - a partition with three doors;
 - a carpeted promenade over a gently raked orchestra (seatRows lite, four aisles);
-- a balcony that is seen, not reached;
+- a balcony reached by a stair up the west side aisle (since 6 Dec);
 - a 1.2 m stage behind a gilt proscenium with velour legs and a band set-up, reached by stairs at both ends of the apron.
 
 The exterior prism over the ring is replaced by explicit shell solids, and the entrance landing and steps now have their own colliders. Polish (6 Dec): darker house, blue stage wash with additive beams, row definition (dark shells, alternate seat tones, step lights), curved balcony fascia (colliders changed), `interiorFog: 0.3`; 29 meshes, 73.0k tris. Full notes, the walk-in test, perf and gaps are in `academic-core/elliott.md` (Interior).
@@ -326,7 +341,7 @@ East (Chauncey, New Chauncey, the village) and south:
 - Colliders changed in R8: six Knoy court-wall runs appended; R9: five Knoy fir trunks appended. Run the bake check after merge.
 - Stanley Coulter: memorial-mall summer canopies hide the front in the winter photo pose (memorial-mall is another team's).
 - Teal cutout spruces outside academic-core modules (shared `env/trees.js` spruce): routed to the coordinator.
-- Elliott interior: the balcony is unreachable (no stair) and its fascia is straight; the orchestra rake is shallow (seat backs read as one field from the promenade); colliders changed in elliott (shell solids + interior dry solids + entrance steps).
+- Elliott interior: the balcony stair placement is invented, and it fills the west side aisle between rows 9 and 19. The orchestra rake is shallow. Colliders changed in elliott: balcony tiers, stair, guard and landing (6 Dec).
 - Colliders changed in this pass: run the collision bake check after merge (never baked here).
 
 ## Handoff

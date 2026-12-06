@@ -126,7 +126,7 @@ Spaces, front to back (local frame, floors relative to the module base):
 - **Rotunda:** drum lining with fluted pilasters, gilt cornice, a shallow ribbed half-dome to 14.9 m with a lit oculus and an Art Deco lantern.
 - **Partition (z 56.15):** three 2.4 x 2.6 m doors from the crossover into the back of the house, EXIT signs over them.
 - **House:** carpeted rear promenade (0.76) over a gently raked orchestra (28 rows, 2.4 cm risers, four aisles, seatRows lite). Dark walls with cream fluted pilasters on a walnut wainscot, side exit doors with red EXIT signs, a dark ceiling with transverse beams and round downlights.
-- **Balcony (6.2):** deep, over the back third, with its own raked rows. It is seen, not reached: no balcony stair is modelled.
+- **Balcony (6.2):** deep, over the back third, with its own raked rows. Reached by a stair up the west side aisle (since 6 Dec, see below).
 - **Stage (1.2):** oak deck (Poly Haven dark_wooden_planks), a 30 x 12.3 m proscenium with a gilt frame, red velour legs and valance (Poly Haven velour_velvet), a band set-up (chairs and stands on four arcs, podium), black stage house. Stairs from the orchestra at both ends of the apron.
 
 Shell: the old prism over the whole ring is replaced by explicit solids (hall walls, ring chords cut at the door, piers and lintel, roofs and box from their soffits with proxyFrom 0, so the far proxy stays closed). The SW face, the ring roof and the box side walls have holes where the interior shows through.
@@ -160,10 +160,25 @@ Shots: `int-elliott-ref`, `-ref-night`, `-house`, `-house-night`, `-aisle`, `-st
 ![Elliott sbs](../shots/academic-core/int-elliott-sbs.jpg)
 
 Interior gaps:
-- The balcony is unreachable (see above).
+- The balcony stair is an invented placement (no plan of the real balcony access was found; the real hall reaches its balcony from the lobby). It fills the west side aisle between rows 9 and 19, so that aisle no longer runs from the promenade to the front: use the x 19.9, 38.7 or east side aisles.
 - The volumetric haze uses only the first interior box (`level.interiorBoxes[0]`), and the rotated hall's boxes are world-aligned strips, so the stage view shows a vertical haze seam and glow. This is render infrastructure (world), present with or without `interiorFog`.
 - The proscenium wall still reads mid grey at a distance; the blue wash tints it only near the apron.
 - The foyer layout, the box offices and the rotunda dome are inferred: no interior photos of the foyer were found.
+
+### Balcony stair and warm panels (6 Dec)
+
+- **Balcony stair:** one straight flight up the west side aisle (`K.stairs`, x 0.95..2.15), from orchestra row 9 (z 29.2, y 0.32) to a landing at the balcony front (z 38.2..38.5, y 6.2). It has 30 steps (0.196 m rise, 0.3 m tread) in carpet with riser and walnut stringer, brass rails, and three amber wall step lights. The open (east) side has a guard collider every 3 steps. The landing has carpet, a soffit and a frame face. The first fascia chord now starts at x 2.3, leaving the landing open. The west exit door at z 32 is dropped, because the stair passes it.
+- **Balcony colliders rewritten:** the 6 group colliders are replaced by per-row tiers (17, full width, 0.35 m rise) plus aisle half-steps (0.175 m) in every aisle, so the balcony aisles are walkable. All are noNav/noProxy, because the promenade runs underneath.
+- **Warm panels:** the house panels are 0x2b1a13 (dark walnut, roughness 0.8, DIM probe), and the proscenium wall is 0x2a1812, so they no longer read flat grey.
+- **Approach spike:** the 2 new programs on approach are shadow `depth` programs. They appear too with `&interiors=0` (worst frame 46 ms), so they don't come from the interior. The shipped re-run had a worst frame of 17.3 ms and 0 frames over 50 ms. Logs: `.scratch/perf-el0.log`, `.scratch/perf-el1.log`, `.scratch/el-progs.log`.
+- Node smoke (`.scratch/el-test.mjs`): 343 solids, 8 lights, 12 navOpen, 73.4k tris, 29 draws, 0 nonfinite.
+- Walk-in (`.scratch/el-walkin.mjs`, fixes ON, map-refine 80cf345c): ALL OK. It now also covers the x 38.7 and 57.0 aisles, the x 17.0 and 41.2 partition doors, up the balcony stair to the landing (6.20, monotonic), up the balcony side aisle (8.8 at z 46), the stair guard (it holds at x 1.78) and back down the stair.
+- Perf (`interior-perf.mjs elliott`): 29 meshes, 73.4k tris, 8 lights. At 400 m, shipped and no-interior are identical (861 calls); 200, 100, 50 and 20 m are within noise. Inside: 91.4 fps, 686 calls, 2.04M tris. Approach: 87.4 fps, worst frame 52.9 ms, 1 frame over 50 ms, 2 new programs. Those are the alpha-tested shadow `depth` variant (key has `uv`), the same as with `&interiors=0`. An exterior alpha-tested caster, probably foliage near the hall, enters the shadow frustum. That is world code, not the interior.
+
+Shots: `int-elliott-stair`, `-balcony`, `-ref`, `-house`, `-aisle`, `int-elliott-sbs`.
+
+![Elliott stair](../shots/academic-core/int-elliott-stair.jpg)
+![Elliott balcony](../shots/academic-core/int-elliott-balcony.jpg)
 
 ## Honest gaps
 

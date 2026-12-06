@@ -1087,6 +1087,80 @@ away from the door. The module's sash bars are front-faced only,
 so from inside the lobby the mullions show just their sides. The hangar's big apron door stays
 closed and solid.
 
+## Interiors: Holleman-Niswonger Simulator Center (`hotspots/airport-hangars.js`, `hotspots/lib/simcenter-interior.js`)
+
+The SIML brick office wing and the simulator shed behind it, at the airport hangar row. You enter
+through the wing's storefront door pair on the west side. Refs: `reference/alt/airport-simcenter/*`
+(8 photos, needs-clearance). Cleared by the coordinator to edit `airport-hangars.js`. Every edit
+there is marked `context:`.
+
+* **Wing** (local x -6.24 to 0, z 0 to 17.64; origin Pn (-1775.49, 1157.66), yaw -0.171). There is
+  a lobby with a walk-off mat, a bench, the HOLLEMAN-NISWONGER graphic, a schedule board and an
+  EXIT sign. The ops room has a two-panel monitor wall with weather radar, a traffic display and
+  the sim schedule, and a three-seat desk. The briefing room has a table and six chairs. Both
+  rooms are behind partitions at z 4.98 and 12.48, with doors at x -2.1 to -1.1. The ceilings are
+  dark acoustic tile with lay-in panels.
+* **Shed.** A white liner on dark steel frames with LED strips and a sprinkler main, over a grey
+  floor. A 2.4 m opening from the lobby leads into the lab: RTD consoles in two rows on carpet,
+  two Redbird Xwinds behind a barrier, Frasca cubicles in light grey fabric (open to the west), a
+  737 flight deck box with an overhead panel, glareshield, screens and a cumulus visual, and the
+  Hawker 900XP Level D pod on its motion legs, behind a yellow rail and lit blue.
+
+Textures: `simcenter-inst.jpg` (737 panels, G1000 screens) and `simcenter-vis.jpg`
+(out-the-window views) are Wikimedia Commons crops listed in `assets.md`. Everything else is
+drawn on canvas in code.
+
+The build is sliced. `plan()` is a generator with yields between rooms, and it runs whole on a dry
+kit at load for colliders, lights and `interiorBoxes`. Canvases are painted in `interior.warm`.
+`build()` returns one memoised promise. There are 8 lights and no interior shadows.
+
+`airport-hangars.js` edits (all marked `context:`):
+1. Import `simInterior`. Call it after both slab datums.
+2. `wallHoles` gets `o.holes` (plain openings) and `o.noCop`. Face 2 gets the 2.4 m opening into
+   the shed, and loses the coping that stood proud of the liner.
+3. The wing glazing goes to a new group, WG. The 4-bay storefront is split into sidelights, a
+   transom, door glass (GD) and door leaves (DL).
+4. `add()` returns its mesh. `update()` swaps WG for clear glass while the interior shows, and
+   hides GD and DL.
+5. **Solids.** The SIML shed and wing footprint prisms are replaced by `SI.shell` plus
+   `SI.solids` (89 solids in the module record). The order of solids changes. `covers` keeps
+   every footprint.
+
+Colliders: **changed**. Stale plugs: collision-fixes has no `airport-hangars` entries, and no
+world adds near x -1790 to -1750, z 1150 to 1205.
+
+The capsule walk (r 0.32, h 1.8, fixes ON, `.scratch/simwalk.mjs`, floor -7.02) passes all 44
+waypoints with 0 stalls. The route runs pad → doors → lobby → ops → briefing → opening → lab
+aisle → Redbirds → Frasca → into the 737 → past the Hawker → out. Every expected block holds:
+the sidelights and the wing's W, N and S walls (in and out), both partitions, the shared wall
+(both sides), the shed's W, N, S and E walls (in and out where reachable), the Redbird barrier,
+the 737 wall, the Hawker rail, a Frasca partition and a console. Head clearance in the jump test:
+wing 1.25 m, opening 0.80 m, entrance 0.40 m, shed 1.79 m. No invisible tops.
+
+Numbers: 16 meshes and 11.7k triangles with 8 lights, within the 40 / 150k / 8 budget. The
+sliced build takes 108 ms of wall time. Every trace slice is under 1 ms, and the worst frame
+during the build is 11.6 ms. Perf, calls with the interior vs without:
+
+| distance | calls | fps |
+| --- | --- | --- |
+| inside | 319 | 138 |
+| 20 m | 298 / 281 | 146 / 151 |
+| 50 m | 317 / 299 | 144 / 154 |
+| 100 m | 309 / 309 | 144 / 149 |
+| 200 m | 316 / 348 | 142 / 136 |
+| 400 m | 368 / 336 | 147 / 131 |
+
+The approach run (25.4 s) holds 135 fps. Its worst frame is 27 ms, with no frame over 50 ms and
+no new programs.
+
+Shots (`docs/alt/shots/context/`, ref on the left): `int-simcenter-ops-lab.jpg` (ops room, lab,
+Redbirds) and `int-simcenter-sims.jpg` (Frasca, 737, Hawker). `int-simcenter-views.jpg` shows the
+lobby, the briefing room, the bay by day and at night, and the exterior by day and at night.
+
+Gaps: there are no people and no instructor stations. The shed's east side abuts the link to 6W,
+so its outside face can't be reached. There are faint dark smudges on the lobby and ops walls
+(probe noise). The wing exterior and entrance are assumed, since there is no photo.
+
 ## Look rounds
 
 * Round 1: grey boxes replaced; palette too uniform. Round 2: NE houses read well, hip

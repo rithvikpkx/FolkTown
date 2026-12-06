@@ -9,11 +9,14 @@
 // pattern, door sides), OSM ways 301915048, 301915759, 301915758, 301915757, 301915243, 301915236-242, 301915045/046.
 // Assumptions (no photo): SIML walls and entrance, the link block, T-label numbering, FBO lettering now reading
 // PURDUE AVIATION (photo shows the old Lafayette Aviation lettering in the same place).
-import { Group, MeshBasicMaterial, MeshStandardMaterial, ShapeUtils, Vector2 } from 'three';
+// context: SIML has a lazy, sliced interior (lib/simcenter-interior.js: lobby, ops room, briefing, Frasca/Redbird lab,
+// 737 and Hawker pods; refs reference/alt/airport-simcenter/*). Its footprint prisms are replaced by SI.shell + SI.solids.
+import { Group, Mesh, MeshBasicMaterial, MeshStandardMaterial, ShapeUtils, Vector2 } from 'three';
 import { rng } from './lib/common.js';
 import { GB, col, cTex, footing, motionPWide, pump, terrainOf } from './lib/alt-airport-kit.js';
 import { frame, qn, sash, wallHoles, wbox } from './lib/alt-airport-arch.js';
 import { BRICK_U, BRICK_V, materials, yielder } from './lib/alt-airport-site.js';
+import { simInterior } from './lib/simcenter-interior.js'; // context: SimCenter wing and simulator bay interior
 
 const ID = 'airport-hangars';
 // Hangar 4 main rectangle (A..D0 NW face, D0..E NE end, E..B apron door face, B..A SW end) and its NE annex
@@ -164,6 +167,10 @@ export async function build(G) {
   const litMat = new MeshBasicMaterial({ vertexColors: true });
   const RB = new GB({ uv: true }), BK = new GB({ uv: true }), V = new GB(), MT = new GB(), GL = new GB({ color: false }), SG = new GB({ color: false, uv: true }), LT = new GB();
   const FAR = new GB();
+  // context: the SimCenter wing's window and entrance glazing (WG) looks into the interior (lib/simcenter-interior.js; team
+  // alt/context): this glass while it is hidden, its clear glass while it shows; the entrance door glass (GD) and the leaves'
+  // stiles, rail and pulls (DL) are drawn only while it is hidden (it draws the pair swung in)
+  const WG = new GB({ color: false }), GD = new GB({ color: false }), DL = new GB();
   const signQ = (F, uLo, uHi, y0, y1, d, uv) => qn(SG, F.P(uHi, y0, d), F.P(uLo, y0, d), F.P(uLo, y1, d), F.P(uHi, y1, d), F.N, null, uv);
   const solids = [];
 
@@ -211,7 +218,7 @@ export async function build(G) {
     const wall = o.wall || GREY, roof = o.roof || GREY2;
     for (let i = 0; i < 4; i++) {
       const F = Fs[i], ds = (o.doors && o.doors[i]) || [];
-      const holes = ds.map((d) => ({ u0: d.u0, u1: d.u1, v0: b0 - 1, v1: b0 + d.h }));
+      const holes = [...ds.map((d) => ({ u0: d.u0, u1: d.u1, v0: b0 - 1, v1: b0 + d.h })), ...((o.holes && o.holes[i]) || [])]; // context: o.holes {edge: [{u0,u1,v0,v1}]}, plain openings
       wallG(RB, F, 0, F.L, yb, eave, holes, { color: wall, g0: b0, pw: o.pw ?? 2.4, jit: o.jit ?? 0.05, streak: o.streak, seed: i * 7 + Math.round(F.L) });
       for (const d of ds) hangarDoor(F, b0, d);
       for (const [a, b] of gaps(F.L, holes)) wbox(V, F, a, b, yb, b0 + 0.22, 0, 0.04, CONC, {});
@@ -262,7 +269,7 @@ export async function build(G) {
       const hl = (o.holes && o.holes[i]) || [], rv = o.reveal ?? 0;
       if (o.brick) wallHoles(BK, F, 0, F.L, yb, top, hl, { color: wall, su: BRICK_U, sv: BRICK_V, reveal: rv });
       else wallHoles(o.gb || RB, F, 0, F.L, yb, top, hl, { color: wall, su: 1 / 1.2, sv: 1 / 1.2, reveal: rv });
-      wbox(MT, F, -0.08, F.L + 0.08, top, top + 0.35, -0.3, o.copD ?? 0.06, o.trim || TRIM, {});
+      if (!(o.noCop && o.noCop.includes(i))) wbox(MT, F, -0.08, F.L + 0.08, top, top + 0.35, -0.3, o.copD ?? 0.06, o.trim || TRIM, {}); // context: o.noCop [edge]
       if (o.base !== false) wbox(V, F, 0, F.L, yb, b0 + 0.2, 0, 0.03, CONC, { top: true });
       const b = poly[(i + 1) % poly.length];
       FAR.quad([a[0], yb, a[1]], [b[0], yb, b[1]], [b[0], top, b[1]], [a[0], top, a[1]], wall); FAR.quad([a[0], yb, a[1]], [a[0], top, a[1]], [b[0], top, b[1]], [b[0], yb, b[1]], wall);
@@ -344,15 +351,23 @@ export async function build(G) {
   await y();
 
   // ================= SIML (Holleman-Niswonger Simulator Center), north wing, link to 6W =================
+  let SI = null, simFoot = []; // context: the interior and the two footprints it replaces in solids
   {
     // split the concave footprint: main body [Pn, P3, P6, P7] and the NW wing [P0, P1, P2, Pn]
     const [P0, P1, P2, P3, , , P6, P7] = SIML;
     const inter = (a, b, c, d) => { const r = sub(b, a), s = sub(d, c), den = r[0] * s[1] - r[1] * s[0], t = ((c[0] - a[0]) * s[1] - (c[1] - a[1]) * s[0]) / den; return [a[0] + r[0] * t, a[1] + r[1] * t]; };
     const Pn = inter(P2, P3, P7, P0);
-    const S = shed(longFirst([Pn, P3, P6, P7]), {
+    // context: both slab datums first; the interior (lib/simcenter-interior.js, local frame origin Pn, +z down the shed's
+    // west wall) sets its floor F from them and the terrain. The opening between wing and shed is local z 8.0..10.4 up to
+    // F + 2.6: shed face 0 runs P3 -> Pn (u = L - z), wing face 2 runs Pn -> P2 (u = z)
+    const sq = longFirst([Pn, P3, P6, P7]), WQ = [P0, P1, P2, Pn], Lw = len(sub(P3, Pn));
+    const bw = footing(T, h, WQ).base + 0.05;
+    SI = simInterior({ h, Pn, P3, b0: footing(T, h, sq).base + 0.05, bw }); simFoot = [sq, WQ];
+    const S = shed(sq, {
       eave: 7.6, rise: 1.4, wall: col(0xcfcabd), roof: col(0xc2c6c8),
-      win: {}, doors: {}, pd: {},
+      win: {}, doors: {}, pd: {}, holes: { 0: [{ u0: Lw - 10.4, u1: Lw - 8.0, v0: SI.F - 3, v1: SI.F + 2.6 }] },
     });
+    solids.splice(solids.indexOf(sq), 1); // context: the shell replaces the footprint prism
     // which frames: find the north gable (smallest mean z) and the west long side (smallest mean x)
     const by = (f) => S.Fs.map((F, i) => ({ F, i, k: f(F.P(F.L / 2, 0, 0)) }));
     const north = by((p) => p[2]).sort((a, b) => a.k - b.k)[0], south = by((p) => -p[2]).sort((a, b) => a.k - b.k)[0], west = by((p) => p[0]).sort((a, b) => a.k - b.k)[0];
@@ -362,21 +377,24 @@ export async function build(G) {
       for (const u of [uc - 3.2, uc + 3.2]) MT.tube(F.P(u, b0, 2.2), F.P(u, b0 + 2.9, 2.2), 0.07, 6, FRAMEC);
       signQ(F, uc - 4.5, uc + 4.5, b0 + 3.9, b0 + 5.1, 0.06, atlasUV(0, 420, 600, 80)); }
     // west windows (simulator bays are windowless; office strip only)
-    { const F = west.F, l = []; for (let u = 3; u < F.L - 4; u += 4.2) l.push({ u0: u, u1: u + 2.6, v0: 1.0, v1: 2.3 }); wins(F, b0, l); pdoor(F, F.L - 3, b0); }
+    // context: only south of the wing (the rest, and the personnel door, sat inside the wing and across the opening)
+    { const F = west.F, l = []; for (let u = 3; u < F.L - 4; u += 4.2) if (u < F.L - 17.64) l.push({ u0: u, u1: u + 2.6, v0: 1.0, v1: 2.3 }); wins(F, b0, l); }
     // south apron door
     hangarDoorIn(south.F, b0, { u0: south.F.L / 2 - 6, u1: south.F.L / 2 + 6, h: 5.0, n: 4 }, S);
     // NW wing: brick office block (assumed, no exterior photo found): face brick on a split-face block base, punched windows in
     // 0.2 m reveals, precast sill band, soldier-course heads, brick pilasters between the windows, a precast belt under the
     // parapet, a deep precast coping, bronze downspouts, and a glazed entrance with a flat canopy and pad on the west face.
     // Faces of WQ: 0 west (17.6 m), 1 south, 2 inside the shed, 3 north (6.2 m, continues the shed's north gable line).
-    const WQ = [P0, P1, P2, Pn], BRK = col(0xecb39c), SOLD = col(0xc98f78), PC = col(0xd8d2c3), BASEC = col(0x8f8a80), BRZ = col(0x3b3530);
-    const bw = footing(T, h, WQ).base + 0.05, H = (v0, v1) => (u0, u1) => ({ u0, u1, v0: bw + v0, v1: bw + v1 });
+    const BRK = col(0xecb39c), SOLD = col(0xc98f78), PC = col(0xd8d2c3), BASEC = col(0x8f8a80), BRZ = col(0x3b3530);
+    const H = (v0, v1) => (u0, u1) => ({ u0, u1, v0: bw + v0, v1: bw + v1 });
     const win = H(0.95, 2.75), ent = H(0, 2.75);
     const WH = [
       [win(1.3, 2.6), win(3.4, 4.7), win(5.5, 6.8), ent(7.65, 10.05), win(10.9, 12.2), win(13.0, 14.3), win(15.1, 16.4)],
-      [win(1.15, 2.65), win(3.6, 5.1)], [], [win(1.15, 2.65), win(3.6, 5.1)],
+      [win(1.15, 2.65), win(3.6, 5.1)], [{ u0: 8.0, u1: 10.4, v0: SI.F - 3, v1: SI.F + 2.6 }], [win(1.15, 2.65), win(3.6, 5.1)], // context: face 2 opening
     ];
-    const Wb = flat(WQ, 5.0, { b0: bw, wall: BRK, brick: true, roof: col(0x6b3a30), holes: WH, reveal: 0.2, trim: PC, copD: 0.2, base: false });
+    // context: no coping on face 2 (it stood 5 cm proud of the bay's liner)
+    const Wb = flat(WQ, 5.0, { b0: bw, wall: BRK, brick: true, roof: col(0x6b3a30), holes: WH, reveal: 0.2, trim: PC, copD: 0.2, base: false, noCop: [2] });
+    solids.splice(solids.indexOf(WQ), 1); solids.push(...SI.shell, ...SI.solids); // context: shell + interior colliders
     const cW = centroid(WQ);
     /** brick pier proud of F by dp, u0..u1, y0..y1 */
     const pier = (F, u0, u1, y0, y1, dp, c) => {
@@ -401,15 +419,21 @@ export async function build(G) {
       for (let k = 0; k + 1 < S.length; k++) { const g0 = S[k].u1, g1 = S[k + 1].u0; if (g1 - g0 >= 0.6) { const m = (g0 + g1) / 2, w = Math.min(0.5, g1 - g0 - 0.2); piers.push([m - w / 2, m + w / 2]); } }
       for (const [u0, u1] of piers) pier(F, u0, u1, bw + 0.95, bw + 4.3, 0.1, BRK);
       // windows: bronze frames deep in the reveal, one transom
-      for (const w of hl) if (w.v0 > bw + 0.5) sash(MT, GL, F, w, { dep: 0.16, bar: 0.05, fc: BRZ, cols: 1, tr: [w.v0 + 1.25] });
+      for (const w of hl) if (w.v0 > bw + 0.5) sash(MT, WG, F, w, { dep: 0.16, bar: 0.05, fc: BRZ, cols: 1, tr: [w.v0 + 1.25] }); // context: WG
       // downspouts at the ends of the long face
       if (i === 0) for (const u of [0.85, L - 0.85]) { MT.tube(F.P(u, top - 0.05, 0.16), F.P(u, bw + 0.25, 0.16), 0.055, 6, BRZ); MT.tube(F.P(u, bw + 0.25, 0.16), F.P(u, bw + 0.05, 0.45), 0.055, 6, BRZ); }
     }
     // entrance on the west face: storefront doors + sidelights + transom, flat canopy on two posts, pad, wall lights
     {
       const F = outward(P0, P1, cW), e = WH[0][3], uc = (e.u0 + e.u1) / 2;
-      sash(MT, GL, F, e, { dep: 0.16, bar: 0.06, fc: BRZ, cols: 4, tr: [bw + 2.25] });
-      for (const u of [uc - 0.06, uc + 0.06]) wbox(MT, F, u - 0.015, u + 0.015, bw + 0.95, bw + 1.05, -0.12, -0.04, col(0xb8bcbf), {});
+      // context: the 4-bay storefront is split so the doors can open: the sidelights and the transom light over the doors in
+      // WG, the door glass below the transom in GD, the meeting stiles, bottom rail and pulls in DL (same bars from outside)
+      const so = { dep: 0.16, bar: 0.06, fc: BRZ, tr: [bw + 2.25] }, d0 = e.u0 + 0.6, d1 = e.u1 - 0.6;
+      sash(MT, WG, F, { ...e, u1: d0 }, { ...so, cols: 1 }); sash(MT, WG, F, { ...e, u0: d1 }, { ...so, cols: 1 });
+      sash(MT, WG, F, { ...e, u0: d0, u1: d1, v0: bw + 2.25 }, { ...so, cols: 2, tr: [] });
+      qn(GD, F.P(d0, bw, -0.16), F.P(d1, bw, -0.16), F.P(d1, bw + 2.25, -0.16), F.P(d0, bw + 2.25, -0.16), F.N, null);
+      wbox(DL, F, uc - 0.03, uc + 0.03, bw, bw + 2.25, -0.17, -0.11, BRZ, {}); wbox(DL, F, d0, d1, bw, bw + 0.2, -0.17, -0.11, BRZ, {});
+      for (const u of [uc - 0.06, uc + 0.06]) wbox(DL, F, u - 0.015, u + 0.015, bw + 0.95, bw + 1.05, -0.12, -0.04, col(0xb8bcbf), {});
       wbox(MT, F, e.u0 - 0.9, e.u1 + 0.9, bw + 3.05, bw + 3.3, 0, 2.2, BRZ, { bottom: true });
       wbox(V, F, e.u0 - 0.85, e.u1 + 0.85, bw + 3.04, bw + 3.06, 0.05, 2.15, col(0xcfccc4), { top: false, bottom: true });
       for (const u of [e.u0 - 0.6, e.u1 + 0.6]) MT.tube(F.P(u, bw, 2.0), F.P(u, bw + 3.05, 2.0), 0.06, 8, BRZ);
@@ -475,8 +499,12 @@ export async function build(G) {
 
   // ================= assemble =================
   const near = new Group(); near.name = ID + '-near';
-  const add = (gb, mat, o) => { if (gb.n) near.add(gb.mesh(mat, o)); };
+  const add = (gb, mat, o) => { if (gb.n) { const m = gb.mesh(mat, o); near.add(m); return m; } }; // context: returns the mesh
   add(RB, ribMat); add(BK, M.brick); add(V, M.vc); add(MT, M.met); add(GL, M.glass, { cast: false }); add(SG, signMat, { cast: false }); add(LT, litMat, { cast: false });
+  // context: SimCenter wing glazing: this glass while the interior is hidden, clear while it shows; door glass and leaves go
+  const wgHid = add(WG, M.glass, { cast: false }), wgShow = new Mesh(wgHid.geometry, SI.glass);
+  wgShow.name = ID + '-simcenter-clear-glass'; wgShow.visible = false; near.add(wgShow);
+  const doorGlass = add(GD, M.glass, { cast: false }), doorLeaves = add(DL, M.met);
   const far = FAR.mesh(M.vc, { cast: false }); far.visible = false;
   group.add(near, far);
   const C = lod.centre;
@@ -485,5 +513,14 @@ export async function build(G) {
   const sum = (o) => { let t = 0; o.traverse((m) => { if (m.isMesh && m.geometry.attributes.position) t += ((m.geometry.index ? m.geometry.index.count : m.geometry.attributes.position.count) / 3) * (m.isInstancedMesh ? m.count : 1); }); return Math.round(t); };
   const stats = { tris: sum(near), trisFar: sum(far), draws: near.children.length };
   void BLKC; void RED;
-  return { id: ID, group, solids, replaces: lod.replaces, stats, terrainAware: true, clear: CLEAR, view: { x: -1540, z: 1400, yaw: 0.85 } };
+  const update = () => {
+    SI.update(); const s = SI.isShown(); // context: glazing swap while the SimCenter interior shows
+    if (wgShow.visible !== s) { wgShow.visible = s; wgHid.visible = doorGlass.visible = doorLeaves.visible = !s; }
+  };
+  return {
+    id: ID, group, solids, replaces: lod.replaces, stats, terrainAware: true, clear: CLEAR, update, view: { x: -1540, z: 1400, yaw: 0.85 },
+    // context: SimCenter interior. `covers` keeps every footprint (the SIML shed and wing ones are no longer in solids)
+    covers: [...solids.filter((s) => Array.isArray(s)), ...simFoot],
+    boxes: SI.boxes, interiorBoxes: SI.interiorBoxes, hazeBoxes: SI.hazeBoxes, lights: SI.lights, navOpen: SI.navOpen, interior: SI.interior, noGrass: SI.noGrass,
+  };
 }

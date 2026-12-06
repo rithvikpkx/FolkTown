@@ -4,7 +4,12 @@
 // spandrel panels), a brick parapet and a broad limestone stair; long three-storey wings run west, east and south with
 // continuous aluminium ribbon windows on limestone sill and head bands. The north-west wing has a dark roof with four
 // rooftop housings; the other roofs are pale membrane with exhaust stacks. World metres, x east, z south, y up, y=0 grade.
+// Lazy interior (lib/alt-academic-core-lilly-interior.js) behind the centre bay's open doors: the entrance lobby, the long
+// corridor west into the north-west wing, and LILY 1105 (446 seats, tiered table rows) off it. Colliders, lights and nav come
+// from a dry pass at load; the geometry is built sliced near the stair. The wing/pavilion solids are cut round the rooms.
 import { packPlain } from './lib/alt-academic-core-pack.js';
+import { createInterior, runPlan } from './lib/interior-kit.js';
+import { lillyPlan, lillyInteriorMats, LLI, lillySeats } from './lib/alt-academic-core-lilly-interior.js';
 import { DoubleSide, MeshStandardMaterial, Group, Color } from 'three';
 import { Kit, pbr, flat, parallaxGlass, cv, ctex, hasDOM, shrubCluster, inPoly } from './lib/g3-southwest-kit.js';
 import { lodPump } from './lib/g7-extras-kit.js';
@@ -210,11 +215,12 @@ function buildNear(M) {
     const W = K.wall(F.a, F.b, { y0: 0, y1: FT, mat: 'stone', su: 1 / 2.4, sv: 1 / 2.4, normal: F.n, ops });
     const P = W.P, fr = K.b('alu'), df = K.b('dframe');
     const q = (B, ua, va, ub, vb, d, uv) => B.q(P(ua, va, d), P(ub, va, d), P(ub, vb, d), P(ua, vb, d), 1, 1, uv);
-    for (const o of ops) {
-      const { u0, u1 } = o, um = (u0 + u1) / 2, bw = u1 - u0;
+    ops.forEach((o, bi) => {
+      const { u0, u1 } = o, um = (u0 + u1) / 2, bw = u1 - u0, open = bi === 2; // the centre bay's doors stand open (interior)
       // doors + transom
-      q(K.b('dglass'), u0, YS, u1, 4.3, -D, UNIT);
-      for (const u of [u0, um, u1]) q(df, Math.max(u0, u - 0.06), YS, Math.min(u1, u + 0.06), 4.3, -D + 0.04);
+      if (open) q(K.b('dglass'), u0, 3.72, u1, 4.3, -D, [[0, 0.8], [1, 0.8], [1, 1], [0, 1]]);
+      else q(K.b('dglass'), u0, YS, u1, 4.3, -D, UNIT);
+      for (const u of [u0, um, u1]) q(df, Math.max(u0, u - 0.06), open && u === um ? 3.72 : YS, Math.min(u1, u + 0.06), 4.3, -D + 0.04);
       q(df, u0, 3.72, u1, 3.84, -D + 0.04); q(df, u0, 4.22, u1, 4.3, -D + 0.04);
       // fluted spandrels and three window tiers
       for (const [a, b] of [[4.3, 6.0], [7.8, 9.5], [11.3, 13.0]]) q(K.b('flute'), u0, a, u1, b, -D + 0.03, [[0, 0], [bw / 0.6, 0], [bw / 0.6, 1], [0, 1]]);
@@ -223,7 +229,7 @@ function buildNear(M) {
         q(fr, u0, a, u1, a + 0.07, -D + 0.04); q(fr, u0, b - 0.07, u1, b, -D + 0.04); q(fr, um - 0.04, a, um + 0.04, b, -D + 0.04);
         q(fr, u0, a + (b - a) * 0.68 - 0.03, u1, a + (b - a) * 0.68 + 0.03, -D + 0.04);
       }
-    }
+    });
     // frame returns, frieze and coping
     K.box('stone', FX0, 0, ZF, FX1, FT, PZ, { s: 1 / 2.4, skip: ['pz', 'nz', 'top', 'bottom'] });
     K.box('cop', FX0 - 0.06, FT - 1.2, ZF - 0.08, FX1 + 0.06, FT - 1.1, PZ, { skip: ['pz'] });
@@ -267,8 +273,28 @@ function buildNear(M) {
   for (const [x0, z0, x1, z1, h] of [[-300, 418, -294, 426, 1.8], [-330, 448, -322, 455, 2.0], [-325, 470, -318, 476, 1.6], [-338, 480, -333, 486, 1.4], [-378, 424, -372, 430, 1.4], [-404, 424, -399, 430, 1.4], [-334, 425, -326, 432, 1.6]]) K.box('mech', x0, YD, z0, x1, YD + h, z1, { skip: ['bottom'] });
   K.box('mechD', -330.0, YPD, 405.0, -326.0, YPD + 1.4, 409.0, { skip: ['bottom'] });
 
+  backdrop(K);
   site(K, ZB);
   packPlain(K); return K.group(ID + ':near');
+}
+
+// a plain box just behind the interior's surfaces (lobby + corridor), so the open door shows a lit room while the lazy interior
+// is not built (beyond its see distance); hidden behind the interior's own walls once it is
+function backdrop(K) {
+  const qd = (m, a, b, c, d, n) => {
+    const u = [b[0] - a[0], b[1] - a[1], b[2] - a[2]], v = [c[0] - a[0], c[1] - a[1], c[2] - a[2]];
+    const f = (u[1] * v[2] - u[2] * v[1]) * n[0] + (u[2] * v[0] - u[0] * v[2]) * n[1] + (u[0] * v[1] - u[1] * v[0]) * n[2];
+    if (f >= 0) K.b(m).q(a, b, c, d); else K.b(m).q(a, d, c, b);
+  };
+  const vz = (m, z, x0, x1, y0, y1, nz) => qd(m, [x0, y0, z], [x1, y0, z], [x1, y1, z], [x0, y1, z], [0, 0, nz]);
+  const vx = (m, x, z0, z1, y0, y1, nx) => qd(m, [x, y0, z0], [x, y0, z1], [x, y1, z1], [x, y1, z0], [nx, 0, 0]);
+  const hz = (m, y, x0, z0, x1, z1, ny) => qd(m, [x0, y, z0], [x1, y, z0], [x1, y, z1], [x0, y, z1], [0, ny, 0]);
+  vz('cop', 408.83, -383.0, -352.7, 1.4, 4.4, -1); vz('cop', 408.83, -350.9, -313.7, 1.4, 4.4, -1); // the hall door gap between
+  vz('cop', 405.97, -383.0, -336.5, 1.4, 4.4, 1);
+  vz('cop', 406.0, -336.5, -313.7, 4.4, 5.0, -1);
+  hz('stair', 1.37, -336.5, 397.2, -313.7, 408.8, 1); hz('stair', 1.37, -383.0, 406.0, -336.5, 408.8, 1);
+  hz('cop', 5.03, -336.5, 397.2, -313.7, 406.0, -1); hz('cop', 4.43, -383.0, 406.0, -313.7, 408.8, -1);
+  vx('cop', -336.53, 397.2, 406.0, 1.4, 5.0, 1); vx('cop', -313.67, 397.2, 408.8, 1.4, 5.0, -1); vx('cop', -383.03, 406.0, 408.8, 1.4, 4.4, 1);
 }
 
 // ---------------------------------------------------------------------------------------------------------------------------
@@ -417,8 +443,8 @@ const TREES = [
 
 function solids(ZB) {
   const S = [
-    { poly: WR, baseY: 0, topY: YW + 0.12, surface: 'concrete' },
-    { poly: PAV, baseY: 0, topY: YP + 0.12, surface: 'concrete' },
+    { poly: clip(WR, [0, -384.0, -1]), baseY: 0, topY: YW + 0.12, surface: 'concrete' }, // the wing west of the interior (was the whole ring)
+    { poly: rect(PX0, 408.8, PX1, PZ1), baseY: 0, topY: YP + 0.12, surface: 'concrete' }, // the pavilion behind the corridor (was all of it)
     { poly: LINK, baseY: 0, topY: YLK, surface: 'concrete' },
     { poly: rect(SX0, ZL, SX1, ZF), baseY: 0, topY: YS, surface: 'concrete' },
     { poly: rect(SX0 - 2.9, ZB - 0.36, SX0, PZ), baseY: 0, topY: 1.8, surface: 'concrete' },
@@ -428,7 +454,70 @@ function solids(ZB) {
   return S;
 }
 
+// Sutherland-Hodgman: the part of ring P with s * (p[ax] - c) >= 0 (each cut here leaves one piece of WR)
+function clipHalf(P, ax, c, s) {
+  const out = [], ins = (p) => s * (p[ax] - c) >= -1e-9;
+  for (let i = 0; i < P.length; i++) {
+    const a = P[i], b = P[(i + 1) % P.length], ia = ins(a), ib = ins(b);
+    if (ia) out.push(a);
+    if (ia !== ib) { const t = (c - a[ax]) / (b[ax] - a[ax]); out.push([a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t]); }
+  }
+  return out;
+}
+const clip = (P, ...hs) => hs.reduce((r, [ax, c, s]) => clipHalf(r, ax, c, s), P);
+
+// the rest of the wing and the pavilion round the interior (world; the interior floor is at BY): solid where there is no room,
+// projectile proxies (proxyFrom 0, noNav) over the rooms' ceilings, the storefront strips either side of the open bay
+const BY = YS;
+function interiorSolids() {
+  const tw = YW + 0.12, tp = YP + 0.12, S = (poly, baseY, topY, o = {}) => ({ poly, baseY, topY, surface: 'concrete', ...o });
+  const P = { proxyFrom: 0, noNav: true };
+  return [
+    S(clip(WR, [0, -313.7, 1]), 0, tw), // east of the lobby
+    S(clip(WR, [0, -384.0, 1], [0, -313.7, -1], [1, 425.1, 1]), 0, tw), // south of 1105
+    S(clip(WR, [0, -384.0, 1], [0, -336.5, -1], [1, 406.0, -1]), 0, tw), // the rooms north of the corridor
+    S(rect(PX0, PZ, -336.5, 406.0), 0, tp), S(rect(-313.7, PZ, PX1, 408.8), 0, tp), // pavilion either side of the lobby
+    S(rect(-336.5, 397.0, -326.2, 397.5), 0, tp), S(rect(-324.0, 397.0, -313.7, 397.5), 0, tp), // storefront strips
+    S(rect(-326.2, 397.0, -324.0, 397.5), BY + LLI.OTOP, tp, { noNav: true }), // over the open doors
+    S(rect(-384.0, 406.0, -383.0, 425.1), 0, tw), S(rect(-383.0, 408.8, -381.0, 425.1), 0, tw), S(rect(-350.0, 408.8, -313.7, 425.1), 0, tw),
+    S(rect(-336.5, 396.75, -313.7, 406.0), 0, BY), S(rect(-383.0, 406.0, -313.7, 408.8), 0, BY), S(rect(-381.0, 408.8, -350.0, 425.1), 0, BY), // floors
+    S(rect(-336.5, 397.0, -313.7, 406.0), BY + LLI.LC + 0.1, tp, P), // over the lobby
+    S(rect(-383.0, 406.0, -339.0, 408.8), BY + LLI.CC + 0.1, tw, P), S(rect(-339.0, 406.0, -313.7, 408.8), BY + LLI.CC + 0.1, tp, P), // over the corridor
+    S(rect(-381.0, 408.8, -350.0, 425.1), BY + LLI.HC + 0.1, tw, P), // over 1105
+  ];
+}
+
+// interior colliders, lights and nav from a dry pass of the plan; the geometry (and the 446 instanced chairs) is built lazily.
+// Frame: origin on the centre bay's glass plane, yaw 0 (local x = world x + 325.1, local z = world z - 397.2).
+function interiorParts() {
+  const frame = { origin: [-325.1, 397.2], yaw: 0, baseY: BY, name: 'lilly-interior' };
+  const DK = createInterior({ ...frame, dry: true });
+  runPlan(lillyPlan(DK, true));
+  const dk = DK.finish();
+  const IM = lillyInteriorMats();
+  let building = null;
+  const buildInterior = () => (building ??= (async () => {
+    const IK = createInterior({ ...frame, meshOnly: true, materials: IM });
+    const res = await runPlan(lillyPlan(IK, false), 6);
+    const { tris } = IK.finish();
+    const seats = lillySeats(res.seats, IM.chairV);
+    IK.group.add(seats);
+    IK.group.userData.tris = tris + seats.userData.tris;
+    IK.group.traverse((o) => { if (o.isMesh) { o.castShadow = false; o.receiveShadow = false; } }); // no sun shadow inside (the shells cast none)
+    return { group: IK.group };
+  })());
+  const W = (x, z) => DK.toW(x, z);
+  const interior = { anchor: W(-20, 12), radius: 120, show: 25, see: 60, entrances: [[...W(0, 1.0), BY + 1.2]], warm: IM, build: buildInterior };
+  // camera containment and haze (world-aligned): lobby, corridor, 1105
+  const R = [[-336.5, 397.2, -313.7, 406.0, LLI.LC], [-383.0, 406.0, -313.7, 408.8, LLI.CC], [-381.0, 409.1, -350.0, 425.1, LLI.HC]];
+  const interiorBoxes = [...R.map(([x0, z0, x1, z1, h]) => ({ min: [x0, BY - 0.3, z0], max: [x1, BY + h + 0.1, z1] })), ...dk.interiorBoxes];
+  const hazeBoxes = R.map(([x0, z0, x1, z1, h]) => ({ c: [(x0 + x1) / 2, BY + h / 2, (z0 + z1) / 2], h: [(x1 - x0) / 2, h / 2, (z1 - z0) / 2], yaw: 0 }));
+  const navOpen = [...dk.navOpen, [-325.1, 394.5, -325.1, 400.5, 2.0]];
+  return { solids: dk.solids, boxes: dk.boxes, lights: dk.lights, interiorBoxes, hazeBoxes, navOpen, interior };
+}
+
 export async function build() {
+  const IP = interiorParts();
   const M = { ...mats(), ...farMats() };
   const near = buildNear(M), far = buildFar(M), ZB = ZL - TR * 6;
   // spruces as stacked-cone conifers (the shared walk-tree spruce reads as a flat teal cutout)
@@ -453,8 +542,9 @@ export async function build() {
     clear: [[[-421, 396.5], [-342.5, 396.5], [-342.5, 384.4], [-308, 384.4], [-308, 398.5], [-287.5, 405.5], [-287.5, 440], [-305.5, 440], [-306, 495], [-313, 495], [-313, 508], [-319, 508], [-319, 499], [-337.5, 499], [-345.5, 494], [-345, 442], [-421, 438]], ...corridors()],
     group,
     noGrass: [...PAVED, ...walkNoGrass(LAWN.map((l) => [l.w * 2, l.p]))],
-    solids: [...solids(ZB), ...walkTreeSolids(walkPts), ...coniferSolids(firPts)], // trunk colliders appended
-    boxes: [],
+    solids: [...solids(ZB), ...interiorSolids(), ...IP.solids, ...walkTreeSolids(walkPts), ...coniferSolids(firPts)], // trunk colliders appended
+    boxes: IP.boxes,
+    interiorBoxes: IP.interiorBoxes, hazeBoxes: IP.hazeBoxes, lights: IP.lights, navOpen: IP.navOpen, interior: IP.interior, interiorFog: 0.1,
     view: { x: vx, z: vz, yaw: Math.atan2(-(tx - vx), -(tz - vz)) },
     stats,
     update() {},

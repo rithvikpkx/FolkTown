@@ -47,13 +47,29 @@ Final shots (in-game renders from `tools/alt-core-world.mjs`, poses `li-8ad`, `l
 4. Round 4: brick toned again (less crimson in shade), far LOD brick matched, ornamental trees swapped from white-blossom pears to lindens and locusts, the forecourt bed replanted as a yew mass plus mixed shrubs of varied size (no more identical row); l-53a pose corrected to the north-east viewpoint of the photo.
 5. Polish round (in-game shots): white multi-pane strip windows with limestone piers and sills over brick spandrels; lawn walks, cycleway, edging, bed and hedge; two in-game rounds, no console errors.
 
+## Lazy interior (Dec 2026): entrance lobby, main corridor, LILY 1105
+
+Code: `lib/alt-academic-core-lilly-interior.js` (`lillyPlan`, a generator sliced by `runPlan`; materials are lazy and their canvases are painted in `interior.warm`; `lillySeats` puts the 446 chairs in one InstancedMesh). The centre entrance bay is opened: its door glass now covers only the transom (3.72–4.3 m), so the door opening shows the lobby. A backdrop of world quads closes the gaps behind the interior surfaces. The kit frame is origin [−325.1, 397.2] with yaw 0 and base y 1.4, so local x/z run with world x/z. `show: 25`, `see: 60`; `interiorFog` 0.1. Meshes have `castShadow` and `receiveShadow` false.
+
+- **Lobby** (x −336.5..−313.7, z 397.2..406, ceiling 3.6 m): terrazzo, a building sign wall ("LILLY HALL of Life Sciences"), columns, benches, a directory and display cases.
+- **Main corridor** (x −383..−313.7, z 406..408.8, ceiling 3.0 m): VCT, cream split-face block (finishes from i02), troffers, wood doors with room signs 1105–1152, a stair door at the west end.
+- **LILY 1105** through a door at x −352.7..−350.9 (hall x −381..−350, z 409.1..425.1, ceiling 7 m): 24 tiers (1.1 m deep, 0.16 m rise) rising west from a stage, two seat banks with centre and side aisles, continuous laminate tables with modesty panels, 446 swivel chairs, lectern and demo bench, chalk/marker boards and a screen, acoustic ceiling with light slots (finishes from i01; seat count and bank layout from the i03 seating chart).
+- Upper floors are not modelled; the exterior glass still covers them.
+- Colliders: `solids()` keeps its indices; index 0 is now the wall ring clipped to west of x −384, and index 1 is the pavilion from z 408.8. `interiorSolids()` appends 16 entries: the B, C and D1 clips around the rooms, the pavilion arms, storefront strips, a lintel over the door bays (noNav), D5, D5b, D4, three floors (top 1.4) and four upper proxies (proxyFrom 0, noNav). The interior adds 148 dry-pass boxes: walls, door jambs, lobby furniture, 24 tier boxes (step-up height, row 0 on the nav map) and the table and chair bands of every row (noNav). navOpen gets the entrance-to-lobby lane. `collision-fixes.json` has no index drops for lilly. **A re-bake and rect audit are needed.**
+- Budgets: 32,552 tris (kit 10,252 + seats 22,300), 24 draws, 8 lights. Node mesh pass: 9 slices, the longest 2.3–2.5 ms. Dry pass 6.5–7.7 ms.
+- Walk-in, shooter physics, fixes ON (`.scratch/ll-walkin.mjs`): landing, door, lobby cross, the corridor to both ends, the hall door, the stage, up the centre aisle to the top tier, the rear walkway, down the north aisle, up the south aisle, down the centre and out to the landing. The storefront side bays (both sides), corridor walls and ends, lobby wall, hall front, south and back walls, lectern and a row-5 table all block. Jumps in the lobby and on a tier land back.
+- Reference: `reference/alt/lilly/interior/` (i01 lecture hall, English106 on Flickr, CC BY 2.0; i02 basement corridor, Flickr, all rights reserved; i03/i04 Purdue Registrar seating charts).
+- Shots: `docs/alt/shots/academic-core/int-ll-{approach,door,lobby,corridor,hall-door,hall-front,hall-back}.jpg`.
+
 ## Honest gaps
+
+- **Lobby and corridor layout inferred.** No free photos of the ground-floor lobby or the main corridor were found; they are kept generic. LILY 1105's position (behind the entrance, west of the door) is inferred too; its seating follows the registrar chart.
+- The interior floor stands about 1.06 m below the module's nominal 1.4 m once lifted (it sits where the landing is; the player walks in level).
 
 - The north (shaded) brick still renders a little more crimson than the brown-red of the photos; the sunlit faces are close.
 - Only the north front and the north-west wing were checked against photos; the south, east and west wing faces repeat the same ribbon pattern without photo confirmation.
 - Rooftop plant is generic boxes and stacks placed from the ortho.
 - Pilaster flutes are three grooves, not the full carved profile; no lettering over the doors.
-- No interiors beyond the parallax door glass.
 - The street and crossing come from the base campus; the lawn walk layout follows OSM and the ortho, not ground photos of each walk.
 - The lawn is flattened to one height (terrain there varies by only 0.6 m); shrubs and hedges are low-poly.
 - In-game shots include the minimap HUD.
@@ -73,3 +89,7 @@ Final shots (in-game renders from `tools/alt-core-world.mjs`, poses `li-8ad`, `l
 | Reference drawing l7e48c348 | URL in `sources.txt` | Etsy seller 6165452 | needs-clearance (reference only) |
 | Footprint | OSM way/117396614 | OpenStreetMap contributors | ODbL |
 | Ortho | Esri World Imagery | Esri, Maxar et al. | reference only |
+| Interior reference photo i01 (not shipped) | https://www.flickr.com/photos/english106/4357006535/ | English106 (Flickr) | CC BY 2.0 |
+| Interior reference photo i02 (not shipped) | https://www.flickr.com/photos/dashdrum/3293175922/ | dashdrum (Flickr) | all rights reserved, **needs-clearance** |
+| Seating charts i03, i04 (not shipped) | purdue.edu/registrar seating charts (LILY 1105, LILY G126) | Purdue Registrar | unknown, **needs-clearance** |
+| Interior canvases (split-face block, terrazzo, VCT, acoustic tile, concrete, laminate, signage, boards, screen) | procedural, `lib/alt-academic-core-lilly-interior.js` | academic-core (code) | project code |

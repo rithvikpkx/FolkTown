@@ -1767,7 +1767,7 @@ aerial-esri.jpg	Esri World Imagery (Esri, Maxar, Earthstar Geographics) via refe
 commons-Lawson-Computer-Science-Building.jpg | https://commons.wikimedia.org/wiki/File:Lawson_Computer_Science_Building.jpg | Moon motif | CC BY-SA 4.0 | 2023-02-26 | 4032x3024
 ```
 
-### lilly (6 files, 6 needs-clearance)
+### lilly (10 files, 9 needs-clearance)
 
 ```text
 l8ade1217.jpg	https://bloximages.newyork1.vip.townnews.com/purdueexponent.org/content/tncms/assets/v3/editorial/a/d1/ad167314-1c27-11e8-af9b-07d5a9732e0b/5a960768cd213.image.jpg (page https://www.purdueexponent.org/campus/general_news/life-sciences-cancer-research-state-lawmakers-purdue-northwest-west-lafayette-fort-wayne/article_5bf35aca-5f13-11ef-8698-07a3ddc0e48f.html)	unknown	needs-clearance (reference only)
@@ -1776,6 +1776,10 @@ l1324ee2f.jpg	https://catholicscientists.org/content/uploads/2024/04/2017-04-13.
 l0533591a.jpg	https://ag.purdue.edu/department/agry/_media/lilly-hall-800x533.jpg (page https://ag.purdue.edu/news/department/agry/2023/12/agronomy-looking-back-2023.html)	unknown	needs-clearance (reference only)
 l53a70738.jpg	https://localist-images.azureedge.net/photos/40101321425101/card@2x/664571f3c366ffcf70b6e10249618059f4578f2c.jpg (page https://events.purdue.edu/lilly_hall_of_life_sciences)	unknown	needs-clearance (reference only)
 l7e48c348.jpg	https://i.etsystatic.com/6165452/r/il/d6f87f/3838444701/il_1080xN.3838444701_bd9q.jpg (page https://www.etsy.com/listing/1196694164/lilly-hall-purdue-university-west)	unknown	needs-clearance (reference only)
+interior/i01-lecture-hall-en106.jpg	https://live.staticflickr.com/4013/4357006535_1682ab6478_b.jpg	https://www.flickr.com/photos/english106/4357006535/ (English106, tags "lilly, lecture, desks")	CC BY 2.0 (credit: English106 on Flickr)	tiered lecture hall: tan split-face block, dark acoustic grid with 2x4 troffers, oak modesty panels, continuous laminate tables, black swivel chairs, concrete steps
+interior/i02-basement-corridor-dashdrum.jpg	https://live.staticflickr.com/3399/3293175922_5f9e502088_b.jpg	https://www.flickr.com/photos/dashdrum/3293175922/ (dashdrum, "Long Walk")	All rights reserved (needs-clearance)	basement corridor: cream walls, oak doors with louvres and vision panels, oak-framed cork boards, off-white VCT, 2x4 lay-in ceiling, EXIT sign
+interior/i03-lily1105-seating-chart.jpg	https://www.purdue.edu/registrar/wp-content/uploads/2026/05/LILY_1105-scaled-e1793024676551-1024x966.jpg	https://www.purdue.edu/registrar/faculty-staff/scheduling/seating-charts/lily-1105/ (Purdue Registrar)	unknown (needs-clearance)	LILY 1105 seating chart: 446 seats, tiered table rows, two banks and aisles
+interior/i04-lily-g126-seating-chart.jpg	(Purdue Registrar seating chart image)	https://www.purdue.edu/registrar/faculty-staff/scheduling/seating-charts/lily-g126/ (Purdue Registrar)	unknown (needs-clearance)	LILY G126 seating chart (secondary reference)
 ```
 
 ### lynn (8 files, 7 needs-clearance)

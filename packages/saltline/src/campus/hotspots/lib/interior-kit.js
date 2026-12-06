@@ -84,6 +84,7 @@ export function lazyInterior(plan, o = {}, lazy = {}) {
   return {
     solids, boxes, interiorBoxes, lights, navOpen,
     interior: {
+      warm: o.materials, // the loader reads the (lazy) materials ahead of the build, a few ms a frame (hotspots.js warmList)
       ...lazy,
       entrances: (lazy.entrances || []).map((e) => { const w = D.toW(e[0], e[1]); return [w[0], w[1], (o.baseY || 0) + (isFinite(e[2]) ? +e[2] : 1.5)]; }),
       build: () => { const K = createInterior({ ...o, meshOnly: true }); plan(K); const { tris } = K.finish(); K.group.userData.tris = tris; return { group: K.group }; },
@@ -117,6 +118,7 @@ export function createInterior(o = {}) {
   const aligned = Math.abs(Math.sin(2 * yaw)) < 1e-6;
   const group = new Group();
   group.name = o.name ?? 'interior';
+  group.userData.kitContents = true; // hifi/hotspots.js: an eager module's kit contents get the loader's distance cull (header)
   group.position.set(origin[0], baseY, origin[1]);
   group.rotation.y = yaw;
   const mats = new Map(), bufs = new Map(), pools = []; // pools: lightPool vertices [[x,y,z], [r,g,b]] (one additive mesh)

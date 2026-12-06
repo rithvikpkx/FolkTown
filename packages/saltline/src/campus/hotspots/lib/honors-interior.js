@@ -392,7 +392,7 @@ export function honorsInterior({ brick, glass, wins = [] }) {
   const { solids, boxes, interiorBoxes, lights, navOpen } = D.finish();
   const out = { solids, boxes, interiorBoxes, lights, navOpen, group: null, tris: 0, draws: 0 };
   out.interior = {
-    anchor: [-461, 42], radius: 120, show: 40, see: 90,
+    anchor: [-461, 42], radius: 120, show: 40, see: 60, // see 90 -> 60 (world perf: no draws from inside Bechtel)
     // the portal doors, the lobby's street windows (north, Russell St), the courtyard doors and the Great Hall bays
     entrances: [[-460.75, 14.6, 1.6], [-467, 16.2, 2], [-454, 16.2, 2], [-450, 20, 2], [-450, 35, 2], [-472.2, 57.5, 2], [-472.2, 43.5, 3.5], [-472.2, 50.5, 3.5], [-472.2, 64.5, 3.5]],
     build: () => {

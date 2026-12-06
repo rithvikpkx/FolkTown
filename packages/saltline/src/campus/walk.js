@@ -10,6 +10,7 @@ if (typeof location !== 'undefined' && /[?&]walk=(?!0)/.test(location.search)) a
 
 const EDGE = 14; // soft boundary: walking slows to a crawl over the last EDGE metres
 const EYE = 1.7, R = 0.4;
+const R_BOX = 0.32; // hotspot boxes: the shooter capsule's radius, so every doorway and aisle the shooter fits through still passes
 
 export const walkQuality = (q) => ({ ...q, shadow: 6144, tex: 2048, ao: true, bloom: true, msaa: 4, scale: 1 });
 
@@ -90,6 +91,8 @@ export function walkPlayer(G) {
         // ones topped within a step (makeWalkFloor lifts the feet onto elevated tops); everything else is a full-height wall
         const fy = p.pos.y;
         for (const poly of G.walkSolids || []) if (!(poly.y1 <= fy + 0.45 || poly.y0 >= fy + 1.9)) pushOut(p.pos, poly);
+        // hotspot boxes (counters, posts, partitions, furniture; hifi/hotspots.js makeWalkBoxes grid), same y rule
+        if (G.walkBoxes) G.walkBoxes.push(p.pos, fy, R_BOX);
         for (const t of G.walkTrees || []) {
           const dx = p.pos.x - t.x, dz = p.pos.z - t.z, d = Math.hypot(dx, dz), m = R + (t.radius || 0.3);
           if (d < m) { p.pos.x = t.x + (dx / (d || 1)) * m; p.pos.z = t.z + (dz / (d || 1)) * m; }

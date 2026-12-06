@@ -1,4 +1,4 @@
-import { DataTexture as li, RGBAFormat as $0, UnsignedByteType as wi, RepeatWrapping as qs, LinearFilter as x0, NoColorSpace as ci, Vector3 as K, ShaderMaterial as vn, BackSide as ts, BoxGeometry as R0, Mesh as ht, PMREMGenerator as Pa, Scene as mr, Matrix4 as Je, ShaderChunk as Yt, BufferGeometry as pt, BufferAttribute as nt, OrthographicCamera as Mr, NoBlending as qo, HalfFloatType as ro, NearestFilter as Dn, WebGLRenderTarget as Zn, FloatType as us, RedFormat as Jc, ZeroFactor as up, AlwaysDepth as Xc, Vector2 as We, DepthTexture as Xr, UnsignedIntType as oo, DataUtils as Ic, WebGLRenderer as Qp, SRGBColorSpace as In, NoToneMapping as Cs, PCFShadowMap as Bf, PerspectiveCamera as zn, DirectionalLight as Il, PointLight as Aa, ACESFilmicToneMapping as Of, Color as Qe, WebGLCubeRenderTarget as Lc, CubeCamera as Dc, MeshStandardMaterial as L0, PCFSoftShadowMap as lp, Group as At, SphereGeometry as Gi } from 'three';
+import { DataTexture as li, RGBAFormat as $0, UnsignedByteType as wi, RepeatWrapping as qs, LinearFilter as x0, NoColorSpace as ci, Vector3 as K, ShaderMaterial as vn, BackSide as ts, BoxGeometry as R0, Mesh as ht, PMREMGenerator as Pa, Scene as mr, Matrix4 as Je, ShaderChunk as Yt, BufferGeometry as pt, BufferAttribute as nt, OrthographicCamera as Mr, NoBlending as qo, HalfFloatType as ro, NearestFilter as Dn, WebGLRenderTarget as Zn, FloatType as us, RedFormat as Jc, ZeroFactor as up, AlwaysDepth as Xc, Vector2 as We, DepthTexture as Xr, UnsignedIntType as oo, DataUtils as Ic, WebGLRenderer as Qp, SRGBColorSpace as In, NoToneMapping as Cs, PCFShadowMap as Bf, PerspectiveCamera as zn, DirectionalLight as Il, PointLight as Aa, ACESFilmicToneMapping as Of, Color as Qe, WebGLCubeRenderTarget as Lc, CubeCamera as Dc, MeshStandardMaterial as L0, PCFSoftShadowMap as lp, Group as At, SphereGeometry as Gi, Vector4 as V4h } from 'three';
 import { ar } from './ns.js';
 import { Z0, T0, zi, Ia, Ro, jr, ns, Ei, ot } from './common.js';
 import { __late as __late_common } from './common.js';
@@ -369,8 +369,10 @@ uniform sampler2D tDepthHalf, tShadow;
 uniform mat4 uShadowMatrix, uCamWorld;
 uniform vec3 uCamPos, uSunRad, uAmb;
 uniform vec2 uTanHalf;
-uniform float uHasShadow, uMaxDist, uSigma, uFarZ, uFarHaze, uFlicker, uBoxDust;
-uniform vec3 uBoxMin, uBoxMax;
+uniform float uHasShadow, uMaxDist, uSigma, uFarZ, uFarHaze, uFlicker;
+// interior air: up to 4 boxes, each yawed (OBB): uHzC = centre.xyz + cos(yaw), uHzH = half extents.xyz + sin(yaw), uHzD = extra
+// extinction per box (-1 = clear air); an unused slot has negative half extents. Where boxes overlap the lowest slot wins.
+uniform vec4 uHzC[4], uHzH[4], uHzD;
 // big outdoor maps (campus): uHazeH > 0 = aerosol scale height above uGroundY (the terrain under the camera), so the air thins
 // with altitude; uFogFar > 0 = camera far: geometry fogs fully before the far plane and the sky below the horizon becomes that fog,
 // so the world never ends in a line. uSkyOn: the fog colour is the sky dome's own horizon (tSkyH equirect, as campus/env/sky.js).
@@ -423,8 +425,14 @@ void main(){
     vec3 p = uCamPos + rd * (tPrev + ds * j);
     float sh = uHasShadow > 0.5 ? sunVis(p) : 1.0;
     // dusty interior (the shed): thicker air so sun shafts through doors, louvres and roof holes read; less sky ambient
-    vec3 bq = step(uBoxMin, p) * step(p, uBoxMax); float inb = bq.x * bq.y * bq.z;
-    float ext = uSigma * shape(p.y) * (1.0 + uBoxDust * inb);
+    float inb = 0.0, bDust = 0.0;
+    for (int k = 3; k >= 0; k--) {
+      vec3 d = p - uHzC[k].xyz;
+      vec3 a = abs(vec3(d.x * uHzC[k].w - d.z * uHzH[k].w, d.y, d.x * uHzH[k].w + d.z * uHzC[k].w));
+      float ik = step(a.x, uHzH[k].x) * step(a.y, uHzH[k].y) * step(a.z, uHzH[k].z);
+      bDust = mix(bDust, uHzD[k], ik); inb = max(inb, ik);
+    }
+    float ext = uSigma * shape(p.y) * (1.0 + bDust * inb);
     float Ti = exp(-ext * ds);
     // art direction: beams near the eye read strongly (shafts between stacks), the far field stays a restrained veil
     float nearW = mix(2.3, 0.55, smoothstep(4.0, 85.0, tPrev + ds * j));
@@ -902,9 +910,9 @@ ${ge}`,
           uFarZ: { value: 900 },
           uFarHaze: { value: x.volFarHaze },
           uFlicker: { value: 0 },
-          uBoxDust: { value: 0 },
-          uBoxMin: { value: new K(1e6, 1e6, 1e6) },
-          uBoxMax: { value: new K(-1e6, -1e6, -1e6) },
+          uHzC: { value: [0, 1, 2, 3].map(() => new V4h(0, 0, 0, 1)) },
+          uHzH: { value: [0, 1, 2, 3].map(() => new V4h(-1, -1, -1, 0)) },
+          uHzD: { value: new V4h(0, 0, 0, 0) },
           uGroundY: { value: 0 },
           uHazeH: { value: 0 },
           uFogFar: { value: 0 },
@@ -1100,11 +1108,20 @@ ${ge}`,
         l(I, y.aoA));
       let Ge = (he.volSteps | 0) > 0;
       if (Ge) {
-        let Oe = z.uniforms,
-          mt = e.level && e.level.interiorBoxes && e.level.interiorBoxes[0];
-        mt
-          ? (Oe.uBoxMin.value.copy(mt.min), Oe.uBoxMax.value.copy(mt.max), (Oe.uBoxDust.value = mt.fog != null ? mt.fog - 1 : x.volInteriorDust)) // team world: per-box `fog` (hifi/hotspots.js interiorFog): extinction x fog in the box (uBoxDust -1 = clear)
-          : (Oe.uBoxDust.value = 0);
+        let Oe = z.uniforms;
+        // team world: interior air boxes. level.hazeBoxes (campus/hifi/index.js: the camera's module's yawed hall boxes and/or its
+        // nearest interior boxes, up to 4) else interiorBoxes[0] alone (older levels). An item is { min, max, fog? } (axis aligned)
+        // or { c: [x, y, z], h: [hx, hy, hz], yaw, fog? }; per-box `fog` (hifi/hotspots.js interiorFog) = extinction x fog (-1 = clear)
+        {
+          const lv = e.level, hz = lv && (lv.hazeBoxes || (lv.interiorBoxes && lv.interiorBoxes[0] ? [lv.interiorBoxes[0]] : null)), C = Oe.uHzC.value, H = Oe.uHzH.value, D = Oe.uHzD.value;
+          for (let k = 0; k < 4; k++) {
+            const q = hz && hz[k], dv = q ? (q.fog != null ? q.fog - 1 : x.volInteriorDust) : 0;
+            if (!q) { H[k].set(-1, -1, -1, 0); C[k].w = 1; }
+            else if (q.min) { C[k].set((q.min.x + q.max.x) / 2, (q.min.y + q.max.y) / 2, (q.min.z + q.max.z) / 2, 1); H[k].set((q.max.x - q.min.x) / 2, (q.max.y - q.min.y) / 2, (q.max.z - q.min.z) / 2, 0); }
+            else { const cy = Math.cos(q.yaw || 0), sy = Math.sin(q.yaw || 0); C[k].set(q.c[0], q.c[1], q.c[2], cy); H[k].set(q.h[0], q.h[1], q.h[2], sy); }
+            k === 0 ? (D.x = dv) : k === 1 ? (D.y = dv) : k === 2 ? (D.z = dv) : (D.w = dv);
+          }
+        }
         let $e = ce.shadow && ce.shadow.map ? ce.shadow.map.texture : null;
         ((Oe.tShadow.value = $e),
           (Oe.uHasShadow.value = $e ? 1 : 0),

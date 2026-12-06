@@ -16,7 +16,7 @@
 // (latetex.js): on a slow connection most textures arrive after ready.
 // Measured on the integrated map (M5 Pro, loaded): the old "show everything + upload all + render.js compile" took 3.9 s (walk)
 // to 6.8 s (shooter) of the ready time.
-import { HalfFloatType, Vector3, WebGLRenderTarget } from 'three';
+import { BackSide, DoubleSide, FrontSide, HalfFloatType, InstancedBufferAttribute, InstancedMesh, Mesh, MeshDepthMaterial, RGBADepthPacking, Vector3, VSMShadowMap, WebGLRenderTarget } from 'three';
 
 import { createLateQueue } from './latetex.js';
 
@@ -48,6 +48,67 @@ export function compileForWorld(gl, object, camera, scene = object) {
     gl.setRenderTarget(prev);
   }
 }
+
+// Shadow depth programs. compile() only links the materials objects draw with; the sun shadow pass draws casters with three's
+// own MeshDepthMaterial, and that program varies with the caster (instanced, instance colours, side, map/alphaMap + alphaTest,
+// displacement, a customDepthMaterial), so each variant linked inside the frame where its first caster entered the shadow camera
+// (the 40-65 ms "2 depth programs" frames near Elliott, Bechtel, Krach). One proxy mesh per variant, with a depth material set
+// up as WebGLShadowMap.getDepthMaterial would, is compiled under the world's lights and a render target bound (the shadow pass
+// renders into one: no tone mapping, linear output). The proxies are kept: their materials hold the programs (usedTimes), so
+// three never frees and re-links a variant between uses. Point-light (distance) shadows and skinned / batched casters are skipped.
+const depthVariants = new Map();
+let depthRT = null;
+const SHADOW_SIDE = { [FrontSide]: BackSide, [BackSide]: FrontSide, [DoubleSide]: DoubleSide };
+function depthProxies(gl, root) {
+  const vsm = gl.shadowMap.type === VSMShadowMap, out = [];
+  root.traverse((o) => {
+    if (!o.isMesh || !o.castShadow || o.isSkinnedMesh || o.isBatchedMesh || !o.geometry) return;
+    const inst = !!o.isInstancedMesh, ic = inst && !!o.instanceColor, morph = !!(o.geometry.morphAttributes && o.geometry.morphAttributes.position);
+    for (const m of matsOf(o)) {
+      if (!m || m.visible === false) continue;
+      const cust = o.customDepthMaterial;
+      const side = m.shadowSide != null ? m.shadowSide : vsm ? m.side : SHADOW_SIDE[m.side];
+      const at = m.alphaToCoverage === true ? 0.5 : m.alphaTest || 0;
+      const disp = m.displacementMap && m.displacementScale !== 0 ? m.displacementMap : null;
+      const k = cust ? `c${cust.uuid}|${inst}|${ic}|${morph}` : [inst, ic, morph, side, m.map ? m.map.channel : -1, m.alphaMap ? m.alphaMap.channel : -1, at > 0, disp ? disp.channel : -1, !!m.wireframe].join('|');
+      if (depthVariants.has(k)) continue;
+      let dm = cust;
+      if (!dm) {
+        dm = new MeshDepthMaterial({ depthPacking: RGBADepthPacking });
+        Object.assign(dm, { side, alphaTest: at, map: m.map || null, alphaMap: m.alphaMap || null, wireframe: !!m.wireframe });
+        if (disp) Object.assign(dm, { displacementMap: disp, displacementScale: m.displacementScale, displacementBias: m.displacementBias });
+      }
+      let p;
+      if (inst) { p = new InstancedMesh(o.geometry, dm, 1); if (ic) p.instanceColor = new InstancedBufferAttribute(new Float32Array(3), 3); }
+      else p = new Mesh(o.geometry, dm);
+      p.name = 'depth-variant'; depthVariants.set(k, p); out.push(p);
+    }
+  });
+  return out;
+}
+// Light state: the depth program key still carries the light counts, and the shadow pass runs inside render() before that
+// render's setupLights, so it keys with the light state left by the previous render of the same scene: in play that is the
+// viewmodel pass (its camera sees the viewmodel key light and the flash lights only: 2 directional, 6 point), not the world
+// camera's (1 directional, 14 point). So the proxies are compiled once per camera given: pass the world and viewmodel cameras.
+/** link the shadow depth programs of the casters under `object` that are not linked yet (see above); resolves when linked.
+ *  `camera` may be an array (one light state per camera, e.g. [G.camera, G.render.viewCamera]); falsy entries are skipped. */
+export function compileShadowDepth(gl, object, camera, scene) {
+  if (!gl || !gl.shadowMap || !gl.shadowMap.enabled || typeof gl.compileAsync !== 'function' || param('warmshadow') === '0') return Promise.resolve(0);
+  const cams = (Array.isArray(camera) ? camera : [camera]).filter((c, i, a) => c && a.indexOf(c) === i);
+  if (!cams.length) return Promise.resolve(0);
+  const ps = depthProxies(gl, object);
+  if (!ps.length) return Promise.resolve(0);
+  if (!depthRT) depthRT = new WebGLRenderTarget(4, 4);
+  const prev = gl.getRenderTarget(), group = { traverse: (fn) => ps.forEach(fn), traverseVisible() {} };
+  try {
+    gl.setRenderTarget(depthRT);
+    return Promise.all(cams.map((c) => gl.compileAsync(group, c, scene))).then(() => ps.length);
+  } finally {
+    gl.setRenderTarget(prev);
+  }
+}
+/** the cameras whose light states the shadow pass can key with (see compileShadowDepth) */
+export const shadowCams = (G) => [G.camera, G.render && G.render.viewCamera];
 
 export function installPrewarm(G, root, stats = {}) {
   const R = G.render, gl = G.renderer;
@@ -198,6 +259,8 @@ export function installPrewarm(G, root, stats = {}) {
     let pc = null;
     if (cam && G.scene && typeof gl.compileAsync === 'function' && param('warmc') !== '0') {
       try { pc = compileForWorld(gl, G.scene, cam); } catch (e) { console.warn('[hifi] prewarm compile', e); }
+      // shadow depth variants (compileShadowDepth): linked in parallel with the rest
+      try { const pd = compileShadowDepth(gl, G.scene, [cam, G.render && G.render.viewCamera], G.scene).then((n) => { stats.depthVariants = n; }); pc = pc ? Promise.all([pc, pd]) : pd; } catch (e) { console.warn('[hifi] prewarm shadow depth', e); }
     }
     stats.compileStartMs = Math.round(performance.now() - t0);
     // three reads each program's active uniforms/attributes (getProgramParameter + getActiveUniform, synchronous GPU-process

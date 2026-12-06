@@ -16,7 +16,9 @@
 // World axes: +x east, +z south (the OSM ring runs N -> S in PTS).
 import { pbr } from './lib/g5-farwest-kit.js';
 import { hallKit } from './lib/alt-fields-corec-halls.js';
-import { std } from './lib/common.js';
+import { Buf, std } from './lib/common.js';
+import { MeshBasicMaterial } from 'three';
+import { trecInterior, TREC_F as TF } from './lib/trec-interior.js'; // world: the turf hall interior (round 9o)
 import { ribMat } from './lib/alt-fields-corec-metal.js';
 import * as SP from './lib/alt-fields-corec-sports.js';
 import data from './data/corec-west.json';
@@ -42,6 +44,8 @@ export async function build() {
   });
   const { B, F } = K;
   const gt = [0.22, 0.28, 0.33];
+  const int = trecInterior(); let vdoor = null; // world: lazy interior (colliders now, meshes on approach); the hall door in the east wall
+  const rr = (f, s0, s1, o0, o1) => [f.P(s0, 0, o0), f.P(s1, 0, o0), f.P(s1, 0, o1), f.P(s0, 0, o1)].map((p) => [p[0], p[2]]);
 
   const wallFn = (f, y0, y1, info) => {
     const L = f.L, side = info.side !== undefined, south = info.end === 1, north = info.end === 0, east = side && f.n[0] > 0.5;
@@ -50,7 +54,8 @@ export async function build() {
     if (side) {
       const n = Math.max(1, Math.round(L / 7.6)), bay = L / n; // m: rigid-frame bays (interior photos)
       for (let i = 0; i < n; i++) { const c = bay * (i + 0.5); wins.push([c - 1.1, 8.0, c + 1.1, 8.9]); }
-      if (east) { doors.push(L * 0.5 - 0.95); doors.push(L * 0.83 - 0.95); }
+      if (east) { doors.push(L * 0.5 - 0.95); doors.push(L * 0.83 - 0.95);
+        const sd = f.at(...TF.toW(TF.HW, TF.zD)); hb.push([sd - 1.0, 0, sd + 1.0, 2.4]); vdoor = { f, sd }; } // world: 2 x 2.4 m hall door inside the vestibule
       else { doors.push(L * 0.25 - 0.95); doors.push(L * 0.72 - 0.95); }
       for (let i = 0; i <= n; i += 2) { const s = Math.min(L - 0.3, Math.max(0.3, i * bay)); K.blk(B.trim, f, s - 0.08, 0.1, s + 0.08, y1 - 0.12, 0.05, 0.19); }
     } else if (south) { // m: drone photo: three small windows high in the end wall, plain brick below (no door)
@@ -64,6 +69,9 @@ export async function build() {
     for (const w of wins) hp.push(w);
     K.wall(B.brick, f, 0, 0, L, WAIN, hb, SB[0], SB[1]);
     K.blk(B.precast, f, 0, WAIN, L, WAIN + 0.2, 0, 0.07, 0.5, 0.5); // cast-stone cap
+    if (east && vdoor) { const d = vdoor.sd; // world: door frame through the wall (jambs, head)
+      for (const [a, b] of [[d - 1.1, d - 1.0], [d + 1.0, d + 1.1]]) K.prism(B.trim, rr(f, a, b, -0.35, 0.03), 0, 2.5, 1, 1);
+      K.prism(B.trim, rr(f, d - 1.1, d + 1.1, -0.35, 0.03), 2.4, 2.5, 1, 1, { bottom: true }); }
     K.wall(B.panel, f, 0, WAIN + 0.2, L, y1, hp, PS[0], PS[1], 0.04);
     for (const s of doors) { K.blk(B.mdoor, f, s, 0, s + 1.9, 2.2, -0.12, -0.08); K.blk(B.trim, f, s - 0.08, 0, s + 1.98, 2.3, -0.1, 0.03); K.quad(B.glass, f, s + 0.25, 1.2, s + 0.75, 2.0, -0.07); K.quad(B.glass, f, s + 1.15, 1.2, s + 1.65, 2.0, -0.07); K.blk(B.trim, f, s - 0.4, 2.55, s + 2.3, 2.65, 0, 0.9); K.cyl(B.lampglass, ...xz(f, s + 0.95, 0.12), 0.1, 2.9, 3.05, 6); }
     for (const [a, b, h] of rolls) { K.quad(B.mdoor, f, a, 0, b, h, -0.15); for (let y = 0.3; y < h; y += 0.3) K.blk(B.trim, f, a, y, b, y + 0.03, -0.15, -0.13); K.blk(B.trim, f, a - 0.12, 0, a, h + 0.12, 0, 0.06); K.blk(B.trim, f, b, 0, b + 0.12, h + 0.12, 0, 0.06); K.blk(B.trim, f, a - 0.12, h, b + 0.12, h + 0.12, 0, 0.06); for (const s of [a - 0.45, b + 0.3]) K.cyl(B.yel, ...xz(f, s + 0.075, 0.45), 0.11, 0, 1.1, 8); }
@@ -93,16 +101,36 @@ export async function build() {
 
   // ---- NE vestibule (OSM jog x -845.8..-840.8, z -173.1..-167.2): glazed entry facing the CoRec plaza walk (g: no close photo) ----
   const VR = [[-845.8, -173.1], [-840.8, -172.9], [-840.9, -166.6], [-845.8, -166.6]], VH = 4.6;
+  const CW = { dep: 0.1, bay: 1.4, rows: [2.4], mbuf: B.frame, mw: 0.07, md: 0.12, reveal: B.frame, blinds: 0, tint: [0.25, 0.32, 0.38] };
   for (const f of K.ringFaces(VR, 0.5)) {
     const L = f.L, e = f.n[0] > 0.5, s = f.n[1] > 0.5;
     if (f.n[0] < -0.5) continue; // inside the hall
+    if (s) { // world: the south face stops at the hall's east wall (the interior's vestibule room is the part outside the hall)
+      const sH = f.at(...TF.toW(TF.HW, TF.zS)), lo = sH < L / 2, a = lo ? sH : 0.6, b = lo ? L - 0.6 : sH;
+      if (lo) K.wall(B.brick, f, L - 0.6, 0, L, VH, [], SB[0], SB[1]); else K.wall(B.brick, f, 0, 0, 0.6, VH, [], SB[0], SB[1]);
+      K.curtain(f, a, 0, b, 3.6, CW); K.wall(B.panel, f, a, 3.6, b, VH, [], PS[0], PS[1]); K.blk(B.trim, f, lo ? sH : 0, VH - 0.25, lo ? L : sH, VH, 0, 0.08);
+      K.quad(F.glass, f, 0, 0, L, VH); continue;
+    }
     K.wall(B.brick, f, 0, 0, 0.6, VH, [], SB[0], SB[1]); K.wall(B.brick, f, L - 0.6, 0, L, VH, [], SB[0], SB[1]);
-    K.curtain(f, 0.6, 0, L - 0.6, 3.6, { dep: 0.1, bay: 1.4, rows: [2.4], mbuf: B.frame, mw: 0.07, md: 0.12, reveal: B.frame, blinds: 0, tint: [0.25, 0.32, 0.38] });
+    if (e) { // world: the entry door: an open pair of glazed leaves swung out against the facade, the bays either side, a transom over it
+      const c = L / 2;
+      K.curtain(f, 0.6, 0, c - 1.0, 3.6, CW); K.curtain(f, c + 1.0, 0, L - 0.6, 3.6, CW); K.curtain(f, c - 1.0, 2.48, c + 1.0, 3.6, { ...CW, rows: [] });
+      for (const [a, b] of [[c - 1.08, c - 1.0], [c + 1.0, c + 1.08]]) K.prism(B.frame, rr(f, a, b, -0.12, 0.04), 0, 2.48, 1, 1);
+      K.prism(B.frame, rr(f, c - 1.08, c + 1.08, -0.12, 0.04), 2.4, 2.48, 1, 1, { bottom: true });
+      for (const sh of [c - 0.97, c + 0.97]) { // leaf: a plane normal to the facade at s = sh, from o 0.06 to 1.0
+        const st = (o0, o1, y0, y1) => K.prism(B.frame, rr(f, sh - 0.025, sh + 0.025, o0, o1), y0, y1, 1, 1, { bottom: y0 > 0.01 });
+        st(0.06, 0.16, 0.03, 2.35); st(0.9, 1.0, 0.03, 2.35); st(0.16, 0.9, 0.03, 0.25); st(0.16, 0.9, 2.25, 2.35);
+        const p0 = f.P(sh, 0, 0.16), p1 = f.P(sh, 0, 0.9);
+        for (const nn of [f.e, [-f.e[0], -f.e[1]]]) { const lf = K.face([p0[0], p0[2]], [p1[0], p1[2]], nn); K.pane(lf, 0, 0.25, lf.L, 2.25, 0, { tint: [0.25, 0.32, 0.38], blinds: 0 }); }
+      }
+      K.blk(B.trim, f, c - 2.2, 3.7, c + 2.2, 3.95, 0, 1.6);
+    } else K.curtain(f, 0.6, 0, L - 0.6, 3.6, CW);
     K.wall(B.panel, f, 0.6, 3.6, L - 0.6, VH, [], PS[0], PS[1]); K.blk(B.trim, f, 0, VH - 0.25, L, VH, 0, 0.08);
-    if (e) { const c = L / 2; K.blk(B.frame, f, c - 1.0, 0, c + 1.0, 2.4, -0.1, 0.02); K.quad(B.glass, f, c - 0.92, 0.05, c - 0.03, 2.3, 0.03); K.quad(B.glass, f, c + 0.03, 0.05, c + 0.92, 2.3, 0.03); K.blk(B.trim, f, c - 2.2, 3.7, c + 2.2, 3.95, 0, 1.6); }
-    void s; K.quad(F.glass, f, 0, 0, L, VH);
+    K.quad(F.glass, f, 0, 0, L, VH);
   }
-  K.flatRoof(VR, VH - 0.6, { ph: 0.6, t: 0.25, roof: 'membrane' }); K.fillPoly(F.membrane, VR, VH, 0.5);
+  { const sf = K.face(VR[0], TF.toW(TF.xW0, 0), [-1, 0]); K.wall(B.brick, sf, 0, 0, sf.L, VH, [], SB[0], SB[1]); K.blk(B.trim, sf, 0, VH - 0.25, sf.L, VH, 0, 0.08); } // world: west stub north of the hall
+  const VRo = [VR[0], VR[1], VR[2], TF.toW(TF.HW, TF.zS), TF.toW(TF.HW, 0), TF.toW(TF.xW0, 0)]; // world: the parapet stops at the hall wall
+  K.flatRoof(VRo, VH - 0.6, { ph: 0.6, t: 0.25, roof: 'membrane' }); K.fillPoly(F.membrane, VR, VH, 0.5);
 
   // ---- site: concrete apron at the north roll-up door, sand volleyball courts (OSM way/1034030171, /172) ----
   { const f = res.ends.find((e) => e.k === 0).f, a = f.P(f.L / 2 - 4, 0), b = f.P(f.L / 2 + 4, 0), c = f.P(f.L / 2 + 4, 0, 8), d = f.P(f.L / 2 - 4, 0, 8);
@@ -140,13 +168,20 @@ export async function build() {
   }
 
   const ring = [res.off(0, 1, W / 2), res.off(1, 1, W / 2), res.off(1, -1, W / 2), res.off(0, -1, W / 2)];
-  const solids = [{ poly: ring, topY: (EAVE + RIDGE) / 2 }, { poly: VR, topY: VH }];
+  const solids = int.solids; // world: the hall shell, roof bands, vestibule walls and the interior's colliders (was ring + VR blocks)
+  // world: dark void over the hall door while the interior is not shown (the loader owns its visibility)
+  const VB = new Buf(new MeshBasicMaterial({ color: 0x050505 })), vf = vdoor.f, d0 = vdoor.sd;
+  VB.q(vf.P(d0 - 1.0, 0, -0.2), vf.P(d0 + 1.0, 0, -0.2), vf.P(d0 + 1.0, 2.4, -0.2), vf.P(d0 - 1.0, 2.4, -0.2));
+  const voidMesh = VB.mesh(); voidMesh.castShadow = false; K.extraNear.add(voidMesh);
   // trees between the east walk and the volleyball courts (ESRI ortho: three crowns), mixed summer species
   const trees = [[-831.6, -105.5, 'linden', 0.9], [-831.2, -113.5, 'maple', 1.0], [-831.8, -121.5, 'oak', 0.85]];
   const out = K.finish({ solids, centre: [-864, -136], trees, stats: {} });
   // aquatic: the tree impostor / shade chunks carry a 12 / 40 m bounding-box margin (env/trees.js), which stretched the
   // loader's bbox flatten east over the Aquatic Center's pool basin; the loader measures the real tree extent instead
   out.treeBounds = 'real';
+  Object.assign(out, { boxes: int.boxes, interiorBoxes: int.interiorBoxes, lights: int.lights, navOpen: int.navOpen, interior: int.interior, noGrass: int.noGrass }); // world
+  out.covers = [ring, VR];
+  out.update = () => { int.update(); voidMesh.visible = !int.isShown(); };
   out.replaces = ['way/283275002'];
   out.view = { x: -905, z: -188, yaw: Math.atan2(-(-864 + 905), -(-136 + 188)) }; // (-905,-200) sat in a blocked nav cell
   return out;

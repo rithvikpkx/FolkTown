@@ -981,7 +981,7 @@ file | URL / origin | author | licence | shows | bytes
 06-south-curtain-wall-detail.jpg | Google Street View still, 3rd St, 2026 (via reference/hifi-v2) | Google | needs-clearance | S storefront bays, sign letters, slatted light shelves at upper transoms | 151974
 ```
 
-### beering (39 files, 39 needs-clearance)
+### beering (40 files, 39 needs-clearance)
 
 ```text
 w01.jpg	https://bcrmco.com/wp-content/uploads/2024/07/DJI_0529-scaled.jpg	https://bcrmco.com/projects/beering-hall-purdue/	unknown (needs-clearance)	2560x1920
@@ -1021,8 +1021,9 @@ w39.jpg	https://bloximages.newyork1.vip.townnews.com/purdueexponent.org/content/
 w40.jpg	https://bloximages.newyork1.vip.townnews.com/purdueexponent.org/content/tncms/assets/v3/editorial/8/6a/86aa4050-1c2e-11e8-9722-7b33790bc520/5a9612e6d1341.image.jpg?resize=750%2C500	purdueexponent	unknown (needs-clearance)	750x500
 w41.jpg	https://bloximages.newyork1.vip.townnews.com/purdueexponent.org/content/tncms/assets/v3/editorial/2/25/2258c9c2-b8cb-11eb-b102-aba74fa50136/60a5509fe4e38.image.jpg	purdueexponent	unknown (needs-clearance)	1176x1762
 w42.jpg	https://localist-images.azureedge.net/photos/40217728193395/card@2x/46173948443d1a464d09536ff4cdde3b5fdb5a5d.jpg	https://events.purdue.edu/steven_c_beering_hall_of_lib_arts_ed	unknown (needs-clearance)	956x620
-interior/i01-basement-corridor.jpg	https://live.staticflickr.com/4046/4418533980_f9f08cee88_b.jpg	https://www.flickr.com/photos/stevenyphotography/4418533980/ (Steven Yang)	All rights reserved (needs-clearance)	interior reference, not shipped
-interior/i02-vision-room.jpg	https://live.staticflickr.com/5092/5584680129_450df5e08e_b.jpg	https://www.flickr.com/photos/25238129@N05/5584680129/ (mat231)	All rights reserved (needs-clearance)	interior reference, not shipped
+# interior (layout inferred from these two plus the 2023-25 renovation scope)
+interior/i01-basement-corridor.jpg	https://live.staticflickr.com/4046/4418533980_f9f08cee88_b.jpg	https://www.flickr.com/photos/stevenyphotography/4418533980/ (Steven Yang)	All rights reserved (needs-clearance)	basement corridor: cream painted CMU, teal accent wall, wood doors in red frames, two-tone VCT, 2x2 acoustic ceiling
+interior/i02-vision-room.jpg	https://live.staticflickr.com/5092/5584680129_450df5e08e_b.jpg	https://www.flickr.com/photos/25238129@N05/5584680129/ (mat231, "Vision Room, Beering Hall")	All rights reserved (needs-clearance)	top-floor curved window wall, round table, recessed downlights
 ```
 
 ### bhee (2 files, 2 needs-clearance)

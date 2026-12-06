@@ -113,7 +113,7 @@
 //  walks under a solid based 1.9 m or more above the feet (lintels, upper slabs) and over one topped within 0.45 m (steps,
 //  slabs), whose top makeWalkFloor then uses as the floor; the shooter's capsule physics already worked this way.
 import { Box3, BufferAttribute, BufferGeometry, DynamicDrawUsage, ExtrudeGeometry, Frustum, Group, Matrix4, Mesh, MeshStandardMaterial, Shape, Sphere, Vector2, Vector3 } from 'three';
-import { createLightPool, describeOnly } from './lights.js';
+import { createLightPool, describeOnly, RANGE } from './lights.js';
 import { compileForWorld, compileShadowDepth, shadowCams } from './prewarm.js';
 import { fixModule } from './collision-fixes.js';
 import { dropAhead } from './ahead.js';
@@ -682,6 +682,9 @@ export function installHotspots(G, root, hot, { physics = true, hide = HIDE, onL
   const bake = param('bake') === '1';
   const driver = G.scene && !bake && param('pumps') !== '0' ? createPumpDriver(G.scene) : null;
   const farOn = !!G.renderer && !bake && param('farpack') !== '0';
+  // frame-rate (?frlights=0 off): the tick skips the light pool's distance test for a module whose described lights are all
+  // beyond its range (lightR below); same pool, same lights, same order
+  const frLights = !bake && param('frlights') !== '0', _lw = new Vector3();
   const fp = hot.farPack = { modules: 0, meshesIn: 0, meshesOut: 0, pumps: 0, reverted: [], blocks: 0 };
   const packOne = (l) => {
     const pumps = findPumps(l.group);
@@ -725,6 +728,14 @@ export function installHotspots(G, root, hot, { physics = true, hide = HIDE, onL
     const hd0 = l.lod && l.lod.hide;
     l.hide = hd0 > 0 ? hd0 : hide;
     packOne(l);
+    // lightR: the farthest of the module's described lights from its centre, horizontally. A module without update() never
+    // moves its lights after this (postProcess placed and lifted them), so when the camera is more than lightR + RANGE from
+    // the centre, horizontally, every one of them is beyond RANGE and the pool would pass over it (triangle inequality)
+    if (frLights && !l.update && l.lights?.length) {
+      let r = 0;
+      for (const lt of l.lights) { lt.getWorldPosition(_lw); r = Math.max(r, Math.hypot(_lw.x - l.centre.x, _lw.z - l.centre.z)); }
+      l.lightR = r; // (NaN for a light at NaN: never skipped)
+    }
     if (physics && G.physics) {
       const P = l.phys || l; // with the collision audit's corrections
       for (const s of P.solids) {
@@ -898,14 +909,14 @@ export function installHotspots(G, root, hot, { physics = true, hide = HIDE, onL
       else { cam.updateMatrixWorld(); pm.multiplyMatrices(cam.projectionMatrix, cam.matrixWorldInverse); fr.setFromProjectionMatrix(pm); p = cam.getWorldPosition(cv); }
       lit.length = 0;
       for (const l of hot.list) {
-        const d = Math.hypot(p.x - l.centre.x, p.z - l.centre.z) - l.radius;
+        const h = Math.hypot(p.x - l.centre.x, p.z - l.centre.z), d = h - l.radius;
         const hb = (l.base || 0), ht = Math.max(1, l.top - hb);
         sph.center.set(l.centre.x, hb + ht / 2, l.centre.z); sph.radius = Math.hypot(l.radius, ht / 2) + 60;
         const inView = fr.intersectsSphere(sph);
         const hd = l.hide || hide;
         l.group.visible = !l.warming && inView && d < hd;
         if (l.proxy) { const pv = inView && d >= hd; if (pv !== l.proxy.visible) { l.proxy.visible = pv; if (l.proxy.block) l.proxy.block.dirty = true; } }
-        if (l.group.visible && l.lights && l.lights.length) lit.push(l.lights);
+        if (l.group.visible && l.lights && l.lights.length && !(l.lightR !== undefined && h - l.lightR >= RANGE + 0.01)) lit.push(l.lights);
       }
       for (const b of blocks.values()) if (b.dirty) refreshBlock(b);
       tickInteriors(p, fr);

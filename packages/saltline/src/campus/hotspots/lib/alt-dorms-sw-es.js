@@ -284,7 +284,8 @@ export function buildTwin(K, cfg) {
   // dining vestibule (Earhart): glass box with door pairs under a deep cast-stone canopy carrying the bronze sign
   const vest = (v) => {
     const ring = v.ring, n = ring.length;
-    fillPoly(B.ifloor, ring, 0.03, 0.5); fillPoly(B.ceil, ring, 3.12, 0.3);
+    // interior: with v.open (Earhart's real vestibule) the ceiling sits 15 mm under the canopy soffit, which is also at 3.12 (z-fight)
+    fillPoly(B.ifloor, ring, 0.03, 0.5); fillPoly(B.ceil, ring, v.open ? 3.105 : 3.12, 0.3);
     for (let i = 0; i < n; i++) {
       const f = makeFace(ring[i], ring[(i + 1) % n], ring);
       if (sameEdge(f, v.back[0], v.back[1])) continue;

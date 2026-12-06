@@ -345,6 +345,16 @@ The kit car (`car()` in `lib/alt-dorms-north-kit.js`) is a detailed procedural s
   - The interior adds 2 programs, both `interior_light_pool` (the kit's shared floor-pool material). They compile asynchronously while the interior is hidden, before its first draw.
 - **Colliders:** checked with the capsule sim (`moveCapsule`), not `?walk=1`. The route through both vestibule door pairs, the room, and out the other pair passes. Walking into each servery counter, the deli arc, the booths along the glass and the vestibule glass stops at the face. No stale plugs at the opened doors.
 - **Shots:** `docs/alt/shots/dorms-north/int-earhart-*.jpg`.
+- **Polish (6 Dec, edits marked `polish:`, one kit edit marked `interior:`):**
+  - Vestibule soffit z-fight: the kit vestibule ceiling sat at 3.12, the same height as the canopy soffit. With `cfg.vest.open` (Earhart only, the one module with a `vest`) it now sits at 3.105, so Shreve and the other twins are unchanged. The vestibule light disc moved down with it.
+  - Floor: the vinyl colours are a step lighter, and roughness went from 0.35 to 0.5. At 0.35 the floor mirrored the dark plenum at grazing angles and read black looking north.
+  - Booths: the seat is a bevelled cushion (`rbox`, the chamfered box from windsor-interior.js). The back is a bevelled cushion with a dark tufted seam and a rounded roll under the maple cap, which is raised 30 mm. The booth collider is unchanged.
+  - Tables: there are now two long tables (row 176.8 mid room with 8 chairs a side, and row 182.6 by the front seating with 6 a side, on two pedestals), replacing five grid cells. About three in ten of the remaining cells are 2-tops on either axis, and the rest are 4-tops. Every table is nudged off the grid by up to ±0.11 m. Every chair is pulled out and turned a little, and about one in four is pulled well out (0.15 to 0.3 m, up to ±0.45 rad). The jitter comes from its own seeded stream, so the colours and the food are unchanged. The aisles the capsule route uses stay clear.
+  - **The table colliders changed, so the Earhart module needs a re-bake.**
+  - Build: the module now uses the kit's `runPlan` (IN.sync and `?itrace=1`). No step is over 2.6 ms. Budgets: 22 draws and 30.7k tris.
+  - Perf, uncapped approach, 2 runs per arm, on vs `&interiors=0`: the build frame was 35.4 and 33.5 ms, with 6.3 to 6.8 ms sync. Frames over 50 ms: 9 and 9 on, 8 and 8 off, all in the load phase, away from the build. The only programs added are the two shared `interior_light_pool` ones, as before.
+  - Capsule route: every pass leg is ok, and every walk-into leg stops at the face.
+  - Shots: refreshed `int-earhart-{vest,room}.jpg`, plus a new `int-earhart-booths.jpg`.
 
 ### Owen Hall (`owen`): context fixes
 The coordinator flagged three objects from a camera at (-520, g+6, -560). That camera is inside the east wing (GIS x -531.6..-519.5), so two of the three are the building seen from within:

@@ -16,6 +16,7 @@
 //     on arcs, podium), black stage house; stairs from the orchestra at both ends of the apron.
 // References: reference/alt/elliott/interior/elliott-concert-interior.jpg (house, balcony, ceiling), the team notes
 // docs/alt/academic-core/elliott.md (interior section). Colliders come from a dry pass of the same plan (elliott.js).
+import { AdditiveBlending, DoubleSide, MeshBasicMaterial } from 'three';
 import { std, fillPoly } from './common.js';
 import { T, cv, ctex, hasDOM } from './g3-southwest-kit.js';
 
@@ -57,6 +58,15 @@ function exitTexture() {
   return ctex(c);
 }
 
+function beamTexture() { // stage-light beam: bright at the lamp (canvas top = v 1), fading to nothing, soft edges
+  const c = cv(32, 128), g = c.getContext('2d');
+  const v = g.createLinearGradient(0, 0, 0, 128); v.addColorStop(0, '#ffffff'); v.addColorStop(0.25, '#9a9a9a'); v.addColorStop(1, '#000000');
+  g.fillStyle = v; g.fillRect(0, 0, 32, 128);
+  const h = g.createLinearGradient(0, 0, 32, 0); h.addColorStop(0, 'rgba(0,0,0,1)'); h.addColorStop(0.3, 'rgba(0,0,0,0)'); h.addColorStop(0.7, 'rgba(0,0,0,0)'); h.addColorStop(1, 'rgba(0,0,0,1)');
+  g.fillStyle = h; g.fillRect(0, 0, 32, 128);
+  return ctex(c);
+}
+
 /** interior materials (lazy pass only: textures load on first approach) */
 export function elliottInteriorMats() {
   const m = (color, roughness = 0.85, o = {}) => { const s = std({ color, roughness, ...o }); s.userData.interior = true; s.userData.lampLit = true; return s; };
@@ -65,17 +75,21 @@ export function elliottInteriorMats() {
   const exitT = hasDOM ? exitTexture() : null;
   const exit = m(exitT ? 0xffffff : 0x3a0806, 0.6, exitT ? { emissive: 0xffffff, emissiveIntensity: 1.4, emissiveMap: exitT } : { emissive: 0xff2010, emissiveIntensity: 0.6 });
   if (exitT) { exit.map = exitT; exitT.repeat.set(1 / 0.6, 1 / 0.25); }
+  const beamT = hasDOM ? beamTexture() : null;
+  const beam = new MeshBasicMaterial({ color: 0x2c4cff, map: beamT, transparent: true, opacity: 0.55, blending: AdditiveBlending, depthWrite: false, side: DoubleSide, fog: false });
+  // (not flagged userData.interior: hifi/index.js would give it the interior env probe, and on a MeshBasicMaterial the
+  // envMap multiplies the colour to black)
   return {
     terrazzo: mapped(m(0xf4eee2, 0.4), T('hifi/elliott/terrazzo.jpg'), 0.25),
     planks: mapped(m(0xb8a690, 0.6), T('hifi/elliott/stage-planks.jpg'), 0.35),
     velour: mapped(m(0xd8d0d0, 0.95), T('hifi/elliott/velour.jpg'), 0.5),
     plaster: m(0xeadfc8, 0.92), dome: m(0xe0d0ae, 0.9), panel: m(0x1e1918, 0.9), wood: m(0x5a3a26, 0.55),
     flute: mapped(m(hasDOM ? 0xffffff : 0xe2d6bc, 0.85), hasDOM ? fluteTexture() : null, 1.25, 0.5),
-    black: m(0x0d0d0e, 0.95), prosc: m(0x2a221e, 0.85), brass: m(0xb88f4c, 0.35, { metalness: 0.7 }), gilt: m(0xcfa95e, 0.45, { metalness: 0.45 }),
+    black: m(0x0d0d0e, 0.95), prosc: m(0x17181e, 0.85), brass: m(0xb88f4c, 0.35, { metalness: 0.7 }), gilt: m(0xcfa95e, 0.45, { metalness: 0.45 }),
     // polish (6 Dec): the house reads dark like the ref (concert photo): near-black walls/ceiling/beams, two seat tones on
     // alternate rows, dark seat-back shells, cool blue house cove + ceiling lenses, amber aisle step lights (the warm cove)
-    carpet: m(0x3c1c1b, 0.97), seat: m(0x7c2228, 0.9), seatB: m(0x56161b, 0.9), frame: m(0x1c1a1a, 0.7), riser: m(0x261a19, 0.9), ceil: m(0x141316, 0.92), beam: m(0x24201e, 0.88),
-    light: emi(0xffe2b8, 2.2), cove: emi(0xffc47a, 1.6), coveH: emi(0x6a8cff, 0.9), blueLT: emi(0x6f9bff, 2.6), oculus: emi(0xffdcaa, 1.5), exit,
+    carpet: m(0x3c1c1b, 0.97), seat: m(0x7c2228, 0.9), seatB: m(0x56161b, 0.9), shell: m(0x1e0b0d, 0.8), frame: m(0x1c1a1a, 0.7), riser: m(0x261a19, 0.9), ceil: m(0x141316, 0.92), beam: m(0x24201e, 0.88),
+    light: emi(0xffe2b8, 2.2), cove: emi(0xffc47a, 1.6), coveH: emi(0x6a8cff, 0.9), blueLT: emi(0x6f9bff, 2.6), oculus: emi(0xffdcaa, 1.5), exit, beamB: beam,
     inlay: m(0xc09450, 0.35, { metalness: 0.7, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 }),
   };
 }
@@ -244,7 +258,7 @@ export function elliottPlan(K, dry = false) {
    * second tone, and an amber step light at both ends of every run (the aisle edges).
    */
   const rowDefs = (A, o) => {
-    const span = A.x1 - A.x0, aw = o.aisle, pitch = o.pitch, hw = (pitch - 0.06) / 2, SB = B('seatB'), RS = B('riser'), SL = B('cove');
+    const span = A.x1 - A.x0, aw = o.aisle, pitch = o.pitch, hw = (pitch - 0.06) / 2, SB = B('seatB'), SH = B('shell'), SL = B('cove');
     const ais = o.aisles.map((c) => [c - aw / 2, c + aw / 2]).sort((a, b) => a[0] - b[0]);
     const runs = []; let at = 0;
     for (const [a0, a1] of ais) { if (a0 - at > pitch) runs.push([at, a0]); at = Math.max(at, a1); }
@@ -253,9 +267,13 @@ export function elliottPlan(K, dry = false) {
       const top = o.y0 + i * o.rise, zs = A.z0 + i * o.tread + o.tread * 0.55;
       for (const [s0, s1] of runs) {
         const n = Math.floor((s1 - s0) / pitch), xa = A.x0 + s0 + (s1 - s0 - n * pitch) / 2, xb = xa + n * pitch;
-        Vq(RS, [xa, zs + 0.29], [xb, zs + 0.29], top + 0.46, top + 1.11, [0, 1]);
-        Hq(RS, [xa, zs + 0.29], [xb, zs + 0.29], [xb, zs + 0.2], [xa, zs + 0.2], top + 1.11, 1);
-        if (i % 2) for (let k = 0; k < n; k++) { const x = xa + (k + 0.5) * pitch; Hq(SB, [x - hw, zs - 0.25], [x + hw, zs - 0.25], [x + hw, zs + 0.21], [x - hw, zs + 0.21], top + 0.484, 1); }
+        Vq(B('frame'), [xa, zs + 0.283], [xb, zs + 0.283], top + 0.46, top + 1.1, [0, 1]); // dark gaps between the shells
+        for (let k = 0; k < n; k++) {
+          const x = xa + (k + 0.5) * pitch, sw = hw - 0.02;
+          Vq(SH, [x - sw, zs + 0.29], [x + sw, zs + 0.29], top + 0.46, top + 1.1, [0, 1]);
+          Hq(SH, [x - sw, zs + 0.29], [x + sw, zs + 0.29], [x + sw, zs + 0.2], [x - sw, zs + 0.2], top + 1.1, 1);
+          if (i % 2) Hq(SB, [x - hw, zs - 0.25], [x + hw, zs - 0.25], [x + hw, zs + 0.21], [x - hw, zs + 0.21], top + 0.484, 1);
+        }
         for (const x of [xa - 0.04, xb + 0.04]) K.box(SL, x, top + 0.14, zs + 0.05, 0.03, 0.05, 0.12);
       }
     }
@@ -361,6 +379,20 @@ export function elliottPlan(K, dry = false) {
     K.lightPool(cxB, 13.4, 5, { y: SY + 0.014, color: 0x4a6cff, intensity: 0.3, sx: 2.6, sz: 0.45 });
     K.lightPool(cxB, 17.5, 7, { y: H0 + 0.012, color: 0x3a5cff, intensity: 0.22, sx: 3.2, sz: 0.5 });
     K.lightPool(cxB, 8.5, 4, { y: SY + 0.014, color: 0xff6ab0, intensity: 0.18, sx: 2.0, sz: 0.9 });
+    // stage-light beams (the ref's blue moving heads): additive tapered crossed quads from the proscenium truss line
+    // into the house air and down onto the stage; no fog needed
+    const BM = B('beamB');
+    const ray = (t, e, w0, w1) => {
+      const d = sub(e, t), L = Math.hypot(...d), u = d.map((q) => q / L);
+      for (const sd of [[0, 1, 0], [1, 0, 0]]) {
+        let s = crs(u, sd); const sl = Math.hypot(...s) || 1; s = s.map((q) => q / sl);
+        const a = [t[0] - s[0] * w0, t[1] - s[1] * w0, t[2] - s[2] * w0], b = [t[0] + s[0] * w0, t[1] + s[1] * w0, t[2] + s[2] * w0];
+        const c = [e[0] + s[0] * w1, e[1] + s[1] * w1, e[2] + s[2] * w1], dd = [e[0] - s[0] * w1, e[1] - s[1] * w1, e[2] - s[2] * w1];
+        BM.q(a, b, c, dd, 1, 1, [[0, 1], [1, 1], [1, 0], [0, 0]]);
+      }
+    };
+    for (const [tx, ex, ez] of [[17, 8, 26], [21, 18, 30], [25, 27, 24], [33.2, 31, 24], [37.2, 40, 30], [41.2, 50, 26]]) ray([tx, 13.2, 12.6], [ex, H0 + 1.5, ez], 0.15, 1.6);
+    for (const [tx, ex] of [[20, 24], [38.2, 34]]) ray([tx, 11.8, 4], [ex, SY + 0.3, 9], 0.12, 1.2);
   }
 
   // ======================= lights (8: warm foyer, dim cool house, blue proscenium wash, warm-pink stage) + nav ==========
@@ -370,10 +402,10 @@ export function elliottPlan(K, dry = false) {
     K.light(14, 4.6, 70, { intensity: 12, distance: 16, color: W });
     K.light(44.2, 4.6, 70, { intensity: 12, distance: 16, color: W });
     K.light(DC[0], 4.9, 59.4, { intensity: 12, distance: 18, color: W });
-    K.light(15, 13.5, 34, { intensity: 13, distance: 34, color: 0xc8d0ff });
-    K.light(43.2, 13.5, 34, { intensity: 13, distance: 34, color: 0xc8d0ff });
+    K.light(15, 13.5, 34, { intensity: 8, distance: 32, color: 0xb8c4ff });
+    K.light(43.2, 13.5, 34, { intensity: 8, distance: 32, color: 0xb8c4ff });
     K.light(DC[0], 11, 6, { intensity: 34, distance: 30, color: 0xffc0b8 });
-    K.light(DC[0], 9.5, 21, { intensity: 40, distance: 26, color: 0x5a7cff }); // blue wash on the proscenium face
+    K.light(DC[0], 9.5, 21, { intensity: 90, distance: 26, color: 0x2f50ff }); // blue wash on the proscenium face
     K.navDisc(DC[0], 72, 6); K.navDisc(DC[0], 59.4, 3);
     const nw = (ax, az, bx2, bz, w) => { const a = K.toW(ax, az), b = K.toW(bx2, bz); K.navOpen.push([a[0], a[1], b[0], b[1], w]); };
     for (const c of EI.AISLES) nw(EI.SEAT_X0 + c, EI.SEAT_Z0, EI.SEAT_X0 + c, EI.SEAT_Z1 + 1, 1.4);

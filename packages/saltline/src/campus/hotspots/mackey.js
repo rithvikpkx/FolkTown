@@ -856,7 +856,7 @@ export async function build(G = {}, zone = {}) {
       steel: std({ color: 0x6c727a, roughness: 0.42, metalness: 0.7 }),
       orange: std({ color: 0xe64d14, roughness: 0.35, metalness: 0.4 }),
       courtMaple: std({ map: courtMap, roughness: 0.24, metalness: 0.05 }),
-      jumbotron: new MeshStandardMaterial({ map: jumbotronTex(), emissive: 0xffffff, emissiveMap: jumbotronTex(), emissiveIntensity: 0.95, roughness: 0.3, side: DoubleSide }),
+      jumbotron: ((t) => new MeshStandardMaterial({ map: t, emissive: 0xffffff, emissiveMap: t, emissiveIntensity: 0.95, roughness: 0.3, side: DoubleSide }))(jumbotronTex()), // world: one canvas for map + emissive
       jumboCrown: new MeshStandardMaterial({ map: jumbotronCrownTex(), emissive: 0x5a4c32, emissiveIntensity: 0.5, roughness: 0.45, side: DoubleSide }),
       concession: new MeshStandardMaterial({ map: concourseSignTex('BOILERMAKER CONCESSIONS'), emissive: 0x443a24, emissiveIntensity: 0.5, roughness: 0.5, side: DoubleSide }),
       vomSign: new MeshStandardMaterial({ map: concourseSignTex('KEADY COURT  •  VOMITORY'), emissive: 0x443a24, emissiveIntensity: 0.45, roughness: 0.5, side: DoubleSide }),
@@ -872,7 +872,7 @@ export async function build(G = {}, zone = {}) {
       bandBlack: std({ color: 0x17181b, roughness: 0.75 }),
       duct: std({ color: 0xb8bcc0, roughness: 0.4, metalness: 0.6 }),
       net: new MeshStandardMaterial({ map: netTex(), transparent: true, alphaTest: 0.3, side: DoubleSide, roughness: 0.9 }),
-      holloBoard: new MeshStandardMaterial({ map: hollowayBoardTex(), emissive: 0xffffff, emissiveMap: hollowayBoardTex(), emissiveIntensity: 0.9, roughness: 0.3, side: DoubleSide }),
+      holloBoard: ((t) => new MeshStandardMaterial({ map: t, emissive: 0xffffff, emissiveMap: t, emissiveIntensity: 0.9, roughness: 0.3, side: DoubleSide }))(hollowayBoardTex()), // world: one canvas for map + emissive
       holloSign: new MeshStandardMaterial({ map: concourseSignTex('HOLLOWAY GYMNASIUM'), emissive: 0x443a24, emissiveIntensity: 0.5, roughness: 0.5, side: DoubleSide }),
       hb1: std({ map: bannerTex('NCAA', '2022'), roughness: 0.75 }),
       hb2: std({ map: bannerTex('NCAA', '2023'), roughness: 0.75 }),

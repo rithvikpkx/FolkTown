@@ -475,7 +475,7 @@ acme.sh --issue --dns dns_duckdns -d folktown-dev.duckdns.org --server letsencry
 node tools/net/deploy-danbot.mjs --env-file <.env.deploy.dev>
 ```
 
-Until then a test server can hold `dev` (see the next section), claimed by hand, since `up` gives `dev` no test server of its own: `git push origin origin/dev:refs/test-servers/t4/folktown-git-dev-rithvikpkx-7614s-projects.vercel.app`. The `dev` preview then plays on `t4`. Give it back with `pnpm test-server down --slot t4`.
+Until then a test server can hold `dev` (see the next section), claimed by hand, since `up` gives `dev` no test server of its own: `git push origin origin/dev:refs/test-servers/t4/folktown-git-dev-rithvikpkx-7614s-projects.vercel.app`. The `dev` preview then plays on `t4`. `dev` has held `t4` this way since 5 December. Give it back with `pnpm test-server down --slot t4`.
 
 ### Test servers
 

@@ -108,7 +108,7 @@ function mats() {
 // ---------------------------------------------------------------------------------------------------------------------------------
 // helpers (same family as beering.js)
 const op = (uc, w, v0, v1, o = {}) => ({
-  u0: uc - w / 2, u1: uc + w / 2, v0, v1, depth: o.d ?? 0.22, glass: o.glass ?? 'glass', frame: o.frame ?? 'frame', fw: o.fw ?? 0.06,
+  u0: uc - w / 2, u1: uc + w / 2, v0, v1, depth: o.d ?? 0.22, glass: o.glass === null ? null : (o.glass ?? 'glass'), frame: o.frame ?? 'frame', fw: o.fw ?? 0.06,
   mull: o.mull, tran: o.tran, recessMat: o.rm ?? 'stone', noSillFace: o.noSill,
   sill: o.sill === false ? undefined : (o.sill ?? { mat: 'stone', h: 0.14, out: 0.07, ext: 0.08 }), head: o.head,
 });

@@ -131,6 +131,101 @@ function carpetTexture() { // blue-grey commercial loop pile with a fleck
   return ctex(c);
 }
 
+function vctTexture() { // two-tone vinyl composition tile, 2 x 2 tiles of 0.3 m: cream and warm grey, mottled with a direction
+  const c = cv(256, 256), g = c.getContext('2d'), r = rng(53);
+  for (let j = 0; j < 2; j++) for (let i = 0; i < 2; i++) {
+    const dk = (i + j) % 2 === 1, x = i * 128, y = j * 128;
+    g.fillStyle = dk ? '#a89a86' : '#ddd5c4'; g.fillRect(x, y, 128, 128);
+    for (let k = 0; k < 260; k++) { // VCT chip mottle, stretched along the tile
+      const v = r(); g.fillStyle = dk ? (v < 0.5 ? 'rgba(120,106,88,0.45)' : 'rgba(196,184,164,0.4)') : (v < 0.5 ? 'rgba(186,176,158,0.45)' : 'rgba(246,240,228,0.5)');
+      g.fillRect(x + r() * 128, y + r() * 128, 3 + r() * 9, 1 + r() * 2);
+    }
+    g.fillStyle = 'rgba(60,50,40,0.28)'; g.fillRect(x, y, 128, 1); g.fillRect(x, y, 1, 128); // joints
+  }
+  return ctex(c);
+}
+function aoTexture() { // contact shadow ramp: dark at v = 0 (the bottom row with flipY), clear at v = 1
+  const c = cv(4, 64), g = c.getContext('2d'), gr = g.createLinearGradient(0, 64, 0, 0);
+  gr.addColorStop(0, 'rgba(20,16,12,0.42)'); gr.addColorStop(0.35, 'rgba(20,16,12,0.16)'); gr.addColorStop(1, 'rgba(20,16,12,0)');
+  g.fillStyle = gr; g.fillRect(0, 0, 4, 64);
+  const t = ctex(c); t.wrapS = t.wrapT = 1001; // ClampToEdgeWrapping
+  return t;
+}
+// one 512 x 512 atlas for the small printed things (one draw): room plaques, flyers, book spines, photographs, plaques
+export const ATLAS = {
+  room: (i) => [i * 64, 0, 64, 64], // 8 room-number plaques
+  flyer: (i) => [(i % 4) * 128, 64 + Math.floor(i / 4) * 160, 128, 160], // 8 flyers
+  books: [0, 384, 512, 64],
+  photo: (i) => [i * 128, 448, 128, 64], // 2 sepia photographs
+  plaque: (i) => [256 + i * 128, 448, 128, 64], // 2 small bronze plaques
+};
+export const SC_ROOMS = ['G010', 'G013', 'G060', 'G064', 'G067', 'G070', 'G002', 'G004'];
+function atlasTexture() {
+  const c = cv(512, 512), g = c.getContext('2d'), r = rng(61);
+  g.fillStyle = '#d8d0c0'; g.fillRect(0, 0, 512, 512);
+  g.textAlign = 'center'; g.textBaseline = 'middle';
+  // room plaques: dark-brown ADA sign, cream number, braille dots
+  SC_ROOMS.forEach((t, i) => {
+    const [x, y] = ATLAS.room(i);
+    g.fillStyle = '#2e2620'; g.fillRect(x + 2, y + 2, 60, 60);
+    g.strokeStyle = '#8a7a64'; g.lineWidth = 2; g.strokeRect(x + 5, y + 5, 54, 54);
+    g.fillStyle = '#efe6d2'; g.font = 'bold 19px Arial, Helvetica, sans-serif'; g.fillText(t, x + 32, y + 26);
+    g.fillStyle = 'rgba(239,230,210,0.75)'; for (let k = 0; k < 6; k++) g.fillRect(x + 16 + k * 6 + (k > 2 ? 4 : 0), y + 46 + (k % 2) * 4, 2, 2);
+  });
+  // flyers
+  const fl = [
+    ['#f4e04d', '#1c1c1c', 'STUDY', 'ABROAD', 'Info session Thu 5pm'], ['#ffffff', '#8e6f3e', 'CLA', 'CAREER FAIR', 'PMU Ballroom 10-3'],
+    ['#cfe3f0', '#1d3c5a', 'WRITING', 'LAB', 'HEAV 226 drop-in'], ['#f2c9c2', '#7a1f1f', 'POETRY', 'READING', 'Fri 7pm SC 239'],
+    ['#1c1c1c', '#cfb991', 'PURDUE', 'THEATRE', 'Auditions open'], ['#d8eccb', '#2f5a2a', 'ENGLISH', 'CLUB', 'Weds 6pm G060'],
+    ['#f6f3ea', '#3a3a3a', 'TUTORS', 'WANTED', 'Tear a tab'], ['#f3b36a', '#3a2412', 'FILM', 'NIGHT', 'Sat 8pm free'],
+  ];
+  fl.forEach(([bg, fg, a, b, s], i) => {
+    const [x, y] = ATLAS.flyer(i);
+    g.fillStyle = bg; g.fillRect(x + 4, y + 4, 120, 152);
+    g.fillStyle = fg; g.font = 'bold 22px Arial, Helvetica, sans-serif'; g.fillText(a, x + 64, y + 30); g.fillText(b, x + 64, y + 56);
+    g.fillRect(x + 18, y + 72, 92, 3);
+    g.globalAlpha = 0.55; for (let k = 0; k < 4; k++) g.fillRect(x + 20, y + 86 + k * 9, 60 + r() * 28, 3); g.globalAlpha = 1;
+    g.font = '12px Arial, Helvetica, sans-serif'; g.fillText(s, x + 64, y + 134);
+    if (i === 6) { g.strokeStyle = 'rgba(60,60,60,0.5)'; g.lineWidth = 1; for (let k = 1; k < 8; k++) { g.beginPath(); g.moveTo(x + 4 + k * 15, y + 140); g.lineTo(x + 4 + k * 15, y + 156); g.stroke(); } }
+    g.fillStyle = '#b8261e'; g.fillRect(x + 61, y + 7, 6, 6); // push pin
+  });
+  // book spines
+  { const [x0, y0] = ATLAS.books; let x = x0;
+    g.fillStyle = '#241c16'; g.fillRect(x0, y0, 512, 64);
+    const pal = ['#5a1e1a', '#1f3a5a', '#2f4a2a', '#6a5232', '#3a2a40', '#7a6a4a', '#1c1c1c', '#8a3a22', '#40505a'];
+    while (x < 512) {
+      const w = 9 + Math.floor(r() * 14), h = 44 + Math.floor(r() * 20); g.fillStyle = pal[Math.floor(r() * pal.length)]; g.fillRect(x, y0 + 64 - h, w - 1, h);
+      g.fillStyle = 'rgba(214,190,120,0.8)'; g.fillRect(x + 2, y0 + 64 - h + 6, w - 5, 2); g.fillRect(x + 2, y0 + 60, w - 5, 1);
+      g.fillStyle = 'rgba(0,0,0,0.25)'; g.fillRect(x + w - 2, y0 + 64 - h, 1, h);
+      x += w;
+    }
+  }
+  // sepia photographs: the 1917 Biology Building (a pedimented brick front) and a class portrait
+  { const [x, y] = ATLAS.photo(0);
+    g.fillStyle = '#e6d8b8'; g.fillRect(x, y, 128, 64); g.fillStyle = '#cbb68e'; g.fillRect(x + 4, y + 4, 120, 56);
+    g.fillStyle = '#d9c8a2'; g.fillRect(x + 4, y + 4, 120, 26); // sky
+    g.fillStyle = '#6e5636'; g.fillRect(x + 16, y + 26, 96, 28); // facade
+    g.beginPath(); g.moveTo(x + 46, y + 26); g.lineTo(x + 64, y + 16); g.lineTo(x + 82, y + 26); g.closePath(); g.fill(); // pediment
+    g.fillStyle = '#d6c39a'; for (let k = 0; k < 4; k++) g.fillRect(x + 50 + k * 8, y + 27, 3, 24); // columns
+    g.fillStyle = '#3e2e1c'; for (let k = 0; k < 6; k++) { g.fillRect(x + 20 + k * 5, y + 31, 3, 6); g.fillRect(x + 87 + k * 4, y + 31, 2, 6); g.fillRect(x + 20 + k * 5, y + 42, 3, 6); g.fillRect(x + 87 + k * 4, y + 42, 2, 6); }
+    g.fillStyle = '#8a7650'; g.fillRect(x + 4, y + 54, 120, 6); }
+  { const [x, y] = ATLAS.photo(1);
+    g.fillStyle = '#e6d8b8'; g.fillRect(x, y, 128, 64); g.fillStyle = '#bfa982'; g.fillRect(x + 4, y + 4, 120, 56);
+    for (let row = 0; row < 3; row++) for (let k = 0; k < 9; k++) {
+      const cx = x + 14 + k * 12.5 + (row % 2) * 5, cy = y + 20 + row * 12;
+      g.fillStyle = '#3a2c1c'; g.fillRect(cx - 4, cy + 3, 8, 14 - row * 2); g.fillStyle = '#d4bc94'; g.beginPath(); g.arc(cx, cy, 3, 0, 7); g.fill();
+    } }
+  // small bronze plaques
+  ['BIOLOGY BUILDING', 'CLASS OF 1922'].forEach((t, i) => {
+    const [x, y] = ATLAS.plaque(i), gr = g.createLinearGradient(0, y, 0, y + 64);
+    gr.addColorStop(0, '#8d6c3c'); gr.addColorStop(1, '#4f3a1f'); g.fillStyle = gr; g.fillRect(x + 2, y + 2, 124, 60);
+    g.strokeStyle = '#c9a868'; g.lineWidth = 2; g.strokeRect(x + 6, y + 6, 116, 52);
+    g.fillStyle = '#e6cc92'; g.font = '600 13px "Times New Roman", Georgia, serif'; g.fillText(t, x + 64, y + 24);
+    g.font = '600 11px "Times New Roman", Georgia, serif'; g.fillText(i ? 'GIFT TO THE UNIVERSITY' : '1917  ·  PURDUE', x + 64, y + 42);
+  });
+  return ctex(c);
+}
+
 /** interior materials (lazy pass only: textures load on first approach) */
 export function scInteriorMats() {
   const m = (color, roughness = 0.85, o = {}) => { const s = std({ color, roughness, ...o }); s.userData.interior = true; s.userData.lampLit = true; return s; };
@@ -146,14 +241,16 @@ export function scInteriorMats() {
   return {
     terrazzo: mapped(m(0xf2ece0, 0.35), T('hifi/elliott/terrazzo.jpg'), 0.25),
     terrB: m(0x4a4038, 0.35, { polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 }),
-    vinyl: m(0xd9d3c6, 0.45),
-    wall: m(0xe9e3d6, 0.9), lceil: m(0xf5f1e7, 0.92), trim: m(0xddd5c5, 0.65),
+    vinyl: canvas(vctTexture, 0xd9d3c6, 0.4, 0, 1 / 0.6, 1 / 0.6),
+    atlas: canvas(atlasTexture, 0xd8d0c0, 0.7),
+    aoS: (() => { const s = m(0xffffff, 1, { transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -4, polygonOffsetUnits: -4 }); const t = hasDOM ? aoTexture() : null; if (t) s.map = t; else s.opacity = 0.2; return s; })(),
+    wall: m(0xe9e3d6, 0.9), lceil: m(0xf5f1e7, 0.92, { emissive: 0xfff0dc, emissiveIntensity: 0.1 }), lwall: m(0xe9e3d6, 0.9, { emissive: 0xfff0dc, emissiveIntensity: 0.07 }), trim: m(0xddd5c5, 0.65),
     wains: mapped(m(0x9a6a46, 0.55), oakT, 1 / 1.2), wood: mapped(m(0xd2a47c, 0.55), oakT, 1 / 1.2),
     slat: canvas(slatTexture, 0x9a6e46, 0.6, 0, 1 / 0.6, 1),
     carpet: canvas(carpetTexture, 0x4a5466, 0.97, 0, 1 / 1.2, 1 / 1.2),
     riser: m(0x353b47, 0.9), seat: m(0x34405a, 0.9), frame: m(0x232428, 0.6), desk: m(0xdccfb6, 0.45),
-    ceiling: m(0xf8f2e6, 0.95, { emissive: 0xffeed6, emissiveIntensity: 0.15 }), grid: m(0xebe5d9, 0.6),
-    light: emi(0xfff4e2, 2.0), shade: emi(0xffe2b4, 1.4),
+    ceiling: m(0xf8f2e6, 0.95, { emissive: 0xffeed6, emissiveIntensity: 0.1 }), grid: m(0xebe5d9, 0.6),
+    light: emi(0xfff4e2, 1.65), shade: emi(0xffe2b4, 1.4),
     steel: m(0xa8acb0, 0.4, { metalness: 0.6 }), dark: m(0x26272a, 0.6), panel: m(0x5a6472, 0.95), jar: m(0xbccb9c, 0.2, { metalness: 0.1 }),
     blinds: canvas(blindsTexture, 0xdcd6c8, 0.7, 0.85, 1 / 2.0, 1 / 2.4),
     board: canvas(boardTexture, 0x26352e, 0.9),
@@ -185,6 +282,25 @@ export function scPlan(K, dry = false) {
   const pan = (k, cx, cy, cz, w, h, n) => {
     const r = [n[2], 0, -n[0]], hw = w / 2, hh = h / 2, P = (a, b) => [cx + r[0] * a, cy + b, cz + r[2] * a];
     qn(k, P(-hw, -hh), P(hw, -hh), P(hw, hh), P(-hw, hh), n, [[0, 0], [1, 0], [1, 1], [0, 1]]);
+  };
+  // atlas panel: cell [x, y, w, h] in atlas pixels (512 x 512, flipY)
+  const cell = (k, cx, cy, cz, w, h, n, [x, y, cw, chh]) => {
+    const r = [n[2], 0, -n[0]], hw = w / 2, hh = h / 2, P = (a, b) => [cx + r[0] * a, cy + b, cz + r[2] * a];
+    const u0 = x / 512, u1 = (x + cw) / 512, v1 = 1 - y / 512, v0 = 1 - (y + chh) / 512;
+    qn(k, P(-hw, -hh), P(hw, -hh), P(hw, hh), P(-hw, hh), n, [[u0, v0], [u1, v0], [u1, v1], [u0, v1]]);
+  };
+  // contact darkening (aoS ramp, dark at the junction): along an axis-aligned wall face p0..p1 with n ([x, z]) into the room,
+  // a vertical strip from y up (dir 1) or down (dir -1) by h, `off` proud of the face, and with fw > 0 a floor / ceiling strip
+  // fw wide running out from the face at y
+  const ao = (p0, p1, n, y, dir, h, off = 0.012, fw = 0) => {
+    if (dry) return;
+    const A = [p0[0] + n[0] * off, y, p0[1] + n[1] * off], Bp = [p1[0] + n[0] * off, y, p1[1] + n[1] * off], up = (p, d) => [p[0], p[1] + d, p[2]];
+    if (h > 0) qn('aoS', A, Bp, up(Bp, dir * h), up(A, dir * h), [n[0], 0, n[1]], [[0, 0], [1, 0], [1, 1], [0, 1]]);
+    if (fw > 0) {
+      const yy = y + dir * 0.004, out = (p) => [p[0] + n[0] * fw, yy, p[2] + n[1] * fw];
+      const a2 = [A[0], yy, A[2]], b2 = [Bp[0], yy, Bp[2]];
+      qn('aoS', a2, b2, out(b2), out(a2), [0, dir, 0], [[0, 0], [1, 0], [1, 1], [0, 1]]);
+    }
   };
   // box against an axis-aligned wall face: p0..p1 along the face, n ([x, z]) into the room, from off to off + dep, y0..y1
   const onWall = (k, p0, p1, n, y0, y1, dep, off = 0) => {
@@ -271,19 +387,39 @@ export function scPlan(K, dry = false) {
   pan('lceil', -47.15, 3.9, HI.z0 + 0.045, 0.46, 0.46, [0, 0, 1]);
   bx('dark', -47.165, 3.9, HI.z0 + 0.046, -47.135, 4.08, HI.z0 + 0.052); bx('dark', -47.15, 3.885, HI.z0 + 0.046, -47.02, 3.915, HI.z0 + 0.052);
   K.ceilingGrid(HI, HC, { tile: 0.6, every: 2.4, lights: false, mat: 'ceiling', gridMat: 'grid', lightMat: 'light' });
-  for (const [x, z] of [[-50.5, 98], [-43.8, 98], [-47.15, 93.5], [-47.15, 105]]) K.light(x, 4.6, z, { intensity: 14, distance: 15, color: 0xfff1dc });
+  for (const [x, z] of [[-50.5, 98], [-43.8, 98], [-47.15, 93.5], [-47.15, 105]]) K.light(x, 3.7, z, { intensity: 12, distance: 15, color: 0xfff1dc });
   K.lightPool(-47.15, 104.6, 3.4, { intensity: 0.16, sx: 1.6 });
+  // contact darkening: front floor (z 100.4..), each tier, the back aisle; every wall under the ceiling
+  ao([HI.x0, HI.z1], [HI.x1, HI.z1], [0, -1], 0, 1, 0.4, 0.045, 0.35);
+  ao([HI.x0, 100.4], [HI.x0, HI.z1 - 0.04], [1, 0], 0, 1, 0.4, 0.012, 0.3);
+  ao([HI.x1, 104.4], [HI.x1, HI.z1 - 0.04], [-1, 0], 0, 1, 0.4, 0.012, 0.3); ao([HI.x1, 100.4], [HI.x1, 102.6], [-1, 0], 0, 1, 0.4, 0.012, 0.3);
+  for (let i = 1; i < 5; i++) { const za = ZR - (i + 1) * 1.1, zb = ZR - i * 1.1; ao([HI.x0, za], [HI.x0, zb], [1, 0], i * 0.3, 1, 0.4); ao([HI.x1, za], [HI.x1, zb], [-1, 0], i * 0.3, 1, 0.4); }
+  ao([HI.x0, HI.z0], [HI.x1, HI.z0], [0, 1], BACK, 1, 0.4, 0.012, 0.3);
+  ao([HI.x0, HI.z0], [HI.x0, ZB + 1.1], [1, 0], BACK, 1, 0.4, 0.012, 0.3); ao([HI.x1, HI.z0], [HI.x1, ZB + 1.1], [-1, 0], BACK, 1, 0.4, 0.012, 0.3);
+  ao([HI.x0, HI.z1], [HI.x1, HI.z1], [0, -1], HC, -1, 0.45, 0.045);
+  ao([HI.x0, HI.z0], [HI.x1, HI.z0], [0, 1], HC, -1, 0.45, 0.052);
+  ao([HI.x0, HI.z0], [HI.x0, HI.z1], [1, 0], HC, -1, 0.45); ao([HI.x1, HI.z0], [HI.x1, HI.z1], [-1, 0], HC, -1, 0.45);
 
   // =============================== lobby ===============================
   const L = SCI.LOBBY, LI = { x0: L.x0 + 0.08, z0: L.z0 + 0.08, x1: L.x1 - 0.08, z1: L.z1 - 0.08 }, LC = L.c, DH = SCI.DOOR_W / 2;
   floorBox(L.x0, L.z0, L.x1, L.z1 + 0.08);
   K.interior({ x0: L.x0, z0: L.z0, x1: L.x1, z1: L.z1 + 0.08 }, -0.2, LC + 0.2);
-  K.wallWithOpenings([L.x0, L.z1], [L.x1, L.z1], { y1: LC, thick: 0.16, doors: [{ u: PC - L.x0, width: SCI.DOOR_W, y1: SCI.DOOR_TOP }] });
-  K.wallWithOpenings([L.x0, L.z0], [L.x1, L.z0], { y1: LC, thick: 0.16 });
-  K.wallWithOpenings([L.x0, L.z1], [L.x0, L.z0], { y1: LC, thick: 0.16, doors: [{ u: L.z1 - 103.5, width: 2.8, y1: 2.8 }] });
-  K.wallWithOpenings([L.x1, L.z0], [L.x1, L.z1], { y1: LC, thick: 0.16, doors: [{ u: 103.5 - L.z0, width: 2.8, y1: 2.8 }] });
-  // entrance: aluminium glass double doors under the portal's arched transom (w16)
-  K.doubleGlassDoors([PC - 0.89, 108.15], [PC + 0.89, 108.15], { y0: 0, y1: SCI.TRANSOM, thick: 0.12, frameMat: 'steel' });
+  K.wallWithOpenings([L.x0, L.z1], [L.x1, L.z1], { y1: LC, thick: 0.16, mat: 'lwall', doors: [{ u: PC - L.x0, width: SCI.DOOR_W, y1: SCI.DOOR_TOP }] });
+  K.wallWithOpenings([L.x0, L.z0], [L.x1, L.z0], { y1: LC, thick: 0.16, mat: 'lwall' });
+  K.wallWithOpenings([L.x0, L.z1], [L.x0, L.z0], { y1: LC, thick: 0.16, mat: 'lwall', doors: [{ u: L.z1 - 103.5, width: 2.8, y1: 2.8 }] });
+  K.wallWithOpenings([L.x1, L.z0], [L.x1, L.z1], { y1: LC, thick: 0.16, mat: 'lwall', doors: [{ u: 103.5 - L.z0, width: 2.8, y1: 2.8 }] });
+  // entrance: aluminium-framed glass double doors under the portal's arched transom (w16), both leaves standing open 90 deg
+  // against the jambs (stiles, rails, a deep kick rail and a push bar each, so they read as doors; no collider, 1.74 m clear)
+  for (const sg of [-1, 1]) {
+    const xo = PC + sg * DH, xi = xo - sg * 0.06, x0 = Math.min(xo, xi), x1 = Math.max(xo, xi);
+    bx('steel', x0, 0, 108.09, x1, SCI.TRANSOM, 108.21); // jamb
+    const lx0 = xi - sg * 0.065, lx = [Math.min(xi, lx0), Math.max(xi, lx0)], zA = 107.24, zB = 108.08, top = SCI.TRANSOM - 0.05;
+    bx('steel', lx[0], 0.015, zB - 0.1, lx[1], top, zB); bx('steel', lx[0], 0.015, zA, lx[1], top, zA + 0.1); // stiles
+    bx('steel', lx[0], 0.015, zA + 0.1, lx[1], 0.27, zB - 0.1); bx('steel', lx[0], top - 0.1, zA + 0.1, lx[1], top, zB - 0.1); // rails
+    qn('glass', [xi - sg * 0.032, 0.27, zA + 0.1], [xi - sg * 0.032, 0.27, zB - 0.1], [xi - sg * 0.032, top - 0.1, zB - 0.1], [xi - sg * 0.032, top - 0.1, zA + 0.1], [-sg, 0, 0]);
+    const xp = lx0 - sg * 0.06; bx('steel', Math.min(lx0, xp), 1.0, zA + 0.16, Math.max(lx0, xp), 1.05, zB - 0.2); // push bar
+  }
+  bx('steel', PC - DH, SCI.TRANSOM - 0.08, 108.09, PC + DH, SCI.TRANSOM, 108.21); // head
   qn('glass', [PC - DH, SCI.TRANSOM, 108.16], [PC + DH, SCI.TRANSOM, 108.16], [PC + DH, SCI.DOOR_TOP, 108.16], [PC - DH, SCI.DOOR_TOP, 108.16], [0, 0, 1]);
   bx('steel', PC - DH, SCI.TRANSOM - 0.04, 108.12, PC + DH, SCI.TRANSOM + 0.04, 108.19);
   // terrazzo: field, dark border, inlay band
@@ -291,8 +427,11 @@ export function scPlan(K, dry = false) {
   const bw = 0.32;
   for (const [x0, z0, x1, z1] of [[LI.x0, LI.z0, LI.x1, LI.z0 + bw], [LI.x0, LI.z1 - bw, LI.x1, LI.z1], [LI.x0, LI.z0 + bw, LI.x0 + bw, LI.z1 - bw], [LI.x1 - bw, LI.z0 + bw, LI.x1, LI.z1 - bw]]) fl('terrB', x0, z0, x1, z1, 0.002);
   { const i0 = 1.3, w = 0.1, a = { x0: LI.x0 + i0, z0: LI.z0 + i0, x1: LI.x1 - i0, z1: LI.z1 - i0 };
-    for (const [x0, z0, x1, z1] of [[a.x0, a.z0, a.x1, a.z0 + w], [a.x0, a.z1 - w, a.x1, a.z1], [a.x0, a.z0 + w, a.x0 + w, a.z1 - w], [a.x1 - w, a.z0 + w, a.x1, a.z1 - w]]) fl('terrB', x0, z0, x1, z1, 0.002);
-    fl('terrB', PC - 0.6, 103.5 - 0.6, PC + 0.6, 103.5 + 0.6, 0.002); }
+    for (const [x0, z0, x1, z1] of [[a.x0, a.z0, a.x1, a.z0 + w], [a.x0, a.z1 - w, a.x1, a.z1], [a.x0, a.z0 + w, a.x0 + w, a.z1 - w], [a.x1 - w, a.z0 + w, a.x1, a.z1 - w]]) fl('terrB', x0, z0, x1, z1, 0.002); }
+  // walk-off mat inside the doors: dark loop pile in a recessed aluminium frame
+  { const m0 = PC - 1.0, m1 = PC + 1.0, z0 = 106.78, z1 = 107.93, e = 0.04;
+    fl('carpet', m0 + e, z0 + e, m1 - e, z1 - e, 0.006);
+    for (const [x0, za, x1, zb] of [[m0, z0, m1, z0 + e], [m0, z1 - e, m1, z1], [m0, z0 + e, m0 + e, z1 - e], [m1 - e, z0 + e, m1, z1 - e]]) fl('steel', x0, za, x1, zb, 0.008); }
   // wainscot + cap rail (skipping the openings), crown moulding
   const faces = [
     { a: [LI.x0, LI.z1], b: [LI.x1, LI.z1], n: [0, -1], cuts: [[PC - DH - 0.12, PC + DH + 0.12]] },
@@ -301,8 +440,11 @@ export function scPlan(K, dry = false) {
     { a: [LI.x1, LI.z0], b: [LI.x1, LI.z1], n: [-1, 0], cuts: [[102.0, 105.0]] },
   ];
   for (const f of faces) {
-    for (const [p0, p1] of runs(f.a, f.b, f.cuts)) { onWall('wains', p0, p1, f.n, 0, 1.1, 0.025); onWall('trim', p0, p1, f.n, 1.1, 1.16, 0.05); }
-    onWall('trim', f.a, f.b, f.n, 4.42, LC, 0.1); onWall('trim', f.a, f.b, f.n, 4.3, 4.42, 0.05);
+    for (const [p0, p1] of runs(f.a, f.b, f.cuts)) { onWall('wains', p0, p1, f.n, 0, 1.1, 0.025); onWall('trim', p0, p1, f.n, 1.1, 1.16, 0.05); ao(p0, p1, f.n, 0, 1, 0.32, 0.03, 0.32); }
+    // stepped cornice: bed bead, two fascias, the crown projecting 0.15
+    onWall('trim', f.a, f.b, f.n, 4.47, LC, 0.15); onWall('trim', f.a, f.b, f.n, 4.36, 4.47, 0.1); onWall('trim', f.a, f.b, f.n, 4.27, 4.36, 0.06);
+    onWall('wains', f.a, f.b, f.n, 4.22, 4.25, 0.03);
+    ao(f.a, f.b, f.n, 4.27, -1, 0.4); ao(f.a, f.b, f.n, LC, -1, 0, 0.15, 0.4);
   }
   // casings: the entrance and the two corridor openings
   onWall('wood', [PC - DH - 0.12, LI.z1], [PC - DH, LI.z1], [0, -1], 0, SCI.DOOR_TOP + 0.12, 0.035);
@@ -319,7 +461,7 @@ export function scPlan(K, dry = false) {
     if (!dry) K.beam(B('steel'), [PC, LC, z], [PC, 3.36, z], 0.02);
     bx('steel', PC - 0.33, 3.33, z - 0.33, PC + 0.33, 3.38, z + 0.33);
     bx('shade', PC - 0.3, 3.0, z - 0.3, PC + 0.3, 3.33, z + 0.3);
-    K.light(PC, 2.85, z, { intensity: 12, distance: 12, color: 0xffe8c8 });
+    K.light(PC, 2.85, z, { intensity: 16, distance: 13, color: 0xffe8c8 });
     K.lightPool(PC, z, 2.6, { intensity: 0.14 });
   }
   // heritage display case on the north wall (specimen jars of the 1917 Biology Building), bronze plaque above
@@ -328,10 +470,14 @@ export function scPlan(K, dry = false) {
   bx('trim', -28.16, 1.43, LI.z0 + 0.02, -23.74, 1.45, 99.62);
   qn('glass', [-28.2, 0.9, 99.7], [-23.7, 0.9, 99.7], [-23.7, 2.0, 99.7], [-28.2, 2.0, 99.7], [0, 0, 1]);
   for (const x of [-28.2, -23.7]) qn('glass', [x, 0.9, LI.z0], [x, 0.9, 99.7], [x, 2.0, 99.7], [x, 2.0, LI.z0], [x < PC ? -1 : 1, 0, 0]);
-  for (let s = 0; s < 2; s++) for (let i = 0; i < 9; i++) {
-    const x = -27.9 + i * 0.5, y = s ? 1.45 : 0.9, h = 0.18 + ((i * 7 + s * 3) % 5) * 0.05, w = 0.1 + ((i + s) % 3) * 0.03;
-    bx('jar', x - w / 2, y, 99.38 - w / 2, x + w / 2, y + h, 99.38 + w / 2); bx('dark', x - w / 2 - 0.005, y + h, 99.38 - w / 2 - 0.005, x + w / 2 + 0.005, y + h + 0.03, 99.38 + w / 2 + 0.005);
-  }
+  // heritage display: lower shelf books, two framed photographs, specimen jars; upper shelf a small plaque, jars, a book run
+  const ZC = 99.38, jar = (x, y, h, w) => { bx('jar', x - w / 2, y, ZC - w / 2, x + w / 2, y + h, ZC + w / 2); bx('dark', x - w / 2 - 0.005, y + h, ZC - w / 2 - 0.005, x + w / 2 + 0.005, y + h + 0.03, ZC + w / 2 + 0.005); };
+  const books = (x0, x1, y, u0) => { bx('dark', x0, y, 99.22, x1, y + 0.25, 99.5); cell('atlas', (x0 + x1) / 2, y + 0.125, 99.502, x1 - x0, 0.25, [0, 0, 1], [u0, 384, (x1 - x0) * 400, 64]); };
+  const frame = (x, y, w, h, c) => { bx('dark', x - w / 2, y, 99.36, x + w / 2, y + h, 99.4); bx('dark', x - 0.02, y, 99.28, x + 0.02, y + h * 0.7, 99.36); cell('atlas', x, y + h / 2, 99.402, w - 0.05, h - 0.05, [0, 0, 1], c); };
+  books(-28.05, -27.15, 0.9, 0); frame(-26.75, 0.9, 0.46, 0.27, ATLAS.photo(0)); frame(-26.2, 0.9, 0.36, 0.22, ATLAS.photo(1));
+  jar(-25.6, 0.9, 0.26, 0.12); jar(-25.3, 0.9, 0.2, 0.1); jar(-25.0, 0.9, 0.3, 0.13); books(-24.75, -23.85, 0.9, 140);
+  jar(-27.85, 1.45, 0.22, 0.11); jar(-27.55, 1.45, 0.3, 0.13); frame(-26.95, 1.45, 0.4, 0.22, ATLAS.plaque(0));
+  jar(-26.35, 1.45, 0.18, 0.1); jar(-26.05, 1.45, 0.26, 0.12); books(-25.75, -24.55, 1.45, 280); jar(-24.25, 1.45, 0.24, 0.12); jar(-23.97, 1.45, 0.17, 0.1);
   K.collide(rect(-28.2, L.z0, -23.7, 99.7), 0, 2.2, { surface: 'wood' });
   onWall('dark', [PC - 3.1, LI.z0], [PC + 3.1, LI.z0], [0, 1], 2.55, 3.65, 0.015);
   pan('plaque', PC, 3.1, LI.z0 + 0.02, 6.1, 1.0, [0, 0, 1]);
@@ -346,6 +492,9 @@ export function scPlan(K, dry = false) {
   pan('directory', LI.x1 - 0.045, 1.9, 100.95, 1.5, 1.2, [-1, 0, 0]);
   onWall('wood', [LI.x0, 100.15], [LI.x0, 101.75], [1, 0], 1.25, 2.55, 0.03);
   pan('cork', LI.x0 + 0.035, 1.9, 100.95, 1.5, 1.2, [1, 0, 0]);
+  cell('atlas', LI.x0 + 0.04, 2.05, 100.55, 0.22, 0.28, [1, 0, 0], ATLAS.flyer(2)); cell('atlas', LI.x0 + 0.04, 1.7, 101.3, 0.22, 0.28, [1, 0, 0], ATLAS.flyer(7));
+  // dedication plaque beside the display case
+  onWall('dark', [-22.88, LI.z0], [-22.32, LI.z0], [0, 1], 1.5, 1.8, 0.012); cell('atlas', -22.6, 1.65, LI.z0 + 0.014, 0.52, 0.26, [0, 0, 1], ATLAS.plaque(1));
   exitSign(PC, 3.75, LI.z1, [0, -1]);
 
   // =============================== corridors ===============================
@@ -357,18 +506,41 @@ export function scPlan(K, dry = false) {
     K.wallWithOpenings([x1, CZ1], [x0, CZ1], { y1: CC, thick: 0.2 });
     fl('vinyl', x0, CZ0, x1, CZ1, 0);
     K.ceilingGrid({ x0: x0 + 0.08, z0: CZ0 + 0.1, x1: x1 - 0.08, z1: CZ1 - 0.1 }, CC, { tile: 0.6, every: 2.4, lights: false, mat: 'ceiling', gridMat: 'grid', lightMat: 'light' });
-    for (const [z, n] of [[CZ0 + 0.1, [0, 1]], [CZ1 - 0.1, [0, -1]]]) { onWall('dark', [x0 + 0.1, z], [x1 - 0.1, z], n, 0, 0.1, 0.015); onWall('trim', [x0 + 0.1, z], [x1 - 0.1, z], n, 0.95, 1.0, 0.03); }
+    for (const [z, n] of [[CZ0 + 0.1, [0, 1]], [CZ1 - 0.1, [0, -1]]]) {
+      fl('terrB', x0, Math.min(z, z + n[1] * 0.3), x1, Math.max(z, z + n[1] * 0.3), 0.002); // dark border course
+      onWall('dark', [x0 + 0.1, z], [x1 - 0.1, z], n, 0, 0.15, 0.02); onWall('trim', [x0 + 0.1, z], [x1 - 0.1, z], n, 0.95, 1.0, 0.03);
+      ao([x0 + 0.1, z], [x1 - 0.1, z], n, 0.15, 1, 0.3, 0.012, 0); ao([x0 + 0.1, z], [x1 - 0.1, z], n, 0, 1, 0, 0.02, 0.3);
+      ao([x0 + 0.1, z], [x1 - 0.1, z], n, CC, -1, 0.3, 0.008);
+    }
   };
   corridor(SCI.WC.x0, SCI.WC.x1); corridor(SCI.EC.x0, SCI.EC.x1);
   K.wallWithOpenings([SCI.EC.x1, CZ0], [SCI.EC.x1, CZ1], { y1: CC, thick: 0.2 });
   const zN = CZ0 + 0.1, zS = CZ1 - 0.1, xE = SCI.EC.x1 - 0.1;
-  door(-36.0, zN, [0, 1]); door(-34.0, zS, [0, -1]); door(-19.0, zN, [0, 1]); door(-14.6, zN, [0, 1]); door(-16.5, zS, [0, -1]);
+  const DOORS = [[-36.0, zN, [0, 1]], [-34.0, zS, [0, -1]], [-19.0, zN, [0, 1]], [-14.6, zN, [0, 1]], [-16.5, zS, [0, -1]]];
+  DOORS.forEach(([x, z, n], i) => { // closed classroom doors, a room-number plaque on the latch side of each
+    door(x, z, n);
+    const t = [-n[1], n[0]], s = -(0.95 / 2 + 0.07 + 0.2);
+    cell('atlas', x + t[0] * s, 1.55, z + n[1] * 0.006, 0.2, 0.2, [n[0], 0, n[1]], ATLAS.room(i));
+  });
   door(xE, 103.05, [-1, 0], 0.9); door(xE, 103.95, [-1, 0], 0.9);
+  cell('atlas', xE - 0.006, 1.55, 102.35, 0.2, 0.2, [-1, 0, 0], ATLAS.room(5));
   exitSign(xE, 2.62, 103.5, [-1, 0]);
-  // cork boards, bottle filler + bin (west corridor)
+  // cork boards with flyers pinned proud
   onWall('wood', [-38.6, zS], [-37.0, zS], [0, -1], 1.2, 2.3, 0.03); pan('cork', -37.8, 1.75, zS - 0.035, 1.5, 1.0, [0, 0, -1]);
   onWall('wood', [-17.6, zN], [-16.0, zN], [0, 1], 1.2, 2.3, 0.03); pan('cork', -16.8, 1.75, zN + 0.035, 1.5, 1.0, [0, 0, 1]);
-  bx('steel', -32.3, 0.55, zN, -31.7, 1.8, zN + 0.26); bx('dark', -32.18, 0.95, zN + 0.26, -31.82, 1.38, zN + 0.27);
-  bx('dark', -33.2, 0, zN + 0.02, -32.8, 0.8, zN + 0.42);
+  [[-38.25, 1.92, 0], [-37.75, 1.62, 1], [-37.3, 1.95, 3]].forEach(([x, y, i]) => cell('atlas', x, y, zS - 0.04, 0.22, 0.28, [0, 0, -1], ATLAS.flyer(i)));
+  [[-17.25, 1.66, 4], [-16.75, 1.95, 5], [-16.3, 1.6, 6]].forEach(([x, y, i]) => cell('atlas', x, y, zN + 0.04, 0.22, 0.28, [0, 0, 1], ATLAS.flyer(i)));
+  // bottle filler over a drinking fountain: back plate, filler housing with a dark recess + spout, projecting basin, apron
+  { const X0 = -32.3, X1 = -31.7, XC = -32.0;
+    bx('steel', X0 - 0.02, 0.5, zN, X1 + 0.02, 2.0, zN + 0.015);
+    bx('steel', XC - 0.21, 1.2, zN + 0.015, XC + 0.21, 1.95, zN + 0.17); bx('trim', XC - 0.2, 1.95, zN + 0.015, XC + 0.2, 1.97, zN + 0.16);
+    bx('dark', XC - 0.12, 1.33, zN + 0.1, XC + 0.12, 1.62, zN + 0.172); bx('steel', XC - 0.025, 1.56, zN + 0.1, XC + 0.025, 1.6, zN + 0.155);
+    bx('dark', XC - 0.09, 1.78, zN + 0.171, XC + 0.09, 1.84, zN + 0.173); // display
+    bx('steel', X0, 0.8, zN + 0.015, X1, 0.95, zN + 0.42); bx('dark', XC - 0.18, 0.948, zN + 0.12, XC + 0.18, 0.953, zN + 0.34); // basin + bowl
+    bx('steel', XC - 0.22, 0.55, zN + 0.015, XC + 0.22, 0.8, zN + 0.3); bx('dark', XC - 0.04, 0.84, zN + 0.42, XC + 0.04, 0.9, zN + 0.425); }
+  // recycling bin: blue-grey body, steel lid with a slot, dark kick
+  { const x0 = -33.25, x1 = -32.75, z0 = zN + 0.03, z1 = zN + 0.43;
+    bx('dark', x0 + 0.02, 0, z0 + 0.02, x1 - 0.02, 0.05, z1 - 0.02); bx('panel', x0, 0.05, z0, x1, 0.74, z1);
+    bx('steel', x0 - 0.01, 0.74, z0 - 0.01, x1 + 0.01, 0.79, z1 + 0.01); bx('dark', x0 + 0.1, 0.79, z0 + 0.15, x1 - 0.1, 0.792, z1 - 0.15); }
   for (const x of [-35.4, -17.0]) { K.light(x, 2.7, 103.5, { intensity: 8, distance: 10, color: 0xfff1e0 }); K.lightPool(x, 103.5, 2.0, { intensity: 0.12, sx: 1.6 }); }
 }

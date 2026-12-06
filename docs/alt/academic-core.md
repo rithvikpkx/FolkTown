@@ -103,7 +103,11 @@ Perf (`interior-perf.mjs stanley-coulter`): at 400/200/100/50/20 m, shipped vs n
 
 Shots: `shots/academic-core/int-sc-*.jpg` (entrance, lobby, corridor, hall-front, hall-back) and `int-sc-sbs.jpg` (w16 | game).
 
-Gaps: from outside the open door reads dark, because the interior shows only within 15 m of the hall anchor. The upper floors and the 1994 north addition stay closed. The classroom doors are fake. The rooms are inferred, not photographed.
+Polish (6 Dec, coordinator critique). Corridors: a two-tone VCT floor (cream and warm grey, 0.3 m tiles, canvas) with a dark border course, a dark base strip, room-number plaques by every door (G002 to G070, from a 512² canvas atlas), three flyers on each cork board, a detailed bottle filler (housing, display, spout, basin) and a recycling bin with a steel lid. Lobby: the display case now mixes book runs, two framed sepia photos on easels, a shelf plaque and jars. The centre floor square is gone; a carpet walk-off mat with a steel edge sits inside the doors. A stepped cornice runs under the ceiling, plus a bronze dedication plaque. The doors are now our own leaves, standing open 90° against the jambs (1.53 m clear, no collider). Hall: the lights are 12 at y 3.7 (were 14 at 4.6) and the panel emissive is 1.65 (was 2.0), so the ceiling no longer blows out at the back. Contact darkening comes from cheap alpha-ramp strips (one transparent material, polygonOffset) at the wall/floor and wall/ceiling joints in all three rooms and under each tier. The seat/back split was skipped: `seatRows` is kit-generated. Mesh: 34 draws, 6.1k tris. Colliders unchanged.
+
+Dark door, root cause: `op()` in `stanley-coulter.js` turned `glass: null` into the default `'glass'` (`null ?? 'glass'`), so the portal opening carried a reflective parallax `sc_glass` pane with its fake room, and that pane hid the real lobby. It now keeps `null`. The interior was already being shown at 25 m via the entrance rule, so `show` did not need changing (`int-sc-door25.jpg`, `int-sc-step.jpg`).
+
+Gaps: the upper floors and the 1994 north addition stay closed. The classroom doors are fake. The rooms are inferred, not photographed.
 
 ## Knoy Hall of Technology (`knoy.js`)
 

@@ -110,7 +110,7 @@ function atlasTex() {
 function speckleTex() { // 2 m of sport-floor rubber / terrazzo: near-white field with light and dark flecks (colour comes from the vertices)
   return canvasTex(256, 256, (g) => {
     const R = rng(71); g.fillStyle = '#d9d9d9'; g.fillRect(0, 0, 256, 256);
-    for (let i = 0; i < 9000; i++) { const v = R() < 0.5 ? 150 + R() * 40 : 236 + R() * 19; g.fillStyle = `rgb(${v | 0},${v | 0},${v | 0})`; g.fillRect(R() * 256, R() * 256, 1 + R() * 1.4, 1 + R() * 1.4); }
+    for (let i = 0; i < 9000; i++) { const v = R() < 0.5 ? 196 + R() * 18 : 226 + R() * 14; g.fillStyle = `rgb(${v | 0},${v | 0},${v | 0})`; g.fillRect(R() * 256, R() * 256, 1 + R() * 1.4, 1 + R() * 1.4); }
   });
 }
 function deckTex() { // 2 m of fluted roof deck: pale warm grey, flutes along the slope (constant u), a panel seam
@@ -144,15 +144,15 @@ function mats() {
     floor: () => S({ map: speckleTex(), vertexColors: true, roughness: 0.82 }),
     atlas: () => S({ map: atlasTex(), alphaTest: 0.5, roughness: 0.6 }),
     steel: () => S({ color: 0xe8e6e0, roughness: 0.62, emissive: 0x3a3934, emissiveIntensity: 1 }),
-    deck: () => S({ map: deckTex(), color: 0xffffff, emissive: 0x5a5850, emissiveIntensity: 1, roughness: 0.85 }),
+    deck: () => S({ map: deckTex(), color: 0x7a7976, emissive: 0x2a2a28, emissiveIntensity: 1, roughness: 0.85 }),
     wall: () => S({ map: cmuTex(), vertexColors: true, roughness: 0.9 }),
     brick: () => S({ map: brickTex(31, [86, 58, 46]), roughness: 0.9 }),
     day: () => glow(0xdfe9f2, 1, windowTex()),
-    light: () => glow(0xffffff, 2.4),
+    light: () => glow(0xffffff, 3.6),
     trim: () => S({ color: 0xdedbd2, roughness: 0.75 }),
     ceiling: () => S({ color: 0xf1efea, roughness: 0.92 }),
     dark: () => S({ color: 0x1c1c1e, roughness: 0.7 }),
-    pad: () => S({ color: 0xc8ab80, roughness: 0.88 }),
+    pad: () => S({ color: 0x1f1f21, roughness: 0.8 }),
     bleach: () => S({ color: 0x8b8c8e, roughness: 0.88 }),
     bench: () => S({ color: 0x55575b, roughness: 0.6 }),
     tread: () => S({ color: 0x6d6f73, roughness: 0.8 }),
@@ -180,7 +180,7 @@ function plan(K, live) {
   const qn = (Bk, a, b, c, d, n, uvs, col) => { if (dot(crs(sub(b, a), sub(c, a)), n) >= 0) Bk.q(a, b, c, d, 1, 1, uvs, col); else Bk.q(a, d, c, b, 1, 1, uvs && [uvs[0], uvs[3], uvs[2], uvs[1]], col); };
   const tn = (Bk, a, b, c, n, u, col) => { u = u || [[0, 0], [1, 0], [1, 1]]; if (dot(crs(sub(b, a), sub(c, a)), n) >= 0) Bk.tri(a, b, c, u[0], u[1], u[2], col); else Bk.tri(a, c, b, u[0], u[2], u[1], col); };
   const C = {
-    grey: lin(0xa4a7ac), char: lin(0x34353a), white: lin(0xf2f2f2), gold: lin(0xd6bd88), sand: lin(0xdccaa2), cream: lin(0xe2d8c4),
+    grey: lin(0x6e7074), char: lin(0x2a2b2f), white: lin(0xd4d4d4), gold: lin(0xe8bf5c), sand: lin(0xdccaa2), cream: lin(0xe2d8c4),
     cmu: lin(0xf6f5f1), lgrey: lin(0xd2d3d3), wallW: lin(0xf4f4f1), wains: lin(0x9a9893), vest: lin(0xece5d6), stone: lin(0xd8d2c4),
   };
   const box = (k, x0, y0, z0, x1, y1, z1, col) => K.box(B(k, !!col), (x0 + x1) / 2, (y0 + y1) / 2, (z0 + z1) / 2, x1 - x0, y1 - y0, z1 - z0, 0, col);
@@ -217,17 +217,17 @@ function plan(K, live) {
     }
   };
   ring(RIN, ROUT, FY + 0.01, C.char);
-  for (let i = 0; i <= NL; i++) { const r = RIN + i * LANE; ring(r - 0.025, r + 0.025, FY + 0.02, C.white); }
+  for (let i = 0; i <= NL; i++) { const r = RIN + i * LANE; ring(r - 0.018, r + 0.018, FY + 0.02, C.white); }
   hq('floor', XC + 8, ZC + RIN, XC + 8.05, ZC + ROUT, FY + 0.02, false, 0.5, C.white); // start / finish line (south straight)
   hq('floor', XC - 8.05, ZC - ROUT, XC - 8, ZC - RIN, FY + 0.02, false, 0.5, C.white);
   // gold sprint straight
   const GZ1 = GZ0 + 8 * GL;
   hq('floor', GX0, GZ0, GX1, GZ1, FY + 0.012, false, 0.5, C.gold);
-  for (let j = 0; j <= 8; j++) { const z = GZ0 + j * GL; hq('floor', GX0, z - 0.025, GX1, z + 0.025, FY + 0.02, false, 0.5, C.white); }
+  for (let j = 0; j <= 8; j++) { const z = GZ0 + j * GL; hq('floor', GX0, z - 0.02, GX1, z + 0.02, FY + 0.02, false, 0.5, C.white); }
   hq('floor', GX1 - 1.55, GZ0, GX1 - 1.5, GZ1, FY + 0.02, false, 0.5, C.white);
   hq('floor', GX0 + 1, GZ0, GX0 + 1.05, GZ1, FY + 0.02, false, 0.5, C.white);
   for (let j = 1; j <= 8; j++) decal(GX1 - 2.6, GZ0 + (j - 0.5) * GL, 0.55, 0.85, [1, 0], A.num(j));
-  decal(XC + 15, ZC - 5, 10, 6.25, [0, -1], A.P);
+  decal(XC + 15, ZC - 5, 15, 9.4, [0, -1], A.P);
 
   // long-jump sand pit (low black frame) and take-off board
   box('dark', XC - 4.15, 0, ZC - 10.75, XC + 4.15, 0.1, ZC - 7.45);
@@ -240,6 +240,7 @@ function plan(K, live) {
   pit(XC - 20, ZC - 9, XC - 15, ZC - 3, 0.55, 0.8);
   decal(XC - 17.5, ZC - 6, 2.2, 2.2, [1, 0], A.pv, 0.805);
   panel('z', XC - 14.99, 1, ZC - 8.9, ZC - 7.1, 0.08, 0.53, A.label);
+  for (const [zz, s] of [[ZC - 9.01, -1], [ZC - 2.99, 1]]) panel('x', zz, s, XC - 18.6, XC - 16.4, 0.12, 0.68, A.label);
   sbox('dark', XC - 15, 0, ZC - 7, XC - 13.8, 0.35, ZC - 5, 'concrete');
   const upright = (x, z, h) => sbox('steel', x - 0.06, 0, z - 0.06, x + 0.06, h, z + 0.06, 'metal');
   upright(XC - 14.9, ZC - 8.6, 4.8); upright(XC - 14.9, ZC - 3.4, 4.8);
@@ -248,6 +249,7 @@ function plan(K, live) {
   pit(XC + 27, ZC - 4, XC + 31, ZC + 2, 0.5, 0.7);
   decal(XC + 29, ZC - 1, 1.6, 1.6, [-1, 0], A.pv, 0.705);
   panel('z', XC + 26.99, -1, ZC - 1.9, ZC - 0.1, 0.04, 0.49, A.label);
+  panel('x', ZC + 2.01, 1, XC + 28.1, XC + 29.9, 0.06, 0.62, A.label);
   upright(XC + 26.6, ZC - 3.3, 2.6); upright(XC + 26.6, ZC + 1.3, 2.6);
   box('steel', XC + 26.58, 1.88, ZC - 3.24, XC + 26.62, 1.92, ZC + 1.24);
   // hurdle carts (black frames, stacked white hurdle boards)

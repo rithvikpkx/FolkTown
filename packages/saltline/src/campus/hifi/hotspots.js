@@ -85,6 +85,13 @@
 //    camera is within `see` m of an entrance and that entrance (a 4 m sphere) is in the view frustum, so a lobby seen
 //    through its doors from across the street is not empty. Hidden again as soon as no entrance is in view.
 //  - `interior: { group, anchor, show }` with an already-built group (no build) only hands its visibility to the loader.
+//  - Eager interiors (no `interior` field, e.g. stewart.js): the interior-kit content groups (userData.kitContents, not
+//    K.shell) of a module with interiorBoxes are wrapped in one '<name>-kit-interiors' group (same parent, identity, so no
+//    transform changes) and adopted as above, with no entrances: shown inside an interiorBox, within 40 m of their
+//    footprint, or while the interiorBoxes' bounds are in the frustum within `interiorSee` (default 90) m; hidden beyond.
+//    `interiorAuto: false` in the build result opts out. Colliders, lights and bake are unaffected.
+//  - Build hitches: a lazy interior's textures are uploaded (initTexture, ~4 ms a frame) after its compile, while hidden;
+//    a late (lod.defer) module is installed hidden (l.warming) and shown once compiled and uploaded, one step per frame.
 //  - The loader sets `interior.owned = true` on the module's object synchronously when it takes the field (postProcess;
 //    not in bake mode or with ?interiors=0, where it leaves interiors alone), so a module's own interior pump can step
 //    aside: walc.js keeps `if (!interior.owned) int.group.visible = ...` in its LOD pump.
@@ -94,7 +101,7 @@
 //  Walk mode (?walk=1, walk.js / alt/fly.js): hotspot solids keep their world y-range (hifi/index.js ySolid), so the player
 //  walks under a solid based 1.9 m or more above the feet (lintels, upper slabs) and over one topped within 0.45 m (steps,
 //  slabs), whose top makeWalkFloor then uses as the floor; the shooter's capsule physics already worked this way.
-import { Box3, BufferAttribute, BufferGeometry, DynamicDrawUsage, ExtrudeGeometry, Frustum, Matrix4, Mesh, MeshStandardMaterial, Shape, Sphere, Vector2, Vector3 } from 'three';
+import { Box3, BufferAttribute, BufferGeometry, DynamicDrawUsage, ExtrudeGeometry, Frustum, Group, Matrix4, Mesh, MeshStandardMaterial, Shape, Sphere, Vector2, Vector3 } from 'three';
 import { createLightPool, describeOnly } from './lights.js';
 import { compileForWorld } from './prewarm.js';
 import { fixModule } from './collision-fixes.js';
@@ -228,6 +235,31 @@ function liftModule(T, h, box, solidPolys) {
   return { baseY: med, baseAt, parts, sprawl: true }; // (per child: a child added later is not lifted)
 }
 
+const nextFrame = () => new Promise((ok) => (typeof requestAnimationFrame === 'function' ? requestAnimationFrame(() => ok()) : setTimeout(ok, 0)));
+const texReady = (t) => t.version > 0 && !t.isRenderTargetTexture && (t.isCompressedTexture || t.isDataTexture || t.isCanvasTexture || (t.image && (t.image.width || t.image.videoWidth || t.image.length)));
+/** upload a (hidden) group's loaded, not yet uploaded textures, ~4 ms of uploads per frame (at least one), so its first
+ * sight does not upload them all in one frame (prewarm.js' queue only re-scans every 300 frames; late images stay its job) */
+async function uploadTextures(gl, group, budget = 4) {
+  if (!gl || typeof gl.initTexture !== 'function' || !gl.properties) return 0;
+  const todo = new Set();
+  group.traverse((o) => {
+    const ms = o.material ? (Array.isArray(o.material) ? o.material : [o.material]) : [];
+    for (const m of ms) {
+      for (const k in m) { const v = m[k]; if (v && v.isTexture) todo.add(v); }
+      if (m.uniforms) for (const k in m.uniforms) { const v = m.uniforms[k] && m.uniforms[k].value; if (v && v.isTexture) todo.add(v); }
+    }
+  });
+  let n = 0, t0 = performance.now();
+  for (const t of todo) {
+    if (!texReady(t)) continue;
+    let up = false; try { up = !!gl.properties.get(t).__webglInit; } catch { up = true; }
+    if (up) continue;
+    if (n && performance.now() - t0 > budget) { await nextFrame(); t0 = performance.now(); }
+    try { gl.initTexture(t); n++; } catch { /* not fatal */ }
+  }
+  return n;
+}
+
 /** normalise a build result's `interior` (see the header); sh = the lift at the anchor (interiorBoxes / floors frame) */
 function interiorOf(h, lift, interiorBoxes, centre) {
   const i = h.interior;
@@ -246,6 +278,8 @@ function interiorOf(h, lift, interiorBoxes, centre) {
     anchor, rect: rect || [anchor[0], anchor[1], anchor[0], anchor[1]], radius: i.radius > 0 ? +i.radius : 120, show: i.show > 0 ? +i.show : 40,
     build: typeof i.build === 'function' ? i.build : null, group: i.group && i.group.isObject3D ? i.group : null,
     sh, lift: i.lift === false ? 0 : lift.sprawl ? sh : 0, state: 'pending', floors: [], shown: null,
+    // auto (eager kit contents, no entrances known): beyond `show`, shown while the interiorBoxes are in view within `see`
+    auto: i.auto ? interiorBoxes.reduce((bx, b) => bx.expandByPoint(b.min).expandByPoint(b.max), new Box3()) : null,
   };
 }
 
@@ -302,6 +336,16 @@ function postProcess(G, name, h) {
     floor, centre: { x: c.x, z: c.z }, radius, top: gTop0 + lift.baseY, base: lift.baseY, stats: h.stats, update: h.update, farPack: h.farPack,
     terrainAware: aware, boxes, interiorBoxes, lights, navOpen,
   };
+  // eager interiors (header): an `interior`-less module's interior-kit contents get the loader's distance cull
+  if (!h.interior && h.interiorAuto !== false && interiorBoxes.length && h.group && param('bake') !== '1' && param('interiors') !== '0') {
+    const kits = []; h.group.traverse((o) => { if (o !== h.group && o.userData && o.userData.kitContents && o.parent) kits.push(o); });
+    const par = kits.length ? kits[0].parent : null;
+    if (par && kits.every((k) => k.parent === par)) {
+      const wrap = new Group(); wrap.name = name + '-kit-interiors'; // identity under the kits' parent: their transforms are unchanged
+      par.add(wrap); for (const k of kits) wrap.add(k);
+      h.interior = { group: wrap, auto: true, see: h.interiorSee > 0 ? +h.interiorSee : 90 };
+    }
+  }
   record.interior = interiorOf(h, lift, interiorBoxes, record.centre);
   // (sync: a module's own interior pump checks `owned` and steps aside; not in bake / ?interiors=0, where the loader leaves
   // interiors alone and modules keep their old behaviour)
@@ -586,6 +630,7 @@ export function installHotspots(G, root, hot, { physics = true, hide = HIDE, onL
       if (gl && gl.compileAsync && G.camera && G.scene) {
         group.visible = false; l.group.add(group);
         try { group.updateMatrixWorld(true); await compileForWorld(gl, group, G.camera, G.scene); } catch { /* not fatal */ }
+        try { await uploadTextures(gl, group); } catch { /* not fatal */ } // (spread over frames, while hidden)
       }
       adoptInterior(l, group, r.floors);
       it.state = 'built';
@@ -623,6 +668,7 @@ export function installHotspots(G, root, hot, { physics = true, hide = HIDE, onL
       const r = it.rect, dx = Math.max(r[0] - p.x, 0, p.x - r[2]), dz = Math.max(r[1] - p.z, 0, p.z - r[3]);
       let show = inside || Math.hypot(dx, dz) < it.show;
       if (!show && fr) for (const e of it.entrances) if (Math.hypot(p.x - e.center.x, p.z - e.center.z) < it.see && fr.intersectsSphere(e)) { show = true; break; }
+      if (!show && fr && it.auto && !it.auto.isEmpty() && Math.hypot(dx, dz) < it.see && fr.intersectsBox(it.auto)) show = true;
       if (show !== it.shown) { it.shown = show; it.group.visible = show; changed = true; }
       if (show && it.floors.length) for (const f of it.floors) { const v = !inside || f.always || (p.y >= f.y0 && p.y < f.y1); if (f.group.visible !== v) f.group.visible = v; }
     }
@@ -641,9 +687,12 @@ export function installHotspots(G, root, hot, { physics = true, hide = HIDE, onL
       st('build');
       const h = await withTimeout(Promise.resolve(d.mod.build(G, hot.zone)), TIMEOUT, d.name);
       if (!h || !h.group || !h.group.isObject3D) throw new Error('build returned no group');
+      // each heavy step on its own frame (build / install / onLate's nav + walk floor / compile + uploads), and the module
+      // stays hidden (l.warming) until its programs are linked and its textures are up, so nothing compiles on first sight
+      await nextFrame();
       st('install');
       const l = postProcess(G, d.name, h);
-      l.lod = d.lod; l.late = true;
+      l.lod = d.lod; l.late = true; l.warming = true; l.group.visible = false;
       hot.list.push(l); hot.names.push(d.name); hot.solids.push(...l.solids.map((s) => s.poly));
       installOne(l);
       // massing is merged by now: say so when the module would have replaced buildings it did not name in lod.replaces
@@ -653,7 +702,9 @@ export function installHotspots(G, root, hot, { physics = true, hide = HIDE, onL
         if (miss.length) console.warn('[hotspots] deferred', d.name, 'covers massing it cannot replace late; add to lod.replaces:', miss.slice(0, 12).join(','));
       }
       st('onLate');
+      await nextFrame();
       try { if (onLate) onLate(l); } catch (e) { console.warn('[hotspots] onLate', d.name, e); }
+      await nextFrame();
       // street-lamp light term (night.js): hifi/index.js patches the level once at load, so a late module is patched here,
       // before its compile (the materials it shares with loaded modules are patched already and are skipped)
       if (param('lamplight') !== '0') try { lampLitTree(l.group); } catch (e) { console.warn('[hotspots] lamp light', d.name, e); }
@@ -661,12 +712,16 @@ export function installHotspots(G, root, hot, { physics = true, hide = HIDE, onL
       // compile its materials in parallel instead of on first sight (textures: prewarm.js re-scans the level root)
       const gl = G.renderer;
       if (gl && gl.compileAsync && G.camera && G.scene) { try { await compileForWorld(gl, l.group, G.camera, G.scene); } catch { /* not fatal */ } }
+      st('textures');
+      try { await uploadTextures(gl, l.group); } catch { /* not fatal */ }
+      l.warming = false;
       st('done');
       hot.late.built.push(d.name);
       hot.late.ms[d.name] = Math.round(performance.now() - ts);
       console.log('[hotspots] late build', d.name, hot.late.ms[d.name] + ' ms', 'at camera', Math.round(p.x), Math.round(p.z));
     } catch (e) {
       st('failed');
+      if (hot.list.length && hot.list[hot.list.length - 1].name === d.name) hot.list[hot.list.length - 1].warming = false;
       console.warn('[hotspots]', d.name, 'late build failed:', (e && e.message) || e);
       hot.failed.push(d.name);
     }
@@ -690,7 +745,7 @@ export function installHotspots(G, root, hot, { physics = true, hide = HIDE, onL
         sph.center.set(l.centre.x, hb + ht / 2, l.centre.z); sph.radius = Math.hypot(l.radius, ht / 2) + 60;
         const inView = fr.intersectsSphere(sph);
         const hd = l.hide || hide;
-        l.group.visible = inView && d < hd;
+        l.group.visible = !l.warming && inView && d < hd;
         if (l.proxy) { const pv = inView && d >= hd; if (pv !== l.proxy.visible) { l.proxy.visible = pv; if (l.proxy.block) l.proxy.block.dirty = true; } }
         if (l.group.visible && l.lights && l.lights.length) lit.push(l.lights);
       }

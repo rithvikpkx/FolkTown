@@ -1,7 +1,7 @@
 {
   "format": "FTCB",
   "version": 2,
-  "sha256": "445cff05b67668c4f6684671e2cd672d3012d9dacd3519f54070659d826feae3",
+  "sha256": "e06da0282b29c852a47051a4c538a374afd38d1c25489e1e5fe337addaaf5001",
   "terrainEncoding": "delta",
   "counts": {
     "boxes": 57658,
@@ -15,6 +15,6 @@
   },
   "sizes": {
     "raw": 23879328,
-    "gz": 11749398
+    "gz": 11749400
   }
 }

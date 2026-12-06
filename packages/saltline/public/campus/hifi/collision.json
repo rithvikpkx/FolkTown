@@ -1,10 +1,10 @@
 {
   "format": "FTCB",
   "version": 2,
-  "sha256": "7d5bf004943145563192909c8647d98433dc8c242d12885155aa580ca1bdb2d7",
+  "sha256": "dcf60010f919b900a576f0a41fd2b8619282b14a68214437dfaf0989933835ae",
   "terrainEncoding": "delta",
   "counts": {
-    "boxes": 57995,
+    "boxes": 57998,
     "prisms": 15930,
     "polyCoords": 225736,
     "strings": 30,
@@ -14,7 +14,7 @@
     "arenas": 11
   },
   "sizes": {
-    "raw": 23915157,
-    "gz": 11769649
+    "raw": 23915316,
+    "gz": 11769656
   }
 }

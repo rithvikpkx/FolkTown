@@ -152,7 +152,7 @@ function mats() {
     trim: () => S({ color: 0xdedbd2, roughness: 0.75 }),
     ceiling: () => S({ color: 0xf1efea, roughness: 0.92 }),
     dark: () => S({ color: 0x1c1c1e, roughness: 0.7 }),
-    pad: () => S({ color: 0x1f1f21, roughness: 0.8 }),
+    pad: () => S({ color: 0xc8ab80, roughness: 0.88 }),
     bleach: () => S({ color: 0x8b8c8e, roughness: 0.88 }),
     bench: () => S({ color: 0x55575b, roughness: 0.6 }),
     tread: () => S({ color: 0x6d6f73, roughness: 0.8 }),
@@ -240,7 +240,7 @@ function plan(K, live) {
   pit(XC - 20, ZC - 9, XC - 15, ZC - 3, 0.55, 0.8);
   decal(XC - 17.5, ZC - 6, 2.2, 2.2, [1, 0], A.pv, 0.805);
   panel('z', XC - 14.99, 1, ZC - 8.9, ZC - 7.1, 0.08, 0.53, A.label);
-  for (const [zz, s] of [[ZC - 9.01, -1], [ZC - 2.99, 1]]) panel('x', zz, s, XC - 18.6, XC - 16.4, 0.12, 0.68, A.label);
+  for (const [zz, s] of [[ZC - 9.01, -1], [ZC - 2.99, 1]]) panel('x', zz, s, XC - 18.3, XC - 16.7, 0.1, 0.5, A.label);
   sbox('dark', XC - 15, 0, ZC - 7, XC - 13.8, 0.35, ZC - 5, 'concrete');
   const upright = (x, z, h) => sbox('steel', x - 0.06, 0, z - 0.06, x + 0.06, h, z + 0.06, 'metal');
   upright(XC - 14.9, ZC - 8.6, 4.8); upright(XC - 14.9, ZC - 3.4, 4.8);
@@ -249,7 +249,7 @@ function plan(K, live) {
   pit(XC + 27, ZC - 4, XC + 31, ZC + 2, 0.5, 0.7);
   decal(XC + 29, ZC - 1, 1.6, 1.6, [-1, 0], A.pv, 0.705);
   panel('z', XC + 26.99, -1, ZC - 1.9, ZC - 0.1, 0.04, 0.49, A.label);
-  panel('x', ZC + 2.01, 1, XC + 28.1, XC + 29.9, 0.06, 0.62, A.label);
+  panel('x', ZC + 2.01, 1, XC + 28.2, XC + 29.8, 0.06, 0.46, A.label);
   upright(XC + 26.6, ZC - 3.3, 2.6); upright(XC + 26.6, ZC + 1.3, 2.6);
   box('steel', XC + 26.58, 1.88, ZC - 3.24, XC + 26.62, 1.92, ZC + 1.24);
   // hurdle carts (black frames, stacked white hurdle boards)

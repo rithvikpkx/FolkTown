@@ -117,6 +117,7 @@ export function createInterior(o = {}) {
   const aligned = Math.abs(Math.sin(2 * yaw)) < 1e-6;
   const group = new Group();
   group.name = o.name ?? 'interior';
+  group.userData.kitContents = true; // hifi/hotspots.js: an eager module's kit contents get the loader's distance cull (header)
   group.position.set(origin[0], baseY, origin[1]);
   group.rotation.y = yaw;
   const mats = new Map(), bufs = new Map(), pools = []; // pools: lightPool vertices [[x,y,z], [r,g,b]] (one additive mesh)

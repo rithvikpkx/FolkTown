@@ -797,7 +797,7 @@ export async function build(G = {}, zone) {
     interiorFog: 0.12, // hifi/hotspots.js: thin air, so the 64 m court and its curtain wall stay crisp (the ref is clear and bright)
     lights: dk.lights,
     navOpen: [...dk.navOpen, [119.3, 309.8, 119.3, 315, 2.3], [130, 306.45, 134, 306.45, 2.1]],
-    interior: { anchor: [119, 316], radius: 120, show: 60, entrances: [[119.3, 311.4, B + 1.5], [131.7, 306.45, B + 1.5], [115, 331.4, B - 2.5]], build: ibuild },
+    interior: { anchor: [119, 316], radius: 120, show: 25, see: 60, entrances: [[119.3, 311.4, B + 1.5], [131.7, 306.45, B + 1.5], [115, 331.4, B - 2.5]], build: ibuild },
     // paving: no grass tufts; R7 adds the sunken garden and east well outlines (+ parapets): grade-level tufts floated over the hole
     noGrass: [PAV, ...PAVED, ...walkNoGrass(WALKS.flatMap(([w, pts]) => clipPath(pts, [69.5, 293.2, 147.5, 344.3]).map((p) => [w, p]))), offsetRing(GP, 0.45), offsetRing(SWL, 0.45), rect(73, 328.4, 129.5, 330.7), rect(70.5, 342.45, 109.5, 344.05), rect(121.3, 342.45, 141.0, 344.05)],
     view: { x: 119.3, z: 323.2, yaw: 0 },

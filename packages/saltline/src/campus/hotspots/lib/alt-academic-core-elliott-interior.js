@@ -70,7 +70,7 @@ export function elliottInteriorMats() {
     plaster: m(0xeadfc8, 0.92), dome: m(0xe0d0ae, 0.9), panel: m(0x352b26, 0.88), wood: m(0x5a3a26, 0.55),
     flute: mapped(m(hasDOM ? 0xffffff : 0xe2d6bc, 0.85), hasDOM ? fluteTexture() : null, 1.25, 0.5),
     black: m(0x0d0d0e, 0.95), prosc: m(0x2a221e, 0.85), brass: m(0xb88f4c, 0.35, { metalness: 0.7 }), gilt: m(0xcfa95e, 0.45, { metalness: 0.45 }),
-    carpet: m(0x5e2024, 0.97), seat: m(0x84242a, 0.9), frame: m(0x221f1f, 0.7), riser: m(0x3e2824, 0.9), ceil: m(0x2f2924, 0.9), beam: m(0x5e5044, 0.85),
+    carpet: m(0x4a2321, 0.97), seat: m(0x84242a, 0.9), frame: m(0x221f1f, 0.7), riser: m(0x3e2824, 0.9), ceil: m(0x2f2924, 0.9), beam: m(0x5e5044, 0.85),
     light: emi(0xffe2b8, 2.2), cove: emi(0xffc47a, 1.6), oculus: emi(0xffdcaa, 1.5), exit,
     inlay: m(0xc09450, 0.35, { metalness: 0.7, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 }),
   };

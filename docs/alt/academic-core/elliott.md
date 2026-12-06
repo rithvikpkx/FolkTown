@@ -116,6 +116,39 @@ Final shots (`docs/alt/shots/academic-core/`, all in-game):
 - `elliott-hovde.jpg`: Hovde front at eye height and at 40 m.
 - `elliott-aerial-far.jpg`: Esri aerial vs a north-up top view, plus the 400 m far-LOD view from the SW.
 
+## Interior (5 Dec, interiors phase)
+
+The hall is enterable through the PURDUE BANDS door. The interior is a lazy interior (`hotspots/lib/alt-academic-core-elliott-interior.js`, `elliottPlan`): a dry pass in `elliott.js` gives the colliders, 8 lights and nav at load, and the meshes are built on first approach (`interior.build`, meshOnly kit, castShadow false).
+
+Spaces, front to back (local frame, floors relative to the module base):
+- **Entrance:** the steps and landing (0.76) now have their own colliders. The bronze door is open, 1.9 x 2.14 m clear through the frontispiece.
+- **Foyer ring (0.76):** terrazzo (Poly Haven terrazzo_tiles) with brass inlay rings and a star under the rotunda. Plaster walls over a walnut wainscot with a brass cap, a cove strip under the 5.9 m ceiling, round downlights, twelve plaster columns with gilt capitals on R 13.6, and box office counters at the two ends of the crossover.
+- **Rotunda:** drum lining with fluted pilasters, gilt cornice, a shallow ribbed half-dome to 14.9 m with a lit oculus and an Art Deco lantern.
+- **Partition (z 56.15):** three 2.4 x 2.6 m doors from the crossover into the back of the house, EXIT signs over them.
+- **House:** carpeted rear promenade (0.76) over a gently raked orchestra (28 rows, 2.4 cm risers, four aisles, seatRows lite). Dark walls with cream fluted pilasters on a walnut wainscot, side exit doors with red EXIT signs, a dark ceiling with transverse beams and round downlights.
+- **Balcony (6.2):** deep, over the back third, with its own raked rows. It is seen, not reached: no balcony stair is modelled.
+- **Stage (1.2):** oak deck (Poly Haven dark_wooden_planks), a 30 x 12.3 m proscenium with a gilt frame, red velour legs and valance (Poly Haven velour_velvet), a band set-up (chairs and stands on four arcs, podium), black stage house. Stairs from the orchestra at both ends of the apron.
+
+Shell: the old prism over the whole ring is replaced by explicit solids (hall walls, ring chords cut at the door, piers and lintel, roofs and box from their soffits with proxyFrom 0, so the far proxy stays closed). The SW face, the ring roof and the box side walls have holes where the interior shows through.
+
+Reference: `reference/alt/elliott/interior/elliott-concert-interior.jpg` (from the balcony: cream pilasters alternating with dark panels, EXIT signs at their base, a dark beamed ceiling with round downlights, a curved balcony fascia). `int-elliott-ref` is the side by side.
+
+Checks:
+- Walk-in (`.scratch/el-walkin.mjs`, real game physics, capsule r 0.32 h 1.8): steps, door, foyer, rotunda, centre door, promenade, down the x 19.9 aisle (monotonic), stage stair to the apron (1.20), onto the stage, back out of the door, and a jump in the foyer. All pass.
+- Perf (`interior-perf.mjs`): 24 meshes, 48.0k tris, 8 lights. At 400 and 200 m, shipped and no-interior are identical. Inside the house: 809 calls, 2.34M tris, 96.5 fps. Approach: worst frame 17.2 ms, 0 over 50 ms, 2 new programs.
+
+Shots: `int-elliott-entrance`, `-entrance-night`, `-walkin-1`, `-walkin-2`, `-rotunda`, `-crossover`, `-walkin-3`, `-house`, `-house-night`, `-aisle`, `-stage`, `-ref` (side by side).
+
+![Elliott ref](../shots/academic-core/int-elliott-ref.jpg)
+![Elliott foyer](../shots/academic-core/int-elliott-walkin-2.jpg)
+![Elliott stage](../shots/academic-core/int-elliott-stage.jpg)
+
+Interior gaps:
+- The balcony is unreachable, and its fascia is straight (the photo shows it curving at the sides).
+- The orchestra rake is shallow, so from the promenade the seat backs read as one red field.
+- In daylight, the global haze shows inside the house when looking toward the sun. Interiors have no fog override (world infrastructure).
+- The foyer layout, the box offices and the rotunda dome are inferred: no interior photos of the foyer were found.
+
 ## Honest gaps
 
 - **NW face:** guessed (no photos). The NW bay copies the SE order with doors at grade.
@@ -125,7 +158,7 @@ Final shots (`docs/alt/shots/academic-core/`, all in-game):
 - **Missing lettering:** the curved "PURDUE UNIVERSITY HALL OF MUSIC" lettering on the drum (night photo) is not modelled.
 - **Approximate positions:** the bust positions, the NE canopy, the green awning at the SW end of the SE face (not modelled) and the connector block.
 - **Lamp post:** the in-game street lamp on the door axis belongs to the roads layer, not to this module.
-- **Small windows:** no interiors; they use parallax glass with blinds.
+- **Small windows:** no interiors behind them; they use parallax glass with blinds. The main hall interior is described above.
 - **Lower drum ring:** drum-sw-front shows more windows and AC units in the brick band and a slightly lower stone base than modelled.
 - **SE bay shot:** the in-game shot is a close look-up, because street trees block a straight elevation. The flat-lawn harness pose `el-bay` gives the clean elevation.
 - **Lighting:** in-game, the SE and E views face into the low sun, so they read hazy.

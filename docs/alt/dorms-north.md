@@ -369,7 +369,7 @@ The kit car (`car()` in `lib/alt-dorms-north-kit.js`) is a detailed procedural s
   - White T-leg tables with black task chairs, and grey-wood cabinets with a quartz top under a green-framed window into the kitchen.
   - A projection screen between drapes on the First Street windows, a whiteboard and a column.
   - The glass wall to the lobby is see-only (lime and yellow walls, TV, reception counter, bench).
-- **Glass-bay lounges** (ms-15), see-only from First Street on six floors: carpet with yellow chevrons, grey club chairs and grey-wood drum tables.
+- **Glass-bay lounges** (ms-15), see-only from First Street on six floors: carpet with yellow chevrons, grey club chairs and light-wood drum tables.
 - **`meredith-south.js`:**
   - North face of M: a storefront hole with a door bay (`storefrontN`).
   - South face: two clear windows into the study (`clearAt`).
@@ -445,6 +445,17 @@ New shipped file: `public/campus/hifi/dn-signage/atlas.webp`, the storefront sig
 Local shop names (Harry's Chocolate Shop, Von's, Mad Mushroom Pizza, Greyhouse Coffee, Fiesta Mexican Grill, Maru Sushi, Triple XXX, Boiler Upcycle, Williamsburg on the Wabash, Leasing) are drawn as text in macOS system fonts from `/System/Library/Fonts/Supplemental/`: Arial Bold, Arial Black, Arial Narrow Bold, Georgia Bold, Futura, Gill Sans, Rockwell and DIN Condensed Bold. The fonts are not shipped, only the rasterised words. The names are trademarks of the shops, so these are needs-clearance too.
 
 The Muinzer Building and the Speedway canopy were traced from Esri World Imagery aerials. They are reference only, not shipped, needs-clearance. The aerial crops are in `.scratch` and are not committed.
+
+Meredith South lounges (`meredith-south-interior.js`): four new shipped textures, all 512×512 in `public/campus/hifi/dn-interiors/`:
+
+| File | Use | Source | Author | Licence |
+|---|---|---|---|---|
+| `ms-quartz.jpg` | kitchen island and counter tops, study cabinet top | https://ambientcg.com/view?id=Marble012 | ambientCG (Lennart Demes) | CC0 |
+| `ms-greywood.jpg` | island, counter and study cabinets (oak, greyscaled) | https://polyhaven.com/a/oak_veneer_01 | Poly Haven | CC0 |
+| `ms-maple.jpg` | kitchen cafe and bar tables, drum tables (the same oak, lightened) | https://polyhaven.com/a/oak_veneer_01 | Poly Haven | CC0 |
+| `ms-carpet.jpg` | study grey plank carpet (greyscaled, levelled, times a plank pattern drawn with ImageMagick) | https://ambientcg.com/view?id=Carpet012 | ambientCG | CC0 |
+
+The reference photos `ms-13-ground-floor-kitchen-view-north-msktd.jpg`, `ms-14-ground-floor-lounge-ur.jpg` and `ms-15-glassbay-lounge-interior-ur.jpg` are reference only, needs-clearance, and already listed in `reference/alt/meredith-south/sources.txt`. Every other Meredith South interior surface is drawn on a canvas in code.
 
 All other textures are already in the repo and recorded in `docs/assets.md`:
 - `hifi/g5-farwest/bricks085`, `concrete034`: ambientCG, CC0.

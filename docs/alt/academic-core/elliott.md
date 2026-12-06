@@ -177,6 +177,8 @@ Interior gaps:
 
 Shots: `int-elliott-stair`, `-balcony`, `-ref`, `-house`, `-aisle`, `int-elliott-sbs`.
 
+Fog: `interiorFog` is lowered from 0.3 to 0.12. The warm glow blob in `int-elliott-stair` and `int-elliott-stage` is unchanged at 0.12, so it isn't the density. It is most likely the volumetric seam: the renderer marches only `interiorBoxes[0]`, and the rotated hall's other boxes seem to fall back to sunlit outdoor air. That is world's fix.
+
 ![Elliott stair](../shots/academic-core/int-elliott-stair.jpg)
 ![Elliott balcony](../shots/academic-core/int-elliott-balcony.jpg)
 

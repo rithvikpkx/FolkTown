@@ -188,6 +188,20 @@ Shots, re-shot: `int-hicks-ref` (side by side), `-lawn-eye`, `-lawn-eye-night`, 
 
 ![Hicks ref](shots/academic-core/int-hicks-ref.jpg)
 
+#### H8 polish 3 (6 Dec)
+
+These are the coordinator notes after 543b04cc:
+- **Haze:** the module now sets `interiorFog: 0.12`. Before, the default dusty air washed the court out past about 10 m. Now the back rows, the far posts and the curtain wall read crisply.
+- **Posts:** wide light oak-veneer panels, 0.6 m deep and 0.3 m thick, leaning from ±0.49 to ±0.92 m. They use a new `oak` material with a canvas `veneerTex` (rotary-cut grain, leaf joints) in place of the floor planks. The collider changes again, to x±0.66 z±0.3 (re-bake needed).
+- **Density:**
+  - Laptops (base, lid, lit screen) sit on about 55% of the study-table seats, half of the pod side tables and about 45% of the group-room seats. The deterministic `rnd(311)` gives the same layout every pass.
+  - The front row of study tables (z 312.6) are computer desks, with a monitor on a foot plus a keyboard at each seat.
+  - Under the booth pods the carpet is now a dark patterned loop pile (`carpet2Tex`: charcoal-brown with a rust, slate and ochre fleck grid).
+  - The devices are mesh only, with no colliders. They add 4 materials (oak, carpet2, device, screen).
+- Perf (`interior-perf.mjs hicks`): 21 meshes, 67.0k tris, 8 lights. Far distances are within noise. Inside: 89.9 fps, 950 calls. Approach: worst frame 31.2 ms, 0 frames over 50 ms, 0 new programs. Walk-in (`hk-walkin.mjs`, fixes ON, map-refine a6af9f50): ALL OK.
+
+Shots re-shot: `int-hicks-ref` (side by side), `-court`, `-court-night`, `-booth`, `-walkin-3`.
+
 ## Elliott Hall of Music interior (`elliott.js`, lazy)
 
 The hall is enterable through the PURDUE BANDS door. The plan is in `hotspots/lib/alt-academic-core-elliott-interior.js` (`elliottPlan`, `elliottInteriorMats`, `HALL_POLY`). A dry pass gives the colliders, 8 lights and nav at load. The meshes are built on first approach (meshOnly kit, castShadow false): 24 meshes and 48.0k tris.

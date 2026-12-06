@@ -733,9 +733,10 @@ team is not active this phase); the edits there are kept to the hook, the door a
 * **Vestibule.** Cream terrazzo with a dark walk-off mat, grey wainscot under cream painted
   block, a trophy case with gold trophies, the LAMBERT FIELDHOUSE name, three LED strips, and
   a 4 m by 3 m opening (dark steel frame) into the hall through the west end wall.
-* **Hall** (90 m by 50 m). Grey sport floor, a 5-lane charcoal oval with white lane lines and
-  finish lines, the 8-lane gold sprint straight with upside-down lane numbers, the motion P,
-  the pole-vault and high-jump pits (tan tops on black bases, PURDUE TRACK & FIELD, the P
+* **Hall** (90 m by 50 m). Dark charcoal sport floor in the infield, a 5-lane charcoal oval
+  with thin white lane lines and finish lines, the bright gold 8-lane sprint straight with
+  upside-down lane numbers, a big gold and black motion P (15 m by 9.4 m), the pole-vault and
+  high-jump pits (black pads with PURDUE lettering on their sides, PURDUE TRACK & FIELD, the P
   square), uprights and bars, the long-jump sand pit and board, hurdle carts and PPP plyo boxes.
 * **Balconies.** North and south: black fascias with PURDUE RECORD banners and BOILER UP /
   HAMMER DOWN, doors under them, an aisle and 5-row bleachers (4 sections each), rails, and a
@@ -746,7 +747,14 @@ team is not active this phase); the edits there are kept to the hook, the door a
   brick with a limestone ledge, six tall daylight windows each (the centre pair taller), Big Ten
   pennants, the flag, a P banner, doors and scoreboards.
 * **Roof.** 14 arched steel ribs (haunch posts, top chords, diagonals), four purlin lattices per
-  slope, the pale fluted deck following the gable roof, 130 LED bars, the speaker cluster.
+  slope, the dark grey fluted deck following the gable roof (off-white ribs read against it),
+  130 bright LED bars, the speaker cluster.
+
+Polish round (no collider change): infield darkened to charcoal, the gold straight and the P
+brighter and bigger, the roof deck dark grey with brighter LED bars, the pit pads black with
+PURDUE labels, and the lane lines thinner (3.6 cm, 4 cm on the gold straight) so they no
+longer read heavy at distance. Ref p01 shows tan pit tops; they are black at the
+coordinator's request (the `pad` material colour in `lambert-interior.js` reverts it).
 
 Daylight windows follow the time of day (dark at night). The hall air is set to `fog: 1.3`
 (the default dusty interior air veiled the far end wall of a 90 m hall). Interior meshes do

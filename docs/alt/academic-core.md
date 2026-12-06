@@ -69,7 +69,9 @@ Perf (`tools/hifi/interior-perf.mjs university-hall`): 400/200/100/50/20 m shipp
 
 Shots: `shots/academic-core/int-univ-*.jpg` (entrance, entrance-night, door, commons, void-up, cafe, stair, overlook, overlook2, west, column) and `int-univ-sbs.jpg` (rendering | game).
 
-Gaps: two Memorial Mall trees (`memorial-mall.js`, not ours) 4 m off the east centre wall at about (−82.1, 228.0) and (−81.6, 220.4) push their crowns through the wall under the F2 slab (int-univ-column); chairs are lighter than the ref's dark grey; no people, laptops or table props; the F2 rooms off the balcony are fake doors; the stair is a straight oak flight (the ref's stair hall is off-camera); the west windows look out on inferred landscaping.
+Polish (6 Dec, coordinator notes): the café chairs are darker walnut in two tones (0x8a5e3e / 0x6a4630) with a scattered yaw, and fewer (8 staggered tables); the carpet medallion repeat is half the size; the filigree and railing posts are dark iron (0x3a3d40). The café colliders changed (needs a re-bake). Re-run after the coordinator's re-bake (a6b9968d) and this pass: `.scratch/uh-walkin.mjs` ALL OK with collision fixes ON and with `colfix=0`. Perf: 21 meshes, 28.4k tris, 8 lights; 400/200 m shipped vs no interior within noise, inside 89 fps, 904 calls; approach 81.3 fps, worst 32.3 ms, 0 over 50 ms, 0 new programs. `int-univ-commons`, `-cafe`, `-overlook`, `-stair` and `int-univ-sbs` re-shot.
+
+Gaps: two Memorial Mall trees (`memorial-mall.js`, not ours) 4 m off the east centre wall at about (−82.1, 228.0) and (−81.6, 220.4) push their crowns through the wall under the F2 slab (int-univ-column; world is fixing them); no people, laptops or table props; the F2 rooms off the balcony are fake doors; the stair is a straight oak flight (the ref's stair hall is off-camera); the west windows look out on inferred landscaping.
 
 ## Stanley Coulter Hall (`stanley-coulter.js`)
 
@@ -182,7 +184,7 @@ Spaces:
 - a balcony that is seen, not reached;
 - a 1.2 m stage behind a gilt proscenium with velour legs and a band set-up, reached by stairs at both ends of the apron.
 
-The exterior prism over the ring is replaced by explicit shell solids, and the entrance landing and steps now have their own colliders. Full notes, the walk-in test, perf and gaps are in `academic-core/elliott.md` (Interior).
+The exterior prism over the ring is replaced by explicit shell solids, and the entrance landing and steps now have their own colliders. Polish (6 Dec): darker house, blue stage wash with additive beams, row definition (dark shells, alternate seat tones, step lights), curved balcony fascia (colliders changed), `interiorFog: 0.3`; 29 meshes, 73.0k tris. Full notes, the walk-in test, perf and gaps are in `academic-core/elliott.md` (Interior).
 
 ![Elliott ref](shots/academic-core/int-elliott-ref.jpg)
 

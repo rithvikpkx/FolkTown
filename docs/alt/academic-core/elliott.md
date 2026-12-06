@@ -143,10 +143,26 @@ Shots: `int-elliott-entrance`, `-entrance-night`, `-walkin-1`, `-walkin-2`, `-ro
 ![Elliott foyer](../shots/academic-core/int-elliott-walkin-2.jpg)
 ![Elliott stage](../shots/academic-core/int-elliott-stage.jpg)
 
+### Polish (6 Dec)
+
+Coordinator critique after 82c546b1: the house was too bright and flat, the seats read as one red field, the fascia was straight. Changes (all in `alt-academic-core-elliott-interior.js`):
+- **Darker house:** near-black panels, ceiling, beams and proscenium wall; carpet, seats, shells, gaps, risers, panels and proscenium take the interior env probe at `envMapIntensity` 0.35 (the probe sees the lit foyer and stage, and greyed the dark surfaces). The two house lights are cool (0xb8c4ff) at intensity 8.
+- **Blue stage wash:** a blue wash light over the apron (it replaces the rear promenade light, still 8 lights), blue light pools on the apron and pit and a pink pool centre stage, blue ceiling lenses and a blue house cove, and 8 additive light beams (6 from the proscenium truss into the house, 2 onto the stage; canvas gradient, MeshBasic, not flagged `userData.interior`, since the env probe would multiply it to black). The striped acoustic panels are kept.
+- **Row definition:** a `rowDefs` pass over the seatRows layout (orchestra and balcony) adds dark back shells per seat with a dark gap strip between them, the alternate rows' seat tops in a darker red, and amber step lights at both ends of every run.
+- **Curved balcony fascia:** bowed in 16 chords (`FZ(x) = 38.3 − 1.8(1 − ((x − 29.3)/28.8)²)`), with a brass cap and gilt lines, carpet and soffit infill; per-chord colliders replace the straight fascia collider (**colliders changed, needs a re-bake**).
+- **Fog:** `interiorFog: 0.3` in the module return (world's opt-in).
+- **Balcony stair: deferred.** It needs walkable per-row balcony colliders (the 6 group colliders are 1.05 m steps), a stairwell through the slab or the partition and a walk-in test; proposed as a separate pass.
+
+Numbers: 29 meshes, 73.0k tris, 8 lights, 222 solids, 12 navOpen. Perf (`interior-perf.mjs elliott`): 400 and 200 m shipped vs no interior identical (861 / 801 calls); 100/50/20 m within noise; inside 94 fps, 814 calls, 2.30M tris; approach 86.7 fps, worst frame 63.5 ms, 2 over 50 ms, 2 new programs (the beam material). Walk-in (`.scratch/el-walkin.mjs`): ALL OK with collision fixes ON and with `colfix=0`.
+
+Shots: `int-elliott-ref`, `-ref-night`, `-house`, `-house-night`, `-aisle`, `-stage`, `int-elliott-sbs` (photo | game).
+
+![Elliott sbs](../shots/academic-core/int-elliott-sbs.jpg)
+
 Interior gaps:
-- The balcony is unreachable, and its fascia is straight (the photo shows it curving at the sides).
-- The orchestra rake is shallow, so from the promenade the seat backs read as one red field.
-- In daylight, the global haze shows inside the house when looking toward the sun. Interiors have no fog override (world infrastructure).
+- The balcony is unreachable (see above).
+- The volumetric haze uses only the first interior box (`level.interiorBoxes[0]`), and the rotated hall's boxes are world-aligned strips, so the stage view shows a vertical haze seam and glow. This is render infrastructure (world), present with or without `interiorFog`.
+- The proscenium wall still reads mid grey at a distance; the blue wash tints it only near the apron.
 - The foyer layout, the box offices and the rotunda dome are inferred: no interior photos of the foyer were found.
 
 ## Honest gaps

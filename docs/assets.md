@@ -1652,7 +1652,7 @@ hort-garden-pergola.jpg | https://www.flickr.com/photos/97578613@N08/39304836635
 hgrh-headhouse-bench.jpg | https://www.flickr.com/photos/97578613@N08/39491582294/ | David441491 | CC BY-NC-ND 2.0 | head house wall, tile eave, bench and paver walk
 ```
 
-### hovde (9 files, 1 needs-clearance)
+### hovde (12 files, 3 needs-clearance)
 
 ```text
 01.jpg	https://commons.wikimedia.org/wiki/File:Engineering_Fountain_Purdue_University_2016_01.jpg	Julian Herzog (Website)	CC BY 4.0	8816x4487
@@ -1664,6 +1664,9 @@ hgrh-headhouse-bench.jpg | https://www.flickr.com/photos/97578613@N08/3949158229
 07.jpg	https://commons.wikimedia.org/wiki/File:Purdue_HovdeHall.jpg	unknown	Public domain	800x600
 21.jpg	https://commons.wikimedia.org/wiki/File:EngineeringMall.jpg	Tstuddud at English Wikipedia	Public domain	2560x1920
 22.jpg	https://commons.wikimedia.org/wiki/File:Purdue_Egrfountain_jc.jpg	Geek404	CC BY-SA 3.0	2722x1814
+23.jpg	https://www.flickr.com/photos/boilermakerwes/3608672633 (via Openverse f3e7415e; file https://live.staticflickr.com/3634/3608672633_a4ff5955d2_b.jpg)	boilermakerWes	CC BY-NC-ND 2.0 needs-clearance	porch doors
+24.jpg	https://www.flickr.com/photos/boilermakerwes/3608649743 (via Openverse 40ed366c; file https://live.staticflickr.com/3635/3608649743_6d9149991a_b.jpg)	boilermakerWes	CC BY-NC-ND 2.0 needs-clearance	name plaque
+# interior: no freely downloadable interior photos found (Wikimedia Commons, Openverse); Purdue archives returned 403/unreachable and were not bypassed. Interior is inferred from period practice and the exterior.
 ```
 
 ### knoy (17 files, 12 needs-clearance)

@@ -9,7 +9,7 @@ Branch `alt/world`. Covers goals 1 to 3 of the world brief at a first level of q
 **Pipeline** (`packages/map-tools/src/`):
 - `alt-fetch-osm.py` fetches Overpass for the whole bbox and the ring, caching to `data/raw/alt-world/osm-extent.json`.
 - `alt-fetch-dem.py` pulls USGS 3DEP bare earth from the 3DEP ImageServer. It writes a 1 m grid over the detailed area and 6 m over the ring, resampled through each tile's geotransform so there are no seams.
-- `alt-bake-terrain.py 2.0` writes `public/campus/hifi/terrain-rg16.png` (2 m, 2136 × 2016), `terrain-ring-rg16.png` (12 m) and `terrain.json` (levels, 60 m blend, datum 189.95).
+- `alt-bake-terrain.py 2.0` writes `public/campus/hifi/terrain-rg16.png` (2 m, 2136 × 2016), `terrain-ring-rg16.png` (12 m) and `terrain.json` (levels, 60 m blend, datum 189.95). Afterwards run `node tools/terrain-pack.mjs`: it writes the packed heights the page downloads (`*.h16.gz`) and names them in `terrain.json`; `pnpm test` and the site's build fail until it has been run.
 - `alt-bake-zone.py` (run with `uv run --with shapely`) writes `data/zones/hifi-campus.json` (4.2 MB) with these counts:
   - 5,412 buildings. Height comes from LiDAR `heightLidar` for 1,359, OSM levels × 3.6 m for 52, manual fixes for 5, OSM height for 1, and a type default for 3,995. Tiers: 1,400 medium, 4,012 low.
   - 7,313 paths, 2,411 areas (48 water, clipped to the ring with holes kept), 2,567 street features, 5,488 trees.
@@ -449,6 +449,37 @@ The "no counter change" slow frames were the HUD minimap, which renders with its
 - Airport line (x −400 → −632): rebuild 91 → 23 ms, the next render 41 → 11 ms, the frame 102 → under 40 ms (no frame over 40 ms at the swap). The reused world matches a forced full rebuild exactly: same position, colour, edge and owner sums.
 - No new assets.
 
+### Round 9k (6 December 2026): KTX2 textures, opt-in trial (`?ktx2=1`)
+
+GPU-compressed copies of the 120 photo textures that go through the three shared loaders: `ground.js` `loadSet`, `hotspots/lib/common.js` `tex()` and the roofs atlas in `env/roofs.js`. They're used only with `?ktx2=1`. Without the parameter, `loadTex` is exactly `TextureLoader.load(url)`: no `/ktx2` or `/basis` requests, no transcoder, same textures. Whether to make it the default is the owner's call.
+
+- **Helper:** `hifi/ktx2.js` `loadTex(url, { flipY })` returns its texture synchronously, as TextureLoader does.
+  - Per file, one transcode in KTX2Loader's workers (4), from `public/ktx2/<same path>.ktx2` with the transcoder in `public/basis/`.
+  - Every texture asking for that file, and every clone of one (made before or after the transcode lands), shares the transcoded `Source`, so the GPU upload happens once per file and sampler.
+  - A file not in `ktx2-manifest.js`, or asked for with the other flipY, gets the jpg. If the transcode fails, the same texture objects fall back to the jpg.
+  - Counters are in `window.__ktx2`.
+- **Encoder:** `tools/alt-world-ktx2.mjs <list.json>` uses `basisu` 2.50 (`brew install basis_universal`). KTX-Software has no brew formula and its pkg needs sudo; basisu writes the same KTX2 / Basis Universal files.
+  - Colour maps: ETC1S at quality 90, with sRGB mips.
+  - Normal maps: UASTC + zstd, linear, renormalised mips.
+  - Data maps: UASTC, linear.
+  - Files read with flipY = true are encoded flipped (`-y_flip`), because compressed uploads ignore flipY. The roofs atlas (flipY = false) is not flipped.
+  - Sizes are rounded to multiples of 4. The jpg / png / webp originals stay in place as fallbacks.
+- **Files:** 120 textures, 81 ETC1S, 38 UASTC normal and 1 UASTC data. Disk: 31 MB of originals, 39 MB of `.ktx2` (the UASTC normals are larger on disk than the jpgs). GPU: 675 MB as RGBA8 with mips becomes 175 MB transcoded.
+- **A/B, uncapped:** two runs per mode on a machine shared with other teams' Chrome jobs, so the frame numbers are noisy.
+
+  | Measure | jpg (A) | KTX2 (B) |
+  |---|---|---|
+  | Load-time upload ms | 1,423 / 1,877 | 1,098 / 1,296 |
+  | GPU-process footprint after ready | 5,792 / 5,735 MB | 5,352 / 5,127 MB (about −500 MB) |
+  | Time to ready | 12.3 / 19.7 s | 14.5 / 22.9 s (about +2.5 s, the transcode queue) |
+  | Mall approach: upload ms in the leg | 63 / 104 (worst frame 38 / 63) | 10 / 15 (worst frame 5 / 10) |
+  | Mall approach: frames over 50 ms | 3 / 7 | 3 / 14 |
+  | Elliott approach: frames over 50 ms | 1 / 5 | 1 / 1 |
+
+  The B2 mall run's 14 was the busiest run (p50 20 ms in both modes).
+- **Shots:** `ktx-mall`, `ktx-roofs` and `ktx-fountain` (A | B side by side) show no visible banding on the sky, pavers, normals or roof atlas.
+- **Assets:** no new sources. Each `.ktx2` under `public/ktx2/` is a derived copy of the file at the same path under `public/` and inherits that file's source, author and licence row. The Basis transcoder (`public/basis/basis_transcoder.{js,wasm}`) is copied from three r180 (`examples/jsm/libs/basis/`); Binomial basis_universal, Apache 2.0.
+
 ## Known gaps and next steps
 
 1. **Junctions:** curb returns, corner fillets, roundabout island edges and turn arrows are in (round 3). No driveway aprons; service-road junctions get asphalt fans but no curb returns. Medians aren't needed so far (OSM maps dual carriageways as separate ways). Bridge decks are visual only, with no walk floor.
@@ -476,3 +507,5 @@ The "no counter change" slow frames were the HUD minimap, which renders with its
 | Asphalt031 (1K colour, normal, roughness) | https://ambientcg.com/view?id=Asphalt031 | ambientCG (Lennart Demes) | CC0 |
 | qwantani_night_puresky (2K HDRI, darkened jpg) | https://polyhaven.com/a/qwantani_night_puresky | Greg Zaal, Jarod Guest (Poly Haven) | CC0 |
 | Concrete034 (1K colour, normal, roughness) | https://ambientcg.com/view?id=Concrete034 | ambientCG (Lennart Demes) | CC0 |
+| KTX2 copies, `public/ktx2/**` (round 9k, derived) | Encoded from the file at the same path under `public/` | Same as that original's row | Same as that original's row |
+| Basis Universal transcoder, `public/basis/` | three r180 `examples/jsm/libs/basis/` (https://github.com/BinomialLLC/basis_universal) | Binomial LLC | Apache 2.0 |

@@ -202,6 +202,8 @@ describe('http endpoints', () => {
     const res = await fetch(`http://127.0.0.1:${s.port}/healthz`);
     expect(res.status).toBe(200);
     expect(res.headers.get('cache-control')).toBe('no-store');
+    // a page on any site may read it: a branch preview looks for the server on its own build
+    expect(res.headers.get('access-control-allow-origin')).toBe('*');
     const body = (await res.json()) as Record<string, unknown>;
     expect(body).toEqual({
       ok: true,
@@ -223,6 +225,7 @@ describe('http endpoints', () => {
     expect((await fetch(url, { headers: { authorization: 'Bearer nope' } })).status).toBe(404);
     const ok = await fetch(url, { headers: { authorization: 'Bearer sesame' } });
     expect(ok.status).toBe(200);
+    expect(ok.headers.get('access-control-allow-origin')).toBeNull(); // only /healthz is for pages
     const body = (await ok.json()) as { ticks: object; runtime: object; host: object };
     expect(body).toMatchObject({
       version: 'dev',

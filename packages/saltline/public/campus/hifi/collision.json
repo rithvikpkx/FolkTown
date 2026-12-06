@@ -1,12 +1,12 @@
 {
   "format": "FTCB",
   "version": 2,
-  "sha256": "b76b8bf27bcd44d97cc25466dae2694c9266de0c769ab412d9953f5dbb864412",
+  "sha256": "7d5bf004943145563192909c8647d98433dc8c242d12885155aa580ca1bdb2d7",
   "terrainEncoding": "delta",
   "counts": {
-    "boxes": 57738,
-    "prisms": 15727,
-    "polyCoords": 223770,
+    "boxes": 57995,
+    "prisms": 15930,
+    "polyCoords": 225736,
     "strings": 30,
     "terrainNodes": 4569245,
     "navCells": 5550625,
@@ -14,7 +14,7 @@
     "arenas": 11
   },
   "sizes": {
-    "raw": 23884996,
-    "gz": 11750608
+    "raw": 23915157,
+    "gz": 11769649
   }
 }

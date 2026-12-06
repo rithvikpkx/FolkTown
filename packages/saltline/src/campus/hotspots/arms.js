@@ -15,8 +15,18 @@ import { canvasTex, makeFace, fRevS, fRevY, fBox, rBox, tube, vCyl, blob, lodPum
 import { pbr } from './lib/g5-farwest-kit.js';
 import { parallaxGlassMaterial } from './lib/glass.js';
 import { armsInterior } from './lib/alt-academic-eng-int-arms.js';
+import { fetchAhead } from '../hifi/ahead.js';
 
 const STATUE = import.meta.glob('./lib/alt-academic-eng-arms-statue.js');
+const AHEAD_BASE = (import.meta.env?.BASE_URL ?? '/') + 'campus/'; // lib/common.js BASE
+/**
+ * The statue's two models, asked for when the builds start (hifi/ahead.js) rather than when this build reaches the statue.
+ * The addresses are the ones lib/alt-academic-eng-arms-statue.js loads: its code only arrives after the builds, too late to ask it.
+ */
+export function ahead() {
+  if (!STATUE['./lib/alt-academic-eng-arms-statue.js']) return;
+  for (const f of ['statue.glb', 'statue-far.glb']) fetchAhead(AHEAD_BASE + 'hifi/arms/' + f);
+}
 const ID = 'arms';
 const C = [-75, -405], FAR = 250;
 const FL = [0, 4.8, 9.2, 13.6]; // bar floor lines

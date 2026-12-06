@@ -14,6 +14,7 @@ import { BoxGeometry, CanvasTexture, Color, ConeGeometry, MeshBasicMaterial, Cyl
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { Bucket, cap, offset, ring } from '../facades.js';
 import { TOD } from '../env/sky.js';
+import { canWait } from '../hifi/texture-hold.js';
 import { unionInterior, clipBuckets, clipHalf, swingProxy, CARVE, CARVE_LOW } from './lib/union-interior.js';
 
 const BASE = import.meta.env.BASE_URL + 'campus/hotspots/union/';
@@ -105,7 +106,7 @@ function flagsTexture() { // atlas of three 256x160 flags: United States, Purdue
 
 function materials() {
   const std = (o) => new MeshStandardMaterial({ side: DoubleSide, ...o });
-  const load = (m, file, tint, base = BASE, mul) => new TextureLoader().load(base + file, (t) => { t.wrapS = t.wrapT = RepeatWrapping; t.anisotropy = 8; t.colorSpace = SRGBColorSpace; m.map = t; m.color.set(tint && base !== BASE ? tint : 0xffffff); if (mul) m.color.setRGB(mul[0], mul[1], mul[2]); m.needsUpdate = true; }, undefined, () => m.color.set(tint));
+  const load = (m, file, tint, base = BASE, mul) => new TextureLoader().load(base + file, (t) => { t.wrapS = t.wrapT = RepeatWrapping; t.anisotropy = 8; t.colorSpace = SRGBColorSpace; m.map = t; m.color.set(tint && base !== BASE ? tint : 0xffffff); if (mul) m.color.setRGB(mul[0], mul[1], mul[2]); m.needsUpdate = true; }, undefined, canWait(() => m.color.set(tint)));
   const brick = std({ color: 0x6e4a3e, roughness: 0.93, vertexColors: true }), stone = std({ color: 0xb4ad9f, roughness: 0.82 });
   // alt/dorms-north (coordinator critiques, photos 01/05): the baked brick (mean 129,79,67) first read too bright red; the round-1 fix overshot to grey-brown. The real
   //   Union brick is a warm red-orange-brown tapestry with light limestone trim, so the map keeps most of its red and loses a little blue; the stone is a light grey-buff

@@ -155,15 +155,27 @@ export interface RunningServer {
   drain(): Promise<void>;
 }
 
-function sendJson(res: ServerResponse, status: number, body: unknown): void {
+function sendJson(
+  res: ServerResponse,
+  status: number,
+  body: unknown,
+  headers: Record<string, string> = {},
+): void {
   const text = JSON.stringify(body);
   res.writeHead(status, {
     'content-type': 'application/json; charset=utf-8',
     'cache-control': 'no-store',
     'content-length': Buffer.byteLength(text),
+    ...headers,
   });
   res.end(text);
 }
+
+/**
+ * `/healthz` is public, and a page on any site may read it: a branch preview asks each test server
+ * what it runs to find the one on its own build (packages/saltline/src/net/servers.js).
+ */
+const HEALTH_HEADERS = { 'access-control-allow-origin': '*' };
 
 function bearerMatches(req: IncomingMessage, token: string): boolean {
   if (token === '') return false;
@@ -371,7 +383,7 @@ export async function startServer(
       return;
     }
     if (path === '/healthz') {
-      sendJson(res, draining ? 503 : 200, health());
+      sendJson(res, draining ? 503 : 200, health(), HEALTH_HEADERS);
       return;
     }
     if (path === '/metrics') {

@@ -896,6 +896,98 @@ outside), so no plugs. The E-zone shell runs now top out at the drawn roof deck 
 Gaps: there are no people, no water polo goals or backstroke flags, and the west leisure pool
 behind the window wall stays exterior only.
 
+## Interiors: Amelia Earhart Terminal (`hotspots/airport-terminal.js`, `hotspots/lib/airport-terminal-interior.js`)
+
+The lobby and gate lounge of the Purdue University Airport terminal, entered on foot from the
+landside plaza through the cream portal on the north face. Cleared by the coordinator to edit
+`airport-terminal.js` (hook, door, solids split, marked `context:`).
+
+* **Portal.** The middle two glazing bays of the portal (x -1480.9 to -1478.9, 2.5 m high) are
+  sliding doors parked open behind the side lites. The room side gets its own frame: full height
+  jambs and door bay posts, the meeting post only above the door head, and no sill bar across
+  the door bays.
+* **Lobby** (18.5 m by 14.6 m between the bag room and the service corridor, 5.6 m to the black deck). Polished grey concrete with the large gold
+  motion-P inlay. The long dark mural on the east wall carries a sepia Earhart portrait,
+  "WELCOME TO / AMELIA EARHART TERMINAL / PURDUE UNIVERSITY AIRPORT" and a ghosted Electra, behind
+  a belt stanchion line. United check-in counters, kiosks and the baggage sign stand on the west
+  side. A white partition at the south end holds the TSA checkpoint (X-ray with roller tables,
+  walk-through arch, open exit lane), the Baggage Claim doors and the hanging TSA / Baggage
+  Claim signs.
+* **Gate lounge** (22 m by 18 m). Black beam seating in back-to-back rows (three bands, two
+  groups) facing the apron windows, a TV, the gate desk and sign, the FIDS, and restroom doors.
+* Both rooms share a white wall with a black band, a black open ceiling (deck, open-web joists,
+  girders), round black ducts with diffusers and white flat LED panels.
+
+Five lights (lobby and lounge). Interior meshes cast no sun shadows. The build is lazy:
+colliders, lights, `interiorBoxes` and `navOpen` come from a dry plan at load, the meshes on
+first approach.
+
+`airport-terminal.js` edits (all marked `context:`):
+1. Import and call `airportTerminalInterior(ab)`.
+2. Glass split. The portal `sash()` now draws only the frame and transom. Its side lites and
+   transom glass, the south airside sashes and the lounge window go to a new glass group (GE);
+   the door bay glass goes to GD. The bag room window stays in the old group. While the interior
+   shows, `update()` swaps GE from the parallax glass to a clear glass mesh that shares its
+   geometry and hides GD (the doors read open). The door pulls are removed.
+3. Solids: the AE prism is replaced by a shell in world y: north strips either side of the
+   door gap, a lintel from the door head (`noNav`, `proxyFrom`), the south, west and east walls,
+   a roof slab from the deck to the top (`proxyFrom`), and the interior's solids.
+4. The module returns `covers` (TM, the plaza slab, AE, so the terrain stays under the
+   footprint), `boxes`, `interiorBoxes`, `lights`, `navOpen`, `interior`, `noGrass` and `update`.
+
+References: `reference/alt/airport-terminal/earhart-terminal-interior-lobby.jpg` (mural, P,
+stanchions, TSA sign), `earhart-terminal-interior-blockp.jpg` (counters, kiosks, United sign,
+Baggage Claim), `earhart-terminal-gate-lounge.jpg` (seating, ceiling, windows). The portrait is
+Wikimedia Commons "Amelia Earhart, 1928.jpg" (Wide World Photos, public domain), sepia toned at
+`public/campus/hotspots/airport/earhart-portrait.jpg` (in `assets.md`). Everything else is canvas.
+
+Colliders: **changed** (the AE prism becomes a shell plus interior boxes; 9 solids, 30 boxes).
+The capsule walk (G.physics.moveCapsule, r 0.32, h 1.8, step-up, fixes ON, `.scratch/atwalk.mjs`)
+passes: plaza → door gap → lobby → TSA exit lane and the arch lane → lounge aisles → gate area
+→ back out to the plaza, on a floor at -6.43 world. Expected blocks (all confirmed): the X-ray
+roller table, the north wall from inside and outside, the side lites from both sides, the south
+wall from outside and the closed airside door from inside, the west and east walls both ways,
+the partition, the counter, the mural stanchions and the seating bands. Ground tops: floor
+-6.43, roof -0.42, lintel -0.03, plaza -6.57.
+
+Numbers: interior 12 meshes, 19.2k triangles, 5 lights, within the 30 / 90k / 5 budget. Calls
+(shipped / no interior): inside 415; 20 m 410 / 364; 50 m 414 / 368; 100 m 384 / 384; 200 m
+371 / 371; 400 m 402 / 402. fps 92 to 117 throughout. The approach run (27.8 s) holds 115 fps
+with a worst frame of 30.3 ms, no frame over 50 ms and no new programs.
+
+Shots (`docs/alt/shots/context/`): `int-airport-lobby-vs-ref.jpg`,
+`int-airport-blockp-vs-ref.jpg`, `int-airport-gate-vs-ref.jpg`, `int-airport-tsa.jpg` (ref
+left), `int-airport-lobby-daynight.jpg`, `int-airport-exterior-daynight.jpg`.
+
+Gaps: there are no people, no baggage claim room or restroom interiors, the bag room and the
+service corridor stay solid, and the airside door is closed.
+
+Polish (after merge, no collider change):
+* **Screens fixed.** The screen material read `this.atlas` with `this` bound to the definitions,
+  so it had no map. Every screen (TV, FIDS, kiosks, gate sign, exit signs) drew plain white. The
+  lazy material getter now binds the material set.
+* **Floor.** A lighter, even terrazzo field with fine aggregate (22k flecks per tile, repeated
+  1.6 times per 2 m). The large dark blotches are gone. Colour 0xdcdad6. Roughness goes from 0.22
+  to 0.34 and env from 1.2 to 1.0, so the point lights give a soft sheen instead of two hot spots.
+* **Ceiling.** The ducts get lighter seam bands every 1.2 m (spiral duct). The drops are longer
+  (to 3.9 m), with large round diffusers in two greys. A grey sprinkler main runs along z, with
+  branch lines every 3.2 m and pendant heads. A four-conduit bundle runs along the east side.
+  These merge into existing buffers, so the mesh count doesn't change.
+* **Mural.** The portrait panel is warmer sepia charcoal and meets the welcome panel on a slanted
+  seam. "A LEGEND. / A BOILERMAKER." is set large (84 px, about 0.55 m) over the portrait's
+  shoulder. A tan hanging "TSA →" sign over the mural's north end follows the ref, with the
+  arrow turned to this layout's checkpoint (west).
+* **Walls and seats.** Wall albedo is lowered (0xdedcd7). The dark base strip is now 0.16 m on
+  every wall run. White wheelchair markers sit on the west end seats of the first two
+  north-facing rows.
+
+The interior is now 12 meshes, 23.0k triangles and 5 lights. The capsule walk re-run is
+unchanged. Shot: `int-airport-polish.jpg` (mural, TSA sign, ceiling, accessible seat, TV, FIDS).
+The other `int-airport-*` composites are refreshed. Perf (machine load about 12): calls with the
+interior vs without are 370/402 at 400 m, 403/403 at 200 m, 416/416 at 100 m, 414/400 at 50 m
+and 378/396 at 20 m, and 383 inside. The approach run's worst frame is 35.3 ms, with 0 frames
+over 50 ms and 0 new programs.
+
 ## Look rounds
 
 * Round 1: grey boxes replaced; palette too uniform. Round 2: NE houses read well, hip

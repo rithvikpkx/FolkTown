@@ -1,12 +1,12 @@
 // Shared helpers for the v5 hotspots (elliott.js, memorial-mall.js). Lives in lib/ so import.meta.glob('hotspots/*.js') does not pick it up.
-import { BufferGeometry, ClampToEdgeWrapping, DoubleSide, Float32BufferAttribute, Mesh, MeshStandardMaterial, RepeatWrapping, Shape, ShapeGeometry, SRGBColorSpace, TextureLoader } from 'three';
+import { BufferGeometry, ClampToEdgeWrapping, DoubleSide, Float32BufferAttribute, Mesh, MeshStandardMaterial, RepeatWrapping, Shape, ShapeGeometry, SRGBColorSpace } from 'three';
+import { loadTex } from '../../hifi/ktx2.js';
 
 export const BASE = (import.meta.env?.BASE_URL ?? '/') + 'campus/';
 export const rng = (seed) => () => ((seed = (Math.imul(seed ^ (seed >>> 15), 1 | seed) + 0x6d2b79f5) | 0), ((seed ^ (seed >>> 14)) >>> 0) / 4294967296);
 
-const loader = new TextureLoader();
 export function tex(url, { srgb = true, aniso = 8 } = {}) {
-  const t = loader.load(BASE + url);
+  const t = loadTex(BASE + url); // (?ktx2=1: KTX2 copy, team world trial)
   t.wrapS = t.wrapT = RepeatWrapping; t.anisotropy = aniso; if (srgb) t.colorSpace = SRGBColorSpace;
   return t;
 }

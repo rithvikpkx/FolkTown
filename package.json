@@ -8,6 +8,7 @@
     "saltline": "pnpm --filter @folktown/saltline dev",
     "server": "pnpm --filter @folktown/server dev",
     "deploy:server": "node tools/net/deploy-danbot.mjs",
+    "test-server": "node tools/net/test-server.mjs",
     "net:setup": "bash tools/net/danbot-setup.sh",
     "net:bake": "node tools/net/collision-bake.mjs",
     "net:soak": "node tools/net/soak.mjs",

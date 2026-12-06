@@ -17,6 +17,7 @@
 import { BoxGeometry, Group, Mesh, MeshBasicMaterial, MeshStandardMaterial, DoubleSide, PlaneGeometry, Vector3 } from 'three';
 import { BASE, Buf, std } from './common.js';
 import { canvasTex } from './g7-extras-kit.js';
+import { takeAhead } from '../../hifi/ahead.js';
 
 // plinth (metres, model frame). Measured from the Flickr close-ups (figure seated height 1.16 m at 125% scale as the yardstick):
 // lower block 2.23 x 0.74 x 0.92 on a recessed dark base strip, upper block 2.15 x 0.30 x 0.85 shifted toward the figure's
@@ -31,8 +32,12 @@ export const ARMS_PLINTH = {
 async function loadGlb(url) {
   const [{ GLTFLoader }, { MeshoptDecoder }] = await Promise.all([import('three/examples/jsm/loaders/GLTFLoader.js'), import('three/examples/jsm/libs/meshopt_decoder.module.js')]);
   const ld = new GLTFLoader(); ld.setMeshoptDecoder(MeshoptDecoder);
+  const bytes = takeAhead(url); // asked for when the builds started (hifi/ahead.js), not only now
+  if (bytes) { try { return (await ld.parseAsync(await bytes, url.slice(0, url.lastIndexOf('/') + 1))).scene; } catch { /* the ordinary load */ } }
   return (await ld.loadAsync(url)).scene;
 }
+
+const GLB = BASE + 'hifi/arms/'; // hotspots/arms.js asks for the two models ahead by these addresses (its `ahead`)
 
 // deterministic hash noise in [-1, 1]
 const hn = (a, b, c = 0) => { const s = Math.sin(a * 127.1 + b * 311.7 + c * 74.7) * 43758.5453; return (s - Math.floor(s)) * 2 - 1; };
@@ -145,8 +150,7 @@ export async function buildArmstrongStatue(G = {}, { x = 0, z = 0, y = 0, yaw = 
   let trisFig = 0, trisFigFar = 0, source = 'glb';
   const figNear = new Group(), figFar = new Group(); figNear.name = 'arms-statue-fig-near'; figFar.name = 'arms-statue-fig-far'; figFar.visible = false;
   try {
-    const url = BASE + 'hifi/arms/';
-    const [sn, sf] = await Promise.all([loadGlb(url + 'statue.glb'), loadGlb(url + 'statue-far.glb')]);
+    const [sn, sf] = await Promise.all([loadGlb(GLB + 'statue.glb'), loadGlb(GLB + 'statue-far.glb')]);
     trisFig = prep(sn); trisFigFar = prep(sf);
     figNear.add(sn); figFar.add(sf);
     far.add(sf.clone());

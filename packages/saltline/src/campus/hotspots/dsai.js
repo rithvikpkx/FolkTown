@@ -8,12 +8,16 @@
 // a 1-storey infill under a flat roof, and the 1-storey east block whose roof is the green-roof terrace (pavers, sedum, red rail).
 // The 2024 entrance (black louvred portal, white canopy, storefront) sits in the NW face of the NW bar beside the 1930 wing.
 // References: reference/alt/dsai/ (MSKTD key photo, JMoga11 green-roof photos; see sources.txt), Esri ortho (scratch only), OSM.
+// Walk-in interior (lib/alt-academic-eng-int-dsai.js: lobby, commons, learning-stair atrium, gallery): the NW bar, infill and
+// cross-wing solids are split round it (slab y0), and a veil (dsai-veil: the storefront glass, mullions, transoms and door
+// leaves) hides while the interior is shown so the open door reads from inside.
 import { Group } from 'three';
 import { buildWalkTrees } from '../env/trees.js';
 import { Buf, fillPoly, ribbon, std, tex, rng, inPoly } from './lib/common.js';
 import { canvasTex, makeFace, fRevS, fRevY, fBox, aBox, tube, vCyl, blob, lodPump, sumTris } from './lib/g7-extras-kit.js';
 import { pbr } from './lib/g5-farwest-kit.js';
 import { parallaxGlassMaterial } from './lib/glass.js';
+import { dsaiInterior } from './lib/alt-academic-eng-int-dsai.js';
 
 const ID = 'dsai', FAR = 250;
 const O = [-61.9398, -223.7178], U = [0.6242978, 0.7811864], V = [-0.7811864, 0.6242978];
@@ -133,6 +137,7 @@ export async function build(G, zone) {
     sign: std({ map: sign.t, transparent: true, alphaTest: 0.35, roughness: 0.4, ...POFF }),
   };
   const B = Object.fromEntries(Object.entries(M).map(([k, m]) => [k, new Buf(m)]));
+  const VB = { sf: new Buf(M.sf), black: new Buf(M.black), mech: new Buf(M.mech) }; // the entrance veil (hidden while the interior shows)
   const FM = {
     f30: std({ map: far30(), roughness: 0.9 }), f89: std({ map: far89(), roughness: 0.9 }), fLow: std({ map: farLow(), roughness: 0.9 }),
     fTile: M.tile, fFlat: M.memb, fGreen: std({ color: 0x7d8466, roughness: 0.95 }), fDark: M.soffit, fCup: std({ color: 0x7e4434, roughness: 0.9 }),
@@ -185,9 +190,9 @@ export async function build(G, zone) {
     if (o.tr) { const y = y0 + (y1 - y0) * o.tr; fBox(B.wfr, f, s0, s1, -dep, fo + 0.02, y - 0.04, y + 0.04, 1); }
     if (o.sill !== false) fBox(B.stone, f, s0 - 0.08, s1 + 0.08, -0.05, 0.08, y0 - 0.12, y0, 0.5);
   };
-  const leaves = (f, c, o, h = 2.4, n = 2, mat = B.black) => { // glass door leaves: frames + pulls
+  const leaves = (f, c, o, h = 2.4, n = 2, mat = B.black, pull = B.mech) => { // glass door leaves: frames + pulls
     const w = 0.92, a0 = c - (n * w) / 2;
-    for (let i = 0; i < n; i++) { const a = a0 + i * w; for (const s of [a, a + w]) fBox(mat, f, s - 0.05, s + 0.05, o - 0.02, o + 0.06, 0, h, 1); fBox(B.mech, f, a + w / 2 - 0.25, a + w / 2 + 0.25, o + 0.06, o + 0.1, 1.0, 1.04, 1); }
+    for (let i = 0; i < n; i++) { const a = a0 + i * w; for (const s of [a, a + w]) fBox(mat, f, s - 0.05, s + 0.05, o - 0.02, o + 0.06, 0, h, 1); fBox(pull, f, a + w / 2 - 0.25, a + w / 2 + 0.25, o + 0.06, o + 0.1, 1.0, 1.04, 1); }
     fBox(mat, f, a0, a0 + n * w, o - 0.02, o + 0.06, h - 0.06, h + 0.06, 1); fBox(mat, f, a0, a0 + n * w, o - 0.02, o + 0.06, 0, 0.14, 1);
   };
   const quoin = (f, s0, y0, y1, ext) => { // rusticated limestone corner pilaster, 1.0 m wide, blocks 0.56 + 0.06 joints
@@ -295,11 +300,11 @@ export async function build(G, zone) {
     const s0 = 5.4, s1 = 11.6, d = 0.3, f = fW;
     fBox(B.black, f, s0, s0 + 0.25, -d, 0.06, 0, 4.3, 1); fBox(B.black, f, s1 - 0.25, s1, -d, 0.06, 0, 4.3, 1);
     fRevY(B.black, f, s0, s1, 4.3, 0, -d, 1);
-    wq(B.sf, f, s0 + 0.25, 0, s1 - 0.25, 3.3, -d);
+    wq(VB.sf, f, s0 + 0.25, 0, s1 - 0.25, 3.3, -d);
     const n = 5, cw = (s1 - s0 - 0.5) / n;
-    for (let i = 0; i <= n; i++) { const s = s0 + 0.25 + i * cw; fBox(B.black, f, s - 0.04, s + 0.04, -d, -d + 0.12, 0, 3.3, 1); }
-    for (const y of [0.08, 2.6, 3.3]) fBox(B.black, f, s0 + 0.25, s1 - 0.25, -d, -d + 0.1, y - 0.05, y + 0.05, 1);
-    leaves(f, 9.6, -d + 0.03, 2.55, 2);
+    for (let i = 0; i <= n; i++) { const s = s0 + 0.25 + i * cw; fBox(VB.black, f, s - 0.04, s + 0.04, -d, -d + 0.12, 0, 3.3, 1); }
+    for (const y of [0.08, 2.6, 3.3]) fBox(VB.black, f, s0 + 0.25, s1 - 0.25, -d, -d + 0.1, y - 0.05, y + 0.05, 1);
+    leaves(f, 9.6, -d + 0.03, 2.55, 2, VB.black, VB.mech);
     wq(B.louvre, f, s0 + 0.25, 3.3, s1 - 0.25, 4.3, -d + 0.01);
     for (let s = s0 + 0.35; s < s1 - 0.3; s += 0.14) fBox(B.black, f, s - 0.018, s + 0.018, -d, -d + 0.1, 3.35, 4.25, 1);
     fBox(B.white, f, 5.0, 11.95, 0, 0.9, 4.3, 4.85, 1);
@@ -469,17 +474,25 @@ export async function build(G, zone) {
   }
 
   // ---------------------------------------------------------------- trees: re-add base trees our solids' boxes / clears remove, cypress at the entrance
-  const solidsL = [];
-  const slab = (s0, s1, t0, t1, top) => { const nS = Math.max(1, Math.ceil((s1 - s0) / 6)), nT = Math.max(1, Math.ceil((t1 - t0) / 6));
-    for (let i = 0; i < nS; i++) for (let j = 0; j < nT; j++) solidsL.push([rr(s0 + ((s1 - s0) * i) / nS, s0 + ((s1 - s0) * (i + 1)) / nS, t0 + ((t1 - t0) * j) / nT, t0 + ((t1 - t0) * (j + 1)) / nT), top]); };
-  slab(0, 43.5, 0, 17.6, 16.2); slab(9.6, 15.6, 17.6, 48.8, 13.7); slab(9.6, 49.2, 48.8, 55.3, 13.7); slab(33.8, 49.2, 42.6, 48.8, 14.6); slab(33.8, 47.65, 36.5, 42.6, 14.2);
-  slab(25.8, 33.8, 17.6, 40.5, 13.9); slab(15.6, 25.8, 17.6, 48.8, Y_INF); slab(25.8, 33.8, 40.5, 48.8, Y_INF); slab(33.8, 40.9, 20.1, 36.5, Y_PAR); slab(40.9, 53.2, 28, 36.5, Y_PAR);
+  const solidsL = [], coverL = [];
+  const slab = (s0, s1, t0, t1, top, y0 = 0) => { const nS = Math.max(1, Math.ceil((s1 - s0) / 6)), nT = Math.max(1, Math.ceil((t1 - t0) / 6));
+    for (let i = 0; i < nS; i++) for (let j = 0; j < nT; j++) solidsL.push([rr(s0 + ((s1 - s0) * i) / nS, s0 + ((s1 - s0) * (i + 1)) / nS, t0 + ((t1 - t0) * j) / nT, t0 + ((t1 - t0) * (j + 1)) / nT), top, y0]); };
+  const cover = (s0, s1, t0, t1) => coverL.push(rr(s0, s1, t0, t1)); // the unsplit masses (hotspotCovers, tree clearing)
+  for (const r of [[0, 43.5, 0, 17.6], [9.6, 15.6, 17.6, 48.8], [9.6, 49.2, 48.8, 55.3], [33.8, 49.2, 42.6, 48.8], [33.8, 47.65, 36.5, 42.6], [25.8, 33.8, 17.6, 40.5], [15.6, 25.8, 17.6, 48.8], [25.8, 33.8, 40.5, 48.8], [33.8, 40.9, 20.1, 36.5], [40.9, 53.2, 28, 36.5], [2.6, 7.0, 21.0, 22.4], [7.2, 8.0, 21.1, 22.3]]) cover(...r);
+  slab(0, 43.5, 0, 17.6, 16.2); slab(9.6, 49.2, 48.8, 55.3, 13.7); slab(33.8, 49.2, 42.6, 48.8, 14.6); slab(33.8, 47.65, 36.5, 42.6, 14.2);
+  // split round the walk-in interior (the lib adds the walls, the commons roof and the floors): the NW bar over the lobby
+  // (from its 4.2 ceiling), the infill south of the commons, the cross wing over the atrium (from its 8.9 ceiling)
+  slab(9.6, 15.6, 17.6, 22.4, 13.7); slab(9.6, 15.6, 30.8, 48.8, 13.7); slab(9.6, 15.6, 22.4, 30.8, 13.7, 4.2);
+  slab(15.6, 25.8, 40.2, 48.8, Y_INF); slab(25.8, 33.8, 17.6, 40.5, 13.9, 8.9);
+  slab(25.8, 33.8, 40.5, 48.8, Y_INF); slab(33.8, 40.9, 20.1, 36.5, Y_PAR); slab(40.9, 53.2, 28, 36.5, Y_PAR);
   slab(2.6, 7.0, 21.0, 22.4, 0.5); slab(7.2, 8.0, 21.1, 22.3, 0.46);
-  const solids = solidsL.map(([p, top]) => ({ poly: p.map(([s, t]) => W(s, t)), baseY, topY: baseY + top }));
+  const INT = dsaiInterior(baseY);
+  const solids = [...solidsL.map(([p, top, y0]) => ({ poly: p.map(([s, t]) => W(s, t)), baseY: baseY + y0, topY: baseY + top })), ...INT.solids];
+  const covers = coverL.map((p) => p.map(([s, t]) => W(s, t)));
   const clearL = [rr(-5.8, 9.6, 15, 37.5), rr(-1, 44.5, -9.6, 0), rr(9.6, 50, 55.3, 59.5), rr(40.9, 57.5, 17.6, 42.6)];
   const clear = clearL.map((p) => p.map(([s, t]) => W(s, t)));
-  const boxes = solids.map((s) => { const xs = s.poly.map((p) => p[0]), zs = s.poly.map((p) => p[1]); return [Math.min(...xs), Math.min(...zs), Math.max(...xs), Math.max(...zs)]; });
-  const covered = (x, z) => boxes.some((b) => x > b[0] - 0.8 && x < b[2] + 0.8 && z > b[1] - 0.8 && z < b[3] + 0.8) || clear.some((c) => inPoly(x, z, c));
+  const cbox = covers.map((p) => { const xs = p.map((q) => q[0]), zs = p.map((q) => q[1]); return [Math.min(...xs), Math.min(...zs), Math.max(...xs), Math.max(...zs)]; });
+  const covered = (x, z) => cbox.some((b) => x > b[0] - 0.8 && x < b[2] + 0.8 && z > b[1] - 0.8 && z < b[3] + 0.8) || clear.some((c) => inPoly(x, z, c));
   const TR = [];
   for (const p of zone?.props || []) {
     if (!isFinite(p.x) || !isFinite(p.z) || !covered(p.x, p.z)) continue;
@@ -507,6 +520,9 @@ export async function build(G, zone) {
   // ---------------------------------------------------------------- assemble
   const near = new Group(), far = new Group(); near.name = 'dsai_near'; far.name = 'dsai_far';
   for (const b of Object.values(B)) if (b.p.length) near.add(b.mesh());
+  const veil = new Group(); veil.name = 'dsai-veil';
+  for (const b of Object.values(VB)) if (b.p.length) veil.add(b.mesh());
+  near.add(veil);
   for (const b of Object.values(F)) if (b.p.length) far.add(b.mesh());
   for (const g of [near, far]) { g.rotation.y = ROT; g.position.set(O[0], 0, O[1]); }
   far.visible = false;
@@ -514,12 +530,14 @@ export async function build(G, zone) {
   const group = new Group(); group.name = ID; group.position.y = baseY;
   const pump = lodPump(near, far, C, forceFar ? -1e9 : FAR, (camera) => { trees.update?.(camera); });
   group.add(near, far, pump, trees);
-  const tris = sumTris(B), trisFar = sumTris(F);
+  const tris = sumTris(B) + sumTris(VB), trisFar = sumTris(F);
   const vp = W(-12, 34), vt = W(5, 15);
   const view = { x: vp[0], z: vp[1], yaw: Math.atan2(-(vt[0] - vp[0]), -(vt[1] - vp[1])) };
   void fTer; void fSEs; void fXWl; void fSE2e; void fSEe;
   return {
-    id: ID, replaces: ['way/117146492'], group, solids, clear, view, terrainAware: true, update() {},
-    stats: { tris, trisFar, draws: near.children.length, drawsFar: far.children.length, trees: TR.length, baseY },
+    id: ID, replaces: ['way/117146492'], group, solids, covers, clear, view, terrainAware: true,
+    boxes: INT.boxes, interiorBoxes: INT.interiorBoxes, lights: INT.lights, navOpen: INT.navOpen, interior: INT.interior,
+    update() { const ib = INT.interior.built; veil.visible = !(ib && ib.visible); },
+    stats: { tris, trisFar, draws: near.children.length - 1 + veil.children.length, drawsFar: far.children.length, trees: TR.length, baseY },
   };
 }

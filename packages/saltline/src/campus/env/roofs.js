@@ -1,7 +1,8 @@
 // Real roof albedo per building: a flat cap just above each footprint's roof, UV-mapped into the roofs atlas
 // (tools/google-roofs.py from the Google 3D tiles top-down mosaic; src/campus/roofs.json holds uv rects, classes, colours).
-import { BufferGeometry, Float32BufferAttribute, Group, Mesh, MeshStandardMaterial, SRGBColorSpace, ShapeUtils, TextureLoader, Vector2 } from 'three';
+import { BufferGeometry, Float32BufferAttribute, Group, Mesh, MeshStandardMaterial, SRGBColorSpace, ShapeUtils, Vector2 } from 'three';
 import ROOFS from '../roofs.json';
+import { loadTex } from '../hifi/ktx2.js';
 import { ctxRoofed } from './ctx-massing.js';
 
 /** Adds one mesh per atlas page to `root`; skip = building ids built elsewhere (hotspots, WALC). Returns triangle count.
@@ -35,7 +36,7 @@ export function addRoofs(zone, root, skip = [], base = import.meta.env.BASE_URL 
   let tris = 0;
   pages.forEach((pg, i) => {
     if (!pg.p.length) return;
-    const map = new TextureLoader().load(base + ROOFS.pages[i]);
+    const map = loadTex(base + ROOFS.pages[i], { flipY: false }); // (?ktx2=1: KTX2 copy, team world trial)
     map.colorSpace = SRGBColorSpace; map.flipY = false; map.anisotropy = 8;
     const geo = new BufferGeometry();
     geo.setAttribute('position', new Float32BufferAttribute(pg.p, 3));

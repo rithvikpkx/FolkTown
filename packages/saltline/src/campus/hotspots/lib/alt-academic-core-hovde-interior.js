@@ -235,13 +235,15 @@ export function hovdeInteriorMats() {
     terrazzo: () => mapped(m(0xe8e0d2, 0.62), T('hifi/elliott/terrazzo.jpg'), 0.25),
     terrB: () => m(0x5a4a3c, 0.35, POFF),
     seal: () => canvas(sealTexture, 0x5a4a3c, 0.35, 0, 1, 1, POFF),
-    marble: () => mapped(m(0xf4efe6, 0.3), mt(), 1, 1 / 1.2),
-    marbleD: () => mapped(m(0x55605a, 0.3), mt(), 1, 1 / 1.2),
+    // warm Botticino cream (the probe's sky read it blue-grey) and a warm dark base marble instead of the green-grey one
+    marble: () => mapped(m(0xffdcae, 0.3, { envMapIntensity: 0.15, emissive: 0xffd9a8, emissiveIntensity: 0.1 }), mt(), 1, 1 / 1.2),
+    marbleD: () => mapped(m(0x5c4a3c, 0.3, { envMapIntensity: 0.2 }), mt(), 1, 1 / 1.2),
     walnut: () => mapped(m(0x7a5236, 0.5), ot(), 1 / 1.2),
     atlas: () => canvas(atlasTexture, 0x5a4630, 0.6, 0.16),
     // plaster: low env weight (the probe's lawn and sky tinted the coffers green-grey), a little warm self-light instead
     wall: () => m(0xe6dccb, 0.9, { emissive: 0xfff0dc, emissiveIntensity: 0.08, envMapIntensity: 0.35 }),
     ceil: () => m(0xf3eee3, 0.92, { emissive: 0xfff0dc, emissiveIntensity: 0.14, envMapIntensity: 0.25 }),
+    ceilL: () => m(0xf2ebde, 0.92, { emissive: 0xfff0dc, emissiveIntensity: 0.17, envMapIntensity: 0.06 }), // lobby coffers: almost no lawn-green probe
     trim: () => m(0xe4dccd, 0.65, { emissive: 0xfff0dc, emissiveIntensity: 0.06, envMapIntensity: 0.35 }),
     glassI: () => m(0x1c2226, 0.12, { metalness: 0.5, emissive: 0x8a9298, emissiveIntensity: 0.12 }),
     bronze: () => m(0x5a4128, 0.4, { metalness: 0.6 }),
@@ -496,16 +498,27 @@ export function* hovdePlan(K, dry = false) {
   ];
   for (const f of LF) { wains(f.a, f.b, f.n, 0, f.cuts); cornice(f.a, f.b, f.n, LC); }
   // ceiling: plaster with crossing beams (nine coffers)
-  ce('ceil', -X, LZ0, X, LZ1, LC);
+  ce('ceilL', -X, LZ0, X, LZ1, LC);
   for (const x of [-2.31, 2.31]) { bx('trim', x - 0.15, LC - 0.28, LZ0, x + 0.15, LC, LZ1); ao([x - 0.15, LZ0], [x - 0.15, LZ1], [-1, 0], LC, -1, 0, 0.004, 0.25); ao([x + 0.15, LZ0], [x + 0.15, LZ1], [1, 0], LC, -1, 0, 0.004, 0.25); }
   for (const z of [-6.72, -3.93]) { bx('trim', -X, LC - 0.28, z - 0.15, X, LC, z + 0.15); bx('trim', -X, LC - 0.33, z - 0.17, X, LC - 0.28, z + 0.17); }
   for (const x of [-2.31, 2.31]) bx('trim', x - 0.17, LC - 0.33, LZ0, x + 0.17, LC - 0.28, LZ1);
   // marble pilasters either side of the stair-hall opening (both faces)
   for (const s of [-1, 1]) for (const [zf, n, top] of [[LZ1, [0, -1], LC - 0.33], [HZ0, [0, 1], 3.5]]) {
     const p0 = [s * 3.0, zf], p1 = [s * 3.45, zf];
-    onWall('marbleD', [s * 2.98, zf], [s * 3.47, zf], n, 0, 0.2, 0.15);
-    onWall('marble', p0, p1, n, 0.2, top - 0.22, 0.12);
-    onWall('trim', [s * 2.98, zf], [s * 3.47, zf], n, top - 0.22, top, 0.16);
+    // base: plinth, a torus step and a fillet; shaft; capital: necking, echinus and an abacus
+    onWall('marbleD', [s * 2.96, zf], [s * 3.49, zf], n, 0, 0.22, 0.17);
+    onWall('marble', [s * 2.98, zf], [s * 3.47, zf], n, 0.22, 0.3, 0.15);
+    onWall('marble', [s * 2.99, zf], [s * 3.46, zf], n, 0.3, 0.34, 0.135);
+    onWall('marble', p0, p1, n, 0.34, top - 0.3, 0.12);
+    onWall('trim', [s * 2.99, zf], [s * 3.46, zf], n, top - 0.3, top - 0.26, 0.135);
+    onWall('trim', [s * 2.98, zf], [s * 3.47, zf], n, top - 0.26, top - 0.08, 0.16);
+    onWall('trim', [s * 2.94, zf], [s * 3.51, zf], n, top - 0.08, top, 0.2);
+  }
+  // the same base and capital wrapped round the reveal face of each pier (the opening's side, through the wall)
+  for (const s of [-1, 1]) {
+    const r0 = [s * 3.0, LZ1 - 0.17], r1 = [s * 3.0, HZ0 + 0.17], n = [-s, 0];
+    onWall('marbleD', r0, r1, n, 0, 0.22, 0.04); onWall('marble', r0, r1, n, 0.22, 0.3, 0.02);
+    onWall('trim', [s * 3.0, LZ1 - 0.2], [s * 3.0, HZ0 + 0.2], n, 3.04, 3.3, 0.04);
   }
   // marble casing round the entrance (inner face)
   for (const s of [-1, 1]) onWall('marble', [s * 0.74, LZ0], [s * 0.92, LZ0], [0, 1], 0, 2.58, 0.04);
@@ -593,6 +606,15 @@ export function* hovdePlan(K, dry = false) {
     qn('marble', [sx0, 0, S0], [sx1, 0, S0], [sx1, LT, S0], [sx0, LT, S0], [0, 0, -1], [[sx0, 0], [sx1, 0], [sx1, LT], [sx0, LT]]);
     onWall('marbleD', [xs, S0], [xs, S1], [-s, 0], 0, 0.15, 0.02); onWall('marbleD', [sx0, S0], [sx1, S0], [0, -1], 0, 0.15, 0.02);
     ao([xs, S0], [xs, S1], [-s, 0], 0, 1, 0.3, 0.025, 0.3);
+    // the return flight's dark stringer face: a marble string course on the spandrel, a raking cream panel with a bronze bead
+    bx('marble', Math.min(xs, xs - s * 0.035), LT - 0.06, S0, Math.max(xs, xs - s * 0.035), LT + 0.05, S1);
+    if (!dry) {
+      const k = LT / (S1 - S0), yb = LT + 0.14, yt = (z) => LT + (S1 - z) * k - 0.2, z1 = S1 - (0.14 + 0.2 + 0.2) / k, z0 = S0 + 0.15, xp = xs - s * 0.008;
+      qn('marble', [xp, yb, z1], [xp, yb, z0], [xp, yt(z0), z0], [xp, yt(z1), z1], [-s, 0, 0], [[z1, yb], [z0, yb], [z0, yt(z0)], [z1, yt(z1)]]);
+      const xr = xs - s * 0.014;
+      K.beam(B('bronze'), [xr, yt(z1), z1], [xr, yt(z0), z0], 0.012); K.beam(B('bronze'), [xr, yb, z1], [xr, yb, z0], 0.012);
+      K.beam(B('bronze'), [xr, yb, z0], [xr, yt(z0), z0], 0.012); K.beam(B('bronze'), [xr, yb, z1], [xr, yt(z1), z1], 0.012);
+    }
     // raking marble skirting and a walnut wall rail along the return flight
     qn('marbleD', [s * 6.9, LT, S1], [s * 6.9, GY, S0], [s * 6.9, GY + 0.22, S0], [s * 6.9, LT + 0.22, S1], [-s, 0, 0], [[0, 0], [1, 0], [1, 1], [0, 1]]);
     if (!dry) {
@@ -626,6 +648,8 @@ export function* hovdePlan(K, dry = false) {
     for (const z of [0.95, 3.38]) {
       K.column(s * 5.15, z, { size: 0.5, y0: 0, y1: GY - 0.3, mat: 'marble', square: true, surface: SURF });
       bx('marbleD', s * 5.15 - 0.31, 0, z - 0.31, s * 5.15 + 0.31, 0.22, z + 0.31);
+      bx('marble', s * 5.15 - 0.285, 0.22, z - 0.285, s * 5.15 + 0.285, 0.3, z + 0.285); // torus step
+      bx('trim', s * 5.15 - 0.265, GY - 0.6, z - 0.265, s * 5.15 + 0.265, GY - 0.56, z + 0.265); // necking
       bx('trim', s * 5.15 - 0.31, GY - 0.52, z - 0.31, s * 5.15 + 0.31, GY - 0.45, z + 0.31);
       bx('trim', s * 5.15 - 0.28, GY - 0.45, z - 0.28, s * 5.15 + 0.28, GY - 0.3, z + 0.28);
     }

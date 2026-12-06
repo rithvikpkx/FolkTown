@@ -702,16 +702,24 @@ export function buildRoads(G, zone, { terrain, covers = () => false, roadCovers 
   function areaFill(ar, B, P, dy, isA) {
     const holes = (ar.holes || []).filter((h) => h.length > 2), all = [ar.poly, ...holes].flat();
     let tri; try { tri = ShapeUtils.triangulateShape(ar.poly.map(([x, z]) => new Vector2(x, z)), holes.map((h) => h.map(([x, z]) => new Vector2(x, z)))); } catch { return; }
-    const put = (p) => { const n = tn(p[0], p[1]); const y = hy(p[0], p[1]) + dy; if (isA) B.v(p[0], y, p[1], n.x, n.y, n.z, p[0] / 3.2, p[1] / 3.2, { r: 0.95, g: 0.95, b: 0.95 }); else B.v(p[0], y, p[1], n.x, n.y, n.z, p[0] / 2, p[1] / 2, { r: 1.02, g: 1.02, b: 1.02 }, -1); };
+    // team world (9h, stanley-coulter hitch): each shared vertex samples the terrain once (height + normal: 5 heightAt) instead
+    // of once per triangle corner (~6x), and triangles split along their longest edge only, so the long slivers a big polygon's
+    // triangulation makes no longer go to the 4-way depth cap (up to 4^8 tiny triangles each); a 47 ms tile build at (-84, 142)
+    const vc = new Map();
+    const put = (p) => {
+      const key = Math.round(p[0] * 64) * 1e7 + Math.round(p[1] * 64); let v = vc.get(key);
+      if (!v) { const n = tn(p[0], p[1]); v = [hy(p[0], p[1]) + dy, n.x, n.y, n.z]; vc.set(key, v); }
+      if (isA) B.v(p[0], v[0], p[1], v[1], v[2], v[3], p[0] / 3.2, p[1] / 3.2, { r: 0.95, g: 0.95, b: 0.95 }); else B.v(p[0], v[0], p[1], v[1], v[2], v[3], p[0] / 2, p[1] / 2, { r: 1.02, g: 1.02, b: 1.02 }, -1);
+    };
+    const mid = (p, q) => [(p[0] + q[0]) / 2, (p[1] + q[1]) / 2];
     const sub = (a, b, c, d = 0) => {
-      const e = Math.max(Math.hypot(b[0] - a[0], b[1] - a[1]), Math.hypot(c[0] - b[0], c[1] - b[1]), Math.hypot(a[0] - c[0], a[1] - c[1]));
-      if (e < 4 || d > 7) { // up-facing winding
+      const ab = (b[0] - a[0]) ** 2 + (b[1] - a[1]) ** 2, bc = (c[0] - b[0]) ** 2 + (c[1] - b[1]) ** 2, ca = (a[0] - c[0]) ** 2 + (a[1] - c[1]) ** 2, e = Math.max(ab, bc, ca);
+      if (e < 16 || d > 16) { // edges under 4 m; up-facing winding
         const cr = (b[0] - a[0]) * (c[1] - a[1]) - (b[1] - a[1]) * (c[0] - a[0]);
         if (cr < 0) { put(a); put(b); put(c); } else { put(a); put(c); put(b); }
         return;
       }
-      const m = (p, q) => [(p[0] + q[0]) / 2, (p[1] + q[1]) / 2], ab = m(a, b), bc = m(b, c), ca = m(c, a);
-      sub(a, ab, ca, d + 1); sub(ab, b, bc, d + 1); sub(ca, bc, c, d + 1); sub(ab, bc, ca, d + 1);
+      if (e === ab) { const m = mid(a, b); sub(a, m, c, d + 1); sub(m, b, c, d + 1); } else if (e === bc) { const m = mid(b, c); sub(a, b, m, d + 1); sub(a, m, c, d + 1); } else { const m = mid(c, a); sub(a, b, m, d + 1); sub(m, b, c, d + 1); }
     };
     for (const tr of tri) sub(all[tr[0]], all[tr[1]], all[tr[2]]);
     if (ar.kind === 'parking') stalls(P, ar, holes, dy);
@@ -834,7 +842,9 @@ export function buildRoads(G, zone, { terrain, covers = () => false, roadCovers 
     want.sort((p, q) => p[0] - q[0]);
     const t0 = performance.now(), touched = new Set();
     for (const [, t] of want) {
-      t.built = buildTile(t); t.built.updateMatrixWorld(true); out.add(t.built); stats.built++; touched.add(t.block);
+      const tb = performance.now();
+      t.built = buildTile(t);
+      const ms = performance.now() - tb; if (ms > 8) (stats.slow ||= []).push([t.k, Math.round(ms * 10) / 10, t.built.tris | 0]); // probe: tile builds over half a frame t.built.updateMatrixWorld(true); out.add(t.built); stats.built++; touched.add(t.block);
       if (--budget <= 0 || (budget < 1e6 && performance.now() - t0 > 6)) break;
     }
     for (const b of touched) { if (!b.night) b.night = buildNight(b); if (!b.merged && b.tiles.every((t) => t.built)) b.merged = mergeBlock(b); }

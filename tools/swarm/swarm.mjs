@@ -596,7 +596,7 @@ const commands = {
     transaction(`done ${id}`, () => {
       const t = findTask(id);
       if (t.state !== 'merged') fail(`${id} is ${t.state}`);
-      addNote(t, `verified on the GPU baseline${pos[1] ? `: ${pos.slice(1).join(' ')}` : ''}`);
+      addNote(t, `verified by a GPU verifier${pos[1] ? `: ${pos.slice(1).join(' ')}` : ''}`);
       writeTask(t, 'done');
     });
     console.log(`${id} → done`);

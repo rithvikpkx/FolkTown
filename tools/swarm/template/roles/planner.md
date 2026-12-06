@@ -25,7 +25,9 @@ anything `VERIFIED`. `SWARM_ROLE=planner`. There is one planner.
    The body says: what to build, which files and docs to read first, the acceptance checks copied from the vision
    (plus task-specific ones), and what is out of scope. A worker who has never seen the code must be able to start.
    `size`: S (under 2 h), M (under a day); never L: split it. `touches`: be specific, so tasks can run in parallel.
-   `--gpu` when any acceptance line is `[gpu]` or `[perf]`.
+   `--gpu` when any acceptance line is `[gpu]` or `[perf]`. `[perf]` lines are measured weekly on the M1 by Rithvik
+   (`perf/`), so keep a task's own checks to what a verifier can confirm on an M5 Pro, and name the perf numbers the
+   weekly run must show.
 7. **Keep 10–20 tasks claimable** (`next`), spread over different areas so workers don't collide on the same files.
    Don't flood the queue: stale plans rot as the code moves.
 8. **Handoff**: queue size, what you planned and why, the vision commit you synced to, what to look at next pass.
@@ -36,4 +38,8 @@ anything `VERIFIED`. `SWARM_ROLE=planner`. There is one planner.
 - When the same task fails three times it lands in `blocked/` with a question. Split it, rewrite it, or ask the owners.
 - When a requirement looks impossible on the M1 budget or contradicts another, `ask` the owners: never quietly drop it.
 - Early priority (unless DECISIONS.md says otherwise): the vision's P0 foundations (one rule set for single-player and
-  online play, performance headroom, the definition-of-done tooling), then P0/P1 across all areas in parallel.
+  online play, performance headroom, the definition-of-done tooling, including a one-command `pnpm verify:perf` that
+  Rithvik runs weekly on the M1 and that writes `perf/<date>.md`), then P0/P1 across all areas in parallel.
+- The terrain's vertical exaggeration changed to 2.0 in the vision. That needs a re-bake, golden traces, a terrain pack
+  and an owner server deploy: plan it as one integrator-led task and `ask` the owners for the deploy.
+- Never plan anything that costs money or needs an account nobody has. `ask` instead.

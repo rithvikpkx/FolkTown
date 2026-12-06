@@ -22,7 +22,8 @@ code. Read this file, then your role file in `roles/`, then your own `agents/<yo
 | `QUESTIONS.md` | questions for the owners (`- [ ]` open, `- [x]` answered) | anyone via `ask`; owners tick |
 | `DECISIONS.md` | owners' answers | owners |
 | `LOG.md` | merges to `dev`, releases, incidents | integrator, verifier, owners |
-| `verify/<date>.md` | GPU verifier reports | verifier |
+| `verify/<date>-<machine>.md` | GPU verifier reports | verifiers |
+| `perf/<date>.md` | the weekly performance run on the M1 baseline | Rithvik, by hand |
 
 Never edit `tasks/` or `SCOREBOARD.md` by hand: two agents editing at once lose work. `swarm.mjs` makes every change
 an atomic fetch → change → push that retries on conflict.
@@ -72,10 +73,27 @@ open ──claim──▶ claimed ──ready──▶ review ──merged──
 | Types | `pnpm -r typecheck` | everyone, before `ready` |
 | CPU world check | `pnpm verify:cpu` (or `node tools/cpu-check.mjs --hot=<ids>`) | everyone, before `ready` |
 | Golden traces | `node tools/net/golden-traces.mjs campus --check` | integrator (and workers touching rules/colliders) |
-| GPU, frame rate, shots | `pnpm verify:gpu`, `tools/alt-world-shots.mjs`, side-by-sides | **verifier only** (on the M1) |
+| GPU, shots | `pnpm verify:gpu`, `tools/alt-world-shots.mjs`, side-by-sides | **verifiers only** (the two M5 Pros) |
+| Performance budgets | the perf poses, memory and load time on the M1 Air 16 GB | **Rithvik, by hand, weekly** (`perf/`) |
+
+## Machines
+
+| Where | Who runs there | Limits |
+|---|---|---|
+| data.cs.purdue.edu, Rithvik's account | planner, integrator, workers | at most 4 sessions per account |
+| data.cs.purdue.edu, Ojas's account | workers | at most 4 sessions per account |
+| Atharv's MacBook Pro M5 Pro 24 GB | `ft-verifier-atharv` | only while plugged in and awake |
+| Ojas's MacBook Pro M5 Pro 24 GB | `ft-verifier-ojas` | only while plugged in and awake |
+| Rithvik's MacBook Air M1 16 GB | no agent: the performance baseline, measured weekly by hand | |
 
 Agents on data.cs.purdue.edu: no headless Chrome, no GPU work, no Vite dev servers left running; wrap long jobs
-in `nice`. Leave no background processes behind.
+in `nice`. Leave no background processes behind. A `[perf]` line is never passed by a number from a faster machine.
+
+## Money and hosting
+
+The project costs $0 a month until launch. **Never sign up for, buy or start a trial of anything**, and never add a
+paid service to the code. Live, dev and test game servers all run on DanBot; a domain is bought by an owner at
+launch. Until then the game is at folktown.vercel.app and the server at its DuckDNS name.
 
 ## Every turn ends with a handoff
 

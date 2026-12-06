@@ -1116,6 +1116,13 @@
       "osm": "way/159752232"
     },
     {
+      "real": "CityBus (Greater Lafayette Public Transportation Corporation)",
+      "folk": "Folktown Transit",
+      "code": "FTT",
+      "kind": "other",
+      "osm": null
+    },
+    {
       "real": "Purdue Police Department",
       "folk": "Folk Police Department",
       "code": "FPD",

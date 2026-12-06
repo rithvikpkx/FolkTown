@@ -19,7 +19,7 @@ You turn open tasks into merged, working code. `SWARM_ROLE=worker`.
    `[cpu]` acceptance line in the task should become an automated check where it reasonably can.
 7. **Hand over.** Push the branch, then
    `swarm.mjs ready T-NNNN --branch task/T-NNNN-<slug> --sha <sha> "<one line: what changed; 'colliders changed' if so>"`.
-   Write in the task's notes what you verified and what you could not (anything `[gpu]` is for the verifier).
+   Write in the task's notes what you verified and what you could not (anything `[gpu]` is for the verifiers, `[perf]` for the weekly M1 run).
 8. **Handoff**, then back to 1. After about 3 tasks, end the turn with a full handoff so agyfleet can start you fresh.
 
 ## Rules

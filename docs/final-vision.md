@@ -2,32 +2,29 @@
 
 This is what FolkTown is when it is finished, in as much detail as the three owners (Rithvik, Ojas and Atharv) could put down. It is the goal the agent swarm works towards, and where any other document disagrees with it, this document wins. Only the owners change it.
 
-It holds 861 requirements. Each has an ID (`V-AREA-NNN`), the requirement itself, and acceptance checks marked `cpu` (runs without a browser), `gpu` (needs a real GPU in Chrome), `perf` (a measured budget on the baseline M1) or `human` (a person plays and judges). Each also has a priority (P0 is needed for the first finished version, P1 is part of the vision, P2 is polish) and the requirements it depends on. A requirement is done when every one of its acceptance checks has passed on `dev` and the GPU verifier or an owner has marked it VERIFIED on the swarm scoreboard.
+It holds 880 requirements. Each has an ID (`V-AREA-NNN`), the requirement itself, and acceptance checks marked `cpu` (runs without a browser), `gpu` (needs a real GPU in Chrome), `perf` (a measured budget on the baseline M1) or `human` (a person plays and judges). Each also has a priority (P0 is needed for the first finished version, P1 is part of the vision, P2 is polish) and the requirements it depends on. A requirement is done when every one of its acceptance checks has passed on `dev` and a GPU verifier or an owner has marked it VERIFIED on the swarm scoreboard.
 
 `node tools/swarm/vision-lint.mjs docs/final-vision.md` checks the format: IDs, parts, check kinds and dependencies. The ID prefixes are EXP (experience), PERF, OPS, DONE, MAP, TER (terrain), INT (interiors), DES (destruction), WX (weather), GAME, WPN (weapons), MODE, ID (identity), NPC, VEH (vehicles), NET, UI and AUD (audio).
 
-## Decisions still open
+## Decisions made (6 December 2026)
 
-The owners approved the vision with these questions unanswered. Each line below is a question, the default this document uses until an owner decides otherwise, and the requirements whose text carries an open-decision line for it (the wording of the default differs a little from one to the next, and the requirement text is what counts). Agents build to the defaults. Answering them is the first job of the owners' review. `vision-lint --release` fails while any are left.
+The owners settled every open question on 6 December 2026. The requirements below are written to these answers; this table is a summary, and the requirement text is what counts.
 
-| Question | Default, and the main alternative (as first stated) | Requirements that carry it |
-|---|---|---|
-| Q1 · How much breaks | default is that walls, windows, doors, props and small structures break into chunks, large landmarks take visible damage but never collapse, damage is server-authoritative and the world resets each match; the main alternative is full building collapse. | V-EXP-009, V-MAP-028, V-DES-001, V-WPN-028, V-MODE-018, V-NPC-005, V-VEH-016, V-NET-043 |
-| Q2 · Avatars from selfies | default is a 3D head built in the browser from 2-3 selfies with no paid service and a body chosen from presets; the main alternative is a cropped photo on a preset head. | V-EXP-013, V-ID-010, V-NET-036 |
-| Q3 · Weather source | default is live West Lafayette weather from Open-Meteo with a per-match override; the main alternative is weather chosen only per match. | V-EXP-009, V-TER-017, V-WX-017, V-MODE-005, V-NPC-035, V-VEH-015, V-NET-044 |
-| Q4 · Ordinary building interiors | default is generic room-kit interiors (lobby, hallway, classroom, stairwell) behind real doors for ordinary buildings; the main alternative is locked doors on ordinary buildings with interiors only for hero buildings. | V-EXP-007, V-MAP-026, V-INT-002, V-NPC-003 |
-| Q5 · One rule set for single-player | default is that single-player moves onto the same TypeScript rules as online play, so there is one rule set; the main alternative is to keep Saltline's original single-player code and accept that the two feel different (and that every new system is built twice). | V-DES-028, V-GAME-001, V-NPC-001, V-VEH-047, V-ID-024, V-NET-016 |
-| Can civilians be harmed | default follows `docs/decisions.md` (civilians cannot be harmed); the main alternative is the original pitch's shootable students, with cartoon reactions and penalties. | V-EXP-015, V-NPC-039 |
-| East of the Wabash | East of the Wabash stays backdrop with only the courthouse detailed (default); alternative: downtown Lafayette's Main Street blocks become a playable medium-tier district. | V-MAP-006 |
-| Stand-in names and liveries | In-game text on signs, maps and the UI uses the stand-in names in `data/names.json` (for example "Rosswood Stadium" for Ross-Ade) while architecture stays faithful (default, following `docs/names.md`); alternative: real Purdue names, wordmarks and logos everywhere. | V-MAP-161, V-VEH-003 |
-| Vertical scale | Vertical exaggeration 1.5 (default); alternatives: 2.0 for more dramatic hills, or 1.0 true scale. | V-TER-002 |
-| Who the assassination targets are | assassination targets belong to a fictional crimson-uniformed rival-school force, never a real university's marks or people (default); alternative: openly Indiana University-themed targets as in the original pitch. | V-MODE-042 |
-| Selfie age gate | players who do not confirm they are 13 or older cannot upload selfies and use the default head and cartoon portrait (default, the same gate as V-OPS-018); alternatives: raise the age to 18, or no age restriction on selfies. | V-ID-014, V-OPS-018 |
-| Voice chat | voice chat. The default is no voice chat (text chat, quick chat and pings only). The main alternative is opt-in WebRTC proximity voice with mute and report. | V-NET-057 |
-| Live game-server host | game-server host. The default is a dedicated-CPU host (the shared DanBot host misses the tick budget). The main alternative is to stay on DanBot and accept occasional late ticks. | V-NET-064, V-OPS-003 |
-| Bell Tower chimes | Bell Tower and menu music repertoire. The default is Westminster quarters plus the hour strike only. The main alternative is to also play "Hail Purdue" (published 1912, in the public domain) on the bells at noon and as the title theme. | V-AUD-016 |
-| Own domain on standard ports | default domain is `folktown.gg` (fallback `playfolktown.com`); the main alternative is to stay on the vercel.app site with the DuckDNS game servers. | V-OPS-001 |
-| Cost ceiling | default monthly ceiling is $20; the main alternative is a higher ceiling to buy more live capacity. | V-OPS-020 |
+| Topic | Decision |
+|---|---|
+| Rules | Single-player runs on the same TypeScript rules as online play. The old Saltline single-player code stays until an owner plays both builds and signs off that they feel the same, then it is deleted. |
+| Destruction | Walls, windows, doors, props and small structures break into chunks. Landmarks scar but never collapse. Destruction is server-authoritative and resets each match. |
+| Interiors | Every ordinary building has a room-kit interior behind real doors. Hero buildings are built by hand. |
+| Weather | Live West Lafayette weather and time of day (Open-Meteo), with a per-match override. Competitive playlists can pin clear weather. |
+| Avatars | A 3D head built in the browser from 2-3 selfies, on a preset body. Raw photos never leave the device. A player can pick a cartoon version of the same face instead. There is no age gate; moderation stays. |
+| Modes and civilians | FFA, TDM, Search & Destroy, Battle Royale, Last Stand, Free Roam and Sandbox. Civilians and civilian traffic exist only in Free Roam, which has no weapons. Sandbox has weapons, God mode, the spawn menu and the combat quests, and no civilians. |
+| Quest enemies | The assassination targets and the hostile quest force are a fictional private military company. There is no rival school. |
+| Names | Stand-in names from `data/names.json` everywhere players read text: signs, map labels, UI, bot names, bus and police liveries. The architecture is exact. The Bell Tower plays Westminster quarters and the hour strike only. |
+| Hosting and cost | Live, dev and test servers all run on DanBot, and occasional late ticks are accepted. The project costs $0 a month until launch; at launch an owner buys a domain (about $10-35 a year). Until then: folktown.vercel.app and DuckDNS. Agents never sign up for anything paid. |
+| Voice | No voice chat. Text chat, quick chat and pings only. |
+| Terrain | Vertical exaggeration is 2.0. Online play always uses the server's value. East of the Wabash is a backdrop only. |
+| Verification | GPU checks run on two MacBook Pro M5 Pro 24 GB machines (Atharv's and Ojas's) whenever they are awake. Performance budgets are defined on the MacBook Air M1 16 GB and measured weekly, by hand, by Rithvik. |
+| Sign-off | Each of the three owners plays a 2-hour sign-off session. The game is done only when all three agree. |
 
 ## 0. How to read this document
 
@@ -51,7 +48,7 @@ The sections are:
 - §15 what is permanently out of scope
 - §16 the definition of done
 
-**Requirement IDs.** Every requirement has an ID of the form `V-<PREFIX>-<NNN>`: a prefix naming its area and a three-digit number. Within a prefix the numbers go up in steps of 1 in document order. The prefixes are:
+**Requirement IDs.** Every requirement has an ID of the form `V-<PREFIX>-<NNN>`: a prefix naming its area and a three-digit number. Within a prefix the numbers go up in steps of 1. A requirement added later takes the next free number for its prefix and sits in the group it belongs to, so a group can hold a higher number than the group after it. The prefixes are:
 
 | Prefix | Area |
 |---|---|
@@ -83,22 +80,39 @@ Each `###` group opens with a short paragraph about what the player sees, does a
 
 **Acceptance kinds.** Every acceptance line starts with one of four tags:
 - `[cpu]` runs with no GPU and no visible browser: a unit test, a node script, a data check or a headless count. Cloud agents can run these, and they are collected under `pnpm verify:cpu`.
-- `[gpu]` needs a real GPU in a real browser window on the baseline machine. Examples are screenshots compared with reference photographs and visual rubrics. These are collected under `pnpm verify:gpu`.
-- `[perf]` is a measurement on the baseline machine that states its pass number: frame rate, frame time, memory, load time, server Tick time or bandwidth. These are collected under `pnpm verify:perf`. Headless frame rates vary by more than a factor of two at the same pose, so a `[perf]` line is never satisfied by a headless run.
+- `[gpu]` needs a real GPU in a real browser window on one of the two GPU verifier machines. Examples are screenshots compared with reference photographs and visual rubrics. These are collected under `pnpm verify:gpu`.
+- `[perf]` is a measurement on the baseline machine that states its pass number: frame rate, frame time, memory, load time, server Tick time or bandwidth. These are collected under `pnpm verify:perf`, which Rithvik runs by hand on the baseline machine every week. Headless frame rates vary by more than a factor of two at the same pose, so a `[perf]` line is never satisfied by a headless run.
 - `[human]` is a play-test judgement by the owners or by recruited players. It is used only where no measurement captures what matters.
 
-**The baseline machine** is a MacBook Air M1 (2020) with 16 GB of memory, running on mains power, with the display at its default scaled resolution of 1440×900. It runs current stable Chrome in a maximised window with no other heavy tabs open. Every `[gpu]` and `[perf]` number in this document refers to that machine unless the line names another.
+**The baseline machine** is Rithvik's MacBook Air M1 (2020) with 16 GB of memory, running on mains power, with the display at its default scaled resolution of 1440×900. It runs current stable Chrome in a maximised window with no other heavy tabs open. Every performance budget and every `[perf]` number in this document is defined on that machine unless the line names another. Rithvik measures them there weekly, by hand, with `pnpm verify:perf`.
+
+**The GPU verifier machines** are two MacBook Pro M5 Pro laptops with 24 GB of memory, one owned by Atharv and one by Ojas. Every `[gpu]` check runs on one of them, in current stable Chrome in a maximised window. They run checks whenever they are plugged in and awake (`agyfleet keepawake on` while charging). GPU checks queue and run on whichever verifier is available first. Long-running agent sessions run on the data server under both Rithvik's and Ojas's data accounts.
 
 **Priorities.**
 - **P0**: the game is not done without it, and other work depends on it.
 - **P1**: core to the vision. Done requires it, but it does not block other work.
 - **P2**: completes the vision. Done still requires every P2 line to be VERIFIED. The priority only sets the order of work.
 
-**DECISION NEEDED.** A line of the form `> DECISION NEEDED (Qn): ...` or `> DECISION NEEDED: ...` marks a question only an owner can settle. The requirement above it states the default. Agents build to that default until an owner edits the requirement and deletes the line.
+**Decisions made.** The owners settled every open product question on 6 Dec 2026. Each decision is written into the requirements below as fact, and no requirement waits on an owner. The decisions are:
+- **One rule set.** Single-player runs on the same TypeScript rules as online play. The old Saltline single-player code stays until an owner plays both builds and signs off that the feel matches, and is then deleted.
+- **Destruction.** Walls, windows, doors, props and small structures break into chunks. Landmarks scar but never collapse. Damage is server-authoritative and the world resets each match.
+- **Interiors.** Every ordinary building has a room-kit interior (lobby, hallway, classroom, stairwell) behind real doors. Hero buildings are built by hand.
+- **Weather.** Live West Lafayette weather (Open-Meteo) and time of day, with a per-match override. Competitive playlists can pin clear weather.
+- **Avatars.** A 3D head built in the browser from 2–3 selfies on a preset body, or a cartoon version of the same face that the player can pick instead. Raw photos never leave the device. There is no age question anywhere.
+- **Modes.** FFA, TDM, Search & Destroy, Battle Royale, Last Stand, Free Roam and Sandbox. Civilians and civilian traffic exist only in Free Roam, which has no weapons at all. Sandbox has weapons, God mode, the spawn menu and the combat quests, and no civilians.
+- **Quest enemies.** A neutral fictional private military company. No rival school and no real university.
+- **Names.** Every name a player reads (signs, map labels, UI, bot names, bus and police liveries) is a stand-in from `data/names.json`. The architecture is exact. The Bell Tower plays Westminster quarters and the hour strike only, and no real school song plays anywhere.
+- **Terrain.** Vertical exaggeration is 2.0. Online play always uses the server's value.
+- **East of the Wabash.** Backdrop only (skyline, bridges, Tippecanoe County Courthouse in detail), not walkable.
+- **Hosting.** The live, dev and test game servers all run on DanBot, with occasional late Ticks accepted. Until launch the site is `folktown.vercel.app` and the game servers use DuckDNS names. An owner buys a domain at launch.
+- **Cost.** $0 a month until launch; after launch only the domain (about $10–35 a year). Agents never sign up for anything paid.
+- **Chat.** Text chat, quick chat and pings only. There is no voice chat.
+- **Verification.** `[gpu]` checks run on Atharv's and Ojas's M5 Pro verifiers. `[perf]` budgets are defined on the M1 Air baseline and measured weekly by hand by Rithvik.
+- **Sign-off.** Each of the three owners plays a 2-hour sign-off session, and done needs all three to agree.
 
 **Status lives on the scoreboard, not here.** This document never records progress. Whether a requirement is unstarted, in progress, built or VERIFIED is tracked only on `swarm/SCOREBOARD.md`, one row per V-ID. A VERIFIED row records the commit, the date, the command or procedure that was run, its result, links to the evidence (screenshots, perf JSON, logs) and who verified it.
 
-**Who changes this file.** Only the three owners edit this document: Rithvik, Ojas and Atharv. An agent that finds one of the following records it as a note on the scoreboard, then carries on with the default:
+**Who changes this file.** Only the three owners edit this document: Rithvik, Ojas and Atharv. An agent that finds one of the following records it as a note on the scoreboard, then carries on with the requirement as written:
 - a requirement that is wrong, untestable or impossible;
 - a contradiction between two requirements;
 - a gap the document does not cover.
@@ -109,7 +123,7 @@ Agents never change the wording of a requirement to match what was built.
 
 ### 1.1 Getting in
 
-A friend sends a link. You click it and you are standing on Purdue's campus in your browser, with no install, no account and no launcher. The title screen lists every way to play. Two clicks later you are in a match with friends or bots, or walking the campus alone.
+A friend sends a link. You click it and you are standing on Purdue's campus in your browser, with no install, no account and no launcher. The title screen lists every way to play. Two clicks later you are in a match with friends or bots, in the Sandbox playground, or walking a peaceful, busy campus in Free Roam.
 
 #### V-EXP-001 · Click a link and play
 **Requirement.** Opening the game's address in a supported browser leads to a playable game with no install, plugin, account, login or e-mail. On the baseline machine with a cold cache on a 50 Mbit/s or faster connection, the player has control of a character within 20 s of the address loading. Every setting the player has changed and their chosen name and avatar persist across visits on that device (see §11 identity).
@@ -120,15 +134,15 @@ A friend sends a link. You click it and you are standing on Purdue's campus in y
 
 #### V-EXP-002 · The title screen offers every way to play
 **Requirement.** The title screen offers each of the following within two clicks:
-- Single-player in every mode listed in §8: Free-for-all "Mall Brawl", Team Deathmatch "Gold vs Black", Search & Destroy, Battle Royale, Last Stand, and Sandbox with quests;
+- Single-player in every mode listed in §8: Free-for-all "Mall Brawl", Team Deathmatch "Gold vs Black", Search & Destroy, Battle Royale, Last Stand, Free Roam and Sandbox;
 - Online Quick Play;
 - Online Create Room;
-- Online Join by code or link;
-- Campus Walk, which has no combat.
+- Online Join by code or link.
 
-No entry on the title screen is greyed out, marked "coming soon" or leads to a dead end.
+Free Roam is the peaceful living campus with no weapons. Sandbox is the combat playground with weapons, God mode, the spawn menu and combat quests. No entry on the title screen is greyed out, marked "coming soon" or leads to a dead end.
 **Acceptance.**
 - [cpu] a headless script clicks every title-screen entry, reaches its first playable state in at most two clicks, and finds no disabled or placeholder entries.
+- [cpu] the mode registry lists exactly FFA, TDM, Search & Destroy, Battle Royale, Last Stand, Free Roam and Sandbox, and each has a title-screen entry.
 - [human] an owner confirms every mode named in §8 is reachable from the title screen.
 **Priority** P0 · **Depends on** V-EXP-001
 
@@ -148,58 +162,54 @@ No entry on the title screen is greyed out, marked "coming soon" or leads to a d
 
 ### 1.2 The campus
 
-The whole West Lafayette campus is one map. A Boilermaker drops in at Mackey, walks past the Armory, crosses Memorial Mall under the Bell Tower, and sees exactly where they are. The buildings have doors that open onto places that serve their purpose. The campus is busy with students, traffic, weather and things that break.
+The whole West Lafayette campus is one map. A Boilermaker drops in at Mackey, walks past the Armory, crosses Memorial Mall under the Bell Tower, and sees exactly where they are. The buildings have doors that open onto places that serve their purpose. The architecture is exact, while every name on a sign or map label is a stand-in. In Free Roam the campus is busy with students, staff and traffic. In every mode the sky and weather change, and in combat modes walls and windows break.
 
 #### V-EXP-005 · One seamless campus
-**Requirement.** Every mode and every online Room takes place on the same single campus map, with no loading screens between areas. Its extent and buildings are defined in §3. A mode may restrict play to a region (such as a Battle Royale circle), but it never loads a different or cut-down world. There is no Zone vote.
+**Requirement.** Every mode and every online Room takes place on the same single campus map, with no loading screens between areas. Its extent and buildings are defined in §3. A mode may restrict play to a region (such as a Battle Royale circle), but it never loads a different or cut-down world. There is no Zone vote. East of the Wabash River is backdrop only: the skyline, the bridges and the Tippecanoe County Courthouse are visible and detailed, but no player can walk, drive or land there.
 **Acceptance.**
 - [cpu] every mode definition in `packages/saltline` and `packages/sim/src/saltline` references the same world id, and no mode loads a separate map file.
 - [gpu] a scripted walk from the Armory to Slayter Hill and on to Cary Quad completes with no loading screen or teleport.
+- [cpu] a collision and navigation check finds no walkable, drivable or landable surface east of the Wabash River.
 **Priority** P0 · **Depends on** none
 
 #### V-EXP-006 · Purdue people recognise it
-**Requirement.** Someone who has spent a semester on campus can name where they are from in-game screenshots alone. The test uses 20 screenshots taken at eye height across campus, covering at least walc, belltower, union, stewart, mackey, slayter, cary-quad, bechtel and armory. Testers answer correctly for at least 80% of the shots on average.
+**Requirement.** Someone who has spent a semester on campus can name where they are from in-game screenshots alone. The test uses 20 screenshots taken at eye height across campus, covering at least walc, belltower, union, stewart, mackey, slayter, cary-quad, bechtel and armory. Signs in the shots carry stand-in names, so testers recognise the place from its architecture. Testers answer correctly for at least 80% of the shots on average.
 **Acceptance.**
 - [gpu] `pnpm verify:gpu` regenerates the 20 recognition screenshots at fixed hotspot poses and pairs each with its reference photograph in the report.
 - [human] at least 10 current or former Purdue students, shown the 20 shots with no labels, average ≥ 80% correct building or place names.
 **Priority** P0 · **Depends on** V-EXP-005
 
 #### V-EXP-007 · Buildings serve their purpose
-**Requirement.** Every building on the map has working doors, and through those doors are places that read as what the building is. Hero buildings have faithful interiors (see §4 interiors). Ordinary buildings have plausible generic interiors. No visible door in the game is a painted-on texture that never opens.
+**Requirement.** Every building on the map has working doors, and through those doors are places that read as what the building is. Hero buildings have hand-built faithful interiors (see §4 interiors). Every ordinary building has a room-kit interior (lobby, hallway, classroom, stairwell) behind its real doors. No visible door in the game is a painted-on texture that never opens.
 **Acceptance.**
 - [cpu] a data check confirms every building footprint in the world has at least one enterable door linked to an interior volume.
 - [gpu] the §4 interior shot set passes its visual rubric.
 **Priority** P1 · **Depends on** V-EXP-005
 
-> DECISION NEEDED (Q4): default is generic room-kit interiors (lobby, hallway, classroom, stairwell) behind real doors for ordinary buildings; the main alternative is locked doors on ordinary buildings with interiors only for hero buildings.
-
-#### V-EXP-008 · A living campus
-**Requirement.** Outside combat-only modes, the campus is visibly in use:
+#### V-EXP-008 · A living campus in Free Roam
+**Requirement.** In Free Roam the campus is visibly in use:
 - walking students and staff fill the paths;
 - cars, buses and bikes move on the roads;
 - lit windows appear at night;
 - class-change crowds surge on the hour.
 
-The population numbers are set in §9 NPCs and §10 vehicles. Standing anywhere on Memorial Mall at 10:50 in Sandbox, the player can see at least 30 people and at least 3 moving vehicles in view.
+The population numbers are set in §9 NPCs and §10 vehicles. Standing anywhere on Memorial Mall at 10:50 in Free Roam, the player can see at least 30 people and at least 3 moving vehicles in view. Combat modes have no civilians and no civilian traffic (see V-EXP-015).
 **Acceptance.**
-- [cpu] a headless Sandbox run at 10:50 game time counts ≥ 30 NPCs and ≥ 3 moving vehicles within the view cone from the Memorial Mall pose.
-- [gpu] a Sandbox screenshot series at 10:50, 14:00 and 21:00 shows crowds, traffic and lit windows that change with the hour.
+- [cpu] a headless Free Roam run at 10:50 game time counts ≥ 30 NPCs and ≥ 3 moving vehicles within the view cone from the Memorial Mall pose.
+- [gpu] a Free Roam screenshot series at 10:50, 14:00 and 21:00 shows crowds, traffic and lit windows that change with the hour.
 **Priority** P0 · **Depends on** V-EXP-005
 
 #### V-EXP-009 · The world reacts
-**Requirement.** Walls, windows, doors and props break when shot or blown up, and landmarks show visible damage. Everyone in an online Room sees the same damage. The sky, light and weather change with the time of day and with real West Lafayette weather, including rain and snow. Rules for destruction are in §5 and for weather in §6.
+**Requirement.** In combat modes, walls, windows, doors, props and small structures break into chunks when shot or blown up. Landmarks scar visibly but never collapse. Damage is server-authoritative, so everyone in an online Room sees the same damage, and the world resets at the start of each match. The sky, light and weather follow the real West Lafayette time of day and live weather from Open-Meteo, including rain and snow. A match can override the time and weather, and competitive playlists can pin clear weather. Rules for destruction are in §5 and for weather in §6.
 **Acceptance.**
 - [gpu] a scripted scene at Stewart Center breaks a window, a door and a wall section with an M4A1 and a grenade, and screenshots show debris and the openings left behind.
 - [gpu] the same pose rendered in clear, rain and snow at noon and at night shows six distinct, correct-looking skies and surfaces.
+- [cpu] a server test confirms break events are decided by the server, that no landmark ever reaches a collapsed state, and that every broken piece is restored at the next match start.
 **Priority** P1 · **Depends on** V-EXP-005
-
-> DECISION NEEDED (Q1): default is that walls, windows, doors, props and small structures break into chunks, large landmarks take visible damage but never collapse, damage is server-authoritative and the world resets each match; the main alternative is full building collapse.
-
-> DECISION NEEDED (Q3): default is live West Lafayette weather from Open-Meteo with a per-match override; the main alternative is weather chosen only per match.
 
 ### 1.3 How it plays
 
-It plays like a finished shooter. Movement is crisp and gunfire sounds right. Hits register when they should. An evening in Sandbox (flying over Ross-Ade, driving down State Street, running quests) goes by without the player noticing. Their own face is on their character.
+It plays like a finished shooter. Movement is crisp and gunfire sounds right. Hits register when they should. An evening in Free Roam (flying over Ross-Ade, driving down State Street, running courier jobs and races through a busy campus) goes by without the player noticing. So does a session in Sandbox: spawning bots, running combat quests and knocking walls down on an empty campus. Their own face, or a cartoon version of it, is on their character.
 
 #### V-EXP-010 · Finished game feel
 **Requirement.** Moving, aiming, shooting, reloading and taking damage feel as tight as a commercial browser shooter. The details of weapons and movement are in §7 gameplay and weapons. The player never sees a placeholder model, a magenta or missing texture, a debug overlay they did not open, or an untranslated key string.
@@ -215,46 +225,53 @@ It plays like a finished shooter. Movement is crisp and gunfire sounds right. Hi
 - [human] owners confirm the default look matches the reference mood board in the gpu report.
 **Priority** P1 · **Depends on** V-EXP-009
 
-#### V-EXP-012 · An evening of Sandbox
-**Requirement.** Sandbox holds a player for a full evening. It has the quests, flying, driving, destruction, weather and hidden places described in §8, §10 and §3. Three hours of continuous play in one tab needs no reload and stays within the frame and memory budgets in §2.
+#### V-EXP-012 · An evening of Free Roam and a session of Sandbox
+**Requirement.** Free Roam holds a player for a full evening with walking, flying, driving, non-combat quests (courier, landmark hunt, vehicle race), live weather and the hidden places described in §8, §10 and §3. Sandbox holds a player for a long session with weapons, God mode, the spawn menu, destruction and the combat quests in §8. Three hours of continuous Free Roam and one hour of continuous Sandbox, each in one tab, need no reload and stay within the frame and memory budgets in §2.
 **Acceptance.**
-- [perf] a 3-hour scripted Sandbox soak (V-PERF-007 scenario S4 on loop) meets V-PERF-009 and V-PERF-027 throughout.
-- [human] the Sandbox evening in V-DONE-012 is completed.
+- [perf] a 3-hour scripted Free Roam soak (V-PERF-007 scenario S4 on loop) meets V-PERF-009 and V-PERF-027 throughout.
+- [perf] a 1-hour scripted Sandbox soak (V-PERF-007 scenario S5 on loop) meets V-PERF-009 and V-PERF-027 throughout.
+- [human] the Free Roam evening and the Sandbox session in V-DONE-012 are completed.
 **Priority** P1 · **Depends on** V-EXP-005
 
 #### V-EXP-013 · Your face in the game
-**Requirement.** A player can put their own face on their character in under 2 minutes from the title screen, using their webcam or phone photos. Everyone in the match sees that face. The rules for capture and building the head are in §11.
+**Requirement.** A player can put their own face on their character in under 2 minutes from the title screen, using their webcam or phone photos. The browser builds a 3D head from 2–3 selfies, with no paid service, and the player picks a preset body. The player can pick a cartoon version generated from the same face instead. Raw photos never leave the device. Everyone in the match sees the chosen face. The rules for capture and building the head are in §11.
 **Acceptance.**
-- [cpu] `pnpm avatar:check` builds a head from the three fixture selfies in under 30 s of headless time and produces a valid head asset.
+- [cpu] `pnpm avatar:check` builds a head and its cartoon version from the three fixture selfies in under 30 s of headless time and produces two valid head assets.
 - [human] 5 first-time players each make a face avatar unaided in ≤ 2 minutes (part of V-DONE-015).
 **Priority** P1 · **Depends on** V-EXP-001
 
-> DECISION NEEDED (Q2): default is a 3D head built in the browser from 2-3 selfies with no paid service and a body chosen from presets; the main alternative is a cropped photo on a preset head.
-
 ### 1.4 Tone and character
 
-FolkTown is an affectionate, unofficial love letter to Purdue made by students. It is playful, not mean. It uses no real people and no university branding, and money never gets in the way of play.
+FolkTown is an affectionate, unofficial love letter to Purdue made by students. It is playful, not mean. It uses no real people, no real names on its signs, no university branding and no real school songs, and money never gets in the way of play. Nobody shoots near a civilian: the busy campus of Free Roam is weapon-free, and the combat modes are cleared of bystanders.
 
 #### V-EXP-014 · Affectionate, unofficial, fictional people
-**Requirement.** Every quest giver, NPC, voice line and text in the game refers only to fictional people. No real Purdue staff member, student or public figure is named or depicted. The game makes no claim to be made by or endorsed by Purdue University. The Purdue name is used only to describe the place.
+**Requirement.** Every quest giver, NPC, voice line and text in the game refers only to fictional people. No real Purdue staff member, student or public figure is named or depicted. Hostile quest forces are a neutral fictional private military company, never a rival school or a real university. The game makes no claim to be made by or endorsed by Purdue University, and outside the disclaimer (V-OPS-021) the Purdue name appears only where it describes the place.
 **Acceptance.**
 - [cpu] the real-names denylist scan in V-DONE-001 passes.
 - [human] owners review all quest and NPC text before release and find no mockery of real groups or individuals.
 **Priority** P0 · **Depends on** none
 
-#### V-EXP-015 · Civilians are not targets
-**Requirement.** Students, staff and other civilians on the campus cannot be damaged by player weapons, vehicles or explosions. Shots pass through them or are blocked with no damage. Bots and players are the only things that take damage. Vehicles brake or steer around civilians instead of hitting them.
+#### V-EXP-015 · Civilians only in peaceful Free Roam
+**Requirement.** Civilians (students, staff, vendors and NPC drivers) and civilian traffic exist only in Free Roam. Free Roam has no weapons at all: nothing can be equipped, fired or thrown, and nothing takes weapon damage. A Free Roam vehicle brakes or steers around civilians, and a collision with one does no damage. The combat modes (FFA, TDM, Search & Destroy, Battle Royale, Last Stand and Sandbox) contain no civilians and no civilian traffic. Their only NPCs are bots, the hostile quest force and quest givers, who cannot be harmed.
 **Acceptance.**
-- [cpu] a sim test fires every weapon in §7 at a civilian and runs a car into a crowd, and records zero civilian damage or deaths.
+- [cpu] a headless 10-minute run of each combat mode records zero civilian NPCs and zero civilian vehicles spawned.
+- [cpu] a Free Roam sim test tries to equip and fire every weapon in §7 and runs a car into a crowd, and records no weapon equipped, no shot fired and zero civilian damage.
+- [cpu] a Sandbox sim test fires every weapon in §7 at a quest giver and records zero damage.
 **Priority** P0 · **Depends on** V-EXP-008
-
-> DECISION NEEDED: default follows `docs/decisions.md` (civilians cannot be harmed); the main alternative is the original pitch's shootable students, with cartoon reactions and penalties.
 
 #### V-EXP-016 · Free, with nothing for sale
 **Requirement.** The game is free and non-commercial. It has no ads, payments, loot boxes, premium currency, battle pass, sponsorships or donation prompts inside the game. Every skin, avatar option and mode is available to every player from the first visit or through play alone.
 **Acceptance.**
 - [cpu] a scan of the shipped bundle and network log finds no ad, payment or donation SDKs or domains (shared with V-DONE-003).
 **Priority** P0 · **Depends on** none
+
+#### V-EXP-018 · Stand-in names, exact architecture
+**Requirement.** Every name a player reads in the game comes from the stand-in list in `data/names.json`: building signs, map labels, UI text, bot names, and bus and police liveries (for example "Folk Police Department" and "Folktown Transit"). The buildings themselves keep their exact real architecture. The Bell Tower plays Westminster quarters and strikes the hour, and no real school song plays anywhere in the game.
+**Acceptance.**
+- [cpu] a scan of sign, map-label, UI, bot-name and livery strings finds every place or organisation name in `data/names.json` and none on the real-names list kept beside it.
+- [cpu] a scan of the audio manifest finds only Westminster quarters and hour-strike clips for the Bell Tower, and no real school song file.
+- [gpu] the nine recognition hotspots in V-EXP-006 show only stand-in names on signs and liveries.
+**Priority** P0 · **Depends on** V-EXP-014
 
 #### V-EXP-017 · Smooth is part of the experience
 **Requirement.** On the baseline machine the game never stutters badly enough for a player to notice. Frame rates hold the floor in V-PERF-009 in every mode and scenario. The game never freezes for longer than 100 ms during play. A player who loses a fight loses it to the other player, not to the frame rate.
@@ -269,16 +286,16 @@ FolkTown is an affectionate, unofficial love letter to Purdue made by students. 
 The player opens a browser tab on a laptop and plays with keyboard and mouse. The baseline is a 2020 MacBook Air M1, a fanless machine many students own. If it runs well there, it runs well on most student laptops.
 
 #### V-PERF-001 · Baseline machine
-**Requirement.** The baseline machine for every `[gpu]` and `[perf]` check is the one defined in §0: a MacBook Air M1 (2020), 16 GB, on mains power, 1440×900 scaled, in a maximised current stable Chrome window. Medium is the quality tier the game picks for it on first visit. The performance floors in this section apply at that tier.
+**Requirement.** The baseline machine for every performance budget and `[perf]` check is the one defined in §0: Rithvik's MacBook Air M1 (2020), 16 GB, on mains power, 1440×900 scaled, in a maximised current stable Chrome window. `[gpu]` checks run on the two MacBook Pro M5 Pro 24 GB verifier machines defined in §0. Medium is the quality tier the game picks for the baseline machine on first visit. The performance floors in this section apply at that tier.
 **Acceptance.**
 - [cpu] the quality auto-detect in `packages/saltline/src/game/render.js` picks Medium for a spoofed Apple M1 GPU string and screen size.
-- [gpu] a fresh profile on the baseline machine starts at Medium and shows that tier in F3.
+- [perf] in the weekly perf run, a fresh profile on the baseline machine starts at Medium, and `docs/perf-report.md` records that tier.
 **Priority** P0 · **Depends on** none
 
 #### V-PERF-002 · Supported browsers
 **Requirement.** The game runs fully on current stable Chrome, Edge, Safari and Firefox on macOS and Windows, using WebGL2. On Safari and Firefox on the baseline machine, Medium holds an average frame rate of at least 45 fps in scenario S1. A browser without WebGL2 sees a one-screen message naming the supported browsers, and never a blank page or a crash.
 **Acceptance.**
-- [gpu] `pnpm verify:gpu` runs the recognition shot set in Chrome, Safari and Firefox on the baseline machine with no render errors.
+- [gpu] `pnpm verify:gpu` runs the recognition shot set in Chrome, Safari and Firefox on a GPU verifier machine with no render errors.
 - [perf] S1 average ≥ 45 fps in Safari and in Firefox on the baseline machine at Medium.
 - [cpu] a headless run with WebGL2 disabled shows the unsupported-browser message.
 **Priority** P1 · **Depends on** V-PERF-001
@@ -287,7 +304,7 @@ The player opens a browser tab on a laptop and plays with keyboard and mouse. Th
 **Requirement.** The game is played with keyboard and mouse, with pointer lock for aiming. Mouse look uses raw movement with no smoothing or acceleration added by the game. Every key can be rebound. A standard gamepad works in every mode as a secondary input with aim assist off.
 **Acceptance.**
 - [cpu] an input unit test confirms raw mouse deltas pass straight through to view angles at sensitivity 1.0, and that every action in the bindings table can be rebound.
-- [gpu] a gamepad-driven script completes a single-player FFA match on the baseline machine.
+- [gpu] a gamepad-driven script completes a single-player FFA match on a GPU verifier machine.
 **Priority** P0 · **Depends on** none
 
 #### V-PERF-004 · Lower-end laptops and the self-test
@@ -307,10 +324,11 @@ Performance is measured, not guessed. A single command drives the real game in a
 - draw calls and triangles;
 - JS heap, GPU texture memory and total tab memory.
 
-It exits non-zero if any budget in this section is missed. It refuses to run headless or with the window hidden.
+It exits non-zero if any budget in this section is missed. It refuses to run headless or with the window hidden. Rithvik runs it by hand on the baseline machine at least once every 7 days, and each report records the date, the commit, the machine model and who ran it. A run on any machine other than the baseline is marked as not counting toward the budgets.
 **Acceptance.**
 - [cpu] a dry run of `pnpm verify:perf` against recorded fixture JSON produces the report and the correct pass/fail exit code.
 - [perf] a full run on the baseline machine completes all scenarios in ≤ 60 minutes and writes the report.
+- [cpu] a unit test confirms a report written on a machine model other than the MacBook Air M1 is marked as not counting.
 **Priority** P0 · **Depends on** V-PERF-001
 
 #### V-PERF-006 · Fixed scenario scripts
@@ -325,8 +343,8 @@ It exits non-zero if any budget in this section is missed. It refuses to run hea
 - **S1 Campus walk:** a walking tour of armory, mackey, slayter, belltower, walc, union, stewart, bechtel and cary-quad at 15:00, clear weather.
 - **S2 Full online match:** 16 humans (15 driven by `pnpm net:bench` clients) in TDM on the production server, all 15 opponents in view for 60 s.
 - **S3 128 bots:** single-player FFA with 128 bots.
-- **S4 Full Sandbox:** NPCs, traffic, quests, 10:50 class change, rain.
-- **S5 Destruction:** sustained gunfire and grenades breaking walls, windows and props around Stewart Center and the Union.
+- **S4 Full Free Roam:** civilians, traffic, non-combat quests, 10:50 class change, rain.
+- **S5 Sandbox destruction:** in Sandbox, 32 spawned bots, a combat quest and sustained gunfire and grenades breaking walls, windows and props around Stewart Center and the Union.
 - **S6 Interiors:** walking through WALC, the Union and Armstrong Hall interiors and out again.
 - **S7 Flight:** a plane at 150 m crossing the whole campus at full speed, plus a car down State Street at full speed.
 - **S8 Night and snow:** S1's route at 22:00 in heavy snow.
@@ -343,7 +361,7 @@ It exits non-zero if any budget in this section is missed. It refuses to run hea
 
 ### 2.3 Frame rate
 
-The game stays smooth in the busiest moments: a 16-player firefight, 128 bots, a crowded class change in the rain, a wall coming down.
+The game stays smooth in the busiest moments: a 16-player firefight, 128 bots, a crowded Free Roam class change in the rain, a wall coming down in Sandbox.
 
 #### V-PERF-009 · The frame floor at Medium
 **Requirement.** At Medium on the baseline machine, in every scenario S1–S8:
@@ -375,8 +393,8 @@ The game stays smooth in the busiest moments: a 16-player firefight, 128 bots, a
 - [cpu] a headless sim run with 128 bots for 10 minutes completes with all bots alive and acting, and no pathfinding search touches more than 20,000 nodes.
 **Priority** P0 · **Depends on** V-PERF-009
 
-#### V-PERF-013 · The full Sandbox
-**Requirement.** Sandbox at its full population of NPCs, traffic and weather (S4) meets V-PERF-009. NPC and vehicle presentation together cost ≤ 2 ms of main-thread time per frame. Simulation of crowds and traffic out of view costs the main thread nothing.
+#### V-PERF-013 · The full Free Roam
+**Requirement.** Free Roam at its full population of civilians, traffic and weather (S4) meets V-PERF-009. NPC and vehicle presentation together cost ≤ 2 ms of main-thread time per frame. Simulation of crowds and traffic out of view costs the main thread nothing.
 **Acceptance.**
 - [perf] S4 meets V-PERF-009; the profiler reports NPC plus vehicle presentation ≤ 2 ms per frame on average.
 **Priority** P1 · **Depends on** V-PERF-009
@@ -457,7 +475,7 @@ Fixed budgets keep the frame cheap however much is added to the campus.
 A dynamic render scale between 0.6 and 1.0 adjusts within the tier to hold the frame target. The game never renders at a scale below 0.6.
 **Acceptance.**
 - [cpu] a unit test of `render.js` confirms the four pixel caps and the 0.6–1.0 scale clamp.
-- [gpu] F3 on the baseline machine at each tier shows a drawing-buffer size within the cap.
+- [gpu] F3 on a GPU verifier machine at each tier shows a drawing-buffer size within the cap.
 **Priority** P0 · **Depends on** V-PERF-001
 
 #### V-PERF-024 · Draw calls and triangles
@@ -492,7 +510,7 @@ A player can stay all evening. The tab does not grow until the browser kills it.
 #### V-PERF-027 · Memory ceiling and no leaks
 **Requirement.** At Medium on the baseline machine:
 - the tab uses ≤ 3 GB of total memory and ≤ 1 GB of JS heap at every point in any scenario;
-- over a 3-hour Sandbox session, tab memory at hour 3 is no more than 10% above hour 1.
+- over a 3-hour Free Roam session, tab memory at hour 3 is no more than 10% above hour 1.
 **Acceptance.**
 - [perf] `pnpm verify:perf` reports peak tab memory ≤ 3 GB and peak heap ≤ 1 GB in S1–S8.
 - [perf] the 3-hour S4 loop in V-EXP-012 shows hour-3 memory ≤ 110% of hour-1 memory.
@@ -543,21 +561,23 @@ The first visit feels quick and the second feels instant. The player always sees
 
 ### 2.8 Server budgets
 
-The server keeps up with every Room in use.
+The server keeps up with every Room in use on DanBot, the shared host that runs every FolkTown game server. A late Tick now and then is accepted there, but the late-Tick rate never gets worse than the rate measured on DanBot in December 2026.
 
-#### V-PERF-034 · Server Tick budget
-**Requirement.** On the production game host, with every Room full (8 Rooms × 16 Seats of `pnpm net:bench` clients and bots) for 30 minutes:
-- average Tick time is ≤ 1 ms;
-- p99 Tick time is ≤ 4 ms;
-- fewer than 0.1% of Ticks are late.
+#### V-PERF-034 · Server Tick budget on DanBot
+**Requirement.** The Tick budgets are judged on the live DanBot server. On a quiet machine (`pnpm net:bench`), the server meets the targets: average Tick ≤ 1 ms, p99 ≤ 4 ms and fewer than 0.1% of Ticks late. On the live DanBot server with every Room full (8 Rooms × 16 Seats of `pnpm net:soak` clients and bots) for 30 minutes:
+- at most 1.5% of Ticks are late or skipped, which is no worse than the 0.7–1.4% measured on DanBot in December 2026;
+- average Tick time is ≤ 2 ms;
+- p99 Tick time is ≤ 12 ms;
+- the p99 prediction error seen by clients stays below 0.25 m.
 **Acceptance.**
-- [perf] `pnpm net:soak` against the production host for 30 minutes at 8×16 reports average ≤ 1 ms, p99 ≤ 4 ms, late < 0.1%.
+- [cpu] `pnpm net:bench` for 4 full Rooms reports average ≤ 1 ms, p99 ≤ 4 ms and late < 0.1%.
+- [perf] `pnpm net:soak` against the live DanBot server for 30 minutes at 8×16 reports late or skipped ≤ 1.5%, average ≤ 2 ms, p99 ≤ 12 ms and p99 prediction error < 0.25 m.
 **Priority** P0 · **Depends on** none
 
 #### V-PERF-035 · Server memory and bandwidth
 **Requirement.** With 8 full Rooms, the game server process uses ≤ 400 MB of resident memory, with growth of ≤ 5% over a 30-minute soak. Each player receives ≤ 15 KB/s and sends ≤ 8 KB/s on average in a full Room.
 **Acceptance.**
-- [perf] the `pnpm net:soak` report from V-PERF-034 shows peak RSS ≤ 400 MB, growth ≤ 5% and per-player traffic ≤ 15 KB/s down and ≤ 8 KB/s up.
+- [perf] the DanBot `pnpm net:soak` report from V-PERF-034 shows peak RSS ≤ 400 MB, growth ≤ 5% and per-player traffic ≤ 15 KB/s down and ≤ 8 KB/s up.
 **Priority** P0 · **Depends on** V-PERF-034
 
 ## 3. The campus map
@@ -603,12 +623,12 @@ The player can walk, run or drive from the Celery Bog in the far northwest to th
 **Priority** P0 · **Depends on** V-MAP-003
 
 #### V-MAP-006 · East of the Wabash
-**Requirement.** Lafayette east of the Wabash River is backdrop: low-tier massing, roads, trees and the riverfront, with one detailed exception, the Tippecanoe County Courthouse (`ctx-l-courthouse`, 64.6 m to the top), which reads clearly from the Levee and the river bridges. The playable area stops at the west bank except on the bridges, which are walkable to mid-river.
-> DECISION NEEDED: East of the Wabash stays backdrop with only the courthouse detailed (default); alternative: downtown Lafayette's Main Street blocks become a playable medium-tier district.
+**Requirement.** Lafayette east of the Wabash River is backdrop only and is not walkable: the downtown skyline, the river bridges and the east-bank riverfront are present as low-tier massing, roads and trees, with one detailed exception, the Tippecanoe County Courthouse (`ctx-l-courthouse`, 64.6 m to the top), which reads clearly from the Levee and the river bridges. The bridges are modelled along their full length (see V-MAP-149), but the playable area stops at the west bank except on the bridges, which are walkable and drivable to mid-river, where the play bound of V-MAP-005 stops players, vehicles, bots and projectiles. Nothing east of the river has a nav mesh, interiors or spawn points.
 **Acceptance.**
-- [cpu] A data check confirms every building east of the river centreline is low tier except `ctx-l-courthouse`, whose height is 64.6 m ±0.5 m.
-- [gpu] A shot from the John T. Myers Pedestrian Bridge toward downtown matches a reference photo with the courthouse dome correctly placed on the skyline.
-**Priority** P1 · **Depends on** V-MAP-004
+- [cpu] A data check confirms every building east of the river centreline is low tier except `ctx-l-courthouse`, whose height is 64.6 m ±0.5 m, and that no nav polygon or spawn point lies east of the centreline.
+- [cpu] A sim test walks a player and drives a car east across every Wabash bridge and asserts each stops at the mid-river bound.
+- [gpu] A shot from the John T. Myers Pedestrian Bridge toward downtown matches a reference photo with the skyline and the courthouse dome correctly placed.
+**Priority** P1 · **Depends on** V-MAP-004, V-MAP-005
 
 #### V-MAP-007 · Airport inside the map
 **Requirement.** Purdue University Airport (KLAF) sits in the southwest of the map at x −3200…−1100, z 1150…2150 and is reachable on foot and by road from campus along the real streets (see §3.11).
@@ -631,10 +651,16 @@ The player can walk, run or drive from the Celery Bog in the far northwest to th
 **Priority** P1 · **Depends on** V-MAP-003
 
 #### V-MAP-010 · Fast-travel viewpoints
-**Requirement.** The map offers at least 33 named fast-travel viewpoints (`campus/hifi/viewpoints.json`), covering every district and every signature landmark, each placing the player on walkable ground facing the landmark.
+**Requirement.** The map offers at least 33 named fast-travel viewpoints (`campus/hifi/viewpoints.json`), covering every district and every signature landmark, each listed under its stand-in name from `data/names.json` and placing the player on walkable ground facing the landmark.
 **Acceptance.**
 - [cpu] A node check confirms each viewpoint lies on a nav polygon, is not inside a collider, and faces its named landmark within 30°.
 **Priority** P2 · **Depends on** V-MAP-001
+
+#### V-MAP-179 · Map population by mode
+**Requirement.** Every mode uses the same map geometry, but only Free Roam populates it with the living campus: civilian pedestrians (students, staff, vendors), civilian traffic, NPC drivers and buses using the map's paths, roads, signals and stops. FFA, TDM, S&D, Battle Royale, Last Stand and Sandbox load the same map with parked vehicles, props and their combat NPCs (bots, the hostile force, unharmable quest givers) but no civilians and no civilian traffic.
+**Acceptance.**
+- [cpu] A sim test loads each of the seven modes for 60 s at 10:50 game time and counts civilian agents and civilian vehicles: zero in FFA, TDM, S&D, Battle Royale, Last Stand and Sandbox, and more than zero in Free Roam.
+**Priority** P1 · **Depends on** V-MAP-001
 
 ### 3.2 Fidelity rubric and reference comparisons
 
@@ -662,7 +688,7 @@ Every building and view in FolkTown is judged against real photographs. A player
 #### V-MAP-014 · Same-pose side-by-side shots
 **Requirement.** For each posed reference photo the shot tool renders the game from the same pose, field of view and time of day and composes a side-by-side image (`*-sbs.jpg`); every hero building has at least three side-by-sides from distinct sides.
 **Acceptance.**
-- [gpu] `tools/saltline-hotspot-shots.mjs` renders all poses for every hero id on the M1 baseline and writes side-by-sides; a reviewer scores each against the rubric and the score lands in the coverage table.
+- [gpu] `tools/saltline-hotspot-shots.mjs` renders all poses for every hero id on a GPU verifier (Atharv's or Ojas's MacBook Pro M5 Pro 24 GB) and writes side-by-sides; a reviewer scores each against the rubric and the score lands in the coverage table.
 - [cpu] A node check confirms every hero id has ≥3 side-by-side files newer than its last geometry change.
 **Priority** P0 · **Depends on** V-MAP-013
 
@@ -740,8 +766,7 @@ Every building on campus is there, at the right height, in the right material. T
 **Priority** P1 · **Depends on** V-MAP-021
 
 #### V-MAP-026 · Entrances and doors
-**Requirement.** Every building has its real entrances in the right places; doors on hero buildings and on every building with a modelled interior open (see §4 interiors), and ordinary buildings have generic room-kit interiors behind their real main doors.
-> DECISION NEEDED (Q4): Ordinary buildings get generic room-kit interiors (lobby, hallway, classroom, stairwell) behind real doors (default); alternative: ordinary building doors are closed facade detail only.
+**Requirement.** Every building has its real entrances in the right places; doors on hero buildings and on every building with a modelled interior open (see §4 interiors); hero buildings have hand-built interiors, and every ordinary building has a generic room-kit interior (lobby, hallway, classroom, stairwell) behind its real main doors.
 **Acceptance.**
 - [cpu] A node check confirms every OSM `entrance=*` node on a detailed-area building maps to a door object within 1.5 m.
 - [gpu] Shots at five ordinary buildings show a door opening onto a lit lobby.
@@ -755,7 +780,6 @@ Every building on campus is there, at the right height, in the right material. T
 
 #### V-MAP-028 · Destructible building elements
 **Requirement.** Walls, windows, doors, small structures (bus shelters, sheds, kiosks, dugouts, ticket booths) and props break into chunks; large landmarks take visible damage (scorches, holes, broken windows, chipped stone) but never collapse; damage is server-authoritative and resets each match (see §5 destruction).
-> DECISION NEEDED (Q1): Walls, windows, doors, props and small structures break; large landmarks take visible damage but never collapse; server-authoritative; reset per match (default); alternative: full collapse of any building.
 **Acceptance.**
 - [cpu] A data check confirms every building has a destruction class (`breakable`, `damage-only`, `none`) and every landmark named in §3.12 is `damage-only`.
 **Priority** P1 · **Depends on** V-MAP-021
@@ -775,7 +799,7 @@ Every building on campus is there, at the right height, in the right material. T
 
 ### 3.4 Hero buildings: the Purdue Mall, Memorial Mall and academic core
 
-Standing at the Bell Tower a player sees the heart of Purdue exactly as students do: Hovde Hall closing the Purdue Mall axis behind the Engineering Fountain, the long lawns of Memorial Mall running south past University Hall and the old classroom buildings, the Union's limestone and brick to the east, and the glass of WALC catching the sky. Students cut across the lawns on worn diagonal paths, sit on the fountain steps and hurry past the Hello Walk. Every building in this group is hero tier: modelled from photographs to rubric 4 or better, with its real entrances, steps, signage and landscaping.
+Standing at the Bell Tower a player sees the heart of Purdue exactly as students do: Hovde Hall closing the Purdue Mall axis behind the Engineering Fountain, the long lawns of Memorial Mall running south past University Hall and the old classroom buildings, the Union's limestone and brick to the east, and the glass of WALC catching the sky. In Free Roam, civilian students cut across the lawns on worn diagonal paths, sit on the fountain steps and hurry past the Hello Walk. Every building in this group is hero tier: modelled from photographs to rubric 4 or better, with its real entrances, steps, signage and landscaping.
 
 #### V-MAP-031 · Bell Tower
 **Requirement.** The Purdue Bell Tower (`belltower`, 1995) stands 48.8 m tall at the map origin in patterned red-orange brick with limestone trim, an open belfry with visible bells, four illuminated clock faces showing the game clock, the time-capsule plaque, and its round herringbone-brick plaza of radius 7.8 m with benches and planting. Its chimes are specified in §3.12.
@@ -819,7 +843,7 @@ Standing at the Bell Tower a player sees the heart of Purdue exactly as students
 **Priority** P0 · **Depends on** V-MAP-012
 
 #### V-MAP-037 · Beering Hall and the Recitation Building
-**Requirement.** Beering Hall of Liberal Arts and Education (`beering`, 1997, centre −170,190) and the Recitation Building (`recitation`, 1923, renamed Helen B. Schleman Hall in 2022, centre −95,170) are hero tier with their real facades, entrances and the CityBus stop on the Beering frontage.
+**Requirement.** Beering Hall of Liberal Arts and Education (`beering`, 1997, centre −170,190) and the Recitation Building (`recitation`, 1923, renamed Helen B. Schleman Hall in 2022, centre −95,170) are hero tier with their real facades, entrances and the bus stop on the Beering frontage.
 **Acceptance.**
 - [gpu] Two side-by-sides each for Beering and the Recitation Building score ≥4.
 **Priority** P1 · **Depends on** V-MAP-012
@@ -906,7 +930,7 @@ Standing at the Bell Tower a player sees the heart of Purdue exactly as students
 
 ### 3.5 Hero buildings: engineering, science and technology
 
-North of the Bell Tower the engineering campus spreads along Northwestern Avenue and around the Purdue Mall: Armstrong Hall's glass atrium and the young astronaut seated outside, the old brick of Electrical and Mechanical Engineering, the glass of Wang Hall behind its median fence, the skywalks of MSEE, the band's practice field and the drum on its plaza. Engineering students cross between buildings through real courtyards and skywalks, and every one of these buildings is hero tier.
+North of the Bell Tower the engineering campus spreads along Northwestern Avenue and around the Purdue Mall: Armstrong Hall's glass atrium and the young astronaut seated outside, the old brick of Electrical and Mechanical Engineering, the glass of Wang Hall behind its median fence, the skywalks of MSEE, the band's practice field and the drum on its plaza. Real courtyards and skywalks link the buildings (in Free Roam, civilian engineering students cross through them), and every one of these buildings is hero tier.
 
 #### V-MAP-051 · Neil Armstrong Hall of Engineering
 **Requirement.** Neil Armstrong Hall of Engineering (`arms`, 2007) is hero tier with its brick and glass facades, the main entrance, the Neil Armstrong statue and moon-footprint plaza in front (see §3.12), and the Apollo command-module replica visible in the atrium through the glass.
@@ -1071,7 +1095,7 @@ South and east of Memorial Mall the agricultural campus has its own character: t
 
 ### 3.7 Hero buildings: residence halls and dining courts
 
-The residence halls are where most players feel at home. Cary Quad's Tudor Gothic arches and courtyards, the matching H-plans of Owen, Tarkington and Wiley on the north hill, the Collegiate Gothic of Windsor Halls around their circle, the First Street towers and the newer halls to the southwest all stand exactly where students live, with the dining courts busy at meal times and lit windows stacking up at night. A player can find their own dorm window.
+The residence halls are where most players feel at home. Cary Quad's Tudor Gothic arches and courtyards, the matching H-plans of Owen, Tarkington and Wiley on the north hill, the Collegiate Gothic of Windsor Halls around their circle, the First Street towers and the newer halls to the southwest all stand exactly where students live, with the dining courts busy with civilians at meal times in Free Roam and lit windows stacking up at night. A player can find their own dorm window.
 
 #### V-MAP-077 · Cary Quadrangle
 **Requirement.** Cary Quadrangle (`cary-quad`, 1928–39, centre −330,−562) is hero tier with all five Tudor Gothic wings, the archways, the courtyards and the walk-in interior specified in §4.
@@ -1168,7 +1192,7 @@ The residence halls are where most players feel at home. Cary Quad's Tudor Gothi
 **Priority** P2 · **Depends on** V-MAP-012
 
 #### V-MAP-092 · Dining courts complete
-**Requirement.** All five dining courts (Earhart, Ford, Hillenbrand, Wiley and Windsor) carry their real entrances, signage and outdoor seating, and their windows are lit through dinner hours.
+**Requirement.** All five dining courts (Earhart, Ford, Hillenbrand, Wiley and Windsor) carry their real entrances, signage in the real sign style with stand-in names (see V-MAP-161) and outdoor seating, and their windows are lit through dinner hours.
 **Acceptance.**
 - [cpu] A data check confirms five dining-court entrances with sign objects.
 - [gpu] An 18:00 shot of each dining court shows lit dining-room windows.
@@ -1176,10 +1200,10 @@ The residence halls are where most players feel at home. Cary Quad's Tudor Gothi
 
 ### 3.8 Hero buildings: athletics, recreation and performance
 
-The athletics hill rises north of campus: Ross-Ade Stadium's bowl and West Tower, Mackey Arena's domed roof, Lambert Fieldhouse, and the Boilermaker statue raising his hammer. West of them the CoRec, the aquatic center and the long run of fields (track, baseball, softball, soccer, tennis, the band's practice field) fill the land toward the Slayter Hill amphitheatre, where students sit on the grass in summer and sled in winter.
+The athletics hill rises north of campus: Ross-Ade Stadium's bowl and West Tower, Mackey Arena's domed roof, Lambert Fieldhouse, and the Boilermaker statue raising his hammer. West of them the CoRec, the aquatic center and the long run of fields (track, baseball, softball, soccer, tennis, the band's practice field) fill the land toward the Slayter Hill amphitheatre, where, in Free Roam, civilian students sit on the grass in summer and sled in winter.
 
 #### V-MAP-093 · Ross-Ade Stadium
-**Requirement.** Ross-Ade Stadium (`ross-ade`, centre −368,−793) is hero tier with the full seating bowl, the 2003 West Tower with its press and suite levels, the 2023 south end zone and video board, the east light rack, the field with the midfield P and end-zone paint, the tunnels, gates and concourses, all walkable.
+**Requirement.** Ross-Ade Stadium (`ross-ade`, centre −368,−793) is hero tier with the full seating bowl, the 2003 West Tower with its press and suite levels, the 2023 south end zone and video board, the east light rack, the field with the midfield P and end-zone lettering showing stand-in names from `data/names.json`, the tunnels, gates and concourses, all walkable.
 **Acceptance.**
 - [gpu] Side-by-sides from the field, the upper west stands, the south end zone and the exterior gate plaza score ≥4.5.
 - [cpu] Every stand section is reachable in the nav graph from a gate.
@@ -1305,16 +1329,17 @@ West and northwest of the core the campus turns into research parks and working 
 **Priority** P2 · **Depends on** V-MAP-012
 
 #### V-MAP-112 · Parking garages
-**Requirement.** Every parking garage in the detailed area (including Grant Street, Northwestern Avenue, Harrison Street, McCutcheon Drive and University Street garages) is hero tier with every deck, ramp, stair tower, barrier and roof level walkable and drivable, and its real exterior screening and signage.
+**Requirement.** Every parking garage in the detailed area (including Grant Street, Northwestern Avenue, Harrison Street, McCutcheon Drive and University Street garages) is hero tier with every deck, ramp, stair tower, barrier and roof level walkable and drivable, and its real exterior screening and signage (stand-in names, see V-MAP-161).
 **Acceptance.**
 - [cpu] A data check lists every OSM `parking=multi-storey` in the detailed area and confirms each has deck floors at each level connected by ramps in the nav and road graphs.
 - [gpu] One side-by-side per garage scores ≥4.
 **Priority** P1 · **Depends on** V-MAP-012
 
 #### V-MAP-113 · Police, fire and health buildings
-**Requirement.** The Purdue University Police Department building with parked patrol cars (`props-police`, −72,255), the Purdue Fire Department station, the Purdue University Student Health Center and the Dauch Alumni Center (`ctx-b-dauch`, 403 W. Wood Street) are medium tier or better, with the police and fire stations at rubric 3.5 or better.
+**Requirement.** The Purdue University Police Department building with parked patrol cars (`props-police`, −72,255), the Purdue Fire Department station, the Purdue University Student Health Center and the Dauch Alumni Center (`ctx-b-dauch`, 403 W. Wood Street) are medium tier or better, with the police and fire stations at rubric 3.5 or better. Their architecture is exact, but their signs carry stand-in names from `data/names.json`, and the parked patrol cars wear the "Folk Police Department" livery.
 **Acceptance.**
 - [gpu] One side-by-side per building scores at or above its target.
+- [cpu] A data check confirms the patrol-car livery text and the station sign text resolve to `data/names.json` entries ("Folk Police Department" for the police) and contain no real university name.
 **Priority** P2 · **Depends on** V-MAP-012
 
 #### V-MAP-114 · Towers, masts and stacks
@@ -1333,12 +1358,12 @@ West and northwest of the core the campus turns into research parks and working 
 
 ### 3.10 The village and the riverfront
 
-Off campus the college town is dense and alive: State Street (Mitch Daniels Boulevard on campus) is lined with student towers, restaurants and shops with their real signs; Chauncey Avenue climbs the hill to the Village; and the road drops to River Road, the Levee and Wabash Landing on the riverbank, where the pedestrian bridge crosses to Lafayette. Players fight down storefronts they recognise.
+Off campus the college town is dense and alive: State Street (Mitch Daniels Boulevard on campus) is lined with student towers, restaurants and shops whose signs keep their real design but carry stand-in names; Chauncey Avenue climbs the hill to the Village; and the road drops to River Road, the Levee and Wabash Landing on the riverbank, where the pedestrian bridge crosses to Lafayette. Players fight down storefronts they recognise.
 
 #### V-MAP-116 · State Street storefronts
-**Requirement.** Every storefront along State Street, Chauncey Avenue, Northwestern Avenue and the Village (including Harry's Chocolate Shop and Von's) has its real shopfront layout, awnings and signs from photographs (`dn-signage`), with interiors visible through the glass.
+**Requirement.** Every storefront along State Street, Chauncey Avenue, Northwestern Avenue and the Village (including Harry's Chocolate Shop and Von's) has its real shopfront layout, awnings and sign design from photographs (`dn-signage`), with each business name replaced by its stand-in from `data/names.json`, and interiors visible through the glass.
 **Acceptance.**
-- [cpu] A data check confirms every OSM `shop=*` or `amenity=restaurant|cafe|bar|fast_food` in the Village has a sign object.
+- [cpu] A data check confirms every OSM `shop=*` or `amenity=restaurant|cafe|bar|fast_food` in the Village has a sign object whose text comes from the names table.
 - [gpu] Five side-by-sides along State Street score ≥4.
 **Priority** P1 · **Depends on** V-MAP-012
 
@@ -1349,13 +1374,13 @@ Off campus the college town is dense and alive: State Street (Mitch Daniels Boul
 **Priority** P1 · **Depends on** V-MAP-012
 
 #### V-MAP-118 · University Book Store
-**Requirement.** The University Book Store (`world-book-store`, North Grant Street at West State Street) is hero tier with its storefront and signage.
+**Requirement.** The University Book Store (`world-book-store`, North Grant Street at West State Street) is hero tier with its storefront and signage (stand-in name, see V-MAP-161).
 **Acceptance.**
 - [gpu] Two side-by-sides score ≥4.
 **Priority** P2 · **Depends on** V-MAP-012
 
 #### V-MAP-119 · Triple XXX Family Restaurant
-**Requirement.** The Triple XXX Family Restaurant drive-in on Chauncey Hill is hero tier with its root-beer barrel signage and drive-in canopy as in photographs.
+**Requirement.** The Triple XXX Family Restaurant drive-in on Chauncey Hill is hero tier with its root-beer barrel and drive-in canopy as in photographs, the barrel signage reading its stand-in name, Triple Z Family Diner.
 **Acceptance.**
 - [gpu] Two side-by-sides score ≥4.
 **Priority** P2 · **Depends on** V-MAP-012
@@ -1404,7 +1429,7 @@ At the southwest corner of the map a player can walk onto a working airfield: tw
 **Priority** P2 · **Depends on** V-MAP-124
 
 #### V-MAP-126 · Terminals
-**Requirement.** The historic terminal and hangar block (`airport-terminal`, TERM) and the Amelia Earhart Terminal (opened August 2025) are hero tier with landside entrances, parking, airside apron frontage and signage.
+**Requirement.** The historic terminal and hangar block (`airport-terminal`, TERM) and the Amelia Earhart Terminal (opened August 2025) are hero tier with landside entrances, parking, airside apron frontage and signage (stand-in names, see V-MAP-161).
 **Acceptance.**
 - [gpu] Side-by-sides of both terminals' landside and airside fronts score ≥4.
 **Priority** P1 · **Depends on** V-MAP-012
@@ -1429,9 +1454,9 @@ At the southwest corner of the map a player can walk onto a working airfield: tw
 **Priority** P2 · **Depends on** V-MAP-012
 
 #### V-MAP-130 · Parked aircraft
-**Requirement.** At least 34 aircraft are parked on the aprons and in hangars (`airport-aircraft`): the Purdue fleet of Piper Archer TX trainers, other single- and twin-engine general aviation aircraft, business jets and a regional jet at the terminal, each a solid object (flyable aircraft are specified in §10 vehicles).
+**Requirement.** At least 34 aircraft are parked on the aprons and in hangars (`airport-aircraft`): the university flight school's Piper Archer TX trainers in a livery carrying the Folk University stand-in name, other single- and twin-engine general aviation aircraft, business jets and a regional jet at the terminal, each a solid object (flyable aircraft are specified in §10 vehicles).
 **Acceptance.**
-- [cpu] A data check counts ≥34 aircraft placements, each with a collider and on apron or hangar floor.
+- [cpu] A data check counts ≥34 aircraft placements, each with a collider and on apron or hangar floor, and every livery text string resolves to a `data/names.json` entry.
 - [gpu] A side-by-side of the main apron scores ≥4.
 **Priority** P2 · **Depends on** V-MAP-124
 ### 3.12 Landmarks, monuments and their sounds
@@ -1439,9 +1464,9 @@ At the southwest corner of the map a player can walk onto a working airfield: tw
 Purdue's landmarks are the places players meet, fight over and use to find their way. The Bell Tower's chimes carry across campus every quarter hour; the Engineering Fountain's jets splash on warm days and fall silent and drained in winter; the Boilermaker raises his hammer above the stadium plaza; a young Neil Armstrong sits outside the hall that bears his name. Landmarks take scars in a fight but are always standing at the start of the next match.
 
 #### V-MAP-131 · Bell Tower chimes
-**Requirement.** The Bell Tower chimes on game time: the Westminster quarter phrase at :15, :30 and :45, the full phrase followed by one strike per hour (12-hour count) on the hour, and the melody of "Hail Purdue" after the noon strike, using recorded bell sounds (the real Bell Tower where a free recording exists). The sound is spatialised from the belfry, audible to at least 600 m with distance falloff and building occlusion (see §13 audio).
+**Requirement.** The Bell Tower chimes on game time with Westminster quarters and the hour strike only: the Westminster quarter phrase at :15, :30 and :45, and the full phrase followed by one strike per hour (12-hour count) on the hour, using recorded bell sounds (the real Bell Tower where a free recording exists). It plays no school song and no other melody. The sound is spatialised from the belfry, audible to at least 600 m with distance falloff and building occlusion (see §13 audio).
 **Acceptance.**
-- [cpu] A unit test advances the game clock through 24 hours and asserts 96 chime events with the correct phrase type and hour-strike counts, and one "Hail Purdue" at 12:00.
+- [cpu] A unit test advances the game clock through 24 hours and asserts exactly 96 chime events with the correct phrase type and hour-strike counts, and that the Bell Tower audio set contains only the Westminster quarter phrases and the single hour strike.
 - [human] Owners confirm the chimes are audible and recognisable from Memorial Mall, the PMU front and Slayter Hill.
 **Priority** P1 · **Depends on** V-MAP-031
 
@@ -1486,19 +1511,19 @@ Purdue's landmarks are the places players meet, fight over and use to find their
 **Priority** P2 · **Depends on** V-MAP-083
 
 #### V-MAP-138 · World's Largest Drum
-**Requirement.** The Purdue "World's Largest Drum" (`props-drum`, −402,5) stands on its carriage on the plaza north of Hagle Hall at true size, with the drum head graphics from photographs.
+**Requirement.** The Purdue "World's Largest Drum" (`props-drum`, −402,5) stands on its carriage on the plaza north of Hagle Hall at true size, with the drum head graphics from photographs, any lettering replaced by stand-in names (see V-MAP-161).
 **Acceptance.**
 - [gpu] Two side-by-sides score ≥4.
 **Priority** P2 · **Depends on** V-MAP-061
 
 #### V-MAP-139 · John Purdue's grave
-**Requirement.** John Purdue's grave on Memorial Mall in front of University Hall has its headstone, low enclosure and plaque at the surveyed position.
+**Requirement.** John Purdue's grave on Memorial Mall in front of University Hall has its headstone, low enclosure and plaque at the surveyed position, with the inscriptions using the stand-in "Founder's Grave (John Folk)" from `data/names.json`.
 **Acceptance.**
 - [gpu] A side-by-side with University Hall behind scores ≥4.
 **Priority** P1 · **Depends on** V-MAP-035
 
 #### V-MAP-140 · Public art inventory
-**Requirement.** Every artwork, memorial and monument in the detailed area (every OSM `tourism=artwork` and `historic=memorial` node, plus the Tired Boy bronze at Windsor Circle, the Gateway to the Future arch, the Bell Tower time-capsule plaque and class-gift markers) is modelled from photographs at its position.
+**Requirement.** Every artwork, memorial and monument in the detailed area (every OSM `tourism=artwork` and `historic=memorial` node, plus the Tired Boy bronze at Windsor Circle, the Gateway to the Future arch, the Bell Tower time-capsule plaque and class-gift markers) is modelled from photographs at its position, with any inscription that names the university or a real person rendered with stand-in names (see V-MAP-161).
 **Acceptance.**
 - [cpu] A data check matches every OSM artwork and memorial node in the detailed area to a model within 2 m; the unmatched list is empty.
 **Priority** P2 · **Depends on** V-MAP-012
@@ -1510,14 +1535,14 @@ Purdue's landmarks are the places players meet, fight over and use to find their
 **Priority** P1 · **Depends on** V-MAP-028
 
 #### V-MAP-142 · Landmark registry
-**Requirement.** The zone's `landmarks` block lists every landmark and hero building in this section with its name, position and approach point, and the minimap, compass, fast travel and bot callouts use this registry (see §12 UI).
+**Requirement.** The zone's `landmarks` block lists every landmark and hero building in this section with its stand-in display name and callout code from `data/names.json`, position and approach point, and the minimap, compass, fast travel and bot callouts use this registry (see §12 UI).
 **Acceptance.**
-- [cpu] A node check confirms the registry contains every hotspot id named in §3.4–§3.12 and each approach point is on nav.
+- [cpu] A node check confirms the registry contains every hotspot id named in §3.4–§3.12, each approach point is on nav, and each display name resolves to a `data/names.json` entry.
 **Priority** P0 · **Depends on** V-MAP-021
 
 ### 3.13 Streets, roads, paths, parking and rail
 
-The streets are the real streets, at their real widths, crowned, curbed and marked: the traffic lights on State Street cycle, the crosswalks are where students cross, cars sit in the striped stalls of every lot, and the CityBus stops at its real shelters. Footpaths follow the routes students actually walk, including the worn shortcuts across the lawns. A player who drives from the Union to the airport takes the same turns they would in real life.
+The streets are the real streets, at their real widths, crowned, curbed and marked: the traffic lights on State Street cycle, the crosswalks are where students cross in real life, cars sit in the striped stalls of every lot, and in Free Roam the buses, in their fictional transit livery, stop at the real shelters. Footpaths follow the routes students actually walk, including the worn shortcuts across the lawns. A player who drives from the Union to the airport takes the same turns they would in real life.
 
 #### V-MAP-143 · Complete street network
 **Requirement.** Every OSM highway in the detailed area is present at its OSM width and lane count with crowned asphalt, 15 cm curbs and gutters on streets of 40 mph or less, and sidewalks where they exist, including State Street (Mitch Daniels Boulevard on campus), Northwestern Avenue, Stadium Avenue, Third Street, Grant Street, University Street, Russell Street, Martin Jischke Drive, Harrison Street, McCormick Road, Cherry Lane, Williams Street, Wood Street, River Road, Salisbury Street, Chauncey Avenue, Tower Drive, Beering Drive, Wooden Drive, Sheetz Street, Marsteller Street, Airport Road, US-231 and US-52 (Sagamore Parkway).
@@ -1534,7 +1559,7 @@ The streets are the real streets, at their real widths, crowned, curbed and mark
 **Priority** P1 · **Depends on** V-MAP-143
 
 #### V-MAP-145 · Working traffic signals
-**Requirement.** All 160 signal mast arms run real phase cycles (green, amber, red, with pedestrian walk/don't-walk heads and countdowns where real ones exist), synchronised between clients and obeyed by AI traffic (see §9 and §10).
+**Requirement.** All 160 signal mast arms run real phase cycles (green, amber, red, with pedestrian walk/don't-walk heads and countdowns where real ones exist), synchronised between clients and obeyed by AI drivers: civilian traffic in Free Roam and bot-driven vehicles in every mode (see §9 and §10). Combat modes have no civilian traffic, and the signals cycle all the same.
 **Acceptance.**
 - [cpu] A unit test confirms each signalised junction has conflict-free phases and that two clients given the same server time show the same phase.
 **Priority** P1 · **Depends on** V-MAP-143
@@ -1559,7 +1584,7 @@ The streets are the real streets, at their real widths, crowned, curbed and mark
 **Priority** P2 · **Depends on** V-MAP-143
 
 #### V-MAP-149 · Bridges and overpasses
-**Requirement.** Every road, rail and foot bridge in the map, including every Wabash crossing and the John T. Myers Pedestrian Bridge, has a walkable and drivable deck, parapets or railings, and piers at their real spacing (about every 24 m), with the river and roads passing beneath.
+**Requirement.** Every road, rail and foot bridge in the map, including every Wabash crossing and the John T. Myers Pedestrian Bridge, has a walkable and drivable deck (Wabash crossings up to the mid-river play bound, see V-MAP-006), parapets or railings, and piers at their real spacing (about every 24 m), with the river and roads passing beneath.
 **Acceptance.**
 - [cpu] A sim test walks and drives across every bridge and asserts the player stays on the deck surface and the nav graph includes each deck.
 - [gpu] A side-by-side of the Myers bridge scores ≥4.
@@ -1591,10 +1616,10 @@ The streets are the real streets, at their real widths, crowned, curbed and mark
 - [cpu] A data check confirms every OSM railway segment has track geometry and every `railway=level_crossing` node has a crossing assembly.
 **Priority** P2 · **Depends on** V-MAP-003
 
-#### V-MAP-154 · CityBus routes and stops
-**Requirement.** Every CityBus stop in the detailed area stands at its real position with its sign, route numbers and shelter where one exists (for example the Beering stop at −218,182), and the stops define the routes buses drive (see §10 vehicles).
+#### V-MAP-154 · Bus routes and stops
+**Requirement.** Every bus stop in the detailed area stands at the real CityBus stop position with its sign, route numbers and shelter where one exists (for example the Beering stop at −218,182). Stop signs and buses carry the fictional "Folktown Transit" name and livery recorded in `data/names.json`, never the real operator's name. The stops define the routes the buses drive in Free Roam, the only mode with civilian traffic (see §10 vehicles).
 **Acceptance.**
-- [cpu] A data check matches every OSM `highway=bus_stop` in the detailed area to a stop object within 3 m.
+- [cpu] A data check matches every OSM `highway=bus_stop` in the detailed area to a stop object within 3 m, and confirms every stop-sign and bus-livery text resolves to a `data/names.json` entry and none contains "CityBus".
 **Priority** P2 · **Depends on** V-MAP-143
 
 #### V-MAP-155 · Road and path surfaces
@@ -1605,7 +1630,7 @@ The streets are the real streets, at their real widths, crowned, curbed and mark
 
 ### 3.14 Street furniture and signage
 
-The campus is furnished: acorn lamps along the malls, cobra-heads over the streets, blue-light emergency phones, benches where students sit, racks crammed with bikes, bins, hydrants, planters and bollards. Every building has its name on its sign, every street corner has its blade, and players can read their way around campus.
+The campus is furnished: acorn lamps along the malls, cobra-heads over the streets, blue-light emergency phones, benches, racks crammed with bikes, bins, hydrants, planters and bollards. Every building has its stand-in name on a sign in the real style, every street corner has its blade, and players can read their way around campus.
 
 #### V-MAP-156 · Street lighting
 **Requirement.** At least 1,765 acorn lamps and 3,405 cobra-head lights (5,312 lamp heads) stand at their surveyed positions, switch on at dusk with warm 3,500 K light and pools on the ground, and are breakable (see §5 destruction).
@@ -1639,27 +1664,27 @@ The campus is furnished: acorn lamps along the malls, cobra-heads over the stree
 - [cpu] A data check confirms each OSM `barrier=fence|wall|hedge|guard_rail` way has geometry and a collider.
 **Priority** P1 · **Depends on** V-MAP-003
 
-#### V-MAP-161 · Building name signs
-**Requirement.** Every hero and medium building carries its name where the real one does (limestone monument signs, engraved lintels, wall letters), legible from 10 m.
-> DECISION NEEDED: In-game text on signs, maps and the UI uses the stand-in names in `data/names.json` (for example "Rosswood Stadium" for Ross-Ade) while architecture stays faithful (default, following `docs/names.md`); alternative: real Purdue names, wordmarks and logos everywhere.
+#### V-MAP-161 · Building name signs and in-world names
+**Requirement.** Every hero and medium building carries its name where the real one does (limestone monument signs, engraved lintels, wall letters), legible from 10 m. Everywhere a player reads text (building signs, plaques, storefronts, banners, wayfinding, map, minimap and compass labels, fast-travel and landmark names, bot names, and bus and police liveries) the text is the stand-in from `data/names.json` (for example "Rosswood Stadium" for Ross-Ade Stadium and "Folk Police Department" for the police), while the architecture, sign placement, materials and lettering style stay exactly as in photographs. Streets and natural geography show the names `data/names.json` gives them.
 **Acceptance.**
 - [cpu] A data check confirms every hero and medium building has a sign object whose text comes from the names table.
+- [cpu] A scan of every in-world and map-label text string finds none of the real names banned by `docs/names.md` ("Purdue", "Boilermaker", "West Lafayette", real donor and person names, real business names).
 **Priority** P1 · **Depends on** V-MAP-024
 
 #### V-MAP-162 · Wayfinding
-**Requirement.** Campus map kiosks, directional fingerposts, building-code plaques, parking-lot and garage signs, and accessible-route signs stand where real ones do, with content that matches the map.
+**Requirement.** Campus map kiosks, directional fingerposts, building-code plaques, parking-lot and garage signs, and accessible-route signs stand where real ones do, with content that matches the map and labels from `data/names.json`.
 **Acceptance.**
 - [cpu] A data check confirms each kiosk's displayed map is rendered from the same zone data.
 **Priority** P2 · **Depends on** V-MAP-161
 
 #### V-MAP-163 · Street-name blades
-**Requirement.** Every street corner with a real street sign carries street-name blades with the correct names (at least the 88 names in the sign atlas, rendered in one draw call).
+**Requirement.** Every street corner with a real street sign carries street-name blades with the name `data/names.json` gives each street (at least the 88 names in the sign atlas, rendered in one draw call).
 **Acceptance.**
-- [cpu] A data check confirms every signalised and stop-controlled junction has blades naming each intersecting street from OSM.
+- [cpu] A data check confirms every signalised and stop-controlled junction has blades naming each intersecting OSM street, with the text taken from `data/names.json`.
 **Priority** P2 · **Depends on** V-MAP-157
 
 #### V-MAP-164 · Banners and flags
-**Requirement.** Lamp-post banners line the malls and Stadium Avenue, and flags fly from every real flagpole (from photographs and OSM `man_made=flagpole`), moving with the wind direction and strength of the current weather (see §6 weather).
+**Requirement.** Lamp-post banners in black and old gold with Folk University stand-in names (see V-MAP-161) line the malls and Stadium Avenue, and flags fly from every real flagpole (from photographs and OSM `man_made=flagpole`), moving with the wind direction and strength of the current weather (see §6 weather).
 **Acceptance.**
 - [cpu] A unit test confirms flag and banner sway direction follows the weather wind vector.
 **Priority** P2 · **Depends on** V-MAP-156
@@ -1675,15 +1700,15 @@ Campus is not flat, and players feel it: the climb up Beering Drive to the Tower
 **Priority** P0 · **Depends on** none
 
 #### V-TER-002 · Vertical scale
-**Requirement.** Terrain relief is shown with a vertical exaggeration of 1.5 about the datum, applied identically to terrain, roads, buildings' ground contact, props, water and nav.
-> DECISION NEEDED: Vertical exaggeration 1.5 (default); alternatives: 2.0 for more dramatic hills, or 1.0 true scale.
+**Requirement.** Terrain relief is shown with a vertical exaggeration of 2.0 about the 189.95 m datum, applied identically to terrain, roads, buildings' ground contact, props, water and nav. Online play always uses the value the server reports; the `?vex` URL parameter is honoured only in single-player and debug builds and is ignored in online matches.
 **Acceptance.**
-- [cpu] A unit test confirms Beering Drive rises 18 m ±1.5 m (12 m true × 1.5) from Stadium Avenue to the Tower Drive crest.
+- [cpu] A unit test confirms Beering Drive rises 24 m ±2 m (12 m true × 2.0) from Stadium Avenue to the Tower Drive crest.
+- [cpu] A test joins an online match with `?vex=1.0` in the URL and confirms the client's ground heights equal the server's 2.0 collision heights within 2 cm, while single-player with `?vex=1.0` produces true-scale heights.
 - [human] Owners compare the poses `cmp-stadium-low`, `cmp-slayter-below`, `cmp-hill-air` and `cmp-towerdr-down` against photographs and confirm the hills read as on campus.
 **Priority** P0 · **Depends on** V-TER-001
 
 #### V-TER-003 · One terrain for everyone
-**Requirement.** The client renderer, the server simulation, the collision bake, the nav mesh and single-player all use the same baked terrain and vertical scale; no client-only setting changes ground height.
+**Requirement.** The client renderer, the server simulation, the collision bake, the nav mesh and single-player all use the same baked terrain and vertical scale; in online play no client setting, including `?vex`, changes ground height.
 **Acceptance.**
 - [cpu] A test samples 1,000 points and confirms client terrain height, server collision height and nav height agree within 2 cm.
 **Priority** P0 · **Depends on** V-TER-002
@@ -1734,6 +1759,13 @@ Campus is not flat, and players feel it: the climb up Beering Drive to the Tower
 - [gpu] Shots into the Hicks light-wells show no terrain intrusion.
 **Priority** P1 · **Depends on** V-TER-001
 
+#### V-TER-039 · Changing the vertical scale
+**Requirement.** The vertical exaggeration is a single server-owned value. Changing it is a release: the terrain is re-baked, the collision bake (`tools/net/collision-bake.mjs`), the golden traces (`tools/net/golden-traces.mjs`) and the terrain pack (`tools/terrain-pack.mjs`) are rebuilt, and the server is redeployed; the integrator prepares the change and an owner deploys the server. The terrain pack, collision bake, golden traces and server config each record the exaggeration they were built with.
+**Acceptance.**
+- [cpu] A check reads the exaggeration recorded in the terrain pack, the collision bake, the golden traces and the server config and fails if they differ or are not 2.0.
+- [cpu] `node tools/net/collision-bake.mjs --check` and `node tools/net/golden-traces.mjs campus --check` both report current after any change to the value.
+**Priority** P1 · **Depends on** V-TER-002, V-TER-003
+
 ### 3.16 Vegetation and seasons
 
 Campus trees are part of how players know where they are: the elm-lined walks of the malls, the blossoming pears of April, the red and orange maples of October, the bare branches and dark spruces of a snowy January. The season follows the calendar in West Lafayette, so a player logging in during finals week in December sees snow on the Bell Tower plaza, and one playing in late April sees the campus in blossom.
@@ -1776,8 +1808,7 @@ Campus trees are part of how players know where they are: the elm-lined walks of
 **Priority** P2 · **Depends on** V-TER-006
 
 #### V-TER-017 · Season follows the calendar
-**Requirement.** The season (winter, spring, summer, autumn, with transitional late-spring and late-autumn states) follows the real date in West Lafayette, and the current weather follows live West Lafayette weather from Open-Meteo, with a per-match override of both (see §6 weather).
-> DECISION NEEDED (Q3): Season and weather follow the live West Lafayette date and Open-Meteo weather with a per-match override (default); alternative: fixed seasons and weather chosen per match.
+**Requirement.** The season (winter, spring, summer, autumn, with transitional late-spring and late-autumn states) follows the real date in West Lafayette, and the current weather follows live West Lafayette weather from Open-Meteo, with a per-match override of both; competitive playlists can pin clear weather (see §6 weather).
 **Acceptance.**
 - [cpu] A unit test maps sample dates (15 Jan, 15 Apr, 15 Jul, 20 Oct) to winter, spring, summer and autumn, and confirms an override replaces them.
 **Priority** P1 · **Depends on** V-TER-011
@@ -1873,9 +1904,9 @@ Water is where it really is: the broad brown Wabash sliding past the Levee, the 
 Beyond the buildings the land itself is varied: the two golf courses of the Birck Boilermaker Golf Complex rolling west of campus, research farms with corn and soybean rows that grow and fall through the year, the woods of the nature lobes, the arboretum of Horticulture Park, and the city parks and playgrounds along the edges.
 
 #### V-TER-031 · Golf courses
-**Requirement.** The Birck Boilermaker Golf Complex has both 18-hole courses (the Kampen Course and the Ackerman-Allen Course) with tees, fairways, rough, greens with flags, bunkers, water hazards, cart paths and the practice range, at their surveyed layout.
+**Requirement.** The Birck Boilermaker Golf Complex has both 18-hole courses (the Kampen Course and the Ackerman-Allen Course) with tees, fairways, rough, greens with flags, bunkers, water hazards, cart paths and the practice range, at their surveyed layout. In-game labels show the courses' stand-in names from `data/names.json`.
 **Acceptance.**
-- [cpu] A data check confirms every OSM `golf=*` feature in the complex has matching geometry and 36 holes have tee, fairway and green.
+- [cpu] A data check confirms every OSM `golf=*` feature in the complex has matching geometry, 36 holes have tee, fairway and green, and no map data or label uses the old name "Ackerman Hills".
 - [gpu] An aerial shot of the complex matches imagery.
 **Priority** P2 · **Depends on** V-TER-006
 
@@ -1936,7 +1967,7 @@ The whole campus runs smoothly in a browser tab on a MacBook Air M1. A player sp
 #### V-MAP-166 · Frame rate on the M1
 **Requirement.** At default settings on a MacBook Air M1 16 GB in Chrome at the display's native resolution with the default render scale, every performance pose holds at least 45 fps (1% low) and a median of at least 60 fps, in daylight, at night, in rain and in snow.
 **Acceptance.**
-- [perf] A scripted run over all performance poses on the M1 records a 1% low ≥45 fps and median ≥60 fps for each pose and weather state.
+- [perf] `pnpm verify:perf`, run by hand once a week by Rithvik on his MacBook Air M1 16 GB, records a 1% low ≥45 fps and median ≥60 fps for each performance pose and weather state.
 **Priority** P0 · **Depends on** V-MAP-165
 
 #### V-MAP-167 · Frame draw and triangle budget
@@ -2006,14 +2037,15 @@ The whole campus runs smoothly in a browser tab on a MacBook Air M1. A player sp
 **Priority** P1 · **Depends on** V-MAP-166
 
 #### V-MAP-178 · Quality presets
-**Requirement.** Low, medium and high quality presets scale vegetation density, shadow distance, LOD distances, texture resolution and render scale; low holds 60 fps (1% low) on the M1 at every performance pose and high adds detail without dropping any pose below 45 fps on an M1 Pro or better.
+**Requirement.** Low, medium and high quality presets scale vegetation density, shadow distance, LOD distances, texture resolution and render scale; low holds 60 fps (1% low) on the M1 at every performance pose and high adds detail without dropping any pose below 45 fps on the MacBook Pro M5 Pro 24 GB verifiers.
 **Acceptance.**
-- [perf] The perf run at the low preset on the M1 records a 1% low ≥60 fps at every pose.
+- [perf] The weekly perf run at the low preset on the M1 records a 1% low ≥60 fps at every pose.
+- [gpu] A run at the high preset on a MacBook Pro M5 Pro 24 GB verifier records a 1% low ≥45 fps at every pose.
 **Priority** P2 · **Depends on** V-MAP-166
 
 ## 4. Interiors
 
-Every building on the map has an inside. A player who walks up to any door on campus can open it and go in, and inside finds rooms that make sense for the building: a lobby, corridors, classrooms and a stairwell in an academic hall; a lounge and corridors of dorm rooms in a residence hall; parked levels and a ramp in a garage. The buildings people know get more: a hand-built interior, matched to photographs, with a purpose in the game. Players come to dining courts to heal, to the Bechtel Innovation Design Center to hack robots, to the Armory for weapons, to the libraries for intel. During a big match the campus has a gravity: people drift to the buildings whose purpose they need, the way they do in real life.
+Every building on the map has an inside. A player who walks up to any door on campus can open it and go in, and inside finds rooms that make sense for the building: a lobby, corridors, classrooms and a stairwell in an academic hall; a lounge and corridors of dorm rooms in a residence hall; parked levels and a ramp in a garage. The hero buildings, the landmarks people know, get more: a hand-built interior, matched to photographs, with a purpose in the game. Players come to dining courts to heal, to the Bechtel Innovation Design Center to hack robots, to the Armory for weapons, to the libraries for intel. During a big match the campus has a gravity: people drift to the buildings whose purpose they need, the way they do in real life.
 
 ### 4.1 Every building has an inside
 
@@ -2027,12 +2059,12 @@ Walking through a door never shows a void, a black box or a blank wall a step in
 **Priority** P0 · **Depends on** V-INT-002, V-INT-005
 
 #### V-INT-002 · Room-kit interiors for ordinary buildings
-**Requirement.** Every enterable building without a hand-built interior gets a generated interior assembled from the room kit (V-INT-003), laid out deterministically from its footprint polygon, floor count, floor-to-floor height, entrance positions and building type, seeded by its OSM id so the same source always gives the same rooms and the same colliders. The layout always has a lobby or entry hall behind each main entrance, a corridor network that reaches every room, at least one stairwell per floor, and rooms that touch exterior walls behind every window. Generated interiors are themed, not faithful: no ordinary building claims to reproduce its real room plan.
+**Requirement.** Every enterable building without a hand-built interior gets a generated interior assembled from the room kit (V-INT-003), laid out deterministically from its footprint polygon, floor count, floor-to-floor height, entrance positions and building type, seeded by its OSM id so the same source always gives the same rooms and the same colliders. The layout always has a lobby or entry hall behind each main entrance, a corridor network that reaches every room, at least one stairwell per floor, and rooms that touch exterior walls behind every window. Generated interiors are themed, not faithful: no ordinary building claims to reproduce its real room plan, and no ordinary building is left closed with locked doors and painted windows. Hero buildings (the landmarks of §4.4 to §4.11) never use a generated interior; they are hand-built (V-INT-008).
 **Acceptance.**
 - [cpu] Generating the interiors of all buildings twice gives byte-identical collider lists and room graphs.
 - [cpu] For every generated interior, a flood fill on the room graph from each entrance reaches every room on every floor; every exterior window bay has a room (not a corridor dead end or a solid) behind it.
+- [cpu] A data check confirms every enterable ordinary building has a generated interior and every landmark in the landmark interior list has none.
 **Priority** P0 · **Depends on** V-INT-003
-> DECISION NEEDED (Q4): default is generic room-kit interiors (lobby, hallway, classroom, stairwell) behind real doors for every ordinary building; the main alternative is to leave ordinary buildings closed (doors locked, parallax windows) and spend the effort only on landmarks.
 
 #### V-INT-003 · Room-kit module catalogue
 **Requirement.** The room kit, built on `hotspots/lib/interior-kit.js`, contains at least these modules, each with three or more furnishing variants: entry lobby, corridor (single- and double-loaded), stairwell (switchback, 2 flights per floor), elevator lobby, restroom block, classroom (30 seats), lecture hall (100 to 300 tiered seats), teaching lab, computer lab, office suite, conference room, study lounge, vending alcove, mechanical room, dorm corridor, dorm double room, dorm lounge, dorm laundry, apartment unit, garage parking level with ramp, retail floor, chapel nave, hangar bay and warehouse bay. Every module merges into one mesh per material, uses only kit materials and downloaded photo textures, and declares its colliders, light descriptors and nav openings.
@@ -2102,7 +2134,7 @@ Doors are real: a player opens them with the use key or pushes through, hears th
 **Priority** P2 · **Depends on** V-INT-010
 
 #### V-INT-012 · Locked and breachable doors
-**Requirement.** Mode rules can lock doors (objective rooms in search and destroy, the reactor control room, the Armory cage); a locked door shows a red lock light on its handle side and cannot be opened by the use key. Locked doors can be breached by destruction (§5): a wood door breaks under hammer blows or an explosive, a glass door shatters under fire, and steel doors take only explosives. Keys and keycards found in the world (security desks, the Purdue Police station) unlock their matching doors.
+**Requirement.** Mode rules can lock doors (objective rooms in search and destroy, the reactor control room, the Armory cage); a locked door shows a red lock light on its handle side and cannot be opened by the use key. Locked doors can be breached by destruction (§5): a wood door breaks under hammer blows or an explosive, a glass door shatters under fire, and steel doors take only explosives. Keys and keycards found in the world (security desks, the campus police station) unlock their matching doors.
 **Acceptance.**
 - [cpu] A shared-rules test locks a door, confirms the use key fails, applies hammer damage until it breaks, and confirms movement and nav open through it on the tick it breaks.
 **Priority** P1 · **Depends on** V-INT-010
@@ -2207,15 +2239,15 @@ Each landmark has a reason to go there. Its effects are written into the shared 
 **Priority** P0 · **Depends on** none
 
 #### V-INT-027 · Effects by mode
-**Requirement.** Every landmark effect is on in free-for-all, team deathmatch, battle royale, the open-world sandbox and the last-stand mode; in search and destroy, heal stations and boosts are off and only objectives, terminals and hazards work. A room host can switch landmark effects off for a match. The mode rules in §8 may add more mode-specific uses of landmarks; this table is their default.
+**Requirement.** Every landmark effect is on in free-for-all, team deathmatch, battle royale, last stand and Sandbox; in search and destroy, heal stations and boosts are off and only objectives, terminals and hazards work. Free Roam has no weapons and no damage, so there only non-combat effects work: movement boosts (Fast Break, Aviator, Moon boot), the climbing wall, elevators, the flight simulator, the Book Store's cosmetics counter and the quest givers; heal stations, combat boosts, reveal terminals, hackable robots and drones, the weapons cage, fume-hood grenades, damaging hazards and the Wade switchgear are off. A room host can switch landmark effects off for a match. The mode rules in §8 may add more mode-specific uses of landmarks; this table is their default.
 **Acceptance.**
-- [cpu] A test runs one tick of every effect under every mode and confirms the mode mask and the host switch.
+- [cpu] A test runs one tick of every effect under every mode (free-for-all, team deathmatch, search and destroy, battle royale, last stand, Free Roam, Sandbox) and confirms the mode mask and the host switch, and that no Free Roam effect grants a weapon, deals damage or reveals a player.
 **Priority** P1 · **Depends on** V-INT-026
 
 #### V-INT-028 · Landmarks on the map and HUD
-**Requirement.** The full map and minimap show every landmark with an icon by category (dining, library, lab, athletics, armoury, medical, airport, utility); hovering an icon on the full map names the landmark and its effect in one line. Entering a landmark shows its name and effect for 3 s at the top of the screen ("Ford Dining Court · Eat to heal and gain +25 max health"); cooldowns of the player's own boosts show as timers beside the health bar.
+**Requirement.** The full map and minimap show every landmark with an icon by category (dining, library, lab, athletics, armoury, medical, airport, utility); hovering an icon on the full map names the landmark and its effect in one line. Every name the player reads is the landmark's stand-in name from `data/names.json`, never its real name. Entering a landmark shows its stand-in name and effect for 3 s at the top of the screen ("Forde Dining · Eat to heal and gain +25 max health"); cooldowns of the player's own boosts show as timers beside the health bar.
 **Acceptance.**
-- [cpu] A data check confirms every landmark in the effects table has an icon, a category and a one-line description of 70 characters or fewer.
+- [cpu] A data check confirms every landmark in the effects table has an icon, a category, a stand-in name from `data/names.json` and a one-line description of 70 characters or fewer, and that no map label, banner or description contains a real name listed in `data/names.json`.
 - [gpu] Shots of the full map, the entry banner and a boost timer.
 **Priority** P1 · **Depends on** V-INT-026
 
@@ -2258,7 +2290,7 @@ The five dining courts are where players heal. Each one heals fully, and each al
 **Priority** P1 · **Depends on** V-INT-029, V-INT-008
 
 #### V-INT-034 · Windsor Dining Court
-**Requirement.** Windsor Dining Court (`windsor`), between Vawter and Warren Halls under the "WINDSOR DINING" iron arch, has its entry pavilion, dining room and stations. Its boost is "Second Wind": health regenerates 4 per second after 2 s without damage, for 45 s.
+**Requirement.** Windsor Dining Court (`windsor`), between Vawter and Warren Halls under the iron arch (its lettering reads the stand-in "WINDHAM DINING" from `data/names.json`), has its entry pavilion, dining room and stations. Its boost is "Second Wind": health regenerates 4 per second after 2 s without damage, for 45 s.
 **Acceptance.**
 - [cpu] A shared-rules test confirms the regeneration rate and delay.
 - [gpu] Side-by-side shot of the entry pavilion interior against a reference photo.
@@ -2291,17 +2323,17 @@ The libraries are where players gather intel. Study terminals reveal enemies, an
 
 ### 4.7 The Union and residence halls
 
-The Union is the centre of the open world: quest givers wait there, players buy and trade there, and in the sandbox nobody can be shot in its Great Hall. The residence halls are where players sleep: claiming a bed sets a respawn point.
+The Union is the centre of Free Roam and Sandbox: unharmable quest givers wait there in both, players buy and trade there, and in Sandbox nobody can be shot in its Great Hall. The residence halls are where players sleep: claiming a bed sets a respawn point.
 
 #### V-INT-038 · Purdue Memorial Union
-**Requirement.** The Union (`union`, `hotspots/lib/union-interior.js`) has the Great Hall with its Tudor arcade, three wrought-iron chandeliers and stone gallery, the stair hall, the East and West Main Lounges, the Atlas Family Marketplace food hall at -2.8 m with its vendor counters (each a heal station healing 50 health in 1.5 s, 30 s cooldown), the lower lobby and twin stairs, and the Union Club Hotel's lobby and guest-room floors. In the open-world sandbox the Great Hall and the lounges are a safe zone where weapons cannot be fired and damage is not dealt, and they are where unnamed quest givers stand (§9).
+**Requirement.** The Union (`union`, `hotspots/lib/union-interior.js`) has the Great Hall with its Tudor arcade, three wrought-iron chandeliers and stone gallery, the stair hall, the East and West Main Lounges, the Atlas Family Marketplace food hall at -2.8 m with its vendor counters (each a heal station healing 50 health in 1.5 s, 30 s cooldown), the lower lobby and twin stairs, and the Union Club Hotel's lobby and guest-room floors. In Sandbox the Great Hall and the lounges are a safe zone where weapons cannot be fired and damage is not dealt; in Free Roam and Sandbox they are where the unnamed, unharmable quest givers stand (§9).
 **Acceptance.**
-- [cpu] A shared-rules test confirms the sandbox safe zone blocks firing and damage inside its volumes and not outside them, and that the Atlas counters heal 50 in 1.5 s.
+- [cpu] A shared-rules test confirms the Sandbox safe zone blocks firing and damage inside its volumes and not outside them, that quest givers stand there in Free Roam and Sandbox, and that the Atlas counters heal 50 in 1.5 s.
 - [gpu] Side-by-side shot of the Great Hall against `reference/hifi-v2/interiors/union/`.
 **Priority** P0 · **Depends on** V-INT-026, V-INT-008
 
 #### V-INT-039 · University Book Store
-**Requirement.** The University Book Store (`world-book-store`) is the shop: its counters sell ammunition, armour, cosmetics and sandbox items for the credits a player earns in play (§11), and in battle royale it holds a guaranteed armour spawn. Its floor has shelves, racks and checkout counters on one open retail floor, without Purdue logos.
+**Requirement.** The University Book Store (`world-book-store`) is the shop: its counters sell ammunition, armour, cosmetics and Sandbox items for the credits a player earns in play (§11), and in battle royale it holds a guaranteed armour spawn; in Free Roam only the cosmetics counter is open. Its signs read the stand-in "Campus Book Shop" from `data/names.json`. Its floor has shelves, racks and checkout counters on one open retail floor, without Purdue logos.
 **Acceptance.**
 - [cpu] A shared-rules test buys each item class with credits and confirms the inventory and balance; no item can be bought without enough credits.
 **Priority** P2 · **Depends on** V-INT-026
@@ -2321,7 +2353,7 @@ The Union is the centre of the open world: quest givers wait there, players buy 
 **Priority** P1 · **Depends on** V-INT-035, V-INT-008
 
 #### V-INT-042 · Beds as respawn points
-**Requirement.** In team deathmatch, battle royale squads and the sandbox, a player can claim a bed in any residence hall dorm room by holding use for 3 s; the next time they are eliminated they may respawn at that bed instead of a normal spawn, once per claim. A bed claim is shown to the player's team on the map and is lost if an enemy uses the same bed. This covers every `dormitory` building: Cary, Honors, Hawkins, Hillenbrand, Earhart, Shreve, Meredith, Meredith South, Owen, Tarkington, Wiley, Windsor, Harrison, McCutcheon, First Street Towers, Frieda Parker, Winifred Parker, Duhme, Shealy and the rest.
+**Requirement.** In team deathmatch, battle royale squads and Sandbox, a player can claim a bed in any residence hall dorm room by holding use for 3 s; the next time they are eliminated they may respawn at that bed instead of a normal spawn, once per claim. A bed claim is shown to the player's team on the map and is lost if an enemy uses the same bed. This covers every `dormitory` building: Cary, Honors, Hawkins, Hillenbrand, Earhart, Shreve, Meredith, Meredith South, Owen, Tarkington, Wiley, Windsor, Harrison, McCutcheon, First Street Towers, Frieda Parker, Winifred Parker, Duhme, Shealy and the rest.
 **Acceptance.**
 - [cpu] A shared-rules test claims a bed, eliminates the player, respawns them at the bed once, and confirms an enemy's use cancels the claim.
 **Priority** P2 · **Depends on** V-INT-026, V-INT-002
@@ -2331,7 +2363,7 @@ The Union is the centre of the open world: quest givers wait there, players buy 
 The labs give players tools: robots to hack, cameras to watch, drones to fly, grenades to mix. The reactor is the most dangerous room on campus.
 
 #### V-INT-043 · Bechtel Innovation Design Center robots
-**Requirement.** The Bechtel Innovation Design Center (`bechtel`) has its two-storey high-bay makerspace with benches, machines and the second-floor design studio mezzanine. Six robots stand in the high bay; a player hacks one by holding use on it for 5 s (interrupted by damage), after which it follows that player and fights for them for 120 s or until destroyed (150 health), and the player can send it at a marked target with the use key while aiming. A hacked robot can be re-hacked by an enemy in 8 s. Robots respawn in the high bay 90 s after they are destroyed. The six-wheeled delivery robots (the Moonship model in `src/moonship/`) that roam campus can be hacked the same way.
+**Requirement.** The Bechtel Innovation Design Center (`bechtel`) has its two-storey high-bay makerspace with benches, machines and the second-floor design studio mezzanine. Six robots stand in the high bay; a player hacks one by holding use on it for 5 s (interrupted by damage), after which it follows that player and fights for them for 120 s or until destroyed (150 health), and the player can send it at a marked target with the use key while aiming. A hacked robot can be re-hacked by an enemy in 8 s. Robots respawn in the high bay 90 s after they are destroyed. The six-wheeled delivery robots (the Moonship model in `src/moonship/`) roam campus making deliveries only in Free Roam, where they cannot be hacked; in combat modes they stand at their charging spots around campus and can be hacked the same way.
 **Acceptance.**
 - [cpu] A shared-rules test hacks a robot, confirms it follows, attacks enemies only, obeys a send order, expires after 120 s, can be re-hacked by an enemy in 8 s and respawns after 90 s.
 - [gpu] Side-by-side shot of the high bay against a BIDC reference photo with robots in place.
@@ -2358,7 +2390,7 @@ The labs give players tools: robots to hack, cameras to watch, drones to fly, gr
 **Priority** P2 · **Depends on** V-INT-026
 
 #### V-INT-047 · The PUR-1 reactor
-**Requirement.** The PUR-1 research reactor sits where it really is, in the Duncan Annex of the Electrical Engineering building (the `bhee` module), its position confirmed against Purdue's campus map. It has a control room with consoles behind a locked steel door, and the reactor hall with the open pool, the blue-glowing core at the bottom and a walkway round the pool rail. Standing on the pool walkway deals 5 damage per second (radiation) and shows a dosimeter on the HUD; the hall is a search and destroy bomb site and holds the highest-tier battle royale loot. The reactor core never breaks (§5).
+**Requirement.** The PUR-1 research reactor sits where it really is, in the basement of Brown Family Hall (the old Electrical Engineering Building, the `bhee` module), historically referred to as under the Duncan Annex. It has a control room with consoles behind a locked steel door, and the reactor hall with the open pool, the blue-glowing core at the bottom and a walkway round the pool rail. Standing on the pool walkway deals 5 damage per second (radiation) and shows a dosimeter on the HUD; the hall is a search and destroy bomb site and holds the highest-tier battle royale loot. The reactor core never breaks (§5).
 **Acceptance.**
 - [cpu] A shared-rules test confirms 5 damage per second on the walkway volume and none outside it; the reactor's position lies inside the `bhee` footprint.
 - [gpu] Shot of the reactor hall showing the glowing core through the water.
@@ -2443,20 +2475,21 @@ The rest of the landmark list is the campus's working buildings: the Armory wher
 - [cpu] A shared-rules test confirms the bed heal, the boost, the shared cooldown and the medkit.
 **Priority** P1 · **Depends on** V-INT-026, V-INT-029
 
-#### V-INT-059 · Purdue Police and Fire stations
-**Requirement.** The Purdue University Police Department station has a front desk, offices and a locker room holding armour and pistol ammunition, and keycards that open locked doors (V-INT-012); in the open world it is the base of the unnamed Campus Defence force (§9). The Purdue Fire Department station has its apparatus bay with the fire engine (§10) and extinguishers that put out fires and clear smoke.
+#### V-INT-059 · Campus police and fire stations
+**Requirement.** The campus police station (the real Purdue University Police Department building, signed "Folk Police Department" from `data/names.json`) has a front desk, offices and a locker room holding armour and pistol ammunition, and keycards that open locked doors (V-INT-012); in Sandbox it is the base of the unnamed Campus Defence force (§9), and in Free Roam it is where the unarmed patrol cars in Folk Police Department livery start. The fire station (signed "Folk Fire Department") has its apparatus bay with the fire engine (§10) and extinguishers that put out fires and clear smoke.
 **Acceptance.**
-- [cpu] A shared-rules test takes armour and a keycard from the police lockers and opens a locked door with the keycard.
+- [cpu] A shared-rules test takes armour and a keycard from the police lockers and opens a locked door with the keycard; in Free Roam the lockers hold no armour or ammunition.
+- [cpu] A data check confirms the station signs read the stand-in names from `data/names.json`.
 **Priority** P2 · **Depends on** V-INT-012, V-INT-026
 
 #### V-INT-060 · Hovde Hall of Administration
-**Requirement.** Hovde Hall (`hovde`) has its entrance hall, grand stair, and the president's suite on the upper floor, unnamed and generic. In the open-world sandbox the president's suite is a quest hub where an unnamed quest giver hands out campus-wide quests (§9); in matches its records room has 2 terminals that work like WALC's.
+**Requirement.** Hovde Hall (`hovde`) has its entrance hall, grand stair, and the president's suite on the upper floor, unnamed and generic. In Free Roam and Sandbox the president's suite is a quest hub where an unnamed, unharmable quest giver hands out campus-wide quests (§9): non-combat quests in Free Roam, combat quests in Sandbox; in matches its records room has 2 terminals that work like WALC's.
 **Acceptance.**
-- [cpu] Capsule paths reach the president's suite; the quest-hub marker exists in sandbox only.
+- [cpu] Capsule paths reach the president's suite; the quest-hub marker exists in Free Roam and Sandbox only.
 **Priority** P2 · **Depends on** V-INT-035
 
 #### V-INT-061 · Elliott Hall of Music and the Hull Band Complex
-**Requirement.** Elliott Hall of Music (`elliott`) has its lobby and the large concert hall with stage, orchestra seats and balconies; inside the hall, footsteps and gunfire carry twice as far for everyone. The Hull "All-American" Marching Band Complex (`hull-band`) has its rehearsal hall and, on display, a big bass drum: striking it with the hammer or melee gives the striker's whole team "Rally" (movement +10% for 30 s, 180 s team cooldown) and is heard campus-wide.
+**Requirement.** Elliott Hall of Music (`elliott`) has its lobby and the large concert hall with stage, orchestra seats and balconies; inside the hall, footsteps and gunfire carry twice as far for everyone. The Hull "All-American" Marching Band Complex (`hull-band`, signed "Hulme Marching Band Complex" from `data/names.json`) has its rehearsal hall and, on display, a big bass drum: striking it with the hammer or melee gives the striker's whole team "Rally" (movement +10% for 30 s, 180 s team cooldown) and is heard campus-wide.
 **Acceptance.**
 - [cpu] A shared-rules test confirms the doubled sound radius inside Elliott's hall volume, and the Rally boost and team cooldown.
 - [gpu] Side-by-side shot of Elliott's hall against `reference/alt/elliott/interior/`.
@@ -2508,11 +2541,10 @@ Gunfire chews up the campus. Windows burst into glittering shards, a wooden door
 Every surface has a material, and the material decides what a bullet, a hammer or a grenade does to it. Thin things break; heavy structure only scars.
 
 #### V-DES-001 · Destruction scope
-**Requirement.** Walls, windows, doors, props and small structures break into chunks; large landmarks take visible damage but do not fully collapse; nothing that holds up a floor or a roof is removed; all destruction is server-authoritative; the world resets at the start of each match. The breakable set is exactly what §5.2 lists, and what never breaks is exactly V-DES-005.
+**Requirement.** Walls, windows, doors, props and small structures break into chunks; large landmarks scar (V-DES-012) but never collapse; no building of any size fully collapses and nothing that holds up a floor or a roof is removed; all destruction is server-authoritative; the world resets at the start of each match. The breakable set is exactly what §5.2 lists, what never breaks is exactly V-DES-005, and which causes of destruction each mode allows is V-DES-038.
 **Acceptance.**
 - [cpu] A data check classifies every collider in the Collision bake as breakable (with a material and health) or permanent, and confirms every permanent collider is in a V-DES-005 class.
 **Priority** P0 · **Depends on** V-DES-002, V-DES-005
-> DECISION NEEDED (Q1): default is walls, windows, doors, props and small structures breaking into chunks with landmarks only scarred, server-authoritative, reset each match; the main alternative is full structural collapse of any building (Battlefield-style), at a much higher cost in netcode, perf and campus recognisability.
 
 #### V-DES-002 · Material classes
 **Requirement.** Every breakable piece has one of these materials, with these defaults: glass (pane 10 health, shatters on one bullet; curtain-wall tile 40), drywall partition (300 health per 1 m² panel), wood (doors 400, furniture 60 to 200, fences 150 per section), brick and block masonry (1,500 per wall panel; bullets alone do 5% damage), concrete and limestone trim (chips only, never breaks), thin metal (signs, railings, bins: 200, bends then drops), heavy metal (lamp posts, hydrants: 800, falls over), fabric and plastic (tents, stalls, chairs: 50) and foliage (hedges and trees: never break, shed leaves). Materials map onto the existing collider surfaces (`concrete`, `wood`, `metal`, `stone`, `brick`, `glass`) plus the new ones.
@@ -2534,10 +2566,17 @@ Every surface has a material, and the material decides what a bullet, a hammer o
 **Priority** P1 · **Depends on** V-DES-002
 
 #### V-DES-005 · What never breaks
-**Requirement.** These never break, move or lose their colliders: the terrain (explosions leave scorch decals and no craters), roads, paths and plazas, floor slabs, stairs, ramps and roofs of every building, structural columns and load-bearing cores, elevator shafts, the outer walls and main structure of every landmark in V-DES-013, trees and hedges, water surfaces and fountain basins, the PUR-1 reactor core, the world boundary, quest givers and the Union's sandbox safe zone, spawn rooms during spawn protection, and mode objectives while a mode marks them as protected.
+**Requirement.** These never break, move or lose their colliders: the terrain (explosions leave scorch decals and no craters), roads, paths and plazas, floor slabs, stairs, ramps and roofs of every building, structural columns and load-bearing cores, elevator shafts, the outer walls and main structure of every landmark in V-DES-013, trees and hedges, water surfaces and fountain basins, the PUR-1 reactor core, the world boundary, quest givers and the Union's Sandbox safe zone, spawn rooms during spawn protection, and mode objectives while a mode marks them as protected.
 **Acceptance.**
 - [cpu] A test applies 10,000 maximum-damage explosions across the map in a headless world and confirms no permanent collider is removed or moved and the nav grid is still connected from every spawn.
 **Priority** P0 · **Depends on** none
+
+#### V-DES-038 · Destruction by mode
+**Requirement.** In free-for-all, team deathmatch, search and destroy, battle royale, last stand and Sandbox every cause of damage (bullets, the rivet hammer, explosives, vehicles) breaks pieces by V-DES-003. Free Roam has no weapons, so players cause no destruction there except with vehicles: a vehicle at 20 km/h or more knocks over and breaks props (V-DES-011), fences and glass panes of small structures, and nothing else (no doors, wall panels, partitions or landmark damage stages). Destruction in every mode is decided by the server.
+**Acceptance.**
+- [cpu] A shared-rules test in Free Roam drives a vehicle into a bin, a bench, a fence, a bus-shelter pane, a door and a wall panel at 40 km/h and confirms only the first four break; the same test in Sandbox breaks all six.
+- [cpu] A test confirms no damage event of any other cause reaches a breakable piece in Free Roam.
+**Priority** P1 · **Depends on** V-DES-001, V-DES-003
 
 ### 5.2 What breaks and how
 
@@ -2570,7 +2609,7 @@ Destruction is built from a few kinds of breakable piece: glass, doors, wall pan
 **Priority** P1 · **Depends on** V-DES-003
 
 #### V-DES-010 · Small structures collapse
-**Requirement.** Small structures collapse fully when enough of their supports break: CityBus and campus bus shelters, bike shelters, blue-light emergency phone towers, information kiosks, food stalls and tents, construction trailers and site fencing (`ctx-construction`), garden sheds, gazebos and pergolas, the greenhouse panes of the Horticulture greenhouse and Life Science Ranges (panes only), scoreboards at practice fields, and wooden or chain-link fences. A collapse plays over 1 to 2 s as its pieces fall under gravity and settle into debris.
+**Requirement.** Small structures collapse fully when enough of their supports break: bus shelters (signed with the fictional "Folktown Transit" name from `data/names.json`), bike shelters, blue-light emergency phone towers, information kiosks, food stalls and tents, construction trailers and site fencing (`ctx-construction`), garden sheds, gazebos and pergolas, the greenhouse panes of the Horticulture greenhouse and Life Science Ranges (panes only), scoreboards at practice fields, and wooden or chain-link fences. A collapse plays over 1 to 2 s as its pieces fall under gravity and settle into debris.
 **Acceptance.**
 - [cpu] For each structure type, a shared-rules test breaks its supports and confirms every piece of it is removed or settled with no piece left floating.
 - [gpu] A clip of a bus shelter collapsing under a grenade.
@@ -2687,17 +2726,18 @@ Online, the server decides what is broken. Every client sees the same holes at t
 **Priority** P1 · **Depends on** V-DES-021
 
 #### V-DES-027 · Bots use destruction
-**Requirement.** Bots and military NPCs shoot through glass, drywall and wood at targets they can see or hear behind them, use the hammer or explosives to breach a locked door or a wall when that is their shortest route, and stop treating a piece as cover once it breaks.
+**Requirement.** Bots and the hostile private-military-company NPCs of the combat quests (§9) shoot through glass, drywall and wood at targets they can see or hear behind them, use the hammer or explosives to breach a locked door or a wall when that is their shortest route, and stop treating a piece as cover once it breaks.
 **Acceptance.**
 - [cpu] A headless bot test places a target behind a drywall wall and confirms the bot fires through it; a second test confirms a bot breaches a locked door on its route.
 **Priority** P2 · **Depends on** V-DES-026, V-DES-004
 
 #### V-DES-028 · One set of destruction rules
-**Requirement.** Single-player runs the same TypeScript destruction rules as the server, from `packages/sim`, with no separate implementation in Saltline's original code.
+**Requirement.** Single-player runs on the same TypeScript rules as online play, destruction included, from `packages/sim`; destruction is implemented once and never in Saltline's original single-player code. That original single-player code stays in the repo, unused for destruction, until an owner plays both builds and signs off that the feel matches; after that sign-off it is deleted.
 **Acceptance.**
 - [cpu] A golden trace of a scripted destruction sequence gives identical piece states in single-player and on the server.
+- [cpu] A repo check finds no destruction code outside `packages/sim` and its renderers, and, once the sign-off is recorded, no Saltline original single-player rules code.
+- [human] An owner plays the TS-rules single-player build and the original Saltline single-player build and signs off that the feel matches.
 **Priority** P0 · **Depends on** V-DES-020
-> DECISION NEEDED (Q5): default is that single-player runs on the same TypeScript rules as online play, including destruction; the main alternative is to keep Saltline's original single-player code and implement destruction twice.
 
 #### V-DES-029 · Bandwidth budget
 **Requirement.** Destruction adds no more than 2 KB/s per client on average and 8 KB/s at peak (100 breaks in one second) to the server's outgoing traffic.
@@ -2707,7 +2747,7 @@ Online, the server decides what is broken. Every client sees the same holes at t
 
 ### 5.5 Reset and persistence
 
-Damage lasts as long as the match does. Competitive matches start from an intact campus, while the sandbox repairs itself over time so the open world never turns into rubble for good.
+Damage lasts as long as the match does. Every match starts from an intact campus. Free Roam and Sandbox have no match boundary, so they repair themselves over time and never turn into rubble for good, and Sandbox's world controls can reset all destruction at once. In Free Roam nobody carries a weapon, so only vehicles break things, and only small things.
 
 #### V-DES-030 · Every match starts whole
 **Requirement.** At the start of every match the server restores every piece to full health and every landmark to pristine, and clients rebuild their visual state during the warm-up, within 1 s on the server and 2 s on the M1 baseline, with no hitch over 50 ms.
@@ -2716,10 +2756,10 @@ Damage lasts as long as the match does. Competitive matches start from an intact
 - [perf] On the M1 baseline the client reset after 20,000 breaks has no frame over 50 ms.
 **Priority** P0 · **Depends on** V-DES-021
 
-#### V-DES-031 · Repair in the open world
-**Requirement.** In the open-world sandbox, which has no match boundary, a broken piece repairs itself 10 minutes after it broke when no player is within 60 m and none can see it; landmark damage stages fall back one stage per 10 minutes under the same rule. A sandbox host can also reset the whole world at once.
+#### V-DES-031 · Repair in Free Roam and Sandbox
+**Requirement.** In Free Roam and Sandbox, which have no match boundary, a broken piece repairs itself 10 minutes after it broke when no player is within 60 m and none can see it; landmark damage stages fall back one stage per 10 minutes under the same rule. Sandbox's world controls include a destruction reset that restores every piece and every landmark stage at once, with the same server and client costs as V-DES-030.
 **Acceptance.**
-- [cpu] A shared-rules test confirms a piece repairs after 10 minutes only when unobserved, and that the host reset restores everything.
+- [cpu] A shared-rules test confirms a piece repairs after 10 minutes only when unobserved, in both Free Roam and Sandbox, and that Sandbox's destruction-reset control restores everything within 1 s on the server.
 **Priority** P2 · **Depends on** V-DES-030
 
 #### V-DES-032 · Destruction survives a server drain
@@ -2746,10 +2786,10 @@ Destruction fits inside the performance floor in §2. The cost of each break, th
 **Priority** P0 · **Depends on** V-DES-033, V-DES-017
 
 #### V-DES-035 · Server cost and memory
-**Requirement.** On the server, applying a break costs at most 0.2 ms, a full match of destruction (20,000 breaks) adds at most 20 MB per Room, and a Room of 16 players under a destruction storm still meets the Tick budget.
+**Requirement.** On the game server, which runs on DanBot for live, dev and test, applying a break costs at most 0.2 ms, a full match of destruction (20,000 breaks) adds at most 20 MB per Room, and a Room of 16 players under a destruction storm keeps its late-tick rate no worse than the DanBot baseline without destruction (about 1% of Ticks late; occasional late Ticks are accepted, and never more than the 1.5% DanBot limit in §2 and §12).
 **Acceptance.**
 - [cpu] A server benchmark measures per-break time and per-Room memory after 20,000 breaks.
-- [cpu] `pnpm net:soak` with destruction storms in 4 Rooms reports no Tick over budget.
+- [cpu] `pnpm net:soak` against the DanBot server with destruction storms in 4 Rooms reports a late-tick rate no higher than the same soak without destruction, and at most 1.5%.
 **Priority** P1 · **Depends on** V-DES-021
 
 #### V-DES-036 · Pre-fractured pieces
@@ -2766,7 +2806,7 @@ Destruction fits inside the performance floor in §2. The cost of each break, th
 
 ## 6. Time, seasons and weather
 
-The campus runs on West Lafayette's clock. A player who logs on at 7 am in January finds the sun just coming up behind the Union, frost on the lawns and the Engineering Fountain drained for the winter; at 9 pm in late April the street lamps light Memorial Mall and the crabapples are in blossom. When it snows in West Lafayette it snows on the game's campus, and the walks are ploughed and the lawns go white. A thunderstorm rolls in, lightning flashes over the Bell Tower and the rain drowns out footsteps. A host who wants a clear afternoon for a match can have one.
+The campus runs on West Lafayette's clock. A player who logs on at 7 am in January finds the sun just coming up behind the Union, frost on the lawns and the Engineering Fountain drained for the winter; at 9 pm in late April the street lamps light Memorial Mall and the crabapples are in blossom. When it snows in West Lafayette it snows on the game's campus, and the walks are ploughed and the lawns go white. A thunderstorm rolls in, lightning flashes over the Bell Tower and the rain drowns out footsteps. A host who wants a clear afternoon for a match can have one, and competitive playlists can pin clear weather for every match they run.
 
 ### 6.1 Clock and calendar
 
@@ -2780,7 +2820,7 @@ The world keeps West Lafayette's own time. Daylight, shadows, street lamps and t
 **Priority** P0 · **Depends on** none
 
 #### V-WX-002 · Per-match time override
-**Requirement.** A room host or single-player can choose the match's time: Live (default), a fixed hour and date (the sun stays put), or an accelerated cycle where a full day lasts 24, 48 or 96 minutes. Modes may set their own default (search and destroy defaults to a fixed 16:00 so rounds are comparable), and the sandbox lets any player change time freely.
+**Requirement.** A room host or single-player can choose the match's time: Live (default), a fixed hour and date (the sun stays put), or an accelerated cycle where a full day lasts 24, 48 or 96 minutes. Modes may set their own default (search and destroy defaults to a fixed 16:00 so rounds are comparable), and the world controls of Free Roam and Sandbox let any player change time freely.
 **Acceptance.**
 - [cpu] A test applies each override and confirms the world clock, and that the search-and-destroy default is a fixed 16:00.
 **Priority** P1 · **Depends on** V-WX-001
@@ -2820,9 +2860,10 @@ The world keeps West Lafayette's own time. Daylight, shadows, street lamps and t
 **Priority** P1 · **Depends on** V-WX-003, V-INT-020
 
 #### V-WX-008 · The Bell Tower strikes the hour
-**Requirement.** The Bell Tower chimes on the hour by world time, striking the count of the hour, and plays a short chime on the quarter hours from 07:00 to 22:00; the chime is heard campus-wide, quieter with distance and indoors.
+**Requirement.** The Bell Tower plays the Westminster quarters on the quarter hours from 07:00 to 22:00 and, on the hour, the full Westminster chime followed by a strike for each hour, by world time; it plays nothing else, never a school song or any other tune. The chime is heard campus-wide, quieter with distance and indoors.
 **Acceptance.**
 - [cpu] A test steps the world clock through a day and confirms the strike counts and quarter-hour chimes at the right times.
+- [cpu] A data check confirms the Bell Tower's sound set holds only the four Westminster quarter phrases and the hour bell.
 **Priority** P2 · **Depends on** V-WX-001
 
 #### V-WX-009 · Playing at night
@@ -2883,15 +2924,14 @@ The campus changes through the year as the real one does: blossom in April, full
 
 ### 6.3 Weather
 
-Weather follows the real sky over West Lafayette by default: rain, snow, fog, thunderstorms and wind, each with its own look and sound. A match can override it, and it stops at the door of every building.
+Weather follows the real sky over West Lafayette by default: rain, snow, fog, thunderstorms and wind, each with its own look and sound. A match can override it, a competitive playlist can pin it clear, and it stops at the door of every building.
 
 #### V-WX-017 · Live West Lafayette weather
-**Requirement.** By default the weather follows the live weather in West Lafayette from Open-Meteo (free, no key): the server fetches current conditions (weather code, temperature, cloud cover, precipitation, snowfall, snow depth, wind speed, direction and gusts, visibility) once every 10 minutes for all its Rooms, and maps them onto the game's weather state; single-player fetches the same from the browser. If the fetch fails, the game uses the last good result for up to 6 hours, then a typical weather for the date drawn from climatology.
+**Requirement.** By default the weather and the time of day (V-WX-001) follow live West Lafayette, the weather from Open-Meteo (free, no key, nothing paid): the server fetches current conditions (weather code, temperature, cloud cover, precipitation, snowfall, snow depth, wind speed, direction and gusts, visibility) once every 10 minutes for all its Rooms, and maps them onto the game's weather state; single-player fetches the same from the browser. If the fetch fails, the game uses the last good result for up to 6 hours, then a typical weather for the date drawn from climatology. A per-match override (V-WX-019) replaces the live weather for that match.
 **Acceptance.**
 - [cpu] A unit test maps every WMO weather code Open-Meteo returns (0 to 99) onto a game weather state.
 - [cpu] A server test confirms one fetch per 10 minutes regardless of Room count and the fallback order on failure.
 **Priority** P1 · **Depends on** V-WX-018
-> DECISION NEEDED (Q3): default is weather that follows live West Lafayette weather (Open-Meteo, free) with a per-match override; the main alternative is weather drawn from the season's climatology with no live data.
 
 #### V-WX-018 · Weather state model
 **Requirement.** The weather is one replicated state: cloud cover (0 to 1), precipitation type (none, drizzle, rain, sleet, snow) and intensity (0 to 1), visibility (100 m to 20 km), wind speed and direction with gusts, temperature, lightning rate and wetness and snow depth on the ground. Changes blend over at least 60 s, never instantly. Random elements (lightning, gusts) come from a seeded generator per Room so every client sees the same flash on the same tick.
@@ -2900,10 +2940,17 @@ Weather follows the real sky over West Lafayette by default: rain, snow, fog, th
 **Priority** P0 · **Depends on** none
 
 #### V-WX-019 · Per-match weather override
-**Requirement.** A room host or single-player can choose Live (default), Random (from the season's climatology), or a fixed preset: Clear, Partly cloudy, Overcast, Light rain, Heavy rain, Thunderstorm, Light snow, Heavy snow, Blizzard, Fog. The sandbox lets any player change weather freely.
+**Requirement.** A room host or single-player can choose Live (default), Random (from the season's climatology), or a fixed preset: Clear, Partly cloudy, Overcast, Light rain, Heavy rain, Thunderstorm, Light snow, Heavy snow, Blizzard, Fog. The world controls of Free Roam and Sandbox let any player change weather freely.
 **Acceptance.**
 - [cpu] A test applies each preset and confirms the weather state values.
 **Priority** P1 · **Depends on** V-WX-018
+
+#### V-WX-036 · Competitive playlists pin clear weather
+**Requirement.** A competitive playlist can pin its weather to Clear for every match it runs; a pinned playlist ignores live weather and room-host overrides, shows "Clear (pinned)" in the lobby, and keeps the time of day it is configured with (Live or a fixed hour). Casual rooms, Free Roam and Sandbox are never pinned unless their host picks Clear.
+**Acceptance.**
+- [cpu] A test starts a match from a pinned playlist while live weather reports a thunderstorm and confirms the weather state is Clear for the whole match and a host override is rejected.
+- [gpu] A lobby shot of a pinned playlist shows "Clear (pinned)".
+**Priority** P1 · **Depends on** V-WX-019
 
 #### V-WX-020 · Clouds
 **Requirement.** A cloud layer covers the sky in proportion to cloud cover, from scattered cumulus to a full overcast deck; the sun dims and shadows soften as cover rises, and at overcast the overcast look (`kloofendal_overcast_puresky` mood) takes over. Cloud shadows drift across the campus with the wind on partly cloudy days.
@@ -2968,7 +3015,7 @@ Weather follows the real sky over West Lafayette by default: rain, snow, fog, th
 Weather changes how a match plays, but in ways that are fair to every player in it. It has its own sound and HUD read-outs and a fixed share of the frame budget.
 
 #### V-WX-029 · Weather in play
-**Requirement.** Weather changes play in these ways and no others: bots' and NPCs' sight distance is capped at the weather's visibility; rain cuts the distance at which footsteps are heard by 30% (heavy rain 50%); snow deeper than 10 cm off ploughed paths slows movement by 10%; vehicles lose traction on wet roads (−15%) and snow and ice (−40%) (§10); strong crosswinds and storms make flying harder and thunderstorms close the airport to take-offs in competitive modes (§10); players inside Hicks or any interior are safe from lightning, which can strike a player standing on a roof or open field during a storm for 60 damage (about once every 5 minutes of exposure).
+**Requirement.** Weather changes play in these ways and no others: bots' and NPCs' sight distance is capped at the weather's visibility; rain cuts the distance at which footsteps are heard by 30% (heavy rain 50%); snow deeper than 10 cm off ploughed paths slows movement by 10%; vehicles lose traction on wet roads (−15%) and snow and ice (−40%) (§10); strong crosswinds and storms make flying harder and thunderstorms close the airport to take-offs in competitive modes (§10); players inside Hicks or any interior are safe from lightning, which can strike a player standing on a roof or open field during a storm for 60 damage (about once every 5 minutes of exposure) in every mode except Free Roam, where nothing deals damage and lightning only strikes structures.
 **Acceptance.**
 - [cpu] Shared-rules tests confirm each effect's value, and a test confirms no other rule reads the weather state.
 **Priority** P1 · **Depends on** V-WX-018
@@ -3018,12 +3065,12 @@ Weather changes how a match plays, but in ways that are fair to every player in 
 A player who learns FolkTown alone against bots walks into an online room and finds that nothing has changed: the same sprint speed, the same rifle, the same time-to-kill, the same respawn wait. Every rule of movement, damage, death and scoring lives in one place and runs identically in a single-player tab and on the match server.
 
 #### V-GAME-001 · Single source of gameplay rules
-**Requirement.** All movement, weapon, damage, respawn, scoring and mode rules are implemented once in TypeScript in `packages/sim` and imported by both the browser (single-player, client prediction) and the match server (`packages/server`). Single-player runs the same simulation in a Web Worker with bots as additional local players; no gameplay rule exists in a second copy inside `packages/saltline`.
+**Requirement.** All movement, weapon, damage, respawn, scoring and mode rules are implemented once in TypeScript in `packages/sim` and imported by both the browser (single-player, client prediction) and the match server (`packages/server`); single-player and online play use this one rule set. Single-player runs the same simulation in a Web Worker with bots as additional local players. The old Saltline single-player rules code in `packages/saltline` stays in the repo, unused by the default build, until an owner plays both builds and signs off that the feel matches; it is then deleted, and no gameplay rule exists in a second copy inside `packages/saltline`.
 **Acceptance.**
 - [cpu] A test runs the same seeded 10-minute bot-only FFA input log through the single-player worker entry point and the server entry point and gets byte-identical per-tick snapshots.
-- [cpu] A source check finds no copy of movement constants (walk 3.8, sprint 6.4, gravity 21) or weapon damage values outside `packages/sim` and data files.
+- [human] An owner plays the TS-rules single-player build and the old Saltline single-player build back to back and signs off that movement, gunplay and time-to-kill feel the same.
+- [cpu] After that sign-off, a source check finds no copy of movement constants (walk 3.8, sprint 6.4, gravity 21) or weapon damage values outside `packages/sim` and data files.
 **Priority** P0 · **Depends on** none
-> DECISION NEEDED (Q5): single-player runs on the same TypeScript rules as online (default); alternative: keep the hand-tuned single-player Saltline rules and accept that the two modes feel different.
 
 #### V-GAME-002 · Fixed-step deterministic simulation
 **Requirement.** The simulation advances in fixed 60 Hz ticks with a seeded random generator per match, so a recorded input stream replays to the same result. Rendering interpolates between ticks and never changes simulation state.
@@ -3162,7 +3209,7 @@ Fights are short and readable. A clean burst to the head ends a fight; a player 
 **Requirement.** Each player has a head sphere of radius 0.135 m centred at eye height (1.68 m standing, 1.05 m crouched) and a body capsule of radius 0.24 m from 0.24 m to 1.28 m (0.65 m crouched). Head hits multiply weapon damage by 2.2 unless the weapon states otherwise. Hit volumes are identical for every avatar, head and skin.
 **Acceptance.**
 - [cpu] A ray through the head sphere centre registers a headshot dealing exactly damage × 2.2 for the M4A1 (57.2).
-- [cpu] Swapping between every body preset and a selfie head leaves hit-volume dimensions unchanged.
+- [cpu] Swapping between every body preset, a realistic selfie head and a stylised selfie head leaves hit-volume dimensions unchanged.
 **Priority** P0 · **Depends on** none
 
 #### V-GAME-021 · Fall damage
@@ -3421,9 +3468,9 @@ The armoury is a set of real-world guns that each have a job: rifles for the ope
 **Priority** P1 · **Depends on** V-WPN-001
 
 #### V-WPN-017 · Weapon availability by mode
-**Requirement.** Every weapon including the hammer is available online and offline. Respawn modes use loadouts; Search and Destroy uses loadouts without the M82 and RPG-7; Battle Royale uses loot; Last Stand and Free Roam grant every weapon (Free Roam with unlimited ammo).
+**Requirement.** Every weapon including the hammer is available online and offline in every combat mode. Respawn modes use loadouts; Search and Destroy uses loadouts without the M82 and RPG-7; Battle Royale uses loot; Last Stand grants every weapon; Sandbox grants every weapon with unlimited ammo. Free Roam has no weapons at all: no guns, no hammer and no throwables.
 **Acceptance.**
-- [cpu] A test starts each mode online and offline and checks the set of obtainable weapon ids matches this table.
+- [cpu] A test starts each mode online and offline and checks the set of obtainable weapon ids matches this table, with the empty set for Free Roam.
 **Priority** P0 · **Depends on** V-WPN-002
 
 #### V-WPN-018 · M4A1 carbine
@@ -3481,18 +3528,18 @@ The armoury is a set of real-world guns that each have a job: rifles for the ope
 **Priority** P1 · **Depends on** V-WPN-007, V-WPN-010
 
 #### V-WPN-027 · M82 anti-materiel rifle
-**Requirement.** The M82 fires semi-auto at up to 60 rpm for 160 damage, range 1,200 m, projectile 850 m/s, penetrating one masonry layer (V-WPN-011). Magazine 10, reserve 20, 8× scope, ADS 0.55 s, reload 4.0 s / 4.8 s, mobility × 0.80. It disables vehicles in 3 hits and is found only as a Battle Royale supply-drop item, a Last Stand crate reward or in Free Roam.
+**Requirement.** The M82 fires semi-auto at up to 60 rpm for 160 damage, range 1,200 m, projectile 850 m/s, penetrating one masonry layer (V-WPN-011). Magazine 10, reserve 20, 8× scope, ADS 0.55 s, reload 4.0 s / 4.8 s, mobility × 0.80. It disables vehicles in 3 hits and is found only as a Battle Royale supply-drop item, a Last Stand crate reward or in the Sandbox weapon menu.
 **Acceptance.**
 - [cpu] One body hit kills a 100-health player wearing 100 armour.
 **Priority** P2 · **Depends on** V-WPN-010, V-WPN-011
 
 #### V-WPN-028 · RPG-7 launcher
-**Requirement.** The RPG-7 fires one rocket at 115 m/s that arms after 5 m and explodes on contact: 150 direct-hit damage plus 120 splash falling to 0 at 7 m. It carries 1 loaded plus 2 spare rockets, reloads in 3.5 s and has mobility × 0.85. Rockets damage destructible walls, doors, windows, props and vehicles (see §6).
+**Requirement.** The RPG-7 fires one rocket at 115 m/s that arms after 5 m and explodes on contact: 150 direct-hit damage plus 120 splash falling to 0 at 7 m. It carries 1 loaded plus 2 spare rockets, reloads in 3.5 s and has mobility × 0.85. Rockets break walls, windows, doors, props, small structures and vehicles into chunks, while large landmarks take visible scarring but never collapse; destruction is server-authoritative and resets each match (see §5).
 **Acceptance.**
 - [cpu] A rocket hitting a wall 3 m from the shooter does not explode; one hitting a wall 6 m away does.
 - [cpu] A rocket fired at a breakable wall panel in a test scene destroys it on the server and the destruction appears on every client within 200 ms.
+- [cpu] Ten rockets fired at the Bell Tower leave its collision geometry unchanged and add scar decals only.
 **Priority** P1 · **Depends on** V-GAME-022, V-WPN-010
-> DECISION NEEDED (Q1): explosives break walls, windows, doors, props and small structures, while landmarks take visible damage but never collapse, all server-authoritative and reset each match (default); alternative: cosmetic scorch marks only with no geometry change.
 
 #### V-WPN-029 · M17 sidearm
 **Requirement.** The M17 fires semi-auto up to 420 rpm for 34 damage, falling to 26 between 20 and 40 m, range 120 m. Magazine 15, reserve unlimited, ADS 0.14 s, reload 1.5 s / 1.9 s, mobility × 1.05; a press within 0.13 s of the next allowed shot is buffered.
@@ -3513,7 +3560,7 @@ The armoury is a set of real-world guns that each have a job: rifles for the ope
 **Priority** P1 · **Depends on** V-WPN-005
 
 #### V-WPN-032 · Rivet hammer
-**Requirement.** The rivet hammer is a melee weapon every player carries online and offline. A swing (windup 0.13 s, strike 0.09 s, follow-through 0.12 s, recover 0.26 s) hits the first target in a 2.2 m centre ray plus a ~7° ring for 70 damage, and kills instantly from behind (within 60° of the victim's back). V performs a quick swing with any weapon equipped.
+**Requirement.** The rivet hammer is a melee weapon every player carries online and offline in every combat mode (not in weapon-free Free Roam). A swing (windup 0.13 s, strike 0.09 s, follow-through 0.12 s, recover 0.26 s) hits the first target in a 2.2 m centre ray plus a ~7° ring for 70 damage, and kills instantly from behind (within 60° of the victim's back). V performs a quick swing with any weapon equipped.
 **Acceptance.**
 - [cpu] A front hit at 2.0 m deals 70; a hit at 2.4 m misses; a hit from directly behind kills from 100 health.
 - [cpu] An online match accepts and validates hammer hits on the server.
@@ -3553,9 +3600,10 @@ The armoury is a set of real-world guns that each have a job: rifles for the ope
 Every mode is a different set of rules on the same campus. A player picks a mode, alone with bots or in a room with friends, and the match runs through the same rhythm: a short warmup, the live match, a scoreboard, and straight into the next one. The rules a player learns offline are the rules online.
 
 #### V-MODE-001 · Mode list
-**Requirement.** FolkTown has these modes, each playable in single-player with bots and online with up to 16 humans plus bots: Free-for-all ("Mall Brawl"), Team deathmatch ("Gold vs Black"), Search and Destroy, Battle Royale ("Campus Royale"), Last Stand (wave survival) and Free Roam (sandbox, with quests). All run on the shared rules in V-GAME-001.
+**Requirement.** FolkTown has exactly seven modes, each playable in single-player and online with up to 16 humans: Free-for-all ("Mall Brawl"), Team deathmatch ("Gold vs Black"), Search and Destroy, Battle Royale ("Campus Royale"), Last Stand (wave survival), Free Roam (the weapon-free living campus with non-combat quests) and Sandbox (open-world combat with weapons, God mode, spawning and combat quests). The six combat modes (FFA, TDM, Search and Destroy, Battle Royale, Last Stand, Sandbox) have no civilians and no civilian traffic; civilians exist only in Free Roam. All run on the shared rules in V-GAME-001.
 **Acceptance.**
-- [cpu] A test starts every mode once in the single-player worker and once on a local server and each reaches its end screen with bots only.
+- [cpu] A test starts each of the five match modes once in the single-player worker and once on a local server and each reaches its end screen with bots only; Free Roam and Sandbox each load and run 10 minutes without errors in both.
+- [cpu] The mode registry lists exactly the seven mode ids above, and a 10-minute run of each combat mode contains zero civilian or civilian-vehicle entities.
 **Priority** P0 · **Depends on** none
 
 #### V-MODE-002 · Mode definitions are data
@@ -3565,7 +3613,7 @@ Every mode is a different set of rules on the same campus. A player picks a mode
 **Priority** P0 · **Depends on** V-MODE-001
 
 #### V-MODE-003 · Match phases
-**Requirement.** Every match runs warmup (15 s, players move and shoot but nothing scores), live, and scoreboard (10 s), then the next match starts automatically in the same room with the same settings. Players who join during the scoreboard enter the next warmup.
+**Requirement.** Every match in the five match modes runs warmup (15 s, players move and shoot but nothing scores), live, and scoreboard (10 s), then the next match starts automatically in the same room with the same settings. Players who join during the scoreboard enter the next warmup. Free Roam and Sandbox are open sessions with no match phases.
 **Acceptance.**
 - [cpu] A bot-only FFA reports phase changes at 15 s, at the score or time limit, and 10 s later starts a new warmup with scores reset.
 **Priority** P0 · **Depends on** V-MODE-002
@@ -3578,16 +3626,17 @@ Every mode is a different set of rules on the same campus. A player picks a mode
 **Priority** P0 · **Depends on** V-MODE-002
 
 #### V-MODE-005 · Room settings
-**Requirement.** The host of a room (or the single-player menu) sets: mode, arena or random, score limit, time limit, bot count, bot difficulty, friendly fire, weather and time of day. Defaults come from the mode definition. Weather defaults to the live West Lafayette conditions (see §4).
+**Requirement.** The host of a room (or the single-player menu) sets: mode, arena or random, score limit, time limit, bot count, bot difficulty, friendly fire, weather and time of day. Defaults come from the mode definition. Weather and time of day default to the live West Lafayette conditions from Open-Meteo, and the host can override both per match; competitive playlists can pin clear weather (see §6).
 **Acceptance.**
 - [cpu] A room created with TDM, `union`, 30 points, 5 minutes, 4 Brutal bots, friendly fire on and forced snow starts with exactly those values reported by the server.
+- [cpu] A room created with weather left on default reports the conditions from a mocked Open-Meteo response; a competitive playlist with clear weather pinned ignores a mocked snowstorm.
 **Priority** P0 · **Depends on** V-MODE-002
-> DECISION NEEDED (Q3): weather follows live West Lafayette conditions from Open-Meteo with a per-match override (default); alternative: fixed seasonal presets only.
 
 #### V-MODE-006 · Bot fill
-**Requirement.** Bots fill empty seats. Online rooms default to 8 bots, adjustable 0–16, and a bot leaves when a human joins if seats are full. Single-player arena modes allow up to 31 bots; Battle Royale and Free Roam allow up to 128 bots. Bots carry fictional names from the name generator and are marked "BOT" on the scoreboard.
+**Requirement.** Bots fill empty seats. Online rooms default to 8 bots, adjustable 0–16, and a bot leaves when a human joins if seats are full. Single-player arena modes allow up to 31 bots; Battle Royale and Sandbox allow up to 128 bots. Free Roam has no combat bots; its people are civilians (see §9). Bots carry fictional names drawn from `data/names.json` and are marked "BOT" on the scoreboard.
 **Acceptance.**
 - [cpu] An online FFA with 15 humans and bot fill 8 holds 16 participants; the 16th human joining replaces a bot.
+- [cpu] Every bot name in a 128-bot Sandbox session appears in the bot-name list of `data/names.json`.
 - [perf] A single-player FFA with 31 bots on `stadium` holds 45 fps on the M1 Air at default quality.
 **Priority** P0 · **Depends on** V-MODE-001
 
@@ -3637,7 +3686,7 @@ Old Gold against Black. Squads move together through the arena, trading the same
 **Priority** P0 · **Depends on** V-MODE-003
 
 #### V-MODE-013 · Team identity
-**Requirement.** Each team's avatars carry their team tint on the avatar `tint` material, team-coloured HUD elements and team voice lines on the round start; teams swap sides of the arena each match.
+**Requirement.** Each team's avatars carry their team tint on the avatar `tint` material, team-coloured HUD elements and a recorded team announcer line at round start (there is no voice chat); teams swap sides of the arena each match.
 **Acceptance.**
 - [gpu] A screenshot of an 8v8 shows each avatar tinted Old Gold (#CFB991) or Black (#000000 base with gold trim) according to team.
 **Priority** P1 · **Depends on** V-MODE-012
@@ -3671,15 +3720,14 @@ One life, one charge, two sites. Attackers carry the charge into a building the 
 **Priority** P1 · **Depends on** V-MODE-016
 
 #### V-MODE-018 · Detonation
-**Requirement.** Detonation deals 300 damage within 10 m falling to 0 at 25 m, kills anyone inside the site room, and breaks the site's windows, doors and nearby props, which reset at the next round.
+**Requirement.** Detonation deals 300 damage within 10 m falling to 0 at 25 m, kills anyone inside the site room, and breaks the site's windows, doors, nearby props and small structures into chunks on the server; any landmark at the site is scarred but never collapses, and everything resets at the next round.
 **Acceptance.**
 - [cpu] A player 12 m from detonation in the open takes 260 damage ± 1 and dies; at 26 m 0.
 - [gpu] Screenshots before and after detonation at the `stadium` A site show broken windows and doors after, intact again at the next round start.
 **Priority** P1 · **Depends on** V-MODE-016, V-WPN-028
-> DECISION NEEDED (Q1): detonation breaks windows, doors and props at the site and resets each round (default); alternative: no geometry damage, effect only.
 
 #### V-MODE-019 · Search and Destroy sites
-**Requirement.** Six arenas have two sites each: `belltower` A at the Bell Tower base, B at the WALC entrance; `union` A on the Union terrace, B at Stewart Center; `lawson` A on the Armory drill floor, B in the Lawson lobby; `founders` A in the Math courtyard, B at the CL50 entrance; `stadium` A on the Mackey concourse, B on the Stadium Mall plaza; `cary` A in the Cary Quad north-east courtyard, B under the south arch. Attacker and defender spawns sit at least 60 m apart, each about 25 s of sprinting from the nearer site.
+**Requirement.** Six arenas have two sites each: `belltower` A at the Bell Tower base, B at the WALC entrance; `union` A on the Union terrace, B at Stewart Center; `lawson` A on the Armory drill floor, B in the Lawson lobby; `founders` A in the Math courtyard, B at the CL50 entrance; `stadium` A on the Mackey concourse, B on the Stadium Mall plaza; `cary` A in the Cary Quad north-east courtyard, B under the south arch. Attacker and defender spawns sit at least 60 m apart, each about 25 s of sprinting from the nearer site. On-screen site labels show "A" or "B" with the stand-in place name from `data/names.json`.
 **Acceptance.**
 - [cpu] For each of the six arenas, navmesh paths from each spawn to each site measure 120–200 m for attackers and under 100 m for defenders.
 **Priority** P1 · **Depends on** V-MODE-014
@@ -3791,67 +3839,70 @@ Last Stand holds one corner of campus against endless waves of hostile bots, mac
 
 ### 8.7 Free Roam
 
-Free Roam is the campus with no clock. Players walk to class, fly over the Engineering Mall, try every gun on a range they set up themselves, spawn friendly or hostile bots, change the weather and take quests from people around campus.
+Free Roam is the peaceful living campus with no clock and no guns. Students, staff and vendors walk between classes, buses and cars drive the streets, and players walk, fly over the Engineering Mall, drive a campus vehicle down State Street, change the weather and time of day, and take non-combat quests from people around campus. Nobody can fire, and nobody can be hurt.
 
 #### V-MODE-035 · Free Roam world
-**Requirement.** Free Roam loads the whole campus with the living campus active (see §9), single-player or online with up to 16 humans. There are no scores, no time limit and no arena boundary.
+**Requirement.** Free Roam loads the whole walkable campus with the living campus active (civilians: students, staff, vendors and NPC drivers, plus civilian traffic; see §9), single-player or online with up to 16 humans. There are no scores, no time limit, no arena boundary, no combat bots and no hostile force. Free Roam is the only mode with civilians, and the living-campus crowd counts in §9 are measured in Free Roam.
 **Acceptance.**
 - [cpu] A player can walk from the Bell Tower to the stadium and to the Armory in one Free Roam session with no boundary death.
+- [cpu] A 10-minute Free Roam session at default density contains civilian pedestrians and civilian vehicles and zero combat bots.
 **Priority** P0 · **Depends on** V-MODE-001
 
 #### V-MODE-036 · Fly mode
-**Requirement.** Y or double-tapping Space toggles fly: no gravity, collision or damage, eleven speed steps (3, 5, 8, 12, 18, 26, 38, 55, 80, 120, 180 m/s; mouse wheel or +/− change step), Ctrl × 3 boost, maximum height 1,500 m. Landing exits fly on the ground.
+**Requirement.** In Free Roam and Sandbox, Y or double-tapping Space toggles fly: no gravity, collision or damage, eleven speed steps (3, 5, 8, 12, 18, 26, 38, 55, 80, 120, 180 m/s; mouse wheel or +/− change step), Ctrl × 3 boost, maximum height 1,500 m. Landing exits fly on the ground.
 **Acceptance.**
 - [cpu] At step 6 forward speed measures 26 m/s; with Ctrl, 78 m/s; altitude never exceeds 1,500 m.
 **Priority** P0 · **Depends on** V-MODE-035
 
-#### V-MODE-037 · God mode and all guns
-**Requirement.** A God mode toggle makes the player take no damage. The Free Roam weapon menu gives any weapon from the roster with unlimited ammo, all skins and attachments.
+#### V-MODE-037 · Free Roam is weapon-free
+**Requirement.** Free Roam has no weapons: players spawn with nothing equipped, the fire, aim, reload, melee and throw inputs do nothing, no weapon menu, pickup, ammo box or loadout exists, and no God mode toggle is needed. Nothing deals damage to players or civilians: falls, vehicle collisions and out-of-world rescue cost no health, and destruction is off.
 **Acceptance.**
-- [cpu] With God mode on, an RPG-7 hit and a 50 m fall leave the player at 100 health.
+- [cpu] A Free Roam test presses fire, aim, melee and throw for 60 s and records zero shots, swings, throws and damage events.
+- [cpu] A 50 m fall and a vehicle hitting a civilian at 20 m/s both leave the player and the civilian at full health.
 **Priority** P0 · **Depends on** V-MODE-035
 
-#### V-MODE-038 · Spawn menu
-**Requirement.** A spawn menu places bots (friendly or hostile, 1–32 per use, any difficulty and weapon, up to 128 in the world), vehicles, props and target dummies that show damage numbers, at the crosshair point.
+#### V-MODE-038 · Free Roam vehicles
+**Requirement.** A Free Roam vehicle menu places any campus vehicle (see §10) a few metres in front of the player, up to 1 per player at a time, for walking, flying and driving around campus. It places no bots, props or target dummies; those exist only in Sandbox.
 **Acceptance.**
-- [cpu] Spawning 32 hostile bots four times leaves 128 bots; a fifth request is refused with a message.
-- [cpu] A target dummy hit by an M4A1 body shot shows "26".
+- [cpu] Calling a vehicle in Free Roam places it within 6 m of the player on a drivable surface; calling a second removes the first.
+- [cpu] The Free Roam menu data offers vehicle entries only.
 **Priority** P1 · **Depends on** V-MODE-035
 
 #### V-MODE-039 · World controls
-**Requirement.** Free Roam lets the player (or the online host) set the time of day, freeze time, set weather or return to live weather, reset all destruction, and set living-campus density from empty to busy. T opens fast travel to the 33 viewpoints in `src/campus/hifi/viewpoints.json` and M the map with click-to-travel.
+**Requirement.** Free Roam lets the player (or the online host) set the time of day, freeze time, set weather or return to live weather, and set living-campus density (civilians and traffic) from empty to busy. T opens fast travel to the 33 viewpoints in `src/campus/hifi/viewpoints.json` and M the map with click-to-travel.
 **Acceptance.**
 - [cpu] Choosing each of the 33 viewpoints places the camera at its stored position and heading.
 - [gpu] Screenshots at 06:00, 12:00 and 21:00 at the Bell Tower show dawn, midday and night lighting.
+- [cpu] Setting density to empty removes every civilian and civilian vehicle within 5 s; setting it to busy raises the counts to the §9 busy values.
 **Priority** P1 · **Depends on** V-MODE-035
 
 #### V-MODE-040 · Online Free Roam permissions
-**Requirement.** The online host chooses whether guests may fly, use God mode, spawn bots and vehicles, and change world settings, and whether player-vs-player damage is on (off by default). Combat in Free Roam does not count toward combat stats or leaderboards; quests and exploration do.
+**Requirement.** The online host of a Free Roam room chooses whether guests may fly, call vehicles and change world settings. There is no player-vs-player damage setting because Free Roam has no weapons. Quests, races and exploration in Free Roam count toward the profile's quest, viewpoint and race stats.
 **Acceptance.**
-- [cpu] With PvP off, a guest's shots do no damage to other humans; turning it on lets them.
-- [cpu] Eliminations in Free Roam leave the profile's elimination total unchanged.
+- [cpu] With guest flying off, a guest's fly toggle is refused by the server; turning it on allows it.
+- [cpu] Completing a Free Roam courier quest online increments the profile's quests-completed total by 1.
 **Priority** P1 · **Depends on** V-MODE-035
 
 ### 8.8 Quests
 
-Around campus stand people who need something done: deliver a package across the Mall before the bell, escort someone through a hostile quad, hack the robots in Bechtel, find a hidden plaque, clear a building. Each has a marker, a timer and a reward, and finishing them builds a player's service record.
+Around campus stand people who need something done. In Free Roam the jobs are peaceful: deliver a package across the Mall before the bell, find a hidden plaque, race a cart through checkpoints, reroute a Bechtel delivery robot. In Sandbox the jobs are fights against Ironvale Security, a fictional private military company: take out a target, escort someone through a hostile quad, hold a doorway, clear a building. Each has a marker, a timer and a reward, and finishing them builds a player's service record.
 
 #### V-MODE-041 · Quest givers
-**Requirement.** Quests come from unnamed, fictional quest givers standing at at least 12 locations across campus, shown by a gold marker visible from 150 m and on the map. Quest givers cannot be harmed and never resemble real people.
+**Requirement.** Quests come from unnamed, fictional quest givers standing at at least 12 locations across campus in both Free Roam and Sandbox, shown by a gold marker visible from 150 m and on the map. Free Roam givers offer non-combat quests and Sandbox givers offer combat quests. Quest givers cannot be harmed in any mode and never resemble real people.
 **Acceptance.**
-- [cpu] A data check finds at least 12 quest-giver points, each reachable on the navmesh.
-- [cpu] Shooting and exploding a quest giver deals no damage and does not fail any quest.
+- [cpu] A data check finds at least 12 quest-giver points, each reachable on the navmesh, present in both Free Roam and Sandbox.
+- [cpu] In Sandbox, shooting and exploding a quest giver deals no damage and does not fail any quest.
 **Priority** P1 · **Depends on** V-MODE-035
 
 #### V-MODE-042 · Quest types and roster
-**Requirement.** At least 30 quests exist across these types: assassination (target with 2–6 guards, 8 min limit, a search circle that shrinks from 100 m as the player gets closer); courier (carry an item to a destination in a set time); escort (keep a walking companion alive to a destination); defend (hold a spot for 3 min); hack (hold E for 6 s on a Bechtel robot to make it an ally for 120 s); landmark hunt (find and photograph clues); vehicle race (checkpoints in a set time); building clearance (eliminate all hostiles in a building); supply run (collect 5 crates).
+**Requirement.** At least 30 quests exist. Free Roam has at least 12 non-combat quests of these types: courier (carry an item to a destination in a set time); landmark hunt (find and photograph clues); vehicle race (checkpoints in a set time); systems hack (hold E for 6 s on a Bechtel delivery robot or campus terminal to reroute it, with no combat). Sandbox has at least 18 combat quests of these types: assassination (target with 2–6 guards, 8 min limit, a search circle that shrinks from 100 m as the player gets closer); escort (keep a walking companion alive to a destination through hostiles); defend (hold a spot for 3 min); building clearance (eliminate all hostiles in a building); supply run (collect 5 crates under fire); hack (hold E for 6 s on a Bechtel robot to make it an ally for 120 s). Every assassination target and hostile quest NPC belongs to Ironvale Security, a neutral fictional private military company in grey-and-olive uniforms with its own fictional logo; no hostile force uses a school rivalry, rival-school colours or any real university's name, colours, marks or people.
 **Acceptance.**
-- [cpu] The quest data file lists at least 30 quests and every type above at least twice.
+- [cpu] The quest data file lists at least 30 quests, at least 12 in Free Roam and 18 in Sandbox, and every type above at least twice in its mode; no Free Roam quest spawns a hostile or requires a weapon.
+- [cpu] Every hostile in the quest data has faction `ironvale`, and a text scan of quest data and hostile assets finds no real university name.
 **Priority** P1 · **Depends on** V-MODE-041
-> DECISION NEEDED: assassination targets belong to a fictional crimson-uniformed rival-school force, never a real university's marks or people (default); alternative: openly Indiana University-themed targets as in the original pitch.
 
 #### V-MODE-043 · Quest flow
-**Requirement.** Pressing E on a giver shows the quest brief, reward and time limit; accepting shows objectives on the HUD and a waypoint, with one active quest at a time. Failing (timer, companion death, player death) shows the reason and offers retry from the giver. Completing awards the reward immediately.
+**Requirement.** Pressing E on a giver shows the quest brief, reward and time limit; accepting shows objectives on the HUD and a waypoint, with one active quest at a time. Failing (timer, companion death, or player death in Sandbox) shows the reason and offers retry from the giver. Completing awards the reward immediately.
 **Acceptance.**
 - [cpu] Accepting, abandoning, failing by timer and completing a courier quest produce the right HUD and profile changes in each case.
 **Priority** P1 · **Depends on** V-MODE-042
@@ -3869,7 +3920,7 @@ Around campus stand people who need something done: deliver a package across the
 **Priority** P2 · **Depends on** V-MODE-044
 
 #### V-MODE-046 · Co-op quests
-**Requirement.** Online, a player can share the active quest with players within 50 m; everyone who takes part gets the reward, and the quest scales enemy counts by 1 + 0.5 per extra player.
+**Requirement.** Online, in Free Roam and Sandbox, a player can share the active quest with players within 50 m; everyone who takes part gets the reward, and Sandbox combat quests scale Ironvale Security counts by 1 + 0.5 per extra player.
 **Acceptance.**
 - [cpu] A shared building-clearance quest with 3 players spawns twice the solo hostile count and rewards all three.
 **Priority** P2 · **Depends on** V-MODE-043
@@ -3880,19 +3931,68 @@ Around campus stand people who need something done: deliver a package across the
 - [cpu] The quest test suite runs every quest headlessly and each completes inside its time limit.
 **Priority** P1 · **Depends on** V-MODE-042
 
+### 8.9 Sandbox
+
+Sandbox is the whole campus as a combat playground. Players take any gun from the armoury with unlimited ammo, switch on God mode, set up a range of target dummies on the Memorial Mall, spawn friendly or hostile bots and vehicles, blow walls out of a classroom block and reset it, and take combat quests against Ironvale Security. There are no civilians and no civilian traffic; the only people on campus are players, spawned bots, Ironvale Security quest forces and the unharmable quest givers. The Union Great Hall is a safe room where nobody can be shot.
+
+#### V-MODE-048 · Sandbox world
+**Requirement.** Sandbox loads the whole walkable campus, single-player or online with up to 16 humans, with no scores, no time limit and no arena boundary. It has no civilians and no civilian traffic: the only NPCs are spawned bots, Ironvale Security quest forces and quest givers. Destruction is on (see §5).
+**Acceptance.**
+- [cpu] A 30-minute Sandbox session at every world setting contains zero civilian pedestrians and zero civilian vehicles.
+- [cpu] A player can walk from the Bell Tower to the stadium in one Sandbox session with no boundary death.
+**Priority** P1 · **Depends on** V-MODE-001
+
+#### V-MODE-049 · Sandbox weapons and God mode
+**Requirement.** The Sandbox weapon menu gives any weapon from the roster (V-WPN-001) with unlimited ammo, all skins and all attachments. A God mode toggle makes the player take no damage from any source.
+**Acceptance.**
+- [cpu] The Sandbox weapon menu offers all 19 roster ids, and firing 1,000 M4A1 rounds leaves the reserve unchanged.
+- [cpu] With God mode on, an RPG-7 hit and a 50 m fall leave the player at 100 health.
+**Priority** P1 · **Depends on** V-MODE-048, V-WPN-001
+
+#### V-MODE-050 · Sandbox spawn menu
+**Requirement.** A spawn menu places, at the crosshair point, bots (friendly or hostile, 1–32 per use, any difficulty and weapon, up to 128 in the world), vehicles, props and target dummies that show damage numbers. The spawn menu offers no civilians.
+**Acceptance.**
+- [cpu] Spawning 32 hostile bots four times leaves 128 bots; a fifth request is refused with a message.
+- [cpu] A target dummy hit by an M4A1 body shot shows "26".
+- [cpu] The spawn menu data contains no civilian entries.
+**Priority** P1 · **Depends on** V-MODE-048
+
+#### V-MODE-051 · Sandbox world controls
+**Requirement.** Sandbox lets the player (or the online host) set the time of day, freeze time, set weather or return to live weather, reset all destruction to the intact campus, and clear all spawned bots, vehicles, props and dummies. Fly mode (V-MODE-036), T fast travel and M click-to-travel work as in Free Roam.
+**Acceptance.**
+- [cpu] After C4 breaks three doors and a wall, "reset destruction" restores every broken piece on the server and every client within 1 s.
+- [cpu] "Clear spawns" removes every spawned bot, vehicle, prop and dummy and leaves quest givers in place.
+**Priority** P1 · **Depends on** V-MODE-048, V-MODE-036
+
+#### V-MODE-052 · Union Great Hall safe zone
+**Requirement.** In Sandbox the Great Hall of the Union (labelled with its stand-in name from `data/names.json`) is a safe zone: nobody inside it can be shot or damaged, players inside cannot fire, throw or swing, explosions do not reach into it, and bots never target anyone inside. A HUD banner shows "Safe zone" on entry.
+**Acceptance.**
+- [cpu] A player inside the Great Hall takes 0 damage from rifle fire, a frag and an RPG-7 fired from outside, and their own fire input produces no shot.
+- [cpu] A hostile bot with line of sight to a player inside the Great Hall never acquires them as a target over a 5-minute test.
+**Priority** P1 · **Depends on** V-MODE-048
+
+#### V-MODE-053 · Online Sandbox permissions
+**Requirement.** The online host of a Sandbox room chooses whether guests may fly, use God mode, spawn bots, vehicles, props and dummies, reset destruction and change world settings, and whether player-vs-player damage is on (off by default). Combat in Sandbox does not count toward combat stats or leaderboards; quests do.
+**Acceptance.**
+- [cpu] With PvP off, a guest's shots do no damage to other humans; turning it on lets them.
+- [cpu] Eliminations in Sandbox leave the profile's elimination total unchanged; a completed Sandbox quest increments quests completed.
+**Priority** P1 · **Depends on** V-MODE-048
+
 ## 9. NPCs and AI
 
 ### 9.1 One NPC system for the whole campus
 
-Everyone the player meets who is not a person at a keyboard comes from one system: combat Bots, students hurrying to class, grounds crew, vendors, Campus Defence, military squads, Crimson State targets, quest givers, lab robots, Moonship delivery robots and the squirrels on Memorial Mall. They all walk the same map, from the Wabash bank to the far-west woods and up the stairs inside WALC, see and hear the world through the same senses, and run in a background worker so the frame stays smooth. Online, the same code runs on the server.
+Everyone the player meets who is not a person at a keyboard comes from one system: combat Bots, the operators, executives and bodyguards of Ironvale Security (a fictional private military company), Campus Defence, quest givers, lab robots, Moonship delivery robots and the squirrels on Memorial Mall, and, in Free Roam only, the students hurrying to class, grounds crew, vendors and NPC drivers of the living campus. They all walk the same map, from the Wabash bank to the far-west woods and up the stairs inside WALC, see and hear the world through the same senses, and run in a background worker so the frame stays smooth. Online, the same code runs on the server.
 
 #### V-NPC-001 · One NPC system and its type roster
-**Requirement.** Every non-player character is an instance of one NPC system with a fixed type roster: `bot`, `student`, `staff`, `vendor`, `crowd`, `campus-defence`, `military`, `target`, `bodyguard`, `quest-giver`, `lab-robot`, `moonship`, `drone`, `driver`, `pilot` and `wildlife`. Each type is a data entry (model set, animation set, perception, damage rule, behaviour tree, simulation tier), not separate code paths per mode. Single-player and online play run the same NPC rules from `packages/sim`.
+**Requirement.** Every non-player character is an instance of one NPC system with a fixed type roster: `bot`, `student`, `staff`, `vendor`, `crowd`, `campus-defence`, `ironvale`, `target`, `bodyguard`, `quest-giver`, `lab-robot`, `moonship`, `drone`, `driver`, `pilot` and `wildlife`. Each type is a data entry (model set, animation set, perception, damage rule, behaviour tree, simulation tier, modes it may spawn in), not separate code paths per mode. Single-player and online play run the same NPC rules from `packages/sim`. The old Saltline single-player enemy code (`enemies.js`) stays in the repository only as a comparison build until an owner plays both builds and signs off that the feel matches, and is then deleted.
 **Acceptance.**
-- [cpu] a unit test in `packages/sim` enumerates the roster and asserts each of the 16 types has a complete data entry (models, animations, perception, damage rule, behaviour, tier)
+- [cpu] a unit test in `packages/sim` enumerates the roster and asserts each of the 16 types has a complete data entry (models, animations, perception, damage rule, behaviour, tier, allowed modes)
 - [cpu] `packages/sim/test/forbidden-imports.test.ts` passes with the NPC code inside `sim` (no browser or Node imports)
+- [cpu] a test asserts the default single-player build spawns every NPC through `packages/sim` and never imports Saltline's `enemies.js`
+- [human] an owner plays the single-player build on the shared rules and the Saltline comparison build and signs off that the feel matches
+- [cpu] after that sign-off, a repository check asserts `enemies.js` and its single-player enemy wiring no longer exist
 **Priority** P0 · **Depends on** none
-> DECISION NEEDED (Q5): single-player runs Bots and every NPC on the same TypeScript rules as online play; the alternative keeps Saltline's `enemies.js` for single-player enemies and adds the new NPC types beside it.
 
 #### V-NPC-002 · Navigation over the whole campus
 **Requirement.** NPC navigation covers the entire playable map (x −3350…+800, z −1460…+2450 plus the Celery Bog and Lilly Nature Center lobes): streets, paths, lawns, plazas, parking lots and garages, terrain slopes up to 35° (Slayter Hill, the river banks, the Ross-Ade and Mackey bowls) and the interiors of every enterable building, floor by floor. At least 99.5 % of the area a standing player capsule can walk to belongs to one connected navigation component.
@@ -3903,13 +4003,12 @@ Everyone the player meets who is not a person at a keyboard comes from one syste
 **Priority** P0 · **Depends on** none
 
 #### V-NPC-003 · Doorways, stairs and floors
-**Requirement.** Navigation is layered by floor: every enterable building's floors join through its real stairs, ramps and doorways, and the building joins the outside only through its real entrances. Openings 0.8 m wide or more (a single door) and 2.0 m high are passable; low walls up to 1.0 m are vaultable links; drops up to 3 m are one-way links. NPCs never path through walls, closed glass or a gap a player capsule cannot pass.
+**Requirement.** Navigation is layered by floor: every enterable building's floors join through its real stairs, ramps and doorways, and the building joins the outside only through its real entrances. Every ordinary building has a room-kit interior (lobby, hallways, classrooms, stairwells) behind its real doors and every hero building a hand-built interior (see §4 interiors), and NPCs navigate both. Openings 0.8 m wide or more (a single door) and 2.0 m high are passable; low walls up to 1.0 m are vaultable links; drops up to 3 m are one-way links. NPCs never path through walls, closed glass or a gap a player capsule cannot pass.
 **Acceptance.**
-- [cpu] a test lists every enterable building's floors and asserts each floor is reachable from the street through a door and back
+- [cpu] a test lists every enterable building's floors, room-kit and hand-built alike, and asserts each floor is reachable from the street through a door and back
 - [cpu] capsule replays of 1,000 random NPC paths through interiors produce zero wall penetrations and zero paths through gaps narrower than 0.8 m
-- [gpu] a recorded Bot walks from the Memorial Mall into WALC, up to the third floor and out the other side without clipping, on the M1 baseline
+- [gpu] a recorded Bot walks from the Memorial Mall into WALC, up to the third floor and out the other side without clipping, on a GPU verifier Mac
 **Priority** P0 · **Depends on** V-NPC-002
-> DECISION NEEDED (Q4): ordinary buildings get generic room-kit interiors (lobby, hallway, classroom, stairwell) behind real doors, and NPCs navigate them; the alternative leaves ordinary buildings closed to NPCs and players.
 
 #### V-NPC-004 · One map for single-player and online
 **Requirement.** Single-player and the game server build their navigation from the same source, the Collision bake (`pnpm net:bake`), so a path that exists in one exists in the other. Any change to colliders rebuilds the navigation in the same bake, and the nav's hash is part of the world id.
@@ -3919,12 +4018,12 @@ Everyone the player meets who is not a person at a keyboard comes from one syste
 **Priority** P0 · **Depends on** V-NPC-002
 
 #### V-NPC-005 · Navigation that follows a changing world
-**Requirement.** When a wall, door, window or prop is destroyed, a vehicle parks or burns out, or a door is blocked, the affected nav cells update within 1 s for every NPC and every client; NPCs mid-route replan around new blockages and use new openings (a blown-out wall becomes a way in).
+**Requirement.** In combat modes and Sandbox, walls, windows, doors, props and small structures break (server-authoritative, reset each match; see §5 destruction), and when one is destroyed, a vehicle parks or burns out, or a door is blocked, the affected nav cells update within 1 s for every NPC and every client; NPCs mid-route replan around new blockages and use new openings (a blown-out wall becomes a way in). Landmarks scar but never collapse, so their nav never changes.
 **Acceptance.**
 - [cpu] a sim test destroys a wall section, then asserts a path through the new hole exists within 60 Ticks, and that a burnt-out car closes its footprint within 60 Ticks
+- [cpu] a sim test hits the Bell Tower with every explosive and asserts its nav cells are unchanged
 - [cpu] online, a server test asserts the nav update reaches a connected test client in the same Snapshot window as the destruction event
 **Priority** P1 · **Depends on** V-NPC-003
-> DECISION NEEDED (Q1): walls, windows, doors, props and small structures break and open the nav; large landmarks take visible damage but keep their nav; the alternative is no destruction, so the nav is static.
 
 #### V-NPC-006 · Simulation in a worker
 **Requirement.** In single-player all NPC thinking, navigation and the fixed 60 Hz simulation run in a dedicated Web Worker; the main thread only draws the latest state, interpolated between steps. The worker reports its own time per Tick to the F3 overlay.
@@ -3936,7 +4035,7 @@ Everyone the player meets who is not a person at a keyboard comes from one syste
 #### V-NPC-007 · Deterministic, headless NPCs
 **Requirement.** Every NPC draws randomness only from its own seeded generator, in a fixed order, with no clocks; the same seed and inputs give the same NPC trace. A headless command runs a full match of any mode, with any NPC mix, in Node with no browser.
 **Acceptance.**
-- [cpu] two headless runs of a 10-minute, 32-Bot, full-campus-life match with the same seed produce identical state hashes every 600 Ticks
+- [cpu] two headless runs of a 10-minute 32-Bot Sandbox match, and two of a 10-minute Free Roam session with Full campus life, each pair with the same seed, produce identical state hashes every 600 Ticks
 - [cpu] `pnpm verify:cpu` includes a headless 128-Bot free-for-all that finishes with a winner
 **Priority** P0 · **Depends on** V-NPC-001
 
@@ -3955,22 +4054,23 @@ Everyone the player meets who is not a person at a keyboard comes from one syste
 **Priority** P0 · **Depends on** V-NPC-001
 
 #### V-NPC-010 · Who can be hurt
-**Requirement.** Damage follows a fixed matrix. Damageable by players, Bots and each other: `bot`, `military`, `target`, `bodyguard`, `lab-robot`, `moonship`, `drone`. Never damageable by anything: `campus-defence`, `quest-giver`. Never damaged by players or Bots: `student`, `staff`, `vendor`, `crowd`, `driver`, `pilot`, `wildlife` (they react, but take no damage). Explosions, falls, fire and vehicles obey the same matrix.
+**Requirement.** Damage follows a fixed matrix and applies only in the combat modes (free-for-all, team deathmatch, Search and Destroy, Battle Royale, Last Stand and Sandbox); in Free Roam nothing takes damage. Damageable by players, Bots and each other: `bot`, `ironvale`, `target`, `bodyguard`, `lab-robot`, `moonship`, `drone`. Never damageable by anything: `campus-defence`, `quest-giver`. The civilian types `student`, `staff`, `vendor`, `crowd`, `driver` and `pilot` spawn only in Free Roam and are never damaged; `wildlife` is never damaged in any mode. Explosions, falls, fire and vehicles obey the same matrix.
 **Acceptance.**
-- [cpu] a table-driven test fires every weapon, an explosion, a fall and a vehicle impact at every NPC type and asserts health changes exactly per the matrix
+- [cpu] a table-driven test in Sandbox fires every weapon, an explosion, a fall and a vehicle impact at every NPC type that may spawn there and asserts health changes exactly per the matrix
+- [cpu] a Free Roam test drives a vehicle into and drops a fall onto every NPC type that may spawn there and asserts no health change
 **Priority** P0 · **Depends on** V-NPC-001
 
 #### V-NPC-011 · Stand-in names, no real people
-**Requirement.** Every name an NPC shows or says (Bot callsigns, quest giver titles, target names, vendors, buildings in dialogue, schools, teams) comes from `data/names.json` or a fictional list; no NPC is named after a real person, donor or Purdue figure, and Indiana University appears only as Crimson State University. Server Bot names follow the same rule.
+**Requirement.** Every name an NPC shows or says (Bot callsigns, quest giver titles, target names, the hostile company, vendors, buildings in dialogue, teams) comes from `data/names.json` or a fictional list; no NPC is named after a real person, donor or Purdue figure. No real or fictional rival university appears anywhere: the hostile force is Ironvale Security, a fictional private military company with no link to any school. No NPC sings, plays or chants a real school song. Server Bot names follow the same rule.
 **Acceptance.**
-- [cpu] a test scans every NPC name list and dialogue file against a blocklist of real names (all `real` entries in `data/names.json`, "Purdue", "Boilermaker", "Hoosier", "Indiana University") and fails on any hit
+- [cpu] a test scans every NPC name list and dialogue file against a blocklist of real names (all `real` entries in `data/names.json`, "Purdue", "Boilermaker", "Hoosier", "Indiana University", "Crimson State", "Hail Purdue") and fails on any hit
 **Priority** P0 · **Depends on** none
 
 #### V-NPC-012 · Characters, animation and drawing cost
-**Requirement.** Humanoid NPCs use downloaded rigged character models and motion-capture animation sets wherever they exist, with at least 30 distinct civilian looks, 6 Campus Defence, 8 military, 6 Crimson State and 12 quest giver looks. Each humanoid has at least: idle, walk, jog, sprint, crouch walk, sit (bench, chair, grass), stand and talk, phone, carry tray, cower, flee, fire (rifle, pistol), reload, vault, climb stairs, hit react, death. Within 40 m NPCs are fully animated skinned meshes; 40–120 m they use reduced bones at 15 Hz; beyond 120 m they are instanced impostors.
+**Requirement.** Humanoid NPCs use downloaded rigged character models and motion-capture animation sets wherever they exist, with at least 30 distinct civilian looks (Free Roam), 6 Campus Defence, 8 Ironvale Security operator, 6 Ironvale executive and bodyguard, and 12 quest giver looks. Each humanoid has at least: idle, walk, jog, sprint, crouch walk, sit (bench, chair, grass), stand and talk, phone, carry tray, flee (targets escaping to a vehicle), fire (rifle, pistol), reload, vault, climb stairs, hit react, death. Within 40 m NPCs are fully animated skinned meshes; 40–120 m they use reduced bones at 15 Hz; beyond 120 m they are instanced impostors.
 **Acceptance.**
 - [cpu] a data check counts looks per type and animation clips per humanoid and fails below the listed numbers
-- [perf] 250 visible civilians at mixed distances cost ≤ 3.0 ms GPU and ≤ 1.0 ms CPU per frame on the M1 baseline
+- [perf] in Free Roam, 250 visible civilians at mixed distances cost ≤ 3.0 ms GPU and ≤ 1.0 ms CPU per frame on the M1 baseline
 - [gpu] side-by-side shots of near, mid and impostor NPCs pass a visual rubric (no T-poses, no sliding feet over 0.2 m per step, impostor silhouette matches the mesh)
 **Priority** P0 · **Depends on** V-NPC-008
 
@@ -4019,7 +4119,7 @@ Bots are opponents and teammates that play exactly like people: the same capsule
 **Priority** P1 · **Depends on** V-NPC-016
 
 #### V-NPC-019 · Every Bot is a real fighter
-**Requirement.** Every Bot in a match has a body in the world and fights every hostile combatant (other Bots, players, military NPCs and enemy robots), not only the player. There are no scoreboard-only Bots and no invented kills: every kill on the scoreboard happened in the simulation.
+**Requirement.** Every Bot in a match has a body in the world and fights every hostile combatant (other Bots, players, Ironvale Security operators and enemy robots), not only the player. There are no scoreboard-only Bots and no invented kills: every kill on the scoreboard happened in the simulation.
 **Acceptance.**
 - [cpu] a headless 31-Bot free-for-all with the player idle asserts Bots kill each other, that every kill event names a real hit, and that the scoreboard equals the sum of kill events
 **Priority** P0 · **Depends on** V-NPC-013
@@ -4032,9 +4132,10 @@ Bots are opponents and teammates that play exactly like people: the same capsule
 **Priority** P1 · **Depends on** V-NPC-003, V-NPC-016
 
 #### V-NPC-021 · Bots know the modes
-**Requirement.** Bots play every mode's objective, not only deathmatch: they plant, defend and defuse in search and destroy, loot, rotate with the circle and use vehicles in battle royale, take and hold landmarks in living-campus battles, and roam peacefully or fight on request in sandbox (see §8 modes).
+**Requirement.** Bots play every combat mode's objective, not only deathmatch: they plant, defend and defuse in Search and Destroy, loot, rotate with the circle and use vehicles in Battle Royale, attack in waves as the hostile Bots of Last Stand, and in Sandbox fight on request, join Campus Defence against Ironvale Security, or stand as spawned opponents (see §8 modes). Bots never spawn in Free Roam.
 **Acceptance.**
-- [cpu] headless runs of each mode with Bots only finish with a mode-correct result (a plant or defuse, a last survivor, a landmark captured)
+- [cpu] headless runs of each combat mode with Bots only finish with a mode-correct result (a plant or defuse, a last survivor, a Last Stand wave cleared, a Sandbox landmark retaken)
+- [cpu] a test asserts a Free Roam session, single-player and online, spawns zero Bots
 **Priority** P1 · **Depends on** V-NPC-016
 
 #### V-NPC-022 · Bots in vehicles
@@ -4064,14 +4165,14 @@ Bots are opponents and teammates that play exactly like people: the same capsule
 **Priority** P1 · **Depends on** V-NPC-011
 
 #### V-NPC-026 · Server Bots
-**Requirement.** Online, a Room is topped up with Bots to its fill target (`BOT_FILL`, default 8, up to 16) while any person holds a Seat, and a Bot leaves when a person joins. The Room creator chooses the Bots' difficulty (Normal by default). A Bot costs the server at most 0.05 ms per Tick on average.
+**Requirement.** Online, a combat-mode Room is topped up with Bots to its fill target (`BOT_FILL`, default 8, up to 16) while any person holds a Seat, and a Bot leaves when a person joins; Free Roam Rooms get no Bots. The Room creator chooses the Bots' difficulty (Normal by default). On the DanBot game server a Bot costs at most 0.05 ms per Tick on average.
 **Acceptance.**
-- [cpu] server tests assert fill, eviction order, the difficulty setting and that it reaches the Bots' tuning
-- [perf] a soak of 8 Rooms of 16 Bots on the production host keeps the Bots' share ≤ 0.05 ms per Bot per Tick
+- [cpu] server tests assert fill, eviction order, the difficulty setting, that it reaches the Bots' tuning, and that a Free Roam Room is never filled
+- [cpu] a soak of 8 Rooms of 16 Bots on the DanBot game server keeps the Bots' share ≤ 0.05 ms per Bot per Tick and late Ticks at or below 1.5 % (the DanBot limit in §2 and §12)
 **Priority** P0 · **Depends on** V-NPC-014
 
 #### V-NPC-027 · 128 Bots in single-player
-**Requirement.** Single-player matches accept 0 to 128 Bots on the whole campus, all physical and all simulated in the worker, with spawns spread over the campus and never within 25 m or in sight of an opponent.
+**Requirement.** Single-player combat matches accept 0 to 128 Bots on the whole campus, all physical and all simulated in the worker, with spawns spread over the campus and never within 25 m or in sight of an opponent.
 **Acceptance.**
 - [cpu] a headless 128-Bot match asserts 128 bodies alive at start and that no spawn lands within 25 m or in sight of an opponent
 - [perf] a 128-Bot free-for-all on the M1 baseline holds ≥ 45 fps (1 % low) for 10 minutes with the player in the busiest area
@@ -4079,25 +4180,25 @@ Bots are opponents and teammates that play exactly like people: the same capsule
 
 ### 9.3 Students and staff: the living campus
 
-At ten to the hour the campus fills: students pour out of Lawson, Armstrong and Wetherill, cross Third Street in waves and stream along Hello Walk toward their next class. At noon the dining courts have queues; in the evening WALC's windows show students at every table; at 2 am a few walk back to Cary Quad. Every one of them has a home, a timetable in real buildings and somewhere to be.
+In Free Roam, at ten to the hour the campus fills: students pour out of Lawson, Armstrong and Wetherill, cross Third Street in waves and stream along Hello Walk toward their next class. At noon the dining courts have queues; in the evening WALC's windows show students at every table; at 2 am a few walk back to Cary Quad. Every one of them has a home, a timetable in real buildings and somewhere to be. None of them is on campus in a combat mode: those matches have only Bots and combat NPCs.
 
 #### V-NPC-028 · A population that follows the day
-**Requirement.** The campus has a schedule population of 4,000 students and 300 staff, each with a full day plan. Outdoors-and-visible headcount follows the game clock (see §6): peaks at the class changes from 08:20 to 16:30 on weekdays, about 35 % of peak in the evening, about 5 % from 02:00 to 06:00. Up to 250 are drawn at once around the player, the rest are simulated abstractly.
+**Requirement.** In Free Roam the campus has a schedule population of 4,000 students and 300 staff, each with a full day plan. Outdoors-and-visible headcount follows the game clock (see §6): peaks at the class changes from 08:20 to 16:30 on weekdays, about 35 % of peak in the evening, about 5 % from 02:00 to 06:00. Up to 250 are drawn at once around the player, the rest are simulated abstractly.
 **Acceptance.**
-- [cpu] a headless 24-hour run samples outdoor headcount every 10 game-minutes and asserts the curve's peak, evening and night ratios within ±5 points
+- [cpu] a headless 24-hour Free Roam run samples outdoor headcount every 10 game-minutes and asserts the curve's peak, evening and night ratios within ±5 points
 **Priority** P0 · **Depends on** V-NPC-008
 
 #### V-NPC-029 · Class schedules in real buildings
-**Requirement.** Each student has a weekly timetable of 3–5 classes per day in real academic buildings with classrooms, including at least: WALC, Lawson, Neil Armstrong Hall, Wetherill, Brown, Beering, Stanley Coulter, Recitation, University Hall, Hicks, the Physics Building, Mathematical Sciences, Class of 1950, Lilly, Krannert, Rawls, Knoy, Forney, ME, MSEE, Elliott Hall of Music and Smith. Classes follow real Purdue patterns: Monday–Wednesday–Friday 50 minutes and Tuesday–Thursday 75 minutes, with a 10- and 15-minute passing period.
+**Requirement.** Each student has a weekly timetable of 3–5 classes per day in real academic buildings with classrooms, including at least: WALC, Lawson, Neil Armstrong Hall, Wetherill, Brown, Beering, Stanley Coulter, Recitation, University Hall, Hicks, the Physics Building, Mathematical Sciences, Class of 1950, Lilly, Krannert, Rawls, Knoy, Forney, ME, MSEE, Elliott Hall of Music and Smith. Classes follow the real campus patterns: Monday–Wednesday–Friday 50 minutes and Tuesday–Thursday 75 minutes, with a 10- and 15-minute passing period.
 **Acceptance.**
 - [cpu] a data check asserts every listed building hosts classes, each class is inside a building with a classroom interior or room kit, and timetables never overlap
-- [cpu] a headless run asserts ≥ 90 % of students with a class are inside the class's building at its start time
+- [cpu] a headless Free Roam run asserts ≥ 90 % of students with a class are inside the class's building at its start time
 **Priority** P1 · **Depends on** V-NPC-028, V-NPC-003
 
 #### V-NPC-030 · Homes, meals, study and the gym
 **Requirement.** Every student lives in a real residence hall (Cary Quad, Earhart, Windsor, Hillenbrand, Honors, Meredith, Shreve, Wiley, Owen, Tarkington, Harrison, McCutcheon, Hawkins, Third and West, Duhme, Shealy) or an off-campus apartment block, and fills the gaps in the timetable with meals at the dining courts (Ford, Wiley, Earhart, Windsor, Hillenbrand) and the Union, study in WALC, the HSSE Library in Stewart and the Union, the CoRec, and evenings at home or Chauncey Hill. Staff go from parking to their building and back.
 **Acceptance.**
-- [cpu] a headless 24-hour run asserts each student visits home, at least one meal and at least one class or study place, and that dining courts are busiest 11:00–13:30 and 17:00–19:00
+- [cpu] a headless 24-hour Free Roam run asserts each student visits home, at least one meal and at least one class or study place, and that dining courts are busiest 11:00–13:30 and 17:00–19:00
 **Priority** P1 · **Depends on** V-NPC-029
 
 #### V-NPC-031 · The academic calendar
@@ -4127,11 +4228,10 @@ At ten to the hour the campus fills: students pour out of Lawson, Armstrong and 
 **Priority** P2 · **Depends on** V-NPC-029
 
 #### V-NPC-035 · Dressed for the weather
-**Requirement.** Students and staff dress by season (shorts in August, coats from November to March, hats and gloves below 0 °C), carry umbrellas in rain, walk 15 % faster in rain and cold, avoid lawns in snow, and stay indoors in thunderstorms, so outdoor headcount drops to 30 % during heavy weather.
+**Requirement.** Weather follows live West Lafayette weather from Open-Meteo, with a per-match override (see §6). In Free Roam students and staff dress for it by season (shorts in August, coats from November to March, hats and gloves below 0 °C), carry umbrellas in rain, walk 15 % faster in rain and cold, avoid lawns in snow, and stay indoors in thunderstorms, so outdoor headcount drops to 30 % during heavy weather.
 **Acceptance.**
 - [cpu] tests set each weather state and assert clothing sets, umbrella share in rain (≥ 60 % outdoors) and the headcount drop
 **Priority** P2 · **Depends on** V-NPC-028
-> DECISION NEEDED (Q3): weather follows live West Lafayette weather (Open-Meteo) with a per-match override, and NPCs dress for it; the alternative is a fixed seasonal sky with no rain or snow.
 
 #### V-NPC-036 · Looking like Folk University students
 **Requirement.** Civilians draw from at least 30 looks with randomised colours and accessories (backpacks, totes, headphones, bikes), many in black and old gold Folk University wear with stand-in wordmarks only, and no two identical looks stand within 5 m of each other.
@@ -4145,128 +4245,127 @@ At ten to the hour the campus fills: students pour out of Lawson, Armstrong and 
 - [cpu] a data check asserts each staff job has a location set, schedule and animations; a headless weekday run finds every job performed at least once
 **Priority** P2 · **Depends on** V-NPC-028
 
-#### V-NPC-038 · Reacting to gunfire
-**Requirement.** A civilian who hears gunfire (V-NPC-009) or sees a weapon fired within 30 m reacts within 0.5 s: they crouch or cower if the shooter is within 10 m, otherwise flee away from the shot toward the nearest building door and go inside; screaming and panic spread to civilians within 15 m. After 60 s with no gunfire in hearing they resume their routine.
+#### V-NPC-038 · Civilians only in Free Roam
+**Requirement.** Civilians (`student`, `staff`, `vendor`, `crowd`, `driver`, `pilot`) and all civilian traffic spawn only in Free Roam, where no weapon exists, so no civilian ever hears, sees or reacts to gunfire and nobody on campus panics or flees from a shooter. Free-for-all, team deathmatch, Search and Destroy, Battle Royale, Last Stand and Sandbox spawn zero civilians and zero NPC traffic; their only NPCs are Bots, Ironvale Security, Campus Defence, quest givers, robots and wildlife, as each mode allows. Every living-campus count in this section is measured in Free Roam.
 **Acceptance.**
-- [cpu] a scenario test fires a rifle in the Memorial Mall at class change and asserts reaction latency ≤ 0.5 s, ≥ 90 % of hearers inside or beyond 100 m within 30 s, and routine resumed after 60 s of quiet
-- [gpu] a recorded shot on Hello Walk shows a readable panic wave with no NPC running toward the shooter
-**Priority** P1 · **Depends on** V-NPC-009
+- [cpu] a test starts each combat mode in single-player and on the server and asserts zero civilian-type NPCs and zero NPC traffic vehicles over 10 minutes
+- [cpu] a test asserts the civilian behaviour trees contain no gunfire, panic or flee-from-shooter states
+**Priority** P0 · **Depends on** V-NPC-001
 
 #### V-NPC-039 · Civilians are never hurt
-**Requirement.** Students, staff, vendors, crowds and NPC drivers take no damage from any source: bullets pass through them with no blood or hit marker, explosions and vehicles only push them aside, and they cannot be killed or ragdolled. Aiming at a civilian lowers the crosshair to a "no target" state.
+**Requirement.** Students, staff, vendors, crowds, NPC drivers and NPC pilots exist only in Free Roam, which has no weapons and no damage, and they can never be hurt: vehicles and players only push them aside, and they cannot be killed or ragdolled. No hit marker, blood decal or kill feed event exists for a civilian.
 **Acceptance.**
-- [cpu] covered by the V-NPC-010 matrix test, plus a test asserting no hit marker, blood decal or kill feed event is ever created for a civilian
-**Priority** P0 · **Depends on** V-NPC-010
-> DECISION NEEDED: civilians (students, staff, vendors, NPC drivers) cannot be damaged, as `docs/decisions.md` records; the alternative is the pitch's GTA-style shootable civilians, possibly in sandbox only.
+- [cpu] covered by the V-NPC-010 matrix test, plus a test asserting no hit marker, blood decal or kill feed event is ever created for a civilian and that a car hitting a student at 60 km/h only displaces them
+**Priority** P0 · **Depends on** V-NPC-010, V-NPC-038
 
 #### V-NPC-040 · Campus life per mode
-**Requirement.** Every mode has a Campus Life setting, Off, Light (25 % population, no traffic in the match area) or Full. Defaults: Full in sandbox and living-campus battles, Light in free-for-all and team deathmatch, Off in search and destroy and battle royale. Online the Room creator sets it.
+**Requirement.** Free Roam has a Campus Life density control (one of its world controls, see §8) with Off, Light (25 % population and 25 % traffic) and Full, default Full; online the Room host sets it. Every combat mode runs with Campus Life fixed at Off: no civilians and no NPC traffic, only that mode's combat NPCs.
 **Acceptance.**
-- [cpu] tests assert each mode's default and that the server applies the Room's setting to population and traffic
-**Priority** P1 · **Depends on** V-NPC-028
+- [cpu] tests assert Free Roam's default and each level's population and traffic, that the server applies the Room's setting, and that no combat mode exposes the control or spawns civilians
+**Priority** P1 · **Depends on** V-NPC-028, V-NPC-038
 
 #### V-NPC-041 · Sharing space with players
-**Requirement.** Civilians never block a doorway, stair or corridor for more than 2 s; a player walking into one pushes them aside at walking pace, and they step out of a sprinting player's way. Players can wave (emote) and nearby students wave back.
+**Requirement.** In Free Roam civilians never block a doorway, stair or corridor for more than 2 s; a player walking into one pushes them aside at walking pace, and they step out of a sprinting player's way. Players can wave (emote) and nearby students wave back.
 **Acceptance.**
 - [cpu] a scenario test parks 20 students in a doorway and asserts a player passes within 2 s, and that no student is pushed through a wall
 **Priority** P1 · **Depends on** V-NPC-032
 
 ### 9.4 Crowds and events
 
-Some days the campus is packed. On a home football Saturday the parking lots around Ross-Ade fill with tailgates, thousands walk Stadium Mall, and the stands are full. On a basketball night Mackey glows and empties in a rush. Fairs fill the Memorial Mall with tents.
+In Free Roam some days the campus is packed. On a home football Saturday the parking lots around Ross-Ade fill with tailgates, thousands walk Stadium Mall, and the stands are full. On a basketball night Mackey glows and empties in a rush. Fairs fill the Memorial Mall with tents. A combat match on the same date keeps the tents, grills and parked cars, but no crowd.
 
 #### V-NPC-042 · Crowds at scale
-**Requirement.** Event crowds of up to 2,000 walking people and full stadium stands (Ross-Ade at about 57,000 seats, Mackey at about 14,800) are drawn with instanced impostors and crowd animation; within 40 m of the player crowd members become full NPCs (V-NPC-012).
+**Requirement.** In Free Roam, event crowds of up to 2,000 walking people and full stadium stands (Ross-Ade at about 57,000 seats, Mackey at about 14,800) are drawn with instanced impostors and crowd animation; within 40 m of the player crowd members become full NPCs (V-NPC-012).
 **Acceptance.**
 - [perf] the Ross-Ade stands full plus 2,000 walkers on Stadium Mall cost ≤ 2.5 ms GPU per frame on the M1 baseline and keep ≥ 45 fps
 - [gpu] a shot of the stands from the field matches a game-day reference photo for fill (≥ 90 % seats occupied)
 **Priority** P2 · **Depends on** V-NPC-012
 
 #### V-NPC-043 · Game day
-**Requirement.** On football home Saturdays (from a data file of dates), tailgates with tents, grills and cars fill the lots around Ross-Ade and Mackey from 4 hours before kickoff, crowds stream along Stadium Mall and Third Street, the Marching Riveters march to the stadium, the stands fill, and crowds leave in the 30 minutes after the final whistle. Basketball nights at Mackey follow the same pattern at its scale.
+**Requirement.** In Free Roam on football home Saturdays (from a data file of dates), tailgates with tents, grills and cars fill the lots around Ross-Ade and Mackey from 4 hours before kickoff, crowds stream along Stadium Mall and Third Street, the Marching Riveters march to the stadium playing original music only (no real school song), the stands fill, and crowds leave in the 30 minutes after the final whistle. Basketball nights at Mackey follow the same pattern at its scale.
 **Acceptance.**
-- [cpu] a headless game day asserts tailgate and crowd counts at kickoff −4 h, kickoff and +30 min within the stated windows
+- [cpu] a headless Free Roam game day asserts tailgate and crowd counts at kickoff −4 h, kickoff and +30 min within the stated windows
 **Priority** P2 · **Depends on** V-NPC-042, V-NPC-031
 
 #### V-NPC-044 · The class change rush
-**Requirement.** At each class change the main pedestrian arteries visibly fill: Hello Walk, the Memorial Mall diagonals, the Third Street crossings by WALC and Lawson, Stadium Mall and the Engineering Mall carry at least 150 visible walkers each in the 10 minutes around the hour, and the crosswalk signals on Third Street and State Street hold cars back.
+**Requirement.** In Free Roam, at each class change the main pedestrian arteries visibly fill: Hello Walk, the Memorial Mall diagonals, the Third Street crossings by WALC and Lawson, Stadium Mall and the Engineering Mall carry at least 150 visible walkers each in the 10 minutes around the hour, and the crosswalk signals on Third Street and State Street hold cars back.
 **Acceptance.**
-- [cpu] a headless weekday asserts walker counts at each named artery in the passing period
+- [cpu] a headless Free Roam weekday asserts walker counts at each named artery in the passing period
 - [gpu] a recorded 10:20 on Hello Walk passes the owners' "feels like the real class change" rubric
 **Priority** P1 · **Depends on** V-NPC-029, V-NPC-032
 
 #### V-NPC-045 · Campus events
-**Requirement.** A calendar of events sets up and runs on campus: club call-outs and career fair tents on the Memorial Mall and in the Armory, a farmers market, Bug Bash, the Folk Grand Prix go-kart race at its track, Breakfast Bunch costumed crowds on game-day mornings, and commencement at Elliott and Mackey. Each event places stalls, crowds and vendors, and ends with them packing up.
+**Requirement.** In Free Roam a calendar of events sets up and runs on campus: club call-outs and career fair tents on the Memorial Mall and in the Armory, a farmers market, Bug Bash, the Folk Grand Prix go-kart race at its track, Breakfast Bunch costumed crowds on game-day mornings, and commencement at Elliott and Mackey. Each event places stalls, crowds and vendors, and ends with them packing up.
 **Acceptance.**
 - [cpu] a data check asserts each listed event has dates, location, props, crowd and vendor counts; headless runs on each event date find it set up
 **Priority** P2 · **Depends on** V-NPC-042
 
-#### V-NPC-046 · Crowds scatter
-**Requirement.** An event crowd that hears gunfire or an explosion scatters away from it and is cleared from 100 m around the source within 30 s; stands empty toward the exits; tailgaters leave their grills.
+#### V-NPC-046 · Event sets in combat modes
+**Requirement.** A combat match played on an event date (a football Saturday, a basketball night, a fair or a market) shows the event's set but none of its people: tailgate tents, grills and parked cars around Ross-Ade and Mackey, stalls and tents on the Memorial Mall, and empty stadium stands. These props are ordinary cover and follow the §5 destruction rules.
 **Acceptance.**
-- [cpu] a scenario test fires on Stadium Mall during a game day and asserts the 100 m area is clear of crowd within 30 s with no crowd member passing through a wall
-**Priority** P2 · **Depends on** V-NPC-042, V-NPC-038
+- [cpu] a test starts a Sandbox match on a home football Saturday and asserts the tailgate props exist and zero crowd members spawn, the stands included
+**Priority** P2 · **Depends on** V-NPC-043, V-NPC-038
 
-### 9.5 Campus Defence and the military
+### 9.5 Campus Defence and Ironvale Security
 
-In living-campus play the campus is a battlefield: squads of unnamed military NPCs push in from the edges in trucks and on foot to seize landmarks, and Campus Defence, in black and old gold, fights them street by street. Players and Bots join the fight; Campus Defence never turns on them and cannot be hurt.
+In Sandbox, the battle setting turns the campus into a battlefield: squads of Ironvale Security, a fictional private military company, push in from the edges in trucks and on foot to seize landmarks, and Campus Defence, in black and old gold, fights them street by street. Players and Bots join the fight; Campus Defence never turns on them and cannot be hurt. No civilians are on campus in Sandbox.
 
 #### V-NPC-047 · Campus Defence cannot be hurt
-**Requirement.** Campus Defence is an unnamed allied force with its own uniform (black with old gold), ranks and callsigns from a fictional list. Nothing damages a Campus Defence member, and Campus Defence never fires at, aims at or blocks players or Bots; it fights only military NPCs and enemy-controlled robots.
+**Requirement.** Campus Defence is an unnamed allied force that spawns in Sandbox battles, with its own uniform (black with old gold), ranks and callsigns from a fictional list. Nothing damages a Campus Defence member, and Campus Defence never fires at, aims at or blocks players or Bots; it fights only Ironvale Security and enemy-controlled robots.
 **Acceptance.**
 - [cpu] a test empties every weapon, explosive and vehicle at Campus Defence members and asserts no damage; a 30-minute headless battle asserts zero Campus Defence shots at players or Bots
 **Priority** P1 · **Depends on** V-NPC-010
 
 #### V-NPC-048 · No human shields
-**Requirement.** Player and Bot bullets pass through Campus Defence members as if they were not there, while military fire is stopped by them with a ricochet effect and no damage, so players cannot use Campus Defence as cover against other players and Campus Defence still looks hit by the enemy.
+**Requirement.** Player and Bot bullets pass through Campus Defence members as if they were not there, while Ironvale Security fire is stopped by them with a ricochet effect and no damage, so players cannot use Campus Defence as cover against other players and Campus Defence still looks hit by the enemy.
 **Acceptance.**
-- [cpu] a test places a Campus Defence member between two players and asserts the shot hits the far player; a second test asserts military fire stops on the member
+- [cpu] a test places a Campus Defence member between two players and asserts the shot hits the far player; a second test asserts Ironvale Security fire stops on the member
 **Priority** P1 · **Depends on** V-NPC-047
 
 #### V-NPC-049 · Campus Defence posts and patrols
-**Requirement.** Campus Defence holds posts at the Armory (its headquarters), the Folk Police Department, Hovde Hall, the Bell Tower, the Union, WALC and the KLAF terminal, patrols between them on foot and in vehicles, and reinforces any landmark under military attack within 90 s.
+**Requirement.** Campus Defence holds posts at the Armory (its headquarters), the Folk Police Department, Hovde Hall, the Bell Tower, the Union, WALC and the KLAF terminal, patrols between them on foot and in vehicles, and reinforces any landmark under Ironvale Security attack within 90 s.
 **Acceptance.**
 - [cpu] a headless battle asserts each post is manned at start and that an attacked landmark receives Campus Defence reinforcements within 90 s
 **Priority** P1 · **Depends on** V-NPC-047
 
-#### V-NPC-050 · Military squads
-**Requirement.** Military NPCs are unnamed soldiers in squads of 4–8 with roles (squad leader, riflemen, machine gunner, marksman, grenadier), arriving on foot and in troop trucks from the campus edges (US-231, Northwestern Avenue, State Street at the river, the KLAF perimeter). Squad looks and gear are fictional, with no real national insignia.
+#### V-NPC-050 · Ironvale Security squads
+**Requirement.** Ironvale Security is a fictional private military company with its own grey-and-orange uniform and a fictional logo, linked to no school, country or real company. Its operators are unnamed and come in squads of 4–8 with roles (squad leader, riflemen, machine gunner, marksman, grenadier), arriving on foot and in troop trucks from the campus edges (US-231, Northwestern Avenue, State Street at the river, the KLAF perimeter). Looks and gear carry no real national or corporate insignia.
 **Acceptance.**
-- [cpu] a data check asserts squad compositions and entry points; a headless battle asserts squads arrive at all four edge groups within 20 minutes
-- [gpu] a close-up of each military look passes a rubric of no real-world insignia
+- [cpu] a data check asserts squad compositions and entry points; a headless Sandbox battle asserts squads arrive at all four edge groups within 20 minutes
+- [gpu] a close-up of each Ironvale Security look passes a rubric of no real-world insignia
 **Priority** P1 · **Depends on** V-NPC-001
 
-#### V-NPC-051 · Military tactics
-**Requirement.** Military squads fire and manoeuvre (one element suppresses while another moves), throw grenades at enemies in cover, flank through buildings, clear rooms in stacks, use vehicles as cover, and fall back when below 40 % of their strength. Their perception and aim use Normal Bot numbers, Hard when the battle intensity is High.
+#### V-NPC-051 · Ironvale Security tactics
+**Requirement.** Ironvale Security squads fire and manoeuvre (one element suppresses while another moves), throw grenades at enemies in cover, flank through buildings, clear rooms in stacks, use vehicles as cover, and fall back when below 40 % of their strength. Their perception and aim use Normal Bot numbers, Hard when the battle intensity is High.
 **Acceptance.**
 - [cpu] scenario tests assert suppress-and-move pairs, grenade use against a target in cover, and fall-back at 40 % strength
 **Priority** P1 · **Depends on** V-NPC-050, V-NPC-017
 
 #### V-NPC-052 · A front line across campus
-**Requirement.** The living battle has control areas around landmarks (Bell Tower, WALC, Union, Armory, Hovde, Stewart, Ross-Ade, Mackey, Engineering Fountain, KLAF); military squads try to seize them and Campus Defence to hold or retake them. Control shows on the minimap and changes when one side holds an area unopposed for 60 s.
+**Requirement.** A Sandbox battle has control areas around landmarks (Bell Tower, WALC, Union, Armory, Hovde, Stewart, Ross-Ade, Mackey, Engineering Fountain, KLAF); Ironvale Security squads try to seize them and Campus Defence to hold or retake them. Control shows on the minimap and changes when one side holds an area unopposed for 60 s.
 **Acceptance.**
-- [cpu] a headless 60-minute battle with no players shows at least 3 control changes and never a permanent win for either side
+- [cpu] a headless 60-minute Sandbox battle with no players shows at least 3 control changes and never a permanent win for either side
 - [gpu] the minimap shows control colours for every area
 **Priority** P1 · **Depends on** V-NPC-049, V-NPC-051
 
 #### V-NPC-053 · Fighting players and Bots
-**Requirement.** Military NPCs are hostile to players, Bots and lab robots on the Campus Defence side, take damage like a player (100 health, body armour on some roles), and drop their weapon and ammo when killed. Killing them counts in living-campus scoring (see §8).
+**Requirement.** Ironvale Security operators are hostile to players, Bots and lab robots on the Campus Defence side, take damage like a player (100 health, body armour on some roles), and drop their weapon and ammo when killed. Killing them counts toward Sandbox quest objectives (see V-NPC-057).
 **Acceptance.**
-- [cpu] scenario tests assert military targeting of players and Bots, damage per hit equal to a player's, and a dropped weapon on death
+- [cpu] scenario tests assert Ironvale Security targeting of players and Bots, damage per hit equal to a player's, and a dropped weapon on death
 **Priority** P1 · **Depends on** V-NPC-050
 
-#### V-NPC-054 · Battle intensity and civilians
-**Requirement.** A battle intensity setting (Off, Low: up to 16 military active, Medium: 32, High: 48) controls how much fighting is on campus. Civilians avoid active fight areas: a control area under attack empties of civilians within 60 s and refills after it calms.
+#### V-NPC-054 · Battle intensity
+**Requirement.** A Sandbox battle intensity setting (Off, Low: up to 16 Ironvale Security operators active, Medium: 32, High: 48) controls how much fighting is on campus. Battles never involve civilians: Sandbox spawns none (V-NPC-038).
 **Acceptance.**
-- [cpu] tests assert active military counts per setting, and that civilians leave an attacked control area within 60 s
+- [cpu] tests assert active Ironvale Security counts per setting and zero civilians at every setting
 **Priority** P1 · **Depends on** V-NPC-052, V-NPC-038
 
-### 9.6 Quests, quest givers and Crimson State targets
+### 9.6 Quests, quest givers and Ironvale Security targets
 
-In sandbox and open-world play, unnamed characters around campus have jobs for the player. A senior administrator on the Hovde Hall steps wants a Crimson State official, somewhere on campus, taken out before he reaches his car; a coach outside Mackey wants the military pushed off Stadium Mall. Quest givers are never harmed.
+Unnamed characters around campus have jobs for the player. In Free Roam the work is peaceful: a courier run against a Moonship, a landmark hunt, a timed drive, a circuit out of KLAF, a Folk Grand Prix kart heat. In Sandbox the work is combat: a senior administrator on the Hovde Hall steps wants an Ironvale Security executive, somewhere on campus, taken out before she reaches her car; a coach outside Mackey wants an Ironvale squad pushed off Stadium Mall. Quest givers stand in both modes and are never harmed.
 
 #### V-NPC-055 · Quest givers
-**Requirement.** At least 12 quest givers stand at fixed places: Hovde Hall steps, the Bell Tower, the Union's main lounge, the Armory, WALC, Krannert, Elliott Hall of Music, outside Mackey, the KLAF terminal, the Bechtel Innovation Design Center, Discovery Park and the Engineering Fountain. Each has a fictional title only ("the President", "the Dean", "the Coach", "the Flight Instructor", "the Lab Director"), may loosely resemble a type of campus figure, and is never named.
+**Requirement.** In Free Roam and Sandbox at least 12 quest givers stand at fixed places: Hovde Hall steps, the Bell Tower, the Union's main lounge, the Armory, WALC, Krannert, Elliott Hall of Music, outside Mackey, the KLAF terminal, the Bechtel Innovation Design Center, Discovery Park and the Engineering Fountain. Each has a fictional title only ("the President", "the Dean", "the Coach", "the Flight Instructor", "the Lab Director"), may loosely resemble a type of campus figure, and is never named.
 **Acceptance.**
 - [cpu] a data check asserts 12+ quest givers, each with a location in a hotspot, a title and dialogue, and passes the V-NPC-011 blocklist
 - [gpu] a shot of each quest giver shows a marker visible from 30 m
@@ -4279,9 +4378,9 @@ In sandbox and open-world play, unnamed characters around campus have jobs for t
 **Priority** P0 · **Depends on** V-NPC-010
 
 #### V-NPC-057 · Quest catalogue
-**Requirement.** At least 30 quests exist across these types: assassinate a Crimson State official, defend a landmark from a military squad, escort a student group across campus, deliver a package before a Moonship does, retrieve an item from a landmark interior, hack and bring back lab robots, sabotage military trucks, drive a car to a place against the clock, fly an aircraft from KLAF and land it back, win a Folk Grand Prix kart heat, and photograph enemy positions.
+**Requirement.** At least 30 quests exist, each tagged Free Roam or Sandbox. Free Roam quests are non-combat: courier (deliver a package before a Moonship does), landmark hunt (find and photograph landmarks, or retrieve an item from a landmark interior), vehicle race (drive a car to a place against the clock), flight (fly an aircraft from KLAF and land it back) and a Folk Grand Prix kart heat. Sandbox quests are combat: assassinate an Ironvale Security executive, escort a defecting Ironvale engineer through hostile squads, defend a landmark from an Ironvale squad, clear a building of Ironvale operators, run supplies to a besieged Campus Defence post, and hack (bring back lab robots or sabotage Ironvale trucks). Free Roam never offers a combat quest.
 **Acceptance.**
-- [cpu] a data check asserts ≥ 30 quests and at least 2 of each type; a headless test completes each quest with scripted inputs
+- [cpu] a data check asserts ≥ 30 quests, at least 2 of each type, every quest tagged with its mode and no combat quest tagged Free Roam; a headless test completes each quest with scripted inputs
 **Priority** P1 · **Depends on** V-NPC-055
 
 #### V-NPC-058 · How a quest runs
@@ -4290,30 +4389,30 @@ In sandbox and open-world play, unnamed characters around campus have jobs for t
 - [cpu] tests cover accept, waypoint, timer expiry, success reward, failure and the 5-minute return
 **Priority** P1 · **Depends on** V-NPC-057
 
-#### V-NPC-059 · Crimson State targets
-**Requirement.** An assassination target is an unnamed Crimson State University official in crimson clothing, placed at one of at least 25 candidate spots indoors and outdoors (a Krannert office, the Union Club Hotel, a Ross-Ade suite, the KLAF terminal, a car on State Street), shown to the player with a dossier photo and a 100 m search circle. The target has 100 health, flees to a vehicle when alerted and drives toward a campus edge; reaching it fails the quest.
+#### V-NPC-059 · Ironvale Security targets
+**Requirement.** An assassination target is an unnamed Ironvale Security executive in a dark suit with the company's fictional pin, placed in Sandbox at one of at least 25 candidate spots indoors and outdoors (a Krannert office, the Union Club Inn, a Ross-Ade suite, the KLAF Airport Terminal, a car on State Street), shown to the player with a dossier photo and a 100 m search circle. The target has 100 health, flees to a vehicle when alerted and drives toward a campus edge; reaching it fails the quest.
 **Acceptance.**
 - [cpu] a data check asserts 25+ spots across at least 15 buildings and outdoor places; a scenario test alerts the target and asserts it heads for a vehicle and an exit
 **Priority** P1 · **Depends on** V-NPC-057
 
 #### V-NPC-060 · Bodyguards
-**Requirement.** Each target has 2–6 bodyguards in dark suits who walk in formation, engage the player when the target is threatened, cover the target's escape and use vehicles. Bodyguards use Normal Bot numbers on easy quests and Hard on hard ones.
+**Requirement.** Each target has 2–6 Ironvale Security bodyguards in dark suits who walk in formation, engage the player when the target is threatened, cover the target's escape and use vehicles. Bodyguards use Normal Bot numbers on easy quests and Hard on hard ones.
 **Acceptance.**
 - [cpu] scenario tests assert formation spacing, engagement when the target is attacked, and escort to the vehicle
 **Priority** P1 · **Depends on** V-NPC-059
 
 #### V-NPC-061 · Quests online
-**Requirement.** In online sandbox Rooms quests are shared: players in a party take a quest together, see the same target and waypoint, and share the reward; other players may race to finish it or defend the target. The server decides every quest event.
+**Requirement.** In online Free Roam and Sandbox Rooms quests are shared: players in a party take a quest together, see the same objective and waypoint, and share the reward; other players may race to finish it first, and in Sandbox may defend the target instead. The server decides every quest event.
 **Acceptance.**
-- [cpu] a server test runs a two-player shared quest and a rival third player and asserts one authoritative outcome for all three clients
+- [cpu] a server test runs a two-player shared quest and a rival third player in each of Free Roam and Sandbox and asserts one authoritative outcome for all three clients
 **Priority** P2 · **Depends on** V-NPC-058
 
 ### 9.7 Robots and machines
 
-The Bechtel Innovation Design Center's makerspace is full of robots on benches and in a test pen. A player who gets a few seconds alone with one can hack it, and it rolls out as a guard or gets sent toward the enemy. Out on the sidewalks, Moonship delivery robots trundle between the dining courts and the dorms.
+The Bechtel Innovation Design Center's makerspace is full of robots on benches and in a test pen. In a combat mode or Sandbox, a player who gets a few seconds alone with one can hack it, and it rolls out as a guard or gets sent toward the enemy; in Free Roam they stay on display. Out on the sidewalks, Moonship delivery robots trundle between the dining courts and the dorms.
 
 #### V-NPC-062 · Robots in the robotics lab
-**Requirement.** The Bechtel Innovation Design Center holds at least 8 hackable robots of 4 kinds: wheeled rovers, quadruped robots, a robot-arm turret on a base that can be carried and set down, and quadcopter drones. They idle on benches and in a test pen, and respawn 3 minutes after being taken.
+**Requirement.** The Bechtel Innovation Design Center holds at least 8 hackable robots of 4 kinds: wheeled rovers, quadruped robots, a robot-arm turret on a base that can be carried and set down, and quadcopter drones. They idle on benches and in a test pen, and respawn 3 minutes after being taken. They are hackable in every combat mode whose play area includes the building, and display-only in Free Roam.
 **Acceptance.**
 - [cpu] a data check asserts 8+ robots of 4 kinds placed in the `bechtel` interior with idle animations and a 180 s respawn
 - [gpu] a shot of the makerspace shows the robots on benches and in the pen
@@ -4338,25 +4437,26 @@ The Bechtel Innovation Design Center's makerspace is full of robots on benches a
 **Priority** P1 · **Depends on** V-NPC-063
 
 #### V-NPC-066 · Moonships and drones
-**Requirement.** Moonship delivery robots (the six-wheeled robot in `src/moonship/`) drive the sidewalks at 1.5 m/s between dining courts, the Union and residence halls, stopping at crosswalks and waiting for students to pass; they are hackable like lab robots. With the Enemies setting on "machines", Moonships and Saltline's drones are hostile enemies, as in single-player today's machine enemies.
+**Requirement.** Moonship delivery robots (the six-wheeled robot in `src/moonship/`) drive the sidewalks at 1.5 m/s between dining courts, the Union and residence halls in every mode, stopping at crosswalks and, in Free Roam, waiting for students to pass. In Free Roam they only deliver. In combat modes they are hackable like lab robots, and with the Enemies setting on "machines" (single-player combat modes and Sandbox), Moonships and drones are hostile enemies.
 **Acceptance.**
-- [cpu] a headless run asserts Moonships complete deliveries along sidewalks, stop at crossings, and turn hostile under the "machines" setting
+- [cpu] a headless Free Roam run asserts Moonships complete deliveries along sidewalks, stop at crossings and are never hostile or hackable
+- [cpu] a Sandbox test asserts Moonships and drones turn hostile under the "machines" setting
 **Priority** P2 · **Depends on** V-NPC-063
 
 ### 9.8 Vendors, stalls and wildlife
 
-Food is part of how players move around the map: dining court counters, the Union food court and food trucks sell meals that heal and boost. Stalls go up on the Memorial Mall on market days. Squirrels dart across the paths and geese hold the pond in front of WALC.
+Food is part of how players move around the map: dining court counters, the Union food court and food trucks sell meals that heal and boost in combat modes, self-serve and unstaffed; in Free Roam vendors work the counters. Stalls go up on the Memorial Mall on Free Roam market days. Squirrels dart across the paths and geese hold the pond in front of WALC in every mode.
 
 #### V-NPC-067 · Vendors and stalls
-**Requirement.** Vendors staff the dining court counters (Ford, Wiley, Earhart, Windsor, Hillenbrand), the Union food court, campus coffee counters and food trucks on the Memorial Mall and Third Street, with opening hours by time of day and day of week. Market and fair stalls (tents, tables, signs) are set up by vendors on schedule and packed up at closing, or at once when gunfire is heard within 50 m.
+**Requirement.** In Free Roam vendors staff the dining court counters (Ford, Wiley, Earhart, Windsor, Hillenbrand), the Union food court, campus coffee counters and food trucks on the Memorial Mall and Third Street, with opening hours by time of day and day of week; market and fair stalls (tents, tables, signs) are set up by vendors on schedule and packed up at closing. In combat modes the same counters are unstaffed self-serve counters with the same opening hours and stock.
 **Acceptance.**
-- [cpu] a data check asserts each vendor's place, hours and stock; a headless day asserts stalls appear and disappear at the scheduled times and on gunfire
+- [cpu] a data check asserts each vendor's place, hours and stock; a headless Free Roam day asserts stalls appear and disappear at the scheduled times; a Sandbox test asserts the counters work with no vendor NPC present
 **Priority** P1 · **Depends on** V-NPC-030
 
 #### V-NPC-068 · Buying from vendors
-**Requirement.** The player buys from a vendor by pressing E at the counter: dining food restores health and grants a timed boost (see §4 interiors and §7 core gameplay for the effects), coffee gives sprint stamina, and merchandise stalls sell cosmetics. A closed vendor sells nothing.
+**Requirement.** The player buys by pressing E at a counter (served by a vendor in Free Roam, self-serve in combat modes). In combat modes dining food restores health and grants a timed boost (see §4 interiors and §7 core gameplay for the effects) and coffee gives sprint stamina; in Free Roam, where nothing takes damage, food and coffee give the sprint-stamina boost only. Merchandise stalls sell cosmetics in every mode. A closed counter sells nothing.
 **Acceptance.**
-- [cpu] tests buy each item type and assert its effect, and that buying at a closed counter fails
+- [cpu] tests buy each item type in Sandbox and in Free Roam and assert its effect per mode, and that buying at a closed counter fails
 **Priority** P1 · **Depends on** V-NPC-067
 
 #### V-NPC-069 · Wildlife
@@ -4367,50 +4467,50 @@ Food is part of how players move around the map: dining court counters, the Unio
 
 ### 9.9 Budgets and soak tests
 
-All of this runs on the baseline MacBook Air M1 at 45 fps or better, and on the game server within its Tick.
+All of this runs at 45 fps or better on the baseline MacBook Air M1 16 GB, where Rithvik measures the budgets weekly by hand with `pnpm verify:perf`, and on the DanBot game server within its Tick.
 
 #### V-NPC-070 · Single-player frame budget with everything on
-**Requirement.** On the M1 baseline in single-player, 128 Bots plus Full campus life (250 drawn civilians) plus Medium battle intensity plus traffic (V-VEH-030) hold a 45 fps floor (1 % low) and a 60 fps average, standing in the busiest place on campus (the Memorial Mall at a class change).
+**Requirement.** On the M1 baseline in single-player, two full-load scenarios each hold a 45 fps floor (1 % low) and a 60 fps average standing in the busiest place on campus, the Memorial Mall: a Sandbox battle with 128 Bots and Medium battle intensity, and a Free Roam class change with Full campus life (250 drawn civilians) and traffic (V-VEH-030).
 **Acceptance.**
-- [perf] the bench harness runs the scenario for 5 minutes at the default pixel budget and records 1 % low ≥ 45 fps and average ≥ 60 fps
+- [perf] the bench harness runs each scenario for 5 minutes at the default pixel budget and records 1 % low ≥ 45 fps and average ≥ 60 fps in both
 **Priority** P0 · **Depends on** V-NPC-027, V-NPC-028
 
 #### V-NPC-071 · Worker and main-thread CPU budget
-**Requirement.** In the V-NPC-070 scenario the simulation worker spends ≤ 9 ms per 16.7 ms Tick on average (p99 ≤ 14 ms) for NPCs, navigation and vehicles together, and the main thread spends ≤ 3 ms per frame on NPC and vehicle drawing preparation.
+**Requirement.** In each V-NPC-070 scenario the simulation worker spends ≤ 9 ms per 16.7 ms Tick on average (p99 ≤ 14 ms) for NPCs, navigation and vehicles together, and the main thread spends ≤ 3 ms per frame on NPC and vehicle drawing preparation.
 **Acceptance.**
-- [perf] the F3 timings are logged over the 5-minute scenario on the M1 baseline and meet the averages and p99
+- [perf] the F3 timings are logged over both 5-minute scenarios on the M1 baseline and meet the averages and p99
 **Priority** P0 · **Depends on** V-NPC-006, V-NPC-070
 
 #### V-NPC-072 · Memory budget
-**Requirement.** NPC models, animations, impostor atlases and simulation state use ≤ 350 MB of GPU memory and ≤ 200 MB of JavaScript heap together in the V-NPC-070 scenario, and memory does not grow by more than 5 % over 60 minutes.
+**Requirement.** NPC models, animations, impostor atlases and simulation state use ≤ 350 MB of GPU memory and ≤ 200 MB of JavaScript heap together in either V-NPC-070 scenario, and memory does not grow by more than 5 % over 60 minutes.
 **Acceptance.**
-- [perf] a 60-minute run on the M1 baseline records GPU and heap use at start, 30 and 60 minutes
+- [perf] a 60-minute run of each scenario on the M1 baseline records GPU and heap use at start, 30 and 60 minutes
 **Priority** P1 · **Depends on** V-NPC-070
 
 #### V-NPC-073 · Server budget
-**Requirement.** An online Room with 16 people, its fill of Bots, Full campus life (with only the NPCs near players at full tier) and Medium battle intensity keeps the server Tick at ≤ 4 ms on average and ≤ 10 ms at p99 on the production host.
+**Requirement.** On the DanBot game server, a 16-person Sandbox Room with its fill of Bots and Medium battle intensity, and a 16-person Free Roam Room with Full campus life and traffic (only the NPCs near players at full tier), each keep the server Tick at ≤ 4 ms on average and ≤ 10 ms at p99. Occasional late Ticks on DanBot are accepted up to 1.5 % of Ticks (the DanBot limit in §2 and §12), never more.
 **Acceptance.**
-- [perf] a 30-minute soak with 16 headless clients reports the Tick average and p99 from the server metrics
+- [cpu] a 30-minute soak of each Room type with 16 headless clients against the DanBot server reports the Tick average, p99 and late-Tick share from the server metrics
 **Priority** P1 · **Depends on** V-NPC-026
 
 #### V-NPC-074 · NPCs on the wire
-**Requirement.** Online, each client receives only NPCs within its interest area (humanoids within 150 m or in sight, crowd counts as aggregates, robots and military within 300 m), quantised to ≤ 12 bytes per humanoid per Snapshot; NPC data adds ≤ 24 KB/s per client in the V-NPC-073 scenario.
+**Requirement.** Online, each client receives only NPCs within its interest area (humanoids within 150 m or in sight, crowd counts as aggregates, robots and Ironvale Security within 300 m), quantised to ≤ 12 bytes per humanoid per Snapshot; NPC data adds ≤ 24 KB/s per client in either V-NPC-073 Room.
 **Acceptance.**
 - [cpu] codec tests assert the byte size per NPC kind and round-trip error ≤ 2 cm
-- [perf] the V-NPC-073 soak logs per-client NPC bandwidth ≤ 24 KB/s on average
+- [cpu] the V-NPC-073 soaks log per-client NPC bandwidth ≤ 24 KB/s on average
 **Priority** P1 · **Depends on** V-NPC-073
 
 #### V-NPC-075 · Soak with no failures
-**Requirement.** A 60-minute headless run with 128 Bots, Full campus life and High battle intensity ends with no NaN positions, no NPC outside the nav, no stuck NPC over 10 s, no unhandled error, and the same final state hash on two runs with one seed.
+**Requirement.** A 60-minute headless Sandbox run with 128 Bots and High battle intensity, and a 60-minute headless Free Roam run with Full campus life and peak traffic, each end with no NaN positions, no NPC outside the nav, no stuck NPC over 10 s, no unhandled error, and the same final state hash on two runs with one seed.
 **Acceptance.**
-- [cpu] `pnpm verify:cpu` (or a nightly job) runs the soak and checks every condition above
+- [cpu] `pnpm verify:cpu` (or a nightly job) runs both soaks and checks every condition above
 **Priority** P0 · **Depends on** V-NPC-007, V-NPC-024
 
 ## 10. Vehicles
 
 ### 10.1 What drives and flies on campus
 
-The campus is full of vehicles, and nearly all of them can be taken: hatchbacks and pickups in the garages, white Fleet vans, a CityBus pulling away from the stop in front of Beering, a campus loop shuttle, an excavator idling at a construction site, bikes in every rack, rental scooters by the Union, a military truck left by a beaten squad, and the Piper trainers lined up on the KLAF ramp.
+The campus is full of vehicles, and nearly all of them can be taken: hatchbacks and pickups in the garages, white Fleet vans, a Folktown Transit bus pulling away from the stop in front of Beering, a campus loop shuttle, an excavator idling at a construction site, bikes in every rack, rental scooters by the Union, an Ironvale Security truck left by a beaten squad, and the Piper trainers lined up on the KLAF ramp. In Free Roam every vehicle drives and flies but none carries a weapon or takes damage; armed vehicles and vehicle damage belong to the combat modes and Sandbox.
 
 #### V-VEH-001 · Civilian cars
 **Requirement.** At least 8 civilian body types drive and park on campus: compact sedan, midsize sedan, hatchback, small crossover, full-size SUV, pickup truck, minivan and sports coupe, each in at least 10 paint colours and with no real-brand badges. Models come from downloaded assets where available, with at least 3 levels of detail.
@@ -4425,16 +4525,16 @@ The campus is full of vehicles, and nearly all of them can be taken: hatchbacks 
 - [cpu] a data check asserts each listed type has a model, handling numbers, seats and home locations
 **Priority** P1 · **Depends on** none
 
-#### V-VEH-003 · CityBus
-**Requirement.** CityBus 40-ft Gillig Low Floor hybrid buses (the model in `props-citybus.js`, 12.2 m long) drive their routes through campus with working front and rear doors, kneeling, a destination sign showing the route, interior seats and standing room for 40 passengers.
+#### V-VEH-003 · Folktown Transit buses
+**Requirement.** Folktown Transit buses, 40-ft Gillig Low Floor hybrids (the model in `props-citybus.js`, 12.2 m long, standing in for CityBus), drive their routes through campus with working front and rear doors, kneeling, a destination sign showing the route number and a stand-in route name, interior seats and standing room for 40 passengers. Bus liveries carry only the fictional "Folktown Transit" name and police vehicles only "Folk Police Department", both from `data/names.json`; no real CityBus, GLPTC or Purdue Police mark appears on any vehicle.
 **Acceptance.**
 - [cpu] a data check asserts the bus has driver and 40 passenger slots, door animation and destination sign text per route
-- [gpu] a shot at the Beering Hall stop matches the reference photos in `reference/hifi/props-citybus/`
+- [cpu] a test asserts `data/names.json` holds the "Folktown Transit" and "Folk Police Department" entries and scans the bus and police livery text and textures, failing on any `real` name or mark
+- [gpu] a shot at the Beering Hall stop matches the shape and paint layout of the reference photos in `reference/hifi/props-citybus/` and shows the stand-in name
 **Priority** P1 · **Depends on** none
-> DECISION NEEDED: CityBus and police vehicles carry stand-in liveries (a fictional transit name, "Folk Police Department") per `docs/names.md`; the alternative keeps the real CityBus/GLPTC and PUPD marks drawn in `props-citybus.js` and `props-police.js`.
 
 #### V-VEH-004 · Campus transit shuttles
-**Requirement.** Campus loop shuttles, in their own livery, distinct from CityBus, run fixed campus loops and game-day park-and-ride shuttles to Ross-Ade, with the same door, seating and stop behaviour as CityBus.
+**Requirement.** Campus loop shuttles, in their own livery, distinct from Folktown Transit, run fixed campus loops and game-day park-and-ride shuttles to Ross-Ade, with the same door, seating and stop behaviour as the Folktown Transit buses.
 **Acceptance.**
 - [cpu] a data check asserts the shuttle model, livery and at least 3 loop routes on the road graph
 **Priority** P2 · **Depends on** V-VEH-003
@@ -4451,14 +4551,15 @@ The campus is full of vehicles, and nearly all of them can be taken: hatchbacks 
 - [cpu] tests assert top speeds, that racks hold rideable bikes, and that bikes cannot enter doors under 1.5 m wide
 **Priority** P2 · **Depends on** V-VEH-011
 
-#### V-VEH-007 · Military and Campus Defence vehicles
-**Requirement.** Military squads arrive in troop trucks (8 seats) and light 4×4s with a mounted machine gun that a passenger can fire; both can be taken by players after their crew is gone. Campus Defence drives armoured SUVs that cannot be entered or damaged. All carry fictional markings only.
+#### V-VEH-007 · Ironvale Security and Campus Defence vehicles
+**Requirement.** In Sandbox battles Ironvale Security squads arrive in troop trucks (8 seats) and light 4×4s with a mounted machine gun that a passenger can fire; both can be taken by players after their crew is gone. Campus Defence drives armoured SUVs that cannot be entered or damaged. All carry fictional markings only. Armed vehicles appear only in combat modes and Sandbox, never in Free Roam.
 **Acceptance.**
-- [cpu] tests assert seat counts, the gunner seat's weapon, that military vehicles are enterable when empty, and that Campus Defence vehicles are neither enterable nor damageable
+- [cpu] tests assert seat counts, the gunner seat's weapon, that Ironvale Security vehicles are enterable when empty, and that Campus Defence vehicles are neither enterable nor damageable
+- [cpu] a test asserts no Free Roam session spawns a vehicle with a weapon mount
 **Priority** P1 · **Depends on** none
 
-#### V-VEH-008 · Aircraft at Purdue University Airport (KLAF)
-**Requirement.** Every aircraft parked at KLAF in `airport-aircraft.js` (Piper Archer TX trainers in Folk University livery, Piper Seminole twins, a Cirrus SR20 and the visitors on the FBO and terminal aprons) is flyable, at least 12 aircraft in all.
+#### V-VEH-008 · Aircraft at Folk University Airport (KLAF)
+**Requirement.** Every aircraft parked at KLAF in `airport-aircraft.js` (Piper Archer TX trainers in Folk University livery, Piper Seminole twins, a Cirrus SR20 and the visitors on the FBO and Airport Terminal aprons) is flyable, at least 12 aircraft in all.
 **Acceptance.**
 - [cpu] a data check asserts every parked aircraft instance has a flyable entry with flight-model numbers (V-VEH-039)
 **Priority** P1 · **Depends on** none
@@ -4487,9 +4588,9 @@ The player walks up to a car, presses E and is in the seat. Driving feels arcade
 **Priority** P0 · **Depends on** none
 
 #### V-VEH-012 · Seats and shooting from vehicles
-**Requirement.** Drivers cannot fire; passengers fire their sidearm from car windows, any weapon from bus doors, open truck beds and open vehicles, and the mounted gun from a gunner seat. Occupants keep their health and loadout and can be shot (V-VEH-036).
+**Requirement.** In combat modes and Sandbox, drivers cannot fire; passengers fire their sidearm from car windows, any weapon from bus doors, open truck beds and open vehicles, and the mounted gun from a gunner seat. Occupants keep their health and loadout and can be shot (V-VEH-036). In Free Roam no seat can fire, because no weapon exists there.
 **Acceptance.**
-- [cpu] tests assert which weapons each seat may fire and that a driver's attack button does nothing
+- [cpu] tests assert which weapons each seat may fire in Sandbox, that a driver's attack button does nothing, and that no seat fires in Free Roam
 **Priority** P1 · **Depends on** V-VEH-011
 
 #### V-VEH-013 · Cameras
@@ -4499,25 +4600,25 @@ The player walks up to a car, presses E and is in the seat. Driving feels arcade
 **Priority** P1 · **Depends on** V-VEH-011
 
 #### V-VEH-014 · Handling by vehicle class
-**Requirement.** Vehicles use raycast-wheel physics with per-class numbers: compact car 0–100 km/h in 9 s, top 170 km/h; SUV 10 s, 180 km/h; pickup 9.5 s, 175 km/h; sports coupe 5 s, 250 km/h; CityBus 0–50 km/h in 12 s, top 90 km/h; dump truck top 80 km/h; excavator 10 km/h; golf cart 25 km/h. W/S accelerate and brake or reverse, A/D steer, Space is the handbrake, Shift a short boost on cars only in sandbox.
+**Requirement.** Vehicles use raycast-wheel physics with per-class numbers: compact car 0–100 km/h in 9 s, top 170 km/h; SUV 10 s, 180 km/h; pickup 9.5 s, 175 km/h; sports coupe 5 s, 250 km/h; Folktown Transit bus 0–50 km/h in 12 s, top 90 km/h; dump truck top 80 km/h; excavator 10 km/h; golf cart 25 km/h. W/S accelerate and brake or reverse, A/D steer, Space is the handbrake, Shift a short boost on cars only in Free Roam and Sandbox.
 **Acceptance.**
 - [cpu] a headless test measures each class's acceleration and top speed on flat asphalt within ±10 % of the numbers
 - [human] owners rate handling of a car, the bus and a scooter as "fun and controllable" on keyboard
 **Priority** P0 · **Depends on** none
 
 #### V-VEH-015 · Surfaces and weather
-**Requirement.** Tyre grip depends on surface and weather: dry asphalt 1.0, concrete 0.95, brick pavers 0.9, wet asphalt 0.75, dirt 0.65, grass 0.6, snow 0.4, ice 0.2. Vehicles drive on terrain, curbs (15 cm, felt as a bump), lawns and plazas, and are slowed and slide on slopes over 25°.
+**Requirement.** Tyre grip depends on surface and weather: dry asphalt 1.0, concrete 0.95, brick pavers 0.9, wet asphalt 0.75, dirt 0.65, grass 0.6, snow 0.4, ice 0.2. Weather follows live West Lafayette weather from Open-Meteo with a per-match override, and competitive playlists can pin clear weather (see §6), so rain and snow change grip whenever they fall. Vehicles drive on terrain, curbs (15 cm, felt as a bump), lawns and plazas, and are slowed and slide on slopes over 25°.
 **Acceptance.**
 - [cpu] tests measure braking distance from 50 km/h on each surface and assert it scales inversely with grip within ±10 %
+- [cpu] a test sets the live-weather feed to rain and then snow and asserts asphalt grip becomes 0.75 and 0.4, and that a pinned-clear playlist keeps 1.0
 **Priority** P1 · **Depends on** V-VEH-014
-> DECISION NEEDED (Q3): rain and snow follow live West Lafayette weather and change grip; the alternative is a fixed seasonal sky with dry roads only.
 
 #### V-VEH-016 · Hitting the world
-**Requirement.** Buildings, walls, trees over 20 cm thick, bollards and parked heavy vehicles stop a vehicle and damage it by impact speed; light props (cones, bins, signs, benches, bike racks, fences) are knocked over or broken; destructible walls and small structures break under heavy vehicles above 40 km/h (see §5 destruction).
+**Requirement.** Buildings, walls, trees over 20 cm thick, bollards and parked heavy vehicles stop a vehicle; light props (cones, bins, signs, benches, bike racks, fences) are knocked over. In combat modes and Sandbox the vehicle takes damage by impact speed, light props break, and destructible walls, windows, doors and small structures break under heavy vehicles above 40 km/h, server-authoritative and reset each match, while landmarks only scar (see §5 destruction). In Free Roam vehicles take no damage, no structure breaks, and knocked-over light props reset after 60 s.
 **Acceptance.**
-- [cpu] tests drive into a wall, a tree, a cone and a fence at 20 and 60 km/h and assert stop, damage, knock-over and break outcomes
+- [cpu] Sandbox tests drive into a wall, a tree, a cone and a fence at 20 and 60 km/h and assert stop, damage, knock-over and break outcomes
+- [cpu] the same drives in Free Roam assert no vehicle damage, no structure break and props reset after 60 s
 **Priority** P1 · **Depends on** V-VEH-014
-> DECISION NEEDED (Q1): heavy vehicles break walls, fences and small structures, server-authoritative and reset each match; the alternative is that every structure is solid.
 
 #### V-VEH-017 · Garages, bridges and terrain
 **Requirement.** Vehicles drive up and down every parking garage ramp (Grant Street, Harrison Street, Northwestern, University Street, McCutcheon Drive, Wood Street), over the US-231 and river bridges, and across the campus terrain, and park on any level.
@@ -4534,10 +4635,10 @@ The player walks up to a car, presses E and is in the seat. Driving feels arcade
 
 ### 10.3 NPC traffic
 
-Real streets carry real-feeling traffic: State Street backs up at the lights at five o'clock, a bus pulls into the stop in front of Beering and students climb on, a plough works down Northwestern in a snowstorm, sirens come up University Street after a firefight.
+In Free Roam real streets carry real-feeling traffic: State Street backs up at the lights at five o'clock, a Folktown Transit bus pulls into the stop in front of Beering and students climb on, a plough works down Northwestern in a snowstorm, a Folk Police cruiser comes up University Street with its siren on. Combat modes have no NPC traffic: their streets hold parked and abandoned vehicles only.
 
 #### V-VEH-019 · Driving on the real road network
-**Requirement.** NPC traffic drives on a lane graph built from the same OpenStreetMap roads drawn by `roads.js`: lane counts, one-ways (such as Oval Drive southbound), turn lanes, speed limits (25 mph on campus streets, 30–40 mph on State Street, Northwestern Avenue and River Road, 55 mph on US-231), parking aisles and garage ramps. Vehicles keep to their lane on the right.
+**Requirement.** NPC traffic drives on a lane graph built from the same OpenStreetMap roads drawn by `roads.js`: lane counts, one-ways (such as Oval Drive southbound), turn lanes, speed limits (25 mph on campus streets, 30–40 mph on State Street, Northwestern Avenue and River Road, 55 mph on US-231), parking aisles and garage ramps. Vehicles keep to their lane on the right. NPC traffic runs only in Free Roam.
 **Acceptance.**
 - [cpu] a test builds the lane graph and asserts every drawn road segment is in it with matching lanes and one-way direction
 - [cpu] a headless traffic run asserts zero wrong-way driving and lane-keeping within 0.5 m of lane centre on straights
@@ -4551,9 +4652,9 @@ Real streets carry real-feeling traffic: State Street backs up at the lights at 
 **Priority** P1 · **Depends on** V-VEH-019
 
 #### V-VEH-021 · Traffic by time of day
-**Requirement.** Traffic density follows the clock and calendar: at least 60 moving vehicles within 400 m of the player on State Street at 08:00 and 17:00 on weekdays, about 10 at 03:00, game-day traffic jams around Ross-Ade, and lighter traffic on breaks.
+**Requirement.** In Free Roam traffic density follows the clock and calendar: at least 60 moving vehicles within 400 m of the player on State Street at 08:00 and 17:00 on weekdays, about 10 at 03:00, game-day traffic jams around Ross-Ade, and lighter traffic on breaks.
 **Acceptance.**
-- [cpu] a headless 24-hour run samples traffic counts on State Street and asserts the stated counts within ±20 %
+- [cpu] a headless 24-hour Free Roam run samples traffic counts on State Street and asserts the stated counts within ±20 %
 **Priority** P1 · **Depends on** V-VEH-019
 
 #### V-VEH-022 · Pedestrians first
@@ -4563,19 +4664,19 @@ Real streets carry real-feeling traffic: State Street backs up at the lights at 
 **Priority** P1 · **Depends on** V-VEH-020
 
 #### V-VEH-023 · Parking and parked cars
-**Requirement.** NPC cars park in and leave real lots and garages through the day, and every parked car on the map (such as those at Hilltop and in the garages) is a real vehicle that can be entered, driven and damaged rather than a prop. Lots fill and empty with the population curve.
+**Requirement.** In Free Roam NPC cars park in and leave real lots and garages through the day, and lots fill and empty with the population curve; in combat modes the parked set is fixed for the match from its seed. Every parked car on the map (such as those at Hilltop and in the garages) is a real vehicle rather than a prop: it can be entered and driven in every mode, and damaged in combat modes and Sandbox.
 **Acceptance.**
-- [cpu] a data check asserts parked car props are replaced by vehicle instances; a headless day asserts lot occupancy follows the population curve
+- [cpu] a data check asserts parked car props are replaced by vehicle instances; a headless Free Roam day asserts lot occupancy follows the population curve; a Sandbox test asserts the same seed gives the same parked set
 **Priority** P1 · **Depends on** V-VEH-019
 
 #### V-VEH-024 · Drivers react
-**Requirement.** NPC drivers honk at a blocking player after 2 s and steer around if there is room; on gunfire within 40 m they either speed away or stop and flee on foot; after a collision the driver stops, gets out and looks at the damage, then drives on if the car works.
+**Requirement.** NPC drivers exist only in Free Roam, so they never meet gunfire. They honk at a blocking player after 2 s and steer around if there is room; after a collision the driver stops, gets out and looks at the car, then gets back in and drives on.
 **Acceptance.**
-- [cpu] scenario tests assert each reaction and its trigger distance
+- [cpu] scenario tests assert the honk after 2 s, the steer-around, and the stop, inspect and drive-on sequence after a collision
 **Priority** P1 · **Depends on** V-VEH-019, V-NPC-038
 
-#### V-VEH-025 · CityBus routes and stops
-**Requirement.** CityBus buses run their real routes through campus from CityBus's public GTFS feed, stop at real stops with shelters and signs (including N University Street at Beering Hall and McCutcheon Drive at McCutcheon Hall), dwell 20–40 s while students board and alight, and keep the timetable within 5 minutes.
+#### V-VEH-025 · Folktown Transit routes and stops
+**Requirement.** Folktown Transit buses run the real CityBus routes through campus, imported from CityBus's public GTFS feed with route numbers kept and stand-in route names shown, stop at real stops with shelters and signs (including N University Street at Beering Hall and McCutcheon Drive at McCutcheon Hall), dwell 20–40 s while students board and alight, and keep the timetable within 5 minutes.
 **Acceptance.**
 - [cpu] a test imports the GTFS data and asserts every in-map route and stop is on the lane graph; a headless day asserts timetable adherence within 5 minutes and boarding at stops
 **Priority** P1 · **Depends on** V-VEH-003, V-VEH-019
@@ -4586,14 +4687,14 @@ Real streets carry real-feeling traffic: State Street backs up at the lights at 
 - [cpu] a headless weekday asserts headways per loop within ±3 minutes
 **Priority** P2 · **Depends on** V-VEH-004, V-VEH-019
 
-#### V-VEH-027 · Emergency response
-**Requirement.** Sustained gunfire (more than 20 shots in 30 s in one area), an explosion or a vehicle fire calls Folk Police, fire engines or an ambulance from their stations with sirens; traffic pulls over to let them pass. Emergency crews stay back from active firefights and never fight.
+#### V-VEH-027 · Emergency vehicles on call
+**Requirement.** In Free Roam, Folk Police cruisers, fire engines and ambulances leave their stations on calls with sirens and light bars: at least one call every 30 game-minutes in daytime, and a call to the scene whenever two vehicles collide above 50 km/h. Traffic pulls over to let them pass. Emergency crews never carry or use weapons.
 **Acceptance.**
-- [cpu] scenario tests trigger each incident and assert the right responder departs within 30 s and that NPC traffic pulls to the kerb in its path
+- [cpu] scenario tests trigger a collision and a scheduled call and assert the right responder departs within 30 s and that NPC traffic pulls to the kerb in its path
 **Priority** P2 · **Depends on** V-VEH-002, V-VEH-019
 
 #### V-VEH-028 · Work vehicles at work
-**Requirement.** Construction vehicles run work cycles at their sites (excavators dig and load, dump trucks shuttle between the site and the road network, the crane lifts), garbage trucks and Fleet vans make rounds, and snow ploughs run their routes whenever snow covers the roads.
+**Requirement.** In Free Roam construction vehicles run work cycles at their sites (excavators dig and load, dump trucks shuttle between the site and the road network, the crane lifts), garbage trucks and Fleet vans make rounds, and snow ploughs run their routes whenever snow covers the roads.
 **Acceptance.**
 - [cpu] a headless day asserts at least one full work cycle per site and per round, and plough departures within 15 minutes of snow cover
 **Priority** P2 · **Depends on** V-VEH-005, V-VEH-019
@@ -4612,12 +4713,12 @@ Real streets carry real-feeling traffic: State Street backs up at the lights at 
 
 ### 10.4 Stealing, run-over and damage
 
-Anything on wheels can be taken. A driver pulled from a car at a light stumbles away; a car alarm wails when a parked car is broken into. A car at speed is a weapon against players, Bots and soldiers, and enough bullets turn it into a burning wreck.
+Anything on wheels can be taken. In Free Roam a driver asked out of a car at a light steps out and walks away, and nothing on the road can be hurt: cars push people aside and take no damage. In combat modes and Sandbox a car alarm wails when a parked car is broken into, a car at speed is a weapon against players, Bots and Ironvale Security, and enough bullets turn it into a burning wreck.
 
 #### V-VEH-031 · Stealing vehicles
-**Requirement.** Pressing E at an occupied NPC car's driver door pulls the driver out (1.2 s), who flees on foot unharmed; a stopped bus's driver steps off. Entering a parked locked car takes 1.5 s and sets off its alarm for 20 s, which nearby military and Bots hear at 60 m.
+**Requirement.** In Free Roam, pressing E at an occupied NPC car's driver door makes the driver step out (1.2 s) and walk away unharmed; a stopped bus's driver steps off. In every mode, entering a parked locked car takes 1.5 s and sets off its alarm for 20 s; in combat modes and Sandbox nearby Ironvale Security and Bots hear the alarm at 60 m.
 **Acceptance.**
-- [cpu] tests assert carjack timing, the driver fleeing with no damage, the break-in time and the alarm's hearing radius
+- [cpu] tests assert the Free Roam take-over timing, the driver walking away with no damage, the break-in time, and the alarm's 60 m hearing radius in Sandbox
 **Priority** P1 · **Depends on** V-VEH-011, V-NPC-039
 
 #### V-VEH-032 · Vehicles that cannot be taken
@@ -4627,19 +4728,20 @@ Anything on wheels can be taken. A driver pulled from a car at a light stumbles 
 **Priority** P1 · **Depends on** V-VEH-031
 
 #### V-VEH-033 · Run-over damage
-**Requirement.** A moving vehicle damages a player, Bot, military NPC, target, bodyguard or robot it hits by relative speed and mass: below 10 km/h it only pushes; for a car, damage rises linearly from 10 at 10 km/h to 100 (lethal) at 50 km/h; a bus or truck is lethal from 25 km/h; bikes and scooters deal at most 20. Victims are knocked back as ragdolls and the kill is credited to the driver with a vehicle icon in the kill feed. Mode rules for friendly fire and spawn protection apply.
+**Requirement.** In combat modes and Sandbox a moving vehicle damages a player, Bot, Ironvale Security operator, target, bodyguard or robot it hits by relative speed and mass: below 10 km/h it only pushes; for a car, damage rises linearly from 10 at 10 km/h to 100 (lethal) at 50 km/h; a bus or truck is lethal from 25 km/h; bikes and scooters deal at most 20. Victims are knocked back as ragdolls and the kill is credited to the driver with a vehicle icon in the kill feed. Mode rules for friendly fire and spawn protection apply. In Free Roam a vehicle only pushes people aside.
 **Acceptance.**
-- [cpu] a table-driven test hits a standing player with each class at 5, 10, 25, 50 km/h and asserts damage within ±2 of the formula and kill credit to the driver
+- [cpu] a table-driven Sandbox test hits a standing player with each class at 5, 10, 25, 50 km/h and asserts damage within ±2 of the formula and kill credit to the driver
+- [cpu] the same impacts in Free Roam deal zero damage
 **Priority** P0 · **Depends on** V-VEH-014
 
 #### V-VEH-034 · Civilians, quest givers and Campus Defence on the road
-**Requirement.** Civilians and wildlife dive out of a vehicle's path when it is within 1.5 s of them, and on contact are pushed aside unharmed; quest givers and Campus Defence stop a vehicle like a bollard of human size with no damage to either.
+**Requirement.** Civilians (in Free Roam) and wildlife (in every mode) dive out of a vehicle's path when it is within 1.5 s of them, and on contact are pushed aside unharmed; quest givers and Campus Defence stop a vehicle like a bollard of human size with no damage to either.
 **Acceptance.**
 - [cpu] scenario tests drive at students, a quest giver and a Campus Defence member at 40 km/h and assert dives, zero damage and the vehicle stopping
 **Priority** P1 · **Depends on** V-VEH-033, V-NPC-039
 
 #### V-VEH-035 · Vehicle damage model
-**Requirement.** Every vehicle has health by class (scooter 60, car 600, SUV 800, bus 1,500, troop truck 1,200, aircraft 400), taken from bullets, collisions and explosions. Visual stages: dents and broken glass from 75 %, smoke from 50 %, fire below 20 % that burns down to an explosion after 6 s (100 damage at the centre, falling to 0 at 7 m). Tyres can be shot flat (pulling to that side) and windows shattered; a destroyed engine stops the vehicle.
+**Requirement.** In combat modes and Sandbox every vehicle has health by class (scooter 60, car 600, SUV 800, bus 1,500, troop truck 1,200, aircraft 400), taken from bullets, collisions and explosions. Visual stages: dents and broken glass from 75 %, smoke from 50 %, fire below 20 % that burns down to an explosion after 6 s (100 damage at the centre, falling to 0 at 7 m). Tyres can be shot flat (pulling to that side) and windows shattered; a destroyed engine stops the vehicle. In Free Roam vehicles have no health and take no damage (V-VEH-056).
 **Acceptance.**
 - [cpu] tests assert health per class, each damage stage threshold, fire-to-explosion timing, explosion falloff, flat-tyre pull and engine kill
 - [gpu] shots of a car at each damage stage pass a visual rubric
@@ -4652,9 +4754,9 @@ Anything on wheels can be taken. A driver pulled from a car at a light stumbles 
 **Priority** P1 · **Depends on** V-VEH-035
 
 #### V-VEH-037 · Wrecks and respawns
-**Requirement.** Burnt-out wrecks stay for 60 s, then fade out of sight; in match modes, map-placed vehicles respawn at their places 120 s after being destroyed or abandoned more than 200 m away. Sandbox players can spawn any ground vehicle from a menu.
+**Requirement.** Burnt-out wrecks stay for 60 s, then fade out of sight; in combat modes, map-placed vehicles respawn at their places 120 s after being destroyed or abandoned more than 200 m away. Sandbox players can spawn any ground vehicle from a menu.
 **Acceptance.**
-- [cpu] tests assert wreck lifetime, respawn timing and the sandbox spawn menu listing every ground vehicle
+- [cpu] tests assert wreck lifetime, respawn timing and the Sandbox spawn menu listing every ground vehicle
 **Priority** P1 · **Depends on** V-VEH-035
 
 #### V-VEH-038 · Repairing with the hammer
@@ -4662,6 +4764,12 @@ Anything on wheels can be taken. A driver pulled from a car at a light stumbles 
 **Acceptance.**
 - [cpu] tests assert repair per hit, the 75 % cap, fire put out and that wrecks are not repairable
 **Priority** P2 · **Depends on** V-VEH-035
+
+#### V-VEH-056 · Free Roam vehicles: unarmed and unharmed
+**Requirement.** In Free Roam every vehicle can be entered, driven and flown, but no vehicle carries or fires a weapon, no seat can fire, and no vehicle, occupant or bystander takes damage from collisions, crashes or falls; Ironvale Security vehicles, Campus Defence vehicles and weapon mounts never spawn there. Armed vehicles, run-over damage, vehicle health, fire and explosions exist only in the combat modes and Sandbox.
+**Acceptance.**
+- [cpu] a Free Roam test drives every ground vehicle class into a wall, a parked car and a player at 60 km/h and flies an aircraft into terrain, and asserts zero health change for vehicles, occupants and people and no weapon mount in the session
+**Priority** P1 · **Depends on** V-VEH-011, V-VEH-035
 
 ### 10.5 Flying from KLAF
 
@@ -4693,15 +4801,16 @@ At the airport south-west of campus the Folk University trainers sit on the ramp
 **Priority** P1 · **Depends on** V-VEH-039
 
 #### V-VEH-043 · Crashes and shoot-downs
-**Requirement.** An aircraft that hits terrain, a building or a tree above 3 m/s sink rate or 30 kt crashes and explodes (V-VEH-035 explosion), killing occupants who have not bailed out. Aircraft take bullet damage like vehicles; a hit engine trails smoke and loses power.
+**Requirement.** In combat modes and Sandbox an aircraft that hits terrain, a building or a tree above 3 m/s sink rate or 30 kt crashes and explodes (V-VEH-035 explosion), killing occupants who have not bailed out; aircraft take bullet damage like vehicles, and a hit engine trails smoke and loses power. In Free Roam the same crash plays its crash effect without damage: occupants are set down unharmed beside the crash site and the aircraft respawns at KLAF.
 **Acceptance.**
-- [cpu] tests fly into the Bell Tower and into a field, and shoot an engine, and assert crash, explosion, occupant death and power loss
+- [cpu] Sandbox tests fly into the Bell Tower and into a field, and shoot an engine, and assert crash, explosion, occupant death and power loss
+- [cpu] a Free Roam test flies into the Bell Tower and asserts unharmed occupants and the aircraft's respawn at KLAF
 **Priority** P1 · **Depends on** V-VEH-039, V-VEH-035
 
 #### V-VEH-044 · Air traffic at KLAF
-**Requirement.** During daylight 2–4 NPC training aircraft fly circuits and touch-and-goes on runway 10/28 and taxi between the ramp and the runway, and give way to the player's aircraft. They are damageable as vehicles; their pilots follow the civilian damage rule and bail out unharmed when shot down.
+**Requirement.** In Free Roam, during daylight 2–4 NPC training aircraft fly circuits and touch-and-goes on runway 10/28 and taxi between the ramp and the runway, and give way to the player's aircraft. Like every Free Roam vehicle they take no damage, and their pilots are never harmed.
 **Acceptance.**
-- [cpu] a headless daytime hour asserts 2–4 NPC aircraft in the circuit and no NPC aircraft collisions
+- [cpu] a headless Free Roam daytime hour asserts 2–4 NPC aircraft in the circuit and no NPC aircraft collisions
 **Priority** P2 · **Depends on** V-VEH-039
 
 #### V-VEH-045 · Bailing out
@@ -4721,12 +4830,13 @@ At the airport south-west of campus the Folk University trainers sit on the ramp
 Online, the server decides where every vehicle is; the driver's own car responds instantly, and everyone else's moves smoothly.
 
 #### V-VEH-047 · Server-authoritative vehicles on shared rules
-**Requirement.** Vehicle and aircraft physics live in `packages/sim` and step at the 60 Hz Tick, deterministically. The server is authoritative; the driver's client predicts its own vehicle from its Commands, and all other vehicles are interpolated from Snapshots. Single-player runs the same code.
+**Requirement.** Vehicle and aircraft physics live in `packages/sim` and step at the 60 Hz Tick, deterministically. The server is authoritative; the driver's client predicts its own vehicle from its Commands, and all other vehicles are interpolated from Snapshots. Single-player runs the same TypeScript code; any old Saltline single-player vehicle code stays in the repository only as a comparison build until an owner plays both builds and signs off that the feel matches, and is then deleted.
 **Acceptance.**
 - [cpu] a test replays the same Commands in the browser build and on the server and asserts identical vehicle state after 10 minutes
 - [cpu] the forbidden-imports test passes with vehicle code in `sim`
+- [human] an owner drives and flies in the shared-rules build and the Saltline comparison build and signs off that the feel matches
+- [cpu] after that sign-off, a repository check asserts no Saltline single-player vehicle code remains
 **Priority** P0 · **Depends on** V-VEH-014
-> DECISION NEEDED (Q5): single-player vehicles run on the same TypeScript rules as online play; the alternative is a separate single-player vehicle implementation inside Saltline's engine.
 
 #### V-VEH-048 · Entering, leaving and seats online
 **Requirement.** Enter, exit and seat-change requests are Commands judged by the server; when two players try the same seat in the same Tick window, the earlier Command wins and the other gets the next free seat or stays on foot. Seat state reaches every client in the next Snapshot.
@@ -4741,13 +4851,13 @@ Online, the server decides where every vehicle is; the driver's own car responds
 **Priority** P1 · **Depends on** V-VEH-047
 
 #### V-VEH-050 · Vehicles in Snapshots
-**Requirement.** Each vehicle in a Snapshot takes ≤ 24 bytes (quantised position 1 cm, rotation, velocity, damage stage, seats, lights and siren bits). A client receives vehicles within 500 m or in sight, and aircraft within 3 km, at most 64 vehicles per Snapshot; vehicles add ≤ 20 KB/s per client in a full Room with traffic.
+**Requirement.** Each vehicle in a Snapshot takes ≤ 24 bytes (quantised position 1 cm, rotation, velocity, damage stage, seats, lights and siren bits). A client receives vehicles within 500 m or in sight, and aircraft within 3 km, at most 64 vehicles per Snapshot; vehicles add ≤ 20 KB/s per client in a full Free Roam Room with traffic.
 **Acceptance.**
-- [cpu] codec tests assert byte size and round-trip error; a soak with 16 clients and full traffic logs vehicle bandwidth ≤ 20 KB/s per client
+- [cpu] codec tests assert byte size and round-trip error; a soak of a Free Roam Room with 16 clients and full traffic logs vehicle bandwidth ≤ 20 KB/s per client
 **Priority** P1 · **Depends on** V-VEH-047
 
 #### V-VEH-051 · Traffic online
-**Requirement.** Online, NPC traffic, buses and NPC aircraft run on the server, deterministic from the Room seed and the game clock, at full tier only near players; every client sees the same cars in the same places.
+**Requirement.** Online in Free Roam Rooms, NPC traffic, buses and NPC aircraft run on the server, deterministic from the Room seed and the game clock, at full tier only near players; every client sees the same cars in the same places.
 **Acceptance.**
 - [cpu] a server test with two clients 50 m apart asserts identical NPC vehicle positions within 5 cm after interpolation delay
 **Priority** P1 · **Depends on** V-VEH-047, V-VEH-030
@@ -4768,9 +4878,10 @@ Online, the server decides where every vehicle is; the driver's own car responds
 **Priority** P1 · **Depends on** V-VEH-001
 
 #### V-VEH-054 · Simulation cost
-**Requirement.** Sixty vehicles at full physics, with traffic for the rest of the campus in lower tiers, cost ≤ 2 ms per Tick in the single-player worker and on the server.
+**Requirement.** Sixty vehicles at full physics, with traffic for the rest of the campus in lower tiers, cost ≤ 2 ms per Tick in the single-player worker and on the DanBot game server.
 **Acceptance.**
-- [perf] the worker and server timings for vehicles are logged in the V-NPC-070 scenario and stay within 2 ms per Tick on average
+- [cpu] the V-NPC-073 Free Roam soak logs the server's vehicle time ≤ 2 ms per Tick on average
+- [perf] the worker timings for vehicles are logged in the V-NPC-070 Free Roam scenario on the M1 baseline and stay within 2 ms per Tick on average
 **Priority** P1 · **Depends on** V-VEH-030, V-VEH-047
 
 #### V-VEH-055 · Memory and loading
@@ -4822,7 +4933,7 @@ There is no account and no password. A player types a name, and the browser reme
 Every player is a Folk University student with a student ID card: their name, their face, a major, a dorm and a class year, on a gold-and-black card with the F shield. It is how other players see who they are.
 
 #### V-ID-006 · ID card contents
-**Requirement.** The card shows the typed name, a 10-digit student number ("00" followed by 8 digits derived from the token hash), a major from the 40-major list, a residence hall from the 21 fictional hall names, a class year (Class of 2027–2030, or Graduate), the player's photo (their selfie headshot, or a generated cartoon portrait if they have none), the F-shield emblem and a decorative barcode. It uses only Folk University and Folktown names (see `docs/names.md`), never real ones.
+**Requirement.** The card shows the typed name, a 10-digit student number ("00" followed by 8 digits derived from the token hash), a major from the 40-major list, a residence hall from the 21 fictional hall names, a class year (Class of 2027–2030, or Graduate), the player's photo (their selfie headshot, a render of their stylised head if they chose it, or a generated cartoon portrait if they have no selfie), the F-shield emblem and a decorative barcode. It uses only the Folk University and Folktown stand-in names in `data/names.json`, never real ones.
 **Acceptance.**
 - [cpu] The same profile renders the same student number, major, hall and year after every reload.
 - [cpu] A text scan of the card renderer's output finds none of "Purdue", "Boilermaker", "Hoosier" or "West Lafayette".
@@ -4843,7 +4954,7 @@ Every player is a Folk University student with a student ID card: their name, th
 
 ### 11.3 Selfie avatars
 
-A player takes two or three selfies and a minute later sees their own face on their soldier: the same face, rebuilt in 3D in the browser, under a hair style they picked. Their friends recognise them across the quad.
+A player takes two or three selfies and a minute later sees their own face on their soldier: the same face, rebuilt in 3D in the browser, under a hair style they picked, or, if they prefer, a cartoon version of that same face. Their friends recognise them across the quad. The photos never leave their device.
 
 #### V-ID-009 · Selfie capture
 **Requirement.** The avatar screen captures 2–3 photos by webcam or upload: one facing forward and one or two turned about 30° left and right, with a live overlay showing where to put the face and warning when the face is too small, blurred, side-lit or obscured.
@@ -4853,13 +4964,13 @@ A player takes two or three selfies and a minute later sees their own face on th
 **Priority** P1 · **Depends on** none
 
 #### V-ID-010 · Head reconstruction in the browser
-**Requirement.** The browser builds a 3D head from the photos with no paid service: MediaPipe Face Landmarker (478 landmarks) fits a morphable head mesh of at most 3,000 triangles, and the photos are projected and blended into a 512 × 512 WebP face texture with skin tone filled in behind the ears and neck. Reconstruction takes at most 20 s on an M1 Air.
+**Requirement.** The browser builds a 3D head from the 2–3 photos with no paid service: MediaPipe Face Landmarker (478 landmarks) fits a morphable head mesh of at most 3,000 triangles, and the photos are projected and blended into a 512 × 512 WebP face texture with skin tone filled in behind the ears and neck; the body comes from the presets (V-ID-015). From the same fitted face the browser also builds a cartoon/stylised head (simplified shapes, flat-shaded colours from the photo's skin, hair and eye tones, same triangle and texture limits), and the player picks either the realistic head or the stylised head as their avatar and may switch at any time. Reconstruction of both takes at most 20 s on an M1 Air.
 **Acceptance.**
-- [perf] Reconstruction from three 1280 × 720 photos completes in 20 s or less on the M1 Air.
-- [cpu] The output head has at most 3,000 triangles and a 512 × 512 texture, and its landmark reprojection error against the front photo is under 3 % of face width.
-- [human] Five testers each identify a reconstructed colleague from a line-up of six heads at least 4 times out of 5.
+- [perf] Reconstruction of the realistic and stylised heads from three 1280 × 720 photos completes in 20 s or less on the M1 Air.
+- [cpu] Each output head has at most 3,000 triangles and a 512 × 512 texture, and the realistic head's landmark reprojection error against the front photo is under 3 % of face width.
+- [cpu] Choosing the stylised head saves that choice to the profile and other clients load the stylised GLB for that player.
+- [human] Five testers each identify a reconstructed colleague from a line-up of six heads at least 4 times out of 5, for realistic heads and for stylised heads.
 **Priority** P1 · **Depends on** V-ID-009
-> DECISION NEEDED (Q2): a 3D head built in the browser from 2–3 selfies with face landmarks and a projected texture on a head mesh, no paid service, body from presets and skins (default); alternative: the photo cropped flat onto a default head.
 
 #### V-ID-011 · Hair, accessories and colouring
 **Requirement.** The player chooses from at least 12 hair styles and 8 accessories (glasses, caps, beanies, headphones, masks, helmets) placed on the head, with hair and skin colours pre-filled from the photos and adjustable.
@@ -4868,26 +4979,26 @@ A player takes two or three selfies and a minute later sees their own face on th
 **Priority** P2 · **Depends on** V-ID-010
 
 #### V-ID-012 · Heads on avatars
-**Requirement.** The selfie head attaches to the avatar's `head` socket, replacing the default head, in first-person shadows, third person, the ID card photo and the death card. Beyond 50 m the default far head is used. Head choice never changes hit volumes (V-GAME-020).
+**Requirement.** The selfie head (realistic or stylised, as chosen) attaches to the avatar's `head` socket, replacing the default head, in first-person shadows, third person, the ID card photo and the death card. Beyond 50 m the default far head is used. Head choice never changes hit volumes (V-GAME-020).
 **Acceptance.**
 - [gpu] A screenshot of another player at 10 m shows their selfie head; at 60 m the far model.
 - [perf] 16 players with distinct selfie heads in view hold 45 fps on the M1 Air.
 **Priority** P1 · **Depends on** V-ID-010, V-GAME-020
 
 #### V-ID-013 · Photo privacy
-**Requirement.** Raw photos never leave the browser. Only the finished head (a GLB of at most 400 KB) and its headshot render are uploaded, stored by the server against the token hash and served to players in the same room. The player can delete their head at any time.
+**Requirement.** Raw photos never leave the browser. Only the finished heads (the realistic and stylised GLBs, each at most 400 KB) and their headshot renders are uploaded, stored by the server against the token hash and served to players in the same room. The player can delete their head at any time.
 **Acceptance.**
-- [cpu] A network capture during selfie creation shows no request carrying JPEG or PNG camera frames; the only upload is the GLB and headshot.
+- [cpu] A network capture during selfie creation shows no request carrying JPEG or PNG camera frames; the only uploads are the head GLBs and headshots.
 - [cpu] Deleting the head removes it from the server and other clients within 60 s.
 **Priority** P1 · **Depends on** V-ID-010
 
 #### V-ID-014 · Selfie moderation
-**Requirement.** An in-browser image classifier rejects nude or non-face images before upload. Any player can report a head; a head with reports from 3 different players is hidden pending review. A setting "Show other players' selfies" (on by default) replaces every other player's head with the default head when off.
+**Requirement.** An in-browser image classifier rejects nude or non-face images before upload. Any player can report a head; a head with reports from 3 different players is hidden pending review. A setting "Show other players' selfies" (on by default) replaces every other player's head with the default head when off. There is no age gate and no age question anywhere in FolkTown: every player can create a selfie head, and moderation and reporting are the safeguards.
 **Acceptance.**
 - [cpu] Three reports from distinct tokens hide the head for all players within 60 s.
 - [cpu] With the setting off, no remote head GLB is downloaded.
+- [cpu] A UI flow test from first launch to an uploaded selfie head encounters no age or birth-date prompt, and a string scan of the UI finds none.
 **Priority** P1 · **Depends on** V-ID-013
-> DECISION NEEDED: players who do not confirm they are 13 or older cannot upload selfies and use the default head and cartoon portrait (default, the same gate as V-OPS-018); alternatives: raise the age to 18, or no age restriction on selfies.
 
 ### 11.4 Bodies and skins
 
@@ -4924,7 +5035,7 @@ Below the face, a player picks who they are on campus: a student in a hoodie, an
 Playing earns experience in every mode. Levels unlock cosmetics, never power, and a service record shows what a player has done on campus: eliminations, wins, the best Last Stand, the quests finished.
 
 #### V-ID-019 · Experience
-**Requirement.** XP is awarded for: elimination 100, headshot bonus 25, assist 50, medal 25, charge plant 200, defuse 300, round win 150, match win 500, Battle Royale top 10 200, Battle Royale win 1,000, Last Stand 1 XP per 10 score, and quests 250–1,000. Free Roam combat earns none.
+**Requirement.** XP is awarded for: elimination 100, headshot bonus 25, assist 50, medal 25, charge plant 200, defuse 300, round win 150, match win 500, Battle Royale top 10 200, Battle Royale win 1,000, Last Stand 1 XP per 10 score, and quests 250–1,000 in Free Roam and Sandbox. Sandbox combat earns none, and Free Roam has no combat.
 **Acceptance.**
 - [cpu] A test match where a player gets 10 eliminations with 3 headshots and 2 assists and wins awards 1,000 + 75 + 100 + 500 = 1,675 XP plus medals.
 **Priority** P1 · **Depends on** V-ID-003
@@ -4959,11 +5070,10 @@ Leaderboards show who is best on campus this week and of all time. They only cou
 **Priority** P1 · **Depends on** V-ID-021
 
 #### V-ID-024 · Trusted single-player scores
-**Requirement.** Single-player Last Stand and Battle Royale results reach leaderboards only after the server re-simulates the uploaded seed and input log with the shared rules and gets the same result. Mismatched or modified runs count for the local profile only.
+**Requirement.** Single-player Last Stand and Battle Royale results reach leaderboards only after the server re-simulates the uploaded seed and input log with the shared TypeScript rules (V-GAME-001), which single-player and online both run, and gets the same result. Mismatched or modified runs count for the local profile only.
 **Acceptance.**
 - [cpu] An uploaded Last Stand run replays to the same score on the server and is accepted; the same log with one altered kill score is rejected.
-**Priority** P1 · **Depends on** V-ID-023, V-GAME-002
-> DECISION NEEDED (Q5): single-player scores are verified by re-simulating on the server, which needs the same TypeScript rules in both places (default); alternative: single-player keeps its own rules and its scores stay off public leaderboards.
+**Priority** P1 · **Depends on** V-ID-023, V-GAME-002, V-GAME-001
 
 #### V-ID-025 · Nameplates
 **Requirement.** Above each player in view shows their name and level; enemies' nameplates appear only under the crosshair within 50 m with line of sight, teammates' always within 60 m. Bots show their name with a "BOT" tag.
@@ -4983,13 +5093,13 @@ FolkTown online is up to 16 people sharing the whole West Lafayette campus in on
 
 ### 12.1 Joining and rooms
 
-From the title screen a player presses Online, types a name and presses Quick Play. A few seconds later they are on the Mall, fighting next to other students. Friends share a code like `K7M2QX` or paste an invite link, and they land in the same room. Each room holds 16 humans. Bots named after Purdue residence halls take any empty seats, and each bot leaves as a person arrives.
+From the title screen a player presses Online, types a name and presses Quick Play. A few seconds later they are on the Mall, fighting next to other students. Friends share a code like `K7M2QX` or paste an invite link, and they land in the same room. Each room holds 16 humans. Bots named after the stand-in residence halls (Wily, Tarkton, Owens) take any empty seats, and each bot leaves as a person arrives.
 
 #### V-NET-001 · Online entry from the title screen
 **Requirement.** The Online button on the title screen opens the lobby drawer. It has a name field (prefilled from the last session), a Quick Play mode picker, Create room, Join by code and a public room list. The drawer shows server reachability, with its round-trip time, within 2 s of opening. When the server is unreachable, the drawer says so in a sentence and shows a Try again action.
 **Acceptance.**
 - [cpu] A DOM test of `lobby.js` checks that the drawer renders every listed control and restores the stored name from localStorage.
-- [gpu] On the M1 baseline, opening Online against the live server shows a ping value within 2 s. When the server is stopped, the drawer shows the unreachable message within 6 s.
+- [gpu] On a GPU verifier, opening Online against the live server shows a ping value within 2 s. When the server is stopped, the drawer shows the unreachable message within 6 s.
 **Priority** P0 · **Depends on** none
 
 #### V-NET-002 · Quick Play
@@ -5008,7 +5118,7 @@ From the title screen a player presses Online, types a name and presses Quick Pl
 #### V-NET-004 · Creating a room
 **Requirement.** Create room offers:
 - visibility: Public or Private
-- mode, from the online modes (see §8)
+- mode: FFA, TDM, Search & Destroy, Battle Royale, Last Stand, Free Roam or Sandbox (see §8)
 - bot target, 0 to 15
 - arena or free-roam area, plus match length and score limit, within the ranges §8 defines for that mode
 - weather: Live, or a fixed preset (see §6)
@@ -5039,9 +5149,10 @@ The creator becomes the room host and lands in the room in warm-up.
 **Priority** P0 · **Depends on** V-NET-002
 
 #### V-NET-008 · Bot fill
-**Requirement.** Bots fill empty seats until humans plus bots reach the room's bot target (default 8). Bots use the single-player bot brain at the room difficulty (Standard, Hard or Brutal; see §9 NPCs). They take names from Purdue residence halls (for example "Cary", "Wiley", "Owen", "Hillenbrand", "Meredith"). When a human joins a room at its target, the newest bot leaves within 1 tick. In TDM, bots balance whichever team is short.
+**Requirement.** Bots fill empty seats until humans plus bots reach the room's bot target (default 8). Bots use the single-player bot brain at the room difficulty (Standard, Hard or Brutal; see §9 NPCs). They take the stand-in residence-hall names from `data/names.json` (for example "Carry", "Wily", "Owens", "Hill", "Merriweather"), never an official Purdue name. When a human joins a room at its target, the newest bot leaves within 1 tick. In TDM, bots balance whichever team is short.
 **Acceptance.**
 - [cpu] With target 8, a server test checks: 1 human gives 7 bots; 8 humans give 0 bots; 12 humans give 0 bots. When one of the 8 humans leaves, 1 bot is added within 1 s.
+- [cpu] A data test confirms every bot name is a `folk` dorm name in `data/names.json` and none equals a differing `real` name.
 **Priority** P0 · **Depends on** V-NET-007
 
 #### V-NET-009 · Joining mid-match
@@ -5092,12 +5203,12 @@ Players never feel that the server is arguing with them, yet it decides everythi
 **Priority** P0 · **Depends on** V-NET-014
 
 #### V-NET-016 · One rule set
-**Requirement.** Single-player and online play run the same TypeScript rules from `packages/sim/src/saltline`: movement, weapons, damage, hitboxes, match rules, bot brains and spawns. In single-player those rules run inside the browser (in a worker) for up to 128 bots. No second copy of the rules exists anywhere in the codebase.
+**Requirement.** Single-player and online play run one rule set: the TypeScript rules in `packages/sim/src/saltline` (movement, weapons, damage, hitboxes, match rules, bot brains and spawns). In single-player those rules run inside the browser, in a worker, for up to 128 bots. The original Saltline single-player rules stay in the codebase, outside the default build, only until an owner has played both builds and signed off that the TypeScript-rules build feels the same; after that sign-off they are deleted, and no second copy of the rules exists anywhere in the codebase.
 **Acceptance.**
-- [cpu] A build check finds no gameplay-rule module in `packages/saltline` that duplicates `packages/sim` (no minified Saltline rules bundle is shipped).
 - [cpu] A golden trace replays one 2-minute input recording in single-player mode and online mode and produces identical outcomes (kills, positions to 1 mm).
+- [human] An owner plays the original Saltline build and the TypeScript-rules build back to back and signs off that the feel matches.
+- [cpu] After that sign-off, a build check finds no gameplay-rule module in `packages/saltline` that duplicates `packages/sim`, and no minified Saltline rules bundle in the shipped build.
 **Priority** P0 · **Depends on** V-NET-014
-> DECISION NEEDED (Q5): default is that single-player runs on the same TypeScript rules as online. The main alternative is to keep the original single-player Saltline rules and accept small differences between modes.
 
 #### V-NET-017 · Determinism and golden traces
 **Requirement.** Given the same seed, inputs and tuning, the sim produces bit-identical state on every run and on Node and browser alike. Recorded golden traces cover movement, firing, lag compensation, bots, vehicles, destruction and match flow, and must pass before any rules change ships.
@@ -5117,11 +5228,18 @@ Players never feel that the server is arguing with them, yet it decides everythi
 - [cpu] A handshake test with `PROTOCOL_VERSION + 1` is refused with the version close reason, and the client maps it to the reload card.
 **Priority** P0 · **Depends on** V-NET-018
 
-#### V-NET-020 · Server tick budget
-**Requirement.** One full room runs at an average tick time ≤ 1 ms, with a p99 tick ≤ 4 ms and late ticks < 0.1%. A full room means 16 humans, bot fill, up to 64 NPCs, up to 24 active vehicles and active destruction. The budget holds on the production host for every room hosted at the same time (see V-NET-064).
+#### V-NET-069 · Terrain exaggeration comes from the server
+**Requirement.** Campus terrain uses a vertical exaggeration (vex) of 2.0. Online, every client uses the value the server sends in the handshake; because the collision bake includes the terrain, the value is part of the world id (see V-NET-018). The `?vex` URL parameter works only in single-player and debug builds and is ignored online. Changing the value means re-baking the terrain and the collision bake, re-recording the golden traces, rebuilding the terrain pack and redeploying the server, done by the integrator with an owner running the deploy.
 **Acceptance.**
-- [perf] `pnpm net:bench` with a full-room scenario reports avg ≤ 1 ms, p99 ≤ 4 ms.
-- [perf] `/metrics` on the production host during a 1-hour soak with 8 full rooms reports late ticks < 0.1%.
+- [cpu] A handshake test confirms the server sends vex 2.0, and a client loaded with `?vex=1.5` that joins online samples terrain heights and collides at 2.0.
+- [cpu] A data test confirms the terrain heights in the collision bake match the terrain pack at vex 2.0.
+**Priority** P0 · **Depends on** V-NET-018
+
+#### V-NET-020 · Server tick budget
+**Requirement.** A full room is 16 humans, bot fill, up to 64 NPCs, up to 24 active vehicles and active destruction. In the local server bench one full room costs an average tick ≤ 1 ms with a p99 ≤ 4 ms and late ticks < 0.1%. On DanBot, where the live, dev and test servers all run (see V-NET-064), those budgets are targets and occasional late ticks are accepted within hard limits: with one full room the live server averages ≤ 1.7 ms a tick with a p99 ≤ 12 ms, and late or skipped ticks stay ≤ 1.5% over any 15-minute soak, never worse than the December 2026 DanBot baseline of about 1% (0.7–1.4% measured). Late ticks never show to players: the player-facing budgets (prediction error, bandwidth, no unexpected disconnects) hold on DanBot.
+**Acceptance.**
+- [perf] `pnpm net:bench` with a full-room scenario on the M1 baseline reports avg ≤ 1 ms, p99 ≤ 4 ms and late ticks < 0.1%.
+- [perf] A 15-minute `pnpm net:soak` run by hand from the M1 baseline against the live server on DanBot, with a full room and the metrics token, reports avg ≤ 1.7 ms, p99 ≤ 12 ms and late ticks ≤ 1.5%, and passes every player-facing check (p99 prediction error < 0.25 m, ≤ 15 KB/s down per client, no unexpected closes).
 **Priority** P0 · **Depends on** V-NET-015
 
 #### V-NET-021 · Input queue and clock dilation
@@ -5166,7 +5284,7 @@ A player's own movement and shots respond instantly. Other players glide smoothl
 **Priority** P0 · **Depends on** V-NET-025
 
 #### V-NET-027 · Clock synchronisation
-**Requirement.** On join the client sends 5 pings 100 ms apart, then one ping per second, and keeps an estimate of server time accurate to ±5 ms on a stable link. Server time drives countdowns, timers, the Bell Tower clock, CityBus schedules and day/night, so all players see the same time.
+**Requirement.** On join the client sends 5 pings 100 ms apart, then one ping per second, and keeps an estimate of server time accurate to ±5 ms on a stable link. Server time drives countdowns, timers, the Bell Tower clock, campus bus schedules and day/night, so all players see the same time.
 **Acceptance.**
 - [cpu] A netcode test with 50 ± 10 ms one-way jitter converges to a server-time error ≤ 5 ms within 2 s.
 **Priority** P0 · **Depends on** V-NET-015
@@ -5178,7 +5296,7 @@ A player's own movement and shots respond instantly. Other players glide smoothl
 **Priority** P0 · **Depends on** V-NET-023
 
 #### V-NET-029 · Remote player presentation
-**Requirement.** Remote players show their aim pitch, crouch, sprint, jump, weapon held, reload, firing, vehicle seat and selfie head or preset head (see §11). All of it comes from snapshot data. Fifteen visible remote figures cost ≤ 1.5 ms/frame on the M1 baseline.
+**Requirement.** Remote players show their aim pitch, crouch, sprint, jump, weapon held, reload, firing, vehicle seat and head: the selfie head, its cartoon version or a preset head (see §11). All of it comes from snapshot data. Fifteen visible remote figures cost ≤ 1.5 ms/frame on the M1 baseline.
 **Acceptance.**
 - [perf] `pnpm net:perf` with 15 remote figures in view reports ≤ 1.5 ms/frame for remote-figure update and draw on the M1 baseline.
 - [gpu] A screenshot rubric confirms a remote player's crouch, reload and aim pitch are visible from 20 m.
@@ -5237,11 +5355,11 @@ FolkTown plays well on campus Wi-Fi and phone hotspots. A full room with vehicle
 **Priority** P0 · **Depends on** V-NET-018
 
 #### V-NET-036 · Avatar delivery online
-**Requirement.** Each player's selfie-built head (see §11) is shared as a compressed texture plus shape parameters of ≤ 150 KB. Other clients fetch it lazily from the server and cache it by content hash. Until it arrives they show the player's chosen preset head. Raw selfie photos never leave the player's device.
+**Requirement.** Each player picks one of two faces built in the browser from their 2–3 selfies (see §11): the 3D selfie head, or the cartoon (stylised) version generated from the same face. Only the chosen face is synced online, as a compressed texture plus shape parameters of ≤ 150 KB tagged `selfie` or `cartoon`. Other clients fetch it lazily from the server and cache it by content hash; until it arrives they show the player's chosen preset head. Raw selfie photos never leave the player's device. No age question or age gate exists anywhere in the game; moderation and reporting still apply (see V-NET-059 and V-NET-061).
 **Acceptance.**
-- [cpu] `pnpm avatar:check` confirms that every uploaded avatar payload is ≤ 150 KB and contains no image larger than the head texture limit. A protocol audit confirms no endpoint accepts raw photos.
+- [cpu] `pnpm avatar:check` confirms that every uploaded avatar payload is ≤ 150 KB, carries a `selfie` or `cartoon` style tag and contains no image larger than the head texture limit. A protocol audit confirms no endpoint accepts raw photos.
+- [cpu] A protocol and DOM audit finds no age, birth-date or age-confirmation field in the join flow, the avatar flow, settings or any message type.
 **Priority** P1 · **Depends on** V-NET-014
-> DECISION NEEDED (Q2): default is a 3D head built in the browser from 2–3 selfies and shared as a small texture + parameters, with preset bodies. The main alternative is a cropped selfie photo on a preset head.
 
 ### 12.5 Reconnect, restarts and errors
 
@@ -5284,7 +5402,7 @@ Clients are back in their rooms within 90 s. After a crash, the server restores 
 
 ### 12.6 Networked world state
 
-Everything that makes the campus feel alive behaves the same for all 16 players: a CityBus rolling down State Street, the window someone shot out in Armstrong Hall, the snow starting to fall, the Campus Defence patrol rounding the Engineering Fountain.
+Everything that makes the campus feel alive behaves the same for all 16 players: a campus bus rolling down State Street in Free Roam, the window someone shot out in Armstrong Hall in a Sandbox fight, the snow starting to fall, the hostile squad rounding the Engineering Fountain.
 
 #### V-NET-042 · Vehicles online
 **Requirement.** The server simulates vehicles (see §10 vehicles), with up to 24 active per room. Each drives with the shared vehicle rules. The driver predicts their own vehicle the way they predict their own movement. Passengers and onlookers interpolate it. Entering, exiting, seat changes and vehicle damage are server events that apply within RTT + 1 tick.
@@ -5293,24 +5411,23 @@ Everything that makes the campus feel alive behaves the same for all 16 players:
 **Priority** P1 · **Depends on** V-NET-023, V-NET-024
 
 #### V-NET-043 · Destruction online
-**Requirement.** The server decides when a destructible piece breaks (see §5 destruction): walls, windows, doors, props and small structures. Each piece has a fixed id from the collision bake. A break is broadcast as an event and is part of the join-state bitset. Server and client collision change on the same tick. Debris physics is cosmetic and simulated locally on each client. Large landmarks only show damage states. Everything resets at the start of each match.
+**Requirement.** The server decides when a destructible piece breaks (see §5 destruction): walls, windows, doors, props and small structures. Each piece has a fixed id from the collision bake. A break is broadcast as an event and is part of the join-state bitset. Server and client collision change on the same tick. Debris physics is cosmetic and simulated locally on each client. Large landmarks scar and show damage states but never collapse. Everything resets at the start of each match.
 **Acceptance.**
 - [cpu] A sim test breaks 200 pieces, then confirms that every client's collision query results match the server's for 10,000 random rays, and that a new match restores every piece.
 - [perf] Breaking 20 pieces in one tick adds ≤ 2 ms to the server tick and ≤ 3 KB to that snapshot.
 **Priority** P1 · **Depends on** V-NET-018, V-NET-032
-> DECISION NEEDED (Q1): default is server-authoritative chunk destruction of walls, windows, doors, props and small structures, with landmarks taking visible damage but not collapsing, and a reset each match. The main alternative is full collapse of whole buildings.
 
 #### V-NET-044 · Weather and time of day online
-**Requirement.** At the start of each match the server sets the room's weather (see §6 weather). In Live mode it uses current West Lafayette conditions from Open-Meteo, cached for 10 minutes; otherwise it uses the room's preset. The server broadcasts type, intensity, wind and time of day. All clients show the same precipitation and sky within 1 s. Any gameplay effect of weather (visibility, footing) is computed on the server.
+**Requirement.** At the start of each match the server sets the room's weather (see §6 weather). In Live mode it uses current West Lafayette conditions and time of day from Open-Meteo, cached for 10 minutes; otherwise it uses the room's preset. Competitive public playlists can pin clear weather. The server broadcasts type, intensity, wind and time of day. All clients show the same precipitation and sky within 1 s. Any gameplay effect of weather (visibility, footing) is computed on the server.
 **Acceptance.**
 - [cpu] A server test with a mocked Open-Meteo response of "snow, 2 mm/h" sends the same weather state to all clients. A room override of "clear" wins over the live data.
 **Priority** P1 · **Depends on** V-NET-027
-> DECISION NEEDED (Q3): default is that weather follows live West Lafayette conditions (Open-Meteo) with a per-match override. The main alternative is designer-picked weather per match only.
 
 #### V-NET-045 · NPCs online
-**Requirement.** In online rooms, Campus Defence, military units and civilians (see §9 NPCs) are server entities, up to 64 per room. They are filtered by relevance like players, and they are hit-tested with the same lag compensation. NPC behaviour runs from the shared sim, so a patrol route is identical for all players.
+**Requirement.** In online rooms NPCs (see §9 NPCs) are server entities, up to 64 per room. They are filtered by relevance like players and hit-tested with the same lag compensation. Which NPCs exist depends on the mode. Free Roam rooms have civilians (students, staff, vendors), civilian traffic with NPC drivers and unharmable quest givers. Combat modes (FFA, TDM, Search & Destroy, Battle Royale, Last Stand and Sandbox) have no civilians and no civilian traffic, only combat NPCs: bots, the force of the fictional private military company, Campus Defence where §9 places it, and unharmable quest givers. NPC behaviour runs from the shared sim, so a patrol route is identical for all players.
 **Acceptance.**
 - [cpu] A server test with 64 NPCs stays inside the full-room tick budget, and two clients see the same NPC within 0.1 m after interpolation.
+- [cpu] A server test starts a room in each of the seven modes and confirms civilian and civilian-vehicle entities spawn only in Free Roam, and that quest givers take 0 damage.
 **Priority** P1 · **Depends on** V-NET-020, V-NET-033
 
 #### V-NET-046 · Doors, pickups and interactables
@@ -5326,9 +5443,9 @@ Everything that makes the campus feel alive behaves the same for all 16 players:
 **Priority** P1 · **Depends on** V-NET-016, V-NET-025
 
 #### V-NET-048 · Fast travel online
-**Requirement.** Online, fast travel works only in modes that allow it (free-roam and explore modes; see §8). The server validates it, and it has a 5 s cooldown and a 1 s channel that taking damage cancels. In combat modes the T menu shows "Fast travel is unavailable in this mode".
+**Requirement.** Online, fast travel works only in Free Roam and Sandbox (see §8). The server validates it, with a 5 s cooldown and a 1 s channel; in Sandbox, taking damage cancels the channel (Free Roam has no weapons and no damage). In every other mode the T menu shows "Fast travel is unavailable in this mode".
 **Acceptance.**
-- [cpu] A server test confirms a fast-travel request succeeds in a free-roam room, fails during cooldown or when damage interrupts it, and is refused in TDM with the right reason.
+- [cpu] A server test confirms a fast-travel request succeeds in a Free Roam room, fails during cooldown, is cancelled by damage in a Sandbox room, and is refused in TDM with the right reason.
 **Priority** P2 · **Depends on** V-NET-014
 
 ### 12.7 Fairness and anti-cheat
@@ -5393,15 +5510,15 @@ Strangers share rooms, so FolkTown keeps play friendly without accounts. Names a
 - [cpu] A filter test suite of ≥ 200 blocked variants (for example with digits, spaces or Cyrillic look-alikes) and ≥ 200 clean campus words ("Hillenbrand", "Scunthorpe", "Cary") gives 0 misses and 0 false blocks.
 **Priority** P0 · **Depends on** V-NET-013
 
-#### V-NET-057 · Text chat and quick chat
-**Requirement.** Players have team and all chat, limited to 120 characters per message and one message per second, filtered and shown for 8 s. They also have a quick-chat wheel ("Enemy here", "Need help", "On my way", "Thanks", "Nice shot") and map pings. Settings can turn chat off entirely.
+#### V-NET-057 · Text chat, quick chat and pings only
+**Requirement.** Players talk through text chat, quick chat and pings only; FolkTown has no voice chat of any kind. Team and all chat are limited to 120 characters per message and one message per second, filtered and shown for 8 s. The quick-chat wheel offers "Enemy here", "Need help", "On my way", "Thanks" and "Nice shot", and map pings follow V-UI-036. Settings can turn chat off entirely. The game never asks for microphone access.
 **Acceptance.**
 - [cpu] A protocol test confirms over-length, over-rate and filtered messages are rejected or masked, and that team chat never reaches the other team.
+- [cpu] A build audit finds no voice or audio message type in `protocol.ts`, no `RTCPeerConnection`, and no `getUserMedia` call that requests audio.
 **Priority** P1 · **Depends on** V-NET-056
-> DECISION NEEDED: voice chat. The default is no voice chat (text chat, quick chat and pings only). The main alternative is opt-in WebRTC proximity voice with mute and report.
 
 #### V-NET-058 · Mute and block
-**Requirement.** From the scoreboard any player can mute another player's chat and pings, or hide their selfie head so a preset shows instead. The setting persists on that device for 30 days, keyed by the other player's device token.
+**Requirement.** From the scoreboard any player can mute another player's chat and pings, or hide their selfie or cartoon head so a preset shows instead. The setting persists on that device for 30 days, keyed by the other player's device token.
 **Acceptance.**
 - [cpu] A client test mutes a player and confirms their chat is not rendered and their avatar falls back to a preset, and that the mute survives a reconnect.
 **Priority** P1 · **Depends on** V-NET-057
@@ -5419,35 +5536,37 @@ Strangers share rooms, so FolkTown keeps play friendly without accounts. Names a
 **Priority** P1 · **Depends on** V-NET-012, V-NET-059
 
 #### V-NET-061 · Avatar safety
-**Requirement.** The setting "Show other players' faces" offers All, Room friends (people who joined by your invite) and None. A player whose avatar is reported by 3 or more people in a room shows a preset head to everyone in that room. Avatars of named real Purdue figures are not offered as presets (see §11).
+**Requirement.** The setting "Show other players' faces" offers All, Room friends (people who joined by your invite) and None. A player whose avatar is reported by 3 or more people in a room shows a preset head to everyone in that room. Cartoon heads follow the same rules as selfie heads. Avatars of named real Purdue figures are not offered as presets (see §11).
 **Acceptance.**
 - [cpu] A client test confirms each setting value controls which heads load. A server test confirms that 3 avatar reports in one room switch that player to a preset for everyone.
 **Priority** P1 · **Depends on** V-NET-036, V-NET-059
 
 #### V-NET-062 · Privacy without accounts
-**Requirement.** FolkTown needs no account, email or login. The server stores only display names, an anonymous device token, avatar payloads, reports and IPs for rate limiting and bans. Logs older than 30 days are deleted. Selfie photos stay on the device (see V-NET-036). A privacy note on the title screen explains this in ≤ 120 words.
+**Requirement.** FolkTown needs no account, email or login. The server stores only display names, an anonymous device token, avatar payloads, reports and IPs for rate limiting and bans. Logs older than 30 days are deleted. No age or birth date is asked for or stored. Selfie photos stay on the device (see V-NET-036). A privacy note on the title screen explains this in ≤ 120 words.
 **Acceptance.**
 - [cpu] A data audit of the server's persisted files and log schema finds no field outside the listed set, and finds a retention job that deletes entries older than 30 days.
 **Priority** P1 · **Depends on** none
 
 ### 12.9 Capacity, hosting and observability
 
-One game server holds many rooms at once, sits behind the site's own domain on port 443 so school networks do not block it, and reports its health at all times. Hosting operations beyond these game-facing guarantees are in §14.
+One game server on DanBot holds several rooms at once and reports its health at all times. Players reach it through one address: free DuckDNS names until launch, then FolkTown's own domain on port 443, which an owner buys at launch. Hosting operations beyond these game-facing guarantees are in §14.
 
-#### V-NET-063 · Endpoint reachability
-**Requirement.** Clients connect to `wss://play.<domain>` on port 443 with a certificate that renews automatically, so the game works on networks that only allow HTTPS (school Wi-Fi, hotel networks). The site (folktown.vercel.app or its successor) and the game server agree on the endpoint through one configuration value.
+#### V-NET-063 · Endpoint reachability and the launch domain
+**Requirement.** Until launch the site is folktown.vercel.app and clients connect to the live server on DanBot at `wss://folktown.duckdns.org:8624` (the dev server at `wss://folktown-dev.duckdns.org:2089`), through free DuckDNS names with free Let's Encrypt certificates that never come within 14 days of expiry. The site and the game server agree on the endpoint through one configuration value (`VITE_GAME_SERVER_URL`). At launch an owner buys FolkTown's own domain (about $10–35 a year, the only running cost after launch), with DNS on Cloudflare's free tier; the site moves to `<domain>` and the live server to `wss://play.<domain>` on port 443 with certificates that renew automatically, so the game works on networks that allow only HTTPS. DanBot gives the server no port 443 of its own, so port 443 is part of this launch domain item.
 **Acceptance.**
-- [cpu] A config test confirms the client's default endpoint uses port 443 and the `play.` host.
-- [gpu] A browser on a network that allows only ports 80 and 443 joins a room successfully.
+- [cpu] A config test confirms the client's endpoint comes from the single configuration value, uses `wss://`, and accepts both the DuckDNS endpoint and a `wss://play.<domain>` endpoint on port 443.
+- [cpu] A certificate check script against the live and dev endpoints reports at least 14 days to expiry.
+- [human] At launch an owner confirms the domain is bought, `https://<domain>` serves the site, and a browser on a network that allows only ports 80 and 443 joins a room through `wss://play.<domain>`.
 **Priority** P0 · **Depends on** none
 
-#### V-NET-064 · Concurrent rooms and capacity
-**Requirement.** One server process hosts at least 8 full rooms (128 humans plus bots, NPCs and vehicles) inside the tick budget of V-NET-020, using < 400 MB of memory (< 200 MB for 4 full rooms). Two room slots are always kept free for public rooms. The server accepts up to 200 connections. When it is full, new players see "All servers are full — try again in a minute".
+#### V-NET-064 · Hosting on DanBot and room capacity
+**Requirement.** The live server, the dev server and the test servers all run on DanBot Hosting in the owners' existing slots. There is no dedicated host, VPS or other paid hosting, the game costs $0 a month until launch, and agents never sign up for anything paid. One server process hosts at least 8 full rooms (128 humans plus bots, NPCs and vehicles) inside the bench budgets of V-NET-020, using < 400 MB of memory (< 200 MB for 4 full rooms), and the live server on DanBot holds at least 2 full rooms at once inside the DanBot limits of V-NET-020. Two room slots are always kept free for public rooms. The server accepts up to 200 connections. When it is full, new players see "All servers are full — try again in a minute".
 **Acceptance.**
-- [perf] `pnpm net:soak` with 8 full rooms for 1 hour on the production host meets V-NET-020, keeps memory < 400 MB, and grows memory < 5% between minute 10 and minute 60.
+- [perf] `pnpm net:bench` with 8 full rooms for 60 simulated minutes on the M1 baseline meets the bench budgets of V-NET-020, keeps memory < 400 MB, and grows memory < 5% between minute 10 and minute 60.
+- [perf] A 1-hour `pnpm net:soak` run by hand from the M1 baseline against the live server on DanBot with 2 full rooms meets the DanBot limits of V-NET-020 and grows server memory < 5% between minute 10 and minute 60.
+- [cpu] A config test confirms the live, dev and test deploy targets are all DanBot servers and that no other hosting target exists.
 - [cpu] A test confirms that, with 6 private rooms open, private-room creation is refused while public rooms can still be created.
 **Priority** P0 · **Depends on** V-NET-020
-> DECISION NEEDED: game-server host. The default is a dedicated-CPU host (the shared DanBot host misses the tick budget). The main alternative is to stay on DanBot and accept occasional late ticks.
 
 #### V-NET-065 · Health and metrics
 **Requirement.** `/healthz` returns 200 when the server is running. `/metrics`, protected by a token, reports room count, humans, bots, NPCs, tick avg/p99, late-tick %, bytes in/out, memory, connections, close codes by type and anomaly flags.
@@ -5475,15 +5594,15 @@ One game server holds many rooms at once, sits behind the site's own domain on p
 **Priority** P0 · **Depends on** V-NET-029
 
 #### V-NET-068 · Sixteen-person playtest
-**Requirement.** A 16-human room on the production server plays three back-to-back 10-minute matches: one TDM, one FFA, and one mode with vehicles and destruction. In those matches no player desyncs, no player is kicked unexpectedly, and the players themselves call the hit registration fair.
+**Requirement.** A 16-human room on the live server on DanBot plays three back-to-back 10-minute matches: one TDM, one FFA, and one mode with vehicles and destruction. In those matches no player desyncs, no player is kicked unexpectedly, and the players themselves call the hit registration fair.
 **Acceptance.**
 - [human] The owner playtest finishes all three matches. At least 12 of 16 players rate hit registration "fair" or better, and no player reports rubber-banding.
-- [perf] Server `/metrics` for the session shows late ticks < 0.1%.
+- [perf] Server `/metrics` for the session shows late ticks within the DanBot limit of V-NET-020 (≤ 1.5%).
 **Priority** P1 · **Depends on** V-NET-007, V-NET-064
 
 ## 13. UI, audio and accessibility
 
-FolkTown's interface is old gold (`#cfb991`) on obsidian, set in Saira Condensed with JetBrains Mono for numbers, and styled like a Purdue student ID and campus wayfinding signs. It stays out of the way during play and is quick to read under fire. Every menu works with keyboard, mouse and gamepad. The campus sounds like West Lafayette: brick underfoot on Memorial Mall, the Engineering Fountain, buses on State Street and the Bell Tower marking the quarter hours. Each weapon, vehicle and falling wall is placed precisely in 3D space.
+FolkTown's interface is old gold (`#cfb991`) on obsidian, set in Saira Condensed with JetBrains Mono for numbers, and styled like a Folk University student ID and campus wayfinding signs. It stays out of the way during play and is quick to read under fire. Every menu works with keyboard, mouse and gamepad. The campus sounds like West Lafayette: brick underfoot on Memorial Mall, the Engineering Fountain, buses on State Street in Free Roam and the Bell Tower marking the quarter hours. Each weapon, vehicle and falling wall is placed precisely in 3D space.
 
 ### 13.1 Boot and loading
 
@@ -5493,7 +5612,7 @@ The game opens in seconds on the FOLKTOWN wordmark, with a progress bar that mea
 **Requirement.** The boot screen shows the FOLKTOWN wordmark, a progress bar driven by bytes actually loaded across all boot assets, the current stage label ("Opening the gates", "Laying brick", "Warming shaders") and a rotating tip every 6 s. The bar never moves backwards and never sits at 100% for more than 2 s.
 **Acceptance.**
 - [cpu] A DOM test that feeds synthetic progress events confirms the bar never decreases and that the stage labels change in order.
-- [gpu] A boot recording on the M1 baseline shows no frame where the bar shows 100% for more than 2 s before the title appears.
+- [perf] A boot recording on the M1 baseline shows no frame where the bar shows 100% for more than 2 s before the title appears.
 **Priority** P0 · **Depends on** none
 
 #### V-UI-002 · Time to title
@@ -5503,7 +5622,7 @@ The game opens in seconds on the FOLKTOWN wordmark, with a progress bar that mea
 **Priority** P0 · **Depends on** V-UI-001
 
 #### V-UI-003 · Match loading card and prewarm
-**Requirement.** Entering a match or fast-travelling shows a loading card with the destination name from the campus building list, the mode, a real photograph of the area and a progress bar. The card stays up until textures within 150 m of the spawn are resident and all world shaders have compiled. As a result, no frame in the first 30 s of play takes longer than 100 ms.
+**Requirement.** Entering a match or fast-travelling shows a loading card with the destination's stand-in name from `data/names.json`, the mode, a real photograph of the area and a progress bar. The card stays up until textures within 150 m of the spawn are resident and all world shaders have compiled. As a result, no frame in the first 30 s of play takes longer than 100 ms.
 **Acceptance.**
 - [perf] Across 10 spawns at different hotspots on the M1 baseline, the longest frame in the first 30 s after the card lifts is ≤ 100 ms.
 - [gpu] Screenshots taken 1 s after the card lifts show no placeholder or low-resolution textures within 150 m.
@@ -5529,16 +5648,16 @@ The title screen is a slow live flyover of campus (the Bell Tower, Hovde Hall, t
 
 #### V-UI-006 · Single-player setup
 **Requirement.** Play opens single-player setup with:
-- mode, from every single-player mode in §8 (including Mall Brawl, Gold vs Black and Last Stand)
+- mode: FFA ("Mall Brawl"), TDM ("Gold vs Black"), Search & Destroy, Battle Royale, Last Stand, Free Roam or Sandbox (see §8)
 - difficulty: Standard, Hard or Brutal
 - bot count: 0, 4, 8, 16, 31, 64 or 128
 - enemy type, as §8 and §9 define
 - weather: Live, or a preset
 - time of day: Live, or a fixed hour
 
-The last choices are remembered, and Start begins loading immediately.
+Options that do not apply to the chosen mode are hidden (Free Roam has no difficulty, bot count or enemy type, and shows civilian density instead). The last choices are remembered, and Start begins loading immediately.
 **Acceptance.**
-- [cpu] A DOM test confirms each listed option is present and that the chosen values persist in localStorage across reloads.
+- [cpu] A DOM test confirms each listed option is present, the mode list holds all seven modes including Sandbox, and the chosen values persist in localStorage across reloads.
 **Priority** P0 · **Depends on** V-UI-005
 
 #### V-UI-007 · Student ID card
@@ -5548,10 +5667,10 @@ The last choices are remembered, and Start begins loading immediately.
 **Priority** P1 · **Depends on** V-UI-005
 
 #### V-UI-008 · Avatar creation flow
-**Requirement.** From the ID card, "Make my face" asks for camera permission. It then guides the player through 2–3 selfies (front, left three-quarter, right three-quarter) with on-screen framing guides, builds the 3D head in the browser (see §11) and shows a turntable preview with Retake, Use and Choose preset actions. The flow takes ≤ 60 s from permission to preview on the M1 baseline. If camera access is denied, the player goes straight to preset heads with a one-line explanation.
+**Requirement.** From the ID card, "Make my face" asks for camera permission. It then guides the player through 2–3 selfies (front, left three-quarter, right three-quarter) with on-screen framing guides, builds the 3D head and its cartoon version in the browser (see §11) and shows a turntable preview with a Selfie/Cartoon switch and Retake, Use and Choose preset actions. The flow never asks the player's age. The flow takes ≤ 60 s from permission to preview on the M1 baseline. If camera access is denied, the player goes straight to preset heads with a one-line explanation.
 **Acceptance.**
 - [perf] The time from the third capture to the preview is ≤ 15 s on the M1 baseline.
-- [cpu] A DOM test that simulates camera denial shows the presets screen and the explanation.
+- [cpu] A DOM test that simulates camera denial shows the presets screen and the explanation. A DOM test of the full flow finds the Selfie/Cartoon switch and no age prompt.
 **Priority** P1 · **Depends on** V-UI-007
 
 #### V-UI-009 · First-run onboarding
@@ -5604,7 +5723,7 @@ Settings open from the title screen or the pause menu, apply instantly where pos
 **Priority** P2 · **Depends on** V-UI-014
 
 #### V-UI-016 · Audio settings
-**Requirement.** Audio settings have sliders from 0 to 100 for Master, Effects, Music, Ambience, Voice and radio, and Interface, plus Mono audio, Mute when tab is hidden, and a Dynamic range switch (Full or Night). Night compresses loud gunfire and explosions by at least 6 dB. Each slider drives its own audio bus (see V-AUD-002).
+**Requirement.** Audio settings have sliders from 0 to 100 for Master, Effects, Music, Ambience, Voice and radio (NPC speech and radio; there is no voice chat), and Interface, plus Mono audio, Mute when tab is hidden, and a Dynamic range switch (Full or Night). Night compresses loud gunfire and explosions by at least 6 dB. Each slider drives its own audio bus (see V-AUD-002).
 **Acceptance.**
 - [cpu] A unit test sets each slider to 0 and confirms the matching bus gain is 0 while the others are unchanged. Mono sums left and right equally.
 **Priority** P0 · **Depends on** none
@@ -5691,9 +5810,9 @@ All of these sit inside a 5% safe margin and scale with HUD scale.
 **Priority** P1 · **Depends on** V-UI-019
 
 #### V-UI-026 · Location card
-**Requirement.** Entering a named place from the campus building list or a named outdoor area (for example "Memorial Mall", "Slayter Hill", "Purdue Airport") shows a location card for 3 s, in the form "West Lafayette · <place> · <live time>". A place shows its card at most once per 60 s.
+**Requirement.** Entering a named place from the campus building list or a named outdoor area shows a location card for 3 s, in the form "Folktown · <place> · <live time>". Place names are the stand-ins from `data/names.json` (for example "Memorial Mall", "Slater Hill", "Rosswood Stadium"). A place shows its card at most once per 60 s.
 **Acceptance.**
-- [cpu] A unit test walks a scripted path across three named areas, confirms three cards with the correct names, and confirms that re-entering within 60 s shows none.
+- [cpu] A unit test walks a scripted path across three named areas, confirms three cards with the correct stand-in names, and confirms that re-entering within 60 s shows none.
 **Priority** P1 · **Depends on** V-UI-019
 
 #### V-UI-027 · HUD performance
@@ -5749,7 +5868,7 @@ Every duration comes from the active match rules (see §8), never from hard-code
 
 ### 13.6 Minimap, big map and fast travel
 
-The minimap is a small 3D radar of the real campus. M opens a full campus map in 3D, light or dark styles. T opens a searchable list of every hero location to jump to. Everything is labelled with real Purdue building names.
+The minimap is a small 3D radar of the real campus. M opens a full campus map in 3D, light or dark styles. T opens a searchable list of every hero location to jump to. The buildings are modelled exactly, and every label uses the stand-in names from `data/names.json` (Hove Hall, Wilmore Learning Center), never an official Purdue name.
 
 #### V-UI-033 · Minimap
 **Requirement.** The minimap shows a 3D view of the surrounding campus, with zoom levels of 55, 95, 160, 280 and 480 m. It shows the player, teammates, objectives, pings and vehicles, and enemies only when they are revealed by sound or a game rule, for 2 s. It can rotate with the player or stay north-up.
@@ -5758,14 +5877,14 @@ The minimap is a small 3D radar of the real campus. M opens a full campus map in
 **Priority** P0 · **Depends on** V-UI-019
 
 #### V-UI-034 · Big campus map
-**Requirement.** M opens a full-screen map of the whole campus, with 3D, Light and Dark styles that B cycles through. It supports pan and zoom, labels every building from the campus building list, and has a search field that centres on a building. Players can place a waypoint, which then shows on the compass and minimap. The map opens in ≤ 200 ms.
+**Requirement.** M opens a full-screen map of the whole campus, with 3D, Light and Dark styles that B cycles through. It supports pan and zoom, labels every building from the campus building list with its stand-in name from `data/names.json`, and has a search field that centres on a building. Players can place a waypoint, which then shows on the compass and minimap. The map opens in ≤ 200 ms.
 **Acceptance.**
-- [cpu] A data test confirms every building in `docs/campus-building-list.md` has a map label. A DOM test confirms that searching "Hovde" centres on Hovde Hall.
+- [cpu] A data test confirms every building in `docs/campus-building-list.md` has a map label equal to its `folk` name. A DOM test confirms that searching "Hove" centres on Hove Hall (the Hovde Hall building).
 - [perf] Opening the map on the M1 baseline takes ≤ 200 ms.
-**Priority** P1 · **Depends on** V-UI-033
+**Priority** P0 · **Depends on** V-UI-033
 
 #### V-UI-035 · Fast travel menu
-**Requirement.** T opens the fast travel menu, grouped into Aerial, Academic, Libraries, Residence halls, Dining, Athletics & Rec, Airport and Landmarks. It has type-to-search, so "wal" finds the Wilmeth Active Learning Center. Travel shows the loading card (see V-UI-003) and completes in ≤ 3 s on a warm cache. Where a mode forbids fast travel, the menu shows why instead of the list (see §12).
+**Requirement.** T opens the fast travel menu, grouped into Aerial, Academic, Libraries, Residence halls, Dining, Athletics & Rec, Airport and Landmarks. It has type-to-search over the stand-in names, so "wil" finds the Wilmore Learning Center. Travel shows the loading card (see V-UI-003) and completes in ≤ 3 s on a warm cache. Where a mode forbids fast travel, the menu shows why instead of the list (see §12).
 **Acceptance.**
 - [cpu] A DOM test confirms all eight groups, that searching filters to matching entries, and that the online combat-mode message appears in TDM.
 - [perf] Fast travel from the Mall to Ross-Ade Stadium on the M1 baseline completes in ≤ 3 s with a warm cache.
@@ -5776,6 +5895,12 @@ The minimap is a small 3D radar of the real campus. M opens a full campus map in
 **Acceptance.**
 - [cpu] A unit test pings 4 times in 5 s and confirms the 4th is refused, and that a teammate receives the ping marker with the correct position.
 **Priority** P1 · **Depends on** V-UI-033
+
+#### V-UI-045 · Stand-in names in every UI string
+**Requirement.** Every place, building, institution and organisation name a player reads or hears in the interface comes from `data/names.json`: map and minimap labels, location and loading cards, the fast-travel list, bot names, the ID card, subtitles, quest text and announcer lines. The university is "Folk University" and the town "Folktown". No official Purdue name or building code appears in UI or announcer text, while the buildings themselves keep their exact architecture.
+**Acceptance.**
+- [cpu] A string audit of the UI string tables, subtitle and announcer lines and generated labels finds no `real` name from `data/names.json` that differs from its `folk` name, and no "Purdue".
+**Priority** P0 · **Depends on** V-UI-034
 
 ### 13.7 Pause, errors and credits
 
@@ -5811,7 +5936,7 @@ A colour-blind player can tell Old Gold from Black and friend from foe. A deaf o
 **Priority** P0 · **Depends on** V-UI-024, V-UI-029
 
 #### V-UI-041 · Subtitles and sound captions
-**Requirement.** Subtitles for all radio lines and NPC speech (see §9) are on by default, in sizes S, M and L, with a speaker name and a background plate. Optional sound captions show the direction of key sounds: gunfire, footsteps nearby, vehicles approaching, explosions, a structure collapsing and the Bell Tower chime. Example: "◀ Gunfire (close)".
+**Requirement.** Subtitles for all radio lines and NPC speech (see §9) are on by default, in sizes S, M and L, with a speaker name and a background plate. Optional sound captions show the direction of key sounds: gunfire, footsteps nearby, vehicles approaching, explosions, a wall or small structure breaking and the Bell Tower chime. Example: "◀ Gunfire (close)".
 **Acceptance.**
 - [cpu] A unit test plays every radio line and confirms a subtitle with speaker name for each. With captions on, a gunshot 30 m to the left produces a left-pointing "Gunfire" caption.
 **Priority** P0 · **Depends on** none
@@ -5966,14 +6091,14 @@ No surface falls back to concrete.
 
 ### 13.12 Campus and world sound
 
-Between fights, campus is alive:
+In Free Roam, campus is alive:
 - students chatter across Memorial Mall
 - the Engineering Fountain splashes
-- CityBus air brakes hiss on State Street
+- campus bus air brakes hiss on State Street
 - small planes run up at Purdue Airport
 - every quarter hour the Bell Tower chimes across campus
 
-Rain drums on the roofs and snow muffles everything.
+In the combat modes the same campus is empty of civilians: no chatter and no traffic, only wind, birds, fountains, distant aircraft and the bells. Rain drums on the roofs and snow muffles everything.
 
 #### V-AUD-015 · Campus ambience zones
 **Requirement.** Each zone has its own ambience bed, with day and night variants, crossfaded over 3 s at zone edges:
@@ -5986,19 +6111,20 @@ Rain drums on the roofs and snow muffles everything.
 - Purdue Airport: aircraft engines, wind
 - interiors: HVAC hum
 
-Ambience reacts to season, time of day and the population state in §9: chatter fades when civilians flee.
+Layers made by civilians and civilian traffic (chatter, vendor calls, traffic, buses, residence-hall music and doors) play only in Free Roam, where they scale with the civilian density control. In combat modes each zone plays only its unpeopled layers (wind, birds and insects, water, aircraft, HVAC, open-air echo). Ambience also reacts to season and time of day.
 **Acceptance.**
 - [cpu] A data test confirms each listed zone has day and night beds and that every point of the map resolves to exactly one zone.
-- [human] A blindfolded owner can identify the Mall, State Street and the airport by ambience alone.
+- [cpu] A unit test loads the Mall in TDM and in Free Roam and confirms the civilian layers are active only in Free Roam, with gain rising with civilian density.
+- [human] A blindfolded owner can identify the Mall, State Street and the airport by ambience alone in Free Roam.
 **Priority** P1 · **Depends on** V-AUD-001
 
 #### V-AUD-016 · Bell Tower chimes
-**Requirement.** The Purdue Bell Tower plays the Westminster quarter chimes every 15 minutes and strikes the hour count on the hour, following the shared game clock. In online play every player hears it within 100 ms of the others. The chime is recorded from real bells, is audible across the whole campus with distance falloff and occlusion, and is the loudest ambient sound within 200 m of the tower.
+**Requirement.** The Bell Tower plays the Westminster quarter chimes every 15 minutes and strikes the hour count on the hour, following the shared game clock. That is its whole repertoire: no "Hail Purdue" and no other real school song plays on the bells or anywhere else in the game. In online play every player hears it within 100 ms of the others. The chime is recorded from real bells, is audible across the whole campus with distance falloff and occlusion, and is the loudest ambient sound within 200 m of the tower.
 **Acceptance.**
 - [cpu] A unit test advances the game clock to 15:00, 15:15 and 15:45 and confirms the correct chime sequences, with 3 strikes at 15:00.
 - [cpu] A unit test confirms the chime is audible at 1,500 m and is not muted by distance anywhere on the map.
+- [cpu] A data test confirms the bell sequence table holds only the four Westminster quarter phrases and the hour strike.
 **Priority** P1 · **Depends on** V-AUD-004
-> DECISION NEEDED: Bell Tower and menu music repertoire. The default is Westminster quarters plus the hour strike only. The main alternative is to also play "Hail Purdue" (published 1912, in the public domain) on the bells at noon and as the title theme.
 
 #### V-AUD-017 · Weather sound
 **Requirement.** Weather audio (see §6) follows the active weather state:
@@ -6013,16 +6139,16 @@ Rain loudness follows rain intensity, not match state.
 **Priority** P1 · **Depends on** V-AUD-015
 
 #### V-AUD-018 · Vehicle sound
-**Requirement.** Each vehicle class in §10 has a recorded engine with layers that blend by RPM and load, plus gear changes, a horn, tyre noise per surface (asphalt, brick, grass, gravel), skids, collisions graded by impact speed and door sounds. The CityBus adds air brakes and a kneeling hiss. Aircraft at Purdue Airport have prop or jet engines audible to 2 km, with Doppler.
+**Requirement.** Each vehicle class in §10 has a recorded engine with layers that blend by RPM and load, plus gear changes, a horn, tyre noise per surface (asphalt, brick, grass, gravel), skids, collisions graded by impact speed and door sounds. The campus bus adds air brakes and a kneeling hiss. Aircraft at Purdue Airport have prop or jet engines audible to 2 km, with Doppler.
 **Acceptance.**
 - [cpu] A data test confirms every vehicle class has the listed layers, and a unit test confirms that RPM changes the engine blend weights.
-- [human] The owners can tell a car, the CityBus and a plane apart by ear at 100 m.
+- [human] The owners can tell a car, the campus bus and a plane apart by ear at 100 m.
 **Priority** P1 · **Depends on** V-AUD-004
 
 #### V-AUD-019 · NPC voices and radio
-**Requirement.** NPCs (see §9) speak in recorded or text-to-speech barks: Campus Defence patrols, military units and fleeing or cheering civilians. Every voice is an unnamed fictional character. Radio comms play on the Voice and radio bus with a band-limited radio filter. Every line is subtitled (see V-UI-041), and no more than 2 lines play at once.
+**Requirement.** NPCs (see §9) speak in recorded or text-to-speech barks. In Free Roam, civilians greet, chat and call out as vendors, and quest givers brief quests. In combat modes, the fictional private military company's force and Campus Defence bark callouts, and quest givers brief Sandbox quests. Civilians never scream, flee or react to gunfire, because civilians and weapons never share a mode. Every voice is an unnamed fictional character. Radio comms play on the Voice and radio bus with a band-limited radio filter. Every line is subtitled (see V-UI-041), and no more than 2 lines play at once.
 **Acceptance.**
-- [cpu] A data test confirms every voice line has subtitle text and no line names a real person. A unit test triggering 4 lines at once plays ≤ 2.
+- [cpu] A data test confirms every voice line has subtitle text, no line names a real person or a real university, and no civilian line is tagged for a combat mode. A unit test triggering 4 lines at once plays ≤ 2.
 **Priority** P1 · **Depends on** V-AUD-002
 
 ### 13.13 Music and interface sound
@@ -6030,9 +6156,10 @@ Rain loudness follows rain intensity, not match state.
 Music swells as fights heat up and drops away when they end. The title screen has its own theme. Interface sounds are quiet and quick.
 
 #### V-AUD-020 · Adaptive music
-**Requirement.** In-match music adapts using the layers drone, strings, pulse, ticks, drums, brass and lift. The layers stack as combat intensity rises and fall away over 8 s after it ends. Stingers mark match start, the last 30 s, a team lead change and victory or defeat. The title screen has its own theme. Music is free to use, never copyrighted commercial music, and can be set to 0 without affecting other buses.
+**Requirement.** In-match music adapts using the layers drone, strings, pulse, ticks, drums, brass and lift. The layers stack as combat intensity rises and fall away over 8 s after it ends. Stingers mark match start, the last 30 s, a team lead change and victory or defeat. The title screen has its own theme. Music is free to use, never copyrighted commercial music and never a real school song (no "Hail Purdue", no fight song), and can be set to 0 without affecting other buses.
 **Acceptance.**
 - [cpu] A unit test drives intensity from 0 to 1 and confirms layers enter in order, and that all layers except drone fade within 8 s of intensity returning to 0.
+- [cpu] A data test confirms no track in the audio manifest has a real school song as its title or source.
 **Priority** P1 · **Depends on** V-AUD-002
 
 #### V-AUD-021 · Interface sound
@@ -6057,51 +6184,48 @@ Music swells as fights heat up and drops away when they end. The title screen ha
 
 ### 14.1 Address and hosts
 
-Players type one short address, and the game and its servers live behind it. The servers are close enough to West Lafayette that a shot fired in the Union lands on time.
+Players open one short address, and the game and its servers live behind it. Until launch that address is `folktown.vercel.app`, with the game servers on DanBot behind free DuckDNS names. At launch an owner buys a domain and everything moves behind it. The servers are close enough to West Lafayette that a shot fired in the Union lands on time, and running them costs nothing.
 
-#### V-OPS-001 · Own domain on standard ports
-**Requirement.** The game is served from an owned domain over HTTPS on port 443. The site is at the bare domain and the game servers are at subdomains (`play.<domain>` for live and `dev.<domain>` for development), all on port 443. DNS is on Cloudflare. No player-facing address uses DuckDNS, a `vercel.app` name or a non-standard port.
+#### V-OPS-001 · Free addresses now, own domain at launch
+**Requirement.** Until launch, the site is served at `https://folktown.vercel.app` and the game servers on DanBot are reached over `wss://` at free DuckDNS names (live `folktown.duckdns.org`) on the ports DanBot assigns. At launch an owner buys a domain (about $10–35 a year); agents never buy or register it. After launch the site is at the bare domain and the game servers are at `play.<domain>` for live and `dev.<domain>` for development, with DNS on Cloudflare's free plan. The game-server addresses use port 443 where DanBot or a free proxy in front of it allows, and DanBot's assigned port otherwise. Every player-facing address uses HTTPS or WSS.
 **Acceptance.**
-- [cpu] a check of the production client config confirms every WebSocket and asset URL is `https://` or `wss://` on the owned domain with no explicit port.
-- [cpu] a live probe connects to `wss://play.<domain>/` on port 443 and gets a valid `/healthz` reply.
+- [cpu] a check of the production client config confirms every WebSocket and asset URL is `https://` or `wss://` on either the pre-launch addresses or the owned domain.
+- [cpu] a live probe connects to the configured live game-server address and gets a valid `/healthz` reply.
+- [human] at launch an owner buys the domain, points it at the site and at DanBot, and confirms that the game loads at the bare domain and joins a Room on `play.<domain>`.
 **Priority** P0 · **Depends on** none
 
-> DECISION NEEDED: default domain is `folktown.gg` (fallback `playfolktown.com`); the main alternative is to stay on the vercel.app site with the DuckDNS game servers.
-
 #### V-OPS-002 · Fast static delivery
-**Requirement.** Static files reach players at ≥ 3 MB/s from a CDN edge near the Midwest US. Large assets (textures, meshes, collision bake) are served from object storage behind the CDN when the site host cannot hold that rate. Site hosting meets its terms of use for a free non-commercial project.
+**Requirement.** Static files reach players at ≥ 3 MB/s from a CDN edge near the Midwest US. Large assets (textures, meshes, collision bake) are served from free-tier object storage behind the CDN when the site host cannot hold that rate. Site hosting and storage use free plans only (see V-OPS-020) and meet their terms of use for a free non-commercial project.
 **Acceptance.**
 - [perf] five cold downloads of the largest texture pack from West Lafayette on a 100 Mbit/s or faster line average ≥ 3 MB/s.
 - [cpu] a probe of production response headers shows a CDN cache hit on the second request for a hashed asset.
 **Priority** P0 · **Depends on** V-OPS-001
 
-#### V-OPS-003 · Dedicated game host
-**Requirement.** The live game server runs on a host with dedicated (not shared) CPU cores in a US central or east region, sized to meet V-PERF-034 and V-PERF-035. The development and test servers run on separate hosts from live, so that test load never affects live play.
+#### V-OPS-003 · Every game server on DanBot
+**Requirement.** The live, development and test game servers all run on DanBot, in the owners' existing donator slot, at no extra cost. Live, dev and test run as separate DanBot server instances, each with its own process and port, so a crash or deploy of dev or test never restarts live. Tick budgets are judged on DanBot as set in V-PERF-034, where occasional late Ticks are accepted but the late-Tick rate is never worse than 1.5%. No VPS or other paid host is used.
 **Acceptance.**
-- [perf] V-PERF-034 and V-PERF-035 pass on the live host.
-- [cpu] the host inventory in `docs/operations.md` lists live, dev and test hosts as distinct machines, with live marked dedicated-CPU.
+- [perf] V-PERF-034 and V-PERF-035 pass on the live DanBot server.
+- [cpu] the host inventory in `docs/operations.md` lists the live, dev and test game servers as separate DanBot server instances and lists no other game host.
 **Priority** P0 · **Depends on** V-OPS-001
 
-> DECISION NEEDED: default is a dedicated-vCPU VPS in US central/east for live, with DanBot kept for dev and test servers; the main alternative is to stay on DanBot's shared-CPU host for live.
-
 #### V-OPS-004 · Capacity
-**Requirement.** One live host holds 8 Rooms of 16 Seats (128 players at once) and 200 open connections. When every Room is full, a new Quick Play player sees a "servers full, retrying" message and is seated within 60 s of a Seat opening. Adding a second live host is a documented change of at most one config line plus a deploy.
+**Requirement.** The live DanBot server holds 8 Rooms of 16 Seats (128 players at once) and 200 open connections. When every Room is full, a new Quick Play player sees a "servers full, retrying" message and is seated within 60 s of a Seat opening. Adding a second live DanBot server instance is a documented change of at most one config line plus a deploy.
 **Acceptance.**
 - [cpu] `pnpm net:checks` confirms the 8×16 Room limit, the 200-connection limit and the servers-full message and retry.
-- [cpu] `docs/operations.md` has a tested procedure for adding a second live host.
+- [cpu] `docs/operations.md` has a tested procedure for adding a second live DanBot server instance.
 **Priority** P1 · **Depends on** V-OPS-003
 
 #### V-OPS-005 · Low latency from campus
-**Requirement.** Round-trip time from a home connection in West Lafayette to the live server is ≤ 60 ms at the median. The F3 overlay shows the measured RTT.
+**Requirement.** Round-trip time from a home connection in West Lafayette to the live DanBot server is ≤ 60 ms at the median. The F3 overlay shows the measured RTT.
 **Acceptance.**
 - [perf] 100 pings from a West Lafayette home connection to the live server show median RTT ≤ 60 ms.
 **Priority** P1 · **Depends on** V-OPS-003
 
 #### V-OPS-006 · Test servers that look after themselves
-**Requirement.** Ten test servers (t1–t10) can be claimed with `pnpm test-server up`. A claim is released automatically after 2 hours with no connected client. The test-server manifest is signed, and the client refuses to connect to a test server whose entry fails the signature check. No test server shares CPU with the live server.
+**Requirement.** Ten test servers (t1–t10) can be claimed with `pnpm test-server up`. A claim is released automatically after 2 hours with no connected client. The test-server manifest is signed, and the client refuses to connect to a test server whose entry fails the signature check. Every test server is a DanBot server instance separate from the live instance.
 **Acceptance.**
 - [cpu] a unit test confirms an idle claim is released at 2 hours and an unsigned or tampered manifest entry is rejected.
-- [cpu] `pnpm test-server status` lists every server's host, and none is the live host.
+- [cpu] `pnpm test-server status` lists every server's DanBot instance, and none is the live instance.
 **Priority** P2 · **Depends on** V-OPS-003
 
 ### 14.2 Releases
@@ -6181,20 +6305,19 @@ The owners know when the game is down, slow or being abused, often before player
 The game keeps as little about players as it can. Faces stay faces, not photos on a server. Bad behaviour can be reported and stopped.
 
 #### V-OPS-017 · Player data store
-**Requirement.** Player data (device identity, name, avatar head assets, settings, reports and bans) lives in SQLite on the game host with versioned migrations. A nightly backup is copied off the host and kept for 30 days. A documented restore drill rebuilds the store from the latest backup in ≤ 30 minutes.
+**Requirement.** Player data (device identity, name, avatar head assets, settings, reports and bans) lives in SQLite on the live DanBot server's disk with versioned migrations. A nightly backup is copied off DanBot to free storage and kept for 30 days. A documented restore drill rebuilds the store from the latest backup in ≤ 30 minutes.
 **Acceptance.**
 - [cpu] a migration test upgrades an empty database and a fixture from the oldest schema to the latest with no data loss.
-- [cpu] a restore drill on the dev host from the latest backup completes in ≤ 30 minutes and is logged in `docs/operations.md`.
+- [cpu] a restore drill on the dev DanBot server from the latest backup completes in ≤ 30 minutes and is logged in `docs/operations.md`.
 **Priority** P0 · **Depends on** V-OPS-003
 
 #### V-OPS-018 · Selfie privacy
-**Requirement.** Raw selfies never leave the player's browser. Only the finished head asset (mesh and face texture) is uploaded. A player can delete their avatar and all their stored data from the settings screen, and the server removes them within 24 hours, backups included within 30 days. A one-screen privacy notice explains this before the camera opens.
+**Requirement.** Raw selfies never leave the player's browser. Only the finished head asset (mesh and face texture, or its cartoon version) is uploaded. No age question, birth-date field or age gate appears anywhere; reports, moderation and the setting to hide other players' selfie faces apply to every player. A player can delete their avatar and all their stored data from the settings screen, and the server removes them within 24 hours, backups included within 30 days. A one-screen privacy notice explains this before the camera opens.
 **Acceptance.**
 - [cpu] a network-log test of the avatar flow confirms no request carries a raw camera frame or the input photos.
 - [cpu] a test calls delete-my-data and confirms the player's rows and files are gone from the live store.
+- [cpu] a scan of UI strings and the avatar flow finds no age question, birth-date field or age check.
 **Priority** P0 · **Depends on** V-OPS-017
-
-> DECISION NEEDED: default is that face avatars are offered only to players who confirm they are 13 or older, and younger players pick a preset head; the main alternative is no age gate.
 
 #### V-OPS-019 · Reporting and moderation
 **Requirement.** Any player can report another player's name or avatar from the scoreboard in two clicks. The owners have a moderation page where they can see reports, rename a player, remove an avatar and ban a device identity. A banned device cannot join online Rooms. Names pass a profanity filter before they are shown to anyone.
@@ -6205,15 +6328,14 @@ The game keeps as little about players as it can. Faces stay faces, not photos o
 
 ### 14.5 Money, credits and outside services
 
-The game runs on a student budget. It credits the sources it must, and it never breaks because a free service blinks.
+The game runs on $0 a month until launch, and afterwards on the cost of a domain. It credits the sources it must, and it never breaks because a free service blinks.
 
-#### V-OPS-020 · Cost ceiling
-**Requirement.** Hosting, domain, storage and bandwidth together cost no more than $20 per month at 128 concurrent players.
+#### V-OPS-020 · Cost ceiling of $0 a month
+**Requirement.** Until launch, hosting, storage, bandwidth, monitoring and every other outside service cost $0 a month: everything runs on free plans or on the owners' existing DanBot slot. After launch the only cost is the domain, about $10–35 a year, paid by an owner. Agents never sign up for, buy, or enter payment details for any paid service or paid plan.
 **Acceptance.**
-- [cpu] `docs/operations.md` lists every paid service with its monthly cost, and the total is ≤ $20.
-**Priority** P1 · **Depends on** V-OPS-003
-
-> DECISION NEEDED: default monthly ceiling is $20; the main alternative is a higher ceiling to buy more live capacity.
+- [cpu] `docs/operations.md` lists every outside service with its plan and cost; every entry is free or already paid for, except the domain after launch, and the monthly total is $0.
+- [human] the owners confirm that no bill other than the domain arrives in the month before release.
+**Priority** P0 · **Depends on** V-OPS-003
 
 #### V-OPS-021 · Credits and disclaimer
 **Requirement.** A Credits screen in the game shows:
@@ -6227,7 +6349,7 @@ The title screen and the Credits screen state "Not affiliated with or endorsed b
 **Priority** P1 · **Depends on** none
 
 #### V-OPS-022 · Live weather feed
-**Requirement.** The live server fetches West Lafayette weather from Open-Meteo at most every 15 minutes and passes it to clients. Clients never call Open-Meteo directly. If the feed fails, the last known weather stays in use for up to 6 hours, after which the game falls back to clear weather (see §6 weather).
+**Requirement.** The live server fetches West Lafayette weather from Open-Meteo at most every 15 minutes and passes it to clients. Clients never call Open-Meteo directly. A match can override the weather, and competitive playlists can pin clear weather. If the feed fails, the last known weather stays in use for up to 6 hours, after which the game falls back to clear weather (see §6 weather).
 **Acceptance.**
 - [cpu] a server test with a mocked Open-Meteo confirms one fetch per 15 minutes, the cached value on failure and the clear-weather fallback after 6 hours.
 **Priority** P1 · **Depends on** V-OPS-003
@@ -6237,7 +6359,8 @@ The title screen and the Credits screen state "Not affiliated with or endorsed b
 - deploy;
 - roll back;
 - restart without loss;
-- add a live host;
+- add a second live DanBot server instance;
+- buy the domain at launch and move the site and game servers onto it;
 - rotate certificates and secrets;
 - restore backups;
 - moderate players;
@@ -6249,11 +6372,38 @@ An owner who has not done a procedure before can follow it without help.
 - [human] an owner who has never done it performs a rollback rehearsal on the dev server using only the runbook.
 **Priority** P1 · **Depends on** V-OPS-010, V-OPS-017
 
+### 14.6 Verification machines
+
+Checks run on the owners' own laptops and on the Purdue data server, at no cost. Two M5 Pro laptops pick up GPU checks whenever they are charging, Rithvik measures performance on his M1 Air every week, and long-running agents work from two data accounts.
+
+#### V-OPS-024 · Two GPU verifiers
+**Requirement.** Every `[gpu]` check runs on one of two MacBook Pro M5 Pro 24 GB verifier machines, one owned by Atharv and one by Ojas. Each verifier runs checks whenever it is plugged in and awake, kept awake while charging with `agyfleet keepawake on`. GPU checks wait in a queue and run on whichever verifier is available first. Every GPU report names the verifier that produced it.
+**Acceptance.**
+- [cpu] a queue test with both verifiers offline keeps a GPU job waiting, then runs it as soon as either verifier comes online, and the job record names that verifier.
+- [gpu] `docs/gpu-verify-report.md` names one of the two verifier machines, the date and the commit.
+**Priority** P1 · **Depends on** none
+
+#### V-OPS-025 · Weekly perf run by hand on the baseline
+**Requirement.** Every performance budget is defined on Rithvik's MacBook Air M1 16 GB baseline machine. Rithvik runs `pnpm verify:perf` on it by hand at least once every 7 days and commits the report. No other machine's numbers count toward a `[perf]` line.
+**Acceptance.**
+- [cpu] a check over the git history of `docs/perf-report.md` finds no gap longer than 7 days between baseline-machine runs in the 30 days before release.
+- [perf] the latest `docs/perf-report.md` was produced on the baseline machine and records the date, the commit and Rithvik as the person who ran it.
+**Priority** P1 · **Depends on** none
+
+#### V-OPS-026 · Agent sessions on two data accounts
+**Requirement.** Long-running agent sessions run on Purdue's data server under both Rithvik's and Ojas's data accounts, managed with `agyctl`. Either account can carry all the sessions alone when the other is unavailable, and `docs/operations.md` explains how to start, check and stop sessions on each.
+**Acceptance.**
+- [cpu] a docs check confirms `docs/operations.md` has session start, status and stop procedures for both data accounts.
+- [human] an owner starts a session on each account from the runbook and sees both report status.
+**Priority** P2 · **Depends on** V-OPS-023
+
 ## 15. Out of scope, permanently
 
 These are never part of FolkTown, however far the game grows. An agent never builds them, and a request to add one goes to the owners first. The list is:
 - **Named real Purdue figures.** No real president, professor, coach, athlete, staff member, student or alumnus is named or portrayed, and quest givers and NPCs are fictional.
-- **Purdue marks.** No Purdue logos, the Motion P, the seal, the "Boiler Up" trademarked lockups, Purdue Pete or any mascot likeness, and no suggestion of endorsement. Real building names and place names are used as place names.
+- **Purdue marks.** No Purdue logos, the Motion P, the seal, the "Boiler Up" trademarked lockups, Purdue Pete or any mascot likeness, and no suggestion of endorsement.
+- **Real names on signs, real school songs.** Signs, map labels, UI, bot names and liveries show stand-in names from `data/names.json`, never the real ones. No real school song plays; the Bell Tower plays Westminster quarters and the hour strike only.
+- **A real university as the enemy.** Hostile forces are a fictional private military company, never a rival school or a real university.
 - **Faithful interiors for every building.** Only hero buildings get faithful interiors; ordinary buildings get generic interiors (see §4).
 - **Money.** No ads, payments, loot boxes, premium currency, sponsorships or selling of player data.
 - **More than 16 humans in one match.** Bigger single-player battles use bots, up to 128.
@@ -6262,7 +6412,11 @@ These are never part of FolkTown, however far the game grows. An agent never bui
 - **Ripped or paywalled assets.** Nothing taken from commercial games or purchased products, and nothing behind a paywall, login, DRM or anti-scraping measure.
 - **Paid or third-party avatar services.** Selfies are never sent to an outside service.
 - **Data extracted from commercial map viewers.** Google Earth, Apple Maps and similar viewers are reference for looking only; no meshes, textures or tiles are extracted from them.
-- **Harming civilians.** Students, staff and bystanders are never targets (see V-EXP-015).
+- **Civilians in combat modes.** Civilians and civilian traffic exist only in Free Roam, which has no weapons. FFA, TDM, Search & Destroy, Battle Royale, Last Stand and Sandbox never contain them (see V-EXP-015).
+- **Voice chat.** Players talk through text chat, quick chat and pings only.
+- **An age gate.** No age question, birth-date field or age check appears anywhere.
+- **Walkable land east of the Wabash.** The far bank is backdrop only: skyline, bridges and the Tippecanoe County Courthouse.
+- **Paid hosting before launch.** No VPS, paid host or paid plan of any service; until launch everything costs $0 a month, and agents never sign up for anything paid.
 
 #### V-DONE-001 · No real people
 **Requirement.** The shipped game contains no name of a real Purdue person in any text, voice line, file name or asset metadata. The check uses a denylist of the names of current and past Purdue presidents, deans, head coaches and notable alumni, kept in `tools/denylist-names.txt` with at least 200 entries.
@@ -6271,15 +6425,15 @@ These are never part of FolkTown, however far the game grows. An agent never bui
 **Priority** P0 · **Depends on** none
 
 #### V-DONE-002 · No Purdue marks
-**Requirement.** No texture, model, UI image or font in the game reproduces a Purdue trademark: the Motion P, the university seal, Purdue Pete or the official wordmark lockups. Signs on buildings show the building's name in a generic typeface.
+**Requirement.** No texture, model, UI image or font in the game reproduces a Purdue trademark: the Motion P, the university seal, Purdue Pete or the official wordmark lockups. Signs on buildings show the building's stand-in name from `data/names.json` in a generic typeface.
 **Acceptance.**
 - [cpu] a filename and metadata scan of all assets finds no entries matching `motion-p`, `seal`, `pete` or `wordmark`.
 - [human] owners review the sign and banner textures at the nine §1 recognition hotspots and find no Purdue marks.
 **Priority** P0 · **Depends on** none
 
 #### V-DONE-003 · Only allowed outside services
-**Requirement.** During a full session (title screen, single-player, online match, avatar creation, Sandbox), the client contacts only:
-- the owned domain and its subdomains;
+**Requirement.** During a full session (title screen, single-player, online match, avatar creation, Free Roam, Sandbox), the client contacts only:
+- before launch, `folktown.vercel.app` and the DuckDNS game-server names; after launch, the owned domain and its subdomains;
 - the CDN or object storage that serves its assets.
 
 It loads no ad, payment, analytics, social-tracking or avatar-service SDK.
@@ -6293,9 +6447,17 @@ It loads no ad, payment, analytics, social-tracking or avatar-service SDK.
 - [cpu] headless runs emulating an iPhone and an Android tablet show the message and no game canvas.
 **Priority** P1 · **Depends on** none
 
+#### V-DONE-018 · Excluded features stay out
+**Requirement.** The shipped game contains none of the exclusions in this section that a scan can find: no voice chat or microphone request, no age question, no civilians or civilian traffic in a combat mode, no walkable ground east of the Wabash, no real school song and no real names on signs or liveries. The configuration lists no paid host or paid plan before launch.
+**Acceptance.**
+- [cpu] a scan of the built bundle finds no microphone `getUserMedia` request, no voice transport and no age or birth-date prompt.
+- [cpu] the combat-mode census in V-EXP-015, the Wabash check in V-EXP-005 and the name and song scans in V-EXP-018 all pass.
+- [cpu] the service list in `docs/operations.md` shows no paid host or paid plan before launch.
+**Priority** P0 · **Depends on** V-EXP-005, V-EXP-015, V-EXP-018, V-OPS-020
+
 ## 16. Definition of done
 
-FolkTown is done when it can be proved finished. Every requirement in this document is verified at one commit, the automated suites pass on the baseline machine, nothing is left for the owners to decide, and real people have played it in the ways it was made for. Until every item below holds, the game is not done, however good it looks.
+FolkTown is done when it can be proved finished. Every requirement in this document is verified at one commit, the GPU suite passes on a GPU verifier machine, the perf suite passes on the M1 Air baseline, and real people have played it in the ways it was made for. All three owners must agree that it is done. Until every item below holds, the game is not done, however good it looks.
 
 ### 16.1 The verified scoreboard
 
@@ -6328,18 +6490,18 @@ The scoreboard has exactly one row per V-ID, with none missing and none extra.
 - [cpu] `node tools/vision-check.mjs --lint` exits zero on the release candidate.
 **Priority** P0 · **Depends on** V-DONE-005
 
-#### V-DONE-007 · All suites green on the baseline machine
-**Requirement.** At the release-candidate commit, `pnpm lint`, `pnpm verify:cpu`, `pnpm verify:gpu` and `pnpm verify:perf` all pass. The last three are run on the baseline machine within 7 days before release, and their reports are committed.
+#### V-DONE-007 · All suites green on the right machines
+**Requirement.** At the release-candidate commit, `pnpm lint`, `pnpm verify:cpu`, `pnpm verify:gpu` and `pnpm verify:perf` all pass. `pnpm verify:gpu` runs on one of the two M5 Pro GPU verifier machines and `pnpm verify:perf` is run by hand by Rithvik on the M1 Air baseline machine, both within 7 days before release, and their reports are committed.
 **Acceptance.**
 - [cpu] CI on the release-candidate commit shows `pnpm lint` and `pnpm verify:cpu` green.
-- [gpu] `docs/gpu-verify-report.md` is dated within 7 days of release, names the release-candidate sha and shows all checks passing.
-- [perf] `docs/perf-report.md` is dated within 7 days of release, names the release-candidate sha and shows every V-PERF budget met.
+- [gpu] `docs/gpu-verify-report.md` is dated within 7 days of release, names the release-candidate sha and one of the two verifier machines, and shows all checks passing.
+- [perf] `docs/perf-report.md` is dated within 7 days of release, names the release-candidate sha and the baseline machine, and shows every V-PERF budget met.
 **Priority** P0 · **Depends on** V-DONE-005
 
-#### V-DONE-008 · Nothing left to decide
-**Requirement.** `docs/final-vision.md` has no open decision lines left (blockquotes that start with the open-decision marker described in §0). Each one has been settled by an owner, who edited the requirement above it if the decision differed from the default.
+#### V-DONE-008 · Decisions written in as fact
+**Requirement.** `docs/final-vision.md` contains no open-decision blockquotes. Every owner decision, including those made on 6 Dec 2026 and listed under "Decisions made" in §0, is written into the requirement text as fact. A later owner decision is made by editing the requirement itself.
 **Acceptance.**
-- [cpu] `node tools/swarm/vision-lint.mjs docs/final-vision.md --release` exits 0.
+- [cpu] `node tools/swarm/vision-lint.mjs docs/final-vision.md --release` exits 0 and reports no open-decision blockquotes.
 **Priority** P0 · **Depends on** none
 
 #### V-DONE-009 · No open gaps
@@ -6349,11 +6511,11 @@ The scoreboard has exactly one row per V-ID, with none missing and none extra.
 **Priority** P0 · **Depends on** none
 
 #### V-DONE-010 · Released
-**Requirement.** The release candidate is merged to `main`, tagged as a semver release and live at the owned domain. The live server's `/healthz` reports the same build id and world id as the site. It has run for 7 consecutive days with no crash and no rollback.
+**Requirement.** The release candidate is merged to `main`, tagged as a semver release and live at the domain an owner buys at launch (V-OPS-001). The live server's `/healthz` reports the same build id and world id as the site. It has run for 7 consecutive days with no crash and no rollback.
 **Acceptance.**
 - [cpu] a live probe confirms the site build id, the `/healthz` build id and world id, and the `main` tag all match.
 - [cpu] the uptime monitor and server logs show 7 days since release with no crash restarts and no rollback.
-**Priority** P0 · **Depends on** V-DONE-007
+**Priority** P0 · **Depends on** V-DONE-007, V-OPS-001
 
 ### 16.2 The human play-test checklist
 
@@ -6366,18 +6528,23 @@ Numbers cannot prove that a game is fun or that it feels like home. These play-t
 - [perf] F3 frame logs from every M1 machine meet V-PERF-009 for all four matches.
 **Priority** P0 · **Depends on** V-DONE-010
 
-#### V-DONE-012 · An evening of Sandbox
-**Requirement.** One player spends 4 continuous hours in Sandbox in one tab on the baseline machine with no reload. In that time they:
-- complete at least 10 quests;
+#### V-DONE-012 · A Free Roam evening and a Sandbox session
+**Requirement.** One player spends 4 continuous hours in Free Roam in one tab on the baseline machine with no reload. In that time they:
+- complete at least 6 non-combat quests (courier, landmark hunt and vehicle race among them);
 - fly a plane across campus;
 - drive a car down State Street;
-- break walls and windows;
+- see the 10:50 class-change crowd on Memorial Mall;
 - see rain or snow and a full sunset into night.
 
-They report no crash, soft-lock or point where they were stuck with nothing to do.
+In a separate session of at least 1 hour in Sandbox on the same machine, they:
+- complete at least 4 combat quests;
+- spawn bots, vehicles and props from the spawn menu and use God mode;
+- break walls and windows, then reset the destruction.
+
+They report no crash, soft-lock or point where they were stuck with nothing to do in either session.
 **Acceptance.**
-- [human] the write-up lists the quests completed, the vehicles used, the weather seen and no blocking issues.
-- [perf] the session's F3 log meets V-PERF-009 and V-PERF-027 throughout.
+- [human] the write-up lists the quests completed, the vehicles used, the weather seen and no blocking issues for both sessions.
+- [perf] the F3 logs of both sessions meet V-PERF-009 and V-PERF-027 throughout.
 **Priority** P0 · **Depends on** V-DONE-010
 
 #### V-DONE-013 · A 128-bot battle
@@ -6396,7 +6563,7 @@ They report no crash, soft-lock or point where they were stuck with nothing to d
 #### V-DONE-015 · First-time players get in alone
 **Requirement.** Five people who have never seen FolkTown are given only the link. Each one, unaided:
 - reaches a running online or single-player match within 2 minutes;
-- makes a face avatar from their own selfies within a further 2 minutes;
+- makes a face avatar (3D or cartoon) from their own selfies within a further 2 minutes;
 - finishes the match.
 
 At least 4 of the 5 describe the controls as clear without having asked anyone.
@@ -6411,8 +6578,15 @@ At least 4 of the 5 describe the controls as clear without having asked anyone.
 - [perf] the F3 logs from the 150 ms clients show p99 prediction error < 0.25 m.
 **Priority** P1 · **Depends on** V-DONE-010
 
-#### V-DONE-017 · Owners sign off
-**Requirement.** Rithvik, Ojas and Atharv each play the release candidate for at least 2 hours across single-player, online and Sandbox. Each records "done" against it on the scoreboard. A single "not done" from any owner keeps the game not done until the reason is resolved.
+#### V-DONE-017 · All three owners sign off
+**Requirement.** Rithvik, Ojas and Atharv each play their own sign-off session of at least 2 hours on the release candidate, covering single-player, online, Free Roam and Sandbox. Each records "done" or "not done" against it on the scoreboard. The game is done only when all three record "done"; a single "not done" from any owner keeps it not done until the reason is resolved.
 **Acceptance.**
-- [human] three signed-off scoreboard rows, one per owner, each naming the release-candidate sha and at least 2 hours of play.
+- [human] three signed-off scoreboard rows, one each from Rithvik, Ojas and Atharv, each naming the release-candidate sha, at least 2 hours of play and "done".
 **Priority** P0 · **Depends on** V-DONE-011, V-DONE-012, V-DONE-014
+
+#### V-DONE-019 · One rule set at release
+**Requirement.** At release, single-player runs on the same TypeScript rules as online play, and the old Saltline single-player rules code is gone from the repository. It was deleted only after an owner played both builds and signed off on the scoreboard that the feel matches.
+**Acceptance.**
+- [cpu] a check of the release-candidate tree finds no old Saltline single-player rules module, and single-player imports its rules from `packages/sim/src/saltline`.
+- [human] the scoreboard holds an owner's feel-match sign-off dated before the commit that deleted the old code.
+**Priority** P1 · **Depends on** V-DONE-005

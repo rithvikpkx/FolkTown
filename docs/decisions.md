@@ -12,16 +12,18 @@ Current decisions only. Where a later choice replaced an earlier one, only the l
 | Order | Single-player first: a real campus slice with guns and bots. Multiplayer is added after |
 | First multiplayer mode | Deathmatch: click a link, type a name, play. Free-for-all and teams |
 | Match size | Up to 16 humans online. Single-player with up to 128 bots |
-| Map | The whole campus is mapped. Each match is played in a Zone chosen by a pre-match vote |
+| Map | The whole campus is one map; there is no Zone vote. East of the Wabash is a backdrop only |
 | First Zone | Engineering Mall, built to full fidelity before any other |
-| Combat theme | Realistic guns. The enemies are bots and unnamed military NPCs, who shoot back. An unnamed Campus Defence force fights them and cannot be damaged by the player. No shootable students or civilians |
+| Combat theme | Realistic guns. The enemies are bots and a fictional private military company, who shoot back. There are no civilians in any combat mode: students, staff and civilian traffic exist only in Free Roam, which has no weapons |
 | Quest givers | Unnamed characters who may resemble real Purdue figures. Never named, never shot or harmed |
+| Names | Stand-in names from `data/names.json` everywhere players read text: signs, map labels, UI, bot names, bus and police liveries. The architecture is exact. The Bell Tower plays Westminster quarters and the hour strike only, no school songs |
+| Voice chat | None. Text chat, quick chat and pings only |
 | Release | Public and promoted around campus. Non-commercial: no ads, payments or donations. Success is measured in player count |
 | Landmarks | Buildings with a clear, distinct purpose that everyone on campus recognises. First picks: WALC (the study building), the Bechtel Innovation Design Center (makerspace, with robots), and the nuclear reactor. More are chosen by going through `docs/campus-building-list.md` |
-| Interiors | Every building is eventually enterable. Landmarks get themed interiors with gameplay effects. Ordinary buildings get interiors assembled from a kit of rooms, later |
-| Destruction | None. Cut in favour of visual fidelity |
-| Avatars | A photo cropped in the browser onto the character's head, tied to the player's device token |
-| Later features | Vehicles, living campus (a running battle between Campus Defence and military NPCs, traffic, quests, sandbox mode), search and destroy, battle royale, planes |
+| Interiors | Every ordinary building has a room-kit interior behind real doors. Hero buildings are built by hand |
+| Destruction | Walls, windows, doors, props and small structures break into chunks. Landmarks scar but never collapse. Server-authoritative; the world resets each match |
+| Avatars | A 3D head built in the browser from 2-3 selfies (raw photos never leave the device) on a preset body, or a cartoon version of the same face. No age gate; moderation stays |
+| Later features | Vehicles, planes, weather and the living campus. Modes: FFA, TDM, Search & Destroy, Battle Royale, Last Stand, Free Roam (no weapons, civilians and traffic, non-combat quests) and Sandbox (weapons, God mode, spawn menu, combat quests, no civilians) |
 
 ## Look and performance
 
@@ -33,8 +35,8 @@ Current decisions only. Where a later choice replaced an earlier one, only the l
 | Fidelity target | Textured surfaces with depth, real-time shadows, ambient occlusion, bloom, film tone mapping; proven by the prototype in `reference/` |
 | Visual reference | Saltline, a browser shooter built all in code. FolkTown should feel like it graphically. The parts in use are in `reference/saltline/`. See `docs/saltline-findings.md` |
 | Rendering pipeline | Saltline's: eye adaptation, wide bloom, ambient-only occlusion, contact-hardening shadows, ray-marched haze with light shafts, GPU-generated textures, and a start-up self test with fallbacks |
-| Time of day | Late afternoon, about 5 pm: a low, warm sun with long soft shadows and a soft haze, leaning toward Saltline's mood. Light shafts and a mild lens flare are back, from Saltline's chain |
-| Weather | Seasonal sky only. No rain |
+| Time of day | Live West Lafayette time of day and weather (Open-Meteo), with a per-match override. Competitive playlists can pin clear weather. The default look stays a low, warm late-afternoon sun |
+| Weather | Live weather including rain and snow (see Time of day) |
 | Water | No dynamic water and no wet-ground reflections. Static water at fountains and the pond in front of WALC |
 | Glare and reflections | Kept subtle |
 | Rifle and cars | Prototype quality is acceptable for now |
@@ -58,7 +60,8 @@ Current decisions only. Where a later choice replaced an earlier one, only the l
 | Packages | Created when they first get code, not up front. Stage 0 has `client` and `tools/` only |
 | Game server | One authoritative Node WebSocket server in the owner's donator slot on DanBot Hosting's donator gaming node: an AIO server on the Dono-03 node, set up by DanBot staff, running the game since 2 December 2026. Hosted server only: no peer-to-peer, no LAN mode |
 | Authority | The server decides what happens: movement, hits, damage and scores. Each client predicts only its own player and draws everyone else from server snapshots |
-| Shared rules | One TypeScript port of Saltline's movement, collision and weapons, in `packages/sim/src/saltline`, runs on the server and in each client's prediction. It keeps single-player's quirks on purpose, for parity with `hands.js`. For example, a held trigger gets one automatic reload per hold: if the next magazine runs dry while the trigger is still held, the weapon stops until it is pressed again |
+| Terrain height | Vertical exaggeration 2.0. Online play always uses the server's value |
+| Shared rules | One TypeScript port of Saltline's movement, collision and weapons, in `packages/sim/src/saltline`, runs on the server and in each client's prediction. Single-player moves onto the same rules; the old Saltline single-player code stays until an owner plays both builds and signs off that they feel the same, then it is deleted. It keeps single-player's quirks on purpose, for parity with `hands.js`. For example, a held trigger gets one automatic reload per hold: if the next magazine runs dry while the trigger is still held, the weapon stops until it is pressed again |
 | Lag compensation | The server judges each attack against the other players rewound to what the attacker was drawing, at most 350 ms back. The window covers the round trip, the interpolation delay and the input queue: about 285 ms at a 150 ms round trip. Lag switching inside it is a known gap |
 | Transport | WebSocket over TLS, using the `ws` library behind a `Transport` interface. The target is port 443 at `play.<domain>`: Cloudflare provides the TLS and holds the domain's DNS, and DanBot's Domains tab is the fallback. Until the domain exists, the server serves TLS itself on its own port, at `wss://folktown.duckdns.org:8624`, with a free Let's Encrypt certificate for that DuckDNS name. Plain `ws://` works only from `http` pages, such as local development |
 | Rates | Simulation and commands at 60 Hz; snapshots at 30 Hz |
@@ -66,11 +69,11 @@ Current decisions only. Where a later choice replaced an earlier one, only the l
 | Server collision | A bake of Saltline's live physics world, made with `pnpm net:bake` and checked against that world to within 1 mm. Not map-tools output. The bake is deterministic: hotspots start building in a fixed order (the `union` and `mackey` pads first, then by module id), so the same source always gives the same bytes |
 | Server bots | Bots run on the server, through the same player and weapon code as people. A room is topped up to 8 players while anyone holds a seat (`BOT_FILL`); a bot leaves when a person joins |
 | Restarts | Rooms survive a server restart, so a deploy doesn't end the Matches unless it changes the Collision bake. A protocol change makes browsers reload; a player is designed to keep their Seat then by choosing Join within 60 s (not yet tested end to end). A drain writes a state file with each Room's Seats, names, scores, Resume tokens and Match time left; the next start restores it if it is at most 120 s old, and holds each Seat for 60 s for its player's reconnect. Positions and Bots aren't saved, and a crash or a force-stop saves nothing. On DanBot's AIO server, deploys never send the panel's "restart", whose signal never reaches the game server: the panel would force-stop it after 10 minutes, saving nothing. Details under "Restarts" in `docs/multiplayer.md` |
-| Site | Vercel, at `https://folktown.vercel.app` for now. The owner is buying a new domain for FolkTown (not chosen yet), with DNS on Cloudflare. The site then moves to `<domain>`, and the game server goes at `play.<domain>`. `rithvik.si` stays at Hostinger and is not used |
+| Site | Vercel, at `https://folktown.vercel.app` until launch. An owner buys a domain at launch; until then the game server stays at its DuckDNS name. `rithvik.si` stays at Hostinger and is not used |
 | Player data | SQLite and avatar images on a volume attached to the game server. No Supabase. On DanBot, that volume would be the server's own disk plus panel backups. Needed from Stage 4; online play stores no player data yet |
 | Identity | A typed name plus a device token kept in the browser. No login provider |
 | Deferred problems | Moderation, privacy, likeness and capacity are tracked in `docs/refinements-backlog.md` and handled after the main implementation |
-| Cost | $0 until multiplayer. The game server runs in the owner's existing DanBot donator slot, which is already paid for, so online play adds no monthly bill. Small paid services are fine when they can be reused for other personal projects |
+| Cost | $0 a month until launch. The live, dev and test game servers all run in the owner's existing DanBot donator slot, and occasional late ticks are accepted. After launch the only cost is the domain (about $10-35 a year). Agents never sign up for anything paid |
 
 ## Process
 

@@ -11,15 +11,28 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import {
+  claimedHost,
+  claimRef,
   createFollower,
   FollowError,
+  followerOptions,
+  hostPattern,
+  parseClaimRef,
   parseManifest,
+  parseRefLines,
   readDotEnv,
+  readRefs,
   restartDelayMs,
   sha256Of,
   siteOrigin,
 } from './follow-site.mjs';
-import { contentVersion, DEV_GAME_SERVER_URL, gameServerUrl, manifestOf } from './site-build.mjs';
+import {
+  contentVersion,
+  DEV_GAME_SERVER_URL,
+  gameServers,
+  gameServerUrl,
+  manifestOf,
+} from './site-build.mjs';
 
 type Follower = ReturnType<typeof createFollower>;
 
@@ -163,6 +176,7 @@ describe('a server that follows a site', () => {
     expect(JSON.parse(readFileSync(join(dir, 'follow-state.json'), 'utf8'))).toEqual({
       version: 'v2',
       bad: null,
+      site: origin,
     });
   });
 
@@ -295,6 +309,284 @@ describe('a server that follows a site', () => {
   });
 });
 
+describe('a test server that waits for a claim', () => {
+  let git: http.Server;
+  let repo = '';
+  let refs: string[] = [];
+  let gitDown = false;
+  let asked: string[] = [];
+  /** A second site, so a claim can move from one preview to another. */
+  let other: http.Server;
+  let otherOrigin = '';
+  const otherServed = new Map<string, Buffer>();
+  const pkt = (text: string) => (Buffer.byteLength(text) + 4).toString(16).padStart(4, '0') + text;
+
+  beforeEach(async () => {
+    refs = [];
+    gitDown = false;
+    asked = [];
+    otherServed.clear();
+    git = http.createServer((req, res) => {
+      let body = '';
+      req.on('data', (d) => (body += d));
+      req.on('end', () => {
+        asked.push(`${req.method} ${req.url} ${req.headers['git-protocol']} ${body}`);
+        if (gitDown || req.method !== 'POST' || req.url !== '/team/game.git/git-upload-pack') {
+          res.writeHead(gitDown ? 503 : 404).end();
+          return;
+        }
+        const prefixes = [...body.matchAll(/ref-prefix (\S+)\n/g)].map((m) => m[1]);
+        const lines = refs
+          .filter((r) => prefixes.some((p) => r.startsWith(p)))
+          .map((r) => pkt(`${'ab'.repeat(20)} ${r}\n`));
+        res.writeHead(200, { 'content-type': 'application/x-git-upload-pack-result' });
+        res.end(`${lines.join('')}0000`);
+      });
+    });
+    other = http.createServer((req, res) => {
+      const data = otherServed.get(new URL(req.url ?? '/', 'http://x').pathname);
+      res.writeHead(data ? 200 : 404).end(data);
+    });
+    await new Promise<void>((done) => git.listen(0, '127.0.0.1', done));
+    await new Promise<void>((done) => other.listen(0, '127.0.0.1', done));
+    repo = `http://127.0.0.1:${(git.address() as AddressInfo).port}/team/game`;
+    otherOrigin = `http://127.0.0.1:${(other.address() as AddressInfo).port}`;
+  });
+
+  afterEach(async () => {
+    await follower?.stop();
+    follower = null;
+    await new Promise((done) => git.close(done));
+    await new Promise((done) => other.close(done));
+  });
+
+  /** A test server `t1` whose claims name preview hosts; the two previews are the two local sites. */
+  function testServer(over: Partial<Parameters<typeof createFollower>[0]> = {}): Follower {
+    return follow({
+      site: undefined,
+      pool: {
+        slot: 't1',
+        repo,
+        sites: 'game-*-team.vercel.app',
+        siteOf: (host: string) => (host === 'game-git-a-team.vercel.app' ? origin : otherOrigin),
+      },
+      idle: { port: 0, host: '127.0.0.1' },
+      ...over,
+    });
+  }
+
+  async function idleHealth(f: Follower) {
+    await until('the idle answer', () => f.idlePort !== null);
+    const res = await fetch(`http://127.0.0.1:${f.idlePort}/healthz`);
+    return { cors: res.headers.get('access-control-allow-origin'), ...(await res.json()) };
+  }
+
+  /** Puts a build on the second site. */
+  function publishOther(tag: string) {
+    const kept = new Map(served);
+    publish(tag, { world: 'w9' });
+    for (const [path, data] of served) otherServed.set(path, data);
+    served = kept;
+  }
+
+  it("runs nothing and says so until a preview claims it, then runs that preview's build", async () => {
+    publish('a1');
+    const f = testServer();
+    f.start();
+    expect(await f.look()).toBe('idle');
+    expect(f.running).toBe(false);
+    expect(await idleHealth(f)).toMatchObject({
+      ok: true,
+      idle: true,
+      version: 'idle',
+      slot: 't1',
+      site: null,
+      players: 0,
+      cors: '*',
+    });
+    expect(asked.at(-1)).toContain('POST /team/game.git/git-upload-pack version=2');
+    expect(asked.at(-1)).toContain('ref-prefix refs/test-servers/t1/\n');
+
+    refs = [claimRef('t1', 'game-git-a-team.vercel.app')];
+    expect(await f.look()).toBe('swapped');
+    expect(f.origin).toBe(origin);
+    expect(events()).toEqual(['start a1']);
+    expect(f.idlePort).toBeNull(); // the game server has the port now
+    expect(lines.join('\n')).toContain(`claimed for ${origin}`);
+    expect(await f.look()).toBe('same');
+
+    publish('a2'); // the branch was pushed again
+    expect(await f.look()).toBe('swapped');
+    expect(events()).toEqual(['start a1', 'got a1 drain', 'start a2']);
+  });
+
+  it('moves to another preview when the claim does, and stops when it is released', async () => {
+    publish('a1');
+    publishOther('b1');
+    refs = [claimRef('t1', 'game-git-a-team.vercel.app')];
+    const f = testServer();
+    f.start();
+    expect(await f.look()).toBe('swapped');
+
+    refs = [claimRef('t1', 'game-git-b-team.vercel.app')];
+    expect(await f.look()).toBe('swapped');
+    expect(f.origin).toBe(otherOrigin);
+    expect(events()).toEqual(['start a1', 'got a1 drain', 'start b1']);
+    expect(readFileSync(join(dir, 'collision.json'), 'utf8')).toBe('{"sha256":"w9"}');
+
+    refs = [];
+    expect(await f.look()).toBe('idle');
+    expect(events()).toEqual(['start a1', 'got a1 drain', 'start b1', 'got b1 drain']);
+    expect(f.running).toBe(false);
+    expect(lines.join('\n')).toContain(`released by ${otherOrigin}: stopping the game server`);
+    expect(await idleHealth(f)).toMatchObject({ idle: true, site: null });
+    expect(JSON.parse(readFileSync(join(dir, 'follow-state.json'), 'utf8'))).toEqual({
+      version: null,
+      bad: null,
+      site: null,
+    });
+    // claimed again by the first preview: its files are fetched afresh, not taken on trust
+    refs = [claimRef('t1', 'game-git-a-team.vercel.app')];
+    expect(await f.look()).toBe('swapped');
+    expect(events().at(-1)).toBe('start a1');
+  });
+
+  it('keeps what it runs while the claims cannot be read', async () => {
+    publish('a1');
+    refs = [claimRef('t1', 'game-git-a-team.vercel.app')];
+    const f = testServer();
+    f.start();
+    expect(await f.look()).toBe('swapped');
+    gitDown = true;
+    expect(await f.look()).toBe('same');
+    expect(f.running).toBe(true);
+    expect(lines.join('\n')).toMatch(
+      /could not read the claims in .*: the repository answered 503/,
+    );
+  });
+
+  it("takes only its own slot's claims, and only for the team's previews", async () => {
+    publish('a1');
+    refs = [
+      claimRef('t2', 'game-git-a-team.vercel.app'), // another server's
+      claimRef('t1', 'evil.example.com'), // not one of the team's sites
+      'refs/test-servers/t1/game-git-a-team.vercel.app/extra',
+      'refs/heads/t1',
+    ];
+    const f = testServer();
+    f.start();
+    expect(await f.look()).toBe('idle');
+    expect(f.running).toBe(false);
+  });
+
+  it('runs nothing when the first build of a preview does not stay up, and tries its next one', async () => {
+    publish('a1', { crash: true });
+    refs = [claimRef('t1', 'game-git-a-team.vercel.app')];
+    const f = testServer();
+    f.start();
+    expect(await f.look()).toBe('rolled-back');
+    expect(f.running).toBe(false);
+    expect(lines.join('\n')).toMatch(
+      /a1 stopped 0 s after it started \(code 1\); there is no build of this site to go back to/,
+    );
+    expect(await idleHealth(f)).toMatchObject({ idle: true, site: origin, bad: 'a1' });
+    expect(await f.look()).toBe('bad');
+    expect(events()).toEqual(['crash a1']);
+    publish('a2');
+    expect(await f.look()).toBe('swapped');
+    expect(events()).toEqual(['crash a1', 'start a2']);
+  });
+
+  it('after a restart, runs the build it has once the preview confirms it', async () => {
+    publish('a1');
+    refs = [claimRef('t1', 'game-git-a-team.vercel.app')];
+    let f = testServer();
+    f.start();
+    expect(await f.look()).toBe('swapped');
+    await f.stop();
+    f = testServer();
+    f.start();
+    expect(f.running).toBe(false); // nothing runs before the claim and the list were read
+    expect(await f.look()).toBe('same');
+    await until('a1 to start again', () => events().length === 3);
+    expect(events()).toEqual(['start a1', 'got a1 drain', 'start a1']);
+  });
+
+  it('reads claims and slots from refs', async () => {
+    const answer = `${pkt(`${'0'.repeat(40)} refs/test-servers/t1/b.example\n`)}${pkt(`${'1'.repeat(40)} refs/test-servers/t1/a.example\n`)}0000`;
+    expect(parseRefLines(answer)).toEqual([
+      'refs/test-servers/t1/b.example',
+      'refs/test-servers/t1/a.example',
+    ]);
+    expect(parseRefLines('0000')).toEqual([]);
+    expect(() => parseRefLines('zzzz')).toThrow(FollowError);
+    expect(parseClaimRef(claimRef('t1', 'a.example'))).toEqual({ slot: 't1', host: 'a.example' });
+    expect(parseClaimRef('refs/heads/main')).toBeNull();
+    expect(parseClaimRef('refs/test-servers/T1/a.example')).toBeNull();
+    const any = () => true;
+    // two claims on one slot: everybody reads the first in the alphabet
+    expect(claimedHost(parseRefLines(answer), 't1', any)).toBe('a.example');
+    expect(claimedHost(parseRefLines(answer), 't2', any)).toBeNull();
+    expect(claimedHost(parseRefLines(answer), 't1', (h) => h !== 'a.example')).toBe('b.example');
+
+    const allowed = hostPattern('folktown-*-team-7614s-projects.vercel.app');
+    expect(allowed('folktown-git-dev-team-7614s-projects.vercel.app')).toBe(true);
+    expect(allowed('folktown-abc123-team-7614s-projects.vercel.app')).toBe(true);
+    expect(allowed('folktown-git-dev-team-7614s-projects.vercel.app.evil.example')).toBe(false);
+    expect(allowed('folktown-x.evil.example-team-7614s-projects.vercel.app')).toBe(false);
+    expect(allowed('other-git-dev-team-7614s-projects.vercel.app')).toBe(false);
+    expect(() => hostPattern('*')).toThrow(/FOLLOW_SITES/);
+    expect(() => hostPattern(undefined)).toThrow(/FOLLOW_SITES/);
+
+    refs = [claimRef('t1', 'a.example'), 'refs/heads/dev'];
+    expect(await readRefs(repo, ['refs/test-servers/'])).toEqual([claimRef('t1', 'a.example')]);
+    expect(await readRefs(`${repo}.git/`, ['refs/heads/', 'refs/test-servers/'])).toHaveLength(2);
+    await expect(readRefs('http://127.0.0.1:1/just-one', ['refs/'])).rejects.toThrow(
+      /has to name a repository/,
+    );
+    await expect(readRefs('http://example.com/a/b', ['refs/'])).rejects.toThrow(/https/);
+  });
+
+  it("takes its settings from the deploy's .env, and refuses a pool without them", () => {
+    writeFileSync(join(dir, 'cert.pem'), 'CERT');
+    writeFileSync(join(dir, 'key.pem'), 'KEY');
+    const options = followerOptions(
+      {
+        FOLLOW_SLOT: 't3',
+        FOLLOW_CLAIMS: 'https://github.com/team/game',
+        FOLLOW_SITES: 'game-*-team.vercel.app',
+        FOLLOW_INTERVAL_S: '2',
+        SERVER_PORT: '4553',
+        TLS_CERT_FILE: 'cert.pem',
+        TLS_KEY_FILE: 'key.pem',
+      },
+      dir,
+    );
+    expect(options).toMatchObject({
+      dir,
+      intervalMs: 5000, // never faster than every 5 s
+      pool: { slot: 't3', repo: 'https://github.com/team/game', sites: 'game-*-team.vercel.app' },
+      idle: { port: 4553, host: '0.0.0.0' },
+    });
+    expect(String(options.idle?.cert)).toBe('CERT');
+    expect(followerOptions({ FOLLOW_SITE: 'https://dev.example' }, dir)).toEqual({
+      dir,
+      intervalMs: 20_000,
+      site: 'https://dev.example',
+    });
+    const pool = {
+      slot: 't1',
+      repo: 'https://github.com/team/game',
+      sites: 'game-*-team.vercel.app',
+    };
+    expect(() => createFollower({ dir, pool: { ...pool, slot: 'T 1' } })).toThrow(/FOLLOW_SLOT/);
+    expect(() => createFollower({ dir, pool: { ...pool, repo: 'github.com/team/game' } })).toThrow(
+      /FOLLOW_CLAIMS/,
+    );
+    expect(() => createFollower({ dir, pool: { ...pool, sites: '' } })).toThrow(/FOLLOW_SITES/);
+  });
+});
+
 describe('the list a follower accepts', () => {
   const good = () => publish('site-0123456789ab');
 
@@ -378,6 +670,18 @@ describe('the site build', () => {
     );
     expect(gameServerUrl({})).toBeUndefined();
     expect(DEV_GAME_SERVER_URL).toMatch(/^wss:\/\/[a-z0-9.-]+:\d+$/);
+  });
+
+  it('gives a preview the listed servers to choose from, the dev server first, and production none', () => {
+    const list = gameServers({ VERCEL_ENV: 'preview' });
+    expect(list[0]).toBe(DEV_GAME_SERVER_URL);
+    expect(list.length).toBeGreaterThanOrEqual(3);
+    expect(new Set(list).size).toBe(list.length);
+    expect(gameServers({ VERCEL_ENV: 'production' })).toEqual([]);
+    expect(gameServers({})).toEqual([]);
+    expect(
+      gameServers({ VERCEL_ENV: 'preview', VITE_GAME_SERVER_URL_PREVIEW: 'wss://other.example:2' }),
+    ).toEqual([]);
   });
 
   it('gives the same build the same version, and another build or bake another', () => {

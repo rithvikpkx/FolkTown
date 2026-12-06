@@ -20,11 +20,13 @@
 // console saves the rooms and exits, and Wings starts it again. This tool never sends "restart"
 // to an AIO server.
 //
-// A server that follows a site (FOLLOW_SITE in the settings file, as the dev server does): the
-// deploy also uploads tools/net/follow-site.mjs as follow.mjs and makes it what the server starts.
-// It runs the bundle, and replaces it with the build that site serves whenever that changes, so
-// after the first deploy nobody has to deploy this server again. Step 7 then waits for a new
-// process, whatever its version: the site's build may replace the uploaded one at any moment.
+// A server that follows a site: the deploy also uploads tools/net/follow-site.mjs as follow.mjs and
+// makes it what the server starts. With FOLLOW_SITE in the settings file (the dev server) it runs
+// the bundle and replaces it with the build that site serves whenever that changes. With
+// FOLLOW_SLOT, FOLLOW_CLAIMS and FOLLOW_SITES (a test server, which `pnpm test-server deploy` sets)
+// it runs nothing until a branch's preview claims it, then that preview's build. After the first
+// deploy nobody has to deploy such a server again. Step 7 then waits for a new process, whatever
+// its version: the site's build may replace the uploaded one at any moment.
 //
 // Settings come from .env.deploy at the repo root, which tools/net/danbot-setup.sh writes. The
 // other commands (check, info, probe, …) are small helpers for that script; see --help. The API
@@ -50,7 +52,7 @@ import { fileURLToPath } from 'node:url';
 import { parseArgs } from 'node:util';
 import { gunzipSync } from 'node:zlib';
 import { BAKE_VERSION } from '../../packages/sim/src/saltline/bake.ts';
-import { siteOrigin } from './follow-site.mjs';
+import { claimsUrl, hostPattern, isSlotName, siteOrigin } from './follow-site.mjs';
 import {
   createPanelClient,
   DEFAULT_PANEL_URL,
@@ -251,6 +253,9 @@ const ENV_OVERRIDE_KEYS = [
   'EXTRA_TRUSTED_PROXIES',
   'CLOUDFLARE_IPS_URL',
   'FOLLOW_SITE',
+  'FOLLOW_SLOT',
+  'FOLLOW_CLAIMS',
+  'FOLLOW_SITES',
   'FOLLOW_INTERVAL_S',
   'SERVER_ENV_[A-Za-z0-9_]+',
 ];
@@ -268,24 +273,46 @@ export function loadDeployConfig(envFile, env = process.env) {
 // ── Settings for the server ────────────────────────────────────────────────────────────────────
 
 /**
- * The site this server follows (FOLLOW_SITE, as https://host), or null for a server that only a
- * deploy changes.
+ * How this server follows a site, or null for a server that only a deploy changes: one site for
+ * good (FOLLOW_SITE, as https://host), or a slot in the pool of test servers (FOLLOW_SLOT with
+ * FOLLOW_CLAIMS and FOLLOW_SITES). The values are the server's `.env` entries.
+ *
+ * @returns {{ label: string, env: Record<string, string> } | null}
  */
-export function followSite(config) {
-  if (!config.FOLLOW_SITE) return null;
-  let origin;
+export function followSettings(config) {
+  if (!config.FOLLOW_SITE && !config.FOLLOW_SLOT) return null;
+  const env = {};
+  let label;
   try {
-    origin = siteOrigin(config.FOLLOW_SITE);
+    if (config.FOLLOW_SLOT) {
+      if (!isSlotName(config.FOLLOW_SLOT)) {
+        throw new Error(
+          `FOLLOW_SLOT has to be a short name such as t1, not "${config.FOLLOW_SLOT}".`,
+        );
+      }
+      hostPattern(config.FOLLOW_SITES);
+      claimsUrl(config.FOLLOW_CLAIMS);
+      env.FOLLOW_SLOT = config.FOLLOW_SLOT;
+      env.FOLLOW_CLAIMS = config.FOLLOW_CLAIMS;
+      env.FOLLOW_SITES = config.FOLLOW_SITES;
+      label = `is test server ${config.FOLLOW_SLOT}: it runs the build of whichever preview claims it in ${config.FOLLOW_CLAIMS}`;
+    } else {
+      env.FOLLOW_SITE = siteOrigin(config.FOLLOW_SITE);
+      label = `follows ${env.FOLLOW_SITE}: it replaces this build with the one that site serves`;
+    }
   } catch (e) {
     throw new DeployError(e.message);
   }
   const seconds = config.FOLLOW_INTERVAL_S;
-  if (seconds !== undefined && seconds !== '' && !(/^\d+$/.test(seconds) && Number(seconds) >= 5)) {
-    throw new DeployError(
-      `FOLLOW_INTERVAL_S must be a whole number of seconds, 5 or more, not "${seconds}".`,
-    );
+  if (seconds !== undefined && seconds !== '') {
+    if (!(/^\d+$/.test(seconds) && Number(seconds) >= 5)) {
+      throw new DeployError(
+        `FOLLOW_INTERVAL_S must be a whole number of seconds, 5 or more, not "${seconds}".`,
+      );
+    }
+    env.FOLLOW_INTERVAL_S = seconds;
   }
-  return origin;
+  return { label, env };
 }
 
 function splitList(value) {
@@ -436,7 +463,7 @@ function envLine(key, value) {
  *
  * @param {Record<string, string>} config
  * @param {{ route: string, cloudflareRanges?: string[], metricsToken?: string,
- *   tls?: boolean, follow?: string | null }} opts
+ *   tls?: boolean, follow?: Record<string, string> | null }} opts
  * @returns {{ text: string, keys: string[], values: Map<string, string> }}
  */
 export function buildServerEnv(config, opts) {
@@ -460,10 +487,7 @@ export function buildServerEnv(config, opts) {
     values.set('TLS_CERT_FILE', TLS_CERT_NAME);
     values.set('TLS_KEY_FILE', TLS_KEY_NAME);
   }
-  if (opts.follow) {
-    values.set('FOLLOW_SITE', opts.follow);
-    if (config.FOLLOW_INTERVAL_S) values.set('FOLLOW_INTERVAL_S', config.FOLLOW_INTERVAL_S);
-  }
+  for (const [key, value] of Object.entries(opts.follow ?? {})) values.set(key, value);
   for (const [key, value] of Object.entries(config)) {
     const m = /^SERVER_ENV_([A-Za-z_][A-Za-z0-9_]*)$/.exec(key);
     if (m) values.set(m[1], value);
@@ -1933,7 +1957,7 @@ async function deploySteps(opts, progress) {
   if (opts.timeoutS) t.healthTimeoutMs = opts.timeoutS * 1000;
   const clock = makeClock(dryRun);
   const route = tlsRoute(config);
-  const follow = followSite(config);
+  const follow = followSettings(config);
   const began = clock.now();
   if (dryRun) {
     const type = TYPE_NAMES[opts.simulateType ?? 'aio'];
@@ -1987,7 +2011,7 @@ async function deploySteps(opts, progress) {
   const files = [{ name: posix.basename(layout.entry), data: bundle.data }, ...collision.files];
   if (layout.follower) {
     files.push({ name: FOLLOWER_NAME, data: readFileSync(FOLLOWER_SOURCE) });
-    log(`  The server follows ${follow}: it replaces this build with the one that site serves.`);
+    log(`  The server ${follow.label}.`);
   }
   const total = files.reduce((sum, f) => sum + f.data.length, 0);
   const names = files.map((f) => f.name).join(', ');
@@ -2025,7 +2049,7 @@ async function deploySteps(opts, progress) {
     cloudflareRanges: ranges,
     metricsToken,
     tls: !!tls,
-    follow,
+    follow: follow?.env,
   });
   if (tls) {
     await client.writeFile(dirFile(layout.dir, TLS_CERT_NAME), tls.certPem);
@@ -2177,7 +2201,7 @@ async function cmdConfigure(config, checkOnly, io) {
   const attrs = await client.server();
   const startup = await client.startup();
   const detected = detectServerType(startup);
-  const layout = planLayout(detected, { follow: !!followSite(config) });
+  const layout = planLayout(detected, { follow: !!followSettings(config) });
   const changes = [];
   if (layout.setVariable) changes.push({ kind: 'variable', ...layout.setVariable });
   if (detected.type === 'nodejs') {
@@ -2629,7 +2653,9 @@ Builds packages/server and deploys it to the DanBot Hosting server named in .env
 tools/net/danbot-setup.sh writes): upload, write .env, drain the old process, start the new one,
 and wait for /healthz to report the new version. With FOLLOW_SITE=https://<site> in the settings
 file the server then follows that site: it replaces its build with the one the site serves
-whenever that changes (tools/net/follow-site.mjs), and nobody deploys it again.
+whenever that changes (tools/net/follow-site.mjs), and nobody deploys it again. A test server
+(FOLLOW_SLOT, FOLLOW_CLAIMS, FOLLOW_SITES; \`pnpm test-server deploy\` sets them) waits for a
+branch's preview to claim it instead.
 
 Deploy options:
   --dry-run             Print each panel request instead of sending it. Nothing is changed, and

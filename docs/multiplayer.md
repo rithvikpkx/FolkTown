@@ -326,11 +326,15 @@ The server accepts a WebSocket only from listed page origins; a request with no 
 
 Online play is tested on the `dev` branch before it reaches `main`. The `multiplayer` branch was deleted after the merge, and its preview still runs an older world, so it can't play online; its entry can come off the list at the next deploy.
 
-Without `ALLOWED_ORIGINS`, the deploy would use the server's defaults, `ALLOWED_ORIGINS_EXTRA` and the site at the parent domain of `GAME_SERVER_HOST` (`https://<domain>` and `https://www.<domain>` for `play.<domain>`). A name under a shared dynamic-DNS or tunnel domain, such as `duckdns.org`, has no such site, so none is added; the list here is explicit so that it includes the branch preview. Other branches' previews and Vercel's per-commit preview addresses aren't on the list, so they are refused on purpose: test online play at a listed branch preview (`dev`), or locally against a local server. In an entry, `*` stands for a run of letters, digits and dashes. `pnpm net:setup` never writes `ALLOWED_ORIGINS`: given the Vercel project's address in stage 7, it adds `https://<project>-*-<team>.vercel.app` to `ALLOWED_ORIGINS_EXTRA`, which lets in every preview of the project, but also any Vercel address that fits, whoever owns it (`docs/known-gaps.md`, row 104).
+Without `ALLOWED_ORIGINS`, the deploy would use the server's defaults, `ALLOWED_ORIGINS_EXTRA` and the site at the parent domain of `GAME_SERVER_HOST` (`https://<domain>` and `https://www.<domain>` for `play.<domain>`). A name under a shared dynamic-DNS or tunnel domain, such as `duckdns.org`, has no such site, so none is added; the list here is explicit so that it includes the branch preview. Other branches' previews and Vercel's per-commit preview addresses aren't on the live server's list, so it refuses them on purpose. The dev server and the test servers allow every preview of the project (`https://folktown-*-rithvikpkx-7614s-projects.vercel.app`), so any branch's preview can play online on [a test server](#test-servers). In an entry, `*` stands for a run of letters, digits and dashes. `pnpm net:setup` never writes `ALLOWED_ORIGINS`: given the Vercel project's address in stage 7, it adds `https://<project>-*-<team>.vercel.app` to `ALLOWED_ORIGINS_EXTRA`, which lets in every preview of the project, but also any Vercel address that fits, whoever owns it (`docs/known-gaps.md`, row 104).
 
 ### The site build
 
-`vercel.json` builds the site with `VITE_GAME_SERVER_URL=${VITE_GAME_SERVER_URL:-wss://folktown.duckdns.org:8624} pnpm --filter @folktown/saltline build`. A `VITE_GAME_SERVER_URL` set in the Vercel dashboard, for Production and Preview, wins, and the DuckDNS address is only the default. Stage 7 of `pnpm net:setup` walks through setting that variable, so changing the address needs no code change: set the variable and redeploy the site. The production site ignores `?server=` on the page address (see [Page address flags](#page-address-flags)).
+`vercel.json` builds the site with `VITE_GAME_SERVER_URL=${VITE_GAME_SERVER_URL:-wss://folktown.duckdns.org:8624} node tools/net/site-build.mjs`. That script does three things:
+
+- **Production** (`main`) is built with `VITE_GAME_SERVER_URL`: the one set in the Vercel dashboard for Production, else the DuckDNS address. Stage 7 of `pnpm net:setup` walks through setting that variable, so changing the address needs no code change: set the variable and redeploy the site. The production site ignores `?server=` on the page address (see [Page address flags](#page-address-flags)).
+- **A preview** (every other branch) never talks to the live server. It is built with the servers listed in `tools/net/test-servers.json` (`VITE_GAME_SERVERS`), and its page joins whichever of them runs its own build (see [Test servers](#test-servers)). A `VITE_GAME_SERVER_URL` set for Preview in the dashboard is ignored; `VITE_GAME_SERVER_URL_PREVIEW` there pins every preview to one server instead.
+- **The game server** is built from the same commit and served by the site at `/server/server.mjs`. `/server/manifest.json` lists it with the Collision bake the site already serves, each file with its SHA-256 and size, plus the `version`, the `world` and the `commit`. The version is `site-` and 12 hex digits made from the bundle's and the bake's contents, so a push that changes neither keeps the version. The dev server and the test servers take their builds from this list.
 
 Vercel builds production from the `main` branch and a preview from every branch, one deployment per push. The free (Hobby) plan allows 100 deployments a day across all branches, so commit in logical steps and push them together (the Hazards in [merging-multiplayer.md](merging-multiplayer.md#hazards)). `vercel.json` also serves the hashed build files under `/assets/` with `Cache-Control: public, max-age=31536000, immutable`, so return visits take them from the browser's cache without asking again. Their names change whenever their contents do, and the page itself is still checked on every visit, so a new deploy shows at once.
 
@@ -445,6 +449,77 @@ A rollback to a commit before `8cdaaf9` runs that commit's deploy tool, which ca
 4. Run `pnpm deploy:server`, then redeploy the site.
 5. Retire the DuckDNS name and its certificate.
 
+### The dev server
+
+The `dev` branch has a game server of its own, so merging into `dev` needs nobody to deploy anything:
+
+- It is the "Dev Server" in the DanBot panel (`af2d7cbd`, node Dono-01, `dono-01.danbot.host:2089`, 82.38.134.68).
+- Its startup command is `node follow.mjs`, which is `tools/net/follow-site.mjs`. That program runs the game server as a child process and follows the `dev` preview (`FOLLOW_SITE` in the server's `.env`):
+  1. Every 20 s it reads the preview's `/server/manifest.json`.
+  2. When the version there is another one, it downloads the files that changed and checks each against the list's SHA-256 and size.
+  3. It sends the game server `drain` (the Rooms are saved, see [Restarts](#restarts)), swaps the files and starts it again. Players see "Server restarting" and carry on.
+  4. A build that does not stay up for 30 s is taken back out, the one before it runs again, and that version is left alone until the preview has another.
+- After every start it compares the files it has with the list's. So a build deployed by hand runs for one look, then the preview's build replaces it.
+- A push to `dev` therefore reaches the server about a minute after Vercel finishes the preview. A push that changes neither the server's code nor the bake does not restart it.
+- Whoever can push to `dev` runs code on this server. It holds no key to the panel.
+
+On the console, `follow` prints what the follower is doing (the site, the version, the last look and the last swap), `stop` or `drain` saves the Rooms and ends both processes (the panel starts them again), and anything else goes to the game server.
+
+The first deploy, and any later change to its settings or certificate, is `node tools/net/deploy-danbot.mjs --env-file <.env.deploy.dev>`. That file holds `DBH_SERVER_ID`, `FOLLOW_SITE`, `FOLLOW_INTERVAL_S`, `ALLOWED_ORIGINS` and the TLS settings; with `FOLLOW_SITE` set, the deploy uploads `follow.mjs` and makes it the startup command.
+
+**Not finished:** the dev server has no certificate yet, so browsers can't reach it. It needs a DuckDNS name for its node, `folktown-dev.duckdns.org` → 82.38.134.68 (the live server's name points at another node), then:
+
+```sh
+acme.sh --issue --dns dns_duckdns -d folktown-dev.duckdns.org --server letsencrypt --keylength ec-256
+# in .env.deploy.dev: TLS_ROUTE='direct', GAME_SERVER_HOST='folktown-dev.duckdns.org', ORIGIN_CERT_PATH and ORIGIN_KEY_PATH
+node tools/net/deploy-danbot.mjs --env-file <.env.deploy.dev>
+```
+
+Until then a test server holds `dev` (see the next section), and the `dev` preview plays on it.
+
+### Test servers
+
+Any branch can have a game server while it is being tested, without the panel key and without waiting for anybody:
+
+```sh
+git push -u origin my-branch       # the preview has to exist
+pnpm test-server up                # claim a free server and wait until it runs this branch's build
+pnpm test-server status            # who holds which server, and what each one runs
+pnpm test-server down              # give it back
+```
+
+- `up` takes a few minutes the first time: Vercel builds the preview, then the server downloads the build. It ends with "Ready: … Open https://… and play online." Later pushes need nothing: the server takes each new build about a minute after Vercel finishes it.
+- **A branch whose game server and world are the same as `dev`'s needs no server.** Its preview's page already finds a server that runs that build, and `up` says so and takes nothing. Only a branch that changes the bake or the server's code needs its own.
+- `down` gives the server back. Do it when the testing is done or the branch is merged. `up` also gives back, before it claims, every server whose branch is merged into `dev` or `main` or is gone (`pnpm test-server sweep` does only that).
+- If every server is taken, `up` says who holds them; `pnpm test-server down --slot t2` frees one.
+- A page that finds no server on its build says "No game server runs this branch's build yet", with the command.
+
+**Agents:** when the person you work with wants to try a branch online, or you have pushed a branch that changes the map's colliders or the server, ask them whether to start a test server, and run `pnpm test-server up` if they say yes. When they are done, or the branch is merged into `dev` or `main`, run `pnpm test-server down`.
+
+How it works:
+
+| Part | What it does |
+|---|---|
+| `tools/net/test-servers.json` | lists the servers: a slot name, the address and the panel id of each. `dev` follows the `dev` branch for good; `t1` to `t4` can be claimed |
+| a claim | a ref in the repository: `refs/test-servers/<slot>/<the branch preview's host>`. `up` pushes it and `down` deletes it, so whoever can push to the repository can claim. Refs outside `refs/heads` build nothing on Vercel and show nowhere on GitHub; `git ls-remote origin 'refs/test-servers/*'` lists them |
+| the server | runs `follow.mjs` with `FOLLOW_SLOT`. Every 20 s it reads its slot's claim from GitHub, without a login, the way `git ls-remote` does. With a claim it follows that preview exactly as the dev server follows `dev`; without one it runs no game server and answers `/healthz` itself with `"idle": true` |
+| the page | a preview's page reads its own `/server/manifest.json`, asks every listed server's `/healthz` what it runs, and joins the first one on its version (`packages/saltline/src/net/servers.js`). No address is set anywhere per branch |
+
+Rules the parts keep:
+
+- A server only follows hosts that fit `folktown-*-rithvikpkx-7614s-projects.vercel.app`, the project's previews (`FOLLOW_SITES`). A claim that names any other host is ignored.
+- Two claims on one slot can only come from two people claiming in the same moment. Everybody reads the first host in the alphabet as the holder, and the other one's `up` moves to the next free server.
+- While GitHub or the preview can't be read, a server keeps what it runs.
+- A first build that does not stay up leaves the server idle, and `/healthz` and `status` say which version failed.
+
+The four test servers are the "Dono 3" servers on Dono-03, the live server's node, so they share its name and certificate: `wss://folktown.duckdns.org` on ports 4553, 5466, 1881 and 2447. They run all the time; an idle one is one small Node process. They also share that node's CPU with the live server, so a full Room of testers costs the live server some headroom.
+
+For whoever holds the panel key:
+
+- `pnpm test-server deploy --env-file <.env.deploy.pool>` puts the follower and the settings on every listed server under that file's `GAME_SERVER_HOST` (or on the slots named with `--slot`). The file holds the panel key, the TLS settings and `ALLOWED_ORIGINS`; the command sets `DBH_SERVER_ID`, `FOLLOW_SLOT`, `FOLLOW_CLAIMS` and `FOLLOW_SITES` for each server. Run it again after a change to `follow-site.mjs` and after every certificate renewal.
+- To add a server, add it to `tools/net/test-servers.json` and deploy it. The six empty servers on Dono-01 can join once `folktown-dev.duckdns.org` and its certificate exist (one name serves every port on that node). Two servers in the account hold Minecraft worlds ("Regular" and "Origins"), one is suspended ("SMP") and one is marked suspended by its name: they are left alone.
+- A test server's console takes the same commands as the dev server's.
+
 ## The F3 overlay
 
 Once a session is online, F3 toggles the network overlay; `?netdebug` opens it on load. It refreshes four times a second and shows a dash for anything not known yet.
@@ -508,6 +583,8 @@ The default origins are `https://folktown.vercel.app`, `https://folktown.rithvik
 | Variable | What |
 |---|---|
 | `VITE_GAME_SERVER_URL` | the game server's `ws://` or `wss://` address |
+| `VITE_GAME_SERVERS` | for a preview: the servers its page chooses from, comma-separated (`tools/net/site-build.mjs` sets it from `tools/net/test-servers.json`) |
+| `VITE_GAME_SERVER_URL_PREVIEW` | set in the Vercel dashboard to pin every preview to one server instead |
 | `VITE_BUILD_ID` | the build id sent in `hello`: 1–64 of `A–Z a–z 0–9 . _ + -`, else `dev` |
 | `VITE_AVATAR_URL` | a GLB player model for everyone (see `docs/avatar-contract.md`); without one, the built-in figure |
 
@@ -548,6 +625,7 @@ Flags that change the rules, the world or the clock refuse online play, and so d
 | `pnpm net:restart` | a browser check that a player's tab rides out two restarts of a local server, with and without the state file |
 | `pnpm net:setup` | the first-time setup wizard (see [above](#first-time-setup-pnpm-netsetup)) |
 | `pnpm deploy:server` | deploys the game server (see [above](#deploying-pnpm-deployserver)) |
+| `pnpm test-server` | claims, shows and gives back a game server for a branch (see [Test servers](#test-servers)) |
 | `pnpm avatar:check` | checks player-model GLBs against the avatar contract |
 | `pnpm net:perf` | measures the browser's frame rate and net path in a full Room |
 | `pnpm test`, `pnpm lint` | unit, integration and end-to-end tests; Biome and type checks |

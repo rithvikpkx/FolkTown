@@ -3,9 +3,11 @@
 //   node tools/net/site-build.mjs [--skip-game]
 //
 // 1. Which game server the page connects to. Production keeps VITE_GAME_SERVER_URL (the live server; vercel.json
-//    holds its default). A preview, of `dev` or any other branch, connects to the dev server instead:
-//    VITE_GAME_SERVER_URL_PREVIEW, or DEV_GAME_SERVER_URL below. A preview never talks to the live server, so a
-//    branch that changes the world does not have to wait for the live server to be deployed.
+//    holds its default). A preview, of `dev` or any other branch, never talks to the live server: it is built with
+//    the servers in tools/net/test-servers.json (VITE_GAME_SERVERS), and its page joins whichever of them runs
+//    its own build (packages/saltline/src/net/servers.js). So a branch that changes the world does not have to
+//    wait for anybody to deploy a server. VITE_GAME_SERVER_URL_PREVIEW, when set, is the one server every
+//    preview uses instead.
 // 2. `pnpm --filter @folktown/saltline build`.
 // 3. The game server, built from the same commit, goes to <site>/server/server.mjs, and <site>/server/manifest.json
 //    lists it with the Collision bake the site already serves. A server that runs tools/net/follow-site.mjs keeps
@@ -30,11 +32,13 @@ import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { gunzipSync } from 'node:zlib';
+import { loadRegistry } from './test-server.mjs';
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), '../..');
 export const SITE_DIR = join(ROOT, 'packages/saltline/dist');
-/** The dev server: the game server every preview connects to (docs/multiplayer.md, "The dev server"). */
-export const DEV_GAME_SERVER_URL = 'wss://folktown-dev.duckdns.org:2089';
+const SERVERS = loadRegistry().servers;
+/** The dev server (docs/multiplayer.md, "The dev server"): what a preview's page falls back to. */
+export const DEV_GAME_SERVER_URL = SERVERS.find((s) => s.follows === 'dev')?.url;
 
 /**
  * The game server address the page is built with, or undefined to leave the page without one.
@@ -44,6 +48,21 @@ export const DEV_GAME_SERVER_URL = 'wss://folktown-dev.duckdns.org:2089';
 export function gameServerUrl(env) {
   if (env.VERCEL_ENV === 'preview') return env.VITE_GAME_SERVER_URL_PREVIEW || DEV_GAME_SERVER_URL;
   return env.VITE_GAME_SERVER_URL || undefined;
+}
+
+/**
+ * The servers a preview's page chooses from (the dev server first), or none: production has its one server, and
+ * so has a preview that VITE_GAME_SERVER_URL_PREVIEW pins.
+ *
+ * @param {Record<string, string | undefined>} env
+ * @returns {string[]}
+ */
+export function gameServers(env) {
+  if (env.VERCEL_ENV !== 'preview' || env.VITE_GAME_SERVER_URL_PREVIEW) return [];
+  return [
+    ...SERVERS.filter((s) => s.follows === 'dev'),
+    ...SERVERS.filter((s) => s.follows !== 'dev'),
+  ].map((s) => s.url);
 }
 
 const sha256 = (data) => createHash('sha256').update(data).digest('hex');
@@ -92,15 +111,20 @@ function buildServer(version, outfile) {
 function main() {
   const skipGame = process.argv.includes('--skip-game');
   const url = gameServerUrl(process.env);
+  const servers = gameServers(process.env);
   console.log(
-    `site-build: ${process.env.VERCEL_ENV ?? 'local'} build; the page's game server is ${url ?? 'not set'}`,
+    `site-build: ${process.env.VERCEL_ENV ?? 'local'} build; the page's game server is ${
+      servers.length
+        ? `whichever of ${servers.length} runs its build (else ${url})`
+        : (url ?? 'not set')
+    }`,
   );
-  if (!skipGame)
-    run(
-      'pnpm',
-      ['--filter', '@folktown/saltline', 'build'],
-      url ? { VITE_GAME_SERVER_URL: url } : {},
-    );
+  if (!skipGame) {
+    run('pnpm', ['--filter', '@folktown/saltline', 'build'], {
+      ...(url ? { VITE_GAME_SERVER_URL: url } : {}),
+      VITE_GAME_SERVERS: servers.join(','),
+    });
+  }
   if (!existsSync(join(SITE_DIR, 'index.html'))) throw new Error(`no site in ${SITE_DIR}`);
 
   const bake = (name) => readFileSync(join(SITE_DIR, 'campus/hifi', name));

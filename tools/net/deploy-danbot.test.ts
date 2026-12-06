@@ -40,7 +40,7 @@ import {
   DeployError,
   drainPower,
   FOLLOWER_NAME,
-  followSite,
+  followSettings,
   main,
   nsCheck,
   parseEnvText,
@@ -467,7 +467,7 @@ describe('deploy to a server that follows a site', () => {
       readFileSync(join(REPO_ROOT, 'tools/net/follow-site.mjs'), 'utf8'),
     );
     expect(serverEnv(panel)).toMatchObject({ FOLLOW_SITE: origin, FOLLOW_INTERVAL_S: '5' });
-    expect(first.text).toContain(`The server follows ${origin}`);
+    expect(first.text).toContain(`The server follows ${origin}:`);
     expect(panel.consoleLines.join('\n')).toContain(`[follow] following ${origin} every 5 s`);
 
     // a deploy of another build drains through the follower, and is not held to its own version
@@ -1169,8 +1169,8 @@ describe('helpers', () => {
       /aren't addresses/,
     );
     const following = buildServerEnv(
-      { FOLLOW_INTERVAL_S: '30' },
-      { route: 'none', follow: 'https://dev.example' },
+      {},
+      { route: 'none', follow: { FOLLOW_SITE: 'https://dev.example', FOLLOW_INTERVAL_S: '30' } },
     );
     expect(Object.fromEntries(following.values)).toMatchObject({
       FOLLOW_SITE: 'https://dev.example',
@@ -1181,18 +1181,40 @@ describe('helpers', () => {
     ]);
   });
 
-  it('reads the site a server follows', () => {
-    expect(followSite({})).toBeNull();
-    expect(followSite({ FOLLOW_SITE: 'https://dev.example/path' })).toBe('https://dev.example');
-    expect(followSite({ FOLLOW_SITE: 'https://dev.example', FOLLOW_INTERVAL_S: '5' })).toBe(
-      'https://dev.example',
-    );
-    expect(() => followSite({ FOLLOW_SITE: 'dev.example' })).toThrow(DeployError);
+  it('reads how a server follows: one site, or a slot in the pool', () => {
+    expect(followSettings({})).toBeNull();
+    expect(followSettings({ FOLLOW_SITE: 'https://dev.example/path' })).toEqual({
+      label: 'follows https://dev.example: it replaces this build with the one that site serves',
+      env: { FOLLOW_SITE: 'https://dev.example' },
+    });
+    expect(
+      followSettings({ FOLLOW_SITE: 'https://dev.example', FOLLOW_INTERVAL_S: '5' })?.env,
+    ).toEqual({ FOLLOW_SITE: 'https://dev.example', FOLLOW_INTERVAL_S: '5' });
+    expect(() => followSettings({ FOLLOW_SITE: 'dev.example' })).toThrow(DeployError);
     for (const seconds of ['4', '2.5', 'soon']) {
       expect(() =>
-        followSite({ FOLLOW_SITE: 'https://dev.example', FOLLOW_INTERVAL_S: seconds }),
+        followSettings({ FOLLOW_SITE: 'https://dev.example', FOLLOW_INTERVAL_S: seconds }),
       ).toThrow(/FOLLOW_INTERVAL_S/);
     }
+    const slot = {
+      FOLLOW_SLOT: 't2',
+      FOLLOW_CLAIMS: 'https://github.com/team/game',
+      FOLLOW_SITES: 'game-*-team.vercel.app',
+    };
+    // a slot wins over a site left in the file
+    expect(followSettings({ ...slot, FOLLOW_SITE: 'https://dev.example' })).toEqual({
+      label:
+        'is test server t2: it runs the build of whichever preview claims it in https://github.com/team/game',
+      env: slot,
+    });
+    expect(() => followSettings({ ...slot, FOLLOW_SLOT: 'T 2' })).toThrow(/FOLLOW_SLOT/);
+    expect(() => followSettings({ ...slot, FOLLOW_SITES: '' })).toThrow(/FOLLOW_SITES/);
+    expect(() => followSettings({ ...slot, FOLLOW_CLAIMS: 'github.com/team/game' })).toThrow(
+      /FOLLOW_CLAIMS/,
+    );
+    expect(() => followSettings({ ...slot, FOLLOW_CLAIMS: 'https://github.com/team' })).toThrow(
+      /has to name a repository/,
+    );
   });
 
   it('plans a following server: follow.mjs starts, the bundle stays server.mjs', () => {

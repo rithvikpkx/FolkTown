@@ -33,6 +33,7 @@ import { createMatchUi } from './match-ui.js';
 import { attachNetDebug, detachNetDebug } from './netdebug.js';
 import { createRemotePlayers } from './remote-players.js';
 import { clearResume, loadResume, saveResume } from './resume-store.js';
+import { pickServer, serverList } from './servers.js';
 import { createLink } from './socket.js';
 import * as status from './status-ui.js';
 
@@ -77,6 +78,9 @@ const CAMPUS_DIR = 'campus/hifi/';
 const CAMPUS_BAD = 'The campus data failed its check. Reload the page and try again.';
 const START_FAILED = 'Online play failed to start. Reload and try again.';
 const NOT_SET_UP = 'Online play is not set up on this site.';
+const NO_TEST_SERVER =
+  "No game server runs this branch's build yet. If you just pushed, try again in a minute; " +
+  'otherwise start one with: pnpm test-server up';
 const WALK_MODE = 'Online play is off in walk mode.';
 const NOT_CAMPUS =
   "Online play runs only on the full campus, and this page didn't load it. Reload and try again.";
@@ -614,8 +618,8 @@ async function join(options, id) {
   G = await waitForGame(id);
   const refusal = worldRefusal(G);
   if (refusal) throw joinError(0, refusal);
-  const url = gameServer().url;
-  if (!url) throw joinError(0, NOT_SET_UP);
+  const url = await serverForJoin();
+  check(id);
   campus ??= fetchCampus(`${import.meta.env.BASE_URL}${CAMPUS_DIR}`).catch((err) => {
     campus = null;
     throw err;
@@ -703,7 +707,29 @@ function gameServer() {
   return {
     url: wsUrl(param ?? import.meta.env.VITE_GAME_SERVER_URL),
     ignored: !!asked && param === null,
+    asked: param !== null,
   };
+}
+
+/**
+ * The game server to join. A branch preview is built with a list of servers
+ * (`VITE_GAME_SERVERS`) and joins the one that runs its own build (servers.js); every other page
+ * has the one address `gameServer` gives. An address asked for with `?server=` is used as it is.
+ *
+ * @returns {Promise<string>}
+ */
+async function serverForJoin() {
+  const server = gameServer();
+  if (!server.url) throw joinError(0, NOT_SET_UP);
+  const servers = serverList(import.meta.env.VITE_GAME_SERVERS);
+  if (server.asked || servers.length === 0) return server.url;
+  const pick = await pickServer({
+    servers,
+    manifestUrl: `${import.meta.env.BASE_URL}server/manifest.json`,
+    fetch: (url, init) => fetch(url, init),
+  });
+  if (!pick.url) throw joinError(0, NO_TEST_SERVER);
+  return pick.url;
 }
 
 /**

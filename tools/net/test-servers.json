@@ -1,0 +1,17 @@
+{
+  "repo": "https://github.com/rithvikpkx/FolkTown",
+  "project": "folktown",
+  "scope": "rithvikpkx-7614s-projects",
+  "servers": [
+    {
+      "slot": "dev",
+      "url": "wss://folktown-dev.duckdns.org:2089",
+      "id": "af2d7cbd",
+      "follows": "dev"
+    },
+    { "slot": "t1", "url": "wss://folktown.duckdns.org:4553", "id": "87736f0c" },
+    { "slot": "t2", "url": "wss://folktown.duckdns.org:5466", "id": "dc017395" },
+    { "slot": "t3", "url": "wss://folktown.duckdns.org:1881", "id": "f08389e0" },
+    { "slot": "t4", "url": "wss://folktown.duckdns.org:2447", "id": "05229b44" }
+  ]
+}

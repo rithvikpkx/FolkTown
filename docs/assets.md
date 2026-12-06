@@ -475,8 +475,6 @@ Nothing new is downloaded into the game for these buildings except the statue GL
 | interior canvas textures (bronze "Max W. Brown Atrium" letters, Rice Design Studio band lettering) | msee interior | generated in code | n/a | n/a |
 | `public/campus/hotspots/academic-eng/maple.jpg` (reused, no new file) | krannert interior (slat coffers, pod, fascia, table tops) | see the rows above | ambientCG | CC0 |
 | interior canvas textures (cream terrazzo, grey swirl carpet, blue runner, acoustic tile, teal currency mural, fabric weave, starburst upholstery, print upholstery, donor wall, circle lattice, pebbles, Purdue / Drawing Room sign atlas) | krannert interior | generated in code | n/a | n/a |
-| `public/campus/hotspots/academic-eng/maple.jpg` (tinted cherry and tan), `carpet-blue.jpg`, `granite-tile.jpg` (reused, no new file) | rawls atrium interior (cherry walls, stair cheeks, columns; atrium carpet; lobby floor) | see the rows above | ambientCG / Poly Haven | CC0 |
-| interior canvas textures (cream plaster panels; sign atlas: Krannert band, Rawls Hall plaque, directory, floor medallion, café menu and sign, donor wall, posters, banners, markets screen, room plates, clock) | rawls atrium interior | generated in code | n/a | n/a |
 
 Reference photographs are not shipped. They are only used for modelling and the side-by-side shots in `docs/alt/shots/academic-eng/`. Each file's URL, author, licence and size is listed in `reference/alt/<id>/sources.txt`:
 
@@ -488,7 +486,6 @@ Reference photographs are not shipped. They are only used for modelling and the 
 | bhee | 2 | Purdue ECE news (photographer not credited) | both |
 | msee | 3 + 3 interior | Purdue ECE pages (unknown), Jainrajat11 CC BY-SA 3.0; interior: Purdue ECE 2019 news story (unknown, `reference/alt/msee/interior/sources.txt`) | 2 + the 3 interior photos |
 | krannert interior | 6 | OfficeWorks project page https://officeworks.net/projects/purdue-universitys-krannert-school-of-management-drawing-room (author OfficeWorks, licence unknown; `reference/alt/krannert/interior/sources.txt`) | all 6 |
-| rawls interior | 7 | Purdue News Service 2003 dedication story (purdue.edu/uns), Purdue Business "Interior of Rawls" page and Krannert journal timeline (business.purdue.edu), FRP Inc. project page (frpinc.com); photographers not credited, licence unknown (`reference/alt/rawls/interior/sources.txt`) | all 7 |
 | dsai | 3 | JMoga11 CC BY-SA 4.0, MSKTD & Associates architect photo (all rights reserved) | 1 |
 | me | 19 | Commons: Alh225 CC BY-SA 4.0, Diego Delso CC BY-SA 3.0, Chris Light CC BY-SA 3.0, Jasari and Tichnor Brothers public domain, Amerique, Geek404 | 0 |
 | frny | 10 | Commons: Okla201919 CC BY-SA 4.0; Flickr all rights reserved (BoilerMap, Schmidt Associates, bellanox, Aim's Knitting) | 9 |

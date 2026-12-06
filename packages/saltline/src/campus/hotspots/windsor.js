@@ -15,7 +15,7 @@
 //    drive. Glazing pattern, dock doors and the courtyard entrance are not photographed (gap): designed to match the 2005 parapet photo.
 //  - Main entrance: the brick entry pavilion on Vawter's west wing (GIS protrusion, 5.5 x 4.7 m), hipped shingle roof, open porch with a brick
 //    Tudor arch, reached by a ramped walk between the wing and a brick parapet with stone-capped piers, under the iron arch on brick piers.
-import { DoubleSide } from 'three';
+import { DoubleSide, Vector3 } from 'three';
 import { std } from './lib/common.js';
 import { canvasTex } from './lib/g7-extras-kit.js';
 import { kit, pbr } from './lib/g5-farwest-kit.js';
@@ -36,6 +36,10 @@ function archTex() { // cut-iron arch band: inner and outer flat bars, serif cap
 }
 
 const PAV = [[-588.59, 28.82], [-591.92, 25.51], [-595.77, 29.41], [-592.45, 32.72]]; // GIS: entry pavilion on Vawter's west wing
+// The graded pad the halls stand on (terrain within 0.15 m of the module lift; probed 2026-12-06). Off it the ground falls 0.5-1.4 m to
+// 3rd Street and the Krach plaza (north, west) and rises 0.2-0.3 m east of x -527, so site work drawn flat at the lift would float or sink:
+// OSM walks off the pad are left to roads.js (on the terrain), the 3rd Street lamps and rack and the off-pad trees are set on the terrain in afterLift.
+const ON_PAD = (x, z) => x > -612 && x < -527 && z > 8 && z < 100;
 const DROP = new Set([PAV[1].join(','), PAV[2].join(',')]);
 
 export async function build() {
@@ -212,7 +216,7 @@ export async function build() {
 
   // ---------------------------------------------------------------- east courtyard and the 3rd Street frontage
   const site = windsorSite(K, T, {
-    id: 'windsor', centre: [-570, 50], r: 62, ring: vRing, avoid: [vRing, wRing, dRing, PAV],
+    id: 'windsor', centre: [-570, 50], r: 62, ring: vRing, avoid: [vRing, wRing, dRing, PAV], keepSeg: (a, b) => ON_PAD(a[0], a[1]) && ON_PAD(b[0], b[1]),
     lamps: [[-590, 7], [-575, 5.5], [-551, 5.5], [-536, 7], [-546, 50], [-553, 66], [-553, 36], [-600, 38], [-540, 96]],
     racks: [[-548, 7.5, 0, 6], [-583, 97.5, 0, 5]],
     benches: [[-549, 53, -Math.PI / 2], [-549, 59, -Math.PI / 2], [-561, 45, Math.PI / 2], [-561, 66, Math.PI / 2]],
@@ -223,6 +227,33 @@ export async function build() {
   K.fillPoly(B.conc, [[-565.3, 53.3], [-560.5, 53.3], [-560.5, 57.5], [-565.3, 57.5]], 0.055, 0.3);
   for (const [x0, z0, x1, z1] of [[-564.8, 40, -562.6, 49.2], [-564.8, 61.8, -562.6, 71]]) { K.fillPoly(B.mulch, [[x0, z0], [x1, z0], [x1, z1], [x0, z1]], 0.04, 0.5); const pts = []; for (let z = z0 + 0.6; z < z1; z += 1.3) pts.push([(x0 + x1) / 2, z]); K.shrubs(pts, 0.5, 0.8); }
 
-  const h = K.finish({ solids: [vRing, PAV, wRing, dRing], centre: [-570, 50], trees: site.trees, stats: {} });
-  return { ...h, view: { x: -563, z: -12 }, replaces: ['way/128488698'] };
+  const offTrees = site.trees.filter(([x, z]) => !ON_PAD(x, z)), padTrees = site.trees.filter(([x, z]) => ON_PAD(x, z));
+  const h = K.finish({ solids: [vRing, PAV, wRing, dRing], centre: [-570, 50], trees: padTrees, stats: {} });
+  // lift: near and the trees ride with far (the halls, lifted onto the pad), so the near LOD no longer sits 5 cm under the far one and
+  // the loader does not flatten the terrain under the (now pad-sized) near box
+  const kid = (n) => h.group.children.find((c) => c.name === n), near = kid('windsor-near'), far = kid('windsor-far'), props = kid('props');
+  if (far) for (const c of [near, props]) if (c) c.userData.liftWith = far;
+  // afterLift: off-pad furniture onto the terrain. Each item moves as a whole by the terrain at its centre (posts stay plumb).
+  const items = [[-590, 7, 0.35, 0.35], [-575, 5.5, 0.35, 0.35], [-551, 5.5, 0.35, 0.35], [-536, 7, 0.35, 0.35], [-548, 7.5, 3.2, 0.8]]; // [x, z, half-x, half-z]: 3rd St lamps, bike rack
+  const afterLift = ({ terrain: Tr }) => {
+    const w = new Vector3(), base = new Vector3();
+    if (near) {
+      near.updateMatrixWorld(true); near.getWorldPosition(base);
+      near.traverse((m) => {
+        if (!m.isMesh || m.isInstancedMesh || !m.geometry?.attributes?.position) return;
+        const g = m.geometry.clone(), P = g.attributes.position, inv = m.matrixWorld.clone().invert(); let n = 0;
+        for (let i = 0; i < P.count; i++) {
+          w.fromBufferAttribute(P, i).applyMatrix4(m.matrixWorld);
+          const it = items.find(([x, z, hx, hz]) => Math.abs(w.x - x) <= hx && Math.abs(w.z - z) <= hz); if (!it) continue;
+          w.y += Tr.heightAt(it[0], it[1]) - base.y; w.applyMatrix4(inv); P.setXYZ(i, w.x, w.y, w.z); n++;
+        }
+        if (n) { g.computeBoundingSphere(); g.computeBoundingBox(); m.geometry = g; } else g.dispose();
+      });
+    }
+    if (props?.addTrees && offTrees.length) {
+      props.updateMatrixWorld(true); props.getWorldPosition(base);
+      props.addTrees(offTrees.map(([x, z, sp, scale]) => ({ x, z, y: Tr.heightAt(x, z) - base.y, ...(sp ? { sp } : {}), ...(scale ? { scale } : {}) })));
+    }
+  };
+  return { ...h, afterLift, view: { x: -563, z: -12 }, replaces: ['way/128488698'] };
 }

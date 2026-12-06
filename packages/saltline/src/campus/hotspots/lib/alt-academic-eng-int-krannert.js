@@ -113,12 +113,12 @@ function materials() {
   const rep = (t, x, y = x) => { t.repeat.set(x, y); return t; };
   // carpet: grey-blue with dark meandering "map" lines (512 px = 3 m)
   const carpet = canvasTex(512, 512, (g, w, h) => {
-    g.fillStyle = '#76839b'; g.fillRect(0, 0, w, h);
-    for (let i = 0; i < 2600; i++) { g.fillStyle = R() < 0.5 ? 'rgba(40,50,72,0.18)' : 'rgba(170,180,200,0.14)'; g.fillRect(R() * w, R() * h, 2, 2); }
-    g.strokeStyle = 'rgba(34,42,64,0.75)'; g.lineWidth = 2.2; g.lineJoin = 'round';
-    for (let k = 0; k < 26; k++) {
+    g.fillStyle = '#6d7587'; g.fillRect(0, 0, w, h);
+    for (let i = 0; i < 5200; i++) { g.fillStyle = R() < 0.5 ? 'rgba(40,50,72,0.16)' : 'rgba(190,198,214,0.16)'; g.fillRect(R() * w, R() * h, 1.5, 1.5); }
+    g.strokeStyle = 'rgba(36,44,64,0.5)'; g.lineWidth = 1.2; g.lineJoin = 'round';
+    for (let k = 0; k < 44; k++) {
       let x = R() * w, y = R() * h, a = R() * Math.PI * 2; g.beginPath(); g.moveTo(x, y);
-      for (let s = 0; s < 22; s++) { a += (R() - 0.5) * 1.3; x += Math.cos(a) * 14; y += Math.sin(a) * 14; g.lineTo(x, y); }
+      for (let s = 0; s < 18; s++) { a += (R() - 0.5) * 1.5; x += Math.cos(a) * 9; y += Math.sin(a) * 9; g.lineTo(x, y); }
       g.stroke();
     }
   });
@@ -198,7 +198,7 @@ function materials() {
   }, { repeat: false });
   // terrazzo: polished cream matrix with fine tan/white/grey chips (photo 4351; 512 px = 2 m)
   const terr = canvasTex(512, 512, (g, w, h) => {
-    g.fillStyle = '#e4dccb'; g.fillRect(0, 0, w, h);
+    g.fillStyle = '#ede7dd'; g.fillRect(0, 0, w, h);
     for (let i = 0; i < 60; i++) { g.fillStyle = R() < 0.5 ? 'rgba(255,250,238,0.10)' : 'rgba(190,176,150,0.08)'; g.beginPath(); g.ellipse(R() * w, R() * h, 30 + R() * 70, 20 + R() * 50, R() * 3, 0, Math.PI * 2); g.fill(); }
     const C = ['#c9b99c', '#f6f2e8', '#a99a82', '#bfae90', '#d8ccb4', '#8a7f70', '#efe6d4'];
     for (let i = 0; i < 9000; i++) { g.fillStyle = C[(R() * (R() < 0.04 ? 7 : 5)) | 0]; const s = 1 + R() * R() * 3.2; g.fillRect(R() * w, R() * h, s, s * (0.6 + R() * 0.8)); }
@@ -207,7 +207,7 @@ function materials() {
   const maple = rep(tex('hotspots/academic-eng/maple.jpg'), 0.8);
   rep(carpet, 1 / 3); rep(tile, 1 / 1.2); rep(weave, 2); rep(star, 1.6); rep(lattice, 1 / 0.45); rep(pebble, 1 / 0.4);
   const M = {
-    terr: std({ map: terr, roughness: 0.2, envMapIntensity: 0.7, emissive: 0x100e0b }),
+    terr: std({ map: terr, roughness: 0.22, envMapIntensity: 0.25, emissive: 0x26221d }),
     carpet: std({ map: carpet, roughness: 1 }),
     band: std({ map: band, roughness: 1 }),
     tile: std({ map: tile, roughness: 0.9, emissive: 0x2a2a28 }),
@@ -279,7 +279,8 @@ function plan(K, dry) {
   Q('terr', 'y', FL, XC, XE0, 385.4, 389.6, 1); // lobby -> east wing opening
   Q('carpet', 'y', FL, XA, XLB, ZI, ZLS, 1);
   Q('carpet', 'y', FL, XE0, XE1, ZI, ZS1, 1);
-  Q('band', 'y', FL + 0.004, XE0, TB1, 392.6, 394.4, 1, null, [[XE0 / 4, 0], [TB1 / 4, 0], [TB1 / 4, 1], [XE0 / 4, 1]]);
+  Q('band', 'y', FL + 0.004, XE0, 295.6, 392.6, 394.4, 1, null, [[XE0 / 4, 0], [295.6 / 4, 0], [295.6 / 4, 1], [XE0 / 4, 1]]);
+  Q('band', 'y', FL + 0.004, 293.0, 295.6, 386.2, 392.6, 1, null, [[386.2 / 4, 0], [386.2 / 4, 1], [392.6 / 4, 1], [392.6 / 4, 0]]); // bar aisle (photo 4383)
   Q('band', 'y', FL + 0.004, 252.0, XLB, 391.3, 393.1, 1, null, [[0, 0], [5.5 / 4, 0], [5.5 / 4, 1], [0, 1]]);
   Q('vc', 'y', FL + 0.005, 264.2, 267.6, ZI, 385.6, 1, MAT); // walk-off mat
   hit(XA, ZW, XE1, ZS1, -0.3, FL, fl);
@@ -601,9 +602,14 @@ function plan(K, dry) {
     hit(x0 + 0.15, zc - 0.4, x1 + 0.35, zc + 0.4, 0, 0.76);
   };
   // west lounge
-  sectional(249.0, 391.0, 1.9, 60, 215);
-  tub(251.3, 389.4, face(250.4 - 251.3, 390.2 - 389.4)); tub(250.0, 388.5, face(0.4, 1.7));
-  roundTable(250.4, 390.2, 0.36, 0.45);
+  sectional(249.4, 389.4, 1.6, 150, 300);
+  tub(251.0, 389.0, face(249.6 - 251.0, 389.6 - 389.0)); tub(250.4, 390.8, face(249.6 - 250.4, 389.6 - 390.8));
+  roundTable(249.6, 389.6, 0.36, 0.45);
+  // deep lounge (south): wall booth + club pair
+  booth(245.6, 248.0, 394.0, 396.9);
+  roundTable(252.2, 395.0, 0.32, 0.5, 'wood'); club(251.3, 395.0, face(1, 0)); club(253.1, 395.0, face(-1, 0));
+  for (const x of [251.3, 253.1]) hit(x - 0.4, 394.6, x + 0.4, 395.4, 0, 0.8);
+  { const x = 256.9, z = 396.4; CY('vc', x, z, 0.25, FL, 0.42, 10, c3(0xe8e6e0)); fx(x - 0.18, 0.42, z - 0.18, x + 0.18, 1.4, z + 0.18, 'fab', c3(0x3f6a34)); }
   booth(253.4, 255.8, 385.85, 388.55);
   { const x = 256.4, z = 389.5, ry = face(-1, 0);
     rb(x, 0.3, z, 0.7, 0.24, 0.66, ry, 'fab', FBL);
@@ -637,13 +643,13 @@ function plan(K, dry) {
 
   // ---------------------------------------------------------------- lights (8), pools
   const lt = (x, y, z, i, d) => K.light(x, y, z, { intensity: i, distance: d, color: 0xffefd9, decay: 1.6 });
-  lt(251, 3.3, 388.5, 17, 15); // lounge
-  lt(263, 3.3, 386.5, 17, 15); // lobby
-  lt(263, 7.5, 393.5, 19, 16); // stair hall
+  lt(251, 3.3, 391.5, 18, 16); // lounge
+  lt(262.5, 3.3, 389.0, 26, 16); // lobby
+  lt(263, 7.5, 393.5, 24, 17); // stair hall
   lt(277, 3.3, 389, 15, 14); lt(285, 3.3, 389, 15, 14); lt(293, 3.3, 389.5, 15, 14); // east wing
   lt(280.5, 2.7, 396.6, 10, 10); // team rooms
   lt(264.5, 3.2, 397.6, 10, 10); // corridor
-  for (const [x, z, r, i] of [[251, 388.5, 3.6, 0.16], [263, 386.5, 3.6, 0.18], [263.5, 393.0, 3.0, 0.14], [277, 389, 3.4, 0.14], [285, 389, 3.4, 0.14], [293, 389, 3.4, 0.14], [264.5, 397.6, 2.0, 0.14], [293.6, 391.8, 2.2, 0.18]]) K.lightPool(x, z, r, { y: FL + 0.012, intensity: i });
+  for (const [x, z, r, i] of [[251, 391.0, 3.6, 0.16], [262.5, 388.5, 3.6, 0.18], [263.5, 393.0, 3.0, 0.14], [277, 389, 3.4, 0.14], [285, 389, 3.4, 0.14], [293, 389, 3.4, 0.14], [264.5, 397.6, 2.0, 0.14], [293.6, 391.8, 2.2, 0.18]]) K.lightPool(x, z, r, { y: FL + 0.012, intensity: i });
   K.lightPool(264.6, 395.2, 1.8, { y: L2 + 0.012, intensity: 0.12 });
 
   // ---------------------------------------------------------------- camera containment, nav

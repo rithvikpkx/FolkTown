@@ -13,6 +13,7 @@ import { GB, Surf, col, cTex, footing, instances, maskPaved, pump, terrainOf } f
 import { frame, polyFrames, qn, sash, wallHoles, wbox } from './lib/alt-airport-arch.js';
 import { BRICK_U, BRICK_V, CAR_COLOURS, brickBlock, brickWall, carGeometry, curb, drapeRect, fenceRun, lotLight, materials, shrub, sides, stallRow, yielder } from './lib/alt-airport-site.js';
 import { parallaxGlassMaterial } from './lib/glass.js';
+import { niswongerInterior } from './lib/niswonger-interior.js'; // context: Niswonger lobby, atrium and hangar bay interior
 
 const ID = 'airport-niswonger';
 const CX = { x0: -1332.2, z0: 1175.5, x1: -1272, z1: 1249.4 }; // Niswonger complex bbox (base level)
@@ -104,9 +105,13 @@ export async function build(G, zone) {
   const litMat = new MeshBasicMaterial({ vertexColors: true });
   const B = new GB({ uv: true }), V = new GB(), MT = new GB(), GL = new GB({ color: false }), GB2 = new GB({ color: false }), GK = new GB({ uv: true });
   const LG = new GB({ color: false });
+  // context: the lobby door bay's glass (GD) and its two leaves (DL) are their own meshes, drawn only while the interior
+  // (lib/niswonger-interior.js; team alt/context) is hidden; it draws the pair swung open
+  const GD = new GB({ color: false }), DL = new GB();
   const RB = new GB({ uv: true }), SG = new GB({ color: false, uv: true }), GR = new GB({ uv: true }), PT = new GB(), FN = new GB({ color: false, uv: true }), LT = new GB();
 
   const tb = footing(T, h, rect(CX.x0, CX.z0, CX.x1, CX.z1)).base + 0.05, Y = (v) => tb + v, YB = Y(-0.7);
+  const int = niswongerInterior(tb); // context: colliders, lights and interiorBoxes now; meshes on approach (sliced)
   const gblock = (F, u0, u1, v0, v1, d) => qn(GK, F.P(u0, v0, d), F.P(u1, v0, d), F.P(u1, v1, d), F.P(u0, v1, d), F.N, WHITE, [[0, 0], [(u1 - u0) / 1.6, 0], [(u1 - u0) / 1.6, (v1 - v0) / 1.6], [0, (v1 - v0) / 1.6]]);
   const signQ = (F, uLo, uHi, y0, y1, d, uv) => qn(SG, F.P(uHi, y0, d), F.P(uLo, y0, d), F.P(uLo, y1, d), F.P(uHi, y1, d), F.N, null, uv);
   const ribWall = (F, u0, u1, y0, y1, c, holes = [], d = 0) => wallHoles(RB, F, u0, u1, y0, y1, holes, { color: c, su: 1 / 1.2, sv: 1 / 1.2, d });
@@ -152,13 +157,19 @@ export async function build(G, zone) {
   {
     const Fw = frame([-1331, 1200], [-1331, 1189]);
     const gw = { u0: 0, u1: 11, v0: Y(0), v1: Y(4.7) };
-    sash(MT, LG, Fw, gw, { dep: 0.05, bar: 0.07, fc: SILV, cols: 7, tr: [Y(2.6), Y(3.65)], frame: 0.12 });
+    // context: the 7-bay sash is split around the door bay (u 4.71..6.29) so the doors can open: 3 bays either side, a
+    // transom light over the doors in LG, the door glass below it in GD (same bar layout as before from outside)
+    const so = { dep: 0.05, bar: 0.07, fc: SILV, tr: [Y(2.6), Y(3.65)], frame: 0.12 };
+    sash(MT, LG, Fw, { ...gw, u1: 4.71 }, { ...so, cols: 3 }); sash(MT, LG, Fw, { ...gw, u0: 6.29 }, { ...so, cols: 3 });
+    sash(MT, LG, Fw, { ...gw, u0: 4.71, u1: 6.29, v0: Y(2.5) }, { ...so, cols: 1, tr: [Y(3.65)] });
+    qn(GD, Fw.P(4.71, Y(0), -0.05), Fw.P(6.29, Y(0), -0.05), Fw.P(6.29, Y(2.5), -0.05), Fw.P(4.71, Y(2.5), -0.05), Fw.N, null);
     wbox(V, Fw, 0, 11, YB, Y(0.02), -0.2, 0.02, CONC, {});
     // door pair in the 4th bay
     const d0 = 4.71, d1 = 6.29;
-    for (const u of [d0 + 0.04, (d0 + d1) / 2 - 0.03, (d0 + d1) / 2 + 0.03, d1 - 0.04]) wbox(MT, Fw, u - 0.04, u + 0.04, Y(0), Y(2.45), -0.03, 0.03, SILV, {});
+    for (const u of [d0 + 0.04, d1 - 0.04]) wbox(MT, Fw, u - 0.04, u + 0.04, Y(0), Y(2.45), -0.03, 0.03, SILV, {});
+    for (const u of [(d0 + d1) / 2 - 0.03, (d0 + d1) / 2 + 0.03]) wbox(DL, Fw, u - 0.04, u + 0.04, Y(0), Y(2.4), -0.03, 0.03, SILV, {}); // context: leaf stiles in DL
     wbox(MT, Fw, d0, d1, Y(2.4), Y(2.5), -0.03, 0.03, SILV, {});
-    for (const s of [-1, 1]) wbox(MT, Fw, (d0 + d1) / 2 + s * 0.18 - 0.02, (d0 + d1) / 2 + s * 0.18 + 0.02, Y(0.9), Y(1.6), 0.03, 0.08, col(0xdadcdc), {});
+    for (const s of [-1, 1]) wbox(DL, Fw, (d0 + d1) / 2 + s * 0.18 - 0.02, (d0 + d1) / 2 + s * 0.18 + 0.02, Y(0.9), Y(1.6), 0.03, 0.08, col(0xdadcdc), {}); // context: pulls in DL
     // canopy x -1333.2..-1326, z 1183..1200.3, y 4.7..5.7
     const c = { x0: -1333.2, z0: 1183, x1: -1326, z1: 1200.3 }, F = sides(c.x0, c.z0, c.x1, c.z1);
     for (const k of ['W', 'N', 'S']) {
@@ -426,7 +437,7 @@ export async function build(G, zone) {
 
   // ================= ground: plaza, walks, lots, fence =================
   drapeRect(GR, S, -1346, 1185, -1331.4, 1203, 0.1, PCONC, 3);
-  drapeRect(GR, S, -1331.4, 1203.2, -1316.5, 1206, 0.1, PCONC, 3);
+  drapeRect(GR, S, -1331.4, 1203.2, -1329.6, 1206, 0.1, PCONC, 3); // context: clipped at the wing's west wall (it ran through the atrium floor)
   drapeRect(GR, S, -1316.5, 1245.8, -1287, 1249, 0.1, PCONC, 3);
   drapeRect(GR, S, -1330, 1176, -1326, 1177, 0.1, PCONC, 3);
   drapeRect(GR, S, -1392, 1170.6, -1342, 1186, 0.07, ASPH, 3);
@@ -469,8 +480,14 @@ export async function build(G, zone) {
 
   // ================= assemble =================
   const near = new Group(); near.name = ID + '-near';
-  const add = (gb, mat, o) => { if (gb.n) near.add(gb.mesh(mat, o)); };
-  add(B, M.brick); add(V, M.vc); add(MT, M.met); add(GL, M.glass, { cast: false }); add(GB2, blueGlass, { cast: false }); add(LG, lobbyGlass, { cast: false }); add(GK, gbMat, { cast: false });
+  const add = (gb, mat, o) => { if (gb.n) { const m = gb.mesh(mat, o); near.add(m); return m; } }; // context: returns the mesh
+  add(B, M.brick); add(V, M.vc); add(MT, M.met); add(GL, M.glass, { cast: false }); add(GK, gbMat, { cast: false });
+  // context: lobby and curtain-wall glazing look into the interior: parallax while it is hidden, clear while it shows;
+  // the door bay glass and leaves go while it shows (the interior draws the pair open)
+  const blueHid = add(GB2, blueGlass, { cast: false }), lobbyHid = add(LG, lobbyGlass, { cast: false });
+  const blueShow = new Mesh(blueHid.geometry, int.glassBlue), lobbyShow = new Mesh(lobbyHid.geometry, int.glass);
+  blueShow.name = ID + '-wing-clear-glass'; lobbyShow.name = ID + '-lobby-clear-glass'; blueShow.visible = lobbyShow.visible = false; near.add(blueShow, lobbyShow);
+  const doorGlass = add(GD, lobbyGlass, { cast: false }), doorLeaves = add(DL, M.met);
   add(RB, ribMat); add(SG, signMat, { cast: false }); add(GR, M.ground, { cast: false }); add(PT, M.paint, { cast: false }); add(FN, M.fence, { cast: false }); add(LT, litMat, { cast: false });
   group.children.filter((c) => c.isInstancedMesh).forEach((c) => near.add(c));
   near.add(beaconHead);
@@ -480,10 +497,22 @@ export async function build(G, zone) {
 
   const sum = (o) => { let t = 0; o.traverse((m) => { if (m.isMesh && m.geometry.attributes.position) t += ((m.geometry.index ? m.geometry.index.count : m.geometry.attributes.position.count) / 3) * (m.isInstancedMesh ? m.count : 1); }); return Math.round(t); };
   const stats = { tris: sum(near), trisFar: sum(far), draws: near.children.length, cars: cars.length };
+  // context: the lobby, glass-link (WG) and old-hangar (O) footprint prisms are now the interior's shell (world y: walls
+  // from below the falling terrain to the roofs, door gaps, lintels, roof slabs; lib/niswonger-interior.js) plus its own
+  // colliders (floors, furniture, aircraft); `covers` keeps the three footprints covered for street furniture
   const solids = [
-    rect(SBk.x0, SBk.z0, SBk.x1, SBk.z1), rect(-1331.1, 1189, -1326, 1200), rect(A.x0, A.z0, A.x1, A.z1), rect(-1332.2, 1200, -1329.2, 1203.2), rect(WG.x0, WG.z0, WG.x1, WG.z1),
-    rect(-1287, 1175.5, -1272, 1213.3), rect(-1287, 1213.3, -1275.2, 1249.4), rect(O.x0, O.z0, O.x1, O.z1), rect(-1305.5, 1245.8, -1299, 1247.4), B51, quadOf(H52), quadOf(H53),
+    rect(SBk.x0, SBk.z0, SBk.x1, SBk.z1), rect(A.x0, A.z0, A.x1, A.z1), rect(-1332.2, 1200, -1329.2, 1203.2),
+    rect(-1287, 1175.5, -1272, 1213.3), rect(-1287, 1213.3, -1275.2, 1249.4), rect(-1305.5, 1245.8, -1299, 1247.4), B51, quadOf(H52), quadOf(H53),
+    ...int.shell, ...int.solids,
   ];
-  const update = (t) => { beaconHead.rotation.y = -t * ((Math.PI * 2) / 5); }; // 12 rpm
-  return { id: ID, group, solids, replaces: lod.replaces, stats, terrainAware: true, clear: CLEAR, update, view: { x: -1355, z: 1212, yaw: -1.12 } };
+  const update = (t) => {
+    beaconHead.rotation.y = -t * ((Math.PI * 2) / 5); // 12 rpm
+    int.update(); const s = int.isShown(); // context: glazing swap while the interior shows
+    if (lobbyShow.visible !== s) { lobbyShow.visible = blueShow.visible = s; lobbyHid.visible = blueHid.visible = !s; doorGlass.visible = doorLeaves.visible = !s; }
+  };
+  return {
+    id: ID, group, solids, replaces: lod.replaces, stats, terrainAware: true, clear: CLEAR, update, view: { x: -1355, z: 1212, yaw: -1.12 },
+    covers: [rect(-1331.1, 1189, -1326, 1200), rect(WG.x0, WG.z0, WG.x1, WG.z1), rect(O.x0, O.z0, O.x1, O.z1)], // context: shell footprints
+    boxes: int.boxes, interiorBoxes: int.interiorBoxes, lights: int.lights, navOpen: int.navOpen, interior: int.interior, noGrass: int.noGrass, // context
+  };
 }

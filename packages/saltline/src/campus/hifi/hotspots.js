@@ -114,7 +114,7 @@
 //  slabs), whose top makeWalkFloor then uses as the floor; the shooter's capsule physics already worked this way.
 import { Box3, BufferAttribute, BufferGeometry, DynamicDrawUsage, ExtrudeGeometry, Frustum, Group, Matrix4, Mesh, MeshStandardMaterial, Shape, Sphere, Vector2, Vector3 } from 'three';
 import { createLightPool, describeOnly, RANGE } from './lights.js';
-import { compileForWorld, compileShadowDepth, shadowCams } from './prewarm.js';
+import { compileForWorld, compileShadowDepth, prewarmRescan, shadowCams } from './prewarm.js';
 import { fixModule } from './collision-fixes.js';
 import { dropAhead } from './ahead.js';
 import { lampLitTree } from './night.js';
@@ -768,7 +768,7 @@ export function installHotspots(G, root, hot, { physics = true, hide = HIDE, onL
   const buildInterior = async (l) => {
     const it = l.interior;
     if (!it || it.state !== 'pending') return it ? it.group : null;
-    if (!it.build) { it.state = 'built'; adoptInterior(l, it.group, []); intStatus(); return it.group; }
+    if (!it.build) { it.state = 'built'; adoptInterior(l, it.group, []); prewarmRescan(); intStatus(); return it.group; }
     it.state = 'building';
     const ts = performance.now();
     try {
@@ -792,6 +792,7 @@ export function installHotspots(G, root, hot, { physics = true, hide = HIDE, onL
         try { await uploadTextures(gl, group); } catch { /* not fatal */ } // (spread over frames, while hidden)
       }
       adoptInterior(l, group, r.floors);
+      prewarmRescan(); // (frame-rate: its textures may be older than the re-scan's last look; prewarm.js FR_SCAN)
       it.state = 'built';
       IN.built.push(l.name); IN.ms[l.name] = Math.round(performance.now() - ts);
       console.log('[hotspots] interior built', l.name, IN.ms[l.name] + ' ms');
@@ -884,6 +885,7 @@ export function installHotspots(G, root, hot, { physics = true, hide = HIDE, onL
       st('textures');
       try { await uploadTextures(gl, l.group); } catch { /* not fatal */ }
       l.warming = false;
+      prewarmRescan(); // (frame-rate: as for interiors)
       st('done');
       hot.late.built.push(d.name);
       hot.late.ms[d.name] = Math.round(performance.now() - ts);

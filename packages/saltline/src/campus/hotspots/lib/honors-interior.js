@@ -220,7 +220,7 @@ function* plan(K, live, wins) { // world: a generator (yields between rooms), so
   // east bookcase lining, south paneled wall, north face of the partition
   K.wallWithOpenings([-450.45, 38.75], [-450.45, HZ1], { y1: HH, thick: 0.3, mat: 'wall', caps: false });
   K.wallWithOpenings([X0, 67.925], [-450.3, 67.925], { y1: HH, thick: 0.25, mat: 'wall', caps: false });
-  for (let i = 0; i + 1 < RIBS.length; i++) K.bookshelves([HX1 - 0.01, RIBS[i] + 0.22], [HX1 - 0.01, RIBS[i + 1] - 0.22], { y0: FY, h: 2.75, depth: 0.34, shelves: 6, mat: 'wood' });
+  for (let i = 0; i + 1 < RIBS.length; i++) { K.bookshelves([HX1 - 0.01, RIBS[i] + 0.22], [HX1 - 0.01, RIBS[i + 1] - 0.22], { y0: FY, h: 2.75, depth: 0.34, shelves: 6, mat: 'wood' }); yield; } // world: a bay a slice
   bx('wood', HX1 - 0.42, FY + 2.75, RIBS[0], HX1, FY + 2.9, RIBS[4]);
   for (const [z0, z1, x0, x1] of [[67.74, 67.8, HX0, HX1], [38.75, 38.81, HX0, -463.0], [38.75, 38.81, -459.0, HX1]]) {
     bx('wood', x0, FY, z0, x1, 2.6, z1);

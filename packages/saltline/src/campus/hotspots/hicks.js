@@ -653,7 +653,7 @@ function* contentPlan(K) { // world: a generator (yields between sections), so t
   // stacks (north-west), study tables (west), booth pods (centre, along the curtain wall)
   for (const [a, b] of [[77, 82], [83.5, 88.5]]) {
     const sh = (p, q) => K.bookshelves(p, q, { h: 2.1, depth: 0.4, shelves: 5 });
-    sh([a, 303.0], [b, 303.0]); sh([b, 305.98], [a, 305.98]); sh([a, 306.0], [b, 306.0]); sh([b, 309.0], [a, 309.0]);
+    sh([a, 303.0], [b, 303.0]); yield; sh([b, 305.98], [a, 305.98]); yield; sh([a, 306.0], [b, 306.0]); yield; sh([b, 309.0], [a, 309.0]); yield; // world: a run a slice
   }
   yield;
   for (const x of [77.8, 83.8, 89.9]) for (const z of [312.6, 315.2, 320.6, 323.2, 328.2]) {

@@ -291,6 +291,7 @@ export function* elliottPlan(K, dry = false) { // world: a generator (yields bet
   const ORCH = { dir: '+z', y0: H0, rise: 0.024, tread: 0.95, rows: 28, pitch: 0.55, aisles: EI.AISLES, aisle: 1.4 };
   if (!dry) {
     K.seatRows({ x0: EI.SEAT_X0, z0: EI.SEAT_Z0, x1: EI.SEAT_X1, z1: EI.SEAT_Z1 }, { ...ORCH, lite: true, dividers: 4, mat: 'carpet', riserMat: 'riser', seatMat: 'seat', frameMat: 'frame' });
+    yield; // world: the seats and the row shells in two slices
     rowDefs({ x0: EI.SEAT_X0, z0: EI.SEAT_Z0, x1: EI.SEAT_X1 }, ORCH);
   } else { // the same tiers, colliders only (seatRows' tier + aisle half-step colliders: walkable 2.4 cm steps)
     K.seatRows({ x0: EI.SEAT_X0, z0: EI.SEAT_Z0, x1: EI.SEAT_X1, z1: EI.SEAT_Z1 }, { dir: '+z', y0: H0, rise: 0.024, tread: 0.95, rows: 28, pitch: 0.55, aisles: EI.AISLES, aisle: 1.4, lite: true, dividers: 4 });
@@ -330,7 +331,7 @@ export function* elliottPlan(K, dry = false) { // world: a generator (yields bet
   K.slab({ x0: 0.5, z0: 38.5, x1: 58.1, z1: 55.9 }, EI.BALC, { thick: 0.5, mat: 'carpet', soffit: 'ceil', edge: 'frame' });
   const BAL = { x0: EI.SEAT_X0, z0: 39.3, x1: EI.SEAT_X1, z1: 55.9 };
   const BALO = { dir: '+z', y0: EI.BALC, rise: 0.35, tread: 0.92, rows: 18, pitch: 0.55, aisles: EI.AISLES, aisle: 1.4 };
-  if (!dry) { K.seatRows(BAL, { ...BALO, lite: true, dividers: 4, mat: 'carpet', riserMat: 'riser', seatMat: 'seat', frameMat: 'frame' }); rowDefs(BAL, BALO); }
+  if (!dry) { K.seatRows(BAL, { ...BALO, lite: true, dividers: 4, mat: 'carpet', riserMat: 'riser', seatMat: 'seat', frameMat: 'frame' }); yield; rowDefs(BAL, BALO); } // world: (yield) two slices
   else { // seatRows' tiers + aisle half steps (walkable 0.175 m steps), all noNav / noProxy: the promenade runs underneath
     const o = { noNav: true, noProxy: true };
     for (let i = 1; i < BALO.rows; i++) K.collide(rect(BAL.x0, BAL.z0 + i * BALO.tread, BAL.x1, BAL.z0 + (i + 1) * BALO.tread), EI.BALC, EI.BALC + i * BALO.rise, o);

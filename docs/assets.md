@@ -475,6 +475,8 @@ Nothing new is downloaded into the game for these buildings except the statue GL
 | interior canvas textures (bronze "Max W. Brown Atrium" letters, Rice Design Studio band lettering) | msee interior | generated in code | n/a | n/a |
 | `public/campus/hotspots/academic-eng/maple.jpg` (reused, no new file) | krannert interior (slat coffers, pod, fascia, table tops) | see the rows above | ambientCG | CC0 |
 | interior canvas textures (cream terrazzo, grey swirl carpet, blue runner, acoustic tile, teal currency mural, fabric weave, starburst upholstery, print upholstery, donor wall, circle lattice, pebbles, Purdue / Drawing Room sign atlas) | krannert interior | generated in code | n/a | n/a |
+| `public/campus/hotspots/academic-eng/maple.jpg` (reused, no new file) | bhee interior (high-tops, tables, red-wood doors tinted) | see the rows above | ambientCG | CC0 |
+| interior canvas textures (buff terrazzo, grey wood-look LVT, carpet tile, blue-grey herringbone carpet, acoustic tile, sign atlas: school name, EMMETT KILGORE UNDERGRADUATE WING letters, HKN plaques, cartoon, dedication plaque, whiteboard, TVs) | bhee interior | generated in code | n/a | n/a |
 
 Reference photographs are not shipped. They are only used for modelling and the side-by-side shots in `docs/alt/shots/academic-eng/`. Each file's URL, author, licence and size is listed in `reference/alt/<id>/sources.txt`:
 
@@ -484,6 +486,7 @@ Reference photographs are not shipped. They are only used for modelling and the 
 | potr | 5 + ortho note | Purdue CoE page, Flickr jkozik and BoilerMap (all rights reserved), BSA LifeStructures photo. Aerial crops (Esri, IndianaMap CC0) scratch only | 5 |
 | phys | 8 | Julian Herzog CC BY 4.0, Tichnor Brothers public domain, Boston Public Library BY 2.0; Flickr davydeagle, BoilerMap, laurenkdavis (all rights reserved), thoth188 BY-NC-SA | 5 |
 | bhee | 2 | Purdue ECE news (photographer not credited) | both |
+| bhee interior | 14 | MSKTD & Associates architect photos of the 2023-25 renovation (project page https://msktd.com/project/purdue-university-brown-family-hall-bhee/ and the Behind the Design journal entry; photographer not credited, licence unknown; `reference/alt/bhee/interior/sources.txt`) | all 14 |
 | msee | 3 + 3 interior | Purdue ECE pages (unknown), Jainrajat11 CC BY-SA 3.0; interior: Purdue ECE 2019 news story (unknown, `reference/alt/msee/interior/sources.txt`) | 2 + the 3 interior photos |
 | krannert interior | 6 | OfficeWorks project page https://officeworks.net/projects/purdue-universitys-krannert-school-of-management-drawing-room (author OfficeWorks, licence unknown; `reference/alt/krannert/interior/sources.txt`) | all 6 |
 | dsai | 3 | JMoga11 CC BY-SA 4.0, MSKTD & Associates architect photo (all rights reserved) | 1 |
@@ -512,8 +515,8 @@ Reference photographs are not shipped. They are only used for modelling and the 
 | Terminal reference photos (Flickr) | flickr.com/photos/144923468@N08, flickr.com/photos/nina_pix; listed in `sources.txt` | Danielator36, Nina Haghighi | All Rights Reserved (needs-clearance) |
 | Tower reference photos (`reference/alt/airport-tower/`, 9 files) | purdue.edu airport pages + Flickr; listed in `sources.txt` | Purdue University; Danielator36 | unknown / All Rights Reserved (needs-clearance) |
 | Niswonger, SimCenter, hangar reference photos (`reference/alt/airport-*/`) | listed per file in each `sources.txt` | Purdue University and others | mostly needs-clearance |
-| `airport-aircraft/archer-purdue*.glb`, `seminole-purdue.glb` (PA-28 base) | https://gitlab.com/flightgear/fgdata/-/tree/next/AI/Aircraft/pa-28 | David Megginson; AI model by Brett Harrison | GPL-2.0 |
-| `airport-aircraft/cirrus-sr20.glb` (Cirrus SR22 AI model) | https://svn.code.sf.net/p/flightgear/fgaddon/trunk/Aircraft/Cirrus-SR22/AI/Aircraft/Cirrus-SR22/Models/ | Emmanuel Baranger, 2013 | GPL-2.0 |
+| `airport-aircraft/archer-purdue*.glb`, `seminole-purdue.glb` (PA-28 base; the Seminole also stands in the Niswonger hangar bay interior; Purdue P livery needs-clearance) | https://gitlab.com/flightgear/fgdata/-/tree/next/AI/Aircraft/pa-28 | David Megginson; AI model by Brett Harrison | GPL-2.0 |
+| `airport-aircraft/cirrus-sr20.glb` (Cirrus SR22 AI model; also in the Niswonger hangar bay interior) | https://svn.code.sf.net/p/flightgear/fgaddon/trunk/Aircraft/Cirrus-SR22/AI/Aircraft/Cirrus-SR22/Models/ | Emmanuel Baranger, 2013 | GPL-2.0 |
 | `airport-aircraft/citation-bravo.glb` | fgdata `AI/Aircraft/Citation-Bravo` | FlightGear contributors | GPL-2.0 |
 | `airport-aircraft/crj200-united.glb` | fgdata `AI/Aircraft/CR2` | Ian (Yves) Tolosa, 2019 | GPL-2.0; United Express livery needs-clearance |
 | `airport-aircraft/kingair-b200.glb` | fgdata `AI/Aircraft/beech-200` | Brett Harrison | GPL-2.0 |

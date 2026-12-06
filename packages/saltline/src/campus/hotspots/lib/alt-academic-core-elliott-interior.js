@@ -75,6 +75,7 @@ export function elliottInteriorMats() {
   const exitT = hasDOM ? exitTexture() : null;
   const exit = m(exitT ? 0xffffff : 0x3a0806, 0.6, exitT ? { emissive: 0xffffff, emissiveIntensity: 1.4, emissiveMap: exitT } : { emissive: 0xff2010, emissiveIntensity: 0.6 });
   if (exitT) { exit.map = exitT; exitT.repeat.set(1 / 0.6, 1 / 0.25); }
+  const DIM = { envMapIntensity: 0.35 };
   const beamT = hasDOM ? beamTexture() : null;
   const beam = new MeshBasicMaterial({ color: 0x2c4cff, map: beamT, transparent: true, opacity: 0.55, blending: AdditiveBlending, depthWrite: false, side: DoubleSide, fog: false });
   // (not flagged userData.interior: hifi/index.js would give it the interior env probe, and on a MeshBasicMaterial the
@@ -83,12 +84,13 @@ export function elliottInteriorMats() {
     terrazzo: mapped(m(0xf4eee2, 0.4), T('hifi/elliott/terrazzo.jpg'), 0.25),
     planks: mapped(m(0xb8a690, 0.6), T('hifi/elliott/stage-planks.jpg'), 0.35),
     velour: mapped(m(0xd8d0d0, 0.95), T('hifi/elliott/velour.jpg'), 0.5),
-    plaster: m(0xeadfc8, 0.92), dome: m(0xe0d0ae, 0.9), panel: m(0x1e1918, 0.9), wood: m(0x5a3a26, 0.55),
+    plaster: m(0xeadfc8, 0.92), dome: m(0xe0d0ae, 0.9), panel: m(0x1e1918, 0.9, DIM), wood: m(0x5a3a26, 0.55),
     flute: mapped(m(hasDOM ? 0xffffff : 0xe2d6bc, 0.85), hasDOM ? fluteTexture() : null, 1.25, 0.5),
-    black: m(0x0d0d0e, 0.95), prosc: m(0x17181e, 0.85), brass: m(0xb88f4c, 0.35, { metalness: 0.7 }), gilt: m(0xcfa95e, 0.45, { metalness: 0.45 }),
+    black: m(0x0d0d0e, 0.95), prosc: m(0x17181e, 0.85, DIM), brass: m(0xb88f4c, 0.35, { metalness: 0.7 }), gilt: m(0xcfa95e, 0.45, { metalness: 0.45 }),
     // polish (6 Dec): the house reads dark like the ref (concert photo): near-black walls/ceiling/beams, two seat tones on
     // alternate rows, dark seat-back shells, cool blue house cove + ceiling lenses, amber aisle step lights (the warm cove)
-    carpet: m(0x3c1c1b, 0.97), seat: m(0x7c2228, 0.9), seatB: m(0x56161b, 0.9), shell: m(0x1e0b0d, 0.8), frame: m(0x1c1a1a, 0.7), riser: m(0x261a19, 0.9), ceil: m(0x141316, 0.92), beam: m(0x24201e, 0.88),
+    // (the house's dark surfaces take a fraction of the interior env probe: the lit foyer/stage in the probe greyed them)
+    carpet: m(0x3c1c1b, 0.97, DIM), seat: m(0x7c2228, 0.9, DIM), seatB: m(0x56161b, 0.9, DIM), shell: m(0x1e0b0d, 0.9, DIM), frame: m(0x120708, 0.95, DIM), riser: m(0x261a19, 0.9, DIM), ceil: m(0x141316, 0.92), beam: m(0x24201e, 0.88),
     light: emi(0xffe2b8, 2.2), cove: emi(0xffc47a, 1.6), coveH: emi(0x6a8cff, 0.9), blueLT: emi(0x6f9bff, 2.6), oculus: emi(0xffdcaa, 1.5), exit, beamB: beam,
     inlay: m(0xc09450, 0.35, { metalness: 0.7, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 }),
   };

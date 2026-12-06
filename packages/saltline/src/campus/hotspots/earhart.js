@@ -8,6 +8,7 @@
 import { makeKit, makeFace, fBox, rBox, vCyl, tube, blob, fillPoly, ribbon, inPoly } from './lib/alt-dorms-sw-kit.js';
 import { buildTwin, siteKit, SHARED_ES } from './lib/alt-dorms-sw-es.js';
 import SITE from './lib/alt-dorms-sw-site-es.js';
+import { earhartInterior } from './lib/earhart-interior.js'; // interior: the dining court room (lib/earhart-interior.js)
 
 const ID = 'earhart';
 const C = [-922, 162];
@@ -42,6 +43,9 @@ const clipZ = (ring, z0) => { // Sutherland-Hodgman against z >= z0
   }
   return out;
 };
+const clipZmax = (ring, z1) => clipZ(ring.map(([x, z]) => [x, -z]), -z1).map(([x, z]) => [x, -z]); // interior: keep z <= z1
+// interior: the dining room behind the storefront (lib/earhart-interior.js owns its walls, colliders and contents)
+const RING = [[-942.2, 161.3], [-904.8, 161.3], [-904.8, 186.74], [-942.2, 186.74]];
 
 export async function build(G = {}, zone = {}) {
   void zone;
@@ -54,6 +58,7 @@ export async function build(G = {}, zone = {}) {
   const frontFace = makeFace([-952.5, 187.1], [-891.0, 187.1], FRONT);
   const { solids: twinSolids } = buildTwin(K, {
     parts: PARTS, cx: -922, lantTop: 10.5, spandrel: '#9e9097', farBrick: '#86402f', inter: B.dining,
+    open: { store: true }, // interior: no painted room behind the storefront glass (the real room is built behind it)
     dockFace: [[-915.5, 130.3], [-928.9, 130.4]], sideDoors: DOORS, frontFace,
     front: {
       edge: [[-952.5, 187.1], [-891.0, 187.1]],
@@ -66,8 +71,17 @@ export async function build(G = {}, zone = {}) {
       ],
       canopy: [-932.5, -904.5, 2.0],
     },
-    vest: { ring: VEST, back: [[-941.7, 187.1], [-932.5, 187.1]], dI: 6, canopy: [-943.2, -931.0, 6.4], sign: 'EARHART DINING COURT' },
+    vest: { ring: VEST, back: [[-941.7, 187.1], [-932.5, 187.1]], dI: 6, canopy: [-943.2, -931.0, 6.4], sign: 'EARHART DINING COURT', open: true }, // interior: open: door leaves ajar
   });
+  // interior: eager stand-ins until the interior builds (floor, ceiling, back and end walls of the room, all in the shell)
+  {
+    fillPoly(B.ifloor, RING, 0.012, 0.5);
+    const [x0, x1, z0, z1] = [-942.2, -904.8, 161.3, 186.74], L = x1 - x0, D = z1 - z0;
+    B.ceil.q([x0, 3.44, z0], [x1, 3.44, z0], [x1, 3.44, z1], [x0, 3.44, z1], 0.3, 0.3); // faces down
+    B.dining.q([x0, 0.012, 161.28], [x1, 0.012, 161.28], [x1, 3.44, 161.28], [x0, 3.44, 161.28], 1, 1, [[0, 0], [L / 12, 0], [L / 12, 0.82], [0, 0.82]]);
+    B.dining.q([-942.22, 0.012, z1], [-942.22, 0.012, z0], [-942.22, 3.44, z0], [-942.22, 3.44, z1], 1, 1, [[0, 0], [D / 12, 0], [D / 12, 0.82], [0, 0.82]]);
+    B.dining.q([-904.78, 0.012, z0], [-904.78, 0.012, z1], [-904.78, 3.44, z1], [-904.78, 3.44, z0], 1, 1, [[0, 0], [D / 12, 0], [D / 12, 0.82], [0, 0.82]]);
+  }
 
   // =========================================================== site
   const rings = [OUTLINE];
@@ -145,17 +159,25 @@ export async function build(G = {}, zone = {}) {
 
   // =========================================================== far LOD ground
 
+  // interior: FRONT and VEST are no longer solid (the interior's shell colliders replace them); the lantern stops at the
+  // room's back wall (z 161) so its foot over the room comes from the interior shell instead
+  const statueSq = [[sx - 0.85, sz - 0.85], [sx + 0.85, sz - 0.85], [sx + 0.85, sz + 0.85], [sx - 0.85, sz + 0.85]];
   const solids = [
-    ...twinSolids,
-    { poly: VEST, top: 4.0 },
-    { poly: [[sx - 0.85, sz - 0.85], [sx + 0.85, sz - 0.85], [sx + 0.85, sz + 0.85], [sx - 0.85, sz + 0.85]], top: 3.3 },
+    ...twinSolids.filter((s) => s.poly !== FRONT).map((s) => (s.poly === PARTS[4].ring ? { ...s, poly: clipZmax(s.poly, 161) } : s)),
+    { poly: statueSq, top: 3.3 },
   ];
   const view = { x: -937, z: 211, yaw: 0 };
-  return K.finish({
+  const h = K.finish({
     id: ID, G, baseY, pad: PAD, C, FAR: 280, trees, solids, clear: [PAD], view,
     replaces: ['way/128488694', 'relation/14480208', 'relation/14480209', 'way/1087770431', 'way/1087770432', 'way/1087770433', 'way/1087770434'],
     extra: { lamps: lamps.length },
   });
+  // interior: the dining court (colliders, nav, lights now; meshes on approach via interior.warm + a sliced build)
+  const I = earhartInterior(baseY);
+  h.solids.push(...I.solids);
+  h.boxes = I.boxes; h.interiorBoxes = I.interiorBoxes; h.navOpen = I.navOpen; h.lights = I.lights; h.interior = I.interior;
+  h.covers = [...PARTS.filter((p) => p.t !== 'pent').map((p) => p.ring), VEST, statueSq]; // hotspot covers: full footprint
+  return h;
 }
 
 // smooth generalized cylinder: path of [x, y, z, rx, rz] (elliptical sections, rx along world x projected off the path),

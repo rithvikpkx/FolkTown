@@ -14,12 +14,12 @@ import {
   PlaneGeometry,
   RepeatWrapping,
   SRGBColorSpace,
-  TextureLoader,
   Matrix3,
   Vector2,
   Vector4,
 } from 'three';
 import { lampLit } from './hifi/night.js';
+import { loadTex } from './hifi/ktx2.js';
 
 const BASE = (import.meta.env?.BASE_URL ?? '/') + 'campus/';
 const MARGIN = 60; // mask covers bounds + this; beyond it the ground is plain grass
@@ -176,11 +176,10 @@ export function getDecals(zone) {
 }
 
 function loadSet(name, aniso, tiles, dir = '', only, sfx = '') {
-  const L = new TextureLoader();
   const out = {};
   for (const [k, cs] of [['albedo', SRGBColorSpace], ['normal', NoColorSpace], ['roughness', NoColorSpace]]) {
     if (only && !only.includes(k)) continue;
-    const t = L.load(`${BASE}${dir}${name}-${k}${sfx}.jpg`);
+    const t = loadTex(`${BASE}${dir}${name}-${k}${sfx}.jpg`); // (?ktx2=1: KTX2 copy, team world trial)
     t.wrapS = t.wrapT = RepeatWrapping;
     t.colorSpace = cs;
     t.anisotropy = aniso;

@@ -515,8 +515,8 @@ Reference photographs are not shipped. They are only used for modelling and the 
 | Terminal reference photos (Flickr) | flickr.com/photos/144923468@N08, flickr.com/photos/nina_pix; listed in `sources.txt` | Danielator36, Nina Haghighi | All Rights Reserved (needs-clearance) |
 | Tower reference photos (`reference/alt/airport-tower/`, 9 files) | purdue.edu airport pages + Flickr; listed in `sources.txt` | Purdue University; Danielator36 | unknown / All Rights Reserved (needs-clearance) |
 | Niswonger, SimCenter, hangar reference photos (`reference/alt/airport-*/`) | listed per file in each `sources.txt` | Purdue University and others | mostly needs-clearance |
-| `airport-aircraft/archer-purdue*.glb`, `seminole-purdue.glb` (PA-28 base) | https://gitlab.com/flightgear/fgdata/-/tree/next/AI/Aircraft/pa-28 | David Megginson; AI model by Brett Harrison | GPL-2.0 |
-| `airport-aircraft/cirrus-sr20.glb` (Cirrus SR22 AI model) | https://svn.code.sf.net/p/flightgear/fgaddon/trunk/Aircraft/Cirrus-SR22/AI/Aircraft/Cirrus-SR22/Models/ | Emmanuel Baranger, 2013 | GPL-2.0 |
+| `airport-aircraft/archer-purdue*.glb`, `seminole-purdue.glb` (PA-28 base; the Seminole also stands in the Niswonger hangar bay interior; Purdue P livery needs-clearance) | https://gitlab.com/flightgear/fgdata/-/tree/next/AI/Aircraft/pa-28 | David Megginson; AI model by Brett Harrison | GPL-2.0 |
+| `airport-aircraft/cirrus-sr20.glb` (Cirrus SR22 AI model; also in the Niswonger hangar bay interior) | https://svn.code.sf.net/p/flightgear/fgaddon/trunk/Aircraft/Cirrus-SR22/AI/Aircraft/Cirrus-SR22/Models/ | Emmanuel Baranger, 2013 | GPL-2.0 |
 | `airport-aircraft/citation-bravo.glb` | fgdata `AI/Aircraft/Citation-Bravo` | FlightGear contributors | GPL-2.0 |
 | `airport-aircraft/crj200-united.glb` | fgdata `AI/Aircraft/CR2` | Ian (Yves) Tolosa, 2019 | GPL-2.0; United Express livery needs-clearance |
 | `airport-aircraft/kingair-b200.glb` | fgdata `AI/Aircraft/beech-200` | Brett Harrison | GPL-2.0 |

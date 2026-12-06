@@ -48,7 +48,10 @@ Final shots (in-game renders from `tools/alt-core-world.mjs`, poses `ra-01`, `ra
 
 ## Honest gaps
 
-- Storefront interiors read dark; no modelled interiors.
+- Storefront interiors read dark. The exception is the walk-in atrium behind the Grant St door (alt/academic-eng, December
+  2026): `lib/alt-academic-eng-int-rawls.js` plus a hook here (veiled lobby storefronts and door glass, a roof cap hole over
+  the atrium, solids [0] and [1] carved in place and `slabSolids()` appended). Details in
+  `docs/alt/academic-eng/interiors.md` (Rawls Hall atrium).
 - Curtain glass is flat light glass, not reflective like the photos.
 - Brick is a little lighter and more even than the photos; the limestone reads a shade warmer and darker than the pale stone in r0a50d2fc.
 - Rooftop plant is generic boxes; the SW block ground floor is generic.

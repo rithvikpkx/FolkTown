@@ -123,6 +123,12 @@ function atlasTex() {
   const t = tex(c); t.wrapS = t.wrapT = 1001; t.anisotropy = 4; return t;
 }
 
+function acousticTex() { // 1.2 m of servery ceiling: 2 x 2 lay-in fissured acoustic tiles (0.6 m) in a light grey tee grid
+  const r = rng(61), c = cv(256, 256), g = c.getContext('2d'); g.fillStyle = '#ebe7dd'; g.fillRect(0, 0, 256, 256);
+  for (let i = 0; i < 1400; i++) { g.fillStyle = r() < 0.6 ? 'rgba(120,112,98,.22)' : 'rgba(255,255,255,.35)'; g.fillRect(r() * 256, r() * 256, 1 + r() * 3, 1); }
+  g.fillStyle = '#c9c4ba'; for (const k of [0, 128]) { g.fillRect(k, 0, 3, 256); g.fillRect(0, k, 256, 3); }
+  return tex(c, 1 / 1.2, 1 / 1.2);
+}
 /** materials, keyed for the kit (only called in build()) */
 function materials() {
   const std = (o) => new MeshStandardMaterial({ side: DoubleSide, ...o });
@@ -133,14 +139,14 @@ function materials() {
   const M = {
     terrC: std({ map: tz, color: 0xf0e4cc, roughness: 0.3, metalness: 0.05 }), terrD: std({ map: tz, color: 0x5e6460, roughness: 0.34, metalness: 0.05 }),
     tile: std({ map: tileTex(), roughness: 0.55 }), carpet: std({ map: carpetTex(), roughness: 1 }), coffer: std({ map: cofferTex(), roughness: 0.7 }),
-    plaster: std({ color: 0xece4d2, roughness: 0.92 }), ceil: std({ color: 0xf0ead8, roughness: 0.95 }), brick: std({ map: brick, color: 0xe8a890, roughness: 0.88 }),
+    plaster: std({ color: 0xece4d2, roughness: 0.92 }), ceil: std({ color: 0xf0ead8, roughness: 0.95 }), acoustic: std({ map: acousticTex(), roughness: 0.95 }), brick: std({ map: brick, color: 0xe8a890, roughness: 0.88 }),
     oak: std({ map: wd, color: 0xd8a868, roughness: 0.45 }), dwood: std({ color: 0x3a2618, roughness: 0.55 }), cherry: std({ map: wd, color: 0xa85a34, roughness: 0.42 }), maple: std({ map: wd, color: 0xf6dca4, roughness: 0.5 }),
     stone: std({ color: 0xdcd0b8, roughness: 0.8 }), granite: std({ map: graniteTex(), roughness: 0.22, metalness: 0.1 }),
     steel: std({ color: 0xb4b8bc, roughness: 0.3, metalness: 0.75 }), frame: std({ color: 0x1c1c1e, roughness: 0.5, metalness: 0.3 }), glass,
     day: glow(0xdfe9f2, null, 1), light: glow(0xfff4e0, null, 1.7), amber: glow(0xffb060, null, 1.4),
     brass: std({ color: 0xc9a050, roughness: 0.35, metalness: 0.7 }), copper: std({ color: 0xd2804a, roughness: 0.25, metalness: 0.85 }),
     fabric: std({ map: fabricTex(), roughness: 0.9 }), seatP: std({ color: 0x5a2a44, roughness: 0.8 }), laminate: std({ color: 0x8a9278, roughness: 0.45 }), leaf: std({ color: 0x4a7a3a, roughness: 0.8 }),
-    prints: std({ map: at, roughness: 0.5 }), screens: glow(0xffffff, at, 1.0), food: std({ vertexColors: true, roughness: 0.6 }),
+    prints: std({ map: at, roughness: 0.5 }), screens: glow(0xffffff, at, 1.0), food: std({ vertexColors: true, roughness: 0.32 }),
   };
   M.screens.color.set(0x111111); M.screens.map = at;
   for (const [k, m] of Object.entries(M)) { m.name = 'windsor_' + k; if (k !== 'glass' && k !== 'light') m.userData.interior = true; }
@@ -382,7 +388,10 @@ function plan(K, W) {
   solid(-567.12, 61.05, -566.74, 66.43, -2, F, { surface: 'concrete' });
 
   // ================================================================ servery (west, open to the nave under the bulkhead)
-  hplane('tile', SX0, SZ0, SX1, SZ1, F); hplane('ceil', SX0, SZ0, SX1, SZ1, CA, true);
+  hplane('tile', SX0, SZ0, SX1, SZ1, F); hplane('acoustic', SX0, SZ0, SX1, SZ1, CA, true);
+  // 2 x 4 recessed troffers in the tile grid (two runs between the line and the nave), cans in the strip behind the line
+  for (const x of [-599.9, -597.3]) for (let z = 46.4; z < 65; z += 2.4) { bx('steel', x - 0.33, CA - 0.025, z - 0.63, x + 0.33, CA - 0.005, z + 0.63); hplane('light', x - 0.29, z - 0.59, x + 0.29, z + 0.59, CA - 0.027, true); }
+  for (let z = 46.4; z < 65; z += 2.4) { cyl('steel', [-604.5, CA - 0.03, z], [-604.5, CA - 0.005, z], 0.1, 10); disc('light', -604.5, CA - 0.032, z, 0.08, true, 10); }
   solid(SX0, SZ0, SX1, SZ1, -2, F, { surface: 'stone' });
   const fB = frame([SX0, SZ0], [SX0, SZ1], [1, 0]), fN = frame([SX0, SZ0], [SX1, SZ0], [0, 1]), fS = frame([SX0, SZ1], [SX1, SZ1], [0, -1]);
   for (const f of [fB, fN, fS, frame([SX1, SZ0], [SX1, NZ0], [-1, 0]), frame([SX1, NZ1], [SX1, SZ1], [-1, 0])]) {
@@ -401,11 +410,13 @@ function plan(K, W) {
   const Bf = K.buf('food', true);
   const FOOD = [[0.85, 0.62, 0.28], [0.62, 0.38, 0.18], [0.92, 0.82, 0.45], [0.35, 0.55, 0.22], [0.85, 0.22, 0.15], [0.95, 0.9, 0.8], [0.55, 0.32, 0.16]];
   for (let i = 0; i < 4; i++) { const z = 50.15 + i * 0.5; bx('steel', -605.35, F + 0.92, z - 0.12, -604.85, F + 1.1, z + 0.12); K.box(Bf, -605.1, F + 1.3, z, 0.15, 0.36, 0.15, 0, FOOD[i]); cyl('glass', [-605.1, F + 1.1, z], [-605.1, F + 1.52, z], 0.09, 10); disc('steel', -605.1, F + 1.52, z, 0.095, false, 10); }
-  // front counter: cherry, granite top, food pans, sneeze glass, steel tray slide
+  // front counter: cherry, granite top, food pans (a base and a few glossy mounds each), sneeze glass, steel tray slide
+  const pr = rng(97);
   for (const [z0, z1] of [[46.6, 54.2], [56.6, 64.2]]) {
     bx('cherry', -602.9, F, z0, -601.9, F + 0.88, z1); bx('granite', -602.95, F + 0.88, z0 - 0.03, -601.85, F + 0.92, z1 + 0.03);
     bx('steel', -601.9, F + 0.8, z0, -601.6, F + 0.84, z1); for (let z = z0 + 0.3; z < z1; z += 1.5) bx('steel', -601.9, F + 0.5, z - 0.02, -601.7, F + 0.8, z + 0.02);
-    for (let z = z0 + 0.35, i = 0; z < z1 - 0.3; z += 0.6, i++) { bx('steel', -602.7, F + 0.915, z - 0.27, -602.1, F + 0.935, z + 0.27); K.box(Bf, -602.4, F + 0.94, z, 0.52, 0.02, 0.48, 0, FOOD[(i * 3 + (z0 | 0)) % FOOD.length]); }
+    for (let z = z0 + 0.35, i = 0; z < z1 - 0.3; z += 0.6, i++) { bx('steel', -602.7, F + 0.915, z - 0.27, -602.1, F + 0.935, z + 0.27); const fc = FOOD[(i * 3 + (z0 | 0)) % FOOD.length]; K.box(Bf, -602.4, F + 0.94, z, 0.52, 0.02, 0.48, 0, fc);
+      for (let k = 0; k < 4; k++) { const t = 0.85 + pr() * 0.3, hh = 0.015 + pr() * 0.035; K.box(Bf, -602.4 + (pr() - 0.5) * 0.3, F + 0.95 + hh / 2, z + (pr() - 0.5) * 0.3, 0.12 + pr() * 0.12, hh, 0.12 + pr() * 0.12, pr() * 1.5, fc.map((v) => Math.min(1, v * t))); } }
     qn(B('glass'), [-602.0, F + 1.05, z0], [-602.0, F + 1.05, z1], [-602.3, F + 1.45, z1], [-602.3, F + 1.45, z0], [0.8, 0.6, 0]);
     for (let z = z0 + 0.05; z <= z1; z += (z1 - z0 - 0.1) / 4) K.beam(B('steel'), [-602.6, F + 0.92, z], [-602.3, F + 1.47, z], 0.025);
     solid(-602.95, z0 - 0.03, -601.6, z1 + 0.03, F, F + 1.0, { surface: 'wood' });
@@ -421,7 +432,12 @@ function plan(K, W) {
   }
   // soup island with three copper kettles; maple butcher block on turned legs
   sbx('cherry', -599.1, F, 52, -598.0, F + 0.86, 56, { surface: 'wood' }); bx('granite', -599.15, F + 0.86, 51.95, -597.95, F + 0.9, 56.05);
-  for (const z of [52.7, 54.0, 55.3]) { const x = -598.55; bx('steel', x - 0.3, F + 0.9, z - 0.3, x + 0.3, F + 0.93, z + 0.3); cyl('copper', [x, F + 0.93, z], [x, F + 1.27, z], 0.22, 12); cyl('brass', [x, F + 1.18, z], [x, F + 1.21, z], 0.232, 12); cone('steel', x, z, F + 1.27, 0.225, F + 1.33, 0.05, 12); }
+  for (const z of [52.7, 54.0, 55.3]) { // round copper kettle: steel base ring, brass band, domed hinged lid with knob, side ring handles
+    const x = -598.55; bx('steel', x - 0.3, F + 0.9, z - 0.3, x + 0.3, F + 0.93, z + 0.3); cyl('steel', [x, F + 0.93, z], [x, F + 0.97, z], 0.2, 24);
+    cone('copper', x, z, F + 0.97, 0.2, F + 1.03, 0.225, 24); cyl('copper', [x, F + 1.03, z], [x, F + 1.27, z], 0.225, 24); cyl('brass', [x, F + 1.18, z], [x, F + 1.21, z], 0.232, 24);
+    cone('steel', x, z, F + 1.27, 0.232, F + 1.3, 0.2, 24); cone('steel', x, z, F + 1.3, 0.2, F + 1.36, 0.08, 24); cyl('frame', [x, F + 1.36, z], [x, F + 1.4, z], 0.025, 8);
+    for (const s of [-1, 1]) { K.beam(B('brass'), [x, F + 1.2, z + s * 0.225], [x, F + 1.24, z + s * 0.27], 0.01); K.beam(B('brass'), [x, F + 1.24, z + s * 0.27], [x, F + 1.12, z + s * 0.27], 0.01); }
+  }
   bx('maple', -599, F + 0.78, 57.5, -598, F + 0.92, 60.5); for (const [x, z] of [[-598.88, 57.62], [-598.12, 57.62], [-598.88, 60.38], [-598.12, 60.38]]) cyl('maple', [x, F, z], [x, F + 0.78, z], 0.05, 8);
   solid(-599, 57.5, -598, 60.5, F, F + 0.92, { surface: 'wood' });
   // coolers on the north wall, dessert case and its sign on the south wall

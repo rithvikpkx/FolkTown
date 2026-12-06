@@ -8,7 +8,7 @@ Shared tooling: `packages/saltline/demo-alt-core.html` (`?h=a,b,c` subject + nei
 
 | Building | Module id | World centre | Near tris / draws | Far tris / draws | State |
 |---|---|---|---|---|---|
-| Hovde Hall | `hovde` | (−31.8, −105.3) | 49,270 / 24 | 439 / 8 | at bar (4 rounds + 3 roof + 4 approach rounds) |
+| Hovde Hall | `hovde` | (−31.8, −105.3) | 49,270 / 24 | 439 / 8 | at bar (4 rounds + 3 roof + 4 approach rounds); lazy interior (lobby + stair hall) 14.6k / 20 |
 | University Hall | `university-hall` | (−95.3, 224.3) | 25,760 / 18 | 264 / 9 | at bar (4 rounds) |
 | Beering Hall | `beering` | (−170, 190) | 33,720 / 28 | 252 / 7 | at bar (H1, 3 rounds), see `academic-core/beering.md` |
 | Heavilon site | `heavilon-site` | (185, 118) | 4,496 / 7 | 40 / 2 | at bar (H1, webcam rounds), see `academic-core/heavilon-site.md` |
@@ -36,9 +36,34 @@ Rounds: 1 massing and portico scale; 2 window rhythm, tile colour, stair; 3 porc
 
 Roof rebuild (session 3, coordinator note "wings need proper hipped clay-tile roofs"). The Esri ortho (zoom 20, rectified to the local frame) shows the real roof is not one continuous hip: each side block is a hipped tile band ~4.8 m deep round a flat grey membrane deck with a few rooftop units, with valleys at the 1.1 / 0.9 m pavilion steps; the centre (|x| < 7.5) is a tile gable running from the portico pediment to a parapet gable at the rear, and the side decks meet it at |x| ≈ 5.7 (ortho and model agree). Rebuilt with the new shared library `hotspots/lib/alt-academic-core-tile.js`: barrel-corrugated Spanish tile faces (0.30 m period, smooth normals), canvas tile albedo (per-tile orange-red mottling, course shadows), half-round hip / ridge / deck-edge rolls, pitch 0.47 (deck 16.26). Rounds: R1 ortho vs top-down (`hv-top`) and telephoto vs photo 04 (band/pediment ratio 0.47 vs 0.5 in the photo from ~100 m); R2 rear parapet gable with coping, no tile overhang at the rear (ortho), lower rooftop units (one showed above the band in the photo-04 view); R3 final set. Near 48.9k tris / 21 draws, far 377 tris / 6 draws.
 
-Gaps: end and rear faces inferred from aerials (fewer photos); side-flight layout, sign and lamp positions estimated; no interior behind the portico doors.
+Gaps: end and rear faces inferred from aerials (fewer photos); side-flight layout, sign and lamp positions estimated. Interior: only the entrance lobby and stair hall behind the centre door (see below); the side doors, upper floors and wings stay closed.
 
 Approach + facade depth (session 4, coordinator note: "short concrete pad and green strip", "window reveals look painted on"). The concrete pad was not Hovde's: `elliott.js` drew every OSM footway within 130 m as a ribbon at y 0.05, paving over Hovde's walk and the fountain ring. Elliott now only draws path segments whose midpoint is outside Hovde's site polygon and more than 34 m from the fountain centre. Hovde forecourt rebuilt from photos 04/06: one warm grey-brown paver walk from the fountain ring to the stair (the invented cross walk is gone) with limestone curbs. Photo 04 (telephoto from the fountain ring) puts the wall, hedge, dome piers and begonia beds at the fountain end of the walk, not at the stair: the limestone dwarf wall (0.74 m with coping and end blocks) with a 1.2 m hedge behind runs |x| 4.6..20 at the walk mouth; the two pairs of lattice-dome piers frame the walk there; the begonia beds (mounded, about 1.4 m deep) curve along the fountain ring (R 32.8 m) in front of the wall; lamp pedestals both sides of the stair foot. The photos show no lions or urns at the stair foot, only the two pairs of lattice-dome piers, which were already there. Facade: brick window reveals 0.22 → 0.36 m; porch doors 0.5 m, porch windows 0.42 m; the porch back wall uses a darker limestone (`limeS`) so the colonnade reads deep. Columns stay smooth with entasis (the real shafts are unfluted). Rounds: R1 `hv-app`/`hv-piers`/`hv-apptop` (flat red bed slabs, too pink walk); R2 mounded beds, less saturated begonia canvas; R3 greyer walk tint; R4 walls, piers and beds moved from the stair foot to the fountain end after re-reading photo 04 (`hovde-sbs-04.jpg`, `hovde-sbs-06.jpg`). Near 49.3k tris / 24 draws, far 439 / 8.
+
+### Hovde interior (6 Dec, lazy, sliced)
+
+The centre bronze door of the portico is now open. The plan is in `hotspots/lib/alt-academic-core-hovde-interior.js` (`hovdePlan` generator, `hovdeInteriorMats`, `HVI`, `runPlan`). A dry pass at load gives 97 solids, 7 lights and 2 navOpen carves (6 ms). The meshes are built on approach in 7 slices of at most 3.8 ms (`runPlan`, 6 ms budget). The materials are lazy and their canvases are painted in `interior.warm`. Mesh: 14.6k tris, 20 draws, castShadow false. `interiorFog: 0.1`, `show: 25` (the lit door reads from the forecourt), `see: 60`.
+
+Spaces (local y 0 = the porch, 2.75 m above the module base):
+- Entrance lobby (x ±6.92, z −9.5..−1.15, ceiling 3.6): terrazzo with a dark border, an inlay band and a bronze-ringed seal, walnut wainscot on a dark marble base, a stepped plaster cornice, a coffered ceiling with bronze drum pendants. The two side doors of the portico stay closed (bronze leaves, daylight in their panels and transoms) and the centre pair stands open. Presidents' portraits in gilt frames with picture lights, the Registrar and Bursar doors, benches, the US and Indiana flags either side of the stair-hall opening, a directory and a bronze dedication plaque.
+- Stair hall (z −0.85..9.87, ceiling 7.6 with a leaded laylight): a marble imperial stair (a central flight to a landing at 1.9 m, two return flights up to a U-shaped gallery at 3.8 m on marble piers), bronze balustrades with walnut handrails, a red runner, a bronze lantern in the well, John Purdue's portrait on the landing, and the Office of the President, Board of Trustees and Provost doors on the gallery.
+
+References: no interior photographs were found. `reference/alt/hovde/23.jpg` (the porch doors) and `24.jpg` (the name plaque), both needs-clearance, show only the outside. The rooms are inferred for a 1937 collegiate Georgian administration building (coordinator OK). The marble, oak and terrazzo textures are reused (`hifi/univ/marble.jpg`, `hifi/univ/oak.jpg`, `hifi/elliott/terrazzo.jpg`). The canvas textures (seal, laylight, portraits, flags, directory, plaque, door signs, contact ramp) are generated in code.
+
+Exterior changes: the `ringW` block solid is split into a shell round the interior: the wings, the centre-block side and rear walls, the basement under the porch-level floor, the door jambs and lintel, and the upper floors over the lobby ceiling and the laylight well (`proxyFrom 0`). The centre door is an open frame (no glass) with a granite threshold. The front flight, the porch and the two side flights are now stepped solids. Before this they were only in `floor()`, so the shooter and the bots could not climb to the porch (the shooter walked through the steps at ground level). The far proxy is unchanged.
+
+Walk-in (`.scratch/hv-walkin.mjs`, real physics; `.scratch/hv-test.mjs`, node path probe). The route covers the front flight, the porch, the door, the lobby, the stair hall, the central flight to the landing, the east return flight, and the gallery east to west. It also checks that the gallery and landing balustrades block, walks back out down the front flight, and jumps in the lobby.
+- Shooter with `colfix=0`: ALL OK.
+- `?walk=1`: ALL OK.
+- Shooter with collision fixes ON: stopped at the old `hovde` plug across the front flight (local x −6.38..6.12, z −19.39..−18.99, top 2.0 m, flag 2). It was added when the flight had no colliders. The coordinator is removing it at merge. The two side plugs (x ±11.3..11.7) stay.
+- Node probe: 0 of 269 path points blocked; the gallery, landing and flight-side edges all block.
+
+Perf (`interior-perf.mjs hovde`, this machine is noisy):
+- Inside: 52–66 fps, about 900 calls. At 400..20 m, shipped vs no interior is within noise.
+- Approach (25 s), three shipped runs: frames over 50 ms 3 / 7 / 1, new programs 0 / 1 / 0.
+- Approach baseline (`&interiors=0`), two runs: frames over 50 ms 3 / 34.
+
+Shots: `shots/academic-core/int-hv-*.jpg` (entrance, door25, thr, lobby, lobby-back, hall, landing, gallery).
 
 ## University Hall (`university-hall.js`)
 
@@ -478,6 +503,7 @@ Per building:
 | University Hall interior marble `hifi/univ/marble.jpg` | https://ambientcg.com/view?id=Marble012 | ambientCG (Lennart Demes) | CC0 |
 | University Hall interior oak `hifi/univ/oak.jpg` | https://polyhaven.com/a/oak_veneer_01 | Poly Haven | CC0 |
 | University Hall interior carpet, iron filigree alpha, screen, EXIT signs (canvas) | generated in code | FolkTown | n/a |
+| Hovde interior seal, laylight, portraits, flags, directory, plaque, door signs, contact ramp (canvas); marble/oak/terrazzo reused (`hifi/univ/*`, `hifi/elliott/terrazzo.jpg`) | generated in code / as above | FolkTown / as above | n/a / as above |
 | University Hall interior reference photos/renderings (not shipped) `reference/alt/univ/interior/` | https://stories.purdue.edu/restoring-purdues-university-hall-as-a-campus-crown-jewel/, https://www.cla.purdue.edu/news/college/2025/university-hall-renovation-and-preservation.html (listed in `sources.txt`) | Purdue University Marketing and Communications / College of Liberal Arts; renderings Workshop Architects / MSKTD; archival Purdue Archives | needs-clearance |
 | Hicks / Math / Recitation reference photos (not shipped) | `reference/alt/hicks/sources.txt`, `reference/alt/math/sources.txt`, `reference/alt/recitation/sources.txt` | various | needs-clearance unless listed there |
 | Hicks reading-room floor `hifi/hicks/oak-floor.jpg` | https://polyhaven.com/a/laminate_floor_02 | Poly Haven | CC0 |

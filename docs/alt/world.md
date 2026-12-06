@@ -492,7 +492,7 @@ The approach hitches left after 9i were the lazy interiors' synchronous `build()
   - Inside the radius, an interior's `warm` list has to drain (a few ms per frame) before its build starts, so `build()` never paints canvases. Before this, a neighbour built without warm painted its canvases inside the build (cl50: 73.7 ms).
   - Warm also runs while another interior is building. Only the build itself waits on `ibusy`.
   - Diagnostics: `IN.sync[name] = [first-frame ms, lamp + onInterior ms, longest later slice ms, finish tail ms]`. `?itrace=1` records the per-step ms in `IN.trace[name]`, with `|` between frames.
-- **Converted to generator plans** (each edit marked `world:`; painting moved into `warm`): honors, ford, cordova, union, wiley, lambert, aquatic, cary, cl50, elliott (`elliottPlan`), hicks (`contentPlan`) and University Hall (`univPlan`). The heaviest single steps were split: the honors bookcases (14 ms), the hicks stacks (23 ms) and the Elliott seats (11 ms).
+- **Converted to generator plans** (each edit marked `world:`; painting moved into `warm`): honors, ford, cordova, union, wiley, lambert, aquatic, cary, cl50, elliott (`elliottPlan`), hicks (`contentPlan`), University Hall (`univPlan`) and Krannert (its 13 canvases share one rng, so `materialSteps` is a generator the warm list steps through in order, one group of canvases per slice). The heaviest single steps were split: the honors bookcases (14 ms), the hicks stacks (23 ms), the Elliott seats (11 ms) and the three cl50 seat blocks (12 to 14 ms).
 - **Build frame, before and after** (uncapped, one fresh approach each, ms; after = first frame / longest later slice / finish tail). The machine is shared with other teams' Chrome jobs, so single values vary by up to 2×.
 
   | Interior | Before (sync build) | After |
@@ -500,7 +500,7 @@ The approach hitches left after 9i were the lazy interiors' synchronous `build()
   | honors | 67 (42) | 6.7 / 7.2 / 4.5 |
   | ford-dining | 54 (46.7) | 8.4 / 6.4 / 3.4 |
   | cordova | 50.3 | 7.5 / 2.7 / 1.6 |
-  | krannert | 42.9 | not converted (academic-eng) |
+  | krannert | 42.9 | 7.6 to 9.8 / 3.4 / 1.4 to 1.9 |
   | cl50 | 41.3 | 6.5 to 10.8 / 8.1 / 3.9 |
   | union | 34.4 | 7.7 / 7.6 / 3.6 |
   | elliott | 30.8 | 11.1 to 15.9 / 7.3 to 11.9 / 6 to 9.6 |
@@ -514,6 +514,23 @@ The approach hitches left after 9i were the lazy interiors' synchronous `build()
 
   The rest (windsor, lawson, wiley, msee, arms, me, stanley-coulter, krach) build in under 13 ms and stay synchronous.
 - **Checks:** `collision-bake --check` reports current (colliders unchanged), the smoke is clean, and A/B shots of honors, ford, union, hicks, cary and lambert differ only by sub-pixel edge aliasing (RMSE 0.008 to 0.03).
+- No new assets.
+
+### Round 9m (6 December 2026): shared canvas textures
+
+The canvas audit found 66.8 MB of byte-identical canvas textures: the same painter run with the same parameters by several buildings, each with its own upload.
+
+- **`sharedTex(key, make)`** in `hotspots/lib/g7-extras-kit.js`. On the first call for a key it paints the texture once and keeps it as a pristine master that is never handed out. Every call returns `master.clone()`. A clone shares the master's `Source`, and three's WebGLTextures keys uploads by Source, so there is one canvas and one upload however many callers there are, while each caller can still set its own repeat, offset or colour space. `Texture.copy` sets `needsUpdate`, which bumps `source.version`, so the helper restores the version after cloning to avoid a re-upload. Disposing a clone is safe.
+- **Keys** are the painter id plus every parameter the canvas depends on, so only truly identical canvases merge (a 32×32 hash match alone is not enough; several non-identical pairs collide at that size):
+  - bhee-kit brick normal: `bhee-kit:brickNrm:flemish:units:courses` (bhee and the Lynn wings via vet-kit)
+  - phys-kit: `winAtlas:fr:seed`, `glassBlock`, `mulch`, `lightConc`, `membrane` (each painter uses its own fixed-seed rng)
+  - dorms-north-kit site mulch: `dorms-north-kit:mulch`
+  - west-kit seam-panel normal: `west-kit:seamNrm:px:tile:pw:ph:ribs`
+  - dorms-w-tudor: `tudor:brick:seed:base:mortar`, `tudor:lead`
+  - fields corec-halls: `corec-halls:interior:kind:seed`, `corec-halls:ceil`
+- **Excluded:** anything repainted or flagged `needsUpdate` after creation, the vehicle canvases (which shrink their canvases), hash collisions that are not identical (west-kit seam normals with different params, the cary/ford mixTile normals), modules outside `lib` (the rankin board and mackey jumbotron reuse the same canvas for map and emissive), and copies made by different painters (mulch in arms, dsai, potr, third-west and sw-kit; aquatic/lambert; the cordova cmu).
+- **Result** (canvas audit, default walk): 1338 → 1305 canvas sources, 1483 → 1439.1 MB, duplicates 66.8 → 23.0 MB (57 → 47 groups). **43.9 MB saved.** There are 1234 distinct content hashes before and after. The 40 hashes that differ between the two runs also differ between two runs of the unchanged code; they come from nondeterministic painters this round did not touch (dorms-w-fh, ag-south, ag-east, corec-west, hansen, meredith). No touched painter's hash changed.
+- **Checks:** `collision-bake --check` reports current (dcf60010), the smoke is clean, and A/B shots at bhee, wang, duhme and the TSS differ only by foliage and haze noise (RMSE 0.009 to 0.037).
 - No new assets.
 
 ## Known gaps and next steps

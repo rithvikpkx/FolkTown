@@ -3,7 +3,7 @@
 // far-LOD bay) and site props (Purdue lantern posts, bollards + chain, benches, bins, bike racks, shrubs). Lives in lib/ so the
 // hotspot glob skips it.
 import { fillPoly, inPoly } from './common.js';
-import { canvasTex, makeFace, fq, fRevS, fRevY, fBox, xBox, rBox, tube, vCyl, blob } from './g7-extras-kit.js';
+import { canvasTex, sharedTex, makeFace, fq, fRevS, fRevY, fBox, xBox, rBox, tube, vCyl, blob } from './g7-extras-kit.js';
 import { rng } from './common.js';
 
 // ------------------------------------------------------------------ frame: s along U (NW), t along V (NE); world = s*U + t*V
@@ -152,8 +152,9 @@ export function hipCaps(buf, roofs, r = 0.12, extraH) {
 // ------------------------------------------------------------------ canvas textures
 const noise = (g, w, h, R, n, rgb, a, s0 = 1, s1 = 4) => { for (let i = 0; i < n; i++) { const v = R(); g.fillStyle = `rgba(${rgb(v)},${a})`; g.fillRect(R() * w, R() * h, s0 + R() * s1, s0 + R() * s1); } };
 // steel sash window atlas 4 x 2 cells (256 x 512): row 0 = 2 x 4 lights, row 1 = 2 x 3 lights; frame colour fr
+// world: winAtlas, glassBlockTex, lightConcTex, mulchTex and membraneTex paint from their own seeded rng only, so identical calls share one canvas (sharedTex)
 export function winAtlas(fr = '#2b2622', seed = 11) {
-  return canvasTex(1024, 1024, (g) => {
+  return sharedTex(`phys-kit:winAtlas:${fr}:${seed}`, () => canvasTex(1024, 1024, (g) => {
     const R = rng(seed);
     for (let v = 0; v < 8; v++) {
       const x = (v & 3) * 256, y = (v >> 2) * 512, rows = v >> 2 ? 3 : 4, c = v & 3;
@@ -173,11 +174,11 @@ export function winAtlas(fr = '#2b2622', seed = 11) {
       if (rows === 4) g.fillRect(x, y + 256 - 6, 256, 12); // meeting rail
       g.fillStyle = 'rgba(255,255,255,.18)'; for (let k = 1; k < rows; k++) g.fillRect(x, y + (512 * k) / rows - m / 2, 256, 2); g.fillRect(x + 128 - m, y, 2, 512);
     }
-  }, { repeat: false });
+  }, { repeat: false }));
 }
 // glass block: 1 m tile, 5 x 5 blocks of 0.2 m
 export function glassBlockTex() {
-  return canvasTex(512, 512, (g) => {
+  return sharedTex('phys-kit:glassBlock', () => canvasTex(512, 512, (g) => {
     const R = rng(4); g.fillStyle = '#56605f'; g.fillRect(0, 0, 512, 512); const b = 512 / 5; // dark teal-grey blocks (front photo: the strips read dark against the brick)
     for (let i = 0; i < 5; i++) for (let j = 0; j < 5; j++) {
       const x = i * b + 4, y = j * b + 4, s = b - 8, gr = g.createRadialGradient(x + s / 2, y + s / 2, 4, x + s / 2, y + s / 2, s * 0.7);
@@ -185,7 +186,7 @@ export function glassBlockTex() {
       g.fillStyle = gr; g.fillRect(x, y, s, s);
       g.strokeStyle = 'rgba(200,225,230,.14)'; g.lineWidth = 2; for (let q = 1; q < 6; q++) { g.beginPath(); g.moveTo(x + (q * s) / 6, y + 3); g.lineTo(x + (q * s) / 6, y + s - 3); g.stroke(); }
     }
-  });
+  }));
 }
 // pair of bronze doors with glass and a transom, clamped 0..1
 export function doorTex(fr = '#3b3029') {
@@ -248,17 +249,17 @@ export function farTex(bw, hTot, base, bands, wins) {
     for (const [x0, x1, y0, y1, c] of wins) { g.fillStyle = c || '#262c33'; g.fillRect(X(x0), Y(y1), X(x1) - X(x0), Y(y0) - Y(y1)); }
   });
 }
-export function mulchTex() { return canvasTex(256, 256, (g) => { const R = rng(5); g.fillStyle = '#4a3326'; g.fillRect(0, 0, 256, 256); for (let i = 0; i < 1600; i++) { const v = R(); g.fillStyle = `rgb(${60 + v * 50 | 0},${40 + v * 30 | 0},${28 + v * 20 | 0})`; g.fillRect(R() * 256, R() * 256, 2 + R() * 6, 1 + R() * 2); } }); }
+export function mulchTex() { return sharedTex('phys-kit:mulch', () => canvasTex(256, 256, (g) => { const R = rng(5); g.fillStyle = '#4a3326'; g.fillRect(0, 0, 256, 256); for (let i = 0; i < 1600; i++) { const v = R(); g.fillStyle = `rgb(${60 + v * 50 | 0},${40 + v * 30 | 0},${28 + v * 20 | 0})`; g.fillRect(R() * 256, R() * 256, 2 + R() * 6, 1 + R() * 2); } })); }
 // light broom-finished site concrete, 2 m score joints, tile 4 m (fillPoly uv 0.25)
 export function lightConcTex() {
-  return canvasTex(512, 512, (g, w, h) => {
+  return sharedTex('phys-kit:lightConc', () => canvasTex(512, 512, (g, w, h) => {
     const R = rng(9); g.fillStyle = '#d3d0c8'; g.fillRect(0, 0, w, h);
     for (let i = 0; i < 9000; i++) { const v = 170 + R() * 70 | 0; g.fillStyle = `rgba(${v},${v - 2},${v - 6},.18)`; g.fillRect(R() * w, R() * h, 1 + R() * 3, 1); }
     for (let i = 0; i < 30; i++) { g.fillStyle = 'rgba(120,115,105,.06)'; g.beginPath(); g.arc(R() * w, R() * h, 10 + R() * 40, 0, 6.283); g.fill(); }
     g.fillStyle = 'rgba(95,92,86,.75)'; for (let k = 0; k < 2; k++) { const p = k * w / 2; g.fillRect(p, 0, 2, h); g.fillRect(0, p, w, 2); }
-  });
+  }));
 }
-export function membraneTex() { return canvasTex(256, 256, (g) => { const R = rng(12); g.fillStyle = '#9b9994'; g.fillRect(0, 0, 256, 256); noise(g, 256, 256, R, 2500, (v) => `${130 + v * 50 | 0},${128 + v * 50 | 0},${124 + v * 50 | 0}`, 0.3, 1, 3); g.fillStyle = 'rgba(60,60,60,.25)'; for (let k = 0; k < 256; k += 64) g.fillRect(0, k, 256, 2); }); }
+export function membraneTex() { return sharedTex('phys-kit:membrane', () => canvasTex(256, 256, (g) => { const R = rng(12); g.fillStyle = '#9b9994'; g.fillRect(0, 0, 256, 256); noise(g, 256, 256, R, 2500, (v) => `${130 + v * 50 | 0},${128 + v * 50 | 0},${124 + v * 50 | 0}`, 0.3, 1, 3); g.fillStyle = 'rgba(60,60,60,.25)'; for (let k = 0; k < 256; k += 64) g.fillRect(0, k, 256, 2); })); }
 
 // ------------------------------------------------------------------ props (world x, z)
 // Purdue black lantern post (~3.9 m): fluted base, slim pole, clear lantern, dark cap with finial

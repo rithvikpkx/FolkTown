@@ -406,7 +406,9 @@ function* plan(K, dry, c) { // world: a generator (yields between sections), so 
   const sr = { dir: '+z', tread: TREAD, rise: RISE, pitch: 0.55, mat: 'hfloor', riserMat: 'trim', seatMat: 'fabric', frameMat: 'desk' };
   const ySide = FL + 6 * RISE, zSide = Z0 + 6 * TREAD, zBack = Z0 + 14 * TREAD;
   const cR = K.seatRows({ x0: -93.3, z0: Z0, x1: -76.1, z1: zBack }, { ...sr, rows: 14, y0: FL, aisles: [0.55, 16.65], aisle: 1.1 });
+  yield; // world: the three blocks in separate slices
   const wR = K.seatRows({ x0: -98.4, z0: zSide, x1: -93.3, z1: zBack }, { ...sr, rows: 8, y0: ySide, aisles: [0.8], aisle: 1.6 });
+  yield;
   const eR = K.seatRows({ x0: -76.1, z0: zSide, x1: -71.0, z1: zBack }, { ...sr, rows: 8, y0: ySide, aisles: [5.1 - 0.8], aisle: 1.6 });
   for (const [x0, x1] of [[-98.4, -93.3], [-76.1, -71.0]]) { // raised bases under the side blocks
     fx(x0, FL, zSide, x1, ySide - 0.02, zBack, 'trim'); fx(x0, ySide - 0.02, zSide, x1, ySide, zBack, 'hfloor');

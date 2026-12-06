@@ -3,7 +3,7 @@
 import { Color, Euler, Float32BufferAttribute, Group, InstancedMesh, Matrix4, Quaternion, Vector3 } from 'three';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { Buf, std, rng, fillPoly, ribbon } from './common.js';
-import { canvasTex, makeFace, fq, fRevS, fRevY, fBox, xBox, tube, vCyl, blob } from './g7-extras-kit.js';
+import { canvasTex, sharedTex, makeFace, fq, fRevS, fRevY, fBox, xBox, tube, vCyl, blob } from './g7-extras-kit.js';
 
 // the diagonal Purdue Mall grid: a = metres along NE (V), b = metres along SE (U)
 const TH = (50.6 * Math.PI) / 180;
@@ -41,7 +41,8 @@ export function brickTex({ seed = 3, flemish = true, base = [138, 60, 42], vary 
       }
     }
   });
-  const nrm = canvasTex(S, S, (g) => {
+  // world: the normal map depends only on bond, units and courses (no rng), so identical ones are shared (bhee + the Lynn wings)
+  const nrm = sharedTex(`bhee-kit:brickNrm:${flemish}:${units}:${courses}`, () => canvasTex(S, S, (g) => {
     g.fillStyle = 'rgb(128,128,235)'; g.fillRect(0, 0, S, S);
     const uw = S / units, ch = S / courses, j = 7;
     for (let r = 0; r < courses; r++) {
@@ -56,7 +57,7 @@ export function brickTex({ seed = 3, flemish = true, base = [138, 60, 42], vary 
         }
       }
     }
-  }, { srgb: false });
+  }, { srgb: false }));
   return { col, nrm, tile: 1.22 };
 }
 /** dressed limestone / cast stone, tile 1.5 m, faint block joints (blockW x blockH m) */

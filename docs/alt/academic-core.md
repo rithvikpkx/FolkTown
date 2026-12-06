@@ -84,6 +84,27 @@ First pass by H1 (U of 1917 wings + 1994 north addition, ArcGIS footprint, Esri 
 Rounds: R1 (portal hole, brick colour, eave, purple flowers, poses blocked), R2 (portal open + arched head, darker brick; w02 pose inside a neighbouring building), R3 (brackets, deeper eave, re-solved w01/w02/w06). Near 28.1k tris / 22 draws, far 94 / 5, view (−22, 132).
 Shots: `stanley-coulter-sbs-w01.jpg` is rendered with the SC module alone, so the memorial-mall trees are hidden; the others use the full neighbourhood. Gaps: the OSM trees on Memorial Mall's north lawn (memorial-mall module, z ≈ 130) are full summer canopies and hide much of the front from Oval Drive, where the winter photo w01 shows bare branches. The portal reads as columns in front of a flat stone wall; the real one has a deeper vestibule inside a taller eared stone frame. The frieze panels between the w02 brackets are not modelled.
 
+### Stanley Coulter interior (6 Dec, lazy)
+
+The south portal is now enterable. The plan is in `hotspots/lib/alt-academic-core-sc-interior.js` (`scPlan`, `scInteriorMats`, `SCI`). A dry pass gives the colliders (51 boxes), 8 lights, 4 navOpen carves and 4 interior boxes at load. The meshes are built on first approach (meshOnly kit, castShadow false): 31 meshes, 5.7k tris. `interiorFog: 0.12`.
+
+Spaces (ground floor, FL 1.19 local = the top of the seven portal steps):
+- Lobby (x −30.4..−21.5, z 99..108): terrazzo with a dark border and a centre inlay, dark-oak wainscot with a cap rail, plaster walls with a crown moulding, a beamed plaster ceiling with two box pendants. Aluminium glass double doors sit under the arched transom of the portal. A bronze STANLEY COULTER HALL plaque, a heritage display case (specimen jars, for the 1917 Biology Building), benches, a directory board and a cork board.
+- Corridors (z 102..105, lay-in ceiling at 3.0): west to the lecture hall, east to a closed double door. Closed classroom doors with vision panels, cork boards, a bottle filler, EXIT signs.
+- Lecture hall (west pavilion, x −53.9..−40.4, z 91.8..108.1, ceiling 5.0): six carpeted tiers rising north (0.3 m risers), continuous desks with 96 fold-down seats in two runs, three aisles with half steps, a cross aisle at the back. The front wall is oak slats with a 6 m chalkboard, a centre projection screen and two side displays. A lecture bench with a document camera, a lectern, blinds on the west windows, acoustic panels.
+
+References: `reference/alt/stanley-coulter/w16.jpg` (the portal with its glass double doors under the arched transom) and w01–w15 (exterior). No interior photographs were found, so the rooms are inferred from the Registrar room data (SC 239: tiered lecture room, about 90 stations, 20 ft chalkboard, several AV screens, document camera, lectern; SC G060: ground-level classroom) and the 2023–26 College of Liberal Arts renovation. The canvas textures (terrazzo, carpet, slats, chalkboard, screens) are generated in code.
+
+Exterior changes: the south-block prism is replaced by a hollow shell (walls, ceilings over the hall, corridors and lobby with `proxyFrom 0`, a solid over the door). The portal has its own solids (cheek walls, piers, lintel, entablature, columns). The seven steps and the recess floor are hotspot boxes, and the door is an open frame (no glass).
+
+Walk-in (`.scratch/sc-walkin.mjs`, real physics): ALL OK with collision fixes ON, with `colfix=0`, and in `?walk=1`. It covers the steps into the lobby, the west corridor through the hall door, all three aisles up to the back cross aisle, down the centre aisle, the east corridor to its end, out down the steps, and a jump in the lobby. walkcol (`?walk=1` key walker), SC portal: 15 m in to the lobby, at floor 0.8, with boxes on and off. The `stanley-coulter` collision fixes have no stale plugs at the portal.
+
+Perf (`interior-perf.mjs stanley-coulter`): at 400/200/100/50/20 m, shipped vs no interior is within noise. Inside: 74 fps, 897 calls. Approach: 26 s, worst frame 34.7 ms, 0 frames over 50 ms, 0 new programs.
+
+Shots: `shots/academic-core/int-sc-*.jpg` (entrance, lobby, corridor, hall-front, hall-back) and `int-sc-sbs.jpg` (w16 | game).
+
+Gaps: from outside the open door reads dark, because the interior shows only within 15 m of the hall anchor. The upper floors and the 1994 north addition stay closed. The classroom doors are fake. The rooms are inferred, not photographed.
+
 ## Knoy Hall of Technology (`knoy.js`)
 
 Replaces way/117146487 (centre (252, −58), FAR 250). Built from 17 Flickr photos plus the Esri ortho (`reference/alt/knoy/`, notes in `notes.md`): the 1977 brutalist-brick complex with continuous dark ribbon windows (no sills), white membrane roofs and light concrete copings. South block (top 17.6) with three ribbon floors and the raised east jog in the top ribbon (photo tower-ribbon-windows-autumn); the spine (14.2); the windowless wedge-top brick tower between the south block and the bars (16.4 → 20.6) and the SW stair tower (19.4); the four north bars on the 45° grid, each with a vertical NW face, flat roof, big sloped brick SE plane, low SE face, pentagon ends and coping lines (B4 carries the extra terrace copings seen above the entrance); the single-storey east entrance pavilion with the projecting brick band, "KNOY HALL OF TECHNOLOGY" in raised metal letters (local stroke font, the kit font has no K or Y) over a recessed dark storefront; the court with the concrete walk between stepped raised ivy planters (brick walls, concrete caps, black rails), Japanese maples, concrete benches and round planters, lamps; rooftop solar panels, mechanical boxes, the B2 penthouse with flagpole and flag; spruces along the south face; the Purdue monument sign on the Grant St corner. Far LOD from canvas walls and roofs. 16 solids. `view` from the court walk (292, −49.4) toward the doors.
@@ -216,6 +237,8 @@ Spaces:
 - a 1.2 m stage behind a gilt proscenium with velour legs and a band set-up, reached by stairs at both ends of the apron.
 
 The exterior prism over the ring is replaced by explicit shell solids, and the entrance landing and steps now have their own colliders. Polish (6 Dec): darker house, blue stage wash with additive beams, row definition (dark shells, alternate seat tones, step lights), curved balcony fascia (colliders changed), `interiorFog: 0.3`; 29 meshes, 73.0k tris. Full notes, the walk-in test, perf and gaps are in `academic-core/elliott.md` (Interior).
+
+Walk-mode entry (6 Dec): the sidewalk sits 0.1–0.2 m below the module base. walk.js uses R 0.4 against a bottom tread 0.32 deep, so a `?walk=1` walker standing on the ground already touched step 2 (0.47 m above its feet) and stalled 1.45 m in. A 0.4 m curb step (solid and mesh, top local 0.04) in front of the bottom tread keeps every rise ≤ 0.24 m. walkcol el-door: 23.5 m in, to the house at 0.45, with boxes on and off. el-walkin (shooter, fixes ON): ALL OK.
 
 ![Elliott ref](shots/academic-core/int-elliott-ref.jpg)
 
@@ -462,7 +485,7 @@ Per building:
 | Brown assets (reference photos BoilerMap, needs-clearance; textures generated by `data/raw/alt-academic-core/brwn_tex.py`) | see `docs/alt/academic-core/brown.md` | | |
 | Heavilon site assets | see `docs/alt/academic-core/heavilon-site.md` | | |
 | Stanley Coulter textures `hifi/stanley-coulter/stone-*`, `tile-*` (H1) | see H1 notes in `stanley-coulter.js` header; brick now the shared `academic-core/brick` | | as recorded by H1 / needs-clearance if unknown |
-| Stanley Coulter reference photos w01–w15 (not shipped) | `reference/alt/stanley-coulter/sources.txt` | various | needs-clearance |
+| Stanley Coulter reference photos w01–w16 (not shipped; w16 portal: https://cla.purdue.edu/academic/english/images/stanleycoulterhall.jpg) | `reference/alt/stanley-coulter/sources.txt` | various | needs-clearance |
 | Reference photos (not shipped) | `reference/alt/*/sources.txt` | various (listed above) | CC BY / CC BY-SA / PD; others needs-clearance |
 | Coverage reference photos (not shipped) | `reference/alt/cov-*/sources.txt`, also in `docs/assets.md` | Flickr users, BSA LifeStructures, Ennead | needs-clearance unless listed there |
 | House kit (`alt-academic-core-houses.js`): geometry, colours, shader patterns | generated in code; footprints from OSM, heights from the lidar DSM already in the repo; Esri World Imagery ortho used as reference only (not shipped) | FolkTown / OSM contributors / Esri, Maxar | n/a / ODbL / needs-clearance (reference use only) |

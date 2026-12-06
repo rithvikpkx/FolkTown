@@ -552,8 +552,18 @@ The canvas audit found 66.8 MB of byte-identical canvas textures: the same paint
 - **Build frames** (`ibuild`, ONLY=trec): sync 1.8 ms, the plan finishes in the first slice, total 13 ms, worst frame 17.2 ms.
 - **Colliders** changed, so the bake needs a re-bake: hall walls, the vestibule door and leaves, the hall door jambs, and `interiorBoxes`. The terrain diff is 0.000 m everywhere, so the flatten level and lift are unchanged. The floor sits at y -1.84, on the terrain.
 - **Capsule walk** with fixes on and with `&colfix=0` gives the same result: the east approach, vestibule, hall door and laps of the hall all pass, both ways. The expected stalls hold (west wall, north end wall, vestibule north glass, hall east wall from outside, the north goal post against the wall).
-- **Shots** against fl-009, fl-010 and fl-011: the cream band, pilasters, louvres, frames, pendants, centre circle, roll-up door and scoreboard match. The roof deck reads a little green next to the refs' grey white, and the refs show more and brighter ceiling lights.
+- **Shots** against fl-009, fl-010 and fl-011: the cream band, pilasters, louvres, frames, pendants, centre circle, roll-up door and scoreboard match. The roof deck reads a little green next to the refs' grey white, and the refs show more and brighter ceiling lights (both fixed in round 9q).
 - **Files of other teams:** `hotspots/trec.js` (fields-corec), each edit marked `world:`.
+
+### Round 9q (6 December 2026): TREC hall polish
+
+- **Turf.** The turf is now a darker olive carpet. It has 16 brushed bands across the hall, soft worn and infilled patches, a speck grain laid from one 256 px tile as a canvas pattern (one blit, so the warm slice stays cheap), and long faint brushing streaks. It replaces the flat saturated green.
+- **Roof.** The deck and the steel faced the turf, so the hemisphere's green ground colour tinted them. They now take less diffuse and more neutral glow. The deck reads grey white like fl-009, and the frames read white.
+- **Lights.** 160 round LED high-bays (8 across, two per bay) sit close under the deck, with grey housings and brighter discs. They replace the 60 low black domes. The 6 hall point lights are raised to 9 m and are brighter (125, distance 40). There are still 7 point lights in total.
+- **Divider.** A white vinyl divider curtain hangs rolled up on its batten at 8.3 to 9.6 m beside the bunched black net at mid-length, on four lift lines (fl-000).
+- **Build frames** (`ibuild`, ONLY=trec): the worst frame was 15.9 ms in the quietest run (17.2 ms before the polish). With the machine under load (load average 9 to 13), runs gave 33 to 52 ms worst, and the next three frames were inflated just as much, so those runs measure the machine and not the build.
+- **Colliders** are unchanged. The bake check is ok against b871ae88, and the smoke is clean.
+- **Shots** against fl-009, fl-010 and fl-011: `.scratch/pf/trec-sheet-polish.jpg` (alt-world worktree).
 
 ### Round 9p (6 December 2026): Bindley Bioscience Center exterior
 

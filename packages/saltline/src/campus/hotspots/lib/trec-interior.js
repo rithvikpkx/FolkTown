@@ -55,8 +55,15 @@ function turfTex() { // the whole carpet, x -FX..FX across (u), z TZ0..TZ1 down 
   return canvasTex(1024, 2048, (g) => {
     const sx = 1024 / (2 * FX), sz = 2048 / FL, R = rng(91);
     g.setTransform(sx, 0, 0, sz, FX * sx, 0);
-    for (let i = 0; i < 12; i++) { g.fillStyle = i % 2 ? '#3f8a31' : '#46933a'; g.fillRect(-FX, (FL * i) / 12, 2 * FX, FL / 12 + 0.02); } // mowing bands
-    for (let i = 0; i < 4000; i++) { g.fillStyle = R() < 0.5 ? 'rgba(20,50,15,0.16)' : 'rgba(120,180,90,0.12)'; g.fillRect((R() - 0.5) * 2 * FX, R() * FL, 0.08 + R() * 0.1, 0.05 + R() * 0.12); }
+    // world: polish, darker olive carpet with brushed bands across the hall (refs fl-009/010), grain, and worn, infilled patches
+    for (let i = 0; i < 16; i++) { g.fillStyle = i % 2 ? '#47641e' : '#527128'; g.fillRect(-FX, (FL * i) / 16, 2 * FX, FL / 16 + 0.02); }
+    for (let i = 0; i < 60; i++) { const x = (R() - 0.5) * 2 * FX, z = R() * FL, r = 1.5 + R() * 4, gr = g.createRadialGradient(x, z, 0, x, z, r); gr.addColorStop(0, R() < 0.6 ? 'rgba(18,30,14,0.09)' : 'rgba(110,140,70,0.07)'); gr.addColorStop(1, 'rgba(0,0,0,0)'); g.fillStyle = gr; g.fillRect(x - r, z - r, 2 * r, 2 * r); }
+    { // grain: one 256 px tile of specks, laid as a pattern (one blit instead of ~26k rects in the warm slice)
+      const tc = document.createElement('canvas'); tc.width = tc.height = 256; const q = tc.getContext('2d');
+      for (let i = 0; i < 5000; i++) { const k = R(); q.fillStyle = k < 0.45 ? 'rgba(16,34,12,0.22)' : k < 0.9 ? 'rgba(96,136,64,0.20)' : 'rgba(26,22,20,0.35)'; q.fillRect(R() * 256, R() * 256, 1 + R() * 1.3, 1 + R() * 2); }
+      g.save(); g.setTransform(1, 0, 0, 1, 0, 0); g.fillStyle = g.createPattern(tc, 'repeat'); g.fillRect(0, 0, 1024, 2048); g.restore();
+    }
+    for (let i = 0; i < 900; i++) { g.fillStyle = 'rgba(120,150,80,0.07)'; g.fillRect((R() - 0.5) * 2 * FX, R() * FL, 0.6 + R() * 2.4, 0.02 + R() * 0.02); } // brushed grain
     const W = '#f2f2ee', Y = '#e8c22a', lw = 0.1, m = FL / 2, xa = -FX + BI, xb = FX - BI, za = BI, zb = FL - BI;
     const line = (c, x0, z0, x1, z1) => { g.strokeStyle = c; g.lineWidth = lw; g.beginPath(); g.moveTo(x0, z0); g.lineTo(x1, z1); g.stroke(); };
     const rect = (c, x0, z0, x1, z1) => { g.strokeStyle = c; g.lineWidth = lw; g.strokeRect(x0, z0, x1 - x0, z1 - z0); };
@@ -125,10 +132,13 @@ function mats() {
     turf: () => S({ map: turfTex(), roughness: 0.95 }),
     liner: () => S({ map: linerTex(), roughness: 0.85, emissive: 0x2a2822, emissiveIntensity: 1 }),
     paint: () => S({ vertexColors: true, roughness: 0.8 }),
-    steel: () => S({ color: 0xeeeeea, roughness: 0.55, metalness: 0.1, emissive: 0x3a3a38, emissiveIntensity: 1 }),
-    deck: () => S({ map: deckTex(), color: 0xd6d2cb, roughness: 0.8, emissive: 0x3a3833, emissiveIntensity: 1 }),
+    steel: () => S({ color: 0xc4c4c0, roughness: 0.55, metalness: 0.1, emissive: 0x6c6c69, emissiveIntensity: 1 }),
+    // world: polish, the deck and frames face the turf, so the hemisphere's green ground colour tinted them: less diffuse, more neutral glow
+    deck: () => { const t = deckTex(); return S({ map: t, color: 0x9c9b98, roughness: 0.85, emissive: 0xbebdb8, emissiveMap: t, emissiveIntensity: 0.62 }); },
+    vinyl: () => S({ color: 0xb4b4b0, roughness: 0.9, emissive: 0xcfcfca, emissiveIntensity: 0.55 }),
     day: () => glow(0xdfe9f2, 1.3, windowTex()),
-    light: () => glow(0xffffff, 6),
+    light: () => glow(0xffffff, 9),
+    housing: () => S({ color: 0x8a8c8e, roughness: 0.5, metalness: 0.3, emissive: 0x404244, emissiveIntensity: 1 }),
     net: () => S({ map: netTex(), color: 0x101012, transparent: true, depthWrite: false, roughness: 1 }),
     dark: () => S({ color: 0x232427, roughness: 0.7 }),
     atlas: () => { const t = atlasTex(); return S({ map: t, emissiveMap: t, emissive: 0xffffff, emissiveIntensity: 0.9, roughness: 0.6 }); },
@@ -260,19 +270,20 @@ function* plan(K, live) {
   bx('steel', -0.16, DECK(0) - 0.5, ZN, 0.16, DECK(0) - 0.02, ZS);
   yield;
 
-  // ================================================================ 60 round high-bay pendants
-  for (const x of [-15, -9, -3, 3, 9, 15]) {
-    const yt = DECK(x) - 1.1, yb = yt - 0.34, r0 = 0.16, r1 = 0.42, Dk = B('dark'), Lt = B('light');
-    for (let i = 0; i < 10; i++) {
-      const zc = BAY * (i + 0.5);
+  // ================================================================ 160 round LED high-bays close under the deck (world: polish, refs show a
+  //   dense grid of bright discs rather than low black domes): 8 across, two per bay
+  for (const x of [-18, -13, -8, -3, 3, 8, 13, 18]) {
+    const yt = DECK(Math.abs(x)) - 0.26, yb = yt - 0.16, r0 = 0.3, r1 = 0.36, Hs = B('housing'), Lt = B('light');
+    for (let i = 0; i < 20; i++) {
+      const zc = BAY * (i / 2 + 0.25);
       for (let j = 0; j < 8; j++) {
         const a0 = (j / 8) * Math.PI * 2, a1 = ((j + 1) / 8) * Math.PI * 2;
         const p = (r, a, y) => [x + Math.cos(a) * r, y, zc + Math.sin(a) * r];
-        qn(Dk, p(r1, a0, yb), p(r1, a1, yb), p(r0, a1, yt), p(r0, a0, yt), [Math.cos((a0 + a1) / 2), 0.6, Math.sin((a0 + a1) / 2)]);
-        tn(Lt, [x, yb - 0.01, zc], p(r1 - 0.03, a0, yb - 0.01), p(r1 - 0.03, a1, yb - 0.01), [0, -1, 0]);
+        qn(Hs, p(r1, a0, yb), p(r1, a1, yb), p(r0, a1, yt), p(r0, a0, yt), [Math.cos((a0 + a1) / 2), 0.3, Math.sin((a0 + a1) / 2)]);
+        tn(Lt, [x, yb - 0.01, zc], p(r1 - 0.04, a0, yb - 0.01), p(r1 - 0.04, a1, yb - 0.01), [0, -1, 0]);
       }
-      K.beam(Dk, [x, yt, zc], [x, DECK(x) - 0.05, zc], 0.03);
     }
+    if (x === -3) yield;
   }
   yield;
 
@@ -285,7 +296,12 @@ function* plan(K, live) {
       K.beam(B('dark'), [sd * XI, DK - 2.6, zc], [0, DECK(0) - 2.6, zc], 0.22);
       K.beam(B('dark'), [sd * XI, DK - 0.45, zc], [0, DECK(0) - 0.45, zc], 0.08);
     }
-    for (const dz of [-1.2, 1.2]) K.beam(B('steel'), [-XI + 0.2, 9.6, zc + dz], [XI - 0.2, 9.6, zc + dz], 0.12);
+    // world: polish, the white vinyl divider curtain rolled up on its batten below the net (ref fl-000), on four lift lines
+    const zv = zc + 1.2;
+    K.beam(B('steel'), [-XI + 0.2, 9.7, zv], [XI - 0.2, 9.7, zv], 0.08);
+    bx('vinyl', -XI + 0.4, 8.25, zv - 0.22, XI - 0.4, 9.62, zv + 0.22);
+    for (const x of [-15, -5, 5, 15]) K.beam(B('dark'), [x, 9.75, zv], [x, DECK(Math.abs(x)) - 0.1, zv], 0.015);
+    K.beam(B('steel'), [-XI + 0.2, 9.6, zc - 1.2], [XI - 0.2, 9.6, zc - 1.2], 0.12);
   }
   yield;
 
@@ -398,7 +414,7 @@ function* plan(K, live) {
   }
 
   // ================================================================ lights, interior boxes, nav
-  for (const x of [-10, 10]) for (const z of [12, 37, 62]) K.light(x, 8.4, z, { color: 0xf4f6ff, intensity: 90, distance: 34 });
+  for (const x of [-10, 10]) for (const z of [12, 37, 62]) K.light(x, 9.0, z, { color: 0xf6f7ff, intensity: 125, distance: 40 }); // world: polish, brighter
   K.light((HW + xD) / 2, 3.2, zD, { color: 0xfff1dc, intensity: 8, distance: 7 });
   for (let k = 0; k < 4; k++) K.interior({ x0: -HW, z0: (k * L) / 4, x1: HW, z1: ((k + 1) * L) / 4 }, -0.3, RIDGE, { fog: 1.3 });
   K.interior({ x0: XI, z0: -0.7, x1: 23.25, z1: 5.85 }, -0.3, VH - 0.6);

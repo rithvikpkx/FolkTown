@@ -346,6 +346,31 @@ function atlasPaint(g) {
   });
 }
 
+// lobby night fill (no light left in the 6-light budget): a baked lightmap look, emissive at a low level.
+// ceiling: 256 x 512 over the whole lobby rect (u = x LGX..LX1, v = z LZ0..LZ1), 0.6 m acoustic tile grid, a soft
+// pool round each downlight. wall wash: one downlight bay (u 0..1 = one spacing, v 0..1 = floor..ceiling), a
+// scallop under the light at the top fading down the wall.
+const LOBL = [[-1329.7, 1189.7], [-1329.7, 1192.3], [-1329.7, 1194.9], [-1329.7, 1197.5], [-1327.4, 1189.7], [-1327.4, 1192.3], [-1327.4, 1194.9], [-1327.4, 1197.5]];
+function lobCeilPaint(g, w, h) {
+  const X = (x) => (w * (x - LGX)) / (LX1 - LGX), Z = (z) => h * (1 - (z - LZ0) / (LZ1 - LZ0)), m = w / (LX1 - LGX);
+  g.fillStyle = '#bdb7ab'; g.fillRect(0, 0, w, h);
+  for (const [x, z] of LOBL) {
+    const r = 1.9 * m, gr = g.createRadialGradient(X(x), Z(z), 0, X(x), Z(z), r);
+    gr.addColorStop(0, 'rgba(255,250,238,1)'); gr.addColorStop(0.35, 'rgba(246,240,226,0.75)'); gr.addColorStop(1, 'rgba(246,240,226,0)');
+    g.fillStyle = gr; g.fillRect(X(x) - r, Z(z) - r, 2 * r, 2 * r);
+  }
+  g.strokeStyle = 'rgba(120,114,104,0.45)'; g.lineWidth = 1.2;
+  for (let x = LGX + 0.25; x < LX1; x += 0.6) { g.beginPath(); g.moveTo(X(x), 0); g.lineTo(X(x), h); g.stroke(); }
+  for (let z = LZ0 + 0.35; z < LZ1; z += 0.6) { g.beginPath(); g.moveTo(0, Z(z)); g.lineTo(w, Z(z)); g.stroke(); }
+  speckle(g, w, h, rng(41), 2500, '90,86,80', '255,255,250', 0.18, 1.2);
+}
+function washPaint(g, w, h) {
+  g.fillStyle = '#c9c2b2'; g.fillRect(0, 0, w, h);
+  const gr = g.createRadialGradient(w / 2, h * 0.02, 0, w / 2, h * 0.02, h * 0.62);
+  gr.addColorStop(0, 'rgba(255,248,232,1)'); gr.addColorStop(0.45, 'rgba(240,233,216,0.8)'); gr.addColorStop(1, 'rgba(231,224,207,0)');
+  g.fillStyle = gr; g.fillRect(0, 0, w, h);
+}
+
 const rep = (t, m) => { t.repeat.set(1 / m, 1 / m); return t; };
 const TEXF = {
   brick: () => rep(canvasTex(512, 512, brickPaint(false)), 1.2),
@@ -356,6 +381,8 @@ const TEXF = {
   deck: () => rep(canvasTex(128, 128, deckPaint), 0.6),
   gblock: () => rep(canvasTex(256, 256, gblockPaint), 1.6),
   atlas: () => canvasTex(AW, AH, atlasPaint, { repeat: false }),
+  lobceil: () => canvasTex(256, 512, lobCeilPaint, { repeat: false }),
+  wash: () => canvasTex(128, 256, washPaint),
 };
 const TEXC = {}, tx = (k) => (TEXC[k] ??= TEXF[k]());
 
@@ -370,6 +397,8 @@ function mats() {
     brickD: () => S({ name: 'niswonger_brick_soldier', map: tx('brick'), color: 0x8f7a74, roughness: 0.88 }),
     wbrick: () => S({ name: 'niswonger_white_brick', map: tx('wbrick'), roughness: 0.8 }),
     cream: () => S({ name: 'niswonger_cream', color: 0xe7e0cf, roughness: 0.9 }),
+    lobceil: () => { const t = tx('lobceil'); return S({ name: 'niswonger_lobby_ceiling', map: t, emissiveMap: t, emissive: 0xffffff, emissiveIntensity: 0.38, roughness: 0.92 }); },
+    lobwall: () => { const t = tx('wash'); return S({ name: 'niswonger_lobby_wash', map: t, emissiveMap: t, emissive: 0xffffff, emissiveIntensity: 0.14, roughness: 0.9 }); },
     ceil: () => S({ name: 'niswonger_deck', map: tx('deck'), color: 0xf1f0ec, roughness: 0.8 }),
     wood: () => S({ name: 'niswonger_cherry', map: tx('wood'), roughness: 0.45 }),
     fabric: () => S({ name: 'niswonger_fabric', color: 0x8d9094, roughness: 0.95 }),
@@ -455,7 +484,12 @@ function* plan(K, live) {
   // ================================================================ lobby
   {
     const LH = E(4.78);
-    vq('cream', 'z', LX1, -1, LZ0, LZ1, 0, LH); vq('cream', 'x', LZ0, 1, LGX, LX1, 0, LH);
+    // walls with a baked downlight wash (uv: one light bay per texture repeat, floor to ceiling), the tile ceiling
+    // with baked pools under the canopy soffit: the lobby's night fill (it has no point light)
+    const wash = (ax, c, s, u0, u1, uc, sp) => qn(B('lobwall'), P3(ax, u0, 0, c), P3(ax, u1, 0, c), P3(ax, u1, LH, c), P3(ax, u0, LH, c), N3(ax, s),
+      [[(u0 - uc) / sp + 0.5, 0], [(u1 - uc) / sp + 0.5, 0], [(u1 - uc) / sp + 0.5, 1], [(u0 - uc) / sp + 0.5, 1]]);
+    wash('z', LX1, -1, LZ0, LZ1, 1189.7, 2.6); wash('x', LZ0, 1, LGX, LX1, -1329.7, 2.3);
+    qn(B('lobceil'), [LGX, E(4.7) - 0.01, LZ0], [LX1, E(4.7) - 0.01, LZ0], [LX1, E(4.7) - 0.01, LZ1], [LGX, E(4.7) - 0.01, LZ1], [0, -1, 0], [[0, 0], [1, 0], [1, 1], [0, 1]]);
     vq('paint', 'z', LX1 - 0.012, -1, LZ0, LZ1, 0, 0.12, 1, C.base); vq('paint', 'x', LZ0 + 0.012, 1, LGX, LX1, 0, 0.12, 1, C.base);
     vq('brick', 'x', LZ1, -1, LGX, -1329.25, 0, LH); // the pier's south face
     door('z', LX1, -1, 1190.2, 1191.2);

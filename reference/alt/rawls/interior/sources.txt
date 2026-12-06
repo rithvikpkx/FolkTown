@@ -1,0 +1,9 @@
+# Rawls Hall atrium interior references (alt/academic-eng). Reference only; author unknown; licence unknown: needs-clearance.
+# file<TAB>image URL<TAB>page URL<TAB>page title
+r3d835368.jpg	https://www.purdue.edu/uns/images/rawls.int.jpeg	https://www.purdue.edu/uns/html3month/031002.Rawls.dedication.html	Purdue and Krannert School of Management dedicate Rawls Hall
+r15748b62.jpg	https://frpinc.com/static/fe8491090fd29c40e8a559cdba7becbe/2f1b1/hec_purdue_krannert_03-min-scholer.jpg	https://frpinc.com/projects/rawls-hall-krannert-school-of-management/	Slider 2
+r98c63a73.jpg	https://business.purdue.edu/news/info/Building/images/int2.jpg	https://business.purdue.edu/news/info/Building/Rawls-interior-image.php	Interior of Rawls - Purdue Business
+r706c2950.jpg	https://business.purdue.edu/news/info/Building/images/int1.jpg	https://business.purdue.edu/news/info/Building/Rawls-interior-image.php	Interior of Rawls - Purdue Business
+rf02479ad.jpg	https://business.purdue.edu/news/info/Building/images/int3.jpg	https://business.purdue.edu/news/info/Building/Rawls-interior-image.php	Interior of Rawls - Purdue Business
+rbed4cc58.jpg	https://frpinc.com/static/ed35a5649f5a3405f4a6fb8ba6792313/2f1b1/hec_purdue_krannert_02-min-scholer.jpg	https://frpinc.com/projects/rawls-hall-krannert-school-of-management/	Slider 1
+ra6bf471c.jpg	https://business.purdue.edu/journal/23/f/images/f03_dedication3.jpg	https://business.purdue.edu/journal/23/f/features/timeline.php	Through the Years - Tracing the evolution of Purdue's Business School ...

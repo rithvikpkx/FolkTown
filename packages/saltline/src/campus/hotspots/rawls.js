@@ -4,7 +4,11 @@
 // Grant Street corner, tan brick with paired dark brick bands behind, and the signature curved "wave" roof: a silver standing-
 // seam barrel that rises from a low north eave to a high south crest and curls into a cantilevered tip over a glass clerestory.
 // The Krannert skybridge lands on the west brick wall (owned by krannert.js). World metres, x east, z south, y up, y=0 grade.
+// Walk-in atrium (alt/academic-eng): the lobby behind the Grant Street door and the five-storey atrium under the wave roof are
+// lib/alt-academic-eng-int-rawls.js (lazy interior). The two lobby storefronts and the door glass are 'veil_' buckets that hide
+// once the interior is shown; the main roof cap and the shell solids leave the atrium open (slabSolids).
 import { packPlain } from './lib/alt-academic-core-pack.js';
+import { rawlsInterior, RAWLS_INT } from './lib/alt-academic-eng-int-rawls.js';
 import { Color, DoubleSide, MeshStandardMaterial, Group } from 'three';
 import { Kit, pbr, flat, parallaxGlass, cv, ctex, hasDOM, shrubCluster, inPoly } from './lib/g3-southwest-kit.js';
 import { lodPump } from './lib/g7-extras-kit.js';
@@ -146,7 +150,7 @@ function stoneFace(K, p, q, n, { pairs = [], singles = [], stores = null, y1 = Y
   const F = orient(p, q, n), ops = [];
   for (const c of pairs) for (let f = 1; f <= 4; f++) ops.push(swin(at(F, c) - po, upY(f), hw, wh), swin(at(F, c) + po, upY(f), hw, wh));
   for (const c of singles) for (let f = 1; f <= 4; f++) ops.push(swin(at(F, c), upY(f), hw, wh));
-  for (const c of stores ?? pairs) ops.push(Array.isArray(c) ? store(at(F, c[0]), c[1]) : store(at(F, c), sw));
+  for (const c of stores ?? pairs) ops.push(Array.isArray(c) ? { ...store(at(F, c[0]), c[1]), ...(c[2] ? { glass: c[2] } : {}) } : store(at(F, c), sw));
   K.wall(F.a, F.b, { y0: 0, y1, mat: 'stone', su: 1 / 3, sv: 1 / 3, normal: n, ops });
   K.obox('cop', F.a, F.b, 0.16, YG - 0.2, YG + 0.05, { off: 0.04 });
   K.obox('plinth', F.a, F.b, 0.1, 0, 0.45, { off: 0.03 });
@@ -193,13 +197,15 @@ function curtain(K, p, q, n, y0, y1, { cols = 1.5, rows = 1.336, fins = true, fi
 
 // ---------------------------------------------------------------------------------------------------------------------------
 function buildNear(M) {
+  // veil buckets: the lobby's storefront glass and the door glass, hidden while the walk-in interior is shown
+  M.veil_dglass = M.dglass; M.veil_sglass = M.sglass;
   const K = new Kit(M);
   const N = (i) => outN(FR, FR[i], FR[(i + 1) % FR.length]);
 
   // ---- State Street block (stone) ----
   const PN = range(8, (k) => PN0 + PNP * k);
   // long State St face: fewer, larger openings (r0a50d2fc): eight window pairs at ~5.9 m over eight big storefronts
-  stoneFace(K, [XW, ZN], [XE, ZN], [0, -1], { pairs: PN, singles: [338.5], stores: [[334.8, 2.8], [338.5, 2.6], ...PN], hw: 0.64, po: 0.84, wh: 2.6, sw: 3.9 });
+  stoneFace(K, [XW, ZN], [XE, ZN], [0, -1], { pairs: PN, singles: [338.5], stores: [[334.8, 2.8, 'veil_sglass'], [338.5, 2.6, 'veil_sglass'], ...PN], hw: 0.64, po: 0.84, wh: 2.6, sw: 3.9 });
   stoneFace(K, [XE, ZN], [XE, ZNE], [1, 0], { stores: [] });
   stoneFace(K, [XE, ZNE], [XEE, ZNE], [0, -1], { pairs: [390.6, 396.0] });
   stoneFace(K, [XEE, ZNE], [XEE, 394.8], [1, 0], { pairs: [383.0, 387.6, 392.2] });
@@ -209,7 +215,13 @@ function buildNear(M) {
   // parapets on the exterior edges of the main mass
   for (let i = 0; i <= 10; i++) edgeParapet(K, FR[i], FR[i + 1], N(i), YR, YP, i <= 3 ? 'stone' : 'brick');
   edgeParapet(K, [XW, GZ0], [XW, ZN], [-1, 0], YR, YP, 'stone');
-  K.cap('roofm', FR, YR, 0.25);
+  // main roof deck, open over the atrium (its vault rises into the barrel): three caps round the hole XD..AX1 x AZ0..AZ1
+  {
+    const { XD, AZ0, AX1, AZ1 } = RAWLS_INT;
+    K.cap('roofm', [[XW, ZN], [XE, ZN], [XE, ZNE], [XEE, ZNE], [XEE, AZ0], [XW, AZ0]], YR, 0.25);
+    K.cap('roofm', rect(XW, AZ0, XD, AZ1), YR, 0.25);
+    K.cap('roofm', [[AX1, AZ0], [XEE, AZ0], [XEE, 394.8], [394.4, 395.1], [396.2, 401.4], [358.3, 413.2], [354.2, 414.0], [352.1, 410.1], [SX1, 411.0], [SX1, BZ1], [XW, BZ1], [XW, AZ1], [AX1, AZ1]], YR, 0.25);
+  }
 
   // ---- west end: stone pier face with the entrance, "RAWLS HALL" plaque and a recessed window column ----
   {
@@ -220,8 +232,8 @@ function buildNear(M) {
     const P = W.P, q = (B, ua, va, ub, vb, d) => B.q(P(ua, va, d), P(ub, va, d), P(ub, vb, d), P(ua, vb, d));
     const { u0, u1 } = R, fr = K.b('gframe'), fw = 0.07;
     // doors + transom
-    q(K.b('dglass'), u0, 0, u1, 3.4, -D);
-    for (const f of [0, 0.25, 0.5, 0.75, 1]) { const u = u0 + (u1 - u0) * f; q(fr, Math.max(u0, u - fw), 0, Math.min(u1, u + fw), 3.4, -D + 0.04); }
+    q(K.b('veil_dglass'), u0, 0, u1, 3.4, -D); // the walk-in interior draws its own sidelights and swung leaves (no centre post)
+    for (const f of [0, 0.25, 0.75, 1]) { const u = u0 + (u1 - u0) * f; q(fr, Math.max(u0, u - fw), 0, Math.min(u1, u + fw), 3.4, -D + 0.04); }
     q(fr, u0, 2.62, u1, 2.72, -D + 0.04); q(fr, u0, 3.3, u1, 3.4, -D + 0.04);
     q(K.b('stone'), u0, 3.4, u1, 5.1, -D);
     K.b('sign').q(P(u0 + 0.25, 4.35, -D + 0.02), P(u1 - 0.25, 4.35, -D + 0.02), P(u1 - 0.25, 4.95, -D + 0.02), P(u0 + 0.25, 4.95, -D + 0.02), 1, 1, [[0, 0], [1, 0], [1, 1], [0, 1]]);
@@ -341,7 +353,10 @@ function buildNear(M) {
   K.box('mech', 381.0, YR, 397.5, 386.0, YR + 1.2, 401.0, { skip: ['bottom'] });
 
   site(K);
-  packPlain(K); return K.group(ID + ':near');
+  packPlain(K, /^veil_/);
+  const g = K.group(ID + ':near'), veil = new Group(); veil.name = ID + '-veil';
+  for (const m of [...g.children]) if (/:veil_/.test(m.name)) veil.add(m);
+  g.add(veil); return g;
 }
 
 // ---------------------------------------------------------------------------------------------------------------------------
@@ -455,8 +470,9 @@ const TREES = [
 
 function solids() {
   const S = [
-    { poly: FR, baseY: 0, topY: YP + 0.12, surface: 'concrete' },
-    { poly: rect(GX, GZ0, BX1, BZ1), baseY: 0, topY: 28.6, surface: 'concrete' },
+    // [0], [1]: east of x 378 / west of the State St block (the atrium's shell is slabSolids())
+    { poly: [[BX1, ZN], [XE, ZN], [XE, ZNE], [XEE, ZNE], [XEE, 394.8], [394.4, 395.1], [396.2, 401.4], [358.3, 413.2], [354.2, 414.0], [352.1, 410.1], [SX1, 411.0], [SX1, BZ1], [BX1, BZ1]], baseY: 0, topY: YP + 0.12, surface: 'concrete' },
+    { poly: rect(GX, GZ0, XW, BZ1), baseY: 0, topY: 28.6, surface: 'concrete' },
     { poly: SWB, baseY: 0, topY: YS + 0.12, surface: 'concrete' },
     { poly: rect(BAY[0], ZN - 0.6, BAY[1], ZN), baseY: YG, topY: 20.25, surface: 'concrete' },
   ];
@@ -468,9 +484,26 @@ function solids() {
   return S;
 }
 
+// the State St block and the barrel hall west of x 378, carved round the walk-in lobby / door / atrium (RAWLS_INT)
+function slabSolids() {
+  const { XD, LX1, LZ0, AZ0, AX1, AZ1, LC, DZ0, DZ1, DH } = RAWLS_INT, YT = YP + 0.12, YH = 28.6;
+  // elevated slabs: noNav, proxyFrom 0 so the far proxy stays a closed block (elliott.js precedent)
+  const s = (poly, baseY, topY, noNav = false) => ({ poly, baseY, topY, surface: 'concrete', ...(noNav ? { noNav: true, proxyFrom: 0 } : {}) });
+  return [
+    s(rect(XW, ZN, BX1, LZ0), 0, YT), s(rect(XW, LZ0, XD, DZ0), 0, YT), s(rect(XW, DZ1, XD, AZ0), 0, YT),
+    s(rect(XW, DZ0, XD, DZ1), DH, YT, true), // door head
+    s(rect(XD, LZ0, LX1, AZ0), LC, YT, true), // over the lobby ceiling
+    s(rect(LX1, LZ0, BX1, AZ0), 0, YT),
+    s(rect(XW, GZ0, XD, BZ1), 0, YH), s(rect(AX1, GZ0, BX1, BZ1), 0, YH), s(rect(XD, AZ1, AX1, BZ1), 0, YH),
+    s(rect(XD, AZ0, AX1, AZ1), 24.0, YH, true), // above the vault's springing
+    s(rect(XD, GZ0, AX1, AZ0), YT, YH, true),
+  ];
+}
+
 export async function build() {
   const M = { ...mats(), ...farMats() };
   const near = buildNear(M), far = buildFar(M);
+  const INT = rawlsInterior(), veil = near.getObjectByName(ID + '-veil');
   const walkPts = TREES.map(([x, z, sp, scale]) => ({ x, z, sp, scale }));
   const trees = buildWalkTrees({ trees: walkPts });
   trees.name = ID + ':trees';
@@ -488,10 +521,11 @@ export async function build() {
     clear: [[[318.5, 373], [404.5, 373], [404.5, 397], [398, 403.5], [360, 416], [351, 423.2], [318.5, 423.2]]],
     group,
     noGrass: PAVED,
-    solids: [...solids(), ...walkTreeSolids(walkPts)], // trunk colliders appended
-    boxes: [{ min: [XW - 1.9, 3.3, ER[0] - 0.4], max: [XW, 4.1, ER[1] + 0.4], surface: 'metal', noNav: true }],
+    solids: [...solids(), ...walkTreeSolids(walkPts), ...slabSolids(), ...INT.solids], // trunk colliders, shell carve, interior appended
+    boxes: [{ min: [XW - 1.9, 3.3, ER[0] - 0.4], max: [XW, 4.1, ER[1] + 0.4], surface: 'metal', noNav: true }, ...INT.boxes],
+    interiorBoxes: INT.interiorBoxes, lights: INT.lights, navOpen: INT.navOpen, interior: INT.interior,
     view: { x: vx, z: vz, yaw: Math.atan2(-(tx - vx), -(tz - vz)) },
     stats,
-    update() {},
+    update() { if (veil) veil.visible = !INT.interior.built?.visible; },
   };
 }

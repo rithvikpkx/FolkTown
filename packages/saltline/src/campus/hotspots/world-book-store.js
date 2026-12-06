@@ -45,6 +45,10 @@ export async function build() {
     replaces: ['way/117396621'],
   });
 
+  // academic-eng (Rawls interior): the loader's lift box takes the real tree crowns (trec.js precedent). With the default
+  // tree bounds the two Grant St maples stretch the bbox flatten to z 380.5, and its 5 m blend then raised Rawls Hall's
+  // State St lobby and entrance apron (built earlier, base 1.07 m lower) by up to 0.84 m.
+  h.treeBounds = 'real';
   return withExtras(h, 'world-book-store', M, (K) => {
     const { B } = K;
     for (const f of K.ringFaces(RING, 3)) {

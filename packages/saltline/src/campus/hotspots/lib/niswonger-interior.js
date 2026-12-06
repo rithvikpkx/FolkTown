@@ -347,20 +347,45 @@ function atlasPaint(g) {
     const [x, y, w, h] = box(A.peg);
     g.fillStyle = '#c9a97a'; g.fillRect(x, y, w, h);
     g.fillStyle = 'rgba(60,40,20,0.55)'; for (let j = 8; j < h; j += 16) for (let i = 8; i < w; i += 16) g.fillRect(x + i - 1.5, y + j - 1.5, 3, 3);
-    const tool = (tx, ty, kind, s) => {
-      g.save(); g.translate(x + tx, y + ty); g.scale(s, s);
+    // polish: a mixed shadow board (was 14 tools in a strict 4-kind cycle on a fixed pitch): 9 tool shapes at irregular
+    // spacing and lean, handle colours varied, some outlines left empty (tool out), bare hooks, a socket rail on top
+    const hook = (hx, hy) => { g.fillStyle = '#9aa0a6'; g.fillRect(x + hx - 2, y + hy - 2, 4, 9); g.fillStyle = '#5b6066'; g.fillRect(x + hx - 2, y + hy + 5, 6, 2); };
+    const HANDLE = ['#b3262a', '#e8b417', '#1f4fa8', '#2f7d32', '#d9661c', '#111111'];
+    const tool = (tx, ty, kind, s, rot, empty, hc) => {
+      g.save(); g.translate(x + tx, y + ty); g.rotate(rot); g.scale(s, s);
       const shape = () => {
         g.beginPath();
-        if (kind === 0) { g.rect(-4, -60, 8, 100); g.arc(0, -66, 12, 0, Math.PI * 2); } // wrench
-        else if (kind === 1) { g.rect(-4, -40, 8, 90); g.rect(-24, -56, 48, 16); } // hammer
-        else if (kind === 2) { g.rect(-6, 0, 12, 50); g.rect(-2, -50, 4, 50); } // screwdriver
-        else { g.rect(-14, -40, 10, 90); g.rect(4, -40, 10, 90); g.arc(0, -40, 14, 0, Math.PI * 2); } // pliers
+        if (kind === 0) { g.rect(-4, -56, 8, 104); g.arc(0, -62, 12, 0, Math.PI * 2); g.arc(0, 52, 9, 0, Math.PI * 2); } // combination wrench
+        else if (kind === 1) { g.rect(-4, -40, 8, 90); g.rect(-26, -56, 44, 16); g.rect(18, -54, 10, 6); } // claw hammer
+        else if (kind === 2) { g.rect(-6, 4, 12, 44); g.rect(-2, -46, 4, 50); } // screwdriver
+        else if (kind === 3) { g.moveTo(-6, -34); g.lineTo(-18, 50); g.lineTo(-10, 52); g.lineTo(0, -26); g.lineTo(10, 52); g.lineTo(18, 50); g.lineTo(6, -34); g.lineTo(3, -58); g.lineTo(-3, -58); g.closePath(); } // pliers
+        else if (kind === 4) { g.rect(-5, -30, 10, 80); g.arc(0, -40, 17, 0, Math.PI * 2); } // ratchet
+        else if (kind === 5) { g.rect(-5, -24, 10, 76); g.rect(-16, -50, 32, 26); } // adjustable wrench
+        else if (kind === 6) { g.rect(-3, -54, 6, 62); g.rect(-6, 8, 12, 40); } // file
+        else if (kind === 7) { g.rect(-14, -50, 9, 34); g.rect(5, -50, 9, 34); g.rect(-12, -18, 9, 66); g.rect(3, -18, 9, 66); } // tin snips
+        else { g.rect(-19, -19, 38, 38); } // tape measure
       };
-      g.lineWidth = 7; g.strokeStyle = '#111111'; shape(); g.stroke();
-      g.fillStyle = ['#8d9399', '#b3262a', '#e8b417', '#1f4fa8'][kind]; shape(); g.fill();
+      g.lineWidth = 6; g.strokeStyle = '#111111'; shape(); g.stroke();
+      if (empty) { g.fillStyle = 'rgba(20,20,20,0.18)'; shape(); g.fill(); } // outline only: the tool is out
+      else {
+        g.fillStyle = kind === 8 ? '#e8b417' : '#8d9399'; shape(); g.fill();
+        g.fillStyle = hc; // handle grips over the steel
+        if (kind === 2) g.fillRect(-6, 4, 12, 44); else if (kind === 3 || kind === 7) { g.fillRect(-14, 14, 8, 34); g.fillRect(6, 14, 8, 34); }
+        else if (kind === 1 || kind === 4) g.fillRect(-4, 14, 8, 36); else if (kind === 6) g.fillRect(-6, 8, 12, 40);
+      }
       g.restore();
     };
-    for (let k = 0; k < 14; k++) tool(40 + k * 52, 128 + (k % 2 ? 20 : -10), k % 4, 0.9 + R() * 0.3);
+    let cx = 26 + R() * 20;
+    while (cx < w - 30) {
+      const kind = Math.floor(R() * 9), s = kind === 8 ? 0.8 : 0.7 + R() * 0.4;
+      if (R() < 0.12) hook(cx, 70 + R() * 30); // a bare hook
+      else tool(cx, 140 + (R() - 0.5) * 36, kind, s, (R() - 0.5) * 0.16, R() < 0.18, HANDLE[Math.floor(R() * HANDLE.length)]);
+      cx += 30 + R() * 46 + (R() < 0.15 ? 40 : 0);
+    }
+    // socket rail: graded sockets, a couple missing
+    g.fillStyle = '#5b6066'; g.fillRect(x + 60, y + 30, 300, 6);
+    for (let i = 0, sx = 72; i < 12; i++) { const r = 6 + i * 0.7; if (R() > 0.15) { g.fillStyle = '#b8bec4'; g.beginPath(); g.arc(x + sx, y + 26 - r, r, 0, Math.PI * 2); g.fill(); g.strokeStyle = '#2a2d30'; g.lineWidth = 2; g.stroke(); } sx += 2 * r + 4; }
+    for (let i = 0; i < 6; i++) hook(420 + i * (40 + R() * 30), 26 + R() * 10);
   }
   // --- flags: portrait cells, hoist along the top, canton top-left (as they hang from the battens)
   FLAGS.forEach((code, i) => {

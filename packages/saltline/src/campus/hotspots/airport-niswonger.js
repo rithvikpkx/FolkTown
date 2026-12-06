@@ -14,6 +14,7 @@ import { frame, polyFrames, qn, sash, wallHoles, wbox } from './lib/alt-airport-
 import { BRICK_U, BRICK_V, CAR_COLOURS, brickBlock, brickWall, carGeometry, curb, drapeRect, fenceRun, lotLight, materials, shrub, sides, stallRow, yielder } from './lib/alt-airport-site.js';
 import { parallaxGlassMaterial } from './lib/glass.js';
 import { niswongerInterior } from './lib/niswonger-interior.js'; // context: Niswonger lobby, atrium and hangar bay interior
+import { onTodLook } from '../env/sky.js'; // context: night: the sash strips open onto the lit interior
 
 const ID = 'airport-niswonger';
 const CX = { x0: -1332.2, z0: 1175.5, x1: -1272, z1: 1249.4 }; // Niswonger complex bbox (base level)
@@ -102,6 +103,9 @@ export async function build(G, zone) {
   const blueGlass = parallaxGlassMaterial({ color: 0x3fa4f0, room: [5, 3.4, 8], lit: 0.1, seed: 27, roughness: 0.02, metalness: 0.2, blinds: 0, strength: 0.3, fresnel: 1.6, envMapIntensity: 1.8, probe: false });
   const lobbyGlass = parallaxGlassMaterial({ color: 0x5f9cb4, room: [3.2, 4.6, 9], lit: 0.6, seed: 5, roughness: 0.03, metalness: 0.4, blinds: 0, strength: 0.7, fresnel: 1.5, envMapIntensity: 1.9 });
   const gbMat = new MeshStandardMaterial({ map: sashTex(), vertexColors: true, roughness: 0.12, metalness: 0.25, envMapIntensity: 1.3 }); // context: steel sash (was glass block)
+  // context: named so glass.js nightGlassTree leaves it alone (unnamed, polished and metallic read as plain window glass and
+  // got hashed warm "lit room" patches at night over the dark panes)
+  gbMat.name = 'niswonger_steel_sash';
   const ribMat = new MeshStandardMaterial({ map: ribTex(), vertexColors: true, roughness: 0.5, metalness: 0.35 });
   const signMat = new MeshStandardMaterial({ map: signAtlas(), roughness: 0.5, metalness: 0.15, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -4 });
   const litMat = new MeshBasicMaterial({ vertexColors: true });
@@ -484,7 +488,7 @@ export async function build(G, zone) {
   // ================= assemble =================
   const near = new Group(); near.name = ID + '-near';
   const add = (gb, mat, o) => { if (gb.n) { const m = gb.mesh(mat, o); near.add(m); return m; } }; // context: returns the mesh
-  add(B, M.brick); add(V, M.vc); add(MT, M.met); add(GL, M.glass, { cast: false }); add(GK, gbMat, { cast: false });
+  add(B, M.brick); add(V, M.vc); add(MT, M.met); add(GL, M.glass, { cast: false }); const sashOut = add(GK, gbMat, { cast: false });
   // context: lobby and curtain-wall glazing look into the interior: parallax while it is hidden, clear while it shows;
   // the door bay glass and leaves go while it shows (the interior draws the pair open)
   const blueHid = add(GB2, blueGlass, { cast: false }), lobbyHid = add(LG, lobbyGlass, { cast: false });
@@ -508,7 +512,9 @@ export async function build(G, zone) {
     rect(-1287, 1175.5, -1272, 1213.3), rect(-1287, 1213.3, -1275.2, 1249.4), rect(-1305.5, 1245.8, -1299, 1247.4), B51, quadOf(H52), quadOf(H53),
     ...int.shell, ...int.solids,
   ];
+  let night = false; onTodLook((n) => { night = n; }); // context
   const update = (t) => {
+    if (sashOut) sashOut.visible = !(night && int.isShown()); // context: at night near by, the lit bay shows through its own sash
     beaconHead.rotation.y = -t * ((Math.PI * 2) / 5); // 12 rpm
     int.update(); const s = int.isShown(); // context: glazing swap while the interior shows
     if (lobbyShow.visible !== s) { lobbyShow.visible = blueShow.visible = s; lobbyHid.visible = blueHid.visible = !s; doorGlass.visible = doorLeaves.visible = !s; }

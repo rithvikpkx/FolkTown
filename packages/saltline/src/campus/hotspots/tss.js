@@ -192,12 +192,14 @@ export async function build(G, zone) {
   // roads.js draws every OSM walk on the terrain. Site work inside the box (forecourt, mall walk, courtyards) is untouched.
   const SITE = [-562, -105, -496, -10], RIB = new Set([K.M.asph, K.M.conc, K.M.yel]);
   out.afterLift = () => {
-    const v = new Vector3(), inSite = (i, P, M) => { v.fromBufferAttribute(P, i).applyMatrix4(M); return v.x >= SITE[0] && v.x <= SITE[2] && v.z >= SITE[1] && v.z <= SITE[3]; };
+    // all three corners within the site box + 2 m: the 3rd St ribbon is meshed as ~90 m triangles, so a triangle with one corner
+    // on the site edge (-561.3, -11.4) still spans the street to x -471 (probe 2026-12-06); any-corner kept it floating 0.5 m.
+    const E = 2, v = new Vector3(), inSite = (i, P, M) => { v.fromBufferAttribute(P, i).applyMatrix4(M); return v.x >= SITE[0] - E && v.x <= SITE[2] + E && v.z >= SITE[1] - E && v.z <= SITE[3] + E; };
     out.group.updateMatrixWorld(true);
     out.group.traverse((m) => {
       if (!m.isMesh || m.isInstancedMesh || !RIB.has(m.material) || !m.geometry?.attributes?.position) return;
       const g = m.geometry, P = g.attributes.position, I = g.index, n = I ? I.count : P.count, keep = [];
-      for (let t = 0; t < n; t += 3) { const a = I ? I.getX(t) : t, b = I ? I.getX(t + 1) : t + 1, c = I ? I.getX(t + 2) : t + 2; if (inSite(a, P, m.matrixWorld) || inSite(b, P, m.matrixWorld) || inSite(c, P, m.matrixWorld)) keep.push(a, b, c); }
+      for (let t = 0; t < n; t += 3) { const a = I ? I.getX(t) : t, b = I ? I.getX(t + 1) : t + 1, c = I ? I.getX(t + 2) : t + 2; if (inSite(a, P, m.matrixWorld) && inSite(b, P, m.matrixWorld) && inSite(c, P, m.matrixWorld)) keep.push(a, b, c); }
       if (keep.length === n) return;
       if (!keep.length) { m.visible = false; return; }
       const g2 = g.clone(); g2.setIndex(keep); g2.computeBoundingSphere(); g2.computeBoundingBox(); m.geometry = g2;

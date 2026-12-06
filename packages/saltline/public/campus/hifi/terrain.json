@@ -17,7 +17,8 @@
    "nz": 2016,
    "minY": -39,
    "maxY": 33,
-   "file": "terrain-rg16.png"
+   "file": "terrain-rg16.png",
+   "pack": "terrain-rg16.h16.gz"
   },
   {
    "x0": -4410.0,
@@ -28,7 +29,8 @@
    "nz": 503,
    "minY": -39,
    "maxY": 33,
-   "file": "terrain-ring-rg16.png"
+   "file": "terrain-ring-rg16.png",
+   "pack": "terrain-ring-rg16.h16.gz"
   }
  ],
  "blend": 60,

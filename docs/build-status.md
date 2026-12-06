@@ -12,12 +12,82 @@ The handoff file. Update it at the end of every work package, so a session that 
 
 **Online play:** works on the site. The game server was last deployed on 4 December with the bench fix (`pnpm deploy:server`, see `docs/multiplayer.md`), and `/healthz` reports world `dfca46d7…`, the same as the site. When the colliders change, re-bake, then deploy the server right before the site, or the server refuses clients with 4003.
 
+**Testing a branch online (on `dev` since 5 December; a branch made before then needs `dev` merged in first):** nobody deploys a server for testing any more. The `dev` preview and every other branch preview play on servers that take their builds from the previews themselves (`docs/multiplayer.md`, "The dev server" and "Test servers"). **Agents:** when the person you work with wants to try a branch online, or you have pushed a branch that changes the colliders or the server, ask them whether to start a test server; on a yes run `pnpm test-server up` (push the branch first), and `pnpm test-server down` when they are done or the branch is merged. `pnpm test-server status` shows who holds what. A branch whose server and world are the same as `dev`'s needs none. The live server is still deployed by hand, right before a release to `main`. After a terrain re-bake run `node tools/terrain-pack.mjs` and commit what it writes; `pnpm test` and the preview's build fail until then.
+
 **Checks on v1 (2 December, on an M1 MacBook with 16 GB):**
 - `pnpm test` (78 files, 1500 passed, 3 skipped) and `pnpm -r typecheck` pass. The Collision bake's 22,500 probes agree with the game, and the golden traces are current.
 - The shooter and walk smoke checks load with no console errors.
 - `pnpm net:checks` passes all four cases: drop and takeover on the first run, lag and names on the second. On the first run the lag case stalled for 10 s after joining; the pre-merge `multiplayer` build also failed two of its checks on this machine. The names case flagged the head's non-blocking font sheet (it has an `onload`), so the check now looks only in the body.
 - The two-window check passes 18 of 21 on each of two runs; the pre-merge build passes 21 of 21 on the same machine. The two checks that fail both times time the second tab's frames. v1 draws 31–34 frames a second in each of the two tabs, against 41–44 for the pre-merge build, and less evenly (known gap 111).
 - A 1-minute soak of 4 Rooms of 16 Bots kept the Tick at 0.94 ms on average, with no late Ticks. Memory peaked at 275 MB (known gap 108).
+
+## Servers that deploy themselves: the dev server and test servers (5 December 2026): ON DEV, NOT ON MAIN
+
+Until now only the holder of the panel key could put a world on a game server, so a branch that re-baked the collision could not be played online until he deployed. Now a server takes its build from the site's preview:
+
+- **The site's build** (`tools/net/site-build.mjs`, which `vercel.json` runs) also builds the game server and serves it at `/server/server.mjs`, listed with the Collision bake in `/server/manifest.json`. Its version is made from the contents (`site-` and 12 hex digits), and is the same on Vercel and on a laptop.
+- **A follower** (`tools/net/follow-site.mjs`, on the server as `follow.mjs`) runs the game server, reads that list every 20 s, and on a new version downloads what changed, checks the SHA-256s, drains, swaps and restarts. A build that does not stay up 30 s is taken back out.
+- **The dev server** (DanBot "Dev Server", `af2d7cbd`, node Dono-01, `wss://folktown-dev.duckdns.org:2089`) follows the `dev` preview for good.
+- **Ten test servers** follow whichever branch preview claims them and run nothing otherwise: `t5` to `t10` on the dev server's node, behind its name and certificate, and `t1` to `t4` on the live server's node, behind the live server's. `up` takes `t5` to `t10` first, so testers stay off the live server's computer. `pnpm test-server up` claims one for the branch that is checked out, `down` gives it back, `status` shows them all. A claim is a ref, `refs/test-servers/<slot>/<preview host>`, so push access is all it takes.
+- **A preview's page** is built with the list of servers and joins the one whose `/healthz` reports the version in its own manifest (`packages/saltline/src/net/servers.js`). Production is unchanged: one server, its address from `VITE_GAME_SERVER_URL`.
+
+Checked on 5 December:
+
+- The preview of the branch this was built on (`https://folktown-git-claude-purdue-sho-9ef1b1-rithvikpkx-7614s-projects.vercel.app`) was claimed with `pnpm test-server up`: `t1` went from idle to the preview's build (`site-8d8e1ec1152f`, world `bac211ac…`) by itself, and a headless Chrome on the preview created a Room on it (the server showed 1 Room, 1 player; no console errors).
+- The version built on Vercel is the one a local build of the same commit gives.
+- Once this was on `dev` and the dev server had its name and certificate (`folktown-dev.duckdns.org`, issued 5 December), the dev server took the `dev` preview's build by itself and a headless Chrome on the `dev` preview created a Room on it. Before the certificate existed the same check passed on `t4`, which held `dev` for an hour.
+- `t5`, one of the six servers added that evening, was claimed by hand, took the claimed preview's build, and a browser on the `dev` preview opened a WebSocket to it.
+- `pnpm test` passed (66 files, 1,487 tests, 3 skipped), among them the follower against stand-in servers that are real processes, the claim tool against a real git repository, and a whole deploy to the fake panel that ends on the site's build. `pnpm -r typecheck` passes. `pnpm lint` fails only in files this work did not touch (`tools/sv-*.mjs`, `docs/hifi/g4-west-*`, `packages/map-tools/…`, two JSON files under `tools/`).
+
+Not finished:
+
+- **A branch made before this reached `dev` has to merge `dev` in** before it can use the servers, because its preview has to serve `/server/manifest.json` and its page has to look for a server.
+- **The certificates are renewed by hand** (known gap 78): `folktown-dev.duckdns.org` runs out on 6 March 2027 and `folktown.duckdns.org` on 2 March 2027. Every server holds a copy, so after a renewal the dev server and the test servers are deployed again (the commands are in `docs/multiplayer.md`).
+- `AGENTS.md` (and `CLAUDE.md`, a link to it) does not mention test servers, because the team's rule is not to edit it until Ojas and Rithvik agree. The instruction for agents is in the START HERE section above and in `docs/multiplayer.md`.
+- Known gaps 123 to 125.
+
+## A smaller first download: packed terrain heights (5 December 2026): ON DEV, NOT ON MAIN
+
+The first visit was measured again before anything was changed. The two-minute loads of 4 December were the host's delivery that day: on 5 December the live site was ready 9.7 s into a cold first visit and the `dev` preview after 11.1 s. On a fast line that time is the computer building the campus (165 buildings, none of them the hog). On a slow line it is the download, and the largest single file the start waits for was the terrain.
+
+- **The terrain's heights are served packed** (`packages/saltline/src/campus/terrain-pack.js`): each height is predicted from its three neighbours and only the difference is kept, gzipped. `terrain-rg16.h16.gz` is 3.13 MB where the PNG is 4.88 MB, and the ring 0.29 MB for 0.41 MB. Nothing is rounded: the page gets the same numbers.
+- **The PNGs stay**, as the source and for the tools and the bake that read them. `terrain.json` names each level's pack (`pack`) beside its PNG (`file`); the page reads the pack, and the PNG if the pack fails or with `?terrain=png`.
+- **After a terrain re-bake run `node tools/terrain-pack.mjs`** and commit what it writes. `pnpm test` and the site's build fail while a pack is missing or does not unpack to exactly its PNG, so a stale one is never served. A `terrain.json` without `pack` entries (what the bake writes) makes the page read the PNGs.
+
+Checked on 5 December:
+
+- In a browser, the terrain grids of the built game have the same SHA-256 read from the packs and read from the PNGs (4,306,176 and 263,069 heights), and `heightAt` answers the same.
+- The Collision bake is untouched (world id `bac211ac…`, so nothing to deploy), and `node tools/net/golden-traces.mjs campus --check` is current.
+- A first visit of the local build on a line held to 2.4 Mbit/s with 30 ms latency: ready after 42.5 s with 10.4 MB finished, against 49.2 s and 12.3 MB reading the PNGs. Same build, same run, one after the other.
+- `pnpm test` passes (67 files, 1,493 tests, 3 skipped).
+
+Not done, and why: coarser height steps would cut the terrain further, but they would move the ground by millimetres and need a new Collision bake. The other two ideas of that day are the next section.
+
+## A sooner start on a slow line: textures wait their turn (6 December 2026): ON DEV, NOT ON MAIN
+
+The start waits for the game's code, the terrain and the two statue models, about 8 MB. It does not wait for textures, but every building asks for its textures as it is built, so on a slow line about 190 textures were downloading beside the files the start does wait for.
+
+- **Textures are held back on a slow line** (`packages/saltline/src/campus/hifi/texture-hold.js`). While the campus is put together, an image asked for through three's `TextureLoader` is queued instead of requested, and all are requested, in the order they were asked for, once the buildings are built. A line counts as slow until a large file has come at 0.75 MB/s or better, or out of the cache; on a fast line nothing is held (the hold opened 1 to 2 ms after it closed in every unthrottled run). `?texhold=1` holds whatever the line, `?texhold=0` never does.
+- **A load that code waits for is never held:** one that was given an error callback (a promise around a load, `loadAsync`, a GLTFLoader's textures) and anything at a `blob:` or `data:` address. A held load that a module waited for would stall that module until it is left out of the world after 90 s, so the rule errs on that side. A load nobody waits for that still has an error callback (a colour to fall back to) wraps it in `canWait(...)` to be held: `union.js`, `lib/g2-southeast-sh-kit.js` and the other time of day's sky (`env/sky.js`) do. `window.__hifi.texHold` says what happened (`held`, `passed`, `why`, `ms`, `line`).
+- **The statue models are asked for when the builds start** (`hifi/ahead.js`), not when the two statues' own builds come up at the end. A module whose `build` waits for a file exports `ahead()`; the loader calls it as the first build starts, which is when the line goes idle while the processor works through 165 builds. The build takes the bytes with `takeAhead(url)`, or loads the ordinary way when there are none. The loader warns about a file asked for ahead that no build took.
+- The rule for module authors is in the header of `hifi/hotspots.js` ("Downloads").
+
+Measured on 6 December, local build, line held to the rate given, each pair one after the other:
+
+| Line | Ready, textures held | Ready, `?texhold=0` | Held? |
+| --- | --- | --- | --- |
+| 2.4 Mbit/s | 31.6 s (7.6 MB in before ready) | 37.5 s (9.2 MB) | yes, 628 loads, for 23 s |
+| 5 Mbit/s | 19.2 s | 20.4 s | yes |
+| 8 Mbit/s | 15.0 s | 15.3 s | no: the line showed it is fast |
+| 16 Mbit/s | 12.0 s | 11.9 s | no |
+| not held to a rate | 9.2 s | 9.2 s | no |
+
+- At 2.4 Mbit/s the same build was ready after 42.5 s before either change (and 49.2 s before the terrain pack): the statue models asked for ahead account for 5 s of the difference, the hold for 6 s.
+- **What it costs:** on a slow line the textures start later (30.3 s instead of 25.3 s at 2.4 Mbit/s), so the world is untextured a few seconds longer after the start: 51 textures were in after 60 s against 62, and 131 against 138 after 90 s. An earlier version held on any line under 3 MB/s and until the whole campus was built; at 16 Mbit/s that brought the start 0.4 s forward and made the textures start 4 s later, so the limit came down and the hold now opens when the buildings are built.
+- The world is the same either way. With `?texhold=1` and `?texhold=0`, in the shooter and in `?walk=1`: the same modules built (none failed), the same 139 (walk: 135) distinct textures all with their image, the same statue geometry, no console errors. `node tools/net/collision-bake.mjs --check` says the committed bake is current (world id `bac211ac…`, so nothing to deploy), and `node tools/net/golden-traces.mjs campus --check` is current.
+- `pnpm test` passes (69 files, 1,519 tests, 3 skipped).
+
+Not finished: these are numbers from this machine with Chrome's line throttle, which serves the site over HTTP/1.1; Vercel serves it over HTTP/2, where all the downloads share one connection. The hold should matter more there, not less, but it has not been measured on a real slow line. Known gap 112 has what is left.
 
 ## Interiors of 5 December 2026 (Ojas's teams, branch `ojas/map-refine`): ON DEV, NOT ON MAIN
 

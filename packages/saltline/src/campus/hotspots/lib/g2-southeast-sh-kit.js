@@ -4,6 +4,7 @@
 import { BoxGeometry, Color, DoubleSide, Group, Mesh, MeshBasicMaterial, MeshStandardMaterial, RepeatWrapping, SRGBColorSpace, TextureLoader } from 'three';
 import { Buf, fillPoly } from './common.js';
 import { offset } from '../../facades.js';
+import { canWait } from '../../hifi/texture-hold.js';
 
 const loader = new TextureLoader();
 // spec: { key: { map?: 'file.jpg', color, rough, metal, emissive, ei, name } }  -> materials (map falls back to colour on load error)
@@ -15,7 +16,7 @@ export function mats(dir, spec) {
     if (o.emissive) { m.emissive = new Color(o.emissive); m.emissiveIntensity = o.ei ?? 1; }
     if (o.opacity != null) { m.transparent = true; m.opacity = o.opacity; m.depthWrite = false; }
     if (o.map) {
-      const t = loader.load(base + o.map, undefined, undefined, () => { m.map = null; m.color.set(o.fb ?? 0x888888); m.needsUpdate = true; });
+      const t = loader.load(base + o.map, undefined, undefined, canWait(() => { m.map = null; m.color.set(o.fb ?? 0x888888); m.needsUpdate = true; }));
       t.wrapS = t.wrapT = RepeatWrapping; t.colorSpace = SRGBColorSpace; t.anisotropy = 8; m.map = t;
     }
     m.name = o.name ?? k; M[k] = m;

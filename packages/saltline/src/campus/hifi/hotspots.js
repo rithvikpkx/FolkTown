@@ -8,6 +8,13 @@
 //  - `clear` (optional extension): polygons where the module draws its own ground cover — region trees and furniture there are removed;
 //  - `update(t)` is called every frame; the group is hidden beyond HIDE metres (the camera far plane is 900 m);
 //  - a module that throws, times out or returns no group is reported in `failed` and its footprints keep their massing.
+// Downloads (both matter on a slow line; neither changes what is built):
+//  - a module whose `build` waits for a file exports `ahead()`, which asks for it with fetchAhead(url) (hifi/ahead.js); the
+//    build takes the bytes with takeAhead(url). The loader calls ahead() when the builds start, so the file comes down while
+//    the builds before that module's are worked through, not after them;
+//  - textures loaded with TextureLoader wait their turn on a slow line until the builds are done (hifi/texture-hold.js), so
+//    never wait for one without giving the load an error callback. A load nobody waits for that has an error callback (a
+//    colour to fall back to) wraps it: load(url, onLoad, undefined, canWait(() => ...)); without the wrapper it is not held.
 // Old special modules: when hotspots/belltower.js (or walc.js) is absent or fails, the caller falls back to landmarks.js / walc.js.
 // `floor(x, z)` (optional extension, walk mode): walkable height of raised decks/terraces, undefined elsewhere (G1's walc.js).
 //
@@ -109,6 +116,7 @@ import { Box3, BufferAttribute, BufferGeometry, DynamicDrawUsage, ExtrudeGeometr
 import { createLightPool, describeOnly } from './lights.js';
 import { compileForWorld, compileShadowDepth, shadowCams } from './prewarm.js';
 import { fixModule } from './collision-fixes.js';
+import { dropAhead } from './ahead.js';
 import { lampLitTree } from './night.js';
 import { nightGlassTree } from '../hotspots/lib/glass.js';
 import { createPumpDriver, findPumps, packFarGroups } from './far-pack.js';
@@ -595,25 +603,50 @@ export async function loadAllHotspots(G, zone, { protect = [], filter = param('h
     return { name, p, i };
   });
   const rank = (l) => { const k = BUILD_FIRST.indexOf(l.name); return k < 0 ? BUILD_FIRST.length : k; };
+  // the module's lod when it is one that is built later, once the camera comes near (see the LOD / streaming contract at the top)
+  const deferredLod = (name, mod) => {
+    const lod = lodOf(name, mod);
+    return lod && lod.defer && !(want && want.has(name)) && param('eager') !== '1' && param('bake') !== '1' && !(eye && nearLod(lod, eye.x, eye.z)) ? lod : null;
+  };
+  // ahead: a module whose build waits for a file exports ahead() to ask for it (hifi/ahead.js). It is called when the first
+  // build starts, or when the module arrives if that is later. The builds only start once BUILD_FIRST's code is in, which on
+  // a slow line is when nearly all of it is; from then on the processor works through the builds for seconds and the line
+  // is idle, where it used to be asked for these files only as their own builds came up at the end.
+  out.ahead = [];
+  let building = false;
+  const arrived = [];
+  const callAhead = (l, mod) => {
+    if (!mod || typeof mod.build !== 'function' || typeof mod.ahead !== 'function' || deferredLod(l.name, mod)) return;
+    try { mod.ahead(); out.ahead.push(l.name); } catch (e) { console.warn('[hotspots]', l.name, 'ahead failed:', (e && e.message) || e); }
+  };
+  for (const l of loads) if (l) l.p.then((mod) => { if (building) callAhead(l, mod); else arrived.push([l, mod]); }, () => {});
+  const startAhead = () => {
+    if (building) return;
+    building = true;
+    out.aheadAt = Math.round(performance.now() - t0); // since the stage started, like out.span
+    for (const [l, mod] of arrived.splice(0)) callAhead(l, mod);
+  };
   const jobs = loads.map(() => null); // indexed like entries, so results stay in module-id order
   for (const l of loads.filter(Boolean).sort((a, b) => rank(a) - rank(b))) { // stable: module-id order after BUILD_FIRST
     try {
       const mod = await l.p; // a failed load is reported and skipped; later builds still start
       if (typeof mod.build !== 'function') continue; // a shared helper file at the top level, not a hotspot
-      const lod = lodOf(l.name, mod);
+      const lod = deferredLod(l.name, mod);
       // deferred: built after __ready once the camera comes near (see the LOD / streaming contract at the top)
-      if (lod && lod.defer && !(want && want.has(l.name)) && param('eager') !== '1' && param('bake') !== '1' && !(eye && nearLod(lod, eye.x, eye.z))) {
+      if (lod) {
         out.deferred.push({ name: l.name, mod, lod });
         for (const p of lod.clear || []) if (Array.isArray(p) && p.length > 2) out.preClear.push({ poly: p, bb: bbox2(p) });
         preIds.push(...(lod.replaces || []));
         continue;
       }
+      startAhead();
       jobs[l.i] = run(l.name, mod);
     } catch (e) {
       fail(l.name, e);
     }
   }
   const built = await Promise.all(jobs);
+  { const unused = dropAhead(); if (unused.length) console.warn('[hotspots] asked for ahead and never used (an ahead() and its build name different addresses?):', unused.join(', ')); }
   for (const r of built) {
     if (!r) continue;
     const { name, h } = r;

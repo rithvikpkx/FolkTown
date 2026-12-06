@@ -15,6 +15,7 @@
 // URL: ?massing=0 (hide massing), ?far=<m> (near/far facade distance), ?hide=<m> (hotspot proxy distance), ?hot=, ?stubs=1,
 //      ?arena=<id>|free, ?at=<id>, ?prewarm=0 (skip the texture/shader prewarm, hifi/prewarm.js), ?flat=1 (flat terrain),
 //      ?probes=0 (no reflection probes), ?tod= (sky preset, incl. night; N toggles day/night live).
+//      ?texhold=1|0 (hold texture downloads until the campus is built whatever the line / never; hifi/texture-hold.js).
 import { BufferGeometry, Group, Mesh, MeshBasicMaterial, Vector3 } from 'three';
 import { Kn, Z0 } from '../../game/common.js';
 import { loadTerrain } from '../terrain.js';
@@ -38,6 +39,7 @@ import { installPrewarm } from './prewarm.js';
 import { lampLitTree, lampStats } from './night.js';
 import { nightGlassTree, ngStats } from '../hotspots/lib/glass.js';
 import { installProbes, assignProbes } from './probes.js';
+import { holdTexturesWhileSlow } from './texture-hold.js';
 
 const BASE = import.meta.env.BASE_URL + 'campus/';
 const param = (k) => new URLSearchParams(location.search).get(k);
@@ -99,7 +101,20 @@ function sunFollow(G, up = 21) {
   };
 }
 
-export async function buildHifi(G, zone, { walk = false } = {}) {
+export async function buildHifi(G, zone, opts = {}) {
+  // on a slow line the textures wait until the buildings are built, so the files the start waits for get the whole line
+  // (texture-hold.js; ?texhold=1 / ?texhold=0 force it). Opened again in the finally: nothing can leave them held.
+  const hold = holdTexturesWhileSlow({ flag: param('texhold') });
+  try {
+    const level = await buildCampusLevel(G, zone, opts, hold);
+    level.hifi.texHold = hold.info;
+    return level;
+  } finally {
+    hold.open('built');
+  }
+}
+
+async function buildCampusLevel(G, zone, { walk = false } = {}, texHold = null) {
   const T0 = performance.now(), ms = {};
   const lap = (k, t) => (ms[k] = Math.round(performance.now() - t));
   zone.maskPx = zone.maskPx || 4096; // one zone object for ground + grass (getMask is cached per object)
@@ -179,6 +194,7 @@ export async function buildHifi(G, zone, { walk = false } = {}) {
   t = performance.now();
   await fixesP;
   const hot = await loadAllHotspots(G, zone);
+  if (texHold) texHold.open('hotspots'); // nothing the start waits for is downloading any more: the rest is the processor's
   lap('hotspots', t);
   const has = (n) => hot.list.some((l) => l.name === n || l.id === n);
   const WALC_ID = (L.walc && L.walc.id) || 'way/508846031';

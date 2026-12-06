@@ -19,6 +19,8 @@ import {
   symlinkSync,
   writeFileSync,
 } from 'node:fs';
+import http from 'node:http';
+import type { AddressInfo } from 'node:net';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { parseEnv } from 'node:util';
@@ -37,6 +39,8 @@ import {
   DEFAULT_TIMINGS,
   DeployError,
   drainPower,
+  FOLLOWER_NAME,
+  followSettings,
   main,
   nsCheck,
   parseEnvText,
@@ -53,6 +57,7 @@ import {
 } from './deploy-danbot.mjs';
 import { FAKE_CLOUDFLARE_RANGES, startFakePanel, stubServerSource } from './helpers/fake-panel.mjs';
 import { ACCEPT, createPanelClient, PanelError, USER_AGENT } from './pterodactyl.mjs';
+import { manifestOf } from './site-build.mjs';
 
 type FakePanel = Awaited<ReturnType<typeof startFakePanel>>;
 type FakeOptions = NonNullable<Parameters<typeof startFakePanel>[0]>;
@@ -399,6 +404,100 @@ describe('deploy to an AIO server', () => {
     expect(result.version).toBe('r1');
     expect(count(panel, 'GET', '/startup')).toBe(3);
     expect(count(panel, 'GET', '/files/upload')).toBe(2);
+  });
+});
+
+describe('deploy to a server that follows a site', () => {
+  let site: http.Server | null = null;
+  const served = new Map<string, Buffer>();
+
+  /** A local site with one build on it, as tools/net/site-build.mjs leaves it. */
+  async function startSite(version: string): Promise<string> {
+    const bundle = Buffer.from(stubServerSource({ version }));
+    const bin = readFileSync(join(collisionDir, 'collision.bin.gz'));
+    const json = readFileSync(join(collisionDir, 'collision.json'));
+    const manifest = manifestOf({
+      version,
+      commit: null,
+      minNode: '20.12.0',
+      world: JSON.parse(json.toString()).sha256,
+      files: [
+        { name: 'server.mjs', url: 'server/server.mjs', data: bundle },
+        { name: 'collision.bin.gz', url: 'campus/hifi/collision.bin.gz', data: bin },
+        { name: 'collision.json', url: 'campus/hifi/collision.json', data: json },
+      ],
+    });
+    served.set('/server/server.mjs', bundle);
+    served.set('/campus/hifi/collision.bin.gz', bin);
+    served.set('/campus/hifi/collision.json', json);
+    served.set('/server/manifest.json', Buffer.from(JSON.stringify(manifest)));
+    const server = http.createServer((req, res) => {
+      const data = served.get(new URL(req.url ?? '/', 'http://x').pathname);
+      res.writeHead(data ? 200 : 404).end(data);
+    });
+    site = server;
+    await new Promise<void>((done) => server.listen(0, '127.0.0.1', done));
+    return `http://127.0.0.1:${(server.address() as AddressInfo).port}`;
+  }
+
+  afterEach(async () => {
+    await new Promise((done) => (site ? site.close(done) : done(null)));
+    site = null;
+    served.clear();
+  });
+
+  it("starts follow.mjs, which runs the upload and then takes the site's build", async () => {
+    const origin = await startSite('site-1');
+    const panel = await startPanel(
+      { type: 'aio' },
+      { FOLLOW_SITE: `${origin}/`, FOLLOW_INTERVAL_S: '5' },
+    );
+
+    const first = await deploy({ version: 'by-hand-1' });
+    expect(first.result).toMatchObject({ entry: 'server.mjs', dir: '/', version: 'by-hand-1' });
+    expect(panel.variableValue).toBe('node follow.mjs');
+    expect(panel.listFiles()).toEqual([
+      '/.env',
+      '/collision.bin.gz',
+      '/collision.json',
+      '/follow.mjs',
+      '/server.mjs',
+    ]);
+    expect(panel.readFile('/follow.mjs')).toBe(
+      readFileSync(join(REPO_ROOT, 'tools/net/follow-site.mjs'), 'utf8'),
+    );
+    expect(serverEnv(panel)).toMatchObject({ FOLLOW_SITE: origin, FOLLOW_INTERVAL_S: '5' });
+    expect(first.text).toContain(`The server follows ${origin}:`);
+    expect(panel.consoleLines.join('\n')).toContain(`[follow] following ${origin} every 5 s`);
+
+    // a deploy of another build drains through the follower, and is not held to its own version
+    const second = await deploy({ version: 'by-hand-2' });
+    expect(second.text).toMatch(/sent "drain"[\s\S]*stopped after/);
+    expect(['by-hand-2', 'site-1']).toContain(second.result.version);
+
+    // one look later the server is on the site's build, whatever was deployed
+    const end = Date.now() + 15_000;
+    while ((await healthOf(panel).catch(() => ({ version: '' }))).version !== 'site-1') {
+      if (Date.now() > end)
+        throw new Error(`still not on site-1:\n${panel.consoleLines.join('\n')}`);
+      await new Promise((done) => setTimeout(done, 100));
+    }
+    expect(panel.readFile('/server.mjs')).toBe(stubServerSource({ version: 'site-1' }));
+    expect(panel.consoleLines.join('\n')).toMatch(
+      /\[follow\] the site has site-1 .*fetching server\.mjs/,
+    );
+  }, 40_000);
+
+  it('needs a startup setting it can make "node follow.mjs"', async () => {
+    const origin = await startSite('site-1');
+    await startPanel({ type: 'aio', value: 'bash', locked: true }, { FOLLOW_SITE: origin });
+    await expect(deploy({ version: 'v1' })).rejects.toThrow(
+      /FOLLOW_SITE needs STARTUP_CMD to be "node follow\.mjs", and it is locked to "bash"/,
+    );
+    upsertEnvFile(envFile, 'FOLLOW_SITE', 'http://dev.example');
+    await expect(deploy({ version: 'v1' })).rejects.toThrow(
+      /FOLLOW_SITE has to be an https address/,
+    );
   });
 });
 
@@ -1069,6 +1168,85 @@ describe('helpers', () => {
     expect(() => buildServerEnv({ EXTRA_TRUSTED_PROXIES: 'nope' }, { route: 'none' })).toThrow(
       /aren't addresses/,
     );
+    const following = buildServerEnv(
+      {},
+      { route: 'none', follow: { FOLLOW_SITE: 'https://dev.example', FOLLOW_INTERVAL_S: '30' } },
+    );
+    expect(Object.fromEntries(following.values)).toMatchObject({
+      FOLLOW_SITE: 'https://dev.example',
+      FOLLOW_INTERVAL_S: '30',
+    });
+    expect(buildServerEnv({ FOLLOW_INTERVAL_S: '30' }, { route: 'none' }).keys).toEqual([
+      'ALLOWED_ORIGINS',
+    ]);
+  });
+
+  it('reads how a server follows: one site, or a slot in the pool', () => {
+    expect(followSettings({})).toBeNull();
+    expect(followSettings({ FOLLOW_SITE: 'https://dev.example/path' })).toEqual({
+      label: 'follows https://dev.example: it replaces this build with the one that site serves',
+      env: { FOLLOW_SITE: 'https://dev.example' },
+    });
+    expect(
+      followSettings({ FOLLOW_SITE: 'https://dev.example', FOLLOW_INTERVAL_S: '5' })?.env,
+    ).toEqual({ FOLLOW_SITE: 'https://dev.example', FOLLOW_INTERVAL_S: '5' });
+    expect(() => followSettings({ FOLLOW_SITE: 'dev.example' })).toThrow(DeployError);
+    for (const seconds of ['4', '2.5', 'soon']) {
+      expect(() =>
+        followSettings({ FOLLOW_SITE: 'https://dev.example', FOLLOW_INTERVAL_S: seconds }),
+      ).toThrow(/FOLLOW_INTERVAL_S/);
+    }
+    const slot = {
+      FOLLOW_SLOT: 't2',
+      FOLLOW_CLAIMS: 'https://github.com/team/game',
+      FOLLOW_SITES: 'game-*-team.vercel.app',
+    };
+    // a slot wins over a site left in the file
+    expect(followSettings({ ...slot, FOLLOW_SITE: 'https://dev.example' })).toEqual({
+      label:
+        'is test server t2: it runs the build of whichever preview claims it in https://github.com/team/game',
+      env: slot,
+    });
+    expect(() => followSettings({ ...slot, FOLLOW_SLOT: 'T 2' })).toThrow(/FOLLOW_SLOT/);
+    expect(() => followSettings({ ...slot, FOLLOW_SITES: '' })).toThrow(/FOLLOW_SITES/);
+    expect(() => followSettings({ ...slot, FOLLOW_CLAIMS: 'github.com/team/game' })).toThrow(
+      /FOLLOW_CLAIMS/,
+    );
+    expect(() => followSettings({ ...slot, FOLLOW_CLAIMS: 'https://github.com/team' })).toThrow(
+      /has to name a repository/,
+    );
+  });
+
+  it('plans a following server: follow.mjs starts, the bundle stays server.mjs', () => {
+    const detected = (type: 'aio' | 'nodejs', value: string | undefined, editable: boolean) => ({
+      type,
+      variable: type === 'aio' ? 'STARTUP_CMD' : 'BOT_JS_FILE',
+      value,
+      editable,
+      visible: true,
+      rules: '',
+    });
+    const follow = { follow: true };
+    expect(planLayout(detected('aio', 'node server.mjs', true), follow)).toMatchObject({
+      setVariable: { key: 'STARTUP_CMD', value: `node ${FOLLOWER_NAME}` },
+      entry: 'server.mjs',
+      dir: '/',
+      launch: 'power',
+      follower: true,
+    });
+    expect(planLayout(detected('aio', 'node follow.mjs', false), follow)).toMatchObject({
+      setVariable: null,
+      entry: 'server.mjs',
+      follower: true,
+    });
+    expect(planLayout(detected('nodejs', 'index.js', true), follow)).toMatchObject({
+      setVariable: { key: 'BOT_JS_FILE', value: FOLLOWER_NAME },
+      entry: 'server.mjs',
+      packageJson: { type: 'module' },
+    });
+    expect(() => planLayout(detected('aio', 'node server.mjs', false), follow)).toThrow(/locked/);
+    expect(() => planLayout(detected('nodejs', undefined, false), follow)).toThrow(/\(hidden\)/);
+    expect(planLayout(detected('aio', 'bash', true)).follower).toBe(false);
   });
 
   it('plans where the bundle goes for each startup setting', () => {

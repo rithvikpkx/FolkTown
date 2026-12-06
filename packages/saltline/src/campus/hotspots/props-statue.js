@@ -9,6 +9,7 @@ import { BoxGeometry, Box3, Group, Mesh, MeshBasicMaterial, MeshStandardMaterial
 import { BASE, Buf, std, fillPoly, ribbon } from './lib/common.js';
 import { mergeVertices } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { canvasTex, tube, vCyl, blob, rBox } from './lib/g7-extras-kit.js';
+import { fetchAhead, takeAhead } from '../hifi/ahead.js';
 
 const ID = 'props-statue';
 const C = [-256.8, -818.0];                        // pedestal centre (OSM/aerial/Mapillary, docs)
@@ -72,8 +73,14 @@ function bronzeMat() { return new MeshStandardMaterial({ color: 0x1d1510, metaln
 async function loadGlb(url) {
   const [{ GLTFLoader }, { MeshoptDecoder }] = await Promise.all([import('three/examples/jsm/loaders/GLTFLoader.js'), import('three/examples/jsm/libs/meshopt_decoder.module.js')]);
   const ld = new GLTFLoader(); ld.setMeshoptDecoder(MeshoptDecoder);
+  const bytes = takeAhead(url); // asked for when the builds started (hifi/ahead.js), not only now
+  if (bytes) { try { return (await ld.parseAsync(await bytes, url.slice(0, url.lastIndexOf('/') + 1))).scene; } catch { /* the ordinary load */ } }
   return (await ld.loadAsync(url)).scene;
 }
+
+const GLB = BASE + 'hifi/props-statue/';
+/** The two models `build` waits for, asked for when the builds start (hifi/ahead.js) rather than when this one's turn comes. */
+export function ahead() { fetchAhead(GLB + 'statue.glb'); fetchAhead(GLB + 'statue-far.glb'); }
 
 // procedural stand-in (figure frame: +z forward, +x his left, y up from the pedestal top) used if the GLB fails to load
 function standIn(mat) {
@@ -188,8 +195,7 @@ export async function build(G = {}, zone) {
   const prep = (scene) => { let n = 0; scene.traverse((o) => { if (o.isMesh) { o.material = bronze; o.castShadow = o.receiveShadow = true; const g = o.geometry; n += (g.index ? g.index.count : g.attributes.position.count) / 3; } }); return n; };
   let source = 'glb', off = [0, 0];
   try {
-    const url = BASE + 'hifi/props-statue/';
-    const [sn, sf] = await Promise.all([loadGlb(url + 'statue.glb'), loadGlb(url + 'statue-far.glb')]);
+    const [sn, sf] = await Promise.all([loadGlb(GLB + 'statue.glb'), loadGlb(GLB + 'statue-far.glb')]);
     const bb = new Box3().setFromObject(sn); off = [(bb.min.x + bb.max.x) / 2, (bb.min.z + bb.max.z) / 2];
     trisNear += prep(sn); trisFar += prep(sf);
     near.add(place(sn, off)); far.add(place(sf, off));

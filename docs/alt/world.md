@@ -9,7 +9,7 @@ Branch `alt/world`. Covers goals 1 to 3 of the world brief at a first level of q
 **Pipeline** (`packages/map-tools/src/`):
 - `alt-fetch-osm.py` fetches Overpass for the whole bbox and the ring, caching to `data/raw/alt-world/osm-extent.json`.
 - `alt-fetch-dem.py` pulls USGS 3DEP bare earth from the 3DEP ImageServer. It writes a 1 m grid over the detailed area and 6 m over the ring, resampled through each tile's geotransform so there are no seams.
-- `alt-bake-terrain.py 2.0` writes `public/campus/hifi/terrain-rg16.png` (2 m, 2136 × 2016), `terrain-ring-rg16.png` (12 m) and `terrain.json` (levels, 60 m blend, datum 189.95).
+- `alt-bake-terrain.py 2.0` writes `public/campus/hifi/terrain-rg16.png` (2 m, 2136 × 2016), `terrain-ring-rg16.png` (12 m) and `terrain.json` (levels, 60 m blend, datum 189.95). Afterwards run `node tools/terrain-pack.mjs`: it writes the packed heights the page downloads (`*.h16.gz`) and names them in `terrain.json`; `pnpm test` and the site's build fail until it has been run.
 - `alt-bake-zone.py` (run with `uv run --with shapely`) writes `data/zones/hifi-campus.json` (4.2 MB) with these counts:
   - 5,412 buildings. Height comes from LiDAR `heightLidar` for 1,359, OSM levels × 3.6 m for 52, manual fixes for 5, OSM height for 1, and a type default for 3,995. Tiers: 1,400 medium, 4,012 low.
   - 7,313 paths, 2,411 areas (48 water, clipped to the ring with holes kept), 2,567 street features, 5,488 trees.

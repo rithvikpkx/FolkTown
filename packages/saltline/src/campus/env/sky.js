@@ -16,6 +16,7 @@
 import { Mesh, PMREMGenerator, Scene, SRGBColorSpace, TextureLoader, LinearFilter, Color, EquirectangularReflectionMapping, Vector3 } from 'three';
 import { Z0, T0 } from '../../game/common.js';
 import { lampsFor, setLamps } from '../hifi/night.js';
+import { canWait } from '../hifi/texture-hold.js';
 import { setGlassNight } from '../hotspots/lib/glass.js';
 import { setCtxNight } from './ctx-material.js';
 import { setTreeNight } from './trees.js';
@@ -125,7 +126,8 @@ let pm = null;
 export const sharedPmrem = (gl) => pm || (pm = new PMREMGenerator(gl));
 
 const loaded = {}, texs = {}; // preset name -> Promise<{ tex, env }>, Promise<Texture>
-const loadTex = (name) => texs[name] || (texs[name] = new Promise((res, rej) => new TextureLoader().load(BASE + PRESETS[name].file + '.jpg', res, undefined, rej)).then((tex) => {
+// `later`: nobody is waiting for this sky yet (the other time of day, loaded ahead), so a slow line may hold it back (hifi/texture-hold.js)
+const loadTex = (name, later = false) => texs[name] || (texs[name] = new Promise((res, rej) => new TextureLoader().load(BASE + PRESETS[name].file + '.jpg', res, undefined, later ? canWait(rej) : rej)).then((tex) => {
   tex.colorSpace = SRGBColorSpace; tex.generateMipmaps = false; tex.minFilter = tex.magFilter = LinearFilter; tex.mapping = EquirectangularReflectionMapping;
   return tex;
 }));
@@ -138,8 +140,8 @@ function captureEnv(G, name, tex) {
   env.frustumCulled = false; s.add(env);
   return sharedPmrem(R.renderer).fromScene(s, 0, 0.1, 100).texture;
 }
-function prepare(G, name) {
-  return (loaded[name] = loaded[name] || loadTex(name).then((tex) => ({ tex, env: captureEnv(G, name, tex) })));
+function prepare(G, name, later = false) {
+  return (loaded[name] = loaded[name] || loadTex(name, later).then((tex) => ({ tex, env: captureEnv(G, name, tex) })));
 }
 
 // render.js post TUNE keys a preset may override, and the day values to restore
@@ -184,7 +186,7 @@ export async function installSky(G) {
   } catch (e) { console.error('[env] environment capture failed', e); }
   applyLook(G);
   // the other side of the N toggle, ready before anyone presses it (texture + PMREM env: ~1 frame of GPU work)
-  setTimeout(() => prepare(G, otherTod(TOD)).catch((e) => console.warn('[env] alt sky failed', e)), 1500);
+  setTimeout(() => prepare(G, otherTod(TOD), true).catch((e) => console.warn('[env] alt sky failed', e)), 1500);
   G.setTod = (name) => setTod(G, name);
 }
 

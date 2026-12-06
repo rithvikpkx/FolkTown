@@ -824,11 +824,13 @@ export function createInterior(o = {}) {
       }
     },
 
-    /** register a camera-containment box (local rect, y0..y1) for render.js interior env / rain masking */
-    interior(area, y0 = 0, y1 = 4) {
+    /** register a camera-containment box (local rect, y0..y1) for render.js interior env / rain masking.
+     *  o.fog (optional): air density in the box relative to outdoors (render.js volumetrics; 0 = clear, 1 = outdoor air;
+     *  unset = the default dusty-interior air, 1 + volInteriorDust = 7x). See hifi/hotspots.js `interiorFog`. */
+    interior(area, y0 = 0, y1 = 4, o = {}) {
       if (meshOnly) return;
       const r = normRect(area), c = rectPoly(r).map(([x, z]) => toW(x, z)), xs = c.map((p) => p[0]), zs = c.map((p) => p[1]);
-      interiorBoxes.push({ min: [Math.min(...xs), baseY + y0, Math.min(...zs)], max: [Math.max(...xs), baseY + y1, Math.max(...zs)] });
+      interiorBoxes.push({ min: [Math.min(...xs), baseY + y0, Math.min(...zs)], max: [Math.max(...xs), baseY + y1, Math.max(...zs)], ...(o.fog != null ? { fog: +o.fog } : {}) });
     },
 
     /** extra navOpen disc at local x,z */

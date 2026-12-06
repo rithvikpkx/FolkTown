@@ -7,6 +7,7 @@
 // (wiley-dining.js).
 import data from './data/alt-dorms-north.json';
 import { hall, rectRing, TW_PAD } from './lib/alt-dorms-north-hall.js';
+import { wileyLobby } from './lib/wiley-lobby.js';
 
 export const ID = 'wiley';
 const VIEW = { x: -563, z: -177 };
@@ -21,6 +22,7 @@ export async function build(G = {}) {
     links: [{ z0: -258.4, z1: -252.4, lobby: true }, { z0: -228.0, z1: -223.4, lobby: false }],
     annex: [{ x0: -566.85, z0: -267.84, x1: -557.72, z1: -265.7, top: 4.2, out: -1, doors: 2 }, { x0: -557.72, z0: -269.65, x1: -552.55, z1: -265.7, top: 4.6, out: -1, doors: 1 }],
     lot: -1, sign: true, pad: TW_PAD, padKey: 'alt-dn-tw',
+    openLobby: (v) => v.wx === -593.3, // the west lobby's storefront is enterable (lib/wiley-lobby.js draws the rooms behind it)
     skipFace: (f) => f.n[1] < -0.9 && Math.abs(f.P(0, 0, 0)[2] - JOINT) < 0.05,
     stairAlong: (f) => (f.P(1, 0, 0)[2] - f.P(0, 0, 0)[2] > 0 ? 1 : -1), // mirrored: flights run south, away from the lot
     roofUnits: [[-575, -221.7, -550, -218.5, 1.6], [-566, -243, -560, -238, 1.2], [-552, -255.5, -548, -251, 1.4], [-574, -250, -571, -247, 0.9, 'stone']],
@@ -80,5 +82,24 @@ export async function build(G = {}) {
   // photo: big spruces either side of the lobby walks, taller than Tarkington's
   for (const L of SITE.lobbyFeet) for (const sd of [-5.8, 5.8]) { const p = L.f.P(L.c + sd, 0, L.out - 0.4); trees.push([p[0], p[2], 'spruce', 0.85]); }
 
-  return H.finish({ trees, view: VIEW, clear: [LOT] });
+  // ---------- the west lobby + upper lounge interior (lib/wiley-lobby.js); stand-in room faces behind the storefront for when the
+  // interior is not shown (beyond `see`): back, side walls, floor and ceiling just outside the interior's own faces ----------
+  { const q = (b, p) => b.q(p[0], p[1], p[2], p[3], 0.5, 0.5);
+    q(H.B.vest, [[-581.2, 0.85, -252.61], [-593.0, 0.85, -252.61], [-593.0, 6.5, -252.61], [-581.2, 6.5, -252.61]]);
+    q(H.B.vest, [[-593.05, 0.85, -258.1], [-593.05, 0.85, -252.61], [-593.05, 6.5, -252.61], [-593.05, 6.5, -258.1]]);
+    for (const [z0, z1, y0, y1] of [[-258.1, -254.25, 0.85, 6.5], [-252.8, -252.61, 0.85, 6.5], [-254.25, -252.8, 0.85, 2.85], [-254.25, -252.8, 5.0, 6.5]]) q(H.B.vest, [[-581.15, y0, z1], [-581.15, y0, z0], [-581.15, y1, z0], [-581.15, y1, z1]]);
+    q(H.B.vfloor, [[-593.0, 0.8, -252.61], [-581.2, 0.8, -252.61], [-581.2, 0.8, -258.1], [-593.0, 0.8, -258.1]]);
+    q(H.B.vceil, [[-593.0, 6.55, -258.1], [-581.2, 6.55, -258.1], [-581.2, 6.55, -252.61], [-593.0, 6.55, -252.61]]);
+  }
+  const WL = wileyLobby(H.baseY, { btop: H.Y.BTOP, ltop: H.Y.LTOP });
+  const res = H.finish({ trees, view: VIEW, clear: [LOT] });
+  // collision: the west lobby link prism goes (the interior has its walls, floor and roof slab); the block prism loses the
+  // lounge corner (x -581.1..-566.07, z -265.7..-242.9), replaced by two prisms round it
+  const bb = (p) => { const xs = p.map((v) => v[0]), zs = p.map((v) => v[1]); return [Math.min(...xs), Math.min(...zs), Math.max(...xs), Math.max(...zs)]; };
+  const near = (a, b) => a.every((v, i) => Math.abs(v - b[i]) < 0.05);
+  const blk = res.solids.find((s) => near(bb(s.poly), [-581.1, -265.7, -544.05, -217.5]));
+  res.solids = res.solids.filter((s) => s !== blk && !near(bb(s.poly), [-593.3, -258.4, -581.1, -252.4]));
+  if (blk) for (const r of [[-566.07, -265.7, -544.05, -217.5], [-581.1, -242.9, -566.07, -217.5]]) res.solids.push({ ...blk, poly: rectRing(...r) });
+  res.solids.push(...WL.solids); res.boxes.push(...WL.boxes);
+  return { ...res, navOpen: WL.navOpen, interiorBoxes: WL.interiorBoxes, lights: WL.lights, interior: WL.interior, update() { WL.update(); } };
 }

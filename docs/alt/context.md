@@ -503,6 +503,16 @@ brick piers lit with their own interior brick material beside narrower pilasters
 art, and interior meshes no longer cast sun shadows (the 20 m draw gap below was 19
 meshes × 3 cascades).
 
+Second polish (tone): the hall travertine is warmer and honed (rougher, less sky reflection, so
+it no longer reads grey), tables and chairs are cherry instead of near-black, the mahogany is a
+redder cherry with more sheen, the pale ceiling carries a little emissive for bounce, and the
+chandelier lights are a bit stronger (19, range 17). No geometry or collider change.
+
+Draws at 20 m, re-measured after the shadow fix (`interior-perf.mjs honors`): shipped 818 calls
+vs 847 with the interior hidden (within noise; before the fix 874 vs 797, the +77 being 19 meshes
+drawn into 3 shadow cascades plus the main pass). 50 m 925 / 900, 200 m and 400 m identical,
+inside 794 calls at 100 fps; walking in, worst frame 28.8 ms, no new programs.
+
 Numbers: interior 21 meshes, 63,424 triangles, 8 lights, 21 materials, 91 collider boxes,
 7 solids. Numbers before the polish: Frame at the inside pose (−452, 1.84, 66 → −470, 3.74, 45): 879 calls, 2.43 M
 triangles, 186 programs, 77.5 fps. At 20 m out 874 calls / 2.62 M (no-interior baseline 797 /
@@ -543,6 +553,21 @@ Spaces, all reachable on foot from the SE glass entrance (double doors in the cu
   rails), the "thyme square" name on a green produce backdrop over the salad/deli station,
   beige stone tile to 2.4 m on the station walls and warm plaster above, and wall
   stations with signs (Grill, Pizza, Desserts).
+* **Upper dining gallery** (scholer-0201-24 stair, -33 upper room). The mezzanine is now a
+  walkable second room. A straight flight of 18 grey terrazzo risers (0.167 m by 0.29 m,
+  1.3 m wide) rises south along the west wall from the north end of the mezzanine, cut into
+  the deck. It has a limestone stair wall, steel handrails on both sides, a glass guard on
+  the deck edge of the slot and cans over it. Up top: an acoustic tile soffit, a navy
+  tufted banquette on the west wall with five square two-tops (maroon and grey-blue
+  tops, dark pedestals), cherry chairs, warm artichoke-style pendants over each table,
+  two murals, and the curved glass rail looking over the hall. One light (moved from the
+  lobby, which now has one) lights the gallery and its stair.
+
+The servery island now has perforated silver front panels in maple frames, and three
+set-back plate cubbies with two shelves of white plate stacks (scholer-0201-65). The
+station counters have the same perforated fronts. Each pan is a heaped mound of pieces in
+two tones of one dish instead of three loose boxes. The hall lights are a bit stronger
+(30 → 36) and the ceiling between the lattice is lifted.
 
 Hero glass: the gable windows, the hall's east slots, the SE curtain wall and its east return
 use their own glass mesh. While the interior is shown it swaps to clear glass
@@ -564,20 +589,35 @@ Polish pass: servery as above; the dining room light, pendant pools and lamp glo
 warmer, the lattice and plaster warmer, and the carpet is the photo's grey-blue small
 diamond tread. Interior meshes do not cast sun shadows.
 
-Numbers: interior 30 meshes, 37,346 triangles, 8 lights (before the polish 28 meshes,
-32,408 triangles). Frames inside are 671 to 1212 calls
-and 2.2 to 3.2 M triangles; at the entrance from outside, 693 calls.
+Numbers: interior 34 meshes, 44,864 triangles, 8 lights (before the gallery 30 meshes,
+37,346 triangles). interior-perf, shipped vs no interior: 400 m 789/789 calls, 200 m
+526/566, 100 m 532/497 (streaming noise: the triangle gap is bigger than the whole
+interior), 50 m 530/493 and 20 m 557/520 (the interior is shown through the glass up to
+70 m, one call per mesh). Inside, 544 calls at 110 fps. Approach: worst frame 15 ms,
+0 frames over 50 ms, 0 new programs.
+
+Gallery colliders (**changed**): the mezzanine slab is split around the stair slot; there
+is one solid per tread from the floor; and there are guards on the slot (x −470.6), the
+north edge and every segment of the curved glass rail (to deck + 1.05 m). The deck
+columns, the upper banquette and the five tables also have colliders. Capsule walk with
+fixes ON: up the flight to deck y +3.0, along the gallery and back down OK. The guards
+stop at x −470.18 (slot), z −520.03 (north) and the curved rail (−466.9 at z −510).
+The old paths (lobby → hall, x −453.45 east aisle, hall → servery around the island) are
+unchanged.
 
 Shots (`docs/alt/shots/context/`): `int-ford-dining-vs-ref.jpg` (scholer-0201-39 left,
 render right), `int-ford-servery-vs-ref.jpg` (scholer-0201-65 left),
 `int-ford-servery-thyme.jpg` (island and the Thyme Square backdrop), `int-ford-dining.jpg`,
 `int-ford-mezzanine.jpg`, `int-ford-servery.jpg`, `int-ford-lobby.jpg`,
 `int-ford-entrance-daynight.jpg` (entrance and east side, day top, night bottom),
-`int-ford-walkin.jpg` (outside, doors, lobby, into the hall).
+`int-ford-walkin.jpg` (outside, doors, lobby, into the hall), `int-ford-stair.jpg` (the
+flight from the hall), `int-ford-stair-up.jpg`, `int-ford-upper.jpg` (the gallery),
+`int-ford-upper-view.jpg` (over the rail into the hall), `int-ford-upper-night.jpg`,
+`int-ford-island.jpg` (perforated fronts and plate cubbies).
 
-Gaps: the mezzanine is a walk-under stub (no stair up); food is coloured boxes; the island
-front has no plate shelves or perforated panels; the dining room is still darker than the
-daylit photo; chairs and tables are kit boxes.
+Gaps: chairs and tables are kit boxes; the stair is a plain straight flight inside a
+slot, where the photo's stair is a wider open flight in a terrazzo concourse; the gallery
+has no windows (the west wall is the servery wing).
 
 | Asset | Source | Author | Licence |
 |---|---|---|---|
@@ -594,8 +634,9 @@ three-storey glass box. Reachable on foot through the glass vestibule under the 
 * **Atrium.** Polished cream terrazzo with the black and gold inlay bands (it carries up
   onto the decks), silver columns on black bases, the level 2 decks with yellow fascias and
   perforated metal guards, cardio machines along the glass and the balcony, the level 3
-  running track (grey lanes, white lane lines), grey upper walls to the yellow band at track
-  level and white above, emissive orange, green, blue and gold LED bars at deck eye level with
+  running track (grey lanes, white lane lines), mid-grey upper walls to the yellow band at track
+  level and white above, emissive orange, green, blue and gold LED bars (one solid colour
+  each, staggered heights, under the band) at deck level with
   white sconces between them, the MAC doors, the court windows above the track, and LED
   strips on a white beam ceiling. The ceiling carries a little emissive as a stand-in for
   bounce light.
@@ -603,7 +644,8 @@ three-storey glass box. Reachable on foot through the glass vestibule under the 
   flight A runs north along the east wall, a landing on the brick, flight B runs back south
   onto the deck. 34 risers of 0.176 m, 0.29 m treads, flights 1.18 m and 1.3 m wide. A white
   core with a clear glass guard and steel rails faces the café and carries the PURDUE RecWell
-  sign; a solid white wall separates the flights. Deck guards close the hole on three sides
+  sign; a solid white wall separates the flights. The core has shadow-gap reveals (base
+  gap, a stringer line along the pitch, two panel joints). Deck guards close the hole on three sides
   and leave the top of flight B open.
 * **Climbing wall.** The sculpted grey tower in the rock-wall bays: faceted rock panels with a
   code-drawn relief normal map (blobs, cracks, panel joints), about 150 coloured holds, top ropes, a grey split-face CMU parapet with a cap, blue mats.

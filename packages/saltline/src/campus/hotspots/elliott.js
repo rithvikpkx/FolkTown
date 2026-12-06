@@ -17,6 +17,10 @@
 //   low terracotta tile half-dome (quarter-ellipse to 17.35) with a bronze finial. Behind it a tall flat-topped brick box (x 13..45,
 //   top 27.8) with stone bands, slit vents, corner piers and a small penthouse.
 //   NE: low annex (OSM outline, 4.5 m) and the connector block that takes Hovde's bridge (to 12.85).
+// Interior (lazy, interiors phase 5 Dec 2026; lib/alt-academic-core-elliott-interior.js): in through the Deco door to the
+//   terrazzo foyer and rotunda in the drum, three doors in the partition into the back of the 58 x 44 m house (raked
+//   orchestra, balcony seen not reached), stairs up to the stage. Colliders from a dry pass of the same plan; the exterior
+//   shell opens only at the door (the hall/ring/box walls are now explicit solids instead of the one footprint prism).
 import { packPlain } from './lib/alt-academic-core-pack.js';
 import { BoxGeometry, Color, Group, Mesh, MeshBasicMaterial } from 'three';
 import { buildWalkTrees } from '../env/trees.js';
@@ -26,6 +30,8 @@ import { Kit, T, pbr, flat, glassMat, parallaxGlass, wallEdges, lodRoot, cv, cte
 import { railing, handrail, lathe } from './lib/alt-academic-core-classical.js';
 import { tileBandRect, capRoll, spanishTileTexture } from './lib/alt-academic-core-tile.js';
 import data from './data/elliott.json';
+import { createInterior } from './lib/interior-kit.js';
+import { elliottPlan, elliottInteriorMats, HALL_POLY } from './lib/alt-academic-core-elliott-interior.js';
 
 const ID = 'elliott';
 const OSM = 'way/74151922';
@@ -70,6 +76,8 @@ const arc = (r, step = 7.5) => { const p = []; for (let a = -90; a <= 90 + 1e-6;
 const LR = [[DC[0] - R1, HZ], ...arc(R1), [DC[0] + R1, HZ]];
 const UR = [[DC[0] - R2, 62.4], ...arc(R2, LES / 2), [DC[0] + R2, 62.4]];
 const rect = (x0, z0, x1, z1) => [[x0, z0], [x1, z0], [x1, z1], [x0, z1]];
+// u of point p along Kit.wall(a, b, { normal: n }) (the kit swaps a/b so that its normal is (-tz, tx))
+const uK = (a, b, n, p) => { const L = Math.hypot(b[0] - a[0], b[1] - a[1]); let t = [(b[0] - a[0]) / L, (b[1] - a[1]) / L], o = a; if (-t[1] * n[0] + t[0] * n[1] < 0) { o = b; t = [-t[0], -t[1]]; } return (p[0] - o[0]) * t[0] + (p[1] - o[1]) * t[1]; };
 
 // ---- canvas textures ----
 let seedS = 1;
@@ -360,6 +368,10 @@ export async function build(G, zone) {
         fbox(f, 'limeP', u - 0.55, u + 0.55, 10.8, 11.4, 0, 0.05); fquad(K, f, 'panel', u - 0.5, u + 0.5, 10.83, 11.37, 0.06);
       }
     }
+    if (f.k === 'sw') { // the partition between the foyer and the house is the interior's (lazy): no exterior face behind the ring
+      bops.push({ u0: 8.6, u1: 49.6, v0: BASE, v1: 6.4, depth: 0, glass: null });
+      lops.push({ u0: 8.6, u1: 49.6, v0: -0.3, v1: BASE, depth: 0, glass: null });
+    }
     K.wall(f.a, f.b, { y0: BASE, y1: WALL, ops: bops, mat: 'brick', su: 1, sv: 1, normal: f.n });
     if (f.k === 'se') lops.push({ u0: 2.6, u1: 4.0, v0: 0, v1: 2.7, depth: 0.25, glass: 'glassD', frame: 'bronze', fw: 0.06, mull: [0.5], recessMat: 'limeP', noSillFace: true });
     if (f.k === 'nw') for (const n of NICHE) lops.push({ u0: BAY + n - 0.75, u1: BAY + n + 0.75, v0: 0, v1: 2.7, depth: 0.85, glass: 'glassD', frame: 'bronze', fw: 0.07, mull: [0.5], tran: [0.8], recessMat: 'limeP', noSillFace: true });
@@ -422,6 +434,7 @@ export async function build(G, zone) {
       const slits = (cx, cz) => { for (const s of [-0.55, 0, 0.55]) { const u = uAt(cx, cz) + s; ops.push({ u0: u - 0.125, u1: u + 0.125, v0: SLITY[0], v1: SLITY[1], depth: 0.15, glass: null, recessMat: 'slit', overlay: [{ mat: 'slit', v0: SLITY[0], v1: SLITY[1], d: 0 }] }); } };
       if (e.L > 20 && e.n[1] > 0.5) for (const cx of SLITX) slits(cx, 62.4);
       if (e.L > 8 && Math.abs(e.n[0]) > 0.5) slits(e.a[0], 55.6);
+      if (e.L > 8 && Math.abs(e.n[0]) > 0.5) { const ua = uK(e.a, e.b, e.n, [e.a[0], 50.4]), ub = uK(e.a, e.b, e.n, [e.a[0], 56.4]); ops.push({ u0: Math.min(ua, ub), u1: Math.max(ua, ub), v0: 6.4, v1: 16.4, depth: 0, glass: null }); } // inside the house: no box wall below its ceiling
       K.wall(e.a, e.b, { y0: ne ? 20 : 6.4, y1: BT, ops, mat: 'brick', su: 1, sv: 1, normal: e.n });
     }
     for (const [a, b] of BOXB.slice(0, 2)) K.band('limeP', BOX, a, b, 0.1);
@@ -442,6 +455,10 @@ export async function build(G, zone) {
       const u = e.L / 2, lops = [], bops = [], ch = e.L < 3;
       if (ch && baseW.includes(a)) for (const d of [-0.68, 0.68]) lops.push({ u0: u + d - 0.42, u1: u + d + 0.42, v0: 0.75, v1: 2.25, depth: 0.22, glass: 'glass', frame: 'bronze', fw: 0.05, mull: [0.5], sill: { mat: 'limeP', h: 0.08, out: 0.05 } });
       if (ch && bandW.includes(a)) for (const d of [-0.68, 0.68]) bops.push({ u0: u + d - 0.4, u1: u + d + 0.4, v0: 4.3, v1: 5.6, depth: 0.18, glass: 'glass', frame: 'bronze', fw: 0.05, recessMat: 'limeP', sill: { mat: 'limeP', h: 0.08, out: 0.05 } });
+      if (a < 7.6) { // the axis chords: the doorway behind the frontispiece (x 28.15..30.05, up to 2.9)
+        const ua = uK(e.a, e.b, e.n, [28.15, mz]), ub = uK(e.a, e.b, e.n, [30.05, mz]), u0 = Math.max(0, Math.min(ua, ub)), u1 = Math.min(e.L, Math.max(ua, ub));
+        if (u1 - u0 > 0.05) lops.push({ u0, u1, v0: -0.3, v1: 2.9, depth: 0, glass: null });
+      }
       K.wall(e.a, e.b, { y0: -0.3, y1: 3.55, ops: lops, mat: 'lime', su: 1, sv: 1, normal: e.n });
       K.wall(e.a, e.b, { y0: 3.75, y1: 6.1, ops: bops, mat: 'brick', su: 1, sv: 1, normal: e.n });
       if (ch && ac.some((q) => Math.abs(q - th) < 0.1)) { // window AC unit under one of the band windows
@@ -451,7 +468,11 @@ export async function build(G, zone) {
     K.band('limeP', LR, -0.3, 0.25, 0.05, { closed: false });
     K.band('limeP', LR, 3.55, 3.75, 0.07, { closed: false });
     K.band('limeP', LR, 6.1, RING_TOP, 0.14, { closed: false });
-    fillPoly(K.b('roofL'), LR, RING_TOP - 0.03, 0.5);
+    { // ring roof: an annulus round the upper drum (the rotunda rises inside it) + the crossover under the tall box
+      const RL = K.b('roofL'), y = RING_TOP - 0.03;
+      for (const q of [rect(DC[0] - R1, HZ, DC[0] + R1, 62.4), rect(DC[0] - R1, 62.4, DC[0] - R2 + 0.1, DC[1]), rect(DC[0] + R2 - 0.1, 62.4, DC[0] + R1, DC[1])]) fillPoly(RL, q, y, 0.5);
+      for (let a = -90; a < 90 - 1e-6; a += 1.5) fillPoly(RL, [arcP(R2 - 0.1, a), arcP(R2 - 0.1, a + 1.5), arcP(R1 - 0.05, a + 1.5), arcP(R1 - 0.05, a)], y, 0.5);
+    }
   }
 
   // ================= upper drum + tile half-dome =================
@@ -493,8 +514,8 @@ export async function build(G, zone) {
       for (let k = 0; k < 4; k++) K.box('slit', x0 + 0.06, 4.55 + k * 0.17, 87.95, x1 - 0.06, 4.58 + k * 0.17, 87.97); // horizontal grooves
       const xi = x0 < 29 ? x1 - 0.3 : x0; K.box('lime', xi, 5.3, 86.9, xi + 0.3, 5.62, 87.85); // stepped top beside the ribs
     }
-    K.wall([28.15, zf], [30.05, zf], { y0, y1: 5.3, mat: 'lime', su: 1, sv: 1, normal: [0, 1], ops: [{ u0: 0.05, u1: 1.85, v0: y0, v1: 2.85, depth: 0.3, glass: 'glassD', frame: 'bronze', fw: 0.07, mull: [0.5], recessMat: 'limeP', noSillFace: true }] });
-    K.box('limeP', 28.05, 2.85, zf, 30.15, 2.95, zf + 0.08);
+    K.wall([28.15, zf], [30.05, zf], { y0, y1: 5.3, mat: 'lime', su: 1, sv: 1, normal: [0, 1], ops: [{ u0: 0.05, u1: 1.85, v0: y0, v1: 2.9, depth: 0.3, glass: null, frame: 'bronze', fw: 0.07, recessMat: 'limeP', noSillFace: true }] }); // open doorway into the foyer (1.8 x 2.14 m)
+    K.box('limeP', 28.05, 2.9, zf, 30.15, 3.0, zf + 0.08);
     K.box('limeP', 28.15, 3.32, zf, 30.05, 3.38, zf + 0.1);
     strokeText3D(K, 'letters', 'PURDUE BANDS', (u) => ({ p: [DC[0] + u, 3.135, zf], t: [1, 0], n: [0, 1] }), { h: 0.26, w: 0.13, gap: 0.03, space: 0.12, thick: 0.05, depth: 0.018 });
     // music-staff relief (bands-sign): 7 rolled ribs with bullnose tops and staggered feet; between them, stepped panels with
@@ -711,7 +732,66 @@ export async function build(G, zone) {
   group.add(pump2, trees);
 
   // ================= solids / clear / floor / view =================
-  solids.push({ poly: ringW });
+  // The building is enterable (lazy interior): instead of one prism over the whole footprint, the shell is explicit solids
+  // (hall walls, ring chords open at the Deco door, frontispiece piers + lintel, roofs and the box from their soffits, with
+  // proxyFrom 0 so the far proxy stays a closed block); the interior's own colliders come from a dry pass of the plan.
+  const S = (poly, o = {}) => solids.push({ poly: poly.map(([x, z]) => W(x, z)), ...o });
+  const arcQ = (r0, r1, a, b) => [arcP(r0, a), arcP(r1, a), arcP(r1, b), arcP(r0, b)];
+  for (const q of [rect(0, 0, 0.5, HZ), rect(HX - 0.5, 0, HX, HZ), rect(0.5, 0, HX - 0.5, 0.5), rect(0.5, HZ - 0.5, 8.6, HZ), rect(49.6, HZ - 0.5, HX - 0.5, HZ)]) S(q, { topY: EAVE });
+  S(rect(8.6, HZ - 0.5, 49.6, HZ), { baseY: 6.4, topY: EAVE }); // over the partition (the interior's wall with three doors)
+  S(rect(DC[0] - R1, HZ, DC[0] - R1 + 0.5, DC[1]), { topY: RING_TOP }); S(rect(DC[0] + R1 - 0.5, HZ, DC[0] + R1, DC[1]), { topY: RING_TOP });
+  const CUT = Math.asin(0.95 / 20.75) / D2R; // half the doorway (x 28.15..30.05) in degrees on the ring
+  for (let a = -90; a < 90 - 1e-6; a += 7.5) {
+    const b = a + 7.5;
+    if (Math.abs(a) < 1e-6) S(arcQ(R1 - 0.5, R1, CUT, b), { topY: RING_TOP });
+    else if (Math.abs(b) < 1e-6) S(arcQ(R1 - 0.5, R1, a, -CUT), { topY: RING_TOP });
+    else S(arcQ(R1 - 0.5, R1, a, b), { topY: RING_TOP });
+  }
+  S(rect(27.4, 86.9, 28.15, 87.95), { topY: 5.62 }); S(rect(30.05, 86.9, 30.8, 87.95), { topY: 5.62 });
+  S(rect(28.15, 86.85, 30.05, 87.95), { baseY: 2.9, topY: RING_TOP, noNav: true }); // over the doorway
+  // entrance landing + steps (K.steps: step i covers i*t..(i+1)*t out from the bottom edge at height (i+1)*h)
+  S(rect(ENT.x0, ENT.z0, ENT.x1, ENT.z1), { topY: ENT.y });
+  for (let i = 0, zb = ENT.z1 + ENT.n * ENT.t; i < ENT.n; i++) S(rect(DC[0] - ENT.w / 2, zb - (i + 1) * ENT.t, DC[0] + ENT.w / 2, zb - i * ENT.t), { topY: (i + 1) * ENT.h });
+  S(ANNEX, { topY: AN_H }); S(rect(CONN.x0, CONN.z0, CONN.x1, CONN.z1), { topY: CONN.y1 });
+  S(HR, { baseY: 16.4, topY: 22.5, proxyFrom: 0 }); // hall roof over the house ceiling
+  S(rect(DC[0] - R1, HZ, DC[0] + R1, 62.4), { baseY: 5.9, topY: RING_TOP, proxyFrom: 0 }); // ring roof over the foyer ceiling
+  S(rect(DC[0] - R1, 62.4, DC[0] - R2 + 0.5, DC[1]), { baseY: 5.9, topY: RING_TOP, proxyFrom: 0 }); S(rect(DC[0] + R2 - 0.5, 62.4, DC[0] + R1, DC[1]), { baseY: 5.9, topY: RING_TOP, proxyFrom: 0 });
+  for (let a = -90; a < 90 - 1e-6; a += 7.5) S(arcQ(R2 - 0.5, R1, a, a + 7.5), { baseY: 5.9, topY: RING_TOP, proxyFrom: 0 });
+  for (let a = -90; a < 90 - 1e-6; a += 6) S(arcQ(R2 - 0.5, R2, a, a + 6), { baseY: 5.9, topY: UD.top, noProxy: true }); // upper drum wall round the rotunda
+  S(rect(DC[0] - R2, 62.4, DC[0] - R2 + 0.5, DC[1]), { baseY: 5.9, topY: UD.top, noProxy: true }); S(rect(DC[0] + R2 - 0.5, 62.4, DC[0] + R2, DC[1]), { baseY: 5.9, topY: UD.top, noProxy: true });
+  S(UR, { baseY: 14.9, topY: DOME.y0 + DOME.H, proxyFrom: 0 }); // dome over the rotunda soffit
+  S(rect(BX0, 50.4, BX1, HZ), { baseY: 16.4, topY: BT, proxyFrom: 0 }); // tall box over the house ceiling
+  S([[BX0, HZ], [BX1, HZ], ...BOX.slice(2)], { baseY: RING_TOP, topY: BT, proxyFrom: 0 }); // tall box over the foyer
+  // interior colliders, lights, nav (eager); meshes are lazy (interior.build)
+  const DK = createInterior({ baseY: 0, origin: O, yaw: TH, dry: true, name: ID + '-interior' });
+  elliottPlan(DK, true);
+  const dk = DK.finish();
+  const ibuild = () => {
+    const IK = createInterior({ baseY: 0, origin: O, yaw: TH, meshOnly: true, materials: elliottInteriorMats(), name: ID + '-interior' });
+    elliottPlan(IK, false);
+    const { tris } = IK.finish();
+    IK.group.userData.tris = tris;
+    IK.group.traverse((o) => { if (o.isMesh) o.castShadow = false; });
+    return { group: IK.group };
+  };
+  // camera-containment boxes: world-aligned 2.5 m rows of runs inside the hall + foyer outline
+  const interiorBoxes = [];
+  {
+    const HW = HALL_POLY.map(([x, z]) => W(x, z)), xs = HW.map((p) => p[0]), zs = HW.map((p) => p[1]);
+    const inH = (X, Z) => { const [x, z] = L(X, Z); return inPoly(x, z, HALL_POLY); };
+    const x0 = Math.min(...xs), x1 = Math.max(...xs);
+    for (let z0 = Math.min(...zs); z0 < Math.max(...zs); z0 += 2.5) {
+      const z1 = z0 + 2.5; let run = null;
+      const close = (xe) => { if (run !== null && xe - run >= 2) interiorBoxes.push({ min: [run, -0.5, z0], max: [xe, 17, z1] }); run = null; };
+      for (let x = x0; x <= x1 + 1e-6; x += 0.5) {
+        const ok = inH(x, z0) && inH(x, z0 + 1.25) && inH(x, z1);
+        if (ok && run === null) run = x; else if (!ok && run !== null) close(x - 0.5);
+      }
+      close(x1);
+    }
+    interiorBoxes.push(...dk.interiorBoxes);
+  }
+  const covers = [data.ring.map(([x, z]) => [x, z])]; // the old footprint stands in for the split solids (street furniture)
   const terrW = rect(HX, ST.z0, TERR.x1 + 0.5, TERR.z1 + 0.5).map(([x, z]) => W(x, z));
   const entW = rect(ENT.x0, ENT.z0, ENT.x1, ENT.z1 + ENT.n * ENT.t).map(([x, z]) => W(x, z));
   const clear = [ringW, terrW, entW, rect(20.5, 86, 37.7, ENT.z1 + ENT.n * ENT.t + 3.0).map(([x, z]) => W(x, z)), rect(55.9, -4.4, 59.8, -0.4).map(([x, z]) => W(x, z)),
@@ -732,5 +812,9 @@ export async function build(G, zone) {
   const stats = { tris: near.userData.tris + always.userData.tris, draws: near.userData.draws + always.userData.draws, trisFar: far.userData.tris + always.userData.tris, drawsFar: far.userData.draws + always.userData.draws, trees: treePts.length };
   void G; void zone;
   solids.push(...walkTreeSolids(walkPts)); // trunk colliders appended
-  return { id: ID, group, solids, clear, noGrass, replaces: [OSM], footprints: [ringW], floor, view, stats };
+  solids.push(...dk.solids); // interior (dry pass)
+  noGrass.push(ringW);
+  const navOpen = [...dk.navOpen, [...W(DC[0], 85.5), ...W(DC[0], 90.6), 1.6]]; // through the Deco door
+  const interior = { anchor: W(DC[0], 50), radius: 120, show: 10, see: 60, entrances: [[...W(DC[0], 88.5), ENT.y + 1.5]], build: ibuild };
+  return { id: ID, group, solids, boxes: dk.boxes, interiorBoxes, lights: dk.lights, navOpen, interior, covers, clear, noGrass, replaces: [OSM], footprints: [ringW], floor, view, stats };
 }

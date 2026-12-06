@@ -304,7 +304,7 @@ function plan(K, live, wins) {
   }
 
   // ================= lights (8: the hifi/lights.js pool), camera boxes, nav =================
-  for (const z of CHZ) K.light(-461, 5.15, z, { color: 0xffdca4, intensity: 14, distance: 16 });
+  for (const z of CHZ) K.light(-461, 5.15, z, { color: 0xffdca4, intensity: 19, distance: 17 });
   K.light(-466, 3.7, 25, { color: 0xfff0d8, intensity: 12, distance: 14 });
   K.light(-456, 3.7, 31, { color: 0xfff0d8, intensity: 12, distance: 14 });
   K.light(-479, 2.6, 26.75, { color: 0xfff3e0, intensity: 6, distance: 9 });
@@ -346,13 +346,14 @@ function plan(K, live, wins) {
 export function honorsInterior({ brick, glass, wins = [] }) {
   const materials = lazyMats({
     floor: () => S({ map: ashlarTex({ base: [210, 204, 192], tile: 1, bw: 0.5, bh: 0.5, bond: 0, joint: 0.006, vary: 7, seed: 91 }), roughness: 0.36, name: 'honors_int_limestone' }),
-    hallFloor: () => S({ map: ashlarTex({ base: [148, 118, 86], tile: 1, bw: 0.5, bh: 0.5, bond: 0, joint: 0.008, vary: 14, seed: 93 }), roughness: 0.4, name: 'honors_int_travertine' }),
+    // warm honed travertine: saturated base and a rougher finish so the courtyard sky does not wash it grey
+    hallFloor: () => S({ map: ashlarTex({ base: [184, 140, 98], tile: 1, bw: 0.5, bh: 0.5, bond: 0, joint: 0.008, vary: 16, seed: 93 }), roughness: 0.62, envMapIntensity: 0.6, name: 'honors_int_travertine' }),
     brickInt: () => S({ map: brick.map, normalMap: brick.normalMap, color: 0xffffff, roughness: 0.82, name: 'honors_int_brick' }),
     art: () => S({ map: artTex(), roughness: 0.6, name: 'honors_int_art' }),
     wall: () => S({ color: 0xece6da, roughness: 0.9, name: 'honors_int_plaster' }),
-    ceiling: () => S({ color: 0xedeae3, roughness: 0.95, name: 'honors_int_ceiling' }),
-    wood: () => S({ color: 0x7a3f27, roughness: 0.5, name: 'honors_int_mahogany' }),
-    darkwood: () => S({ color: 0x553522, roughness: 0.55, name: 'honors_int_espresso' }),
+    ceiling: () => S({ color: 0xf1eee8, emissive: 0xfff4e6, emissiveIntensity: 0.12, roughness: 0.95, name: 'honors_int_ceiling' }), // emissive: bounce off the pale vault
+    wood: () => S({ color: 0x88432a, roughness: 0.42, name: 'honors_int_mahogany' }),
+    darkwood: () => S({ color: 0x67301f, roughness: 0.55, envMapIntensity: 0.45, name: 'honors_int_espresso' }), // cherry tables and chairs (web-4), not near-black
     brick: () => brick,
     bronze: () => S({ color: 0x4a4038, metalness: 0.6, roughness: 0.4, name: 'honors_int_bronze' }),
     candle: () => S({ color: 0xfff6e4, emissive: 0xffd9a0, emissiveIntensity: 1.8, roughness: 0.4, name: 'honors_int_candle' }),

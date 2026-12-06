@@ -241,6 +241,36 @@ The kit car (`car()` in `lib/alt-dorms-north-kit.js`) is a detailed procedural s
   - The bar stands at the servery edge, about 27 m from the west aisle, so it reads small from the lobby end.
   - The upper floors, kitchen and restrooms are not modelled (closed doors).
 
+### Wiley Hall lobby + upper lounge (`wiley`, interiors phase)
+- **Code:** `hotspots/lib/wiley-lobby.js`, wired in `hotspots/wiley.js` through the lazy `interior` hook. The colliders load eagerly. The meshes are built on first approach (within 120 m of (−578, −255)). The hall's west lobby storefront becomes enterable through a new opt-in `open` option on `store()` in `lib/alt-dorms-north-hall.js`, passed only for Wiley's west lobby (`S.openLobby`). It removes the vestibule box, splits the glass around the door span and swings the two leaves inward. Owen and Tarkington are unchanged.
+- **Spaces:**
+  - Lobby: the two-storey west link, floor 0.85 and ceiling 6.5 in the hall frame, entered from the lot up the existing walk and steps. It has terrazzo with a gold P medallion and a dark entrance mat, cream plaster over a teak skirting, and the WILEY HALL board and P shield over a teak front desk with a FRONT DESK sign. Also: brass mailboxes, a cork board with tub chairs, plants, a window bench with a plaid cushion, three white cylinder pendants and downlights. The court wall has the link's windows on both floors.
+  - Stair: a straight stair (12 steps) along the court wall to a landing at 2.85, then a doorway into the block.
+  - Upper lounge (the block's NW corner, 14.2 × 22 m, ceiling 5.9, after the Exponent photos): blue-grey fleck carpet with gold border bands, a white acoustic tile grid with downlights, and a cream bulkhead over navy window walls (N and W) with daylight panes, pleated curtain stacks and teak window seats with plaid cushions. The E wall is teak with a closed door pair and an Albers-style painting. The S wall is teak with a red feature panel, two event posters and a corridor door.
+  - Lounge furniture: plaid sofas round yellow ottomans, navy tub chairs and teak cube tables, a study table with benches, bistro tables with bentwood chairs, a grand piano with its lid propped, and a red drum kit.
+- **References:** `reference/alt/wiley/lobby/` (four Purdue Exponent photos: Grilled Cheese Night 2025, Waffle Night 2026 ×2, Halloween 2013) and `reference/alt/wiley/wiley-hall-center-entrance-housing-01.jpg`.
+- **Perf** (medium, headless, 1280×720):
+  - Inside: 27 draws, 11.9k tris, 8 lights (2 lobby, 6 lounge). Interior meshes cast no shadows.
+  - The interior shows within 6 m of its boxes, or when the storefront is in view within 50 m.
+  - Hidden (0 draws) from the far lot (−600, −336) and from above (−640, +43.6, −300).
+  - Before the interior, the Wiley Hall module was 46.3k tris with 44 near draws.
+- **Colliders (changed module: `wiley`):**
+  - The west lobby link prism goes. It is replaced by the interior's walls, floor, roof slab, lot wall either side of the door, lintel and the two open leaves.
+  - The block prism is split into two prisms, [−566.07, −265.7, −544.05, −217.5] and [−581.1, −242.9, −566.07, −217.5], so the NW corner is the lounge. The lounge has its own walls, floor and ceiling slab.
+  - New: the stair (one collider per step), the landing, the desk, the window seats, sofas, ottomans, tables, the piano and the drum kit.
+  - navOpen through the storefront door.
+  - The capsule (r 0.32, h 1.8) walks lot → storefront → lobby → stair → landing → lounge and back. The desk, the lounge W wall and a sofa block it. ALL OK with collision fixes on and with `&colfix=0`.
+- **Shots** (`docs/alt/shots/dorms-north/`):
+  - Pairs: `int-wileyhall-lounge-sbs` (Grilled Cheese Night), `int-wileyhall-piano-sbs` (Waffle Night), `int-wileyhall-entrance-sbs` (Housing centre entrance).
+  - Eye level: `int-wileyhall-desk`, `int-wileyhall-stair`, `int-wileyhall-in`, `int-wileyhall-lounge`, `int-wileyhall-piano`, `int-wileyhall-sw`.
+  - Walk-in: `int-wileyhall-walk1`, `int-wileyhall-walk2`, `int-wileyhall-walk3`.
+  - Exterior and night: `int-wileyhall-entrance-day`, `int-wileyhall-entrance-night`, `int-wileyhall-lounge-night`, `int-wileyhall-above`.
+- **Gaps:**
+  - The lounge's real block windows are not cut through the hall's exterior. The daylight panes sit just inside the stone layer, so the lounge cannot be seen from outside.
+  - The sofas are kit boxes with a canvas plaid, not the real rounded-arm sofas.
+  - The ceiling has no supply-air grilles, and the curtains are stacks rather than drawn panels.
+  - The upper floors and corridors beyond the lounge doors are not modelled (closed doors).
+
 ### Owen Hall (`owen`): context fixes
 The coordinator flagged three objects from a camera at (-520, g+6, -560). That camera is inside the east wing (GIS x -531.6..-519.5), so two of the three are the building seen from within:
 - The grey slab at y 11.3 is the east wing's roof seen from below. It is not floating.
@@ -312,6 +342,8 @@ All other textures are already in the repo and recorded in `docs/assets.md`:
 - `reference/alt/cary-quad/interior/cary-lounge-award-2005.jpg` (https://www.purdue.edu/uns/images/%2B2005/carylounge-award.jpg) and `cary-knightspot-grill-2007.jpg` (https://www.purdue.edu/uns/images/%2B2007/cary-newgrill.jpg): Purdue News Service photos, reference only, needs-clearance. Details in `reference/alt/cary-quad/interior/sources.txt`.
 
 Reference photographs are used for comparison only and are not shipped. The source URL, author and licence of each are listed per building in:
+- Wiley Hall lobby interior (`wiley-lobby.js`): the four textures (fleck carpet, teak veneer, plaid, and an atlas with the paintings, posters, P shields, desk sign, piano keys, mailboxes, cork board and name board) are drawn on a canvas in code. No new files.
+- `reference/alt/wiley/lobby/wiley-lobby-grilled-cheese-exponent.jpg`, `wiley-lobby-waffle-band-exponent-2026.jpg`, `wiley-lobby-waffle-group-exponent-2026.jpg` and `wiley-halloween-1-exponent-2013.jpg` (purdueexponent.org multimedia pages): Purdue Exponent staff photos, reference only, needs-clearance. URLs in `reference/alt/wiley/sources.txt`.
 - `reference/alt/owen/sources.txt`: Purdue Housing, Purdue Exponent, Esri aerial. All needs-clearance.
 - `reference/alt/tarkington/sources.txt`: Purdue Housing, Purdue Exponent, Esri aerial. All needs-clearance.
 - `reference/alt/wiley/sources.txt`:

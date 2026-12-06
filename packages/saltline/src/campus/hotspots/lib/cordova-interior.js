@@ -31,7 +31,7 @@ const GH = 4.89, DK = 5.99, TR = 10.19, CEIL = 15.39, TT = 14.54; // deck soffit
 const VC = new Set(['paint', 'gloss']);                 // vertex-coloured buckets
 // linear vertex colours
 const WHITE = [0.8, 0.8, 0.78], GOLD = [0.74, 0.47, 0.07], BLACK = [0.012, 0.012, 0.014], GREY = [0.42, 0.43, 0.45], LGREY = [0.55, 0.56, 0.57];
-const YEL = [0.93, 0.6, 0.035], UPW = [0.72, 0.72, 0.7], TREAD = [0.6, 0.58, 0.53]; // mezzanine fascia yellow, upper white wall, stair treads
+const YEL = [0.93, 0.6, 0.035], UPW = [0.72, 0.72, 0.7], TREAD = [0.6, 0.58, 0.53], MGREY = [0.6, 0.61, 0.62], RV = [0.2, 0.21, 0.22]; // mezzanine fascia yellow, upper white wall, stair treads
 const DGREY = [0.05, 0.055, 0.06], TRACKC = [0.17, 0.18, 0.2], RUBBER = [0.04, 0.045, 0.05], BLUE = [0.03, 0.1, 0.42], TAN = [0.4, 0.28, 0.13];
 const DGLASS = [0.02, 0.026, 0.032], CYAN = [0.1, 0.45, 0.6], RED = [0.6, 0.03, 0.02];
 const HOLD = [[0.75, 0.05, 0.03], [0.03, 0.22, 0.75], [0.85, 0.62, 0.02], [0.05, 0.5, 0.1], [0.8, 0.2, 0.5], [0.02, 0.02, 0.02], [0.9, 0.35, 0.02], [0.6, 0.15, 0.75], [0.85, 0.85, 0.8]];
@@ -469,7 +469,13 @@ function plan(K, live, ctx) {
     Q('paint', P(SW0, 0, ZB), P(SW0, 0, dG), P(SW0, GH, dG), P(SW0, GH, ZB), [-1, 0, 0], undefined, WHITE);
     Q('paint', P(SW0, 0, dG), P(SW0, 0, ZL), P(SW0, LY, ZL), P(SW0, GH, dG), [-1, 0, 0], undefined, WHITE);
     vq('paint', [SW0, ZL], [SW0, ZN], 0, LY, [-1, 0], WHITE);
-    sign(2, SW0 - 0.015, 12.6, [-1, 0], 0.62, 2.55); // PURDUE RecWell on the stair core (faces the cafe)
+    sign(2, SW0 - 0.015, 12.6, [-1, 0], 0.62, 2.3); // PURDUE RecWell on the stair core (faces the cafe)
+    // core reveals (shadow-gap strips just proud of the white): base gap, a stringer line 0.22 below the pitch, two panel joints
+    { const x = SW0 - 0.006, tp = (d) => (d < dG ? GH : d < ZL ? GH - ((d - dG) / (ZL - dG)) * (GH - LY) : LY) - 0.22, n = [-1, 0, 0];
+      vq('paint', [x, ZB], [x, ZN], 0.12, 0.15, [-1, 0], RV);
+      for (const [da, db] of [[dG, ZL], [ZL, ZN]]) Q('paint', P(x, tp(da) - 0.03, da), P(x, tp(db) - 0.03, db), P(x, tp(db), db), P(x, tp(da), da), n, undefined, RV);
+      for (const d of [10.3, 14.9]) vq('paint', [x, d - 0.015], [x, d + 0.015], 0.15, d < dG ? GH : tp(d) - 0.03, [-1, 0], RV);
+      vq('paint', [SW0, ZB - 0.006], [SA0, ZB - 0.006], 0.12, 0.15, [0, -1], RV); vq('paint', [28.2 - 0.015, ZB - 0.006], [28.2 + 0.015, ZB - 0.006], 0.15, GH, [0, -1], RV); }
     Q('paint', P(SW0, DK, ZB), P(SB0, DK, ZB), P(SB0, LY, ZL), P(SW0, LY, ZL), [0, 1, 0], undefined, WHITE);
     Q('paint', P(SB0, 0, ZB), P(SB0, 0, ZL), P(SB0, LY, ZL), P(SB0, DK, ZB), [1, 0, 0], undefined, WHITE); // skirt between the treads fan('paint', [[SW0, ZL], [SB0, ZL], [SB0, ZN], [SW0, ZN]], LY, false, WHITE);
     Q('glass', P(SM, DK, ZB), P(SM, LY, ZL), P(SM, LY + 1, ZL), P(SM, DK + 1, ZB), [-1, 0, 0]); Q('glass', P(SM, LY, ZL), P(SM, LY, ZN), P(SM, LY + 1, ZN), P(SM, LY + 1, ZL), [-1, 0, 0]);
@@ -487,8 +493,8 @@ function plan(K, live, ctx) {
 
   // ======================= UPPER WALLS =======================
   // grey to the yellow band at track level, white above (rw-24965997414)
-  vq('paint', [sU(16), 15.99], [SN, 15.99], DK, 8.9, [0, -1], GREY); vq('paint', [sU(16), 15.99], [SN, 15.99], 8.9, CEIL, [0, -1], UPW);
-  vq('paint', [SN, 0.05], [SN, 15.99], DK, 8.9, [-1, 0], GREY); vq('paint', [SN, 0.05], [SN, 15.99], 8.9, CEIL, [-1, 0], UPW);
+  vq('paint', [sU(16), 15.99], [SN, 15.99], DK, 8.9, [0, -1], MGREY); vq('paint', [sU(16), 15.99], [SN, 15.99], 8.9, CEIL, [0, -1], UPW);
+  vq('paint', [SN, 0.05], [SN, 15.99], DK, 8.9, [-1, 0], MGREY); vq('paint', [SN, 0.05], [SN, 15.99], 8.9, CEIL, [-1, 0], UPW);
   { const a = [sU(10.86), 10.86], b = [sU(16), 16], t = nrm([b[0] - a[0], b[1] - a[1]]); vq('paint', [a[0] + t[1] * 0.02, a[1]], [b[0] + t[1] * 0.02, b[1]], DK, CEIL, [t[1], -t[0]], UPW); }
   bx('gloss', sU(16) + 0.05, 8.82, 15.92, SN, 9.2, 15.99, YEL); bx('gloss', SN - 0.07, 8.82, 0.3, SN, 9.2, 15.95, YEL);
   // MAC doors (wood, double) and the court windows above the track
@@ -501,9 +507,10 @@ function plan(K, live, ctx) {
   sign(2, SN - 0.03, 8.5, [-1, 0], 1.1, 12.9);
   // vertical LED bars (orange / green / blue / gold) at deck eye level with white sconces between (rw-24965997414); emissive, no lights
   if (live) {
-    let k = 0; const bar = (a, b, n) => { const r = sub(6, (k % 4) / 4 + 0.06, (k % 4) / 4 + 0.94); panel('ledbar', a, b, DK + 1.3, DK + 3.5, n, r); k++; };
-    for (let s = 5.6; s < SN - 0.5; s += 2.15) { if ((s > 7.6 && s < 10.2) || (s > 20.1 && s < 22.6)) continue; bar([s - 0.12, 15.96], [s + 0.12, 15.96], [0, -1]); if (s + 1.07 < SN - 0.5 && !(s + 1.07 > 7.6 && s + 1.07 < 10.2) && !(s + 1.07 > 20.1 && s + 1.07 < 22.6)) vq('led', [s + 1.0, 15.96], [s + 1.14, 15.96], DK + 2.2, DK + 3.0, [0, -1]); }
-    for (let d = 1.2; d < 15.5; d += 2.4) { bar([SN - 0.02, d - 0.12], [SN - 0.02, d + 0.12], [-1, 0]); vq('led', [SN - 0.02, d + 1.13], [SN - 0.02, d + 1.27], DK + 2.2, DK + 3.0, [-1, 0]); }
+    // one colour cell (a quarter of the row) per bar; staggered heights like the ref
+    let k = 0; const bar = (a, b, n) => { const r = sub(6, ((k % 4) + 0.08) / 4, ((k % 4) + 0.92) / 4), yo = [0.3, 0, 0.45, 0.15][(k * 3) % 4]; panel('ledbar', a, b, DK + 0.9 + yo, DK + 2.3 + yo, n, r); k++; };
+    for (let s = 5.6; s < SN - 0.5; s += 2.15) { if ((s > 7.6 && s < 10.2) || (s > 20.1 && s < 22.6)) continue; bar([s - 0.16, 15.96], [s + 0.16, 15.96], [0, -1]); if (s + 1.07 < SN - 0.5 && !(s + 1.07 > 7.6 && s + 1.07 < 10.2) && !(s + 1.07 > 20.1 && s + 1.07 < 22.6)) vq('led', [s + 1.0, 15.96], [s + 1.14, 15.96], DK + 1.7, DK + 2.4, [0, -1]); }
+    for (let d = 1.2; d < 15.5; d += 2.4) { bar([SN - 0.02, d - 0.16], [SN - 0.02, d + 0.16], [-1, 0]); vq('led', [SN - 0.02, d + 1.13], [SN - 0.02, d + 1.27], DK + 1.7, DK + 2.4, [-1, 0]); }
   }
 
   // ======================= CEILING =======================
@@ -582,7 +589,7 @@ export function cordovaInterior({ brick, ctx }) {
     ceiling: () => S({ color: 0xedede9, emissive: 0xfffcf4, emissiveIntensity: 0.14, roughness: 0.95, name: 'corec_int_ceiling' }), // emissive: stand-in for the bounce off the white ceiling
     led: () => S({ color: 0xffffff, emissive: 0xfff4e2, emissiveIntensity: 2.2, roughness: 0.4, name: 'corec_int_led' }),
     sign: () => S({ map: atlas().tex, emissiveMap: atlas().tex, emissive: 0xffffff, emissiveIntensity: 0.55, roughness: 0.45, name: 'corec_int_sign' }),
-    ledbar: () => S({ map: atlas().tex, emissiveMap: atlas().tex, emissive: 0xffffff, emissiveIntensity: 1.1, roughness: 0.4, name: 'corec_int_ledbar' }),
+    ledbar: () => S({ map: atlas().tex, emissiveMap: atlas().tex, emissive: 0xffffff, emissiveIntensity: 1.5, roughness: 0.4, name: 'corec_int_ledbar' }),
     wood: () => S({ color: 0xb98a56, roughness: 0.55, name: 'corec_int_wood' }),
     olive: () => S({ color: 0x77744a, roughness: 0.9, name: 'corec_int_olive' }),
   });

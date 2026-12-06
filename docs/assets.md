@@ -2350,7 +2350,7 @@ ded-s.jpg | https://www.purdue.edu/uns/images/2014/wang-dedication.jpg (downscal
 rib-s.jpg | Purdue University News Service ribbon-cutting photo, 2014 (downscaled) | Purdue University News Service | unknown (needs-clearance) | entrance canopy | small
 ```
 
-### wetherill (17 files, 14 needs-clearance)
+### wetherill (18 files, 14 needs-clearance)
 
 ```text
 # Wetherill reference photos (reduced copies, <=640 px). file | source URL | author | licence | title

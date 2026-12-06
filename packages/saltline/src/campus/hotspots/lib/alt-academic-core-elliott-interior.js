@@ -10,7 +10,7 @@
 //   House (58 x 44 m): carpeted rear promenade (0.76) over a gently raked orchestra (28 rows, 0.024 m risers, four
 //     aisles), near-black walls with cream fluted pilasters on a walnut wainscot, red EXIT signs, a dark ceiling with
 //     transverse beams and blue lenses, a blue cove; seats in two tones on alternate rows with dark back shells and amber
-//     aisle step lights; a deep balcony (unreachable: no stair is modelled) over the back third, its fascia bowed 1.8 m
+//     aisle step lights; a deep balcony (reached by a stair up the west side aisle) over the back third, its fascia bowed 1.8 m
 //     towards the stage. Lighting: dim cool house, a blue wash on the proscenium, a warm-pink stage.
 //   Stage (deck 1.2): proscenium 30 x 12.3 m with a gilt frame, red velour legs and valance, a band set-up (chairs + stands
 //     on arcs, podium), black stage house; stairs from the orchestra at both ends of the apron.
@@ -84,9 +84,9 @@ export function elliottInteriorMats() {
     terrazzo: mapped(m(0xf4eee2, 0.4), T('hifi/elliott/terrazzo.jpg'), 0.25),
     planks: mapped(m(0xb8a690, 0.6), T('hifi/elliott/stage-planks.jpg'), 0.35),
     velour: mapped(m(0xd8d0d0, 0.95), T('hifi/elliott/velour.jpg'), 0.5),
-    plaster: m(0xeadfc8, 0.92), dome: m(0xe0d0ae, 0.9), panel: m(0x1e1918, 0.9, DIM), wood: m(0x5a3a26, 0.55),
+    plaster: m(0xeadfc8, 0.92), dome: m(0xe0d0ae, 0.9), panel: m(0x2b1a13, 0.8, DIM), wood: m(0x5a3a26, 0.55),
     flute: mapped(m(hasDOM ? 0xffffff : 0xe2d6bc, 0.85), hasDOM ? fluteTexture() : null, 1.25, 0.5),
-    black: m(0x0d0d0e, 0.95), prosc: m(0x17181e, 0.85, DIM), brass: m(0xb88f4c, 0.35, { metalness: 0.7 }), gilt: m(0xcfa95e, 0.45, { metalness: 0.45 }),
+    black: m(0x0d0d0e, 0.95), prosc: m(0x2a1812, 0.75, { envMapIntensity: 0.25 }), brass: m(0xb88f4c, 0.35, { metalness: 0.7 }), gilt: m(0xcfa95e, 0.45, { metalness: 0.45 }),
     // polish (6 Dec): the house reads dark like the ref (concert photo): near-black walls/ceiling/beams, two seat tones on
     // alternate rows, dark seat-back shells, cool blue house cove + ceiling lenses, amber aisle step lights (the warm cove)
     // (the house's dark surfaces take a fraction of the interior env probe: the lit foyer/stage in the probe greyed them)
@@ -300,6 +300,7 @@ export function elliottPlan(K, dry = false) {
       bx(GL, Math.min(xw, xw + s * 0.45), 15.6, z - 0.5, Math.max(xw, xw + s * 0.45), 16.0, z + 0.5);
     }
     for (const z of [20, 32, 44]) {
+      if (s > 0 && z === 32) continue; // the balcony stair runs up the west side aisle past this bay
       const y0 = H0 + Math.max(0, Math.floor((z - EI.SEAT_Z0) / 0.95)) * 0.024, xf = xi + s * 0.02;
       bx(B('prosc'), Math.min(xi, xf), y0, z - 0.9, Math.max(xi, xf), y0 + 2.4, z + 0.9);
       bx(GL, Math.min(xi, xf + s * 0.02), y0 + 2.4, z - 1.0, Math.max(xi, xf + s * 0.02), y0 + 2.5, z + 1.0);
@@ -314,17 +315,33 @@ export function elliottPlan(K, dry = false) {
   for (const z of [16, 24, 32, 40, 48]) bx(B('beam'), 0.5, 15.6, z - 0.3, 58.1, HC, z + 0.3);
   if (!dry) for (let k = 0; k < 8; k++) for (const z of [20, 28, 36, 44, 52]) disc(B('blueLT'), 4.3 + 7 * k, z, HC - 0.02, 0.32, 10);
 
-  // ======================= balcony (seen, not reachable) =======================
+  // ======================= balcony (reached by the west side-aisle stair) =======================
   K.slab({ x0: 0.5, z0: 38.5, x1: 58.1, z1: 55.9 }, EI.BALC, { thick: 0.5, mat: 'carpet', soffit: 'ceil', edge: 'frame' });
   const BAL = { x0: EI.SEAT_X0, z0: 39.3, x1: EI.SEAT_X1, z1: 55.9 };
   const BALO = { dir: '+z', y0: EI.BALC, rise: 0.35, tread: 0.92, rows: 18, pitch: 0.55, aisles: EI.AISLES, aisle: 1.4 };
   if (!dry) { K.seatRows(BAL, { ...BALO, lite: true, dividers: 4, mat: 'carpet', riserMat: 'riser', seatMat: 'seat', frameMat: 'frame' }); rowDefs(BAL, BALO); }
-  else for (let g = 0; g < 6; g++) K.collide(rect(BAL.x0, BAL.z0 + 3 * g * 0.92, BAL.x1, Math.min(BAL.z1, BAL.z0 + (3 * g + 3) * 0.92)), EI.BALC, EI.BALC + (3 * g + 1) * 0.35, { noNav: true, noProxy: true });
+  else { // seatRows' tiers + aisle half steps (walkable 0.175 m steps), all noNav / noProxy: the promenade runs underneath
+    const o = { noNav: true, noProxy: true };
+    for (let i = 1; i < BALO.rows; i++) K.collide(rect(BAL.x0, BAL.z0 + i * BALO.tread, BAL.x1, BAL.z0 + (i + 1) * BALO.tread), EI.BALC, EI.BALC + i * BALO.rise, o);
+    for (let i = 0; i + 1 < BALO.rows; i++) for (const c of BALO.aisles) {
+      const d1 = BAL.z0 + (i + 1) * BALO.tread;
+      K.collide(rect(BAL.x0 + Math.max(0, c - BALO.aisle / 2), d1 - BALO.tread / 2, Math.min(BAL.x1, BAL.x0 + c + BALO.aisle / 2), d1), EI.BALC, EI.BALC + (i + 0.5) * BALO.rise, o);
+    }
+  }
+  { // balcony stair: one straight flight up the west side aisle (x 0.95..2.15) from the orchestra (row 9, z 29.2) to a
+    // landing on the balcony front (z 38.2) at the foot of the balcony's own side aisle; open side guarded (collider per 3 steps)
+    const y0 = EI.HALL0 + 9 * 0.024, ST = K.stairs({ x: 1.55, z: 29.2, dir: 0, width: 1.2, y0, rise: EI.BALC - y0, tread: 0.3, mat: 'carpet', riserMat: 'riser', stringerMat: 'prosc', railMat: 'brass' });
+    for (let i = 0; i < ST.steps; i += 3) { const j = Math.min(ST.steps, i + 3); K.collide(rect(2.1, 29.2 + i * 0.3, 2.2, 29.2 + j * 0.3), y0, y0 + j * ST.stepH + 0.95, { noNav: true, noProxy: true, surface: 'metal' }); }
+    const zt = 29.2 + ST.length; // 38.2
+    if (!dry) { const CA = B('carpet'); Hq(CA, [0.5, zt], [2.3, zt], [2.3, 38.5], [0.5, 38.5], EI.BALC, 1); Hq(B('ceil'), [0.5, zt], [2.3, zt], [2.3, 38.5], [0.5, 38.5], EI.BALC - 0.5, -1); Vq(B('frame'), [0.5, zt], [0.95, zt], EI.BALC - 0.5, EI.BALC, [0, -1]); }
+    K.collide(rect(0.5, zt, 2.3, 38.5), EI.BALC - 0.5, EI.BALC, { noNav: true, noProxy: true });
+    if (!dry) for (const z of [31, 34, 37]) K.box(B('cove'), 0.94, y0 + ((z - 29.2) / 0.3) * ST.stepH + 0.3, z, 0.03, 0.05, 0.12); // wall step lights
+  }
   { // fascia bowed towards the stage (ref): front face z = 38.3 - 1.8 (1 - u^2), 0.2 thick, 5.5..7.3, in 16 chords; the
     // slab infill between the bow and the straight slab edge (z 38.5); brass cap, two gilt lines; a collider per chord
     const FZ = (x) => 38.3 - 1.8 * (1 - ((x - 29.3) / 28.8) ** 2), N = 16, PR = B('prosc'), CE = B('ceil'), CA = B('carpet');
     for (let i = 0; i < N; i++) {
-      const xa = 0.5 + (57.6 * i) / N, xb = 0.5 + (57.6 * (i + 1)) / N, p = [xa, FZ(xa)], q = [xb, FZ(xb)];
+      const xa = i ? 0.5 + (57.6 * i) / N : 2.3, xb = 0.5 + (57.6 * (i + 1)) / N, p = [xa, FZ(xa)], q = [xb, FZ(xb)]; // (x < 2.3: the stair landing)
       const L = Math.hypot(q[0] - p[0], q[1] - p[1]), n = [(q[1] - p[1]) / L, -(q[0] - p[0]) / L]; // towards the stage
       const pb = off(p, n, -0.2), qb = off(q, n, -0.2);
       Vq(PR, p, q, 5.5, 7.3, n);

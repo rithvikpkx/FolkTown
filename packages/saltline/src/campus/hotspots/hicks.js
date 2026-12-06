@@ -479,14 +479,25 @@ function boothTex() { // booth-back upholstery: mid grey with a gold / slate-blu
   }
   return ctex(c);
 }
+function concTex() { // board-formed concrete (one tile = 1 m): warm mid grey, vertical board seams, tie holes, mottling
+  const c = cv(256, 256), g = c.getContext('2d'), r = rnd(91);
+  g.fillStyle = '#a9a59d'; g.fillRect(0, 0, 256, 256);
+  for (let i = 0; i < 500; i++) { g.fillStyle = ['#b4b0a8', '#9d9990', '#a39f97', '#b9b5ac'][(r() * 4) | 0]; g.globalAlpha = 0.5; g.fillRect(r() * 256, r() * 256, 4 + r() * 30, 4 + r() * 30); }
+  g.globalAlpha = 1;
+  for (let x = 0; x < 256; x += 32) { g.fillStyle = '#8d8981'; g.fillRect(x, 0, 2, 256); }
+  for (const y of [40, 168]) for (let x = 16; x < 256; x += 64) { g.fillStyle = '#6f6b64'; g.beginPath(); g.arc(x, y, 3, 0, 7); g.fill(); }
+  return ctex(c);
+}
 function imats(Mt) {
   const m = (color, roughness, o = {}) => { const s = std({ color, roughness, ...o }); s.userData.interior = true; s.userData.lampLit = true; return s; };
   const mapped = (s, tex, rep) => { if (tex) { s.map = tex; s.map.repeat.set(rep, rep); } return s; };
   return {
     carpet: mapped(m(hasDOM ? 0xffffff : 0x6a4039, 0.97), hasDOM ? carpetTex() : null, 0.5),
     floor: mapped(m(0xfff4e6, 0.55), T('hifi/hicks/oak-floor.jpg'), 0.5),
-    ceiling: m(0xece5d6, 0.95), wood: m(0xc29f72, 0.6), fabric: m(0xc29a3e, 0.9),
-    conc: m(0xa4a19a, 0.85), part: m(0xcfcdc8, 0.8), part2: m(0x8f9196, 0.85), pattern: mapped(m(hasDOM ? 0xffffff : 0x76787b, 0.95), hasDOM ? boothTex() : null, 2.5),
+    // polish 2 (6 Dec): bright white acoustic tile with a faint self-glow, so the far end of the 64 m court does not fall off
+    // to grey (the ref is evenly lit by its continuous fluorescent rows), light grid tees, board-formed concrete columns
+    ceiling: m(0xf7f5f0, 0.95, { emissive: 0xfff8ee, emissiveIntensity: 0.16 }), grid: m(0xe4e1da, 0.8), wood: m(0xc29f72, 0.6), fabric: m(0xc29a3e, 0.9),
+    conc: mapped(m(hasDOM ? 0xffffff : 0xb3afa7, 0.9), hasDOM ? concTex() : null, 1), part: m(0xcfcdc8, 0.8), part2: m(0x8f9196, 0.85), pattern: mapped(m(hasDOM ? 0xffffff : 0x76787b, 0.95), hasDOM ? boothTex() : null, 2.5),
     chrome: m(0xc9ccd0, 0.3, { metalness: 0.85 }), terrazzo: m(0xcfc8bb, 0.45), wall: m(0xe8e2d6, 0.92),
     light: m(0xffffff, 0.4, { emissive: 0xffe6c2, emissiveIntensity: 2.0 }),
     trim: m(0xc4bcae, 0.8), brick: Mt.brick, glass: Mt.clear,
@@ -497,10 +508,11 @@ function imats(Mt) {
 function shellPlan(K) {
   // reading court: carpet slab, lay-in ceiling with linear LED strips, fascia round the stair void
   K.slab(R4(76, 302, 140, 331.4), 0, { thick: 0.25, mat: 'floor' });
-  for (const a of [R4(76, 302, 112, 331.4), R4(126.8, 302, 140, 331.4), R4(112, 309.5, 126.8, 331.4)]) K.ceilingGrid(a, CEIL, { tile: 1.2, every: 1e3, lights: false });
-  for (let z = 303.2; z < 331; z += 2.4) for (let x = 77; x + 3.6 <= 139.5; x += 4.8) {
-    if (z < 309.8 && x + 3.6 > 111.8 && x < 127) continue;
-    K.fixtureStrip([x, z], [x + 3.6, z], CEIL, { housing: false, w: 0.12 });
+  for (const a of [R4(76, 302, 112, 331.4), R4(126.8, 302, 140, 331.4), R4(112, 309.5, 126.8, 331.4)]) K.ceilingGrid(a, CEIL, { tile: 1.2, every: 1e3, lights: false, gridMat: 'grid' });
+  // continuous fluorescent rows the length of the court (the ref's 1.2 m troffers butt end to end), 2.4 m apart
+  for (let z = 303.2; z < 331; z += 2.4) {
+    const runs = z < 309.8 ? [[76.6, 111.6], [127.2, 139.4]] : [[76.6, 139.4]];
+    for (const [x0, x1] of runs) K.fixtureStrip([x0, z], [x1, z], CEIL, { housing: false, w: 0.2 });
   }
   bx(K, 'wall', 111.9, CEIL, 302, 112, 3.9, 309.5); bx(K, 'wall', 126.8, CEIL, 302, 126.9, 3.9, 309.5); bx(K, 'wall', 112, CEIL, 309.5, 126.8, 3.9, 309.6);
   // perimeter: N / W / E walls, S wall (brick behind the terrace, the east well window), brick piers at the curtain wall
@@ -560,15 +572,15 @@ function pod(K, x, z, L) { // booth pod: grey divider, patterned panels, an armc
     K.table(x + s * 1.3, z + dz, { r: 0.4, chairs: 0, seg: 10 });
   }
 }
-function column(K, x, z) { // round concrete column flanked by two leaning oak-clad posts (a V opening upwards)
-  K.column(x, z, { r: 0.3, y1: CEIL, mat: 'conc', seg: 10 });
+function column(K, x, z) { // square board-formed concrete column flanked by two fat leaning oak-clad posts (a V opening upwards)
+  K.column(x, z, { size: 0.62, y1: CEIL, mat: 'conc', cr: 0.3 });
   const W = K.buf('floor'); // oak planks, grain up the post (u along the height)
   for (const s of [-1, 1]) {
-    const c = (e, top, dz) => [x + s * (top ? 0.72 : 0.4) + e, top ? CEIL : 0, z + dz], H = Math.hypot(CEIL, 0.32);
-    for (const e of [-0.1, 0.1]) qn(W, c(e, 0, -0.2), c(e, 0, 0.2), c(e, 1, 0.2), c(e, 1, -0.2), [Math.sign(e), 0, 0], [[0, 0], [0, 0.4], [H, 0.4], [H, 0]]);
-    for (const dz of [-0.2, 0.2]) qn(W, c(-0.1, 0, dz), c(0.1, 0, dz), c(0.1, 1, dz), c(-0.1, 1, dz), [0, 0, Math.sign(dz)], [[0, 0.5], [0, 0.7], [H, 0.7], [H, 0.5]]);
+    const c = (e, top, dz) => [x + s * (top ? 0.86 : 0.52) + e, top ? CEIL : 0, z + dz], H = Math.hypot(CEIL, 0.34);
+    for (const e of [-0.17, 0.17]) qn(W, c(e, 0, -0.23), c(e, 0, 0.23), c(e, 1, 0.23), c(e, 1, -0.23), [Math.sign(e), 0, 0], [[0, 0], [0, 0.46], [H, 0.46], [H, 0]]);
+    for (const dz of [-0.23, 0.23]) qn(W, c(-0.17, 0, dz), c(0.17, 0, dz), c(0.17, 1, dz), c(-0.17, 1, dz), [0, 0, Math.sign(dz)], [[0, 0.5], [0, 0.84], [H, 0.84], [H, 0.5]]);
   }
-  K.collide(rect(x - 0.55, z - 0.2, x + 0.55, z + 0.2), 0, CEIL, { surface: 'wood' });
+  K.collide(rect(x - 0.7, z - 0.23, x + 0.7, z + 0.23), 0, CEIL, { surface: 'wood' });
 }
 
 // contents: built lazily on approach (meshes), colliders eager through the dry kit

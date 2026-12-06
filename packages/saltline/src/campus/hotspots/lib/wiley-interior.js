@@ -333,7 +333,7 @@ function plan(K) {
   arcV('woodc', 33, SZ0, SZ1, SY, SY + 0.18); arcV('red', 33, SZ0, SZ1, SY + 0.18, SY + 0.7); arcV('lime', 33, SZ0, SZ1, SY + 0.7, SY + 0.85);
   for (const [z, sg] of [[SZ0, -1], [SZ1, 1]]) qn(B('red'), [AX(33, z), SY, z], [XB, SY, z], [XB, SY + 0.85, z], [AX(33, z), SY + 0.85, z], [0, 0, sg]);
   STA.forEach(([z0, z1, row]) => { const uv = UV.sign[row], U0 = uv[0][0], U1 = uv[1][0], V0 = uv[0][1], V1 = uv[2][1], w = z1 - z0, zc = (z0 + z1) / 2, za = zc - Math.min(w, 3.6) / 2, zb = zc + Math.min(w, 3.6) / 2;
-    arcV('prints', 32.985, za, zb, SY + 0.2, SY + 0.68, true, (a, b) => { const u = (z) => U0 + ((U1 - U0) * (z - za)) / (zb - za); return [[u(a), V0], [u(b), V0], [u(b), V1], [u(a), V1]]; });
+    arcV('prints', 33.025, za, zb, SY + 0.2, SY + 0.68, true, (a, b) => { const u = (z) => U0 + ((U1 - U0) * (z - za)) / (zb - za); return [[u(a), V0], [u(b), V0], [u(b), V1], [u(a), V1]]; });
     for (let i = 0; i < 3; i++) { const z = z0 + w * (0.2 + 0.3 * i), x = AX(31.1, z); K.beam(B('frame'), [x, SY, z], [x, 2.62, z], 0.012); cone('amber', x, z, 2.42, 0.13, 2.64, 0.05, 10); disc('light', x, 2.42, z, 0.12, true, 10); }
     for (let i = 0; i < 4; i++) { const z = z0 + w * (0.125 + 0.25 * i); disc('light', AX(32.2, z), SY - 0.005, z, 0.08, true, 8); }
   });
@@ -341,14 +341,14 @@ function plan(K) {
   const OV = [-137.45, -135.45];
   for (const [z0, z1] of [[-148.6, OV[0]], [OV[1], -129.4]]) { sbx('steel', -556.85, F, z0, XB, F + 0.88, z1, { surface: 'metal' }); bx('slate', -556.9, F + 0.88, z0, XB, F + 0.92, z1); }
   sbx('red', -557.9, F, OV[0], XB, F + 2.1, OV[1], { surface: 'brick' }); bx('red', -558.0, F + 2.1, OV[0] - 0.1, XB, F + 2.25, OV[1] + 0.1);
-  qn(B('screens'), [-557.905, F + 0.7, OV[1]], [-557.905, F + 0.7, OV[0]], [-557.905, F + 1.75, OV[0]], [-557.905, F + 1.75, OV[1]], [-1, 0, 0], UV.oven);
+  qn(B('screens'), [-557.905, F + 0.7, OV[0]], [-557.905, F + 0.7, OV[1]], [-557.905, F + 1.75, OV[1]], [-557.905, F + 1.75, OV[0]], [-1, 0, 0], UV.oven);
   K.beam(B('steel'), [-557.2, F + 2.25, -136.45], [-557.2, SY, -136.45], 0.3);
   { const z0 = -142.6, z1 = -138.9; qn(B('prints'), [XB - 0.012, F + 0.92, z1], [XB - 0.012, F + 0.92, z0], [XB - 0.012, 2.3, z0], [XB - 0.012, 2.3, z1], [-1, 0, 0], UV.splash);
     bx('steel', -557.75, 2.3, z0, XB, 2.4, z1); qn(B('steel'), [-557.75, 2.4, z0], [-557.75, 2.4, z1], [-557.2, 3.15, z1], [-557.2, 3.15, z0], [-0.8, 0.6, 0]); bx('steel', -557.2, 3.15, z0, XB, 3.4, z1);
     for (const z of [z0, z1]) qn(B('steel'), [-557.75, 2.3, z], [XB, 2.3, z], [XB, 3.15, z], [-557.2, 3.15, z], [0, 0, z === z0 ? -1 : 1]);
     bx('frame', -556.82, F + 0.92, -142.3, -556.25, F + 1.0, -139.2); hplane('amber', -556.78, -142.2, -556.29, -139.3, F + 1.003); }
   for (const [z0, z1] of [[-148.4, -143.0], [-134.2, -129.6]]) qn(B('prints'), [XB - 0.012, F + 0.92, z1], [XB - 0.012, F + 0.92, z0], [XB - 0.012, SY, z0], [XB - 0.012, SY, z1], [-1, 0, 0], UV.lattice);
-  STA.forEach(([z0, z1]) => { for (const c of [0.3, 0.7]) { const z = z0 + (z1 - z0) * c; bx('frame', XB - 0.06, 2.48, z - 0.62, XB, 3.12, z + 0.62); qn(B('screens'), [XB - 0.062, 2.51, z + 0.58], [XB - 0.062, 2.51, z - 0.58], [XB - 0.062, 3.09, z - 0.58], [XB - 0.062, 3.09, z + 0.58], [-1, 0, 0], UV.menu); } });
+  STA.forEach(([z0, z1]) => { for (const c of [0.3, 0.7]) { const z = z0 + (z1 - z0) * c; bx('frame', XB - 0.06, 2.48, z - 0.62, XB, 3.12, z + 0.62); qn(B('screens'), [XB - 0.062, 2.51, z - 0.58], [XB - 0.062, 2.51, z + 0.58], [XB - 0.062, 3.09, z + 0.58], [XB - 0.062, 3.09, z - 0.58], [-1, 0, 0], UV.menu); } });
   // high counter with stools facing the servery
   for (const [z0, z1] of [[-147.0, -140.6], [-136.6, -130.2]]) {
     arcV('veneer', 36.55, z0, z1, F + 0.1, F + 1.0); arcV('veneer', 36.0, z0, z1, F + 0.1, F + 1.0, false); arcV('frame', 36.5, z0, z1, F, F + 0.1); arcV('frame', 36.05, z0, z1, F, F + 0.1, false);
@@ -366,11 +366,11 @@ function plan(K) {
     for (let i = 0; i < 6; i++) K.box(Bf, -557.58, F + 1.06 + (i % 2) * 0.18, z0 + 0.4 + ((i / 2) | 0) * 0.42, 0.3, 0.06, 0.25, 0, FOOD[3][i % 5]);
     sbx('frame', -556.8, F, z0, XB, F + 0.9, z1, { surface: 'metal' }); bx('slate', -556.82, F + 0.9, z0, XB, F + 0.93, z1);
     for (const z of [z0 + 0.8, z0 + 2.4]) { bx('steel', -556.7, F + 0.93, z - 0.38, -556.2, F + 1.42, z + 0.38); bx('frame', -556.72, F + 1.15, z - 0.3, -556.68, F + 1.3, z + 0.3); }
-    const uv = UV.sign[4]; bx('red', XB - 0.04, 2.35, z0 + 0.1, XB, 2.95, z1 - 0.1); qn(B('prints'), [XB - 0.045, 2.4, z1 - 0.15], [XB - 0.045, 2.4, z0 + 0.15], [XB - 0.045, 2.9, z0 + 0.15], [XB - 0.045, 2.9, z1 - 0.15], [-1, 0, 0], uv);
-    qn(B('screens'), [XB - 0.012, 1.5, z1 - 0.3], [XB - 0.012, 1.5, z0 + 0.3], [XB - 0.012, 2.25, z0 + 0.3], [XB - 0.012, 2.25, z1 - 0.3], [-1, 0, 0], UV.menu); }
+    const uv = UV.sign[4]; bx('red', XB - 0.04, 2.35, z0 + 0.1, XB, 2.95, z1 - 0.1); qn(B('prints'), [XB - 0.045, 2.4, z0 + 0.15], [XB - 0.045, 2.4, z1 - 0.15], [XB - 0.045, 2.9, z1 - 0.15], [XB - 0.045, 2.9, z0 + 0.15], [-1, 0, 0], uv);
+    qn(B('screens'), [XB - 0.012, 1.5, z0 + 0.3], [XB - 0.012, 1.5, z1 - 0.3], [XB - 0.012, 2.25, z1 - 0.3], [XB - 0.012, 2.25, z0 + 0.3], [-1, 0, 0], UV.menu); }
   // SE drink coolers and a cup counter
   { const z0 = -124.3, z1 = -120.3;
-    for (let i = 0; i < 3; i++) { const za = z0 + i * 1.33, zb = za + 1.25; bx('frame', -556.95, F, za, XB, F + 2.05, zb); qn(B('screens'), [-556.955, F + 0.1, zb - 0.05], [-556.955, F + 0.1, za + 0.05], [-556.955, F + 1.98, za + 0.05], [-556.955, F + 1.98, zb - 0.05], [-1, 0, 0], UV.cooler); }
+    for (let i = 0; i < 3; i++) { const za = z0 + i * 1.33, zb = za + 1.25; bx('frame', -556.95, F, za, XB, F + 2.05, zb); qn(B('screens'), [-556.955, F + 0.1, za + 0.05], [-556.955, F + 0.1, zb - 0.05], [-556.955, F + 1.98, zb - 0.05], [-556.955, F + 1.98, za + 0.05], [-1, 0, 0], UV.cooler); }
     solid(-556.95, z0, XB, z1, F, F + 2.05, { surface: 'metal' });
     sbx('veneer', -559.6, F, z0 + 0.4, -558.9, F + 0.92, z1 - 0.4, { surface: 'wood' }); bx('slate', -559.65, F + 0.92, z0 + 0.35, -558.85, F + 0.96, z1 - 0.35); }
 

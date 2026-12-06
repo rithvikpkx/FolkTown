@@ -988,6 +988,100 @@ interior vs without are 370/402 at 400 m, 403/403 at 200 m, 416/416 at 100 m, 41
 and 378/396 at 20 m, and 383 inside. The approach run's worst frame is 35.3 ms, with 0 frames
 over 50 ms and 0 new programs.
 
+## Interiors: Niswonger Aviation Technology (`hotspots/airport-niswonger.js`, `hotspots/lib/niswonger-interior.js`)
+
+The lobby, the 2009 glass atrium and the old hangar bay of the Niswonger Aviation Technology
+Building at the airport, entered from the west plaza through the lobby's door pair. Cleared by the
+coordinator to edit `airport-niswonger.js` (owned by alt/airport, which isn't running); every
+edit there is marked `context:`.
+
+* **Lobby** (the glazed west vestibule). The door pair stands open, swung in. Cream walls, a tile
+  floor, a walk-off mat, a directory and a bench, under the module's canopy soffit.
+* **Atrium** (x -1329.4 to -1287, z 1200 to 1211.9). Cream tile with dark bands and a sloped white
+  deck on doubled dark steel beams. There is a spiral duct, pendant fixtures, and sixteen hanging
+  national flags plus Indiana's. A round grey sofa ring and cherry-wood boxes (one with a niche
+  seat) sit at the west end. Along the north wall are the donor display with its navy "In Honor"
+  screen and the office doors.
+* **Original hangar wall** (the atrium's south side). Red brick with five tall barred windows
+  and "PURDUE UNIVERSITY AIRPORT" laid in cream brick. It has a tan base, sills and soldier
+  courses, a silver ledge, slim dark steel columns with a standpipe, black benches, and the open
+  doorway into the hangar at its east end.
+* **Hangar bay** (x -1316.2 to -1287.4, z 1212.6 to 1245.5). The 1930s hangar, now the maintenance
+  lab. White-painted brick with glass-block strips, and a white deck on light trusses with LED
+  strips and a red sprinkler run. The epoxy floor has yellow lines. Around it are workbenches with
+  a pegboard, yellow cabinets, carts, an engine stand and a rolling stair.
+* **Aircraft.** The Piper Seminole in Purdue livery at (-1304, 1222) and a Cirrus SR20 at
+  (-1297, 1236.5), both nose north. They are `public/campus/hifi/airport-aircraft/seminole-purdue.glb`
+  and `cirrus-sr20.glb` (FlightGear fgdata, GPL-2.0; the P livery is needs-clearance, in
+  `assets.md`). Textured parts keep their material, and the untextured rest merges into one
+  vertex-colour mesh. Colliders (fuselage, wings, tail) come from the dry plan.
+
+Six lights: three in the atrium, three in the hangar. There are no interior shadows. The build
+is sliced: `plan()` is a generator with nine yields. It runs whole on a dry kit at load
+(colliders, lights, `interiorBoxes`, `navOpen`). On first approach it runs in 6 ms slices on a
+mesh-only kit. `interior.warm` starts the aircraft fetch, paints one canvas per slice and makes
+the materials. `build()` returns one memoised promise. The aircraft join the group when their
+GLBs land.
+
+`airport-niswonger.js` edits (all marked `context:`):
+1. Import `niswongerInterior` and call it after `tb`.
+2. **Lobby door bay.** The lobby sash is split into a left sash, a right sash and a transom over
+   the 1.42 m door pair. The door glass goes to a new group GD. The mid stiles and pulls move to a
+   new group DL.
+3. **Glass swap.** `add()` returns its mesh. `update()` swaps the curtain-wall and lobby
+   parallax glass for clear glass meshes on the same geometry while the interior shows, and hides
+   GD and DL (the doors read open).
+4. **Solids.** The lobby, glass-link (WG) and old-hangar (O) prisms are replaced by
+   `int.shell` plus the interior solids. The shell is in world y: glazing either side of the
+   door gap, a door head (`noNav`, `proxyFrom`), the canopy, the atrium's west and south-west glass,
+   the junction pier, the brick wall with its doorway gap and lintel, the header over the lobby
+   opening, the east upper strip, the sloped roof in four bands, the hangar's west, south and east
+   walls, and its roof slab. The order of the module's solids changes.
+5. The module returns `covers` (the three footprint rects), `boxes`, `interiorBoxes`, `lights`,
+   `navOpen`, `interior` and `noGrass`.
+6. The walkway `drapeRect` is clipped to x -1331.4 to -1329.6. It used to run on through the
+   atrium as a grey slab.
+
+Colliders: **changed** (35 solids, 39 boxes). Stale plugs: collision-fixes has three `add`
+entries for this module. #24 sits inside the junction pier, so it's harmless. #25 is the fence
+and #26 is outside the bay. None touch the door lane, the lobby to atrium opening or the hangar
+doorway. The module's drop and raise lists are empty.
+
+The capsule walk (G.physics.moveCapsule, r 0.32, h 1.8, step-up, fixes ON, `.scratch/niswalk.mjs`)
+passes: plaza → door pair → lobby → atrium → sofa ring → along the brick wall → hangar doorway →
+around both aircraft → back to the plaza via (-1329.5, 1194.5). The floor is at -5.97 world. All
+28 expected blocks hold. These are the lobby glass north and south (in and out), the lobby's east
+and south walls, the pier, the atrium west wall (in and out), the south-west glass (in and out),
+the brick wall and its windows, and the atrium north and east walls. In the hangar they are the
+west, south and east walls, both aircraft and their wings, the sofa and the door leaves. Tops:
+lobby roof -0.3, atrium 5.72, hangar 2.47, lintel 7.1.
+
+Numbers: the interior is 20 meshes and 21.0k triangles (the aircraft are 8.6k of that) with 6
+lights, within the 30 / 90k / 6 budget. The sliced build takes 395 ms of wall time. Perf (machine
+load about 8), calls with the interior vs without:
+
+| distance | calls | fps |
+| --- | --- | --- |
+| inside | 513 | 85 |
+| 20 m | 483 / 494 | 72 / 78 |
+| 50 m | 482 / 492 | 83 / 79 |
+| 100 m | 509 / 477 | 76 / 86 |
+| 200 m | 552 / 552 | 78 / 90 |
+| 400 m | 592 / 560 | 75 / 65 |
+
+The approach run (25.9 s) holds 83 fps. Its worst frame is 35.7 ms, with no frame over 50 ms and
+no new programs.
+
+Shots (`docs/alt/shots/context/`, ref on the left): `int-niswonger-atrium.jpg` (atrium, hangar
+wall, event view), `int-niswonger-display.jpg` (donor display, plaza entrance),
+`int-niswonger-hangar.jpg` (twin, maintenance). `int-niswonger-views.jpg` shows the lobby, the
+hangar doorway, the ceiling, the wing by day, and the plaza, wing and atrium at night.
+
+Gaps: there are no people, offices or classrooms. The lobby has no point light, only light
+pools and emissive discs, so it reads dim at night. The module's sash bars are front-faced only,
+so from inside the lobby the mullions show just their sides. The hangar's big apron door stays
+closed and solid.
+
 ## Look rounds
 
 * Round 1: grey boxes replaced; palette too uniform. Round 2: NE houses read well, hip

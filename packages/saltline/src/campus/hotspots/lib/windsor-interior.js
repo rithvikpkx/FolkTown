@@ -225,7 +225,7 @@ function todPump(M) {
 }
 
 // ---------------------------------------------------------------- the plan (runs twice: dry kit now, meshOnly kit in build)
-function plan(K, W) {
+function* plan(K, W) {
   const PI = Math.PI, B = (k) => K.buf(k), R = rng(97);
   const qn = (Bk, a, b, c, d, n, uvs, col) => { if (dot(crs(sub(b, a), sub(c, a)), n) >= 0) Bk.q(a, b, c, d, 1, 1, uvs, col); else Bk.q(a, d, c, b, 1, 1, uvs && [uvs[0], uvs[3], uvs[2], uvs[1]], col); };
   const bx = (k, x0, y0, z0, x1, y1, z1, col) => K.box(B(k), (x0 + x1) / 2, (y0 + y1) / 2, (z0 + z1) / 2, x1 - x0, y1 - y0, z1 - z0, 0, col);
@@ -323,6 +323,7 @@ function plan(K, W) {
   lineH('terrD', -572.0, ZM, NX1, ZM, F + 0.002, 1.6); for (const z of [ZM - 0.83, ZM + 0.83]) lineH('brass', -572.0, z, NX1, z, F + 0.003, 0.035);
   disc('brass', -569.3, F + 0.0035, ZM, 1.45, false, 32); disc('terrC', -569.3, F + 0.004, ZM, 1.4, false, 32); disc('terrD', -569.3, F + 0.0045, ZM, 0.9, false, 24); disc('brass', -569.3, F + 0.005, ZM, 0.3, false, 16);
 
+  yield; // (build slices: interior.build runs the plan a section a frame)
   // ================================================================ nave: side walls over the arcades, clerestories, piers
   for (const [z, sg, A] of [[NZ0, 1, AN], [NZ1, -1, AS]]) {
     const f = frame([NX0, z], [NX1, z], [0, sg]), L = f.L, a0 = A[0] - NX0, a1 = A[1] - NX0, zo = sg > 0 ? HZ0 : HZ1;
@@ -363,6 +364,7 @@ function plan(K, W) {
   hplane('terrC', NX1, DZ0, VX, DZ1, F); hplane('plaster', NX1, DZ0, VX, DZ1, CA, true);
   qn(B('stone'), [VX, CA, DZ0], [VX, CA, DZ1], [VX, 2.65, DZ1], [VX, 2.65, DZ0], [1, 0, 0]); bx('stone', VX, 0, DZ0, -565.25, F, DZ1);
 
+  yield; // (build slices: interior.build runs the plan a section a frame)
   // ================================================================ nave: pitched lattice ceiling, flat well, glazed bay, ribs
   { const sl = Math.hypot(WZ0 - NZ0, CT - WT);
     qn(B('coffer'), [NX0, WT, NZ0], [NX1, WT, NZ0], [NX1, CT, WZ0], [NX0, CT, WZ0], [0, -1, KP], [[NX0, 0], [NX1, 0], [NX1, sl], [NX0, sl]]);
@@ -377,6 +379,7 @@ function plan(K, W) {
   for (const z of [WZ0, WZ1]) K.beam(B('oak'), [NX0, CT - 0.1, z], [NX1, CT - 0.1, z], 0.22);
   for (let x = -593.8; x < -567; x += 3.4) { if (x > SKX[0] - 0.4 && x < SKX[1] + 0.4) continue; for (const z of [NZ0 + 1.33, NZ1 - 1.33]) disc('light', x, slopeY(z) - 0.1, z, 0.09, true, 8); }
 
+  yield; // (build slices: interior.build runs the plan a section a frame)
   // ================================================================ nave: spine banquettes, tables, chandeliers, lobby podiums
   for (const [x0, x1] of [[-592.5, -585.5], [-582.5, -575.5]]) {
     bx('oak', x0, F, ZM - 0.08, x1, F + 1.2, ZM + 0.08); bx('oak', x0 - 0.04, F + 1.2, ZM - 0.15, x1 + 0.04, F + 1.27, ZM + 0.15);
@@ -397,6 +400,7 @@ function plan(K, W) {
   // paintings on the end-wall piers of the nave (beside the arcades)
   for (const [f, s, i] of [[frame([NX0, NZ0], [NX1, NZ0], [0, 1]), 3.1, 0], [frame([NX0, NZ1], [NX1, NZ1], [0, -1]), 3.1, 1]]) { fob('dwood', f, s - 0.7, s + 0.7, 0, 0.04, 1.2, 2.2); fpanel('prints', f, s - 0.64, s + 0.64, 1.25, 2.15, 0.045, UV.art[i]); }
 
+  yield; // (build slices: interior.build runs the plan a section a frame)
   // ================================================================ aisles (flat-roofed wings): booths on the inner diagonal, loose 4-tops
   for (const [P, C, diag, open] of [[NA, NAC, 0, 5], [SA, SAC, 5, 0]]) {
     fan('carpet', C, P, F); fan('ceil', C, P, CA, true);
@@ -449,6 +453,7 @@ function plan(K, W) {
   K.collide([[-589.66, 61.05], [-567.12, 61.05], [-567.12, 71.93], [-572.22, 77.1]], -2, F, { surface: 'concrete' });
   solid(-567.12, 61.05, -566.74, 66.43, -2, F, { surface: 'concrete' });
 
+  yield; // (build slices: interior.build runs the plan a section a frame)
   // ================================================================ servery (west, open to the nave under the bulkhead)
   hplane('tile', SX0, SZ0, SX1, SZ1, F); hplane('acoustic', SX0, SZ0, SX1, SZ1, CA, true);
   // 2 x 4 recessed troffers in the tile grid (two runs between the line and the nave), cans in the strip behind the line
@@ -511,6 +516,7 @@ function plan(K, W) {
   // menu screens on the bulkhead over the servery opening (facing the nave)
   { const f = frame([NX0, NZ0], [NX0, NZ1], [1, 0]); for (const z of [53.0, 55.4, 57.8]) { const s = z - NZ0; fob('frame', f, s - 0.31, s + 0.31, 0.06, 0.1, 2.74, 3.5); fpanel('screens', f, s - 0.28, s + 0.28, 2.77, 3.47, 0.101, UV.menu); } }
 
+  yield; // (build slices: interior.build runs the plan a section a frame)
   // ================================================================ lights (8) and fake pools
   const L = [
     [-592, 4.0, 55.4, 22, 18, 0xffdcb0], [-584, 4.5, ZM, 24, 20, 0xffdcb0], [-576.5, 4.5, ZM, 24, 20, 0xffdcb0], [-569.5, 3.0, ZM, 16, 13, 0xffe2bc],
@@ -521,6 +527,7 @@ function plan(K, W) {
   K.lightPool(-569.3, ZM, 2.4, { y: F + 0.012, color: 0xffd09a, intensity: 0.14 });
   for (const z of [50.5, 55.4, 60.3]) K.lightPool(-601.0, z, 2.2, { y: F + 0.012, color: 0xfff0dc, intensity: 0.12 });
 
+  yield; // (build slices: interior.build runs the plan a section a frame)
   // ================================================================ Vawter apex lobby (behind the 3rd Street entry; floor LF, ceiling LC)
   // the residence-hall living room of the Windsor references: Jacobean strapwork ceiling, oak wainscot, a burnt-orange fireplace wall
   // with a limestone surround, gilt mirror and bookcases, sage camelback sofas and wingbacks, a front desk with mail cubbies,
@@ -637,6 +644,7 @@ function plan(K, W) {
     K.interior({ x0: LX0, z0: LZ0, x1: LX1, z1: LZ1 }, LF - 0.3, LC + 0.05);
   }
 
+  yield; // (build slices: interior.build runs the plan a section a frame)
   // ================================================================ entry pavilion vestibule (behind the porch's open glazed doors)
   {
     const P3 = (U, o, y) => { const p = Wp(U, o); return [p[0], y, p[1]]; }, qpoly = (U0, o0, U1, o1) => [Wp(U0, o0), Wp(U1, o0), Wp(U1, o1), Wp(U0, o1)];
@@ -671,6 +679,7 @@ function plan(K, W) {
     K.interior({ x0: x - 1.4, z0: z - 1.4, x1: x + 1.4, z1: z + 1.4 }, -0.2, VC + 0.05);
   }
 
+  yield; // (build slices: interior.build runs the plan a section a frame)
   // ================================================================ shell colliders (the exterior solids keep the volumes above)
   const Wb = { surface: 'brick' }, Wn = { surface: 'brick', noNav: true };
   solid(NX0, HZ0, NX1, HZ1, -2, F, { surface: 'stone' }); solid(NX1, DZ0, -565.25, DZ1, -2, F, { surface: 'stone' });
@@ -684,6 +693,15 @@ function plan(K, W) {
   K.interior({ x0: SX0, z0: SZ0, x1: SX1, z1: SZ1 }, -0.2, CA + 0.05);
 }
 
+/** run a plan generator: all at once (budget 0), or yielding to the next frame whenever a slice passes `budget` ms */
+export function runPlan(g, budget = 0) {
+  if (!budget) { for (let r = g.next(); !r.done; r = g.next()); return null; }
+  return (async () => {
+    let t0 = performance.now();
+    for (let r = g.next(); !r.done; r = g.next()) if (performance.now() - t0 > budget) { await new Promise((ok) => requestAnimationFrame(ok)); t0 = performance.now(); }
+  })();
+}
+
 // ---------------------------------------------------------------- module hook (windsor.js)
 /**
  * The Windsor Dining Court ground floor: colliders, interiorBoxes, navOpen and light descriptors now (dry kit, baseY 0: windsor.js
@@ -693,9 +711,9 @@ function plan(K, W) {
 export function windsorInterior(wins = []) {
   const W = wins.map(({ f, c, y0, w, h }) => { const a = f.P(c - w / 2, 0, 0), b = f.P(c + w / 2, 0, 0); return { a: [a[0], a[2]], b: [b[0], b[2]], y0, h, n: f.n }; });
   const D = createInterior({ dry: true, baseY: 0, name: 'windsor-interior' });
-  plan(D, W);
+  runPlan(plan(D, W));
   const { solids, boxes, interiorBoxes, lights, navOpen } = D.finish();
-  let pump = null, warmM = null;
+  let pump = null, warmM = null, building = null;
   return {
     solids, boxes, interiorBoxes, lights, navOpen,
     interior: {
@@ -703,14 +721,17 @@ export function windsorInterior(wins = []) {
       anchor: [-584, 55], radius: 120, show: 4, entrances: [[-565.3, 55.4, 1.5], [-563.84, 12.4, 2.85], [-564.04, 26.9, 2.45], [...Wp(0.3, PW / 2), 1.5]], see: 45,
       // warm (hotspots.js): the canvas textures one per slice, then the materials, before the build frame
       warm: [...Object.keys(TEXF).map((k) => () => tx(k)), () => { warmM ??= materials(); }],
-      build: () => {
+      // build in slices: the plan is a generator (a yield per section), run ~6 ms a frame so no one frame carries it all.
+      // One build only: a second call (re-entry mid-build, or a retry after a loader timeout) gets the same promise.
+      // Warm runs only while the loader state is 'pending', so it is finished or stopped before this; warmM ?? materials() covers both.
+      build: () => (building ??= (async () => {
         const M = warmM ?? materials(), K = createInterior({ materials: M, meshOnly: true, name: 'windsor-interior' });
-        warmM = null; plan(K, W);
+        warmM = null; await runPlan(plan(K, W), 6);
         const { tris } = K.finish();
         K.group.userData.tris = tris; pump = todPump(M); pump();
         K.group.traverse((m) => { if (m.isMesh) m.castShadow = false; });
         return { group: K.group };
-      },
+      })()),
     },
     update: () => { if (pump) pump(); },
   };

@@ -502,6 +502,18 @@ function concTex() { // board-formed concrete (one tile = 1 m): warm mid grey, v
   for (const y of [40, 168]) for (let x = 16; x < 256; x += 64) { g.fillStyle = '#6f6b64'; g.beginPath(); g.arc(x, y, 3, 0, 7); g.fill(); }
   return ctex(c);
 }
+// keep the env probe's brightness on the acoustic tile but drop most of its colour (krach.js 9h pattern, one keyed program)
+const greyEnv = (s) => {
+  s.onBeforeCompile = (sh) => {
+    sh.fragmentShader = sh.fragmentShader.replace('#include <lights_fragment_maps>', `#include <lights_fragment_maps>
+      #ifdef USE_ENVMAP
+      radiance = mix(vec3(dot(radiance, vec3(0.2126, 0.7152, 0.0722))), radiance, 0.15);
+      iblIrradiance = mix(vec3(dot(iblIrradiance, vec3(0.2126, 0.7152, 0.0722))), iblIrradiance, 0.15);
+      #endif`);
+  };
+  s.customProgramCacheKey = () => 'hkCeilEnvGrey';
+  return s;
+};
 function imats(Mt) {
   const m = (color, roughness, o = {}) => { const s = std({ color, roughness, ...o }); s.userData.interior = true; s.userData.lampLit = true; return s; };
   const mapped = (s, tex, rep) => { if (tex) { s.map = tex; s.map.repeat.set(rep, rep); } return s; };
@@ -510,7 +522,9 @@ function imats(Mt) {
     floor: mapped(m(0xfff4e6, 0.55), T('hifi/hicks/oak-floor.jpg'), 0.5),
     // polish 2 (6 Dec): bright white acoustic tile with a faint self-glow, so the far end of the 64 m court does not fall off
     // to grey (the ref is evenly lit by its continuous fluorescent rows), light grid tees, board-formed concrete columns
-    ceiling: m(0xf7f5f0, 0.95, { emissive: 0xfff8ee, emissiveIntensity: 0.16 }), grid: m(0xe4e1da, 0.8), wood: m(0xc29f72, 0.6), fabric: m(0xc29a3e, 0.9),
+    // polish 3 nit: warm off-white (the probe's cool sky irradiance tinted the 0.95-rough tiles blue-grey: envMapIntensity 0.35)
+    // + greyEnv (krach.js pattern, one keyed program shared by tile and tee): the probe's colour drops out of the tile's light
+    ceiling: greyEnv(m(0xfbf2e2, 0.95, { emissive: 0xffe9c8, emissiveIntensity: 0.5, envMapIntensity: 0.5 })), grid: greyEnv(m(0xebe3d3, 0.8, { emissive: 0xffe9c8, emissiveIntensity: 0.3, envMapIntensity: 0.5 })), wood: m(0xc29f72, 0.6), fabric: m(0xc29a3e, 0.9),
     conc: mapped(m(hasDOM ? 0xffffff : 0xb3afa7, 0.9), hasDOM ? concTex() : null, 1), part: m(0xcfcdc8, 0.8), part2: m(0x8f9196, 0.85), pattern: mapped(m(hasDOM ? 0xffffff : 0x76787b, 0.95), hasDOM ? boothTex() : null, 2.5),
     chrome: m(0xc9ccd0, 0.3, { metalness: 0.85 }), terrazzo: m(0xcfc8bb, 0.45), wall: m(0xe8e2d6, 0.92),
     light: m(0xffffff, 0.4, { emissive: 0xffe6c2, emissiveIntensity: 2.0 }),

@@ -202,6 +202,8 @@ These are the coordinator notes after 543b04cc:
 
 Shots re-shot: `int-hicks-ref` (side by side), `-court`, `-court-night`, `-booth`, `-walkin-3`.
 
+- **Ceiling nit (after 90917ed3):** the tiles read cool blue-grey against the ref's warm off-white acoustic tile. The ceiling and grid albedo are now warm (0xfbf2e2 / 0xebe3d3) with a warm emissive lift (0xffe9c8, 0.5 / 0.3), and both use a `greyEnv` hook (the krach.js pattern) so the sky env no longer tints them blue. Re-shot `int-hicks-ref` and `-court`.
+
 ## Elliott Hall of Music interior (`elliott.js`, lazy)
 
 The hall is enterable through the PURDUE BANDS door. The plan is in `hotspots/lib/alt-academic-core-elliott-interior.js` (`elliottPlan`, `elliottInteriorMats`, `HALL_POLY`). A dry pass gives the colliders, 8 lights and nav at load. The meshes are built on first approach (meshOnly kit, castShadow false): 24 meshes and 48.0k tris.

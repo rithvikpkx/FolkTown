@@ -492,8 +492,8 @@ describe('queue target', () => {
   });
 
   it('keeps late snapshots out of the jitter', () => {
-    const jitter = (late: boolean) => {
-      const sc = new ServerClock();
+    const jitter = (late: boolean, stallMs?: number) => {
+      const sc = new ServerClock({ stallMs });
       sc.start(0, 0);
       let tick = feed(sc, 2, 50, () => 40);
       // A hitch: fifteen snapshots are handled together when the last of them arrives.
@@ -503,7 +503,8 @@ describe('queue target', () => {
       return sc.jitterMs;
     };
     expect(jitter(true)).toBeCloseTo(0, 9);
-    expect(jitter(false)).toBeGreaterThan(10);
+    // Handled on time, the same burst would count, were it not a stall (see 'stalls').
+    expect(jitter(false, Number.POSITIVE_INFINITY)).toBeGreaterThan(10);
   });
 
   it('ignores the snapshot jitter by default, and widens by jitterGain times it, up to six', () => {
@@ -808,5 +809,399 @@ describe('queue steering against a simulated server', () => {
     expect(sim.starved.filter((t) => t > 2000 && t < 10_000)).toEqual([]);
     expect(sim.starved.filter((t) => t > 11_000)).toEqual([]);
     expect(sim.dropped).toBe(0);
+  });
+});
+
+/** A stretch of time, ms: [start, length]. */
+type Span = readonly [startMs: number, ms: number];
+
+interface StallSimOptions {
+  seed?: number;
+  /** Delay each way, ms (40), plus a uniform ± `jitterMs` (10). */
+  oneWayMs?: number;
+  jitterMs?: number;
+  /** Network stalls: frames due inside one arrive at its end, in order. */
+  network?: readonly Span[];
+  /**
+   * Server stalls: the server is frozen, then runs up to four ticks back to back and drops the
+   * rest, so its tick stays behind for good. Pings that reach it meanwhile are answered after that.
+   */
+  server?: readonly Span[];
+  /** Main-thread hitches: frames arriving inside are handled late, at the end. */
+  hitches?: readonly Span[];
+  /** No pongs are sent after this, ms. */
+  pongsUntil?: number;
+}
+
+/** A snapshot as handled; `n` numbers the frames handled, snapshots and pongs together. */
+interface SnapRecord {
+  n: number;
+  tick: number;
+  at: number;
+  held: boolean;
+  jitterMs: number;
+}
+
+interface PongRecord {
+  n: number;
+  at: number;
+  sentAt: number;
+  rttMs: number;
+  jumps: number;
+}
+
+/** On the way down: a snapshot, or a pong (tick -1). */
+interface DownFrame {
+  at: number;
+  late: boolean;
+  tick: number;
+  pingSentAt: number;
+  serverTicks: number;
+}
+
+/**
+ * A 60 Hz server sending a snapshot every second tick and answering pings, over ordered links
+ * (pongs and snapshots share the way down), and a client handling each frame when it arrives.
+ * Times are exact, so frames that arrive together are handled together, in order.
+ */
+function simulateStalls(sc: ServerClock, ms: number, o: StallSimOptions = {}) {
+  const rng = new Rng(o.seed ?? 1);
+  const oneWay = o.oneWayMs ?? 40;
+  const jitter = o.jitterMs ?? 10;
+  const pongsUntil = o.pongsUntil ?? Number.POSITIVE_INFINITY;
+  const inside = (spans: readonly Span[] | undefined, t: number) =>
+    spans?.find(([s, len]) => t >= s && t < s + len);
+  const snaps: SnapRecord[] = [];
+  const pongs: PongRecord[] = [];
+  const pings: number[] = [];
+
+  // Links: delay ± jitter, never overtaking; a frame due in a network stall arrives at its end.
+  const arrival = (last: number, sentAt: number) => {
+    const j = jitter > 0 ? rng.range(-jitter, jitter) : 0;
+    let at = Math.max(last, sentAt + Math.max(0, oneWay + j));
+    for (const [s, len] of o.network ?? []) if (at >= s && at < s + len) at = s + len;
+    return at;
+  };
+  const up: { at: number; sentAt: number }[] = [];
+  const down: DownFrame[] = [];
+  let upLast = Number.NEGATIVE_INFINITY;
+  let downLast = Number.NEGATIVE_INFINITY;
+  const sendDown = (sentAt: number, tick: number, pingSentAt = 0, serverTicks = 0) => {
+    downLast = arrival(downLast, sentAt);
+    // A frame arriving in a hitch is handled late, at its end.
+    const hitch = inside(o.hitches, downLast);
+    const at = hitch === undefined ? downLast : hitch[0] + hitch[1];
+    down.push({ at, late: hitch !== undefined, tick, pingSentAt, serverTicks });
+  };
+
+  // Server: on `tick` since `tickAt`, and `missed` ticks so far in a stall.
+  let tick = 0;
+  let tickAt = 0;
+  let missed = 0;
+  const waiting: number[] = [];
+  const pong = (pingSentAt: number, now: number) => {
+    if (now <= pongsUntil) sendDown(now, -1, pingSentAt, tick + (now - tickAt) / T);
+  };
+  const serverStep = (t: number) => {
+    if (inside(o.server, t) !== undefined) {
+      missed++;
+      return;
+    }
+    // Like the real ticker, it catches up at most four ticks at once and drops the rest.
+    for (let k = Math.min(4, missed + 1); k > 0; k--) {
+      tick++;
+      if (tick % 2 === 0) sendDown(t, tick);
+    }
+    missed = 0;
+    tickAt = t;
+    for (const sentAt of waiting.splice(0)) pong(sentAt, t);
+  };
+
+  // Client: frames are handled in arrival order (on a tie, a ping reaches the server first).
+  let n = 0;
+  const deliver = (t: number) => {
+    for (;;) {
+      const u = up[0];
+      const d = down[0];
+      if (u !== undefined && u.at <= t && (d === undefined || u.at <= d.at)) {
+        up.shift();
+        if (missed > 0) waiting.push(u.sentAt);
+        else pong(u.sentAt, u.at);
+      } else if (d !== undefined && d.at <= t) {
+        down.shift();
+        n++;
+        if (d.tick < 0) {
+          sc.onPong(d.pingSentAt, d.serverTicks, d.at, d.late);
+          pongs.push({ n, at: d.at, sentAt: d.pingSentAt, rttMs: sc.rttMs, jumps: sc.jumps });
+        } else {
+          sc.onSnapshot(d.tick, 2, false, d.at, d.late);
+          snaps.push({ n, tick: d.tick, at: d.at, held: sc.held, jitterMs: sc.jitterMs });
+        }
+      } else {
+        return;
+      }
+    }
+  };
+
+  sc.start(0, 0);
+  // Slot times are exact (i·1000/60), so they meet the ends of the spans.
+  for (let i = 0; (i * 1000) / 60 <= ms; i++) {
+    const t = (i * 1000) / 60;
+    deliver(t);
+    if (i > 0) serverStep(t);
+    // No ping goes out during a hitch.
+    if (inside(o.hitches, t) === undefined && sc.pingDue(t)) {
+      pings.push(t);
+      upLast = arrival(upLast, t);
+      up.push({ at: upLast, sentAt: t });
+    }
+  }
+  return { snaps, pongs, pings };
+}
+
+/** The smoothed RTT as of `t`: after the last pong handled by then. */
+function rttAt(pongs: readonly PongRecord[], t: number): number {
+  return pongs.filter((p) => p.at <= t).at(-1)?.rttMs ?? Number.NaN;
+}
+
+/** The smoothed RTT after each of these pongs, fed alone to a fresh clock. */
+function rttFrom(pongs: readonly PongRecord[]): number[] {
+  const sc = new ServerClock();
+  sc.start(0, 0);
+  return pongs.map((p) => {
+    // A steady server: only the round trip counts.
+    sc.onPong(p.sentAt, (p.sentAt + p.at) / 2 / T, p.at);
+    return sc.rttMs;
+  });
+}
+
+/** The sequence numbers of these frames. */
+function ns(frames: readonly { n: number }[]): number[] {
+  return frames.map((f) => f.n);
+}
+
+describe('stalls', () => {
+  /** The clock as it was before stalls were singled out. */
+  const NO_STALLS = { stallMs: Number.POSITIVE_INFINITY };
+
+  it.each([300, 1500, 3000])(
+    'holds the backlog of a %i ms network stall out of the jitter and the RTT',
+    (len) => {
+      const end = 3000 + len;
+      const sc = new ServerClock();
+      const r = simulateStalls(sc, 10_000, { network: [[3000, len]] });
+      expect(sc.stalls).toBe(1);
+      expect(r.pings).toContain(end);
+      // All it held up is handled at its end, and held. The last of it can be back on the schedule
+      // of the snapshot before the stall (due just before the end, after a late one): that ends it.
+      const pre = r.snaps.filter((s) => s.at < 3000).at(-1) as SnapRecord;
+      const backlog = r.snaps.filter((s) => s.at === end);
+      expect(backlog.length).toBeGreaterThan(len / 40);
+      for (const s of backlog.slice(0, -1)) expect(s.held).toBe(true);
+      const last = backlog.at(-1) as SnapRecord;
+      expect(last.held).toBe(last.at - pre.at - (last.tick - pre.tick) * T > 0);
+      // Held from the end for less than a round trip (the pong to the ping sent then ends it).
+      const heldFor = r.snaps.filter((s) => s.held).map((s) => s.at - end);
+      expect(Math.min(...heldFor)).toBe(0);
+      expect(Math.max(...heldFor)).toBeLessThan(100);
+      // The jitter is what it was before.
+      const after = r.snaps.find((s) => s.at >= end && !s.held) as SnapRecord;
+      expect(after.jitterMs).toBe(pre.jitterMs);
+      // The pongs it held up count as late: the smoothed RTT is the one the others alone give...
+      const kept = r.pongs.filter((p) => !(p.sentAt < end && p.at >= 3000));
+      expect(kept.map((p) => p.rttMs)).toEqual(rttFrom(kept));
+      // ...which climbs from the seed's lowest round trip toward the mean (up to 20 ms by 10 s).
+      const before = rttAt(r.pongs, 3000);
+      const later = [rttAt(r.pongs, end + 1000), rttAt(r.pongs, end + 2000), sc.rttMs];
+      for (const rtt of later) expect(Math.abs(rtt - before)).toBeLessThan(25);
+    },
+  );
+
+  it.each([300, 1500, 3000])(
+    'with stallMs Infinity, a %i ms network stall swells the jitter, and a long one the RTT',
+    (len) => {
+      const end = 3000 + len;
+      const sc = new ServerClock(NO_STALLS);
+      const r = simulateStalls(sc, 10_000, { network: [[3000, len]] });
+      expect(sc.stalls).toBe(0);
+      const pre = r.snaps.filter((s) => s.at < 3000).at(-1) as SnapRecord;
+      const peak = Math.max(...r.snaps.filter((s) => s.at >= end).map((s) => s.jitterMs));
+      expect(peak).toBeGreaterThan(pre.jitterMs + 10);
+      // The pongs it held up (to one ping a second) still weigh on it two seconds later.
+      if (len >= 1500) {
+        expect(rttAt(r.pongs, end + 2000)).toBeGreaterThan(rttAt(r.pongs, 3000) + 50);
+      }
+    },
+  );
+
+  it('counts a pong held up with the backlog as late, even ahead of the stall snapshot', () => {
+    // The pong to the ping at 3400 ms (past the seed pongs) is due at 3480, inside the stall,
+    // ahead of the next snapshot.
+    const sc = new ServerClock();
+    const r = simulateStalls(sc, 6000, { jitterMs: 0, network: [[3475, 325]] });
+    expect(sc.stalls).toBe(1);
+    const stall = r.snaps.find((s) => s.held) as SnapRecord;
+    const pong = r.pongs.find((p) => p.sentAt === 3400) as PongRecord;
+    expect(pong.n).toBe(stall.n - 1);
+    expect(pong.at - pong.sentAt).toBe(400);
+    // Every other round trip is 80 ms, and so stays the smoothed one.
+    expect(pong.rttMs).toBe(80);
+    expect(sc.rttMs).toBe(80);
+  });
+
+  it.each([
+    { oneWayMs: 40, jitterMs: 20, seed: 1 },
+    { oneWayMs: 75, jitterMs: 40, seed: 2 },
+    { oneWayMs: 100, jitterMs: 60, seed: 3 },
+  ])('changes nothing on a link without stalls ($oneWayMs ± $jitterMs ms each way)', (link) => {
+    const sc = new ServerClock();
+    const r = simulateStalls(sc, 60_000, link);
+    const old = new ServerClock(NO_STALLS);
+    const o = simulateStalls(old, 60_000, link);
+    expect(r.snaps).toEqual(o.snaps);
+    expect(r.pongs).toEqual(o.pongs);
+    expect(r.pings).toEqual(o.pings);
+    expect(ns(r.snaps.filter((s) => s.held))).toEqual([]);
+    expect(sc.stalls).toBe(0);
+    expect(old.stalls).toBe(0);
+  });
+
+  it.each([300, 1500, 3000])(
+    'holds what follows a %i ms server stall until a pong shows the dropped ticks',
+    (len) => {
+      const sc = new ServerClock();
+      const r = simulateStalls(sc, 10_000, { server: [[3000, len]] });
+      expect(sc.stalls).toBe(1);
+      expect(sc.jumps).toBe(1);
+      // The stall snapshot, the first the server sent after it, has a ping go out at once.
+      const i = r.snaps.findIndex((s) => s.at > 3000 + len);
+      const stall = r.snaps[i] as SnapRecord;
+      const pre = r.snaps[i - 1] as SnapRecord;
+      expect(r.pings.some((p) => p >= stall.at && p - stall.at <= T)).toBe(true);
+      // Each snapshot is held until the first pong showing the jump (after a long stall, the one
+      // to the ping that waited in it), and the next one re-anchors.
+      const jump = r.pongs.find((p) => p.jumps > 0) as PongRecord;
+      const held = r.snaps.filter((s) => s.n >= stall.n && s.n < jump.n);
+      expect(ns(r.snaps.filter((s) => s.held))).toEqual(ns(held));
+      const after = r.snaps.find((s) => s.n > jump.n) as SnapRecord;
+      expect(after.jitterMs).toBe(pre.jitterMs);
+      // Pongs that waited out the stall count as late (as after a network stall).
+      const kept = r.pongs.filter((p) => !(p.sentAt < stall.at && p.at >= stall.at));
+      expect(kept.map((p) => p.rttMs)).toEqual(rttFrom(kept));
+      const before = rttAt(r.pongs, 3000);
+      const later = [rttAt(r.pongs, stall.at + 1000), rttAt(r.pongs, stall.at + 2000), sc.rttMs];
+      for (const rtt of later) expect(Math.abs(rtt - before)).toBeLessThan(25);
+    },
+  );
+
+  it('ends the hold at a quick pong when the dropped ticks hide in its bracket', () => {
+    // 400 ms drops 20 ticks; a 300 ms round trip brackets 18, and a jump needs 6 more.
+    const sc = new ServerClock();
+    const r = simulateStalls(sc, 6000, { oneWayMs: 150, jitterMs: 0, server: [[3000, 400]] });
+    expect(sc.stalls).toBe(1);
+    expect(sc.jumps).toBe(0);
+    const stall = r.snaps.find((s) => s.at > 3400) as SnapRecord;
+    const ping = r.pings.find((p) => p >= stall.at) as number;
+    expect(ping - stall.at).toBeLessThanOrEqual(T);
+    // The pong to the ping sent at the stall ends it; the one before, sent earlier, does not.
+    const pong = r.pongs.find((p) => p.sentAt === ping) as PongRecord;
+    expect(r.pongs.some((p) => p.n > stall.n && p.n < pong.n)).toBe(true);
+    const held = r.snaps.filter((s) => s.n >= stall.n && s.n < pong.n);
+    expect(ns(r.snaps.filter((s) => s.held))).toEqual(ns(held));
+  });
+
+  it('ends the hold at the latest the stall, 200 ms and a round trip after it', () => {
+    // No pongs come after 2500 ms, to end it sooner.
+    const sc = new ServerClock();
+    const r = simulateStalls(sc, 8000, { pongsUntil: 2500, server: [[3000, 1500]] });
+    expect(sc.stalls).toBe(1);
+    expect(sc.jumps).toBe(0);
+    const rtt = (r.pongs.at(-1) as PongRecord).rttMs;
+    expect((r.pongs.at(-1) as PongRecord).at).toBeLessThan(3000);
+    const i = r.snaps.findIndex((s) => s.at > 4500);
+    const stall = r.snaps[i] as SnapRecord;
+    const from = (r.snaps[i - 1] as SnapRecord).at;
+    const cap = stall.at + (stall.at - from) + 200 + rtt;
+    const held = r.snaps.filter((s) => s.n >= stall.n && s.at <= cap);
+    expect(ns(r.snaps.filter((s) => s.held))).toEqual(ns(held));
+    expect(r.snaps.some((s) => s.at > cap)).toBe(true);
+  });
+
+  it('keeps the hold past a pong to a ping since the stall that waited behind another', () => {
+    // As at the quick pong above, but a network stall holds up the ping sent at the stall.
+    const sc = new ServerClock();
+    const r = simulateStalls(sc, 6000, {
+      oneWayMs: 150,
+      jitterMs: 0,
+      server: [[3000, 400]],
+      network: [[3600, 400]],
+    });
+    expect(sc.stalls).toBe(1);
+    expect(sc.jumps).toBe(0);
+    const i = r.snaps.findIndex((s) => s.at > 3400);
+    const stall = r.snaps[i] as SnapRecord;
+    const from = (r.snaps[i - 1] as SnapRecord).at;
+    // Its round trip, over the smoothed one (300 ms) by more than 200, neither counts nor ends the
+    // hold, which lasts until the cap.
+    const pong = r.pongs.find((p) => p.sentAt === stall.at) as PongRecord;
+    expect(pong.at - pong.sentAt).toBe(600);
+    expect(pong.rttMs).toBe(300);
+    const cap = stall.at + (stall.at - from) + 200 + 300;
+    expect(cap).toBeGreaterThan(pong.at);
+    const held = r.snaps.filter((s) => s.n >= stall.n && s.at <= cap);
+    expect(ns(r.snaps.filter((s) => s.held))).toEqual(ns(held));
+  });
+
+  it('counts one stall in a run under a second apart, whose gaps the jitter then follows', () => {
+    const spans: Span[] = [];
+    for (let s = 3000; s < 10_000; s += 800) spans.push([s, 300]);
+    const sc = new ServerClock();
+    simulateStalls(sc, 10_000, { network: spans });
+    expect(sc.stalls).toBe(1);
+    expect(sc.jitterMs).toBeGreaterThan(10);
+  });
+
+  it('counts no stall within a second of a 150 ms gap: that is a bad link', () => {
+    const sc = new ServerClock();
+    simulateStalls(sc, 6000, {
+      network: [
+        [3000, 150],
+        [3750, 300],
+      ],
+    });
+    expect(sc.stalls).toBe(0);
+  });
+
+  it('holds nothing after a hitch: late snapshots are no stall', () => {
+    const sc = new ServerClock();
+    const r = simulateStalls(sc, 6000, { hitches: [[3000, 500]] });
+    expect(r.snaps.filter((s) => s.at === 3500).length).toBeGreaterThan(10);
+    expect(sc.stalls).toBe(0);
+    expect(ns(r.snaps.filter((s) => s.held))).toEqual([]);
+  });
+
+  it('forgets a hold at a restart, and the stall count at a reset', () => {
+    const run = (restart: boolean) => {
+      const sc = new ServerClock();
+      sc.start(0, 0);
+      for (let tick = 2; tick <= 80; tick += 2) sc.onSnapshot(tick, 2, false, tick * T + 40);
+      // A 300 ms stall ends.
+      sc.onSnapshot(82, 2, false, 82 * T + 340);
+      expect(sc.held).toBe(true);
+      if (restart) sc.start(82 * T + 350, 82);
+      const held: boolean[] = [];
+      for (let tick = 84; tick <= 90; tick += 2) {
+        sc.onSnapshot(tick, 2, false, tick * T + 340);
+        held.push(sc.held);
+      }
+      return { sc, held };
+    };
+    // Still behind the schedule from before the stall, so held, unless a restart came between.
+    expect(run(false).held).toEqual([true, true, true, true]);
+    const { sc, held } = run(true);
+    expect(held).toEqual([false, false, false, false]);
+    expect(sc.stalls).toBe(1);
+    sc.reset();
+    expect(sc.stalls).toBe(0);
   });
 });

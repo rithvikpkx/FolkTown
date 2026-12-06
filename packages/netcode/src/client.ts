@@ -19,7 +19,8 @@
  * After a stall the server drops the ticks it could not catch up on, so its tick falls behind the
  * time. A pong shows it (ServerClock.jumps): the clock starts over from it and pings again at once,
  * and the next snapshot re-anchors the interpolation. Until then the newest snapshot bounds the
- * staleness cut, as the time estimate runs ahead.
+ * staleness cut, as the time estimate runs ahead. The snapshots the clock holds after a stall of
+ * the network or the server (ServerClock.held) stay out of the interpolation offset, as late ones.
  *
  * Command seqs start at 1 on every link (join and resume); the first snapshot after a welcome
  * carries teleport and re-bases the prediction.
@@ -552,7 +553,9 @@ export class NetClient {
       this.notices.push({ kind: 'event', ev: copyEvent(ev), tick: s.tick });
       this.queuedEvents++;
     }
-    this.interpolation.push(s.tick, s.players, s.playerCount, respawned, nowMs, late);
+    // Snapshots the clock holds after a stall stay out of the offset, as late ones do.
+    const asLate = late || this.clock.held;
+    this.interpolation.push(s.tick, s.players, s.playerCount, respawned, nowMs, asLate);
     if (s.ownLength > 0) {
       this.own.set(s.own.subarray(0, s.ownLength));
       this.ownLength = s.ownLength;

@@ -17,7 +17,9 @@ import { packPlain } from './lib/alt-academic-core-pack.js';
 import { BoxGeometry, Color, Group, Mesh, MeshBasicMaterial } from 'three';
 import { buildWalkTrees } from '../env/trees.js';
 import { walkTreeSolids } from './lib/alt-academic-core-conifer.js';
-import { fillPoly, std, tex } from './lib/common.js';
+import { fillPoly, std, tex, inPoly } from './lib/common.js';
+import { createInterior } from './lib/interior-kit.js';
+import { hovdePlan, hovdeInteriorMats, runPlan } from './lib/alt-academic-core-hovde-interior.js';
 import { Kit, T, pbr, flat, glassMat, parallaxGlass, wallEdges, lodRoot, cv, ctex, hasDOM, strokeText3D, faceZ, slantBar } from './lib/g3-southwest-kit.js';
 import { column, dentilsX, dentilsZ, pediment, railing, handrail, domePier, lathe } from './lib/alt-academic-core-classical.js';
 import { tileBandRect, tileGable, capRoll, spanishTileTexture } from './lib/alt-academic-core-tile.js';
@@ -258,9 +260,12 @@ export async function build(G, zone) {
   {
     const fc = faces.find((f) => f.porch), ops = [];
     for (const x of [-2.56, 0, 2.56]) {
-      ops.push({ u0: fc.uOf(x) - 0.74, u1: fc.uOf(x) + 0.74, v0: PORCH, v1: 5.15, depth: 0.5, glass: 'glassD', frame: 'frame', fw: 0.1, mull: [0.5], recessMat: 'limeP', noSillFace: true });
+      // the centre door stands open into the lobby (lazy interior): no leaf glass, a granite threshold through the reveal
+      if (x === 0) ops.push({ u0: fc.uOf(x) - 0.74, u1: fc.uOf(x) + 0.74, v0: PORCH, v1: 5.15, depth: 0.5, glass: null, recessMat: 'limeP', noSillFace: true });
+      else ops.push({ u0: fc.uOf(x) - 0.74, u1: fc.uOf(x) + 0.74, v0: PORCH, v1: 5.15, depth: 0.5, glass: 'glassD', frame: 'frame', fw: 0.1, mull: [0.5], recessMat: 'limeP', noSillFace: true });
       ops.push({ u0: fc.uOf(x) - 0.74, u1: fc.uOf(x) + 0.74, v0: 5.27, v1: 5.85, depth: 0.45, glass: 'glassD', frame: 'bronze', fw: 0.06, mull: [1 / 6, 2 / 6, 3 / 6, 4 / 6, 5 / 6], tran: [0.5], recessMat: 'limeP' });
-      K.box('granite', x - 0.8, PORCH, ZF - 0.04, x + 0.8, PORCH + 0.22, ZF + 0.02); // dark granite kick strip
+      if (x === 0) K.box('granite', -0.74, PORCH - 0.03, ZF - 0.06, 0.74, PORCH + 0.005, -9.5); // threshold
+      else K.box('granite', x - 0.8, PORCH, ZF - 0.04, x + 0.8, PORCH + 0.22, ZF + 0.02); // dark granite kick strip
     }
     for (const x of [-5.12, 5.12]) ops.push({ u0: fc.uOf(x) - 0.65, u1: fc.uOf(x) + 0.65, v0: 3.3, v1: 6.1, depth: 0.42, glass: 'glass', frame: 'frame', fw: 0.07, mull: [0.5], tran: [0.75], recessMat: 'limeP', sill: { mat: 'limeP', h: 0.1, out: 0.06 } });
     for (const x of [-5.12, -2.56, 0, 2.56, 5.12]) {
@@ -465,7 +470,57 @@ export async function build(G, zone) {
 
   // ================= solids / clear / masks / floor =================
   const ringW = RING.map(([x, z]) => W(x, z));
-  solids.push({ poly: ringW });
+  // the shell split round the lazy interior (entrance lobby + stair hall behind the centre door, |x| < 7, z -9.5..9.95):
+  // wings, the centre-block side and rear walls, the basement under the porch-level floor, the door jambs and lintel,
+  // and the upper floors over the lobby ceiling and the laylight well (projectile proxies from the ground)
+  const Wp = (p) => p.map(([a, b]) => W(a, b));
+  for (const s of [-1, 1]) {
+    const wing = [[-XP, ZFP], [-XC, ZFP], [-XC, ZF], [-XS, ZF], [-XS, ZB], [-XC, ZB], [-XC, ZBP], [-XP, ZBP]].map(([x, z]) => [s * x, z]);
+    solids.push({ poly: Wp(s < 0 ? wing : wing.reverse()), topY: 16.5 });
+    solids.push({ poly: Wp(rect(s < 0 ? -XS : 7.0, ZF, s < 0 ? -7.0 : XS, ZBB)), topY: 15.5 });
+  }
+  solids.push({ poly: Wp(rect(-7.0, 9.95, 7.0, ZBB)), topY: 15.5 });
+  solids.push({ poly: Wp(rect(-7.0, ZF, 7.0, 9.95)), baseY: 0, topY: PORCH });
+  solids.push({ poly: Wp(rect(-7.0, ZF, -0.74, -9.5)), topY: 15.5 }, { poly: Wp(rect(0.74, ZF, 7.0, -9.5)), topY: 15.5 });
+  solids.push({ poly: Wp(rect(-0.74, ZF, 0.74, -9.5)), baseY: 5.15, topY: 15.5, noNav: true });
+  solids.push({ poly: Wp(rect(-7.0, -9.5, 7.0, -1.0)), baseY: PORCH + 3.6, topY: 15.5, proxyFrom: 0, noNav: true });
+  solids.push({ poly: Wp(rect(-7.0, -1.0, 7.0, 9.95)), baseY: PORCH + 7.9, topY: 18, proxyFrom: 0, noNav: true });
+  // interior colliders, lights and nav from a dry pass of the plan; the geometry is built lazily near the door
+  const DK = createInterior({ origin: [C0, C1], yaw: TH, baseY: PORCH, dry: true, name: 'hovde-interior' });
+  runPlan(hovdePlan(DK, true));
+  const dk = DK.finish();
+  solids.push(...dk.solids);
+  const IM = hovdeInteriorMats();
+  let building = null;
+  const buildInterior = () => (building ??= (async () => {
+    const IK = createInterior({ origin: [C0, C1], yaw: TH, baseY: PORCH, meshOnly: true, materials: IM, name: 'hovde-interior' });
+    await runPlan(hovdePlan(IK, false), 6);
+    const { tris } = IK.finish();
+    IK.group.userData.tris = tris;
+    IK.group.traverse((o) => { if (o.isMesh) o.castShadow = false; });
+    return { group: IK.group };
+  })());
+  const interior = { anchor: W(0, 0), radius: 120, show: 25, see: 60, entrances: [[...W(0, -9.0), PORCH + 1.2]], warm: IM, build: buildInterior };
+  // camera-containment boxes: world-aligned 2.5 m rows of runs inside the lobby + stair hall
+  const interiorBoxes = [];
+  {
+    const IN_POLY = rect(-6.92, -9.5, 6.92, 9.87), PW = Wp(IN_POLY), xs = PW.map((p) => p[0]), zs = PW.map((p) => p[1]);
+    const inH = (X, Z) => { const [x, z] = L(X, Z); return inPoly(x, z, IN_POLY); };
+    const x0 = Math.min(...xs), x1 = Math.max(...xs);
+    for (let z0 = Math.min(...zs); z0 < Math.max(...zs); z0 += 2.5) {
+      const z1 = z0 + 2.5; let run = null;
+      const close = (xe) => { if (run !== null && xe - run >= 2) interiorBoxes.push({ min: [run, PORCH - 0.3, z0], max: [xe, PORCH + 7.9, z1] }); run = null; };
+      for (let x = x0; x <= x1 + 1e-6; x += 0.5) {
+        const ok = inH(x, z0) && inH(x, z0 + 1.25) && inH(x, z1);
+        if (ok && run === null) run = x; else if (!ok && run !== null) close(x - 0.5);
+      }
+      close(x1);
+    }
+    interiorBoxes.push(...dk.interiorBoxes);
+  }
+  const hz = (z, cy, hy, hz2) => { const [x0, z0] = W(0, z); return { c: [x0, cy, z0], h: [6.92, hy, hz2], yaw: TH }; };
+  const hazeBoxes = [hz(-5.325, PORCH + 1.8, 1.8, 4.175), hz(4.51, PORCH + 3.8, 3.8, 5.36)];
+  const navOpen = [...dk.navOpen, [...W(0, -12.5), ...W(0, -7.5), 1.4]];
   for (const x of COLX) solids.push({ poly: rect(x - 0.62, COLZ - 0.62, x + 0.62, COLZ + 0.62).map(([a, b]) => W(a, b)), baseY: 0, topY: CEIL, noNav: true });
   for (const s of [-1, 1]) solids.push({ poly: rect(s * 6.95 - 0.5, ZF - 0.4, s * 6.95 + 0.5, ZF).map(([a, b]) => W(a, b)), topY: CEIL });
   const site = rect(-37, -38.6, 37, ZFP);
@@ -487,6 +542,7 @@ export async function build(G, zone) {
   solids.push(...walkTreeSolids(walkPts)); // trunk colliders appended
   return {
     id: ID, group, solids, clear, replaces: [OSM], footprints: [ringW], floor,
+    boxes: dk.boxes, interiorBoxes, hazeBoxes, lights: dk.lights, navOpen, interior, interiorFog: 0.1, covers: [ringW],
     view: { x: W(0, -34)[0], z: W(0, -34)[1] }, stats,
     noGrass: [WALK, FORE].map((p) => p.map(([x, z]) => W(x, z))), // paving: no grass tufts
   };

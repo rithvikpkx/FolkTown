@@ -11,12 +11,13 @@
 //     object, visible or not, so hidden LOD levels and culled hotspots are compiled too without un-hiding anything;
 //  3. the original onLevelReady (interior probe capture + its own compileAsync, now all cache hits).
 // After ready, G.campusTick uploads the pending textures, nearest to the current camera first, while a frame has spent less
-// than WARM_FRAME_MS on them (at least one per frame); lazily created textures are picked up by a re-scan every 300 frames.
+// than WARM_FRAME_MS on them (at least one per frame); lazily created textures are picked up by a re-scan, at most every 300
+// frames and only when something may be new (FR_SCAN below).
 // An image that arrives after ready is decoded off the main thread and merged with its copies before it is uploaded
 // (latetex.js): on a slow connection most textures arrive after ready.
 // Measured on the integrated map (M5 Pro, loaded): the old "show everything + upload all + render.js compile" took 3.9 s (walk)
 // to 6.8 s (shooter) of the ready time.
-import { BackSide, DoubleSide, FrontSide, HalfFloatType, InstancedBufferAttribute, InstancedMesh, Mesh, MeshDepthMaterial, RGBADepthPacking, Vector3, VSMShadowMap, WebGLRenderTarget } from 'three';
+import { BackSide, DoubleSide, FrontSide, HalfFloatType, InstancedBufferAttribute, InstancedMesh, Mesh, MeshDepthMaterial, RGBADepthPacking, Texture, Vector3, VSMShadowMap, WebGLRenderTarget } from 'three';
 
 import { createLateQueue } from './latetex.js';
 
@@ -29,6 +30,16 @@ const texOf = (m) => {
 const matsOf = (o) => (o.material ? (Array.isArray(o.material) ? o.material : [o.material]) : []);
 const ready = (t) => t.version > 0 && !t.isRenderTargetTexture && (t.isCompressedTexture || t.isDataTexture || t.isCanvasTexture || (t.image && (t.image.width || t.image.videoWidth || t.image.length)));
 const param = (k) => (typeof location !== 'undefined' ? new URLSearchParams(location.search).get(k) : null);
+
+// frame-rate: the re-scan for lazily created textures (installPrewarm, after ready) used to start a pass every 300 frames,
+// new textures or not; a pass walks the whole level at ~2 ms a frame for as long as it lasts, which at 4x CPU throttle was
+// most frames. Now a pass starts at those marks only when a texture was made since the last mark (three numbers textures in
+// order, so a probe texture that is never used reads the counter), when prewarmRescan() asked for one (hotspots.js: late
+// modules and interiors, which may bring textures made earlier), or every RESCAN frames anyway. ?frscan=0: as before.
+const FR_SCAN = param('frscan') !== '0' && param('bake') !== '1', RESCAN = 3600;
+let rescanAsked = false;
+/** ask for a texture re-scan at the next 300-frame mark */
+export const prewarmRescan = () => { rescanAsked = true; };
 
 // render.js draws the world into a half-float target unless ?post=0, and a program is keyed by the output state of the target
 // it is compiled under. A compile for the world has to run with such a target bound, or it links programs the world never
@@ -126,13 +137,25 @@ export function installPrewarm(G, root, stats = {}) {
   const seen = new Map(), pending = [];
   const upload = (t) => { try { gl.initTexture(t); return true; } catch (e) { return false; } };
   const c = new Vector3(), camP = new Vector3();
+  // frame-rate: why the after-ready re-scan running now was started (FR_SCAN): 1 a texture was made or a re-scan was asked
+  // for, 2 only the RESCAN fallback, 3 only the old every-300-frames rule (a pass FR_SCAN skips; ?frscan=0 runs them).
+  // stats.foundBy counts the textures each kind of pass found first and stats.foundLate names those of kinds 2 and 3: the
+  // ones FR_SCAN finds later than the old rule did (their upload then happens on first sight, as for any texture it misses)
+  let passWhy = 0;
+  const foundBy = [0, 0, 0, 0], foundLate = [];
+  stats.foundBy = foundBy;
+  stats.foundLate = foundLate;
   const visit = (o) => {
     const ms = matsOf(o);
     if (!ms.length) return;
     let pt = null;
     for (const m of ms) for (const t of texOf(m)) {
       let e = seen.get(t);
-      if (!e) { e = { t, pts: [], d: Infinity }; seen.set(t, e); pending.push(e); }
+      if (!e) {
+        e = { t, pts: [], d: Infinity }; seen.set(t, e); pending.push(e);
+        foundBy[passWhy]++;
+        if (passWhy > 1 && foundLate.length < 16) foundLate.push(`${passWhy}:${t.name || t.image?.src || t.id}`);
+      }
       if (e.pts.length >= 6) continue;
       if (!pt) {
         const g = o.geometry;
@@ -300,13 +323,22 @@ export function installPrewarm(G, root, stats = {}) {
       stats.ms = Math.round(performance.now() - t0);
       stats.pending = pending.length;
       // after ready: nearest-first uploads within WARM_FRAME_MS per frame (always at least one); re-rank every 60 frames
-      let frame = 0;
+      let frame = 0, texId = -1;
       stats.late = 0;
+      stats.scans = 0;
+      stats.scansSkipped = 0;
       const queue = createLateQueue({ uploaded, ready, busy: (t) => converting.has(t.source), undecoded, upload, decode: toBitmaps });
       (G.campusTick = G.campusTick || []).push(() => {
         frame++;
         if (frame === 1 || frame === 30) stats['progsF' + frame] = (gl.info.programs || []).length;
-        if (scan || frame % 300 === 0) scanStep(2);
+        if (scan) scanStep(2);
+        else if (frame % 300 === 0) {
+          const id = new Texture().id, made = id !== texId + 1;
+          texId = id;
+          const why = made || rescanAsked ? 1 : frame % RESCAN === 0 ? 2 : FR_SCAN ? 0 : 3;
+          rescanAsked = false;
+          if (why) { passWhy = why; stats.scans++; scanStep(2); } else stats.scansSkipped++;
+        }
         if (!pending.length) return;
         if (frame % 60 === 1 && G.camera) rank(G.camera.getWorldPosition(camP));
         stats.late += queue.step(pending, WARM_FRAME_MS);

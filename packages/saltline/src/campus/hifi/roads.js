@@ -23,6 +23,10 @@ import { buildSignFaces, signName } from './signs.js';
 
 const TILE = 128;
 const NEAR = 520, DROP = 700;
+// frame-rate (same pixels, fewer draws): see viewBlock. ?roadpart=0 and ?bake=1 keep the tiles of a partial block apart
+const QS = typeof location === 'undefined' ? null : new URLSearchParams(location.search);
+const PART = !(QS && (QS.get('roadpart') === '0' || QS.get('bake') === '1'));
+const PART_WAIT = 2000; // ms a partial block's built tiles must stay the same before they are merged (a moving camera)
 const LIFT = 0.06; // road surface above the terrain mesh
 const ROADS = new Set(['motorway', 'trunk', 'primary', 'secondary', 'tertiary', 'unclassified', 'residential', 'service', 'living_street', 'motorway_link', 'trunk_link', 'primary_link', 'secondary_link', 'tertiary_link']);
 const URBAN = new Set(['primary', 'secondary', 'tertiary', 'unclassified', 'residential', 'living_street', 'primary_link', 'secondary_link', 'tertiary_link']);
@@ -816,7 +820,41 @@ export function buildRoads(G, zone, { terrain, covers = () => false, roadCovers 
   }
   function dropTile(t) {
     if (t.block.merged) return;
+    unview(t.block);
     out.remove(t.built); t.built.traverse((o) => o.geometry && o.geometry.dispose()); stats.tris -= t.built.tris || 0; t.built = null; stats.built--;
+    if (PART) stale.set(t.block, performance.now());
+  }
+  // frame-rate: a block whose tiles are not all up (the blocks on the NEAR edge, which mostly stay that way) drew one mesh
+  // per tile and material. Once nothing is waiting to be built, the built tiles of one such block (unchanged for PART_WAIT)
+  // are merged per material into a view, as mergeBlock merges a whole block, but the tiles are kept out of the scene so the
+  // view can be made again when a tile of the block comes or goes. Every built tile is drawn by the view or by itself,
+  // never both: same meshes, same materials (all opaque), fewer draws.
+  const stale = new Map(); // partial block -> when its built tiles last changed
+  stats.views = 0;
+  function unview(b) {
+    if (!b.view) return;
+    out.remove(b.view);
+    for (const m of b.view.children) if (!b.viewKeep.has(m.geometry)) m.geometry.dispose();
+    b.view = null; b.viewKeep = null; stats.views--;
+    for (const t of b.tiles) if (t.built && !t.built.parent) out.add(t.built);
+  }
+  function viewBlock(b) {
+    const ts = b.tiles.filter((t) => t.built?.children.length);
+    if (ts.length < 2) return;
+    const by = new Map();
+    for (const t of ts) for (const m of t.built.children) { let e = by.get(m.name); if (!e) { e = { mat: m.material, geos: [], cast: m.castShadow }; by.set(m.name, e); } e.geos.push(m.geometry); }
+    const made = [];
+    for (const [name, e] of by) made.push([name, e, e.geos.length > 1 ? mergeGeometries(e.geos) : e.geos[0]]);
+    if (made.some((x) => !x[2])) { for (const [, e, geo] of made) if (geo && e.geos.length > 1) geo.dispose(); return; } // attribute mismatch: keep the tiles
+    const g = new Group(); g.name = 'roads_view';
+    for (const [name, e, geo] of made) {
+      if (e.geos.length > 1) geo.computeBoundingSphere();
+      const m = new Mesh(geo, e.mat); m.name = name; m.receiveShadow = true; m.castShadow = e.cast; m.matrixAutoUpdate = false;
+      g.add(m);
+    }
+    for (const t of ts) out.remove(t.built);
+    g.updateMatrixWorld(true); out.add(g);
+    b.view = g; b.viewKeep = new Set(made.filter((x) => x[1].geos.length === 1).map((x) => x[2])); stats.views++;
   }
   let frame = 0;
   function update(camera, budget = 1) {
@@ -844,10 +882,24 @@ export function buildRoads(G, zone, { terrain, covers = () => false, roadCovers 
     for (const [, t] of want) {
       const tb = performance.now();
       t.built = buildTile(t);
-      const ms = performance.now() - tb; if (ms > 8) (stats.slow ||= []).push([t.k, Math.round(ms * 10) / 10, t.built.tris | 0]); // probe: tile builds over half a frame t.built.updateMatrixWorld(true); out.add(t.built); stats.built++; touched.add(t.block);
+      const ms = performance.now() - tb; if (ms > 8) (stats.slow ||= []).push([t.k, Math.round(ms * 10) / 10, t.built.tris | 0]); // probe: tile builds over half a frame
+      t.built.updateMatrixWorld(true); out.add(t.built); stats.built++; touched.add(t.block);
       if (--budget <= 0 || (budget < 1e6 && performance.now() - t0 > 6)) break;
     }
-    for (const b of touched) { if (!b.night) b.night = buildNight(b); if (!b.merged && b.tiles.every((t) => t.built)) b.merged = mergeBlock(b); }
+    for (const b of touched) {
+      if (!b.night) b.night = buildNight(b);
+      if (!b.merged && b.tiles.every((t) => t.built)) { unview(b); stale.delete(b); b.merged = mergeBlock(b); }
+      else if (PART && !b.merged) stale.set(b, performance.now());
+    }
+    if (PART && !want.length && stale.size) {
+      const now = performance.now();
+      for (const [b, ts] of stale) {
+        if (now - ts < PART_WAIT) continue;
+        stale.delete(b);
+        if (!b.merged) { unview(b); viewBlock(b); }
+        break;
+      }
+    }
   }
   const faces = buildSignFaces(signs); // lettering for every sign on the map: one mesh, one draw
   if (faces) { faces.updateMatrixWorld(true); out.add(faces); stats.signNames = faces.userData.names; }

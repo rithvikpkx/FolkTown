@@ -16,7 +16,7 @@
 //      ?arena=<id>|free, ?at=<id>, ?prewarm=0 (skip the texture/shader prewarm, hifi/prewarm.js), ?flat=1 (flat terrain),
 //      ?probes=0 (no reflection probes), ?tod= (sky preset, incl. night; N toggles day/night live).
 //      ?texhold=1|0 (hold texture downloads until the campus is built whatever the line / never; hifi/texture-hold.js).
-import { BufferGeometry, Group, Mesh, MeshBasicMaterial, Vector3 } from 'three';
+import { BufferGeometry, Group, Mesh, MeshBasicMaterial, Sphere, Vector3 } from 'three';
 import { Kn, Z0 } from '../../game/common.js';
 import { loadTerrain } from '../terrain.js';
 import { buildGround } from '../ground.js';
@@ -40,6 +40,8 @@ import { lampLitTree, lampStats } from './night.js';
 import { nightGlassTree, ngStats } from '../hotspots/lib/glass.js';
 import { installProbes, assignProbes } from './probes.js';
 import { holdTexturesWhileSlow } from './texture-hold.js';
+import { installLazyShadow, MAX_AGE } from './shadow-lazy.js';
+import { NEVER } from './freeze.js';
 
 const BASE = import.meta.env.BASE_URL + 'campus/';
 const param = (k) => new URLSearchParams(location.search).get(k);
@@ -83,18 +85,32 @@ const TOUR = [
 ];
 
 // Sun shadow frustum follows the player (as campus/index.js makeSunFollow) but also in y, so slopes keep their shadows.
-function sunFollow(G, up = 21) {
+// frame-rate (C1, all off by default): texelFix (?frshtexel=1) snaps the box's up axis by its own texel, not the right
+// axis' (the box is taller than wide: a step was not a whole number of up texels, so shadow edges crawled as the player
+// walked); hyst (?frshhyst=<m>) leaves the box where it is until the player is hyst m or more from where it last moved, on
+// x or z (or the sun turned, or the map was resized), so a lazy map (?frshlazy=1, shadow-lazy.js) is not drawn again for
+// every 4 cm step; the box edge then lags the player by up to hyst m. off (?frshoff=<dx>,<dz>, for shots only) moves the
+// box by that much, to show the lag.
+function sunFollow(G, up = 21, { texelFix = false, hyst = 0, off = null } = {}) {
   const sun = G.render && G.render.sun;
   if (!sun) return () => {};
   const d = new Vector3(), right = new Vector3(), upv = new Vector3(), c = new Vector3(), Y = new Vector3(0, 1, 0);
+  const at = new Vector3(NaN, 0, NaN), dir = new Vector3();
+  let size = 0;
   return () => {
     const cam = sun.shadow.camera, p = G.player && G.player.pos;
     if (!p) return;
+    if (hyst > 0) {
+      if (dir.equals(Z0.dir) && size === sun.shadow.mapSize.x && Math.abs(p.x - at.x) < hyst && Math.abs(p.z - at.z) < hyst) return;
+      at.copy(p); dir.copy(Z0.dir); size = sun.shadow.mapSize.x;
+    }
     d.copy(Z0.dir).normalize(); // re-read: env/sky.js may change the sun after the level is built
     right.crossVectors(d.clone().negate(), Y).normalize(); upv.crossVectors(right, d.clone().negate()).normalize();
     const texel = (cam.right - cam.left) / (sun.shadow.mapSize.x || 2048);
-    c.set(p.x, (G.terrain ? G.terrain.heightAt(p.x, p.z) : 0) + up, p.z);
-    const sr = Math.round(c.dot(right) / texel) * texel - c.dot(right), su = Math.round(c.dot(upv) / texel) * texel - c.dot(upv);
+    const texelU = texelFix ? (cam.top - cam.bottom) / (sun.shadow.mapSize.y || 2048) : texel;
+    const px = off ? p.x + off[0] : p.x, pz = off ? p.z + off[1] : p.z;
+    c.set(px, (G.terrain ? G.terrain.heightAt(px, pz) : 0) + up, pz);
+    const sr = Math.round(c.dot(right) / texel) * texel - c.dot(right), su = Math.round(c.dot(upv) / texelU) * texelU - c.dot(upv);
     c.addScaledVector(right, sr).addScaledVector(upv, su);
     sun.target.position.copy(c); sun.position.copy(c).addScaledVector(d, 200);
     sun.target.updateMatrixWorld(true); sun.updateMatrixWorld(true);
@@ -155,17 +171,31 @@ async function buildCampusLevel(G, zone, { walk = false } = {}, texHold = null) 
   // mode stay clear; everything fogs fully before the far plane and the sky below the horizon is drawn as that fog, in the sky
   // dome's own horizon colour, so the world fades into the sky instead of ending in a line. ?haze=<k> overrides the ground value.
   const tune = G.render && G.render.tune;
-  // the camera as last rendered (shot / fly overrides move it after level.update): an empty mesh records it
+  // the camera as last rendered (shot / fly overrides move it after level.update)
   const camSeen = { position: G.camera ? G.camera.position.clone() : new Vector3(), pv: null, frame: 0 };
   {
-    const eye = new Mesh(new BufferGeometry(), new MeshBasicMaterial()); eye.frustumCulled = false; eye.name = 'hifi_cam_probe';
-    eye.geometry.setDrawRange(0, 0);
-    eye.onBeforeRender = (r, sc, cam) => {
-      if (cam !== G.camera) return;
+    const rec = (cam) => {
       camSeen.position.copy(cam.position); camSeen.frame++;
       (camSeen.pv = camSeen.pv || cam.projectionMatrix.clone()).multiplyMatrices(cam.projectionMatrix, cam.matrixWorldInverse); // hotspot culling
     };
-    root.add(eye);
+    // frame-rate: recorded from the scene's onBeforeRender in exactly the renders that drew the old probe, an empty mesh in
+    // root (the world camera, a camera on layer 0, root and its parents shown up to the scene being drawn), which cost a
+    // program switch and an empty draw in each of them. Nothing moves the camera between the two points. ?frprobe=0: the mesh
+    if (param('frprobe') !== '0' && G.scene) {
+      const prev = G.scene.onBeforeRender;
+      G.scene.onBeforeRender = function (r, sc, cam, t) {
+        if (prev) prev.call(this, r, sc, cam, t);
+        if (cam !== G.camera || (cam.layers.mask & 1) === 0) return;
+        let o = root;
+        while (o.parent) { if (!o.visible) return; o = o.parent; }
+        if (o.visible && o === sc) rec(cam);
+      };
+    } else {
+      const eye = new Mesh(new BufferGeometry(), new MeshBasicMaterial()); eye.frustumCulled = false; eye.name = 'hifi_cam_probe';
+      eye.geometry.setDrawRange(0, 0);
+      eye.onBeforeRender = (r, sc, cam) => { if (cam === G.camera) rec(cam); };
+      root.add(eye);
+    }
   }
   let atmo = () => {};
   if (zone.ring && tune && 'volFarHaze' in tune) {
@@ -363,7 +393,36 @@ async function buildCampusLevel(G, zone, { walk = false } = {}, texHold = null) 
     window.__todKey = (e) => { if (e.code !== 'KeyN' || e.repeat || e.ctrlKey || e.metaKey || e.altKey || typing(e)) return; window.__tod(); };
     addEventListener('keydown', window.__todKey);
   }
-  const follow = sunFollow(G, 21);
+  const shOff = (param('frshoff') || '').split(',').map(Number);
+  const follow = sunFollow(G, 21, {
+    texelFix: param('frshtexel') === '1',
+    hyst: +param('frshhyst') || 0,
+    off: shOff.length === 2 && shOff.every(Number.isFinite) ? shOff : null,
+  });
+  // frame-rate (C1, ?frshlazy=1, off by default): the sun's shadow map is kept, on a frame render.js would draw it again,
+  // when nothing it draws can have changed since it was last drawn (shadow-lazy.js, on the scene's onBeforeRender). Under
+  // the level root that is said by hot.shadowEpoch (hotspots.js: a module, interior or floor shown or hidden, a far pack
+  // reverted), the modules that move on their own (freeze.js NEVER, with the culling's bounding sphere) and
+  // ?frshage=<frames>; ?frshcheck=1 also proves each kept map (stats.stale, for tools/perf). Never in the collision bake
+  // or in shot mode (render.js draws the map every frame there)
+  let shadowLazy = null;
+  if (param('frshlazy') === '1' && param('bake') !== '1' && !G.params?.shot && G.render?.sun && G.camera && G.scene) {
+    let movers = [], moversN = -1;
+    const moversNow = () => {
+      if (hot.list.length !== moversN) {
+        moversN = hot.list.length;
+        movers = hot.list.filter((l) => NEVER.has(l.name)).map((l) => {
+          const hb = l.base || 0, ht = Math.max(1, l.top - hb);
+          return { group: l.group, sphere: new Sphere(new Vector3(l.centre.x, hb + ht / 2, l.centre.z), Math.hypot(l.radius, ht / 2)) };
+        });
+      }
+      return movers;
+    };
+    shadowLazy = installLazyShadow({
+      scene: G.scene, root, sun: G.render.sun, camera: G.camera, epoch: () => hot.shadowEpoch || 0, movers: moversNow,
+      maxAge: +param('frshage') || MAX_AGE, verify: param('frshcheck') === '1',
+    });
+  }
   // enterable interiors: the box containing the camera (else the nearest) goes first for render.js / rain masks.
   // Many interiors (20+ modules, each with several boxes): the 4 nearest are picked without sorting or allocating, and
   // the list is refreshed when a deferred module brings its own boxes
@@ -414,7 +473,7 @@ async function buildCampusLevel(G, zone, { walk = false } = {}, texHold = null) 
   const probeOnce = typeof location !== 'undefined' && /[?&]probe=once\b/.test(location.search); // A/B: the load-time capture only
   if (probeOnce) probeT = Infinity;
   const level = {
-    root, campus: data, terrain, hifi: { hot, nav, arena, viewpoints: vp, street, roads, far: farL, massing: massRoot, ms, warm, probes, terrain, collisionFixes: cfix, night: { lamps: lampStats, glass: ngStats } },
+    root, campus: data, terrain, hifi: { hot, nav, arena, viewpoints: vp, street, roads, far: farL, massing: massRoot, ms, warm, probes, terrain, collisionFixes: cfix, night: { lamps: lampStats, glass: ngStats }, shadowLazy },
     playerStart: { pos: new Vector3(start.x, terrain.heightAt(start.x, start.z), start.z), yaw: start.yaw },
     spawns: zone.spawns, objectives: [], extraction: null, enemySpawns, zones: [], interiorBoxes: interiors.slice(0, 4), hazeBoxes: [],
     cinematicPath: TOUR, coverPoints: [], skylights: [], shedLights: [], placed: [], explosives: [],

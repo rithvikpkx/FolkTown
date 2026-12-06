@@ -15,6 +15,11 @@ export const POOL = 8;
 export const RANGE = 55;
 /** Fraction of the cut-off distance over which a light fades in, so that lights never pop on or change places visibly. */
 const FADE = 0.2;
+// frame-rate: the pool brings each parent chain up to date once for a run of sibling lights (a module's lights share a
+// parent) instead of once per light, as getWorldPosition does: the same three.js calls on the same inputs, so the same
+// positions. ?frlights=0 goes back to getWorldPosition per light.
+const FRT =
+  typeof location === 'undefined' || new URLSearchParams(location.search).get('frlights') !== '0';
 
 // three shades every point light for every fragment, also where the light does not reach. Skip those: with the pool
 // always on, most of the screen is out of range of all of them. (getPointLightInfo already sets `visible`.)
@@ -66,9 +71,19 @@ export function createLightPool(scene, { pool = POOL, range = RANGE } = {}) {
     update(cam, lists) {
       cands.length = 0;
       let used = 0;
+      let lastPar = null;
       for (const list of lists) {
         for (const lt of list) {
-          const d = lt.getWorldPosition(p).distanceTo(cam);
+          let d;
+          if (FRT) {
+            const par = lt.parent;
+            if (par && par !== lastPar) {
+              par.updateWorldMatrix(true, false);
+              lastPar = par;
+            }
+            lt.updateWorldMatrix(false, false);
+            d = p.setFromMatrixPosition(lt.matrixWorld).distanceTo(cam);
+          } else d = lt.getWorldPosition(p).distanceTo(cam);
           if (d >= range) continue;
           let c = slots[used];
           if (!c) {

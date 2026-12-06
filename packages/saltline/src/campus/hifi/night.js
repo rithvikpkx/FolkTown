@@ -17,6 +17,9 @@ const q = typeof location === 'undefined' ? null : new URLSearchParams(location.
 const LQ = q ? q.get('lamps') : null;
 const TODQ = q ? q.get('tod') : null;
 const LL_OFF = q ? q.get('lamplight') === '0' : false; // ?lamplight=0: no lamp light on surfaces (A/B, perf)
+// frame-rate: three still draws a halo whose draw range is 0 (a program switch and an empty draw per halo in view), so while
+// the lamps are off the shared halo material is hidden instead; ?frhalo=0 keeps it shown with the empty ranges
+const FR_HALO = q ? q.get('frhalo') !== '0' : true;
 export const LAMPS_FORCED = LQ === '1' ? true : LQ === '0' ? false : null;
 /** lamps on for a time-of-day preset name */
 export const lampsFor = (tod) => (LAMPS_FORCED !== null ? LAMPS_FORCED : tod === 'sunset' || tod === 'night');
@@ -67,6 +70,7 @@ export function haloMaterial() {
   haloMat = new PointsMaterial({ map, vertexColors: true, size: 2.2, sizeAttenuation: true, transparent: true, blending: AdditiveBlending, depthWrite: false });
   haloMat.name = 'campus_lamp_halo';
   haloMat.userData.campusProbe = false;
+  haloMat.visible = !FR_HALO || state.lamps;
   applyHalo();
   return haloMat;
 }
@@ -95,6 +99,7 @@ export function setLamps(on, night = state.night) {
   applyHalo(); applyLight();
   for (const m of lampMats) applyLamp(m);
   for (const g of halos) g.setDrawRange(0, state.lamps ? Infinity : 0);
+  if (haloMat) haloMat.visible = !FR_HALO || state.lamps;
 }
 
 // ---------- lamp light on surfaces ----------
@@ -243,7 +248,8 @@ export function lampLit(m, { tree = false, flat = /^campus_ground/.test(m?.name 
   return m;
 }
 // trees: env/trees.js materials carry userData.uTime (leaves, cards, cones, bark); impostors and shade decals by mesh name
-const isTree = (o, m) => m.userData.uTime !== undefined || /tree|leaf|leaves|canop|foliage|shrub|hedge/i.test(o.name || '') || /tree|leaf|leaves|canop|foliage/i.test(m.name || '');
+// (exported for far-pack.js, which merges far meshes only where this gives the merged mesh the same answer)
+export const isTree = (o, m) => m.userData.uTime !== undefined || /tree|leaf|leaves|canop|foliage|shrub|hedge/i.test(o.name || '') || /tree|leaf|leaves|canop|foliage/i.test(m.name || '');
 /** lampLit every lit mesh material under root not patched yet (hotspots, trees: no per-module edits); call before prewarm */
 export function lampLitTree(root) {
   nightGlassTree(root); // plain hotspot glass: night windows (glass.js), patched first so lampLit chains on top

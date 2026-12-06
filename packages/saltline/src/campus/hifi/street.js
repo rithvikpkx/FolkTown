@@ -14,7 +14,13 @@ const WALKS = new Set(['footway', 'pedestrian', 'path', 'cycleway']);
 const HALF = { service: 2.4, residential: 3.6, unclassified: 3.2, tertiary: 4, secondary: 4.5, primary: 5, primary_link: 3, secondary_link: 3, tertiary_link: 3 };
 const CENTRE = new Set(['residential', 'unclassified', 'tertiary', 'secondary', 'primary']);
 const G16 = 16;
-const WATER_TOL = 0.05, WATER_TILE = 512; // big draped water: max height error of a triangle (m), culling tile size (m; was 256)
+// frame-rate (same pixels, fewer draws): water and the merged street furniture are drawn in bigger tiles, so a view holds
+// fewer of them. Both are opaque, one material each, so the tile size only changes how many draws cover the same triangles.
+// ?watertile=512 / ?furntile=512 and ?bake=1 keep the old tiles
+const QS = typeof location === 'undefined' ? null : new URLSearchParams(location.search);
+const BAKE = QS ? QS.get('bake') === '1' : false;
+const WATER_TOL = 0.05; // big draped water: max height error of a triangle (m)
+const WATER_TILE = BAKE || QS?.get('watertile') === '512' ? 512 : 2048; // water culling tile size (m; was 256, then 512)
 const POND_TOL = 0.35; // a pond whose terrain spans more than this (m) is draped instead of drawn level
 
 // terrain height range under a ring: its corners plus a grid of interior points (about 60 samples)
@@ -33,7 +39,8 @@ function pondSpread(TR, ring) {
   }
   return hi - lo;
 }
-const FURN_TILE = 512; // street furniture instancing cell (m)
+const FURN_TILE = 512; // street furniture instancing cell (m): lamp halos and lamp lights
+const FURN_MESH = BAKE || QS?.get('furntile') === '512' ? FURN_TILE : 1024; // the merged furniture meshes' cell (m)
 const T = (g, x, y, z) => g.translate(x, y, z);
 
 // prototypes not in env/furniture.js
@@ -91,7 +98,7 @@ export function buildStreet(G, zone, covers = () => false, opts = {}) {
       for (let i = -2; i <= 2; i++) on('rack', s.x + ax * i * 0.9, s.z + az * i * 0.9, yaw);
     } else on(KIND[s.k][0], s.x, s.z, yaw);
   }
-  // context perf: furniture is merged per FURN_TILE cell into static meshes: one with a packed material for the shadow
+  // context perf: furniture is merged per FURN_MESH cell into static meshes: one with a packed material for the shadow
   // casters, one for the hydrants (no shadow) and one for the lamp globes (night.js lampMaterial), so a cell costs 1-3 draws
   // instead of one InstancedMesh per prototype, material and cell (~130 draws on the river walk). The cells still let the
   // camera and the shadow cascades cull what is out of view.
@@ -101,14 +108,18 @@ export function buildStreet(G, zone, covers = () => false, opts = {}) {
   for (const [name, all] of Object.entries(place)) {
     const proto = PROTO[name] || EXTRA[name];
     if (!proto) continue;
-    const cells = new Map();
-    for (const it of all) { const k = Math.floor(it.x / FURN_TILE) * 4096 + Math.floor(it.z / FURN_TILE); let c = cells.get(k); if (!c) cells.set(k, (c = [])); c.push(it); }
+    const cells = new Map(), mcells = FURN_MESH === FURN_TILE ? cells : new Map();
+    for (const it of all) {
+      const k = Math.floor(it.x / FURN_TILE) * 4096 + Math.floor(it.z / FURN_TILE); let c = cells.get(k); if (!c) cells.set(k, (c = [])); c.push(it);
+      if (mcells === cells) continue;
+      const j = Math.floor(it.x / FURN_MESH) * 4096 + Math.floor(it.z / FURN_MESH); let d = mcells.get(j); if (!d) { d = []; mcells.set(j, d); } d.push(it);
+    }
     for (const [mk, geos] of Object.entries(proto)) {
       const ix = geos.every((q) => q.index), globe = name === 'lamp' && mk === 'glass';
       const g = mergeGeometries(geos.map((q) => { const c = ix || !q.index ? q.clone() : q.toNonIndexed(); for (const a of Object.keys(c.attributes)) if (!['position', 'normal'].includes(a)) c.deleteAttribute(a); return c; }));
       if (!g) continue;
       const pg = packGeometry(g, globe ? null : matOf(mk), mk === 'flag');
-      for (const [ck, list] of cells) {
+      for (const [ck, list] of mcells) {
         const b = bin(ck, globe ? 'globe' : name === 'hydrant' ? 'noshadow' : 'cast');
         for (const it of list) b.push(pg.clone().applyMatrix4(M.compose(P.set(it.x, hy(it.x, it.z), it.z), Q.setFromAxisAngle(up, it.yaw), S1)));
         tris += (pg.index.count / 3) * list.length;

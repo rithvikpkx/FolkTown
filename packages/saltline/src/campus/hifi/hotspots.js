@@ -113,13 +113,14 @@
 //  walks under a solid based 1.9 m or more above the feet (lintels, upper slabs) and over one topped within 0.45 m (steps,
 //  slabs), whose top makeWalkFloor then uses as the floor; the shooter's capsule physics already worked this way.
 import { Box3, BufferAttribute, BufferGeometry, DynamicDrawUsage, ExtrudeGeometry, Frustum, Group, Matrix4, Mesh, MeshStandardMaterial, Shape, Sphere, Vector2, Vector3 } from 'three';
-import { createLightPool, describeOnly } from './lights.js';
-import { compileForWorld, compileShadowDepth, shadowCams } from './prewarm.js';
+import { createLightPool, describeOnly, RANGE } from './lights.js';
+import { compileForWorld, compileShadowDepth, prewarmRescan, shadowCams } from './prewarm.js';
 import { fixModule } from './collision-fixes.js';
 import { dropAhead } from './ahead.js';
 import { lampLitTree } from './night.js';
 import { nightGlassTree } from '../hotspots/lib/glass.js';
 import { createPumpDriver, findPumps, packFarGroups } from './far-pack.js';
+import { createFreezer } from './freeze.js';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 
 const modules = import.meta.glob('../hotspots/*.js');
@@ -678,34 +679,83 @@ export function installHotspots(G, root, hot, { physics = true, hide = HIDE, onL
   const proxyMat = new MeshStandardMaterial({ color: 0xa08672, roughness: 0.9, metalness: 0 });
   // draw-call savings (far-pack.js): LOD pumps driven from the scene instead of drawn (?pumps=0 off), far groups packed into
   // vertex-colour meshes (?farpack=0 off, or farPack: false in a module's build result or lod), far proxies merged per
-  // 256 m block (?proxyblock=0 off). None of it in the collision bake.
+  // block (?proxyblock=0 off). Pumps and far packs are off in the collision bake; proxy blocks are not (256 m blocks there).
   const bake = param('bake') === '1';
   const driver = G.scene && !bake && param('pumps') !== '0' ? createPumpDriver(G.scene) : null;
   const farOn = !!G.renderer && !bake && param('farpack') !== '0';
-  const fp = hot.farPack = { modules: 0, meshesIn: 0, meshesOut: 0, pumps: 0, reverted: [], blocks: 0 };
+  // frame-rate (?frpump=0 off): a hidden module's pumps are passed over without walking up from each, and far-pack checks
+  // compare in place instead of making arrays (far-pack.js); same pumps called, same checks
+  const frPump = !bake && param('frpump') !== '0';
+  // frame-rate (?frlights=0 off): the tick skips the light pool's distance test for a module whose described lights are all
+  // beyond its range (lightR below); same pool, same lights, same order
+  const frLights = !bake && param('frlights') !== '0', _lw = new Vector3();
+  // frame-rate (?frfreeze=1, off by default for now): modules that do not move skip the renderer's per-frame matrix update;
+  // freeze.js says when a module counts as not moving and how that is checked. Never in the collision bake.
+  const freezer = createFreezer(G);
+  if (freezer) hot.freeze = freezer;
+  // frame-rate (C1): bumped when a module, an interior or an interior floor is shown or hidden, or a far pack reverted; a
+  // lazy sun shadow map (?frshlazy=1, shadow-lazy.js via hifi/index.js) is drawn again when it changes
+  hot.shadowEpoch = 0;
+  // frame-rate (?texpack=0 off): far meshes of one module that share a material are merged across its far groups, the
+  // index rewritten from the driver's after() when the far groups shown change (far-pack.js 3.); needs the driver
+  const texAfter = driver && param('texpack') !== '0' ? driver.after : null;
+  // modules / meshesIn / meshesOut: the vertex-colour packs (2.); tex*: the same-material merges (3.), texBytes their
+  // memory (vertex copies and both index arrays), texWrites the index rewrites so far
+  const fp = hot.farPack = { modules: 0, meshesIn: 0, meshesOut: 0, pumps: 0, reverted: [], blocks: 0, texModules: 0, texUnions: 0, texIn: 0, texBytes: 0 };
+  Object.defineProperty(fp, 'texWrites', { enumerable: true, get: () => { let n = 0; for (const l of hot.list) if (l.farPacked?.tex) n += l.farPacked.tex.writes; return n; } });
   const packOne = (l) => {
     const pumps = findPumps(l.group);
     if (!pumps.length) return;
     if (farOn && l.farPack !== false && !(l.lod && l.lod.farPack === false)) {
       try {
-        const r = packFarGroups(l, pumps, G, { hide });
-        if (r) { l.farPacked = r; fp.modules++; fp.meshesIn += r.meshesIn; fp.meshesOut += r.meshesOut; }
+        const r = packFarGroups(l, pumps, G, { hide, flat: frPump, after: texAfter });
+        if (r) {
+          l.farPacked = r;
+          if (r.packs.length) { fp.modules++; fp.meshesIn += r.meshesIn; fp.meshesOut += r.meshesOut; }
+          if (r.tex) { fp.texModules++; fp.texUnions += r.tex.unions; fp.texIn += r.tex.meshesIn; fp.texBytes += r.tex.bytes; }
+        }
       } catch (e) { console.warn('[hotspots] far pack', l.name, e); }
     }
-    if (driver) { driver.add(pumps); fp.pumps = driver.count; }
+    if (driver) { driver.add(pumps, frPump ? l.group : null); fp.pumps = driver.count; }
   };
-  // far proxies of all modules whose centre is in one 256 m block share one mesh; the tick writes the index buffer with the
-  // ranges of the modules whose proxy is shown (only when that set changes), so per-module hiding works as before
-  const BLOCK = 256, blocks = new Map(), useBlocks = param('proxyblock') !== '0';
+  // far proxies of all modules whose centre is in one block share one mesh, so per-module hiding works as before.
+  // 256 m blocks (?proxyblk=256, and always in the collision bake): the tick writes the index buffer with the ranges of the
+  // modules whose proxy is shown (only when that set changes); a module joining rebuilds its block at once.
+  // frame-rate: 2048 m blocks (?proxyblk=1024 etc. for another size). Each module keeps a fixed slot of its block's index
+  // buffer (its own vertices, in the order the modules joined); the tick rewrites only the slots of proxies shown or hidden
+  // since the last refresh (a hidden slot is degenerate, every index 0, so it draws nothing), and the draw range spans the
+  // shown slots: a refresh costs the vertices of the proxies that changed, not the block's. Same triangles drawn as with
+  // 256 m blocks. A block is built once after the install loop, and again on the tick after a late module joins it.
+  const pbk = Number(param('proxyblk'));
+  const BLOCK = bake ? 256 : pbk >= 64 ? pbk : 2048, big = BLOCK !== 256, blocks = new Map(), useBlocks = param('proxyblock') !== '0';
+  fp.blockSize = BLOCK; fp.rebuilds = 0;
   const rebuildBlock = (b) => {
     let n = 0; for (const l of b.mods) n += l.proxyGeo.attributes.position.count;
     const P = new Float32Array(n * 3), N = new Float32Array(n * 3); let o = 0;
-    for (const l of b.mods) { const a = l.proxyGeo.attributes, c = a.position.count; P.set(a.position.array.subarray(0, c * 3), o * 3); N.set(a.normal.array.subarray(0, c * 3), o * 3); l.proxyRange = [o, c]; o += c; }
+    for (const l of b.mods) { const a = l.proxyGeo.attributes, c = a.position.count; P.set(a.position.array.subarray(0, c * 3), o * 3); N.set(a.normal.array.subarray(0, c * 3), o * 3); l.proxyRange = [o, c]; l.proxy.shown = false; o += c; }
     const g = new BufferGeometry(); g.setAttribute('position', new BufferAttribute(P, 3)); g.setAttribute('normal', new BufferAttribute(N, 3));
     const idx = new BufferAttribute(n > 65535 ? new Uint32Array(n) : new Uint16Array(n), 1); idx.setUsage(DynamicDrawUsage); g.setIndex(idx); g.setDrawRange(0, 0); g.computeBoundingSphere();
+    // (slots: lo..hi is the span written since the index buffer was last uploaded; a block that is not drawn uploads nothing)
+    if (big) { b.lo = Infinity; b.hi = 0; idx.onUpload(() => { b.lo = Infinity; b.hi = 0; }); }
     const m = new Mesh(g, proxyMat); m.name = 'hotspot_proxy_block_' + b.k; m.castShadow = false; m.visible = false;
     if (b.mesh) { root.remove(b.mesh); b.mesh.geometry.dispose(); }
-    b.mesh = m; root.add(m); b.dirty = true; fp.blocks = blocks.size;
+    b.mesh = m; root.add(m); b.dirty = true; b.stale = false; fp.blocks = blocks.size; fp.rebuilds++;
+  };
+  const refreshSlots = (b) => {
+    const idx = b.mesh.geometry.index, a = idx.array; let lo = Infinity, hi = 0;
+    for (const l of b.mods) {
+      const p = l.proxy, s = l.proxyRange[0], e = s + l.proxyRange[1];
+      if (p.visible !== p.shown) {
+        p.shown = p.visible;
+        if (p.visible) for (let i = s; i < e; i++) a[i] = i;
+        else a.fill(0, s, e);
+        if (s < b.lo) b.lo = s;
+        if (e > b.hi) b.hi = e;
+      }
+      if (p.visible) { if (s < lo) lo = s; if (e > hi) hi = e; }
+    }
+    if (b.hi > b.lo) { idx.clearUpdateRanges(); idx.addUpdateRange(b.lo, b.hi - b.lo); idx.needsUpdate = true; }
+    b.mesh.geometry.setDrawRange(hi > lo ? lo : 0, hi > lo ? hi - lo : 0); b.mesh.visible = hi > lo; b.dirty = false;
   };
   const refreshBlock = (b) => {
     const idx = b.mesh.geometry.index, a = idx.array; let n = 0;
@@ -718,13 +768,23 @@ export function installHotspots(G, root, hot, { physics = true, hide = HIDE, onL
     const k = Math.floor(l.centre.x / BLOCK) + '_' + Math.floor(l.centre.z / BLOCK);
     let b = blocks.get(k); if (!b) { b = { k, mods: [], mesh: null, dirty: true }; blocks.set(k, b); }
     l.proxyGeo = g; l.proxy = { name: 'hotspot_proxy_' + l.name, visible: false, block: b }; b.mods.push(l);
-    rebuildBlock(b);
+    if (big) b.stale = true;
+    else rebuildBlock(b);
   };
   const installOne = (l) => {
     root.add(l.group);
     const hd0 = l.lod && l.lod.hide;
     l.hide = hd0 > 0 ? hd0 : hide;
     packOne(l);
+    if (freezer) freezer.add(l);
+    // lightR: the farthest of the module's described lights from its centre, horizontally. A module without update() never
+    // moves its lights after this (postProcess placed and lifted them), so when the camera is more than lightR + RANGE from
+    // the centre, horizontally, every one of them is beyond RANGE and the pool would pass over it (triangle inequality)
+    if (frLights && !l.update && l.lights?.length) {
+      let r = 0;
+      for (const lt of l.lights) { lt.getWorldPosition(_lw); r = Math.max(r, Math.hypot(_lw.x - l.centre.x, _lw.z - l.centre.z)); }
+      l.lightR = r; // (NaN for a light at NaN: never skipped)
+    }
     if (physics && G.physics) {
       const P = l.phys || l; // with the collision audit's corrections
       for (const s of P.solids) {
@@ -741,6 +801,7 @@ export function installHotspots(G, root, hot, { physics = true, hide = HIDE, onL
     } catch (e) { console.warn('[hotspots] proxy failed for', l.name, e); }
   };
   for (const l of hot.list) { l.lod = l.lod || null; installOne(l); }
+  for (const b of blocks.values()) if (b.stale) rebuildBlock(b);
 
   // lazy interiors (see the header): meshes built on first approach, one at a time; visibility owned here
   const intOff = bake || param('interiors') === '0', eye0 = startEye();
@@ -757,7 +818,7 @@ export function installHotspots(G, root, hot, { physics = true, hide = HIDE, onL
   const buildInterior = async (l) => {
     const it = l.interior;
     if (!it || it.state !== 'pending') return it ? it.group : null;
-    if (!it.build) { it.state = 'built'; adoptInterior(l, it.group, []); intStatus(); return it.group; }
+    if (!it.build) { it.state = 'built'; adoptInterior(l, it.group, []); prewarmRescan(); intStatus(); return it.group; }
     it.state = 'building';
     const ts = performance.now();
     try {
@@ -781,6 +842,7 @@ export function installHotspots(G, root, hot, { physics = true, hide = HIDE, onL
         try { await uploadTextures(gl, group); } catch { /* not fatal */ } // (spread over frames, while hidden)
       }
       adoptInterior(l, group, r.floors);
+      prewarmRescan(); // (frame-rate: its textures may be older than the re-scan's last look; prewarm.js FR_SCAN)
       it.state = 'built';
       IN.built.push(l.name); IN.ms[l.name] = Math.round(performance.now() - ts);
       console.log('[hotspots] interior built', l.name, IN.ms[l.name] + ' ms');
@@ -827,8 +889,8 @@ export function installHotspots(G, root, hot, { physics = true, hide = HIDE, onL
       let show = inside || Math.hypot(dx, dz) < it.show;
       if (!show && fr) for (const e of it.entrances) if (Math.hypot(p.x - e.center.x, p.z - e.center.z) < it.see && fr.intersectsSphere(e)) { show = true; break; }
       if (!show && fr && it.auto && !it.auto.isEmpty() && Math.hypot(dx, dz) < it.see && fr.intersectsBox(it.auto)) show = true;
-      if (show !== it.shown) { it.shown = show; it.group.visible = show; changed = true; }
-      if (show && it.floors.length) for (const f of it.floors) { const v = !inside || f.always || (p.y >= f.y0 && p.y < f.y1); if (f.group.visible !== v) f.group.visible = v; }
+      if (show !== it.shown) { it.shown = show; it.group.visible = show; changed = true; hot.shadowEpoch++; }
+      if (show && it.floors.length) for (const f of it.floors) { const v = !inside || f.always || (p.y >= f.y0 && p.y < f.y1); if (f.group.visible !== v) { f.group.visible = v; hot.shadowEpoch++; } }
     }
     if (changed) intStatus();
   };
@@ -873,6 +935,7 @@ export function installHotspots(G, root, hot, { physics = true, hide = HIDE, onL
       st('textures');
       try { await uploadTextures(gl, l.group); } catch { /* not fatal */ }
       l.warming = false;
+      prewarmRescan(); // (frame-rate: as for interiors)
       st('done');
       hot.late.built.push(d.name);
       hot.late.ms[d.name] = Math.round(performance.now() - ts);
@@ -898,16 +961,20 @@ export function installHotspots(G, root, hot, { physics = true, hide = HIDE, onL
       else { cam.updateMatrixWorld(); pm.multiplyMatrices(cam.projectionMatrix, cam.matrixWorldInverse); fr.setFromProjectionMatrix(pm); p = cam.getWorldPosition(cv); }
       lit.length = 0;
       for (const l of hot.list) {
-        const d = Math.hypot(p.x - l.centre.x, p.z - l.centre.z) - l.radius;
+        const h = Math.hypot(p.x - l.centre.x, p.z - l.centre.z), d = h - l.radius;
         const hb = (l.base || 0), ht = Math.max(1, l.top - hb);
         sph.center.set(l.centre.x, hb + ht / 2, l.centre.z); sph.radius = Math.hypot(l.radius, ht / 2) + 60;
         const inView = fr.intersectsSphere(sph);
         const hd = l.hide || hide;
-        l.group.visible = !l.warming && inView && d < hd;
+        const vis = !l.warming && inView && d < hd;
+        if (l.group.visible !== vis) { l.group.visible = vis; hot.shadowEpoch++; }
         if (l.proxy) { const pv = inView && d >= hd; if (pv !== l.proxy.visible) { l.proxy.visible = pv; if (l.proxy.block) l.proxy.block.dirty = true; } }
-        if (l.group.visible && l.lights && l.lights.length) lit.push(l.lights);
+        if (l.group.visible && l.lights && l.lights.length && !(l.lightR !== undefined && h - l.lightR >= RANGE + 0.01)) lit.push(l.lights);
       }
-      for (const b of blocks.values()) if (b.dirty) refreshBlock(b);
+      for (const b of blocks.values()) {
+        if (b.stale) rebuildBlock(b);
+        if (b.dirty) { if (big) refreshSlots(b); else refreshBlock(b); }
+      }
       tickInteriors(p, fr);
       if (lightPool) lightPool.update(p, lit);
       if (pend.length && !busy && ++frame % 15 === 0 && (typeof window === 'undefined' || window.__ready)) {
@@ -924,10 +991,12 @@ export function installHotspots(G, root, hot, { physics = true, hide = HIDE, onL
       l.fpN = (l.fpN || 0) + 1;
       if (l.fpN > 3 && l.fpN % 30) continue;
       if (l.farPacked.check()) {
+        hot.shadowEpoch++;
         fp.reverted.push(l.name); console.info('[hotspots] far pack reverted for', l.name, '(a packed mesh changed at run time)');
         if (param('lamplight') !== '0') try { lampLitTree(l.group); } catch { /* not fatal */ }
       }
     }
+    if (freezer) freezer.tick(); // (after every update() above: the watchdog sees this frame's transforms)
   });
 }
 

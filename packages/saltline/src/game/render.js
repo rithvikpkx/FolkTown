@@ -1505,7 +1505,8 @@ ${ge}`,
       k = 0,
       C = 0;
     function A() {
-      (a.updateMatrixWorld(!0),
+      // frame-rate: only a itself here (Vf); its children (the weapon rig) are updated by the main pass's scene update, as before
+      (Vf ? a.updateWorldMatrix(!0, !1) : a.updateMatrixWorld(!0),
         (l.matrixAutoUpdate = !1),
         (l.matrixWorldAutoUpdate = !1),
         l.matrixWorld.copy(a.matrixWorld),
@@ -1519,7 +1520,7 @@ ${ge}`,
         (i.shadowMap.needsUpdate = !0),
         i.render(r, a),
         i.clearDepth(),
-        i.render(r, l));
+        Vr());
     }
     let H = new Il(new Qe(0.78, 0.86, 1), 0.9);
     ((H.name = "viewmodel-key"),
@@ -1528,6 +1529,93 @@ ${ge}`,
       H.position.set(-0.55, 0.75, 0.6),
       H.target.position.set(0.1, -0.1, -0.4),
       a.add(H, H.target));
+    // frame-rate (view pass, same pixels): the view camera l sees only layer Ro, i.e. the weapon rig, arms and flash, all under
+    // the main camera a (hands.js), lit by the lights enabled on Ro (sun, light pool, viewmodel-key; none under the level root).
+    // Its render(r, l) used to cost far more than its few draws:
+    //  - three keeps one render state per scene, and the view pass sees a different light set from the main pass (2 directional
+    //    + 6 point against 1 + 14), so every render call bumped the shared lights version and every lit material re-ran getProgram
+    //    (parameters, cache key, uniform rewire) in the next pass, main pass included;
+    //  - it updated the whole scene graph a second time, and walked every visible campus object to find nothing on Ro.
+    // Now (?frview=0 restores the old pass):
+    //  1. it renders Vsc, a scene of its own whose children array is r's, so it keeps its own render state and lights version.
+    //     It mirrors r's background, environment, fog and override material, forwards r's onBeforeRender/onAfterRender with r as
+    //     the scene (the far-pack pump driver), and skips the second matrix update: nothing moves between the two passes, and
+    //     tools/perf/movers.mjs --verify checks that no matrix is left stale at the end of the frame;
+    //  2. it leaves out the level root while a finished scan found nothing on Ro under it (lights and LODs included);
+    //  3. it is skipped while nothing can draw on Ro (walk mode, holstered, dead): such a pass only re-resolved the MSAA target
+    //     the main pass had just resolved. That needs a finished scan with no renderable, LOD or pump on Ro outside a, and
+    //     nothing visible on Ro under a.
+    // The scan (Vstep) walks the whole scene except a, 1500 objects a frame.
+    let Vm = 1 << Ro,
+      Vf = e.frview !== "0",
+      Vs = { st: [], lv: [], ran: !1, root: null, r: !1, l: !1, okR: !1, okL: !1, lroot: null },
+      Vsc = new mr(),
+      Vk = [],
+      V0 = [],
+      Vd = (G) => {
+        let te = G.children;
+        for (let oe = 0; oe < te.length; oe++) {
+          let ee = te[oe];
+          if (
+            ee.visible &&
+            (((ee.isMesh || ee.isLine || ee.isPoints || ee.isSprite || ee.isLOD) && (ee.layers.mask & Vm) !== 0) ||
+              (ee.children.length > 0 && Vd(ee)))
+          )
+            return !0;
+        }
+        return !1;
+      };
+    ((Vsc.name = "view-pass"),
+      (Vsc.matrixWorldAutoUpdate = !1),
+      (Vsc.onBeforeRender = (G, te, oe, ee) => r.onBeforeRender(G, r, oe, ee)),
+      (Vsc.onAfterRender = (G, te, oe) => r.onAfterRender(G, r, oe)));
+    function Vstep(G) {
+      if (!Vf) return;
+      try {
+        if (!Vs.st.length) {
+          Vs.ran && ((Vs.okR = !Vs.r), (Vs.okL = !!Vs.root && !Vs.l), (Vs.lroot = Vs.root));
+          ((Vs.ran = !0), (Vs.root = (n.level && n.level.root) || null), (Vs.r = Vs.l = !1), Vs.st.push(r), Vs.lv.push(!1));
+        }
+        for (; G-- > 0 && Vs.st.length; ) {
+          let te = Vs.st.pop(),
+            oe = Vs.lv.pop();
+          if (te === a) continue;
+          let ee = te.layers.mask & Vm;
+          (ee && (te.isMesh || te.isLine || te.isPoints || te.isSprite || te.isLOD) && (Vs.r = !0),
+            ((te.userData && te.userData.__pumpMask) & Vm) !== 0 && (Vs.r = !0),
+            ee && oe && (Vs.l = !0));
+          let le = oe || te === Vs.root,
+            xe = te.children;
+          for (let j = 0; j < xe.length; j++) (Vs.st.push(xe[j]), Vs.lv.push(le));
+        }
+      } catch (te) {
+        ((Vf = !1), L("view", "[render] view-pass scan failed, using the old view pass: " + ((te && te.stack) || te)));
+      }
+    }
+    function Vr() {
+      if (!Vf) return void i.render(r, l);
+      if (Vs.okR && !Vd(a)) return;
+      let G = Vs.okL && n.level && Vs.lroot === n.level.root ? Vs.lroot : null;
+      if (G) {
+        Vk.length = 0;
+        for (let te = 0; te < r.children.length; te++) r.children[te] !== G && Vk.push(r.children[te]);
+        Vsc.children = Vk;
+      } else Vsc.children = r.children;
+      ((Vsc.background = r.background),
+        (Vsc.backgroundBlurriness = r.backgroundBlurriness),
+        (Vsc.backgroundIntensity = r.backgroundIntensity),
+        (Vsc.backgroundRotation = r.backgroundRotation),
+        (Vsc.environment = r.environment),
+        (Vsc.environmentIntensity = r.environmentIntensity),
+        (Vsc.environmentRotation = r.environmentRotation),
+        (Vsc.fog = r.fog),
+        (Vsc.overrideMaterial = r.overrideMaterial));
+      try {
+        i.render(Vsc, l);
+      } finally {
+        ((Vsc.children = V0), (Vk.length = 0));
+      }
+    }
     let N = () => {
       let G = Q.interiorEnv && n.level && n.level.interiorBoxes && n.level.interiorBoxes[0];
       return !!(
@@ -1564,7 +1652,7 @@ ${ge}`,
         );
       (le && (r.environment = Q.interiorEnv), (r.environmentIntensity = te * (le ? i_ / n_ : 1) * (Q.viewFill || 1.1)));
       try {
-        i.render(r, l);
+        Vr();
       } finally {
         (s.depthRange(0, 1), (r.environmentIntensity = te), (r.environment = oe));
       }
@@ -1711,7 +1799,8 @@ ${ge}`,
             (w.t += G),
             (w.value = w.t < 0.9 ? w.power * Math.exp(-w.t * 5) * (0.55 + 0.45 * Math.sin(w.t * 47) * Math.sin(w.t * 13 + 1)) * 0.35 : 0),
             (u.material.uniforms.uFlash.value = Math.max(0, w.value)),
-            A());
+            A(),
+            Vstep(1500));
           for (let ee of z)
             try {
               ee(i, r, a);

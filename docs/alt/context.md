@@ -1106,8 +1106,9 @@ at x -1294.8 to -1294.2, z 1219.1 to 1219.9 (1.86 m); drums (r 0.29, 0.88 m) at 
 lanes and doors, and of collision-fixes #24 to #26.
 
 Gaps: there are no people, offices or classrooms. The lobby floor still goes dark at night
-away from the door. The module's exterior still shows glass block where the interior has steel
-sash. The old rolling stair keeps its plain yellow rails. The module's sash bars are front-faced only,
+away from the door. The module's exterior strips are steel sash now too (4 by 10 panes with a
+heavier transom, painted on one texture), and the interior's sash glazing is front-faced, so from
+outside the exterior strip shows. By night those strips stay dark. The old rolling stair keeps its plain yellow rails. The module's sash bars are front-faced only,
 so from inside the lobby the mullions show just their sides. The hangar's big apron door stays
 closed and solid.
 

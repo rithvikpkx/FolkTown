@@ -23,7 +23,7 @@
 // first approach; interior.warm paints the canvases and makes the materials (and starts the aircraft fetch) ahead of
 // it, and build() returns one memoised promise. Deterministic (seeded rng). Frame: world x/z; y above the kit floor
 // baseY = tb + FY (airport-niswonger.js is terrainAware; tb is its slab datum, Y(v) = tb + v there, E(v) = v - FY here).
-import { Box3, BufferAttribute, BufferGeometry, DoubleSide, Matrix3, Matrix4, Mesh, MeshStandardMaterial, Vector3 } from 'three';
+import { Box3, BufferAttribute, BufferGeometry, DoubleSide, FrontSide, Matrix3, Matrix4, Mesh, MeshStandardMaterial, Vector3 } from 'three';
 import { createInterior, runPlan } from './interior-kit.js';
 import { currentTod } from '../../env/sky.js';
 import { canvasTex } from './g7-extras-kit.js';
@@ -433,7 +433,8 @@ function mats() {
     atlas: () => S({ name: 'niswonger_atlas', map: tx('atlas'), alphaTest: 0.5, roughness: 0.7 }),
     screen: function () { const a = this.atlas.map; return S({ name: 'niswonger_screen', map: a, emissiveMap: a, emissive: 0xffffff, emissiveIntensity: 0.9, roughness: 0.3 }); },
     // polish: the sash glazing; daylight by time of day (todPump), 'light' in the name keeps it off the interior probe
-    sash: () => { const t = tx('sash'); return S({ name: 'niswonger_sash_light', map: t, emissiveMap: t, emissive: 0xdfe9f2, emissiveIntensity: 0.9, roughness: 0.25, envMapIntensity: 0.3 }); },
+    // polish: front side only (faces into the bay): it sits outside the module's exterior sash strip and hid it from outside
+    sash: () => { const t = tx('sash'); return S({ name: 'niswonger_sash_light', side: FrontSide, map: t, emissiveMap: t, emissive: 0xdfe9f2, emissiveIntensity: 0.9, roughness: 0.25, envMapIntensity: 0.3 }); },
     glass: () => GLASS,
     glassBlue: () => GLASS_BLUE,
   });

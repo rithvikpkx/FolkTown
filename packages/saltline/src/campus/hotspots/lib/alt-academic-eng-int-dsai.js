@@ -145,28 +145,10 @@ function materials() {
     for (let i = 0; i < 15000; i++) { g.fillStyle = C[(R() * (R() < 0.06 ? 8 : 5)) | 0]; const s = 0.7 + R() * R() * 1.8; g.fillRect(R() * w, R() * h, s, s * (0.6 + R() * 0.8)); }
     g.fillStyle = '#aeaba3'; g.fillRect(0, 0, w, 2); g.fillRect(0, 0, 2, h);
   });
-  // the gold Purdue seal in yellow terrazzo: ring lettering, the shield with its chevron, the griffin's wing strokes (v19)
-  const seal = canvasTex(1024, 1024, (g, w, h) => {
-    g.fillStyle = '#d8b54c'; g.fillRect(0, 0, w, h);
-    const C = ['#f0d47c', '#b8952f', '#e6c55e', '#c9a43c', '#fff1c0', '#6e5a1e'];
-    for (let i = 0; i < 26000; i++) { g.fillStyle = C[(R() * (R() < 0.05 ? 6 : 5)) | 0]; const s = 0.8 + R() * R() * 2.2; g.fillRect(R() * w, R() * h, s, s); }
-    g.fillStyle = '#9c8030'; g.fillRect(0, 0, w, 5); g.fillRect(0, h - 5, w, 5); g.fillRect(0, 0, 5, h); g.fillRect(w - 5, 0, 5, h);
-    const c = w / 2, ink = '#1d1b17';
-    g.strokeStyle = ink; g.lineCap = 'round'; g.lineJoin = 'round';
-    g.lineWidth = 12; g.beginPath(); g.arc(c, c + 20, 300, Math.PI * 0.05, Math.PI * 0.95); g.stroke(); // lower ring
-    // shield: half-disc with a chevron and a pale line (left)
-    g.lineWidth = 13; g.beginPath(); g.moveTo(205, 500); g.lineTo(565, 500); g.arc(385, 500, 180, 0, Math.PI); g.closePath(); g.stroke();
-    g.beginPath(); g.moveTo(230, 560); g.lineTo(385, 680); g.lineTo(540, 560); g.stroke();
-    g.beginPath(); g.moveTo(385, 500); g.lineTo(385, 680); g.stroke();
-    // griffin: head, beak and wing feathers (right)
-    g.lineWidth = 12; g.beginPath(); g.moveTo(560, 420); g.bezierCurveTo(600, 360, 690, 360, 720, 410); g.lineTo(770, 400); g.stroke();
-    for (let k = 0; k < 5; k++) { const y = 470 + k * 52; g.beginPath(); g.moveTo(600 + k * 6, y); g.bezierCurveTo(680, y - 20, 760, y - 10, 830 - k * 18, y + 12); g.stroke(); }
-    g.beginPath(); g.moveTo(600, 760); g.bezierCurveTo(660, 720, 720, 740, 760, 700); g.stroke();
-    // ring lettering over the top
-    g.fillStyle = ink; g.textAlign = 'center'; g.textBaseline = 'middle'; g.font = 'bold 96px Helvetica, Arial, sans-serif';
-    const txt = 'purdue university', span = Math.PI * 1.05, a0 = -Math.PI / 2 - span / 2;
-    for (let i = 0; i < txt.length; i++) { const a = a0 + (span * (i + 0.5)) / txt.length; g.save(); g.translate(c + Math.cos(a) * 395, c + 20 + Math.sin(a) * 395); g.rotate(a + Math.PI / 2); g.fillText(txt[i], 0, 0); g.restore(); }
-  }, { repeat: false });
+  // the Purdue seal in gold terrazzo inside a brass ring (v19). The artwork is the real seal (en.wikipedia
+  // File:Purdue_University_seal.svg, non-free trademark, needs-clearance, docs/assets.md), composited offline with
+  // ImageMagick into dsai-seal.jpg: gold field, brass ring at radius 475..505 px of 1024, the seal in dark bronze.
+  const seal = tex('hotspots/academic-eng/dsai-seal.jpg');
   // dark porcelain: 0.6 x 1.2 m tiles, light grout (v110; 512 px = 2.4 m)
   const tile = canvasTex(512, 512, (g, w, h) => {
     for (let ty = 0; ty < 4; ty++) for (let tx = 0; tx < 2; tx++) {
@@ -202,7 +184,8 @@ function materials() {
     for (let i = 0; i < 36; i++) { g.fillStyle = `rgba(200,180,255,${(0.04 + R() * 0.07).toFixed(3)})`; g.beginPath(); g.arc(R() * w, R() * h, 12 + R() * 40, 0, Math.PI * 2); g.fill(); }
   });
   // donor wall: cream stone tiles in 1.2 m columns, the header plaque and three name plaques (v19; 1024 x 768 = 4.8 x 3.5 m)
-  const donor = canvasTex(1024, 768, (g, w, h) => {
+  const donor = canvasTex(2048, 1536, (g) => { // drawn at 2x (crisp lettering), laid out in 1024 x 768 units
+    const w = 1024, h = 768; g.scale(2, 2);
     g.fillStyle = '#ebe8df'; g.fillRect(0, 0, w, h);
     for (let y = 0; y < h; y += 34) for (let x = 0; x < w; x += 52) { const v = 222 + ((R() * 22) | 0); g.fillStyle = `rgb(${v},${v - 3},${v - 10})`; g.fillRect(x + (((y / 34) | 0) % 2) * 26 - 26, y, 52, 34); }
     for (let i = 0; i < 4000; i++) { g.fillStyle = R() < 0.5 ? 'rgba(150,140,120,0.10)' : 'rgba(255,255,250,0.14)'; g.fillRect(R() * w, R() * h, 2, 2); }
@@ -211,7 +194,7 @@ function materials() {
     g.fillStyle = '#26282b'; g.font = 'bold 19px Helvetica, Arial, sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText('IN GRATITUDE TO OUR DONORS', 512, 273);
     for (const x of [372, 466, 560]) {
       g.fillStyle = '#d9dadc'; g.fillRect(x, 304, 88, 168); g.strokeStyle = '#a9abae'; g.strokeRect(x, 304, 88, 168);
-      g.fillStyle = '#4a4c50'; for (let k = 0; k < 18; k++) g.fillRect(x + 10, 316 + k * 8.4, 34 + R() * 34, 2.4);
+      g.fillStyle = '#3a3c40'; for (let k = 0; k < 18; k++) { g.fillRect(x + 10, 316 + k * 8.4, 18 + R() * 22, 2.2); g.fillRect(x + 52 + R() * 6, 316 + k * 8.4, 12 + R() * 18, 2.2); }
     }
   }, { repeat: false });
   // sign atlas (1024 x 768): name panel (0..128), whiteboard (128..384), P screen / room sign / banner (384..512), the
@@ -252,8 +235,8 @@ function materials() {
   net.repeat.set(-1 / NET.w, 1 / NET.h); net.offset.set(NET.s1 / NET.w, -NET.y0 / NET.h);
   const maple = rep(tex('hotspots/academic-eng/maple.jpg'), 0.8);
   const M = {
-    terr: greyEnv(std({ map: terr, roughness: 0.14, envMapIntensity: 1.0, emissive: 0x302d28 }), 'dsaiTerr'),
-    seal: greyEnv(std({ map: seal, roughness: 0.14, envMapIntensity: 1.0, emissive: 0x302d28, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 }), 'dsaiTerr'),
+    terr: greyEnv(std({ map: terr, roughness: 0.3, envMapIntensity: 0.75, emissive: 0x302d28 }), 'dsaiTerr'),
+    seal: greyEnv(std({ map: seal, roughness: 0.3, envMapIntensity: 0.75, emissive: 0x302d28, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 }), 'dsaiTerr'),
     tile: std({ map: tile, roughness: 0.55, emissive: 0x1a1712 }),
     carpet: std({ map: carpet, roughness: 1, emissive: 0x12100d }),
     white: std({ color: 0xf1f0ec, roughness: 0.8, emissive: 0x2e2b26 }),
@@ -325,9 +308,16 @@ function plan(K, dry) {
 
   // ---------------------------------------------------------------- floors (+ floor colliders)
   Q('terr', 'y', FL, LX0, LX1, LZ0, LZ1, 1);
-  // the seal square is set on the diagonal (v19), lettering read from the door: canvas top-left at the far (+s) corner
-  // (this floor quad shows canvas x = 1 - u, y = 1 - v)
-  QN('seal', [SC - SH, FL + 0.003, TC], [SC, FL + 0.003, TC - SH], [SC + SH, FL + 0.003, TC], [SC, FL + 0.003, TC + SH], [0, 1, 0], null, [[0, 0], [1, 0], [1, 1], [0, 1]]);
+  // the seal: a round inlay (r 1.43 m) flush in the terrazzo, read upright from the door (image up = +s, image right = +t;
+  // u along +t, v along +s; checked in shots from the door and from the side against the artwork); the 1.43 m disc covers
+  // image radius 505 px of 1024 (the brass ring's outer edge)
+  { const SR = 1.43, N = 48, y = FL + 0.003, uv = (s, t) => { const ds = (s - SC) / SH, dt = (t - TC) / SH; return [0.5 + dt * Math.SQRT1_2, 0.5 + ds * Math.SQRT1_2]; };
+    for (let i = 0; i < N; i++) {
+      const a0 = (i / N) * Math.PI * 2, a1 = ((i + 1) / N) * Math.PI * 2;
+      const p0 = [SC + Math.cos(a0) * SR, TC + Math.sin(a0) * SR], p1 = [SC + Math.cos(a1) * SR, TC + Math.sin(a1) * SR];
+      QN('seal', [SC, y, TC], [p0[0], y, p0[1]], [p1[0], y, p1[1]], [SC, y, TC], [0, 1, 0], null, [uv(SC, TC), uv(...p0), uv(...p1), uv(SC, TC)]);
+    }
+  }
   Q('vc', 'y', FL, 9.6, LX0, 23.0, 29.2, 1, DST); // threshold
   Q('vc', 'y', FL + 0.004, 9.95, 11.1, DZ0 + 0.12, DZ1 - 0.12, 1, MAT); // walk-off mat
   Q('tile', 'y', FL, LX1, AX1, CZ0, CZ1, 1);
@@ -577,7 +567,7 @@ function plan(K, dry) {
   lt(27.8, 3.9, 36.0, 18, 12); // open seating under the gallery
   lt(29.8, 7.6, 36.5, 24, 16); // gallery
   lt(31.6, 2.9, 36.0, 14, 9); // classroom
-  for (const [x, z, r, i] of [[12.7, 26.6, 3.4, 0.16], [20.5, 22, 3.6, 0.13], [20.5, 35, 3.6, 0.13], [29.8, 20.5, 3.0, 0.14], [27.8, 36, 2.2, 0.14], [31.6, 36, 2.4, 0.12]]) K.lightPool(x, z, r, { y: FL + 0.012, intensity: i });
+  for (const [x, z, r, i] of [[12.7, 26.6, 3.4, 0.1], [20.5, 22, 3.6, 0.13], [20.5, 35, 3.6, 0.13], [29.8, 20.5, 3.0, 0.14], [27.8, 36, 2.2, 0.14], [31.6, 36, 2.4, 0.12]]) K.lightPool(x, z, r, { y: FL + 0.012, intensity: i });
   for (const [x, z, r, i] of [[30, 36.5, 3.2, 0.12]]) K.lightPool(x, z, r, { y: GL + 0.012, intensity: i });
 
   // ---------------------------------------------------------------- shell colliders: walls and roofs dsai.js's split slabs leave open

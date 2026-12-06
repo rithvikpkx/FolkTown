@@ -104,7 +104,7 @@ const dot = (a, b) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2];
  * The whole interior on kit K (createInterior with origin O, yaw TH, base 0). dry: colliders, lights, nav only (the eager
  * pass in elliott.js); otherwise geometry only (the lazy build). Deterministic: both passes walk the same plan.
  */
-export function elliottPlan(K, dry = false) {
+export function* elliottPlan(K, dry = false) { // world: a generator (yields between sections; run it with interior-kit runPlan)
   const B = (k) => K.buf(k);
   const Q = (Bf, a, b, c, d, n, uvs) => { if (dot(crs(sub(b, a), sub(c, a)), n) >= 0) Bf.q(a, b, c, d, 1, 1, uvs); else Bf.q(a, d, c, b, 1, 1, uvs && [uvs[0], uvs[3], uvs[2], uvs[1]]); };
   const Tn = (Bf, a, b, c, n) => { const ua = [a[0], a[2]], ub = [b[0], b[2]], uc = [c[0], c[2]]; if (dot(crs(sub(b, a), sub(c, a)), n) >= 0) Bf.tri(a, b, c, ua, ub, uc); else Bf.tri(a, c, b, ua, uc, ub); };
@@ -132,11 +132,13 @@ export function elliottPlan(K, dry = false) {
     const star = []; for (let i = 0; i < 16; i++) { const a = i * 22.5; star.push(arcP(i % 2 ? 1.5 : 3.5, a)); }
     fillPoly(IN, star, F + 0.004, 1);
   }
+  yield;
   // threshold through the frontispiece (the exterior steps' landing is at 0.76) + plaster jambs and head
   bx(B('terrazzo'), 28.1, F - 0.2, 86.8, 30.1, F + 0.005, 87.95);
   K.collide(rect(28.1, 86.8, 30.1, 87.95), -0.3, F + 0.005, { noNav: true });
   Vq(PL, [28.15, 86.83], [28.15, 87.5], F, 2.9, [1, 0]); Vq(PL, [30.05, 86.83], [30.05, 87.5], F, 2.9, [-1, 0]);
   Hq(PL, [28.15, 86.83], [30.05, 86.83], [30.05, 87.5], [28.15, 87.5], 2.9, -1);
+  yield;
   // perimeter lining (plaster over a walnut wainscot, brass cap and picture rail, cove light under the ceiling)
   for (let i = 0; i + 1 < D20.length; i++) {
     const a = D20[i], b = D20[i + 1], n = inward(a, b);
@@ -155,10 +157,12 @@ export function elliottPlan(K, dry = false) {
     }
     K.fixtureStrip(off(a, n, 0.3), off(b, n, 0.3), FC - 0.02, { w: 0.25, mat: 'cove', housing: false });
   }
+  yield;
   // box office counters at the two ends of the crossover (walnut, brass tops), dark panels with gilt frames behind
   K.counter([9.35, 57.6], [9.35, 61.4], { h: F + 1.1, depth: 0.7, mat: 'wood', topMat: 'brass', kickMat: 'black' });
   K.counter([48.85, 61.4], [48.85, 57.6], { h: F + 1.1, depth: 0.7, mat: 'wood', topMat: 'brass', kickMat: 'black' });
   for (const [x, s] of [[8.62, 1], [49.58, -1]]) { Vq(B('panel'), [x + s * 0.04, 57.4], [x + s * 0.04, 61.6], 2.1, 3.9, [s, 0]); for (const [z0, z1, y0, y1] of [[57.3, 61.7, 3.9, 4.0], [57.3, 61.7, 2.0, 2.1], [57.3, 57.4, 2.0, 4.0], [61.6, 61.7, 2.0, 4.0]]) bx(GL, Math.min(x, x + s * 0.06), y0, z0, Math.max(x, x + s * 0.06), y1, z1); }
+  yield;
   // twelve columns on R 13.6 (+ two at the drum's straight sides): brass bases, gilt capitals
   const cols = [];
   for (let a = -82.5; a <= 82.5 + 1e-6; a += 15) cols.push(arcP(13.6, a));
@@ -168,6 +172,7 @@ export function elliottPlan(K, dry = false) {
     bx(BR, x - 0.5, F, z - 0.5, x + 0.5, F + 0.25, z + 0.5);
     bx(GL, x - 0.55, 5.1, z - 0.55, x + 0.55, 5.4, z + 0.55);
   }
+  yield;
   // 5.9 m ceiling: crossover, the two ends, the annulus round the drum; round downlights
   Hq(PL, [8.6, 56.4], [49.6, 56.4], [49.6, 62.4], [8.6, 62.4], FC, -1);
   Hq(PL, [8.6, 62.4], [15.6, 62.4], [15.6, 66.4], [8.6, 66.4], FC, -1);
@@ -181,6 +186,7 @@ export function elliottPlan(K, dry = false) {
     K.lightPool(DC[0], DC[1] + 1, 5.5, { y: F + 0.013, color: 0xffd8a8, intensity: 0.28 });
   }
 
+  yield;
   // ======================= rotunda =======================
   { // drum lining R 13.5 from the fascia (5.4) to the cornice; straight sides x 15.6 / 42.6
     for (let a = -90; a < 90 - 1e-6; a += 6) { const p = arcP(EI.DRUM, a), q = arcP(EI.DRUM, a + 6); Vq(PL, p, q, 5.4, EI.CORN, inward(p, q)); }
@@ -225,6 +231,7 @@ export function elliottPlan(K, dry = false) {
     K.box(GL, cx, 8.62, cz, 0.5, 0.16, 0.5);
   }
 
+  yield;
   // ======================= partition (crossover | house) =======================
   const DW = EI.DOOR_W, DT = EI.DOOR_TOP, DX = EI.DOORS.map((x) => [x - DW / 2, x + DW / 2]);
   K.wallWithOpenings([8.6, EI.PART], [49.6, EI.PART], { y0: F, y1: 6.4, thick: 0.5, mat: 'wood', revealMat: 'brass', doors: EI.DOORS.map((x) => ({ u: x - 8.6, width: DW, y1: DT })) });
@@ -250,6 +257,7 @@ export function elliottPlan(K, dry = false) {
     for (const x of EI.DOORS) K.box(B('exit'), x, DT + 0.3, 55.84, 0.6, 0.25, 0.08, Math.PI);
   }
 
+  yield;
   // ======================= house =======================
   const H0 = EI.HALL0, HC = EI.HCEIL;
   K.slab({ x0: 0.5, z0: EI.SEAT_Z1, x1: 58.1, z1: 55.9 }, F, { thick: 0.02, mat: 'carpet' }); // rear promenade
@@ -283,10 +291,12 @@ export function elliottPlan(K, dry = false) {
   const ORCH = { dir: '+z', y0: H0, rise: 0.024, tread: 0.95, rows: 28, pitch: 0.55, aisles: EI.AISLES, aisle: 1.4 };
   if (!dry) {
     K.seatRows({ x0: EI.SEAT_X0, z0: EI.SEAT_Z0, x1: EI.SEAT_X1, z1: EI.SEAT_Z1 }, { ...ORCH, lite: true, dividers: 4, mat: 'carpet', riserMat: 'riser', seatMat: 'seat', frameMat: 'frame' });
+    yield; // world: the seats and the row shells in two slices
     rowDefs({ x0: EI.SEAT_X0, z0: EI.SEAT_Z0, x1: EI.SEAT_X1 }, ORCH);
   } else { // the same tiers, colliders only (seatRows' tier + aisle half-step colliders: walkable 2.4 cm steps)
     K.seatRows({ x0: EI.SEAT_X0, z0: EI.SEAT_Z0, x1: EI.SEAT_X1, z1: EI.SEAT_Z1 }, { dir: '+z', y0: H0, rise: 0.024, tread: 0.95, rows: 28, pitch: 0.55, aisles: EI.AISLES, aisle: 1.4, lite: true, dividers: 4 });
   }
+  yield;
   // side walls: dark panel, walnut wainscot (collider), cream fluted pilasters with gilt capitals, exit doors
   for (const [xw, s] of [[0.5, 1], [58.1, -1]]) {
     const n = [s, 0], xi = xw + s * 0.4;
@@ -310,16 +320,18 @@ export function elliottPlan(K, dry = false) {
     }
     K.fixtureStrip([xw + s * 0.6, 12.3], [xw + s * 0.6, 55.9], HC - 0.1, { w: 0.3, mat: 'coveH', housing: false });
   }
+  yield;
   // ceiling: near-black, transverse beams, round blue lenses (the ref's blue ceiling spots)
   Hq(B('ceil'), [0.5, 12.3], [58.1, 12.3], [58.1, 55.9], [0.5, 55.9], HC, -1);
   for (const z of [16, 24, 32, 40, 48]) bx(B('beam'), 0.5, 15.6, z - 0.3, 58.1, HC, z + 0.3);
   if (!dry) for (let k = 0; k < 8; k++) for (const z of [20, 28, 36, 44, 52]) disc(B('blueLT'), 4.3 + 7 * k, z, HC - 0.02, 0.32, 10);
 
+  yield;
   // ======================= balcony (reached by the west side-aisle stair) =======================
   K.slab({ x0: 0.5, z0: 38.5, x1: 58.1, z1: 55.9 }, EI.BALC, { thick: 0.5, mat: 'carpet', soffit: 'ceil', edge: 'frame' });
   const BAL = { x0: EI.SEAT_X0, z0: 39.3, x1: EI.SEAT_X1, z1: 55.9 };
   const BALO = { dir: '+z', y0: EI.BALC, rise: 0.35, tread: 0.92, rows: 18, pitch: 0.55, aisles: EI.AISLES, aisle: 1.4 };
-  if (!dry) { K.seatRows(BAL, { ...BALO, lite: true, dividers: 4, mat: 'carpet', riserMat: 'riser', seatMat: 'seat', frameMat: 'frame' }); rowDefs(BAL, BALO); }
+  if (!dry) { K.seatRows(BAL, { ...BALO, lite: true, dividers: 4, mat: 'carpet', riserMat: 'riser', seatMat: 'seat', frameMat: 'frame' }); yield; rowDefs(BAL, BALO); } // world: (yield) two slices
   else { // seatRows' tiers + aisle half steps (walkable 0.175 m steps), all noNav / noProxy: the promenade runs underneath
     const o = { noNav: true, noProxy: true };
     for (let i = 1; i < BALO.rows; i++) K.collide(rect(BAL.x0, BAL.z0 + i * BALO.tread, BAL.x1, BAL.z0 + (i + 1) * BALO.tread), EI.BALC, EI.BALC + i * BALO.rise, o);
@@ -358,6 +370,7 @@ export function elliottPlan(K, dry = false) {
   }
   if (!dry) for (let k = 0; k < 8; k++) for (const z of [41, 45, 49, 53]) disc(LT, 4.3 + 7 * k, z, EI.BALC - 0.51, 0.18, 8);
 
+  yield;
   // ======================= stage =======================
   const SY = EI.STAGE;
   K.slab({ x0: 0.5, z0: 0.5, x1: 58.1, z1: 11.7 }, SY, { thick: 1.1, mat: 'planks', soffit: 'black', edge: 'black' });
@@ -414,6 +427,7 @@ export function elliottPlan(K, dry = false) {
     for (const [tx, ex] of [[20, 24], [38.2, 34]]) ray([tx, 11.8, 4], [ex, SY + 0.3, 9], 0.12, 1.2);
   }
 
+  yield;
   // ======================= lights (8: warm foyer, dim cool house, blue proscenium wash, warm-pink stage) + nav ==========
   if (dry) {
     const W = 0xffd6a4;

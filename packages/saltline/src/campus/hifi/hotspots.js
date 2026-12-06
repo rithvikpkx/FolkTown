@@ -744,7 +744,7 @@ export function installHotspots(G, root, hot, { physics = true, hide = HIDE, onL
 
   // lazy interiors (see the header): meshes built on first approach, one at a time; visibility owned here
   const intOff = bake || param('interiors') === '0', eye0 = startEye();
-  const IN = hot.interiors = { pending: [], built: [], shown: [], ms: {}, failed: [] };
+  const IN = hot.interiors = { pending: [], built: [], shown: [], ms: {}, sync: {}, trace: {}, failed: [] }, ITRACE = param('itrace') === '1';
   let ibusy = false, iN = -1, iL = [];
   const intList = () => hot.list.filter((l) => l.interior);
   const intStatus = () => { const L = intList(); IN.pending = L.filter((l) => l.interior.state === 'pending').map((l) => l.name); IN.shown = L.filter((l) => l.interior.shown).map((l) => l.name); };
@@ -761,13 +761,18 @@ export function installHotspots(G, root, hot, { physics = true, hide = HIDE, onL
     it.state = 'building';
     const ts = performance.now();
     try {
-      const r = await withTimeout(Promise.resolve(it.build()), TIMEOUT, l.name + ' interior');
+      globalThis.__ftPlanSlice = 0; globalThis.__ftPlanEnd = 0; // (interior-kit runPlan diagnostics; builds are one at a time)
+      if (ITRACE) globalThis.__ftPlanTrace = IN.trace[l.name] = []; // ?itrace=1: every plan step's ms (interior-kit runPlan)
+      const tb = performance.now(), pr = it.build(), syncMs = performance.now() - tb; // (the synchronous part: one frame's hitch)
+      const r = await withTimeout(Promise.resolve(pr), TIMEOUT, l.name + ' interior');
       const group = r && r.isObject3D ? r : r && r.group;
       if (!group || !group.isObject3D) throw new Error('interior.build returned no group');
+      const tp = performance.now(), tail = globalThis.__ftPlanEnd ? tp - globalThis.__ftPlanEnd : 0; // (the build's work after its plan)
       group.position.y += it.lift; // sprawling modules lift per child: this child too
       const lamp = param('lamplight') !== '0';
       try { if (lamp) lampLitTree(group); else nightGlassTree(group); } catch (e) { console.warn('[hotspots] interior lamp light', l.name, e); }
       try { if (onInterior) onInterior(l, group); } catch (e) { console.warn('[hotspots] onInterior', l.name, e); }
+      IN.sync[l.name] = [Math.round(syncMs * 10) / 10, Math.round((performance.now() - tp) * 10) / 10, Math.round((globalThis.__ftPlanSlice || 0) * 10) / 10, Math.round(tail * 10) / 10]; // [build() sync ms, lamp + onInterior ms, longest later slice ms, tail ms]
       // compile while hidden (prewarm compiles invisible objects too), so the first sight does not hitch
       const gl = G.renderer;
       if (gl && gl.compileAsync && G.camera && G.scene) {
@@ -798,15 +803,19 @@ export function installHotspots(G, root, hot, { physics = true, hide = HIDE, onL
     for (const l of iL) {
       const it = l.interior;
       if (it.state === 'pending') {
-        if (intOff || ibusy) continue;
+        if (intOff) continue;
         const ready = typeof window === 'undefined' || window.__ready;
         const d = Math.hypot(p.x - it.anchor[0], p.z - it.anchor[1]), near = d < it.radius;
-        if (!near && ready && !warmed && it.warm.length && d < it.radius + WARM_PAD) { // (see warmList)
+        // world: warm also runs while another interior builds (sliced builds take several frames), and inside the radius
+        // the rest of the warm list drains (a few ms a frame) before the build, so build() never paints canvases itself
+        if (ready && it.warm.length && d < it.radius + WARM_PAD) { // (see warmList; one interior's warm a frame, the rest wait)
+          if (warmed) continue;
           warmed = true;
           const t0 = performance.now();
           while (it.warm.length && performance.now() - t0 < WARM_MS) { const f = it.warm.shift(); try { f(); } catch { /* the build will say */ } }
           continue;
         }
+        if (ibusy) continue;
         // before __ready only for a page opened (?cam=) within the radius: shot tools see the interior
         if (near && (ready || (eye0 && Math.hypot(eye0.x - it.anchor[0], eye0.z - it.anchor[1]) < it.radius))) { ibusy = true; buildInterior(l).finally(() => { ibusy = false; }); }
         continue;

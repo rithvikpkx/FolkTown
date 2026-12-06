@@ -13,7 +13,7 @@
 // light descriptors, interiorBoxes, navOpen) and on a mesh-only kit on first approach; it must stay deterministic.
 // Frame: world x/z; kit y 0 = the interior floor = ford module y 0.15 (the module is terrainAware: colliders in world y).
 import { DoubleSide, MeshStandardMaterial } from 'three';
-import { createInterior } from './interior-kit.js';
+import { createInterior, runPlan } from './interior-kit.js';
 import { ashlarTex } from './g4-west-kit.js';
 import { cv, ctex } from './g5-farwest-kit.js';
 import { rng, inPoly } from './common.js';
@@ -198,7 +198,7 @@ function clipPolyZ(poly, z0, z1) {
   return P;
 }
 
-function plan(K, live, ctx) {
+function* plan(K, live, ctx) { // world: a generator (yields between rooms), so the mesh pass is built ~6 ms a frame
   const { se, line, slots } = ctx;
   const R = rng(4040);
   const buf = (k) => (typeof k === 'string' ? K.buf(k, k === 'food' || k === 'laminate') : k);
@@ -280,6 +280,7 @@ function plan(K, live, ctx) {
   for (let z = FZ0 + 0.45; z < FZ1; z += 0.9) bx('lattice', FX0, DH - 0.3, z - 0.03, FXE, DH, z + 0.03);
   for (const z of GIRD) bx('dark', FX0, DH - 0.95, z - 0.12, FXE, DH - 0.3, z + 0.12);
 
+  yield;
   // west wall to the servery (two cased openings), maple wainscot, SERVERY signs over the openings
   K.wallWithOpenings([-472.0, -548.6], [-472.0, -501.3], { y1: DH, thick: 0.2, mat: 'wall', revealMat: 'stoneInt', doors: [{ u0: 10.6, u1: 16.6, y1: 3.6 }, { u0: 20.1, u1: 26.1, y1: 3.6 }] });
   for (const [z0, z1] of [[FZ0, -538], [-532, -528.5], [-522.5, MZ0]]) { bx('maple', FX0, 0, z0, FX0 + 0.04, 1.0, z1); bx('dark', FX0, 1.0, z0, FX0 + 0.06, 1.05, z1); }
@@ -296,6 +297,7 @@ function plan(K, live, ctx) {
   banq(-470.5, -454, FZ0, 1);
   for (let i = 0; i < 9; i++) { const x = -469.6 + 1.8 * i; K.table(x, -547.1, { ...TO, w: 0.8, d: 0.8, chairs: 0 }); chair(x, -546.2, 0); }
 
+  yield;
   // south wall: lower partition with the 10 m opening to the lobby, upper lining with the gable windows cut through
   K.wallWithOpenings([-472.1, -501.3], [-451.9, -501.3], { y1: 7.0, thick: 0.3, mat: 'wall', revealMat: 'stoneInt', doors: [{ u0: 3.9, u1: 13.9, y1: 3.4 }] });
   holeWall('wall', [-472.1, FZ1], [-451.9, FZ1], [0, -1], 7.0, DH, GABLE.map(([x0, x1, y]) => [x0 + 472.1, x1 + 472.1, y - FLOOR_Y, DH]), { rev: 0.22 });
@@ -304,6 +306,7 @@ function plan(K, live, ctx) {
   banq(-457.6, -452.9, FZ1, -1);
   for (const x of [-456.4, -454.2]) { K.table(x, -502.85, { ...TO, w: 0.8, d: 0.8, chairs: 0 }); chair(x, -503.75, Math.PI); }
 
+  yield;
   // east: brick linings over the GIS pilaster wall, slot windows with limestone reveals, torch sconces on the piers
   {
     const IN = inset(line, 0.3); let uAcc = 0;
@@ -339,6 +342,7 @@ function plan(K, live, ctx) {
     }
   }
 
+  yield;
   // curved mezzanine stub: banquette wall below, carpet deck, glass rail, stainless columns, white fascia + soffit
   {
     const NS = 16, MC = [], MN = [], AL = [0];
@@ -431,6 +435,7 @@ function plan(K, live, ctx) {
     }
   }
 
+  yield;
   // furniture: maple four-tops (west field), round tables (east fields), the long communal table with loose chairs
   // two blocks each side of a 3 m cross aisle (z -535.5..-532.5), looser rows, as in the photos
   for (const [z0, z1] of [[-544.6, -535.5], [-532.5, -523.2]]) {
@@ -443,6 +448,7 @@ function plan(K, live, ctx) {
   K.chairRows({ x0: -459.04, z0: -519.5, x1: -458.44, z1: -505.5 }, { sz: 0.62, yaw: Math.PI / 2, mat: 'chairWood', legMat: 'dark' });
   K.tableGrid({ x0: -457.95, z0: -521, x1: -453.95, z1: -505.2 }, { ...TO, r: 0.55, chairs: 4, yaw: Math.PI / 4, gapX: 1.4, gapZ: 2.1 });
 
+  yield;
   // white drum pendants on long cords (warm pools on the carpet), four real lights down the room
   for (const x of [-469.0, -464.2, -459.4, -454.6]) for (let z = -546; z <= -502.7; z += 4.8) {
     if (z > MZ0 - 0.5 && x < mzX(z) + 0.5) continue;
@@ -459,6 +465,7 @@ function plan(K, live, ctx) {
   K.wallWithOpenings([-481.7, -541.8], [-481.7, -519], sw);
   K.wallWithOpenings([-481.7, -541.8], [-472.0, -541.8], sw);
   K.wallWithOpenings([-481.7, -519], [-472.0, -519], sw);
+  yield;
   // warm lining on the servery face of the hall wall (the openings cut through), beige stone tile on the station walls to 2.4 m
   holeWall('wallWarm', [-472.11, SZ0], [-472.11, SZ1], [-1, 0], 0, SH, [[3.65, 9.65, 0, 3.6], [13.15, 19.15, 0, 3.6]], { rev: 0.005 });
   panel('tile', SX0 + 0.01, (SZ0 + SZ1) / 2, [1, 0], SZ1 - SZ0, 0, 2.4, null);
@@ -470,6 +477,7 @@ function plan(K, live, ctx) {
   // magenta terrazzo band hugging the island kick, a thin white-metal divider strip at its outer edge
   for (let i = 0; i < 48; i++) { const t0 = (i / 48) * Math.PI * 2, t1 = ((i + 1) / 48) * Math.PI * 2; hq('magenta', [ip(2.25, t0), ip(2.25, t1), ip(3.75, t1), ip(3.75, t0)], 0.004, false, 1); hq('steel', [ip(3.75, t0), ip(3.75, t1), ip(3.79, t1), ip(3.79, t0)], 0.005, false); }
   K.ceilingGrid({ x0: SX0, z0: SZ0, x1: SX1, z1: SZ1 }, SH, { lights: false, every: 3.0, tile: 0.6, gridMat: 'steel', mat: 'ceiling', lightMat: 'lamp' });
+  yield;
   // the round island: ten counter segments facing out, granite top, steel pans heaped with salad, an angled sneeze guard
   // (front glass + glass shelf on steel rails) on the posts
   const pan = (x, z, yaw, w, d) => { // a steel pan heaped with one dish: a base fill + a mound of pieces in two tones of it
@@ -510,6 +518,7 @@ function plan(K, live, ctx) {
     K.beam(buf('steel'), A(IR - 0.72, 1.45, t0), A(IR - 0.72, 1.45, t1), 0.012);
   }
   for (let k = 0; k <= 10; k++) { const t = deg(-150 + 30 * k), p = ip(IR - 0.5, t); bx('steel', p[0] - 0.02, 0.9, p[1] - 0.02, p[0] + 0.02, 1.45, p[1] + 0.02); }
+  yield;
   // blue-lit soffit, fascia with the Thyme Square name, blue glass pendants
   lathe('ceiling', IC[0], IC[1], [[0, 3.3], [3.3, 3.3]], 32);
   lathe('blueBand', IC[0], IC[1], [[3.31, 3.3], [3.31, 3.45]], 32);
@@ -529,6 +538,7 @@ function plan(K, live, ctx) {
       Q('sign', V(A, yc - h / 2), V(B, yc - h / 2), V(B, yc + h / 2), V(A, yc + h / 2), [Math.cos(tm), 0, Math.sin(tm)], [[ua, r.v0], [ub, r.v0], [ub, r.v1], [ua, r.v1]]);
     }
   }
+  yield;
   // stations on the perimeter: counters with pans, beige tile backsplashes, name plaques, grill hood, pizza oven
   const ST = [
     { a: [-480.75, -540.8], b: [-480.75, -536], n: [1, 0], c: SX0 + 0.01, row: 2 },
@@ -556,6 +566,7 @@ function plan(K, live, ctx) {
   }
   bx('steel', SX0, 2.2, -540.8, -480.7, 2.5, -536);
   bx('brick', SX0, 0.9, -523.6, -481.25, 2.2, -521.2); bx('dark', -481.25, 1.2, -522.9, -481.23, 1.75, -521.9);
+  yield;
   // thresholds in the openings
   for (const [z0, z1] of [[-538, -532], [-528.5, -522.5]]) K.slab({ x0: -472.1, z0, x1: FX0, z1 }, 0, { thick: 0.02, mat: 'stoneInt' });
   K.slab({ x0: -468.2, z0: FZ1, x1: -458.2, z1: LZN }, 0, { thick: 0.02, mat: 'stoneInt' });
@@ -571,6 +582,7 @@ function plan(K, live, ctx) {
   K.collide(LP, -0.12, 0, { noNav: true, noProxy: true });
   K.wallWithOpenings([-469.8, -501.3], [-469.8, -489.5], { y1: LH, thick: 0.3, mat: 'wall', revealMat: 'stoneInt' });
   vq('wall', P(sAt(LXW, -0.42), -0.42), P(PW, -0.42), 0, LH, nI);
+  yield;
   // interior face of the champagne curtain wall: mullions, transom, door head and jambs, sill rail
   const ry = Math.atan2(-e[1], e[0]);
   const seBox = (s0, s1, y0, y1, o0 = -0.44, o1 = -0.36) => { const c = P((s0 + s1) / 2, (o0 + o1) / 2); K.box(buf('champ'), c[0], (y0 + y1) / 2, c[1], s1 - s0, y1 - y0, Math.abs(o1 - o0), ry); };
@@ -582,6 +594,7 @@ function plan(K, live, ctx) {
   bx('champ', -456.64, 2.71, -501.01, -456.56, 2.79, -497.88);
   K.doubleGlassDoors(P(DS0, -0.45), P(DM, -0.45), { y0: 0, y1: 2.21, frameMat: 'champ', thick: 0.12 });
   K.doubleGlassDoors(P(DM, -0.45), P(DS1, -0.45), { y0: 0, y1: 2.21, frameMat: 'champ', thick: 0.12 });
+  yield;
   // columns, host podium, menu board, downlights
   for (const [x, z] of [[-468.6, -496.0], [-464.8, -497.6]]) { K.column(x, z, { r: 0.22, y1: LH, mat: 'steel', seg: 16 }); lathe('stoneInt', x, z, [[0.34, 0], [0.34, 0.12], [0.22, 0.12]], 16); }
   K.counter([-467.0, -498.6], [-467.0, -496.6], { h: 1.05, depth: 0.6, mat: 'maple', topMat: 'granite', kickMat: 'dark' });
@@ -650,17 +663,21 @@ export function fordInterior({ baseY, brick, se, east }) {
   const ctx = { se, line: east.line, slots: east.slots.map((s) => ({ x: s.x, z0: Math.min(s.z0, s.z1), z1: Math.max(s.z0, s.z1) })) };
   const o = { origin: [0, 0], yaw: 0, materials, name: 'ford-interior' };
   const D = createInterior({ ...o, baseY: baseY + FLOOR_Y, dry: true });
-  plan(D, false, ctx);
+  runPlan(plan(D, false, ctx)); // world: unsliced (colliders now)
   const { solids, boxes, interiorBoxes, lights, navOpen } = D.finish();
   for (const l of lights) l.position.y -= baseY; // the loader parents them to the module group (y = baseY)
   const out = { solids, boxes, interiorBoxes, lights, navOpen, group: null, tris: 0, draws: 0 };
   const entrances = [se.P(se.L - 2.8, 0), se.P(5, 0), se.P(9, 0), se.P(se.L - 7, 0), [-456.25, -499.45]].map(([x, z]) => [x, z, baseY + 1.75]);
   for (const s of ctx.slots) entrances.push([s.x, (s.z0 + s.z1) / 2, baseY + 4]);
+  let building = null;
   out.interior = {
     anchor: [-466, -525], radius: 120, show: 12, see: 70, entrances,
-    build: () => {
+    // world: the lazy materials (and their canvas textures) one per slice while the camera approaches (hotspots.js warmList)
+    warm: materials,
+    // world: build in slices (~6 ms a frame); one build only (a re-entry gets the same promise)
+    build: () => (building ??= (async () => {
       const K = createInterior({ ...o, baseY: FLOOR_Y, meshOnly: true }); // group is parented to the module group
-      plan(K, true, ctx);
+      await runPlan(plan(K, true, ctx), 6);
       const { tris } = K.finish();
       // the shell already shades the rooms; interior meshes casting into the sun cascades cost ~2 extra draws each for
       // furniture shadows that only the glass bays would show
@@ -668,7 +685,7 @@ export function fordInterior({ baseY, brick, se, east }) {
       K.group.userData.tris = tris;
       out.group = K.group; out.tris = tris; out.draws = K.group.children.length;
       return { group: K.group };
-    },
+    })()),
   };
   return out;
 }

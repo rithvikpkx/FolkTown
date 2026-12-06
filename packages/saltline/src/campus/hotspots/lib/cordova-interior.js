@@ -13,7 +13,7 @@
 // Frame: kit origin = the glass box SE corner, local x = s along the angled front (fE, south -> north), local z = -d (d = depth
 // in from the upper glass line); kit y 0 = the plaza top = cordova module y 0.06 (module frame: the loader lifts it).
 import { DoubleSide, MeshStandardMaterial, Vector2 } from 'three';
-import { createInterior } from './interior-kit.js';
+import { createInterior, runPlan } from './interior-kit.js';
 import { cv, ctex } from './g5-farwest-kit.js';
 import { rng } from './common.js';
 import { clearArchGlassMaterial } from './glass.js';
@@ -162,7 +162,7 @@ function atlas() {
 const sub = (i, a, b) => { const r = atlas().uv[i]; return { ...r, u0: r.u0 + (r.u1 - r.u0) * a, u1: r.u0 + (r.u1 - r.u0) * b, aspect: r.aspect * (b - a) }; };
 
 // ---------- plan ----------
-function plan(K, live, ctx) {
+function* plan(K, live, ctx) { // world: a generator (yields between sections), so the mesh pass is built ~6 ms a frame
   const { LE1, rs0, rs1, ex, ez } = ctx;
   const R = rng(5150);
   const sU = (d) => (d * ex) / ez;                 // upper south glass (world z = BOX_SE z)
@@ -233,6 +233,7 @@ function plan(K, live, ctx) {
   const inlay = (a, b) => { band(a, b, 0.24, 0.004, BLACK); const u = nrm([b[0] - a[0], b[1] - a[1]]); for (const o of [-0.2, 0.2]) band([a[0] - u[1] * o, a[1] + u[0] * o], [b[0] - u[1] * o, b[1] + u[0] * o], 0.05, 0.005, GOLD); };
   inlay([sS(6.2) + 0.25, 6.2], [rs0 - 1.3, 6.2]); inlay([sS(11.0) + 0.25, 11.0], [29.9, 11.0]); inlay([5.9, 5.05], [5.9, 15.8]);
 
+  yield;
   // ======================= VESTIBULE + STOREFRONT =======================
   const DW = [[3.4, 5.6], [5.8, 8.0]], DI = [[3.7, 5.6], [5.8, 8.0]], VS = 8.2, VD = 4.8, VH = 3.0;
   for (const [a, b] of DW) K.doubleGlassDoors(L(a, 2.06), L(b, 2.06), { y1: 2.5, frameMat: 'silver', glass: 'glass', thick: 0.12 });
@@ -258,6 +259,7 @@ function plan(K, live, ctx) {
   thin([0, 0], [rs0, 0], DK, CEIL); thin([rs1, 0], [LE1, 0], DK, CEIL); thin([0, 0], [sU(16), 16], DK, CEIL); // upper glass + south wall
   if (!live) for (const s of [4.5, 6.9]) { const a = K.toW(s, 0.6), b = K.toW(s, -7); K.navOpen.push([a[0], a[1], b[0], b[1], 1.8]); }
 
+  yield;
   // ======================= COLUMNS =======================
   for (const [s, d] of [[7.5, 11.65], [12, 11.65], [19, 11.65], [25.2, 11.65]]) { // silver on black bases (rw-24965997414)
     cyl('silver', s, d, 0.3, 0.9, CEIL, 14); cyl('gloss', s, d, 0.38, 0, 0.9, 14, BLACK); fan('gloss', Array.from({ length: 14 }, (_, i) => [s + Math.cos(i * 0.4488) * 0.38, d + Math.sin(i * 0.4488) * 0.38]), 0.9, false, BLACK);
@@ -265,6 +267,7 @@ function plan(K, live, ctx) {
   }
   for (const [s, d] of ctx.cols) Cr(s - 0.28, d - 0.28, s + 0.28, d + 0.28, 0, CEIL); // the shell's white columns (drawn by cordova.js)
 
+  yield;
   // ======================= DECKS (level 2) =======================
   const D5 = sS(5.5) + 1.5, D12 = sS(12) + 1.5;
   // stair hole in the east deck (see STAIR): s SB0..30.2, d ZB..16
@@ -311,6 +314,7 @@ function plan(K, live, ctx) {
   for (let d = 6.6; d < 11.4; d += 1.2) machine(sI(d) + 0.9, d, nrm([-ez, ex]).map((v) => -v), 1);
   for (let s = 9.0; s < 24.6; s += 1.3) machine(s, 14.9, [0, -1], 1);
 
+  yield;
   // ======================= RUNNING TRACK (level 3) =======================
   const T1o = (d) => sI(d), T1i = (d) => sI(d) + 3.2, TN = SN - 3.2;
   const legs = [
@@ -331,6 +335,7 @@ function plan(K, live, ctx) {
     K.railing(L(...a), L(...b), { y0: TR, h: 1.07, glass: true, mat: 'silver', every: 1.6, noNav: true });
   }
 
+  yield;
   // ======================= CLIMBING TOWER =======================
   const TWR = [[15.9, 2.6], [24.2, 2.2], [25.4, 5.5], [22.5, 8.2], [17.0, 7.6], [15.4, 5.0]];
   const cen = TWR.reduce((c, p) => [c[0] + p[0] / TWR.length, c[1] + p[1] / TWR.length], [0, 0]);
@@ -379,6 +384,7 @@ function plan(K, live, ctx) {
   fan('paint', ENC_A, 0.22, false, BLUE); fan('paint', ENC_B, 0.22, false, BLUE);
   C(ENC_A, 0, 1.36); C(ENC_B, 0, 1.36);
 
+  yield;
   // ======================= GROUND WALLS =======================
   const SB = [1 / 1.9, 1 / 0.95];
   vq('brick', [sS(16), 15.99], [12.5, 15.99], 0, GH, [0, -1], undefined, sS(16), SB[0], SB[1]);
@@ -397,6 +403,7 @@ function plan(K, live, ctx) {
     bx('gloss', 10.4 - 0.05, 4.3, 15.9, 11.6 + 0.05, 4.82, 15.98, BLACK); panel('sign', [10.4, 15.89], [11.6, 15.89], 4.33, 4.79, [0, -1], sub(5, 0, 0.25));
   }
 
+  yield;
   // ======================= FRONT DESK =======================
   { const s0 = 10, s1 = 14, d0 = 8, d1 = 8.8, H = 1.08;
     bx('gloss', s0, 0.1, d0, s1, H - 0.04, d1, WHITE); bx('gloss', s0 + 0.04, 0, d0 + 0.04, s1 - 0.04, 0.1, d1 - 0.04, BLACK);
@@ -416,6 +423,7 @@ function plan(K, live, ctx) {
     for (let k = 0; k < 6; k++) bx('gloss', s - 0.28, 0.6 + k * 0.17, d - 0.135, s + 0.28, 0.6 + k * 0.17 + 0.07, d - 0.125, [HOLD[k][0] * 0.6, HOLD[k][1] * 0.6, HOLD[k][2] * 0.6]);
     Cr(s - 0.35, d - 0.12, s + 0.35, d + 0.12, 0, 1.9); }
 
+  yield;
   // ======================= LOUNGE + CAFE =======================
   K.loungeSeating(9.3, -13.4, { mat: 'olive', tableMat: 'wood' });
   for (const [s, d] of [[7.2, 12.4], [11.4, 12.4]]) { bx('paint', s - 0.3, 0, d - 0.3, s + 0.3, 0.42, d + 0.3, TAN); Cr(s - 0.3, d - 0.3, s + 0.3, d + 0.3, 0, 0.42); }
@@ -432,6 +440,7 @@ function plan(K, live, ctx) {
     for (let d = d0 + 0.5; d < d1; d += 1.1) { bx('gloss', 28.0 - 0.17, 0.74, d - 0.17, 28.0 + 0.17, 0.79, d + 0.17, GOLD); bx('silver', 27.97, 0, d - 0.03, 28.03, 0.74, d + 0.03); }
   }
 
+  yield;
   // ======================= STAIR (ground -> east deck) =======================
   // switchback in the NE corner under a hole in the east deck: flight A up north along the east wall, landing on the brick, flight B
   // back south onto the deck; solid white guard walls (west + between the flights) with steel handrails, 34 risers of 0.176 m.
@@ -491,6 +500,7 @@ function plan(K, live, ctx) {
     guard([SA0, ZB], [30.2, ZB], [0, -1]); guard([30.2, ZB], [30.2, 15.95], [1, 0]); guard([(SW0 + SB0) / 2, dY], [(SW0 + SB0) / 2, 15.95], [-1, 0]);
   }
 
+  yield;
   // ======================= UPPER WALLS =======================
   // grey to the yellow band at track level, white above (rw-24965997414)
   vq('paint', [sU(16), 15.99], [SN, 15.99], DK, 8.9, [0, -1], MGREY); vq('paint', [sU(16), 15.99], [SN, 15.99], 8.9, CEIL, [0, -1], UPW);
@@ -513,11 +523,13 @@ function plan(K, live, ctx) {
     for (let d = 1.2; d < 15.5; d += 2.4) { bar([SN - 0.02, d - 0.16], [SN - 0.02, d + 0.16], [-1, 0]); vq('led', [SN - 0.02, d + 1.13], [SN - 0.02, d + 1.27], DK + 1.7, DK + 2.4, [-1, 0]); }
   }
 
+  yield;
   // ======================= CEILING =======================
   fan('ceiling', [[0, 0], [LE1, 0], [LE1, 16], [sU(16), 16]], CEIL, true);
   for (const d of [1.0, 4.4, 7.8, 11.2, 14.6]) K.fixtureStrip(L(sU(d) + 0.6, d), L(SN - 0.6, d), CEIL, { w: 0.22, mat: 'led', housingMat: 'silver' });
   for (let s = 4.8; s < SN; s += 4.3) bx('paint', s - 0.16, CEIL - 0.55, (s >= 16 * ex / ez ? 0.05 : Math.min(15.9, Math.max(0.05, s * ez / ex))), s + 0.16, CEIL, 15.95, WHITE);
 
+  yield;
   // ======================= GYM (seen through the glass) =======================
   { const g0 = 12.5, g1 = 27.5, gd0 = 16.0, gd1 = 44.5, GHt = 9.5;
     K.courtMarkings({ x0: 13, z0: -44, x1: 27, z1: -16.4 }, { floorMat: 'court', lineMat: 'ceiling', accentMat: 'wood', sport: 'basketball' });
@@ -538,6 +550,7 @@ function plan(K, live, ctx) {
     if (live) for (let s = g0 + 1; s < g1 - 1; s += 1.7) { bx('paint', s, 0, gd1 - 0.6, s + 1.2, 0.45, gd1 - 0.05, BLUE); }
   }
 
+  yield;
   // ======================= LIGHTS =======================
   K.light(12, 11.9, -8, { color: 0xfff3e2, intensity: 64, distance: 32 });
   K.light(25, 11.9, -11, { color: 0xfff3e2, intensity: 64, distance: 32 });
@@ -551,6 +564,7 @@ function plan(K, live, ctx) {
   K.lightPool(25.5, -12.5, 3.2, { intensity: 0.12, color: 0xffe2b8 }); K.lightPool(27.8, -5.6, 2.2, { intensity: 0.2, color: 0x8cff8c, sx: 0.6, sz: 1.4 });
   K.lightPool(20, -1.0, 3.2, { y: 0.24, intensity: 0.14, color: 0xffd9a0 }); K.lightPool(20, -26, 6, { intensity: 0.12, color: 0xf0f4ff });
 
+  yield;
   // ======================= interiorBoxes (world-axis z slabs inside each convex region) =======================
   if (!live) {
     const slabs = (poly, y0, y1) => {
@@ -597,23 +611,25 @@ export function cordovaInterior({ brick, ctx }) {
   const pc = { ...ctx, ex, ez };
   const o = { origin: ctx.origin, yaw, materials, name: 'cordova-interior', baseY: BASE_Y };
   const D = createInterior({ ...o, dry: true });
-  plan(D, false, pc);
+  runPlan(plan(D, false, pc)); // world: unsliced (colliders now)
   const { solids, boxes, interiorBoxes, lights, navOpen } = D.finish();
   const out = { solids, boxes, interiorBoxes, lights, navOpen, group: null, tris: 0, draws: 0 };
   const W = (s, d, y) => { const p = D.toW(s, -d); return [p[0], p[1], BASE_Y + y]; };
   const entrances = [W(4.5, 2, 1.75), W(6.9, 2, 1.75), W(18, 0, 4), W(22, 0, 4), W(9, 0, 8), W(30, 0, 8)];
   const an = W(16, 8, 0);
+  let building = null;
   out.interior = {
     warm: materials, anchor: [an[0], an[1]], radius: 120, show: 12, see: 40, entrances, // see 40: past ~45 m the shell's vertex-coloured stand-in (fk) shows instead (far cost = old)
-    build: () => {
+    // world: build in slices (~6 ms a frame); one build only (a re-entry gets the same promise)
+    build: () => (building ??= (async () => {
       const K = createInterior({ ...o, meshOnly: true });
-      plan(K, true, pc);
+      await runPlan(plan(K, true, pc), 6);
       const { tris } = K.finish();
       K.group.traverse((m) => { if (m.isMesh) m.castShadow = false; });
       K.group.userData.tris = tris;
       out.group = K.group; out.tris = tris; out.draws = K.group.children.length;
       return { group: K.group };
-    },
+    })()),
   };
   return out;
 }

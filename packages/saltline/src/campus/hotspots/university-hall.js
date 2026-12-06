@@ -15,7 +15,7 @@ import { BoxGeometry, Color, FrontSide, Group, Mesh, MeshBasicMaterial } from 't
 import { fillPoly, std, tex } from './lib/common.js';
 import { Kit, T, pbr, flat, glassMat, parallaxGlass, wallEdges, lodRoot, cv, ctex, hasDOM, archHead, shrubCluster } from './lib/g3-southwest-kit.js';
 import { railing, lathe } from './lib/alt-academic-core-classical.js';
-import { createInterior } from './lib/interior-kit.js';
+import { createInterior, runPlan } from './lib/interior-kit.js';
 import { univPlan, univInteriorMats, UI } from './lib/alt-academic-core-univ-interior.js';
 
 const ID = 'university-hall';
@@ -448,18 +448,21 @@ export async function build(G, zone) {
     }
   }
   const DK = createInterior({ baseY: 0, origin: [C0, C1], yaw: TH, dry: true, name: ID + '-interior' });
-  univPlan(DK, true);
+  runPlan(univPlan(DK, true)); // world: unsliced (colliders now)
   const dk = DK.finish();
-  const ibuild = () => {
-    const IK = createInterior({ baseY: 0, origin: [C0, C1], yaw: TH, meshOnly: true, materials: univInteriorMats(), name: ID + '-interior' });
-    univPlan(IK, false);
+  // world: the materials (canvas textures) ahead of the build (hotspots.js warmList), then the build in ~6 ms slices, once
+  let warmM = null, building = null;
+  const iwarm = () => { warmM ??= univInteriorMats(); };
+  const ibuild = () => (building ??= (async () => {
+    const IK = createInterior({ baseY: 0, origin: [C0, C1], yaw: TH, meshOnly: true, materials: warmM ?? univInteriorMats(), name: ID + '-interior' });
+    warmM = null; await runPlan(univPlan(IK, false), 6);
     const { tris } = IK.finish();
     IK.group.userData.tris = tris;
     IK.group.traverse((o) => { if (o.isMesh) o.castShadow = false; });
     return { group: IK.group };
-  };
+  })());
   solids.push(...dk.solids);
-  const interior = { anchor: W(0, 0), radius: 90, show: 10, see: 50, entrances: DOORS.map((d) => [...W(d.sx * 10.6, d.z), FL1 + 1.5]), build: ibuild };
+  const interior = { anchor: W(0, 0), radius: 90, show: 10, see: 50, entrances: DOORS.map((d) => [...W(d.sx * 10.6, d.z), FL1 + 1.5]), warm: iwarm, build: ibuild };
   const clear = [ringW, ...STAIRS.map((S) => Wr(rect(Math.min(S.land[0], S.flight[0]) - 0.3, Math.min(S.land[1], S.flight[1]) - 0.3, Math.max(S.land[2], S.flight[2]) + 0.3, Math.max(S.land[3], S.flight[3]) + 0.3)))];
   if (zone && Array.isArray(zone.areas) && !zone.areas.some((a) => a && a.src === ID)) {
     [...PADS, ...BEDS].forEach((p, i) => zone.areas.push({ kind: 'plaza', id: `${ID}/pad-${i}`, src: ID, poly: Wr(p) }));

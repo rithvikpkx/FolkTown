@@ -533,6 +533,16 @@ The canvas audit found 66.8 MB of byte-identical canvas textures: the same paint
 - **Checks:** `collision-bake --check` reports current (dcf60010), the smoke is clean, and A/B shots at bhee, wang, duhme and the TSS differ only by foliage and haze noise (RMSE 0.009 to 0.037).
 - No new assets.
 
+### Round 9n (6 December 2026): half-res interior signs, one canvas for map and emissive
+
+- **Interior sign atlases at half resolution.** The Ford dining sign atlas (`ford_int_sign`, 1024×1152), the Córdova sign/screen/LED atlas (`corec_int_sign`, 1024×1024) and the MSEE "Max W. Brown Atrium" name (`msee_int_name`, 2048×256) now paint into a canvas half the size in each direction, after `g.scale(0.5, 0.5)`. The drawing code, `measureText` widths (unaffected by the transform) and the normalized uvs are unchanged. Each edit is marked `world:`.
+- **Map and emissive share one canvas** on the Rankin scoreboard (`rankin.js` `board`), the Mackey centre jumbotron and the Holloway board (`mackey.js`). Each used to call its deterministic painter twice.
+- **Result** (canvas audit, eager interiors): 1305 → 1302 canvas sources, 1439.1 → 1425.3 MB, **13.8 MB saved** (about 10.4 MB from the signs and 3.3 MB from the reuse). Distinct hashes stay at 1234. The hashes that change are the three resized signs plus the same nondeterministic painters as in 9m.
+- **Legibility:** A/B shots at 2.5, 5 and 10 m (Ford "thyme square" and SERVERY, Córdova "fuel" and the upper signs, the MSEE name at 5 and 10 m) and of the Rankin, Mackey and Holloway boards. Everything reads the same as before. At 2.5 m the script on the Ford sign is very slightly softer. The pixel-block look on Córdova's lower "fuel" boards is part of the painted design and appears in A as well. The B shots also show screen-space AO and sharper mips that A lacks. That comes from the renderer's adaptive quality under machine load, not from this change (the Rankin and Holloway shots show it too), so the RMSE of 0.035 to 0.125 mostly measures that.
+- **Checks:** `collision-bake --check` reports current (dcf60010) and the smoke is clean.
+- **Suggestion for frame-rate (Atharv):** `roads_signfaces` in `hifi/signs.js:91` is the largest single sign canvas. Painting it at half size the same way (half-size canvas plus `scale(0.5)`) would save about 75 % of its memory, as long as the street-blade names stay legible at 5 to 10 m. It was not changed here because `hifi/` belongs to frame-rate.
+- No new assets.
+
 ## Known gaps and next steps
 
 1. **Junctions:** curb returns, corner fillets, roundabout island edges and turn arrows are in (round 3). No driveway aprons; service-road junctions get asphalt fans but no curb returns. Medians aren't needed so far (OSM maps dual carriageways as separate ways). Bridge decks are visual only, with no walk floor.

@@ -40,6 +40,18 @@ Final shots (`docs/alt/shots/academic-core/`): `wetherill-front-sbs.jpg`, `wethe
 
 Resume round (black blob): the ground-shade blob on the plaza paving was fixed upstream by the world team (impostor ground shades are their own translucent mesh fading in from 60 m, and probe cube cameras no longer drive tree LOD). The dark mass left in the plaza view looking south-east (`wthr-rev`) was the east linden at (106, 135.5): its 3D crown's shaded half, lit only by the weak noon fill, read as a near-black dithered blob beside the evenly lit impostors. Probes showed it was neither the impostor layer nor received shadow. `liftLeaves(trees)` (`lib/alt-academic-core-leaflift.js`) now lifts the indirect light on Wetherill's own leaf material; the crown reads dark green with visible clusters.
 
+## Lazy interior (Dec 2026): Leighty Commons and Room 200
+
+Code: `lib/alt-academic-core-wetherill-interior.js` (`wetherillPlan`, a generator sliced by `runPlan`; materials are lazy and their canvases are painted in `interior.warm`). The pavilion's centre door is an open portal (glass and frame removed, `noSillFace` so the sill does not fight the floor). The kit frame is origin [XC, ZP] with yaw π, so local +z runs north into the building and y 0 is the landing (LAND 2.0).
+
+- **Leighty Commons** (x −11..11, z 0.55..14, ceiling 6.4 m): beige tile, an atrium under the caffeine-molecule sculpture, tables with lime chairs, and dark red marble piers at x ±7. West side: the Catalyst Cafe (teal walls, slat ceiling, counter with return, mosaic backsplash, menu board) and a study counter with stools. East side: the dot-network display wall with the neon "Shaping the Future Through Chemistry", kiosks, and the Nobel niche (Brown and Negishi busts). North side: the two doors of Room 200, with a mezzanine (visual only) between them.
+- **Room 200 / WTHR 200** (z 14.25..31, ceiling 7.4 m): a stage with the demonstration bench, sink, document camera and lectern; a screen between whiteboards; a periodic table; 12 carpeted tiers (0.26 m risers, half steps in three aisles, top at LAND + 3.12); 352 tablet-arm seats in two banks; Mondrian-pattern acoustic panels; linear ceiling strips.
+- Colliders: the old whole-footprint solid is split into west and east blocks, the north middle, a basement up to LAND under the interior, front jambs beside the door, a lintel from LAND + 2.38 (noNav), and upper solids above the commons and the hall (proxyFrom 0, noNav). The interior adds 116 dry-pass boxes (walls via `wallWithOpenings`, tiers, seat banks, counters, piers, tables). navOpen gets the door lane.
+- Budgets: 28,364 tris, 33 draws, 8 lights, castShadow false. Node mesh pass: 11 slices, the longest 4.0 ms. Dry pass 5.4 ms.
+- Walk-in, shooter physics (`.scratch/wt-walkin.mjs`): plaza, steps, door, commons, both Room 200 doors, all three aisles up and down, the back cross aisle, and back out. The seat bank, café counter, north partition and the front wall beside the door all block. A jump in the commons lands on the floor.
+- Reference: `reference/alt/wetherill/interior/` (i01 lecture hall, Purdue via Wikimedia, CC BY 3.0; i11–i16 Leighty Commons, chem.purdue.edu, needs-clearance). Dimensions are inferred from the shell.
+- Gaps: the hall's real side-wall finish and row count are guesses from one photo. The mezzanine is visual only. Busts and the sculpture are simple primitives.
+
 ## Honest gaps
 
 - Windows are parallax-glass panes with mullions. No real sash depth or AC-unit variety, and AC boxes are random.
@@ -60,5 +72,7 @@ Resume round (black blob): the ground-shade blob on the plaza paving was fixed u
 | shrub and hedge leaf texture, bush and hedge meshes | procedural, `lib/alt-academic-core-brown-plants.js` | H2 (code) | project code |
 | reference photos (not shipped) | `reference/alt/wetherill/sources.txt` (Flickr: Brandon Bartoszek, tim_1522, Purdue Admissions, BoilerMap, Traci Lawson: all rights reserved, **needs-clearance**; ChicagoAtNight CC BY-ND 2.0) | various | see file |
 | roof plan reference | Esri World Imagery (via `data/raw/alt-academic-core/aerial.py`) | Esri, Maxar, Earthstar Geographics | reference only, **needs-clearance** |
+| interior reference photos (not shipped) | `reference/alt/wetherill/sources.txt`, interior section: i01 Wikimedia (Purdue University, CC BY 3.0); i11–i16 chem.purdue.edu Leighty Commons page | Purdue University / Department of Chemistry | i01 CC BY 3.0; i11–i16 unknown, **needs-clearance** |
+| interior canvases (tile, slats, mosaic, signage, periodic table, panels) | procedural, `lib/alt-academic-core-wetherill-interior.js` | academic-core (code) | project code |
 
 The texture build script is `data/raw/alt-academic-core/wthr_tex.py`. Raw Poly Haven sets are in `data/raw/alt-academic-core/ph/`.

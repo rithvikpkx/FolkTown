@@ -8,6 +8,7 @@
 import data from './data/alt-dorms-north.json';
 import { hall, rectRing, TW_PAD } from './lib/alt-dorms-north-hall.js';
 import { wileyLobby } from './lib/wiley-lobby.js';
+import { walkNoGrass } from './lib/alt-academic-core-nograss.js';
 
 export const ID = 'wiley';
 const VIEW = { x: -563, z: -177 };
@@ -22,12 +23,18 @@ export async function build(G = {}) {
     links: [{ z0: -258.4, z1: -252.4, lobby: true }, { z0: -228.0, z1: -223.4, lobby: false }],
     annex: [{ x0: -566.85, z0: -267.84, x1: -557.72, z1: -265.7, top: 4.2, out: -1, doors: 2 }, { x0: -557.72, z0: -269.65, x1: -552.55, z1: -265.7, top: 4.6, out: -1, doors: 1 }],
     lot: -1, sign: true, pad: TW_PAD, padKey: 'alt-dn-tw',
+    // the upper lounge's block windows (N face x -581.1..-566.5, W face) are clear glass, so the lounge reads from outside
+    blockClear: (f, a, b) => { const p = f.P(0, 0, 0), m = f.P((a + b) / 2, 0, 0); return (f.n[1] < -0.9 && Math.abs(p[2] + 265.7) < 0.05 && m[0] < -566.5) || (f.n[0] < -0.9 && Math.abs(p[0] + 581.1) < 0.05 && m[2] > -265.7 && m[2] < -242.9); },
     openLobby: (v) => v.wx === -593.3, // the west lobby's storefront is enterable (lib/wiley-lobby.js draws the rooms behind it)
     skipFace: (f) => f.n[1] < -0.9 && Math.abs(f.P(0, 0, 0)[2] - JOINT) < 0.05,
     stairAlong: (f) => (f.P(1, 0, 0)[2] - f.P(0, 0, 0)[2] > 0 ? 1 : -1), // mirrored: flights run south, away from the lot
     roofUnits: [[-575, -221.7, -550, -218.5, 1.6], [-566, -243, -560, -238, 1.2], [-552, -255.5, -548, -251, 1.4], [-574, -250, -571, -247, 0.9, 'stone']],
   });
   const { K, B, SITE } = H;
+  // loader `noGrass`: every walk and pad this module lays, so the near-camera grass tufts stay off the paving
+  const noGrass = [], walk0 = H.walk, plaza0 = H.plaza;
+  H.walk = (pts, w = 2.0, buf) => { noGrass.push(...walkNoGrass([[w, pts]], 0.15)); return walk0(pts, w, buf); };
+  H.plaza = (r, buf, y) => { noGrass.push(r.map((p) => [p[0], p[1]])); return plaza0(r, buf, y); };
 
   // ---------- parking court to the north (shared with Tarkington, whose half runs on to the Tarkington Drive exit) ----------
   const LOT = rectRing(-580.2, JOINT + 0.4, -549.0, -269.6);
@@ -43,6 +50,10 @@ export async function build(G = {}) {
     for (const sd of [-2.2, 2.2]) { const p = L.f.P(L.c + sd, 0, L.out + 0.8), q = L.f.P(L.c + sd, 0, L.out + 6.6); H.chainPosts([[p[0], p[2]], [(p[0] + q[0]) / 2, (p[2] + q[2]) / 2], [q[0], q[2]]]); }
     const l = L.f.P(L.c - 3.4, 0, L.out + 4.5); H.poleLight(l[0], l[2], 7.5, Math.atan2(L.f.n[1], L.f.n[0]) + Math.PI);
     const t = L.f.P(L.c + 2.9, 0, L.out + 1.2); H.trash(t[0], t[2]);
+    // photo: clipped hedges either side of the steps, from the stair cheeks out to the storefront corners
+    for (const sg of [-1, 1]) { const pts = []; for (let s = 2.3; s <= 4.75; s += 0.6) { const p = L.f.P(L.c + sg * s, 0, L.out - 1.1); pts.push([p[0], p[2]]); } H.shrubs(pts, 0.55, 0.95); }
+    const lz = [L.f.P(L.c - 1.8, 0, 0), L.f.P(L.c + 1.8, 0, L.out + 0.2)]; // the stair + landing footprint
+    noGrass.push(rectRing(Math.min(lz[0][0], lz[1][0]), Math.min(lz[0][2], lz[1][2]), Math.max(lz[0][0], lz[1][0]), Math.max(lz[0][2], lz[1][2])));
   }
   // ---------- stair-bay walks out to the side walks; the side walks ----------
   for (const S of SITE.bayFeet) {
@@ -90,6 +101,11 @@ export async function build(G = {}) {
     for (const [z0, z1, y0, y1] of [[-258.1, -254.25, 0.85, 6.5], [-252.8, -252.61, 0.85, 6.5], [-254.25, -252.8, 0.85, 2.85], [-254.25, -252.8, 5.0, 6.5]]) q(H.B.vest, [[-581.15, y0, z1], [-581.15, y0, z0], [-581.15, y1, z0], [-581.15, y1, z1]]);
     q(H.B.vfloor, [[-593.0, 0.8, -252.61], [-581.2, 0.8, -252.61], [-581.2, 0.8, -258.1], [-593.0, 0.8, -258.1]]);
     q(H.B.vceil, [[-593.0, 6.55, -258.1], [-581.2, 6.55, -258.1], [-581.2, 6.55, -252.61], [-593.0, 6.55, -252.61]]);
+    // the upper lounge behind its clear windows: back walls (E, S), floor and ceiling just outside the interior's faces
+    q(H.B.vest, [[-566.45, 2.85, -265.3], [-566.45, 2.85, -243.25], [-566.45, 5.95, -243.25], [-566.45, 5.95, -265.3]]);
+    q(H.B.vest, [[-566.45, 2.85, -243.25], [-580.7, 2.85, -243.25], [-580.7, 5.95, -243.25], [-566.45, 5.95, -243.25]]);
+    q(H.B.vfloor, [[-580.7, 2.82, -243.25], [-566.45, 2.82, -243.25], [-566.45, 2.82, -265.3], [-580.7, 2.82, -265.3]]);
+    q(H.B.vceil, [[-580.7, 5.95, -265.3], [-566.45, 5.95, -265.3], [-566.45, 5.95, -243.25], [-580.7, 5.95, -243.25]]);
   }
   const WL = wileyLobby(H.baseY, { btop: H.Y.BTOP, ltop: H.Y.LTOP });
   const res = H.finish({ trees, view: VIEW, clear: [LOT] });
@@ -101,5 +117,5 @@ export async function build(G = {}) {
   res.solids = res.solids.filter((s) => s !== blk && !near(bb(s.poly), [-593.3, -258.4, -581.1, -252.4]));
   if (blk) for (const r of [[-566.07, -265.7, -544.05, -217.5], [-581.1, -242.9, -566.07, -217.5]]) res.solids.push({ ...blk, poly: rectRing(...r) });
   res.solids.push(...WL.solids); res.boxes.push(...WL.boxes);
-  return { ...res, navOpen: WL.navOpen, interiorBoxes: WL.interiorBoxes, lights: WL.lights, interior: WL.interior, update() { WL.update(); } };
+  return { ...res, noGrass, navOpen: WL.navOpen, interiorBoxes: WL.interiorBoxes, lights: WL.lights, interior: WL.interior, update() { WL.update(); } };
 }

@@ -361,7 +361,7 @@ export function hall(G, S) {
       const a = xs[k] + (k ? 0.21 : 0.25), b = xs[k + 1] - (k + 1 < n ? 0.21 : 0.25);
       D.items.push({ s0: a, s1: b, y0: Y.UP0, y1: Y.UP1, fn: (yb) => {
         if (yb < Y.SPAN - 0.1) { K.quad(B.coral, f, a, yb, b, Y.SPAN, 0); K.blk(B.white, f, a, Y.SPAN - 0.05, b, Y.SPAN + 0.06, 0, 0.07); for (const s of [a + (b - a) / 3, a + (2 * (b - a)) / 3]) K.blk(B.white, f, s - 0.02, yb, s + 0.02, Y.SPAN, 0, 0.04); }
-        const g0 = Math.max(yb, Y.SPAN + 0.06); K.quad(B.glass, f, a, g0, b, Y.UP1, -0.02); K.blk(B.white, f, (a + b) / 2 - 0.035, g0, (a + b) / 2 + 0.035, Y.UP1, -0.02, 0.05);
+        const g0 = Math.max(yb, Y.SPAN + 0.06); K.quad(S.blockClear?.(f, a, b) ? B.dglass : B.glass, f, a, g0, b, Y.UP1, -0.02); K.blk(B.white, f, (a + b) / 2 - 0.035, g0, (a + b) / 2 + 0.035, Y.UP1, -0.02, 0.05);
       } });
     }
     if (court) {

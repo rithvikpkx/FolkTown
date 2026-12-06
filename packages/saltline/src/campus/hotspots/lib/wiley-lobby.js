@@ -184,11 +184,11 @@ function plan(K, o = {}) {
     }
   }
   // window opening: reveals from the face to the daylight pane (o = -dp), the pane, a frame and a centre mullion
-  function win(f, u0, u1, y0, y1, dp, rev = 'plaster', fr = 'grid') {
+  function win(f, u0, u1, y0, y1, dp, rev = 'plaster', fr = 'grid', pane = true) { // pane false: see-through (the clear outer glass is the hall's)
     for (const [uu, sg] of [[u0, 1], [u1, -1]]) qn(B(rev), f.P(uu, y0, 0), f.P(uu, y0, -dp), f.P(uu, y1, -dp), f.P(uu, y1, 0), f.D.map((v) => v * sg));
     qn(B(rev), f.P(u0, y1, 0), f.P(u1, y1, 0), f.P(u1, y1, -dp), f.P(u0, y1, -dp), [0, -1, 0]);
     qn(B(rev), f.P(u0, y0, 0), f.P(u1, y0, 0), f.P(u1, y0, -dp), f.P(u0, y0, -dp), [0, 1, 0]);
-    fq('day', f, u0, u1, y0, y1, -dp);
+    if (pane) fq('day', f, u0, u1, y0, y1, -dp);
     const o1 = -dp + 0.025, um = (u0 + u1) / 2;
     K.beam(B(fr), f.P(um, y0, o1), f.P(um, y1, o1), 0.05);
     for (const uu of [u0 + 0.025, u1 - 0.025]) K.beam(B(fr), f.P(uu, y0, o1), f.P(uu, y1, o1), 0.05);
@@ -326,12 +326,12 @@ function plan(K, o = {}) {
   // ---------------------------------------------------------------- lounge walls
   const uN = frame([UX0, UZ0], [UX1, UZ0], [0, 1]), uW = frame([UX0, UZ0], [UX0, UZ1], [1, 0]), uS = frame([UX0, UZ1], [UX1, UZ1], [0, -1]), uE = frame([UX1, UZ0], [UX1, UZ1], [-1, 0]);
   const clampS = (f, s) => Math.max(0.18, Math.min(f.L - 0.18, s));
-  // N and W: navy with the block's windows (daylight panes just inside the stone layer), pleated curtains, a rod, teak window seats
+  // N and W: navy with the block's windows (see-through: the hall's clear outer glass, S.blockClear), pleated curtains, a rod, teak window seats
   const winWall = (f, wins) => {
     const holes = wins.map(([u0, u1, y0]) => ({ u0, u1, y0, y1: 5.75 }));
     face('navy', f, 0, f.L, FU, CU, holes);
     for (const h of holes) {
-      win(f, h.u0, h.u1, h.y0, h.y1, 0.06, 'navy', 'alum');
+      win(f, h.u0, h.u1, h.y0, h.y1, 0.06, 'navy', 'alum', false);
       for (const [a, b] of [[h.u0 - 0.36, h.u0 + 0.02], [h.u1 - 0.02, h.u1 + 0.36]]) pleats(f, clampS(f, a), clampS(f, b), 3.4, BK - 0.05, 0.03, 0.15, 6);
       K.beam(B('alum'), f.P(clampS(f, h.u0 - 0.4), BK - 0.05, 0.12), f.P(clampS(f, h.u1 + 0.4), BK - 0.05, 0.12), 0.025);
     }
@@ -342,7 +342,7 @@ function plan(K, o = {}) {
   { const holes = WIN_W.map(([a, b]) => ({ u0: a - UZ0, u1: b - UZ0, y0: 3.86, y1: 5.75 }));
     face('navy', uW, 0, uW.L, FU, CU, [...holes, { u0: DZ0 - UZ0, u1: DZ1 - UZ0, y0: FU, y1: DY }]);
     for (const h of holes) {
-      win(uW, h.u0, h.u1, h.y0, h.y1, 0.06, 'navy', 'alum');
+      win(uW, h.u0, h.u1, h.y0, h.y1, 0.06, 'navy', 'alum', false);
       for (const [a, b] of [[h.u0 - 0.36, h.u0 + 0.02], [h.u1 - 0.02, h.u1 + 0.36]]) pleats(uW, clampS(uW, a), clampS(uW, b), 3.4, BK - 0.05, 0.03, 0.15, 6);
       K.beam(B('alum'), uW.P(clampS(uW, h.u0 - 0.4), BK - 0.05, 0.12), uW.P(clampS(uW, h.u1 + 0.4), BK - 0.05, 0.12), 0.025);
     }
@@ -452,7 +452,8 @@ export function wileyLobby(baseY = 0, o = {}) {
     interior: {
       // the storefront glass is clear, so the lobby (and the lounge doorway beyond) reads from the lot: show within `see` of it
       anchor: [-578, -255], radius: 120, show: 6,
-      entrances: [[-587.2, -258.3, baseY + 2.5]], see: 50,
+      // the lounge's block windows are clear too (hall S.blockClear): its N and W window walls are entrances as well
+      entrances: [[-587.2, -258.3, baseY + 2.5], [-577.4, -265.7, baseY + 4.8], [-570.0, -265.7, baseY + 4.8], [-581.1, -262.0, baseY + 4.8], [-581.1, -247.0, baseY + 4.8]], see: 50,
       build: () => {
         const M = materials(), K = createInterior({ materials: M, meshOnly: true, name: 'wiley-lobby' });
         plan(K, o);

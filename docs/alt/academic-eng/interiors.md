@@ -274,7 +274,7 @@ Exterior changes (`krannert.js`)
 - Colliders changed: the footprint slab solid is split. Solid index 0 is now the west strip rect(XW, ZN, 245.2, ZL), and
   13 slab pieces are appended after the walk-tree trunks (south and west parts, the tower, the north walls either side
   of the door, a noNav lintel, the lift core, and noNav over-ceiling solids at 3.95 up, 8.9 up over the void). The
-  interior appends its own colliders (97 solids, 79 boxes after the polish, which added booth and club-chair boxes).
+  interior appends its own colliders (97 solids, 79 boxes after the polish, which added booth and club-chair boxes; 82 after the density pass: the display case and the tub pair).
   There are no krannert entries in `collision-fixes.json`. No `krannert.js` collider change since the first pass.
   The bake is stale for `krannert`.
 - Capsule walk (`moveCapsule`, krannert.js colliders): canopy → door → lobby → lounge (and the deep lounge) → window
@@ -294,11 +294,28 @@ Polish pass (after photos 4351 / 4374)
   south wall (maple backer, navy panel "THE KRANNERT DRAWING ROOM" with name rows, gold rails).
 - Light: all eight lights warm (0xffe2c0) and lifted; tile and terrazzo emissives warmed.
 
+Density pass (coordinator note after photo pair 4374)
+- Team rooms: the glass openings are taller and wider (about 1.9 x 2.65 m), each with a white door mullion and head rail,
+  a pair of steel pulls and a frosted manifestation band at 1.08 to 1.38 m, so the fronts read as glass at a grazing
+  angle instead of a grey wall. The rooms behind are bright (a `vcE` bucket: vertex colour with a stronger emissive, the
+  same shader program as `vc`), the alcoves have room-side faces, and the chairs are blue / teal.
+- The closed service block (x 288.5 to 293.0) is now a fifth glass meeting room with a maple table, six orange chairs
+  and a screen. On its east face, towards the cafe, there is a lit display case (maple plinth, glass box, two shelves,
+  gold awards and books) under a Drawing Room poster.
+- Foreground: a tub-chair pair and a side table on the runner edge in front of the east sectional (photo 4374).
+- Upholstery print: a heathered weave of long horizontal light and dark dashes with channel seams every 0.125 m, over
+  smaller diamonds, so the sectionals and club chairs still read as patterned fabric at 10 m or more.
+- The team-room light moved to (283, 2.7, 396.6), distance 12, to cover all five rooms. There are still 8 lights.
+
 Numbers
-- Interior: 21 meshes, 13.3k tris, 8 lights (K.light), lazy, no interior mesh casts shadows.
-- Near module: about 21 draws, 38k tris (4 of the draws are the veil meshes); far: 3 draws.
-- Approach walk (`tools/hifi/interior-perf.mjs krannert`, after the polish): worst frame 34 ms, 0 frames over 50 ms,
-  0 new shader programs. Inside: 751 calls (whole scene), p95 12.3 ms.
+- Interior: 22 meshes, 14.7k tris (density pass), 8 lights (K.light), lazy, no interior mesh casts shadows.
+- Near module: 19 module draws plus the 22 interior meshes, about 50k tris (4 of the module draws are the veil meshes);
+  far: 3 draws.
+- Approach walk (`tools/hifi/interior-perf.mjs krannert`, after the density pass, uncapped): 1990 frames, mean 13.1 ms
+  (76 fps), p95 14.9 ms, worst 30.7 ms, 0 frames over 50 ms, 0 new shader programs. Inside: 686 calls (whole scene), mean
+  12.2 ms (82 fps), p95 13.8 ms.
+- Capsule walk after the density pass, fixes ON and OFF identical (0 krannert fixes, 0 stale): every route passes, door
+  lanes x 265.2 / 265.9 / 266.6 reach the lobby, and the new display case, the tub pair and the room-5 glass block.
 - Far-pack: interior meshes are never packed. At (410, 372) the interior is hidden and the veil is back.
 
 References: `reference/alt/krannert/interior/` (six OfficeWorks project photos, needs-clearance; list in
@@ -309,14 +326,14 @@ lattice and signs are canvas generated.
 
 Gaps
 - The stair position, void size and L2 are inferred; L2 is a landing stub only.
-- Team rooms are not enterable; the service block is inferred; the pod was moved to match photo 4383.
+- Team rooms (now five, including the former service block) are not enterable; the pod was moved to match photo 4383.
 - The lounge depth (to z 397) is inferred.
 
 Not interior: the hitch near Stanley Coulter (see the CL50 section) came from `roads.js` areaFill tile builds, not from
 the trees and not from any interior here. It is fixed on map-refine.
 
 Shots: `docs/alt/shots/academic-eng/int-krannert-*.jpg` (photo pairs 4351, 4374, 4383, 4400; stair, landing, entry day,
-entry night, wide, far).
+entry night, wide, far; density pass: rooms, case).
 
 ## ME Gatewood Wing, Dr. Milton B. Hollander Atrium (`me`)
 

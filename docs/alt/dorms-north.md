@@ -356,6 +356,37 @@ The kit car (`car()` in `lib/alt-dorms-north-kit.js`) is a detailed procedural s
   - Capsule route: every pass leg is ok, and every walk-into leg stops at the face.
   - Shots: refreshed `int-earhart-{vest,room}.jpg`, plus a new `int-earhart-booths.jpg`.
 
+### Meredith South lounges (6 Dec, `meredith-south-interior.js`)
+- **Code:** `hotspots/lib/meredith-south-interior.js`, wired in `hotspots/meredith-south.js` (every edit marked `interior:`). Colliders, interiorBoxes, navOpen and the 6 light descriptors come from a dry pass at load. The meshes are built on approach by the kit's `runPlan` (10 sections, about 6 ms a frame), behind a promise guard. `interior.warm` draws the canvases and builds the materials first.
+- **References:** `reference/alt/meredith-south/ms-13` (kitchen), `ms-14` (study lounge) and `ms-15` (glass-bay lounge).
+- **Community kitchen** (ms-13, walkable): you enter it through the storefront door from the north courtyard.
+  - Polished concrete floor, a charcoal lay-in ceiling, and a white floating soffit over the island with three bronze open-cube LED pendants.
+  - A grey-wood island with a quartz top, waterfall ends and three mesh bar stools.
+  - The east wall counter: range, sink, dishwasher and microwave, with a walnut end panel, a tumbling-block backsplash and a steel chimney hood.
+  - Two maple cafe tables, a bar-height round table, the round white column and a bulletin board.
+- **Study lounge** (ms-14, walkable): you reach it through the door in the partition at its west end.
+  - Grey plank carpet, a lay-in ceiling with LED slots and a bulkhead.
+  - White T-leg tables with black task chairs, and grey-wood cabinets with a quartz top under a green-framed window into the kitchen.
+  - A projection screen between drapes on the First Street windows, a whiteboard and a column.
+  - The glass wall to the lobby is see-only (lime and yellow walls, TV, reception counter, bench).
+- **Glass-bay lounges** (ms-15), see-only from First Street on six floors: carpet with yellow chevrons, grey club chairs and grey-wood drum tables.
+- **`meredith-south.js`:**
+  - North face of M: a storefront hole with a door bay (`storefrontN`).
+  - South face: two clear windows into the study (`clearAt`).
+  - GBE glass: clear below the spandrel (`glass(..., {clear})`). A new `clearG` material is used for the clear panes. The GBE prism is replaced by precast quads, so the bays are hollow.
+  - Eager stand-ins (walls, ceilings and floors set back behind the interior faces) show until the interior builds.
+  - The M footprint solid is replaced by the interior shell, furniture solids and floor boxes. `covers` keeps the full M footprint.
+  - Everything else is byte-identical: trees, props, the far group and every other near bucket, so the RNG stream is unchanged. No shared kit was edited.
+- **Budgets:** 19 draws, 18.1k tris, 6 lights. Interior meshes cast no shadows.
+- **Perf** (uncapped approach from (-772, 30), 148 m out, to the courtyard door, headless; 2 runs per arm, interleaved; interior on with `&itrace=1` vs `&interiors=0`):
+  - Build: 127 and 199 ms. The build frame was 16.5 and 34.3 ms, with 6.2 and 9.6 ms of sync work. The longest single plan step was 3.9 ms, and the whole plan is about 6 ms.
+  - `warm` (5 steps) had finished before the build both times.
+  - Frames over 50 ms: 8 and 3 with the interior on, 2 and 5 with it off. All of them come in the load phase or around Niswonger's `airport_brick` compile, away from the build. p50 was 12.4 and 15.2 ms on, 15.4 and 15.5 ms off; p95 was about 33 ms in all four runs.
+  - The interior adds 2 programs, the kit's shared `interior_light_pool`, the same as Earhart. They compile asynchronously while the interior is hidden.
+- **Colliders:** checked with the capsule sim (`moveCapsule`). The route goes from the courtyard, through the storefront door and the kitchen, through the partition door and the study, and back out. Every pass leg is ok. Walking into each of these stops at its face: the First Street wall (z 194.15), the study east wall (x −765.5), the lobby glass (x −780.5), the partition from both sides (z 183.65 and 185.18 at the cabinets), the island (x −770.85), the counter (x −768.5), and the storefront from inside (z 174.7) and outside (z 173.65). The door step is 0.02 m.
+- **Textures** (CC0, 512², in `public/campus/hifi/dn-interiors/`): `ms-quartz.jpg` (ambientCG Marble012), `ms-greywood.jpg` and `ms-maple.jpg` (Poly Haven oak_veneer_01, greyed and lightened), `ms-carpet.jpg` (ambientCG Carpet012, greyed and multiplied by a drawn plank pattern). Everything else is drawn on canvas in code.
+- **Shots:** `docs/alt/shots/dorms-north/int-mersouth-*.jpg`.
+
 ### Owen Hall (`owen`): context fixes
 The coordinator flagged three objects from a camera at (-520, g+6, -560). That camera is inside the east wing (GIS x -531.6..-519.5), so two of the three are the building seen from within:
 - The grey slab at y 11.3 is the east wing's roof seen from below. It is not floating.

@@ -15,7 +15,10 @@
 //  - Flat white roofs with light precast coping; ribbed light-grey mechanical screens on each block (ms-20, ortho); brick penthouses.
 //  - Two monument signs: black panel, cream serif lettering, cast-stone cap, brick plinth (ms-10, ms-25).
 // Gaps: the north face is known only from construction photos (finished doors and landscaping assumed); the east end above the colonnade
-// and the middle block's exact storey count are estimated; interiors (lounges seen through the glass) are not built.
+// and the middle block's exact storey count are estimated.
+// interior: the ground-floor community kitchen and study lounge (walkable, through the north courtyard storefront), the lobby
+// behind the study's glass wall and the six glass-bay lounges (see-only) come from lib/meredith-south-interior.js (ms-13..15);
+// the storefront, two First Street windows and the east glass bay are clear glass with stand-in rooms behind them.
 import { DoubleSide } from 'three';
 import { std } from './lib/common.js';
 import { canvasTex } from './lib/g7-extras-kit.js';
@@ -23,6 +26,7 @@ import { kit } from './lib/g5-farwest-kit.js';
 import { brickTex } from './lib/alt-dorms-w-tudor.js';
 import { modernMats, facade, westSite, SU, SV } from './lib/alt-dorms-w-modern.js';
 import { leafyShrubs } from './lib/alt-dorms-w-fh.js';
+import { meredithSouthInterior } from './lib/meredith-south-interior.js'; // interior:
 
 const CEN = [-773, 190];
 const G0 = 4.8, ST = 3.05, PAR = 0.9;
@@ -70,7 +74,9 @@ export async function build() {
     rtu: std({ color: 0xbfc1bf, roughness: 0.6, metalness: 0.35 }),
     glassF: std({ color: 0x5d717c, roughness: 0.25, metalness: 0.5 }),
     tinted: std({ color: 0x2f3c3a, roughness: 0.15, metalness: 0.6 }),
+    clearG: std({ color: 0xcfe3dc, roughness: 0.05, metalness: 0.1, transparent: true, opacity: 0.16, depthWrite: false }), // interior: clear glass
   }), { FAR: 250 }); leafyShrubs(K);
+  K.M.clearG.userData.clearGlass = true; K.M.clearG.name = 'meredith-south_clear_glass'; // interior:
   const { B, F } = K;
   const seg = (a, b, n) => K.face(a, b, n);
   const WIN = { w: 1.15, h: 1.75, sill: 0.75, cols: 2, rows: [], tint: [0.22, 0.27, 0.3], blinds: 0.45 }; // paired casements (ms-08, ms-17)
@@ -91,7 +97,11 @@ export async function build() {
     holes.push(...gw);
     const fr = facade(K, f, { floors: o.up === false ? [] : ups(nUp), top, win: WIN, bay: 3.1, margin: mg, holes, skip,
       bands: [[G0 - 0.42, G0 - 0.02, 0.07]], coping: { h: 0.32, o: 0.06, buf: 'coping' }, fbay: 3.1, fstorey: ST });
-    gw.forEach(([s0, y0, s1, y1]) => K.win(f, s0, y0, s1, y1, { ...SF, cols: s1 - s0 > 2 ? 2 : 1, rows: [3.05] }));
+    gw.forEach(([s0, y0, s1, y1]) => { // interior: burnAt / clearAt keep the kit RNG in step (same draws as K.win's panes)
+      const c = (s0 + s1) / 2, cols = s1 - s0 > 2 ? 2 : 1;
+      if (o.burnAt?.(c) || o.clearAt?.(c)) { burn(cols * 2, SF.blinds); if (o.clearAt?.(c)) clearWin(f, s0, y0, s1, y1, cols, 3.05); return; }
+      K.win(f, s0, y0, s1, y1, { ...SF, cols, rows: [3.05] });
+    });
     for (const [sc, sw] of strips) strip(f, sc, nUp, sw);
     // corbelled darker brick heads over the upper windows (ms-08, ms-17)
     if (o.up !== false) for (let j = 0; j < nUp; j++) for (let i = 0; i < fr.n; i++) {
@@ -103,6 +113,31 @@ export async function build() {
     for (const y of [0.42, 1.08, 1.74, 2.4, 3.06, 3.72]) K.wall(B.groove, f, 0, y, L, y + 0.05, holes, 1, 1, 0.006);
     return { ...fr, holes };
   }
+  // interior: burn n kit panes' RNG draws (gcol, then the blind test and its two draws)
+  const burn = (n, bl) => { for (let i = 0; i < n; i++) { K.R(); if (K.R() < bl) { K.R(); K.R(); } } };
+  const rev = (f, s0, y0, s1, y1, dep, sill = true) => { const P = f.P, rv = B.precast; // K.win's reveals
+    rv.q(P(s0, y0, 0), P(s0, y0, -dep), P(s0, y1, -dep), P(s0, y1, 0), 1, 1); rv.q(P(s1, y0, -dep), P(s1, y0, 0), P(s1, y1, 0), P(s1, y1, -dep), 1, 1);
+    rv.q(P(s0, y1, 0), P(s0, y1, -dep), P(s1, y1, -dep), P(s1, y1, 0), 1, 1); if (sill) rv.q(P(s0, y0, -dep), P(s0, y0, 0), P(s1, y0, 0), P(s1, y0, -dep), 1, 1); };
+  const fr2 = (s0, y0, s1, y1, f, oa, ob) => { K.quad(B.frame, f, s0, y0, s1, y1, oa); K.quad(B.frame, f, s1, y0, s0, y1, ob); }; // frame seen from both sides
+  // interior: a clear storefront window (room behind): deep reveals, clear glass, a slim dark frame from both sides
+  function clearWin(f, s0, y0, s1, y1, cols, ty) {
+    const fw = 0.07, fb = (a0, b0, a1, b1) => fr2(a0, b0, a1, b1, f, -0.14, -0.22);
+    rev(f, s0, y0, s1, y1, 0.35); K.quad(B.clearG, f, s0, y0, s1, y1, -0.18);
+    fb(s0, y0, s1, y0 + fw); fb(s0, y1 - fw, s1, y1); fb(s0, y0, s0 + fw, y1); fb(s1 - fw, y0, s1, y1); fb(s0, ty - fw / 2, s1, ty + fw / 2);
+    if (cols === 2) fb((s0 + s1) / 2 - fw / 2, y0, (s0 + s1) / 2 + fw / 2, y1);
+  }
+  // interior: the courtyard storefront into the community kitchen (north face, s 16.8..29.0: eight 1.525 m bays, the door in the
+  // third, its leaves swung in by the interior lib), clear glass to a transom at 3.0, a shaded band above
+  const DHN = 2.45; // storefront door head (interior lib DH)
+  function storefrontN(f, s0, s1, ds0, ds1) {
+    const H = 3.85, n = 8, bw = (s1 - s0) / n, mb = (a0, b0, a1, b1) => { K.blk(B.frame, f, a0, b0, a1, b1, -0.26, -0.14); K.quad(B.frame, f, a1, b0, a0, b1, -0.26); };
+    rev(f, s0, 0, s1, H, 0.35, false);
+    K.quad(B.clearG, f, s0, 0.02, ds0, 3.0, -0.2); K.quad(B.clearG, f, ds1, 0.02, s1, 3.0, -0.2); K.quad(B.clearG, f, ds0, DHN, ds1, 3.0, -0.2); K.quad(B.clearG, f, s0, 3.0, s1, H, -0.2);
+    K.quad(B.soffit, f, s0, 3.0, s1, H, -0.22);
+    for (let k = 0; k <= n; k++) { const s = s0 + k * bw; mb(k === 0 ? s : s - 0.035, 0, k === n ? s : s + 0.035, H); }
+    mb(s0, 2.965, s1, 3.035); mb(ds0, DHN, ds1, DHN + 0.07); mb(s0, H - 0.07, s1, H);
+    mb(s0, 0, ds0, 0.08); mb(ds1, 0, s1, 0.08);
+  }
   // vertical strip window (west end, W block east end: ms-03, ms-12): stacked two-pane units in a white frame, floors 2..top
   const strip = (f, c, nUp, w = 1.4) => {
     const y0 = G0 + 0.45, y1 = roofY(nUp) - 0.35;
@@ -112,8 +147,17 @@ export async function build() {
   };
   // glass skin on a face (free-standing at o +0.03 on a backing): white floor bands, thin sill transoms, white mullions
   function glass(f, s0, y0, s1, y1, floors, o = {}) {
+    const rows = floors.filter((y) => y > y0 + 0.5 && y < y1 - 0.5).map((y) => y + 0.95);
+    if (o.clear) { // interior: clear glass on the lounges (same mullions and transoms as K.curtain, its pane draws burnt), dark above the top ceiling
+      const n = Math.max(1, Math.round((s1 - s0) / (o.bay ?? 1.85))), xs = Array.from({ length: n + 1 }, (_, i) => s0 + ((s1 - s0) * i) / n), ys = [y0, ...rows, y1];
+      burn(n * (ys.length - 1), 0.08);
+      K.quad(B.dark, f, s0, o.clear, s1, y1, -0.05); K.quad(B.clearG, f, s0, y0, s1, y1, 0.03);
+      for (const x of xs) K.blk(B.sash, f, x - 0.035, y0, x + 0.035, y1, 0.03, 0.13);
+      for (const y of ys) K.blk(B.sash, f, s0, y - 0.035, s1, y + 0.035, 0.03, 0.09);
+    } else {
     K.quad(o.back ?? B.dark, f, s0, y0, s1, y1, -0.05);
-    K.curtain(f, s0, y0, s1, y1, { dep: -0.03, bay: o.bay ?? 1.85, rows: floors.filter((y) => y > y0 + 0.5 && y < y1 - 0.5).map((y) => y + 0.95), mbuf: B.sash, mw: 0.07, md: 0.1, reveal: false, tint: o.tint ?? [0.26, 0.34, 0.34], blinds: 0.08 });
+    K.curtain(f, s0, y0, s1, y1, { dep: -0.03, bay: o.bay ?? 1.85, rows, mbuf: B.sash, mw: 0.07, md: 0.1, reveal: false, tint: o.tint ?? [0.26, 0.34, 0.34], blinds: 0.08 });
+    }
     for (const y of floors) if (y >= y0 - 0.01 && y <= y1 + 0.01) K.blk(B.sash, f, s0, y - 0.17, s1, y + 0.17, -0.03, 0.12);
     K.blk(B.sash, f, s0, y0, s1, y0 + 0.3, -0.03, 0.14); K.blk(B.sash, f, s0 - 0.12, y1 - 0.5, s1 + 0.12, y1 + 0.02, -0.03, 0.16);
     K.blk(B.sash, f, s0 - 0.1, y0, s0 + 0.12, y1, -0.03, 0.16); K.blk(B.sash, f, s1 - 0.12, y0, s1 + 0.1, y1, -0.03, 0.16);
@@ -154,8 +198,9 @@ export async function build() {
   }
 
   // ---------------------------------------------------------------- middle block (7 storeys)
-  { { const f = seg(M[3], M[2], [0, 1]); brickFace(f, NM, { ground: 'shop', strips: [[f.at(-782.2, 194.85), 2.6]] }); }
-    brickFace(seg(M[0], M[1], [0, -1]), NM, { ground: 'win' });
+  { { const f = seg(M[3], M[2], [0, 1]); brickFace(f, NM, { ground: 'shop', strips: [[f.at(-782.2, 194.85), 2.6]], clearAt: (c) => Math.abs(c - 9.2) < 0.15 || Math.abs(c - 15.4) < 0.15 }); } // interior: the study's windows
+    { const f = seg(M[0], M[1], [0, -1]), sA = f.at(-768.1, 174), sB = f.at(-780.3, 174), dA = f.at(-771.15, 174), dB = f.at(-772.675, 174); // interior: storefront
+      brickFace(f, NM, { ground: 'win', holes: [[sA, 0, sB, 3.85]], burnAt: (c) => c > sA && c < sB }); storefrontN(f, sA, sB, dA, dB); }
     brickFace(seg(M[1], M[2], [1, 0]), NM, { ground: 'none', up: false }); // above the east block, otherwise hidden
     K.flatRoof(M, roofY(NM), { ph: PAR, t: 0.3, cop: 'precast', copO: 0 });
   }
@@ -182,8 +227,10 @@ export async function build() {
     for (let i = 0; i < 3; i++) brickFace(seg(E[i], E[i + 1], i === 1 ? [1, 0] : [0, -1]), NE, { ground: 'none', up: false });
     K.flatRoof(E, roofY(NE), { ph: PAR, t: 0.3, cop: 'precast', copO: 0 });
     // glass bay at the SW corner of the east block, one storey above it (ms-01, ms-03, ms-04)
-    K.prism(B.precast, GBE, 0, tG, 0.5, 0.5, { top: false });
-    for (const [a, b, n] of [[GBE[3], GBE[0], [-1, 0]], [GBE[2], GBE[3], [0, 1]]]) { const f = seg(a, b, n); glass(f, 0.25, G0, f.L - 0.25, roofY(NM) + 0.3, ups(NM)); shopfront(f, 0.25, f.L - 0.25); K.blk(B.precast, f, -0.05, roofY(NM) + 0.3, f.L + 0.05, tG, -0.02, 0.1); }
+    // interior: the precast prism opened behind the clear glass (solid below G0 and at the corners)
+    for (const [a, b, n] of [[GBE[0], GBE[1], [0, -1]], [GBE[1], GBE[2], [1, 0]]]) { const f = seg(a, b, n); K.quad(B.precast, f, 0, 0, f.L, tG, 0, 0.5, 0.5); }
+    for (const [a, b, n] of [[GBE[3], GBE[0], [-1, 0]], [GBE[2], GBE[3], [0, 1]]]) { const f = seg(a, b, n); K.quad(B.precast, f, 0, 0, f.L, G0, 0, 0.5, 0.5); K.quad(B.precast, f, 0, G0, 0.25, tG, 0, 0.5, 0.5); K.quad(B.precast, f, f.L - 0.25, G0, f.L, tG, 0, 0.5, 0.5); }
+    for (const [a, b, n] of [[GBE[3], GBE[0], [-1, 0]], [GBE[2], GBE[3], [0, 1]]]) { const f = seg(a, b, n); glass(f, 0.25, G0, f.L - 0.25, roofY(NM) + 0.3, ups(NM), { clear: ups(NM)[NM - 1] + 2.86 }); shopfront(f, 0.25, f.L - 0.25); K.blk(B.precast, f, -0.05, roofY(NM) + 0.3, f.L + 0.05, tG, -0.02, 0.1); }
     K.flatRoof(GBE, roofY(NM), { ph: PAR, t: 0.25, cop: 'precast', copO: 0 });
   }
 
@@ -234,6 +281,24 @@ export async function build() {
 
   // solids: the colonnade recess and the breezeway stay walkable (the bridge is not a solid)
   const Es = E.map(([x, z]) => [x, z]); Es.splice(13, 2, [-702.72, COL.z], [COL.x0, COL.z], [COL.x0, 202.0], [-745.5, 202.0]);
-  const h = K.finish({ solids: [W, GBW, TWR, M, GBE, Es], centre: CEN, trees: site.trees, stats: {} });
+  // interior: stand-in rooms behind the clear glass (seen past the interior's show distance, before its meshes are built), set
+  // back of the interior's own surfaces, facing into the rooms; openings left open
+  { const S = B.soffit, R4 = (x0, z0, x1, z1) => [[x0, z0], [x1, z0], [x1, z1], [x0, z1]];
+    const wl = (a, b, n, y0, y1, holes = []) => { const f = seg(a, b, n), hs = holes.map(([x0, h0, x1, h1]) => { const p = f.at(x0, a[1]), q = f.at(x1, a[1]); return [Math.min(p, q), h0, Math.max(p, q), h1]; }); K.wall(S, f, 0, y0, f.L, y1, hs); };
+    const ceil = (x0, z0, x1, z1, y) => S.q([x0, y, z0], [x1, y, z0], [x1, y, z1], [x0, y, z1], 1, 1);
+    K.fillPoly(B.conc, R4(-780.85, 174.35, -765.15, 194.5), -0.02, 0.3); ceil(-780.85, 174.35, -765.15, 194.5, 3.93);
+    wl([-780.85, 174.35], [-780.85, 184.0], [1, 0], 0, 3.93); wl([-767.45, 174.35], [-767.45, 184.0], [-1, 0], 0, 3.93);
+    wl([-765.15, 184.2], [-765.15, 194.5], [-1, 0], 0, 3.93); wl([-785.05, 184.2], [-785.05, 194.5], [1, 0], 0, 3.93);
+    wl([-780.85, 174.32], [-767.45, 174.32], [0, 1], 0, 3.93, [[-780.3, 0, -768.1, 3.0]]); // behind the storefront wall
+    for (const [z, n] of [[184.03, [0, -1]], [184.17, [0, 1]]]) wl([-780.85, z], [-765.15, z], n, 0, 3.93, [[-780.25, 0, -779.15, 2.2], [-777.0, 1.05, -768.2, 2.55]]); // partition
+    wl([-785.05, 194.53], [-765.15, 194.53], [0, -1], 0, 3.93, [[-777.25, 0.55, -774.75, 3.85], [-771.05, 0.55, -768.55, 3.85]]); // First Street wall
+    wl([-751.3, 194.88], [-745.53, 194.88], [0, 1], G0, roofY(NM)); wl([-745.53, 194.88], [-745.53, 202.0], [-1, 0], G0, roofY(NM)); // glass bay
+    for (const yf of ups(NM)) { K.fillPoly(B.conc, R4(-751.3, 194.88, -745.53, 202.0), yf - 0.01, 0.3); ceil(-751.3, 194.88, -745.53, 202.0, yf + 2.9); }
+  }
+  // interior: the middle block's footprint solid is replaced by the interior's shell and furniture colliders
+  const I = meredithSouthInterior(0);
+  const h = K.finish({ solids: [W, GBW, TWR, GBE, Es, ...I.solids], centre: CEN, trees: site.trees, stats: {} });
+  h.boxes = I.boxes; h.interiorBoxes = I.interiorBoxes; h.navOpen = I.navOpen; h.lights = I.lights; h.interior = I.interior;
+  h.covers = [W, GBW, TWR, M, GBE, Es]; // hotspot covers: full footprints
   return { ...h, view: { x: -773, z: 236 }, replaces: ['way/859157050'] };
 }

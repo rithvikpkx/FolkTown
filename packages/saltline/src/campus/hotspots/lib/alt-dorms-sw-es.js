@@ -147,6 +147,9 @@ export function buildTwin(K, cfg) {
     for (const s of posts) tint(B.cream, PK, () => fBox(B.cream, f, s - 0.22, s + 0.22, dep - 0.62, dep - 0.18, 0, y, 1 / 3));
   };
   const SFR = WG.fr ? B[WG.fr] : B.alum; // storefront frame (Shreve: dark bronze)
+  // interior (dorms-north, Earhart; opt-in, default off so Shreve is unchanged): cfg.open = { store: true } drops the fake room
+  // behind the dining storefront (a real interior is there); cfg.vest.open does the same for the vestibule and opens its doors
+  const SIN = cfg.open?.store ? null : cfg.inter;
   const store = (f, s0, s1, o) => {
     const n = Math.max(1, Math.round((s1 - s0) / 4.3)), w = (s1 - s0) / n, piers = Array.from({ length: n + 1 }, (_, i) => s0 + i * w);
     const wins = []; for (let i = 0; i < n; i++) wins.push([piers[i] + 0.3, WY[0], piers[i + 1] - 0.3, WY[1]]);
@@ -159,12 +162,12 @@ export function buildTwin(K, cfg) {
     for (let i = 0; i < n; i++) {
       const a = piers[i] + 0.3, b = piers[i + 1] - 0.3;
       if (o.vest && b > o.vest[0] && a < o.vest[1]) {
-        if (a < o.vest[0] - 0.5) K.store(f, a, o.vest[0], 3.2, { doors: [], dep: 0.35, dI: 6, inter: cfg.inter, fr: SFR, mw: 1.4, tr: 2.5, soffit: B.cream, jamb: B.cream, ends: [true, false] });
-        if (b > o.vest[1] + 0.5) K.store(f, o.vest[1], b, 3.2, { doors: [], dep: 0.35, dI: 6, inter: cfg.inter, fr: SFR, mw: 1.4, tr: 2.5, soffit: B.cream, jamb: B.cream, ends: [false, true] });
+        if (a < o.vest[0] - 0.5) K.store(f, a, o.vest[0], 3.2, { doors: [], dep: 0.35, dI: 6, inter: SIN, fr: SFR, mw: 1.4, tr: 2.5, soffit: B.cream, jamb: B.cream, ends: [true, false] });
+        if (b > o.vest[1] + 0.5) K.store(f, o.vest[1], b, 3.2, { doors: [], dep: 0.35, dI: 6, inter: SIN, fr: SFR, mw: 1.4, tr: 2.5, soffit: B.cream, jamb: B.cream, ends: [false, true] });
         continue;
       }
       const ds = (o.doors || []).filter((d) => d > a + 1 && d < b - 1);
-      K.store(f, a, b, 3.2, { doors: ds, dep: 0.35, dI: 6, inter: cfg.inter, fr: SFR, mw: 1.4, tr: 2.5, soffit: B.cream, jamb: B.cream });
+      K.store(f, a, b, 3.2, { doors: ds, dep: 0.35, dI: 6, inter: SIN, fr: SFR, mw: 1.4, tr: 2.5, soffit: B.cream, jamb: B.cream });
     }
     B.cream.col = o0;
     for (const s of piers) tint(B.cream, PT, () => fBox(B.cream, f, s - 0.3, s + 0.3, -0.05, 0.32, 0, 6.3, 1 / 3));
@@ -285,7 +288,7 @@ export function buildTwin(K, cfg) {
     for (let i = 0; i < n; i++) {
       const f = makeFace(ring[i], ring[(i + 1) % n], ring);
       if (sameEdge(f, v.back[0], v.back[1])) continue;
-      if (f.L > 6) K.store(f, 0.15, f.L - 0.15, 3.1, { doors: K.bays(0.15, f.L - 0.15, 2.4, 0.2), dep: 0.12, dI: v.dI, inter: B.dining, fr: B.alum, mw: 1.2, tr: 2.5, soffit: B.cream, jamb: B.alum });
+      if (f.L > 6) { const ds = K.bays(0.15, f.L - 0.15, 2.4, 0.2); K.store(f, 0.15, f.L - 0.15, 3.1, { doors: ds, dep: 0.12, dI: v.dI, inter: v.open ? null : B.dining, fr: B.alum, mw: 1.2, tr: 2.5, soffit: B.cream, jamb: B.alum, open: v.open ? ds : null }); }
       else { fq(B.glassT, f, 0.05, 0.12, f.L - 0.05, 3.1, 0); fq(B.alum, f, 0.05, 0.02, f.L - 0.05, 0.12, 0.02); for (const s of [0.05, f.L / 2, f.L - 0.05]) fBox(B.alum, f, s - 0.05, s + 0.05, -0.04, 0.04, 0, 3.1, 1); fBox(B.alum, f, 0, f.L, -0.04, 0.04, 2.45, 2.53, 1); }
     }
     const fF = cfg.frontFace, a = sOn(fF, [v.canopy[0], 0]), b = sOn(fF, [v.canopy[1], 0]), s0 = Math.min(a, b), s1 = Math.max(a, b), dep = v.canopy[2];

@@ -10,9 +10,15 @@
 //     leisure-pool window wall at grade on the west; dark standing-seam roof edge;
 //   * south block (diving / support, 14 m) and the low east service strip (7 m) with rooftop units.
 // m: measured (OSM ring, ortho, photo ratios against 2.1 m doors and the 3.9 m canopy); g: guessed (south + west elevations: no photos).
+// Interior (alt/context, interiors phase): the natatorium hall and the north lobby live in lib/aquatic-interior.js (lazy
+// meshes, eager colliders). Edits here are kept to the hook: the 4.5 m entrance opening in the NL north face (the interior
+// draws the storefront doors; a dark void quad fills the opening while the interior is hidden), the zone prisms split into
+// a shell around the rooms (roof slabs over them), the interior's colliders / lights / boxes, and afterLift, which sinks
+// the terrain under the decks and deeper under the dry pool basins.
 import { std } from './lib/common.js';
 import { kit, pbr } from './lib/g5-farwest-kit.js';
-import { CanvasTexture, SRGBColorSpace } from 'three';
+import { BufferGeometry, CanvasTexture, Float32BufferAttribute, Mesh, SRGBColorSpace } from 'three';
+import { aquaticInterior, AQUATIC_INT as AI } from './lib/aquatic-interior.js';
 import { cv } from './lib/g5-farwest-kit.js';
 import data from './data/cordova.json';
 
@@ -53,6 +59,8 @@ export async function build() {
     door: std({ color: 0x6b4a3a, roughness: 0.6 }),
   });
   const { B, F } = K;
+  const int = aquaticInterior();
+  let voidMesh = null;
   const gt = [0.36, 0.46, 0.55]; // m: light blue-grey reflective glazing (fl-039)
   const zones = ZONES.map((z) => ({ ...z, poly: clipBox(AQ, ...z.b) })).filter((z) => z.poly.length > 2);
   const hAt = (x, z) => { const zn = zones.find((q) => K.inPoly(x, z, q.poly)); if (zn) return zn.h; return x > -752.5 ? 11.5 : 0; }; // CoRec S block east of the party wall
@@ -63,7 +71,11 @@ export async function build() {
   const ribbon = (f, y0, y1, s0 = 1, s1 = f.L - 1, bay = 1.5) => K.curtain(f, s0, y0, s1, y1, { dep: 0.2, bay, mbuf: B.frame, mw: 0.07, md: 0.1, reveal: B.precast, blinds: 0.1, tint: gt });
   const facade = (zn, f) => {
     const h = zn.h, L = f.L, mid = f.P(L / 2, 0), north = f.n[1] < -0.6, west = f.n[0] < -0.6, south = f.n[1] > 0.6, east = f.n[0] > 0.6;
-    K.wall(B.precast, f, 0, 0, L, 0.7, [], 0.5, 0.5); K.blk(B.precast, f, 0, 0, L, 0.7, 0, 0.04, 0.5, 0.5);
+    // the interior's entrance opening (EX0..EX1 x 0..EH) on the NL north face under the canopy
+    let ent = null;
+    if (zn.k === 'NL' && north && L > 15) { const a = f.at(AI.EX0, AI.zf(AI.EX0)), b = f.at(AI.EX1, AI.zf(AI.EX1)); if (Math.min(a, b) > 0.25 && Math.max(a, b) < L - 0.25) ent = [Math.min(a, b), Math.max(a, b)]; }
+    if (ent) { K.wall(B.precast, f, 0, 0, L, 0.7, [[ent[0], 0, ent[1], 0.7]], 0.5, 0.5); K.blk(B.precast, f, 0, 0, ent[0], 0.7, 0, 0.04, 0.5, 0.5); K.blk(B.precast, f, ent[1], 0, L, 0.7, 0, 0.04, 0.5, 0.5); }
+    else { K.wall(B.precast, f, 0, 0, L, 0.7, [], 0.5, 0.5); K.blk(B.precast, f, 0, 0, L, 0.7, 0, 0.04, 0.5, 0.5); }
     if (zn.k === 'NL') {
       // m: fl-036/039: storefront groups + paired tall windows at grade (precast base panels), clerestory ribbon 5.0-6.6 above the canopy
       // m (fl-039, 35 px/m at the wall): ribbon 6.0-7.0 over a precast sill, letters 5.2-5.75 over the entrance, parapet 9.6
@@ -77,14 +89,18 @@ export async function build() {
       }
       for (const [a, b] of gfs) holes.push([a, 1.0, b, 3.0]);
       for (const [a, b] of tall) holes.push([a, 0.9, b, 2.7]);
+      if (ent) holes.push([ent[0], 0, ent[1], AI.EH]);
       brick(f, 0.7, h, holes);
       if (L > 6) { ribbon(f, 6.0, 7.0, rib[0], rib[1], 1.25); K.blk(B.precast, f, rib[0] - 0.1, 5.8, rib[1] + 0.1, 6.0, 0, 0.08); }
       for (const [a, b] of gfs) { K.curtain(f, a, 1.0, b, 3.0, { dep: 0.18, bay: 1.0, mbuf: B.frame, mw: 0.07, md: 0.1, reveal: B.precast, blinds: 0.1, tint: gt }); K.wall(B.precast, f, a, 0.7, b, 1.0, [], 0.5, 0.5); K.blk(B.precast, f, a - 0.1, 3.0, b + 0.1, 3.2, 0, 0.08); }
       for (const [a, b] of tall) K.win(f, a, 0.9, b, 2.7, { cols: 1, dep: 0.2, frame: B.frame, sill: { h: 0.1, o: 0.06 }, tint: gt, blinds: 0.2 });
       if (under) { const c = f.at(-775, -143.5); K.blk(B.dark, f, c - 0.25, 2.3, c + 0.25, 2.9, 0, 0.08); } // clock
       if (under && L > 15) { const a = f.at(-770.5, -143.5), b = f.at(-781.3, -143.5), s0 = Math.min(a, b), s1 = Math.max(a, b), P = f.P; B.letters.q(P(s0, 5.2, 0.06), P(s1, 5.2, 0.06), P(s1, 5.75, 0.06), P(s0, 5.75, 0.06), 1, 1, [[0, 0], [1, 0], [1, 1], [0, 1]]); }
-      if (north && mid[0] < -775 && mid[0] > -790) { // m: main entrance at the canopy's west end: double doors + transom in a storefront bay
-        const s0 = f.at(-781, -143.6), s1 = f.at(-776.5, -143.6); if (s1 - s0 > 2 && s0 > 0 && s1 < L) { K.blk(B.frame, f, s0, 0, s1, 3.3, 0, 0.12); for (const s of [s0 + 0.2, s0 + 2.3]) K.quad(B.glass, f, s, 0.05, s + 1.9, 2.3, 0.13); K.quad(B.glass, f, s0 + 0.2, 2.45, s1 - 0.2, 3.2, 0.13); }
+      if (ent) { // m: main entrance at the canopy's west end (the storefront and its doors are the interior's): precast head, dark void while hidden
+        K.blk(B.precast, f, ent[0] - 0.15, AI.EH, ent[1] + 0.15, AI.EH + 0.25, 0, 0.08);
+        const g = new BufferGeometry(), p = [f.P(ent[0], 0, -0.05), f.P(ent[1], 0, -0.05), f.P(ent[1], AI.EH, -0.05), f.P(ent[0], AI.EH, -0.05)];
+        g.setAttribute('position', new Float32BufferAttribute([...p[0], ...p[1], ...p[2], ...p[0], ...p[2], ...p[3]], 3)); g.computeVertexNormals();
+        voidMesh = new Mesh(g, std({ color: 0x1f2830, roughness: 0.15, metalness: 0.5, side: 2 })); voidMesh.name = 'aquatic-entrance-void'; K.extraNear.add(voidMesh);
       }
       band(f, h - 0.6, 0.6, 0.08);
       K.quad(F.fbrick, f, 0, 0, L, h);
@@ -156,8 +172,45 @@ export async function build() {
   for (let z = -136; z < -48; z += 2.4) if (!(z > -104 && z < -80)) K.shrubs([[-807.6 + (K.R() - 0.5) * 0.4, z]], 0.6, 0.8);
   for (let x = -805; x <= -795; x += 1.0) K.rack(x, -144.6, 0);
 
-  const solids = zones.map((z) => ({ poly: z.poly, topY: z.h }));
+  // shell colliders: every zone minus the interior's rooms (hall, lobby + partition strip), cut on one grid and merged into
+  // runs; the rooms get roof slabs from their ceiling to the zone top (proxyFrom 0 keeps the far silhouette closed)
+  const HOL = [[AI.HX0, AI.HZ0, AI.HX1, AI.ZS, AI.CH1], [AI.HX0, AI.ZS, AI.HX1, AI.HZ1, AI.CH2], [AI.LX0, -146, AI.LX1, AI.HZ0, AI.CL]];
+  const solids = [];
+  {
+    const xs = [...new Set([...ZONES.flatMap((z) => [z.b[0], z.b[2]]), ...HOL.flatMap((h) => [h[0], h[2]])])].sort((a, b) => a - b);
+    const zs = [...new Set([...ZONES.flatMap((z) => [z.b[1], z.b[3]]), ...HOL.flatMap((h) => [h[1], h[3]])])].sort((a, b) => a - b);
+    const holAt = (x, z) => HOL.findIndex((h) => x > h[0] && x < h[2] && z > h[1] && z < h[3]);
+    zones.forEach((zn, zi) => {
+      const [bx0, bz0, bx1, bz1] = zn.b;
+      for (let j = 0; j + 1 < zs.length; j++) {
+        const za = zs[j], zb = zs[j + 1]; if (za < bz0 || zb > bz1) continue;
+        let run = null;
+        const flush = (x1) => { if (!run) return; const poly = clipBox(zn.poly, run.x0, za, x1, zb); if (poly.length > 2) solids.push(run.k < 0 ? { poly, topY: zn.h } : { poly, baseY: HOL[run.k][4], topY: zn.h, proxyFrom: 0, noNav: true }); run = null; };
+        for (let i = 0; i + 1 < xs.length; i++) {
+          const xa = xs[i], xb = xs[i + 1]; if (xa < bx0 || xb > bx1) { flush(xa); continue; }
+          const cx = (xa + xb) / 2, cz = (za + zb) / 2;
+          if (zones.slice(0, zi).some((q) => cx > q.b[0] && cx < q.b[2] && cz > q.b[1] && cz < q.b[3])) { flush(xa); continue; } // an earlier zone owns the overlap
+          const k = holAt(cx, cz);
+          if (run && run.k !== k) flush(xa);
+          if (!run) run = { x0: xa, k };
+        }
+        flush(Math.min(bx1, xs[xs.length - 1]));
+      }
+    });
+    // the lobby's brick north wall (zf .. zf + WO) beside and over the entrance opening
+    const strip = (xa, xb, y0) => solids.push({ poly: [[xa, AI.zf(xa)], [xb, AI.zf(xb)], [xb, AI.zf(xb) + AI.WO], [xa, AI.zf(xa) + AI.WO]], ...(y0 ? { baseY: y0, proxyFrom: 0, noNav: true } : {}), topY: 9.6 });
+    strip(AI.LX0, AI.EX0, 0); strip(AI.EX1, AI.LX1, 0); strip(AI.EX0, AI.EX1, AI.EH);
+    solids.push(...int.solids);
+  }
   const out = K.finish({ solids, centre: [-778, -92], trees: [], stats: {} });
+  Object.assign(out, { boxes: int.boxes, interiorBoxes: int.interiorBoxes, lights: int.lights, navOpen: int.navOpen, interior: int.interior, noGrass: int.noGrass });
+  out.update = () => { int.update(); if (voidMesh) voidMesh.visible = !int.isShown(); };
+  // terrain sunk under the hall / lobby decks, and deeper under the dry basins (their floors are at -1.94; 2 m terrain grid)
+  out.afterLift = ({ terrain: T, baseY }) => {
+    if (!T.flattenPoly) return;
+    for (const p of int.pads) T.flattenPoly(p, baseY - 0.6, 0.25);
+    for (const p of int.pits) T.flattenPoly(p, baseY - 2.7, 0.25);
+  };
   out.replaces = ['way/128488697'];
   out.view = { x: -840, z: -165, yaw: Math.atan2(-(-778 + 840), -(-110 + 165)) };
   return out;

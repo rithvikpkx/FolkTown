@@ -736,7 +736,7 @@ team is not active this phase); the edits there are kept to the hook, the door a
 * **Hall** (90 m by 50 m). Dark charcoal sport floor in the infield, a 5-lane charcoal oval
   with thin white lane lines and finish lines, the bright gold 8-lane sprint straight with
   upside-down lane numbers, a big gold and black motion P (15 m by 9.4 m), the pole-vault and
-  high-jump pits (black pads with PURDUE lettering on their sides, PURDUE TRACK & FIELD, the P
+  high-jump pits (tan pad tops on black bases with PURDUE lettering on the sides, PURDUE TRACK & FIELD, the P
   square), uprights and bars, the long-jump sand pit and board, hurdle carts and PPP plyo boxes.
 * **Balconies.** North and south: black fascias with PURDUE RECORD banners and BOILER UP /
   HAMMER DOWN, doors under them, an aisle and 5-row bleachers (4 sections each), rails, and a
@@ -751,10 +751,9 @@ team is not active this phase); the edits there are kept to the hook, the door a
   130 bright LED bars, the speaker cluster.
 
 Polish round (no collider change): infield darkened to charcoal, the gold straight and the P
-brighter and bigger, the roof deck dark grey with brighter LED bars, the pit pads black with
-PURDUE labels, and the lane lines thinner (3.6 cm, 4 cm on the gold straight) so they no
-longer read heavy at distance. Ref p01 shows tan pit tops; they are black at the
-coordinator's request (the `pad` material colour in `lambert-interior.js` reverts it).
+brighter and bigger, the roof deck dark grey with brighter LED bars, PURDUE labels on the black
+pit sides (tan tops kept, as in ref p01), and the lane lines thinner (3.6 cm, 4 cm on the
+gold straight) so they no longer read heavy at distance.
 
 Daylight windows follow the time of day (dark at night). The hall air is set to `fog: 1.3`
 (the default dusty interior air veiled the far end wall of a 90 m hall). Interior meshes do
@@ -800,6 +799,94 @@ Shots (`docs/alt/shots/context/`): `int-lambert-p00-vs-ref.jpg`, `int-lambert-p0
 Gaps: the ribs stop on pilasters at 5.4 m rather than dropping to the floor behind the
 bleachers; the speckled floor is coarser than the real one; no people, no hanging nets or
 pole-vault standards detail; the east and south tower doors stay closed.
+
+## Interiors: Morgan J. Burke Aquatic Center natatorium (`hotspots/aquatic.js`, `hotspots/lib/aquatic-interior.js`)
+
+The natatorium and its north lobby, entered on foot from the plaza under the white entrance
+canopy. Cleared by the coordinator to edit `aquatic.js` (kept to the hook, the opening and the
+solids) and, for one line, `trec.js` (below).
+
+* **Entrance.** A 4.5 m by 3.3 m opening in the NL brick face at the canopy's west end
+  (x -781.0 to -776.5), with a precast head. The interior draws the storefront: glass side
+  lites, a transom and sliding leaves standing open (2.2 m clear by 2.4 m).
+* **Lobby** (13 m by 12 m, 7.6 m ceiling). Speckled terrazzo with the gold and black motion P,
+  grey CMU wainscot under cream block, the MORGAN J. BURKE BOILERMAKER AQUATIC CENTER sign, a
+  desk, high windows, and a glass partition onto the north deck with two open door pairs
+  (1.8 m by 2.3 m).
+* **Hall** (35 m by 81 m; 18.4 m ceiling, stepping to 12.6 m over the south block). White
+  small-tile decks, and a 50 m 8-lane competition pool split by a walkable bulkhead, with lane
+  lines and T ends, end-wall targets and lane ropes (gold near the walls, black with blue).
+  Starting blocks with lane numbers and the P plate. A dive well with 1 m and 3 m springboards
+  and a 5 / 7.5 / 10 m platform tower. Aluminium bleachers on the east (4 sections, 6 rows,
+  walkable aisles, a top rail). A gold wall band under a navy line with cream CMU above,
+  white NCAA pennants alternating with blue triangles across the hall, small gold and black
+  pennants on the side walls, high daylight windows (west, north), dark windows high on the
+  east, the scoreboard and the records board on the south wall, the P on the dive well wall,
+  and white trusses with LED fixtures under the roof deck.
+* **Dry basins.** The pool and dive well floors are walkable at -1.94 m (module frame) and
+  reached by corner step stairs with rails (pool SW and NE corners, dive well NW). The water is
+  a transparent sheet at -0.1 m. Its caustic texture scrolls with one texture offset per
+  frame, only while the interior is shown. Swimming is not simulated.
+
+Daylight windows follow the time of day (dark at night). The hall air is `fog: 1.1`. Interior
+meshes do not cast sun shadows. `see` is 70 m, and `show` 8 m. A dark void quad fills the
+opening while the interior is hidden.
+
+`aquatic.js` edits:
+1. Import and call `aquaticInterior()`.
+2. The NL north face has the entrance opening: the precast base and brick get a hole, and the
+   precast head goes over it. The old drawn door glass is replaced by the void quad (in
+   `extraNear`; `update()` hides it while the interior shows). The opening test allows a
+   0.25 m margin from the face ends (EX0 sits 0.49 m from the corner).
+3. The zone prisms are replaced by a shell. Every zone is cut on one grid around the rooms
+   (hall north / south, lobby) and merged into runs. The rooms get roof slabs from their
+   ceiling to the zone top (`proxyFrom: 0`, `noNav`). Strips form the lobby's north brick wall
+   beside and over the opening. The interior's solids are added.
+4. The module returns `boxes`, `interiorBoxes`, `lights`, `navOpen`, `interior`, `noGrass` and
+   `update`.
+5. `afterLift` sinks the terrain under the hall and lobby decks (baseY - 0.6) and deeper
+   under the basins (baseY - 2.7, with a 2.5 m apron).
+
+`trec.js` edit (one statement, marked `aquatic:`): TREC builds three trees inside its group.
+The tree impostor and shade chunk meshes carry a hand-set bounding box with a 12 m / 40 m
+margin (`env/trees.js`). The loader's `groupBox` unioned it, so TREC's bbox flatten reached
+x -794.7. That flatten runs after aquatic (module-id order) and lifted the terrain to -1.84 over
+the west half of the pool and the dive well: grass inside the basin, and a floor 0.7 m too high
+for physics. TREC now clamps those chunk boxes to its trees + 3 m (spheres untouched, so culling
+is unchanged). TREC's own pad still covers its building, walks and courts
+(`int-aquatic-trec-pad.jpg`). World has the general `groupBox` fix queued as a separate task.
+
+References: `reference/alt/aquatic/fl-000-8682844277.jpg` (starting blocks, lane ropes),
+`fl-001-23292345350.jpg` (gold band, pennants, bleachers), `fl-039-8738798330.jpg` (the
+entrance). Reference only. Every texture is drawn in code (canvas), so there are no
+`assets.md` entries.
+
+Colliders: **changed** (aquatic shell and interior, TREC flatten extent). There are 28
+interior solids, 194 boxes (stairs, bleachers, blocks, rails) and the split shell. The capsule
+walk (G.physics.moveCapsule, r 0.32, h 1.8, step-up, fixes ON, `.scratch/aqwalk.mjs`) passes:
+* plaza → opening → lobby, through both partition door pairs onto the north deck, and back
+  out to the plaza;
+* the west deck end to end, the south deck, and across the bulkhead;
+* down each corner stair into the pool (south and north halves) and the dive well, across the
+  basin floors at -2.54 world, and back up.
+
+Expected blocks (all confirmed with moveCapsule): the east and west pool walls and the dive
+well's north wall from the basin floor, and the bleachers' top rail (the aisles climb to it).
+
+Numbers: interior 22 meshes, 22.4k triangles, 5 lights (4 hall, 1 lobby). Calls (shipped / no interior, eager page): inside 817; 20 m 863 / 811; 50 m 862 / 887; 100 m
+863 / 828; 200 m 821 / 856; 400 m 745 / 745. Samples within about 50 calls of each other are
+streaming noise. The 300 m to inside approach runs at 91 fps with a worst frame of 31.9 ms, no
+frame over 50 ms and no new programs.
+
+Shots (`docs/alt/shots/context/`): `int-aquatic-blocks-vs-ref.jpg`,
+`int-aquatic-hall-vs-ref.jpg`, `int-aquatic-entrance-vs-ref.jpg` (ref left),
+`int-aquatic-hall-daynight.jpg`, `int-aquatic-lobby-daynight.jpg`,
+`int-aquatic-dry-basins.jpg`, `int-aquatic-bleachers.jpg`, `int-aquatic-air.jpg`,
+`int-aquatic-trec-pad.jpg`.
+
+Gaps: the water sheet is above eye level when you stand on a basin floor. There are no people,
+no water polo goals or backstroke flags, and the west leisure pool behind the window wall
+stays exterior only. The roof deck reads slightly cool and teal.
 
 ## Look rounds
 

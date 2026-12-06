@@ -63,7 +63,7 @@ Checked on 5 December:
 
 Not done, and why: coarser height steps would cut the terrain further, but they would move the ground by millimetres and need a new Collision bake. The other two ideas of that day are the next section.
 
-## A sooner start on a slow line: textures wait their turn (6 December 2026): ON BRANCH `claude/purdue-shooter-simplify-7d3aa1`, NOT ON DEV YET
+## A sooner start on a slow line: textures wait their turn (6 December 2026): ON DEV, NOT ON MAIN
 
 The start waits for the game's code, the terrain and the two statue models, about 8 MB. It does not wait for textures, but every building asks for its textures as it is built, so on a slow line about 190 textures were downloading beside the files the start does wait for.
 
